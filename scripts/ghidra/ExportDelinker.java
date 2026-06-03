@@ -129,10 +129,14 @@ public class ExportDelinker extends GhidraScript
                 continue;
             }
 
-            boolean success = exporter.export(outFile, currentProgram, set, monitor);
-            if (!success) {
-                printf("Failed exporting %s.obj to %s file.\n", objClass, outFile);
-                printf("Export log: %s.\n", exporter.getMessageLog().toString());
+            try {
+                boolean success = exporter.export(outFile, currentProgram, set, monitor);
+                if (!success) {
+                    printf("Failed exporting %s.obj to %s file.\n", objClass, outFile);
+                    printf("Export log: %s.\n", exporter.getMessageLog().toString());
+                }
+            } catch (Exception e) {
+                printf("Exception exporting %s.obj: %s\n", objClass, e.getMessage());
             }
         }
     }
