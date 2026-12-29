@@ -3,13 +3,13 @@
 #include "CAnim.h"
 
 class CTeleportPoint : public CAnim {
-    friend class CGaming;
     CBulanek* target;
     bool centerOnTarget;
 public:
     enum { ClassId = 0x811 };
     static ClassRegEntry classInfo;
 
+    bool Targets(const CBulanek* actor) const { return target == actor; }
     CTeleportPoint();
     virtual ClassRegEntry* GetObjectClassTable();
     static void* __cdecl CreateObject();

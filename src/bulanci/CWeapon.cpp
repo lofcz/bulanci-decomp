@@ -133,7 +133,7 @@ void CWeapon::DetonatePlayerMines() {
     for (CDSView* view = gaming->GetEntityRoot()->GetFirstChild(); view; view = view->nextSibling()) {
         if (view->GetObjectClassTable()->id == CMina::ClassId) {
             CMina* mine = static_cast<CMina*>(view);
-            if (mine->GetSource() == owner) {
+            if (mine->WasPlacedBy(owner)) {
                 ++total;
                 if (mine->ExplodeMine())
                     ++detonated;

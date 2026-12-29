@@ -550,7 +550,7 @@ void CGaming::RemoveTeleportPoints(CBulanek* actor) {
     int removed = 0;
     for (int i = teleportPoints.size; i; ) {
         CTeleportPoint* point = static_cast<CTeleportPoint*>(teleportPoints[--i]);
-        if (point->target == actor) {
+        if (point->Targets(actor)) {
             teleportPoints.RemoveRange(i, 1);
             DestroyEntity(point);
             if (++removed == 2)

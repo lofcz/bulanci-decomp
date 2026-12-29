@@ -8,7 +8,7 @@ struct DangerZoneNode;
 class CMina : public CAnim, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
 
-    CBulanek* source;
+    const CBulanek* placedBy;
     DangerZoneNode* zone;
     CGaming* zoneManager;
     bool armed;
@@ -16,7 +16,7 @@ public:
     enum { ClassId = 0x816 };
     static ClassRegEntry classInfo;
 
-    CBulanek* GetSource() const { return source; }
+    bool WasPlacedBy(const CBulanek* actor) const { return placedBy == actor; }
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
 

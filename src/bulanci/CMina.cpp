@@ -61,7 +61,7 @@ void CMina::OnTimer(uint) {
 
 CMina::CMina(CBulanek* owner) {
     EnableEvents(CDSEventRecord::Notify);
-    source = owner;
+    placedBy = owner;
     zone = NULL;
     armed = false;
     zoneManager = owner->GetGaming();
@@ -80,7 +80,7 @@ CMina::CMina(CBulanek* owner) {
 CMina::CMina(CGaming* gaming, int x, int y) {
     EnableEvents(CDSEventRecord::Notify);
     zoneManager = gaming;
-    source = NULL;
+    placedBy = NULL;
     zone = NULL;
     armed = false;
 
@@ -101,8 +101,8 @@ bool CMina::ExplodeMine() {
     Hide();
     PostDetach();
     uchar ownerSlot = GameSlot::None;
-    if (source)
-        ownerSlot = source->GetSlot();
+    if (placedBy)
+        ownerSlot = placedBy->GetSlot();
     zoneManager->AddEntity(new CExplosion(&bounds, ownerSlot), GameLayer::ByDepth);
     return true;
 }

@@ -3,7 +3,7 @@
 #include "CAnim.h"
 
 class CDeath2 : public CAnim {
-    CBulanek* actor;
+    const CBulanek* actor;
     CDSImage::Point origin;
 public:
     enum { ClassId = 0x81e };
