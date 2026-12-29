@@ -68,7 +68,7 @@ uint DAT_004aef24[9] = {
 const char* PTR_DAT_004aef78[3] = { "442", "232", "324" };
 
 // !FUNC 0x0047ba70 BEGIN
-ClassRegEntry gameClass(0x7e0, &DAT_004b7bfc, CGame::CreateObject);
+ClassRegEntry gameClass(CGame::ClassId, &DAT_004b7bfc, CGame::CreateObject);
 // !FUNC 0x0047ba70 END
 
 // !FUNC 0x0047e1c0 BEGIN
@@ -111,9 +111,9 @@ uchar CGame::GetModeAndScoreLimit(uint& limit) const {
 // !FUNC 0x004128a0 BEGIN
 /* 4128A0-4128E1 00041 */
 void CGame::SetPlayerDeathCount(uchar slot, int deaths) {
-    if (slot < 4) {
+    if (slot < GameSlot::PlayerCount) {
         players[slot].deathCount = deaths;
-        if (round.gameType == 2 && static_cast<int>(round.scoreLimits[2]) == deaths)
+        if (round.gameType == CBulanciConfigStore::DeathLimit && static_cast<int>(round.scoreLimits[CBulanciConfigStore::DeathLimit]) == deaths)
             players[slot].eliminationOrder = nextEliminationOrder++;
     }
 }
@@ -144,30 +144,30 @@ uchar CGame::FirstBindingIndex() const {
 void CGame::LoadLocalPlayerBindings() {
     int player = config.firstLocalPlayer;
     localSlot = slotCount;
-    SlotProfile* local = 0;
+    Slot* local = 0;
     while (localSlot--) {
-        if (slots[localSlot].settings.key == config.localPlayerId) {
-            local = &slots[localSlot].settings;
+        if (slots[localSlot].playerId == config.playerId) {
+            local = &slots[localSlot];
             break;
         }
     }
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < GameSlot::PlayerCount; ++i)
         players[i].color = 0;
     int binding = FirstBindingIndex();
     for (int i = 0; i < config.localPlayerCount; ++i) {
         players[player].slot = local;
-        players[player].name = config.bindings[binding].label;
-        players[player].color = config.bindings[binding].primary;
-        players[player].profile = config.bindings[binding].secondary;
+        players[player].name = config.bindings[binding].name;
+        players[player].color = config.bindings[binding].color;
+        players[player].profile = config.bindings[binding].profile;
         ++binding;
         ++player;
     }
     if (playerCount == 1) {
-        round.gameType = 1;
-        round.scoreLimits[1] = 150;
-        round.field19D = 1;
+        round.gameType = CBulanciConfigStore::TimeLimit;
+        round.scoreLimits[CBulanciConfigStore::TimeLimit] = 150;
+        round.weaponMode = CBulanciConfigStore::AllWeapons;
     } else {
-        memcpy(&round, &config.optionBlock, sizeof(round));
+        round = config.round;
     }
     selectedLevel = 0;
     if (!level.Length() && levelNames.count > 0)
@@ -222,26 +222,26 @@ void CGame::OpenNetworkSession() {
         if (!GetComputerNameW(computer, &length))
             CDSApiException::CDSApiException_ThrowFromGetLastError();
         _wcslwr(computer);
-        config.localPlayerCount = config.options[2] + 1;
-        config.localPlayerId = 0;
+        config.localPlayerCount = config.lobby[CBulanciConfigStore::LocalCountIndex] + 1;
+        config.playerId = 0;
         bufferingMessages = false;
         playerCount = 0;
         joinedPlayers = 0;
         slotCount = 0;
-        for (int i = 0; i < 4; ++i) {
-            slots[i].midGameStatus = 0;
+        for (int i = 0; i < GameSlot::PlayerCount; ++i) {
+            slots[i].pauseState = 0;
             players[i].scoreBySlot[0] = 0;
             players[i].scoreBySlot[1] = 0;
             players[i].scoreBySlot[2] = 0;
             players[i].scoreBySlot[3] = 0;
         }
-        if (!config.options[0]) {
-            playerCount = config.options[1] + 1;
+        if (!config.lobby[CBulanciConfigStore::JoinGame]) {
+            playerCount = config.lobby[CBulanciConfigStore::PlayerCountIndex] + 1;
             config.firstLocalPlayer = 0;
-            levelNames.count = 0;
+            levelNames.Clear();
             int count = config.levels.size;
             for (int i = 0; i < count; ++i) {
-                CBulanciConfigStore::Level* entry = static_cast<CBulanciConfigStore::Level*>(config.levels.entries[i]);
+                CBulanciConfigStore::Level* entry = config.LevelAt(i);
                 levelNames.Add(entry->name, 0, true);
             }
             CGame_InitPlayerSlotFromDefaults(0);
@@ -249,25 +249,25 @@ void CGame::OpenNetworkSession() {
             seed = DAT_004b3bd8;
             if (config.localPlayerCount < playerCount) {
                 network = new CDSDirectPlay;
-                switch (config.options[3]) {
-                case 0: network->ConnectLobby(DPSPGUID_TCPIP, DAT_00481a50); break;
-                case 1: network->ConnectLobby(DPSPGUID_IPX, DAT_00481a50); break;
+                switch (config.lobby[CBulanciConfigStore::Provider]) {
+                case CBulanciConfigStore::TcpIp: network->ConnectLobby(DPSPGUID_TCPIP, DAT_00481a50); break;
+                case CBulanciConfigStore::Ipx: network->ConnectLobby(DPSPGUID_IPX, DAT_00481a50); break;
                 default: CDSSimpleException::CDSSimpleException_Throw(4, 6);
                 }
                 // The original uses the ANSI DirectPlay interface with the wide name buffer.
                 network->HostSession(reinterpret_cast<const char*>(computer));
                 sessionState = WaitingForPlayers;
-                config.localPlayerId = slots[0].settings.key = network->LocalPlayerId();
+                config.playerId = slots[0].playerId = network->LocalPlayerId();
                 for (uchar i = 0; i < config.localPlayerCount; ++i)
-                    players[i].slot = &slots[0].settings;
+                    players[i].slot = &slots[0];
                 joinedPlayers = config.localPlayerCount;
                 ShowConnectingDialog();
             }
         } else {
             config.firstLocalPlayer = 0xff;
             network = new CDSDirectPlay;
-            switch (config.options[3]) {
-            case 0: {
+            switch (config.lobby[CBulanciConfigStore::Provider]) {
+            case CBulanciConfigStore::TcpIp: {
                 CDsString host;
                 CTcpIpConfig dialog;
                 DoModalChild(&dialog, false);
@@ -275,19 +275,19 @@ void CGame::OpenNetworkSession() {
                 network->ConnectTCP(DPSPGUID_TCPIP, DAT_00481a50, reinterpret_cast<const char*>(host.c_str()), 0);
                 break;
             }
-            case 1: network->ConnectLobby(DPSPGUID_IPX, DAT_00481a50); break;
+            case CBulanciConfigStore::Ipx: network->ConnectLobby(DPSPGUID_IPX, DAT_00481a50); break;
             default: CDSSimpleException::CDSSimpleException_Throw(4, 6);
             }
             GUID instance;
             PickSession(instance);
             sessionState = Joining;
             network->JoinSession(instance);
-            config.localPlayerId = network->LocalPlayerId();
+            config.playerId = network->LocalPlayerId();
             uchar packet[sizeof(JoinMessage)];
             JoinMessage& message = *reinterpret_cast<JoinMessage*>(packet);
             message.type = NetJoin;
             message.playerCount = config.localPlayerCount;
-            message.signature = config.signature;
+            message.version = config.version;
             message.levelCount = config.levels.size;
             char* destination = message.levels;
             for (int i = config.levels.size; i--; ) {
@@ -314,12 +314,12 @@ void CGame::OpenNetworkSession() {
 /* 412680-4126D4 00054 */
 int CGame::GetPlayerScoreForMode(uchar slot) const {
     switch (round.gameType) {
-    case 0:
+    case CBulanciConfigStore::ScoreLimit:
         return players[slot].score;
-    case 1:
+    case CBulanciConfigStore::TimeLimit:
         return players[slot].score - players[slot].deathCount;
     default:
-        return round.scoreLimits[2] - players[slot].deathCount;
+        return round.scoreLimits[CBulanciConfigStore::DeathLimit] - players[slot].deathCount;
     }
 }
 // !FUNC 0x00412680 END
@@ -328,8 +328,8 @@ int CGame::GetPlayerScoreForMode(uchar slot) const {
 /* 4126E0-412711 00031 */
 int CGame::GetPlayerScoreForRanking(uchar slot) const {
     int score = GetPlayerScoreForMode(slot);
-    if (round.gameType == 2 && !score)
-        score = players[slot].eliminationOrder - 4;
+    if (round.gameType == CBulanciConfigStore::DeathLimit && !score)
+        score = players[slot].eliminationOrder - GameSlot::PlayerCount;
     return score;
 }
 // !FUNC 0x004126e0 END
@@ -412,10 +412,10 @@ void CGame::NotifyGameType(IDSEventHandler* except, bool send) {
 /* 412D40-412D96 00056 */
 void CGame::NotifyGameOption(IDSEventHandler* except, bool send) {
     BroadcastEvent(248, 0, 0, except);
-    if (network && send && config.committed) {
+    if (network && send && config.supportsWeaponMode) {
         OptionMessage message;
         message.type = NetGameOption;
-        message.option = round.field19D;
+        message.option = round.weaponMode;
         network->Send(0, &message, sizeof(message), 1);
     }
 }
@@ -445,8 +445,8 @@ void CGame::SetGameType(uchar gameType, uint value, IDSEventHandler* except) {
 // !FUNC 0x00412f10 BEGIN
 /* 412F10-412F31 00021 */
 void CGame::SetGameOption(uchar option, IDSEventHandler* except) {
-    if (round.field19D != option) {
-        round.field19D = option;
+    if (round.weaponMode != option) {
+        round.weaponMode = option;
         NotifyGameOption(except, true);
     }
 }
@@ -509,7 +509,7 @@ void CGame::SetSelectedLevel(CDsString name, IDSEventHandler* except) {
 CBulanciConfigStore::Level* CGame::FindResourceByName(CDsString name) {
     for (int i = config.levels.size; i; ) {
         CBulanciConfigStore::Level* entry =
-            static_cast<CBulanciConfigStore::Level*>(config.levels.entries[--i]);
+            config.LevelAt(--i);
         if (!entry->name.Compare(name))
             return entry;
     }
@@ -592,7 +592,7 @@ void* CGame::CreateObject() {
 // !FUNC 0x00412590 BEGIN
 /* 412590-4125A2 00012 */
 uchar CGame::GetPlayerMidGameStatus(uchar slot) const {
-    return slots[slot].midGameStatus;
+    return slots[slot].pauseState;
 }
 // !FUNC 0x00412590 END
 
@@ -648,9 +648,9 @@ void CGame::SendRespawn(uchar slot, uchar direction, const CDSImage::Point* posi
 // !FUNC 0x004124a0 BEGIN
 /* 4124A0-412511 00071 */
 void CGame::SetLocalMidGameStatus(uchar status) {
-    if (slots[localSlot].midGameStatus == status)
+    if (slots[localSlot].pauseState == status)
         return;
-    slots[localSlot].midGameStatus = status;
+    slots[localSlot].pauseState = status;
     if (network) {
         uchar message[3];
         message[0] = NetMidGameStatus;
@@ -735,8 +735,8 @@ void CGame::SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSIma
 // !FUNC 0x004125b0 BEGIN
 /* 4125B0-4125E1 00031 */
 bool CGame::HasReachedDeathLimit(uchar slot) const {
-    if (round.gameType == 2 && slot < 4)
-        return players[slot].deathCount == static_cast<int>(round.scoreLimits[2]);
+    if (round.gameType == CBulanciConfigStore::DeathLimit && slot < GameSlot::PlayerCount)
+        return players[slot].deathCount == static_cast<int>(round.scoreLimits[CBulanciConfigStore::DeathLimit]);
     return false;
 }
 // !FUNC 0x004125b0 END
@@ -744,24 +744,24 @@ bool CGame::HasReachedDeathLimit(uchar slot) const {
 // !FUNC 0x004128f0 BEGIN
 /* 4128F0-41290E 0001E */
 bool CGame::IsLocalPlayerSlot(uchar slot) const {
-    return players[slot].slot->key == config.localPlayerId;
+    return players[slot].slot->playerId == config.playerId;
 }
 // !FUNC 0x004128f0 END
 
 // !FUNC 0x00412720 BEGIN
 /* 412720-41275A 0003A */
 void CGame::CGame_InitPlayerSlotFromDefaults(int index) {
-    slots[index].settings.firstPlayer = config.firstLocalPlayer;
-    slots[index].settings.playerCount = config.localPlayerCount;
-    slots[index].settings.profile = config.signature;
-    slots[index].settings.key = config.localPlayerId;
+    slots[index].firstLocalPlayer = config.firstLocalPlayer;
+    slots[index].localPlayerCount = config.localPlayerCount;
+    slots[index].version = config.version;
+    slots[index].playerId = config.playerId;
 }
 // !FUNC 0x00412720 END
 
 // !FUNC 0x00412760 BEGIN
 /* 412760-412771 00011 */
 uchar CGame::CGame_GetSlotProfileByte(uchar index) {
-    return slots[index].settings.profile;
+    return slots[index].version;
 }
 // !FUNC 0x00412760 END
 
@@ -769,10 +769,10 @@ uchar CGame::CGame_GetSlotProfileByte(uchar index) {
 /* 412780-4127C2 00042 */
 void CGame::PrepareLobbySlots() {
     if (playerCount == 1)
-        round.field19D = 1;
+        round.weaponMode = CBulanciConfigStore::AllWeapons;
     for (uchar i = slotCount; i != 0; ) {
         if (CGame_GetSlotProfileByte(--i) < 11) {
-            config.committed = 0;
+            config.supportsWeaponMode = false;
             return;
         }
     }
@@ -785,7 +785,7 @@ void CGame::OnPlayerDestroyed(uint playerId) {
     if (sessionState == Joining)
         return;
     for (uchar slot = 0; slot < slotCount; ++slot) {
-        if (slots[slot].settings.key == playerId)
+        if (slots[slot].playerId == playerId)
             CDSSimpleException::CDSSimpleException_Throw(2000, 27);
     }
 }
@@ -820,10 +820,10 @@ bool CGame::AllSlotsHaveState(uchar state) const {
 /* 412550-41258B 0003B */
 uchar CGame::CGame_FindPlayerSlot(uchar player) {
     uchar slot = slotCount;
-    uint key = players[player].slot->key;
+    uint key = players[player].slot->playerId;
     while (slot != 0) {
         --slot;
-        if (slots[slot].settings.key == key)
+        if (slots[slot].playerId == key)
             return slot;
     }
     return 0;
@@ -995,7 +995,7 @@ void CGame::BeginMessageBuffering() {
 // !FUNC 0x004129c0 BEGIN
 /* 4129C0-4129F2 00032 */
 void CGame::StartCountdown() {
-    countdown = static_cast<ushort>(config.optionBlock.limits[1]);
+    countdown = static_cast<ushort>(config.round.scoreLimits[CBulanciConfigStore::TimeLimit]);
     Scheduler_ResumeSlot(4, -1);
     static_cast<CGaming*>(modalChild)->ShowCountdown(countdown);
 }
@@ -1087,16 +1087,16 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint /* length 
             }
             if (count) {
                 RebuildLevelList(shared, count);
-                SlotProfile* slot = &slots[slotCount++].settings;
-                slot->firstPlayer = joinedPlayers;
-                slot->playerCount = requested;
-                slot->profile = request.signature;
-                slot->key = sender;
+                Slot* slot = &slots[slotCount++];
+                slot->firstLocalPlayer = joinedPlayers;
+                slot->localPlayerCount = requested;
+                slot->version = request.version;
+                slot->playerId = sender;
                 for (uchar i = 0; i < requested; ++i)
                     players[joinedPlayers++].slot = slot;
                 for (uchar i = 0; i < joinedPlayers; ++i) {
-                    reply.profiles[i] = players[i].slot->profile;
-                    reply.keys[i] = players[i].slot->key;
+                    reply.versions[i] = players[i].slot->version;
+                    reply.playerIds[i] = players[i].slot->playerId;
                 }
                 uchar* destination = packet + sizeof(reply);
                 for (int i = count; i--; ) {
@@ -1105,10 +1105,10 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint /* length 
                 }
                 reply.levelCount = count;
             } else {
-                reply.keys[1] = 2;
+                reply.playerIds[1] = 2;
             }
         } else if (sessionState == WaitingForPlayers) {
-            reply.keys[1] = 1;
+            reply.playerIds[1] = 1;
         }
         reply.count = joinedPlayers;
         reply.limit = playerCount;
@@ -1121,17 +1121,17 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint /* length 
     case NetRoster: {
         const RosterHeader& reply = *reinterpret_cast<const RosterHeader*>(message);
         if (sessionState == Joining) {
-            if (reply.recipient != config.localPlayerId)
+            if (reply.recipient != config.playerId)
                 break;
-            if (!reply.keys[0]) {
-                switch (reply.keys[1]) {
+            if (!reply.playerIds[0]) {
+                switch (reply.playerIds[1]) {
                 case 0: CDSSimpleException::CDSSimpleException_Throw(2001, 28); break;
                 case 1: CDSSimpleException::CDSSimpleException_Throw(2001, 88); break;
                 case 2: CDSSimpleException::CDSSimpleException_Throw(2001, 89); break;
                 }
             }
             sessionState = WaitingForPlayers;
-        } else if (!reply.keys[0]) {
+        } else if (!reply.playerIds[0]) {
             break;
         }
         seed = reply.seed;
@@ -1141,19 +1141,19 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint /* length 
         uint lastKey = 0;
         // A successful roster starts with a nonzero DirectPlay ID. Each change
         // of ID starts a new slot shared by that peer's local players.
-        SlotProfile* slot;
+        Slot* slot;
         for (uchar i = 0; i < joinedPlayers; ++i) {
-            if (lastKey != reply.keys[i]) {
-                slot = &slots[slotCount++].settings;
-                slot->firstPlayer = i;
-                slot->playerCount = 0;
-                lastKey = slot->key = reply.keys[i];
-                slot->profile = reply.profiles[i];
-                if (lastKey == config.localPlayerId)
+            if (lastKey != reply.playerIds[i]) {
+                slot = &slots[slotCount++];
+                slot->firstLocalPlayer = i;
+                slot->localPlayerCount = 0;
+                lastKey = slot->playerId = reply.playerIds[i];
+                slot->version = reply.versions[i];
+                if (lastKey == config.playerId)
                     config.firstLocalPlayer = i;
             }
             players[i].slot = slot;
-            ++slot->playerCount;
+            ++slot->localPlayerCount;
         }
         CDsString shared[512];
         const uchar* source = message + sizeof(reply);
@@ -1192,7 +1192,7 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint /* length 
         break;
     }
     case NetGameOption:
-        round.field19D = message[1];
+        round.weaponMode = message[1];
         NotifyGameOption(0, false);
         break;
     case NetLevel: {
@@ -1300,7 +1300,7 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint /* length 
         break;
     case NetMidGameStatus:
         if (sessionState == Playing) {
-            slots[message[1]].midGameStatus = message[2];
+            slots[message[1]].pauseState = message[2];
             BroadcastEvent(233, message[1], message[2], 0);
         }
         break;
@@ -1335,7 +1335,7 @@ void CGame::OnTimer(uint index) {
             uchar player = config.firstLocalPlayer;
             for (uchar remaining = config.localPlayerCount; remaining--; ++player) {
                 uchar* keys = CGame_GetControlBindingTable(player);
-                for (uchar action = 0; action < 6; ++action) {
+                for (uchar action = 0; action < CBulanciConfigStore::ActionCount; ++action) {
                     switch (keyboard->CDirectKeyb_GetKeyEdge(keys[action])) {
                     case CDirectKeyb::Pressed:
                         arena->DispatchPlayerAction(player, action, true);
@@ -1500,21 +1500,21 @@ void CGame::CGame_StartGame() {
         int binding = FirstBindingIndex();
         int first = config.firstLocalPlayer;
         for (uchar i = 0; i < config.localPlayerCount; ++i) {
-            config.bindings[binding].label = players[first + i].name;
-            config.bindings[binding].primary = players[first + i].color;
+            config.bindings[binding].name = players[first + i].name;
+            config.bindings[binding].color = players[first + i].color;
             ++binding;
         }
         if (playerCount != 1)
-            config.optionBlock.flags[1] = round.field19D;
-        config.optionBlock.limits[round.gameType] = round.scoreLimits[round.gameType];
-        config.optionBlock.flags[0] = round.gameType;
-        config.configTail = level;
+            config.round.weaponMode = round.weaponMode;
+        config.round.scoreLimits[round.gameType] = round.scoreLimits[round.gameType];
+        config.round.gameType = round.gameType;
+        config.levelName = level;
         for (int i = slotCount; i--; )
             slots[i].roundProgress = 0;
         for (int i = playerCount; i--; ) {
             players[i].score = 0;
             players[i].deathCount = 0;
-            players[i].eliminationOrder = 4;
+            players[i].eliminationOrder = GameSlot::PlayerCount;
         }
         nextEliminationOrder = 0;
         if (!config.firstLocalPlayer && network) {
@@ -1635,7 +1635,7 @@ CScoreItem* CGame::CGame_GetOrCreateLevelScore() {
     if (!scores) {
         scores = new CLevelScore;
         scores->levelName = entry->name;
-        config.chain.Append(scores);
+        config.levelScores.Append(scores);
     }
     int deaths = players[0].deathCount;
     int kills = players[0].score;
@@ -1647,9 +1647,9 @@ CScoreItem* CGame::CGame_GetOrCreateLevelScore() {
 /* 413940-4139A4 00064 */
 CLevelScore* CGame::FindLevelScore() {
     CBulanciConfigStore::Level* entry = FindResourceByName(level);
-    CLevelScore* score = static_cast<CLevelScore*>(config.chain.GetFirst());
+    CLevelScore* score = static_cast<CLevelScore*>(config.levelScores.GetFirst());
     while (score && entry->name.Compare(score->levelName))
-        score = static_cast<CLevelScore*>(config.chain.GetNext(score));
+        score = static_cast<CLevelScore*>(config.levelScores.GetNext(score));
     return score;
 }
 // !FUNC 0x00413940 END
@@ -1678,9 +1678,9 @@ void CGame::ShowLobby() {
 // !FUNC 0x00412850 BEGIN
 /* 412850-412894 00044 */
 void CGame::CopyScoreBlockToSlot(uchar slot, uint score, const uint* scoreBySlot) {
-    if (slot < 4) {
+    if (slot < GameSlot::PlayerCount) {
         players[slot].score = score;
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < GameSlot::PlayerCount; ++i)
             players[slot].scoreBySlot[i] = scoreBySlot[i];
     }
 }
@@ -1693,7 +1693,7 @@ void CGame::ResetForLobby() {
     receiveCapacity = 0;
     receiveBuffer.clear();
     roundActive = false;
-    config.committed = 1;
+    config.supportsWeaponMode = true;
     selectedLevel = 0;
     ClearSchedulerChildren();
     TeardownNetworkSession();

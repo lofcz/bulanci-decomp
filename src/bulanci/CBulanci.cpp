@@ -79,7 +79,7 @@ inline const wchar_t* FilePathOrEmpty(const CDsString& path) {
     return path.Buffer() ? path.Buffer() : emptyFilePath;
 }
 
-static inline void RestorePan(int value) { CDSAudioPlayer::SetPanPreview(value); }
+static inline void RestoreBalance(int value) { CDSAudioPlayer::SetPanPreview(value); }
 
 static inline void CenterWindow(CDSView& dialog, CDSView* parent) {
     const CDSRect& area = parent->GetBounds();
@@ -165,7 +165,8 @@ bool CBulanci::StartGameAndShowPostMatchScore() {
         if (score.CDSView_DoModal(this) == CDSEventRecord::Quit)
             PostEventIfPresent(DAT_004b3b8c, CDSEventRecord::Command, CDSEventRecord::Quit, 0, 0);
         const uchar* lobby = game.LobbySettings();
-        if (!lobby[0] && lobby[1] == lobby[2])
+        if (!lobby[CBulanciConfigStore::JoinGame] &&
+            lobby[CBulanciConfigStore::PlayerCountIndex] == lobby[CBulanciConfigStore::LocalCountIndex])
             showScore = true;
     }
     return !cancelled;
@@ -258,12 +259,12 @@ void CBulanci::CDSApp_PreCreateHook() {
 void CBulanci::ShowSetupDialog(CDSView* parent) {
     CBulanciConfigStore& settings = game.Settings();
     CSetupDlg dialog;
-    dialog.SetVolumeBinding(settings.panBinding);
+    dialog.SetVolumeBinding(settings.audioBalance);
     CenterWindow(dialog, parent);
     ushort result = dialog.CDSView_DoModal(this);
     switch (result) {
     case CDSEventRecord::Accept:
-        settings.panBinding = dialog.GetVolumeBinding();
+        settings.audioBalance = dialog.GetVolumeBinding();
         break;
     case CDSEventRecord::Quit:
     case GameEvent::RoundComplete:
@@ -271,7 +272,7 @@ void CBulanci::ShowSetupDialog(CDSView* parent) {
         parent->PostEvent(CDSEventRecord::Command, result, 0, 0);
         break;
     default:
-        RestorePan(settings.panBinding);
+        RestoreBalance(settings.audioBalance);
     }
 }
 // !FUNC 0x00402290 END
@@ -469,23 +470,23 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
     try {
         CDSEasyMemStream memory(0x1000, 0x800);
         CDSGZipStream gzip(&memory, true);
-        gzip.WriteBytes(&signature, 1);
+        gzip.WriteBytes(&version, sizeof(version));
         uchar count = static_cast<uchar>(ProfileCount());
         gzip.WriteBytes(&count, 1);
         for (uchar i = 0; i < count; ++i)
             gzip.WriteBytes(ProfileAt(i), sizeof(ControlProfile));
-        for (uint i = 0; i < 6; ++i) {
-            gzip.WriteBytes(&bindings[i].primary, 1);
-            gzip.WriteBytes(&bindings[i].secondary, 1);
-            CDsString(bindings[i].label).Write(&gzip);
+        for (uint i = 0; i < BindingCount; ++i) {
+            gzip.WriteBytes(&bindings[i].color, 1);
+            gzip.WriteBytes(&bindings[i].profile, 1);
+            CDsString(bindings[i].name).Write(&gzip);
         }
-        gzip.WriteBytes(&options, sizeof(options));
-        gzip.WriteBytes(&optionBlock, sizeof(optionBlock));
-        gzip.WriteBytes(&panBinding, sizeof(panBinding));
-        gzip.WriteBytes(&reservedAudio, sizeof(int));
+        gzip.WriteBytes(lobby, sizeof(lobby));
+        gzip.WriteBytes(&round, sizeof(round));
+        gzip.WriteBytes(&audioBalance, sizeof(audioBalance));
+        gzip.WriteBytes(&legacyAudioSetting, sizeof(int));
         gzip.WriteBytes(&historyPage, sizeof(int));
         CDsString(levelName).WriteNarrow(&gzip);
-        chain.Serialize(&gzip);
+        levelScores.Serialize(&gzip);
         gzip.CloseInt();
         gzip.flags = IDSStream::Closed;
 
@@ -551,32 +552,32 @@ void CBulanciConfigStore::BuildLevelResourceTable() {
 
 void CBulanciConfigStore::InstallFactoryDefaults() {
     ClearProfiles();
-    signature = 0xb4;
-    for (int i = 0; i < 4; ++i) {
+    version = CurrentVersion;
+    for (int i = 0; i < DefaultProfileCount; ++i) {
         ControlProfile* profile = new ControlProfile;
-        for (int key = 0; key < 6; ++key)
+        for (int key = 0; key < ActionCount; ++key)
             profile->keys[key] = defaultProfiles[i][key];
         profiles.Insert(profile, 0, true);
     }
-    for (int i = 0; i < 6; ++i) {
-        bindings[i].primary = defaultPrimary[i];
-        bindings[i].secondary = defaultSecondary[i];
-        bindings[i].label.Assign(defaultLabels[i]);
+    for (int i = 0; i < BindingCount; ++i) {
+        bindings[i].color = defaultPrimary[i];
+        bindings[i].profile = defaultSecondary[i];
+        bindings[i].name.Assign(defaultLabels[i]);
     }
-    options[1] = 2;
-    options[2] = 2;
-    options[3] = 0;
-    options[0] = 0;
-    optionBlock.flags[0] = 1;
-    optionBlock.flags[1] = 1;
-    optionBlock.limits[0] = 30;
-    optionBlock.limits[1] = 180;
-    optionBlock.limits[2] = 30;
+    lobby[PlayerCountIndex] = 2;
+    lobby[LocalCountIndex] = 2;
+    lobby[Provider] = TcpIp;
+    lobby[JoinGame] = 0;
+    round.gameType = TimeLimit;
+    round.weaponMode = AllWeapons;
+    round.scoreLimits[ScoreLimit] = 30;
+    round.scoreLimits[TimeLimit] = 180;
+    round.scoreLimits[DeathLimit] = 30;
     levelName.Assign(defaultLevel);
-    panBinding = 0;
-    reservedAudio = 0;
+    audioBalance = 0;
+    legacyAudioSetting = 0;
     historyPage = 0;
-    committed = 1;
+    supportsWeaponMode = true;
 }
 // !FUNC 0x0040a290 END
 
@@ -593,14 +594,13 @@ CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, 
 // !FUNC 0x0040a440 BEGIN
 
 void CBulanciConfigStore::LoadConfigFromRegistry() {
-    const uchar expectedSignature = 0xb4;
     try {
         BulanciRegistry::Key key(HKEY_LOCAL_MACHINE, bulanciRegistryPath, KEY_ALL_ACCESS);
         CDSEasyMemStream memory(0x1000, 0x800);
         key.ReadBinary(configValueName, &memory);
         CDSGZipStream gzip(&memory, false);
-        gzip.ReadBytes(&signature, 1);
-        if (signature != expectedSignature)
+        gzip.ReadBytes(&version, sizeof(version));
+        if (version != CurrentVersion)
             CDSSimpleException::CDSSimpleException_Throw(9, 0xb);
 
         uchar count;
@@ -611,28 +611,28 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
             profiles.Insert(profile, 0, true);
         }
 
-        for (uint i = 0; i < 6; ++i) {
-            gzip.ReadBytes(&bindings[i].primary, 1);
-            gzip.ReadBytes(&bindings[i].secondary, 1);
-            bindings[i].label.ReadNarrow(&gzip);
+        for (uint i = 0; i < BindingCount; ++i) {
+            gzip.ReadBytes(&bindings[i].color, 1);
+            gzip.ReadBytes(&bindings[i].profile, 1);
+            bindings[i].name.ReadNarrow(&gzip);
         }
 
-        gzip.ReadBytes(&options, sizeof(options));
-        gzip.ReadBytes(&optionBlock, sizeof(optionBlock));
-        gzip.ReadBytes(&panBinding, sizeof(panBinding));
-        gzip.ReadBytes(&reservedAudio, sizeof(int));
+        gzip.ReadBytes(lobby, sizeof(lobby));
+        gzip.ReadBytes(&round, sizeof(round));
+        gzip.ReadBytes(&audioBalance, sizeof(audioBalance));
+        gzip.ReadBytes(&legacyAudioSetting, sizeof(int));
         gzip.ReadBytes(&historyPage, sizeof(int));
         levelName.ReadNarrow(&gzip);
-        hydrated = 1;
-        chain.Deserialize(&gzip);
-        signature = expectedSignature;
-        committed = 1;
+        loaded = true;
+        levelScores.Deserialize(&gzip);
+        version = CurrentVersion;
+        supportsWeaponMode = true;
     } catch (CDSException* error) {
         error->ReleaseObject();
         InstallFactoryDefaults();
-        hydrated = 1;
+        loaded = true;
     }
-    RestorePan(panBinding);
+    RestoreBalance(audioBalance);
 }
 // !FUNC 0x0040a440 END
 
@@ -668,7 +668,7 @@ CBulanciConfigStore::~CBulanciConfigStore() {
 void CBulanciConfigStore::ClearLevels() {
     int count = levels.size;
     while (count)
-        delete static_cast<Level*>(levels.entries[--count]);
+        delete LevelAt(--count);
     levels.Clear();
 }
 // !FUNC 0x00409f20 END
@@ -723,7 +723,7 @@ CGame* __stdcall CBulanci::GetCurrentGame() {
 // !FUNC 0x0040a680 BEGIN
 
 CBulanciConfigStore::CBulanciConfigStore() {
-    hydrated = 0;
+    loaded = false;
     LoadConfigFromRegistry();
 }
 // !FUNC 0x0040a680 END

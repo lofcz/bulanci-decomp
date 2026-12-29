@@ -8,7 +8,28 @@
 #include "IDSStorage.h"
 
 #pragma pack(push, 1)
-struct CBulanciConfigStore {
+struct GamePeer {
+    uint playerId;
+    uchar version;
+    uchar firstLocalPlayer;
+    uchar localPlayerCount;
+    uchar state;
+    uint roundProgress;
+    uchar pauseState;
+};
+
+struct CBulanciConfigStore : GamePeer {
+    enum { CurrentVersion = 0xb4, BindingCount = 6, ActionCount = 6, DefaultProfileCount = 4 };
+    enum LobbyOption { JoinGame, PlayerCountIndex, LocalCountIndex, Provider, LobbyOptionCount };
+    enum Protocol { TcpIp, Ipx };
+    enum GameType { ScoreLimit, TimeLimit, DeathLimit, GameTypeCount };
+    enum WeaponMode { BasicWeapons, AllWeapons };
+    struct RoundSettings {
+        uchar gameType;
+        uchar weaponMode;
+        uint scoreLimits[GameTypeCount];
+    };
+
     struct Level {
         uint key;
         int sortOrder;
@@ -24,68 +45,64 @@ struct CBulanciConfigStore {
     // !DECL 0x0040a680 BEGIN
     CBulanciConfigStore();
     // !DECL 0x0040a680 END
-    struct ControlProfile { uchar keys[6]; };
+    struct ControlProfile { uchar keys[ActionCount]; };
     // !DECL 0x0040a0b0 BEGIN
-    /* 40A0B0 */ void BuildLevelResourceTable();
+    void BuildLevelResourceTable();
     // !DECL 0x0040a0b0 END
     // !DECL 0x00408ff0 BEGIN
-    /* 408FF0 */ static int __cdecl CompareLevels(const void* first, const void* second);
+    static int __cdecl CompareLevels(const void* first, const void* second);
     // !DECL 0x00408ff0 END
     // !DECL 0x004090c0 BEGIN
-    /* 4090C0 */ void ClearProfiles();
+    void ClearProfiles();
     // !DECL 0x004090c0 END
     // !DECL 0x00409cd0 BEGIN
-    /* 409CD0 */ void SaveConfigToRegistry();
+    void SaveConfigToRegistry();
     // !DECL 0x00409cd0 END
     // !DECL 0x00409f20 BEGIN
-    /* 409F20 */ void ClearLevels();
+    void ClearLevels();
     // !DECL 0x00409f20 END
     // !DECL 0x00409f60 BEGIN
-    /* 409F60 */ void EnumerateLevelScripts(IDSStorage* storage);
+    void EnumerateLevelScripts(IDSStorage* storage);
     // !DECL 0x00409f60 END
     // !DECL 0x0040a290 BEGIN
-    /* 40A290 */ void InstallFactoryDefaults();
+    void InstallFactoryDefaults();
     // !DECL 0x0040a290 END
     // !DECL 0x0040a380 BEGIN
-    /* 40A380 */ ~CBulanciConfigStore();
+    ~CBulanciConfigStore();
     // !DECL 0x0040a380 END
     // !DECL 0x0040a440 BEGIN
-    /* 40A440 */ void LoadConfigFromRegistry();
+    void LoadConfigFromRegistry();
     // !DECL 0x0040a440 END
     struct Binding {
         // !DECL 0x004097d0 BEGIN
-        // Generated default constructor.
         // !DECL 0x004097d0 END
         // !DECL 0x004097e0 BEGIN
-        // Generated destructor.
         // !DECL 0x004097e0 END
-        uchar primary;
-        uchar secondary;
-        CDsString label;
+        uchar color;
+        uchar profile;
+        CDsString name;
     };
 
-    uint localPlayerId;
-    uchar signature;
-    uchar firstLocalPlayer;
-    uchar localPlayerCount;
-    uchar reserved[6];
-    Binding bindings[6];
-    uchar options[4];
+    Binding bindings[BindingCount];
+    uchar lobby[LobbyOptionCount];
     CDynPtrArray levels;
     CDsString levelName;
-    int panBinding;
-    int reservedAudio;
+    int audioBalance;
+    int legacyAudioSetting;
     int historyPage;
-    uchar committed;
-    struct OptionBlock { uchar flags[2]; int limits[3]; } optionBlock;
-    CDSChain chain;
-    uchar hydrated;
+    bool supportsWeaponMode;
+    RoundSettings round;
+    CDSChain levelScores;
+    bool loaded;
     CDynPtrArray profiles;
+    Level* LevelAt(uint index) const { return static_cast<Level*>(levels.entries[index]); }
     int ProfileCount() const { return profiles.size; }
     ControlProfile* ProfileAt(uint index) const { return static_cast<ControlProfile*>(profiles.entries[index]); }
 };
 #pragma pack(pop)
 
+STATIC_ASSERT(sizeof(GamePeer) == 13);
+STATIC_ASSERT(sizeof(CBulanciConfigStore::RoundSettings) == 14);
 STATIC_ASSERT(sizeof(CBulanciConfigStore::Binding) == 6);
 STATIC_ASSERT(sizeof(CBulanciConfigStore) == 0x89);
 

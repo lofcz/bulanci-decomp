@@ -1058,7 +1058,7 @@ int CGaming::CExplosion_CollectEntitiesInBlastRect(const RECT* area, CGameView**
                 // Q14: VC8 merges the filtered and unfiltered inserts at 41846A.
                 if (!excludeFlagged)
                     hits[count++] = view;
-                else if (!view->state6A)
+                else if (!view->fireThrough)
                     hits[count++] = view;
             }
         }
@@ -1239,7 +1239,7 @@ void CGaming::CGaming_AddEntity(CGameView* entity, uchar slot) {
         break;
     case 1:
         entityRoot->CDSView_AddChild(entity, entityEnd);
-        if (!firstEntity || !firstEntity->state68)
+        if (!firstEntity || !firstEntity->depthSorted)
             firstEntity = entity;
         InsertEntityByDepth(entity);
         break;
@@ -1373,7 +1373,7 @@ CGaming::CGaming(CGame* owner) {
     options |= Focusable;
     srand(game->RandomSeed());
     weaponCount = 2;
-    if (owner->config.committed && owner->round.field19D == 1)
+    if (owner->config.supportsWeaponMode && owner->round.weaponMode == CBulanciConfigStore::AllWeapons)
         weaponCount = 6;
     IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
     roundEndWait = 0;
