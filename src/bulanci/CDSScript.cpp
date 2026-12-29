@@ -89,6 +89,128 @@ __declspec(noinline) int CDSScript::ReadSubExpr() {
 }
 // !FUNC 0x004384c0 END
 
+// !FUNC 0x00438510 BEGIN
+/* 438510-438520 00010 */
+int CDSScript::OpGoto(CDSScript* script) {
+    return script->SetBytecodeIP(script->ReadI32());
+}
+// !FUNC 0x00438510 END
+
+// !FUNC 0x00438520 BEGIN
+/* 438520-43853B 0001B */
+int CDSScript::OpGetLocalVar(CDSScript* script) {
+    Frame* current = script->frame;
+    return current->slots[script->ReadU8()];
+}
+// !FUNC 0x00438520 END
+
+// !FUNC 0x00438540 BEGIN
+/* 438540-43856E 0002E */
+int CDSScript::OpSetLocalVar(CDSScript* script) {
+    Frame* current = script->frame;
+    int index = script->ReadU8();
+    current->slots[index] = script->ReadSubExpr();
+    return current->slots[index];
+}
+// !FUNC 0x00438540 END
+
+// !FUNC 0x00438570 BEGIN
+/* 438570-438589 00019 */
+int CDSScript::OpReturn(CDSScript* script) {
+    Frame* current = script->frame;
+    script->returning = true;
+    return current->result = script->ReadSubExpr();
+}
+// !FUNC 0x00438570 END
+
+// !FUNC 0x00438590 BEGIN
+/* 438590-4385AD 0001D */
+int CDSScript::OpGetArg(CDSScript* script) {
+    Frame* current = script->frame;
+    int index = script->ReadSubExpr();
+    return current->slots[current->localCount + index];
+}
+// !FUNC 0x00438590 END
+
+// !FUNC 0x00438830 BEGIN
+/* 438830-438849 00019 */
+int CDSScript::OpStrConst(CDSScript* script) {
+    uint start = script->pc;
+    while (script->ReadU16()) {}
+    return reinterpret_cast<int>(script->bytecode + start);
+}
+// !FUNC 0x00438830 END
+
+// !FUNC 0x004388c0 BEGIN
+/* 4388C0-4388DF 0001F */
+int CDSScript::OpShiftRight(CDSScript* script) {
+    uint value = script->ReadSubExpr();
+    return value >> script->ReadSubExpr();
+}
+// !FUNC 0x004388c0 END
+
+// !FUNC 0x004388e0 BEGIN
+/* 4388E0-4388FF 0001F */
+int CDSScript::OpShiftLeft(CDSScript* script) {
+    uint value = script->ReadSubExpr();
+    return value << script->ReadSubExpr();
+}
+// !FUNC 0x004388e0 END
+
+// !FUNC 0x00438940 BEGIN
+/* 438940-43894C 0000C */
+int CDSScript::OpNot(CDSScript* script) {
+    return ~script->ReadSubExpr();
+}
+// !FUNC 0x00438940 END
+
+// !FUNC 0x00438950 BEGIN
+/* 438950-43895C 0000C */
+int CDSScript::OpNegate(CDSScript* script) {
+    return -script->ReadSubExpr();
+}
+// !FUNC 0x00438950 END
+
+// !FUNC 0x00438d10 BEGIN
+/* 438D10-438D2D 0001D */
+int CDSScript::OpSub(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    return lhs - script->ReadSubExpr();
+}
+// !FUNC 0x00438d10 END
+
+// !FUNC 0x00438d70 BEGIN
+/* 438D70-438DA0 00030 */
+int CDSScript::OpClamp(CDSScript* script) {
+    int upper = script->ReadSubExpr();
+    int lower = script->ReadSubExpr();
+    int value = script->ReadSubExpr();
+    if (upper <= value)
+        value = upper;
+    if (lower > value)
+        value = lower;
+    return value;
+}
+// !FUNC 0x00438d70 END
+
+// !FUNC 0x00438da0 BEGIN
+/* 438DA0-438DBF 0001F */
+int CDSScript::OpMin(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    int rhs = script->ReadSubExpr();
+    return lhs <= rhs ? lhs : rhs;
+}
+// !FUNC 0x00438da0 END
+
+// !FUNC 0x00438dc0 BEGIN
+/* 438DC0-438DDF 0001F */
+int CDSScript::OpMax(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    int rhs = script->ReadSubExpr();
+    return lhs > rhs ? lhs : rhs;
+}
+// !FUNC 0x00438dc0 END
+
 // !FUNC 0x00438c40 BEGIN
 /* 438C40-438C61 00021 */
 uint CDSScript::CallExport(int param_1, int param_2, void* param_3) { STUB_BODY(); return 0; }

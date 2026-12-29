@@ -65,6 +65,48 @@ public:
 	// !DECL 0x004384c0 BEGIN
 	/* 4384C0 */ int ReadSubExpr();
 	// !DECL 0x004384c0 END
+	// !DECL 0x00438510 BEGIN
+	/* 438510 */ static int OpGoto(CDSScript* script);
+	// !DECL 0x00438510 END
+	// !DECL 0x00438520 BEGIN
+	/* 438520 */ static int OpGetLocalVar(CDSScript* script);
+	// !DECL 0x00438520 END
+	// !DECL 0x00438540 BEGIN
+	/* 438540 */ static int OpSetLocalVar(CDSScript* script);
+	// !DECL 0x00438540 END
+	// !DECL 0x00438570 BEGIN
+	/* 438570 */ static int OpReturn(CDSScript* script);
+	// !DECL 0x00438570 END
+	// !DECL 0x00438590 BEGIN
+	/* 438590 */ static int OpGetArg(CDSScript* script);
+	// !DECL 0x00438590 END
+	// !DECL 0x00438830 BEGIN
+	/* 438830 */ static int OpStrConst(CDSScript* script);
+	// !DECL 0x00438830 END
+	// !DECL 0x004388c0 BEGIN
+	/* 4388C0 */ static int OpShiftRight(CDSScript* script);
+	// !DECL 0x004388c0 END
+	// !DECL 0x004388e0 BEGIN
+	/* 4388E0 */ static int OpShiftLeft(CDSScript* script);
+	// !DECL 0x004388e0 END
+	// !DECL 0x00438940 BEGIN
+	/* 438940 */ static int OpNot(CDSScript* script);
+	// !DECL 0x00438940 END
+	// !DECL 0x00438950 BEGIN
+	/* 438950 */ static int OpNegate(CDSScript* script);
+	// !DECL 0x00438950 END
+	// !DECL 0x00438d10 BEGIN
+	/* 438D10 */ static int OpSub(CDSScript* script);
+	// !DECL 0x00438d10 END
+	// !DECL 0x00438d70 BEGIN
+	/* 438D70 */ static int OpClamp(CDSScript* script);
+	// !DECL 0x00438d70 END
+	// !DECL 0x00438da0 BEGIN
+	/* 438DA0 */ static int OpMin(CDSScript* script);
+	// !DECL 0x00438da0 END
+	// !DECL 0x00438dc0 BEGIN
+	/* 438DC0 */ static int OpMax(CDSScript* script);
+	// !DECL 0x00438dc0 END
 	// !DECL 0x00438c40 BEGIN
 	/* 438C40 */ uint CallExport(int param_1, int param_2, void* param_3);
 	// !DECL 0x00438c40 END
