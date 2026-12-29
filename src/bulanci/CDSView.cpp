@@ -7,7 +7,7 @@
 CDSView* CDSView::mouseCapture;
 
 // !FUNC 0x0047c690 BEGIN
-ClassRegEntry viewClass(23, &objectClass, CDSView::CreateObject);
+ClassRegEntry viewClass(CDSView::ClassId, &objectClass, CDSView::CreateObject);
 // !FUNC 0x0047c690 END
 
 // !FUNC 0x0047e5f0 BEGIN

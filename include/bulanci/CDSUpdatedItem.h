@@ -26,6 +26,8 @@ public:
 
 class __declspec(novtable) IDSUpdated : public IDSInterface {
 public:
+    enum { InterfaceId = 5 };
+
     // !DECL 0x004034d0 BEGIN
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x004034d0 END

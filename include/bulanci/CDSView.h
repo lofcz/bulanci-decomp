@@ -66,6 +66,8 @@ extern CDSClassRegistry userDataInterface;
 
 class __declspec(novtable) IDSEventHandler : public IDSInterface {
 public:
+    enum { InterfaceId = 4 };
+
     // !DECL 0x00402880 BEGIN
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x00402880 END
@@ -108,6 +110,8 @@ public:
 
 class __declspec(novtable) IDSUserData : public IDSInterface {
 public:
+    enum { InterfaceId = 17 };
+
     // !DECL 0x00402890 BEGIN
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x00402890 END
@@ -120,6 +124,8 @@ class CDSView : public CDSChained, public IDSEventHandler, public IDSUserData {
     friend class CGaming;
     friend class IDSBitmap;
 public:
+    enum { ClassId = 0x17 };
+
     // !DECL 0x00403390 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x00403390 END
