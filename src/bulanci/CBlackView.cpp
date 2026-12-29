@@ -19,8 +19,7 @@ void CBlackView::OnDraw(void* param_1) { STUB_BODY(); }
 
 // !FUNC 0x00404e00 BEGIN
 /* 404E00-404E78 00078 */
-CBlackView* CBlackView::CreateObject() {
+void* __cdecl CBlackView::CreateObject() {
     return new CBlackView;
 }
 // !FUNC 0x00404e00 END
-

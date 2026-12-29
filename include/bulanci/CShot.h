@@ -48,7 +48,7 @@ public:
 	/* 417BD0 */ void CShot_Draw();
 	// !DECL 0x00417bd0 END
 	// !DECL 0x00418f70 BEGIN
-	/* 418F70 */ static CShot* CreateObject();
+	/* 418F70 */ static void* __cdecl CreateObject();
 	// !DECL 0x00418f70 END
 	// !DECL 0x00418ed0 BEGIN
 	/* 418ED0 */ uchar CShot_ReleaseViaVtable_thunk_Sub88(int param_1);

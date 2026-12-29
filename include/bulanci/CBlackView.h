@@ -15,7 +15,7 @@ public:
 	/* 404590 */ void OnDraw(void* param_1);
 	// !DECL 0x00404590 END
 	// !DECL 0x00404e00 BEGIN
-	/* 404E00 */ static CBlackView* CreateObject();
+	/* 404E00 */ static void* __cdecl CreateObject();
 	// !DECL 0x00404e00 END
 };
 

@@ -92,7 +92,7 @@ uchar CShot::CShot_ReleaseViaVtable_thunk_Sub88(int param_1) { STUB_BODY(); retu
 
 // !FUNC 0x00418f70 BEGIN
 /* 418F70-418FD7 00067 */
-CShot* CShot::CreateObject() {
+void* __cdecl CShot::CreateObject() {
     return new CShot;
 }
 // !FUNC 0x00418f70 END
@@ -242,4 +242,3 @@ void CShot::ResolveHit(CGameView* target, CGaming* world) {
     }
 }
 // !FUNC 0x0041dd70 END
-

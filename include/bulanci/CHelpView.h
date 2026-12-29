@@ -11,6 +11,10 @@ public:
 	// !DECL 0x00421900 BEGIN
 	/* 421900 */ uchar* CHelpView_GetClassTable();
 	// !DECL 0x00421900 END
+	// !DECL 0x00421ba0 BEGIN
+	/* 421BA0 */ static void* __cdecl CreateObject();
+	// !DECL 0x00421ba0 END
 };
+STATIC_ASSERT(sizeof(CHelpView) == 0x68);
 
 #endif

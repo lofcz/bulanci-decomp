@@ -15,7 +15,7 @@ public:
 	/* 416FC0 */ explicit CObstacle(const RECT& rect);
 	// !DECL 0x00416fc0 END
 	// !DECL 0x00418d00 BEGIN
-	/* 418D00 */ static CObstacle* CreateObject();
+	/* 418D00 */ static void* __cdecl CreateObject();
 	// !DECL 0x00418d00 END
 };
 

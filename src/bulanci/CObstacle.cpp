@@ -9,7 +9,7 @@ uchar* CObstacle::CObstacle_GetClassTable() {
 
 // !FUNC 0x00418d00 BEGIN
 /* 418D00-418D67 00067 */
-CObstacle* CObstacle::CreateObject() {
+void* __cdecl CObstacle::CreateObject() {
     return new CObstacle;
 }
 // !FUNC 0x00418d00 END
