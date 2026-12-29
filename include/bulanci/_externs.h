@@ -5,10 +5,7 @@
 // stub write `return &DAT_xxxx;` and produce a relocation that pairs
 // against the original .obj.
 //
-// All entries are declared as `unsigned char` so the resulting COFF
-// relocation type is a plain 32-bit absolute DIR32 in both objects.
-// Cast the address in the function body to whatever type the function
-// actually returns: `return reinterpret_cast<T*>(&DAT_xxxx);`.
+// Symbols with unknown types default to unsigned char.
 
 #ifndef BULANCI_EXTERNS_H
 #define BULANCI_EXTERNS_H
@@ -285,9 +282,9 @@ extern unsigned char DAT_004aead8;
 extern unsigned char DAT_004aeadc;
 extern unsigned char DAT_004aeb20;
 extern unsigned char DAT_004aef24;
-extern unsigned char DAT_004aef88;
+extern unsigned int DAT_004aef88[];
 extern unsigned char DAT_004aef98;
-extern unsigned char DAT_004aefa8;
+extern unsigned int DAT_004aefa8[];
 extern unsigned char DAT_004aefb8;
 extern unsigned char DAT_004aeff8;
 extern unsigned char DAT_004af008;
@@ -480,8 +477,8 @@ extern unsigned char DAT_004b3ba0;
 extern unsigned char DAT_004b3ba4;
 extern unsigned char DAT_004b3ba8;
 extern unsigned char DAT_004b3bac;
-extern unsigned char DAT_004b3bd8;
-extern unsigned char DAT_004b3bdc;
+extern unsigned int DAT_004b3bd8;
+extern unsigned int DAT_004b3bdc;
 extern unsigned char DAT_004b3be0;
 extern unsigned char DAT_004b7be0;
 extern unsigned char DAT_004b7be4;
@@ -679,7 +676,7 @@ extern unsigned char DAT_004ba1f8;
 /* IMAGE_DOS_HEADER_ (1) */
 extern unsigned char IMAGE_DOS_HEADER_00400000;
 
-/* LAB_ (552) */
+/* LAB_ (551) */
 extern unsigned char LAB_00408fd0;
 extern unsigned char LAB_00408ff0;
 extern unsigned char LAB_00409010;

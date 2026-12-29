@@ -11,9 +11,9 @@ A C++ function body like
     void* CFoo::FUN_xxxx() { return &DAT_004b3b20; }
 
 can only produce a matching COFF relocation if `DAT_004b3b20` is a
-visible symbol in our compilation unit.  This script writes one big
-`extern "C" unsigned char NAME;` block covering every such name so
-hand-matched bodies can reference them by name.
+visible symbol in our compilation unit.  This script writes an
+`extern "C"` block covering every such name so hand-matched bodies
+can reference them by name.
 
 Linker name matters: MSVC adds a leading `_` to C-linkage data
 symbols in 32-bit mode.  `demangle_obj_symbols.py` strips that prefix
@@ -44,10 +44,7 @@ HEADER = """\
 // stub write `return &DAT_xxxx;` and produce a relocation that pairs
 // against the original .obj.
 //
-// All entries are declared as `unsigned char` so the resulting COFF
-// relocation type is a plain 32-bit absolute DIR32 in both objects.
-// Cast the address in the function body to whatever type the function
-// actually returns: `return reinterpret_cast<T*>(&DAT_xxxx);`.
+// Symbols with unknown types default to unsigned char.
 
 #ifndef BULANCI_EXTERNS_H
 #define BULANCI_EXTERNS_H
@@ -66,6 +63,16 @@ FOOTER = """\
 
 #endif
 """
+
+
+DECLARATIONS = {
+    # Sound indices selected by CBulanek at 4166B0 and 416690.
+    "DAT_004aef88": "unsigned int DAT_004aef88[]",
+    "DAT_004aefa8": "unsigned int DAT_004aefa8[]",
+    # Elapsed and starting ticks initialized in CDSApp at 42E770.
+    "DAT_004b3bd8": "unsigned int DAT_004b3bd8",
+    "DAT_004b3bdc": "unsigned int DAT_004b3bdc",
+}
 
 
 def parse_obj(path):
@@ -163,7 +170,8 @@ def main():
         names = buckets[prefix]
         body.append(f"/* {prefix} ({len(names)}) */")
         for n in names:
-            body.append(f"extern unsigned char {n};")
+            declaration = DECLARATIONS.get(n, f"unsigned char {n}")
+            body.append(f"extern {declaration};")
         body.append("")
 
     out = HEADER + "\n".join(body) + FOOTER
