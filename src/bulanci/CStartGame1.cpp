@@ -1,4 +1,5 @@
 #include "CStartGame1.h"
+#include "_Globals.h"
 
 // !FUNC 0x00401280 BEGIN
 /* 401280-40128B 0000B */
@@ -31,7 +32,12 @@ uchar CStartGame1::CStartGame1_OnRadioChange(short param_1, void* param_2, uint 
 
 // !FUNC 0x0040ae90 BEGIN
 /* 40AE90-40AECB 0003B */
-uchar CStartGame1::CStartGame1_OnEvent(ushort param_1) { STUB_BODY(); return 0; }
+void CStartGame1::CStartGame1_OnEvent(ushort message, uint first, uint second) {
+    if (message == 0xcf)
+        _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(parent), 0x100, 0xcf, 0, 0);
+    else
+        CDSApp_RouteSyntheticCloseEvent(message, first, second);
+}
 // !FUNC 0x0040ae90 END
 
 // !FUNC 0x0040c650 BEGIN

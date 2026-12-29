@@ -1,9 +1,9 @@
 #ifndef _C_START_GAME1
 #define _C_START_GAME1
 
-#include <globals.h>
+#include "CWindow.h"
 
-class CStartGame1 {
+class CStartGame1 : public CWindow {
 public:
 	// !DECL 0x00401280 BEGIN
 	/* 401280 */ int CStartGame1_GetEmbeddedCGamePtr();
@@ -21,7 +21,7 @@ public:
 	/* 40AE30 */ uchar CStartGame1_OnRadioChange(short param_1, void* param_2, uint param_3);
 	// !DECL 0x0040ae30 END
 	// !DECL 0x0040ae90 BEGIN
-	/* 40AE90 */ uchar CStartGame1_OnEvent(ushort param_1);
+	/* 40AE90 */ void CStartGame1_OnEvent(ushort message, uint first, uint second);
 	// !DECL 0x0040ae90 END
 	// !DECL 0x0040c650 BEGIN
 	/* 40C650 */ uchar CStartGame1_BuildUi(uchar param_1);
