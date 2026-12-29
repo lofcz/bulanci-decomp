@@ -18,6 +18,7 @@
 #include "CScore.h"
 #include "CSetupDlg.h"
 #include "CPoem.h"
+#include "CDSJpegImage.h"
 #include "CDSMpxStream.h"
 #include "CDSBmpImage.h"
 #include "CHistoryScript.h"
@@ -321,8 +322,8 @@ CBulanci::CBulanci()
     cursor = 0;
     bounds = CDSRect(0, 0, 800, 600);
     showScore = false;
-    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7d80));
-    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7e08));
+    ClassRegEntry::InitializeClassIdLookup(&jpegImageClass);
+    ClassRegEntry::InitializeClassIdLookup(&flxFileClass);
     ClassRegEntry::InitializeClassIdLookup(&bmpImageClass);
     ClassRegEntry::InitializeClassIdLookup(&mpxStreamClass);
     ClassRegEntry::InitializeClassIdLookup(&audioBankClass);
