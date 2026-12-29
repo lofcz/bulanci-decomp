@@ -113,7 +113,7 @@ IDSStream* CDSSafeStream::GetThreadSlice() {
     DWORD id = GetCurrentThreadId();
     CDSSafeStreamInfo* item = static_cast<CDSSafeStreamInfo*>(threadSlices.GetFirst());
     if (!item)
-        _Globals::RaiseStreamException(8, reinterpret_cast<int*>(static_cast<IDSStream*>(this)));
+        _Globals::RaiseStreamException(8, this);
 
     while (item) {
         if (item->threadId == id)
