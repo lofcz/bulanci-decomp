@@ -113,7 +113,7 @@ void CDSDirectSound::CDSView_DispatchEvent(CDSEventRecord* event) {
     if (player->notifyOnCompletion) {
         IDSEventHandler* listener = player->receiver;
         if (listener && listener != this)
-            listener->SendEvent(CDSEventRecord::Notify, GameEvent::SoundEnded, reinterpret_cast<uint>(player), 0);
+            listener->SendEvent(CDSEventRecord::Notify, GameEvent::SoundEnded, event->first, 0);
     }
     int index = activePlayers.IndexOf(player);
     if (index >= 0)
@@ -125,12 +125,13 @@ void CDSDirectSound::CDSView_DispatchEvent(CDSEventRecord* event) {
 
 // !FUNC 0x0043cbc0 BEGIN
 void CDSDirectSound::InitPrimary(HWND window, ushort channelCount, uint rate, ushort bits) {
-    sampleRate = rate;
-    bitsPerSample = bits;
-    channels = channelCount;
-    bufferSize = 0;
+    primaryFormat.sampleRate = rate;
+    primaryFormat.bitsPerSample = bits;
+    primaryFormat.channels = channelCount;
+    primaryFormat.byteLength = 0;
     if (FAILED(CoCreateInstance(CLSID_DirectSound, 0, CLSCTX_ALL, IID_IDirectSound,
-                                reinterpret_cast<void**>(&device))) || FAILED(device->Initialize(0))) {
+                                reinterpret_cast<void**>(&device))) ||
+        FAILED(device->Initialize(0))) {
         if (device)
             device->Release();
         device = 0;
@@ -140,7 +141,8 @@ void CDSDirectSound::InitPrimary(HWND window, ushort channelCount, uint rate, us
         tWAVEFORMATEX format;
         CDSApp::CDSApp_FillPCMWaveFormat(&format, channelCount, rate, bits);
         primaryBuffer = CreateSoundBuffer(channelCount, rate, bits, DSBCAPS_PRIMARYBUFFER, 0);
-        if (SUCCEEDED(primaryBuffer->SetFormat(&format)) && SUCCEEDED(primaryBuffer->Play(0, 0, DSBPLAY_LOOPING)))
+        if (SUCCEEDED(primaryBuffer->SetFormat(&format)) &&
+            SUCCEEDED(primaryBuffer->Play(0, 0, DSBPLAY_LOOPING)))
             return;
         primaryBuffer->Release();
         primaryBuffer = 0;
@@ -190,7 +192,7 @@ CDSDirectSound::CDSDirectSound() {
     primaryBuffer = 0;
     currentSound = this;
     EnableEvents(CDSEventRecord::Notify);
-    Scheduler_RegisterEventSlot(0, PlaybackPollIntervalMs, EventSlot::TrackTime | EventSlot::Repeat);
+    Scheduler_RegisterEventSlot(PlaybackTimer, PlaybackPollIntervalMs, EventSlot::TrackTime | EventSlot::Repeat);
     wakeEvent = CreateEventW(0, FALSE, FALSE, 0);
     if (wakeEvent == INVALID_HANDLE_VALUE)
         CDSApiException::CDSApiException_ThrowFromGetLastError();

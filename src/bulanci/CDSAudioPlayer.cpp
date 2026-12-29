@@ -185,24 +185,25 @@ void CDSAudioPlayer::ApplyEffectiveVolume(bool force) {
 bool CDSAudioPlayer::UpdatePlaybackPosition() {
     bool ended = false;
     if (soundBuffer) {
-        uint length = input->format.byteLength;
-        DWORD play, write;
-        CDSDirectSound::CheckResult(soundBuffer->GetCurrentPosition(&play, &write));
-        if (play < playCursor)
+        uint sourceLength = input->format.byteLength;
+        DWORD playPosition, writePosition;
+        CDSDirectSound::CheckResult(soundBuffer->GetCurrentPosition(&playPosition, &writePosition));
+        if (playPosition < playCursor)
             bufferStart += bufferBytes;
-        if (bufferStart + play >= length) {
+        if (bufferStart + playPosition >= sourceLength) {
             if (!looping) {
                 soundBuffer->Stop();
                 playing = false;
                 ended = true;
             }
-            bufferStart -= length;
+            bufferStart -= sourceLength;
         }
-        playCursor = play;
+        playCursor = playPosition;
     } else {
         const IDSAudioSource::Format& format = input->format;
-        bufferStart = static_cast<uint>(static_cast<ulonglong>(elapsedMilliseconds - startTimeMs)
-            * (format.bitsPerSample / 8) * format.sampleRate * format.channels / 1000);
+        ulonglong elapsedMs = elapsedMilliseconds - startTimeMs;
+        bufferStart = static_cast<uint>(elapsedMs * (format.bitsPerSample / 8)
+                                        * format.sampleRate * format.channels / 1000);
         if (bufferStart > format.byteLength) {
             if (!looping) {
                 playing = false;
@@ -289,21 +290,21 @@ bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() {
 void CDSAudioPlayer::FillDirectSoundBuffer() {
     refilling = true;
     try {
-        uint length = input->format.byteLength;
-        uint count = chunkBytes;
-        if (!looping && length - bytesRead < count)
-            count = length - bytesRead;
+        uint sourceLength = input->format.byteLength;
+        uint audioBytes = chunkBytes;
+        if (!looping && sourceLength - bytesRead < audioBytes)
+            audioBytes = sourceLength - bytesRead;
         void* data = 0;
         DWORD lockedBytes = chunkBytes;
         if (soundBuffer)
             CDSDirectSound::CheckResult(soundBuffer->Lock(writeCursor, chunkBytes, &data, &lockedBytes, 0, 0, 0));
-        if (count)
-            input->Read(&sourceHandle, data, count);
-        bytesRead += count;
-        if (bytesRead >= length && looping)
-            bytesRead -= length;
-        if (count < chunkBytes && soundBuffer)
-            memset(static_cast<uchar*>(data) + count, 0, chunkBytes - count);
+        if (audioBytes)
+            input->Read(&sourceHandle, data, audioBytes);
+        bytesRead += audioBytes;
+        if (bytesRead >= sourceLength && looping)
+            bytesRead -= sourceLength;
+        if (audioBytes < chunkBytes && soundBuffer)
+            memset(static_cast<uchar*>(data) + audioBytes, 0, chunkBytes - audioBytes);
         if (soundBuffer)
             CDSDirectSound::CheckResult(soundBuffer->Unlock(data, lockedBytes, 0, 0));
         writeCursor += chunkBytes;

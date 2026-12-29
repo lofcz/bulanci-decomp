@@ -5,6 +5,7 @@
 #include "CDSView.h"
 #include "CDSWorkingThread.h"
 #include "CDSDSPtr.h"
+#include "IDSAudioSource.h"
 #include "CDSDirectXException.h"
 #include <Guiddef.h>
 
@@ -60,35 +61,33 @@ struct IDirectSound : IUnknown {
 
 struct IDirectSoundBuffer : IUnknown {
     virtual HRESULT __stdcall GetCaps(_DSBCAPS*) = 0;
-    virtual HRESULT __stdcall GetCurrentPosition(DWORD*, DWORD*) = 0;
+    virtual HRESULT __stdcall GetCurrentPosition(DWORD* playCursor, DWORD* writeCursor) = 0;
     virtual HRESULT __stdcall GetFormat(tWAVEFORMATEX*, DWORD, DWORD*) = 0;
     virtual HRESULT __stdcall GetVolume(long*) = 0;
     virtual HRESULT __stdcall GetPan(long*) = 0;
     virtual HRESULT __stdcall GetFrequency(DWORD*) = 0;
     virtual HRESULT __stdcall GetStatus(DWORD*) = 0;
     virtual HRESULT __stdcall Initialize(IDirectSound*, const DSBUFFERDESC1*) = 0;
-    virtual HRESULT __stdcall Lock(DWORD, DWORD, void**, DWORD*, void**, DWORD*, DWORD) = 0;
-    virtual HRESULT __stdcall Play(DWORD, DWORD, DWORD) = 0;
+    virtual HRESULT __stdcall Lock(DWORD offset, DWORD bytes, void** data, DWORD* lockedBytes,
+                                   void** wrappedData, DWORD* wrappedBytes, DWORD flags) = 0;
+    virtual HRESULT __stdcall Play(DWORD reserved, DWORD priority, DWORD flags) = 0;
     virtual HRESULT __stdcall SetCurrentPosition(DWORD) = 0;
     virtual HRESULT __stdcall SetFormat(const tWAVEFORMATEX*) = 0;
     virtual HRESULT __stdcall SetVolume(long) = 0;
     virtual HRESULT __stdcall SetPan(long) = 0;
     virtual HRESULT __stdcall SetFrequency(DWORD) = 0;
     virtual HRESULT __stdcall Stop() = 0;
-    virtual HRESULT __stdcall Unlock(void*, DWORD, void*, DWORD) = 0;
+    virtual HRESULT __stdcall Unlock(void* data, DWORD bytes, void* wrappedData, DWORD wrappedBytes) = 0;
     virtual HRESULT __stdcall Restore() = 0;
 };
 
 class CDSDirectSound : public CDSObject, public IDSUpdated,
                        public IDSEventHandler, public IDSRunnable, public CDSDSPtr {
-    enum { PlaybackPollIntervalMs = 80 };
+    enum { PlaybackTimer = 0, PlaybackPollIntervalMs = 80 };
 
     IDirectSound* device;
     IDirectSoundBuffer* primaryBuffer;
-    uint bufferSize;
-    ushort channels;
-    ushort bitsPerSample;
-    uint sampleRate;
+    IDSAudioSource::Format primaryFormat;
     bool stopping;
     HANDLE wakeEvent;
 
