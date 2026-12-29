@@ -7,7 +7,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047b950 BEGIN
-ClassRegEntry setupDlgClass(0x80a, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CSetupDlg::CreateObject);
+ClassRegEntry setupDlgClass(0x80a, &DAT_004b335c, CSetupDlg::CreateObject);
 // !FUNC 0x0047b950 END
 
 // !FUNC 0x0047e160 BEGIN

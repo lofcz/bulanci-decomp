@@ -7,7 +7,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047b110 BEGIN
-ClassRegEntry buttonClass(0x7da, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CButton::CreateObject);
+ClassRegEntry buttonClass(0x7da, &DAT_004b3bac, CButton::CreateObject);
 // !FUNC 0x0047b110 END
 
 // !FUNC 0x0047dea0 BEGIN

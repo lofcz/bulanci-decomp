@@ -9,7 +9,7 @@ extern "C" const uint bindingLabelIndices[6];
 extern "C" const wchar_t* const scanCodeNames[256];
 
 // !FUNC 0x0047b740 BEGIN
-ClassRegEntry keybShowClass(0x7e9, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CKeybShow::CreateObject);
+ClassRegEntry keybShowClass(0x7e9, &DAT_004b335c, CKeybShow::CreateObject);
 // !FUNC 0x0047b740 END
 
 // !FUNC 0x0047e0b0 BEGIN

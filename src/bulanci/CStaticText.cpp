@@ -4,7 +4,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047b0b0 BEGIN
-ClassRegEntry staticTextClass(0x7d7, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CStaticText::CreateObject);
+ClassRegEntry staticTextClass(0x7d7, &DAT_004b3bac, CStaticText::CreateObject);
 // !FUNC 0x0047b0b0 END
 
 // !FUNC 0x0047de80 BEGIN

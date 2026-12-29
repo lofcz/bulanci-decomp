@@ -13,7 +13,7 @@ namespace {
 }
 
 // !FUNC 0x0047c140 BEGIN
-ClassRegEntry switchClass(0x7d3, reinterpret_cast<ClassRegEntry*>(&DAT_004b830c), CSwitch::CreateObject);
+ClassRegEntry switchClass(0x7d3, &DAT_004b830c, CSwitch::CreateObject);
 // !FUNC 0x0047c140 END
 
 // !FUNC 0x0047e420 BEGIN

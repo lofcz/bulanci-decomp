@@ -12,7 +12,7 @@ static inline const wchar_t* PauseLabel(int index) {
 }
 
 // !FUNC 0x0047b920 BEGIN
-ClassRegEntry pauseDlgClass(0x808, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CPauseDlg::CreateObject);
+ClassRegEntry pauseDlgClass(0x808, &DAT_004b335c, CPauseDlg::CreateObject);
 // !FUNC 0x0047b920 END
 
 // !FUNC 0x0047e150 BEGIN
