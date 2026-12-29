@@ -36,6 +36,20 @@ int Random::Below(int limit) {
         self.assertIn("previous.Overlaps(", selected)
         self.assertNotIn("CDSRect::Overlaps(", selected)
 
+    def test_selecting_header_methods_keeps_their_includes_and_instantiations(self):
+        cases = (
+            ("CDSQueueStream", [0x428960], '#include "CDSStreams.h"'),
+            ("CLevelGuidList", [0x413410, 0x4144C0, 0x4146B0], "template void CDSArray<CDsString>::Resize"),
+            ("CLevelScript", [0x408F10, 0x408F30], '#include "CDSClassRegistry.h"'),
+            ("CDsString", [0x401340, 0x401D00, 0x4045D0], '#include "CDsString.h"'),
+        )
+        for unit, addresses, dependency in cases:
+            with self.subTest(unit=unit):
+                path = source_index.ROOT / "src/bulanci" / (unit + ".cpp")
+                selected = source_index.subset(path, addresses)
+                self.assertEqual(selected.count(dependency), 1)
+                self.assertEqual(selected, source_index.prefix(path))
+
 
 class ReviewTest(unittest.TestCase):
     def test_game_sources_have_no_comments_or_decompiler_placeholders(self):
