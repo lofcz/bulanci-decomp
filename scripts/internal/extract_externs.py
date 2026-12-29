@@ -51,15 +51,15 @@ HEADER = """\
 
 #ifdef __cplusplus
 class CDSPtrSlotVec;
+class CDSQueue;
 class CDSUpdatedItemRegistry;
 class CDSView;
-class _Globals;
 extern "C" {
 #else
 typedef struct CDSPtrSlotVec CDSPtrSlotVec;
+typedef struct CDSQueue CDSQueue;
 typedef struct CDSUpdatedItemRegistry CDSUpdatedItemRegistry;
 typedef struct CDSView CDSView;
-typedef struct _Globals _Globals;
 #endif
 
 """
@@ -75,8 +75,9 @@ FOOTER = """\
 
 
 DECLARATIONS = {
-    # Sound indices selected by CBulanek at 4166B0 and 416690.
+    # Sound indices selected by CBulanek at 4166B0, 416670 and 416690.
     "DAT_004aef88": "unsigned int DAT_004aef88[]",
+    "DAT_004aef98": "unsigned int DAT_004aef98[]",
     "DAT_004aefa8": "unsigned int DAT_004aefa8[]",
     # View focus state in 42C960, 42C990 and 42CFF0.
     "DAT_004b3b88": "CDSView* DAT_004b3b88",
@@ -90,7 +91,7 @@ DECLARATIONS = {
     "DAT_004b7be8": "CDSUpdatedItemRegistry* DAT_004b7be8",
     "DAT_004b7bec": "unsigned int DAT_004b7bec",
     # The event queue receives posted records at 42F390.
-    "DAT_004b7bf0": "_Globals* DAT_004b7bf0",
+    "DAT_004b7bf0": "CDSQueue* DAT_004b7bf0",
     # Resource slots and count in 42F4B0 and 42F530.
     "DAT_004b7bf8": "unsigned int DAT_004b7bf8",
     "DAT_004b7c10": "CDSPtrSlotVec DAT_004b7c10",

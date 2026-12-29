@@ -12,15 +12,15 @@
 
 #ifdef __cplusplus
 class CDSPtrSlotVec;
+class CDSQueue;
 class CDSUpdatedItemRegistry;
 class CDSView;
-class _Globals;
 extern "C" {
 #else
 typedef struct CDSPtrSlotVec CDSPtrSlotVec;
+typedef struct CDSQueue CDSQueue;
 typedef struct CDSUpdatedItemRegistry CDSUpdatedItemRegistry;
 typedef struct CDSView CDSView;
-typedef struct _Globals _Globals;
 #endif
 
 /* DAT_ (657) */
@@ -292,7 +292,7 @@ extern unsigned char DAT_004aeadc;
 extern unsigned char DAT_004aeb20;
 extern unsigned char DAT_004aef24;
 extern unsigned int DAT_004aef88[];
-extern unsigned char DAT_004aef98;
+extern unsigned int DAT_004aef98[];
 extern unsigned int DAT_004aefa8[];
 extern unsigned char DAT_004aefb8;
 extern unsigned char DAT_004aeff8;
@@ -493,7 +493,7 @@ extern unsigned char DAT_004b7be0;
 extern unsigned char DAT_004b7be4;
 extern CDSUpdatedItemRegistry* DAT_004b7be8;
 extern unsigned int DAT_004b7bec;
-extern _Globals* DAT_004b7bf0;
+extern CDSQueue* DAT_004b7bf0;
 extern unsigned char DAT_004b7bf4;
 extern unsigned int DAT_004b7bf8;
 extern unsigned char DAT_004b7bfc;
