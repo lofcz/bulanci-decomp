@@ -1,13 +1,24 @@
 #include "CIcon.h"
+#include "_Globals.h"
 
 // !FUNC 0x00403070 BEGIN
-/* 403070-403098 00028 */
-uchar CIcon::CIcon_OnMouseDown(uint param_1, short param_2) { STUB_BODY(); return 0; }
+void CIcon::OnMouseDown(int, int buttons) {
+    if (static_cast<ushort>(buttons) == 1) {
+        down = true;
+        ClaimModalFocusOnPress();
+        Invalidate(0, false);
+    }
+}
 // !FUNC 0x00403070 END
 
 // !FUNC 0x004030a0 BEGIN
-/* 4030A0-4030AE 0000E */
-uchar CIcon::CIcon_Invalidate(int* param_1) { STUB_BODY(); return 0; }
+void CIcon::OnMouseEnter(const int*) {
+    Invalidate(0, false);
+}
+
+void CIcon::OnMouseLeave(const int*) {
+    Invalidate(0, false);
+}
 // !FUNC 0x004030a0 END
 
 // !FUNC 0x00403e40 BEGIN
@@ -16,8 +27,17 @@ void CIcon::CIcon_Render(uchar param_1) { STUB_BODY(); }
 // !FUNC 0x00403e40 END
 
 // !FUNC 0x00403ea0 BEGIN
-/* 403EA0-403F20 00080 */
-uchar CIcon::CIcon_OnMouseUp(uint param_1, uchar param_2) { STUB_BODY(); return 0; }
+void CIcon::OnMouseUp(int point, int buttons) {
+    if ((buttons & 1) && down) {
+        down = false;
+        CDSView_OnMouseUpModalInputRefresh();
+        Invalidate(0, false);
+        if (HitTest(reinterpret_cast<const int*>(point))) {
+            _Globals::CDSAudioPlayer_PlayAndRelease(_Globals::TriggerBankSample(1, 0, 20, 0, 0, true), false);
+            _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(parent), 0x100, command, 0, 0);
+        }
+    }
+}
 // !FUNC 0x00403ea0 END
 
 // !FUNC 0x004049e0 BEGIN

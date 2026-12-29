@@ -1,22 +1,32 @@
 #ifndef _C_ICON
 #define _C_ICON
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CIcon {
+class CIcon : public CDSView {
+    struct ImageRef {
+        CDSImage* image;
+        ImageRef();
+        ~ImageRef();
+    };
+    ImageRef states[3];
+    bool down;
+    ushort command;
+
 public:
 	// !DECL 0x00403070 BEGIN
-	/* 403070 */ uchar CIcon_OnMouseDown(uint param_1, short param_2);
-	// !DECL 0x00403070 END
+    virtual void OnMouseDown(int, int buttons);
+    // !DECL 0x00403070 END
 	// !DECL 0x004030a0 BEGIN
-	/* 4030A0 */ uchar CIcon_Invalidate(int* param_1);
-	// !DECL 0x004030a0 END
+    virtual void OnMouseEnter(const int*);
+    virtual void OnMouseLeave(const int*);
+    // !DECL 0x004030a0 END
 	// !DECL 0x00403e40 BEGIN
 	/* 403E40 */ void CIcon_Render(uchar param_1);
 	// !DECL 0x00403e40 END
 	// !DECL 0x00403ea0 BEGIN
-	/* 403EA0 */ uchar CIcon_OnMouseUp(uint param_1, uchar param_2);
-	// !DECL 0x00403ea0 END
+    virtual void OnMouseUp(int point, int buttons);
+    // !DECL 0x00403ea0 END
 	// !DECL 0x004049e0 BEGIN
 	/* 4049E0 */ void* CIcon_ctor(void* param_1);
 	// !DECL 0x004049e0 END
@@ -42,5 +52,6 @@ public:
 	/* 4086E0 */ void* CIcon_BuildAt(int param_1, int param_2, ushort param_3, int param_4);
 	// !DECL 0x004086e0 END
 };
+STATIC_ASSERT(sizeof(CIcon) == 0x78);
 
 #endif
