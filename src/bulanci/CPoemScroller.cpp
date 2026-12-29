@@ -9,7 +9,7 @@
 #include <string.h>
 
 // !FUNC 0x0047c1a0 BEGIN
-ClassRegEntry poemScrollerClass(0x7fc, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac),
+ClassRegEntry poemScrollerClass(0x7fc, &DAT_004b3bac,
     CPoemScroller::CreateObject);
 // !FUNC 0x0047c1a0 END
 
@@ -31,7 +31,7 @@ CDSInterfaceLink poemScrollerUpdated(&poemScrollerClass, &DAT_004b7c40,
 // !FUNC 0x0047e450 END
 
 CDSObject* CPoemScroller::GetOwner() {
-    return reinterpret_cast<CDSObject*>(this);
+    return this;
 }
 
 void CPoemScroller::ReleaseObject() {
@@ -206,7 +206,7 @@ CPoemScroller::CPoemScroller() {
     bounds.SetOrigin(IDSImage::Point(10, 384));
     bounds.SetCorner(215, 550);
     IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
-    CDSFont* face = reinterpret_cast<CDSFont*>(resources->GetResource(0x100af, 0));
+    CDSFont* face = static_cast<CDSFont*>(resources->GetResource(0x100af, 0));
     SetFont(font, face);
     style.color = ~0u;
     style.flags = 16;
