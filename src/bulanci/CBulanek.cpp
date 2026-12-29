@@ -127,12 +127,6 @@ bool CBulanek::IsLocalPlayer() const {
 }
 // !FUNC 0x00416720 END
 
-// !FUNC 0x00416830 BEGIN
-/* 416830-416859 00029 */
-uchar CBulanek::CBulanek_PostScriptEvent(uchar param_1, ushort param_2, uint param_3, uint param_4) { STUB_BODY(); return 0; }
-// !FUNC 0x00416830 END
-
-
 // !FUNC 0x004172d0 BEGIN
 /* 4172D0-417375 000A5 */
 uchar CBulanek::CBulanek_ArmTournamentSchedulerDelays(int param_1) { STUB_BODY(); return 0; }
@@ -231,18 +225,6 @@ void CBulanek::SnapPositionToFacingAxis() {
         SetPosition(bounds.left, facingAxis);
 }
 // !FUNC 0x00417910 END
-
-// !FUNC 0x00417e40 BEGIN
-/* 417E40-417E76 00036 */
-bool CBulanek::CGaming_IsPlayerSlotOccupied(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00417e40 END
-
-// !FUNC 0x00417f80 BEGIN
-/* 417F80-417FAD 0002D */
-uint CBulanek::CBulanek_GetKillerGenderByteAtSlot(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00417f80 END
-
-
 
 // !FUNC 0x00418e90 BEGIN
 /* 418E90-418E96 00006 */

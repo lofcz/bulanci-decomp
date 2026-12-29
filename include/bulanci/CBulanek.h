@@ -48,9 +48,6 @@ public:
 	// !DECL 0x00416720 BEGIN
 	/* 416720 */ bool IsLocalPlayer() const;
 	// !DECL 0x00416720 END
-	// !DECL 0x00416830 BEGIN
-	/* 416830 */ uchar CBulanek_PostScriptEvent(uchar param_1, ushort param_2, uint param_3, uint param_4);
-	// !DECL 0x00416830 END
 	// !DECL 0x004172d0 BEGIN
 	/* 4172D0 */ uchar CBulanek_ArmTournamentSchedulerDelays(int param_1);
 	// !DECL 0x004172d0 END
@@ -87,12 +84,6 @@ public:
 	// !DECL 0x00417910 BEGIN
 	/* 417910 */ void SnapPositionToFacingAxis();
 	// !DECL 0x00417910 END
-	// !DECL 0x00417e40 BEGIN
-	/* 417E40 */ bool CGaming_IsPlayerSlotOccupied(uchar param_1);
-	// !DECL 0x00417e40 END
-	// !DECL 0x00417f80 BEGIN
-	/* 417F80 */ uint CBulanek_GetKillerGenderByteAtSlot(uchar param_1);
-	// !DECL 0x00417f80 END
 	// !DECL 0x00418e90 BEGIN
 	/* 418E90 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00418e90 END
