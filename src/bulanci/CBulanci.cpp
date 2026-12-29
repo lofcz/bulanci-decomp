@@ -13,6 +13,8 @@
 #include "CDSWav.h"
 #include <string.h>
 #include "CDSScript.h"
+#include "CDSDsmFile.h"
+#include "CLevelScript.h"
 #include "CDSApiException.h"
 #include "CMsgDialog.h"
 #include "CScore.h"
@@ -127,8 +129,8 @@ CBulanci::CBulanci()
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7dc4));
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7e4c));
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3ae0));
-    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3a64));
-    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3488));
+    ClassRegEntry::InitializeClassIdLookup(&dsmClass);
+    ClassRegEntry::InitializeClassIdLookup(&levelScriptClass);
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3450));
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b38e8));
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3894));
@@ -318,7 +320,7 @@ void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
             level->sortOrder = script->GetGlobalVar(1);
             level->name.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(2)));
             level->storage.Reset(storage);
-            _Globals::CDSObject_AddRef(storage);
+            storage->AddRef();
             levels.Insert(level, 0, true);
         }
     }
@@ -385,16 +387,6 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
 }
 // !FUNC 0x0040a290 END
 
-// !FUNC 0x0040abc0 BEGIN
-/* 40ABC0-40ABC8 00008 */
-uchar CBulanci::CLoadingLevel_SetProgress(uint param_1, uint param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0040abc0 END
-
-// !FUNC 0x00410e20 BEGIN
-/* 410E20-411010 001F0 */
-uchar CBulanci::CGameCounterCtor(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00410e20 END
-
 // !FUNC 0x00413940 BEGIN
 /* 413940-4139A4 00064 */
 uint CBulanci::CGame_FindLevelScoreInChain(uchar param_1) { STUB_BODY(); return 0; }
@@ -455,26 +447,6 @@ CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, 
 }
 // !FUNC 0x00422550 END
 
-// !FUNC 0x00423f70 BEGIN
-/* 423F70-423F9C 0002C */
-uchar CBulanci::CMenu_EnableAllRuch(char param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00423f70 END
-
-// !FUNC 0x004252a0 BEGIN
-/* 4252A0-4252E9 00049 */
-void CBulanci::CMenu_LoadBackgroundMusic(uint param_1) { STUB_BODY(); }
-// !FUNC 0x004252a0 END
-
-// !FUNC 0x004252f0 BEGIN
-/* 4252F0-425333 00043 */
-uchar CBulanci::CMenu_SetDayNightBg(char param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004252f0 END
-
-// !FUNC 0x00425400 BEGIN
-/* 425400-425447 00047 */
-uchar CBulanci::CMenu_PollDayNight(char param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00425400 END
-
 // !FUNC 0x00427e30 BEGIN
 /* 427E30-427F6D 0013D */
 CShotCounter* CBulanci::CShotCounterCtor(int param_1, uint param_2) { STUB_BODY(); return 0; }
@@ -484,41 +456,6 @@ CShotCounter* CBulanci::CShotCounterCtor(int param_1, uint param_2) { STUB_BODY(
 /* 4280F0-428869 00779 */
 uchar CBulanci::CPanelCtor(uint param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004280f0 END
-
-// !FUNC 0x00429a80 BEGIN
-/* 429A80-429AE9 00069 */
-uchar CBulanci::CDSApp_RefreshBlitDestRect(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00429a80 END
-
-// !FUNC 0x00429af0 BEGIN
-/* 429AF0-429B81 00091 */
-int CBulanci::CDSApp_CreateDirectInputDevice(int param_1, int param_2, int param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x00429af0 END
-
-// !FUNC 0x00429b90 BEGIN
-/* 429B90-429BB0 00020 */
-uchar CBulanci::CBulanci_ReleasePrimarySurface(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00429b90 END
-
-// !FUNC 0x00429bb0 BEGIN
-/* 429BB0-429BCB 0001B */
-uchar CBulanci::CDSApp_OnDestroy(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00429bb0 END
-
-// !FUNC 0x0042a1c0 BEGIN
-/* 42A1C0-42A208 00048 */
-uchar CBulanci::CBulanci_RebuildBackBufferSurface(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042a1c0 END
-
-// !FUNC 0x0042a330 BEGIN
-/* 42A330-42A4F5 001C5 */
-uchar CBulanci::CBulanci_ResizeClientAndDisplayMode(int* param_1, int param_2, int param_3, int* param_4) { STUB_BODY(); return 0; }
-// !FUNC 0x0042a330 END
-
-// !FUNC 0x0042a500 BEGIN
-/* 42A500-42A54E 0004E */
-uchar CBulanci::CDSApp_SetWindowed(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042a500 END
 
 // !FUNC 0x0042c540 BEGIN
 /* 42C540-42C57B 0003B */
@@ -809,3 +746,35 @@ uint CBulanci::HandleException(CDSException* error) {
     return code;
 }
 // !FUNC 0x00401a70 END
+
+// !FUNC 0x00401280 BEGIN
+/* 401280-40128B 0000B */
+CGame* __stdcall CBulanci::GetCurrentGame() {
+    return static_cast<CBulanci*>(DAT_004b3b88)->GetGame();
+}
+// !FUNC 0x00401280 END
+
+// !FUNC 0x0040a680 BEGIN
+/* 40A680-40A724 000A4 */
+CBulanciConfigStore::CBulanciConfigStore() {
+    hydrated = 0;
+    LoadConfigFromRegistry();
+}
+// !FUNC 0x0040a680 END
+
+// !FUNC 0x004097d0 BEGIN
+/* 4097D0-4097DA 0000A */
+// Generated for the array of control bindings.
+// !FUNC 0x004097d0 END
+
+// !FUNC 0x004097e0 BEGIN
+/* 4097E0-4097F0 00010 */
+// Generated for the array of control bindings.
+// !FUNC 0x004097e0 END
+
+// !FUNC 0x00401050 BEGIN
+/* 401050-401057 00007 */
+uchar* CBulanci::GetLobbySettings() {
+    return game.LobbySettings();
+}
+// !FUNC 0x00401050 END

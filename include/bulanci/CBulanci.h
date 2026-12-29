@@ -9,7 +9,9 @@
 #include "IDSStream.h"
 
 #include "CDSApp.h"
+#include "CBulanciConfigStore.h"
 #include "CGame.h"
+#include "CDSAudioBank.h"
 
 class CBulanci : public CDSApp {
 	friend class CLevelScript;
@@ -19,20 +21,26 @@ class CBulanci : public CDSApp {
 	uint cursor;
 	CDynPtrArray resourceBanks;
 	struct ResourceReference {
-		CDSRegisteredObject* value;
+		CDSAudioBank* value;
 		ResourceReference() : value(0) {}
 		~ResourceReference() {
 			if (value)
-				value->objectVtable->release(value);
+				value->ReleaseObject();
 		}
 	} cachedResource;
 	CDsString commandLine;
 	bool showScore;
 public:
+	// !DECL 0x00401280 BEGIN
+	/* 401280 */ static CGame* __stdcall GetCurrentGame();
+	// !DECL 0x00401280 END
 	CGame* GetGame() { return &game; }
-		// !DECL 0x00401a70 BEGIN
-		/* 401A70 */ uint HandleException(CDSException* error);
-		// !DECL 0x00401a70 END
+	// !DECL 0x00401050 BEGIN
+	/* 401050 */ uchar* GetLobbySettings();
+	// !DECL 0x00401050 END
+    // !DECL 0x00401a70 BEGIN
+    /* 401A70 */ uint HandleException(CDSException* error);
+    // !DECL 0x00401a70 END
 
 	// !DECL 0x00402a90 BEGIN
 	static void* __cdecl CreateObject();
@@ -113,12 +121,6 @@ public:
 	// !DECL 0x004049d0 BEGIN
 	// Generated from CDSView::GetOwner.
 	// !DECL 0x004049d0 END
-	// !DECL 0x0040abc0 BEGIN
-	/* 40ABC0 */ uchar CLoadingLevel_SetProgress(uint param_1, uint param_2);
-	// !DECL 0x0040abc0 END
-	// !DECL 0x00410e20 BEGIN
-	/* 410E20 */ uchar CGameCounterCtor(uchar param_1);
-	// !DECL 0x00410e20 END
 	// !DECL 0x00413940 BEGIN
 	/* 413940 */ uint CGame_FindLevelScoreInChain(uchar param_1);
 	// !DECL 0x00413940 END
@@ -152,45 +154,12 @@ public:
 	// !DECL 0x00422550 BEGIN
 	/* 422550 */ static CDSAudioPlayer* CreateAudioPlayerFromResource(uint channel, uint key, uint position, IDSEventHandler* receiver, bool loop);
 	// !DECL 0x00422550 END
-	// !DECL 0x00423f70 BEGIN
-	/* 423F70 */ uchar CMenu_EnableAllRuch(char param_1);
-	// !DECL 0x00423f70 END
-	// !DECL 0x004252a0 BEGIN
-	/* 4252A0 */ void CMenu_LoadBackgroundMusic(uint param_1);
-	// !DECL 0x004252a0 END
-	// !DECL 0x004252f0 BEGIN
-	/* 4252F0 */ uchar CMenu_SetDayNightBg(char param_1);
-	// !DECL 0x004252f0 END
-	// !DECL 0x00425400 BEGIN
-	/* 425400 */ uchar CMenu_PollDayNight(char param_1);
-	// !DECL 0x00425400 END
 	// !DECL 0x00427e30 BEGIN
 	/* 427E30 */ CShotCounter* CShotCounterCtor(int param_1, uint param_2);
 	// !DECL 0x00427e30 END
 	// !DECL 0x004280f0 BEGIN
 	/* 4280F0 */ uchar CPanelCtor(uint param_1);
 	// !DECL 0x004280f0 END
-	// !DECL 0x00429a80 BEGIN
-	/* 429A80 */ uchar CDSApp_RefreshBlitDestRect(int param_1);
-	// !DECL 0x00429a80 END
-	// !DECL 0x00429af0 BEGIN
-	/* 429AF0 */ int CDSApp_CreateDirectInputDevice(int param_1, int param_2, int param_3);
-	// !DECL 0x00429af0 END
-	// !DECL 0x00429b90 BEGIN
-	/* 429B90 */ uchar CBulanci_ReleasePrimarySurface(int param_1);
-	// !DECL 0x00429b90 END
-	// !DECL 0x00429bb0 BEGIN
-	/* 429BB0 */ uchar CDSApp_OnDestroy(uchar param_1);
-	// !DECL 0x00429bb0 END
-	// !DECL 0x0042a1c0 BEGIN
-	/* 42A1C0 */ uchar CBulanci_RebuildBackBufferSurface(uchar param_1);
-	// !DECL 0x0042a1c0 END
-	// !DECL 0x0042a330 BEGIN
-	/* 42A330 */ uchar CBulanci_ResizeClientAndDisplayMode(int* param_1, int param_2, int param_3, int* param_4);
-	// !DECL 0x0042a330 END
-	// !DECL 0x0042a500 BEGIN
-	/* 42A500 */ uchar CDSApp_SetWindowed(uchar param_1);
-	// !DECL 0x0042a500 END
 	// !DECL 0x0042c540 BEGIN
 	/* 42C540 */ uchar CDSView_AdjustAnchoredEdge(int* param_1, int param_2, int param_3);
 	// !DECL 0x0042c540 END
@@ -297,76 +266,5 @@ namespace BulanciRegistry {
 
 	STATIC_ASSERT(sizeof(Key) == 8);
 }
-
-#pragma pack(push, 1)
-struct CBulanciConfigStore {
-    struct Level {
-        uint key;
-        int sortOrder;
-        CDsString title;
-        CDSStreamReference<IDSStorage> storage;
-        CDsString name;
-
-        // !DECL 0x004097f0 BEGIN
-        ~Level();
-        // !DECL 0x004097f0 END
-    };
-
-    struct ControlProfile { uchar keys[6]; };
-		// !DECL 0x0040a0b0 BEGIN
-		/* 40A0B0 */ void BuildLevelResourceTable();
-		// !DECL 0x0040a0b0 END
-    // !DECL 0x00408ff0 BEGIN
-    /* 408FF0 */ static int __cdecl CompareLevels(const void* first, const void* second);
-    // !DECL 0x00408ff0 END
-    // !DECL 0x004090c0 BEGIN
-    /* 4090C0 */ void ClearProfiles();
-    // !DECL 0x004090c0 END
-    // !DECL 0x00409cd0 BEGIN
-    /* 409CD0 */ void SaveConfigToRegistry();
-    // !DECL 0x00409cd0 END
-    // !DECL 0x00409f20 BEGIN
-    /* 409F20 */ void ClearLevels();
-    // !DECL 0x00409f20 END
-    // !DECL 0x00409f60 BEGIN
-    /* 409F60 */ void EnumerateLevelScripts(IDSStorage* storage);
-    // !DECL 0x00409f60 END
-    // !DECL 0x0040a290 BEGIN
-    /* 40A290 */ void InstallFactoryDefaults();
-    // !DECL 0x0040a290 END
-    // !DECL 0x0040a380 BEGIN
-    /* 40A380 */ ~CBulanciConfigStore();
-    // !DECL 0x0040a380 END
-    // !DECL 0x0040a440 BEGIN
-    /* 40A440 */ void LoadConfigFromRegistry();
-    // !DECL 0x0040a440 END
-    struct Binding {
-        uchar primary;
-        uchar secondary;
-        CDsString label;
-    };
-
-    uint localPlayerId;
-    uchar signature;
-    uchar reserved[8];
-    Binding bindings[6];
-    uchar options[4];
-    CDynPtrArray levels;
-    CDsString configTail;
-    int panBinding;
-    int reservedAudio[2];
-    uchar committed;
-    struct OptionBlock { uchar flags[2]; int limits[3]; } optionBlock;
-    CDSChain chain;
-    uchar hydrated;
-    CDynPtrArray profiles;
-    int ProfileCount() const { return profiles.size; }
-    ControlProfile* ProfileAt(uint index) const { return static_cast<ControlProfile*>(profiles.entries[index]); }
-    uchar padding[27];
-};
-#pragma pack(pop)
-
-STATIC_ASSERT(sizeof(CBulanciConfigStore::Binding) == 6);
-STATIC_ASSERT(sizeof(CBulanciConfigStore) == 0xa4);
 
 #endif
