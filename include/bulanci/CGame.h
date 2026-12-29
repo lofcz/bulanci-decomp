@@ -3,6 +3,7 @@
 #include <globals.h>
 #include <Guiddef.h>
 #include "GameEvent.h"
+#include "PlayerColor.h"
 #include "CDynPtrArray.h"
 #include "CDSImage.h"
 #include "IDSUpdated.h"
@@ -126,7 +127,11 @@ public:
     void SetSelectedLevel(CDsString guid, IDSEventHandler* except);
     CBulanciConfigStore::Level* FindLevelByGuid(CDsString guid);
     CDSObject* GetResource(uint id);
-    enum { PlayerColorCount = 8, VampireColor = 7, VampireTint = 0x5f5f5f };
+    enum {
+        PlayerColorCount = PlayerColor::Count,
+        VampireColor = PlayerColor::Black,
+        VampireTint = PlayerColor::BlackTint
+    };
     static void ClearTeamPalette(uint* palette) {
         for (int i = 0; i < CDSRasterBlit::MaxPaletteEntries; ++i)
             palette[i] = ~0u;

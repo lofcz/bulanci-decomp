@@ -2,12 +2,14 @@
 
 #include "CDSView.h"
 #include "CDSImage.h"
+#include "PlayerColor.h"
 
 class CColorSet : public CDSView {
     enum {
-        Columns = 4, Rows = 2, ColorCount = Columns * Rows, NoColor = 0xff,
+        Columns = 4, Rows = 2, ColorCount = PlayerColor::Count, NoColor = 0xff,
         CellWidth = 20, CellHeight = 15, Border = 1, Spacing = 3
     };
+    C_ASSERT(ColorCount == Columns * Rows);
 
     uchar colorIndex;
     uchar player;

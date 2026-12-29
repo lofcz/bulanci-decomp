@@ -4,6 +4,7 @@
 #include "CDSVideoPlayer.h"
 #include "ODSImage.h"
 #include "CWeapon.h"
+#include "PlayerColor.h"
 
 class CDSAudioPlayer;
 class CDeath2;
@@ -21,7 +22,7 @@ public:
     enum { ClassId = 0x7ec };
     static ClassRegEntry classInfo;
     enum Timer { ReloadTimer, FireTimer, TeleportTimer, WanderTimer, AimTimer, FadeTimer, TimerCount };
-    enum { RandomColor = -1, ReloadSteps = 16, FullOpacityPercent = 100, NormalSpeedPercent = 100 };
+    enum { RandomColor = PlayerColor::Random, ReloadSteps = 16, FullOpacityPercent = 100, NormalSpeedPercent = 100 };
 
     uchar GetColor() const { return color; }
     int GetFacing() const { return player.CurrentTrack(); }

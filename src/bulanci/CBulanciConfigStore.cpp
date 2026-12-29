@@ -12,6 +12,7 @@
 #include "CLevelScript.h"
 #include "GameSound.h"
 #include "GameText.h"
+#include "PlayerColor.h"
 #include <stdlib.h>
 
 const wchar_t* CBulanciConfigStore::configValueName = L"Config";
@@ -22,9 +23,9 @@ CBulanciConfigStore::ControlProfile CBulanciConfigStore::defaultProfiles[Default
     {{ DIK_NUMPAD4, DIK_NUMPAD6, DIK_NUMPAD8, DIK_NUMPAD5, DIK_NUMPAD0, DIK_NUMPAD1 }}
 };
 uchar CBulanciConfigStore::defaultPlayerColors[BindingCount] = {
-    0,
-    0, 2,
-    0, 2, 4
+    PlayerColor::Green,
+    PlayerColor::Green, PlayerColor::Brown,
+    PlayerColor::Green, PlayerColor::Brown, PlayerColor::Yellow
 };
 uchar CBulanciConfigStore::defaultProfileIndices[BindingCount] = {
     ArrowKeys,
