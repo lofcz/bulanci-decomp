@@ -11,6 +11,7 @@
 #include "CDSException.h"
 #include "SequenceRef.h"
 #include "CDSRect.h"
+#include "Runtime.h"
 
 static int (__cdecl *levelOpcodes[])(CDSScript*) = {
     CLevelScript::OpCreateAnim, CLevelScript::OpCreateBitmap,
@@ -872,3 +873,52 @@ int CLevelScript::OpCreateAnim(CDSScript* script) {
 // !FUNC 0x00408f30 BEGIN
 // Null-preserving CDSObject to IDSUpdated cast.
 // !FUNC 0x00408f30 END
+
+// !FUNC 0x0041d240 BEGIN
+/* 41D240-41D27C 0003C */
+CGameView* CGaming::CreatePickup(uchar kind, uchar slot) {
+    CAnim* animation;
+    CreateAnimation(&animation, DAT_004827f4[kind], false);
+    CGameView* pickup = animation;
+    pickup->userData = reinterpret_cast<void*>(kind);
+    RegisterObjectAtSlot(pickup, slot);
+    return pickup;
+}
+// !FUNC 0x0041d240 END
+
+// !FUNC 0x0041e2c0 BEGIN
+/* 41E2C0-41E346 00086 */
+void CGaming::SpawnPickupAndBroadcast(uchar kind) {
+    uchar slot = 100;
+    if (kind != 1) {
+        for (slot = 101; slot < 108; ++slot) {
+            if (!CGaming_GetObjectAtSlotSafe(slot))
+                goto available;
+        }
+        return;
+    }
+available:
+    CGameView* pickup = CreatePickup(kind, slot);
+    RegisterEntity(pickup);
+    if (kind == 1)
+        game->SendSpecialPickupSpawn(&pickup->GetBounds());
+    else
+        game->SendPickupSpawn(kind, slot, &pickup->GetBounds());
+}
+// !FUNC 0x0041e2c0 END
+
+// !FUNC 0x0041e350 BEGIN
+/* 41E350-41E3DA 0008A */
+void CGaming::SpawnRandomPickup() {
+    if (!game->FirstLocalPlayer()) {
+        int count = weaponCount;
+        uchar kind = static_cast<uchar>(Runtime::MSVCRT::_rand() * (count * 25 - 25) / 32768 / 25 + 1);
+        if (kind >= 3)
+            ++kind;
+        if (kind == 1 && CGaming_GetObjectAtSlotSafe(100))
+            kind = 4;
+        if (kind < weaponCount)
+            SpawnPickupAndBroadcast(kind);
+    }
+}
+// !FUNC 0x0041e350 END
