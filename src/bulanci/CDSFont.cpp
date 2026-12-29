@@ -194,8 +194,7 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
             CDSRect saved = surface->clip;
             CDSRect clip(saved.left, saved.top, saved.right, saved.bottom);
             clip.Intersect(*bounds);
-            surface->ResetClip();
-            surface->clip.Intersect(clip);
+            surface->SetClip(clip);
 
             uint options[5];
             options[4] = reinterpret_cast<uint>(style.colors);
@@ -233,8 +232,7 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
                 }
                 y += lineHeight + style.lineSpacing;
             }
-            surface->ResetClip();
-            surface->clip.Intersect(saved);
+            surface->SetClip(saved);
         }
     }
 }
