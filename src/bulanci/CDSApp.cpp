@@ -1,17 +1,11 @@
 #include "CDSApp.h"
 
 // !PROLOGUE BEGIN
-#pragma pack(push, 1)
-struct tWAVEFORMATEX {
-    WORD wFormatTag;
-    WORD nChannels;
-    DWORD nSamplesPerSec;
-    DWORD nAvgBytesPerSec;
-    WORD nBlockAlign;
-    WORD wBitsPerSample;
-    WORD cbSize;
-};
-#pragma pack(pop)
+#include "CDSPtrSlotVec.h"
+#include "_Globals.h"
+extern "C" __declspec(dllimport) DWORD __stdcall timeGetTime();
+STATIC_ASSERT(sizeof(CDSView) == 0x68);
+STATIC_ASSERT(sizeof(CDSBackBuffer) == 0x50);
 STATIC_ASSERT(sizeof(tWAVEFORMATEX) == 18);
 // !PROLOGUE END
 
@@ -99,12 +93,35 @@ void* CDSApp::CDSApp_DtorScalar(uchar param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0042e770 BEGIN
 /* 42E770-42E786 00016 */
-uchar CDSApp::CDSApp_InitClock() { STUB_BODY(); return 0; }
+void CDSApp::CDSApp_InitClock() {
+    DAT_004b3bdc = timeGetTime();
+    DAT_004b3bd8 = 0;
+}
 // !FUNC 0x0042e770 END
+
+// !FUNC 0x0042e790 BEGIN
+/* 42E790-42E7A2 00012 */
+void CDSApp::CDSApp_UpdateClock() {
+    DAT_004b3bd8 = timeGetTime() - DAT_004b3bdc;
+}
+// !FUNC 0x0042e790 END
 
 // !FUNC 0x0042f530 BEGIN
 /* 42F530-42F590 00060 */
-uchar CDSApp::CBulanci_ReleaseResourceIndexSlots() { STUB_BODY(); return 0; }
+void CDSApp::ReleaseResourceIndexSlots() {
+    if (DAT_004b7bf8) {
+        for (uint i = DAT_004b7c10.count; i != 0; ) {
+            --i;
+            if (DAT_004b7c10.entries[i]) {
+                CDSObject* resource = static_cast<CDSObject*>(DAT_004b7c10.entries[i]);
+                resource->objectVtable->release(resource);
+                DAT_004b7c10.entries[i] = 0;
+            }
+        }
+        DAT_004b7c10.CDSPtrSlotVec_Resize(0);
+        DAT_004b7bf8 = 0;
+    }
+}
 // !FUNC 0x0042f530 END
 
 // !FUNC 0x00437fb0 BEGIN
@@ -133,7 +150,12 @@ int CDSApp::CDSApp_CreateSoundBuffer(ushort param_1, int param_2, ushort param_3
 
 // !FUNC 0x004465b0 BEGIN
 /* 4465B0-4465CF 0001F */
-uchar CDSApp::CDSApp_FreeAlphaBlendLut() { STUB_BODY(); return 0; }
+void CDSApp::CDSApp_FreeAlphaBlendLut() {
+    if (DAT_004b84f8) {
+        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(DAT_004b84f8);
+        DAT_004b84f8 = 0;
+    }
+}
 // !FUNC 0x004465b0 END
 
 // !FUNC 0x00467430 BEGIN
@@ -144,7 +166,9 @@ void CDSApp::CDSApp_PreCreateHook() {}
 
 // !FUNC 0x00429bd0 BEGIN
 /* 429BD0-429BF6 00026 */
-bool CDSApp::CDSApp_RestoreLostSurfaces() { STUB_BODY(); return 0; }
+uchar CDSApp::CDSApp_RestoreLostSurfaces() {
+    return primarySurface->vtable->Restore(primarySurface) >= 0 && backBuffer.RestoreSurface();
+}
 // !FUNC 0x00429bd0 END
 
 // !FUNC 0x0042b170 BEGIN
@@ -154,11 +178,11 @@ void CDSApp::CDSApp_ctor(short* param_1, short* param_2) { STUB_BODY(); }
 
 // !FUNC 0x0042b5a0 BEGIN
 /* 42B5A0-42B895 002F5 */
-uchar CDSApp::CDSApp_AddDirtyRectCoalesced(int* param_1, int* param_2) { STUB_BODY(); return 0; }
+void CDSApp::CDSApp_AddDirtyRectCoalesced(DirtyRectList* list, const RECT* area) { STUB_BODY(); }
 // !FUNC 0x0042b5a0 END
 
 // !FUNC 0x0042b8a0 BEGIN
 /* 42B8A0-42B8B4 00014 */
-uchar CDSApp::CDSApp_AddDirtyRect(int* param_1) { STUB_BODY(); return 0; }
+void CDSApp::CDSApp_AddDirtyRect(const RECT* area) { STUB_BODY(); }
 // !FUNC 0x0042b8a0 END
 

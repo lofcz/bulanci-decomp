@@ -1,5 +1,12 @@
 #include "CDSBackBuffer.h"
 
+// !FUNC 0x004298b0 BEGIN
+/* 4298B0-4298C1 00011 */
+uchar CDSBackBuffer::RestoreSurface() {
+    return surface->vtable->Restore(surface) >= 0;
+}
+// !FUNC 0x004298b0 END
+
 // !FUNC 0x0042ad20 BEGIN
 /* 42AD20-42AD26 00006 */
 uchar* CDSBackBuffer::CDSBackBuffer_GetClassTable() {

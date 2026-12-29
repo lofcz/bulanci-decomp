@@ -2,9 +2,23 @@
 #define _C_D_S_BACK_BUFFER
 
 #include <globals.h>
+#include "CDSObject.h"
 
-class CDSBackBuffer {
+struct DrawSurface {
+	struct Vtable {
+		const void* methods[27];
+		HRESULT (__stdcall *Restore)(DrawSurface*);
+	};
+	const Vtable* vtable;
+};
+
+class CDSBackBuffer : public CDSObject {
+	uchar unknown04[0x4c - 4];
+	DrawSurface* surface;
 public:
+	// !DECL 0x004298b0 BEGIN
+	/* 4298B0 */ uchar RestoreSurface();
+	// !DECL 0x004298b0 END
 	// !DECL 0x0042ad20 BEGIN
 	/* 42AD20 */ uchar* CDSBackBuffer_GetClassTable();
 	// !DECL 0x0042ad20 END
