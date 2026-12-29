@@ -1,10 +1,7 @@
-#include "ViewRect.h"
-
-// !PROLOGUE BEGIN
-#include "CDSClassRegistry.h"
-// !PROLOGUE END
-#include "CDSImage.h"
 #include "CGameTypeDlg.h"
+#include "CDSClassRegistry.h"
+#include "CDSAudioBank.h"
+#include "GameEvent.h"
 #include "CDsString.h"
 #include "CGame.h"
 #include "CButton.h"
@@ -13,18 +10,9 @@
 #include "CDSStaticTexts.h"
 #include "CNumEdit.h"
 
-STATIC_ASSERT(sizeof(CRadio) == 0xa8);
-STATIC_ASSERT(sizeof(CButton) == 0x98);
-STATIC_ASSERT(sizeof(CStaticText) == 0x98);
-
-static inline const wchar_t* DialogString(int index) {
-    return gameTexts[index];
-}
-
 // !FUNC 0x0040aad0 BEGIN
-/* 40AAD0-40AAF4 00024 */
 void CGameTypeDlg::UpdateAcceptButton() {
-    if (CanLoseFocus(0x8002))
+    if (CanLoseFocus(CDSEventRecord::Accept))
         accept->CDSView_EnableWidget();
     else
         accept->CDSView_DisableWidget();
@@ -32,22 +20,23 @@ void CGameTypeDlg::UpdateAcceptButton() {
 // !FUNC 0x0040aad0 END
 
 // !FUNC 0x0040ab00 BEGIN
-/* 40AB00-40AB82 00082 */
 void CGameTypeDlg::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint sender, uint data) {
     switch (message) {
-    case 206:
-        if (reinterpret_cast<uint>(gameType) == sender) {
-            for (int i = 0; i < 3; ++i) {
-                labels[i]->Hide();
-                options[i]->Hide();
+    case GameEvent::RadioChanged: {
+        CRadio* changed = reinterpret_cast<CRadio*>(sender);
+        if (gameType == changed) {
+            for (int i = 0; i < CBulanciConfigStore::GameTypeCount; ++i) {
+                limitLabels[i]->Hide();
+                limits[i]->Hide();
             }
-            int selected = reinterpret_cast<CRadio*>(sender)->GetSelected();
-            labels[selected]->Show();
-            options[selected]->Show();
+            int selected = changed->GetSelected();
+            limitLabels[selected]->Show();
+            limits[selected]->Show();
             UpdateAcceptButton();
         }
         break;
-    case 214:
+    }
+    case GameEvent::TextChanged:
         UpdateAcceptButton();
         break;
     }
@@ -62,50 +51,56 @@ ClassRegEntry* CGameTypeDlg::GetObjectClassTable() {
 // !FUNC 0x0040bc00 END
 
 // !FUNC 0x0040ee40 BEGIN
-/* 40EE40-40EED0 00090 */
 void* __cdecl CGameTypeDlg::CreateObject() {
     return new CGameTypeDlg;
 }
 // !FUNC 0x0040ee40 END
 
 // !FUNC 0x0040d930 BEGIN
-/* 40D930-40DF63 00633 */
 CGameTypeDlg::CGameTypeDlg(const CGame* game)
     : CWindow(ViewRect(0, 0, 320, 218), true) {
-    CDSView::options |= 0x4c;
-    Attach(new CStaticText(CDSImage::Point(20, 20), DialogString(50), 2, 0x100ae));
+    EnableOptions(CenterHorizontally | CenterVertically | ValidateOnExit);
+    Attach(new CStaticText(CDSImage::Point(20, 20), gameTexts[GameText::GameTypeLabel], 2, CStaticText::ButtonFont));
     gameType = new CRadio(CDSImage::Point(40, 45));
-    gameType->AddOption(DialogString(59), 0);
-    gameType->AddOption(DialogString(60), 0);
-    gameType->AddOption(DialogString(95), 0);
+    gameType->AddOption(gameTexts[GameText::HitMode], 0);
+    gameType->AddOption(gameTexts[GameText::TimeMode], 0);
+    gameType->AddOption(gameTexts[GameText::LivesMode], 0);
     Attach(gameType);
-    CStaticText* heading = new CStaticText(CDSImage::Point(155, 20), DialogString(108), 2, 0x100ae);
-    Attach(heading);
-    secondary = new CRadio(CDSImage::Point(175, 45));
-    secondary->AddOption(DialogString(109), 0);
-    secondary->AddOption(DialogString(110), 0);
-    Attach(secondary);
+    CStaticText* weaponLabel =
+        new CStaticText(CDSImage::Point(155, 20), gameTexts[GameText::WeaponMode], 2, CStaticText::ButtonFont);
+    Attach(weaponLabel);
+    weaponMode = new CRadio(CDSImage::Point(175, 45));
+    weaponMode->AddOption(gameTexts[GameText::ShotgunOnly], 0);
+    weaponMode->AddOption(gameTexts[GameText::AllWeapons], 0);
+    Attach(weaponMode);
     if (!game->IsCommitted()) {
-        heading->CDSView_DisableWidget();
-        secondary->CDSView_DisableWidget();
+        weaponLabel->CDSView_DisableWidget();
+        weaponMode->CDSView_DisableWidget();
     }
-    secondary->Hide();
-    heading->Hide();
-    Attach(labels[0] = new CStaticText(CDSImage::Point(20, 118), DialogString(61), 1, 0x100ae));
-    Attach(options[0] = new CNumEdit(ViewRect(230, 115, 288, 168), 3, 5, 999, 1));
-    Attach(labels[1] = new CStaticText(CDSImage::Point(20, 118), DialogString(62), 1, 0x100ae));
-    Attach(options[1] = new CNumEdit(ViewRect(230, 115, 288, 168), 4, 10, 9999, 1));
-    Attach(labels[2] = new CStaticText(CDSImage::Point(20, 118), DialogString(94), 1, 0x100ae));
-    Attach(options[2] = new CNumEdit(ViewRect(230, 115, 288, 168), 3, 5, 999, 1));
-    Attach(accept = new CButton(CDSImage::Point(55, 168), DialogString(29), 0x8002, true, 20, 0));
-    Attach(new CButton(CDSImage::Point(180, 168), DialogString(30), 0x8003, false, 20, 0));
+    weaponMode->Hide();
+    weaponLabel->Hide();
+    Attach(limitLabels[CBulanciConfigStore::ScoreLimit] =
+        new CStaticText(CDSImage::Point(20, 118), gameTexts[GameText::HitLimit], 1, CStaticText::ButtonFont));
+    Attach(limits[CBulanciConfigStore::ScoreLimit] =
+        new CNumEdit(ViewRect(230, 115, 288, 168), 3, 5, 999, 1));
+    Attach(limitLabels[CBulanciConfigStore::TimeLimit] =
+        new CStaticText(CDSImage::Point(20, 118), gameTexts[GameText::TimeLimit], 1, CStaticText::ButtonFont));
+    Attach(limits[CBulanciConfigStore::TimeLimit] =
+        new CNumEdit(ViewRect(230, 115, 288, 168), 4, 10, 9999, 1));
+    Attach(limitLabels[CBulanciConfigStore::DeathLimit] =
+        new CStaticText(CDSImage::Point(20, 118), gameTexts[GameText::LifeLimit], 1, CStaticText::ButtonFont));
+    Attach(limits[CBulanciConfigStore::DeathLimit] =
+        new CNumEdit(ViewRect(230, 115, 288, 168), 3, 5, 999, 1));
+    Attach(accept = new CButton(CDSImage::Point(55, 168), gameTexts[GameText::Ok],
+                                CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL));
+    Attach(new CButton(CDSImage::Point(180, 168), gameTexts[GameText::Cancel],
+                       CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));
 }
 // !FUNC 0x0040d930 END
 
 // !FUNC 0x0047b770 BEGIN
-ClassRegEntry gameTypeDialogClass(0x7f7, &windowClass, CGameTypeDlg::CreateObject);
+ClassRegEntry gameTypeDialogClass(CGameTypeDlg::ClassId, &windowClass, CGameTypeDlg::CreateObject);
 // !FUNC 0x0047b770 END
 
 // !FUNC 0x0047e0c0 BEGIN
-// Compiler-generated cleanup for gameTypeDialogClass.
 // !FUNC 0x0047e0c0 END
