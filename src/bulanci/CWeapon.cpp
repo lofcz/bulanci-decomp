@@ -7,6 +7,25 @@
 #include "CMina.h"
 #include "CDSClassRegistry.h"
 #include "_Globals.h"
+#include "CDSApp.h"
+#include "CDSFlxFile.h"
+
+namespace {
+    struct WeaponResources {
+        uint tracks[4];
+        uint primaryImage, secondaryImage;
+        int unknown18;
+    };
+
+    const WeaponResources weaponResources[] = {
+        {{0x1010e, 0x1010f, 0x10110, 0x1010d}, 0x100ac, 0x1006c, -1},
+        {{0x10112, 0x10113, 0x10114, 0x10111}, 0x100a9, 0x100a0, 15},
+        {{0x10116, 0x10117, 0x10118, 0x10115}, 0x100aa, 0x100a3,  0},
+        {{0x1011a, 0x1011b, 0x1011c, 0x10119}, 0x100ab, 0,       -1},
+        {{0x1011e, 0x1011f, 0x10120, 0x1011d}, 0x100a8, 0x100a2,  2},
+        {{0x10122, 0x10123, 0x10124, 0x10121}, 0x100a7, 0x100a1,  5}
+    };
+}
 
 // Pistol and shotgun muzzle offsets in left, right, up, down order.
 const int DAT_00482928[4][2] = { {-19, 46}, {77, 25}, {17, -11}, {32, 84} };
@@ -166,7 +185,28 @@ void CWeapon::SetImage(CDSImage::Raster* newImage) {
 
 // !FUNC 0x0041dbc0 BEGIN
 /* 41DBC0-41DD6D 001AD */
-CWeapon::CWeapon(CBulanek* owner, uchar kind, uchar direction) { STUB_BODY(); }
+// src: reasoned from the four tracks and two optional image resources at 482820.
+CWeapon::CWeapon(CBulanek* owner, uchar kind, uchar direction) {
+    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    this->kind = kind;
+    this->owner = 0;
+    gaming = owner->GetGaming();
+    const WeaponResources& weapon = weaponResources[kind];
+    CDSStreamReference<CDSFlxFile> track;
+    for (int i = 0; i < 4; ++i) {
+        track = static_cast<CDSFlxFile*>(resources->GetResource(weapon.tracks[i], 0));
+        track->CloseStream();
+        player.AddTrackSource(track);
+        track.Clear();
+    }
+    primaryImage.AssignResource(resources->GetResource(weapon.primaryImage, 0));
+    if (weapon.secondaryImage)
+        secondaryImage.AssignResource(resources->GetResource(weapon.secondaryImage, 0));
+    player.SetCurrentTrack(direction, 0);
+    SetImage(player.GetFrame());
+    player.BeginCurrentTrackPlayback();
+    this->owner = owner;
+}
 // !FUNC 0x0041dbc0 END
 
 // !FUNC 0x0041ed60 BEGIN
