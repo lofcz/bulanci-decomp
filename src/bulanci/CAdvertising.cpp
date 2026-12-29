@@ -1,4 +1,4 @@
-#include "CAdvertising.h"
+#include "CStartDialogs.h"
 #include "CBulanci.h"
 #include "CBlackView.h"
 #include "CDSBitmap.h"

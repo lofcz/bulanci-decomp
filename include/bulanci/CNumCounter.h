@@ -1,9 +1,7 @@
 #ifndef BULANCI_CNUMCOUNTER_H
 #define BULANCI_CNUMCOUNTER_H
 
-#include "CDSView.h"
-#include "CDSUpdatedItem.h"
-#include "CDSImage.h"
+#include "CControls.h"
 
 class CNumCounter : public CDSView, public IDSUpdated {
     enum Image { DigitStrip, DigitFrame, ImageCount };
