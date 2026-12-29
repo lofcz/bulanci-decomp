@@ -13,7 +13,7 @@ class CScroller : public CDSView, public IDSUpdated {
     int scrollCount;
 public:
     virtual CDSObject* GetOwner();
-    virtual void Release();
+    virtual void ReleaseObject();
 	// !DECL 0x00403120 BEGIN
 	/* 403120 */ virtual void OnTimer(uint index);
 	// !DECL 0x00403120 END
