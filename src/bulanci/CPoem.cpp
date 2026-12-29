@@ -1,5 +1,41 @@
 #include "CPoem.h"
+#include "CDSClassRegistry.h"
 #include "IDSStream.h"
+
+// !FUNC 0x0047b350 BEGIN
+ClassRegEntry poemClass(0x7fb, &DAT_004b7bfc, CPoem::CreateObject);
+// !FUNC 0x0047b350 END
+
+// !FUNC 0x0047df60 BEGIN
+// Compiler-generated cleanup for poemClass.
+// !FUNC 0x0047df60 END
+
+// !FUNC 0x0047b380 BEGIN
+CDSInterfaceLink poemReferenced(&poemClass, &DAT_004b7c20,
+    CastClassInterface<CPoem, IDSReferenced>);
+// !FUNC 0x0047b380 END
+
+// !FUNC 0x0047df70 BEGIN
+// Compiler-generated cleanup for poemReferenced.
+// !FUNC 0x0047df70 END
+
+// !FUNC 0x0047b3b0 BEGIN
+CDSInterfaceLink poemResource(&poemClass, &DAT_004b7f04,
+    CastClassInterface<CPoem, IDSResource>);
+// !FUNC 0x0047b3b0 END
+
+// !FUNC 0x0047df80 BEGIN
+// Compiler-generated cleanup for poemResource.
+// !FUNC 0x0047df80 END
+
+// !FUNC 0x0047b3e0 BEGIN
+CDSInterfaceLink poemStreamable(&poemClass, &DAT_004b7cd8,
+    CastClassInterface<CPoem, IDSStreamable>);
+// !FUNC 0x0047b3e0 END
+
+// !FUNC 0x0047df90 BEGIN
+// Compiler-generated cleanup for poemStreamable.
+// !FUNC 0x0047df90 END
 
 CDSObject* CPoem::GetOwner() {
     return reinterpret_cast<CDSObject*>(this);
@@ -17,7 +53,7 @@ void CPoem::Deserialize(IDSStream* stream) {
 
 // !FUNC 0x00409420 BEGIN
 char** CPoem::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3450);
+    return reinterpret_cast<char**>(&poemClass);
 }
 // !FUNC 0x00409420 END
 
@@ -44,7 +80,7 @@ void CPoem::Serialize(IDSStream* stream) {
 // !FUNC 0x00409870 END
 
 // !FUNC 0x00409ab0 BEGIN
-CPoem* CPoem::CreateObject() {
+void* CPoem::CreateObject() {
     return new CPoem;
 }
 // !FUNC 0x00409ab0 END
