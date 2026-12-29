@@ -8,6 +8,17 @@
 
 class IDSEventHandler;
 
+extern "C" {
+    __declspec(dllimport) void __stdcall EnterCriticalSection(CRITICAL_SECTION* section);
+    __declspec(dllimport) void __stdcall LeaveCriticalSection(CRITICAL_SECTION* section);
+}
+class AudioPlayerLock {
+    CRITICAL_SECTION* section;
+public:
+    AudioPlayerLock(CRITICAL_SECTION* lock) : section(lock) { EnterCriticalSection(lock); }
+    ~AudioPlayerLock() { LeaveCriticalSection(section); }
+};
+
 class CDSAudioSourceRef {
 public:
     IDSAudioSource* source;
@@ -108,8 +119,10 @@ private:
     uchar registered;
     uchar playing;
     uchar active;
-    uchar refillPending;
-    uchar filling;
+    // The timer requests a refill, and the sound worker clears it after writing.
+    volatile uchar refillPending;
+    // The worker sets this while holding the buffer so the timer can skip the tick.
+    volatile uchar filling;
     uint bytesRead;
     void* sourceHandle;
     uint bufferBytes;

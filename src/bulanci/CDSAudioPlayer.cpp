@@ -10,17 +10,6 @@ extern CDynPtrArray activeAudioPlayers;
 extern CRITICAL_SECTION audioPlayerLock;
 extern CDSDirectSound* currentSound;
 
-extern "C" {
-    __declspec(dllimport) void __stdcall EnterCriticalSection(CRITICAL_SECTION* section);
-    __declspec(dllimport) void __stdcall LeaveCriticalSection(CRITICAL_SECTION* section);
-}
-class AudioPlayerLock {
-    CRITICAL_SECTION* section;
-public:
-    AudioPlayerLock(CRITICAL_SECTION* lock) : section(lock) { EnterCriticalSection(lock); }
-    ~AudioPlayerLock() { LeaveCriticalSection(section); }
-};
-
 // !FUNC 0x004223c0 BEGIN
 /* 4223C0-4223DB 0001B */
 void CDSAudioPlayer::PlayAndRelease(CDSAudioPlayer* player, bool loop) {
