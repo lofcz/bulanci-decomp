@@ -7,12 +7,15 @@
 #include "CDSUpdatedItem.h"
 #include "CDsString.h"
 #include "IDSStream.h"
+#include "IDSSubject.h"
 
 class IDSStream;
 class CDSRegisteredObject;
 
-class CGame : public CDSObject::VirtualBase, public IDSUpdated {
+class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubject {
     friend class CBulanek;
+    friend class CBulanci;
+    friend class CStartGame2;
     friend class CGaming;
     friend class CChatEdit;
     friend class CGameTypeDlg;
@@ -26,8 +29,8 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated {
         uint* slotKey;
         uint score;
         uint scoreBySlot[4];
-        uint lastManRound;
-        uchar lives;
+        int deathCount;
+        uchar eliminationOrder;
     };
     struct SlotProfile {
         uint key;
@@ -53,8 +56,7 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated {
     struct RoundSettings {
         uchar gameType;
         uchar field19D;
-        uchar unknown19E[8];
-        uint lastManRound;
+        uint scoreLimits[3];
     };
     struct PlayerStateMessage {
         uchar type, slot, state;
@@ -79,7 +81,6 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated {
     STATIC_ASSERT(sizeof(ColorSeed) == 4);
     STATIC_ASSERT(sizeof(ScriptMessage) == 4096);
 
-    uchar unknown1C[0x30 - 0x1c];
     uchar gameType;
     Configuration config;
     uchar mode;
@@ -92,7 +93,9 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated {
     CDSStreamRef commStream;
     uchar unknown1B0[0x1dc - 0x1b0];
     CDSDirectPlay* network;
-    uchar unknown1E0[0x1f4 - 0x1e0];
+    uchar unknown1E0[0x1e9 - 0x1e0];
+    uchar nextEliminationOrder;
+    uchar unknown1EA[0x1f4 - 0x1ea];
     CGaming* gaming;
     CDynPtrArray events;
     CDirectKeyb* keyboard;
@@ -141,7 +144,17 @@ public:
 	/* 412B60 */ void SendPlayerFire(uchar slot);
 	// !DECL 0x00412b60 END
     bool HasNetwork() const { return network != 0; }
+    uchar FirstLocalPlayer() const { return config.defaults.field5; }
+    uchar LocalPlayerCount() const { return config.defaults.field6; }
+    uchar PlayerCount() const { return mode; }
+    bool IsCommitted() const { return config.field86 != 0; }
     uchar* LobbySettings() { return config.lobbySettings; }
+    // !DECL 0x00412660 BEGIN
+    /* 412660 */ uchar GetModeAndScoreLimit(uint& limit) const;
+    // !DECL 0x00412660 END
+    // !DECL 0x004128a0 BEGIN
+    /* 4128A0 */ void SetPlayerDeathCount(uchar slot, int deaths);
+    // !DECL 0x004128a0 END
 	// !DECL 0x00412680 BEGIN
 	/* 412680 */ int GetPlayerScoreForMode(uchar slot) const;
 	// !DECL 0x00412680 END
@@ -231,9 +244,6 @@ public:
 	// !DECL 0x00414c80 BEGIN
 	/* 414C80 */ uchar CGame_ScalarDeletingDtor_thunk_Sub4(uchar param_1);
 	// !DECL 0x00414c80 END
-	// !DECL 0x00414c90 BEGIN
-	/* 414C90 */ uchar* CGame_GetTypeInfo_EventHandler();
-	// !DECL 0x00414c90 END
 	// !DECL 0x00414ca0 BEGIN
 	/* 414CA0 */ virtual ~CGame();
 	// !DECL 0x00414ca0 END
@@ -267,9 +277,6 @@ public:
 	// !DECL 0x004209f0 BEGIN
 	/* 4209F0 */ uchar CGaming_OnNetMsg_t0d_PlayerState(uchar param_1, uchar param_2, int* param_3);
 	// !DECL 0x004209f0 END
-	// !DECL 0x0042eff0 BEGIN
-	/* 42EFF0 */ uchar BroadcastEvent(ushort param_1, uint param_2, uint param_3, void* param_4);
-	// !DECL 0x0042eff0 END
 	// !DECL 0x0043ca40 BEGIN
 	/* 43CA40 */ uchar CDSObject_ReleaseViaVtable_ThisMinus1c(int param_1);
 	// !DECL 0x0043ca40 END

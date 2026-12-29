@@ -13,6 +13,25 @@ uchar CGame::GetMaxAmmoForKind(uchar kind) const {
 }
 // !FUNC 0x00412490 END
 
+// !FUNC 0x00412660 BEGIN
+/* 412660-41267D 0001D */
+uchar CGame::GetModeAndScoreLimit(uint& limit) const {
+    limit = round.scoreLimits[round.gameType];
+    return round.gameType;
+}
+// !FUNC 0x00412660 END
+
+// !FUNC 0x004128a0 BEGIN
+/* 4128A0-4128E1 00041 */
+void CGame::SetPlayerDeathCount(uchar slot, int deaths) {
+    if (slot < 4) {
+        players[slot].deathCount = deaths;
+        if (round.gameType == 2 && static_cast<int>(round.scoreLimits[2]) == deaths)
+            players[slot].eliminationOrder = nextEliminationOrder++;
+    }
+}
+// !FUNC 0x004128a0 END
+
 // !FUNC 0x00412680 BEGIN
 /* 412680-4126D4 00054 */
 int CGame::GetPlayerScoreForMode(uchar slot) const {
@@ -20,9 +39,9 @@ int CGame::GetPlayerScoreForMode(uchar slot) const {
     case 0:
         return players[slot].score;
     case 1:
-        return players[slot].score - players[slot].lastManRound;
+        return players[slot].score - players[slot].deathCount;
     default:
-        return round.lastManRound - players[slot].lastManRound;
+        return round.scoreLimits[2] - players[slot].deathCount;
     }
 }
 // !FUNC 0x00412680 END
@@ -32,7 +51,7 @@ int CGame::GetPlayerScoreForMode(uchar slot) const {
 int CGame::GetPlayerScoreForRanking(uchar slot) const {
     int score = GetPlayerScoreForMode(slot);
     if (round.gameType == 2 && !score)
-        score = players[slot].lives - 4;
+        score = players[slot].eliminationOrder - 4;
     return score;
 }
 // !FUNC 0x004126e0 END
@@ -40,7 +59,7 @@ int CGame::GetPlayerScoreForRanking(uchar slot) const {
 // !FUNC 0x00414250 BEGIN
 /* 414250-41427B 0002B */
 void CGame::SetCommStream(IDSStream* stream) {
-    _Globals::CDSObject_AddRef(stream);
+    stream->AddRef();
     commStream.Reset(stream);
 }
 // !FUNC 0x00414250 END
@@ -208,7 +227,7 @@ uchar CGame::CGame_FocusLobbyScroller(int param_1) { STUB_BODY(); return 0; }
 /* 4125B0-4125E1 00031 */
 bool CGame::IsPlayerAliveForLastMan(uchar slot) const {
     if (round.gameType == 2 && slot < 4)
-        return players[slot].lastManRound == round.lastManRound;
+        return players[slot].deathCount == static_cast<int>(round.scoreLimits[2]);
     return false;
 }
 // !FUNC 0x004125b0 END
@@ -387,13 +406,6 @@ uchar CGame::CGame_ScalarDeletingDtor_thunk_Sub1c(uchar param_1) { STUB_BODY(); 
 uchar CGame::CGame_ScalarDeletingDtor_thunk_Sub4(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00414c80 END
 
-// !FUNC 0x00414c90 BEGIN
-/* 414C90-414C96 00006 */
-uchar* CGame::CGame_GetTypeInfo_EventHandler() {
-    return reinterpret_cast<uchar*>(&DAT_004b7c30);
-}
-// !FUNC 0x00414c90 END
-
 // !FUNC 0x00414ca0 BEGIN
 /* 414CA0-414DCC 0012C */
 CGame::~CGame() { STUB_BODY(); }
@@ -450,11 +462,6 @@ uint CGame::CGame_DispatchPlayerAction(uchar param_1, uchar param_2, char param_
 /* 4209F0-420A64 00074 */
 uchar CGame::CGaming_OnNetMsg_t0d_PlayerState(uchar param_1, uchar param_2, int* param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x004209f0 END
-
-// !FUNC 0x0042eff0 BEGIN
-/* 42EFF0-42F055 00065 */
-uchar CGame::BroadcastEvent(ushort param_1, uint param_2, uint param_3, void* param_4) { STUB_BODY(); return 0; }
-// !FUNC 0x0042eff0 END
 
 // !FUNC 0x0043ca40 BEGIN
 /* 43CA40-43CA48 00008 */
