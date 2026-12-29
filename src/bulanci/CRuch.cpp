@@ -64,3 +64,10 @@ void CRuch::OnTimer(uint) {
 void CRuch::CRuch_Render_DrawVerticalLine(uchar param_1) { STUB_BODY(); }
 // !FUNC 0x00423e60 END
 
+// !FUNC 0x00424430 BEGIN
+/* 424430-424497 00067 */
+CRuch* CRuch::CreateObject() {
+    return new CRuch;
+}
+// !FUNC 0x00424430 END
+

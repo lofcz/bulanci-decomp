@@ -6,6 +6,9 @@
 
 class CRuch : public CDSView, public IDSUpdated {
 public:
+	virtual uchar* GetInterfaceTypeInfo();
+	virtual CDSObject* GetOwner();
+	virtual void ReleaseObject();
 	// !DECL 0x00423c20 BEGIN
 	/* 423C20 */ CRuch();
 	// !DECL 0x00423c20 END
@@ -30,6 +33,11 @@ public:
 	// !DECL 0x00423e60 BEGIN
 	/* 423E60 */ void CRuch_Render_DrawVerticalLine(uchar param_1);
 	// !DECL 0x00423e60 END
+	// !DECL 0x00424430 BEGIN
+	/* 424430 */ static CRuch* CreateObject();
+	// !DECL 0x00424430 END
 };
+
+STATIC_ASSERT(sizeof(CRuch) == 0x80);
 
 #endif
