@@ -1,6 +1,9 @@
 #include "CDSResInfo.h"
 #include "IDSStream.h"
 
+inline IDSInterface::~IDSInterface() {}
+inline CDSObject::VirtualBase::~VirtualBase() {}
+
 // !FUNC 0x00434250 BEGIN
 /* 434250-434263 00013 */
 void IDSResource::Detach() {
@@ -20,24 +23,19 @@ uchar* CDSResInfo::CDSResInfo_GetTypeInfo() {
 }
 // !FUNC 0x004339f0 END
 
-// !FUNC 0x00433a00 BEGIN
-/* 433A00-433A08 00008 */
-uchar CDSResInfo::CDSResInfo_ScalarDeletingDtorThunk(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00433a00 END
-
 // !FUNC 0x00433a10 BEGIN
 /* 433A10-433A69 00059 */
-uchar CDSResInfo::CDSResInfo_dtor(void* param_1) { STUB_BODY(); return 0; }
+CDSResInfo::~CDSResInfo() {
+    CDSResInfo_ReleaseEmbeddedResource();
+}
 // !FUNC 0x00433a10 END
-
-// !FUNC 0x00433a70 BEGIN
-/* 433A70-433A8E 0001E */
-void* CDSResInfo::CDSResInfo_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00433a70 END
 
 // !FUNC 0x00434270 BEGIN
 /* 434270-434286 00016 */
-void CDSResInfo::CDSResInfo_ReleaseEmbeddedResource(void* param_1) { STUB_BODY(); }
+void CDSResInfo::CDSResInfo_ReleaseEmbeddedResource() {
+    if (resource)
+        static_cast<IDSResource*>(resource->CheckedCast(9))->Detach();
+}
 // !FUNC 0x00434270 END
 
 // !FUNC 0x00434290 BEGIN
