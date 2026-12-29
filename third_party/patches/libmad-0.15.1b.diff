@@ -330,15 +330,3 @@
    } value;
    unsigned short final    :  1;
  };
---- a/synth.c
-+++ b/synth.c
-@@ -532,7 +532,8 @@
- #  define MLN(hi, lo)		MAD_F_MLN((hi), (lo))
- #  define MLZ(hi, lo)		MAD_F_MLZ((hi), (lo))
- #  define SHIFT(x)		(x)
--#  if defined(MAD_F_SCALEBITS)
-+/* Keep the full Q28 window for 64-bit products. */
-+#  if defined(MAD_F_SCALEBITS) && !defined(FPM_64BIT)
- #   undef  MAD_F_SCALEBITS
- #   define MAD_F_SCALEBITS	(MAD_F_FRACBITS - 12)
- #   define PRESHIFT(x)		(MAD_F(x) >> 12)

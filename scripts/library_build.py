@@ -12,6 +12,9 @@ SUMS = VENDOR / "SHA256SUMS"
 JPEG = "jpeg-6b"
 ZLIB = "zlib-1.1.3"
 MAD = "libmad-0.15.1b"
+# The Q28 multiply at 457b7f uses libmad's MSVC Intel backend. This also
+# keeps the synthesis window at full precision without a preshift.
+MAD_FPM = "/DFPM_INTEL"
 CLIENTS = {
     "CBulanci": (JPEG,),
     "CDSGZipStream": (ZLIB,),
@@ -87,9 +90,9 @@ def flags(package, filename):
         return result + [language, "/arch:SSE", "/GR", "/EHsc"]
     if package == MAD:
         return result + ["/TC", "/DNDEBUG", "/DWIN32", "/D_MBCS", "/D_LIB",
-                         "/DHAVE_CONFIG_H", "/DASO_ZEROCHECK", "/DFPM_64BIT"]
+                         "/DHAVE_CONFIG_H", "/DASO_ZEROCHECK", MAD_FPM]
     raise ValueError(f"unknown library {package}")
 
 
 def client_flags(unit):
-    return ["/DFPM_64BIT", "/DSIZEOF_INT=4"] if MAD in CLIENTS.get(unit, ()) else []
+    return [MAD_FPM, "/DSIZEOF_INT=4"] if MAD in CLIENTS.get(unit, ()) else []
