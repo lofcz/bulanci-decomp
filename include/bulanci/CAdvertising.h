@@ -42,7 +42,7 @@ public:
 	/* 40E740 */ uchar deleting_destructor_thunk_0x18(uchar param_1);
 	// !DECL 0x0040e740 END
 	// !DECL 0x0040fb70 BEGIN
-	/* 40FB70 */ void* CAdvertising_ScalarDeletingDtor(uchar param_1);
+	/* 40FB70 */ void* ScalarDeletingDtor(uint flags);
 	// !DECL 0x0040fb70 END
 	// !DECL 0x0040fe30 BEGIN
 	/* 40FE30 */ uchar LoadSplashImage(uint param_1);

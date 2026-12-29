@@ -1,5 +1,12 @@
 #include "CAdvertising.h"
 
+namespace {
+    struct WindowCleanup {
+        CWindow* window;
+        ~WindowCleanup() { window->CWindow::~CWindow(); }
+    };
+}
+
 // !FUNC 0x0040aca0 BEGIN
 /* 40ACA0-40ACB4 00014 */
 void CAdvertising::ArmDismissTimer(uint delayMs) {
@@ -73,7 +80,12 @@ uchar CAdvertising::deleting_destructor_thunk_0x18(uchar param_1) { STUB_BODY();
 
 // !FUNC 0x0040fb70 BEGIN
 /* 40FB70-40FB8E 0001E */
-void* CAdvertising::CAdvertising_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
+void* CAdvertising::ScalarDeletingDtor(uint flags) {
+    CAdvertising_dtor();
+    if (flags & 1)
+        ::operator delete(this);
+    return this;
+}
 // !FUNC 0x0040fb70 END
 
 // !FUNC 0x0040fe30 BEGIN
@@ -83,6 +95,9 @@ uchar CAdvertising::LoadSplashImage(uint param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00401a10 BEGIN
 /* 401A10-401A6A 0005A */
-void CAdvertising::CAdvertising_dtor() { STUB_BODY(); }
+void CAdvertising::CAdvertising_dtor() {
+    WindowCleanup cleanup = { this };
+    static_cast<IDSUpdated*>(this)->IDSUpdated_dtor();
+}
 // !FUNC 0x00401a10 END
 
