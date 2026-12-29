@@ -22,6 +22,9 @@ public:
     // !DECL 0x004270a0 BEGIN
     /* 4270A0 */ virtual void OnTimer(uint index);
     // !DECL 0x004270a0 END
+    // !DECL 0x00427100 BEGIN
+    void SetValue(int number, bool animate);
+    // !DECL 0x00427100 END
     // !DECL 0x00427340 BEGIN
     /* 427340 */ CNumCounter();
     // !DECL 0x00427340 END
@@ -46,6 +49,9 @@ public:
     // !DECL 0x00427a80 END
     // !DECL 0x00427af0 BEGIN
     // !DECL 0x00427af0 END
+    // !DECL 0x00427f70 BEGIN
+    CNumCounter(CDSImage::Point origin, int initialValue);
+    // !DECL 0x00427f70 END
 };
 
 STATIC_ASSERT(sizeof(CNumCounter) == 0xa8);

@@ -1,4 +1,6 @@
 #include "CNumCounter.h"
+#include "CDSApp.h"
+#include <math.h>
 
 // !FUNC 0x00427020 BEGIN
 /* 427020-427092 00072 */
@@ -30,6 +32,33 @@ void CNumCounter::OnTimer(uint) {
         Invalidate(0, false);
 }
 // !FUNC 0x004270a0 END
+
+// !FUNC 0x00427100 BEGIN
+void CNumCounter::SetValue(int number, bool animate) {
+    increasing = abs(number) > abs(value);
+    value = number;
+    if (number > 999 || number < -999)
+        number %= 1000;
+    if (number < 0)
+        number = -number;
+    int height = images[1]->dimensions.y;
+    target[0] = number / 100;
+    number -= target[0] * 100;
+    target[1] = number / 10;
+    number -= target[1] * 10;
+    target[2] = number;
+    target[0] *= height;
+    target[1] *= height;
+    target[2] *= height;
+    if (!animate) {
+        current[0] = target[0];
+        current[1] = target[1];
+        current[2] = target[2];
+    } else if (target[0] != current[0] || target[1] != current[1] || target[2] != current[2]) {
+        Scheduler_ResumeSlot(0, -1);
+    }
+}
+// !FUNC 0x00427100 END
 
 // !FUNC 0x00427340 BEGIN
 /* 427340-4273D4 00094 */
@@ -71,4 +100,28 @@ CNumCounter* CNumCounter::CreateObject() {
 
 // !FUNC 0x00427af0 BEGIN
 // !FUNC 0x00427af0 END
+
+extern CDSClassRegistry imageInterface;
+static uint counterImages[] = {0x10076, 0x10021};
+
+// !FUNC 0x00427f70 BEGIN
+CNumCounter::CNumCounter(CDSImage::Point origin, int initialValue) {
+    CDSApp::ResourceProvider* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    for (int i = 0; i < 2; ++i) {
+        CDSRegisteredObject* object = catalog->GetResource(counterImages[i], 0);
+        if (images[i].image)
+            images[i].image->Release();
+        if (object)
+            images[i].image = static_cast<IDSImage*>(object->CheckedCast(imageInterface.id));
+    }
+    value = 0;
+    current[0] = current[1] = current[2] = 0;
+    target[0] = target[1] = target[2] = 0;
+    bounds.SetOrigin(origin);
+    bounds.SetCorner(bounds.left + images[0]->dimensions.x * 3 + 4, bounds.top + images[1]->dimensions.y);
+    Scheduler_RegisterEventSlot(0, 100, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+    increasing = true;
+    SetValue(initialValue, false);
+}
+// !FUNC 0x00427f70 END
 
