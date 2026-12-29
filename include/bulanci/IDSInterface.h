@@ -29,6 +29,7 @@ public:
     static CDSClassRegistry interfaceInfo;
 
     IDSReferenced() : referenceCount(1) {}
+    int GetReferenceCount() const { return referenceCount; }
     void AddRef() { ++referenceCount; }
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();

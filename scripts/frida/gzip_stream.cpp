@@ -24,7 +24,7 @@ static void checkLevels(CDSGZipStream* source) {
     longlong start = source->TellPosition();
     for (int i = 0; i < storage.GetCount(); ++i) {
         CDSStrmResInfo* info = storage.GetEntry(i);
-        if (info->classId != 0x7ea)
+        if (info->GetType() != 0x7ea)
             continue;
         // The metadata export uses only CDSScript opcodes. Read its stream
         // without linking gameplay into the standalone fixture.
@@ -36,7 +36,7 @@ static void checkLevels(CDSGZipStream* source) {
             abort();
         for (int language = 0; language <= 1; ++language) {
             int result = script.CallExport(0, 1, &language);
-            printf("%u %d %d %d", info->resourceKey, language, result, script.GetGlobalVar(1));
+            printf("%u %d %d %d", info->GetKey(), language, result, script.GetGlobalVar(1));
             printText(script.GetGlobalVar(0));
             printText(script.GetGlobalVar(2));
             printf("\n");
@@ -59,15 +59,15 @@ static void checkArchive(int archiveOffset) {
     {
         CDSGZipStream gzip(&file, false);
         size = int(gzip.GetSize());
-        printf("%d %d %d", file.refCount, size, int(gzip.TellPosition()));
+        printf("%d %d %d", file.GetReferenceCount(), size, int(gzip.TellPosition()));
         {
             CDSStreamStorage storage(&gzip);
             int count = storage.GetCount();
-            printf(" %d %d %d %u %u", gzip.refCount, count, int(gzip.TellPosition()),
-                   storage.GetEntry(0)->resourceKey, storage.GetEntry(count - 1)->resourceKey);
+            printf(" %d %d %d %u %u", gzip.GetReferenceCount(), count, int(gzip.TellPosition()),
+                   storage.GetEntry(0)->GetKey(), storage.GetEntry(count - 1)->GetKey());
             for (int i = 0; i < count; ++i) {
                 CDSStrmResInfo* entry = storage.GetEntry(i);
-                if (storage.GetInfo(entry->resourceKey) != entry)
+                if (storage.GetInfo(entry->GetKey()) != entry)
                     abort();
             }
         }
@@ -75,7 +75,7 @@ static void checkArchive(int archiveOffset) {
         uchar sample[64];
         copy->Seek(32752, IDSStream::SeekFromStart);
         copy->ReadBytes(sample, sizeof(sample));
-        printf(" %d %u %d %d", gzip.refCount, adler32(1, sample, sizeof(sample)),
+        printf(" %d %u %d %d", gzip.GetReferenceCount(), adler32(1, sample, sizeof(sample)),
                int(copy->TellPosition()), int(gzip.TellPosition()));
         copy->Seek(sizeof(sample), IDSStream::SeekFromEnd);
         copy->ReadBytes(sample, sizeof(sample));
@@ -87,7 +87,7 @@ static void checkArchive(int archiveOffset) {
         printf(" %u %d %d", adler32(1, decoded.get(), size), int(gzip.TellPosition()),
                int(file.TellPosition()) - archiveOffset);
     }
-    printf(" %d\n", file.refCount);
+    printf(" %d\n", file.GetReferenceCount());
     file.Close();
     for (int i = 0; i < size; i += 32768)
         printf("%u ", adler32(1, decoded.get() + i, size - i < 32768 ? size - i : 32768));
@@ -96,7 +96,7 @@ static void checkArchive(int archiveOffset) {
     // Both parent streams and the original file have closed. The clone
     // still owns its file handle and a reference to the shared block index.
     uchar sample[64];
-    printf("%d %d %d", survivor->refCount, int(survivor->TellPosition()), int(survivor->GetSize()));
+    printf("%d %d %d", survivor->GetReferenceCount(), int(survivor->TellPosition()), int(survivor->GetSize()));
     survivor->Seek(65536 - 32, IDSStream::SeekFromCurrent);
     survivor->ReadBytes(sample, sizeof(sample));
     printf(" %u %d", adler32(1, sample, sizeof(sample)), int(survivor->TellPosition()));
@@ -113,10 +113,10 @@ static void checkWrite(const uchar* data, uint length) {
         gzip.WriteBytes(data, length < 17 ? length : 17);
         if (length > 17)
             gzip.WriteBytes(data + 17, length - 17);
-        printf("%d %d %d", memory.refCount, int(gzip.TellPosition()), int(gzip.GetSize()));
+        printf("%d %d %d", memory.GetReferenceCount(), int(gzip.TellPosition()), int(gzip.GetSize()));
         gzip.Close();
         int size = int(memory.GetSize());
-        printf(" %d %d %u", memory.refCount, size, adler32(1, memory.GetBuffer(), size));
+        printf(" %d %d %u", memory.GetReferenceCount(), size, adler32(1, memory.GetBuffer(), size));
     }
     memory.Seek(0, 0);
     {
@@ -127,7 +127,7 @@ static void checkWrite(const uchar* data, uint length) {
             abort();
         printf(" %u %d", adler32(1, decoded.get(), length), int(gzip.TellPosition()));
     }
-    printf(" %d\n", memory.refCount);
+    printf(" %d\n", memory.GetReferenceCount());
 }
 
 void checkGZipStreams(int archiveOffset, const uint* lengths, uint count) {

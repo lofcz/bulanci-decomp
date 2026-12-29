@@ -240,7 +240,7 @@ def fixture(work, cases, packs):
         "CDSCollection", "CDSChain", "CDSChained", "CDSSafeStream", "CDSSafeStreamInfo", "CDSStrmStgLoadingInfo",
         "CDSFileStream", "ATL", "ATLThreadACP", "IDSInterface", "IDSResource", "IDSStorage",
         "CDSException", "CDSStreamException", "CDSSimpleException", "CDSResourceException", "CDSApiException",
-        "CDSStaticTexts", "GameTexts", "CDSGZipStream", "CDSGZipStreamData", "_Globals",
+        "CDSStaticTexts", "GameTexts", "CDSGZipStream", "CDSGZipStreamData",
     ))
     units.extend(sorted((ROOT / "third_party/zlib-1.1.3").glob("*.c")))
 
@@ -255,6 +255,7 @@ def fixture(work, cases, packs):
     exe = work / "script_vm.exe"
     subprocess.run(["wine", str(vc / "Bin/link.exe"), "/nologo", "/opt:ref",
                     "/subsystem:console", "/libpath:" + leaf.winpath(vc / "Lib"),
+                    "/libpath:" + leaf.winpath(vc / "PlatformSDK/Lib"),
                     "/out:" + leaf.winpath(exe), *objects,
                     "kernel32.lib", leaf.winpath(vc / "PlatformSDK/Lib/User32.Lib")], cwd=work, check=True)
     result = subprocess.check_output(["wine", str(exe)], cwd=work, timeout=30)

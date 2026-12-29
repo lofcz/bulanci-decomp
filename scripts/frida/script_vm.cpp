@@ -58,13 +58,13 @@ struct StreamCase {
 
 static void checkStream(const StreamCase& test) {
     CDSReference<CDSEasyMemStream> memory(
-        static_cast<CDSEasyMemStream*>(ClassRegEntry::InitializeByClassId(0x27)));
+        static_cast<CDSEasyMemStream*>(ClassRegEntry::InitializeByClassId(CDSEasyMemStream::ClassId)));
     memory->InitBackingBuffer(3, 4);
     memory->WriteBytes(streamBytes, sizeof(streamBytes));
     CDSReference<CDSFilterStream> filter(
-        static_cast<CDSFilterStream*>(ClassRegEntry::InitializeByClassId(9)));
+        static_cast<CDSFilterStream*>(ClassRegEntry::InitializeByClassId(CDSFilterStream::ClassId)));
     filter->BindSource(memory, test.origin, test.limit);
-    printf("%d %d %d", memory->refCount, int(filter->GetSize()), int(memory->TellPosition()));
+    printf("%d %d %d", memory->GetReferenceCount(), int(filter->GetSize()), int(memory->TellPosition()));
     uchar pair[2];
     filter->ReadBytes(pair, sizeof(pair));
     filter->Seek(1, IDSStream::SeekFromCurrent);
@@ -84,9 +84,9 @@ static void checkStream(const StreamCase& test) {
         printf(" %d", copy->GetBuffer()[i]);
     printf(" %d %d", int(filter->TellPosition()), int(memory->TellPosition()));
     filter->Close();
-    printf(" %d %d", memory->refCount, filter->flags);
+    printf(" %d %d", memory->GetReferenceCount(), filter->flags);
     filter.Clear();
-    printf(" %d\n", memory->refCount);
+    printf(" %d\n", memory->GetReferenceCount());
 }
 
 static void checkObjects() {
@@ -115,16 +115,16 @@ static void checkStorage() {
     {
         CDSStreamStorage storage(&input);
         CDSStrmResInfo* first = storage.GetInfo(42);
-        printf("%d %d %d %d %d", storage.GetCount(), input.refCount, int(input.TellPosition()),
+        printf("%d %d %d %d %d", storage.GetCount(), input.GetReferenceCount(), int(input.TellPosition()),
                first == storage.GetEntry(0), storage.GetInfo(99) == storage.GetEntry(2));
         CDSResourceSign* sign = static_cast<CDSResourceSign*>(storage.GetResource(42, 0));
         printf(" %d %d %d %d %d %d", sign->GetDate().Packed(), int(input.TellPosition()),
-               sign->refCount, sign->info == first, first->resource == sign, first->owner == &storage);
+               sign->GetReferenceCount(), sign->info == first, first->resource == sign, first->owner == &storage);
         CDSObject* again = storage.GetResourceByIndex(0, &alternate);
-        printf(" %d %d %d %d", again == sign, sign->refCount, first->owner == &storage,
+        printf(" %d %d %d %d", again == sign, sign->GetReferenceCount(), first->owner == &storage,
                int(input.TellPosition()));
         again->ReleaseObject();
-        printf(" %d", sign->refCount);
+        printf(" %d", sign->GetReferenceCount());
         sign->ReleaseObject();
         printf(" %d %d", first->resource == 0, first->owner == 0);
 
@@ -134,7 +134,7 @@ static void checkStorage() {
                retained->info == second, second->owner == &alternate);
     }
     // The collection detaches live objects when its metadata is destroyed.
-    printf(" %d %d %d", input.refCount, retained->info == 0, retained->refCount);
+    printf(" %d %d %d", input.GetReferenceCount(), retained->info == 0, retained->GetReferenceCount());
     CDSEasyMemStream output(sizeof(storageBytes), 0);
     output.WriteObject(retained);
     retained->ReleaseObject();
