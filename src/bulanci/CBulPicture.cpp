@@ -1,6 +1,5 @@
 #include "CBulPicture.h"
 #include "CDSClassRegistry.h"
-#include "CGame.h"
 #include "CDSApp.h"
 
 ClassRegEntry bulPictureClass(CBulPicture::ClassId, &viewClass, CBulPicture::CreateObject);
@@ -40,15 +39,12 @@ void* CBulPicture::CreateObject() {
 }
 
 CBulPicture::CBulPicture(int x, int y, uchar teamIndex, uint resourceId) {
-    ResetPalette();
+    CGame::ClearTeamPalette(palette);
     CDSRect& rect = bounds;
     rect.SetOrigin(x, y);
     CDSObject* resource = dsApp->resources->GetResource(resourceId, NULL);
     surface.AssignResource(resource);
-    const CDSImage::Point& size = surface->dimensions;
-    const long right = rect.left + size.x;
-    const long bottom = rect.top + size.y;
-    rect.SetCorner(right, bottom);
+    rect.SetSize(surface->dimensions);
     team = teamIndex;
     opacity = 255;
     EnableEvents(CDSEventRecord::Notify);

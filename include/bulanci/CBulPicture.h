@@ -2,6 +2,7 @@
 
 #include "CDSView.h"
 #include "CDSImage.h"
+#include "CGame.h"
 
 class CBulPicture : public CDSView {
     CDSImage::RasterRef surface;
@@ -9,14 +10,10 @@ class CBulPicture : public CDSView {
     uchar team;
     uchar opacity;
 
-    void ResetPalette() {
-        for (int i = 0; i < CDSRasterBlit::MaxPaletteEntries; ++i)
-            palette[i] = 0xffffffff;
-    }
 public:
     enum { ClassId = 0x7e8 };
 
-    CBulPicture() { ResetPalette(); }
+    CBulPicture() { CGame::ClearTeamPalette(palette); }
     void CBulPicture_ApplyTeamPalette(uchar color);
     virtual void OnEvent(ushort message, uint first, uint second);
     virtual void Render();

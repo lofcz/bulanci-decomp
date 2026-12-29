@@ -15,7 +15,6 @@
 
 enum {
     MinSpeedPercent = 40, MaxSpeedPercent = 200,
-    TeamColors = 8, VampireColor = 7,
     StartingWeaponCount = 4, SoloReloadStepMs = 150, MultiplayerReloadStepMs = 500,
     FadeStepMs = 100, CollisionInset = 2, CollisionTop = 25
 };
@@ -109,11 +108,11 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     score = 0;
     deathCount = 0;
     color = playerSlot > GameSlot::LastPlayer
-        ? static_cast<uchar>(rand() * TeamColors / (RAND_MAX + 1))
+        ? static_cast<uchar>(rand() * CGame::PlayerColorCount / (RAND_MAX + 1))
         : game->GetPlayerColor(playerSlot);
     if (vampire)
-        color = VampireColor;
-    else if (opponent && teamColor >= 0 && teamColor < TeamColors)
+        color = CGame::VampireColor;
+    else if (opponent && teamColor >= 0 && teamColor < CGame::PlayerColorCount)
         color = static_cast<uchar>(teamColor);
 
     IDSStorage* resources = dsApp->resources;
