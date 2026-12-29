@@ -114,6 +114,27 @@ char** CDSMpxDecoder::GetObjectClassTable() {
 }
 // !FUNC 0x00446930 END
 
+// !FUNC 0x00446940 BEGIN
+/* 446940-446995 00055 */
+void CDSMpxDecoder::ReadPCM(void* destination, uint size) {
+    uchar* next = static_cast<uchar*>(destination);
+    while (size) {
+        if (!DecodeFrame()) {
+            ReinitDecoder();
+            DecodeFrame();
+        }
+        uint amount = output.used;
+        if (amount > size)
+            amount = size;
+        if (!amount)
+            break;
+        output.Read(next, amount);
+        next += amount;
+        size -= amount;
+    }
+}
+// !FUNC 0x00446940 END
+
 // !FUNC 0x00446a00 BEGIN
 /* 446A00-446ADF 000DF */
 CDSMpxDecoder::CDSMpxDecoder(IDSStream* source, uint length) {
