@@ -34,6 +34,9 @@ class CHistoryDlg : public CWindow {
     PageRef currentPage;
     CIcon* icons[4];
 public:
+    // Inlined in CMenu at 0x00423a51.
+    int PageIndex() const { return pageIndex; }
+
 	// !DECL 0x00422f70 BEGIN
 	/* 422F70 */ void LoadHistoryPage(int index);
 	// !DECL 0x00422f70 END
