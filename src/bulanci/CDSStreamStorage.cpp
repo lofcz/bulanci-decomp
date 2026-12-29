@@ -59,7 +59,12 @@ uint CDSStreamStorage::CDSStreamStorage_GetStreamCount() {
 
 // !FUNC 0x004339d0 BEGIN
 /* 4339D0-4339DD 0000D */
-void* CDSStreamStorage::CDSStreamStorage_GetStreamEntry(int param_1) { STUB_BODY(); return 0; }
+void* CDSStreamStorage::CDSStreamStorage_GetStreamEntry(int index) {
+    // IDSStorage starts at object + 4, so this is the collection's item
+    // array at object + 0x24, immediately before the count.
+    void** entries = *reinterpret_cast<void***>(reinterpret_cast<char*>(this) + 0x20);
+    return entries[index];
+}
 // !FUNC 0x004339d0 END
 
 // !FUNC 0x00433cb0 BEGIN

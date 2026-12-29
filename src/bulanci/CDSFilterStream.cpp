@@ -19,7 +19,13 @@ uchar* CDSFilterStream::CDSFilterStream_GetTypeInfo() {
 
 // !FUNC 0x00430090 BEGIN
 /* 430090-43009D 0000D */
-int CDSFilterStream::TellPosition(int param_1) { STUB_BODY(); return 0; }
+longlong CDSFilterStream::TellPosition() {
+    // Called through IDSStream at object + 0x0c. BindSource sets both
+    // 64-bit positions at object + 0x18 and + 0x20.
+    const longlong* position = reinterpret_cast<const longlong*>(
+        reinterpret_cast<const char*>(this) + 0x0c);
+    return position[0] - position[1];
+}
 // !FUNC 0x00430090 END
 
 // !FUNC 0x004300a0 BEGIN

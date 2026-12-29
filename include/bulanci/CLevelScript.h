@@ -100,7 +100,7 @@ public:
 	/* 416CB0 */ static uint CLevelScriptOpExt_TimerSetData(CDSScript* param_1);
 	// !DECL 0x00416cb0 END
 	// !DECL 0x00416d30 BEGIN
-	/* 416D30 */ static bool CLevelScriptOpExt_IsServer(int param_1);
+	/* 416D30 */ static int CLevelScriptOpExt_IsServer(CDSScript* script);
 	// !DECL 0x00416d30 END
 	// !DECL 0x00416d50 BEGIN
 	/* 416D50 */ static int* CLevelScriptOpExt_StrmSend(CDSScript* param_1);
@@ -109,7 +109,7 @@ public:
 	/* 416D70 */ static int* CLevelScriptOpExt_SetCommStrm(CDSScript* param_1);
 	// !DECL 0x00416d70 END
 	// !DECL 0x00416d90 BEGIN
-	/* 416D90 */ static char CLevelScriptOpExt_IsNet(int param_1);
+	/* 416D90 */ static int CLevelScriptOpExt_IsNet(CDSScript* script);
 	// !DECL 0x00416d90 END
 	// !DECL 0x00416dc0 BEGIN
 	/* 416DC0 */ static int CLevelScriptOpExt_PlayAnim(CDSScript* param_1);

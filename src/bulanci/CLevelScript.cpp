@@ -1,5 +1,22 @@
 #include "CLevelScript.h"
 
+// !PROLOGUE BEGIN
+namespace {
+// 0x416a70 binds the game to the level script. Dispatch passes the script
+// itself, the same base that ReadSubExpr uses for the opcode table.
+struct LevelGame {
+    uchar reserved[0x36];
+    uchar isClient;
+    uchar reserved37[0x1dc - 0x37];
+    CDSDirectPlay* session;
+};
+
+const LevelGame* levelGame(CDSScript* script) {
+    return *reinterpret_cast<LevelGame**>(reinterpret_cast<uchar*>(script) + 0x45c);
+}
+}
+// !PROLOGUE END
+
 // !FUNC 0x00416a90 BEGIN
 /* 416A90-416AA7 00017 */
 uchar CLevelScript::CLevelScriptTimer_FireOnTimer(int param_1) { STUB_BODY(); return 0; }
@@ -159,7 +176,9 @@ uint CLevelScript::CLevelScriptOpExt_TimerSetData(CDSScript* param_1) { STUB_BOD
 
 // !FUNC 0x00416d30 BEGIN
 /* 416D30-416D43 00013 */
-bool CLevelScript::CLevelScriptOpExt_IsServer(int param_1) { STUB_BODY(); return 0; }
+int CLevelScript::CLevelScriptOpExt_IsServer(CDSScript* script) {
+    return !levelGame(script)->isClient;
+}
 // !FUNC 0x00416d30 END
 
 // !FUNC 0x00416d50 BEGIN
@@ -174,7 +193,12 @@ int* CLevelScript::CLevelScriptOpExt_SetCommStrm(CDSScript* param_1) { STUB_BODY
 
 // !FUNC 0x00416d90 BEGIN
 /* 416D90-416DB4 00024 */
-char CLevelScript::CLevelScriptOpExt_IsNet(int param_1) { STUB_BODY(); return 0; }
+int CLevelScript::CLevelScriptOpExt_IsNet(CDSScript* script) {
+    const LevelGame* game = levelGame(script);
+    if (game->session)
+        return game->isClient ? 2 : 1;
+    return 0;
+}
 // !FUNC 0x00416d90 END
 
 // !FUNC 0x00416dc0 BEGIN

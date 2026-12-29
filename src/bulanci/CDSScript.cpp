@@ -7,17 +7,28 @@ void CDSScript::CDSScript_InstallOpcodeTable(int param_1, void* param_2, int par
 
 // !FUNC 0x00438350 BEGIN
 /* 438350-438360 00010 */
-uint CDSScript::ReadI32(int param_1) { STUB_BODY(); return 0; }
+int CDSScript::ReadI32() {
+    int value = *reinterpret_cast<const int*>(bytecode + pc);
+    pc += sizeof(int);
+    return value;
+}
 // !FUNC 0x00438350 END
 
 // !FUNC 0x00438360 BEGIN
 /* 438360-438371 00011 */
-ushort CDSScript::ReadU16(int param_1) { STUB_BODY(); return 0; }
+ushort CDSScript::ReadU16() {
+    ushort value = *reinterpret_cast<const ushort*>(bytecode + pc);
+    pc += sizeof(ushort);
+    return value;
+}
 // !FUNC 0x00438360 END
 
 // !FUNC 0x00438380 BEGIN
 /* 438380-438390 00010 */
-uint CDSScript::ReadU8(void* param_1) { STUB_BODY(); return 0; }
+uchar CDSScript::ReadU8() {
+    uint offset = pc++;
+    return bytecode[offset];
+}
 // !FUNC 0x00438380 END
 
 // !FUNC 0x00438390 BEGIN

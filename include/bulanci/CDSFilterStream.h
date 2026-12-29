@@ -15,7 +15,7 @@ public:
 	/* 430080 */ uchar* CDSFilterStream_GetTypeInfo();
 	// !DECL 0x00430080 END
 	// !DECL 0x00430090 BEGIN
-	/* 430090 */ int TellPosition(int param_1);
+	/* 430090 */ longlong TellPosition();
 	// !DECL 0x00430090 END
 	// !DECL 0x004300a0 BEGIN
 	/* 4300A0 */ uchar CDSFilterStream_ScalarDeletingDtor_thunk_Sub14(uchar param_1);

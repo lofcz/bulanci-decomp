@@ -4,18 +4,25 @@
 #include <globals.h>
 
 class CDSScript {
+	// Prefix initialized by the shared script constructor at 0x438390.
+	void* vftable;
+	void* chainedVftable;
+	uint pc;
+	uint reserved0c;
+	const uchar* bytecode;
+
 public:
 	// !DECL 0x00438310 BEGIN
 	/* 438310 */ void CDSScript_InstallOpcodeTable(int param_1, void* param_2, int param_3);
 	// !DECL 0x00438310 END
 	// !DECL 0x00438350 BEGIN
-	/* 438350 */ uint ReadI32(int param_1);
+	/* 438350 */ int ReadI32();
 	// !DECL 0x00438350 END
 	// !DECL 0x00438360 BEGIN
-	/* 438360 */ ushort ReadU16(int param_1);
+	/* 438360 */ ushort ReadU16();
 	// !DECL 0x00438360 END
 	// !DECL 0x00438380 BEGIN
-	/* 438380 */ uint ReadU8(void* param_1);
+	/* 438380 */ uchar ReadU8();
 	// !DECL 0x00438380 END
 	// !DECL 0x00438390 BEGIN
 	/* 438390 */ void* ctor(void* param_1);

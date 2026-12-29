@@ -36,7 +36,7 @@ public:
 	/* 4339C0 */ uint CDSStreamStorage_GetStreamCount();
 	// !DECL 0x004339c0 END
 	// !DECL 0x004339d0 BEGIN
-	/* 4339D0 */ void* CDSStreamStorage_GetStreamEntry(int param_1);
+	/* 4339D0 */ void* CDSStreamStorage_GetStreamEntry(int index);
 	// !DECL 0x004339d0 END
 	// !DECL 0x00433cb0 BEGIN
 	/* 433CB0 */ void* CDSStreamStorage_CloseStreamByKey(void* param_1);
