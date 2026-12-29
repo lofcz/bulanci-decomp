@@ -23,16 +23,14 @@ void CPoemScroller::ReleaseObject() {
     delete this;
 }
 
-static inline int RectWidth(const RECT& area) { return area.right - area.left; }
-static inline int RectHeight(const RECT& area) { return area.bottom - area.top; }
 static inline int LimitLower(int value, int low) { return value > low ? value : low; }
 static inline int LimitUpper(int value, int high) { return value <= high ? value : high; }
 
 void CPoemScroller::Render() {
     IDSImage* screen = dsApp->GetBackBuffer();
     const IDSImage::Point& size = textImage->dimensions;
-    int height = RectHeight(screenBounds);
-    int x = (RectWidth(screenBounds) - size.x) / 2;
+    int height = screenBounds.Height();
+    int x = (screenBounds.Width() - size.x) / 2;
 
     if (scrollY < FadeHeight) {
         ViewRect area(0, -scrollY, size.x, FadeHeight - scrollY);
@@ -87,7 +85,7 @@ static inline int ScreenFormat() {
 void CPoemScroller::PickNextPoem() {
     const int count = poems.size;
     poemIndex = count * rand() / (RAND_MAX + 1);
-    scrollY = RectHeight(GetBounds());
+    scrollY = GetBounds().Height();
     CPoem* poem = PoemAt(poemIndex);
     ViewRect area(0, 0, 0, 0);
 
@@ -144,7 +142,7 @@ CPoemScroller::CPoemScroller() {
             CDSStrmResInfo* entry = resources->GetEntry(index);
             if (entry->GetType() == CPoem::ClassId) {
                 uint key = entry->GetKey();
-                poems.Insert(resources->GetResource(key, 0), 0, true);
+                poems.Insert(resources->GetResourceAs<CPoem>(key), NULL, true);
             }
         }
     } catch (CDSException*) {

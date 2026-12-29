@@ -60,21 +60,20 @@ void CScrollBar::Render() {
     IDSImage::Point lastArrow;
     lastArrow.y = screenBounds.bottom - arrow.y;
     lastArrow.x = screenBounds.right - arrow.x;
-    area.BottomRight().Set(lastArrow.x + RectWidth(area), lastArrow.y + RectHeight(area));
-    area.SetOrigin(lastArrow);
+    area.MoveTo(lastArrow.x, lastArrow.y);
     surface->BlitDispatch(&area, LastArrowBitmap(), 0, 0);
 
     const IDSImage::Point& thumb = parts[ThumbImage]->dimensions;
     int span, margin;
     if (horizontal) {
-        span = RectWidth(screenBounds) - 2 * arrow.x - thumb.x;
+        span = screenBounds.Width() - 2 * arrow.x - thumb.x;
         margin = (arrow.y - TrackWidth) / 2;
         const int first = screenBounds.left + arrow.x;
         const int last = screenBounds.right - arrow.x;
         DrawHorizontalTrack(surface, first, screenBounds.top + margin, last, tint);
         DrawHorizontalTrack(surface, first, screenBounds.top + margin + HorizontalTrackGap, last, tint);
     } else {
-        span = RectHeight(screenBounds) - 2 * arrow.y - thumb.y;
+        span = screenBounds.Height() - 2 * arrow.y - thumb.y;
         margin = (arrow.x - TrackWidth) / 2;
         const int first = screenBounds.top + arrow.y;
         const int last = screenBounds.bottom - arrow.y;
@@ -108,12 +107,12 @@ CScrollBar::Part CScrollBar::HitPart(const IDSImage::Point* point) {
         position = point->x - screenBounds.left;
         arrow = parts[FirstArrowImage]->dimensions.x;
         thumb = parts[ThumbImage]->dimensions.x;
-        trackEnd = RectWidth(screenBounds) - arrow;
+        trackEnd = screenBounds.Width() - arrow;
     } else {
         position = point->y - screenBounds.top;
         arrow = parts[FirstArrowImage]->dimensions.y;
         thumb = parts[ThumbImage]->dimensions.y;
-        trackEnd = RectHeight(screenBounds) - arrow;
+        trackEnd = screenBounds.Height() - arrow;
     }
 
     if (position < arrow)
@@ -179,13 +178,13 @@ void CScrollBar::OnMouseMove(const IDSImage::Point* point) {
         if (horizontal) {
             const int arrow = parts[FirstArrowImage]->dimensions.x;
             const int thumb = parts[ThumbImage + Pressed]->dimensions.x;
-            span = RectWidth(screenBounds) - 2 * arrow - thumb;
+            span = screenBounds.Width() - 2 * arrow - thumb;
             position = point->x - screenBounds.left - arrow - thumb / 2 +
                        span / Range() / 2 + 1;
         } else {
             const int arrow = parts[FirstArrowImage]->dimensions.y;
             const int thumb = parts[ThumbImage + Pressed]->dimensions.y;
-            span = RectHeight(screenBounds) - 2 * arrow - thumb;
+            span = screenBounds.Height() - 2 * arrow - thumb;
             position = point->y - screenBounds.top - arrow - thumb / 2 +
                        span / Range() / 2 + 1;
         }

@@ -16,8 +16,8 @@ public:
     int GetItemWidth() const { return itemSize.x; }
     int Count() const { return items.size; }
     typedef CItemInfo Item;
-    Item* ItemAt(int index) const { return static_cast<Item*>(items[index]); }
-    Item* SelectedItemAt(int index) const { return static_cast<Item*>(selected[index]); }
+    Item* ItemAt(int index) const { return items.Get<Item>(index); }
+    Item* SelectedItemAt(int index) const { return selected.Get<Item>(index); }
     int SelectedCount() const { return selected.size; }
 
     template<class T>

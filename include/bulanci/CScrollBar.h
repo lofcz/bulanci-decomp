@@ -44,9 +44,6 @@ private:
         return firstArrowState == Hover || thumbState == Hover || lastArrowState == Hover;
     }
 
-    static int RectWidth(const RECT& area) { return area.right - area.left; }
-    static int RectHeight(const RECT& area) { return area.bottom - area.top; }
-
     static int Clamp(int candidate, int low, int high) {
         const int capped = candidate > high ? high : candidate;
         return low > capped ? low : capped;

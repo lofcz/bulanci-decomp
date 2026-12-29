@@ -25,7 +25,7 @@ class CRadio : public CDSView {
     CStaticText::TextStyle style;
     CDSImage::RasterRef images[ImageCount];
 
-    Option* OptionAt(int index) const { return static_cast<Option*>(choices[index]); }
+    Option* OptionAt(int index) const { return choices.Get<Option>(index); }
 
     static bool Contains(const RECT& bounds, int x, int y) {
         return bounds.left <= x && bounds.top <= y &&

@@ -608,12 +608,12 @@ CScroller::CScroller(ViewRect area) {
     area.bottomRight.y = area.topLeft.y + InitialBarSize;
     horizontal = new CScrollBar(area, 0);
 
-    const int barHeight = horizontal->GetBounds().GetSize().height;
-    const int barWidth = vertical->GetBounds().GetSize().width;
-    vertical->SetPosition(GetBounds().GetSize().width - barWidth - FrameWidth, FrameWidth);
+    const int barHeight = horizontal->GetBounds().Height();
+    const int barWidth = vertical->GetBounds().Width();
+    vertical->SetPosition(GetBounds().Width() - barWidth - FrameWidth, FrameWidth);
     vertical->GrowBy(0, -FrameInset - barHeight);
     vertical->SetAnchors(AdjustLeft | AdjustRight | AdjustBottom);
-    horizontal->SetPosition(FrameWidth, GetBounds().GetSize().height - barHeight - FrameWidth);
+    horizontal->SetPosition(FrameWidth, GetBounds().Height() - barHeight - FrameWidth);
     horizontal->GrowBy(-FrameInset - barWidth, 0);
     horizontal->SetAnchors(AdjustTop | AdjustRight | AdjustBottom);
     AddChild(vertical, 0);
@@ -662,8 +662,7 @@ void CScroller::ReleaseObject() {
 }
 
 int CScroller::GetScrollbarThickness() {
-    const RECT& track = horizontal->GetBounds();
-    return track.bottom - track.top;
+    return horizontal->GetBounds().Height();
 }
 
 void CScroller::GetContentRect(CDSRect* rect) {

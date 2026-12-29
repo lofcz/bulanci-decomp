@@ -16,7 +16,6 @@ void CColorSet::SaveViewData(void* data) {
 }
 
 void CColorSet::Render() {
-    const RECT& rect = screenBounds;
     ushort state = viewFlags & Focused;
     int tint = ControlColor::GetTint(state);
     IDSImage* canvas = dsApp->GetBackBuffer();
@@ -28,9 +27,9 @@ void CColorSet::Render() {
     if (colorIndex != NoColor) {
         const int horizontalPadding = 2 * Border + (Columns - 1) * Spacing;
         const int verticalPadding = 2 * Border + (Rows - 1) * Spacing;
-        area.left = ((rect.right - rect.left - horizontalPadding) / Columns + Spacing) *
+        area.left = ((screenBounds.Width() - horizontalPadding) / Columns + Spacing) *
                     (colorIndex % Columns) + screenBounds.left;
-        area.top = ((rect.bottom - rect.top - verticalPadding) / Rows + Spacing) *
+        area.top = ((screenBounds.Height() - verticalPadding) / Rows + Spacing) *
                    (colorIndex / Columns) + screenBounds.top;
         area.SetCorner(area.left + CellWidth, area.top + CellHeight);
         canvas->DrawRectOutline(&area, 0xeeeeee, tint);
