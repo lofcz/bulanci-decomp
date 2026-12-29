@@ -13,8 +13,11 @@ class CDSScript : public CDSObject, public IDSStreamable {
 		int result;
 		Frame* previous;
 	};
-	typedef int (__cdecl *Opcode)(CDSScript*);
+public:
+    typedef int (__cdecl *Opcode)(CDSScript*);
+    enum { FirstCustomOpcode = 45 };
 
+private:
 	uint pc;
 	uint bytecodeSize;
 	CDSHeapBuffer bytecode;

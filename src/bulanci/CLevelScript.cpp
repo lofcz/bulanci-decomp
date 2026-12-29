@@ -22,7 +22,7 @@ static const uint pickupAnimationIds[] = {
     0xffffffff, 0x100b3, 0x1010c, 0xffffffff, 0x100de, 0x100db
 };
 
-static int (__cdecl *levelOpcodes[])(CDSScript*) = {
+static CDSScript::Opcode levelOpcodes[] = {
     CLevelScript::OpCreateAnim, CLevelScript::OpCreateBitmap,
     CLevelScript::OpCreateObstacle, CLevelScript::OpSetObstacleBounds,
     CLevelScript::OpSetDepthOffset, CLevelScript::OpInsertPlayers,
@@ -324,14 +324,15 @@ CDSObject* CLevelScript::GetOwner() {
 // !FUNC 0x00416a90 BEGIN
 /* 416A90-416AA7 00017 */
 void CLevelScript::OnTimer(uint index) {
-    CallExport(6, 1, reinterpret_cast<int*>(&index));
+    CallExport(LevelEvent::Timer, 1, reinterpret_cast<int*>(&index));
 }
 // !FUNC 0x00416a90 END
 
 // !FUNC 0x004185c0 BEGIN
 /* 4185C0-418674 000B4 */
 CLevelScript::CLevelScript() : gaming(0), game(0) {
-    CDSScript_InstallOpcodeTable(45, levelOpcodes, 58);
+    CDSScript_InstallOpcodeTable(FirstCustomOpcode, levelOpcodes,
+                                 sizeof(levelOpcodes) / sizeof(*levelOpcodes));
 }
 // !FUNC 0x004185c0 END
 
