@@ -2,10 +2,15 @@
 #define _C_EDIT
 
 #include "CDSView.h"
+#include "CDSUpdatedItem.h"
 
-class CEdit : public CDSView {
+class CEdit : public CDSView, public IDSUpdated {
+public:
+    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSObject* GetOwner();
+    virtual void ReleaseObject();
+    virtual void OnTimer(uint index);
 protected:
-    uchar timer[0x18];
     CDSObject* font;
     uint editFlags;
     uint maxLength;

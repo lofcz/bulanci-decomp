@@ -4,9 +4,11 @@
 #include "CDSView.h"
 
 class CRadio : public CDSView {
+    friend class CGameTypeDlg;
     uchar selected;
 
 public:
+    uchar GetSelected() const { return selected; }
 	// !DECL 0x00403d20 BEGIN
 	/* 403D20 */ uchar SetItemDisabled(int param_1, char param_2);
 	// !DECL 0x00403d20 END
