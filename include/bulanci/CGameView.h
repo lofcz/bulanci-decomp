@@ -4,11 +4,19 @@
 #include "GameEvent.h"
 #include "ViewRect.h"
 #include "CDynPtrArray.h"
+#include "CDSUpdatedItem.h"
+
+class CDSVideoPlayer;
+class CDSAudioPlayer;
 
 struct PauseEntry {
     enum Kind { Video, Timer, Audio };
     Kind kind;
     void* target;
+
+    CDSVideoPlayer* VideoPlayer() const { return static_cast<CDSVideoPlayer*>(target); }
+    CDSAudioPlayer* AudioPlayer() const { return static_cast<CDSAudioPlayer*>(target); }
+    IDSUpdated::EventSlot* TimerSlot() const { return static_cast<IDSUpdated::EventSlot*>(target); }
     static void Append(CDynPtrArray* entries, Kind kind, void* target);
 };
 STATIC_ASSERT(sizeof(PauseEntry) == 8);
@@ -25,6 +33,9 @@ protected:
     uchar slot;
     ViewRect collision;
     CGaming* gaming;
+
+    CGameView* NextEntity() { return static_cast<CGameView*>(nextSibling()); }
+    CGameView* PreviousEntity() { return static_cast<CGameView*>(previousSibling()); }
 public:
     enum { ClassId = 0x801 };
     CGameView() { CGameView_InitGamingFields(); }

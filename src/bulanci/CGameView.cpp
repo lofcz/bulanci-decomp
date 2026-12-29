@@ -9,7 +9,7 @@ void PauseEntry::Append(CDynPtrArray* entries, Kind kind, void* target) {
     PauseEntry* entry = static_cast<PauseEntry*>(dsAllocator.Allocate(sizeof(PauseEntry)));
     entry->kind = kind;
     entry->target = target;
-    entries->Insert(entry, 0, true);
+    entries->Insert(entry, NULL, true);
 }
 
 bool CGameView::OverlapsEntity(const CGameView* other) const {
@@ -65,8 +65,10 @@ void CGameView::OnEvent(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::Hit: {
         uchar victim = slot;
-        *reinterpret_cast<int*>(second) = gaming->FireSlotPlacedEvent(victim,
-            static_cast<uchar>(first >> 8), static_cast<uchar>(first));
+        uchar attacker = static_cast<uchar>(first >> 8);
+        uchar direction = static_cast<uchar>(first);
+        int& credit = *reinterpret_cast<int*>(second);
+        credit = gaming->FireSlotPlacedEvent(victim, attacker, direction);
         break;
     }
     case GameEvent::Kill:

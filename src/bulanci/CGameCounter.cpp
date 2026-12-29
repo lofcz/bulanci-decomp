@@ -43,12 +43,13 @@ CGameCounter::CGameCounter(CDSImage::Raster* background) {
     lightImages[Ready].AssignResource(catalog->GetResource(ReadyLight, 0));
     lightImages[Start].AssignResource(catalog->GetResource(StartSignal, 0));
     CDSView_AddChild(new CDSBitmap(0, 0, background), 0);
-    int x = 517;
-    for (int i = 0; i < LightCount; x += 70, ++i) {
-        lights[i] = new CDSBitmap(x, 537, unlit);
+    enum { FirstLightX = 517, LightY = 537, LightSpacing = 70 };
+    int x = FirstLightX;
+    for (int i = 0; i < LightCount; x += LightSpacing, ++i) {
+        lights[i] = new CDSBitmap(x, LightY, unlit);
         CDSView_AddChild(lights[i], 0);
     }
-    bounds.SetOrigin(IDSImage::Point(0, 0));
+    bounds.SetOrigin(0, 0);
     bounds.SetSize(IDSImage::Point(background->dimensions.x, background->dimensions.y));
     EnableEvents(CDSEventRecord::MouseEvents | CDSEventRecord::Command | CDSEventRecord::Notify);
 }

@@ -4,9 +4,9 @@
 #include "CDSBitmap.h"
 
 class CGameCounter : public CDSView {
-    enum { StartLight = 3, LightCount = 4 };
-    enum { Ready, Start };
-    CDSImage::RasterRef lightImages[2];
+    enum { LightCount = 4, StartLight = LightCount - 1 };
+    enum LightImage { Ready, Start, ImageCount };
+    CDSImage::RasterRef lightImages[ImageCount];
     CDSBitmap* lights[LightCount];
 public:
     enum { ClassId = 0x7f9, StepCount = LightCount + 1 };
