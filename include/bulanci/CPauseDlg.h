@@ -1,12 +1,16 @@
 #ifndef _C_PAUSE_DLG
 #define _C_PAUSE_DLG
 
-#include <globals.h>
+#include "CWindow.h"
 
-class CPauseDlg {
+class CPauseDlg : public CWindow {
+    CGame* game;
+    CDSView* pauseButton;
+    CDSView* resumeButton;
+
 public:
 	// !DECL 0x0040ac20 BEGIN
-	/* 40AC20 */ uint CPauseDlg_OnKeyDown(char param_1, char param_2);
+	/* 40AC20 */ uchar OnKeyDown(char key, char repeat);
 	// !DECL 0x0040ac20 END
 	// !DECL 0x0040b2f0 BEGIN
 	/* 40B2F0 */ uchar CPauseDlg_OnNotify(short param_1, uchar param_2, int param_3);

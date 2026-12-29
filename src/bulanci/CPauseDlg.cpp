@@ -1,8 +1,15 @@
 #include "CPauseDlg.h"
+#include "_Globals.h"
 
 // !FUNC 0x0040ac20 BEGIN
 /* 40AC20-40AC4D 0002D */
-uint CPauseDlg::CPauseDlg_OnKeyDown(char param_1, char param_2) { STUB_BODY(); return 0; }
+uchar CPauseDlg::OnKeyDown(char key, char repeat) {
+    if (!repeat && key == 27) {
+        reinterpret_cast<_Globals*>(game)->CGame_NetSendKick_t0a(0);
+        return 1;
+    }
+    return CWindow_OnKeyDownTabEscEnter(key, repeat);
+}
 // !FUNC 0x0040ac20 END
 
 
