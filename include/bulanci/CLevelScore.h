@@ -5,6 +5,9 @@
 #include "CDsString.h"
 
 class CLevelScore : public CDSChained {
+    friend class CGame;
+    friend class CScore;
+
     CDsString levelName;
     CDSChain scores;
     enum { ScoreLimit = 6 };
