@@ -3,9 +3,11 @@
 from collections import defaultdict
 from pathlib import Path, PureWindowsPath
 import unittest
+from unittest.mock import patch
 
 import check_linked_handlers as linked
 import check_matches
+from eh import bmp
 from eh.coff import parse
 from eh.funcinfo import PEReader
 from eh.handlers import read_handlers
@@ -60,6 +62,43 @@ class LinkedHandlersTest(unittest.TestCase):
         for _, _, va in image_ranges.HANDLERS:
             with self.subTest(va=hex(va)), self.assertRaisesRegex(ValueError, "retail image prologue"):
                 parents(self.changed(va + 4))
+
+    def test_bmp_marker_reviews_the_retail_method_when_the_frame_differs(self):
+        va = 0x432440
+        obj = self.objects["CDSBmpImage.obj"]
+        body, = check_matches.markers(leaf.ROOT / bmp.SOURCE)[va]
+        body += " __asm { lodsw }"
+        with patch.object(check_matches, "markers", return_value={va: [body]}), patch.object(
+                check_matches, "review_body", wraps=check_matches.review_body) as review:
+            self.assertEqual(linked.marker_address(obj, bmp.SOURCE, bmp.SAVE), va)
+        review.assert_called_once_with(bmp.SOURCE, va, image_ranges.reviewed()[va][0] - va, body)
+        with patch.object(check_matches, "markers", return_value={va: [body + " _emit 0x90"]}), \
+                self.assertRaises(ValueError):
+            linked.marker_address(obj, bmp.SOURCE, bmp.SAVE)
+
+    def test_submitted_image_owners_replace_only_their_own_fallback(self):
+        image_vas = {va for _, _, va in image_ranges.HANDLERS}
+        rows = {k: v for k, v in self.rows.items() if k not in image_vas}
+
+        def fallback(entries):
+            return dict(linked._image_parents(self.reference, self.listed, entries, self.objects))
+
+        remaining = fallback(rows)
+        self.assertTrue({0x431b70, 0x431e50} <= self.rows.keys())
+        for va in sorted(image_vas & self.rows.keys()):
+            row = self.rows[va]
+            name = row["symbol"]
+            handler = linked.PREFIX + name
+            address = remaining.pop(name)
+            self.assertEqual(row["bindings"][handler], address)
+            obj = self.objects[Path(row["source"]).with_suffix(".obj").name]
+            linked._prologue(self.reference, obj, name, va, address, None)
+            rows[va] = row
+            self.assertEqual(fallback(rows), remaining)
+            for change in (dict(symbol=name + "X"), dict(source="src/bulanci/CBitmap.cpp"),
+                           dict(size=row["size"] - 1), dict(bindings={handler: address + 1})):
+                with self.subTest(va=hex(va), change=change), self.assertRaises(ValueError):
+                    fallback(rows | {va: row | change})
 
     def test_crt_interior_and_cross_member_registrations(self):
         members = verify_crt.archive_members(verify_crt.LIBRARY.read_bytes())

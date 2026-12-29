@@ -15,7 +15,7 @@ import image_ranges
 from linked_data import origin
 import match_leaf as leaf
 import verify_crt
-from verify_eh import engine_rows, need, owner_symbol, sites
+from verify_eh import engine_rows, need, number, owner_symbol, sites
 
 
 PREFIX = "__ehhandler$"
@@ -47,23 +47,28 @@ def _prologue(pe, obj, name, va, target, chkstk):
 
 
 def _image_parents(reference, listed, rows, objects):
-    """Image loops remain open. Their retail stack frames can differ from VC8's rebuild."""
+    """Supply retail frames only for image owners missing from the checked ledger."""
     ranges = image_ranges.reviewed()
     for start, end, va in image_ranges.HANDLERS:
-        if va in rows:
-            continue
-        _, unit, method = ranges[va]
+        stop, unit, method = ranges[va]
         obj = objects[unit + ".obj"]
         prefix = PREFIX + "?" + "@".join(reversed(method.split("::"))) + "@@"
         symbol, = [s for s in handlers.registered_symbols(obj) if s.name.startswith(prefix)]
         name = symbol.name[len(PREFIX):]
+        target, = [a for a in listed if start <= a < end]
+        if va in rows:
+            row = rows[va]
+            need(number(row["va"]) == va and row["source"] == f"src/bulanci/{unit}.cpp"
+                 and row["symbol"] == name and va + row["size"] == stop
+                 and row["bindings"].get(symbol.name) == target,
+                 "Wrong submitted image handler for " + name)
+            continue
         # JPEG has checked direct callers. BMP is a virtual override with
         # source-line records for the whole definition.
         callers = {r["bindings"][name] for r in rows.values() if name in r["bindings"]}
         if not callers:
             callers.add(marker_address(obj, f"src/bulanci/{unit}.cpp", name))
         need(callers == {va}, "Wrong image parent " + name)
-        target, = [a for a in listed if start <= a < end]
         # push ebp / lea ebp,[esp-frame] / sub esp,frame / push -1 / push handler
         raw = reference.read(va, 21, True)
         width = 1 if raw.startswith(b"\x55\x8d\x6c\x24") else 4

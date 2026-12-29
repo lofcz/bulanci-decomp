@@ -2,6 +2,7 @@
 
 import struct
 import unittest
+from unittest.mock import patch
 
 import check_matches
 from eh.coff import parse
@@ -57,6 +58,17 @@ class MarkerTest(unittest.TestCase):
         self.local.associative = self.coff.symbol(self.other).section
         with self.assertRaises(ValueError):
             marker_address(self.coff, self.source, self.name)
+
+    def test_review_uses_whole_codeview_extent_and_rejects_unreviewed_x86(self):
+        with patch.object(check_matches, "review_body", wraps=check_matches.review_body) as review:
+            va = marker_address(self.coff, self.source, self.name)
+        self.assertEqual(review.call_args.args[:3],
+                         (self.source, va, self.coff.sections[self.owner.section].size))
+        body = review.call_args.args[3]
+        for invalid in ("__asm { lodsb }", "_emit 0x90", "volatile int x"):
+            with self.subTest(invalid=invalid), patch.object(
+                    check_matches, "markers", return_value={va: [body + invalid]}), self.assertRaises(ValueError):
+                marker_address(self.coff, self.source, self.name)
 
     def test_file_identity(self):
         chunks = _subsections(self.module)

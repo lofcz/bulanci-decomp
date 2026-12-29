@@ -139,6 +139,14 @@ def marker_address(coff, source, name):
     va, = [a for (i, a, start), (j, b, end) in zip(markers, markers[1:])
            if i < first <= last < j and a == b and start == "BEGIN" and end == "END"]
     body, = check_matches.markers(path).get(va, ())
-    _need(0 < va < 1 << 32 and display in body and not check_matches.FORBIDDEN.search(body),
-          "invalid source marker")
+    _need(0 < va < 1 << 32 and display in body, "invalid source marker")
+    size = primary.size
+    if "__asm" in body:
+        # A marker identifies the retail method even when the rebuilt frame
+        # differs. Only a full COFF comparison can credit the rebuilt code.
+        import image_ranges
+        target = image_ranges.reviewed().get(va)
+        _need(target and target[2] == display, "unreviewed image method")
+        size = target[0] - va
+    check_matches.review_body(source, va, size, body)
     return va

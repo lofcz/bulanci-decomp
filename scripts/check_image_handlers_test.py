@@ -1,4 +1,4 @@
-"""Mutation tests for the independent JPEG .text$x proof."""
+"""Exercise full JPEG EH pairs and the fallback for an unsubmitted owner."""
 
 import struct
 import unittest
@@ -22,10 +22,13 @@ def _change(raw, offset, fmt="B", value=None):
 
 
 class ImageHandlerTest(unittest.TestCase):
+    parents = (0x431b70, 0x431e50)
+
     @classmethod
     def setUpClass(cls):
         manifest = check_matches.submissions()
-        cls.rows = {k: manifest[k] for k in (0x4256c0, 0x428c40, 0x431cc0, 0x432030)}
+        cls.callers = {k: manifest[k] for k in (0x4256c0, 0x428c40, 0x431cc0, 0x432030)}
+        cls.rows = cls.callers | {k: manifest[k] for k in cls.parents}
         cls.objects = {}
         errors = check_matches.verify(cls.rows, objects=cls.objects)
         if errors:
@@ -39,13 +42,18 @@ class ImageHandlerTest(unittest.TestCase):
     def check(self, raw):
         return image.verify(self.rows, self.objects | {image.SOURCE: raw}, self.pe)
 
-    def test_code_coverage_excludes_parent_metadata_and_existing_pairs(self):
-        sections = image.code_sections(self.rows, self.objects, list(self.rows.values()))
+    def test_submitted_owners_supersede_independent_code_coverage(self):
+        sections = image.code_sections(self.callers, self.objects, list(self.callers.values()))
         self.assertEqual([(s["va"], s["size"]) for s in sections],
                          [(0x479a90, 40), (0x479b10, 54)])
         self.assertTrue(all(s["kind"] == ".text$x" for s in sections))
+        self.assertEqual(image.code_sections(self.rows, self.objects, list(self.rows.values())), [])
+        for va in self.parents:
+            rows = self.callers | {va: self.rows[va]}
+            self.assertEqual(image.code_sections(rows, self.objects, list(rows.values())),
+                             [s for s in sections if s["parent"] != va])
         self.assertEqual(image.code_sections(self.rows, self.objects, sections), [])
-        self.assertEqual(image.code_sections(self.rows, self.objects, sections[:1]), sections[1:])
+        self.assertEqual(image.code_sections(self.callers, self.objects, sections[:1]), sections[1:])
         for claim in (dict(va=0x479a90, size=40), dict(va=0x479a91, size=39, kind=".text$x")):
             with self.assertRaisesRegex(ValueError, "Overlapping"):
                 image.code_sections(self.rows, self.objects, [claim])
@@ -61,10 +69,29 @@ class ImageHandlerTest(unittest.TestCase):
             self.assertEqual(self.pe.read(proof["catch_site"], 4), struct.pack("<I", catch))
             label = self.coff.symbol("__catch$" + proof["owner"] + "$0")
             self.assertEqual(proof["catch_rebuilt"], va + label.value)
-            # A different inline label can change the diagnostic, never the
-            # independently verified cleanup or the retail catch address.
+            self.assertEqual(proof["catch_rebuilt"], catch)
+            # A shifted label leaves the code bytes unchanged. The submitted
+            # parent's catch relocation must now resolve exactly as well.
             raw = _change(self.raw, self.symbols + 18 * label.index + 8, "I", label.value + 1)
-            self.assertEqual(self.check(raw)[va], proof | {"catch_rebuilt": va + label.value + 1})
+            with self.assertRaises(ValueError):
+                self.check(raw)
+            fallback = image.verify(self.callers, self.objects | {image.SOURCE: raw}, self.pe)
+            self.assertEqual(fallback[va], proof | {"catch_rebuilt": va + label.value + 1})
+
+    def test_submitted_parent_requires_whole_catch_and_metadata(self):
+        for va in self.parents:
+            row = self.rows[va]
+            name = row["symbol"]
+            label = self.coff.symbol("__catch$" + name + "$0")
+            info = self.coff.symbol("__ehfuncinfo$" + name)
+            for sym in (label, info):
+                start, = struct.unpack_from("<I", self.raw, _raw_offset(sym.section))
+                with self.subTest(va=hex(va), symbol=sym.name), self.assertRaises(ValueError):
+                    self.check(_change(self.raw, start + sym.value))
+            for change in (dict(va=va + 1), dict(source="src/bulanci/CDSImage.cpp"),
+                           dict(symbol=next(iter(image.CALLERS.values()))), dict(size=row["size"] - 1)):
+                with self.subTest(va=hex(va), change=change), self.assertRaises(ValueError):
+                    image.verify(self.rows | {va: row | change}, self.objects)
 
     def test_caller_and_both_destructor_copies_must_replay(self):
         for va, row in self.rows.items():

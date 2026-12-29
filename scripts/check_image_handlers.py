@@ -1,4 +1,4 @@
-"""Verify whole VC8 JPEG .text$x sections without crediting parents or EH pairs."""
+"""Check JPEG catches and reserve independent .text$x credit for unsubmitted parents."""
 
 import argparse
 import json
@@ -147,7 +147,18 @@ def verify(rows, objects, pe=None):
                  "Missing JPEG caller " + caller)
             va = _caller_address(name, SOURCE, callers, units)
             need(va not in results, "Duplicate JPEG parent")
-            results[va] = _section(pe, infos, coff, name, va, ranges, trusted)
+            proof = _section(pe, infos, coff, name, va, ranges, trusted)
+            if va in rows:
+                row = rows[va]
+                need(eh.number(row["va"]) == va and row["source"] == SOURCE
+                     and row["symbol"] == name and va + row["size"] == ranges[va][0],
+                     "Wrong JPEG parent " + name)
+                # The inline catch now belongs to a verified parent. Resolve
+                # its actual COFF label through the entire associated EH pair.
+                pair = eh.verify_owner(raw, row, trusted)
+                need(pair["status"] == "exact", f"JPEG EH mismatch at {va:#x}: {pair['reason']}")
+                need(proof["catch_rebuilt"] == proof["catch_retail"], "Wrong JPEG catch " + name)
+            results[va] = proof
         return results
     except (KeyError, IndexError, struct.error) as error:
         raise ValueError(f"Incomplete JPEG handler evidence: {error}") from error
@@ -159,7 +170,7 @@ def code_sections(rows, objects, reserved):
     sections = []
     for parent, proof in proofs.items():
         start, size = proof["code_va"], proof["code_size"]
-        paired = False
+        paired = parent in rows
         for item in reserved:
             lo = check_matches.number(item["va"])
             if lo < start + size and start < lo + item["size"]:
