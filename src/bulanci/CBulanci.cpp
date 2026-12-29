@@ -7,6 +7,9 @@
 #include "CDSSimpleException.h"
 #include "CDSException.h"
 #include "IDSStream.h"
+#include "CDSFlxFile.h"
+#include "CDSWav.h"
+#include <string.h>
 
 extern "C" __declspec(dllimport) wchar_t* __stdcall GetCommandLineW();
 
@@ -107,6 +110,24 @@ uchar CBulanci::CBulanci_OnEvent_MenuStateMachine(ushort param_1, uint param_2) 
 
 // !FUNC 0x004026f0 BEGIN
 /* 4026F0-402828 00138 */
+CBulanci::CBulanci()
+    : CDSApp(L"Bulanci", *reinterpret_cast<const wchar_t**>(&PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000)) {
+    options |= 0x10;
+    menu = 0;
+    cursor = 0;
+    bounds = CDSRect(0, 0, 800, 600);
+    showScore = false;
+    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7d80));
+    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7e08));
+    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7dc4));
+    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7e4c));
+    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3ae0));
+    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3a64));
+    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3488));
+    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3450));
+    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b38e8));
+    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3894));
+}
 // !FUNC 0x004026f0 END
 
 // !FUNC 0x00402830 BEGIN
@@ -125,17 +146,17 @@ uint CBulanci::GetCursor(const int*) {
 
 // !FUNC 0x00402850 BEGIN
 /* 402850-402858 00008 */
-uchar CBulanci::CBulanci_DtorScalar_thunk_Sub4(uchar param_1) { STUB_BODY(); return 0; }
+
 // !FUNC 0x00402850 END
 
 // !FUNC 0x00402860 BEGIN
 /* 402860-402868 00008 */
-uchar CBulanci::CBulanci_DtorScalar_thunk_Sub10(uchar param_1) { STUB_BODY(); return 0; }
+
 // !FUNC 0x00402860 END
 
 // !FUNC 0x00402870 BEGIN
 /* 402870-402878 00008 */
-uchar CBulanci::CBulanci_DtorScalar_thunk_Sub18(uchar param_1) { STUB_BODY(); return 0; }
+
 // !FUNC 0x00402870 END
 
 // !FUNC 0x00402880 BEGIN
@@ -155,12 +176,29 @@ uchar* CBulanci::GetUserDataTypeInfo() {
 
 // !FUNC 0x004028d0 BEGIN
 /* 4028D0-40298C 000BC */
-void CBulanci::CBulanci_DestroyEmbedFields() { STUB_BODY(); }
+
 // !FUNC 0x004028d0 END
 
 // !FUNC 0x00402990 BEGIN
 /* 402990-402A8E 000FE */
-CDSPtrSlotVec* CBulanci::CBulanci_BuildBitmapCache(int param_1, int param_2, int* param_3) { STUB_BODY(); return 0; }
+CDSPtrSlotVec* CBulanci::BuildResourceBank(const uint* keys, int count, IDSStorage* storage) {
+    if (!storage)
+        storage = resources;
+    CDSPtrSlotVec* bank = new CDSPtrSlotVec(count);
+    memset(bank->entries, 0, count * sizeof(void*));
+    resourceBanks.Insert(bank, 0, true);
+    while (count) {
+        CDSRegisteredObject* resource = storage->GetResource(keys[--count], 0);
+        IDSAudioSource* audio = static_cast<IDSAudioSource*>(resource->TryCast(15));
+        if (audio)
+            audio->GetSourceInfo();
+        IDSVideoSource* video = static_cast<IDSVideoSource*>(resource->TryCast(14));
+        if (video)
+            video->CloseStream();
+        bank->entries[count] = resource;
+    }
+    return bank;
+}
 // !FUNC 0x00402990 END
 
 // !FUNC 0x00402a90 BEGIN
@@ -172,7 +210,7 @@ void* __cdecl CBulanci::CreateObject() {
 
 // !FUNC 0x00402b00 BEGIN
 /* 402B00-402B1E 0001E */
-uchar CBulanci::CBulanci_DtorScalar(uchar param_1) { STUB_BODY(); return 0; }
+
 // !FUNC 0x00402b00 END
 
 // !FUNC 0x00402b20 BEGIN
@@ -197,32 +235,32 @@ void CBulanci::ReleaseResourceBank(CDSPtrSlotVec* bank) {
 
 // !FUNC 0x00402c30 BEGIN
 /* 402C30-402DE3 001B3 */
-uchar CBulanci::CBulanci_dtor(uchar param_1) { STUB_BODY(); return 0; }
+
 // !FUNC 0x00402c30 END
 
 // !FUNC 0x00402df0 BEGIN
 /* 402DF0-402DF8 00008 */
-uchar CBulanci::CBulanci_ChainDtorBody(int param_1) { STUB_BODY(); return 0; }
+
 // !FUNC 0x00402df0 END
 
 // !FUNC 0x00402e00 BEGIN
 /* 402E00-402E08 00008 */
-uchar CBulanci::CBulanci_ReferencedDtorBody(int param_1) { STUB_BODY(); return 0; }
+
 // !FUNC 0x00402e00 END
 
 // !FUNC 0x00402e10 BEGIN
 /* 402E10-402E18 00008 */
-uchar CBulanci::CBulanci_EventHandlerDtorBody(int param_1) { STUB_BODY(); return 0; }
+
 // !FUNC 0x00402e10 END
 
 // !FUNC 0x004049c0 BEGIN
 /* 4049C0-4049C8 00008 */
-uchar CBulanci::CDSChain_AdjustThisOffset_ThisMinus0xc(int param_1) { STUB_BODY(); return 0; }
+
 // !FUNC 0x004049c0 END
 
 // !FUNC 0x004049d0 BEGIN
 /* 4049D0-4049D8 00008 */
-uchar CBulanci::CDSChain_AdjustThisOffset_ThisMinus14(int param_1) { STUB_BODY(); return 0; }
+
 // !FUNC 0x004049d0 END
 
 // !FUNC 0x004096d0 BEGIN

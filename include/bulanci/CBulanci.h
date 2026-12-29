@@ -15,10 +15,19 @@ class CBulanci : public CDSApp {
 	CGame game;
 	uint cursor;
 	CDynPtrArray resourceBanks;
-	CDSRegisteredObject* cachedResource;
+	struct ResourceReference {
+		CDSRegisteredObject* value;
+		ResourceReference() : value(0) {}
+		~ResourceReference() {
+			if (value)
+				value->objectVtable->release(value);
+		}
+	} cachedResource;
 	CDsString commandLine;
 	bool showScore;
 public:
+	CGame* GetGame() { return &game; }
+
 	// !DECL 0x00402a90 BEGIN
 	static void* __cdecl CreateObject();
 	// !DECL 0x00402a90 END
@@ -57,13 +66,13 @@ public:
 	/* 402840 */ virtual uint GetCursor(const int* point);
 	// !DECL 0x00402840 END
 	// !DECL 0x00402850 BEGIN
-	/* 402850 */ uchar CBulanci_DtorScalar_thunk_Sub4(uchar param_1);
+	// Generated from the virtual destructor.
 	// !DECL 0x00402850 END
 	// !DECL 0x00402860 BEGIN
-	/* 402860 */ uchar CBulanci_DtorScalar_thunk_Sub10(uchar param_1);
+	// Generated from the virtual destructor.
 	// !DECL 0x00402860 END
 	// !DECL 0x00402870 BEGIN
-	/* 402870 */ uchar CBulanci_DtorScalar_thunk_Sub18(uchar param_1);
+	// Generated from the virtual destructor.
 	// !DECL 0x00402870 END
 	// !DECL 0x00402880 BEGIN
 	/* 402880 */ uchar* GetEventHandlerTypeInfo();
@@ -72,13 +81,13 @@ public:
 	/* 402890 */ uchar* GetUserDataTypeInfo();
 	// !DECL 0x00402890 END
 	// !DECL 0x004028d0 BEGIN
-	/* 4028D0 */ void CBulanci_DestroyEmbedFields();
+	/* 4028D0 */ virtual ~CBulanci();
 	// !DECL 0x004028d0 END
 	// !DECL 0x00402990 BEGIN
-	/* 402990 */ CDSPtrSlotVec* CBulanci_BuildBitmapCache(int param_1, int param_2, int* param_3);
+	/* 402990 */ CDSPtrSlotVec* BuildResourceBank(const uint* keys, int count, IDSStorage* storage);
 	// !DECL 0x00402990 END
 	// !DECL 0x00402b00 BEGIN
-	/* 402B00 */ uchar CBulanci_DtorScalar(uchar param_1);
+	// Generated from the virtual destructor.
 	// !DECL 0x00402b00 END
 	// !DECL 0x00402b20 BEGIN
 	/* 402B20 */ uchar CBulanci_OnCreate(uint param_1);
@@ -87,22 +96,22 @@ public:
 	/* 402BC0 */ void ReleaseResourceBank(CDSPtrSlotVec* bank);
 	// !DECL 0x00402bc0 END
 	// !DECL 0x00402c30 BEGIN
-	/* 402C30 */ uchar CBulanci_dtor(uchar param_1);
+	/* 402C30 */ virtual void ReleaseObject();
 	// !DECL 0x00402c30 END
 	// !DECL 0x00402df0 BEGIN
-	/* 402DF0 */ uchar CBulanci_ChainDtorBody(int param_1);
+	// Generated from ReleaseObject.
 	// !DECL 0x00402df0 END
 	// !DECL 0x00402e00 BEGIN
-	/* 402E00 */ uchar CBulanci_ReferencedDtorBody(int param_1);
+	// Generated from ReleaseObject.
 	// !DECL 0x00402e00 END
 	// !DECL 0x00402e10 BEGIN
-	/* 402E10 */ uchar CBulanci_EventHandlerDtorBody(int param_1);
+	// Generated from ReleaseObject.
 	// !DECL 0x00402e10 END
 	// !DECL 0x004049c0 BEGIN
-	/* 4049C0 */ uchar CDSChain_AdjustThisOffset_ThisMinus0xc(int param_1);
+	// Generated from CDSView::GetOwner.
 	// !DECL 0x004049c0 END
 	// !DECL 0x004049d0 BEGIN
-	/* 4049D0 */ uchar CDSChain_AdjustThisOffset_ThisMinus14(int param_1);
+	// Generated from CDSView::GetOwner.
 	// !DECL 0x004049d0 END
 	// !DECL 0x004096d0 BEGIN
 	/* 4096D0 */ void CScore_AllocStaticTextAt(CScoreItem* param_1, int* param_2, int* param_3, uint* param_4, char param_5, char param_6);
