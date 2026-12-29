@@ -2,7 +2,7 @@
 
 // !PROLOGUE BEGIN
 #include "CPoemScroller.h"
-#include "_Globals.h"
+#include "CDSApp.h"
 // !PROLOGUE END
 
 // !FUNC 0x00402e80 BEGIN
@@ -53,11 +53,11 @@ uchar CScrollBar::CScrollBar_OnKeyDown(int*) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00403a80 BEGIN
 /* 403A80-403AB3 00033 */
-void CScrollBar::OnMouseLeave(const CDSImage::Point&) {
+void CScrollBar::OnMouseLeave(const int*) {
     if ((partStates & 0x03) == 0x01 || (partStates & 0x0c) == 0x04 ||
         (partStates & 0x30) == 0x10) {
         ClearHover();
-        viewVtable()->invalidate(this, 0, false);
+        Invalidate(0, false);
     }
 }
 // !FUNC 0x00403a80 END
@@ -69,8 +69,8 @@ uchar CScrollBar::CScrollBar_ctor(uchar) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00404840 BEGIN
 /* 404840-404846 00006 */
-uchar* CScrollBar::CScrollBar_GetTypeDescriptor() {
-    return &DAT_004b3314;
+char** CScrollBar::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3314);
 }
 // !FUNC 0x00404840 END
 
@@ -104,19 +104,69 @@ void CScrollBar::CScrollBar_dtor(int*) { STUB_BODY(); }
 uchar CScrollBar::CScrollBar_vDtor(uchar) { STUB_BODY(); return 0; }
 // !FUNC 0x00406430 END
 
+// !FUNC 0x00405110 BEGIN
+/* 405110-4051C8 000B8 */
+bool CScrollBar::HandlePageKeys(uchar key, uchar) {
+    if ((viewFlags & Visible) && pressed == NoPart) {
+        const uchar backward = horizontal ? 0x25 : 0x26;
+        const uchar forward = horizontal ? 0x27 : 0x28;
+        if (static_cast<CDSApp*>(DAT_004b3b88)->keyState[0x11] & 1) {
+            if (key == backward) {
+                CScrollBar_SetValue(value - pageStep);
+                return true;
+            }
+            if (key == forward) {
+                CScrollBar_SetValue(value + pageStep);
+                return true;
+            }
+        } else {
+            if (key == backward) {
+                CScrollBar_SetValue(value - lineStep);
+                return true;
+            }
+            if (key == forward) {
+                CScrollBar_SetValue(value + lineStep);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+// !FUNC 0x00405110 END
+
 // !FUNC 0x00406770 BEGIN
 /* 406770-4067C0 00050 */
-void CScrollBar::CScrollBar_Invalidate(uchar) { STUB_BODY(); }
+void CScrollBar::OnTimer(uint) {
+    uint interval = Scheduler_GetEventSlot(0)->delayMs - 30;
+    if (interval < 40)
+        interval = 40;
+    Scheduler_SetEventDelayMs(0, interval);
+    CScrollBar_SetValue(pressed == FirstArrow ? value - lineStep : value + lineStep);
+}
 // !FUNC 0x00406770 END
+
+// !FUNC 0x004067c0 BEGIN
+/* 4067C0-406802 00042 */
+void CScrollBar::NudgeOnArrowHold(bool backwards) {
+    CScrollBar_SetValue(value + (backwards ? -lineStep : lineStep));
+    Scheduler_ResumeSlot(0, -1);
+    Scheduler_SetEventDelayMs(0, 300);
+}
+// !FUNC 0x004067c0 END
+
+// !FUNC 0x00406810 BEGIN
+/* 406810-406993 00183 */
+void CScrollBar::SetDragMode(Part, const CDSImage::Point*) { STUB_BODY(); }
+// !FUNC 0x00406810 END
 
 // !FUNC 0x00407460 BEGIN
 /* 407460-4074BA 0005A */
-void CScrollBar::CScrollBar_OnMouseDown(int*, short) { STUB_BODY(); }
+void CScrollBar::CScrollBar_OnMouseDown(const CDSImage::Point&, ushort) { STUB_BODY(); }
 // !FUNC 0x00407460 END
 
 // !FUNC 0x004074c0 BEGIN
 /* 4074C0-4074FB 0003B */
-uchar CScrollBar::CScrollBar_OnMouseUp(uint, uchar) { STUB_BODY(); return 0; }
+void CScrollBar::CScrollBar_OnMouseUp(const CDSImage::Point&, ushort) { STUB_BODY(); }
 // !FUNC 0x004074c0 END
 
 // !FUNC 0x00408370 BEGIN
@@ -130,9 +180,8 @@ int CScrollBar::CScrollBar_SetValue(int requested) {
     const int next = Clamp(requested, minimum, maximum);
     if (next != value) {
         value = next;
-        viewVtable()->invalidate(this, 0, false);
-        _Globals::CStartGame2_EnqueueEvent_NullSafe(
-            static_cast<IDSEventHandler*>(parent), 0x200, 7, reinterpret_cast<uint>(this), 0);
+        Invalidate(0, false);
+        IDSEventHandler::SendEventIfPresent(parent, 0x200, 7, reinterpret_cast<uint>(this), 0);
     }
     return value;
 }
@@ -145,7 +194,7 @@ void CScrollBar::CScrollBar_SetScrollRange(int low, int high) {
         minimum = low;
         maximum = high;
         value = Clamp(value, minimum, maximum);
-        viewVtable()->invalidate(this, 0, false);
+        Invalidate(0, false);
         if (maximum > minimum)
             Show();
         else

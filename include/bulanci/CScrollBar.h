@@ -2,17 +2,23 @@
 #define _C_SCROLL_BAR
 
 #include "CDSImage.h"
+#include "CDSUpdatedItem.h"
 #include "CDSView.h"
 
-class CScrollBar : public CDSView {
+// src: RTTI CScrollBar receives input through CDSView and repeats through IDSUpdated.
+class CScrollBar : public CDSView, public IDSUpdated {
+public:
+	enum Part { NoPart, FirstArrow, PageBack, Thumb, PageForward, LastArrow };
+private:
 	friend class CListViewer;
-	uchar controlState[0x18];
 	CDSImage::Raster* parts[3][3];
 	uchar partStates;
 	int minimum, maximum, value;
 	int lineStep, pageStep;
 	bool horizontal;
-	uchar remaining[0x0f];
+	bool mouseDown;
+	Part pressed;
+	CDSImage::Point dragOrigin;
 
 	static int Clamp(int candidate, int low, int high) {
 		const int capped = candidate > high ? high : candidate;
@@ -20,7 +26,6 @@ class CScrollBar : public CDSView {
 	}
 
 public:
-	enum Part { NoPart, FirstArrow, PageBack, Thumb, PageForward, LastArrow };
 	// !DECL 0x00402e80 BEGIN
 	/* 402E80 */ static void DrawHorizontalTrack(CPoemScroller* image, int x, int y, int endX, int alpha);
 	// !DECL 0x00402e80 END
@@ -40,13 +45,13 @@ public:
 	/* 403980 */ uchar CScrollBar_OnKeyDown(int*);
 	// !DECL 0x00403980 END
 	// !DECL 0x00403a80 BEGIN
-	/* 403A80 */ void OnMouseLeave(const CDSImage::Point& point);
+	/* 403A80 */ virtual void OnMouseLeave(const int* point);
 	// !DECL 0x00403a80 END
 	// !DECL 0x00404790 BEGIN
 	/* 404790 */ uchar CScrollBar_ctor(uchar);
 	// !DECL 0x00404790 END
 	// !DECL 0x00404840 BEGIN
-	/* 404840 */ uchar* CScrollBar_GetTypeDescriptor();
+	/* 404840 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00404840 END
 	// !DECL 0x00404850 BEGIN
 	/* 404850 */ uchar CScrollBar_AdjustorThunk04_Dtor(uchar);
@@ -66,14 +71,23 @@ public:
 	// !DECL 0x00406430 BEGIN
 	/* 406430 */ uchar CScrollBar_vDtor(uchar);
 	// !DECL 0x00406430 END
+	// !DECL 0x00405110 BEGIN
+	/* 405110 */ bool HandlePageKeys(uchar key, uchar flags);
+	// !DECL 0x00405110 END
 	// !DECL 0x00406770 BEGIN
-	/* 406770 */ void CScrollBar_Invalidate(uchar);
+	/* 406770 */ virtual void OnTimer(uint index);
 	// !DECL 0x00406770 END
+	// !DECL 0x004067c0 BEGIN
+	/* 4067C0 */ void NudgeOnArrowHold(bool backwards);
+	// !DECL 0x004067c0 END
+	// !DECL 0x00406810 BEGIN
+	/* 406810 */ void SetDragMode(Part part, const CDSImage::Point* point);
+	// !DECL 0x00406810 END
 	// !DECL 0x00407460 BEGIN
-	/* 407460 */ void CScrollBar_OnMouseDown(int*, short);
+	/* 407460 */ void CScrollBar_OnMouseDown(const CDSImage::Point& point, ushort buttons);
 	// !DECL 0x00407460 END
 	// !DECL 0x004074c0 BEGIN
-	/* 4074C0 */ uchar CScrollBar_OnMouseUp(uint, uchar);
+	/* 4074C0 */ void CScrollBar_OnMouseUp(const CDSImage::Point& point, ushort buttons);
 	// !DECL 0x004074c0 END
 	// !DECL 0x00408370 BEGIN
 	/* 408370 */ uchar CScrollBar_BuildAt(int, int, int, int, uint*);
