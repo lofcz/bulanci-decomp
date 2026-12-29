@@ -1,6 +1,8 @@
 #include "CShot.h"
 #include "_Globals.h"
 #include "CDSApp.h"
+#include "CGaming.h"
+#include "CExplosion.h"
 
 // !FUNC 0x004170e0 BEGIN
 /* 4170E0-4170E6 00006 */
@@ -96,8 +98,63 @@ CShot* CShot::CreateObject() {
 // !FUNC 0x00418f70 END
 
 // !FUNC 0x00419b40 BEGIN
-/* 419B40-419C87 00147 */
-uchar CShot::CShot_OnTrackTick_AdvanceFacingRect(void* param_1) { STUB_BODY(); return 0; }
+/* 419B40-419C98 00158 */
+void CShot::OnTimer(uint) {
+    RECT next = bounds;
+    switch (facing) {
+    case 0:
+        next.left -= 40;
+        next.right -= 40;
+        if (shotType == 1) {
+            next.top -= 5;
+            next.bottom += 5;
+            SetDepthOffset(depthOffset - 5);
+        } else {
+            next.top -= spread;
+            next.bottom -= spread;
+        }
+        break;
+    case 1:
+        next.left += 40;
+        next.right += 40;
+        if (shotType == 1) {
+            next.top -= 5;
+            next.bottom += 5;
+            SetDepthOffset(depthOffset - 5);
+        } else {
+            next.top += spread;
+            next.bottom += spread;
+        }
+        break;
+    case 2:
+        next.top -= 40;
+        next.bottom -= 40;
+        if (shotType == 1) {
+            next.left -= 5;
+            next.right += 5;
+        } else {
+            next.left -= spread;
+            next.right -= spread;
+        }
+        break;
+    case 3:
+        next.top += 40;
+        next.bottom += 40;
+        if (shotType == 1) {
+            next.left -= 5;
+            next.right += 5;
+        } else {
+            next.left += spread;
+            next.right += spread;
+        }
+        break;
+    }
+    AdaptDisplayRect(&next);
+    if (expired) {
+        Scheduler_SuspendSlot(0);
+        Hide();
+    }
+}
 // !FUNC 0x00419b40 END
 
 // !FUNC 0x0041a980 BEGIN
@@ -131,6 +188,15 @@ uchar CShot::CShot_Ctor(int* param_1, CGameView* param_2, uchar param_3, uchar p
 
 // !FUNC 0x0041dd70 BEGIN
 /* 41DD70-41DE5C 000EC */
-uchar CShot::CShot_ResolveHit(int param_1, void* param_2) { STUB_BODY(); return 0; }
+void CShot::ResolveHit(CGameView* target, CGaming* world) {
+    uchar player = target->slot;
+    if (shotType == 2) {
+        target->gaming->CGaming_AddEntity(new CExplosion(&bounds, shooter), true);
+    } else {
+        CDSImage::Point coords;
+        if (world->TryGetPlayerCoords(player, &coords))
+            world->ResolvePlayerHit(player, shooter, facing, &coords, true);
+    }
+}
 // !FUNC 0x0041dd70 END
 

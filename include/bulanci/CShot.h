@@ -20,7 +20,6 @@ public:
 	virtual uchar* GetInterfaceTypeInfo();
 	virtual CDSObject* GetOwner();
 	virtual void ReleaseObject();
-	virtual void OnTimer(uint index);
 	// !DECL 0x004170e0 BEGIN
 	/* 4170E0 */ uchar* CShot_GetClassTable();
 	// !DECL 0x004170e0 END
@@ -55,7 +54,7 @@ public:
 	/* 418ED0 */ uchar CShot_ReleaseViaVtable_thunk_Sub88(int param_1);
 	// !DECL 0x00418ed0 END
 	// !DECL 0x00419b40 BEGIN
-	/* 419B40 */ uchar CShot_OnTrackTick_AdvanceFacingRect(void* param_1);
+	/* 419B40 */ virtual void OnTimer(uint index);
 	// !DECL 0x00419b40 END
 	// !DECL 0x0041a980 BEGIN
 	/* 41A980 */ uchar CDSChain_AdjustThisOffset_ThisMinus84(int param_1);
@@ -74,7 +73,7 @@ public:
 	// !DECL 0x0041edf0 END
 
 	// !DECL 0x0041dd70 BEGIN
-	/* 41DD70 */ uchar CShot_ResolveHit(int param_1, void* param_2);
+	/* 41DD70 */ void ResolveHit(CGameView* target, CGaming* world);
 	// !DECL 0x0041dd70 END
 };
 
