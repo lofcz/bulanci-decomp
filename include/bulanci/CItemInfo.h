@@ -12,6 +12,7 @@ class CItemInfo : public CDSObject::VirtualBase {
 public:
     virtual void ReleaseObject() { delete this; }
     uint Flags() const { return flags; }
+    uint Associated() const { return associated; }
 
     CItemInfo(uint value = 0) {
         associated = value;
