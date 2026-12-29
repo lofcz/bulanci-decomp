@@ -3,6 +3,8 @@
 // !PROLOGUE BEGIN
 #include "Runtime.h"
 #include <malloc.h>
+
+extern "C" __declspec(dllimport) DWORD __stdcall GetLastError();
 // !PROLOGUE END
 
 // !FUNC 0x00401000 BEGIN
@@ -10,6 +12,15 @@ void __stdcall ATL::AtlThrow(HRESULT error) {
     throw CAtlException(error);
 }
 // !FUNC 0x00401000 END
+
+// !FUNC 0x00401020 BEGIN
+void ATL::ThrowWin32ErrorAsHRESULT() {
+    HRESULT error = GetLastError();
+    if (error > 0)
+        error = (error & 0xffff) | 0x80070000;
+    AtlThrow(error);
+}
+// !FUNC 0x00401020 END
 
 template<class Character>
 void ATL::EnsureCapacity(Character** text, int length, Character* buffer, int capacity) {

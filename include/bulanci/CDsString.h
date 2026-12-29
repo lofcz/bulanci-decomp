@@ -45,6 +45,7 @@ class CDsString {
     CDsString& FormatV(const wchar_t* format, va_list& args);
 // !DECL 0x0042d710 END
     CDsString(int capacity, int length);
+    CDsString(const wchar_t* text, int capacity, int length);
     void release() { if (data) header()->Release(); }
 public:
     CDsString() : data(0) {}
@@ -60,6 +61,17 @@ public:
 
     int Length() const { return data ? header()->length : 0; }
     wchar_t* Data() const { return data; }
+    // Q14: The chat formatter reads the pointer directly from the returned string handle.
+    wchar_t* const& Buffer() const { return data; }
+// !DECL 0x0042d2f0 BEGIN
+    int ToInt() const;
+// !DECL 0x0042d2f0 END
+// !DECL 0x0042d5a0 BEGIN
+    CDsString& Replace(int start, int removed, const wchar_t* text, int length);
+// !DECL 0x0042d5a0 END
+// !DECL 0x00406390 BEGIN
+    CDsString& Replace(int start, int removed, const CDsString& value);
+// !DECL 0x00406390 END
     const wchar_t* c_str() const {
         return data ? data : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afe50);
     }
@@ -203,6 +215,9 @@ private:
 // !DECL 0x004045f0 BEGIN
 typedef CDsNarrowConverter<128> CDsShortNarrowConversion;
 // !DECL 0x004045f0 END
+// !DECL 0x00437440 BEGIN
+typedef CDsNarrowConverter<1024> CDsFontNarrowConversion;
+// !DECL 0x00437440 END
 // !DECL 0x0042db60 BEGIN
 typedef CDsNarrowConverter<0x4000> CDsNarrowConversion;
 // !DECL 0x0042db60 END

@@ -8,6 +8,7 @@
 #include "CDSFileStream.h"
 #include "CDSApiException.h"
 #include <string.h>
+extern "C" int __cdecl _wtoi(const wchar_t* text);
 
 extern "C" {
     __declspec(dllimport) int __stdcall lstrlenW(const wchar_t* text);
@@ -26,6 +27,9 @@ extern "C" {
 
 inline CDsString::CDsString(int capacity, int length)
     : data(Allocate(capacity, length)) {}
+
+inline CDsString::CDsString(const wchar_t* text, int capacity, int length)
+    : data(Copy(text, capacity, length)) {}
 
 inline CDsString::StringBytes::StringBytes(uint length) {
     data = static_cast<char*>(reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_MallocOrThrow(length));
@@ -317,7 +321,7 @@ CDsString& CDsString::UpdatePath(const wchar_t* directory, const wchar_t* name) 
     int length = folder.Length();
     if (length && folder.data[length - 1] != L'\\') {
         wchar_t separator[] = L"\\";
-        reinterpret_cast<_Globals*>(&folder)->CDsStringInsertWide(length, 0, separator, 1);
+        folder.Replace(length, 0, separator, 1);
     }
 
     const wchar_t* empty = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0);
@@ -385,7 +389,7 @@ void CDsWideConverter<Capacity>::Convert(const char* source, uint codePage) {
             failed = !MultiByteToWideChar(codePage, 0, source, length, text, capacity);
         }
         if (failed)
-            _Globals::ThrowWin32ErrorAsHRESULT();
+            ATL::ThrowWin32ErrorAsHRESULT();
     }
 }
 
@@ -439,7 +443,7 @@ CDsString CDsString::TempDirectory() {
     const wchar_t* empty = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0);
     if ((result.data ? result.data : empty)[result.Length() - 1] != L'\\') {
         wchar_t separator[] = L"\\";
-        reinterpret_cast<_Globals*>(&result)->CDsStringInsertWide(result.Length(), 0, separator, 1);
+        result.Replace(result.Length(), 0, separator, 1);
     }
     if (!IsDirectory(result.data ? result.data : empty))
         CDSApiException::CDSApiException_ThrowFromWin32(badEnvironment);
@@ -466,7 +470,7 @@ void CDsNarrowConverter<Capacity>::Convert(const wchar_t* source, uint codePage)
             failed = !WideCharToMultiByte(codePage, 0, source, length, text, capacity, 0, 0);
         }
         if (failed)
-            _Globals::ThrowWin32ErrorAsHRESULT();
+            ATL::ThrowWin32ErrorAsHRESULT();
     }
 }
 
@@ -474,6 +478,53 @@ void CDsNarrowConverter<Capacity>::Convert(const wchar_t* source, uint codePage)
 template void CDsNarrowConverter<128>::Convert(const wchar_t*, uint);
 // !FUNC 0x004045f0 END
 
+// !FUNC 0x00437440 BEGIN
+template void CDsNarrowConverter<1024>::Convert(const wchar_t*, uint);
+// !FUNC 0x00437440 END
+
 // !FUNC 0x0042db60 BEGIN
 template void CDsNarrowConverter<0x4000>::Convert(const wchar_t*, uint);
 // !FUNC 0x0042db60 END
+
+// !FUNC 0x0042d2f0 BEGIN
+int CDsString::ToInt() const {
+    return data ? _wtoi(data) : 0;
+}
+// !FUNC 0x0042d2f0 END
+
+// !FUNC 0x00406390 BEGIN
+CDsString& CDsString::Replace(int start, int removed, const CDsString& value) {
+    int length = value.Length();
+    const wchar_t* text = value.data ? value.data : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004ae414);
+    return Replace(start, removed, text, length);
+}
+// !FUNC 0x00406390 END
+
+// !FUNC 0x0042d5a0 BEGIN
+CDsString& CDsString::Replace(int start, int removed, const wchar_t* text, int length) {
+    int oldLength = Length();
+    if (removed < 0)
+        removed = oldLength - start;
+    int tail = start + removed;
+    if (!length && !removed)
+        return *this;
+
+    int newLength = oldLength - removed + length;
+    if (data && newLength <= header()->capacity && header()->references == 1) {
+        if (tail < oldLength && removed != length)
+            memmove(data + start + length, data + tail, (oldLength - tail) * sizeof(wchar_t));
+        if (length)
+            memmove(data + start, text, length * sizeof(wchar_t));
+        if (newLength != oldLength)
+            header()->SetLength(newLength);
+    } else {
+        CDsString replacement(data, newLength, start);
+        if (length)
+            Runtime::MSVCRT::_wcsncpy(replacement.data + start, const_cast<wchar_t*>(text), length);
+        if (tail < oldLength)
+            Runtime::MSVCRT::_wcsncpy(replacement.data + start + length, data + tail, oldLength - tail);
+        *this = replacement;
+    }
+    return *this;
+}
+// !FUNC 0x0042d5a0 END

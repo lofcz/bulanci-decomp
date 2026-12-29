@@ -14,6 +14,10 @@ public:
 	// !DECL 0x00401000 BEGIN
 	static void __stdcall AtlThrow(HRESULT error);
 	// !DECL 0x00401000 END
+	// !DECL 0x00401020 BEGIN
+	static void ThrowWin32ErrorAsHRESULT();
+	// !DECL 0x00401020 END
+
 	template<class Character>
 	static void EnsureCapacity(Character** text, int length, Character* buffer, int capacity);
 
