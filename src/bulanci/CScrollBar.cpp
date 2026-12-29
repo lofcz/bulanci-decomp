@@ -38,7 +38,7 @@ void CScrollBar::ClearHover() {
 
 // !FUNC 0x00403530 BEGIN
 /* 403530-403860 00330 */
-void CScrollBar::CScrollBar_Render() { STUB_BODY(); }
+void CScrollBar::Render() { STUB_BODY(); }
 // !FUNC 0x00403530 END
 
 // !FUNC 0x00403860 BEGIN
@@ -119,7 +119,7 @@ void CScrollBar::OnMouseLeave(const int*) {
 
 // !FUNC 0x00404790 BEGIN
 /* 404790-404838 000A8 */
-uchar CScrollBar::CScrollBar_ctor(uchar) { STUB_BODY(); return 0; }
+CScrollBar::CScrollBar() {}
 // !FUNC 0x00404790 END
 
 // !FUNC 0x00404840 BEGIN
@@ -131,23 +131,28 @@ char** CScrollBar::GetObjectClassTable() {
 
 // !FUNC 0x00404850 BEGIN
 /* 404850-404858 00008 */
-uchar CScrollBar::CScrollBar_AdjustorThunk04_Dtor(uchar) { STUB_BODY(); return 0; }
+// Compiler-generated deleting destructor for IDSUpdated.
 // !FUNC 0x00404850 END
 
 // !FUNC 0x00404860 BEGIN
 /* 404860-404868 00008 */
-uchar CScrollBar::CScrollBar_AdjustorThunk10_Dtor(uchar) { STUB_BODY(); return 0; }
+// Compiler-generated deleting destructor for IDSEventHandler.
 // !FUNC 0x00404860 END
 
 // !FUNC 0x00404870 BEGIN
 /* 404870-404878 00008 */
-uchar CScrollBar::CScrollBar_AdjustorThunk18_Dtor(uchar) { STUB_BODY(); return 0; }
+// Compiler-generated deleting destructor for IDSUserData.
 // !FUNC 0x00404870 END
 
 // !FUNC 0x00404880 BEGIN
 /* 404880-404888 00008 */
-uchar CScrollBar::CScrollBar_AdjustorThunk68_Dtor(uchar) { STUB_BODY(); return 0; }
+// Compiler-generated deleting destructor for IDSStreamable.
 // !FUNC 0x00404880 END
+
+// !FUNC 0x00404890 BEGIN
+/* 404890-404909 00079 */
+// The implicit destructor releases all nine image references and both bases.
+// !FUNC 0x00404890 END
 
 // !FUNC 0x00404fe0 BEGIN
 /* 404FE0-40510F 0012F */
@@ -175,9 +180,16 @@ void CScrollBar::OnMouseMove(const int* point) {
 }
 // !FUNC 0x00404fe0 END
 
+// !FUNC 0x004063c0 BEGIN
+/* 4063C0-406427 00067 */
+CScrollBar* CScrollBar::CreateObject() {
+    return new CScrollBar;
+}
+// !FUNC 0x004063c0 END
+
 // !FUNC 0x00406430 BEGIN
 /* 406430-40644E 0001E */
-uchar CScrollBar::CScrollBar_vDtor(uchar) { STUB_BODY(); return 0; }
+// Compiler-generated primary scalar deleting destructor.
 // !FUNC 0x00406430 END
 
 // !FUNC 0x00405110 BEGIN
@@ -331,7 +343,7 @@ void CScrollBar::OnMouseUp(const int*, ushort buttons) {
 
 // !FUNC 0x00408370 BEGIN
 /* 408370-40853F 001CF */
-uchar CScrollBar::CScrollBar_BuildAt(int, int, int, int, uint*) { STUB_BODY(); return 0; }
+CScrollBar::CScrollBar(RECT, const uint*) { STUB_BODY(); }
 // !FUNC 0x00408370 END
 
 // !FUNC 0x00404f70 BEGIN

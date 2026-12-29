@@ -38,6 +38,10 @@ private:
 	}
 
 public:
+	virtual uchar* GetInterfaceTypeInfo();
+	virtual CDSObject* GetOwner();
+	virtual void ReleaseObject();
+
 	// !DECL 0x00402e80 BEGIN
 	/* 402E80 */ static void DrawHorizontalTrack(CPoemScroller* image, int x, int y, int endX, int alpha);
 	// !DECL 0x00402e80 END
@@ -48,7 +52,7 @@ public:
 	/* 402F60 */ void ClearHover();
 	// !DECL 0x00402f60 END
 	// !DECL 0x00403530 BEGIN
-	/* 403530 */ void CScrollBar_Render();
+	/* 403530 */ virtual void Render();
 	// !DECL 0x00403530 END
 	// !DECL 0x00403860 BEGIN
 	/* 403860 */ Part HitPart(const int* point);
@@ -60,28 +64,34 @@ public:
 	/* 403A80 */ virtual void OnMouseLeave(const int* point);
 	// !DECL 0x00403a80 END
 	// !DECL 0x00404790 BEGIN
-	/* 404790 */ uchar CScrollBar_ctor(uchar);
+	/* 404790 */ CScrollBar();
 	// !DECL 0x00404790 END
 	// !DECL 0x00404840 BEGIN
 	/* 404840 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00404840 END
 	// !DECL 0x00404850 BEGIN
-	/* 404850 */ uchar CScrollBar_AdjustorThunk04_Dtor(uchar);
+	// Deleting destructor for IDSUpdated.
 	// !DECL 0x00404850 END
 	// !DECL 0x00404860 BEGIN
-	/* 404860 */ uchar CScrollBar_AdjustorThunk10_Dtor(uchar);
+	// Deleting destructor for IDSEventHandler.
 	// !DECL 0x00404860 END
 	// !DECL 0x00404870 BEGIN
-	/* 404870 */ uchar CScrollBar_AdjustorThunk18_Dtor(uchar);
+	// Deleting destructor for IDSUserData.
 	// !DECL 0x00404870 END
 	// !DECL 0x00404880 BEGIN
-	/* 404880 */ uchar CScrollBar_AdjustorThunk68_Dtor(uchar);
+	// Deleting destructor for IDSStreamable.
 	// !DECL 0x00404880 END
+	// !DECL 0x00404890 BEGIN
+	// Implicit virtual destructor.
+	// !DECL 0x00404890 END
 	// !DECL 0x00404fe0 BEGIN
 	/* 404FE0 */ virtual void OnMouseMove(const int* point);
 	// !DECL 0x00404fe0 END
+	// !DECL 0x004063c0 BEGIN
+	/* 4063C0 */ static CScrollBar* CreateObject();
+	// !DECL 0x004063c0 END
 	// !DECL 0x00406430 BEGIN
-	/* 406430 */ uchar CScrollBar_vDtor(uchar);
+	// Primary scalar deleting destructor.
 	// !DECL 0x00406430 END
 	// !DECL 0x00405110 BEGIN
 	/* 405110 */ bool HandlePageKeys(uchar key, uchar flags);
@@ -105,7 +115,7 @@ public:
 	/* 4074C0 */ virtual void OnMouseUp(const int* point, ushort buttons);
 	// !DECL 0x004074c0 END
 	// !DECL 0x00408370 BEGIN
-	/* 408370 */ uchar CScrollBar_BuildAt(int, int, int, int, uint*);
+	/* 408370 */ CScrollBar(RECT bounds, const uint* resources);
 	// !DECL 0x00408370 END
 
 	// !DECL 0x00404f70 BEGIN
