@@ -42,8 +42,3 @@ void CLevelScore::CLevelScore_InitializeDefaultScores() { STUB_BODY(); }
 CDSChain* CLevelScore::CLevelScore_AddPlayerScore(uint* param_1, uchar* param_2, uchar* param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x00409b10 END
 
-// !FUNC 0x0042fae0 BEGIN
-/* 42FAE0-42FB67 00087 */
-uchar CLevelScore::CDSChain_SortChildrenWithComparator(_PtFuncCompare* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042fae0 END
-

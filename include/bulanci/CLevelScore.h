@@ -30,9 +30,6 @@ public:
 	// !DECL 0x00409b10 BEGIN
 	/* 409B10 */ CDSChain* CLevelScore_AddPlayerScore(uint* param_1, uchar* param_2, uchar* param_3);
 	// !DECL 0x00409b10 END
-	// !DECL 0x0042fae0 BEGIN
-	/* 42FAE0 */ uchar CDSChain_SortChildrenWithComparator(_PtFuncCompare* param_1);
-	// !DECL 0x0042fae0 END
 };
 
 #endif
