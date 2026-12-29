@@ -83,6 +83,17 @@ FOOTER = """\
 
 
 DECLARATIONS = {
+    # Application, provider, connection and interface GUIDs used by DirectPlay.
+    "DAT_00481a50": "const struct _GUID DAT_00481a50",
+    "DAT_00486cf0": "const struct _GUID DAT_00486cf0",
+    "DAT_00486d00": "const struct _GUID DAT_00486d00",
+    "DAT_00486d10": "const struct _GUID DAT_00486d10",
+    "DAT_00486d20": "const struct _GUID DAT_00486d20",
+    "DAT_00486d30": "const struct _GUID DAT_00486d30",
+    "DAT_00486d40": "const struct _GUID DAT_00486d40",
+    "DAT_00486d50": "const struct _GUID DAT_00486d50",
+    "DAT_00486d60": "const struct _GUID DAT_00486d60",
+    "DAT_0049efd8": "const struct _GUID DAT_0049efd8",
     # ClassRegEntry constructors at 47B0EF, 47B1DF, 47C69C, 47D69C, 47D95C.
     "DAT_004b335c": "ClassRegEntry DAT_004b335c",
     "DAT_004b33b8": "ClassRegEntry DAT_004b33b8",
