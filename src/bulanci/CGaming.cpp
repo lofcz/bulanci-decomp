@@ -655,12 +655,11 @@ void CGaming::ReceivePlayerState(uchar slot, uchar action, const CDSImage::Point
     if (action < 4) {
         actor->SetPosition(position.x, position.y);
         actor->ApplyAction(action, true);
+    } else if (action < 8) {
+        actor->ApplyAction(action - 4, false);
+        actor->SetPosition(position.x, position.y);
     } else {
-        int code = action;
-        if (action < 8)
-            actor->ApplyAction(code - 4, false);
-        else
-            actor->SetFacingTrack(code - 8, false);
+        actor->SetFacingTrack(action - 8, false);
         actor->SetPosition(position.x, position.y);
     }
 }
