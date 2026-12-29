@@ -9,8 +9,8 @@ uchar* CDSSimpleException::CDSSimpleException_GetClassTable() {
 
 // !FUNC 0x00434ad0 BEGIN
 /* 434AD0-434AD7 00007 */
-uint CDSSimpleException::CDSSimpleException_What(uint param_1) {
-    return param_1;
+uint CDSSimpleException::CDSSimpleException_What(uint value) {
+    return value;
 }
 // !FUNC 0x00434ad0 END
 

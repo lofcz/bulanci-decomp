@@ -9,7 +9,7 @@ public:
 	/* 434AC0 */ uchar* CDSSimpleException_GetClassTable();
 	// !DECL 0x00434ac0 END
 	// !DECL 0x00434ad0 BEGIN
-	/* 434AD0 */ uint CDSSimpleException_What(uint param_1);
+	/* 434AD0 */ uint CDSSimpleException_What(uint value);
 	// !DECL 0x00434ad0 END
 	// !DECL 0x00434c20 BEGIN
 	/* 434C20 */ static void CDSSimpleException_Throw(uint param_1, uint param_2);

@@ -5,20 +5,10 @@
 uint* CChatList::CChatList_GetItemText(uint* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00404c80 END
 
-// !FUNC 0x004058f0 BEGIN
-/* 4058F0-405923 00033 */
-uchar CChatList::CChatList_SetScrollbarValues(int param_1, int param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x004058f0 END
-
 // !FUNC 0x00405b10 BEGIN
 /* 405B10-405B30 00020 */
 uchar CChatList::CChatList_SetHorizontalExtent(uint param_1, uint param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x00405b10 END
-
-// !FUNC 0x00405ca0 BEGIN
-/* 405CA0-405DC9 00129 */
-uint CChatList::CChatList_ScrollToItem(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00405ca0 END
 
 // !FUNC 0x00405ea0 BEGIN
 /* 405EA0-405FB2 00112 */
