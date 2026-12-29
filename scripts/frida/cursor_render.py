@@ -6,8 +6,9 @@ The test uses a disposable executable and a private Xvfb display. Use
 
 This tests behavior for gun cursor Draw (0x424610), Erase (0x4249b0), scrollbar
 Render (0x403530) and the image cursor (0x42b9a0 and 0x42ba90). It grants no
-byte-match credit. The gun cursor reuses images allocated by the original.
-The image cursor uses separate objects to cover allocation and resizing.
+byte-match credit. The native gun cursor runs first on empty images, releases
+its trial buffers and compares the game's allocations. The image cursor uses
+separate objects to cover allocation and resizing.
 """
 
 import argparse
@@ -141,6 +142,9 @@ def run_game(work, output):
     delayed = [f for f in frames if f["ready"] and f["target"] != f["cursor"]]
     if len(positions) < 2 or not delayed or all(f["ready"] for f in frames):
         raise RuntimeError("no cursor movement or missing delayed sprite transition")
+    allocations = [f["allocations"] for f in frames if f["allocations"]]
+    if allocations != [3, 1]:
+        raise RuntimeError(f"unexpected first-use allocations: {allocations}")
     bars = [name for f in frames for name in f["bars"]]
     if len(set(bars)) != 16:
         raise RuntimeError(f"incomplete scrollbar coverage: {bars}")
@@ -151,7 +155,7 @@ def run_game(work, output):
         (output / "frames.json").write_text(json.dumps(frames, indent=2))
     print(f"{len(frames)} pairs, {len(positions)} positions, {len(delayed)} delayed frames, "
           f"{len(bars)} scrollbar renders, {len(sprites)} image cursor pairs")
-    print("All draw and erase buffers, dirty rectangles and cursor state agree.")
+    print("All four first-use allocations, draw and erase buffers, dirty rectangles and cursor state agree.")
 
 
 def main():

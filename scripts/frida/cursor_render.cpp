@@ -15,6 +15,14 @@ namespace {
     uchar* imageBase;
     RECT* recordedRects;
     uint dirtyCount;
+    struct Allocation {
+        IDSImage* image;
+        IDSImage::Point size;
+        int format, stride;
+    };
+    Allocation trialImages[4];
+    uint trialCount;
+    bool trial;
 
     template<class Method>
     Method Original(uint address) {
@@ -36,6 +44,8 @@ void IDSImage::FreeBuffers() {
 
 void IDSImage::CDSImage_Allocate(int width, int height, int type, char packed, int colors) {
     typedef void (__thiscall *Method)(IDSImage*, int, int, int, char, int);
+    if (trial && trialCount < 4 && !pixels.data && !mask.data)
+        trialImages[trialCount++].image = this;
     Original<Method>(0x436f40)(this, width, height, type, packed, colors);
 }
 
@@ -61,17 +71,39 @@ void CDSApp::CDSApp_AddDirtyRect(const RECT* area) {
 }
 
 extern "C" __declspec(dllexport) uint __cdecl RenderCursor(
-        uchar* base, CDSApp* app, CGunMouse* mouse, uint tick, int erase, RECT* dirty) {
+        uchar* base, CDSApp* app, CGunMouse* mouse, uint tick, int erase, RECT* dirty, int firstUse) {
     imageBase = base;
     DAT_004b3b88 = app;
     DAT_004b3bd8 = tick;
     recordedRects = dirty;
     dirtyCount = 0;
+    trial = firstUse != 0;
+    trialCount = 0;
     if (erase)
         mouse->CGunMouse::Erase();
     else
         mouse->CGunMouse::Draw();
+    trial = false;
+    // Drop only planes which the trial itself allocated on empty images.
+    // The game's own Draw will allocate them again through the same owner.
+    for (uint i = 0; i < trialCount; ++i) {
+        Allocation& a = trialImages[i];
+        a.size = a.image->dimensions;
+        a.format = a.image->format;
+        a.stride = a.image->stride;
+        a.image->FreeBuffers();
+    }
     return dirtyCount;
+}
+
+extern "C" __declspec(dllexport) int __cdecl CheckAllocations() {
+    for (uint i = 0; i < trialCount; ++i) {
+        const Allocation& a = trialImages[i];
+        if (!a.image->GetColorPlane() || a.size != a.image->dimensions ||
+            a.format != a.image->format || a.stride != a.image->stride)
+            return -1;
+    }
+    return trialCount;
 }
 
 extern "C" __declspec(dllexport) CDSImageMouse* __cdecl OpenImageCursor() {

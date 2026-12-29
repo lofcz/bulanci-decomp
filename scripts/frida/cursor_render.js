@@ -9,7 +9,8 @@ const at = va => base.add(va - 0x400000);
 const adapter = Module.load(config.dll);
 const method = (name, type, args) =>
     new NativeFunction(adapter.getExportByName(name), type, args, {traps: "none"});
-const render = method("RenderCursor", "uint", ["pointer", "pointer", "pointer", "uint", "int", "pointer"]);
+const render = method("RenderCursor", "uint", ["pointer", "pointer", "pointer", "uint", "int", "pointer", "int"]);
+const checkAllocations = method("CheckAllocations", "int", []);
 const openCursor = method("OpenImageCursor", "pointer", []);
 const closeCursor = method("CloseImageCursor", "void", ["pointer"]);
 const imageCursor = method("RenderImageCursor", "uint", ["pointer", "int", "int", "pointer"]);
@@ -61,14 +62,18 @@ function retain(stage) {
         send({frame, stage}, current.pixels.readByteArray(current.bytes));
 }
 
-function replay(stage, erase) {
-    const count = render(base, current.app, current.mouse, current.tick, erase, nativeRects);
+function checkDirty(stage, count) {
     const expected = current[stage];
     requireEqual(count === expected.length && count <= 4, stage + " dirty count");
     for (let i = 0; i < count; ++i) {
         const actual = rect(nativeRects.add(i * 16));
         requireEqual(actual.every((value, j) => value === expected[i][j]), stage + " dirty rect " + i);
     }
+}
+
+function replay(stage, erase) {
+    const count = render(base, current.app, current.mouse, current.tick, erase, nativeRects, 0);
+    checkDirty(stage, count);
     check(stage);
     retain(stage);
 }
@@ -218,7 +223,7 @@ Interceptor.attach(at(0x424610), {
         ];
         if (!buffers) {
             buffers = {bytes};
-            for (const stage of ["before", "draw", "eraseInput", "erase"]) {
+            for (const stage of ["before", "trial", "draw", "eraseInput", "erase"]) {
                 buffers[stage] = {};
                 parts.forEach(([name, p, n]) => { buffers[stage][name] = Memory.alloc(n); });
             }
@@ -227,6 +232,16 @@ Interceptor.attach(at(0x424610), {
         current = {app, mouse, pixels, bytes, parts, width, height, draw: [], erase: [],
                    tick: at(0x4b3bd8).readU32(), thread: this.threadId};
         capture("before");
+        // The row, column and crosshair allocate immediately. The delayed
+        // sprite first allocates when the next sample fills the queue.
+        if (frame === 1 || (!mouse.add(0x206).readU8() && queue.add(8).readS32() === capacity - 1)) {
+            try {
+                current.trial = render(base, app, mouse, current.tick, 0, nativeRects, 1);
+                capture("trial");
+            } finally {
+                restore("before");
+            }
+        }
         collecting = current.draw;
         this.tracked = true;
     },
@@ -234,6 +249,12 @@ Interceptor.attach(at(0x424610), {
         if (!this.tracked) return;
         collecting = null;
         capture("draw");
+        if (current.trial !== undefined) {
+            check("trial");
+            checkDirty("draw", current.trial);
+            current.allocations = checkAllocations();
+            requireEqual(current.allocations >= 0, "saved image allocation mismatch");
+        }
         requireEqual(compare(current.pixels, buffers.before.pixels, current.bytes) !== 0,
             "draw did not change the surface");
         try {
@@ -270,6 +291,7 @@ Interceptor.attach(at(0x4249b0), {
             replay("erase", 1);
             const mouse = current.mouse;
             send({frame, width: current.width, height: current.height,
+                allocations: current.allocations || 0,
                 bars: frame === 2 ? testBars() : [],
                 sprites: frame === 35 ? testImageCursor() : [],
                 cursor: pair(mouse.add(0x190)), target: pair(mouse.add(0x198)),
