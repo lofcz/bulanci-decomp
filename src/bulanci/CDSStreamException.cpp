@@ -49,7 +49,7 @@ const wchar_t* CDSStreamException::FormatMessage(const wchar_t* format) {
     if (lastError)
         systemMessage = CDsString::FromWin32Error(lastError);
     formattedMessage.Format(format, operation, streamName.Data(), systemMessage.Data());
-    return formattedMessage.Data() ? formattedMessage.Data() : *reinterpret_cast<wchar_t**>(&PTR_DAT_004afd3c);
+    return formattedMessage.c_str();
 }
 // !FUNC 0x00430360 END
 
