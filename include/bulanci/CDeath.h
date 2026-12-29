@@ -1,38 +1,42 @@
 #ifndef _C_DEATH
 #define _C_DEATH
 
-#include "CGameView.h"
+#include "CAnim.h"
 
-class CDeath : public CGameView {
+// src: RTTI 482184, ODSImage vtable 482110.
+class CDeath : public CAnim {
+	CBulanek* actor;
+	int direction;
+	int deactivationFrame;
+	bool alternate;
+	CDSImage::Point origin;
 public:
 	// !DECL 0x00417a40 BEGIN
-	/* 417A40 */ void CDeath_IDSAnim_NotifyEvents(uint param_1, int param_2, int param_3);
+	/* 417A40 */ virtual void OnDirty(CDSImage::Raster* image, const RECT* areas, uint count);
 	// !DECL 0x00417a40 END
-	struct AnimationListener {
-		void** vtable;
-		// !DECL 0x00417a70 BEGIN
-		/* 417A70 */ void UpdateStateFromParams(uint, uint, const int* params);
-		// !DECL 0x00417a70 END
-	};
+	// !DECL 0x00417a70 BEGIN
+	/* 417A70 */ virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
+	// !DECL 0x00417a70 END
 	// !DECL 0x00417a90 BEGIN
-	/* 417A90 */ void CDeath_OnCorpseHideRequestRespawn(int param_1);
+	/* 417A90 */ virtual void OnFrameTime(CDSImage::Raster* image, uint time);
 	// !DECL 0x00417a90 END
 	// !DECL 0x00419a80 BEGIN
-	/* 419A80 */ uchar* CDeath_GetClassTable();
+	/* 419A80 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00419a80 END
 	// !DECL 0x0041a860 BEGIN
-	/* 41A860 */ void CDeath_SubobjectCtor();
+	/* 41A860 */ CDeath();
 	// !DECL 0x0041a860 END
 
 	// !DECL 0x00419a00 BEGIN
-	/* 419A00 */ void* CDeath_ctor(CBulanek* param_1, void* param_2, uint param_3);
+	/* 419A00 */ CDeath(CBulanek* actor, CGaming* arena, uint flags);
 	// !DECL 0x00419a00 END
-
-	// Partial layout from the vtable installation and state reset in 419A00.
-	uchar unknown_88[4];
-	AnimationListener animation;
-	uchar unknown_90[0x70];
-	int state[2];
+	// !DECL 0x0041bc40 BEGIN
+	/* 41BC40 */ static CDeath* CreateObject();
+	// !DECL 0x0041bc40 END
+	// !DECL 0x0041c610 BEGIN
+	/* 41C610 */ void BindAnimation();
+	// !DECL 0x0041c610 END
 };
+STATIC_ASSERT(sizeof(CDeath) == 0x108);
 
 #endif

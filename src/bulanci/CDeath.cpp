@@ -1,39 +1,62 @@
 #include "CDeath.h"
-#include <stddef.h>
 
 // !FUNC 0x00417a40 BEGIN
 /* 417A40-417A6F 0002F */
-void CDeath::CDeath_IDSAnim_NotifyEvents(uint param_1, int param_2, int param_3) { STUB_BODY(); }
+// src: reasoned from the collision cutoff set by BindAnimation at 41C70A and 41C725.
+void CDeath::OnDirty(CDSImage::Raster* image, const RECT* areas, uint count) {
+    IDSBitmap::OnDirty(image, areas, count);
+    if (active && player.CurrentFrame() >= deactivationFrame)
+        active = 0;
+}
 // !FUNC 0x00417a40 END
 
 // !FUNC 0x00417a70 BEGIN
 /* 417A70-417A83 00013 */
-void CDeath::AnimationListener::UpdateStateFromParams(uint, uint, const int* params) {
-    CDeath* owner = reinterpret_cast<CDeath*>(reinterpret_cast<uchar*>(this) - offsetof(CDeath, animation));
-    owner->state[0] = params[1];
-    owner->state[1] = params[2];
+// src: RTTI CDeath, ODSImage vtable 482110.
+void CDeath::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions) {
+    origin = regions->position;
 }
 // !FUNC 0x00417a70 END
 
 // !FUNC 0x00417a90 BEGIN
 /* 417A90-417AE5 00055 */
-void CDeath::CDeath_OnCorpseHideRequestRespawn(int param_1) { STUB_BODY(); }
+void CDeath::OnFrameTime(CDSImage::Raster*, uint) { STUB_BODY(); }
 // !FUNC 0x00417a90 END
 
 // !FUNC 0x00419a80 BEGIN
 /* 419A80-419A86 00006 */
-uchar* CDeath::CDeath_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b37dc);
+// src: RTTI CDeath, vtable 482184.
+char** CDeath::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b37dc);
 }
 // !FUNC 0x00419a80 END
 
 // !FUNC 0x0041a860 BEGIN
 /* 41A860-41A8B3 00053 */
-void CDeath::CDeath_SubobjectCtor() { STUB_BODY(); }
+// src: RTTI CDeath, factory 41BC40.
+CDeath::CDeath() {}
 // !FUNC 0x0041a860 END
 
 // !FUNC 0x00419a00 BEGIN
 /* 419A00-419A79 00079 */
-void* CDeath::CDeath_ctor(CBulanek* param_1, void* param_2, uint param_3) { STUB_BODY(); return 0; }
+// src: reasoned from the actor and arena passed at 41FA4C.
+CDeath::CDeath(CBulanek* owner, CGaming*, uint flags) {
+    actor = owner;
+    direction = flags & 3;
+    alternate = (flags & 0x80) != 0;
+}
 // !FUNC 0x00419a00 END
+
+// !FUNC 0x0041bc40 BEGIN
+/* 41BC40-41BCA7 00067 */
+// src: RTTI CDeath, allocation size 108h.
+CDeath* CDeath::CreateObject() {
+    return new CDeath;
+}
+// !FUNC 0x0041bc40 END
+
+// !FUNC 0x0041c610 BEGIN
+/* 41C610-41C857 00247 */
+void CDeath::BindAnimation() { STUB_BODY(); }
+// !FUNC 0x0041c610 END
 

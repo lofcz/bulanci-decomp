@@ -312,16 +312,6 @@ void CBulanek::OnDirty(CDSImage::Raster* image, const RECT* areas, uint count) {
 void* CBulanek::CBulanek_DtorScalar(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0041bc20 END
 
-// !FUNC 0x0041c610 BEGIN
-/* 41C610-41C857 00247 */
-void CBulanek::CBulanek_ResolveAndBindAnimTrack(CDeath* param_1, void* param_2) { STUB_BODY(); }
-// !FUNC 0x0041c610 END
-
-// !FUNC 0x0041c860 BEGIN
-/* 41C860-41C993 00133 */
-void CBulanek::CBulanek_BindDeathTombstoneAnim(CDeath2* param_1) { STUB_BODY(); }
-// !FUNC 0x0041c860 END
-
 // !FUNC 0x0041d090 BEGIN
 /* 41D090-41D240 001B0 */
 uint CBulanek::CBulanek_CreateRespawnTeleportPair(int* param_1, int param_2, int param_3, char param_4) { STUB_BODY(); return 0; }

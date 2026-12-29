@@ -126,12 +126,6 @@ public:
 	// !DECL 0x0041bc20 BEGIN
 	/* 41BC20 */ void* CBulanek_DtorScalar(uchar param_1);
 	// !DECL 0x0041bc20 END
-	// !DECL 0x0041c610 BEGIN
-	/* 41C610 */ void CBulanek_ResolveAndBindAnimTrack(CDeath* param_1, void* param_2);
-	// !DECL 0x0041c610 END
-	// !DECL 0x0041c860 BEGIN
-	/* 41C860 */ void CBulanek_BindDeathTombstoneAnim(CDeath2* param_1);
-	// !DECL 0x0041c860 END
 	// !DECL 0x0041d090 BEGIN
 	/* 41D090 */ uint CBulanek_CreateRespawnTeleportPair(int* param_1, int param_2, int param_3, char param_4);
 	// !DECL 0x0041d090 END
