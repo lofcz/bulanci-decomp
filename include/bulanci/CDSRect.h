@@ -45,6 +45,10 @@ public:
 		left = x;
 		top = y;
 	}
+	void SetOrigin(const int* origin) {
+		left = origin[0];
+		top = origin[1];
+	}
 	template<class Point>
 	void SetOrigin(const Point& origin) {
 		left = origin.x;
@@ -57,6 +61,14 @@ public:
 	template<class Point>
 	void SetSize(const Point& size) {
 		SetCorner(left + size.x, top + size.y);
+	}
+	static void OffsetPoint(long& px, long& py, int x, int y) {
+		px += x;
+		py += y;
+	}
+	void Offset(int x, int y) {
+		OffsetPoint(left, top, x, y);
+		OffsetPoint(right, bottom, x, y);
 	}
 	// !DECL 0x00404730 BEGIN
 	/* 404730 */ bool Overlaps(const RECT& other) const;

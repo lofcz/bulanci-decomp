@@ -83,6 +83,8 @@ FOOTER = """\
 
 
 DECLARATIONS = {
+    # IDSImage interface ID 13 registered at 47D482.
+    "DAT_004b8268": "CDSClassRegistry DAT_004b8268",
     # CDSResourceSign registration at 47D1D0.
     "DAT_004b7f48": "ClassRegEntry DAT_004b7f48",
     # CBitmap base and IDSAnim interface used by CAnim registration.
@@ -122,6 +124,8 @@ DECLARATIONS = {
     "DAT_004af900": "unsigned int DAT_004af900[3]",
     # CMenu selects three pairs of tab resources in 4265E0.
     "DAT_004af90c": "unsigned int DAT_004af90c[6]",
+    # Left edges of the four player panels.
+    "DAT_004af924": "int DAT_004af924[4]",
     "DAT_004b826c": "unsigned int DAT_004b826c",
     # Level-script and script class descriptors, plus the video-source interface ID.
     "DAT_004b3488": "ClassRegEntry DAT_004b3488",
