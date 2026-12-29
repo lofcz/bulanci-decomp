@@ -15,7 +15,6 @@
 #include "CDSHeapBuffer.h"
 
 class CDSApp;
-
 class IDSStream;
 
 class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
@@ -35,35 +34,6 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
         RoundTimer, MinuteTimer, BonusKeyTimer, KeyboardTimer, TimerCount
     };
     enum { FirstLevelResource = 100000, WeaponModeVersion = 11 };
-    enum NetCommand {
-        NetJoin = 0,
-        NetRoster = 1,
-        NetRename = 2,
-        NetColor = 3,
-        NetGameType = 4,
-        NetLevel = 5,
-        NetChat = 6,
-        NetCountdown = 7,
-        NetReady = 8,
-        NetProgress = 9,
-        NetPauseState = 10,
-        NetEndRound = 11,
-        NetEquipWeapon = 12,
-        NetInput = 13,
-        NetFire = 14,
-        NetHit = 15,
-        NetRespawn = 16,
-        NetReload = 17,
-        NetTime = 18,
-        NetSpecialPickupSpawn = 19,
-        NetSpecialPickup = 20,
-        NetScript = 21,
-        NetStartBonus = 22,
-        NetEndBonus = 23,
-        NetPickupSpawn = 24,
-        NetPickup = 25,
-        NetWeaponMode = 100
-    };
 
 #pragma pack(push, 1)
     typedef CBulanciConfigStore::RoundSettings RoundSettings;
@@ -78,76 +48,6 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
         int deathCount;
         uchar eliminationOrder;
     };
-    struct JoinMessage {
-        uchar type, version, playerCount;
-        int levelCount;
-        char reserved[35];
-        char levels[0x4000 - 42];
-    };
-    struct RosterHeader {
-        uchar type;
-        uint recipient;
-        uchar limit, count;
-        uchar versions[GameSlot::PlayerCount];
-        uint playerIds[GameSlot::PlayerCount];
-        uint seed;
-        int levelCount;
-    };
-    struct ColorMessage {
-        uchar type, player, color;
-    };
-    struct GameTypeMessage {
-        uchar type, gameType;
-        uint value;
-    };
-    struct RoundMessage {
-        uchar type, state;
-        uint value;
-    };
-    struct OptionMessage {
-        uchar type, option;
-    };
-    struct RenameMessage {
-        uchar type, player;
-        wchar_t name[2047];
-    };
-    struct CountdownMessage {
-        uchar type;
-        ushort seconds;
-    };
-    struct ChatMessage {
-        uchar type, color;
-        wchar_t text[2047];
-    };
-    struct LevelMessage {
-        uchar type;
-        char level[37];
-        void SetLevel(const char* source) {
-            char* destination = level;
-            while ((*destination++ = *source++) != 0) {}
-        }
-    };
-    struct SpecialPickupSpawnMessage {
-        uchar type;
-        short x, y;
-    };
-    struct PickupSpawnMessage {
-        uchar type, kind, slot;
-        short x, y;
-    };
-    struct PlayerStateMessage {
-        uchar type, slot, state;
-        short x, y;
-    };
-    struct HitMessage {
-        uchar type, slot, owner, direction;
-        short x, y;
-    };
-    struct ScriptMessage {
-        uchar type;
-        ushort size;
-        uchar payload[4096 - 3];
-    };
 #pragma pack(pop)
     typedef IDSUpdated::EventSlot ScheduledEvent;
     union ColorSeed {
@@ -158,17 +58,7 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     };
     STATIC_ASSERT(sizeof(Player) == 0x23);
     STATIC_ASSERT(sizeof(Slot) == 0x0d);
-    STATIC_ASSERT(sizeof(GameTypeMessage) == 6);
-    STATIC_ASSERT(sizeof(LevelMessage) == 38);
-    STATIC_ASSERT(sizeof(RenameMessage) == 4096);
-    STATIC_ASSERT(sizeof(JoinMessage) == 0x4000);
-    STATIC_ASSERT(sizeof(RosterHeader) == 35);
-    STATIC_ASSERT(sizeof(HitMessage) == 8);
-    STATIC_ASSERT(sizeof(CountdownMessage) == 3);
-    STATIC_ASSERT(sizeof(ChatMessage) == 4096);
-    STATIC_ASSERT(sizeof(PlayerStateMessage) == 7);
     STATIC_ASSERT(sizeof(ColorSeed) == 4);
-    STATIC_ASSERT(sizeof(ScriptMessage) == 4096);
 
     uchar sessionState;
     CBulanciConfigStore config;
@@ -401,28 +291,28 @@ public:
     void NotifyCountdown(bool send);
     // !DECL 0x00412da0 END
     // !DECL 0x00413120 BEGIN
-    int CGame_FindScheduledEventIndexByKey(uchar high, uchar low);
+    int CGame_FindScheduledEventIndexByKey(uchar bonus, uchar player);
     // !DECL 0x00413120 END
     // !DECL 0x00413160 BEGIN
     uchar* CGame_GetControlBindingTable(uchar player);
     // !DECL 0x00413160 END
     // !DECL 0x00413840 BEGIN
-    bool CGame_RemoveScheduledEventByKey(uchar high, uchar low, uchar skipRemoval);
+    bool CGame_RemoveScheduledEventByKey(uchar bonus, uchar player, uchar skipRemoval);
     // !DECL 0x00413840 END
     // !DECL 0x00413880 BEGIN
-    ScheduledEvent* CGame_FindScheduledEventByKey(uchar high, uchar low);
+    ScheduledEvent* CGame_FindScheduledEventByKey(uchar bonus, uchar player);
     // !DECL 0x00413880 END
     // !DECL 0x004138b0 BEGIN
-    void SendOpposingEvent(uchar team, uchar player, bool remote);
+    void SendOpposingEvent(uchar bonus, uchar player, bool remote);
     // !DECL 0x004138b0 END
     // !DECL 0x00413b90 BEGIN
     void SendChat(uchar color, const CDsString& text, IDSEventHandler* exclude);
     // !DECL 0x00413b90 END
     // !DECL 0x004144f0 BEGIN
-    void DeferTeamScoreEvent(uchar team, uchar player, uint delayMs, bool remote);
+    void DeferTeamScoreEvent(uchar bonus, uchar player, uint delayMs, bool remote);
     // !DECL 0x004144f0 END
     // !DECL 0x00414550 BEGIN
-    void SendTeamScoreEvent(uchar team, uchar player, bool remote);
+    void SendTeamScoreEvent(uchar bonus, uchar player, bool remote);
     // !DECL 0x00414550 END
     // !DECL 0x00414c60 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
