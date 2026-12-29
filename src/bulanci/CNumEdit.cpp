@@ -1,11 +1,10 @@
 #include "CNumEdit.h"
 
+
 // !FUNC 0x004031a0 BEGIN
 /* 4031A0-4031AF 0000F */
-uchar CNumEdit::CNumEdit_GetValue(int* param_1) {
-    int val = value;
-    *param_1 = val;
-    return static_cast<uchar>(val);
+void CNumEdit::CNumEdit_GetValue(int* result) {
+    *result = value;
 }
 // !FUNC 0x004031a0 END
 
@@ -32,7 +31,7 @@ uchar* CNumEdit::CNumEdit_GetTypeDescriptor() {
 
 // !FUNC 0x00407220 BEGIN
 /* 407220-4072AD 0008D */
-uchar CNumEdit::CNumEdit_OnFocusOut(void* param_1) { STUB_BODY(); return 0; }
+void CNumEdit::CNumEdit_SetValue(int number) { STUB_BODY(); }
 // !FUNC 0x00407220 END
 
 // !FUNC 0x004073e0 BEGIN
@@ -42,47 +41,36 @@ uint* CNumEdit::CNumEdit_Allocate() { STUB_BODY(); return 0; }
 
 // !FUNC 0x00407de0 BEGIN
 /* 407DE0-407DFC 0001C */
-uchar CNumEdit::CNumEdit_AdjustorThunk04_Dtor(uchar param_1) { STUB_BODY(); return 0; }
+uchar CNumEdit::CNumEdit_OnChar(uchar ch) {
+    if (ch >= '0' && ch <= '9')
+        return CEdit_OnChar(ch);
+    return 0;
+}
 // !FUNC 0x00407de0 END
 
 // !FUNC 0x00407e00 BEGIN
 /* 407E00-407E0F 0000F */
-uchar CNumEdit::CNumEdit_vDtor(void* param_1) { STUB_BODY(); return 0; }
+void CNumEdit::CNumEdit_LoadValue(const int* source) { STUB_BODY(); }
 // !FUNC 0x00407e00 END
 
 // !FUNC 0x0042d2f0 BEGIN
 /* 42D2F0-42D303 00013 */
-int CNumEdit::CNumEdit_ParseDecimalValue() {
-    // ECX points at the string handle, not the enclosing edit control.
-    wchar_t* text = *reinterpret_cast<wchar_t**>(this);
-    return text ? CNumEdit_ParseWideDigits(text) : 0;
-}
+int CNumEdit::CNumEdit_ParseDecimalValue() { STUB_BODY(); return 0; }
 // !FUNC 0x0042d2f0 END
 
 // !FUNC 0x00448ed6 BEGIN
 /* 448ED6-448EE7 00011 */
-#pragma optimize("s", on)
-__declspec(noinline) int CNumEdit::CNumEdit_ParseWideDigits(wchar_t* text) {
-    return _wcstol(text, 0, 10);
-}
-#pragma optimize("", on)
+int CNumEdit::CNumEdit_ParseWideDigits(wchar_t* text) { STUB_BODY(); return 0; }
 // !FUNC 0x00448ed6 END
 
 // !FUNC 0x0044eb1e BEGIN
 /* 44EB1E-44ED15 001F7 */
-__declspec(noinline) ulong CNumEdit::wcstoxl(localeinfo_struct* param_1, wchar_t* param_2, wchar_t** param_3, int param_4, int param_5) { STUB_BODY(); return 0; }
+ulong CNumEdit::wcstoxl(localeinfo_struct* param_1, wchar_t* param_2, wchar_t** param_3, int param_4, int param_5) { STUB_BODY(); return 0; }
 // !FUNC 0x0044eb1e END
 
 // !FUNC 0x0044ed15 BEGIN
 /* 44ED15-44ED3E 00029 */
-#pragma optimize("s", on)
-#pragma optimize("y", off)
-__declspec(noinline) long CNumEdit::_wcstol(wchar_t* text, wchar_t** end, int base) {
-    if (!*reinterpret_cast<int*>(&DAT_004b8aec))
-        return wcstoxl(reinterpret_cast<localeinfo_struct*>(&PTR_DAT_004b17a8), text, end, base, 0);
-    return wcstoxl(0, text, end, base, 0);
-}
-#pragma optimize("", on)
+long CNumEdit::_wcstol(wchar_t* text, wchar_t** end, int base) { STUB_BODY(); return 0; }
 // !FUNC 0x0044ed15 END
 
 // !FUNC 0x0044ed3e BEGIN
@@ -92,42 +80,7 @@ int CNumEdit::_iswctype_l(int param_1, int param_2, int param_3) { STUB_BODY(); 
 
 // !FUNC 0x00451606 BEGIN
 /* 451606-451788 00182 */
-#pragma optimize("s", on)
-int CNumEdit::_wchartodigit(ushort ch) {
-    if (ch < '0')
-        return -1;
-    if (ch < '0' + 10)
-        return ch - '0';
-
-    // Decimal blocks recognized by this version of the CRT, in code point order.
-#define DECIMAL_BLOCK(first) do { \
-    if (ch < (first)) return -1; \
-    if (ch < (first) + 10) return ch - (first); \
-} while (0)
-    if (ch < 0xff10) {
-        DECIMAL_BLOCK(0x0660);
-        DECIMAL_BLOCK(0x06f0);
-        DECIMAL_BLOCK(0x0966);
-        DECIMAL_BLOCK(0x09e6);
-        DECIMAL_BLOCK(0x0a66);
-        DECIMAL_BLOCK(0x0ae6);
-        DECIMAL_BLOCK(0x0b66);
-        DECIMAL_BLOCK(0x0c66);
-        DECIMAL_BLOCK(0x0ce6);
-        DECIMAL_BLOCK(0x0d66);
-        DECIMAL_BLOCK(0x0e50);
-        DECIMAL_BLOCK(0x0ed0);
-        DECIMAL_BLOCK(0x0f20);
-        DECIMAL_BLOCK(0x1040);
-        DECIMAL_BLOCK(0x17e0);
-        DECIMAL_BLOCK(0x1810);
-    } else {
-        return ch < 0xff1a ? ch - 0xff10 : -1;
-    }
-#undef DECIMAL_BLOCK
-    return -1;
-}
-#pragma optimize("", on)
+int CNumEdit::_wchartodigit(ushort ch) { STUB_BODY(); return 0; }
 // !FUNC 0x00451606 END
 
 // !FUNC 0x004522a9 BEGIN

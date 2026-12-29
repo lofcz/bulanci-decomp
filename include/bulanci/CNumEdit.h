@@ -1,14 +1,9 @@
 #ifndef _C_NUM_EDIT
 #define _C_NUM_EDIT
 
-#include <globals.h>
+#include "CEdit.h"
 
-/* Forward declarations of types referenced by parameter / return
- * positions but not (yet) defined in this project. Stubs only use
- * pointers so a struct forward-decl is enough. */
-struct localeinfo_struct;
-
-class CNumEdit {
+class CNumEdit : public CEdit {
     uchar view[0x44];
     ushort flags;
     uchar edit[0xb8 - 0x46];
@@ -18,7 +13,7 @@ class CNumEdit {
 
 public:
 	// !DECL 0x004031a0 BEGIN
-	/* 4031A0 */ uchar CNumEdit_GetValue(int* param_1);
+	/* 4031A0 */ void CNumEdit_GetValue(int* result);
 	// !DECL 0x004031a0 END
 	// !DECL 0x00404550 BEGIN
 	/* 404550 */ bool CNumEdit_ValidateRange(ushort command);
@@ -30,16 +25,16 @@ public:
 	/* 406750 */ uchar* CNumEdit_GetTypeDescriptor();
 	// !DECL 0x00406750 END
 	// !DECL 0x00407220 BEGIN
-	/* 407220 */ uchar CNumEdit_OnFocusOut(void* param_1);
+	/* 407220 */ void CNumEdit_SetValue(int number);
 	// !DECL 0x00407220 END
 	// !DECL 0x004073e0 BEGIN
 	/* 4073E0 */ uint* CNumEdit_Allocate();
 	// !DECL 0x004073e0 END
 	// !DECL 0x00407de0 BEGIN
-	/* 407DE0 */ uchar CNumEdit_AdjustorThunk04_Dtor(uchar param_1);
+	/* 407DE0 */ uchar CNumEdit_OnChar(uchar ch);
 	// !DECL 0x00407de0 END
 	// !DECL 0x00407e00 BEGIN
-	/* 407E00 */ uchar CNumEdit_vDtor(void* param_1);
+	/* 407E00 */ void CNumEdit_LoadValue(const int* source);
 	// !DECL 0x00407e00 END
 	// !DECL 0x0042d2f0 BEGIN
 	/* 42D2F0 */ int CNumEdit_ParseDecimalValue();
