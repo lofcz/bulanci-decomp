@@ -76,12 +76,12 @@ CGameCounter::CGameCounter(CDSImage::Raster* background) {
     if (counters[0].image)
         counters[0].image->Release();
     if (next)
-        counters[0].image = static_cast<IDSImage*>(next->CheckedCast(DAT_004b826c));
+        counters[0].image = static_cast<IDSImage*>(next->CheckedCast(DAT_004b8268.id));
     next = catalog->GetResource(0x10024, 0);
     if (counters[1].image)
         counters[1].image->Release();
     if (next)
-        counters[1].image = static_cast<IDSImage*>(next->CheckedCast(DAT_004b826c));
+        counters[1].image = static_cast<IDSImage*>(next->CheckedCast(DAT_004b8268.id));
     CDSView_AddChild(new CDSBitmap(0, 0, background), 0);
     int x = 517;
     for (int i = 0; i < 4; x += 70, ++i) {

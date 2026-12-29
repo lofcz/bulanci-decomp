@@ -131,7 +131,7 @@ CColorSwitch::CColorSwitch(int x, int y, CGame* owner) {
     if (image)
         image->Release();
     if (resource)
-        image.image = static_cast<IDSImage*>(resource->CheckedCast(DAT_004b826c));
+        image.image = static_cast<IDSImage*>(resource->CheckedCast(DAT_004b8268.id));
     bounds.SetOrigin(x, y);
     bounds.right = bounds.left + game->ColorCount() * 7 + 1;
     bounds.bottom = bounds.top + image->dimensions.y + 2;

@@ -1410,7 +1410,7 @@ CGaming::CGaming(CGame* owner) {
         if (frame.image)
             frame.image->Release();
         if (resource)
-            frame.image = static_cast<IDSImage*>(resource->CheckedCast(DAT_004b826c));
+            frame.image = static_cast<IDSImage*>(resource->CheckedCast(DAT_004b8268.id));
     }
     musicId = 0;
     pickups[0] = 0;

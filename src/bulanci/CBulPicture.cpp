@@ -103,7 +103,7 @@ CBulPicture::CBulPicture(int x, int y, uchar teamIndex, uint resourceId) {
     if (surface.image)
         surface.image->Release();
     if (resource)
-        surface.image = static_cast<CDSImage::Raster*>(resource->CheckedCast(DAT_004b826c));
+        surface.image = static_cast<CDSImage::Raster*>(resource->CheckedCast(DAT_004b8268.id));
     const CDSImage::Point& size = surface->dimensions;
     const long right = rect.left + size.x;
     const long bottom = rect.top + size.y;
