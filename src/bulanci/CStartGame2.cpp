@@ -232,7 +232,7 @@ void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
             settings.CDSView::SaveViewData(&values);
             game->SetGameType(values.gameType, values.scoreLimits[values.gameType], 0);
             if (game->IsCommitted())
-                game->SetGameOption(values.field19D, 0);
+                game->SetGameOption(values.weaponMode, 0);
             break;
         }
         return;

@@ -103,12 +103,12 @@ void CPanel::UpdatePlayerAmmoStrip(CBulanek* actor) {
         return;
     CWeapon* weapon = actor->weapon;
     uchar kind = weapon->kind;
-    weaponStrips[slot]->SetImage(weapon->primaryImage.image);
+    weaponStrips[slot]->SetImage(weapon->weaponIcon.image);
     weaponStrips[slot]->Invalidate(NULL, false);
     if (!kind && !actor->GetCurrentWeaponAmmo())
         ammoLabels[slot]->SetEmptyAmmo(actor->reloadProgress, 16);
     else {
-        CDSImage::Raster* icon = weapon->secondaryImage.image;
+        CDSImage::Raster* icon = weapon->ammoIcon.image;
         ammoLabels[slot]->SetAmmo(icon, actor->GetCurrentWeaponAmmo(), game->GetMaxAmmoForKind(kind));
     }
 }

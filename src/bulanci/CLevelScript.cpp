@@ -185,13 +185,13 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         CDSAudioPlayer* sound = reinterpret_cast<CDSAudioPlayer*>(first);
         if (deathSound == sound) {
             deathSound = NULL;
-            extraSound = CDSAudioBank::TriggerBankSample(1, NULL, GetDelayedQuipSlot(),
+            delayedQuip = CDSAudioBank::TriggerBankSample(1, NULL, GetDelayedQuipSlot(),
                 _Globals::ComputeSpatialPan(&bounds), this, true);
-            CDSAudioPlayer::PlayAndRelease(extraSound, false);
-        } else if (voice == sound) {
-            voice = NULL;
-        } else if (extraSound == sound) {
-            extraSound = NULL;
+            CDSAudioPlayer::PlayAndRelease(delayedQuip, false);
+        } else if (hitQuip == sound) {
+            hitQuip = NULL;
+        } else if (delayedQuip == sound) {
+            delayedQuip = NULL;
             if (lastAttacker != 0xff) {
                 gaming->SendScriptEvent(lastAttacker, 0xdb, 0, 0);
                 lastAttacker = 0xff;
@@ -200,10 +200,10 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         return;
     }
     case 0xdb:
-        if (IsVisible() && !voice) {
-            voice = CDSAudioBank::TriggerBankSample(1, NULL, GetHitQuipSlot(),
+        if (IsVisible() && !hitQuip) {
+            hitQuip = CDSAudioBank::TriggerBankSample(1, NULL, GetHitQuipSlot(),
                 _Globals::ComputeSpatialPan(&bounds), this, true);
-            CDSAudioPlayer::PlayAndRelease(voice, false);
+            CDSAudioPlayer::PlayAndRelease(hitQuip, false);
         }
         return;
     case 0xee:
@@ -627,7 +627,7 @@ int CLevelScript::OpFreeObject(CDSScript* script) {
 /* 416F00-416F23 00023 */
 int CLevelScript::OpEnableFireThrough(CDSScript* script) {
     CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
-    view->state6A = script->ReadSubExpr() != 0;
+    view->fireThrough = script->ReadSubExpr() != 0;
     return reinterpret_cast<int>(view);
 }
 // !FUNC 0x00416f00 END
