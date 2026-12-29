@@ -13,6 +13,16 @@ class CDsString {
     };
     wchar_t* data;
 
+    class StringBytes {
+    public:
+        char* data;
+        explicit StringBytes(uint length);
+        ~StringBytes();
+    private:
+        StringBytes(const StringBytes&);
+        StringBytes& operator=(const StringBytes&);
+    };
+
     Header* header() const { return reinterpret_cast<Header*>(data) - 1; }
     void release();
 public:
@@ -21,7 +31,7 @@ public:
     CDsString(const wchar_t* text) : data(0) { Assign(text); }
 // !DECL 0x00401190 END
 // !DECL 0x004011b0 BEGIN
-    CDsString(const CDsString& other);
+    CDsString(const CDsString& other) : data(0) { *this = other; }
 // !DECL 0x004011b0 END
 // !DECL 0x00401340 BEGIN
     ~CDsString();
@@ -88,9 +98,26 @@ public:
     wchar_t* text;
     wchar_t buffer[0x4000];
 
+    explicit CDsWideConversion(const char* source);
+    ~CDsWideConversion();
+private:
+    CDsWideConversion(const CDsWideConversion&);
+    CDsWideConversion& operator=(const CDsWideConversion&);
 // !DECL 0x0042dab0 BEGIN
     void Convert(const char* source, uint codePage);
 // !DECL 0x0042dab0 END
+};
+
+class CDsNarrowConversion {
+public:
+    char* text;
+    char buffer[0x4000];
+
+    explicit CDsNarrowConversion(const wchar_t* source);
+    ~CDsNarrowConversion();
+private:
+    CDsNarrowConversion(const CDsNarrowConversion&);
+    CDsNarrowConversion& operator=(const CDsNarrowConversion&);
 };
 
 #endif

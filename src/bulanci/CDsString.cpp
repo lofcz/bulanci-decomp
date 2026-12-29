@@ -3,7 +3,49 @@
 // !PROLOGUE BEGIN
 #include "_Globals.h"
 #include "Runtime.h"
+#include "IDSStream.h"
 #include <string.h>
+
+extern "C" {
+    __declspec(dllimport) int __stdcall lstrlenA(const char* text);
+    __declspec(dllimport) int __stdcall MultiByteToWideChar(uint codePage, DWORD flags,
+        const char* text, int length, wchar_t* output, int capacity);
+    __declspec(dllimport) DWORD __stdcall GetLastError();
+}
+
+namespace {
+uint ThreadCodePage() {
+    typedef uint (__stdcall *GetCodePage)();
+    return (*reinterpret_cast<GetCodePage*>(&PTR_AtlGetThreadACPThunk_004afbfc))();
+}
+}
+
+CDsString::StringBytes::StringBytes(uint length) {
+    data = static_cast<char*>(reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_MallocOrThrow(length));
+}
+
+CDsString::StringBytes::~StringBytes() {
+    if (data)
+        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(data);
+}
+
+CDsWideConversion::CDsWideConversion(const char* source) : text(buffer) {
+    Convert(source, ThreadCodePage());
+}
+
+CDsWideConversion::~CDsWideConversion() {
+    if (text != buffer)
+        Runtime::MSVCRT::_free(text);
+}
+
+CDsNarrowConversion::CDsNarrowConversion(const wchar_t* source) : text(buffer) {
+    reinterpret_cast<_Globals*>(this)->CDsString_WideToMultiByteBuffer(source, ThreadCodePage());
+}
+
+CDsNarrowConversion::~CDsNarrowConversion() {
+    if (text != buffer)
+        Runtime::MSVCRT::_free(text);
+}
 
 void CDsString::release() {
     if (data)
@@ -11,12 +53,6 @@ void CDsString::release() {
 }
 
 // !PROLOGUE END
-
-// !FUNC 0x004011b0 BEGIN
-CDsString::CDsString(const CDsString& other) : data(0) {
-    *this = other;
-}
-// !FUNC 0x004011b0 END
 
 // !FUNC 0x00401340 BEGIN
 CDsString::~CDsString() {
@@ -176,8 +212,23 @@ void CDsString::SplitDirectory(CDsString* directory, CDsString* name) const {
 
 // !FUNC 0x0042dfc0 BEGIN
 CDsString& CDsString::UpdatePath(const wchar_t* directory, const wchar_t* name) {
-    STUB_BODY();
-    return *this;
+    CDsString folder;
+    CDsString file;
+    SplitDirectory(&folder, &file);
+    if (directory)
+        folder.Assign(directory);
+    if (name)
+        file.Assign(name);
+
+    int length = folder.Length();
+    if (length && folder.data[length - 1] != L'\\') {
+        wchar_t separator[] = L"\\";
+        reinterpret_cast<_Globals*>(&folder)->CDsStringInsertWide(length, 0, separator, 1);
+    }
+
+    const wchar_t* empty = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0);
+    return *static_cast<CDsString*>(_Globals::CDsStringFormatV(this, L"%s%s",
+        folder.data ? folder.data : empty, file.data ? file.data : empty));
 }
 // !FUNC 0x0042dfc0 END
 
@@ -200,19 +251,49 @@ CDsString& CDsString::SetPath(const wchar_t* directory, const wchar_t* name) {
 
 // !FUNC 0x0042e2f0 BEGIN
 CDsString& CDsString::ReadNarrow(IDSStream* stream) {
-    STUB_BODY();
+    uint length;
+    stream->ReadBytes(&length, sizeof(length));
+    if (!length)
+        return Clear();
+
+    StringBytes bytes(length + 1);
+    stream->ReadBytes(bytes.data, length);
+    bytes.data[length] = 0;
+    Assign(CDsWideConversion(bytes.data).text);
     return *this;
 }
 // !FUNC 0x0042e2f0 END
 
 // !FUNC 0x0042e400 BEGIN
 void CDsString::WriteNarrow(IDSStream* stream) const {
-    STUB_BODY();
+    uint length = Length();
+    stream->WriteBytes(&length, sizeof(length));
+    if (length) {
+        const wchar_t* source = data ? data : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0);
+        stream->WriteBytes(CDsNarrowConversion(source).text, length);
+    }
 }
 // !FUNC 0x0042e400 END
 
 // !FUNC 0x0042dab0 BEGIN
 void CDsWideConversion::Convert(const char* source, uint codePage) {
-    STUB_BODY();
+    if (!source) {
+        text = 0;
+        return;
+    }
+
+    int length = lstrlenA(source) + 1;
+    _Globals::CDsString_EnsureCapacityWide(reinterpret_cast<int*>(&text), length, buffer, 0x4000);
+    bool failed = !MultiByteToWideChar(codePage, 0, source, length, text, length);
+    if (failed) {
+        const DWORD insufficientBuffer = 122;
+        if (GetLastError() == insufficientBuffer) {
+            int capacity = MultiByteToWideChar(codePage, 0, source, length, 0, 0);
+            _Globals::CDsString_EnsureCapacityWide(reinterpret_cast<int*>(&text), capacity, buffer, 0x4000);
+            failed = !MultiByteToWideChar(codePage, 0, source, length, text, capacity);
+        }
+        if (failed)
+            _Globals::ThrowWin32ErrorAsHRESULT();
+    }
 }
 // !FUNC 0x0042dab0 END
