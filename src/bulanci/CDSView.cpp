@@ -434,16 +434,13 @@ bool CDSView::CDSView_EnableWidget() {
 /* 42D0B0-42D156 000A6 */
 void CDSView::CDSView_AddChild(CDSView* child, CDSView* anchor) {
     if (child->options & (CenterHorizontally | CenterVertically)) {
-        CDSRect rect = child->bounds;
-        int x = rect.left;
-        int y = rect.top;
-        int width = rect.right - x;
-        int height = rect.bottom - y;
+        CDSRect::Corner origin = child->bounds.TopLeft();
+        CDSRect::Size size = child->bounds.GetSize();
         if (child->options & CenterHorizontally)
-            x = (bounds.right - bounds.left - width) / 2;
+            origin.x = (Width() - size.width) / 2;
         if (child->options & CenterVertically)
-            y = (bounds.bottom - bounds.top - height) / 2;
-        child->SetPosition(x, y);
+            origin.y = (Height() - size.height) / 2;
+        child->SetPosition(origin.x, origin.y);
     }
     bool visible = child->IsVisible();
     if (visible)
