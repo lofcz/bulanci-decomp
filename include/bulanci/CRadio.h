@@ -1,9 +1,11 @@
 #ifndef _C_RADIO
 #define _C_RADIO
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CRadio {
+class CRadio : public CDSView {
+    uchar selected;
+
 public:
 	// !DECL 0x00403d20 BEGIN
 	/* 403D20 */ uchar SetItemDisabled(int param_1, char param_2);
@@ -54,7 +56,7 @@ public:
 	/* 408540 */ void* CRadio_BuildAt(int param_1, uint param_2);
 	// !DECL 0x00408540 END
 	// !DECL 0x0040aa00 BEGIN
-	/* 40AA00 */ uchar CRadio_SaveData(uchar* param_1);
+	/* 40AA00 */ void CRadio_SaveData(uchar* destination);
 	// !DECL 0x0040aa00 END
 
 	// !DECL 0x004075f0 BEGIN

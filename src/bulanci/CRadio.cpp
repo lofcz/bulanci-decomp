@@ -84,10 +84,8 @@ void* CRadio::CRadio_BuildAt(int param_1, uint param_2) { STUB_BODY(); return 0;
 
 // !FUNC 0x0040aa00 BEGIN
 /* 40AA00-40AA0C 0000C */
-uchar CRadio::CRadio_SaveData(uchar* param_1) {
-    uchar val = *(reinterpret_cast<uchar*>(this) + 0x68);
-    *param_1 = val;
-    return val;
+void CRadio::CRadio_SaveData(uchar* destination) {
+    *destination = selected;
 }
 // !FUNC 0x0040aa00 END
 
