@@ -39,7 +39,7 @@ void CScoreItem::AddScoreLabel(CDSView* parent, const int* column, ViewRect& rec
     CStaticText* label = new CStaticText(rect, text, 1, options, CStaticText::DefaultFont);
     if (highlighted)
         label->UseGlyphColors();
-    parent->CDSView_AddChild(label, NULL);
+    parent->AddChild(label);
 }
 
 void CScoreItem::RenderHighScoreRow(CDSView* parent, const int* columns, ViewRect& rect, int rank, bool highlighted) {

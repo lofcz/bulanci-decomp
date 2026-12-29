@@ -16,7 +16,10 @@
 enum {
     ScoreBackground = 0x100a4, HighScoreBoard = 0x10095, ScoreOverlay = 0x1012f,
     CenterText = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle,
-    TracksPerPlace = 4, NoRecordPlace = GameSlot::PlayerCount - 1, ScoreRowHeight = 26
+    TracksPerPlace = 4, NoRecordPlace = GameSlot::PlayerCount - 1, ScoreRowHeight = 26,
+    StandTop = 229, ActorOffset = 33, NameOffset = 28, LabelHeight = 18,
+    VictimRowHeight = 14, MarkerOffset = -15, CountOffset = 5,
+    BoardTop = 190, HeaderHeight = 23, BoardOpacity = 128
 };
 
 uint scoreStands[GameSlot::PlayerCount * GameSlot::PlayerCount] = {
@@ -37,6 +40,10 @@ int scoreColumns[CScoreItem::ColumnCount * 2] = {3, 49, 57, 150, 158, 217, 222, 
 int scoreCaptions[CScoreItem::ColumnCount] = {
     GameText::Rank, GameText::Name, GameText::Kills, GameText::Deaths, GameText::Difference
 };
+
+static inline ViewRect StandLabelBounds(int column, int width, int y, int height = LabelHeight) {
+    return ViewRect(scoreLeft[column], y, scoreLeft[column] + width, y + height);
+}
 
 ClassRegEntry scoreClass(CScore::ClassId, &windowClass, CScore::Create);
 
@@ -80,21 +87,20 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
 
     IDSStorage* resources = dsApp->resources;
     CDSImage::RasterRef image;
-    CDSView_AddChild(new CDSBitmap(0, 0, image.AssignResource(resources->GetResource(ScoreBackground, NULL))), NULL);
+    AddChild(new CDSBitmap(0, 0, image.AssignResource(resources->GetResource(ScoreBackground, NULL))));
     int place = 0;
     int standWidth;
     count = game->PlayerCount();
     uint palette[CDSRasterBlit::MaxPaletteEntries];
-    for (int color = 0; color < CDSRasterBlit::MaxPaletteEntries; ++color)
-        palette[color] = 0xffffffff;
+    CGame::ClearTeamPalette(palette);
     for (uchar i = 0; i < count; ++i) {
         uchar slot = order[i].slot;
-        CDSView_AddChild(new CDSBitmap(scoreLeft[i], 229, image.AssignResource(
-            resources->GetResource(scoreStands[i * GameSlot::PlayerCount + place], NULL))), NULL);
+        AddChild(new CDSBitmap(scoreLeft[i], StandTop, image.AssignResource(
+            resources->GetResource(scoreStands[i * GameSlot::PlayerCount + place], NULL))));
         if (!i)
             standWidth = image->dimensions.x;
-        CDSAnim* animation = new CDSAnim(scoreLeft[i] + 33, scoreTop[place], NULL, 0);
-        CDSView_AddChild(animation, NULL);
+        CDSAnim* animation = new CDSAnim(scoreLeft[i] + ActorOffset, scoreTop[place], NULL, 0);
+        AddChild(animation);
         if (game->PlayerCount() == 1 && !newScore)
             place = NoRecordPlace;
         for (int track = 0; track < TracksPerPlace; ++track) {
@@ -106,64 +112,66 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
             place = 0;
         CGame::BuildTeamPaletteLut(palette, game->GetPlayerColor(slot));
         animation->SetTrack(rand() * TracksPerPlace / (RAND_MAX + 1), IDSAnim::PlayOnShow, palette);
-        int y = scoreTop[place] - 28;
+        int y = scoreTop[place] - NameOffset;
         if (i + 1 < count && order[i + 1].score < order[i].score)
             ++place;
 
-        CStaticText* name = new CStaticText(ViewRect(scoreLeft[i], y, scoreLeft[i] + standWidth, y + 18),
+        CStaticText* name = new CStaticText(StandLabelBounds(i, standWidth, y),
             game->GetPlayerName(slot), 1, CenterText, CStaticText::DefaultFont);
         name->UseGlyphColors();
-        CDSView_AddChild(name, NULL);
+        AddChild(name);
         CDsString label;
         const int deathCount = game->players[slot].deathCount;
         const wchar_t* deathText = gameTexts[GameText::DeathsFormat];
         label.Format(deathText, deathCount);
-        CStaticText* deaths = new CStaticText(ViewRect(scoreLeft[i], 485, scoreLeft[i] + standWidth, 500),
+        CStaticText* deaths = new CStaticText(StandLabelBounds(i, standWidth, 485, 15),
             label, 1, CenterText, CStaticText::DefaultFont);
         deaths->UseGlyphColors();
-        CDSView_AddChild(deaths, NULL);
+        AddChild(deaths);
         const uint score = game->players[slot].score;
         const wchar_t* scoreText = gameTexts[GameText::KillsFormat];
         label.Format(scoreText, score);
-        CStaticText* kills = new CStaticText(ViewRect(scoreLeft[i], 471, scoreLeft[i] + standWidth, 486),
+        CStaticText* kills = new CStaticText(StandLabelBounds(i, standWidth, 471, 15),
             label, 1, CenterText, CStaticText::DefaultFont);
         kills->UseGlyphColors();
-        CDSView_AddChild(kills, NULL);
+        AddChild(kills);
         uint colors[2] = {0, 0};
         y = 452;
         for (uchar other = 0; other < GameSlot::PlayerCount; ++other) {
             if (static_cast<int>(game->players[slot].scoreBySlot[other]) > 0) {
                 colors[1] = CGame::GetPlayerTint(game->GetPlayerColor(other)).value;
-                if (colors[1] == 0x5f5f5f)
+                if (colors[1] == CGame::VampireTint)
                     colors[1] = 0x2f2f2f;
                 CDsString amount;
                 amount.Assign(static_cast<long>(game->players[slot].scoreBySlot[other]));
-                CStaticText* marker = new CStaticText(ViewRect(scoreLeft[i] - 15, y, scoreLeft[i] + standWidth - 15, y + 18),
+                CStaticText* marker = new CStaticText(ViewRect(scoreLeft[i] + MarkerOffset, y,
+                    scoreLeft[i] + standWidth + MarkerOffset, y + LabelHeight),
                     L"\x1f", 1, CenterText, CStaticText::DefaultFont);
                 marker->CStaticText_SetStyle(colors, 2);
                 marker->UseGlyphColors();
-                CDSView_AddChild(marker, NULL);
-                CStaticText* number = new CStaticText(ViewRect(scoreLeft[i] + 5, y, scoreLeft[i] + standWidth + 5, y + 18),
+                AddChild(marker);
+                CStaticText* number = new CStaticText(ViewRect(scoreLeft[i] + CountOffset, y,
+                    scoreLeft[i] + standWidth + CountOffset, y + LabelHeight),
                     amount, 1, CenterText, CStaticText::DefaultFont);
                 number->UseGlyphColors();
-                CDSView_AddChild(number, NULL);
-                y -= 14;
+                AddChild(number);
+                y -= VictimRowHeight;
             }
         }
     }
     if (game->PlayerCount() == 1) {
         CDSImage::RasterRef board(resources->GetResource(HighScoreBoard, NULL));
-        board->opacity = 128;
-        CDSView_AddChild(new CDSBitmap(CScoreItem::BoardLeft, 190, board), NULL);
+        board->opacity = BoardOpacity;
+        AddChild(new CDSBitmap(CScoreItem::BoardLeft, BoardTop, board));
         ViewRect rect;
-        rect.topLeft.y = 191;
-        rect.bottomRight.y = 214;
+        rect.topLeft.y = BoardTop + 1;
+        rect.bottomRight.y = rect.topLeft.y + HeaderHeight;
         for (int col = 0; col < CScoreItem::ColumnCount; ++col) {
             rect.topLeft.x = scoreColumns[col * 2] + CScoreItem::BoardLeft;
             rect.bottomRight.x = scoreColumns[col * 2 + 1] + CScoreItem::BoardLeft;
             CStaticText* text = new CStaticText(rect, gameTexts[scoreCaptions[col]], 1, CenterText, CStaticText::DefaultFont);
             text->UseGlyphColors();
-            CDSView_AddChild(text, NULL);
+            AddChild(text);
         }
         CDSChain& scores = game->FindLevelScore()->scores;
         CScoreItem* item = static_cast<CScoreItem*>(scores.GetFirst());
@@ -187,7 +195,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
     }
     CDSStreamReference<IDSVideoSource> overlay(
         resources->GetResource(ScoreOverlay, NULL), videoSourceInterface);
-    CDSView_AddChild(new CAnim(120, 50, overlay, IDSAnim::PlayOnShow), NULL);
+    AddChild(new CAnim(120, 50, overlay, IDSAnim::PlayOnShow));
     scoreMusic.Reset(CDSAudioBank::TriggerBankSample(CDSAudioPlayer::MusicChannel, NULL,
         CDSAudioBank::ScoreSample, 0, NULL, true));
     scoreMusic->CDSAudioPlayer_Play(false);

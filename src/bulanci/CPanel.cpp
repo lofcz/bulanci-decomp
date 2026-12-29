@@ -17,7 +17,8 @@
 enum {
     PanelImage = 0x10075, PortraitFrame = 0x10080, PortraitImage = 0x1001d,
     EliminatedImage = 0x10016, PauseOpacity = 0x9f9f9f,
-    CenterText = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle
+    CenterText = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle,
+    NameWidth = 88, FrameLeft = 5, FrameTop = 40, PortraitInset = 1, PanelGap = 3
 };
 
 int playerPanelLeft[GameSlot::PlayerCount] = { 12, 149, 556, 693 };
@@ -28,7 +29,7 @@ CPanel::CPanel(CGame* owner) {
     game = owner;
     IDSStorage* storage = dsApp->resources;
     CDSImage::RasterRef background(storage->GetResource(PanelImage, NULL));
-    CDSView_AddChild(new CDSBitmap(0, 0, background), NULL);
+    AddChild(new CDSBitmap(0, 0, background));
     const CDSImage::Point& size = background->dimensions;
     bounds = CDSRect(0, CBulanci::ScreenHeight - size.y, CBulanci::ScreenWidth, CBulanci::ScreenHeight);
     weaponIcons[CWeapon::Pistol].AssignResource(storage->GetResource(CWeapon::PistolIcon, NULL));
@@ -41,39 +42,40 @@ CPanel::CPanel(CGame* owner) {
     playerCount = game->PlayerCount();
     for (uchar i = 0; i < playerCount; ++i) {
         int left = playerPanelLeft[i] + 4;
-        CDSView_AddChild(names[i] = new CStaticText(ViewRect(left, 9, left + 88, 22),
-            game->GetPlayerName(i), 1, CenterText, CStaticText::DefaultFont), NULL);
-        CDSView_AddChild(new CDSBitmap(playerPanelLeft[i] + 5, 40, frame), NULL);
-        portraits[i] = new CBulPicture(playerPanelLeft[i] + 6, 41, i, PortraitImage);
+        AddChild(names[i] = new CStaticText(ViewRect(left, 9, left + NameWidth, 22),
+            game->GetPlayerName(i), 1, CenterText, CStaticText::DefaultFont));
+        AddChild(new CDSBitmap(playerPanelLeft[i] + FrameLeft, FrameTop, frame));
+        portraits[i] = new CBulPicture(playerPanelLeft[i] + FrameLeft + PortraitInset,
+            FrameTop + PortraitInset, i, PortraitImage);
         portraits[i]->CBulPicture_ApplyTeamPalette(game->GetPlayerColor(i));
         CBulPicture* portrait = portraits[i];
-        CDSView_AddChild(portrait, NULL);
+        AddChild(portrait);
         eliminatedIndicators[i] = NULL;
         if (mode == CBulanciConfigStore::DeathLimit) {
-            CDSView_AddChild(eliminatedIndicators[i] = new CDSBitmap(playerPanelLeft[i] + 35, 60, eliminated), NULL);
+            AddChild(eliminatedIndicators[i] = new CDSBitmap(playerPanelLeft[i] + 35, 60, eliminated));
             eliminatedIndicators[i]->Hide();
         }
-        CDSView_AddChild(new CSpells(playerPanelLeft[i] + 6, 41, i), NULL);
+        AddChild(new CSpells(playerPanelLeft[i] + FrameLeft + PortraitInset, FrameTop + PortraitInset, i));
         const CDSRect& area = portraits[i]->GetBounds();
-        CDSView_AddChild(pauseCovers[i] = new CBlackView(area), NULL);
+        AddChild(pauseCovers[i] = new CBlackView(area));
         pauseCovers[i]->SetOpacity(PauseOpacity);
         pauseCovers[i]->Hide();
-        CDSView_AddChild(pauseLabels[i] = new CStaticText(area, gameTexts[GameText::PauseLabel],
-            1, CenterText, CStaticText::DefaultFont), NULL);
+        AddChild(pauseLabels[i] = new CStaticText(area, gameTexts[GameText::PauseLabel],
+            1, CenterText, CStaticText::DefaultFont));
         pauseLabels[i]->CStaticText_SetStyle(&statusColors[0].value, 2);
         pauseLabels[i]->UseGlyphColors();
         pauseLabels[i]->Hide();
-        CDSView_AddChild(ammoCounters[i] = new CShotCounter(area.left, area.bottom + 3), NULL);
-        CDSView_AddChild(weaponStrips[i] = new CDSBitmap(area.right + 3,
-            area.bottom - weaponIcons[CWeapon::Pistol]->dimensions.y, weaponIcons[CWeapon::Pistol]), NULL);
-        CDSView_AddChild(scores[i] = new CNumCounter(area.right + 3, area.top,
-            game->GetPlayerScoreForMode(i)), NULL);
+        AddChild(ammoCounters[i] = new CShotCounter(area.left, area.bottom + PanelGap));
+        AddChild(weaponStrips[i] = new CDSBitmap(area.right + PanelGap,
+            area.bottom - weaponIcons[CWeapon::Pistol]->dimensions.y, weaponIcons[CWeapon::Pistol]));
+        AddChild(scores[i] = new CNumCounter(area.right + PanelGap, area.top,
+            game->GetPlayerScoreForMode(i)));
     }
-    static CDSColor timerColors[] = { 0, 0, 0x606060, 0x909090 };
+    static CDSColor timerColors[CStaticText::StyleColorCount] = { 0, 0, 0x606060, 0x909090 };
     CDsString text;
-    CDSView_AddChild(timerLabel = new CStaticText(ViewRect(358, 45, 444, 95), text,
-        1, CenterText, CStaticText::ButtonFont), NULL);
-    timerLabel->CStaticText_SetStyle(&timerColors[0].value, 4);
+    AddChild(timerLabel = new CStaticText(ViewRect(358, 45, 444, 95), text,
+        1, CenterText, CStaticText::ButtonFont));
+    timerLabel->CStaticText_SetStyle(&timerColors[0].value, CStaticText::StyleColorCount);
     EnableEvents(CDSEventRecord::Notify | CDSEventRecord::Broadcast);
 }
 
