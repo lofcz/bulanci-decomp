@@ -54,6 +54,32 @@ Interceptor.attach(at("main"), {
         send({event: "finished", result: result.toInt32(), retained, released: !retained.length});
     }
 });
+// The menu waits for a one-shot DirectSound buffer. Let the mixer finish
+// before advancing the next virtual frame. A race here can change how many
+// gun-cursor frames complete after the game reseeds the random generator.
+if (config.training) {
+    Interceptor.attach(at("menuExit"), {
+        onEnter() { this.menu = this.context.ecx; },
+        onLeave() {
+            const player = this.menu.add(0xc4).readPointer();
+            if (player.isNull()) throw Error("missing menu exit sound");
+            const buffer = player.add(0x14).readPointer();
+            if (buffer.isNull()) return; // The software path uses the engine clock.
+            if (player.add(0x1c).readU16()) throw Error("unexpected looping menu sound");
+            const getStatus = new NativeFunction(buffer.readPointer().add(0x24).readPointer(),
+                "int", ["pointer", "pointer"], "stdcall");
+            const status = Memory.alloc(4);
+            const started = Date.now();
+            for (;;) {
+                if (getStatus(buffer, status) < 0) throw Error("menu sound status unavailable");
+                if (!(status.readU32() & 1)) break;
+                if (Date.now() - started > 10000) throw Error("menu exit sound did not finish");
+                Thread.sleep(0.01);
+            }
+        }
+    });
+}
+
 const training = config.training ? trainingSession() : null;
 Interceptor.attach(at("body"), {
     onEnter() { body++; },

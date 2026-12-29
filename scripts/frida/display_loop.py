@@ -38,13 +38,14 @@ DATA = {
     "clockApi": "__imp__timeGetTime@0", "dateApi": "__imp__GetLocalTime@4",
 }
 TRAINING_SITES = {
+    "menuExit": 0x425340,
     "start": 0x40c650, "world": 0x41ff90, "player": 0x417640, "action": 0x420910,
     "bullet": 0x417bd0, "primary": 0x4208c0, "keyboard": 0x4121d0, "poll": 0x412160,
     "connect": 0x43b620, "edge": 0x4121a0, "dispatch": 0x4209b0,
 }
 
 
-def addresses(native, linker_map, training=False):
+def addresses(native, linker_map, training=False, extra_sites=None):
     from eh.funcinfo import PEReader
     import match_leaf as leaf
 
@@ -55,6 +56,8 @@ def addresses(native, linker_map, training=False):
     if training:
         sites.update(TRAINING_SITES)
         data["lobby"] = "??0CStartGame2@@QAE@PAVCGame@@@Z"
+    if extra_sites:
+        sites.update(extra_sites)
     reference = dict(sites, **{key: original[symbol] for key, symbol in data.items()})
     symbols = dict(data, **{key: rows[va]["symbol"] for key, va in sites.items()})
     table = linker_map.read_text(encoding="latin1")
@@ -108,7 +111,9 @@ def run_process(work):
         session = frida.attach(pid)
         session.on("detached", lambda reason, *_: events.put(({"type": reason}, None)))
         js = (HERE / "display_loop.js").read_text()
-        if options["training"]:
+        if options.get("network"):
+            js += "\n" + (HERE / "display_network.js").read_text()
+        elif options["training"]:
             js += "\n" + (HERE / "display_training.js").read_text()
         script = session.create_script(f"const config = {json.dumps(options)};\n" + js)
         script.on("message", lambda event, pixels: events.put((event, pixels)))
@@ -121,6 +126,13 @@ def run_process(work):
             if event["type"] != "send":
                 raise RuntimeError(event.get("stack", event))
             state = event["payload"]
+            if options.get("network") and state.get("event") == "loading":
+                script.exports_sync.join()
+                script.post({"type": "joined"})
+            if options.get("network") and state.get("event") == "deliver":
+                script.exports_sync.packet(state["data"])
+                script.post({"type": "delivered"})
+                continue
             if "failure" in state:
                 raise RuntimeError(state["failure"])
             if pixels:
@@ -184,7 +196,10 @@ def compare(reference, candidate, options):
     count = options["frames"]
     if len(frames) != count or len({f["sha256"] for f in frames}) < 2:
         raise ValueError("incomplete or static frame replay")
-    if options["training"]:
+    if options.get("network"):
+        from network_replay import verify_packets
+        verify_packets(a, reference)
+    elif options["training"]:
         stats = frames[-1]["gameplay"]
         if (not all(stats[key] for key in ("pressed", "held", "released")) or
                 stats["queries"] != 6 * stats["polls"] or
@@ -197,7 +212,10 @@ def compare(reference, candidate, options):
         print(f"Training round ended with {stats}")
     elif [frame["cursor"] for frame in frames[1:]] != options["positions"]:
         raise ValueError("a scripted mouse move did not reach the next frame")
-    for left, right in zip(frames, frames[1:]):
+    # Check absolute clocks. The trace used for comparing builds resets at
+    # the world constructor, between lobby and gameplay frames.
+    recorded = [row for row in json.loads((reference / "trace.json").read_text()) if "sha256" in row]
+    for left, right in zip(recorded, recorded[1:]):
         # A static game frame can skip presentation entirely.
         steps = right["body"] - left["body"]
         if steps < 1 or right["tick"] - left["tick"] != options["interval"] * steps:
@@ -222,8 +240,6 @@ def main():
     parser.add_argument("--training", action="store_true", help="play an offline training round")
     args = parser.parse_args()
     sys.path.insert(0, str(ROOT / "scripts"))
-    import match_leaf as leaf
-
     native = args.native.read_bytes()
     sites = addresses(native, args.native.with_suffix(".map"), args.training)
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))
@@ -234,6 +250,12 @@ def main():
     else:
         positions = [[step * 25, step * 13] for step in range(1, 24)]
         options.update(frames=len(positions) + 1, positions=positions)
+    run_pair(native, sites, runtime, output, options)
+
+
+def run_pair(native, sites, runtime, output, options):
+    import match_leaf as leaf
+
     with tempfile.TemporaryDirectory() as tmp:
         for label, image, mapping in zip(("reference", "native"), (leaf.reference_image(), native), sites):
             print(f"Starting {label}", flush=True)
@@ -244,6 +266,7 @@ def main():
             (work / "options.json").write_text(json.dumps(settings))
             env = dict(os.environ, WINEPREFIX=str(work / "wine"), WINEDEBUG="-all",
                        LIBGL_ALWAYS_SOFTWARE="1")
+            env.setdefault("LP_NUM_THREADS", "2")
             try:
                 subprocess.run(["xvfb-run", "-a", "-s",
                                 "-screen 0 1280x1024x16 -nocursor -fbdir .", "wine", str(runtime / "python.exe"),
