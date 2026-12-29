@@ -1,4 +1,13 @@
 #include "CShotCounter.h"
+#include "_Globals.h"
+
+static inline void SetRaster(CDSImage::RasterRef& current, CDSImage::Raster* next) {
+    if (next)
+        _Globals::CDSObject_AddRef(next);
+    if (current.image)
+        current->Release();
+    current.image = next;
+}
 
 // !FUNC 0x00426e10 BEGIN
 /* 426E10-427012 00202 */
@@ -64,3 +73,16 @@ CShotCounter* CShotCounter::CreateObject() {
     return new CShotCounter;
 }
 // !FUNC 0x004279f0 END
+
+// !FUNC 0x00427c30 BEGIN
+/* 427C30-427C8D 0005D */
+void CShotCounter::SetAmmo(CDSImage::Raster* icon, uchar count, uchar capacity) {
+    SetRaster(images[2], 0);
+    if (icon)
+        SetRaster(images[2], icon);
+    amount = count;
+    limit = capacity;
+    empty = false;
+    Invalidate(0, false);
+}
+// !FUNC 0x00427c30 END
