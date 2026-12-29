@@ -37,7 +37,7 @@ export interface BankSample {
 
 export interface AudioBankMeta {
   bankResourceID: number;
-  reserved?: number;
+  skipBytes?: number;
   sampleCount: number;
   totalBankBytes: number;
   samples: BankSample[];

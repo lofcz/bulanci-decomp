@@ -2,22 +2,35 @@
 
 This document describes the structure, loading, and comprehensive sample mapping of the audio banks used in `bulanci.exe`.
 
-## 1. CDSAudioBankIndex and CDSAudioBank Resources
+## 1. CDSAudioBank and CDSWavStream resources
 
 The application uses two distinct resource types to manage its short-lived sound effects:
 
-1. **`CDSAudioBankIndex` (Class ID 67 / `res_0000065540_67_AudioBankIndex.bank.json`)**:
-   - Represents the metadata, index, and size configuration for a sound bank.
-   - On-wire format inside the resource stream:
-     ```
-     u32 bankResourceID + u32 reserved + u32 sampleCount + u32[] byteLengths
-     ```
-   - In the default config, this points to bank `0x10152` (`65874`) containing 41 samples.
+1. **`CDSAudioBank` (class 67, `res_0000065540_67_AudioBankIndex.bank.json`)**
 
-2. **`CDSAudioBank` (Class ID 43 / `res_0000065874_43_AudioBank.wav`)**:
-   - Represents the raw PCM data blob (mono 16-bit PCM @ 22050 Hz).
-   - The unpacker tool (`bulanci_unpack.py`) wraps this raw PCM in a standard RIFF/WAVE container (44-byte header) for file-system storage.
-   - The byte offset inside the `.wav` file for any sample index `N` is calculated as:
+   The bank index contains these little-endian fields in order.
+
+     ```
+     u32 bankResourceID + u32 skipBytes + u32 sampleCount + u32[sampleCount] byteLengths
+     ```
+
+   `CDSAudioBank::Deserialize` at `0x00429600` opens the source identified by
+   `bankResourceID`. With an audio device active, it reads and discards a
+   nonzero `skipBytes` before constructing the first `CDSAudioBankSample`.
+   The loader scales the skip and each length separately with unsigned
+   32-bit arithmetic, using `(sourceRate * bytes) / 22050`.
+
+   The unpacker reports the index's original 22,050 Hz byte counts.
+   The first `offsetInBank` equals `skipBytes`, and `totalBankBytes`
+   includes that prefix. All five shipped banks have a zero skip and
+   their 62 sample lengths account for all the source PCM.
+
+2. **`CDSWavStream` (class 43, `res_0000065874_43_AudioBank.wav`)**
+
+   The default bank `0x10004` references source `0x10152`, which holds 41
+   samples of mono 16-bit PCM at 22,050 Hz. The unpacker adds a 44-byte
+   RIFF/WAVE header. Sample `N` occupies this byte range in the WAV file.
+
      ```
      [44 + samples[N].offsetInBank, 44 + samples[N].offsetInBank + samples[N].byteLen)
      ```
@@ -40,7 +53,7 @@ void __cdecl _Globals::TriggerBankSample(
 
 ### Parameter Breakdown:
 - **`flags`**: Player parameters (usually passed as `1` / `0x1` to indicate a normal short-lived SFX).
-- **`bankResourcePtr`**: Pointer to the loaded `CDSAudioBankIndex` object. If `0`, it defaults to the main app audio bank index stored at `g_pApp + 0x4c0` (Resource `0x10004`).
+- A null `bankResourcePtr` selects the default `CDSAudioBank` at `g_pApp + 0x4c0` (resource `0x10004`).
 - **`slot`**: The index mapping to the sample within the sound bank.
 - **`preDelay`**: Delay before playing (always `0` at call sites).
 - **`eventTarget`**: `IDSEventHandler*` stored on `CDSAudioPlayer` at `+0x18`. On playback end, `CDSAudioPlayer_OnPlaybackTick` posts WM `0x200`/1 to `CDSDirectSound`’s view facet; `CDSDirectSound_OnPlaybackCompleteMessage@0x0043cdc0` reads `+0x18` and enqueues to the handler (e.g. `CMenu_OnEvent(1)` after `DispatchHotkey` X/F12). If `0`, no completion callback.
@@ -135,10 +148,10 @@ While the global soundbank (`0x10152` / `65874`) contains the core game mechanic
 
 ### 5.1 Architecture & Lifecycle of Level Soundbanks
 
-During initialization, the gameplay system sets up the current level's audio environment. This involves loading a custom `CDSAudioBankIndex` that dynamically overrides slot configurations.
+During initialization, the gameplay system loads a `CDSAudioBank` for the current level's sound effects.
 
 1. **Fallback/Default Gameplay Soundbank**:
-   In `CBulanci::CGaming_ctor` (at `0x00420180`), the engine explicitly pre-loads **Resource `0x10003`** (which corresponds to `CDSAudioBankIndex` `65539` / AudioBank `65873` containing 8 samples).
+   The engine preloads `CDSAudioBank` resource `0x10003` (65539), which indexes eight samples in `CDSWavStream` resource 65873.
    ```assembly
    00420180  PUSH  0x10003  ; Load the default gameplay soundbank
    00420185  CALL  CDSAudioLoader::LoadAudioBankIndex
@@ -150,7 +163,7 @@ During initialization, the gameplay system sets up the current level's audio env
 2. **Custom Audio Bank Bindings via Level Scripts**:
    The level's `.lua` scripts can dynamically load and bind custom level-specific audio banks via the script dispatch command `engine.setMusic(musicTrackId, soundBankIndexId)`.
    - The handler `CLevelScript_SetMusic` is located at `0x0041bb00` in `bulanci.exe` and delegates to `_Globals::CGaming_SetMusicAndSoundBank(this, musicTrackId, soundBankIndexId)` (at `0x0041ba60`).
-   - If `soundBankIndexId` is non-zero, the custom `CDSAudioBankIndex` is loaded from resources and replaces the default pointer stored in `g_pApp + 0x284` and `DAT_004b3730`.
+   - A nonzero `soundBankIndexId` selects a custom `CDSAudioBank` for level effects.
 
 The following four level-specific soundbanks are loaded and mapped based on this infrastructure:
 

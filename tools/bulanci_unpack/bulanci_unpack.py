@@ -45,12 +45,12 @@ CLASS_BITMAP_SPECIAL = 28
 # ClassIDs additionally used by the native game's master pack (bulanci.exe
 # overlay). Names recovered from the game's RTTI / behavior; see the
 # README for the analysis notes.
-CLASS_AUDIO_BANK = 43            # CDSAudioBank PCM data blob
+CLASS_AUDIO_BANK = 43
 CLASS_MP3 = 48
 CLASS_BITMAP_SPRITE = 52         # CDSBitmap animation/sprite atlas
 CLASS_FONT = 54                  # CDSFont pre-rendered font metadata + glyph sheet
 CLASS_DSM_INNER = 58             # embedded sub-archive (BULANCI.TMP)
-CLASS_AUDIO_BANK_INDEX = 67      # CDSAudioBankSample index into ClassID 43
+CLASS_AUDIO_BANK_INDEX = 67
 CLASS_BITMAP_JPEG_ANIM = 76      # animated/JPEG sprite (mixed header + JPEG)
 CLASS_SIGN = 94
 CLASS_SCRIPT = 2026              # CDSScript / CLevelScript level script
@@ -1315,15 +1315,6 @@ def _disassemble_script(
 
 
 def _save_audio_bank(raw: bytes, base: Path) -> dict:
-    """ClassID 43 - CDSAudioBank: raw PCM blob.
-
-    Format:
-        u32 dataLen        # bytes of PCM data that follow the header
-        u16 channels
-        u16 bits
-        u32 freq           # samples per second
-        byte[dataLen] PCM  # concatenated little-endian PCM samples
-    """
     meta: dict = {"friendlyFile": None}
     if len(raw) < 12:
         meta["warning"] = "AudioBank: header truncated"
@@ -1365,32 +1356,24 @@ def _wrap_pcm_in_wav(pcm: bytes, channels: int, bits: int, freq: int) -> bytes:
 
 
 def _save_audio_bank_index(raw: bytes, base: Path) -> dict:
-    """ClassID 67 - CDSAudioBankSample: index into a CDSAudioBank.
-
-    Format:
-        u32 bankResourceID   # the matching ClassID-43 resource carrying the PCM
-        u32 reserved         # observed 0 (likely loop point / flags)
-        u32 sampleCount
-        u32[sampleCount] byteLengths  # per-sample byte length inside the bank
-    """
     meta: dict = {"friendlyFile": None}
     if len(raw) < 12:
         meta["warning"] = "AudioBankIndex: header truncated"
         return meta
-    bank_id, reserved, count = struct.unpack_from("<III", raw, 0)
+    bank_id, skip_bytes, count = struct.unpack_from("<III", raw, 0)
     needed = 12 + count * 4
     if count < 0 or count > 4096 or needed > len(raw):
         meta["warning"] = f"AudioBankIndex: implausible count {count}"
         return meta
     sizes = list(struct.unpack_from(f"<{count}I", raw, 12))
-    cursor = 0
+    cursor = skip_bytes
     samples = []
     for i, sz in enumerate(sizes):
         samples.append({"index": i, "offsetInBank": cursor, "byteLen": sz})
         cursor += sz
     meta["audioBank"] = {
         "bankResourceID": bank_id,
-        "reserved": reserved,
+        "skipBytes": skip_bytes,
         "sampleCount": count,
         "totalBankBytes": cursor,
         "samples": samples,

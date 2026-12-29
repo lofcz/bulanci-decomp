@@ -52,12 +52,11 @@ WinMain (0x00402680)
              pre-cached UI bitmaps (button states, day/night
              backgrounds, `CRuch` gradients, dialog frames, etc.) the
              menu and its sub-screens pull from synchronously by index.
-          d. **AudioBankIndex pool** (the real audio bank). Loads
-             resource `0x10004` (`CDSAudioBankIndex`, class 67) and
-             stores its handle at `this+0x4c0`. Its on-wire format is
-             `u32 bankResourceID + u32 reserved + u32 sampleCount +
-             u32[] byteLengths`; resolved here, that's bank `0x10152`
-             (`CDSAudioBank`, class 43) carrying 41 mono 16-bit PCM
+          d. Load the default `CDSAudioBank` (resource `0x10004`, class 67)
+             at `this+0x4c0`. Its index stores `u32 bankResourceID`,
+             `u32 skipBytes`, `u32 sampleCount` and `u32[sampleCount] byteLengths`.
+             The default bank skips zero bytes in source `0x10152`
+             (`CDSWavStream`, class 43), which holds 41 mono 16-bit PCM
              samples at 22050 Hz. Slot indices 0-40 are looked up by
              `TriggerBankSample` via `*(slot_table + 0x18 + idx*4)` to
              build short-lived `CDSAudioPlayer` instances. The five
@@ -1476,7 +1475,7 @@ level list itself arrives over the wire as DirectPlay message type
 ## 10. Menu audio cues (resolved)
 
 The CMenu hotkey / dispatch path plays a voice cue from the global
-`CDSAudioBankIndex` at `g_pApp+0x4c0` (resource `0x10004` →
+`CDSAudioBank` at `g_pApp+0x4c0` (resource `0x10004` →
 partner bank `0x10152`, 41 samples, mono 16-bit PCM @ 22050 Hz).
 
 Both resources are already pulled out by the unpacker
@@ -1485,8 +1484,8 @@ Both resources are already pulled out by the unpacker
 
 | Role | Resource ID | Unpacked file |
 |------|-------------|---------------|
-| `CDSAudioBankIndex` (slot table) | `0x10004` = `65540` | [`unpacked/res_0000065540_67_AudioBankIndex.bank.json`](../../unpacked/res_0000065540_67_AudioBankIndex.bank.json) |
-| `CDSAudioBank` (PCM blob, 22050 Hz mono 16-bit) | `0x10152` = `65874` | [`unpacked/res_0000065874_43_AudioBank.wav`](../../unpacked/res_0000065874_43_AudioBank.wav) |
+| `CDSAudioBank` (slot table) | `0x10004` = `65540` | [`unpacked/res_0000065540_67_AudioBankIndex.bank.json`](../../unpacked/res_0000065540_67_AudioBankIndex.bank.json) |
+| `CDSWavStream` (PCM blob, 22050 Hz mono 16-bit) | `0x10152` = `65874` | [`unpacked/res_0000065874_43_AudioBank.wav`](../../unpacked/res_0000065874_43_AudioBank.wav) |
 
 `bulanci_unpack.py` wraps the bank's raw PCM in a RIFF/WAVE
 container (44-byte header), so the PCM range for slot `N` inside
