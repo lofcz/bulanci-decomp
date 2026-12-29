@@ -67,7 +67,7 @@ public:
 	// !DECL 0x00422770 END
 
 	// !DECL 0x00416ab0 BEGIN
-	/* 416AB0 */ static int CLevelScriptOpExt_SetActive(CDSScript* param_1);
+	/* 416AB0 */ static int OpSetActive(CDSScript* script);
 	// !DECL 0x00416ab0 END
 	// !DECL 0x00416ae0 BEGIN
 	/* 416AE0 */ static uchar CLevelScriptOpExt_SetInsertMode(CDSScript* param_1);
@@ -82,7 +82,7 @@ public:
 	/* 416B50 */ static int OpGetSlot(CDSScript* script);
 	// !DECL 0x00416b50 END
 	// !DECL 0x00416b70 BEGIN
-	/* 416B70 */ static int CLevelScriptOpExt_SetAnim(CDSScript* param_1);
+	/* 416B70 */ static int OpSetAnim(CDSScript* script);
 	// !DECL 0x00416b70 END
 	// !DECL 0x00416bb0 BEGIN
 	/* 416BB0 */ static int OpPauseAnim(CDSScript* script);
@@ -109,7 +109,7 @@ public:
 	/* 416D30 */ static int CLevelScriptOpExt_IsServer(CDSScript* script);
 	// !DECL 0x00416d30 END
 	// !DECL 0x00416d50 BEGIN
-	/* 416D50 */ static int* CLevelScriptOpExt_StrmSend(CDSScript* param_1);
+	/* 416D50 */ static int OpStrmSend(CDSScript* script);
 	// !DECL 0x00416d50 END
 	// !DECL 0x00416d70 BEGIN
 	/* 416D70 */ static int* CLevelScriptOpExt_SetCommStrm(CDSScript* param_1);
@@ -124,7 +124,7 @@ public:
 	/* 416DF0 */ static uint* CLevelScriptOpExt_SeekAnim(CDSScript* param_1);
 	// !DECL 0x00416df0 END
 	// !DECL 0x00416e40 BEGIN
-	/* 416E40 */ static CDSCollection* CLevelScriptOpExt_CollResize(CDSScript* param_1);
+	/* 416E40 */ static int OpCollectionResize(CDSScript* script);
 	// !DECL 0x00416e40 END
 	// !DECL 0x00416e80 BEGIN
 	/* 416E80 */ static void* CLevelScriptOpExt_CollRemove(CDSScript* param_1);
@@ -133,22 +133,22 @@ public:
 	/* 416EE0 */ static int OpFreeObject(CDSScript* script);
 	// !DECL 0x00416ee0 END
 	// !DECL 0x00416f00 BEGIN
-	/* 416F00 */ static int CLevelScriptOpExt_EnableFireThrough(CDSScript* param_1);
+	/* 416F00 */ static int OpEnableFireThrough(CDSScript* script);
 	// !DECL 0x00416f00 END
 	// !DECL 0x00418770 BEGIN
-	/* 418770 */ static int CLevelScriptOpExt_BindToSlot(CDSScript* param_1);
+	/* 418770 */ static int OpBindToSlot(CDSScript* script);
 	// !DECL 0x00418770 END
 	// !DECL 0x004187a0 BEGIN
-	/* 4187A0 */ static int CLevelScriptOpExt_SetObstacleBounds(CDSScript* param_1);
+	/* 4187A0 */ static int OpSetObstacleBounds(CDSScript* script);
 	// !DECL 0x004187a0 END
 	// !DECL 0x00418800 BEGIN
 	/* 418800 */ static CObstacle* CLevelScriptOpExt_CreateObstacle(CDSScript* param_1);
 	// !DECL 0x00418800 END
 	// !DECL 0x004188b0 BEGIN
-	/* 4188B0 */ static void* CLevelScriptOpExt_ResortDepth(CDSScript* param_1);
+	/* 4188B0 */ static int OpResortDepth(CDSScript* script);
 	// !DECL 0x004188b0 END
 	// !DECL 0x004188e0 BEGIN
-	/* 4188E0 */ static CBulanek* CLevelScriptOpExt_TranslateTo(CDSScript* param_1);
+	/* 4188E0 */ static int OpTranslateTo(CDSScript* script);
 	// !DECL 0x004188e0 END
 	// !DECL 0x00418920 BEGIN
 	/* 418920 */ static int OpEvalSeq3(CDSScript* script);
@@ -166,7 +166,7 @@ public:
 	/* 4189E0 */ static int OpGetTimerData(CDSScript* script);
 	// !DECL 0x004189e0 END
 	// !DECL 0x00418a00 BEGIN
-	/* 418A00 */ static bool CLevelScriptOpExt_IsViewKind(CDSScript* param_1);
+	/* 418A00 */ static int OpIsAnimationPlaying(CDSScript* script);
 	// !DECL 0x00418a00 END
 	// !DECL 0x00418a50 BEGIN
 	/* 418A50 */ static int OpNewCollection(CDSScript* script);
@@ -193,16 +193,16 @@ public:
 	/* 41A4A0 */ static void* CLevelScriptOpExt_InsertView(CDSScript* param_1);
 	// !DECL 0x0041a4a0 END
 	// !DECL 0x0041a4d0 BEGIN
-	/* 41A4D0 */ static int* CLevelScriptOpExt_RemoveView(CLevelScriptCtx* param_1);
+	/* 41A4D0 */ static int OpRemoveView(CDSScript* script);
 	// !DECL 0x0041a4d0 END
 	// !DECL 0x0041bb00 BEGIN
-	/* 41BB00 */ static uint CLevelScriptOpExt_SetMusic(int param_1);
+	/* 41BB00 */ static int OpSetMusic(CDSScript* script);
 	// !DECL 0x0041bb00 END
 	// !DECL 0x0041bb30 BEGIN
-	/* 41BB30 */ static uint CLevelScriptOpExt_DefineDangerZone(uchar param_1);
+	/* 41BB30 */ static int OpDefineDangerZone(CDSScript* script);
 	// !DECL 0x0041bb30 END
 	// !DECL 0x0041bb80 BEGIN
-	/* 41BB80 */ static uint CLevelScriptOpExt_DefineTraceArea(void* param_1);
+	/* 41BB80 */ static int OpDefineTraceArea(CDSScript* script);
 	// !DECL 0x0041bb80 END
 	// !DECL 0x0041d820 BEGIN
 	/* 41D820 */ static CGameView* CLevelScriptOpExt_CreateImage(CDSScript* param_1);
@@ -217,7 +217,7 @@ public:
 	/* 41DA50 */ static uchar CLevelScriptOpExt_CreateMine(void* param_1);
 	// !DECL 0x0041da50 END
 	// !DECL 0x0041e3e0 BEGIN
-	/* 41E3E0 */ static uint CLevelScriptOpExt_KillObject(uchar param_1);
+	/* 41E3E0 */ static int OpKillObject(CDSScript* script);
 	// !DECL 0x0041e3e0 END
 	// !DECL 0x0041e430 BEGIN
 	/* 41E430 */ static uint CLevelScriptOpExt_TeleportPlayerTo(void* param_1);
@@ -232,10 +232,10 @@ public:
 	/* 41F730 */ static uint CLevelScriptOpExt_InsertOpponent(CLevelScriptCtx* param_1);
 	// !DECL 0x0041f730 END
 	// !DECL 0x00420610 BEGIN
-	/* 420610 */ static uint CLevelScriptOpExt_InsertBulanci(int param_1);
+	/* 420610 */ static int OpInsertPlayers(CDSScript* script);
 	// !DECL 0x00420610 END
 	// !DECL 0x00420630 BEGIN
-	/* 420630 */ static uint CLevelScriptOpExt_InsertVampires(int param_1);
+	/* 420630 */ static int OpInsertVampires(CDSScript* script);
 	// !DECL 0x00420630 END
 	// !DECL 0x00408ea0 BEGIN
 	/* 408EA0 */ static void* __cdecl CreateObject();

@@ -4,6 +4,7 @@
 #include "CGame.h"
 #include "CGaming.h"
 #include "CAnim.h"
+#include "CBulanek.h"
 #include "CDSRect.h"
 
 extern "C" int (__cdecl *levelOpcodes[58])(CDSScript*);
@@ -96,7 +97,11 @@ void CLevelScript::ReleaseObject() {
 
 // !FUNC 0x00416ab0 BEGIN
 /* 416AB0-416AD3 00023 */
-int CLevelScript::CLevelScriptOpExt_SetActive(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSetActive(CDSScript* script) {
+    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    view->active = script->ReadSubExpr() > 0;
+    return reinterpret_cast<int>(view);
+}
 // !FUNC 0x00416ab0 END
 
 // !FUNC 0x00416ae0 BEGIN
@@ -134,7 +139,13 @@ int CLevelScript::OpGetSlot(CDSScript* script) {
 
 // !FUNC 0x00416b70 BEGIN
 /* 416B70-416BA5 00035 */
-int CLevelScript::CLevelScriptOpExt_SetAnim(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSetAnim(CDSScript* script) {
+    CAnim* animation = reinterpret_cast<CAnim*>(script->ReadSubExpr());
+    int track = script->ReadSubExpr();
+    int flags = script->ReadSubExpr();
+    animation->SetTrack(track, flags, 0);
+    return reinterpret_cast<int>(animation);
+}
 // !FUNC 0x00416b70 END
 
 // !FUNC 0x00416bb0 BEGIN
@@ -211,7 +222,11 @@ int CLevelScript::CLevelScriptOpExt_IsServer(CDSScript* script) {
 
 // !FUNC 0x00416d50 BEGIN
 /* 416D50-416D70 00020 */
-int* CLevelScript::CLevelScriptOpExt_StrmSend(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpStrmSend(CDSScript* script) {
+    IDSStream* stream = reinterpret_cast<IDSStream*>(script->ReadSubExpr());
+    static_cast<CLevelScript*>(script)->game->SendCustomScriptPayload(stream);
+    return reinterpret_cast<int>(stream);
+}
 // !FUNC 0x00416d50 END
 
 // !FUNC 0x00416d70 BEGIN
@@ -247,7 +262,16 @@ uint* CLevelScript::CLevelScriptOpExt_SeekAnim(CDSScript* param_1) { STUB_BODY()
 
 // !FUNC 0x00416e40 BEGIN
 /* 416E40-416E80 00040 */
-CDSCollection* CLevelScript::CLevelScriptOpExt_CollResize(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpCollectionResize(CDSScript* script) {
+    // Q14: Keep a local level script pointer so the release flag reuses the incoming argument slot.
+    CLevelScript* level = static_cast<CLevelScript*>(script);
+    CDSCollection* collection = reinterpret_cast<CDSCollection*>(level->ReadSubExpr());
+    int size = level->ReadSubExpr();
+    bool release = level->ReadSubExpr() != 0;
+    if (collection)
+        collection->CDSCollection_Resize(size, release);
+    return reinterpret_cast<int>(collection);
+}
 // !FUNC 0x00416e40 END
 
 // !FUNC 0x00416e80 BEGIN
@@ -267,17 +291,36 @@ int CLevelScript::OpFreeObject(CDSScript* script) {
 
 // !FUNC 0x00416f00 BEGIN
 /* 416F00-416F23 00023 */
-int CLevelScript::CLevelScriptOpExt_EnableFireThrough(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpEnableFireThrough(CDSScript* script) {
+    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    view->state6A = script->ReadSubExpr() != 0;
+    return reinterpret_cast<int>(view);
+}
 // !FUNC 0x00416f00 END
 
 // !FUNC 0x00418770 BEGIN
 /* 418770-418798 00028 */
-int CLevelScript::CLevelScriptOpExt_BindToSlot(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpBindToSlot(CDSScript* script) {
+    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    int slot = script->ReadSubExpr();
+    static_cast<CLevelScript*>(script)->gaming->RegisterObjectAtSlot(view, static_cast<uchar>(slot));
+    return reinterpret_cast<int>(view);
+}
 // !FUNC 0x00418770 END
 
 // !FUNC 0x004187a0 BEGIN
 /* 4187A0-4187F9 00059 */
-int CLevelScript::CLevelScriptOpExt_SetObstacleBounds(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSetObstacleBounds(CDSScript* script) {
+    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    CGameView::ViewRect bounds;
+    bounds.topLeft.x = script->ReadSubExpr();
+    bounds.topLeft.y = script->ReadSubExpr();
+    bounds.bottomRight.x = script->ReadSubExpr();
+    bounds.bottomRight.y = script->ReadSubExpr();
+    view->collision = bounds;
+    view->active = true;
+    return reinterpret_cast<int>(view);
+}
 // !FUNC 0x004187a0 END
 
 // !FUNC 0x00418800 BEGIN
@@ -287,12 +330,24 @@ CObstacle* CLevelScript::CLevelScriptOpExt_CreateObstacle(CDSScript* param_1) { 
 
 // !FUNC 0x004188b0 BEGIN
 /* 4188B0-4188D4 00024 */
-void* CLevelScript::CLevelScriptOpExt_ResortDepth(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpResortDepth(CDSScript* script) {
+    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    if (view)
+        static_cast<CLevelScript*>(script)->gaming->InsertEntityByDepth(view);
+    return reinterpret_cast<int>(view);
+}
 // !FUNC 0x004188b0 END
 
 // !FUNC 0x004188e0 BEGIN
 /* 4188E0-418913 00033 */
-CBulanek* CLevelScript::CLevelScriptOpExt_TranslateTo(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpTranslateTo(CDSScript* script) {
+    CDSView* view = reinterpret_cast<CDSView*>(script->ReadSubExpr());
+    int x = script->ReadSubExpr();
+    int y = script->ReadSubExpr();
+    if (view)
+        view->SetPosition(x, y);
+    return reinterpret_cast<int>(view);
+}
 // !FUNC 0x004188e0 END
 
 // !FUNC 0x00418920 BEGIN
@@ -341,7 +396,13 @@ int CLevelScript::OpGetTimerData(CDSScript* script) {
 
 // !FUNC 0x00418a00 BEGIN
 /* 418A00-418A48 00048 */
-bool CLevelScript::CLevelScriptOpExt_IsViewKind(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpIsAnimationPlaying(CDSScript* script) {
+    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    if (!view || !reinterpret_cast<ClassRegEntry*>(view->GetObjectClassTable())->Contains(reinterpret_cast<ClassRegEntry*>(&DAT_004b3768)))
+        return 0;
+    IDSUpdated::EventSlot* slot = static_cast<CAnim*>(view)->player.Scheduler_GetEventSlot(0);
+    return (slot->flags & IDSUpdated::EventSlot::Suspended) != IDSUpdated::EventSlot::Suspended;
+}
 // !FUNC 0x00418a00 END
 
 // !FUNC 0x00418a50 BEGIN
@@ -421,22 +482,46 @@ void* CLevelScript::CLevelScriptOpExt_InsertView(CDSScript* param_1) { STUB_BODY
 
 // !FUNC 0x0041a4d0 BEGIN
 /* 41A4D0-41A50D 0003D */
-int* CLevelScript::CLevelScriptOpExt_RemoveView(CLevelScriptCtx* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpRemoveView(CDSScript* script) {
+    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    static_cast<CLevelScript*>(script)->gaming->UnregisterAndRemoveObject(view);
+    if (script->ReadSubExpr() && view) {
+        view->ReleaseObject();
+        return 0;
+    }
+    return reinterpret_cast<int>(view);
+}
 // !FUNC 0x0041a4d0 END
 
 // !FUNC 0x0041bb00 BEGIN
 /* 41BB00-41BB28 00028 */
-uint CLevelScript::CLevelScriptOpExt_SetMusic(int param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSetMusic(CDSScript* script) {
+    uint music = script->ReadI32();
+    uint soundBank = script->ReadI32();
+    static_cast<CLevelScript*>(script)->gaming->CGaming_SetMusicAndSoundBank(music, soundBank);
+    return 0;
+}
 // !FUNC 0x0041bb00 END
 
 // !FUNC 0x0041bb30 BEGIN
 /* 41BB30-41BB75 00045 */
-uint CLevelScript::CLevelScriptOpExt_DefineDangerZone(uchar param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpDefineDangerZone(CDSScript* script) {
+    CDSRect area(0, 0, 0, 0);
+    uint id = ReadZone(&area, script);
+    static_cast<CLevelScript*>(script)->gaming->AppendDangerZoneNode(id, &area, DangerZoneNode::Script, 0);
+    return 0;
+}
 // !FUNC 0x0041bb30 END
 
 // !FUNC 0x0041bb80 BEGIN
 /* 41BB80-41BBD2 00052 */
-uint CLevelScript::CLevelScriptOpExt_DefineTraceArea(void* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpDefineTraceArea(CDSScript* script) {
+    CDSRect area(0, 0, 0, 0);
+    uint id = ReadZone(&area, script);
+    uint flags = script->ReadSubExpr() | DangerZoneNode::Script;
+    static_cast<CLevelScript*>(script)->gaming->AppendDangerZoneNode(id, &area, flags, 0);
+    return 0;
+}
 // !FUNC 0x0041bb80 END
 
 
@@ -462,7 +547,13 @@ uchar CLevelScript::CLevelScriptOpExt_CreateMine(void* param_1) { STUB_BODY(); r
 
 // !FUNC 0x0041e3e0 BEGIN
 /* 41E3E0-41E42D 0004D */
-uint CLevelScript::CLevelScriptOpExt_KillObject(uchar param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpKillObject(CDSScript* script) {
+    uchar slot = static_cast<uchar>(script->ReadSubExpr());
+    CGameView* view = static_cast<CLevelScript*>(script)->gaming->CGaming_GetObjectAtSlotSafe(slot);
+    if (!view || reinterpret_cast<ClassRegEntry*>(view->GetObjectClassTable())->id != 0x7ec)
+        return 0;
+    return static_cast<uchar>(static_cast<CBulanek*>(view)->CBulanek_OnTakeDamage(-1, -1, 0));
+}
 // !FUNC 0x0041e3e0 END
 
 // !FUNC 0x0041e430 BEGIN
@@ -487,12 +578,18 @@ uint CLevelScript::CLevelScriptOpExt_InsertOpponent(CLevelScriptCtx* param_1) { 
 
 // !FUNC 0x00420610 BEGIN
 /* 420610-420622 00012 */
-uint CLevelScript::CLevelScriptOpExt_InsertBulanci(int param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpInsertPlayers(CDSScript* script) {
+    static_cast<CLevelScript*>(script)->gaming->InsertPlayers();
+    return 0;
+}
 // !FUNC 0x00420610 END
 
 // !FUNC 0x00420630 BEGIN
 /* 420630-420642 00012 */
-uint CLevelScript::CLevelScriptOpExt_InsertVampires(int param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpInsertVampires(CDSScript* script) {
+    static_cast<CLevelScript*>(script)->gaming->InsertVampires();
+    return 0;
+}
 // !FUNC 0x00420630 END
 
 
