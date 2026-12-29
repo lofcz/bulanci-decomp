@@ -13,7 +13,7 @@ public:
 	/* 41AB20 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0041ab20 END
 	// !DECL 0x0041b250 BEGIN
-	/* 41B250 */ bool DamageAtPoint(const CDSRect& area, CGameView* entities[], int count, bool outer, int direction);
+	/* 41B250 */ bool DamageAtPoint(const CDSRect& area, CGameView* entities[], int count, bool closeRange, int direction);
 	// !DECL 0x0041b250 END
 	// !DECL 0x0041be00 BEGIN
 	/* 41BE00 */ static CExplosion* CreateObject();
@@ -22,10 +22,10 @@ public:
 	/* 41CE30 */ CExplosion(const RECT* source, uchar owner);
 	// !DECL 0x0041ce30 END
 	// !DECL 0x0041e140 BEGIN
-	/* 41E140 */ void CExplosion_ApplyAreaDamage();
+	/* 41E140 */ void ApplyAreaDamage();
 	// !DECL 0x0041e140 END
 	// !DECL 0x0041efe0 BEGIN
-	/* 41EFE0 */ uchar CExplosion_OnEvent(uint param_1, short param_2);
+	/* 41EFE0 */ virtual void OnFrameTime(CDSImage::Raster* image, uint time);
 	// !DECL 0x0041efe0 END
 };
 
