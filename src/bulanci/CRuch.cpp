@@ -68,6 +68,19 @@ void CRuch::Render() {
 }
 // !FUNC 0x00423e60 END
 
+// !FUNC 0x00423ea0 BEGIN
+void CRuch::SetEnabled(bool enabled) {
+    if (enabled) {
+        if (Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended)
+            Scheduler_ResumeSlot(0, -1);
+    } else {
+        Hide();
+        if (!(Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
+            Scheduler_SuspendSlot(0);
+    }
+}
+// !FUNC 0x00423ea0 END
+
 // !FUNC 0x00424430 BEGIN
 /* 424430-424497 00067 */
 CRuch* CRuch::CreateObject() {

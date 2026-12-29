@@ -33,6 +33,9 @@ public:
 	// !DECL 0x00423e60 BEGIN
 	/* 423E60 */ virtual void Render();
 	// !DECL 0x00423e60 END
+	// !DECL 0x00423ea0 BEGIN
+	void SetEnabled(bool enabled);
+	// !DECL 0x00423ea0 END
 	// !DECL 0x00424430 BEGIN
 	/* 424430 */ static CRuch* CreateObject();
 	// !DECL 0x00424430 END
