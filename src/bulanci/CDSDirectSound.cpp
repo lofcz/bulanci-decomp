@@ -78,7 +78,7 @@ ClassRegEntry* CDSDirectSound::GetObjectClassTable() {
 void CDSDirectSound::OnTimer(uint) {
     int refillRequests = 0;
     for (int i = activePlayers.size; i; ) {
-        CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(activePlayers.entries[--i]);
+        CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(activePlayers[--i]);
         if (player->CDSAudioPlayer_OnPlaybackTick())
             ++refillRequests;
     }
@@ -97,7 +97,7 @@ void CDSDirectSound::Run() {
 
         CDSLockGuard guard(&audioPlayerLock);
         for (int i = activeAudioPlayers.size; i; ) {
-            CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(activeAudioPlayers.entries[--i]);
+            CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(activeAudioPlayers[--i]);
             if (player->refillPending)
                 player->FillDirectSoundBuffer();
         }

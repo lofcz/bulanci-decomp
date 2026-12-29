@@ -99,17 +99,15 @@ void CDSAudioPlayer::SetPan(long pan) {
 void CDSAudioPlayer::ApplyPanTable(const int* levels, int count) {
     memcpy(channelAttenuation, levels, count * sizeof(*levels));
     channelAttenuationInitialized = true;
-    int i = activePlayers.size;
-    while (i)
-        static_cast<CDSAudioPlayer*>(activePlayers.entries[--i])->ApplyEffectiveVolume(false);
+    for (int i = activePlayers.size; i; )
+        static_cast<CDSAudioPlayer*>(activePlayers[--i])->ApplyEffectiveVolume(false);
 }
 // !FUNC 0x0043a5e0 END
 
 // !FUNC 0x0043a590 BEGIN
 void CDSAudioPlayer::StopAll() {
-    int i = activePlayers.size;
-    while (i)
-        static_cast<CDSAudioPlayer*>(activePlayers.entries[--i])->CDSAudioPlayer_Stop(true);
+    for (int i = activePlayers.size; i; )
+        static_cast<CDSAudioPlayer*>(activePlayers[--i])->CDSAudioPlayer_Stop(true);
     while (activePlayers.size)
         dsApp->PumpTick();
 }
