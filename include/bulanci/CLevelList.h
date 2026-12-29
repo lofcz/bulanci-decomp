@@ -1,15 +1,15 @@
 #ifndef _C_LEVEL_LIST
 #define _C_LEVEL_LIST
 
-#include <globals.h>
+#include "CListBox.h"
 
-class CLevelList {
+class CLevelList : public CListBox::CListBox {
 public:
 	// !DECL 0x0040b0c0 BEGIN
-	/* 40B0C0 */ uchar CLevelList_ctor(uchar param_1);
+	/* 40B0C0 */ CLevelList();
 	// !DECL 0x0040b0c0 END
 	// !DECL 0x0040b120 BEGIN
-	/* 40B120 */ uchar* CLevelList_GetTypeDescriptor();
+	/* 40B120 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040b120 END
 	// !DECL 0x0040d490 BEGIN
 	/* 40D490 */ uchar CLevelList_RenderItem(int* param_1, CListBoxItem* param_2);
