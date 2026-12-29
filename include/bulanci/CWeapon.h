@@ -6,6 +6,11 @@
 #include "GameEvent.h"
 
 class CWeapon : public CDSObject, public ODSImage {
+    static const POINT pistolMuzzleOffsets[GameDirection::Count];
+    static const POINT shotgunMuzzleOffsets[GameDirection::Count];
+    static const POINT rocketMuzzleOffsets[GameDirection::Count];
+    static const POINT machineGunMuzzleOffsets[GameDirection::Count];
+
     friend class CBulanek;
     CDSVideoPlayer player;
     CDSImage::RasterRef currentImage;

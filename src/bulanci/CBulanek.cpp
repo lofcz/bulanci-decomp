@@ -17,9 +17,9 @@ enum {
     VampireSpawnSample = 38, VampireHitSample = 39, VampireDelayedSample = 40
 };
 
-uint hitQuipSamples[GameSlot::PlayerCount] = { 2, 5, 8, 11 };
-uint spawnQuipSamples[GameSlot::PlayerCount] = { 1, 4, 7, 10 };
-uint delayedQuipSamples[GameSlot::PlayerCount] = { 3, 6, 9, 12 };
+static uint hitQuipSamples[GameSlot::PlayerCount] = { 2, 5, 8, 11 };
+static uint spawnQuipSamples[GameSlot::PlayerCount] = { 1, 4, 7, 10 };
+static uint delayedQuipSamples[GameSlot::PlayerCount] = { 3, 6, 9, 12 };
 
 static inline void TranslateRect(RECT* rect, int x, int y) {
     rect->left += x;

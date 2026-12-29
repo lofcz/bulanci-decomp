@@ -30,12 +30,12 @@
 {"source":"src/bulanci/CBitmap.cpp","symbol":"__real@4047a00000000000","size":8}
 {"source":"src/bulanci/CBitmap.cpp","symbol":"__real@4059000000000000","size":8}
 {"source":"src/bulanci/CBitmap.cpp","symbol":"_startingWeapons","size":16}
-{"source":"src/bulanci/CWeapon.cpp","symbol":"_pistolMuzzleOffsets","size":32}
-{"source":"src/bulanci/CWeapon.cpp","symbol":"_shotgunMuzzleOffsets","size":32}
+{"source":"src/bulanci/CWeapon.cpp","symbol":"?pistolMuzzleOffsets@CWeapon@@0QBUtagPOINT@@B","size":32}
+{"source":"src/bulanci/CWeapon.cpp","symbol":"?shotgunMuzzleOffsets@CWeapon@@0QBUtagPOINT@@B","size":32}
 {"source":"src/bulanci/CGaming.cpp","symbol":"_bulletFrameKeys","size":64}
 {"source":"src/bulanci/CLevelScript.cpp","symbol":"__real@4069000000000000","size":8}
-{"source":"src/bulanci/CWeapon.cpp","symbol":"_rocketMuzzleOffsets","size":32,"caller":"0x004212b0","offsets":[0,4]}
-{"source":"src/bulanci/CWeapon.cpp","symbol":"_machineGunMuzzleOffsets","size":32,"caller":"0x004212b0","offsets":[0,4]}
+{"source":"src/bulanci/CWeapon.cpp","symbol":"?rocketMuzzleOffsets@CWeapon@@0QBUtagPOINT@@B","size":32,"caller":"0x004212b0","offsets":[0,4]}
+{"source":"src/bulanci/CWeapon.cpp","symbol":"?machineGunMuzzleOffsets@CWeapon@@0QBUtagPOINT@@B","size":32,"caller":"0x004212b0","offsets":[0,4]}
 {"source":"src/bulanci/CHelpDlg.cpp","symbol":"_lastPageImages","size":12}
 {"source":"src/bulanci/CHelpDlg.cpp","symbol":"_nextPageImages","size":12}
 {"source":"src/bulanci/CHelpDlg.cpp","symbol":"_previousPageImages","size":12}

@@ -44,7 +44,7 @@ class EngineDataTest(unittest.TestCase):
             verify_all(self.entries, self.objects, records=[dict(rows[0], offsets=[0])])
         entries = self.entries.copy()
         owner = entries[0x4212b0]
-        entries[0x4212b0] = dict(owner, bindings=dict(owner["bindings"], _rocketMuzzleOffsets=0x4829d0))
+        entries[0x4212b0] = dict(owner, bindings=owner["bindings"] | {rows[0]["symbol"]: 0x4829d0})
         with self.assertRaisesRegex(ValueError, "unverified external caller"):
             verify_all(entries, self.objects, records=rows)
 

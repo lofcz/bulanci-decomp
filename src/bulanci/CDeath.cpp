@@ -8,16 +8,16 @@
 #include "CGaming.h"
 #include "CDSClassRegistry.h"
 
-uint directionalDeathTracks[GameDirection::Count * GameDirection::Count] = {
+static uint directionalDeathTracks[GameDirection::Count * GameDirection::Count] = {
     GameResource::DeathLeftLeft, GameResource::DeathLeftRight, 0, 0,
     GameResource::DeathRightLeft, GameResource::DeathRightRight, 0, 0,
     0, 0, GameResource::DeathUpUp, GameResource::DeathUpDown,
     0, 0, GameResource::DeathDownUp, GameResource::DeathDownDown
 };
-uint blastDeathTracks[GameDirection::Count] = {
+static uint blastDeathTracks[GameDirection::Count] = {
     GameResource::BlastLeft, GameResource::BlastRight, GameResource::BlastUp, GameResource::BlastDown
 };
-uint vampireDeathTracks[GameDirection::Count] = {
+static uint vampireDeathTracks[GameDirection::Count] = {
     GameResource::VampireBlastLeft, GameResource::VampireBlastRight, GameResource::VampireBlastUp, GameResource::VampireBlastDown
 };
 

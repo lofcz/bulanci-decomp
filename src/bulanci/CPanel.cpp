@@ -21,7 +21,7 @@ enum {
     NameWidth = 88, FrameLeft = 5, FrameTop = 40, PortraitInset = 1, PanelGap = 3
 };
 
-int playerPanelLeft[GameSlot::PlayerCount] = { 12, 149, 556, 693 };
+static int playerPanelLeft[GameSlot::PlayerCount] = { 12, 149, 556, 693 };
 
 ClassRegEntry panelClass(CPanel::ClassId, &viewClass, CPanel::CreateObject);
 

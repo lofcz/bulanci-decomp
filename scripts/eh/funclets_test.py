@@ -133,7 +133,7 @@ class FuncletTest(unittest.TestCase):
         row = self.virtual[0x418EF0]
         ctor = coff.symbol(row["symbol"])
         start, = struct.unpack_from("<I", obj, 20 + 40 * (ctor.section - 1) + 20)
-        data = coff.symbol("_machineGunMuzzleOffsets")
+        data = coff.symbol("?machineGunMuzzleOffsets@CWeapon@@0QBUtagPOINT@@B")
         flags = 20 + 40 * (data.section - 1) + 36
         mutations = {"interface": obj.replace(INTERFACE.encode(), INTERFACE.replace("G@Z", "H@Z").encode())}
         for label, offset, mask in (("constructor", start, 1), ("writable", flags + 3, 0x80)):
@@ -156,7 +156,7 @@ class FuncletTest(unittest.TestCase):
         xdata = coff.symbol("__ehfuncinfo$" + FRAME).section
         mutations = {name: obj.replace(name.encode(), name.replace("G@Z", "H@Z").encode())
                      for name in (FRAME, INTERFACE)}
-        interior, base = [r for r in primary.relocations if r.symbol.name == "_machineGunMuzzleOffsets"]
+        interior, base = [r for r in primary.relocations if r.symbol.name == "?machineGunMuzzleOffsets@CWeapon@@0QBUtagPOINT@@B"]
         # Preserve consistent section metadata while hiding the final call.
         decl, = [s for s in primary.symbols if s.name == primary.name and s.aux]
         count = primary.relocations.index(last)
