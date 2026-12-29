@@ -9,13 +9,45 @@ uchar CListViewer::CListViewer_GetContentAreaSize(int* param_1) { STUB_BODY(); r
 
 // !FUNC 0x00404290 BEGIN
 /* 404290-404318 00088 */
-uchar CListViewer::CListViewer_IndexToItemRect(int param_1, int* param_2) { STUB_BODY(); return 0; }
+void CListViewer::CListViewer_IndexToItemRect(int index, RECT* rect) {
+    if (layoutFlags & 1) {
+        int rows = height / itemHeight;
+        rect->left = index / rows;
+        rect->top = index - rect->left * rows;
+    } else {
+        int columns = width / itemWidth;
+        rect->top = index / columns;
+        rect->left = index - rect->top * columns;
+    }
+    rect->left *= itemWidth;
+    rect->top *= itemHeight;
+    int bottom = rect->top + itemHeight;
+    int right = rect->left + itemWidth;
+    rect->right = right;
+    rect->bottom = bottom;
+}
 // !FUNC 0x00404290 END
 
 
 // !FUNC 0x00405b30 BEGIN
 /* 405B30-405BB5 00085 */
-void* CListViewer::CListViewer_HitTestItem(int param_1, int param_2) { STUB_BODY(); return 0; }
+void* CListViewer::CListViewer_HitTestItem(int x, int y) {
+    int index;
+    if (layoutFlags & 1) {
+        int row = y / itemHeight;
+        int rows = height / itemHeight;
+        if (row == rows)
+            return 0;
+        index = (x / itemWidth) * rows + row;
+    } else {
+        int column = x / itemWidth;
+        int columns = width / itemWidth;
+        if (column == columns)
+            return 0;
+        index = (y / itemHeight) * columns + column;
+    }
+    return index >= 0 && index < count ? items[index] : 0;
+}
 // !FUNC 0x00405b30 END
 
 // !FUNC 0x00405dd0 BEGIN

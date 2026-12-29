@@ -4,15 +4,27 @@
 #include <globals.h>
 
 class CListViewer {
+    uchar view[0x88];
+    int width;
+    int height;
+    uchar unknown90[0xc];
+    uint layoutFlags;
+    int itemWidth;
+    int itemHeight;
+    int unknownA8;
+    void** items;
+    int capacity;
+    int count;
+
 public:
 	// !DECL 0x004041e0 BEGIN
 	/* 4041E0 */ uchar CListViewer_GetContentAreaSize(int* param_1);
 	// !DECL 0x004041e0 END
 	// !DECL 0x00404290 BEGIN
-	/* 404290 */ uchar CListViewer_IndexToItemRect(int param_1, int* param_2);
+	/* 404290 */ void CListViewer_IndexToItemRect(int index, RECT* rect);
 	// !DECL 0x00404290 END
 	// !DECL 0x00405b30 BEGIN
-	/* 405B30 */ void* CListViewer_HitTestItem(int param_1, int param_2);
+	/* 405B30 */ void* CListViewer_HitTestItem(int x, int y);
 	// !DECL 0x00405b30 END
 	// !DECL 0x00405dd0 BEGIN
 	/* 405DD0 */ uchar CListViewer_OnMouseClick(int* param_1);
