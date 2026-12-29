@@ -1,0 +1,182 @@
+"""VC8 metadata integration tests. Run python scripts/verify_rtti_test.py."""
+
+import struct
+import unittest
+
+import check_matches
+import match_leaf as leaf
+from eh.coff import parse
+from eh.pe_rtti import build_index
+from eh.rtti import verify_hierarchy, verify_rtti
+from eh.vtables import extract
+from verify_rtti import verify_all
+
+
+class MetadataTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.raw = leaf.compile_unit(leaf.ROOT / "src/bulanci/CDSGZipStreamData.cpp")
+        cls.obj = parse(cls.raw)
+        cls.tables = extract(cls.obj)
+        (cls.table,) = [
+            t for t in cls.tables if t.name == "??_7CDSGZipStreamData@@6BIDSReferenced@@@"
+        ]
+        index = build_index()
+        cls.pe = {
+            t["offset"]: t
+            for t in index["vtables"].values()
+            if t["name"] == ".?AVCDSGZipStreamData@@"
+        }
+        (cls.hierarchy,) = [
+            b["hierarchy"]
+            for b in index["bases"].values()
+            if index["types"][b["type"]]["name"] == ".?AVIDSReferenced@@" and not b["mdisp"]
+        ]
+        cls.root = "??_R3IDSReferenced@@8"
+
+    def change(self, offset, value, fmt="I"):
+        copy = bytearray(self.raw)
+        struct.pack_into("<" + fmt, copy, offset, value)
+        self.assertNotEqual(copy, self.raw)
+        return bytes(copy)
+
+    def test_batch_deduplicates_shared_graphs_and_excludes_prior_credit(self):
+        source = "src/bulanci/CDSGZipStreamData.cpp"
+        rows = {
+            k: r
+            for k, r in check_matches.submissions().items()
+            if r["source"] == source and r["symbol"].startswith("?GetObjectClassTable@")
+        }
+        self.assertTrue(rows)
+        objects = {source: self.raw}
+        result = verify_all(rows, objects)
+        self.assertEqual(result["hierarchies"][self.root]["status"], "exact")
+        self.assertEqual(result["tables"][self.table.name]["va"], self.pe[4]["va"])
+        sections = result["sections"]
+        self.assertEqual(len(sections), len({s["va"] for s in sections}))
+        self.assertEqual(result["data_bytes"], sum(s["size"] for s in sections))
+        self.assertEqual(verify_all(rows, objects, reserved=sections)["data_bytes"], 0)
+        with self.assertRaises(ValueError):
+            verify_all(rows, {})
+        va = next(iter(rows))
+        with self.assertRaises(ValueError):
+            verify_all(rows, objects, {rows[va]["symbol"]: va + 1})
+
+    def test_secondary_table(self):
+        table = self.table
+        graph = verify_rtti(self.obj, table.locator, self.pe[4]["locator"])
+        self.assertEqual(graph[0]["symbol"], table.locator)
+        self.assertEqual(len(graph), 19)
+        typo = table.locator.replace("IDSReferenced", "IDSReferencEd")
+        with self.assertRaises(ValueError):
+            verify_rtti(
+                self.raw.replace(table.locator.encode(), typo.encode()), typo, self.pe[4]["locator"]
+            )
+        self.assertEqual(
+            {t.object_offset for t in self.tables if t.name.startswith("??_7CDSGZipStreamData@@")},
+            set(self.pe),
+        )
+        self.assertEqual((table.object_offset, table.offset, table.size), (4, 4, 20))
+        self.assertEqual([s.offset for s in table.slots], [0, 4, 8, 12])
+        self.assertEqual(table.slots[0].target, "?GetInterfaceTypeInfo@IDSReferenced@@UAEPAEXZ")
+        with self.assertRaises(ValueError):
+            verify_rtti(self.obj, table.locator, self.pe[0]["locator"])
+
+    def test_conflicting_parent_reference_blocks_child(self):
+        source = "src/bulanci/CDSGZipStreamData.cpp"
+        ((va, row),) = [
+            (k, r)
+            for k, r in check_matches.submissions().items()
+            if r["source"] == source and r["symbol"].startswith("?GetObjectClassTable@")
+        ]
+        owner = self.obj.symbol(row["symbol"])
+        (ref,) = self.obj.sections[owner.section].relocations
+        (reloc,) = struct.unpack_from("<I", self.raw, 20 + 40 * (owner.section - 1) + 24)
+        # Keep the relocated owner bytes identical but bind a hierarchy to its registry entry.
+        bad = self.change(reloc + 4, self.obj.symbol(self.root).index)
+        altered = {**row, "bindings": {self.root: row["bindings"][ref.symbol.name]}}
+        result = verify_all({va: altered}, {source: bad})
+        self.assertEqual(result["hierarchies"][self.root]["status"], "blocked")
+        self.assertNotIn(self.root, {s["symbol"] for s in result["sections"]})
+
+    def test_bad_table_relocations(self):
+        table = self.table
+        data, rel = struct.unpack_from("<II", self.raw, 20 + 40 * (table.section - 1) + 20)
+        other = next(t for t in self.tables if t.object_offset == 0)
+        for case, broken in [
+            ("foreign locator", self.change(rel + 4, self.obj.symbol(other.locator).index)),
+            ("duplicate slot", self.change(rel + 10, 0)),
+            ("slot addend", self.change(data + 4, 1)),
+            ("REL32", self.change(rel + 18, 20, "H")),
+        ]:
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                extract(parse(broken))
+
+    def test_common_symbol_cannot_supply_a_function(self):
+        (symbols,) = struct.unpack_from("<I", self.raw, 8)
+        external = next(s for s in self.table.slots if not self.obj.symbols[s.symbol_index].section)
+        broken = self.change(symbols + 18 * external.symbol_index + 8, 1)
+        with self.assertRaises(ValueError):
+            extract(parse(broken))
+
+    def test_shared_interface_hierarchy(self):
+        rows = verify_hierarchy(self.obj, self.root, self.hierarchy)
+        self.assertEqual(len(rows), 8)
+        self.assertEqual(rows[0]["symbol"], self.root)
+        self.assertEqual(
+            {r["symbol"] for r in rows if r["kind"] == "TypeDescriptor"},
+            {"??_R0?AVIDSInterface@@@8", "??_R0?AVIDSReferenced@@@8"},
+        )
+        for row in rows:
+            with self.subTest(symbol=row["symbol"]):
+                (data,) = struct.unpack_from("<I", self.raw, 20 + 40 * (row["section"] - 1) + 20)
+                end = data + row["size"] - 1
+                broken = self.change(end, self.raw[end] ^ 1, "B")
+                with self.assertRaises(ValueError):
+                    verify_hierarchy(broken, self.root, self.hierarchy)
+                with self.assertRaises(ValueError):
+                    verify_hierarchy(
+                        self.obj, self.root, self.hierarchy, {row["symbol"]: row["va"] + 4}
+                    )
+
+
+class WholeTableTest(unittest.TestCase):
+    def test_inherited_secondary_locator(self):
+        obj = parse(leaf.compile_unit(leaf.ROOT / "src/bulanci/CMina.cpp"))
+        (table,) = [t for t in extract(obj) if t.name == "??_7CMina@@6BCAnim@@@"]
+        (anchor,) = [
+            r
+            for r in build_index()["vtables"].values()
+            if r["name"] == ".?AVCMina@@" and r["offset"] == table.object_offset
+        ]
+        graph = verify_rtti(obj, table.locator, anchor["locator"])
+        self.assertEqual(graph[0]["symbol"], table.locator)
+
+    def test_chain_streamable_requires_every_owner(self):
+        src = "src/bulanci/CDSChain.cpp"
+        name = "??_7CDSChain@@6BIDSStreamable@@@"
+        unit = {va: r for va, r in check_matches.submissions().items() if r["source"] == src}
+        objects = {}
+        errors = check_matches.verify(unit, objects=objects)
+        (table,) = [t for t in extract(parse(objects[src])) if t.name == name]
+        targets = {s.target for s in table.slots}
+        rows = {va: r for va, r in unit.items() if r["symbol"] in targets}
+        self.assertEqual(len(rows), 6)
+        self.assertFalse(rows.keys() & errors.keys(), errors)
+        exact = verify_all(rows, objects)
+        proof = exact["tables"][name]
+        self.assertEqual(proof["status"], "exact", proof)
+        (section,) = [n for n in exact["sections"] if n["symbol"] == name]
+        self.assertEqual((section["va"], section["size"]), (proof["va"] - 4, 28))
+
+        removed = rows.pop(next(iter(rows)))
+        partial = verify_all(rows, objects)
+        proof = partial["tables"][name]
+        self.assertEqual(proof["status"], "locator_only")
+        self.assertEqual(proof["slots"]["unknown"], [removed["symbol"]])
+        self.assertNotIn(section, partial["sections"])
+        self.assertEqual(exact["data_bytes"] - partial["data_bytes"], section["size"])
+
+
+if __name__ == "__main__":
+    unittest.main()

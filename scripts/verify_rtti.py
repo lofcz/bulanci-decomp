@@ -1,0 +1,238 @@
+"""Audit complete VC8 RTTI graphs and vftables from verified full units."""
+
+import argparse
+import json
+import struct
+from collections import Counter
+
+from eh.coff import parse
+from eh.owners import verify_owners
+from eh.pe_rtti import build_index
+from eh.rtti import verify_hierarchy, verify_rtti
+from eh.throw_map import read, regions, word
+from eh.vtables import extract
+from verify_eh import need
+
+
+def _anchors(index):
+    """Match the decorated hierarchy and vfptr displacement, never slot contents."""
+    hierarchies = {}
+    for va, record in index["hierarchies"].items():
+        root = index["bases"][record["bases"][0]]
+        name = index["types"][root["type"]]["name"]
+        symbol = "??_R3" + name[4:] + "8"
+        need(symbol not in hierarchies, "ambiguous hierarchy " + symbol)
+        hierarchies[symbol] = va
+    tables = {}
+    for record in index["vtables"].values():
+        key = record["hierarchy"], record["offset"]
+        need(key not in tables, "ambiguous PE locator")
+        tables[key] = record
+    return hierarchies, tables
+
+
+def _slots(coff, table, anchor, trusted):
+    """The PE supplies comparisons only. Never infer a slot binding from a pointer."""
+    base = anchor["va"] - table.offset
+    original = read(base, table.size)
+    text, code = regions()[b".text"]
+
+    def executable(address):
+        return text <= address < text + len(code)
+
+    fixed = bytearray(coff.sections[table.section].data)
+    struct.pack_into("<I", fixed, 0, anchor["locator"])
+    unknown = []
+    conflicts = []
+    for slot in table.slots:
+        site = table.offset + slot.offset
+        actual = word(original, site)
+        if slot.target not in trusted:
+            unknown.append(slot.target)
+            continue
+        expected = trusted[slot.target]
+        if expected != actual or not executable(expected):
+            conflicts.append(
+                {
+                    "offset": slot.offset,
+                    "symbol": slot.target,
+                    "expected": expected,
+                    "actual": actual,
+                }
+            )
+        struct.pack_into("<I", fixed, site, expected)
+    # A pointer run can disqualify an extent, never authorize one.
+    extent = all(executable(word(original, i)) for i in range(table.offset, table.size, 4))
+    extent = extent and not executable(word(read(base + table.size, 4)))
+    return {
+        "complete": extent and not unknown and not conflicts and fixed == original,
+        "unknown": unknown,
+        "conflicts": conflicts,
+        "extent": extent,
+    }
+
+
+def _unique(nodes, reserved):
+    """Collapse identical metadata shared across TUs. Reject conflicting identities."""
+    by_name = {}
+    for node in nodes:
+        key = node["symbol"]
+        entry = {k: node[k] for k in ("symbol", "kind", "va", "size")}
+        need(node["verified"] and by_name.setdefault(key, entry) == entry, "inconsistent " + key)
+    ordered = sorted(by_name.values(), key=lambda x: x["va"])
+    prior = 0
+    sections = []
+    for entry in ordered:
+        va = entry["va"]
+        end = va + entry["size"]
+        need(va >= prior and end > va, "overlapping RTTI records")
+        prior = end
+        if not any(r["va"] < end and va < r["va"] + r["size"] for r in reserved):
+            sections.append(entry)
+    return sections
+
+
+def verify_all(rows, objects, trusted=None, *, reserved=()):
+    """Use checker-passed rows keyed by int VA and full object bytes by source.
+
+    Optional trusted names are independently approved external functions.
+    Pass earlier coverage (e.g. EH sections) in reserved to prevent double credit.
+    Only entire exact hierarchy or locator graphs and their exact tables contribute.
+    """
+    sources = sorted({r["source"] for r in rows.values()})
+    if callable(objects):
+        objects = {src: objects(src) for src in sources}
+    bindings, constraints = verify_owners(rows, objects, trusted)
+    index = build_index()
+    chds, anchors = _anchors(index)
+    results = {}
+    graphs = {}
+    signatures = {}
+    sections = []
+    mapped = set()
+    for source in sources:
+        coff = parse(objects[source])
+        for sym in coff.symbols.values():
+            if sym.section <= 0 or not sym.name.startswith(("??_R", "??_7")):
+                continue
+            sec = coff.sections[sym.section]
+            signature = (
+                sec.name,
+                sec.selection,
+                sym.value,
+                sec.data,
+                tuple(sorted((r.offset, r.type, r.symbol.name) for r in sec.relocations)),
+            )
+            need(
+                signatures.setdefault(sym.name, signature) == signature,
+                "inconsistent metadata definitions " + sym.name,
+            )
+            if not sym.name.startswith("??_R3"):
+                continue
+            proof = graphs.setdefault(sym.name, {"status": "blocked", "sources": []})
+            proof["sources"].append(source)
+            if sym.name not in chds:
+                proof["reason"] = "no PE hierarchy"
+                continue
+            try:
+                nodes = verify_hierarchy(coff, sym.name, chds[sym.name], constraints)
+            except ValueError as exc:
+                need(proof["status"] != "exact", "inconsistent hierarchy " + sym.name)
+                proof["reason"] = str(exc)
+            else:
+                need("reason" not in proof, "inconsistent hierarchy " + sym.name)
+                proof.update(status="exact", va=chds[sym.name])
+                sections.extend(nodes)
+        for table in extract(coff):
+            name = table.name
+            if name in results:
+                results[name]["sources"].append(source)
+            else:
+                results[name] = {"status": "blocked", "sources": [source]}
+            proof = results[name]
+            root = "??_R3" + name[4:].rsplit("6B", 1)[0] + "8"
+            anchor = anchors.get((chds.get(root), table.object_offset))
+            if anchor is None:
+                proof["reason"] = "no PE locator"
+                continue
+            va = anchor["va"]
+            if constraints.get(name, va) != va:
+                proof["reason"] = "parent vftable binding disagrees with PE locator"
+                continue
+            mapped.add(va)
+            detail = _slots(coff, table, anchor, bindings)
+            need(proof.setdefault("slots", detail) == detail, "inconsistent slots " + name)
+            proof["va"] = va
+            try:
+                nodes = verify_rtti(coff, table.locator, anchor["locator"], constraints)
+            except ValueError as exc:
+                need("locator" not in proof, "inconsistent locator " + name)
+                proof["reason"] = str(exc)
+                continue
+            need("reason" not in proof, "inconsistent locator " + name)
+            proof["locator"] = anchor["locator"]
+            sections.extend(nodes)
+            if detail["complete"]:
+                proof["status"] = "exact"
+                sections.append(
+                    {
+                        "verified": True,
+                        "va": va - table.offset,
+                        "size": table.size,
+                        "symbol": name,
+                        "kind": "vftable",
+                    }
+                )
+            else:
+                proof["status"] = "locator_only"
+    unique = _unique(sections, tuple(reserved))
+    summary = {
+        "units": len(sources),
+        "owners": len(bindings),
+        "tables": len(results),
+        "mapped": len(mapped),
+        "statuses": Counter(r["status"] for r in results.values()),
+        "hierarchies": Counter(r["status"] for r in graphs.values()),
+        "conflicts": sum(len(r.get("slots", {}).get("conflicts", [])) for r in results.values()),
+    }
+    missing = {va: r["name"] for va, r in index["vtables"].items() if va not in mapped}
+    return {
+        "summary": summary,
+        "tables": results,
+        "hierarchies": graphs,
+        "unmapped": missing,
+        "sections": unique,
+        "data_bytes": sum(r["size"] for r in unique),
+    }
+
+
+def main():
+    import check_matches
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live", action="store_true", help="include local ledgers")
+    parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--json", action="store_true", help="print graph and slot diagnostics")
+    args = parser.parse_args()
+    rows = check_matches.submissions(args.live)
+    objects = {}
+    errors = check_matches.verify(rows, args.jobs, objects=objects)
+    passed = {va: r for va, r in rows.items() if va not in errors}
+    result = verify_all(passed, objects)
+    if args.json:
+        print(json.dumps(result))
+    else:
+        s = result["summary"]
+        print(
+            f"{len(passed)}/{len(rows)} parents passed, {s['mapped']}/{s['tables']} tables located, "
+            f"{s['statuses']['exact']} exact, {s['conflicts']} slot conflicts"
+        )
+        print(
+            f"{s['hierarchies']['exact']} exact hierarchies, {len(result['sections'])} unique sections, "
+            f"{result['data_bytes']} data bytes"
+        )
+    return int(bool(errors))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
