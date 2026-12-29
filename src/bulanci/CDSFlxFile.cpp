@@ -2,92 +2,12 @@
 
 // !FUNC 0x00432740 BEGIN
 /* 432740-432778 00038 */
-// The three packet loops use x86 string instructions. ESI walks the
-// compressed chunk, EDX points one byte past it, and EDI walks the plane.
-void CDSFlxFile::DecodeRleColor(size_t bytes, const uchar* source, uchar* destination) {
-    __asm {
-        mov esi, source
-        mov edi, destination
-        mov edx, esi
-        add edx, bytes
-        xor ecx, ecx
-    packet:
-        mov cl, [esi]
-        inc esi
-        cmp cl, 0
-        jl literal
-        jg repeatColor
-        // Zero introduces a 16-bit run length minus one.
-        mov cx, [esi]
-        add esi, 2
-    repeatColor:
-        inc ecx
-        lodsb
-        rep stosb
-        cmp esi, edx
-        jne packet
-        jmp done
-    literal:
-        neg cl
-        rep movsb
-        cmp esi, edx
-        jne packet
-    done:
-    }
-}
+uchar CDSFlxFile::DecodeRleColor(int param_1, ushort* param_2, uchar* param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x00432740 END
 
 // !FUNC 0x00432780 BEGIN
 /* 432780-4327D5 00055 */
-void CDSFlxFile::DecodeDeltaColor(size_t bytes, const uchar* source, uchar* destination) {
-    __asm {
-        mov esi, source
-        mov edi, destination
-        mov edx, esi
-        add edx, bytes
-        xor ecx, ecx
-    packet:
-        // A skip of 255 escapes to a word. Zero-length packets chain skips.
-        xor eax, eax
-        lodsb
-        cmp al, 0ffh
-        jne skipUnchanged
-        lodsw
-    skipUnchanged:
-        add edi, eax
-        mov cl, [esi]
-        inc esi
-        cmp cl, 0
-        jg repeatColor
-        je packet
-        cmp cl, 80h
-        jne shortLiteral
-        // -128 selects a signed word count. The original JG at 4327B8
-        // falls through to the same run case when the word is zero.
-        mov cx, [esi]
-        add esi, 2
-        cmp cx, 0
-        jl longLiteral
-        jg repeatColor
-    repeatColor:
-        inc ecx
-        lodsb
-        rep stosb
-        cmp esi, edx
-        jne packet
-        jmp done
-    longLiteral:
-        neg cx
-        jmp copyLiteral
-    shortLiteral:
-        neg cl
-    copyLiteral:
-        rep movsb
-        cmp esi, edx
-        jne packet
-    done:
-    }
-}
+uchar CDSFlxFile::DecodeDeltaColor(int param_1, ushort* param_2, uchar* param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x00432780 END
 
 // !FUNC 0x004327e0 BEGIN
@@ -97,34 +17,7 @@ uchar CDSFlxFile::DecodeCopyColor(size_t param_1, void* param_2, void* param_3) 
 
 // !FUNC 0x00432800 BEGIN
 /* 432800-432839 00039 */
-void CDSFlxFile::DecodePaletteRgb(size_t bytes, const uchar* source, uchar* destination) {
-    __asm {
-        mov esi, source
-        mov edi, destination
-        mov edx, esi
-        add edx, bytes
-    packet:
-        xor eax, eax
-        lodsb
-        shl eax, 2
-        add edi, eax
-        xor eax, eax
-        lodsb
-        inc eax
-    color:
-        // Update each RGB triple while preserving the fourth byte.
-        mov cx, [esi]
-        mov [edi], cx
-        mov cl, [esi + 2]
-        mov [edi + 2], cl
-        add esi, 3
-        add edi, 4
-        dec eax
-        jne color
-        cmp esi, edx
-        jne packet
-    }
-}
+uchar CDSFlxFile::DecodePaletteRgb(int param_1, uchar* param_2, ushort* param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x00432800 END
 
 // !FUNC 0x00432840 BEGIN
