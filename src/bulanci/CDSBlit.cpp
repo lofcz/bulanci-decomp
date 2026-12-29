@@ -1,6 +1,8 @@
 #include "CDSBlit.h"
 #include "CDSRasterBlit.h"
 
+using CDSRasterBlit::alphaBlendTable;
+
 #if defined(_MSC_VER) && defined(_M_IX86)
 
 #define ADD_X_16(left)                  \
@@ -262,12 +264,11 @@ inline uchar BlendComponent(const short* table, int background, int foreground, 
 template<int Bytes>
 inline void Paint(uchar* pixel, uint color, int alpha) {
     if (alpha != CDSRasterBlit::FullOpacity) {
-        const short* table = static_cast<const short*>(alphaBlendTable);
         const uint background = Bytes == 2 ? Read565(pixel) :
             (pixel[0] | (pixel[1] << 8) | (pixel[2] << 16));
         uint result = 0;
         for (int shift = 0; shift < 24; shift += 8) {
-            const uint component = BlendComponent(table, (background >> shift) & 255,
+            const uint component = BlendComponent(alphaBlendTable, (background >> shift) & 255,
                 (color >> shift) & 255, (alpha >> shift) & 255);
             result |= component << shift;
         }

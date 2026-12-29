@@ -1,4 +1,5 @@
 #include "CDSVideoPlayer.h"
+#include "CDSApp.h"
 #include "IDSVideoSource.h"
 #include "ODSImage.h"
 #include "CDSException.h"
@@ -54,7 +55,7 @@ void CDSVideoPlayer::SetFrameDelayMs(int delayMs) {
 
 void CDSVideoPlayer::Pause() {
     if (!manualPlayback && !IsSuspended()) {
-        pauseTimeMs = elapsedMilliseconds;
+        pauseTimeMs = CDSApp::GetElapsedTime();
         SuspendSlot(FrameTimer);
         frame->BroadcastFrameTimeHint(ODSImage::EndOfTrack);
     }
@@ -62,7 +63,7 @@ void CDSVideoPlayer::Pause() {
 
 void CDSVideoPlayer::SuspendClock() {
     if (!manualPlayback && !IsSuspended()) {
-        pauseTimeMs = elapsedMilliseconds;
+        pauseTimeMs = CDSApp::GetElapsedTime();
         SuspendSlot(FrameTimer);
     }
 }

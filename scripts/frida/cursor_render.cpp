@@ -6,9 +6,13 @@
 #include "CControls.h"
 #include <new>
 
-extern "C" {
-    CDSApp* dsApp;
-    uint elapsedMilliseconds;
+extern "C" CDSApp* dsApp = 0;
+uint CDSApp::elapsedMilliseconds;
+
+static uint cursorTick;
+
+void CDSApp::UpdateClock() {
+    elapsedMilliseconds = cursorTick;
 }
 
 namespace {
@@ -74,7 +78,8 @@ extern "C" __declspec(dllexport) uint __cdecl RenderCursor(
         uchar* base, CDSApp* app, CGunMouse* mouse, uint tick, int erase, RECT* dirty, int firstUse) {
     imageBase = base;
     dsApp = app;
-    elapsedMilliseconds = tick;
+    cursorTick = tick;
+    CDSApp::UpdateClock();
     recordedRects = dirty;
     dirtyCount = 0;
     trial = firstUse != 0;

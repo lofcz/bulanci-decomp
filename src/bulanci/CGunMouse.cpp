@@ -33,7 +33,7 @@ void CGunMouseCoordQueue::Clear() {
 void CGunMouse::Activate() {
     dotOffset.Set(OriginX, OriginY);
     pendingOffset = dotOffset;
-    lastSampleMs = elapsedMilliseconds;
+    lastSampleMs = CDSApp::GetElapsedTime();
     player.SetCurrentTrack(0, true);
     player.Play(false);
     active = true;
@@ -97,7 +97,7 @@ void CGunMouse::Draw() {
         savedCrosshair.Allocate(size.x, size.y, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
     }
 
-    if (lastSampleMs + SamplePeriodMs <= elapsedMilliseconds) {
+    if (lastSampleMs + SamplePeriodMs <= CDSApp::GetElapsedTime()) {
         lastSampleMs += SamplePeriodMs;
         trail.Push(cursor);
     }
@@ -194,7 +194,7 @@ ClassRegEntry* CGunMouse::GetObjectClassTable() {
 
 CGunMouse::CGunMouse() {
     trail.Reserve(TrailLength);
-    lastSampleMs = elapsedMilliseconds;
+    lastSampleMs = CDSApp::GetElapsedTime();
     dotOffset.Set(OriginX, OriginY);
     pendingOffset = dotOffset;
 

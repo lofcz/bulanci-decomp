@@ -1,7 +1,6 @@
 #include "CDSApp.h"
 #include "CDSAllocator.h"
 #include "CDSPtrSlotVec.h"
-#include "CDSQueue.h"
 #include "CBulanci.h"
 #include "CDSSimpleException.h"
 #include "CDSApiException.h"
@@ -21,20 +20,17 @@ STATIC_ASSERT(sizeof(CDSBackBuffer) == 0x50);
 STATIC_ASSERT(sizeof(CDSApp) == 0x280);
 STATIC_ASSERT(sizeof(WAVEFORMATEX) == 18);
 
-const wchar_t* windowedValueName = L"Windowed";
-const wchar_t* emptyAppText = L"";
-const wchar_t* appLineBreak = L"\r\n";
+const wchar_t* CDSApp::windowedValueName = L"Windowed";
+const wchar_t* CDSApp::emptyAppText = L"";
+const wchar_t* CDSApp::appLineBreak = L"\r\n";
 
-HINSTANCE appInstance;
-HWND mainWindow;
+HINSTANCE CDSApp::appInstance;
+HWND CDSApp::mainWindow;
 CDSApp* dsApp;
-CDSView* modalView;
-CDSView* mouseOverView;
-CDSRect renderClip;
-unsigned int elapsedMilliseconds;
-unsigned int startMilliseconds;
-unsigned int registeredResourceCount;
-void* alphaBlendTable;
+uint CDSApp::elapsedMilliseconds;
+uint CDSApp::startMilliseconds;
+uint CDSApp::registeredResourceCount;
+short* CDSRasterBlit::alphaBlendTable;
 
 ClassRegEntry CDSApp::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
@@ -202,6 +198,7 @@ void CDSApp::InitWaveFormat(WAVEFORMATEX* format, ushort channels, uint rate, us
 }
 
 void CDSApp::FreeAlphaBlendLut() {
+    using CDSRasterBlit::alphaBlendTable;
     if (alphaBlendTable) {
         dsAllocator.Free(alphaBlendTable);
         alphaBlendTable = NULL;
@@ -475,7 +472,7 @@ void CDSApp::Invalidate(const RECT* rect, bool erase) {
 void CDSApp::FrameBody() {
     UpdateClock();
     IDSUpdated::UpdateTimers();
-    if (!CDSQueue::HasPendingEvent()) {
+    if (!HasPendingEvent()) {
         MSG message;
         while (PeekMessageW(&message, NULL, 0, 0, PM_REMOVE)) {
             TranslateMessage(&message);
@@ -490,13 +487,13 @@ void CDSApp::FrameBody() {
 }
 
 void CDSApp::PumpTick() {
-    while (!CDSQueue::HasPendingEvent())
+    while (!HasPendingEvent())
         FrameBody();
-    CDSQueue::DispatchOneEvent();
+    DispatchOneEvent();
 }
 
 void CDSApp::PollEventsAndRunFrame() {
-    if (CDSQueue::HasPendingEvent())
+    if (HasPendingEvent())
         PumpTick();
     FrameBody();
 }
@@ -604,10 +601,11 @@ int CDSApp::DirtyRectList::Insert(const CDSRect& area, Compare compare, bool all
 }
 
 void CDSApp::InitAlphaBlendLut() {
+    using CDSRasterBlit::alphaBlendTable;
     const int channelLevels = UCHAR_MAX + 1;
     const int deltaCount = UCHAR_MAX * 2 + 1;
-    alphaBlendTable = dsAllocator.Allocate(deltaCount * channelLevels * sizeof(short));
-    short* table = static_cast<short*>(alphaBlendTable);
+    alphaBlendTable = static_cast<short*>(dsAllocator.Allocate(deltaCount * channelLevels * sizeof(short)));
+    short* table = alphaBlendTable;
     for (int delta = -UCHAR_MAX; delta < channelLevels; ++delta)
         for (int alpha = 0; alpha < channelLevels; ++alpha)
             *table++ = static_cast<short>(alpha * delta / UCHAR_MAX);

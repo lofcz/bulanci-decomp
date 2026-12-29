@@ -1,7 +1,8 @@
 #include "CDSPtrSlotVec.h"
+#include "CDSApp.h"
 #include "CDSArray.h"
 
-CDSPtrSlotVec registeredResources;
+CDSPtrSlotVec CDSApp::registeredResources;
 
 void CDSPtrSlotVec::MoveSlots(void** destination, void* const* source, int length) {
     if (destination < source) {

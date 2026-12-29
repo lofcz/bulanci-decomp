@@ -249,7 +249,7 @@ def rebuild(leaf, reference):
         "__ehhandler$" + METHODS["poll"][1]: 0x476AC0,
         "??0CDsString@@QAE@XZ": 0x409010,
         "?ReceivePlayerState@CGaming@@QAEXEEABUPoint@IDSImage@@@Z": 0x4209F0,
-        "_modalView": 0x4B3B8C,
+        "?modalView@CDSView@@1PAV1@A": 0x4B3B8C,
         "_bonusKeySequences": 0x4AEF78,
         "?gameTexts@@3VCDSStaticTexts@@A": 0x4AFBB4,
         METHODS["dispatch"][1]: METHODS["dispatch"][0],

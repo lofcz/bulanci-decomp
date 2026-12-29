@@ -58,7 +58,7 @@ def linked_layout(directory, rows):
             targets.append(va - base if va else None)
     # The LUT pointer is zero-initialized storage. Check its runtime contents in audit.js.
     return dict(sha256=hashlib.sha256(data).hexdigest(), grids=grids, targets=targets,
-                init=address("?InitAlphaBlendLut@CDSApp@@"), lut=symbols["_alphaBlendTable"] - base,
+                init=address("?InitAlphaBlendLut@CDSApp@@"), lut=symbols["?alphaBlendTable@CDSRasterBlit@@3PAFA"] - base,
                 dispatch=address("?BlitDispatch@IDSImage@@"))
 
 

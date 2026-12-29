@@ -10,9 +10,7 @@
 #include "IDSStream.h"
 #include <string.h>
 
-extern "C" {
-    void* alphaBlendTable;
-}
+short* CDSRasterBlit::alphaBlendTable;
 
 namespace {
     uchar* imageBase;
@@ -36,7 +34,7 @@ namespace {
     void BindGame(uchar* base) {
         // The game installs the raster table during startup, after DLL load.
         imageBase = base;
-        alphaBlendTable = *Original<void**>(0x4b84f8);
+        CDSRasterBlit::alphaBlendTable = *Original<short**>(0x4b84f8);
     }
 }
 

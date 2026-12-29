@@ -1,13 +1,10 @@
 #include "CDSUpdatedItem.h"
+#include "CDSApp.h"
 #include "CDSClassRegistry.h"
 #include "CDSAllocator.h"
 
-static inline uint SchedulerTimeMs() {
-    return elapsedMilliseconds;
-}
-
-CDSCollection* updatedItems;
-uint updateClientCount;
+CDSCollection* IDSUpdated::updatedItems;
+uint IDSUpdated::updateClientCount;
 
 ClassRegEntry CDSUpdatedItem::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
@@ -79,7 +76,7 @@ void IDSUpdated::DispatchDueEvents() {
         EventSlot* slot = SlotAt(--index);
         if (!slot)
             continue;
-        while (!slot->IsSuspended() && slot->lastFireMs + slot->delayMs <= SchedulerTimeMs()) {
+        while (!slot->IsSuspended() && slot->lastFireMs + slot->delayMs <= CDSApp::GetElapsedTime()) {
             slot->lastFireMs += slot->delayMs;
             OnTimer(index);
             if (!(slot->flags & EventSlot::Repeat)) {
@@ -129,7 +126,7 @@ IDSUpdated::EventSlot* IDSUpdated::RegisterEventSlot(uint index, uint delayMs, u
     void*& entry = slots[index];
     EventSlot* slot = static_cast<EventSlot*>(dsAllocator.Allocate(sizeof(EventSlot)));
     entry = slot;
-    slot->lastFireMs = (flags & EventSlot::TrackTime) ? SchedulerTimeMs() : 0;
+    slot->lastFireMs = (flags & EventSlot::TrackTime) ? CDSApp::GetElapsedTime() : 0;
     slot->delayMs = delayMs;
     slot->flags = flags;
     slot->suspendDepth = 0;
@@ -144,7 +141,7 @@ IDSUpdated::EventSlot* IDSUpdated::RegisterEventSlot(uint index, uint delayMs, u
 void IDSUpdated::SetEventLastFireMs(uint index, int timeMs) {
     if (IsSlotLive(index)) {
         if (timeMs == EventSlot::Now)
-            timeMs = SchedulerTimeMs();
+            timeMs = CDSApp::GetElapsedTime();
         GetEventSlot(index)->lastFireMs = timeMs;
     }
 }
@@ -170,9 +167,9 @@ void IDSUpdated::ResumeSlot(uint index, int startMs) {
         slot->flags &= ~EventSlot::Suspended;
         if (slot->flags & EventSlot::TrackTime) {
             if (startMs == EventSlot::Now)
-                slot->lastFireMs = SchedulerTimeMs();
+                slot->lastFireMs = CDSApp::GetElapsedTime();
             else
-                slot->lastFireMs += SchedulerTimeMs() - startMs;
+                slot->lastFireMs += CDSApp::GetElapsedTime() - startMs;
         }
     }
 }

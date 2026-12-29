@@ -35,7 +35,7 @@ void CDSAudioPlayer::ResumePlayback() {
     Stop(true);
     ApplyEffectiveVolume(false);
     active = true;
-    startTimeMs += elapsedMilliseconds - stopTimeMs;
+    startTimeMs += CDSApp::GetElapsedTime() - stopTimeMs;
     StartBuffer();
     RegisterPlayback();
 }
@@ -148,7 +148,7 @@ bool CDSAudioPlayer::UpdatePlaybackPosition() {
         playCursor = playPosition;
     } else {
         const IDSAudioSource::Format& format = input->format;
-        ulonglong elapsedMs = elapsedMilliseconds - startTimeMs;
+        ulonglong elapsedMs = CDSApp::GetElapsedTime() - startTimeMs;
         bufferStart = static_cast<uint>(elapsedMs * (format.bitsPerSample / 8)
                                         * format.sampleRate * format.channels / 1000);
         if (bufferStart > format.byteLength) {
@@ -191,8 +191,11 @@ bool CDSAudioPlayer::OnPlaybackTick() {
                 canRefill = true;
             }
         } else {
-            if (playing && !looping && elapsedMilliseconds - startTimeMs > input->DurationMs())
-                playing = false;
+            if (playing && !looping) {
+                const uint durationMs = input->DurationMs();
+                if (CDSApp::GetElapsedTime() - startTimeMs > durationMs)
+                    playing = false;
+            }
             if (!playing) {
                 complete = true;
             } else if (!refillPending && streaming) {
@@ -274,7 +277,7 @@ void CDSAudioPlayer::Stop(bool notify) {
         playing = false;
         while (active)
             OnPlaybackTick();
-        stopTimeMs = elapsedMilliseconds;
+        stopTimeMs = CDSApp::GetElapsedTime();
     }
 }
 
@@ -349,7 +352,7 @@ void CDSAudioPlayer::Play(bool loop) {
         CDSDirectSound::CheckResult(soundBuffer->SetCurrentPosition(0));
     ApplyEffectiveVolume(false);
     active = true;
-    startTimeMs = elapsedMilliseconds;
+    startTimeMs = CDSApp::GetElapsedTime();
     StartBuffer();
     RegisterPlayback();
 }

@@ -41,11 +41,11 @@ def build(leaf, work):
     # DLL. Check all nine COMDATs and their relocations against the full TU.
     path = ROOT / "src/bulanci/CDSApp.cpp"
     import source_index
-    parts = [path.read_text().split("const wchar_t* windowedValueName")[0]]
-    methods = source_index.bodies(path)
+    parts = [path.read_text().split("const wchar_t* CDSApp::windowedValueName")[0]]
+    bodies = source_index.bodies(path)
     for va in APP_METHODS:
         if va != "429880":
-            body, = methods[int(va, 16)]
+            body, = bodies[int(va, 16)]
             parts.append(body)
     test = work / path.name
     test.write_text("\n".join(parts))

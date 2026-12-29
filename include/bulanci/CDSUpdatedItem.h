@@ -48,6 +48,9 @@ public:
         bool IsSuspended() const { return (flags & Suspended) != 0; }
     };
 private:
+    static CDSCollection* updatedItems;
+    static uint updateClientCount;
+
     CDSUpdatedItem registration;
     CDSPtrSlotVec slots;
     bool dispatching;

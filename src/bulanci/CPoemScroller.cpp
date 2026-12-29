@@ -150,7 +150,7 @@ CPoemScroller::CPoemScroller() {
         throw;
     }
     RegisterEventSlot(ScrollTimer, ScrollIntervalMs, EventSlot::TrackTime | EventSlot::Repeat);
-    SetEventLastFireMs(ScrollTimer, elapsedMilliseconds + InitialDelayMs);
+    SetEventLastFireMs(ScrollTimer, CDSApp::GetElapsedTime() + InitialDelayMs);
     PickNextPoem();
 }
 

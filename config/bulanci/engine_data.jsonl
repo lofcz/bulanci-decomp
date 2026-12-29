@@ -114,9 +114,9 @@
 {"source":"src/bulanci/GameTexts.cpp","symbol":"_textTable","size":508,"anchor":"?gameTexts@@3VCDSStaticTexts@@A"}
 {"source":"src/bulanci/GameTexts.cpp","symbol":"?gameTexts@@3VCDSStaticTexts@@A","size":16}
 {"source":"src/bulanci/ATLThreadACP.cpp","symbol":"_getThreadCodePage","size":4}
-{"source":"src/bulanci/CDSApp.cpp","symbol":"_windowedValueName","size":4}
-{"source":"src/bulanci/CDSApp.cpp","symbol":"_emptyAppText","size":4}
-{"source":"src/bulanci/CDSApp.cpp","symbol":"_appLineBreak","size":4}
+{"source":"src/bulanci/CDSApp.cpp","symbol":"?windowedValueName@CDSApp@@0PB_WB","size":4}
+{"source":"src/bulanci/CDSApp.cpp","symbol":"?emptyAppText@CDSApp@@0PB_WB","size":4}
+{"source":"src/bulanci/CDSApp.cpp","symbol":"?appLineBreak@CDSApp@@0PB_WB","size":4}
 {"source":"src/bulanci/CDsString.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CDate.cpp","symbol":"_daysBeforeMonth","size":52}
 {"source":"src/bulanci/CDSClassRegistry.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}

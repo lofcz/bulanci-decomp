@@ -78,7 +78,7 @@ def linked_sites(image, linker_map, sites):
     locations = native_registration.symbols(image, linker_map)
     entries = check_matches.submissions()
     # Imports of image_probe.h are shared by all codec adapters.
-    calls = {0x4b84f8: "_alphaBlendTable", 0x434c20: None, 0x42bd70: None, 0x429930: None,
+    calls = {0x4b84f8: "?alphaBlendTable@CDSRasterBlit@@3PAFA", 0x434c20: None, 0x42bd70: None, 0x429930: None,
              0x42bc00: None, 0x42a550: None, 0x42bae0: None, **sites}
     return {va: locations[symbol or entries[va]["symbol"]] for va, symbol in calls.items()}
 

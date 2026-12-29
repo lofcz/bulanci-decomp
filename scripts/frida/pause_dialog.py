@@ -40,7 +40,7 @@ TARGETS = {
     "?Stop@CDSAudioPlayer@@QAEXE@Z": 0x43A4A0,
     "?SuspendSlot@IDSUpdated@@QAEXI@Z": 0x42F300,
     "?SuspendClock@CDSVideoPlayer@@QAEXXZ": 0x439880,
-    "_elapsedMilliseconds": 0x4B3BD8,
+    "?elapsedMilliseconds@CDSApp@@0IA": 0x4B3BD8,
     "?RefreshInputChainCursor@CDSView@@SAXXZ": 0x42C700,
     "?Play@CDSAudioPlayer@@QAEXE@Z": 0x43A9D0,
     "?DoModal@CDSView@@QAEGPAV1@@Z": 0x42D1A0,

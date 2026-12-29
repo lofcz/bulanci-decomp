@@ -388,7 +388,7 @@ void CGame::OpenNetworkSession() {
             }
             InitPeerFromConfig(0);
             ++slotCount;
-            seed = elapsedMilliseconds;
+            seed = CDSApp::GetElapsedTime();
             if (config.localPlayerCount < playerCount) {
                 network = new CDSDirectPlay;
                 switch (config.lobby[CBulanciConfigStore::Provider]) {
@@ -1215,7 +1215,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         break;
     case NetEndRound:
         if (sessionState == Playing)
-            modalView->PostEvent(CDSEventRecord::Command,
+            CDSView::GetModalView()->PostEvent(CDSEventRecord::Command,
                 incoming.endRound.completed ? GameEvent::RoundComplete : GameEvent::AbortRound, 0, 0);
         break;
     case NetTime:

@@ -1,4 +1,5 @@
 #include "CDirectKeyb.h"
+#include "CDSApp.h"
 #include "CDSClassRegistry.h"
 #include "CDSSimpleException.h"
 #include "GameText.h"
@@ -13,11 +14,11 @@ CDirectKeyb::CDirectKeyb() {
     enum { InputCreated = 1, DeviceCreated = 2 };
     int created = 0;
     try {
-        CheckInputResult(DirectInputCreateW(appInstance, DIRECTINPUT_VERSION, &directInput, NULL));
+        CheckInputResult(DirectInputCreateW(CDSApp::GetInstanceHandle(), DIRECTINPUT_VERSION, &directInput, NULL));
         created |= InputCreated;
         CheckInputResult(directInput->CreateDevice(GUID_SysKeyboard, &device, NULL));
         created |= DeviceCreated;
-        CheckInputResult(device->SetCooperativeLevel(mainWindow, DISCL_NONEXCLUSIVE | DISCL_BACKGROUND));
+        CheckInputResult(device->SetCooperativeLevel(CDSApp::GetMainWindow(), DISCL_NONEXCLUSIVE | DISCL_BACKGROUND));
         CheckInputResult(device->SetDataFormat(&c_dfDIKeyboard));
         CheckInputResult(device->Acquire());
         memset(current, 0, sizeof(current));

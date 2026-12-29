@@ -6,6 +6,7 @@
 #include "CDSRect.h"
 #include "IDSInterface.h"
 
+class CDSQueue;
 class IDSEventHandler;
 struct CDSEventRecord {
     enum Category {
@@ -50,14 +51,17 @@ struct CDSEventRecord {
 STATIC_ASSERT(sizeof(CDSEventRecord) == 0x14);
 
 class __declspec(novtable) IDSEventHandler : public IDSInterface {
+    static CDSQueue* eventQueue;
+    static int handlerCount;
 public:
     enum { InterfaceId = 4 };
     static CDSClassRegistry interfaceInfo;
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
-    static int handlerCount;
     IDSEventHandler();
     virtual ~IDSEventHandler();
+    static bool HasPendingEvent();
+    static void DispatchOneEvent();
 protected:
     ushort eventMask;
 public:
@@ -96,6 +100,7 @@ public:
 
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSView();
+    static CDSView* GetModalView() { return modalView; }
     static void RefreshInputChainCursor();
     static void* __cdecl CreateObject();
     virtual void ReleaseObject();
@@ -156,7 +161,11 @@ public:
         return 0;
     }
 protected:
+    static CDSView* modalView;
+    static CDSView* mouseOverView;
     static CDSView* mouseCapture;
+    static CDSRect renderClip;
+
     CDSRect bounds;
     CDSRect screenBounds;
     uint reserved;

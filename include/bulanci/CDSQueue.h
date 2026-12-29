@@ -22,7 +22,5 @@ public:
     bool PopDiscard();
     bool Pop(CDSEventRecord* event);
     CDSEventRecord* Peek(int offset);
-    static bool HasPendingEvent();
-    static void DispatchOneEvent();
 };
 STATIC_ASSERT(sizeof(CDSQueue) == 0x10);

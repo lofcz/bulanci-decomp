@@ -45,6 +45,17 @@ private:
         int Insert(const CDSRect& area, Compare compare, bool allowDuplicates);
     };
 
+    static const wchar_t* windowedValueName;
+    static const wchar_t* emptyAppText;
+    static const wchar_t* appLineBreak;
+
+    static HINSTANCE appInstance;
+    static HWND mainWindow;
+    static uint elapsedMilliseconds;
+    static uint startMilliseconds;
+    static CDSPtrSlotVec registeredResources;
+    static uint registeredResourceCount;
+
     CDsString applicationName;
     CDsString registryPath;
 
@@ -80,6 +91,10 @@ private:
     uint mouseIndex;
 
 public:
+    static HINSTANCE GetInstanceHandle() { return appInstance; }
+    static HWND GetMainWindow() { return mainWindow; }
+    static uint GetElapsedTime() { return elapsedMilliseconds; }
+
     IDSImage* GetBackBuffer() { return &backBuffer; }
     int GetDisplayFormat() const { return displayFormat; }
     const IDSImage::Point* GetMousePosition() const { return &mousePosition; }

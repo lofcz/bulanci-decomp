@@ -3,7 +3,10 @@
 #include "CDSClassRegistry.h"
 #include <limits.h>
 
+CDSView* CDSView::modalView;
+CDSView* CDSView::mouseOverView;
 CDSView* CDSView::mouseCapture;
+CDSRect CDSView::renderClip;
 
 ClassRegEntry CDSView::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 

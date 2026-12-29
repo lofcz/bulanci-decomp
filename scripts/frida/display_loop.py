@@ -31,10 +31,10 @@ SITES = {
     "date": 0x42e8b0, "blitResult": 0x42a550,
 }
 DATA = {
-    "menu": "??_7CMenu@@6BCDSObject@@@", "window": "_mainWindow",
-    "root": "_dsApp", "time": "_elapsedMilliseconds",
-    "modal": "_modalView", "mouse": "_mouseOverView", "blend": "_alphaBlendTable",
-    "timers": "_updatedItems", "timerCount": "_updateClientCount", "resources": "_registeredResourceCount",
+    "menu": "??_7CMenu@@6BCDSObject@@@", "window": "?mainWindow@CDSApp@@0PAUHWND__@@A",
+    "root": "_dsApp", "time": "?elapsedMilliseconds@CDSApp@@0IA",
+    "modal": "?modalView@CDSView@@1PAV1@A", "mouse": "?mouseOverView@CDSView@@1PAV1@A", "blend": "?alphaBlendTable@CDSRasterBlit@@3PAFA",
+    "timers": "?updatedItems@IDSUpdated@@0PAVCDSCollection@@A", "timerCount": "?updateClientCount@IDSUpdated@@0IA", "resources": "?registeredResourceCount@CDSApp@@0IA",
     "clockApi": "__imp__timeGetTime@0", "dateApi": "__imp__GetLocalTime@4",
 }
 TRAINING_SITES = {

@@ -1,4 +1,5 @@
 #include "CGaming.h"
+#include "CDSApp.h"
 #include "GameResource.h"
 #include "CDSCollection.h"
 #include "CDSAllocator.h"
@@ -695,7 +696,7 @@ void CGaming::RunPauseDialog() {
         }
     }
 
-    uint pausedAt = elapsedMilliseconds;
+    uint pausedAt = CDSApp::GetElapsedTime();
     CBulanci::GetApp()->cursor = CBulanci::GunCursor;
     RefreshInputChainCursor();
     pauseAudio->Play(true);
