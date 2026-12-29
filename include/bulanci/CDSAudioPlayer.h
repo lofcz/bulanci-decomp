@@ -2,6 +2,7 @@
 #define _C_D_S_AUDIO_PLAYER
 
 #include "CDSWav.h"
+#include "CDSClassRegistry.h"
 #include "CDynPtrArray.h"
 #include "CDSDirectSound.h"
 
@@ -10,6 +11,12 @@ class IDSEventHandler;
 class CDSAudioSourceRef {
 public:
     IDSAudioSource* source;
+    CDSAudioSourceRef() : source(0) {}
+    explicit CDSAudioSourceRef(CDSRegisteredObject* resource) : source(0) {
+        extern CDSClassRegistry audioSourceInterface;
+        if (resource)
+            source = static_cast<IDSAudioSource*>(resource->CheckedCast(audioSourceInterface.id));
+    }
     ~CDSAudioSourceRef() {
         IDSAudioSource* current = source;
         if (current)
@@ -21,10 +28,26 @@ class CDSAudioPlayer : public CDSObject::VirtualBase, public IDSReferenced, publ
     friend class CDSDirectSound;
     friend class CDSAudioVideoPlayer;
 public:
+	// !DECL 0x004223e0 BEGIN
+	/* 4223E0 */ static void SetPanPreview(int balance);
+	// !DECL 0x004223e0 END
+	// !DECL 0x0043a0d0 BEGIN
+	/* 43A0D0 */ void SetVolumePercent(int percent);
+	// !DECL 0x0043a0d0 END
+	// !DECL 0x0043a030 BEGIN
+	/* 43A030 */ void SetPan(long pan);
+	// !DECL 0x0043a030 END
+	// !DECL 0x0043a5e0 BEGIN
+	/* 43A5E0 */ static void ApplyPanTable(const int* levels, int count);
+	// !DECL 0x0043a5e0 END
+	// !DECL 0x0043a590 BEGIN
+	/* 43A590 */ static void StopAll();
+	// !DECL 0x0043a590 END
 	// !DECL 0x0043a4f0 BEGIN
 	/* 43A4F0 */ CDSAudioPlayer();
 	// !DECL 0x0043a4f0 END
 
+    static CDSAudioPlayer* Create(uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool play);
     void ReleaseObject();
     uchar* GetInterfaceTypeInfo();
     CDSObject* GetOwner();
@@ -58,13 +81,13 @@ public:
 	/* 43A350 */ void FillDirectSoundBuffer();
 	// !DECL 0x0043a350 END
 	// !DECL 0x0043a4a0 BEGIN
-	/* 43A4A0 */ uchar CDSAudioPlayer_Stop(uchar param_1);
+	/* 43A4A0 */ void CDSAudioPlayer_Stop(uchar notify);
 	// !DECL 0x0043a4a0 END
 	// !DECL 0x0043a760 BEGIN
-	/* 43A760 */ void CDSAudioPlayer_Init(IDSAudioSource* source, uint flags, IDSEventHandler* receiver, uint channel);
+	/* 43A760 */ void CDSAudioPlayer_Init(IDSAudioSource* source, uint options, IDSEventHandler* target, uint channelId);
 	// !DECL 0x0043a760 END
 	// !DECL 0x0043a9d0 BEGIN
-	/* 43A9D0 */ uchar CDSAudioPlayer_Play(uchar param_1);
+	/* 43A9D0 */ void CDSAudioPlayer_Play(uchar loop);
 	// !DECL 0x0043a9d0 END
 private:
     CDSAudioSourceRef input;

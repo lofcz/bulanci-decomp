@@ -1,4 +1,6 @@
 #include "CDSAudioPlayer.h"
+#include "CDSApp.h"
+#include "_Globals.h"
 #include "CDSDirectXException.h"
 #include <string.h>
 extern "C" {
@@ -12,11 +14,64 @@ public:
     ~AudioPlayerLock() { LeaveCriticalSection(section); }
 };
 
+// !FUNC 0x004223e0 BEGIN
+/* 4223E0-422427 00047 */
+void CDSAudioPlayer::SetPanPreview(int balance) {
+    int levels[2];
+    levels[0] = balance < 0 ? balance * 50 : 0;
+    levels[1] = balance > 0 ? balance * -50 : 0;
+    ApplyPanTable(levels, 2);
+}
+// !FUNC 0x004223e0 END
+
+// !FUNC 0x0043a0d0 BEGIN
+/* 43A0D0-43A0E4 00014 */
+void CDSAudioPlayer::SetVolumePercent(int percent) {
+    volume = percent;
+    ApplyEffectiveVolume(false);
+}
+// !FUNC 0x0043a0d0 END
+
+// !FUNC 0x0043a030 BEGIN
+/* 43A030-43A058 00028 */
+void CDSAudioPlayer::SetPan(long pan) {
+    if (soundBuffer) {
+        HRESULT result = soundBuffer->SetPan(pan);
+        if (result < 0)
+            CDSDirectXException::CDSDirectXException_ThrowFromHresult(1, result);
+    }
+}
+// !FUNC 0x0043a030 END
+
+// !FUNC 0x0043a5e0 BEGIN
+/* 43A5E0-43A629 00049 */
+void CDSAudioPlayer::ApplyPanTable(const int* levels, int count) {
+    extern uint audioPlayerSharedState[4];
+    extern CDynPtrArray activePlayers;
+    memcpy(audioPlayerSharedState, levels, count * sizeof(*levels));
+    DAT_004b8384 = 1;
+    int i = activePlayers.size;
+    while (i)
+        static_cast<CDSAudioPlayer*>(activePlayers.entries[--i])->ApplyEffectiveVolume(false);
+}
+// !FUNC 0x0043a5e0 END
+
+// !FUNC 0x0043a590 BEGIN
+/* 43A590-43A5D6 00046 */
+void CDSAudioPlayer::StopAll() {
+    extern CDynPtrArray activePlayers;
+    int i = activePlayers.size;
+    while (i)
+        static_cast<CDSAudioPlayer*>(activePlayers.entries[--i])->CDSAudioPlayer_Stop(1);
+    while (activePlayers.size)
+        static_cast<CDSApp*>(DAT_004b3b88)->PumpTick();
+}
+// !FUNC 0x0043a590 END
+
 // !FUNC 0x0043a4f0 BEGIN
 /* 43A4F0-43A567 00077 */
 CDSAudioPlayer::CDSAudioPlayer() {
     extern uint audioPlayerSharedState[4];
-    input.source = 0;
     video = 0;
     soundBuffer = 0;
     receiver = 0;
@@ -180,16 +235,108 @@ void CDSAudioPlayer::FillDirectSoundBuffer() {
 
 // !FUNC 0x0043a4a0 BEGIN
 /* 43A4A0-43A4EA 0004A */
-uchar CDSAudioPlayer::CDSAudioPlayer_Stop(uchar param_1) { STUB_BODY(); return 0; }
+// Playback stop remains unresolved.
 // !FUNC 0x0043a4a0 END
 
 // !FUNC 0x0043a760 BEGIN
 /* 43A760-43A9D0 00270 */
-void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint flags, IDSEventHandler* receiver, uint channel) { STUB_BODY(); }
+void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, IDSEventHandler* target, uint channelId) {
+    extern CDSDirectSound* currentSound;
+    extern CDynPtrArray activeAudioPlayers;
+    extern CRITICAL_SECTION audioPlayerLock;
+    options &= 0x100c2;
+    if (channelId)
+        options |= 0x80;
+
+    _Globals::CDSObject_AddRef(source);
+    if (input.source)
+        input.source->Release();
+    input.source = source;
+    channel = channelId;
+    uint readBytes = source->format.length;
+    uint size = source->format.length;
+    chunkBytes = (source->format.bitsPerSample / 8 * source->format.channels * source->format.rate * 4000 / 1000) / 8;
+    bufferBytes = chunkBytes * 8;
+    receiver = target;
+
+    sourceHandle = source->Open();
+    sourceOpen = true;
+    streaming = (options & 2) != 2;
+    if (streaming) {
+        if (size <= bufferBytes) {
+            options |= 2;
+            streaming = false;
+        } else {
+            size = bufferBytes;
+            readBytes = bufferBytes;
+        }
+    }
+    if (streaming) {
+        AudioPlayerLock guard(&audioPlayerLock);
+        activeAudioPlayers.Insert(this, 0, true);
+        registered = true;
+    }
+    if ((options & 2) && source->deviceBuffer) {
+        if (currentSound->HasAudioDevice())
+            soundBuffer = currentSound->DuplicateSoundBuffer(source->deviceBuffer);
+    } else {
+        DWORD secondSize = 0;
+        void* first = 0;
+        void* second = 0;
+        DWORD firstSize = size;
+        if (currentSound->HasAudioDevice()) {
+            soundBuffer = currentSound->CreateSoundBuffer(source->format.channels, source->format.rate,
+                source->format.bitsPerSample, options, size);
+            HRESULT hr = soundBuffer->Lock(0, size, &first, &firstSize, &second, &secondSize, 0);
+            if (hr < 0)
+                CDSDirectXException::CDSDirectXException_ThrowFromHresult(1, hr);
+        }
+        source->Read(&sourceHandle, first, readBytes);
+        bytesRead += readBytes;
+        if (currentSound->HasAudioDevice()) {
+            HRESULT hr = soundBuffer->Unlock(first, readBytes, second, secondSize);
+            if (hr < 0)
+                CDSDirectXException::CDSDirectXException_ThrowFromHresult(1, hr);
+        }
+    }
+    writeCursor = 0;
+    playCursor = 0;
+    playBase = 0;
+    if ((options & 2) && !source->deviceBuffer && currentSound->HasAudioDevice()) {
+        source->deviceBuffer = soundBuffer;
+        soundBuffer->AddRef();
+    }
+    if (!streaming) {
+        source->Close(sourceHandle);
+        sourceOpen = false;
+    }
+    ApplyEffectiveVolume(true);
+}
 // !FUNC 0x0043a760 END
 
 // !FUNC 0x0043a9d0 BEGIN
 /* 43A9D0-43AA63 00093 */
-uchar CDSAudioPlayer::CDSAudioPlayer_Play(uchar param_1) { STUB_BODY(); return 0; }
+void CDSAudioPlayer::CDSAudioPlayer_Play(uchar loop) {
+    extern CDynPtrArray activePlayers;
+    CDSAudioPlayer_Stop(1);
+    looping = loop;
+    if (soundBuffer) {
+        HRESULT result = soundBuffer->SetCurrentPosition(0);
+        if (result < 0)
+            CDSDirectXException::CDSDirectXException_ThrowFromHresult(1, result);
+    }
+    ApplyEffectiveVolume(false);
+    active = 1;
+    startTime = DAT_004b3bd8;
+    playing = 1;
+    if (soundBuffer) {
+        HRESULT result = soundBuffer->Play(0, 0, (streaming | looping) ? 1 : 0);
+        if (result < 0)
+            CDSDirectXException::CDSDirectXException_ThrowFromHresult(1, result);
+    }
+    activePlayers.Insert(this, 0, true);
+    ++refCount;
+    notifyOnCompletion = 1;
+}
 // !FUNC 0x0043a9d0 END
 
