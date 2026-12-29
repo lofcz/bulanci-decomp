@@ -5,6 +5,7 @@
 
 class CDSRect : public RECT {
 public:
+	struct Size { int width, height; };
 	CDSRect() : RECT() {}
 	CDSRect(long x1, long y1, long x2, long y2) {
 		left = x1;
@@ -66,6 +67,9 @@ public:
 	// !DECL 0x00433280 BEGIN
 	/* 433280 */ CDSRect& Intersect(const RECT& other);
 	// !DECL 0x00433280 END
+	// !DECL 0x004332d0 BEGIN
+	/* 4332D0 */ CDSRect& ClampSize(const Size& minimum, const Size& maximum);
+	// !DECL 0x004332d0 END
 
 	// !DECL 0x004032a0 BEGIN
 	/* 4032A0 */ bool IsEmpty() const { return left >= right || top >= bottom; }

@@ -8,6 +8,10 @@ static inline long LowerBound(long a, long b) {
 static inline long UpperBound(long a, long b) {
     return a > b ? a : b;
 }
+
+static inline int ClampExtent(int value, int minimum, int maximum) {
+    return UpperBound(minimum, LowerBound(value, maximum));
+}
 // !PROLOGUE END
 
 // !FUNC 0x004032a0 BEGIN
@@ -48,3 +52,13 @@ CDSRect& CDSRect::Intersect(const RECT& other) {
     return *this;
 }
 // !FUNC 0x00433280 END
+
+// !FUNC 0x004332d0 BEGIN
+/* 4332D0-433320 00050 */
+// src: reasoned from the view size constraints passed by 42C580 and 42CAE0.
+CDSRect& CDSRect::ClampSize(const Size& minimum, const Size& maximum) {
+    right = left + ClampExtent(right - left, minimum.width, maximum.width);
+    bottom = top + ClampExtent(bottom - top, minimum.height, maximum.height);
+    return *this;
+}
+// !FUNC 0x004332d0 END
