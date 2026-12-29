@@ -79,8 +79,33 @@ void CStartGame2::UpdateGamemodeCaption() {
 // !FUNC 0x0040d570 END
 
 // !FUNC 0x0040d6b0 BEGIN
-/* 40D6B0-40D7C4 00114 */
-uchar CStartGame2::CStartGame2_OnCustomMsg(ushort param_1, int param_2, uint param_3) { STUB_BODY(); return 0; }
+/* 40D6B0-40D7E0 00130 */
+void CStartGame2::OnEvent(ushort message, uint first, uint second) {
+    switch (message) {
+    case 0xde:
+        colors[first]->SetColorIndex(game->GetPlayerColor(uchar(first)));
+        return;
+    case 0xdd:
+        playerNames[first]->SetText(game->GetPlayerName(uchar(first)), true);
+        return;
+    case 0xe0:
+        UpdateGamemodeCaption();
+        return;
+    case 0xdf:
+        levels->SelectLevel(game->level);
+        return;
+    case 0xe3:
+        if (first == 1) {
+            startButton->CDSView_EnableWidget();
+            Scheduler_ResumeSlot(0, -1);
+        }
+        break;
+    case 0xe1:
+        SendEvent(0x400, 0xe1, first, second);
+        break;
+    }
+    CDSView::OnEvent(message, first, second);
+}
 // !FUNC 0x0040d6b0 END
 
 // !FUNC 0x0040d7e0 BEGIN

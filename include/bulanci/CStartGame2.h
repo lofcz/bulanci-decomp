@@ -57,7 +57,7 @@ public:
 	/* 40D570 */ void UpdateGamemodeCaption();
 	// !DECL 0x0040d570 END
 	// !DECL 0x0040d6b0 BEGIN
-	/* 40D6B0 */ uchar CStartGame2_OnCustomMsg(ushort param_1, int param_2, uint param_3);
+    /* 40D6B0 */ virtual void OnEvent(ushort message, uint first, uint second);
 	// !DECL 0x0040d6b0 END
 	// !DECL 0x0040d7e0 BEGIN
 	/* 40D7E0 */ uchar CStartGame2_OnBroadcast(short param_1, int param_2, uint param_3);
