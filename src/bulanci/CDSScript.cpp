@@ -70,16 +70,20 @@ void CDSScript::Deserialize(IDSStream* stream) {
         stream->ReadBytes(exports, exportCount * sizeof(uint));
 }
 
-int CDSScript::ReadI32() {
-    int value = *reinterpret_cast<const int*>(bytecode.get() + pc);
-    pc += sizeof(int);
+template<class T>
+inline T CDSScript::ReadImmediate() {
+    T value;
+    memcpy(&value, bytecode.get() + pc, sizeof(value));
+    pc += sizeof(value);
     return value;
 }
 
+int CDSScript::ReadI32() {
+    return ReadImmediate<int>();
+}
+
 ushort CDSScript::ReadU16() {
-    ushort value = *reinterpret_cast<const ushort*>(bytecode.get() + pc);
-    pc += sizeof(ushort);
-    return value;
+    return ReadImmediate<ushort>();
 }
 
 uchar CDSScript::ReadU8() {
@@ -196,70 +200,49 @@ int CDSScript::OpMax(CDSScript* script) {
     return lhs > rhs ? lhs : rhs;
 }
 
-int CDSScript::OpIfEqual(CDSScript* script) {
-    int lhs = script->ReadSubExpr();
-    int rhs = script->ReadSubExpr();
-    int target = script->ReadI32();
-    if (lhs == rhs) {
-        script->SetBytecodeIP(target);
+inline int CDSScript::JumpIf(bool condition) {
+    int target = ReadI32();
+    if (condition) {
+        SetBytecodeIP(target);
         return 1;
     }
     return 0;
+}
+
+int CDSScript::OpIfEqual(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    int rhs = script->ReadSubExpr();
+    return script->JumpIf(lhs == rhs);
 }
 
 int CDSScript::OpIfLess(CDSScript* script) {
     int lhs = script->ReadSubExpr();
     int rhs = script->ReadSubExpr();
-    int target = script->ReadI32();
-    if (lhs < rhs) {
-        script->SetBytecodeIP(target);
-        return 1;
-    }
-    return 0;
+    return script->JumpIf(lhs < rhs);
 }
 
 int CDSScript::OpIfGreater(CDSScript* script) {
     int lhs = script->ReadSubExpr();
     int rhs = script->ReadSubExpr();
-    int target = script->ReadI32();
-    if (lhs > rhs) {
-        script->SetBytecodeIP(target);
-        return 1;
-    }
-    return 0;
+    return script->JumpIf(lhs > rhs);
 }
 
 int CDSScript::OpIfLessEqual(CDSScript* script) {
     int lhs = script->ReadSubExpr();
     int rhs = script->ReadSubExpr();
-    int target = script->ReadI32();
-    if (lhs <= rhs) {
-        script->SetBytecodeIP(target);
-        return 1;
-    }
-    return 0;
+    return script->JumpIf(lhs <= rhs);
 }
 
 int CDSScript::OpIfGreaterEqual(CDSScript* script) {
     int lhs = script->ReadSubExpr();
     int rhs = script->ReadSubExpr();
-    int target = script->ReadI32();
-    if (lhs >= rhs) {
-        script->SetBytecodeIP(target);
-        return 1;
-    }
-    return 0;
+    return script->JumpIf(lhs >= rhs);
 }
 
 int CDSScript::OpIfNotEqual(CDSScript* script) {
     int lhs = script->ReadSubExpr();
     int rhs = script->ReadSubExpr();
-    int target = script->ReadI32();
-    if (lhs != rhs) {
-        script->SetBytecodeIP(target);
-        return 1;
-    }
-    return 0;
+    return script->JumpIf(lhs != rhs);
 }
 
 int CDSScript::OpSwitch(CDSScript* script) {
