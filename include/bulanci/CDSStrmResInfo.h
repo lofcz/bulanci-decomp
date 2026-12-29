@@ -9,6 +9,9 @@ public:
     uint storedSize;
 
     explicit CDSStrmResInfo(uint key) : CDSResInfo(key) {}
+    longlong GetStreamOffset() const { return streamOffset; }
+    uint GetStoredSize() const { return storedSize; }
+
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
 
