@@ -6,10 +6,7 @@
 #include "CStaticText.h"
 #include "ViewRect.h"
 #include "CDSClassRegistry.h"
-
-static inline const wchar_t* PauseLabel(int index) {
-    return PTR_PTR_004afbbc[index];
-}
+#include "CDSStaticTexts.h"
 
 // !FUNC 0x0047b920 BEGIN
 ClassRegEntry pauseDlgClass(0x808, &DAT_004b335c, CPauseDlg::CreateObject);
@@ -118,20 +115,20 @@ void* CPauseDlg::CreateObject() {
 /* 411DF0-4120E6 002F6 */
 CPauseDlg::CPauseDlg(CGame* currentGame) : CWindow(ViewRect(0, 0, 306, 90), true) {
     game = currentGame;
-    CDSView_AddChild(new CStaticText(ViewRect(0, 12, 306, 35), PauseLabel(84), 2, 5, 0x100ae), 0);
+    CDSView_AddChild(new CStaticText(ViewRect(0, 12, 306, 35), gameTexts[84], 2, 5, 0x100ae), 0);
     if (game->network) {
         bounds.bottom += 200;
         CStartGame2::BuildLobbyChatPanel(this, game, 15, 40);
     }
 
     int top = bounds.bottom - 40;
-    pauseButton = new CButton(CDSImage::Point(15, top), PauseLabel(85), 0xea, true, 20, 0);
+    pauseButton = new CButton(CDSImage::Point(15, top), gameTexts[85], 0xea, true, 20, 0);
     CDSView_AddChild(pauseButton, 0);
-    resumeButton = new CButton(CDSImage::Point(15, top), PauseLabel(86), 0xeb, true, 20, 0);
+    resumeButton = new CButton(CDSImage::Point(15, top), gameTexts[86], 0xeb, true, 20, 0);
     CDSView_AddChild(resumeButton, 0);
     resumeButton->Hide();
-    CDSView_AddChild(new CButton(CDSImage::Point(112, top), PauseLabel(87), 0xec, false, 20, 0), 0);
-    CDSView_AddChild(new CButton(CDSImage::Point(209, top), PauseLabel(83), 0x8003, false, 20, 0), 0);
+    CDSView_AddChild(new CButton(CDSImage::Point(112, top), gameTexts[87], 0xec, false, 20, 0), 0);
+    CDSView_AddChild(new CButton(CDSImage::Point(209, top), gameTexts[83], 0x8003, false, 20, 0), 0);
     pauseButton->AcquireKeyboardFocus();
     options |= 0x2c;
     Hide();
