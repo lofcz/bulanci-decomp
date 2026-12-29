@@ -1,5 +1,32 @@
-#include "CAnim.h"
 #include "CExitDlg.h"
+#include "CAnim.h"
+#include "CDSImage.h"
+#include "CDsString.h"
+#include "CDSApp.h"
+#include "CButton.h"
+#include "CStaticText.h"
+
+namespace {
+    struct SequenceRef {
+        IDSInterface* value;
+        SequenceRef() : value(0) {}
+        ~SequenceRef() { if (value) value->Release(); }
+        CDSImage* Lookup(CDSApp::ResourceProvider* resources, uint id) {
+            CDSRegisteredObject* object = resources->Lookup(id, 0);
+            if (object)
+                value = object->CheckedCast(*reinterpret_cast<const uint*>(&DAT_004b8370));
+            return reinterpret_cast<CDSImage*>(value);
+        }
+        void Clear() {
+            if (value)
+                value->Release();
+            value = 0;
+        }
+    };
+    inline const wchar_t* Text(uint index) {
+        return (*reinterpret_cast<const wchar_t***>(&PTR_PTR_004afbbc))[index];
+    }
+}
 
 // !FUNC 0x0040b290 BEGIN
 /* 40B290-40B2E4 00054 */
@@ -16,7 +43,18 @@ void CExitDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint 
 
 // !FUNC 0x00411b50 BEGIN
 /* 411B50-411DD3 00283 */
-void* CExitDlg::CExitDlg_ctor(void* param_1) { STUB_BODY(); return 0; }
+CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
+    CDSApp::ResourceProvider* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    animation = 0;
+    field74 = 0;
+    field78 = 0;
+    SequenceRef sequence;
+    CDSView_AddChild(new CAnim(194, 22, sequence.Lookup(resources, 0x10131), 3), 0);
+    sequence.Clear();
+    CDSView_AddChild(new CAnim(313, 282, sequence.Lookup(resources, 0x10132), 3), 0);
+    CDSView_AddChild(new CStaticText(CDSImage::Point(40, 72), Text(78), 2, 0x100af), 0);
+    CDSView_AddChild(new CButton(CDSImage::Point(49, 492), Text(83), 0x8004, true, -1, 0), 0);
+}
 // !FUNC 0x00411b50 END
 
 // !FUNC 0x00411de0 BEGIN
@@ -25,3 +63,10 @@ char** CExitDlg::GetObjectClassTable() {
     return reinterpret_cast<char**>(&DAT_004b3654);
 }
 // !FUNC 0x00411de0 END
+
+// !FUNC 0x004120f0 BEGIN
+/* 4120F0-412154 00064 */
+CExitDlg* CExitDlg::CreateObject() {
+    return new CExitDlg;
+}
+// !FUNC 0x004120f0 END
