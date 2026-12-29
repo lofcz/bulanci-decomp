@@ -141,42 +141,32 @@ inline uint CDsThreadCodePage() {
     return (*reinterpret_cast<GetCodePage*>(&PTR_AtlGetThreadACPThunk_004afbfc))();
 }
 
-class CDsShortWideConversion {
+template<int Capacity>
+class CDsWideConverter {
 public:
     wchar_t* text;
-    wchar_t buffer[128];
+    wchar_t buffer[Capacity];
 
-    explicit CDsShortWideConversion(const char* source) : text(buffer) {
+    explicit CDsWideConverter(const char* source) : text(buffer) {
         Convert(source, CDsThreadCodePage());
     }
-    ~CDsShortWideConversion() throw() {
+    ~CDsWideConverter() throw() {
         if (text != buffer)
             free(text);
     }
 private:
-    CDsShortWideConversion(const CDsShortWideConversion&);
-    CDsShortWideConversion& operator=(const CDsShortWideConversion&);
+    CDsWideConverter(const CDsWideConverter&);
+    CDsWideConverter& operator=(const CDsWideConverter&);
+    void Convert(const char* source, uint codePage);
+};
+
 // !DECL 0x00401290 BEGIN
-    void Convert(const char* source, uint codePage);
+typedef CDsWideConverter<128> CDsShortWideConversion;
 // !DECL 0x00401290 END
-};
-
-STATIC_ASSERT(sizeof(CDsShortWideConversion) == 0x104);
-
-class CDsWideConversion {
-public:
-    wchar_t* text;
-    wchar_t buffer[0x4000];
-
-    explicit CDsWideConversion(const char* source);
-    ~CDsWideConversion();
-private:
-    CDsWideConversion(const CDsWideConversion&);
-    CDsWideConversion& operator=(const CDsWideConversion&);
 // !DECL 0x0042dab0 BEGIN
-    void Convert(const char* source, uint codePage);
+typedef CDsWideConverter<0x4000> CDsWideConversion;
 // !DECL 0x0042dab0 END
-};
+STATIC_ASSERT(sizeof(CDsShortWideConversion) == 0x104);
 
 class CDsNarrowConversion {
 public:

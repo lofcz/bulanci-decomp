@@ -29,15 +29,6 @@ inline CDsString::StringBytes::~StringBytes() {
         reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(data);
 }
 
-inline CDsWideConversion::CDsWideConversion(const char* source) : text(buffer) {
-    Convert(source, CDsThreadCodePage());
-}
-
-inline CDsWideConversion::~CDsWideConversion() {
-    if (text != buffer)
-        Runtime::MSVCRT::_free(text);
-}
-
 inline CDsNarrowConversion::CDsNarrowConversion(const wchar_t* source) : text(buffer) {
     reinterpret_cast<_Globals*>(this)->CDsString_WideToMultiByteBuffer(source, CDsThreadCodePage());
 }
@@ -378,9 +369,8 @@ void CDsString::WriteNarrow(IDSStream* stream) const {
 }
 // !FUNC 0x0042e400 END
 
-namespace {
 template<int Capacity>
-inline void ConvertToWide(wchar_t*& text, wchar_t (&buffer)[Capacity], const char* source, uint codePage) {
+void CDsWideConverter<Capacity>::Convert(const char* source, uint codePage) {
     if (!source) {
         text = 0;
         return;
@@ -400,16 +390,11 @@ inline void ConvertToWide(wchar_t*& text, wchar_t (&buffer)[Capacity], const cha
             _Globals::ThrowWin32ErrorAsHRESULT();
     }
 }
-}
 
 // !FUNC 0x00401290 BEGIN
-void CDsShortWideConversion::Convert(const char* source, uint codePage) {
-    ConvertToWide(text, buffer, source, codePage);
-}
+template void CDsWideConverter<128>::Convert(const char*, uint);
 // !FUNC 0x00401290 END
 
 // !FUNC 0x0042dab0 BEGIN
-void CDsWideConversion::Convert(const char* source, uint codePage) {
-    ConvertToWide(text, buffer, source, codePage);
-}
+template void CDsWideConverter<0x4000>::Convert(const char*, uint);
 // !FUNC 0x0042dab0 END
