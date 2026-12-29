@@ -752,7 +752,53 @@ void CBulanek::Respawn(bool remote, uchar direction, const int* position) {
 
 // !FUNC 0x0041f900 BEGIN
 /* 41F900-41FB8E 0028E */
-uchar CBulanek::CBulanek_OnDeath(uchar param_1, uchar param_2) { STUB_BODY(); return 0; }
+// src: reasoned from the hit event at 420D94 and the two animation factories.
+void CBulanek::OnDeath(uchar attacker, uchar flags) {
+    hitsRemaining = maxHits;
+    if (IsVampireSlot())
+        flags |= 0x80;
+    opacity = 100;
+    if (IsVampireSlot() && Scheduler_GetEventSlot(5) &&
+            !(Scheduler_GetEventSlot(5)->flags & EventSlot::Suspended))
+        Scheduler_SuspendSlot(5);
+    Hide();
+    CGaming* arena = gaming;
+    active = false;
+    lastAttacker = attacker;
+    int sample = 23;
+    if (arena->GetWeaponKindAtSlot(attacker) == 1)
+        sample = 22;
+    ++deathCount;
+    ReleaseAudioPlayerRef(voice);
+    if (flags & 0x80) {
+        arena->SendScriptEvent(lastAttacker, 0xdb, 0, 0);
+        lastAttacker = 0xff;
+    } else {
+        deathSound = CDSAudioBank::TriggerBankSample(1, NULL, sample,
+            _Globals::ComputeSpatialPan(&bounds), this, true);
+        CDSAudioPlayer::PlayAndRelease(deathSound, false);
+    }
+    death = new CDeath(this, GetGaming(), flags);
+    death->BindAnimation();
+    arena->CGaming_AddEntity(death, 1);
+    if (IsVampireSlot()) {
+        tombstone = new CDeath2(this, GetGaming());
+        tombstone->BindAnimation();
+        arena->CGaming_AddEntity(tombstone, 1);
+    }
+    FinishTeleport();
+    if (slot > 3 && !IsVampireSlot() && !IsScriptOpponentSlot() &&
+            !(Scheduler_GetEventSlot(2)->flags & EventSlot::Suspended))
+        Scheduler_SuspendSlot(2);
+    if (!zones[0] && IsLocalPlayer() && weapon->kind)
+        EquipWeapon(0);
+    if (holdsSpecialPickup)
+        arena->SpawnSpecialPickupIfAllowed(false);
+    holdsSpecialPickup = false;
+    for (uchar i = 5; i; --i)
+        ammo[i] = 0;
+    gaming->UpdateRoundState(this);
+}
 // !FUNC 0x0041f900 END
 
 // !FUNC 0x0041fb90 BEGIN

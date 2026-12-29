@@ -83,6 +83,10 @@ FOOTER = """\
 
 
 DECLARATIONS = {
+    # Direction-dependent animation resources at 41C654, 41C663 and 41C6BC.
+    "DAT_004aefb8": "unsigned int DAT_004aefb8[16]",
+    "DAT_004aeff8": "unsigned int DAT_004aeff8[4]",
+    "DAT_004af008": "unsigned int DAT_004af008[4]",
     # Object and interface metadata referenced by their virtual getters. The CRT constructors call 42E910 and 42E8F0 respectively.
     "DAT_004b3314": "ClassRegEntry DAT_004b3314",
     "DAT_004b3384": "ClassRegEntry DAT_004b3384",
@@ -310,8 +314,8 @@ def main():
     obj_dir = Path(args.dir)
     out_path = Path(args.out)
     # Older exports treated ATL::_AtlGetThreadACP as a data label.
-    # IDSSubject.cpp supplies the named subjectInterface object.
-    defined = {"LAB_004288eb", "DAT_004b7c30"}
+    # CGaming.cpp supplies effectsBank and IDSSubject.cpp supplies subjectInterface.
+    defined = {"LAB_004288eb", "DAT_004b3730", "DAT_004b7c30"}
     referenced = defaultdict(set)
     for p in sorted(obj_dir.glob("*.obj")):
         for name, sec, sc, _ in parse_obj(p):

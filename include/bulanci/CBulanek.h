@@ -10,7 +10,9 @@ struct DangerZoneNode;
 // src: RTTI 481E54 lists CGameView, IDSUpdated and ODSImage.
 class CBulanek : public CGameView, public IDSUpdated, public ODSImage {
 	friend class CWeapon;
+	friend class CDeath;
 public:
+	uchar GetColor() const { return color; }
 	virtual CDSClassRegistry* GetInterfaceTypeInfo();
 	virtual CDSObject* GetOwner();
 	virtual void ReleaseObject();
@@ -175,7 +177,7 @@ public:
 	/* 41F770 */ void Respawn(bool remote, uchar direction, const int* position);
 	// !DECL 0x0041f770 END
 	// !DECL 0x0041f900 BEGIN
-	/* 41F900 */ uchar CBulanek_OnDeath(uchar param_1, uchar param_2);
+	/* 41F900 */ void OnDeath(uchar attacker, uchar flags);
 	// !DECL 0x0041f900 END
 	// !DECL 0x0041fb90 BEGIN
 	/* 41FB90 */ virtual void CDSView_SetRect(CDSRect* rect);
@@ -235,12 +237,15 @@ public:
 	bool updatingWeapon;
 	uchar unknown_169;
 	bool teleporting;
-	uchar unknown_16b;
+	bool holdsSpecialPickup;
 	CDSAudioPlayer* deathSound;
 	CDSAudioPlayer* voice;
 	CDSAudioPlayer* extraSound;
 	DangerZoneNode* zones[4];
-	uchar unknown_188[0x10];
+	DangerZoneNode* trackedZone;
+	int hitsRemaining;
+	int maxHits;
+	int speed;
 	// 420F8E / 421027 toggle visibility, 41764A suppresses remote rendering.
 	bool invisible;
 	bool unlimitedAmmo;

@@ -116,7 +116,7 @@ void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) {
     if (IsLocalPlayer())
         EquipWeapon(kind);
     if (kind == 1 && gaming->weaponCount == 2)
-        unknown_16b = 1;
+        holdsSpecialPickup = true;
     PlayPickupSound(kind, &bounds);
 }
 // !FUNC 0x0041eba0 END
