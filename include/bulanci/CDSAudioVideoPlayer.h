@@ -28,6 +28,7 @@ class CDSAudioVideoPlayer : public CDSObject {
     CDSVideoPlayer video;
 
 public:
+    virtual CDSObject* GetOwner() { return this; }
     // !DECL 0x0043bba0 BEGIN
     void CDSAudioVideoPlayer_SetupTrack(IDSAudioSource* source, IDSVideoSource* track, IDSEventHandler* receiver, uint channel);
     // !DECL 0x0043bba0 END
