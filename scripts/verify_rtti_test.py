@@ -184,5 +184,84 @@ class WholeTableTest(unittest.TestCase):
         self.assertEqual(exact["data_bytes"] - partial["data_bytes"], section["size"])
 
 
+class WeakTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.src = "src/bulanci/CDSResourceSign.cpp"
+        cls.name = "??_7CDSResourceSign@@6BCDSObject@@@"
+        unit = {va: r for va, r in check_matches.submissions().items() if r["source"] == cls.src}
+        cls.objects = {}
+        errors = check_matches.verify(unit, objects=cls.objects)
+        cls.raw = cls.objects[cls.src]
+        cls.obj = parse(cls.raw)
+        (cls.table,) = [t for t in extract(cls.obj) if t.name == cls.name]
+        (cls.weak,) = [s for s in cls.table.slots if s.fallback]
+        targets = {s.fallback or s.target for s in cls.table.slots}
+        cls.rows = {va: r for va, r in unit.items() if r["symbol"] in targets}
+        if len(cls.rows) != 3 or cls.rows.keys() & errors.keys():
+            raise AssertionError(errors)
+        (cls.scalar,) = [va for va, r in cls.rows.items() if r["symbol"] == cls.weak.fallback]
+        cls.other = next(va for va in cls.rows if va != cls.scalar)
+
+    def test_exact(self):
+        self.assertEqual(self.weak.target, "??_ECDSResourceSign@@UAEPAXI@Z")
+        self.assertEqual(self.weak.fallback, "??_GCDSResourceSign@@UAEPAXI@Z")
+        result = verify_all(self.rows, self.objects)
+        table = result["tables"][self.name]
+        self.assertEqual(table["status"], "exact", table)
+        (section,) = [s for s in result["sections"] if s["symbol"] == self.name]
+        self.assertEqual((section["va"], section["size"]), (table["va"] - 4, 16))
+
+    def reject(self, result):
+        self.assertEqual(result["tables"][self.name]["status"], "locator_only")
+        self.assertNotIn(self.name, {s["symbol"] for s in result["sections"]})
+
+    def test_untracked_fallback(self):
+        rows = dict(self.rows)
+        del rows[self.scalar]
+        self.reject(verify_all(rows, self.objects))
+
+    def test_strong_override(self):
+        # A conflicting explicit target cannot be rescued by a matching weak default.
+        self.reject(verify_all(self.rows, self.objects, {self.weak.target: self.other}))
+
+    def test_wrong_weak_auxiliary(self):
+        # Keep names and slot relocations intact, change only COFF's fallback pointer.
+        raw = bytearray(self.raw)
+        (symbols,) = struct.unpack_from("<I", raw, 8)
+        aux = symbols + 18 * (self.weak.symbol_index + 1)
+        other = self.obj.symbol(self.rows[self.other]["symbol"])
+        struct.pack_into("<I", raw, aux, other.index)
+        try:
+            result = verify_all(self.rows, {self.src: bytes(raw)})
+        except ValueError:
+            return
+        self.reject(result)
+
+    def test_search_alias(self):
+        raw = bytearray(self.raw)
+        (symbols,) = struct.unpack_from("<I", raw, 8)
+        aux = symbols + 18 * (self.weak.symbol_index + 1)
+        self.assertEqual(struct.unpack_from("<I", raw, aux + 4)[0], 2)
+        struct.pack_into("<I", raw, aux + 4, 3)
+        with self.assertRaisesRegex(ValueError, "invalid weak fallback"):
+            verify_all(self.rows, {self.src: bytes(raw)})
+
+    def test_untracked_strong_definition(self):
+        # Give a different deleting destructor definition the same name as the weak symbol.
+        raw = bytearray(self.raw)
+        (symbols,) = struct.unpack_from("<I", raw, 8)
+        strong = next(
+            s
+            for s in self.obj.symbols.values()
+            if s.storage == 2 and s.section > 0 and s.name.startswith("??_ECDSResourceSign@@W")
+        )
+        start = symbols + 18 * strong.index
+        weaker = symbols + 18 * self.weak.symbol_index
+        raw[start : start + 8] = raw[weaker : weaker + 8]
+        with self.assertRaisesRegex(ValueError, "2 COFF symbols"):
+            verify_all(self.rows, {self.src: bytes(raw)})
+
+
 if __name__ == "__main__":
     unittest.main()

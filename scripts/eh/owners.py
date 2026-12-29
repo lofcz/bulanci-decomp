@@ -1,8 +1,28 @@
 """Independently verified external function addresses for RTTI checks."""
 
 from collections import defaultdict
+from struct import unpack_from
 
 from verify_eh import need, number, owner_symbol, parsed, verified_parent
+
+
+def _scalar_default(coff, sym):
+    """VC8 weak vector deleting destructor with a corresponding scalar default."""
+    if sym.storage != 105 or sym.type != 32 or sym.section or sym.value or len(sym.aux) != 1:
+        return None
+    index, search = unpack_from("<II", sym.aux[0])
+    target = coff.symbols.get(index)
+    if (
+        search == 2
+        and target
+        and target.storage == 2
+        and target.type == 32
+        and not target.section
+        and not target.value
+        and target.name == "??_G" + sym.name[4:]
+    ):
+        return target.name
+    return None
 
 
 def verify_owners(rows, objects, approved=None):
@@ -23,6 +43,7 @@ def verify_owners(rows, objects, approved=None):
 
     owners = {}
     references = defaultdict(set)
+    defaults = defaultdict(set)
     for source, group in units.items():
         try:
             obj = objects(source) if callable(objects) else objects[source]
@@ -30,6 +51,10 @@ def verify_owners(rows, objects, approved=None):
             raise ValueError(f"missing unit {source}") from error
         need(obj, f"empty unit {source}")
         coff = parsed(obj)
+        for sym in coff.symbols.values():
+            if sym.name.startswith("??_E"):
+                # Strong declarations and inconsistent weak records veto the fallback.
+                defaults[sym.name].add(_scalar_default(coff, sym))
         for va, row in group:
             name = row["symbol"]
             refs = verified_parent(obj, row)
@@ -42,6 +67,7 @@ def verify_owners(rows, objects, approved=None):
                 if symbol.storage in (2, 105) and symbol.name != name:  # external or weak
                     references[symbol.name].add(number(row["bindings"][symbol.name]))
 
+    checked = set(owners)
     for name, value in (approved or {}).items():
         va = number(value)
         need(
@@ -54,4 +80,13 @@ def verify_owners(rows, objects, approved=None):
         if name.startswith(("??_7", "??_R")):
             need(len(addresses) == 1, "conflicting metadata references " + name)
             metadata[name] = next(iter(addresses))
-    return functions, metadata
+    # SEARCH_LIBRARY can be overridden. These are comparison candidates for
+    # individual weak slots only, never exported as public function bindings.
+    fallbacks = {}
+    for name, choices in defaults.items():
+        if name in owners or len(choices) != 1:
+            continue
+        target = next(iter(choices))
+        if target in checked and target in functions and not references[name] - {functions[target]}:
+            fallbacks[name] = target
+    return functions, metadata, fallbacks

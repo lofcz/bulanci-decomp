@@ -31,7 +31,7 @@ def _anchors(index):
     return hierarchies, tables
 
 
-def _slots(coff, table, anchor, trusted):
+def _slots(coff, table, anchor, trusted, fallbacks):
     """The PE supplies comparisons only. Never infer a slot binding from a pointer."""
     base = anchor["va"] - table.offset
     original = read(base, table.size)
@@ -44,13 +44,18 @@ def _slots(coff, table, anchor, trusted):
     struct.pack_into("<I", fixed, 0, anchor["locator"])
     unknown = []
     conflicts = []
+    weak_slots = {}
     for slot in table.slots:
         site = table.offset + slot.offset
         actual = word(original, site)
-        if slot.target not in trusted:
+        target = slot.target
+        if slot.fallback and fallbacks.get(target) == slot.fallback:
+            target = slot.fallback
+            weak_slots[slot.offset] = target
+        if target not in trusted:
             unknown.append(slot.target)
             continue
-        expected = trusted[slot.target]
+        expected = trusted[target]
         if expected != actual or not executable(expected):
             conflicts.append(
                 {
@@ -67,6 +72,7 @@ def _slots(coff, table, anchor, trusted):
     return {
         "complete": extent and not unknown and not conflicts and fixed == original,
         "unknown": unknown,
+        "weak_slots": weak_slots,
         "conflicts": conflicts,
         "extent": extent,
     }
@@ -103,7 +109,7 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
     sources = sorted({r["source"] for r in rows.values()})
     if callable(objects):
         objects = {src: objects(src) for src in sources}
-    bindings, constraints = verify_owners(rows, objects, trusted)
+    bindings, constraints, fallbacks = verify_owners(rows, objects, trusted)
     index = build_index()
     chds, anchors = _anchors(index)
     results = {}
@@ -161,7 +167,7 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
                 proof["reason"] = "parent vftable binding disagrees with PE locator"
                 continue
             mapped.add(va)
-            detail = _slots(coff, table, anchor, bindings)
+            detail = _slots(coff, table, anchor, bindings, fallbacks)
             need(proof.setdefault("slots", detail) == detail, "inconsistent slots " + name)
             proof["va"] = va
             try:
