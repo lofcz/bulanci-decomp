@@ -50,7 +50,7 @@ class CGunMouse {
 
 public:
 	// !DECL 0x004238e0 BEGIN
-	/* 4238E0 */ uchar CGunMouse_Deactivate(int param_1);
+	/* 4238E0 */ void CGunMouse_Deactivate();
 	// !DECL 0x004238e0 END
 	// !DECL 0x00423b50 BEGIN
 	/* 423B50 */ uchar CGunMouse_Activate(uchar param_1);

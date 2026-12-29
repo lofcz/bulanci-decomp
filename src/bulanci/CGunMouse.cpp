@@ -1,9 +1,16 @@
 #include "CGunMouse.h"
+
+// !PROLOGUE BEGIN
 #include <stddef.h>
+#include "_Globals.h"
+// !PROLOGUE END
 
 // !FUNC 0x004238e0 BEGIN
 /* 4238E0-4238F2 00012 */
-uchar CGunMouse::CGunMouse_Deactivate(int param_1) { STUB_BODY(); return 0; }
+void CGunMouse::CGunMouse_Deactivate() {
+    active = false;
+    reinterpret_cast<_Globals*>(player)->TM_PauseAndStampClock();
+}
 // !FUNC 0x004238e0 END
 
 // !FUNC 0x00423900 BEGIN
