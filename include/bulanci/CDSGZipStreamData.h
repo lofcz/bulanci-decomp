@@ -4,6 +4,7 @@
 #include "IDSInterface.h"
 
 class CDSGZipStreamData : public CDSObject::VirtualBase, public IDSReferenced {
+	friend class CDSGZipStream;
 	longlong size;
 	uint blockCount;
 	longlong* offsets;
