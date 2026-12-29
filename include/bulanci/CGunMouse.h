@@ -60,7 +60,7 @@ class CGunMouse : public CDSMouse, public ODSImage {
 	CDSImage::RasterRef dotImage;
 	bool hasPendingMove;
 	bool active;
-	bool dotReady;
+	bool animationReady;
 	CGunMouseCoordQueue queue;
 
 public:
@@ -99,6 +99,9 @@ public:
 	// !DECL 0x004262a0 BEGIN
 	// Compiler-generated scalar deleting destructor.
 	// !DECL 0x004262a0 END
+	// !DECL 0x00426500 BEGIN
+	/* 426500 */ static CGunMouse* CreateObject();
+	// !DECL 0x00426500 END
 
 };
 STATIC_ASSERT(sizeof(CGunMouse) == 0x218);

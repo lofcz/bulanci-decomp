@@ -1,10 +1,10 @@
 #include "CGunMouse.h"
 
 // !PROLOGUE BEGIN
+#include "CDSAllocator.h"
 #include "CDSApp.h"
 #include "CDSFlxFile.h"
 #include "Runtime.h"
-#include "_Globals.h"
 #include <new>
 
 namespace {
@@ -55,7 +55,7 @@ void CGunMouse::Activate() {
     player.SetCurrentTrack(0, 1);
     player.TM_Play(0);
     active = true;
-    dotReady = false;
+    animationReady = false;
     queue.Clear();
 }
 // !FUNC 0x00423b50 END
@@ -125,13 +125,12 @@ void CGunMouse::Erase() { STUB_BODY(); }
 // !FUNC 0x004250c0 BEGIN
 /* 4250C0-425123 00063 */
 void CDSPointArray::Resize(int size) {
-    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
     if (size > capacity) {
-        points = static_cast<CDSImage::Point*>(allocator->Runtime_ReallocOrThrow(points, size * sizeof(*points)));
+        points = static_cast<CDSImage::Point*>(DAT_004b7c94.Reallocate(points, size * sizeof(*points)));
         Construct(points + capacity, size - capacity);
         capacity = size;
     } else if (size < capacity) {
-        points = static_cast<CDSImage::Point*>(allocator->Runtime_ReallocOrThrow(points, size * sizeof(*points)));
+        points = static_cast<CDSImage::Point*>(DAT_004b7c94.Reallocate(points, size * sizeof(*points)));
         capacity = size;
     }
 }
@@ -191,7 +190,7 @@ CGunMouse::CGunMouse() {
     player.SetStopFrame(1);
     player.SetCurrentTrack(0, 1);
     animation = player.frame.image;
-    _Globals::CDSObject_AddRef(animation.image);
+    animation.image->AddRef();
     animation->Subscribe(this);
     hasPendingMove = false;
     active = false;
@@ -208,5 +207,12 @@ CGunMouse::CGunMouse() {
 /* 4262A0-4262BE 0001E */
 // Compiler-generated scalar deleting destructor.
 // !FUNC 0x004262a0 END
+
+// !FUNC 0x00426500 BEGIN
+/* 426500-426567 00067 */
+CGunMouse* CGunMouse::CreateObject() {
+    return new CGunMouse;
+}
+// !FUNC 0x00426500 END
 
 
