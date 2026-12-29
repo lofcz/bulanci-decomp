@@ -33,9 +33,6 @@ public:
 	// !DECL 0x00401260 BEGIN
 	// Generated from the virtual destructor.
 	// !DECL 0x00401260 END
-	// !DECL 0x0040a680 BEGIN
-	/* 40A680 */ CDSChain_full* CDSChain_ctor(CDSChain_full* param_1);
-	// !DECL 0x0040a680 END
 	// !DECL 0x0041aa40 BEGIN
 	// Generated from the virtual ReleaseObject override.
 	// !DECL 0x0041aa40 END

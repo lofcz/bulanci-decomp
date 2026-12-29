@@ -1,4 +1,5 @@
 #include "CDSGZipStreamData.h"
+#include "CDSAllocator.h"
 #include "_Globals.h"
 
 
@@ -18,7 +19,7 @@ char** CDSGZipStreamData::GetObjectClassTable() {
 /* 434FC0-435026 00066 */
 CDSGZipStreamData::~CDSGZipStreamData() {
     if (offsets)
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(offsets);
+        DAT_004b7c94.Free(offsets);
 }
 // !FUNC 0x00434fc0 END
 

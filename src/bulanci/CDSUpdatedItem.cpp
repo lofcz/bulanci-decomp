@@ -1,4 +1,5 @@
 #include "CDSUpdatedItem.h"
+#include "CDSAllocator.h"
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
@@ -79,7 +80,7 @@ bool IDSUpdated::Scheduler_IsSlotLive(uint index) {
 /* 42EAC0-42EAF2 00032 */
 void IDSUpdated::Scheduler_FreeSlotIfLive(uint index) {
     if (Scheduler_IsSlotLive(index)) {
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(slots.entries[index]);
+        DAT_004b7c94.Free(slots.entries[index]);
         slots.entries[index] = 0;
     }
 }
@@ -106,7 +107,7 @@ void IDSUpdated::Scheduler_DispatchDueEvents() {
             slot->lastFireMs += slot->delayMs;
             OnTimer(i);
             if (!(slot->flags & EventSlot::Repeat)) {
-                reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(slots.entries[i]);
+                DAT_004b7c94.Free(slots.entries[i]);
                 slots.entries[i] = 0;
                 break;
             }
@@ -164,7 +165,7 @@ IDSUpdated::EventSlot* IDSUpdated::Scheduler_RegisterEventSlot(uint index, uint 
     Scheduler_FreeSlotIfLive(index);
     void*& entry = slots.entries[index];
     EventSlot* slot = static_cast<EventSlot*>(
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_MallocOrThrow(sizeof(EventSlot)));
+        DAT_004b7c94.Allocate(sizeof(EventSlot)));
     entry = slot;
     slot->lastFireMs = (flags & EventSlot::TrackTime) ? SchedulerTimeMs() : 0;
     slot->delayMs = delayMs;

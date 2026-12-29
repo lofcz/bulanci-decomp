@@ -1,4 +1,5 @@
 #include "CDSCollection.h"
+#include "CDSAllocator.h"
 #include "_Globals.h"
 #include "CDSSimpleException.h"
 #include <string.h>
@@ -45,8 +46,7 @@ void CDSCollection::CDSCollection_Resize(int size, bool release) {
         }
         count = size;
     }
-    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
-    items = static_cast<void**>(allocator->Runtime_ReallocOrThrow(items, size * sizeof(void*)));
+    items = static_cast<void**>(DAT_004b7c94.Reallocate(items, size * sizeof(void*)));
     capacity = size;
 }
 // !FUNC 0x00431000 END

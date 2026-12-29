@@ -1,4 +1,5 @@
 #include "CDSQueue.h"
+#include "CDSAllocator.h"
 #include "_Globals.h"
 
 // Q14: Both queue operations copy the message as a word and as two bytes.
@@ -85,13 +86,12 @@ CDSEventRecord* CDSQueue::Peek(int offset) {
 // !FUNC 0x0042ee40 BEGIN
 /* 42EE40-42EEA6 00066 */
 void CDSQueue::SetCapacity(int size) {
-    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
     if (size > capacity) {
-        records = static_cast<CDSEventRecord*>(allocator->Runtime_ReallocOrThrow(records, size * sizeof(CDSEventRecord)));
+        records = static_cast<CDSEventRecord*>(DAT_004b7c94.Reallocate(records, size * sizeof(CDSEventRecord)));
         InitializeRecords(records + capacity, size - capacity);
         capacity = size;
     } else if (size < capacity) {
-        records = static_cast<CDSEventRecord*>(allocator->Runtime_ReallocOrThrow(records, size * sizeof(CDSEventRecord)));
+        records = static_cast<CDSEventRecord*>(DAT_004b7c94.Reallocate(records, size * sizeof(CDSEventRecord)));
         capacity = size;
     }
 }

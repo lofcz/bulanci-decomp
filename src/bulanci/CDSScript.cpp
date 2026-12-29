@@ -1,4 +1,5 @@
 #include "CDSScript.h"
+#include "CDSAllocator.h"
 
 // !PROLOGUE BEGIN
 #include "IDSStream.h"
@@ -60,12 +61,11 @@ void CDSScript::Deserialize(IDSStream* stream) {
     stream->ReadBytes(&bytecodeSize, sizeof(bytecodeSize));
     stream->ReadBytes(&exportCount, sizeof(exportCount));
     stream->ReadBytes(&globalCount, sizeof(globalCount));
-    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
     bytecode.allocate(bytecodeSize);
     if (exportCount)
-        exports = static_cast<uint*>(allocator->Runtime_MallocOrThrow(exportCount * sizeof(uint)));
+        exports = static_cast<uint*>(DAT_004b7c94.Allocate(exportCount * sizeof(uint)));
     if (globalCount)
-        globals = static_cast<int*>(allocator->Runtime_MallocOrThrow(globalCount * sizeof(int)));
+        globals = static_cast<int*>(DAT_004b7c94.Allocate(globalCount * sizeof(int)));
     stream->ReadBytes(bytecode.get(), bytecodeSize);
     if (exportCount)
         stream->ReadBytes(exports, exportCount * sizeof(uint));
@@ -129,11 +129,10 @@ char** CDSScript::GetObjectClassTable() {
 // !FUNC 0x00438400 BEGIN
 /* 438400-43848F 0008F */
 CDSScript::~CDSScript() {
-    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
     if (exports)
-        allocator->Runtime_Free(exports);
+        DAT_004b7c94.Free(exports);
     if (globals)
-        allocator->Runtime_Free(globals);
+        DAT_004b7c94.Free(globals);
 }
 // !FUNC 0x00438400 END
 
@@ -391,7 +390,7 @@ int CDSScript::OpStrDup(CDSScript* script) {
     wchar_t* value = reinterpret_cast<wchar_t*>(script->ReadSubExpr());
     if (value) {
         size_t bytes = (wcslen(value) + 1) * sizeof(wchar_t);
-        void* copy = reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_MallocOrThrow(bytes);
+        void* copy = DAT_004b7c94.Allocate(bytes);
         memcpy(copy, value, bytes);
         return reinterpret_cast<int>(copy);
     }
@@ -404,7 +403,7 @@ int CDSScript::OpStrDup(CDSScript* script) {
 int CDSScript::OpStrFree(CDSScript* script) {
     void* value = reinterpret_cast<void*>(script->ReadSubExpr());
     if (value)
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(value);
+        DAT_004b7c94.Free(value);
     return 0;
 }
 // !FUNC 0x00438850 END

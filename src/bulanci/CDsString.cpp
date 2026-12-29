@@ -1,4 +1,5 @@
 #include "CDsString.h"
+#include "CDSAllocator.h"
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
@@ -32,12 +33,12 @@ inline CDsString::CDsString(const wchar_t* text, int capacity, int length)
     : data(Copy(text, capacity, length)) {}
 
 inline CDsString::StringBytes::StringBytes(uint length) {
-    data = static_cast<char*>(reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_MallocOrThrow(length));
+    data = static_cast<char*>(DAT_004b7c94.Allocate(length));
 }
 
 inline CDsString::StringBytes::~StringBytes() {
     if (data)
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(data);
+        DAT_004b7c94.Free(data);
 }
 
 // !PROLOGUE END
@@ -45,7 +46,7 @@ inline CDsString::StringBytes::~StringBytes() {
 // !FUNC 0x0042d2d0 BEGIN
 void CDsString::Header::Release() {
     if (--references == 0)
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(this);
+        DAT_004b7c94.Free(this);
 }
 // !FUNC 0x0042d2d0 END
 
@@ -53,7 +54,7 @@ void CDsString::Header::Release() {
 wchar_t* CDsString::Header::Allocate(int capacity, int length) {
     if (!capacity)
         return 0;
-    Header* block = static_cast<Header*>(reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_MallocOrThrow(
+    Header* block = static_cast<Header*>(DAT_004b7c94.Allocate(
         sizeof(Header) + (capacity + 1) * sizeof(wchar_t)));
     block->capacity = capacity;
     block->references = 1;

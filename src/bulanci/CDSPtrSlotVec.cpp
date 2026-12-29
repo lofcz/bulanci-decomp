@@ -1,12 +1,12 @@
 #include "CDSPtrSlotVec.h"
+#include "CDSAllocator.h"
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
 STATIC_ASSERT(sizeof(CDSPtrSlotVec) == 8);
 
 static inline void ResizeStorage(CDSPtrSlotVec* slots, int count) {
-    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
-    slots->entries = static_cast<void**>(allocator->Runtime_ReallocOrThrow(slots->entries, count * sizeof(void*)));
+    slots->entries = static_cast<void**>(DAT_004b7c94.Reallocate(slots->entries, count * sizeof(void*)));
     slots->count = count;
 }
 // !PROLOGUE END

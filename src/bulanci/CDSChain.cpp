@@ -1,4 +1,5 @@
 #include "CDSChain.h"
+#include "CDSAllocator.h"
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
@@ -33,11 +34,6 @@ char** CDSChain::GetObjectClassTable() {
 // !FUNC 0x00401260 BEGIN
 // Generated from the virtual destructor.
 // !FUNC 0x00401260 END
-
-// !FUNC 0x0040a680 BEGIN
-/* 40A680-40A724 000A4 */
-CDSChain_full* CDSChain::CDSChain_ctor(CDSChain_full* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0040a680 END
 
 // !FUNC 0x0041aa40 BEGIN
 // Generated from the virtual ReleaseObject override.
@@ -178,7 +174,7 @@ CDSChained* CDSChain::GetPrevious(CDSChained* current) {
 /* 42F800-42F813 00013 */
 void CDSChain::ReleaseIndex() {
     if (index)
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(index);
+        DAT_004b7c94.Free(index);
 }
 // !FUNC 0x0042f800 END
 
@@ -296,9 +292,8 @@ void CDSChain::ClearChildren(bool release) {
 /* 42FAE0-42FB67 00087 */
 void CDSChain::Sort(int (__cdecl *compare)(const void*, const void*)) {
     if (count > 1) {
-        _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
         CDSChained** nodes = static_cast<CDSChained**>(
-            allocator->Runtime_MallocOrThrow(count * sizeof(CDSChained*)));
+            DAT_004b7c94.Allocate(count * sizeof(CDSChained*)));
         CDSChained* node = GetFirst();
         int length = 0;
         for (; node; node = GetNext(node))
@@ -307,7 +302,7 @@ void CDSChain::Sort(int (__cdecl *compare)(const void*, const void*)) {
         ClearChildren(false);
         while (length)
             Prepend(nodes[--length]);
-        allocator->Runtime_Free(nodes);
+        DAT_004b7c94.Free(nodes);
     }
 }
 // !FUNC 0x0042fae0 END

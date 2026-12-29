@@ -1,4 +1,5 @@
 #include "CDSFlxFile.h"
+#include "CDSAllocator.h"
 
 // !PROLOGUE BEGIN
 #include "Runtime.h"
@@ -6,7 +7,7 @@
 
 inline CDSFlxFile::FrameData::~FrameData() {
     if (data)
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(data);
+        DAT_004b7c94.Free(data);
 }
 
 CDSObject* CDSFlxFile::GetOwner() {
@@ -30,11 +31,10 @@ static inline void AssignStream(CDSStreamRef& stream, IDSStream& source) {
 }
 
 static inline void AllocateFrameData(uchar*& data, size_t size) {
-    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
     if (data)
-        allocator->Runtime_Free(data);
+        DAT_004b7c94.Free(data);
     data = 0;
-    data = static_cast<uchar*>(allocator->Runtime_MallocOrThrow(size));
+    data = static_cast<uchar*>(DAT_004b7c94.Allocate(size));
 }
 // !PROLOGUE END
 

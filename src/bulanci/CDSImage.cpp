@@ -1,4 +1,5 @@
 #include "CDSImage.h"
+#include "CDSAllocator.h"
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
@@ -29,19 +30,18 @@ STATIC_ASSERT(sizeof(BITMAPINFOHEADER) == 40);
 
 static inline void FreePlane(uchar*& plane) {
     if (plane)
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(plane);
+        DAT_004b7c94.Free(plane);
     plane = 0;
 }
 
 static inline void AllocatePlane(uchar*& plane, size_t size) {
     FreePlane(plane);
-    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
-    plane = static_cast<uchar*>(allocator->Runtime_MallocOrThrow(size));
+    plane = static_cast<uchar*>(DAT_004b7c94.Allocate(size));
 }
 
 inline IDSImage::Plane::~Plane() {
     if (data)
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(data);
+        DAT_004b7c94.Free(data);
 }
 // !PROLOGUE END
 
@@ -511,7 +511,7 @@ void IDSImage::BindFromSurfaceDesc(const DrawSurfaceDesc& desc) {
 
     uchar* surface = desc.pixels;
     if (pixels.data)
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(pixels.data);
+        DAT_004b7c94.Free(pixels.data);
     pixels.data = surface;
 }
 // !FUNC 0x00436d90 END
@@ -520,7 +520,7 @@ void IDSImage::BindFromSurfaceDesc(const DrawSurfaceDesc& desc) {
 /* 436E10-436E3B 0002B */
 void IDSImage::SetBlitMask(uchar* plane) {
     if (mask.data)
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(mask.data);
+        DAT_004b7c94.Free(mask.data);
     mask.data = plane;
 }
 // !FUNC 0x00436e10 END

@@ -1,4 +1,5 @@
 #include "CDSBmpImage.h"
+#include "CDSAllocator.h"
 #include "_Globals.h"
 
 CDSObject* CDSBmpImage::GetOwner() {
@@ -12,11 +13,10 @@ void CDSBmpImage::ReleaseObject() {
 // !FUNC 0x00425130 BEGIN
 /* 425130-42515F 0002F */
 void CDSBmpImage::RowScratch::Allocate(size_t size) {
-    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
     if (data)
-        allocator->Runtime_Free(data);
+        DAT_004b7c94.Free(data);
     data = 0;
-    data = static_cast<uchar*>(allocator->Runtime_MallocOrThrow(size));
+    data = static_cast<uchar*>(DAT_004b7c94.Allocate(size));
 }
 // !FUNC 0x00425130 END
 
