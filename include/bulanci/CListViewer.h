@@ -7,8 +7,6 @@
 #include "CItemInfo.h"
 
 class CListViewer : public CScroller {
-    friend class CSessionList;
-
 protected:
     uint layoutFlags;
     CDSImage::Point itemSize;
