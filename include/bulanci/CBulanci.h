@@ -13,6 +13,16 @@
 #include "CGame.h"
 #include "CDSAudioBank.h"
 
+// !DECL 0x0047aff0 BEGIN
+extern ClassRegEntry bulanciClass;
+// !DECL 0x0047aff0 END
+// !DECL 0x0047de40 BEGIN
+// Compiler-generated exit callback for bulanciClass.
+// !DECL 0x0047de40 END
+// !DECL 0x00402680 BEGIN
+extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE previous, char* commandLine, int show);
+// !DECL 0x00402680 END
+
 class CBulanci : public CDSApp {
 	friend class CLevelScript;
 	friend class CDSAudioBank;
@@ -125,15 +135,9 @@ public:
 	// !DECL 0x004049d0 BEGIN
 	// Generated from CDSView::GetOwner.
 	// !DECL 0x004049d0 END
-	// !DECL 0x00416770 BEGIN
-	/* 416770 */ uchar CDSView_OnMouseStub();
-	// !DECL 0x00416770 END
 	// !DECL 0x00422550 BEGIN
 	/* 422550 */ static CDSAudioPlayer* CreateAudioPlayerFromResource(uint channel, uint key, uint position, IDSEventHandler* receiver, bool loop);
 	// !DECL 0x00422550 END
-	// !DECL 0x004332d0 BEGIN
-	/* 4332D0 */ void CDSRect_ClampToBounds(int* param_1, int* param_2);
-	// !DECL 0x004332d0 END
 	// !DECL 0x004482f0 BEGIN
 	/* 4482F0 */ static uchar swap();
 	// !DECL 0x004482f0 END

@@ -48,6 +48,23 @@ inline const wchar_t* FilePathOrEmpty(const CDsString& path) {
 
 // !PROLOGUE END
 
+// !FUNC 0x0047aff0 BEGIN
+/* 47AFF0-47B015 00025 */
+ClassRegEntry bulanciClass(2000, reinterpret_cast<ClassRegEntry*>(&DAT_004b3b20), CBulanci::CreateObject);
+// !FUNC 0x0047aff0 END
+
+// !FUNC 0x0047de40 BEGIN
+/* 47DE40-47DE41 00001 */
+// Compiler-generated exit callback for bulanciClass.
+// !FUNC 0x0047de40 END
+
+// !FUNC 0x00402680 BEGIN
+/* 402680-4026E4 00064 */
+extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE, char* commandLine, int) {
+    return _Globals::CDSApp_AppMain(instance, CDsShortWideConversion(commandLine).text, &bulanciClass);
+}
+// !FUNC 0x00402680 END
+
 // !FUNC 0x004013b0 BEGIN
 /* 4013B0-401442 00092 */
 CDSFileFind::CDSFileFind(CDsString pattern)
@@ -250,7 +267,7 @@ CBulanci::CBulanci()
 // !FUNC 0x00402830 BEGIN
 /* 402830-402836 00006 */
 char** CBulanci::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3300);
+    return reinterpret_cast<char**>(&bulanciClass);
 }
 // !FUNC 0x00402830 END
 
@@ -521,11 +538,6 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
 }
 // !FUNC 0x0040a290 END
 
-// !FUNC 0x00416770 BEGIN
-/* 416770-416773 00003 */
-uchar CBulanci::CDSView_OnMouseStub() { STUB_BODY(); return 0; }
-// !FUNC 0x00416770 END
-
 // !FUNC 0x00422550 BEGIN
 /* 422550-4225FC 000AC */
 CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, uint position, IDSEventHandler* receiver, bool loop) {
@@ -535,11 +547,6 @@ CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, 
     return CDSAudioPlayer::Create(channel, audio.source, position, receiver, loop);
 }
 // !FUNC 0x00422550 END
-
-// !FUNC 0x004332d0 BEGIN
-/* 4332D0-433320 00050 */
-void CBulanci::CDSRect_ClampToBounds(int* param_1, int* param_2) { STUB_BODY(); }
-// !FUNC 0x004332d0 END
 
 // !FUNC 0x004482f0 BEGIN
 /* 4482F0-448318 00028 */
