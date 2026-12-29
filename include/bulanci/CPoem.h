@@ -11,7 +11,7 @@ class CPoem : public CDSObject, public IDSReferenced,
     CDsString text;
 public:
     const wchar_t* GetText() const {
-        return text.Data() ? text.Data() : *reinterpret_cast<const wchar_t* const*>(&PTR_DAT_004af840);
+        return text.c_str();
     }
 
     virtual CDSObject* GetOwner();
