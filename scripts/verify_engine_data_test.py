@@ -1,0 +1,70 @@
+"""Run with python scripts/verify_engine_data_test.py and VC8 installed."""
+import struct
+import unittest
+
+import check_matches
+from eh.coff import parse
+from verify_engine_data import load_records, verify_all
+
+
+class EngineDataTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.texts = "src/bulanci/GameTexts.cpp"
+        cls.errors = "src/bulanci/CDSDirectXException.cpp"
+        sources = {cls.texts, cls.errors, "src/bulanci/CDSStaticTexts.cpp"}
+        cls.rows = [r for r in load_records() if r["source"] in sources]
+        cls.entries = {va: r for va, r in check_matches.submissions().items()
+                       if r["source"] in sources}
+        cls.objects = {}
+        failures = check_matches.verify(cls.entries, jobs=2, objects=cls.objects)
+        if failures:
+            raise AssertionError(failures)
+
+    def test_adjacent_globals_and_shared_literals(self):
+        result = verify_all(self.entries, self.objects, records=self.rows)
+        spans = {r["va"]: r["size"] for r in result["sections"]}
+        self.assertEqual(spans[0x4af9b8], 127 * 4)
+        self.assertEqual(spans[0x4afbb4], 16)
+        self.assertEqual(spans[0x4b0288], 108 * 8)
+        self.assertEqual(spans[0x4b05e8], 17 * 8)
+        self.assertEqual(spans[0x4b0670], 53 * 8)
+        self.assertEqual(spans[0x47f668], 2)
+        self.assertEqual(len(spans), len(result["sections"]))
+        self.assertEqual(result["summary"]["relocations"], 130 + 179)
+        self.assertEqual(result["summary"]["excluded"], 0)
+        replay = verify_all(self.entries, self.objects, result["sections"], records=self.rows)
+        self.assertEqual(replay["data_bytes"], 0)
+        self.assertEqual(replay["summary"]["relocations"], 0)
+
+    def test_anchor_must_be_used_by_passing_code(self):
+        entries = self.entries.copy()
+        del entries[0x43b6f0]
+        rows = [r for r in self.rows if r["symbol"].startswith("?direct")]
+        self.assertEqual(len(rows), 3)
+        for passed, objects in [(entries, self.objects), (self.entries, {})]:
+            result = verify_all(passed, objects, records=rows)
+            self.assertEqual(result["summary"]["missing"], 3)
+            self.assertEqual(result["data_bytes"], 0)
+
+    def test_invalid_claims(self):
+        row = next(r for r in self.rows if r["symbol"] == "_textTable")
+        for rows in ([dict(row, size=4)], [row, row]):
+            with self.assertRaises(ValueError):
+                verify_all(self.entries, self.objects, records=rows)
+
+    def test_pointer_order_matters_even_if_all_strings_still_match(self):
+        data = bytearray(self.objects[self.texts])
+        unit = parse(data)
+        sec = unit.symbol("_textTable").section
+        relocs, = struct.unpack_from("<I", data, 20 + 40 * (sec - 1) + 24)
+        # Exchange the COFF symbol references of the first two strings.
+        data[relocs + 4:relocs + 8], data[relocs + 14:relocs + 18] = (
+            data[relocs + 14:relocs + 18], data[relocs + 4:relocs + 8])
+        objects = self.objects | {self.texts: bytes(data)}
+        with self.assertRaisesRegex(ValueError, "engine data mismatch at 0x4af9b8"):
+            verify_all(self.entries, objects, records=self.rows)
+
+
+if __name__ == "__main__":
+    unittest.main()
