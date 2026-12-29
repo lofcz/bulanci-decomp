@@ -19,6 +19,7 @@ public:
     int refCount;
 
     IDSReferenced() : refCount(1) {}
+    void AddRef() { ++refCount; }
 
     // !DECL 0x00401600 BEGIN
     /* 401600 */ virtual uchar* GetInterfaceTypeInfo();

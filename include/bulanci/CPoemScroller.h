@@ -68,9 +68,6 @@ public:
 	// !DECL 0x00436310 BEGIN
 	/* 436310 */ uchar CDSImage_DrawHorizontalLine(int param_1, int param_2, int param_3, uint param_4, int param_5);
 	// !DECL 0x00436310 END
-	// !DECL 0x00436420 BEGIN
-	/* 436420 */ uchar CDSImage_DrawVerticalLine(int param_1, int param_2, int param_3, uint param_4, int param_5);
-	// !DECL 0x00436420 END
 	// !DECL 0x00436530 BEGIN
 	/* 436530 */ uchar CPoemScroller_DrawRectOutline(int* param_1, uint param_2, int param_3);
 	// !DECL 0x00436530 END

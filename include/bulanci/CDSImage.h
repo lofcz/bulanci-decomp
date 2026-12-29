@@ -12,6 +12,8 @@ public:
 	struct Point {
 		int x, y;
 		Point() : x(0), y(0) {}
+		Point(const Point& point) : x(point.x), y(point.y) {}
+		Point(int left, int top) : x(left), y(top) {}
 		Point& operator=(const Point& point) {
 			x = point.x;
 			y = point.y;

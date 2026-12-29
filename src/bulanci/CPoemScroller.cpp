@@ -109,10 +109,6 @@ uint CPoemScroller::CPoemScroller_BlitPixelViaFormatTable(uint param_1, uint par
 uchar CPoemScroller::CDSImage_DrawHorizontalLine(int param_1, int param_2, int param_3, uint param_4, int param_5) { STUB_BODY(); return 0; }
 // !FUNC 0x00436310 END
 
-// !FUNC 0x00436420 BEGIN
-/* 436420-436528 00108 */
-uchar CPoemScroller::CDSImage_DrawVerticalLine(int param_1, int param_2, int param_3, uint param_4, int param_5) { STUB_BODY(); return 0; }
-// !FUNC 0x00436420 END
 
 // !FUNC 0x00436530 BEGIN
 /* 436530-4365EA 000BA */
