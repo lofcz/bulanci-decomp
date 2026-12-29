@@ -34,7 +34,7 @@ void CLevelList::RenderItem(const RECT& bounds, const CItemInfo* entry) {
     RECT area = bounds;
     area.left += 5;
     area.right -= 2;
-    const wchar_t* text = item->Text() ? item->Text() : *reinterpret_cast<const wchar_t* const*>(&PTR_DAT_004ae7a8);
+    const wchar_t* text = item->Text() ? item->Text() : emptyListText;
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
     CDSImage::Raster* raster = app->GetBackBuffer();
     font.value->LayOutAndRender(

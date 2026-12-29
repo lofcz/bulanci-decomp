@@ -6,6 +6,8 @@
 #include "ViewRect.h"
 #include "CStaticText.h"
 
+extern const wchar_t* emptyListText;
+
 class CListBox : public CListViewer {
 protected:
     CStaticText::FontReference font;

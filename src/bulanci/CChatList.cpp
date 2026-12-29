@@ -4,6 +4,8 @@
 #include "CGame.h"
 #include <string.h>
 
+const wchar_t* emptyListText = L"";
+
 // !FUNC 0x00405ea0 BEGIN
 /* 405EA0-405FB2 00112 */
 void CChatList::RecalculateHorizontalExtent() {
@@ -47,7 +49,7 @@ ClassRegEntry* CChatList::GetObjectClassTable() {
 void CChatList::OnEvent(ushort message, uint sender, uint data) {
     if (message == 0xe1) {
         const CDsString* text = reinterpret_cast<const CDsString*>(data);
-        const wchar_t* body = text->Data() ? text->Data() : *reinterpret_cast<const wchar_t* const*>(&PTR_DAT_004ae7a8);
+        const wchar_t* body = text->Data() ? text->Data() : emptyListText;
         CDsString line;
         line.Format(L"%s: %s", game->GetPlayerName(static_cast<uchar>(sender)).Buffer(), body);
         InsertItemAt(new CListBoxItem(line), -1);
