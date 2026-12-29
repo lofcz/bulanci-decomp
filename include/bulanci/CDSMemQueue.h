@@ -19,6 +19,18 @@ class CDSMemQueue : public CDSObject {
     CDSCriticalSection* criticalSection;
     CDSHeapBuffer buffer;
 
+    void CheckReadable(int length) const;
+
+    void CommitWrite(int bytes) {
+        writeIndex += bytes;
+        used += bytes;
+    }
+
+    int ContiguousBytes(int index, int requested) const {
+        const int available = capacity - index;
+        return available > requested ? requested : available;
+    }
+
 public:
     enum { ClassId = 0x46 };
     static ClassRegEntry classInfo;
@@ -35,6 +47,13 @@ public:
     void Configure(int initialSize, int increment, bool synchronized);
     void Write(const void* data, int length);
     void AppendStream(IDSStream* stream, int length);
+
+    template<class T>
+    void ReadValue(T& value) { Read(&value, sizeof(value)); }
+
+    template<class T>
+    void WriteValue(const T& value) { Write(&value, sizeof(value)); }
+
     CDSMemQueue();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSMemQueue();

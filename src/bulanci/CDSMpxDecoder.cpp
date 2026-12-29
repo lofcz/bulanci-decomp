@@ -20,7 +20,7 @@ void CDSMpxDecoder::FinishFrame() throw() {
 void CDSMpxDecoder::ReinitDecoder() {
     FinishFrame();
     ResetDecoderState();
-    bytesRead = 0;
+    encodedBytesRead = 0;
     pcmQueue.Reset();
 }
 
@@ -28,15 +28,15 @@ bool CDSMpxDecoder::RefillInputBuffer() {
     int retainedBytes = stream.bufend - stream.next_frame;
     if (retainedBytes > 0)
         memmove(inputBuffer, inputBuffer + InputBufferBytes - retainedBytes, retainedBytes);
-    uint unreadBytes = encodedBytes - bytesRead;
+    uint unreadBytes = encodedBytes - encodedBytesRead;
     uint freeBytes = InputBufferBytes - retainedBytes;
     uint readBytes = freeBytes > unreadBytes ? unreadBytes : freeBytes;
     if (!readBytes)
         return false;
-    input->Seek(dataOffset + bytesRead, IDSStream::SeekFromStart);
+    input->Seek(dataOffset + encodedBytesRead, IDSStream::SeekFromStart);
     input->ReadBytes(inputBuffer + retainedBytes, readBytes);
     mad_stream_buffer(&stream, inputBuffer, retainedBytes + readBytes);
-    bytesRead += readBytes;
+    encodedBytesRead += readBytes;
     return true;
 }
 
@@ -51,20 +51,20 @@ bool CDSMpxDecoder::DecodeFrame() {
     }
     mad_synth_frame(&synth, &frame);
     const mad_pcm& pcm = synth.pcm;
-    int samples = pcm.length;
-    const mad_fixed_t* left = pcm.samples[0];
-    const mad_fixed_t* right = pcm.samples[1];
+    int samplesPerChannel = pcm.length;
+    const mad_fixed_t* left = pcm.samples[MAD_PCM_CHANNEL_STEREO_LEFT];
+    const mad_fixed_t* right = pcm.samples[MAD_PCM_CHANNEL_STEREO_RIGHT];
     if (pcm.channels == 2) {
-        while (samples--) {
+        while (samplesPerChannel--) {
             int sample = CDSMpx::QuantizeSample(*left++);
-            pcmQueue.Write(&sample, sizeof(PcmSample));
+            QueuePcmSample(sample);
             sample = CDSMpx::QuantizeSample(*right++);
-            pcmQueue.Write(&sample, sizeof(PcmSample));
+            QueuePcmSample(sample);
         }
     } else {
-        while (samples--) {
+        while (samplesPerChannel--) {
             int sample = CDSMpx::QuantizeSample(*left++);
-            pcmQueue.Write(&sample, sizeof(PcmSample));
+            QueuePcmSample(sample);
         }
     }
     return true;
@@ -96,15 +96,15 @@ void CDSMpxDecoder::ReadPCM(void* destination, uint size) {
     }
 }
 
-CDSMpxDecoder::CDSMpxDecoder(IDSStream* source, uint length) {
+CDSMpxDecoder::CDSMpxDecoder(IDSStream* source, uint encodedLength) {
     ResetDecoderState();
-    bytesRead = 0;
-    encodedBytes = length;
+    encodedBytesRead = 0;
+    encodedBytes = encodedLength;
     input.Reset(source);
     input->AddRef();
     dataOffset = input->TellPosition();
     channels = 0;
     sampleRate = 0;
-    pcmQueue.Configure(InitialPcmQueueBytes, InputBufferBytes, false);
+    pcmQueue.Configure(InitialPcmQueueBytes, PcmQueueGrowthBytes, false);
     DecodeFrame();
 }

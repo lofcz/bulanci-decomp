@@ -42,13 +42,13 @@ void CDSDsmFile::Read(Handle& handle, void* buffer, uint size) {
                 cursor->offset = HeaderSize;
                 source->Seek(streamStart + HeaderSize, IDSStream::SeekFromStart);
             }
-            int frameSize;
-            source->ReadValue(frameSize);
-            cursor->offset += sizeof(frameSize) + frameSize;
+            int jpegBytes;
+            source->ReadValue(jpegBytes);
+            cursor->offset += sizeof(jpegBytes) + jpegBytes;
             cursor->videoFrames.Lock();
             try {
-                cursor->videoFrames.Write(&frameSize, sizeof(frameSize));
-                cursor->videoFrames.AppendStream(source, frameSize);
+                cursor->videoFrames.WriteValue(jpegBytes);
+                cursor->videoFrames.AppendStream(source, jpegBytes);
                 cursor->videoFrames.Unlock();
             } catch (CDSException*) {
                 cursor->videoFrames.Unlock();
@@ -67,12 +67,12 @@ void CDSDsmFile::DecodeFrame(CursorHandle& handle, IDSImage* image) {
     --cursor->pendingFrames;
     cursor->videoFrames.Lock();
     try {
-        int frameSize;
-        cursor->videoFrames.Read(&frameSize, sizeof(frameSize));
-        CDSQueueStream frame(&cursor->videoFrames, frameSize, 0);
-        CDSJpegImage::DecompressToImage(&frame, frameSize, image);
+        int jpegBytes;
+        cursor->videoFrames.ReadValue(jpegBytes);
+        CDSQueueStream frame(&cursor->videoFrames, jpegBytes, 0);
+        CDSJpegImage::DecompressToImage(&frame, jpegBytes, image);
         frame.Close();
-        cursor->videoFrames.Skip(frameSize);
+        cursor->videoFrames.Skip(jpegBytes);
         cursor->videoFrames.Unlock();
     } catch (CDSException*) {
         cursor->videoFrames.Unlock();

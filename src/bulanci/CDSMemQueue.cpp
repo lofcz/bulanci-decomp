@@ -24,15 +24,18 @@ void CDSMemQueue::Unlock() {
         criticalSection->Leave();
 }
 
+inline void CDSMemQueue::CheckReadable(int length) const {
+    if (used < length)
+        CDSSimpleException::Throw(CDSSimpleException::QueueUnderflow, GameText::QueueUnderflow);
+}
+
 void CDSMemQueue::Read(void* destination, int length) {
     Lock();
     try {
-        if (used < length)
-            CDSSimpleException::Throw(CDSSimpleException::QueueUnderflow, GameText::QueueUnderflow);
+        CheckReadable(length);
         uchar* output = static_cast<uchar*>(destination);
         while (length) {
-            int contiguous = capacity - readIndex;
-            int chunk = contiguous > length ? length : contiguous;
+            const int chunk = ContiguousBytes(readIndex, length);
             if (chunk) {
                 memcpy(output, buffer.get() + readIndex, chunk);
                 output += chunk;
@@ -53,8 +56,7 @@ void CDSMemQueue::Read(void* destination, int length) {
 void CDSMemQueue::Skip(int length) {
     Lock();
     try {
-        if (used < length)
-            CDSSimpleException::Throw(CDSSimpleException::QueueUnderflow, GameText::QueueUnderflow);
+        CheckReadable(length);
         readIndex += length;
         used -= length;
         if (readIndex >= capacity)
@@ -111,13 +113,11 @@ void CDSMemQueue::Write(const void* data, int length) {
         Resize(used + length);
         const uchar* source = static_cast<const uchar*>(data);
         while (length) {
-            int contiguous = capacity - writeIndex;
-            int chunk = contiguous > length ? length : contiguous;
+            const int chunk = ContiguousBytes(writeIndex, length);
             if (chunk) {
                 memcpy(buffer.get() + writeIndex, source, chunk);
                 source += chunk;
-                writeIndex += chunk;
-                used += chunk;
+                CommitWrite(chunk);
                 length -= chunk;
             }
             if (writeIndex == capacity)
@@ -135,12 +135,10 @@ void CDSMemQueue::AppendStream(IDSStream* stream, int length) {
     try {
         Resize(used + length);
         while (length) {
-            int contiguous = capacity - writeIndex;
-            int chunk = contiguous > length ? length : contiguous;
+            const int chunk = ContiguousBytes(writeIndex, length);
             if (chunk) {
                 stream->ReadBytes(&buffer[writeIndex], chunk);
-                writeIndex += chunk;
-                used += chunk;
+                CommitWrite(chunk);
                 length -= chunk;
             }
             if (writeIndex == capacity)
