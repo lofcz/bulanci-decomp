@@ -12,6 +12,24 @@
 #include "CStaticText.h"
 #include "CGame.h"
 #include "CMsgDialog.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047b680 BEGIN
+ClassRegEntry startGame2Class(0x7e7, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CStartGame2::CreateObject);
+// !FUNC 0x0047b680 END
+
+// !FUNC 0x0047e070 BEGIN
+// Compiler-generated cleanup for startGame2Class.
+// !FUNC 0x0047e070 END
+
+// !FUNC 0x0047b6b0 BEGIN
+CDSInterfaceLink startGame2Updated(&startGame2Class, &DAT_004b7c40,
+    CastClassInterface<CStartGame2, IDSUpdated>);
+// !FUNC 0x0047b6b0 END
+
+// !FUNC 0x0047e080 BEGIN
+// Compiler-generated cleanup for startGame2Updated.
+// !FUNC 0x0047e080 END
 
 // !FUNC 0x0040baa0 BEGIN
 /* 40BAA0-40BB31 00091 */
@@ -21,7 +39,7 @@ CStartGame2::CStartGame2() {}
 // !FUNC 0x0040bb40 BEGIN
 /* 40BB40-40BB46 00006 */
 char** CStartGame2::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b356c);
+    return reinterpret_cast<char**>(&startGame2Class);
 }
 // !FUNC 0x0040bb40 END
 

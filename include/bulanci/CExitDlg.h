@@ -12,7 +12,7 @@ class CExitDlg : public CWindow {
 
 public:
     // !DECL 0x004120f0 BEGIN
-    static CExitDlg* CreateObject();
+    static void* CreateObject();
     // !DECL 0x004120f0 END
 	// !DECL 0x0040b290 BEGIN
 	/* 40B290 */ virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);

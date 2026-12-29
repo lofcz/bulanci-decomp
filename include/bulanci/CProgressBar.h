@@ -20,7 +20,7 @@ public:
 	/* 40B1F0 */ virtual void Render();
 	// !DECL 0x0040b1f0 END
 	// !DECL 0x0040bd50 BEGIN
-	/* 40BD50 */ static CProgressBar* CProgressBar_Allocate();
+	/* 40BD50 */ static void* CreateObject();
 	// !DECL 0x0040bd50 END
 	// !DECL 0x0040df70 BEGIN
 	/* 40DF70 */ CProgressBar(ViewRect area);

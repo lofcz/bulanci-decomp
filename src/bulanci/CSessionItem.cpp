@@ -1,9 +1,20 @@
 #include "CSessionItem.h"
+#include "CDSClassRegistry.h"
+
+extern ClassRegEntry listBoxItemClass;
+
+// !FUNC 0x0047b590 BEGIN
+ClassRegEntry sessionItemClass(0x7e4, &listBoxItemClass, CSessionItem::CreateObject);
+// !FUNC 0x0047b590 END
+
+// !FUNC 0x0047e020 BEGIN
+// Compiler-generated cleanup for sessionItemClass.
+// !FUNC 0x0047e020 END
 
 // !FUNC 0x0040b770 BEGIN
 /* 40B770-40B776 00006 */
 char** CSessionItem::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3510);
+    return reinterpret_cast<char**>(&sessionItemClass);
 }
 // !FUNC 0x0040b770 END
 

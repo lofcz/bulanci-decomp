@@ -3,6 +3,28 @@
 #include "CStartGame1.h"
 #include "_Globals.h"
 #include "CBulanci.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047b5f0 BEGIN
+ClassRegEntry startGame1Class(0x7d9, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CStartGame1::CreateObject);
+// !FUNC 0x0047b5f0 END
+
+// !FUNC 0x0047e040 BEGIN
+// Compiler-generated cleanup for startGame1Class.
+// !FUNC 0x0047e040 END
+
+// !FUNC 0x0047b620 BEGIN
+CDSInterfaceLink startGame1Updated(&startGame1Class, &DAT_004b7c40,
+    CastClassInterface<CStartGame1, IDSUpdated>);
+// !FUNC 0x0047b620 END
+
+// !FUNC 0x0047e050 BEGIN
+// Compiler-generated cleanup for startGame1Updated.
+// !FUNC 0x0047e050 END
+
+// !FUNC 0x0040a830 BEGIN
+// Shared IDSUpdated adjustment for lobby windows.
+// !FUNC 0x0040a830 END
 
 // !FUNC 0x0040a860 BEGIN
 /* 40A860-40A8C0 00060 */
@@ -131,7 +153,7 @@ CStartGame1::CStartGame1() : CWindow(ViewRect(250, 60, 760, 560), false) {
 // !FUNC 0x0040f4b0 BEGIN
 /* 40F4B0-40F4B6 00006 */
 char** CStartGame1::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3538);
+    return reinterpret_cast<char**>(&startGame1Class);
 }
 // !FUNC 0x0040f4b0 END
 
@@ -196,7 +218,7 @@ void CStartGame1::OnLocalPlayersChange(uchar) {
 
 // !FUNC 0x0040fb90 BEGIN
 /* 40FB90-40FBF7 00067 */
-CStartGame1* CStartGame1::CreateObject() {
+void* CStartGame1::CreateObject() {
     return new CStartGame1;
 }
 // !FUNC 0x0040fb90 END

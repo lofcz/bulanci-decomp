@@ -1,6 +1,15 @@
 #include "CDSApp.h"
 #include "CDSException.h"
 #include "CMovieView.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047c050 BEGIN
+ClassRegEntry movieViewClass(0x80e, reinterpret_cast<ClassRegEntry*>(&DAT_004b830c), CMovieView::CreateObject);
+// !FUNC 0x0047c050 END
+
+// !FUNC 0x0047e3d0 BEGIN
+// Compiler-generated cleanup for movieViewClass.
+// !FUNC 0x0047e3d0 END
 
 // !FUNC 0x00422630 BEGIN
 /* 422630-422666 00036 */
@@ -44,7 +53,7 @@ void CMovieView::OnEvent(ushort message, uint first, uint second) {
 // !FUNC 0x00422a20 BEGIN
 /* 422A20-422A26 00006 */
 char** CMovieView::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3914);
+    return reinterpret_cast<char**>(&movieViewClass);
 }
 // !FUNC 0x00422a20 END
 
@@ -87,7 +96,7 @@ void CMovieView::StartPlayback(uchar loop) {
 
 // !FUNC 0x00422e30 BEGIN
 /* 422E30-422ED4 000A4 */
-CMovieView* CMovieView::CreateObject() {
+void* CMovieView::CreateObject() {
     return new CMovieView;
 }
 // !FUNC 0x00422e30 END

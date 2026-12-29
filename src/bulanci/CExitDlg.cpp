@@ -24,6 +24,15 @@ namespace {
         }
     };
 }
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047b8c0 BEGIN
+ClassRegEntry exitDlgClass(0x806, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CExitDlg::CreateObject);
+// !FUNC 0x0047b8c0 END
+
+// !FUNC 0x0047e130 BEGIN
+// Compiler-generated cleanup for exitDlgClass.
+// !FUNC 0x0047e130 END
 
 // !FUNC 0x0040b290 BEGIN
 /* 40B290-40B2E4 00054 */
@@ -57,13 +66,13 @@ CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
 // !FUNC 0x00411de0 BEGIN
 /* 411DE0-411DE6 00006 */
 char** CExitDlg::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3654);
+    return reinterpret_cast<char**>(&exitDlgClass);
 }
 // !FUNC 0x00411de0 END
 
 // !FUNC 0x004120f0 BEGIN
 /* 4120F0-412154 00064 */
-CExitDlg* CExitDlg::CreateObject() {
+void* CExitDlg::CreateObject() {
     return new CExitDlg;
 }
 // !FUNC 0x004120f0 END

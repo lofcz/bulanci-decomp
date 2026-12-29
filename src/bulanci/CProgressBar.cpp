@@ -1,5 +1,14 @@
 #include "CProgressBar.h"
 #include "CDSApp.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047b800 BEGIN
+ClassRegEntry progressBarClass(0x7fd, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CProgressBar::CreateObject);
+// !FUNC 0x0047b800 END
+
+// !FUNC 0x0047e0f0 BEGIN
+// Compiler-generated cleanup for progressBarClass.
+// !FUNC 0x0047e0f0 END
 
 // !FUNC 0x0040ab90 BEGIN
 /* 40AB90-40ABB5 00025 */
@@ -13,7 +22,7 @@ void CProgressBar::StoreAndInvalidate(uint value, uint maximum) {
 // !FUNC 0x0040ad80 BEGIN
 /* 40AD80-40AD86 00006 */
 char** CProgressBar::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3604);
+    return reinterpret_cast<char**>(&progressBarClass);
 }
 // !FUNC 0x0040ad80 END
 
@@ -37,7 +46,7 @@ void CProgressBar::Render() {
 
 // !FUNC 0x0040bd50 BEGIN
 /* 40BD50-40BDC1 00071 */
-CProgressBar* CProgressBar::CProgressBar_Allocate() {
+void* CProgressBar::CreateObject() {
     return new CProgressBar;
 }
 // !FUNC 0x0040bd50 END

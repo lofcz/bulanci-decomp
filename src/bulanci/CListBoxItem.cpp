@@ -1,8 +1,17 @@
 #include "CListBoxItem.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047b200 BEGIN
+ClassRegEntry listBoxItemClass(0x7de, reinterpret_cast<ClassRegEntry*>(&DAT_004b33b8), CListBoxItem::CreateObject);
+// !FUNC 0x0047b200 END
+
+// !FUNC 0x0047def0 BEGIN
+// Compiler-generated cleanup for listBoxItemClass.
+// !FUNC 0x0047def0 END
 
 // !FUNC 0x00404c70 BEGIN
 /* 404C70-404C76 00006 */
-char** CListBoxItem::GetObjectClassTable() { return reinterpret_cast<char**>(&DAT_004b33cc); }
+char** CListBoxItem::GetObjectClassTable() { return reinterpret_cast<char**>(&listBoxItemClass); }
 // !FUNC 0x00404c70 END
 
 // !FUNC 0x00404cb0 BEGIN

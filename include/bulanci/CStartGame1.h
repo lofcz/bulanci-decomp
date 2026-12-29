@@ -18,7 +18,7 @@ class CStartGame1 : public CWindow, public IDSUpdated {
     void AddChild(CDSView* child) { CDSView_AddChild(child, 0); }
 public:
 	// !DECL 0x0040fb90 BEGIN
-	/* 40FB90 */ static CStartGame1* CreateObject();
+	/* 40FB90 */ static void* CreateObject();
 	// !DECL 0x0040fb90 END
     virtual uchar* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
