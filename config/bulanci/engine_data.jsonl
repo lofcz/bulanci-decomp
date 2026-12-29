@@ -130,8 +130,8 @@
 {"source":"src/bulanci/CDSImage.cpp","symbol":"?pixelFormatOps@@3PAUPixelOps@@A","size":64,"callbacks":"PixelOps"}
 {"source":"src/bulanci/BulanciRegistry.cpp","symbol":"?emptyRegistryText@@3PB_WB","size":4}
 {"source":"src/bulanci/CDSScript.cpp","symbol":"_baseOpcodes","size":180}
-{"source":"src/bulanci/CDSAudioPlayer.cpp","symbol":"?activePlayers@@3VCDynPtrArray@@A","size":16}
-{"source":"src/bulanci/CDSAudioPlayer.cpp","symbol":"?streamingPlayers@@3VCDynPtrArray@@A","size":16}
+{"source":"src/bulanci/CDSAudioPlayer.cpp","symbol":"?activePlayers@CDSAudioPlayer@@0VCDynPtrArray@@A","size":16}
+{"source":"src/bulanci/CDSAudioPlayer.cpp","symbol":"?streamingPlayers@CDSAudioPlayer@@0VCDynPtrArray@@A","size":16}
 {"source":"src/bulanci/CDSDirectXException.cpp","symbol":"?directDrawErrors@@3PAUDirectXError@@A","size":864}
 {"source":"src/bulanci/CDSDirectXException.cpp","symbol":"?directSoundErrors@@3PAUDirectXError@@A","size":136,"anchor":"?directDrawErrors@@3PAUDirectXError@@A"}
 {"source":"src/bulanci/CDSDirectXException.cpp","symbol":"?directPlayErrors@@3PAUDirectXError@@A","size":424,"anchor":"?directDrawErrors@@3PAUDirectXError@@A"}

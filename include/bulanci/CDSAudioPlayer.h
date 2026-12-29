@@ -9,10 +9,6 @@
 
 class IDSEventHandler;
 
-extern CDynPtrArray activePlayers;
-extern CDSCriticalSection audioPlayerLock;
-extern CDynPtrArray streamingPlayers;
-
 class CDSAudioPlayer : public CDSObject, public IDSReferenced, public CDSDSPtr {
     friend class CDSDirectSound;
     friend class CDSAudioVideoPlayer;
@@ -30,6 +26,8 @@ public:
     void SetPan(long pan);
     static void ApplyChannelVolumes(const int* levels, int count);
     static void StopAll();
+    static int ActiveCount() { return activePlayers.size; }
+    static CDSAudioPlayer* ActivePlayer(int index) { return activePlayers.Get<CDSAudioPlayer>(index); }
     CDSAudioPlayer();
 
     static CDSAudioPlayer* Create(uint channel, IDSAudioSource* source, int pan,
@@ -53,6 +51,12 @@ public:
     void Play(uchar loop);
 private:
     enum { BufferDurationMs = 4000, ChunksPerBuffer = 8 };
+
+    static int channelAttenuation[ChannelCount];
+    static bool channelAttenuationInitialized;
+    static CDynPtrArray activePlayers;
+    static CDSCriticalSection refillLock;
+    static CDynPtrArray streamingPlayers;
 
     CDSReference<IDSAudioSource> input;
     CDSVideoPlayer* video;

@@ -4,14 +4,11 @@
 #include "GameEvent.h"
 #include <string.h>
 
-int channelAttenuation[CDSAudioPlayer::ChannelCount];
-bool channelAttenuationInitialized;
-
-CDynPtrArray activePlayers;
-
-CDSCriticalSection audioPlayerLock;
-
-CDynPtrArray streamingPlayers;
+int CDSAudioPlayer::channelAttenuation[ChannelCount];
+bool CDSAudioPlayer::channelAttenuationInitialized;
+CDynPtrArray CDSAudioPlayer::activePlayers;
+CDSCriticalSection CDSAudioPlayer::refillLock;
+CDynPtrArray CDSAudioPlayer::streamingPlayers;
 
 ClassRegEntry audioPlayerClass(CDSAudioPlayer::ClassId, &objectClass, CDSAudioPlayer::CreateObject);
 
@@ -62,12 +59,12 @@ void CDSAudioPlayer::ApplyChannelVolumes(const int* levels, int count) {
     memcpy(channelAttenuation, levels, count * sizeof(*levels));
     channelAttenuationInitialized = true;
     for (int i = activePlayers.size; i; )
-        static_cast<CDSAudioPlayer*>(activePlayers[--i])->ApplyEffectiveVolume(false);
+        ActivePlayer(--i)->ApplyEffectiveVolume(false);
 }
 
 void CDSAudioPlayer::StopAll() {
     for (int i = activePlayers.size; i; )
-        static_cast<CDSAudioPlayer*>(activePlayers[--i])->Stop(true);
+        ActivePlayer(--i)->Stop(true);
     while (activePlayers.size)
         dsApp->PumpTick();
 }
@@ -102,7 +99,7 @@ ClassRegEntry* CDSAudioPlayer::GetObjectClassTable() {
 
 CDSAudioPlayer::~CDSAudioPlayer() {
     if (registeredForRefills) {
-        CDSLockGuard guard(&audioPlayerLock);
+        CDSLockGuard guard(&refillLock);
         int index = streamingPlayers.IndexOf(this);
         if (index >= 0)
             streamingPlayers.RemoveRange(index, 1);
@@ -296,7 +293,7 @@ void CDSAudioPlayer::Init(IDSAudioSource* source, uint options, IDSEventHandler*
         }
     }
     if (streaming) {
-        CDSLockGuard guard(&audioPlayerLock);
+        CDSLockGuard guard(&refillLock);
         streamingPlayers.Insert(this, 0, true);
         registeredForRefills = true;
     }

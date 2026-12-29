@@ -666,8 +666,8 @@ void CGaming::RunPauseDialog() {
     }
     game->CollectPauseTimers(&entries);
     script->QueueActiveTimers(&entries);
-    for (int i = activePlayers.size; i; ) {
-        CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(activePlayers[--i]);
+    for (int i = CDSAudioPlayer::ActiveCount(); i; ) {
+        CDSAudioPlayer* player = CDSAudioPlayer::ActivePlayer(--i);
         if (player->IsActive())
             PauseEntry::Append(&entries, PauseEntry::Audio, player);
     }

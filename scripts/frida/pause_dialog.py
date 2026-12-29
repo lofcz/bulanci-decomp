@@ -35,7 +35,7 @@ TARGETS = {
     "?GetNext@CDSChain@@QAEPAVCDSChained@@PAV2@@Z": 0x42F920,
     "?CollectPauseTimers@CGame@@QAEXPAVCDynPtrArray@@@Z": 0x412FA0,
     "?QueueActiveTimers@CLevelScript@@QAEXPAVCDynPtrArray@@@Z": 0x41BAB0,
-    "?activePlayers@@3VCDynPtrArray@@A": 0x4B020C,
+    "?activePlayers@CDSAudioPlayer@@0VCDynPtrArray@@A": 0x4B020C,
     "?Append@PauseEntry@@SAXPAVCDynPtrArray@@W4Kind@1@PAX@Z": 0x41AD80,
     "?Stop@CDSAudioPlayer@@QAEXE@Z": 0x43A4A0,
     "?SuspendSlot@IDSUpdated@@QAEXI@Z": 0x42F300,
@@ -149,7 +149,7 @@ def observe(work):
     agent = AGENT.replace("ENTRY", str(offsets[SYMBOL])).replace("SIZE", str(SIZE))
     agent = agent.replace("CURSOR_DRAW", str(offsets[CURSOR_DRAW]))
     agent = agent.replace("ARENA_CTOR", str(offsets[ARENA_CTOR]))
-    agent = agent.replace("ACTIVE_PLAYERS", str(offsets["?activePlayers@@3VCDynPtrArray@@A"]))
+    agent = agent.replace("ACTIVE_PLAYERS", str(offsets["?activePlayers@CDSAudioPlayer@@0VCDynPtrArray@@A"]))
     agent = agent.replace("HOOKS", json.dumps(hooks))
     traces, errors = [], []
     done = threading.Event()

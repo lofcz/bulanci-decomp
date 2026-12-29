@@ -30,8 +30,8 @@ ClassRegEntry* CDSDirectSound::GetObjectClassTable() {
 
 void CDSDirectSound::OnTimer(uint) {
     int refillRequests = 0;
-    for (int i = activePlayers.size; i; ) {
-        CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(activePlayers[--i]);
+    for (int i = CDSAudioPlayer::ActiveCount(); i; ) {
+        CDSAudioPlayer* player = CDSAudioPlayer::ActivePlayer(--i);
         if (player->OnPlaybackTick())
             ++refillRequests;
     }
@@ -46,9 +46,9 @@ void CDSDirectSound::Run() {
         if (stopping)
             return;
 
-        CDSLockGuard guard(&audioPlayerLock);
-        for (int i = streamingPlayers.size; i; ) {
-            CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(streamingPlayers[--i]);
+        CDSLockGuard guard(&CDSAudioPlayer::refillLock);
+        for (int i = CDSAudioPlayer::streamingPlayers.size; i; ) {
+            CDSAudioPlayer* player = CDSAudioPlayer::streamingPlayers.Get<CDSAudioPlayer>(--i);
             if (player->refillPending)
                 player->FillDirectSoundBuffer();
         }
@@ -64,9 +64,9 @@ void CDSDirectSound::HandleEvent(CDSEventRecord* event) {
         if (listener && listener != this)
             listener->SendEvent(CDSEventRecord::Notify, GameEvent::SoundEnded, event->first, 0);
     }
-    int index = activePlayers.IndexOf(player);
+    int index = CDSAudioPlayer::activePlayers.IndexOf(player);
     if (index >= 0)
-        activePlayers.RemoveRange(index, 1);
+        CDSAudioPlayer::activePlayers.RemoveRange(index, 1);
     player->ReleaseObject();
     ConsumeEvent(event);
 }
