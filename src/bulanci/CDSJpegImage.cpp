@@ -59,6 +59,7 @@ STATIC_ASSERT(sizeof(jpeg_decompress_struct) == 0x1b0);
 
 // IJG reads and writes RGB. The image plane stores BGR with a separate
 // stride, so swap only the pixels on this scanline and leave padding alone.
+// The PE uses the same AL/AH loop at 431C57, 431F41 and 431F69.
 static inline void SwapRedBlue(JSAMPROW row, JDIMENSION width) {
     do {
         JSAMPLE blue = row[0];
@@ -471,7 +472,7 @@ extern "C" void jinit_memory_mgr(j_common_ptr context) {
 // !FUNC 0x00431a70 END
 
 // !FUNC 0x00431b70 BEGIN
-/* 431B70-431CBE 0014E, including the catch at 431CA9 */
+/* 431B70-431CBF 0014F, including the catch at 431CA9 and its terminal INT3 */
 void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* image) {
     jpeg_error_mgr errors;
     jpeg_decompress_struct context;
