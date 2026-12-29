@@ -116,8 +116,7 @@ void CDSMpx::GetSourceInfo() {
     if (type->id == 0x27)
         return;
 
-    CDSDirectSound* sound = *reinterpret_cast<CDSDirectSound**>(&DAT_004b84bc);
-    if (!sound->HasAudioDevice())
+    if (!currentSound->HasAudioDevice())
         return;
 
     IDSStream* copy = backingStream->CreateFromSlice(streamOffset, streamLength);
