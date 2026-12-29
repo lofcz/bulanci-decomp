@@ -116,7 +116,7 @@ void CBulanek::OnTimer(uint index) {
                 if ((zones[i]->state & PlayerMask) &&
                         CheckSlotMaskCollisions(zones[i]->state & PlayerMask, zones[i]->id)) {
                     if (SetFacingTrack(zones[i]->id, false))
-                        RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(200)), EventSlot::TrackTime);
+                        RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(ReactionDelayMs)), EventSlot::TrackTime);
                     break;
                 }
             }
@@ -233,7 +233,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
             if (CheckSlotMaskCollisions(trackedZone->state & PlayerMask, trackedZone->id) &&
                     SetFacingTrack(trackedZone->id, false)) {
                 if (IsSpecialSlot())
-                    RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(200)), EventSlot::TrackTime);
+                    RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(ReactionDelayMs)), EventSlot::TrackTime);
                 else
                     RegisterEventSlot(FireTimer, CGaming::RandomRange(0, 3) * 500, EventSlot::TrackTime);
             }

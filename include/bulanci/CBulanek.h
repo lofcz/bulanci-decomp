@@ -128,6 +128,7 @@ private:
     bool unlimitedAmmo;
     bool invulnerable;
 
+    enum { ReactionDelayMs = 200 };
     double ScaledDelayMs(double delayMs) const {
         return 1.0 / (speed / 100.0) * delayMs;
     }
