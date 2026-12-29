@@ -1,5 +1,5 @@
 #include "CDSVideoPlayer.h"
-#include "CDSFlxFile.h"
+#include "IDSVideoSource.h"
 #include "ODSImage.h"
 #include "CDSException.h"
 #include "CDSClassRegistry.h"
@@ -92,7 +92,7 @@ void CDSVideoPlayer::AdvanceFrame() {
             SetEventDelayMs(FrameTimer, frameDelayOverrideMs);
         }
     }
-    entry.track->DecodeFrame(&entry.cursor, frame);
+    entry.track->DecodeFrame(entry.cursor, frame);
     if (++nextFrame == entry.track->frameCount)
         nextFrame = 0;
 }
@@ -107,7 +107,7 @@ void CDSVideoPlayer::SeekToFrame(int index) {
 
 void CDSVideoPlayer::BeginCurrentTrackPlayback() {
     TrackEntry& entry = tracks[currentTrack];
-    entry.track->ResetCursor(&entry.cursor, frame);
+    entry.track->ResetCursor(entry.cursor, frame);
     nextFrame = 0;
     if (!manualPlayback) {
         SetEventLastFireMs(FrameTimer, EventSlot::Now);

@@ -61,8 +61,8 @@ void CDSDsmFile::Read(Handle& handle, void* buffer, uint size) {
     }
 }
 
-void CDSDsmFile::DecodeFrame(uint* handle, IDSImage* image) {
-    Cursor* cursor = reinterpret_cast<Cursor*>(*handle);
+void CDSDsmFile::DecodeFrame(CursorHandle& handle, IDSImage* image) {
+    Cursor* cursor = reinterpret_cast<Cursor*>(handle);
     while (!cursor->pendingFrames) {}
     --cursor->pendingFrames;
     cursor->videoFrames.Lock();
@@ -120,7 +120,7 @@ void CDSDsmFile::Close(Handle handle) {
     ReleaseHandle(reinterpret_cast<Cursor*>(handle), Audio);
 }
 
-void CDSDsmFile::ReleaseCursor(uint cursor) {
+void CDSDsmFile::ReleaseCursor(CursorHandle cursor) {
     ReleaseHandle(reinterpret_cast<Cursor*>(cursor), Video);
 }
 
@@ -147,8 +147,8 @@ IDSAudioSource::Handle CDSDsmFile::Open() {
     return reinterpret_cast<Handle>(cursor);
 }
 
-uint CDSDsmFile::CreateCursor() {
-    return reinterpret_cast<uint>(AcquireHandle(Video));
+IDSVideoSource::CursorHandle CDSDsmFile::CreateCursor() {
+    return reinterpret_cast<CursorHandle>(AcquireHandle(Video));
 }
 
 IDSImage* CDSDsmFile::CreateBoundClone() {

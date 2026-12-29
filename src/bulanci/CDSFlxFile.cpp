@@ -250,8 +250,8 @@ void CDSFlxFile::DecodePaletteRgb(size_t bytes, const uchar* source, void* desti
 #endif
 }
 
-void CDSFlxFile::ResetCursor(uint* cursor, IDSImage*) {
-    *cursor = 0;
+void CDSFlxFile::ResetCursor(CursorHandle& cursor, IDSImage*) {
+    cursor = 0;
 }
 
 void CDSFlxFile::DecodeRegionList(size_t bytes, const uchar* source, CDSImage::Raster* image) {
@@ -315,10 +315,10 @@ IDSImage* CDSFlxFile::CreateBoundClone() {
     return image;
 }
 
-void CDSFlxFile::DecodeFrame(uint* cursor, IDSImage* image) {
+void CDSFlxFile::DecodeFrame(CursorHandle& cursor, IDSImage* image) {
     FlxFrame* frame;
     if (stream) {
-        stream->Seek(frameDataStart + *cursor, IDSStream::SeekFromStart);
+        stream->Seek(frameDataStart + cursor, IDSStream::SeekFromStart);
         uint size;
         stream->ReadBytes(&size, sizeof(size));
         if (!frameData.get())
@@ -327,10 +327,10 @@ void CDSFlxFile::DecodeFrame(uint* cursor, IDSImage* image) {
         frame->size = size;
         stream->ReadBytes(&frame->chunkCount, size - sizeof(size));
     } else {
-        frame = reinterpret_cast<FlxFrame*>(frameData.get() + *cursor);
+        frame = reinterpret_cast<FlxFrame*>(frameData.get() + cursor);
     }
 
-    const uint frameOffset = *cursor;
+    const uint frameOffset = cursor;
     bool dirty = false;
     IDSImage::Point delta;
     uchar chunksLeft = frame->chunkCount;
@@ -388,9 +388,9 @@ void CDSFlxFile::DecodeFrame(uint* cursor, IDSImage* image) {
     if (dirty)
         image->NotifyDirtyAll();
 
-    if (frameOffset == *cursor) {
-        *cursor += frame->size;
-        if (*cursor >= frameDataSize)
-            *cursor = loopOffset;
+    if (frameOffset == cursor) {
+        cursor += frame->size;
+        if (cursor >= frameDataSize)
+            cursor = loopOffset;
     }
 }

@@ -2,11 +2,10 @@
 
 #include <globals.h>
 #include "CDSArray.h"
-
-class IDSVideoSource;
+#include "IDSVideoSource.h"
 
 struct TrackEntry {
-    uint cursor;
+    IDSVideoSource::CursorHandle cursor;
     IDSVideoSource* track;
 };
 

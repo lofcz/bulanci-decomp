@@ -1,6 +1,7 @@
 #pragma once
 
-#include "CDSFlxFile.h"
+#include "IDSVideoSource.h"
+#include "IDSStream.h"
 #include "IDSAudioSource.h"
 #include "CDSMemQueue.h"
 #include "CDynPtrArray.h"
@@ -40,9 +41,9 @@ public:
     virtual void CloseStream() {}
     virtual void Preload() {}
     virtual void Serialize(IDSStream*) {}
-    virtual void ResetCursor(uint*, IDSImage*) {}
+    virtual void ResetCursor(CursorHandle&, IDSImage*) {}
     virtual void Read(Handle& handle, void* buffer, uint size);
-    virtual void DecodeFrame(uint* handle, IDSImage* image);
+    virtual void DecodeFrame(CursorHandle& handle, IDSImage* image);
     CDSDsmFile();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void ReleaseObject();
@@ -51,10 +52,10 @@ public:
     void ReleaseHandle(Cursor* cursor, uchar user);
     static void* CreateObject();
     virtual void Close(Handle handle);
-    virtual void ReleaseCursor(uint cursor);
+    virtual void ReleaseCursor(CursorHandle cursor);
     Cursor* AcquireHandle(uchar user);
     virtual Handle Open();
-    virtual uint CreateCursor();
+    virtual CursorHandle CreateCursor();
     virtual IDSImage* CreateBoundClone();
 };
 
