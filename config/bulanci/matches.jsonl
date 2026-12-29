@@ -1495,7 +1495,9 @@
 {"va":"0x0042ca30","source":"src/bulanci/CDSView.cpp","symbol":"?Invalidate@CDSView@@UAEXPBURECT@@_N@Z","size":171,"bindings":{"?Intersect@CDSRect@@QAEAAV1@ABURECT@@@Z":4403840}}
 {"va":"0x0042cae0","source":"src/bulanci/CDSView.cpp","symbol":"?AdaptDisplayRect@CDSView@@UAE_NPAVCDSRect@@@Z","size":200,"bindings":{"?ClampSize@CDSRect@@QAEAAV1@ABUSize@1@0@Z":4403920,"?SetActive@CDSView@@QAEX_N@Z":4375184,"_DAT_004b3b8c":4930444,"?UpdateInputChainOnMouseMove@CDSView@@QAEXXZ":4376704}}
 {"va":"0x0042cbb0","source":"src/bulanci/CDSView.cpp","symbol":"?GrowBy@CDSView@@QAEXHH@Z","size":55,"bindings":{}}
+{"va":"0x0042cbf0","source":"src/bulanci/CDSView.cpp","symbol":"?SetSize@CDSView@@QAEXHH@Z","size":57,"bindings":{}}
 {"va":"0x0042cc30","source":"src/bulanci/CDSView.cpp","symbol":"?OffsetRectAndAdapt@CDSView@@QAEXHH@Z","size":71,"bindings":{}}
+{"va":"0x0042cc80","source":"src/bulanci/CDSView.cpp","symbol":"?SetPosition@CDSView@@QAEXHH@Z","size":75,"bindings":{}}
 {"va":"0x0042ccd0","source":"src/bulanci/CControls.cpp","symbol":"?FocusSibling@CWindow@@QAE_N_N@Z","size":29,"bindings":{"?FindNextFocusable@CDSView@@QAEPAV1@_N@Z":4376160,"?AcquireKeyboardFocus@CDSView@@QAE_NXZ":4376800}}
 {"va":"0x0042ccf0","source":"src/bulanci/CDSView.cpp","symbol":"?Render@CDSView@@UAEXXZ","size":320,"bindings":{"?GetFirst@CDSChain@@QAEPAVCDSChained@@XZ":4388800,"_DAT_004b3b88":4930440,"_DAT_004b3b9c":4930460,"?Intersect@CDSRect@@QAEAAV1@ABURECT@@@Z":4403840,"?GetNext@CDSChain@@QAEPAVCDSChained@@PAV2@@Z":4389152}}
 {"va":"0x0042ce30","source":"src/bulanci/CDSView.cpp","symbol":"?CreateObject@CDSView@@SAPAXXZ","size":100,"bindings":{"__ehhandler$?CreateObject@CDSView@@SAPAXXZ":4690715,"___security_cookie":4918852,"??2@YAPAXI@Z":4488258,"??0CDSView@@QAE@XZ":4207312}}
