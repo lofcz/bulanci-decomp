@@ -112,7 +112,7 @@ void CGaming::InsertVampires() {
 /* 4205A0-42060E 0006E */
 void CGaming::InsertPlayers() {
     CGaming_SetEntityRegisterMode(1);
-    uchar count = game->mode;
+    uchar count = game->PlayerCount();
     for (uchar slot = 0; slot < count; ++slot)
         SpawnPlayerAtSlot(slot);
     if (count == 1) {
@@ -315,7 +315,7 @@ void CGaming::CheckTraceAreasForSlot(uint slot, DangerZoneNode* zone) {
 /* 419FD0-41A01C 0004C */
 void CGaming::UpdateTraceAreas(DangerZoneNode* zone) {
     if (next) {
-        for (uint slot = game->mode; slot; )
+        for (uint slot = game->PlayerCount(); slot; )
             CheckTraceAreasForSlot(--slot, zone);
         for (uint slot = SlotCount; slot > SlotCount - 3; )
             CheckTraceAreasForSlot(--slot, zone);
@@ -350,7 +350,7 @@ void CGaming::TickPlayerCollisions(CBulanek* actor) {
                     actor->ApplyPickup(0xff, slot);
             }
         }
-        if (game->mode == 1) {
+        if (game->PlayerCount() == 1) {
             if (actor->OverlapsEntity(pickups[0]))
                 OnPlayerCollectItem(actor, pickups[0], 0);
             if (actor->OverlapsEntity(pickups[3]))
@@ -795,7 +795,7 @@ void CGaming::RetestTraceAreasForEntity(CBulanek* actor) {
 
 // !FUNC 0x0041b620 BEGIN
 void CGaming::CollectPauseTimers(CDynPtrArray* entries) {
-    if (game->mode == 1 && !(Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
+    if (game->PlayerCount() == 1 && !(Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
         PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(0));
     if (!game->FirstLocalPlayer() && weaponCount > 2)
         PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(1));
@@ -835,7 +835,7 @@ void CGaming::OnShow(uchar shown) {
         if (!game->config.firstLocalPlayer && game->round.gameType == 1)
             game->StartCountdown();
 
-        uchar count = game->mode;
+        uchar count = game->PlayerCount();
         while (count)
             RetestTraceAreasForEntity(static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(--count)));
         if (CGaming_GetObjectAtSlotSafe(SlotCount - 1)) {
@@ -845,7 +845,7 @@ void CGaming::OnShow(uchar shown) {
 
         if (!game->config.firstLocalPlayer && weaponCount > 2) {
             uint delay = 5000;
-            if (game->mode == 1)
+            if (game->PlayerCount() == 1)
                 delay = 10000;
             Scheduler_RegisterEventSlot(1, delay, EventSlot::TrackTime | EventSlot::Repeat);
         }
@@ -1421,7 +1421,7 @@ CGaming::CGaming(CGame* owner) {
     try {
         if (weaponCount == 2)
             SpawnSpecialPickupIfAllowed(true);
-        if (game->mode == 1) {
+        if (game->PlayerCount() == 1) {
             CreateAnimation(&pickups[0], 0x10125, false);
             CreateAnimation(&pickups[1], 0x10126, false);
             CreateAnimation(&pickups[2], 0x100dd, false);
@@ -1432,7 +1432,7 @@ CGaming::CGaming(CGame* owner) {
         CDSView_AddChild(GetEntityRoot(), 0);
         scorePanel = new CPanel(game);
         CDSView_AddChild(scorePanel, 0);
-        for (uchar slot = 0; slot < game->mode; ++slot)
+        for (uchar slot = 0; slot < game->PlayerCount(); ++slot)
             scorePanel->UpdatePlayerAmmoStrip(static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(slot)));
     } catch (...) {
         entityRoot->ReleaseObject();

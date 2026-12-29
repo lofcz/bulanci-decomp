@@ -27,6 +27,39 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     friend class CChatEdit;
     friend class CGameTypeDlg;
     friend class CPauseDlg;
+    enum SessionState {
+        Inactive, Joining, WaitingForPlayers, Configuring, WaitingForLevel, CountingDown, Playing
+    };
+    enum NetCommand {
+        NetJoin = 0,
+        NetRoster = 1,
+        NetRename = 2,
+        NetColor = 3,
+        NetGameType = 4,
+        NetLevel = 5,
+        NetChat = 6,
+        NetCountdown = 7,
+        NetReady = 8,
+        NetProgress = 9,
+        NetMidGameStatus = 10,
+        NetPause = 11,
+        NetEquipWeapon = 12,
+        NetInput = 13,
+        NetFire = 14,
+        NetHit = 15,
+        NetRespawn = 16,
+        NetReload = 17,
+        NetTime = 18,
+        NetSpecialPickupSpawn = 19,
+        NetSpecialPickup = 20,
+        NetScript = 21,
+        NetTeamScore = 22,
+        NetOpposingScore = 23,
+        NetPickupSpawn = 24,
+        NetPickup = 25,
+        NetGameOption = 100
+    };
+
     // The configuration and network records use 35-byte players and 13-byte slots.
 #pragma pack(push, 1)
     struct SlotProfile {
@@ -148,14 +181,14 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     STATIC_ASSERT(sizeof(ColorSeed) == 4);
     STATIC_ASSERT(sizeof(ScriptMessage) == 4096);
 
-    uchar gameType;
+    uchar sessionState;
     CBulanciConfigStore config;
     uchar unknownBA[2];
     CLevelNameList levelNames;
     CDsString level;
     CBulanciConfigStore::Level* selectedLevel;
     uint seed;
-    uchar mode;
+    uchar playerCount;
     uchar joinedPlayers;
     uchar slotCount;
     uchar localSlot;
@@ -280,7 +313,7 @@ public:
     // !DECL 0x00412640 END
     uchar FirstLocalPlayer() const { return config.firstLocalPlayer; }
     uchar LocalPlayerCount() const { return config.localPlayerCount; }
-    uchar PlayerCount() const { return mode; }
+    uchar PlayerCount() const { return playerCount; }
     bool IsCommitted() const { return config.committed != 0; }
     CBulanciConfigStore& Settings() { return config; }
     CBulanciConfigStore::Level* GetLevel(int index) {
