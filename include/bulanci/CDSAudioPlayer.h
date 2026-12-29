@@ -6,7 +6,7 @@
 class CDSAudioPlayer {
 public:
 	// !DECL 0x0043a4f0 BEGIN
-	/* 43A4F0 */ void CDSAudioPlayer_ctor(void* param_1);
+	/* 43A4F0 */ CDSAudioPlayer* CDSAudioPlayer_ctor();
 	// !DECL 0x0043a4f0 END
 	// !DECL 0x0043a570 BEGIN
 	/* 43A570 */ uchar* CDSAudioPlayer_GetTypeInfo();
@@ -42,6 +42,24 @@ public:
 	// !DECL 0x0043a9d0 BEGIN
 	/* 43A9D0 */ uchar CDSAudioPlayer_Play(uchar param_1);
 	// !DECL 0x0043a9d0 END
+private:
+    const void* const* vtable;
+    const void* const* refVtable;
+    int refs;
+    IDSAudioSource* source;
+    uint state;
+    void* soundBuffer;
+    void* context;
+    uchar streaming;
+    uchar mode;
+    uchar flags[7];
+    uint bytesRead;
+    void* sourceHandle;
+    uint bufferBytes;
+    uint chunkBytes;
+    uint positions[3];
+    uint counters[4];
+    int volume;
 };
 
 #endif

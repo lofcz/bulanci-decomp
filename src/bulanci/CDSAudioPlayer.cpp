@@ -2,7 +2,39 @@
 
 // !FUNC 0x0043a4f0 BEGIN
 /* 43A4F0-43A567 00077 */
-void CDSAudioPlayer::CDSAudioPlayer_ctor(void* param_1) { STUB_BODY(); }
+CDSAudioPlayer* CDSAudioPlayer::CDSAudioPlayer_ctor() {
+    extern const void* const audioPlayerVtable[];
+    extern const void* const audioPlayerRefVtable[];
+    extern uint audioPlayerSharedState[4];
+    refs = 1;
+    vtable = audioPlayerVtable;
+    refVtable = audioPlayerRefVtable;
+    source = 0;
+    state = 0;
+    soundBuffer = 0;
+    context = 0;
+    bytesRead = 0;
+    flags[0] = 0;
+    flags[4] = 0;
+    flags[1] = 1;
+    flags[5] = 0;
+    flags[6] = 0;
+    flags[2] = 0;
+    flags[3] = 0;
+    counters[2] = 0;
+    counters[3] = 0;
+    counters[0] = 0;
+    counters[1] = 0;
+    if (!DAT_004b8384) {
+        audioPlayerSharedState[0] = 0;
+        audioPlayerSharedState[1] = 0;
+        audioPlayerSharedState[2] = 0;
+        audioPlayerSharedState[3] = 0;
+        DAT_004b8384 = 1;
+    }
+    volume = 100;
+    return this;
+}
 // !FUNC 0x0043a4f0 END
 
 // !FUNC 0x0043a570 BEGIN
