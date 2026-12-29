@@ -159,7 +159,7 @@ void CPoemScroller::PickNextPoem() {
     textImage = new CDSImage(reinterpret_cast<const IDSImage::Point&>(area.right),
                             ScreenFormat(), false);
     textImage->FillRect(0, 0, 0xffffff);
-    textImage->transparent = 0;
+    textImage->colorKey = 0;
     font->LayOutAndRender(
         poem->GetText(), &area, textImage, style);
 
@@ -168,7 +168,7 @@ void CPoemScroller::PickNextPoem() {
     masks[0].allocate(size);
     masks[1].allocate(size);
     canvas.CDSImage_Allocate(width, fadeHeight, textImage->format, false, -1);
-    canvas.transparent = 0;
+    canvas.colorKey = 0;
     // Q14: Initialize the fade counters before fetching the two mask buffers.
     uchar opacity = 256 / fadeHeight;
     int rows = fadeHeight;

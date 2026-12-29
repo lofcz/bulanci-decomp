@@ -41,7 +41,7 @@ public:
 	CDSStreamRef stream;
 	CDSHeapBuffer buffer;
 	uint firstFrameOffset, dataSize, frameSize;
-	int transparent;
+	int colorKey;
 
 	virtual CDSObject* GetOwner();
 	virtual uint CreateCursor() { return 0; }

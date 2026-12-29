@@ -89,8 +89,8 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     uint colors[256];
     for (int i = 0; i < 256; ++i)
         colors[i] = (255 - i) * 0x10001 + i * 0x100;
-    picture.transparent = 0;
-    glyph.transparent = 3;
+    picture.colorKey = 0;
+    glyph.colorKey = 3;
     const RECT offset = {-3, -2, 28, 7};
     const RECT character = {3, 1, 14, 7}, label = {-2, 0, 9, 6};
     uint options[] = {8, 0x757575, 0, 0, reinterpret_cast<uint>(colors)};
@@ -116,7 +116,7 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     memset(strip.pixels.get(), 255, strip.ComputeAllocationSize());
     const RECT text = {0, -2, 31, 38}, scroll = {-3, 2, 28, 42};
     if (!compareBlit(retail, strip, 0, page, &text)) return -406;
-    strip.transparent = 0;
+    strip.colorKey = 0;
     strip.AllocMaskPlane();
     for (int j = 0; j < strip.GetMaskSize(); ++j)
         strip.mask.get()[j] = static_cast<uchar>(j * 17);

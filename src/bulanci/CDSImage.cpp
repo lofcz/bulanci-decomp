@@ -702,7 +702,7 @@ void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT*
 
     enum { OverrideKey = 1, OverrideOpacity = 4, OverridePalette = 8,
            ForceFallback = 0x10, OverrideMask = 0x20 };
-    int key = source->transparent;
+    int key = source->colorKey;
     const int pair = CDSRasterBlit::TableIndex(source->format, format);
     uint alpha = source->opacity * 0x10101;
     const void* palette = source->GetPaletteBuffer();
@@ -764,7 +764,7 @@ void CDSImage::Serialize(IDSStream* stream) {
     stream->WriteBytes(&dimensions, sizeof(dimensions));
     stream->WriteBytes(&format, sizeof(format));
     stream->WriteBytes(&stride, sizeof(stride));
-    stream->WriteBytes(&transparent, sizeof(transparent));
+    stream->WriteBytes(&colorKey, sizeof(colorKey));
     stream->WriteBytes(&opacity, sizeof(opacity));
     stream->WriteBytes(&paletteEntries, sizeof(paletteEntries));
     stream->WriteBytes(&hasMask, sizeof(hasMask));
@@ -789,7 +789,7 @@ void IDSImage::BindFromSurfaceDesc(const DrawSurfaceDesc& desc) {
     format = MapBitCountToFormat(desc.bitCount);
     paletteEntries = imageColorCounts[format];
     stride = desc.pitch;
-    transparent = NoColorKey;
+    colorKey = NoColorKey;
     opacity = 255;
     ResetClip();
 
@@ -842,7 +842,7 @@ void IDSImage::CDSImage_Allocate(int width, int height, int type, char packed, i
         stride = (stride + sizeof(DWORD) - 1) & ~(sizeof(DWORD) - 1);
 
     pixels.allocate(ComputeAllocationSize());
-    transparent = NoColorKey;
+    colorKey = NoColorKey;
     opacity = 255;
     ResetClip();
 }
@@ -889,7 +889,7 @@ void CDSImage::Deserialize(IDSStream* stream) {
     stream->ReadBytes(&dimensions, sizeof(dimensions));
     stream->ReadBytes(&format, sizeof(format));
     stream->ReadBytes(&stride, sizeof(stride));
-    stream->ReadBytes(&transparent, sizeof(transparent));
+    stream->ReadBytes(&colorKey, sizeof(colorKey));
     stream->ReadBytes(&opacity, sizeof(opacity));
     stream->ReadBytes(&paletteEntries, sizeof(paletteEntries));
     stream->ReadBytes(&hasMask, sizeof(hasMask));

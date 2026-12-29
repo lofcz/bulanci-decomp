@@ -58,7 +58,7 @@ public:
 
     Point dimensions;
     int format, stride;
-    int transparent;
+    int colorKey;
     uchar opacity;
     CDSHeapBuffer pixels, mask;
     CDSRect clip;

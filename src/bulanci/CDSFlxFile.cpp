@@ -9,7 +9,7 @@ CDSObject* CDSFlxFile::GetOwner() {
 
 struct FlxHeader {
     uint totalSize, maxFrameSize, firstFrameOffset;
-    int transparent;
+    int colorKey;
     CDSImage::Point dimensions;
     int format;
     uint durationMs, frameCount;
@@ -383,7 +383,7 @@ void CDSFlxFile::Deserialize(IDSStream* source) {
     dataSize = header.totalSize - sizeof(header);
     firstFrameOffset = header.firstFrameOffset;
     frameSize = header.maxFrameSize;
-    transparent = header.transparent;
+    colorKey = header.colorKey;
 }
 // !FUNC 0x00432ac0 END
 
@@ -401,7 +401,7 @@ void CDSFlxFile::CloseStream() {
 // !FUNC 0x00432be0 BEGIN
 IDSImage* CDSFlxFile::CreateBoundClone() {
     IDSImage* image = new CDSImage(dimensions, format, true);
-    image->transparent = transparent;
+    image->colorKey = colorKey;
     return image;
 }
 // !FUNC 0x00432be0 END
