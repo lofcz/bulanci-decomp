@@ -180,8 +180,7 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint 
     if (font.value)
         font.value->ReleaseObject();
     font.value = resource;
-    style.charSpacing = charSpacing;
-    style.lineSpacing = 0;
+    style.SetSpacing(charSpacing, 0);
     style.flags = flags | 0x14;
     style.color = ~0u;
     style.colors = reinterpret_cast<uint*>(&DAT_004ae418);
