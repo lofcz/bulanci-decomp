@@ -2,10 +2,6 @@
 #include "CBulanek.h"
 #include "CGaming.h"
 
-static inline bool MissingFlags(ushort flags, ushort mask) {
-    return (ushort(~flags) & mask) != 0;
-}
-
 // !FUNC 0x0041a920 BEGIN
 /* 41A920-41A965 00045 */
 CTeleportPoint::CTeleportPoint() {}
@@ -34,7 +30,7 @@ void* CTeleportPoint::CTeleportPoint_Ctor(void* param_1, uchar param_2, uchar pa
 /* 41FED0-41FF8E 000BE */
 void CTeleportPoint::OnFrameTime(CDSImage::Raster*, uint time) {
     if (centerOnTarget) {
-        if (ushort(time) != 0xffff || MissingFlags(gaming->GetFlags(), Modal))
+        if (ushort(time) != 0xffff || gaming->MissingFlags(Modal))
             return;
         target->FinishTeleport();
     } else if (ushort(time) == 0) {
