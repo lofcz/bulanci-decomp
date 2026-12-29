@@ -125,8 +125,8 @@ and was reverse-engineered from the binary plus its decompiled CDS\* classes.
 | 94      | `Sign`            | A packed date, two counted strings (content and copyright) and an edition byte. The editor uses UTF-16LE. The older Bulánci 1.00 and Combat Pillows packs use single-byte strings. The edition byte is optional before 2002-03-13. |
 | 2026    | `Script`          | `CLevelScript`. int32 codeLen, int32 nExports, int32 nVars, byte[codeLen] bytecode, int32[nExports] entries — see disassembler below. |
 | 2043    | `Poem`            | `CPoem`. u32 charCount, char[charCount] UTF-16LE consumed by the main-menu `CPoemScroller`. Inline markup is per-line (parsed by `TextShaper_LayOutAndRender @ 0x004375e0`, see [`../../ghidra_analysis/main_menu.md`](../../ghidra_analysis/main_menu.md) §9.3): `\n` = line break (no auto-wrap), `\1<text>\n` = CENTER, `\2<text>\n` = RIGHT, `\t` = 4-space tab, no prefix = LEFT. Typical layout is `\1Title\n` + verses + `\2by Author\n`. The unpacker writes the byte-faithful source to `*.bin` and a readable rendering to `*.txt` (each line prefixed with `[CENTER]` / `[RIGHT]` when the source carries the marker; tabs expanded; trailing `\0` stripped). |
-| 2050    | `HistoryScript`   | `CHistoryScript` — a `CDSScript` subclass behind the history dialog. Wire format identical to ClassID 2026; only the runtime opcode-45..52 extension differs (8 entries at `0x004af7ac`, not yet named). Disassembled with the base 0..44 opcode set; ext opcodes render as `<UNKNOWN op=N>`. |
-| 2076    | `HelpScript`      | `CHelpScript` — same as 2050 but for the help dialog (ext table at `0x004af2fc`). |
+| 2050    | `HistoryScript`   | [`CHistoryScript`](../../src/bulanci/CHistoryScript.cpp) uses the same header as class 2026. Its eight page opcodes include `CreateMovieView` at 52. |
+| 2076    | `HelpScript`      | [`CHelpScript`](../../src/bulanci/CHelpScript.cpp) uses the same page operations through opcode 51. Opcode 52 creates a button. |
 
 The per-language UI string pool used by every dialog in `bulanci.exe`
 (`CDSStaticTexts`, 127 UTF-16LE entries) is **not** a `.eap` resource —
@@ -137,72 +137,62 @@ the layout.
 
 ## Script bytecode disassembler
 
-`Script` (ClassID 2026) bodies are disassembled to `*.script.asm` per the
-opcode table in [`Opcode.cs`](../../editor_il_spy/Editor.Scripts/Opcode.cs).
-Each function entry starts with `byte varCount` followed by commands. The
-disassembler renders inline nested arguments compactly, e.g.
+The unpacker writes `*.script.asm` for level, help and history scripts.
+A function begins with a byte giving the number of local variables.
+Commands can take nested expressions as arguments. This excerpt comes
+from level resource 65858 in the 1.80 master pack.
 
 ```
-fn export#1 @ 0x0093  ; OnInit()  -- fires once during CBulanci construction; level scene setup happens here
+fn export#1 @ 0x0093  ; Initialize()  -- sets up the level after CGaming binds the script
   ; varCount=0
     @0x0094  RegisterTimer(IntConst(0), Add(Mul(Rand(IntConst(0), IntConst(10)), IntConst(1000)), IntConst(5000)), IntConst(6))
     @0x00b6  LoadPreface(65640)
-    @0x00bb  SetMusic(65863, 0)
+    @0x00bb  SetMusic(65869, 0)
     @0x00c4  SetInsertMode(IntConst(0))
-    @0x00ca  InsertView(CreateImage(IntConst(0), IntConst(0), 65643))
-    @0x00da  SetInsertMode(IntConst(2))
-    @0x00e0  InsertView(CreateObstacle(IntConst(170), IntConst(140), IntConst(265), IntConst(180)))
-    ...
+    @0x00ca  InsertView(CreateImage(IntConst(0), IntConst(0), 65639))
 ```
 
-The native game's master-pack scripts use a *superset* of the editor's
-opcode enum. All 103 opcodes (45 base `CDSScript` + 58 `CLevelScript`
-extension entries) are documented in
-[`../../ghidra_analysis/script_dispatch_table.md`](../../ghidra_analysis/script_dispatch_table.md);
-every handler in `bulanci.exe` has been hand-disassembled to recover
-both its argument shape and a human-readable name. Names come from the
-editor's `Editor.Scripts.Opcode` enum where possible; for the 36 game-
-only opcodes the editor never emits, the unpacker uses a reverse-
-engineered name that describes the engine call the handler forwards to
-(e.g. `BindToSlot`, `PlayAnim`, `TimerStart`, `CollResize`). The
-mapping reads naturally even when handlers compose deeply, e.g.
-`PlayAnim(GetSlot(IntConst(6)), IntConst(0))`.
+All three script classes use [`CDSScript`](../../src/bulanci/CDSScript.cpp)
+opcodes 0–44. [`CLevelScript`](../../src/bulanci/CLevelScript.cpp) adds
+45–102. The [editor opcode list](../../editor_il_spy/Editor.Scripts/Opcode.cs)
+covers a subset of these instructions. Help and history scripts use
+their own opcodes 45–52.
 
-The script's **exports table is positional** — index N is wired to a
-fixed lifecycle event by the engine. A `CLevelScript` always declares
-exactly 11 exports (`exports[0..10]`); each is fired by a different
-engine call-site, with a fixed argc and a fixed argv shape. The
-disassembler renders every export as `fn export#N @ 0xNNNN  ; Name(args)
--- when it fires`, e.g.
+### Level exports
 
-```
-fn export#3  @ 0x04bc  ; OnBitmapEvt(slot, evt)   -- fires when a CBitmap
-                                                    sub-view emits an event …
-fn export#6  @ 0x0935  ; OnTimer(slotId)          -- fires when a
-                                                    RegisterTimer countdown
-                                                    hit zero …
-fn export#10 @ 0x049a  ; OnGameStart()            -- fires when the level
-                                                    transitions from
-                                                    loaded/paused to running …
-```
+The export index selects the event in
+[`LevelEvent`](../../include/bulanci/GameEvent.h). The disassembler
+keeps the original table order and uses sorted addresses to find
+function boundaries. In resource 65859, export 10 (`Start`, `0x049a`)
+precedes export 3 (`ImageNotify`, `0x04bc`) in the bytecode.
 
-Note the second example: `OnGameStart` lives at a *lower* bytecode
-address (0x049a) than `OnBitmapEvt` (0x04bc) — the master pack scripts
-do **not** put their exports in address order, so the disassembler is
-careful to label by exports-table position and pick each function's end
-from the sorted-address neighbour. The full per-export contract (which
-engine function fires it, what each argument means, what triggers it in
-the game world) is in
-[`../../ghidra_analysis/script_lifecycle.md`](../../ghidra_analysis/script_lifecycle.md).
+| Index | Signature | Meaning |
+|---:|---|---|
+| 0 | `Describe(language)` | Sets globals 0, 1 and 2 to the level title, version and GUID. |
+| 1 | `Initialize()` | Builds the level after the arena binds the script. |
+| 2 | `Shutdown()` | Runs before the arena releases its entities. |
+| 3 | `ImageNotify(slot, marker)` | Reports a frame marker from a registered bitmap. |
+| 4 | `Hit(victim, attacker, direction)` | Returns hit credit. The direction comes from the low two bits of the hit flags. |
+| 5 | `HitSuccess(attacker, victim)` | Reports a credited hit to the attacker. |
+| 6 | `Timer(index)` | Receives the index of the script timer that fired. |
+| 7 | `EnterZone(zoneId, actorSlot)` | An actor entered a script trace area. |
+| 8 | `LeaveZone(zoneId, actorSlot)` | An actor left a script trace area. |
+| 9 | `Receive(stream)` | Receives a custom network payload with the communication stream rewound. |
+| 10 | `Start()` | Runs when the arena is shown, before level music starts. |
 
-The disassembler also recognises functions with branchy control flow
-(`If*`, `Goto`, `Switch`, `Select`) and walks all reachable bytes inside
-them. Functions without branches stop at the first `Return`, and any
-trailing bytes are flagged as `; (N byte(s) of unreachable tail/inline
-helper)` — typically these are subroutines that `Call` opcodes target
-but the export table doesn't list as top-level entries. As a result no
-`<UNKNOWN op=N>` markers should ever appear in a freshly unpacked
-`.script.asm`.
+[`CBulanciConfigStore`](../../src/bulanci/CBulanciConfigStore.cpp) reads the
+level metadata. [`CGaming`](../../src/bulanci/CGaming.cpp) dispatches the
+arena events and [`CLevelScript::OnTimer`](../../src/bulanci/CLevelScript.cpp)
+dispatches timer events. The disassembler also follows `Call` targets
+outside the export table, including the editor's
+[`MakeTeleport`](../../editor_il_spy/Editor.Scripts/MakeTeleport.cs) helper.
+
+### Page exports
+
+Help and history use [`PageNavigation::BuildPage`](../../include/bulanci/PageNavigation.h)
+at index 0. [`CHelpDlg`](../../src/bulanci/CHelpDlg.cpp) and
+[`CHistoryDlg`](../../src/bulanci/CHistoryDlg.cpp) set the page view, then
+call `BuildPage(argument)` with the integer 1 to populate it.
 
 ## Name resolution from `.eapres`
 
@@ -234,15 +224,9 @@ for the engine-side reference.
 
 ## What is still out of scope
 
-- **Exact authoritative names** for the 36 game-only opcodes in the
-  `CLevelScript` extension table. Argument shapes and runtime
-  behaviours are recovered, and each opcode now has a descriptive name,
-  but those names reflect the engine call the handler forwards to (e.g.
-  `RegisterTimer`, `PlayAnim`, `CollInsert`) rather than the original
-  C++ identifier from the lost developer-side source. See the "What's
-  still unknown" section of
-  [`../../ghidra_analysis/script_dispatch_table.md`](../../ghidra_analysis/script_dispatch_table.md)
-  for the handful of names that are best-effort guesses.
+- Original names for game-only opcodes. The disassembler uses descriptive
+  mnemonics. The native dispatch tables above give the operation associated
+  with each numeric opcode.
 - A native C++ port of the unpacker. The Phase 1 unpacker is intentionally
   a Python throwaway tool; a parallel MSVC C++ implementation will land
   when we build the proper toolchain.

@@ -734,10 +734,6 @@ def _save_script(raw: bytes, base: Path, *, kind: str = "level_script") -> dict:
     meta["script"]["entryPoints"] = exports
     (base.with_suffix(".script.bin")).write_bytes(code)
 
-    # Disassemble bytecode. The opcode table is chosen by `kind`:
-    #   level_script   -> full coverage (base 0..44 + CLevelScript 45..102)
-    #   help_script    -> base only; 45..52 render as <UNKNOWN> until traced
-    #   history_script -> ditto
     try:
         asm = _disassemble_script(code, exports, kind=kind)
         out = base.with_suffix(".script.asm")
@@ -971,56 +967,22 @@ _SCRIPT_OPCODES = {
 }
 
 
-# Per-export lifecycle annotation for `CLevelScript`-shaped scripts. The
-# engine invokes export#N for fixed lifecycle events (see
-# `../../ghidra_analysis/script_lifecycle.md`). For scripts that follow that
-# contract (every level script in the master pack does), the annotation
-# makes the disassembly much easier to read. Scripts with fewer exports
-# (e.g. help-page or history-page scripts only define export#0) just get
-# the export#0 label and the rest are left bare.
-# Each entry is (name, description, signature). `signature` is appended
-# after the name in the disassembly label so the argument shape the engine
-# guarantees is always visible. Mapping verified against every xref to
-# `CDSScript::CallExport` (`FUN_00438c40`) in `bulanci.exe`; see
-# `../../ghidra_analysis/script_lifecycle.md` for the full evidence chain.
-_LEVEL_SCRIPT_EXPORT_NAMES = {
-    0:  ("GetInfo",     "writes globals 0/1/2 = name/type/GUID for the level/help/history picker",
-         "(language)"),
-    1:  ("OnInit",      "fires once during CBulanci construction; level scene setup happens here",
-         "()"),
-    2:  ("OnDeinit",    "fires once during CGaming destruction; resource teardown",
-         "()"),
-    3:  ("OnBitmapEvt", "fires when a CBitmap sub-view emits an event (animation frame end, "
-                        "click/hit). slot = view.@0x70 = its CGaming slot, evt = the event code",
-         "(slot, evt)"),
-    4:  ("OnSlotPlaced", "fires when CExplosion / net-msg-0x0f spawns or moves a slot via "
-                         "`FUN_00417e80` and msg 0xd7 reaches it. slot = destination slot, "
-                         "msgHi/msgLo = the upper/lower halves of the spawn parameter",
-         "(slot, msgHi, msgLoBits)"),
-    5:  ("OnSlotDisplaced", "companion to OnSlotPlaced: fires on a *second* slot when its "
-                            "occupant gets displaced by a OnSlotPlaced event (msg 0xd8). "
-                            "slot = the displaced slot, byParam = the slot that displaced it",
-         "(slot, byParam)"),
-    6:  ("OnTimer",     "fires when a `RegisterTimer(slotId, delay, flags)` countdown (opcodes "
-                        "68..72; timer table at `this+0x440`) expires; the slot id passed back "
-                        "is the same slotId originally registered",
-         "(slotId)"),
-    7:  ("OnEnter",     "fires when a player/entity *enters* a `DefineTraceArea` rectangle. "
-                        "traceId = the first arg passed to DefineTraceArea, entitySlot = the "
-                        "0..3 player slot (or 0x88-N for slots 4..7) that crossed the boundary",
-         "(traceId, entitySlot)"),
-    8:  ("OnLeave",     "fires when a player/entity *leaves* a `DefineTraceArea` rectangle "
-                        "(symmetric to OnEnter, same argument shape)",
-         "(traceId, entitySlot)"),
-    9:  ("OnNetCustom", "fires from `CGame::ProcessNetMessage` case 0x15 with a stream handle. "
-                        "Scripts typically `StrmRead(handle, 1)` the leading opcode byte and "
-                        "switch on it to dispatch their own RPC sub-protocol",
-         "(streamHandle)"),
-    10: ("OnGameStart", "fires from `CGaming::FUN_0041c140(true)` whenever the level "
-                        "transitions from paused/loaded to running (level start, post-pause "
-                        "resume). Music is started and engine-side timer slots 1/2 are armed "
-                        "right after this returns",
-         "()"),
+_LEVEL_SCRIPT_EXPORTS = {
+    0: ("Describe(language)", "writes title, version and GUID to globals 0, 1 and 2"),
+    1: ("Initialize()", "sets up the level after CGaming binds the script"),
+    2: ("Shutdown()", "runs before CGaming releases the level's entities"),
+    3: ("ImageNotify(slot, marker)", "reports a frame marker from a registered bitmap"),
+    4: ("Hit(victim, attacker, direction)", "returns hit credit for the attacker"),
+    5: ("HitSuccess(attacker, victim)", "notifies the attacker of a credited hit"),
+    6: ("Timer(index)", "reports which script timer fired"),
+    7: ("EnterZone(zoneId, actorSlot)", "an actor entered a script trace area"),
+    8: ("LeaveZone(zoneId, actorSlot)", "an actor left a script trace area"),
+    9: ("Receive(stream)", "receives a custom network payload with the stream positioned at byte zero"),
+    10: ("Start()", "runs when CGaming is shown, before level music starts"),
+}
+
+_PAGE_SCRIPT_EXPORTS = {
+    0: ("BuildPage(argument)", "the dialog passes 1 to populate its page view"),
 }
 
 
@@ -1029,32 +991,11 @@ def _disassemble_script(
     exports: List[int],
     kind: str = "level_script",
 ) -> str:
-    """Render the bytecode as a human-readable listing.
+    """Disassemble a level, history or help script with its own extension table.
 
-    `kind` selects which extension opcode table (45..) to merge in:
-
-    * ``"level_script"`` – the canonical 58-entry `CLevelScript` extension
-      at `0x004af018`. Fully named.
-    * ``"history_script"`` – the 8-entry `CHistoryScript` extension at
-      `0x004af7ac`. Handler addresses are recorded in
-      `_HISTORYSCRIPT_EXT_OPCODES`'s preamble; not yet named, so opcodes
-      45..52 render as ``<UNKNOWN op=N>``.
-    * ``"help_script"`` – ditto for `CHelpScript` (table at `0x004af2fc`).
-
-    Functions are anchored at the export offsets. The first byte at every
-    function entry is `byte varCount`. We then iterate top-level commands;
-    nested args within a command appear inline (so `SetGlobalVar 1 IntConst 1000`
-    renders compactly).
-
-    IMPORTANT: the exports table is **positional, not address-sorted**. The
-    engine indexes it by lifecycle-event slot (`exports[0]` is always
-    `GetInfo`, `exports[1]` is always `OnInit`, etc. — see
-    `../../ghidra_analysis/script_lifecycle.md`). Several scripts in the master
-    pack place lifecycle exports out of address order (e.g.
-    `res_0000065859`'s `OnGameStart` lives at offset 1178, *before*
-    `OnBitmapEvt` at 1212), so sorting the table by address scrambles the
-    `export#N` labels. Walk the exports list in its original order and
-    use a separate sorted-address pass purely to find function ends.
+    The export index selects the event in LevelEvent or PageNavigation.
+    Keep the stored order for labels and use sorted offsets for boundaries.
+    Each function starts with a local variable count followed by commands.
     """
     opcodes = _SCRIPT_OPCODES.get(kind)
     if opcodes is None:
@@ -1248,25 +1189,13 @@ def _disassemble_script(
         lines.append("; (no exports; full code dump)")
         disasm_function(0, len(code))
     else:
-        # A CLevelScript-shaped script has exactly 11 exports (indices
-        # 0..10, see `../../ghidra_analysis/script_lifecycle.md`). When that
-        # signature matches, label each export with its lifecycle role so
-        # the disassembly reads as event handlers rather than anonymous
-        # functions. Scripts with a different shape (help/history pages
-        # only use export#0) get the bare `export#N` label for indices
-        # we don't have a contract for.
-        looks_like_level_script = len(exports_int) == 11
+        roles = _LEVEL_SCRIPT_EXPORTS if kind == "level_script" else _PAGE_SCRIPT_EXPORTS
         for i, fs in enumerate(exports_int):
             fe = next_addr_after.get(fs, len(code))
             lines.append("")
-            role = _LEVEL_SCRIPT_EXPORT_NAMES.get(i) if looks_like_level_script else None
-            if role is None and i == 0:
-                # Every script uses export#0 as `GetInfo(language)`, so
-                # label it even when the script doesn't look like a level.
-                role = _LEVEL_SCRIPT_EXPORT_NAMES[0]
-            if role is not None:
-                name, desc, sig = role
-                lines.append(f"fn export#{i} @ {fs:#06x}  ; {name}{sig}  -- {desc}")
+            if i in roles:
+                signature, description = roles[i]
+                lines.append(f"fn export#{i} @ {fs:#06x}  ; {signature}  -- {description}")
             else:
                 lines.append(f"fn export#{i} @ {fs:#06x}:")
             disasm_function(fs, fe)
