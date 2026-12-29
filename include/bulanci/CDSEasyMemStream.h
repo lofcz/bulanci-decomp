@@ -14,6 +14,7 @@ class CDSEasyMemStream : public CDSObject::VirtualBase, public IDSReferenced, pu
     CDSHeapBuffer buffer;
 
 public:
+    CDSEasyMemStream() {}
     virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual void Flush() {}
@@ -69,6 +70,9 @@ public:
 	// !DECL 0x00430a70 BEGIN
 	/* 430A70 */ uchar* GetBuffer();
 	// !DECL 0x00430a70 END
+	// !DECL 0x00430c50 BEGIN
+	/* 430C50 */ static void* CreateObject();
+	// !DECL 0x00430c50 END
 	// !DECL 0x00430d60 BEGIN
 	/* 430D60 */ void CDSEasyMemStream_InitBackingBuffer(int initialCapacity, int growthStep);
 	// !DECL 0x00430d60 END

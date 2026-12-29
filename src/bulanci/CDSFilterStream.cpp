@@ -64,6 +64,13 @@ void CDSFilterStream::ReleaseInnerStream() {
 }
 // !FUNC 0x00430400 END
 
+// !FUNC 0x00430b40 BEGIN
+/* 430B40-430B82 00042 */
+void* CDSFilterStream::CreateObject() {
+    return new CDSFilterStream;
+}
+// !FUNC 0x00430b40 END
+
 // !FUNC 0x00430b90 BEGIN
 /* 430B90-430C0A 0007A */
 CDSFilterStream::~CDSFilterStream() {

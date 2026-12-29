@@ -88,6 +88,11 @@ CDSStrmResInfo* CDSStreamStorage::FindResource(uint key) {
 }
 // !FUNC 0x00433cb0 END
 
+// !FUNC 0x00433df0 BEGIN
+/* 433DF0-433E56 00066 */
+CDSStreamStorage::CDSStreamStorage() {}
+// !FUNC 0x00433df0 END
+
 // !FUNC 0x00433e60 BEGIN
 /* 433E60-433EFF 0009F */
 CDSStreamStorage::~CDSStreamStorage() {
@@ -134,6 +139,13 @@ CDSRegisteredObject* CDSStreamStorage::LoadEntry(CDSStrmResInfo* info, IDSStorag
     return resource;
 }
 // !FUNC 0x00433f70 END
+
+// !FUNC 0x004340f0 BEGIN
+/* 4340F0-434108 00018 */
+void* CDSStreamStorage::CreateObject() {
+    return new CDSStreamStorage;
+}
+// !FUNC 0x004340f0 END
 
 // !FUNC 0x00434110 BEGIN
 /* 434110-434131 00021 */

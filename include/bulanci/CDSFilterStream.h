@@ -20,6 +20,7 @@ class CDSFilterStream : public CDSObject::VirtualBase, public IDSReferenced,
     CDSStreamRef source;
 
 public:
+    CDSFilterStream() {}
     virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
     virtual void ReleaseObject() { ReleaseRef(); }
 	// !DECL 0x0042ff90 BEGIN
@@ -64,6 +65,9 @@ public:
 	// !DECL 0x00430640 BEGIN
 	/* 430640 */ virtual void UnlockRegion(longlong offset, longlong size);
 	// !DECL 0x00430640 END
+	// !DECL 0x00430b40 BEGIN
+	/* 430B40 */ static void* CreateObject();
+	// !DECL 0x00430b40 END
 	// !DECL 0x00430b90 BEGIN
 	/* 430B90 */ virtual ~CDSFilterStream();
 	// !DECL 0x00430b90 END

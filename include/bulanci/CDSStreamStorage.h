@@ -48,6 +48,9 @@ public:
 	// !DECL 0x00433cb0 BEGIN
 	/* 433CB0 */ CDSStrmResInfo* FindResource(uint key);
 	// !DECL 0x00433cb0 END
+	// !DECL 0x00433df0 BEGIN
+	/* 433DF0 */ CDSStreamStorage();
+	// !DECL 0x00433df0 END
 	// !DECL 0x00433e60 BEGIN
 	/* 433E60 */ virtual ~CDSStreamStorage();
 	// !DECL 0x00433e60 END
@@ -57,6 +60,9 @@ public:
 	// !DECL 0x00433f70 BEGIN
 	/* 433F70 */ CDSRegisteredObject* LoadEntry(CDSStrmResInfo* info, IDSStorage* storage);
 	// !DECL 0x00433f70 END
+	// !DECL 0x004340f0 BEGIN
+	/* 4340F0 */ static void* CreateObject();
+	// !DECL 0x004340f0 END
 	// !DECL 0x00434110 BEGIN
 	/* 434110 */ virtual CDSRegisteredObject* GetResource(uint key, IDSStorage* storage);
 	// !DECL 0x00434110 END

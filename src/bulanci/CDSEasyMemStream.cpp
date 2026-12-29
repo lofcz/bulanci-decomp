@@ -107,6 +107,13 @@ CDsString CDSEasyMemStream::GetStreamName() {
 }
 // !FUNC 0x00430a40 END
 
+// !FUNC 0x00430c50 BEGIN
+/* 430C50-430C8B 0003B */
+void* CDSEasyMemStream::CreateObject() {
+    return new CDSEasyMemStream;
+}
+// !FUNC 0x00430c50 END
+
 // !FUNC 0x00430d60 BEGIN
 /* 430D60-430DAE 0004E */
 void CDSEasyMemStream::CDSEasyMemStream_InitBackingBuffer(int initialCapacity, int growthStep) {
