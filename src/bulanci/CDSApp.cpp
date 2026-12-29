@@ -67,7 +67,7 @@ int CDSApp::AppMain(HINSTANCE instance, const wchar_t* commandLine, ClassRegEntr
 }
 
 uint CDSApp::GetCursor(const IDSImage::Point*) {
-    return 0;
+    return NoCursor;
 }
 
 void CDSApp::HandleEvent(CDSEventRecord* event) {
@@ -158,7 +158,7 @@ CDSApp::~CDSApp() {
 void CDSApp::ReleaseObject() {
     if (mainWindow)
         DestroyWindow(mainWindow);
-    SetMouseIndex(0);
+    SetMouseIndex(NoCursor);
     ReleaseResourceIndexSlots();
     delete this;
 }
@@ -223,7 +223,7 @@ CDSApp::CDSApp(const wchar_t* name, const wchar_t* registryKey)
     canPresent = true;
     windowed = false;
     reserved = 0;
-    mouseIndex = 0;
+    mouseIndex = NoCursor;
     memset(keyState, 0, sizeof(keyState));
     viewFlags |= MouseOver;
     EnableOptions(AppOptions);
@@ -382,7 +382,7 @@ void CDSApp::SetMouseIndex(uint index) {
     if (index == mouseIndex)
         return;
     pendingMouse.Clear();
-    if (index) {
+    if (index != NoCursor) {
         pendingMouse.Reset(registeredResources.Get<CDSMouse>(index));
         pendingMouse->AddRef();
     }
@@ -449,7 +449,7 @@ void CDSApp::RenderFrame() {
                 currentMouse->Deactivate();
                 currentMouse.Clear();
             }
-            currentMouse = static_cast<CDSMouse*>(pendingMouse);
+            currentMouse = pendingMouse.Get();
             if (currentMouse) {
                 currentMouse->AddRef();
                 currentMouse->Activate();
@@ -681,7 +681,7 @@ void CDSApp::OnDestroy() {
     ReleaseDirectDraw();
 }
 
-LRESULT __stdcall CDSApp::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+LRESULT CALLBACK CDSApp::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     CDSApp* app = dsApp;
     if (app) {
         try {
@@ -747,7 +747,7 @@ void CDSApp::ResizeClientAndDisplayMode(int width, int height, int format, bool 
     if (!windowed) {
         if (allowFallback) {
             const int formats[] = {CDSRasterBlit::BGRA32, CDSRasterBlit::BGR24, CDSRasterBlit::RGB565};
-            const int formatCount = sizeof(formats) / sizeof(formats[0]);
+            const int formatCount = _countof(formats);
             int i = 0;
             while (formats[i] != format)
                 ++i;
@@ -813,20 +813,20 @@ void CDSApp::QueueMouseEvent(ushort category, ushort buttons, LPARAM coordinates
     PostEvent(&event);
 }
 
-int CDSApp::WndProcDispatch(uint message, WPARAM wParam, LPARAM lParam) {
-    const int modifiers = MK_SHIFT | MK_CONTROL;
+BOOL CDSApp::WndProcDispatch(UINT message, WPARAM wParam, LPARAM lParam) {
+    const WORD modifiers = MK_SHIFT | MK_CONTROL;
     switch (message) {
     case WM_CLOSE:
         if (modalView)
             modalView->PostEvent(CDSEventRecord::Command, CDSEventRecord::Quit, 0, 0);
-        return false;
+        return FALSE;
     case WM_DESTROY:
         OnDestroy();
         mainWindow = NULL;
         PostQuitMessage(0);
-        return false;
+        return FALSE;
     case WM_ACTIVATEAPP:
-        OnActivateApp(static_cast<ushort>(wParam) != 0);
+        OnActivateApp(LOWORD(wParam) != FALSE);
         break;
     case WM_PAINT:
         if (appActive)
@@ -836,44 +836,44 @@ int CDSApp::WndProcDispatch(uint message, WPARAM wParam, LPARAM lParam) {
         SetCursor(NULL);
         break;
     case WM_KEYDOWN:
-        QueueKeyEvent(CDSEventRecord::KeyDown, static_cast<uchar>(wParam), false);
+        QueueKeyEvent(CDSEventRecord::KeyDown, LOBYTE(wParam), false);
         break;
     case WM_CHAR:
-        QueueKeyEvent(CDSEventRecord::Character, static_cast<uchar>(wParam), false);
+        QueueKeyEvent(CDSEventRecord::Character, LOBYTE(wParam), false);
         break;
     case WM_KEYUP:
-        QueueKeyEvent(CDSEventRecord::KeyUp, static_cast<uchar>(wParam), false);
+        QueueKeyEvent(CDSEventRecord::KeyUp, LOBYTE(wParam), false);
         break;
     case WM_SYSKEYDOWN:
-        QueueKeyEvent(CDSEventRecord::KeyDown, static_cast<uchar>(wParam), true);
+        QueueKeyEvent(CDSEventRecord::KeyDown, LOBYTE(wParam), true);
         break;
     case WM_SYSKEYUP:
-        if (static_cast<uchar>(wParam) == VK_RETURN)
+        if (LOBYTE(wParam) == VK_RETURN)
             SetWindowed(!windowed);
         else
-            QueueKeyEvent(CDSEventRecord::KeyUp, static_cast<uchar>(wParam), true);
+            QueueKeyEvent(CDSEventRecord::KeyUp, LOBYTE(wParam), true);
         break;
     case WM_MOUSEMOVE:
         QueueMouseEvent(CDSEventRecord::MouseMove, 0, lParam);
         break;
     case WM_RBUTTONDOWN:
         QueueMouseEvent(CDSEventRecord::MouseDown, (wParam & modifiers) | MK_RBUTTON, lParam);
-        return false;
+        return FALSE;
     case WM_LBUTTONDOWN:
         QueueMouseEvent(CDSEventRecord::MouseDown, (wParam & modifiers) | MK_LBUTTON, lParam);
-        return false;
+        return FALSE;
     case WM_RBUTTONUP:
         QueueMouseEvent(CDSEventRecord::MouseUp, (wParam & modifiers) | MK_RBUTTON, lParam);
-        return false;
+        return FALSE;
     case WM_LBUTTONUP:
         QueueMouseEvent(CDSEventRecord::MouseUp, (wParam & modifiers) | MK_LBUTTON, lParam);
-        return false;
+        return FALSE;
     case WM_LBUTTONDBLCLK:
         QueueMouseEvent(CDSEventRecord::DoubleClick, (wParam & modifiers) | MK_LBUTTON, lParam);
-        return false;
+        return FALSE;
     case WM_RBUTTONDBLCLK:
         QueueMouseEvent(CDSEventRecord::DoubleClick, (wParam & modifiers) | MK_RBUTTON, lParam);
-        return false;
+        return FALSE;
     }
-    return true;
+    return TRUE;
 }

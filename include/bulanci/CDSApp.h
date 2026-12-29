@@ -108,14 +108,14 @@ public:
     void ClearKeyBlocks();
     virtual void BeforeCreate();
     virtual void SetCommandLine(const wchar_t*) {}
-    virtual int WndProcDispatch(uint message, WPARAM wParam, LPARAM lParam);
+    virtual BOOL WndProcDispatch(UINT message, WPARAM wParam, LPARAM lParam);
     virtual void OnActivateApp(bool activate);
     void InitDirectDraw();
     void UpdateDisplayBounds();
     IDirectDrawSurface* CreateSurface(int width, int height, int caps);
     void ReleaseDirectDraw();
     void OnDestroy();
-    static LRESULT __stdcall WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+    static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
     void QueueKeyEvent(ushort category, uchar key, bool systemKey);
     void SetWindowed(bool enabled);
     void QueueMouseEvent(ushort category, ushort buttons, LPARAM coordinates);

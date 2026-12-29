@@ -18,7 +18,7 @@ class CBulanci : public CDSApp {
 public:
     enum { ScreenWidth = 800, ScreenHeight = 600 };
 private:
-    enum { HiddenCursor, GunCursor };
+    enum { HiddenCursor = NoCursor, GunCursor };
     friend class CDSAudioBank;
     friend class CGaming;
     CMenu* menu;

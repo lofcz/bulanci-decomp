@@ -100,7 +100,7 @@ void IDSEventHandler::DispatchOneEvent() {
     }
 }
 
-IDSEventHandler::IDSEventHandler() : eventMask(0) {
+IDSEventHandler::IDSEventHandler() : eventMask(CDSEventRecord::Nothing) {
     if (!handlerCount++) {
         eventQueue = new CDSQueue;
         eventQueue->Init(CDSQueue::DefaultCapacity);

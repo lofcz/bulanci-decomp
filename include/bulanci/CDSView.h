@@ -10,7 +10,7 @@ class CDSQueue;
 class IDSEventHandler;
 struct CDSEventRecord {
     enum Category {
-        KeyDown = 1, KeyUp = 2, Character = 4,
+        Nothing = 0, KeyDown = 1, KeyUp = 2, Character = 4,
         MouseMove = 8, MouseDown = 0x10, MouseUp = 0x20, DoubleClick = 0x40,
         Command = 0x100, Notify = 0x200, Broadcast = 0x400,
         KeyboardEvents = KeyDown | KeyUp | Character,
@@ -18,7 +18,7 @@ struct CDSEventRecord {
         AllEvents = KeyboardEvents | MouseEvents | Command | Notify | Broadcast
     };
     enum CommandId {
-        CloseMask = 0x8000, Accept = 0x8002, Cancel = 0x8003, Quit = 0x8004
+        NoCommand = 0, CloseMask = 0x8000, Accept = 0x8002, Cancel = 0x8003, Quit = 0x8004
     };
     enum Notification {
         FocusGained = 2, FocusLost = 3, ValidateFocus = 4,
@@ -68,7 +68,7 @@ public:
     int AcceptsEvent(ushort category) const { return eventMask & category; }
     void EnableEvents(ushort mask) { eventMask |= mask; }
     void ConsumeEvent(CDSEventRecord* event) {
-        event->category = 0;
+        event->category = CDSEventRecord::Nothing;
         event->second = CDSEventRecord::SenderData(this);
     }
     virtual void HandleEvent(CDSEventRecord* event) = 0;
@@ -134,6 +134,7 @@ public:
     virtual void OnCommand(ushort message, uint first, uint second);
     virtual void OnEvent(ushort message, uint first, uint second);
 
+    enum { NoCursor = 0 };
     enum ViewOptions {
         Focusable = 1, Application = 2, CenterHorizontally = 4, CenterVertically = 8,
         CustomCursor = 0x10, Menu = 0x20, ValidateOnExit = 0x40
@@ -154,14 +155,14 @@ public:
             CDSChain& siblings = parent->children;
             return static_cast<CDSView*>(siblings.GetNext(this));
         }
-        return 0;
+        return NULL;
     }
     CDSView* previousSibling() {
         if (parent) {
             CDSChain& siblings = parent->children;
             return static_cast<CDSView*>(siblings.GetPrevious(this));
         }
-        return 0;
+        return NULL;
     }
 protected:
     static CDSView* modalView;
