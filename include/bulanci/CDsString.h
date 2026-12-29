@@ -63,7 +63,11 @@ public:
     ~CDsString() { release(); }
 // !DECL 0x00401340 END
 
-    int Length() const { return data ? header()->length : 0; }
+    int Length() const {
+        if (data)
+            return header()->length;
+        return 0;
+    }
     wchar_t* Data() const { return data; }
     // Q14: The chat formatter reads the pointer directly from the returned string handle.
     wchar_t* const& Buffer() const { return data; }
