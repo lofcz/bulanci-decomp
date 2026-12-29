@@ -2,6 +2,75 @@
 #include "CDSAllocator.h"
 #include "_Globals.h"
 
+// !FUNC 0x0047cce0 BEGIN
+/* 47CCE0-47CD02 00022 */
+ClassRegEntry bmpImageClass(0x16, &DAT_004b7bfc, CDSBmpImage::CreateObject);
+// !FUNC 0x0047cce0 END
+
+// !FUNC 0x0047e860 BEGIN
+/* 47E860-47E861 00001 */
+// Compiler-generated exit callback for bmpImageClass.
+// !FUNC 0x0047e860 END
+
+// !FUNC 0x0047cd10 BEGIN
+/* 47CD10-47CD35 00025 */
+CDSInterfaceLink bmpImageInterface(&bmpImageClass, &DAT_004b8268,
+    CastClassInterface<CDSBmpImage, IDSImage>);
+// !FUNC 0x0047cd10 END
+
+// !FUNC 0x0047e870 BEGIN
+/* 47E870-47E871 00001 */
+// Compiler-generated exit callback for bmpImageInterface.
+// !FUNC 0x0047e870 END
+
+// !FUNC 0x0047cd40 BEGIN
+/* 47CD40-47CD65 00025 */
+CDSInterfaceLink bmpImageReferenced(&bmpImageClass, &DAT_004b7c20,
+    CastClassInterface<CDSBmpImage, IDSReferenced>);
+// !FUNC 0x0047cd40 END
+
+// !FUNC 0x0047e880 BEGIN
+/* 47E880-47E881 00001 */
+// Compiler-generated exit callback for bmpImageReferenced.
+// !FUNC 0x0047e880 END
+
+// !FUNC 0x004320b0 BEGIN
+/* 4320B0-4320BF 0000F */
+// CastClassInterface specialization for IDSReferenced.
+// !FUNC 0x004320b0 END
+
+// !FUNC 0x0047cd70 BEGIN
+/* 47CD70-47CD95 00025 */
+CDSInterfaceLink bmpImageStreamable(&bmpImageClass, &DAT_004b7cd8,
+    CastClassInterface<CDSBmpImage, IDSStreamable>);
+// !FUNC 0x0047cd70 END
+
+// !FUNC 0x0047e890 BEGIN
+/* 47E890-47E891 00001 */
+// Compiler-generated exit callback for bmpImageStreamable.
+// !FUNC 0x0047e890 END
+
+// !FUNC 0x00435c10 BEGIN
+/* 435C10-435C1F 0000F */
+// CastClassInterface specialization for IDSStreamable.
+// !FUNC 0x00435c10 END
+
+// !FUNC 0x0047cda0 BEGIN
+/* 47CDA0-47CDC5 00025 */
+CDSInterfaceLink bmpImageResource(&bmpImageClass, &DAT_004b7f04,
+    CastClassInterface<CDSBmpImage, IDSResource>);
+// !FUNC 0x0047cda0 END
+
+// !FUNC 0x0047e8a0 BEGIN
+/* 47E8A0-47E8A1 00001 */
+// Compiler-generated exit callback for bmpImageResource.
+// !FUNC 0x0047e8a0 END
+
+// !FUNC 0x00431430 BEGIN
+/* 431430-43143F 0000F */
+// CastClassInterface specialization for IDSResource.
+// !FUNC 0x00431430 END
+
 CDSObject* CDSBmpImage::GetOwner() {
     return reinterpret_cast<CDSObject*>(this);
 }
@@ -28,7 +97,7 @@ CDSBmpImage::CDSBmpImage() {}
 // !FUNC 0x00432290 BEGIN
 /* 432290-432296 00006 */
 char** CDSBmpImage::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7dc4);
+    return reinterpret_cast<char**>(&bmpImageClass);
 }
 // !FUNC 0x00432290 END
 
@@ -61,7 +130,7 @@ CDSBmpImage::CDSBmpImage(const IDSImage::Point& size, int type, char packed)
 
 // !FUNC 0x004326e0 BEGIN
 /* 4326E0-4326F8 00018 */
-CDSBmpImage* CDSBmpImage::CreateObject() {
+void* __cdecl CDSBmpImage::CreateObject() {
     return new CDSBmpImage;
 }
 // !FUNC 0x004326e0 END

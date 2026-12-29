@@ -3,6 +3,8 @@
 
 #include "CDSImage.h"
 
+extern ClassRegEntry bmpImageClass;
+
 class CDSBmpImage : public CDSObject, public IDSImage, public IDSReferenced,
                     public IDSStreamable, public IDSResource {
 public:
@@ -43,7 +45,7 @@ public:
 	// Implicit virtual destructor.
 	// !DECL 0x004323d0 END
 	// !DECL 0x004326e0 BEGIN
-	/* 4326E0 */ static CDSBmpImage* CreateObject();
+	/* 4326E0 */ static void* __cdecl CreateObject();
 	// !DECL 0x004326e0 END
 	// !DECL 0x00432700 BEGIN
 	// VC8 generates the primary deleting destructor.

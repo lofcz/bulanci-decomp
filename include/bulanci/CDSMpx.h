@@ -5,6 +5,8 @@
 #include "CDSDSPtr.h"
 #include "IDSStream.h"
 
+extern ClassRegEntry mpxClass;
+
 class CDSMpx : public CDSObject, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
 protected:
     CDSStreamRef backingStream;

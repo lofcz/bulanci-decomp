@@ -4,6 +4,8 @@
 #include "CDSMpx.h"
 #include "CDSResInfo.h"
 
+extern ClassRegEntry mpxStreamClass;
+
 class CDSMpxStream : public CDSMpx, public IDSStreamable, public IDSResource {
 public:
     virtual void ReleaseObject() { ReleaseRef(); }

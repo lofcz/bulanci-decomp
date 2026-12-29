@@ -4,10 +4,47 @@
 #include "CDSDirectSound.h"
 #include "CDSEasyMemStream.h"
 
+// !FUNC 0x0047dc40 BEGIN
+/* 47DC40-47DC62 00022 */
+ClassRegEntry mpxClass(0x2e, &DAT_004b7bfc, CDSMpx::CreateObject);
+// !FUNC 0x0047dc40 END
+
+// !FUNC 0x0047edf0 BEGIN
+/* 47EDF0-47EDF1 00001 */
+// Compiler-generated exit callback for mpxClass.
+// !FUNC 0x0047edf0 END
+
+// !FUNC 0x0047dc70 BEGIN
+/* 47DC70-47DC95 00025 */
+CDSInterfaceLink mpxAudioSource(&mpxClass, &DAT_004b83c0,
+    CastClassInterface<CDSMpx, IDSAudioSource>);
+// !FUNC 0x0047dc70 END
+
+// !FUNC 0x0047ee00 BEGIN
+/* 47EE00-47EE01 00001 */
+// Compiler-generated exit callback for mpxAudioSource.
+// !FUNC 0x0047ee00 END
+
+// !FUNC 0x0047dca0 BEGIN
+/* 47DCA0-47DCC5 00025 */
+CDSInterfaceLink mpxReferenced(&mpxClass, &DAT_004b7c20,
+    CastClassInterface<CDSMpx, IDSReferenced>);
+// !FUNC 0x0047dca0 END
+
+// !FUNC 0x0047ee10 BEGIN
+/* 47EE10-47EE11 00001 */
+// Compiler-generated exit callback for mpxReferenced.
+// !FUNC 0x0047ee10 END
+
+// !FUNC 0x004465d0 BEGIN
+/* 4465D0-4465DF 0000F */
+// CastClassInterface specialization for IDSReferenced.
+// !FUNC 0x004465d0 END
+
 // !FUNC 0x00432f10 BEGIN
 /* 432F10-432F16 00006 */
 char** CDSMpx::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b8510);
+    return reinterpret_cast<char**>(&mpxClass);
 }
 // !FUNC 0x00432f10 END
 

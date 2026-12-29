@@ -1,9 +1,41 @@
 #include "CDSMpxStream.h"
 
+// !FUNC 0x0047cec0 BEGIN
+/* 47CEC0-47CEE2 00022 */
+ClassRegEntry mpxStreamClass(0x30, &mpxClass, CDSMpxStream::CreateObject);
+// !FUNC 0x0047cec0 END
+
+// !FUNC 0x0047e900 BEGIN
+/* 47E900-47E901 00001 */
+// Compiler-generated exit callback for mpxStreamClass.
+// !FUNC 0x0047e900 END
+
+// !FUNC 0x0047cef0 BEGIN
+/* 47CEF0-47CF15 00025 */
+CDSInterfaceLink mpxStreamStreamable(&mpxStreamClass, &DAT_004b7cd8,
+    CastClassInterface<CDSMpxStream, IDSStreamable>);
+// !FUNC 0x0047cef0 END
+
+// !FUNC 0x0047e910 BEGIN
+/* 47E910-47E911 00001 */
+// Compiler-generated exit callback for mpxStreamStreamable.
+// !FUNC 0x0047e910 END
+
+// !FUNC 0x0047cf20 BEGIN
+/* 47CF20-47CF45 00025 */
+CDSInterfaceLink mpxStreamResource(&mpxStreamClass, &DAT_004b7f04,
+    CastClassInterface<CDSMpxStream, IDSResource>);
+// !FUNC 0x0047cf20 END
+
+// !FUNC 0x0047e920 BEGIN
+/* 47E920-47E921 00001 */
+// Compiler-generated exit callback for mpxStreamResource.
+// !FUNC 0x0047e920 END
+
 // !FUNC 0x00432fe0 BEGIN
 /* 432FE0-432FE6 00006 */
 char** CDSMpxStream::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7e4c);
+    return reinterpret_cast<char**>(&mpxStreamClass);
 }
 // !FUNC 0x00432fe0 END
 
