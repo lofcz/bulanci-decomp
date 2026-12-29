@@ -11,8 +11,8 @@ void __stdcall ATL::AtlThrow(HRESULT error) {
 }
 // !FUNC 0x00401000 END
 
-// !FUNC 0x00401060 BEGIN
-void ATL::EnsureWideCapacity(wchar_t** text, int length, wchar_t* buffer, int capacity) {
+template<class Character>
+void ATL::EnsureCapacity(Character** text, int length, Character* buffer, int capacity) {
     const HRESULT invalidArgument = 0x80070057;
     const HRESULT outOfMemory = 0x8007000e;
     if (!text)
@@ -24,7 +24,7 @@ void ATL::EnsureWideCapacity(wchar_t** text, int length, wchar_t* buffer, int ca
 
     if (*text != buffer) {
         if (length > capacity) {
-            wchar_t* resized = static_cast<wchar_t*>(Runtime::MSVCRT::_recalloc(*text, length, sizeof(wchar_t)));
+            Character* resized = static_cast<Character*>(Runtime::MSVCRT::_recalloc(*text, length, sizeof(Character)));
             if (!resized)
                 AtlThrow(outOfMemory);
             *text = resized;
@@ -33,14 +33,21 @@ void ATL::EnsureWideCapacity(wchar_t** text, int length, wchar_t* buffer, int ca
             *text = buffer;
         }
     } else if (length > capacity) {
-        *text = static_cast<wchar_t*>(Runtime::MSVCRT::_calloc(length, sizeof(wchar_t)));
+        *text = static_cast<Character*>(Runtime::MSVCRT::_calloc(length, sizeof(Character)));
     } else {
         *text = buffer;
     }
     if (!*text)
         AtlThrow(outOfMemory);
 }
+
+// !FUNC 0x00401060 BEGIN
+template void ATL::EnsureCapacity<wchar_t>(wchar_t**, int, wchar_t*, int);
 // !FUNC 0x00401060 END
+
+// !FUNC 0x004031b0 BEGIN
+template void ATL::EnsureCapacity<char>(char**, int, char*, int);
+// !FUNC 0x004031b0 END
 
 // !FUNC 0x00428886 BEGIN
 /* 428886-4288EB 00065 */

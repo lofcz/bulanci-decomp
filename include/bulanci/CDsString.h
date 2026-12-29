@@ -181,16 +181,31 @@ typedef CDsWideConverter<0x4000> CDsWideConversion;
 // !DECL 0x0042dab0 END
 STATIC_ASSERT(sizeof(CDsShortWideConversion) == 0x104);
 
-class CDsNarrowConversion {
+template<int Capacity>
+class CDsNarrowConverter {
 public:
     char* text;
-    char buffer[0x4000];
+    char buffer[Capacity];
 
-    explicit CDsNarrowConversion(const wchar_t* source);
-    ~CDsNarrowConversion();
+    explicit CDsNarrowConverter(const wchar_t* source) : text(buffer) {
+        Convert(source, CDsThreadCodePage());
+    }
+    ~CDsNarrowConverter() throw() {
+        if (text != buffer)
+            free(text);
+    }
 private:
-    CDsNarrowConversion(const CDsNarrowConversion&);
-    CDsNarrowConversion& operator=(const CDsNarrowConversion&);
+    CDsNarrowConverter(const CDsNarrowConverter&);
+    CDsNarrowConverter& operator=(const CDsNarrowConverter&);
+    void Convert(const wchar_t* source, uint codePage);
 };
+
+// !DECL 0x004045f0 BEGIN
+typedef CDsNarrowConverter<128> CDsShortNarrowConversion;
+// !DECL 0x004045f0 END
+// !DECL 0x0042db60 BEGIN
+typedef CDsNarrowConverter<0x4000> CDsNarrowConversion;
+// !DECL 0x0042db60 END
+STATIC_ASSERT(sizeof(CDsShortNarrowConversion) == 0x84);
 
 #endif

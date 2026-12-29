@@ -14,9 +14,8 @@ public:
 	// !DECL 0x00401000 BEGIN
 	static void __stdcall AtlThrow(HRESULT error);
 	// !DECL 0x00401000 END
-	// !DECL 0x00401060 BEGIN
-	static void EnsureWideCapacity(wchar_t** text, int length, wchar_t* buffer, int capacity);
-	// !DECL 0x00401060 END
+	template<class Character>
+	static void EnsureCapacity(Character** text, int length, Character* buffer, int capacity);
 
 	// !DECL 0x00428886 BEGIN
 	/* 428886 */ uint _AtlGetThreadACPFake();
