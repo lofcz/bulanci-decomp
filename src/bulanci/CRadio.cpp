@@ -1,6 +1,8 @@
 #include "_Globals.h"
 #include "CRadio.h"
 #include "CDSApp.h"
+#include "CDSAudioBank.h"
+#include "CDSAudioPlayer.h"
 
 static const uint radioImageKeys[5] = { 0x10079, 0x10077, 0x1007a, 0x10078, 0x1007b };
 
@@ -40,8 +42,8 @@ void CRadio::OnMouseDown(const int*, ushort buttons) {
         ClaimModalFocusOnPress();
         Invalidate(0, false);
         tracking = true;
-        _Globals::CDSAudioPlayer_PlayAndRelease(
-            _Globals::TriggerBankSample(1, 0, 14, 0, 0, true), false);
+        CDSAudioPlayer::PlayAndRelease(
+            CDSAudioBank::TriggerBankSample(1, 0, 14, 0, 0, true), false);
     }
 }
 // !FUNC 0x00402fb0 END
