@@ -1036,10 +1036,11 @@ void CGaming::OnEvent(ushort message, uint first, uint second) {
 // !FUNC 0x004206a0 END
 
 // !FUNC 0x004180e0 BEGIN
-/* 4180E0-41824E 0016E */
+/* 4180E0-418255 00175 */
 void CGaming::UpdateScoreHud(CBulanek* actor) {
-    uchar slot = actor->slot;
-    game->CopyScoreBlockToSlot(slot, actor->score, actor->scoreBySlot);
+    uchar slot = actor->GetSlot();
+    int score = actor->score;
+    game->CopyScoreBlockToSlot(slot, score, actor->scoreBySlot);
     uint limit;
     uchar mode = game->GetModeAndScoreLimit(limit);
     if (mode != 2 && scorePanel)
@@ -1050,17 +1051,17 @@ void CGaming::UpdateScoreHud(CBulanek* actor) {
     CBulanek* leader = 0;
     int best = 0;
     for (uchar i = game->PlayerCount(); i; ) {
-        uchar index = --i;
-        if (static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(index))->score > best) {
-            leader = static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(index));
+        --i;
+        if (static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(i))->score > best) {
+            leader = static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(i));
             best = leader->score;
         }
     }
     if (leader == actor && scorePanel) {
         CDsString text;
-        text.Format(L"\x01 %s \n\x01 %d ", game->GetPlayerName(slot).Data(), best);
+        text.Format(L"\x01 %s \n\x01 %d ", game->GetPlayerName(slot).Buffer(), best);
         scorePanel->SetRoundTimerText(text);
-        if (!game->config.firstLocalPlayer && static_cast<uint>(best) == limit)
+        if (!game->FirstLocalPlayer() && static_cast<uint>(best) == limit)
             PostEvent(0x100, 0x80cc, 1, 0);
     }
 }
