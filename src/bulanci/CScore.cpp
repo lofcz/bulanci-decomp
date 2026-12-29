@@ -22,22 +22,24 @@ enum {
     BoardTop = 190, HeaderHeight = 23, BoardOpacity = 128
 };
 
-uint scoreStands[GameSlot::PlayerCount * GameSlot::PlayerCount] = {
-    GameResource::Stand1First, 0, 0, 0,
-    GameResource::Stand2First, GameResource::Stand2Second, 0, 0,
-    GameResource::Stand3First, GameResource::Stand3Second, GameResource::Stand3Third, 0,
-    GameResource::Stand4First, GameResource::Stand4Second, GameResource::Stand4Third, GameResource::Stand4Fourth
+static uint scoreStands[GameSlot::PlayerCount][GameSlot::PlayerCount] = {
+    {GameResource::Stand1First, 0, 0, 0},
+    {GameResource::Stand2First, GameResource::Stand2Second, 0, 0},
+    {GameResource::Stand3First, GameResource::Stand3Second, GameResource::Stand3Third, 0},
+    {GameResource::Stand4First, GameResource::Stand4Second, GameResource::Stand4Third, GameResource::Stand4Fourth}
 };
-uint scoreSequences[GameSlot::PlayerCount * TracksPerPlace] = {
-    GameResource::FirstPlaceA, GameResource::FirstPlaceB, GameResource::FirstPlaceC, GameResource::FirstPlaceD,
-    GameResource::SecondPlaceA, GameResource::SecondPlaceB, GameResource::SecondPlaceC, GameResource::SecondPlaceD,
-    GameResource::ThirdPlaceA, GameResource::ThirdPlaceB, GameResource::ThirdPlaceC, GameResource::ThirdPlaceD,
-    GameResource::FourthPlaceA, GameResource::FourthPlaceB, GameResource::FourthPlaceC, GameResource::FourthPlaceD
+static uint scoreSequences[GameSlot::PlayerCount][TracksPerPlace] = {
+    {GameResource::FirstPlaceA, GameResource::FirstPlaceB, GameResource::FirstPlaceC, GameResource::FirstPlaceD},
+    {GameResource::SecondPlaceA, GameResource::SecondPlaceB, GameResource::SecondPlaceC, GameResource::SecondPlaceD},
+    {GameResource::ThirdPlaceA, GameResource::ThirdPlaceB, GameResource::ThirdPlaceC, GameResource::ThirdPlaceD},
+    {GameResource::FourthPlaceA, GameResource::FourthPlaceB, GameResource::FourthPlaceC, GameResource::FourthPlaceD}
 };
-int scoreLeft[GameSlot::PlayerCount] = {136, 279, 423, 567};
-int scoreTop[GameSlot::PlayerCount] = {240, 270, 300, 330};
-int scoreColumns[CScoreItem::ColumnCount * 2] = {3, 49, 57, 150, 158, 217, 222, 281, 286, 345};
-int scoreCaptions[CScoreItem::ColumnCount] = {
+static int scoreLeft[GameSlot::PlayerCount] = {136, 279, 423, 567};
+static int scoreTop[GameSlot::PlayerCount] = {240, 270, 300, 330};
+static CScoreItem::ColumnBounds scoreColumns[CScoreItem::ColumnCount] = {
+    {3, 49}, {57, 150}, {158, 217}, {222, 281}, {286, 345}
+};
+static int scoreCaptions[CScoreItem::ColumnCount] = {
     GameText::Rank, GameText::Name, GameText::Kills, GameText::Deaths, GameText::Difference
 };
 
@@ -96,7 +98,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
     for (uchar i = 0; i < count; ++i) {
         uchar slot = order[i].slot;
         AddChild(new CDSBitmap(scoreLeft[i], StandTop, image.AssignResource(
-            resources->GetResource(scoreStands[i * GameSlot::PlayerCount + place], NULL))));
+            resources->GetResource(scoreStands[i][place], NULL))));
         if (!i)
             standWidth = image->dimensions.x;
         CDSAnim* animation = new CDSAnim(scoreLeft[i] + ActorOffset, scoreTop[place], NULL, 0);
@@ -105,7 +107,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
             place = NoRecordPlace;
         for (int track = 0; track < TracksPerPlace; ++track) {
             CDSReference<IDSVideoSource> sequence(
-                resources->GetResource(scoreSequences[place * TracksPerPlace + track], NULL), videoSourceInterface);
+                resources->GetResource(scoreSequences[place][track], NULL), videoSourceInterface);
             animation->BindSequence(sequence);
         }
         if (game->PlayerCount() == 1)
@@ -167,8 +169,8 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         rect.topLeft.y = BoardTop + 1;
         rect.bottomRight.y = rect.topLeft.y + HeaderHeight;
         for (int col = 0; col < CScoreItem::ColumnCount; ++col) {
-            rect.topLeft.x = scoreColumns[col * 2] + CScoreItem::BoardLeft;
-            rect.bottomRight.x = scoreColumns[col * 2 + 1] + CScoreItem::BoardLeft;
+            rect.topLeft.x = scoreColumns[col].left + CScoreItem::BoardLeft;
+            rect.bottomRight.x = scoreColumns[col].right + CScoreItem::BoardLeft;
             CStaticText* text = new CStaticText(rect, gameTexts[scoreCaptions[col]], 1, CenterText, GameResource::DefaultFont);
             text->UseGlyphColors();
             AddChild(text);

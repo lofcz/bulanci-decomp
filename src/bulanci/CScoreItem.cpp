@@ -30,24 +30,24 @@ void* CScoreItem::CreateObject() {
     return new CScoreItem;
 }
 
-void CScoreItem::AddScoreLabel(CDSView* parent, const int* column, ViewRect& rect,
+void CScoreItem::AddScoreLabel(CDSView* parent, const ColumnBounds& column, ViewRect& rect,
                                const CDsString& text, bool highlighted, bool centered) {
     int options = CDSFont::TextStyle::Middle;
     if (centered)
         options |= CDSFont::TextStyle::Center;
-    rect.topLeft.x = BoardLeft + column[0];
-    rect.bottomRight.x = BoardLeft + column[1];
+    rect.topLeft.x = BoardLeft + column.left;
+    rect.bottomRight.x = BoardLeft + column.right;
     CStaticText* label = new CStaticText(rect, text, 1, options, GameResource::DefaultFont);
     if (highlighted)
         label->UseGlyphColors();
     parent->AddChild(label);
 }
 
-void CScoreItem::RenderHighScoreRow(CDSView* parent, const int* columns, ViewRect& rect, int rank, bool highlighted) {
+void CScoreItem::RenderHighScoreRow(CDSView* parent, const ColumnBounds* columns, ViewRect& rect, int rank, bool highlighted) {
     CDsString text;
-    AddScoreLabel(parent, columns + 2 * Rank, rect, text.Assign(rank), highlighted, true);
-    AddScoreLabel(parent, columns + 2 * Name, rect, name, highlighted, false);
-    AddScoreLabel(parent, columns + 2 * Kills, rect, text.Assign(kills), highlighted, true);
-    AddScoreLabel(parent, columns + 2 * Deaths, rect, text.Assign(deaths), highlighted, true);
-    AddScoreLabel(parent, columns + 2 * Difference, rect, text.Assign(kills - deaths), highlighted, true);
+    AddScoreLabel(parent, columns[Rank], rect, text.Assign(rank), highlighted, true);
+    AddScoreLabel(parent, columns[Name], rect, name, highlighted, false);
+    AddScoreLabel(parent, columns[Kills], rect, text.Assign(kills), highlighted, true);
+    AddScoreLabel(parent, columns[Deaths], rect, text.Assign(deaths), highlighted, true);
+    AddScoreLabel(parent, columns[Difference], rect, text.Assign(kills - deaths), highlighted, true);
 }
