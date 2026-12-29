@@ -4,6 +4,7 @@
 #include "CAnim.h"
 
 class CTeleportPoint : public CAnim {
+    friend class CGaming;
     CBulanek* target;
     bool centerOnTarget;
 
@@ -18,7 +19,7 @@ public:
 	/* 41BD20 */ static void* __cdecl CreateObject();
 	// !DECL 0x0041bd20 END
 	// !DECL 0x0041c9a0 BEGIN
-	/* 41C9A0 */ void* CTeleportPoint_Ctor(void* param_1, uchar param_2, uchar param_3);
+	/* 41C9A0 */ CTeleportPoint(CBulanek* actor, CGaming* gaming, bool center);
 	// !DECL 0x0041c9a0 END
 	// !DECL 0x0041fed0 BEGIN
 	/* 41FED0 */ virtual void OnFrameTime(CDSImage::Raster* image, uint time);

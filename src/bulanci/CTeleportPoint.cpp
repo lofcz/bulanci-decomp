@@ -23,7 +23,7 @@ void* __cdecl CTeleportPoint::CreateObject() {
 
 // !FUNC 0x0041c9a0 BEGIN
 /* 41C9A0-41CB62 001C2 */
-void* CTeleportPoint::CTeleportPoint_Ctor(void* param_1, uchar param_2, uchar param_3) { STUB_BODY(); return 0; }
+CTeleportPoint::CTeleportPoint(CBulanek*, CGaming*, bool) { STUB_BODY(); }
 // !FUNC 0x0041c9a0 END
 
 // !FUNC 0x0041fed0 BEGIN
