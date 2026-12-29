@@ -69,6 +69,14 @@ namespace GameDirection {
     enum { Left, Right, Up, Down, Count };
 }
 
+namespace GameAction {
+    enum { Fire = GameDirection::Count, NextWeapon, Count };
+}
+
+namespace PlayerState {
+    enum { Move = 0, Stop = GameDirection::Count, Face = Stop + GameDirection::Count };
+}
+
 namespace GameLayer {
     enum { Background, ByDepth, Foreground, Current = 0xff };
 }

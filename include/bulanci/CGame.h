@@ -30,6 +30,11 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     enum SessionState {
         Inactive, Joining, WaitingForPlayers, Configuring, WaitingForLevel, CountingDown, Playing
     };
+    enum Timer {
+        NetworkTimer, SessionListTimer, CountdownTimer, ImmediateTimer,
+        RoundTimer, MinuteTimer, BonusKeyTimer, KeyboardTimer, TimerCount
+    };
+    enum { FirstLevelResource = 100000, WeaponModeVersion = 11 };
     enum NetCommand {
         NetJoin = 0,
         NetRoster = 1,
@@ -41,8 +46,8 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
         NetCountdown = 7,
         NetReady = 8,
         NetProgress = 9,
-        NetMidGameStatus = 10,
-        NetPause = 11,
+        NetPauseState = 10,
+        NetEndRound = 11,
         NetEquipWeapon = 12,
         NetInput = 13,
         NetFire = 14,
@@ -53,11 +58,11 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
         NetSpecialPickupSpawn = 19,
         NetSpecialPickup = 20,
         NetScript = 21,
-        NetTeamScore = 22,
-        NetOpposingScore = 23,
+        NetStartBonus = 22,
+        NetEndBonus = 23,
         NetPickupSpawn = 24,
         NetPickup = 25,
-        NetGameOption = 100
+        NetWeaponMode = 100
     };
 
 #pragma pack(push, 1)
@@ -189,13 +194,13 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     CDSApp* app;
     CDSException* pendingException;
     CDSView* modalChild;
-    CDynPtrArray events;
+    CDynPtrArray bonusTimers;
     CDirectKeyb* keyboard;
     bool roundActive;
     bool bufferingMessages;
     ushort countdown;
-    char keySequence[20];
-    uint keyCount;
+    char bonusKeys[20];
+    uint bonusKeyCount;
 public:
     enum { ClassId = 0x7e0 };
     // !DECL 0x00412520 BEGIN
