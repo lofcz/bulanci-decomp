@@ -1,8 +1,10 @@
 #include "CBulanek.h"
 
 // !PROLOGUE BEGIN
-#include <stddef.h>
 #include "CGame.h"
+#include "CGaming.h"
+#include "CPanel.h"
+#include "CWeapon.h"
 
 static inline void TranslateRect(RECT* rect, int x, int y) {
     rect->left += x;
@@ -50,9 +52,17 @@ bool CBulanek::IsSpecialSlot() const {
 /* 416630-41663A 0000A */
 // src: reasoned from CWeapon construction at 41DC2E.
 uchar CBulanek::GetActiveWeaponKind() const {
-    return reinterpret_cast<const uchar*>(weapon)[0x64];
+    return weapon->kind;
 }
 // !FUNC 0x00416630 END
+
+// !FUNC 0x00416640 BEGIN
+/* 416640-41664F 0000F */
+// src: reasoned from the six ammunition counts initialized at 41EB60.
+uchar CBulanek::GetAmmoForKind(uchar kind) const {
+    return ammo[kind];
+}
+// !FUNC 0x00416640 END
 
 // !FUNC 0x00416650 BEGIN
 /* 416650-416668 00018 */
@@ -63,6 +73,16 @@ bool CBulanek::IsAliveForLastMan() const {
     return game->IsPlayerAliveForLastMan(player);
 }
 // !FUNC 0x00416650 END
+
+// !FUNC 0x00416670 BEGIN
+/* 416670-416690 00020 */
+// src: reasoned from the sound played during respawn at 41F88C.
+uint CBulanek::GetSpawnQuipSlot() const {
+    if (IsVampireSlot())
+        return 38;
+    return DAT_004aef98[quipIndex];
+}
+// !FUNC 0x00416670 END
 
 // !FUNC 0x00416690 BEGIN
 /* 416690-4166B0 00020 */
@@ -87,7 +107,11 @@ uint CBulanek::GetHitQuipSlot() const {
 
 // !FUNC 0x00416700 BEGIN
 /* 416700-416717 00017 */
-uchar CBulanek::CBulanek_RefreshHudWeaponStrip(void* param_1) { STUB_BODY(); return 0; }
+// src: reasoned from the CPanel call after reload at 4175DF.
+void CBulanek::RefreshHudWeaponStrip() {
+    if (gaming)
+        gaming->scorePanel->UpdatePlayerAmmoStrip(this);
+}
 // !FUNC 0x00416700 END
 
 // !FUNC 0x00416720 BEGIN
@@ -119,6 +143,14 @@ uchar CBulanek::CBulanek_ArmTournamentSchedulerDelays(int param_1) { STUB_BODY()
 uchar CBulanek::CBulanek_OnShow(char param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00417380 END
 
+// !FUNC 0x004173f0 BEGIN
+/* 4173F0-417401 00011 */
+// src: reasoned from the ammunition display at 427D1A.
+uchar CBulanek::GetCurrentWeaponAmmo() const {
+    return GetAmmoForKind(weapon->kind);
+}
+// !FUNC 0x004173f0 END
+
 // !FUNC 0x00417410 BEGIN
 /* 417410-417454 00044 */
 // src: reasoned from the local and world rectangles in 41AF70.
@@ -140,6 +172,23 @@ RECT* CBulanek::OffsetCollisionRectByFacing(const RECT* origin, RECT* rect, int 
 }
 // !FUNC 0x00417460 END
 
+// !FUNC 0x00417500 BEGIN
+/* 417500-417562 00062 */
+// src: reasoned from the firing path at 41FD2D.
+void CBulanek::DecrementWeaponAmmo() {
+    if (unlimitedAmmo || slot >= 4)
+        return;
+    uchar kind = weapon->kind;
+    if (kind != 0 || GetCurrentWeaponAmmo()) {
+        if (--ammo[kind] == 0 && kind == 0) {
+            reloadProgress = 0;
+            Scheduler_ResumeSlot(0, -1);
+        }
+        RefreshHudWeaponStrip();
+    }
+}
+// !FUNC 0x00417500 END
+
 // !FUNC 0x00417570 BEGIN
 /* 417570-4175E6 00076 */
 void CBulanek::CBulanek_ResetAmmoAndPlayReload() { STUB_BODY(); }
@@ -157,31 +206,31 @@ void CBulanek::CBulanek_Draw() { STUB_BODY(); }
 
 // !FUNC 0x004178d0 BEGIN
 /* 4178D0-4178E8 00018 */
-void CBulanek::AnimationListener::SetAnimationState(uint, const int* params) {
-    CBulanek* owner = reinterpret_cast<CBulanek*>(reinterpret_cast<uchar*>(this) - offsetof(CBulanek, animation));
-    owner->animationState[0] = params[0];
-    owner->animationState[1] = params[1];
+// src: RTTI ODSImage, slot at 481DE0 receives movement from 436E80.
+void CBulanek::OnMove(CDSImage::Raster*, const CDSImage::Point* delta) {
+    movement = *delta;
 }
 // !FUNC 0x004178d0 END
 
 // !FUNC 0x004178f0 BEGIN
 /* 4178F0-417903 00013 */
-void CBulanek::AnimationListener::UpdateStateFromParams(uint, uint, const int* params) {
-    CBulanek* owner = reinterpret_cast<CBulanek*>(reinterpret_cast<uchar*>(this) - offsetof(CBulanek, animation));
-    owner->state[0] = params[1];
-    owner->state[1] = params[2];
+// src: RTTI ODSImage, slot at 481DE8 receives regions from 436EB0.
+void CBulanek::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions) {
+    origin = regions->position;
 }
 // !FUNC 0x004178f0 END
 
 // !FUNC 0x00417910 BEGIN
 /* 417910-41794F 0003F */
-void CBulanek::CBulanek_SnapPositionToFacingAxis() { STUB_BODY(); }
+// src: reasoned from the facing change in 4197B0.
+void CBulanek::SnapPositionToFacingAxis() {
+    player.TM_PauseAndStampClock();
+    if (player.CurrentTrack() >= 2)
+        SetPosition(facingAxis, bounds.top);
+    else
+        SetPosition(bounds.left, facingAxis);
+}
 // !FUNC 0x00417910 END
-
-// !FUNC 0x004179e0 BEGIN
-/* 4179E0-4179F8 00018 */
-uchar CBulanek::CBulanek_SetFacingFromByte(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004179e0 END
 
 // !FUNC 0x00417e40 BEGIN
 /* 417E40-417E76 00036 */
@@ -197,8 +246,9 @@ uint CBulanek::CBulanek_GetKillerGenderByteAtSlot(uchar param_1) { STUB_BODY(); 
 
 // !FUNC 0x00418e90 BEGIN
 /* 418E90-418E96 00006 */
-uchar* CBulanek::CBulanek_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b3734);
+// src: RTTI CBulanek, vtable 481E54.
+char** CBulanek::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3734);
 }
 // !FUNC 0x00418e90 END
 
@@ -243,7 +293,7 @@ uint CBulanek::CBulanek_CheckSlotMaskCollisions(uint param_1, uint param_2, uint
 int CBulanek::GetSpatialBucketKey() const {
     RECT rect = collision;
     TranslateRect(&rect, collisionOffset);
-    OffsetCollisionRectByFacing(&bounds, &rect, facing);
+    OffsetCollisionRectByFacing(&bounds, &rect, player.CurrentTrack());
     return rect.bottom;
 }
 // !FUNC 0x00419560 END
@@ -253,9 +303,14 @@ int CBulanek::GetSpatialBucketKey() const {
 // src: RTTI CBulanek, vtable 481EC4, corresponding to CGameView at 417210.
 RECT* CBulanek::GetWorldCollisionRect(RECT* rect) const {
     CopyCollisionRectLocal(rect);
-    return OffsetCollisionRectByFacing(&bounds, rect, facing);
+    return OffsetCollisionRectByFacing(&bounds, rect, player.currentTrack);
 }
 // !FUNC 0x004195c0 END
+
+// !FUNC 0x004195f0 BEGIN
+/* 4195F0-41979A 001AA */
+void CBulanek::ClampMoveRectByCollision(const RECT& previous, RECT& proposed, RECT& collision, const RECT& previousCollision) { STUB_BODY(); }
+// !FUNC 0x004195f0 END
 
 // !FUNC 0x004197b0 BEGIN
 /* 4197B0-41986E 000BE */
@@ -282,7 +337,7 @@ bool CBulanek::StepMovementAndCollision() { STUB_BODY(); return false; }
 
 // !FUNC 0x0041b180 BEGIN
 /* 41B180-41B18E 0000E */
-uchar CBulanek::CWeapon_OnSchedulerEvent(int param_1) { STUB_BODY(); return 0; }
+void CBulanek::OnDirty(CDSImage::Raster* image, const RECT* areas, uint count) { STUB_BODY(); }
 // !FUNC 0x0041b180 END
 
 // !FUNC 0x0041bc20 BEGIN

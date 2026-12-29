@@ -2,9 +2,11 @@
 #define _C_BULANEK
 
 #include "CGameView.h"
-#include "CDSImage.h"
+#include "CDSVideoPlayer.h"
+#include "ODSImage.h"
 
-class CBulanek : public CGameView {
+// src: RTTI 481E54 lists CGameView, IDSUpdated and ODSImage.
+class CBulanek : public CGameView, public IDSUpdated, public ODSImage {
 	friend class CWeapon;
 public:
 	// !DECL 0x0041bf00 BEGIN
@@ -25,9 +27,15 @@ public:
 	// !DECL 0x00416630 BEGIN
 	/* 416630 */ uchar GetActiveWeaponKind() const;
 	// !DECL 0x00416630 END
+	// !DECL 0x00416640 BEGIN
+	/* 416640 */ uchar GetAmmoForKind(uchar kind) const;
+	// !DECL 0x00416640 END
 	// !DECL 0x00416650 BEGIN
 	/* 416650 */ bool IsAliveForLastMan() const;
 	// !DECL 0x00416650 END
+	// !DECL 0x00416670 BEGIN
+	/* 416670 */ uint GetSpawnQuipSlot() const;
+	// !DECL 0x00416670 END
 	// !DECL 0x00416690 BEGIN
 	/* 416690 */ uint GetDelayedQuipSlot() const;
 	// !DECL 0x00416690 END
@@ -35,7 +43,7 @@ public:
 	/* 4166B0 */ uint GetHitQuipSlot() const;
 	// !DECL 0x004166b0 END
 	// !DECL 0x00416700 BEGIN
-	/* 416700 */ uchar CBulanek_RefreshHudWeaponStrip(void* param_1);
+	/* 416700 */ void RefreshHudWeaponStrip();
 	// !DECL 0x00416700 END
 	// !DECL 0x00416720 BEGIN
 	/* 416720 */ bool IsLocalPlayer() const;
@@ -49,12 +57,18 @@ public:
 	// !DECL 0x00417380 BEGIN
 	/* 417380 */ uchar CBulanek_OnShow(char param_1);
 	// !DECL 0x00417380 END
+	// !DECL 0x004173f0 BEGIN
+	/* 4173F0 */ uchar GetCurrentWeaponAmmo() const;
+	// !DECL 0x004173f0 END
 	// !DECL 0x00417410 BEGIN
 	/* 417410 */ void CopyCollisionRectLocal(RECT* rect) const;
 	// !DECL 0x00417410 END
 	// !DECL 0x00417460 BEGIN
 	/* 417460 */ RECT* OffsetCollisionRectByFacing(const RECT* origin, RECT* rect, int direction) const;
 	// !DECL 0x00417460 END
+	// !DECL 0x00417500 BEGIN
+	/* 417500 */ void DecrementWeaponAmmo();
+	// !DECL 0x00417500 END
 	// !DECL 0x00417570 BEGIN
 	/* 417570 */ void CBulanek_ResetAmmoAndPlayReload();
 	// !DECL 0x00417570 END
@@ -64,21 +78,15 @@ public:
 	// !DECL 0x00417640 BEGIN
 	/* 417640 */ void CBulanek_Draw();
 	// !DECL 0x00417640 END
-	struct AnimationListener {
-		void** vtable;
-		// !DECL 0x004178d0 BEGIN
-		/* 4178D0 */ void SetAnimationState(uint, const int* params);
-		// !DECL 0x004178d0 END
-		// !DECL 0x004178f0 BEGIN
-		/* 4178F0 */ void UpdateStateFromParams(uint, uint, const int* params);
-		// !DECL 0x004178f0 END
-	};
+	// !DECL 0x004178d0 BEGIN
+	/* 4178D0 */ virtual void OnMove(CDSImage::Raster* image, const CDSImage::Point* delta);
+	// !DECL 0x004178d0 END
+	// !DECL 0x004178f0 BEGIN
+	/* 4178F0 */ virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
+	// !DECL 0x004178f0 END
 	// !DECL 0x00417910 BEGIN
-	/* 417910 */ void CBulanek_SnapPositionToFacingAxis();
+	/* 417910 */ void SnapPositionToFacingAxis();
 	// !DECL 0x00417910 END
-	// !DECL 0x004179e0 BEGIN
-	/* 4179E0 */ uchar CBulanek_SetFacingFromByte(uchar param_1);
-	// !DECL 0x004179e0 END
 	// !DECL 0x00417e40 BEGIN
 	/* 417E40 */ bool CGaming_IsPlayerSlotOccupied(uchar param_1);
 	// !DECL 0x00417e40 END
@@ -86,7 +94,7 @@ public:
 	/* 417F80 */ uint CBulanek_GetKillerGenderByteAtSlot(uchar param_1);
 	// !DECL 0x00417f80 END
 	// !DECL 0x00418e90 BEGIN
-	/* 418E90 */ uchar* CBulanek_GetClassTable();
+	/* 418E90 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00418e90 END
 	// !DECL 0x00418ea0 BEGIN
 	/* 418EA0 */ uchar CBulanek_DtorScalar_thunk_Sub88(uchar param_1);
@@ -110,11 +118,14 @@ public:
 	/* 4194C7 */ uint CBulanek_CheckSlotMaskCollisions(uint param_1, uint param_2, uint param_3);
 	// !DECL 0x004194c7 END
 	// !DECL 0x00419560 BEGIN
-	/* 419560 */ int GetSpatialBucketKey() const;
+	/* 419560 */ virtual int GetSpatialBucketKey() const;
 	// !DECL 0x00419560 END
 	// !DECL 0x004195c0 BEGIN
-	/* 4195C0 */ RECT* GetWorldCollisionRect(RECT* rect) const;
+	/* 4195C0 */ virtual RECT* GetWorldCollisionRect(RECT* rect) const;
 	// !DECL 0x004195c0 END
+	// !DECL 0x004195f0 BEGIN
+	/* 4195F0 */ void ClampMoveRectByCollision(const RECT& previous, RECT& proposed, RECT& collision, const RECT& previousCollision);
+	// !DECL 0x004195f0 END
 	// !DECL 0x004197b0 BEGIN
 	/* 4197B0 */ uint CBulanek_SetFacingTrack(int param_1, char param_2);
 	// !DECL 0x004197b0 END
@@ -128,7 +139,7 @@ public:
 	/* 41AF70 */ bool StepMovementAndCollision();
 	// !DECL 0x0041af70 END
 	// !DECL 0x0041b180 BEGIN
-	/* 41B180 */ uchar CWeapon_OnSchedulerEvent(int param_1);
+	/* 41B180 */ virtual void OnDirty(CDSImage::Raster* image, const RECT* areas, uint count);
 	// !DECL 0x0041b180 END
 	// !DECL 0x0041bc20 BEGIN
 	/* 41BC20 */ void* CBulanek_DtorScalar(uchar param_1);
@@ -189,31 +200,30 @@ public:
 	/* 41E4B0 */ uchar CBulanekCtor(CGame* param_1, uchar param_2, void* param_3, int param_4, void* param_5, int param_6, int param_7, int param_8);
 	// !DECL 0x0041e4b0 END
 
-	// Partial layout. The listener at +0xa0 receives its own ECX, see 41E4B0.
-	uchar unknown_88[0x18];
-	AnimationListener animation;
 	int facingAxis;
-	uchar unknown_a8[0x2c];
-	int facing;
-	uchar unknown_d8[0x18];
+	CDSVideoPlayer player;
 	CDSImage::Raster* image;
 	CGame* game;
 	CWeapon* weapon;
 	CDeath* death;
 	CDeath2* tombstone;
-	int state[2];
+	CDSImage::Point origin;
 	CDSImage::Point collisionOffset;
 	CDSImage::Point weaponOffset;
-	uchar ammo[8];
+	uchar ammo[6];
+	uchar reloadProgress;
+	uchar unknown_123;
 	uchar quipIndex;
 	uchar unknown_125[0x23];
 	int previousFacing;
 	uchar unknown_14c[8];
 	CDSImage::Point previousWeaponOrigin;
-	int animationState[2];
+	CDSImage::Point movement;
 	CDSImage::Raster* previousWeaponImage;
 	bool updatingWeapon;
-	uchar unknown_169[0x33];
+	uchar unknown_169[0x30];
+	bool unlimitedAmmo;
+	uchar unknown_19a[2];
 
 private:
 	// InsertVampires (420550) and InsertOpponent (41F5D0) allocate four slots each.
