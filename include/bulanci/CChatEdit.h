@@ -15,7 +15,7 @@ public:
 	/* 40B9F0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040b9f0 END
 	// !DECL 0x0040ce50 BEGIN
-	CChatEdit(const ViewRect& rect, CColorSwitch* selector, CChatList* list, CGame* session);
+	CChatEdit(const RECT& rect, CColorSwitch* selector, CChatList* list, CGame* session);
 	// !DECL 0x0040ce50 END
 	// !DECL 0x0040cee0 BEGIN
 	/* 40CEE0 */ bool CDSView_OnKeyDown(uchar key, bool repeat);

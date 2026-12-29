@@ -10,9 +10,18 @@ char** CChatEdit::GetObjectClassTable() {
 }
 // !FUNC 0x0040b9f0 END
 
+static inline ViewRect EditBounds(const RECT& rect) {
+    ViewRect bounds;
+    bounds.topLeft.x = rect.left;
+    bounds.topLeft.y = rect.top;
+    bounds.bottomRight.x = rect.right;
+    bounds.bottomRight.y = rect.bottom;
+    return bounds;
+}
+
 // !FUNC 0x0040ce50 BEGIN
-CChatEdit::CChatEdit(const ViewRect& rect, CColorSwitch* selector, CChatList* list, CGame* session)
-    : CEdit(rect, 120, 1, 0, 0x100af) {
+CChatEdit::CChatEdit(const RECT& rect, CColorSwitch* selector, CChatList* list, CGame* session)
+    : CEdit(EditBounds(rect), 120, 1, 0, 0x100af) {
     colorSwitch = selector;
     transcript = list;
     game = session;
