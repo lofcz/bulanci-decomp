@@ -14,6 +14,19 @@ struct ViewRect {
 
     ViewRect(int left, int top, int right, int bottom)
         : topLeft(left, top), bottomRight(right, bottom) {}
+
+    void CopyTo(RECT& value) const {
+        value.left = topLeft.x;
+        value.top = topLeft.y;
+        value.right = bottomRight.x;
+        value.bottom = bottomRight.y;
+    }
+
+    operator RECT() const {
+        RECT value;
+        CopyTo(value);
+        return value;
+    }
 };
 
 STATIC_ASSERT(sizeof(ViewRect) == 16);

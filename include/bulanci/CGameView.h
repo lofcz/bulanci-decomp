@@ -2,7 +2,7 @@
 #define _C_GAME_VIEW
 
 #include "CDSView.h"
-#include "CDSImage.h"
+#include "ViewRect.h"
 
 class CGameView : public CDSView {
     friend class CGaming;
@@ -16,22 +16,7 @@ protected:
     int depthOffset;
     uchar slot;
     uchar unknown71[3];
-    struct ViewRect {
-        CDSImage::Point topLeft;
-        CDSImage::Point bottomRight;
-
-        void CopyTo(RECT& value) const {
-            value.left = topLeft.x;
-            value.top = topLeft.y;
-            value.right = bottomRight.x;
-            value.bottom = bottomRight.y;
-        }
-        operator RECT() const {
-            RECT value;
-            CopyTo(value);
-            return value;
-        }
-    } collision;
+    ViewRect collision;
     CGaming* gaming;
 public:
     CGameView() { CGameView_InitGamingFields(); }

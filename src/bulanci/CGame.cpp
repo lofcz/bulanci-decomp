@@ -451,11 +451,6 @@ uint CGame::CGame_DispatchPlayerAction(uchar param_1, uchar param_2, char param_
 uchar CGame::CGaming_OnNetMsg_t0d_PlayerState(uchar param_1, uchar param_2, int* param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x004209f0 END
 
-// !FUNC 0x00428e20 BEGIN
-/* 428E20-428E28 00008 */
-uchar CGame::CDSChain_AdjustThisOffset_ThisMinus18(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00428e20 END
-
 // !FUNC 0x0042eff0 BEGIN
 /* 42EFF0-42F055 00065 */
 uchar CGame::BroadcastEvent(ushort param_1, uint param_2, uint param_3, void* param_4) { STUB_BODY(); return 0; }

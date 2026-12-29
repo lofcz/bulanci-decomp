@@ -15,6 +15,7 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated {
     friend class CBulanek;
     friend class CGaming;
     friend class CChatEdit;
+    friend class CGameTypeDlg;
     friend class CPauseDlg;
     // The configuration and network records use 35-byte players and 13-byte slots.
 #pragma pack(push, 1)
@@ -266,9 +267,6 @@ public:
 	// !DECL 0x004209f0 BEGIN
 	/* 4209F0 */ uchar CGaming_OnNetMsg_t0d_PlayerState(uchar param_1, uchar param_2, int* param_3);
 	// !DECL 0x004209f0 END
-	// !DECL 0x00428e20 BEGIN
-	/* 428E20 */ uchar CDSChain_AdjustThisOffset_ThisMinus18(int param_1);
-	// !DECL 0x00428e20 END
 	// !DECL 0x0042eff0 BEGIN
 	/* 42EFF0 */ uchar BroadcastEvent(ushort param_1, uint param_2, uint param_3, void* param_4);
 	// !DECL 0x0042eff0 END
