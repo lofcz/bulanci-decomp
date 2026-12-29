@@ -12,50 +12,35 @@
 
 namespace {
     struct WeaponResources {
-        uint tracks[4];
-        uint primaryImage, secondaryImage;
-        int unknown18;
+        uint tracks[GameDirection::Count];
+        uint weaponIcon, ammoIcon;
+        int pickupSound;
     };
 
-    const WeaponResources weaponResources[] = {
-        {{0x1010e, 0x1010f, 0x10110, 0x1010d}, 0x100ac, 0x1006c, -1},
-        {{0x10112, 0x10113, 0x10114, 0x10111}, 0x100a9, 0x100a0, 15},
-        {{0x10116, 0x10117, 0x10118, 0x10115}, 0x100aa, 0x100a3,  0},
-        {{0x1011a, 0x1011b, 0x1011c, 0x10119}, 0x100ab, 0,       -1},
-        {{0x1011e, 0x1011f, 0x10120, 0x1011d}, 0x100a8, 0x100a2,  2},
-        {{0x10122, 0x10123, 0x10124, 0x10121}, 0x100a7, 0x100a1,  5}
+    const WeaponResources weaponResources[CWeapon::KindCount] = {
+        {{0x1010e, 0x1010f, 0x10110, 0x1010d}, 0x100ac, 0x1006c, CWeapon::Silent},
+        {{0x10112, 0x10113, 0x10114, 0x10111}, 0x100a9, 0x100a0, CWeapon::ShotgunPickup},
+        {{0x10116, 0x10117, 0x10118, 0x10115}, 0x100aa, 0x100a3, CWeapon::MinePickup},
+        {{0x1011a, 0x1011b, 0x1011c, 0x10119}, 0x100ab, 0,       CWeapon::Silent},
+        {{0x1011e, 0x1011f, 0x10120, 0x1011d}, 0x100a8, 0x100a2, CWeapon::MachineGunPickup},
+        {{0x10122, 0x10123, 0x10124, 0x10121}, 0x100a7, 0x100a1, CWeapon::RocketPickup}
     };
 }
 
-// Pistol and shotgun muzzle offsets in left, right, up, down order.
-const int DAT_00482928[4][2] = { {-19, 46}, {77, 25}, {17, -11}, {32, 84} };
-const int DAT_00482948[4][2] = { {-19, 47}, {77, 33}, {18, -11}, {29, 84} };
-
-static inline void SetRaster(CDSImage::RasterRef& current, CDSImage::Raster* next) {
-    if (next)
-        next->AddRef();
-    current = next;
-}
-
-// Projectile origin offsets for the remaining two ranged weapon kinds.
-const int DAT_004829b0[4][2] = { {-25, 40}, {77, 27}, {16, -17}, {26, 84} };
-const int DAT_004829d0[4][2] = { {-19, 44}, {77, 33}, {19, -13}, {28, 88} };
+const int DAT_00482928[GameDirection::Count][2] = { {-19, 46}, {77, 25}, {17, -11}, {32, 84} };
+const int DAT_00482948[GameDirection::Count][2] = { {-19, 47}, {77, 33}, {18, -11}, {29, 84} };
+const int DAT_004829b0[GameDirection::Count][2] = { {-25, 40}, {77, 27}, {16, -17}, {26, 84} };
+const int DAT_004829d0[GameDirection::Count][2] = { {-19, 44}, {77, 33}, {19, -13}, {28, 88} };
 // !PROLOGUE END
 
 // !FUNC 0x0047bb70 BEGIN
-/* 47BB70-47BB95 00025 */
-// src: reasoned from the class ID and factory registered at 47BB70.
-ClassRegEntry weaponClass(0x7eb, &DAT_004b7bfc, CWeapon::CreateObject);
+ClassRegEntry weaponClass(CWeapon::ClassId, &DAT_004b7bfc, CWeapon::CreateObject);
 // !FUNC 0x0047bb70 END
 
 // !FUNC 0x0047e210 BEGIN
-/* 47E210-47E211 00001 */
-// Compiler-generated cleanup for weaponClass.
 // !FUNC 0x0047e210 END
 
 // !FUNC 0x00416750 BEGIN
-/* 416750-41676C 0001C */
-// src: RTTI CWeapon, vtable 481EF4.
 void CWeapon::ReleaseObject() {
     player.TM_PauseAndStampClock();
     delete this;
@@ -63,83 +48,61 @@ void CWeapon::ReleaseObject() {
 // !FUNC 0x00416750 END
 
 // !FUNC 0x00416770 BEGIN
-/* 416770-416773 00003 */
-// src: RTTI CWeapon, the ODSImage movement callback at 481ED8 uses the inline default.
 // !FUNC 0x00416770 END
 
 // !FUNC 0x00416780 BEGIN
-/* 416780-41678B 0000B */
-// src: reasoned from the two distinct dispatch jumps at 42066A and 420679.
-// The linker folds these starts. Frame zero places a mine at 421310
-// or launches a projectile at 421490.
 void CWeapon::BeginMinePlacement() {
-    player.TM_Play(0);
+    player.TM_Play(false);
 }
 
 void CWeapon::BeginProjectileLaunch() {
-    player.TM_Play(0);
+    player.TM_Play(false);
 }
 // !FUNC 0x00416780 END
 
 // !FUNC 0x004179a0 BEGIN
-/* 4179A0-4179BC 0001C */
-// src: reasoned from the firing and empty-weapon sounds in 41FCE0.
 void CWeapon::PlaySound(int sound) {
     _Globals::TriggerSoundEffect(sound, kind, &owner->bounds);
 }
 // !FUNC 0x004179a0 END
 
 // !FUNC 0x004179e0 BEGIN
-/* 4179E0-4179F8 00018 */
-// src: reasoned from the paired actor and weapon direction change at 419802.
 void CWeapon::SetFacing(uchar direction) {
     if (player.CurrentTrack() != direction)
-        player.SetCurrentTrack(direction, 1);
+        player.SetCurrentTrack(direction, true);
 }
 // !FUNC 0x004179e0 END
 
 // !FUNC 0x00417a00 BEGIN
-/* 417A00-417A13 00013 */
-// src: RTTI ODSImage, slot at 481EE0 receives regions from 436EB0.
 void CWeapon::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions) {
     origin = regions->position;
 }
 // !FUNC 0x00417a00 END
 
 // !FUNC 0x00417a20 BEGIN
-/* 417A20-417A37 00017 */
-// src: reasoned from the burst shots emitted in 4212B0.
 void CWeapon::StartBurst() {
     owner->DecrementWeaponAmmo();
-    player.TM_Play(0);
+    player.TM_Play(false);
 }
 // !FUNC 0x00417a20 END
 
 // !FUNC 0x00418ef0 BEGIN
-/* 418EF0-418F5E 0006E */
-// src: RTTI CWeapon, factory 41A710.
 CWeapon::CWeapon() {}
 // !FUNC 0x00418ef0 END
 
 // !FUNC 0x00418f60 BEGIN
-/* 418F60-418F66 00006 */
-// src: RTTI CWeapon, vtable 481EEC.
 ClassRegEntry* CWeapon::GetObjectClassTable() {
     return &weaponClass;
 }
 // !FUNC 0x00418f60 END
 
 // !FUNC 0x0041a710 BEGIN
-/* 41A710-41A774 00064 */
-// src: reasoned from the class registration at 47BB70 and allocation of 70h.
 void* __cdecl CWeapon::CreateObject() {
     return new CWeapon;
 }
 // !FUNC 0x0041a710 END
 
 // !FUNC 0x0041bf70 BEGIN
-/* 41BF70-41BF7F 0000F */
-// src: RTTI ODSImage, slot at 481ED4 receives dirty areas from 436E40.
 void CWeapon::OnDirty(CDSImage::Raster*, const RECT*, uint) {
     if (owner)
         owner->CBulanek_SyncWeaponWalkFromTrack();
@@ -147,75 +110,64 @@ void CWeapon::OnDirty(CDSImage::Raster*, const RECT*, uint) {
 // !FUNC 0x0041bf70 END
 
 // !FUNC 0x0041c550 BEGIN
-/* 41C550-41C5F1 000A1 */
-// src: RTTI CWeapon, the image references loaded at 41DCCD and 41DD05 release in reverse order.
 CWeapon::~CWeapon() {
     SetImage(NULL);
 }
 // !FUNC 0x0041c550 END
 
 // !FUNC 0x0041c600 BEGIN
-/* 41C600-41C610 00010 */
-// src: RTTI ODSImage, slot at 481EDC replaces the observed image.
 void CWeapon::OnTrackSwitch(IDSImage*, IDSImage* replacement) {
     SetImage(replacement);
 }
 // !FUNC 0x0041c600 END
 
 // !FUNC 0x0041dae0 BEGIN
-/* 41DAE0-41DAFE 0001E */
-// Generated by the virtual destructor.
 // !FUNC 0x0041dae0 END
 
 // !FUNC 0x0041bf80 BEGIN
-/* 41BF80-41C003 00083 */
-// src: reasoned from 41DD42 and the ODSImage subscription at 41BFF8.
 void CWeapon::SetImage(CDSImage::Raster* newImage) {
-    if (currentImage.image) {
+    if (currentImage) {
         currentImage->Unsubscribe(this);
-        SetRaster(currentImage, NULL);
+        currentImage = NULL;
     }
     if (newImage) {
-        SetRaster(currentImage, newImage);
+        newImage->AddRef();
+        currentImage = newImage;
         currentImage->Subscribe(this);
     }
 }
 // !FUNC 0x0041bf80 END
 
 // !FUNC 0x0041dbc0 BEGIN
-/* 41DBC0-41DD6D 001AD */
-// src: reasoned from the four tracks and two optional image resources at 482820.
-CWeapon::CWeapon(CBulanek* owner, uchar kind, uchar direction) {
+CWeapon::CWeapon(CBulanek* actor, uchar weaponKind, uchar direction) {
     IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
-    this->kind = kind;
-    this->owner = 0;
-    gaming = owner->GetGaming();
+    kind = weaponKind;
+    owner = NULL;
+    gaming = actor->GetGaming();
     const WeaponResources& weapon = weaponResources[kind];
     CDSStreamReference<CDSFlxFile> track;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < GameDirection::Count; ++i) {
         track = static_cast<CDSFlxFile*>(resources->GetResource(weapon.tracks[i], 0));
         track->CloseStream();
         player.AddTrackSource(track);
         track.Clear();
     }
-    primaryImage.AssignResource(resources->GetResource(weapon.primaryImage, 0));
-    if (weapon.secondaryImage)
-        secondaryImage.AssignResource(resources->GetResource(weapon.secondaryImage, 0));
-    player.SetCurrentTrack(direction, 0);
+    weaponIcon.AssignResource(resources->GetResource(weapon.weaponIcon, 0));
+    if (weapon.ammoIcon)
+        ammoIcon.AssignResource(resources->GetResource(weapon.ammoIcon, 0));
+    player.SetCurrentTrack(direction, false);
     SetImage(player.GetFrame());
     player.BeginCurrentTrackPlayback();
-    this->owner = owner;
+    owner = actor;
 }
 // !FUNC 0x0041dbc0 END
 
 // !FUNC 0x0041ed60 BEGIN
-/* 41ED60-41EDE7 00087 */
-// src: reasoned from the mine class ID, its source actor and the 41E070 call.
 void CWeapon::DetonatePlayerMines() {
     int total = 0;
     int detonated = 0;
     for (CDSView* view = gaming->GetEntityRoot()->GetFirstChild(); view; view = view->nextSibling()) {
-        if (view->GetObjectClassTable()->id == 0x816) {
+        if (view->GetObjectClassTable()->id == CMina::ClassId) {
             CMina* mine = static_cast<CMina*>(view);
             if (mine->GetSource() == owner) {
                 ++total;
@@ -233,49 +185,42 @@ void CWeapon::DetonatePlayerMines() {
 // !FUNC 0x0041ed60 END
 
 // !FUNC 0x0041fce0 BEGIN
-/* 41FCE0-41FDE4 00104 */
-// src: reasoned from the ammunition check and type-0 shot at 41FD9D.
 void CWeapon::FirePistol() {
     if (owner->GetCurrentWeaponAmmo()) {
-        PlaySound(0x15);
-        player.TM_Play(0);
+        PlaySound(PistolFire);
+        player.TM_Play(false);
         owner->DecrementWeaponAmmo();
         uchar direction = owner->player.CurrentTrack();
         CGaming::ShotOrigin muzzle;
         SetMuzzlePosition(muzzle, owner, DAT_00482928, direction);
-        gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), 0, NULL), 1);
+        gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Bullet, NULL), GameLayer::ByDepth);
     } else {
-        PlaySound(0x13);
+        PlaySound(PistolEmpty);
     }
 }
 // !FUNC 0x0041fce0 END
 
 // !FUNC 0x0041fdf0 BEGIN
-/* 41FDF0-41FEC9 000D9 */
-// src: reasoned from the type-1 shot at 41FE9B and five pellets in 417BD0.
 void CWeapon::FireShotgun() {
-    PlaySound(0xd);
-    player.TM_Play(0);
+    PlaySound(ShotgunFire);
+    player.TM_Play(false);
     owner->DecrementWeaponAmmo();
     uchar direction = owner->player.CurrentTrack();
     CGaming::ShotOrigin muzzle;
     SetMuzzlePosition(muzzle, owner, DAT_00482948, direction);
-    gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), 1, NULL), 1);
+    gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Buckshot, NULL), GameLayer::ByDepth);
 }
 // !FUNC 0x0041fdf0 END
 
 // !FUNC 0x00420650 BEGIN
-/* 420650-420698 00048 */
-// src: reasoned from the weapon action table at 420680.
 void CWeapon::DispatchAction() {
     switch (kind) {
-    case 0: FirePistol(); break;
-    case 1: FireShotgun(); break;
-    case 2: BeginMinePlacement(); break;
-    case 3: DetonatePlayerMines(); break;
-    case 4: StartBurst(); break;
-    case 5: BeginProjectileLaunch(); break;
+    case Pistol: FirePistol(); break;
+    case Shotgun: FireShotgun(); break;
+    case Mine: BeginMinePlacement(); break;
+    case Detonator: DetonatePlayerMines(); break;
+    case MachineGun: StartBurst(); break;
+    case RocketLauncher: BeginProjectileLaunch(); break;
     }
 }
 // !FUNC 0x00420650 END
-
