@@ -188,8 +188,10 @@ def link(units, live):
                  *(SDK / (name + ".Lib") for name in
                    ("User32", "Gdi32", "AdvAPI32", "Ole32", "WinMM", "Uuid")),
                  *(DX / (name + ".lib") for name in ("dinput", "ddraw", "dxguid"))]
+    # VC8's default folding with /OPT:REF preserves the original virtual
+    # method identities. Explicit /OPT:ICF also merges distinct EH handlers.
     args = ["/NOLOGO", "/MACHINE:X86", "/SUBSYSTEM:WINDOWS,4.0", "/INCREMENTAL:NO",
-            "/OPT:REF", "/OPT:ICF", "/NODEFAULTLIB", "/MANIFEST:NO", "/BASE:0x400000",
+            "/OPT:REF", "/NODEFAULTLIB", "/MANIFEST:NO", "/BASE:0x400000",
             "/FILEALIGN:4096", "/MAP:bulanci.map", "/OUT:engine.exe", *object_order(units),
             "game.res", *(f'"{leaf.winpath(path)}"' for path in libraries), *codec_archives(units)]
     (OUT / "game.rsp").write_bytes(("\r\n".join(args) + "\r\n").encode("ascii"))
