@@ -9,6 +9,10 @@ public:
 		const void* vtable;
 		int width, height, format;
 		uint duration, lastFrame;
+
+		// !DECL 0x00432b60 BEGIN
+		/* 432B60 */ void CloseStream();
+		// !DECL 0x00432b60 END
 	};
 
 	const void* vtable;
@@ -87,9 +91,6 @@ public:
 	// !DECL 0x00432ac0 BEGIN
 	/* 432AC0 */ void CDSFlxFile_BindStream(int* param_1);
 	// !DECL 0x00432ac0 END
-	// !DECL 0x00432b60 BEGIN
-	/* 432B60 */ void CDSFlxFile_CloseStream(void* param_1);
-	// !DECL 0x00432b60 END
 	// !DECL 0x00432be0 BEGIN
 	/* 432BE0 */ uchar CreateBoundClone(void* param_1);
 	// !DECL 0x00432be0 END

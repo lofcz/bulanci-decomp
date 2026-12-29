@@ -2,6 +2,17 @@
 
 // !PROLOGUE BEGIN
 #include "Runtime.h"
+#include "_Globals.h"
+#include "IDSStream.h"
+#include <stddef.h>
+
+static inline void AllocateFrameData(uchar*& data, size_t size) {
+    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
+    if (data)
+        allocator->Runtime_Free(data);
+    data = 0;
+    data = static_cast<uchar*>(allocator->Runtime_MallocOrThrow(size));
+}
 // !PROLOGUE END
 
 // !FUNC 0x00432740 BEGIN
@@ -132,7 +143,17 @@ void CDSFlxFile::CDSFlxFile_BindStream(int* param_1) { STUB_BODY(); }
 
 // !FUNC 0x00432b60 BEGIN
 /* 432B60-432BD2 00072 */
-void CDSFlxFile::CDSFlxFile_CloseStream(void* param_1) { STUB_BODY(); }
+void CDSFlxFile::Sequence::CloseStream() {
+    CDSFlxFile* file = reinterpret_cast<CDSFlxFile*>(reinterpret_cast<uchar*>(this) - offsetof(CDSFlxFile, sequence));
+    if (file->stream) {
+        AllocateFrameData(file->data, file->dataSize);
+        file->stream->Seek(file->bodyPosition, 0);
+        file->stream->ReadBytes(file->data, file->dataSize);
+        if (file->stream)
+            file->stream->Release();
+        file->stream = 0;
+    }
+}
 // !FUNC 0x00432b60 END
 
 // !FUNC 0x00432be0 BEGIN
