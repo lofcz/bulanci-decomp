@@ -1,84 +1,106 @@
-# bulanci-decomp
+# Bulánci
 
-[![Progress](https://decomp.dev/lofcz/bulanci-decomp?mode=shield&format=svg)](https://decomp.dev/lofcz/bulanci-decomp)
+[![decomp.dev](https://decomp.dev/lofcz/bulanci-decomp?mode=shield&format=svg)](https://decomp.dev/lofcz/bulanci-decomp)
 
-The C++ reconstruction of Bulánci builds a byte-identical Windows
-executable using VC8 and the recovered link layout.
+**The byte-matching decompilation is complete.** This repository rebuilds
+the 32-bit Windows version of Bulánci from C and C++ source. A clean build
+matches all **22,445,318 bytes** of the reference executable, including the
+PE headers, code, data, resources and embedded game pack.
 
-| __File__       | __Progress__ | __Size__      | __SHA1 hash__                              |
-|----------------|------------|----------------|--------------------------------------------|
-| `bulanci.exe`  | [decomp.dev/lofcz/bulanci-decomp](https://decomp.dev/lofcz/bulanci-decomp) | 22,445,318 B | `cab343aabc006a7ac8aef60901becb8bfd70d875` |
+| Reference | Value |
+|---|---|
+| Executable | `bulanci.exe` |
+| SHA-256 | `2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39` |
+| SHA-1 | `cab343aabc006a7ac8aef60901becb8bfd70d875` |
 
-## Quick start
+## Rebuild the game
 
-Use Python 3.10+, Ninja, Git, the [VC8 RTM toolchain](tools/msvc8/README.md)
-and the [DirectX SDK libraries](tools/dxsdk_feb2007/README.md) in `tools/`.
-Linux builds also need Wine with 32-bit support. Place the reference
-executable at `orig/bulanci.exe` for the first build.
+Install Python 3.10 or later, Git and Ninja. Set up the
+[Visual C++ 2005 RTM toolchain](tools/msvc8/README.md) and
+[DirectX SDK libraries](tools/dxsdk_feb2007/README.md) under `tools/`.
+On Linux, use Wine with 32-bit support.
+
+With the reference file at `orig/bulanci.exe`, run the following command
+from the repository root.
 
 ```sh
 python scripts/build_game.py --exact
-cmp orig/bulanci.exe build/exact/bulanci.exe
 ```
 
-Run **`build/exact/bulanci.exe`** on Windows or with Wine. The build checks
-the entire file before replacing this output. Its SHA-256 is
-`2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39`.
-The optional `cmp` command compares every byte on systems that provide it.
+The playable output is **`build/exact/bulanci.exe`**. The build checks
+the SHA-256 of the entire file before replacing a previous verified build.
+To compare the files directly, use `cmp orig/bulanci.exe build/exact/bulanci.exe`
+or `fc.exe /b orig\bulanci.exe build\exact\bulanci.exe` on Windows.
 
-VC8 compiles the game and codecs. The fixed-layout linker in
-[`scripts/pe_link.py`](scripts/pe_link.py) places their COFF sections,
-CRT and SDK contributions using the symbol records in `config/bulanci/`.
-It builds the PE headers, imports, exception tables and resource directory,
-calculates the checksum and appends the pack. The intermediate VC8 link
-provides the standard DOS stub. `build/exact/bulanci.layout.tsv` lists the
-address, size and owner of each linked contribution.
+### Build with separate assets
 
-To build without access to the original executable, run the first command
-once and keep the exported icons, application manifest and game pack.
-The second command needs only those assets, the source tree and toolchain.
+The game uses three icon images, an icon group, an application manifest
+and a 21,699,846-byte game pack from the reference file. Export them once
+with the first command. The second command works in a clean source tree
+without `orig/`.
 
 ```sh
 python scripts/build_game.py --extract-assets build/assets
 python scripts/build_game.py --exact --assets build/assets
 ```
 
-`python scripts/pe_link_test.py` performs a clean build in a temporary
-directory without `orig/`, compares it byte for byte and checks that a
-changed source constant causes verification to fail.
+The [clean-build test](scripts/pe_link_test.py) compiles in a temporary
+directory with only the source, tools, layout records and exported assets.
+It compares the result byte for byte, then changes a C++ constant and
+checks that verification rejects the altered build.
 
-## Development
+## How the match works
 
-`python scripts/build_game.py` produces a normal VC8 link at
-`build/native/bulanci.exe` with its own address layout for development.
-`python scripts/check_linked.py` checks that build against the reference.
-See [the worker guide](docs/LEAVES.md) for per-function comparisons.
+VC8 compiles 209 objects from the [game and engine](src/bulanci/),
+[headers](include/bulanci/) and [codec sources](third_party/README.md).
+The image routines retain the original handwritten x86 kernels alongside
+portable C++ implementations. The [fixed-layout linker](scripts/pe_link.py)
+uses the [recovered symbol addresses](config/bulanci/) to relocate the
+compiled sections and selected CRT and SDK library members. It generates
+the PE tables and headers, calculates the checksum and appends the pack.
 
-[Live progress](http://127.0.0.1:8765/) requires a local block export and
-function queue. See [the coordinator instructions](docs/LEAVES.md#coordinator)
-for setup. The legacy [pipeline](docs/DECOMP.md) and [module map](docs/MODULES.md)
-describe the earlier scaffold.
+The link map at `build/exact/bulanci.layout.tsv` identifies all 7,316
+contributions by address, size, group and symbol. For development,
+`python scripts/build_game.py` produces a conventional VC8 link with its
+own address layout at `build/native/bulanci.exe`.
 
-## Asset unpacker
+## Final report
 
-`tools/bulanci_unpack/` is an independent tool that decompresses the
-custom "GZIP"+`.eap` resource container used inside `bulanci.exe`'s
-overlay and the `tutorial.eap`/`.eapres` level files. It is not part of
-the matching decomp pipeline; see
-[`tools/bulanci_unpack/README.md`](tools/bulanci_unpack/README.md).
+The [Objdiff report](report.json) records **100% matched code, data and
+functions**, with all 214 units complete. The first two rows account for
+the 3,323 functions compiled directly from source.
 
-## decomp-goal-harness
+| Category | Units | Functions | Code bytes | Data bytes |
+|---|---:|---:|---:|---:|
+| Game and engine | 151 | 2,957 | 278,692 | 29,528 |
+| Source-built codecs | 57 | 366 | 117,976 | 86,500 |
+| VC8 compiler output | 4 | 467 | 12,924 | 76,682 |
+| VC8 static library | 1 | 364 | 58,262 | 12,944 |
+| Windows and DirectX SDKs | 1 | 3 | 18 | 7,844 |
+| **Total** | **214** | **4,157** | **467,872** | **213,498** |
 
-`decomp-goal.toml` wires the project into
-[`decomp-goal-harness`](https://github.com/lofcz/decomp-goal-harness)
-via `scripts/oracle.py`. Once the harness is installed:
+The [local dashboard](docs/LEAVES.md#coordinator) tracks 4,693 disassembly
+ranges, including individual exception cleanups. Objdiff counts function
+symbols and [omits `__unwind` labels](https://github.com/encounter/objdiff/blob/v3.7.1/objdiff-core/src/obj/read.rs#L136)
+from that count. Their 11,892 bytes remain in the compared code sections.
+The whole-file comparison also covers alignment, resources and the pack.
 
-```shell
-uv run decomp-goal run --repo C:\path\to\bulanci --unit _Globals
+To regenerate the report, put [Objdiff CLI 3.7.1](https://github.com/encounter/objdiff/releases/tag/v3.7.1)
+at `tools/objdiff-cli.exe` or set `OBJDIFF_CLI` to the executable path.
+
+```sh
+python scripts/progress_report.py
+python scripts/progress_report.py --check
 ```
 
-## License
+The first command rebuilds the exact executable and compares the two
+images using paired Objdiff objects. The second checks the committed
+report against the source function ledger and reconciles the totals.
+The [GitHub Action](.github/workflows/progress.yml) runs that check before
+uploading `report.json` as `bulanci_report` for [decomp.dev](https://decomp.dev/lofcz/bulanci-decomp).
 
-The repository's own tooling and C++ source are distributed under the MIT
-license (see `LICENSE`). Bundled [library sources](third_party/README.md)
-retain their respective notices and licenses.
+## Project files
+
+- [Matching guide](docs/LEAVES.md) covers individual functions and verification.
+- [Asset unpacker](tools/bulanci_unpack/README.md) reads the embedded game pack and level archives.
+- [MIT license](LICENSE) covers the project's own code. [Third-party sources](third_party/README.md) retain their respective notices.
