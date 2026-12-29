@@ -1468,8 +1468,8 @@ void CEdit::Render() {
     DrawFrame(surface, screenBounds, color, 0);
 
     CDSRect area = screenBounds;
-    area.left += 5;
-    area.right -= 5;
+    area.left += TextInset;
+    area.right -= TextInset;
     const wchar_t* line = text.Data();
     style.color = color;
     font->LayOutAndRender(line ? line : emptyControlText, &area, surface, style);
@@ -1477,10 +1477,11 @@ void CEdit::Render() {
     if (showCaret) {
         CDSRect cursor(0, 0, 0, 0);
         CDSRect::Size size = caretBounds.GetSize();
-        cursor.SetOrigin(area.left + caretBounds.left - 1, area.top + caretBounds.top - 1);
+        cursor.SetOrigin(area.left + caretBounds.left - CaretPadding,
+                         area.top + caretBounds.top - CaretPadding);
         cursor.BottomRight().Set(cursor.left + size.width, cursor.top + size.height);
         if (insertMode)
-            cursor.top = cursor.bottom - 2;
+            cursor.top = cursor.bottom - UnderlineHeight;
         int limit = screenBounds.right - 3;
         if (cursor.right > limit)
             cursor.right = limit;
@@ -1515,7 +1516,7 @@ bool CEdit::MoveCaret(int position) {
         for (position = 0; position < caretPosition; ++position)
             caretBounds.left += MeasureCharWidth(characters.text[position]) + style.charSpacing;
         uchar current = position == text.Length() ? ' ' : characters.text[position];
-        caretBounds.right = caretBounds.left + MeasureCharWidth(current) + 2;
+        caretBounds.right = caretBounds.left + MeasureCharWidth(current) + 2 * CaretPadding;
         return true;
     }
     return false;
@@ -1525,7 +1526,7 @@ bool CEdit::MoveCaret(int position) {
 // !FUNC 0x00407020 BEGIN
 void CEdit::RepositionCaret() {
     int position = caretPosition;
-    caretPosition = -1;
+    caretPosition = NoCaret;
     MoveCaret(position);
 }
 // !FUNC 0x00407020 END
@@ -1533,34 +1534,33 @@ void CEdit::RepositionCaret() {
 // !FUNC 0x00407040 BEGIN
 void CEdit::OnEvent(ushort message, uint first, uint second) {
     CDSView::OnEvent(message, first, second);
-    if (message == 2 && first == reinterpret_cast<uint>(this)) {
+    if (message == CDSEventRecord::FocusGained && first == reinterpret_cast<uint>(this)) {
         showCaret = true;
         insertMode = true;
         MoveCaret(text.Length());
-        Scheduler_ResumeSlot(0, -1);
-    } else if (message == 3 && first == reinterpret_cast<uint>(this)) {
+        Scheduler_ResumeSlot(BlinkTimer, EventSlot::Now);
+    } else if (message == CDSEventRecord::FocusLost && first == reinterpret_cast<uint>(this)) {
         showCaret = false;
-        Scheduler_SuspendSlot(0);
+        Scheduler_SuspendSlot(BlinkTimer);
     }
 }
 // !FUNC 0x00407040 END
 
 // !FUNC 0x004070c0 BEGIN
-bool CEdit::SetText(CDsString value, bool refresh) {
+bool CEdit::SetText(CDsString value, bool updateCaret) {
     if (text.Compare(value)) {
         CDSRect extent(0, 0, 0, 0);
-        const wchar_t* characters = CStaticText::DisplayText(value);
-        CDSFont* face = font;
-        face->LayOutAndRender(characters, &extent, 0, style);
-        if (extent.right - extent.left + 15 > bounds.right - bounds.left)
+        font->LayOutAndRender(CStaticText::DisplayText(value), &extent, 0, style);
+        if (extent.right - extent.left + TextMargin > Width())
             return false;
         if (!AcceptText(value))
             return false;
         text = value;
-        if (refresh)
+        if (updateCaret)
             RepositionCaret();
         Invalidate(0, false);
-        SendEventIfPresent(parent, 0x400, 0xd6, reinterpret_cast<uint>(this), 0);
+        SendEventIfPresent(parent, CDSEventRecord::Broadcast, GameEvent::TextChanged,
+                           reinterpret_cast<uint>(this), 0);
     }
     return true;
 }
@@ -1569,27 +1569,35 @@ bool CEdit::SetText(CDsString value, bool refresh) {
 // !FUNC 0x00407760 BEGIN
 CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint fontId)
     : caretBounds(0, 0, 0, 0) {
-    flags &= 0x23;
+    typedef CDSFont::TextStyle TextStyle;
+    flags &= TextStyle::Horizontal | TextStyle::Monospace;
     font.Reset(static_cast<CDSFont*>(dsApp->resources->GetResource(fontId, 0)));
     style.SetSpacing(charSpacing, 0);
-    style.flags = flags | 0x14;
+    style.flags = flags | TextStyle::Fit | TextStyle::Middle;
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.colors = defaultTextColors;
-    bounds.SetOrigin(area.topLeft);
-    bounds.SetCorner(area.bottomRight.x, area.bottomRight.y);
-    bounds.bottom = bounds.top + 23;
+    area.CopyTo(bounds);
+    bounds.bottom = bounds.top + EditHeight;
     maxLength = lengthLimit;
-    caretPosition = -1;
+    caretPosition = NoCaret;
     showCaret = false;
-    int height = font->lineHeight + 2;
+    int height = font->lineHeight + 2 * CaretPadding;
     caretBounds.top = 0;
     caretBounds.bottom = height;
     MoveCaret(0);
-    EnableEvents(0x215);
-    options |= Focusable | 0x40;
-    Scheduler_RegisterEventSlot(0, 1000, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+    EnableEvents(CDSEventRecord::KeyDown | CDSEventRecord::Character |
+                 CDSEventRecord::MouseDown | CDSEventRecord::Notify);
+    EnableOptions(Focusable | ValidateOnExit);
+    Scheduler_RegisterEventSlot(BlinkTimer, BlinkIntervalMs,
+                                EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
 }
 // !FUNC 0x00407760 END
+
+inline void CEdit::ResetBlink() {
+    showCaret = true;
+    Scheduler_SetEventLastFireMs(BlinkTimer, EventSlot::Now);
+    Invalidate(0, false);
+}
 
 // !FUNC 0x004078f0 BEGIN
 bool CEdit::CDSView_OnKeyDown(uchar key, bool systemKey) {
@@ -1598,22 +1606,22 @@ bool CEdit::CDSView_OnKeyDown(uchar key, bool systemKey) {
 
     bool changed = true;
     switch (key) {
-    case 0x25:
+    case VK_LEFT:
         changed = MoveCaret(caretPosition - 1);
         break;
-    case 0x27:
+    case VK_RIGHT:
         changed = MoveCaret(caretPosition + 1);
         break;
-    case 0x24:
+    case VK_HOME:
         changed = MoveCaret(0);
         break;
-    case 0x23:
+    case VK_END:
         changed = MoveCaret(text.Length());
         break;
-    case 0x2d:
+    case VK_INSERT:
         insertMode = !insertMode;
         break;
-    case 0x2e:
+    case VK_DELETE:
         if (caretPosition < text.Length()) {
             CDsString proposed(text);
             int position = caretPosition;
@@ -1624,7 +1632,7 @@ bool CEdit::CDSView_OnKeyDown(uchar key, bool systemKey) {
             changed = false;
         }
         break;
-    case 0x08:
+    case VK_BACK:
         if (caretPosition > 0) {
             CDsString proposed(text);
             int position = caretPosition - 1;
@@ -1640,11 +1648,8 @@ bool CEdit::CDSView_OnKeyDown(uchar key, bool systemKey) {
     default:
         changed = false;
     }
-    if (changed) {
-        showCaret = true;
-        Scheduler_SetEventLastFireMs(0, -1);
-        Invalidate(0, false);
-    }
+    if (changed)
+        ResetBlink();
     return changed;
 }
 // !FUNC 0x004078f0 END
@@ -1673,11 +1678,8 @@ bool CEdit::CDSView_OnChar(uchar character) {
             accepted = true;
         }
     }
-    if (accepted) {
-        showCaret = true;
-        Scheduler_SetEventLastFireMs(0, -1);
-        Invalidate(0, false);
-    }
+    if (accepted)
+        ResetBlink();
     return accepted;
 }
 // !FUNC 0x00407b40 END
@@ -1701,7 +1703,7 @@ void* __cdecl CEdit::CreateObject() {
 // !FUNC 0x004066e0 END
 
 // !FUNC 0x0047b260 BEGIN
-ClassRegEntry editClass(0x7e1, &viewClass, CEdit::CreateObject);
+ClassRegEntry editClass(CEdit::ClassId, &viewClass, CEdit::CreateObject);
 // !FUNC 0x0047b260 END
 
 // !FUNC 0x0047df10 BEGIN
@@ -1731,7 +1733,7 @@ void CNumEdit::SaveViewData(void* data) {
 
 // !FUNC 0x00404550 BEGIN
 bool CNumEdit::CanLoseFocus(int reason) {
-    if ((viewFlags & Visible) && static_cast<ushort>(reason) == 0x8002)
+    if (IsVisible() && static_cast<ushort>(reason) == CDSEventRecord::Accept)
         return value >= minimum && value <= maximum;
     return true;
 }
@@ -1753,7 +1755,7 @@ ClassRegEntry* CNumEdit::GetObjectClassTable() {
 // !FUNC 0x00407220 BEGIN
 void CNumEdit::CNumEdit_SetValue(int number) {
     CDsString formatted;
-    formatted.Assign(static_cast<long>(number));
+    formatted.Assign(number);
     SetText(formatted, true);
 }
 // !FUNC 0x00407220 END
@@ -1766,8 +1768,8 @@ void* __cdecl CNumEdit::CreateObject() {
 
 // !FUNC 0x00407d50 BEGIN
 CNumEdit::CNumEdit(ViewRect rect, int lengthLimit, int lower, int upper, uint charSpacing)
-    : CEdit(rect, lengthLimit, charSpacing, 0, 0x100af) {
-    options |= 0x40;
+    : CEdit(rect, lengthLimit, charSpacing, CDSFont::TextStyle::Left, CStaticText::DefaultFont) {
+    EnableOptions(ValidateOnExit);
     value = minimum = lower;
     maximum = upper;
 }
@@ -1788,7 +1790,7 @@ void CNumEdit::LoadViewData(const void* data) {
 // !FUNC 0x00407e00 END
 
 // !FUNC 0x0047b2c0 BEGIN
-ClassRegEntry numEditClass(0x7f6, &editClass, CNumEdit::CreateObject);
+ClassRegEntry numEditClass(CNumEdit::ClassId, &editClass, CNumEdit::CreateObject);
 // !FUNC 0x0047b2c0 END
 
 // !FUNC 0x0047df30 BEGIN
