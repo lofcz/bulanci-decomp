@@ -7,6 +7,7 @@
 #include "CDSUpdatedItem.h"
 #include "CDsString.h"
 #include "IDSStream.h"
+#include "CDSEasyMemStream.h"
 #include "IDSSubject.h"
 #include "CBulanciConfigStore.h"
 #include "CLevelNameList.h"
@@ -18,6 +19,7 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubjec
     friend class CBulanek;
     friend class CBulanci;
     friend class CStartGame2;
+    friend class CScore;
     friend class CGaming;
     friend class CChatEdit;
     friend class CGameTypeDlg;
@@ -73,6 +75,14 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubjec
             while ((*destination++ = *source++) != 0) {}
         }
     };
+    struct SpecialPickupSpawnMessage {
+        uchar type;
+        short x, y;
+    };
+    struct PickupSpawnMessage {
+        uchar type, kind, slot;
+        short x, y;
+    };
     struct PlayerStateMessage {
         uchar type, slot, state;
         short x, y;
@@ -105,7 +115,7 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubjec
     CLevelNameList levelNames;
     CDsString level;
     CBulanciConfigStore::Level* selectedLevel;
-    uchar unknownD4[4];
+    uint seed;
     uchar mode;
     uchar unknownD9;
     uchar slotCount;
@@ -114,20 +124,36 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubjec
     Slot slots[4];
     RoundSettings round;
     CDSStreamRef commStream;
-    uchar unknown1B0[0x1dc - 0x1b0];
+    CDSEasyMemStream bufferedMessages;
+    bool HasBufferedMessages() { return bufferedMessages.TellPosition() != bufferedMessages.GetSize(); }
     CDSDirectPlay* network;
-    uchar unknown1E0[0x1e9 - 0x1e0];
+    uchar* receiveBuffer;
+    uint receiveCapacity;
+    uchar unknown1E8;
     uchar nextEliminationOrder;
-    uchar unknown1EA[0x1f4 - 0x1ea];
+    uchar unknown1EA[0x1f0 - 0x1ea];
+    CDSException* pendingException;
     CGaming* gaming;
     CDynPtrArray events;
     CDirectKeyb* keyboard;
     bool roundActive;
-    bool streamReset;
+    bool bufferingMessages;
     ushort countdown;
     char keySequence[20];
     uint keyCount;
 public:
+    // !DECL 0x00412520 BEGIN
+    /* 412520 */ void BeginMessageBuffering();
+    // !DECL 0x00412520 END
+    // !DECL 0x004129c0 BEGIN
+    /* 4129C0 */ void StartCountdown();
+    // !DECL 0x004129c0 END
+    // !DECL 0x00412fa0 BEGIN
+    /* 412FA0 */ void CollectPauseTimers(CDynPtrArray* entries);
+    // !DECL 0x00412fa0 END
+    // !DECL 0x00415f80 BEGIN
+    /* 415F80 */ void DrainRecordedNetMessages();
+    // !DECL 0x00415f80 END
     virtual char** GetObjectClassTable();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
@@ -199,11 +225,18 @@ public:
 	/* 412B60 */ void SendPlayerFire(uchar slot);
 	// !DECL 0x00412b60 END
     bool HasNetwork() const { return network != 0; }
+    uint RandomSeed() const { return seed; }
+    // !DECL 0x00412640 BEGIN
+    /* 412640 */ uchar FirstBindingIndex() const;
+    // !DECL 0x00412640 END
     uchar FirstLocalPlayer() const { return config.firstLocalPlayer; }
     uchar LocalPlayerCount() const { return config.localPlayerCount; }
     uchar PlayerCount() const { return mode; }
     bool IsCommitted() const { return config.committed != 0; }
     CBulanciConfigStore& Settings() { return config; }
+    CBulanciConfigStore::Level* GetLevel(int index) {
+        return FindResourceByName(levelNames.entries[index]);
+    }
     uchar* LobbySettings() { return config.options; }
     // !DECL 0x00412660 BEGIN
     /* 412660 */ uchar GetModeAndScoreLimit(uint& limit) const;
@@ -211,6 +244,21 @@ public:
     // !DECL 0x004128a0 BEGIN
     /* 4128A0 */ void SetPlayerDeathCount(uchar slot, int deaths);
     // !DECL 0x004128a0 END
+    // !DECL 0x004127d0 BEGIN
+    /* 4127D0 */ void ThrowPendingException();
+    // !DECL 0x004127d0 END
+    // !DECL 0x00413620 BEGIN
+    /* 413620 */ void LoadLocalPlayerBindings();
+    // !DECL 0x00413620 END
+    // !DECL 0x00413390 BEGIN
+    /* 413390 */ bool AppendKeyToInputBuffer(uchar key, bool pressed);
+    // !DECL 0x00413390 END
+    // !DECL 0x00414640 BEGIN
+    /* 414640 */ void SyncLobbySettings();
+    // !DECL 0x00414640 END
+    // !DECL 0x00414dd0 BEGIN
+    /* 414DD0 */ void OpenNetworkSession();
+    // !DECL 0x00414dd0 END
 	// !DECL 0x00412680 BEGIN
 	/* 412680 */ int GetPlayerScoreForMode(uchar slot) const;
 	// !DECL 0x00412680 END
@@ -228,6 +276,24 @@ public:
 	// !DECL 0x00412a40 BEGIN
 	/* 412A40 */ void SendPickup(uchar slot, uchar kind);
 	// !DECL 0x00412a40 END
+    // !DECL 0x00412990 BEGIN
+    /* 412990 */ void SendSpecialPickup(uchar slot);
+    // !DECL 0x00412990 END
+    // !DECL 0x00412a80 BEGIN
+    /* 412A80 */ void SendPickup(uchar slot, uchar kind, uchar itemSlot);
+    // !DECL 0x00412a80 END
+    // !DECL 0x00412bf0 BEGIN
+    /* 412BF0 */ void SendRespawn(uchar slot, uchar direction, const CDSImage::Point* position);
+    // !DECL 0x00412bf0 END
+    // !DECL 0x00412950 BEGIN
+    /* 412950 */ void SendSpecialPickupSpawn(const RECT* bounds);
+    // !DECL 0x00412950 END
+    // !DECL 0x00412ac0 BEGIN
+    /* 412AC0 */ void SendPickupSpawn(uchar kind, uchar slot, const RECT* bounds);
+    // !DECL 0x00412ac0 END
+    // !DECL 0x004124a0 BEGIN
+    /* 4124A0 */ void SetLocalMidGameStatus(uchar status);
+    // !DECL 0x004124a0 END
 	// !DECL 0x00412b10 BEGIN
 	/* 412B10 */ void SendPlayerState(uchar slot, uchar state, const RECT* bounds);
 	// !DECL 0x00412b10 END
@@ -255,9 +321,6 @@ public:
 	// !DECL 0x00412550 BEGIN
 	/* 412550 */ uchar CGame_FindPlayerSlot(uchar player);
 	// !DECL 0x00412550 END
-	// !DECL 0x00401d00 BEGIN
-	/* 401D00 */ void* CGame_InitWidePathFromMbcs(int param_1);
-	// !DECL 0x00401d00 END
 	// !DECL 0x0040a840 BEGIN
 	/* 40A840 */ uchar CGame_FocusLobbyScroller(int param_1);
 	// !DECL 0x0040a840 END
@@ -304,10 +367,10 @@ public:
 	/* 414CA0 */ virtual ~CGame();
 	// !DECL 0x00414ca0 END
 	// !DECL 0x00415220 BEGIN
-	/* 415220 */ uchar CGame_RebuildLevelListFromPlayerRecs(uint* param_1, int param_2);
+	/* 415220 */ void RebuildLevelList(const CDsString* names, int count);
 	// !DECL 0x00415220 END
 	// !DECL 0x00415290 BEGIN
-	/* 415290 */ uchar CGame_ProcessNetMessage(int param_1, int* param_2);
+	/* 415290 */ void CGame_ProcessNetMessage(uint sender, uchar* message, uint length);
 	// !DECL 0x00415290 END
 	// !DECL 0x00415f60 BEGIN
 	/* 415F60 */ void* CGame_ScalarDeletingDtor(uchar param_1);
@@ -347,8 +410,11 @@ public:
 	/* 414170 */ uchar CMenu_PickSession(uint* param_1);
 	// !DECL 0x00414170 END
 	// !DECL 0x00414280 BEGIN
-	/* 414280 */ void CGame_GetOrCreateLevelScore();
+	/* 414280 */ CScoreItem* CGame_GetOrCreateLevelScore();
 	// !DECL 0x00414280 END
+    // !DECL 0x00413940 BEGIN
+    /* 413940 */ CLevelScore* FindLevelScore();
+    // !DECL 0x00413940 END
 	// !DECL 0x00414790 BEGIN
 	/* 414790 */ void CMenu_ShowLobby(uchar param_1);
 	// !DECL 0x00414790 END

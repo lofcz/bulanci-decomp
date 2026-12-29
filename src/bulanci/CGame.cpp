@@ -1,5 +1,8 @@
 #include "CGame.h"
+#include "CGameView.h"
 #include "CDSApp.h"
+#include "CDSException.h"
+#include "CLevelScore.h"
 #include "CDSDirectPlay.h"
 #include "CDSClassRegistry.h"
 #include "CGaming.h"
@@ -32,6 +35,104 @@ void CGame::SetPlayerDeathCount(uchar slot, int deaths) {
     }
 }
 // !FUNC 0x004128a0 END
+
+// !FUNC 0x004127d0 BEGIN
+/* 4127D0-4127F4 00024 */
+void CGame::ThrowPendingException() {
+    CDSException* exception = pendingException;
+    pendingException = 0;
+    throw exception;
+}
+// !FUNC 0x004127d0 END
+
+// !FUNC 0x00412640 BEGIN
+/* 412640-412657 00017 */
+uchar CGame::FirstBindingIndex() const {
+    switch (config.localPlayerCount) {
+    case 2: return 1;
+    case 3: return 3;
+    default: return 0;
+    }
+}
+// !FUNC 0x00412640 END
+
+// !FUNC 0x00413620 BEGIN
+/* 413620-4137AA 0018A */
+void CGame::LoadLocalPlayerBindings() {
+    int player = config.firstLocalPlayer;
+    localSlot = slotCount;
+    uint* key = 0;
+    while (localSlot--) {
+        if (slots[localSlot].settings.key == config.localPlayerId) {
+            key = &slots[localSlot].settings.key;
+            break;
+        }
+    }
+    for (int i = 0; i < 4; ++i)
+        players[i].color = 0;
+    int binding = FirstBindingIndex();
+    for (int i = 0; i < config.localPlayerCount; ++i) {
+        players[player].slotKey = key;
+        players[player].name = config.bindings[binding].label;
+        players[player].color = config.bindings[binding].primary;
+        players[player].profile = config.bindings[binding].secondary;
+        ++binding;
+        ++player;
+    }
+    if (mode == 1) {
+        round.gameType = 1;
+        round.scoreLimits[1] = 150;
+        round.field19D = 1;
+    } else {
+        memcpy(&round, &config.optionBlock, sizeof(round));
+    }
+    selectedLevel = 0;
+    if (!level.Length() && levelNames.count > 0)
+        level = levelNames.entries[0];
+    for (int i = 0; i < slotCount; ++i)
+        slots[i].state = 0;
+}
+// !FUNC 0x00413620 END
+
+// !FUNC 0x00413390 BEGIN
+/* 413390-41340D 0007D */
+bool CGame::AppendKeyToInputBuffer(uchar key, bool pressed) {
+    if (!roundActive)
+        return false;
+    if (gaming && pressed && key >= 0x74 && key <= 0x77 && keyCount + 1 < sizeof(keySequence)) {
+        keySequence[keyCount] = '1' + (key - 0x74);
+        ++keyCount;
+        if (Scheduler_IsSlotSuspended(6))
+            Scheduler_ResumeSlot(6, -1);
+        else
+            Scheduler_SetEventLastFireMs(6, -1);
+        return true;
+    }
+    return false;
+}
+// !FUNC 0x00413390 END
+
+// !FUNC 0x00414640 BEGIN
+/* 414640-4146AC 0006C */
+void CGame::SyncLobbySettings() {
+    uchar first = config.firstLocalPlayer;
+    uchar end = first + config.localPlayerCount;
+    for (uchar player = first; player < end; ++player) {
+        NotifyPlayerColor(player, 0, true);
+        NotifyPlayerName(player, 0, true);
+    }
+    if (!FirstLocalPlayer()) {
+        NotifyGameType(0, true);
+        NotifySelectedLevel(0, true);
+        NotifyGameOption(0, true);
+    }
+}
+// !FUNC 0x00414640 END
+
+// !FUNC 0x00414dd0 BEGIN
+/* 414DD0-41520D 0043D */
+void CGame::OpenNetworkSession() { STUB_BODY(); }
+// !FUNC 0x00414dd0 END
 
 // !FUNC 0x00412680 BEGIN
 /* 412680-4126D4 00054 */
@@ -313,6 +414,90 @@ void CGame::SendPickup(uchar slot, uchar kind) {
 }
 // !FUNC 0x00412a40 END
 
+// !FUNC 0x00412990 BEGIN
+/* 412990-4129BC 0002C */
+void CGame::SendSpecialPickup(uchar slot) {
+    if (network) {
+        uchar message[] = {0x14, slot};
+        network->Send(0, message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412990 END
+
+// !FUNC 0x00412a80 BEGIN
+/* 412A80-412ABC 0003C */
+void CGame::SendPickup(uchar slot, uchar kind, uchar itemSlot) {
+    if (network) {
+        uchar message[4];
+        message[0] = 0x19;
+        message[3] = slot;
+        message[1] = itemSlot;
+        message[2] = kind;
+        network->Send(0, message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412a80 END
+
+// !FUNC 0x00412bf0 BEGIN
+/* 412BF0-412C3D 0004D */
+void CGame::SendRespawn(uchar slot, uchar direction, const CDSImage::Point* position) {
+    if (network) {
+        PlayerStateMessage message;
+        message.type = 0x10;
+        message.state = direction;
+        message.slot = slot;
+        message.x = static_cast<short>(position->x);
+        message.y = static_cast<short>(position->y);
+        network->Send(0, &message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412bf0 END
+
+// !FUNC 0x004124a0 BEGIN
+/* 4124A0-412511 00071 */
+void CGame::SetLocalMidGameStatus(uchar status) {
+    if (slots[localSlot].midGameStatus == status)
+        return;
+    slots[localSlot].midGameStatus = status;
+    if (network) {
+        uchar message[3];
+        message[0] = 0x0a;
+        message[1] = localSlot;
+        message[2] = status;
+        network->Send(0, message, sizeof(message), 1);
+    }
+    BroadcastEvent(0xe9, localSlot, status, 0);
+}
+// !FUNC 0x004124a0 END
+
+// !FUNC 0x00412950 BEGIN
+/* 412950-41298D 0003D */
+void CGame::SendSpecialPickupSpawn(const RECT* bounds) {
+    if (network) {
+        SpecialPickupSpawnMessage message;
+        message.type = 0x13;
+        message.x = static_cast<short>(bounds->left);
+        message.y = static_cast<short>(bounds->top);
+        network->Send(0, &message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412950 END
+
+// !FUNC 0x00412ac0 BEGIN
+/* 412AC0-412B0D 0004D */
+void CGame::SendPickupSpawn(uchar kind, uchar slot, const RECT* bounds) {
+    if (network) {
+        PickupSpawnMessage message;
+        message.type = 0x18;
+        message.kind = kind;
+        message.slot = slot;
+        message.x = static_cast<short>(bounds->left);
+        message.y = static_cast<short>(bounds->top);
+        network->Send(0, &message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412ac0 END
+
 // !FUNC 0x00412b10 BEGIN
 /* 412B10-412B5D 0004D */
 void CGame::SendPlayerState(uchar slot, uchar state, const RECT* bounds) {
@@ -357,11 +542,6 @@ void CGame::SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSIma
     }
 }
 // !FUNC 0x00412b90 END
-
-// !FUNC 0x00401d00 BEGIN
-/* 401D00-401D21 00021 */
-void* CGame::CGame_InitWidePathFromMbcs(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00401d00 END
 
 // !FUNC 0x0040a840 BEGIN
 /* 40A840-40A854 00014 */
@@ -558,12 +738,65 @@ CGame::~CGame() { STUB_BODY(); }
 
 // !FUNC 0x00415220 BEGIN
 /* 415220-415284 00064 */
-uchar CGame::CGame_RebuildLevelListFromPlayerRecs(uint* param_1, int param_2) { STUB_BODY(); return 0; }
+void CGame::RebuildLevelList(const CDsString* names, int count) {
+    levelNames.Clear();
+    for (int i = 0; i < count; ++i)
+        levelNames.Add(names[i], 0, true);
+    selectedLevel = 0;
+}
 // !FUNC 0x00415220 END
+
+// !FUNC 0x00412520 BEGIN
+/* 412520-41254A 0002A */
+void CGame::BeginMessageBuffering() {
+    if (network)
+        bufferedMessages.SetSize(0);
+    bufferingMessages = true;
+}
+// !FUNC 0x00412520 END
+
+// !FUNC 0x004129c0 BEGIN
+/* 4129C0-4129F2 00032 */
+void CGame::StartCountdown() {
+    countdown = static_cast<ushort>(config.optionBlock.limits[1]);
+    Scheduler_ResumeSlot(4, -1);
+    gaming->ShowCountdown(countdown);
+}
+// !FUNC 0x004129c0 END
+
+// !FUNC 0x00412fa0 BEGIN
+/* 412FA0-413023 00083 */
+void CGame::CollectPauseTimers(CDynPtrArray* entries) {
+    if (!(Scheduler_GetEventSlot(4)->flags & EventSlot::Suspended))
+        PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(4));
+    if (!(Scheduler_GetEventSlot(7)->flags & EventSlot::Suspended))
+        PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(7));
+    for (int i = events.size; i; )
+        PauseEntry::Append(entries, PauseEntry::Timer, events.entries[--i]);
+}
+// !FUNC 0x00412fa0 END
+
+// !FUNC 0x00415f80 BEGIN
+/* 415F80-416025 000A5 */
+void CGame::DrainRecordedNetMessages() {
+    bufferingMessages = false;
+    if (network) {
+        while (HasBufferedMessages()) {
+            uint sender;
+            uint length;
+            bufferedMessages.ReadBytes(&sender, sizeof(sender));
+            bufferedMessages.ReadBytes(&length, sizeof(length));
+            bufferedMessages.ReadBytes(receiveBuffer, length);
+            CGame_ProcessNetMessage(sender, receiveBuffer, length);
+        }
+        bufferedMessages.SetSize(0);
+    }
+}
+// !FUNC 0x00415f80 END
 
 // !FUNC 0x00415290 BEGIN
 /* 415290-415E11 00B81 */
-uchar CGame::CGame_ProcessNetMessage(int param_1, int* param_2) { STUB_BODY(); return 0; }
+// Network dispatcher at 415290 is declared in CGame.h.
 // !FUNC 0x00415290 END
 
 // !FUNC 0x00415f60 BEGIN
@@ -630,8 +863,30 @@ uchar CGame::CMenu_PickSession(uint* param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00414280 BEGIN
 /* 414280-414331 000B1 */
-void CGame::CGame_GetOrCreateLevelScore() { STUB_BODY(); }
+CScoreItem* CGame::CGame_GetOrCreateLevelScore() {
+    CBulanciConfigStore::Level* entry = FindResourceByName(level);
+    CLevelScore* scores = FindLevelScore();
+    if (!scores) {
+        scores = new CLevelScore;
+        scores->levelName = entry->name;
+        config.chain.Append(scores);
+    }
+    int deaths = players[0].deathCount;
+    int kills = players[0].score;
+    return scores->AddPlayerScore(GetPlayerName(0), kills, deaths);
+}
 // !FUNC 0x00414280 END
+
+// !FUNC 0x00413940 BEGIN
+/* 413940-4139A4 00064 */
+CLevelScore* CGame::FindLevelScore() {
+    CBulanciConfigStore::Level* entry = FindResourceByName(level);
+    CLevelScore* score = static_cast<CLevelScore*>(config.chain.GetFirst());
+    while (score && entry->name.Compare(score->levelName))
+        score = static_cast<CLevelScore*>(config.chain.GetNext(score));
+    return score;
+}
+// !FUNC 0x00413940 END
 
 // !FUNC 0x00414790 BEGIN
 /* 414790-414847 000B7 */
