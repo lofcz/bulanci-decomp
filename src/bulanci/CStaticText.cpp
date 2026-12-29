@@ -43,7 +43,7 @@ CStaticText::~CStaticText() {}
 void CStaticText::SetLabel(CDsString text) {
     label = text;
     if (style.flags & 0x10) {
-        RECT area = bounds;
+        CDSRect area = bounds;
         font.value->LayOutAndRender(DisplayText(label), &area, 0, &style.flags);
         AdaptDisplayRect(&area);
     }
@@ -57,7 +57,7 @@ void CStaticText::SetLayout(int alignment, int spacing) {
     style.spacing = spacing;
     uint* flags = &style.flags;
     if (*flags & 0x10) {
-        RECT area = bounds;
+        CDSRect area = bounds;
         font.value->LayOutAndRender(DisplayText(label), &area, 0, flags);
         AdaptDisplayRect(&area);
     } else {
