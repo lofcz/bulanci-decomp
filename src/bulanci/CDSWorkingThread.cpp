@@ -2,6 +2,7 @@
 
 // !PROLOGUE BEGIN
 #include "CDSApiException.h"
+#include "CDSException.h"
 #include <process.h>
 #include <errno.h>
 extern "C" __declspec(dllimport) BOOL __stdcall GetExitCodeThread(HANDLE thread, DWORD* exitCode);
@@ -22,8 +23,20 @@ bool IDSRunnable::HasExited() {
 // !FUNC 0x004470c0 END
 
 // !FUNC 0x004470f0 BEGIN
-/* 4470F0-44712E 0003E */
-uint __stdcall IDSRunnable::ThreadProc(void* arg) { STUB_BODY(); return 0; }
+/* 4470F0-44716D 0007D */
+uint __stdcall IDSRunnable::ThreadProc(void* arg) {
+    IDSRunnable* runnable = static_cast<IDSRunnable*>(arg);
+    uint exitCode = 0;
+    try {
+        runnable->Run();
+    } catch (CDSException* error) {
+        runnable->exception = error;
+        exitCode = 1;
+    }
+    runnable->finished = true;
+    _endthreadex(exitCode);
+    return 0;
+}
 // !FUNC 0x004470f0 END
 
 // !FUNC 0x00447170 BEGIN

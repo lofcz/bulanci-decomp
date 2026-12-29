@@ -7,7 +7,7 @@
 class IDSRunnable : public IDSInterface {
 	HANDLE handle;
 	uint threadId;
-	CDSObject* exception;
+	CDSException* exception;
 	// Q14: ThreadProc stores this at 44714B; the joining thread polls it
 	// at 4470C1 until the OS reports that the worker has exited.
 	volatile bool finished;
