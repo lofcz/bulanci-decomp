@@ -632,7 +632,7 @@ int CLevelScript::OpRemoveView(CDSScript* script) {
 int CLevelScript::OpSetMusic(CDSScript* script) {
     uint music = script->ReadI32();
     uint soundBank = script->ReadI32();
-    static_cast<CLevelScript*>(script)->gaming->CGaming_SetMusicAndSoundBank(music, soundBank);
+    static_cast<CLevelScript*>(script)->gaming->SetMusicAndSoundBank(music, soundBank);
     return 0;
 }
 // !FUNC 0x0041bb00 END
