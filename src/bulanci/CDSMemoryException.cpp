@@ -13,11 +13,9 @@ wchar_t* CDSMemoryException::CDSMemoryException_What(const wchar_t* format) {
 
 // !FUNC 0x00434a70 BEGIN
 /* 434A70-434A8F 0001F */
-CDSMemoryException* CDSMemoryException::CDSMemoryException_ctor() {
-    CDSException_InitFields(1, 1, 0);
+CDSMemoryException::CDSMemoryException() : CDSException(1, 1, 0) {
     objectVtable = &CDSMemoryException_vftable;
     requestedBytes = 0;
-    return this;
 }
 // !FUNC 0x00434a70 END
 
