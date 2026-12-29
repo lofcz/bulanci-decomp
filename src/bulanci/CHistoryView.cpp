@@ -3,7 +3,7 @@
 
 // !FUNC 0x00422670 BEGIN
 /* 422670-4226BC 0004C */
-void CHistoryView::OnEvent(ushort message, uint first, uint second) {
+void CHistoryView::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second) {
     CDSView::CDSApp_BroadcastSyntheticEventToChildren(message, first, second);
     if (message == 0xf0) {
         static_cast<CMenu*>(parent->GetParent())->EnableBackgroundState(false);
@@ -22,8 +22,8 @@ CHistoryView::CHistoryView() : CDSView(CDSRect(0, 0, 530, 510)) {
 
 // !FUNC 0x00422ad0 BEGIN
 /* 422AD0-422AD6 00006 */
-uchar* CHistoryView::CHistoryView_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b3928);
+char** CHistoryView::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3928);
 }
 // !FUNC 0x00422ad0 END
 
