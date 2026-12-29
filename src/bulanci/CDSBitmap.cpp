@@ -148,8 +148,8 @@ void IDSBitmap::SetImage(CDSImage::Raster* source) {
 
 // !FUNC 0x004391d0 BEGIN
 /* 4391D0-4391E0 00010 */
-void IDSBitmap::OnTrackSwitch(CDSImage::Raster*, void* track) {
-    SetImage(static_cast<CDSImage::Raster*>(track));
+void IDSBitmap::OnTrackSwitch(IDSImage*, IDSImage* replacement) {
+    SetImage(replacement);
 }
 // !FUNC 0x004391d0 END
 

@@ -882,7 +882,7 @@ void IDSImage::NotifyDirtyAll() {
 
 // !FUNC 0x004370b0 BEGIN
 /* 4370B0-437152 000A2 */
-void IDSImage::NotifySubscribersOnTrackSwitch(void* track) { STUB_BODY(); }
+void IDSImage::NotifySubscribersOnTrackSwitch(IDSImage* replacement) { STUB_BODY(); }
 // !FUNC 0x004370b0 END
 
 // !FUNC 0x00437160 BEGIN

@@ -10,7 +10,7 @@ public:
     // 416770, shared default for observers that ignore movement.
     virtual void OnMove(CDSImage::Raster*, const CDSImage::Point*) {}
     // !DECL 0x00416770 END
-    virtual void OnTrackSwitch(CDSImage::Raster* image, void* track) = 0;
+    virtual void OnTrackSwitch(IDSImage* image, IDSImage* replacement) = 0;
     virtual void OnRegions(CDSImage::Raster*, int, const CDSImage::Region*) {}
     virtual void OnFrameTime(CDSImage::Raster*, uint) {}
 };

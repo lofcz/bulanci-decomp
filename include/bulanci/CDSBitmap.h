@@ -39,7 +39,7 @@ public:
     /* 438F60 */ virtual void OnMove(CDSImage::Raster*, const CDSImage::Point* delta);
     // !DECL 0x00438f60 END
     // !DECL 0x004391d0 BEGIN
-    /* 4391D0 */ virtual void OnTrackSwitch(CDSImage::Raster*, void* track);
+    /* 4391D0 */ virtual void OnTrackSwitch(IDSImage*, IDSImage* replacement);
     // !DECL 0x004391d0 END
 	// !DECL 0x00439080 BEGIN
 	/* 439080 */ void DrawImage();

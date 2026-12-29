@@ -15,7 +15,7 @@ public:
 	uchar GetColor() const { return color; }
 	virtual CDSObject* GetOwner() { return this; }
 	virtual void ReleaseObject() { delete this; }
-	virtual void OnTrackSwitch(CDSImage::Raster*, void*) {}
+	virtual void OnTrackSwitch(IDSImage*, IDSImage*) {}
 	// !DECL 0x0041bf00 BEGIN
 	/* 41BF00 */ void CBulanek_SyncWeaponWalkFromTrack();
 	// !DECL 0x0041bf00 END

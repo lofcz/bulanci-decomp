@@ -8,6 +8,10 @@
 #include "CDSClassRegistry.h"
 #include "_Globals.h"
 
+// Pistol and shotgun muzzle offsets in left, right, up, down order.
+const int DAT_00482928[4][2] = { {-19, 46}, {77, 25}, {17, -11}, {32, 84} };
+const int DAT_00482948[4][2] = { {-19, 47}, {77, 33}, {18, -11}, {29, 84} };
+
 static inline void SetRaster(CDSImage::RasterRef& current, CDSImage::Raster* next) {
     if (next)
         next->AddRef();
@@ -130,8 +134,8 @@ CWeapon::~CWeapon() {
 // !FUNC 0x0041c600 BEGIN
 /* 41C600-41C610 00010 */
 // src: RTTI ODSImage, slot at 481EDC replaces the observed image.
-void CWeapon::OnTrackSwitch(CDSImage::Raster*, void* track) {
-    SetImage(static_cast<CDSImage::Raster*>(track));
+void CWeapon::OnTrackSwitch(IDSImage*, IDSImage* replacement) {
+    SetImage(replacement);
 }
 // !FUNC 0x0041c600 END
 

@@ -201,7 +201,7 @@ public:
 	/* 437080 */ void NotifyDirtyAll();
 	// !DECL 0x00437080 END
 	// !DECL 0x004370b0 BEGIN
-	/* 4370B0 */ void NotifySubscribersOnTrackSwitch(void* track);
+	/* 4370B0 */ void NotifySubscribersOnTrackSwitch(IDSImage* replacement);
 	// !DECL 0x004370b0 END
 };
 

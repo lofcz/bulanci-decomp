@@ -66,7 +66,7 @@ class CGunMouse : public CDSMouse, public ODSImage {
 
 public:
 	virtual void OnDirty(IDSImage*, const RECT*, uint) {}
-	virtual void OnTrackSwitch(IDSImage*, void*) {}
+	virtual void OnTrackSwitch(IDSImage*, IDSImage*) {}
 	// !DECL 0x00423900 BEGIN
 	/* 423900 */ virtual void OnMove(CDSImage::Raster* image, const CDSImage::Point* delta);
 	// !DECL 0x00423900 END
