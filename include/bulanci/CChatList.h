@@ -6,22 +6,23 @@
 class CChatList : public CListBox {
     CGame* game;
     CChatList() {}
+
 public:
-	// !DECL 0x00405ea0 BEGIN
-	/* 405EA0 */ void RecalculateHorizontalExtent();
-	// !DECL 0x00405ea0 END
-	// !DECL 0x0040d010 BEGIN
-	/* 40D010 */ CChatList(const RECT& area, int itemWidth, CGame* owner);
-	// !DECL 0x0040d010 END
-	// !DECL 0x0040d090 BEGIN
-	/* 40D090 */ virtual ClassRegEntry* GetObjectClassTable();
-	// !DECL 0x0040d090 END
-	// !DECL 0x0040d0b0 BEGIN
-	/* 40D0B0 */ virtual void OnEvent(ushort message, uint sender, uint data);
-	// !DECL 0x0040d0b0 END
-	// !DECL 0x0040ff20 BEGIN
-	/* 40FF20 */ static void* __cdecl Allocate();
-	// !DECL 0x0040ff20 END
+    // !DECL 0x00405ea0 BEGIN
+    void RecalculateHorizontalExtent();
+    // !DECL 0x00405ea0 END
+    // !DECL 0x0040d010 BEGIN
+    CChatList(const RECT& area, int itemWidth, CGame* session);
+    // !DECL 0x0040d010 END
+    // !DECL 0x0040d090 BEGIN
+    virtual ClassRegEntry* GetObjectClassTable();
+    // !DECL 0x0040d090 END
+    // !DECL 0x0040d0b0 BEGIN
+    virtual void OnEvent(ushort message, uint sender, uint data);
+    // !DECL 0x0040d0b0 END
+    // !DECL 0x0040ff20 BEGIN
+    static void* __cdecl Allocate();
+    // !DECL 0x0040ff20 END
 };
 STATIC_ASSERT(sizeof(CChatList) == 0xe8);
 

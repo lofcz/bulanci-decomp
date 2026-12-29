@@ -64,9 +64,9 @@ ClassRegEntry* CColorSwitch::GetObjectClassTable() {
 
 // !FUNC 0x0040ccd0 BEGIN
 void CColorSwitch::Render() {
-    const uchar playerCount = game->ColorCount();
+    const uchar playerCount = game->LocalPlayerCount();
     uchar i = 0;
-    const uchar firstPlayer = game->ChatColor();
+    const uchar firstPlayer = game->FirstLocalPlayer();
     CDSRect area(0, 0, 0, 0);
     area.SetOrigin(screenBounds.left + 1, screenBounds.top + 1);
     area.SetCorner(area.left + SwatchWidth, area.top + colorStrip->dimensions.y);
@@ -94,7 +94,7 @@ static inline int MaxValue(int left, int right) {
 
 // !FUNC 0x0040ce00 BEGIN
 void CColorSwitch::OnMouseDown(const int* point, ushort) {
-    int last = game->ColorCount() - 1;
+    int last = game->LocalPlayerCount() - 1;
     int index = (point[0] - screenBounds.left) / SwatchStep;
     int clipped = index > last ? last : index;
     CColorSwitch_SetSelected(static_cast<uchar>(MaxValue(clipped, 0)));
@@ -116,7 +116,7 @@ CColorSwitch::CColorSwitch(int x, int y, CGame* owner) {
     IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
     colorStrip.AssignResource(resources->GetResource(ColorStripImage, 0));
     bounds.SetOrigin(x, y);
-    bounds.right = bounds.left + game->ColorCount() * SwatchStep + 1;
+    bounds.right = bounds.left + game->LocalPlayerCount() * SwatchStep + 1;
     bounds.bottom = bounds.top + colorStrip->dimensions.y + 2;
     selected = 0;
     EnableEvents(CDSEventRecord::MouseDown | CDSEventRecord::Notify);
