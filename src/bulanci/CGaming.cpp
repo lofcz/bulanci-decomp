@@ -1067,15 +1067,20 @@ void CGaming::UpdateScoreHud(CBulanek* actor) {
 // !FUNC 0x004183d0 BEGIN
 /* 4183D0-41849C 000CC */
 int CGaming::CExplosion_CollectEntitiesInBlastRect(const RECT* area, CGameView** hits, char excludeFlagged) {
-    CDSRect collision;
+    CDSRect collision(0, 0, 0, 0);
     int count = 0;
     CGameView* view = static_cast<CGameView*>(entityRoot->children.GetFirst());
     while (view) {
         if (view->active) {
             view->GetWorldCollisionRect(&collision);
             CDSRect clipped(area->left, area->top, area->right, area->bottom);
-            if (!clipped.Intersect(collision).IsEmpty() && (!excludeFlagged || !view->state6A))
-                hits[count++] = view;
+            if (!clipped.Intersect(collision).IsEmpty()) {
+                // Q14: VC8 merges the filtered and unfiltered inserts at 41846A.
+                if (!excludeFlagged)
+                    hits[count++] = view;
+                else if (!view->state6A)
+                    hits[count++] = view;
+            }
         }
         view = static_cast<CGameView*>(view->nextSibling());
     }
