@@ -23,13 +23,16 @@ public:
 };
 class CDSAudioBankSample : public CDSObject, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
     SampleBuffer buffer;
+    CDSAudioBankSample() {}
 public:
     void ReleaseObject();
     uchar* GetInterfaceTypeInfo();
     CDSObject* GetOwner();
     void GetSourceInfo();
     void* Open();
-    void Read(void** handle, void* buffer, uint size);
+    // !DECL 0x004291d0 BEGIN
+    void Read(void** handle, void* output, uint size);
+    // !DECL 0x004291d0 END
     void Close(void* handle);
 	// !DECL 0x00429340 BEGIN
 	/* 429340 */ virtual char** GetObjectClassTable();
@@ -43,6 +46,9 @@ public:
 	// !DECL 0x00429370 BEGIN
 	/* 429370 */ // Implicit destructor and interface adjustments.
 	// !DECL 0x00429370 END
+    // !DECL 0x004294d0 BEGIN
+    static void* CreateObject();
+    // !DECL 0x004294d0 END
 	// !DECL 0x00429510 BEGIN
 	/* 429510 */ // Implicit destructor and interface adjustments.
 	// !DECL 0x00429510 END

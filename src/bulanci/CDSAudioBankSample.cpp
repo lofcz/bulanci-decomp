@@ -1,8 +1,30 @@
 #include "CDSAudioBankSample.h"
 
 #include "CDSDirectSound.h"
+#include "Runtime.h"
 STATIC_ASSERT(sizeof(CDSAudioBankSample) == 0x24);
 
+// !FUNC 0x004291d0 BEGIN
+void CDSAudioBankSample::Read(void** handle, void* output, uint size) {
+    if (!output)
+        return;
+    uint& offset = *reinterpret_cast<uint*>(handle);
+    uchar* destination = static_cast<uchar*>(output);
+    while (size) {
+        uint chunk = format.length - offset;
+        if (chunk > size)
+            chunk = size;
+        if (chunk) {
+            Runtime::MSVCRT::_memcpy(destination, buffer.samples + offset, chunk);
+            destination += chunk;
+            offset += chunk;
+            size -= chunk;
+        }
+        if (offset >= format.length)
+            offset = 0;
+    }
+}
+// !FUNC 0x004291d0 END
 
 // !FUNC 0x00429340 BEGIN
 /* 429340-429346 00006 */
@@ -25,6 +47,12 @@ char** CDSAudioBankSample::GetObjectClassTable() {
 /* 429370-4293E0 00070 */
 // Implicit destructor and interface adjustments.
 // !FUNC 0x00429370 END
+
+// !FUNC 0x004294d0 BEGIN
+void* CDSAudioBankSample::CreateObject() {
+    return new CDSAudioBankSample;
+}
+// !FUNC 0x004294d0 END
 
 // !FUNC 0x00429510 BEGIN
 /* 429510-42952E 0001E */
