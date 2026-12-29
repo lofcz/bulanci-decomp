@@ -9,14 +9,14 @@ ClassRegEntry spellsClass(CSpells::ClassId, &dsBitmapClass, CSpells::CreateObjec
 void CSpells::OnEvent(ushort message, uint value, uint extra) {
     switch (message) {
     case GameEvent::StartBonus:
-        if (static_cast<uchar>(value) == playerSlot) {
-            spellMask |= 1u << (value >> 8);
+        if (GameEvent::BonusPlayer(value) == playerSlot) {
+            spellMask |= 1u << GameEvent::BonusKind(value);
             Invalidate(NULL, false);
         }
         break;
     case GameEvent::EndBonus:
-        if (static_cast<uchar>(value) == playerSlot) {
-            spellMask &= ~(1u << (value >> 8));
+        if (GameEvent::BonusPlayer(value) == playerSlot) {
+            spellMask &= ~(1u << GameEvent::BonusKind(value));
             Invalidate(NULL, false);
         }
         break;

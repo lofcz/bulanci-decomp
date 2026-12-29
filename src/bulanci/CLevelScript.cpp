@@ -138,7 +138,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         if (IsVisible() && !invulnerable) {
             bool killed = !IsSpecialSlot() || --hitsRemaining == 0;
             if (killed)
-                OnDeath(static_cast<uchar>(first >> 8), static_cast<uchar>(first));
+                OnDeath(GameEvent::HitAttacker(first), GameEvent::HitFlags(first));
             else
                 *killCredit = 0;
         } else {
@@ -185,39 +185,39 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         }
         return;
     case GameEvent::StartBonus:
-        switch (static_cast<uchar>(first >> 8)) {
+        switch (static_cast<uchar>(GameEvent::BonusKind(first))) {
         case GameBonus::Invisibility:
-            if (static_cast<uchar>(first) == slot) {
+            if (GameEvent::BonusPlayer(first) == slot) {
                 invisible = true;
                 gaming->RetestTraceAreasForEntity(this);
                 Invalidate(NULL, false);
             }
             break;
         case GameBonus::Invulnerability:
-            if (static_cast<uchar>(first) == slot)
+            if (GameEvent::BonusPlayer(first) == slot)
                 invulnerable = true;
             break;
         case GameBonus::UnlimitedAmmo:
-            if (static_cast<uchar>(first) == slot)
+            if (GameEvent::BonusPlayer(first) == slot)
                 unlimitedAmmo = true;
             break;
         }
         return;
     case GameEvent::EndBonus:
-        switch (static_cast<uchar>(first >> 8)) {
+        switch (static_cast<uchar>(GameEvent::BonusKind(first))) {
         case GameBonus::Invisibility:
-            if (static_cast<uchar>(first) == slot) {
+            if (GameEvent::BonusPlayer(first) == slot) {
                 invisible = false;
                 gaming->RetestTraceAreasForEntity(this);
                 Invalidate(NULL, false);
             }
             break;
         case GameBonus::Invulnerability:
-            if (static_cast<uchar>(first) == slot)
+            if (GameEvent::BonusPlayer(first) == slot)
                 invulnerable = false;
             break;
         case GameBonus::UnlimitedAmmo:
-            if (static_cast<uchar>(first) == slot)
+            if (GameEvent::BonusPlayer(first) == slot)
                 unlimitedAmmo = false;
             break;
         }

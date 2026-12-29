@@ -11,8 +11,8 @@ void CBulPicture::ApplyPlayerPalette(uchar color) {
 
 void CBulPicture::OnEvent(ushort message, uint first, uint second) {
     if (message == GameEvent::ColorSelected) {
-        if (team == static_cast<uchar>(first))
-            ApplyPlayerPalette(static_cast<uchar>(first >> 8));
+        if (team == GameEvent::SelectedPlayer(first))
+            ApplyPlayerPalette(GameEvent::SelectedColor(first));
     } else {
         CDSView::OnEvent(message, first, second);
     }
