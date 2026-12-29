@@ -614,7 +614,7 @@ CGaming::~CGaming() {
     ClearAllEntities();
     FreeDangerZones();
     CDSAudioPlayer::StopAll();
-    effectsBank.Clear();
+    GameSound::effectsBank.Clear();
 }
 
 void CGaming::OnShow(bool shown) {
@@ -1134,7 +1134,7 @@ CGaming::CGaming(CGame* owner) {
     IDSStorage* resources = dsApp->resources;
     pendingEndSounds = 0;
     pauseAudio.Reset(CBulanci::CreateAudioPlayerFromResource(CDSAudioPlayer::MusicChannel, GameResource::PauseMusic, 0, 0, false));
-    effectsBank.Reset(resources->GetResourceAs<CDSAudioBank>(GameResource::EffectsBank));
+    GameSound::effectsBank.Reset(resources->GetResourceAs<CDSAudioBank>(GameResource::EffectsBank));
     for (int i = 0; i < ShotFrameCount; ++i)
         bulletFrames[i].AssignResource(resources->GetResource(bulletFrameKeys[i], 0));
     musicId = 0;

@@ -34,7 +34,7 @@ def candidate(leaf):
         '?BindSequence@IDSAnim@@QAEXPAVIDSVideoSource@@@Z': 0x438f90,
         '?SetTrack@IDSAnim@@QAEXHHPAI@Z': 0x4391e0,
         '?GetPan@GameSound@@YAHPBUtagRECT@@@Z': 0x422500,
-        '?effectsBank@@3V?$CDSReference@VCDSAudioBank@@@@A': 0x4b3730,
+        '?effectsBank@GameSound@@3V?$CDSReference@VCDSAudioBank@@@@A': 0x4b3730,
         '?TriggerBankSample@CDSAudioBank@@SAPAVCDSAudioPlayer@@IPAV1@HHPAVIDSEventHandler@@_N@Z': 0x422430,
         '?PlayAndRelease@CDSAudioPlayer@@SAXPAV1@_N@Z': 0x4223c0,
         '?SetDepthOffset@CGameView@@QAEXH@Z': 0x418fe0,

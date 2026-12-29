@@ -1,8 +1,9 @@
 #include "GameSound.h"
 #include "GameEvent.h"
-#include "CWeapon.h"
 
-void GameSound::PlayWeaponSound(int sampleIndex, uchar weaponKind, const RECT* bounds) {
+CDSReference<CDSAudioBank> GameSound::effectsBank;
+
+void GameSound::PlayWeaponSound(CWeapon::Sound sampleIndex, CWeapon::Kind weaponKind, const RECT* bounds) {
     if (sampleIndex == CWeapon::Silent)
         return;
     CDSAudioBank* bank = NULL;

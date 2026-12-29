@@ -491,7 +491,7 @@ void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) {
         EquipWeapon(static_cast<CWeapon::Kind>(kind));
     if (kind == CWeapon::Shotgun && gaming->weaponCount == CGaming::BasicWeaponCount)
         holdsSpecialPickup = true;
-    PlayPickupSound(kind, &bounds);
+    PlayPickupSound(static_cast<CWeapon::Kind>(kind), &bounds);
 }
 
 void CGameView::InitEntity() {

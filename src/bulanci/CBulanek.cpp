@@ -284,8 +284,8 @@ void CBulanek::SnapPositionToFacingAxis() {
         SetPosition(bounds.left, facingAxis);
 }
 
-void CBulanek::PlayPickupSound(uchar kind, const RECT* bounds) {
-    static const int sounds[CWeapon::KindCount] = {
+void CBulanek::PlayPickupSound(CWeapon::Kind kind, const RECT* bounds) {
+    static const CWeapon::Sound sounds[CWeapon::KindCount] = {
         CWeapon::Silent, CWeapon::ShotgunPickup, CWeapon::MinePickup,
         CWeapon::Silent, CWeapon::MachineGunPickup, CWeapon::RocketPickup
     };

@@ -141,7 +141,6 @@ CTcpIpConfig,CTcpIpConfig
 CTeleportPoint,CTeleportPoint
 CVolume,CVolume
 CWeapon,CWeapon
-EffectsBank,EffectsBank
 GameTexts,GameTexts
 IDSAnim,IDSAnim
 IDSAudioSource,IDSAudioSource

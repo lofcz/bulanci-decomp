@@ -53,7 +53,7 @@ public:
     virtual void ReleaseObject();
     void BeginMinePlacement();
     void BeginProjectileLaunch();
-    void PlaySound(int sound);
+    void PlaySound(Sound sound);
     void SetFacing(uchar direction);
     virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
     void StartBurst();

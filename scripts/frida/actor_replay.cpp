@@ -103,7 +103,7 @@ uchar CBulanek::GetCurrentWeaponAmmo() const {
     return result;
 }
 
-void CWeapon::PlaySound(int id) {
+void CWeapon::PlaySound(Sound id) {
     Emit(WeaponSound);
     Emit(id);
 }

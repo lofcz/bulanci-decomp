@@ -52,7 +52,7 @@ void CWeapon::BeginProjectileLaunch() {
     player.Play(false);
 }
 
-void CWeapon::PlaySound(int sound) {
+void CWeapon::PlaySound(Sound sound) {
     GameSound::PlayWeaponSound(sound, kind, &owner->GetBounds());
 }
 

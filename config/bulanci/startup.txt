@@ -42,7 +42,7 @@ CLevelList.obj
 CAdvertising.obj
 CDirectKeyb.obj
 CGame.obj
-EffectsBank.obj
+GameSound.obj
 CBulanek.obj
 CWeapon.obj
 CAnim.obj

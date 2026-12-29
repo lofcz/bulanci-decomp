@@ -20,7 +20,7 @@
 {"source":"src/bulanci/CScore.cpp","symbol":"??_C@_13NGMBGHCK@?$AA?$BP?$AA?$AA@","size":4}
 {"source":"src/bulanci/CGame.cpp","symbol":"_bulanciApplicationGuid","size":16}
 {"source":"src/bulanci/CGame.cpp","symbol":"_maxAmmoForKind","size":6}
-{"source":"src/bulanci/CBulanek.cpp","symbol":"?sounds@?1??PlayPickupSound@CBulanek@@SAXEPBUtagRECT@@@Z@4QBHB","size":24}
+{"source":"src/bulanci/CBulanek.cpp","symbol":"?sounds@?1??PlayPickupSound@CBulanek@@SAXW4Kind@CWeapon@@PBUtagRECT@@@Z@4QBW4Sound@4@B","size":24}
 {"source":"src/bulanci/CGaming.cpp","symbol":"??_C@_1BI@NECNGLBM@?$AA?$AB?$AA?5?$AA?$CF?$AAs?$AA?5?$AA?6?$AA?$AB?$AA?5?$AA?$CF?$AAd?$AA?5?$AA?$AA@","size":24}
 {"source":"src/bulanci/CMina.cpp","symbol":"_mineOffsets","size":32}
 {"source":"src/bulanci/GameEntities.cpp","symbol":"_pickupAnimationIds","size":24}

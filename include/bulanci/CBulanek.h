@@ -61,7 +61,7 @@ public:
     virtual void OnMove(CDSImage::Raster* image, const CDSImage::Point* delta);
     virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
     void SnapPositionToFacingAxis();
-    static void PlayPickupSound(uchar kind, const RECT* bounds);
+    static void PlayPickupSound(CWeapon::Kind kind, const RECT* bounds);
     CBulanek();
     static void* __cdecl CreateObject();
     virtual ClassRegEntry* GetObjectClassTable();

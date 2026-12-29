@@ -67,7 +67,7 @@ CExplosion::CExplosion(const RECT* source, uchar owner) {
                   (source->bottom - source->top - bounds.bottom) / 2);
     bounds.OffsetByOrigin(*source);
     CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-        CDSAudioPlayer::EffectsChannel, effectsBank, CWeapon::Explosion, GameSound::GetPan(&bounds)));
+        CDSAudioPlayer::EffectsChannel, GameSound::effectsBank, CWeapon::Explosion, GameSound::GetPan(&bounds)));
     SetDepthOffset(0);
 }
 
