@@ -4,17 +4,16 @@
 #include "CDSException.h"
 #include "CDSStrmResInfo.h"
 #include "CPoem.h"
-#include <stdlib.h>
 #include "ViewRect.h"
+#include "CDSRasterBlit.h"
+#include <stdlib.h>
 #include <string.h>
 
 // !FUNC 0x0047c1a0 BEGIN
-ClassRegEntry poemScrollerClass(0x7fc, &viewClass,
-    CPoemScroller::CreateObject);
+ClassRegEntry poemScrollerClass(CPoemScroller::ClassId, &viewClass, CPoemScroller::CreateObject);
 // !FUNC 0x0047c1a0 END
 
 // !FUNC 0x0047e440 BEGIN
-// Compiler-generated cleanup for poemScrollerClass.
 // !FUNC 0x0047e440 END
 
 // !FUNC 0x0047c1d0 BEGIN
@@ -23,11 +22,9 @@ CDSInterfaceLink poemScrollerUpdated(&poemScrollerClass, &updatedInterface,
 // !FUNC 0x0047c1d0 END
 
 // !FUNC 0x004238d0 BEGIN
-// CastClassInterface adjusts a non-null scroller to IDSUpdated.
 // !FUNC 0x004238d0 END
 
 // !FUNC 0x0047e450 BEGIN
-// Compiler-generated cleanup for poemScrollerUpdated.
 // !FUNC 0x0047e450 END
 
 CDSObject* CPoemScroller::GetOwner() {
@@ -38,29 +35,10 @@ void CPoemScroller::ReleaseObject() {
     delete this;
 }
 
-// Q14: Group the two text layout settings as a single operation.
-static inline void SetPoemStyle(CStaticText::TextStyle& style, int charSpacing, int lineSpacing) {
-    style.charSpacing = charSpacing;
-    style.lineSpacing = lineSpacing;
-}
-
-static const int fadeHeight = 40;
-
-// Q14: Separate dimension accessors preserve the reload order after the center blit.
 static inline int RectWidth(const RECT& area) { return area.right - area.left; }
 static inline int RectHeight(const RECT& area) { return area.bottom - area.top; }
 static inline int LimitLower(int value, int low) { return value > low ? value : low; }
 static inline int LimitUpper(int value, int high) { return value <= high ? value : high; }
-
-static inline void PositionStrip(ViewRect& area, int x, int y) {
-    area.bottomRight.Set(area.bottomRight.x + (x - area.topLeft.x),
-                         area.bottomRight.y - area.topLeft.y + y);
-    area.topLeft.Set(x, y);
-}
-
-static inline void SetExtent(ViewRect& area, int width, int height) {
-    area.bottomRight.Set(area.topLeft.x + width, area.topLeft.y + height);
-}
 
 // !FUNC 0x004240f0 BEGIN
 void CPoemScroller::Render() {
@@ -69,44 +47,43 @@ void CPoemScroller::Render() {
     int height = RectHeight(screenBounds);
     int x = (RectWidth(screenBounds) - size.x) / 2;
 
-    if (scrollY < fadeHeight) {
-        ViewRect area(0, -scrollY, size.x, fadeHeight - scrollY);
-        canvas.FillRect(0, 0, 0xffffff);
-        canvas.BlitDispatch(0, textImage, reinterpret_cast<const RECT*>(&area), 0);
-        PositionStrip(area, screenBounds.left + x, screenBounds.top);
-        canvas.SetBlitMask(masks[0].get());
-        screen->BlitDispatch(reinterpret_cast<const RECT*>(&area), &canvas, 0, 0);
-        canvas.ClearMaskPointer();
+    if (scrollY < FadeHeight) {
+        ViewRect area(0, -scrollY, size.x, FadeHeight - scrollY);
+        fadeStrip.FillRect(0, 0, CDSRasterBlit::FullOpacity);
+        fadeStrip.BlitDispatch(0, textImage, area.AsRect(), 0);
+        area.MoveTo(screenBounds.left + x, screenBounds.top);
+        fadeStrip.SetBlitMask(masks[TopFade].get());
+        screen->BlitDispatch(area.AsRect(), &fadeStrip, 0, 0);
+        fadeStrip.ClearMaskPointer();
     }
 
-    if (LimitLower(scrollY, fadeHeight) < LimitUpper(size.y + scrollY, height - fadeHeight)) {
-        ViewRect dst;
-        dst.topLeft.Set(screenBounds.left + x, screenBounds.top + fadeHeight);
-        SetExtent(dst, size.x, height - 2 * fadeHeight);
-        ViewRect src(dst);
-        PositionStrip(src, 0, fadeHeight - scrollY);
-        screen->BlitDispatch(reinterpret_cast<const RECT*>(&dst), textImage,
-                             reinterpret_cast<const RECT*>(&src), 0);
+    if (LimitLower(scrollY, FadeHeight) < LimitUpper(size.y + scrollY, height - FadeHeight)) {
+        ViewRect destination;
+        destination.topLeft.Set(screenBounds.left + x, screenBounds.top + FadeHeight);
+        destination.SetSize(size.x, height - 2 * FadeHeight);
+        ViewRect source(destination);
+        source.MoveTo(0, FadeHeight - scrollY);
+        screen->BlitDispatch(destination.AsRect(), textImage, source.AsRect(), 0);
     }
 
-    if (size.y + scrollY > height - fadeHeight) {
-        ViewRect area(0, height - scrollY - fadeHeight, size.x, height - scrollY);
-        canvas.FillRect(0, 0, 0xffffff);
-        canvas.BlitDispatch(0, textImage, reinterpret_cast<const RECT*>(&area), 0);
-        PositionStrip(area, screenBounds.left + x, screenBounds.bottom - fadeHeight);
-        canvas.SetBlitMask(masks[1].get());
-        screen->BlitDispatch(reinterpret_cast<const RECT*>(&area), &canvas, 0, 0);
-        canvas.ClearMaskPointer();
+    if (size.y + scrollY > height - FadeHeight) {
+        ViewRect area(0, height - scrollY - FadeHeight, size.x, height - scrollY);
+        fadeStrip.FillRect(0, 0, CDSRasterBlit::FullOpacity);
+        fadeStrip.BlitDispatch(0, textImage, area.AsRect(), 0);
+        area.MoveTo(screenBounds.left + x, screenBounds.bottom - FadeHeight);
+        fadeStrip.SetBlitMask(masks[BottomFade].get());
+        screen->BlitDispatch(area.AsRect(), &fadeStrip, 0, 0);
+        fadeStrip.ClearMaskPointer();
     }
 }
 // !FUNC 0x004240f0 END
 
 // !FUNC 0x00425060 BEGIN
 void CPoemScroller::Reset() {
-    Scheduler_SuspendSlot(0);
+    Scheduler_SuspendSlot(ScrollTimer);
     font.Clear();
     for (int i = poems.size; i--; )
-        static_cast<CDSObject*>(poems.entries[i])->ReleaseObject();
+        PoemAt(i)->ReleaseObject();
     poems.Clear();
 }
 // !FUNC 0x00425060 END
@@ -124,19 +101,15 @@ ClassRegEntry* CPoemScroller::GetObjectClassTable() {
 // !FUNC 0x00425da0 END
 
 // !FUNC 0x00425db0 BEGIN
-// Generated by VC8 for the scroller destructor.
 // !FUNC 0x00425db0 END
 
 // !FUNC 0x00425dc0 BEGIN
-// Generated by VC8 for the scroller destructor.
 // !FUNC 0x00425dc0 END
 
 // !FUNC 0x00425dd0 BEGIN
-// Generated by VC8 for the scroller destructor.
 // !FUNC 0x00425dd0 END
 
 // !FUNC 0x00425de0 BEGIN
-// Generated by VC8 for the scroller destructor.
 // !FUNC 0x00425de0 END
 
 static inline int ScreenFormat() {
@@ -145,40 +118,34 @@ static inline int ScreenFormat() {
 
 // !FUNC 0x00425df0 BEGIN
 void CPoemScroller::PickNextPoem() {
-    int count = poems.size;
-    poemIndex = count * rand() / 32768;
-    const RECT& view = GetBounds();
-    scrollY = view.bottom - view.top;
-    CPoem* poem = static_cast<CPoem*>(poems.entries[poemIndex]);
-    CDSRect area(0, 0, 0, 0);
+    const int count = poems.size;
+    poemIndex = count * rand() / (RAND_MAX + 1);
+    scrollY = RectHeight(GetBounds());
+    CPoem* poem = PoemAt(poemIndex);
+    ViewRect area(0, 0, 0, 0);
 
-    const wchar_t* text = poem->GetText();
-    CDSFont* face = font;
-    face->LayOutAndRender(text, &area, 0, style);
-    scrollEnd = -area.bottom;
-    textImage = new CDSImage(reinterpret_cast<const IDSImage::Point&>(area.right),
-                            ScreenFormat(), false);
-    textImage->FillRect(0, 0, 0xffffff);
+    font->LayOutAndRender(poem->GetText(), area.AsRect(), 0, style);
+    scrollEnd = -area.bottomRight.y;
+    textImage = new CDSImage(area.bottomRight, ScreenFormat(), false);
+    textImage->FillRect(0, 0, CDSRasterBlit::FullOpacity);
     textImage->colorKey = 0;
-    font->LayOutAndRender(
-        poem->GetText(), &area, textImage, style);
+    font->LayOutAndRender(poem->GetText(), area.AsRect(), textImage, style);
 
     int width = textImage->dimensions.x;
-    int size = width * fadeHeight;
-    masks[0].allocate(size);
-    masks[1].allocate(size);
-    canvas.CDSImage_Allocate(width, fadeHeight, textImage->format, false, -1);
-    canvas.colorKey = 0;
-    // Q14: Initialize the fade counters before fetching the two mask buffers.
-    uchar opacity = 256 / fadeHeight;
-    int rows = fadeHeight;
-    uchar* fadeIn = masks[0].get();
-    uchar* fadeOut = masks[1].get();
+    int maskSize = width * FadeHeight;
+    masks[TopFade].allocate(maskSize);
+    masks[BottomFade].allocate(maskSize);
+    fadeStrip.CDSImage_Allocate(width, FadeHeight, textImage->format, false, IDSImage::DefaultColorCount);
+    fadeStrip.colorKey = 0;
+    uchar opacity = OpacityStep;
+    int rows = FadeHeight;
+    uchar* fadeIn = masks[TopFade].get();
+    uchar* fadeOut = masks[BottomFade].get();
     while (rows--) {
         memset(fadeIn, opacity, width);
-        memset(fadeOut, 256 - opacity, width);
+        memset(fadeOut, OpacityLevels - opacity, width);
 
-        opacity += 256 / fadeHeight;
+        opacity += OpacityStep;
         fadeOut += width;
         fadeIn += width;
     }
@@ -195,16 +162,16 @@ void CPoemScroller::OnTimer(uint) {
 
 // !FUNC 0x004262c0 BEGIN
 CPoemScroller::CPoemScroller() {
-    colors[0] = ~0u;
-    colors[1] = ~0u;
+    colors[0] = CDSFont::TextStyle::UseGlyphColors;
+    colors[1] = CDSFont::TextStyle::UseGlyphColors;
     bounds.SetOrigin(IDSImage::Point(10, 384));
     bounds.SetCorner(215, 550);
     IDSStorage* resources = dsApp->resources;
     CDSFont* face = static_cast<CDSFont*>(resources->GetResource(CStaticText::DefaultFont, 0));
     font.Reset(face);
-    style.color = ~0u;
-    style.flags = 16;
-    SetPoemStyle(style, 1, 1);
+    style.color = CDSFont::TextStyle::UseGlyphColors;
+    style.flags = CDSFont::TextStyle::Fit;
+    style.SetSpacing(1, 1);
     colors[0] = 0;
     colors[1] = 0xb0b0b0;
     style.colors = colors;
@@ -212,7 +179,7 @@ CPoemScroller::CPoemScroller() {
         int index = resources->GetCount();
         while (index--) {
             CDSStrmResInfo* entry = resources->GetEntry(index);
-            if (entry->GetType() == 0x7fb) {
+            if (entry->GetType() == CPoem::ClassId) {
                 uint key = entry->resourceKey;
                 poems.Insert(resources->GetResource(key, 0), 0, true);
             }
@@ -221,18 +188,16 @@ CPoemScroller::CPoemScroller() {
         Reset();
         throw;
     }
-    Scheduler_RegisterEventSlot(0, 120, EventSlot::TrackTime | EventSlot::Repeat);
-    Scheduler_SetEventLastFireMs(0, elapsedMilliseconds + 3000);
+    Scheduler_RegisterEventSlot(ScrollTimer, ScrollIntervalMs, EventSlot::TrackTime | EventSlot::Repeat);
+    Scheduler_SetEventLastFireMs(ScrollTimer, elapsedMilliseconds + InitialDelayMs);
     PickNextPoem();
 }
 // !FUNC 0x004262c0 END
 
 // !FUNC 0x004264c5 BEGIN
-// Catch funclet of the scroller constructor.
 // !FUNC 0x004264c5 END
 
 // !FUNC 0x004264e0 BEGIN
-// Generated by VC8 for the scroller destructor.
 // !FUNC 0x004264e0 END
 
 // !FUNC 0x00426570 BEGIN
