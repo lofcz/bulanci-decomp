@@ -47,6 +47,7 @@ def _identity(name):
 
 
 _WORD = re.compile(r"[CDEFGHIJKM]|[AP][AB](?:[XCDEFGHIJKM]|_W|[UV]\w+@[0-9]?@)")
+_WORD_RESULT = re.compile(r"UAE(?:[HIJK]|PAX)XZ")
 
 
 def _void_words(abi):
@@ -71,13 +72,18 @@ def _void_words(abi):
     return words or None
 
 
-def _compatible(name, owner):
-    # Sharing a void implementation across different parameter types requires
-    # an independent installation of the declaring class's actual slot.
+def _compatible(name, owner, calls, installed):
+    """Compare signatures only after the complete COMDATs agree."""
+    if name not in installed:
+        return False
     left = _identity(name)[1]
     right = _identity(owner)[1]
     if left == right:
         return True
+    # No-argument x86 thiscall returns int, long and void* in EAX. Require
+    # relocation-free bodies and independent installations of both slots.
+    if not calls and owner in installed and _WORD_RESULT.fullmatch(left):
+        return bool(_WORD_RESULT.fullmatch(right))
     words = _void_words(left)
     return words is not None and words == _void_words(right)
 
@@ -164,8 +170,8 @@ class Virtuals:
                             continue
                         if thunk:
                             adjusted[name] = owner
-                        elif _identity(name) == _identity(owner) or (
-                            name in self.installed and _compatible(name, owner)
+                        elif _identity(name) == _identity(owner) or _compatible(
+                            name, owner, calls, self.installed
                         ):
                             primary[name] = owner
         # A checked adjustor witnesses its family of otherwise identical primary

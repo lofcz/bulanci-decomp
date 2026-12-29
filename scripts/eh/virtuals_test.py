@@ -6,7 +6,7 @@ from collections import defaultdict
 
 import check_matches
 from eh.coff import parse
-from eh.virtuals import Virtuals, _void_words
+from eh.virtuals import Virtuals, _compatible, _void_words
 from verify_rtti import verify_all
 
 
@@ -108,3 +108,60 @@ class VirtualTest(unittest.TestCase):
         self.assertNotIn(incompatible, result)
         public[other] = self.by_name[self.release]
         self.assertNotIn(alias, candidate.resolve(self.rows, public, references, public))
+
+
+class WordResultTest(unittest.TestCase):
+    source = "src/bulanci/CDSFlxFile.cpp"
+    table = "??_7CDSFlxFile@@6BIDSVideoSource@@@"
+    alias = "?CreateCursor@CDSFlxFile@@UAEIXZ"
+    owner = "?Open@CDSWav@@UAEPAXXZ"
+
+    @classmethod
+    def setUpClass(cls):
+        sources = {cls.source, "src/bulanci/CDSWav.cpp"}
+        peers = {
+            "?GetOwner@CDSChain@@UAEPAVCDSObject@@XZ",
+            "?Serialize@CDSScript@@UAEXPAVIDSStream@@@Z",
+        }
+        cls.rows = {
+            k: r for k, r in check_matches.submissions().items()
+            if r["source"] in sources or r["symbol"] in peers
+        }
+        cls.objects = {}
+        errors = check_matches.verify(cls.rows, objects=cls.objects)
+        if errors:
+            raise AssertionError(errors)
+
+    def test_both_table_installations_and_checked_owner_required(self):
+        report = verify_all(self.rows, self.objects)
+        table = report["tables"][self.table]
+        self.assertEqual(table["status"], "exact", table)
+        self.assertEqual(table["slots"]["folded_slots"][20], self.owner)
+        self.assertEqual(report["table_bindings"][self.table], table["va"])
+        for missing in (
+            self.owner, "?CreateObject@CDSFlxFile@@SAPAXXZ", "?CreateObject@CDSWav@@SAPAXXZ"
+        ):
+            with self.subTest(missing=missing):
+                rows = {k: r for k, r in self.rows.items() if r["symbol"] != missing}
+                report = verify_all(rows, self.objects)
+                self.assertIn(self.alias, report["tables"][self.table]["slots"]["unknown"])
+                self.assertNotIn(self.table, report["table_bindings"])
+
+    def test_changed_return_body(self):
+        raw = bytearray(self.objects[self.source])
+        sec = parse(raw).symbol(self.alias).section
+        (data,) = struct.unpack_from("<I", raw, 20 + 40 * (sec - 1) + 20)
+        raw[data] ^= 1
+        report = verify_all(self.rows, {**self.objects, self.source: bytes(raw)})
+        self.assertIn(self.alias, report["tables"][self.table]["slots"]["unknown"])
+        self.assertNotIn(self.table, report["table_bindings"])
+
+    def test_return_width_calling_convention_arguments_and_relocations(self):
+        pair = {self.alias, self.owner}
+        self.assertTrue(_compatible(self.alias, self.owner, (), pair))
+        self.assertTrue(_compatible(self.owner, self.alias, (), pair))
+        self.assertFalse(_compatible(self.alias, self.owner, ((1, "?callee"),), pair))
+        for signature in ("UAEXXZ", "UAENXZ", "UAEGXZ", "UAE_JXZ", "UAAIXZ", "UAEII@Z"):
+            with self.subTest(signature=signature):
+                other = "?Other@Example@@" + signature
+                self.assertFalse(_compatible(other, self.owner, (), pair | {other}))
