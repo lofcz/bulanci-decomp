@@ -1,5 +1,6 @@
 #include "CShot.h"
 #include "_Globals.h"
+#include "CDSApp.h"
 
 // !FUNC 0x004170e0 BEGIN
 /* 4170E0-4170E6 00006 */
@@ -65,7 +66,21 @@ void CShot::CShot_ComputePelletRect(RECT* base, RECT* pellet, int index) {
 
 // !FUNC 0x00417bd0 BEGIN
 /* 417BD0-417C71 000A1 */
-void CShot::CShot_Draw() { STUB_BODY(); }
+void CShot::CShot_Draw() {
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSImage::Raster* target = app->GetBackBuffer();
+    if (shotType != 0 && shotType != 2) {
+        RECT pellet = { 0, 0, 0, 0 };
+        for (int index = 0, bit = 1; index < 5; ++index, bit <<= 1) {
+            if (activePellets & bit) {
+                CShot_ComputePelletRect(&bounds, &pellet, index);
+                target->BlitDispatch(&pellet, sprite, 0, 0);
+            }
+        }
+    } else {
+        target->BlitDispatch(&screenBounds, sprite, 0, 0);
+    }
+}
 // !FUNC 0x00417bd0 END
 
 // !FUNC 0x00418ed0 BEGIN
