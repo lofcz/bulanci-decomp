@@ -1,4 +1,5 @@
 #include "CGaming.h"
+#include "GameResource.h"
 #include "CDSCollection.h"
 #include "CDSAllocator.h"
 #include "CDSVideoPlayer.h"
@@ -38,10 +39,10 @@ inline CBulanek* CGaming::PlayerAt(uchar slot) {
 }
 
 const int bulletFrameKeys[] = {
-    0x1006e, 0x1006f, 0x10070, 0x1006d,
-    0x10018, 0x10019, 0x1001a, 0x10017,
-    0x10032, 0x10033, 0x10034, 0x10031,
-    0x10050, 0x10051, 0x10052, 0x1004f
+    GameResource::BulletLeft, GameResource::BulletRight, GameResource::BulletUp, GameResource::BulletDown,
+    GameResource::BuckshotLeft, GameResource::BuckshotRight, GameResource::BuckshotUp, GameResource::BuckshotDown,
+    GameResource::RocketLeft, GameResource::RocketRight, GameResource::RocketUp, GameResource::RocketDown,
+    GameResource::BurstLeft, GameResource::BurstRight, GameResource::BurstUp, GameResource::BurstDown
 };
 
 void CGaming::TriggerLevelScriptSound(uchar slot, int sound) {
@@ -644,7 +645,7 @@ void CGaming::OnShow(uchar shown) {
             RegisterEventSlot(WeaponTimer, delay, EventSlot::TrackTime | EventSlot::Repeat);
         }
         CGame* current = game;
-        if (current->IsHost() && current->FindLevelByName(current->level)->key == VampireLevel)
+        if (current->IsHost() && current->FindLevelByName(current->level)->key == GameResource::VampireLevel)
             RegisterEventSlot(VampireTimer, VampireDelayMs, EventSlot::TrackTime | EventSlot::Repeat);
     } else if (musicPlayer) {
         musicPlayer->Stop(true);
@@ -1133,8 +1134,8 @@ CGaming::CGaming(CGame* owner) {
         weaponCount = CWeapon::KindCount;
     IDSStorage* resources = dsApp->resources;
     pendingEndSounds = 0;
-    pauseAudio.Reset(CBulanci::CreateAudioPlayerFromResource(CDSAudioPlayer::MusicChannel, PauseMusic, 0, 0, false));
-    effectsBank.Reset(resources->GetResourceAs<CDSAudioBank>(EffectsBank));
+    pauseAudio.Reset(CBulanci::CreateAudioPlayerFromResource(CDSAudioPlayer::MusicChannel, GameResource::PauseMusic, 0, 0, false));
+    effectsBank.Reset(resources->GetResourceAs<CDSAudioBank>(GameResource::EffectsBank));
     for (int i = 0; i < ShotFrameCount; ++i)
         bulletFrames[i].AssignResource(resources->GetResource(bulletFrameKeys[i], 0));
     musicId = 0;
@@ -1156,10 +1157,10 @@ CGaming::CGaming(CGame* owner) {
         if (weaponCount == BasicWeaponCount)
             SpawnSpecialPickupIfAllowed(true);
         if (game->PlayerCount() == 1) {
-            CreateAnimation(&bonuses[GameBonus::Invisibility], InvisibilityBonus, false);
-            CreateAnimation(&bonuses[GameBonus::Invulnerability], ShieldBonus, false);
-            CreateAnimation(&bonuses[GameBonus::UnlimitedAmmo], AmmoBonus, false);
-            CreateAnimation(&bonuses[GameBonus::Time], TimeBonus, false);
+            CreateAnimation(&bonuses[GameBonus::Invisibility], GameResource::InvisibilityBonus, false);
+            CreateAnimation(&bonuses[GameBonus::Invulnerability], GameResource::ShieldBonus, false);
+            CreateAnimation(&bonuses[GameBonus::UnlimitedAmmo], GameResource::AmmoBonus, false);
+            CreateAnimation(&bonuses[GameBonus::Time], GameResource::TimeBonus, false);
             RegisterEventSlot(BonusTimer, 0, EventSlot::TrackTime | EventSlot::Repeat);
             SetBonusState(WaitingForBonus);
         }

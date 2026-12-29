@@ -28,11 +28,6 @@ class CGaming : public CDSView, public IDSUpdated {
     friend class CLevelScript;
     enum Timer { BonusTimer, WeaponTimer, VampireTimer };
     enum BonusState { WaitingForBonus, BonusVisible };
-    enum LevelResource {
-        EffectsBank = 0x10003, TimeBonus = 0x100dc, AmmoBonus = 0x100dd,
-        InvisibilityBonus = 0x10125, ShieldBonus = 0x10126,
-        VampireLevel = 0x10144, PauseMusic = 0x1014b
-    };
     enum ShotFlags {
         ShotMask = 3, PistolSound = 0x10, ShotgunSound = 0x20, EmptySound = 0x40, SoundMask = 0xf0
     };
