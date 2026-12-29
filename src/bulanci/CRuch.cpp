@@ -4,7 +4,7 @@
 #include "Runtime.h"
 
 // !FUNC 0x0047c0e0 BEGIN
-ClassRegEntry ruchClass(0x7d2, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac),
+ClassRegEntry ruchClass(0x7d2, &DAT_004b3bac,
     CRuch::CreateObject);
 // !FUNC 0x0047c0e0 END
 

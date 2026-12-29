@@ -4,7 +4,7 @@
 #include "CStaticText.h"
 
 // !FUNC 0x0047b5c0 BEGIN
-ClassRegEntry messageDialogClass(0x7e5, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c),
+ClassRegEntry messageDialogClass(0x7e5, &DAT_004b335c,
     CMsgDialog::CreateObject);
 // !FUNC 0x0047b5c0 END
 

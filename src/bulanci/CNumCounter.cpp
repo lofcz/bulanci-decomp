@@ -4,7 +4,7 @@
 #include <math.h>
 
 // !FUNC 0x0047c290 BEGIN
-ClassRegEntry numCounterClass(0x7f5, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac),
+ClassRegEntry numCounterClass(0x7f5, &DAT_004b3bac,
     CNumCounter::CreateObject);
 // !FUNC 0x0047c290 END
 
@@ -120,7 +120,6 @@ void* CNumCounter::CreateObject() {
 // !FUNC 0x00427af0 BEGIN
 // !FUNC 0x00427af0 END
 
-extern CDSClassRegistry imageInterface;
 static uint counterImages[] = {0x10076, 0x10021};
 
 // !FUNC 0x00427f70 BEGIN
@@ -131,7 +130,7 @@ CNumCounter::CNumCounter(int x, int y, int initialValue) {
         if (images[i].image)
             images[i].image->Release();
         if (object)
-            images[i].image = static_cast<IDSImage*>(object->CheckedCast(imageInterface.id));
+            images[i].image = static_cast<IDSImage*>(object->CheckedCast(DAT_004b8268.id));
     }
     value = 0;
     current[0] = current[1] = current[2] = 0;

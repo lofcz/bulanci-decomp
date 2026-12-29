@@ -3,8 +3,11 @@
 #include "CScoreItem.h"
 #include "IDSStream.h"
 
-extern const wchar_t* defaultPlayerNames[];
-extern const int defaultKills[], defaultDeaths[];
+static const wchar_t* defaultPlayerNames[] = {
+    L"\u017dezl\u00edk", L"Kapsl\u00edk", L"\u010cmel\u00edk", L"Uhl\u00edk", L"Ter\u010d\u00edk", L"Cval\u00edk"
+};
+static const int defaultKills[] = { 30, 25, 20, 15, 10, 5 };
+static const int defaultDeaths[] = { 10, 10, 10, 10, 10, 10 };
 
 // !FUNC 0x0047b500 BEGIN
 ClassRegEntry levelScoreClass(0x813, &DAT_004b7cb8,

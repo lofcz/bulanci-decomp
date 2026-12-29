@@ -7,8 +7,6 @@
 #include "CDSFlxFile.h"
 #include "_Globals.h"
 
-extern CDSClassRegistry videoInterface;
-
 struct MineOffset { int x, y; };
 static const MineOffset mineOffsets[] = {
     {-3, 44}, {27, 33}, {4, 19}, {23, 49}
@@ -146,7 +144,7 @@ CMina::CMina(CBulanek* owner) {
     point.y += owner->GetBounds().top;
     bounds.SetOrigin(point);
     CDSStreamReference<IDSVideoSource> sequence(
-        static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x100b1, 0), videoInterface);
+        static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x100b1, 0), DAT_004b836c);
     BindSequence(sequence);
     SetTrack(0, 1, 0);
     SetDepthOffset(-14);
@@ -163,7 +161,7 @@ CMina::CMina(CGaming* gaming, int x, int y) {
     armed = false;
 
     CDSObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x100b1, 0);
-    CDSStreamReference<IDSVideoSource> sequence(resource, videoInterface);
+    CDSStreamReference<IDSVideoSource> sequence(resource, DAT_004b836c);
     const IDSImage::Point& dimensions = sequence->dimensions;
     CDSImage::Point origin(x - dimensions.x / 2, y - dimensions.y - 2);
     bounds.SetOrigin(origin);

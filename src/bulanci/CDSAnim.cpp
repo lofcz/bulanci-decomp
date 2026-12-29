@@ -12,7 +12,7 @@ CDSClassRegistry DAT_004b8304(0x13);
 // !FUNC 0x0047ebb0 END
 
 // !FUNC 0x0047d6f0 BEGIN
-ClassRegEntry dsAnimClass(0x33, reinterpret_cast<ClassRegEntry*>(&DAT_004b830c),
+ClassRegEntry dsAnimClass(0x33, &DAT_004b830c,
     CDSAnim::CreateObject);
 // !FUNC 0x0047d6f0 END
 
