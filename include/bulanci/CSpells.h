@@ -21,9 +21,6 @@ public:
 	/* 427B10 */ uint* CSpells_Allocate();
 	// !DECL 0x00427b10 END
 
-	// !DECL 0x00426d70 BEGIN
-	/* 426D70 */ void CSpells_SetAmmoEmptyAndInvalidate(uchar param_1, uchar param_2);
-	// !DECL 0x00426d70 END
 	// !DECL 0x00427d40 BEGIN
 	/* 427D40 */ void* CSpells_ctor(int param_1, int param_2);
 	// !DECL 0x00427d40 END

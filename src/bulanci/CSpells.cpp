@@ -39,10 +39,6 @@ void CSpells::Draw(void* param_1) { STUB_BODY(); }
 uint* CSpells::CSpells_Allocate() { STUB_BODY(); return 0; }
 // !FUNC 0x00427b10 END
 
-// !FUNC 0x00426d70 BEGIN
-/* 426D70-426D99 00029 */
-void CSpells::CSpells_SetAmmoEmptyAndInvalidate(uchar param_1, uchar param_2) { STUB_BODY(); }
-// !FUNC 0x00426d70 END
 
 // !FUNC 0x00427d40 BEGIN
 /* 427D40-427E30 000F0 */
