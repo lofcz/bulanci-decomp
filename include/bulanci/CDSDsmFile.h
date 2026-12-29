@@ -1,103 +1,88 @@
-#ifndef _C_D_S_DSM_FILE
-#define _C_D_S_DSM_FILE
+#ifndef BULANCI_CDS_DSM_FILE_H
+#define BULANCI_CDS_DSM_FILE_H
 
-#include <globals.h>
+#include "CDSFlxFile.h"
+#include "CDSWav.h"
+#include "CDSMemQueue.h"
+#include "CDynPtrArray.h"
 
-class CDSDsmFile {
+class CDSDsmFile : public CDSObject::VirtualBase, public IDSVideoSource,
+                   public IDSAudioSource, public IDSReferenced,
+                   public IDSStreamable, public IDSResource {
+    enum { Audio = 1, Video = 2, HeaderSize = 36 };
+
+    // Audio and video cursors share a demultiplexer and its queued JPEG frames.
+    struct Cursor {
+        uchar users;
+        uint offset;
+        uint audioRemaining;
+        CDSMemQueue queue;
+        // Q14: Read publishes frames after unlocking at 428BEE. DecodeFrame
+        // polls at 428C73 and consumes one before taking the queue lock.
+        volatile int pendingFrames;
+    };
+    STATIC_ASSERT(sizeof(Cursor) == 0x30);
+
+    CDSStreamRef source;
+    longlong start;
+    uint streamSize;
+    CDynPtrArray cursors;
+
+    void SetSource(IDSStream* stream);
+
 public:
-	// !DECL 0x004289a0 BEGIN
-	/* 4289A0 */ void* InitializeQueueStreamView(int param_1, uchar* param_2, int param_3);
-	// !DECL 0x004289a0 END
-	// !DECL 0x00428ad0 BEGIN
-	/* 428AD0 */ uchar CDSDsmFile_HandleResourceRead(int* param_1, int param_2, uint param_3);
-	// !DECL 0x00428ad0 END
-	// !DECL 0x00428c40 BEGIN
-	/* 428C40 */ uchar HandleRecordRead(int* param_1, void* param_2);
-	// !DECL 0x00428c40 END
-	// !DECL 0x00428d10 BEGIN
-	/* 428D10 */ uchar Catch_00428d10();
-	// !DECL 0x00428d10 END
-	// !DECL 0x00428da0 BEGIN
-	/* 428DA0 */ void** GetClassMetaA();
-	// !DECL 0x00428da0 END
-	// !DECL 0x00428db0 BEGIN
-	/* 428DB0 */ void** GetClassRegistry();
-	// !DECL 0x00428db0 END
-	// !DECL 0x00428dc0 BEGIN
-	/* 428DC0 */ uchar CDSDsmFile_ScalarDeletingDtor_thunk_Sub30(uchar param_1);
-	// !DECL 0x00428dc0 END
-	// !DECL 0x00428de0 BEGIN
-	/* 428DE0 */ uchar CDSDsmFile_ScalarDeletingDtor_thunk_Sub38(uchar param_1);
-	// !DECL 0x00428de0 END
-	// !DECL 0x00428df0 BEGIN
-	/* 428DF0 */ uchar CDSDsmFile_ScalarDeletingDtor_thunk(uchar param_1);
-	// !DECL 0x00428df0 END
-	// !DECL 0x00428e00 BEGIN
-	/* 428E00 */ uchar CDSDsmFile_ScalarDeletingDtor_thunk_Sub3c(uchar param_1);
-	// !DECL 0x00428e00 END
-	// !DECL 0x00428e10 BEGIN
-	/* 428E10 */ uchar CDSChain_AdjustThisOffset_thunk_Sub34(int param_1);
-	// !DECL 0x00428e10 END
-	// !DECL 0x00428e30 BEGIN
-	/* 428E30 */ uchar CDSDsmFile_ScalarDeletingDtor_thunk_Sub4(uchar param_1);
-	// !DECL 0x00428e30 END
-	// !DECL 0x00428e40 BEGIN
-	/* 428E40 */ uchar HandleRefcountRelease(int param_1);
-	// !DECL 0x00428e40 END
-	// !DECL 0x00428e70 BEGIN
-	/* 428E70 */ uchar CDSDsmFile_HandleRefcountRelease(int param_1);
-	// !DECL 0x00428e70 END
-	// !DECL 0x00428e80 BEGIN
-	/* 428E80 */ uchar CDSDsmFile_HandleRefcountRelease_thunk_Sub3c(int param_1);
-	// !DECL 0x00428e80 END
-	// !DECL 0x00428e90 BEGIN
-	/* 428E90 */ uchar CDSDsmFile_HandleRefcountRelease_thunk_Sub4(int param_1);
-	// !DECL 0x00428e90 END
-	// !DECL 0x00428ea0 BEGIN
-	/* 428EA0 */ uchar CDSDsmFile_HandleRefcountRelease_thunk_Sub30(int param_1);
-	// !DECL 0x00428ea0 END
-	// !DECL 0x00428eb0 BEGIN
-	/* 428EB0 */ uchar CDSDsmFile_HandleRefcountRelease_thunk_Sub38(int param_1);
-	// !DECL 0x00428eb0 END
-	// !DECL 0x00428ec0 BEGIN
-	/* 428EC0 */ void HandleDestructInstance(void* param_1);
-	// !DECL 0x00428ec0 END
-	// !DECL 0x00428f80 BEGIN
-	/* 428F80 */ void HandleOpenStream(uchar param_1);
-	// !DECL 0x00428f80 END
-	// !DECL 0x00428ff0 BEGIN
-	/* 428FF0 */ uchar HandleReleaseResource(uchar* param_1, uchar param_2);
-	// !DECL 0x00428ff0 END
-	// !DECL 0x00429060 BEGIN
-	/* 429060 */ void* HandleScalarDelete(uchar param_1);
-	// !DECL 0x00429060 END
-	// !DECL 0x00429080 BEGIN
-	/* 429080 */ uchar HandleReleaseReadThunk(uchar* param_1);
-	// !DECL 0x00429080 END
-	// !DECL 0x004290a0 BEGIN
-	/* 4290A0 */ uchar HandleReleaseWriteThunk(uchar* param_1);
-	// !DECL 0x004290a0 END
-	// !DECL 0x004290c0 BEGIN
-	/* 4290C0 */ uchar* HandleAcquireResource(uchar param_1);
-	// !DECL 0x004290c0 END
-	// !DECL 0x00429190 BEGIN
-	/* 429190 */ uchar HandleAcquireReadThunk(int param_1);
-	// !DECL 0x00429190 END
-	// !DECL 0x004291b0 BEGIN
-	/* 4291B0 */ uchar HandleAcquireWriteThunk(int param_1);
-	// !DECL 0x004291b0 END
-	// !DECL 0x00433010 BEGIN
-	/* 433010 */ uchar CDSChain_AdjustThisOffset_ThisMinus38(int param_1);
-	// !DECL 0x00433010 END
-	// !DECL 0x00439ac0 BEGIN
-	/* 439AC0 */ uchar InitializeChildObject(void* param_1);
-	// !DECL 0x00439ac0 END
-	// !DECL 0x0043bde0 BEGIN
-	/* 43BDE0 */ uchar InitializeSourceRegion(int param_1, uchar* param_2, int param_3);
-	// !DECL 0x0043bde0 END
-	// !DECL 0x0043be78 BEGIN
-	/* 43BE78 */ uchar Catch_0043be78();
-	// !DECL 0x0043be78 END
+    virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
+    virtual void CloseStream() {}
+    virtual void GetSourceInfo() {}
+    virtual void Serialize(IDSStream*) {}
+    virtual void ResetCursor(uint*, IDSImage*) {}
+    // !DECL 0x00428ad0 BEGIN
+    /* 428AD0 */ virtual void Read(void** handle, void* buffer, uint size);
+    // !DECL 0x00428ad0 END
+    // !DECL 0x00428c40 BEGIN
+    /* 428C40 */ virtual void DecodeFrame(uint* cursor, IDSImage* image);
+    // !DECL 0x00428c40 END
+    // !DECL 0x00428d40 BEGIN
+    /* 428D40 */ CDSDsmFile();
+    // !DECL 0x00428d40 END
+    // !DECL 0x00428db0 BEGIN
+    /* 428DB0 */ virtual char** GetObjectClassTable();
+    // !DECL 0x00428db0 END
+    // !DECL 0x00428e40 BEGIN
+    /* 428E40 */ virtual void ReleaseObject();
+    // !DECL 0x00428e40 END
+    // !DECL 0x00428ec0 BEGIN
+    /* 428EC0 */ virtual ~CDSDsmFile();
+    // !DECL 0x00428ec0 END
+    // !DECL 0x00428f80 BEGIN
+    /* 428F80 */ virtual void Deserialize(IDSStream* stream);
+    // !DECL 0x00428f80 END
+    // !DECL 0x00428ff0 BEGIN
+    /* 428FF0 */ void ReleaseHandle(Cursor* cursor, uchar user);
+    // !DECL 0x00428ff0 END
+    // !DECL 0x00429040 BEGIN
+    /* 429040 */ static void* CreateObject();
+    // !DECL 0x00429040 END
+    // !DECL 0x00429080 BEGIN
+    /* 429080 */ virtual void Close(void* handle);
+    // !DECL 0x00429080 END
+    // !DECL 0x004290a0 BEGIN
+    /* 4290A0 */ virtual void ReleaseCursor(uint cursor);
+    // !DECL 0x004290a0 END
+    // !DECL 0x004290c0 BEGIN
+    /* 4290C0 */ Cursor* AcquireHandle(uchar user);
+    // !DECL 0x004290c0 END
+    // !DECL 0x00429190 BEGIN
+    /* 429190 */ virtual void* Open();
+    // !DECL 0x00429190 END
+    // !DECL 0x004291b0 BEGIN
+    /* 4291B0 */ virtual uint CreateCursor();
+    // !DECL 0x004291b0 END
+    // !DECL 0x00439ac0 BEGIN
+    /* 439AC0 */ virtual IDSImage* CreateBoundClone();
+    // !DECL 0x00439ac0 END
 };
+
+STATIC_ASSERT(sizeof(CDSDsmFile) == 0x68);
 
 #endif
