@@ -1,4 +1,5 @@
 #include "CHistoryDlg.h"
+#include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "CDSStrmResInfo.h"
 #include "CIcon.h"
@@ -113,7 +114,15 @@ CHistoryDlg::~CHistoryDlg() {
 // !FUNC 0x00423680 END
 
 // !FUNC 0x00423610 BEGIN
-CHistoryDlg* CHistoryDlg::CreateObject() {
+void* __cdecl CHistoryDlg::CreateObject() {
     return new CHistoryDlg;
 }
 // !FUNC 0x00423610 END
+
+// !FUNC 0x0047bf90 BEGIN
+ClassRegEntry DAT_004b38d4(0x803, &DAT_004b335c, CHistoryDlg::CreateObject);
+// !FUNC 0x0047bf90 END
+
+// !FUNC 0x0047e390 BEGIN
+// Compiler-generated cleanup for DAT_004b38d4.
+// !FUNC 0x0047e390 END

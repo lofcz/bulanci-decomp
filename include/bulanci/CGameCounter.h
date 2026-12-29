@@ -32,7 +32,7 @@ public:
 	// !DECL 0x0040ef40 BEGIN
 	// !DECL 0x0040ef40 END
 	// !DECL 0x0040eed0 BEGIN
-	static CGameCounter* CreateObject();
+	static void* __cdecl CreateObject();
 	// !DECL 0x0040eed0 END
 };
 STATIC_ASSERT(sizeof(CGameCounter) == 0x80);

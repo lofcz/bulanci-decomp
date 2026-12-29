@@ -4,7 +4,12 @@
 #include "CWindow.h"
 #include "CDSUpdatedItem.h"
 
+struct CDSInterfaceLink;
+
 class CAdvertising : public CWindow, public IDSUpdated {
+	static ClassRegEntry registration;
+	static CDSInterfaceLink updatedLink;
+
 	uint unknown88;
 	bool dismissBlocked;
 public:
@@ -49,7 +54,7 @@ public:
 	// !DECL 0x00401a10 BEGIN
 	// !DECL 0x00401a10 END
 	// !DECL 0x0040f250 BEGIN
-	static CAdvertising* CreateObject();
+	static void* __cdecl CreateObject();
 	// !DECL 0x0040f250 END
 };
 STATIC_ASSERT(sizeof(CAdvertising) == 0x90);

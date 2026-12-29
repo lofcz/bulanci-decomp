@@ -1,4 +1,5 @@
 #include "CGameCounter.h"
+#include "CDSClassRegistry.h"
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
 #include "CDSApp.h"
@@ -58,7 +59,7 @@ ClassRegEntry* CGameCounter::GetObjectClassTable() {
 // !FUNC 0x0040ef40 END
 
 // !FUNC 0x0040eed0 BEGIN
-CGameCounter* CGameCounter::CreateObject() {
+void* __cdecl CGameCounter::CreateObject() {
     return new CGameCounter;
 }
 // !FUNC 0x0040eed0 END
@@ -92,3 +93,11 @@ CGameCounter::CGameCounter(CDSImage::Raster* background) {
     EnableEvents(0x378);
 }
 // !FUNC 0x00410e20 END
+
+// !FUNC 0x0047b7d0 BEGIN
+ClassRegEntry DAT_004b35f0(0x7f9, &DAT_004b3bac, CGameCounter::CreateObject);
+// !FUNC 0x0047b7d0 END
+
+// !FUNC 0x0047e0e0 BEGIN
+// Compiler-generated cleanup for DAT_004b35f0.
+// !FUNC 0x0047e0e0 END

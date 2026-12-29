@@ -61,7 +61,7 @@ public:
 	// !DECL 0x00423680 BEGIN
 	// !DECL 0x00423680 END
 	// !DECL 0x00423610 BEGIN
-	static CHistoryDlg* CreateObject();
+	static void* __cdecl CreateObject();
 	// !DECL 0x00423610 END
 };
 STATIC_ASSERT(sizeof(CHistoryDlg) == 0x9c);

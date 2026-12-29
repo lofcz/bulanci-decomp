@@ -35,7 +35,7 @@ public:
 	/* 4055C0 */ virtual void Render();
 	// !DECL 0x004055c0 END
 	// !DECL 0x004064e0 BEGIN
-	/* 4064E0 */ static CWindow* Create();
+	/* 4064E0 */ static void* __cdecl Create();
 	// !DECL 0x004064e0 END
 	// !DECL 0x0040bc10 BEGIN
 	// !DECL 0x0040bc10 END

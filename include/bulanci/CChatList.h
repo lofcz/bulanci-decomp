@@ -20,7 +20,7 @@ public:
 	/* 40D0B0 */ virtual void OnEvent(ushort message, uint sender, uint data);
 	// !DECL 0x0040d0b0 END
 	// !DECL 0x0040ff20 BEGIN
-	/* 40FF20 */ static CChatList* Allocate();
+	/* 40FF20 */ static void* __cdecl Allocate();
 	// !DECL 0x0040ff20 END
 };
 STATIC_ASSERT(sizeof(CChatList) == 0xe8);

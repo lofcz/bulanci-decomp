@@ -36,7 +36,7 @@ public:
 	// !DECL 0x00408350 BEGIN
 	// !DECL 0x00408350 END
 	// !DECL 0x00408df0 BEGIN
-	/* 408DF0 */ static CListBox* Create();
+	/* 408DF0 */ static void* __cdecl Create();
 	// !DECL 0x00408df0 END
 };
 

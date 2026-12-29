@@ -1,4 +1,5 @@
 #include "CLoadingLevel.h"
+#include "CDSClassRegistry.h"
 #include "CStaticText.h"
 #include "CProgressBar.h"
 
@@ -20,7 +21,7 @@ ClassRegEntry* CLoadingLevel::GetObjectClassTable() {
 // !FUNC 0x0040e100 END
 
 // !FUNC 0x0040ef60 BEGIN
-CLoadingLevel* CLoadingLevel::CreateObject() {
+void* __cdecl CLoadingLevel::CreateObject() {
     return new CLoadingLevel;
 }
 // !FUNC 0x0040ef60 END
@@ -30,3 +31,11 @@ void CLoadingLevel::SetProgress(uint value, uint maximum) {
     progress->StoreAndInvalidate(value, maximum);
 }
 // !FUNC 0x0040abc0 END
+
+// !FUNC 0x0047b830 BEGIN
+ClassRegEntry DAT_004b3618(0x7fe, &DAT_004b335c, CLoadingLevel::CreateObject);
+// !FUNC 0x0047b830 END
+
+// !FUNC 0x0047e100 BEGIN
+// Compiler-generated cleanup for DAT_004b3618.
+// !FUNC 0x0047e100 END

@@ -1,4 +1,5 @@
 #include "CBlackView.h"
+#include "CDSClassRegistry.h"
 #include "CAdvertising.h"
 #include "CDSApp.h"
 #include "CDSBitmap.h"
@@ -70,7 +71,7 @@ CAdvertising::CAdvertising() : CWindow(ViewRect(0, 0, 800, 600), false) {
 // !FUNC 0x0040e710 BEGIN
 /* 40E710-40E716 00006 */
 ClassRegEntry* CAdvertising::GetObjectClassTable() {
-    return &DAT_004b36cc;
+    return &registration;
 }
 // !FUNC 0x0040e710 END
 
@@ -115,7 +116,24 @@ void CAdvertising::LoadSplashImage(uint key, uint delayMs) {
 // !FUNC 0x00401a10 END
 
 // !FUNC 0x0040f250 BEGIN
-CAdvertising* CAdvertising::CreateObject() {
+void* __cdecl CAdvertising::CreateObject() {
     return new CAdvertising;
 }
 // !FUNC 0x0040f250 END
+
+// !FUNC 0x0047b9e0 BEGIN
+ClassRegEntry CAdvertising::registration(0x814, &DAT_004b335c, CAdvertising::CreateObject);
+// !FUNC 0x0047b9e0 END
+
+// !FUNC 0x0047e190 BEGIN
+// Compiler-generated cleanup for CAdvertising::registration.
+// !FUNC 0x0047e190 END
+
+// !FUNC 0x0047ba10 BEGIN
+CDSInterfaceLink CAdvertising::updatedLink(&registration, &DAT_004b7c40,
+    CastClassInterface<CAdvertising, IDSUpdated>);
+// !FUNC 0x0047ba10 END
+
+// !FUNC 0x0047e1a0 BEGIN
+// Compiler-generated cleanup for CAdvertising::updatedLink.
+// !FUNC 0x0047e1a0 END

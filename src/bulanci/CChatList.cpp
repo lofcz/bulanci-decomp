@@ -1,4 +1,5 @@
 #include "CChatList.h"
+#include "CDSClassRegistry.h"
 #include "CListBoxItem.h"
 #include "CGame.h"
 #include <string.h>
@@ -67,8 +68,15 @@ void CChatList::OnEvent(ushort message, uint sender, uint data) {
 
 // !FUNC 0x0040ff20 BEGIN
 /* 40FF20-40FFC3 000A3 */
-CChatList* CChatList::Allocate() {
+void* __cdecl CChatList::Allocate() {
     return new CChatList;
 }
 // !FUNC 0x0040ff20 END
 
+// !FUNC 0x0047b8f0 BEGIN
+ClassRegEntry DAT_004b3668(0x807, &DAT_004b33e0, CChatList::Allocate);
+// !FUNC 0x0047b8f0 END
+
+// !FUNC 0x0047e140 BEGIN
+// Compiler-generated cleanup for DAT_004b3668.
+// !FUNC 0x0047e140 END

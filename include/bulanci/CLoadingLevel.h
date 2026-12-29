@@ -16,7 +16,7 @@ public:
 	/* 40E100 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040e100 END
 	// !DECL 0x0040ef60 BEGIN
-	static CLoadingLevel* CreateObject();
+	static void* __cdecl CreateObject();
 	// !DECL 0x0040ef60 END
 };
 STATIC_ASSERT(sizeof(CLoadingLevel) == 0x74);

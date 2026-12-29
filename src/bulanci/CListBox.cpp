@@ -1,4 +1,5 @@
 #include "CListBox.h"
+#include "CDSClassRegistry.h"
 #include "CListBoxItem.h"
 #include "CDSApp.h"
 
@@ -53,7 +54,7 @@ ClassRegEntry* CListBox::GetObjectClassTable() {
 
 // !FUNC 0x00408df0 BEGIN
 /* 408DF0-408E93 000A3 */
-CListBox* CListBox::Create() {
+void* __cdecl CListBox::Create() {
     return new CListBox;
 }
 // !FUNC 0x00408df0 END
@@ -74,3 +75,11 @@ CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     style.colors = reinterpret_cast<uint*>(&DAT_004ae418);
 }
 // !FUNC 0x00408cc0 END
+
+// !FUNC 0x0047b230 BEGIN
+ClassRegEntry DAT_004b33e0(0x7df, &DAT_004b33a4, CListBox::Create);
+// !FUNC 0x0047b230 END
+
+// !FUNC 0x0047df00 BEGIN
+// Compiler-generated cleanup for DAT_004b33e0.
+// !FUNC 0x0047df00 END
