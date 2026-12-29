@@ -3,13 +3,20 @@
 
 #include <globals.h>
 
+class CScrollBar;
+
 class CListViewer {
-    uchar view[0x80];
+    friend class CSessionList;
+    uchar view[0x20];
+    RECT frame;
+    uchar viewState[0x80 - 0x30];
     int scrollX;
     int scrollY;
     int width;
     int height;
-    uchar unknown90[0xc];
+    CScrollBar* horizontal;
+    CScrollBar* vertical;
+    int unknown98;
     uint layoutFlags;
     int itemWidth;
     int itemHeight;
@@ -17,10 +24,21 @@ class CListViewer {
     void** items;
     int capacity;
     int count;
+    int itemGrowth;
+    void** selected;
+    int selectedCapacity;
+    int selectedCount;
 
 public:
+    struct ContentSize {
+        int width, height;
+    };
+	// !DECL 0x00404100 BEGIN
+	// 404205 calls this method directly.
+	/* 404100 */ __declspec(noinline) int CListViewer_GetScrollbarThickness();
+	// !DECL 0x00404100 END
 	// !DECL 0x004041e0 BEGIN
-	/* 4041E0 */ uchar CListViewer_GetContentAreaSize(int* param_1);
+	/* 4041E0 */ void CListViewer_GetContentAreaSize(ContentSize* size);
 	// !DECL 0x004041e0 END
 	// !DECL 0x00404290 BEGIN
 	/* 404290 */ void CListViewer_IndexToItemRect(int index, RECT* rect);
