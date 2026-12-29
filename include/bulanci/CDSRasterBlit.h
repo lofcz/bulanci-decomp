@@ -46,6 +46,8 @@ namespace CDSRasterBlit {
         void* destinationPlane, const void* sourcePlane, int sourceStride, int destinationStride,
         const void* sourcePalette, uint key, const uchar* mask, int maskStride, uint opacity);
 
+    extern int colorCounts[FormatCount];
+    extern uint bitsPerPixel[FormatCount];
     extern short* alphaBlendTable;
     extern Opaque* opaque[TableSize];
     extern Keyed* keyed[TableSize];

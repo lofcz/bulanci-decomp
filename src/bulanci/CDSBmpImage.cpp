@@ -1,3 +1,4 @@
+#include "CDSRasterBlit.h"
 #include "CDSBmpImage.h"
 #include "CDSHeapBuffer.h"
 #include "CDSBitmapHeaders.h"
@@ -47,7 +48,7 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
     const int type = MapBitCountToFormat(info.biBitCount);
     int colors = info.biClrUsed;
     if (!colors)
-        colors = imageColorCounts[type];
+        colors = CDSRasterBlit::colorCounts[type];
     Allocate(info.biWidth, info.biHeight, type, false, colors);
     stream->Seek(start + info.biSize + sizeof(file), IDSStream::SeekFromStart);
     if (info.biBitCount <= 8)

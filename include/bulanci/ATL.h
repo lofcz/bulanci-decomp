@@ -25,6 +25,7 @@ public:
     template<class Character>
     static void EnsureCapacity(Character** text, int length, Character* buffer, int capacity);
 
+    static uint (__stdcall *getThreadCodePage)();
     static uint __stdcall _AtlGetThreadACPFake();
     static uint __stdcall _AtlGetThreadACP();
     static uint __stdcall _AtlGetThreadACPThunk();

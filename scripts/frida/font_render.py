@@ -53,8 +53,8 @@ def check_pixel_tables(coff):
 
     pe = PEReader(leaf.reference_image())
     pixels = {prefix: int(va, 16) for va, prefix in METHODS["CDSImage"].items() if "@PixelOps@@" in prefix}
-    for symbol_name, address, length in (("_imageColorCounts", 0x4b0030, 32),
-                                         ("_imageBitsPerPixel", 0x4b0050, 32),
+    for symbol_name, address, length in (("?colorCounts@CDSRasterBlit@@3PAHA", 0x4b0030, 32),
+                                         ("?bitsPerPixel@CDSRasterBlit@@3PAIA", 0x4b0050, 32),
                                          ("?pixelFormatOps@", 0x4b0070, 64)):
         symbol, = (s for s in coff.symbols.values() if s.section > 0 and s.name.startswith(symbol_name))
         section = coff.sections[symbol.section]

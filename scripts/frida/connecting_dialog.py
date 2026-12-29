@@ -26,7 +26,7 @@ METHODS = {
     "receive": (0x43AB70, "?Receive@CDSDirectPlay@@QAEJPAKPAX0@Z"),
     "post": (0x42F390, "?PostEvent@IDSEventHandler@@QAE_NGGII@Z"),
     "free": (0x42F720, "?Free@CDSAllocator@@QAEXPAX@Z"),
-    "allocator": (0x4B7C94, "_dsAllocator"),
+    "allocator": (0x4B7C94, "?dsAllocator@@3VCDSAllocator@@A"),
 }
 
 AGENT = """

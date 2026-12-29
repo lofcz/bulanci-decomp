@@ -153,3 +153,5 @@ public:
     void MergeDirtyRect(DirtyRectList* list, const RECT* area);
     void AddDirtyRect(const RECT* area);
 };
+
+extern CDSApp* dsApp;

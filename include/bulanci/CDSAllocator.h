@@ -10,3 +10,5 @@ public:
     void Free(void* buffer);
     void* Reallocate(void* buffer, size_t bytes);
 };
+
+extern CDSAllocator dsAllocator;

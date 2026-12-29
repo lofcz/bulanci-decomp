@@ -5,9 +5,7 @@
 #include "CShot.h"
 #include "CDSApp.h"
 
-extern "C" {
-    CDSApp* dsApp;
-}
+CDSApp* dsApp;
 
 namespace {
     enum Event { BoundsChanged = 1, Tick, UpdateArea, Ammo, WeaponSound, AnimationPlayed, Decrement, Shot, Insert };

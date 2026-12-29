@@ -32,7 +32,7 @@ SITES = {
 }
 DATA = {
     "menu": "??_7CMenu@@6BCDSObject@@@", "window": "?mainWindow@CDSApp@@0PAUHWND__@@A",
-    "root": "_dsApp", "time": "?elapsedMilliseconds@CDSApp@@0IA",
+    "root": "?dsApp@@3PAVCDSApp@@A", "time": "?elapsedMilliseconds@CDSApp@@0IA",
     "modal": "?modalView@CDSView@@1PAV1@A", "mouse": "?mouseOverView@CDSView@@1PAV1@A", "blend": "?alphaBlendTable@CDSRasterBlit@@3PAFA",
     "timers": "?updatedItems@IDSUpdated@@0PAVCDSCollection@@A", "timerCount": "?updateClientCount@IDSUpdated@@0IA", "resources": "?registeredResourceCount@CDSApp@@0IA",
     "clockApi": "__imp__timeGetTime@0", "dateApi": "__imp__GetLocalTime@4",

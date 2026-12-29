@@ -6,7 +6,7 @@
 #include "CControls.h"
 #include <new>
 
-extern "C" CDSApp* dsApp = 0;
+CDSApp* dsApp = 0;
 uint CDSApp::elapsedMilliseconds;
 
 static uint cursorTick;

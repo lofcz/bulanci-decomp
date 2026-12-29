@@ -753,11 +753,11 @@ void CDSApp::ResizeClientAndDisplayMode(int width, int height, int format, bool 
                 ++i;
             result = DDERR_INVALIDMODE;
             while (FAILED(result) && i < formatCount) {
-                result = directDraw->SetDisplayMode(width, height, imageBitsPerPixel[formats[i++]]);
+                result = directDraw->SetDisplayMode(width, height, CDSRasterBlit::bitsPerPixel[formats[i++]]);
             }
             displayFormat = formats[i - 1];
         } else {
-            uint bitsPerPixel = imageBitsPerPixel[format];
+            uint bitsPerPixel = CDSRasterBlit::bitsPerPixel[format];
             result = directDraw->SetDisplayMode(width, height, bitsPerPixel);
             displayFormat = format;
         }

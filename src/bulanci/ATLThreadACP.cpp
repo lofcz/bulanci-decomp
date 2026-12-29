@@ -1,6 +1,6 @@
 #include "ATL.h"
 
-uint (__stdcall *getThreadCodePage)() = ATL::_AtlGetThreadACPThunk;
+uint (__stdcall *ATL::getThreadCodePage)() = ATL::_AtlGetThreadACPThunk;
 
 uint __stdcall ATL::_AtlGetThreadACPFake() {
     char digits[7];

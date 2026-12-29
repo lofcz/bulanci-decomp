@@ -1,6 +1,6 @@
 #pragma once
 
-#include <globals.h>
+#include "ATL.h"
 #include <stdarg.h>
 #include <malloc.h>
 
@@ -100,10 +100,6 @@ public:
 
 STATIC_ASSERT(sizeof(CDsString) == 4);
 
-inline uint CDsThreadCodePage() {
-    return getThreadCodePage();
-}
-
 template<int Capacity>
 class CDsWideConverter {
 public:
@@ -112,7 +108,7 @@ public:
     operator wchar_t*() const { return text; }
 
     explicit CDsWideConverter(const char* source) : text(buffer) {
-        Convert(source, CDsThreadCodePage());
+        Convert(source, ATL::getThreadCodePage());
     }
     ~CDsWideConverter() throw() {
         if (text != buffer)
@@ -135,7 +131,7 @@ public:
     char buffer[Capacity];
 
     explicit CDsNarrowConverter(const wchar_t* source) : text(buffer) {
-        Convert(source, CDsThreadCodePage());
+        Convert(source, ATL::getThreadCodePage());
     }
     ~CDsNarrowConverter() throw() {
         if (text != buffer)

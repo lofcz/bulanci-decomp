@@ -471,7 +471,7 @@ def linked_addresses(image, linker_map):
     # through its decorated symbol, including the VC8 runtime's srand.
     symbols = {va: row["symbol"] for va, row in check_matches.submissions().items()}
     symbols[0x4477df] = "_srand"
-    symbols[0x4b3b88] = "_dsApp"
+    symbols[0x4b3b88] = "?dsApp@@3PAVCDSApp@@A"
     sites = {int(va, 16) for va in re.findall(r"(?:method|at)\((0x[0-9a-f]+)", AGENT + gzip_stream.AGENT)}
     mapped = {name: int(va, 16) for name, va in re.findall(
         r"^\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+", text, re.M | re.I)}

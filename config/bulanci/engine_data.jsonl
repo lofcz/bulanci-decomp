@@ -113,7 +113,7 @@
 {"source":"src/bulanci/GameTexts.cpp","symbol":"?gameLineBreak@@3PB_WB","size":4,"anchor":"?gameTexts@@3VCDSStaticTexts@@A"}
 {"source":"src/bulanci/GameTexts.cpp","symbol":"_textTable","size":508,"anchor":"?gameTexts@@3VCDSStaticTexts@@A"}
 {"source":"src/bulanci/GameTexts.cpp","symbol":"?gameTexts@@3VCDSStaticTexts@@A","size":16}
-{"source":"src/bulanci/ATLThreadACP.cpp","symbol":"_getThreadCodePage","size":4}
+{"source":"src/bulanci/ATLThreadACP.cpp","symbol":"?getThreadCodePage@ATL@@2P6GIXZA","size":4}
 {"source":"src/bulanci/CDSApp.cpp","symbol":"?windowedValueName@CDSApp@@0PB_WB","size":4}
 {"source":"src/bulanci/CDSApp.cpp","symbol":"?emptyAppText@CDSApp@@0PB_WB","size":4}
 {"source":"src/bulanci/CDSApp.cpp","symbol":"?appLineBreak@CDSApp@@0PB_WB","size":4}
@@ -125,8 +125,8 @@
 {"source":"src/bulanci/CDSFileStream.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CDSResourceException.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CDSApiException.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
-{"source":"src/bulanci/CDSImage.cpp","symbol":"_imageColorCounts","size":32}
-{"source":"src/bulanci/CDSImage.cpp","symbol":"_imageBitsPerPixel","size":32,"next":"?pixelFormatOps@@3PAUPixelOps@@A"}
+{"source":"src/bulanci/CDSImage.cpp","symbol":"?colorCounts@CDSRasterBlit@@3PAHA","size":32}
+{"source":"src/bulanci/CDSImage.cpp","symbol":"?bitsPerPixel@CDSRasterBlit@@3PAIA","size":32,"next":"?pixelFormatOps@@3PAUPixelOps@@A"}
 {"source":"src/bulanci/CDSImage.cpp","symbol":"?pixelFormatOps@@3PAUPixelOps@@A","size":64,"callbacks":"PixelOps"}
 {"source":"src/bulanci/BulanciRegistry.cpp","symbol":"?emptyRegistryText@@3PB_WB","size":4}
 {"source":"src/bulanci/CDSScript.cpp","symbol":"_baseOpcodes","size":180}

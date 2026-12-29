@@ -12,9 +12,7 @@ extern "C" int __cdecl printf(const char*, ...);
 void checkGZipStreams(int archiveOffset, const uint* lengths, uint count);
 void checkExternalLevels(const wchar_t* path);
 
-extern "C" {
-    CDSAllocator dsAllocator;
-}
+CDSAllocator dsAllocator;
 
 static int allocations;
 void* CDSAllocator::Allocate(size_t bytes) {

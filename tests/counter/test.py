@@ -18,7 +18,7 @@ ROOT = HERE.parents[1]
 def candidate(leaf):
     va = 0x427740
     refs = {
-        '_dsApp': 0x4b3b88,
+        '?dsApp@@3PAVCDSApp@@A': 0x4b3b88,
         '?FillRect@IDSImage@@QAEXPBUtagRECT@@IH@Z': 0x4365f0,
         '?BlitDispatch@IDSImage@@QAEXPBUtagRECT@@PAV1@0PBUBlitOptions@1@@Z': 0x4368d0,
     }

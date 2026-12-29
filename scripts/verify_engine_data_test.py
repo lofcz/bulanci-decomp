@@ -147,7 +147,7 @@ class EngineDataTest(unittest.TestCase):
                 verify_all(self.entries, self.objects, records=rows)
 
     def test_padding_is_not_part_of_the_bits_per_pixel_array(self):
-        row = next(r for r in self.rows if r["symbol"] == "_imageBitsPerPixel")
+        row = next(r for r in self.rows if r["symbol"] == "?bitsPerPixel@CDSRasterBlit@@3PAIA")
         result = verify_all(self.entries, self.objects, records=[row])
         self.assertEqual(result["data_bytes"], 32)
         self.assertEqual(result["sections"][0]["va"], 0x4b0050)

@@ -9,10 +9,10 @@
 #include "CDSRect.h"
 #include <stdlib.h>
 
-int imageColorCounts[CDSRasterBlit::FormatCount] = {
+int CDSRasterBlit::colorCounts[CDSRasterBlit::FormatCount] = {
     2, 4, 16, 256, 65536, 16777216, 16777216, -1
 };
-uint imageBitsPerPixel[CDSRasterBlit::FormatCount] = {
+uint CDSRasterBlit::bitsPerPixel[CDSRasterBlit::FormatCount] = {
     1, 2, 4, 8, 16, 24, 32, 0
 };
 
@@ -177,7 +177,7 @@ static inline CDSRect BlitBounds(const RECT* area, const IDSImage::Point& size) 
 }
 
 static inline uint PackedStride(int width, int format) {
-    return (imageBitsPerPixel[format] * width + 7) / 8;
+    return (CDSRasterBlit::bitsPerPixel[format] * width + 7) / 8;
 }
 
 namespace {
@@ -283,7 +283,7 @@ void IDSImage::FillBitmapInfoHeader(BITMAPINFOHEADER* out) {
     if (HasPalette())
         colors = paletteEntries;
     out->biSize = sizeof(*out);
-    out->biBitCount = static_cast<WORD>(imageBitsPerPixel[format]);
+    out->biBitCount = static_cast<WORD>(CDSRasterBlit::bitsPerPixel[format]);
     out->biClrImportant = 0;
     out->biClrUsed = paletteEntries == colors ? 0 : colors;
     out->biCompression = BI_RGB;
@@ -577,7 +577,7 @@ void IDSImage::BindFromSurfaceDesc(const DDSURFACEDESC& desc) {
     dimensions.x = desc.dwWidth;
     dimensions.y = desc.dwHeight;
     format = MapBitCountToFormat(desc.ddpfPixelFormat.dwRGBBitCount);
-    paletteEntries = imageColorCounts[format];
+    paletteEntries = CDSRasterBlit::colorCounts[format];
     stride = desc.lPitch;
     colorKey = NoColorKey;
     opacity = 255;
@@ -612,7 +612,7 @@ void IDSImage::BroadcastFrameMarker(ushort marker) {
 
 void IDSImage::Allocate(int width, int height, int type, char packed, int colors) {
     FreeBuffers();
-    paletteEntries = colors == DefaultColorCount ? imageColorCounts[type] : colors;
+    paletteEntries = colors == DefaultColorCount ? CDSRasterBlit::colorCounts[type] : colors;
     dimensions.Set(width, height);
     format = type;
     stride = PackedStride(width, type);
