@@ -1,0 +1,165 @@
+"""Find independently anchored VC8 unwind sections for unsubmitted functions.
+
+An exact caller supplies the primary VA. A PE unwind map and local COFF
+funclet offsets supply possible SafeSEH addresses. The matching prologue
+links the two. None of these steps earns coverage for the primary function.
+"""
+
+from collections import defaultdict
+import struct
+
+import check_matches
+import match_leaf as leaf
+import verify_eh as eh
+from eh.handlers import checked_handler, read_handlers
+
+
+def _caller_address(name, source, callers, objects):
+    addresses = set()
+    for row in callers:
+        obj = objects[row["source"]]
+        target = eh.parsed(obj).symbol(name)
+        refs = [r for r in eh.verified_parent(obj, row) if r.symbol == target]
+        eh.need(
+            target.type == 32 and target.storage == 2 and not target.value and not target.aux
+            and (target.section > 0 if row["source"] == source else target.section == 0)
+            and refs and all(r.type == 20 and not r.addend for r in refs),
+            "missing direct caller",
+        )
+        addresses.add(eh.number(row["bindings"][name]))
+    eh.need(len(addresses) == 1, "conflicting caller addresses")
+    return addresses.pop()
+
+
+def _routes(coff, primary, handler, name, infos):
+    """Only direct unwind actions can witness the code base without a parent body."""
+    info = coff.symbol("__ehfuncinfo$" + name)
+    data = coff.sections[info.section]
+    code = coff.sections[handler.section]
+    eh.need(
+        data.name == ".xdata$x" and code.name == ".text$x"
+        and data.associative == code.associative == primary.index,
+        "unrelated EH sections",
+    )
+    actions = {}
+    for ref in eh.sites(data):
+        symbol = ref.symbol
+        if symbol.name.startswith("__unwindfunclet$"):
+            eh.need(
+                ref.type == 6 and not ref.addend and symbol.section == code.index
+                and symbol.name.startswith("__unwindfunclet$" + name + "$")
+                and symbol.value < handler.value,
+                "foreign unwind action",
+            )
+            actions[ref.offset] = symbol.value
+    eh.need(actions, "no unwind actions")
+    for fi in infos:
+        if fi["tryMap"] or fi["maxState"] * 8 + 36 != data.size:
+            continue
+        base = fi["va"] - info.value
+        targets = {u["va"] + 4 - base: u["action"] for u in fi["unwindMap"] if u["action"]}
+        if targets.keys() != actions.keys():
+            continue
+        starts = {targets[offset] - value for offset, value in actions.items()}
+        if len(starts) == 1:
+            yield starts.pop() + handler.value
+
+
+def _anchor(coff, name, va, rows, trusted, reader, infos, registered):
+    owner = coff.symbol(name)
+    primary = coff.sections[owner.section]
+    eh.need(
+        owner.type == 32 and owner.storage == 2 and not owner.value and not owner.aux
+        and primary.name == ".text" and primary.selection == 1
+        and primary.flags & 0xE0000020 == 0x60000020
+        and [s for s in primary.symbols if s.type == 32] == [owner],
+        "expected one external function without inline catches",
+    )
+    eh.need(
+        all(start + row["size"] <= va or va + primary.size <= start
+            for start, row in rows.items()),
+        "overlapping primary",
+    )
+    handler = coff.symbol("__ehhandler$" + name)
+    refs = list(eh.sites(primary))
+    eh.need(
+        refs and refs[0].symbol == handler and refs[0].type == 6 and not refs[0].addend
+        and sum(r.symbol.name.startswith("__ehhandler$") for r in refs) == 1,
+        "expected one handler reference",
+    )
+    cookie = coff.symbol("___security_cookie")
+    eh.need(
+        cookie.storage == 2 and not cookie.type and not cookie.value
+        and not cookie.section and not cookie.aux,
+        "invalid security cookie",
+    )
+    index = 1
+    while index < len(refs) and refs[index].symbol == cookie:
+        eh.need(refs[index].type == 6 and not refs[index].addend, "invalid cookie reference")
+        index += 1
+    eh.need(index in (2, 3) and index < len(refs), "incomplete prologue")
+    call = refs[index]
+    callee = call.symbol
+    eh.need(
+        call.type == 20 and not call.addend and callee.storage == 2 and callee.type == 32
+        and callee.section >= 0 and not callee.value and not callee.aux
+        and coff.symbol(callee.name) == callee
+        and rows[trusted[callee.name]]["symbol"] == callee.name,
+        "missing verified first callee",
+    )
+    header = bytearray(primary.data[:call.offset + 4])
+    for ref in refs[1:index + 1]:
+        leaf.relocate(header, va, ref.offset, ref.type, eh.number(trusted[ref.symbol.name]))
+    original = reader.read(va, len(header), True)
+    matches = []
+    for address in registered.intersection(_routes(coff, primary, handler, name, infos)):
+        fixed = header.copy()
+        leaf.relocate(fixed, va, refs[0].offset, 6, address)
+        if fixed == original:
+            matches.append(address)
+    eh.need(len(matches) == 1, "no unique prologue match")
+    checked_handler(coff, handler, reader, matches[0])
+    return matches[0]
+
+
+def candidates(rows, objects, trusted):
+    """Yield (source, symbol, VA, handler VA) for subsequent full EH-pair proof.
+
+    Only use the replayed engine rows, their full units and verified bindings.
+    Never export these candidates as function bindings or as matched rows.
+    """
+    callers = defaultdict(list)
+    accepted = {r["symbol"] for r in rows.values()} | trusted.keys()
+    for row in rows.values():
+        for name in row["bindings"]:
+            if name.startswith("?") and name not in accepted and "@?A0x" not in name:
+                callers[name].append(row)
+    if not callers:
+        return
+    definitions = defaultdict(list)
+    handlers = set()
+    units = {}
+    for source in sorted({r["source"] for r in rows.values()}):
+        obj = units[source] = objects(source) if callable(objects) else objects[source]
+        for sym in eh.parsed(obj).symbols.values():
+            if sym.section > 0 and sym.name in callers:
+                definitions[sym.name].append(source)
+            if sym.name.startswith("__ehhandler$"):
+                handlers.add(sym.name.removeprefix("__ehhandler$"))
+
+    reader, infos = eh.image()
+    registered = set(read_handlers(reader))
+    for name in sorted(handlers & callers.keys()):
+        if len(definitions[name]) != 1:
+            continue
+        source = definitions[name][0]
+        try:
+            va = _caller_address(name, source, callers[name], units)
+            bodies = check_matches.markers(leaf.ROOT / source).get(va, ())
+            if len(bodies) != 1 or check_matches.FORBIDDEN.search(bodies[0]):
+                continue
+            address = _anchor(eh.parsed(units[source]), name, va, rows, trusted,
+                              reader, infos, registered)
+        except (ValueError, KeyError, IndexError, struct.error):
+            continue
+        yield source, name, va, address
