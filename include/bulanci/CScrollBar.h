@@ -4,6 +4,7 @@
 #include "CDSImage.h"
 #include "CDSUpdatedItem.h"
 #include "CDSView.h"
+#include "ViewRect.h"
 
 // src: RTTI CScrollBar receives input through CDSView and repeats through IDSUpdated.
 class CScrollBar : public CDSView, public IDSUpdated {
@@ -38,15 +39,16 @@ private:
 	}
 
 public:
+	int Value() const { return value; }
 	virtual uchar* GetInterfaceTypeInfo();
 	virtual CDSObject* GetOwner();
 	virtual void ReleaseObject();
 
 	// !DECL 0x00402e80 BEGIN
-	/* 402E80 */ static void DrawHorizontalTrack(CPoemScroller* image, int x, int y, int endX, int alpha);
+	/* 402E80 */ static void DrawHorizontalTrack(IDSImage* image, int x, int y, int endX, int alpha);
 	// !DECL 0x00402e80 END
 	// !DECL 0x00402ee0 BEGIN
-	/* 402EE0 */ static void DrawVerticalTrack(CPoemScroller* image, int x, int y, int endY, int alpha);
+	/* 402EE0 */ static void DrawVerticalTrack(IDSImage* image, int x, int y, int endY, int alpha);
 	// !DECL 0x00402ee0 END
 	// !DECL 0x00402f60 BEGIN
 	/* 402F60 */ void ClearHover();
@@ -115,7 +117,7 @@ public:
 	/* 4074C0 */ virtual void OnMouseUp(const int* point, ushort buttons);
 	// !DECL 0x004074c0 END
 	// !DECL 0x00408370 BEGIN
-	/* 408370 */ CScrollBar(RECT bounds, const uint* resources);
+	/* 408370 */ CScrollBar(ViewRect bounds, const uint* resources);
 	// !DECL 0x00408370 END
 
 	// !DECL 0x00404f70 BEGIN

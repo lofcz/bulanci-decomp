@@ -1,25 +1,24 @@
 #include "CScrollBar.h"
 
 // !PROLOGUE BEGIN
-#include "CPoemScroller.h"
 #include "CDSApp.h"
 // !PROLOGUE END
 
 // !FUNC 0x00402e80 BEGIN
 /* 402E80-402ED5 00055 */
-void CScrollBar::DrawHorizontalTrack(CPoemScroller* image, int x, int y, int endX, int alpha) {
-    image->CDSImage_DrawHorizontalLine(x, y, endX, 0xb7b7b7, alpha);
-    image->CDSImage_DrawHorizontalLine(x, y + 1, endX, 0x575757, alpha);
-    image->CDSImage_DrawHorizontalLine(x, y + 2, endX, 0xb7b7b7, alpha);
+void CScrollBar::DrawHorizontalTrack(IDSImage* image, int x, int y, int endX, int alpha) {
+    image->DrawHorizontalLine(x, y, endX, 0xb7b7b7, alpha);
+    image->DrawHorizontalLine(x, y + 1, endX, 0x575757, alpha);
+    image->DrawHorizontalLine(x, y + 2, endX, 0xb7b7b7, alpha);
 }
 // !FUNC 0x00402e80 END
 
 // !FUNC 0x00402ee0 BEGIN
 /* 402EE0-402F35 00055 */
-void CScrollBar::DrawVerticalTrack(CPoemScroller* image, int x, int y, int endY, int alpha) {
-    image->CDSImage_DrawVerticalLine(x, y, endY, 0xb7b7b7, alpha);
-    image->CDSImage_DrawVerticalLine(x + 1, y, endY, 0x575757, alpha);
-    image->CDSImage_DrawVerticalLine(x + 2, y, endY, 0xb7b7b7, alpha);
+void CScrollBar::DrawVerticalTrack(IDSImage* image, int x, int y, int endY, int alpha) {
+    image->DrawVerticalLine(x, y, endY, 0xb7b7b7, alpha);
+    image->DrawVerticalLine(x + 1, y, endY, 0x575757, alpha);
+    image->DrawVerticalLine(x + 2, y, endY, 0xb7b7b7, alpha);
 }
 // !FUNC 0x00402ee0 END
 
@@ -47,13 +46,13 @@ CScrollBar::Part CScrollBar::HitPart(const int* point) {
     int position, arrow, thumb, trackEnd;
     if (horizontal) {
         position = point[0] - screenBounds.left;
-        arrow = parts[0][0]->width;
-        thumb = parts[1][0]->width;
+        arrow = parts[0][0]->dimensions.x;
+        thumb = parts[1][0]->dimensions.x;
         trackEnd = Width(screenBounds) - arrow;
     } else {
         position = point[1] - screenBounds.top;
-        arrow = parts[0][0]->height;
-        thumb = parts[1][0]->height;
+        arrow = parts[0][0]->dimensions.y;
+        thumb = parts[1][0]->dimensions.y;
         trackEnd = Height(screenBounds) - arrow;
     }
 
@@ -160,14 +159,14 @@ void CScrollBar::OnMouseMove(const int* point) {
     if (pressed == Thumb && maximum > minimum && mouseDown) {
         int span, position;
         if (horizontal) {
-            const int arrow = parts[0][0]->width;
-            const int thumb = parts[1][2]->width;
+            const int arrow = parts[0][0]->dimensions.x;
+            const int thumb = parts[1][2]->dimensions.x;
             span = Width(screenBounds) - 2 * arrow - thumb;
             position = point[0] - screenBounds.left - arrow - thumb / 2 +
                        span / (maximum - minimum) / 2 + 1;
         } else {
-            const int arrow = parts[0][0]->height;
-            const int thumb = parts[1][2]->height;
+            const int arrow = parts[0][0]->dimensions.y;
+            const int thumb = parts[1][2]->dimensions.y;
             span = Height(screenBounds) - 2 * arrow - thumb;
             position = point[1] - screenBounds.top - arrow - thumb / 2 +
                        span / (maximum - minimum) / 2 + 1;
@@ -343,7 +342,7 @@ void CScrollBar::OnMouseUp(const int*, ushort buttons) {
 
 // !FUNC 0x00408370 BEGIN
 /* 408370-40853F 001CF */
-CScrollBar::CScrollBar(RECT, const uint*) { STUB_BODY(); }
+CScrollBar::CScrollBar(ViewRect, const uint*) { STUB_BODY(); }
 // !FUNC 0x00408370 END
 
 // !FUNC 0x00404f70 BEGIN
