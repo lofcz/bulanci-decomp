@@ -43,6 +43,9 @@ public:
 	/* 439A30 */ void SeekToFrame(int index);
 	// !DECL 0x00439a30 END
     int TrackCount() const;
+    // !DECL 0x00439990 BEGIN
+    /* 439990 */ int FrameCount() const;
+    // !DECL 0x00439990 END
     virtual uchar* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
 	// !DECL 0x00439720 BEGIN

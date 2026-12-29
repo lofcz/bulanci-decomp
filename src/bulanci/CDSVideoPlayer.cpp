@@ -6,6 +6,15 @@ int CDSVideoPlayer::TrackCount() const {
     return count;
 }
 
+// !FUNC 0x00439990 BEGIN
+/* 439990-4399A6 00016 */
+int CDSVideoPlayer::FrameCount() const {
+    if (currentTrack >= 0)
+        return tracks[currentTrack].track->frameCount;
+    return -1;
+}
+// !FUNC 0x00439990 END
+
 // !FUNC 0x00439b90 BEGIN
 /* 439B90-439BB8 00028 */
 void CDSVideoPlayer::OnTimer(uint) {

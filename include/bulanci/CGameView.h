@@ -20,6 +20,8 @@ protected:
     CGaming* gaming;
 public:
     CGameView() { CGameView_InitGamingFields(); }
+    uchar GetSlot() const { return slot; }
+    CGaming* GetGaming() const { return gaming; }
 	// !DECL 0x00419530 BEGIN
 	/* 419530 */ bool OverlapsEntity(const CGameView* other) const;
 	// !DECL 0x00419530 END
