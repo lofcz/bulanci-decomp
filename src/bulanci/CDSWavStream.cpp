@@ -67,7 +67,7 @@ CDSWavStream* CDSWavStream::Create() {
 void CDSWavStream::Deserialize(IDSStream* stream) {
     stream->ReadBytes(&format, sizeof(format));
     sourceOffset = stream->TellPosition();
-    _Globals::CDSObject_AddRef(stream);
+    stream->AddRef();
     IDSStream* previous = source;
     if (previous)
         previous->ReleaseObject();

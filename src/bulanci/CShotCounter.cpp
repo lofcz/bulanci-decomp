@@ -71,7 +71,7 @@ CShotCounter* CShotCounter::CreateObject() {
 void CShotCounter::SetAmmo(CDSImage::Raster* icon, uchar count, uchar capacity) {
     images[2] = 0;
     if (icon) {
-        _Globals::CDSObject_AddRef(icon);
+        icon->AddRef();
         images[2] = icon;
     }
     amount = count;

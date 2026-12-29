@@ -18,7 +18,7 @@ static inline void AssignStream(CDSStreamRef& stream, IDSStream* source) {
     if (stream)
         stream->ReleaseObject();
     stream = source;
-    _Globals::CDSObject_AddRef(stream);
+    stream->AddRef();
 }
 
 // !FUNC 0x004465e0 BEGIN

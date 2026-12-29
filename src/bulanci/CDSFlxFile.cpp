@@ -24,7 +24,7 @@ struct FlxHeader {
 STATIC_ASSERT(sizeof(FlxHeader) == 0x24);
 
 static inline void AssignStream(CDSStreamRef& stream, IDSStream& source) {
-    _Globals::CDSObject_AddRef(&source);
+    source.AddRef();
     if (stream)
         stream->Release();
     stream = &source;

@@ -66,7 +66,7 @@ namespace {
 
         explicit SampleReader(IDSAudioSource* audio) {
             source = audio;
-            _Globals::CDSObject_AddRef(audio);
+            audio->AddRef();
             cursor = source->Open();
         }
 

@@ -134,7 +134,7 @@ void IDSBitmap::SetImage(CDSImage::Raster* source) {
         image.image = 0;
     }
     if (source) {
-        _Globals::CDSObject_AddRef(source);
+        source->AddRef();
         if (image.image)
             image->Release();
         image.image = source;
