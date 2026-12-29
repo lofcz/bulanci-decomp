@@ -18,6 +18,8 @@
 #include "CScore.h"
 #include "CSetupDlg.h"
 #include "CPoem.h"
+#include "CDSMpxStream.h"
+#include "CDSBmpImage.h"
 #include "CHistoryScript.h"
 #include "CHelpScript.h"
 #include "CDSAudioPlayer.h"
@@ -321,8 +323,8 @@ CBulanci::CBulanci()
     showScore = false;
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7d80));
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7e08));
-    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7dc4));
-    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7e4c));
+    ClassRegEntry::InitializeClassIdLookup(&bmpImageClass);
+    ClassRegEntry::InitializeClassIdLookup(&mpxStreamClass);
     ClassRegEntry::InitializeClassIdLookup(&audioBankClass);
     ClassRegEntry::InitializeClassIdLookup(&dsmClass);
     ClassRegEntry::InitializeClassIdLookup(&levelScriptClass);
