@@ -88,5 +88,11 @@ CWindow* CWindow::Create() {
 
 // !FUNC 0x0042ccd0 BEGIN
 /* 42CCD0-42CCED 0001D */
+bool CWindow::FocusSibling(bool forward) {
+    CDSView* target = FindNextFocusable(forward);
+    if (target)
+        return target->AcquireKeyboardFocus();
+    return true;
+}
 // !FUNC 0x0042ccd0 END
 
