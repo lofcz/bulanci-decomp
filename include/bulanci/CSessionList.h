@@ -1,17 +1,17 @@
 #ifndef _C_SESSION_LIST
 #define _C_SESSION_LIST
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CSessionList {
-	uchar prefix[0x70];
+class CSessionList : public CDSView {
+	uchar dialogState[8];
 	CListViewer* listBox;
 	CStaticText* statusText;
-	CButton* defaultButton;
+	CDSView* defaultButton;
 
 public:
 	// !DECL 0x0040adc0 BEGIN
-	/* 40ADC0 */ uchar CSessionList_OnEvent(short event, uint sender, uint data);
+	/* 40ADC0 */ void CSessionList_OnEvent(short event, uint sender, uint data);
 	// !DECL 0x0040adc0 END
 	// !DECL 0x0040c2d0 BEGIN
 	/* 40C2D0 */ void* CSessionList_BuildDialog(void*);

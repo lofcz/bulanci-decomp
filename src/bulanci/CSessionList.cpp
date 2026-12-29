@@ -6,7 +6,16 @@
 
 // !FUNC 0x0040adc0 BEGIN
 /* 40ADC0-40ADF2 00032 */
-uchar CSessionList::CSessionList_OnEvent(short, uint, uint) { STUB_BODY(); return 0; }
+void CSessionList::CSessionList_OnEvent(short event, uint sender, uint data) {
+    if (event == 0xd0) {
+        if (listBox->selectedCount)
+            defaultButton->CDSView_EnableWidget();
+        else
+            defaultButton->CDSView_DisableWidget();
+    } else {
+        CDSApp_BroadcastSyntheticEventToChildren(event, sender, data);
+    }
+}
 // !FUNC 0x0040adc0 END
 
 // !FUNC 0x0040c2d0 BEGIN
