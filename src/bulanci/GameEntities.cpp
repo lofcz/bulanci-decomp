@@ -1,5 +1,6 @@
 #include "CBitmap.h"
 #include "GameResource.h"
+#include "GameSound.h"
 #include "CDSClassRegistry.h"
 #include "CGaming.h"
 #include "CAnim.h"
@@ -171,9 +172,9 @@ bool CBulanek::IsSpecialSlot() const {
 CBulanek::CBulanek() {}
 
 CBulanek::~CBulanek() {
-    ReleaseAudioPlayerRef(deathSound);
-    ReleaseAudioPlayerRef(hitQuip);
-    ReleaseAudioPlayerRef(delayedQuip);
+    GameSound::StopAndDetach(deathSound);
+    GameSound::StopAndDetach(hitQuip);
+    GameSound::StopAndDetach(delayedQuip);
     image->Unsubscribe(this);
     weapon->ReleaseObject();
 }

@@ -14,10 +14,10 @@ void CGameCounter::OnEvent(ushort message, uint index, uint data) {
         }
         if (index < StartLight) {
             lights[index]->SetImage(lightImages[Ready]);
-            CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::Countdown));
+            GameSound::PlayAndRelease(GameSound::CreateCue(GameSample::Countdown));
         } else {
             lights[StartLight]->SetImage(lightImages[Start]);
-            CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::StartStop));
+            GameSound::PlayAndRelease(GameSound::CreateCue(GameSample::StartStop));
         }
         lights[index]->Invalidate(0, false);
     } else {

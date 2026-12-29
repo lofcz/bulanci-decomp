@@ -36,7 +36,7 @@ void CVolume::OnMouseDown(const IDSImage::Point* point, ushort buttons) {
     CScrollBar::OnMouseDown(point, buttons);
     preview.Reset(GameSound::CreateCue(GameSample::VolumePreview));
     preview->AddRef();
-    CDSAudioPlayer::PlayAndRelease(preview, mouseCapture == this);
+    GameSound::PlayAndRelease(preview, mouseCapture == this);
 }
 
 ClassRegEntry CVolume::classInfo(ClassId, &CScrollBar::classInfo, CreateObject);

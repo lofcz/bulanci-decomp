@@ -42,7 +42,6 @@ public:
     void SetVolumePercent(int percent);
     void SetPan(long pan);
 
-    static void PlayAndRelease(CDSAudioPlayer* player, bool loop = false);
     static void ApplyChannelVolumes(const int* levels, int count);
     static void StopAll();
     static int ActiveCount() { return activePlayers.size; }

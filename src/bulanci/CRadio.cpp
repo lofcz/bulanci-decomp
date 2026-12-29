@@ -35,7 +35,7 @@ void CRadio::OnMouseDown(const IDSImage::Point*, ushort buttons) {
         CaptureMouse();
         Invalidate(0, false);
         tracking = true;
-        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::RadioPress));
+        GameSound::PlayAndRelease(GameSound::CreateCue(GameSample::RadioPress));
     }
 }
 

@@ -10,14 +10,18 @@ namespace GameSound {
 
     CDSAudioPlayer* CreatePlayer(uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver,
                                  bool preload);
-    CDSAudioPlayer* TriggerBankSample(
+    CDSAudioPlayer* CreateSamplePlayer(
         uint channel, CDSAudioBank* bank, int sampleIndex, int pan = DSBPAN_CENTER,
         IDSEventHandler* receiver = NULL, bool preload = true);
+    CDSAudioPlayer* CreateResourcePlayer(
+        uint channel, uint key, int pan, IDSEventHandler* receiver, bool preload);
+    void PlayAndRelease(CDSAudioPlayer* player, bool loop = false);
+    void StopAndDetach(CDSAudioPlayer*& player);
     void SetBalance(int balance);
     int GetPan(const RECT* bounds);
     void PlayWeaponSound(CWeapon::Sound sampleIndex, CWeapon::Kind weaponKind, const RECT* bounds);
 
     inline CDSAudioPlayer* CreateCue(int sampleIndex) {
-        return TriggerBankSample(EffectsChannel, NULL, sampleIndex);
+        return CreateSamplePlayer(EffectsChannel, NULL, sampleIndex);
     }
 }

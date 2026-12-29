@@ -33,7 +33,7 @@ void CSwitch::PlayHoverTrack() {
     if (player.IsSuspended()) {
         player.SetCurrentTrack(HoverTrack, true);
         player.Play(false);
-        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::Switch));
+        GameSound::PlayAndRelease(GameSound::CreateCue(GameSample::Switch));
     }
 }
 

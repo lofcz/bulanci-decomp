@@ -35,8 +35,8 @@ def candidate(leaf):
         '?SetTrack@IDSAnim@@QAEXHHPAI@Z': 0x4391e0,
         '?GetPan@GameSound@@YAHPBUtagRECT@@@Z': 0x422500,
         '?effectsBank@GameSound@@3V?$CDSReference@VCDSAudioBank@@@@A': 0x4b3730,
-        '?TriggerBankSample@GameSound@@YAPAVCDSAudioPlayer@@IPAVCDSAudioBank@@HHPAVIDSEventHandler@@_N@Z': 0x422430,
-        '?PlayAndRelease@CDSAudioPlayer@@SAXPAV1@_N@Z': 0x4223c0,
+        '?CreateSamplePlayer@GameSound@@YAPAVCDSAudioPlayer@@IPAVCDSAudioBank@@HHPAVIDSEventHandler@@_N@Z': 0x422430,
+        '?PlayAndRelease@GameSound@@YAXPAVCDSAudioPlayer@@_N@Z': 0x4223c0,
         '?SetDepthOffset@CGameView@@QAEXH@Z': 0x418fe0,
     })
     damage = {

@@ -18,6 +18,11 @@ CDSAudioPlayer* GameSound::CreatePlayer(
     return player;
 }
 
+void GameSound::PlayAndRelease(CDSAudioPlayer* player, bool loop) {
+    player->Play(loop);
+    player->ReleaseObject();
+}
+
 void GameSound::SetBalance(int balance) {
     const int attenuationStep = 50;
     int levels[2];
@@ -26,11 +31,27 @@ void GameSound::SetBalance(int balance) {
     CDSAudioPlayer::ApplyChannelVolumes(levels, _countof(levels));
 }
 
-CDSAudioPlayer* GameSound::TriggerBankSample(
+CDSAudioPlayer* GameSound::CreateSamplePlayer(
     uint channel, CDSAudioBank* bank, int sampleIndex, int pan, IDSEventHandler* receiver, bool preload) {
     if (!bank)
         bank = CBulanci::GetApp()->GetDefaultSoundBank();
     return CreatePlayer(channel, bank->GetSample(sampleIndex), pan, receiver, preload);
+}
+
+CDSAudioPlayer* GameSound::CreateResourcePlayer(
+    uint channel, uint key, int pan, IDSEventHandler* receiver, bool preload) {
+    CDSObject* resource = CBulanci::GetApp()->GetGame()->GetResource(key);
+    CDSReference<IDSAudioSource> audio(resource, IDSAudioSource::interfaceInfo);
+    audio->Preload();
+    return CreatePlayer(channel, audio, pan, receiver, preload);
+}
+
+void GameSound::StopAndDetach(CDSAudioPlayer*& player) {
+    if (player) {
+        player->ClearReceiver();
+        player->Stop(true);
+        player = NULL;
+    }
 }
 
 void GameSound::PlayWeaponSound(CWeapon::Sound sampleIndex, CWeapon::Kind weaponKind, const RECT* bounds) {
@@ -39,8 +60,8 @@ void GameSound::PlayWeaponSound(CWeapon::Sound sampleIndex, CWeapon::Kind weapon
     CDSAudioBank* bank = NULL;
     if (weaponKind > CWeapon::Shotgun)
         bank = effectsBank;
-    CDSAudioPlayer::PlayAndRelease(
-        TriggerBankSample(EffectsChannel, bank, sampleIndex, GetPan(bounds)));
+    PlayAndRelease(
+        CreateSamplePlayer(EffectsChannel, bank, sampleIndex, GetPan(bounds)));
 }
 
 int GameSound::GetPan(const RECT* bounds) {

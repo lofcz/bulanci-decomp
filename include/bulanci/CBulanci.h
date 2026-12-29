@@ -10,7 +10,6 @@
 #include "CGame.h"
 #include "CDSAudioBank.h"
 
-class CDSAudioPlayer;
 class CMenu;
 
 extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE previous, char* commandLine, int show);
@@ -65,8 +64,6 @@ public:
     virtual void OnCreate();
     void ReleaseResourceBank(CDSPtrSlotVec* bank);
     virtual void ReleaseObject();
-    static CDSAudioPlayer* CreateAudioPlayerFromResource(
-        uint channel, uint key, uint pan, IDSEventHandler* receiver, bool preload);
 };
 
 C_ASSERT(sizeof(CDSApp) == 0x280);

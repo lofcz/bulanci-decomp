@@ -40,11 +40,6 @@ void CDSAudioPlayer::ResumePlayback() {
     RegisterPlayback();
 }
 
-void CDSAudioPlayer::PlayAndRelease(CDSAudioPlayer* player, bool loop) {
-    player->Play(loop);
-    player->ReleaseObject();
-}
-
 void CDSAudioPlayer::SetVolumePercent(int percent) {
     volumePercent = percent;
     ApplyEffectiveVolume(false);

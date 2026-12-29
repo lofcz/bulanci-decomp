@@ -22,7 +22,7 @@ void CButton::OnMouseLeave(const IDSImage::Point*) {
 
 void CButton::PlayClickSound() {
     if (clickSound != Silent) {
-        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(clickSound));
+        GameSound::PlayAndRelease(GameSound::CreateCue(clickSound));
     }
 }
 

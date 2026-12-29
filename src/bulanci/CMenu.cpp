@@ -146,10 +146,10 @@ void CMenu::CloseAfterSound(ushort command, int sample) {
     exitCommand = command;
     if (!exitSound) {
         EnableBackgroundState(false);
-        exitSound.Reset(GameSound::TriggerBankSample(
+        exitSound.Reset(GameSound::CreateSamplePlayer(
             GameSound::EffectsChannel, NULL, sample, DSBPAN_CENTER, this));
         exitSound->AddRef();
-        CDSAudioPlayer::PlayAndRelease(exitSound);
+        GameSound::PlayAndRelease(exitSound);
         for (int i = 0; i < TabCount; ++i)
             switches[i]->Disable();
     }
@@ -176,7 +176,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         LoadBackgroundResource(GameResource::StartBackground);
         currentScreen = new CStartGame1;
         AddChild(currentScreen, animations[0]);
-        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::StartGame));
+        GameSound::PlayAndRelease(GameSound::CreateCue(GameSample::StartGame));
         activeTab = StartTab;
         if (reopenLocalSession) {
             currentScreen->PostEvent(CDSEventRecord::Command, GameEvent::OpenSession, 0, 0);
@@ -191,7 +191,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         currentScreen = history;
         history->LoadHistoryPage(CBulanci::GetApp()->GetGame()->Settings().historyPage);
         AddChild(currentScreen, animations[0]);
-        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::History));
+        GameSound::PlayAndRelease(GameSound::CreateCue(GameSample::History));
         activeTab = HistoryTab;
         break;
     }
@@ -201,7 +201,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         LoadBackgroundResource(GameResource::ExitBackground);
         currentScreen = new CExitDlg;
         AddChild(currentScreen, animations[0]);
-        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::Exit));
+        GameSound::PlayAndRelease(GameSound::CreateCue(GameSample::Exit));
         activeTab = ExitTab;
         break;
     case GameEvent::OpenSession:
@@ -278,7 +278,7 @@ CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
 }
 
 void CMenu::LoadBackgroundMusic(uint resource) {
-    music.Reset(CBulanci::CreateAudioPlayerFromResource(
+    music.Reset(GameSound::CreateResourcePlayer(
         GameSound::MusicChannel, resource, DSBPAN_CENTER, NULL, true));
     music->SetVolumePercent(FadedVolume);
     EnableBackgroundState(true);

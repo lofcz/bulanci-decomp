@@ -97,7 +97,6 @@ public:
     void TryBotRandomAction();
     virtual void OnTimer(uint index);
     virtual void OnEvent(ushort message, uint first, uint second);
-    static void ReleaseAudioPlayerRef(CDSAudioPlayer*& sound);
 
     CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int direction, int teamColor, int hits,
              int speedPercent, int weaponKind);

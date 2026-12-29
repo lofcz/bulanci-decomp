@@ -19,7 +19,6 @@
 #include "CDSRasterBlit.h"
 #include "CHistoryScript.h"
 #include "CHelpScript.h"
-#include "GameSound.h"
 #include "CDSStrmResInfo.h"
 #include "CDSHeapBuffer.h"
 #include "CDSResourceSign.h"
@@ -334,14 +333,6 @@ void CBulanci::ReleaseObject() {
     for (int count = resourceBanks.size; count;)
         ReleaseResourceBank(static_cast<CDSPtrSlotVec*>(resourceBanks[--count]));
     CDSApp::ReleaseObject();
-}
-
-CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(
-    uint channel, uint key, uint pan, IDSEventHandler* receiver, bool preload) {
-    CDSObject* resource = CBulanci::GetApp()->game.GetResource(key);
-    CDSReference<IDSAudioSource> audio(resource, IDSAudioSource::interfaceInfo);
-    audio->Preload();
-    return GameSound::CreatePlayer(channel, audio, pan, receiver, preload);
 }
 
 CDSException::Error CBulanci::HandleException(CDSException* error) {
