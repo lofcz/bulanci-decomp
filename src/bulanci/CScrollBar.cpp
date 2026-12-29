@@ -84,8 +84,7 @@ void CScrollBar::UpdateHover(const int* point) {
         break;
     case PageBack:
     case PageForward:
-        if ((partStates & 0x03) == 0x01 || (partStates & 0x0c) == 0x04 ||
-            (partStates & 0x30) == 0x10) {
+        if (HasHover()) {
             ClearHover();
             Invalidate(0, false);
         }
@@ -111,8 +110,7 @@ void CScrollBar::UpdateHover(const int* point) {
 // !FUNC 0x00403a80 BEGIN
 /* 403A80-403AB3 00033 */
 void CScrollBar::OnMouseLeave(const int*) {
-    if ((partStates & 0x03) == 0x01 || (partStates & 0x0c) == 0x04 ||
-        (partStates & 0x30) == 0x10) {
+    if (HasHover()) {
         ClearHover();
         Invalidate(0, false);
     }
@@ -165,9 +163,9 @@ uchar CScrollBar::CScrollBar_vDtor(uchar) { STUB_BODY(); return 0; }
 /* 405110-4051C8 000B8 */
 bool CScrollBar::HandlePageKeys(uchar key, uchar) {
     if ((viewFlags & Visible) && pressed == NoPart) {
-        const uchar backward = horizontal ? 0x25 : 0x26;
-        const uchar forward = horizontal ? 0x27 : 0x28;
-        if (static_cast<CDSApp*>(DAT_004b3b88)->keyState[0x11] & 1) {
+        const uchar backward = BackwardKey();
+        const uchar forward = ForwardKey();
+        if (static_cast<CDSApp*>(DAT_004b3b88)->keyState[Control] & 1) {
             if (key == backward) {
                 CScrollBar_SetValue(value - pageStep);
                 return true;
@@ -267,7 +265,24 @@ void CScrollBar::SetDragMode(Part part, const int* point) {
 
 // !FUNC 0x004069b0 BEGIN
 /* 4069B0-406A11 00061 */
-bool CScrollBar::ReleasePageKeys(uchar, uchar) { STUB_BODY(); return false; }
+bool CScrollBar::ReleasePageKeys(uchar key, uchar) {
+    if (!(viewFlags & Visible))
+        return false;
+    if (pressed != NoPart && !mouseDown) {
+        const uchar backward = BackwardKey();
+        const uchar forward = ForwardKey();
+        // Q14: The release checks for the two arrows are separate.
+        if (key == backward && pressed == FirstArrow) {
+            SetDragMode(NoPart, 0);
+            return true;
+        }
+        if (key == forward && pressed == LastArrow) {
+            SetDragMode(NoPart, 0);
+            return true;
+        }
+    }
+    return false;
+}
 // !FUNC 0x004069b0 END
 
 // !FUNC 0x00407460 BEGIN

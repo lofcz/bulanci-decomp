@@ -20,6 +20,14 @@ private:
 	Part pressed;
 	CDSImage::Point dragOrigin;
 
+	enum Key { Control = 0x11, Left = 0x25, Up, Right, Down };
+	uchar BackwardKey() const { return horizontal ? Left : Up; }
+	uchar ForwardKey() const { return horizontal ? Right : Down; }
+	bool HasHover() const {
+		return (partStates & 0x03) == 0x01 || (partStates & 0x0c) == 0x04 ||
+		       (partStates & 0x30) == 0x10;
+	}
+
 	static int Width(const RECT& area) { return area.right - area.left; }
 	static int Height(const RECT& area) { return area.bottom - area.top; }
 
