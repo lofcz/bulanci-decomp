@@ -148,14 +148,14 @@ void CDSApp::CDSView_DispatchEvent(CDSEventRecord* event) {
                 modalView->UpdateInputChainOnMouseMove();
             if (!mouseOverView)
                 return;
-            if (mouseOverView->GetEventMask() & CDSEventRecord::MouseMove)
+            if (mouseOverView->AcceptsEvent(CDSEventRecord::MouseMove))
                 mouseOverView->OnMouseMove(event->mouse);
         }
         if (!mouseOverView)
             return;
         if (event->category & CDSEventRecord::MouseDown) {
             for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
-                if (target->GetEventMask() & CDSEventRecord::MouseDown) {
+                if (target->AcceptsEvent(CDSEventRecord::MouseDown)) {
                     target->OnMouseDown(event->mouse, event->buttons);
                     break;
                 }
@@ -163,7 +163,7 @@ void CDSApp::CDSView_DispatchEvent(CDSEventRecord* event) {
         }
         if (event->category & CDSEventRecord::MouseUp) {
             for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
-                if (target->GetEventMask() & CDSEventRecord::MouseUp) {
+                if (target->AcceptsEvent(CDSEventRecord::MouseUp)) {
                     target->OnMouseUp(event->mouse, event->buttons);
                     break;
                 }
@@ -171,14 +171,14 @@ void CDSApp::CDSView_DispatchEvent(CDSEventRecord* event) {
         }
         if (event->category & CDSEventRecord::DoubleClick) {
             for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
-                if (target->GetEventMask() & CDSEventRecord::DoubleClick) {
+                if (target->AcceptsEvent(CDSEventRecord::DoubleClick)) {
                     target->OnDoubleClick(event->mouse, event->buttons);
                     break;
                 }
             }
         }
     } else if ((event->category & CDSEventRecord::KeyboardEvents) && modalView &&
-               (modalView->GetEventMask() & event->category)) {
+               modalView->AcceptsEvent(event->category)) {
         switch (event->category) {
         case CDSEventRecord::KeyDown:
             if (!(keyState[event->keyboard.key] & SuppressKeyDown)) {

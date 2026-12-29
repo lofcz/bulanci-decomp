@@ -13,6 +13,7 @@ protected:
     uint playbackFlags;
     CDSVideoPlayer player;
 public:
+    enum { InterfaceId = 0x13 };
     enum PlaybackFlags { KeepFlags = -1, PlayOnShow = 1, Repeat = 2 };
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();

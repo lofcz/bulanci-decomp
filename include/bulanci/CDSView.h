@@ -74,7 +74,7 @@ public:
 protected:
     ushort eventMask;
 public:
-    ushort GetEventMask() const { return eventMask; }
+    int AcceptsEvent(ushort category) const { return eventMask & category; }
     void EnableEvents(ushort mask) { eventMask |= mask; }
     void ConsumeEvent(CDSEventRecord* event) {
         event->category = 0;

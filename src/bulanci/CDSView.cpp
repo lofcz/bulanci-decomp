@@ -53,19 +53,19 @@ void CDSView::CDSView_DispatchEvent(CDSEventRecord* event) {
 }
 
 bool CDSView::CDSView_OnKeyDown(uchar key, bool systemKey) {
-    if (focusedChild && (focusedChild->eventMask & CDSEventRecord::KeyDown))
+    if (focusedChild && focusedChild->AcceptsEvent(CDSEventRecord::KeyDown))
         return focusedChild->CDSView_OnKeyDown(key, systemKey);
     return false;
 }
 
 bool CDSView::CDSView_OnKeyUp(uchar key, bool systemKey) {
-    if (focusedChild && (focusedChild->eventMask & CDSEventRecord::KeyUp))
+    if (focusedChild && focusedChild->AcceptsEvent(CDSEventRecord::KeyUp))
         return focusedChild->CDSView_OnKeyUp(key, systemKey);
     return false;
 }
 
 bool CDSView::CDSView_OnChar(uchar character) {
-    if (focusedChild && (focusedChild->eventMask & CDSEventRecord::Character))
+    if (focusedChild && focusedChild->AcceptsEvent(CDSEventRecord::Character))
         return focusedChild->CDSView_OnChar(character);
     return false;
 }
@@ -305,13 +305,13 @@ void CDSView::CDSView_AddChild(CDSView* child, CDSView* anchor) {
 
 void CDSView::EnterInputChain(const int* point) {
     viewFlags |= MouseOver;
-    if (eventMask & CDSEventRecord::MouseMove)
+    if (AcceptsEvent(CDSEventRecord::MouseMove))
         OnMouseEnter(point);
 }
 
 void CDSView::LeaveInputChain(const int* point) {
     viewFlags &= ~MouseOver;
-    if (eventMask & CDSEventRecord::MouseMove)
+    if (AcceptsEvent(CDSEventRecord::MouseMove))
         OnMouseLeave(point);
 }
 
