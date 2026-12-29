@@ -12,7 +12,7 @@ void* __cdecl CDSImageMouse::CreateObject() {
 
 void CDSImageMouse::Draw() {
     CDSApp* app = dsApp;
-    const int* position = app->mousePosition;
+    const int* position = app->GetMousePosition();
     cursorBounds.SetOrigin(position);
     cursorBounds.SetSize(cursorImage->dimensions);
     const IDSImage::Point& origin = hotspot;

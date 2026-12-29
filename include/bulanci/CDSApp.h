@@ -24,6 +24,18 @@ struct tWAVEFORMATEX {
 struct IDirectDraw;
 
 class CDSApp : public CDSView {
+public:
+    enum { ClassId = 0x18, KeyCount = 256 };
+    enum KeyState {
+        KeyDown = 1, SystemKeyDown = 2, SuppressKeyDown = 4,
+        AnyKeyDown = KeyDown | SystemKeyDown
+    };
+
+private:
+    enum { AppOptions = Focusable | Application | ValidateOnExit };
+    enum { Stereo = 2, SampleRate = 22050, BitsPerSample = 16 };
+    enum { SurfaceDefault = -1 };
+
     struct MousePosition {
         int coordinates[2];
         MousePosition() { Set(0, 0); }
@@ -31,9 +43,8 @@ class CDSApp : public CDSView {
             coordinates[0] = x;
             coordinates[1] = y;
         }
-        operator const int*() const { return coordinates; }
-        operator int*() { return coordinates; }
     };
+
     struct DirtyRectList {
         enum { GrowthStep = 8, MaxExtraPixels = 5000, MaxExtraPercent = 40 };
         typedef int (__cdecl *Compare)(const CDSRect*, const CDSRect*);
@@ -55,14 +66,18 @@ class CDSApp : public CDSView {
         int InsertAt(const CDSRect& area, int index);
         int Insert(const CDSRect& area, Compare compare, bool allowDuplicates);
     };
+
     CDsString applicationName;
     CDsString registryPath;
+
     const wchar_t* WindowClassName() const {
         return applicationName.Data() ? applicationName.Data() : emptyAppText;
     }
+    static uchar KeyMask(bool systemKey) { return KeyDown + systemKey; }
+
 public:
-    enum { ClassId = 0x18 };
     CDSStreamReference<IDSStorage> resources;
+
 private:
     IDirectDraw* directDraw;
     DrawSurface* primarySurface;
@@ -71,26 +86,12 @@ private:
     int displayFormat;
     int requestedFormat;
     bool windowed;
+
     CDSStreamReference<CDSMouse> currentMouse;
     CDSStreamReference<CDSMouse> pendingMouse;
-public:
-    IDSImage* GetBackBuffer() { return &backBuffer; }
-    int GetDisplayFormat() const { return displayFormat; }
     MousePosition mousePosition;
-private:
     MousePosition queuedMousePosition;
-public:
-    enum KeyState {
-        KeyDown = 1, SystemKeyDown = 2, SuppressKeyDown = 4,
-        AnyKeyDown = KeyDown | SystemKeyDown
-    };
-    enum { KeyCount = 256 };
-    static uchar KeyMask(bool systemKey) { return KeyDown + systemKey; }
     uchar keyState[KeyCount];
-private:
-    enum { AppOptions = Focusable | Application | ValidateOnExit };
-    enum { Stereo = 2, SampleRate = 22050, BitsPerSample = 16 };
-    enum { SurfaceDefault = -1 };
 
     CDSDirectSound sound;
     DirtyRectList pendingRedraws;
@@ -99,7 +100,14 @@ private:
     bool canPresent;
     uint reserved;
     uint mouseIndex;
+
 public:
+    IDSImage* GetBackBuffer() { return &backBuffer; }
+    int GetDisplayFormat() const { return displayFormat; }
+    const int* GetMousePosition() const { return mousePosition.coordinates; }
+    const uchar* GetKeyboardState() const { return keyState; }
+    uchar GetKeyState(uchar key) const { return keyState[key]; }
+
     virtual void OnCreate();
     static int AppMain(HINSTANCE instance, const wchar_t* commandLine, ClassRegEntry* appClass);
     virtual ushort Run();

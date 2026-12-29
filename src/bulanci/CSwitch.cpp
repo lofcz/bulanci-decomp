@@ -74,9 +74,9 @@ void CSwitch::OnFrameTime(CDSImage::Raster*, ushort time) {
     if (time == ODSImage::EndOfTrack) {
         CDSApp* app = dsApp;
         if (player.CurrentTrack() == HoverTrack) {
-            if (!HitTest(app->mousePosition) && !selected)
+            if (!HitTest(app->GetMousePosition()) && !selected)
                 CSwitch_PlayIdleTrack();
-        } else if (HitTest(app->mousePosition) || selected) {
+        } else if (HitTest(app->GetMousePosition()) || selected) {
             PlayHoverTrack();
         }
     }
@@ -89,7 +89,7 @@ void* __cdecl CSwitch::CreateObject() {
 void CSwitch::OnMouseUp(const int*, ushort buttons) {
     if (buttons & MK_LBUTTON) {
         CDSView_OnMouseUpModalInputRefresh();
-        const int* cursor = dsApp->mousePosition;
+        const int* cursor = dsApp->GetMousePosition();
         if (HitTest(cursor))
             Click();
     }

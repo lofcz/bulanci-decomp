@@ -319,7 +319,7 @@ CStaticText::CStaticText(ViewRect area, CDsString text, int charSpacing, int opt
 }
 
 static inline uchar WindowKeyState(int key) {
-    return dsApp->keyState[key];
+    return dsApp->GetKeyState(key);
 }
 
 bool CWindow::CDSView_OnKeyDown(uchar key, bool systemKey) {
@@ -429,7 +429,7 @@ void CButton::OnMouseUp(const int* point, ushort buttons) {
 }
 
 bool CButton::CDSView_OnKeyDown(uchar key, bool systemKey) {
-    if (pressed || systemKey || (dsApp->keyState[VK_CONTROL] & CDSApp::AnyKeyDown))
+    if (pressed || systemKey || (dsApp->GetKeyState(VK_CONTROL) & CDSApp::AnyKeyDown))
         return false;
     switch (key) {
     case VK_RETURN:
@@ -1193,7 +1193,7 @@ inline void CEdit::ResetBlink() {
 }
 
 bool CEdit::CDSView_OnKeyDown(uchar key, bool systemKey) {
-    if (systemKey || dsApp->keyState[VK_CONTROL])
+    if (systemKey || dsApp->GetKeyState(VK_CONTROL))
         return false;
 
     bool changed = true;

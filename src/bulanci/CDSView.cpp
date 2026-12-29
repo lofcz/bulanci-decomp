@@ -227,7 +227,7 @@ void CDSView::UpdateInputChainOnMouseMove() {
     CDSApp* app = dsApp;
     if (!app)
         return;
-    const int* point = app->mousePosition;
+    const int* point = app->GetMousePosition();
     if (HitTest(point) || mouseCapture) {
         ResolveInputChainFromHitTest(point)->SetInputChainHead();
     } else if (mouseOverView) {
@@ -255,7 +255,7 @@ bool CDSView::AcquireKeyboardFocus() {
 
 void CDSView::UpdateFocusOnShow() {
     CDSApp* app = dsApp;
-    if (app && !mouseCapture && HitTest(app->mousePosition))
+    if (app && !mouseCapture && HitTest(app->GetMousePosition()))
         UpdateInputChainOnMouseMove();
 }
 
@@ -330,7 +330,7 @@ void CDSView::SetInputChainHead() {
         return;
     if (mouseOverView != this) {
         CDSView* old = mouseOverView;
-        const int* point = dsApp->mousePosition;
+        const int* point = dsApp->GetMousePosition();
         CDSView* common = this;
         while (common && !(common->viewFlags & MouseOver)) {
             common->EnterInputChain(point);
@@ -468,7 +468,7 @@ void CDSView::CDSView_OnMouseUpModalInputRefresh() {
     CDSApp* app = dsApp;
     if (app) {
         mouseCapture = 0;
-        if (modalView && !HitTest(app->mousePosition))
+        if (modalView && !HitTest(app->GetMousePosition()))
             modalView->UpdateInputChainOnMouseMove();
     }
 }
@@ -491,7 +491,7 @@ void CDSView::CDSView_TeardownModalFocusChain() {
         if (mouseCapture)
             CDSView_RefreshModalFocusFromChildren();
         if (modalView) {
-            const int* point = dsApp->mousePosition;
+            const int* point = dsApp->GetMousePosition();
             if (HitTest(point))
                 modalView->UpdateInputChainOnMouseMove();
         }
@@ -633,10 +633,10 @@ void CDSView::RefreshInputChainCursor() {
         return;
     CDSView* view = mouseOverView;
     if (!view)
-        view = dsApp->ResolveInputChainFromHitTest(dsApp->mousePosition);
+        view = dsApp->ResolveInputChainFromHitTest(dsApp->GetMousePosition());
     for (; view; view = view->parent) {
         if (view->options & CustomCursor) {
-            uint index = view->GetCursor(dsApp->mousePosition);
+            uint index = view->GetCursor(dsApp->GetMousePosition());
             if (index) {
                 dsApp->SetMouseIndex(index);
                 return;

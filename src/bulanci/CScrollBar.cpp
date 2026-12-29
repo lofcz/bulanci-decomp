@@ -215,7 +215,7 @@ bool CScrollBar::HandlePageKeys(uchar key, uchar) {
     if (IsVisible() && pressedPart == NoPart) {
         const uchar backward = BackwardKey();
         const uchar forward = ForwardKey();
-        if (dsApp->keyState[VK_CONTROL] & CDSApp::KeyDown) {
+        if (dsApp->GetKeyState(VK_CONTROL) & CDSApp::KeyDown) {
             if (key == backward) {
                 CScrollBar_SetValue(value - pageStep);
                 return true;
@@ -268,7 +268,7 @@ void CScrollBar::SetDragMode(Part part, const int* point) {
             Scheduler_SuspendSlot(RepeatTimer);
             break;
         }
-        const int* cursor = dsApp->mousePosition;
+        const int* cursor = dsApp->GetMousePosition();
         if (HitTest(cursor))
             UpdateHover(cursor);
         pressedPart = NoPart;
