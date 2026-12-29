@@ -213,6 +213,15 @@ public:
 			if (resource)
 				image = static_cast<Raster*>(resource->CheckedCast(DAT_004b826c));
 		}
+		// Required resources only. At 0x426875 the old reference is released
+		// before the null check, and only a non-null input replaces it.
+		Raster* AssignResource(CDSRegisteredObject* next) {
+			if (image)
+				image->Release();
+			if (next)
+				image = static_cast<Raster*>(next->CheckedCast(DAT_004b826c));
+			return image;
+		}
 		void Clear();
 		~RasterRef() { if (image) image->Release(); }
 		Raster* operator->() const { return image; }
