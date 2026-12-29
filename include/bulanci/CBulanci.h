@@ -141,19 +141,6 @@ public:
 	// !DECL 0x00422550 BEGIN
 	/* 422550 */ static CDSAudioPlayer* CreateAudioPlayerFromResource(uint channel, uint key, uint position, IDSEventHandler* receiver, bool loop);
 	// !DECL 0x00422550 END
-	// !DECL 0x004482f0 BEGIN
-	/* 4482F0 */ static uchar swap();
-	// !DECL 0x004482f0 END
-	// !DECL 0x00448320 BEGIN
-	/* 448320 */ static uchar shortsort(uchar* param_1, uchar* param_2, int param_3, uchar* param_4);
-	// !DECL 0x00448320 END
-	// !DECL 0x004483b0 BEGIN
-	/* 4483B0 */ static void _qsort(void* param_1, size_t param_2, size_t param_3, _PtFuncCompare* param_4);
-	// !DECL 0x004483b0 END
-	// !DECL 0x0044877d BEGIN
-	/* 44877D */ static wchar_t* _wcsrchr(wchar_t* param_1, wchar_t param_2);
-	// !DECL 0x0044877d END
-
 };
 
 STATIC_ASSERT(sizeof(CDSApp) == 0x280);

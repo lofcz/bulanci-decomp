@@ -588,26 +588,6 @@ CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, 
 }
 // !FUNC 0x00422550 END
 
-// !FUNC 0x004482f0 BEGIN
-/* 4482F0-448318 00028 */
-uchar CBulanci::swap() { STUB_BODY(); return 0; }
-// !FUNC 0x004482f0 END
-
-// !FUNC 0x00448320 BEGIN
-/* 448320-4483A7 00087 */
-uchar CBulanci::shortsort(uchar* param_1, uchar* param_2, int param_3, uchar* param_4) { STUB_BODY(); return 0; }
-// !FUNC 0x00448320 END
-
-// !FUNC 0x004483b0 BEGIN
-/* 4483B0-448657 002A7 */
-void CBulanci::_qsort(void* param_1, size_t param_2, size_t param_3, _PtFuncCompare* param_4) { STUB_BODY(); }
-// !FUNC 0x004483b0 END
-
-// !FUNC 0x0044877d BEGIN
-/* 44877D-4487AD 00030 */
-wchar_t* CBulanci::_wcsrchr(wchar_t* param_1, wchar_t param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0044877d END
-
 // !FUNC 0x0040a440 BEGIN
 /* 40A440-40A671 00231 */
 void CBulanciConfigStore::LoadConfigFromRegistry() {
