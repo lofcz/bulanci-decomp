@@ -12,7 +12,7 @@ class CMenu : public CDSView, public IDSUpdated {
     enum { TabCapacity = 4, TabImageCount = TabCount * 2, AnimationCount = 4 };
     enum { DayStartHour = 6, NightStartHour = 22, DimmedOpacity = 80 };
     enum { FadeTimer = 0, FadeIntervalMs = 120, FadedVolume = 70, FullVolume = 100 };
-    enum { MenuOptions = Focusable | 0x20, SwitchGroup = 1 };
+    enum { MenuOptions = Focusable | Menu, SwitchGroup = 1 };
     enum BackgroundResource {
         NightOverlay = 0x10139, MenuFrame = 0x1013b,
         StartBackground, ExitBackground, HistoryBackground,
