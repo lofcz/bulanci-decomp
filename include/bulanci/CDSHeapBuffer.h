@@ -3,8 +3,6 @@
 
 #include "CDSAllocator.h"
 
-// The unwind action at 0x4798e0 frees the temporary allocation through
-// the same one-pointer owner used for a stream's backing buffer.
 class CDSHeapBuffer {
     friend class IDSImage;
     friend class CDSMemQueue;
@@ -20,7 +18,6 @@ public:
         : data(static_cast<uchar*>(DAT_004b7c94.Allocate(bytes))) {}
 
     // !FUNC 0x00401520 BEGIN
-    /* 401520-401532 00012 */
     ~CDSHeapBuffer() {
         if (data)
             DAT_004b7c94.Free(data);
@@ -31,7 +28,6 @@ public:
     uchar* get() const { return data; }
 
     // !FUNC 0x004134f0 BEGIN
-    /* 4134F0-41350C 0001C */
     void clear() {
         if (data)
             DAT_004b7c94.Free(data);

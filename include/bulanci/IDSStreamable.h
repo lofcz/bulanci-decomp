@@ -5,11 +5,12 @@
 
 class IDSStream;
 
-// The type descriptor at 0x4ae210 occurs only in derived class hierarchies.
 class __declspec(novtable) IDSStreamable : public IDSInterface {
 public:
+    enum { InterfaceId = 6 };
+
     // !DECL 0x004011f0 BEGIN
-    /* 4011F0 */ virtual CDSClassRegistry* GetInterfaceTypeInfo();
+    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x004011f0 END
 
     virtual void Deserialize(IDSStream* stream) = 0;
