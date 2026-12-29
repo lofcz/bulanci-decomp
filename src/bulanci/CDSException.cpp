@@ -61,16 +61,6 @@ const wchar_t* CDSException::CDSException_GetMessageW() {
 }
 // !FUNC 0x00434b80 END
 
-// !FUNC 0x00448a6d BEGIN
-/* 448A6D-448A97 0002A */
-uchar CDSException::_purecall() { STUB_BODY(); return 0; }
-// !FUNC 0x00448a6d END
-
-// !FUNC 0x0044d39d BEGIN
-/* 44D39D-44D3BB 0001E */
-uint CDSException::_set_abort_behavior(uint param_1, uint param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0044d39d END
-
 // !FUNC 0x00434d00 BEGIN
 /* 434D00-434D4D 0004D */
 void CDSApiException::CDSApiException_ThrowFromGetLastError() {

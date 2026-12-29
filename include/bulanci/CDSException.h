@@ -31,12 +31,6 @@ public:
 	// !DECL 0x00434b80 BEGIN
 	/* 434B80 */ const wchar_t* CDSException_GetMessageW();
 	// !DECL 0x00434b80 END
-	// !DECL 0x00448a6d BEGIN
-	/* 448A6D */ uchar _purecall();
-	// !DECL 0x00448a6d END
-	// !DECL 0x0044d39d BEGIN
-	/* 44D39D */ static uint _set_abort_behavior(uint param_1, uint param_2);
-	// !DECL 0x0044d39d END
 };
 
 STATIC_ASSERT(sizeof(CDSException) == 0x3c);
