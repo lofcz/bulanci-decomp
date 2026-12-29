@@ -53,8 +53,10 @@ footer{padding:13px 18px;gap:6px}footer span{margin-right:auto}footer button{pad
 .item{border-top:1px solid #edf0f5;padding:12px 19px;font-size:13px;overflow-wrap:anywhere}
 .item p{margin-top:5px}.item .track{height:5px;margin:8px 0 4px}
 #teams{max-height:405px;overflow:auto}
-#legend{display:grid;grid-template-columns:1fr auto auto;gap:10px 15px;font-size:13px;margin-top:15px;text-align:right}
-#legend .dot{text-align:left}
+#legend,#sources{display:grid;grid-template-columns:1fr auto auto;gap:10px 15px;font-size:13px;margin-top:15px;text-align:right}
+#legend .dot,#sources span:nth-child(3n+1){text-align:left}
+aside .muted{margin-top:10px}
+#extraBox .row{margin-top:9px;font-size:13px}
 @media(max-width:1050px){.layout{grid-template-columns:100%}aside{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 @media(max-width:720px){.cards{grid-template-columns:1fr 1fr;gap:9px}.primary{grid-column:1/-1}.cards section{padding:13px}.big{font-size:28px}.label{font-size:10px}.cards small{font-size:11px}aside{grid-template-columns:100%}nav small,#verified{display:none}nav{height:54px}.intro{margin:16px 0 12px}h1{font-size:22px}.pad{padding:14px}.tools input[type=search]{flex-basis:100%}select{max-width:62%}.filters{gap:2px}.filters button{padding:4px 6px}#trend{top:16px}.cards .track{margin-top:10px}td,th{padding-inline:8px}}
 @media(max-width:600px){
@@ -99,7 +101,10 @@ footer{padding:13px 18px;gap:6px}footer span{margin-right:auto}footer button{pad
 </section>
 <aside>
 <section class="pad"><div class="row"><h2>Byte distribution</h2><small id="size"></small></div><div class="track" id="distribution"></div><div id="legend"></div><p class="muted">Coverage counts each byte in known function ranges once.</p></section>
+<section class="pad" id="sourceBox" hidden><h2>Rebuilt from source</h2><div id="sources"></div></section>
+<section class="pad" id="textBox" hidden><div class="row"><h2>Verified in .text</h2><small id="textPct"></small></div><div class="track" id="textBar"></div><p class="muted" id="textBytes"></p></section>
 <section class="pad" id="ehBox" hidden><div class="row"><h2>Exception handlers</h2><small id="ehCount"></small></div><div class="track" id="ehBar"></div><p id="ehBytes" class="muted"></p></section>
+<section class="pad" id="extraBox" hidden><h2>Separate checks</h2><div id="extra"></div><p class="muted">These checks add no credit to rebuilt functions or bytes.</p></section>
 <section><div class="pad row"><h2>Teams</h2><small id="teamCount"></small></div><div id="teams"></div></section>
 <section><h2 class="pad">Recent commits</h2><div id="commits"></div></section>
 </aside>
@@ -195,6 +200,37 @@ function update(d){
     if(choices.includes(prev)) $('unit').value=prev
   }
   $('size').textContent=fmt(d.bytes)+' bytes'
+  $('sourceBox').hidden=!d.sources
+  if(d.sources){
+    $('sources').innerHTML='<small>Source</small><small>Functions</small><small>Bytes</small>'+
+      Object.entries(d.sources).map(([name,s])=>`<span>${esc(name)}</span><span>${fmt(s.functions)}</span><span>${fmt(s.bytes)}</span>`).join('')
+  }
+  $('textBox').hidden=!d.executable
+  if(d.executable){
+    const {verified,total}=d.executable
+    $('textPct').textContent=pct(verified,total)
+    $('textBar').innerHTML=segment(verified,total)
+    $('textBytes').textContent=fmt(verified)+' of '+fmt(total)+' bytes, counting each address once. Includes rebuilt functions, handlers, archive code and embedded data. Padding stays in the total.'
+  }
+  const extra=[]
+  if(d.rtti){
+    extra.push(['Vtables verified',fmt(d.rtti.exact)+' / '+fmt(d.rtti.mapped)])
+    extra.push(['Slot conflicts',fmt(d.rtti.conflicts)])
+    extra.push(['RTTI and vtables',fmt(d.rtti.data_bytes)+' B'])
+  }
+  if(d.crt){
+    extra.push(['VC8 archive code',fmt(d.crt.code_bytes)+' B'])
+    extra.push(['VC8 archive data',fmt(d.crt.data_bytes)+' B'])
+  }
+  if(d.sdk){
+    extra.push(['SDK data',fmt(d.sdk.data_bytes)+' B'])
+    extra.push(['SDK import thunks',fmt(d.sdk.thunk_bytes)+' B'])
+  }
+  for(const key of ['eh','rtti','crt','sdk']){
+    if(d[key+'_error']) extra.push([key.toUpperCase(), 'Check failed',d[key+'_error']])
+  }
+  $('extraBox').hidden=!extra.length
+  $('extra').innerHTML=extra.map(([name,value,reason])=>`<div class="row" title="${esc(reason||'')}"><span>${esc(name)}</span><span>${esc(value)}</span></div>`).join('')
   const sizes=statuses.map(s=>d.byte_counts?.[s]??functions.reduce((n,f)=>n+(f.status===s?f.size:0),0))
   $('ehBox').hidden=!d.eh
   if(d.eh){

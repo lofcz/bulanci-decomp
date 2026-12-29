@@ -1,0 +1,43 @@
+"""Check progress accounting without starting the local HTTP server."""
+
+import unittest
+
+from progress_server import byte_counts, display_name, executable_coverage, source_counts
+
+
+class CoverageTest(unittest.TestCase):
+    def test_intersecting_functions(self):
+        counts = byte_counts([
+            dict(va="0x10", size=16, status="open"),
+            dict(va="0x12", size=10, status="failed"),
+            dict(va="0x14", size=12, status="pending"),
+            dict(va="0x16", size=8, status="matched"),
+            dict(va="0x17", size=2, status="matched"),
+        ])
+        self.assertEqual(counts, {"open": 2, "failed": 4, "pending": 2, "matched": 8})
+
+    def test_executable_intervals_clip_and_deduplicate(self):
+        sections = [(16, 32, 0, 0x60000020), (32, 96, 0, 0x40000040),
+                    (128, 144, 0, 0x60000020)]
+        intervals = [(12, 21), (18, 30), (18, 22), (60, 63), (90, 130), (140, 148)]
+        self.assertEqual(executable_coverage(sections, intervals), {"verified": 20, "total": 32})
+
+    def test_sources_separate_engine_and_vendor(self):
+        passed = {1: dict(source="src/bulanci/CGame.cpp", size=8),
+                  10: dict(source="third_party/jpeg-6b/jquant2.c", size=18)}
+        self.assertEqual(source_counts(passed), {
+            "Game and engine": {"bytes": 8, "functions": 1},
+            "jpeg-6b": {"bytes": 18, "functions": 1}})
+
+    def test_vc8_names(self):
+        self.assertEqual(display_name("??__EradioClass@@YAXXZ"), "Initialize radioClass")
+        self.assertEqual(display_name("??__FradioClass@@YAXXZ"), "Destroy radioClass")
+        self.assertEqual(display_name("??4CDsString@@QAEAAV0@ABV0@@Z"), "CDsString::operator=")
+        self.assertEqual(display_name("??$EnsureCapacity@_W@ATL@@SAXPAPA_WHPA_WH@Z"),
+                         "ATL::EnsureCapacity")
+        self.assertEqual(display_name("??$CastClassInterface@VCAnim@@VIDSUpdated@@@@YAPAVIDSInterface@@PAVCDSObject@@@Z"),
+                         "CastClassInterface<CAnim, IDSUpdated>")
+
+
+if __name__ == "__main__":
+    unittest.main()

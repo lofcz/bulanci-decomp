@@ -6,13 +6,18 @@ import csv
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import re
 import subprocess
 import threading
 import time
 import traceback
 
 from check_matches import BUILD, MANIFEST, ROOT, UnitCache, atomic_write, ledgers, number, submissions, verify
+import library_build
+import verify_crt
 import verify_eh
+import verify_rtti
+import verify_sdk
 
 QUEUE = BUILD / "queue/functions.csv"
 PAGE = Path(__file__).with_name("progress") / "index.html"
@@ -79,6 +84,17 @@ def commits():
 
 
 def display_name(symbol):
+    if symbol.startswith(("??__E", "??__F")):
+        action = "Initialize" if symbol[4] == "E" else "Destroy"
+        return action + " " + symbol[5:].split("@", 1)[0]
+    if symbol.startswith("??$"):
+        cast = re.match(r"\?\?\$CastClassInterface@V(\w+)@@V(\w+)@@", symbol)
+        if cast:
+            return f"CastClassInterface<{cast[1]}, {cast[2]}>"
+        method = re.match(r"\?\?\$(\w+)@.*?@(\w+)@@S", symbol)
+        if method:
+            return f"{method[2]}::{method[1]}"
+        return symbol
     parts = symbol.lstrip("?").split("@")
     if len(parts) < 2:
         return symbol.lstrip("_")
@@ -92,8 +108,10 @@ def display_name(symbol):
     elif symbol.startswith(("??_G", "??_E")):
         owner = name[2:]
         name = "deleting destructor"
-    elif symbol.startswith("??"):
-        name = {"4": "operator=", "8": "operator==", "9": "operator!="}.get(name[:1], name)
+    elif symbol.startswith(("??4", "??8", "??9")):
+        owner, name = name[1:], {"4": "operator=", "8": "operator==", "9": "operator!="}[name[0]]
+    elif owner.startswith("?$"):
+        owner = owner[2:]
     return owner + "::" + name if owner else name
 
 
@@ -118,16 +136,82 @@ def byte_counts(functions):
     return counts
 
 
-def snapshot(entries, errors, checked, history, eh=None):
+def source_counts(passed):
+    """Keep archived CRT code and data out of recompiled function counts."""
+    counts = defaultdict(lambda: {"functions": 0, "bytes": 0})
+    for row in passed.values():
+        src = Path(row["source"])
+        key = src.parent.name if src.parts[0] == "third_party" else "Game and engine"
+        counts[key]["functions"] += 1
+        counts[key]["bytes"] += row["size"]
+    return dict(sorted(counts.items()))
+
+
+def executable_coverage(sections, intervals):
+    """Measure verified file-backed bytes, including data stored in executable sections."""
+    ranges = [(lo, hi) for lo, hi, _, flags in sections if flags & 0x20000000]
+    total = sum(hi - lo for lo, hi in ranges)
+    covered = 0
+    for lo, hi in ranges:
+        cursor = lo
+        for start, end in sorted(intervals):
+            if start >= hi:
+                break
+            covered += max(0, min(hi, end) - max(cursor, start))
+            cursor = max(cursor, end)
+    return dict(verified=covered, total=total)
+
+
+def extra_checks(passed, objects):
+    engine = {va: r for va, r in passed.items() if r["source"].startswith("src/")}
+    extra = {}
+    reserved = [{"va": va, "size": row["size"]} for va, row in passed.items()]
+    # A shared header can change between builds of two units. Never retain a
+    # previous successful graph when the current snapshot has conflicting types.
+    for key in ("eh", "rtti", "crt", "sdk"):
+        try:
+            if key == "eh":
+                report = verify_eh.verify_all(engine, objects)
+                summary = report["summary"]
+                extra[key] = dict(mapped=summary["structurally_mapped"],
+                                  exact=summary["statuses"].get("exact", 0),
+                                  code_bytes=report["code_bytes"], data_bytes=report["data_bytes"])
+            elif key == "rtti":
+                report = verify_rtti.verify_all(engine, objects, reserved=reserved)
+                summary = report["summary"]
+                extra[key] = dict(mapped=summary["mapped"], exact=summary["statuses"].get("exact", 0),
+                                  conflicts=summary["conflicts"], data_bytes=report["data_bytes"])
+            elif key == "crt":
+                report = verify_crt.verify_all(reserved)
+                extra[key] = dict(code_bytes=report["code_bytes"], data_bytes=report["data_bytes"],
+                                  sections=report["summary"]["code_sections"])
+            else:
+                report = verify_sdk.verify_all(reserved)
+                extra[key] = dict(data_bytes=report["data_bytes"], thunk_bytes=report["thunk_bytes"])
+            reserved.extend(report["sections"])
+        except (ValueError, KeyError, OSError) as exc:
+            extra[key + "_error"] = str(exc)[:160]
+            traceback.print_exc()
+    reader, _ = verify_eh.image()
+    extra["executable"] = executable_coverage(
+        reader.sections, [(r["va"], r["va"] + r["size"]) for r in reserved])
+    return extra
+
+
+def snapshot(entries, errors, checked, history, extra=None):
     rows = catalog()
     proposals = {}
     verified = entries.keys() - errors.keys() if checked else set()
+    sources = source_counts({va: entries[va] for va in verified})
     teams = team_progress(verified, proposals)
     for va, item in (proposals | entries).items():
         if va in (0x437558, 0x437561):
             continue
         row = rows.setdefault(va, dict(va=f"0x{va:08x}", name="", leaf=False))
-        row["unit"] = Path(item["source"]).stem
+        source = Path(item["source"])
+        row["unit"] = source.stem
+        if source.parts[0] == "third_party":
+            row["unit"] = source.parent.name + "/" + source.stem
         row["size"] = number(item["size"])
         if va in entries:
             row["name"] = display_name(item["symbol"])
@@ -154,30 +238,33 @@ def snapshot(entries, errors, checked, history, eh=None):
         with HISTORY.open("a") as stream:
             print(json.dumps(point), file=stream)
     return dict(updated=int(time.time()), verified_at=checked, head=log[0]["hash"],
-                total=len(rows), bytes=sum(coverage.values()), byte_counts=coverage, eh=eh,
+                total=len(rows), bytes=sum(coverage.values()), byte_counts=coverage, sources=sources,
                 matched=len(verified), matched_bytes=matched_bytes,
                 leaves=sum(row["leaf"] for row in functions),
                 leaf_matches=sum(rows[va]["leaf"] for va in verified),
                 pending=sum(row["status"] == "pending" for row in functions),
                 failed=sum(row["status"] == "failed" for row in functions),
                 teams=teams, commits=log, functions=functions,
-                history=history[-100:])
+                history=history[-100:], **(extra or {}))
 
 
 def revision(entries):
     paths = [ROOT / row["source"] for row in entries.values()]
     paths.extend((ROOT / "include").rglob("*.h"))
     paths.extend(ledgers())
-    paths.append(ROOT / "orig/bulanci.exe")
+    paths.extend((ROOT / "orig/bulanci.exe", verify_crt.MANIFEST, verify_crt.LIBRARY, QUEUE))
+    paths.extend(directory / name for name in verify_sdk.HASHES
+                 for directory in (verify_sdk.SDK, verify_sdk.PLATFORM))
+    paths.extend(p for p in library_build.VENDOR.rglob("*") if p.is_file())
     if MANIFEST.exists():
         paths.append(MANIFEST)
-    return {p: p.stat().st_mtime_ns for p in set(paths)}
+    return {p: p.stat().st_mtime_ns if p.exists() else None for p in set(paths)}
 
 
 def refresh(server):
     history = [json.loads(line) for line in HISTORY.read_text().splitlines()] if HISTORY.exists() else []
     last = None
-    checked, errors, eh = 0, {}, None
+    checked, errors, extra = 0, {}, {}
     cache = UnitCache()
     while True:
         try:
@@ -188,13 +275,10 @@ def refresh(server):
                 objects = {}
                 errors = verify(entries, jobs=3, cache=cache, objects=objects)
                 passed = {va: row for va, row in entries.items() if va not in errors}
-                report = verify_eh.verify_all(passed, objects)
-                summary = report["summary"]
-                eh = dict(mapped=summary["structurally_mapped"], exact=summary["statuses"].get("exact", 0),
-                          code_bytes=report["code_bytes"], data_bytes=report["data_bytes"])
+                extra = extra_checks(passed, objects)
                 checked = int(time.time())
                 last = current
-            data = snapshot(entries, errors, checked, history, eh)
+            data = snapshot(entries, errors, checked, history, extra)
             content = json.dumps(data, separators=(",", ":"))
             if not server.progress or server.busy:
                 atomic_write(LAST, content)
