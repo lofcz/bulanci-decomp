@@ -5,7 +5,7 @@ const pickupWeapon = new NativeFunction(at("pickup"), "void", ["pointer", "uint8
 const kindOf = actor => actor.add(0xf8).readPointer().add(0x64).readU8();
 const ammoOf = (actor, kind) => actor.add(0x11c + kind).readU8();
 const pointOf = actor => [actor.add(0x20).readS32(), actor.add(0x24).readS32()];
-const tests = [4, 5, 2];
+const tests = config.blast ? (config.remote ? [2, 3] : [2]) : [4, 5, 2];
 let actor, next = 0, active, actions = [], drawn = [];
 const entities = new Map();
 let sequence = 0;
@@ -14,6 +14,7 @@ Interceptor.attach(at("primary"), {onEnter() {
     if (this.context.ecx.add(0x70).readU8() !== 0 || next === tests.length) return;
     actor = this.context.ecx;
     const kind = tests[next];
+    if (kind === 3 && !armed) return;
     if (kindOf(actor) !== kind) {
         pickupWeapon(actor, kind, 255);
         if (kindOf(actor) !== kind) throw Error("weapon pickup failed");
@@ -112,15 +113,80 @@ Interceptor.attach(at("addEntity"), {onEnter(args) {
 }});
 Interceptor.attach(at("destroyMine"), {onEnter() { entities.delete(this.context.ecx.toString()); }});
 
+let mine, explosion, death, armed, events = [];
+if (config.blast) {
+    const bounds = p => [0, 4, 8, 12].map(i => p.add(i).readS32());
+    const record = (op, ...args) => events.push({op, args});
+    Interceptor.attach(at("mine"), {onEnter(args) {
+        if (actor && actor.equals(args[0])) mine = this.context.ecx;
+    }});
+    Interceptor.attach(at("arm"), {onEnter() {
+        if (mine && this.context.ecx.equals(mine.add(0xf0))) {
+            armed = true;
+            record("arm", pointOf(actor));
+        }
+    }});
+    Interceptor.attach(at("detonate"), {
+        onEnter() { this.local = mine && this.context.ecx.equals(mine); },
+        onLeave(result) {
+            if (this.local && (result.toUInt32() & 255)) record("detonate", pointOf(actor));
+        }
+    });
+    Interceptor.attach(at("blast"), {onEnter(args) {
+        if (!mine || !args[0].equals(mine.add(0x20))) return;
+        explosion = this.context.ecx;
+        record("blast", bounds(args[0]), args[1].toUInt32() & 255);
+    }});
+    Interceptor.attach(at("blastTime"), {onEnter(args) {
+        if (explosion && this.context.ecx.equals(explosion.add(0x8c)))
+            record("time", args[1].toUInt32() & 65535);
+    }});
+    Interceptor.attach(at("areaDamage"), {onEnter() {
+        if (explosion && this.context.ecx.equals(explosion))
+            record("damage", bounds(explosion.add(0x20)));
+    }});
+    Interceptor.attach(at("hit"), {onEnter(args) {
+        if (explosion) record("hit", ...[0, 1, 2].map(i => args[i].toUInt32() & 255));
+    }});
+    Interceptor.attach(at("death"), {onEnter(args) {
+        if (!actor || !actor.equals(args[0])) return;
+        death = this.context.ecx;
+        record("death", pointOf(actor), args[2].toUInt32());
+    }});
+    for (const op of ["detach", "unregister", "freeView"]) {
+        Interceptor.attach(at(op), {
+            onEnter(args) {
+                const object = op === "unregister" ? args[0] : this.context.ecx;
+                if (mine && object.equals(mine)) this.kind = "mine";
+                if (explosion && object.equals(explosion)) this.kind = "blast";
+                if (death && object.equals(death)) this.kind = "death";
+                if (this.kind) record(op, this.kind);
+            },
+            onLeave() {
+                if (!this.kind || op !== "freeView") return;
+                record("released", this.kind);
+                if (this.kind === "mine") mine = null;
+                if (this.kind === "blast") explosion = null;
+                if (this.kind === "death") death = null;
+            }
+        });
+    }
+}
+
 // Keep only changed pixels that survive later views and the gun cursor. The
 // display harness verifies this composed image against the actual X desktop.
-for (const name of ["bullet", "bitmap"]) {
+for (const name of config.blast ? ["bitmap", "player"] : ["bullet", "bitmap"]) {
     Interceptor.attach(at(name), {
         onEnter() {
             if (!buffer) return;
             const view = this.context.ecx;
-            const entity = entities.get(view.toString());
-            if (!entity || (name === "bitmap") !== (entity.kind === 2)) return;
+            let entity = entities.get(view.toString());
+            if (config.blast) {
+                if (explosion && view.equals(explosion)) entity = {kind: "blast"};
+                if (death && view.equals(death)) entity = {kind: "death"};
+                if (explosion && view.equals(actor)) entity = {kind: "actor"};
+                if (!entity) return;
+            } else if (!entity || (name === "bitmap") !== (entity.kind === 2)) return;
             const rect = view.add(0x30);
             const x = Math.max(0, rect.readS32()), y = Math.max(0, rect.add(4).readS32());
             const right = Math.min(800, rect.add(8).readS32());
@@ -139,7 +205,7 @@ for (const name of ["bullet", "bitmap"]) {
             for (let row = y; row < bottom; ++row) {
                 for (let col = x; col < right; ++col) {
                     const i = (row - y) * 800 + col;
-                    if (before[i] !== after[i]) changed.push([row * 800 + col, after[i]]);
+                    if (before[i] !== after[i]) changed.push([row * 800 + col, after[i], before[i]]);
                 }
             }
             if (changed.length) drawn.push({id: entity.id, kind: entity.kind, x, y, changed});
@@ -147,14 +213,29 @@ for (const name of ["bullet", "bitmap"]) {
     });
 }
 Interceptor.attach(at("unlock"), {onEnter() {
-    if (!capture) return;
+    // A render without either list skips Blt. Keep its events until the next
+    // displayed frame, including detach callbacks between animation ticks.
+    if (!capture || !(capture.state.pending.length || capture.state.dirty.length)) return;
     const final = new Uint16Array(capture.pixels);
-    const visible = [];
+    const visible = [], under = new Map(), sample = [];
     for (const {id, kind, x, y, changed} of drawn) {
         const count = changed.filter(([i, pixel]) => final[i] === pixel).length;
         if (count) visible.push({id, kind, x, y, count});
+        if (kind === "death" || kind === "actor")
+            for (const [i, pixel, before] of changed) under.set(i, [pixel, before]);
+        if (kind === "blast" && events.some(event => event.op === "damage")) {
+            for (const [i, pixel, before] of changed) {
+                if (final[i] !== pixel) continue;
+                const layer = under.get(i);
+                sample.push([i, before, layer && layer[0] === before ? layer[1] : null]);
+            }
+        }
     }
     capture.state.weapons = {actions, visible};
+    if (config.blast) {
+        capture.state.blast = {events, sample};
+        events = [];
+    }
     actions = [];
     drawn = [];
 }});
