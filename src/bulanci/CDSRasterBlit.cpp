@@ -298,7 +298,7 @@ namespace CDSRasterBlit {
     __asm { and eax, 0xff }                                   \
     __asm { mov opacity, eax }
 
-#define SETUP_PLANES(S, D)                                          \
+#define SETUP_PLANES(S, D)                                    \
     TOP(dst, edi, destPlane, destinationStride)               \
     LEFT_##D                                                  \
     __asm { add edi, eax }                                    \
@@ -519,7 +519,7 @@ namespace CDSRasterBlit {
 
 #define RASTER_START(S, D)                                    \
     SPAN(S, D)                                                \
-    SETUP_PLANES(S, D)                                              \
+    SETUP_PLANES(S, D)                                        \
     ROW_START
 #define RASTER_END ADVANCE_PLANES ROW_END
 
@@ -593,12 +593,12 @@ namespace CDSRasterBlit {
     STORE_##D                                                 \
     __asm { skipPixel: }
 
-#define OPACITY_KERNEL(S, D)                                  \
-    template<> void Blit<S, D>::Blend(ARGS_Blend) {           \
+#define OPACITY_KERNEL(method, S, D)                          \
+    template<> void Blit<S, D>::method(ARGS_##method) {       \
         RowState span;                                        \
         SET_OPACITY                                           \
         RASTER_START(S, D)                                    \
-        BLEND_PIXEL(Blend, S, D)                              \
+        BLEND_PIXEL(method, S, D)                             \
         NEXT_PIXEL(S, D)                                      \
         RASTER_END                                            \
     }
@@ -612,7 +612,7 @@ namespace CDSRasterBlit {
         OPACITY_##method                                      \
         SPAN(S, D)                                            \
         START_MASK                                            \
-        SETUP_PLANES(S, D)                                          \
+        SETUP_PLANES(S, D)                                    \
         __asm { pop edx }                                     \
         ROW_START                                             \
         BLEND_PIXEL(method, S, D)                             \
@@ -623,230 +623,55 @@ namespace CDSRasterBlit {
         ROW_END                                               \
     }
 
-    COPY_KERNEL(Copy, Indexed1, Indexed8, COPY_INDEX)
-
-    COPY_KERNEL(Copy, Indexed1, RGB565, COPY_COLOR)
-
-    COPY_KERNEL(Copy, Indexed1, BGR24, COPY_COLOR)
-
-    COPY_KERNEL(Copy, Indexed1, BGRA32, COPY_COLOR)
-
-    COPY_KERNEL(Copy, Indexed2, Indexed8, COPY_INDEX)
-
-    COPY_KERNEL(Copy, Indexed2, RGB565, COPY_COLOR)
-
-    COPY_KERNEL(Copy, Indexed2, BGR24, COPY_COLOR)
-
-    COPY_KERNEL(Copy, Indexed2, BGRA32, COPY_COLOR)
-
-    COPY_KERNEL(Copy, Indexed4, Indexed8, COPY_INDEX)
-
-    COPY_KERNEL(Copy, Indexed4, RGB565, COPY_COLOR)
-
-    COPY_KERNEL(Copy, Indexed4, BGR24, COPY_WIDE)
-
-    COPY_KERNEL(Copy, Indexed4, BGRA32, COPY_COLOR)
-
-    COPY_KERNEL(Copy, Indexed8, Indexed8, COPY_IDENTICAL)
-
-    COPY_KERNEL(Copy, Indexed8, RGB565, COPY_COLOR)
-
-    COPY_KERNEL(Copy, Indexed8, BGR24, COPY_COLOR)
-
-    COPY_KERNEL(Copy, Indexed8, BGRA32, COPY_COLOR)
-
-    COPY_KERNEL(Copy, RGB565, Indexed8, COPY_QUANTIZED)
-
-    COPY_KERNEL(Copy, RGB565, RGB565, COPY_IDENTICAL)
-
-    COPY_KERNEL(Copy, RGB565, BGR24, COPY_COLOR)
-
-    COPY_KERNEL(Copy, RGB565, BGRA32, COPY_COLOR)
-
-    COPY_KERNEL(Copy, BGR24, Indexed8, COPY_QUANTIZED)
-
-    COPY_KERNEL(Copy, BGR24, RGB565, COPY_COLOR)
-
-    COPY_KERNEL(Copy, BGR24, BGR24, COPY_IDENTICAL)
-
-    COPY_KERNEL(Copy, BGR24, BGRA32, COPY_COLOR)
-
-    COPY_KERNEL(Copy, BGRA32, Indexed8, COPY_QUANTIZED)
-
-    COPY_KERNEL(Copy, BGRA32, RGB565, COPY_COLOR)
-
-    COPY_KERNEL(Copy, BGRA32, BGR24, COPY_COLOR)
-
-    COPY_KERNEL(Copy, BGRA32, BGRA32, COPY_IDENTICAL)
-
-    COPY_KERNEL(CopyKeyed, Indexed1, RGB565, KEY_COLOR)
-
-    COPY_KERNEL(CopyKeyed, Indexed1, BGR24, KEY_PALETTE)
-
-    COPY_KERNEL(CopyKeyed, Indexed1, BGRA32, KEY_PALETTE)
-
-    COPY_KERNEL(CopyKeyed, Indexed2, RGB565, KEY_COLOR)
-
-    COPY_KERNEL(CopyKeyed, Indexed2, BGR24, KEY_PALETTE)
-
-    COPY_KERNEL(CopyKeyed, Indexed2, BGRA32, KEY_PALETTE)
-
-    COPY_KERNEL(CopyKeyed, Indexed4, RGB565, KEY_COLOR)
-
-    COPY_KERNEL(CopyKeyed, Indexed4, BGR24, KEY_PALETTE)
-
-    COPY_KERNEL(CopyKeyed, Indexed4, BGRA32, KEY_PALETTE)
-
-    COPY_KERNEL(CopyKeyed, Indexed8, RGB565, KEY_COLOR)
-
-    COPY_KERNEL(CopyKeyed, Indexed8, BGR24, KEY_PALETTE)
-
-    COPY_KERNEL(CopyKeyed, Indexed8, BGRA32, KEY_COLOR)
-
-    COPY_KERNEL(CopyKeyed, RGB565, RGB565, KEY_RGB565)
-
-    COPY_KERNEL(CopyKeyed, RGB565, BGR24, KEY_COLOR)
-
-    COPY_KERNEL(CopyKeyed, RGB565, BGRA32, KEY_COLOR)
-
-    COPY_KERNEL(CopyKeyed, BGR24, RGB565, KEY_COLOR)
-
-    COPY_KERNEL(CopyKeyed, BGR24, BGR24, KEY_COLOR)
-
-    COPY_KERNEL(CopyKeyed, BGR24, BGRA32, KEY_COLOR)
-
-    COPY_KERNEL(CopyKeyed, BGRA32, RGB565, KEY_COLOR)
-
-    COPY_KERNEL(CopyKeyed, BGRA32, BGR24, KEY_COLOR)
-
-    COPY_KERNEL(CopyKeyed, BGRA32, BGRA32, KEY_COLOR)
-
-    OPACITY_KERNEL(Indexed1, RGB565)
-
-    OPACITY_KERNEL(Indexed1, BGR24)
-
-    OPACITY_KERNEL(Indexed1, BGRA32)
-
-    OPACITY_KERNEL(Indexed2, RGB565)
-
-    OPACITY_KERNEL(Indexed2, BGR24)
-
-    OPACITY_KERNEL(Indexed2, BGRA32)
-
-    OPACITY_KERNEL(Indexed4, RGB565)
-
-    OPACITY_KERNEL(Indexed4, BGR24)
-
-    OPACITY_KERNEL(Indexed4, BGRA32)
-
-    OPACITY_KERNEL(Indexed8, RGB565)
-
-    OPACITY_KERNEL(Indexed8, BGR24)
-
-    OPACITY_KERNEL(Indexed8, BGRA32)
-
-    OPACITY_KERNEL(RGB565, RGB565)
-
-    OPACITY_KERNEL(RGB565, BGR24)
-
-    OPACITY_KERNEL(RGB565, BGRA32)
-
-    OPACITY_KERNEL(BGR24, RGB565)
-
-    OPACITY_KERNEL(BGR24, BGR24)
-
-    OPACITY_KERNEL(BGR24, BGRA32)
-
-    OPACITY_KERNEL(BGRA32, RGB565)
-
-    OPACITY_KERNEL(BGRA32, BGR24)
-
-    OPACITY_KERNEL(BGRA32, BGRA32)
-
-    MASK_KERNEL(BlendMask, Indexed1, RGB565)
-
-    MASK_KERNEL(BlendMask, Indexed1, BGR24)
-
-    MASK_KERNEL(BlendMask, Indexed1, BGRA32)
-
-    MASK_KERNEL(BlendMask, Indexed2, RGB565)
-
-    MASK_KERNEL(BlendMask, Indexed2, BGR24)
-
-    MASK_KERNEL(BlendMask, Indexed2, BGRA32)
-
-    MASK_KERNEL(BlendMask, Indexed4, RGB565)
-
-    MASK_KERNEL(BlendMask, Indexed4, BGR24)
-
-    MASK_KERNEL(BlendMask, Indexed4, BGRA32)
-
-    MASK_KERNEL(BlendMask, Indexed8, RGB565)
-
-    MASK_KERNEL(BlendMask, Indexed8, BGR24)
-
-    MASK_KERNEL(BlendMask, Indexed8, BGRA32)
-
-    MASK_KERNEL(BlendMask, RGB565, RGB565)
-
-    MASK_KERNEL(BlendMask, RGB565, BGR24)
-
-    MASK_KERNEL(BlendMask, RGB565, BGRA32)
-
-    MASK_KERNEL(BlendMask, BGR24, RGB565)
-
-    MASK_KERNEL(BlendMask, BGR24, BGR24)
-
-    MASK_KERNEL(BlendMask, BGR24, BGRA32)
-
-    MASK_KERNEL(BlendMask, BGRA32, RGB565)
-
-    MASK_KERNEL(BlendMask, BGRA32, BGR24)
-
-    MASK_KERNEL(BlendMask, BGRA32, BGRA32)
-
-    MASK_KERNEL(BlendMaskOpacity, Indexed1, RGB565)
-
-    MASK_KERNEL(BlendMaskOpacity, Indexed1, BGR24)
-
-    MASK_KERNEL(BlendMaskOpacity, Indexed1, BGRA32)
-
-    MASK_KERNEL(BlendMaskOpacity, Indexed2, RGB565)
-
-    MASK_KERNEL(BlendMaskOpacity, Indexed2, BGR24)
-
-    MASK_KERNEL(BlendMaskOpacity, Indexed2, BGRA32)
-
-    MASK_KERNEL(BlendMaskOpacity, Indexed4, RGB565)
-
-    MASK_KERNEL(BlendMaskOpacity, Indexed4, BGR24)
-
-    MASK_KERNEL(BlendMaskOpacity, Indexed4, BGRA32)
-
-    MASK_KERNEL(BlendMaskOpacity, Indexed8, RGB565)
-
-    MASK_KERNEL(BlendMaskOpacity, Indexed8, BGR24)
-
-    MASK_KERNEL(BlendMaskOpacity, Indexed8, BGRA32)
-
-    MASK_KERNEL(BlendMaskOpacity, RGB565, RGB565)
-
-    MASK_KERNEL(BlendMaskOpacity, RGB565, BGR24)
-
-    MASK_KERNEL(BlendMaskOpacity, RGB565, BGRA32)
-
-    MASK_KERNEL(BlendMaskOpacity, BGR24, RGB565)
-
-    MASK_KERNEL(BlendMaskOpacity, BGR24, BGR24)
-
-    MASK_KERNEL(BlendMaskOpacity, BGR24, BGRA32)
-
-    MASK_KERNEL(BlendMaskOpacity, BGRA32, RGB565)
-
-    MASK_KERNEL(BlendMaskOpacity, BGRA32, BGR24)
-
-    MASK_KERNEL(BlendMaskOpacity, BGRA32, BGRA32)
-
+#define COPY_ROW_KERNELS(source, to8, to16, to24, to32)       \
+    COPY_KERNEL(Copy, source, Indexed8, to8)                  \
+    COPY_KERNEL(Copy, source, RGB565, to16)                   \
+    COPY_KERNEL(Copy, source, BGR24, to24)                    \
+    COPY_KERNEL(Copy, source, BGRA32, to32)
+
+    COPY_ROW_KERNELS(Indexed1, COPY_INDEX,     COPY_COLOR,     COPY_COLOR,     COPY_COLOR)
+    COPY_ROW_KERNELS(Indexed2, COPY_INDEX,     COPY_COLOR,     COPY_COLOR,     COPY_COLOR)
+    COPY_ROW_KERNELS(Indexed4, COPY_INDEX,     COPY_COLOR,     COPY_WIDE,      COPY_COLOR)
+    COPY_ROW_KERNELS(Indexed8, COPY_IDENTICAL, COPY_COLOR,     COPY_COLOR,     COPY_COLOR)
+    COPY_ROW_KERNELS(RGB565,   COPY_QUANTIZED, COPY_IDENTICAL, COPY_COLOR,     COPY_COLOR)
+    COPY_ROW_KERNELS(BGR24,    COPY_QUANTIZED, COPY_COLOR,     COPY_IDENTICAL, COPY_COLOR)
+    COPY_ROW_KERNELS(BGRA32,   COPY_QUANTIZED, COPY_COLOR,     COPY_COLOR,     COPY_IDENTICAL)
+
+#define KEYED_ROW_KERNELS(source, to16, to24, to32)           \
+    COPY_KERNEL(CopyKeyed, source, RGB565, to16)              \
+    COPY_KERNEL(CopyKeyed, source, BGR24, to24)               \
+    COPY_KERNEL(CopyKeyed, source, BGRA32, to32)
+
+    KEYED_ROW_KERNELS(Indexed1, KEY_COLOR,  KEY_PALETTE, KEY_PALETTE)
+    KEYED_ROW_KERNELS(Indexed2, KEY_COLOR,  KEY_PALETTE, KEY_PALETTE)
+    KEYED_ROW_KERNELS(Indexed4, KEY_COLOR,  KEY_PALETTE, KEY_PALETTE)
+    KEYED_ROW_KERNELS(Indexed8, KEY_COLOR,  KEY_PALETTE, KEY_COLOR)
+    KEYED_ROW_KERNELS(RGB565,   KEY_RGB565, KEY_COLOR,   KEY_COLOR)
+    KEYED_ROW_KERNELS(BGR24,    KEY_COLOR,  KEY_COLOR,   KEY_COLOR)
+    KEYED_ROW_KERNELS(BGRA32,   KEY_COLOR,  KEY_COLOR,   KEY_COLOR)
+
+#define BLEND_ROW_KERNELS(kernel, method, source)             \
+    kernel(method, source, RGB565)                            \
+    kernel(method, source, BGR24)                             \
+    kernel(method, source, BGRA32)
+
+#define BLEND_KERNELS(kernel, method)                         \
+    BLEND_ROW_KERNELS(kernel, method, Indexed1)               \
+    BLEND_ROW_KERNELS(kernel, method, Indexed2)               \
+    BLEND_ROW_KERNELS(kernel, method, Indexed4)               \
+    BLEND_ROW_KERNELS(kernel, method, Indexed8)               \
+    BLEND_ROW_KERNELS(kernel, method, RGB565)                 \
+    BLEND_ROW_KERNELS(kernel, method, BGR24)                  \
+    BLEND_ROW_KERNELS(kernel, method, BGRA32)
+
+    BLEND_KERNELS(OPACITY_KERNEL, Blend)
+    BLEND_KERNELS(MASK_KERNEL, BlendMask)
+    BLEND_KERNELS(MASK_KERNEL, BlendMaskOpacity)
+
+#undef BLEND_KERNELS
+#undef BLEND_ROW_KERNELS
+#undef KEYED_ROW_KERNELS
+#undef COPY_ROW_KERNELS
 #undef MASK_KERNEL
 #undef OPACITY_BlendMaskOpacity
 #undef OPACITY_BlendMask
@@ -955,22 +780,22 @@ namespace CDSRasterBlit {
 #undef WIDTH
 #endif
 
-#define DIRECT_TARGETS(source, method) \
+#define DIRECT_TARGETS(source, method)                        \
     Blit<source, RGB565>::method, Blit<source, BGR24>::method, Blit<source, BGRA32>::method
 
-#define COPY_TARGETS(source) \
+#define COPY_TARGETS(source)                                  \
     0, 0, 0, Blit<source, Indexed8>::Copy, DIRECT_TARGETS(source, Copy), 0
 
-#define COLOR_TARGETS(source, method) \
+#define COLOR_TARGETS(source, method)                         \
     0, 0, 0, 0, DIRECT_TARGETS(source, method), 0
 
-#define COLOR_TABLE(method) \
-    COLOR_TARGETS(Indexed1, method), \
-    COLOR_TARGETS(Indexed2, method), \
-    COLOR_TARGETS(Indexed4, method), \
-    COLOR_TARGETS(Indexed8, method), \
-    COLOR_TARGETS(RGB565, method),   \
-    COLOR_TARGETS(BGR24, method),    \
+#define COLOR_TABLE(method)                                   \
+    COLOR_TARGETS(Indexed1, method),                          \
+    COLOR_TARGETS(Indexed2, method),                          \
+    COLOR_TARGETS(Indexed4, method),                          \
+    COLOR_TARGETS(Indexed8, method),                          \
+    COLOR_TARGETS(RGB565, method),                            \
+    COLOR_TARGETS(BGR24, method),                             \
     COLOR_TARGETS(BGRA32, method)
 
     Opaque* opaque[TableSize] = {
