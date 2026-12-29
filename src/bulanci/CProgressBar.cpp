@@ -23,7 +23,9 @@ void CProgressBar::CProgressBar_Render(void* param_1) { STUB_BODY(); }
 
 // !FUNC 0x0040bd50 BEGIN
 /* 40BD50-40BDC1 00071 */
-uint* CProgressBar::CProgressBar_Allocate() { STUB_BODY(); return 0; }
+CProgressBar* CProgressBar::CProgressBar_Allocate() {
+    return new CProgressBar;
+}
 // !FUNC 0x0040bd50 END
 
 // !FUNC 0x0040df70 BEGIN

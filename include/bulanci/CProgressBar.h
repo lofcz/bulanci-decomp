@@ -13,6 +13,12 @@ class CProgressBar : public CDSView {
     static const void* const progressUserData[];
 
 public:
+    CProgressBar() {
+        objectVtable = &progressObject;
+        streamableVtable = progressStream;
+        eventVtable = &progressEvent;
+        userDataVtable = progressUserData;
+    }
 	// !DECL 0x0040ab90 BEGIN
 	/* 40AB90 */ void StoreAndInvalidate(uint value, uint maximum);
 	// !DECL 0x0040ab90 END
@@ -23,7 +29,7 @@ public:
 	/* 40B1F0 */ void CProgressBar_Render(void* param_1);
 	// !DECL 0x0040b1f0 END
 	// !DECL 0x0040bd50 BEGIN
-	/* 40BD50 */ uint* CProgressBar_Allocate();
+	/* 40BD50 */ static CProgressBar* CProgressBar_Allocate();
 	// !DECL 0x0040bd50 END
 	// !DECL 0x0040df70 BEGIN
 	/* 40DF70 */ CProgressBar(RECT area);
