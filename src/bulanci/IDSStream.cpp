@@ -57,6 +57,13 @@ void IDSStream::WriteString(CDsString text) {
 }
 // !FUNC 0x00409110 END
 
+// !FUNC 0x0042a9c0 BEGIN
+/* 42A9C0-42AA21 00061 */
+void IDSStream::WriteLine(CDsString line, const wchar_t* separator) {
+    line.WriteLine(this, separator);
+}
+// !FUNC 0x0042a9c0 END
+
 // !FUNC 0x0042fdf0 BEGIN
 /* 42FDF0-42FF19 00129 */
 void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback progress, void* context) {

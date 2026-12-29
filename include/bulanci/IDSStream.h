@@ -39,6 +39,9 @@ public:
     // !DECL 0x00409110 BEGIN
     /* 409110 */ void WriteString(CDsString text);
     // !DECL 0x00409110 END
+    // !DECL 0x0042a9c0 BEGIN
+    /* 42A9C0 */ void WriteLine(CDsString line, const wchar_t* separator);
+    // !DECL 0x0042a9c0 END
 
     struct CopyProgress {
         IDSStream* destination;
