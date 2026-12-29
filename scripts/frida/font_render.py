@@ -19,6 +19,9 @@ import threading
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from verify_engine_data_pixels import PIXEL_CALLBACKS
+
 METHODS = {
     "CDSFont": {
         "00437330": "?GetCharWidth@CDSFont@@",
@@ -28,20 +31,7 @@ METHODS = {
     "CDsString": {"00437440": "?Convert@?$CDsNarrowConverter@$0EAA@@@"},
     "CDSImage": {
         "00435c20": "?ColorDistanceL1@CDSColor@@",
-        "00435d00": "??$ReadPacked@$00@PixelOps@@",
-        "00435e40": "??$WritePacked@$00@PixelOps@@",
-        "00435d30": "??$ReadPacked@$01@PixelOps@@",
-        "00435e90": "??$WritePacked@$01@PixelOps@@",
-        "00435d70": "??$ReadPacked@$03@PixelOps@@",
-        "00435ee0": "??$WritePacked@$03@PixelOps@@",
-        "00435db0": "??$ReadBytes@$00@PixelOps@@",
-        "00435f30": "??$WriteBytes@$00@PixelOps@@",
-        "00435dd0": "??$ReadBytes@$01@PixelOps@@",
-        "00435f50": "??$WriteBytes@$01@PixelOps@@",
-        "00435df0": "??$ReadBytes@$02@PixelOps@@",
-        "00435f80": "??$WriteBytes@$02@PixelOps@@",
-        "00435e20": "??$ReadBytes@$03@PixelOps@@",
-        "00435fb0": "??$WriteBytes@$03@PixelOps@@",
+        **PIXEL_CALLBACKS,
         "004360d0": "?GetPaletteBuffer@IDSImage@@",
         "004360f0": "?GetColorPlane@IDSImage@@",
         "00436110": "?GetPaletteEntry@IDSImage@@",
@@ -224,7 +214,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--frames", type=Path)
     args = parser.parse_args()
-    sys.path.insert(0, str(ROOT / "scripts"))
     import match_leaf as leaf
 
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))

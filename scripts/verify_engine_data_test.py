@@ -34,7 +34,7 @@ class EngineDataTest(unittest.TestCase):
         self.assertEqual(spans[0x4b0670], 53 * 8)
         self.assertEqual(spans[0x47f668], 2)
         self.assertEqual(len(spans), len(result["sections"]))
-        self.assertEqual(result["summary"]["relocations"], 130 + 179 + 256 + 16)
+        self.assertEqual(result["summary"]["relocations"], 130 + 179 + 256 + 16 + 14)
         self.assertEqual(result["summary"]["excluded"], 0)
         replay = verify_all(self.entries, self.objects, result["sections"], records=self.rows)
         self.assertEqual(replay["data_bytes"], 0)
@@ -93,6 +93,34 @@ class EngineDataTest(unittest.TestCase):
         for size in (28, 36):
             with self.assertRaisesRegex(ValueError, "invalid engine data alignment"):
                 verify_all(self.entries, self.objects, records=[dict(row, size=size)])
+
+    def test_pixel_callbacks_only_account_for_table_bytes(self):
+        row = next(r for r in self.rows if r.get("callbacks") == "PixelOps")
+        src = row["source"]
+        result = verify_all(self.entries, self.objects, records=[row])
+        self.assertEqual(result["data_bytes"], 64)
+        self.assertEqual(result["summary"]["relocations"], 14)
+        self.assertEqual([s["va"] for s in result["sections"]], [0x4b0070])
+        # Exchange two read callbacks while retaining all original symbols.
+        data = bytearray(self.objects[src])
+        unit = parse(data)
+        table = unit.symbol(row["symbol"])
+        sec = unit.sections[table.section]
+        base, = struct.unpack_from("<I", data, 20 + 40 * (table.section - 1) + 24)
+        first, second = [base + 10 * i + 4 for i, rel in enumerate(sec.relocations)
+                         if rel.offset - table.value in (0, 8)]
+        data[first:first + 4], data[second:second + 4] = data[second:second + 4], data[first:first + 4]
+        with self.assertRaisesRegex(ValueError, "engine data mismatch at 0x4b0070"):
+            verify_all(self.entries, self.objects | {src: bytes(data)}, records=[row])
+
+    def test_pixel_callbacks_require_the_declared_specialization(self):
+        row = next(r for r in self.rows if r.get("callbacks") == "PixelOps")
+        src = row["source"]
+        original = self.objects[src]
+        changed = original.replace(b"PixelOps::ReadPacked<1>\0", b"PixelOps::ReadPacked<2>\0")
+        self.assertNotEqual(original, changed)
+        with self.assertRaisesRegex(ValueError, "wrong pixel specialization"):
+            verify_all(self.entries, self.objects | {src: changed}, records=[row])
 
     def test_pointer_order_matters_even_if_all_strings_still_match(self):
         data = bytearray(self.objects[self.texts])

@@ -12,6 +12,7 @@ import check_matches
 from eh.coff import parse
 from eh.funcinfo import PEReader
 from verify_crt import address, leaf, require
+from verify_engine_data_pixels import pixel_bindings
 
 
 MANIFEST = leaf.ROOT / "config/bulanci/engine_data.jsonl"
@@ -139,6 +140,11 @@ def verify_all(passed, objects, reserved=(), *, records=None):
         data = bytearray(sec.data[sym.value:end])
         literals = []
         aliases = dict(row.get("folded", {}))
+        callbacks = {}
+        if "callbacks" in row:
+            require(row["callbacks"] == "PixelOps" and src == "src/bulanci/CDSImage.cpp"
+                    and name == "?pixelOps_004b0070@@3PAUPixelOps@@A", "unknown callback table")
+            callbacks = pixel_bindings(unit)
         cursor = None
         count = previous = 0
         for rel in sorted(sec.relocations, key=lambda x: x.offset):
@@ -156,6 +162,10 @@ def verify_all(passed, objects, reserved=(), *, records=None):
                 literals.append((value, src, target.name, unit.sections[target.section].data, False))
             elif target.section == sec.index:
                 value = va - sym.value + target.value
+            elif target.name in callbacks:
+                value = callbacks.pop(target.name)
+                require(not targets[target.name] or targets[target.name] == {value},
+                        "conflicting callback address " + target.name)
             else:
                 canonical = aliases.pop(target.name, target.name)
                 if not targets[canonical]:
@@ -176,6 +186,7 @@ def verify_all(passed, objects, reserved=(), *, records=None):
             count += 1
         else:
             require(not aliases, "unused folded engine callback")
+            require(not callbacks, "unused engine callback binding")
             if claim(va, src, name, data, bool(sec.flags & 0x80000000)):
                 relocations += count
                 for literal in literals:
