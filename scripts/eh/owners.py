@@ -27,6 +27,28 @@ def _scalar_default(coff, sym):
     return None
 
 
+def _adjustor_target(name, refs):
+    """The one REL32 must name the unadjusted method of the same class."""
+    if len(refs) != 1:
+        return None
+    rel = refs[0]
+    target = rel.symbol
+    stem, _, abi = name.partition("@@")
+    method, _, signature = target.name.partition("@@")
+    if (
+        rel.type == 20
+        and not rel.addend
+        and target.storage == (105 if name.startswith("??_E") else 2)
+        and target.type == 32
+        and not target.value
+        and method == stem
+        and signature.startswith("U")
+        and abi.endswith(signature[1:])
+    ):
+        return target.name
+    return None
+
+
 def verify_owners(rows, objects, approved=None, *, table_address=None):
     """Replay checker-passed rows against the same full objects, keyed by source.
 
@@ -48,6 +70,7 @@ def verify_owners(rows, objects, approved=None, *, table_address=None):
     storage = {}
     references = defaultdict(set)
     defaults = defaultdict(set)
+    adjustors = {}
     virtuals = Virtuals()
     deleting = Deleting()
     for source, group in units.items():
@@ -75,6 +98,8 @@ def verify_owners(rows, objects, approved=None, *, table_address=None):
             storage[name] = owner.storage
             if owner.storage == 2:  # IMAGE_SYM_CLASS_EXTERNAL
                 owners[name] = va
+                if name.partition("@@")[2].startswith("W"):
+                    adjustors[name] = _adjustor_target(name, refs)
             for rel in refs:
                 symbol = rel.symbol
                 if symbol.storage in (2, 105) and symbol.name != name:  # external or weak
@@ -123,4 +148,23 @@ def verify_owners(rows, objects, approved=None, *, table_address=None):
     for name, target in (weak | adjusted).items():
         if name not in owners and name not in fallbacks:
             folded[name] = target
+    # A directly checked thunk can replay with its old binding even after the
+    # linker-selected weak default or a folded implementation has changed.
+    for name, target in adjustors.items():
+        vector = name.startswith("??_E")
+        copies = (deleting if vector else virtuals).copies[name]
+        if not target or len(copies) != 1 or None in copies:
+            functions.pop(name, None)
+            continue
+        primary = "??_G" + target[4:] if vector else target
+        if vector and defaults[target] != {primary}:
+            functions.pop(name, None)
+            continue
+        bound = number(rows[owners[name]]["bindings"][target])
+        peer = folded.get(target, primary)
+        # A filtered unit check can omit a callee. If its address has a
+        # checked owner, sharing that address requires a proven fold.
+        if (bound in rows or peer in owners) and functions.get(peer) != bound:
+            functions.pop(name, None)
+    folded = {name: peer for name, peer in folded.items() if peer in functions}
     return functions, metadata, fallbacks, folded
