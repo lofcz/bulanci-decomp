@@ -85,9 +85,30 @@ def _coff(obj):
             require(rel.type == 6 and not rel.offset % 4 and rel.offset not in refs
                     and not rel.addend and target.storage == 2 and counts[target.name] == 1,
                     f"invalid DIR32 in {name}")
+            if target.name == "??_7type_info@@6B@":
+                require(not target.section and not target.value and not target.type,
+                        "expected external type_info vftable")
             refs[rel.offset] = target.name
         definitions[name] = sec.index, sec.data, refs
     return definitions
+
+
+def locate_catch(obj, name):
+    """Resolve a VC8 class-pointer descriptor without using a handler address."""
+    require(re.fullmatch(r"\?\?_R0PAV[A-Za-z_][A-Za-z0-9_]*@@@8", name),
+            "unsupported catch type")
+    definitions = _coff(obj)
+    require(name in definitions, "missing catch descriptor")
+    _, raw, refs = definitions[name]
+    require(refs == {0: "??_7type_info@@6B@"} and
+            raw == bytes(8) + b"." + name[5:-2].encode("ascii") + b"\0",
+            "invalid catch descriptor")
+    base, data = regions()[b".data"]
+    token = struct.pack("<I", type_info_vtable()) + raw[4:]
+    start = data.find(token)
+    require(start >= 0 and not (base + start) % 4 and data.find(token, start + 1) < 0,
+            "missing or ambiguous catch descriptor")
+    return base + start
 
 
 def verify_throw(obj, symbol, va, bindings):

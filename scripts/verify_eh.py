@@ -11,7 +11,7 @@ import match_leaf as leaf
 from eh.coff import parse
 from eh.funcinfo import PEReader, iter_func_infos
 from eh.runtime import archive_helpers, verified_bindings
-from eh.throw_map import locate_throw
+from eh.throw_map import locate_catch, locate_throw
 
 
 def need(ok, reason):
@@ -247,6 +247,13 @@ def _verify(obj, row, trusted, ans):
     ans.update(funcinfo=fi["va"], actions=fi["unwindMap"], tries=fi["tryMap"])
     pos = fi["va"] - x.value
     bases = {owner.section: va, h.section: start, x.section: pos}
+    catches = {r.symbol.name for r in data.relocations if r.symbol.name.startswith("??_R0PAV")}
+    if catches:
+        trusted = trusted.copy()
+        for symbol in catches:
+            address = locate_catch(obj, symbol)
+            need(trusted.setdefault(symbol, address) == address, "conflicting catch descriptor")
+            need(bind.get(symbol, address) == address, "parent catch conflict")
     prove_tables(fi, x.value, data, name, bases, trusted)
     packed, drefs = exact(data, pos, bases, trusted)
     need(reader.read(pos, data.size) == packed, "xdata mismatch")
