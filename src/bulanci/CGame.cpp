@@ -21,16 +21,16 @@
 #include "CWeapon.h"
 #include "IDSStream.h"
 #include <limits.h>
+#include <new>
 #include <stddef.h>
 #include <string.h>
 
 namespace {
     enum { TrainingSeconds = 150, TimeBonusSeconds = 15, BonusDurationMs = 20000, BonusKeyDelayMs = 400 };
-    enum JoinError { SessionStarted, SessionFull, NoSharedLevel };
+    enum JoinError : DWORD { SessionStarted, TooManyLocalPlayers, NoSharedLevel };
     enum {
         ComputerNameCapacity = 35, LevelGuidLength = 36, SharedLevelCapacity = 512,
-        LobbyPacketSize = 16384, PacketSize = 4096,
-        TextCapacity = (PacketSize - 2) / sizeof(wchar_t)
+        LobbyPacketSize = 16384, PacketSize = 4096
     };
     enum NetCommand : uchar {
         NetJoin = 0,
@@ -40,7 +40,7 @@ namespace {
         NetGameType = 4,
         NetLevel = 5,
         NetChat = 6,
-        NetCountdown = 7,
+        NetCountdownStep = 7,
         NetReady = 8,
         NetProgress = 9,
         NetPauseState = 10,
@@ -51,7 +51,7 @@ namespace {
         NetHit = 15,
         NetRespawn = 16,
         NetReload = 17,
-        NetTime = 18,
+        NetRoundTime = 18,
         NetSpecialPickupSpawn = 19,
         NetSpecialPickup = 20,
         NetScript = 21,
@@ -63,17 +63,20 @@ namespace {
     };
 
 #pragma pack(push, 1)
-    struct JoinMessage {
+    struct JoinHeader {
         NetCommand type;
-        uchar version, playerCount;
+        uchar version, localPlayerCount;
         int levelCount;
         char computerName[ComputerNameCapacity];
-        char levelGuids[LobbyPacketSize - 3 - sizeof(int) - ComputerNameCapacity];
+    };
+    struct JoinMessage {
+        JoinHeader header;
+        char levelGuids[LobbyPacketSize - sizeof(JoinHeader)];
     };
     struct RosterHeader {
         NetCommand type;
         DPID recipient;
-        uchar limit, count;
+        uchar playerCount, joinedPlayers;
         uchar versions[GameSlot::PlayerCount];
         union {
             DPID playerIds[GameSlot::PlayerCount];
@@ -84,6 +87,8 @@ namespace {
         };
         uint seed;
         int levelCount;
+
+        bool Rejected() const { return rejection.host == 0; }
     };
     struct RosterMessage {
         RosterHeader header;
@@ -132,7 +137,7 @@ namespace {
         CBulanciConfigStore::GameType gameType;
         uint value;
     };
-    struct RoundMessage {
+    struct ProgressMessage {
         NetCommand type;
         GamePeer::State state;
         uint value;
@@ -141,19 +146,22 @@ namespace {
         NetCommand type;
         CBulanciConfigStore::WeaponMode mode;
     };
-    struct RenameMessage {
+    struct PlayerTextMessage {
         NetCommand type;
         uchar player;
-        wchar_t name[TextCapacity];
+        wchar_t text[(PacketSize - sizeof(NetCommand) - sizeof(uchar)) / sizeof(wchar_t)];
+
+        DWORD SetText(const CDsString& value) {
+            int length = value.Length();
+            const wchar_t* data = value.c_str();
+            DWORD bytes = (length + 1) * sizeof(wchar_t);
+            memcpy(text, data, bytes);
+            return offsetof(PlayerTextMessage, text) + bytes;
+        }
     };
-    struct CountdownMessage {
+    struct RoundTimeMessage {
         NetCommand type;
         ushort seconds;
-    };
-    struct ChatMessage {
-        NetCommand type;
-        uchar player;
-        wchar_t text[TextCapacity];
     };
     struct LevelMessage {
         NetCommand type;
@@ -194,7 +202,7 @@ namespace {
     };
     struct HitMessage {
         NetCommand type;
-        uchar slot, owner, direction;
+        uchar victim, attacker, flags;
         NetworkPosition position;
     };
     struct ScriptMessage {
@@ -209,22 +217,21 @@ namespace {
         JoinMessage join;
         RosterMessage roster;
         ColorMessage color;
-        RenameMessage rename;
+        PlayerTextMessage playerText;
         GameTypeMessage gameType;
         WeaponModeMessage weaponMode;
         LevelMessage level;
-        ChatMessage chat;
         CountdownStepMessage countdown;
         ReadyMessage ready;
         PauseMessage pause;
-        RoundMessage progress;
+        ProgressMessage progress;
         WeaponMessage weapon;
         PlayerStateMessage playerState;
         RespawnMessage respawn;
         PlayerMessage player;
         HitMessage hit;
         EndRoundMessage endRound;
-        CountdownMessage time;
+        RoundTimeMessage roundTime;
         SpecialPickupSpawnMessage specialPickup;
         PickupSpawnMessage spawn;
         PickupMessage pickup;
@@ -234,15 +241,24 @@ namespace {
 #pragma pack(pop)
 
     STATIC_ASSERT(sizeof(NetCommand) == 1);
+    STATIC_ASSERT(sizeof(JoinError) == sizeof(DPID));
     STATIC_ASSERT(sizeof(NetworkMessage) == LobbyPacketSize);
+    STATIC_ASSERT(sizeof(PlayerMessage) == 2);
+    STATIC_ASSERT(sizeof(WeaponMessage) == 3);
+    STATIC_ASSERT(sizeof(PickupMessage) == 4);
     STATIC_ASSERT(sizeof(ReadyMessage) == 3);
     STATIC_ASSERT(sizeof(PauseMessage) == 3);
+    STATIC_ASSERT(sizeof(BonusMessage) == 3);
+    STATIC_ASSERT(sizeof(CountdownStepMessage) == 2);
     STATIC_ASSERT(sizeof(EndRoundMessage) == 2);
-    STATIC_ASSERT(sizeof(RoundMessage) == 6);
+    STATIC_ASSERT(sizeof(ColorMessage) == 3);
+    STATIC_ASSERT(sizeof(ProgressMessage) == 6);
     STATIC_ASSERT(sizeof(GameTypeMessage) == 6);
+    STATIC_ASSERT(sizeof(WeaponModeMessage) == 2);
     STATIC_ASSERT(sizeof(LevelMessage) == 38);
-    STATIC_ASSERT(sizeof(RenameMessage) == 4096);
+    STATIC_ASSERT(sizeof(PlayerTextMessage) == 4096);
     STATIC_ASSERT(sizeof(JoinMessage) == 0x4000);
+    STATIC_ASSERT(sizeof(JoinHeader) == 42);
     STATIC_ASSERT(sizeof(RosterHeader) == 35);
     STATIC_ASSERT(sizeof(RosterMessage) == LobbyPacketSize);
     STATIC_ASSERT(sizeof(NetworkPosition) == 4);
@@ -250,8 +266,7 @@ namespace {
     STATIC_ASSERT(sizeof(SpecialPickupSpawnMessage) == 5);
     STATIC_ASSERT(sizeof(RespawnMessage) == 7);
     STATIC_ASSERT(sizeof(HitMessage) == 8);
-    STATIC_ASSERT(sizeof(CountdownMessage) == 3);
-    STATIC_ASSERT(sizeof(ChatMessage) == 4096);
+    STATIC_ASSERT(sizeof(RoundTimeMessage) == 3);
     STATIC_ASSERT(sizeof(PlayerStateMessage) == 7);
     STATIC_ASSERT(sizeof(ScriptMessage) == 4096);
 }
@@ -382,7 +397,7 @@ void CGame::LoadLocalPlayerBindings() {
 bool CGame::AppendKeyToInputBuffer(uchar key, bool pressed) {
     if (!roundActive)
         return false;
-    if (modalChild && pressed && key >= VK_F5 && key <= VK_F8 && bonusKeyCount + 1 < sizeof(bonusKeys)) {
+    if (modalChild && pressed && key >= VK_F5 && key <= VK_F8 && bonusKeyCount + 1 < _countof(bonusKeys)) {
         bonusKeys[bonusKeyCount] = '1' + (key - VK_F5);
         ++bonusKeyCount;
         if (IsSlotSuspended(BonusKeyTimer))
@@ -476,19 +491,19 @@ void CGame::OpenNetworkSession() {
             sessionState = Joining;
             network->JoinSession(instance);
             config.playerId = network->LocalPlayerId();
-            uchar packet[LobbyPacketSize];
-            JoinMessage& message = *reinterpret_cast<JoinMessage*>(packet);
-            message.type = NetJoin;
-            message.playerCount = config.localPlayerCount;
-            message.version = config.version;
-            message.levelCount = config.levels.size;
-            char* destination = message.levelGuids;
+            uchar packet[sizeof(JoinMessage)];
+            JoinMessage* message = new (packet) JoinMessage;
+            message->header.type = NetJoin;
+            message->header.localPlayerCount = config.localPlayerCount;
+            message->header.version = config.version;
+            message->header.levelCount = config.levels.size;
+            char* destination = message->levelGuids;
             for (int i = config.levels.size; i--; ) {
                 CBulanciConfigStore::Level* entry = config.LevelAt(i);
                 memcpy(destination, CDsShortNarrowConversion(entry->guid.c_str()).text, LevelGuidLength);
                 destination += LevelGuidLength;
             }
-            network->Send(DPID_ALLPLAYERS, &message, offsetof(JoinMessage, levelGuids) + message.levelCount * LevelGuidLength,
+            network->Send(DPID_ALLPLAYERS, message, sizeof(JoinHeader) + message->header.levelCount * LevelGuidLength,
                           DPSEND_GUARANTEED);
             ShowConnectingDialog();
         }
@@ -609,15 +624,11 @@ void CGame::SetWeaponMode(CBulanciConfigStore::WeaponMode mode, IDSEventHandler*
 void CGame::NotifyPlayerName(uchar player, IDSEventHandler* except, bool send) {
     BroadcastEvent(GameEvent::PlayerName, player, 0, except);
     if (network && send) {
-        RenameMessage message;
+        PlayerTextMessage message;
         message.type = NetRename;
         message.player = player;
-        const CDsString& name = players[player].name;
-        int length = name.Length();
-        const wchar_t* text = name.c_str();
-        uint bytes = (length + 1) * sizeof(wchar_t);
-        memcpy(message.name, text, bytes);
-        network->Send(DPID_ALLPLAYERS, &message, offsetof(RenameMessage, name) + bytes, DPSEND_GUARANTEED);
+        DWORD bytes = message.SetText(players[player].name);
+        network->Send(DPID_ALLPLAYERS, &message, bytes, DPSEND_GUARANTEED);
     }
 }
 
@@ -808,13 +819,13 @@ void CGame::SendReload(uchar slot) {
     }
 }
 
-void CGame::SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSImage::Point* position) {
+void CGame::SendPlayerHit(uchar victim, uchar attacker, uchar flags, const CDSImage::Point* position) {
     if (network) {
         HitMessage message;
         message.type = NetHit;
-        message.owner = owner;
-        message.direction = direction;
-        message.slot = slot;
+        message.attacker = attacker;
+        message.flags = flags;
+        message.victim = victim;
         message.position.Set(position->x, position->y);
         network->Broadcast(message);
     }
@@ -864,7 +875,7 @@ void CGame::OnPlayerDestroyed(DPID playerId) {
 void CGame::NotifyCountdown(bool send) {
     BroadcastEvent(GameEvent::Countdown, countdownStep, 0, 0);
     if (network && send) {
-        CountdownStepMessage message = {NetCountdown, countdownStep};
+        CountdownStepMessage message = {NetCountdownStep, countdownStep};
         network->Broadcast(message);
     }
 }
@@ -938,14 +949,11 @@ void CGame::EndBonus(uchar bonus, uchar player, bool remote) {
 void CGame::SendChat(uchar player, const CDsString& text, IDSEventHandler* exclude) {
     BroadcastEvent(GameEvent::Chat, player, GameEvent::ChatData(text), exclude);
     if (network) {
-        ChatMessage message;
+        PlayerTextMessage message;
         message.type = NetChat;
         message.player = player;
-        int length = text.Length();
-        const wchar_t* data = text.c_str();
-        uint bytes = (length + 1) * sizeof(wchar_t);
-        memcpy(message.text, data, bytes);
-        network->Send(DPID_ALLPLAYERS, &message, offsetof(ChatMessage, text) + bytes, DPSEND_GUARANTEED);
+        DWORD bytes = message.SetText(text);
+        network->Send(DPID_ALLPLAYERS, &message, bytes, DPSEND_GUARANTEED);
     }
 }
 
@@ -1056,13 +1064,13 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
 
     switch (incoming.type) {
     case NetJoin: {
-        if (config.firstLocalPlayer)
+        if (!IsHost())
             break;
-        const JoinMessage& request = incoming.join;
-        const uchar& requested = request.playerCount;
-        uchar packet[LobbyPacketSize];
-        RosterMessage& roster = *reinterpret_cast<RosterMessage*>(packet);
-        RosterHeader& reply = roster.header;
+        const JoinHeader& request = incoming.join.header;
+        const uchar& requested = request.localPlayerCount;
+        uchar packet[sizeof(RosterMessage)];
+        RosterMessage* roster = new (packet) RosterMessage;
+        RosterHeader& reply = roster->header;
         memset(&reply, 0, sizeof(reply));
         reply.type = NetRoster;
         reply.recipient = sender;
@@ -1070,7 +1078,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
             CDsString sharedGuids[SharedLevelCapacity];
             int count = 0;
             int remaining = request.levelCount;
-            const char* source = request.levelGuids;
+            const char* source = incoming.join.levelGuids;
             while (remaining--) {
                 char guidText[LevelGuidLength + 1];
                 guidText[LevelGuidLength] = 0;
@@ -1099,7 +1107,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
                     reply.versions[i] = players[i].peer->version;
                     reply.playerIds[i] = players[i].peer->playerId;
                 }
-                char* destination = roster.levelGuids;
+                char* destination = roster->levelGuids;
                 for (int i = count; i--; ) {
                     memcpy(destination, CDsShortNarrowConversion(sharedGuids[i].c_str()).text, LevelGuidLength);
                     destination += LevelGuidLength;
@@ -1109,12 +1117,12 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
                 reply.rejection.reason = NoSharedLevel;
             }
         } else if (sessionState == WaitingForPlayers) {
-            reply.rejection.reason = SessionFull;
+            reply.rejection.reason = TooManyLocalPlayers;
         }
-        reply.count = joinedPlayers;
-        reply.limit = playerCount;
+        reply.joinedPlayers = joinedPlayers;
+        reply.playerCount = playerCount;
         reply.seed = seed;
-        network->Send(DPID_ALLPLAYERS, packet, sizeof(reply) + reply.levelCount * LevelGuidLength, DPSEND_GUARANTEED);
+        network->Send(DPID_ALLPLAYERS, roster, sizeof(reply) + reply.levelCount * LevelGuidLength, DPSEND_GUARANTEED);
         if (joinedPlayers == playerCount && sessionState == WaitingForPlayers)
             IDSEventHandler::PostEventIfPresent(modalChild, CDSEventRecord::Command, CDSEventRecord::Accept, 0, 0);
         break;
@@ -1124,12 +1132,12 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         if (sessionState == Joining) {
             if (reply.recipient != config.playerId)
                 break;
-            if (!reply.rejection.host) {
+            if (reply.Rejected()) {
                 switch (reply.rejection.reason) {
                 case SessionStarted:
                     CDSSimpleException::Throw(CDSException::JoinRejected, GameText::GameAlreadyRunning);
                     break;
-                case SessionFull:
+                case TooManyLocalPlayers:
                     CDSSimpleException::Throw(CDSException::JoinRejected, GameText::TooManyLocalPlayers);
                     break;
                 case NoSharedLevel:
@@ -1138,12 +1146,12 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
                 }
             }
             sessionState = WaitingForPlayers;
-        } else if (!reply.rejection.host) {
+        } else if (reply.Rejected()) {
             break;
         }
         seed = reply.seed;
-        playerCount = reply.limit;
-        joinedPlayers = reply.count;
+        playerCount = reply.playerCount;
+        joinedPlayers = reply.joinedPlayers;
         peerCount = 0;
         DPID lastPlayerId = 0;
         GamePeer* peer;
@@ -1184,8 +1192,8 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         break;
     }
     case NetRename: {
-        const RenameMessage& rename = incoming.rename;
-        players[rename.player].name.Assign(rename.name);
+        const PlayerTextMessage& rename = incoming.playerText;
+        players[rename.player].name.Assign(rename.text);
         NotifyPlayerName(rename.player, 0, false);
         break;
     }
@@ -1208,12 +1216,12 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         break;
     }
     case NetChat: {
-        const ChatMessage& chat = incoming.chat;
+        const PlayerTextMessage& chat = incoming.playerText;
         CDsString text(chat.text);
         BroadcastEvent(GameEvent::Chat, chat.player, GameEvent::ChatData(text), 0);
         break;
     }
-    case NetCountdown:
+    case NetCountdownStep:
         countdownStep = incoming.countdown.step;
         NotifyCountdown(false);
         break;
@@ -1225,7 +1233,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         break;
     }
     case NetProgress: {
-        const RoundMessage& progress = incoming.progress;
+        const ProgressMessage& progress = incoming.progress;
         BroadcastEvent(GameEvent::Progress, progress.state, progress.value, 0);
         break;
     }
@@ -1248,7 +1256,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         if (sessionState == Playing) {
             const HitMessage& hit = incoming.hit;
             CDSImage::Point position = hit.position.ToPoint();
-            CurrentArena()->ResolvePlayerHit(hit.slot, hit.owner, hit.direction, &position, false);
+            CurrentArena()->ResolvePlayerHit(hit.victim, hit.attacker, hit.flags, &position, false);
         }
         break;
     case NetRespawn:
@@ -1267,9 +1275,9 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
             CDSView::GetModalView()->PostEvent(CDSEventRecord::Command,
                 incoming.endRound.completed ? GameEvent::RoundComplete : GameEvent::AbortRound, 0, 0);
         break;
-    case NetTime:
+    case NetRoundTime:
         if (sessionState == Playing) {
-            countdown = incoming.time.seconds;
+            countdown = incoming.roundTime.seconds;
             CurrentArena()->ShowCountdown(countdown);
         }
         break;
@@ -1362,7 +1370,7 @@ void CGame::OnTimer(uint index) {
                     break;
                 case DP_OK:
                     if (bufferingMessages && sender != DPID_SYSMSG) {
-                        uchar command = receiveBuffer.front();
+                        NetCommand command = static_cast<NetCommand>(receiveBuffer.front());
                         if (command >= NetEquipWeapon && command <= NetPickup) {
                             bufferedMessages.WriteBytes(&sender, sizeof(sender));
                             bufferedMessages.WriteBytes(&length, sizeof(length));
@@ -1496,8 +1504,8 @@ void CGame::StartGame() {
             players[i].eliminationOrder = GameSlot::PlayerCount;
         }
         nextEliminationOrder = 0;
-        if (!config.firstLocalPlayer && network) {
-            RoundMessage message;
+        if (IsHost() && network) {
+            ProgressMessage message;
             message.type = NetProgress;
             message.state = GamePeer::LoadingLevel;
             message.value = 0;
@@ -1527,7 +1535,7 @@ void CGame::StartGame() {
             observing = true;
             sessionState = CountingDown;
             countdownStep = CGameCounter::BeforeFirstStep;
-            if (!config.firstLocalPlayer) {
+            if (IsHost()) {
                 ResumeSlot(CountdownTimer, EventSlot::Now);
                 counting = true;
             }
@@ -1692,8 +1700,8 @@ void CGame::EndRound(bool notify, ushort command) {
 void CGame::SendCountdown(ushort seconds) {
     countdown = seconds;
     if (network) {
-        CountdownMessage message;
-        message.type = NetTime;
+        RoundTimeMessage message;
+        message.type = NetRoundTime;
         message.seconds = seconds;
         network->Broadcast(message);
     }

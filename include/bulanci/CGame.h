@@ -160,7 +160,7 @@ public:
     void SetLocalPauseState(bool paused);
     void SendPlayerState(uchar slot, uchar state, const RECT* bounds);
     void SendReload(uchar slot);
-    void SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSImage::Point* position);
+    void SendPlayerHit(uchar victim, uchar attacker, uchar flags, const CDSImage::Point* position);
     bool HasReachedDeathLimit(uchar slot) const;
     bool IsLocalPlayerSlot(uchar slot) const;
     void InitPeerFromConfig(int index);
