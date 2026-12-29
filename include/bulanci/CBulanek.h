@@ -4,6 +4,7 @@
 #include "CGameView.h"
 #include "CDSVideoPlayer.h"
 #include "ODSImage.h"
+#include "CWeapon.h"
 
 struct DangerZoneNode;
 
@@ -218,7 +219,7 @@ private:
     CDSImage::Point origin;
     CDSImage::Point collisionOffset;
     CDSImage::Point weaponOffset;
-    uchar ammo[6];
+    uchar ammo[CWeapon::KindCount];
     uchar reloadProgress;
     uchar color;
     uchar quipIndex;

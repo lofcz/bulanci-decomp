@@ -7,16 +7,20 @@
 #include "CDeath2.h"
 #include "CGaming.h"
 #include "CPanel.h"
-#include "CWeapon.h"
 #include "CDSClassRegistry.h"
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
 #include <stdlib.h>
 #include "_Globals.h"
 
-uint DAT_004aef88[4] = { 2, 5, 8, 11 };
-uint DAT_004aef98[4] = { 1, 4, 7, 10 };
-uint DAT_004aefa8[4] = { 3, 6, 9, 12 };
+enum {
+    ShotgunDeathSample = 22, DeathSample = 23,
+    VampireSpawnSample = 38, VampireHitSample = 39, VampireDelayedSample = 40
+};
+
+uint hitQuipSamples[GameSlot::PlayerCount] = { 2, 5, 8, 11 };
+uint spawnQuipSamples[GameSlot::PlayerCount] = { 1, 4, 7, 10 };
+uint delayedQuipSamples[GameSlot::PlayerCount] = { 3, 6, 9, 12 };
 
 static inline void TranslateRect(RECT* rect, int x, int y) {
     rect->left += x;
@@ -33,14 +37,14 @@ static inline void TranslateRect(RECT* rect, const CDSImage::Point& offset) {
 // !PROLOGUE END
 
 // !FUNC 0x0047bb10 BEGIN
-ClassRegEntry bulanekClass(CBulanek::ClassId, &DAT_004b3804, CBulanek::CreateObject);
+ClassRegEntry bulanekClass(CBulanek::ClassId, &gameViewClass, CBulanek::CreateObject);
 // !FUNC 0x0047bb10 END
 
 // !FUNC 0x0047e1f0 BEGIN
 // !FUNC 0x0047e1f0 END
 
 // !FUNC 0x0047bb40 BEGIN
-CDSInterfaceLink bulanekUpdated(&bulanekClass, &DAT_004b7c40,
+CDSInterfaceLink bulanekUpdated(&bulanekClass, &updatedInterface,
     CastClassInterface<CBulanek, IDSUpdated>);
 // !FUNC 0x0047bb40 END
 
@@ -55,12 +59,12 @@ void CBulanek::CBulanek_SyncWeaponWalkFromTrack() {
     if (!weapon)
         return;
     if (previousWeaponOrigin.x == weapon->origin.x && previousWeaponOrigin.y == weapon->origin.y &&
-            previousWeaponImage == weapon->currentImage.image) {
+            previousWeaponImage == weapon->currentImage) {
         Invalidate(NULL, false);
         return;
     }
     previousWeaponOrigin = weapon->origin;
-    previousWeaponImage = weapon->currentImage.image;
+    previousWeaponImage = weapon->currentImage;
     if (!updatingWeapon)
         StepMovementAndCollision();
 }
@@ -76,7 +80,7 @@ bool CBulanek::IsSpecialSlot() const {
 void CBulanek::FinishTeleport() {
     if (teleporting) {
         if (gaming)
-            gaming->PostEvent(0x200, 0xf5, reinterpret_cast<uint>(this), 0);
+            gaming->PostEvent(CDSEventRecord::Notify, GameEvent::RemoveTeleportPoints, reinterpret_cast<uint>(this), 0);
         teleporting = false;
     }
 }
@@ -103,24 +107,24 @@ bool CBulanek::HasReachedDeathLimit() const {
 // !FUNC 0x00416670 BEGIN
 uint CBulanek::GetSpawnQuipSlot() const {
     if (IsVampireSlot())
-        return 38;
-    return DAT_004aef98[quipIndex];
+        return VampireSpawnSample;
+    return spawnQuipSamples[quipIndex];
 }
 // !FUNC 0x00416670 END
 
 // !FUNC 0x00416690 BEGIN
 uint CBulanek::GetDelayedQuipSlot() const {
     if (IsVampireSlot())
-        return 40;
-    return DAT_004aefa8[quipIndex];
+        return VampireDelayedSample;
+    return delayedQuipSamples[quipIndex];
 }
 // !FUNC 0x00416690 END
 
 // !FUNC 0x004166b0 BEGIN
 uint CBulanek::GetHitQuipSlot() const {
     if (IsVampireSlot())
-        return 39;
-    return DAT_004aef88[quipIndex];
+        return VampireHitSample;
+    return hitQuipSamples[quipIndex];
 }
 // !FUNC 0x004166b0 END
 
@@ -140,7 +144,7 @@ void CBulanek::RefreshHudWeaponStrip() {
 
 // !FUNC 0x00416720 BEGIN
 bool CBulanek::IsLocalPlayer() const {
-    if (slot < 4)
+    if (slot < GameSlot::PlayerCount)
         return game->IsLocalPlayerSlot(GetSlot());
     return game->FirstLocalPlayer() == 0;
 }
@@ -148,11 +152,11 @@ bool CBulanek::IsLocalPlayer() const {
 
 // !FUNC 0x00417260 BEGIN
 void CBulanek::ArmTeleportTimer() {
-    if (slot > 3 && !IsVampireSlot() && !IsScriptOpponentSlot()) {
-        Scheduler_SetEventDelayMs(2, (rand() * 11 / 32768 + 5) * 1000);
-        Scheduler_SetEventLastFireMs(2, -1);
-        if (Scheduler_GetEventSlot(2)->flags & EventSlot::Suspended)
-            Scheduler_ResumeSlot(2, -1);
+    if (slot > GameSlot::LastPlayer && !IsVampireSlot() && !IsScriptOpponentSlot()) {
+        Scheduler_SetEventDelayMs(TeleportTimer, (rand() * 11 / (RAND_MAX + 1) + 5) * 1000);
+        Scheduler_SetEventLastFireMs(TeleportTimer, -1);
+        if (Scheduler_GetEventSlot(TeleportTimer)->flags & EventSlot::Suspended)
+            Scheduler_ResumeSlot(TeleportTimer, -1);
     }
 }
 // !FUNC 0x00417260 END
@@ -160,14 +164,14 @@ void CBulanek::ArmTeleportTimer() {
 // !FUNC 0x004172d0 BEGIN
 void CBulanek::ArmSpecialSlotTimers() {
     if (IsVampireSlot() || IsScriptOpponentSlot()) {
-        Scheduler_SetEventDelayMs(3, (rand() * 10 / 32768 + 1) * 1000);
-        Scheduler_SetEventLastFireMs(3, -1);
-        if (Scheduler_GetEventSlot(3)->flags & EventSlot::Suspended)
-            Scheduler_ResumeSlot(3, -1);
-        Scheduler_SetEventDelayMs(4, 2000);
-        Scheduler_SetEventLastFireMs(4, -1);
-        if (Scheduler_GetEventSlot(4)->flags & EventSlot::Suspended)
-            Scheduler_ResumeSlot(4, -1);
+        Scheduler_SetEventDelayMs(WanderTimer, (rand() * 10 / (RAND_MAX + 1) + 1) * 1000);
+        Scheduler_SetEventLastFireMs(WanderTimer, -1);
+        if (Scheduler_GetEventSlot(WanderTimer)->flags & EventSlot::Suspended)
+            Scheduler_ResumeSlot(WanderTimer, -1);
+        Scheduler_SetEventDelayMs(AimTimer, 2000);
+        Scheduler_SetEventLastFireMs(AimTimer, -1);
+        if (Scheduler_GetEventSlot(AimTimer)->flags & EventSlot::Suspended)
+            Scheduler_ResumeSlot(AimTimer, -1);
     }
 }
 // !FUNC 0x004172d0 END
@@ -176,7 +180,7 @@ void CBulanek::ArmSpecialSlotTimers() {
 void CBulanek::OnShow(uchar shown) {
     CDSView::OnShow(shown);
     if (shown) {
-        if (slot < 4) {
+        if (slot < GameSlot::PlayerCount) {
             color = game->GetPlayerColor(GetSlot());
         }
         CGame::BuildTeamPaletteLut(static_cast<uint*>(image->GetPaletteBuffer()), color);
@@ -201,7 +205,7 @@ void CBulanek::CopyCollisionRectLocal(RECT* rect) const {
 
 // !FUNC 0x00417460 BEGIN
 RECT* CBulanek::OffsetCollisionRectByFacing(const RECT* origin, RECT* rect, int direction) const {
-    if (direction >= 2)
+    if (direction >= GameDirection::Up)
         TranslateRect(rect, facingAxis, origin->top);
     else
         TranslateRect(rect, origin->left, facingAxis);
@@ -213,21 +217,21 @@ RECT* CBulanek::OffsetCollisionRectByFacing(const RECT* origin, RECT* rect, int 
 bool CBulanek::CanDispatchPlayerAction(int action, bool pressed) const {
     if (!IsVisible())
         return false;
-    if (action == 5 || action == 4)
-        return pressed && weapon && (weapon->player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended);
+    if (action == GameAction::NextWeapon || action == GameAction::Fire)
+        return pressed && weapon && weapon->player.IsSuspended();
     return pressed || (action >= 0 && action == player.CurrentTrack());
 }
 // !FUNC 0x004174a0 END
 
 // !FUNC 0x00417500 BEGIN
 void CBulanek::DecrementWeaponAmmo() {
-    if (unlimitedAmmo || slot >= 4)
+    if (unlimitedAmmo || slot >= GameSlot::PlayerCount)
         return;
     uchar kind = weapon->kind;
-    if (kind != 0 || GetCurrentWeaponAmmo()) {
-        if (--ammo[kind] == 0 && kind == 0) {
+    if (kind != CWeapon::Pistol || GetCurrentWeaponAmmo()) {
+        if (--ammo[kind] == 0 && kind == CWeapon::Pistol) {
             reloadProgress = 0;
-            Scheduler_ResumeSlot(0, -1);
+            Scheduler_ResumeSlot(ReloadTimer, -1);
         }
         RefreshHudWeaponStrip();
     }
@@ -236,20 +240,21 @@ void CBulanek::DecrementWeaponAmmo() {
 
 // !FUNC 0x00417570 BEGIN
 void CBulanek::CBulanek_ResetAmmoAndPlayReload() {
-    if (!(Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
-        Scheduler_SuspendSlot(0);
-    ammo[0] = game->GetMaxAmmoForKind(0);
+    if (!(Scheduler_GetEventSlot(ReloadTimer)->flags & EventSlot::Suspended))
+        Scheduler_SuspendSlot(ReloadTimer);
+    ammo[CWeapon::Pistol] = game->GetMaxAmmoForKind(CWeapon::Pistol);
     CDSAudioPlayer::PlayAndRelease(
-        CDSAudioBank::TriggerBankSample(1, NULL, 0x10, _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
-    if (weapon->kind == 0)
+        CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::ReloadSample,
+            _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
+    if (weapon->kind == CWeapon::Pistol)
         RefreshHudWeaponStrip();
 }
 // !FUNC 0x00417570 END
 
 // !FUNC 0x004175f0 BEGIN
 bool CBulanek::AdaptDisplayRect(CDSRect* rect) {
-    if (player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended) {
-        if (player.CurrentTrack() >= 2)
+    if (player.IsSuspended()) {
+        if (player.CurrentTrack() >= GameDirection::Up)
             facingAxis = rect->left;
         else
             facingAxis = rect->top;
@@ -277,41 +282,41 @@ void CBulanek::Render() {
     ViewRect body(0, 0, 0, 0), destination(0, 0, 0, 0), source(0, 0, 0, 0);
     const CDSImage::Point& size = weapon->currentImage->dimensions;
     destination.topLeft.Set(screenBounds.left + weaponOffset.x, screenBounds.top + weaponOffset.y);
-    IDSImage* canvas = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    IDSImage* canvas = dsApp->GetBackBuffer();
     switch (player.CurrentTrack()) {
-    case 0:
-    case 1:
-        if (player.CurrentTrack() == 0)
+    case GameDirection::Left:
+    case GameDirection::Right:
+        if (player.CurrentTrack() == GameDirection::Left)
             destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y + size.y / 2 - 7);
         else
             destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y + size.y / 2 + 5);
         source.topLeft.Set(0, 0);
         source.bottomRight.y = destination.bottomRight.y - destination.topLeft.y;
         source.bottomRight.x = destination.bottomRight.x - destination.topLeft.x;
-        canvas->BlitDispatch(reinterpret_cast<const RECT*>(&destination), weapon->currentImage, reinterpret_cast<const RECT*>(&source), options);
+        canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, source.AsRect(), options);
         break;
-    case 2:
+    case GameDirection::Up:
         destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y + size.y);
-        canvas->BlitDispatch(reinterpret_cast<const RECT*>(&destination), weapon->currentImage, 0, options);
+        canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, NULL, options);
         break;
     }
 
     body.topLeft.Set(screenBounds.left + collisionOffset.x, screenBounds.top + collisionOffset.y);
     body.bottomRight.Set(body.topLeft.x + image->dimensions.x, body.topLeft.y + image->dimensions.y);
-    canvas->BlitDispatch(reinterpret_cast<const RECT*>(&body), image, 0, options);
+    canvas->BlitDispatch(body.AsRect(), image, NULL, options);
 
     switch (player.CurrentTrack()) {
-    case 0:
-    case 1:
+    case GameDirection::Left:
+    case GameDirection::Right:
         destination.topLeft.y += source.bottomRight.y;
         destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y - source.bottomRight.y + size.y);
         source.topLeft.y = source.bottomRight.y;
         source.bottomRight.y = size.y;
-        canvas->BlitDispatch(reinterpret_cast<const RECT*>(&destination), weapon->currentImage, reinterpret_cast<const RECT*>(&source), options);
+        canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, source.AsRect(), options);
         break;
-    case 3:
+    case GameDirection::Down:
         destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y + size.y);
-        canvas->BlitDispatch(reinterpret_cast<const RECT*>(&destination), weapon->currentImage, 0, options);
+        canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, NULL, options);
         break;
     }
 }
@@ -332,7 +337,7 @@ void CBulanek::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions
 // !FUNC 0x00417910 BEGIN
 void CBulanek::SnapPositionToFacingAxis() {
     player.TM_PauseAndStampClock();
-    if (player.CurrentTrack() >= 2)
+    if (player.CurrentTrack() >= GameDirection::Up)
         SetPosition(facingAxis, bounds.top);
     else
         SetPosition(bounds.left, facingAxis);
@@ -341,19 +346,22 @@ void CBulanek::SnapPositionToFacingAxis() {
 
 // !FUNC 0x00417950 BEGIN
 void _Globals::TriggerSoundEffect(int sound, uchar kind, const RECT* bounds) {
-    if (sound != -1) {
+    if (sound != CWeapon::Silent) {
         CDSAudioBank* bank = NULL;
-        if (kind > 1)
+        if (kind > CWeapon::Shotgun)
             bank = effectsBank;
         CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(1, bank, sound, ComputeSpatialPan(bounds), NULL, true), false);
+            CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, bank, sound, ComputeSpatialPan(bounds), NULL, true), false);
     }
 }
 // !FUNC 0x00417950 END
 
 // !FUNC 0x004179c0 BEGIN
 void CBulanek::PlayPickupSound(uchar kind, const RECT* bounds) {
-    static const int sounds[] = {-1, 15, 0, -1, 2, 5};
+    static const int sounds[CWeapon::KindCount] = {
+        CWeapon::Silent, CWeapon::ShotgunPickup, CWeapon::MinePickup,
+        CWeapon::Silent, CWeapon::MachineGunPickup, CWeapon::RocketPickup
+    };
     _Globals::TriggerSoundEffect(sounds[kind], kind, bounds);
 }
 // !FUNC 0x004179c0 END
@@ -375,19 +383,19 @@ bool CBulanek::CheckSlotCollision(uchar targetSlot, int direction) {
     target->GetWorldCollisionRect(&gap);
     GetWorldCollisionRect(&actor);
     switch (direction) {
-    case 2: gap.top = gap.bottom; gap.bottom = actor.top; break;
-    case 3: gap.bottom = gap.top; gap.top = actor.bottom; break;
-    case 0: gap.left = gap.right; gap.right = actor.left; break;
-    case 1: gap.right = gap.left; gap.left = actor.right; break;
+    case GameDirection::Up: gap.top = gap.bottom; gap.bottom = actor.top; break;
+    case GameDirection::Down: gap.bottom = gap.top; gap.top = actor.bottom; break;
+    case GameDirection::Left: gap.left = gap.right; gap.right = actor.left; break;
+    case GameDirection::Right: gap.right = gap.left; gap.left = actor.right; break;
     }
     switch (direction) {
-    case 2:
-    case 3:
+    case GameDirection::Up:
+    case GameDirection::Down:
         gap.left = gap.left > actor.left ? gap.left : actor.left;
         gap.right = gap.right > actor.right ? actor.right : gap.right;
         break;
-    case 0:
-    case 1:
+    case GameDirection::Left:
+    case GameDirection::Right:
         gap.top = gap.top > actor.top ? gap.top : actor.top;
         gap.bottom = gap.bottom > actor.bottom ? actor.bottom : gap.bottom;
         break;
@@ -402,12 +410,12 @@ bool CBulanek::CheckSlotCollision(uchar targetSlot, int direction) {
         gap.Union(hit);
     }
     switch (direction) {
-    case 2:
-    case 3:
+    case GameDirection::Up:
+    case GameDirection::Down:
         if (initial.left != gap.left && initial.right != gap.right)
             return false;
-    case 0:
-    case 1:
+    case GameDirection::Left:
+    case GameDirection::Right:
         if (initial.top != gap.top && initial.bottom != gap.bottom)
             return false;
     }
@@ -485,7 +493,7 @@ void CBulanek::ClampMoveRectByCollision(const CDSRect&, CDSRect& proposed,
     int height = parent->Height();
     int width = parent->Width();
     switch (player.CurrentTrack()) {
-    case 2: {
+    case GameDirection::Up: {
         int top = hitbox.top;
         if (top < 0) {
             top = 0;
@@ -501,7 +509,7 @@ void CBulanek::ClampMoveRectByCollision(const CDSRect&, CDSRect& proposed,
         }
         break;
     }
-    case 0: {
+    case GameDirection::Left: {
         int left = hitbox.left;
         if (left < 0) {
             left = 0;
@@ -517,7 +525,7 @@ void CBulanek::ClampMoveRectByCollision(const CDSRect&, CDSRect& proposed,
         }
         break;
     }
-    case 3: {
+    case GameDirection::Down: {
         int bottom = hitbox.bottom;
         if (bottom > height) {
             bottom = height;
@@ -533,7 +541,7 @@ void CBulanek::ClampMoveRectByCollision(const CDSRect&, CDSRect& proposed,
         }
         break;
     }
-    case 1: {
+    case GameDirection::Right: {
         int right = hitbox.right;
         if (right > width) {
             right = width;
@@ -552,7 +560,7 @@ void CBulanek::ClampMoveRectByCollision(const CDSRect&, CDSRect& proposed,
     }
     proposed.Offset(hitbox.left - before.x, hitbox.top - before.y);
     if ((IsVampireSlot() || IsScriptOpponentSlot()) && blocked)
-        PostEvent(0x200, 0x102, 0, 0);
+        PostEvent(CDSEventRecord::Notify, GameEvent::BotBlocked, 0, 0);
 }
 // !FUNC 0x004195f0 END
 
@@ -560,7 +568,7 @@ void CBulanek::ClampMoveRectByCollision(const CDSRect&, CDSRect& proposed,
 bool CBulanek::SetFacingTrack(int direction, bool play) {
     if (teleporting)
         return false;
-    if (!(player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended)) {
+    if (!player.IsSuspended()) {
         SnapPositionToFacingAxis();
         player.BeginCurrentTrackPlayback();
     }
@@ -568,14 +576,14 @@ bool CBulanek::SetFacingTrack(int direction, bool play) {
         updatingWeapon = true;
         weapon->SetFacing(direction);
         updatingWeapon = false;
-        player.SetCurrentTrack(direction, 1);
-        Scheduler_FreeSlotIfLive(1);
+        player.SetCurrentTrack(direction, true);
+        Scheduler_FreeSlotIfLive(FireTimer);
     }
     if (!play) {
         if (IsLocalPlayer())
-            game->SendPlayerState(slot, direction | 8, &bounds);
+            game->SendPlayerState(slot, direction | PlayerState::Face, &bounds);
     } else {
-        player.TM_Play(1);
+        player.TM_Play(true);
     }
     return true;
 }
@@ -590,14 +598,14 @@ void* __cdecl CBulanek::CreateObject() {
 // !FUNC 0x0041aed0 BEGIN
 void CBulanek::QueuePlayback(void* scheduler) {
     CDynPtrArray* entries = static_cast<CDynPtrArray*>(scheduler);
-    if (!(player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
+    if (!player.IsSuspended())
         PauseEntry::Append(entries, PauseEntry::Video, &player);
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < TimerCount; ++i) {
         if (Scheduler_GetEventSlot(i) && !(Scheduler_GetEventSlot(i)->flags & EventSlot::Suspended))
             PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(i));
     }
     CWeapon* current = weapon;
-    if (!(current->player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
+    if (!current->player.IsSuspended())
         PauseEntry::Append(entries, PauseEntry::Video, &weapon->player);
 }
 // !FUNC 0x0041aed0 END
@@ -630,8 +638,8 @@ bool CBulanek::StepMovementAndCollision() {
     CopyCollisionRectLocal(&weaponRect);
     OffsetCollisionRectByFacing(&bounds, &previousCollision, previousFacing);
     previousFacing = player.CurrentTrack();
-    if (player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended) {
-        if (previousFacing >= 2)
+    if (player.IsSuspended()) {
+        if (previousFacing >= GameDirection::Up)
             facingAxis = composite.left;
         else
             facingAxis = composite.top;
@@ -657,7 +665,8 @@ bool CBulanek::TeleportTo(int x, int y, bool force) {
     bool started = gaming->CreateTeleportPair(this, x, y, force);
     if (started) {
         CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(1, NULL, 0x24, _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
+            CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::TeleportSample,
+                _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
         if (IsSpecialSlot())
             SetFacingTrack(player.CurrentTrack(), false);
         teleporting = true;
@@ -679,8 +688,8 @@ void CBulanek::EquipWeapon(uchar kind) {
     StepMovementAndCollision();
     if (IsLocalPlayer())
         game->SendPickup(slot, kind);
-    if (slot > 3) {
-        for (uchar i = 0; i < 6; ++i)
+    if (slot > GameSlot::LastPlayer) {
+        for (uchar i = 0; i < CWeapon::KindCount; ++i)
             ammo[i] = game->GetMaxAmmoForKind(i);
     }
     RefreshHudWeaponStrip();
@@ -693,8 +702,8 @@ void CBulanek::CycleWeaponPickup() {
     uchar next = current + 1;
     while (current != next) {
         if (next == gaming->weaponCount)
-            next = 0;
-        if (ammo[next] || !next)
+            next = CWeapon::Pistol;
+        if (ammo[next] || next == CWeapon::Pistol)
             break;
         ++next;
     }
@@ -707,7 +716,7 @@ void CBulanek::CycleWeaponPickup() {
 void CBulanek::SyncWeaponFromSpawner() {
     uchar kind = static_cast<uchar>(gaming->weaponCount);
     while (kind--) {
-        if (ammo[kind] || !kind)
+        if (ammo[kind] || kind == CWeapon::Pistol)
             break;
     }
     if (kind != weapon->kind)
@@ -733,8 +742,8 @@ void CBulanek::Respawn(bool remote, uchar direction, const int* position) {
         SetPosition(position[0], position[1]);
         SetFacingTrack(direction, false);
     } else {
-        if (slot > 3)
-            EquipWeapon(rand() * 101 / 32768 < 10);
+        if (slot > GameSlot::LastPlayer)
+            EquipWeapon(rand() * 101 / (RAND_MAX + 1) < 10 ? CWeapon::Shotgun : CWeapon::Pistol);
         gaming->PlaceAtSafeLocation(this);
         CDSImage::Point spawn(bounds.left, bounds.top);
         SetFacingTrack(direction, false);
@@ -742,11 +751,11 @@ void CBulanek::Respawn(bool remote, uchar direction, const int* position) {
         ArmTeleportTimer();
     }
     CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-        1, NULL, GetSpawnQuipSlot(), _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
+        CDSAudioPlayer::EffectsChannel, NULL, GetSpawnQuipSlot(), _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
     if (IsVampireSlot()) {
         opacity = 0;
-        if (Scheduler_GetEventSlot(5)->flags & EventSlot::Suspended)
-            Scheduler_ResumeSlot(5, -1);
+        if (Scheduler_GetEventSlot(FadeTimer)->flags & EventSlot::Suspended)
+            Scheduler_ResumeSlot(FadeTimer, -1);
         Invalidate(NULL, false);
     }
 }
@@ -756,46 +765,46 @@ void CBulanek::Respawn(bool remote, uchar direction, const int* position) {
 void CBulanek::OnDeath(uchar attacker, uchar flags) {
     hitsRemaining = maxHits;
     if (IsVampireSlot())
-        flags |= 0x80;
+        flags |= CDeath::Blast;
     opacity = 100;
-    if (IsVampireSlot() && Scheduler_GetEventSlot(5) &&
-            !(Scheduler_GetEventSlot(5)->flags & EventSlot::Suspended))
-        Scheduler_SuspendSlot(5);
+    if (IsVampireSlot() && Scheduler_GetEventSlot(FadeTimer) &&
+            !(Scheduler_GetEventSlot(FadeTimer)->flags & EventSlot::Suspended))
+        Scheduler_SuspendSlot(FadeTimer);
     Hide();
     CGaming* arena = gaming;
     active = false;
     lastAttacker = attacker;
-    int sample = 23;
-    if (arena->GetWeaponKindAtSlot(attacker) == 1)
-        sample = 22;
+    int sample = DeathSample;
+    if (arena->GetWeaponKindAtSlot(attacker) == CWeapon::Shotgun)
+        sample = ShotgunDeathSample;
     ++deathCount;
     ReleaseAudioPlayerRef(hitQuip);
-    if (flags & 0x80) {
-        arena->SendScriptEvent(lastAttacker, 0xdb, 0, 0);
-        lastAttacker = 0xff;
+    if (flags & CDeath::Blast) {
+        arena->SendScriptEvent(lastAttacker, GameEvent::HitQuip, 0, 0);
+        lastAttacker = GameSlot::None;
     } else {
-        deathSound = CDSAudioBank::TriggerBankSample(1, NULL, sample,
+        deathSound = CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, sample,
             _Globals::ComputeSpatialPan(&bounds), this, true);
         CDSAudioPlayer::PlayAndRelease(deathSound, false);
     }
     death = new CDeath(this, GetGaming(), flags);
     death->BindAnimation();
-    arena->CGaming_AddEntity(death, 1);
+    arena->CGaming_AddEntity(death, GameLayer::ByDepth);
     if (IsVampireSlot()) {
         risingGhost = new CDeath2(this, GetGaming());
         risingGhost->BindAnimation();
-        arena->CGaming_AddEntity(risingGhost, 1);
+        arena->CGaming_AddEntity(risingGhost, GameLayer::ByDepth);
     }
     FinishTeleport();
-    if (slot > 3 && !IsVampireSlot() && !IsScriptOpponentSlot() &&
-            !(Scheduler_GetEventSlot(2)->flags & EventSlot::Suspended))
-        Scheduler_SuspendSlot(2);
-    if (!zones[0] && IsLocalPlayer() && weapon->kind)
-        EquipWeapon(0);
+    if (slot > GameSlot::LastPlayer && !IsVampireSlot() && !IsScriptOpponentSlot() &&
+            !(Scheduler_GetEventSlot(TeleportTimer)->flags & EventSlot::Suspended))
+        Scheduler_SuspendSlot(TeleportTimer);
+    if (!zones[GameDirection::Left] && IsLocalPlayer() && weapon->kind != CWeapon::Pistol)
+        EquipWeapon(CWeapon::Pistol);
     if (holdsSpecialPickup)
         arena->SpawnSpecialPickupIfAllowed(false);
     holdsSpecialPickup = false;
-    for (uchar i = 5; i; --i)
+    for (uchar i = CWeapon::KindCount - 1; i; --i)
         ammo[i] = 0;
     gaming->UpdateRoundState(this);
 }
@@ -814,15 +823,15 @@ void CBulanek::CDSView_SetRect(CDSRect* rect) {
     CDSView::CDSView_SetRect(rect);
     if (gaming)
         gaming->TickPlayerCollisions(this);
-    if (zones[0]) {
+    if (zones[GameDirection::Left]) {
         CDSRect area(0, 0, 0, 0);
         GetWorldCollisionRect(&area);
-        zones[2]->bounds = MakeZoneBounds(area.left, 0, area.right, area.top);
-        zones[3]->bounds = MakeZoneBounds(area.left, area.bottom, area.right, 515);
-        zones[0]->bounds = MakeZoneBounds(0, area.top, area.left, area.bottom);
-        zones[1]->bounds = MakeZoneBounds(area.right, area.top, 799, area.bottom);
+        zones[GameDirection::Up]->bounds = MakeZoneBounds(area.left, 0, area.right, area.top);
+        zones[GameDirection::Down]->bounds = MakeZoneBounds(area.left, area.bottom, area.right, GameArea::Bottom);
+        zones[GameDirection::Left]->bounds = MakeZoneBounds(0, area.top, area.left, area.bottom);
+        zones[GameDirection::Right]->bounds = MakeZoneBounds(area.right, area.top, GameArea::Right, area.bottom);
         if (gaming) {
-            for (int i = 0; i < 4; ++i)
+            for (int i = 0; i < GameDirection::Count; ++i)
                 gaming->UpdateTraceAreas(zones[i]);
         }
     }
@@ -831,7 +840,7 @@ void CBulanek::CDSView_SetRect(CDSRect* rect) {
 
 // !FUNC 0x0041fca0 BEGIN
 void CBulanek::UpdateFacingAxisAfterTeleport() {
-    if (player.CurrentTrack() >= 2) {
+    if (player.CurrentTrack() >= GameDirection::Up) {
         facingAxis = bounds.left;
         return;
     }
@@ -847,7 +856,7 @@ void CBulanek::TriggerPrimaryActionAndBroadcast() {
     if (!(viewFlags & Visible))
         return;
     CWeapon* current = weapon;
-    if (current->player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended) {
+    if (current->player.IsSuspended()) {
         weapon->DispatchAction();
         if (IsLocalPlayer())
             game->SendPlayerFire(slot);
@@ -858,9 +867,9 @@ void CBulanek::TriggerPrimaryActionAndBroadcast() {
 // !FUNC 0x00420910 BEGIN
 void CBulanek::ApplyAction(int action, bool pressed) {
     if (pressed) {
-        if (action == 5)
+        if (action == GameAction::NextWeapon)
             CycleWeaponPickup();
-        else if (action == 4)
+        else if (action == GameAction::Fire)
             TriggerPrimaryActionAndBroadcast();
         else {
             if (IsLocalPlayer())
@@ -871,7 +880,7 @@ void CBulanek::ApplyAction(int action, bool pressed) {
         SnapPositionToFacingAxis();
         player.BeginCurrentTrackPlayback();
         if (IsLocalPlayer())
-            game->SendPlayerState(slot, action + 4, &bounds);
+            game->SendPlayerState(slot, action + PlayerState::Stop, &bounds);
     }
 }
 // !FUNC 0x00420910 END
@@ -881,14 +890,14 @@ void CBulanek::TryBotRandomAction() {
     if (!IsLocalPlayer())
         return;
     CWeapon* current = weapon;
-    if (!(current->player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
+    if (!current->player.IsSuspended())
         return;
-    if (rand() * 13 / 32768 == 0 &&
-            !(player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended)) {
+    if (rand() * 13 / (RAND_MAX + 1) == 0 &&
+            !player.IsSuspended()) {
         ApplyAction(player.CurrentTrack(), false);
         return;
     }
-    int direction = rand() * 4 / 32768;
+    int direction = rand() * GameDirection::Count / (RAND_MAX + 1);
     if (CanDispatchPlayerAction(direction, true))
         ApplyAction(direction, true);
 }
