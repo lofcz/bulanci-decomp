@@ -14,7 +14,10 @@ uint DAT_004af900[3] = { 0x1010b, 0x1010a, 0x10109 };
 namespace {
     struct TrackRef {
         CDSFlxFile* file;
-        ~TrackRef() { file->ReleaseObject(); }
+        ~TrackRef() {
+            if (file)
+                file->ReleaseObject();
+        }
     };
 }
 // !PROLOGUE END
