@@ -200,12 +200,12 @@ void CBulanci::BeforeCreate() {
 void CBulanci::ShowSetupDialog(CDSView* parent) {
     CBulanciConfigStore& settings = game.Settings();
     CSetupDlg dialog;
-    dialog.SetVolumeBinding(settings.audioBalance);
+    dialog.SetBalance(settings.audioBalance);
     CenterWindow(dialog, parent);
     ushort result = dialog.DoModal(this);
     switch (result) {
     case CDSEventRecord::Accept:
-        settings.audioBalance = dialog.GetVolumeBinding();
+        settings.audioBalance = dialog.GetBalance();
         break;
     case CDSEventRecord::Quit:
     case GameEvent::RoundComplete:

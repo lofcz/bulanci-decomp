@@ -45,14 +45,6 @@ void CDSAudioPlayer::PlayAndRelease(CDSAudioPlayer* player, bool loop) {
     player->ReleaseObject();
 }
 
-void CDSAudioPlayer::SetChannelBalance(int balance) {
-    const int attenuationStep = 50;
-    int levels[2];
-    levels[EffectsChannel - 1] = balance < 0 ? balance * attenuationStep : DSBVOLUME_MAX;
-    levels[MusicChannel - 1] = balance > 0 ? balance * -attenuationStep : DSBVOLUME_MAX;
-    ApplyChannelVolumes(levels, _countof(levels));
-}
-
 void CDSAudioPlayer::SetVolumePercent(int percent) {
     volumePercent = percent;
     ApplyEffectiveVolume(false);

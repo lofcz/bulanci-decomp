@@ -147,7 +147,7 @@ void CMenu::CloseAfterSound(ushort command, int sample) {
     if (!exitSound) {
         EnableBackgroundState(false);
         exitSound.Reset(GameSound::TriggerBankSample(
-            CDSAudioPlayer::EffectsChannel, NULL, sample, DSBPAN_CENTER, this));
+            GameSound::EffectsChannel, NULL, sample, DSBPAN_CENTER, this));
         exitSound->AddRef();
         CDSAudioPlayer::PlayAndRelease(exitSound);
         for (int i = 0; i < TabCount; ++i)
@@ -279,7 +279,7 @@ CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
 
 void CMenu::LoadBackgroundMusic(uint resource) {
     music.Reset(CBulanci::CreateAudioPlayerFromResource(
-        CDSAudioPlayer::MusicChannel, resource, DSBPAN_CENTER, NULL, true));
+        GameSound::MusicChannel, resource, DSBPAN_CENTER, NULL, true));
     music->SetVolumePercent(FadedVolume);
     EnableBackgroundState(true);
 }

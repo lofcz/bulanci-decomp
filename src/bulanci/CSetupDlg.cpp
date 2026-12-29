@@ -3,7 +3,6 @@
 #include "GameResource.h"
 #include "CButton.h"
 #include "GameSample.h"
-#include "CDSAudioPlayer.h"
 #include "CStaticText.h"
 #include "CDsString.h"
 #include "CDSClassRegistry.h"
@@ -53,7 +52,7 @@ void CSetupDlg::OnEvent(ushort message, uint first, uint) {
     }
 }
 
-void CSetupDlg::SetVolumeBinding(int balance) {
+void CSetupDlg::SetBalance(int balance) {
     balanceBar->SetValue(balance);
     UpdateVolumeLabel(balance);
 }

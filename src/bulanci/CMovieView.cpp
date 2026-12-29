@@ -3,6 +3,7 @@
 #include "CMovieView.h"
 #include "CDSClassRegistry.h"
 #include "GameEvent.h"
+#include "GameSound.h"
 
 ClassRegEntry CMovieView::classInfo(ClassId, &CDSBitmap::classInfo, CreateObject);
 
@@ -45,7 +46,7 @@ void CMovieView::StartPlayback(bool loop) {
     StopPlayback();
     BroadcastPlayback(GameEvent::MovieStarted);
     player = new CDSAudioVideoPlayer;
-    player->SetupTrack(movie, movie, this, CDSAudioPlayer::MusicChannel);
+    player->SetupTrack(movie, movie, this, GameSound::MusicChannel);
     SetImage(player->GetFrame());
     player->Play(loop);
 }

@@ -7,7 +7,7 @@ CDSReference<CDSAudioBank> GameSound::effectsBank;
 CDSAudioPlayer* GameSound::CreatePlayer(
     uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool preload) {
     uint bufferCaps = 0;
-    if (pan != DSBPAN_CENTER || channel == CDSAudioPlayer::EffectsChannel)
+    if (pan != DSBPAN_CENTER || channel == EffectsChannel)
         bufferCaps |= DSBCAPS_CTRLPAN;
     if (preload)
         bufferCaps |= DSBCAPS_STATIC;
@@ -16,6 +16,14 @@ CDSAudioPlayer* GameSound::CreatePlayer(
     if (pan != DSBPAN_CENTER)
         player->SetPan(pan);
     return player;
+}
+
+void GameSound::SetBalance(int balance) {
+    const int attenuationStep = 50;
+    int levels[2];
+    levels[EffectsChannel - 1] = balance < 0 ? balance * attenuationStep : DSBVOLUME_MAX;
+    levels[MusicChannel - 1] = balance > 0 ? balance * -attenuationStep : DSBVOLUME_MAX;
+    CDSAudioPlayer::ApplyChannelVolumes(levels, _countof(levels));
 }
 
 CDSAudioPlayer* GameSound::TriggerBankSample(
@@ -32,7 +40,7 @@ void GameSound::PlayWeaponSound(CWeapon::Sound sampleIndex, CWeapon::Kind weapon
     if (weaponKind > CWeapon::Shotgun)
         bank = effectsBank;
     CDSAudioPlayer::PlayAndRelease(
-        TriggerBankSample(CDSAudioPlayer::EffectsChannel, bank, sampleIndex, GetPan(bounds)));
+        TriggerBankSample(EffectsChannel, bank, sampleIndex, GetPan(bounds)));
 }
 
 int GameSound::GetPan(const RECT* bounds) {

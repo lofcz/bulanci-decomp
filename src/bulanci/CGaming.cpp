@@ -56,10 +56,10 @@ void CGaming::TriggerLevelScriptSound(uchar slot, int sound) {
         else
             area = entity->bounds;
         CDSAudioPlayer::PlayAndRelease(GameSound::TriggerBankSample(
-            CDSAudioPlayer::EffectsChannel, soundBank, sound, GameSound::GetPan(&area)));
+            GameSound::EffectsChannel, soundBank, sound, GameSound::GetPan(&area)));
     } else {
         CDSAudioPlayer::PlayAndRelease(
-            GameSound::TriggerBankSample(CDSAudioPlayer::EffectsChannel, soundBank, sound));
+            GameSound::TriggerBankSample(GameSound::EffectsChannel, soundBank, sound));
     }
 }
 
@@ -87,7 +87,7 @@ void CGaming::SpawnBulletAndPlaySound(const POINT& origin, uchar direction, ucha
         return;
     }
     CDSAudioPlayer::PlayAndRelease(GameSound::TriggerBankSample(
-        CDSAudioPlayer::EffectsChannel, NULL, sound, GameSound::GetPan(area)));
+        GameSound::EffectsChannel, NULL, sound, GameSound::GetPan(area)));
 }
 
 void CGaming::RegisterObjectAtSlot(CGameView* entity, uchar slot) {
@@ -744,7 +744,7 @@ void CGaming::OnCommand(ushort message, uint first, uint second) {
             game->EndRound(message == CDSEventRecord::Quit || first != 0, message);
             ++pendingEndSounds;
             CDSAudioPlayer::PlayAndRelease(GameSound::TriggerBankSample(
-                CDSAudioPlayer::EffectsChannel, NULL, GameSample::StartStop, DSBPAN_CENTER, this));
+                GameSound::EffectsChannel, NULL, GameSample::StartStop, DSBPAN_CENTER, this));
             while (!EndSoundsFinished())
                 dsApp->PumpTick();
             EndModal(pendingCloseCommand);
@@ -921,7 +921,7 @@ void CGaming::CollectBonus(CBulanek* actor, CGameView* item, uint bonusIndex) {
         }
     }
     CDSAudioPlayer::PlayAndRelease(GameSound::TriggerBankSample(
-        CDSAudioPlayer::EffectsChannel, NULL, sound, GameSound::GetPan(&actor->bounds)));
+        GameSound::EffectsChannel, NULL, sound, GameSound::GetPan(&actor->bounds)));
     SetBonusState(WaitingForBonus);
 }
 
@@ -1059,7 +1059,7 @@ void CGaming::LoadBackgroundMusic(const CDsString& path) {
         musicSource.Reset(wav);
         musicSource->AddRef();
         musicPlayer.Reset(new CDSAudioPlayer);
-        musicPlayer->Init(musicSource, 0, 0, CDSAudioPlayer::MusicChannel);
+        musicPlayer->Init(musicSource, 0, 0, GameSound::MusicChannel);
     } catch (CDSException*) {
         musicSource.Clear();
         musicPlayer.Clear();
@@ -1154,7 +1154,7 @@ CGaming::CGaming(CGame* owner) {
     IDSStorage* resources = dsApp->resources;
     pendingEndSounds = 0;
     pauseAudio.Reset(CBulanci::CreateAudioPlayerFromResource(
-        CDSAudioPlayer::MusicChannel, GameResource::PauseMusic, 0, 0, false));
+        GameSound::MusicChannel, GameResource::PauseMusic, 0, 0, false));
     GameSound::effectsBank.Reset(resources->GetResourceAs<CDSAudioBank>(GameResource::EffectsBank));
     for (int i = 0; i < ShotFrameCount; ++i)
         bulletFrames[i].AssignResource(resources->GetResource(bulletFrameKeys[i], 0));

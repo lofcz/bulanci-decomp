@@ -20,7 +20,6 @@ public:
     enum { ClassId = 0x28 };
     static ClassRegEntry classInfo;
 
-    enum Channel { EffectsChannel = 1, MusicChannel = 2 };
     enum { ChannelCount = 4 };
 
     CDSAudioPlayer();
@@ -44,7 +43,7 @@ public:
     void SetPan(long pan);
 
     static void PlayAndRelease(CDSAudioPlayer* player, bool loop = false);
-    static void SetChannelBalance(int balance);
+    static void ApplyChannelVolumes(const int* levels, int count);
     static void StopAll();
     static int ActiveCount() { return activePlayers.size; }
     static CDSAudioPlayer* ActivePlayer(int index) { return activePlayers.Get<CDSAudioPlayer>(index); }
@@ -62,7 +61,6 @@ private:
     bool UpdatePlaybackPosition();
     void FillDirectSoundBuffer();
     void ApplyEffectiveVolume(bool force);
-    static void ApplyChannelVolumes(const int* levels, int count);
 
     enum { BufferDurationMs = 4000, ChunksPerBuffer = 8, FullVolume = 100 };
     enum {

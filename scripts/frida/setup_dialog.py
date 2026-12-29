@@ -22,12 +22,12 @@ TARGETS = {
     "__ehhandler$" + SYMBOL: 0x47428B,
     "___security_cookie": 0x4B0E44,
     "??0CSetupDlg@@QAE@XZ": 0x40E290,
-    "?SetVolumeBinding@CSetupDlg@@QAEXH@Z": 0x40E590,
+    "?SetBalance@CSetupDlg@@QAEXH@Z": 0x40E590,
     "?SetPosition@CDSView@@QAEXHH@Z": 0x42CC80,
     "?OffsetRectAndAdapt@CDSView@@QAEXHH@Z": 0x42CC30,
     "?DoModal@CDSView@@QAEGPAV1@@Z": 0x42D1A0,
     "?PostEvent@IDSEventHandler@@QAE_NW4Category@CDSEventRecord@@GII@Z": 0x42F390,
-    "?SetChannelBalance@CDSAudioPlayer@@SAXH@Z": 0x4223E0,
+    "?SetBalance@GameSound@@YAXH@Z": 0x4223E0,
     "??1CWindow@@UAE@XZ": 0x401910,
 }
 

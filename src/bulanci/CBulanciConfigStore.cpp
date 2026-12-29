@@ -10,7 +10,7 @@
 #include "CDSScript.h"
 #include "CDSStrmResInfo.h"
 #include "CLevelScript.h"
-#include "CSetupDlg.h"
+#include "GameSound.h"
 #include "GameText.h"
 #include <stdlib.h>
 
@@ -123,7 +123,7 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
         InstallFactoryDefaults();
         loaded = true;
     }
-    CSetupDlg::PreviewBalance(audioBalance);
+    GameSound::SetBalance(audioBalance);
 }
 
 void CBulanciConfigStore::SaveConfigToRegistry() {
