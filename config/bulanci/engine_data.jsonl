@@ -16,6 +16,7 @@
 {"source":"src/bulanci/CChatList.cpp","symbol":"??_C@_1O@JMBLCINJ@?$AA?$CF?$AAs?$AA?3?$AA?5?$AA?$CF?$AAs?$AA?$AA@","size":14}
 {"source":"src/bulanci/CStartGame2.cpp","symbol":"??_C@_1GI@FHAFIJOL@?$AAC?$AAa?$AAn?$AAn?$AAo?$AAt?$AA?5?$AAs?$AAt?$AAa?$AAr?$AAt?$AA?5?$AAt?$AAh?$AAe?$AA?5?$AAg?$AAa?$AAm?$AAe?$AA?5?$AA?9?$AA?5?$AAd?$AAu?$AAp?$AAl?$AAi?$AAc?$AAa?$AAt@","size":104}
 {"source":"src/bulanci/CKeybShow.cpp","symbol":"??_C@_13LBAGMAIH@?$AA?6?$AA?$AA@","size":4}
+{"source":"src/bulanci/CStartGame2.cpp","symbol":"_playerSequences","size":16}
 {"source":"src/bulanci/CScore.cpp","symbol":"??_C@_13NGMBGHCK@?$AA?$BP?$AA?$AA@","size":4}
 {"source":"src/bulanci/CGame.cpp","symbol":"_DAT_00481a50","size":16}
 {"source":"src/bulanci/CGame.cpp","symbol":"_maxAmmoForKind","size":6}
@@ -75,6 +76,7 @@
 {"source":"src/bulanci/CScore.cpp","symbol":"?scoreTop@@3PAHA","size":16}
 {"source":"src/bulanci/CChatList.cpp","symbol":"?emptyListText@@3PB_WB","size":4}
 {"source":"src/bulanci/CSetupDlg.cpp","symbol":"_volumeImages","size":36}
+{"source":"src/bulanci/CStartGame2.cpp","symbol":"_localCommands","size":6}
 {"source":"src/bulanci/CScore.cpp","symbol":"?scoreColumns@@3PAHA","size":40}
 {"source":"src/bulanci/CScore.cpp","symbol":"?scoreCaptions@@3PAHA","size":20}
 {"source":"src/bulanci/CGame.cpp","symbol":"_DAT_004aeb20","size":1024}
