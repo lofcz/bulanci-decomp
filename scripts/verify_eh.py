@@ -180,12 +180,19 @@ def _verify(obj, row, trusted, ans, conflicts):
         len(expected) == row["size"] and expected == leaf.original(va, row["size"]),
         "parent mismatch",
     )
-    c = parsed(obj)
-    owner = owner_symbol(c, name)
-    primary = c.sections[owner.section]
     need(trusted.get(name, va) == va, "owner conflict")
     for k, v in bind.items():
         need(trusted.get(k, v) == v, "binding conflict " + k)
+    _verify_pair(obj, ans, bind.get("__ehhandler$" + name), trusted, conflicts, bind)
+
+
+def _verify_pair(obj, ans, h_va, trusted, conflicts, parent_bindings=None):
+    """Replay both associated sections. An independent pair may not use parent code."""
+    va = number(ans["va"])
+    name = ans["owner"]
+    c = parsed(obj)
+    owner = owner_symbol(c, name)
+    primary = c.sections[owner.section]
     handler_name = "__ehhandler$" + name
     info_name = "__ehfuncinfo$" + name
     children = [
@@ -194,7 +201,7 @@ def _verify(obj, row, trusted, ans, conflicts):
         if s.associative == owner.section and not s.name.startswith(".debug")
     ]
     refs = [r for r in sites(primary) if r.symbol.name.startswith("__ehhandler$")]
-    if not refs and not children and handler_name not in bind:
+    if not refs and not children and h_va is None:
         ans["status"] = "none"
         return
     need(
@@ -202,12 +209,11 @@ def _verify(obj, row, trusted, ans, conflicts):
         and refs[0].symbol.name == handler_name
         and refs[0].type == 6
         and not refs[0].addend
-        and handler_name in bind,
+        and h_va is not None,
         "missing or invalid handler anchor",
     )
     h = c.symbol(handler_name)
     x = c.symbol(info_name)
-    h_va = bind[handler_name]
     ans["handler"] = h_va
     need(
         len(children) == 2 and {s.index for s in children} == {h.section, x.section},
@@ -261,15 +267,23 @@ def _verify(obj, row, trusted, ans, conflicts):
     fi = route_handler(code, h, x, h_va, reader, infos, trusted)
     ans.update(funcinfo=fi["va"], actions=fi["unwindMap"], tries=fi["tryMap"])
     pos = fi["va"] - x.value
-    bases = {owner.section: va, h.section: start, x.section: pos}
+    bases = {h.section: start, x.section: pos}
+    if parent_bindings is not None:
+        bases[owner.section] = va
+    else:
+        need(not fi["tryMap"], "inline catches require a verified parent")
+        for child in children:
+            need(all(r.symbol.section != owner.section for r in child.relocations),
+                 "reference to unverified parent")
     catches = {r.symbol.name for r in data.relocations if r.symbol.name.startswith("??_R0PAV")}
     if catches:
+        need(parent_bindings is not None, "catch descriptor requires a verified parent")
         trusted = trusted.copy()
         for symbol in catches:
             need(symbol not in conflicts, "inconsistent catch descriptor " + symbol)
             address = locate_catch(obj, symbol)
             need(trusted.setdefault(symbol, address) == address, "conflicting catch descriptor")
-            need(bind.get(symbol, address) == address, "parent catch conflict")
+            need(parent_bindings.get(symbol, address) == address, "parent catch conflict")
     prove_tables(fi, x.value, data, name, primary, code, bases, trusted)
     packed, drefs = exact(data, pos, bases, trusted)
     need(reader.read(pos, data.size) == packed, "xdata mismatch")
@@ -361,14 +375,17 @@ def check_throws(obj, r, refs, trusted, *, conflicts=()):
     return out
 
 
-def unique_sections(rows, results, throws):
+def unique_sections(rows, results, throws, associated=None):
     """Deduplicate shared throw metadata. Reject overlapping graphs as a whole."""
     spans = defaultdict(set)
     proofs = {}
-    for va, res in results.items():
+    associated = associated or {}
+    need(not associated.keys() & rows.keys(), "duplicate EH owner")
+    for va, res in (results | associated).items():
         if res["status"] == "parent_failed":
             continue
-        spans[va, va + rows[va]["size"], "parent", va] = set()
+        if va in rows:
+            spans[va, va + rows[va]["size"], "parent", va] = set()
         for i, proof in enumerate([res, *throws.get(va, ())]):
             if proof["status"] != "exact":
                 continue
@@ -447,28 +464,45 @@ def verify_all(rows, objects, trusted=None):
                 }
     # Compare folded destructors only inside EH pairs. They never become
     # independent owners, throw graph bindings, or additional code coverage.
-    aliases = folds(
-        {va: r for va, (_, r, _) in valid.items()},
-        units,
-        trust,
-    )
+    checked = {va: r for va, (_, r, _) in valid.items()}
+    aliases = folds(checked, units, trust)
     comparisons = trust | {name: trust[owner] for name, owner in aliases.items()}
     throws = {}
     for key, (obj, r, refs) in valid.items():
-        result = results[key] = verify_owner(obj, r, comparisons, conflicts=definitions.conflicts)
+        results[key] = verify_owner(obj, r, comparisons, conflicts=definitions.conflicts)
+        graphs = check_throws(obj, r, refs, trust, conflicts=definitions.conflicts)
+        if graphs:
+            throws[key] = graphs
+    # A registered prologue and an exact caller can independently anchor a
+    # pair. Its primary never enters rows, trust or the credited ranges.
+    from eh.funclets import candidates
+
+    associated = {}
+    submitted = {r["symbol"] for r in rows.values()}
+    for source, name, va, handler in candidates(checked, units, trust):
+        if va in rows or name in submitted:
+            continue
+        need(va not in associated, "ambiguous independent EH owner")
+        proof = associated[va] = {
+            "status": "blocked", "sections": [], "reason": "", "owner": name,
+            "source": source, "va": va,
+        }
+        try:
+            _verify_pair(units[source], proof, handler, comparisons, definitions.conflicts)
+        except (ValueError, KeyError, IndexError, struct.error, OverflowError, TypeError) as exc:
+            proof["reason"] = str(exc)
+    sections = unique_sections(rows, results, throws, associated)
+    for result in (*results.values(), *associated.values()):
         if result["status"] == "exact":
             used = result["sections"][0]["externals"].keys() & aliases.keys()
             if used:
                 result["folded"] = {name: aliases[name] for name in sorted(used)}
-        graphs = check_throws(obj, r, refs, trust, conflicts=definitions.conflicts)
-        if graphs:
-            throws[key] = graphs
-    sections = unique_sections(rows, results, throws)
     code = sum(s["size"] for s in sections if s["kind"] == ".text$x")
     data = sum(s["size"] for s in sections) - code
     summary = {
         "rows": len(rows),
         "statuses": Counter(x["status"] for x in results.values()),
+        "associated": Counter(x["status"] for x in associated.values()),
         "structurally_mapped": sum("funcinfo" in x for x in results.values()),
         "blocked": Counter(x["reason"] for x in results.values() if x["status"] == "blocked"),
         "throw_graphs": Counter(t["status"] for v in throws.values() for t in v),
@@ -477,6 +511,7 @@ def verify_all(rows, objects, trusted=None):
         "summary": summary,
         "conflicting_definitions": sorted(definitions.conflicts),
         "rows": results,
+        "associated": associated,
         "throws": throws,
         "sections": sections,
         "code_bytes": code,
@@ -509,7 +544,9 @@ def main():
     else:
         print(
             f"{len(passed)}/{len(rows)} parents passed, {summary['structurally_mapped']} mapped, "
-            f"{summary['statuses']['exact']} exact EH pairs, {summary['throw_graphs']['exact']} exact throw graphs"
+            f"{summary['statuses']['exact']} exact EH pairs, "
+            f"{summary['associated']['exact']} independently verified pairs, "
+            f"{summary['throw_graphs']['exact']} exact throw graphs"
         )
         print(
             f"{len(result['sections'])} unique sections, {result['code_bytes']} code bytes, {result['data_bytes']} data bytes"

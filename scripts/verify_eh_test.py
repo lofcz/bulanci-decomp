@@ -12,6 +12,41 @@ from verify_eh import unique_sections, verify_all, verify_owner
 
 
 class CoverageTest(unittest.TestCase):
+    def test_independent_pair_never_supplies_a_parent(self):
+        manifest = check_matches.submissions()
+        modal = 0x41C290
+        # A checked caller, first callee and cleanup target. Withhold the
+        # primary even when its full body is available in the manifest.
+        rows = {k: manifest[k] for k in (0x41D5F0, 0x412520, 0x407E10)}
+        sources = {r["source"] for r in rows.values()}
+        full = {k: r for k, r in manifest.items() if r["source"] in sources}
+        objects = {}
+        self.assertEqual(check_matches.verify(full, jobs=1, objects=objects), {})
+        direct = verify_all({**rows, modal: manifest[modal]}, objects)
+        self.assertNotIn(modal, direct["associated"])
+        baseline = verify_all(rows, objects)
+        proof = baseline["associated"][modal]
+        self.assertEqual(proof["status"], "exact", proof)
+        self.assertEqual(proof["sections"], direct["rows"][modal]["sections"])
+        self.assertNotIn(modal, baseline["rows"])
+        self.assertEqual(baseline["sections"], direct["sections"])
+        self.assertFalse(any(s["va"] <= modal < s["va"] + s["size"] for s in baseline["sections"]))
+
+        # The prologue still matches in both cases. Both children are lost
+        # when either the final handler byte or the state table differs.
+        src = manifest[modal]["source"]
+        for section in proof["sections"]:
+            raw = bytearray(objects[src])
+            pos, = struct.unpack_from("<I", raw, 20 + 40 * (section["section"] - 1) + 20)
+            raw[pos + section["size"] - 1] ^= 1
+            result = verify_all(rows, {**objects, src: bytes(raw)})
+            self.assertEqual(result["associated"][modal]["status"], "blocked")
+            for child in proof["sections"]:
+                self.assertNotIn(child["va"], {r["va"] for r in result["sections"]})
+        for omitted in rows:
+            result = verify_all({k: r for k, r in rows.items() if k != omitted}, objects)
+            self.assertFalse(result["associated"].get(modal, {}).get("sections"))
+
     def test_archive_helpers_need_complete_unambiguous_members(self):
         helpers = runtime.archive_helpers()
         name = "__CxxThrowException@8"
