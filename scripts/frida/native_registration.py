@@ -149,6 +149,21 @@ def capture(image, entries, locations, runtime, prefix):
         return json.loads((root / "trace.json").read_text())
 
 
+def validate_casts(chain, matrix):
+    inheritance = {cid: (parent, ids) for cid, parent, ids in chain}
+    for cid, hits in matrix.items():
+        ancestor = cid
+        seen, expected = set(), set()
+        while ancestor is not None:
+            require(ancestor not in seen, f"base class cycle at {ancestor} for class {cid}")
+            seen.add(ancestor)
+            ancestor, ids = inheritance[ancestor]
+            expected.update(ids)
+        actual = set(hits)
+        require(actual == expected, f"class {cid} TryCast missing IDs {sorted(expected - actual)}, "
+                f"unexpected IDs {sorted(actual - expected)}")
+
+
 def graph(trace):
     t = trace["main"]
     classes = {row[0]: row[2] for row in t["classes"]}
@@ -169,18 +184,7 @@ def graph(trace):
         for node, _, cast in items:
             callbacks["link", links[node]] = cast
     matrix = {classes[c]: dict(row) for c, row in t["matrix"]}
-    inheritance = {cid: (parent, ids) for cid, parent, ids in chain}
-    for cid, hits in matrix.items():
-        ancestor = cid
-        seen, expected = set(), set()
-        while ancestor is not None:
-            require(ancestor not in seen, f"base class cycle at {ancestor} for class {cid}")
-            seen.add(ancestor)
-            ancestor, ids = inheritance[ancestor]
-            expected.update(ids)
-        actual = set(hits)
-        require(actual == expected, f"class {cid} TryCast missing IDs {sorted(expected - actual)}, "
-                f"unexpected IDs {sorted(actual - expected)}")
+    validate_casts(chain, matrix)
     require(len(matrix) == 130 and sum(map(len, matrix.values())) == 272, "cast hit count")
     require(t["returns"] == [16, 272], "live primary and interface owner returns")
     require(t["refPairs"] == sum(len(row) for row in matrix.values() if 1 in row) == 81,
