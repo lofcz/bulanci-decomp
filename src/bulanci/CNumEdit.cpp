@@ -2,8 +2,8 @@
 
 // !FUNC 0x004031a0 BEGIN
 /* 4031A0-4031AF 0000F */
-uchar CNumEdit::CNumEdit_GetValue(uint* param_1) {
-    uint val = *reinterpret_cast<uint*>(reinterpret_cast<char*>(this) + 0xc0);
+uchar CNumEdit::CNumEdit_GetValue(int* param_1) {
+    int val = value;
     *param_1 = val;
     return static_cast<uchar>(val);
 }
@@ -11,7 +11,11 @@ uchar CNumEdit::CNumEdit_GetValue(uint* param_1) {
 
 // !FUNC 0x00404550 BEGIN
 /* 404550-404587 00037 */
-uint CNumEdit::CNumEdit_ValidateRange(short param_1) { STUB_BODY(); return 0; }
+bool CNumEdit::CNumEdit_ValidateRange(ushort command) {
+    if ((flags & 1) && command == 0x8002)
+        return value >= minimum && value <= maximum;
+    return true;
+}
 // !FUNC 0x00404550 END
 
 // !FUNC 0x00406290 BEGIN
@@ -73,7 +77,42 @@ int CNumEdit::_iswctype_l(int param_1, int param_2, int param_3) { STUB_BODY(); 
 
 // !FUNC 0x00451606 BEGIN
 /* 451606-451788 00182 */
-int CNumEdit::_wchartodigit(ushort param_1) { STUB_BODY(); return 0; }
+#pragma optimize("s", on)
+int CNumEdit::_wchartodigit(ushort ch) {
+    if (ch < '0')
+        return -1;
+    if (ch < '0' + 10)
+        return ch - '0';
+
+    // Decimal blocks recognized by this version of the CRT, in code point order.
+#define DECIMAL_BLOCK(first) do { \
+    if (ch < (first)) return -1; \
+    if (ch < (first) + 10) return ch - (first); \
+} while (0)
+    if (ch < 0xff10) {
+        DECIMAL_BLOCK(0x0660);
+        DECIMAL_BLOCK(0x06f0);
+        DECIMAL_BLOCK(0x0966);
+        DECIMAL_BLOCK(0x09e6);
+        DECIMAL_BLOCK(0x0a66);
+        DECIMAL_BLOCK(0x0ae6);
+        DECIMAL_BLOCK(0x0b66);
+        DECIMAL_BLOCK(0x0c66);
+        DECIMAL_BLOCK(0x0ce6);
+        DECIMAL_BLOCK(0x0d66);
+        DECIMAL_BLOCK(0x0e50);
+        DECIMAL_BLOCK(0x0ed0);
+        DECIMAL_BLOCK(0x0f20);
+        DECIMAL_BLOCK(0x1040);
+        DECIMAL_BLOCK(0x17e0);
+        DECIMAL_BLOCK(0x1810);
+    } else {
+        return ch < 0xff1a ? ch - 0xff10 : -1;
+    }
+#undef DECIMAL_BLOCK
+    return -1;
+}
+#pragma optimize("", on)
 // !FUNC 0x00451606 END
 
 // !FUNC 0x004522a9 BEGIN

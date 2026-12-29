@@ -9,12 +9,19 @@
 struct localeinfo_struct;
 
 class CNumEdit {
+    uchar view[0x44];
+    ushort flags;
+    uchar edit[0xb8 - 0x46];
+    int minimum;
+    int maximum;
+    int value;
+
 public:
 	// !DECL 0x004031a0 BEGIN
 	/* 4031A0 */ uchar CNumEdit_GetValue(int* param_1);
 	// !DECL 0x004031a0 END
 	// !DECL 0x00404550 BEGIN
-	/* 404550 */ uint CNumEdit_ValidateRange(short param_1);
+	/* 404550 */ bool CNumEdit_ValidateRange(ushort command);
 	// !DECL 0x00404550 END
 	// !DECL 0x00406290 BEGIN
 	/* 406290 */ uint CNumEdit_OnTextChanged(int param_1);
