@@ -75,7 +75,7 @@ public:
 	/* 40F610 */ virtual bool CanLoseFocus(int reason);
 	// !DECL 0x0040f610 END
 	// !DECL 0x0040fc20 BEGIN
-	/* 40FC20 */ uchar CStartGame2_OnCmd(ushort param_1);
+	/* 40FC20 */ virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
 	// !DECL 0x0040fc20 END
 	// !DECL 0x004104f0 BEGIN
 	/* 4104F0 */ void* CStartGame2_ctor(uchar param_1);

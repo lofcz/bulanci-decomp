@@ -1,4 +1,7 @@
 #include "CStartGame2.h"
+#include "CGameTypeDlg.h"
+#include "CKeybShow.h"
+#include "CBulanci.h"
 #include "CColorSet.h"
 #include "CLevelList.h"
 #include "CButton.h"
@@ -181,7 +184,41 @@ bool CStartGame2::CanLoseFocus(int reason) {
 
 // !FUNC 0x0040fc20 BEGIN
 /* 40FC20-40FDF7 001D7 */
-uchar CStartGame2::CStartGame2_OnCmd(ushort param_1) { STUB_BODY(); return 0; }
+void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
+    uchar index;
+    switch (message) {
+    case 210: index = 0; break;
+    case 211: index = 1; break;
+    case 212: index = 2; break;
+    case 218: {
+        CGameTypeDlg settings(game);
+        CGame::RoundSettings values = game->round;
+        settings.CDSView::LoadViewData(&values);
+        switch (settings.CDSView_DoModal(this)) {
+        case 0x8004:
+            EndModal(0x8004);
+            break;
+        case 0x8002:
+            settings.CDSView::SaveViewData(&values);
+            game->SetGameType(values.gameType, values.scoreLimits[values.gameType], 0);
+            if (game->IsCommitted())
+                game->SetGameOption(values.field19D, 0);
+            break;
+        }
+        return;
+    }
+    case 236:
+        static_cast<CBulanci*>(DAT_004b3b88)->ShowSetupDialog(this);
+        return;
+    default:
+        CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
+        return;
+    }
+
+    CKeybShow keyboard(game->CGame_GetControlBindingTable(game->FirstLocalPlayer() + index));
+    if (keyboard.CDSView_DoModal(this) == 0x8004)
+        EndModal(0x8004);
+}
 // !FUNC 0x0040fc20 END
 
 // !FUNC 0x004104f0 BEGIN
