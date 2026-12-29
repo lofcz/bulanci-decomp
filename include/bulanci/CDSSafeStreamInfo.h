@@ -10,6 +10,8 @@ class CDSSafeStreamInfo : public CDSChained {
     uint threadId;
     CDSStreamRef source;
 public:
+    CDSSafeStreamInfo() {}
+    CDSSafeStreamInfo(uint id, IDSStream* stream) : threadId(id), source(stream) {}
     // !DECL 0x00447050 BEGIN
     static CDSSafeStreamInfo* Create();
     // !DECL 0x00447050 END
