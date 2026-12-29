@@ -24,3 +24,7 @@
 *.ttf binary
 *.mp3 binary
 *.wav binary
+
+# Preserve upstream checksums and the original line endings in patch hunks.
+third_party/*/** -text !eol
+third_party/patches/*.diff -text !eol

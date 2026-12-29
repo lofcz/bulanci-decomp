@@ -1,0 +1,311 @@
+--- a/fixed.h
++++ b/fixed.h
+@@ -460,7 +460,7 @@
+ # if !defined(MAD_F_MLA)
+ #  define MAD_F_ML0(hi, lo, x, y)	((lo)  = mad_f_mul((x), (y)))
+ #  define MAD_F_MLA(hi, lo, x, y)	((lo) += mad_f_mul((x), (y)))
+-#  define MAD_F_MLN(hi, lo)		((lo)  = -(lo))
++#  define MAD_F_MLN(hi, lo)		((lo)  = 0U - (lo))
+ #  define MAD_F_MLZ(hi, lo)		((void) (hi), (mad_fixed_t) (lo))
+ # endif
+ 
+--- a/frame.c
++++ b/frame.c
+@@ -226,7 +226,7 @@
+ 
+   /* crc_check */
+   if (header->flags & MAD_FLAG_PROTECTION)
+-    header->crc_target = mad_bit_read(&stream->ptr, 16);
++    header->crc_target = (unsigned short) mad_bit_read(&stream->ptr, 16);
+ 
+   return 0;
+ }
+@@ -315,7 +315,7 @@
+     if (!stream->sync)
+       ptr = stream->this_frame;
+ 
+-    if (end - ptr < stream->skiplen) {
++    if ((unsigned long) (end - ptr) < stream->skiplen) {
+       stream->skiplen   -= end - ptr;
+       stream->next_frame = end;
+ 
+@@ -400,7 +400,7 @@
+   }
+ 
+   /* verify there is enough data left in buffer to decode this frame */
+-  if (N + MAD_BUFFER_GUARD > end - stream->this_frame) {
++  if (N + MAD_BUFFER_GUARD > (unsigned long) (end - stream->this_frame)) {
+     stream->next_frame = stream->this_frame;
+ 
+     stream->error = MAD_ERROR_BUFLEN;
+--- a/layer12.c
++++ b/layer12.c
+@@ -161,7 +161,7 @@
+   for (sb = 0; sb < 32; ++sb) {
+     for (ch = 0; ch < nch; ++ch) {
+       if (allocation[ch][sb]) {
+-	scalefactor[ch][sb] = mad_bit_read(&stream->ptr, 6);
++	scalefactor[ch][sb] = (unsigned char) mad_bit_read(&stream->ptr, 6);
+ 
+ # if defined(OPT_STRICT)
+ 	/*
+@@ -403,14 +403,14 @@
+     nbal = bitalloc_table[offsets[sb]].nbal;
+ 
+     for (ch = 0; ch < nch; ++ch)
+-      allocation[ch][sb] = mad_bit_read(&stream->ptr, nbal);
++      allocation[ch][sb] = (unsigned char) mad_bit_read(&stream->ptr, nbal);
+   }
+ 
+   for (sb = bound; sb < sblimit; ++sb) {
+     nbal = bitalloc_table[offsets[sb]].nbal;
+ 
+     allocation[0][sb] =
+-    allocation[1][sb] = mad_bit_read(&stream->ptr, nbal);
++    allocation[1][sb] = (unsigned char) mad_bit_read(&stream->ptr, nbal);
+   }
+ 
+   /* decode scalefactor selection info */
+@@ -418,7 +418,7 @@
+   for (sb = 0; sb < sblimit; ++sb) {
+     for (ch = 0; ch < nch; ++ch) {
+       if (allocation[ch][sb])
+-	scfsi[ch][sb] = mad_bit_read(&stream->ptr, 2);
++	scfsi[ch][sb] = (unsigned char) mad_bit_read(&stream->ptr, 2);
+     }
+   }
+ 
+@@ -441,7 +441,7 @@
+   for (sb = 0; sb < sblimit; ++sb) {
+     for (ch = 0; ch < nch; ++ch) {
+       if (allocation[ch][sb]) {
+-	scalefactor[ch][sb][0] = mad_bit_read(&stream->ptr, 6);
++	scalefactor[ch][sb][0] = (unsigned char) mad_bit_read(&stream->ptr, 6);
+ 
+ 	switch (scfsi[ch][sb]) {
+ 	case 2:
+@@ -451,12 +451,12 @@
+ 	  break;
+ 
+ 	case 0:
+-	  scalefactor[ch][sb][1] = mad_bit_read(&stream->ptr, 6);
++	  scalefactor[ch][sb][1] = (unsigned char) mad_bit_read(&stream->ptr, 6);
+ 	  /* fall through */
+ 
+ 	case 1:
+ 	case 3:
+-	  scalefactor[ch][sb][2] = mad_bit_read(&stream->ptr, 6);
++	  scalefactor[ch][sb][2] = (unsigned char) mad_bit_read(&stream->ptr, 6);
+ 	}
+ 
+ 	if (scfsi[ch][sb] & 1)
+--- a/layer3.c
++++ b/layer3.c
+@@ -524,7 +524,7 @@
+     ngr = 2;
+ 
+     for (ch = 0; ch < nch; ++ch)
+-      si->scfsi[ch] = mad_bit_read(ptr, 4);
++      si->scfsi[ch] = (unsigned char) mad_bit_read(ptr, 4);
+   }
+ 
+   for (gr = 0; gr < ngr; ++gr) {
+@@ -533,10 +533,10 @@
+     for (ch = 0; ch < nch; ++ch) {
+       struct channel *channel = &granule->ch[ch];
+ 
+-      channel->part2_3_length    = mad_bit_read(ptr, 12);
+-      channel->big_values        = mad_bit_read(ptr, 9);
+-      channel->global_gain       = mad_bit_read(ptr, 8);
+-      channel->scalefac_compress = mad_bit_read(ptr, lsf ? 9 : 4);
++      channel->part2_3_length    = (unsigned short) mad_bit_read(ptr, 12);
++      channel->big_values        = (unsigned short) mad_bit_read(ptr, 9);
++      channel->global_gain       = (unsigned short) mad_bit_read(ptr, 8);
++      channel->scalefac_compress = (unsigned short) mad_bit_read(ptr, lsf ? 9 : 4);
+ 
+       *data_bitlen += channel->part2_3_length;
+ 
+@@ -547,7 +547,7 @@
+ 
+       /* window_switching_flag */
+       if (mad_bit_read(ptr, 1)) {
+-	channel->block_type = mad_bit_read(ptr, 2);
++	channel->block_type = (unsigned char) mad_bit_read(ptr, 2);
+ 
+ 	if (channel->block_type == 0 && result == 0)
+ 	  result = MAD_ERROR_BADBLOCKTYPE;
+@@ -564,23 +564,23 @@
+ 	  channel->region0_count = 8;
+ 
+ 	for (i = 0; i < 2; ++i)
+-	  channel->table_select[i] = mad_bit_read(ptr, 5);
++	  channel->table_select[i] = (unsigned char) mad_bit_read(ptr, 5);
+ 
+ # if defined(DEBUG)
+ 	channel->table_select[2] = 4;  /* not used */
+ # endif
+ 
+ 	for (i = 0; i < 3; ++i)
+-	  channel->subblock_gain[i] = mad_bit_read(ptr, 3);
++	  channel->subblock_gain[i] = (unsigned char) mad_bit_read(ptr, 3);
+       }
+       else {
+ 	channel->block_type = 0;
+ 
+ 	for (i = 0; i < 3; ++i)
+-	  channel->table_select[i] = mad_bit_read(ptr, 5);
++	  channel->table_select[i] = (unsigned char) mad_bit_read(ptr, 5);
+ 
+-	channel->region0_count = mad_bit_read(ptr, 4);
+-	channel->region1_count = mad_bit_read(ptr, 3);
++	channel->region0_count = (unsigned char) mad_bit_read(ptr, 4);
++	channel->region1_count = (unsigned char) mad_bit_read(ptr, 3);
+       }
+ 
+       /* [preflag,] scalefac_scale, count1table_select */
+@@ -645,7 +645,7 @@
+     n = 0;
+     for (part = 0; part < 4; ++part) {
+       for (i = 0; i < nsfb[part]; ++i)
+-	channel->scalefac[n++] = mad_bit_read(ptr, slen[part]);
++	channel->scalefac[n++] = (unsigned char) mad_bit_read(ptr, slen[part]);
+     }
+ 
+     while (n < 39)
+@@ -729,11 +729,11 @@
+ 
+     nsfb = (channel->flags & mixed_block_flag) ? 8 + 3 * 3 : 6 * 3;
+     while (nsfb--)
+-      channel->scalefac[sfbi++] = mad_bit_read(ptr, slen1);
++      channel->scalefac[sfbi++] = (unsigned char) mad_bit_read(ptr, slen1);
+ 
+     nsfb = 6 * 3;
+     while (nsfb--)
+-      channel->scalefac[sfbi++] = mad_bit_read(ptr, slen2);
++      channel->scalefac[sfbi++] = (unsigned char) mad_bit_read(ptr, slen2);
+ 
+     nsfb = 1 * 3;
+     while (nsfb--)
+@@ -746,7 +746,7 @@
+     }
+     else {
+       for (sfbi = 0; sfbi < 6; ++sfbi)
+-	channel->scalefac[sfbi] = mad_bit_read(ptr, slen1);
++	channel->scalefac[sfbi] = (unsigned char) mad_bit_read(ptr, slen1);
+     }
+ 
+     if (scfsi & 0x4) {
+@@ -755,7 +755,7 @@
+     }
+     else {
+       for (sfbi = 6; sfbi < 11; ++sfbi)
+-	channel->scalefac[sfbi] = mad_bit_read(ptr, slen1);
++	channel->scalefac[sfbi] = (unsigned char) mad_bit_read(ptr, slen1);
+     }
+ 
+     if (scfsi & 0x2) {
+@@ -764,7 +764,7 @@
+     }
+     else {
+       for (sfbi = 11; sfbi < 16; ++sfbi)
+-	channel->scalefac[sfbi] = mad_bit_read(ptr, slen2);
++	channel->scalefac[sfbi] = (unsigned char) mad_bit_read(ptr, slen2);
+     }
+ 
+     if (scfsi & 0x1) {
+@@ -773,7 +773,7 @@
+     }
+     else {
+       for (sfbi = 16; sfbi < 21; ++sfbi)
+-	channel->scalefac[sfbi] = mad_bit_read(ptr, slen2);
++	channel->scalefac[sfbi] = (unsigned char) mad_bit_read(ptr, slen2);
+     }
+ 
+     channel->scalefac[21] = 0;
+@@ -1053,7 +1053,7 @@
+ 	  break;
+ 
+ 	case 15:
+-	  if (cachesz < linbits + 2) {
++	  if ((unsigned int) cachesz < linbits + 2) {
+ 	    bitcache   = (bitcache << 16) | mad_bit_read(&peek, 16);
+ 	    cachesz   += 16;
+ 	    bits_left -= 16;
+@@ -1088,7 +1088,7 @@
+ 	  break;
+ 
+ 	case 15:
+-	  if (cachesz < linbits + 1) {
++	  if ((unsigned int) cachesz < linbits + 1) {
+ 	    bitcache   = (bitcache << 16) | mad_bit_read(&peek, 16);
+ 	    cachesz   += 16;
+ 	    bits_left -= 16;
+--- a/timer.c
++++ b/timer.c
+@@ -342,8 +342,9 @@
+  * NAME:	timer->string()
+  * DESCRIPTION:	write a string representation of a timer using a template
+  */
+-void mad_timer_string(mad_timer_t timer,
+-		      char *dest, char const *format, enum mad_units units,
++void mad_timer_string_s(mad_timer_t timer,
++		      char *dest, size_t capacity, char const *format,
++		      enum mad_units units,
+ 		      enum mad_units fracunits, unsigned long subparts)
+ {
+   unsigned long hours, minutes, seconds, sub;
+@@ -423,7 +424,7 @@
+     minutes = seconds / 60;
+     hours   = minutes / 60;
+ 
+-    sprintf(dest, format,
++    sprintf_s(dest, capacity, format,
+ 	    hours,
+ 	    (unsigned int) (minutes % 60),
+ 	    (unsigned int) (seconds % 60),
+@@ -433,14 +434,14 @@
+   case MAD_UNITS_MINUTES:
+     minutes = seconds / 60;
+ 
+-    sprintf(dest, format,
++    sprintf_s(dest, capacity, format,
+ 	    minutes,
+ 	    (unsigned int) (seconds % 60),
+ 	    frac, sub);
+     break;
+ 
+   case MAD_UNITS_SECONDS:
+-    sprintf(dest, format,
++    sprintf_s(dest, capacity, format,
+ 	    seconds,
+ 	    frac, sub);
+     break;
+@@ -479,7 +480,7 @@
+   case MAD_UNITS_50_FPS:
+   case MAD_UNITS_60_FPS:
+   case MAD_UNITS_75_FPS:
+-    sprintf(dest, format, mad_timer_count(timer, units), sub);
++    sprintf_s(dest, capacity, format, mad_timer_count(timer, units), sub);
+     break;
+   }
+ }
+--- a/timer.h
++++ b/timer.h
+@@ -22,6 +22,8 @@
+ # ifndef LIBMAD_TIMER_H
+ # define LIBMAD_TIMER_H
+ 
++# include <stddef.h>
++
+ typedef struct {
+   signed long seconds;		/* whole seconds */
+   unsigned long fraction;	/* 1/MAD_TIMER_RESOLUTION seconds */
+@@ -94,7 +96,7 @@
+ 
+ signed long mad_timer_count(mad_timer_t, enum mad_units);
+ unsigned long mad_timer_fraction(mad_timer_t, unsigned long);
+-void mad_timer_string(mad_timer_t, char *, char const *,
++void mad_timer_string_s(mad_timer_t, char *, size_t, char const *,
+ 		      enum mad_units, enum mad_units, unsigned long);
+ 
+ # endif
