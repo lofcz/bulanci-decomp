@@ -1,5 +1,6 @@
 #include "CLevelNameList.h"
 #include "CDSSimpleException.h"
+#include "CDSAllocator.h"
 #include <new>
 
 // !FUNC 0x00412f40 BEGIN
@@ -15,9 +16,10 @@ void CLevelNameList::MoveTail(CDsString* destination, const CDsString* source, i
 // !FUNC 0x00412f40 END
 
 // !FUNC 0x00413410 BEGIN
-void CLevelNameList::ConstructElements(CDsString* first, int count) {
+template<class T>
+void CDSArray<T>::ConstructElements(T* first, int count) {
     while (count--) {
-        new (first) CDsString;
+        new (first) T;
         ++first;
     }
 }
@@ -62,11 +64,27 @@ int CLevelNameList::IndexOf(CDsString key, Compare compare) const {
 // !FUNC 0x00413c70 END
 
 // !FUNC 0x004144c0 BEGIN
-void CLevelNameList::ReleaseRange(CDsString* first, int count) {
+template<class T>
+void CDSArray<T>::ReleaseRange(T* first, int count) {
     for (int i = 0; i < count; ++i)
-        first[i].~CDsString();
+        first[i].~T();
 }
 // !FUNC 0x004144c0 END
+
+// !FUNC 0x004146b0 BEGIN
+template<class T>
+void CDSArray<T>::Resize(int requested) {
+    if (requested > capacity) {
+        entries = static_cast<T*>(DAT_004b7c94.Reallocate(entries, requested * sizeof(T)));
+        ConstructElements(entries + capacity, requested - capacity);
+        capacity = requested;
+    } else if (requested < capacity) {
+        ReleaseRange(entries + requested, capacity - requested);
+        entries = static_cast<T*>(DAT_004b7c94.Reallocate(entries, requested * sizeof(T)));
+        capacity = requested;
+    }
+}
+// !FUNC 0x004146b0 END
 
 // !FUNC 0x00414730 BEGIN
 void CLevelNameList::EnsureCapacity(int requested) {
