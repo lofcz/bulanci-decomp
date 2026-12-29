@@ -21,10 +21,3 @@ void CDSObject::CDSObject_ReleaseViaVtable() {
         objectVtable->destroy(this, 1);
 }
 // !FUNC 0x004245c0 END
-
-
-
-// !FUNC 0x0043b060 BEGIN
-/* 43B060-43B117 000B7 */
-uchar CDSObject::CDSDirectPlaySender_ctor(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0043b060 END

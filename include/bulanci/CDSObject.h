@@ -31,9 +31,6 @@ public:
 	// !DECL 0x004245c0 END
 
 
-	// !DECL 0x0043b060 BEGIN
-	/* 43B060 */ uchar CDSDirectPlaySender_ctor(uchar param_1);
-	// !DECL 0x0043b060 END
 };
 
 extern "C" const CDSObject::Vtable CDSObject_vftable;
