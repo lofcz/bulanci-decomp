@@ -7,49 +7,47 @@
 #include "ViewRect.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
+#include "CDSAudioBank.h"
+#include "GameEvent.h"
 
 // !FUNC 0x0047b920 BEGIN
-ClassRegEntry pauseDlgClass(0x808, &windowClass, CPauseDlg::CreateObject);
+ClassRegEntry pauseDlgClass(CPauseDlg::ClassId, &windowClass, CPauseDlg::CreateObject);
 // !FUNC 0x0047b920 END
 
 // !FUNC 0x0047e150 BEGIN
-// VC8 generates the cleanup for pauseDlgClass.
 // !FUNC 0x0047e150 END
 
 // !FUNC 0x0040ac20 BEGIN
-/* 40AC20-40AC4D 0002D */
-bool CPauseDlg::CDSView_OnKeyDown(uchar key, bool repeat) {
-    if (!repeat && key == 27) {
-        game->SetLocalMidGameStatus(0);
+bool CPauseDlg::CDSView_OnKeyDown(uchar key, bool systemKey) {
+    if (!systemKey && key == VK_ESCAPE) {
+        game->SetLocalMidGameStatus(false);
         return true;
     }
-    return CWindow::CDSView_OnKeyDown(key, repeat);
+    return CWindow::CDSView_OnKeyDown(key, systemKey);
 }
 // !FUNC 0x0040ac20 END
 
 // !FUNC 0x0040ac50 BEGIN
-/* 40AC50-40AC9A 0004A */
 void CPauseDlg::ShowSetup() {
-    uchar slot = game->localSlot;
-    uchar paused = game->GetPlayerMidGameStatus(slot);
-    if (!paused)
-        game->SetLocalMidGameStatus(1);
+    const uchar wasPaused = game->GetPlayerMidGameStatus(game->LocalSlot());
+    if (!wasPaused)
+        game->SetLocalMidGameStatus(true);
     static_cast<CBulanci*>(dsApp)->ShowSetupDialog(this);
-    if (!paused)
-        game->SetLocalMidGameStatus(0);
+    if (!wasPaused)
+        game->SetLocalMidGameStatus(false);
 }
 // !FUNC 0x0040ac50 END
 
 // !FUNC 0x0040b2f0 BEGIN
-/* 40B2F0-40B401 00111 */
 void CPauseDlg::OnEvent(ushort message, uint slot, uint paused) {
-    if (message == 0xe9) {
-        if (static_cast<uchar>(slot) == game->localSlot) {
+    if (message == GameEvent::PauseState) {
+        if (static_cast<uchar>(slot) == game->LocalSlot()) {
             bool wasVisible = false;
-            if (viewFlags & Visible)
+            if (IsVisible())
                 wasVisible = true;
             else
                 Show();
+
             if (paused) {
                 pauseButton->Hide();
                 resumeButton->Show();
@@ -61,20 +59,22 @@ void CPauseDlg::OnEvent(ushort message, uint slot, uint paused) {
                 if (resumeButton->GetFlags() & Focused)
                     pauseButton->AcquireKeyboardFocus();
             }
+
             if (!wasVisible)
                 Hide();
         }
-        int count = 0;
-        uchar i = game->slotCount;
-        while (i) {
-            if (game->GetPlayerMidGameStatus(--i))
-                ++count;
+
+        int pausedPlayers = 0;
+        uchar remaining = game->SlotCount();
+        while (remaining) {
+            if (game->GetPlayerMidGameStatus(--remaining))
+                ++pausedPlayers;
         }
         if (paused) {
-            if (count == 1)
-                parent->PostEvent(0x100, 0xed, 0, 0);
-        } else if (count == 0) {
-            PostEvent(0x100, 0x80ca, 0, 0);
+            if (pausedPlayers == 1)
+                parent->PostEvent(CDSEventRecord::Command, GameEvent::ShowPauseDialog, 0, 0);
+        } else if (pausedPlayers == 0) {
+            PostEvent(CDSEventRecord::Command, GameEvent::ResumeGame, 0, 0);
         }
     } else {
         CDSView::OnEvent(message, slot, paused);
@@ -83,54 +83,67 @@ void CPauseDlg::OnEvent(ushort message, uint slot, uint paused) {
 // !FUNC 0x0040b2f0 END
 
 // !FUNC 0x0040b410 BEGIN
-/* 40B410-40B4A2 00092 */
 void CPauseDlg::CDSApp_RouteSyntheticCloseEvent(ushort command, uint first, uint second) {
     switch (command) {
-    case 0xea: game->SetLocalMidGameStatus(1); return;
-    case 0xeb: game->SetLocalMidGameStatus(0); return;
-    case 0xec: ShowSetup(); return;
-    case 0x8003: parent->PostEvent(0x100, 0x80cd, 1, 0); break;
-    case 0x8004:
-    case 0x80cd: parent->PostEvent(0x100, command, 0, 0); break;
+    case GameEvent::Pause:
+        game->SetLocalMidGameStatus(true);
+        return;
+    case GameEvent::Resume:
+        game->SetLocalMidGameStatus(false);
+        return;
+    case GameEvent::Setup:
+        ShowSetup();
+        return;
+    case CDSEventRecord::Cancel:
+        parent->PostEvent(CDSEventRecord::Command, GameEvent::AbortRound, 1, 0);
+        break;
+    case CDSEventRecord::Quit:
+    case GameEvent::AbortRound:
+        parent->PostEvent(CDSEventRecord::Command, command, 0, 0);
+        break;
     }
     CDSView::CDSApp_RouteSyntheticCloseEvent(command, first, second);
 }
 // !FUNC 0x0040b410 END
 
 // !FUNC 0x0040be10 BEGIN
-/* 40BE10-40BE16 00006 */
 ClassRegEntry* CPauseDlg::GetObjectClassTable() {
     return &pauseDlgClass;
 }
 // !FUNC 0x0040be10 END
 
 // !FUNC 0x0040f090 BEGIN
-/* 40F090-40F11D 0008D */
 void* CPauseDlg::CreateObject() {
     return new CPauseDlg;
 }
 // !FUNC 0x0040f090 END
 
 // !FUNC 0x00411df0 BEGIN
-/* 411DF0-4120E6 002F6 */
-CPauseDlg::CPauseDlg(CGame* currentGame) : CWindow(ViewRect(0, 0, 306, 90), true) {
-    game = currentGame;
-    CDSView_AddChild(new CStaticText(ViewRect(0, 12, 306, 35), gameTexts[84], 2, 5, 0x100ae), 0);
-    if (game->network) {
-        bounds.bottom += 200;
+CPauseDlg::CPauseDlg(CGame* currentGame)
+    : CWindow(ViewRect(0, 0, DialogWidth, DialogHeight), true), game(currentGame) {
+    CDSView_AddChild(new CStaticText(ViewRect(0, 12, DialogWidth, 35), gameTexts[GameText::GamePaused], 2,
+                                    CStaticText::TextStyle::Center | CStaticText::TextStyle::Middle,
+                                    CStaticText::ButtonFont), NULL);
+    if (game->HasNetwork()) {
+        bounds.bottom += ChatHeight;
         CStartGame2::BuildLobbyChatPanel(this, game, 15, 40);
     }
 
-    int top = bounds.bottom - 40;
-    pauseButton = new CButton(CDSImage::Point(15, top), gameTexts[85], 0xea, true, 20, 0);
-    CDSView_AddChild(pauseButton, 0);
-    resumeButton = new CButton(CDSImage::Point(15, top), gameTexts[86], 0xeb, true, 20, 0);
-    CDSView_AddChild(resumeButton, 0);
+    const int top = bounds.bottom - 40;
+    const int sound = CDSAudioBank::IconClickSample;
+    pauseButton = new CButton(IDSImage::Point(15, top), gameTexts[GameText::Pause],
+                              GameEvent::Pause, true, sound, NULL);
+    CDSView_AddChild(pauseButton, NULL);
+    resumeButton = new CButton(IDSImage::Point(15, top), gameTexts[GameText::Resume],
+                               GameEvent::Resume, true, sound, NULL);
+    CDSView_AddChild(resumeButton, NULL);
     resumeButton->Hide();
-    CDSView_AddChild(new CButton(CDSImage::Point(112, top), gameTexts[87], 0xec, false, 20, 0), 0);
-    CDSView_AddChild(new CButton(CDSImage::Point(209, top), gameTexts[83], 0x8003, false, 20, 0), 0);
+    CDSView_AddChild(new CButton(IDSImage::Point(112, top), gameTexts[GameText::Settings],
+                                GameEvent::Setup, false, sound, NULL), NULL);
+    CDSView_AddChild(new CButton(IDSImage::Point(209, top), gameTexts[GameText::EndGame],
+                                CDSEventRecord::Cancel, false, sound, NULL), NULL);
     pauseButton->AcquireKeyboardFocus();
-    options |= 0x2c;
+    EnableOptions(PauseOptions);
     Hide();
 }
 // !FUNC 0x00411df0 END
