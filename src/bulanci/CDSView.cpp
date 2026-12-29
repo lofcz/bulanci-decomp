@@ -2,6 +2,7 @@
 #include "_Globals.h"
 #include "CDSApp.h"
 #include "CDSClassRegistry.h"
+#include <limits.h>
 
 CDSView* CDSView::mouseCapture;
 
@@ -10,7 +11,6 @@ ClassRegEntry DAT_004b3bac(23, &DAT_004b7bfc, CDSView::CreateObject);
 // !FUNC 0x0047c690 END
 
 // !FUNC 0x0047e5f0 BEGIN
-// VC8 generates the exit callback for the view class.
 // !FUNC 0x0047e5f0 END
 
 // !FUNC 0x0047c6c0 BEGIN
@@ -19,7 +19,6 @@ CDSInterfaceLink viewEventHandler(&DAT_004b3bac, &eventHandlerInterface,
 // !FUNC 0x0047c6c0 END
 
 // !FUNC 0x0047e600 BEGIN
-// VC8 generates the exit callback for viewEventHandler.
 // !FUNC 0x0047e600 END
 
 // !FUNC 0x0047c6f0 BEGIN
@@ -28,10 +27,8 @@ CDSInterfaceLink viewUserData(&DAT_004b3bac, &userDataInterface,
 // !FUNC 0x0047c6f0 END
 
 // !FUNC 0x0047e610 BEGIN
-// VC8 generates the exit callback for viewUserData.
 // !FUNC 0x0047e610 END
 
-// The linker folded these interface and default event methods with their peers.
 CDSObject* CDSView::GetOwner() { return this; }
 void CDSView::ReleaseObject() { delete this; }
 uint CDSView::GetCursor(const int*) { return 0; }
@@ -43,71 +40,54 @@ void CDSView::OnMouseUp(const int*, ushort) {}
 void CDSView::OnDoubleClick(const int*, ushort) {}
 
 // !FUNC 0x004032d0 BEGIN
-/* 4032D0-40338A 000BA */
-// Inline constructor in CDSView.h.
 // !FUNC 0x004032d0 END
 
 // !FUNC 0x0040b560 BEGIN
-/* 40B560-40B637 000D7 */
-// Inline constructor in CDSView.h.
 // !FUNC 0x0040b560 END
 
 // !FUNC 0x0042beb0 BEGIN
-/* 42BEB0-42BECE 0001E */
 void CDSView::ResetViewState() {
     viewFlags = Visible;
     options = 0;
     anchors = 0;
     modalResult = 0;
-    field40 = 0;
+    reserved = 0;
     focusedChild = 0;
     parent = 0;
 }
 // !FUNC 0x0042beb0 END
 
 // !FUNC 0x00403390 BEGIN
-/* 403390-403396 00006 */
 ClassRegEntry* CDSView::GetObjectClassTable() {
     return &DAT_004b3bac;
 }
 // !FUNC 0x00403390 END
 
 // !FUNC 0x004034a0 BEGIN
-/* 4034A0-4034A8 00008 */
-// Compiler-generated ReleaseObject adjustment for IDSEventHandler.
 // !FUNC 0x004034a0 END
 
 // !FUNC 0x0040ad90 BEGIN
-/* 40AD90-40AD98 00008 */
-// VC8 adjusts the IDSEventHandler pointer before deleting the view.
 // !FUNC 0x0040ad90 END
 
 // !FUNC 0x0040ada0 BEGIN
-/* 40ADA0-40ADBE 0001E */
-// VC8 emits the scalar deleting destructor from ~CDSView.
 // !FUNC 0x0040ada0 END
 
 // !FUNC 0x00416f40 BEGIN
-/* 416F40-416F48 00008 */
-// VC8 adjusts the IDSStreamable pointer before deleting the view.
 // !FUNC 0x00416f40 END
 
 // !FUNC 0x00423db0 BEGIN
-/* 423DB0-423DB8 00008 */
-// Compiler-generated ReleaseObject adjustment for IDSUserData.
 // !FUNC 0x00423db0 END
 
 // !FUNC 0x0042c040 BEGIN
-/* 42C040-42C0B5 00075 */
 void CDSView::CDSView_DispatchEvent(CDSEventRecord* event) {
     switch (event->category) {
-    case 0x100:
+    case CDSEventRecord::Command:
         CDSApp_RouteSyntheticCloseEvent(event->message, event->first, event->second);
         break;
-    case 0x200:
+    case CDSEventRecord::Notify:
         OnEvent(event->message, event->first, event->second);
         break;
-    case 0x400:
+    case CDSEventRecord::Broadcast:
         CDSApp_BroadcastSyntheticEventToChildren(event->message, event->first, event->second);
         break;
     }
@@ -115,34 +95,30 @@ void CDSView::CDSView_DispatchEvent(CDSEventRecord* event) {
 // !FUNC 0x0042c040 END
 
 // !FUNC 0x0042c0c0 BEGIN
-/* 42C0C0-42C0DB 0001B */
 bool CDSView::CDSView_OnKeyDown(uchar key, bool systemKey) {
-    if (focusedChild && (focusedChild->eventMask & 1))
+    if (focusedChild && (focusedChild->eventMask & CDSEventRecord::KeyDown))
         return focusedChild->CDSView_OnKeyDown(key, systemKey);
     return false;
 }
 // !FUNC 0x0042c0c0 END
 
 // !FUNC 0x0042c0e0 BEGIN
-/* 42C0E0-42C0FB 0001B */
 bool CDSView::CDSView_OnKeyUp(uchar key, bool systemKey) {
-    if (focusedChild && (focusedChild->eventMask & 2))
+    if (focusedChild && (focusedChild->eventMask & CDSEventRecord::KeyUp))
         return focusedChild->CDSView_OnKeyUp(key, systemKey);
     return false;
 }
 // !FUNC 0x0042c0e0 END
 
 // !FUNC 0x0042c100 BEGIN
-/* 42C100-42C11B 0001B */
 bool CDSView::CDSView_OnChar(uchar character) {
-    if (focusedChild && (focusedChild->eventMask & 4))
+    if (focusedChild && (focusedChild->eventMask & CDSEventRecord::Character))
         return focusedChild->CDSView_OnChar(character);
     return false;
 }
 // !FUNC 0x0042c100 END
 
 // !FUNC 0x0042ca30 BEGIN
-/* 42CA30-42CADB 000AB */
 void CDSView::Invalidate(const RECT* rect, bool erase) {
     if (!(viewFlags & Attached) || (!erase && !(viewFlags & Active)))
         return;
@@ -152,10 +128,7 @@ void CDSView::Invalidate(const RECT* rect, bool erase) {
     }
     const CDSRect& frame = bounds;
     CDSRect area(rect->left, rect->top, rect->right, rect->bottom);
-    area.left += frame.left;
-    area.top += frame.top;
-    area.right += frame.left;
-    area.bottom += frame.top;
+    area.OffsetByOrigin(frame);
     area.Intersect(frame);
     if (!area.IsEmpty())
         parent->Invalidate(&area, erase);
@@ -163,7 +136,6 @@ void CDSView::Invalidate(const RECT* rect, bool erase) {
 // !FUNC 0x0042ca30 END
 
 // !FUNC 0x0042cea0 BEGIN
-/* 42CEA0-42CF43 000A3 */
 CDSView::~CDSView() {
     if (DAT_004b3b90 == this)
         DAT_004b3b90 = 0;
@@ -172,14 +144,12 @@ CDSView::~CDSView() {
 // !FUNC 0x0042cea0 END
 
 // !FUNC 0x0042cf50 BEGIN
-/* 42CF50-42CF58 00008 */
 void CDSView::OnMouseDown(const int*, ushort) {
     AcquireKeyboardFocus();
 }
 // !FUNC 0x0042cf50 END
 
 // !FUNC 0x0042bed0 BEGIN
-/* 42BED0-42BF39 00069 */
 void CDSView::SetAttached(bool attached) {
     if (attached) {
         if (!(viewFlags & Attached))
@@ -190,32 +160,26 @@ void CDSView::SetAttached(bool attached) {
             OnShow(0);
         viewFlags &= ~Attached;
     }
-    for (CDSView* child = static_cast<CDSView*>(children.GetFirst()); child; child = child->nextSibling())
+    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling())
         child->SetAttached(attached);
 }
 // !FUNC 0x0042bed0 END
 
 // !FUNC 0x0042bf40 BEGIN
-/* 42BF40-42BFB9 00079 */
 void CDSView::UpdateScreenCoordinates(bool recursive) {
     if (!DAT_004b3b88)
         return;
     screenBounds = bounds;
-    if (parent) {
-        screenBounds.left += parent->screenBounds.left;
-        screenBounds.top += parent->screenBounds.top;
-        screenBounds.right += parent->screenBounds.left;
-        screenBounds.bottom += parent->screenBounds.top;
-    }
+    if (parent)
+        screenBounds.OffsetByOrigin(parent->screenBounds);
     if (recursive) {
-        for (CDSView* child = static_cast<CDSView*>(children.GetFirst()); child; child = child->nextSibling())
+        for (CDSView* child = GetFirstChild(); child; child = child->nextSibling())
             child->UpdateScreenCoordinates(true);
     }
 }
 // !FUNC 0x0042bf40 END
 
 // !FUNC 0x0042bfc0 BEGIN
-/* 42BFC0-42BFF6 00036 */
 void CDSView::AddChildInternal(CDSView* child, CDSView* anchor) {
     child->parent = this;
     children.InsertBefore(child, anchor);
@@ -227,7 +191,6 @@ void CDSView::AddChildInternal(CDSView* child, CDSView* anchor) {
 // !FUNC 0x0042bfc0 END
 
 // !FUNC 0x0042c000 BEGIN
-/* 42C000-42C03A 0003A */
 void CDSView::DetachChildInternal(CDSView* child) {
     if (child->viewFlags & Attached)
         child->SetAttached(false);
@@ -239,7 +202,6 @@ void CDSView::DetachChildInternal(CDSView* child) {
 // !FUNC 0x0042c000 END
 
 // !FUNC 0x0042d160 BEGIN
-/* 42D160-42D19E 0003E */
 void CDSView::DetachChild(CDSView* child) {
     if (child->viewFlags & Focused)
         child->ReleaseKeyboardFocus();
@@ -253,11 +215,10 @@ void CDSView::DetachChild(CDSView* child) {
 // !FUNC 0x0042d160 END
 
 // !FUNC 0x0042c660 BEGIN
-/* 42C660-42C6C0 00060 */
 CDSView* CDSView::FindNextFocusable(bool forward) {
     CDSView* current = focusedChild;
     if (!current) {
-        current = static_cast<CDSView*>(forward ? children.GetLast() : children.GetFirst());
+        current = forward ? GetLastChild() : GetFirstChild();
         if (!current)
             return 0;
     }
@@ -272,9 +233,8 @@ CDSView* CDSView::FindNextFocusable(bool forward) {
 // !FUNC 0x0042c660 END
 
 // !FUNC 0x0042c6c0 BEGIN
-/* 42C6C0-42C6F7 00037 */
 void CDSView::ClearAllChildren() {
-    while (CDSView* child = static_cast<CDSView*>(children.GetFirst())) {
+    while (CDSView* child = GetFirstChild()) {
         DetachChildInternal(child);
         child->ReleaseObject();
     }
@@ -282,7 +242,6 @@ void CDSView::ClearAllChildren() {
 // !FUNC 0x0042c6c0 END
 
 // !FUNC 0x0042c160 BEGIN
-/* 42C160-42C185 00025 */
 void CDSView::MoveAfter(CDSView* anchor) {
     parent->children.MoveAfter(this, anchor);
     Invalidate(0, false);
@@ -290,7 +249,6 @@ void CDSView::MoveAfter(CDSView* anchor) {
 // !FUNC 0x0042c160 END
 
 // !FUNC 0x0042c190 BEGIN
-/* 42C190-42C1B5 00025 */
 void CDSView::MoveBefore(CDSView* anchor) {
     parent->children.MoveBefore(this, anchor);
     Invalidate(0, false);
@@ -298,15 +256,14 @@ void CDSView::MoveBefore(CDSView* anchor) {
 // !FUNC 0x0042c190 END
 
 // !FUNC 0x0042c230 BEGIN
-/* 42C230-42C288 00058 */
 bool CDSView::ReleaseKeyboardFocus() {
     if (viewFlags & Focused) {
-        if ((options & 0x40) && !CanLoseFocus(4))
+        if ((options & ValidateOnExit) && !CanLoseFocus(CDSEventRecord::ValidateFocus))
             return false;
         viewFlags &= ~Focused;
         if (parent) {
             parent->focusedChild = 0;
-            parent->SendEvent(0x400, 3, reinterpret_cast<uint>(this), 0);
+            parent->SendEvent(CDSEventRecord::Broadcast, CDSEventRecord::FocusLost, reinterpret_cast<uint>(this), 0);
             Invalidate(0, false);
         }
     }
@@ -315,14 +272,13 @@ bool CDSView::ReleaseKeyboardFocus() {
 // !FUNC 0x0042c230 END
 
 // !FUNC 0x0042c290 BEGIN
-/* 42C290-42C2DF 0004F */
 void CDSView::SetActive(bool active) {
     if (active)
         viewFlags |= Active;
     else
         viewFlags &= ~Active;
 
-    CDSView* child = static_cast<CDSView*>(children.GetFirst());
+    CDSView* child = GetFirstChild();
     while (child) {
         if (child->viewFlags & Visible)
             child->SetActive(active);
@@ -332,7 +288,6 @@ void CDSView::SetActive(bool active) {
 // !FUNC 0x0042c290 END
 
 // !FUNC 0x0042c3c0 BEGIN
-/* 42C3C0-42C3D2 00012 */
 void CDSView::EndModal(ushort result) {
     if (viewFlags & Modal)
         modalResult = result;
@@ -340,7 +295,6 @@ void CDSView::EndModal(ushort result) {
 // !FUNC 0x0042c3c0 END
 
 // !FUNC 0x0042c860 BEGIN
-/* 42C860-42C879 00019 */
 void CDSView::ClaimModalFocusOnPress() {
     if ((viewFlags & (Active | Disabled)) == Active) {
         SetInputChainHead();
@@ -350,7 +304,6 @@ void CDSView::ClaimModalFocusOnPress() {
 // !FUNC 0x0042c860 END
 
 // !FUNC 0x0042c880 BEGIN
-/* 42C880-42C8DB 0005B */
 void CDSView::UpdateInputChainOnMouseMove() {
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
     if (!app)
@@ -367,27 +320,24 @@ void CDSView::UpdateInputChainOnMouseMove() {
 // !FUNC 0x0042c880 END
 
 // !FUNC 0x0042c8e0 BEGIN
-/* 42C8E0-42C957 00077 */
 bool CDSView::AcquireKeyboardFocus() {
     if (!(viewFlags & Focused) && parent) {
-        if (parent->AcquireKeyboardFocus() && (options & 1) &&
+        if (parent->AcquireKeyboardFocus() && (options & Focusable) &&
             (viewFlags & (Visible | Disabled)) == Visible &&
             (!parent->focusedChild || parent->focusedChild->ReleaseKeyboardFocus())) {
             viewFlags |= Focused;
             parent->focusedChild = this;
-            parent->SendEvent(0x400, 2, reinterpret_cast<uint>(this), 0);
+            parent->SendEvent(CDSEventRecord::Broadcast, CDSEventRecord::FocusGained, reinterpret_cast<uint>(this), 0);
             Invalidate(0, false);
             return true;
         }
         return false;
     }
-    // Q14: The fallback returns only the keyboard-focus option.
-    return options & 1 ? true : false;
+    return options & Focusable ? true : false;
 }
 // !FUNC 0x0042c8e0 END
 
 // !FUNC 0x0042c960 BEGIN
-/* 42C960-42C990 00030 */
 void CDSView::UpdateFocusOnShow() {
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
     if (app && !mouseCapture && HitTest(app->mousePosition))
@@ -396,7 +346,6 @@ void CDSView::UpdateFocusOnShow() {
 // !FUNC 0x0042c960 END
 
 // !FUNC 0x0042c990 BEGIN
-/* 42C990-42C9E2 00052 */
 void CDSView::Show() {
     if (!(viewFlags & Visible)) {
         viewFlags |= Visible;
@@ -411,7 +360,6 @@ void CDSView::Show() {
 // !FUNC 0x0042c990 END
 
 // !FUNC 0x0042c9f0 BEGIN
-/* 42C9F0-42CA22 00032 */
 bool CDSView::CDSView_EnableWidget() {
     if (viewFlags & Disabled) {
         viewFlags &= ~Disabled;
@@ -425,9 +373,7 @@ bool CDSView::CDSView_EnableWidget() {
 }
 // !FUNC 0x0042c9f0 END
 
-
 // !FUNC 0x0042d0b0 BEGIN
-/* 42D0B0-42D156 000A6 */
 void CDSView::CDSView_AddChild(CDSView* child, CDSView* anchor) {
     if (child->options & (CenterHorizontally | CenterVertically)) {
         CDSRect::Corner origin = child->bounds.TopLeft();
@@ -450,29 +396,26 @@ void CDSView::CDSView_AddChild(CDSView* child, CDSView* anchor) {
 // !FUNC 0x0042d0b0 END
 
 // !FUNC 0x0042c120 BEGIN
-/* 42C120-42C138 00018 */
 void CDSView::EnterInputChain(const int* point) {
     viewFlags |= MouseOver;
-    if (eventMask & 8)
+    if (eventMask & CDSEventRecord::MouseMove)
         OnMouseEnter(point);
 }
 // !FUNC 0x0042c120 END
 
 // !FUNC 0x0042c140 BEGIN
-/* 42C140-42C156 00016 */
 void CDSView::LeaveInputChain(const int* point) {
     viewFlags &= ~MouseOver;
-    if (eventMask & 8)
+    if (eventMask & CDSEventRecord::MouseMove)
         OnMouseLeave(point);
 }
 // !FUNC 0x0042c140 END
 
 // !FUNC 0x0042c1c0 BEGIN
-/* 42C1C0-42C22A 0006A */
 CDSView* CDSView::ResolveInputChainFromHitTest(const int* point) {
     if (mouseCapture)
         return mouseCapture;
-    for (CDSView* child = static_cast<CDSView*>(children.GetLast()); child; child = child->previousSibling()) {
+    for (CDSView* child = GetLastChild(); child; child = child->previousSibling()) {
         if ((child->viewFlags & (Active | Disabled)) == Active && child->HitTest(point))
             return child->ResolveInputChainFromHitTest(point);
     }
@@ -481,7 +424,6 @@ CDSView* CDSView::ResolveInputChainFromHitTest(const int* point) {
 // !FUNC 0x0042c1c0 END
 
 // !FUNC 0x0042c7f0 BEGIN
-/* 42C7F0-42C854 00064 */
 void CDSView::SetInputChainHead() {
     if (!DAT_004b3b88)
         return;
@@ -506,29 +448,27 @@ void CDSView::SetInputChainHead() {
 // !FUNC 0x0042c7f0 END
 
 // !FUNC 0x0042c430 BEGIN
-/* 42C430-42C474 00044 */
 void CDSView::CDSView_GetParentBounds(CDSRect::Size& minimum, CDSRect::Size& maximum) {
     minimum.width = 0;
     minimum.height = 0;
     CDSView* container = parent;
     if (container) {
-        int height = container->bounds.bottom - container->bounds.top;
-        int width = container->bounds.right - container->bounds.left;
+        int height = container->Height();
+        int width = container->Width();
         maximum.width = width;
         maximum.height = height;
     } else {
-        maximum.width = 0x7fff;
-        maximum.height = 0x7fff;
+        maximum.width = SHRT_MAX;
+        maximum.height = SHRT_MAX;
     }
 }
 // !FUNC 0x0042c430 END
 
 // !FUNC 0x0042c480 BEGIN
-/* 42C480-42C53F 000BF */
 void CDSView::CDSView_SetRect(CDSRect* rect) {
     CDSRect::Size delta = {
-        (rect->right - rect->left) - (bounds.right - bounds.left),
-        (rect->bottom - rect->top) - (bounds.bottom - bounds.top)
+        rect->right - rect->left - Width(),
+        rect->bottom - rect->top - Height()
     };
     bounds = *rect;
     if (viewFlags & Attached)
@@ -546,9 +486,8 @@ void CDSView::CDSView_SetRect(CDSRect* rect) {
 // !FUNC 0x0042c480 END
 
 // !FUNC 0x0042c540 BEGIN
-/* 42C540-42C57B 0003B */
 void CDSView::AdjustAnchoredEdge(long& edge, int extent, int delta) {
-    if (anchors & 0x10) {
+    if (anchors & Proportional) {
         int previous = extent - delta;
         edge = (edge * extent + previous / 2) / previous;
     } else {
@@ -558,65 +497,43 @@ void CDSView::AdjustAnchoredEdge(long& edge, int extent, int delta) {
 // !FUNC 0x0042c540 END
 
 // !FUNC 0x0042c580 BEGIN
-/* 42C580-42C658 000D8 */
 void CDSView::ComputeAnchoredRect(CDSRect* area, const CDSRect::Size& delta) {
     CDSRect::Size size = parent->GetBounds().GetSize();
-    int width = size.width;
-    int height = size.height;
     *area = bounds;
-    if (anchors & 1)
-        AdjustAnchoredEdge(area->left, width, delta.width);
-    if (anchors & 4)
-        AdjustAnchoredEdge(area->right, width, delta.width);
-    if (anchors & 2)
-        AdjustAnchoredEdge(area->top, height, delta.height);
-    if (anchors & 8)
-        AdjustAnchoredEdge(area->bottom, height, delta.height);
-    struct {
-        CDSRect::Size minimum, maximum;
-    } limits;
-    limits.minimum.width = 0;
-    limits.minimum.height = 0;
-    limits.maximum.width = 0;
-    limits.maximum.height = 0;
-    CDSView_GetParentBounds(limits.minimum, limits.maximum);
-    area->ClampSize(limits.minimum, limits.maximum);
+    if (anchors & AdjustLeft)
+        AdjustAnchoredEdge(area->left, size.width, delta.width);
+    if (anchors & AdjustRight)
+        AdjustAnchoredEdge(area->right, size.width, delta.width);
+    if (anchors & AdjustTop)
+        AdjustAnchoredEdge(area->top, size.height, delta.height);
+    if (anchors & AdjustBottom)
+        AdjustAnchoredEdge(area->bottom, size.height, delta.height);
+    ClampToParent(*area);
 }
 // !FUNC 0x0042c580 END
 
 // !FUNC 0x0042c770 BEGIN
-/* 42C770-42C7CD 0005D */
 void CDSView::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second) {
     CDSEventRecord event;
-    event.category = 0x200;
+    event.category = CDSEventRecord::Notify;
     event.message = message;
     event.first = first;
     event.second = second;
-    for (CDSView* child = static_cast<CDSView*>(children.GetFirst()); child; child = child->nextSibling())
+    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling())
         child->DispatchEvent(&event);
 }
 // !FUNC 0x0042c770 END
 
 // !FUNC 0x0042c7d0 BEGIN
-/* 42C7D0-42C7E4 00014 */
 void CDSView::CDSApp_RouteSyntheticCloseEvent(ushort message, uint, uint) {
-    if (message & 0x8000)
+    if (message & CDSEventRecord::CloseMask)
         EndModal(message);
 }
 // !FUNC 0x0042c7d0 END
 
 // !FUNC 0x0042cae0 BEGIN
-/* 42CAE0-42CBA8 000C8 */
 bool CDSView::AdaptDisplayRect(CDSRect* rect) {
-    struct {
-        CDSRect::Size minimum, maximum;
-    } limits;
-    limits.minimum.width = 0;
-    limits.minimum.height = 0;
-    limits.maximum.width = 0;
-    limits.maximum.height = 0;
-    CDSView_GetParentBounds(limits.minimum, limits.maximum);
-    rect->ClampSize(limits.minimum, limits.maximum);
+    ClampToParent(*rect);
     if (!(*rect == bounds)) {
         bool active = (viewFlags & Active) != 0;
         if (active) {
@@ -637,7 +554,6 @@ bool CDSView::AdaptDisplayRect(CDSRect* rect) {
 // !FUNC 0x0042cae0 END
 
 // !FUNC 0x0042ccf0 BEGIN
-/* 42CCF0-42CE30 00140 */
 void CDSView::Render() {
     CDSView* child = GetFirstChild();
     if (child) {
@@ -665,7 +581,6 @@ void CDSView::Render() {
 // !FUNC 0x0042ccf0 END
 
 // !FUNC 0x0042cf60 BEGIN
-/* 42CF60-42CF99 00039 */
 void CDSView::CDSView_OnMouseUpModalInputRefresh() {
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
     if (app) {
@@ -677,13 +592,12 @@ void CDSView::CDSView_OnMouseUpModalInputRefresh() {
 // !FUNC 0x0042cf60 END
 
 // !FUNC 0x0042cfa0 BEGIN
-/* 42CFA0-42CFE9 00049 */
 void CDSView::CDSView_RefreshModalFocusFromChildren() {
     if (mouseCapture == this) {
         CDSView_OnMouseUpModalInputRefresh();
         return;
     }
-    for (CDSView* child = static_cast<CDSView*>(children.GetFirst()); child; child = child->nextSibling()) {
+    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling()) {
         if (child->viewFlags & MouseOver) {
             child->CDSView_RefreshModalFocusFromChildren();
             return;
@@ -693,7 +607,6 @@ void CDSView::CDSView_RefreshModalFocusFromChildren() {
 // !FUNC 0x0042cfa0 END
 
 // !FUNC 0x0042cff0 BEGIN
-/* 42CFF0-42D03F 0004F */
 void CDSView::CDSView_TeardownModalFocusChain() {
     if (DAT_004b3b88 && (viewFlags & MouseOver)) {
         if (mouseCapture)
@@ -708,7 +621,6 @@ void CDSView::CDSView_TeardownModalFocusChain() {
 // !FUNC 0x0042cff0 END
 
 // !FUNC 0x0042cbb0 BEGIN
-/* 42CBB0-42CBE7 00037 */
 void CDSView::GrowBy(int dx, int dy) {
     CDSRect rect = bounds;
     rect.right += dx;
@@ -718,7 +630,6 @@ void CDSView::GrowBy(int dx, int dy) {
 // !FUNC 0x0042cbb0 END
 
 // !FUNC 0x0042cbf0 BEGIN
-/* 42CBF0-42CC29 00039 */
 void CDSView::SetSize(int width, int height) {
     CDSRect rect(bounds.left, bounds.top, 0, 0);
     rect.BottomRight().Set(rect.left + width, rect.top + height);
@@ -727,29 +638,22 @@ void CDSView::SetSize(int width, int height) {
 // !FUNC 0x0042cbf0 END
 
 // !FUNC 0x0042cc30 BEGIN
-/* 42CC30-42CC77 00047 */
 void CDSView::OffsetRectAndAdapt(int dx, int dy) {
     CDSRect rect = bounds;
-    rect.left += dx;
-    rect.top += dy;
-    rect.right += dx;
-    rect.bottom += dy;
+    rect.Offset(dx, dy);
     AdaptDisplayRect(&rect);
 }
 // !FUNC 0x0042cc30 END
 
 // !FUNC 0x0042cc80 BEGIN
-/* 42CC80-42CCCB 0004B */
 void CDSView::SetPosition(int x, int y) {
     CDSRect rect = bounds;
-    rect.BottomRight().Set(rect.right + (x - rect.left), rect.bottom + (y - rect.top));
-    rect.TopLeft().Set(x, y);
+    rect.MoveTo(x, y);
     AdaptDisplayRect(&rect);
 }
 // !FUNC 0x0042cc80 END
 
 // !FUNC 0x0042d040 BEGIN
-/* 42D040-42D075 00035 */
 void CDSView::Hide() {
     if (viewFlags & Visible) {
         viewFlags &= ~Visible;
@@ -763,7 +667,6 @@ void CDSView::Hide() {
 // !FUNC 0x0042d040 END
 
 // !FUNC 0x0042d080 BEGIN
-/* 42D080-42D0B0 00030 */
 bool CDSView::CDSView_DisableWidget() {
     if (!(viewFlags & Disabled)) {
         viewFlags |= Disabled;
@@ -778,24 +681,23 @@ bool CDSView::CDSView_DisableWidget() {
 // !FUNC 0x0042d080 END
 
 // !FUNC 0x0042d1a0 BEGIN
-/* 42D1A0-42D2CA 0012A */
 ushort CDSView::CDSView_DoModal(void* owner) {
     if (!DAT_004b3b88)
-        return 0x8003;
+        return CDSEventRecord::Cancel;
 
     CDSView* host = static_cast<CDSView*>(owner);
     bool added = false;
     if (host && !parent) {
         if (!(host->viewFlags & Active))
-            return 0x8003;
+            return CDSEventRecord::Cancel;
         host->CDSView_AddChild(this, 0);
         added = true;
     } else if (parent && !(parent->viewFlags & Active)) {
-        return 0x8003;
+        return CDSEventRecord::Cancel;
     }
 
-    CDSView* previous = DAT_004b3b8c;
-    CDSView* focus = parent ? parent->focusedChild : 0;
+    CDSView* previousModal = DAT_004b3b8c;
+    CDSView* previousFocus = parent ? parent->focusedChild : 0;
     bool visible = IsVisible();
     DAT_004b3b8c = this;
     AcquireKeyboardFocus();
@@ -807,14 +709,14 @@ ushort CDSView::CDSView_DoModal(void* owner) {
         modalResult = 0;
         while (!modalResult)
             static_cast<CDSApp*>(DAT_004b3b88)->PumpTick();
-    } while ((options & 0x40) && !CanLoseFocus(modalResult));
+    } while ((options & ValidateOnExit) && !CanLoseFocus(modalResult));
     Invalidate(0, false);
     if (!visible)
         Hide();
     viewFlags &= ~Modal;
-    DAT_004b3b8c = previous;
-    if (focus)
-        focus->AcquireKeyboardFocus();
+    DAT_004b3b8c = previousModal;
+    if (previousFocus)
+        previousFocus->AcquireKeyboardFocus();
     if (added)
         host->DetachChild(this);
     return modalResult;
@@ -822,9 +724,7 @@ ushort CDSView::CDSView_DoModal(void* owner) {
 // !FUNC 0x0042d1a0 END
 
 // !FUNC 0x004028a0 BEGIN
-/* 4028A0-4028CA 0002A */
 bool CDSView::HitTest(const int* point) {
-    // Q14: Read the two coordinates before testing the four edges.
     int y = point[1];
     int x = point[0];
     return screenBounds.left <= x && screenBounds.top <= y &&
@@ -833,20 +733,18 @@ bool CDSView::HitTest(const int* point) {
 // !FUNC 0x004028a0 END
 
 // !FUNC 0x0042c2e0 BEGIN
-/* 42C2E0-42C318 00038 */
 uint CDSView::GetViewDataSize() {
     uint bytes = 0;
-    for (CDSView* child = static_cast<CDSView*>(children.GetFirst()); child; child = child->nextSibling())
+    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling())
         bytes += child->GetViewDataSize();
     return bytes;
 }
 // !FUNC 0x0042c2e0 END
 
 // !FUNC 0x0042c320 BEGIN
-/* 42C320-42C364 00044 */
 void CDSView::SaveViewData(void* data) {
     uchar* cursor = static_cast<uchar*>(data);
-    for (CDSView* child = static_cast<CDSView*>(children.GetFirst()); child; child = child->nextSibling()) {
+    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling()) {
         child->SaveViewData(cursor);
         cursor += child->GetViewDataSize();
     }
@@ -854,10 +752,9 @@ void CDSView::SaveViewData(void* data) {
 // !FUNC 0x0042c320 END
 
 // !FUNC 0x0042c370 BEGIN
-/* 42C370-42C3B4 00044 */
 void CDSView::LoadViewData(const void* data) {
     const uchar* cursor = static_cast<const uchar*>(data);
-    for (CDSView* child = static_cast<CDSView*>(children.GetFirst()); child; child = child->nextSibling()) {
+    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling()) {
         child->LoadViewData(cursor);
         cursor += child->GetViewDataSize();
     }
@@ -865,9 +762,8 @@ void CDSView::LoadViewData(const void* data) {
 // !FUNC 0x0042c370 END
 
 // !FUNC 0x0042c3e0 BEGIN
-/* 42C3E0-42C426 00046 */
 bool CDSView::CanLoseFocus(int reason) {
-    for (CDSView* child = static_cast<CDSView*>(children.GetFirst()); child; child = child->nextSibling()) {
+    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling()) {
         if (!child->CanLoseFocus(reason))
             return false;
     }
@@ -876,13 +772,11 @@ bool CDSView::CanLoseFocus(int reason) {
 // !FUNC 0x0042c3e0 END
 
 // !FUNC 0x00438f80 BEGIN
-/* 438F80-438F83 00003 */
 void CDSView::OnEvent(ushort, uint, uint) {
 }
 // !FUNC 0x00438f80 END
 
 // !FUNC 0x0042c700 BEGIN
-/* 42C700-42C768 00068 */
 void CDSView::RefreshInputChainCursor() {
     if (!DAT_004b3b88)
         return;
@@ -890,7 +784,7 @@ void CDSView::RefreshInputChainCursor() {
     if (!view)
         view = DAT_004b3b88->ResolveInputChainFromHitTest(static_cast<CDSApp*>(DAT_004b3b88)->mousePosition);
     for (; view; view = view->parent) {
-        if (view->options & 0x10) {
+        if (view->options & CustomCursor) {
             uint index = view->GetCursor(static_cast<CDSApp*>(DAT_004b3b88)->mousePosition);
             if (index) {
                 static_cast<CDSApp*>(DAT_004b3b88)->SetMouseIndex(index);
@@ -903,7 +797,6 @@ void CDSView::RefreshInputChainCursor() {
 // !FUNC 0x0042c700 END
 
 // !FUNC 0x0042ce30 BEGIN
-/* 42CE30-42CE94 00064 */
 void* __cdecl CDSView::CreateObject() {
     return new CDSView;
 }
