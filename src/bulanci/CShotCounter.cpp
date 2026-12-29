@@ -120,7 +120,6 @@ void CShotCounter::SetAmmo(CDSImage::Raster* icon, uchar count, uchar capacity) 
 
 // !FUNC 0x00427e30 BEGIN
 /* 427E30-427F6D 0013D */
-// Unmatched. The panel passes the counter's x and y coordinates at 428663.
 CShotCounter::CShotCounter(int x, int y) {
     CDSApp::ResourceProvider* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
     for (int i = 0; i < 3; ++i)
@@ -129,7 +128,8 @@ CShotCounter::CShotCounter(int x, int y) {
     limit = 0;
     bounds.SetOrigin(x, y);
     const CDSImage::Point& size = images[0]->dimensions;
-    bounds.SetCorner(bounds.left + size.x, bounds.top + size.y);
+    const CDSRect::Corner& pos = bounds.TopLeft();
+    bounds.SetCorner(pos.x + size.x, pos.y + size.y);
     images[3].AssignResource(catalog->GetResource(0x100a5, 0));
 }
 // !FUNC 0x00427e30 END

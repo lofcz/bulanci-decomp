@@ -20,7 +20,7 @@
 #include "CBitmap.h"
 #include <stdlib.h>
 
-static const uint gameModeMessages[] = { 56, 57, 96 };
+static uint gameModeMessages[] = { 56, 57, 96 };
 static const uint playerSequences[] = { 0x100b4, 0x100b5, 0x100b6, 0x100b7 };
 static ushort localCommands[] = { 210, 211, 212 };
 
