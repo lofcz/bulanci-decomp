@@ -10,14 +10,21 @@ void CDsString::release() {
         reinterpret_cast<_Globals*>(header())->CDsStringReleaseHeader();
 }
 
+// !PROLOGUE END
+
+// !FUNC 0x004011b0 BEGIN
 CDsString::CDsString(const CDsString& other) : data(0) {
     *this = other;
 }
+// !FUNC 0x004011b0 END
 
+// !FUNC 0x00401340 BEGIN
 CDsString::~CDsString() {
     release();
 }
+// !FUNC 0x00401340 END
 
+// !FUNC 0x0042d850 BEGIN
 void CDsString::EnsureUnique() {
     if (data && header()->references != 1) {
         wchar_t* replacement = reinterpret_cast<wchar_t*>(_Globals::CDsStringAllocAndCopyWide(
@@ -27,7 +34,9 @@ void CDsString::EnsureUnique() {
         data = replacement;
     }
 }
+// !FUNC 0x0042d850 END
 
+// !FUNC 0x0042dc50 BEGIN
 CDsString& CDsString::Clear() {
     if (data) {
         EnsureUnique();
@@ -35,7 +44,7 @@ CDsString& CDsString::Clear() {
     }
     return *this;
 }
-// !PROLOGUE END
+// !FUNC 0x0042dc50 END
 
 // !FUNC 0x00401350 BEGIN
 CDsString CDsString::GetPathExtension() const {
@@ -52,6 +61,7 @@ int CDsString::Compare(const wchar_t* text) const {
 }
 // !FUNC 0x0042d3f0 END
 
+// !FUNC 0x0042d490 BEGIN
 CDsString& CDsString::operator=(const CDsString& other) {
     int length = other.Length();
     if (data && length <= header()->capacity && header()->references == 1) {
@@ -66,6 +76,7 @@ CDsString& CDsString::operator=(const CDsString& other) {
     }
     return *this;
 }
+// !FUNC 0x0042d490 END
 
 // !FUNC 0x0042d510 BEGIN
 void CDsString::Assign(const wchar_t* text) {
@@ -163,6 +174,13 @@ void CDsString::SplitDirectory(CDsString* directory, CDsString* name) const {
 }
 // !FUNC 0x0042dec0 END
 
+// !FUNC 0x0042dfc0 BEGIN
+CDsString& CDsString::UpdatePath(const wchar_t* directory, const wchar_t* name) {
+    STUB_BODY();
+    return *this;
+}
+// !FUNC 0x0042dfc0 END
+
 // !FUNC 0x0042e0e0 BEGIN
 CDsString CDsString::GetDirectory() const {
     CDsString directory;
@@ -170,6 +188,15 @@ CDsString CDsString::GetDirectory() const {
     return directory;
 }
 // !FUNC 0x0042e0e0 END
+
+// !FUNC 0x0042e230 BEGIN
+CDsString& CDsString::SetPath(const wchar_t* directory, const wchar_t* name) {
+    CDsString folder(directory);
+    CDsString file(name);
+    const wchar_t* empty = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0);
+    return UpdatePath(folder.data ? folder.data : empty, file.data ? file.data : empty);
+}
+// !FUNC 0x0042e230 END
 
 // !FUNC 0x0042e2f0 BEGIN
 CDsString& CDsString::ReadNarrow(IDSStream* stream) {
@@ -183,3 +210,9 @@ void CDsString::WriteNarrow(IDSStream* stream) const {
     STUB_BODY();
 }
 // !FUNC 0x0042e400 END
+
+// !FUNC 0x0042dab0 BEGIN
+void CDsWideConversion::Convert(const char* source, uint codePage) {
+    STUB_BODY();
+}
+// !FUNC 0x0042dab0 END

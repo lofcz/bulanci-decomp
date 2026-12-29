@@ -17,13 +17,23 @@ class CDsString {
     void release();
 public:
     CDsString() : data(0) {}
+// !DECL 0x00401190 BEGIN
     CDsString(const wchar_t* text) : data(0) { Assign(text); }
+// !DECL 0x00401190 END
+// !DECL 0x004011b0 BEGIN
     CDsString(const CDsString& other);
+// !DECL 0x004011b0 END
+// !DECL 0x00401340 BEGIN
     ~CDsString();
+// !DECL 0x00401340 END
 
     int Length() const { return data ? header()->length : 0; }
+// !DECL 0x0042d850 BEGIN
     void EnsureUnique();
+// !DECL 0x0042d850 END
+// !DECL 0x0042dc50 BEGIN
     CDsString& Clear();
+// !DECL 0x0042dc50 END
 
 // !DECL 0x00401350 BEGIN
     CDsString GetPathExtension() const;
@@ -31,7 +41,9 @@ public:
 // !DECL 0x0042d3f0 BEGIN
     int Compare(const wchar_t* text) const;
 // !DECL 0x0042d3f0 END
+// !DECL 0x0042d490 BEGIN
     CDsString& operator=(const CDsString& other);
+// !DECL 0x0042d490 END
 // !DECL 0x0042d510 BEGIN
     void Assign(const wchar_t* text);
 // !DECL 0x0042d510 END
@@ -50,9 +62,17 @@ public:
 // !DECL 0x0042dec0 BEGIN
     void SplitDirectory(CDsString* directory, CDsString* name) const;
 // !DECL 0x0042dec0 END
+// !DECL 0x0042dfc0 BEGIN
+    CDsString& UpdatePath(const wchar_t* directory, const wchar_t* name);
+// !DECL 0x0042dfc0 END
+
 // !DECL 0x0042e0e0 BEGIN
     CDsString GetDirectory() const;
 // !DECL 0x0042e0e0 END
+// !DECL 0x0042e230 BEGIN
+    CDsString& SetPath(const wchar_t* directory, const wchar_t* name);
+// !DECL 0x0042e230 END
+
 // !DECL 0x0042e2f0 BEGIN
     CDsString& ReadNarrow(IDSStream* stream);
 // !DECL 0x0042e2f0 END
@@ -62,5 +82,15 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CDsString) == 4);
+
+class CDsWideConversion {
+public:
+    wchar_t* text;
+    wchar_t buffer[0x4000];
+
+// !DECL 0x0042dab0 BEGIN
+    void Convert(const char* source, uint codePage);
+// !DECL 0x0042dab0 END
+};
 
 #endif

@@ -2,7 +2,6 @@
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
-#include "CDSEasyMemStream.h"
 #include "CDSGZipStream.h"
 #include "CDSSimpleException.h"
 #include "CDSException.h"
@@ -12,7 +11,7 @@ namespace BulanciRegistry {
 Key::Key() {
 	const uint localMachine = 0x80000002;
 	const uint allAccess = 0xf003f;
-	short* subkey = *reinterpret_cast<short**>(&PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000);
+	const wchar_t* subkey = *reinterpret_cast<const wchar_t**>(&PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000);
 	reinterpret_cast<_Globals*>(this)->CDSRegKey_ctor(localMachine, subkey, allAccess);
 }
 
@@ -22,12 +21,11 @@ Key::~Key() {
 }
 
 MemoryStream::MemoryStream() {
-	reinterpret_cast<CDSEasyMemStream*>(this)->CDSEasyMemStream_ctor(
-	    reinterpret_cast<uchar*>(0x1000), 0x800);
+	object()->CDSEasyMemStream_ctor(0x1000, 0x800);
 }
 
 MemoryStream::~MemoryStream() {
-	reinterpret_cast<CDSEasyMemStream*>(this)->CDSEasyMemStream_dtor();
+	object()->CDSEasyMemStream_dtor();
 }
 
 GZipStream::GZipStream(IDSStream* source) {
@@ -511,21 +509,6 @@ CDSFileStream* CBulanci::CBulanci_CreateCDSFileStream(void* param_1) { STUB_BODY
 /* 42D970-42DAA3 00133 */
 uchar CBulanci::CBulanci_AssignTempPathWithTrailingBackslash(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042d970 END
-
-// !FUNC 0x0042dab0 BEGIN
-/* 42DAB0-42DB5F 000AF */
-uchar CBulanci::CDsString_AssignFromMultiByte(int param_1, int param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0042dab0 END
-
-// !FUNC 0x0042dfc0 BEGIN
-/* 42DFC0-42E0D1 00111 */
-void* CBulanci::CBulanci_JoinPathDirectoryAndBase(short* param_1, short* param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0042dfc0 END
-
-// !FUNC 0x0042e230 BEGIN
-/* 42E230-42E2E8 000B8 */
-void* CBulanci::CBulanci_FormatPathPair(short* param_1, short* param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0042e230 END
 
 // !FUNC 0x0042e6c0 BEGIN
 /* 42E6C0-42E729 00069 */

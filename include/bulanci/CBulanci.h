@@ -5,6 +5,7 @@
 
 #include "CDsString.h"
 #include "CDynPtrArray.h"
+#include "CDSEasyMemStream.h"
 
 // Legacy UI declarations still pass their text as CBulanci.
 class CBulanci : public CDsString {
@@ -288,15 +289,6 @@ public:
 	// !DECL 0x0042d970 BEGIN
 	/* 42D970 */ static uchar CBulanci_AssignTempPathWithTrailingBackslash(uchar param_1);
 	// !DECL 0x0042d970 END
-	// !DECL 0x0042dab0 BEGIN
-	/* 42DAB0 */ uchar CDsString_AssignFromMultiByte(int param_1, int param_2);
-	// !DECL 0x0042dab0 END
-	// !DECL 0x0042dfc0 BEGIN
-	/* 42DFC0 */ void* CBulanci_JoinPathDirectoryAndBase(short* param_1, short* param_2);
-	// !DECL 0x0042dfc0 END
-	// !DECL 0x0042e230 BEGIN
-	/* 42E230 */ void* CBulanci_FormatPathPair(short* param_1, short* param_2);
-	// !DECL 0x0042e230 END
 	// !DECL 0x0042e6c0 BEGIN
 	/* 42E6C0 */ uchar PackTimeToDword(uint* param_1, uint param_2, uint param_3, uint param_4);
 	// !DECL 0x0042e6c0 END
@@ -410,16 +402,15 @@ namespace BulanciRegistry {
 		StreamBase& operator=(const StreamBase&);
 	};
 
-	struct MemoryStream : StreamBase {
-		uint cursor;
-		uint size;
-		uint capacity;
-		uint growth;
-		uint ringOffset;
-		uchar* buffer;
-
+	struct MemoryStream {
 		MemoryStream();
 		~MemoryStream();
+		IDSStream* stream() { return object(); }
+	private:
+		uint storage[sizeof(CDSEasyMemStream) / sizeof(uint)];
+		CDSEasyMemStream* object() { return reinterpret_cast<CDSEasyMemStream*>(storage); }
+		MemoryStream(const MemoryStream&);
+		MemoryStream& operator=(const MemoryStream&);
 	};
 
 	struct GZipStream : StreamBase {
