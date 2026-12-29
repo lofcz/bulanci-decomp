@@ -8,7 +8,6 @@ class CHistoryDlg : public CWindow {
     struct Pages : CDynPtrArray {
         ~Pages() {
             size = 0;
-            CDSPtrSlotVec_Resize(0);
         }
     };
     struct PageRef {
@@ -35,7 +34,7 @@ public:
 	/* 4231D0 */ CHistoryDlg();
 	// !DECL 0x004231d0 END
 	// !DECL 0x00423430 BEGIN
-	/* 423430 */ uchar* CHistoryDlg_GetClassTable();
+	/* 423430 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00423430 END
 	// !DECL 0x00423440 BEGIN
 	// !DECL 0x00423440 END

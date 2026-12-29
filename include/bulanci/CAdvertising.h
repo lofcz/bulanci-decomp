@@ -30,7 +30,7 @@ public:
 	/* 40E5F0 */ CAdvertising();
 	// !DECL 0x0040e5f0 END
 	// !DECL 0x0040e710 BEGIN
-	/* 40E710 */ uchar* GetClassId();
+	/* 40E710 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040e710 END
 	// !DECL 0x0040e720 BEGIN
 	/* 40E720 */ uchar CAdvertising_ScalarDeletingDtor_thunk_Sub10(uchar param_1);

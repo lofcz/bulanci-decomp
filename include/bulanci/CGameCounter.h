@@ -22,7 +22,7 @@ public:
 	/* 40BC20 */ CGameCounter();
 	// !DECL 0x0040bc20 END
 	// !DECL 0x0040bca0 BEGIN
-	/* 40BCA0 */ uchar* GetClassIdentifier();
+	/* 40BCA0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040bca0 END
 	// !DECL 0x0040bcb0 BEGIN
 	// !DECL 0x0040bcb0 END

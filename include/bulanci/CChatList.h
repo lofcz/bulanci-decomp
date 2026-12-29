@@ -15,7 +15,7 @@ public:
 	/* 40D010 */ void* CChatList_BuildAt(int* param_1, int param_2, uint param_3);
 	// !DECL 0x0040d010 END
 	// !DECL 0x0040d090 BEGIN
-	/* 40D090 */ uchar* CChatList_GetTypeDescriptor();
+	/* 40D090 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040d090 END
 	// !DECL 0x0040d0b0 BEGIN
 	/* 40D0B0 */ uchar CChatList_OnEvent(short param_1, int param_2, uint* param_3);

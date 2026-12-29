@@ -26,7 +26,7 @@ public:
 	/* 403D60 */ virtual bool CDSView_OnKeyDown(uchar key, bool repeat);
 	// !DECL 0x00403d60 END
 	// !DECL 0x004049b0 BEGIN
-	/* 4049B0 */ uchar* CWindow_GetTypeDescriptor();
+	/* 4049B0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x004049b0 END
 	// !DECL 0x00405560 BEGIN
 	/* 405560 */ CWindow(CDSRect rect, bool paintBackground);

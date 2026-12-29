@@ -6,8 +6,8 @@
 
 // !FUNC 0x0040e100 BEGIN
 /* 40E100-40E106 00006 */
-uchar* CLoadingLevel::CLoadingLevel_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b3618);
+char** CLoadingLevel::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3618);
 }
 // !FUNC 0x0040e100 END
 

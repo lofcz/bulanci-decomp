@@ -11,8 +11,8 @@ uchar CListBox::CListBox::CListBox_RenderItem(int* param_1, int param_2) { STUB_
 
 // !FUNC 0x00408290 BEGIN
 /* 408290-408296 00006 */
-uchar* CListBox::CListBox::CListBox_GetTypeDescriptor() {
-    return reinterpret_cast<uchar*>(&DAT_004b33e0);
+char** CListBox::CListBox::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b33e0);
 }
 // !FUNC 0x00408290 END
 

@@ -56,8 +56,8 @@ bool CAdvertising::CDSView_OnKeyDown(uchar key, bool repeat) {
 
 // !FUNC 0x0040e710 BEGIN
 /* 40E710-40E716 00006 */
-uchar* CAdvertising::GetClassId() {
-    return reinterpret_cast<uchar*>(&DAT_004b36cc);
+char** CAdvertising::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b36cc);
 }
 // !FUNC 0x0040e710 END
 

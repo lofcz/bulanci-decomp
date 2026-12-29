@@ -16,8 +16,8 @@ uchar CHistoryDlg::CHistoryDlg_OnEvent(ushort param_1) { STUB_BODY(); return 0; 
 
 // !FUNC 0x00423430 BEGIN
 /* 423430-423436 00006 */
-uchar* CHistoryDlg::CHistoryDlg_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b38d4);
+char** CHistoryDlg::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b38d4);
 }
 // !FUNC 0x00423430 END
 

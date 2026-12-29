@@ -20,7 +20,7 @@ public:
 	/* 408200 */ ~CListBox();
 	// !DECL 0x00408200 END
 	// !DECL 0x00408290 BEGIN
-	/* 408290 */ uchar* CListBox_GetTypeDescriptor();
+	/* 408290 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00408290 END
 	// !DECL 0x00408350 BEGIN
 	/* 408350 */ void* CListBox_vDtor(uint flags);

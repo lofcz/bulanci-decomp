@@ -17,8 +17,8 @@ void* CChatList::CChatList_BuildAt(int* param_1, int param_2, uint param_3) { ST
 
 // !FUNC 0x0040d090 BEGIN
 /* 40D090-40D096 00006 */
-uchar* CChatList::CChatList_GetTypeDescriptor() {
-    return reinterpret_cast<uchar*>(&DAT_004b3668);
+char** CChatList::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3668);
 }
 // !FUNC 0x0040d090 END
 
