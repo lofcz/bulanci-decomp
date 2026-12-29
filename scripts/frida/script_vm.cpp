@@ -17,7 +17,6 @@ extern "C" {
     CDSAllocator DAT_004b7c94;
     ClassRegEntry DAT_004b7bfc(1, 0, 0);
     uchar PTR_DAT_004afd18;
-    extern const CDSObject::Vtable CDSObject_vftable = {};
 }
 
 static int allocations;
@@ -58,12 +57,17 @@ uchar* IDSStream::GetInterfaceTypeInfo() { abort(); }
 uchar* IDSClonable::GetInterfaceTypeInfo() { abort(); }
 void CDsString::Header::Release() { abort(); }
 void CDsString::Write(IDSStream*) const { abort(); }
+CDsString& CDsString::Read(IDSStream*) { abort(); }
 void CDsString::WriteLine(IDSStream*, const wchar_t*) const { abort(); }
 CDsString& CDsString::Assign(const wchar_t*) { abort(); }
 CDsString& CDsString::Assign(long) { abort(); }
 void CDSSimpleException::CDSSimpleException_Throw(uint, uint) { abort(); }
-CDSException* CDSException::Initialize() { abort(); }
+CDSException::CDSException() { abort(); }
+char** CDSException::GetObjectClassTable() { abort(); }
+void CDSException::ReleaseObject() { abort(); }
 CDSStreamException::CDSStreamException(uint, IDSStream*, DWORD) { abort(); }
+char** CDSStreamException::GetObjectClassTable() { abort(); }
+const wchar_t* CDSStreamException::FormatMessage(const wchar_t*) { abort(); }
 
 struct TestCase {
     uint size;
@@ -119,7 +123,7 @@ static void checkObjects() {
         CDSRegisteredObject* object = input.ReadObject();
         output.WriteObject(object);
         if (object)
-            object->objectVtable->release(object);
+            object->ReleaseObject();
     }
     printf("%d", int(input.TellPosition()));
     for (int i = 0; i < output.GetSize(); ++i)

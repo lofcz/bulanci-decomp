@@ -47,18 +47,6 @@ bool IDSResource::DefaultResourceFlag() {
 }
 // !FUNC 0x00409480 END
 
-// !FUNC 0x00434250 BEGIN
-/* 434250-434263 00013 */
-void IDSResource::Detach() {
-    CDSResInfo* linked = info;
-    if (linked) {
-        linked->resource = 0;
-        linked->owner = 0;
-        info = 0;
-    }
-}
-// !FUNC 0x00434250 END
-
 // !FUNC 0x004339f0 BEGIN
 /* 4339F0-4339F6 00006 */
 char** CDSResInfo::GetObjectClassTable() {

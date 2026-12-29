@@ -16,8 +16,7 @@ class CDSResourceSign : public CDSObject, public IDSStreamable,
 
 public:
     const CDate& GetDate() const { return date; }
-    virtual uchar* GetInterfaceTypeInfo();
-    virtual CDSObject* GetOwner();
+    virtual CDSObject* GetOwner() { return this; }
 	// !DECL 0x00434310 BEGIN
 	/* 434310 */ virtual void Serialize(IDSStream* stream);
 	// !DECL 0x00434310 END
@@ -53,18 +52,8 @@ public:
 	// !DECL 0x004349a0 BEGIN
 	// !DECL 0x004349a0 END
 
-	// !DECL 0x0047d1d0 BEGIN
-	/* 47D1D0 */ uchar RegisterCDSResourceSignAsClass94();
-	// !DECL 0x0047d1d0 END
-	// !DECL 0x0047d200 BEGIN
-	/* 47D200 */ uchar RegisterCDSResourceSignAuxClass1();
-	// !DECL 0x0047d200 END
-	// !DECL 0x0047d230 BEGIN
-	/* 47D230 */ uchar RegisterCDSResourceSignAuxClass2();
-	// !DECL 0x0047d230 END
-	// !DECL 0x0047d260 BEGIN
-	/* 47D260 */ uchar RegisterCDSResourceSignAuxClass3();
-	// !DECL 0x0047d260 END
 };
+
+STATIC_ASSERT(sizeof(CDSResourceSign) == 0x28);
 
 #endif

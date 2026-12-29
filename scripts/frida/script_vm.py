@@ -183,7 +183,8 @@ def native(work, cases):
     for unit in (source, engine / "CDSScript.cpp", engine / "CDSEasyMemStream.cpp",
                  engine / "IDSStream.cpp", engine / "CDSClassRegistry.cpp",
                  engine / "CDSObject.cpp", engine / "CDSFilterStream.cpp",
-                 engine / "CDSResInfo.cpp", engine / "CDSStrmResInfo.cpp"):
+                 engine / "CDSResInfo.cpp", engine / "CDSStrmResInfo.cpp",
+                 engine / "CDSResourceSign.cpp", engine / "CDate.cpp"):
         output = work / (unit.stem + ".obj")
         output.write_bytes(leaf.compile_unit(unit))
         objects.append(leaf.winpath(output))
