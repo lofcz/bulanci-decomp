@@ -36,6 +36,9 @@ public:
 		Point(const Point& point) : x(point.x), y(point.y) {}
 		Point(int left, int top) : x(left), y(top) {}
 		void Set(int a, int b) { x = a; y = b; }
+		bool operator!=(const Point& point) const {
+			return x != point.x || y != point.y;
+		}
 		Point& operator=(const Point& point) {
 			x = point.x;
 			y = point.y;
