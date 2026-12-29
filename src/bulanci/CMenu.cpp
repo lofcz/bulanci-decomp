@@ -163,11 +163,6 @@ uchar CMenu::CMenu_LoadBackgroundResource(uint param_1) { STUB_BODY(); return 0;
 uchar CMenu::CMenu_CmdDispatch(ushort param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00425970 END
 
-// !FUNC 0x0042c000 BEGIN
-/* 42C000-42C03A 0003A */
-void CMenu::CMenu_DetachChild(uchar param_1) { STUB_BODY(); }
-// !FUNC 0x0042c000 END
-
 // !FUNC 0x004265e0 BEGIN
 /* 4265E0-426CD9 006F9 */
 uchar CMenu::CMenu_ctor_with_ui(uint param_1, uchar param_2) { STUB_BODY(); return 0; }

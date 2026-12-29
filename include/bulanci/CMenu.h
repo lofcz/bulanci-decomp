@@ -100,9 +100,6 @@ public:
 	// !DECL 0x00425970 BEGIN
 	/* 425970 */ uchar CMenu_CmdDispatch(ushort param_1);
 	// !DECL 0x00425970 END
-	// !DECL 0x0042c000 BEGIN
-	/* 42C000 */ void CMenu_DetachChild(uchar param_1);
-	// !DECL 0x0042c000 END
 
 	// !DECL 0x004265e0 BEGIN
 	/* 4265E0 */ uchar CMenu_ctor_with_ui(uint param_1, uchar param_2);
