@@ -3,13 +3,17 @@
 #include "CDSApp.h"
 #include <stdlib.h>
 
+enum { MaxPauseMs = 4000, ShowTimeMs = 100, ScratchColor = 0x3f3f3f, Opaque = 0xffffff };
+
+static inline int RandomBelow(int limit) {
+    return rand() * limit / (RAND_MAX + 1);
+}
+
 // !FUNC 0x0047c0e0 BEGIN
-ClassRegEntry ruchClass(0x7d2, &DAT_004b3bac,
-    CRuch::CreateObject);
+ClassRegEntry ruchClass(CRuch::ClassId, &DAT_004b3bac, CRuch::CreateObject);
 // !FUNC 0x0047c0e0 END
 
 // !FUNC 0x0047e400 BEGIN
-// Compiler-generated cleanup for ruchClass.
 // !FUNC 0x0047e400 END
 
 // !FUNC 0x0047c110 BEGIN
@@ -18,28 +22,25 @@ CDSInterfaceLink ruchUpdated(&ruchClass, &DAT_004b7c40,
 // !FUNC 0x0047c110 END
 
 // !FUNC 0x0047e410 BEGIN
-// Compiler-generated cleanup for ruchUpdated.
 // !FUNC 0x0047e410 END
 
 // !FUNC 0x00423c20 BEGIN
-/* 423C20-423D00 000E0 */
 CRuch::CRuch() {
-    const RECT& viewport = DAT_004b3b88->*(&CRuch::bounds);
+    const RECT& viewport = DAT_004b3b88->GetBounds();
     int width = viewport.right - viewport.left;
     int height = viewport.bottom - viewport.top;
-    int x = rand() * width / 32768;
+    int x = RandomBelow(width);
     bounds.left = x;
     bounds.top = 0;
     bounds.right = x + 1;
     bounds.bottom = height;
     Hide();
-    Scheduler_RegisterEventSlot(0, rand() * 4001 / 32768,
+    Scheduler_RegisterEventSlot(0, RandomBelow(MaxPauseMs + 1),
                                 EventSlot::TrackTime | EventSlot::Repeat);
 }
 // !FUNC 0x00423c20 END
 
 // !FUNC 0x00423d00 BEGIN
-/* 423D00-423D06 00006 */
 ClassRegEntry* CRuch::GetObjectClassTable() {
     return &ruchClass;
 }
@@ -64,26 +65,23 @@ ClassRegEntry* CRuch::GetObjectClassTable() {
 // !FUNC 0x00423dc0 END
 
 // !FUNC 0x00423de0 BEGIN
-/* 423DE0-423E5E 0007E */
 void CRuch::OnTimer(uint) {
     if (viewFlags & Visible) {
-        Scheduler_SetEventDelayMs(0, rand() * 4001 / 32768);
+        Scheduler_SetEventDelayMs(0, RandomBelow(MaxPauseMs + 1));
         Hide();
-        const RECT& viewport = DAT_004b3b88->*(&CRuch::bounds);
-        int lastColumn = viewport.right - viewport.left - 1;
-        SetPosition(rand() * (lastColumn + 1) / 32768, 0);
+        int lastColumn = DAT_004b3b88->Width() - 1;
+        SetPosition(RandomBelow(lastColumn + 1), 0);
     } else {
-        Scheduler_SetEventDelayMs(0, 100);
+        Scheduler_SetEventDelayMs(0, ShowTimeMs);
         Show();
     }
 }
 // !FUNC 0x00423de0 END
 
 // !FUNC 0x00423e60 BEGIN
-/* 423E60-423E95 00035 */
 void CRuch::Render() {
     static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer()->DrawVerticalLine(
-        screenBounds.left, screenBounds.top, screenBounds.bottom, 0x3f3f3f, 0xffffff);
+        screenBounds.left, screenBounds.top, screenBounds.bottom, ScratchColor, Opaque);
 }
 // !FUNC 0x00423e60 END
 
@@ -101,9 +99,7 @@ void CRuch::SetEnabled(bool enabled) {
 // !FUNC 0x00423ea0 END
 
 // !FUNC 0x00424430 BEGIN
-/* 424430-424497 00067 */
 void* CRuch::CreateObject() {
     return new CRuch;
 }
 // !FUNC 0x00424430 END
-

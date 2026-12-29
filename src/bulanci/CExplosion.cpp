@@ -68,13 +68,6 @@ void* CExplosion::CreateObject() {
 }
 // !FUNC 0x0041be00 END
 
-static inline void OffsetByOrigin(RECT& rect, const RECT& origin) {
-    rect.left += origin.left;
-    rect.top += origin.top;
-    rect.right += origin.left;
-    rect.bottom += origin.top;
-}
-
 // !FUNC 0x0041ce30 BEGIN
 CExplosion::CExplosion(const RECT* source, uchar owner) {
     enum { ExplosionSequence = 0x100b2 };
@@ -87,9 +80,9 @@ CExplosion::CExplosion(const RECT* source, uchar owner) {
 
     bounds.Offset((source->right - source->left - bounds.right) / 2,
                   (source->bottom - source->top - bounds.bottom) / 2);
-    OffsetByOrigin(bounds, *source);
+    bounds.OffsetByOrigin(*source);
     CDSAudioPlayer::PlayAndRelease(
-        CDSAudioBank::TriggerBankSample(1, effectsBank, CWeapon::Explosion,
+        CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, effectsBank, CWeapon::Explosion,
             _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
     SetDepthOffset(0);
 }
