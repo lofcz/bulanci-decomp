@@ -69,16 +69,25 @@ typedef unsigned int WPARAM;
 typedef long LPARAM;
 typedef long LRESULT;
 
-/* Win32 sync / kernel types -- only stubs, just enough that signatures
- * involving them compile. */
-struct _RTL_CRITICAL_SECTION;
-typedef struct _RTL_CRITICAL_SECTION CRITICAL_SECTION;
-typedef CRITICAL_SECTION *LPCRITICAL_SECTION;
+/* Win32 synchronization and kernel types for the 32-bit target. */
 typedef void *HANDLE;
 typedef void *HMODULE;
 typedef void *HINSTANCE;
 
 #define DWORD_PTR DWORD
+
+struct _RTL_CRITICAL_SECTION_DEBUG;
+struct _RTL_CRITICAL_SECTION {
+    _RTL_CRITICAL_SECTION_DEBUG* DebugInfo;
+    long LockCount;
+    long RecursionCount;
+    HANDLE OwningThread;
+    HANDLE LockSemaphore;
+    DWORD_PTR SpinCount;
+};
+typedef struct _RTL_CRITICAL_SECTION CRITICAL_SECTION;
+typedef CRITICAL_SECTION *LPCRITICAL_SECTION;
+STATIC_ASSERT(sizeof(CRITICAL_SECTION) == 0x18);
 
 #define NULL 0
 #define TRUE 1
