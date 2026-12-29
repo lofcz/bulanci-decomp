@@ -268,6 +268,7 @@ bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() {
         bool positionUpdated = false;
         bool ended;
         bool complete = false;
+        bool canRefill = false;
         if (soundBuffer) {
             DWORD status;
             if (soundBuffer->GetStatus(&status) < 0) {
@@ -278,17 +279,7 @@ bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() {
             if ((status & BufferLost) || !(status & Playing)) {
                 complete = true;
             } else if ((status & Looping) && !refillPending && streaming) {
-                ended = UpdatePlaybackPosition();
-                positionUpdated = true;
-                if (!ended) {
-                    uint boundary = playCursor / chunkBytes * chunkBytes;
-                    if (boundary < writeCursor)
-                        boundary += bufferBytes;
-                    if (boundary > writeCursor + chunkBytes) {
-                        refillPending = true;
-                        requestFill = true;
-                    }
-                }
+                canRefill = true;
             }
         } else {
             if (playing && !looping && DAT_004b3bd8 - startTime > input.source->DurationMs())
@@ -296,23 +287,27 @@ bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() {
             if (!playing) {
                 complete = true;
             } else if (!refillPending && streaming) {
-                ended = UpdatePlaybackPosition();
-                positionUpdated = true;
-                if (!ended) {
-                    uint boundary = playCursor / chunkBytes * chunkBytes;
-                    if (boundary < writeCursor)
-                        boundary += bufferBytes;
-                    if (boundary > writeCursor + chunkBytes) {
-                        refillPending = true;
-                        requestFill = true;
-                    }
-                }
+                canRefill = true;
             }
         }
         if (complete) {
             active = false;
             currentSound->PostEvent(0x200, 1, reinterpret_cast<uint>(this), 0);
             return false;
+        }
+
+        if (canRefill) {
+            ended = UpdatePlaybackPosition();
+            positionUpdated = true;
+            if (!ended) {
+                uint boundary = playCursor / chunkBytes * chunkBytes;
+                if (boundary < writeCursor)
+                    boundary += bufferBytes;
+                if (boundary > writeCursor + chunkBytes) {
+                    refillPending = true;
+                    requestFill = true;
+                }
+            }
         }
         if (video) {
             if (!positionUpdated)
