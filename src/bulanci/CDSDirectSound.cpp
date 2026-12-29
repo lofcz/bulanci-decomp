@@ -82,8 +82,8 @@ void CDSDirectSound::CDSView_DispatchEvent(CDSEventRecord* event) {
     if (event->category != 0x200 || event->message != 1)
         return;
     CDSAudioPlayer* player = reinterpret_cast<CDSAudioPlayer*>(event->first);
-    if (player->flags[1]) {
-        IDSEventHandler* listener = static_cast<IDSEventHandler*>(player->context);
+    if (player->notifyOnCompletion) {
+        IDSEventHandler* listener = player->receiver;
         if (listener && listener != this)
             listener->SendEvent(0x200, 1, reinterpret_cast<uint>(player), 0);
     }
