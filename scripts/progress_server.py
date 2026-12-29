@@ -5,6 +5,7 @@ from bisect import bisect_right
 from collections import defaultdict
 import csv
 from functools import lru_cache
+import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -15,6 +16,7 @@ import time
 import traceback
 
 from check_matches import BUILD, MANIFEST, ROOT, UnitCache, atomic_write, ledgers, number, submissions, verify
+import build_game
 import check_image_handlers
 import check_startup
 import image_ranges
@@ -30,6 +32,22 @@ QUEUE = BUILD / "queue/functions.csv"
 PAGE = Path(__file__).with_name("progress") / "index.html"
 HISTORY = BUILD / "progress.jsonl"
 LAST = BUILD / "progress-last.json"
+
+
+@lru_cache(maxsize=1)
+def _digest(path, inode, modified, changed, size):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def saved_build(path):
+    """Report the saved executable independently of current source coverage."""
+    try:
+        info = path.stat()
+        digest = _digest(path, info.st_ino, info.st_mtime_ns, info.st_ctime_ns, info.st_size)
+    except FileNotFoundError:
+        return None
+    return dict(sha256=digest, bytes=info.st_size, built_at=int(info.st_mtime),
+                exact=digest == build_game.RELEASE_SHA256)
 
 
 @lru_cache(maxsize=1)
@@ -410,6 +428,7 @@ def refresh(server):
                 checked = int(time.time())
                 last = current
             data = snapshot(entries, errors, checked, history, extra)
+            data["release"] = saved_build(build_game.EXACT_OUT / "bulanci.exe")
             content = json.dumps(data, separators=(",", ":"))
             if not server.progress or server.busy:
                 atomic_write(LAST, content)

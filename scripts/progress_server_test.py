@@ -10,6 +10,23 @@ from progress_server import byte_counts, covered_ranges, display_name, executabl
 
 
 class CoverageTest(unittest.TestCase):
+    def test_saved_executable_is_checked_again_after_replacement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "bulanci.exe"
+            self.assertIsNone(progress_server.saved_build(path))
+            path.write_bytes(b"abc")
+            digest = progress_server.hashlib.sha256(b"abc").hexdigest()
+            with patch.object(progress_server.build_game, "RELEASE_SHA256", digest):
+                result = progress_server.saved_build(path)
+                self.assertTrue(result["exact"])
+                self.assertEqual(result["bytes"], 3)
+                other = path.with_suffix(".tmp")
+                other.write_bytes(b"abd")
+                other.replace(path)
+                self.assertFalse(progress_server.saved_build(path)["exact"])
+                path.unlink()
+                self.assertIsNone(progress_server.saved_build(path))
+
     def test_hourly_net_includes_rechecks_and_idle_hours(self):
         readings = [dict(time=t, matched=n, bytes=b) for t, n, b in (
             (100, 8, 24), (240, 2, 6), (3599, 10, 28), (3600, 9, 23),

@@ -27,6 +27,12 @@ section{border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shad
 .cards .track+small{display:block;color:#176b61;margin-top:8px}
 .breakdown{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;margin-bottom:18px;padding:13px 19px}
 .breakdown strong{font-size:14px}
+#release[hidden]{display:none}
+#release{gap:5px 16px}
+#releaseStatus{color:#ae2340;--color:var(--failed)}
+#release[data-exact=true] #releaseStatus{color:#176b61;--color:var(--covered)}
+#release time{margin-left:auto}
+#release code{color:var(--muted);overflow-wrap:anywhere}
 #proofGroups{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
 #proofGroups button{border:0;padding:3px 0;color:#176b61;text-align:left;background:none}
 #proofGroups button:hover{text-decoration:underline}
@@ -94,6 +100,10 @@ aside .muted{margin-top:10px}
 </nav></header>
 <main>
 <div class="row intro"><h1>Matching progress</h1><small id="verified"></small></div>
+<section class="breakdown" id="release" hidden>
+  <strong class="dot" id="releaseStatus"></strong><span id="releaseBytes"></span>
+  <code>build/exact/bulanci.exe</code><time id="releaseTime"></time>
+</section>
 <div class="cards">
 <section class="primary"><div class="label">Direct source matches</div><div class="big" id="pct">—</div><svg id="trend" viewBox="0 0 160 50" preserveAspectRatio="none"></svg><small id="count"></small><div class="track" id="coverage"></div><small id="separate"></small></section>
 <section><div class="label">Source bytes matched</div><div class="big" id="bytePct">—</div><small id="byteCount"></small><div class="track" id="byteBar"></div><small id="byteSeparate"></small></section>
@@ -198,6 +208,14 @@ function render(){
 function update(d){
   $('head').textContent=d.head.slice(0,8)
   $('verified').textContent='Last verified '+stamp(d.verified_at)
+  $('release').hidden=!d.release
+  if(d.release){
+    $('release').dataset.exact=d.release.exact
+    $('release').title='SHA-256 '+d.release.sha256
+    $('releaseStatus').textContent=d.release.exact?'Executable matches byte for byte':'Executable differs from release'
+    $('releaseBytes').textContent=fmt(d.release.bytes)+' bytes'
+    $('releaseTime').textContent='Built '+stamp(d.release.built_at)
+  }
   functions=d.functions
   const separate=functions.filter(f=>f.status==='covered')
   const groupsByProof=new Map()
