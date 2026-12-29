@@ -2,10 +2,11 @@
 #define _C_LEVEL_LIST
 
 #include "CListBox.h"
-#include "CBulanci.h"
+#include "CBulanciConfigStore.h"
 
 class CLevelList : public CListBox {
     typedef CBulanciConfigStore::Level Level;
+    enum { LevelTextInset = 5 };
 
     static Level* ItemLevel(const CItemInfo* item) {
         return reinterpret_cast<Level*>(item->Associated());

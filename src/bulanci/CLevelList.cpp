@@ -5,7 +5,7 @@
 // !PROLOGUE END
 #include "CDSApp.h"
 #include "CListBoxItem.h"
-#include "CDSFont.h"
+#include "CControls.h"
 
 // !FUNC 0x0040b0c0 BEGIN
 CLevelList::CLevelList() : CListBox(ViewRect(30, 270, 230, 440), 190, ByRow) {}
@@ -27,9 +27,9 @@ void* __cdecl CLevelList::CreateObject() {
 void CLevelList::RenderItem(const RECT& bounds, const CItemInfo* entry) {
     const CListBoxItem* item = static_cast<const CListBoxItem*>(entry);
     if (!item->IsSelected())
-        style.color = 0x858585;
+        style.color = ControlColor::NormalTint;
     RECT area = bounds;
-    area.left += 5;
+    area.left += LevelTextInset;
     area.right -= TextInset;
     const wchar_t* text = item->Text() ? item->Text() : emptyListText;
     Font()->LayOutAndRender(text, &area, dsApp->GetBackBuffer(), style);

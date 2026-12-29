@@ -4,6 +4,7 @@
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "_Globals.h"
+#include "CControls.h"
 
 namespace {
     enum ScrollImage {
@@ -38,17 +39,17 @@ void CScrollBar::ReleaseObject() {
 
 // !FUNC 0x00402e80 BEGIN
 void CScrollBar::DrawHorizontalTrack(IDSImage* image, int x, int y, int endX, int alpha) {
-    image->DrawHorizontalLine(x, y, endX, TrackEdge, alpha);
-    image->DrawHorizontalLine(x, y + 1, endX, TrackGroove, alpha);
-    image->DrawHorizontalLine(x, y + 2, endX, TrackEdge, alpha);
+    image->DrawHorizontalLine(x, y, endX, ControlColor::FrameEdge, alpha);
+    image->DrawHorizontalLine(x, y + 1, endX, ControlColor::FrameGroove, alpha);
+    image->DrawHorizontalLine(x, y + 2, endX, ControlColor::FrameEdge, alpha);
 }
 // !FUNC 0x00402e80 END
 
 // !FUNC 0x00402ee0 BEGIN
 void CScrollBar::DrawVerticalTrack(IDSImage* image, int x, int y, int endY, int alpha) {
-    image->DrawVerticalLine(x, y, endY, TrackEdge, alpha);
-    image->DrawVerticalLine(x + 1, y, endY, TrackGroove, alpha);
-    image->DrawVerticalLine(x + 2, y, endY, TrackEdge, alpha);
+    image->DrawVerticalLine(x, y, endY, ControlColor::FrameEdge, alpha);
+    image->DrawVerticalLine(x + 1, y, endY, ControlColor::FrameGroove, alpha);
+    image->DrawVerticalLine(x + 2, y, endY, ControlColor::FrameEdge, alpha);
 }
 // !FUNC 0x00402ee0 END
 

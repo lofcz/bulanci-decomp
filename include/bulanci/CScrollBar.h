@@ -20,7 +20,6 @@ private:
         LastArrowImage = 2 * StateCount, ImageCount = 3 * StateCount
     };
     enum { RepeatTimer = 0, InitialDelayMs = 300, MinimumDelayMs = 40, AccelerationMs = 30 };
-    enum { TrackEdge = 0xb7b7b7, TrackGroove = 0x575757 };
     enum { TrackWidth = 9, HorizontalTrackGap = 6, VerticalTrackGap = 9 };
 
     CDSImage::RasterRef parts[ImageCount];

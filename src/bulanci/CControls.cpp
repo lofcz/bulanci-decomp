@@ -15,10 +15,6 @@ namespace {
         ButtonHover = 0x1001e, ButtonNormal, ButtonPressed,
         RadioUncheckedHover = 0x10077, RadioCheckedHover, RadioUnchecked, RadioChecked, RadioPressed
     };
-    enum ControlColor {
-        NormalTint = 0x858585, FocusTint = 0x909090, DisabledTint = 0x303030,
-        FrameEdge = 0xb7b7b7, FrameGroove = 0x575757
-    };
     const uint NoFill = ~0u;
 }
 
@@ -28,7 +24,7 @@ static uint radioImageKeys[5] = {
 uint defaultFontId = CStaticText::DefaultFont;
 static uint buttonImageKeys[3] = { ButtonNormal, ButtonHover, ButtonPressed };
 const wchar_t* emptyControlText = L"";
-uint defaultTextColors[4] = { 0, 0xcecece, 0xadadad, 0x949494 };
+uint defaultTextColors[CStaticText::StyleColorCount] = { 0, ControlColor::Text, 0xadadad, 0x949494 };
 
 // !FUNC 0x0047b080 BEGIN
 ClassRegEntry radioClass(CRadio::ClassId, &viewClass, CRadio::CreateObject);
@@ -40,8 +36,8 @@ ClassRegEntry radioClass(CRadio::ClassId, &viewClass, CRadio::CreateObject);
 // !FUNC 0x00402f40 BEGIN
 int _Globals::WidgetStateFlags_ToTintColor(ushort flags) {
     if (flags & CDSView::Disabled)
-        return DisabledTint;
-    return (flags & CDSView::Focused) ? FocusTint : NormalTint;
+        return ControlColor::DisabledTint;
+    return (flags & CDSView::Focused) ? ControlColor::FocusTint : ControlColor::NormalTint;
 }
 // !FUNC 0x00402f40 END
 
@@ -109,7 +105,7 @@ void CRadio::Render() {
     SetRadioIconRect(icon, screenBounds, side);
     SetRadioLabelRect(label, screenBounds.right - screenBounds.left, side, screenBounds);
     uint tint = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
-    if (tint != FocusTint) {
+    if (tint != ControlColor::FocusTint) {
         for (int i = 0; i < ImageCount; ++i)
             images[i]->opacity = static_cast<uchar>(tint);
         style.color = tint;
@@ -128,8 +124,8 @@ void CRadio::Render() {
                 ++state;
         }
         if (item->flags & Option::Disabled) {
-            images[state]->opacity = 0x30;
-            style.color = DisabledTint;
+            images[state]->opacity = ControlColor::DisabledOpacity;
+            style.color = ControlColor::DisabledTint;
         }
         raster->BlitDispatch(&icon, images[state], 0, 0);
         font->LayOutAndRender(
@@ -143,9 +139,9 @@ void CRadio::Render() {
         label.top += side + RowGap;
         label.bottom += side + RowGap;
     }
-    if (tint != FocusTint) {
+    if (tint != ControlColor::FocusTint) {
         for (int i = 0; i < ImageCount; ++i)
-            images[i]->opacity = 255;
+            images[i]->opacity = ControlColor::Opaque;
         style.color = CDSFont::TextStyle::UseGlyphColors;
     }
 }
@@ -363,9 +359,9 @@ void CStaticText::SetLayout(int charSpacing, int lineSpacing) {
 // !FUNC 0x004054d0 BEGIN
 void CStaticText::Render() {
     if (!customColor) {
-        style.color = FocusTint;
+        style.color = ControlColor::FocusTint;
         if (viewFlags & Disabled)
-            style.color = DisabledTint;
+            style.color = ControlColor::DisabledTint;
     }
     RECT area = screenBounds;
     IDSImage* surface = dsApp->GetBackBuffer();
@@ -427,7 +423,7 @@ static inline uchar WindowKeyState(int key) {
 bool CWindow::CDSView_OnKeyDown(uchar key, bool systemKey) {
     switch (key) {
     case VK_TAB:
-        if (!systemKey && FocusSibling(!(WindowKeyState(VK_SHIFT) & 1)))
+        if (!systemKey && FocusSibling(!(WindowKeyState(VK_SHIFT) & CDSApp::KeyDown)))
             return true;
         break;
     case VK_ESCAPE:
@@ -438,7 +434,7 @@ bool CWindow::CDSView_OnKeyDown(uchar key, bool systemKey) {
         break;
     }
     bool handled = CDSView::CDSView_OnKeyDown(key, systemKey);
-    if (!handled && key == VK_RETURN && !systemKey && !(WindowKeyState(VK_CONTROL) & 3)) {
+    if (!handled && key == VK_RETURN && !systemKey && !(WindowKeyState(VK_CONTROL) & CDSApp::AnyKeyDown)) {
         PostEventIfPresent(this, CDSEventRecord::Broadcast, CDSEventRecord::DefaultAction, 0, 0);
         return true;
     }
@@ -460,11 +456,11 @@ static inline void Inset(CDSRect& area, int border) {
 // !FUNC 0x00404e80 BEGIN
 void DrawFrame(IDSImage* buffer, const RECT& bounds, int alpha, uint fill) {
     CDSRect area = bounds;
-    buffer->DrawRectOutline(&area, FrameEdge, alpha);
+    buffer->DrawRectOutline(&area, ControlColor::FrameEdge, alpha);
     Inset(area, 1);
-    buffer->DrawRectOutline(&area, FrameGroove, alpha);
+    buffer->DrawRectOutline(&area, ControlColor::FrameGroove, alpha);
     Inset(area, 1);
-    buffer->DrawRectOutline(&area, FrameEdge, alpha);
+    buffer->DrawRectOutline(&area, ControlColor::FrameEdge, alpha);
     if (fill != NoFill) {
         Inset(area, 1);
         buffer->FillRect(&area, fill, alpha);
@@ -485,7 +481,7 @@ CWindow::CWindow(ViewRect rect, bool paintBackground) {
 void CWindow::Render() {
     CDSImage::Raster* buffer = dsApp->GetBackBuffer();
     if (fillBackground)
-        DrawFrame(buffer, screenBounds, 0xbfbfbf, 0);
+        DrawFrame(buffer, screenBounds, ControlColor::WindowOpacity, 0);
     CDSView::Render();
 }
 // !FUNC 0x004055c0 END
@@ -576,7 +572,7 @@ void CButton::OnMouseUp(const int* point, ushort buttons) {
 
 // !FUNC 0x00403f90 BEGIN
 bool CButton::CDSView_OnKeyDown(uchar key, bool systemKey) {
-    if (pressed || systemKey || (dsApp->keyState[VK_CONTROL] & 3))
+    if (pressed || systemKey || (dsApp->keyState[VK_CONTROL] & CDSApp::AnyKeyDown))
         return false;
     switch (key) {
     case VK_RETURN:
@@ -633,7 +629,7 @@ CButton::~CButton() {}
 // !FUNC 0x004056b0 BEGIN
 void CButton::Render() {
     int color = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
-    if (color != FocusTint) {
+    if (color != ControlColor::FocusTint) {
         images[NormalImage]->opacity = uchar(color);
         images[HoverImage]->opacity = uchar(color);
         images[PressedImage]->opacity = uchar(color);
@@ -655,10 +651,10 @@ void CButton::Render() {
     }
     font->LayOutAndRender(CStaticText::DisplayText(label), &area, surface, style);
 
-    if (color != FocusTint) {
-        images[NormalImage]->opacity = 255;
-        images[HoverImage]->opacity = 255;
-        images[PressedImage]->opacity = 255;
+    if (color != ControlColor::FocusTint) {
+        images[NormalImage]->opacity = ControlColor::Opaque;
+        images[HoverImage]->opacity = ControlColor::Opaque;
+        images[PressedImage]->opacity = ControlColor::Opaque;
         style.color = CDSFont::TextStyle::UseGlyphColors;
     }
 }
@@ -737,7 +733,7 @@ ClassRegEntry* CScroller::GetObjectClassTable() {
 
 // !FUNC 0x004040c0 BEGIN
 void CScroller::ResetScrollSchedulerSlot() {
-    if (Scheduler_GetEventSlot(ScrollTimer)->flags & EventSlot::Suspended)
+    if (Scheduler_GetEventSlot(ScrollTimer)->IsSuspended())
         Scheduler_ResumeSlot(ScrollTimer, EventSlot::Now);
     Scheduler_SetEventLastFireMs(ScrollTimer, EventSlot::Now);
     ++pendingScrolls;
@@ -1174,8 +1170,8 @@ void CListViewer::RenderContent(const RECT& area) {
     CDSRect previous(0, 0, 0, 0);
     IDSImage* surface = dsApp->GetBackBuffer();
     GetContentRect(&rect);
-    if (tint == 0xffffff)
-        tint = 0xa0a0a0;
+    if (tint == CDSRasterBlit::FullOpacity)
+        tint = ControlColor::ListOpacity;
     surface->FillRect(&rect, 0, tint);
 
     Item* item = FirstVisibleItem();
@@ -1362,7 +1358,7 @@ void* CListBoxItem::CreateObject() {
 void CListBox::RenderItem(const RECT& bounds, const CItemInfo* entry) {
     const CListBoxItem* item = static_cast<const CListBoxItem*>(entry);
     if (!item->IsSelected())
-        style.color = NormalTint;
+        style.color = ControlColor::NormalTint;
     RECT area = bounds;
     area.left += TextInset;
     area.right -= TextInset;
@@ -1485,7 +1481,7 @@ void CEdit::Render() {
         int limit = screenBounds.right - 3;
         if (cursor.right > limit)
             cursor.right = limit;
-        surface->FillRect(&cursor, 0xcecece, 0xa0a0a0);
+        surface->FillRect(&cursor, ControlColor::Text, ControlColor::CaretOpacity);
     }
 }
 // !FUNC 0x00406100 END
