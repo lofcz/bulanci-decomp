@@ -22,7 +22,7 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x0040bc00 END
 	// !DECL 0x0040ee40 BEGIN
-	/* 40EE40 */ static CGameTypeDlg* CreateObject();
+	/* 40EE40 */ static void* __cdecl CreateObject();
 	// !DECL 0x0040ee40 END
 
 	// !DECL 0x0040d930 BEGIN

@@ -1,4 +1,8 @@
 #include "CScroller.h"
+
+// !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
+// !PROLOGUE END
 #include "CScrollBar.h"
 #include "CDSApp.h"
 #include "CWindow.h"
@@ -202,3 +206,20 @@ void CScroller::UpdateScrollbars(const RECT& area) {
     scroll = offset;
 }
 // !FUNC 0x00405970 END
+
+// !FUNC 0x0047b140 BEGIN
+ClassRegEntry DAT_004b3384(0x7db, &DAT_004b3bac, CScroller::CreateObject);
+// !FUNC 0x0047b140 END
+
+// !FUNC 0x0047deb0 BEGIN
+// Compiler-generated cleanup for DAT_004b3384.
+// !FUNC 0x0047deb0 END
+
+// !FUNC 0x0047b170 BEGIN
+CDSInterfaceLink scrollerUpdatedLink(&DAT_004b3384, &DAT_004b7c40,
+    CastClassInterface<CScroller, IDSUpdated>);
+// !FUNC 0x0047b170 END
+
+// !FUNC 0x0047dec0 BEGIN
+// Compiler-generated cleanup for scrollerUpdatedLink.
+// !FUNC 0x0047dec0 END

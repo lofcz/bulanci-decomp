@@ -35,7 +35,7 @@ public:
     // Implicit destructor and interface adjustments.
     // !DECL 0x00419190 END
     // !DECL 0x0041a780 BEGIN
-    static CBitmap* CreateObject();
+    static void* __cdecl CreateObject();
     // !DECL 0x0041a780 END
     // !DECL 0x00419130 BEGIN
     virtual void Render();

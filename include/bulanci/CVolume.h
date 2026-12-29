@@ -46,7 +46,7 @@ public:
 	/* 40E270 */ virtual void OnMouseUp(const int* point, ushort buttons);
 	// !DECL 0x0040e270 END
 	// !DECL 0x0040f140 BEGIN
-    static CVolume* CreateObject();
+    static void* __cdecl CreateObject();
     // !DECL 0x0040f140 END
 	// !DECL 0x0040fa70 BEGIN
     virtual ~CVolume();

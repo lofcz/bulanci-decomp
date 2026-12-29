@@ -1,4 +1,8 @@
 #include "CLevelList.h"
+
+// !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
+// !PROLOGUE END
 #include "CDSApp.h"
 #include "CListBoxItem.h"
 #include "CDSFont.h"
@@ -16,7 +20,7 @@ ClassRegEntry* CLevelList::GetObjectClassTable() {
 // !FUNC 0x0040b120 END
 
 // !FUNC 0x0040ba30 BEGIN
-CLevelList* CLevelList::CreateObject() {
+void* __cdecl CLevelList::CreateObject() {
     return new CLevelList;
 }
 // !FUNC 0x0040ba30 END
@@ -58,3 +62,11 @@ void CLevelList::SelectLevel(CDsString name) {
     }
 }
 // !FUNC 0x0040d3f0 END
+
+// !FUNC 0x0047b9b0 BEGIN
+ClassRegEntry DAT_004b36b8(0x80c, &DAT_004b33e0, CLevelList::CreateObject);
+// !FUNC 0x0047b9b0 END
+
+// !FUNC 0x0047e180 BEGIN
+// Compiler-generated cleanup for DAT_004b36b8.
+// !FUNC 0x0047e180 END

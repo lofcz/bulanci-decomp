@@ -1,4 +1,8 @@
 #include "CVolume.h"
+
+// !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
+// !PROLOGUE END
 #include "CDSAudioBank.h"
 
 
@@ -51,7 +55,7 @@ void CVolume::OnMouseUp(const int* point, ushort buttons) {
 // !FUNC 0x0040e270 END
 
 // !FUNC 0x0040f140 BEGIN
-CVolume* CVolume::CreateObject() {
+void* __cdecl CVolume::CreateObject() {
     return new CVolume;
 }
 // !FUNC 0x0040f140 END
@@ -77,3 +81,10 @@ void CVolume::OnMouseDown(const int* point, ushort buttons) {
 // Deleting destructor and interface adjustments.
 // !FUNC 0x0040fc00 END
 
+// !FUNC 0x0047b980 BEGIN
+ClassRegEntry DAT_004b36a4(0x80b, &DAT_004b3314, CVolume::CreateObject);
+// !FUNC 0x0047b980 END
+
+// !FUNC 0x0047e170 BEGIN
+// Compiler-generated cleanup for DAT_004b36a4.
+// !FUNC 0x0047e170 END

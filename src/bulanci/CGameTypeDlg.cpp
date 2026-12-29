@@ -1,4 +1,8 @@
 #include "ViewRect.h"
+
+// !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
+// !PROLOGUE END
 #include "CDSImage.h"
 #include "CGameTypeDlg.h"
 #include "CDsString.h"
@@ -58,7 +62,7 @@ ClassRegEntry* CGameTypeDlg::GetObjectClassTable() {
 
 // !FUNC 0x0040ee40 BEGIN
 /* 40EE40-40EED0 00090 */
-CGameTypeDlg* CGameTypeDlg::CreateObject() {
+void* __cdecl CGameTypeDlg::CreateObject() {
     return new CGameTypeDlg;
 }
 // !FUNC 0x0040ee40 END
@@ -97,3 +101,10 @@ CGameTypeDlg::CGameTypeDlg(const CGame* game)
 }
 // !FUNC 0x0040d930 END
 
+// !FUNC 0x0047b770 BEGIN
+ClassRegEntry DAT_004b35c8(0x7f7, &DAT_004b335c, CGameTypeDlg::CreateObject);
+// !FUNC 0x0047b770 END
+
+// !FUNC 0x0047e0c0 BEGIN
+// Compiler-generated cleanup for DAT_004b35c8.
+// !FUNC 0x0047e0c0 END
