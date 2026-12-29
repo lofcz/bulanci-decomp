@@ -80,14 +80,14 @@ inline const wchar_t* FilePathOrEmpty(const CDsString& path) {
 }
 
 static inline void RestorePan(int value) { CDSAudioPlayer::SetPanPreview(value); }
-static inline int ViewTop(CDSView* view) { return view->GetBounds().top; }
 
 static inline void CenterWindow(CDSView& dialog, CDSView* parent) {
     const CDSRect& area = parent->GetBounds();
-    const CDSRect& box = dialog.GetBounds();
-    dialog.SetPosition(((area.right - area.left) - (box.right - box.left)) / 2,
-                       ((area.bottom - area.top) - (box.bottom - box.top)) / 2);
-    dialog.OffsetRectAndAdapt(area.left, ViewTop(parent));
+    dialog.SetPosition((area.right - area.left - dialog.Width()) / 2,
+                       (area.bottom - area.top - dialog.Height()) / 2);
+    // 402316 reads the parent origin after positioning the dialog, top first.
+    const int top = area.top;
+    dialog.OffsetRectAndAdapt(area.left, top);
 }
 // !PROLOGUE END
 
