@@ -1,11 +1,27 @@
 """Check progress accounting without starting the local HTTP server."""
 
 import unittest
+from unittest.mock import patch
 
+import progress_server
 from progress_server import byte_counts, covered_ranges, display_name, executable_coverage, source_counts
 
 
 class CoverageTest(unittest.TestCase):
+    def test_old_proposal_cannot_replace_verified_archive_code(self):
+        catalog = {16: dict(va=16, size=6, status="open", leaf=False, name="runtime")}
+        def proposals(verified, rows):
+            rows[16] = dict(source="src/bulanci/Old.cpp", size=5)
+            return []
+        with patch.object(progress_server, "catalog", return_value=catalog), \
+                patch.object(progress_server, "team_progress", proposals), \
+                patch.object(progress_server, "commits", return_value=[dict(hash="test")]):
+            data = progress_server.snapshot({}, {}, 0, [], dict(proofs=[(16, 22, "CRT")]))
+        self.assertEqual(data["matched"], 0)
+        self.assertEqual(data["pending"], 0)
+        self.assertEqual(data["byte_counts"]["covered"], 6)
+        self.assertEqual(data["functions"][0]["name"], "runtime")
+
     def test_separate_proofs_require_complete_containment(self):
         rows = {va: dict(va=va, size=size, status=status) for va, size, status in (
             (9, 2, "open"), (10, 4, "open"), (14, 2, "failed"), (16, 5, "open"),

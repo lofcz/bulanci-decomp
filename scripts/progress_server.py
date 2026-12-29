@@ -235,12 +235,17 @@ def extra_checks(passed, objects):
 def snapshot(entries, errors, checked, history, extra=None):
     extra = dict(extra or {})
     rows = catalog()
+    covered_ranges(rows, extra.pop("proofs", ()))
     proposals = {}
     verified = entries.keys() - errors.keys() if checked else set()
     sources = source_counts({va: entries[va] for va in verified})
     teams = team_progress(verified, proposals)
     for va, item in (proposals | entries).items():
         if va in (0x437558, 0x437561):
+            continue
+        # A previous worker's scratch proposal can predate identification
+        # of its enclosing runtime or unwind section.
+        if va not in entries and rows.get(va, {}).get("status") == "covered":
             continue
         row = rows.setdefault(va, dict(va=f"0x{va:08x}", name="", leaf=False))
         source = Path(item["source"])
@@ -263,7 +268,6 @@ def snapshot(entries, errors, checked, history, extra=None):
             del rows[va]
         elif va in verified:
             end = va + rows[va]["size"]
-    covered_ranges(rows, extra.pop("proofs", ()))
     functions = [rows[va] for va in sorted(rows)]
     log = commits()
     coverage = byte_counts(functions)
@@ -317,6 +321,11 @@ def refresh(server):
                     cache.check((source, {}), objects)
                 passed = {va: row for va, row in entries.items() if va not in errors}
                 extra = extra_checks(passed, objects)
+                # A patch and its checksum can land on opposite sides of a
+                # build. Recheck changed inputs before publishing failures.
+                if (errors or any(key.endswith("_error") for key in extra)) and current != revision(entries):
+                    last = None
+                    continue
                 checked = int(time.time())
                 last = current
             data = snapshot(entries, errors, checked, history, extra)
