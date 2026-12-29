@@ -3,6 +3,8 @@
 // !PROLOGUE BEGIN
 #include <stddef.h>
 #include "_Globals.h"
+#include "CDSVideoPlayer.h"
+#include "Runtime.h"
 // !PROLOGUE END
 
 // !FUNC 0x004238e0 BEGIN
@@ -33,19 +35,39 @@ void CGunMouse::MoveObserver::NotifyMove(CDSFlxFile*, const CGunMousePoint& delt
 
 // !FUNC 0x00423ac0 BEGIN
 /* 423AC0-423AC8 00008 */
-void CGunMouseCoordQueue::Clear() {
+__declspec(noinline) void CGunMouseCoordQueue::Clear() {
     count = 0;
 }
 // !FUNC 0x00423ac0 END
 
 // !FUNC 0x00423b50 BEGIN
 /* 423B50-423BC1 00071 */
-uchar CGunMouse::CGunMouse_Activate(uchar param_1) { STUB_BODY(); return 0; }
+void CGunMouse::CGunMouse_Activate() {
+    offset.x = 2;
+    offset.y = 3;
+    pendingOffset = offset;
+    lastTick = *reinterpret_cast<uint*>(&DAT_004b3bd8);
+    reinterpret_cast<_Globals*>(player)->SetCurrentTrack(0, 1);
+    reinterpret_cast<CDSVideoPlayer*>(player)->TM_Play(0);
+    active = true;
+    dotReady = false;
+    queue.Clear();
+}
 // !FUNC 0x00423b50 END
 
 // !FUNC 0x00423bd0 BEGIN
 /* 423BD0-423C1E 0004E */
-uchar CGunMouse::CGunMouse_OnAnimTick(uint param_1, short param_2) { STUB_BODY(); return 0; }
+void CGunMouse::MoveObserver::OnAnimTick(CDSFlxFile*, ushort time) {
+    if (time == 0xffff) {
+        CGunMouse* mouse = reinterpret_cast<CGunMouse*>(
+            reinterpret_cast<uchar*>(this) - offsetof(CGunMouse, observer));
+        // The original random-range helper uses four fractional bits.
+        reinterpret_cast<_Globals*>(mouse->player)->SetCurrentTrack(
+            ((Runtime::MSVCRT::_rand() * 3 * 16) / 32768) >> 4, 1);
+        if (mouse->active)
+            reinterpret_cast<CDSVideoPlayer*>(mouse->player)->TM_Play(0);
+    }
+}
 // !FUNC 0x00423bd0 END
 
 // !FUNC 0x00424370 BEGIN
@@ -55,9 +77,7 @@ bool CGunMouseCoordQueue::Push(const CGunMousePoint& point) {
         int tail = head + count;
         if (tail >= capacity)
             tail -= capacity;
-        CGunMousePoint& target = points[tail];
-        target.x = point.x;
-        target.y = point.y;
+        points[tail] = point;
         ++count;
         return true;
     }
@@ -70,9 +90,7 @@ bool CGunMouseCoordQueue::Push(const CGunMousePoint& point) {
 bool CGunMouseCoordQueue::Pop(CGunMousePoint& point) {
     if (count) {
         const int index = head++;
-        const CGunMousePoint& source = points[index];
-        point.x = source.x;
-        point.y = source.y;
+        point = points[index];
         if (head == capacity)
             head = 0;
         --count;

@@ -5,6 +5,12 @@
 
 struct CGunMousePoint {
 	int x, y;
+
+	CGunMousePoint& operator=(const CGunMousePoint& point) {
+		x = point.x;
+		y = point.y;
+		return *this;
+	}
 };
 
 struct CGunMouseCoordQueue {
@@ -30,6 +36,9 @@ class CGunMouse {
 		// !DECL 0x00423900 BEGIN
 		/* 423900 */ void NotifyMove(CDSFlxFile* source, const CGunMousePoint& delta);
 		// !DECL 0x00423900 END
+		// !DECL 0x00423bd0 BEGIN
+		/* 423BD0 */ void OnAnimTick(CDSFlxFile* source, ushort time);
+		// !DECL 0x00423bd0 END
 	};
 
 	uchar prefix[0x0c];
@@ -53,11 +62,8 @@ public:
 	/* 4238E0 */ void CGunMouse_Deactivate();
 	// !DECL 0x004238e0 END
 	// !DECL 0x00423b50 BEGIN
-	/* 423B50 */ uchar CGunMouse_Activate(uchar param_1);
+	/* 423B50 */ void CGunMouse_Activate();
 	// !DECL 0x00423b50 END
-	// !DECL 0x00423bd0 BEGIN
-	/* 423BD0 */ uchar CGunMouse_OnAnimTick(uint param_1, short param_2);
-	// !DECL 0x00423bd0 END
 	// !DECL 0x00424610 BEGIN
 	/* 424610 */ void CGunMouse_Draw(void* param_1);
 	// !DECL 0x00424610 END
