@@ -67,9 +67,16 @@ class ArchiveTest(unittest.TestCase):
     def test_moved_exception_table_breaks_local_relocation(self):
         rows = copy.deepcopy(self.rows)
         table = next(r for r in rows if crt.address(r["va"]) == 0x4ac5f0)
-        table["va"] = 0x4ac5f1
+        table["va"] = 0x4ac600
         with self.assertRaisesRegex(ValueError, "CRT mismatch at 0x448657"):
             crt.verify_all(records=rows)
+
+    def test_alignment_and_associative_parent(self):
+        table = next(r for r in self.rows if crt.address(r["va"]) == 0x4ac5f0)
+        with self.assertRaisesRegex(ValueError, "misaligned CRT section"):
+            crt.verify_all(records=[dict(table, va=0x4ac5f1)])
+        with self.assertRaisesRegex(ValueError, "missing associative parent"):
+            crt.verify_all(records=[table])
 
     def test_interior_symbol_preserves_leading_data(self):
         rows = copy.deepcopy(self.rows)
@@ -77,6 +84,17 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual(table["symbol_offset"], 4)
         del table["symbol_offset"]
         with self.assertRaisesRegex(ValueError, "missing section symbol"):
+            crt.verify_all(records=rows)
+
+    def test_single_byte_entry_is_constrained_by_fpinit(self):
+        rows = copy.deepcopy(self.rows)
+        clear = next(r for r in rows if r["symbol"] == "__fpclear")
+        pe = crt.PEReader(crt.leaf.reference_image())
+        self.assertEqual(clear["size"], 1)
+        self.assertEqual(pe.read(crt.address(clear["va"]), 1, True),
+                         pe.read(0x401056, 1, True))
+        clear["va"] = 0x401056
+        with self.assertRaisesRegex(ValueError, "CRT mismatch at 0x4895c8"):
             crt.verify_all(records=rows)
 
     def test_identical_copy_sections_are_constrained_by_callers(self):

@@ -121,6 +121,9 @@ def verify_all(reserved=(), *, records=None):
         require(type(index) is int and index in obj.sections, "missing COFF section")
         sec = obj.sections[index]
         va = address(row["va"])
+        alignment = (sec.flags >> 20) & 15
+        if alignment:
+            require(va % (1 << (alignment - 1)) == 0, "misaligned CRT section")
         require((member, index) not in bases, "duplicate archive section")
         bases[member, index] = va
         require(sec.data and sec.size == row["size"] == len(sec.data), "incomplete section")
