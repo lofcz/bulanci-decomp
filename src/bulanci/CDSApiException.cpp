@@ -22,6 +22,6 @@ ClassRegEntry* CDSApiException::GetObjectClassTable() {
 /* 434C70-434CF4 00084 */
 const wchar_t* CDSApiException::FormatMessage(const wchar_t* format) {
     message.Format(format, CDsString::FromWin32Error(error));
-    return message.Data() ? message.Data() : *reinterpret_cast<wchar_t**>(&PTR_DAT_004aff3c);
+    return message.c_str();
 }
 // !FUNC 0x00434c70 END
