@@ -247,10 +247,9 @@ CDsString CDsString::Substring(int start, int count) const {
         count = length - start;
     if (count > length - start)
         count = length - start;
-    CDsString result;
-    if (count > 0)
-        result.data = Copy(data + start, count, count);
-    return result;
+    if (count <= 0)
+        return CDsString();
+    return CDsString(data + start, count, count);
 }
 // !FUNC 0x0042d7f0 END
 
