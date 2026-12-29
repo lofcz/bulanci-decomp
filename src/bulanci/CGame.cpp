@@ -1,4 +1,11 @@
+#include "CSessionList.h"
+#include "CSessionItem.h"
+#include "CStartGame2.h"
 #include "CGame.h"
+#include "CDSApiException.h"
+#include "CTcpIpConfig.h"
+#include "Runtime.h"
+extern "C" __declspec(dllimport) BOOL __stdcall GetComputerNameW(wchar_t*, DWORD*);
 #include "CGameView.h"
 #include "CDSApp.h"
 #include "CDSException.h"
@@ -132,8 +139,101 @@ void CGame::SyncLobbySettings() {
 // !FUNC 0x00414640 END
 
 // !FUNC 0x00414dd0 BEGIN
-/* 414DD0-41520D 0043D */
-void CGame::OpenNetworkSession() { STUB_BODY(); }
+/* 414DD0-41521F 0044F */
+void CGame::OpenNetworkSession() {
+    try {
+        selectedLevel = 0;
+        wchar_t computer[35];
+        DWORD length = 35;
+        if (!GetComputerNameW(computer, &length))
+            CDSApiException::CDSApiException_ThrowFromGetLastError();
+        Runtime::MSVCRT::_wcslwr(computer);
+        config.localPlayerCount = config.options[2] + 1;
+        config.localPlayerId = 0;
+        bufferingMessages = false;
+        mode = 0;
+        unknownD9 = 0;
+        slotCount = 0;
+        for (int i = 0; i < 4; ++i) {
+            slots[i].midGameStatus = 0;
+            players[i].scoreBySlot[0] = 0;
+            players[i].scoreBySlot[1] = 0;
+            players[i].scoreBySlot[2] = 0;
+            players[i].scoreBySlot[3] = 0;
+        }
+        if (!config.options[0]) {
+            mode = config.options[1] + 1;
+            config.firstLocalPlayer = 0;
+            levelNames.count = 0;
+            int count = config.levels.size;
+            for (int i = 0; i < count; ++i) {
+                CBulanciConfigStore::Level* entry = static_cast<CBulanciConfigStore::Level*>(config.levels.entries[i]);
+                levelNames.Add(entry->name, 0, true);
+            }
+            CGame_InitPlayerSlotFromDefaults(0);
+            ++slotCount;
+            seed = DAT_004b3bd8;
+            if (config.localPlayerCount < mode) {
+                network = new CDSDirectPlay;
+                switch (config.options[3]) {
+                case 0: network->ConnectLobby(DAT_00486d30, DAT_00481a50); break;
+                case 1: network->ConnectLobby(DAT_00486d40, DAT_00481a50); break;
+                default: CDSSimpleException::CDSSimpleException_Throw(4, 6);
+                }
+                // The original uses the ANSI DirectPlay interface with the wide name buffer.
+                network->HostSession(reinterpret_cast<const char*>(computer));
+                gameType = 2;
+                config.localPlayerId = slots[0].settings.key = network->LocalPlayerId();
+                for (uchar i = 0; i < config.localPlayerCount; ++i)
+                    players[i].slotKey = &slots[0].settings.key;
+                unknownD9 = config.localPlayerCount;
+                ShowConnectingDialog();
+            }
+        } else {
+            config.firstLocalPlayer = 0xff;
+            network = new CDSDirectPlay;
+            switch (config.options[3]) {
+            case 0: {
+                CDsString host;
+                CTcpIpConfig dialog;
+                DoModalChild(&dialog, false);
+                dialog.CDSView::SaveViewData(&host);
+                network->ConnectTCP(DAT_00486d30, DAT_00481a50, reinterpret_cast<const char*>(host.c_str()), 0);
+                break;
+            }
+            case 1: network->ConnectLobby(DAT_00486d40, DAT_00481a50); break;
+            default: CDSSimpleException::CDSSimpleException_Throw(4, 6);
+            }
+            GUID instance;
+            PickSession(instance);
+            gameType = 1;
+            network->JoinSession(instance);
+            config.localPlayerId = network->LocalPlayerId();
+            uchar packet[sizeof(JoinMessage)];
+            JoinMessage& message = *reinterpret_cast<JoinMessage*>(packet);
+            message.type = 0;
+            message.playerCount = config.localPlayerCount;
+            message.signature = config.signature;
+            message.levelCount = config.levels.size;
+            char* destination = message.levels;
+            for (int i = config.levels.size; i--; ) {
+                CBulanciConfigStore::Level* entry = static_cast<CBulanciConfigStore::Level*>(config.levels.entries[i]);
+                memcpy(destination, CDsShortNarrowConversion(entry->name.c_str()).text, 36);
+                destination += 36;
+            }
+            network->Send(0, &message, 42 + message.levelCount * 36, 1);
+            ShowConnectingDialog();
+        }
+        if (network)
+            bufferedMessages.CDSEasyMemStream_InitBackingBuffer(8192, 4096);
+        LoadLocalPlayerBindings();
+        gameType = 3;
+        ShowLobby();
+    } catch (...) {
+        ResetForLobby();
+        throw;
+    }
+}
 // !FUNC 0x00414dd0 END
 
 // !FUNC 0x00412680 BEGIN
@@ -934,8 +1034,20 @@ void CGame::CGame_StartGame() { STUB_BODY(); }
 // !FUNC 0x00413ce0 END
 
 // !FUNC 0x00414170 BEGIN
-/* 414170-414232 000C2 */
-uchar CGame::CMenu_PickSession(uint* param_1) { STUB_BODY(); return 0; }
+/* 414170-414249 000D9 */
+void CGame::PickSession(GUID& session) {
+    CSessionList dialog;
+    Scheduler_ResumeSlot(1, -1);
+    try {
+        DoModalChild(&dialog, false);
+        Scheduler_SuspendSlot(1);
+    } catch (...) {
+        Scheduler_SuspendSlot(1);
+        throw;
+    }
+    CSessionItem* selected = dialog.CSessionList_GetPick();
+    session = selected->sessionGuid;
+}
 // !FUNC 0x00414170 END
 
 // !FUNC 0x00414280 BEGIN
@@ -966,8 +1078,24 @@ CLevelScore* CGame::FindLevelScore() {
 // !FUNC 0x00413940 END
 
 // !FUNC 0x00414790 BEGIN
-/* 414790-414847 000B7 */
-void CGame::CMenu_ShowLobby(uchar param_1) { STUB_BODY(); }
+/* 414790-414869 000D9 */
+void CGame::ShowLobby() {
+    PrepareLobbySlots();
+    CStartGame2 lobby(this);
+    bool observing = false;
+    try {
+        AddObserver(&lobby);
+        observing = true;
+        SyncLobbySettings();
+        DoModalChild(&lobby, true);
+        observing = false;
+        RemoveObserver(&lobby);
+    } catch (...) {
+        if (observing)
+            RemoveObserver(&lobby);
+        throw;
+    }
+}
 // !FUNC 0x00414790 END
 
 // !FUNC 0x00412850 BEGIN

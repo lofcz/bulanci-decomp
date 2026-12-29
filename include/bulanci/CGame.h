@@ -2,6 +2,7 @@
 #define _C_GAME
 
 #include <globals.h>
+#include <Guiddef.h>
 #include "CDynPtrArray.h"
 #include "CDSImage.h"
 #include "CDSUpdatedItem.h"
@@ -54,6 +55,12 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
         uchar gameType;
         uchar field19D;
         uint scoreLimits[3];
+    };
+    struct JoinMessage {
+        uchar type, signature, playerCount;
+        int levelCount;
+        char reserved[35];
+        char levels[0x4000 - 42];
     };
     struct ColorMessage {
         uchar type, player, color;
@@ -115,6 +122,7 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     STATIC_ASSERT(sizeof(GameTypeMessage) == 6);
     STATIC_ASSERT(sizeof(LevelMessage) == 38);
     STATIC_ASSERT(sizeof(RenameMessage) == 4096);
+    STATIC_ASSERT(sizeof(JoinMessage) == 0x4000);
     STATIC_ASSERT(sizeof(CountdownMessage) == 3);
     STATIC_ASSERT(sizeof(ChatMessage) == 4096);
     STATIC_ASSERT(sizeof(PlayerStateMessage) == 7);
@@ -422,7 +430,7 @@ public:
 	/* 413CE0 */ void CGame_StartGame();
 	// !DECL 0x00413ce0 END
 	// !DECL 0x00414170 BEGIN
-	/* 414170 */ uchar CMenu_PickSession(uint* param_1);
+	/* 414170 */ void PickSession(GUID& instance);
 	// !DECL 0x00414170 END
 	// !DECL 0x00414280 BEGIN
 	/* 414280 */ CScoreItem* CGame_GetOrCreateLevelScore();
@@ -431,7 +439,7 @@ public:
     /* 413940 */ CLevelScore* FindLevelScore();
     // !DECL 0x00413940 END
 	// !DECL 0x00414790 BEGIN
-	/* 414790 */ void CMenu_ShowLobby(uchar param_1);
+	/* 414790 */ void ShowLobby();
 	// !DECL 0x00414790 END
 	// !DECL 0x00412850 BEGIN
 	/* 412850 */ void CopyScoreBlockToSlot(uchar slot, uint score, const uint* scoreBySlot);
