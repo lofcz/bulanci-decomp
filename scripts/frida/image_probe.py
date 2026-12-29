@@ -84,12 +84,18 @@ def linked_sites(image, linker_map, sites):
 
 def probe(name, pixel_size):
     import frida
+    import winreg
+
     game = Path.cwd() / "bulanci.exe"
     expected = "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39"
     if Path("native.sha256").exists():
         expected = Path("native.sha256").read_text()
     if hashlib.sha256(game.read_bytes()).hexdigest() != expected:
         raise ValueError("wrong game build")
+    if not (game.parent / "wine/drive_c/windows").is_dir():
+        raise ValueError("missing private Wine prefix")
+    with winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, r"Software\SleepTeam\Bulanci") as key:
+        winreg.SetValueEx(key, "Windowed", 0, winreg.REG_DWORD, 1)
     events = queue.Queue()
     pid = frida.spawn([str(game)], cwd=str(game.parent))
     try:
@@ -141,7 +147,6 @@ def run(script, unit, pixel_size, methods=None, prepare=None, *, sites=None, ext
     args = parser.parse_args()
     os.environ.setdefault("WINEDEBUG", "-all")
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))
-    env = dict(os.environ, WINEPREFIX=str(runtime / "wine"), LIBGL_ALWAYS_SOFTWARE="1")
     games = [("reference", leaf.reference_image(), None)]
     if sites is not None and not args.isolated:
         native = args.native.read_bytes()
@@ -163,9 +168,17 @@ def run(script, unit, pixel_size, methods=None, prepare=None, *, sites=None, ext
             shutil.copyfile(root / f"{name}.dll", work / f"{name}.dll")
             if prepare:
                 prepare(game, work)
-            subprocess.run(["flock", "-o", runtime / "trace.lock", "xvfb-run", "-a", "-s",
-                            "-screen 0 1280x1024x16 -nocursor -fbdir .", "wine", runtime / "python.exe",
-                            "-B", leaf.winpath(entry), "--probe"], cwd=work, check=True, env=env)
+            # Keep each game's registry private. Complete DirectDraw commands on
+            # the presenting thread before pausing it for the desktop capture.
+            env = dict(os.environ, WINEPREFIX=str(work / "wine"), LIBGL_ALWAYS_SOFTWARE="1",
+                       WINE_D3D_CONFIG="csmt=0")
+            env.setdefault("LP_NUM_THREADS", "2")
+            try:
+                subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1280x1024x16 -nocursor -fbdir .",
+                                "wine", runtime / "python.exe", "-B", leaf.winpath(entry), "--probe"],
+                               cwd=work, check=True, env=env)
+            finally:
+                subprocess.run(["wineserver", "-w"], env=env, check=True, timeout=30)
             if validate:
                 validate(work)
             if work != reference:

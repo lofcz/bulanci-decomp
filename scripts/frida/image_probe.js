@@ -36,9 +36,12 @@ function presentPages(pages, done) {
     const unlock = Interceptor.attach(at(0x429930), {onEnter() {
         if (pending || !this.returnAddress.equals(at(0x42bc00).add(0x10a))) return;
         const surface = this.context.ecx, app = surface.sub(0x7c), page = pages[index];
-        if (!app.add(0xe4).readU8() || [800, 600, 4, 1600].some((v, i) =>
-            surface.add(8 + i * 4).readS32() !== v || page.add(4 + i * 4).readS32() !== v))
-            throw Error("expected windowed 800x600 RGB565 surfaces");
+        if (!app.add(0xe4).readU8()) throw Error("enable Windowed as described in trace_leaf.sh");
+        for (const image of [surface.add(4), page]) {
+            const fields = [4, 8, 12, 16].map(i => image.add(i).readS32());
+            if ([800, 600, 4, 1600].some((v, i) => fields[i] !== v))
+                throw Error("expected 800x600 RGB565, got " + fields);
+        }
         invalidate(app, NULL, 1);
         const pixels = surface.add(32).readPointer();
         Memory.copy(pixels, page.add(28).readPointer(), 960000);
