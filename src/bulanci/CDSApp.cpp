@@ -602,12 +602,12 @@ int CDSApp::DirtyRectList::Insert(const CDSRect& area, Compare compare, bool all
 
 void CDSApp::InitAlphaBlendLut() {
     using CDSRasterBlit::alphaBlendTable;
-    const int channelLevels = UCHAR_MAX + 1;
+    using CDSRasterBlit::ChannelLevels;
     const int deltaCount = UCHAR_MAX * 2 + 1;
-    alphaBlendTable = static_cast<short*>(dsAllocator.Allocate(deltaCount * channelLevels * sizeof(short)));
+    alphaBlendTable = static_cast<short*>(dsAllocator.Allocate(deltaCount * ChannelLevels * sizeof(short)));
     short* table = alphaBlendTable;
-    for (int delta = -UCHAR_MAX; delta < channelLevels; ++delta)
-        for (int alpha = 0; alpha < channelLevels; ++alpha)
+    for (int delta = -UCHAR_MAX; delta < ChannelLevels; ++delta)
+        for (int alpha = 0; alpha < ChannelLevels; ++alpha)
             *table++ = static_cast<short>(alpha * delta / UCHAR_MAX);
 }
 

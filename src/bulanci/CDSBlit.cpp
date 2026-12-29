@@ -1,7 +1,7 @@
 #include "CDSBlit.h"
 #include "CDSRasterBlit.h"
 
-using CDSRasterBlit::alphaBlendTable;
+using namespace CDSRasterBlit;
 
 #if defined(_MSC_VER) && defined(_M_IX86)
 
@@ -26,14 +26,14 @@ using CDSRasterBlit::alphaBlendTable;
     __asm add edi, eax
 
 #define PACK_16()                       \
-    __asm shr ah, 2                     \
-    __asm shr eax, 3                    \
+    __asm shr ah, GreenShift565 - BlueShift565 \
+    __asm shr eax, BlueShift565         \
     __asm mov [esp-4], eax              \
-    __asm shr eax, 5                    \
-    __asm and eax, 0f800h               \
+    __asm shr eax, RedShift565 - BlueShift565 \
+    __asm and eax, RedMask565           \
     __asm mov [esp-8], eax              \
     __asm mov eax, [esp-4]              \
-    __asm and eax, 07ffh                \
+    __asm and eax, GreenBlueMask565     \
     __asm or eax, [esp-8]
 
 #define PACK_24()
@@ -43,13 +43,13 @@ using CDSRasterBlit::alphaBlendTable;
     __asm xor eax, eax                  \
     __asm mov ax, [edi]                 \
     __asm mov [esp-4], eax              \
-    __asm and eax, 0f800h               \
-    __asm shl eax, 8                    \
+    __asm and eax, RedMask565           \
+    __asm shl eax, RedShift565          \
     __asm mov [esp-8], eax              \
     __asm mov eax, [esp-4]              \
-    __asm and eax, 07ffh                \
-    __asm shl ax, 3                     \
-    __asm shl ah, 2                     \
+    __asm and eax, GreenBlueMask565     \
+    __asm shl ax, BlueShift565          \
+    __asm shl ah, GreenShift565 - BlueShift565 \
     __asm or eax, [esp-8]
 
 #define READ_24()                       \
@@ -73,7 +73,7 @@ using CDSRasterBlit::alphaBlendTable;
     __asm mov [edi], eax
 
 #define INVERT_OPACITY(channel)         \
-    __asm mov eax, 255                  \
+    __asm mov eax, UCHAR_MAX            \
     __asm sub al, [esp-4+channel]       \
     __asm mov [esp-4+channel], al
 
@@ -89,9 +89,9 @@ using CDSRasterBlit::alphaBlendTable;
 
 #define BLEND_CHANNEL(channel)          \
     __asm mov eax, alpha                \
-    __asm shr eax, channel * 8          \
-    __asm and eax, 255                  \
-    __asm shl eax, 1                    \
+    __asm shr eax, channel * CHAR_BIT   \
+    __asm and eax, UCHAR_MAX            \
+    __asm shl eax, BlendEntryShift      \
     __asm add eax, alphaBlendTable         \
     __asm mov [esp-4], eax              \
     __asm xor eax, eax                  \
@@ -99,8 +99,8 @@ using CDSRasterBlit::alphaBlendTable;
     __asm mov bl, [esp+channel]         \
     __asm mov al, [esp+4+channel]       \
     __asm sub eax, ebx                  \
-    __asm add eax, 255                  \
-    __asm shl eax, 9                    \
+    __asm add eax, UCHAR_MAX            \
+    __asm shl eax, BlendRowShift        \
     __asm add eax, [esp-4]              \
     __asm add bx, [eax]                 \
     __asm mov [esp+4+channel], bl
@@ -152,7 +152,7 @@ using CDSRasterBlit::alphaBlendTable;
 
 #define START_LINE(bits)                \
     CHECK_ALPHA()                       \
-    __asm cmp eax, 0ffffffh             \
+    __asm cmp eax, FullOpacity          \
     __asm jne blend                     \
     FIRST_PIXEL(bits, x, y)             \
     __asm mov eax, color                \
@@ -224,7 +224,7 @@ using CDSRasterBlit::alphaBlendTable;
     __asm sub esi, [ebx]RECT.top                     \
     __asm mov ebx, area                              \
     FIRST_PIXEL(bits, [ebx]RECT.left, [ebx]RECT.top) \
-    __asm cmp alpha, 0ffffffh                        \
+    __asm cmp alpha, FullOpacity                     \
     __asm jne blend                                  \
     __asm mov eax, color                             \
     PACK_##bits()                                    \
@@ -246,30 +246,30 @@ using CDSRasterBlit::alphaBlendTable;
 namespace {
 
 inline uint Read565(const uchar* pixel) {
-    return CDSRasterBlit::UnpackRGB565(pixel[0] | (pixel[1] << 8));
+    return UnpackRGB565(pixel[0] | (pixel[1] << 8));
 }
 
 inline void Write565(uchar* pixel, uint color) {
-    const uint packed = CDSRasterBlit::PackRGB565(color);
+    const uint packed = PackRGB565(color);
     pixel[0] = static_cast<uchar>(packed);
     pixel[1] = static_cast<uchar>(packed >> 8);
 }
 
 inline uchar BlendComponent(const short* table, int background, int foreground, int opacity) {
     const int difference = background - foreground;
-    const int weight = 255 - opacity;
-    return static_cast<uchar>(foreground + table[(difference + 255) * 256 + weight]);
+    const int weight = UCHAR_MAX - opacity;
+    return static_cast<uchar>(foreground + table[(difference + UCHAR_MAX) * ChannelLevels + weight]);
 }
 
 template<int Bytes>
 inline void Paint(uchar* pixel, uint color, int alpha) {
-    if (alpha != CDSRasterBlit::FullOpacity) {
+    if (alpha != FullOpacity) {
         const uint background = Bytes == 2 ? Read565(pixel) :
             (pixel[0] | (pixel[1] << 8) | (pixel[2] << 16));
         uint result = 0;
-        for (int shift = 0; shift < 24; shift += 8) {
-            const uint component = BlendComponent(alphaBlendTable, (background >> shift) & 255,
-                (color >> shift) & 255, (alpha >> shift) & 255);
+        for (int shift = 0; shift < 24; shift += CHAR_BIT) {
+            const uint component = BlendComponent(alphaBlendTable, (background >> shift) & UCHAR_MAX,
+                (color >> shift) & UCHAR_MAX, (alpha >> shift) & UCHAR_MAX);
             result |= component << shift;
         }
         color = result;
@@ -280,7 +280,7 @@ inline void Paint(uchar* pixel, uint color, int alpha) {
         pixel[0] = static_cast<uchar>(color);
         pixel[1] = static_cast<uchar>(color >> 8);
         pixel[2] = static_cast<uchar>(color >> 16);
-        if (Bytes == 4 && alpha == CDSRasterBlit::FullOpacity)
+        if (Bytes == 4 && alpha == FullOpacity)
             pixel[3] = static_cast<uchar>(color >> 24);
     }
 }

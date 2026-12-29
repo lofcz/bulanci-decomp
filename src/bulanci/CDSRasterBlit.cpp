@@ -63,11 +63,11 @@ namespace CDSRasterBlit {
 
     inline uint BlendColor(uint background, uint foreground, int coverage) {
         uint result = foreground & ~RgbMask;
-        for (int shift = 0; shift < 24; shift += 8) {
-            const int from = (background >> shift) & 255;
-            const int to = (foreground >> shift) & 255;
+        for (int shift = 0; shift < 24; shift += CHAR_BIT) {
+            const int from = (background >> shift) & UCHAR_MAX;
+            const int to = (foreground >> shift) & UCHAR_MAX;
             const int delta = (to - from) * coverage;
-            const int change = delta < 0 ? -((-delta) / 255) : delta / 255;
+            const int change = delta < 0 ? -((-delta) / UCHAR_MAX) : delta / UCHAR_MAX;
             result |= static_cast<uint>(from + change) << shift;
         }
         return result;
@@ -102,7 +102,7 @@ namespace CDSRasterBlit {
 
         const bool useMask = Mode == WithMask || Mode == WithMaskOpacity;
         const bool useOpacity = Mode == WithOpacity || Mode == WithMaskOpacity;
-        const int fade = useOpacity ? 255 - static_cast<int>(opacity & 255) : 0;
+        const int fade = useOpacity ? UCHAR_MAX - static_cast<int>(opacity & UCHAR_MAX) : 0;
         for (int y = 0; y < height; ++y) {
             const ptrdiff_t sourceY = src.top + y;
             const ptrdiff_t destinationY = dst.top + y;
@@ -130,7 +130,7 @@ namespace CDSRasterBlit {
 
                 uint color = Decode<Source>(raw, sourcePalette);
                 if (useMask || useOpacity) {
-                    const int mask = useMask ? maskPlane[sourceY * maskStride + sourceX] : 255;
+                    const int mask = useMask ? maskPlane[sourceY * maskStride + sourceX] : UCHAR_MAX;
                     const uint background = Pixel<Destination>::Read(destinationRow, destinationX);
                     const int coverage = mask > fade ? mask - fade : 0;
                     color = BlendColor(Decode<Destination>(background, NULL), color, coverage);
@@ -152,14 +152,14 @@ namespace CDSRasterBlit {
             int sourceStride, int destinationStride, const void* palette,
             const void* outputPalette) {
             Transfer<Source, Destination, Plain>(*dst, *src, out, in,
-                sourceStride, destinationStride, palette, 0, outputPalette, NULL, 0, 255);
+                sourceStride, destinationStride, palette, 0, outputPalette, NULL, 0, UCHAR_MAX);
         }
 
         static void __cdecl CopyKeyed(const RECT* dst, const RECT* src, void* out, const void* in,
             int sourceStride, int destinationStride, const void* palette,
             uint colorKey) {
             Transfer<Source, Destination, WithKey>(*dst, *src, out, in,
-                sourceStride, destinationStride, palette, colorKey, NULL, NULL, 0, 255);
+                sourceStride, destinationStride, palette, colorKey, NULL, NULL, 0, UCHAR_MAX);
         }
 
         static void __cdecl Blend(const RECT* dst, const RECT* src, void* out, const void* in,
@@ -173,7 +173,7 @@ namespace CDSRasterBlit {
             int sourceStride, int destinationStride, const void* palette,
             uint colorKey, const uchar* mask, int maskStride) {
             Transfer<Source, Destination, WithMask>(*dst, *src, out, in,
-                sourceStride, destinationStride, palette, colorKey, NULL, mask, maskStride, 255);
+                sourceStride, destinationStride, palette, colorKey, NULL, mask, maskStride, UCHAR_MAX);
         }
 
         static void __cdecl BlendMaskOpacity(const RECT* dst, const RECT* src, void* out, const void* in,
@@ -185,6 +185,9 @@ namespace CDSRasterBlit {
     };
 
 #if defined(_MSC_VER) && defined(_M_IX86)
+    STATIC_ASSERT((1 << BlendEntryShift) == sizeof(*alphaBlendTable));
+    STATIC_ASSERT((1 << BlendRowShift) == ChannelLevels * sizeof(*alphaBlendTable));
+
     struct RowState {
         int sourceSkip;
         int remaining;
@@ -293,9 +296,9 @@ namespace CDSRasterBlit {
 #define START_BGR24 LEFT_BGR24 __asm { add esi, eax }
 #define START_BGRA32 LEFT_BGRA32 __asm { add esi, eax }
 
-#define SET_OPACITY                                           \
+#define EXTRACT_OPACITY                                       \
     __asm { mov eax, opacity }                                \
-    __asm { and eax, 0xff }                                   \
+    __asm { and eax, UCHAR_MAX }                              \
     __asm { mov opacity, eax }
 
 #define SETUP_PLANES(S, D)                                    \
@@ -356,13 +359,13 @@ namespace CDSRasterBlit {
 
 #define EXPAND_RGB565(full, half, high)                       \
     __asm { mov [esp - 4], full }                             \
-    __asm { and full, 0xf800 }                                \
-    __asm { shl full, 8 }                                     \
+    __asm { and full, RedMask565 }                            \
+    __asm { shl full, RedShift565 }                           \
     __asm { mov [esp - 8], full }                             \
     __asm { mov full, [esp - 4] }                             \
-    __asm { and full, 0x7ff }                                 \
-    __asm { shl half, 3 }                                     \
-    __asm { shl high, 2 }                                     \
+    __asm { and full, GreenBlueMask565 }                      \
+    __asm { shl half, BlueShift565 }                          \
+    __asm { shl high, GreenShift565 - BlueShift565 }          \
     __asm { or full, [esp - 8] }
 
 #define READ_BGR24(full, half, low, cursor)                   \
@@ -380,8 +383,8 @@ namespace CDSRasterBlit {
 #define READ_BACKGROUND_BGRA32                                \
     __asm { mov ebx, [edi] }
 
-#define BLEND_COLUMN                                          \
-    __asm { shl eax, 1 }                                      \
+#define SELECT_BLEND_COLUMN                                   \
+    __asm { shl eax, BlendEntryShift }                        \
     __asm { add eax, alphaBlendTable }                           \
     __asm { mov [esp - 4], eax }
 
@@ -391,15 +394,15 @@ namespace CDSRasterBlit {
     __asm { mov bl, [esp + channel] }                         \
     __asm { mov al, [esp + 4 + channel] }                     \
     __asm { sub eax, ebx }                                    \
-    __asm { add eax, 255 }                                    \
-    __asm { shl eax, 9 }                                      \
+    __asm { add eax, UCHAR_MAX }                              \
+    __asm { shl eax, BlendRowShift }                          \
     __asm { add eax, [esp - 4] }                              \
     __asm { add bx, [eax] }                                   \
     __asm { mov [esp + 4 + channel], bl }
 
 #define BLEND_WITH_OPACITY(channel)                           \
     __asm { mov eax, opacity }                                \
-    BLEND_COLUMN                                              \
+    SELECT_BLEND_COLUMN                                       \
     BLEND_CHANNEL(channel)
 
 #define BLEND_Blend                                           \
@@ -418,7 +421,7 @@ namespace CDSRasterBlit {
     __asm { mov al, [edx] }
 
 #define BLEND_MASKED_PIXEL                                    \
-    BLEND_COLUMN                                              \
+    SELECT_BLEND_COLUMN                                       \
     BLEND_CHANNEL(0)                                          \
     BLEND_CHANNEL(1)                                          \
     BLEND_CHANNEL(2)                                          \
@@ -432,7 +435,7 @@ namespace CDSRasterBlit {
 #define BLEND_BlendMaskOpacity                                \
     LOAD_BLEND_MASK                                           \
     __asm { add eax, opacity }                                \
-    __asm { sub eax, 255 }                                    \
+    __asm { sub eax, UCHAR_MAX }                              \
     __asm { jge coverageReady }                               \
     __asm { xor eax, eax }                                    \
     __asm { coverageReady: }                                  \
@@ -476,14 +479,14 @@ namespace CDSRasterBlit {
 #define DECODE_BGRA32
 
 #define FIND_INDEX                                            \
-    __asm { and eax, 0xffffff }                               \
+    __asm { and eax, RgbMask }                                \
     __asm { mov ebx, outputPalette }                          \
     __asm { xor edx, edx }                                    \
     __asm { scanPalette: }                                    \
     __asm { cmp eax, [ebx + edx * 4] }                        \
     __asm { je indexReady }                                   \
     __asm { inc edx }                                         \
-    __asm { cmp edx, 256 }                                    \
+    __asm { cmp edx, MaxPaletteEntries }                      \
     __asm { jne scanPalette }                                 \
     __asm { xor edx, edx }                                    \
     __asm { indexReady: }                                     \
@@ -491,14 +494,14 @@ namespace CDSRasterBlit {
 
 #define STORE_Indexed8 __asm { mov [edi], al }
 #define STORE_RGB565                                          \
-    __asm { shr ah, 2 }                                       \
-    __asm { shr eax, 3 }                                      \
+    __asm { shr ah, GreenShift565 - BlueShift565 }            \
+    __asm { shr eax, BlueShift565 }                           \
     __asm { mov [esp - 4], eax }                              \
-    __asm { shr eax, 5 }                                      \
-    __asm { and eax, 0xf800 }                                 \
+    __asm { shr eax, RedShift565 - BlueShift565 }             \
+    __asm { and eax, RedMask565 }                             \
     __asm { mov [esp - 8], eax }                              \
     __asm { mov eax, [esp - 4] }                              \
-    __asm { and eax, 0x7ff }                                  \
+    __asm { and eax, GreenBlueMask565 }                       \
     __asm { or eax, [esp - 8] }                               \
     __asm { mov [edi], ax }
 #define STORE_BGR24                                           \
@@ -541,7 +544,7 @@ namespace CDSRasterBlit {
     DECODE_##S                                                \
     STORE_##D                                                 \
     NEXT_PIXEL(S, D)
-#define COPY_WIDE(S, D)                                       \
+#define COPY_BGR24_AS_DWORD(S, D)                             \
     __asm { nextPixel: }                                      \
     LOAD_##S                                                  \
     DECODE_##S                                                \
@@ -596,7 +599,7 @@ namespace CDSRasterBlit {
 #define OPACITY_KERNEL(method, S, D)                          \
     template<> void Blit<S, D>::method(ARGS_##method) {       \
         RowState span;                                        \
-        SET_OPACITY                                           \
+        EXTRACT_OPACITY                                       \
         RASTER_START(S, D)                                    \
         BLEND_PIXEL(method, S, D)                             \
         NEXT_PIXEL(S, D)                                      \
@@ -604,7 +607,7 @@ namespace CDSRasterBlit {
     }
 
 #define OPACITY_BlendMask
-#define OPACITY_BlendMaskOpacity SET_OPACITY
+#define OPACITY_BlendMaskOpacity EXTRACT_OPACITY
 #define MASK_KERNEL(method, S, D)                             \
     template<> void Blit<S, D>::method(ARGS_##method) {       \
         int maskSkip;                                         \
@@ -631,7 +634,7 @@ namespace CDSRasterBlit {
 
     COPY_ROW_KERNELS(Indexed1, COPY_INDEX,     COPY_COLOR,     COPY_COLOR,     COPY_COLOR)
     COPY_ROW_KERNELS(Indexed2, COPY_INDEX,     COPY_COLOR,     COPY_COLOR,     COPY_COLOR)
-    COPY_ROW_KERNELS(Indexed4, COPY_INDEX,     COPY_COLOR,     COPY_WIDE,      COPY_COLOR)
+    COPY_ROW_KERNELS(Indexed4, COPY_INDEX,     COPY_COLOR,     COPY_BGR24_AS_DWORD, COPY_COLOR)
     COPY_ROW_KERNELS(Indexed8, COPY_IDENTICAL, COPY_COLOR,     COPY_COLOR,     COPY_COLOR)
     COPY_ROW_KERNELS(RGB565,   COPY_QUANTIZED, COPY_IDENTICAL, COPY_COLOR,     COPY_COLOR)
     COPY_ROW_KERNELS(BGR24,    COPY_QUANTIZED, COPY_COLOR,     COPY_IDENTICAL, COPY_COLOR)
@@ -682,7 +685,7 @@ namespace CDSRasterBlit {
 #undef KEY_PALETTE
 #undef KEY_COLOR
 #undef COPY_IDENTICAL
-#undef COPY_WIDE
+#undef COPY_BGR24_AS_DWORD
 #undef COPY_COLOR
 #undef COPY_QUANTIZED
 #undef COPY_INDEX
@@ -725,7 +728,7 @@ namespace CDSRasterBlit {
 #undef BLEND_Blend
 #undef BLEND_WITH_OPACITY
 #undef BLEND_CHANNEL
-#undef BLEND_COLUMN
+#undef SELECT_BLEND_COLUMN
 #undef READ_BACKGROUND_BGRA32
 #undef READ_BACKGROUND_BGR24
 #undef READ_BACKGROUND_RGB565
@@ -749,7 +752,7 @@ namespace CDSRasterBlit {
 #undef ADVANCE_PACKED
 #undef ROW_START
 #undef SETUP_PLANES
-#undef SET_OPACITY
+#undef EXTRACT_OPACITY
 #undef START_BGRA32
 #undef START_BGR24
 #undef START_RGB565

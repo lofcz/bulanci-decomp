@@ -1,6 +1,7 @@
 #pragma once
 
 #include <globals.h>
+#include <limits.h>
 
 namespace CDSRasterBlit {
     enum Format {
@@ -13,17 +14,31 @@ namespace CDSRasterBlit {
         RgbMask = 0x00ffffff,
         FullOpacity = 0x00ffffff
     };
+    enum {
+        ChannelLevels = UCHAR_MAX + 1,
+        BlendEntryShift = 1,
+        BlendRowShift = CHAR_BIT + BlendEntryShift
+    };
+    enum {
+        RedMask565 = 0xf800, GreenMask565 = 0x07e0, BlueMask565 = 0x001f,
+        GreenBlueMask565 = GreenMask565 | BlueMask565,
+        RedShift565 = 8, GreenShift565 = 5, BlueShift565 = 3
+    };
 
     inline int TableIndex(int sourceFormat, int destinationFormat) {
         return sourceFormat * FormatCount + destinationFormat;
     }
 
     inline uint UnpackRGB565(uint pixel) {
-        return ((pixel & 0xf800) << 8) | ((pixel & 0x07e0) << 5) | ((pixel & 0x001f) << 3);
+        return ((pixel & RedMask565) << RedShift565) |
+               ((pixel & GreenMask565) << GreenShift565) |
+               ((pixel & BlueMask565) << BlueShift565);
     }
 
     inline uint PackRGB565(uint color) {
-        return ((color >> 8) & 0xf800) | ((color >> 5) & 0x07e0) | ((color >> 3) & 0x001f);
+        return ((color >> RedShift565) & RedMask565) |
+               ((color >> GreenShift565) & GreenMask565) |
+               ((color >> BlueShift565) & BlueMask565);
     }
 
     typedef void __cdecl Opaque(const RECT* destination, const RECT* source,

@@ -145,11 +145,11 @@ struct JpegScan {
         __asm mov esi, scan.row                  \
         __asm mov ecx, width                     \
         __asm loopLabel:                         \
-        __asm mov al, [esi]                      \
-        __asm mov ah, [esi + 2]                  \
-        __asm mov [esi], ah                      \
-        __asm mov [esi + 2], al                  \
-        __asm add esi, 3                         \
+        __asm mov al, [esi + RGB_RED]            \
+        __asm mov ah, [esi + RGB_BLUE]           \
+        __asm mov [esi + RGB_RED], ah            \
+        __asm mov [esi + RGB_BLUE], al           \
+        __asm add esi, RGB_PIXELSIZE             \
         __asm dec ecx                            \
         __asm jnz loopLabel                      \
     }

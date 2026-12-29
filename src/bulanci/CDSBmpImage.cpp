@@ -6,7 +6,14 @@
 #include "IDSStream.h"
 #include <string.h>
 
-static const WORD BitmapSignature = 'B' | ('M' << 8);
+static const WORD BitmapSignature = MAKEWORD('B', 'M');
+
+enum {
+    GreenMask555 = 0x03e0,
+    NonGreenMask555 = USHRT_MAX ^ GreenMask555,
+    NonGreenMask565 = USHRT_MAX ^ CDSRasterBlit::GreenMask565,
+    RedGreenMask555 = (CDSRasterBlit::RedMask565 >> 1) | GreenMask555
+};
 
 ClassRegEntry CDSBmpImage::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
@@ -73,8 +80,8 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
             expand555:
                 mov ax, [esi]
                 mov bx, ax
-                and bx, 03e0h
-                and ax, 0fc1fh
+                and bx, GreenMask555
+                and ax, NonGreenMask555
                 shl ah, 1
                 shl bx, 1
                 or ax, bx
@@ -87,7 +94,8 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
             ushort* pixel = reinterpret_cast<ushort*>(row);
             for (int x = 0; x < width; ++x) {
                 const ushort color = *pixel;
-                *pixel++ = static_cast<ushort>(((color & 0x7fe0) << 1) | (color & 0x1f));
+                *pixel++ = static_cast<ushort>(((color & RedGreenMask555) << 1) |
+                                               (color & CDSRasterBlit::BlueMask565));
             }
 #endif
             row += stride;
@@ -169,10 +177,10 @@ void CDSBmpImage::Serialize(IDSStream* stream) {
             reduce565:
                 mov ax, [esi]
                 mov bx, ax
-                and ax, 0f81fh
+                and ax, NonGreenMask565
                 shr ah, 1
                 shr bx, 1
-                and bx, 03e0h
+                and bx, GreenMask555
                 or ax, bx
                 mov [edi], ax
                 add esi, 2
@@ -185,7 +193,8 @@ void CDSBmpImage::Serialize(IDSStream* stream) {
             ushort* dst = reinterpret_cast<ushort*>(output);
             for (int x = 0; x < width; ++x) {
                 const ushort color = *src++;
-                *dst++ = static_cast<ushort>(((color & 0xffc0) >> 1) | (color & 0x1f));
+                *dst++ = static_cast<ushort>(((color >> 1) & RedGreenMask555) |
+                                             (color & CDSRasterBlit::BlueMask565));
             }
 #endif
         } else {
