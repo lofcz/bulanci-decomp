@@ -64,7 +64,7 @@ CDSInterfaceLink levelScriptResource(&levelScriptClass, &DAT_004b7f04,
 // !FUNC 0x0047b470 END
 
 // !FUNC 0x0047b4a0 BEGIN
-CDSInterfaceLink levelScriptUpdated(&levelScriptClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7c40),
+CDSInterfaceLink levelScriptUpdated(&levelScriptClass, &DAT_004b7c40,
     CastClassInterface<CLevelScript, IDSUpdated>);
 // !FUNC 0x0047b4a0 END
 
