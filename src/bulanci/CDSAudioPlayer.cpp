@@ -14,6 +14,14 @@ public:
     ~AudioPlayerLock() { LeaveCriticalSection(section); }
 };
 
+// !FUNC 0x004223c0 BEGIN
+/* 4223C0-4223DB 0001B */
+void CDSAudioPlayer::PlayAndRelease(CDSAudioPlayer* player, bool loop) {
+    player->CDSAudioPlayer_Play(loop);
+    player->ReleaseObject();
+}
+// !FUNC 0x004223c0 END
+
 // !FUNC 0x004223e0 BEGIN
 /* 4223E0-422427 00047 */
 void CDSAudioPlayer::SetPanPreview(int balance) {

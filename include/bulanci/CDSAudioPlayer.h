@@ -28,6 +28,9 @@ class CDSAudioPlayer : public CDSObject::VirtualBase, public IDSReferenced, publ
     friend class CDSDirectSound;
     friend class CDSAudioVideoPlayer;
 public:
+	// !DECL 0x004223c0 BEGIN
+	/* 4223C0 */ static void PlayAndRelease(CDSAudioPlayer* player, bool loop);
+	// !DECL 0x004223c0 END
 	// !DECL 0x004223e0 BEGIN
 	/* 4223E0 */ static void SetPanPreview(int balance);
 	// !DECL 0x004223e0 END
@@ -47,7 +50,9 @@ public:
 	/* 43A4F0 */ CDSAudioPlayer();
 	// !DECL 0x0043a4f0 END
 
-    static CDSAudioPlayer* Create(uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool play);
+	// !DECL 0x00422310 BEGIN
+	/* 422310 */ static CDSAudioPlayer* Create(uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool preload);
+	// !DECL 0x00422310 END
     void ReleaseObject();
     uchar* GetInterfaceTypeInfo();
     CDSObject* GetOwner();

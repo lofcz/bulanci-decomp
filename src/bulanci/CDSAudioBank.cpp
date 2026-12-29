@@ -1,4 +1,6 @@
 #include "CDSAudioBank.h"
+#include "CDSAudioPlayer.h"
+#include "CBulanci.h"
 #include "CDSAudioBankSample.h"
 #include "CDSException.h"
 #include "CDSHeapBuffer.h"
@@ -7,6 +9,16 @@
 extern CDSDirectSound* currentSound;
 extern CDSClassRegistry audioSourceInterface;
 
+
+// !FUNC 0x00422430 BEGIN
+/* 422430-42246B 0003B */
+CDSAudioPlayer* CDSAudioBank::TriggerBankSample(uint channel, CDSAudioBank* bank, int index, int pan, IDSEventHandler* receiver, bool preload) {
+    if (!bank)
+        bank = reinterpret_cast<CDSAudioBank*>(static_cast<CBulanci*>(DAT_004b3b88)->cachedResource.value);
+    IDSAudioSource* sample = static_cast<IDSAudioSource*>(bank->samples.entries[index]);
+    return CDSAudioPlayer::Create(channel, sample, pan, receiver, preload);
+}
+// !FUNC 0x00422430 END
 
 // !FUNC 0x00429240 BEGIN
 /* 429240-429276 00036 */
@@ -116,4 +128,20 @@ CDSAudioBank* CDSAudioBank::Create() {
 // !FUNC 0x004294b0 BEGIN
 // Generated from the virtual destructor.
 // !FUNC 0x004294b0 END
+
+// !FUNC 0x00422310 BEGIN
+/* 422310-4223B4 000A4 */
+CDSAudioPlayer* CDSAudioPlayer::Create(uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool preload) {
+    uint flags = 0;
+    if (pan || channel == 1)
+        flags |= 0x40;
+    if (preload)
+        flags |= 2;
+    CDSAudioPlayer* player = new CDSAudioPlayer;
+    player->CDSAudioPlayer_Init(source, flags, receiver, channel);
+    if (pan)
+        player->SetPan(pan);
+    return player;
+}
+// !FUNC 0x00422310 END
 

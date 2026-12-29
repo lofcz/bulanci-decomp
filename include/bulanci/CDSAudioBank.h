@@ -16,6 +16,9 @@ public:
     void Release();
     void Serialize(IDSStream*);
 
+	// !DECL 0x00422430 BEGIN
+	/* 422430 */ static CDSAudioPlayer* TriggerBankSample(uint channel, CDSAudioBank* bank, int index, int pan, IDSEventHandler* receiver, bool preload);
+	// !DECL 0x00422430 END
 	// !DECL 0x00429240 BEGIN
 	/* 429240 */ void ReleaseSampleSlots();
 	// !DECL 0x00429240 END
