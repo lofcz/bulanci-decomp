@@ -219,10 +219,14 @@ public:
     void EnableOptions(ushort mask) { options |= mask; }
     CDSView* GetParent() const { return parent; }
 	// !DECL 0x004032d0 BEGIN
-	/* 4032D0 */ CDSView();
+	/* 4032D0 */ CDSView() : bounds(0, 0, 0, 0), screenBounds(0, 0, 0, 0) {
+        ResetViewState();
+    }
 	// !DECL 0x004032d0 END
 	// !DECL 0x0040b560 BEGIN
-	/* 40B560 */ explicit CDSView(const RECT& bounds);
+	/* 40B560 */ explicit CDSView(const RECT& area) : bounds(area), screenBounds(0, 0, 0, 0) {
+        ResetViewState();
+    }
 	// !DECL 0x0040b560 END
 	// !DECL 0x0042c230 BEGIN
 	/* 42C230 */ bool ReleaseKeyboardFocus();
@@ -339,13 +343,5 @@ public:
 	// !DECL 0x0042d1a0 END
 };
 STATIC_ASSERT(sizeof(CDSView) == 0x68);
-
-inline CDSView::CDSView() : bounds(0, 0, 0, 0), screenBounds(0, 0, 0, 0) {
-    ResetViewState();
-}
-
-inline CDSView::CDSView(const RECT& area) : bounds(area), screenBounds(0, 0, 0, 0) {
-    ResetViewState();
-}
 
 #endif
