@@ -3,6 +3,7 @@
 // !PROLOGUE BEGIN
 #include "CDSApp.h"
 #include "_Globals.h"
+#include <string.h>
 // !PROLOGUE END
 
 // !FUNC 0x0040a7d0 BEGIN
@@ -90,6 +91,15 @@ void IDSBitmap::OnMove(CDSImage::Raster*, const CDSImage::Point* delta) {
         imageOwner->OffsetRectAndAdapt(delta->x, delta->y);
 }
 // !FUNC 0x00438f60 END
+
+// !FUNC 0x00439010 BEGIN
+/* 439010-439044 00034 */
+void IDSBitmap::SetPalette(const uint* palette) {
+    memcpy(image->GetPaletteBuffer(), palette, 256 * sizeof(uint));
+    if (imageOwner)
+        imageOwner->Invalidate(0, false);
+}
+// !FUNC 0x00439010 END
 
 // !FUNC 0x00439050 BEGIN
 /* 439050-439074 00024 */

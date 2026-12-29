@@ -5,6 +5,8 @@
 #include "CDSView.h"
 
 class __declspec(novtable) IDSBitmap : public IDSInterface, public ODSImage {
+    friend class IDSAnim;
+    friend class CLevelScript;
     friend class CMenu;
     friend class CSpells;
 protected:
@@ -27,7 +29,9 @@ public:
     // !DECL 0x00439100 BEGIN
     /* 439100 */ void SetImage(CDSImage::Raster* source);
     // !DECL 0x00439100 END
-    void SetPalette(const uint* palette);
+    // !DECL 0x00439010 BEGIN
+    /* 439010 */ void SetPalette(const uint* palette);
+    // !DECL 0x00439010 END
     // !DECL 0x00438f20 BEGIN
     /* 438F20 */ virtual void OnDirty(CDSImage::Raster*, const RECT* areas, uint count);
     // !DECL 0x00438f20 END

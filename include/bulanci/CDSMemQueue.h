@@ -8,6 +8,7 @@ struct QueueCriticalSection;
 
 class CDSMemQueue : public CDSObject::VirtualBase {
     friend class CDSQueueStream;
+    friend class CDSMpxDecoder;
     struct Allocation {
         uchar* data;
         Allocation() : data(0) {}
