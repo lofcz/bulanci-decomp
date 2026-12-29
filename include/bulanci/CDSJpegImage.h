@@ -16,6 +16,8 @@ public:
 	struct JpegMemory;
 	struct JpegErrors;
 	struct PoolBlock;
+	typedef short Block[64];
+	template<class T> struct VirtualArray;
 	// !DECL 0x00431440 BEGIN
 	/* 431440 */ static void InitSource(JpegContext* context);
 	// !DECL 0x00431440 END
@@ -44,7 +46,7 @@ public:
 	/* 431590 */ static JpegErrors* InitErrors(JpegErrors* errors);
 	// !DECL 0x00431590 END
 	// !DECL 0x004315c0 BEGIN
-	/* 4315C0 */ static void** AccessArray(JpegContext* context, void*** rows, uint start, uint count, bool write);
+	/* 4315C0 */ template<class T> static T** AccessArray(JpegContext* context, VirtualArray<T>* array, uint start, uint count, bool write);
 	// !DECL 0x004315c0 END
 	// !DECL 0x004315d0 BEGIN
 	/* 4315D0 */ static void FreePool(JpegContext* context, int pool);
@@ -61,6 +63,30 @@ public:
 	// !DECL 0x00431700 BEGIN
 	/* 431700 */ static void BindSource(JpegContext* context, IDSStream* stream, int size);
 	// !DECL 0x00431700 END
+	// !DECL 0x00431790 BEGIN
+	/* 431790 */ static void* AllocatePool(JpegContext* context, int pool, uint bytes);
+	// !DECL 0x00431790 END
+	// !DECL 0x00431880 BEGIN
+	/* 431880 */ static void* AllocateBuffer(JpegContext* context, int pool, uint bytes);
+	// !DECL 0x00431880 END
+	// !DECL 0x00431890 BEGIN
+	/* 431890 */ static uchar** AllocateSamples(JpegContext* context, int pool, uint width, uint height);
+	// !DECL 0x00431890 END
+	// !DECL 0x004318f0 BEGIN
+	/* 4318F0 */ static Block** AllocateBlocks(JpegContext* context, int pool, uint width, uint height);
+	// !DECL 0x004318f0 END
+	// !DECL 0x00431950 BEGIN
+	/* 431950 */ static VirtualArray<uchar>* RequestSamples(JpegContext* context, int pool, bool clear, uint width, uint height, uint access);
+	// !DECL 0x00431950 END
+	// !DECL 0x00431990 BEGIN
+	/* 431990 */ static VirtualArray<Block>* RequestBlocks(JpegContext* context, int pool, bool clear, uint width, uint height, uint access);
+	// !DECL 0x00431990 END
+	// !DECL 0x004319d0 BEGIN
+	/* 4319D0 */ static void RealizeArrays(JpegContext* context);
+	// !DECL 0x004319d0 END
+	// !DECL 0x00431a70 BEGIN
+	/* 431A70 */ static void InitMemory(JpegContext* context);
+	// !DECL 0x00431a70 END
 	// !DECL 0x00431cc0 BEGIN
 	/* 431CC0 */ virtual void Deserialize(IDSStream* stream);
 	// !DECL 0x00431cc0 END

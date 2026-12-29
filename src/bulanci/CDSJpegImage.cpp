@@ -10,6 +10,8 @@
 // Stream callbacks for the embedded JPEG codec. The common context starts
 // both compressor and decompressor records.
 struct CDSJpegImage::JpegErrors {
+    // ErrorExit destroys the codec and throws. The pool allocator cannot resume
+    // after an allocation error.
     void (__cdecl *errorExit)(JpegContext*);
     void (__cdecl *reset)(JpegContext*);
     int messageCode;
@@ -26,23 +28,32 @@ struct CDSJpegImage::PoolBlock {
     uint capacity;
 };
 
+template<class T>
+struct CDSJpegImage::VirtualArray {
+    T** rows;
+    uint height;
+    uint width;
+    bool clear;
+    VirtualArray* next;
+};
+
 struct CDSJpegImage::JpegMemory {
     void* (__cdecl *allocateSmall)(JpegContext*, int pool, uint bytes);
     void* (__cdecl *allocateLarge)(JpegContext*, int pool, uint bytes);
-    void* allocateSamples;
-    void* allocateBlocks;
-    void* requestSampleArray;
-    void* requestBlockArray;
-    void* realizeArrays;
-    void* accessSampleArray;
-    void* accessBlockArray;
+    uchar** (__cdecl *allocateSamples)(JpegContext*, int, uint, uint);
+    Block** (__cdecl *allocateBlocks)(JpegContext*, int, uint, uint);
+    VirtualArray<uchar>* (__cdecl *requestSampleArray)(JpegContext*, int, bool, uint, uint, uint);
+    VirtualArray<Block>* (__cdecl *requestBlockArray)(JpegContext*, int, bool, uint, uint, uint);
+    void (__cdecl *realizeArrays)(JpegContext*);
+    uchar** (__cdecl *accessSampleArray)(JpegContext*, VirtualArray<uchar>*, uint, uint, bool);
+    Block** (__cdecl *accessBlockArray)(JpegContext*, VirtualArray<Block>*, uint, uint, bool);
     void (__cdecl *freePool)(JpegContext*, int pool);
     void (__cdecl *destroy)(JpegContext*);
     long maxMemory;
     long maxAllocation;
     PoolBlock* pools[PoolCount];
-    void* sampleArrays;
-    void* blockArrays;
+    VirtualArray<uchar>* sampleArrays;
+    VirtualArray<Block>* blockArrays;
     uint used;
 };
 
@@ -89,6 +100,8 @@ STATIC_ASSERT(sizeof(CDSJpegImage::JpegMemory) == 0x48);
 STATIC_ASSERT(sizeof(CDSJpegImage::JpegSource) == 0x38);
 STATIC_ASSERT(sizeof(CDSJpegImage::JpegDestination) == 0x1c);
 STATIC_ASSERT(sizeof(CDSJpegImage::JpegContext) == 0x1c);
+STATIC_ASSERT(sizeof(CDSJpegImage::VirtualArray<uchar>) == 0x14);
+STATIC_ASSERT(sizeof(CDSJpegImage::Block) == 0x80);
 
 // ----------------------------------------------------------------------------
 // libjpeg-6b structure layouts inlined for this translation unit.
@@ -266,8 +279,10 @@ CDSJpegImage::JpegErrors* CDSJpegImage::InitErrors(JpegErrors* errors) {
 
 // !FUNC 0x004315c0 BEGIN
 /* 4315C0-4315CE 0000E */
-void** CDSJpegImage::AccessArray(JpegContext* context, void*** rows, uint start, uint count, bool write) {
-    return *rows + start;
+template<class T>
+T** CDSJpegImage::AccessArray(JpegContext*, VirtualArray<T>* array, uint start, uint, bool) {
+    // The sample and block specializations share one COMDAT in the executable.
+    return array->rows + start;
 }
 // !FUNC 0x004315c0 END
 
@@ -353,6 +368,161 @@ void CDSJpegImage::BindSource(JpegContext* context, IDSStream* stream, int size)
     source->next = 0;
 }
 // !FUNC 0x00431700 END
+
+// !FUNC 0x00431790 BEGIN
+/* 431790-43187E 000EE */
+void* CDSJpegImage::AllocatePool(JpegContext* context, int pool, uint bytes) {
+    JpegMemory* memory = context->memory;
+    PoolBlock* block = memory->pools[pool];
+    bytes = (bytes + 7) & ~7u;
+    if (!block || block->available < bytes) {
+        uint size = 0x8000;
+        if (bytes + sizeof(PoolBlock) >= size)
+            size = bytes + sizeof(PoolBlock);
+        PoolBlock* next;
+        try {
+            next = static_cast<PoolBlock*>(DAT_004b7c94.Allocate(size));
+            next->capacity = size;
+            next->available = size - sizeof(PoolBlock);
+            next->next = block;
+        } catch (CDSException* error) {
+            error->objectVtable->release(error);
+            context->errors->messageCode = 0x36;
+            context->errors->parameters[0] = 0;
+            context->errors->errorExit(context);
+        }
+        memory->pools[pool] = block = next;
+    }
+
+    uchar* result = reinterpret_cast<uchar*>(block) + block->capacity - block->available;
+    block->available -= bytes;
+    memory->used += bytes;
+    return result;
+}
+// !FUNC 0x00431790 END
+
+// !FUNC 0x00431880 BEGIN
+/* 431880-431885 00005 */
+void* CDSJpegImage::AllocateBuffer(JpegContext* context, int pool, uint bytes) {
+    return AllocatePool(context, pool, bytes);
+}
+// !FUNC 0x00431880 END
+
+// !FUNC 0x00431890 BEGIN
+/* 431890-4318E3 00053 */
+uchar** CDSJpegImage::AllocateSamples(JpegContext* context, int pool, uint width, uint height) {
+    uchar** rows = static_cast<uchar**>(AllocatePool(context, pool, height * sizeof(uchar*)));
+    uchar* data = static_cast<uchar*>(AllocatePool(context, pool, width * height));
+    for (uint i = 0; i < height; ++i) {
+        rows[i] = data;
+        data += width;
+    }
+    return rows;
+}
+// !FUNC 0x00431890 END
+
+// !FUNC 0x004318f0 BEGIN
+/* 4318F0-431946 00056 */
+CDSJpegImage::Block** CDSJpegImage::AllocateBlocks(JpegContext* context, int pool, uint width, uint height) {
+    Block** rows = static_cast<Block**>(AllocatePool(context, pool, height * sizeof(Block*)));
+    Block* data = static_cast<Block*>(AllocatePool(context, pool, width * height * sizeof(Block)));
+    for (uint i = 0; i < height; ++i) {
+        rows[i] = data;
+        data += width;
+    }
+    return rows;
+}
+// !FUNC 0x004318f0 END
+
+// !FUNC 0x00431950 BEGIN
+/* 431950-43198B 0003B */
+CDSJpegImage::VirtualArray<uchar>* CDSJpegImage::RequestSamples(
+    JpegContext* context, int, bool clear, uint width, uint height, uint) {
+    JpegMemory* memory = context->memory;
+    VirtualArray<uchar>* array = static_cast<VirtualArray<uchar>*>(
+        AllocatePool(context, ImagePool, sizeof(VirtualArray<uchar>)));
+    array->rows = 0;
+    array->height = height;
+    array->width = width;
+    array->clear = clear;
+    array->next = memory->sampleArrays;
+    memory->sampleArrays = array;
+    return array;
+}
+// !FUNC 0x00431950 END
+
+// !FUNC 0x00431990 BEGIN
+/* 431990-4319CE 0003E */
+CDSJpegImage::VirtualArray<CDSJpegImage::Block>* CDSJpegImage::RequestBlocks(
+    JpegContext* context, int pool, bool clear, uint width, uint height, uint) {
+    JpegMemory* memory = context->memory;
+    VirtualArray<Block>* array = static_cast<VirtualArray<Block>*>(
+        AllocatePool(context, pool, sizeof(VirtualArray<Block>)));
+    array->rows = 0;
+    array->height = height;
+    array->width = width;
+    array->clear = clear;
+    array->next = memory->blockArrays;
+    memory->blockArrays = array;
+    return array;
+}
+// !FUNC 0x00431990 END
+
+// !FUNC 0x004319d0 BEGIN
+/* 4319D0-431A67 00097 */
+void CDSJpegImage::RealizeArrays(JpegContext* context) {
+    JpegMemory* memory = context->memory;
+    for (VirtualArray<uchar>* array = memory->sampleArrays; array; array = array->next) {
+        if (!array->rows) {
+            array->rows = AllocateSamples(context, ImagePool, array->width, array->height);
+            if (array->clear)
+                Runtime::MSVCRT::_memset(array->rows[0], 0, array->height * array->width);
+        }
+    }
+    for (VirtualArray<Block>* array = memory->blockArrays; array; array = array->next) {
+        if (!array->rows) {
+            array->rows = AllocateBlocks(context, ImagePool, array->width, array->height);
+            if (array->clear)
+                Runtime::MSVCRT::_memset(array->rows[0], 0, array->height * array->width * sizeof(Block));
+        }
+    }
+}
+// !FUNC 0x004319d0 END
+
+// !FUNC 0x00431a70 BEGIN
+/* 431A70-431B61 000F1 */
+void CDSJpegImage::InitMemory(JpegContext* context) {
+    context->memory = 0;
+    JpegMemory* memory;
+    try {
+        memory = static_cast<JpegMemory*>(DAT_004b7c94.Allocate(sizeof(JpegMemory)));
+    } catch (CDSException* error) {
+        error->objectVtable->release(error);
+        context->errors->messageCode = 0x36;
+        context->errors->parameters[0] = 0;
+        context->errors->errorExit(context);
+    }
+    memory->allocateSmall = AllocateBuffer;
+    memory->allocateLarge = AllocateBuffer;
+    memory->allocateSamples = AllocateSamples;
+    memory->allocateBlocks = AllocateBlocks;
+    memory->requestSampleArray = RequestSamples;
+    memory->requestBlockArray = RequestBlocks;
+    memory->realizeArrays = RealizeArrays;
+    memory->accessSampleArray = AccessArray<uchar>;
+    memory->accessBlockArray = AccessArray<Block>;
+    memory->freePool = FreePool;
+    memory->destroy = DestroyMemory;
+    memory->maxAllocation = 0;
+    memory->maxMemory = 0;
+    memory->used = 0;
+    memory->pools[0] = 0;
+    memory->pools[1] = 0;
+    memory->sampleArrays = 0;
+    memory->blockArrays = 0;
+    context->memory = memory;
+}
+// !FUNC 0x00431a70 END
 
 // !FUNC 0x00431cc0 BEGIN
 /* 431CC0-431CEB 0002B */
