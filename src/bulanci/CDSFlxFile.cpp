@@ -366,7 +366,7 @@ void CDSFlxFile::DecodeFrame(CursorHandle& cursor, IDSImage* image) {
             dirty = true;
             break;
         case FlxChunk::Palette:
-            DecodePaletteRgb(bytes, data, image->GetPaletteBuffer());
+            DecodePaletteRgb(bytes, data, image->GetPaletteEntries());
             dirty = true;
             break;
         case FlxChunk::Move: {

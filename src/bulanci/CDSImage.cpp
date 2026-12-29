@@ -295,13 +295,13 @@ void IDSImage::FillBitmapInfoHeader(BITMAPINFOHEADER* out) {
     out->biYPelsPerMeter = 0;
 }
 
-void* IDSImage::GetPaletteBuffer() {
+uint* IDSImage::GetPaletteEntries() {
     if (pixels.get() && HasPalette())
-        return pixels.get();
+        return reinterpret_cast<uint*>(pixels.get());
     return NULL;
 }
 
-void* IDSImage::GetColorPlane() {
+uchar* IDSImage::GetColorPlane() {
     if (!pixels.get())
         return NULL;
     if (HasPalette())
@@ -310,7 +310,7 @@ void* IDSImage::GetColorPlane() {
 }
 
 CDSColor IDSImage::GetPaletteEntry(int index) {
-    return static_cast<CDSColor*>(GetPaletteBuffer())[index];
+    return GetPaletteEntries()[index];
 }
 
 uint IDSImage::ReadPixel(int x, int y) {
@@ -331,7 +331,7 @@ int IDSImage::FindNearestPaletteIndex(CDSColor color) {
     int index = paletteEntries;
     int bestDistance = 1000;
     int bestIndex = -1;
-    const CDSColor* palette = static_cast<const CDSColor*>(GetPaletteBuffer());
+    const uint* palette = GetPaletteEntries();
     while (index) {
         --index;
         const int distance = color.ColorDistanceL1(palette[index]);
@@ -501,7 +501,7 @@ void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT*
     int key = source->colorKey;
     const int pair = CDSRasterBlit::TableIndex(source->format, format);
     uint alpha = source->opacity * 0x10101;
-    const void* palette = source->GetPaletteBuffer();
+    const uint* palette = source->GetPaletteEntries();
     bool fallback = false;
     if (options || key != NoColorKey || alpha != CDSRasterBlit::FullOpacity || maskPlane) {
         if (options) {
@@ -547,7 +547,7 @@ void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT*
 
     if (CDSRasterBlit::opaque[pair] && !fallback) {
         CDSRasterBlit::opaque[pair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
-            source->stride, stride, palette, GetPaletteBuffer());
+            source->stride, stride, palette, GetPaletteEntries());
     } else {
         BlitOpaqueFallback(dst, source, src);
     }

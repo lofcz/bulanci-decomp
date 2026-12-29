@@ -141,7 +141,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     frame->AddRef();
     image = frame;
     image->Subscribe(this);
-    CGame::BuildPlayerPalette(static_cast<uint*>(image->GetPaletteBuffer()), color);
+    CGame::BuildPlayerPalette(image->GetPaletteEntries(), color);
     player.BeginCurrentTrackPlayback();
     EnableEvents(CDSEventRecord::Notify);
 

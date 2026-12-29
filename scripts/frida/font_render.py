@@ -32,7 +32,7 @@ METHODS = {
     "CDSImage": {
         "00435c20": "?ColorDistanceL1@CDSColor@@",
         **PIXEL_CALLBACKS,
-        "004360d0": "?GetPaletteBuffer@IDSImage@@",
+        "004360d0": "?GetPaletteEntries@IDSImage@@",
         "004360f0": "?GetColorPlane@IDSImage@@",
         "00436110": "?GetPaletteEntry@IDSImage@@",
         "00436130": "?ReadPixel@IDSImage@@",

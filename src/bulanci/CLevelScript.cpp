@@ -679,7 +679,7 @@ int CLevelScript::OpSetViewImage(CDSScript* script) {
         CBulanci* app = CBulanci::GetApp();
         CDSObject* resource = app->GetGame()->GetResource(resourceId);
         CDSImage::RasterRef source(resource);
-        destination->CopyMaskPlane(static_cast<uchar*>(source->GetColorPlane()));
+        destination->CopyMaskPlane(source->GetColorPlane());
     }
     return ScriptValue(view);
 }

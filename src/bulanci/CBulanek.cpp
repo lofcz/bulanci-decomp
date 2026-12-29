@@ -139,7 +139,7 @@ void CBulanek::OnShow(uchar shown) {
     if (shown) {
         if (slot < GameSlot::PlayerCount)
             color = game->GetPlayerColor(GetSlot());
-        CGame::BuildPlayerPalette(static_cast<uint*>(image->GetPaletteBuffer()), color);
+        CGame::BuildPlayerPalette(image->GetPaletteEntries(), color);
         ArmTeleportTimer();
         ArmSpecialSlotTimers();
     }

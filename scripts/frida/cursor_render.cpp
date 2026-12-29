@@ -32,8 +32,8 @@ namespace {
 
 // The pinned game owns the locked DirectDraw surface and the source images.
 // Both renderers use its pixel formats, clipping and blit implementations.
-void* IDSImage::GetColorPlane() {
-    typedef void* (__thiscall *Method)(IDSImage*);
+uchar* IDSImage::GetColorPlane() {
+    typedef uchar* (__thiscall *Method)(IDSImage*);
     return Original<Method>(0x4360f0)(this);
 }
 

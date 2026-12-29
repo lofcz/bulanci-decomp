@@ -425,7 +425,7 @@ void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* imag
                 CDSSimpleException::CorruptJpeg, GameText::InvalidJpeg);
         image->Allocate(context.output_width, context.output_height,
                         CDSRasterBlit::BGR24, false, DefaultColorCount);
-        scan.row = static_cast<JSAMPROW>(image->GetColorPlane());
+        scan.row = image->GetColorPlane();
         while (context.output_scanline < context.output_height) {
             jpeg_read_scanlines(&context, &scan.row, 1);
             SWAP_JPEG_RED_BLUE(scan, context.output_width, decodeBGR);
@@ -470,7 +470,7 @@ void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int qua
             jpeg_set_quality(&context, quality, TRUE);
             context.write_JFIF_header = FALSE;
             jpeg_start_compress(&context, TRUE);
-            scan.row = static_cast<JSAMPROW>(image->GetColorPlane());
+            scan.row = image->GetColorPlane();
             while (context.next_scanline < context.image_height) {
                 SWAP_JPEG_RED_BLUE(scan, context.image_width, encodeRGB);
                 jpeg_write_scanlines(&context, &scan.row, 1);

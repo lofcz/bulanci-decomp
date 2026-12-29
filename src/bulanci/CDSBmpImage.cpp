@@ -51,10 +51,10 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
     Allocate(info.biWidth, info.biHeight, type, false, colors);
     stream->Seek(start + info.biSize + sizeof(file), IDSStream::SeekFromStart);
     if (info.biBitCount <= 8)
-        stream->ReadBytes(GetPaletteBuffer(), colors * sizeof(RGBQUAD));
+        stream->ReadBytes(GetPaletteEntries(), colors * sizeof(RGBQUAD));
 
     int rows = dimensions.y;
-    uchar* row = static_cast<uchar*>(GetColorPlane()) + stride * rows;
+    uchar* row = GetColorPlane() + stride * rows;
     while (rows--) {
         row -= stride;
         stream->ReadBytes(row, stride);
@@ -63,7 +63,7 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
     if (format == CDSRasterBlit::RGB565) {
         const int width = dimensions.x;
         rows = dimensions.y;
-        row = static_cast<uchar*>(GetColorPlane());
+        row = GetColorPlane();
         while (rows--) {
 #if defined(_MSC_VER) && defined(_M_IX86)
             __asm {
@@ -109,7 +109,7 @@ void CDSBmpImage::Serialize(IDSStream* stream) {
         CDSBmpImage aligned(dimensions, format, false);
         if (HasPalette()) {
             const int count = paletteEntries;
-            memcpy(aligned.GetPaletteBuffer(), GetPaletteBuffer(),
+            memcpy(aligned.GetPaletteEntries(), GetPaletteEntries(),
                    count * sizeof(RGBQUAD));
         }
 #if !defined(_MSC_VER) || !defined(_M_IX86)
@@ -144,10 +144,10 @@ void CDSBmpImage::Serialize(IDSStream* stream) {
     stream->WriteBytes(&file, sizeof(file));
     stream->WriteBytes(&info, sizeof(info));
     if (HasPalette())
-        stream->WriteBytes(GetPaletteBuffer(), colors * sizeof(RGBQUAD));
+        stream->WriteBytes(GetPaletteEntries(), colors * sizeof(RGBQUAD));
 
     int rows = dimensions.y;
-    uchar* row = static_cast<uchar*>(GetColorPlane()) + stride * rows;
+    uchar* row = GetColorPlane() + stride * rows;
     CDSHeapBuffer rgb555Row;
     if (format == CDSRasterBlit::RGB565) {
         rgb555Row.allocate(stride);

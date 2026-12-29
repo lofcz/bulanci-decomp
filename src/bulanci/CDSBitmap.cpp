@@ -41,7 +41,7 @@ void IDSBitmap::OnMove(CDSImage::Raster*, const CDSImage::Point* delta) {
 }
 
 void IDSBitmap::SetPalette(const uint* palette) {
-    memcpy(image->GetPaletteBuffer(), palette, CDSRasterBlit::MaxPaletteEntries * sizeof(*palette));
+    memcpy(image->GetPaletteEntries(), palette, CDSRasterBlit::MaxPaletteEntries * sizeof(*palette));
     if (imageOwner)
         imageOwner->Invalidate(NULL, false);
 }

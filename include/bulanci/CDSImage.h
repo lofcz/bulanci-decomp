@@ -109,9 +109,8 @@ public:
     int ComputeBufferSize(char omitPalette);
     bool ValidateStride(char packed);
     void FillBitmapInfoHeader(BITMAPINFOHEADER* out);
-    void* GetPaletteBuffer();
-    uint* GetPaletteEntries() { return static_cast<uint*>(GetPaletteBuffer()); }
-    void* GetColorPlane();
+    uint* GetPaletteEntries();
+    uchar* GetColorPlane();
     CDSColor GetPaletteEntry(int index);
     uint ReadPixel(int x, int y);
     bool WritePixel(int x, int y, uint pixel);
