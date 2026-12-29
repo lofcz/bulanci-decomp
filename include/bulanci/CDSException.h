@@ -34,6 +34,7 @@ public:
 	CDSException() { Initialize(); }
 	CDSException(uint code, uint index, uchar release) { Initialize(code, index, release); }
 	~CDSException() { objectVtable = &CDSObject_vftable; }
+	uint GetErrorCode() const { return errorCode; }
 	// !DECL 0x0042fff0 BEGIN
 	/* 42FFF0 */ void CDSException_ReleaseViaFlag();
 	// !DECL 0x0042fff0 END
