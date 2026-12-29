@@ -96,6 +96,7 @@ def verify_all(passed, objects, reserved=(), *, records=None):
     for row in rows:
         src, name, size = row["source"], row["symbol"], row["size"]
         key = src, name
+        require(type(size) is int and size > 0, "invalid engine symbol size " + name)
         require(key not in seen, "duplicate engine symbol " + name)
         seen.add(key)
         anchor = row.get("anchor", name)
@@ -112,7 +113,26 @@ def verify_all(passed, objects, reserved=(), *, records=None):
         va = next(iter(refs)) + sym.value - bound.value
         require(not references[key] or references[key] == {va}, "conflicting engine location")
         end = min((s.value for s in sec.symbols if s.value > sym.value), default=sec.size)
-        require(type(size) is int and size > 0 and sym.value + size == end
+        if "next" in row:
+            # A different section start can put alignment bytes before the
+            # following symbol in the object only. Require its own PE anchor.
+            following = unit.symbol(row["next"])
+            locations = references[src, following.name]
+            if not locations:
+                missing += 1
+                excluded += 1
+                continue
+            code = sec.flags >> 20 & 15
+            require(1 <= code <= 14, "invalid COFF alignment")
+            alignment = 1 << (code - 1)
+            stop = sym.value + size
+            require(following.section == sec.index and following.value == end
+                    and locations == {va + size} and stop <= end < stop + alignment
+                    and not end % alignment and not any(sec.data[stop:end])
+                    and not any(stop <= r.offset < end for r in sec.relocations),
+                    "invalid engine data alignment " + name)
+            end = stop
+        require(sym.value + size == end
                 and sec.name in (".data", ".rdata") and sec.flags & 0x40
                 and not sec.flags & 0x20000000 and len(sec.data) == sec.size,
                 "invalid engine symbol range " + name)

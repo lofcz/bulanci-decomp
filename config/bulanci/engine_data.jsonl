@@ -120,6 +120,7 @@
 {"source":"src/bulanci/CDSResourceException.cpp","symbol":"_cdsEmptyString","size":4}
 {"source":"src/bulanci/CDSApiException.cpp","symbol":"_cdsEmptyString","size":4}
 {"source":"src/bulanci/CDSImage.cpp","symbol":"_DAT_004b0030","size":32}
+{"source":"src/bulanci/CDSImage.cpp","symbol":"_DAT_004b0050","size":32,"next":"?pixelOps_004b0070@@3PAUPixelOps@@A"}
 {"source":"src/bulanci/BulanciRegistry.cpp","symbol":"?emptyRegistryText@@3PB_WB","size":4}
 {"source":"src/bulanci/CDSScript.cpp","symbol":"_baseOpcodes","size":180}
 {"source":"src/bulanci/CDSAudioPlayer.cpp","symbol":"?activePlayers@@3VCDynPtrArray@@A","size":16}

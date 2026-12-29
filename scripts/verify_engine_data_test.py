@@ -15,7 +15,7 @@ class EngineDataTest(unittest.TestCase):
         cls.keyboard = "src/bulanci/CKeybShow.cpp"
         sources = {cls.texts, cls.errors, "src/bulanci/CDSStaticTexts.cpp", cls.keyboard,
                    "src/bulanci/CHelpScript.cpp", "src/bulanci/CHistoryScript.cpp",
-                   "src/bulanci/CHelpHistoryScript.cpp"}
+                   "src/bulanci/CHelpHistoryScript.cpp", "src/bulanci/CDSImage.cpp"}
         cls.rows = [r for r in load_records() if r["source"] in sources]
         cls.entries = {va: r for va, r in check_matches.submissions().items()
                        if r["source"] in sources}
@@ -84,6 +84,15 @@ class EngineDataTest(unittest.TestCase):
         for rows in ([dict(row, size=4)], [row, row]):
             with self.assertRaises(ValueError):
                 verify_all(self.entries, self.objects, records=rows)
+
+    def test_padding_is_not_part_of_the_bits_per_pixel_array(self):
+        row = next(r for r in self.rows if r["symbol"] == "_DAT_004b0050")
+        result = verify_all(self.entries, self.objects, records=[row])
+        self.assertEqual(result["data_bytes"], 32)
+        self.assertEqual(result["sections"][0]["va"], 0x4b0050)
+        for size in (28, 36):
+            with self.assertRaisesRegex(ValueError, "invalid engine data alignment"):
+                verify_all(self.entries, self.objects, records=[dict(row, size=size)])
 
     def test_pointer_order_matters_even_if_all_strings_still_match(self):
         data = bytearray(self.objects[self.texts])
