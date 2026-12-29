@@ -3,6 +3,7 @@
 // !PROLOGUE BEGIN
 #include "_Globals.h"
 #include "IDSStream.h"
+#include "Runtime.h"
 #include <stddef.h>
 
 extern const void* const imageVtable_00483784[];
@@ -38,7 +39,7 @@ static inline void AllocatePlane(uchar*& plane, size_t size) {
 
 // !FUNC 0x00425580 BEGIN
 /* 425580-4255D9 00059 */
-CDSImage* CDSImage::CDSImage_InitDefaults() {
+CDSImage* CDSImage::CDSImage_InitDefaults() throw() {
     raster.width = 0;
     raster.height = 0;
     raster.pixels = 0;
@@ -246,6 +247,11 @@ void CDSImage::Raster::ClearMaskPointer() {
 }
 // !FUNC 0x00436760 END
 
+// !FUNC 0x004368d0 BEGIN
+/* 4368D0-436C60 00390 */
+void CDSImage::Raster::BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds, const uint* options) { STUB_BODY(); }
+// !FUNC 0x004368d0 END
+
 // !FUNC 0x00436c60 BEGIN
 /* 436C60-436D1E 000BE */
 void CDSImage::StreamHost::CDSImage_Save(IDSStream* stream) {
@@ -316,6 +322,15 @@ void CDSImage::Raster::AllocMaskPlane() {
     AllocatePlane(mask, height * width);
 }
 // !FUNC 0x00436ff0 END
+
+// !FUNC 0x00437030 BEGIN
+/* 437030-437079 00049 */
+void CDSImage::Raster::CopyMaskPlane(uchar* source) {
+    uint bytes = height * width;
+    AllocatePlane(mask, bytes);
+    Runtime::MSVCRT::_memcpy(mask, source, bytes);
+}
+// !FUNC 0x00437030 END
 
 // !FUNC 0x00437080 BEGIN
 /* 437080-4370AA 0002A */

@@ -75,6 +75,9 @@ public:
 		// !DECL 0x00436760 BEGIN
 		/* 436760 */ void ClearMaskPointer();
 		// !DECL 0x00436760 END
+		// !DECL 0x004368d0 BEGIN
+		/* 4368D0 */ void BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds, const uint* options);
+		// !DECL 0x004368d0 END
 		// !DECL 0x00436d50 BEGIN
 		/* 436D50 */ void FreeBuffers();
 		// !DECL 0x00436d50 END
@@ -96,12 +99,27 @@ public:
 		// !DECL 0x00436ff0 BEGIN
 		/* 436FF0 */ void AllocMaskPlane();
 		// !DECL 0x00436ff0 END
+		// !DECL 0x00437030 BEGIN
+		/* 437030 */ void CopyMaskPlane(uchar* source);
+		// !DECL 0x00437030 END
 		// !DECL 0x00437080 BEGIN
 		/* 437080 */ void NotifyDirtyAll();
 		// !DECL 0x00437080 END
 		// !DECL 0x004370b0 BEGIN
 		/* 4370B0 */ void NotifySubscribersOnTrackSwitch(void* track);
 		// !DECL 0x004370b0 END
+	};
+
+	struct RasterRef {
+		Raster* image;
+
+		RasterRef() : image(0) {}
+		~RasterRef() { if (image) image->Release(); }
+		Raster* operator->() const { return image; }
+
+	private:
+		RasterRef(const RasterRef&);
+		RasterRef& operator=(const RasterRef&);
 	};
 
 	struct StreamHost {
@@ -124,7 +142,7 @@ public:
 	void* chain;
 
 	// !DECL 0x00425580 BEGIN
-	/* 425580 */ CDSImage* CDSImage_InitDefaults();
+	/* 425580 */ CDSImage* CDSImage_InitDefaults() throw();
 	// !DECL 0x00425580 END
 	// !DECL 0x004255e0 BEGIN
 	/* 4255E0 */ uchar* CDSImage_GetTypeInfo();
@@ -181,6 +199,7 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CDSImage::Raster) == 0x48);
+STATIC_ASSERT(sizeof(CDSImage::RasterRef) == 4);
 STATIC_ASSERT(sizeof(CDSImage::Region) == 12);
 STATIC_ASSERT(sizeof(CDSImage) == 0x60);
 

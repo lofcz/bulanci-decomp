@@ -3,6 +3,23 @@
 // !PROLOGUE BEGIN
 #include "IDSStream.h"
 #include <stddef.h>
+
+extern const void* const fontVtable_00487620[];
+extern const void* const fontRasterVtable_0048760c[];
+extern const void* const fontReferencedVtable_004875f8[];
+extern const void* const fontStreamVtable_004875dc[];
+extern const void* const fontResourceVtable_004875c4[];
+
+CDSFont::CDSFont() {
+    CDSImage_InitDefaults();
+    vtable = fontVtable_00487620;
+    raster.vtable = fontRasterVtable_0048760c;
+    referencedVtable = fontReferencedVtable_004875f8;
+    streamHost.vtable = fontStreamVtable_004875dc;
+    resourceVtable = fontResourceVtable_004875c4;
+    defaultWidth = 0;
+    lineHeight = 0;
+}
 // !PROLOGUE END
 
 // !FUNC 0x00437510 BEGIN
@@ -11,6 +28,13 @@ uchar* CDSFont::CDSFont_GetTypeInfo() {
     return reinterpret_cast<uchar*>(&DAT_004b82b4);
 }
 // !FUNC 0x00437510 END
+
+// !FUNC 0x00437560 BEGIN
+/* 437560-4375B9 00059 */
+CDSFont* CDSFont::CreateObject() {
+    return new CDSFont;
+}
+// !FUNC 0x00437560 END
 
 // !FUNC 0x004372b0 BEGIN
 /* 4372B0-4372E7 00037 */
