@@ -411,6 +411,26 @@ void* __cdecl CStaticText::CreateObject() {
 // !FUNC 0x004064c0 END
 
 // !FUNC 0x00406a50 BEGIN
+CStaticText::CStaticText(CDSImage::Point origin, CDsString text, uint charSpacing, uint fontId) {
+    for (int i = 0; i < 4; ++i)
+        styleColors[i] = ~0u;
+    style.color = ~0u;
+    style.colors = styleColors;
+    uint* flags = &style.flags;
+    *flags = TextStyle::Fit;
+    style.charSpacing = charSpacing;
+    style.lineSpacing = 0;
+    label = text;
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSFont* loaded = static_cast<CDSFont*>(app->resources->GetResource(fontId, 0));
+    if (font.value)
+        font.value->ReleaseObject();
+    font.value = loaded;
+    bounds.SetOrigin(origin);
+    font.value->LayOutAndRender(DisplayText(label), &bounds, 0, flags);
+    customColor = false;
+    CStaticText_SetStyle(reinterpret_cast<uint*>(&DAT_004ae418), 4);
+}
 // !FUNC 0x00406a50 END
 
 // !FUNC 0x00406ba0 BEGIN
