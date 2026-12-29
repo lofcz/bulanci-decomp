@@ -15,16 +15,26 @@
 #include <stdlib.h>
 
 const wchar_t* CBulanciConfigStore::configValueName = L"Config";
-CBulanciConfigStore::ControlProfile CBulanciConfigStore::defaultProfiles[] = {
+CBulanciConfigStore::ControlProfile CBulanciConfigStore::defaultProfiles[DefaultProfileCount] = {
     {{ DIK_LEFT, DIK_RIGHT, DIK_UP, DIK_DOWN, DIK_SPACE, DIK_C }},
     {{ DIK_S, DIK_F, DIK_E, DIK_D, DIK_A, DIK_Q }},
     {{ DIK_J, DIK_L, DIK_I, DIK_K, DIK_M, DIK_N }},
     {{ DIK_NUMPAD4, DIK_NUMPAD6, DIK_NUMPAD8, DIK_NUMPAD5, DIK_NUMPAD0, DIK_NUMPAD1 }}
 };
-uchar CBulanciConfigStore::defaultPlayerColors[BindingCount] = { 0, 0, 2, 0, 2, 4 };
-uchar CBulanciConfigStore::defaultProfileIndices[BindingCount] = { 0, 1, 3, 1, 2, 3 };
+uchar CBulanciConfigStore::defaultPlayerColors[BindingCount] = {
+    0,
+    0, 2,
+    0, 2, 4
+};
+uchar CBulanciConfigStore::defaultProfileIndices[BindingCount] = {
+    ArrowKeys,
+    ESDFKeys, NumpadKeys,
+    ESDFKeys, IJKLKeys, NumpadKeys
+};
 const wchar_t* CBulanciConfigStore::defaultPlayerNames[BindingCount] = {
-    L"Bulík", L"Bulík", L"Uzlík", L"Bulík", L"Uzlík", L"Mazlík"
+    L"Bulík",
+    L"Bulík", L"Uzlík",
+    L"Bulík", L"Uzlík", L"Mazlík"
 };
 const wchar_t* CBulanciConfigStore::emptyText = L"";
 const wchar_t CBulanciConfigStore::defaultLevelGuid[] = L"0DDB62C1-2E2E-430c-A914-73AD2669796A";
@@ -43,30 +53,33 @@ CBulanciConfigStore::~CBulanciConfigStore() {
 void CBulanciConfigStore::InstallFactoryDefaults() {
     ClearProfiles();
     version = CurrentVersion;
-    const int profileCount = _countof(defaultProfiles);
-    for (int i = 0; i < profileCount; ++i) {
+    for (int i = 0; i < DefaultProfileCount; ++i) {
         ControlProfile* profile = new ControlProfile;
-        for (int key = 0; key < ActionCount; ++key)
-            profile->keys[key] = defaultProfiles[i].keys[key];
+        for (int action = 0; action < ActionCount; ++action)
+            profile->keys[action] = defaultProfiles[i].keys[action];
         profiles.Insert(profile, NULL, true);
     }
+
     for (int i = 0; i < BindingCount; ++i) {
         bindings[i].color = defaultPlayerColors[i];
         bindings[i].profile = defaultProfileIndices[i];
         bindings[i].name.Assign(defaultPlayerNames[i]);
     }
+
     lobby.playerCountIndex = MaxLocalPlayers - 1;
     lobby.localCountIndex = MaxLocalPlayers - 1;
     lobby.provider = TcpIp;
     lobby.sessionMode = CreateGame;
+
     round.gameType = TimeLimit;
     round.weaponMode = AllWeapons;
     round.scoreLimits[ScoreLimit] = 30;
-    round.scoreLimits[TimeLimit] = 180;
+    round.scoreLimits[TimeLimit] = 3 * 60;
     round.scoreLimits[DeathLimit] = 30;
+
     levelGuid.Assign(defaultLevelGuid);
     audioBalance = 0;
-    legacyAudioSetting = 0;
+    reservedSetting = 0;
     historyPage = 0;
     supportsWeaponMode = true;
 }
@@ -81,9 +94,9 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
         if (version != CurrentVersion)
             CDSSimpleException::Throw(CDSException::InvalidFormat, GameText::InvalidFileFormat);
 
-        uchar count;
-        gzip.ReadBytes(&count, sizeof(count));
-        while (count--) {
+        uchar profileCount;
+        gzip.ReadBytes(&profileCount, sizeof(profileCount));
+        while (profileCount--) {
             ControlProfile* profile = new ControlProfile;
             gzip.ReadBytes(profile, sizeof(ControlProfile));
             profiles.Insert(profile, NULL, true);
@@ -98,7 +111,7 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
         gzip.ReadBytes(&lobby, sizeof(lobby));
         gzip.ReadBytes(&round, sizeof(round));
         gzip.ReadBytes(&audioBalance, sizeof(audioBalance));
-        gzip.ReadBytes(&legacyAudioSetting, sizeof(legacyAudioSetting));
+        gzip.ReadBytes(&reservedSetting, sizeof(reservedSetting));
         gzip.ReadBytes(&historyPage, sizeof(historyPage));
         levelGuid.ReadNarrow(&gzip);
         loaded = true;
@@ -118,19 +131,22 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
         CDSEasyMemStream memory(ConfigBufferSize, ConfigBufferGrowth);
         CDSGZipStream gzip(&memory, true);
         gzip.WriteBytes(&version, sizeof(version));
-        uchar count = static_cast<uchar>(ProfileCount());
-        gzip.WriteBytes(&count, sizeof(count));
-        for (uchar i = 0; i < count; ++i)
+
+        uchar profileCount = static_cast<uchar>(ProfileCount());
+        gzip.WriteBytes(&profileCount, sizeof(profileCount));
+        for (uchar i = 0; i < profileCount; ++i)
             gzip.WriteBytes(ProfileAt(i), sizeof(ControlProfile));
+
         for (uint i = 0; i < BindingCount; ++i) {
             gzip.WriteBytes(&bindings[i].color, sizeof(bindings[i].color));
             gzip.WriteBytes(&bindings[i].profile, sizeof(bindings[i].profile));
             CDsString(bindings[i].name).Write(&gzip);
         }
+
         gzip.WriteBytes(&lobby, sizeof(lobby));
         gzip.WriteBytes(&round, sizeof(round));
         gzip.WriteBytes(&audioBalance, sizeof(audioBalance));
-        gzip.WriteBytes(&legacyAudioSetting, sizeof(legacyAudioSetting));
+        gzip.WriteBytes(&reservedSetting, sizeof(reservedSetting));
         gzip.WriteBytes(&historyPage, sizeof(historyPage));
         CDsString(levelGuid).WriteNarrow(&gzip);
         levelScores.Serialize(&gzip);

@@ -68,7 +68,7 @@ struct CBulanciConfigStore : GamePeer {
     int audioBalance;
 
 private:
-    int legacyAudioSetting;
+    int reservedSetting;
 
 public:
     int historyPage;
@@ -80,13 +80,14 @@ private:
     bool loaded;
     CDynPtrArray profiles;
 
-    enum { CurrentVersion = 0xb4 };
+    enum { CurrentVersion = 180 };
+    enum DefaultProfile { ArrowKeys, ESDFKeys, IJKLKeys, NumpadKeys, DefaultProfileCount };
     enum { ConfigBufferSize = 4096, ConfigBufferGrowth = 2048 };
     enum LevelGlobal { LevelTitle, LevelSortOrder, LevelGuid };
     enum { CzechLanguage = 1 };
 
     static const wchar_t* configValueName;
-    static ControlProfile defaultProfiles[];
+    static ControlProfile defaultProfiles[DefaultProfileCount];
     static uchar defaultPlayerColors[BindingCount];
     static uchar defaultProfileIndices[BindingCount];
     static const wchar_t* defaultPlayerNames[BindingCount];
@@ -114,5 +115,6 @@ public:
 C_ASSERT(sizeof(GamePeer) == 13);
 C_ASSERT(sizeof(CBulanciConfigStore::LobbyOptions) == 4);
 C_ASSERT(sizeof(CBulanciConfigStore::RoundSettings) == 14);
+C_ASSERT(sizeof(CBulanciConfigStore::ControlProfile) == 6);
 C_ASSERT(sizeof(CBulanciConfigStore::Binding) == 6);
 C_ASSERT(sizeof(CBulanciConfigStore) == 0x89);
