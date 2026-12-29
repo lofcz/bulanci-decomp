@@ -1,11 +1,34 @@
 #include "CPoemScroller.h"
 #include "CDSApp.h"
+#include "CDSClassRegistry.h"
 #include "CDSException.h"
 #include "CDSStrmResInfo.h"
 #include "CPoem.h"
 #include "Runtime.h"
 #include "ViewRect.h"
 #include <string.h>
+
+// !FUNC 0x0047c1a0 BEGIN
+ClassRegEntry poemScrollerClass(0x7fc, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac),
+    CPoemScroller::CreateObject);
+// !FUNC 0x0047c1a0 END
+
+// !FUNC 0x0047e440 BEGIN
+// Compiler-generated cleanup for poemScrollerClass.
+// !FUNC 0x0047e440 END
+
+// !FUNC 0x0047c1d0 BEGIN
+CDSInterfaceLink poemScrollerUpdated(&poemScrollerClass, &DAT_004b7c40,
+    CastClassInterface<CPoemScroller, IDSUpdated>);
+// !FUNC 0x0047c1d0 END
+
+// !FUNC 0x004238d0 BEGIN
+// CastClassInterface adjusts a non-null scroller to IDSUpdated.
+// !FUNC 0x004238d0 END
+
+// !FUNC 0x0047e450 BEGIN
+// Compiler-generated cleanup for poemScrollerUpdated.
+// !FUNC 0x0047e450 END
 
 CDSObject* CPoemScroller::GetOwner() {
     return reinterpret_cast<CDSObject*>(this);
@@ -102,7 +125,7 @@ CPoemScroller::~CPoemScroller() {
 
 // !FUNC 0x00425da0 BEGIN
 char** CPoemScroller::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3998);
+    return reinterpret_cast<char**>(&poemScrollerClass);
 }
 // !FUNC 0x00425da0 END
 
@@ -219,7 +242,7 @@ CPoemScroller::CPoemScroller() {
 // !FUNC 0x004264e0 END
 
 // !FUNC 0x00426570 BEGIN
-CPoemScroller* CPoemScroller::CreateObject() {
+void* CPoemScroller::CreateObject() {
     return new CPoemScroller;
 }
 // !FUNC 0x00426570 END
