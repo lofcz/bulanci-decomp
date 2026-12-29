@@ -59,22 +59,24 @@ CDSAudioBank::~CDSAudioBank() {
 }
 // !FUNC 0x004293e0 END
 
-// !FUNC 0x00429600 BEGIN
-/* 429600-429875 00275 */
-void CDSAudioBank::Deserialize(IDSStream* stream) {
-    struct Reader {
+namespace {
+    struct SampleReader {
         CDSStreamReference<IDSAudioSource> source;
         void* cursor;
 
-        Reader(IDSAudioSource* audio) {
+        explicit SampleReader(IDSAudioSource* audio) {
             source = audio;
             _Globals::CDSObject_AddRef(audio);
             cursor = source->Open();
         }
 
-        ~Reader() { source->Close(cursor); }
+        ~SampleReader() { source->Close(cursor); }
     };
+}
 
+// !FUNC 0x00429600 BEGIN
+/* 429600-429875 00275 */
+void CDSAudioBank::Deserialize(IDSStream* stream) {
     ReleaseSampleSlots();
     CDSStreamReference<IDSAudioSource> source;
     try {
@@ -94,7 +96,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
         for (int i = 0; i < count; ++i)
             samples.entries[i] = 0;
 
-        Reader reader(source);
+        SampleReader reader(source);
         if (skip && currentSound->HasAudioDevice()) {
             skip = source->format.rate * skip / 22050;
             CDSHeapBuffer discard(skip);
