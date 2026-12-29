@@ -171,7 +171,7 @@ void CGaming::SpawnPlayerAtSlot(uchar slot) {
     SpawnPlayer(slot, CBulanek::RandomColor, 1, CBulanek::NormalSpeedPercent, CWeapon::Pistol);
 }
 
-void CGaming::SendZoneEvent(DangerZoneNode* zone, bool entered) {
+void CGaming::SendZoneEvent(TraceArea* zone, bool entered) {
     if (zone->owner)
         zone->owner->SendEvent(CDSEventRecord::Notify, entered ? GameEvent::EnterZone : GameEvent::LeaveZone,
                                GameEvent::ZoneData(zone), 0);
@@ -192,27 +192,27 @@ void CGaming::SetBonusState(BonusState mode) {
     SetEventLastFireMs(BonusTimer, EventSlot::Now);
 }
 
-void CGaming::FreeDangerZones() {
-    for (int count = dangerZones.size; count;)
-        delete dangerZones.Get<DangerZoneNode>(--count);
-    dangerZones.Clear();
+void CGaming::ClearTraceAreas() {
+    for (int count = traceAreas.size; count;)
+        delete traceAreas.Get<TraceArea>(--count);
+    traceAreas.Clear();
 }
 
-void CGaming::DispatchZoneTransition(uint slot, DangerZoneNode* zone, bool entered) {
-    uint actor = slot;
-    if (slot > GameSlot::LastPlayer)
-        actor = DangerZoneNode::OpponentBitBase - slot;
+void CGaming::DispatchZoneTransition(uint bit, TraceArea* zone, bool entered) {
+    uint actor = bit;
+    if (bit > GameSlot::LastPlayer)
+        actor = TraceArea::OpponentSlot(bit);
     if (entered) {
-        zone->state |= 1u << slot;
-        if (zone->flags & DangerZoneNode::Script) {
+        zone->Enter(bit);
+        if (zone->flags & TraceArea::Script) {
             int args[] = { zone->id, actor };
             script->CallExport(LevelEvent::EnterZone, _countof(args), args);
         } else {
             SendZoneEvent(zone, true);
         }
     } else {
-        zone->state &= ~(1u << slot);
-        if (zone->flags & DangerZoneNode::Script) {
+        zone->Leave(bit);
+        if (zone->flags & TraceArea::Script) {
             int args[] = { zone->id, actor };
             script->CallExport(LevelEvent::LeaveZone, _countof(args), args);
         } else {
@@ -221,16 +221,16 @@ void CGaming::DispatchZoneTransition(uint slot, DangerZoneNode* zone, bool enter
     }
 }
 
-void CGaming::UpdateZoneState(uint slot, bool inside, DangerZoneNode* zone, bool invisible) {
+void CGaming::UpdateZoneState(uint slot, bool inside, TraceArea* zone, bool invisible) {
     if (slot > GameSlot::LastPlayer) {
-        if (!(zone->flags & DangerZoneNode::IncludeOpponents))
+        if (!(zone->flags & TraceArea::IncludeOpponents))
             return;
-        slot = DangerZoneNode::OpponentBitBase - slot;
+        slot = TraceArea::OpponentBit(slot);
     }
-    if (inside && (!invisible || (zone->flags & DangerZoneNode::IncludeInvisible))) {
-        if (!(zone->state & (1u << slot)))
+    if (inside && (!invisible || (zone->flags & TraceArea::IncludeInvisible))) {
+        if (!zone->IsInside(slot))
             DispatchZoneTransition(slot, zone, true);
-    } else if (zone->state & (1u << slot)) {
+    } else if (zone->IsInside(slot)) {
         DispatchZoneTransition(slot, zone, false);
     }
 }
@@ -250,14 +250,12 @@ void CGaming::OnScriptHitSuccess(uchar attacker, uchar victim) {
     script->CallExport(LevelEvent::HitSuccess, _countof(args), args);
 }
 
-void CGaming::CheckTraceAreasForEntity(DangerZoneNode* zone, uint slot, CDSRect* area, bool invisible) {
+void CGaming::CheckTraceArea(TraceArea* zone, uint slot, CDSRect* area, bool invisible) {
     if (!objects[slot]->IsVisible()) {
-        area->left = -1;
-        area->top = -1;
-        area->right = -1;
-        area->bottom = -1;
+        area->SetOrigin(TraceArea::HiddenPosition, TraceArea::HiddenPosition);
+        area->SetCorner(TraceArea::HiddenPosition, TraceArea::HiddenPosition);
     }
-    if (zone->flags & DangerZoneNode::RequireContainment) {
+    if (zone->flags & TraceArea::RequireContainment) {
         CDSRect combined = zone->bounds;
         combined.Union(*area);
         UpdateZoneState(slot, combined == zone->bounds, zone, invisible);
@@ -266,33 +264,33 @@ void CGaming::CheckTraceAreasForEntity(DangerZoneNode* zone, uint slot, CDSRect*
     }
 }
 
-void CGaming::CheckTraceAreasForSlot(uint slot, DangerZoneNode* zone) {
+void CGaming::CheckTraceAreaForSlot(uint slot, TraceArea* zone) {
     CBulanek* actor = static_cast<CBulanek*>(objects[slot]);
     if (actor) {
         CDSRect area(0, 0, 0, 0);
         actor->GetWorldCollisionRect(&area);
-        CheckTraceAreasForEntity(zone, slot, &area, actor->invisible);
+        CheckTraceArea(zone, slot, &area, actor->invisible);
     }
 }
 
-void CGaming::UpdateTraceAreas(DangerZoneNode* zone) {
+void CGaming::RefreshTraceArea(TraceArea* zone) {
     if (next) {
         for (uint slot = game->PlayerCount(); slot;)
-            CheckTraceAreasForSlot(--slot, zone);
+            CheckTraceAreaForSlot(--slot, zone);
         for (uint slot = GameSlot::Count; slot > GameSlot::Bot;)
-            CheckTraceAreasForSlot(--slot, zone);
+            CheckTraceAreaForSlot(--slot, zone);
     }
 }
 
-void CGaming::ReleaseDangerZoneNode(DangerZoneNode* zone) {
-    if (zone->state) {
-        zone->bounds.SetOrigin(-10, -10);
-        zone->bounds.SetCorner(-10, -10);
-        UpdateTraceAreas(zone);
+void CGaming::RemoveTraceArea(TraceArea* zone) {
+    if (zone->occupantMask) {
+        zone->bounds.SetOrigin(TraceArea::RetiredPosition, TraceArea::RetiredPosition);
+        zone->bounds.SetCorner(TraceArea::RetiredPosition, TraceArea::RetiredPosition);
+        RefreshTraceArea(zone);
     }
-    int index = dangerZones.IndexOf(zone);
+    int index = traceAreas.IndexOf(zone);
     if (index >= 0)
-        dangerZones.RemoveRange(index, 1);
+        traceAreas.RemoveRange(index, 1);
     delete zone;
 }
 
@@ -600,9 +598,9 @@ void CGaming::RetestTraceAreasForEntity(CBulanek* actor) {
         actor->GetWorldCollisionRect(&area);
         bool invisible = actor->invisible;
         uint slot = actor->slot;
-        for (int count = dangerZones.size; count;) {
-            DangerZoneNode* zone = dangerZones.Get<DangerZoneNode>(--count);
-            CheckTraceAreasForEntity(zone, slot, &area, invisible);
+        for (int count = traceAreas.size; count;) {
+            TraceArea* zone = traceAreas.Get<TraceArea>(--count);
+            CheckTraceArea(zone, slot, &area, invisible);
         }
     }
 }
@@ -624,7 +622,7 @@ CGaming::~CGaming() {
     ReleasePickup(bonuses[GameBonus::Invulnerability]);
     ReleasePickup(bonuses[GameBonus::Invisibility]);
     ClearAllEntities();
-    FreeDangerZones();
+    ClearTraceAreas();
     CDSAudioPlayer::StopAll();
     GameSound::effectsBank.Clear();
 }
@@ -1038,17 +1036,17 @@ void CGaming::AddEntity(CGameView* entity, GameLayer::Type layer) {
     }
 }
 
-DangerZoneNode* CGaming::AppendDangerZoneNode(uint id, const CDSRect* area, uint flags, CGameView* owner) {
-    DangerZoneNode* zone = new DangerZoneNode;
+TraceArea* CGaming::AddTraceArea(uint id, const CDSRect* area, uint flags, CGameView* owner) {
+    TraceArea* zone = new TraceArea;
     zone->bounds = *area;
-    zone->state = 0;
+    zone->occupantMask = 0;
     zone->id = id;
     zone->flags = flags;
     zone->owner = owner;
     if (owner)
         owner->EnableEvents(CDSEventRecord::Notify);
-    dangerZones.Insert(zone, 0, true);
-    UpdateTraceAreas(zone);
+    traceAreas.Insert(zone, 0, true);
+    RefreshTraceArea(zone);
     return zone;
 }
 
@@ -1192,7 +1190,7 @@ CGaming::CGaming(CGame* owner) {
             scorePanel->UpdatePlayerAmmoStrip(PlayerAt(slot));
     } catch (CDSException*) {
         entityRoot->ReleaseObject();
-        FreeDangerZones();
+        ClearTraceAreas();
         throw;
     }
     pauseDialog = new CPauseDlg(game);

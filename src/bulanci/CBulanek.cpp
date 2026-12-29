@@ -705,7 +705,7 @@ void CBulanek::SetBounds(CDSRect* rect) {
             MakeZoneBounds(area.right, area.top, GameArea::Right, area.bottom);
         if (gaming) {
             for (int i = 0; i < GameDirection::Count; ++i)
-                gaming->UpdateTraceAreas(zones[i]);
+                gaming->RefreshTraceArea(zones[i]);
         }
     }
 }
@@ -801,8 +801,8 @@ void CBulanek::OnTimer(uint index) {
     case AimTimer:
         if (HasAimZones()) {
             for (int i = 0; i < GameDirection::Count; ++i) {
-                if ((zones[i]->state & PlayerMask) &&
-                    CheckSlotMaskCollisions(zones[i]->state & PlayerMask, zones[i]->id)) {
+                if ((zones[i]->occupantMask & TraceArea::PlayerMask) &&
+                    CheckSlotMaskCollisions(zones[i]->occupantMask & TraceArea::PlayerMask, zones[i]->id)) {
                     if (SetFacingTrack(zones[i]->id, false))
                         RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(ReactionDelayMs)),
                                           EventSlot::TrackTime);
@@ -920,7 +920,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         ushort flags = viewFlags;
         if ((flags & Visible) && !trackedZone && (flags & Attached)) {
             trackedZone = GameEvent::Zone(first);
-            if (CheckSlotMaskCollisions(trackedZone->state & PlayerMask, trackedZone->id) &&
+            if (CheckSlotMaskCollisions(trackedZone->occupantMask & TraceArea::PlayerMask, trackedZone->id) &&
                 SetFacingTrack(trackedZone->id, false)) {
                 if (IsSpecialSlot())
                     RegisterEventSlot(

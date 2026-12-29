@@ -200,7 +200,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     if (playerSlot > GameSlot::LastPlayer) {
         CDSRect area(0, 0, 0, 0);
         for (int i = 0; i < GameDirection::Count; ++i)
-            zones[i] = arena->AppendDangerZoneNode(i, &area, 0, this);
+            zones[i] = arena->AddTraceArea(i, &area, 0, this);
     }
     holdsSpecialPickup = false;
     deathSound = NULL;

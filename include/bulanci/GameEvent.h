@@ -5,7 +5,7 @@
 
 class CBulanek;
 class CDsString;
-struct DangerZoneNode;
+struct TraceArea;
 
 namespace GameBonus {
     enum Kind : uchar { Invisibility, Invulnerability, UnlimitedAmmo, Time, Count };
@@ -117,12 +117,12 @@ namespace GameEvent {
         return *reinterpret_cast<int*>(data);
     }
 
-    inline uint ZoneData(DangerZoneNode* zone) {
+    inline uint ZoneData(TraceArea* zone) {
         return reinterpret_cast<uint>(zone);
     }
 
-    inline DangerZoneNode* Zone(uint data) {
-        return reinterpret_cast<DangerZoneNode*>(data);
+    inline TraceArea* Zone(uint data) {
+        return reinterpret_cast<TraceArea*>(data);
     }
 
     inline uint RespawnData(CBulanek* player) {

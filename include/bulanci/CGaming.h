@@ -19,16 +19,26 @@ class CGameView;
 class CLevelScript;
 class CPanel;
 
-struct DangerZoneNode {
-    enum { OpponentBitBase = 0x88 };
-    enum { Script = 1, IncludeInvisible = 2, RequireContainment = 4, IncludeOpponents = 8 };
+struct TraceArea {
+    enum Flags { Script = 1, IncludeInvisible = 2, RequireContainment = 4, IncludeOpponents = 8 };
+    enum { PlayerMask = (1 << GameSlot::PlayerCount) - 1, FirstBotBit = 9 };
+    enum { HiddenPosition = -1, RetiredPosition = -10 };
+
     uint id;
-    uint state;
+    uint occupantMask;
     CDSRect bounds;
     uint flags;
     CGameView* owner;
+
+    static uint OpponentBit(uint slot) { return FirstBotBit + (GameSlot::Count - 1 - slot); }
+    static uint OpponentSlot(uint bit) { return GameSlot::Count - 1 - (bit - FirstBotBit); }
+    static uint Mask(uint bit) { return 1u << bit; }
+
+    bool IsInside(uint bit) const { return (occupantMask & Mask(bit)) != 0; }
+    void Enter(uint bit) { occupantMask |= Mask(bit); }
+    void Leave(uint bit) { occupantMask &= ~Mask(bit); }
 };
-C_ASSERT(sizeof(DangerZoneNode) == 0x20);
+C_ASSERT(sizeof(TraceArea) == 0x20);
 
 class CGaming : public CDSView, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
@@ -57,7 +67,7 @@ class CGaming : public CDSView, public IDSUpdated {
     CDSImage::RasterRef bulletFrames[ShotFrameCount];
     CGameView* objects[GameSlot::Count];
     CDynPtrArray shots;
-    CDynPtrArray dangerZones;
+    CDynPtrArray traceAreas;
     CDynPtrArray reservedItems;
     CDynPtrArray teleportPoints;
     uint : 32;
@@ -110,17 +120,17 @@ public:
     void SpawnPlayer(uchar slot, int color, int hits, int speedPercent, int weapon);
     void SpawnPlayerAtSlot(uchar slot);
     void SetBonusState(BonusState mode);
-    void SendZoneEvent(DangerZoneNode* zone, bool entered);
-    void FreeDangerZones();
-    void DispatchZoneTransition(uint slot, DangerZoneNode* zone, bool entered);
-    void UpdateZoneState(uint slot, bool inside, DangerZoneNode* zone, bool invisible);
+    void SendZoneEvent(TraceArea* zone, bool entered);
+    void ClearTraceAreas();
+    void DispatchZoneTransition(uint bit, TraceArea* zone, bool entered);
+    void UpdateZoneState(uint slot, bool inside, TraceArea* zone, bool invisible);
     void OnScriptImageNotify(CGameView* view, ushort marker);
     int OnScriptHit(uchar victim, uchar attacker, uchar flags);
     void OnScriptHitSuccess(uchar attacker, uchar victim);
-    void CheckTraceAreasForEntity(DangerZoneNode* zone, uint slot, CDSRect* area, bool invisible);
-    void CheckTraceAreasForSlot(uint slot, DangerZoneNode* zone);
-    void UpdateTraceAreas(DangerZoneNode* zone);
-    void ReleaseDangerZoneNode(DangerZoneNode* zone);
+    void CheckTraceArea(TraceArea* zone, uint slot, CDSRect* area, bool invisible);
+    void CheckTraceAreaForSlot(uint slot, TraceArea* zone);
+    void RefreshTraceArea(TraceArea* zone);
+    void RemoveTraceArea(TraceArea* zone);
     void TickPlayerCollisions(CBulanek* actor);
     void SendScriptEvent(uchar slot, ushort message, uint first, uint second);
     bool IsPlayerSlotOccupied(uchar slot);
@@ -200,7 +210,7 @@ public:
     bool CreateTeleportPair(CBulanek* actor, int x, int y, bool force);
     int CollectMinesInRect(const RECT* area, CGameView** hits);
     void AddEntity(CGameView* entity, GameLayer::Type layer);
-    DangerZoneNode* AppendDangerZoneNode(uint id, const CDSRect* area, uint flags, CGameView* owner);
+    TraceArea* AddTraceArea(uint id, const CDSRect* area, uint flags, CGameView* owner);
     void LoadBackgroundMusic(const CDsString& path);
     void SetMusicAndSoundBank(uint music, uint bank);
     explicit CGaming(CGame* owner);

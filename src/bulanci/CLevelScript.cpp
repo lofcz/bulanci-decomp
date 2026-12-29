@@ -28,7 +28,7 @@ CDSScript::Opcode CLevelScript::levelOpcodes[] = {
     CLevelScript::OpFireShot, CLevelScript::OpRegisterTimer,
     CLevelScript::OpResumeTimer, CLevelScript::OpSuspendTimer,
     CLevelScript::OpReleaseTimer, CLevelScript::OpSetTimerDelay,
-    CLevelScript::OpDefineDangerZone, CLevelScript::OpIsServer,
+    CLevelScript::OpDefineSimpleTraceArea, CLevelScript::OpIsServer,
     CLevelScript::OpStrmSend, CLevelScript::OpSetCommStrm,
     CLevelScript::OpIsNet, CLevelScript::OpSetOpacity,
     CLevelScript::OpSetImageMask, CLevelScript::OpPlayAnim,
@@ -396,18 +396,18 @@ int CLevelScript::OpSetMusic(CDSScript* script) {
     return 0;
 }
 
-int CLevelScript::OpDefineDangerZone(CDSScript* script) {
+int CLevelScript::OpDefineSimpleTraceArea(CDSScript* script) {
     CDSRect area(0, 0, 0, 0);
     uint id = ReadZone(&area, script);
-    AsLevel(script)->gaming->AppendDangerZoneNode(id, &area, DangerZoneNode::Script, NULL);
+    AsLevel(script)->gaming->AddTraceArea(id, &area, TraceArea::Script, NULL);
     return 0;
 }
 
 int CLevelScript::OpDefineTraceArea(CDSScript* script) {
     CDSRect area(0, 0, 0, 0);
     uint id = ReadZone(&area, script);
-    uint flags = script->ReadSubExpr() | DangerZoneNode::Script;
-    AsLevel(script)->gaming->AppendDangerZoneNode(id, &area, flags, NULL);
+    uint flags = script->ReadSubExpr() | TraceArea::Script;
+    AsLevel(script)->gaming->AddTraceArea(id, &area, flags, NULL);
     return 0;
 }
 

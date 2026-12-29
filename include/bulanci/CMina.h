@@ -5,13 +5,13 @@
 
 class CBulanek;
 class CGaming;
-struct DangerZoneNode;
+struct TraceArea;
 
 class CMina : public CAnim, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
 
     const CBulanek* placedBy;
-    DangerZoneNode* zone;
+    TraceArea* zone;
     CGaming* zoneManager;
     bool armed;
 

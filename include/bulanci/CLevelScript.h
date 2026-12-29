@@ -70,7 +70,7 @@ private:
     static int OpSuspendTimer(CDSScript* script);
     static int OpReleaseTimer(CDSScript* script);
     static int OpSetTimerDelay(CDSScript* script);
-    static int OpDefineDangerZone(CDSScript* script);
+    static int OpDefineSimpleTraceArea(CDSScript* script);
     static int OpIsServer(CDSScript* script);
     static int OpStrmSend(CDSScript* script);
     static int OpSetCommStrm(CDSScript* script);

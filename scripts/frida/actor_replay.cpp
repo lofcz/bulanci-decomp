@@ -40,7 +40,7 @@ void CGaming::TickPlayerCollisions(CBulanek*) {
     Emit(Tick);
 }
 
-void CGaming::UpdateTraceAreas(DangerZoneNode* area) {
+void CGaming::RefreshTraceArea(TraceArea* area) {
     Emit(UpdateArea);
     Emit(area->id);
     EmitRect(area->bounds);

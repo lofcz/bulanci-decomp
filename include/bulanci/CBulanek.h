@@ -10,7 +10,7 @@ class CDeath2;
 class CDeath;
 class CGame;
 class CGaming;
-struct DangerZoneNode;
+struct TraceArea;
 
 class CBulanek : public CGameView, public IDSUpdated, public ODSImage {
     static CDSInterfaceLink updatedLink;
@@ -22,7 +22,6 @@ public:
     static ClassRegEntry classInfo;
     enum Timer { ReloadTimer, FireTimer, TeleportTimer, WanderTimer, AimTimer, FadeTimer, TimerCount };
     enum { RandomColor = -1, ReloadSteps = 16, FullOpacityPercent = 100, NormalSpeedPercent = 100 };
-    enum { PlayerMask = (1 << GameSlot::PlayerCount) - 1 };
 
     uchar GetColor() const { return color; }
     int GetFacing() const { return player.CurrentTrack(); }
@@ -135,8 +134,8 @@ private:
     CDSAudioPlayer* deathSound;
     CDSAudioPlayer* hitQuip;
     CDSAudioPlayer* delayedQuip;
-    DangerZoneNode* zones[GameDirection::Count];
-    DangerZoneNode* trackedZone;
+    TraceArea* zones[GameDirection::Count];
+    TraceArea* trackedZone;
     int hitsRemaining;
     int maxHits;
     int speedPercent;

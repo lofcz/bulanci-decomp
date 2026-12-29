@@ -44,7 +44,7 @@ void* CMina::CreateObject() {
 
 CMina::~CMina() {
     if (zone)
-        zoneManager->ReleaseDangerZoneNode(zone);
+        zoneManager->RemoveTraceArea(zone);
 }
 
 void CMina::OnTimer(uint) {
@@ -55,8 +55,8 @@ void CMina::OnTimer(uint) {
     area.top -= TriggerMargin;
     area.right += TriggerMargin;
     area.bottom += TriggerMargin;
-    zone = zoneManager->AppendDangerZoneNode(
-        0, &area, DangerZoneNode::IncludeInvisible | DangerZoneNode::IncludeOpponents, this);
+    zone = zoneManager->AddTraceArea(
+        0, &area, TraceArea::IncludeInvisible | TraceArea::IncludeOpponents, this);
 }
 
 CMina::CMina(CBulanek* owner) {
