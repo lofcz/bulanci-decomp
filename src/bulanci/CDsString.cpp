@@ -1,0 +1,185 @@
+#include "CDsString.h"
+
+// !PROLOGUE BEGIN
+#include "_Globals.h"
+#include "Runtime.h"
+#include <string.h>
+
+void CDsString::release() {
+    if (data)
+        reinterpret_cast<_Globals*>(header())->CDsStringReleaseHeader();
+}
+
+CDsString::CDsString(const CDsString& other) : data(0) {
+    *this = other;
+}
+
+CDsString::~CDsString() {
+    release();
+}
+
+void CDsString::EnsureUnique() {
+    if (data && header()->references != 1) {
+        wchar_t* replacement = reinterpret_cast<wchar_t*>(_Globals::CDsStringAllocAndCopyWide(
+            data, header()->capacity, header()->length));
+        reinterpret_cast<_Globals*>(reinterpret_cast<Header*>(replacement) - 1)->CDsStringSetLengthAndTerminate(Length());
+        reinterpret_cast<_Globals*>(header())->CDsStringReleaseHeader();
+        data = replacement;
+    }
+}
+
+CDsString& CDsString::Clear() {
+    if (data) {
+        EnsureUnique();
+        reinterpret_cast<_Globals*>(header())->CDsStringSetLengthAndTerminate(0);
+    }
+    return *this;
+}
+// !PROLOGUE END
+
+// !FUNC 0x00401350 BEGIN
+CDsString CDsString::GetPathExtension() const {
+    CDsString extension;
+    SplitPath(0, 0, &extension);
+    return extension;
+}
+// !FUNC 0x00401350 END
+
+// !FUNC 0x0042d3f0 BEGIN
+int CDsString::Compare(const wchar_t* text) const {
+    return wcscmp(data ? data : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0),
+                  text ? text : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0));
+}
+// !FUNC 0x0042d3f0 END
+
+CDsString& CDsString::operator=(const CDsString& other) {
+    int length = other.Length();
+    if (data && length <= header()->capacity && header()->references == 1) {
+        if (length)
+            memmove(data, other.data, length * sizeof(wchar_t));
+        reinterpret_cast<_Globals*>(header())->CDsStringSetLengthAndTerminate(length);
+    } else {
+        if (other.data)
+            ++other.header()->references;
+        release();
+        data = other.data;
+    }
+    return *this;
+}
+
+// !FUNC 0x0042d510 BEGIN
+void CDsString::Assign(const wchar_t* text) {
+    int length = static_cast<int>(wcslen(text ? text : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0)));
+    if (data && length <= header()->capacity && header()->references == 1) {
+        if (length)
+            memcpy(data, text, length * sizeof(wchar_t));
+        reinterpret_cast<_Globals*>(header())->CDsStringSetLengthAndTerminate(length);
+    } else {
+        wchar_t* replacement = reinterpret_cast<wchar_t*>(_Globals::CDsStringAllocAndCopyWide(
+            const_cast<wchar_t*>(text), length, length));
+        release();
+        data = replacement;
+    }
+}
+// !FUNC 0x0042d510 END
+
+// !FUNC 0x0042d7b0 BEGIN
+int CDsString::FindLast(wchar_t character, int start) const {
+    int length = Length();
+    if (start < 0)
+        start = length - 1;
+    for (; start >= 0; --start)
+        if (data[start] == character)
+            return start;
+    return -1;
+}
+// !FUNC 0x0042d7b0 END
+
+// !FUNC 0x0042d7f0 BEGIN
+CDsString CDsString::Substring(int start, int count) const {
+    int length = Length();
+    if (count < 0)
+        count = length - start;
+    if (count > length - start)
+        count = length - start;
+    CDsString result;
+    if (count > 0)
+        result.data = reinterpret_cast<wchar_t*>(_Globals::CDsStringAllocAndCopyWide(data + start, count, count));
+    return result;
+}
+// !FUNC 0x0042d7f0 END
+
+// !FUNC 0x0042dc30 BEGIN
+CDsString& CDsString::Lower() {
+    if (data) {
+        EnsureUnique();
+        Runtime::MSVCRT::_wcslwr(data);
+    }
+    return *this;
+}
+// !FUNC 0x0042dc30 END
+
+// !FUNC 0x0042dc70 BEGIN
+void CDsString::SplitPath(CDsString* directory, CDsString* name, CDsString* extension) const {
+    int slash = directory || name ? FindLast(L'\\', -1) : -1;
+    int dot = name || extension ? FindLast(L'.', -1) : -1;
+    if (directory) {
+        if (slash >= 0)
+            *directory = Substring(0, slash);
+        else
+            directory->Clear();
+    }
+    if (name) {
+        if (dot >= 0)
+            *name = Substring(slash + 1, dot - slash - 1);
+        else if (slash >= 0)
+            *name = Substring(slash + 1, -1);
+        else
+            *name = *this;
+    }
+    if (extension) {
+        if (dot >= 0)
+            *extension = Substring(dot + 1, -1);
+        else
+            extension->Clear();
+    }
+}
+// !FUNC 0x0042dc70 END
+
+// !FUNC 0x0042dec0 BEGIN
+void CDsString::SplitDirectory(CDsString* directory, CDsString* name) const {
+    int slash = FindLast(L'\\', -1);
+    if (slash >= 0) {
+        if (directory)
+            *directory = Substring(0, slash);
+        if (name)
+            *name = Substring(slash + 1, -1);
+    } else {
+        if (directory)
+            directory->Clear();
+        if (name)
+            *name = *this;
+    }
+}
+// !FUNC 0x0042dec0 END
+
+// !FUNC 0x0042e0e0 BEGIN
+CDsString CDsString::GetDirectory() const {
+    CDsString directory;
+    SplitDirectory(&directory, 0);
+    return directory;
+}
+// !FUNC 0x0042e0e0 END
+
+// !FUNC 0x0042e2f0 BEGIN
+CDsString& CDsString::ReadNarrow(IDSStream* stream) {
+    STUB_BODY();
+    return *this;
+}
+// !FUNC 0x0042e2f0 END
+
+// !FUNC 0x0042e400 BEGIN
+void CDsString::WriteNarrow(IDSStream* stream) const {
+    STUB_BODY();
+}
+// !FUNC 0x0042e400 END

@@ -3,28 +3,15 @@
 
 #include <globals.h>
 
-class IDSStream;
+#include "CDsString.h"
+#include "CDynPtrArray.h"
 
-class CBulanci {
+// Legacy UI declarations still pass their text as CBulanci.
+class CBulanci : public CDsString {
 public:
-	struct StringHeader {
-		int length;
-		int capacity;
-		int references;
-	};
-	uint* m_ptr;
+	CBulanci() {}
+	CBulanci(short* literal) : CDsString(reinterpret_cast<const wchar_t*>(literal)) {}
 
-	CBulanci() : m_ptr(0) {}
-	CBulanci(const CBulanci& other);
-	CBulanci& operator=(const CBulanci& other);
-	CBulanci(short* literal) : m_ptr(0) {
-		CDsStringAssignFromLiteral(literal);
-	}
-	~CBulanci();
-
-	// !DECL 0x00401350 BEGIN
-	/* 401350 */ int* CBulanci_GetPathExtension(int* param_1);
-	// !DECL 0x00401350 END
 	// !DECL 0x004013b0 BEGIN
 	/* 4013B0 */ uchar CBulanci_DirEnumCtx_ctor(int param_1);
 	// !DECL 0x004013b0 END
@@ -295,18 +282,6 @@ public:
 	// !DECL 0x0042d330 BEGIN
 	/* 42D330 */ static uint CBulanci_GetPathSuffixCompareIndex(int param_1);
 	// !DECL 0x0042d330 END
-	// !DECL 0x0042d3f0 BEGIN
-	/* 42D3F0 */ static int CDsString_CompareHandles(void* param_1);
-	// !DECL 0x0042d3f0 END
-	// !DECL 0x0042d510 BEGIN
-	/* 42D510 */ uchar CDsStringAssignFromLiteral(short* param_1);
-	// !DECL 0x0042d510 END
-	// !DECL 0x0042d7b0 BEGIN
-	/* 42D7B0 */ int CDsString_FindLastWideChar(short param_1, int param_2);
-	// !DECL 0x0042d7b0 END
-	// !DECL 0x0042d7f0 BEGIN
-	/* 42D7F0 */ uint* CDsString_SubstringWide(uint* param_1, int param_2, int param_3);
-	// !DECL 0x0042d7f0 END
 	// !DECL 0x0042d8c0 BEGIN
 	/* 42D8C0 */ CDSFileStream* CBulanci_CreateCDSFileStream(void* param_1);
 	// !DECL 0x0042d8c0 END
@@ -316,30 +291,12 @@ public:
 	// !DECL 0x0042dab0 BEGIN
 	/* 42DAB0 */ uchar CDsString_AssignFromMultiByte(int param_1, int param_2);
 	// !DECL 0x0042dab0 END
-	// !DECL 0x0042dc30 BEGIN
-	/* 42DC30 */ int* CBulanci_WideStringToLowerInPlace(int* param_1);
-	// !DECL 0x0042dc30 END
-	// !DECL 0x0042dc70 BEGIN
-	/* 42DC70 */ uchar CDsString_SplitPathBackslashDot(uchar param_1, void* param_2, int* param_3);
-	// !DECL 0x0042dc70 END
-	// !DECL 0x0042dec0 BEGIN
-	/* 42DEC0 */ uchar CBulanci_SplitPathDirectoryAndBase(int* param_1, void* param_2);
-	// !DECL 0x0042dec0 END
 	// !DECL 0x0042dfc0 BEGIN
 	/* 42DFC0 */ void* CBulanci_JoinPathDirectoryAndBase(short* param_1, short* param_2);
 	// !DECL 0x0042dfc0 END
-	// !DECL 0x0042e0e0 BEGIN
-	/* 42E0E0 */ int* CBulanci_GetPathBasename(int* param_1);
-	// !DECL 0x0042e0e0 END
 	// !DECL 0x0042e230 BEGIN
 	/* 42E230 */ void* CBulanci_FormatPathPair(short* param_1, short* param_2);
 	// !DECL 0x0042e230 END
-	// !DECL 0x0042e2f0 BEGIN
-	/* 42E2F0 */ uchar CDsString_ReadNarrowLengthPrefixedFromStream(IDSStream* stream);
-	// !DECL 0x0042e2f0 END
-	// !DECL 0x0042e400 BEGIN
-	/* 42E400 */ uchar CDsString_WriteNarrowLengthPrefixedToStream(int* param_1);
-	// !DECL 0x0042e400 END
 	// !DECL 0x0042e6c0 BEGIN
 	/* 42E6C0 */ uchar PackTimeToDword(uint* param_1, uint param_2, uint param_3, uint param_4);
 	// !DECL 0x0042e6c0 END
@@ -425,12 +382,11 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CBulanci) == 4);
-STATIC_ASSERT(sizeof(CBulanci::StringHeader) == 12);
 
 namespace BulanciRegistry {
 	struct Key {
 		uint handle;
-		CBulanci path;
+		CDsString path;
 
 		Key();
 		~Key();
@@ -486,13 +442,7 @@ public:
 	struct Binding {
 		uchar primary;
 		uchar secondary;
-		CBulanci label;
-	};
-
-	struct List {
-		void** data;
-		uint capacity;
-		uint count;
+		CDsString label;
 	};
 
 	struct Chain {
@@ -511,9 +461,8 @@ public:
 	uchar reserved[8];
 	Binding bindings[6];
 	uint options;
-	List levels;
-	uint profileCapacity;
-	CBulanci configTail;
+	CDynPtrArray levels;
+	CDsString configTail;
 	int panBinding;
 	int reservedAudio[2];
 	uchar committed;
@@ -521,8 +470,7 @@ public:
 	const void* referencedVtable;
 	Chain chain;
 	uchar hydrated;
-	List profiles;
-	uint profileGrowth;
+	CDynPtrArray profiles;
 	uchar padding[27];
 };
 #pragma pack(pop)

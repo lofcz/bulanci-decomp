@@ -8,22 +8,6 @@
 #include "CDSException.h"
 #include "IDSStream.h"
 
-CBulanci::CBulanci(const CBulanci& other) : m_ptr(0) {
-	*this = other;
-}
-
-CBulanci& CBulanci::operator=(const CBulanci& other) {
-	if (this != &other)
-		reinterpret_cast<_Globals*>(this)->CDsStringAssignFromHandle(
-		    reinterpret_cast<uint*>(const_cast<CBulanci*>(&other)));
-	return *this;
-}
-
-CBulanci::~CBulanci() {
-	if (m_ptr)
-		reinterpret_cast<_Globals*>(reinterpret_cast<StringHeader*>(m_ptr) - 1)->CDsStringReleaseHeader();
-}
-
 namespace BulanciRegistry {
 Key::Key() {
 	const uint localMachine = 0x80000002;
@@ -60,11 +44,6 @@ void GZipStream::read(void* data, uint size) {
 }
 // !PROLOGUE END
 
-// !FUNC 0x00401350 BEGIN
-/* 401350-4013A7 00057 */
-int* CBulanci::CBulanci_GetPathExtension(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00401350 END
-
 // !FUNC 0x004013b0 BEGIN
 /* 4013B0-401442 00092 */
 uchar CBulanci::CBulanci_DirEnumCtx_ctor(int param_1) { STUB_BODY(); return 0; }
@@ -74,7 +53,6 @@ uchar CBulanci::CBulanci_DirEnumCtx_ctor(int param_1) { STUB_BODY(); return 0; }
 /* 4014B0-401516 00066 */
 short** CBulanci::CBulanci_DirEnumCtx_FormatCurrentPath(short** param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004014b0 END
-
 
 // !FUNC 0x00401970 BEGIN
 /* 401970-401A02 00092 */
@@ -224,13 +202,10 @@ uchar CBulanci::CDSChain_AdjustThisOffset_ThisMinus0xc(int param_1) { STUB_BODY(
 uchar CBulanci::CDSChain_AdjustThisOffset_ThisMinus14(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004049d0 END
 
-
-
 // !FUNC 0x004096d0 BEGIN
 /* 4096D0-4097C5 000F5 */
 void CBulanci::CScore_AllocStaticTextAt(CScoreItem* param_1, int* param_2, int* param_3, uint* param_4, char param_5, char param_6) { STUB_BODY(); }
 // !FUNC 0x004096d0 END
-
 
 // !FUNC 0x00409bc0 BEGIN
 /* 409BC0-409CCC 0010C */
@@ -262,19 +237,15 @@ void CBulanci::CBulanci_BuildLevelResourceTable(CDSChain_full* param_1) { STUB_B
 void CBulanci::CBulanci_InstallFactoryDefaults() { STUB_BODY(); }
 // !FUNC 0x0040a290 END
 
-
 // !FUNC 0x0040abc0 BEGIN
 /* 40ABC0-40ABC8 00008 */
 uchar CBulanci::CLoadingLevel_SetProgress(uint param_1, uint param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x0040abc0 END
 
-
 // !FUNC 0x00410e20 BEGIN
 /* 410E20-411010 001F0 */
 uchar CBulanci::CGameCounterCtor(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00410e20 END
-
-
 
 // !FUNC 0x00412680 BEGIN
 /* 412680-4126D4 00054 */
@@ -291,12 +262,10 @@ int CBulanci::CGameGetPlayerScoreForRanking(uchar param_1) { STUB_BODY(); return
 uint CBulanci::CGame_FindLevelScoreInChain(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00413940 END
 
-
 // !FUNC 0x0041408a BEGIN
 /* 41408A-4140FA 00070 */
 uchar CBulanci::Catch_0041408a() { STUB_BODY(); return 0; }
 // !FUNC 0x0041408a END
-
 
 // !FUNC 0x00416770 BEGIN
 /* 416770-416773 00003 */
@@ -308,12 +277,10 @@ uchar CBulanci::CDSView_OnMouseStub() { STUB_BODY(); return 0; }
 uchar CBulanci::CBulanci_CopyNetSessionFields(uint param_1, CDSDirectPlay* param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x00416a70 END
 
-
 // !FUNC 0x0041b390 BEGIN
 /* 41B390-41B3AD 0001D */
 uchar CBulanci::CBulanci_RegisterPlayerAndRespawn(CBulanek* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0041b390 END
-
 
 // !FUNC 0x0041b821 BEGIN
 /* 41B821-41B843 00022 */
@@ -340,7 +307,6 @@ uchar CBulanci::Catch_0041d580() { STUB_BODY(); return 0; }
 uint CBulanci::Catch_0041d59d() { STUB_BODY(); return 0; }
 // !FUNC 0x0041d59d END
 
-
 // !FUNC 0x00420455 BEGIN
 /* 420455-420475 00020 */
 uchar CBulanci::Catch_00420455() { STUB_BODY(); return 0; }
@@ -361,7 +327,6 @@ uchar CBulanci::CRuch_EnableDisable(char param_1) { STUB_BODY(); return 0; }
 uchar CBulanci::CMenu_EnableAllRuch(char param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00423f70 END
 
-
 // !FUNC 0x004252a0 BEGIN
 /* 4252A0-4252E9 00049 */
 void CBulanci::CMenu_LoadBackgroundMusic(uint param_1) { STUB_BODY(); }
@@ -377,12 +342,10 @@ uchar CBulanci::CMenu_SetDayNightBg(char param_1) { STUB_BODY(); return 0; }
 uchar CBulanci::CMenu_PollDayNight(char param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00425400 END
 
-
 // !FUNC 0x00427100 BEGIN
 /* 427100-42720C 0010C */
 void CBulanci::CNumCounter_SetValue(uint param_1, char param_2) { STUB_BODY(); }
 // !FUNC 0x00427100 END
-
 
 // !FUNC 0x00427e30 BEGIN
 /* 427E30-427F6D 0013D */
@@ -469,7 +432,6 @@ uchar CBulanci::CDSApp_MouseQueue(ushort param_1, ushort param_2, uint param_3) 
 uint CBulanci::CDSApp_WndProcDispatch(uint param_1, ushort param_2, uint param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x0042a660 END
 
-
 // !FUNC 0x0042b39b BEGIN
 /* 42B39B-42B3AB 00010 */
 uchar* CBulanci::Catch_0042b39b() { STUB_BODY(); return 0; }
@@ -494,7 +456,6 @@ uchar CBulanci::CDSView_Invalidate(int* param_1, char param_2) { STUB_BODY(); re
 /* 42BE90-42BEAB 0001B */
 uchar CBulanci::CBulanci_PollEventsAndRunFrame(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042be90 END
-
 
 // !FUNC 0x0042c0e0 BEGIN
 /* 42C0E0-42C0FB 0001B */
@@ -526,16 +487,10 @@ void CBulanci::CDSView_LoadData(int param_1) { STUB_BODY(); }
 uint CBulanci::CDSView_IsModalDoneRecursive(uint param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042c3e0 END
 
-
-
 // !FUNC 0x0042c540 BEGIN
 /* 42C540-42C57B 0003B */
 uchar CBulanci::CDSView_AdjustAnchoredEdge(int* param_1, int param_2, int param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x0042c540 END
-
-
-
-
 
 // !FUNC 0x0042d310 BEGIN
 /* 42D310-42D329 00019 */
@@ -546,26 +501,6 @@ uint CBulanci::CBulanci_NormalizePathForExistenceCheck(int param_1) { STUB_BODY(
 /* 42D330-42D34B 0001B */
 uint CBulanci::CBulanci_GetPathSuffixCompareIndex(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042d330 END
-
-// !FUNC 0x0042d3f0 BEGIN
-/* 42D3F0-42D43F 0004F */
-int CBulanci::CDsString_CompareHandles(void* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042d3f0 END
-
-// !FUNC 0x0042d510 BEGIN
-/* 42D510-42D593 00083 */
-uchar CBulanci::CDsStringAssignFromLiteral(short* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042d510 END
-
-// !FUNC 0x0042d7b0 BEGIN
-/* 42D7B0-42D7E9 00039 */
-int CBulanci::CDsString_FindLastWideChar(short param_1, int param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0042d7b0 END
-
-// !FUNC 0x0042d7f0 BEGIN
-/* 42D7F0-42D84C 0005C */
-uint* CBulanci::CDsString_SubstringWide(uint* param_1, int param_2, int param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x0042d7f0 END
 
 // !FUNC 0x0042d8c0 BEGIN
 /* 42D8C0-42D967 000A7 */
@@ -582,45 +517,15 @@ uchar CBulanci::CBulanci_AssignTempPathWithTrailingBackslash(uchar param_1) { ST
 uchar CBulanci::CDsString_AssignFromMultiByte(int param_1, int param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x0042dab0 END
 
-// !FUNC 0x0042dc30 BEGIN
-/* 42DC30-42DC4C 0001C */
-int* CBulanci::CBulanci_WideStringToLowerInPlace(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042dc30 END
-
-// !FUNC 0x0042dc70 BEGIN
-/* 42DC70-42DEB1 00241 */
-uchar CBulanci::CDsString_SplitPathBackslashDot(uchar param_1, void* param_2, int* param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x0042dc70 END
-
-// !FUNC 0x0042dec0 BEGIN
-/* 42DEC0-42DFBE 000FE */
-uchar CBulanci::CBulanci_SplitPathDirectoryAndBase(int* param_1, void* param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0042dec0 END
-
 // !FUNC 0x0042dfc0 BEGIN
 /* 42DFC0-42E0D1 00111 */
 void* CBulanci::CBulanci_JoinPathDirectoryAndBase(short* param_1, short* param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x0042dfc0 END
 
-// !FUNC 0x0042e0e0 BEGIN
-/* 42E0E0-42E136 00056 */
-int* CBulanci::CBulanci_GetPathBasename(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042e0e0 END
-
 // !FUNC 0x0042e230 BEGIN
 /* 42E230-42E2E8 000B8 */
 void* CBulanci::CBulanci_FormatPathPair(short* param_1, short* param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x0042e230 END
-
-// !FUNC 0x0042e2f0 BEGIN
-/* 42E2F0-42E3FE 0010E */
-uchar CBulanci::CDsString_ReadNarrowLengthPrefixedFromStream(IDSStream* stream) { STUB_BODY(); return 0; }
-// !FUNC 0x0042e2f0 END
-
-// !FUNC 0x0042e400 BEGIN
-/* 42E400-42E4D4 000D4 */
-uchar CBulanci::CDsString_WriteNarrowLengthPrefixedToStream(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042e400 END
 
 // !FUNC 0x0042e6c0 BEGIN
 /* 42E6C0-42E729 00069 */
@@ -662,10 +567,6 @@ uint CBulanci::CDSEventHandler_EnqueueEvent(uint* param_1) { STUB_BODY(); return
 uchar CBulanci::CBulanci_AssignResourceIndexSlot(int param_1, uint param_2, uint param_3, uint param_4) { STUB_BODY(); return 0; }
 // !FUNC 0x0042f4b0 END
 
-
-
-
-
 // !FUNC 0x004332d0 BEGIN
 /* 4332D0-433320 00050 */
 void CBulanci::CDSRect_ClampToBounds(int* param_1, int* param_2) { STUB_BODY(); }
@@ -675,7 +576,6 @@ void CBulanci::CDSRect_ClampToBounds(int* param_1, int* param_2) { STUB_BODY(); 
 /* 433320-4333DA 000BA */
 uchar CBulanci::CBulanci_OpenFindFirst(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00433320 END
-
 
 // !FUNC 0x0043420c BEGIN
 /* 43420C-434220 00014 */
@@ -717,18 +617,15 @@ uchar CBulanci::RegWriteBinaryStream(uint param_1, int* param_2) { STUB_BODY(); 
 uchar CBulanci::RegQueryBinaryStream(short* name, IDSStream* stream) { STUB_BODY(); return 0; }
 // !FUNC 0x00438160 END
 
-
 // !FUNC 0x00438f80 BEGIN
 /* 438F80-438F83 00003 */
 uchar CBulanci::CDSView_EmptyHook27() { STUB_BODY(); return 0; }
 // !FUNC 0x00438f80 END
 
-
 // !FUNC 0x00446550 BEGIN
 /* 446550-4465A6 00056 */
 uchar CBulanci::InitAlphaBlendLut() { STUB_BODY(); return 0; }
 // !FUNC 0x00446550 END
-
 
 // !FUNC 0x004482f0 BEGIN
 /* 4482F0-448318 00028 */
@@ -750,8 +647,6 @@ void CBulanci::_qsort(void* param_1, size_t param_2, size_t param_3, _PtFuncComp
 wchar_t* CBulanci::_wcsrchr(wchar_t* param_1, wchar_t param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x0044877d END
 
-
-
 // !FUNC 0x0040a440 BEGIN
 void CBulanci::CDSChain_LoadConfigFromRegistry() {
 	CDSChain_full& config = *reinterpret_cast<CDSChain_full*>(this);
@@ -771,15 +666,14 @@ void CBulanci::CDSChain_LoadConfigFromRegistry() {
 		while (count--) {
 			uchar* profile = static_cast<uchar*>(_Globals::OperatorNewWithBadAlloc(6));
 			gzip.read(profile, 6);
-			reinterpret_cast<_Globals*>(&config.profiles)->CIntListInsertSortedOrAppend(
-			    reinterpret_cast<int>(profile), 0, 1);
+			config.profiles.Insert(profile, 0, true);
 		}
 
 		for (uint i = 0; i < 6; ++i) {
 			CDSChain_full::Binding& binding = config.bindings[i];
 			gzip.read(&binding.primary, 1);
 			gzip.read(&binding.secondary, 1);
-			binding.label.CDsString_ReadNarrowLengthPrefixedFromStream(gzip.stream());
+			binding.label.ReadNarrow(gzip.stream());
 		}
 
 		gzip.read(&config.options, sizeof(config.options));
@@ -787,7 +681,7 @@ void CBulanci::CDSChain_LoadConfigFromRegistry() {
 		gzip.read(&config.panBinding, sizeof(config.panBinding));
 		gzip.read(&config.reservedAudio[0], sizeof(int));
 		gzip.read(&config.reservedAudio[1], sizeof(int));
-		config.configTail.CDsString_ReadNarrowLengthPrefixedFromStream(gzip.stream());
+		config.configTail.ReadNarrow(gzip.stream());
 		config.hydrated = 1;
 		config.chain.vtable->load(&config.chain, gzip.stream());
 		config.signature = signature;
