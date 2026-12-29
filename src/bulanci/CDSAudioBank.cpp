@@ -14,7 +14,7 @@ extern CDSClassRegistry audioSourceInterface;
 /* 422430-42246B 0003B */
 CDSAudioPlayer* CDSAudioBank::TriggerBankSample(uint channel, CDSAudioBank* bank, int index, int pan, IDSEventHandler* receiver, bool preload) {
     if (!bank)
-        bank = reinterpret_cast<CDSAudioBank*>(static_cast<CBulanci*>(DAT_004b3b88)->cachedResource.value);
+        bank = static_cast<CBulanci*>(DAT_004b3b88)->cachedResource.value;
     IDSAudioSource* sample = static_cast<IDSAudioSource*>(bank->samples.entries[index]);
     return CDSAudioPlayer::Create(channel, sample, pan, receiver, preload);
 }
