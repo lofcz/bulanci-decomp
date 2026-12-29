@@ -1,13 +1,11 @@
 #include "CShotCounter.h"
-#include "_Globals.h"
 #include "CDSClassRegistry.h"
-
 #include "CDSApp.h"
 
 static uint shotImages[] = {0x100a6, 0x1007c, 0x1006c};
 
 // !FUNC 0x0047c230 BEGIN
-ClassRegEntry shotCounterClass(0x7f4, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CShotCounter::CreateObject);
+ClassRegEntry shotCounterClass(0x7f4, &DAT_004b3bac, CShotCounter::CreateObject);
 // !FUNC 0x0047c230 END
 
 // !FUNC 0x0047e470 BEGIN
@@ -16,7 +14,38 @@ ClassRegEntry shotCounterClass(0x7f4, reinterpret_cast<ClassRegEntry*>(&DAT_004b
 
 // !FUNC 0x00426e10 BEGIN
 /* 426E10-427012 00202 */
-void CShotCounter::Render() { STUB_BODY(); }
+// Unmatched. The reference uses the last frame index as the bar divisor.
+void CShotCounter::Render() {
+    CDSImage::Raster* target = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    target->BlitDispatch(&screenBounds, images[0].image, 0, 0);
+    if (!limit)
+        return;
+
+    if (empty) {
+        CDSImage::Raster* bar = images[1].image;
+        int width = amount * bar->dimensions.x / (limit - 1);
+        CDSRect source;
+        CDSRect dest;
+        source.SetCorner(width, bar->dimensions.y);
+        dest = source;
+        dest.Offset(screenBounds.left + 1, screenBounds.top + 1);
+        target->BlitDispatch(&dest, bar, &source, 0);
+    } else if (CDSImage::Raster* shot = images[2].image) {
+        CDSRect dest;
+        float gap = float(images[0]->dimensions.x - shot->dimensions.x * limit) / limit;
+        dest.SetOrigin(screenBounds.TopLeft());
+        dest.SetSize(shot->dimensions);
+        dest.Offset(int(gap * 0.5 + 0.5), 2);
+        int start = dest.left;
+        for (uchar i = 0; i < amount; ++i) {
+            int x = start + int(i * gap + 0.5) + i * shot->dimensions.x;
+            dest.Offset(x - dest.left, 0);
+            target->BlitDispatch(&dest, images[2].image, 0, 0);
+        }
+    } else if (images[3].image) {
+        target->BlitDispatch(&screenBounds, images[3].image, 0, 0);
+    }
+}
 // !FUNC 0x00426e10 END
 
 // !FUNC 0x00427210 BEGIN
