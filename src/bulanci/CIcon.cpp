@@ -118,6 +118,10 @@ CIcon::CIcon(CDSImage::Point origin, ushort message, const uint* resources) {
 }
 // !FUNC 0x004086e0 END
 
+// !FUNC 0x00409010 BEGIN
+// VC8 emits CDSImage::RasterRef() for the icon's three-element states array.
+// !FUNC 0x00409010 END
+
 // !FUNC 0x00406570 BEGIN
 CIcon* CIcon::CreateObject() {
     return new CIcon;
