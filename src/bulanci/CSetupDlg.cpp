@@ -8,14 +8,13 @@
 // !FUNC 0x0040e290 BEGIN
 /* 40E290-40E4C8 00238 */
 CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
-    const wchar_t**& strings = *reinterpret_cast<const wchar_t***>(&PTR_PTR_004afbbc);
-    volumeLabel = new CStaticText(CDSImage::Point(25, 20), strings[92], 1, 0x100ae);
+    volumeLabel = new CStaticText(CDSImage::Point(25, 20), PTR_PTR_004afbbc[92], 1, 0x100ae);
     CDSView_AddChild(volumeLabel, 0);
     volumeBar = new CVolume(ViewRect(25, 42, 270, 80), reinterpret_cast<const uint*>(&DAT_004aea34));
     CDSView_AddChild(volumeBar, 0);
     volumeBar->CScrollBar_SetScrollRange(-50, 50);
-    CDSView_AddChild(new CButton(CDSImage::Point(55, bounds.bottom - 50), strings[29], 0x8002, true, 20, 0), 0);
-    CDSView_AddChild(new CButton(CDSImage::Point(155, bounds.bottom - 50), strings[30], 0x8003, false, 20, 0), 0);
+    CDSView_AddChild(new CButton(CDSImage::Point(55, bounds.bottom - 50), PTR_PTR_004afbbc[29], 0x8002, true, 20, 0), 0);
+    CDSView_AddChild(new CButton(CDSImage::Point(155, bounds.bottom - 50), PTR_PTR_004afbbc[30], 0x8003, false, 20, 0), 0);
 }
 // !FUNC 0x0040e290 END
 
@@ -30,8 +29,7 @@ char** CSetupDlg::GetObjectClassTable() {
 /* 40E4E0-40E586 000A6 */
 void CSetupDlg::UpdateVolumeLabel(int volume) {
     CDsString label;
-    const wchar_t** texts = *reinterpret_cast<const wchar_t***>(&PTR_PTR_004afbbc);
-    const wchar_t* format = texts[92];
+    const wchar_t* format = PTR_PTR_004afbbc[92];
     label.Format(format, 50 - volume, 50 + volume);
     volumeLabel->SetLabel(label);
 }

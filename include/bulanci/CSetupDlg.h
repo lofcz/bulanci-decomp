@@ -28,5 +28,6 @@ public:
 	/* 40F1E0 */ static void* __cdecl CreateObject();
 	// !DECL 0x0040f1e0 END
 };
+STATIC_ASSERT(sizeof(CSetupDlg) == 0x78);
 
 #endif

@@ -6,7 +6,7 @@
 #include "ViewRect.h"
 
 static const wchar_t* PauseLabel(int index) {
-    return (*reinterpret_cast<const wchar_t***>(&PTR_PTR_004afbbc))[index];
+    return PTR_PTR_004afbbc[index];
 }
 
 // !FUNC 0x0040ac20 BEGIN
