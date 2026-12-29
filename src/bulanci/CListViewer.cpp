@@ -290,9 +290,7 @@ CListViewer::Item* CListViewer::NextVisibleItem(const Item* current) {
     ItemRect rect, visible;
     CListViewer_IndexToItemRect(next, &rect);
     GetVisibleRect(&visible);
-    if (!rect.Overlaps(visible))
-        return 0;
-    return static_cast<Item*>(items.entries[next]);
+    return rect.Overlaps(visible) ? static_cast<Item*>(items.entries[next]) : 0;
 }
 // !FUNC 0x00405e10 END
 
