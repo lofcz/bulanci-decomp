@@ -60,7 +60,7 @@ public:
     /* 40D6B0 */ virtual void OnEvent(ushort message, uint first, uint second);
 	// !DECL 0x0040d6b0 END
 	// !DECL 0x0040d7e0 BEGIN
-	/* 40D7E0 */ uchar CStartGame2_OnBroadcast(short param_1, int param_2, uint param_3);
+    /* 40D7E0 */ virtual void CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second);
 	// !DECL 0x0040d7e0 END
 	// !DECL 0x0040e760 BEGIN
 // VC8-generated IDSUpdated GetOwner adjustor.

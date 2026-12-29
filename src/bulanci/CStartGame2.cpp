@@ -110,7 +110,30 @@ void CStartGame2::OnEvent(ushort message, uint first, uint second) {
 
 // !FUNC 0x0040d7e0 BEGIN
 /* 40D7E0-40D928 00148 */
-uchar CStartGame2::CStartGame2_OnBroadcast(short param_1, int param_2, uint param_3) { STUB_BODY(); return 0; }
+void CStartGame2::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second) {
+    switch (message) {
+    case 0xd0:
+        if (first == reinterpret_cast<uint>(levels) && levels->SelectionCount() == 1) {
+            CBulanciConfigStore::Level* level = levels->SelectedLevel();
+            game->SetSelectedLevel(level->name, this);
+        }
+        break;
+    case 0xd1:
+        game->SetPlayerColor(uchar(first), uchar(first >> 8), this);
+        break;
+    case 0xd6: {
+        uchar count = game->PlayerCount();
+        for (uchar i = 0; i < count; ++i) {
+            if (playerNames[i] == reinterpret_cast<CEdit*>(first)) {
+                game->SetPlayerName(i, reinterpret_cast<CEdit*>(first)->Text(), this);
+                break;
+            }
+        }
+        break;
+    }
+    }
+    CDSView::CDSApp_BroadcastSyntheticEventToChildren(message, first, second);
+}
 // !FUNC 0x0040d7e0 END
 
 // !FUNC 0x0040e760 BEGIN
