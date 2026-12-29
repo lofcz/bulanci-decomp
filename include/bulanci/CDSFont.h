@@ -21,17 +21,15 @@ public:
 	// !DECL 0x00437560 END
 
 	// !DECL 0x00437510 BEGIN
-	/* 437510 */ uchar* CDSFont_GetTypeInfo();
+	/* 437510 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00437510 END
 
-	struct StreamHost : public CDSImage::StreamHost {
-		// !DECL 0x004372b0 BEGIN
-		/* 4372B0 */ void Read(IDSStream* stream);
-		// !DECL 0x004372b0 END
-		// !DECL 0x004372f0 BEGIN
-		/* 4372F0 */ void Write(IDSStream* stream);
-		// !DECL 0x004372f0 END
-	};
+	// !DECL 0x004372b0 BEGIN
+	/* 4372B0 */ virtual void Deserialize(IDSStream* stream);
+	// !DECL 0x004372b0 END
+	// !DECL 0x004372f0 BEGIN
+	/* 4372F0 */ virtual void Serialize(IDSStream* stream);
+	// !DECL 0x004372f0 END
 	// !DECL 0x00437330 BEGIN
 	/* 437330 */ uint GetCharWidth(uchar ch, uchar* style);
 	// !DECL 0x00437330 END
