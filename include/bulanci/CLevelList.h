@@ -12,7 +12,7 @@ public:
 	/* 40B120 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040b120 END
 	// !DECL 0x0040d490 BEGIN
-	/* 40D490 */ uchar CLevelList_RenderItem(int* param_1, CListBoxItem* param_2);
+	/* 40D490 */ void RenderItem(const RECT& bounds, const CListBoxItem* item);
 	// !DECL 0x0040d490 END
 
 	// !DECL 0x0040d3f0 BEGIN

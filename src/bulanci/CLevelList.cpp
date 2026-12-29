@@ -1,4 +1,7 @@
 #include "CLevelList.h"
+#include "CDSApp.h"
+#include "CListBoxItem.h"
+#include "_Globals.h"
 
 // !FUNC 0x0040b0c0 BEGIN
 /* 40B0C0-40B11B 0005B */
@@ -14,7 +17,19 @@ char** CLevelList::GetObjectClassTable() {
 
 // !FUNC 0x0040d490 BEGIN
 /* 40D490-40D51E 0008E */
-uchar CLevelList::CLevelList_RenderItem(int* param_1, CListBoxItem* param_2) { STUB_BODY(); return 0; }
+void CLevelList::RenderItem(const RECT& bounds, const CListBoxItem* item) {
+    if (!(item->Flags() & 1))
+        style.color = 0x858585;
+    RECT area = bounds;
+    area.left += 5;
+    area.right -= 2;
+    const wchar_t* text = item->Text() ? item->Text() : *reinterpret_cast<const wchar_t* const*>(&PTR_DAT_004ae7a8);
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSImage::Raster* raster = app->GetBackBuffer();
+    reinterpret_cast<_Globals*>(font)->TextShaper_LayOutAndRender(
+        text, &area, raster, &style.flags);
+    style.color = 0xffffffff;
+}
 // !FUNC 0x0040d490 END
 
 // !FUNC 0x0040d3f0 BEGIN
