@@ -413,28 +413,29 @@ void CDSApp::CDSApp_AddDirtyRectCoalesced(DirtyRectList* list, const RECT* area)
     if (clipped.IsEmpty())
         return;
 
-    uint pixels = clipped.Area();
     int closest = -1;
     int empty = -1;
     uint leastWaste = ~0u;
+    uint pixels = clipped.Area();
     for (int i = list->count; i; ) {
         CDSRect& item = list->entries[--i];
         if (!item.IsEmpty()) {
-            if (clipped == item)
+            if (item == clipped)
                 return;
-            if (clipped.left >= item.left && clipped.top >= item.top &&
-                clipped.right <= item.right && clipped.bottom <= item.bottom)
+            if (item.Contains(clipped))
                 return;
-            if (item.left >= clipped.left && item.top >= clipped.top &&
-                item.right <= clipped.right && item.bottom <= clipped.bottom) {
+            if (clipped.Contains(item)) {
                 item.right = item.left;
                 continue;
             }
 
-            CDSRect overlap(item.left, item.top, item.right, item.bottom);
+            // Both temporary rectangles copy the two corners by assignment.
+            CDSRect overlap(0, 0, 0, 0);
+            overlap = item;
             overlap.Intersect(clipped);
             if (!overlap.IsEmpty()) {
-                CDSRect combined(item.left, item.top, item.right, item.bottom);
+                CDSRect combined(0, 0, 0, 0);
+                combined = item;
                 combined.Union(clipped);
                 uint waste = combined.Area() + overlap.Area() - item.Area() - pixels;
                 if (waste < leastWaste) {

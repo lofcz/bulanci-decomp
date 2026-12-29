@@ -35,6 +35,10 @@ public:
 		BottomRight().Set(rect.BottomRight());
 		return *this;
 	}
+	bool Contains(const CDSRect& other) const {
+		return other.left >= left && other.top >= top &&
+		       other.right <= right && other.bottom <= bottom;
+	}
 	bool operator==(const CDSRect& other) const {
 		return TopLeft() == other.TopLeft() && BottomRight() == other.BottomRight();
 	}
