@@ -12,6 +12,13 @@ static inline uint SchedulerTimeMs() {
 }
 // !PROLOGUE END
 
+// !FUNC 0x004034d0 BEGIN
+/* 4034D0-4034D6 00006 */
+uchar* IDSUpdated::GetInterfaceTypeInfo() {
+    return reinterpret_cast<uchar*>(&DAT_004b7c40);
+}
+// !FUNC 0x004034d0 END
+
 // !FUNC 0x004033b0 BEGIN
 /* 4033B0-4033CB 0001B */
 bool IDSUpdated::Scheduler_IsSlotSuspended(uint index) {

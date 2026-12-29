@@ -22,6 +22,9 @@ public:
 // Type descriptor 4AE440 appears only in derived class hierarchies.
 class __declspec(novtable) IDSUpdated : public IDSInterface {
 public:
+	// !DECL 0x004034d0 BEGIN
+	/* 4034D0 */ virtual uchar* GetInterfaceTypeInfo();
+	// !DECL 0x004034d0 END
 	virtual void OnTimer(uint index) = 0;
 
 	struct EventSlot {
