@@ -8,6 +8,23 @@ from check_matches import review_body, review_source
 
 
 class SourceSubsetTest(unittest.TestCase):
+    def test_indented_control_flow_is_not_a_free_function(self):
+        body = "    if (enabled) {\n        Submit();\n    }\n"
+        self.assertEqual(list(source_index.method_spans(body)), [])
+
+    def test_free_functions_have_source_bodies(self):
+        cases = (
+            ("CBulanci", 0x402680, 'extern "C" int __stdcall WinMain('),
+            ("CControls", 0x404E80, "void DrawFrame("),
+            ("CDSJpegImage", 0x431A70, 'extern "C" void jinit_memory_mgr('),
+        )
+        for unit, address, signature in cases:
+            with self.subTest(unit=unit):
+                path = source_index.ROOT / "src/bulanci" / (unit + ".cpp")
+                body, = source_index.bodies(path)[address]
+                self.assertTrue(body.startswith(signature))
+                self.assertTrue(body.endswith("}"))
+
     def test_multiline_condition_does_not_define_its_callee(self):
         source = """void Arena::Respawn() {
     if (active &&

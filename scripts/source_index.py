@@ -11,9 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "config/bulanci/matches.jsonl"
 TOKENS = re.compile(r'''(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|//[^\n]*|/\*.*?\*/)''', re.S)
 DEFINITION = re.compile(
-    r"^(?:template\s*<[^;\n]+>\s*\n)?"
-    r"(?:(?:[\w:*&<>, \t]+?)[ \t*&])?"
-    r"(?P<name>(?:\w+::)+~?\w+(?:<\d+>)?)\s*\([^;{}]*\)[^;{}]*\{", re.M)
+    r"^(?:[ \t]*template\s*<[^;\n]+>\s*\n)?[ \t]*"
+    r"(?:\w[\w:*&<>, \t]*?[ \t*&]|(?=\w+::))"
+    r"(?P<name>(?:\w+::)*~?\w+(?:<\d+>)?)\s*\([^;{}]*\)[^;{}]*\{", re.M)
 INSTANTIATION = re.compile(r"^template\s+\w+\s+(\w+::\w+<\d+>)\([^;{}]*\);", re.M)
 REGISTRATION = re.compile(
     r"^(?:static\s+)?(?:ClassRegEntry|CDSClassRegistry|CDSInterfaceLink)\s+"
@@ -79,7 +79,10 @@ def symbols(path):
 
 
 def qualified_name(symbol):
-    ordinary = re.match(r"\?(\w+(?:@\w+)+)@@", symbol)
+    c_function = re.fullmatch(r"_(\w+)(?:@\d+)?", symbol)
+    if c_function:
+        return c_function[1]
+    ordinary = re.match(r"\?(\w+(?:@\w+)*)@@", symbol)
     if ordinary:
         return "::".join(reversed(ordinary[1].split("@")))
     special = re.match(r"\?\?([01])(\w+(?:@\w+)*)@@", symbol)
