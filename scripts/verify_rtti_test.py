@@ -141,6 +141,35 @@ class MetadataTest(unittest.TestCase):
 
 
 class WholeTableTest(unittest.TestCase):
+    def test_folded_method_needs_checked_thunk_and_identical_body(self):
+        source = "src/bulanci/CDSFileStream.cpp"
+        alias = "?GetOwner@CDSFileStream@@UAEPAVCDSObject@@XZ"
+        owner = "?GetOwner@CDSChain@@UAEPAVCDSObject@@XZ"
+        name = "??_7CDSFileStream@@6BIDSReferenced@@@"
+        rows = {
+            k: r
+            for k, r in check_matches.submissions().items()
+            if r["symbol"] == owner
+            or (
+                r["source"] == source
+                and (alias in r["bindings"] or r["symbol"].startswith("??_ECDSFileStream@@W"))
+            )
+        }
+        objects = {}
+        self.assertEqual(check_matches.verify(rows, objects=objects), {})
+
+        def proof(subset, units):
+            return verify_all(subset, units)["tables"][name]["slots"]
+
+        self.assertIn(owner, proof(rows, objects)["folded_slots"].values())
+        unwitnessed = {k: r for k, r in rows.items() if alias not in r["bindings"]}
+        self.assertIn(alias, proof(unwitnessed, objects)["unknown"])
+        raw = bytearray(objects[source])
+        sec = parse(objects[source]).symbol(alias).section
+        (data,) = struct.unpack_from("<I", raw, 20 + 40 * (sec - 1) + 20)
+        raw[data] ^= 1
+        self.assertIn(alias, proof(rows, {**objects, source: bytes(raw)})["unknown"])
+
     def test_vendor_objects_are_excluded_before_symbol_resolution(self):
         rows = {k: {"source": f"third_party/lib/{k}.c", "symbol": "helper"} for k in (1, 2)}
         result = verify_all(rows, lambda source: self.fail(source))

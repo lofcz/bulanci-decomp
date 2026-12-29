@@ -3,6 +3,7 @@
 from collections import defaultdict
 from struct import unpack_from
 
+import match_leaf as leaf
 from verify_eh import need, number, owner_symbol, parsed, verified_parent
 
 
@@ -25,6 +26,56 @@ def _scalar_default(coff, sym):
     return None
 
 
+def _leaf_methods(coff, definitions):
+    """Keep only whole, relocation-free virtual methods, including all emitted copies."""
+    associated = {s.associative for s in coff.sections.values() if not s.name.startswith(".debug")}
+    for sym in coff.symbols.values():
+        if "@@U" not in sym.name or not sym.name.startswith("?") or sym.name.startswith("??"):
+            continue
+        if not sym.section and sym.storage == 2 and not sym.value and sym.type == 32:
+            continue
+        sec = coff.sections.get(sym.section)
+        if (
+            sym.storage == 2
+            and sym.type == 32
+            and not sym.value
+            and sec
+            and sec.selection in (1, 2)
+            and sec.index not in associated
+            and sec.flags & 0x60000020 == 0x60000020
+            and not sec.relocations
+            and 0 < sec.size == len(sec.data)
+            and sum(s.type == 32 for s in sec.symbols) == 1
+        ):
+            definitions[sym.name].add(sec.data)
+        else:
+            definitions[sym.name].add(None)
+
+
+def _folded_methods(owners, rows, definitions, thunks, references):
+    """Require a checked adjustor thunk to identify the VA before comparing bytes."""
+    folded = {}
+    for name in thunks - owners.keys():
+        if len(references[name]) != 1 or len(definitions[name]) != 1:
+            continue
+        (va,) = references[name]
+        if va not in rows:
+            continue
+        owner = rows[va]["symbol"]
+        if owners.get(owner) != va or definitions[owner] != definitions[name]:
+            continue
+        # The result and calling convention must agree, even across unrelated classes.
+        if (
+            owner.partition("@")[0] != name.partition("@")[0]
+            or owner.partition("@@")[2] != name.partition("@@")[2]
+        ):
+            continue
+        (body,) = definitions[name]
+        if body and len(body) == rows[va]["size"] and body == leaf.original(va, len(body)):
+            folded[name] = owner
+    return folded
+
+
 def verify_owners(rows, objects, approved=None):
     """Replay checker-passed rows against the same full objects, keyed by source.
 
@@ -44,6 +95,8 @@ def verify_owners(rows, objects, approved=None):
     owners = {}
     references = defaultdict(set)
     defaults = defaultdict(set)
+    definitions = defaultdict(set)
+    thunks = set()
     for source, group in units.items():
         try:
             obj = objects(source) if callable(objects) else objects[source]
@@ -51,6 +104,7 @@ def verify_owners(rows, objects, approved=None):
             raise ValueError(f"missing unit {source}") from error
         need(obj, f"empty unit {source}")
         coff = parsed(obj)
+        _leaf_methods(coff, definitions)
         for sym in coff.symbols.values():
             if sym.name.startswith("??_E"):
                 # Strong declarations and inconsistent weak records veto the fallback.
@@ -66,6 +120,16 @@ def verify_owners(rows, objects, approved=None):
                 symbol = rel.symbol
                 if symbol.storage in (2, 105) and symbol.name != name:  # external or weak
                     references[symbol.name].add(number(row["bindings"][symbol.name]))
+                    if (
+                        owner.storage == symbol.storage == 2
+                        and symbol.type == 32
+                        and not rel.addend
+                        and not symbol.value
+                        and rel.type == 20
+                        and "@@U" in symbol.name
+                        and name.startswith(symbol.name.partition("@@")[0] + "@@W")
+                    ):
+                        thunks.add(symbol.name)
 
     checked = set(owners)
     for name, value in (approved or {}).items():
@@ -89,4 +153,11 @@ def verify_owners(rows, objects, approved=None):
         target = next(iter(choices))
         if target in checked and target in functions and not references[name] - {functions[target]}:
             fallbacks[name] = target
-    return functions, metadata, fallbacks
+    folded = _folded_methods(
+        {k: v for k, v in functions.items() if k in checked},
+        rows,
+        definitions,
+        thunks - owners.keys(),
+        references,
+    )
+    return functions, metadata, fallbacks, folded

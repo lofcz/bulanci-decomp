@@ -31,7 +31,7 @@ def _anchors(index):
     return hierarchies, tables
 
 
-def _slots(coff, table, anchor, trusted, fallbacks):
+def _slots(coff, table, anchor, trusted, fallbacks, folded):
     """The PE supplies comparisons only. Never infer a slot binding from a pointer."""
     base = anchor["va"] - table.offset
     original = read(base, table.size)
@@ -45,10 +45,14 @@ def _slots(coff, table, anchor, trusted, fallbacks):
     unknown = []
     conflicts = []
     weak_slots = {}
+    folded_slots = {}
     for slot in table.slots:
         site = table.offset + slot.offset
         actual = word(original, site)
         target = slot.target
+        if not slot.fallback and target in folded:
+            target = folded[target]
+            folded_slots[slot.offset] = target
         if slot.fallback and fallbacks.get(target) == slot.fallback:
             target = slot.fallback
             weak_slots[slot.offset] = target
@@ -73,6 +77,7 @@ def _slots(coff, table, anchor, trusted, fallbacks):
         "complete": extent and not unknown and not conflicts and fixed == original,
         "unknown": unknown,
         "weak_slots": weak_slots,
+        "folded_slots": folded_slots,
         "conflicts": conflicts,
         "extent": extent,
     }
@@ -109,7 +114,7 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
     sources = sorted({r["source"] for r in rows.values()})
     if callable(objects):
         objects = {src: objects(src) for src in sources}
-    bindings, constraints, fallbacks = verify_owners(rows, objects, trusted)
+    bindings, constraints, fallbacks, folded = verify_owners(rows, objects, trusted)
     index = build_index()
     chds, anchors = _anchors(index)
     results = {}
@@ -167,7 +172,7 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
                 proof["reason"] = "parent vftable binding disagrees with PE locator"
                 continue
             mapped.add(va)
-            detail = _slots(coff, table, anchor, bindings, fallbacks)
+            detail = _slots(coff, table, anchor, bindings, fallbacks, folded)
             need(proof.setdefault("slots", detail) == detail, "inconsistent slots " + name)
             proof["va"] = va
             try:
