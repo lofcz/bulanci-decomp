@@ -27,6 +27,7 @@ private:
     uint styleColors[StyleColorCount];
     bool customColor;
 public:
+    void UseGlyphColors() { customColor = true; }
     void SetLabel(CDsString text);
     void SetLayout(int charSpacing, int lineSpacing);
     static void* __cdecl CreateObject();
