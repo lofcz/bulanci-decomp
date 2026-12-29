@@ -1,4 +1,5 @@
 #include "CGunMouse.h"
+#include <stddef.h>
 
 // !FUNC 0x004238e0 BEGIN
 /* 4238E0-4238F2 00012 */
@@ -7,12 +8,27 @@ uchar CGunMouse::CGunMouse_Deactivate(int param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00423900 BEGIN
 /* 423900-42394F 0004F */
-void CGunMouse::CGunMouse_OnMouseMove(int param_1, int param_2) { STUB_BODY(); }
+void CGunMouse::MoveObserver::NotifyMove(CDSFlxFile*, const CGunMousePoint& delta) {
+    // The animation registers this observer at +0xc. Erase promotes the
+    // accumulated offset and clears hasPendingMove at each frame boundary.
+    CGunMouse* mouse = reinterpret_cast<CGunMouse*>(
+        reinterpret_cast<uchar*>(this) - offsetof(CGunMouse, observer));
+    if (mouse->hasPendingMove) {
+        mouse->pendingOffset.x += delta.x;
+        mouse->pendingOffset.y += delta.y;
+    } else {
+        mouse->pendingOffset.x = mouse->offset.x + delta.x;
+        mouse->pendingOffset.y = mouse->offset.y + delta.y;
+    }
+    mouse->hasPendingMove = true;
+}
 // !FUNC 0x00423900 END
 
 // !FUNC 0x00423ac0 BEGIN
 /* 423AC0-423AC8 00008 */
-uchar CGunMouse::CGunMouse_CoordRing_Clear(int param_1) { STUB_BODY(); return 0; }
+void CGunMouseCoordQueue::Clear() {
+    count = 0;
+}
 // !FUNC 0x00423ac0 END
 
 // !FUNC 0x00423b50 BEGIN
@@ -27,12 +43,36 @@ uchar CGunMouse::CGunMouse_OnAnimTick(uint param_1, short param_2) { STUB_BODY()
 
 // !FUNC 0x00424370 BEGIN
 /* 424370-4243AB 0003B */
-void CGunMouse::CGunMouse_CoordRing_Push(CGunMouseCoordQueue* param_1, int* param_2) { STUB_BODY(); }
+bool CGunMouseCoordQueue::Push(const CGunMousePoint& point) {
+    if (count < capacity) {
+        int tail = head + count;
+        if (tail >= capacity)
+            tail -= capacity;
+        CGunMousePoint& target = points[tail];
+        target.x = point.x;
+        target.y = point.y;
+        ++count;
+        return true;
+    }
+    return false;
+}
 // !FUNC 0x00424370 END
 
 // !FUNC 0x004243b0 BEGIN
 /* 4243B0-4243F1 00041 */
-void CGunMouse::CGunMouse_CoordRing_Pop(CGunMouseCoordQueue* param_1, int* param_2) { STUB_BODY(); }
+bool CGunMouseCoordQueue::Pop(CGunMousePoint& point) {
+    if (count) {
+        const int index = head++;
+        const CGunMousePoint& source = points[index];
+        point.x = source.x;
+        point.y = source.y;
+        if (head == capacity)
+            head = 0;
+        --count;
+        return true;
+    }
+    return false;
+}
 // !FUNC 0x004243b0 END
 
 // !FUNC 0x00424610 BEGIN

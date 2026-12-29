@@ -3,29 +3,61 @@
 
 #include <globals.h>
 
+struct CGunMousePoint {
+	int x, y;
+};
+
+struct CGunMouseCoordQueue {
+	CGunMousePoint* points;
+	int capacity;
+	int count;
+	int head;
+
+	// !DECL 0x00423ac0 BEGIN
+	/* 423AC0 */ void Clear();
+	// !DECL 0x00423ac0 END
+	// !DECL 0x00424370 BEGIN
+	/* 424370 */ bool Push(const CGunMousePoint& point);
+	// !DECL 0x00424370 END
+	// !DECL 0x004243b0 BEGIN
+	/* 4243B0 */ bool Pop(CGunMousePoint& point);
+	// !DECL 0x004243b0 END
+};
+
 class CGunMouse {
+	struct MoveObserver {
+		void* vtable;
+		// !DECL 0x00423900 BEGIN
+		/* 423900 */ void NotifyMove(CDSFlxFile* source, const CGunMousePoint& delta);
+		// !DECL 0x00423900 END
+	};
+
+	uchar prefix[0x0c];
+	MoveObserver observer;
+	uchar images[0x180];
+	CGunMousePoint cursor;
+	CGunMousePoint delayed;
+	CGunMousePoint offset;
+	CGunMousePoint pendingOffset;
+	uchar player[0x48];
+	uint lastTick;
+	CDSFlxFile* animation;
+	void* dotImage;
+	bool hasPendingMove;
+	bool active;
+	bool dotReady;
+	CGunMouseCoordQueue queue;
+
 public:
 	// !DECL 0x004238e0 BEGIN
 	/* 4238E0 */ uchar CGunMouse_Deactivate(int param_1);
 	// !DECL 0x004238e0 END
-	// !DECL 0x00423900 BEGIN
-	/* 423900 */ void CGunMouse_OnMouseMove(int param_1, int param_2);
-	// !DECL 0x00423900 END
-	// !DECL 0x00423ac0 BEGIN
-	/* 423AC0 */ uchar CGunMouse_CoordRing_Clear(int param_1);
-	// !DECL 0x00423ac0 END
 	// !DECL 0x00423b50 BEGIN
 	/* 423B50 */ uchar CGunMouse_Activate(uchar param_1);
 	// !DECL 0x00423b50 END
 	// !DECL 0x00423bd0 BEGIN
 	/* 423BD0 */ uchar CGunMouse_OnAnimTick(uint param_1, short param_2);
 	// !DECL 0x00423bd0 END
-	// !DECL 0x00424370 BEGIN
-	/* 424370 */ void CGunMouse_CoordRing_Push(CGunMouseCoordQueue* param_1, int* param_2);
-	// !DECL 0x00424370 END
-	// !DECL 0x004243b0 BEGIN
-	/* 4243B0 */ void CGunMouse_CoordRing_Pop(CGunMouseCoordQueue* param_1, int* param_2);
-	// !DECL 0x004243b0 END
 	// !DECL 0x00424610 BEGIN
 	/* 424610 */ void CGunMouse_Draw(void* param_1);
 	// !DECL 0x00424610 END
@@ -46,5 +78,6 @@ public:
 	// !DECL 0x004262a0 END
 
 };
+STATIC_ASSERT(sizeof(CGunMouse) == 0x218);
 
 #endif
