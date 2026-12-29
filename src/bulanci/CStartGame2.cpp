@@ -61,7 +61,7 @@ void CStartGame2::UpdateGamemodeCaption() {
     const wchar_t* format = gameTexts[gameModeMessages[mode]];
     text.Format(format, limit);
     if (!gameTypeCaption) {
-        gameTypeCaption = new CStaticText(CDSImage::Point(121, 212), text, 2, CStaticText::DefaultFont);
+        gameTypeCaption = new CStaticText(CDSImage::Point(121, 212), text, 2, GameResource::DefaultFont);
         AddChild(gameTypeCaption);
     } else {
         gameTypeCaption->SetLabel(text);
@@ -218,7 +218,7 @@ CStartGame2::CStartGame2(CGame* owner)
         anim->SetTrack(rand() * GameDirection::Count / (RAND_MAX + 1), IDSAnim::PlayOnShow, palette);
 
         playerNames[slot] = new CEdit(ViewRect(x - 12, 138, x + 88, 150), MaxNameLength, 1,
-                                      CDSFont::TextStyle::Center, CStaticText::DefaultFont);
+                                      CDSFont::TextStyle::Center, GameResource::DefaultFont);
         if (!local)
             playerNames[slot]->Disable();
         AddChild(playerNames[slot]);
@@ -230,10 +230,10 @@ CStartGame2::CStartGame2(CGame* owner)
         AddChild(new CButton(Point(31, 208), gameTexts[GameText::GameType],
                              GameEvent::EditGameType, false, CDSAudioBank::IconClickSample, NULL));
     else
-        AddChild(new CStaticText(Point(20, 210), gameTexts[GameText::GameTypeLabel], 2, CStaticText::ButtonFont));
+        AddChild(new CStaticText(Point(20, 210), gameTexts[GameText::GameTypeLabel], 2, GameResource::ButtonFont));
     AddChild(new CButton(Point(400, 210), gameTexts[GameText::Settings],
                          GameEvent::Setup, false, CDSAudioBank::IconClickSample, NULL));
-    AddChild(new CStaticText(Point(20, 244), gameTexts[GameText::Levels], 2, CStaticText::ButtonFont));
+    AddChild(new CStaticText(Point(20, 244), gameTexts[GameText::Levels], 2, GameResource::ButtonFont));
 
     levels = new CLevelList;
     int levelCount = game->levelNames.count;
@@ -250,7 +250,7 @@ CStartGame2::CStartGame2(CGame* owner)
     startPrompt = NULL;
     if (!game->IsHost()) {
         startButton->Disable();
-        startPrompt = new CStaticText(Point(40, 495), gameTexts[GameText::StartPrompt], 2, CStaticText::DefaultFont);
+        startPrompt = new CStaticText(Point(40, 495), gameTexts[GameText::StartPrompt], 2, GameResource::DefaultFont);
         AddChild(startPrompt);
         startPrompt->Hide();
         RegisterEventSlot(PromptTimer, PromptBlinkMs,
@@ -280,7 +280,7 @@ void CStartGame2::BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y
         right -= width + 3;
     }
     parent->AddChild(new CStaticText(CDSImage::Point(x, y), gameTexts[GameText::Chat],
-                                     2, CStaticText::ButtonFont));
+                                     2, GameResource::ButtonFont));
     RECT area;
     CChatList* list = new CChatList(CDSRect::Set(area, x + 10, y + 26, x + 270, y + 166), 290, game);
     parent->AddChild(list);

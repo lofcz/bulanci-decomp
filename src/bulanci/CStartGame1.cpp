@@ -1,4 +1,5 @@
 #include "CStartGame1.h"
+#include "GameResource.h"
 #include "CGame.h"
 #include "CButton.h"
 #include "CStaticText.h"
@@ -71,13 +72,13 @@ void CStartGame1::OnCommand(ushort message, uint first, uint second) {
 void CStartGame1::CreateControls(bool redraw) {
     typedef CDSImage::Point Point;
     ClearAllChildren();
-    AddChild(new CStaticText(Point(20, 20), gameTexts[GameText::GameLabel], 2, CStaticText::ButtonFont));
+    AddChild(new CStaticText(Point(20, 20), gameTexts[GameText::GameLabel], 2, GameResource::ButtonFont));
     sessionMode = new CRadio(Point(30, 45));
     sessionMode->AddOption(gameTexts[GameText::CreateGame], 0);
     sessionMode->AddOption(gameTexts[GameText::JoinGame], 0);
     AddChild(sessionMode);
 
-    totalPlayersHeader = new CStaticText(Point(20, 105), gameTexts[GameText::TotalPlayers], 2, CStaticText::ButtonFont);
+    totalPlayersHeader = new CStaticText(Point(20, 105), gameTexts[GameText::TotalPlayers], 2, GameResource::ButtonFont);
     AddChild(totalPlayersHeader);
     totalPlayers = new CRadio(Point(30, 130));
     totalPlayers->AddOption(gameTexts[GameText::Training], 0);
@@ -86,7 +87,7 @@ void CStartGame1::CreateControls(bool redraw) {
     totalPlayers->AddOption(gameTexts[GameText::FourPlayers], 0);
     AddChild(totalPlayers);
 
-    localPlayersHeader = new CStaticText(Point(20, 223), gameTexts[GameText::LocalPlayers], 2, CStaticText::ButtonFont);
+    localPlayersHeader = new CStaticText(Point(20, 223), gameTexts[GameText::LocalPlayers], 2, GameResource::ButtonFont);
     AddChild(localPlayersHeader);
     localPlayers = new CRadio(Point(30, 248));
     localPlayers->AddOption(gameTexts[GameText::OnePlayer], 0);
@@ -94,7 +95,7 @@ void CStartGame1::CreateControls(bool redraw) {
     localPlayers->AddOption(gameTexts[GameText::ThreePlayers], 0);
     AddChild(localPlayers);
 
-    connectionHeader = new CStaticText(Point(20, 325), gameTexts[GameText::ConnectionType], 2, CStaticText::ButtonFont);
+    connectionHeader = new CStaticText(Point(20, 325), gameTexts[GameText::ConnectionType], 2, GameResource::ButtonFont);
     AddChild(connectionHeader);
     connectionType = new CRadio(Point(30, 350));
     connectionType->AddOption(gameTexts[GameText::TcpIp], 0);

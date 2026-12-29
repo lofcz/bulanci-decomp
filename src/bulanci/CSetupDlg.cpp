@@ -18,7 +18,7 @@ ClassRegEntry setupDlgClass(CSetupDlg::ClassId, &windowClass, CSetupDlg::CreateO
 
 CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
     balanceLabel = new CStaticText(CDSImage::Point(25, 20), gameTexts[GameText::VolumeBalance],
-                                   1, CStaticText::ButtonFont);
+                                   1, GameResource::ButtonFont);
     AddChild(balanceLabel);
     balanceBar = new CVolume(ViewRect(25, 42, 270, 80), volumeImages);
     AddChild(balanceBar);
