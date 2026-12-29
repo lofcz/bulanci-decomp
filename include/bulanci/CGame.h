@@ -127,8 +127,7 @@ public:
     CDSObject* GetResource(uint id);
     enum {
         PlayerColorCount = PlayerColor::Count,
-        VampireColor = PlayerColor::Black,
-        VampireTint = PlayerColor::BlackTint
+        VampireColor = PlayerColor::Black
     };
     static void ClearTeamPalette(uint* palette) {
         for (int i = 0; i < CDSRasterBlit::MaxPaletteEntries; ++i)

@@ -23,7 +23,7 @@ enum {
     NoRecordPlace = GameSlot::PlayerCount - 1, ScoreRowHeight = 26,
     StandTop = 229, ActorOffset = 33, NameOffset = 28, LabelHeight = 18,
     StatRowStep = 14, TotalLabelHeight = 15, KillsTop = 471, DeathsTop = KillsTop + StatRowStep,
-    MarkerOffset = -15, CountOffset = 5, VampireMarkerTint = 0x2f2f2f,
+    MarkerOffset = -15, CountOffset = 5, BlackMarkerTint = 0x2f2f2f,
     BoardTop = 190, HeaderHeight = 23, BoardOpacity = 128
 };
 
@@ -143,8 +143,8 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         for (uchar other = 0; other < GameSlot::PlayerCount; ++other) {
             if (static_cast<int>(game->GetPlayerKills(slot, other)) > 0) {
                 colors[1] = CGame::GetPlayerTint(game->GetPlayerColor(other)).value;
-                if (colors[1] == CGame::VampireTint)
-                    colors[1] = VampireMarkerTint;
+                if (colors[1] == PlayerColor::BlackTint)
+                    colors[1] = BlackMarkerTint;
                 CDsString amount;
                 amount.Assign(static_cast<long>(game->GetPlayerKills(slot, other)));
                 CStaticText* marker = new CStaticText(
