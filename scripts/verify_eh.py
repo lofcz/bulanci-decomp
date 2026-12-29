@@ -122,7 +122,7 @@ def table_edges(fi):
     return fields, spans
 
 
-def prove_tables(fi, off, sec, owner, bases, trusted):
+def prove_tables(fi, off, sec, owner, primary, code, bases, trusted):
     base = fi["va"] - off
     fields, spans = table_edges(fi)
     cursor = base
@@ -143,9 +143,17 @@ def prove_tables(fi, off, sec, owner, bases, trusted):
                 and (re.fullmatch(r"\$[0-9]+", suffix) if indexed else not suffix),
                 "foreign EH child",
             )
+            # A matching relocated VA alone cannot distinguish a real child
+            # from an out-of-range label in a different associated section.
+            target = {"__catch$": primary, "__unwindfunclet$": code}.get(kind, sec)
+            sym = r.symbol
             need(
-                r.symbol.section in bases and bases[r.symbol.section] + r.symbol.value == ptr,
-                "unmatched structural link",
+                sym.section == target.index
+                and sym.storage == 3 and not sym.aux
+                and sym.type == (0 if target is sec else 32)
+                and sym.value < target.size
+                and bases[sym.section] + sym.value == ptr,
+                "invalid EH child section",
             )
         else:
             need(trusted.get(r.symbol.name) == ptr, "untrusted " + r.symbol.name)
@@ -233,6 +241,8 @@ def _verify(obj, row, trusted, ans):
                     "invalid or duplicate local symbol",
                 )
         for r in sites(s):
+            if r.symbol.name.startswith("__catch$"):
+                need(c.symbol(r.symbol.name) == r.symbol, "ambiguous inline catch")
             if r.symbol.storage == 2:
                 sym = r.symbol
                 need(c.symbol(sym.name) == sym, "ambiguous external")
@@ -257,7 +267,7 @@ def _verify(obj, row, trusted, ans):
             address = locate_catch(obj, symbol)
             need(trusted.setdefault(symbol, address) == address, "conflicting catch descriptor")
             need(bind.get(symbol, address) == address, "parent catch conflict")
-    prove_tables(fi, x.value, data, name, bases, trusted)
+    prove_tables(fi, x.value, data, name, primary, code, bases, trusted)
     packed, drefs = exact(data, pos, bases, trusted)
     need(reader.read(pos, data.size) == packed, "xdata mismatch")
     text, crefs = exact(code, start, bases, trusted)
