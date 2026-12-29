@@ -25,7 +25,7 @@ CMsgDialog::CMsgDialog(CDsString message, uint choice)
     IDSImage::Point corner(bounds.left + extent.x, bounds.top + extent.y);
     bounds.SetCorner(corner.x, corner.y);
     label->OffsetRectAndAdapt(horizontalMargin, verticalMargin);
-    CDSView_AddChild(label, NULL);
+    AddChild(label);
 
     static uint captionIds[ButtonCount] = {GameText::Ok, GameText::Cancel};
     static ushort commands[ButtonCount] = {CDSEventRecord::Accept, CDSEventRecord::Cancel};
@@ -33,7 +33,7 @@ CMsgDialog::CMsgDialog(CDsString message, uint choice)
                                   true, CDSAudioBank::IconClickSample, NULL);
     int buttonWidth = button->Width();
     button->SetPosition((width - buttonWidth + 2 * horizontalMargin) / 2, height + 2 * verticalMargin);
-    CDSView_AddChild(button, NULL);
+    AddChild(button);
     EnableOptions(CenterHorizontally | CenterVertically);
 }
 
