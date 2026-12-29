@@ -20,6 +20,11 @@ void CDSBmpImage::RowScratch::Allocate(size_t size) {
 }
 // !FUNC 0x00425130 END
 
+// !FUNC 0x00432230 BEGIN
+/* 432230-432289 00059 */
+CDSBmpImage::CDSBmpImage() {}
+// !FUNC 0x00432230 END
+
 // !FUNC 0x00432290 BEGIN
 /* 432290-432296 00006 */
 char** CDSBmpImage::GetObjectClassTable() {
@@ -53,6 +58,13 @@ CDSBmpImage::CDSBmpImage(const IDSImage::Point& size, int type, char packed)
 // !FUNC 0x004323d0 BEGIN
 // The implicit destructor detaches the resource and destroys the image.
 // !FUNC 0x004323d0 END
+
+// !FUNC 0x004326e0 BEGIN
+/* 4326E0-4326F8 00018 */
+CDSBmpImage* CDSBmpImage::CreateObject() {
+    return new CDSBmpImage;
+}
+// !FUNC 0x004326e0 END
 
 // !FUNC 0x00432700 BEGIN
 // VC8 generates the primary deleting destructor.

@@ -18,6 +18,9 @@ public:
 		// !DECL 0x00425130 END
 	};
 
+	// !DECL 0x00432230 BEGIN
+	/* 432230 */ CDSBmpImage();
+	// !DECL 0x00432230 END
 	// !DECL 0x00432290 BEGIN
 	/* 432290 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00432290 END
@@ -39,6 +42,9 @@ public:
 	// !DECL 0x004323d0 BEGIN
 	// Implicit virtual destructor.
 	// !DECL 0x004323d0 END
+	// !DECL 0x004326e0 BEGIN
+	/* 4326E0 */ static CDSBmpImage* CreateObject();
+	// !DECL 0x004326e0 END
 	// !DECL 0x00432700 BEGIN
 	// VC8 generates the primary deleting destructor.
 	// !DECL 0x00432700 END
