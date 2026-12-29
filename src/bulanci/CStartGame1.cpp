@@ -70,45 +70,52 @@ void CStartGame1::OnCommand(ushort message, uint first, uint second) {
 }
 
 void CStartGame1::CreateControls(bool redraw) {
+    using namespace DialogLayout;
     typedef CDSImage::Point Point;
+    const int radioLeft = Margin + 10;
+    int top = Margin;
     ClearAllChildren();
-    AddChild(new CStaticText(Point(20, 20), gameTexts[GameText::GameLabel], 2, GameResource::ButtonFont));
-    sessionMode = new CRadio(Point(30, 45));
+    AddChild(new CStaticText(Point(Margin, top), gameTexts[GameText::GameLabel], 2, GameResource::ButtonFont));
+    sessionMode = new CRadio(Point(radioLeft, top + OptionsOffset));
     sessionMode->AddOption(gameTexts[GameText::CreateGame], 0);
     sessionMode->AddOption(gameTexts[GameText::JoinGame], 0);
     AddChild(sessionMode);
 
-    totalPlayersHeader = new CStaticText(Point(20, 105), gameTexts[GameText::TotalPlayers], 2, GameResource::ButtonFont);
+    top = 105;
+    totalPlayersHeader = new CStaticText(Point(Margin, top), gameTexts[GameText::TotalPlayers], 2, GameResource::ButtonFont);
     AddChild(totalPlayersHeader);
-    totalPlayers = new CRadio(Point(30, 130));
+    totalPlayers = new CRadio(Point(radioLeft, top + OptionsOffset));
     totalPlayers->AddOption(gameTexts[GameText::Training], 0);
     totalPlayers->AddOption(gameTexts[GameText::TwoPlayers], 0);
     totalPlayers->AddOption(gameTexts[GameText::ThreePlayers], 0);
     totalPlayers->AddOption(gameTexts[GameText::FourPlayers], 0);
     AddChild(totalPlayers);
 
-    localPlayersHeader = new CStaticText(Point(20, 223), gameTexts[GameText::LocalPlayers], 2, GameResource::ButtonFont);
+    top = 223;
+    localPlayersHeader = new CStaticText(Point(Margin, top), gameTexts[GameText::LocalPlayers], 2, GameResource::ButtonFont);
     AddChild(localPlayersHeader);
-    localPlayers = new CRadio(Point(30, 248));
+    localPlayers = new CRadio(Point(radioLeft, top + OptionsOffset));
     localPlayers->AddOption(gameTexts[GameText::OnePlayer], 0);
     localPlayers->AddOption(gameTexts[GameText::TwoPlayers], 0);
     localPlayers->AddOption(gameTexts[GameText::ThreePlayers], 0);
     AddChild(localPlayers);
 
-    connectionHeader = new CStaticText(Point(20, 325), gameTexts[GameText::ConnectionType], 2, GameResource::ButtonFont);
+    top = 325;
+    connectionHeader = new CStaticText(Point(Margin, top), gameTexts[GameText::ConnectionType], 2, GameResource::ButtonFont);
     AddChild(connectionHeader);
-    connectionType = new CRadio(Point(30, 350));
+    connectionType = new CRadio(Point(radioLeft, top + OptionsOffset));
     connectionType->AddOption(gameTexts[GameText::TcpIp], 0);
     connectionType->AddOption(gameTexts[GameText::Ipx], 0);
     AddChild(connectionType);
-    AddChild(new CButton(Point(20, 456), gameTexts[GameText::Next], GameEvent::OpenSession,
+    AddChild(new CButton(Point(LobbyButtonX - PanelLeft, LobbyButtonY - PanelTop),
+                         gameTexts[GameText::Next], GameEvent::OpenSession,
                          true, CDSAudioBank::IconClickSample, NULL));
 
     startPrompt = NULL;
     CGame* game = CBulanci::GetCurrentGame();
     LoadViewData(game->LobbySettings());
     if (redraw)
-        Invalidate(0, false);
+        Invalidate(NULL, false);
 }
 
 ClassRegEntry* CStartGame1::GetObjectClassTable() {

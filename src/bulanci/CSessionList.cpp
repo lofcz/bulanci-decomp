@@ -1,4 +1,5 @@
 #include "CSessionList.h"
+#include "DialogLayout.h"
 #include "CDSClassRegistry.h"
 #include "CButton.h"
 #include "CDSAudioBank.h"
@@ -24,21 +25,25 @@ void CSessionList::OnBroadcast(ushort event, uint sender, uint data) {
     }
 }
 
-CSessionList::CSessionList() : CWindow(ViewRect(0, 0, 335, 244), true) {
-    statusText = new CStaticText(CDSImage::Point(20, 20), gameTexts[GameText::StartingSearch],
+CSessionList::CSessionList() : CWindow(ViewRect(0, 0, DialogWidth, 244), true) {
+    using namespace DialogLayout;
+    typedef CDSImage::Point Point;
+    const Point acceptPosition(83, 200);
+    statusText = new CStaticText(Point(Margin, Margin), gameTexts[GameText::StartingSearch],
                                  2, GameResource::ButtonFont);
-    AddChild(statusText, 0);
-    listBox = new CListBox(ViewRect(20, 50, 315, 180), 280, CListViewer::ByRow);
-    AddChild(listBox, 0);
+    AddChild(statusText);
+    listBox = new CListBox(ViewRect(Margin, 50, DialogWidth - Margin, 180), 280, CListViewer::ByRow);
+    AddChild(listBox);
 
-    connectButton = new CButton(CDSImage::Point(83, 200), gameTexts[GameText::Connect],
+    connectButton = new CButton(acceptPosition, gameTexts[GameText::Connect],
                                 CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL);
-    AddChild(connectButton, 0);
-    AddChild(new CButton(CDSImage::Point(173, 200), gameTexts[GameText::Cancel],
-                                CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL), 0);
+    AddChild(connectButton);
+    AddChild(new CButton(Point(acceptPosition.x + NetworkButtonSpacing, acceptPosition.y),
+                         gameTexts[GameText::Cancel], CDSEventRecord::Cancel,
+                         false, CDSAudioBank::IconClickSample, NULL));
     connectButton->Disable();
 
-    bounds.MoveTo(300, 0);
+    bounds.MoveTo(NetworkDialogX, 0);
     EnableOptions(CenterVertically);
 }
 
@@ -47,7 +52,7 @@ ClassRegEntry* CSessionList::GetObjectClassTable() {
 }
 
 CSessionItem* CSessionList::SelectedSession() {
-    return listBox->SelectedCount() ? listBox->SelectedItemAt<CSessionItem>(0) : 0;
+    return listBox->SelectedCount() ? listBox->SelectedItemAt<CSessionItem>(0) : NULL;
 }
 
 void CSessionList::SelectSession(const GUID& guid) {

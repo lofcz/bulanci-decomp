@@ -1,4 +1,5 @@
 #include "CTcpIpConfig.h"
+#include "DialogLayout.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
 #include "CDSAudioBank.h"
@@ -9,18 +10,22 @@
 
 ClassRegEntry CTcpIpConfig::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
-CTcpIpConfig::CTcpIpConfig() : CWindow(ViewRect(0, 0, 312, 160), true) {
+CTcpIpConfig::CTcpIpConfig() : CWindow(ViewRect(0, 0, DialogWidth, 160), true) {
+    using namespace DialogLayout;
+    typedef CDSImage::Point Point;
+    const Point acceptPosition(73, 115);
     const int centered = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle;
-    AddChild(new CStaticText(ViewRect(20, 20, 292, 60), gameTexts[GameText::EnterAddress],
-                                    1, centered, GameResource::ButtonFont), 0);
-    AddChild(new CEdit(ViewRect(20, 70, 292, 60), MaxAddressLength,
-                              2, CDSFont::TextStyle::Left, GameResource::DefaultFont), 0);
-    AddChild(new CButton(CDSImage::Point(73, 115), gameTexts[GameText::Ok],
-                                CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL), 0);
-    AddChild(new CButton(CDSImage::Point(163, 115), gameTexts[GameText::Cancel],
-                                CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL), 0);
+    AddChild(new CStaticText(ViewRect(Margin, Margin, DialogWidth - Margin, 60), gameTexts[GameText::EnterAddress],
+                             1, centered, GameResource::ButtonFont));
+    AddChild(new CEdit(ViewRect(Margin, 70, DialogWidth - Margin, 60), MaxAddressLength,
+                       2, CDSFont::TextStyle::Left, GameResource::DefaultFont));
+    AddChild(new CButton(acceptPosition, gameTexts[GameText::Ok],
+                         CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL));
+    AddChild(new CButton(Point(acceptPosition.x + NetworkButtonSpacing, acceptPosition.y),
+                         gameTexts[GameText::Cancel], CDSEventRecord::Cancel,
+                         false, CDSAudioBank::IconClickSample, NULL));
 
-    bounds.MoveTo(300, 0);
+    bounds.MoveTo(NetworkDialogX, 0);
     EnableOptions(CenterVertically);
 }
 

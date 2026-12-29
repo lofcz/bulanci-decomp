@@ -1,4 +1,5 @@
 #include "CSetupDlg.h"
+#include "DialogLayout.h"
 #include "GameResource.h"
 #include "CButton.h"
 #include "CDSAudioBank.h"
@@ -17,16 +18,20 @@ static uint volumeImages[] = {
 ClassRegEntry CSetupDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
 CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
-    balanceLabel = new CStaticText(CDSImage::Point(25, 20), gameTexts[GameText::VolumeBalance],
+    using namespace DialogLayout;
+    typedef CDSImage::Point Point;
+    const int buttonLeft = 55;
+    balanceLabel = new CStaticText(Point(25, Margin), gameTexts[GameText::VolumeBalance],
                                    1, GameResource::ButtonFont);
     AddChild(balanceLabel);
     balanceBar = new CVolume(ViewRect(25, 42, 270, 80), volumeImages);
     AddChild(balanceBar);
     balanceBar->SetRange(-Midpoint, Midpoint);
-    AddChild(new CButton(CDSImage::Point(55, bounds.bottom - 50), gameTexts[GameText::Ok],
+    AddChild(new CButton(Point(buttonLeft, bounds.bottom - ButtonRowHeight), gameTexts[GameText::Ok],
                          CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL));
-    AddChild(new CButton(CDSImage::Point(155, bounds.bottom - 50), gameTexts[GameText::Cancel],
-                         CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));
+    AddChild(new CButton(Point(buttonLeft + ButtonSpacing, bounds.bottom - ButtonRowHeight),
+                         gameTexts[GameText::Cancel], CDSEventRecord::Cancel,
+                         false, CDSAudioBank::IconClickSample, NULL));
 }
 
 ClassRegEntry* CSetupDlg::GetObjectClassTable() {

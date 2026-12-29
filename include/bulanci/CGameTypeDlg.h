@@ -9,6 +9,7 @@ class CStaticText;
 class CButton;
 
 class CGameTypeDlg : public CWindow {
+    enum { DialogHeight = 218 };
     CRadio* gameType;
     CRadio* weaponMode;
     CStaticText* limitLabels[CBulanciConfigStore::GameTypeCount];

@@ -24,6 +24,9 @@ class CMenu : public CDSView, public IDSUpdated {
     };
     static TabImages tabImages[TabCount];
 
+    static int SwitchY(TabIndex tab) { return 37 + 84 * tab; }
+    static int CaptionY(TabIndex tab) { return SwitchY(tab) + 18; }
+
     TabIndex activeTab;
     CWindow* currentScreen;
     CDSBitmap* background;

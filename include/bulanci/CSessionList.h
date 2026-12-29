@@ -9,6 +9,7 @@
 class CButton;
 
 class CSessionList : public CWindow {
+    enum { DialogWidth = 335 };
     CListBox* listBox;
     CStaticText* statusText;
     CButton* connectButton;

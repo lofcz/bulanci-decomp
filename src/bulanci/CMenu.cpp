@@ -38,7 +38,7 @@ void CMenu::CloseCurrentSubScreen(bool restoreTab) {
         }
         DetachChild(currentScreen);
         delete currentScreen;
-        currentScreen = 0;
+        currentScreen = NULL;
         activeTab = NoTab;
     }
 }
@@ -56,7 +56,7 @@ void CMenu::SetButtonsBright(bool bright) {
     for (int i = 0; i < int(_countof(buttons)); ++i) {
         CDSBitmap* button = buttons[i];
         button->GetImage()->opacity = bright ? ControlColor::Opaque : DimmedOpacity;
-        button->Invalidate(0, false);
+        button->Invalidate(NULL, false);
     }
 }
 
@@ -156,7 +156,7 @@ void CMenu::CloseAfterSound(ushort command, int sample) {
 
 void CMenu::LoadBackgroundResource(uint resource) {
     IDSStorage* resources = dsApp->resources;
-    CDSImage::RasterRef image(resources->GetResource(resource, 0));
+    CDSImage::RasterRef image(resources->GetResource(resource, NULL));
     if (background) {
         DetachChild(background);
         background->ReleaseObject();
@@ -223,8 +223,8 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
 
 CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
     activeTab = NoTab;
-    currentScreen = 0;
-    background = 0;
+    currentScreen = NULL;
+    background = NULL;
     bounds.SetOrigin(0, 0);
     bounds.SetCorner(CBulanci::ScreenWidth, CBulanci::ScreenHeight);
     EnableEvents(CDSEventRecord::AllEvents);
@@ -232,36 +232,36 @@ CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
     reopenLocalSession = reopenSession;
 
     IDSStorage* resources = dsApp->resources;
-    CDSImage::RasterRef frame(resources->GetResource(GameResource::MenuFrame, 0));
-    AddChild(foreground = new CDSBitmap(0, 0, frame), 0);
-    AddChild(switches[StartTab] = new CSwitch(35, 37, SwitchGroup, GameEvent::ShowStartGame), 0);
-    AddChild(switches[HistoryTab] = new CSwitch(35, 121, SwitchGroup, GameEvent::ShowHistory), 0);
-    AddChild(switches[ExitTab] = new CSwitch(35, 205, SwitchGroup, GameEvent::ShowExit), 0);
+    CDSImage::RasterRef frame(resources->GetResource(GameResource::MenuFrame, NULL));
+    AddChild(foreground = new CDSBitmap(0, 0, frame));
+    AddChild(switches[StartTab] = new CSwitch(35, SwitchY(StartTab), SwitchGroup, GameEvent::ShowStartGame));
+    AddChild(switches[HistoryTab] = new CSwitch(35, SwitchY(HistoryTab), SwitchGroup, GameEvent::ShowHistory));
+    AddChild(switches[ExitTab] = new CSwitch(35, SwitchY(ExitTab), SwitchGroup, GameEvent::ShowExit));
 
     CDSImage::RasterRef image;
-    AddChild(tabs[StartTab].normal = new CDSBitmap(100, 55,
-        image.AssignResource(resources->GetResource(tabImages[StartTab].normal, 0))), 0);
-    AddChild(tabs[StartTab].selected = new CDSBitmap(100, 55,
-        image.AssignResource(resources->GetResource(tabImages[StartTab].selected, 0))), 0);
-    AddChild(tabs[HistoryTab].normal = new CDSBitmap(100, 139,
-        image.AssignResource(resources->GetResource(tabImages[HistoryTab].normal, 0))), 0);
-    AddChild(tabs[HistoryTab].selected = new CDSBitmap(100, 139,
-        image.AssignResource(resources->GetResource(tabImages[HistoryTab].selected, 0))), 0);
-    AddChild(tabs[ExitTab].normal = new CDSBitmap(100, 223,
-        image.AssignResource(resources->GetResource(tabImages[ExitTab].normal, 0))), 0);
-    AddChild(tabs[ExitTab].selected = new CDSBitmap(100, 223,
-        image.AssignResource(resources->GetResource(tabImages[ExitTab].selected, 0))), 0);
+    AddChild(tabs[StartTab].normal = new CDSBitmap(100, CaptionY(StartTab),
+        image.AssignResource(resources->GetResource(tabImages[StartTab].normal, NULL))));
+    AddChild(tabs[StartTab].selected = new CDSBitmap(100, CaptionY(StartTab),
+        image.AssignResource(resources->GetResource(tabImages[StartTab].selected, NULL))));
+    AddChild(tabs[HistoryTab].normal = new CDSBitmap(100, CaptionY(HistoryTab),
+        image.AssignResource(resources->GetResource(tabImages[HistoryTab].normal, NULL))));
+    AddChild(tabs[HistoryTab].selected = new CDSBitmap(100, CaptionY(HistoryTab),
+        image.AssignResource(resources->GetResource(tabImages[HistoryTab].selected, NULL))));
+    AddChild(tabs[ExitTab].normal = new CDSBitmap(100, CaptionY(ExitTab),
+        image.AssignResource(resources->GetResource(tabImages[ExitTab].normal, NULL))));
+    AddChild(tabs[ExitTab].selected = new CDSBitmap(100, CaptionY(ExitTab),
+        image.AssignResource(resources->GetResource(tabImages[ExitTab].selected, NULL))));
     tabs[StartTab].selected->Hide();
     tabs[HistoryTab].selected->Hide();
     tabs[ExitTab].selected->Hide();
 
     AddChild(nightOverlay = new CDSBitmap(610, 0,
-        image.AssignResource(resources->GetResource(GameResource::NightOverlay, 0))), 0);
-    AddChild(new CPoemScroller, 0);
-    AddChild(new CStaticText(CDSImage::Point(230, 575), gameTexts[GameText::Version], 1, GameResource::MenuFont), 0);
+        image.AssignResource(resources->GetResource(GameResource::NightOverlay, NULL))));
+    AddChild(new CPoemScroller);
+    AddChild(new CStaticText(CDSImage::Point(230, 575), gameTexts[GameText::Version], 1, GameResource::MenuFont));
     memset(animations, 0, sizeof(animations));
     for (int i = 0; i < AnimationCount; ++i)
-        AddChild(animations[i] = new CRuch, 0);
+        AddChild(animations[i] = new CRuch);
     EnableAnimations(false);
     backgroundEnabled = false;
     RegisterEventSlot(FadeTimer, FadeIntervalMs, EventSlot::PausedPeriodic);
@@ -271,7 +271,8 @@ CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
 }
 
 void CMenu::LoadBackgroundMusic(uint resource) {
-    music.Reset(CBulanci::CreateAudioPlayerFromResource(CDSAudioPlayer::MusicChannel, resource, 0, 0, true));
+    music.Reset(CBulanci::CreateAudioPlayerFromResource(
+        CDSAudioPlayer::MusicChannel, resource, DSBPAN_CENTER, NULL, true));
     music->SetVolumePercent(FadedVolume);
     EnableBackgroundState(true);
 }

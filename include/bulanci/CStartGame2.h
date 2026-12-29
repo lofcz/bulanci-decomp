@@ -14,8 +14,9 @@ class CButton;
 class CStartGame2 : public CWindow, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
 
+    enum { PanelLeft = 230, PanelTop = 50 };
     enum { PromptTimer = 0, PromptBlinkMs = 500 };
-    enum { MaxNameLength = 40, PlayerSpacing = 130 };
+    enum { MaxNameLength = 40, PlayerSpacing = 130, ChatWidth = 270 };
     CEdit* playerNames[GameSlot::PlayerCount];
     CColorSet* colors[GameSlot::PlayerCount];
     CGame* game;

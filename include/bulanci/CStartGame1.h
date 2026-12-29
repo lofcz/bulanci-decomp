@@ -3,10 +3,12 @@
 #include "CWindow.h"
 #include "CDSUpdatedItem.h"
 #include "CRadio.h"
+#include "DialogLayout.h"
 
 class CStartGame1 : public CWindow, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
 
+    enum { PanelLeft = 250, PanelTop = 60 };
     enum PlayerSelection { OnePlayer, TwoPlayers, ThreePlayers, FourPlayers };
 
     CRadio* sessionMode;
@@ -30,7 +32,8 @@ public:
     virtual void OnBroadcast(ushort message, uint first, uint second);
     virtual void OnCommand(ushort message, uint first, uint second);
     void CreateControls(bool redraw);
-    CStartGame1() : CWindow(ViewRect(250, 60, 760, 560), false) {
+    CStartGame1()
+        : CWindow(ViewRect(PanelLeft, PanelTop, DialogLayout::LobbyRight, DialogLayout::LobbyBottom), false) {
         CreateControls(false);
     }
     virtual ClassRegEntry* GetObjectClassTable();

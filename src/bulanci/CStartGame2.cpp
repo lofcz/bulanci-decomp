@@ -1,4 +1,5 @@
 #include "CStartDialogs.h"
+#include "DialogLayout.h"
 #include "GameResource.h"
 #include "CColorSwitch.h"
 #include "CChatList.h"
@@ -164,9 +165,9 @@ void CStartGame2::OnCommand(ushort message, uint first, uint second) {
             break;
         case CDSEventRecord::Accept:
             settings.CDSView::SaveViewData(&values);
-            game->SetGameType(values.gameType, values.scoreLimits[values.gameType], 0);
+            game->SetGameType(values.gameType, values.scoreLimits[values.gameType], NULL);
             if (game->SupportsWeaponMode())
-                game->SetWeaponMode(values.weaponMode, 0);
+                game->SetWeaponMode(values.weaponMode, NULL);
             break;
         }
         return;
@@ -185,7 +186,9 @@ void CStartGame2::OnCommand(ushort message, uint first, uint second) {
 }
 
 CStartGame2::CStartGame2(CGame* owner)
-    : CWindow(ViewRect(230, 50, 760, 560), false), game(owner), gameTypeCaption(0) {
+    : CWindow(ViewRect(PanelLeft, PanelTop, DialogLayout::LobbyRight, DialogLayout::LobbyBottom), false),
+      game(owner), gameTypeCaption(NULL) {
+    using namespace DialogLayout;
     const uchar count = owner->PlayerCount();
     const uchar firstLocal = owner->FirstLocalPlayer();
     const uchar localCount = owner->LocalPlayerCount();
@@ -230,10 +233,12 @@ CStartGame2::CStartGame2(CGame* owner)
         AddChild(new CButton(Point(31, 208), gameTexts[GameText::GameType],
                              GameEvent::EditGameType, false, CDSAudioBank::IconClickSample, NULL));
     else
-        AddChild(new CStaticText(Point(20, 210), gameTexts[GameText::GameTypeLabel], 2, GameResource::ButtonFont));
+        AddChild(new CStaticText(Point(Margin, 210), gameTexts[GameText::GameTypeLabel], 2, GameResource::ButtonFont));
     AddChild(new CButton(Point(400, 210), gameTexts[GameText::Settings],
                          GameEvent::Setup, false, CDSAudioBank::IconClickSample, NULL));
-    AddChild(new CStaticText(Point(20, 244), gameTexts[GameText::Levels], 2, GameResource::ButtonFont));
+
+    const int levelTop = 244;
+    AddChild(new CStaticText(Point(Margin, levelTop), gameTexts[GameText::Levels], 2, GameResource::ButtonFont));
 
     levels = new CLevelList;
     int levelCount = game->LevelCount();
@@ -242,21 +247,24 @@ CStartGame2::CStartGame2(CGame* owner)
     AddChild(levels);
     if (!game->IsHost())
         levels->Disable();
-    BuildLobbyChatPanel(this, game, 240, 244);
+    BuildLobbyChatPanel(this, game, 240, levelTop);
 
-    startButton = new CButton(Point(40, 466), gameTexts[GameText::Start],
-                              CDSEventRecord::Accept, true, CButton::Silent, NULL);
+    const Point startPosition(LobbyButtonX - PanelLeft, LobbyButtonY - PanelTop);
+    startButton = new CButton(startPosition, gameTexts[GameText::Start], CDSEventRecord::Accept,
+                              true, CButton::Silent, NULL);
     AddChild(startButton);
     startPrompt = NULL;
     if (!game->IsHost()) {
         startButton->Disable();
-        startPrompt = new CStaticText(Point(40, 495), gameTexts[GameText::StartPrompt], 2, GameResource::DefaultFont);
+        startPrompt = new CStaticText(Point(startPosition.x, 495), gameTexts[GameText::StartPrompt],
+                                      2, GameResource::DefaultFont);
         AddChild(startPrompt);
         startPrompt->Hide();
         RegisterEventSlot(PromptTimer, PromptBlinkMs, EventSlot::PausedPeriodic);
     }
-    AddChild(new CButton(Point(140, 466), gameTexts[GameText::Cancel],
-                         CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));
+    AddChild(new CButton(Point(startPosition.x + ButtonSpacing, startPosition.y),
+                         gameTexts[GameText::Cancel], CDSEventRecord::Cancel,
+                         false, CDSAudioBank::IconClickSample, NULL));
     reservedSerialFlag = false;
     duplicateSerialPending = false;
 }
@@ -269,7 +277,7 @@ void CStartGame2::BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y
     if (!game->HasNetwork())
         return;
 
-    int right = x + 270;
+    int right = x + ChatWidth;
     CColorSwitch* selector = NULL;
     if (game->LocalPlayerCount() > 1) {
         selector = new CColorSwitch(0, 0, game);
@@ -281,7 +289,7 @@ void CStartGame2::BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y
     parent->AddChild(new CStaticText(CDSImage::Point(x, y), gameTexts[GameText::Chat],
                                      2, GameResource::ButtonFont));
     RECT area;
-    CChatList* list = new CChatList(CDSRect::Set(area, x + 10, y + 26, x + 270, y + 166), 290, game);
+    CChatList* list = new CChatList(CDSRect::Set(area, x + 10, y + 26, x + ChatWidth, y + 166), 290, game);
     parent->AddChild(list);
     parent->AddChild(new CChatEdit(CDSRect::Set(area, x + 10, y + 174, right, y + 206),
                                   selector, list, game));
