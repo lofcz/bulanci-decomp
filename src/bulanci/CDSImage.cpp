@@ -61,6 +61,77 @@ static inline void TranslateRect(CDSRect& area, int x, int y) {
 }
 // !PROLOGUE END
 
+// !FUNC 0x0047d480 BEGIN
+/* 47D480-47D498 00018 */
+CDSClassRegistry DAT_004b8268(13); // IDSImage
+// !FUNC 0x0047d480 END
+
+// !FUNC 0x0047eb00 BEGIN
+/* 47EB00-47EB01 00001 */
+// Compiler-generated exit callback for DAT_004b8268.
+// !FUNC 0x0047eb00 END
+
+// !FUNC 0x0047d4a0 BEGIN
+/* 47D4A0-47D4C2 00022 */
+ClassRegEntry imageClass(0x1c, &DAT_004b7bfc, CDSImage::CreateObject);
+// !FUNC 0x0047d4a0 END
+
+// !FUNC 0x0047eb10 BEGIN
+/* 47EB10-47EB11 00001 */
+// Compiler-generated exit callback for imageClass.
+// !FUNC 0x0047eb10 END
+
+// !FUNC 0x0047d4d0 BEGIN
+/* 47D4D0-47D4F5 00025 */
+CDSInterfaceLink imageInterface(&imageClass, &DAT_004b8268,
+    CastClassInterface<CDSImage, IDSImage>);
+// !FUNC 0x0047d4d0 END
+
+// !FUNC 0x0047eb20 BEGIN
+/* 47EB20-47EB21 00001 */
+// Compiler-generated exit callback for imageInterface.
+// !FUNC 0x0047eb20 END
+
+// !FUNC 0x0047d500 BEGIN
+/* 47D500-47D525 00025 */
+CDSInterfaceLink imageReferenced(&imageClass, &DAT_004b7c20,
+    CastClassInterface<CDSImage, IDSReferenced>);
+// !FUNC 0x0047d500 END
+
+// !FUNC 0x0047eb30 BEGIN
+/* 47EB30-47EB31 00001 */
+// Compiler-generated exit callback for imageReferenced.
+// !FUNC 0x0047eb30 END
+
+// !FUNC 0x0047d530 BEGIN
+/* 47D530-47D555 00025 */
+CDSInterfaceLink imageStreamable(&imageClass, &DAT_004b7cd8,
+    CastClassInterface<CDSImage, IDSStreamable>);
+// !FUNC 0x0047d530 END
+
+// !FUNC 0x0047eb40 BEGIN
+/* 47EB40-47EB41 00001 */
+// Compiler-generated exit callback for imageStreamable.
+// !FUNC 0x0047eb40 END
+
+// !FUNC 0x0047d560 BEGIN
+/* 47D560-47D585 00025 */
+CDSInterfaceLink imageResource(&imageClass, &DAT_004b7f04,
+    CastClassInterface<CDSImage, IDSResource>);
+// !FUNC 0x0047d560 END
+
+// !FUNC 0x0047eb50 BEGIN
+/* 47EB50-47EB51 00001 */
+// Compiler-generated exit callback for imageResource.
+// !FUNC 0x0047eb50 END
+
+// !FUNC 0x00437290 BEGIN
+/* 437290-4372A8 00018 */
+void* CDSImage::CreateObject() {
+    return new CDSImage;
+}
+// !FUNC 0x00437290 END
+
 void CDSImage::RasterRef::Clear() {
     if (image)
         image->Release();
@@ -83,7 +154,7 @@ CDSImage::CDSImage(const Point& size, int type, char packed) : IDSImage(size, ty
 // !FUNC 0x004256c0 END
 
 CDSObject* CDSImage::GetOwner() {
-    return reinterpret_cast<CDSObject*>(this);
+    return this;
 }
 
 // !FUNC 0x004255e0 BEGIN
@@ -96,7 +167,7 @@ uchar* IDSImage::GetInterfaceTypeInfo() {
 // !FUNC 0x004255f0 BEGIN
 /* 4255F0-4255F6 00006 */
 char** CDSImage::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b8270);
+    return reinterpret_cast<char**>(&imageClass);
 }
 // !FUNC 0x004255f0 END
 

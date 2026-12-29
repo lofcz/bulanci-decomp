@@ -6,6 +6,8 @@
 #include "CDynPtrArray.h"
 #include "CDSRect.h"
 
+extern ClassRegEntry imageClass;
+
 struct DrawSurfaceDesc;
 
 struct CDSColor {
@@ -234,6 +236,9 @@ public:
 		RasterRef& operator=(const RasterRef&);
 	};
 
+	// !DECL 0x00437290 BEGIN
+	/* 437290 */ static void* CreateObject();
+	// !DECL 0x00437290 END
 	virtual CDSObject* GetOwner();
 	// !DECL 0x00425580 BEGIN
 	/* 425580 */ CDSImage() throw();

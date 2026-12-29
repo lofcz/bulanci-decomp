@@ -178,8 +178,62 @@ struct JpegCompInfo_layout {
 
 // !PROLOGUE END
 
+// !FUNC 0x0047cbf0 BEGIN
+/* 47CBF0-47CC12 00022 */
+ClassRegEntry jpegImageClass(0x15, &DAT_004b7bfc, CDSJpegImage::CreateObject);
+// !FUNC 0x0047cbf0 END
+
+// !FUNC 0x0047e810 BEGIN
+/* 47E810-47E811 00001 */
+// Compiler-generated exit callback for jpegImageClass.
+// !FUNC 0x0047e810 END
+
+// !FUNC 0x0047cc20 BEGIN
+/* 47CC20-47CC45 00025 */
+CDSInterfaceLink jpegImageInterface(&jpegImageClass, &DAT_004b8268,
+    CastClassInterface<CDSJpegImage, IDSImage>);
+// !FUNC 0x0047cc20 END
+
+// !FUNC 0x0047e820 BEGIN
+/* 47E820-47E821 00001 */
+// Compiler-generated exit callback for jpegImageInterface.
+// !FUNC 0x0047e820 END
+
+// !FUNC 0x0047cc50 BEGIN
+/* 47CC50-47CC75 00025 */
+CDSInterfaceLink jpegImageReferenced(&jpegImageClass, &DAT_004b7c20,
+    CastClassInterface<CDSJpegImage, IDSReferenced>);
+// !FUNC 0x0047cc50 END
+
+// !FUNC 0x0047e830 BEGIN
+/* 47E830-47E831 00001 */
+// Compiler-generated exit callback for jpegImageReferenced.
+// !FUNC 0x0047e830 END
+
+// !FUNC 0x0047cc80 BEGIN
+/* 47CC80-47CCA5 00025 */
+CDSInterfaceLink jpegImageStreamable(&jpegImageClass, &DAT_004b7cd8,
+    CastClassInterface<CDSJpegImage, IDSStreamable>);
+// !FUNC 0x0047cc80 END
+
+// !FUNC 0x0047e840 BEGIN
+/* 47E840-47E841 00001 */
+// Compiler-generated exit callback for jpegImageStreamable.
+// !FUNC 0x0047e840 END
+
+// !FUNC 0x0047ccb0 BEGIN
+/* 47CCB0-47CCD5 00025 */
+CDSInterfaceLink jpegImageResource(&jpegImageClass, &DAT_004b7f04,
+    CastClassInterface<CDSJpegImage, IDSResource>);
+// !FUNC 0x0047ccb0 END
+
+// !FUNC 0x0047e850 BEGIN
+/* 47E850-47E851 00001 */
+// Compiler-generated exit callback for jpegImageResource.
+// !FUNC 0x0047e850 END
+
 CDSObject* CDSJpegImage::GetOwner() {
-    return reinterpret_cast<CDSObject*>(this);
+    return this;
 }
 
 void CDSJpegImage::ReleaseObject() {
@@ -532,7 +586,7 @@ void CDSJpegImage::Deserialize(IDSStream* stream) { STUB_BODY(); }
 // !FUNC 0x00431d50 BEGIN
 /* 431D50-431D56 00006 */
 char** CDSJpegImage::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7d80);
+    return reinterpret_cast<char**>(&jpegImageClass);
 }
 // !FUNC 0x00431d50 END
 
@@ -580,7 +634,7 @@ void CDSJpegImage::Serialize(IDSStream* stream) { STUB_BODY(); }
 
 // !FUNC 0x00432070 BEGIN
 /* 432070-432088 00018 */
-CDSJpegImage* CDSJpegImage::CreateObject() {
+void* CDSJpegImage::CreateObject() {
     return new CDSJpegImage;
 }
 // !FUNC 0x00432070 END

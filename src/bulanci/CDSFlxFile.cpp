@@ -11,7 +11,7 @@ inline CDSFlxFile::FrameData::~FrameData() {
 }
 
 CDSObject* CDSFlxFile::GetOwner() {
-    return reinterpret_cast<CDSObject*>(this);
+    return this;
 }
 
 struct FlxHeader {
@@ -37,6 +37,80 @@ static inline void AllocateFrameData(uchar*& data, size_t size) {
     data = static_cast<uchar*>(DAT_004b7c94.Allocate(size));
 }
 // !PROLOGUE END
+
+// !FUNC 0x0047d7b0 BEGIN
+/* 47D7B0-47D7C8 00018 */
+CDSClassRegistry DAT_004b836c(14); // IDSVideoSource
+// !FUNC 0x0047d7b0 END
+
+// !FUNC 0x0047ec20 BEGIN
+/* 47EC20-47EC21 00001 */
+// Compiler-generated exit callback for DAT_004b836c.
+// !FUNC 0x0047ec20 END
+
+// !FUNC 0x0047cdd0 BEGIN
+/* 47CDD0-47CDF2 00022 */
+ClassRegEntry flxFileClass(0x34, &DAT_004b7bfc, CDSFlxFile::CreateObject);
+// !FUNC 0x0047cdd0 END
+
+// !FUNC 0x0047e8b0 BEGIN
+/* 47E8B0-47E8B1 00001 */
+// Compiler-generated exit callback for flxFileClass.
+// !FUNC 0x0047e8b0 END
+
+// !FUNC 0x0047ce00 BEGIN
+/* 47CE00-47CE25 00025 */
+CDSInterfaceLink flxFileVideoSource(&flxFileClass, &DAT_004b836c,
+    CastClassInterface<CDSFlxFile, IDSVideoSource>);
+// !FUNC 0x0047ce00 END
+
+// !FUNC 0x0047e8c0 BEGIN
+/* 47E8C0-47E8C1 00001 */
+// Compiler-generated exit callback for flxFileVideoSource.
+// !FUNC 0x0047e8c0 END
+
+// !FUNC 0x0047ce30 BEGIN
+/* 47CE30-47CE55 00025 */
+CDSInterfaceLink flxFileReferenced(&flxFileClass, &DAT_004b7c20,
+    CastClassInterface<CDSFlxFile, IDSReferenced>);
+// !FUNC 0x0047ce30 END
+
+// !FUNC 0x0047e8d0 BEGIN
+/* 47E8D0-47E8D1 00001 */
+// Compiler-generated exit callback for flxFileReferenced.
+// !FUNC 0x0047e8d0 END
+
+// !FUNC 0x0047ce60 BEGIN
+/* 47CE60-47CE85 00025 */
+CDSInterfaceLink flxFileStreamable(&flxFileClass, &DAT_004b7cd8,
+    CastClassInterface<CDSFlxFile, IDSStreamable>);
+// !FUNC 0x0047ce60 END
+
+// !FUNC 0x0047e8e0 BEGIN
+/* 47E8E0-47E8E1 00001 */
+// Compiler-generated exit callback for flxFileStreamable.
+// !FUNC 0x0047e8e0 END
+
+// !FUNC 0x0043c7b0 BEGIN
+/* 43C7B0-43C7BF 0000F */
+// CastClassInterface specialization for IDSStreamable.
+// !FUNC 0x0043c7b0 END
+
+// !FUNC 0x0047ce90 BEGIN
+/* 47CE90-47CEB5 00025 */
+CDSInterfaceLink flxFileResource(&flxFileClass, &DAT_004b7f04,
+    CastClassInterface<CDSFlxFile, IDSResource>);
+// !FUNC 0x0047ce90 END
+
+// !FUNC 0x0047e8f0 BEGIN
+/* 47E8F0-47E8F1 00001 */
+// Compiler-generated exit callback for flxFileResource.
+// !FUNC 0x0047e8f0 END
+
+// !FUNC 0x00432730 BEGIN
+/* 432730-43273F 0000F */
+// CastClassInterface specialization for IDSResource.
+// !FUNC 0x00432730 END
 
 // !FUNC 0x00428da0 BEGIN
 /* 428DA0-428DA6 00006 */
@@ -95,7 +169,7 @@ void CDSFlxFile::DecodeRegionList(size_t bytes, const uchar* source, CDSImage::R
 // !FUNC 0x004328e0 BEGIN
 /* 4328E0-4328E6 00006 */
 char** CDSFlxFile::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7e08);
+    return reinterpret_cast<char**>(&flxFileClass);
 }
 // !FUNC 0x004328e0 END
 
@@ -163,7 +237,7 @@ void CDSFlxFile::ReleaseObject() {
 
 // !FUNC 0x00432a50 BEGIN
 /* 432A50-432A9C 0004C */
-CDSFlxFile* CDSFlxFile::CreateObject() {
+void* CDSFlxFile::CreateObject() {
     return new CDSFlxFile;
 }
 // !FUNC 0x00432a50 END

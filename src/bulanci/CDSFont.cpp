@@ -19,16 +19,26 @@ static inline void PositionGlyph(ViewRect& area, int x, int y) {
 }
 // !PROLOGUE END
 
+// !FUNC 0x0047d590 BEGIN
+/* 47D590-47D5B2 00022 */
+ClassRegEntry fontClass(0x36, &imageClass, CDSFont::CreateObject);
+// !FUNC 0x0047d590 END
+
+// !FUNC 0x0047eb60 BEGIN
+/* 47EB60-47EB61 00001 */
+// Compiler-generated exit callback for fontClass.
+// !FUNC 0x0047eb60 END
+
 // !FUNC 0x00437510 BEGIN
 /* 437510-437516 00006 */
 char** CDSFont::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b82b4);
+    return reinterpret_cast<char**>(&fontClass);
 }
 // !FUNC 0x00437510 END
 
 // !FUNC 0x00437560 BEGIN
 /* 437560-4375B9 00059 */
-CDSFont* CDSFont::CreateObject() {
+void* CDSFont::CreateObject() {
     return new CDSFont;
 }
 // !FUNC 0x00437560 END

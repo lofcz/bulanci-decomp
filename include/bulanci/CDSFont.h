@@ -3,6 +3,8 @@
 
 #include "CDSImage.h"
 
+extern ClassRegEntry fontClass;
+
 class CDSFont : public CDSImage {
 public:
 #pragma pack(push, 1)
@@ -20,6 +22,10 @@ public:
 		uint color;
 
 		TextStyle() : charSpacing(0), lineSpacing(0) {}
+		void SetSpacing(int characters, int lines) {
+			charSpacing = characters;
+			lineSpacing = lines;
+		}
 	};
 	Glyph glyphs[256];
 	int defaultWidth, lineHeight;
@@ -27,7 +33,7 @@ public:
 	CDSFont() : defaultWidth(0), lineHeight(0) {}
 
 	// !DECL 0x00437560 BEGIN
-	/* 437560 */ static CDSFont* CreateObject();
+	/* 437560 */ static void* CreateObject();
 	// !DECL 0x00437560 END
 
 	// !DECL 0x00437510 BEGIN
