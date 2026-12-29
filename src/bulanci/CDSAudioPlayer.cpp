@@ -43,8 +43,8 @@ CDSAudioPlayer::CDSAudioPlayer() {
 
 // !FUNC 0x0043a570 BEGIN
 /* 43A570-43A576 00006 */
-uchar* CDSAudioPlayer::CDSAudioPlayer_GetTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b83a0);
+char** CDSAudioPlayer::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b83a0);
 }
 // !FUNC 0x0043a570 END
 

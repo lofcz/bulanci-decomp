@@ -36,7 +36,7 @@ public:
     CDSRegisteredObject* LoadResource(IDSStream* stream, longlong offset, longlong length, IDSStorage* storage);
 
 	// !DECL 0x004339f0 BEGIN
-	/* 4339F0 */ uchar* CDSResInfo_GetTypeInfo();
+	/* 4339F0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x004339f0 END
 	// !DECL 0x00433a10 BEGIN
 	/* 433A10 */ ~CDSResInfo();

@@ -9,7 +9,6 @@ public:
     uint storedSize;
 
     explicit CDSStrmResInfo(uint key) : CDSResInfo(key) {}
-    virtual char** GetObjectClassTable();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
 
@@ -20,7 +19,7 @@ public:
 	/* 433980 */ virtual void Serialize(IDSStream* stream);
 	// !DECL 0x00433980 END
 	// !DECL 0x00433a90 BEGIN
-	/* 433A90 */ uchar* CDSStrmResInfo_GetTypeInfo();
+	/* 433A90 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00433a90 END
 };
 

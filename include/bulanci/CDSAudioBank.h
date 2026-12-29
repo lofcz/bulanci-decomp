@@ -10,7 +10,6 @@ class CDSAudioBank : public CDSObject::VirtualBase, public IDSReferenced, public
                      public IDSStreamable, public CDSDSPtr {
     CDSPtrSlotVec samples;
 public:
-    char** GetObjectClassTable();
     void ReleaseObject();
     uchar* GetInterfaceTypeInfo();
     CDSObject* GetOwner();
@@ -22,7 +21,7 @@ public:
 	/* 429240 */ void CDSAudioBank_ReleaseSampleSlots();
 	// !DECL 0x00429240 END
 	// !DECL 0x004292f0 BEGIN
-	/* 4292F0 */ uchar* CDSAudioBank_GetTypeInfo();
+	/* 4292F0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x004292f0 END
 	// !DECL 0x004293e0 BEGIN
 	/* 4293E0 */ ~CDSAudioBank();

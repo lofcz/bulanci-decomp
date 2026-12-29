@@ -17,8 +17,8 @@ void CDSAudioBank::CDSAudioBank_ReleaseSampleSlots() {
 
 // !FUNC 0x004292f0 BEGIN
 /* 4292F0-4292F6 00006 */
-uchar* CDSAudioBank::CDSAudioBank_GetTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b3ae0);
+char** CDSAudioBank::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3ae0);
 }
 // !FUNC 0x004292f0 END
 

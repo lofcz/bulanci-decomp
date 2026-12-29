@@ -20,7 +20,7 @@ public:
 	/* 40ABE0 */ virtual bool CDSView_OnKeyDown(uchar key, bool repeat);
 	// !DECL 0x0040abe0 END
 	// !DECL 0x0040bdd0 BEGIN
-	/* 40BDD0 */ uchar* GetClassIdentifier();
+	/* 40BDD0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040bdd0 END
 	// !DECL 0x0040e120 BEGIN
 	/* 40E120 */ ~CScore();

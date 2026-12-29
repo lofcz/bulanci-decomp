@@ -25,14 +25,13 @@ public:
 	/* 43A4F0 */ CDSAudioPlayer();
 	// !DECL 0x0043a4f0 END
 
-    char** GetObjectClassTable();
     void ReleaseObject();
     uchar* GetInterfaceTypeInfo();
     CDSObject* GetOwner();
     void Release();
 
 	// !DECL 0x0043a570 BEGIN
-	/* 43A570 */ uchar* CDSAudioPlayer_GetTypeInfo();
+	/* 43A570 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0043a570 END
 
 	// !DECL 0x0043a650 BEGIN

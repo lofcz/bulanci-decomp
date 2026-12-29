@@ -7,8 +7,8 @@ void CColorSet::CColorSet_Render(void* param_1) { STUB_BODY(); }
 
 // !FUNC 0x0040b780 BEGIN
 /* 40B780-40B786 00006 */
-uchar* CColorSet::CColorSet_GetTypeDescriptor() {
-    return reinterpret_cast<uchar*>(&DAT_004b3558);
+char** CColorSet::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3558);
 }
 // !FUNC 0x0040b780 END
 

@@ -30,8 +30,8 @@ void IDSResource::Detach() {
 
 // !FUNC 0x004339f0 BEGIN
 /* 4339F0-4339F6 00006 */
-uchar* CDSResInfo::CDSResInfo_GetTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b7f28);
+char** CDSResInfo::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b7f28);
 }
 // !FUNC 0x004339f0 END
 

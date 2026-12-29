@@ -13,8 +13,8 @@ bool CScore::CDSView_OnKeyDown(uchar key, bool repeat) {
 
 // !FUNC 0x0040bdd0 BEGIN
 /* 40BDD0-40BDD6 00006 */
-uchar* CScore::GetClassIdentifier() {
-    return reinterpret_cast<uchar*>(&DAT_004b362c);
+char** CScore::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b362c);
 }
 // !FUNC 0x0040bdd0 END
 

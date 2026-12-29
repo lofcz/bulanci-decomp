@@ -14,7 +14,7 @@ public:
 	/* 40AED0 */ void CColorSet_Render(void* param_1);
 	// !DECL 0x0040aed0 END
 	// !DECL 0x0040b780 BEGIN
-	/* 40B780 */ uchar* CColorSet_GetTypeDescriptor();
+	/* 40B780 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040b780 END
 	// !DECL 0x0040cc60 BEGIN
 	/* 40CC60 */ void CColorSet_SetColorIndex(uchar index);

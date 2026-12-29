@@ -5,8 +5,8 @@
 
 // !FUNC 0x0040b9f0 BEGIN
 /* 40B9F0-40B9F6 00006 */
-uchar* CChatEdit::CChatEdit_GetTypeDescriptor() {
-    return reinterpret_cast<uchar*>(&DAT_004b35dc);
+char** CChatEdit::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b35dc);
 }
 // !FUNC 0x0040b9f0 END
 
