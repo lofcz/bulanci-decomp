@@ -1,0 +1,142 @@
+"""Compile a unit with VC8 and compare a contiguous function to the original PE.
+
+python scripts/match_leaf.py 0x401050 7 src/bulanci/CMenu.cpp --symbol '?CMenu_GetAppSubstruct@CMenu@@QAEHXZ'
+
+Use the reviewed VA and byte count. Omit --symbol for single-function units.
+Pass --bind _name=0xVA for each referenced symbol, including import slots.
+This only verifies the selected code range, not data, EH tables or callees.
+"""
+
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+
+from _state_root import MAIN_REPO_ROOT
+
+ROOT = Path(__file__).resolve().parents[1]
+IMAGE = ROOT / "orig/bulanci.exe"
+SHA1 = "cab343aabc006a7ac8aef60901becb8bfd70d875"
+
+
+def original(va, size):
+    pe = IMAGE.read_bytes()
+    if hashlib.sha1(pe).hexdigest() != SHA1:
+        raise ValueError(f"{IMAGE} is not the reference build")
+    header, = struct.unpack_from("<I", pe, 0x3C)
+    count, opt_size = struct.unpack_from("<H12xH", pe, header + 6)
+    base, = struct.unpack_from("<I", pe, header + 24 + 28)
+    for i in range(count):
+        pos = header + 24 + opt_size + 40 * i
+        length, rva, raw_size, ptr, flags = struct.unpack_from("<4I12xI", pe, pos + 8)
+        offset = va - base - rva
+        if flags & 0x20000000 and offset >= 0 and 0 < size <= min(length, raw_size) - offset:
+            return pe[ptr + offset:ptr + offset + size]
+    raise ValueError("range outside file-backed executable code")
+
+
+def winpath(path):
+    path = path.resolve()
+    return str(path) if os.name == "nt" else "Z:" + str(path).replace("/", "\\")
+
+
+def compile_unit(source):
+    # /Gy gives each function a section. /Z7 avoids shared PDB writes.
+    tools = MAIN_REPO_ROOT / "tools"
+    includes = [ROOT / "include", ROOT / "include/bulanci", tools / "msvc8/Include",
+                tools / "msvc8/PlatformSDK/Include", tools]
+    env = os.environ.copy()
+    env.setdefault("WINEDEBUG", "-all")
+    for key in ("CL", "_CL_", "INCLUDE"):
+        env.pop(key, None)
+    with tempfile.TemporaryDirectory() as work:
+        obj = Path(work) / "unit.obj"
+        cmd = [] if os.name == "nt" else ["wine"]
+        cmd += [str(tools / "msvc8/Bin/cl.exe"), "/nologo", "/c", "/O2",
+                "/GR", "/EHsc", "/Gy", "/Z7", "/Fo" + winpath(obj)]
+        cmd += ["/I" + winpath(directory) for directory in includes]
+        subprocess.run(cmd + [winpath(source)], cwd=work, env=env, check=True)
+        return obj.read_bytes()
+
+
+def relocate(code, va, site, kind, target):
+    addend, = struct.unpack_from("<I", code, site)
+    if kind == 0x14:  # IMAGE_REL_I386_REL32
+        target -= va + site + 4
+    elif kind != 0x06:  # IMAGE_REL_I386_DIR32
+        raise ValueError(f"unsupported i386 relocation {kind:#x}")
+    struct.pack_into("<I", code, site, (target + addend) & 0xFFFFFFFF)
+
+
+def function(obj, va, symbol, bindings):
+    machine, sections, table, count, optional = struct.unpack_from("<HH4xIIH", obj)
+    if machine != 0x14C or optional:
+        raise ValueError("expected an i386 COFF object")
+    strings = table + 18 * count
+    names = {}
+    candidates = []
+    i = 0
+    while i < count:
+        raw, value, section, typ, storage, aux = struct.unpack_from("<8sIhHBB", obj, table + 18*i)
+        if raw.startswith(b"\0" * 4):
+            start = strings + int.from_bytes(raw[4:], "little")
+            raw = obj[start:obj.index(b"\0", start)]
+        name = names[i] = raw.rstrip(b"\0").decode("latin1")
+        if 0 < section <= sections and typ == 0x20 and storage in (2, 3):
+            candidates.append((name, section, value))
+        i += 1 + aux
+    selected = [c for c in candidates if symbol is None or c[0] == symbol]
+    if len(selected) != 1:
+        raise ValueError("select one --symbol from " + ", ".join(c[0] for c in candidates))
+    name, section, value = selected[0]
+    pos = 20 + 40 * (section - 1)
+    size, ptr, rel, nrel, flags = struct.unpack_from("<III4xH2xI", obj, pos + 16)
+    if value or not size or flags & 0x1020 != 0x1020 or flags & 0x01000000:
+        raise ValueError("expected a complete /Gy code COMDAT without relocation overflow")
+    if sum(c[1] == section for c in candidates) != 1:
+        raise ValueError("multiple functions in one code section")
+    code = bytearray(obj[ptr:ptr + size])
+    for i in range(nrel):
+        site, index, kind = struct.unpack_from("<IIH", obj, rel + 10*i)
+        ref = names[index]
+        if ref != name and ref not in bindings:
+            raise ValueError(f"missing --bind {ref}=VA at +{site:#x}")
+        relocate(code, va, site, kind, va if ref == name else bindings[ref])
+    return name, bytes(code)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("va", type=lambda n: int(n, 0))
+    parser.add_argument("size", type=lambda n: int(n, 0))
+    parser.add_argument("source", type=Path)
+    parser.add_argument("--symbol")
+    parser.add_argument("--bind", action="append", default=[], metavar="SYMBOL=VA")
+    args = parser.parse_args()
+    try:
+        bindings = {}
+        for item in args.bind:
+            key, addr = item.rsplit("=", 1)
+            if key in bindings or not 0 <= int(addr, 0) <= 0xFFFFFFFF:
+                raise ValueError(f"duplicate or invalid binding {item}")
+            bindings[key] = int(addr, 0)
+        expected = original(args.va, args.size)
+        name, code = function(compile_unit(args.source), args.va, args.symbol, bindings)
+    except (ValueError, OSError, subprocess.CalledProcessError, struct.error) as error:
+        parser.error(str(error))
+    if code == expected:
+        print(f"MATCH {args.va:#010x} {name} ({len(code)} bytes)")
+        return 0
+    pos = next((i for i, (x, y) in enumerate(zip(expected, code)) if x != y),
+               min(len(expected), len(code)))
+    print(f"DIFF {args.va:#010x} {name} first difference +{pos:#x}")
+    print(f"original ({len(expected)} bytes) {expected[pos:pos+16].hex(' ')}")
+    print(f"compiled ({len(code)} bytes) {code[pos:pos+16].hex(' ')}")
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

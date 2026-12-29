@@ -3,6 +3,8 @@
 
 #include <globals.h>
 
+class CGame;
+
 class CMenu {
 public:
 	// !DECL 0x00401050 BEGIN

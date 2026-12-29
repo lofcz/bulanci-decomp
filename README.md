@@ -14,6 +14,10 @@ recreating the byte-identical executable from source.
 
 ## Quick start
 
+For the leaf-first matching pass, start with [the worker guide](docs/LEAVES.md).
+It uses the original PE and a read-only block export. The commands below
+regenerate the older project-wide scaffolding.
+
 ```shell
 :: One-time: extract the function table from a running Ghidra MCP session.
 python scripts\internal\export_mapping_via_mcp.py
