@@ -2,6 +2,13 @@
 
 // !PROLOGUE BEGIN
 #include "IDSStream.h"
+#include "ViewRect.h"
+
+static inline void PositionGlyph(ViewRect& area, int x, int y) {
+    area.bottomRight.Set(area.bottomRight.x + (x - area.topLeft.x),
+                         area.bottomRight.y + (y - area.topLeft.y));
+    area.topLeft.Set(x, y);
+}
 // !PROLOGUE END
 
 // !FUNC 0x00437510 BEGIN
@@ -50,7 +57,25 @@ uint CDSFont::GetCharWidth(uchar ch, uchar* style) {
 
 // !FUNC 0x00437370 BEGIN
 /* 437370-43743F 000CF */
-uchar CDSFont::DrawChar(uchar param_1, CPoemScroller* param_2, int* param_3, int param_4, uchar* param_5, uint* param_6) { STUB_BODY(); return 0; }
+void CDSFont::DrawChar(uchar ch, IDSImage* target, int* x, int y, uint* style, const uint* options) {
+    const Glyph& glyph = glyphs[ch];
+    if (glyph.width) {
+        ViewRect source;
+        source.topLeft.x = glyph.x;
+        source.topLeft.y = glyph.top;
+        source.bottomRight.x = source.topLeft.x + glyph.width;
+        source.bottomRight.y = glyph.bottom;
+
+        int left = *x;
+        if (*style & 0x20)
+            left += (glyphs['W'].width - glyph.width) / 2;
+        ViewRect destination(source);
+        PositionGlyph(destination, left, glyph.top + y);
+        target->BlitDispatch(reinterpret_cast<const RECT*>(&destination), this,
+                             reinterpret_cast<const RECT*>(&source), options);
+    }
+    *x += GetCharWidth(ch, reinterpret_cast<uchar*>(style)) + style[1];
+}
 // !FUNC 0x00437370 END
 
 // !FUNC 0x004375e0 BEGIN
