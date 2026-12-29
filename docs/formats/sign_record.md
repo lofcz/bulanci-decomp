@@ -1,13 +1,8 @@
 # `CDSResourceSign` (ClassID 94 = `Sign`) — Editor-level colophon record
 
-**TL;DR.** `CDSResourceSign` is **not a cryptographic signer**. It is the
-serialisable colophon record that Editor.exe writes as the *first*
-resource (`res_0000100000_94_Sign.bin`) at the head of every `.eap`
-level pack. It carries three fields — **publish date, content title,
-copyright string** — plus a one-byte trailing flag that is always
-`0x00` in shipping content. No keys, no hashing, no algorithm of any
-kind. The class earns its "Sign" name only in the colloquial "signing
-your work" sense.
+A `CDSResourceSign` records a publication date, content title, copyright
+and edition code. Bulánci 1.80 uses the date to decide whether to load an
+external pack. Earlier releases also checked the edition code.
 
 ## Engine class registration
 
@@ -20,74 +15,60 @@ already documented in `dsm_file_format.md`:
 | Class ID            | `0x5E` (94)              | passed as `push 0x5e` in the init stub |
 | Factory function    | `0x00434930`             | `malloc(0x28); InitializeMembers(p)` |
 | In-place ctor       | `0x00434540`             | sets the four vptrs, zeros the strings, calls `SetDate(0,1,1)` |
-| Most-derived dtor   | `0x00434670`             | frees the two `std::wstring` payloads |
+| Most-derived dtor   | `0x00434670`             | releases both `CDsString` fields |
 | Scalar-deleting dtor| `0x004349A0`             | dtor + `free(this)` thunk |
-| Init stub           | `0x0047D1D0` (3-arg)     | `push factory; push namePtr; push id=0x5e; mov ecx, slot; call register` |
+| Init stub           | `0x0047D1D0`             | registers ID 94, the `CDSObject` base and the factory |
 | Follow-up stubs     | `0x0047D200..0x0047D260` | 3 auxiliary registrations linking secondary interface tags into the same slot |
-| Registry slot       | `0x004B7F48` (BSS)       | per-class `{next, namePtr, id=0x5e, ctor=0x434930, 0}` node |
-| Per-class meta slot | `0x004B7BFC` (BSS)       | shared "default name" pointer reused across many classes |
+| Registry slot       | `0x004B7F48` (BSS)       | `CDSResourceSign::classInfo` |
+| Base class          | `0x004B7BFC` (BSS)       | `CDSObject::classInfo` |
 
-After all init stubs run, ID 94 ends up in the engine's flat
-`g_apClassByIdTable[0x1000]` (`DAT_004B3BE0`) so anything calling
-`InitializeByClassId(94, ...)` (`0x0042EF00`) reaches the factory. In
-the shipping codebase the only call site that does this is the
-`CDSStreamStorage` / `.eap` resource reader, which deserialises each
-record by `(id, stream) -> instance`.
+The resource reader resolves ID 94 through
+`ClassRegEntry::InitializeByClassId` (`0x0042EF00`). It checks the ID
+cache first, then walks the list of registered classes.
 
 ## Class shape (`sizeof = 0x28` = 40 bytes)
 
-Constructor (`0x00434540`) allocates 40 bytes and writes:
+The factory at `0x00434930` allocates the object. The constructor at
+`0x00434540` receives the complete object pointer.
 
 ```
-+0x00  void*           vtable1  (primary, offset 0)
-+0x04  void*           vtable2  (offset 4 sub-object)
-+0x08  void*           vtable3  (offset 8 sub-object)
-+0x0C  u32  = 0        (refcount / chain field — set to 0)
-+0x10  void*           vtable4  (offset 16 sub-object)
-+0x14  u32  = 1        CDate    (initial value, immediately rewritten by SetDate(0,1,1))
-+0x18  std::wstring    wszContent     (length-prefixed UTF-16, header at *(this+0x18) - 0xC)
-+0x1C  std::wstring    wszCopyright   (same MSVC std::wstring layout)
-+0x20  u8              flagByte = 0   (single trailing byte)
-+0x24  u8[3]           pad
++0x00  CDSObject vptr       0x00487510
++0x04  IDSStreamable vptr   0x004874F4
++0x08  IDSResource vptr     0x004874DC
++0x0C  CDSResInfo*          info = 0
++0x10  IDSReferenced vptr   0x004874C8
++0x14  int                  referenceCount = 1
++0x18  CDate                date, set to year 0, month 1, day 1
++0x1C  CDsString            content
++0x20  CDsString            copyright
++0x24  uchar                editionCode
++0x25  uchar[3]             padding
 ```
 
-The 4 vtables match the RTTI Class Hierarchy Descriptor at
-`0x004A4518`: 8 base classes, sub-object offsets `0 / 4 / 8 / 16`. The
-COLs are at `0x004A4504, 0x004A45A0, 0x004A45B4, 0x004A45C8`; the
-corresponding vtables live at `0x0048750C, 0x004874F0, 0x004874D8,
-0x004874C4`. RTTI type descriptor is at `0x004AFEF8` and decodes to
-the MSVC-mangled string `.?AVCDSResourceSign@@`.
+The stream methods receive an `IDSStreamable*` at offset `+0x04`.
+Their date, content, copyright and edition offsets are therefore
+`+0x14`, `+0x18`, `+0x1C` and `+0x20` relative to that pointer.
+The constructor and destructor use complete-object offsets.
 
-### Where the 14 functions go
-
-Counting the methods that actually live under
-`CDSResourceSign::` in the decompiler (`bulanci.exe.c`):
+### Stream helpers and methods
 
 | Address | Role |
 |---|---|
-| `0x0042E680` | virtual write helper for the date field (forwards to `IDSStream::WriteFixed(4)`) |
-| `0x0042E6A0` | virtual read  helper for the date field |
-| `0x00434310` | `WriteToStream` (date, wszContent, wszCopyright, flagByte) |
-| `0x004343A0` | `ReadFromStream` (date, wszContent, wszCopyright, conditional flagByte) |
+| `0x0042E680` | `CDate::Read` |
+| `0x0042E6A0` | `CDate::Write` |
+| `0x00434310` | `Serialize` writes the date, both strings and the edition code |
+| `0x004343A0` | `Deserialize` reads the date, both strings and optionally the edition code |
 | `0x00434540` | in-place ctor |
-| `0x004345C0` | `GetClassMeta` → returns `&DAT_004B7F48` (the class-registry node) |
+| `0x004345C0` | `GetObjectClassTable` returns `&CDSResourceSign::classInfo` |
 | `0x004345D0..0x004345F0` | three adjustor thunks for the scalar-deleting dtor on sub-objects at `+4 / +8 / +16` |
 | `0x00434610` | `Release()` (refcount-or-destroy on primary subobject) |
 | `0x00434640..0x00434660` | three adjustor thunks for `Release()` |
 | `0x00434670` | most-derived dtor body |
 | `0x004349A0` | scalar-deleting dtor |
 
-= 1 + 1 + 1 + 1 + 1 + 1 + 3 + 1 + 3 + 1 + 1 = **14** vtable-reachable
-methods, exactly as the STATUS.md tally claimed. None of them touches
-a buffer larger than the fields above, none of them references a
-key or constant, and none of them calls into `bcrypt`, `wincrypt`,
-`zlib::crc32`, `MD4`, `MD5`, `SHA1`, `XXTEA`, or any home-grown LFSR
-in the engine.
-
 ## On-disk format (61 bytes for the shipping tutorial)
 
-The single shipping instance is
-`unpacked/tutorial_eap/res_0000100000_94_Sign.bin`:
+The tutorial record is `unpacked/tutorial_eap/res_0000100000_94_Sign.bin`.
 
 ```
 offset  size  field                  example value
@@ -96,7 +77,7 @@ offset  size  field                  example value
 +0x08   u8[]  wszContent (UTF-16LE)  "Tutorial 1"           (20 bytes)
 +0x1C   u32   cchCopyright           14
 +0x20   u8[]  wszCopyright (UTF-16LE)"SleepTeam Labs"       (28 bytes)
-+0x3C   u8    flagByte               0x00
++0x3C   u8    editionCode            0x00
 ```
 
 **Date packing.** Engine helper at `0x0042E7B0` (`CDate::SetDate(year,
@@ -109,24 +90,23 @@ Decoding `0x003EB21A`:
 | month  | `[10:6]`      | `0x08`  = August |
 | day    | `[5:0]`       | `0x1A`  = 26 |
 
-The result matches `"date": "2006-08-26"` from the unpacker's
-`res_0000100000_94_Sign.sign.json` exactly. The `cchContent` and
-`cchCopyright` length fields are character counts; each character is
-two bytes. The trailing `flagByte` is read by `ReadFromStream` only
-when the stream's recorded version is `>=` the engine's stored
-version threshold; in v1 streams the byte is always present and
-always `0x00`.
+The editor counts UTF-16 code units in both strings and writes a zero
+edition code (`editor_il_spy/Editor.ResourceItems/ResourceSign.cs`,
+`Write` and `WriteString`). The eight Sign records in the 1.00 and
+Combat Pillows 1.4 archives store one byte per character.
 
-### Constructor's hard-coded "2002-03-13"
+### Edition code and publication date
 
-`ReadFromStream` calls `CDate::SetDate(2002, 3, 13)` on a local CDate
-before reading the optional flag byte. This date almost certainly
-matches the engine's own build / format-locked date (the engine was
-in development at SleepTeam Labs from 2002 onwards). It does NOT
-appear in the file format and is not compared against anything in
-the shipping binary — it's just a default the engine writes onto a
-temporary `CDate` so a later "version-gating" branch has a defined
-non-zero value to work with.
+`CDSResourceSign::Deserialize` compares the record date with 2002-03-13
+at `0x004343DA`. It reads the edition byte on or after that date.
+`Serialize` always writes the byte. Older records can contain the byte
+even when the reader skips it. The 1.00 copy of `weapons.eap` is dated
+2002-03-08 and ends its record with `0x01`.
+
+For external packs dated on or after 2002-03-13, Bulánci 1.20 checks
+for edition 1 at `0x00402082` and Combat Pillows 1.4 checks for edition 2
+at `0x004020D2`. Both compare the byte at complete-object offset `+0x24`.
+Bulánci 1.80 still reads this field but checks only the date for admission.
 
 ## Why the shipping master pack has no `Sign` record
 
@@ -146,12 +126,8 @@ $ grep '"className":' unpacked/overlay/_manifest.json | sort -u
   "className": "HistoryScript"
 ```
 
-No `Sign`. The master pack (`bulanci.exe` overlay, 21.7 MB) ships
-with the classes the *runtime* renderer needs and nothing else. The
-Editor-time path is different: when **Editor.exe** packs a level into
-a `.eap`, it always writes one `CDSResourceSign` at resource ID
-`100000` to act as the level's colophon. This is visible in the only
-shipped editor pack we have, `tutorial.eap`:
+The embedded pack has no `Sign` record. The editor places one at
+resource ID `100000` in `tutorial.eap`.
 
 ```
 res_0000100000_94_Sign.bin       <-- this class, this format
@@ -166,29 +142,13 @@ res_0000100008_28_BitmapSpecial.bin
 res_0000100009_2026_Script.bin
 ```
 
-The runtime is happy to *read* a `Sign` record because the class
-factory is registered, but no code path in `bulanci.exe` reads back
-the fields (the strings just end up in a freshly-constructed object
-that is dropped on the next iteration of the loader loop). The
-Editor-side counterpart (`Editor.exe`) is the only consumer that
-populates the wstring fields.
+### External pack admission in 1.80
 
-## Answers to the STATUS.md open questions
-
-* **Algorithm?** None. There is no hash, MAC, signature, or cipher
-  anywhere in the 14 methods. The whole class is `(CDate, wstring,
-  wstring, u8) <-> IDSStream`.
-* **Key handling?** None. Nothing in the binary is keyed by anything
-  related to this class. The `.data` neighbours `DAT_004B7F14` and
-  `DAT_004B7F48` are **BSS slots** (load-time zero, not baked
-  ciphertext); the random-looking bytes we read straight from the
-  PE file were just past-end alignment padding outside any real
-  section.
-* **DRM / mod-detection / cache validation?** None of the three. It's
-  the editor's **colophon / about-this-level metadata**: who made it,
-  when, and what's the level called. Removing or modifying the
-  record produces no engine-side warning, refusal-to-load, or
-  hash-mismatch error.
+`CBulanci::OpenPackStream` (`0x00401D80`) scans the external pack's
+directory backwards until it finds a class 94 entry. It accepts the pack
+if the record's publication date is at least 2006-01-16. A missing record
+or an earlier date causes rejection, with no search for another record.
+The embedded pack skips this check.
 
 ## Renames / labels / comments applied via Ghidra MCP
 
@@ -252,9 +212,5 @@ have to chase the chain again.
 
 `Resource signing` was filed under "Confidence: Empty" with `Algorithm,
 key handling, what it's used for` as the open questions. All three are
-now closed, and the only artefact for the entry is this document plus
-the lone shipping instance at
-`unpacked/tutorial_eap/res_0000100000_94_Sign.bin`. The entry should
-move to **Confidence: Decoded** with the new tag `Editor colophon
-record` (not `Resource signing`) so future maintainers don't go
-looking for crypto that isn't there.
+now closed. The tutorial example is
+`unpacked/tutorial_eap/res_0000100000_94_Sign.bin`.

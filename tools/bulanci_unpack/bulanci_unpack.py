@@ -659,32 +659,40 @@ def _save_mp3(raw: bytes, base: Path) -> dict:
     return meta
 
 
+def parse_sign(raw: bytes) -> dict:
+    if len(raw) < 12:
+        raise ValueError("truncated resource sign")
+    packed, count = struct.unpack_from("<Ii", raw)
+    year, month, day = packed >> 11, (packed >> 6) & 31, packed & 63
+    has_edition = packed >= (2002 << 11 | 3 << 6 | 13)
+    for width, encoding in ((2, "utf-16-le"), (1, "cp1250")):
+        end = 8 + count * width
+        if count < 0 or end + 4 > len(raw):
+            continue
+        owner_count, = struct.unpack_from("<i", raw, end)
+        tail = end + 4 + owner_count * width
+        remaining = len(raw) - tail
+        if owner_count < 0 or remaining not in (0, 1) or (has_edition and not remaining):
+            continue
+        return {
+            "date": f"{year:04d}-{month:02d}-{day:02d}",
+            "content": raw[8:end].decode(encoding),
+            "copyright": raw[end + 4:tail].decode(encoding),
+            "encoding": encoding,
+            "editionCode": raw[tail] if remaining else None,
+        }
+    raise ValueError("invalid sign string lengths or edition byte")
+
+
 def _save_sign(raw: bytes, base: Path) -> dict:
-    # Editor.ResourceItems.ResourceSign.Write:
-    #   uint32 packed_date ((year<<11)|(month<<6)|day),
-    #   int32 len + UTF-16LE chars (content),
-    #   int32 len + UTF-16LE chars (copyright),
-    #   byte 0
     meta: dict = {"friendlyFile": None}
     try:
-        packed = struct.unpack_from("<I", raw, 0)[0]
-        year = packed >> 11
-        month = (packed >> 6) & 0x1F
-        day = packed & 0x3F
-        off = 4
-        clen = struct.unpack_from("<i", raw, off)[0]
-        off += 4
-        content = raw[off : off + clen * 2].decode("utf-16-le")
-        off += clen * 2
-        kclen = struct.unpack_from("<i", raw, off)[0]
-        off += 4
-        cright = raw[off : off + kclen * 2].decode("utf-16-le")
-        sign = {"date": f"{year:04d}-{month:02d}-{day:02d}", "content": content, "copyright": cright}
+        sign = parse_sign(raw)
         out = base.with_suffix(".sign.json")
         out.write_text(json.dumps(sign, ensure_ascii=False, indent=2), encoding="utf-8")
         meta["sign"] = sign
         meta["friendlyFile"] = out.name
-    except Exception as exc:  # noqa: BLE001
+    except ValueError as exc:
         meta["warning"] = f"Sign decode failed: {exc}"
     return meta
 
