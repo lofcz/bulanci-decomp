@@ -1,5 +1,8 @@
 #include "CPauseDlg.h"
 #include "_Globals.h"
+#include "CGame.h"
+#include "CButton.h"
+#include "CStaticText.h"
 
 // !FUNC 0x0040ac20 BEGIN
 /* 40AC20-40AC4D 0002D */
@@ -12,10 +15,59 @@ bool CPauseDlg::CDSView_OnKeyDown(uchar key, bool repeat) {
 }
 // !FUNC 0x0040ac20 END
 
+// !FUNC 0x0040ac50 BEGIN
+/* 40AC50-40AC9A 0004A */
+void CPauseDlg::ShowSetup() {
+    uchar slot = game->localSlot;
+    uchar paused = game->GetPlayerMidGameStatus(slot);
+    if (!paused)
+        reinterpret_cast<_Globals*>(game)->CGame_NetSendKick_t0a(1);
+    reinterpret_cast<_Globals*>(DAT_004b3b88)->CDSApp_ShowSetupDialog(reinterpret_cast<int>(this));
+    if (!paused)
+        reinterpret_cast<_Globals*>(game)->CGame_NetSendKick_t0a(0);
+}
+// !FUNC 0x0040ac50 END
 
 // !FUNC 0x0040b2f0 BEGIN
 /* 40B2F0-40B401 00111 */
-uchar CPauseDlg::CPauseDlg_OnNotify(short param_1, uchar param_2, int param_3) { STUB_BODY(); return 0; }
+void CPauseDlg::OnEvent(ushort message, uint slot, uint paused) {
+    if (message == 0xe9) {
+        if (static_cast<uchar>(slot) == game->localSlot) {
+            bool wasVisible = false;
+            if (viewFlags & Visible)
+                wasVisible = true;
+            else
+                Show();
+            if (paused) {
+                pauseButton->Hide();
+                resumeButton->Show();
+                if (pauseButton->GetFlags() & Focused)
+                    resumeButton->AcquireKeyboardFocus();
+            } else {
+                pauseButton->Show();
+                resumeButton->Hide();
+                if (resumeButton->GetFlags() & Focused)
+                    pauseButton->AcquireKeyboardFocus();
+            }
+            if (!wasVisible)
+                Hide();
+        }
+        int count = 0;
+        uchar i = game->slotCount;
+        while (i) {
+            if (game->GetPlayerMidGameStatus(--i))
+                ++count;
+        }
+        if (paused) {
+            if (count == 1)
+                parent->PostEvent(0x100, 0xed, 0, 0);
+        } else if (count == 0) {
+            PostEvent(0x100, 0x80ca, 0, 0);
+        }
+    } else {
+        CDSView::OnEvent(message, slot, paused);
+    }
+}
 // !FUNC 0x0040b2f0 END
 
 // !FUNC 0x0040b410 BEGIN

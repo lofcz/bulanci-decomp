@@ -8,14 +8,16 @@ class CPauseDlg : public CWindow {
     CButton* pauseButton;
     CButton* resumeButton;
 
+    // !DECL 0x0040ac50 BEGIN
     void ShowSetup();
+    // !DECL 0x0040ac50 END
 
 public:
 	// !DECL 0x0040ac20 BEGIN
 	/* 40AC20 */ virtual bool CDSView_OnKeyDown(uchar key, bool repeat);
 	// !DECL 0x0040ac20 END
 	// !DECL 0x0040b2f0 BEGIN
-	/* 40B2F0 */ uchar CPauseDlg_OnNotify(short param_1, uchar param_2, int param_3);
+	/* 40B2F0 */ virtual void OnEvent(ushort message, uint slot, uint paused);
 	// !DECL 0x0040b2f0 END
 	// !DECL 0x0040b410 BEGIN
 	/* 40B410 */ virtual void CDSApp_RouteSyntheticCloseEvent(ushort command, uint first, uint second);
