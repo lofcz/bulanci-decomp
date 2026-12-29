@@ -73,7 +73,7 @@ void CVolume::OnMouseDown(const int* point, ushort buttons) {
     CScrollBar::OnMouseDown(point, buttons);
     preview = CDSAudioBank::TriggerBankSample(1, 0, 30, 0, 0, true);
     preview.player->AddRef();
-    CDSAudioPlayer::PlayAndRelease(preview.player, DAT_004b3b94 == this);
+    CDSAudioPlayer::PlayAndRelease(preview.player, mouseCapture == this);
 }
 // !FUNC 0x0040fb00 END
 
