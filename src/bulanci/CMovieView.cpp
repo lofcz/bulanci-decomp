@@ -4,17 +4,41 @@
 
 // !FUNC 0x00422630 BEGIN
 /* 422630-422666 00036 */
-void CMovieView::StopPlayback(uchar param_1) { STUB_BODY(); }
+void CMovieView::StopPlayback() {
+    if (player) {
+        player->CDSAudioVideoPlayer_Stop();
+        while (player)
+            static_cast<CDSApp*>(DAT_004b3b88)->PumpTick();
+    }
+}
 // !FUNC 0x00422630 END
 
 // !FUNC 0x00422840 BEGIN
 /* 422840-42285E 0001E */
-uchar CMovieView::OnMovieStop(char param_1) { STUB_BODY(); return 0; }
+void CMovieView::OnShow(uchar shown) {
+    if (!shown)
+        StopPlayback();
+    CDSView::OnShow(shown);
+}
 // !FUNC 0x00422840 END
 
 // !FUNC 0x00422860 BEGIN
 /* 422860-4228E2 00082 */
-void CMovieView::OnEvent(short param_1, void* param_2) { STUB_BODY(); }
+void CMovieView::OnEvent(ushort message, uint first, uint second) {
+    if (message == 1) {
+        SetImage(poster.image);
+        player->CDSAudioVideoPlayer_Stop();
+        player->ReleaseObject();
+        player = 0;
+        CDSView& owner = *parent;
+        owner.SendEvent(0x400, 0xf1, reinterpret_cast<uint>(this), 0);
+    } else if (message == 0xf0) {
+        if (first != reinterpret_cast<uint>(this))
+            StopPlayback();
+    } else {
+        CDSView::OnEvent(message, first, second);
+    }
+}
 // !FUNC 0x00422860 END
 
 // !FUNC 0x00422a20 BEGIN
@@ -50,7 +74,15 @@ CMovieView::~CMovieView() {}
 
 // !FUNC 0x00422d50 BEGIN
 /* 422D50-422E23 000D3 */
-uchar CMovieView::StartPlayback(uchar param_1) { STUB_BODY(); return 0; }
+void CMovieView::StartPlayback(uchar loop) {
+    StopPlayback();
+    CDSView& owner = *parent;
+    owner.SendEvent(0x400, 0xf0, reinterpret_cast<uint>(this), 0);
+    player = new CDSAudioVideoPlayer;
+    player->CDSAudioVideoPlayer_SetupTrack(movie.resource, movie.resource, this, 2);
+    SetImage(player->GetFrame());
+    player->CDSAudioVideoPlayer_Play(loop);
+}
 // !FUNC 0x00422d50 END
 
 // !FUNC 0x00422e30 BEGIN
@@ -67,7 +99,14 @@ CMovieView* CMovieView::CreateObject() {
 
 // !FUNC 0x004231a0 BEGIN
 /* 4231A0-4231C1 00021 */
-uchar CMovieView::TogglePlayback(void* param_1) { STUB_BODY(); return 0; }
+void CMovieView::OnMouseDown(const int*, ushort) {
+    if (movie.resource) {
+        if (player)
+            StopPlayback();
+        else
+            StartPlayback(0);
+    }
+}
 // !FUNC 0x004231a0 END
 
 // !FUNC 0x004236a0 BEGIN
