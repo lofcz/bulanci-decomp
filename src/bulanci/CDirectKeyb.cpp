@@ -27,7 +27,7 @@ CDirectKeyb::CDirectKeyb() {
         if (device->methods->Acquire(device) < 0)
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
         memset(current, 0, sizeof(current));
-    } catch (...) {
+    } catch (CDSException*) {
         if (created & DeviceCreated)
             device->methods->Release(device);
         if (created & InputCreated)
