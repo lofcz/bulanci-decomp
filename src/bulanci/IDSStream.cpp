@@ -8,14 +8,6 @@
 #include "CDSSimpleException.h"
 #include "CDSStreamException.h"
 #include <string.h>
-
-enum {
-    ERROR_HANDLE_EOF = 38,
-    ERROR_CALL_NOT_IMPLEMENTED = 120,
-    ERROR_NEGATIVE_SEEK = 131,
-    ERROR_NOT_LOCKED = 158,
-    ERROR_LOCK_FAILED = 167
-};
 // !PROLOGUE END
 
 // !FUNC 0x0047c9d0 BEGIN
