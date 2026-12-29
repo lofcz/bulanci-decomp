@@ -1,6 +1,8 @@
 """Check Ctrl+Enter leaves the preview open, Escape cancels, and OK persists.
 
 Run python scripts/frida/menu_startup.py [--build-dir DIR] after build_game.py.
+Add --multiplayer to check player limits and join mode before opening a
+three-player local lobby.
 Requires the trace_leaf.sh runtime, Xvfb, xdotool and ImageMagick. No external
 level packs are loaded. The game runs unmodified with default settings.
 """
@@ -67,8 +69,9 @@ Interceptor.flush();
 # Compare the whole splash. Later screens have a moving crosshair, portrait
 # and scrolling poem. Check the static controls, including the dimmed tabs.
 TABS = (25, 27, 205, 255)
-OPTIONS = (245, 186, 270, 350)
-LOBBY = [TABS, OPTIONS, (253, 53, 98, 40), (629, 259, 84, 28)]
+# The setup button keeps focus after the dialog closes. Compare it separately.
+OPTIONS = (245, 186, 370, 350)
+LOBBY = [TABS, OPTIONS, (253, 53, 360, 60), (629, 259, 84, 28)]
 DIALOG = [(350, 235, 290, 140)]
 REGIONS = {
     "splash": [(0, 0, 800, 600)],
@@ -84,6 +87,23 @@ REGIONS = {
     "saved": DIALOG,
     "closed": LOBBY,
 }
+# Each selection must also change the indicated part of the previous screen.
+# Check the local player limit, network choices and host-only count controls.
+PLAYER_STEPS = [
+    ("two", [(288, 214)], (280, 330, 16, 30)),
+    # Re-enable the third row before moving focus to the local player count.
+    # A disabled row can leave the shared radio icon dim in the original game.
+    ("four", [(288, 247)], (258, 380, 155, 100)),
+    ("one_local", [(288, 316)], (280, 308, 16, 32)),
+    ("join", [(288, 130)], (258, 160, 185, 101)),
+    ("three", [(288, 112), (288, 231), (288, 349)], (258, 160, 185, 101)),
+]
+
+
+def regions(multiplayer):
+    if not multiplayer:
+        return REGIONS
+    return REGIONS | {stage: [(246, 78, 290, 463)] for stage, _, _ in PLAYER_STEPS}
 
 
 def observe():
@@ -140,7 +160,9 @@ def crop(frame, box):
                     range(3 * (800 * y + x), 3 * (800 * (y + height) + x), 2400))
 
 
-def drive(work, runtime):
+def drive(work, runtime, multiplayer):
+    boxes = regions(multiplayer)
+
     def wait(stage, timeout=20):
         deadline = time.monotonic() + timeout
         while not (work / stage).exists():
@@ -188,7 +210,7 @@ def drive(work, runtime):
             frame = frame_rgb()
             if name == "splash" and (work / "menu").exists():
                 raise AssertionError(f"{work.name} missed splash before menu")
-            current = [crop(frame, box) for box in REGIONS[name]]
+            current = [crop(frame, box) for box in boxes[name]]
             if current == previous and all(max(region) > 50 for region in current):
                 print(f"{work.name} captured {name}", flush=True)
                 (work / (name + ".rgb")).write_bytes(frame)
@@ -210,8 +232,16 @@ def drive(work, runtime):
             capture("splash")
             wait("start")
             capture("menu")
-            for point in [(286, 112), (288, 196), (288, 316), (308, 528)]:
-                click(*point)
+            click(286, 112)
+            if multiplayer:
+                for stage, points, _ in PLAYER_STEPS:
+                    for point in points:
+                        click(*point)
+                    capture(stage)
+            else:
+                click(288, 196)
+                click(288, 316)
+            click(308, 528)
             wait("lobby")
             capture("lobby")
             click(674, 272)
@@ -251,7 +281,7 @@ def linked_offsets(path):
     return {key: symbols[symbol] for key, (_, symbol) in STAGES.items()}
 
 
-def run(name, exe, offsets, runtime):
+def run(name, exe, offsets, runtime, multiplayer=False):
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         work = root / name
@@ -264,7 +294,8 @@ def run(name, exe, offsets, runtime):
                    LIBGL_ALWAYS_SOFTWARE="1")
         try:
             subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1280x1024x16 -nocursor",
-                            sys.executable, __file__, str(work), str(runtime)], check=True, env=env)
+                            sys.executable, __file__, str(work), str(runtime),
+                            "multiplayer" if multiplayer else "training"], check=True, env=env)
         finally:
             subprocess.run(["wineserver", "-k"], env=env, timeout=10)
             subprocess.run(["wineserver", "-w"], env=env, timeout=15)
@@ -277,22 +308,30 @@ def run(name, exe, offsets, runtime):
         expected[list(STAGES).index("splash")].update(image=0x1013A, duration=4000)
         if events != expected:
             raise AssertionError(f"{name} unexpected startup trace {events}")
-        return {key: (work / (key + ".rgb")).read_bytes() for key in REGIONS}
+        return {key: (work / (key + ".rgb")).read_bytes() for key in regions(multiplayer)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", type=Path, default=ROOT / "build/native")
-    build = parser.parse_args().build_dir
+    parser.add_argument("--multiplayer", action="store_true")
+    args = parser.parse_args()
+    build = args.build_dir
     runtime = Path(os.getenv("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida")).resolve()
     linked = linked_offsets(build / "bulanci.map")
     original = {key: va - 0x400000 for key, (va, _) in STAGES.items()}
-    reference = run("reference", ROOT / "orig/bulanci.exe", original, runtime)
-    actual = run("native", build / "bulanci.exe", linked, runtime)
-    for before, after, box in [
+    reference = run("reference", ROOT / "orig/bulanci.exe", original, runtime, args.multiplayer)
+    actual = run("native", build / "bulanci.exe", linked, runtime, args.multiplayer)
+    changes = [
         ("reopened", "opposite", (370, 248, 255, 28)),
         ("reopened", "opposite", (375, 276, 245, 18)),
-    ]:
+    ]
+    if args.multiplayer:
+        before = "menu"
+        for after, _, box in PLAYER_STEPS:
+            changes.append((before, after, box))
+            before = after
+    for before, after, box in changes:
         if crop(reference[before], box) == crop(reference[after], box):
             raise AssertionError(f"{before} to {after} did not change {box}")
     for before, after, box in [
@@ -311,7 +350,7 @@ def main():
         raise AssertionError("Cancel did not restore the lobby")
     if sum(crop(reference["menu"], TABS)) <= sum(crop(reference["lobby"], TABS)):
         raise AssertionError("Menu tabs did not dim")
-    for name, boxes in REGIONS.items():
+    for name, boxes in regions(args.multiplayer).items():
         a, b = reference[name], actual[name]
         for box in boxes:
             ref, got = crop(a, box), crop(b, box)
@@ -326,7 +365,7 @@ def main():
 if __name__ == "__main__":
     if os.name == "nt":
         observe()
-    elif len(sys.argv) == 3 and not sys.argv[1].startswith("-"):
-        drive(*map(Path, sys.argv[1:]))
+    elif len(sys.argv) == 4 and not sys.argv[1].startswith("-"):
+        drive(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3] == "multiplayer")
     else:
         main()
