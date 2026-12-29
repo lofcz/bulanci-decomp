@@ -515,14 +515,14 @@ void* __cdecl CBulanek::CreateObject() {
 
 void CBulanek::QueuePlayback(CDynPtrArray* entries) {
     if (!player.IsSuspended())
-        PauseEntry::Append(entries, PauseEntry::Video, &player);
+        PauseEntry::Append(entries, &player);
     for (int i = 0; i < TimerCount; ++i) {
         if (GetEventSlot(i) && !(GetEventSlot(i)->flags & EventSlot::Suspended))
-            PauseEntry::Append(entries, PauseEntry::Timer, GetEventSlot(i));
+            PauseEntry::Append(entries, GetEventSlot(i));
     }
     CWeapon* current = weapon;
     if (!current->IsIdle())
-        PauseEntry::Append(entries, PauseEntry::Video, &weapon->player);
+        PauseEntry::Append(entries, &weapon->player);
 }
 
 bool CBulanek::StepMovementAndCollision() {

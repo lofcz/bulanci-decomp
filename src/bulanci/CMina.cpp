@@ -35,7 +35,7 @@ ClassRegEntry* CMina::GetObjectClassTable() {
 void CMina::QueuePlayback(CDynPtrArray* entries) {
     CAnim::QueuePlayback(entries);
     if (!GetEventSlot(ArmTimer)->IsSuspended())
-        PauseEntry::Append(entries, PauseEntry::Timer, GetEventSlot(ArmTimer));
+        PauseEntry::Append(entries, GetEventSlot(ArmTimer));
 }
 
 void* CMina::CreateObject() {

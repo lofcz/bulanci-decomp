@@ -17,6 +17,11 @@ struct PauseEntry {
     CDSVideoPlayer* VideoPlayer() const { return static_cast<CDSVideoPlayer*>(target); }
     CDSAudioPlayer* AudioPlayer() const { return static_cast<CDSAudioPlayer*>(target); }
     IDSUpdated::EventSlot* TimerSlot() const { return static_cast<IDSUpdated::EventSlot*>(target); }
+    static void Append(CDynPtrArray* entries, CDSVideoPlayer* player) { Append(entries, Video, player); }
+    static void Append(CDynPtrArray* entries, CDSAudioPlayer* player) { Append(entries, Audio, player); }
+    static void Append(CDynPtrArray* entries, IDSUpdated::EventSlot* slot) { Append(entries, Timer, slot); }
+
+private:
     static void Append(CDynPtrArray* entries, Kind kind, void* target);
 };
 STATIC_ASSERT(sizeof(PauseEntry) == 8);

@@ -27,7 +27,7 @@ CAnim::CAnim(int x, int y, IDSVideoSource* source, int flags) : IDSAnim(source, 
 
 void CAnim::QueuePlayback(CDynPtrArray* entries) {
     if (!player.IsSuspended())
-        PauseEntry::Append(entries, PauseEntry::Video, &player);
+        PauseEntry::Append(entries, &player);
 }
 
 void* CAnim::CreateObject() {

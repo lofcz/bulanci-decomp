@@ -106,7 +106,7 @@ void CShot::OnTimer(uint) {
 
 void CShot::QueuePlayback(CDynPtrArray* entries) {
     if (!GetEventSlot(FlightTimer)->IsSuspended())
-        PauseEntry::Append(entries, PauseEntry::Timer, GetEventSlot(FlightTimer));
+        PauseEntry::Append(entries, GetEventSlot(FlightTimer));
 }
 
 uchar CShot::TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot) {

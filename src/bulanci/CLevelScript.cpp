@@ -689,6 +689,6 @@ void CLevelScript::QueueActiveTimers(CDynPtrArray* queue) {
     while (count) {
         EventSlot* slot = GetEventSlot(--count);
         if (slot && !slot->IsSuspended())
-            PauseEntry::Append(queue, PauseEntry::Timer, slot);
+            PauseEntry::Append(queue, slot);
     }
 }

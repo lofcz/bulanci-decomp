@@ -594,12 +594,12 @@ void CGaming::RetestTraceAreasForEntity(CBulanek* actor) {
 
 void CGaming::CollectPauseTimers(CDynPtrArray* entries) {
     if (game->PlayerCount() == 1 && !GetEventSlot(BonusTimer)->IsSuspended())
-        PauseEntry::Append(entries, PauseEntry::Timer, GetEventSlot(BonusTimer));
+        PauseEntry::Append(entries, GetEventSlot(BonusTimer));
     if (game->IsHost() && weaponCount > BasicWeaponCount)
-        PauseEntry::Append(entries, PauseEntry::Timer, GetEventSlot(WeaponTimer));
+        PauseEntry::Append(entries, GetEventSlot(WeaponTimer));
     if (game->IsHost() && GetEventSlot(VampireTimer) &&
         !GetEventSlot(VampireTimer)->IsSuspended())
-        PauseEntry::Append(entries, PauseEntry::Timer, GetEventSlot(VampireTimer));
+        PauseEntry::Append(entries, GetEventSlot(VampireTimer));
 }
 
 CGaming::~CGaming() {
@@ -664,7 +664,7 @@ void CGaming::RunPauseDialog() {
     for (int i = CDSAudioPlayer::ActiveCount(); i; ) {
         CDSAudioPlayer* player = CDSAudioPlayer::ActivePlayer(--i);
         if (player->IsActive())
-            PauseEntry::Append(&entries, PauseEntry::Audio, player);
+            PauseEntry::Append(&entries, player);
     }
 
     for (int i = entries.size; i; ) {

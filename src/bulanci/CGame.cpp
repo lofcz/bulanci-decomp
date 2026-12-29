@@ -1015,11 +1015,11 @@ void CGame::StartCountdown() {
 
 void CGame::CollectPauseTimers(CDynPtrArray* entries) {
     if (!GetEventSlot(RoundTimer)->IsSuspended())
-        PauseEntry::Append(entries, PauseEntry::Timer, GetEventSlot(RoundTimer));
+        PauseEntry::Append(entries, GetEventSlot(RoundTimer));
     if (!GetEventSlot(KeyboardTimer)->IsSuspended())
-        PauseEntry::Append(entries, PauseEntry::Timer, GetEventSlot(KeyboardTimer));
+        PauseEntry::Append(entries, GetEventSlot(KeyboardTimer));
     for (int i = bonusTimers.size; i; )
-        PauseEntry::Append(entries, PauseEntry::Timer, BonusTimerAt(--i));
+        PauseEntry::Append(entries, BonusTimerAt(--i));
 }
 
 void CGame::DrainRecordedNetMessages() {

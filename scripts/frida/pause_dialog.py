@@ -36,7 +36,7 @@ TARGETS = {
     "?CollectPauseTimers@CGame@@QAEXPAVCDynPtrArray@@@Z": 0x412FA0,
     "?QueueActiveTimers@CLevelScript@@QAEXPAVCDynPtrArray@@@Z": 0x41BAB0,
     "?activePlayers@CDSAudioPlayer@@0VCDynPtrArray@@A": 0x4B020C,
-    "?Append@PauseEntry@@SAXPAVCDynPtrArray@@W4Kind@1@PAX@Z": 0x41AD80,
+    "?Append@PauseEntry@@CAXPAVCDynPtrArray@@W4Kind@1@PAX@Z": 0x41AD80,
     "?Stop@CDSAudioPlayer@@QAEX_N@Z": 0x43A4A0,
     "?SuspendSlot@IDSUpdated@@QAEXI@Z": 0x42F300,
     "?SuspendClock@CDSVideoPlayer@@QAEXXZ": 0x439880,
