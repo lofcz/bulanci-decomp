@@ -6,7 +6,7 @@
 #include "CPoem.h"
 #include "ViewRect.h"
 #include "GameResource.h"
-#include <stdlib.h>
+#include "DSRandom.h"
 #include <string.h>
 
 ClassRegEntry CPoemScroller::classInfo(ClassId, &CDSView::classInfo, CreateObject);
@@ -83,7 +83,7 @@ static inline CDSRasterBlit::Format ScreenFormat() {
 
 void CPoemScroller::PickNextPoem() {
     const int count = poems.size;
-    poemIndex = count * rand() / (RAND_MAX + 1);
+    poemIndex = DSRandom::Below(count);
     scrollY = GetBounds().Height();
     CPoem* poem = PoemAt(poemIndex);
     ViewRect area(0, 0, 0, 0);

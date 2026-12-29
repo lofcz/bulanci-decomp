@@ -4,7 +4,7 @@
 #include "IDSStream.h"
 #include "CDSEasyMemStream.h"
 #include "CDSException.h"
-#include <stdlib.h>
+#include "DSRandom.h"
 #include <malloc.h>
 #include <string.h>
 
@@ -379,7 +379,7 @@ void* CDSScript::CreateObject() {
 int CDSScript::OpRand(CDSScript* script) {
     int lower = script->ReadSubExpr();
     int upper = script->ReadSubExpr();
-    return lower + rand() * (upper - lower + 1) / (RAND_MAX + 1);
+    return DSRandom::Between(lower, upper);
 }
 
 int CDSScript::OpAdd(CDSScript* script) {

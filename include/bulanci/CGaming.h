@@ -6,7 +6,6 @@
 #include "CDSImage.h"
 #include "IDSUpdated.h"
 #include "IDSStream.h"
-#include <stdlib.h>
 class CDSAudioBank;
 class CDSCollection;
 class IDSAudioSource;
@@ -128,7 +127,6 @@ public:
     void OnRemoteSpecialPickup(uchar slot);
     void OnRemoteRespawn(uchar slot, uchar direction, const CDSImage::Point* position);
     void OnRemotePrimaryAction(uchar slot);
-    static int RandomBelow(int count) { return rand() * count / (RAND_MAX + 1); }
     static int RandomRange(int lower, int upper);
     void TriggerLevelScriptSound(uchar slot, int sound);
     void SpawnBulletAndPlaySound(const POINT& origin, uchar direction, uchar slot, uchar flags,

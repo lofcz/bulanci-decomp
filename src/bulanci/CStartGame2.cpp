@@ -19,7 +19,7 @@
 #include "CBulAnim.h"
 #include "IDSVideoSource.h"
 #include "CBitmap.h"
-#include <stdlib.h>
+#include "DSRandom.h"
 
 static uint gameModeMessages[CBulanciConfigStore::GameTypeCount] = {
     GameText::HitLimitRule, GameText::TimeLimitRule, GameText::LifeLimitRule
@@ -218,7 +218,7 @@ CStartGame2::CStartGame2(CGame* owner)
             anim->BindSequence(sequence);
         }
         CGame::BuildPlayerPalette(palette, owner->GetPlayerColor(slot));
-        anim->SetTrack(rand() * GameResource::TracksPerPlace / (RAND_MAX + 1), IDSAnim::PlayOnShow, palette);
+        anim->SetTrack(DSRandom::Below(GameResource::TracksPerPlace), IDSAnim::PlayOnShow, palette);
 
         playerNames[slot] = new CEdit(ViewRect(x - 12, 138, x + 88, 150), MaxNameLength, 1,
                                       CDSFont::TextStyle::Center, GameResource::DefaultFont);

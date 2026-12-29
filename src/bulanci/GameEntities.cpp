@@ -13,7 +13,7 @@
 #include "CDSFlxFile.h"
 #include "CLevelScript.h"
 #include "CBulanci.h"
-#include <stdlib.h>
+#include "DSRandom.h"
 #include <string.h>
 
 enum {
@@ -110,7 +110,7 @@ void CGaming::SpawnRandomPickup() {
     if (game->IsHost()) {
         enum { PickupWeight = 25 };
         int count = weaponCount;
-        uchar kind = static_cast<uchar>(RandomBelow(count * PickupWeight - PickupWeight)
+        uchar kind = static_cast<uchar>(DSRandom::Below(count * PickupWeight - PickupWeight)
             / PickupWeight + CWeapon::Shotgun);
         if (kind >= CWeapon::Detonator)
             ++kind;
@@ -185,7 +185,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     const bool opponent = playerSlot >= GameSlot::Opponent &&
         playerSlot < GameSlot::Opponent + GameSlot::PlayerCount;
     if (weaponKind < 0)
-        weaponKind = startingWeapons[CGaming::RandomBelow(StartingWeaponCount)];
+        weaponKind = startingWeapons[DSRandom::Below(StartingWeaponCount)];
     if (vampire) {
         speedPercent = MinSpeedPercent;
         hits = 1;
@@ -243,7 +243,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     score = 0;
     deathCount = 0;
     color = playerSlot > GameSlot::LastPlayer
-        ? static_cast<uchar>(CGaming::RandomBelow(CGame::PlayerColorCount))
+        ? static_cast<uchar>(DSRandom::Below(CGame::PlayerColorCount))
         : game->GetPlayerColor(playerSlot);
     if (vampire)
         color = CGame::VampireColor;
@@ -399,7 +399,7 @@ CShot::CShot(const POINT& origin, CGaming* world, uchar direction,
         SuspendSlot(FlightTimer);
     }
     if (shotType >= FirstBurstShot)
-        spread = CGaming::RandomBelow(2 * MaxSpread + 1) - MaxSpread;
+        spread = DSRandom::Below(2 * MaxSpread + 1) - MaxSpread;
 }
 
 void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {

@@ -1,13 +1,9 @@
 #include "CRuch.h"
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
-#include <stdlib.h>
+#include "DSRandom.h"
 
 enum { ScratchTimer = 0, MaxPauseMs = 4000, ShowTimeMs = 100, ScratchColor = 0x3f3f3f };
-
-static inline int RandomBelow(int limit) {
-    return rand() * limit / (RAND_MAX + 1);
-}
 
 ClassRegEntry CRuch::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
@@ -17,13 +13,13 @@ CDSInterfaceLink CRuch::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
 CRuch::CRuch() {
     int width = dsApp->Width();
     int height = dsApp->Height();
-    int x = RandomBelow(width);
+    int x = DSRandom::Below(width);
     bounds.left = x;
     bounds.top = 0;
     bounds.right = x + 1;
     bounds.bottom = height;
     Hide();
-    RegisterEventSlot(ScratchTimer, RandomBelow(MaxPauseMs + 1), EventSlot::Periodic);
+    RegisterEventSlot(ScratchTimer, DSRandom::Below(MaxPauseMs + 1), EventSlot::Periodic);
 }
 
 ClassRegEntry* CRuch::GetObjectClassTable() {
@@ -32,10 +28,10 @@ ClassRegEntry* CRuch::GetObjectClassTable() {
 
 void CRuch::OnTimer(uint) {
     if (viewFlags & Visible) {
-        SetEventDelayMs(ScratchTimer, RandomBelow(MaxPauseMs + 1));
+        SetEventDelayMs(ScratchTimer, DSRandom::Below(MaxPauseMs + 1));
         Hide();
         int lastColumn = dsApp->Width() - 1;
-        SetPosition(RandomBelow(lastColumn + 1), 0);
+        SetPosition(DSRandom::Below(lastColumn + 1), 0);
     } else {
         SetEventDelayMs(ScratchTimer, ShowTimeMs);
         Show();

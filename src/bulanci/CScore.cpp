@@ -14,6 +14,7 @@
 #include "CDSAudioBank.h"
 #include "CDSStaticTexts.h"
 #include <Win32.h>
+#include "DSRandom.h"
 #include <stdlib.h>
 
 enum {
@@ -116,7 +117,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         if (game->PlayerCount() == 1)
             place = 0;
         CGame::BuildPlayerPalette(palette, game->GetPlayerColor(slot));
-        animation->SetTrack(rand() * GameResource::TracksPerPlace / (RAND_MAX + 1), IDSAnim::PlayOnShow, palette);
+        animation->SetTrack(DSRandom::Below(GameResource::TracksPerPlace), IDSAnim::PlayOnShow, palette);
         int y = scoreTop[place] - NameOffset;
         if (i + 1 < count && order[i + 1].score < order[i].score)
             ++place;

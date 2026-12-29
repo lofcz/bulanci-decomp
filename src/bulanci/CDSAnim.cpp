@@ -1,6 +1,6 @@
 #include "CDSAnim.h"
 #include "CDSClassRegistry.h"
-#include <stdlib.h>
+#include "DSRandom.h"
 
 ClassRegEntry CDSAnim::classInfo(ClassId, &CDSBitmap::classInfo, CreateObject);
 
@@ -10,7 +10,7 @@ CDSInterfaceLink CDSAnim::animLink(&classInfo, &IDSAnim::interfaceInfo,
 void CDSAnim::OnFrameMarker(CDSImage::Raster*, ushort marker) {
     if (marker == ODSImage::EndOfTrack) {
         int count = player.TrackCount();
-        SetTrack(rand() * count / (RAND_MAX + 1), KeepFlags, NULL);
+        SetTrack(DSRandom::Below(count), KeepFlags, NULL);
     }
 }
 

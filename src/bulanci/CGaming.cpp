@@ -18,6 +18,7 @@
 #include "GameSound.h"
 #include "CShot.h"
 #include <limits.h>
+#include "DSRandom.h"
 #include <stdlib.h>
 #include "CBulanci.h"
 #include "CPauseDlg.h"
@@ -156,7 +157,7 @@ void CGaming::SpawnPlayer(uchar slot, int color, int hits, int speedPercent, int
     AddEntity(actor, GameLayer::Current);
     RegisterObjectAtSlot(actor, slot);
     PlaceAtSafeLocation(actor);
-    actor->SetFacingTrack(RandomBelow(GameDirection::Count), false);
+    actor->SetFacingTrack(DSRandom::Below(GameDirection::Count), false);
 }
 
 void CGaming::SpawnPlayerAtSlot(uchar slot) {
@@ -563,7 +564,7 @@ void CGaming::RemoveTeleportPoints(CBulanek* actor) {
 
 void CGaming::ShowRandomPickup() {
     enum { RollCount = UCHAR_MAX + 1, BonusWeight = RollCount / GameBonus::Count };
-    int roll = RandomBelow(RollCount);
+    int roll = DSRandom::Below(RollCount);
     switch (roll / BonusWeight) {
     case GameBonus::Invisibility:
         RegisterEntity(bonuses[GameBonus::Invisibility]);
@@ -758,7 +759,7 @@ void CGaming::OnTimer(uint index) {
         }
     } else if (index == WeaponTimer) {
         enum { WeaponSpawnThreshold = 80 };
-        if (RandomBelow(101) < WeaponSpawnThreshold)
+        if (DSRandom::Below(101) < WeaponSpawnThreshold)
             SpawnRandomPickup();
     } else if (index == VampireTimer) {
         PostRespawnForDeadPlayer();
@@ -768,10 +769,10 @@ void CGaming::OnTimer(uint index) {
 void CGaming::RespawnPlayer(CBulanek* actor) {
     enum { VampireSpawnDenominator = 3 };
     static bool respawningExtraPlayer;
-    actor->Respawn(false, RandomBelow(GameDirection::Count), 0);
+    actor->Respawn(false, DSRandom::Below(GameDirection::Count), 0);
     RetestTraceAreasForEntity(actor);
     if (!respawningExtraPlayer && actor->IsVampireSlot() &&
-        RandomBelow(VampireSpawnDenominator) == 0) {
+        DSRandom::Below(VampireSpawnDenominator) == 0) {
         respawningExtraPlayer = true;
         int count = CountActiveEntities();
         if (count < GameSlot::PlayerCount)
@@ -919,8 +920,8 @@ void CGaming::PlaceAtSafeLocation(CGameView* actor) {
         height = actor->bounds.bottom - actor->bounds.top;
     }
     for (;;) {
-        int y = RandomBelow(GameArea::Height + 1 - height);
-        int x = RandomBelow(GameArea::Width + 1 - width);
+        int y = DSRandom::Below(GameArea::Height + 1 - height);
+        int x = DSRandom::Below(GameArea::Width + 1 - width);
         RECT column = {0, y, width, y + height};
         CDSRect proposed(column.left + x, column.top, column.right + x, column.bottom);
         if (SpatialQuery(proposed, proposed, &overlap, true, false))
@@ -1195,5 +1196,5 @@ CDSInterfaceLink CGaming::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CGaming, IDSUpdated>);
 
 int CGaming::RandomRange(int lower, int upper) {
-    return lower + RandomBelow(upper - lower + 1);
+    return DSRandom::Between(lower, upper);
 }

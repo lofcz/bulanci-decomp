@@ -4,7 +4,7 @@
 #include "CDSAllocator.h"
 #include "CDSApp.h"
 #include "CDSFlxFile.h"
-#include <stdlib.h>
+#include "DSRandom.h"
 #include <new>
 
 static uint gunMouseTracks[] = { GameResource::CursorDotA, GameResource::CursorDotB, GameResource::CursorDotC };
@@ -43,7 +43,7 @@ void CGunMouse::Activate() {
 
 void CGunMouse::OnFrameMarker(CDSImage::Raster*, ushort marker) {
     if (marker == ODSImage::EndOfTrack) {
-        player.SetCurrentTrack((rand() * DotTrackCount * TrackScale / (RAND_MAX + 1)) >> TrackFractionBits, true);
+        player.SetCurrentTrack(DSRandom::Below(DotTrackCount * TrackScale) >> TrackFractionBits, true);
         if (active)
             player.Play(false);
     }

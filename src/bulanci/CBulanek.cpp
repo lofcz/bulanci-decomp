@@ -8,7 +8,7 @@
 #include "CDSClassRegistry.h"
 #include "GameSound.h"
 #include <limits.h>
-#include <stdlib.h>
+#include "DSRandom.h"
 
 enum {
     ShotgunDeathSample = 22, DeathSample = 23,
@@ -115,7 +115,7 @@ bool CBulanek::IsLocalPlayer() const {
 }
 
 static inline uint RandomDelayMs(int minSeconds, int maxSeconds) {
-    return (CGaming::RandomBelow(maxSeconds - minSeconds + 1) + minSeconds) * 1000;
+    return DSRandom::Between(minSeconds, maxSeconds) * 1000;
 }
 
 static inline void RestartTimer(IDSUpdated* scheduler, CBulanek::Timer timer, uint delayMs) {
@@ -628,7 +628,7 @@ void CBulanek::Respawn(bool remote, uchar direction, const CDSImage::Point* posi
     } else {
         enum { ShotgunThreshold = 10 };
         if (slot > GameSlot::LastPlayer)
-            EquipWeapon(CGaming::RandomBelow(101) < ShotgunThreshold ? CWeapon::Shotgun : CWeapon::Pistol);
+            EquipWeapon(DSRandom::Below(101) < ShotgunThreshold ? CWeapon::Shotgun : CWeapon::Pistol);
         gaming->PlaceAtSafeLocation(this);
         CDSImage::Point spawn(bounds.left, bounds.top);
         SetFacingTrack(direction, false);
@@ -757,11 +757,11 @@ void CBulanek::TryBotRandomAction() {
     CWeapon* current = weapon;
     if (!current->IsIdle())
         return;
-    if (CGaming::RandomBelow(StopDenominator) == 0 && !player.IsSuspended()) {
+    if (DSRandom::Below(StopDenominator) == 0 && !player.IsSuspended()) {
         ApplyAction(GetFacing(), false);
         return;
     }
-    int direction = CGaming::RandomBelow(GameDirection::Count);
+    int direction = DSRandom::Below(GameDirection::Count);
     if (CanDispatchPlayerAction(direction, true))
         ApplyAction(direction, true);
 }
