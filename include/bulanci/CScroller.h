@@ -50,9 +50,6 @@ public:
 	// !DECL 0x00405af0 BEGIN
 	/* 405AF0 */ uchar CScroller_SetRect(int* param_1);
 	// !DECL 0x00405af0 END
-	// !DECL 0x004069b0 BEGIN
-	/* 4069B0 */ uchar CScroller_OnKeyUp(char param_1);
-	// !DECL 0x004069b0 END
 	// !DECL 0x00406cc0 BEGIN
 	/* 406CC0 */ bool CScroller_OnKeyUp_00406cc0(char param_1);
 	// !DECL 0x00406cc0 END

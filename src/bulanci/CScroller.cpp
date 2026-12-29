@@ -80,10 +80,6 @@ bool CScroller::CScroller_OnKeyDown(char param_1) { STUB_BODY(); return 0; }
 uchar CScroller::CScroller_SetRect(int* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00405af0 END
 
-// !FUNC 0x004069b0 BEGIN
-/* 4069B0-406A11 00061 */
-uchar CScroller::CScroller_OnKeyUp(char param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004069b0 END
 
 // !FUNC 0x00406cc0 BEGIN
 /* 406CC0-406CFE 0003E */
