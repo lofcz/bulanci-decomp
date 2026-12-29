@@ -10,6 +10,9 @@ class CDsString {
         int length;
         int capacity;
         int references;
+// !DECL 0x0042d2d0 BEGIN
+        void Release();
+// !DECL 0x0042d2d0 END
     };
     wchar_t* data;
 
@@ -24,7 +27,8 @@ class CDsString {
     };
 
     Header* header() const { return reinterpret_cast<Header*>(data) - 1; }
-    void release();
+    CDsString(int capacity, int length);
+    void release() { if (data) header()->Release(); }
 public:
     CDsString() : data(0) {}
 // !DECL 0x00401190 BEGIN
@@ -34,10 +38,29 @@ public:
     CDsString(const CDsString& other) : data(0) { *this = other; }
 // !DECL 0x004011b0 END
 // !DECL 0x00401340 BEGIN
-    ~CDsString();
+    ~CDsString() { release(); }
 // !DECL 0x00401340 END
 
     int Length() const { return data ? header()->length : 0; }
+    wchar_t* Data() const { return data; }
+    const wchar_t* c_str() const {
+        return data ? data : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afe50);
+    }
+// !DECL 0x0042d770 BEGIN
+    CDsString& Format(const wchar_t* format, ...);
+// !DECL 0x0042d770 END
+// !DECL 0x00434bd0 BEGIN
+    static CDsString FromWin32Error(DWORD error);
+// !DECL 0x00434bd0 END
+// !DECL 0x0042e140 BEGIN
+    CDsString& Read(IDSStream* stream);
+// !DECL 0x0042e140 END
+// !DECL 0x0042d440 BEGIN
+    void Write(IDSStream* stream) const;
+// !DECL 0x0042d440 END
+// !DECL 0x0042d7a0 BEGIN
+    int Compare(const CDsString& other) const;
+// !DECL 0x0042d7a0 END
 // !DECL 0x0042d850 BEGIN
     void EnsureUnique();
 // !DECL 0x0042d850 END
@@ -55,7 +78,7 @@ public:
     CDsString& operator=(const CDsString& other);
 // !DECL 0x0042d490 END
 // !DECL 0x0042d510 BEGIN
-    void Assign(const wchar_t* text);
+    CDsString& Assign(const wchar_t* text);
 // !DECL 0x0042d510 END
 // !DECL 0x0042d7b0 BEGIN
     int FindLast(wchar_t character, int start) const;

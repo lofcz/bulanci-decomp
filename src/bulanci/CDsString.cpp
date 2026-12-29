@@ -5,8 +5,12 @@
 #include "Runtime.h"
 #include "IDSStream.h"
 #include <string.h>
+#include <stdarg.h>
 
 extern "C" {
+    __declspec(dllimport) DWORD __stdcall FormatMessageW(DWORD flags, const void* source,
+        DWORD messageId, DWORD language, wchar_t* buffer, DWORD size, va_list* args);
+    __declspec(dllimport) void* __stdcall LocalFree(void* memory);
     __declspec(dllimport) int __stdcall lstrlenA(const char* text);
     __declspec(dllimport) int __stdcall MultiByteToWideChar(uint codePage, DWORD flags,
         const char* text, int length, wchar_t* output, int capacity);
@@ -14,51 +18,109 @@ extern "C" {
 }
 
 namespace {
-uint ThreadCodePage() {
+inline uint ThreadCodePage() {
     typedef uint (__stdcall *GetCodePage)();
     return (*reinterpret_cast<GetCodePage*>(&PTR_AtlGetThreadACPThunk_004afbfc))();
 }
 }
 
-CDsString::StringBytes::StringBytes(uint length) {
+inline CDsString::CDsString(int capacity, int length)
+    : data(reinterpret_cast<wchar_t*>(_Globals::CDsString_AllocWide(capacity, length))) {}
+
+inline CDsString::StringBytes::StringBytes(uint length) {
     data = static_cast<char*>(reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_MallocOrThrow(length));
 }
 
-CDsString::StringBytes::~StringBytes() {
+inline CDsString::StringBytes::~StringBytes() {
     if (data)
         reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(data);
 }
 
-CDsWideConversion::CDsWideConversion(const char* source) : text(buffer) {
+inline CDsWideConversion::CDsWideConversion(const char* source) : text(buffer) {
     Convert(source, ThreadCodePage());
 }
 
-CDsWideConversion::~CDsWideConversion() {
+inline CDsWideConversion::~CDsWideConversion() {
     if (text != buffer)
         Runtime::MSVCRT::_free(text);
 }
 
-CDsNarrowConversion::CDsNarrowConversion(const wchar_t* source) : text(buffer) {
+inline CDsNarrowConversion::CDsNarrowConversion(const wchar_t* source) : text(buffer) {
     reinterpret_cast<_Globals*>(this)->CDsString_WideToMultiByteBuffer(source, ThreadCodePage());
 }
 
-CDsNarrowConversion::~CDsNarrowConversion() {
+inline CDsNarrowConversion::~CDsNarrowConversion() {
     if (text != buffer)
         Runtime::MSVCRT::_free(text);
-}
-
-void CDsString::release() {
-    if (data)
-        reinterpret_cast<_Globals*>(header())->CDsStringReleaseHeader();
 }
 
 // !PROLOGUE END
 
-// !FUNC 0x00401340 BEGIN
-CDsString::~CDsString() {
-    release();
+// !FUNC 0x0042d2d0 BEGIN
+void CDsString::Header::Release() {
+    if (--references == 0)
+        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(this);
 }
-// !FUNC 0x00401340 END
+// !FUNC 0x0042d2d0 END
+
+// !FUNC 0x0042d770 BEGIN
+CDsString& CDsString::Format(const wchar_t* format, ...) {
+    va_list args;
+    va_start(args, format);
+    reinterpret_cast<_Globals*>(this)->CDsStringVsprintfToStackBuffer(
+        const_cast<wchar_t*>(format), reinterpret_cast<uint*>(&args));
+    va_end(args);
+    return *this;
+}
+// !FUNC 0x0042d770 END
+
+// !FUNC 0x00434bd0 BEGIN
+CDsString CDsString::FromWin32Error(DWORD error) {
+    const DWORD allocateBuffer = 0x100;
+    const DWORD ignoreInserts = 0x200;
+    const DWORD fromSystem = 0x1000;
+    const DWORD defaultLanguage = 0x400;
+    wchar_t* message = 0;
+    FormatMessageW(allocateBuffer | ignoreInserts | fromSystem, 0, error, defaultLanguage,
+                   reinterpret_cast<wchar_t*>(&message), 0, 0);
+    CDsString result(message);
+    LocalFree(message);
+    return result;
+}
+// !FUNC 0x00434bd0 END
+
+// !FUNC 0x0042d7a0 BEGIN
+int CDsString::Compare(const CDsString& other) const {
+    return Compare(other.data);
+}
+// !FUNC 0x0042d7a0 END
+
+// !FUNC 0x0042d440 BEGIN
+void CDsString::Write(IDSStream* stream) const {
+    int length = Length();
+    stream->WriteBytes(&length, sizeof(length));
+    if (length)
+        stream->WriteBytes(data, length * sizeof(wchar_t));
+}
+// !FUNC 0x0042d440 END
+
+// !FUNC 0x0042e140 BEGIN
+CDsString& CDsString::Read(IDSStream* stream) {
+    int length;
+    stream->ReadBytes(&length, sizeof(length));
+    if (!length)
+        return Clear();
+    if (data && length <= header()->capacity && header()->references == 1) {
+        stream->ReadBytes(data, length * sizeof(wchar_t));
+        reinterpret_cast<_Globals*>(header())->CDsStringSetLengthAndTerminate(length);
+    } else {
+        CDsString replacement(length, length);
+        stream->ReadBytes(replacement.data, length * sizeof(wchar_t));
+        *this = replacement;
+    }
+    return *this;
+}
+// !FUNC 0x0042e140 END
 
 // !FUNC 0x0042d850 BEGIN
 void CDsString::EnsureUnique() {
@@ -66,7 +128,7 @@ void CDsString::EnsureUnique() {
         wchar_t* replacement = reinterpret_cast<wchar_t*>(_Globals::CDsStringAllocAndCopyWide(
             data, header()->capacity, header()->length));
         reinterpret_cast<_Globals*>(reinterpret_cast<Header*>(replacement) - 1)->CDsStringSetLengthAndTerminate(Length());
-        reinterpret_cast<_Globals*>(header())->CDsStringReleaseHeader();
+        header()->Release();
         data = replacement;
     }
 }
@@ -115,7 +177,7 @@ CDsString& CDsString::operator=(const CDsString& other) {
 // !FUNC 0x0042d490 END
 
 // !FUNC 0x0042d510 BEGIN
-void CDsString::Assign(const wchar_t* text) {
+CDsString& CDsString::Assign(const wchar_t* text) {
     int length = static_cast<int>(wcslen(text ? text : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0)));
     if (data && length <= header()->capacity && header()->references == 1) {
         if (length)
@@ -127,6 +189,7 @@ void CDsString::Assign(const wchar_t* text) {
         release();
         data = replacement;
     }
+    return *this;
 }
 // !FUNC 0x0042d510 END
 
@@ -227,8 +290,7 @@ CDsString& CDsString::UpdatePath(const wchar_t* directory, const wchar_t* name) 
     }
 
     const wchar_t* empty = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0);
-    return *static_cast<CDsString*>(_Globals::CDsStringFormatV(this, L"%s%s",
-        folder.data ? folder.data : empty, file.data ? file.data : empty));
+    return Format(L"%s%s", folder.data ? folder.data : empty, file.data ? file.data : empty);
 }
 // !FUNC 0x0042dfc0 END
 
@@ -259,8 +321,7 @@ CDsString& CDsString::ReadNarrow(IDSStream* stream) {
     StringBytes bytes(length + 1);
     stream->ReadBytes(bytes.data, length);
     bytes.data[length] = 0;
-    Assign(CDsWideConversion(bytes.data).text);
-    return *this;
+    return Assign(CDsWideConversion(bytes.data).text);
 }
 // !FUNC 0x0042e2f0 END
 
