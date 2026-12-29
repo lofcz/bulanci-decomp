@@ -29,18 +29,6 @@ CDSFileStream::CDSFileStream(CDsString path, uint mode) : handle(INVALID_HANDLE_
     Open(path, mode);
 }
 
-CDSClassRegistry* IDSReferenced::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
-}
-
-CDSClassRegistry* IDSClonable::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
-}
-
-CDSClassRegistry* IDSStream::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
-}
-
 ClassRegEntry* CDSFileStream::GetObjectClassTable() {
     return &classInfo;
 }

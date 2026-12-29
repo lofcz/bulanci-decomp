@@ -1,9 +1,6 @@
 #include "CDSResourceException.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry CDSResourceException::classInfo(ClassId, &CDSException::classInfo,
-    CreateObject);
-
 const wchar_t* CDSResourceException::FormatMessage(const wchar_t* format) {
     message.Format(format, resourceId);
     return message.c_str();

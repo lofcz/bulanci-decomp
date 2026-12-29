@@ -235,11 +235,11 @@ def fixture(work, cases, packs):
     engine = ROOT / "src/bulanci"
     units = [source, Path(__file__).with_name("gzip_stream.cpp")]
     units.extend(engine / (unit + ".cpp") for unit in (
-        "CDSScript", "CDSEasyMemStream", "IDSStream", "CDSClassRegistry", "CDSObject", "CDSFilterStream",
-        "CDSResInfo", "CDSStrmResInfo", "CDSResourceSign", "CDate", "CDSStreamStorage", "CDsString",
-        "CDSCollection", "CDSChain", "CDSChained", "CDSSafeStream", "CDSSafeStreamInfo", "CDSStrmStgLoadingInfo",
-        "CDSFileStream", "ATL", "ATLThreadACP", "IDSInterface", "IDSResource", "IDSStorage",
-        "CDSException", "CDSStreamException", "CDSSimpleException", "CDSResourceException", "CDSApiException",
+        "CDSScript", "CDSStreams", "CDSClassRegistry", "CDSObject", "CDSResources",
+        "CDate", "CDsString", "CDSCollection", "CDSChain", "CDSChained",
+        "CDSSafeStream", "CDSSafeStreamInfo",
+        "CDSFileStream", "ATL", "ATLThreadACP", "IDSInterface",
+        "CDSException", "CDSSimpleException", "CDSResourceException", "CDSApiException",
         "CDSStaticTexts", "GameTexts", "CDSGZipStream", "CDSGZipStreamData",
     ))
     units.extend(sorted((ROOT / "third_party/zlib-1.1.3").glob("*.c")))

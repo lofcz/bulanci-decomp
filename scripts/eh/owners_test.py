@@ -26,6 +26,8 @@ class AdjustorTest(unittest.TestCase):
             "src/bulanci/CDSObject.cpp",
             "src/bulanci/CDSException.cpp",
             "src/bulanci/CDSFileStream.cpp",
+            "src/bulanci/CDSStreams.cpp",
+            "src/bulanci/IDSInterface.cpp",
         }
         cls.rows = {
             va: row for va, row in check_matches.submissions().items() if row["source"] in sources

@@ -16,10 +16,6 @@ void* CDSChain::CreateObject() {
     return new CDSChain;
 }
 
-CDSClassRegistry* IDSStreamable::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
-}
-
 ClassRegEntry* CDSChain::GetObjectClassTable() {
     return &classInfo;
 }

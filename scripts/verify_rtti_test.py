@@ -253,7 +253,8 @@ class WholeTableTest(unittest.TestCase):
     def test_chain_streamable_requires_every_owner(self):
         src = "src/bulanci/CDSChain.cpp"
         name = "??_7CDSChain@@6BIDSStreamable@@@"
-        unit = {va: r for va, r in check_matches.submissions().items() if r["source"] == src}
+        sources = {src, "src/bulanci/CDSStreams.cpp"}
+        unit = {va: r for va, r in check_matches.submissions().items() if r["source"] in sources}
         objects = {}
         errors = check_matches.verify(unit, objects=objects)
         (table,) = [t for t in extract(parse(objects[src])) if t.name == name]
@@ -267,7 +268,7 @@ class WholeTableTest(unittest.TestCase):
         (section,) = [n for n in exact["sections"] if n["symbol"] == name]
         self.assertEqual((section["va"], section["size"]), (proof["va"] - 4, 28))
 
-        removed = rows.pop(next(iter(rows)))
+        removed = rows.pop(next(va for va, row in rows.items() if row["source"] == src))
         partial = verify_all(rows, objects)
         proof = partial["tables"][name]
         self.assertEqual(proof["status"], "locator_only")

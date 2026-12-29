@@ -49,7 +49,7 @@
 {"source":"src/bulanci/CDsString.cpp","symbol":"??_C@_17OADJODNB@?$AA?$CF?$AAl?$AAd?$AA?$AA@","size":8}
 {"source":"src/bulanci/CDsString.cpp","symbol":"??_C@_19LJDFFCJJ@?$AA?$CF?$AAs?$AA?$CF?$AAs?$AA?$AA@","size":10}
 {"source":"src/bulanci/CDSClassRegistry.cpp","symbol":"??_C@_19DHKNKHAD@?$AAT?$AAe?$AAx?$AAt?$AA?$AA@","size":10}
-{"source":"src/bulanci/CDSEasyMemStream.cpp","symbol":"??_C@_1CC@PMAGEPPK@?$AAE?$AAa?$AAs?$AAy?$AAM?$AAe?$AAm?$AAo?$AAr?$AAy?$AAS?$AAt?$AAr?$AAe?$AAa?$AAm?$AA?$AA@","size":34}
+{"source":"src/bulanci/CDSStreams.cpp","symbol":"??_C@_1CC@PMAGEPPK@?$AAE?$AAa?$AAs?$AAy?$AAM?$AAe?$AAm?$AAo?$AAr?$AAy?$AAS?$AAt?$AAr?$AAe?$AAa?$AAm?$AA?$AA@","size":34}
 {"source":"src/bulanci/BulanciRegistry.cpp","symbol":"??_C@_1M@DFKENGJN@?$AA?$CF?$AAs?$AA?2?$AA?$CF?$AAs?$AA?$AA@","size":12}
 {"source":"src/bulanci/CDSException.cpp","symbol":"??_C@_1BK@DMAECHCP@?$AAE?$AAx?$AAc?$AAe?$AAp?$AAt?$AAi?$AAo?$AAn?$AA?5?$AA?$CF?$AAd?$AA?$AA@","size":26}
 {"source":"src/bulanci/CDSGZipStream.cpp","symbol":"??_C@_05HBMFIKCP@1?41?43?$AA@","size":6}
@@ -120,7 +120,7 @@
 {"source":"src/bulanci/CDsString.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CDate.cpp","symbol":"_daysBeforeMonth","size":52}
 {"source":"src/bulanci/CDSClassRegistry.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
-{"source":"src/bulanci/CDSStreamException.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
+{"source":"src/bulanci/CDSStreams.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CDSFileFind.cpp","symbol":"?emptyFindPattern@@3PB_WB","size":4}
 {"source":"src/bulanci/CDSFileStream.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CDSResourceException.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
