@@ -1,10 +1,7 @@
 #ifndef _C_SCROLLER
 #define _C_SCROLLER
 
-#include "CDSUpdatedItem.h"
-#include "CDSView.h"
-#include "CDSImage.h"
-#include "ViewRect.h"
+#include "CScrollBar.h"
 
 class CScroller : public CDSView, public IDSUpdated {
 protected:

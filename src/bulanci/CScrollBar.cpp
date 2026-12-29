@@ -191,11 +191,6 @@ void CScrollBar::OnMouseLeave(const int*) {
 }
 // !FUNC 0x00403a80 END
 
-// !FUNC 0x00404790 BEGIN
-/* 404790-404838 000A8 */
-CScrollBar::CScrollBar() {}
-// !FUNC 0x00404790 END
-
 // !FUNC 0x00404840 BEGIN
 /* 404840-404846 00006 */
 ClassRegEntry* CScrollBar::GetObjectClassTable() {

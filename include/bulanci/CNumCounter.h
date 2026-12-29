@@ -1,9 +1,7 @@
 #ifndef _C_NUM_COUNTER
 #define _C_NUM_COUNTER
 
-#include "CDSImage.h"
-#include "CDSUpdatedItem.h"
-#include "CDSView.h"
+#include "CControls.h"
 
 class CNumCounter : public CDSView, public IDSUpdated {
     CDSImage::RasterRef images[2];

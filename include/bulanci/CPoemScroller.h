@@ -1,8 +1,7 @@
 #ifndef _C_POEM_SCROLLER
 #define _C_POEM_SCROLLER
 
-#include "CDSUpdatedItem.h"
-#include "CStaticText.h"
+#include "CControls.h"
 #include "CDSHeapBuffer.h"
 
 class CPoemScroller : public CDSView, public IDSUpdated {

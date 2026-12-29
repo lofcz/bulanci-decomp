@@ -3,7 +3,10 @@
 
 #include <globals.h>
 
-#include "CEdit.h"
+#include "CControls.h"
+
+class CChatList;
+
 class CChatEdit : public CEdit {
     CColorSwitch* colorSwitch;
     CChatList* transcript;

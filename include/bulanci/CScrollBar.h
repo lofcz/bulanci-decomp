@@ -70,7 +70,7 @@ public:
 	/* 403A80 */ virtual void OnMouseLeave(const int* point);
 	// !DECL 0x00403a80 END
 	// !DECL 0x00404790 BEGIN
-	/* 404790 */ CScrollBar();
+	/* 404790 */ CScrollBar() {}
 	// !DECL 0x00404790 END
 	// !DECL 0x00404840 BEGIN
 	/* 404840 */ virtual ClassRegEntry* GetObjectClassTable();

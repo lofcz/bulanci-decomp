@@ -1,8 +1,7 @@
 #ifndef _C_MENU
 #define _C_MENU
 
-#include "CDSView.h"
-#include "CDSUpdatedItem.h"
+#include "CControls.h"
 #include "IDSStream.h"
 
 class CDSAudioPlayer;

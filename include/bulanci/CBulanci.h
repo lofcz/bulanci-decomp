@@ -13,6 +13,8 @@
 #include "CGame.h"
 #include "CDSAudioBank.h"
 
+class CMenu;
+
 // !DECL 0x0047aff0 BEGIN
 extern ClassRegEntry bulanciClass;
 // !DECL 0x0047aff0 END

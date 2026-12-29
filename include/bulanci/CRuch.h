@@ -1,8 +1,7 @@
 #ifndef _C_RUCH
 #define _C_RUCH
 
-#include "CDSView.h"
-#include "CDSUpdatedItem.h"
+#include "CControls.h"
 
 class CRuch : public CDSView, public IDSUpdated {
 public:

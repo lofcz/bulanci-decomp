@@ -6,6 +6,8 @@
 #include "CDSDirectPlay.h"
 #include <Guiddef.h>
 
+class CListViewer;
+
 class CSessionList : public CWindow {
 	CListViewer* listBox;
 	CStaticText* statusText;

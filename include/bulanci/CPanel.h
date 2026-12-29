@@ -5,6 +5,7 @@
 #include "CDSImage.h"
 
 class CDsString;
+class CNumCounter;
 
 class CPanel : public CDSView {
     CGame* game;
