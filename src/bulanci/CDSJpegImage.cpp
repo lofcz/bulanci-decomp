@@ -517,7 +517,7 @@ bool CDSJpegImage::DefaultResourceFlag() {
 // !FUNC 0x00431de0 END
 
 // !FUNC 0x00431e50 BEGIN
-/* 431E50-432027 001D7 */
+/* 431E50-432027 001D7, including the catch at 431F98 */
 void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int quality) {
     if (image->format == CDSRasterBlit::BGR24) {
         jpeg_error_mgr errors;
@@ -575,7 +575,7 @@ void* CDSJpegImage::CreateObject() {
 // !FUNC 0x00432090 END
 
 // !FUNC 0x00431b70 BEGIN
-/* 431B70-431CA9 00139 */
+/* 431B70-431CBE 0014E, including the catch at 431CA9 */
 void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* image) {
     jpeg_error_mgr errors;
     jpeg_decompress_struct context;
