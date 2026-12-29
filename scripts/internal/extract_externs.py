@@ -284,10 +284,14 @@ def main():
     out_path = Path(args.out)
     # Labels in older delinker exports that now have native owners or SDK names.
     defined = {
-        "DAT_00481a60", "DAT_004827f4", "DAT_00486cf0", "DAT_00486d00",
+        "DAT_00481a60", "DAT_004827f4", "DAT_00482820", "DAT_00482908",
+        "DAT_00482910", "DAT_00482918", "DAT_0048292c", "DAT_0048294c",
+        "DAT_00482968", "DAT_004829a8", "DAT_004829b4", "DAT_004829d4",
+        "DAT_00486cf0", "DAT_00486d00",
         "DAT_00486d10", "DAT_00486d20", "DAT_00486d30", "DAT_00486d40",
         "DAT_00486d50", "DAT_00486d60", "DAT_00486d70", "DAT_0048af54",
-        "DAT_0049efd8", "DAT_004aea34", "DAT_004b343c", "DAT_004b3488",
+        "DAT_0049efd8", "DAT_004aea34", "DAT_004af2dc", "DAT_004af2ec",
+        "DAT_004b343c", "DAT_004b3488",
         "DAT_004b34e8", "DAT_004b36cc", "DAT_004b372c", "DAT_004b3730",
         "DAT_004b3880", "DAT_004b3928", "DAT_004b3ab4", "DAT_004b3b34",
         "DAT_004b3b94", "DAT_004b7c30", "DAT_004b7c58", "DAT_004b7c60",

@@ -31,7 +31,7 @@ typedef struct CDSClassRegistry CDSClassRegistry;
 typedef struct ClassRegEntry ClassRegEntry;
 #endif
 
-/* DAT_ (620) */
+/* DAT_ (608) */
 extern unsigned char DAT_00401bb1;
 extern unsigned char DAT_00401c4b;
 extern unsigned char DAT_00401fea;
@@ -69,20 +69,10 @@ extern unsigned char DAT_00481d38;
 extern unsigned char DAT_00481d50;
 extern unsigned char DAT_004827d4;
 extern unsigned char DAT_004827d8;
-extern unsigned char DAT_00482820;
-extern unsigned char DAT_00482908;
-extern unsigned char DAT_00482910;
-extern unsigned char DAT_00482918;
 extern const int DAT_00482928[4][2];
-extern unsigned char DAT_0048292c;
 extern const int DAT_00482948[4][2];
-extern unsigned char DAT_0048294c;
-extern unsigned char DAT_00482968;
-extern unsigned char DAT_004829a8;
 extern const int DAT_004829b0[4][2];
-extern unsigned char DAT_004829b4;
 extern const int DAT_004829d0[4][2];
-extern unsigned char DAT_004829d4;
 extern unsigned char DAT_00482b04;
 extern unsigned char DAT_00482b10;
 extern unsigned char DAT_00482b1c;
@@ -291,8 +281,6 @@ extern unsigned int DAT_004aefa8[];
 extern unsigned int DAT_004aefb8[16];
 extern unsigned int DAT_004aeff8[4];
 extern unsigned int DAT_004af008[4];
-extern unsigned char DAT_004af2dc;
-extern unsigned char DAT_004af2ec;
 extern unsigned char DAT_004af774;
 extern unsigned int DAT_004af900[3];
 extern unsigned int DAT_004af90c[6];
