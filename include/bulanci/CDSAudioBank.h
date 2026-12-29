@@ -18,7 +18,7 @@ public:
     void Serialize(IDSStream*);
 
 	// !DECL 0x00429240 BEGIN
-	/* 429240 */ void CDSAudioBank_ReleaseSampleSlots();
+	/* 429240 */ void ReleaseSampleSlots();
 	// !DECL 0x00429240 END
 	// !DECL 0x004292f0 BEGIN
 	/* 4292F0 */ virtual char** GetObjectClassTable();

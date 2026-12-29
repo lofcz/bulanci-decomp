@@ -14,7 +14,7 @@ char** CColorSet::GetObjectClassTable() {
 
 // !FUNC 0x0040cc60 BEGIN
 /* 40CC60-40CCB5 00055 */
-void CColorSet::CColorSet_SetColorIndex(uchar index) {
+void CColorSet::SetColorIndex(uchar index) {
     if (index > 7)
         index = 7;
     if (index != colorIndex) {
@@ -28,8 +28,8 @@ void CColorSet::CColorSet_SetColorIndex(uchar index) {
 
 // !FUNC 0x0040ccc0 BEGIN
 /* 40CCC0-40CCD0 00010 */
-void CColorSet::CColorSet_LoadData(const uchar* data) {
-    CColorSet_SetColorIndex(*data);
+void CColorSet::LoadViewData(const void* data) {
+    SetColorIndex(*static_cast<const uchar*>(data));
 }
 // !FUNC 0x0040ccc0 END
 
@@ -37,7 +37,7 @@ CColorSet::CColorSet() {}
 
 // !FUNC 0x0040e9f0 BEGIN
 /* 40E9F0-40EA7D 0008D */
-CColorSet* CColorSet::CColorSet_Allocate() {
+CColorSet* CColorSet::Create() {
     return new CColorSet;
 }
 // !FUNC 0x0040e9f0 END

@@ -42,7 +42,7 @@ public:
 	/* 433A10 */ ~CDSResInfo();
 	// !DECL 0x00433a10 END
 	// !DECL 0x00434270 BEGIN
-	/* 434270 */ void CDSResInfo_ReleaseEmbeddedResource();
+	/* 434270 */ void ReleaseEmbeddedResource();
 	// !DECL 0x00434270 END
 	// !DECL 0x00434290 BEGIN
 	/* 434290 */ virtual void Deserialize(IDSStream* stream);

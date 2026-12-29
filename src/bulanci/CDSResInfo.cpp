@@ -38,13 +38,13 @@ char** CDSResInfo::GetObjectClassTable() {
 // !FUNC 0x00433a10 BEGIN
 /* 433A10-433A69 00059 */
 CDSResInfo::~CDSResInfo() {
-    CDSResInfo_ReleaseEmbeddedResource();
+    ReleaseEmbeddedResource();
 }
 // !FUNC 0x00433a10 END
 
 // !FUNC 0x00434270 BEGIN
 /* 434270-434286 00016 */
-void CDSResInfo::CDSResInfo_ReleaseEmbeddedResource() {
+void CDSResInfo::ReleaseEmbeddedResource() {
     if (resource)
         static_cast<IDSResource*>(resource->CheckedCast(9))->Detach();
 }

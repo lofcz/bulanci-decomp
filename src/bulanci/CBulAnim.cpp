@@ -3,7 +3,7 @@
 
 // !FUNC 0x0040afd0 BEGIN
 /* 40AFD0-40B015 00045 */
-void CBulAnim::CBulAnim_ApplyTeamPalette(uchar color) {
+void CBulAnim::ApplyTeamPalette(uchar color) {
     uint palette[256];
     for (int i = 0; i < 256; ++i)
         palette[i] = 0xffffffff;
@@ -17,7 +17,7 @@ void CBulAnim::CBulAnim_ApplyTeamPalette(uchar color) {
 void CBulAnim::OnEvent(ushort message, uint first, uint second) {
     if (message == 0xd1) {
         if (team == static_cast<uchar>(first))
-            CBulAnim_ApplyTeamPalette(static_cast<uchar>(first >> 8));
+            ApplyTeamPalette(static_cast<uchar>(first >> 8));
     } else {
         CDSView::OnEvent(message, first, second);
     }
@@ -41,7 +41,7 @@ char** CBulAnim::GetObjectClassTable() {
 
 // !FUNC 0x0040eaa0 BEGIN
 /* 40EAA0-40EB29 00089 */
-CDSAnim* CBulAnim::CreateCBulAnim() {
+CDSAnim* CBulAnim::Create() {
     return new CBulAnim;
 }
 // !FUNC 0x0040eaa0 END

@@ -4,12 +4,12 @@
 
 // !FUNC 0x00429240 BEGIN
 /* 429240-429276 00036 */
-void CDSAudioBank::CDSAudioBank_ReleaseSampleSlots() {
+void CDSAudioBank::ReleaseSampleSlots() {
     uint i = samples.count;
     while (i) {
-        CDSObject* sample = static_cast<CDSObject*>(samples.entries[--i]);
+        CDSObject::VirtualBase* sample = static_cast<CDSObject::VirtualBase*>(samples.entries[--i]);
         if (sample)
-            sample->objectVtable->release(sample);
+            sample->ReleaseObject();
     }
     samples.CDSPtrSlotVec_Resize(0);
 }
@@ -25,7 +25,7 @@ char** CDSAudioBank::GetObjectClassTable() {
 // !FUNC 0x004293e0 BEGIN
 /* 4293E0-429468 00088 */
 CDSAudioBank::~CDSAudioBank() {
-    CDSAudioBank_ReleaseSampleSlots();
+    ReleaseSampleSlots();
 }
 // !FUNC 0x004293e0 END
 

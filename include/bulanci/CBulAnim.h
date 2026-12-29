@@ -8,7 +8,7 @@ class CBulAnim : public CDSAnim {
     uchar team;
 public:
 	// !DECL 0x0040afd0 BEGIN
-	/* 40AFD0 */ void CBulAnim_ApplyTeamPalette(uchar color);
+	/* 40AFD0 */ void ApplyTeamPalette(uchar color);
 	// !DECL 0x0040afd0 END
 	// !DECL 0x0040b020 BEGIN
 	/* 40B020 */ void OnEvent(ushort message, uint first, uint second);
@@ -20,7 +20,7 @@ public:
 	/* 40B870 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040b870 END
 	// !DECL 0x0040eaa0 BEGIN
-	/* 40EAA0 */ static CDSAnim* CreateCBulAnim();
+	/* 40EAA0 */ static CDSAnim* Create();
 	// !DECL 0x0040eaa0 END
 };
 STATIC_ASSERT(sizeof(CBulAnim) == 0xd4);

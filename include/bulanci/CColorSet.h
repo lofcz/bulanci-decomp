@@ -17,13 +17,13 @@ public:
 	/* 40B780 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040b780 END
 	// !DECL 0x0040cc60 BEGIN
-	/* 40CC60 */ void CColorSet_SetColorIndex(uchar index);
+	/* 40CC60 */ void SetColorIndex(uchar index);
 	// !DECL 0x0040cc60 END
 	// !DECL 0x0040ccc0 BEGIN
-	/* 40CCC0 */ void CColorSet_LoadData(const uchar* data);
+	/* 40CCC0 */ virtual void LoadViewData(const void* data);
 	// !DECL 0x0040ccc0 END
 	// !DECL 0x0040e9f0 BEGIN
-	/* 40E9F0 */ static CColorSet* CColorSet_Allocate();
+	/* 40E9F0 */ static CColorSet* Create();
 	// !DECL 0x0040e9f0 END
 	// !DECL 0x0040f580 BEGIN
 	/* 40F580 */ uchar CColorSet_OnMouseDown(int* param_1);
