@@ -2,7 +2,7 @@
 #include "CDSClassRegistry.h"
 
 struct DirectXError {
-    int code;
+    HRESULT code;
     const wchar_t* name;
 };
 
@@ -195,35 +195,25 @@ DirectXError directPlayErrors[] = {
 
 #include "CDSDirectXException.h"
 
-ClassRegEntry directXExceptionClass(0x1b, &exceptionClass, CDSDirectXException::CreateObject);
+ClassRegEntry directXExceptionClass(CDSDirectXException::ClassId, &exceptionClass, CDSDirectXException::CreateObject);
 
 const wchar_t* CDSDirectXException::LookupHresultName(int result) {
-    int i = sizeof(directPlayErrors) / sizeof(directPlayErrors[0]);
-    do {
-        --i;
-        if (directDrawErrors[i].code == result)
-            return directDrawErrors[i].name;
-    } while (i);
+    int count = sizeof(directPlayErrors) / sizeof(*directPlayErrors);
+    while (count) {
+        --count;
+        if (directDrawErrors[count].code == result)
+            return directDrawErrors[count].name;
+    }
     return 0;
 }
 
 const wchar_t* CDSDirectXException::ResolveMessage(uint context, uint result) {
-    const wchar_t* description;
-    switch (context) {
-    case DirectDraw:
-        break;
-    case DirectSound:
-        break;
-    case DirectPlay:
-        break;
-    default:
-        goto unknown;
+    if (IsKnownContext(context)) {
+        const wchar_t* name = LookupHresultName(result);
+        if (name)
+            return name;
     }
-    description = LookupHresultName(result);
-    if (description)
-        return description;
-unknown:
-    return gameTexts[20];
+    return gameTexts[GameText::UnknownError];
 }
 
 ClassRegEntry* CDSDirectXException::GetObjectClassTable() {
@@ -233,16 +223,22 @@ ClassRegEntry* CDSDirectXException::GetObjectClassTable() {
 const wchar_t* CDSDirectXException::FormatMessage(const wchar_t* format) {
     const wchar_t* name = 0;
     switch (context) {
-    case DirectDraw: name = gameTexts[21]; break;
-    case DirectSound: name = gameTexts[22]; break;
-    case DirectPlay: name = gameTexts[23]; break;
+    case DirectDraw:
+        name = gameTexts[GameText::DirectDraw];
+        break;
+    case DirectSound:
+        name = gameTexts[GameText::DirectSound];
+        break;
+    case DirectPlay:
+        name = gameTexts[GameText::DirectPlay];
+        break;
     }
     message.Format(format, name, ResolveMessage(context, result));
     return message.c_str();
 }
 
 void CDSDirectXException::CDSDirectXException_ThrowFromHresult(uint context, uint result) {
-    CDSDirectXException* error = new CDSDirectXException(context, result);
+    CDSDirectXException* error = new CDSDirectXException(static_cast<Context>(context), result);
     throw error;
 }
 

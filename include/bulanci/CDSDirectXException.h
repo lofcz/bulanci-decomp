@@ -5,15 +5,25 @@
 
 class CDSDirectXException : public CDSException {
 public:
+    enum { ClassId = 0x1b };
     enum Context { DirectDraw, DirectSound, DirectPlay };
 private:
     CDsString message;
-    uint context;
-    uint result;
+    Context context;
+    HRESULT result;
+
+    static bool IsKnownContext(uint subsystem) {
+        switch (subsystem) {
+        case DirectDraw: return true;
+        case DirectSound: return true;
+        case DirectPlay: return true;
+        default: return false;
+        }
+    }
 
     CDSDirectXException() : CDSException() {}
-    CDSDirectXException(uint kind, uint hr)
-        : CDSException(15, 3, 1), context(kind), result(hr) {}
+    CDSDirectXException(Context subsystem, HRESULT hr)
+        : CDSException(DirectXError, GameText::DirectXError, true), context(subsystem), result(hr) {}
 public:
     virtual CDSObject* GetOwner() { return this; }
     static const wchar_t* LookupHresultName(int result);
