@@ -80,3 +80,8 @@ void CShotCounter::SetAmmo(CDSImage::Raster* icon, uchar count, uchar capacity) 
     Invalidate(0, false);
 }
 // !FUNC 0x00427c30 END
+
+// !FUNC 0x00427e30 BEGIN
+/* 427E30-427F6D 0013D */
+// Unmatched. The panel passes the counter's x and y coordinates at 428663.
+// !FUNC 0x00427e30 END

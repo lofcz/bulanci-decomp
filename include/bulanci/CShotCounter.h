@@ -11,6 +11,9 @@ class CShotCounter : public CDSView {
     bool empty;
 
 public:
+    // !DECL 0x00427e30 BEGIN
+    /* 427E30 */ CShotCounter(int x, int y);
+    // !DECL 0x00427e30 END
     // !DECL 0x00427c30 BEGIN
     /* 427C30 */ void SetAmmo(CDSImage::Raster* icon, uchar count, uchar capacity);
     // !DECL 0x00427c30 END

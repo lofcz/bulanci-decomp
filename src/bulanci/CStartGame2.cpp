@@ -226,7 +226,7 @@ void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
 
 // !FUNC 0x004104f0 BEGIN
 /* 4104F0-410E1C 0092C */
-void* CStartGame2::CStartGame2_ctor(uchar param_1) { STUB_BODY(); return 0; }
+// Unmatched. The caller at 4147CF passes its CGame pointer to the lobby.
 // !FUNC 0x004104f0 END
 
 // !FUNC 0x0040ed20 BEGIN

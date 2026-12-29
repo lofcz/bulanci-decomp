@@ -80,7 +80,7 @@ public:
 	/* 40FC20 */ virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
 	// !DECL 0x0040fc20 END
 	// !DECL 0x004104f0 BEGIN
-	/* 4104F0 */ void* CStartGame2_ctor(uchar param_1);
+	/* 4104F0 */ explicit CStartGame2(CGame* owner);
 	// !DECL 0x004104f0 END
 };
 
