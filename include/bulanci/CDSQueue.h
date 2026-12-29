@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CDSView.h"
+#include "IDSEventHandler.h"
 
 class CDSQueue {
     CDSEventRecord* records;

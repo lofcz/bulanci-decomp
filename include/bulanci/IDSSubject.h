@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CDSView.h"
+#include "IDSEventHandler.h"
 #include "CDynPtrArray.h"
 
 class __declspec(novtable) IDSSubject : public IDSInterface {
