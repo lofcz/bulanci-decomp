@@ -76,11 +76,11 @@ ClassRegEntry* CColorSwitch::GetObjectClassTable() {
 /* 40CCD0-40CDFA 0012A */
 void CColorSwitch::Render() {
     uchar count = game->ColorCount();
+    uchar i = 0;
     uchar first = game->ChatColor();
     CDSRect area(0, 0, 0, 0);
     area.SetOrigin(screenBounds.left + 1, screenBounds.top + 1);
     area.SetCorner(area.left + 6, area.top + image->dimensions.y);
-    uchar i = 0;
     IDSImage* canvas = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
     for (; i < count; ++i) {
         uchar color = game->GetPlayerColor(first + i);
