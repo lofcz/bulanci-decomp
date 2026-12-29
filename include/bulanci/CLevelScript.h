@@ -15,6 +15,10 @@ class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource,
     CGaming* gaming;
     CGame* game;
 
+    CBulanek* FindPlayer(uchar slot);
+    void ReadShot(POINT& position, uchar& direction, uchar& slot, uchar& flags);
+    void SpawnShot(const POINT& position, uchar direction, uchar slot, uchar flags, const CDSCollection* frames = NULL);
+
     static CLevelScript* AsLevel(CDSScript* script) {
         return static_cast<CLevelScript*>(script);
     }

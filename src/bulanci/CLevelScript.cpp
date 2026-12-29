@@ -515,12 +515,17 @@ int CLevelScript::OpCreateMine(CDSScript* script) {
     return ScriptValue(new CMina(level->gaming, x, y));
 }
 
+inline CBulanek* CLevelScript::FindPlayer(uchar slot) {
+    CGameView* view = gaming->FindEntity(slot);
+    if (view && view->GetObjectClassTable()->id == CBulanek::ClassId)
+        return static_cast<CBulanek*>(view);
+    return NULL;
+}
+
 int CLevelScript::OpKillObject(CDSScript* script) {
     uchar slot = script->ReadByteExpr();
-    CGameView* view = AsLevel(script)->gaming->FindEntity(slot);
-    if (!view || view->GetObjectClassTable()->id != CBulanek::ClassId)
-        return 0;
-    return static_cast<CBulanek*>(view)->TeleportTo(-1, -1, false);
+    CBulanek* player = AsLevel(script)->FindPlayer(slot);
+    return player ? player->TeleportTo(-1, -1, false) : 0;
 }
 
 int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
@@ -528,38 +533,40 @@ int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
     int x = script->ReadSubExpr();
     int y = script->ReadSubExpr();
     bool force = script->ReadSubExpr() != 0;
-    CGameView* view = AsLevel(script)->gaming->FindEntity(slot);
-    if (view && view->GetObjectClassTable()->id == CBulanek::ClassId)
-        return static_cast<CBulanek*>(view)->TeleportTo(x, y, force);
-    return 0;
+    CBulanek* player = AsLevel(script)->FindPlayer(slot);
+    return player ? player->TeleportTo(x, y, force) : 0;
+}
+
+inline void CLevelScript::ReadShot(POINT& position, uchar& direction, uchar& slot, uchar& flags) {
+    position.x = ReadSubExpr();
+    position.y = ReadSubExpr();
+    direction = ReadByteExpr();
+    slot = ReadByteExpr();
+    flags = ReadByteExpr();
+}
+
+inline void CLevelScript::SpawnShot(const POINT& position, uchar direction, uchar slot, uchar flags,
+                                    const CDSCollection* frames) {
+    const RECT* source = slot < GameSlot::None ? &gaming->FindEntity(slot)->GetBounds() : NULL;
+    gaming->SpawnBulletAndPlaySound(position, direction, slot, flags, source, frames);
 }
 
 int CLevelScript::OpFireShot(CDSScript* script) {
     CLevelScript* level = AsLevel(script);
     POINT position;
-    position.x = script->ReadSubExpr();
-    position.y = script->ReadSubExpr();
-    uchar direction = script->ReadByteExpr();
-    uchar slot = script->ReadByteExpr();
-    uchar flags = script->ReadByteExpr();
-    const RECT* source = slot < GameSlot::None
-        ? &level->gaming->FindEntity(slot)->GetBounds() : NULL;
-    level->gaming->SpawnBulletAndPlaySound(position, direction, slot, flags, source, NULL);
+    uchar direction, slot, flags;
+    level->ReadShot(position, direction, slot, flags);
+    level->SpawnShot(position, direction, slot, flags);
     return 0;
 }
 
 int CLevelScript::OpFireShotEx(CDSScript* script) {
     CLevelScript* level = AsLevel(script);
     POINT position;
-    position.x = script->ReadSubExpr();
-    position.y = script->ReadSubExpr();
-    uchar direction = script->ReadByteExpr();
-    uchar slot = script->ReadByteExpr();
-    uchar flags = script->ReadByteExpr();
+    uchar direction, slot, flags;
+    level->ReadShot(position, direction, slot, flags);
     const CDSCollection* frames = script->ReadPointer<const CDSCollection>();
-    const RECT* source = slot < GameSlot::None
-        ? &level->gaming->FindEntity(slot)->GetBounds() : NULL;
-    level->gaming->SpawnBulletAndPlaySound(position, direction, slot, flags, source, frames);
+    level->SpawnShot(position, direction, slot, flags, frames);
     return 0;
 }
 
