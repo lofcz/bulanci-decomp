@@ -1,4 +1,5 @@
 #include "CProgressBar.h"
+#include "CDSApp.h"
 
 // !FUNC 0x0040ab90 BEGIN
 /* 40AB90-40ABB5 00025 */
@@ -18,7 +19,20 @@ char** CProgressBar::GetObjectClassTable() {
 
 // !FUNC 0x0040b1f0 BEGIN
 /* 40B1F0-40B28E 0009E */
-void CProgressBar::Render() { STUB_BODY(); }
+void CProgressBar::Render() {
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSImage::Raster* target = app->GetBackBuffer();
+    const RECT& area = screenBounds;
+    target->DrawRectOutline(&area, 0, 0xffffff);
+    if (total) {
+        RECT filled;
+        filled.left = screenBounds.left + 1;
+        filled.right = screenBounds.left + 1 + int(__int64(area.right - area.left - 2) * current / total);
+        filled.top = screenBounds.top + 1;
+        filled.bottom = screenBounds.bottom - 1;
+        target->FillRect(&filled, 0xa0a0a0, 0xffffff);
+    }
+}
 // !FUNC 0x0040b1f0 END
 
 // !FUNC 0x0040bd50 BEGIN
