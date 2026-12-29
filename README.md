@@ -53,7 +53,7 @@ checks that verification rejects the altered build.
 
 ## How the match works
 
-VC8 compiles 219 objects from the [game and engine](src/bulanci/),
+VC8 compiles 212 objects from the [game and engine](src/bulanci/),
 [headers](include/bulanci/) and [codec sources](third_party/README.md).
 The image routines retain the original handwritten x86 kernels alongside
 portable C++ implementations. The [fixed-layout linker](scripts/pe_link.py)
@@ -69,17 +69,17 @@ own address layout at `build/native/bulanci.exe`.
 ## Final report
 
 The [Objdiff report](report.json) records **100% matched code, data and
-functions**, with all 224 units complete. The first two rows account for
+functions**, with all 217 units complete. The first two rows account for
 the 3,323 functions compiled directly from source.
 
 | Category | Units | Functions | Code bytes | Data bytes |
 |---|---:|---:|---:|---:|
-| Game and engine | 161 | 2,957 | 278,692 | 29,528 |
+| Game and engine | 154 | 2,957 | 278,692 | 29,528 |
 | Source-built codecs | 57 | 366 | 117,976 | 86,500 |
 | VC8 compiler output | 4 | 467 | 12,924 | 76,682 |
 | VC8 static library | 1 | 364 | 58,262 | 12,944 |
 | Windows and DirectX SDKs | 1 | 3 | 18 | 7,844 |
-| **Total** | **224** | **4,157** | **467,872** | **213,498** |
+| **Total** | **217** | **4,157** | **467,872** | **213,498** |
 
 The [local dashboard](docs/LEAVES.md#coordinator) tracks 4,693 disassembly
 ranges, including individual exception cleanups. Objdiff counts function
