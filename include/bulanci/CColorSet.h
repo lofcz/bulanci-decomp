@@ -1,9 +1,11 @@
 #ifndef _C_COLOR_SET
 #define _C_COLOR_SET
 
-#include <globals.h>
-
-class CColorSet {
+#include "CDSView.h"
+class CColorSet : public CDSView {
+    uchar colorIndex;
+    uchar team;
+    CDSImage* image;
 public:
 	// !DECL 0x0040aed0 BEGIN
 	/* 40AED0 */ void CColorSet_Render(void* param_1);
@@ -24,7 +26,7 @@ public:
 	/* 40B7C0 */ void CColorSet_dtor(uchar param_1);
 	// !DECL 0x0040b7c0 END
 	// !DECL 0x0040cc60 BEGIN
-	/* 40CC60 */ void CColorSet_SetColorIndex(uchar param_1);
+	/* 40CC60 */ void CColorSet_SetColorIndex(uchar index);
 	// !DECL 0x0040cc60 END
 	// !DECL 0x0040ccc0 BEGIN
 	/* 40CCC0 */ uchar CColorSet_LoadData(uchar* param_1);

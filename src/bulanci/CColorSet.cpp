@@ -1,4 +1,5 @@
 #include "CColorSet.h"
+#include "_Globals.h"
 
 // !FUNC 0x0040aed0 BEGIN
 /* 40AED0-40AFCB 000FB */
@@ -34,7 +35,16 @@ void CColorSet::CColorSet_dtor(uchar param_1) { STUB_BODY(); }
 
 // !FUNC 0x0040cc60 BEGIN
 /* 40CC60-40CCB5 00055 */
-void CColorSet::CColorSet_SetColorIndex(uchar param_1) { STUB_BODY(); }
+void CColorSet::CColorSet_SetColorIndex(uchar index) {
+    if (index > 7)
+        index = 7;
+    if (index != colorIndex) {
+        colorIndex = index;
+        viewVtable()->invalidate(this, 0, false);
+        _Globals::CStartGame2_EnqueueEvent_NullSafe(static_cast<IDSEventHandler*>(parent),
+            0x400, 0xd1, (colorIndex << 8) + team, 0);
+    }
+}
 // !FUNC 0x0040cc60 END
 
 // !FUNC 0x0040ccc0 BEGIN
