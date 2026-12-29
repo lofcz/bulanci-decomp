@@ -11,6 +11,11 @@ struct CDSClassRegistry {
     ~CDSClassRegistry() {}
 };
 
+template<class T>
+inline T* CDSObject::CheckedCast(const CDSClassRegistry& type) {
+    return static_cast<T*>(CheckedCast(type.id));
+}
+
 struct CDSInterfaceLink;
 
 struct ClassRegEntry {

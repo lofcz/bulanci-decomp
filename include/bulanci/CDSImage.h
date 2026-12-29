@@ -139,13 +139,13 @@ public:
         RasterRef() : image(NULL) {}
         explicit RasterRef(CDSObject* resource) : image(NULL) {
             if (resource)
-                image = static_cast<Raster*>(resource->CheckedCast(imageInterfaceType.id));
+                image = resource->CheckedCast<Raster>(imageInterfaceType);
         }
         Raster* AssignResource(CDSObject* next) {
             if (image)
                 image->Release();
             if (next)
-                image = static_cast<Raster*>(next->CheckedCast(imageInterfaceType.id));
+                image = next->CheckedCast<Raster>(imageInterfaceType);
             return image;
         }
         void Clear();

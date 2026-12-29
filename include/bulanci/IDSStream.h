@@ -86,7 +86,7 @@ public:
     void operator=(T* value) { object = value; }
     T* Attach(CDSObject* owner, const CDSClassRegistry& type) {
         if (owner)
-            object = static_cast<T*>(owner->CheckedCast(type.id));
+            object = owner->CheckedCast<T>(type);
         return object;
     }
 

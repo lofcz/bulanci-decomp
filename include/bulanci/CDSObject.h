@@ -21,6 +21,9 @@ public:
     }
 
     template<class T>
+    T* CheckedCast(const CDSClassRegistry& type);
+
+    template<class T>
     T* TryCast() {
         return static_cast<T*>(TryCast(T::InterfaceId));
     }

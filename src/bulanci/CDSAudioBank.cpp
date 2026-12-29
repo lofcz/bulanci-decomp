@@ -20,7 +20,7 @@ CDSInterfaceLink audioBankStreamable(&audioBankClass, &streamableInterface,
 CDSAudioPlayer* CDSAudioBank::TriggerBankSample(uint channel, CDSAudioBank* bank, int index, int pan,
                                                 IDSEventHandler* receiver, bool preload) {
     if (!bank)
-        bank = static_cast<CBulanci*>(dsApp)->defaultSoundBank;
+        bank = CBulanci::GetApp()->defaultSoundBank;
     return CDSAudioPlayer::Create(channel, bank->GetSample(index), pan, receiver, preload);
 }
 
@@ -63,8 +63,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
         stream->ReadBytes(&sourceKey, sizeof(sourceKey));
         IDSStorage* storage = info ? info->owner : 0;
         CDSObject* resource = storage->GetResource(sourceKey, 0);
-        if (resource)
-            source = static_cast<IDSAudioSource*>(resource->CheckedCast(audioSourceInterface.id));
+        source.Attach(resource, audioSourceInterface);
 
         uint skipBytes;
         int sampleCount;
