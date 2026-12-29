@@ -19,7 +19,6 @@ public:
     enum { ScreenWidth = 800, ScreenHeight = 600 };
 private:
     enum { HiddenCursor, GunCursor };
-    friend class CLevelScript;
     friend class CDSAudioBank;
     friend class CGaming;
     CMenu* menu;

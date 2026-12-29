@@ -23,8 +23,6 @@ STATIC_ASSERT(sizeof(PauseEntry) == 8);
 
 class CGameView : public CDSView {
     friend class CGaming;
-    friend class CShot;
-    friend class CLevelScript;
 protected:
     bool depthSorted;
     bool active;
@@ -39,6 +37,12 @@ public:
     static ClassRegEntry classInfo;
     CGameView() { InitEntity(); }
     uchar GetSlot() const { return slot; }
+    void SetActive(bool enabled) { active = enabled; }
+    void SetFireThrough(bool enabled) { fireThrough = enabled; }
+    void SetCollisionBounds(const ViewRect& rect) {
+        collision = rect;
+        active = true;
+    }
     CGaming* GetGaming() const { return gaming; }
     uchar GetPickupKind() const { return static_cast<uchar>(userData); }
     void SetPickupKind(uchar kind) { userData = kind; }

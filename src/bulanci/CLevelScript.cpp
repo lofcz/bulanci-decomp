@@ -134,7 +134,7 @@ void CLevelScript::ReleaseObject() {
 
 int CLevelScript::OpSetActive(CDSScript* script) {
     CGameView* view = script->ReadPointer<CGameView>();
-    view->active = script->ReadSubExpr() > 0;
+    view->SetActive(script->ReadSubExpr() > 0);
     return ScriptValue(view);
 }
 
@@ -252,7 +252,7 @@ int CLevelScript::OpSeekAnim(CDSScript* script) {
     CAnim* anim = script->ReadPointer<CAnim>();
     int frame = script->ReadSubExpr();
     if (anim && anim->GetObjectClassTable()->Contains(&CAnim::classInfo)) {
-        anim->player.SeekToFrame(frame);
+        anim->SeekToFrame(frame);
         return ScriptValue(anim);
     }
     return 0;
@@ -289,7 +289,7 @@ int CLevelScript::OpFreeObject(CDSScript* script) {
 
 int CLevelScript::OpEnableFireThrough(CDSScript* script) {
     CGameView* view = script->ReadPointer<CGameView>();
-    view->fireThrough = script->ReadSubExpr() != 0;
+    view->SetFireThrough(script->ReadSubExpr() != 0);
     return ScriptValue(view);
 }
 
@@ -307,8 +307,7 @@ int CLevelScript::OpSetObstacleBounds(CDSScript* script) {
     bounds.topLeft.y = script->ReadSubExpr();
     bounds.bottomRight.x = script->ReadSubExpr();
     bounds.bottomRight.y = script->ReadSubExpr();
-    view->collision = bounds;
-    view->active = true;
+    view->SetCollisionBounds(bounds);
     return ScriptValue(view);
 }
 
@@ -376,9 +375,7 @@ int CLevelScript::OpIsAnimationPlaying(CDSScript* script) {
     CGameView* view = script->ReadPointer<CGameView>();
     if (!view || !view->GetObjectClassTable()->Contains(&CAnim::classInfo))
         return 0;
-    CDSVideoPlayer& player = static_cast<CAnim*>(view)->player;
-    EventSlot* slot = player.GetEventSlot(CDSVideoPlayer::FrameTimer);
-    return (slot->flags & EventSlot::Suspended) != EventSlot::Suspended;
+    return static_cast<CAnim*>(view)->IsPlaying();
 }
 
 int CLevelScript::OpNewCollection(CDSScript*) {

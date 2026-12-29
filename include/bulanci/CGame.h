@@ -21,7 +21,6 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     static CDSInterfaceLink updatedLink;
     static CDSInterfaceLink subjectLink;
 
-    friend class CBulanek;
     friend class CBulanci;
     friend class CStartGame2;
     friend class CScore;

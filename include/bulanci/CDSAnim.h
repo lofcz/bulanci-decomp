@@ -6,7 +6,6 @@
 class IDSVideoSource;
 
 class __declspec(novtable) IDSAnim : public IDSInterface {
-    friend class CLevelScript;
 protected:
     IDSBitmap* bitmap;
     CDSView* owner;
@@ -26,6 +25,12 @@ public:
     void OnShow(uchar shown);
     void PauseIfPlaying();
     void SetStopFrame(uint index);
+    void SeekToFrame(int frame) { player.SeekToFrame(frame); }
+    bool IsPlaying() {
+        typedef IDSUpdated::EventSlot EventSlot;
+        EventSlot* slot = player.GetEventSlot(CDSVideoPlayer::FrameTimer);
+        return (slot->flags & EventSlot::Suspended) != EventSlot::Suspended;
+    }
     void SetTimelineActive(uchar repeat);
 };
 

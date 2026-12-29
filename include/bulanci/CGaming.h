@@ -36,7 +36,7 @@ class CGaming : public CDSView, public IDSUpdated {
     enum BonusSound {
         TimeSound = 31, InvisibilitySound, AmmoSound, OpponentBonusSound, ShieldSound
     };
-    enum { NoCloseCommand = 0xffff, BasicWeaponCount = 2, ShotFrameCount = 16 };
+    enum { NoCloseCommand = 0xffff, BasicWeaponCount = 2, ShotFrameCount = (ShotMask + 1) * GameDirection::Count };
     enum {
         BonusDelayMs = 25000, BonusLifetimeMs = 10000, WeaponDelayMs = 5000,
         TrainingWeaponDelayMs = 10000, VampireDelayMs = 7000
