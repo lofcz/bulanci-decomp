@@ -214,6 +214,41 @@ class VerifyOwnerTest(unittest.TestCase):
         struct.pack_into("<I", obj, data + 4 * position, self.coff.symbol(self.row["symbol"]).index)
         self.reject(bytes(obj), self.row, self.trusted)
 
+    def test_cleanup_relocation_cannot_retarget_by_addend(self):
+        # A compensating addend preserves every relocated byte even though
+        # the object no longer names the delete function as its target.
+        handler = self.coff.symbol(self.handler)
+        code = self.coff.sections[handler.section]
+        index, rel = next((i, r) for i, r in enumerate(code.relocations)
+                          if r.offset < handler.value and r.symbol.name == "??3@YAXPAX@Z")
+        data, table = struct.unpack_from("<II", self.obj, self.header(self.handler) + 20)
+        other = self.coff.symbol("@__security_check_cookie@4")
+        for symbol, address in ((other, self.trusted[other.name]),
+                                (handler, self.row["bindings"][self.handler])):
+            obj = bytearray(self.obj)
+            delta = self.trusted[rel.symbol.name] - address
+            struct.pack_into("<I", obj, data + rel.offset, delta & 0xFFFFFFFF)
+            struct.pack_into("<I", obj, table + 10 * index + 4, symbol.index)
+            self.reject(bytes(obj), self.row, self.trusted)
+
+    def test_preapplied_cleanup_target_is_not_a_relocation(self):
+        handler = self.coff.symbol(self.handler)
+        code = self.coff.sections[handler.section]
+        rel = code.relocations[0]
+        self.assertEqual(rel.symbol.name, "??3@YAXPAX@Z")
+        base = self.row["bindings"][self.handler] - handler.value
+        header = self.header(self.handler)
+        data, table = struct.unpack_from("<II", self.obj, header + 20)
+        symbols, = struct.unpack_from("<I", self.obj, 8)
+        decl, = [s for s in code.symbols if s.name == code.name]
+        obj = bytearray(self.obj)
+        count = len(code.relocations) - 1
+        struct.pack_into("<I", obj, header + 24, table + 10)
+        struct.pack_into("<H", obj, header + 32, count)
+        struct.pack_into("<H", obj, symbols + (decl.index + 1) * 18 + 4, count)
+        obj[data + rel.offset:data + rel.offset + 4] = leaf.original(base + rel.offset, 4)
+        self.reject(bytes(obj), self.row, self.trusted)
+
     def test_batch_requires_verified_archive_and_object(self):
         rows = {int(r["va"], 0): r for r in (self.row, self.scalar)}
         objects = {self.row["source"]: self.obj}

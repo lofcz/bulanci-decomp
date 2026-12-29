@@ -161,6 +161,29 @@ def prove_tables(fi, off, sec, owner, primary, code, bases, trusted):
     need(not fields, "missing xdata relocation")
 
 
+def prove_cleanups(code, handler, data):
+    """Require one complete call per VC8 unwind action, including array cleanup."""
+    actions = [s for s in code.symbols if s.name.startswith("__unwindfunclet$")]
+    referenced = {r.symbol for r in data.relocations if r.symbol.name.startswith("__unwindfunclet$")}
+    need(set(actions) == referenced, "orphan or missing unwind action")
+    starts = sorted(s.value for s in actions) + [handler.value]
+    need(starts[0] == 0, "unowned EH code prefix")
+    calls = [r for r in sites(code) if r.offset < handler.value]
+    for start, end in zip(starts, starts[1:]):
+        refs = [r for r in calls if start <= r.offset < end]
+        need(
+            [r.type for r in refs] in ([20], [6, 20])
+            and all(r.symbol.storage == 2 and not r.addend and r.offset + 4 <= end for r in refs),
+            "invalid cleanup relocation",
+        )
+        if len(refs) == 2:
+            need(
+                refs[0].symbol.name.startswith("??1")
+                and refs[1].symbol.name == "??_M@YGXPAXIHP6EX0@Z@Z",
+                "invalid array destructor callback",
+            )
+
+
 def verify_owner(obj, row, trusted, *, conflicts=()):
     """Use one normalized, previously verified row. Only caller-approved external VAs."""
     ans = {"status": "blocked", "sections": [], "reason": "", "owner": row["symbol"], "va": row["va"]}
@@ -260,6 +283,7 @@ def _verify_pair(obj, ans, h_va, trusted, conflicts, parent_bindings=None):
                     and sym.type == (32 if s is code else 0),
                     "invalid external " + sym.name,
                 )
+    prove_cleanups(code, h, data)
     start = h_va - h.value
     need(start + code.size <= va or va + primary.size <= start, "parent/child overlap")
     reader, infos = image()
