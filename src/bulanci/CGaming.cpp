@@ -1,4 +1,7 @@
 #include "CGaming.h"
+#include "CDSAllocator.h"
+#include "CDSVideoPlayer.h"
+#include <string.h>
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
 #include "CGame.h"
@@ -20,6 +23,8 @@
 #include "CDSWavStream.h"
 #include "CDSFileStream.h"
 #include "CDSException.h"
+
+extern CDynPtrArray activePlayers;
 
 static inline CBulanci* App() { return static_cast<CBulanci*>(DAT_004b3b88); }
 #include <string.h>
@@ -806,7 +811,85 @@ void CGaming::OnShow(uchar shown) {
 
 // !FUNC 0x0041c290 BEGIN
 /* 41C290-41C525 00295 */
-// Declaration in CGaming.h, pause and resume logic under verification.
+void CGaming::RunPreMatchModal() {
+    game->BeginMessageBuffering();
+    uchar saved[256];
+    memcpy(saved, static_cast<CDSApp*>(DAT_004b3b88)->keyState, sizeof(saved));
+    saved[27] = 1;
+
+    CDynPtrArray entries;
+    CollectPauseTimers(&entries);
+    CGameView* view = static_cast<CGameView*>(entityRoot->GetFirstChild());
+    while (view) {
+        view->QueuePlayback(&entries);
+        view = static_cast<CGameView*>(view->nextSibling());
+    }
+    game->CollectPauseTimers(&entries);
+    CLevelScript* level = static_cast<CLevelScript*>(script);
+    level->QueueActiveTimers(&entries);
+    for (int i = activePlayers.size; i; ) {
+        CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(activePlayers.entries[i - 1]);
+        uchar playing = player->active;
+        --i;
+        if (playing)
+            PauseEntry::Append(&entries, PauseEntry::Audio, player);
+    }
+
+    for (int i = entries.size; i; ) {
+        PauseEntry* entry = static_cast<PauseEntry*>(entries.entries[i - 1]);
+        PauseEntry::Kind kind = entry->kind;
+        --i;
+        switch (kind) {
+        case PauseEntry::Video:
+            static_cast<CDSVideoPlayer*>(entry->target)->SuspendClock();
+            break;
+        case PauseEntry::Timer: {
+            IDSUpdated::EventSlot* slot = static_cast<IDSUpdated::EventSlot*>(entry->target);
+            slot->owner->Scheduler_SuspendSlot(slot->index);
+            break;
+        }
+        case PauseEntry::Audio: {
+            CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(entry->target);
+            player->AddRef();
+            player->CDSAudioPlayer_Stop(0);
+            break;
+        }
+        }
+    }
+
+    uint pausedAt = DAT_004b3bd8;
+    static_cast<CBulanci*>(DAT_004b3b88)->cursor = 1;
+    RefreshInputChainCursor();
+    pauseAudio->CDSAudioPlayer_Play(1);
+    pauseDialog->CDSView_DoModal(0);
+    pauseAudio->CDSAudioPlayer_Stop(1);
+    static_cast<CBulanci*>(DAT_004b3b88)->cursor = 0;
+    RefreshInputChainCursor();
+
+    for (int i = entries.size; i; ) {
+        PauseEntry* entry = static_cast<PauseEntry*>(entries.entries[--i]);
+        switch (entry->kind) {
+        case PauseEntry::Video:
+            static_cast<CDSVideoPlayer*>(entry->target)->ResumeClock();
+            break;
+        case PauseEntry::Timer: {
+            IDSUpdated::EventSlot* slot = static_cast<IDSUpdated::EventSlot*>(entry->target);
+            slot->owner->Scheduler_ResumeSlot(slot->index, pausedAt);
+            break;
+        }
+        case PauseEntry::Audio: {
+            CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(entry->target);
+            player->ResumePlayback();
+            player->ReleaseObject();
+            break;
+        }
+        }
+        DAT_004b7c94.Free(entry);
+    }
+
+    static_cast<CDSApp*>(DAT_004b3b88)->SyncKeyLatchAfterModal(saved);
+    game->DrainRecordedNetMessages();
+}
 // !FUNC 0x0041c290 END
 
 // !FUNC 0x0041d5f0 BEGIN
