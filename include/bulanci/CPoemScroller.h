@@ -77,15 +77,9 @@ public:
 	// !DECL 0x004365f0 BEGIN
 	/* 4365F0 */ uchar CPoemScroller_FillRect(int* param_1, uint param_2, int param_3);
 	// !DECL 0x004365f0 END
-	// !DECL 0x00436760 BEGIN
-	/* 436760 */ uchar CPoemScroller_ClearBlitMask(int param_1);
-	// !DECL 0x00436760 END
 	// !DECL 0x00436770 BEGIN
 	/* 436770 */ uchar BlitOpaqueFallback(int* param_1, void* param_2, int* param_3);
 	// !DECL 0x00436770 END
-	// !DECL 0x004368d0 BEGIN
-	/* 4368D0 */ uchar BlitDispatch(int* param_1, void* param_2, int* param_3, uint* param_4);
-	// !DECL 0x004368d0 END
 	// !DECL 0x00436e10 BEGIN
 	/* 436E10 */ uchar CPoemScroller_SetBlitMask(int param_1);
 	// !DECL 0x00436e10 END

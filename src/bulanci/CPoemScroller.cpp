@@ -124,20 +124,12 @@ uchar CPoemScroller::CPoemScroller_DrawRectOutline(int* param_1, uint param_2, i
 uchar CPoemScroller::CPoemScroller_FillRect(int* param_1, uint param_2, int param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x004365f0 END
 
-// !FUNC 0x00436760 BEGIN
-/* 436760-436768 00008 */
-uchar CPoemScroller::CPoemScroller_ClearBlitMask(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00436760 END
 
 // !FUNC 0x00436770 BEGIN
 /* 436770-4368D0 00160 */
 uchar CPoemScroller::BlitOpaqueFallback(int* param_1, void* param_2, int* param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x00436770 END
 
-// !FUNC 0x004368d0 BEGIN
-/* 4368D0-436C60 00390 */
-uchar CPoemScroller::BlitDispatch(int* param_1, void* param_2, int* param_3, uint* param_4) { STUB_BODY(); return 0; }
-// !FUNC 0x004368d0 END
 
 // !FUNC 0x00436e10 BEGIN
 /* 436E10-436E3B 0002B */
