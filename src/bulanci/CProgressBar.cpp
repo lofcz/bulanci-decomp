@@ -1,5 +1,14 @@
 #include "CProgressBar.h"
 
+// !FUNC 0x0040ab90 BEGIN
+/* 40AB90-40ABB5 00025 */
+void CProgressBar::StoreAndInvalidate(uint value, uint maximum) {
+    total = maximum;
+    current = value;
+    viewVtable()->invalidate(this, 0, false);
+}
+// !FUNC 0x0040ab90 END
+
 // !FUNC 0x0040ad80 BEGIN
 /* 40AD80-40AD86 00006 */
 uchar* CProgressBar::CProgressBar_GetTypeDescriptor() {

@@ -1,10 +1,16 @@
 #ifndef _C_PROGRESS_BAR
 #define _C_PROGRESS_BAR
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CProgressBar {
+class CProgressBar : public CDSView {
+    uint total;
+    uint current;
+
 public:
+	// !DECL 0x0040ab90 BEGIN
+	/* 40AB90 */ void StoreAndInvalidate(uint value, uint maximum);
+	// !DECL 0x0040ab90 END
 	// !DECL 0x0040ad80 BEGIN
 	/* 40AD80 */ uchar* CProgressBar_GetTypeDescriptor();
 	// !DECL 0x0040ad80 END
