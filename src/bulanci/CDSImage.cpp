@@ -15,8 +15,54 @@
 struct PixelOps {
     uint (__cdecl *read)(int x, int y, int stride, const void* plane);
     void (__cdecl *write)(int x, int y, uint color, int stride, void* plane);
+
+    // Indexed pixels start at the high end of each byte.
+    template<uint Bits>
+    static uint ReadPacked(int x, int y, int stride, const void* plane) {
+        const uint perByte = 8 / Bits;
+        const uint shift = (perByte - 1 - x % perByte) * Bits;
+        const uchar* row = static_cast<const uchar*>(plane) + y * stride;
+        return (row[x / perByte] >> shift) & ((1u << Bits) - 1);
+    }
+
+    template<uint Bits>
+    static void WritePacked(int x, int y, uint color, int stride, void* plane) {
+        const uint perByte = 8 / Bits;
+        const uint shift = (perByte - 1 - x % perByte) * Bits;
+        const uint mask = (1u << Bits) - 1;
+        uchar* row = static_cast<uchar*>(plane) + y * stride;
+        uchar& pixel = row[x / perByte];
+        pixel = static_cast<uchar>((pixel & ~(mask << shift)) | ((color & mask) << shift));
+    }
+
+    // Byte addressing also handles the unaligned rows of packed images.
+    template<uint Bytes>
+    static uint ReadBytes(int x, int y, int stride, const void* plane) {
+        const uchar* pixel = static_cast<const uchar*>(plane) + y * stride + x * Bytes;
+        uint value = 0;
+        for (uint i = 0; i < Bytes; ++i)
+            value |= static_cast<uint>(pixel[i]) << (8 * i);
+        return value;
+    }
+
+    template<uint Bytes>
+    static void WriteBytes(int x, int y, uint color, int stride, void* plane) {
+        uchar* pixel = static_cast<uchar*>(plane) + y * stride + x * Bytes;
+        for (uint i = 0; i < Bytes; ++i)
+            pixel[i] = static_cast<uchar>(color >> (8 * i));
+    }
 };
-extern const PixelOps pixelOps_004b0070[];
+
+extern const PixelOps pixelOps_004b0070[] = {
+    {PixelOps::ReadPacked<1>, PixelOps::WritePacked<1>},
+    {PixelOps::ReadPacked<2>, PixelOps::WritePacked<2>},
+    {PixelOps::ReadPacked<4>, PixelOps::WritePacked<4>},
+    {PixelOps::ReadBytes<1>, PixelOps::WriteBytes<1>},
+    {PixelOps::ReadBytes<2>, PixelOps::WriteBytes<2>},
+    {PixelOps::ReadBytes<3>, PixelOps::WriteBytes<3>},
+    {PixelOps::ReadBytes<4>, PixelOps::WriteBytes<4>},
+    {0, 0}
+};
 
 struct tagBITMAPINFOHEADER {
     DWORD biSize;
@@ -60,6 +106,76 @@ static inline void TranslateRect(CDSRect& area, int x, int y) {
     area.bottom += y;
 }
 // !PROLOGUE END
+
+// !FUNC 0x00435d00 BEGIN
+/* 435D00-435D30 00030 */
+template uint PixelOps::ReadPacked<1>(int, int, int, const void*);
+// !FUNC 0x00435d00 END
+
+// !FUNC 0x00435d30 BEGIN
+/* 435D30-435D62 00032 */
+template uint PixelOps::ReadPacked<2>(int, int, int, const void*);
+// !FUNC 0x00435d30 END
+
+// !FUNC 0x00435d70 BEGIN
+/* 435D70-435DA2 00032 */
+template uint PixelOps::ReadPacked<4>(int, int, int, const void*);
+// !FUNC 0x00435d70 END
+
+// !FUNC 0x00435db0 BEGIN
+/* 435DB0-435DCA 0001A */
+template uint PixelOps::ReadBytes<1>(int, int, int, const void*);
+// !FUNC 0x00435db0 END
+
+// !FUNC 0x00435dd0 BEGIN
+/* 435DD0-435DEF 0001F */
+template uint PixelOps::ReadBytes<2>(int, int, int, const void*);
+// !FUNC 0x00435dd0 END
+
+// !FUNC 0x00435df0 BEGIN
+/* 435DF0-435E19 00029 */
+template uint PixelOps::ReadBytes<3>(int, int, int, const void*);
+// !FUNC 0x00435df0 END
+
+// !FUNC 0x00435e20 BEGIN
+/* 435E20-435E3D 0001D */
+template uint PixelOps::ReadBytes<4>(int, int, int, const void*);
+// !FUNC 0x00435e20 END
+
+// !FUNC 0x00435e40 BEGIN
+/* 435E40-435E85 00045 */
+template void PixelOps::WritePacked<1>(int, int, uint, int, void*);
+// !FUNC 0x00435e40 END
+
+// !FUNC 0x00435e90 BEGIN
+/* 435E90-435ED7 00047 */
+template void PixelOps::WritePacked<2>(int, int, uint, int, void*);
+// !FUNC 0x00435e90 END
+
+// !FUNC 0x00435ee0 BEGIN
+/* 435EE0-435F27 00047 */
+template void PixelOps::WritePacked<4>(int, int, uint, int, void*);
+// !FUNC 0x00435ee0 END
+
+// !FUNC 0x00435f30 BEGIN
+/* 435F30-435F4C 0001C */
+template void PixelOps::WriteBytes<1>(int, int, uint, int, void*);
+// !FUNC 0x00435f30 END
+
+// !FUNC 0x00435f50 BEGIN
+/* 435F50-435F71 00021 */
+template void PixelOps::WriteBytes<2>(int, int, uint, int, void*);
+// !FUNC 0x00435f50 END
+
+// !FUNC 0x00435f80 BEGIN
+/* 435F80-435FAB 0002B */
+template void PixelOps::WriteBytes<3>(int, int, uint, int, void*);
+// !FUNC 0x00435f80 END
+
+// !FUNC 0x00435fb0 BEGIN
+/* 435FB0-435FD1 00021 */
+template void PixelOps::WriteBytes<4>(int, int, uint, int, void*);
+// !FUNC 0x00435fb0 END
 
 // !FUNC 0x0047d480 BEGIN
 /* 47D480-47D498 00018 */

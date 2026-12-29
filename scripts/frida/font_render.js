@@ -10,6 +10,8 @@ const render = new NativeFunction(library.getExportByName("RenderText"),
 const blit = new NativeFunction(library.getExportByName("Blit"),
     "void", ["pointer", "pointer", "pointer", "pointer", "pointer", "pointer", "int"],
     {traps: "none"});
+const checkPixels = new NativeFunction(library.getExportByName("CheckPixels"),
+    "int", ["pointer", "pointer", "pointer", "pointer", "pointer", "int"], {traps: "none"});
 const compare = new NativeFunction(Process.getModuleByName("msvcrt.dll").getExportByName("memcmp"),
     "int", ["pointer", "pointer", "uint"], {traps: "none"});
 
@@ -98,9 +100,9 @@ function rasterCases(surface) {
         [left, top, right, bottom].forEach((value, i) => bounds.add(4 * i).writeS32(value));
         return bounds;
     }
-    function image(format, salt) {
+    function image(format, salt, extra = 0, bottomUp = false) {
         const copy = clone(surface, 0x48);
-        const stride = Math.ceil(width * bits[format] / 32) * 4;
+        const stride = Math.ceil(width * bits[format] / 32) * 4 + extra;
         const entries = 2 ** Math.min(bits[format], 24);
         const palette = entries <= 256 ? entries * 4 : 0;
         const size = guard + palette + stride * height + guard;
@@ -108,10 +110,10 @@ function rasterCases(surface) {
         copy.add(4).writeS32(width);
         copy.add(8).writeS32(height);
         copy.add(12).writeS32(format);
-        copy.add(16).writeS32(stride);
+        copy.add(16).writeS32(bottomUp ? -stride : stride);
         copy.add(20).writeS32(-1);
         copy.add(24).writeU8(255);
-        copy.add(28).writePointer(pixels.add(guard));
+        copy.add(28).writePointer(pixels.add(guard + (bottomUp ? (height - 1) * stride : 0)));
         copy.add(32).writePointer(NULL);
         Memory.copy(copy.add(36), box(1, 1, width - 1, height - 1), 16);
         copy.add(52).writeS32(entries);
@@ -136,8 +138,16 @@ function rasterCases(surface) {
         {alpha: 0, skip: true}, {from: empty, skip: true}, {to: empty, skip: true},
         {from: mismatch, skip: true}
     ];
-    let pairs = 0, changed = 0;
+    let pairs = 0, changed = 0, stores = 0;
     for (let src = 0; src < bits.length; ++src) {
+        for (const [extra, bottomUp] of [[0, false], [3, false], [1, true]]) {
+            const game = image(src, 47, extra, bottomUp);
+            const test = image(src, 47, extra, bottomUp);
+            const count = checkPixels(base, game.copy, test.copy, game.pixels, test.pixels, game.size);
+            check(count === width * height * 3,
+                  "pixel format " + src + " stride " + game.copy.add(16).readS32() + " status " + count);
+            stores += count;
+        }
         const input = image(src, 139);
         for (let dst = 0; dst < bits.length; ++dst) {
             const game = image(dst, 23);
@@ -165,7 +175,7 @@ function rasterCases(surface) {
             }
         }
     }
-    send({pairs, changed});
+    send({pairs, changed, stores});
 }
 
 function probes(state) {

@@ -53,26 +53,34 @@ void CDSMemoryException::ThrowBadAlloc(uint bytes) {
     throw bytes;
 }
 
-// Pixel access and conversion use the same seven read/write kernels as the game.
-struct PixelOps {
-    uint (__cdecl *read)(int, int, int, const void*);
-    void (__cdecl *write)(int, int, uint, int, void*);
-};
-
-template<int Format>
-static uint Read(int x, int y, int stride, const void* plane) {
-    return Original<const PixelOps*>(0x4b0070)[Format].read(x, y, stride, plane);
+// Check each raw index or color before and after each store. Comparing the
+// entire allocation also covers neighboring packed pixels and row padding.
+extern "C" __declspec(dllexport) int __cdecl CheckPixels(uchar* base, IDSImage* game,
+        IDSImage* test, const uchar* expected, const uchar* actual, int size) {
+    BindGame(base);
+    typedef uint (__thiscall *Read)(IDSImage*, int, int);
+    typedef bool (__thiscall *Write)(IDSImage*, int, int, uint);
+    const Read read = Original<Read>(0x436130);
+    const Write write = Original<Write>(0x436160);
+    int count = 0;
+    for (int y = 0; y < game->dimensions.y; ++y) {
+        for (int x = 0; x < game->dimensions.x; ++x) {
+            const uint colors[] = {0, 0xffffffff, 0x170b6f53u * (x + 1) + 0x8531fd27u * y};
+            for (int i = 0; i < 3; ++i) {
+                if (read(game, x, y) != test->ReadPixel(x, y))
+                    return -1;
+                if (!write(game, x, y, colors[i]) || !test->WritePixel(x, y, colors[i]))
+                    return -2;
+                if (read(game, x, y) != test->ReadPixel(x, y))
+                    return -3;
+                if (memcmp(expected, actual, size))
+                    return -4;
+                ++count;
+            }
+        }
+    }
+    return count;
 }
-
-template<int Format>
-static void Write(int x, int y, uint color, int stride, void* plane) {
-    Original<const PixelOps*>(0x4b0070)[Format].write(x, y, color, stride, plane);
-}
-
-extern const PixelOps pixelOps_004b0070[] = {
-    {Read<0>, Write<0>}, {Read<1>, Write<1>}, {Read<2>, Write<2>}, {Read<3>, Write<3>},
-    {Read<4>, Write<4>}, {Read<5>, Write<5>}, {Read<6>, Write<6>}
-};
 
 extern "C" __declspec(dllexport) void __cdecl Blit(uchar* base, IDSImage* target,
         const RECT* dest, IDSImage* source, const RECT* area, const uint* options, int reference) {

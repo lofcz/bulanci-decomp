@@ -27,6 +27,20 @@ METHODS = {
     "CDsString": {"00437440": "?Convert@?$CDsNarrowConverter@$0EAA@@@"},
     "CDSImage": {
         "00435c20": "?ColorDistanceL1@CDSColor@@",
+        "00435d00": "??$ReadPacked@$00@PixelOps@@",
+        "00435e40": "??$WritePacked@$00@PixelOps@@",
+        "00435d30": "??$ReadPacked@$01@PixelOps@@",
+        "00435e90": "??$WritePacked@$01@PixelOps@@",
+        "00435d70": "??$ReadPacked@$03@PixelOps@@",
+        "00435ee0": "??$WritePacked@$03@PixelOps@@",
+        "00435db0": "??$ReadBytes@$00@PixelOps@@",
+        "00435f30": "??$WriteBytes@$00@PixelOps@@",
+        "00435dd0": "??$ReadBytes@$01@PixelOps@@",
+        "00435f50": "??$WriteBytes@$01@PixelOps@@",
+        "00435df0": "??$ReadBytes@$02@PixelOps@@",
+        "00435f80": "??$WriteBytes@$02@PixelOps@@",
+        "00435e20": "??$ReadBytes@$03@PixelOps@@",
+        "00435fb0": "??$WriteBytes@$03@PixelOps@@",
         "004360d0": "?GetPaletteBuffer@IDSImage@@",
         "004360f0": "?GetColorPlane@IDSImage@@",
         "00436110": "?GetPaletteEntry@IDSImage@@",
@@ -164,6 +178,9 @@ def run_game(work, output):
     print(f"{len(live)} game calls, {len(changed)} changed surfaces, {len(probes)} additional cases")
     if len(dispatch) != 1 or dispatch[0]["pairs"] != 784 or not dispatch[0]["changed"]:
         raise RuntimeError(f"incomplete blit verification {dispatch}")
+    if dispatch[0]["stores"] != 7 * 3 * 24 * 12 * 3:
+        raise RuntimeError(f"incomplete pixel verification {dispatch}")
+    print(f"{dispatch[0]['stores']} pixel writes checked before and after across seven formats")
     print(f"784 raster comparisons, {dispatch[0]['changed']} changed buffers across 49 format pairs")
     print("All bounds, clips and pixel buffers agree.")
 
