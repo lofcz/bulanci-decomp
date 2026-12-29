@@ -2,9 +2,44 @@
 #include "CDSApp.h"
 #include "CDSStrmResInfo.h"
 #include "CIcon.h"
+#include "CHistoryView.h"
 
 // !FUNC 0x00422f70 BEGIN
 /* 422F70-423125 001B5 */
+void CHistoryDlg::LoadHistoryPage(int index) {
+    if (index < 0)
+        index = 0;
+    if (index >= pages.size)
+        index = pages.size - 1;
+    if (index == pageIndex)
+        return;
+    if (pageView) {
+        DetachChild(pageView);
+        pageView->ReleaseObject();
+        currentPage = 0;
+    }
+    if (index != -1) {
+        pageIndex = index;
+        IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+        currentPage = reinterpret_cast<CHelpScript*>(resources->GetResource(reinterpret_cast<uint>(pages[index]), 0));
+        currentPage->Detach();
+        pageView = new CHistoryView;
+        currentPage->SetBoundParentView(pageView);
+        int argument = 1;
+        currentPage->CallExport(0, 1, &argument);
+        CDSView_AddChild(pageView, icons[0]);
+    }
+    for (int i = 4; i != 0;)
+        icons[--i]->CDSView_DisableWidget();
+    if (pageIndex > 0) {
+        icons[0]->CDSView_EnableWidget();
+        icons[1]->CDSView_EnableWidget();
+    }
+    if (pageIndex >= 0 && pageIndex + 1 < pages.size) {
+        icons[2]->CDSView_EnableWidget();
+        icons[3]->CDSView_EnableWidget();
+    }
+}
 // !FUNC 0x00422f70 END
 
 // !FUNC 0x00423130 BEGIN
@@ -68,8 +103,7 @@ char** CHistoryDlg::GetObjectClassTable() {
 // !FUNC 0x00423470 BEGIN
 /* 423470-423522 000B2 */
 CHistoryDlg::~CHistoryDlg() {
-    currentPage.Release();
-    currentPage.page = 0;
+    currentPage = 0;
 }
 // !FUNC 0x00423470 END
 

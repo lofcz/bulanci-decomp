@@ -3,20 +3,28 @@
 
 #include "CWindow.h"
 #include "CDynPtrArray.h"
+#include "CHelpScript.h"
 
 class CHistoryDlg : public CWindow {
     struct Pages : CDynPtrArray {
         Pages() { size = 0; growth = 8; }
+        void*& operator[](int index) { return entries[index]; }
         ~Pages() {
             size = 0;
         }
     };
     struct PageRef {
-        CDSObject* page;
+        CHelpScript* page;
         PageRef() : page(0) {}
         void Release() {
             if (page)
-                page->objectVtable->release(page);
+                page->ReleaseObject();
+        }
+        CHelpScript* operator->() const { return page; }
+        PageRef& operator=(CHelpScript* next) {
+            Release();
+            page = next;
+            return *this;
         }
         ~PageRef() { Release(); }
     };
