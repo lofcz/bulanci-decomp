@@ -4,9 +4,7 @@ import argparse
 import json
 import re
 import struct
-import subprocess
 from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 
 import match_leaf as leaf
@@ -435,14 +433,9 @@ def main():
     parser.add_argument("--json", action="store_true", help="print full details")
     args = parser.parse_args()
     rows = check_matches.submissions(args.live)
-    errors = check_matches.verify(rows, args.jobs)
+    objects = {}
+    errors = check_matches.verify(rows, args.jobs, objects=objects)
     passed = {k: r for k, r in rows.items() if k not in errors}
-
-    def compile_source(src):
-        return src, leaf.compile_unit(leaf.ROOT / src, log=subprocess.DEVNULL)
-
-    with ThreadPoolExecutor(args.jobs) as pool:
-        objects = dict(pool.map(compile_source, sorted({r["source"] for r in passed.values()})))
     result = verify_all(passed, objects)
     summary = result["summary"]
     if args.json:
