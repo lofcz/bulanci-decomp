@@ -134,14 +134,8 @@ class Manifest:
 # --------------------------------------------------------------------------------------
 
 
-def decompress_container(buf: bytes, start: int) -> Tuple[bytes, ContainerInfo]:
-    """Decompress a single GZIP container located at `start` within `buf`.
-
-    Returns the fully-inflated payload and a `ContainerInfo` describing the
-    container header. Raises `ValueError` if anything fails plausibility
-    checks (we'd rather refuse than guess silently).
-    """
-    if len(buf) - start < 12:
+def container_directory(buf: bytes, start: int) -> Tuple[ContainerInfo, List[int]]:
+    if start < 0 or len(buf) - start < 12:
         raise ValueError("Buffer too short to contain GZIP header")
 
     magic = struct.unpack_from("<I", buf, start)[0]
@@ -168,7 +162,10 @@ def decompress_container(buf: bytes, start: int) -> Tuple[bytes, ContainerInfo]:
     # The reader expects num2 - 1 = n_chunks + 1 entries (it then duplicates the last as a sentinel).
     expected_entries = n_chunks + 1
 
-    raw_dir = zlib.decompress(index_blob)
+    try:
+        raw_dir = zlib.decompress(index_blob)
+    except zlib.error as exc:
+        raise ValueError(f"Inflate failed for GZIP directory: {exc}") from exc
     needed_bytes = 8 * expected_entries
     if len(raw_dir) < needed_bytes:
         raise ValueError(
@@ -187,30 +184,10 @@ def decompress_container(buf: bytes, start: int) -> Tuple[bytes, ContainerInfo]:
             f"First chunk offset {chunk_offsets[0]} != 12 (expected end of header)"
         )
 
-    out = bytearray()
-    for n in range(n_chunks):
-        a = chunk_offsets[n]
-        b = chunk_offsets[n + 1]
+    for n, (a, b) in enumerate(zip(chunk_offsets, chunk_offsets[1:])):
         size = b - a
-        expected = min(CHUNK_SIZE, uncompressed_size - n * CHUNK_SIZE)
-        if size <= 0 or size > CHUNK_SIZE:
+        if not 0 < size <= CHUNK_SIZE:
             raise ValueError(f"Bad chunk[{n}] size {size}")
-        chunk_bytes = bytes(buf[start + a : start + b])
-        if size == expected:
-            inflated = chunk_bytes
-        else:
-            try:
-                inflated = zlib.decompress(chunk_bytes)
-            except zlib.error as exc:
-                raise ValueError(f"Inflate failed at chunk {n}: {exc}") from exc
-            if len(inflated) != expected:
-                raise ValueError(f"Inflated chunk {n} has {len(inflated)} bytes, expected {expected}")
-        out.extend(inflated)
-
-    if len(out) != uncompressed_size:
-        raise ValueError(
-            f"Inflated payload size {len(out)} != recorded {uncompressed_size}"
-        )
 
     info = ContainerInfo(
         dir_off=dir_off,
@@ -220,7 +197,31 @@ def decompress_container(buf: bytes, start: int) -> Tuple[bytes, ContainerInfo]:
         container_start=start,
         container_total_bytes=dir_off + 12 + index_len,
     )
-    return bytes(out), info
+    return info, chunk_offsets
+
+
+def decompress_chunk(buf: bytes, info: ContainerInfo, offsets: List[int], n: int) -> bytes:
+    if not 0 <= n < info.n_chunks:
+        raise IndexError(n)
+    start = info.container_start
+    expected = min(CHUNK_SIZE, info.uncompressed_size - n * CHUNK_SIZE)
+    chunk = buf[start + offsets[n]:start + offsets[n + 1]]
+    if len(chunk) == expected:
+        return chunk
+    try:
+        data = zlib.decompress(chunk)
+    except zlib.error as exc:
+        raise ValueError(f"Inflate failed at chunk {n}: {exc}") from exc
+    if len(data) != expected:
+        raise ValueError(f"Inflated chunk {n} has {len(data)} bytes, expected {expected}")
+    return data
+
+
+def decompress_container(buf: bytes, start: int) -> Tuple[bytes, ContainerInfo]:
+    """Decode a complete GZIP container, rejecting any malformed block."""
+    info, offsets = container_directory(buf, start)
+    data = b"".join(decompress_chunk(buf, info, offsets, n) for n in range(info.n_chunks))
+    return data, info
 
 
 # --------------------------------------------------------------------------------------

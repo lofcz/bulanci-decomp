@@ -72,7 +72,7 @@ The tutorial record is `unpacked/tutorial_eap/res_0000100000_94_Sign.bin`.
 
 ```
 offset  size  field                  example value
-+0x00   u32   dwPackedDate           0x003EB21A  -> 2006-08-26
++0x00   u32   dwPackedDate           0x003EB297  -> 2006-10-23
 +0x04   u32   cchContent             10
 +0x08   u8[]  wszContent (UTF-16LE)  "Tutorial 1"           (20 bytes)
 +0x1C   u32   cchCopyright           14
@@ -82,13 +82,14 @@ offset  size  field                  example value
 
 **Date packing.** Engine helper at `0x0042E7B0` (`CDate::SetDate(year,
 month, day)`) packs the date with `(year << 11) | (month << 6) | day`.
-Decoding `0x003EB21A`:
+The first four bytes in `orig/tutorial.eap` after the Sign marker are
+`97 B2 3E 00`. The table shows how the game reads them.
 
 | field  | bits          | value |
 |--------|---------------|-------|
 | year   | `[31:11]`     | `0x7D6` = 2006 |
-| month  | `[10:6]`      | `0x08`  = August |
-| day    | `[5:0]`       | `0x1A`  = 26 |
+| month  | `[10:6]`      | `0x0A`  = October |
+| day    | `[5:0]`       | `0x17`  = 23 |
 
 The editor counts UTF-16 code units in both strings and writes a zero
 edition code (`editor_il_spy/Editor.ResourceItems/ResourceSign.cs`,

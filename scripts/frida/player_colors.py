@@ -12,7 +12,7 @@ ROOT = display_loop.ROOT
 SITES = {"palette": 0x413C50, "connect": display_loop.TRAINING_SITES["connect"]}
 
 
-def selection():
+def selection(colors=(1, 2, 3, 4, 5, 6, 7, 0)):
     positions, clicks = [], []
 
     def click(x, y, hold, pause):
@@ -24,7 +24,7 @@ def selection():
     positions.extend([[200, 125]] * 75)
     click(287, 198, 10, 47)
     click(304, 529, 10, 20)
-    for index in (1, 2, 3, 4, 5, 6, 7, 0):
+    for index in colors:
         click(271 + 20 * (index % 4), 67 + 15 * (index // 4), 2, 8)
     return dict(training=False, interval=16, frames=len(positions) + 1,
                 positions=positions, clicks=clicks)

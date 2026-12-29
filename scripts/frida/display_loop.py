@@ -263,7 +263,7 @@ def main():
     run_pair(native, sites, runtime, output, options)
 
 
-def run_pair(native, sites, runtime, output, options, probe=None):
+def run_pair(native, sites, runtime, output, options, probe=None, *, packs=()):
     import match_leaf as leaf
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -272,6 +272,10 @@ def run_pair(native, sites, runtime, output, options, probe=None):
             work = Path(tmp) / label
             work.mkdir()
             (work / "bulanci.exe").write_bytes(image)
+            for pack in packs:
+                if pack.suffix.lower() != ".eap":
+                    raise ValueError(f"expected a level pack, got {pack}")
+                (work / pack.name).symlink_to(pack.resolve(strict=True))
             if probe is not None:
                 shutil.copyfile(probe, work / "probe.js")
             settings = dict(options, sites=mapping, sha256=hashlib.sha256(image).hexdigest())

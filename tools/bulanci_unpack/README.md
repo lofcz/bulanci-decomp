@@ -46,6 +46,24 @@ human-readable names. Non-container files in the input directory
 (`Editor.exe`, `NAudio.dll`, `zlib.net.dll`, `hashes`, `.gitkeep`) are
 silently skipped.
 
+## Verify a directory of compiled maps
+
+Run these commands from the repository root. The first reads each block,
+checks the resource directory and decodes each level's title, version and GUID.
+The second also uses the local Frida setup and the standalone build to compare
+the game’s level table, lobby rows and displayed pixels against the reference.
+
+```sh
+python scripts/frida/map_catalog.py path/to/maps --static
+python scripts/frida/map_catalog.py path/to/maps
+```
+
+The verifier writes `packs.json` and `verification.json` under
+`build/verify/map-catalog` by default. A damaged block produces a nonzero exit
+status even when the game can read the level description. The report lists
+the affected resource IDs. If several rows share a GUID, the lobby resolves
+each one to the last matching entry in its version-sorted table.
+
 ## Output layout
 
 ```
