@@ -55,8 +55,9 @@ footer{padding:13px 18px;gap:6px}footer span{margin-right:auto}footer button{pad
 .item{border-top:1px solid #edf0f5;padding:12px 19px;font-size:13px;overflow-wrap:anywhere}
 .item p{margin-top:5px}.item .track{height:5px;margin:8px 0 4px}
 #teams{max-height:405px;overflow:auto}
-#legend,#sources,#hourly{display:grid;grid-template-columns:1fr auto auto;gap:10px 15px;font-size:13px;margin-top:15px;text-align:right}
-#legend .dot,#sources span:nth-child(3n+1),#sources small:first-child,#hourly :nth-child(3n+1){text-align:left}
+#legend,#sources,#hourly,#remaining{display:grid;grid-template-columns:1fr auto auto;gap:10px 15px;font-size:13px;margin-top:15px;text-align:right}
+#legend .dot,#sources span:nth-child(3n+1),#sources small:first-child,#hourly :nth-child(3n+1),#remaining :nth-child(3n+1){text-align:left}
+#remaining button{color:var(--blue);text-align:left;padding:0;border:0;overflow-wrap:anywhere}
 #hourly .gain{color:var(--blue)}
 #hourly .loss{color:#c32544}
 #hourly span{white-space:nowrap}
@@ -106,6 +107,7 @@ aside .muted{margin-top:10px}
 </section>
 <aside>
 <section class="pad" id="hourlyBox" hidden><h2>Hourly change</h2><div id="hourly"></div><p class="muted">Net change in verified source matches. A recheck can lower the count.</p></section>
+<section class="pad" id="remainingBox" hidden><div class="row"><h2>Open ranges</h2><small id="openCount"></small></div><div id="remaining"></div><p id="remainingNote" class="muted"></p></section>
 <section class="pad"><div class="row"><h2>Byte distribution</h2><small id="size"></small></div><div class="track" id="distribution"></div><div id="legend"></div><p class="muted">Each byte counts once. Covered ranges have separate proofs for exception handlers, runtime code or import thunks. Only source matches count toward the headline percentages.</p></section>
 <section class="pad" id="sourceBox" hidden><h2>Rebuilt from source</h2><div id="sources"></div></section>
 <section class="pad" id="textBox" hidden><div class="row"><h2>Verified in .text</h2><small id="textPct"></small></div><div class="track" id="textBar"></div><p class="muted" id="textBytes"></p></section>
@@ -212,6 +214,21 @@ function update(d){
     $('unit').replaceChildren(new Option('All units',''),...choices.map(x=>new Option(x,x)))
     if(choices.includes(prev)) $('unit').value=prev
   }
+  const open=functions.filter(f=>f.status==='open')
+  const byUnit=new Map()
+  for(const f of open){
+    if(!byUnit.has(f.unit)) byUnit.set(f.unit,[])
+    byUnit.get(f.unit).push(f)
+  }
+  $('remainingBox').hidden=!open.length
+  $('openCount').textContent=fmt(open.length)+' · '+fmt(uniqueBytes(open))+' B'
+  const groups=[...byUnit].sort((a,b)=>b[1].length-a[1].length)
+  $('remaining').innerHTML='<small>Unit</small><small>Ranges</small><small>Bytes</small>'+
+    groups.slice(0,8).map(([name,rows])=>
+      (name?'<button data-unit="'+esc(name)+'">'+esc(name)+'</button>':'<span>Unassigned</span>')+
+      '<span>'+fmt(rows.length)+'</span><span>'+fmt(uniqueBytes(rows))+'</span>').join('')
+  $('remainingNote').textContent=(groups.length>8?'Showing the eight largest groups. ':'')+
+    fmt(functions.filter(f=>f.status==='covered').length)+' other ranges have separate proofs and stay outside the source match count.'
   $('size').textContent=fmt(d.bytes)+' bytes'
   $('sourceBox').hidden=!d.sources
   if(d.sources){
@@ -249,7 +266,11 @@ function update(d){
     if(d.engine.missing) extra.push(['Engine anchors pending',fmt(d.engine.missing)])
   }
   if(d.startup) extra.push([fmt(d.startup.initializers)+' initializer pointers',fmt(d.startup.data_bytes)+' B'])
-  for(const key of ['eh','rtti','crt','sdk','codec','engine','startup']){
+  if(d.jpeg?.cleanups){
+    extra.push(['JPEG cleanup code',fmt(d.jpeg.code_bytes)+' B'])
+    extra.push(['JPEG catch offsets differing',fmt(d.jpeg.different_catches)])
+  }
+  for(const key of ['eh','jpeg','rtti','crt','sdk','codec','engine','startup']){
     if(d[key+'_error']) extra.push([key.toUpperCase(), 'Check failed',d[key+'_error']])
   }
   $('extraBox').hidden=!extra.length
@@ -267,6 +288,16 @@ function update(d){
   $('teams').innerHTML=d.teams.map(t=>`<div class="item"><div class="row"><b>${esc(t.id)}</b><span>${t.verified} / ${t.assigned} verified</span></div><div class="track">${segment(t.verified,t.assigned)}</div><div class="row"><small>${t.submitted} submitted</small><time>${stamp(t.updated)}</time></div></div>`).join('')||'<div class="item">No assignments yet.</div>'
   $('commits').innerHTML=d.commits.slice(0,8).map(c=>`<div class="item"><div class="row"><code>${esc(c.hash.slice(0,8))}</code><time>${stamp(c.time)}</time></div><p>${esc(c.subject)}</p></div>`).join('')||'<div class="item">No commits yet.</div>'
   render()
+}
+$('remaining').onclick=event=>{
+  const unit=event.target.dataset.unit
+  if(!unit) return
+  $('search').value=''
+  $('leaf').checked=false
+  $('unit').value=unit
+  filter='open'
+  reset()
+  $('search').scrollIntoView({block:'center'})
 }
 let loading=false
 async function poll(){

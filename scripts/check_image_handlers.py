@@ -153,6 +153,25 @@ def verify(rows, objects, pe=None):
         raise ValueError(f"Incomplete JPEG handler evidence: {error}") from error
 
 
+def code_sections(rows, objects, reserved):
+    """Return only independent code, giving full EH pairs precedence."""
+    proofs = verify(rows, objects)
+    sections = []
+    for parent, proof in proofs.items():
+        start, size = proof["code_va"], proof["code_size"]
+        paired = False
+        for item in reserved:
+            lo = check_matches.number(item["va"])
+            if lo < start + size and start < lo + item["size"]:
+                need(item.get("kind") == ".text$x" and lo == start and item["size"] == size,
+                     f"Overlapping JPEG proof at {start:#x}")
+                paired = True
+        if not paired:
+            sections.append(dict(va=start, size=size, kind=".text$x", parent=parent,
+                                 catch_rebuilt=proof["catch_rebuilt"], catch_retail=proof["catch_retail"]))
+    return sections
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", type=Path, default=leaf.ROOT / "build/native")

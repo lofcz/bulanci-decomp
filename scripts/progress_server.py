@@ -15,6 +15,7 @@ import time
 import traceback
 
 from check_matches import BUILD, MANIFEST, ROOT, UnitCache, atomic_write, ledgers, number, submissions, verify
+import check_image_handlers
 import check_startup
 import image_ranges
 import library_build
@@ -229,8 +230,9 @@ def extra_checks(passed, objects):
     tables = {}
     proofs = []
     kinds = {"eh": (".text$x", "VC8 exception handler"),
+             "jpeg": (".text$x", "JPEG cleanup code only. Catch metadata is checked separately."),
              "crt": ("code", "VC8 runtime archive"), "sdk": ("thunk", "SDK import thunk")}
-    for key in ("rtti", "eh", "crt", "sdk", "codec", "engine", "startup"):
+    for key in ("rtti", "eh", "jpeg", "crt", "sdk", "codec", "engine", "startup"):
         try:
             if key == "eh":
                 report = verify_eh.verify_all(engine, objects, trusted=tables)
@@ -244,6 +246,13 @@ def extra_checks(passed, objects):
                 tables = report["table_bindings"]
                 extra[key] = dict(mapped=summary["mapped"], exact=summary["statuses"].get("exact", 0),
                                   conflicts=summary["conflicts"], data_bytes=report["data_bytes"])
+            elif key == "jpeg":
+                sections = check_image_handlers.code_sections(passed, objects, reserved)
+                report = dict(sections=sections)
+                extra[key] = dict(code_bytes=sum(s["size"] for s in sections),
+                                  cleanups=len(sections),
+                                  different_catches=sum(s["catch_rebuilt"] != s["catch_retail"]
+                                                        for s in sections))
             elif key == "crt":
                 report = verify_crt.verify_all(reserved)
                 extra[key] = dict(code_bytes=report["code_bytes"], data_bytes=report["data_bytes"],

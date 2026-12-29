@@ -39,6 +39,17 @@ class ImageHandlerTest(unittest.TestCase):
     def check(self, raw):
         return image.verify(self.rows, self.objects | {image.SOURCE: raw}, self.pe)
 
+    def test_code_coverage_excludes_parent_metadata_and_existing_pairs(self):
+        sections = image.code_sections(self.rows, self.objects, list(self.rows.values()))
+        self.assertEqual([(s["va"], s["size"]) for s in sections],
+                         [(0x479a90, 40), (0x479b10, 54)])
+        self.assertTrue(all(s["kind"] == ".text$x" for s in sections))
+        self.assertEqual(image.code_sections(self.rows, self.objects, sections), [])
+        self.assertEqual(image.code_sections(self.rows, self.objects, sections[:1]), sections[1:])
+        for claim in (dict(va=0x479a90, size=40), dict(va=0x479a91, size=39, kind=".text$x")):
+            with self.assertRaisesRegex(ValueError, "Overlapping"):
+                image.code_sections(self.rows, self.objects, [claim])
+
     def test_whole_code_and_actual_catch_labels(self):
         self.assertEqual(self.report, image.verify(self.rows, self.objects.__getitem__))
         self.assertEqual(set(self.report), {0x431b70, 0x431e50})

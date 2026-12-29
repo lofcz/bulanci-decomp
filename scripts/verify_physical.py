@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import sys
 
+import check_image_handlers
 import check_matches
 import image_ranges
 from progress_server import executable_coverage
@@ -31,11 +32,13 @@ def proofs(passed, objects):
     eh = verify_eh.verify_all(engine, objects, rt["table_bindings"])
     reserved.extend(rt["sections"])
     reserved.extend(eh["sections"])
+    cleanups = check_image_handlers.code_sections(passed, objects, reserved)
+    reserved.extend(cleanups)
     crt = verify_crt.verify_all(reserved)
     reserved.extend(crt["sections"])
     sdk = verify_sdk.verify_all(reserved)
     groups = {"units": list(passed.values()), "rtti": rt["sections"], "eh": eh["sections"],
-              "crt": crt["sections"], "sdk": sdk["sections"]}
+              "jpeg_cleanups": cleanups, "crt": crt["sections"], "sdk": sdk["sections"]}
     return groups, eh["summary"]["statuses"]
 
 
