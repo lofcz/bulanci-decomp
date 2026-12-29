@@ -2,6 +2,7 @@
 #define _C_WINDOW
 
 #include "CDSView.h"
+#include "ViewRect.h"
 
 class CWindow : public CDSView {
 protected:
@@ -29,7 +30,7 @@ public:
 	/* 4049B0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x004049b0 END
 	// !DECL 0x00405560 BEGIN
-	/* 405560 */ CWindow(CDSRect rect, bool paintBackground);
+	/* 405560 */ CWindow(ViewRect rect, bool paintBackground);
 	// !DECL 0x00405560 END
 	// !DECL 0x004055c0 BEGIN
 	/* 4055C0 */ virtual void Render();

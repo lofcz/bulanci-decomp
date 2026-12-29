@@ -39,10 +39,17 @@ char** CWindow::GetObjectClassTable() {
 }
 // !FUNC 0x004049b0 END
 
+static inline void CopyWindowBounds(RECT& bounds, const ViewRect& rect) {
+    bounds.left = rect.topLeft.x;
+    bounds.top = rect.topLeft.y;
+    bounds.right = rect.bottomRight.x;
+    bounds.bottom = rect.bottomRight.y;
+}
+
 // !FUNC 0x00405560 BEGIN
 /* 405560-4055BE 0005E */
-CWindow::CWindow(CDSRect rect, bool paintBackground) : resource(0) {
-    bounds = rect;
+CWindow::CWindow(ViewRect rect, bool paintBackground) : resource(0) {
+    CopyWindowBounds(bounds, rect);
     fillBackground = paintBackground;
     EnableEvents(0x77f);
     EnableOptions(1);
