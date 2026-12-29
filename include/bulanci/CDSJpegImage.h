@@ -2,8 +2,15 @@
 #define _C_D_S_JPEG_IMAGE
 
 #include "CDSImage.h"
+extern "C" {
+#include <jpeglib.h>
+}
 
 extern ClassRegEntry jpegImageClass;
+
+// !DECL 0x00431a70 BEGIN
+extern "C" void jinit_memory_mgr(j_common_ptr context);
+// !DECL 0x00431a70 END
 
 class CDSJpegImage : public CDSObject, public IDSImage, public IDSReferenced,
                      public IDSStreamable, public IDSResource {
@@ -11,84 +18,77 @@ class CDSJpegImage : public CDSObject, public IDSImage, public IDSReferenced,
 public:
 	virtual CDSObject* GetOwner();
 	virtual void ReleaseObject();
-	enum { BufferSize = 4096, PermanentPool = 0, ImagePool = 1, PoolCount = 2 };
-	struct JpegContext;
+	enum { BufferSize = 4096 };
 	struct JpegSource;
 	struct JpegDestination;
 	struct JpegMemory;
-	struct JpegErrors;
 	struct PoolBlock;
-	typedef short Block[64];
-	template<class T> struct VirtualArray;
 	// !DECL 0x00431440 BEGIN
-	/* 431440 */ static void InitSource(JpegContext* context);
+	/* 431440 */ static void InitSource(j_decompress_ptr context);
 	// !DECL 0x00431440 END
 	// !DECL 0x00431470 BEGIN
-	/* 431470 */ static void FinishSource(JpegContext* context);
+	/* 431470 */ static void FinishSource(j_decompress_ptr context);
 	// !DECL 0x00431470 END
 	// !DECL 0x00431480 BEGIN
-	/* 431480 */ static void InitDestination(JpegContext* context);
+	/* 431480 */ static void InitDestination(j_compress_ptr context);
 	// !DECL 0x00431480 END
 	// !DECL 0x004314b0 BEGIN
-	/* 4314B0 */ static bool FlushDestination(JpegContext* context);
+	/* 4314B0 */ static boolean FlushDestination(j_compress_ptr context);
 	// !DECL 0x004314b0 END
 	// !DECL 0x004314e0 BEGIN
-	/* 4314E0 */ static void FinishDestination(JpegContext* context);
+	/* 4314E0 */ static void FinishDestination(j_compress_ptr context);
 	// !DECL 0x004314e0 END
 	// !DECL 0x00431510 BEGIN
-	/* 431510 */ static void BindDestination(JpegContext* context, IDSStream* stream);
+	/* 431510 */ static void BindDestination(j_compress_ptr context, IDSStream* stream);
 	// !DECL 0x00431510 END
 	// !DECL 0x00431550 BEGIN
-	/* 431550 */ static void ErrorExit(JpegContext* context);
+	/* 431550 */ static void ErrorExit(j_common_ptr context);
 	// !DECL 0x00431550 END
 	// !DECL 0x00431570 BEGIN
-	/* 431570 */ static void ResetErrors(JpegContext* context);
+	/* 431570 */ static void ResetErrors(j_common_ptr context);
 	// !DECL 0x00431570 END
 	// !DECL 0x00431590 BEGIN
-	/* 431590 */ static JpegErrors* InitErrors(JpegErrors* errors);
+	/* 431590 */ static jpeg_error_mgr* InitErrors(jpeg_error_mgr* errors);
 	// !DECL 0x00431590 END
 	// !DECL 0x004315c0 BEGIN
-	/* 4315C0 */ template<class T> static T** AccessArray(JpegContext* context, VirtualArray<T>* array, uint start, uint count, bool write);
+	/* 4315C0 */ template<class T, class Control> static T** AccessArray(j_common_ptr context, Control* array, uint start, uint count, boolean write);
 	// !DECL 0x004315c0 END
 	// !DECL 0x004315d0 BEGIN
-	/* 4315D0 */ static void FreePool(JpegContext* context, int pool);
+	/* 4315D0 */ static void FreePool(j_common_ptr context, int pool);
 	// !DECL 0x004315d0 END
 	// !DECL 0x00431630 BEGIN
-	/* 431630 */ static void DestroyMemory(JpegContext* context);
+	/* 431630 */ static void DestroyMemory(j_common_ptr context);
 	// !DECL 0x00431630 END
 	// !DECL 0x00431670 BEGIN
-	/* 431670 */ static bool FillSource(JpegContext* context);
+	/* 431670 */ static boolean FillSource(j_decompress_ptr context);
 	// !DECL 0x00431670 END
 	// !DECL 0x004316c0 BEGIN
-	/* 4316C0 */ static void SkipSource(JpegContext* context, int count);
+	/* 4316C0 */ static void SkipSource(j_decompress_ptr context, long count);
 	// !DECL 0x004316c0 END
 	// !DECL 0x00431700 BEGIN
-	/* 431700 */ static void BindSource(JpegContext* context, IDSStream* stream, int size);
+	/* 431700 */ static void BindSource(j_decompress_ptr context, IDSStream* stream, int size);
 	// !DECL 0x00431700 END
 	// !DECL 0x00431790 BEGIN
-	/* 431790 */ static void* AllocatePool(JpegContext* context, int pool, uint bytes);
+	/* 431790 */ static void* AllocatePool(j_common_ptr context, int pool, uint bytes);
 	// !DECL 0x00431790 END
 	// !DECL 0x00431880 BEGIN
-	/* 431880 */ static void* AllocateBuffer(JpegContext* context, int pool, uint bytes);
+	/* 431880 */ static void* AllocateBuffer(j_common_ptr context, int pool, uint bytes);
 	// !DECL 0x00431880 END
 	// !DECL 0x00431890 BEGIN
-	/* 431890 */ static uchar** AllocateSamples(JpegContext* context, int pool, uint width, uint height);
+	/* 431890 */ static uchar** AllocateSamples(j_common_ptr context, int pool, uint width, uint height);
 	// !DECL 0x00431890 END
 	// !DECL 0x004318f0 BEGIN
-	/* 4318F0 */ static Block** AllocateBlocks(JpegContext* context, int pool, uint width, uint height);
+	/* 4318F0 */ static JBLOCK** AllocateBlocks(j_common_ptr context, int pool, uint width, uint height);
 	// !DECL 0x004318f0 END
 	// !DECL 0x00431950 BEGIN
-	/* 431950 */ static VirtualArray<uchar>* RequestSamples(JpegContext* context, int pool, bool clear, uint width, uint height, uint access);
+	/* 431950 */ static jvirt_sarray_control* RequestSamples(j_common_ptr context, int pool, boolean clear, uint width, uint height, uint access);
 	// !DECL 0x00431950 END
 	// !DECL 0x00431990 BEGIN
-	/* 431990 */ static VirtualArray<Block>* RequestBlocks(JpegContext* context, int pool, bool clear, uint width, uint height, uint access);
+	/* 431990 */ static jvirt_barray_control* RequestBlocks(j_common_ptr context, int pool, boolean clear, uint width, uint height, uint access);
 	// !DECL 0x00431990 END
 	// !DECL 0x004319d0 BEGIN
-	/* 4319D0 */ static void RealizeArrays(JpegContext* context);
+	/* 4319D0 */ static void RealizeArrays(j_common_ptr context);
 	// !DECL 0x004319d0 END
-	// !DECL 0x00431a70 BEGIN
-	/* 431A70 */ static void InitMemory(JpegContext* context);
-	// !DECL 0x00431a70 END
 	// !DECL 0x00431cc0 BEGIN
 	/* 431CC0 */ virtual void Deserialize(IDSStream* stream);
 	// !DECL 0x00431cc0 END
@@ -125,91 +125,6 @@ public:
 	// !DECL 0x00432090 BEGIN
 	/* 432090 */ // Generated by VC8 for the scalar deleting destructor.
 	// !DECL 0x00432090 END
-	// !DECL 0x0045ecc0 BEGIN
-	/* 45ECC0 */ static uchar jpeg_CreateCompress(int* param_1, int param_2, int param_3);
-	// !DECL 0x0045ecc0 END
-	// !DECL 0x0045ed80 BEGIN
-	/* 45ED80 */ static uchar jpeg_suppress_tables(int param_1, uchar param_2);
-	// !DECL 0x0045ed80 END
-	// !DECL 0x0045edf0 BEGIN
-	/* 45EDF0 */ static uchar jpeg_finish_compress(int* param_1);
-	// !DECL 0x0045edf0 END
-	// !DECL 0x0045eee0 BEGIN
-	/* 45EEE0 */ static uchar jpeg_start_compress(int* param_1, char param_2);
-	// !DECL 0x0045eee0 END
-	// !DECL 0x0045ef60 BEGIN
-	/* 45EF60 */ static uchar jpeg_write_scanlines(int* param_1, uint param_2, uint param_3);
-	// !DECL 0x0045ef60 END
-	// !DECL 0x0045efe0 BEGIN
-	/* 45EFE0 */ static uchar jpeg_add_quant_table(int* param_1, int param_2, int param_3, int param_4, char param_5);
-	// !DECL 0x0045efe0 END
-	// !DECL 0x0045f1b0 BEGIN
-	/* 45F1B0 */ static uchar jpeg_set_linear_quality(int* param_1, int param_2, char param_3);
-	// !DECL 0x0045f1b0 END
-	// !DECL 0x0045f1f0 BEGIN
-	/* 45F1F0 */ static int jpeg_quality_scaling(int param_1);
-	// !DECL 0x0045f1f0 END
-	// !DECL 0x0045f230 BEGIN
-	/* 45F230 */ static uchar jpeg_set_quality(int* param_1, int param_2, char param_3);
-	// !DECL 0x0045f230 END
-	// !DECL 0x0045f260 BEGIN
-	/* 45F260 */ static uchar jpeg_add_quant_table_0045f260(int* param_1, void* param_2);
-	// !DECL 0x0045f260 END
-	// !DECL 0x0045f310 BEGIN
-	/* 45F310 */ uchar jpeg_add_default_quant_tables();
-	// !DECL 0x0045f310 END
-	// !DECL 0x0045f370 BEGIN
-	/* 45F370 */ static uchar jpeg_set_colorspace(int* param_1, int param_2);
-	// !DECL 0x0045f370 END
-	// !DECL 0x0045f660 BEGIN
-	/* 45F660 */ static uchar jpeg_default_colorspace(int* param_1);
-	// !DECL 0x0045f660 END
-	// !DECL 0x0045f6e0 BEGIN
-	/* 45F6E0 */ static uchar jpeg_set_defaults(int* param_1);
-	// !DECL 0x0045f6e0 END
-	// !DECL 0x00460d60 BEGIN
-	/* 460D60 */ static uchar jinit_marker_writer(int param_1);
-	// !DECL 0x00460d60 END
-	// !DECL 0x00460dc0 BEGIN
-	/* 460DC0 */ static uchar jinit_compress_master(int* param_1);
-	// !DECL 0x00460dc0 END
-	// !DECL 0x00467600 BEGIN
-	/* 467600 */ static uchar jinit_c_main_controller(int* param_1, char param_2);
-	// !DECL 0x00467600 END
-	// !DECL 0x00467dc0 BEGIN
-	/* 467DC0 */ static uchar jinit_c_coef_controller(int param_1, char param_2);
-	// !DECL 0x00467dc0 END
-	// !DECL 0x00468d70 BEGIN
-	/* 468D70 */ static uchar jinit_huff_encoder(int param_1);
-	// !DECL 0x00468d70 END
-	// !DECL 0x00469900 BEGIN
-	/* 469900 */ static void jinit_phuff_encoder(int param_1);
-	// !DECL 0x00469900 END
-	// !DECL 0x0046a750 BEGIN
-	/* 46A750 */ static uchar jpeg_jinit_inverse_dct(int* param_1);
-	// !DECL 0x0046a750 END
-	// !DECL 0x0046abd0 BEGIN
-	/* 46ABD0 */ static void create_context_buffer(int* cinfo);
-	// !DECL 0x0046abd0 END
-	// !DECL 0x0046acf0 BEGIN
-	/* 46ACF0 */ static void jinit_c_prep_controller(int* param_1, char param_2);
-	// !DECL 0x0046acf0 END
-	// !DECL 0x0046b590 BEGIN
-	/* 46B590 */ static void jinit_downsampler(int* param_1);
-	// !DECL 0x0046b590 END
-	// !DECL 0x0046bbc0 BEGIN
-	/* 46BBC0 */ static uchar jinit_color_converter(int* param_1);
-	// !DECL 0x0046bbc0 END
-	// !DECL 0x0046bdf0 BEGIN
-	/* 46BDF0 */ uchar initial_setup();
-	// !DECL 0x0046bdf0 END
-	// !DECL 0x0046bfd0 BEGIN
-	/* 46BFD0 */ uchar jpeg_validate_script();
-	// !DECL 0x0046bfd0 END
-	// !DECL 0x0046c8f0 BEGIN
-	/* 46C8F0 */ static void jinit_c_master_control(int* param_1, char param_2);
-	// !DECL 0x0046c8f0 END
-
 	// !DECL 0x00431b70 BEGIN
 	/* 431B70 */ static void DecompressToImage(IDSStream* stream, int size, IDSImage* image);
 	// !DECL 0x00431b70 END
