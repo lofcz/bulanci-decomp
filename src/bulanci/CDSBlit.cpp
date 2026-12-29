@@ -57,6 +57,13 @@ inline void Fill(int left, int top, int right, int bottom, void* plane, int stri
     }
 }
 
+template<int Bytes>
+inline void Fill(const RECT* area, void* plane, int stride, uint color, int alpha) {
+    // A fully transparent fill returns before reading either the bounds or the plane.
+    if (alpha)
+        Fill<Bytes>(area->left, area->top, area->right, area->bottom, plane, stride, color, alpha);
+}
+
 } // namespace
 
 // !FUNC 0x00445740 BEGIN
@@ -104,20 +111,20 @@ void CDSBlit::FillSpan32(int x, int y, int endX, void* plane, int stride, uint c
 // !FUNC 0x00446060 BEGIN
 /* 446060-446250 001F0 */
 void CDSBlit::FillRect16(const RECT* area, void* plane, int stride, uint color, int alpha) {
-    Fill<2>(area->left, area->top, area->right, area->bottom, plane, stride, color, alpha);
+    Fill<2>(area, plane, stride, color, alpha);
 }
 // !FUNC 0x00446060 END
 
 // !FUNC 0x00446250 BEGIN
 /* 446250-4463DE 0018E */
 void CDSBlit::FillRect24(const RECT* area, void* plane, int stride, uint color, int alpha) {
-    Fill<3>(area->left, area->top, area->right, area->bottom, plane, stride, color, alpha);
+    Fill<3>(area, plane, stride, color, alpha);
 }
 // !FUNC 0x00446250 END
 
 // !FUNC 0x004463e0 BEGIN
 /* 4463E0-44654F 0016F */
 void CDSBlit::FillRect32(const RECT* area, void* plane, int stride, uint color, int alpha) {
-    Fill<4>(area->left, area->top, area->right, area->bottom, plane, stride, color, alpha);
+    Fill<4>(area, plane, stride, color, alpha);
 }
 // !FUNC 0x004463e0 END
