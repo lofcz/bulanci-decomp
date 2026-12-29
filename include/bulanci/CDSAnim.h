@@ -8,6 +8,7 @@ class IDSVideoSource;
 
 // IDSAnim exists only as a secondary interface on the animated views.
 class __declspec(novtable) IDSAnim : public IDSInterface {
+    friend class CLevelScript;
 protected:
     IDSBitmap* bitmap;
     CDSObject::VirtualBase* owner;
