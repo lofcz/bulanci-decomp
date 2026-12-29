@@ -125,7 +125,6 @@ CDSDirectPlay.obj
 CDSDirectPlaySender.obj
 CDSDirectXException.obj
 CDSWav.obj
-CDSWavStream.obj
 CDSAudioVideoPlayer.obj
 CDSQueueStream.obj
 CDSMemQueue.obj

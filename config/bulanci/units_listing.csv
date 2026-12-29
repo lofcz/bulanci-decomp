@@ -77,8 +77,7 @@ CDSTrackVector,CDSTrackVector
 CDSUpdatedItem,CDSUpdatedItem
 CDSVideoPlayer,CDSVideoPlayer
 CDSView,CDSView,_Globals::CDSView
-CDSWav,CDSWav
-CDSWavStream,CDSWavStream
+CDSWav,CDSWav,CDSWavStream
 CDSWorkingThread,CDSWorkingThread
 CDate,CDate
 CDeath,CDeath
