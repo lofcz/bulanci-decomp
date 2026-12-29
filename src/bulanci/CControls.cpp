@@ -9,15 +9,14 @@
 #include <string.h>
 // !PROLOGUE END
 
+static uint radioImageKeys[5] = { 0x10079, 0x10077, 0x1007a, 0x10078, 0x1007b };
 uint DAT_004ae404 = 0x100af;
+static uint buttonImageKeys[3] = { 0x1001f, 0x1001e, 0x10020 };
 const wchar_t* PTR_DAT_004ae414 = L"";
 uint DAT_004ae418[4] = { 0, 0xcecece, 0xadadad, 0x949494 };
 
 // These controls share the frame tint routine. Registration order follows
 // the thirteen consecutive startup entries at 0x47f224 through 0x47f254.
-
-static const uint radioImageKeys[5] = { 0x10079, 0x10077, 0x1007a, 0x10078, 0x1007b };
-static const uint buttonImageKeys[3] = { 0x1001f, 0x1001e, 0x10020 };
 
 // !FUNC 0x0047b080 BEGIN
 ClassRegEntry radioClass(0x7d6, &DAT_004b3bac, CRadio::CreateObject);
@@ -236,13 +235,8 @@ CRadio::CRadio(CDSImage::Point location) {
     if (font.value)
         font.value->ReleaseObject();
     font.value = loaded;
-    for (int i = 0; i < 5; ++i) {
-        CDSObject* object = catalog->GetResource(radioImageKeys[i], 0);
-        if (images[i].image)
-            images[i]->Release();
-        if (object)
-            images[i].image = static_cast<IDSImage*>(object->CheckedCast(DAT_004b8268.id));
-    }
+    for (int i = 0; i < 5; ++i)
+        images[i].AssignResource(catalog->GetResource(radioImageKeys[i], 0));
     hovered = pressed = selected = 0xff;
     style.colors = DAT_004ae418;
     tracking = false;
@@ -516,17 +510,10 @@ void DrawFrame(IDSImage* buffer, const RECT& bounds, int alpha, uint fill) {
 }
 // !FUNC 0x00404e80 END
 
-static inline void CopyWindowBounds(RECT& bounds, const ViewRect& rect) {
-    bounds.left = rect.topLeft.x;
-    bounds.top = rect.topLeft.y;
-    bounds.right = rect.bottomRight.x;
-    bounds.bottom = rect.bottomRight.y;
-}
-
 // !FUNC 0x00405560 BEGIN
 /* 405560-4055BE 0005E */
 CWindow::CWindow(ViewRect rect, bool paintBackground) {
-    CopyWindowBounds(bounds, rect);
+    rect.CopyTo(bounds);
     fillBackground = paintBackground;
     EnableEvents(0x77f);
     EnableOptions(1);
