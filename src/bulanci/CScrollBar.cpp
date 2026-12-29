@@ -151,7 +151,28 @@ uchar CScrollBar::CScrollBar_AdjustorThunk68_Dtor(uchar) { STUB_BODY(); return 0
 
 // !FUNC 0x00404fe0 BEGIN
 /* 404FE0-40510F 0012F */
-void CScrollBar::CScrollBar_dtor(int*) { STUB_BODY(); }
+void CScrollBar::OnMouseMove(const int* point) {
+    if (pressed == Thumb && maximum > minimum && mouseDown) {
+        int span, position;
+        if (horizontal) {
+            const int arrow = parts[0][0]->width;
+            const int thumb = parts[1][2]->width;
+            span = Width(screenBounds) - 2 * arrow - thumb;
+            position = point[0] - screenBounds.left - arrow - thumb / 2 +
+                       span / (maximum - minimum) / 2 + 1;
+        } else {
+            const int arrow = parts[0][0]->height;
+            const int thumb = parts[1][2]->height;
+            span = Height(screenBounds) - 2 * arrow - thumb;
+            position = point[1] - screenBounds.top - arrow - thumb / 2 +
+                       span / (maximum - minimum) / 2 + 1;
+        }
+        const int offset = int(longlong(maximum - minimum) * position / span);
+        CScrollBar_SetValue(minimum + Clamp(offset, 0, maximum - minimum));
+    } else if (pressed == NoPart) {
+        UpdateHover(point);
+    }
+}
 // !FUNC 0x00404fe0 END
 
 // !FUNC 0x00406430 BEGIN

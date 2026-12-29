@@ -8,7 +8,7 @@
 /* 40ADC0-40ADF2 00032 */
 void CSessionList::CDSApp_BroadcastSyntheticEventToChildren(ushort event, uint sender, uint data) {
     if (event == 0xd0) {
-        if (listBox->selectedCount)
+        if (listBox->selected.size)
             defaultButton->CDSView_EnableWidget();
         else
             defaultButton->CDSView_DisableWidget();
@@ -34,7 +34,7 @@ char** CSessionList::GetObjectClassTable() {
 /* 40C550-40C568 00018 */
 // src: REASONED The pick is the first entry in the viewer's selected list.
 CSessionItem* CSessionList::CSessionList_GetPick() {
-    return listBox->selectedCount ? static_cast<CSessionItem*>(listBox->selected[0]) : 0;
+    return listBox->selected.size ? static_cast<CSessionItem*>(listBox->selected.entries[0]) : 0;
 }
 // !FUNC 0x0040c550 END
 

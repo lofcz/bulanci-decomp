@@ -11,6 +11,7 @@ public:
 	enum Part { NoPart, FirstArrow, PageBack, Thumb, PageForward, LastArrow };
 private:
 	friend class CListViewer;
+	friend class CScroller;
 	CDSImage::RasterRef parts[3][3];
 	uchar partStates;
 	int minimum, maximum, value;
@@ -77,7 +78,7 @@ public:
 	/* 404880 */ uchar CScrollBar_AdjustorThunk68_Dtor(uchar);
 	// !DECL 0x00404880 END
 	// !DECL 0x00404fe0 BEGIN
-	/* 404FE0 */ void CScrollBar_dtor(int*);
+	/* 404FE0 */ virtual void OnMouseMove(const int* point);
 	// !DECL 0x00404fe0 END
 	// !DECL 0x00406430 BEGIN
 	/* 406430 */ uchar CScrollBar_vDtor(uchar);
