@@ -1,5 +1,9 @@
 #include "CNumEdit.h"
 
+// !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
+// !PROLOGUE END
+
 
 // !FUNC 0x004031a0 BEGIN
 /* 4031A0-4031AF 0000F */
@@ -74,3 +78,10 @@ void CNumEdit::LoadViewData(const void* data) {
 }
 // !FUNC 0x00407e00 END
 
+// !FUNC 0x0047b2c0 BEGIN
+ClassRegEntry DAT_004b3414(0x7f6, &DAT_004b33f4, CNumEdit::CreateObject);
+// !FUNC 0x0047b2c0 END
+
+// !FUNC 0x0047df30 BEGIN
+// Compiler-generated cleanup for DAT_004b3414.
+// !FUNC 0x0047df30 END

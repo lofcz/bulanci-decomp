@@ -1,6 +1,7 @@
 #include "CListViewer.h"
 
 // !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
 #include "CScrollBar.h"
 #include "CDSApp.h"
 #include "_Globals.h"
@@ -425,3 +426,10 @@ void* __cdecl CListViewer::CreateObject() {
 }
 // !FUNC 0x004082c0 END
 
+// !FUNC 0x0047b1a0 BEGIN
+ClassRegEntry DAT_004b33a4(0x7dc, &DAT_004b3384, CListViewer::CreateObject);
+// !FUNC 0x0047b1a0 END
+
+// !FUNC 0x0047ded0 BEGIN
+// Compiler-generated cleanup for DAT_004b33a4.
+// !FUNC 0x0047ded0 END

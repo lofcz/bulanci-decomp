@@ -5,6 +5,7 @@
 // !FUNC 0x0040a730 END
 
 // !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
 #include "CDSDirectXException.h"
 #include "_Globals.h"
 #include <string.h>
@@ -259,3 +260,10 @@ void* __cdecl CDSDirectPlay::CreateObject() {
 }
 // !FUNC 0x0043b590 END
 
+// !FUNC 0x0047d890 BEGIN
+ClassRegEntry DAT_004b83c8(0x38, &DAT_004b7bfc, CDSDirectPlay::CreateObject);
+// !FUNC 0x0047d890 END
+
+// !FUNC 0x0047ecb0 BEGIN
+// Compiler-generated cleanup for DAT_004b83c8.
+// !FUNC 0x0047ecb0 END

@@ -1,4 +1,8 @@
 #include "CEdit.h"
+
+// !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
+// !PROLOGUE END
 #include "CDSApp.h"
 #include "CDSFont.h"
 #include "CWindow.h"
@@ -315,3 +319,19 @@ void* __cdecl CEdit::CreateObject() {
 }
 // !FUNC 0x004066e0 END
 
+// !FUNC 0x0047b260 BEGIN
+ClassRegEntry DAT_004b33f4(0x7e1, &DAT_004b3bac, CEdit::CreateObject);
+// !FUNC 0x0047b260 END
+
+// !FUNC 0x0047df10 BEGIN
+// Compiler-generated cleanup for DAT_004b33f4.
+// !FUNC 0x0047df10 END
+
+// !FUNC 0x0047b290 BEGIN
+CDSInterfaceLink editUpdatedLink(&DAT_004b33f4, &DAT_004b7c40,
+    CastClassInterface<CEdit, IDSUpdated>);
+// !FUNC 0x0047b290 END
+
+// !FUNC 0x0047df20 BEGIN
+// Compiler-generated cleanup for editUpdatedLink.
+// !FUNC 0x0047df20 END

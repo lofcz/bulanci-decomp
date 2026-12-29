@@ -1,6 +1,7 @@
 #include "CMenu.h"
 
 // !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
 #include "CDSBitmap.h"
 #include "CDSAudioPlayer.h"
 #include "CDSAudioBank.h"
@@ -349,3 +350,10 @@ void CMenu::UpdateDayNight(bool force) {
 }
 // !FUNC 0x00425400 END
 
+// !FUNC 0x0047c170 BEGIN
+ClassRegEntry DAT_004b3984(0x7d4, &DAT_004b3bac, CMenu::CreateObject);
+// !FUNC 0x0047c170 END
+
+// !FUNC 0x0047e430 BEGIN
+// Compiler-generated cleanup for DAT_004b3984.
+// !FUNC 0x0047e430 END

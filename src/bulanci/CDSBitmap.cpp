@@ -1,6 +1,7 @@
 #include "CDSBitmap.h"
 
 // !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "_Globals.h"
 #include <string.h>
@@ -167,3 +168,27 @@ void* __cdecl CDSBitmap::CreateObject() {
 }
 // !FUNC 0x00439610 END
 
+// !FUNC 0x0047d650 BEGIN
+CDSClassRegistry DAT_004b82fc(0x12);
+// !FUNC 0x0047d650 END
+
+// !FUNC 0x0047eba0 BEGIN
+// Compiler-generated cleanup for DAT_004b82fc.
+// !FUNC 0x0047eba0 END
+
+// !FUNC 0x0047d690 BEGIN
+ClassRegEntry DAT_004b830c(0x32, &DAT_004b3bac, CDSBitmap::CreateObject);
+// !FUNC 0x0047d690 END
+
+// !FUNC 0x0047ebc0 BEGIN
+// Compiler-generated cleanup for DAT_004b830c.
+// !FUNC 0x0047ebc0 END
+
+// !FUNC 0x0047d6c0 BEGIN
+CDSInterfaceLink bitmapInterfaceLink(&DAT_004b830c, &DAT_004b82fc,
+    CastClassInterface<CDSBitmap, IDSBitmap>);
+// !FUNC 0x0047d6c0 END
+
+// !FUNC 0x0047ebd0 BEGIN
+// Compiler-generated cleanup for bitmapInterfaceLink.
+// !FUNC 0x0047ebd0 END

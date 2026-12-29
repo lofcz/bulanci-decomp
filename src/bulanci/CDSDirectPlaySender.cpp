@@ -1,6 +1,7 @@
 #include "CDSDirectPlaySender.h"
 
 // !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
 #include "CDSApiException.h"
 #include "CDSDirectPlay.h"
 #include "CDSDirectXException.h"
@@ -134,3 +135,19 @@ void* __cdecl CDSDirectPlaySender::CreateObject() {
 }
 // !FUNC 0x0043b200 END
 
+// !FUNC 0x0047d8c0 BEGIN
+ClassRegEntry DAT_004b83dc(0x47, &DAT_004b7bfc, CDSDirectPlaySender::CreateObject);
+// !FUNC 0x0047d8c0 END
+
+// !FUNC 0x0047ecc0 BEGIN
+// Compiler-generated cleanup for DAT_004b83dc.
+// !FUNC 0x0047ecc0 END
+
+// !FUNC 0x0047d8f0 BEGIN
+CDSInterfaceLink directPlaySenderRunnableLink(&DAT_004b83dc, &DAT_004b8588,
+    CastClassInterface<CDSDirectPlaySender, IDSRunnable>);
+// !FUNC 0x0047d8f0 END
+
+// !FUNC 0x0047ecd0 BEGIN
+// Compiler-generated cleanup for directPlaySenderRunnableLink.
+// !FUNC 0x0047ecd0 END
