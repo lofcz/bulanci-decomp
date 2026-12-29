@@ -127,7 +127,7 @@ public:
 	/* 416E40 */ static int OpCollectionResize(CDSScript* script);
 	// !DECL 0x00416e40 END
 	// !DECL 0x00416e80 BEGIN
-	/* 416E80 */ static void* CLevelScriptOpExt_CollRemove(CDSScript* param_1);
+	/* 416E80 */ static int OpCollectionRemove(CDSScript* script);
 	// !DECL 0x00416e80 END
 	// !DECL 0x00416ee0 BEGIN
 	/* 416EE0 */ static int OpFreeObject(CDSScript* script);
@@ -142,7 +142,7 @@ public:
 	/* 4187A0 */ static int OpSetObstacleBounds(CDSScript* script);
 	// !DECL 0x004187a0 END
 	// !DECL 0x00418800 BEGIN
-	/* 418800 */ static CObstacle* CLevelScriptOpExt_CreateObstacle(CDSScript* param_1);
+	/* 418800 */ static int OpCreateObstacle(CDSScript* script);
 	// !DECL 0x00418800 END
 	// !DECL 0x004188b0 BEGIN
 	/* 4188B0 */ static int OpResortDepth(CDSScript* script);
@@ -214,7 +214,7 @@ public:
 	/* 41D990 */ static int CLevelScriptOpExt_SetViewImage(CDSScript* param_1);
 	// !DECL 0x0041d990 END
 	// !DECL 0x0041da50 BEGIN
-	/* 41DA50 */ static uchar CLevelScriptOpExt_CreateMine(void* param_1);
+	/* 41DA50 */ static int OpCreateMine(CDSScript* script);
 	// !DECL 0x0041da50 END
 	// !DECL 0x0041e3e0 BEGIN
 	/* 41E3E0 */ static int OpKillObject(CDSScript* script);

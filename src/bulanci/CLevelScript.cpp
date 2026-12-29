@@ -5,6 +5,8 @@
 #include "CGaming.h"
 #include "CAnim.h"
 #include "CBulanek.h"
+#include "CObstacle.h"
+#include "CMina.h"
 #include "CDSRect.h"
 
 extern "C" int (__cdecl *levelOpcodes[58])(CDSScript*);
@@ -276,7 +278,18 @@ int CLevelScript::OpCollectionResize(CDSScript* script) {
 
 // !FUNC 0x00416e80 BEGIN
 /* 416E80-416ED3 00053 */
-void* CLevelScript::CLevelScriptOpExt_CollRemove(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpCollectionRemove(CDSScript* script) {
+    // Q14: The level script local lets the release flag reuse the argument slot.
+    CLevelScript* level = static_cast<CLevelScript*>(script);
+    CDSCollection* collection = reinterpret_cast<CDSCollection*>(level->ReadSubExpr());
+    int index = level->ReadSubExpr();
+    int count = level->ReadSubExpr();
+    bool release = level->ReadSubExpr() != 0;
+    if (!collection)
+        return 0;
+    collection->Remove(index, count, release);
+    return reinterpret_cast<int>(collection);
+}
 // !FUNC 0x00416e80 END
 
 // !FUNC 0x00416ee0 BEGIN
@@ -325,7 +338,15 @@ int CLevelScript::OpSetObstacleBounds(CDSScript* script) {
 
 // !FUNC 0x00418800 BEGIN
 /* 418800-4188A1 000A1 */
-CObstacle* CLevelScript::CLevelScriptOpExt_CreateObstacle(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpCreateObstacle(CDSScript* script) {
+    CLevelScript* level = static_cast<CLevelScript*>(script);
+    RECT rect;
+    rect.left = level->ReadSubExpr();
+    rect.top = level->ReadSubExpr();
+    rect.right = level->ReadSubExpr();
+    rect.bottom = level->ReadSubExpr();
+    return reinterpret_cast<int>(new CObstacle(rect));
+}
 // !FUNC 0x00418800 END
 
 // !FUNC 0x004188b0 BEGIN
@@ -542,7 +563,12 @@ int CLevelScript::CLevelScriptOpExt_SetViewImage(CDSScript* param_1) { STUB_BODY
 
 // !FUNC 0x0041da50 BEGIN
 /* 41DA50-41DADE 0008E */
-uchar CLevelScript::CLevelScriptOpExt_CreateMine(void* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpCreateMine(CDSScript* script) {
+    CLevelScript* level = static_cast<CLevelScript*>(script);
+    int x = level->ReadSubExpr();
+    int y = level->ReadSubExpr();
+    return reinterpret_cast<int>(new CMina(level->gaming, x, y));
+}
 // !FUNC 0x0041da50 END
 
 // !FUNC 0x0041e3e0 BEGIN
