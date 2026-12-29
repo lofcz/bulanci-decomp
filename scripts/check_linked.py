@@ -8,12 +8,15 @@ from collections import ChainMap, defaultdict
 from pathlib import Path
 
 import build_game
+import check_linked_handlers
+import check_linked_vtables
 import check_matches
 from eh.coff import parse
 from eh.funcinfo import PEReader
 from link_map import read_map
 from linked_data import private_symbols
 import match_leaf as leaf
+import verify_rtti
 
 
 def symbol_tables(symbols):
@@ -61,7 +64,13 @@ def verify(directory, live=False):
     objects = {name: parse(blob) for name, blob in raw.items()}
     private = private_symbols(pe, map_file, objects, build_game.object_order(units), scoped)
     bindings = {k: ChainMap(private[k], scoped[k], public) for k in raw}
-    return compare(pe, check_matches.submissions(live), raw, bindings)
+    rows = check_matches.submissions(live)
+    result = compare(pe, rows, raw, bindings)
+    result["handlers"] = check_linked_handlers.verify(pe, objects, scoped, rows)
+    by_source = {src.relative_to(build_game.ROOT).as_posix(): raw[src.stem + ".obj"] for src in units}
+    rtti = verify_rtti.verify_all(rows, by_source, reserved=rows.values())
+    result.update(check_linked_vtables.verify(pe.data, map_file, rtti))
+    return result
 
 
 if __name__ == "__main__":
@@ -72,3 +81,5 @@ if __name__ == "__main__":
     result = verify(args.build_dir, args.live)
     print(f"{result['functions']} distinct functions, {result['bytes']} bytes "
           "verified against retail and the linked executable")
+    print("{handlers} registered handlers, {slots} virtual slots in {tables} "
+          "tables, {targets} distinct targets".format(**result))
