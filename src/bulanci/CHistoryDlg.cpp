@@ -56,6 +56,11 @@ void CHistoryDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
 }
 // !FUNC 0x00423130 END
 
+static const uint firstPageImages[] = { 0x10038, 0x10037, 0x10039 };
+static const uint previousPageImages[] = { 0x1003b, 0x1003a, 0x1003c };
+static const uint nextPageImages[] = { 0x1003e, 0x1003d, 0x1003f };
+static const uint lastPageImages[] = { 0x10041, 0x10040, 0x10042 };
+
 // !FUNC 0x004231d0 BEGIN
 /* 4231D0-423423 00253 */
 CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
@@ -68,13 +73,13 @@ CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
         if (info->GetType() == 0x802)
             pages.Insert(info->GetKey(), 0, true);
     }
-    icons[0] = new CIcon(CDSImage::Point(39, 480), 0xe5, reinterpret_cast<const uint*>(&DAT_00483390));
+    icons[0] = new CIcon(CDSImage::Point(39, 480), 0xe5, firstPageImages);
     CDSView_AddChild(icons[0], 0);
-    icons[1] = new CIcon(CDSImage::Point(56, 480), 0xe6, reinterpret_cast<const uint*>(&DAT_00483384));
+    icons[1] = new CIcon(CDSImage::Point(56, 480), 0xe6, previousPageImages);
     CDSView_AddChild(icons[1], 0);
-    icons[2] = new CIcon(CDSImage::Point(72, 480), 0xe7, reinterpret_cast<const uint*>(&DAT_00483378));
+    icons[2] = new CIcon(CDSImage::Point(72, 480), 0xe7, nextPageImages);
     CDSView_AddChild(icons[2], 0);
-    icons[3] = new CIcon(CDSImage::Point(91, 480), 0xe8, reinterpret_cast<const uint*>(&DAT_0048336c));
+    icons[3] = new CIcon(CDSImage::Point(91, 480), 0xe8, lastPageImages);
     CDSView_AddChild(icons[3], 0);
 }
 // !FUNC 0x004231d0 END
