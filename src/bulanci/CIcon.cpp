@@ -1,6 +1,8 @@
 #include "CIcon.h"
 #include "_Globals.h"
 #include "CDSApp.h"
+#include "CDSAudioBank.h"
+#include "CDSAudioPlayer.h"
 
 extern CDSClassRegistry imageInterface;
 
@@ -51,7 +53,7 @@ void CIcon::OnMouseUp(const int* point, ushort buttons) {
         CDSView_OnMouseUpModalInputRefresh();
         Invalidate(0, false);
         if (HitTest(point)) {
-            _Globals::CDSAudioPlayer_PlayAndRelease(_Globals::TriggerBankSample(1, 0, 20, 0, 0, true), false);
+            CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(1, 0, 20, 0, 0, true), false);
             _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(parent), 0x100, command, 0, 0);
         }
     }
