@@ -128,6 +128,7 @@ private:
     uint localPlayerId;
     CDSDirectPlaySender sender;
 public:
+    uint LocalPlayerId() const { return localPlayerId; }
 	// !DECL 0x0043ae70 BEGIN
 	/* 43AE70 */ void SetGuids(const Guid& provider, const Guid& application);
 	// !DECL 0x0043ae70 END
