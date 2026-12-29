@@ -2,6 +2,7 @@
 
 // !PROLOGUE BEGIN
 #include "Runtime.h"
+#include "IDSStream.h"
 #include "_Globals.h"
 // ----------------------------------------------------------------------------
 // libjpeg-6b structure layouts inlined for this translation unit.
@@ -156,13 +157,20 @@ uchar CDSJpegImage::CDSJpegImage_AlwaysReturnsOne() { return 1; }
 
 // !FUNC 0x00431e50 BEGIN
 /* 431E50-432027 001D7 */
-void CDSJpegImage::CompressFromImage(void* param_1, CDSImage* param_2, int param_3) { STUB_BODY(); }
+void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int quality) { STUB_BODY(); }
 // !FUNC 0x00431e50 END
 
 // !FUNC 0x00432030 BEGIN
 /* 432030-432066 00036 */
 void CDSJpegImage::Serialize(IDSStream* stream) { STUB_BODY(); }
 // !FUNC 0x00432030 END
+
+// !FUNC 0x00432070 BEGIN
+/* 432070-432088 00018 */
+CDSJpegImage* CDSJpegImage::CreateObject() {
+    return new CDSJpegImage;
+}
+// !FUNC 0x00432070 END
 
 // !FUNC 0x00432090 BEGIN
 /* 432090-4320AE 0001E */
@@ -595,7 +603,7 @@ void CDSJpegImage::jinit_c_master_control(int* param_1, char param_2) { STUB_BOD
 
 // !FUNC 0x00431b70 BEGIN
 /* 431B70-431CA9 00139 */
-uchar CDSJpegImage::DecompressToImage(int* param_1, uint param_2, void* param_3) { STUB_BODY(); return 0; }
+void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* image) { STUB_BODY(); }
 // !FUNC 0x00431b70 END
 
 // !FUNC 0x00431cf0 BEGIN
