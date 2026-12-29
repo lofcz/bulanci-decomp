@@ -73,17 +73,6 @@ PixelOps pixelOps_004b0070[CDSRasterBlit::FormatCount] = {
     {0, 0}
 };
 
-static inline void FreePlane(uchar*& plane) {
-    if (plane)
-        DAT_004b7c94.Free(plane);
-    plane = 0;
-}
-
-static inline void AllocatePlane(uchar*& plane, size_t size) {
-    FreePlane(plane);
-    plane = static_cast<uchar*>(DAT_004b7c94.Allocate(size));
-}
-
 static inline CDSRect BlitBounds(const RECT* area, const IDSImage::Point& size) {
     if (!area)
         return CDSRect(0, 0, size.x, size.y);
@@ -426,8 +415,8 @@ void IDSImage::CDSBmpImage_FillBitmapInfoHeader(BITMAPINFOHEADER* out) {
 // !FUNC 0x004360d0 BEGIN
 /* 4360D0-4360E9 00019 */
 void* IDSImage::GetPaletteBuffer() {
-    if (pixels.data && paletteEntries > 0 && paletteEntries <= 256)
-        return pixels.data;
+    if (pixels.get() && paletteEntries > 0 && paletteEntries <= 256)
+        return pixels.get();
     return 0;
 }
 // !FUNC 0x004360d0 END
@@ -435,11 +424,11 @@ void* IDSImage::GetPaletteBuffer() {
 // !FUNC 0x004360f0 BEGIN
 /* 4360F0-43610B 0001B */
 void* IDSImage::GetColorPlane() {
-    if (!pixels.data)
+    if (!pixels.get())
         return 0;
     if (paletteEntries > 0 && paletteEntries <= 256)
-        return pixels.data + paletteEntries * 4;
-    return pixels.data;
+        return pixels.get() + paletteEntries * 4;
+    return pixels.get();
 }
 // !FUNC 0x004360f0 END
 
@@ -666,7 +655,7 @@ void IDSImage::BlitOpaqueFallback(const RECT& dst, IDSImage* source, const RECT&
 // !FUNC 0x004368d0 BEGIN
 /* 4368D0-436C60 00390 */
 void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds, const uint* options) {
-    const uchar* maskPlane = source->mask.data;
+    const uchar* maskPlane = source->mask.get();
     CDSRect dst = BlitBounds(destination, dimensions);
     CDSRect src = BlitBounds(sourceBounds, source->dimensions);
     if (dst.IsEmpty() || src.IsEmpty() ||
@@ -745,7 +734,7 @@ void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT*
 // !FUNC 0x00436c60 BEGIN
 /* 436C60-436D1E 000BE */
 void CDSImage::Serialize(IDSStream* stream) {
-    bool hasMask = mask.data != 0;
+    bool hasMask = mask.get() != 0;
     stream->WriteBytes(&dimensions.x, sizeof(dimensions.x) + sizeof(dimensions.y));
     stream->WriteBytes(&format, sizeof(format));
     stream->WriteBytes(&stride, sizeof(stride));
@@ -753,17 +742,17 @@ void CDSImage::Serialize(IDSStream* stream) {
     stream->WriteBytes(&opacity, sizeof(opacity));
     stream->WriteBytes(&paletteEntries, sizeof(paletteEntries));
     stream->WriteBytes(&hasMask, sizeof(hasMask));
-    stream->WriteBytes(pixels.data, ComputeBufferSize(0));
+    stream->WriteBytes(pixels.get(), ComputeBufferSize(0));
     if (hasMask)
-        stream->WriteBytes(mask.data, GetMaskSize());
+        stream->WriteBytes(mask.get(), GetMaskSize());
 }
 // !FUNC 0x00436c60 END
 
 // !FUNC 0x00436d50 BEGIN
 /* 436D50-436D87 00037 */
 void IDSImage::FreeBuffers() {
-    FreePlane(pixels.data);
-    FreePlane(mask.data);
+    pixels.clear();
+    mask.clear();
 }
 // !FUNC 0x00436d50 END
 
@@ -781,8 +770,8 @@ void IDSImage::BindFromSurfaceDesc(const DrawSurfaceDesc& desc) {
     ResetClip();
 
     uchar* surface = desc.pixels;
-    if (pixels.data)
-        DAT_004b7c94.Free(pixels.data);
+    if (pixels.get())
+        DAT_004b7c94.Free(pixels.get());
     pixels.data = surface;
 }
 // !FUNC 0x00436d90 END
@@ -790,8 +779,8 @@ void IDSImage::BindFromSurfaceDesc(const DrawSurfaceDesc& desc) {
 // !FUNC 0x00436e10 BEGIN
 /* 436E10-436E3B 0002B */
 void IDSImage::SetBlitMask(uchar* plane) {
-    if (mask.data)
-        DAT_004b7c94.Free(mask.data);
+    if (mask.get())
+        DAT_004b7c94.Free(mask.get());
     mask.data = plane;
 }
 // !FUNC 0x00436e10 END
@@ -839,7 +828,7 @@ void IDSImage::CDSImage_Allocate(int w, int h, int type, char packed, int colors
     if (!packed)
         stride = (stride + 3) & ~3;
 
-    AllocatePlane(pixels.data, ComputeAllocationSize());
+    pixels.allocate(ComputeAllocationSize());
     transparent = -1;
     opacity = 0xff;
     ResetClip();
@@ -849,7 +838,7 @@ void IDSImage::CDSImage_Allocate(int w, int h, int type, char packed, int colors
 // !FUNC 0x00436ff0 BEGIN
 /* 436FF0-437025 00035 */
 void IDSImage::AllocMaskPlane() {
-    AllocatePlane(mask.data, GetMaskSize());
+    mask.allocate(GetMaskSize());
 }
 // !FUNC 0x00436ff0 END
 
@@ -857,8 +846,8 @@ void IDSImage::AllocMaskPlane() {
 /* 437030-437079 00049 */
 void IDSImage::CopyMaskPlane(uchar* source) {
     uint bytes = GetMaskSize();
-    AllocatePlane(mask.data, bytes);
-    memcpy(mask.data, source, bytes);
+    mask.allocate(bytes);
+    memcpy(mask.get(), source, bytes);
 }
 // !FUNC 0x00437030 END
 
@@ -904,12 +893,12 @@ void CDSImage::Deserialize(IDSStream* stream) {
     stream->ReadBytes(&hasMask, sizeof(hasMask));
 
     ResetClip();
-    AllocatePlane(pixels.data, ComputeAllocationSize());
-    stream->ReadBytes(pixels.data, ComputeBufferSize(0));
+    pixels.allocate(ComputeAllocationSize());
+    stream->ReadBytes(pixels.get(), ComputeBufferSize(0));
     if (hasMask) {
         uint bytes = GetMaskSize();
-        AllocatePlane(mask.data, bytes);
-        stream->ReadBytes(mask.data, bytes);
+        mask.allocate(bytes);
+        stream->ReadBytes(mask.get(), bytes);
     }
 }
 // !FUNC 0x00437160 END
