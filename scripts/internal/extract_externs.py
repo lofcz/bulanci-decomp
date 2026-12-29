@@ -83,6 +83,12 @@ FOOTER = """\
 
 
 DECLARATIONS = {
+    # ClassRegEntry constructors at 47B0EF, 47B1DF, 47C69C, 47D69C, 47D95C.
+    "DAT_004b335c": "ClassRegEntry DAT_004b335c",
+    "DAT_004b33b8": "ClassRegEntry DAT_004b33b8",
+    "DAT_004b3bac": "ClassRegEntry DAT_004b3bac",
+    "DAT_004b830c": "ClassRegEntry DAT_004b830c",
+    "DAT_004b8410": "ClassRegEntry DAT_004b8410",
     # IDSImage interface ID 13 registered at 47D482.
     "DAT_004b8268": "CDSClassRegistry DAT_004b8268",
     # CDSResourceSign registration at 47D1D0.
@@ -248,7 +254,8 @@ def main():
 
     obj_dir = Path(args.dir)
     out_path = Path(args.out)
-    defined = set()
+    # Older exports treated ATL::_AtlGetThreadACP as a data label.
+    defined = {"LAB_004288eb"}
     referenced = defaultdict(set)
     for p in sorted(obj_dir.glob("*.obj")):
         for name, sec, sc, _ in parse_obj(p):
