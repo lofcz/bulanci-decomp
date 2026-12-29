@@ -3,12 +3,12 @@
 
 // !FUNC 0x0040ac20 BEGIN
 /* 40AC20-40AC4D 0002D */
-bool CPauseDlg::OnKeyDown(uchar key, bool repeat) {
+bool CPauseDlg::CDSView_OnKeyDown(uchar key, bool repeat) {
     if (!repeat && key == 27) {
         reinterpret_cast<_Globals*>(game)->CGame_NetSendKick_t0a(0);
         return true;
     }
-    return CWindow::OnKeyDown(key, repeat);
+    return CWindow::CDSView_OnKeyDown(key, repeat);
 }
 // !FUNC 0x0040ac20 END
 
@@ -20,7 +20,7 @@ uchar CPauseDlg::CPauseDlg_OnNotify(short param_1, uchar param_2, int param_3) {
 
 // !FUNC 0x0040b410 BEGIN
 /* 40B410-40B4A2 00092 */
-void CPauseDlg::CPauseDlg_OnCommand(ushort command, uint first, uint second) {
+void CPauseDlg::CDSApp_RouteSyntheticCloseEvent(ushort command, uint first, uint second) {
     switch (command) {
     case 0xea: reinterpret_cast<_Globals*>(game)->CGame_NetSendKick_t0a(1); return;
     case 0xeb: reinterpret_cast<_Globals*>(game)->CGame_NetSendKick_t0a(0); return;
@@ -29,7 +29,7 @@ void CPauseDlg::CPauseDlg_OnCommand(ushort command, uint first, uint second) {
     case 0x8004:
     case 0x80cd: parent->PostEvent(0x100, command, 0, 0); break;
     }
-    CDSApp_RouteSyntheticCloseEvent(command, first, second);
+    CDSView::CDSApp_RouteSyntheticCloseEvent(command, first, second);
 }
 // !FUNC 0x0040b410 END
 
