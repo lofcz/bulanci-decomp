@@ -17,19 +17,19 @@ CDSAudioPlayer::CDSAudioPlayer() {
     input.source = 0;
     video = 0;
     soundBuffer = 0;
-    context = 0;
+    receiver = 0;
     bytesRead = 0;
-    flags[0] = 0;
-    flags[4] = 0;
-    flags[1] = 1;
-    flags[5] = 0;
-    flags[6] = 0;
-    flags[2] = 0;
-    flags[3] = 0;
-    counters[2] = 0;
-    counters[3] = 0;
-    counters[0] = 0;
-    counters[1] = 0;
+    sourceOpen = 0;
+    active = 0;
+    notifyOnCompletion = 1;
+    refillPending = 0;
+    filling = 0;
+    registered = 0;
+    playing = 0;
+    channel = 0;
+    appliedVolume = 0;
+    startTime = 0;
+    stopTime = 0;
     if (!DAT_004b8384) {
         audioPlayerSharedState[0] = 0;
         audioPlayerSharedState[1] = 0;
@@ -53,14 +53,14 @@ char** CDSAudioPlayer::GetObjectClassTable() {
 CDSAudioPlayer::~CDSAudioPlayer() {
     extern CDynPtrArray activeAudioPlayers;
     extern CRITICAL_SECTION audioPlayerLock;
-    if (flags[2]) {
+    if (registered) {
         AudioPlayerLock guard(&audioPlayerLock);
         int index = activeAudioPlayers.IndexOf(this);
         if (index >= 0)
             activeAudioPlayers.RemoveRange(index, 1);
-        flags[2] = 0;
+        registered = 0;
     }
-    if (flags[0])
+    if (sourceOpen)
         input.source->Close(sourceHandle);
     if (soundBuffer)
         soundBuffer->Release();

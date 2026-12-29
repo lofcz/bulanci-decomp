@@ -29,7 +29,7 @@ public:
     uchar* GetInterfaceTypeInfo();
     CDSObject* GetOwner();
     void Release();
-    void ClearReceiver() { context = 0; }
+    void ClearReceiver() { receiver = 0; }
 
 	// !DECL 0x0043a570 BEGIN
 	/* 43A570 */ virtual char** GetObjectClassTable();
@@ -64,16 +64,27 @@ private:
     CDSAudioSourceRef input;
     CDSVideoPlayer* video;
     IDirectSoundBuffer* soundBuffer;
-    IDSEventHandler* context;
+    IDSEventHandler* receiver;
     uchar streaming;
-    uchar mode;
-    uchar flags[7];
+    uchar looping;
+    uchar sourceOpen;
+    uchar notifyOnCompletion;
+    uchar registered;
+    uchar playing;
+    uchar active;
+    uchar refillPending;
+    uchar filling;
     uint bytesRead;
     void* sourceHandle;
     uint bufferBytes;
     uint chunkBytes;
-    uint positions[3];
-    uint counters[4];
+    uint writeCursor;
+    uint playCursor;
+    uint playBase;
+    uint startTime;
+    uint stopTime;
+    uint channel;
+    int appliedVolume;
     int volume;
 };
 
