@@ -29,6 +29,7 @@ public:
     uchar* GetInterfaceTypeInfo();
     CDSObject* GetOwner();
     void Release();
+    void ClearReceiver() { context = 0; }
 
 	// !DECL 0x0043a570 BEGIN
 	/* 43A570 */ virtual char** GetObjectClassTable();
@@ -63,7 +64,7 @@ private:
     CDSAudioSourceRef input;
     CDSVideoPlayer* video;
     IDirectSoundBuffer* soundBuffer;
-    void* context;
+    IDSEventHandler* context;
     uchar streaming;
     uchar mode;
     uchar flags[7];
