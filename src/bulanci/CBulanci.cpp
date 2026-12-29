@@ -583,11 +583,12 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
 
 // !FUNC 0x00422550 BEGIN
 
-CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, uint position, IDSEventHandler* receiver, bool loop) {
+CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, uint pan,
+                                                       IDSEventHandler* receiver, bool preload) {
     CDSObject* resource = static_cast<CBulanci*>(DAT_004b3b88)->game.GetResource(key);
     CDSStreamReference<IDSAudioSource> audio(resource, DAT_004b83c0);
     audio->GetSourceInfo();
-    return CDSAudioPlayer::Create(channel, audio, position, receiver, loop);
+    return CDSAudioPlayer::Create(channel, audio, pan, receiver, preload);
 }
 // !FUNC 0x00422550 END
 

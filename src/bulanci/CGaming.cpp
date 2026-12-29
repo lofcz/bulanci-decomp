@@ -1448,7 +1448,7 @@ void CGaming::SpawnSpecialPickupIfAllowed(bool force) {
 // !FUNC 0x0041f1d0 END
 
 // !FUNC 0x0047bc00 BEGIN
-ClassRegEntry DAT_004b3788(0x7ed, &DAT_004b3bac, CGaming::CreateObject);
+ClassRegEntry DAT_004b3788(CGaming::ClassId, &DAT_004b3bac, CGaming::CreateObject);
 // !FUNC 0x0047bc00 END
 
 // !FUNC 0x0047e240 BEGIN

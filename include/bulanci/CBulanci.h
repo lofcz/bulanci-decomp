@@ -25,7 +25,9 @@ extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE previous, char* c
 // !DECL 0x00402680 END
 
 class CBulanci : public CDSApp {
+public:
     enum { ScreenWidth = 800, ScreenHeight = 600 };
+private:
     enum { DefaultSoundBank = 0x10004, SplashImage = 0x1013a };
     enum { HiddenCursor, GunCursor };
     friend class CLevelScript;
@@ -138,7 +140,8 @@ public:
     // !DECL 0x004049d0 BEGIN
     // !DECL 0x004049d0 END
     // !DECL 0x00422550 BEGIN
-    static CDSAudioPlayer* CreateAudioPlayerFromResource(uint channel, uint key, uint position, IDSEventHandler* receiver, bool loop);
+    static CDSAudioPlayer* CreateAudioPlayerFromResource(uint channel, uint key, uint pan,
+                                                         IDSEventHandler* receiver, bool preload);
     // !DECL 0x00422550 END
 };
 

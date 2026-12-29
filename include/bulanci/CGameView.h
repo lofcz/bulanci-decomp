@@ -29,6 +29,7 @@ protected:
     ViewRect collision;
     CGaming* gaming;
 public:
+    enum { ClassId = 0x801 };
     CGameView() { CGameView_InitGamingFields(); }
     uchar GetSlot() const { return slot; }
     CGaming* GetGaming() const { return gaming; }

@@ -55,6 +55,7 @@ class CGaming : public CDSView, public IDSUpdated {
     ushort pendingCloseCommand;
     int weaponCount;
 public:
+    enum { ClassId = 0x7ed };
 	// !DECL 0x0041be70 BEGIN
 	/* 41BE70 */ static void* CreateObject();
 	// !DECL 0x0041be70 END

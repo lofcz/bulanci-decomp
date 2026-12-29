@@ -4,7 +4,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047bd50 BEGIN
-ClassRegEntry DAT_004b3804(0x801, &DAT_004b3bac, CGameView::CreateObject);
+ClassRegEntry DAT_004b3804(CGameView::ClassId, &DAT_004b3bac, CGameView::CreateObject);
 // !FUNC 0x0047bd50 END
 
 // !FUNC 0x0047e2b0 BEGIN
