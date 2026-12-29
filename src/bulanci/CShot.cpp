@@ -11,7 +11,7 @@ uchar* CShot::CShot_GetClassTable() {
 
 // !FUNC 0x004170f0 BEGIN
 /* 4170F0-41714D 0005D */
-void CShot::CShot_dtor(uchar param_1) { STUB_BODY(); }
+// Virtual destructor generated from CGameView and IDSUpdated.
 // !FUNC 0x004170f0 END
 
 // !FUNC 0x00417150 BEGIN

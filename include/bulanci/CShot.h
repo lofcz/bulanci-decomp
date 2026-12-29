@@ -18,12 +18,11 @@ public:
 	virtual CDSObject* GetOwner();
 	virtual void Release();
 	virtual void OnTimer(uint index);
-	~CShot();
 	// !DECL 0x004170e0 BEGIN
 	/* 4170E0 */ uchar* CShot_GetClassTable();
 	// !DECL 0x004170e0 END
 	// !DECL 0x004170f0 BEGIN
-	/* 4170F0 */ void CShot_dtor(uchar param_1);
+	/* 4170F0 */ // Implicit virtual destructor.
 	// !DECL 0x004170f0 END
 	// !DECL 0x00417150 BEGIN
 	/* 417150 */ uchar CShot_DtorScalar_thunk_Sub18(uchar param_1);
