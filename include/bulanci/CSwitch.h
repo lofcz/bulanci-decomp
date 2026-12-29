@@ -38,11 +38,14 @@ public:
 	// !DECL 0x00423ef0 BEGIN
 	/* 423EF0 */ void CSwitch_PlayIdleTrack();
 	// !DECL 0x00423ef0 END
+	// !DECL 0x00423f20 BEGIN
+	/* 423F20 */ void PlayHoverTrack();
+	// !DECL 0x00423f20 END
 	// !DECL 0x004244a0 BEGIN
 	/* 4244A0 */ uchar CSwitch_DefaultCtor(uchar param_1, uint param_2);
 	// !DECL 0x004244a0 END
 	// !DECL 0x00424cf0 BEGIN
-	/* 424CF0 */ uchar CSwitch_OnMouseEnter(int param_1);
+	/* 424CF0 */ virtual void OnMouseEnter(const int* point);
 	// !DECL 0x00424cf0 END
 	// !DECL 0x00424d10 BEGIN
 	/* 424D10 */ uchar CSwitch_OnMouseLeave(int param_1);

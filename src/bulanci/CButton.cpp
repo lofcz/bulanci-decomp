@@ -1,8 +1,14 @@
 #include "CButton.h"
+#include "_Globals.h"
 
 // !FUNC 0x004030b0 BEGIN
 /* 4030B0-4030DA 0002A */
-uchar CButton::CButton_PlayClickSound(int param_1) { STUB_BODY(); return 0; }
+void CButton::PlayClickSound() {
+    if (clickSound != -1) {
+        _Globals::CDSAudioPlayer_PlayAndRelease(
+            _Globals::TriggerBankSample(1, 0, clickSound, 0, 0, true), false);
+    }
+}
 // !FUNC 0x004030b0 END
 
 // !FUNC 0x004030e0 BEGIN
@@ -22,7 +28,14 @@ uint CButton::CButton_OnKeyDown(uchar param_1, char param_2) { STUB_BODY(); retu
 
 // !FUNC 0x00404060 BEGIN
 /* 404060-4040B9 00059 */
-uchar CButton::CButton_OnFocusReceived(short param_1) { STUB_BODY(); return 0; }
+void CButton::OnFocusReceived(ushort message, uint, uint) {
+    if (!pressed && message == 6 && activateOnFocus &&
+        (viewFlags & (Visible | Disabled)) == Visible) {
+        _Globals::CDSView_PostMessage_NullSafe(
+            static_cast<IDSEventHandler*>(parent), 0x100, command, 0, 0);
+        PlayClickSound();
+    }
+}
 // !FUNC 0x00404060 END
 
 // !FUNC 0x00404b10 BEGIN

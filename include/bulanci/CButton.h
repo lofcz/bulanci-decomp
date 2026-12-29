@@ -1,14 +1,24 @@
 #ifndef _C_BUTTON
 #define _C_BUTTON
 
-#include <globals.h>
-
+#include "CDSView.h"
+#include "CDSImage.h"
+#include "CStaticText.h"
 #include "CBulanci.h"
 
-class CButton {
+class CButton : public CDSView {
+    CDSImage::Raster* images[3];
+    CDSFont* font;
+    CStaticText::TextStyle style;
+    ushort command;
+    bool activateOnFocus;
+    bool pressed;
+    CDsString label;
+    int clickSound;
+
 public:
 	// !DECL 0x004030b0 BEGIN
-	/* 4030B0 */ uchar CButton_PlayClickSound(int param_1);
+	/* 4030B0 */ void PlayClickSound();
 	// !DECL 0x004030b0 END
 	// !DECL 0x004030e0 BEGIN
 	/* 4030E0 */ uchar CButton_OnMouseDown(uint param_1, short param_2);
@@ -20,7 +30,7 @@ public:
 	/* 403F90 */ uint CButton_OnKeyDown(uchar param_1, char param_2);
 	// !DECL 0x00403f90 END
 	// !DECL 0x00404060 BEGIN
-	/* 404060 */ uchar CButton_OnFocusReceived(short param_1);
+	/* 404060 */ void OnFocusReceived(ushort message, uint first, uint second);
 	// !DECL 0x00404060 END
 	// !DECL 0x00404b10 BEGIN
 	/* 404B10 */ void* CButton_ctor(void* param_1);

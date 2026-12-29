@@ -1,4 +1,5 @@
 #include "CSwitch.h"
+#include "_Globals.h"
 
 // !FUNC 0x00423950 BEGIN
 /* 423950-4239DF 0008F */
@@ -55,6 +56,18 @@ void CSwitch::CSwitch_PlayIdleTrack() {
 }
 // !FUNC 0x00423ef0 END
 
+// !FUNC 0x00423f20 BEGIN
+/* 423F20-423F6E 0004E */
+void CSwitch::PlayHoverTrack() {
+    if (player.Scheduler_GetEventSlot(0)->flags & IDSUpdated::EventSlot::Suspended) {
+        player.SetCurrentTrack(0, 1);
+        player.TM_Play(0);
+        _Globals::CDSAudioPlayer_PlayAndRelease(
+            _Globals::TriggerBankSample(1, 0, 0, 0, 0, true), false);
+    }
+}
+// !FUNC 0x00423f20 END
+
 // !FUNC 0x004244a0 BEGIN
 /* 4244A0-424519 00079 */
 uchar CSwitch::CSwitch_DefaultCtor(uchar param_1, uint param_2) { STUB_BODY(); return 0; }
@@ -62,7 +75,10 @@ uchar CSwitch::CSwitch_DefaultCtor(uchar param_1, uint param_2) { STUB_BODY(); r
 
 // !FUNC 0x00424cf0 BEGIN
 /* 424CF0-424D01 00011 */
-uchar CSwitch::CSwitch_OnMouseEnter(int param_1) { STUB_BODY(); return 0; }
+void CSwitch::OnMouseEnter(const int*) {
+    if (!pressed)
+        PlayHoverTrack();
+}
 // !FUNC 0x00424cf0 END
 
 // !FUNC 0x00424d10 BEGIN
