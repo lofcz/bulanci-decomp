@@ -17,6 +17,11 @@ class CMenu : public CDSView, public IDSUpdated {
     struct Tab {
         CDSBitmap* normal;
         CDSBitmap* selected;
+
+        void Select() {
+            normal->Hide();
+            selected->Show();
+        }
     };
     struct TabImages {
         uint normal;
@@ -24,8 +29,10 @@ class CMenu : public CDSView, public IDSUpdated {
     };
     static TabImages tabImages[TabCount];
 
-    static int SwitchY(TabIndex tab) { return 37 + 84 * tab; }
-    static int CaptionY(TabIndex tab) { return SwitchY(tab) + 18; }
+    enum { SwitchX = 35, FirstSwitchY = 37, TabSpacing = 84, CaptionX = 100, CaptionInset = 18 };
+
+    static int SwitchY(TabIndex tab) { return FirstSwitchY + TabSpacing * tab; }
+    static int CaptionY(TabIndex tab) { return SwitchY(tab) + CaptionInset; }
 
     TabIndex activeTab;
     CWindow* currentScreen;

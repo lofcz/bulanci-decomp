@@ -171,8 +171,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::ShowStartGame:
         CloseCurrentSubScreen(true);
-        tabs[StartTab].normal->Hide();
-        tabs[StartTab].selected->Show();
+        tabs[StartTab].Select();
         LoadBackgroundResource(GameResource::StartBackground);
         currentScreen = new CStartGame1;
         AddChild(currentScreen, animations[0]);
@@ -185,8 +184,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         break;
     case GameEvent::ShowHistory: {
         CloseCurrentSubScreen(true);
-        tabs[HistoryTab].normal->Hide();
-        tabs[HistoryTab].selected->Show();
+        tabs[HistoryTab].Select();
         LoadBackgroundResource(GameResource::HistoryBackground);
         CHistoryDlg* history = new CHistoryDlg;
         currentScreen = history;
@@ -198,8 +196,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
     }
     case GameEvent::ShowExit:
         CloseCurrentSubScreen(true);
-        tabs[ExitTab].normal->Hide();
-        tabs[ExitTab].selected->Show();
+        tabs[ExitTab].Select();
         LoadBackgroundResource(GameResource::ExitBackground);
         currentScreen = new CExitDlg;
         AddChild(currentScreen, animations[0]);
@@ -234,22 +231,22 @@ CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
     IDSStorage* resources = dsApp->resources;
     CDSImage::RasterRef frame(resources->GetResource(GameResource::MenuFrame, NULL));
     AddChild(foreground = new CDSBitmap(0, 0, frame));
-    AddChild(switches[StartTab] = new CSwitch(35, SwitchY(StartTab), SwitchGroup, GameEvent::ShowStartGame));
-    AddChild(switches[HistoryTab] = new CSwitch(35, SwitchY(HistoryTab), SwitchGroup, GameEvent::ShowHistory));
-    AddChild(switches[ExitTab] = new CSwitch(35, SwitchY(ExitTab), SwitchGroup, GameEvent::ShowExit));
+    AddChild(switches[StartTab] = new CSwitch(SwitchX, SwitchY(StartTab), SwitchGroup, GameEvent::ShowStartGame));
+    AddChild(switches[HistoryTab] = new CSwitch(SwitchX, SwitchY(HistoryTab), SwitchGroup, GameEvent::ShowHistory));
+    AddChild(switches[ExitTab] = new CSwitch(SwitchX, SwitchY(ExitTab), SwitchGroup, GameEvent::ShowExit));
 
     CDSImage::RasterRef image;
-    AddChild(tabs[StartTab].normal = new CDSBitmap(100, CaptionY(StartTab),
+    AddChild(tabs[StartTab].normal = new CDSBitmap(CaptionX, CaptionY(StartTab),
         image.AssignResource(resources->GetResource(tabImages[StartTab].normal, NULL))));
-    AddChild(tabs[StartTab].selected = new CDSBitmap(100, CaptionY(StartTab),
+    AddChild(tabs[StartTab].selected = new CDSBitmap(CaptionX, CaptionY(StartTab),
         image.AssignResource(resources->GetResource(tabImages[StartTab].selected, NULL))));
-    AddChild(tabs[HistoryTab].normal = new CDSBitmap(100, CaptionY(HistoryTab),
+    AddChild(tabs[HistoryTab].normal = new CDSBitmap(CaptionX, CaptionY(HistoryTab),
         image.AssignResource(resources->GetResource(tabImages[HistoryTab].normal, NULL))));
-    AddChild(tabs[HistoryTab].selected = new CDSBitmap(100, CaptionY(HistoryTab),
+    AddChild(tabs[HistoryTab].selected = new CDSBitmap(CaptionX, CaptionY(HistoryTab),
         image.AssignResource(resources->GetResource(tabImages[HistoryTab].selected, NULL))));
-    AddChild(tabs[ExitTab].normal = new CDSBitmap(100, CaptionY(ExitTab),
+    AddChild(tabs[ExitTab].normal = new CDSBitmap(CaptionX, CaptionY(ExitTab),
         image.AssignResource(resources->GetResource(tabImages[ExitTab].normal, NULL))));
-    AddChild(tabs[ExitTab].selected = new CDSBitmap(100, CaptionY(ExitTab),
+    AddChild(tabs[ExitTab].selected = new CDSBitmap(CaptionX, CaptionY(ExitTab),
         image.AssignResource(resources->GetResource(tabImages[ExitTab].selected, NULL))));
     tabs[StartTab].selected->Hide();
     tabs[HistoryTab].selected->Hide();
