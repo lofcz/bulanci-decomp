@@ -6,8 +6,7 @@
 class CColorSet : public CDSView {
     enum {
         Columns = 4, Rows = 2, ColorCount = Columns * Rows, NoColor = 0xff,
-        CellWidth = 20, CellHeight = 15, Border = 1, Spacing = 3,
-        PaletteImage = 0x10013
+        CellWidth = 20, CellHeight = 15, Border = 1, Spacing = 3
     };
 
     uchar colorIndex;

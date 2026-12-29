@@ -13,18 +13,13 @@
 #include "CExitDlg.h"
 #include "CStartGame1.h"
 #include "CPoemScroller.h"
+#include "GameResource.h"
 #include <string.h>
 
-namespace {
-    enum TabImage {
-        StartImage = 0x10093, StartSelectedImage,
-        HistoryImage = 0x10043, HistorySelectedImage,
-        ExitImage = 0x1004b, ExitSelectedImage
-    };
-}
-
 uint menuTabImages[6] = {
-    StartImage, StartSelectedImage, HistoryImage, HistorySelectedImage, ExitImage, ExitSelectedImage
+    GameResource::StartImage, GameResource::StartSelectedImage,
+    GameResource::HistoryImage, GameResource::HistorySelectedImage,
+    GameResource::ExitImage, GameResource::ExitSelectedImage
 };
 
 void CMenu::CloseCurrentSubScreen(bool restoreTab) {
@@ -179,7 +174,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         CloseCurrentSubScreen(true);
         tabs[StartTab].normal->Hide();
         tabs[StartTab].selected->Show();
-        LoadBackgroundResource(StartBackground);
+        LoadBackgroundResource(GameResource::StartBackground);
         currentScreen = new CStartGame1;
         AddChild(currentScreen, animations[0]);
         CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
@@ -194,7 +189,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         CloseCurrentSubScreen(true);
         tabs[HistoryTab].normal->Hide();
         tabs[HistoryTab].selected->Show();
-        LoadBackgroundResource(HistoryBackground);
+        LoadBackgroundResource(GameResource::HistoryBackground);
         CHistoryDlg* history = new CHistoryDlg;
         currentScreen = history;
         history->LoadHistoryPage(CBulanci::GetApp()->GetGame()->Settings().historyPage);
@@ -208,7 +203,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         CloseCurrentSubScreen(true);
         tabs[ExitTab].normal->Hide();
         tabs[ExitTab].selected->Show();
-        LoadBackgroundResource(ExitBackground);
+        LoadBackgroundResource(GameResource::ExitBackground);
         currentScreen = new CExitDlg;
         AddChild(currentScreen, animations[0]);
         CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
@@ -241,7 +236,7 @@ CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
     reopenLocalSession = reopenSession;
 
     IDSStorage* resources = dsApp->resources;
-    CDSImage::RasterRef frame(resources->GetResource(MenuFrame, 0));
+    CDSImage::RasterRef frame(resources->GetResource(GameResource::MenuFrame, 0));
     AddChild(foreground = new CDSBitmap(0, 0, frame), 0);
     AddChild(switches[StartTab] = new CSwitch(35, 37, SwitchGroup, GameEvent::ShowStartGame), 0);
     AddChild(switches[HistoryTab] = new CSwitch(35, 121, SwitchGroup, GameEvent::ShowHistory), 0);
@@ -265,9 +260,9 @@ CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
     tabs[ExitTab].selected->Hide();
 
     AddChild(nightOverlay = new CDSBitmap(610, 0,
-        image.AssignResource(resources->GetResource(NightOverlay, 0))), 0);
+        image.AssignResource(resources->GetResource(GameResource::NightOverlay, 0))), 0);
     AddChild(new CPoemScroller, 0);
-    AddChild(new CStaticText(CDSImage::Point(230, 575), gameTexts[GameText::Version], 1, CStaticText::MenuFont), 0);
+    AddChild(new CStaticText(CDSImage::Point(230, 575), gameTexts[GameText::Version], 1, GameResource::MenuFont), 0);
     memset(animations, 0, sizeof(animations));
     for (int i = 0; i < AnimationCount; ++i)
         AddChild(animations[i] = new CRuch, 0);
@@ -289,10 +284,10 @@ void CMenu::LoadBackgroundMusic(uint resource) {
 void CMenu::SetDayNightBackground(bool isNight) {
     night = isNight;
     if (night) {
-        LoadBackgroundMusic(NightMusic);
+        LoadBackgroundMusic(GameResource::NightMusic);
         nightOverlay->Show();
     } else {
-        LoadBackgroundMusic(DayMusic);
+        LoadBackgroundMusic(GameResource::DayMusic);
         nightOverlay->Hide();
     }
 }

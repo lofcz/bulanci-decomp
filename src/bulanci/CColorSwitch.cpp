@@ -3,6 +3,7 @@
 #include "CControls.h"
 #include "CDSApp.h"
 #include "CDSClassRegistry.h"
+#include "GameResource.h"
 
 ClassRegEntry colorSwitchClass(CColorSwitch::ClassId, &viewClass, CColorSwitch::Create);
 
@@ -80,7 +81,7 @@ void* __cdecl CColorSwitch::Create() {
 CColorSwitch::CColorSwitch(int x, int y, CGame* owner) {
     game = owner;
     IDSStorage* resources = dsApp->resources;
-    colorStrip.AssignResource(resources->GetResource(ColorStripImage, 0));
+    colorStrip.AssignResource(resources->GetResource(GameResource::ColorStripImage, 0));
     bounds.SetOrigin(x, y);
     bounds.right = bounds.left + game->LocalPlayerCount() * SwatchStep + Border;
     bounds.bottom = bounds.top + colorStrip->dimensions.y + 2 * Border;

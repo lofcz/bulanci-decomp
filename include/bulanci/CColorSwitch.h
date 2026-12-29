@@ -5,7 +5,7 @@
 
 class CColorSwitch : public CDSView {
     enum {
-        ColorStripImage = 0x10014, SwatchWidth = 6, Gap = 1, Border = 1,
+        SwatchWidth = 6, Gap = 1, Border = 1,
         SwatchStep = SwatchWidth + Gap, NoSelection = 0xff
     };
 

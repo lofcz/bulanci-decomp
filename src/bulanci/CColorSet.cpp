@@ -3,6 +3,7 @@
 #include "_Globals.h"
 #include "CDSApp.h"
 #include "CDSClassRegistry.h"
+#include "GameResource.h"
 
 ClassRegEntry colorSetClass(CColorSet::ClassId, &viewClass, CColorSet::Create);
 
@@ -79,7 +80,7 @@ CColorSet::CColorSet(int x, int y, uchar playerIndex) {
     player = playerIndex;
     EnableOptions(Focusable);
     IDSStorage* resources = dsApp->resources;
-    palette.AssignResource(resources->GetResource(PaletteImage, 0));
+    palette.AssignResource(resources->GetResource(GameResource::PaletteImage, 0));
     const IDSImage::Point& size = palette->dimensions;
     const RECT& base = bounds;
     const long right = size.x + base.left + 2 * Border;

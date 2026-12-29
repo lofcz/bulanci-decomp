@@ -5,7 +5,6 @@
 
 class CSwitch : public CDSBitmap {
     enum Track { HoverTrack, IdleTrack, TrackCount };
-    enum { HoverAnimation = 0x100d4, IdleAnimation = 0x100d5 };
 
     uchar group;
     CDSVideoPlayer player;

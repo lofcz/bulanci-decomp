@@ -5,6 +5,7 @@
 #include "CDSAudioPlayer.h"
 #include "CDSClassRegistry.h"
 #include "GameEvent.h"
+#include "GameResource.h"
 
 ClassRegEntry switchClass(CSwitch::ClassId, &dsBitmapClass, CSwitch::CreateObject);
 
@@ -96,7 +97,7 @@ void CSwitch::OnMouseUp(const int*, ushort buttons) {
 
 CSwitch::CSwitch(int x, int y, uchar groupId, ushort commandId) {
     bounds.SetOrigin(x, y);
-    const uint tracks[TrackCount] = {HoverAnimation, IdleAnimation};
+    const uint tracks[TrackCount] = {GameResource::SwitchHover, GameResource::SwitchIdle};
     for (int i = 0; i < TrackCount; ++i) {
         IDSStorage* resources = dsApp->resources;
         CDSReference<CDSFlxFile> animation(resources->GetResourceAs<CDSFlxFile>(tracks[i]));
