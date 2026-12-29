@@ -21,6 +21,9 @@ public:
 	// !DECL 0x00437c40 BEGIN
 	/* 437C40 */ wchar_t* CDSRegKeyException_What(const wchar_t* format);
 	// !DECL 0x00437c40 END
+	// !DECL 0x00437cd0 BEGIN
+	/* 437CD0 */ static __declspec(noreturn) void __stdcall ThrowFromWin32(uint status, CDsString path);
+	// !DECL 0x00437cd0 END
 	// !DECL 0x004380c0 BEGIN
 	/* 4380C0 */ uint* CDSRegKeyException_AllocDefault();
 	// !DECL 0x004380c0 END
