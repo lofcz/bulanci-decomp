@@ -9,12 +9,14 @@ public:
     virtual uchar* GetInterfaceTypeInfo() = 0;
     virtual CDSObject* GetOwner() = 0;
     virtual void Release() = 0;
-    virtual ~IDSInterface() = 0;
+    virtual ~IDSInterface() {}
 };
 
 class __declspec(novtable) IDSReferenced : public IDSInterface {
 public:
     int refCount;
+
+    IDSReferenced() : refCount(1) {}
 
     void ReleaseRef() {
         if (refCount == 1) {
