@@ -84,6 +84,25 @@ CBulPicture* CBulPicture::CBulPicture_Create() {
 
 // !FUNC 0x004101d0 BEGIN
 /* 4101D0-4102C9 000F9 */
-void* CBulPicture::CBulPicture_ctor(int param_1, int param_2, uint param_3, uint param_4) { STUB_BODY(); return 0; }
+CBulPicture::CBulPicture(int x, int y, uchar teamIndex, uint resourceId) {
+    for (int i = 0; i < 256; ++i)
+        palette[i] = 0xffffffff;
+    CDSRect& rect = bounds;
+    rect.left = x;
+    rect.top = y;
+    CDSRegisteredObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->Lookup(resourceId, 0);
+    if (surface.image)
+        surface.image->Release();
+    if (resource)
+        surface.image = static_cast<CDSImage::Raster*>(resource->CheckedCast(*reinterpret_cast<const uint*>(&DAT_004b826c)));
+    const CDSImage::Point& size = surface->dimensions;
+    const long right = rect.left + size.x;
+    const long bottom = rect.top + size.y;
+    rect.right = right;
+    rect.bottom = bottom;
+    team = teamIndex;
+    opacity = 255;
+    EnableEvents(0x200);
+}
 // !FUNC 0x004101d0 END
 

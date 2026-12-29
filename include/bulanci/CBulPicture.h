@@ -11,6 +11,7 @@ class CBulPicture : public CDSView {
     uchar opacity;
 
 public:
+    CBulPicture() {}
 	// !DECL 0x0040aa70 BEGIN
 	/* 40AA70 */ void CBulPicture_ApplyTeamPalette(uchar color);
 	// !DECL 0x0040aa70 END
@@ -43,7 +44,7 @@ public:
 	// !DECL 0x0040ebd0 END
 
 	// !DECL 0x004101d0 BEGIN
-	/* 4101D0 */ void* CBulPicture_ctor(int param_1, int param_2, uint param_3, uint param_4);
+	/* 4101D0 */ CBulPicture(int x, int y, uchar teamIndex, uint resourceId);
 	// !DECL 0x004101d0 END
 };
 
