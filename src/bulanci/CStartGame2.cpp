@@ -1,4 +1,8 @@
 #include "CStartGame2.h"
+#include "CEdit.h"
+#include "CStaticText.h"
+#include "CGame.h"
+#include "CMsgDialog.h"
 
 // !FUNC 0x0040baa0 BEGIN
 /* 40BAA0-40BB31 00091 */
@@ -39,7 +43,18 @@ char** CStartGame2::GetObjectClassTable() {
 
 // !FUNC 0x0040d520 BEGIN
 /* 40D520-40D570 00050 */
-void CStartGame2::CStartGame2_UpdateDuplicateSerialWarning() { STUB_BODY(); }
+void CStartGame2::OnTimer(uint) {
+    if (!duplicateWarning)
+        return;
+    if (warningPending) {
+        duplicateWarning->SetLabel(L"Cannot start the game - duplicated serial numbers !");
+        warningPending = false;
+    }
+    if (duplicateWarning->IsVisible())
+        duplicateWarning->Hide();
+    else
+        duplicateWarning->Show();
+}
 // !FUNC 0x0040d520 END
 
 // !FUNC 0x0040d570 BEGIN

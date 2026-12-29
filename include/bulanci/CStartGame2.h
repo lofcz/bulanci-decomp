@@ -35,7 +35,6 @@ public:
     virtual uchar* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
-    virtual void OnTimer(uint index);
 	// !DECL 0x0040bb40 BEGIN
 	/* 40BB40 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040bb40 END
@@ -52,7 +51,7 @@ public:
 // Compiler-generated deleting destructor thunk at this + 0x10.
 	// !DECL 0x0040bb80 END
 	// !DECL 0x0040d520 BEGIN
-	/* 40D520 */ void CStartGame2_UpdateDuplicateSerialWarning();
+	/* 40D520 */ virtual void OnTimer(uint index);
 	// !DECL 0x0040d520 END
 	// !DECL 0x0040d570 BEGIN
 	/* 40D570 */ void CStartGame2_UpdateGamemodeCaption();
