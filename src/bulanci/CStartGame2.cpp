@@ -1,4 +1,7 @@
 #include "CStartGame2.h"
+#include "CColorSwitch.h"
+#include "CChatList.h"
+#include "CChatEdit.h"
 #include "CGameTypeDlg.h"
 #include "CKeybShow.h"
 #include "CBulanci.h"
@@ -232,3 +235,35 @@ void* CStartGame2::CreateObject() {
     return new CStartGame2;
 }
 // !FUNC 0x0040ed20 END
+
+static inline const RECT& ChatRect(RECT& area, int left, int top, int right, int bottom) {
+    area.left = left;
+    area.top = top;
+    area.right = right;
+    area.bottom = bottom;
+    return area;
+}
+
+// !FUNC 0x004102d0 BEGIN
+/* 4102D0-4104E3 00213 */
+void CStartGame2::BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y) {
+    if (!game->HasNetwork())
+        return;
+
+    int right = x + 270;
+    CColorSwitch* selector = 0;
+    if (game->LocalPlayerCount() > 1) {
+        selector = new CColorSwitch(0, 0, game);
+        parent->CDSView_AddChild(selector, 0);
+        const CDSRect& bounds = selector->GetBounds();
+        int width = bounds.right - bounds.left;
+        selector->SetPosition(right - width, y + 178);
+        right = right - width - 3;
+    }
+    parent->CDSView_AddChild(new CStaticText(CDSImage::Point(x, y), PTR_PTR_004afbbc[53], 2, 0x100ae), 0);
+    RECT area;
+    CChatList* list = new CChatList(ChatRect(area, x + 10, y + 26, x + 270, y + 166), 290, game);
+    parent->CDSView_AddChild(list, 0);
+    parent->CDSView_AddChild(new CChatEdit(ChatRect(area, x + 10, y + 174, right, y + 206), selector, list, game), 0);
+}
+// !FUNC 0x004102d0 END

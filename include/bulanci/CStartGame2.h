@@ -25,7 +25,9 @@ public:
     // !DECL 0x0040ed20 BEGIN
     /* 40ED20 */ static void* CreateObject();
     // !DECL 0x0040ed20 END
-    static void BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y);
+    // !DECL 0x004102d0 BEGIN
+    /* 4102D0 */ static void BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y);
+    // !DECL 0x004102d0 END
 	// !DECL 0x0040baa0 BEGIN
 	/* 40BAA0 */ CStartGame2();
 	// !DECL 0x0040baa0 END
