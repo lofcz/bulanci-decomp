@@ -43,12 +43,69 @@ void CScrollBar::CScrollBar_Render() { STUB_BODY(); }
 
 // !FUNC 0x00403860 BEGIN
 /* 403860-40397C 0011C */
-CScrollBar::Part CScrollBar::CScrollBar_HitTest(const CDSImage::Point&) { STUB_BODY(); return NoPart; }
+CScrollBar::Part CScrollBar::HitPart(const int* point) {
+    int position, arrow, thumb, trackEnd;
+    if (horizontal) {
+        position = point[0] - screenBounds.left;
+        arrow = parts[0][0]->width;
+        thumb = parts[1][0]->width;
+        trackEnd = Width(screenBounds) - arrow;
+    } else {
+        position = point[1] - screenBounds.top;
+        arrow = parts[0][0]->height;
+        thumb = parts[1][0]->height;
+        trackEnd = Height(screenBounds) - arrow;
+    }
+
+    if (position < arrow)
+        return FirstArrow;
+    if (position < trackEnd) {
+        int start = arrow;
+        if (maximum - minimum)
+            start += int((longlong(value) - minimum) * (trackEnd - thumb - arrow) / (maximum - minimum));
+        if (position < start)
+            return PageBack;
+        return position < start + thumb ? Thumb : PageForward;
+    }
+    return LastArrow;
+}
 // !FUNC 0x00403860 END
 
 // !FUNC 0x00403980 BEGIN
 /* 403980-403A5D 000DD */
-uchar CScrollBar::CScrollBar_OnKeyDown(int*) { STUB_BODY(); return 0; }
+void CScrollBar::UpdateHover(const int* point) {
+    switch (HitPart(point)) {
+    case FirstArrow:
+        if (!(partStates & 0x03)) {
+            ClearHover();
+            partStates = (partStates & ~0x03) | 0x01;
+            Invalidate(0, false);
+        }
+        break;
+    case PageBack:
+    case PageForward:
+        if ((partStates & 0x03) == 0x01 || (partStates & 0x0c) == 0x04 ||
+            (partStates & 0x30) == 0x10) {
+            ClearHover();
+            Invalidate(0, false);
+        }
+        break;
+    case Thumb:
+        if (!(partStates & 0x0c)) {
+            ClearHover();
+            partStates = (partStates & ~0x0c) | 0x04;
+            Invalidate(0, false);
+        }
+        break;
+    case LastArrow:
+        if (!(partStates & 0x30)) {
+            ClearHover();
+            partStates = (partStates & ~0x30) | 0x10;
+            Invalidate(0, false);
+        }
+        break;
+    }
+}
 // !FUNC 0x00403980 END
 
 // !FUNC 0x00403a80 BEGIN
@@ -156,17 +213,84 @@ void CScrollBar::NudgeOnArrowHold(bool backwards) {
 
 // !FUNC 0x00406810 BEGIN
 /* 406810-406993 00183 */
-void CScrollBar::SetDragMode(Part, const CDSImage::Point*) { STUB_BODY(); }
+void CScrollBar::SetDragMode(Part part, const int* point) {
+    switch (part) {
+    case NoPart: {
+        switch (pressed) {
+        case FirstArrow:
+            partStates &= ~0x03;
+            Scheduler_SuspendSlot(0);
+            break;
+        case Thumb:
+            partStates &= ~0x0c;
+            break;
+        case LastArrow:
+            partStates &= ~0x30;
+            Scheduler_SuspendSlot(0);
+            break;
+        }
+        const int* cursor = static_cast<CDSApp*>(DAT_004b3b88)->mousePosition;
+        if (HitTest(cursor))
+            UpdateHover(cursor);
+        pressed = NoPart;
+        break;
+    }
+    case FirstArrow:
+        // Q14: The first arrow records the press before the visual state.
+        pressed = FirstArrow;
+        partStates = (partStates & ~0x03) | 0x02;
+        NudgeOnArrowHold(true);
+        break;
+    case PageBack:
+        pressed = PageBack;
+        CScrollBar_SetValue(value - pageStep);
+        break;
+    case Thumb:
+        partStates = (partStates & ~0x0c) | 0x08;
+        pressed = Thumb;
+        dragOrigin.x = point[0];
+        dragOrigin.y = point[1];
+        break;
+    case PageForward:
+        pressed = PageForward;
+        CScrollBar_SetValue(value + pageStep);
+        break;
+    case LastArrow:
+        partStates = (partStates & ~0x30) | 0x20;
+        pressed = LastArrow;
+        NudgeOnArrowHold(false);
+        break;
+    }
+    Invalidate(0, false);
+}
 // !FUNC 0x00406810 END
+
+// !FUNC 0x004069b0 BEGIN
+/* 4069B0-406A11 00061 */
+bool CScrollBar::ReleasePageKeys(uchar, uchar) { STUB_BODY(); return false; }
+// !FUNC 0x004069b0 END
 
 // !FUNC 0x00407460 BEGIN
 /* 407460-4074BA 0005A */
-void CScrollBar::CScrollBar_OnMouseDown(const CDSImage::Point&, ushort) { STUB_BODY(); }
+void CScrollBar::OnMouseDown(const int* point, ushort buttons) {
+    if (parent->AcquireKeyboardFocus() && buttons == 1 && pressed == NoPart) {
+        mouseDown = true;
+        SetDragMode(HitPart(point), point);
+        if (pressed != PageBack && pressed != PageForward)
+            ClaimModalFocusOnPress();
+    }
+}
 // !FUNC 0x00407460 END
 
 // !FUNC 0x004074c0 BEGIN
 /* 4074C0-4074FB 0003B */
-void CScrollBar::CScrollBar_OnMouseUp(const CDSImage::Point&, ushort) { STUB_BODY(); }
+void CScrollBar::OnMouseUp(const int*, ushort buttons) {
+    if ((buttons & 1) && mouseDown && pressed != NoPart) {
+        if (pressed != PageBack && pressed != PageForward)
+            CDSView_OnMouseUpModalInputRefresh();
+        SetDragMode(NoPart, 0);
+    }
+}
 // !FUNC 0x004074c0 END
 
 // !FUNC 0x00408370 BEGIN

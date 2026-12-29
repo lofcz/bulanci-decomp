@@ -11,7 +11,7 @@ public:
 	enum Part { NoPart, FirstArrow, PageBack, Thumb, PageForward, LastArrow };
 private:
 	friend class CListViewer;
-	CDSImage::Raster* parts[3][3];
+	CDSImage::RasterRef parts[3][3];
 	uchar partStates;
 	int minimum, maximum, value;
 	int lineStep, pageStep;
@@ -19,6 +19,9 @@ private:
 	bool mouseDown;
 	Part pressed;
 	CDSImage::Point dragOrigin;
+
+	static int Width(const RECT& area) { return area.right - area.left; }
+	static int Height(const RECT& area) { return area.bottom - area.top; }
 
 	static int Clamp(int candidate, int low, int high) {
 		const int capped = candidate > high ? high : candidate;
@@ -39,10 +42,10 @@ public:
 	/* 403530 */ void CScrollBar_Render();
 	// !DECL 0x00403530 END
 	// !DECL 0x00403860 BEGIN
-	/* 403860 */ Part CScrollBar_HitTest(const CDSImage::Point& point);
+	/* 403860 */ Part HitPart(const int* point);
 	// !DECL 0x00403860 END
 	// !DECL 0x00403980 BEGIN
-	/* 403980 */ uchar CScrollBar_OnKeyDown(int*);
+	/* 403980 */ void UpdateHover(const int* point);
 	// !DECL 0x00403980 END
 	// !DECL 0x00403a80 BEGIN
 	/* 403A80 */ virtual void OnMouseLeave(const int* point);
@@ -81,13 +84,16 @@ public:
 	/* 4067C0 */ void NudgeOnArrowHold(bool backwards);
 	// !DECL 0x004067c0 END
 	// !DECL 0x00406810 BEGIN
-	/* 406810 */ void SetDragMode(Part part, const CDSImage::Point* point);
+	/* 406810 */ void SetDragMode(Part part, const int* point);
 	// !DECL 0x00406810 END
+	// !DECL 0x004069b0 BEGIN
+	/* 4069B0 */ bool ReleasePageKeys(uchar key, uchar flags);
+	// !DECL 0x004069b0 END
 	// !DECL 0x00407460 BEGIN
-	/* 407460 */ void CScrollBar_OnMouseDown(const CDSImage::Point& point, ushort buttons);
+	/* 407460 */ virtual void OnMouseDown(const int* point, ushort buttons);
 	// !DECL 0x00407460 END
 	// !DECL 0x004074c0 BEGIN
-	/* 4074C0 */ void CScrollBar_OnMouseUp(const CDSImage::Point& point, ushort buttons);
+	/* 4074C0 */ virtual void OnMouseUp(const int* point, ushort buttons);
 	// !DECL 0x004074c0 END
 	// !DECL 0x00408370 BEGIN
 	/* 408370 */ uchar CScrollBar_BuildAt(int, int, int, int, uint*);
