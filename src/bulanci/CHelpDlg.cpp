@@ -7,7 +7,7 @@
 
 using namespace PageNavigation;
 
-ClassRegEntry CHelpDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CHelpDlg, CWindow);
 
 void CHelpDlg::LoadHelpPage(int index) {
     index = pages.ClampIndex(index);
@@ -75,14 +75,6 @@ CHelpDlg::CHelpDlg() : CWindow(PanelBounds(), false) {
     LoadHelpPage(0);
 }
 
-ClassRegEntry* CHelpDlg::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CHelpDlg::~CHelpDlg() {
     script.Clear();
-}
-
-void* CHelpDlg::CreateObject() {
-    return new CHelpDlg;
 }

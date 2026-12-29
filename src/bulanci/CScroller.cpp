@@ -13,10 +13,6 @@ void CScroller::OnTimer(uint) {
 
 CScroller::CScroller() : horizontal(0), vertical(0) {}
 
-ClassRegEntry* CScroller::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CScroller::ResetScrollSchedulerSlot() {
     if (GetEventSlot(ScrollTimer)->IsSuspended())
         ResumeSlot(ScrollTimer, EventSlot::Now);
@@ -35,10 +31,6 @@ void CScroller::OnEvent(ushort eventId, uint sender, uint data) {
             ResetScrollSchedulerSlot();
         }
     }
-}
-
-void* __cdecl CScroller::CreateObject() {
-    return new CScroller;
 }
 
 bool CScroller::OnKeyDown(uchar key, bool systemKey) {
@@ -113,10 +105,8 @@ void CScroller::UpdateScrollbars(const RECT& area) {
     scroll.Set(horizontal->Value(), vertical->Value());
 }
 
-ClassRegEntry CScroller::classInfo(ClassId, &CDSView::classInfo, CreateObject);
-
-CDSInterfaceLink CScroller::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CScroller, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CScroller, CDSView);
+DS_IMPLEMENT_INTERFACE(CScroller, IDSUpdated, updatedLink);
 
 CDSObject* CScroller::GetOwner() {
     return this;

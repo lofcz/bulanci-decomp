@@ -10,13 +10,9 @@
 #include "IDSVideoSource.h"
 #include "GameSound.h"
 
-ClassRegEntry CExplosion::classInfo(ClassId, &CAnim::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CExplosion, CAnim);
 
 CExplosion::CExplosion() {}
-
-ClassRegEntry* CExplosion::GetObjectClassTable() {
-    return &classInfo;
-}
 
 bool CExplosion::DamageAtPoint(const CDSRect& probe, CGameView* entities[], int count, bool closeRange,
                                int hitFlags) {
@@ -49,10 +45,6 @@ bool CExplosion::DamageAtPoint(const CDSRect& probe, CGameView* entities[], int 
         }
     }
     return false;
-}
-
-void* CExplosion::CreateObject() {
-    return new CExplosion;
 }
 
 CExplosion::CExplosion(const RECT* source, uchar owner) {

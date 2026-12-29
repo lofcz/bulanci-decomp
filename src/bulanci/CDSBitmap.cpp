@@ -9,23 +9,13 @@ CDSBitmap::CDSBitmap() {
     SetOwner(this);
 }
 
-ClassRegEntry* CDSBitmap::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CDSBitmap::CDSBitmap(int x, int y, CDSImage::Raster* source) : IDSBitmap(source) {
     bounds.SetOrigin(x, y);
     SetOwner(this);
 }
 
-void* __cdecl CDSBitmap::CreateObject() {
-    return new CDSBitmap;
-}
-
-ClassRegEntry CDSBitmap::classInfo(ClassId, &CDSView::classInfo, CreateObject);
-
-CDSInterfaceLink CDSBitmap::bitmapLink(&classInfo, &IDSBitmap::interfaceInfo,
-    CastClassInterface<CDSBitmap, IDSBitmap>);
+DS_IMPLEMENT_CLASS(CDSBitmap, CDSView);
+DS_IMPLEMENT_INTERFACE(CDSBitmap, IDSBitmap, bitmapLink);
 
 CDSObject* CDSBitmap::GetOwner() {
     return this;

@@ -24,19 +24,11 @@ bool CWindow::OnKeyDown(uchar key, bool systemKey) {
     return handled;
 }
 
-ClassRegEntry* CWindow::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CWindow::CWindow(ViewRect rect, bool paintBackground) {
     rect.CopyTo(bounds);
     fillBackground = paintBackground;
     EnableEvents(CDSEventRecord::AllEvents);
     EnableOptions(Focusable);
-}
-
-void* __cdecl CWindow::CreateObject() {
-    return new CWindow;
 }
 
 bool CWindow::FocusSibling(bool forward) {
@@ -46,4 +38,4 @@ bool CWindow::FocusSibling(bool forward) {
     return true;
 }
 
-ClassRegEntry CWindow::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CWindow, CDSView);

@@ -556,10 +556,6 @@ void CGaming::RemoveExpiredShots() {
 
 CGaming::CGaming() {}
 
-ClassRegEntry* CGaming::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CGaming::RemoveTeleportPoints(CBulanek* actor) {
     int removed = 0;
     for (int i = teleportPoints.size; i;) {
@@ -1198,10 +1194,6 @@ CGaming::CGaming(CGame* owner) {
     AddChild(pauseDialog);
 }
 
-void* CGaming::CreateObject() {
-    return new CGaming;
-}
-
 void CGaming::SpawnSpecialPickupIfAllowed(bool force) {
     if (!force && !game->IsHost())
         return;
@@ -1210,10 +1202,8 @@ void CGaming::SpawnSpecialPickupIfAllowed(bool force) {
     SpawnPickupAndBroadcast(CWeapon::Shotgun);
 }
 
-ClassRegEntry CGaming::classInfo(ClassId, &CDSView::classInfo, CreateObject);
-
-CDSInterfaceLink CGaming::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CGaming, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CGaming, CDSView);
+DS_IMPLEMENT_INTERFACE(CGaming, IDSUpdated, updatedLink);
 
 int CGaming::RandomRange(int lower, int upper) {
     return DSRandom::Between(lower, upper);

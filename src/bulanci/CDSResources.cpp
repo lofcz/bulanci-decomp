@@ -8,17 +8,13 @@
 #include "CDSSimpleException.h"
 #include "GameText.h"
 
-ClassRegEntry CDSStreamStorage::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDSStreamStorage, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSStreamStorage, IDSStorage, storageLink);
+DS_IMPLEMENT_INTERFACE(CDSStreamStorage, IDSReferenced, referencedLink);
 
-CDSInterfaceLink CDSStreamStorage::storageLink(&classInfo, &IDSStorage::interfaceInfo,
-    CastClassInterface<CDSStreamStorage, IDSStorage>);
+DS_IMPLEMENT_CLASS(CDSStrmStgLoadingInfo, CDSChained);
 
-CDSInterfaceLink CDSStreamStorage::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSStreamStorage, IDSReferenced>);
-
-ClassRegEntry CDSStrmStgLoadingInfo::classInfo(ClassId, &CDSChained::classInfo, CreateObject);
-
-ClassRegEntry CDSStrmResInfo::classInfo(ClassId, &CDSResInfo::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDSStrmResInfo, CDSResInfo);
 
 CDSClassRegistry IDSResource::interfaceInfo(InterfaceId);
 
@@ -26,21 +22,13 @@ CDSClassRegistry IDSStorage::interfaceInfo(InterfaceId);
 
 ClassRegEntry CDSResourceException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
 
-ClassRegEntry CDSResInfo::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDSResInfo, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSResInfo, IDSStreamable, streamableLink);
 
-CDSInterfaceLink CDSResInfo::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CDSResInfo, IDSStreamable>);
-
-ClassRegEntry CDSResourceSign::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSResourceSign::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CDSResourceSign, IDSStreamable>);
-
-CDSInterfaceLink CDSResourceSign::resourceLink(&classInfo, &IDSResource::interfaceInfo,
-    CastClassInterface<CDSResourceSign, IDSResource>);
-
-CDSInterfaceLink CDSResourceSign::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSResourceSign, IDSReferenced>);
+DS_IMPLEMENT_CLASS(CDSResourceSign, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSResourceSign, IDSStreamable, streamableLink);
+DS_IMPLEMENT_INTERFACE(CDSResourceSign, IDSResource, resourceLink);
+DS_IMPLEMENT_INTERFACE(CDSResourceSign, IDSReferenced, referencedLink);
 
 CDSStreamStorage::CDSStreamStorage() {}
 
@@ -50,14 +38,6 @@ CDSStreamStorage::CDSStreamStorage(IDSStream* stream) {
 
 CDSStreamStorage::~CDSStreamStorage() {
     loaders.ClearChildren(true);
-}
-
-ClassRegEntry* CDSStreamStorage::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CDSStreamStorage::CreateObject() {
-    return new CDSStreamStorage;
 }
 
 void CDSStreamStorage::ReleaseObject() {
@@ -143,22 +123,6 @@ CDSObject* CDSStreamStorage::GetResourceByIndex(int index, IDSStorage* storage) 
     return LoadEntry(static_cast<CDSStrmResInfo*>(entries[index]), storage);
 }
 
-ClassRegEntry* CDSStrmStgLoadingInfo::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CDSStrmStgLoadingInfo::CreateObject() {
-    return new CDSStrmStgLoadingInfo;
-}
-
-ClassRegEntry* CDSStrmResInfo::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CDSStrmResInfo::CreateObject() {
-    return new CDSStrmResInfo;
-}
-
 void CDSStrmResInfo::Serialize(IDSStream* stream) {
     CDSResInfo::Serialize(stream);
     stream->WriteValue(streamOffset);
@@ -194,14 +158,6 @@ CDSClassRegistry* IDSStorage::GetInterfaceTypeInfo() {
 
 CDSResInfo::~CDSResInfo() {
     DetachResource();
-}
-
-ClassRegEntry* CDSResInfo::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CDSResInfo::CreateObject() {
-    return new CDSResInfo;
 }
 
 void CDSResInfo::Serialize(IDSStream* stream) {
@@ -248,14 +204,6 @@ CDSObject* CDSResInfo::LoadResource(IDSStream* stream, LONGLONG offset, LONGLONG
 }
 
 CDSResourceSign::CDSResourceSign() {}
-
-ClassRegEntry* CDSResourceSign::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CDSResourceSign::CreateObject() {
-    return new CDSResourceSign;
-}
 
 void CDSResourceSign::ReleaseObject() {
     IDSReferenced::ReleaseRef();

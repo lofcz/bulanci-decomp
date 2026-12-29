@@ -9,10 +9,8 @@
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
 
-ClassRegEntry CStartGame1::classInfo(ClassId, &CWindow::classInfo, CreateObject);
-
-CDSInterfaceLink CStartGame1::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CStartGame1, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CStartGame1, CWindow);
+DS_IMPLEMENT_INTERFACE(CStartGame1, IDSUpdated, updatedLink);
 
 inline bool CStartGame1::IsTraining() const {
     return totalPlayers->GetSelected() == OnePlayer &&
@@ -127,10 +125,6 @@ void CStartGame1::CreateControls(bool redraw) {
         Invalidate(NULL, false);
 }
 
-ClassRegEntry* CStartGame1::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CStartGame1::ApplyLocalPlayersConstraints() {
     if (IsTraining()) {
         localPlayers->SetSelected(OnePlayer);
@@ -154,8 +148,4 @@ void CStartGame1::OnTotalPlayersChange(uchar) {
 
 void CStartGame1::OnLocalPlayersChange(uchar) {
     UpdateConnectionVisibility();
-}
-
-void* CStartGame1::CreateObject() {
-    return new CStartGame1;
 }

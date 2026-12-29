@@ -8,6 +8,24 @@ from check_matches import review_body, review_source
 
 
 class SourceSubsetTest(unittest.TestCase):
+    def test_registration_emits_each_definition_once(self):
+        source = source_index.ROOT / "src/bulanci/CShot.cpp"
+        getter, factory, registration, link = 0x4170E0, 0x418F70, 0x47BC90, 0x47BCC0
+        bodies = source_index.bodies(source)
+        invocation, = bodies[registration]
+        self.assertEqual(bodies[getter], [invocation])
+        self.assertEqual(bodies[factory], [invocation])
+        expanded = source_index.expand_registration(invocation)
+        self.assertIn("CShot::CreateObject()", expanded)
+        self.assertIn("CShot::GetObjectClassTable()", expanded)
+        self.assertIn("&CGameView::classInfo", expanded)
+        interface, = bodies[link]
+        self.assertIn("CastClassInterface<CShot, IDSUpdated>", source_index.expand_registration(interface))
+        combined = source_index.subset(source, [getter, factory, registration, link])
+        self.assertEqual(combined.count(invocation), 1)
+        self.assertEqual(combined.count(interface), 1)
+        self.assertNotIn(invocation, source_index.subset(source, [0x417B30, 0x417BD0]))
+
     def test_indented_control_flow_is_not_a_free_function(self):
         body = "    if (enabled) {\n        Submit();\n    }\n"
         self.assertEqual(list(source_index.method_spans(body)), [])

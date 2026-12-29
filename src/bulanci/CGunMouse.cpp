@@ -188,10 +188,6 @@ CGunMouse::~CGunMouse() {
     dotAnimation->Unsubscribe(this);
 }
 
-ClassRegEntry* CGunMouse::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CGunMouse::CGunMouse() {
     trail.Reserve(TrailLength);
     lastSampleMs = CDSApp::GetElapsedTime();
@@ -216,8 +212,4 @@ CGunMouse::CGunMouse() {
     crosshair.AssignResource(resources->GetResource(GameResource::CrosshairImage, NULL));
 }
 
-void* __cdecl CGunMouse::CreateObject() {
-    return new CGunMouse;
-}
-
-ClassRegEntry CGunMouse::classInfo(ClassId, &CDSMouse::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CGunMouse, CDSMouse);

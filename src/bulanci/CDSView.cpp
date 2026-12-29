@@ -8,13 +8,9 @@ CDSView* CDSView::mouseOverView;
 CDSView* CDSView::mouseCapture;
 CDSRect CDSView::renderClip;
 
-ClassRegEntry CDSView::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSView::eventHandlerLink(&classInfo, &IDSEventHandler::interfaceInfo,
-    CastClassInterface<CDSView, IDSEventHandler>);
-
-CDSInterfaceLink CDSView::userDataLink(&classInfo, &IDSUserData::interfaceInfo,
-    CastClassInterface<CDSView, IDSUserData>);
+DS_IMPLEMENT_CLASS(CDSView, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSView, IDSEventHandler, eventHandlerLink);
+DS_IMPLEMENT_INTERFACE(CDSView, IDSUserData, userDataLink);
 
 CDSObject* CDSView::GetOwner() {
     return this;
@@ -31,10 +27,6 @@ void CDSView::OnMouseEnter(const IDSImage::Point*) {}
 void CDSView::OnMouseLeave(const IDSImage::Point*) {}
 void CDSView::OnMouseUp(const IDSImage::Point*, ushort) {}
 void CDSView::OnDoubleClick(const IDSImage::Point*, ushort) {}
-
-ClassRegEntry* CDSView::GetObjectClassTable() {
-    return &classInfo;
-}
 
 void CDSView::HandleEvent(CDSEventRecord* event) {
     switch (event->category) {
@@ -557,8 +549,4 @@ void CDSView::RefreshInputChainCursor() {
         }
     }
     dsApp->SetMouseIndex(NoCursor);
-}
-
-void* __cdecl CDSView::CreateObject() {
-    return new CDSView;
 }

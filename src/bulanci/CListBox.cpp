@@ -7,14 +7,6 @@ const wchar_t* CListBox::emptyText = L"";
 
 CListBox::~CListBox() {}
 
-ClassRegEntry* CListBox::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CListBox::CreateObject() {
-    return new CListBox;
-}
-
 CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     : CListViewer(bounds, CDSImage::Point(itemWidth, RowHeight), layoutFlags) {
     font.Reset(dsApp->resources->GetResourceAs<CDSFont>(GameResource::DefaultFont));
@@ -24,4 +16,4 @@ CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     style.colors = CStaticText::defaultColors;
 }
 
-ClassRegEntry CListBox::classInfo(ClassId, &CListViewer::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CListBox, CListViewer);

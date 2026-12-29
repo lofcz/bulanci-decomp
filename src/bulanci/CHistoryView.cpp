@@ -4,7 +4,7 @@
 #include "CMenu.h"
 #include "GameEvent.h"
 
-ClassRegEntry CHistoryView::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CHistoryView, CDSView);
 
 void CHistoryView::OnBroadcast(ushort message, uint first, uint second) {
     CDSView::OnBroadcast(message, first, second);
@@ -17,12 +17,4 @@ void CHistoryView::OnBroadcast(ushort message, uint first, uint second) {
 
 CHistoryView::CHistoryView() : CDSView(CDSRect(0, 0, DialogLayout::PageWidth, 510)) {
     EnableEvents(CDSEventRecord::AllEvents & ~CDSEventRecord::Command);
-}
-
-ClassRegEntry* CHistoryView::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CHistoryView::CreateObject() {
-    return new CHistoryView;
 }

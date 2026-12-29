@@ -9,10 +9,8 @@
 #include "DSRandom.h"
 #include <string.h>
 
-ClassRegEntry CPoemScroller::classInfo(ClassId, &CDSView::classInfo, CreateObject);
-
-CDSInterfaceLink CPoemScroller::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CPoemScroller, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CPoemScroller, CDSView);
+DS_IMPLEMENT_INTERFACE(CPoemScroller, IDSUpdated, updatedLink);
 
 CDSObject* CPoemScroller::GetOwner() {
     return this;
@@ -75,10 +73,6 @@ void CPoemScroller::Reset() {
 
 CPoemScroller::~CPoemScroller() {
     Reset();
-}
-
-ClassRegEntry* CPoemScroller::GetObjectClassTable() {
-    return &classInfo;
 }
 
 static inline CDSRasterBlit::Format ScreenFormat() {
@@ -155,8 +149,4 @@ CPoemScroller::CPoemScroller() {
     RegisterEventSlot(ScrollTimer, ScrollIntervalMs, EventSlot::Periodic);
     SetEventLastFireMs(ScrollTimer, CDSApp::GetElapsedTime() + InitialDelayMs);
     PickNextPoem();
-}
-
-void* CPoemScroller::CreateObject() {
-    return new CPoemScroller;
 }

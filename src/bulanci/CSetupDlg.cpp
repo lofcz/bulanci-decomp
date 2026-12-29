@@ -14,7 +14,7 @@ static uint volumeImages[] = {
     GameResource::VolumeRight, GameResource::VolumeRightHover, GameResource::VolumeRightPressed
 };
 
-ClassRegEntry CSetupDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CSetupDlg, CWindow);
 
 CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
     using namespace DialogLayout;
@@ -31,10 +31,6 @@ CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
     AddChild(new CButton(
         Point(buttonLeft + ButtonSpacing, bounds.bottom - ButtonRowHeight), gameTexts[GameText::Cancel],
         CDSEventRecord::Cancel, false, GameSample::IconClick, NULL));
-}
-
-ClassRegEntry* CSetupDlg::GetObjectClassTable() {
-    return &classInfo;
 }
 
 void CSetupDlg::UpdateVolumeLabel(int balance) {
@@ -55,8 +51,4 @@ void CSetupDlg::OnEvent(ushort message, uint first, uint) {
 void CSetupDlg::SetBalance(int balance) {
     balanceBar->SetValue(balance);
     UpdateVolumeLabel(balance);
-}
-
-void* __cdecl CSetupDlg::CreateObject() {
-    return new CSetupDlg;
 }

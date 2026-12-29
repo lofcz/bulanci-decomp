@@ -155,16 +155,8 @@ CDSMemQueue::CDSMemQueue() {
     Init(DefaultGrowth);
 }
 
-ClassRegEntry* CDSMemQueue::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CDSMemQueue::~CDSMemQueue() {
     delete criticalSection;
 }
 
-void* __cdecl CDSMemQueue::CreateObject() {
-    return new CDSMemQueue;
-}
-
-ClassRegEntry CDSMemQueue::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDSMemQueue, CDSObject);

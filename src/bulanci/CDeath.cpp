@@ -17,7 +17,7 @@ static uint directionalDeathTracks[GameDirection::Count * GameDirection::Count] 
 static uint blastDeathTracks[GameDirection::Count] = { GAME_DIRECTION_TRACKS(Blast) };
 static uint vampireDeathTracks[GameDirection::Count] = { GAME_DIRECTION_TRACKS(VampireBlast) };
 
-ClassRegEntry CDeath::classInfo(ClassId, &CAnim::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDeath, CAnim);
 
 void CDeath::OnDirty(CDSImage::Raster* image, const RECT* areas, uint count) {
     IDSBitmap::OnDirty(image, areas, count);
@@ -37,20 +37,12 @@ void CDeath::OnFrameMarker(CDSImage::Raster*, ushort) {
         gaming->PostEvent(CDSEventRecord::Notify, GameEvent::Respawn, GameEvent::RespawnData(actor), 0);
 }
 
-ClassRegEntry* CDeath::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CDeath::CDeath() {}
 
 CDeath::CDeath(CBulanek* owner, CGaming*, uint flags) {
     actor = owner;
     hitDirection = flags & GameDirection::Mask;
     blastDeath = (flags & Blast) != 0;
-}
-
-void* __cdecl CDeath::CreateObject() {
-    return new CDeath;
 }
 
 void CDeath::QueuePlayback(CDynPtrArray* entries) {

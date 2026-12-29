@@ -26,10 +26,8 @@ CDSScript::Opcode CDSScript::baseOpcodes[] = {
     CDSScript::OpStrmGetSize
 };
 
-ClassRegEntry CDSScript::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSScript::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CDSScript, IDSStreamable>);
+DS_IMPLEMENT_CLASS(CDSScript, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSScript, IDSStreamable, streamableLink);
 
 int CDSScript::OpArgCount(CDSScript* script) {
     return script->frame->argumentCount;
@@ -100,10 +98,6 @@ CDSScript::CDSScript() {
     globals = NULL;
     C_ASSERT(_countof(baseOpcodes) == FirstCustomOpcode);
     InstallOpcodeTable(0, baseOpcodes, FirstCustomOpcode);
-}
-
-ClassRegEntry* CDSScript::GetObjectClassTable() {
-    return &classInfo;
 }
 
 CDSScript::~CDSScript() {
@@ -369,10 +363,6 @@ int CDSScript::OpAnd(CDSScript* script) {
 int CDSScript::OpOr(CDSScript* script) {
     int lhs = script->ReadSubExpr();
     return lhs | script->ReadSubExpr();
-}
-
-void* CDSScript::CreateObject() {
-    return new CDSScript;
 }
 
 int CDSScript::OpRand(CDSScript* script) {

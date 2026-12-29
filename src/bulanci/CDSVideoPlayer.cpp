@@ -5,16 +5,10 @@
 #include "CDSException.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry CDSVideoPlayer::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSVideoPlayer::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CDSVideoPlayer, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CDSVideoPlayer, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSVideoPlayer, IDSUpdated, updatedLink);
 
 CDSClassRegistry IDSVideoSource::interfaceInfo(InterfaceId);
-
-void* __cdecl CDSVideoPlayer::CreateObject() {
-    return new CDSVideoPlayer;
-}
 
 int CDSVideoPlayer::TrackCount() const {
     return tracks.count;
@@ -30,10 +24,6 @@ void CDSVideoPlayer::OnTimer(uint) {
     AdvanceFrame();
     if (nextFrame == stopFrame && !loop)
         Pause();
-}
-
-ClassRegEntry* CDSVideoPlayer::GetObjectClassTable() {
-    return &classInfo;
 }
 
 CDSVideoPlayer::~CDSVideoPlayer() {

@@ -17,18 +17,10 @@ bool CNumEdit::AcceptText(CDsString proposed) {
     return true;
 }
 
-ClassRegEntry* CNumEdit::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CNumEdit::SetValue(int number) {
     CDsString formatted;
     formatted.Assign(number);
     SetText(formatted, true);
-}
-
-void* __cdecl CNumEdit::CreateObject() {
-    return new CNumEdit;
 }
 
 CNumEdit::CNumEdit(ViewRect rect, int lengthLimit, int lower, int upper, uint charSpacing)
@@ -48,4 +40,4 @@ void CNumEdit::LoadViewData(const void* data) {
     SetValue(*static_cast<const int*>(data));
 }
 
-ClassRegEntry CNumEdit::classInfo(ClassId, &CEdit::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CNumEdit, CEdit);

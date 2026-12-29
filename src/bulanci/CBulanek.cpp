@@ -43,10 +43,8 @@ static inline CDSRect MakeZoneBounds(int left, int top, int right, int bottom) {
     return area;
 }
 
-ClassRegEntry CBulanek::classInfo(ClassId, &CGameView::classInfo, CreateObject);
-
-CDSInterfaceLink CBulanek::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CBulanek, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CBulanek, CGameView);
+DS_IMPLEMENT_INTERFACE(CBulanek, IDSUpdated, updatedLink);
 
 void CBulanek::SyncWeaponFrame() {
     if (!weapon)
@@ -290,10 +288,6 @@ void CBulanek::PlayPickupSound(CWeapon::Kind kind, const RECT* bounds) {
     GameSound::PlayWeaponSound(sounds[kind], kind, bounds);
 }
 
-ClassRegEntry* CBulanek::GetObjectClassTable() {
-    return &classInfo;
-}
-
 bool CBulanek::CheckSlotCollision(uchar targetSlot, int direction) {
     if (!game->IsHost())
         return false;
@@ -499,10 +493,6 @@ bool CBulanek::SetFacingTrack(int direction, bool play) {
         player.Play(true);
     }
     return true;
-}
-
-void* __cdecl CBulanek::CreateObject() {
-    return new CBulanek;
 }
 
 void CBulanek::QueuePlayback(CDynPtrArray* entries) {

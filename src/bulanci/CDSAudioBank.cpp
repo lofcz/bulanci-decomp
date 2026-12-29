@@ -5,16 +5,10 @@
 #include "CDSHeapBuffer.h"
 #include "IDSStorage.h"
 
-ClassRegEntry CDSAudioBank::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSAudioBank::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSAudioBank, IDSReferenced>);
-
-CDSInterfaceLink CDSAudioBank::resourceLink(&classInfo, &IDSResource::interfaceInfo,
-    CastClassInterface<CDSAudioBank, IDSResource>);
-
-CDSInterfaceLink CDSAudioBank::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CDSAudioBank, IDSStreamable>);
+DS_IMPLEMENT_CLASS(CDSAudioBank, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSAudioBank, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CDSAudioBank, IDSResource, resourceLink);
+DS_IMPLEMENT_INTERFACE(CDSAudioBank, IDSStreamable, streamableLink);
 
 void CDSAudioBank::ReleaseSampleSlots() {
     uint i = samples.count;
@@ -24,10 +18,6 @@ void CDSAudioBank::ReleaseSampleSlots() {
             sample->ReleaseObject();
     }
     samples.Resize(0);
-}
-
-ClassRegEntry* CDSAudioBank::GetObjectClassTable() {
-    return &classInfo;
 }
 
 CDSAudioBank::~CDSAudioBank() {
@@ -87,8 +77,4 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
             ReleaseSampleSlots();
         throw;
     }
-}
-
-void* __cdecl CDSAudioBank::CreateObject() {
-    return new CDSAudioBank;
 }

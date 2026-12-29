@@ -8,7 +8,7 @@
 #include "CButton.h"
 #include "GameResource.h"
 
-ClassRegEntry CTcpIpConfig::classInfo(ClassId, &CWindow::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CTcpIpConfig, CWindow);
 
 CTcpIpConfig::CTcpIpConfig() : CWindow(ViewRect(0, 0, DialogWidth, 160), true) {
     using namespace DialogLayout;
@@ -27,12 +27,4 @@ CTcpIpConfig::CTcpIpConfig() : CWindow(ViewRect(0, 0, DialogWidth, 160), true) {
 
     bounds.MoveTo(NetworkDialogX, 0);
     EnableOptions(CenterVertically);
-}
-
-ClassRegEntry* CTcpIpConfig::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CTcpIpConfig::CreateObject() {
-    return new CTcpIpConfig;
 }

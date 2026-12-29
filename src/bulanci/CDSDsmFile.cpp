@@ -3,22 +3,12 @@
 #include "CDSJpegImage.h"
 #include "CDSException.h"
 
-ClassRegEntry CDSDsmFile::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSDsmFile::videoSourceLink(&classInfo, &IDSVideoSource::interfaceInfo,
-    CastClassInterface<CDSDsmFile, IDSVideoSource>);
-
-CDSInterfaceLink CDSDsmFile::audioSourceLink(&classInfo, &IDSAudioSource::interfaceInfo,
-    CastClassInterface<CDSDsmFile, IDSAudioSource>);
-
-CDSInterfaceLink CDSDsmFile::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSDsmFile, IDSReferenced>);
-
-CDSInterfaceLink CDSDsmFile::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CDSDsmFile, IDSStreamable>);
-
-CDSInterfaceLink CDSDsmFile::resourceLink(&classInfo, &IDSResource::interfaceInfo,
-    CastClassInterface<CDSDsmFile, IDSResource>);
+DS_IMPLEMENT_CLASS(CDSDsmFile, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSDsmFile, IDSVideoSource, videoSourceLink);
+DS_IMPLEMENT_INTERFACE(CDSDsmFile, IDSAudioSource, audioSourceLink);
+DS_IMPLEMENT_INTERFACE(CDSDsmFile, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CDSDsmFile, IDSStreamable, streamableLink);
+DS_IMPLEMENT_INTERFACE(CDSDsmFile, IDSResource, resourceLink);
 
 void CDSDsmFile::Read(Handle& handle, void* buffer, uint size) {
     Cursor* cursor = reinterpret_cast<Cursor*>(handle);
@@ -83,10 +73,6 @@ void CDSDsmFile::DecodeFrame(CursorHandle& handle, IDSImage* image) {
 
 CDSDsmFile::CDSDsmFile() {}
 
-ClassRegEntry* CDSDsmFile::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CDSDsmFile::ReleaseObject() {
     ReleaseRef();
 }
@@ -110,10 +96,6 @@ void CDSDsmFile::ReleaseHandle(Cursor* cursor, uchar user) {
             cursors.RemoveRange(index, 1);
         delete cursor;
     }
-}
-
-void* CDSDsmFile::CreateObject() {
-    return new CDSDsmFile;
 }
 
 void CDSDsmFile::Close(Handle handle) {

@@ -48,10 +48,6 @@ CSessionList::CSessionList() : CWindow(ViewRect(0, 0, DialogWidth, 244), true) {
     EnableOptions(CenterVertically);
 }
 
-ClassRegEntry* CSessionList::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CSessionItem* CSessionList::SelectedSession() {
     return listBox->SelectedCount() ? listBox->SelectedItemAt<CSessionItem>(0) : NULL;
 }
@@ -70,13 +66,9 @@ void CSessionList::SetStatus(CDsString text) {
     statusText->SetLabel(text);
 }
 
-void* __cdecl CSessionList::CreateObject() {
-    return new CSessionList;
-}
-
 void __cdecl CSessionList::AppendEnumSession(const DPSESSIONDESC2* session, void* context) {
     CSessionList* dialog = static_cast<CSessionList*>(context);
     dialog->listBox->InsertItemAt(new CSessionItem(session));
 }
 
-ClassRegEntry CSessionList::classInfo(ClassId, &CWindow::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CSessionList, CWindow);

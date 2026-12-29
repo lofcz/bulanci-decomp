@@ -8,10 +8,8 @@
 
 CDSClassRegistry IDSRunnable::interfaceInfo(InterfaceId);
 
-ClassRegEntry CDSWorkingThread::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSWorkingThread::runnableLink(&classInfo, &IDSRunnable::interfaceInfo,
-    CastClassInterface<CDSWorkingThread, IDSRunnable>);
+DS_IMPLEMENT_CLASS(CDSWorkingThread, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSWorkingThread, IDSRunnable, runnableLink);
 
 CDSClassRegistry* IDSRunnable::GetInterfaceTypeInfo() {
     return &interfaceInfo;
@@ -57,15 +55,7 @@ void IDSRunnable::Start(bool suspended) {
         CDSApiException::ThrowFromWin32(errno);
 }
 
-ClassRegEntry* CDSWorkingThread::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CDSWorkingThread::Run() {
     if (callback)
         callback(context);
-}
-
-void* CDSWorkingThread::CreateObject() {
-    return new CDSWorkingThread;
 }

@@ -14,11 +14,7 @@ uint CRadio::imageKeys[ImageCount] = {
 };
 uint CRadio::fontKey = GameResource::DefaultFont;
 
-ClassRegEntry CRadio::classInfo(ClassId, &CDSView::classInfo, CreateObject);
-
-void* CRadio::CreateObject() {
-    return new CRadio;
-}
+DS_IMPLEMENT_CLASS(CRadio, CDSView);
 
 void CRadio::SetItemEnabled(int index, bool enabled) {
     Option* item = OptionAt(index);
@@ -72,10 +68,6 @@ void CRadio::OnMouseUp(const IDSImage::Point*, ushort buttons) {
 }
 
 CRadio::CRadio() {}
-
-ClassRegEntry* CRadio::GetObjectClassTable() {
-    return &classInfo;
-}
 
 CRadio::~CRadio() {
     int remaining = choices.size;

@@ -5,17 +5,9 @@
 #include "CDSStreamException.h"
 #include <string.h>
 
-ClassRegEntry CDSQueueStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSQueueStream::streamLink(&classInfo, &IDSStream::interfaceInfo,
-    CastClassInterface<CDSQueueStream, IDSStream>);
-
-CDSInterfaceLink CDSQueueStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSQueueStream, IDSReferenced>);
-
-void* CDSQueueStream::CreateObject() {
-    return new CDSQueueStream;
-}
+DS_IMPLEMENT_CLASS(CDSQueueStream, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSQueueStream, IDSStream, streamLink);
+DS_IMPLEMENT_INTERFACE(CDSQueueStream, IDSReferenced, referencedLink);
 
 CDSQueueStream::CDSQueueStream(CDSMemQueue* source, int size, int offset) : queue(0) {
     AttachQueue(source, size, offset);
@@ -36,10 +28,6 @@ void CDSQueueStream::AttachQueue(CDSMemQueue* source, int size, int offset) {
         Close();
         throw;
     }
-}
-
-ClassRegEntry* CDSQueueStream::GetObjectClassTable() {
-    return &classInfo;
 }
 
 CDSQueueStream::~CDSQueueStream() {

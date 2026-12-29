@@ -4,14 +4,8 @@
 #include "CDSDirectXException.h"
 #include <string.h>
 
-ClassRegEntry CDSBackBuffer::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSBackBuffer::imageLink(&classInfo, &IDSImage::interfaceInfo,
-    CastClassInterface<CDSBackBuffer, IDSImage>);
-
-void* CDSBackBuffer::CreateObject() {
-    return new CDSBackBuffer;
-}
+DS_IMPLEMENT_CLASS(CDSBackBuffer, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSBackBuffer, IDSImage, imageLink);
 
 bool CDSBackBuffer::RestoreSurface() {
     if (FAILED(surface->Restore()))
@@ -54,10 +48,6 @@ void CDSBackBuffer::RebuildSurface() {
     if (!LockSurface())
         CDSDirectXException::ThrowFromHResult(CDSDirectXException::DirectDraw, E_FAIL);
     UnlockSurface();
-}
-
-ClassRegEntry* CDSBackBuffer::GetObjectClassTable() {
-    return &classInfo;
 }
 
 CDSBackBuffer::~CDSBackBuffer() {

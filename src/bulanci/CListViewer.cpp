@@ -248,10 +248,6 @@ void CListViewer::InsertItemAt(CItemInfo* item, int index) {
 
 CListViewer::CListViewer() {}
 
-ClassRegEntry* CListViewer::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CListViewer::~CListViewer() {
     ClearContent();
 }
@@ -293,8 +289,4 @@ CListViewer::CListViewer(ViewRect area, CDSImage::Point size, uint flags) : CScr
     UpdateContentSize(bounds);
 }
 
-void* __cdecl CListViewer::CreateObject() {
-    return new CListViewer;
-}
-
-ClassRegEntry CListViewer::classInfo(ClassId, &CScroller::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CListViewer, CScroller);

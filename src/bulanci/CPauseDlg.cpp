@@ -11,7 +11,7 @@
 #include "GameSample.h"
 #include "GameEvent.h"
 
-ClassRegEntry CPauseDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CPauseDlg, CWindow);
 
 bool CPauseDlg::OnKeyDown(uchar key, bool systemKey) {
     if (!systemKey && key == VK_ESCAPE) {
@@ -92,14 +92,6 @@ void CPauseDlg::OnCommand(ushort command, uint first, uint second) {
         break;
     }
     CDSView::OnCommand(command, first, second);
-}
-
-ClassRegEntry* CPauseDlg::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CPauseDlg::CreateObject() {
-    return new CPauseDlg;
 }
 
 CPauseDlg::CPauseDlg(CGame* currentGame)

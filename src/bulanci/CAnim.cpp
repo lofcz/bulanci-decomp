@@ -1,10 +1,8 @@
 #include "CAnim.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry CAnim::classInfo(ClassId, &CBitmap::classInfo, CreateObject);
-
-CDSInterfaceLink CAnim::animLink(&classInfo, &IDSAnim::interfaceInfo,
-    CastClassInterface<CAnim, IDSAnim>);
+DS_IMPLEMENT_CLASS(CAnim, CBitmap);
+DS_IMPLEMENT_INTERFACE(CAnim, IDSAnim, animLink);
 
 void CAnim::OnShow(bool shown) {
     CDSView::OnShow(shown);
@@ -15,10 +13,6 @@ CAnim::CAnim() {
     BindOwner(this);
 }
 
-ClassRegEntry* CAnim::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CAnim::CAnim(int x, int y, IDSVideoSource* source, int flags) : IDSAnim(source, flags) {
     bounds.SetOrigin(x, y);
     BindOwner(this);
@@ -27,8 +21,4 @@ CAnim::CAnim(int x, int y, IDSVideoSource* source, int flags) : IDSAnim(source, 
 void CAnim::QueuePlayback(CDynPtrArray* entries) {
     if (!player.IsSuspended())
         PauseEntry::Append(entries, &player);
-}
-
-void* CAnim::CreateObject() {
-    return new CAnim;
 }

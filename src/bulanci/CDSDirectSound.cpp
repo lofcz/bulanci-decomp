@@ -10,23 +10,13 @@
 
 CDSDirectSound* CDSDSPtr::directSound;
 
-ClassRegEntry CDSDirectSound::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSDirectSound::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CDSDirectSound, IDSUpdated>);
-
-CDSInterfaceLink CDSDirectSound::eventHandlerLink(&classInfo, &IDSEventHandler::interfaceInfo,
-    CastClassInterface<CDSDirectSound, IDSEventHandler>);
-
-CDSInterfaceLink CDSDirectSound::runnableLink(&classInfo, &IDSRunnable::interfaceInfo,
-    CastClassInterface<CDSDirectSound, IDSRunnable>);
+DS_IMPLEMENT_CLASS(CDSDirectSound, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSDirectSound, IDSUpdated, updatedLink);
+DS_IMPLEMENT_INTERFACE(CDSDirectSound, IDSEventHandler, eventHandlerLink);
+DS_IMPLEMENT_INTERFACE(CDSDirectSound, IDSRunnable, runnableLink);
 
 CDSObject* CDSDirectSound::GetOwner() {
     return this;
-}
-
-ClassRegEntry* CDSDirectSound::GetObjectClassTable() {
-    return &classInfo;
 }
 
 void CDSDirectSound::OnTimer(uint) {
@@ -159,8 +149,4 @@ IDirectSoundBuffer* CDSDirectSound::DuplicateSoundBuffer(IDirectSoundBuffer* ori
     IDirectSoundBuffer* duplicate;
     CheckResult(device->DuplicateSoundBuffer(original, &duplicate));
     return duplicate;
-}
-
-void* __cdecl CDSDirectSound::CreateObject() {
-    return new CDSDirectSound;
 }

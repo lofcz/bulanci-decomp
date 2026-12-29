@@ -5,7 +5,7 @@
 #include "ViewRect.h"
 #include "GameEvent.h"
 
-ClassRegEntry CSpells::classInfo(ClassId, &CDSBitmap::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CSpells, CDSBitmap);
 
 void CSpells::OnEvent(ushort message, uint value, uint extra) {
     switch (message) {
@@ -24,10 +24,6 @@ void CSpells::OnEvent(ushort message, uint value, uint extra) {
     default:
         CDSView::OnEvent(message, value, extra);
     }
-}
-
-ClassRegEntry* CSpells::GetObjectClassTable() {
-    return &classInfo;
 }
 
 void CSpells::Render() {
@@ -53,10 +49,6 @@ void CSpells::Render() {
             target->BlitDispatch(destination.AsRect(), source, icon.AsRect(), NULL);
         }
     }
-}
-
-void* CSpells::CreateObject() {
-    return new CSpells;
 }
 
 CSpells::CSpells(int x, int y, uchar playerIndex) : CDSBitmap(x, y, NULL) {

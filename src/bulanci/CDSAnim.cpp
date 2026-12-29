@@ -2,10 +2,8 @@
 #include "CDSClassRegistry.h"
 #include "DSRandom.h"
 
-ClassRegEntry CDSAnim::classInfo(ClassId, &CDSBitmap::classInfo, CreateObject);
-
-CDSInterfaceLink CDSAnim::animLink(&classInfo, &IDSAnim::interfaceInfo,
-    CastClassInterface<CDSAnim, IDSAnim>);
+DS_IMPLEMENT_CLASS(CDSAnim, CDSBitmap);
+DS_IMPLEMENT_INTERFACE(CDSAnim, IDSAnim, animLink);
 
 void CDSAnim::OnFrameMarker(CDSImage::Raster*, ushort marker) {
     if (marker == ODSImage::EndOfTrack) {
@@ -18,17 +16,9 @@ CDSAnim::CDSAnim() {
     BindOwner(this);
 }
 
-ClassRegEntry* CDSAnim::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CDSAnim::CDSAnim(int x, int y, IDSVideoSource* source, int flags) : IDSAnim(source, flags) {
     bounds.SetOrigin(x, y);
     BindOwner(this);
-}
-
-void* CDSAnim::CreateObject() {
-    return new CDSAnim;
 }
 
 CDSObject* CDSAnim::GetOwner() {

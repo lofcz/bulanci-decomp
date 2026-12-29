@@ -66,7 +66,7 @@ uint CKeybShow::bindingLabelIndices[] = {
     GameText::NumPad5, GameText::NumPad6, GameText::NumPad8
 };
 
-ClassRegEntry CKeybShow::classInfo(ClassId, &CWindow::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CKeybShow, CWindow);
 
 CDsString CKeybShow::BindingLabel(uchar scanCode) {
     C_ASSERT(_countof(scanCodeNames) == UCHAR_MAX + 1);
@@ -112,12 +112,4 @@ CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) 
     AddChild(new CButton(IDSImage::Point(100, 140), gameTexts[GameText::Ok], CDSEventRecord::Accept, true,
                          GameSample::IconClick, NULL));
     EnableOptions(CenterHorizontally | CenterVertically);
-}
-
-ClassRegEntry* CKeybShow::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CKeybShow::CreateObject() {
-    return new CKeybShow;
 }

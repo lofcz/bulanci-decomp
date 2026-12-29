@@ -7,23 +7,11 @@
 #include "CDSException.h"
 #include <stdlib.h>
 
-ClassRegEntry CDSChain::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDSChain, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSChain, IDSStreamable, streamableLink);
 
-CDSInterfaceLink CDSChain::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CDSChain, IDSStreamable>);
-
-ClassRegEntry CDSChained::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSChained::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CDSChained, IDSStreamable>);
-
-void* CDSChained::CreateObject() {
-    return new CDSChained;
-}
-
-ClassRegEntry* CDSChained::GetObjectClassTable() {
-    return &classInfo;
-}
+DS_IMPLEMENT_CLASS(CDSChained, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSChained, IDSStreamable, streamableLink);
 
 CDSChained::~CDSChained() {}
 
@@ -65,14 +53,6 @@ void CDSChained::MoveAfter(CDSChained* anchor) {
 void CDSChained::MoveBefore(CDSChained* anchor) {
     Unlink();
     InsertBefore(anchor);
-}
-
-void* CDSChain::CreateObject() {
-    return new CDSChain;
-}
-
-ClassRegEntry* CDSChain::GetObjectClassTable() {
-    return &classInfo;
 }
 
 CDSObject* CDSChain::GetOwner() {

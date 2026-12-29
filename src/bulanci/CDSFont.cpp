@@ -10,15 +10,7 @@ struct TextLine {
     int alignment;
 };
 
-ClassRegEntry CDSFont::classInfo(ClassId, &CDSImage::classInfo, CreateObject);
-
-ClassRegEntry* CDSFont::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CDSFont::CreateObject() {
-    return new CDSFont;
-}
+DS_IMPLEMENT_CLASS(CDSFont, CDSImage);
 
 void CDSFont::Deserialize(IDSStream* stream) {
     CDSImage::Deserialize(stream);

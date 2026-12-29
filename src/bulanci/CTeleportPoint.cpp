@@ -6,17 +6,9 @@
 #include "CDSApp.h"
 #include "IDSVideoSource.h"
 
-ClassRegEntry CTeleportPoint::classInfo(ClassId, &CAnim::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CTeleportPoint, CAnim);
 
 CTeleportPoint::CTeleportPoint() {}
-
-ClassRegEntry* CTeleportPoint::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CTeleportPoint::CreateObject() {
-    return new CTeleportPoint;
-}
 
 CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
     : target(actor), centerOnTarget(center) {

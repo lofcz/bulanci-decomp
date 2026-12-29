@@ -45,7 +45,7 @@ const POINT CWeapon::machineGunMuzzleOffsets[GameDirection::Count] = {
     { 28, 88 }
 };
 
-ClassRegEntry CWeapon::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CWeapon, CDSObject);
 
 void CWeapon::ReleaseObject() {
     player.Pause();
@@ -79,14 +79,6 @@ void CWeapon::StartBurst() {
 }
 
 CWeapon::CWeapon() {}
-
-ClassRegEntry* CWeapon::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CWeapon::CreateObject() {
-    return new CWeapon;
-}
 
 void CWeapon::OnDirty(CDSImage::Raster*, const RECT*, uint) {
     if (owner)

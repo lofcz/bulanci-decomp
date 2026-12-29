@@ -47,10 +47,6 @@ CDSDirectPlay::CDSDirectPlay() {
     ResetMembers();
 }
 
-ClassRegEntry* CDSDirectPlay::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CDSDirectPlay::~CDSDirectPlay() {
     Shutdown();
 }
@@ -174,8 +170,4 @@ void CDSDirectPlay::ConnectLobby(const GUID& provider, const GUID& application) 
     InitializeConnection();
 }
 
-void* __cdecl CDSDirectPlay::CreateObject() {
-    return new CDSDirectPlay;
-}
-
-ClassRegEntry CDSDirectPlay::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDSDirectPlay, CDSObject);

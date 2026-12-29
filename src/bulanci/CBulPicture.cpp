@@ -4,7 +4,7 @@
 #include "CDSBlit.h"
 #include <limits.h>
 
-ClassRegEntry CBulPicture::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CBulPicture, CDSView);
 
 void CBulPicture::ApplyPlayerPalette(uchar color) {
     CGame::BuildPlayerPalette(palette, color);
@@ -29,14 +29,6 @@ void CBulPicture::Render() {
         options.flags |= IDSImage::BlitOptions::OverrideOpacity;
     }
     dsApp->GetBackBuffer()->BlitDispatch(&screenBounds, surface, NULL, &options);
-}
-
-ClassRegEntry* CBulPicture::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CBulPicture::CreateObject() {
-    return new CBulPicture;
 }
 
 CBulPicture::CBulPicture(int x, int y, uchar slot, uint resourceId) {

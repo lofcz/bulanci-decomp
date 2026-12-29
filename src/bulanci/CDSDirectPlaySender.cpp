@@ -53,10 +53,6 @@ CDSDirectPlaySender::CDSDirectPlaySender() {
     Start(false);
 }
 
-ClassRegEntry* CDSDirectPlaySender::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CDSDirectPlaySender::~CDSDirectPlaySender() {
     stopping = true;
     SetEvent(wakeEvent);
@@ -84,14 +80,8 @@ void CDSDirectPlaySender::EnqueueSend(const void* data, uint length) {
     SetEvent(wakeEvent);
 }
 
-void* __cdecl CDSDirectPlaySender::CreateObject() {
-    return new CDSDirectPlaySender;
-}
-
-ClassRegEntry CDSDirectPlaySender::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSDirectPlaySender::runnableLink(&classInfo, &IDSRunnable::interfaceInfo,
-    CastClassInterface<CDSDirectPlaySender, IDSRunnable>);
+DS_IMPLEMENT_CLASS(CDSDirectPlaySender, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSDirectPlaySender, IDSRunnable, runnableLink);
 
 CDSObject* CDSDirectPlaySender::GetOwner() {
     return this;

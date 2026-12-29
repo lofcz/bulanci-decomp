@@ -11,7 +11,7 @@
 #include "CButton.h"
 #include "CStaticText.h"
 
-ClassRegEntry CExitDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CExitDlg, CWindow);
 
 void CExitDlg::OnCommand(ushort message, uint first, uint second) {
     if (message == CDSEventRecord::Quit) {
@@ -49,12 +49,4 @@ CExitDlg::CExitDlg()
         IDSImage::Point(40, 72), gameTexts[GameText::AboutGame], 2, GameResource::DefaultFont));
     AddChild(new CButton(IDSImage::Point(MenuButtonX - PanelLeft, MenuButtonY - PanelTop),
                          gameTexts[GameText::EndGame], CDSEventRecord::Quit, true, CButton::Silent, NULL));
-}
-
-ClassRegEntry* CExitDlg::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CExitDlg::CreateObject() {
-    return new CExitDlg;
 }

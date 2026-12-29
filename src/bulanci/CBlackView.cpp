@@ -2,16 +2,8 @@
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
 
-ClassRegEntry CBlackView::classInfo(ClassId, &CDSView::classInfo, CreateObject);
-
-ClassRegEntry* CBlackView::GetObjectClassTable() {
-    return &classInfo;
-}
+DS_IMPLEMENT_CLASS(CBlackView, CDSView);
 
 void CBlackView::Render() {
     dsApp->GetBackBuffer()->FillRect(&screenBounds, 0, opacity);
-}
-
-void* __cdecl CBlackView::CreateObject() {
-    return new CBlackView;
 }

@@ -2,7 +2,7 @@
 #include "DialogLayout.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry CHelpView::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CHelpView, CDSView);
 
 void CHelpView::OnCommand(ushort message, uint first, uint second) {
     CDSView::OnCommand(message, first, second);
@@ -11,12 +11,4 @@ void CHelpView::OnCommand(ushort message, uint first, uint second) {
 CHelpView::CHelpView() : CDSView(CDSRect(0, 0, DialogLayout::PageWidth, 490)) {
     EnableEvents(CDSEventRecord::AllEvents);
     EnableOptions(Focusable);
-}
-
-ClassRegEntry* CHelpView::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CHelpView::CreateObject() {
-    return new CHelpView;
 }

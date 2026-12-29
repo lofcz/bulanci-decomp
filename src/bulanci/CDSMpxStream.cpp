@@ -1,20 +1,8 @@
 #include "CDSMpxStream.h"
 
-ClassRegEntry CDSMpxStream::classInfo(ClassId, &CDSMpx::classInfo, CreateObject);
-
-CDSInterfaceLink CDSMpxStream::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CDSMpxStream, IDSStreamable>);
-
-CDSInterfaceLink CDSMpxStream::resourceLink(&classInfo, &IDSResource::interfaceInfo,
-    CastClassInterface<CDSMpxStream, IDSResource>);
-
-ClassRegEntry* CDSMpxStream::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CDSMpxStream::CreateObject() {
-    return new CDSMpxStream;
-}
+DS_IMPLEMENT_CLASS(CDSMpxStream, CDSMpx);
+DS_IMPLEMENT_INTERFACE(CDSMpxStream, IDSStreamable, streamableLink);
+DS_IMPLEMENT_INTERFACE(CDSMpxStream, IDSResource, resourceLink);
 
 void CDSMpxStream::Serialize(IDSStream* stream) {
     stream->WriteValue(encodedBytes);

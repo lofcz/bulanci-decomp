@@ -33,18 +33,10 @@ CDirectKeyb::CDirectKeyb() {
     }
 }
 
-ClassRegEntry* CDirectKeyb::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CDirectKeyb::~CDirectKeyb() {
     device->Unacquire();
     device->Release();
     directInput->Release();
-}
-
-void* __cdecl CDirectKeyb::CreateObject() {
-    return new CDirectKeyb;
 }
 
 void CDirectKeyb::Poll() {
@@ -58,4 +50,4 @@ CDirectKeyb::KeyEdge CDirectKeyb::GetKeyEdge(uchar scanCode) {
     return (current[scanCode] & KeyDown) == KeyDown ? Pressed : Released;
 }
 
-ClassRegEntry CDirectKeyb::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDirectKeyb, CDSObject);

@@ -4,7 +4,7 @@
 #include "GameSound.h"
 #include "GameSample.h"
 
-ClassRegEntry CIcon::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CIcon, CDSView);
 
 void CIcon::OnMouseDown(const IDSImage::Point*, ushort buttons) {
     if (buttons == MK_LBUTTON) {
@@ -52,10 +52,6 @@ void CIcon::OnMouseUp(const IDSImage::Point* point, ushort buttons) {
 
 CIcon::CIcon() {}
 
-ClassRegEntry* CIcon::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CIcon::CIcon(IDSImage::Point origin, ushort message, const uint* imageIds) {
     bounds.SetOrigin(origin);
     command = message;
@@ -67,8 +63,4 @@ CIcon::CIcon(IDSImage::Point origin, ushort message, const uint* imageIds) {
     }
     EnableEvents(CDSEventRecord::MouseMove | CDSEventRecord::MouseDown | CDSEventRecord::MouseUp);
     pressed = false;
-}
-
-void* CIcon::CreateObject() {
-    return new CIcon;
 }

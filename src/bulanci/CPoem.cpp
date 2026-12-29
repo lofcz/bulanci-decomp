@@ -2,16 +2,10 @@
 #include "CPoem.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry CPoem::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CPoem::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CPoem, IDSReferenced>);
-
-CDSInterfaceLink CPoem::resourceLink(&classInfo, &IDSResource::interfaceInfo,
-    CastClassInterface<CPoem, IDSResource>);
-
-CDSInterfaceLink CPoem::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CPoem, IDSStreamable>);
+DS_IMPLEMENT_CLASS(CPoem, CDSObject);
+DS_IMPLEMENT_INTERFACE(CPoem, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CPoem, IDSResource, resourceLink);
+DS_IMPLEMENT_INTERFACE(CPoem, IDSStreamable, streamableLink);
 
 CDSObject* CPoem::GetOwner() {
     return this;
@@ -25,14 +19,6 @@ void CPoem::Deserialize(IDSStream* stream) {
     text.Read(stream);
 }
 
-ClassRegEntry* CPoem::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CPoem::Serialize(IDSStream* stream) {
     stream->WriteString(text);
-}
-
-void* CPoem::CreateObject() {
-    return new CPoem;
 }

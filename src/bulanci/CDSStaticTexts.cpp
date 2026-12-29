@@ -3,19 +3,9 @@
 
 CDSClassRegistry IDSTexts::interfaceInfo(InterfaceId);
 
-ClassRegEntry CDSStaticTexts::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSStaticTexts::textsLink(&classInfo, &IDSTexts::interfaceInfo,
-    CastClassInterface<CDSStaticTexts, IDSTexts>);
+DS_IMPLEMENT_CLASS(CDSStaticTexts, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSStaticTexts, IDSTexts, textsLink);
 
 CDSClassRegistry* IDSTexts::GetInterfaceTypeInfo() {
     return &interfaceInfo;
-}
-
-ClassRegEntry* CDSStaticTexts::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CDSStaticTexts::CreateObject() {
-    return new CDSStaticTexts;
 }

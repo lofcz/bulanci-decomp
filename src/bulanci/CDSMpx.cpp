@@ -5,17 +5,9 @@
 #include "CDSEasyMemStream.h"
 #include <limits.h>
 
-ClassRegEntry CDSMpx::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSMpx::audioSourceLink(&classInfo, &IDSAudioSource::interfaceInfo,
-    CastClassInterface<CDSMpx, IDSAudioSource>);
-
-CDSInterfaceLink CDSMpx::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSMpx, IDSReferenced>);
-
-ClassRegEntry* CDSMpx::GetObjectClassTable() {
-    return &classInfo;
-}
+DS_IMPLEMENT_CLASS(CDSMpx, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSMpx, IDSAudioSource, audioSourceLink);
+DS_IMPLEMENT_INTERFACE(CDSMpx, IDSReferenced, referencedLink);
 
 CDSMpx::~CDSMpx() {}
 
@@ -36,10 +28,6 @@ void CDSMpx::Close(Handle handle) {
 
 void CDSMpx::Read(Handle& handle, void* buffer, uint size) {
     reinterpret_cast<CDSMpxDecoder*>(handle)->ReadPCM(buffer, size);
-}
-
-void* __cdecl CDSMpx::CreateObject() {
-    return new CDSMpx;
 }
 
 IDSAudioSource::Handle CDSMpx::Open() {

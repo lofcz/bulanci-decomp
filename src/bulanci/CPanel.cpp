@@ -23,7 +23,7 @@ enum {
 
 static int playerPanelLeft[GameSlot::PlayerCount] = { 12, 149, 556, 693 };
 
-ClassRegEntry CPanel::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CPanel, CDSView);
 
 CPanel::CPanel(CGame* owner) {
     game = owner;
@@ -127,10 +127,6 @@ void CPanel::OnEvent(ushort message, uint first, uint second) {
 
 CPanel::CPanel() {}
 
-ClassRegEntry* CPanel::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CPanel::OnShow(bool shown) {
     CDSView::OnShow(shown);
     if (shown) {
@@ -139,8 +135,4 @@ void CPanel::OnShow(bool shown) {
             names[slot]->SetLabel(game->GetPlayerName(slot));
         }
     }
-}
-
-void* __cdecl CPanel::CreateObject() {
-    return new CPanel;
 }

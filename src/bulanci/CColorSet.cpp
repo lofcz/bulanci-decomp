@@ -5,7 +5,7 @@
 #include "CDSClassRegistry.h"
 #include "GameResource.h"
 
-ClassRegEntry CColorSet::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CColorSet, CDSView);
 
 uint CColorSet::GetViewDataSize() {
     return sizeof(colorIndex);
@@ -37,10 +37,6 @@ void CColorSet::Render() {
     }
 }
 
-ClassRegEntry* CColorSet::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CColorSet::SetColorIndex(uchar index) {
     if (index > ColorCount - 1)
         index = ColorCount - 1;
@@ -54,10 +50,6 @@ void CColorSet::SetColorIndex(uchar index) {
 
 void CColorSet::LoadViewData(const void* data) {
     SetColorIndex(*static_cast<const uchar*>(data));
-}
-
-void* __cdecl CColorSet::CreateObject() {
-    return new CColorSet;
 }
 
 void CColorSet::OnMouseDown(const IDSImage::Point* point, ushort) {

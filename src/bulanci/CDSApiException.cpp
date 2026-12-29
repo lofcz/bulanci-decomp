@@ -1,11 +1,7 @@
 #include "CDSApiException.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry CDSApiException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
-
-ClassRegEntry* CDSApiException::GetObjectClassTable() {
-    return &classInfo;
-}
+DS_IMPLEMENT_CLASS(CDSApiException, CDSException);
 
 const wchar_t* CDSApiException::FormatMessage(const wchar_t* format) {
     message.Format(format, CDsString::FromWin32Error(error));
@@ -20,8 +16,4 @@ void CDSApiException::ThrowLastError() {
 void CDSApiException::ThrowFromWin32(DWORD code) {
     CDSApiException* exception = new CDSApiException(code);
     throw exception;
-}
-
-void* __cdecl CDSApiException::CreateObject() {
-    return new CDSApiException;
 }

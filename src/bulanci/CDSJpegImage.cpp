@@ -157,19 +157,11 @@ struct JpegScan {
 #define SWAP_JPEG_RED_BLUE(scan, width, loopLabel) scan.SwapRedBlue(width)
 #endif
 
-ClassRegEntry CDSJpegImage::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSJpegImage::imageLink(&classInfo, &IDSImage::interfaceInfo,
-    CastClassInterface<CDSJpegImage, IDSImage>);
-
-CDSInterfaceLink CDSJpegImage::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSJpegImage, IDSReferenced>);
-
-CDSInterfaceLink CDSJpegImage::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CDSJpegImage, IDSStreamable>);
-
-CDSInterfaceLink CDSJpegImage::resourceLink(&classInfo, &IDSResource::interfaceInfo,
-    CastClassInterface<CDSJpegImage, IDSResource>);
+DS_IMPLEMENT_CLASS(CDSJpegImage, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSJpegImage, IDSImage, imageLink);
+DS_IMPLEMENT_INTERFACE(CDSJpegImage, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CDSJpegImage, IDSStreamable, streamableLink);
+DS_IMPLEMENT_INTERFACE(CDSJpegImage, IDSResource, resourceLink);
 
 CDSObject* CDSJpegImage::GetOwner() {
     return this;
@@ -444,10 +436,6 @@ void CDSJpegImage::Deserialize(IDSStream* stream) {
 
 CDSJpegImage::CDSJpegImage() : quality(DefaultQuality) {}
 
-ClassRegEntry* CDSJpegImage::GetObjectClassTable() {
-    return &classInfo;
-}
-
 bool CDSJpegImage::RequiresSeparateStream() {
     return true;
 }
@@ -493,8 +481,4 @@ void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int qua
 
 void CDSJpegImage::Serialize(IDSStream* stream) {
     CompressFromImage(stream, this, quality);
-}
-
-void* CDSJpegImage::CreateObject() {
-    return new CDSJpegImage;
 }

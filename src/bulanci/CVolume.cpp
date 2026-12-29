@@ -3,10 +3,6 @@
 #include "GameSound.h"
 #include "GameSample.h"
 
-ClassRegEntry* CVolume::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CVolume::CVolume(const ViewRect& bounds, const uint* resources) : CScrollBar(bounds, resources) {
     EnableOptions(Focusable);
 }
@@ -23,10 +19,6 @@ void CVolume::OnMouseUp(const IDSImage::Point* point, ushort buttons) {
     CScrollBar::OnMouseUp(point, buttons);
 }
 
-void* __cdecl CVolume::CreateObject() {
-    return new CVolume;
-}
-
 CVolume::~CVolume() {
     StopAudioPreview();
 }
@@ -39,4 +31,4 @@ void CVolume::OnMouseDown(const IDSImage::Point* point, ushort buttons) {
     GameSound::PlayAndRelease(preview, mouseCapture == this);
 }
 
-ClassRegEntry CVolume::classInfo(ClassId, &CScrollBar::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CVolume, CScrollBar);

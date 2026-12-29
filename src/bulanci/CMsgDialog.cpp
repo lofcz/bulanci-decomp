@@ -7,11 +7,7 @@
 #include "GameResource.h"
 #include "GameSample.h"
 
-ClassRegEntry CMsgDialog::classInfo(ClassId, &CWindow::classInfo, CreateObject);
-
-ClassRegEntry* CMsgDialog::GetObjectClassTable() {
-    return &classInfo;
-}
+DS_IMPLEMENT_CLASS(CMsgDialog, CWindow);
 
 CMsgDialog::CMsgDialog(CDsString message, uint choice) : CWindow(ViewRect(0, 0, 0, 0), true) {
     const int horizontalMargin = 30;
@@ -37,10 +33,6 @@ CMsgDialog::CMsgDialog(CDsString message, uint choice) : CWindow(ViewRect(0, 0, 
     button->SetPosition((width - buttonWidth + 2 * horizontalMargin) / 2, height + 2 * verticalMargin);
     AddChild(button);
     EnableOptions(CenterHorizontally | CenterVertically);
-}
-
-void* CMsgDialog::CreateObject() {
-    return new CMsgDialog;
 }
 
 ushort CMsgDialog::ShowModal(CDsString text) {

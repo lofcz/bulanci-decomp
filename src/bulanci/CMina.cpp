@@ -14,10 +14,8 @@ static const CDSRect::Corner mineOffsets[GameDirection::Count] = {
     {-3, 44}, {27, 33}, {4, 19}, {23, 49}
 };
 
-ClassRegEntry CMina::classInfo(ClassId, &CAnim::classInfo, CreateObject);
-
-CDSInterfaceLink CMina::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CMina, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CMina, CAnim);
+DS_IMPLEMENT_INTERFACE(CMina, IDSUpdated, updatedLink);
 
 void CMina::OnShow(bool shown) {
     CDSView::OnShow(shown);
@@ -28,18 +26,10 @@ void CMina::OnShow(bool shown) {
 
 CMina::CMina() {}
 
-ClassRegEntry* CMina::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CMina::QueuePlayback(CDynPtrArray* entries) {
     CAnim::QueuePlayback(entries);
     if (!GetEventSlot(ArmTimer)->IsSuspended())
         PauseEntry::Append(entries, GetEventSlot(ArmTimer));
-}
-
-void* CMina::CreateObject() {
-    return new CMina;
 }
 
 CMina::~CMina() {

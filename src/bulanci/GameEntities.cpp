@@ -335,14 +335,6 @@ CBitmap::CBitmap() {
     SetOwner(this);
 }
 
-ClassRegEntry* CBitmap::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CBitmap::CreateObject() {
-    return new CBitmap;
-}
-
 void CBitmap::Render() {
     DrawImage();
 }
@@ -448,7 +440,5 @@ void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
     }
 }
 
-ClassRegEntry CBitmap::classInfo(ClassId, &CGameView::classInfo, CreateObject);
-
-CDSInterfaceLink CBitmap::bitmapLink(&classInfo, &IDSBitmap::interfaceInfo,
-    CastClassInterface<CBitmap, IDSBitmap>);
+DS_IMPLEMENT_CLASS(CBitmap, CGameView);
+DS_IMPLEMENT_INTERFACE(CBitmap, IDSBitmap, bitmapLink);

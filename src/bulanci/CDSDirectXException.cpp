@@ -203,7 +203,7 @@ DirectXError directPlayErrors[] = {
 
 #undef DIRECTX_ERROR
 
-ClassRegEntry CDSDirectXException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDSDirectXException, CDSException);
 
 const wchar_t* CDSDirectXException::LookupHResultName(HRESULT result) {
     int count = _countof(directPlayErrors);
@@ -222,10 +222,6 @@ const wchar_t* CDSDirectXException::ResolveMessage(Context context, HRESULT resu
             return name;
     }
     return gameTexts[GameText::CatastrophicFailure];
-}
-
-ClassRegEntry* CDSDirectXException::GetObjectClassTable() {
-    return &classInfo;
 }
 
 const wchar_t* CDSDirectXException::FormatMessage(const wchar_t* format) {
@@ -248,8 +244,4 @@ const wchar_t* CDSDirectXException::FormatMessage(const wchar_t* format) {
 void CDSDirectXException::ThrowFromHResult(Context context, HRESULT result) {
     CDSDirectXException* error = new CDSDirectXException(context, result);
     throw error;
-}
-
-void* __cdecl CDSDirectXException::CreateObject() {
-    return new CDSDirectXException;
 }

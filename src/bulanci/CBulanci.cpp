@@ -79,7 +79,7 @@ static inline void CenterWindow(CDSView& dialog, CDSView* parent) {
     dialog.OffsetRectAndAdapt(area.left, top);
 }
 
-ClassRegEntry CBulanci::classInfo(ClassId, &CDSApp::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CBulanci, CDSApp);
 
 extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE, char* commandLine, int) {
     return CDSApp::AppMain(instance, CDsShortWideConversion(commandLine).text, &CBulanci::classInfo);
@@ -265,10 +265,6 @@ CBulanci::CBulanci() : CDSApp(L"Bulanci", registryKey) {
     ClassRegEntry::CacheById(&CHelpScript::classInfo);
 }
 
-ClassRegEntry* CBulanci::GetObjectClassTable() {
-    return &classInfo;
-}
-
 uint CBulanci::GetCursor(const IDSImage::Point*) {
     return cursor;
 }
@@ -292,10 +288,6 @@ CDSPtrSlotVec* CBulanci::BuildResourceBank(const uint* keys, int count, IDSStora
         (*bank)[count] = resource;
     }
     return bank;
-}
-
-void* __cdecl CBulanci::CreateObject() {
-    return new CBulanci;
 }
 
 void CBulanci::OnCreate() {

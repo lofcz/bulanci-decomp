@@ -38,10 +38,6 @@ CAdvertising::CAdvertising() : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBu
     dismissBlocked = false;
 }
 
-ClassRegEntry* CAdvertising::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CAdvertising::LoadSplashImage(uint imageId, uint delayMs) {
     CDSImage::RasterRef image(dsApp->resources->GetResource(imageId, NULL));
     const CDSImage::Point size = image->dimensions;
@@ -50,11 +46,5 @@ void CAdvertising::LoadSplashImage(uint imageId, uint delayMs) {
     ArmDismissTimer(delayMs);
 }
 
-void* __cdecl CAdvertising::CreateObject() {
-    return new CAdvertising;
-}
-
-ClassRegEntry CAdvertising::classInfo(ClassId, &CWindow::classInfo, CreateObject);
-
-CDSInterfaceLink CAdvertising::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CAdvertising, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CAdvertising, CWindow);
+DS_IMPLEMENT_INTERFACE(CAdvertising, IDSUpdated, updatedLink);

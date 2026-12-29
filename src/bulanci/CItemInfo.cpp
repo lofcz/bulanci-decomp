@@ -1,16 +1,8 @@
 #include "CItemInfo.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry CItemInfo::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-ClassRegEntry* CItemInfo::GetObjectClassTable() {
-    return &classInfo;
-}
+DS_IMPLEMENT_CLASS(CItemInfo, CDSObject);
 
 CDSObject* CItemInfo::GetOwner() {
     return this;
-}
-
-void* CItemInfo::CreateObject() {
-    return new CItemInfo;
 }

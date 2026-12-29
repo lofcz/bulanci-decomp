@@ -7,18 +7,8 @@
 #include "CDSSimpleException.h"
 #include <string.h>
 
-ClassRegEntry CDSCollection::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSCollection::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CDSCollection, IDSStreamable>);
-
-void* CDSCollection::CreateObject() {
-    return new CDSCollection;
-}
-
-ClassRegEntry* CDSCollection::GetObjectClassTable() {
-    return &classInfo;
-}
+DS_IMPLEMENT_CLASS(CDSCollection, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSCollection, IDSStreamable, streamableLink);
 
 void CDSCollection::Resize(int size, bool release) {
     if (size == capacity)

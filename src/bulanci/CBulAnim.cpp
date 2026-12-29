@@ -3,7 +3,7 @@
 #include "GameEvent.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry CBulAnim::classInfo(ClassId, &CDSAnim::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CBulAnim, CDSAnim);
 
 void CBulAnim::ApplyTeamPalette(uchar color) {
     uint palette[CDSRasterBlit::MaxPaletteEntries];
@@ -19,12 +19,4 @@ void CBulAnim::OnEvent(ushort message, uint first, uint second) {
     } else {
         CDSView::OnEvent(message, first, second);
     }
-}
-
-ClassRegEntry* CBulAnim::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CBulAnim::CreateObject() {
-    return new CBulAnim;
 }

@@ -3,27 +3,13 @@
 #include "CDSClassRegistry.h"
 #include "CDSStreamException.h"
 
-ClassRegEntry CDSSafeStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSSafeStream::streamLink(&classInfo, &IDSStream::interfaceInfo,
-    CastClassInterface<CDSSafeStream, IDSStream>);
-
-CDSInterfaceLink CDSSafeStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSSafeStream, IDSReferenced>);
-
-CDSInterfaceLink CDSSafeStream::clonableLink(&classInfo, &IDSClonable::interfaceInfo,
-    CastClassInterface<CDSSafeStream, IDSClonable>);
-
-void* CDSSafeStream::CreateObject() {
-    return new CDSSafeStream;
-}
+DS_IMPLEMENT_CLASS(CDSSafeStream, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSSafeStream, IDSStream, streamLink);
+DS_IMPLEMENT_INTERFACE(CDSSafeStream, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CDSSafeStream, IDSClonable, clonableLink);
 
 CDSSafeStream::CDSSafeStream(IDSStream* stream) {
     RegisterThreadSlice(stream);
-}
-
-ClassRegEntry* CDSSafeStream::GetObjectClassTable() {
-    return &classInfo;
 }
 
 void CDSSafeStream::Close() {

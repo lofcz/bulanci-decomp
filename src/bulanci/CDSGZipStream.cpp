@@ -14,16 +14,10 @@ void CDSGZipStream::ReleaseObject() {
     ReleaseRef();
 }
 
-ClassRegEntry CDSGZipStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSGZipStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSGZipStream, IDSReferenced>);
-
-CDSInterfaceLink CDSGZipStream::streamLink(&classInfo, &IDSStream::interfaceInfo,
-    CastClassInterface<CDSGZipStream, IDSStream>);
-
-CDSInterfaceLink CDSGZipStream::clonableLink(&classInfo, &IDSClonable::interfaceInfo,
-    CastClassInterface<CDSGZipStream, IDSClonable>);
+DS_IMPLEMENT_CLASS(CDSGZipStream, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSGZipStream, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CDSGZipStream, IDSStream, streamLink);
+DS_IMPLEMENT_INTERFACE(CDSGZipStream, IDSClonable, clonableLink);
 
 void CDSGZipStream::Close() {
     FinishStream();
@@ -32,10 +26,6 @@ void CDSGZipStream::Close() {
 
 CDSGZipStream::~CDSGZipStream() {
     FinishStream();
-}
-
-ClassRegEntry* CDSGZipStream::GetObjectClassTable() {
-    return &classInfo;
 }
 
 CDsString CDSGZipStream::GetStreamName() {
@@ -228,10 +218,6 @@ void CDSGZipStream::FinishStream() {
     }
     blockTable.Clear();
     backingStream.Clear();
-}
-
-void* CDSGZipStream::CreateObject() {
-    return new CDSGZipStream;
 }
 
 void CDSGZipStream::AllocateBuffers() {

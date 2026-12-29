@@ -168,10 +168,6 @@ void CScrollBar::OnMouseLeave(const IDSImage::Point*) {
     }
 }
 
-ClassRegEntry* CScrollBar::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CScrollBar::OnMouseMove(const IDSImage::Point* point) {
     if (pressedPart == Thumb && maximum > minimum && pressedByMouse) {
         int span, position;
@@ -191,10 +187,6 @@ void CScrollBar::OnMouseMove(const IDSImage::Point* point) {
     } else if (pressedPart == NoPart) {
         UpdateHover(point);
     }
-}
-
-void* __cdecl CScrollBar::CreateObject() {
-    return new CScrollBar;
 }
 
 bool CScrollBar::HandlePageKeys(uchar key, uchar) {
@@ -374,7 +366,5 @@ void CScrollBar::SetRange(int low, int high) {
     }
 }
 
-ClassRegEntry CScrollBar::classInfo(ClassId, &CDSView::classInfo, CreateObject);
-
-CDSInterfaceLink CScrollBar::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CScrollBar, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CScrollBar, CDSView);
+DS_IMPLEMENT_INTERFACE(CScrollBar, IDSUpdated, updatedLink);

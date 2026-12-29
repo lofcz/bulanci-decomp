@@ -21,23 +21,13 @@ CDSObject* CDSFileStream::GetOwner() {
     return this;
 }
 
-ClassRegEntry CDSFileStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSFileStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSFileStream, IDSReferenced>);
-
-CDSInterfaceLink CDSFileStream::streamLink(&classInfo, &IDSStream::interfaceInfo,
-    CastClassInterface<CDSFileStream, IDSStream>);
-
-CDSInterfaceLink CDSFileStream::clonableLink(&classInfo, &IDSClonable::interfaceInfo,
-    CastClassInterface<CDSFileStream, IDSClonable>);
+DS_IMPLEMENT_CLASS(CDSFileStream, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSFileStream, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CDSFileStream, IDSStream, streamLink);
+DS_IMPLEMENT_INTERFACE(CDSFileStream, IDSClonable, clonableLink);
 
 CDSFileStream::CDSFileStream(CDsString path, uint mode) : handle(INVALID_HANDLE_VALUE) {
     Open(path, mode);
-}
-
-ClassRegEntry* CDSFileStream::GetObjectClassTable() {
-    return &classInfo;
 }
 
 void CDSFileStream::Close() {
@@ -184,10 +174,6 @@ void CDSFileStream::Open(CDsString path, uint mode) {
         CDSStreamException::ThrowLastError(OpenError, this);
     handle = file;
     flags = mode;
-}
-
-void* CDSFileStream::CreateObject() {
-    return new CDSFileStream;
 }
 
 CDSObject* CDSFileStream::Clone() {

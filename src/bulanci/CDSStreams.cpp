@@ -11,26 +11,16 @@ CDSClassRegistry IDSStreamable::interfaceInfo(InterfaceId);
 
 CDSClassRegistry IDSStream::interfaceInfo(InterfaceId);
 
-ClassRegEntry CDSStreamException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDSStreamException, CDSException);
 
-ClassRegEntry CDSFilterStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDSFilterStream, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSFilterStream, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CDSFilterStream, IDSStream, streamLink);
+DS_IMPLEMENT_INTERFACE(CDSFilterStream, IDSClonable, clonableLink);
 
-CDSInterfaceLink CDSFilterStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSFilterStream, IDSReferenced>);
-
-CDSInterfaceLink CDSFilterStream::streamLink(&classInfo, &IDSStream::interfaceInfo,
-    CastClassInterface<CDSFilterStream, IDSStream>);
-
-CDSInterfaceLink CDSFilterStream::clonableLink(&classInfo, &IDSClonable::interfaceInfo,
-    CastClassInterface<CDSFilterStream, IDSClonable>);
-
-ClassRegEntry CDSEasyMemStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSEasyMemStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSEasyMemStream, IDSReferenced>);
-
-CDSInterfaceLink CDSEasyMemStream::streamLink(&classInfo, &IDSStream::interfaceInfo,
-    CastClassInterface<CDSEasyMemStream, IDSStream>);
+DS_IMPLEMENT_CLASS(CDSEasyMemStream, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSEasyMemStream, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CDSEasyMemStream, IDSStream, streamLink);
 
 CDSClassRegistry* IDSStreamable::GetInterfaceTypeInfo() {
     return &interfaceInfo;
@@ -128,14 +118,6 @@ CDSStreamException::CDSStreamException(IDSStream::OperationError operation, IDSS
     streamName = stream->GetStreamName();
 }
 
-ClassRegEntry* CDSStreamException::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CDSStreamException::CreateObject() {
-    return new CDSStreamException;
-}
-
 const wchar_t* CDSStreamException::FormatMessage(const wchar_t* format) {
     if (lastError != ERROR_SUCCESS)
         systemMessage = CDsString::FromWin32Error(lastError);
@@ -157,14 +139,6 @@ CDSFilterStream::CDSFilterStream(IDSStream* stream, LONGLONG start, LONGLONG end
 
 CDSFilterStream::~CDSFilterStream() {
     ReleaseInnerStream();
-}
-
-ClassRegEntry* CDSFilterStream::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CDSFilterStream::CreateObject() {
-    return new CDSFilterStream;
 }
 
 CDSObject* CDSFilterStream::Clone() {
@@ -278,14 +252,6 @@ CDSEasyMemStream::CDSEasyMemStream(int initialCapacity, int growthStep) {
 
 CDSEasyMemStream::~CDSEasyMemStream() {
     ReleaseBackingBuffer();
-}
-
-ClassRegEntry* CDSEasyMemStream::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* CDSEasyMemStream::CreateObject() {
-    return new CDSEasyMemStream;
 }
 
 void CDSEasyMemStream::InitBackingBuffer(int initialCapacity, int growthStep) {

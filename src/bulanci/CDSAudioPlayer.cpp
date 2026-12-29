@@ -10,14 +10,8 @@ CDynPtrArray CDSAudioPlayer::activePlayers;
 CDSCriticalSection CDSAudioPlayer::refillLock;
 CDynPtrArray CDSAudioPlayer::streamingPlayers;
 
-ClassRegEntry CDSAudioPlayer::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSAudioPlayer::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSAudioPlayer, IDSReferenced>);
-
-void* __cdecl CDSAudioPlayer::CreateObject() {
-    return new CDSAudioPlayer;
-}
+DS_IMPLEMENT_CLASS(CDSAudioPlayer, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSAudioPlayer, IDSReferenced, referencedLink);
 
 inline void CDSAudioPlayer::StartBuffer() {
     playing = true;
@@ -86,10 +80,6 @@ CDSAudioPlayer::CDSAudioPlayer() {
         channelAttenuationInitialized = true;
     }
     volumePercent = FullVolume;
-}
-
-ClassRegEntry* CDSAudioPlayer::GetObjectClassTable() {
-    return &classInfo;
 }
 
 CDSAudioPlayer::~CDSAudioPlayer() {

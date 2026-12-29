@@ -5,7 +5,7 @@
 #include "CDSClassRegistry.h"
 #include "GameResource.h"
 
-ClassRegEntry CColorSwitch::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CColorSwitch, CDSView);
 
 inline CColorSwitch::CColorSwitch() {}
 
@@ -33,10 +33,6 @@ void CColorSwitch::SetSelected(uchar value) {
 
 void CColorSwitch::LoadViewData(const void* data) {
     SetSelected(*static_cast<const uchar*>(data));
-}
-
-ClassRegEntry* CColorSwitch::GetObjectClassTable() {
-    return &classInfo;
 }
 
 void CColorSwitch::Render() {
@@ -73,10 +69,6 @@ void CColorSwitch::OnMouseDown(const IDSImage::Point* point, ushort) {
     int index = (point->x - screenBounds.left) / SwatchStep;
     int clipped = index > last ? last : index;
     SetSelected(static_cast<uchar>(MaxValue(clipped, 0)));
-}
-
-void* __cdecl CColorSwitch::CreateObject() {
-    return new CColorSwitch;
 }
 
 CColorSwitch::CColorSwitch(int x, int y, CGame* owner) {

@@ -7,7 +7,7 @@ uint CStaticText::defaultColors[StyleColorCount] = {
     0, ControlColor::Text, ControlColor::TextMidtone, ControlColor::TextShade
 };
 
-ClassRegEntry CStaticText::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CStaticText, CDSView);
 
 void CStaticText::SetColors(uint* colors, int count) {
     memcpy(styleColors, colors, count * sizeof(*colors));
@@ -16,10 +16,6 @@ void CStaticText::SetColors(uint* colors, int count) {
 CStaticText::CStaticText() {
     for (int i = 0; i < StyleColorCount; ++i)
         styleColors[i] = TextStyle::UseGlyphColors;
-}
-
-ClassRegEntry* CStaticText::GetObjectClassTable() {
-    return &classInfo;
 }
 
 CStaticText::~CStaticText() {}
@@ -45,10 +41,6 @@ void CStaticText::SetLayout(int charSpacing, int lineSpacing) {
     } else {
         Invalidate(0, false);
     }
-}
-
-void* __cdecl CStaticText::CreateObject() {
-    return new CStaticText;
 }
 
 CStaticText::CStaticText(CDSImage::Point origin, CDsString text, uint charSpacing, uint fontId) {

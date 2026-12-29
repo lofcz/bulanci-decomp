@@ -6,21 +6,9 @@
 #include "CDSWavStream.h"
 #include "IDSStream.h"
 
-ClassRegEntry CDSWav::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSWav::audioSourceLink(&classInfo, &IDSAudioSource::interfaceInfo,
-    CastClassInterface<CDSWav, IDSAudioSource>);
-
-CDSInterfaceLink CDSWav::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSWav, IDSReferenced>);
-
-void* CDSWav::CreateObject() {
-    return new CDSWav;
-}
-
-ClassRegEntry* CDSWav::GetObjectClassTable() {
-    return &classInfo;
-}
+DS_IMPLEMENT_CLASS(CDSWav, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSWav, IDSAudioSource, audioSourceLink);
+DS_IMPLEMENT_INTERFACE(CDSWav, IDSReferenced, referencedLink);
 
 void CDSWav::ReleaseObject() {
     ReleaseRef();
@@ -61,26 +49,14 @@ void CDSWav::Preload() {
     dataOffset = 0;
 }
 
-ClassRegEntry CDSWavStream::classInfo(ClassId, &CDSWav::classInfo, CreateObject);
-
-CDSInterfaceLink CDSWavStream::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CDSWavStream, IDSStreamable>);
-
-CDSInterfaceLink CDSWavStream::resourceLink(&classInfo, &IDSResource::interfaceInfo,
-    CastClassInterface<CDSWavStream, IDSResource>);
-
-ClassRegEntry* CDSWavStream::GetObjectClassTable() {
-    return &classInfo;
-}
+DS_IMPLEMENT_CLASS(CDSWavStream, CDSWav);
+DS_IMPLEMENT_INTERFACE(CDSWavStream, IDSStreamable, streamableLink);
+DS_IMPLEMENT_INTERFACE(CDSWavStream, IDSResource, resourceLink);
 
 void CDSWavStream::Serialize(IDSStream* stream) {
     stream->WriteValue(format);
     source->Seek(dataOffset, IDSStream::SeekFromStart);
     stream->CopyFrom(source, format.byteLength);
-}
-
-void* CDSWavStream::CreateObject() {
-    return new CDSWavStream;
 }
 
 void CDSWavStream::Deserialize(IDSStream* stream) {

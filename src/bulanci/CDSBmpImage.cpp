@@ -20,19 +20,11 @@ enum {
     RedGreenMask555 = (CDSRasterBlit::RedMask565 >> 1) | GreenMask555
 };
 
-ClassRegEntry CDSBmpImage::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSBmpImage::imageLink(&classInfo, &IDSImage::interfaceInfo,
-    CastClassInterface<CDSBmpImage, IDSImage>);
-
-CDSInterfaceLink CDSBmpImage::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSBmpImage, IDSReferenced>);
-
-CDSInterfaceLink CDSBmpImage::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CDSBmpImage, IDSStreamable>);
-
-CDSInterfaceLink CDSBmpImage::resourceLink(&classInfo, &IDSResource::interfaceInfo,
-    CastClassInterface<CDSBmpImage, IDSResource>);
+DS_IMPLEMENT_CLASS(CDSBmpImage, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSBmpImage, IDSImage, imageLink);
+DS_IMPLEMENT_INTERFACE(CDSBmpImage, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CDSBmpImage, IDSStreamable, streamableLink);
+DS_IMPLEMENT_INTERFACE(CDSBmpImage, IDSResource, resourceLink);
 
 CDSObject* CDSBmpImage::GetOwner() {
     return this;
@@ -107,10 +99,6 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
 }
 
 CDSBmpImage::CDSBmpImage() {}
-
-ClassRegEntry* CDSBmpImage::GetObjectClassTable() {
-    return &classInfo;
-}
 
 CDSBmpImage::CDSBmpImage(const IDSImage::Point& size, CDSRasterBlit::Format type, bool packed)
     : IDSImage(size, type, packed) {}
@@ -203,8 +191,4 @@ void CDSBmpImage::Serialize(IDSStream* stream) {
         }
         stream->WriteBytes(output, stride);
     }
-}
-
-void* __cdecl CDSBmpImage::CreateObject() {
-    return new CDSBmpImage;
 }

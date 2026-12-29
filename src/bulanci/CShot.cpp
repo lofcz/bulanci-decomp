@@ -3,14 +3,8 @@
 #include "CDSApp.h"
 #include "CExplosion.h"
 
-ClassRegEntry CShot::classInfo(ClassId, &CGameView::classInfo, CreateObject);
-
-CDSInterfaceLink CShot::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CShot, IDSUpdated>);
-
-ClassRegEntry* CShot::GetObjectClassTable() {
-    return &classInfo;
-}
+DS_IMPLEMENT_CLASS(CShot, CGameView);
+DS_IMPLEMENT_INTERFACE(CShot, IDSUpdated, updatedLink);
 
 void CShot::ComputePelletRect(RECT* base, RECT* pellet, int index) {
     if (facing != GameDirection::Left && facing != GameDirection::Right) {
@@ -41,10 +35,6 @@ void CShot::Render() {
     } else {
         target->BlitDispatch(&screenBounds, sprite, NULL, NULL);
     }
-}
-
-void* __cdecl CShot::CreateObject() {
-    return new CShot;
 }
 
 void CShot::OnTimer(uint) {

@@ -4,10 +4,8 @@
 #include "CDSApp.h"
 #include <math.h>
 
-ClassRegEntry CNumCounter::classInfo(ClassId, &CDSView::classInfo, CreateObject);
-
-CDSInterfaceLink CNumCounter::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CNumCounter, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CNumCounter, CDSView);
+DS_IMPLEMENT_INTERFACE(CNumCounter, IDSUpdated, updatedLink);
 
 void CNumCounter::UpdateDigit(int digit, bool* changed) {
     if (targetOffsets[digit] == offsets[digit])
@@ -63,10 +61,6 @@ void CNumCounter::SetValue(int number, bool animate) {
 
 CNumCounter::CNumCounter() {}
 
-ClassRegEntry* CNumCounter::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CNumCounter::Render() {
     const IDSImage::Point& size = images[DigitFrame]->dimensions;
     CDSRect dest(screenBounds.left, screenBounds.top, 0, 0);
@@ -91,10 +85,6 @@ void CNumCounter::Render() {
         buffer->BlitDispatch(&dest, images[DigitFrame], NULL, NULL);
         dest.Offset(size.x + DigitGap, 0);
     }
-}
-
-void* CNumCounter::CreateObject() {
-    return new CNumCounter;
 }
 
 static uint counterImages[] = { GameResource::DigitStrip, GameResource::DigitFrame };

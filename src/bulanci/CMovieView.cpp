@@ -5,7 +5,7 @@
 #include "GameEvent.h"
 #include "GameSound.h"
 
-ClassRegEntry CMovieView::classInfo(ClassId, &CDSBitmap::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CMovieView, CDSBitmap);
 
 void CMovieView::StopPlayback() {
     if (player) {
@@ -36,10 +36,6 @@ void CMovieView::OnEvent(ushort message, uint first, uint second) {
     }
 }
 
-ClassRegEntry* CMovieView::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CMovieView::~CMovieView() {}
 
 void CMovieView::StartPlayback(bool loop) {
@@ -49,10 +45,6 @@ void CMovieView::StartPlayback(bool loop) {
     player->SetupTrack(movie, movie, this, GameSound::MusicChannel);
     SetImage(player->GetFrame());
     player->Play(loop);
-}
-
-void* CMovieView::CreateObject() {
-    return new CMovieView;
 }
 
 void CMovieView::OnMouseDown(const IDSImage::Point*, ushort) {

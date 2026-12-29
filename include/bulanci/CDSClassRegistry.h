@@ -55,3 +55,11 @@ struct CDSInterfaceLink {
 C_ASSERT(sizeof(CDSClassRegistry) == 8);
 C_ASSERT(sizeof(ClassRegEntry) == 0x14);
 C_ASSERT(sizeof(CDSInterfaceLink) == 12);
+
+#define DS_IMPLEMENT_CLASS(Type, Base) \
+    ClassRegEntry* Type::GetObjectClassTable() { return &classInfo; } \
+    void* __cdecl Type::CreateObject() { return new Type; } \
+    ClassRegEntry Type::classInfo(ClassId, &Base::classInfo, CreateObject)
+
+#define DS_IMPLEMENT_INTERFACE(Type, Interface, Link) \
+    CDSInterfaceLink Type::Link(&classInfo, &Interface::interfaceInfo, CastClassInterface<Type, Interface>)

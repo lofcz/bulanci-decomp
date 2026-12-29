@@ -129,11 +129,12 @@ def marker_address(coff, source, name):
         0 < first <= last <= len(content) and first == lines[0]
         and re.fullmatch(r"\w+(?:::\w+)+", display)
         and name.startswith("?" + "@".join(reversed(display.split("::"))) + "@@")
-        and re.search(r"\b" + re.escape(display) + r"\s*\(", content[first - 1]),
+        and re.search(r"\b" + re.escape(display) + r"\s*\(", source_index.expand_registration(content[first - 1])),
         "procedure does not match its source definition",
     )
     va = source_index.locate(path, name, first, last)
     body, = check_matches.source_bodies(path).get(va, ())
+    body = source_index.expand_registration(body)
     _need(0 < va < 1 << 32 and display in body, "invalid source definition")
     size = primary.size
     if "__asm" in body:

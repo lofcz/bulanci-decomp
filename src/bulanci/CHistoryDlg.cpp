@@ -71,16 +71,8 @@ CHistoryDlg::CHistoryDlg() : CWindow(PanelBounds(), false) {
     navigation.Add(this, Last, new CIcon(ButtonPosition(LastX), GameEvent::LastPage, lastPageImages));
 }
 
-ClassRegEntry* CHistoryDlg::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CHistoryDlg::~CHistoryDlg() {
     script.Clear();
 }
 
-void* __cdecl CHistoryDlg::CreateObject() {
-    return new CHistoryDlg;
-}
-
-ClassRegEntry CHistoryDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CHistoryDlg, CWindow);

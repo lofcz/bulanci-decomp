@@ -45,16 +45,10 @@ CDSScript::Opcode CLevelScript::levelOpcodes[] = {
     CLevelScript::OpInsertOpponent, CLevelScript::OpCreateMine,
 };
 
-ClassRegEntry CLevelScript::classInfo(ClassId, &CDSScript::classInfo, CreateObject);
-
-CDSInterfaceLink CLevelScript::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CLevelScript, IDSReferenced>);
-
-CDSInterfaceLink CLevelScript::resourceLink(&classInfo, &IDSResource::interfaceInfo,
-    CastClassInterface<CLevelScript, IDSResource>);
-
-CDSInterfaceLink CLevelScript::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CLevelScript, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CLevelScript, CDSScript);
+DS_IMPLEMENT_INTERFACE(CLevelScript, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CLevelScript, IDSResource, resourceLink);
+DS_IMPLEMENT_INTERFACE(CLevelScript, IDSUpdated, updatedLink);
 
 CDSObject* CLevelScript::GetOwner() {
     return this;
@@ -67,10 +61,6 @@ void CLevelScript::OnTimer(uint index) {
 CLevelScript::CLevelScript() : gaming(NULL), game(NULL) {
     C_ASSERT(_countof(levelOpcodes) == LevelOpcodeCount);
     InstallOpcodeTable(FirstCustomOpcode, levelOpcodes, LevelOpcodeCount);
-}
-
-ClassRegEntry* CLevelScript::GetObjectClassTable() {
-    return &classInfo;
 }
 
 void CLevelScript::ReleaseObject() {
@@ -490,10 +480,6 @@ int CLevelScript::OpInsertBulanci(CDSScript* script) {
 int CLevelScript::OpInsertVampires(CDSScript* script) {
     AsLevel(script)->gaming->InsertVampires();
     return 0;
-}
-
-void* __cdecl CLevelScript::CreateObject() {
-    return new CLevelScript;
 }
 
 void CLevelScript::Bind(CGaming* gaming, CGame* game) {

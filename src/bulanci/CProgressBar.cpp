@@ -3,16 +3,12 @@
 #include "CDSClassRegistry.h"
 #include "CDSRasterBlit.h"
 
-ClassRegEntry CProgressBar::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CProgressBar, CDSView);
 
 void CProgressBar::StoreAndInvalidate(uint value, uint maximum) {
     total = maximum;
     current = value;
     Invalidate(0, false);
-}
-
-ClassRegEntry* CProgressBar::GetObjectClassTable() {
-    return &classInfo;
 }
 
 void CProgressBar::Render() {
@@ -28,10 +24,6 @@ void CProgressBar::Render() {
         filled.bottom = screenBounds.bottom - BorderWidth;
         target->FillRect(&filled, FillColor, CDSRasterBlit::FullOpacity);
     }
-}
-
-void* CProgressBar::CreateObject() {
-    return new CProgressBar;
 }
 
 CProgressBar::CProgressBar(ViewRect area) : CDSView(*area.AsRect()) {

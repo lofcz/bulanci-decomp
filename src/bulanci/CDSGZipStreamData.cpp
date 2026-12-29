@@ -2,10 +2,8 @@
 #include "CDSAllocator.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry CDSGZipStreamData::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSGZipStreamData::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSGZipStreamData, IDSReferenced>);
+DS_IMPLEMENT_CLASS(CDSGZipStreamData, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSGZipStreamData, IDSReferenced, referencedLink);
 
 CDSObject* CDSGZipStreamData::GetOwner() {
     return this;
@@ -15,15 +13,7 @@ void CDSGZipStreamData::ReleaseObject() {
     ReleaseRef();
 }
 
-ClassRegEntry* CDSGZipStreamData::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CDSGZipStreamData::~CDSGZipStreamData() {
     if (offsets)
         dsAllocator.Free(offsets);
-}
-
-void* CDSGZipStreamData::CreateObject() {
-    return new CDSGZipStreamData;
 }

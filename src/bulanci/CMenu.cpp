@@ -96,10 +96,6 @@ void CMenu::OnTimer(uint) {
 
 CMenu::CMenu() {}
 
-ClassRegEntry* CMenu::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CMenu::~CMenu() {
     if (exitSound)
         exitSound->ClearReceiver();
@@ -136,10 +132,6 @@ bool CMenu::OnKeyDown(uchar key, bool systemKey) {
         return true;
     }
     return false;
-}
-
-void* __cdecl CMenu::CreateObject() {
-    return new CMenu;
 }
 
 void CMenu::CloseAfterSound(ushort command, int sample) {
@@ -302,7 +294,7 @@ void CMenu::UpdateDayNight(bool force) {
         SetDayNightBackground(isNight);
 }
 
-ClassRegEntry CMenu::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CMenu, CDSView);
 
 CDSObject* CMenu::GetOwner() {
     return this;

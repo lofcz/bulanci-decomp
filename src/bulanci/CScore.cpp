@@ -52,7 +52,7 @@ static inline ViewRect StandLabelBounds(int column, int width, int y, int height
     return ViewRect(scoreLeft[column], y, scoreLeft[column] + width, y + height);
 }
 
-ClassRegEntry CScore::classInfo(ClassId, &CWindow::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CScore, CWindow);
 
 int __cdecl CScore::ComparePlayers(const void* left, const void* right) {
     return static_cast<const RankedPlayer*>(right)->score - static_cast<const RankedPlayer*>(left)->score;
@@ -66,16 +66,8 @@ bool CScore::OnKeyDown(uchar key, bool systemKey) {
     return CWindow::OnKeyDown(key, systemKey);
 }
 
-ClassRegEntry* CScore::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CScore::~CScore() {
     scoreMusic->Stop(true);
-}
-
-void* __cdecl CScore::CreateObject() {
-    return new CScore;
 }
 
 CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBulanci::ScreenHeight), false) {

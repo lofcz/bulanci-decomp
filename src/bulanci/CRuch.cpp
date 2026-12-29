@@ -5,10 +5,8 @@
 
 enum { ScratchTimer = 0, MaxPauseMs = 4000, ShowTimeMs = 100, ScratchColor = 0x3f3f3f };
 
-ClassRegEntry CRuch::classInfo(ClassId, &CDSView::classInfo, CreateObject);
-
-CDSInterfaceLink CRuch::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CRuch, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CRuch, CDSView);
+DS_IMPLEMENT_INTERFACE(CRuch, IDSUpdated, updatedLink);
 
 CRuch::CRuch() {
     int width = dsApp->Width();
@@ -20,10 +18,6 @@ CRuch::CRuch() {
     bounds.bottom = height;
     Hide();
     RegisterEventSlot(ScratchTimer, DSRandom::Between(0, MaxPauseMs), EventSlot::Periodic);
-}
-
-ClassRegEntry* CRuch::GetObjectClassTable() {
-    return &classInfo;
 }
 
 void CRuch::OnTimer(uint) {
@@ -52,8 +46,4 @@ void CRuch::SetEnabled(bool enabled) {
         if (!GetEventSlot(ScratchTimer)->IsSuspended())
             SuspendSlot(ScratchTimer);
     }
-}
-
-void* CRuch::CreateObject() {
-    return new CRuch;
 }

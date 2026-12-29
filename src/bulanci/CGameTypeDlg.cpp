@@ -42,14 +42,6 @@ void CGameTypeDlg::OnBroadcast(ushort message, uint sender, uint data) {
     CDSView::OnBroadcast(message, sender, data);
 }
 
-ClassRegEntry* CGameTypeDlg::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CGameTypeDlg::CreateObject() {
-    return new CGameTypeDlg;
-}
-
 CGameTypeDlg::CGameTypeDlg(const CGame* game) : CWindow(ViewRect(0, 0, 320, DialogHeight), true) {
     using namespace DialogLayout;
     typedef CDSImage::Point Point;
@@ -102,4 +94,4 @@ CGameTypeDlg::CGameTypeDlg(const CGame* game) : CWindow(ViewRect(0, 0, 320, Dial
                          GameSample::IconClick, NULL));
 }
 
-ClassRegEntry CGameTypeDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CGameTypeDlg, CWindow);

@@ -10,7 +10,7 @@ uint CButton::defaultImageKeys[ImageCount] = {
     GameResource::ButtonNormal, GameResource::ButtonHover, GameResource::ButtonPressed
 };
 
-ClassRegEntry CButton::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CButton, CDSView);
 
 void CButton::OnMouseEnter(const IDSImage::Point*) {
     Invalidate(0, false);
@@ -75,15 +75,7 @@ void CButton::OnEvent(ushort message, uint, uint) {
 
 CButton::CButton() {}
 
-ClassRegEntry* CButton::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CButton::~CButton() {}
-
-void* __cdecl CButton::CreateObject() {
-    return new CButton;
-}
 
 CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId, bool isDefault, int sound,
                  const uint* imageResources) {

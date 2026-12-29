@@ -27,14 +27,6 @@ void CGameCounter::OnEvent(ushort message, uint index, uint data) {
 
 CGameCounter::CGameCounter() {}
 
-ClassRegEntry* CGameCounter::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CGameCounter::CreateObject() {
-    return new CGameCounter;
-}
-
 CGameCounter::CGameCounter(CDSImage::Raster* background) {
     IDSStorage* catalog = dsApp->resources;
     CDSImage::RasterRef unlit(catalog->GetResource(GameResource::UnlitLight, 0));
@@ -52,4 +44,4 @@ CGameCounter::CGameCounter(CDSImage::Raster* background) {
     EnableEvents(CDSEventRecord::MouseEvents | CDSEventRecord::Command | CDSEventRecord::Notify);
 }
 
-ClassRegEntry CGameCounter::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CGameCounter, CDSView);

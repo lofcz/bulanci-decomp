@@ -5,13 +5,9 @@
 #include "CStaticText.h"
 #include "CMovieView.h"
 
-ClassRegEntry CHistoryScript::classInfo(ClassId, &CDSScript::classInfo, CreateObject);
-
-CDSInterfaceLink CHistoryScript::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CHistoryScript, IDSReferenced>);
-
-CDSInterfaceLink CHistoryScript::resourceLink(&classInfo, &IDSResource::interfaceInfo,
-    CastClassInterface<CHistoryScript, IDSResource>);
+DS_IMPLEMENT_CLASS(CHistoryScript, CDSScript);
+DS_IMPLEMENT_INTERFACE(CHistoryScript, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CHistoryScript, IDSResource, resourceLink);
 
 CDSScript::Opcode CHistoryScript::historyOpcodes[] = {
     &CHistoryScript::CreateLabel,
@@ -26,14 +22,6 @@ CDSScript::Opcode CHistoryScript::historyOpcodes[] = {
 
 CHistoryScript::CHistoryScript() : pageView(NULL) {
     InstallOpcodeTable(FirstCustomOpcode, historyOpcodes, _countof(historyOpcodes));
-}
-
-ClassRegEntry* CHistoryScript::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CHistoryScript::CreateObject() {
-    return new CHistoryScript;
 }
 
 int CHistoryScript::CreateLabel(CDSScript* script) {

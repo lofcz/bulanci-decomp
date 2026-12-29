@@ -2,7 +2,7 @@
 #include "CDSClassRegistry.h"
 #include <wchar.h>
 
-ClassRegEntry CDSMemoryException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDSMemoryException, CDSException);
 
 const wchar_t* CDSMemoryException::FormatMessage(const wchar_t* format) {
     _swprintf(message, format, requestedBytes);
@@ -16,11 +16,3 @@ void CDSMemoryException::ThrowBadAlloc(uint bytes) {
 
 CDSMemoryException::CDSMemoryException() throw()
     : CDSException(OutOfMemory, GameText::OutOfMemory, false), requestedBytes(0) {}
-
-ClassRegEntry* CDSMemoryException::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CDSMemoryException::CreateObject() {
-    return new CDSMemoryException;
-}

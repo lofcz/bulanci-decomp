@@ -29,10 +29,6 @@ CChatList::CChatList(const RECT& area, int itemWidth, CGame* session)
     EnableEvents(CDSEventRecord::Notify);
 }
 
-ClassRegEntry* CChatList::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CChatList::OnEvent(ushort message, uint sender, uint data) {
     if (message == GameEvent::Chat) {
         const uchar player = static_cast<uchar>(sender);
@@ -55,8 +51,4 @@ void CChatList::OnEvent(ushort message, uint sender, uint data) {
     }
 }
 
-void* __cdecl CChatList::CreateObject() {
-    return new CChatList;
-}
-
-ClassRegEntry CChatList::classInfo(ClassId, &CListBox::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CChatList, CListBox);

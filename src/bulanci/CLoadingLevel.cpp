@@ -13,16 +13,8 @@ CLoadingLevel::CLoadingLevel() : CWindow(ViewRect(0, 0, 250, 75), true) {
     EnableOptions(CenterHorizontally | CenterVertically);
 }
 
-ClassRegEntry* CLoadingLevel::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CLoadingLevel::CreateObject() {
-    return new CLoadingLevel;
-}
-
 void CLoadingLevel::SetProgress(uint bytesLoaded, uint totalBytes) {
     progress->StoreAndInvalidate(bytesLoaded, totalBytes);
 }
 
-ClassRegEntry CLoadingLevel::classInfo(ClassId, &CWindow::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CLoadingLevel, CWindow);

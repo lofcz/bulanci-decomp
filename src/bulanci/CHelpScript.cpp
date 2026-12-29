@@ -7,13 +7,9 @@
 #include "CDSView.h"
 #include "GameSample.h"
 
-ClassRegEntry CHelpScript::classInfo(ClassId, &CDSScript::classInfo, CreateObject);
-
-CDSInterfaceLink CHelpScript::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CHelpScript, IDSReferenced>);
-
-CDSInterfaceLink CHelpScript::resourceLink(&classInfo, &IDSResource::interfaceInfo,
-    CastClassInterface<CHelpScript, IDSResource>);
+DS_IMPLEMENT_CLASS(CHelpScript, CDSScript);
+DS_IMPLEMENT_INTERFACE(CHelpScript, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CHelpScript, IDSResource, resourceLink);
 
 CDSScript::Opcode CHelpScript::helpOpcodes[] = {
     &CHelpScript::CreateLabel,
@@ -28,10 +24,6 @@ CDSScript::Opcode CHelpScript::helpOpcodes[] = {
 
 CHelpScript::CHelpScript() : pageView(NULL) {
     InstallOpcodeTable(FirstCustomOpcode, helpOpcodes, _countof(helpOpcodes));
-}
-
-ClassRegEntry* CHelpScript::GetObjectClassTable() {
-    return &classInfo;
 }
 
 int CHelpScript::CreateLabel(CDSScript* script) {
@@ -87,10 +79,6 @@ int CHelpScript::AddChild(CDSScript* script) {
 
 void CHelpScript::SetPageView(CDSView* parent) {
     pageView = parent;
-}
-
-void* __cdecl CHelpScript::CreateObject() {
-    return new CHelpScript;
 }
 
 CDSObject* CHelpScript::GetOwner() {

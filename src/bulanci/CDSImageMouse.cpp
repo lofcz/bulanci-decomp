@@ -2,14 +2,6 @@
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
 
-ClassRegEntry* CDSImageMouse::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CDSImageMouse::CreateObject() {
-    return new CDSImageMouse;
-}
-
 void CDSImageMouse::Draw() {
     CDSApp* app = dsApp;
     const IDSImage::Point* position = app->GetMousePosition();
@@ -34,4 +26,4 @@ void CDSImageMouse::Erase() {
     app->AddDirtyRect(&cursorBounds);
 }
 
-ClassRegEntry CDSImageMouse::classInfo(ClassId, &CDSMouse::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDSImageMouse, CDSMouse);

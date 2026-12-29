@@ -316,13 +316,9 @@ C_ASSERT(_countof(playerTints) == PlayerColor::Count + 1);
 static const char* bonusKeySequences[] = { "442", "232", "324" };
 C_ASSERT(_countof(bonusKeySequences) == GameBonus::UnlimitedAmmo + 1);
 
-ClassRegEntry CGame::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CGame::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CGame, IDSUpdated>);
-
-CDSInterfaceLink CGame::subjectLink(&classInfo, &IDSSubject::interfaceInfo,
-    CastClassInterface<CGame, IDSSubject>);
+DS_IMPLEMENT_CLASS(CGame, CDSObject);
+DS_IMPLEMENT_INTERFACE(CGame, IDSUpdated, updatedLink);
+DS_IMPLEMENT_INTERFACE(CGame, IDSSubject, subjectLink);
 
 uchar CGame::GetMaxAmmoForKind(uchar kind) const {
     return maxAmmoForKind[kind];
@@ -750,10 +746,6 @@ CGame::CGame() {
     RegisterEventSlot(RoundTimer, SecondMs, flags);
 }
 
-void* CGame::CreateObject() {
-    return new CGame;
-}
-
 bool CGame::IsPeerPaused(uchar peer) const {
     return peers[peer].paused;
 }
@@ -1013,10 +1005,6 @@ void CGame::StartBonus(GameBonus::Kind bonus, uchar player, bool remote) {
     }
     if (IsArenaOpen())
         CurrentArena()->ShowBonus(bonus, player, remote);
-}
-
-ClassRegEntry* CGame::GetObjectClassTable() {
-    return &classInfo;
 }
 
 CGame::~CGame() {

@@ -18,6 +18,8 @@ INSTANTIATION = re.compile(r"^template\s+\w+\s+(\w+::\w+<\d+>)\([^;{}]*\);", re.
 REGISTRATION = re.compile(
     r"^(?:static\s+)?(?:ClassRegEntry|CDSClassRegistry|CDSInterfaceLink)\s+"
     r"(?P<name>[\w:]+)\s*\([^;{}]+\);", re.M)
+IMPLEMENTATION = re.compile(r"^(DS_IMPLEMENT_(?:CLASS|INTERFACE))\((\w+(?:, *\w+)+)\);$", re.M)
+REGISTRY = ROOT / "include/bulanci/CDSClassRegistry.h"
 
 
 def mask(text):
@@ -40,8 +42,26 @@ def method_spans(code):
         yield match["name"], match.start(), end
 
 
+@lru_cache(maxsize=1)
+def _registry_macros(stamp):
+    macros = {}
+    pattern = r"^#define (DS_IMPLEMENT_\w+)\(([^)]+)\) ((?:[^\n]*\\\n)*[^\n]+)"
+    for name, args, body in re.findall(pattern, mask(REGISTRY.read_text()), re.M):
+        macros[name] = (re.split(r", *", args), re.sub(r" *\\\n *", "\n", body).strip())
+    return macros
+
+
+def expand_registration(statement):
+    match = IMPLEMENTATION.fullmatch(statement)
+    if not match:
+        return statement
+    args, template = _registry_macros(REGISTRY.stat().st_mtime_ns)[match[1]]
+    values = dict(zip(args, re.split(r", *", match[2]), strict=True))
+    return re.sub(r"\b\w+\b", lambda m: values.get(m[0], m[0]), template) + ";"
+
+
 @lru_cache(maxsize=256)
-def _definitions(path, stamp):
+def _definitions(path, stamp, registry_stamp):
     text = path.read_text()
     code = mask(text)
     found = defaultdict(list)
@@ -50,11 +70,17 @@ def _definitions(path, stamp):
     for pattern in (INSTANTIATION, REGISTRATION):
         for match in pattern.finditer(code):
             found[match[1]].append(match.span())
+    for match in IMPLEMENTATION.finditer(code):
+        body = expand_registration(match[0])
+        for name, _, _ in method_spans(body):
+            found[name].append(match.span())
+        for item in REGISTRATION.finditer(body):
+            found[item["name"]].append(match.span())
     return text, dict(found)
 
 
 def definitions(path):
-    return _definitions(path, path.stat().st_mtime_ns)
+    return _definitions(path, path.stat().st_mtime_ns, REGISTRY.stat().st_mtime_ns)
 
 
 @lru_cache(maxsize=1)
@@ -145,6 +171,7 @@ def subset(path, addresses):
     _, headers = _engine_index(MANIFEST.stat().st_mtime_ns)
     included = headers.get(path.relative_to(ROOT).as_posix(), {})
     parts = [prefix(path)]
+    emitted = set()
     for address in addresses:
         va = int(address, 16) if isinstance(address, str) else address
         if va in included:
@@ -157,6 +184,8 @@ def subset(path, addresses):
         if len(spans) != 1:
             raise ValueError(f"{path}: ambiguous or missing definition at {va:#x} ({name})")
         start, end = spans[0]
-        parts.append(text[start:end])
+        if (start, end) not in emitted:
+            parts.append(text[start:end])
+            emitted.add((start, end))
     return "\n".join(parts)
 

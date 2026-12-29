@@ -82,19 +82,11 @@ static inline void DecodeRun(int length, const uchar*& source, uchar*& dest) {
     }
 }
 
-ClassRegEntry CDSFlxFile::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
-
-CDSInterfaceLink CDSFlxFile::videoSourceLink(&classInfo, &IDSVideoSource::interfaceInfo,
-    CastClassInterface<CDSFlxFile, IDSVideoSource>);
-
-CDSInterfaceLink CDSFlxFile::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
-    CastClassInterface<CDSFlxFile, IDSReferenced>);
-
-CDSInterfaceLink CDSFlxFile::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
-    CastClassInterface<CDSFlxFile, IDSStreamable>);
-
-CDSInterfaceLink CDSFlxFile::resourceLink(&classInfo, &IDSResource::interfaceInfo,
-    CastClassInterface<CDSFlxFile, IDSResource>);
+DS_IMPLEMENT_CLASS(CDSFlxFile, CDSObject);
+DS_IMPLEMENT_INTERFACE(CDSFlxFile, IDSVideoSource, videoSourceLink);
+DS_IMPLEMENT_INTERFACE(CDSFlxFile, IDSReferenced, referencedLink);
+DS_IMPLEMENT_INTERFACE(CDSFlxFile, IDSStreamable, streamableLink);
+DS_IMPLEMENT_INTERFACE(CDSFlxFile, IDSResource, resourceLink);
 
 CDSClassRegistry* IDSVideoSource::GetInterfaceTypeInfo() {
     return &interfaceInfo;
@@ -281,16 +273,8 @@ void CDSFlxFile::DecodeRegionList(size_t bytes, const uchar* source, CDSImage::R
         image->NotifyRegionList(count, regions);
 }
 
-ClassRegEntry* CDSFlxFile::GetObjectClassTable() {
-    return &classInfo;
-}
-
 void CDSFlxFile::ReleaseObject() {
     ReleaseRef();
-}
-
-void* CDSFlxFile::CreateObject() {
-    return new CDSFlxFile;
 }
 
 void CDSFlxFile::Deserialize(IDSStream* source) {

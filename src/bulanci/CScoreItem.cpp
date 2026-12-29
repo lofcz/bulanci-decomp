@@ -4,7 +4,7 @@
 #include "IDSStream.h"
 #include "CStaticText.h"
 
-ClassRegEntry CScoreItem::classInfo(ClassId, &CDSChained::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CScoreItem, CDSChained);
 
 void CScoreItem::Deserialize(IDSStream* stream) {
     name.Read(stream);
@@ -18,16 +18,8 @@ void CScoreItem::Serialize(IDSStream* stream) {
     stream->WriteValue(deaths);
 }
 
-ClassRegEntry* CScoreItem::GetObjectClassTable() {
-    return &classInfo;
-}
-
 bool CScoreItem::Matches(const CScoreItem& other) const {
     return other.deaths == deaths && other.kills == kills && !other.name.Compare(name);
-}
-
-void* CScoreItem::CreateObject() {
-    return new CScoreItem;
 }
 
 void CScoreItem::AddScoreLabel(CDSView* parent, const ColumnBounds& column, ViewRect& rect,

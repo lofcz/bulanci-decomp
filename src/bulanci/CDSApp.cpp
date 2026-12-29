@@ -31,7 +31,7 @@ uint CDSApp::startMilliseconds;
 uint CDSApp::registeredResourceCount;
 short* CDSRasterBlit::alphaBlendTable;
 
-ClassRegEntry CDSApp::classInfo(ClassId, &CDSView::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDSApp, CDSView);
 
 int CDSApp::AppMain(HINSTANCE instance, const wchar_t* commandLine, ClassRegEntry* appClass) {
     CoInitialize(NULL);
@@ -133,14 +133,6 @@ void CDSApp::HandleEvent(CDSEventRecord* event) {
 }
 
 CDSApp::CDSApp() : displayBounds(0, 0, 0, 0) {}
-
-void* __cdecl CDSApp::CreateObject() {
-    return new CDSApp;
-}
-
-ClassRegEntry* CDSApp::GetObjectClassTable() {
-    return &classInfo;
-}
 
 CDSApp::~CDSApp() {
     try {

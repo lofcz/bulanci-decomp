@@ -22,10 +22,6 @@ uint CEdit::MeasureCharWidth(uchar character) {
 
 CEdit::CEdit() : caretBounds(0, 0, 0, 0) {}
 
-ClassRegEntry* CEdit::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CEdit::~CEdit() {}
 
 CDsString CEdit::CharacterText(uchar character) {
@@ -203,14 +199,8 @@ void CEdit::LoadViewData(const void* data) {
     SetText(*static_cast<const CDsString*>(data), true);
 }
 
-void* __cdecl CEdit::CreateObject() {
-    return new CEdit;
-}
-
-ClassRegEntry CEdit::classInfo(ClassId, &CDSView::classInfo, CreateObject);
-
-CDSInterfaceLink CEdit::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CEdit, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CEdit, CDSView);
+DS_IMPLEMENT_INTERFACE(CEdit, IDSUpdated, updatedLink);
 
 CDSObject* CEdit::GetOwner() {
     return this;

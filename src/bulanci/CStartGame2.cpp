@@ -30,16 +30,10 @@ static ushort localCommands[CBulanciConfigStore::MaxLocalPlayers] = {
     GameEvent::FirstPlayerKeys, GameEvent::SecondPlayerKeys, GameEvent::ThirdPlayerKeys
 };
 
-ClassRegEntry CStartGame2::classInfo(ClassId, &CWindow::classInfo, CreateObject);
-
-CDSInterfaceLink CStartGame2::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
-    CastClassInterface<CStartGame2, IDSUpdated>);
+DS_IMPLEMENT_CLASS(CStartGame2, CWindow);
+DS_IMPLEMENT_INTERFACE(CStartGame2, IDSUpdated, updatedLink);
 
 CStartGame2::CStartGame2() {}
-
-ClassRegEntry* CStartGame2::GetObjectClassTable() {
-    return &classInfo;
-}
 
 void CStartGame2::OnTimer(uint) {
     if (!startPrompt)
@@ -277,10 +271,6 @@ CStartGame2::CStartGame2(CGame* owner)
                          CDSEventRecord::Cancel, false, GameSample::IconClick, NULL));
     duplicateSerialBroadcastPending = false;
     duplicateSerialWarningPending = false;
-}
-
-void* CStartGame2::CreateObject() {
-    return new CStartGame2;
 }
 
 void CStartGame2::BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y) {

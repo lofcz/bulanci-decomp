@@ -7,7 +7,7 @@
 #include "CGaming.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry CDeath2::classInfo(ClassId, &CAnim::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CDeath2, CAnim);
 
 void CDeath2::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions) {
     frameAnchor = regions->position;
@@ -19,18 +19,10 @@ void CDeath2::OnFrameMarker(CDSImage::Raster*, ushort) {
     Hide();
 }
 
-ClassRegEntry* CDeath2::GetObjectClassTable() {
-    return &classInfo;
-}
-
 CDeath2::CDeath2() {}
 
 CDeath2::CDeath2(CBulanek* owner, CGaming*) {
     actor = owner;
-}
-
-void* __cdecl CDeath2::CreateObject() {
-    return new CDeath2;
 }
 
 void CDeath2::QueuePlayback(CDynPtrArray* entries) {

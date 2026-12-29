@@ -6,14 +6,6 @@
 
 CLevelList::CLevelList() : CListBox(ViewRect(30, 270, 230, 440), 190, ByRow) {}
 
-ClassRegEntry* CLevelList::GetObjectClassTable() {
-    return &classInfo;
-}
-
-void* __cdecl CLevelList::CreateObject() {
-    return new CLevelList;
-}
-
 void CLevelList::RenderItem(const RECT& bounds, const CItemInfo* entry) {
     const CListBoxItem* item = static_cast<const CListBoxItem*>(entry);
     if (!item->IsSelected())
@@ -40,4 +32,4 @@ void CLevelList::SelectLevel(CDsString guid) {
     }
 }
 
-ClassRegEntry CLevelList::classInfo(ClassId, &CListBox::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CLevelList, CListBox);

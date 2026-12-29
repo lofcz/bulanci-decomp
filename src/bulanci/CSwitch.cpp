@@ -7,14 +7,10 @@
 #include "GameEvent.h"
 #include "GameResource.h"
 
-ClassRegEntry CSwitch::classInfo(ClassId, &CDSBitmap::classInfo, CreateObject);
+DS_IMPLEMENT_CLASS(CSwitch, CDSBitmap);
 
 CSwitch::~CSwitch() {
     SetImage(0);
-}
-
-ClassRegEntry* CSwitch::GetObjectClassTable() {
-    return &classInfo;
 }
 
 void CSwitch::OnMouseDown(const IDSImage::Point*, ushort buttons) {
@@ -79,10 +75,6 @@ void CSwitch::OnFrameMarker(CDSImage::Raster*, ushort marker) {
             PlayHoverTrack();
         }
     }
-}
-
-void* __cdecl CSwitch::CreateObject() {
-    return new CSwitch;
 }
 
 void CSwitch::OnMouseUp(const IDSImage::Point*, ushort buttons) {
