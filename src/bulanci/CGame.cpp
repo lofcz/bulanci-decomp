@@ -206,10 +206,10 @@ namespace {
     STATIC_ASSERT(sizeof(ScriptMessage) == 4096);
 }
 
-const GUID bulanciApplicationGuid = {0x739ecd1d, 0x7ddc, 0x4116, {0x84, 0x44, 0x38, 0xf6, 0x77, 0xcb, 0x32, 0x9f}};
+static const GUID bulanciApplicationGuid = {0x739ecd1d, 0x7ddc, 0x4116, {0x84, 0x44, 0x38, 0xf6, 0x77, 0xcb, 0x32, 0x9f}};
 static const uchar maxAmmoForKind[CWeapon::KindCount] = {5, 4, 4, 1, 4, 2};
 
-uint basePlayerPalette[CDSRasterBlit::MaxPaletteEntries] = {
+static uint basePlayerPalette[CDSRasterBlit::MaxPaletteEntries] = {
     0x00000000, 0x000000ab, 0x0000ab00, 0x0000abab, 0x00ab0000, 0x00ab00ab, 0x00ab5700, 0x00ababab,
     0x00575757, 0x005757ff, 0x0057ff57, 0x0057ffff, 0x00ff5757, 0x00ff57ff, 0x00ffff57, 0x00ffffff,
     0x00efefef, 0x00dfdfdf, 0x00d3d3d3, 0x00c3c3c3, 0x00b7b7b7, 0x00ababab, 0x009b9b9b, 0x008f8f8f,
@@ -244,11 +244,11 @@ uint basePlayerPalette[CDSRasterBlit::MaxPaletteEntries] = {
     0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00ffffff,
 };
 
-uint playerTints[] = {
+static uint playerTints[] = {
     0x00088d00, 0x00cf5757, 0x009c7157, 0x00d73308, 0x00b3a900,
     0x00bb64bb, 0x007b7bc0, CGame::VampireTint, 0x00888888
 };
-const char* bonusKeySequences[GameBonus::Time] = { "442", "232", "324" };
+static const char* bonusKeySequences[GameBonus::Time] = { "442", "232", "324" };
 
 ClassRegEntry CGame::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
