@@ -80,7 +80,7 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
 
     levelGuid.Assign(defaultLevelGuid);
     audioBalance = 0;
-    reservedSetting = 0;
+    passThroughSetting = 0;
     historyPage = 0;
     supportsWeaponMode = true;
 }
@@ -112,7 +112,7 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
         gzip.ReadBytes(&lobby, sizeof(lobby));
         gzip.ReadBytes(&round, sizeof(round));
         gzip.ReadBytes(&audioBalance, sizeof(audioBalance));
-        gzip.ReadBytes(&reservedSetting, sizeof(reservedSetting));
+        gzip.ReadBytes(&passThroughSetting, sizeof(passThroughSetting));
         gzip.ReadBytes(&historyPage, sizeof(historyPage));
         levelGuid.ReadNarrow(&gzip);
         loaded = true;
@@ -147,7 +147,7 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
         gzip.WriteBytes(&lobby, sizeof(lobby));
         gzip.WriteBytes(&round, sizeof(round));
         gzip.WriteBytes(&audioBalance, sizeof(audioBalance));
-        gzip.WriteBytes(&reservedSetting, sizeof(reservedSetting));
+        gzip.WriteBytes(&passThroughSetting, sizeof(passThroughSetting));
         gzip.WriteBytes(&historyPage, sizeof(historyPage));
         CDsString(levelGuid).WriteNarrow(&gzip);
         levelScores.Serialize(&gzip);

@@ -90,7 +90,7 @@ protected:
 
     CDSRect bounds;
     CDSRect screenBounds;
-    uint reserved;
+    uint reservedViewState;
     ushort viewFlags;
     ushort options;
     ushort anchors;

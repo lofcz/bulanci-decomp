@@ -25,7 +25,7 @@ class CStartGame2 : public CWindow, public IDSUpdated {
     CLevelList* levels;
     CButton* startButton;
     bool duplicateSerialPending;
-    bool reservedSerialFlag;
+    bool reservedFlag;
 
 public:
     enum { ClassId = 0x7e7 };

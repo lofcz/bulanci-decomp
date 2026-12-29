@@ -275,7 +275,7 @@ CStartGame2::CStartGame2(CGame* owner)
     }
     AddChild(new CButton(Point(startPosition.x + ButtonSpacing, startPosition.y), gameTexts[GameText::Cancel],
                          CDSEventRecord::Cancel, false, GameSample::IconClick, NULL));
-    reservedSerialFlag = false;
+    reservedFlag = false;
     duplicateSerialPending = false;
 }
 

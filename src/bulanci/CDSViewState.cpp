@@ -6,7 +6,7 @@ void CDSView::ResetViewState() {
     options = 0;
     anchors = 0;
     modalResult = CDSEventRecord::NoCommand;
-    reserved = 0;
+    reservedViewState = 0;
     focusedChild = NULL;
     parent = NULL;
 }

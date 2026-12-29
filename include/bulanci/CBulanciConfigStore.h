@@ -68,7 +68,7 @@ struct CBulanciConfigStore : GamePeer {
     int audioBalance;
 
 private:
-    int reservedSetting;
+    int passThroughSetting;
 
 public:
     int historyPage;
