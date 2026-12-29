@@ -1,6 +1,6 @@
 #include "CAnim.h"
 #include "CDSClassRegistry.h"
-#include "_Globals.h"
+#include "CGameView.h"
 
 // !FUNC 0x004164f0 BEGIN
 /* 4164F0-41650F 0001F */
@@ -82,7 +82,7 @@ CAnim::CAnim(int x, int y, IDSVideoSource* source, int flags) : IDSAnim(source, 
 /* 41B190-41B1C0 00030 */
 void CAnim::QueuePlayback(void* scheduler) {
     if (!(player.Scheduler_GetEventSlot(0)->flags & IDSUpdated::EventSlot::Suspended))
-        _Globals::Scheduler_EnqueueEvent(scheduler, 0, reinterpret_cast<uint>(&player));
+        PauseEntry::Append(static_cast<CDynPtrArray*>(scheduler), PauseEntry::Video, &player);
 }
 // !FUNC 0x0041b190 END
 
