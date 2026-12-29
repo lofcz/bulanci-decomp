@@ -9,8 +9,8 @@ uchar CDSBackBuffer::RestoreSurface() {
 
 // !FUNC 0x0042ad20 BEGIN
 /* 42AD20-42AD26 00006 */
-uchar* CDSBackBuffer::CDSBackBuffer_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b3b34);
+char** CDSBackBuffer::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3b34);
 }
 // !FUNC 0x0042ad20 END
 

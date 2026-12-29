@@ -13,15 +13,17 @@ struct DrawSurface {
 	const Vtable* vtable;
 };
 
-class CDSBackBuffer : public CDSObject, public CDSImage::Raster {
+class CDSBackBuffer : public CDSObject::VirtualBase, public CDSImage::Raster {
 private:
 	DrawSurface* surface;
 public:
+	virtual CDSObject* GetOwner();
+	virtual void ReleaseObject();
 	// !DECL 0x004298b0 BEGIN
 	/* 4298B0 */ uchar RestoreSurface();
 	// !DECL 0x004298b0 END
 	// !DECL 0x0042ad20 BEGIN
-	/* 42AD20 */ uchar* CDSBackBuffer_GetClassTable();
+	/* 42AD20 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0042ad20 END
 	// !DECL 0x0042ad30 BEGIN
 	/* 42AD30 */ uchar CDSBackBuffer_OnEvent(uchar param_1);
