@@ -9,7 +9,7 @@ class CGameCounter : public CDSView {
     CDSBitmap* children[4];
 public:
 	// !DECL 0x0040bce0 BEGIN
-	virtual ~CGameCounter();
+
 	// !DECL 0x0040bce0 END
 	// !DECL 0x0040b140 BEGIN
 	/* 40B140 */ virtual void OnEvent(ushort message, uint index, uint data);

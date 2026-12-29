@@ -41,14 +41,12 @@ public:
 	// !DECL 0x0040e750 BEGIN
 	// !DECL 0x0040e750 END
 	// !DECL 0x0040fb70 BEGIN
-	/* 40FB70 */ void* ScalarDeletingDtor(uint flags);
 	// !DECL 0x0040fb70 END
 	// !DECL 0x0040fe30 BEGIN
 	/* 40FE30 */ uchar LoadSplashImage(uint param_1);
 	// !DECL 0x0040fe30 END
 
 	// !DECL 0x00401a10 BEGIN
-	/* 401A10 */ void CAdvertising_dtor();
 	// !DECL 0x00401a10 END
 	// !DECL 0x0040f250 BEGIN
 	static CAdvertising* CreateObject();

@@ -7,13 +7,18 @@
 class CWindow : public CDSView {
 protected:
 	bool fillBackground;
-	CDSObject* resource;
+	struct ResourceRef {
+        CDSObject::VirtualBase* value;
+        ResourceRef() : value(0) {}
+        ~ResourceRef() { if (value) value->ReleaseObject(); }
+    };
+    ResourceRef resource;
 public:
-	CWindow() : resource(0) {}
+	CWindow() {}
 	// !DECL 0x00401910 BEGIN
-	virtual ~CWindow();
+
 	// !DECL 0x00401910 END
-	CWindow(int left, int top, int right, int bottom, bool paintBackground) : resource(0) {
+	CWindow(int left, int top, int right, int bottom, bool paintBackground) {
         bounds.left = left;
         bounds.top = top;
         bounds.right = right;
