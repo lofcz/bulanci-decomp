@@ -2,6 +2,8 @@
 #include "CGameView.h"
 #include "CDSApp.h"
 #include "CDSException.h"
+#include "CMsgDialog.h"
+#include "CDSSimpleException.h"
 #include "CLevelScore.h"
 #include "CDSDirectPlay.h"
 #include "CDSClassRegistry.h"
@@ -99,7 +101,7 @@ void CGame::LoadLocalPlayerBindings() {
 bool CGame::AppendKeyToInputBuffer(uchar key, bool pressed) {
     if (!roundActive)
         return false;
-    if (gaming && pressed && key >= 0x74 && key <= 0x77 && keyCount + 1 < sizeof(keySequence)) {
+    if (modalChild && pressed && key >= 0x74 && key <= 0x77 && keyCount + 1 < sizeof(keySequence)) {
         keySequence[keyCount] = '1' + (key - 0x74);
         ++keyCount;
         if (Scheduler_IsSlotSuspended(6))
@@ -387,7 +389,23 @@ void CGame::BuildTeamPaletteLut(uint* palette, int team) {
 
 // !FUNC 0x00414a80 BEGIN
 /* 414A80-414C51 001D1 */
-CGame::CGame() { STUB_BODY(); }
+CGame::CGame() {
+    app = static_cast<CDSApp*>(DAT_004b3b88);
+    pendingException = 0;
+    network = 0;
+    modalChild = 0;
+    keyboard = 0;
+    selectedLevel = 0;
+    ResetForLobby();
+    Scheduler_RegisterEventSlot(7, 1, 7);
+    Scheduler_RegisterEventSlot(6, 400, 7);
+    Scheduler_RegisterEventSlot(5, 60000, 7);
+    Scheduler_RegisterEventSlot(0, 1, 7);
+    Scheduler_RegisterEventSlot(1, 1000, 7);
+    Scheduler_RegisterEventSlot(2, 1000, 7);
+    Scheduler_RegisterEventSlot(3, 0, 7);
+    Scheduler_RegisterEventSlot(4, 1000, 7);
+}
 // !FUNC 0x00414a80 END
 
 // !FUNC 0x00415ef0 BEGIN
@@ -543,11 +561,6 @@ void CGame::SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSIma
 }
 // !FUNC 0x00412b90 END
 
-// !FUNC 0x0040a840 BEGIN
-/* 40A840-40A854 00014 */
-uchar CGame::CGame_FocusLobbyScroller(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0040a840 END
-
 // !FUNC 0x004125b0 BEGIN
 /* 4125B0-4125E1 00031 */
 bool CGame::HasReachedDeathLimit(uchar slot) const {
@@ -597,12 +610,25 @@ void CGame::PrepareLobbySlots() {
 
 // !FUNC 0x00412800 BEGIN
 /* 412800-41284F 0004F */
-uchar CGame::CGame_OnSysMsg_DestroyPlayer(int param_1) { STUB_BODY(); return 0; }
+void CGame::OnPlayerDestroyed(uint playerId) {
+    if (gameType == 1)
+        return;
+    for (uchar slot = 0; slot < slotCount; ++slot) {
+        if (slots[slot].settings.key == playerId)
+            CDSSimpleException::CDSSimpleException_Throw(2000, 27);
+    }
+}
 // !FUNC 0x00412800 END
 
 // !FUNC 0x00412da0 BEGIN
 /* 412DA0-412DF0 00050 */
-void CGame::CGame_NetSendCountdown_t07(char param_1) { STUB_BODY(); }
+void CGame::NotifyCountdown(bool send) {
+    BroadcastEvent(226, countdownStep, 0, 0);
+    if (network && send) {
+        uchar message[] = {7, countdownStep};
+        network->Send(0, message, sizeof(message), 1);
+    }
+}
 // !FUNC 0x00412da0 END
 
 // !FUNC 0x00412550 BEGIN
@@ -663,12 +689,36 @@ CGame::ScheduledEvent* CGame::CGame_FindScheduledEventByKey(uchar high, uchar lo
 
 // !FUNC 0x004138b0 BEGIN
 /* 4138B0-41393F 0008F */
-uchar CGame::CGame_NetSendOpposingEvent_t17(uint param_1, uint param_2, uint param_3) { STUB_BODY(); return 0; }
+void CGame::SendOpposingEvent(uchar team, uchar player, bool remote) {
+    if (team <= 2 && !CGame_RemoveScheduledEventByKey(team, player, remote))
+        return;
+    if (gameType != 6)
+        return;
+    if (!remote && network) {
+        uchar message[] = {0x17, team, player};
+        network->Send(0, message, sizeof(message), 1);
+    }
+    CDSView* view = modalChild;
+    if (view && reinterpret_cast<ClassRegEntry*>(view->GetObjectClassTable())->id == 0x7ed)
+        static_cast<CGaming*>(modalChild)->PostOpposingHudEvent(team, player, remote);
+}
 // !FUNC 0x004138b0 END
 
 // !FUNC 0x00413b90 BEGIN
 /* 413B90-413C41 000B1 */
-void CGame::SendChat(uchar, const CDsString&, bool) { STUB_BODY(); }
+void CGame::SendChat(uchar color, const CDsString& text, IDSEventHandler* exclude) {
+    BroadcastEvent(225, color, reinterpret_cast<uint>(&text), exclude);
+    if (network) {
+        ChatMessage message;
+        message.type = 6;
+        message.color = color;
+        int length = text.Length();
+        const wchar_t* data = text.c_str();
+        uint bytes = (length + 1) * sizeof(wchar_t);
+        memcpy(message.text, data, bytes);
+        network->Send(0, &message, 2 + bytes, 1);
+    }
+}
 // !FUNC 0x00413b90 END
 
 // !FUNC 0x004144f0 BEGIN
@@ -709,8 +759,8 @@ void CGame::SendTeamScoreEvent(uchar team, uchar player, bool remote) {
         uchar message[] = {0x16, team, player};
         network->Send(0, message, sizeof(message), 1);
     }
-    if (gaming && reinterpret_cast<ClassRegEntry*>(gaming->GetObjectClassTable())->id == 0x7ed)
-        gaming->PostTeamScoreHudEvent(team, player, remote);
+    if (modalChild && reinterpret_cast<ClassRegEntry*>(modalChild->GetObjectClassTable())->id == 0x7ed)
+        static_cast<CGaming*>(modalChild)->PostTeamScoreHudEvent(team, player, remote);
 }
 // !FUNC 0x00414550 END
 
@@ -723,12 +773,12 @@ uchar* CGame::CGame_GetTypeInfo() {
 
 // !FUNC 0x00414c70 BEGIN
 /* 414C70-414C78 00008 */
-uchar CGame::CGame_ScalarDeletingDtor_thunk_Sub1c(uchar param_1) { STUB_BODY(); return 0; }
+// Compiler-generated interface adjustment or deleting destructor.
 // !FUNC 0x00414c70 END
 
 // !FUNC 0x00414c80 BEGIN
 /* 414C80-414C88 00008 */
-uchar CGame::CGame_ScalarDeletingDtor_thunk_Sub4(uchar param_1) { STUB_BODY(); return 0; }
+// Compiler-generated interface adjustment or deleting destructor.
 // !FUNC 0x00414c80 END
 
 // !FUNC 0x00414ca0 BEGIN
@@ -760,7 +810,7 @@ void CGame::BeginMessageBuffering() {
 void CGame::StartCountdown() {
     countdown = static_cast<ushort>(config.optionBlock.limits[1]);
     Scheduler_ResumeSlot(4, -1);
-    gaming->ShowCountdown(countdown);
+    static_cast<CGaming*>(modalChild)->ShowCountdown(countdown);
 }
 // !FUNC 0x004129c0 END
 
@@ -786,8 +836,8 @@ void CGame::DrainRecordedNetMessages() {
             uint length;
             bufferedMessages.ReadBytes(&sender, sizeof(sender));
             bufferedMessages.ReadBytes(&length, sizeof(length));
-            bufferedMessages.ReadBytes(receiveBuffer, length);
-            CGame_ProcessNetMessage(sender, receiveBuffer, length);
+            bufferedMessages.ReadBytes(receiveBuffer.get(), length);
+            CGame_ProcessNetMessage(sender, receiveBuffer.get(), length);
         }
         bufferedMessages.SetSize(0);
     }
@@ -801,7 +851,7 @@ void CGame::DrainRecordedNetMessages() {
 
 // !FUNC 0x00415f60 BEGIN
 /* 415F60-415F7E 0001E */
-void* CGame::CGame_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
+// Compiler-generated interface adjustment or deleting destructor.
 // !FUNC 0x00415f60 END
 
 
@@ -843,12 +893,39 @@ uchar CGame::CGaming_OnNetMsg_t0d_PlayerState(uchar param_1, uchar param_2, int*
 
 // !FUNC 0x0043ca40 BEGIN
 /* 43CA40-43CA48 00008 */
-uchar CGame::CDSObject_ReleaseViaVtable_ThisMinus1c(int param_1) { STUB_BODY(); return 0; }
+// Compiler-generated adjustment from IDSSubject to CGame::ReleaseObject.
 // !FUNC 0x0043ca40 END
 
+// !FUNC 0x004137b0 BEGIN
+/* 4137B0-413840 00090 */
+void CGame::ShowConnectingDialog() {
+    CMsgDialog dialog(PTR_PTR_004afbbc[63], 1);
+    DoModalChild(&dialog, true);
+}
+// !FUNC 0x004137b0 END
+
 // !FUNC 0x00413030 BEGIN
-/* 413030-4130DD 000AD */
-short CGame::CMenu_DoModalChild(void* param_1, char param_2) { STUB_BODY(); return 0; }
+/* 413030-4130DE 000AE */
+ushort CGame::DoModalChild(CDSView* child, bool processNetwork) {
+    if (processNetwork && network)
+        Scheduler_ResumeSlot(0, -1);
+    modalChild = child;
+    ushort result = child->CDSView_DoModal(app);
+    modalChild = 0;
+    if (processNetwork && !(Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
+        Scheduler_SuspendSlot(0);
+    switch (result) {
+    case 0x8004:
+        CDSSimpleException::CDSSimpleException_Throw(20, 0);
+        break;
+    case 0x8003:
+        CDSSimpleException::CDSSimpleException_Throw(4, 6);
+        // Fall through if the exception handler returns.
+    case 0x80c9:
+        ThrowPendingException();
+    }
+    return result;
+}
 // !FUNC 0x00413030 END
 
 // !FUNC 0x00413ce0 BEGIN
@@ -903,4 +980,74 @@ void CGame::CopyScoreBlockToSlot(uchar slot, uint score, const uint* scoreBySlot
     }
 }
 // !FUNC 0x00412850 END
+
+// !FUNC 0x00413510 BEGIN
+/* 413510-41355D 0004D */
+void CGame::ResetForLobby() {
+    gameType = 0;
+    receiveCapacity = 0;
+    receiveBuffer.clear();
+    roundActive = false;
+    config.committed = 1;
+    selectedLevel = 0;
+    ClearSchedulerChildren();
+    TeardownNetworkSession();
+}
+// !FUNC 0x00413510 END
+
+// !FUNC 0x004130e0 BEGIN
+/* 4130E0-41311C 0003C */
+void CGame::ClearSchedulerChildren() {
+    for (int i = events.size; i; ) {
+        ScheduledEvent* event = static_cast<ScheduledEvent*>(events.entries[--i]);
+        Scheduler_FreeSlotIfLive(event->index);
+    }
+    events.size = 0;
+}
+// !FUNC 0x004130e0 END
+
+// !FUNC 0x00412460 BEGIN
+/* 412460-412490 00030 */
+void CGame::TeardownNetworkSession() {
+    if (network) {
+        network->ReleaseObject();
+        network = 0;
+    }
+    bufferedMessages.Close();
+}
+// !FUNC 0x00412460 END
+
+// !FUNC 0x00414770 BEGIN
+/* 414770-414782 00012 */
+// The implicit IDSSubject destructor releases the observer array.
+// !FUNC 0x00414770 END
+
+// !FUNC 0x00413180 BEGIN
+/* 413180-4131FA 0007A */
+void CGame::EndRound(bool notify, ushort command) {
+    for (uint i = 0; i < 8; ++i) {
+        if (!(Scheduler_GetEventSlot(i)->flags & EventSlot::Suspended))
+            Scheduler_SuspendSlot(i);
+    }
+    roundActive = false;
+    app->ClearKeyBlocks();
+    if (network && notify) {
+        uchar message[] = { 0x0b, static_cast<uchar>(command == 0x80cc) };
+        network->Send(0, message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00413180 END
+
+// !FUNC 0x00412a00 BEGIN
+/* 412A00-412A33 00033 */
+void CGame::SendCountdown(ushort seconds) {
+    countdown = seconds;
+    if (network) {
+        CountdownMessage message;
+        message.type = 0x12;
+        message.seconds = seconds;
+        network->Send(0, &message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412a00 END
 

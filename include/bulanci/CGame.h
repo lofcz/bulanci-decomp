@@ -11,6 +11,9 @@
 #include "IDSSubject.h"
 #include "CBulanciConfigStore.h"
 #include "CLevelNameList.h"
+#include "CDSHeapBuffer.h"
+
+class CDSApp;
 
 class IDSStream;
 class CDSRegisteredObject;
@@ -67,6 +70,14 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubjec
         uchar type, player;
         wchar_t name[2047];
     };
+    struct CountdownMessage {
+        uchar type;
+        ushort seconds;
+    };
+    struct ChatMessage {
+        uchar type, color;
+        wchar_t text[2047];
+    };
     struct LevelMessage {
         uchar type;
         char level[37];
@@ -105,6 +116,8 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubjec
     STATIC_ASSERT(sizeof(GameTypeMessage) == 6);
     STATIC_ASSERT(sizeof(LevelMessage) == 38);
     STATIC_ASSERT(sizeof(RenameMessage) == 4096);
+    STATIC_ASSERT(sizeof(CountdownMessage) == 3);
+    STATIC_ASSERT(sizeof(ChatMessage) == 4096);
     STATIC_ASSERT(sizeof(PlayerStateMessage) == 7);
     STATIC_ASSERT(sizeof(ColorSeed) == 4);
     STATIC_ASSERT(sizeof(ScriptMessage) == 4096);
@@ -127,13 +140,13 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubjec
     CDSEasyMemStream bufferedMessages;
     bool HasBufferedMessages() { return bufferedMessages.TellPosition() != bufferedMessages.GetSize(); }
     CDSDirectPlay* network;
-    uchar* receiveBuffer;
+    CDSHeapBuffer receiveBuffer;
     uint receiveCapacity;
-    uchar unknown1E8;
+    uchar countdownStep;
     uchar nextEliminationOrder;
-    uchar unknown1EA[0x1f0 - 0x1ea];
+    CDSApp* app;
     CDSException* pendingException;
-    CGaming* gaming;
+    CDSView* modalChild;
     CDynPtrArray events;
     CDirectKeyb* keyboard;
     bool roundActive;
@@ -158,6 +171,15 @@ public:
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     virtual void OnTimer(uint index);
+    // !DECL 0x00413510 BEGIN
+    /* 413510 */ void ResetForLobby();
+    // !DECL 0x00413510 END
+    // !DECL 0x004130e0 BEGIN
+    /* 4130E0 */ void ClearSchedulerChildren();
+    // !DECL 0x004130e0 END
+    // !DECL 0x00412460 BEGIN
+    /* 412460 */ void TeardownNetworkSession();
+    // !DECL 0x00412460 END
 	// !DECL 0x00414a80 BEGIN
 	/* 414A80 */ CGame();
 	// !DECL 0x00414a80 END
@@ -321,14 +343,11 @@ public:
 	// !DECL 0x00412550 BEGIN
 	/* 412550 */ uchar CGame_FindPlayerSlot(uchar player);
 	// !DECL 0x00412550 END
-	// !DECL 0x0040a840 BEGIN
-	/* 40A840 */ uchar CGame_FocusLobbyScroller(int param_1);
-	// !DECL 0x0040a840 END
 	// !DECL 0x00412800 BEGIN
-	/* 412800 */ uchar CGame_OnSysMsg_DestroyPlayer(int param_1);
+	/* 412800 */ void OnPlayerDestroyed(uint playerId);
 	// !DECL 0x00412800 END
 	// !DECL 0x00412da0 BEGIN
-	/* 412DA0 */ void CGame_NetSendCountdown_t07(char param_1);
+	/* 412DA0 */ void NotifyCountdown(bool send);
 	// !DECL 0x00412da0 END
 	// !DECL 0x00413120 BEGIN
 	/* 413120 */ int CGame_FindScheduledEventIndexByKey(uchar high, uchar low);
@@ -343,10 +362,10 @@ public:
 	/* 413880 */ ScheduledEvent* CGame_FindScheduledEventByKey(uchar high, uchar low);
 	// !DECL 0x00413880 END
 	// !DECL 0x004138b0 BEGIN
-	/* 4138B0 */ uchar CGame_NetSendOpposingEvent_t17(uint param_1, uint param_2, uint param_3);
+	/* 4138B0 */ void SendOpposingEvent(uchar team, uchar player, bool remote);
 	// !DECL 0x004138b0 END
 	// !DECL 0x00413b90 BEGIN
-	/* 413B90 */ void SendChat(uchar color, const CDsString& text, bool local);
+	/* 413B90 */ void SendChat(uchar color, const CDsString& text, IDSEventHandler* exclude);
 	// !DECL 0x00413b90 END
 	// !DECL 0x004144f0 BEGIN
 	/* 4144F0 */ void DeferTeamScoreEvent(uchar team, uchar player, uint delayMs, bool remote);
@@ -357,12 +376,6 @@ public:
 	// !DECL 0x00414c60 BEGIN
 	/* 414C60 */ uchar* CGame_GetTypeInfo();
 	// !DECL 0x00414c60 END
-	// !DECL 0x00414c70 BEGIN
-	/* 414C70 */ uchar CGame_ScalarDeletingDtor_thunk_Sub1c(uchar param_1);
-	// !DECL 0x00414c70 END
-	// !DECL 0x00414c80 BEGIN
-	/* 414C80 */ uchar CGame_ScalarDeletingDtor_thunk_Sub4(uchar param_1);
-	// !DECL 0x00414c80 END
 	// !DECL 0x00414ca0 BEGIN
 	/* 414CA0 */ virtual ~CGame();
 	// !DECL 0x00414ca0 END
@@ -372,9 +385,6 @@ public:
 	// !DECL 0x00415290 BEGIN
 	/* 415290 */ void CGame_ProcessNetMessage(uint sender, uchar* message, uint length);
 	// !DECL 0x00415290 END
-	// !DECL 0x00415f60 BEGIN
-	/* 415F60 */ void* CGame_ScalarDeletingDtor(uchar param_1);
-	// !DECL 0x00415f60 END
 	// !DECL 0x00416407 BEGIN
 	/* 416407 */ uint Catch_00416407();
 	// !DECL 0x00416407 END
@@ -396,13 +406,19 @@ public:
 	// !DECL 0x004209f0 BEGIN
 	/* 4209F0 */ uchar CGaming_OnNetMsg_t0d_PlayerState(uchar param_1, uchar param_2, int* param_3);
 	// !DECL 0x004209f0 END
-	// !DECL 0x0043ca40 BEGIN
-	/* 43CA40 */ uchar CDSObject_ReleaseViaVtable_ThisMinus1c(int param_1);
-	// !DECL 0x0043ca40 END
+    // !DECL 0x00413180 BEGIN
+    /* 413180 */ void EndRound(bool notify, ushort command);
+    // !DECL 0x00413180 END
+    // !DECL 0x00412a00 BEGIN
+    /* 412A00 */ void SendCountdown(ushort seconds);
+    // !DECL 0x00412a00 END
 
-	// !DECL 0x00413030 BEGIN
-	/* 413030 */ short CMenu_DoModalChild(void* param_1, char param_2);
-	// !DECL 0x00413030 END
+    // !DECL 0x004137b0 BEGIN
+    /* 4137B0 */ void ShowConnectingDialog();
+    // !DECL 0x004137b0 END
+    // !DECL 0x00413030 BEGIN
+    /* 413030 */ ushort DoModalChild(CDSView* child, bool processNetwork);
+    // !DECL 0x00413030 END
 	// !DECL 0x00413ce0 BEGIN
 	/* 413CE0 */ void CGame_StartGame();
 	// !DECL 0x00413ce0 END
