@@ -43,7 +43,7 @@ public:
 	// !DECL 0x0040fb70 BEGIN
 	// !DECL 0x0040fb70 END
 	// !DECL 0x0040fe30 BEGIN
-	/* 40FE30 */ uchar LoadSplashImage(uint param_1);
+	/* 40FE30 */ void LoadSplashImage(uint key, uint delayMs);
 	// !DECL 0x0040fe30 END
 
 	// !DECL 0x00401a10 BEGIN

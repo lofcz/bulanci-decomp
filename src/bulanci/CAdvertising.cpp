@@ -1,5 +1,7 @@
 #include "CBlackView.h"
 #include "CAdvertising.h"
+#include "CDSApp.h"
+#include "CDSBitmap.h"
 
 namespace {
     struct ScreenBounds : RECT {
@@ -99,7 +101,12 @@ char** CAdvertising::GetObjectClassTable() {
 
 // !FUNC 0x0040fe30 BEGIN
 /* 40FE30-40FF1C 000EC */
-uchar CAdvertising::LoadSplashImage(uint param_1) { STUB_BODY(); return 0; }
+void CAdvertising::LoadSplashImage(uint key, uint delayMs) {
+    CDSImage::RasterRef image(static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(key, 0));
+    const CDSImage::Point size = image->dimensions;
+    CDSView_AddChild(new CDSBitmap((800 - size.x) / 2, (600 - size.y) / 2, image), 0);
+    ArmDismissTimer(delayMs);
+}
 // !FUNC 0x0040fe30 END
 
 // !FUNC 0x00401a10 BEGIN
