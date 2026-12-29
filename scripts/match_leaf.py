@@ -60,8 +60,12 @@ def compiler_flags(unit, inline_level=None):
     flags = ["/O1" if unit == "ATLThreadACP" else "/O2", "/GR", exceptions, "/Gy", "/Z7", "/W3"]
     # Automatic inlining erases calls retained in the PE. Recheck both
     # modes on complete units with inline_audit.py when ownership changes.
-    if unit and inline_level is None:
-        inline_level = 1
+    if unit:
+        # VC8 crtdefs.h defaults to the optional secure CRT extensions.
+        # The game links the original _wcslwr and wcsncpy entry points.
+        flags.append("/D__STDC_WANT_SECURE_LIB__=0")
+        if inline_level is None:
+            inline_level = 1
     if inline_level is not None:
         if inline_level not in (0, 1, 2):
             raise ValueError("invalid inline level")
@@ -69,7 +73,7 @@ def compiler_flags(unit, inline_level=None):
     # CMOVE at 0x42f290 and CMOVG at 0x407689 require an SSE target.
     # The memory queue uses longer branch sequences in five operations.
     if unit in {"CBulanek", "CColorSwitch", "CDSChain", "CDSImage", "CDSScript", "CDSUpdatedItem",
-                "CDSVideoPlayer", "CDSView", "CDSWorkingThread", "CGame", "CGaming", "CRadio"}:
+                "CDSVideoPlayer", "CDSView", "CDSWorkingThread", "CGame", "CGaming", "CControls"}:
         flags.append("/arch:SSE")
     return flags + library_build.client_flags(unit)
 
