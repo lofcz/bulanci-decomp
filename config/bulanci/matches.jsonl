@@ -2264,6 +2264,15 @@
 {"va":"0x0043ccb0","source":"src/bulanci/CDSDirectSound.cpp","symbol":"?OnTimer@CDSDirectSound@@UAEXI@Z","size":71,"bindings":{"?activePlayers@@3VCDynPtrArray@@A":4915724,"?CDSAudioPlayer_OnPlaybackTick@CDSAudioPlayer@@QAE_NXZ":4432368,"__imp__SetEvent@4":4714640}}
 {"va":"0x0043cd00","source":"src/bulanci/CDSDirectSound.cpp","symbol":"?Run@CDSDirectSound@@UAEXXZ","size":181,"bindings":{"___security_cookie":4918852,"__ehhandler$?Run@CDSDirectSound@@UAEXXZ":4697592,"__imp__EnterCriticalSection@4":4714612,"__imp__WaitForSingleObject@8":4714632,"?CDSApiException_ThrowFromGetLastError@CDSApiException@@SAXXZ":4410624,"?activeAudioPlayers@@3VCDynPtrArray@@A":4915740,"?FillDirectSoundBuffer@CDSAudioPlayer@@QAEXXZ":4432720,"__imp__LeaveCriticalSection@4":4714616,"?audioPlayerLock@@3VCDSCriticalSection@@A":4948872}}
 {"va":"0x0043cdc0","source":"src/bulanci/CDSDirectSound.cpp","symbol":"?CDSView_DispatchEvent@CDSDirectSound@@UAEXPAUCDSEventRecord@@@Z","size":136,"bindings":{"?SendEvent@IDSEventHandler@@QAE_NGGII@Z":4385856,"?activePlayers@@3VCDynPtrArray@@A":4915724,"?Find@CDynPtrArray@@QBEHPBQAXP6AH00@ZH@Z":4198640,"?RemoveRange@CDynPtrArray@@QAEXHH@Z":4212416}}
+{"va":"0x00445740","source":"src/bulanci/CDSBlit.cpp","symbol":"?FillColumn16@CDSBlit@@SAXHHHPAXHIH@Z","size":448,"bindings":{"_DAT_004b84f8":4949240}}
+{"va":"0x00445900","source":"src/bulanci/CDSBlit.cpp","symbol":"?FillColumn24@CDSBlit@@SAXHHHPAXHIH@Z","size":366,"bindings":{"_DAT_004b84f8":4949240}}
+{"va":"0x00445a70","source":"src/bulanci/CDSBlit.cpp","symbol":"?FillColumn32@CDSBlit@@SAXHHHPAXHIH@Z","size":341,"bindings":{"_DAT_004b84f8":4949240}}
+{"va":"0x00445bd0","source":"src/bulanci/CDSBlit.cpp","symbol":"?FillSpan16@CDSBlit@@SAXHHHPAXHIH@Z","size":458,"bindings":{"_DAT_004b84f8":4949240}}
+{"va":"0x00445da0","source":"src/bulanci/CDSBlit.cpp","symbol":"?FillSpan24@CDSBlit@@SAXHHHPAXHIH@Z","size":362,"bindings":{"_DAT_004b84f8":4949240}}
+{"va":"0x00445f10","source":"src/bulanci/CDSBlit.cpp","symbol":"?FillSpan32@CDSBlit@@SAXHHHPAXHIH@Z","size":329,"bindings":{"_DAT_004b84f8":4949240}}
+{"va":"0x00446060","source":"src/bulanci/CDSBlit.cpp","symbol":"?FillRect16@CDSBlit@@SAXPBURECT@@PAXHIH@Z","size":496,"bindings":{"_DAT_004b84f8":4949240}}
+{"va":"0x00446250","source":"src/bulanci/CDSBlit.cpp","symbol":"?FillRect24@CDSBlit@@SAXPBURECT@@PAXHIH@Z","size":398,"bindings":{"_DAT_004b84f8":4949240}}
+{"va":"0x004463e0","source":"src/bulanci/CDSBlit.cpp","symbol":"?FillRect32@CDSBlit@@SAXPBURECT@@PAXHIH@Z","size":367,"bindings":{"_DAT_004b84f8":4949240}}
 {"va":"0x00446550","source":"src/bulanci/CDSApp.cpp","symbol":"?InitAlphaBlendLut@CDSApp@@SAXXZ","size":86,"bindings":{"_DAT_004b7c94":4947092,"?Allocate@CDSAllocator@@QAEPAXI@Z":4388592,"_DAT_004b84f8":4949240}}
 {"va":"0x004465b0","source":"src/bulanci/CDSApp.cpp","symbol":"?CDSApp_FreeAlphaBlendLut@CDSApp@@SAXXZ","size":31,"bindings":{"_DAT_004b84f8":4949240,"_DAT_004b7c94":4947092,"?Free@CDSAllocator@@QAEXPAX@Z":4388640}}
 {"va":"0x004465d0","source":"src/bulanci/CDSMpx.cpp","symbol":"??$CastClassInterface@VCDSMpx@@VIDSReferenced@@@@YAPAVIDSInterface@@PAVCDSObject@@@Z","size":15,"bindings":{}}
