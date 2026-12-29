@@ -1,9 +1,10 @@
 #ifndef BULANCI_CONTROLS_H
 #define BULANCI_CONTROLS_H
 
-// Shared controls in class registration order. Scheduled views share
-// the same IDSUpdated and IDSInterface bases as the scroll bar.
+// Declare CScrollBar before the bitmap and scheduled views. VC8 shares
+// their IDSInterface base descriptors when emitting the RTTI hierarchy.
 #include "CScrollBar.h"
+#include "CDSBitmap.h"
 #include "CRadio.h"
 #include "CStaticText.h"
 #include "CWindow.h"

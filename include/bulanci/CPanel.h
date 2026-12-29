@@ -4,6 +4,7 @@
 #include "CDSView.h"
 #include "CDSImage.h"
 
+class CDSBitmap;
 class CDsString;
 class CNumCounter;
 

@@ -1,7 +1,7 @@
 #ifndef _C_MOVIE_VIEW
 #define _C_MOVIE_VIEW
 
-#include "CDSBitmap.h"
+#include "CControls.h"
 #include "CDSAudioVideoPlayer.h"
 #include "CDSDsmFile.h"
 

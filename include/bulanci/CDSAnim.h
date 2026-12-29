@@ -2,7 +2,7 @@
 #define _C_D_S_ANIM
 
 #include "CDSVideoPlayer.h"
-#include "CDSBitmap.h"
+#include "CControls.h"
 
 class IDSVideoSource;
 

@@ -1,7 +1,7 @@
 #ifndef _C_SPELLS
 #define _C_SPELLS
 
-#include "CDSBitmap.h"
+#include "CControls.h"
 
 class CSpells : public CDSBitmap {
     uint spellMask;

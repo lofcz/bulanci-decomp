@@ -1,4 +1,4 @@
-#include "CDSBitmap.h"
+#include "CControls.h"
 
 // !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
