@@ -94,7 +94,7 @@ static inline void CenterWindow(CDSView& dialog, CDSView* parent) {
 
 // !FUNC 0x0047aff0 BEGIN
 /* 47AFF0-47B015 00025 */
-ClassRegEntry bulanciClass(2000, reinterpret_cast<ClassRegEntry*>(&DAT_004b3b20), CBulanci::CreateObject);
+ClassRegEntry bulanciClass(2000, &DAT_004b3b20, CBulanci::CreateObject);
 // !FUNC 0x0047aff0 END
 
 // !FUNC 0x0047de40 BEGIN
