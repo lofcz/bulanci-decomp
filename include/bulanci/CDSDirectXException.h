@@ -5,7 +5,10 @@
 #include "CDsString.h"
 
 class CDSDirectXException : public CDSException {
+public:
     enum Context { DirectDraw, DirectSound, DirectPlay };
+
+private:
     CDsString message;
     uint context;
     uint result;

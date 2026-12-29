@@ -12,7 +12,8 @@ typedef unsigned long ulong;
 typedef __int64 longlong;
 typedef unsigned __int64 ulonglong;
 
-// Win32 and DirectX types for the 32-bit engine.
+#include "Win32.h"
+
 typedef int BOOL;
 typedef unsigned char BYTE;
 typedef unsigned short WORD;
