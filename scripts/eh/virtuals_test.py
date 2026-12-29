@@ -116,6 +116,7 @@ class VirtualTest(unittest.TestCase):
 class WordResultTest(unittest.TestCase):
     source = "src/bulanci/CDSFlxFile.cpp"
     table = "??_7CDSFlxFile@@6BIDSVideoSource@@@"
+    getter = "?GetInterfaceTypeInfo@IDSVideoSource@@UAEPAUCDSClassRegistry@@XZ"
     alias = "?CreateCursor@CDSFlxFile@@UAEIXZ"
     owner = "?Open@CDSWav@@UAEIXZ"
 
@@ -123,6 +124,7 @@ class WordResultTest(unittest.TestCase):
     def setUpClass(cls):
         sources = {cls.source, "src/bulanci/CDSWav.cpp"}
         peers = {
+            cls.getter,
             "?GetOwner@CDSChain@@UAEPAVCDSObject@@XZ",
             "?Serialize@CDSScript@@UAEXPAVIDSStream@@@Z",
         }
@@ -150,6 +152,14 @@ class WordResultTest(unittest.TestCase):
         rows = {k: r for k, r in self.rows.items() if r["symbol"] != "?CreateObject@CDSWav@@SAPAXXZ"}
         table = verify_all(rows, self.objects)["tables"][self.table]
         self.assertEqual(table["slots"]["folded_slots"][20], self.owner)
+
+    def test_video_table_requires_checked_interface_getter(self):
+        rows = {k: r for k, r in self.rows.items() if r["symbol"] != self.getter}
+        report = verify_all(rows, self.objects)
+        slots = report["tables"][self.table]["slots"]
+        self.assertIn(self.getter, slots["unknown"])
+        self.assertEqual(slots["folded_slots"][20], self.owner)
+        self.assertNotIn(self.table, report["table_bindings"])
 
     def test_changed_return_body(self):
         raw = bytearray(self.objects[self.source])
