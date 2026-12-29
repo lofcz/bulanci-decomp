@@ -12,7 +12,7 @@ namespace {
         SequenceRef() : value(0) {}
         ~SequenceRef() { if (value) value->Release(); }
         IDSVideoSource* Lookup(IDSStorage* resources, uint id) {
-            CDSRegisteredObject* object = resources->GetResource(id, 0);
+            CDSObject* object = resources->GetResource(id, 0);
             if (object)
                 value = object->CheckedCast(*reinterpret_cast<const uint*>(&DAT_004b8370));
             return static_cast<IDSVideoSource*>(value);

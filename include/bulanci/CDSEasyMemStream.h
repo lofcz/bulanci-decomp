@@ -15,7 +15,7 @@ class CDSEasyMemStream : public CDSObject, public IDSReferenced, public IDSStrea
 
 public:
     CDSEasyMemStream() {}
-    virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
+    virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual void Flush() {}
 

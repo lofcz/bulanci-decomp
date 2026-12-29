@@ -225,7 +225,7 @@ CRadio::CRadio(CDSImage::Point location) {
         font.value->ReleaseObject();
     font.value = loaded;
     for (int i = 0; i < 5; ++i) {
-        CDSRegisteredObject* object = catalog->GetResource(radioImageKeys[i], 0);
+        CDSObject* object = catalog->GetResource(radioImageKeys[i], 0);
         if (images[i].image)
             images[i]->Release();
         if (object)

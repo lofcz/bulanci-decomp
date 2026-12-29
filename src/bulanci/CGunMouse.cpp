@@ -277,7 +277,7 @@ CGunMouse::CGunMouse() {
     hasPendingMove = false;
     active = false;
 
-    CDSRegisteredObject* crosshairResource = resources->GetResource(0x100ad, 0);
+    CDSObject* crosshairResource = resources->GetResource(0x100ad, 0);
     if (crosshair.image)
         crosshair->Release();
     if (crosshairResource)

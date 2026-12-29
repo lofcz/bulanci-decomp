@@ -198,7 +198,7 @@ void CMenu::DispatchHotkey(ushort command, int sample) {
 // !FUNC 0x00425870 BEGIN
 /* 425870-42596B 000FB */
 void CMenu::LoadBackgroundResource(uint resource) {
-    CDSRegisteredObject* object = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(resource, 0);
+    CDSObject* object = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(resource, 0);
     CDSImage::RasterRef image(object);
     if (background) {
         DetachChild(background);

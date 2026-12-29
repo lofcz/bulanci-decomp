@@ -18,7 +18,6 @@ void CDSObject::ReleaseObject() {
 // !FUNC 0x0042ea80 BEGIN
 /* 42EA80-42EA95 00015 */
 void IDSInterface::AddRef() {
-    static_cast<IDSReferenced*>(
-        static_cast<CDSRegisteredObject*>(GetOwner())->CheckedCast(1))->AddRef();
+    static_cast<IDSReferenced*>(GetOwner()->CheckedCast(1))->AddRef();
 }
 // !FUNC 0x0042ea80 END

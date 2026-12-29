@@ -14,7 +14,7 @@ class CDSStreamStorage : public CDSObject, public IDSStorage, public IDSReferenc
     CDSChain loaders;
     CDSCriticalSection lock;
 public:
-    virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
+    virtual CDSObject* GetOwner() { return this; }
 	// !DECL 0x00401850 BEGIN
 	/* 401850 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00401850 END
@@ -58,16 +58,16 @@ public:
 	/* 433F00 */ CDSStrmStgLoadingInfo* GetThreadLoader();
 	// !DECL 0x00433f00 END
 	// !DECL 0x00433f70 BEGIN
-	/* 433F70 */ CDSRegisteredObject* LoadEntry(CDSStrmResInfo* info, IDSStorage* storage);
+	/* 433F70 */ CDSObject* LoadEntry(CDSStrmResInfo* info, IDSStorage* storage);
 	// !DECL 0x00433f70 END
 	// !DECL 0x004340f0 BEGIN
 	/* 4340F0 */ static void* CreateObject();
 	// !DECL 0x004340f0 END
 	// !DECL 0x00434110 BEGIN
-	/* 434110 */ virtual CDSRegisteredObject* GetResource(uint key, IDSStorage* storage);
+	/* 434110 */ virtual CDSObject* GetResource(uint key, IDSStorage* storage);
 	// !DECL 0x00434110 END
 	// !DECL 0x00434140 BEGIN
-	/* 434140 */ virtual CDSRegisteredObject* GetResourceByIndex(int index, IDSStorage* storage);
+	/* 434140 */ virtual CDSObject* GetResourceByIndex(int index, IDSStorage* storage);
 	// !DECL 0x00434140 END
 	// !DECL 0x004342f0 BEGIN
 	/* 4342F0 */ static int CompareKey(const void* first, const void* second);

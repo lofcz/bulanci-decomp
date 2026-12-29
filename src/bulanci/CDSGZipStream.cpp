@@ -363,12 +363,11 @@ void CDSGZipStream::InitClone(CDSGZipStream* other) {
     data = static_cast<CDSGZipStreamData*>(other->data);
     data->AddRef();
     CDSObject* copy = static_cast<IDSClonable*>(
-        static_cast<CDSRegisteredObject*>(other->stream->GetOwner())->CheckedCast(2))->Clone();
+        other->stream->GetOwner()->CheckedCast(2))->Clone();
     if (stream)
         stream->Release();
     if (copy)
-        stream = static_cast<IDSStream*>(static_cast<CDSRegisteredObject*>(copy)->CheckedCast(
-            DAT_004b7ce0.id));
+        stream = static_cast<IDSStream*>(copy->CheckedCast(DAT_004b7ce0.id));
     baseOffset = other->baseOffset;
     flags = 1;
     AllocateBuffers();

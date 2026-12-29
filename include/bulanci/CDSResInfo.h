@@ -27,16 +27,16 @@ public:
     uint resourceKey;
     uint classId;
     IDSStorage* owner;
-    CDSRegisteredObject* resource;
+    CDSObject* resource;
 
     CDSResInfo() : owner(0), resource(0) {}
     explicit CDSResInfo(uint key) : resourceKey(key), classId(0), owner(0), resource(0) {}
-    virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
+    virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
     void* GetKey() const { return reinterpret_cast<void*>(resourceKey); }
     uint GetType() const { return classId; }
-    CDSRegisteredObject* RetainResource();
-    CDSRegisteredObject* LoadResource(IDSStream* stream, longlong offset, longlong length, IDSStorage* storage);
+    CDSObject* RetainResource();
+    CDSObject* LoadResource(IDSStream* stream, longlong offset, longlong length, IDSStorage* storage);
 
 	// !DECL 0x004339f0 BEGIN
 	/* 4339F0 */ virtual char** GetObjectClassTable();

@@ -140,7 +140,7 @@ void IDSAnim::OnShow(uchar shown) {
 // !FUNC 0x00439270 BEGIN
 /* 439270-43929B 0002B */
 void IDSAnim::BindOwner(CDSObject* object) {
-    bitmap = static_cast<IDSBitmap*>(reinterpret_cast<CDSRegisteredObject*>(object)->CheckedCast(0x12));
+    bitmap = static_cast<IDSBitmap*>(object->CheckedCast(0x12));
     owner = object;
     if (player.frame)
         bitmap->SetImage(player.frame);

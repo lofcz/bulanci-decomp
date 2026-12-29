@@ -104,7 +104,7 @@ void* __cdecl CColorSwitch::Create() {
 /* 4100D0-4101C8 000F8 */
 CColorSwitch::CColorSwitch(int x, int y, CGame* owner) {
     game = owner;
-    CDSRegisteredObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x10014, 0);
+    CDSObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x10014, 0);
     if (image)
         image->Release();
     if (resource)

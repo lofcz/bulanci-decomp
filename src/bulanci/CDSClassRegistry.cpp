@@ -56,7 +56,7 @@ CDSInterfaceLink::CDSInterfaceLink(ClassRegEntry* owner, CDSClassRegistry* inter
 
 // !FUNC 0x0042e9a0 BEGIN
 /* 42E9A0-42E9EA 0004A */
-IDSInterface* CDSRegisteredObject::TryCast(uint interfaceId) {
+IDSInterface* CDSObject::TryCast(uint interfaceId) {
     ClassRegEntry* entry = reinterpret_cast<ClassRegEntry*>(GetObjectClassTable());
     for (; entry; entry = entry->base) {
         for (CDSInterfaceLink* link = entry->interfaces; link; link = link->next) {
@@ -70,7 +70,7 @@ IDSInterface* CDSRegisteredObject::TryCast(uint interfaceId) {
 
 // !FUNC 0x0042e9f0 BEGIN
 /* 42E9F0-42EA13 00023 */
-IDSInterface* CDSRegisteredObject::CheckedCast(uint interfaceId) {
+IDSInterface* CDSObject::CheckedCast(uint interfaceId) {
     IDSInterface* result = TryCast(interfaceId);
     if (!result)
         CDSSimpleException::CDSSimpleException_Throw(3, 5);

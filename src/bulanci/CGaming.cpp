@@ -1020,7 +1020,7 @@ void CGaming::RegisterEntity(CGameView* entity) {
 // !FUNC 0x0041cfb0 BEGIN
 /* 41CFB0-41D08D 000DD */
 void CGaming::CreateAnimation(CAnim** result, uint resourceId, bool registerEntity) {
-    CDSRegisteredObject* resource = App()->GetGame()->GetResource(resourceId);
+    CDSObject* resource = App()->GetGame()->GetResource(resourceId);
     SequenceRef sequence(resource);
     *result = new CAnim(0, 0, sequence.source, 3);
     (*result)->SetDepthOffset(0);
@@ -1173,7 +1173,7 @@ CGaming::CGaming(CGame* owner) {
     pauseAudio.Reset(CBulanci::CreateAudioPlayerFromResource(2, 0x1014b, 0, 0, false));
     effectsBank.Reset(reinterpret_cast<CDSAudioBank*>(resources->GetResource(0x10003, 0)));
     for (int i = 0; i < 16; ++i) {
-        CDSRegisteredObject* resource = resources->GetResource(bulletFrameKeys[i], 0);
+        CDSObject* resource = resources->GetResource(bulletFrameKeys[i], 0);
         CDSImage::RasterRef& frame = bulletFrames[i];
         if (frame.image)
             frame.image->Release();

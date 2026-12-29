@@ -162,7 +162,7 @@ CMina::CMina(CGaming* gaming, int x, int y) {
     zone = 0;
     armed = false;
 
-    CDSRegisteredObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x100b1, 0);
+    CDSObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x100b1, 0);
     CDSStreamReference<IDSVideoSource> sequence(resource, videoInterface);
     const IDSImage::Point& dimensions = sequence->dimensions;
     CDSImage::Point origin(x - dimensions.x / 2, y - dimensions.y - 2);

@@ -3,6 +3,8 @@
 
 #include <globals.h>
 
+class IDSInterface;
+
 class CDSObject {
 public:
 	// !DECL 0x004011e0 BEGIN
@@ -14,6 +16,12 @@ public:
 	// !DECL 0x004245c0 BEGIN
 	/* 4245C0 */ virtual void ReleaseObject();
 	// !DECL 0x004245c0 END
+	// !DECL 0x0042e9a0 BEGIN
+	/* 42E9A0 */ IDSInterface* TryCast(uint interfaceId);
+	// !DECL 0x0042e9a0 END
+	// !DECL 0x0042e9f0 BEGIN
+	/* 42E9F0 */ IDSInterface* CheckedCast(uint interfaceId);
+	// !DECL 0x0042e9f0 END
 };
 
 #endif

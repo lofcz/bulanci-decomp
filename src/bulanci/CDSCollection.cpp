@@ -62,7 +62,7 @@ void CDSCollection::Serialize(IDSStream* stream) {
     stream->WriteBytes(&count, sizeof(count));
     stream->WriteBytes(&growth, sizeof(growth));
     for (int i = 0; i < count; ++i)
-        stream->WriteObject(static_cast<CDSRegisteredObject*>(items[i]));
+        stream->WriteObject(static_cast<CDSObject*>(items[i]));
 }
 // !FUNC 0x00431210 END
 

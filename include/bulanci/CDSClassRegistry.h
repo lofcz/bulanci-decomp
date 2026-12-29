@@ -44,7 +44,7 @@ struct ClassRegEntry {
 
 template<class Owner, class Interface>
 IDSInterface* CastClassInterface(CDSObject* object) {
-    return static_cast<Interface*>(reinterpret_cast<Owner*>(object));
+    return static_cast<Interface*>(static_cast<Owner*>(object));
 }
 
 struct CDSInterfaceLink {
@@ -57,16 +57,6 @@ struct CDSInterfaceLink {
     /* 42E980 */ CDSInterfaceLink(ClassRegEntry* owner, CDSClassRegistry* interfaceType, Cast adjust);
     // !DECL 0x0042e980 END
     ~CDSInterfaceLink() {}
-};
-
-class CDSRegisteredObject : public CDSObject {
-public:
-    // !DECL 0x0042e9a0 BEGIN
-    /* 42E9A0 */ IDSInterface* TryCast(uint interfaceId);
-    // !DECL 0x0042e9a0 END
-    // !DECL 0x0042e9f0 BEGIN
-    /* 42E9F0 */ IDSInterface* CheckedCast(uint interfaceId);
-    // !DECL 0x0042e9f0 END
 };
 
 STATIC_ASSERT(sizeof(CDSClassRegistry) == 8);

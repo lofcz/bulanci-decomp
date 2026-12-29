@@ -99,7 +99,7 @@ CBulPicture::CBulPicture(int x, int y, uchar teamIndex, uint resourceId) {
     CDSRect& rect = bounds;
     rect.left = x;
     rect.top = y;
-    CDSRegisteredObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(resourceId, 0);
+    CDSObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(resourceId, 0);
     if (surface.image)
         surface.image->Release();
     if (resource)

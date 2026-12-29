@@ -43,10 +43,10 @@ public:
     /* 42A9C0 */ void WriteLine(CDsString line, const wchar_t* separator);
     // !DECL 0x0042a9c0 END
     // !DECL 0x0042fd40 BEGIN
-    /* 42FD40 */ CDSRegisteredObject* ReadObject();
+    /* 42FD40 */ CDSObject* ReadObject();
     // !DECL 0x0042fd40 END
     // !DECL 0x0042ff20 BEGIN
-    /* 42FF20 */ void WriteObject(CDSRegisteredObject* object);
+    /* 42FF20 */ void WriteObject(CDSObject* object);
     // !DECL 0x0042ff20 END
 
     struct CopyProgress {
@@ -80,7 +80,7 @@ class CDSStreamReference {
 
 public:
     explicit CDSStreamReference(T* value = 0) : stream(value) {}
-    CDSStreamReference(CDSRegisteredObject* owner, const CDSClassRegistry& type) : stream(0) {
+    CDSStreamReference(CDSObject* owner, const CDSClassRegistry& type) : stream(0) {
         if (owner)
             stream = static_cast<T*>(owner->CheckedCast(type.id));
     }

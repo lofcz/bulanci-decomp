@@ -127,7 +127,7 @@ static uint counterImages[] = {0x10076, 0x10021};
 CNumCounter::CNumCounter(int x, int y, int initialValue) {
     CDSApp::ResourceProvider* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
     for (int i = 0; i < 2; ++i) {
-        CDSRegisteredObject* object = catalog->GetResource(counterImages[i], 0);
+        CDSObject* object = catalog->GetResource(counterImages[i], 0);
         if (images[i].image)
             images[i].image->Release();
         if (object)

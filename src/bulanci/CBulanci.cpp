@@ -393,7 +393,7 @@ CDSPtrSlotVec* CBulanci::BuildResourceBank(const uint* keys, int count, IDSStora
     memset(bank->entries, 0, count * sizeof(void*));
     resourceBanks.Insert(bank, 0, true);
     while (count) {
-        CDSRegisteredObject* resource = storage->GetResource(keys[--count], 0);
+        CDSObject* resource = storage->GetResource(keys[--count], 0);
         IDSAudioSource* audio = static_cast<IDSAudioSource*>(resource->TryCast(15));
         if (audio)
             audio->GetSourceInfo();
@@ -424,7 +424,7 @@ void CBulanci::OnCreate() {
     srand(CDateTime::LocalTime().time.ToMilliseconds());
     CDSApp::OnCreate();
     BuildResourceBank(startupResources, sizeof(startupResources) / sizeof(startupResources[0]), 0);
-    CDSRegisteredObject* resource = resources->GetResource(0x10004, 0);
+    CDSObject* resource = resources->GetResource(0x10004, 0);
     if (cachedResource.value)
         cachedResource.value->ReleaseObject();
     cachedResource.value = reinterpret_cast<CDSAudioBank*>(resource);
@@ -612,7 +612,7 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
 // !FUNC 0x00422550 BEGIN
 /* 422550-4225FC 000AC */
 CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, uint position, IDSEventHandler* receiver, bool loop) {
-    CDSRegisteredObject* resource = static_cast<CBulanci*>(DAT_004b3b88)->game.GetResource(key);
+    CDSObject* resource = static_cast<CBulanci*>(DAT_004b3b88)->game.GetResource(key);
     CDSAudioSourceRef audio(resource);
     audio.source->GetSourceInfo();
     return CDSAudioPlayer::Create(channel, audio.source, position, receiver, loop);

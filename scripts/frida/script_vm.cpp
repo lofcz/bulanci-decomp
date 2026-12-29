@@ -120,7 +120,7 @@ static void checkObjects() {
     memcpy(input.GetBuffer(), objectBytes, sizeof(objectBytes));
     input.SetSize(sizeof(objectBytes));
     while (input.TellPosition() < input.GetSize()) {
-        CDSRegisteredObject* object = input.ReadObject();
+        CDSObject* object = input.ReadObject();
         output.WriteObject(object);
         if (object)
             object->ReleaseObject();

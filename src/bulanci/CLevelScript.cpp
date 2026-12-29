@@ -666,7 +666,7 @@ int CLevelScript::OpCreateBitmap(CDSScript* script) {
     int x = level->ReadSubExpr();
     int y = level->ReadSubExpr();
     CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
-    CDSRegisteredObject* resource = app->game.GetResource(level->ReadI32());
+    CDSObject* resource = app->game.GetResource(level->ReadI32());
     CDSImage::RasterRef image(resource);
     return reinterpret_cast<int>(new CBitmap(x, y, image));
 }
@@ -676,7 +676,7 @@ int CLevelScript::OpCreateBitmap(CDSScript* script) {
 /* 41D8F0-41D988 00098 */
 int CLevelScript::OpLoadPreface(CDSScript* script) {
     CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
-    CDSRegisteredObject* resource = app->game.GetResource(script->ReadI32());
+    CDSObject* resource = app->game.GetResource(script->ReadI32());
     CDSImage::RasterRef image(resource);
     CGaming* gaming = static_cast<CLevelScript*>(script)->gaming;
     gaming->preface = image.image;
@@ -694,7 +694,7 @@ int CLevelScript::OpSetViewImage(CDSScript* script) {
     if (view) {
         CDSImage::Raster* destination = view->image;
         CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
-        CDSRegisteredObject* resource = app->game.GetResource(resourceId);
+        CDSObject* resource = app->game.GetResource(resourceId);
         CDSImage::RasterRef source(resource);
         destination->CopyMaskPlane(static_cast<uchar*>(source->GetColorPlane()));
     }
@@ -838,7 +838,7 @@ int CLevelScript::OpCreateAnim(CDSScript* script) {
     while (count) {
         --count;
         CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
-        CDSRegisteredObject* resource = app->game.GetResource(level->ReadI32());
+        CDSObject* resource = app->game.GetResource(level->ReadI32());
         SequenceRef sequence(resource);
         anim->BindSequence(sequence.source);
     }

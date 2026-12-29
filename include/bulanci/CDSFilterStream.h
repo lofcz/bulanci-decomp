@@ -21,7 +21,7 @@ class CDSFilterStream : public CDSObject, public IDSReferenced,
 
 public:
     CDSFilterStream() {}
-    virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
+    virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }
 	// !DECL 0x0042ff90 BEGIN
 	/* 42FF90 */ virtual void Flush();

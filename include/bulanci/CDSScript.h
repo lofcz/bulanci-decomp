@@ -28,7 +28,7 @@ class CDSScript : public CDSObject, public IDSStreamable {
 	Frame* frame;
 
 public:
-    virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
+    virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
 
 	// !DECL 0x004382c0 BEGIN

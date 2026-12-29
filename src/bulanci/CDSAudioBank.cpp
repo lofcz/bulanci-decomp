@@ -117,7 +117,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
         uint key;
         stream->ReadBytes(&key, sizeof(key));
         IDSStorage* storage = info ? info->owner : 0;
-        CDSRegisteredObject* object = storage->GetResource(key, 0);
+        CDSObject* object = storage->GetResource(key, 0);
         if (object)
             source = static_cast<IDSAudioSource*>(object->CheckedCast(audioSourceInterface.id));
 

@@ -71,7 +71,7 @@ CGameCounter* CGameCounter::CreateObject() {
 CGameCounter::CGameCounter(CDSImage::Raster* background) {
     IDSStorage* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
     CDSImage::RasterRef initial(catalog->GetResource(0x10022, 0));
-    CDSRegisteredObject* next = catalog->GetResource(0x10023, 0);
+    CDSObject* next = catalog->GetResource(0x10023, 0);
     if (counters[0].image)
         counters[0].image->Release();
     if (next)

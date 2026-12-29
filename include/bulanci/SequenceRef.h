@@ -7,7 +7,7 @@
 struct SequenceRef {
     IDSVideoSource* source;
 
-    explicit SequenceRef(CDSRegisteredObject* resource) : source(0) {
+    explicit SequenceRef(CDSObject* resource) : source(0) {
         if (resource)
             source = static_cast<IDSVideoSource*>(resource->CheckedCast(DAT_004b8370));
     }

@@ -79,7 +79,7 @@ void* CSpells::CreateObject() {
 // !FUNC 0x00427d40 BEGIN
 /* 427D40-427E30 000F0 */
 CSpells::CSpells(int x, int y, uchar playerIndex) : CDSBitmap(x, y, 0) {
-    CDSRegisteredObject* loaded = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x1004e, 0);
+    CDSObject* loaded = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x1004e, 0);
     CDSImage::RasterRef icons(loaded);
     SetImage(icons.image);
     EnableEvents(0x200);

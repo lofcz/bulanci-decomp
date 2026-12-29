@@ -157,13 +157,12 @@ CDSFilterStream::CDSFilterStream(IDSStream* stream, longlong start, longlong end
 // !FUNC 0x00430f40 BEGIN
 /* 430F40-430FFE 000BE */
 CDSObject* CDSFilterStream::Clone() {
-    IDSClonable* clonable = static_cast<IDSClonable*>(
-        static_cast<CDSRegisteredObject*>(source->GetOwner())->CheckedCast(2));
-    CDSRegisteredObject* clone = static_cast<CDSRegisteredObject*>(clonable->Clone());
+    IDSClonable* clonable = static_cast<IDSClonable*>(source->GetOwner()->CheckedCast(2));
+    CDSObject* clone = clonable->Clone();
     CDSStreamRef copy(clone, DAT_004b7ce0);
     CDSFilterStream* filter = new CDSFilterStream(copy, origin, limit);
     copy.Detach();
-    return reinterpret_cast<CDSObject*>(filter);
+    return filter;
 }
 // !FUNC 0x00430f40 END
 

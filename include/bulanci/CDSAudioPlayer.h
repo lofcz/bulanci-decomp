@@ -23,7 +23,7 @@ class CDSAudioSourceRef {
 public:
     IDSAudioSource* source;
     CDSAudioSourceRef() : source(0) {}
-    explicit CDSAudioSourceRef(CDSRegisteredObject* resource) : source(0) {
+    explicit CDSAudioSourceRef(CDSObject* resource) : source(0) {
         extern CDSClassRegistry audioSourceInterface;
         if (resource)
             source = static_cast<IDSAudioSource*>(resource->CheckedCast(audioSourceInterface.id));

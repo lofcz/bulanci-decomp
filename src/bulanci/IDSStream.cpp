@@ -68,12 +68,12 @@ void IDSStream::WriteLine(CDsString line, const wchar_t* separator) {
 
 // !FUNC 0x0042fd40 BEGIN
 /* 42FD40-42FDE5 000A5 */
-CDSRegisteredObject* IDSStream::ReadObject() {
+CDSObject* IDSStream::ReadObject() {
     uint classId;
     ReadBytes(&classId, sizeof(classId));
     if (!classId)
         return 0;
-    CDSRegisteredObject* object = static_cast<CDSRegisteredObject*>(ClassRegEntry::InitializeByClassId(classId));
+    CDSObject* object = static_cast<CDSObject*>(ClassRegEntry::InitializeByClassId(classId));
     try {
         IDSStreamable* content = static_cast<IDSStreamable*>(object->CheckedCast(6));
         content->Deserialize(this);
@@ -113,7 +113,7 @@ void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback pr
 
 // !FUNC 0x0042ff20 BEGIN
 /* 42FF20-42FF83 00063 */
-void IDSStream::WriteObject(CDSRegisteredObject* object) {
+void IDSStream::WriteObject(CDSObject* object) {
     if (!object) {
         uint empty = 0;
         WriteBytes(&empty, sizeof(empty));

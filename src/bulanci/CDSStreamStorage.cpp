@@ -171,7 +171,7 @@ CDSStrmStgLoadingInfo* CDSStreamStorage::GetThreadLoader() {
 
 // !FUNC 0x00433f70 BEGIN
 /* 433F70-4340B8 00148 */
-CDSRegisteredObject* CDSStreamStorage::LoadEntry(CDSStrmResInfo* info, IDSStorage* storage) {
+CDSObject* CDSStreamStorage::LoadEntry(CDSStrmResInfo* info, IDSStorage* storage) {
     CDSLockGuard guard(&lock);
     if (info->resource)
         return info->RetainResource();
@@ -186,7 +186,7 @@ CDSRegisteredObject* CDSStreamStorage::LoadEntry(CDSStrmResInfo* info, IDSStorag
     source->ReadBytes(&classId, sizeof(classId));
     if (classId != info->classId)
         CDSSimpleException::CDSSimpleException_Throw(9, 11);
-    CDSRegisteredObject* resource = info->LoadResource(source, info->GetStreamOffset() + dataOffset + sizeof(classId),
+    CDSObject* resource = info->LoadResource(source, info->GetStreamOffset() + dataOffset + sizeof(classId),
                                                       info->GetStoredSize(), storage);
     if (--loader->depth)
         source->Seek(saved, 0);
@@ -203,14 +203,14 @@ void* CDSStreamStorage::CreateObject() {
 
 // !FUNC 0x00434110 BEGIN
 /* 434110-434131 00021 */
-CDSRegisteredObject* CDSStreamStorage::GetResource(uint key, IDSStorage* storage) {
+CDSObject* CDSStreamStorage::GetResource(uint key, IDSStorage* storage) {
     return LoadEntry(FindResource(key), storage);
 }
 // !FUNC 0x00434110 END
 
 // !FUNC 0x00434140 BEGIN
 /* 434140-434158 00018 */
-CDSRegisteredObject* CDSStreamStorage::GetResourceByIndex(int index, IDSStorage* storage) {
+CDSObject* CDSStreamStorage::GetResourceByIndex(int index, IDSStorage* storage) {
     void*& entry = entries.items[index];
     return LoadEntry(static_cast<CDSStrmResInfo*>(entry), storage);
 }
@@ -227,7 +227,7 @@ int CDSStreamStorage::CompareKey(const void* first, const void* second) {
 
 // !FUNC 0x00434380 BEGIN
 /* 434380-434396 00016 */
-CDSRegisteredObject* CDSResInfo::RetainResource() {
+CDSObject* CDSResInfo::RetainResource() {
     static_cast<IDSReferenced*>(resource->CheckedCast(1))->AddRef();
     return resource;
 }
@@ -240,9 +240,9 @@ CDSRegisteredObject* CDSResInfo::RetainResource() {
 
 // !FUNC 0x00434760 BEGIN
 /* 434760-4348DE 0017E */
-CDSRegisteredObject* CDSResInfo::LoadResource(IDSStream* stream, longlong offset, longlong length,
+CDSObject* CDSResInfo::LoadResource(IDSStream* stream, longlong offset, longlong length,
                                             IDSStorage* storage) {
-    CDSRegisteredObject* object = static_cast<CDSRegisteredObject*>(ClassRegEntry::InitializeByClassId(classId));
+    CDSObject* object = static_cast<CDSObject*>(ClassRegEntry::InitializeByClassId(classId));
     try {
         IDSResource* loaded = static_cast<IDSResource*>(object->CheckedCast(9));
         IDSStreamable* content = static_cast<IDSStreamable*>(object->CheckedCast(6));

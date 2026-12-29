@@ -125,12 +125,12 @@ CMovieView::CMovieView(int x, int y, uint fallbackImageId, uint imageId, uint mo
     IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
     player = 0;
     try {
-        CDSRegisteredObject* imageResource = resources->GetResource(imageId, 0);
+        CDSObject* imageResource = resources->GetResource(imageId, 0);
         if (poster.image)
             poster.image->Release();
         if (imageResource)
             poster.image = static_cast<CDSImage::Raster*>(imageResource->CheckedCast(DAT_004b826c));
-        CDSRegisteredObject* movieResource = resources->GetResource(movieId, 0);
+        CDSObject* movieResource = resources->GetResource(movieId, 0);
         if (movie.resource)
             movie.resource->ReleaseObject();
         movie.resource = reinterpret_cast<CDSDsmFile*>(movieResource);
@@ -140,7 +140,7 @@ CMovieView::CMovieView(int x, int y, uint fallbackImageId, uint imageId, uint mo
         movie.Clear();
     }
     if (!poster.image) {
-        CDSRegisteredObject* fallback = resources->GetResource(fallbackImageId, 0);
+        CDSObject* fallback = resources->GetResource(fallbackImageId, 0);
         if (poster.image)
             poster.image->Release();
         if (fallback)

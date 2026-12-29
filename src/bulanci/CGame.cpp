@@ -345,7 +345,7 @@ CBulanciConfigStore::Level* CGame::FindResourceByName(CDsString name) {
 
 // !FUNC 0x00413b20 BEGIN
 /* 413B20-413B8F 0006F */
-CDSRegisteredObject* CGame::GetResource(uint id) {
+CDSObject* CGame::GetResource(uint id) {
     if (id >= 100000) {
         if (!selectedLevel)
             selectedLevel = FindResourceByName(level);

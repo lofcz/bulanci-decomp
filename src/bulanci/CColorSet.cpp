@@ -115,7 +115,7 @@ CColorSet::CColorSet(int x, int y, uchar teamIndex) {
     colorIndex = 0xff;
     team = teamIndex;
     options |= Focusable;
-    CDSRegisteredObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x10013, 0);
+    CDSObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x10013, 0);
     if (palette.image)
         palette.image->Release();
     if (resource)

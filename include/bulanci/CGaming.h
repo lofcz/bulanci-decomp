@@ -7,7 +7,6 @@
 #include "IDSStream.h"
 class IDSAudioSource;
 class CPauseDlg;
-class CDSRegisteredObject;
 
 struct DangerZoneNode {
     enum { Script = 1, IncludeInvisible = 2, RequireContainment = 4, IncludeOpponents = 8 };
@@ -158,7 +157,7 @@ public:
     struct ShotOrigin { int x, y; };
     struct BulletFrameSet {
         uchar unknown00[8];
-        CDSRegisteredObject** images;
+        CDSObject** images;
     };
 	// !DECL 0x00418000 BEGIN
 	/* 418000 */ void TriggerLevelScriptSound(uchar slot, int sound);

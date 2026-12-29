@@ -207,13 +207,13 @@ public:
 		Raster* image;
 
 		RasterRef() : image(0) {}
-		explicit RasterRef(CDSRegisteredObject* resource) : image(0) {
+		explicit RasterRef(CDSObject* resource) : image(0) {
 			if (resource)
 				image = static_cast<Raster*>(resource->CheckedCast(DAT_004b826c));
 		}
 		// Required resources only. At 0x426875 the old reference is released
 		// before the null check, and only a non-null input replaces it.
-		Raster* AssignResource(CDSRegisteredObject* next) {
+		Raster* AssignResource(CDSObject* next) {
 			if (image)
 				image->Release();
 			if (next)

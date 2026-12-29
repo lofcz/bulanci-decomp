@@ -410,7 +410,7 @@ CScrollBar::CScrollBar(ViewRect area, const uint* resources) {
     if (!resources)
         resources = horizontal ? DAT_004ae5c4 : DAT_004ae5a0;
     for (int i = 0; i < ImageCount; ++i) {
-        CDSRegisteredObject* object = catalog->GetResource(resources[i], 0);
+        CDSObject* object = catalog->GetResource(resources[i], 0);
         if (parts[i].image)
             parts[i]->Release();
         if (object)

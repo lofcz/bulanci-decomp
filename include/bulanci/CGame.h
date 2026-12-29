@@ -16,7 +16,6 @@
 class CDSApp;
 
 class IDSStream;
-class CDSRegisteredObject;
 
 class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     friend class CBulanek;
@@ -223,7 +222,7 @@ public:
     /* 413560 */ CBulanciConfigStore::Level* FindResourceByName(CDsString name);
     // !DECL 0x00413560 END
 	// !DECL 0x00413b20 BEGIN
-	/* 413B20 */ CDSRegisteredObject* GetResource(uint id);
+	/* 413B20 */ CDSObject* GetResource(uint id);
 	// !DECL 0x00413b20 END
 	// !DECL 0x00413200 BEGIN
 	/* 413200 */ static ColorSeed CopyDefaultPaletteSeed(int team);
