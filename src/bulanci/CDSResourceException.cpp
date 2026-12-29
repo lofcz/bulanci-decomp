@@ -2,7 +2,10 @@
 
 // !FUNC 0x00434350 BEGIN
 /* 434350-434375 00025 */
-char* CDSResourceException::CDSResourceException_What(wchar_t* param_1) { STUB_BODY(); return 0; }
+wchar_t* CDSResourceException::CDSResourceException_What(const wchar_t* format) {
+    message.Format(format, resourceId);
+    return message.Data() ? message.Data() : *reinterpret_cast<wchar_t**>(&PTR_DAT_004afed0);
+}
 // !FUNC 0x00434350 END
 
 // !FUNC 0x00434430 BEGIN
@@ -14,7 +17,7 @@ uchar* CDSResourceException::CDSResourceException_GetClassTable() {
 
 // !FUNC 0x00434440 BEGIN
 /* 434440-434496 00056 */
-void CDSResourceException::CDSResourceException_dtor(uchar param_1) { STUB_BODY(); }
+CDSResourceException::~CDSResourceException() {}
 // !FUNC 0x00434440 END
 
 // !FUNC 0x004344a0 BEGIN
@@ -24,7 +27,12 @@ void* CDSResourceException::CDSResourceException_ctor_default(void* param_1) { S
 
 // !FUNC 0x004348e0 BEGIN
 /* 4348E0-4348FE 0001E */
-void* CDSResourceException::CDSResourceException_DtorScalar(uchar param_1) { STUB_BODY(); return 0; }
+void* CDSResourceException::CDSResourceException_DtorScalar(uint flags) {
+    this->~CDSResourceException();
+    if (flags & 1)
+        ::operator delete(this);
+    return this;
+}
 // !FUNC 0x004348e0 END
 
 // !FUNC 0x00434400 BEGIN
