@@ -99,8 +99,7 @@ CSwitch::CSwitch(int x, int y, uchar groupId, ushort commandId) {
     const uint tracks[TrackCount] = {HoverAnimation, IdleAnimation};
     for (int i = 0; i < TrackCount; ++i) {
         IDSStorage* resources = dsApp->resources;
-        CDSReference<CDSFlxFile> animation(
-            static_cast<CDSFlxFile*>(resources->GetResource(tracks[i], 0)));
+        CDSReference<CDSFlxFile> animation(resources->GetResourceAs<CDSFlxFile>(tracks[i]));
         animation->CloseStream();
         player.AddTrackSource(animation);
     }
