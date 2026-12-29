@@ -6,6 +6,12 @@
 class CDSRect : public RECT {
 public:
 	CDSRect() : RECT() {}
+	CDSRect(int x1, int y1, int x2, int y2) {
+		left = x1;
+		top = y1;
+		right = x2;
+		bottom = y2;
+	}
 	// !DECL 0x00404700 BEGIN
 	/* 404700 */ CDSRect(const RECT& rect);
 	// !DECL 0x00404700 END

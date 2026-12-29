@@ -82,6 +82,8 @@ DECLARATIONS = {
     "DAT_004aef88": "unsigned int DAT_004aef88[]",
     "DAT_004aef98": "unsigned int DAT_004aef98[]",
     "DAT_004aefa8": "unsigned int DAT_004aefa8[]",
+    # Localized UI strings used by CSetupDlg, CTcpIpConfig and CSessionList.
+    "PTR_PTR_004afbbc": "const wchar_t** PTR_PTR_004afbbc",
     # Application instance and main window passed to DirectInput.
     "DAT_004b3b18": "HINSTANCE DAT_004b3b18",
     "DAT_004b3b1c": "HWND DAT_004b3b1c",

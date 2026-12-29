@@ -1563,7 +1563,7 @@ extern unsigned char PTR_MessageBoxW_0047f1cc;
 extern unsigned char PTR_MultiByteToWideChar_0047f1a0;
 
 /* PTR_PTR_ (1) */
-extern unsigned char PTR_PTR_004afbbc;
+extern const wchar_t** PTR_PTR_004afbbc;
 
 /* PTR_PeekMessageW_ (1) */
 extern unsigned char PTR_PeekMessageW_0047f1bc;
