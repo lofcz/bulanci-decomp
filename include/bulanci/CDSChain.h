@@ -2,9 +2,26 @@
 #define _C_D_S_CHAIN
 
 #include <globals.h>
+#include "CDSChained.h"
 
-class CDSChain {
+class CDSChain : public CDSObject {
+	const void* const* streamableVtable;
+	CDSChained* last;
+	CDSChained** index;
+	int count;
 public:
+	// !DECL 0x0042f7c0 BEGIN
+	/* 42F7C0 */ CDSChained* GetFirst();
+	// !DECL 0x0042f7c0 END
+	// !DECL 0x0042f7d0 BEGIN
+	/* 42F7D0 */ CDSChained* GetLast();
+	// !DECL 0x0042f7d0 END
+	// !DECL 0x0042f7e0 BEGIN
+	/* 42F7E0 */ CDSChained* GetPrevious(CDSChained* current);
+	// !DECL 0x0042f7e0 END
+	// !DECL 0x0042f920 BEGIN
+	/* 42F920 */ CDSChained* GetNext(CDSChained* current);
+	// !DECL 0x0042f920 END
 	// !DECL 0x004011f0 BEGIN
 	/* 4011F0 */ uchar* CDSChain_GetClassTable();
 	// !DECL 0x004011f0 END
@@ -34,28 +51,22 @@ public:
 	// !DECL 0x0042fcd0 END
 
 	// !DECL 0x0042f800 BEGIN
-	/* 42F800 */ void CDSChain_ReleaseAuxHeap(void* param_1);
+	/* 42F800 */ void ReleaseIndex();
 	// !DECL 0x0042f800 END
-	// !DECL 0x0042f880 BEGIN
-	/* 42F880 */ uchar CDSChained_InsertBeforeAnchor(void* param_1, int param_2);
-	// !DECL 0x0042f880 END
-	// !DECL 0x0042f890 BEGIN
-	/* 42F890 */ uchar CDSChained_UnlinkAndSpliceNode(int param_1);
-	// !DECL 0x0042f890 END
 	// !DECL 0x0042f8b0 BEGIN
-	/* 42F8B0 */ void* CDSChain_GetChildAtIndex(int param_1);
+	/* 42F8B0 */ CDSChained* CDSChain_GetChildAtIndex(int position);
 	// !DECL 0x0042f8b0 END
 	// !DECL 0x0042f940 BEGIN
-	/* 42F940 */ void CDSChain_RemoveListNode(void* param_1, void* param_2, char param_3);
+	/* 42F940 */ void RemoveListNode(CDSChained* node, bool release);
 	// !DECL 0x0042f940 END
 	// !DECL 0x0042fa20 BEGIN
-	/* 42FA20 */ uchar CDSChained_InsertBeforeWithHeadFixup(CBulanek* param_1, void* param_2);
+	/* 42FA20 */ void MoveAfter(CDSChained* node, CDSChained* anchor);
 	// !DECL 0x0042fa20 END
 	// !DECL 0x0042fa50 BEGIN
-	/* 42FA50 */ uchar CDSChained_RemoveWithHeadFixup(CBulanek* param_1, int param_2);
+	/* 42FA50 */ void MoveBefore(CDSChained* node, CDSChained* anchor);
 	// !DECL 0x0042fa50 END
 	// !DECL 0x0042fab0 BEGIN
-	/* 42FAB0 */ void CDSChained_ClearChildren(char param_1);
+	/* 42FAB0 */ void ClearChildren(bool release);
 	// !DECL 0x0042fab0 END
 };
 

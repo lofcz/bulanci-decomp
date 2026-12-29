@@ -1,113 +1,10 @@
 #include "CDSChain.h"
 
-#include "CBulanci.h"
-#include "CDSEasyMemStream.h"
-#include "CDSGZipStream.h"
-#include "CDSSimpleException.h"
+// !PROLOGUE BEGIN
 #include "_Globals.h"
-#include "_externs.h"
-
-#include <windows.h>
-
-namespace {
-
-/* Layout matches Ghidra CDSChain_full @ CGame+0x31 (164 B). See CDSChain.md */
-constexpr uint kOffConfigSig = 0x04;
-constexpr uint kOffKeyBindings = 0x0d;
-constexpr uint kOffStrConfigTail = 0x45;
-constexpr uint kOffPanBinding = 0x49;
-constexpr uint kOffReservedAudio0 = 0x4d;
-constexpr uint kOffReservedAudio1 = 0x51;
-constexpr uint kOffRegistryCommit = 0x55;
-constexpr uint kOffOptionBlock = 0x56;
-constexpr uint kOffIdsChained = 0x68;
-constexpr uint kOffField78 = 0x78;
-constexpr uint kOffProfileList = 0x79;
-constexpr uint kOffProfileUser = 0x31;
-
-constexpr uchar kConfigSignature = 0xb4;
-
-using RegistryLoadChainFn = void(__thiscall*)(void* idsChainedThis, CDSGZipStream* gzipReadFace);
-
-void InvokeRegistryLoadVfn(uchar* chain, CDSGZipStream* gzipReadFace) {
-	auto* vt = *reinterpret_cast<void***>(chain + kOffIdsChained);
-	auto fn = reinterpret_cast<RegistryLoadChainFn>(vt[4]);
-	fn(reinterpret_cast<void*>(chain + kOffIdsChained), gzipReadFace);
-}
-
-void LoadConfigFromRegistryBody(uchar* chain) {
-	auto* bul = reinterpret_cast<CBulanci*>(chain);
-
-	short pathHolder[64];
-	reinterpret_cast<CBulanci*>(pathHolder)->CDsStringAssignFromLiteral(
-	    reinterpret_cast<short*>(&PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000));
-
-	alignas(void*) uchar regKey[16];
-	CDSEasyMemStream mem;
-	constexpr size_t kGzipObjectSize = 0x48;
-	alignas(8) uchar gzipStorage[kGzipObjectSize];
-	auto* gzip = reinterpret_cast<CDSGZipStream*>(gzipStorage);
-	auto* gzipRead = reinterpret_cast<CDSGZipStream*>(gzipStorage + 0xc);
-
-	_Globals::CDSRegKey_ctor(regKey, HKEY_LOCAL_MACHINE, reinterpret_cast<int>(pathHolder),
-	                         reinterpret_cast<uchar*>(0xf003f));
-
-	mem.CDSEasyMemStream_ctor(reinterpret_cast<uchar*>(0x1000), 0x800);
-	bul->RegQueryBinaryStream(reinterpret_cast<LPCWSTR>(&PTR_u_Config_004ae5e8),
-	                          reinterpret_cast<int*>(&mem));
-
-	reinterpret_cast<CBulanci*>(gzip)->CDSGZipStream_Ctor(reinterpret_cast<int*>(&mem), 0);
-
-	gzipRead->ReadBytes(chain + kOffConfigSig, 1);
-	if (chain[kOffConfigSig] != kConfigSignature) {
-		CDSSimpleException::CDSSimpleException_Throw(9, 0xb);
-	}
-
-	uchar profileCount = 0;
-	gzipRead->ReadBytes(&profileCount, 1);
-	while (profileCount != 0) {
-		profileCount--;
-		auto* rec = reinterpret_cast<uchar*>(_Globals::OperatorNewWithBadAlloc(6));
-		gzipRead->ReadBytes(rec, 6);
-		_Globals::CIntListInsertSortedOrAppend(
-		    reinterpret_cast<int>(chain + kOffProfileList),
-		    rec,
-		    nullptr,
-		    1);
-	}
-
-	for (uint i = 0; i < 6; ++i) {
-		uchar* slot = chain + kOffKeyBindings + i * 6;
-		gzipRead->ReadBytes(slot + 0, 1);
-		gzipRead->ReadBytes(slot + 1, 1);
-		bul->CDsString_ReadNarrowLengthPrefixedFromStream(reinterpret_cast<int*>(slot + 2), reinterpret_cast<int*>(gzipRead));
-	}
-
-	gzipRead->ReadBytes(chain + kOffProfileUser, 4);
-	gzipRead->ReadBytes(chain + kOffOptionBlock, 0x0e);
-	gzipRead->ReadBytes(chain + kOffPanBinding, 4);
-	gzipRead->ReadBytes(chain + kOffReservedAudio0, 4);
-	gzipRead->ReadBytes(chain + kOffReservedAudio1, 4);
-	bul->CDsString_ReadNarrowLengthPrefixedFromStream(reinterpret_cast<int*>(chain + kOffStrConfigTail),
-	                  reinterpret_cast<int*>(gzipRead));
-
-	chain[kOffField78] = 1;
-	InvokeRegistryLoadVfn(chain, gzipRead);
-
-	chain[kOffConfigSig] = kConfigSignature;
-	chain[kOffRegistryCommit] = 1;
-
-	gzip->CDSGZipStream_dtor(reinterpret_cast<uint*>(gzip));
-	mem.CDSEasyMemStream_dtor(reinterpret_cast<uint*>(&mem));
-
-	if (*reinterpret_cast<int*>(regKey) != 0) {
-		_Globals::CDSRegKey_CloseKey(reinterpret_cast<uint*>(regKey));
-	}
-
-	_Globals::CDSAudio_SetPanPreview(*reinterpret_cast<int*>(chain + kOffPanBinding));
-}
-
-} // namespace
+#include "CDSSimpleException.h"
+STATIC_ASSERT(sizeof(CDSChain) == 0x14);
+// !PROLOGUE END
 
 // !FUNC 0x004011f0 BEGIN
 /* 4011F0-4011F6 00006 */
@@ -164,43 +61,169 @@ void CDSChain::CDSChain_dtor(void* param_1) { STUB_BODY(); }
 // !FUNC 0x0042fcd0 END
 
 
-// !FUNC 0x0042f800 BEGIN
-/* 42F800-42F813 00013 */
-void CDSChain::CDSChain_ReleaseAuxHeap(void* param_1) { STUB_BODY(); }
-// !FUNC 0x0042f800 END
+// !FUNC 0x0042f780 BEGIN
+/* 42F780-42F79B 0001B */
+void CDSChained::Link(CDSChained*& leftNext, CDSChained*& rightPrevious) {
+    next = leftNext;
+    previous = rightPrevious;
+    leftNext = this;
+    rightPrevious = this;
+}
+// !FUNC 0x0042f780 END
+
+// !FUNC 0x0042f7a0 BEGIN
+/* 42F7A0-42F7BB 0001B */
+void CDSChained::Unlink() {
+    previous->next = next;
+    next->previous = previous;
+    previous = 0;
+    next = 0;
+}
+// !FUNC 0x0042f7a0 END
+
+// !FUNC 0x0042f820 BEGIN
+/* 42F820-42F844 00024 */
+void CDSChained::InsertAfter(CDSChained* anchor) {
+    if (!anchor) {
+        previous = this;
+        next = this;
+    } else {
+        Link(anchor->next, anchor->next->previous);
+    }
+}
+// !FUNC 0x0042f820 END
+
+// !FUNC 0x0042f850 BEGIN
+/* 42F850-42F873 00023 */
+void CDSChained::InsertBefore(CDSChained* anchor) {
+    if (!anchor) {
+        previous = this;
+        next = this;
+    } else {
+        Link(anchor->previous->next, anchor->previous);
+    }
+}
+// !FUNC 0x0042f850 END
 
 // !FUNC 0x0042f880 BEGIN
 /* 42F880-42F88A 0000A */
-uchar CDSChain::CDSChained_InsertBeforeAnchor(void* param_1, int param_2) { STUB_BODY(); return 0; }
+void CDSChained::MoveAfter(CDSChained* anchor) {
+    Unlink();
+    InsertAfter(anchor);
+}
 // !FUNC 0x0042f880 END
 
 // !FUNC 0x0042f890 BEGIN
 /* 42F890-42F89A 0000A */
-uchar CDSChain::CDSChained_UnlinkAndSpliceNode(int param_1) { STUB_BODY(); return 0; }
+void CDSChained::MoveBefore(CDSChained* anchor) {
+    Unlink();
+    InsertBefore(anchor);
+}
 // !FUNC 0x0042f890 END
+
+// !FUNC 0x0042f7c0 BEGIN
+/* 42F7C0-42F7CC 0000C */
+CDSChained* CDSChain::GetFirst() {
+    if (!last)
+        return 0;
+    return last->next;
+}
+// !FUNC 0x0042f7c0 END
+
+// !FUNC 0x0042f7d0 BEGIN
+/* 42F7D0-42F7D4 00004 */
+CDSChained* CDSChain::GetLast() {
+    return last;
+}
+// !FUNC 0x0042f7d0 END
+
+// !FUNC 0x0042f7e0 BEGIN
+/* 42F7E0-42F7F5 00015 */
+CDSChained* CDSChain::GetPrevious(CDSChained* current) {
+    CDSChained* previous = current->previous;
+    return last != previous ? previous : 0;
+}
+// !FUNC 0x0042f7e0 END
+
+// !FUNC 0x0042f800 BEGIN
+/* 42F800-42F813 00013 */
+void CDSChain::ReleaseIndex() {
+    if (index)
+        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(index);
+}
+// !FUNC 0x0042f800 END
 
 // !FUNC 0x0042f8b0 BEGIN
 /* 42F8B0-42F91D 0006D */
-void* CDSChain::CDSChain_GetChildAtIndex(int param_1) { STUB_BODY(); return 0; }
+CDSChained* CDSChain::CDSChain_GetChildAtIndex(int position) {
+    if (position < 0 || position > count)
+        CDSSimpleException::CDSSimpleException_Throw(0x17, 0x1a);
+    if (index)
+        return index[position];
+    CDSChained* child;
+    if (position < (count >> 1)) {
+        child = GetFirst();
+        while (position--)
+            child = child->next;
+    } else {
+        child = GetLast();
+        while (++position < count)
+            child = child->previous;
+    }
+    return child;
+}
 // !FUNC 0x0042f8b0 END
+
+// !FUNC 0x0042f920 BEGIN
+/* 42F920-42F937 00017 */
+CDSChained* CDSChain::GetNext(CDSChained* current) {
+    CDSChained* next = current->next;
+    return GetFirst() != next ? next : 0;
+}
+// !FUNC 0x0042f920 END
 
 // !FUNC 0x0042f940 BEGIN
 /* 42F940-42F980 00040 */
-void CDSChain::CDSChain_RemoveListNode(void* param_1, void* param_2, char param_3) { STUB_BODY(); }
+void CDSChain::RemoveListNode(CDSChained* node, bool release) {
+    ReleaseIndex();
+    if (node == last) {
+        if (node->next == node)
+            last = 0;
+        else
+            last = node->previous;
+    }
+    node->Unlink();
+    --count;
+    if (release)
+        node->objectVtable->release(node);
+}
 // !FUNC 0x0042f940 END
 
 // !FUNC 0x0042fa20 BEGIN
 /* 42FA20-42FA44 00024 */
-uchar CDSChain::CDSChained_InsertBeforeWithHeadFixup(CBulanek* param_1, void* param_2) { STUB_BODY(); return 0; }
+void CDSChain::MoveAfter(CDSChained* node, CDSChained* anchor) {
+    ReleaseIndex();
+    node->MoveAfter(anchor);
+    if (anchor == last)
+        last = node;
+}
 // !FUNC 0x0042fa20 END
 
 // !FUNC 0x0042fa50 BEGIN
 /* 42FA50-42FA75 00025 */
-uchar CDSChain::CDSChained_RemoveWithHeadFixup(CBulanek* param_1, int param_2) { STUB_BODY(); return 0; }
+void CDSChain::MoveBefore(CDSChained* node, CDSChained* anchor) {
+    ReleaseIndex();
+    if (node == last)
+        last = node->previous;
+    node->MoveBefore(anchor);
+}
 // !FUNC 0x0042fa50 END
 
 // !FUNC 0x0042fab0 BEGIN
 /* 42FAB0-42FAD7 00027 */
-void CDSChain::CDSChained_ClearChildren(char param_1) { STUB_BODY(); }
+void CDSChain::ClearChildren(bool release) {
+    while (count != 0)
+        RemoveListNode(last, release);
+}
 // !FUNC 0x0042fab0 END
 
