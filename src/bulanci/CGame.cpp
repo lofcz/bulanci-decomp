@@ -26,7 +26,6 @@
 extern "C" __declspec(dllimport) BOOL __stdcall GetComputerNameW(wchar_t*, DWORD*);
 
 namespace {
-    enum PeerState { InLobby, LoadingLevel, LevelReady };
     enum JoinError { SessionStarted, SessionFull, NoSharedLevel };
     enum {
         ComputerNameCapacity = 35, LevelIdLength = 36, SharedLevelCapacity = 512,
@@ -341,7 +340,7 @@ void CGame::LoadLocalPlayerBindings() {
     if (!level.Length() && levelNames.count > 0)
         level = levelNames.entries[0];
     for (int i = 0; i < slotCount; ++i)
-        slots[i].state = InLobby;
+        slots[i].state = GamePeer::InLobby;
 }
 // !FUNC 0x00413620 END
 
@@ -1549,7 +1548,7 @@ void CGame::OnTimer(uint index) {
 
 // !FUNC 0x004137b0 BEGIN
 void CGame::ShowConnectingDialog() {
-    CMsgDialog dialog(gameTexts[GameText::WaitingForPlayers], 1);
+    CMsgDialog dialog(gameTexts[GameText::WaitingForPlayers], CMsgDialog::CancelButton);
     DoModalChild(&dialog, true);
 }
 // !FUNC 0x004137b0 END
@@ -1604,7 +1603,7 @@ void CGame::CGame_StartGame() {
         if (!config.firstLocalPlayer && network) {
             RoundMessage message;
             message.type = NetProgress;
-            message.state = LoadingLevel;
+            message.state = GamePeer::LoadingLevel;
             message.value = 0;
             network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
         }
@@ -1622,10 +1621,10 @@ void CGame::CGame_StartGame() {
             arena.LoadLevelMusic();
             sessionState = WaitingForLevel;
             if (network) {
-                slots[localSlot].state = LevelReady;
-                PeerStateMessage ready = {NetReady, localSlot, LevelReady};
+                slots[localSlot].state = GamePeer::LevelReady;
+                PeerStateMessage ready = {NetReady, localSlot, GamePeer::LevelReady};
                 network->Send(DPID_ALLPLAYERS, &ready, sizeof(ready), DPSEND_GUARANTEED);
-                if (!AllSlotsHaveState(LevelReady))
+                if (!AllSlotsHaveState(GamePeer::LevelReady))
                     ShowConnectingDialog();
             }
             AddObserver(&counter);

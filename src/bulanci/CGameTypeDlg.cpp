@@ -73,7 +73,7 @@ CGameTypeDlg::CGameTypeDlg(const CGame* game)
     weaponMode->AddOption(gameTexts[GameText::ShotgunOnly], 0);
     weaponMode->AddOption(gameTexts[GameText::AllWeapons], 0);
     Attach(weaponMode);
-    if (!game->IsCommitted()) {
+    if (!game->SupportsWeaponMode()) {
         weaponLabel->CDSView_DisableWidget();
         weaponMode->CDSView_DisableWidget();
     }

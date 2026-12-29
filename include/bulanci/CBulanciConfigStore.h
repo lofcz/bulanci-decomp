@@ -6,9 +6,11 @@
 #include "CDSChain.h"
 #include "IDSStream.h"
 #include "IDSStorage.h"
+#include "GameEvent.h"
 
 #pragma pack(push, 1)
 struct GamePeer {
+    enum State { InLobby, LoadingLevel, LevelReady };
     uint playerId;
     uchar version;
     uchar firstLocalPlayer;
@@ -19,7 +21,7 @@ struct GamePeer {
 };
 
 struct CBulanciConfigStore : GamePeer {
-    enum { CurrentVersion = 0xb4, BindingCount = 6, ActionCount = 6, DefaultProfileCount = 4 };
+    enum { CurrentVersion = 0xb4, BindingCount = 6, ActionCount = GameAction::Count, DefaultProfileCount = 4 };
     enum LobbyOption { JoinGame, PlayerCountIndex, LocalCountIndex, Provider, LobbyOptionCount };
     enum Protocol { TcpIp, Ipx };
     enum GameType { ScoreLimit, TimeLimit, DeathLimit, GameTypeCount };

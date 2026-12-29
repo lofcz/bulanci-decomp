@@ -24,8 +24,6 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     friend class CScore;
     friend class CGaming;
     friend class CChatEdit;
-    friend class CGameTypeDlg;
-    friend class CPauseDlg;
     enum SessionState {
         Inactive, Joining, WaitingForPlayers, Configuring, WaitingForLevel, CountingDown, Playing
     };
@@ -186,6 +184,7 @@ public:
     void SendPlayerFire(uchar slot);
     // !DECL 0x00412b60 END
     bool HasNetwork() const { return network != 0; }
+    bool IsHost() const { return config.firstLocalPlayer == 0; }
     uint RandomSeed() const { return seed; }
     // !DECL 0x00412640 BEGIN
     uchar FirstBindingIndex() const;
@@ -195,7 +194,7 @@ public:
     uchar PlayerCount() const { return playerCount; }
     uchar SlotCount() const { return slotCount; }
     uchar LocalSlot() const { return localSlot; }
-    bool IsCommitted() const { return config.supportsWeaponMode; }
+    bool SupportsWeaponMode() const { return config.supportsWeaponMode; }
     CBulanciConfigStore& Settings() { return config; }
     CBulanciConfigStore::Level* GetLevel(int index) {
         return FindResourceByName(levelNames.entries[index]);
