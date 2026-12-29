@@ -47,6 +47,14 @@ public:
 		Subscriber* SubscriberAt(int index) const {
 			return static_cast<Subscriber*>(subscribers.entries[index]);
 		}
+		void Subscribe(Subscriber* observer) {
+			subscribers.Insert(observer, NULL, true);
+		}
+		void Unsubscribe(Subscriber* observer) {
+			int index = subscribers.IndexOf(observer);
+			if (index >= 0)
+				subscribers.RemoveRange(index, 1);
+		}
 
 		// !DECL 0x00435fe0 BEGIN
 		/* 435FE0 */ int ComputeBufferSize(char omitPalette);
