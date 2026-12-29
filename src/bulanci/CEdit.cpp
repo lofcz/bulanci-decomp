@@ -187,7 +187,7 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint 
     style.SetSpacing(charSpacing, 0);
     style.flags = flags | 0x14;
     style.color = ~0u;
-    style.colors = reinterpret_cast<uint*>(&DAT_004ae418);
+    style.colors = DAT_004ae418;
     bounds.SetOrigin(area.topLeft);
     bounds.SetCorner(area.bottomRight.x, area.bottomRight.y);
     bounds.bottom = bounds.top + 23;

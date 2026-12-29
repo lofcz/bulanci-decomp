@@ -13,6 +13,10 @@
 #include <string.h>
 // !PROLOGUE END
 
+uint DAT_004ae404 = 0x100af;
+const wchar_t* PTR_DAT_004ae414 = L"";
+uint DAT_004ae418[4] = { 0, 0xcecece, 0xadadad, 0x949494 };
+
 // These controls share the frame tint routine. Registration order follows
 // the six consecutive startup entries at 0x47f224 through 0x47f238.
 
@@ -232,7 +236,7 @@ CRadio::CRadio(CDSImage::Point location) {
     style.flags = 4;
     style.charSpacing = 2;
     style.lineSpacing = 0;
-    CDSFont* loaded = reinterpret_cast<CDSFont*>(catalog->GetResource(*reinterpret_cast<const uint*>(&DAT_004ae404), 0));
+    CDSFont* loaded = static_cast<CDSFont*>(catalog->GetResource(DAT_004ae404, 0));
     if (font.value)
         font.value->ReleaseObject();
     font.value = loaded;
@@ -244,7 +248,7 @@ CRadio::CRadio(CDSImage::Point location) {
             images[i].image = static_cast<IDSImage*>(object->CheckedCast(DAT_004b8268.id));
     }
     hovered = pressed = selected = 0xff;
-    style.colors = reinterpret_cast<uint*>(&DAT_004ae418);
+    style.colors = DAT_004ae418;
     tracking = false;
     EnableEvents(0x78);
     EnableOptions(1);
@@ -429,7 +433,7 @@ CStaticText::CStaticText(CDSImage::Point origin, CDsString text, uint charSpacin
     bounds.SetOrigin(origin);
     font.value->LayOutAndRender(DisplayText(label), &bounds, 0, flags);
     customColor = false;
-    CStaticText_SetStyle(reinterpret_cast<uint*>(&DAT_004ae418), 4);
+    CStaticText_SetStyle(DAT_004ae418, 4);
 }
 // !FUNC 0x00406a50 END
 
@@ -450,7 +454,7 @@ CStaticText::CStaticText(ViewRect area, CDsString text, int charSpacing, int opt
     font.value = loaded;
     area.CopyTo(bounds);
     customColor = false;
-    CStaticText_SetStyle(reinterpret_cast<uint*>(&DAT_004ae418), 4);
+    CStaticText_SetStyle(DAT_004ae418, 4);
 }
 // !FUNC 0x00406ba0 END
 
@@ -757,7 +761,7 @@ CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId,
     style.color = ~0u;
     style.flags = 5;
     style.SetSpacing(1, 0);
-    style.colors = reinterpret_cast<uint*>(&DAT_004ae418);
+    style.colors = DAT_004ae418;
     bounds.SetOrigin(location);
     bounds.SetSize(CDSImage::Point(images[0]->dimensions.x, images[0]->dimensions.y));
     label = caption;
