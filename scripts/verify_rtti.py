@@ -153,17 +153,32 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
     """
     rows = engine_rows(rows)
     sources = sorted({r["source"] for r in rows.values()})
-    if callable(objects):
-        objects = {src: objects(src) for src in sources}
+    try:
+        objects = {src: objects(src) if callable(objects) else objects[src] for src in sources}
+    except (OSError, KeyError) as error:
+        raise ValueError("missing compiled unit") from error
     approved = dict(trusted or {})
     purecall = _purecall()
     need(number(approved.setdefault("__purecall", purecall)) == purecall, "conflicting __purecall")
-    bindings, constraints, fallbacks, folded = verify_owners(rows, objects, approved)
     index = build_index()
     chds, anchors = _anchors(index)
     results = {}
     graphs = {}
     conflicts = _conflicts(objects[src] for src in sources)
+
+    def anchor_for(table):
+        root = "??_R3" + table.name[4:].rsplit("6B", 1)[0] + "8"
+        return anchors.get((chds.get(root), table.object_offset))
+
+    def table_address(table):
+        anchor = anchor_for(table)
+        if anchor and table.name not in conflicts and table.locator not in conflicts:
+            return anchor["va"]
+        return None
+
+    bindings, constraints, fallbacks, folded = verify_owners(
+        rows, objects, approved, table_address=table_address
+    )
 
     def check_graph(nodes):
         for node in nodes:
@@ -202,8 +217,7 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
             if name in conflicts:
                 proof["reason"] = "inconsistent metadata definitions " + name
                 continue
-            root = "??_R3" + name[4:].rsplit("6B", 1)[0] + "8"
-            anchor = anchors.get((chds.get(root), table.object_offset))
+            anchor = anchor_for(table)
             if anchor is None:
                 proof["reason"] = "no PE locator"
                 continue
