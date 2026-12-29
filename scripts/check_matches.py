@@ -22,6 +22,8 @@ BUILD = ROOT / "build"
 MANIFEST = ROOT / "config/bulanci/matches.jsonl"
 FORBIDDEN = re.compile(
     r"\b(?:_+asm|asm|_+emit|volatile|STUB_BODY|_ReadWriteBarrier|param_\d+|"
+    r"(?:DAT|FUN|LAB|PTR|UNK)_\w+|(?:sub|unk|loc|off|dword|qword|byte|word)_[\da-fA-F]{6,8}|"
+    r"(?:unknown|Unknown|field|local)_(?:0x)?[\da-fA-F]+|"
     r"\wVar\d+|undefined\d*|(?:CONCAT|SUB|ZEXT)\d+)\b|"
     r"#\s*pragma\s+(?:optimize|intrinsic|function)\b|__declspec\s*\(\s*naked\b")
 

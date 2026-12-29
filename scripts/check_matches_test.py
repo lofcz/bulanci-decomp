@@ -16,6 +16,26 @@ class SourceSubsetTest(unittest.TestCase):
 
 
 class ReviewTest(unittest.TestCase):
+    def test_game_sources_have_no_comments_or_decompiler_placeholders(self):
+        root = source_index.ROOT
+        files = [*(root / "src/bulanci").glob("*.cpp"), *(root / "include").rglob("*.h")]
+        self.assertTrue(files)
+        for path in files:
+            relative = path.relative_to(root).as_posix()
+            with self.subTest(source=relative):
+                text = path.read_text()
+                comments = [t.start() for t in source_index.TOKENS.finditer(text) if t[0].startswith("/")]
+                self.assertEqual(comments, [])
+                review_source(relative, text)
+
+    def test_address_names_are_rejected_only_in_code(self):
+        path = "src/bulanci/CGame.cpp"
+        review_source(path, 'const char* text = "DAT_00401230";')
+        for identifier in ("DAT_00401230", "FUN_00401230", "LAB_00401230", "sub_401230",
+                           "dword_4B7310", "field_0x14", "unknown_18", "local_1c"):
+            with self.subTest(identifier=identifier), self.assertRaisesRegex(ValueError, "source review"):
+                review_source(path, f"int {identifier};")
+
     def test_entire_source_is_checked_including_helpers_and_headers(self):
         for path in ("src/bulanci/CGame.cpp", "include/bulanci/CGame.h"):
             review_source(path, 'const char* description = "volatile __asm";')
