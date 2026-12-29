@@ -1,14 +1,8 @@
-#include "CKeybShow.h"
-#include "CButton.h"
-#include "CStaticText.h"
-#include <string.h>
-#include "CDSClassRegistry.h"
+#include <globals.h>
 
-#include "CDSStaticTexts.h"
-
-extern "C" const uchar localizedScanCodes[6] = { 0xcb, 0xcd, 0xc8, 0xd0, 0x39, 0x4f };
-extern "C" const uint bindingLabelIndices[6] = { 66, 67, 68, 69, 70, 71 };
-extern "C" const wchar_t* const scanCodeNames[256] = {
+// Keep the keyboard tables together before CDsString's per-unit empty string.
+extern "C" {
+const wchar_t* scanCodeNames[256] = {
     L"", L"Esc", L"1", L"2", L"3", L"4", L"5", L"6",
     L"7", L"8", L"9", L"0", L"-", L"=", L"Back", L"Tab",
     L"Q", L"W", L"E", L"R", L"T", L"Y", L"U", L"I",
@@ -42,6 +36,20 @@ extern "C" const wchar_t* const scanCodeNames[256] = {
     L"", L"", L"", L"", L"", L"", L"", L"",
     L"", L"", L"", L"", L"", L"", L"", L"",
 };
+
+// Parallel Win32 and DirectInput keys for gameTexts 66 through 76.
+// BindingLabel only translates the first six, ending at Num 1.
+uchar localizedVirtualKeys[] = { 0x25, 0x27, 0x26, 0x28, 0x20, 0x61, 0x60, 0x64, 0x65, 0x66, 0x68 };
+uchar localizedScanCodes[] = { 0xcb, 0xcd, 0xc8, 0xd0, 0x39, 0x4f, 0x52, 0x4b, 0x4c, 0x4d, 0x48 };
+uint bindingLabelIndices[] = { 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76 };
+}
+
+#include "CKeybShow.h"
+#include "CButton.h"
+#include "CStaticText.h"
+#include "CDSClassRegistry.h"
+#include "CDSStaticTexts.h"
+#include <string.h>
 
 // !FUNC 0x0047b740 BEGIN
 ClassRegEntry keybShowClass(0x7e9, &DAT_004b335c, CKeybShow::CreateObject);
