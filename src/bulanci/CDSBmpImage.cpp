@@ -50,6 +50,10 @@ CDSBmpImage::CDSBmpImage(const IDSImage::Point& size, int type, char packed)
 }
 // !FUNC 0x00432330 END
 
+// !FUNC 0x004323d0 BEGIN
+// The implicit destructor detaches the resource and destroys the image.
+// !FUNC 0x004323d0 END
+
 // !FUNC 0x00432700 BEGIN
 // VC8 generates the primary deleting destructor.
 // !FUNC 0x00432700 END
