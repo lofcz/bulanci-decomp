@@ -32,12 +32,8 @@ public:
 	// !DECL 0x004245c0 BEGIN
 	/* 4245C0 */ void CDSObject_ReleaseViaVtable();
 	// !DECL 0x004245c0 END
-	// !DECL 0x00425620 BEGIN
-	/* 425620 */ void* CDSObject_CtorWithImage(int* param_1, int param_2, char param_3);
-	// !DECL 0x00425620 END
-	// !DECL 0x004256c0 BEGIN
-	/* 4256C0 */ void CDSObject_dtor(uchar param_1);
-	// !DECL 0x004256c0 END
+
+
 	// !DECL 0x0043b060 BEGIN
 	/* 43B060 */ uchar CDSDirectPlaySender_ctor(uchar param_1);
 	// !DECL 0x0043b060 END
