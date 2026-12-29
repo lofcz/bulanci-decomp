@@ -8,7 +8,7 @@ extern "C" {
 }
 
 class CDSMpxDecoder : public CDSObject {
-    enum { InitialPcmQueueBytes = 0x8014 };
+    enum { InputBufferBytes = 16 * 1024, InitialPcmQueueBytes = 0x8014 };
 
     mad_stream stream;
     mad_frame frame;
@@ -17,8 +17,8 @@ class CDSMpxDecoder : public CDSObject {
     uint bytesRead;
     uint encodedBytes;
     CDSStreamRef input;
-    CDSMemQueue output;
-    uchar buffer[16 * 1024];
+    CDSMemQueue pcmQueue;
+    uchar inputBuffer[InputBufferBytes];
     int channels;
     int sampleRate;
 
@@ -41,6 +41,7 @@ class CDSMpxDecoder : public CDSObject {
 
 public:
     enum { ClassId = 0x2c };
+    typedef short PcmSample;
 
     // !DECL 0x00446a00 BEGIN
     CDSMpxDecoder(IDSStream* source, uint length);

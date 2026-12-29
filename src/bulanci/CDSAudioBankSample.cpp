@@ -33,14 +33,14 @@ void CDSAudioBankSample::Read(void** handle, void* output, uint size) {
     uint& offset = ByteOffset(handle);
     uchar* destination = static_cast<uchar*>(output);
     while (size) {
-        uint chunk = format.byteLength - offset;
-        if (chunk > size)
-            chunk = size;
-        if (chunk) {
-            memcpy(destination, buffer.get() + offset, chunk);
-            destination += chunk;
-            offset += chunk;
-            size -= chunk;
+        uint chunkBytes = format.byteLength - offset;
+        if (chunkBytes > size)
+            chunkBytes = size;
+        if (chunkBytes) {
+            memcpy(destination, &pcmData[offset], chunkBytes);
+            destination += chunkBytes;
+            offset += chunkBytes;
+            size -= chunkBytes;
         }
         if (offset >= format.byteLength)
             offset = 0;
@@ -77,8 +77,8 @@ CDSAudioBankSample::CDSAudioBankSample(IDSAudioSource* source, void** cursor, ui
     format = source->format;
     format.byteLength = bytes;
     if (currentSound->HasAudioDevice())
-        buffer.allocate(bytes);
-    source->Read(cursor, buffer.get(), bytes);
+        pcmData.allocate(bytes);
+    source->Read(cursor, pcmData.get(), bytes);
 }
 // !FUNC 0x00429530 END
 

@@ -62,15 +62,15 @@ void CDSWav::Read(void** handle, void* buffer, uint size) {
     uint& offset = ByteOffset(handle);
     uchar* destination = static_cast<uchar*>(buffer);
     while (size) {
-        uint chunk = format.byteLength - offset;
-        if (size <= chunk)
-            chunk = size;
-        if (chunk) {
+        uint chunkBytes = format.byteLength - offset;
+        if (size <= chunkBytes)
+            chunkBytes = size;
+        if (chunkBytes) {
             source->Seek(dataOffset + offset, IDSStream::SeekFromStart);
-            source->ReadBytes(destination, chunk);
-            offset += chunk;
-            destination += chunk;
-            size -= chunk;
+            source->ReadBytes(destination, chunkBytes);
+            offset += chunkBytes;
+            destination += chunkBytes;
+            size -= chunkBytes;
         }
         if (offset >= format.byteLength)
             offset = 0;

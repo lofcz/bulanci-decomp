@@ -15,7 +15,7 @@ void CDSMpxDecoder::ResetDecoderState() {
     mad_stream_init(&stream);
     mad_frame_init(&frame);
     mad_synth_init(&synth);
-    mad_stream_buffer(&stream, buffer, 0);
+    mad_stream_buffer(&stream, inputBuffer, 0);
 }
 // !FUNC 0x004465e0 END
 
@@ -31,7 +31,7 @@ void CDSMpxDecoder::ReinitDecoder() {
     FinishFrame();
     ResetDecoderState();
     bytesRead = 0;
-    output.Reset();
+    pcmQueue.Reset();
 }
 // !FUNC 0x00446640 END
 
@@ -39,16 +39,16 @@ void CDSMpxDecoder::ReinitDecoder() {
 bool CDSMpxDecoder::RefillInputBuffer() {
     int retainedBytes = stream.bufend - stream.next_frame;
     if (retainedBytes > 0)
-        memmove(buffer, buffer + sizeof(buffer) - retainedBytes, retainedBytes);
+        memmove(inputBuffer, inputBuffer + InputBufferBytes - retainedBytes, retainedBytes);
     uint unreadBytes = encodedBytes - bytesRead;
-    uint freeBytes = sizeof(buffer) - retainedBytes;
-    uint amount = freeBytes > unreadBytes ? unreadBytes : freeBytes;
-    if (!amount)
+    uint freeBytes = InputBufferBytes - retainedBytes;
+    uint readBytes = freeBytes > unreadBytes ? unreadBytes : freeBytes;
+    if (!readBytes)
         return false;
     input->Seek(dataOffset + bytesRead, IDSStream::SeekFromStart);
-    input->ReadBytes(buffer + retainedBytes, amount);
-    mad_stream_buffer(&stream, buffer, retainedBytes + amount);
-    bytesRead += amount;
+    input->ReadBytes(inputBuffer + retainedBytes, readBytes);
+    mad_stream_buffer(&stream, inputBuffer, retainedBytes + readBytes);
+    bytesRead += readBytes;
     return true;
 }
 // !FUNC 0x004466c0 END
@@ -64,20 +64,21 @@ bool CDSMpxDecoder::DecodeFrame() {
         sampleRate = frame.header.samplerate;
     }
     mad_synth_frame(&synth, &frame);
-    int count = synth.pcm.length;
-    const mad_fixed_t* left = synth.pcm.samples[0];
-    const mad_fixed_t* right = synth.pcm.samples[1];
-    if (synth.pcm.channels == 2) {
-        while (count--) {
+    const mad_pcm& pcm = synth.pcm;
+    int samples = pcm.length;
+    const mad_fixed_t* left = pcm.samples[0];
+    const mad_fixed_t* right = pcm.samples[1];
+    if (pcm.channels == 2) {
+        while (samples--) {
             int sample = CDSMpx::QuantizeSample(*left++);
-            output.Write(&sample, sizeof(short));
+            pcmQueue.Write(&sample, sizeof(PcmSample));
             sample = CDSMpx::QuantizeSample(*right++);
-            output.Write(&sample, sizeof(short));
+            pcmQueue.Write(&sample, sizeof(PcmSample));
         }
     } else {
-        while (count--) {
+        while (samples--) {
             int sample = CDSMpx::QuantizeSample(*left++);
-            output.Write(&sample, sizeof(short));
+            pcmQueue.Write(&sample, sizeof(PcmSample));
         }
     }
     return true;
@@ -104,14 +105,14 @@ void CDSMpxDecoder::ReadPCM(void* destination, uint size) {
             ReinitDecoder();
             DecodeFrame();
         }
-        uint amount = output.GetUsed();
-        if (amount > size)
-            amount = size;
-        if (!amount)
+        uint availableBytes = pcmQueue.GetUsed();
+        if (availableBytes > size)
+            availableBytes = size;
+        if (!availableBytes)
             break;
-        output.Read(next, amount);
-        next += amount;
-        size -= amount;
+        pcmQueue.Read(next, availableBytes);
+        next += availableBytes;
+        size -= availableBytes;
     }
 }
 // !FUNC 0x00446940 END
@@ -126,7 +127,7 @@ CDSMpxDecoder::CDSMpxDecoder(IDSStream* source, uint length) {
     dataOffset = input->TellPosition();
     channels = 0;
     sampleRate = 0;
-    output.Configure(InitialPcmQueueBytes, sizeof(buffer), false);
+    pcmQueue.Configure(InitialPcmQueueBytes, InputBufferBytes, false);
     DecodeFrame();
 }
 // !FUNC 0x00446a00 END

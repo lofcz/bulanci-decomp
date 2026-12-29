@@ -3,6 +3,7 @@
 #include "CDSClassRegistry.h"
 #include "CDSDirectSound.h"
 #include "CDSEasyMemStream.h"
+#include <limits.h>
 
 // !FUNC 0x0047dc40 BEGIN
 ClassRegEntry mpxClass(CDSMpx::ClassId, &objectClass, CDSMpx::CreateObject);
@@ -51,7 +52,8 @@ CDSMpx::~CDSMpx() {}
 
 // !FUNC 0x00446670 BEGIN
 int CDSMpx::QuantizeSample(int sample) {
-    const int shift = MAD_F_FRACBITS - 15;
+    const int sampleBits = sizeof(CDSMpxDecoder::PcmSample) * CHAR_BIT;
+    const int shift = MAD_F_FRACBITS + 1 - sampleBits;
     sample += 1u << (shift - 1);
     if (sample >= MAD_F_ONE)
         sample = MAD_F_ONE - 1;
