@@ -932,11 +932,11 @@ void CGaming::PlaceAtSafeLocation(CGameView* actor) {
     int width, height;
     if (actor->active) {
         actor->GetWorldCollisionRect(&previous);
-        width = previous.right - previous.left;
-        height = previous.bottom - previous.top;
+        width = previous.Width();
+        height = previous.Height();
     } else {
-        width = actor->bounds.right - actor->bounds.left;
-        height = actor->bounds.bottom - actor->bounds.top;
+        width = actor->bounds.Width();
+        height = actor->bounds.Height();
     }
     for (;;) {
         int y = DSRandom::Between(0, GameArea::Height - height);
@@ -974,9 +974,9 @@ bool CGaming::CreateTeleportPair(CBulanek* actor, int x, int y, bool force) {
     CDSRect previous(0, 0, 0, 0), proposed(0, 0, 0, 0), overlap(0, 0, 0, 0);
     if (x != CBulanek::RandomDestination) {
         actor->GetWorldCollisionRect(&previous);
-        int height = previous.bottom - previous.top;
+        int height = previous.Height();
         CDSImage::Point pos(x, y);
-        proposed.SetCorner(pos.x + (previous.right - previous.left), pos.y + height);
+        proposed.SetCorner(pos.x + previous.Width(), pos.y + height);
         proposed.SetOrigin(pos);
         if (!force) {
             CGameView* hit = SpatialQuery(proposed, proposed, &overlap, true, false);
