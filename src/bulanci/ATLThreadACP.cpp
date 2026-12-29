@@ -2,25 +2,7 @@
 
 uint (__stdcall *getThreadCodePage)() = ATL::_AtlGetThreadACPThunk;
 
-struct OSVERSIONINFOA {
-    DWORD dwOSVersionInfoSize;
-    DWORD dwMajorVersion;
-    DWORD dwMinorVersion;
-    DWORD dwBuildNumber;
-    DWORD dwPlatformId;
-    char szCSDVersion[128];
-};
-
-extern "C" {
-    __declspec(dllimport) DWORD __stdcall GetThreadLocale();
-    __declspec(dllimport) int __stdcall GetLocaleInfoA(DWORD locale, DWORD type, char* text, int size);
-    __declspec(dllimport) uint __stdcall GetACP();
-    __declspec(dllimport) BOOL __stdcall GetVersionExA(OSVERSIONINFOA* info);
-    __declspec(dllimport) long __stdcall InterlockedExchange(volatile long* target, long value);
-}
-
 uint __stdcall ATL::_AtlGetThreadACPFake() {
-    const DWORD LOCALE_IDEFAULTANSICODEPAGE = 0x1004;
     char digits[7];
     uint codePage = 0;
     DWORD locale = GetThreadLocale();
@@ -34,12 +16,10 @@ uint __stdcall ATL::_AtlGetThreadACPFake() {
 }
 
 uint __stdcall ATL::_AtlGetThreadACP() {
-    const uint CP_THREAD_ACP = 3;
     return CP_THREAD_ACP;
 }
 
 uint __stdcall ATL::_AtlGetThreadACPThunk() {
-    const DWORD VER_PLATFORM_WIN32_NT = 2;
     OSVERSIONINFOA version;
     version.dwOSVersionInfoSize = sizeof(version);
     GetVersionExA(&version);

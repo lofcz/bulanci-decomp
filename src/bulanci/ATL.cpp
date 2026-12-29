@@ -1,8 +1,6 @@
 #include "ATL.h"
 #include <malloc.h>
 
-extern "C" __declspec(dllimport) DWORD __stdcall GetLastError();
-
 const wchar_t* const ATL::szStringVal = L"S";
 const wchar_t* const ATL::szMultiStringVal = L"M";
 const wchar_t* const ATL::szDwordVal = L"D";

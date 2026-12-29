@@ -23,8 +23,6 @@
 #include <stddef.h>
 #include <string.h>
 
-extern "C" __declspec(dllimport) BOOL __stdcall GetComputerNameW(wchar_t*, DWORD*);
-
 namespace {
     enum JoinError { SessionStarted, SessionFull, NoSharedLevel };
     enum {

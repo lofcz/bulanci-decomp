@@ -2,13 +2,6 @@
 
 #include <globals.h>
 
-extern "C" {
-    __declspec(dllimport) void __stdcall InitializeCriticalSection(CRITICAL_SECTION* section);
-    __declspec(dllimport) void __stdcall DeleteCriticalSection(CRITICAL_SECTION* section);
-    __declspec(dllimport) void __stdcall EnterCriticalSection(CRITICAL_SECTION* section);
-    __declspec(dllimport) void __stdcall LeaveCriticalSection(CRITICAL_SECTION* section);
-}
-
 class CDSCriticalSection : public CRITICAL_SECTION {
     CDSCriticalSection(const CDSCriticalSection&);
     CDSCriticalSection& operator=(const CDSCriticalSection&);

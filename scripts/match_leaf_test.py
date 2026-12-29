@@ -10,7 +10,7 @@ import match_leaf as leaf
 class LeafTest(unittest.TestCase):
     def test_spatial_pan(self):
         obj = leaf.compile_unit(leaf.ROOT / "src/bulanci/_Globals.cpp")
-        symbol = "?ComputeSpatialPan@_Globals@@SAHPBURECT@@@Z"
+        symbol = "?ComputeSpatialPan@_Globals@@SAHPBUtagRECT@@@Z"
         with self.assertRaisesRegex(ValueError, "select one"):
             leaf.function(obj, 0x422500, None, {})
         _, code = leaf.function(obj, 0x422500, symbol, {})

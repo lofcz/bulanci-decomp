@@ -9,21 +9,6 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-extern "C" {
-    __declspec(dllimport) int __stdcall lstrlenW(const wchar_t* text);
-    __declspec(dllimport) int __stdcall WideCharToMultiByte(uint codePage, DWORD flags,
-        const wchar_t* text, int length, char* output, int capacity, const char* replacement, BOOL* usedReplacement);
-    __declspec(dllimport) DWORD __stdcall GetFileAttributesW(const wchar_t* path);
-    __declspec(dllimport) DWORD __stdcall GetTempPathW(DWORD length, wchar_t* buffer);
-    __declspec(dllimport) DWORD __stdcall FormatMessageW(DWORD flags, const void* source,
-        DWORD messageId, DWORD language, wchar_t* buffer, DWORD size, va_list* args);
-    __declspec(dllimport) void* __stdcall LocalFree(void* memory);
-    __declspec(dllimport) int __stdcall lstrlenA(const char* text);
-    __declspec(dllimport) int __stdcall MultiByteToWideChar(uint codePage, DWORD flags,
-        const char* text, int length, wchar_t* output, int capacity);
-    __declspec(dllimport) DWORD __stdcall GetLastError();
-}
-
 inline CDsString::CDsString(int capacity, int length)
     : data(Allocate(capacity, length)) {}
 

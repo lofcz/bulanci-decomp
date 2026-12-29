@@ -3,8 +3,6 @@
 #include "CDSException.h"
 #include "CDsString.h"
 
-extern "C" __declspec(dllimport) DWORD __stdcall GetLastError();
-
 class CDSApiException : public CDSException {
     CDsString message;
     DWORD error;

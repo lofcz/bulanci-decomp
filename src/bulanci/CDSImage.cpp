@@ -605,18 +605,18 @@ void IDSImage::FreeBuffers() {
     mask.clear();
 }
 
-void IDSImage::BindFromSurfaceDesc(const DrawSurfaceDesc& desc) {
+void IDSImage::BindFromSurfaceDesc(const DDSURFACEDESC& desc) {
     FreeBuffers();
-    dimensions.x = desc.width;
-    dimensions.y = desc.height;
-    format = MapBitCountToFormat(desc.bitCount);
+    dimensions.x = desc.dwWidth;
+    dimensions.y = desc.dwHeight;
+    format = MapBitCountToFormat(desc.ddpfPixelFormat.dwRGBBitCount);
     paletteEntries = imageColorCounts[format];
-    stride = desc.pitch;
+    stride = desc.lPitch;
     colorKey = NoColorKey;
     opacity = 255;
     ResetClip();
 
-    pixels.reset(desc.pixels);
+    pixels.reset(static_cast<uchar*>(desc.lpSurface));
 }
 
 void IDSImage::SetBlitMask(uchar* plane) {

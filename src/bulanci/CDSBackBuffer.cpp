@@ -18,9 +18,9 @@ uchar CDSBackBuffer::RestoreSurface() {
 }
 
 uchar CDSBackBuffer::LockSurface() {
-    DrawSurfaceDesc desc;
+    DDSURFACEDESC desc;
     memset(&desc, 0, sizeof(desc));
-    desc.size = sizeof(desc);
+    desc.dwSize = sizeof(desc);
     if (FAILED(surface->Lock(NULL, &desc, DDLOCK_WAIT, NULL)))
         return false;
     BindFromSurfaceDesc(desc);

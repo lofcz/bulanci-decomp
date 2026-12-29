@@ -4,7 +4,7 @@
 #include "CDsString.h"
 
 class CDSRegKeyException : public CDSException {
-    LSTATUS status;
+    LONG status;
     CDsString keyPath;
     CDsString message;
 

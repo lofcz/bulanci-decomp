@@ -1,8 +1,6 @@
 #include "CDSStreamException.h"
 #include "CDSClassRegistry.h"
 
-extern "C" __declspec(dllimport) DWORD __stdcall GetLastError();
-
 ClassRegEntry streamExceptionClass(CDSStreamException::ClassId, &exceptionClass,
     CDSStreamException::CreateObject);
 

@@ -1,8 +1,5 @@
 #include "CBulanci.h"
 
-extern "C" __declspec(dllimport) HANDLE __stdcall FindFirstFileW(const wchar_t* pattern, WIN32_FIND_DATAW* data);
-extern "C" __declspec(dllimport) BOOL __stdcall FindClose(HANDLE handle);
-
 const wchar_t* emptyFindPattern = L"";
 
 void CDSFileFind::Close() {

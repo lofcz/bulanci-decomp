@@ -3,9 +3,6 @@
 #include "CDsString.h"
 #include <string.h>
 
-extern "C" __declspec(dllimport) int __stdcall MessageBoxW(
-    HWND owner, const wchar_t* text, const wchar_t* caption, UINT flags);
-
 CDSClassRegistry* CDSClassRegistry::head;
 ClassRegEntry* ClassRegEntry::head;
 ClassRegEntry* ClassRegEntry::byId[LookupSize];

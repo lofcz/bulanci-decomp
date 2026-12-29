@@ -20,7 +20,7 @@
 {"source":"src/bulanci/CScore.cpp","symbol":"??_C@_13NGMBGHCK@?$AA?$BP?$AA?$AA@","size":4}
 {"source":"src/bulanci/CGame.cpp","symbol":"_bulanciApplicationGuid","size":16}
 {"source":"src/bulanci/CGame.cpp","symbol":"_maxAmmoForKind","size":6}
-{"source":"src/bulanci/CBulanek.cpp","symbol":"?sounds@?1??PlayPickupSound@CBulanek@@SAXEPBURECT@@@Z@4QBHB","size":24}
+{"source":"src/bulanci/CBulanek.cpp","symbol":"?sounds@?1??PlayPickupSound@CBulanek@@SAXEPBUtagRECT@@@Z@4QBHB","size":24}
 {"source":"src/bulanci/CGaming.cpp","symbol":"??_C@_1BI@NECNGLBM@?$AA?$AB?$AA?5?$AA?$CF?$AAs?$AA?5?$AA?6?$AA?$AB?$AA?5?$AA?$CF?$AAd?$AA?5?$AA?$AA@","size":24}
 {"source":"src/bulanci/CMina.cpp","symbol":"_mineOffsets","size":32}
 {"source":"src/bulanci/CLevelScript.cpp","symbol":"_pickupAnimationIds","size":24}
@@ -136,8 +136,8 @@
 {"source":"src/bulanci/CDSDirectXException.cpp","symbol":"?directSoundErrors@@3PAUDirectXError@@A","size":136,"anchor":"?directDrawErrors@@3PAUDirectXError@@A"}
 {"source":"src/bulanci/CDSDirectXException.cpp","symbol":"?directPlayErrors@@3PAUDirectXError@@A","size":424,"anchor":"?directDrawErrors@@3PAUDirectXError@@A"}
 {"source":"src/bulanci/CDSDirectXException.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
-{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?opaque@CDSRasterBlit@@3PAP6AXPBURECT@@0PAXPBXHH22@ZA","size":256}
-{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?keyed@CDSRasterBlit@@3PAP6AXPBURECT@@0PAXPBXHH2I@ZA","size":256}
-{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?opacity@CDSRasterBlit@@3PAP6AXPBURECT@@0PAXPBXHH2II@ZA","size":256}
-{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?mask@CDSRasterBlit@@3PAP6AXPBURECT@@0PAXPBXHH2IPBEH@ZA","size":256}
-{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?maskOpacity@CDSRasterBlit@@3PAP6AXPBURECT@@0PAXPBXHH2IPBEHI@ZA","size":256}
+{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?opaque@CDSRasterBlit@@3PAP6AXPBUtagRECT@@0PAXPBXHH22@ZA","size":256}
+{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?keyed@CDSRasterBlit@@3PAP6AXPBUtagRECT@@0PAXPBXHH2I@ZA","size":256}
+{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?opacity@CDSRasterBlit@@3PAP6AXPBUtagRECT@@0PAXPBXHH2II@ZA","size":256}
+{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?mask@CDSRasterBlit@@3PAP6AXPBUtagRECT@@0PAXPBXHH2IPBEH@ZA","size":256}
+{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?maskOpacity@CDSRasterBlit@@3PAP6AXPBUtagRECT@@0PAXPBXHH2IPBEHI@ZA","size":256}

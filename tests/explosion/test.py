@@ -23,7 +23,7 @@ def candidate(leaf):
     base = next(r for r in map(json.loads, rows) if int(r['va'], 16) == 0x41aad0)
     obj = leaf.compile_unit(ROOT / base['source'])
     image = leaf.reference_image()
-    ctor = '??0CExplosion@@QAE@PBURECT@@E@Z'
+    ctor = '??0CExplosion@@QAE@PBUtagRECT@@E@Z'
     refs = {k: int(str(v), 0) for k, v in base['bindings'].items()}
     refs.update({
         '__ehhandler$' + ctor: 0x4775a0,
@@ -33,7 +33,7 @@ def candidate(leaf):
         '?CheckedCast@CDSObject@@QAEPAVIDSInterface@@I@Z': 0x42e9f0,
         '?BindSequence@IDSAnim@@QAEXPAVIDSVideoSource@@@Z': 0x438f90,
         '?SetTrack@IDSAnim@@QAEXHHPAI@Z': 0x4391e0,
-        '?ComputeSpatialPan@_Globals@@SAHPBURECT@@@Z': 0x422500,
+        '?ComputeSpatialPan@_Globals@@SAHPBUtagRECT@@@Z': 0x422500,
         '?effectsBank@@3V?$CDSStreamReference@VCDSAudioBank@@@@A': 0x4b3730,
         '?TriggerBankSample@CDSAudioBank@@SAPAVCDSAudioPlayer@@IPAV1@HHPAVIDSEventHandler@@_N@Z': 0x422430,
         '?PlayAndRelease@CDSAudioPlayer@@SAXPAV1@_N@Z': 0x4223c0,
@@ -41,10 +41,10 @@ def candidate(leaf):
     })
     damage = {
         '__chkstk': 0x447cb0,
-        '?CExplosion_CollectEntitiesInBlastRect@CGaming@@QAEHPBURECT@@PAPAVCGameView@@D@Z': 0x4183d0,
+        '?CExplosion_CollectEntitiesInBlastRect@CGaming@@QAEHPBUtagRECT@@PAPAVCGameView@@D@Z': 0x4183d0,
         '?DamageAtPoint@CExplosion@@QAE_NABVCDSRect@@QAPAVCGameView@@H_NH@Z': 0x41b250,
         '?directions@?2??ApplyAreaDamage@CExplosion@@QAEXXZ@4QBUStep@?1??12@QAEXXZ@B': 0x4828c8,
-        '?CExplosion_CollectLandminesInBlastRect@CGaming@@QAEHPBURECT@@PAPAVCGameView@@@Z': 0x41a2f0,
+        '?CExplosion_CollectLandminesInBlastRect@CGaming@@QAEHPBUtagRECT@@PAPAVCGameView@@@Z': 0x41a2f0,
         '?ExplodeMine@CMina@@QAE_NXZ': 0x41e070,
     }
     for address, size, symbol, bindings in (

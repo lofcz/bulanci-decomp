@@ -12,83 +12,15 @@
 #include <limits.h>
 #include <string.h>
 #include <new>
-
-struct WNDCLASSEXW {
-    UINT cbSize;
-    UINT style;
-    LRESULT (__stdcall *lpfnWndProc)(HWND, UINT, WPARAM, LPARAM);
-    int cbClsExtra;
-    int cbWndExtra;
-    HINSTANCE hInstance;
-    HANDLE hIcon, hCursor, hbrBackground;
-    const wchar_t* lpszMenuName;
-    const wchar_t* lpszClassName;
-    HANDLE hIconSm;
-};
-STATIC_ASSERT(sizeof(WNDCLASSEXW) == 0x30);
-
-struct DrawClipper {
-    struct Vtable {
-        const void* methods00[2];
-        ulong (__stdcall *Release)(DrawClipper*);
-        const void* methods0C[5];
-        HRESULT (__stdcall *SetHWnd)(DrawClipper*, DWORD, HWND);
-    };
-    const Vtable* vtable;
-};
-
-struct IDirectDraw {
-    struct Vtable {
-        const void* methods00[2];
-        ulong (__stdcall *Release)(IDirectDraw*);
-        const void* method0C;
-        HRESULT (__stdcall *CreateClipper)(IDirectDraw*, DWORD, DrawClipper**, void*);
-        const void* method14;
-        HRESULT (__stdcall *CreateSurface)(IDirectDraw*, DrawSurfaceDesc*, DrawSurface**, void*);
-        const void* methods1C[13];
-        HRESULT (__stdcall *SetCooperativeLevel)(IDirectDraw*, HWND, DWORD);
-        HRESULT (__stdcall *SetDisplayMode)(IDirectDraw*, DWORD, DWORD, DWORD);
-    };
-    const Vtable* vtable;
-};
-
-struct WindowMessage {
-    HWND window;
-    UINT message;
-    WPARAM wParam;
-    LPARAM lParam;
-    DWORD time;
-    long x, y;
-};
-STATIC_ASSERT(sizeof(WindowMessage) == 0x1c);
-extern "C" {
-    __declspec(dllimport) HRESULT __stdcall CoInitialize(void*);
-    __declspec(dllimport) void __stdcall CoUninitialize();
-    __declspec(dllimport) int __stdcall MessageBoxW(HWND, const wchar_t*, const wchar_t*, UINT);
-    __declspec(dllimport) HANDLE __stdcall GetStockObject(int index);
-    __declspec(dllimport) WORD __stdcall RegisterClassExW(const WNDCLASSEXW* windowClass);
-    __declspec(dllimport) HWND __stdcall CreateWindowExW(DWORD, const wchar_t*, const wchar_t*,
-        DWORD, int, int, int, int, HWND, HANDLE, HINSTANCE, void*);
-    __declspec(dllimport) HWND __stdcall SetFocus(HWND window);
-    __declspec(dllimport) int __stdcall GetSystemMetrics(int metric);
-    __declspec(dllimport) BOOL __stdcall SetWindowPos(HWND, HWND, int, int, int, int, UINT);
-    __declspec(dllimport) BOOL __stdcall GetClientRect(HWND, RECT*);
-    __declspec(dllimport) BOOL __stdcall ClientToScreen(HWND, void*);
-    __declspec(dllimport) HANDLE __stdcall SetCursor(HANDLE cursor);
-    __declspec(dllimport) void __stdcall PostQuitMessage(int exitCode);
-    __declspec(dllimport) LRESULT __stdcall DefWindowProcW(HWND, UINT, WPARAM, LPARAM);
-    HRESULT __stdcall DirectDrawCreate(void*, IDirectDraw**, void*);
-    __declspec(dllimport) BOOL __stdcall DestroyWindow(HWND window);
-    __declspec(dllimport) BOOL __stdcall PeekMessageW(WindowMessage*, HWND, UINT, UINT, UINT);
-    __declspec(dllimport) BOOL __stdcall TranslateMessage(const WindowMessage*);
-    __declspec(dllimport) LRESULT __stdcall DispatchMessageW(const WindowMessage*);
-}
+#include <WindowsX.h>
 #include "_Globals.h"
-extern "C" __declspec(dllimport) DWORD __stdcall timeGetTime();
+
+STATIC_ASSERT(sizeof(WNDCLASSEXW) == 0x30);
+STATIC_ASSERT(sizeof(MSG) == 0x1c);
 STATIC_ASSERT(sizeof(CDSView) == 0x68);
 STATIC_ASSERT(sizeof(CDSBackBuffer) == 0x50);
 STATIC_ASSERT(sizeof(CDSApp) == 0x280);
-STATIC_ASSERT(sizeof(tWAVEFORMATEX) == 18);
+STATIC_ASSERT(sizeof(WAVEFORMATEX) == 18);
 
 const wchar_t* windowedValueName = L"Windowed";
 const wchar_t* emptyAppText = L"";
@@ -260,7 +192,7 @@ void CDSApp::ReleaseResourceIndexSlots() {
     }
 }
 
-void CDSApp::CDSApp_FillPCMWaveFormat(tWAVEFORMATEX* format, ushort channels, uint rate, ushort bits) {
+void CDSApp::CDSApp_FillPCMWaveFormat(WAVEFORMATEX* format, ushort channels, uint rate, ushort bits) {
     format->wFormatTag = WAVE_FORMAT_PCM;
     format->nChannels = channels;
     format->nSamplesPerSec = rate;
@@ -545,7 +477,7 @@ void CDSApp::FrameBody() {
     CDSApp_UpdateClock();
     IDSUpdated::Scheduler_PulseTasks();
     if (!CDSQueue::HasPendingEvent()) {
-        WindowMessage message;
+        MSG message;
         while (PeekMessageW(&message, NULL, 0, 0, PM_REMOVE)) {
             TranslateMessage(&message);
             if (message.message == WM_QUIT) {
@@ -697,10 +629,9 @@ void CDSApp::InitDirectDraw() {
     HRESULT result = DirectDrawCreate(NULL, &directDraw, NULL);
     if (SUCCEEDED(result)) {
         if (windowed)
-            result = directDraw->vtable->SetCooperativeLevel(directDraw, mainWindow, DDSCL_NORMAL);
+            result = directDraw->SetCooperativeLevel(mainWindow, DDSCL_NORMAL);
         else
-            result = directDraw->vtable->SetCooperativeLevel(
-                directDraw, mainWindow, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN);
+            result = directDraw->SetCooperativeLevel(mainWindow, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN);
     }
     if (FAILED(result))
         CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectDraw, result);
@@ -709,31 +640,31 @@ void CDSApp::InitDirectDraw() {
 void CDSApp::UpdateDisplayBounds() {
     if (windowed) {
         GetClientRect(mainWindow, &displayBounds);
-        ClientToScreen(mainWindow, &displayBounds.left);
-        ClientToScreen(mainWindow, &displayBounds.right);
+        ClientToScreen(mainWindow, reinterpret_cast<POINT*>(&displayBounds.left));
+        ClientToScreen(mainWindow, reinterpret_cast<POINT*>(&displayBounds.right));
     } else {
         displayBounds = bounds;
     }
 }
 
-DrawSurface* CDSApp::CreateSurface(int width, int height, int caps) {
-    DrawSurfaceDesc desc;
+IDirectDrawSurface* CDSApp::CreateSurface(int width, int height, int caps) {
+    DDSURFACEDESC desc;
     memset(&desc, 0, sizeof(desc));
-    desc.size = sizeof(desc);
+    desc.dwSize = sizeof(desc);
     if (width != SurfaceDefault) {
-        desc.flags |= DDSD_WIDTH;
-        desc.width = width;
+        desc.dwFlags |= DDSD_WIDTH;
+        desc.dwWidth = width;
     }
     if (height != SurfaceDefault) {
-        desc.flags |= DDSD_HEIGHT;
-        desc.height = height;
+        desc.dwFlags |= DDSD_HEIGHT;
+        desc.dwHeight = height;
     }
     if (caps != SurfaceDefault) {
-        desc.flags |= DDSD_CAPS;
-        desc.caps = caps;
+        desc.dwFlags |= DDSD_CAPS;
+        desc.ddsCaps.dwCaps = caps;
     }
-    DrawSurface* surface = NULL;
-    HRESULT result = directDraw->vtable->CreateSurface(directDraw, &desc, &surface, NULL);
+    IDirectDrawSurface* surface = NULL;
+    HRESULT result = directDraw->CreateSurface(&desc, &surface, NULL);
     if (FAILED(result))
         CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectDraw, result);
     return surface;
@@ -742,7 +673,7 @@ DrawSurface* CDSApp::CreateSurface(int width, int height, int caps) {
 void CDSApp::ReleaseDirectDraw() {
     ReleaseSurfaces();
     if (directDraw) {
-        directDraw->vtable->Release(directDraw);
+        directDraw->Release();
         directDraw = NULL;
     }
 }
@@ -786,7 +717,7 @@ void CDSApp::OnCreate() {
     windowClass.hInstance = appInstance;
     windowClass.hIcon = NULL;
     windowClass.hCursor = NULL;
-    windowClass.hbrBackground = GetStockObject(BLACK_BRUSH);
+    windowClass.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     windowClass.lpszMenuName = NULL;
     if (applicationName.Data())
         windowClass.lpszClassName = applicationName.Data();
@@ -825,13 +756,12 @@ void CDSApp::ResizeClientAndDisplayMode(int width, int height, int format, bool 
                 ++i;
             result = DDERR_INVALIDMODE;
             while (FAILED(result) && i < formatCount) {
-                result = directDraw->vtable->SetDisplayMode(directDraw, width, height,
-                                                           imageBitsPerPixel[formats[i++]]);
+                result = directDraw->SetDisplayMode(width, height, imageBitsPerPixel[formats[i++]]);
             }
             displayFormat = formats[i - 1];
         } else {
             uint bitsPerPixel = imageBitsPerPixel[format];
-            result = directDraw->vtable->SetDisplayMode(directDraw, width, height, bitsPerPixel);
+            result = directDraw->SetDisplayMode(width, height, bitsPerPixel);
             displayFormat = format;
         }
         if (SUCCEEDED(result))
@@ -839,13 +769,13 @@ void CDSApp::ResizeClientAndDisplayMode(int width, int height, int format, bool 
     } else {
         displayFormat = format;
         primarySurface = CreateSurface(SurfaceDefault, SurfaceDefault, DDSCAPS_PRIMARYSURFACE);
-        DrawClipper* clipper = NULL;
-        result = directDraw->vtable->CreateClipper(directDraw, 0, &clipper, NULL);
+        IDirectDrawClipper* clipper = NULL;
+        result = directDraw->CreateClipper(0, &clipper, NULL);
         if (SUCCEEDED(result)) {
-            result = clipper->vtable->SetHWnd(clipper, 0, mainWindow);
+            result = clipper->SetHWnd(0, mainWindow);
             if (SUCCEEDED(result))
                 result = primarySurface->SetClipper(clipper);
-            clipper->vtable->Release(clipper);
+            clipper->Release();
         }
     }
     if (FAILED(result))

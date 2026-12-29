@@ -298,7 +298,7 @@ namespace CDSRasterBlit {
     __asm { and eax, 0xff }                                   \
     __asm { mov opacity, eax }
 
-#define PLANES(S, D)                                          \
+#define SETUP_PLANES(S, D)                                          \
     TOP(dst, edi, destPlane, destinationStride)               \
     LEFT_##D                                                  \
     __asm { add edi, eax }                                    \
@@ -519,7 +519,7 @@ namespace CDSRasterBlit {
 
 #define RASTER_START(S, D)                                    \
     SPAN(S, D)                                                \
-    PLANES(S, D)                                              \
+    SETUP_PLANES(S, D)                                              \
     ROW_START
 #define RASTER_END ADVANCE_PLANES ROW_END
 
@@ -612,7 +612,7 @@ namespace CDSRasterBlit {
         OPACITY_##method                                      \
         SPAN(S, D)                                            \
         START_MASK                                            \
-        PLANES(S, D)                                          \
+        SETUP_PLANES(S, D)                                          \
         __asm { pop edx }                                     \
         ROW_START                                             \
         BLEND_PIXEL(method, S, D)                             \
@@ -923,7 +923,7 @@ namespace CDSRasterBlit {
 #undef ADVANCE_Indexed1
 #undef ADVANCE_PACKED
 #undef ROW_START
-#undef PLANES
+#undef SETUP_PLANES
 #undef SET_OPACITY
 #undef START_BGRA32
 #undef START_BGR24

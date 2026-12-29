@@ -65,21 +65,7 @@ public:
 STATIC_ASSERT(sizeof(CDSApp) == 0x280);
 STATIC_ASSERT(sizeof(CBulanci) == 0x4cc);
 
-struct FILETIME {
-    DWORD dwLowDateTime;
-    DWORD dwHighDateTime;
-};
-
-struct WIN32_FIND_DATAW {
-    DWORD dwFileAttributes;
-    FILETIME ftCreationTime, ftLastAccessTime, ftLastWriteTime;
-    DWORD nFileSizeHigh, nFileSizeLow, dwReserved0, dwReserved1;
-    wchar_t cFileName[260];
-    wchar_t cAlternateFileName[14];
-};
 STATIC_ASSERT(sizeof(WIN32_FIND_DATAW) == 0x250);
-
-extern "C" __declspec(dllimport) BOOL __stdcall FindNextFileW(HANDLE handle, WIN32_FIND_DATAW* data);
 
 class CDSFileFind {
     CDsString directory;
@@ -113,7 +99,7 @@ namespace BulanciRegistry {
         void WriteDword(const wchar_t* name, uint value);
         uint ReadDword(const wchar_t* name);
         void Open(HKEY root, CDsString subkey, REGSAM access);
-        __declspec(noreturn) void ThrowRegKeyException(LSTATUS error, const wchar_t* name);
+        __declspec(noreturn) void ThrowRegKeyException(LONG error, const wchar_t* name);
         void WriteBinary(const wchar_t* name, IDSStream* stream);
     private:
         Key(const Key&);

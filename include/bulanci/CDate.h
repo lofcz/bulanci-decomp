@@ -3,7 +3,6 @@
 #include <globals.h>
 
 class IDSStream;
-typedef struct _SYSTEMTIME SYSTEMTIME;
 
 class CDate {
     enum { MaxYear = 99999, February = 2, MonthsPerYear = 12 };

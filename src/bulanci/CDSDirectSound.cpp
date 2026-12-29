@@ -7,15 +7,6 @@
 #include "CDSApp.h"
 #include "GameEvent.h"
 
-extern "C" {
-    extern const CLSID CLSID_DirectSound;
-    extern const IID IID_IDirectSound;
-    __declspec(dllimport) HRESULT __stdcall CoCreateInstance(REFCLSID classId, IUnknown* outer, DWORD context,
-                                                            REFIID iid, void** object);
-    __declspec(dllimport) DWORD __stdcall WaitForSingleObject(HANDLE handle, DWORD timeout);
-    __declspec(dllimport) HANDLE __stdcall CreateEventW(void*, BOOL, BOOL, const wchar_t*);
-}
-
 CDSDirectSound* currentSound;
 
 ClassRegEntry directSoundClass(CDSDirectSound::ClassId, &objectClass, CDSDirectSound::CreateObject);
@@ -94,7 +85,7 @@ void CDSDirectSound::InitPrimary(HWND window, ushort channelCount, uint rate, us
         return;
     }
     if (SUCCEEDED(device->SetCooperativeLevel(window, DSSCL_EXCLUSIVE))) {
-        tWAVEFORMATEX format;
+        WAVEFORMATEX format;
         CDSApp::CDSApp_FillPCMWaveFormat(&format, channelCount, rate, bits);
         primaryBuffer = CreateSoundBuffer(channelCount, rate, bits, DSBCAPS_PRIMARYBUFFER, 0);
         if (SUCCEEDED(primaryBuffer->SetFormat(&format)) &&
@@ -120,13 +111,13 @@ void CDSDirectSound::StopAllAndReleaseCom() {
 }
 
 IDirectSoundBuffer* CDSDirectSound::CreateSoundBuffer(ushort channelCount, uint rate, ushort bits, uint flags, uint bytes) {
-    tWAVEFORMATEX format;
-    tWAVEFORMATEX* pcm = 0;
+    WAVEFORMATEX format;
+    WAVEFORMATEX* pcm = 0;
     if (!(flags & DSBCAPS_PRIMARYBUFFER)) {
         CDSApp::CDSApp_FillPCMWaveFormat(&format, channelCount, rate, bits);
         pcm = &format;
     }
-    DSBUFFERDESC1 description = {};
+    DSBUFFERDESC description = {};
     description.dwSize = sizeof(description);
     description.dwFlags = flags;
     description.dwBufferBytes = bytes;

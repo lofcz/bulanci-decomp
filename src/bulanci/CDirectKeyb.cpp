@@ -3,46 +3,6 @@
 #include "CDSSimpleException.h"
 #include "GameText.h"
 #include <string.h>
-#include <Guiddef.h>
-
-#define DIRECTINPUT_VERSION 0x0300
-#define DISCL_NONEXCLUSIVE 0x02
-#define DISCL_BACKGROUND 0x08
-
-struct _DIDATAFORMAT;
-struct DIDEVCAPS;
-struct DIDEVICEOBJECTINSTANCEW;
-struct DIDEVICEOBJECTDATA;
-struct DIPROPHEADER;
-typedef BOOL (__stdcall *LPDIENUMDEVICEOBJECTSCALLBACKW)(const DIDEVICEOBJECTINSTANCEW*, void*);
-
-struct IUnknown {
-    virtual HRESULT __stdcall QueryInterface(const GUID&, void**) = 0;
-    virtual ulong __stdcall AddRef() = 0;
-    virtual ulong __stdcall Release() = 0;
-};
-
-struct IDirectInputDeviceW : IUnknown {
-    virtual HRESULT __stdcall GetCapabilities(DIDEVCAPS*) = 0;
-    virtual HRESULT __stdcall EnumObjects(LPDIENUMDEVICEOBJECTSCALLBACKW, void*, DWORD) = 0;
-    virtual HRESULT __stdcall GetProperty(const GUID&, DIPROPHEADER*) = 0;
-    virtual HRESULT __stdcall SetProperty(const GUID&, const DIPROPHEADER*) = 0;
-    virtual HRESULT __stdcall Acquire() = 0;
-    virtual HRESULT __stdcall Unacquire() = 0;
-    virtual HRESULT __stdcall GetDeviceState(DWORD, void*) = 0;
-    virtual HRESULT __stdcall GetDeviceData(DWORD, DIDEVICEOBJECTDATA*, DWORD*, DWORD) = 0;
-    virtual HRESULT __stdcall SetDataFormat(const _DIDATAFORMAT*) = 0;
-    virtual HRESULT __stdcall SetEventNotification(HANDLE) = 0;
-    virtual HRESULT __stdcall SetCooperativeLevel(HWND, DWORD) = 0;
-};
-
-struct IDirectInputW : IUnknown {
-    virtual HRESULT __stdcall CreateDevice(const GUID&, IDirectInputDeviceW**, IUnknown*) = 0;
-};
-
-extern "C" HRESULT __stdcall DirectInputCreateW(HINSTANCE, DWORD, IDirectInputW**, IUnknown*);
-extern "C" const GUID GUID_SysKeyboard;
-extern "C" const _DIDATAFORMAT c_dfDIKeyboard;
 
 static inline void CheckInputResult(HRESULT result) {
     if (FAILED(result))

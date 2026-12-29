@@ -3,12 +3,6 @@
 #include "CDSApiException.h"
 #include "CDSDirectPlay.h"
 #include "CDSDirectXException.h"
-extern "C" {
-    __declspec(dllimport) HANDLE __stdcall CreateEventW(void*, BOOL, BOOL, const wchar_t*);
-    __declspec(dllimport) DWORD __stdcall WaitForSingleObject(HANDLE handle, DWORD timeout);
-    __declspec(dllimport) BOOL __stdcall SetEvent(HANDLE event);
-    __declspec(dllimport) BOOL __stdcall CloseHandle(HANDLE handle);
-}
 
 void CDSDirectPlaySender::Bind(DirectPlayConnection* peer, uint player) {
     connection = peer;

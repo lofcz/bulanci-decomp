@@ -2,12 +2,6 @@
 #include "IDSStream.h"
 #include "CDSSimpleException.h"
 
-struct _SYSTEMTIME {
-    WORD wYear, wMonth, wDayOfWeek, wDay;
-    WORD wHour, wMinute, wSecond, wMilliseconds;
-};
-extern "C" __declspec(dllimport) void __stdcall GetLocalTime(SYSTEMTIME* time);
-
 static int daysBeforeMonth[] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365 };
 
 bool CDate::IsLeapYear(int year) {

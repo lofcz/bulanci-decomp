@@ -8,7 +8,6 @@
 #include "CDSSimpleException.h"
 #include "CDSSafeStream.h"
 
-extern "C" __declspec(dllimport) DWORD __stdcall GetCurrentThreadId();
 extern CDSClassRegistry storageInterface;
 
 ClassRegEntry streamStorageClass(CDSStreamStorage::ClassId, &objectClass,

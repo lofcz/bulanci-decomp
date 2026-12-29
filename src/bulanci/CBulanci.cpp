@@ -38,8 +38,6 @@ extern ClassRegEntry jpegImageClass;
 extern "C" void __cdecl srand(uint seed);
 extern "C" void __cdecl qsort(void*, size_t, size_t, int (__cdecl *)(const void*, const void*));
 
-extern "C" __declspec(dllimport) DWORD __stdcall GetModuleFileNameW(HMODULE, wchar_t*, DWORD);
-
 enum { ModulePathCapacity = 4096, SplashDurationMs = 4000 };
 
 const wchar_t* bulanciRegistryPath = L"Software\\SleepTeam\\Bulanci";
@@ -72,10 +70,6 @@ const wchar_t* defaultLabels[CBulanciConfigStore::BindingCount] = {
 };
 const wchar_t* configEmptyString = L"";
 extern const wchar_t defaultLevel[] = L"0DDB62C1-2E2E-430c-A914-73AD2669796A";
-
-extern "C" __declspec(dllimport) wchar_t* __stdcall GetCommandLineW();
-
-extern "C" __declspec(dllimport) BOOL __stdcall DeleteFileW(const wchar_t* path);
 
 inline const wchar_t* FilePathOrEmpty(const CDsString& path) {
     return path.Buffer() ? path.Buffer() : emptyFilePath;

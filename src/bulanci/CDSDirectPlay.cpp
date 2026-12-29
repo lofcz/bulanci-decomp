@@ -1,4 +1,5 @@
 #include "CDSDirectPlay.h"
+#include <ObjBase.h>
 #include "CDSClassRegistry.h"
 #include "CDSDirectXException.h"
 #include "_Globals.h"
@@ -13,9 +14,6 @@ extern "C" {
     extern const CLSID CLSID_DirectPlay;
     extern const IID IID_IDirectPlay4A;
 }
-
-extern "C" __declspec(dllimport) HRESULT __stdcall CoCreateInstance(
-    const void* classId, void* outer, uint context, const void* interfaceId, void** result);
 
 BOOL __stdcall CDSDirectPlay::OnSession(const void* session, uint* timeout, uint flags, void* context) {
     SessionQuery* query = static_cast<SessionQuery*>(context);
@@ -109,11 +107,11 @@ void CDSDirectPlay::SetGuids(const Guid& provider, const Guid& application) {
     Shutdown();
     providerId = provider;
     applicationId = application;
-    HRESULT result = CoCreateInstance(&CLSID_DirectPlay, 0, CLSCTX_INPROC_SERVER, &IID_IDirectPlay4A,
+    HRESULT result = CoCreateInstance(CLSID_DirectPlay, 0, CLSCTX_INPROC_SERVER, IID_IDirectPlay4A,
                                       reinterpret_cast<void**>(&connection));
     if (FAILED(result))
         CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, result);
-    result = CoCreateInstance(&CLSID_DirectPlayLobby, 0, CLSCTX_INPROC_SERVER, &IID_IDirectPlayLobby3A,
+    result = CoCreateInstance(CLSID_DirectPlayLobby, 0, CLSCTX_INPROC_SERVER, IID_IDirectPlayLobby3A,
                               reinterpret_cast<void**>(&lobby));
     if (FAILED(result))
         CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, result);

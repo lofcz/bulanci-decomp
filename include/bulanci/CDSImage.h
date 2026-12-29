@@ -6,10 +6,9 @@
 #include "CDSRect.h"
 #include "CDSHeapBuffer.h"
 #include "CDSRasterBlit.h"
+#include <dxsdk_feb2007/Include/ddraw.h>
 
 extern ClassRegEntry imageClass;
-
-struct DrawSurfaceDesc;
 
 struct CDSColor {
     union {
@@ -117,7 +116,7 @@ public:
     void BlitOpaqueFallback(const RECT& dst, IDSImage* source, const RECT& src);
     void BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds, const uint* options);
     void FreeBuffers();
-    void BindFromSurfaceDesc(const DrawSurfaceDesc& desc);
+    void BindFromSurfaceDesc(const DDSURFACEDESC& desc);
     void SetBlitMask(uchar* plane);
     void NotifyDirtyRect(const RECT* areas, uint count);
     void NotifyMove(const Point* delta);

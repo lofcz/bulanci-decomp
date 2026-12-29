@@ -6,9 +6,6 @@
 #include <errno.h>
 #include <stdlib.h>
 
-extern "C" __declspec(dllimport) BOOL __stdcall GetExitCodeThread(HANDLE thread, DWORD* exitCode);
-extern "C" __declspec(dllimport) BOOL __stdcall CloseHandle(HANDLE handle);
-
 CDSClassRegistry runnableInterface(IDSRunnable::InterfaceId);
 
 ClassRegEntry workingThreadClass(CDSWorkingThread::ClassId, &objectClass,

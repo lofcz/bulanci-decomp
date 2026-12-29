@@ -22,8 +22,6 @@
 #define DPOPEN_JOIN 0x0001
 #define DPOPEN_CREATE 0x0002
 
-#define CLSCTX_INPROC_SERVER 0x0001
-
 extern "C" {
     extern const GUID DPSPGUID_TCPIP;
     extern const GUID DPSPGUID_IPX;

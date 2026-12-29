@@ -2,9 +2,12 @@
 
 #include "CDSImage.h"
 #include <stdio.h>
+#define XMD_H
+#undef FAR
 extern "C" {
 #include <jpeglib.h>
 }
+#undef XMD_H
 
 extern ClassRegEntry jpegImageClass;
 

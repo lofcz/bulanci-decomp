@@ -1,6 +1,6 @@
 """Compile a unit with VC8 and compare a contiguous function to the original PE.
 
-python scripts/match_leaf.py 0x422500 65 src/bulanci/_Globals.cpp --symbol '?ComputeSpatialPan@_Globals@@SAHPBURECT@@@Z'
+python scripts/match_leaf.py 0x422500 65 src/bulanci/_Globals.cpp --symbol '?ComputeSpatialPan@_Globals@@SAHPBUtagRECT@@@Z'
 
 Use the reviewed VA and byte count. Omit --symbol for single-function units.
 Pass --bind _name=0xVA for each referenced symbol, including import slots.

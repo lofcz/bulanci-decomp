@@ -3,8 +3,6 @@
 #include "CDSClassRegistry.h"
 #include "_Globals.h"
 
-extern "C" __declspec(dllimport) DWORD __stdcall GetCurrentThreadId();
-
 ClassRegEntry safeStreamClass(CDSSafeStream::ClassId, &objectClass, CDSSafeStream::CreateObject);
 
 CDSInterfaceLink safeStreamInterface(&safeStreamClass, &streamInterface,

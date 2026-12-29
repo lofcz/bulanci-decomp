@@ -2,21 +2,6 @@
 #include "_Globals.h"
 #include "CDSClassRegistry.h"
 
-extern "C" {
-    __declspec(dllimport) BOOL __stdcall CloseHandle(HANDLE);
-    __declspec(dllimport) HANDLE __stdcall CreateFileW(const wchar_t* path, DWORD access, DWORD share,
-        void* security, DWORD disposition, DWORD attributes, HANDLE templateFile);
-    __declspec(dllimport) BOOL __stdcall ReadFile(HANDLE, LPVOID, DWORD, DWORD*, void*);
-    __declspec(dllimport) BOOL __stdcall WriteFile(HANDLE, const void*, DWORD, DWORD*, void*);
-    __declspec(dllimport) BOOL __stdcall LockFile(HANDLE, DWORD, DWORD, DWORD, DWORD);
-    __declspec(dllimport) BOOL __stdcall UnlockFile(HANDLE, DWORD, DWORD, DWORD, DWORD);
-    __declspec(dllimport) DWORD __stdcall SetFilePointer(HANDLE, long, long*, DWORD);
-    __declspec(dllimport) DWORD __stdcall GetLastError();
-    __declspec(dllimport) BOOL __stdcall SetEndOfFile(HANDLE);
-    __declspec(dllimport) DWORD __stdcall GetFileSize(HANDLE, DWORD*);
-    __declspec(dllimport) BOOL __stdcall FlushFileBuffers(HANDLE);
-}
-
 static inline DWORD LowPart(longlong value) {
     return static_cast<DWORD>(value);
 }

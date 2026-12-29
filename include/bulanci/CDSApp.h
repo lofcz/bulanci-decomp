@@ -9,20 +9,6 @@
 #include "CDSMouse.h"
 #include "IDSStream.h"
 
-#pragma pack(push, 1)
-struct tWAVEFORMATEX {
-    WORD wFormatTag;
-    WORD nChannels;
-    DWORD nSamplesPerSec;
-    DWORD nAvgBytesPerSec;
-    WORD nBlockAlign;
-    WORD wBitsPerSample;
-    WORD cbSize;
-};
-#pragma pack(pop)
-
-struct IDirectDraw;
-
 class CDSApp : public CDSView {
 public:
     enum { ClassId = 0x18, KeyCount = 256 };
@@ -80,7 +66,7 @@ public:
 
 private:
     IDirectDraw* directDraw;
-    DrawSurface* primarySurface;
+    IDirectDrawSurface* primarySurface;
     CDSBackBuffer backBuffer;
     CDSRect displayBounds;
     int displayFormat;
@@ -119,7 +105,7 @@ public:
     virtual void OnActivateApp(bool activate);
     void InitDirectDraw();
     void UpdateDisplayBounds();
-    DrawSurface* CreateSurface(int width, int height, int caps);
+    IDirectDrawSurface* CreateSurface(int width, int height, int caps);
     void ReleaseDirectDraw();
     void OnDestroy();
     static LRESULT __stdcall WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
@@ -152,7 +138,7 @@ public:
     static void CDSApp_InitClock();
     static void CDSApp_UpdateClock();
     static void ReleaseResourceIndexSlots();
-    static void CDSApp_FillPCMWaveFormat(tWAVEFORMATEX* format, ushort channels, uint rate, ushort bits);
+    static void CDSApp_FillPCMWaveFormat(WAVEFORMATEX* format, ushort channels, uint rate, ushort bits);
     static void CDSApp_FreeAlphaBlendLut();
 
     uchar CDSApp_RestoreLostSurfaces();
