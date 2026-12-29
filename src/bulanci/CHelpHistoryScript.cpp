@@ -14,7 +14,7 @@ int CHelpHistoryScript::HhPassFirstSubExpr(CDSScript* script) {
 
 // !FUNC 0x00421750 BEGIN
 /* 421750-4217DC 0008C */
-CStaticText* CHelpHistoryScript::HhSetStaticTextStyleAttrs(CDSScript* script) {
+int CHelpHistoryScript::HhSetStaticTextStyleAttrs(CDSScript* script) {
     CStaticText* text = reinterpret_cast<CStaticText*>(script->ReadSubExpr());
     uchar count = script->ReadU8();
     uint* colors = static_cast<uint*>(_alloca(count * sizeof(uint)));
@@ -24,7 +24,7 @@ CStaticText* CHelpHistoryScript::HhSetStaticTextStyleAttrs(CDSScript* script) {
         *color = script->ReadSubExpr();
     }
     text->CStaticText_SetStyle(colors, count);
-    return text;
+    return reinterpret_cast<int>(text);
 }
 // !FUNC 0x00421750 END
 

@@ -9,7 +9,7 @@ public:
 	/* 4215C0 */ static int HhPassFirstSubExpr(CDSScript* script);
 	// !DECL 0x004215c0 END
 	// !DECL 0x00421750 BEGIN
-	/* 421750 */ static CStaticText* HhSetStaticTextStyleAttrs(CDSScript* script);
+	/* 421750 */ static int HhSetStaticTextStyleAttrs(CDSScript* script);
 	// !DECL 0x00421750 END
 	// !DECL 0x00422810 BEGIN
 	/* 422810 */ static int HhSetByteFieldAt0x18(CDSScript* script);
