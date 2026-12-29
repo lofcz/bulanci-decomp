@@ -60,11 +60,11 @@ void CListViewer::GetVisibleRect(CDSRect* rect) {
 /* 404290-404318 00088 */
 void CListViewer::CListViewer_IndexToItemRect(int index, RECT* rect) {
     if (layoutFlags & ByColumn) {
-        int rows = height / itemSize.y;
+        int rows = extent.y / itemSize.y;
         rect->left = index / rows;
         rect->top = index - rect->left * rows;
     } else {
-        int columns = width / itemSize.x;
+        int columns = extent.x / itemSize.x;
         rect->top = index / columns;
         rect->left = index - rect->top * columns;
     }
@@ -91,8 +91,7 @@ void CListViewer::InvalidateItem(Item* item) {
 /* 404390-4044E3 00153 */
 void CListViewer::UpdateContentSize(const RECT& area) {
     if (!items.size) {
-        width = 0;
-        height = 0;
+        extent.Set(0, 0);
         return;
     }
 
@@ -133,14 +132,14 @@ void CListViewer::UpdateContentSize(const RECT& area) {
     }
     int lines = (items.size + perLine - 1) / perLine;
     if (byColumn) {
-        height = perLine;
-        width = lines;
+        extent.y = perLine;
+        extent.x = lines;
     } else {
-        width = perLine;
-        height = lines;
+        extent.x = perLine;
+        extent.y = lines;
     }
-    width *= itemSize.x;
-    height *= itemSize.y;
+    extent.x *= itemSize.x;
+    extent.y *= itemSize.y;
 }
 // !FUNC 0x00404390 END
 
@@ -180,13 +179,13 @@ CListViewer::Item* CListViewer::HitTestItem(int x, int y) {
     int index;
     if (layoutFlags & ByColumn) {
         int row = y / itemSize.y;
-        int rows = height / itemSize.y;
+        int rows = extent.y / itemSize.y;
         if (row == rows)
             return 0;
         index = (x / itemSize.x) * rows + row;
     } else {
         int column = x / itemSize.x;
-        int columns = width / itemSize.x;
+        int columns = extent.x / itemSize.x;
         if (column == columns)
             return 0;
         index = (y / itemSize.y) * columns + column;
@@ -229,8 +228,7 @@ void CListViewer::ClearContent() {
         item->ReleaseObject();
     }
     items.Clear();
-    width = 0;
-    height = 0;
+    extent.Set(0, 0);
     UpdateScrollbars(bounds);
 }
 // !FUNC 0x00405c40 END
@@ -314,14 +312,12 @@ void CListViewer::RenderContent(const RECT& area) {
         visible = rect;
         visible.Intersect(previous);
         if (!visible.IsEmpty()) {
-            surface->ResetClip();
-            surface->clip.Intersect(visible);
+            surface->SetClip(visible);
             RenderItem(rect, item);
         }
         item = NextVisibleItem(item);
     }
-    surface->ResetClip();
-    surface->clip.Intersect(previous);
+    surface->SetClip(previous);
 }
 // !FUNC 0x00406d00 END
 

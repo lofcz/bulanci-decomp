@@ -9,7 +9,7 @@
 class CScroller : public CDSView, public IDSUpdated {
 protected:
     CDSImage::Point scroll;
-    int width, height;
+    CDSImage::Point extent;
     CScrollBar* horizontal;
     CScrollBar* vertical;
     int scrollCount;

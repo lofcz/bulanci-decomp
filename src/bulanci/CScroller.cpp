@@ -15,7 +15,7 @@ void CScroller::OnTimer(uint) {
 
 // !FUNC 0x004033d0 BEGIN
 CScroller::CScroller()
-    : width(0), height(0), horizontal(0), vertical(0) {}
+    : horizontal(0), vertical(0) {}
 // !FUNC 0x004033d0 END
 
 // !FUNC 0x00403470 BEGIN
@@ -96,11 +96,9 @@ void CScroller::Render() {
     previous = surface->clip;
     visible.Intersect(previous);
     if (!visible.IsEmpty()) {
-        surface->ResetClip();
-        surface->clip.Intersect(visible);
+        surface->SetClip(visible);
         RenderContent(area);
-        surface->ResetClip();
-        surface->clip.Intersect(previous);
+        surface->SetClip(previous);
     }
 }
 // !FUNC 0x004057c0 END
@@ -139,7 +137,7 @@ bool CScroller::CDSView_OnKeyUp(uchar key, bool repeat) {
 
 // !FUNC 0x004089c0 BEGIN
 /* 4089C0-408BF2 00232 */
-CScroller::CScroller(ViewRect area) : width(0), height(0)
+CScroller::CScroller(ViewRect area)
 {
     bounds.SetOrigin(area.topLeft);
     bounds.SetCorner(area.bottomRight.x, area.bottomRight.y);
@@ -189,14 +187,14 @@ void CScroller::UpdateScrollbars(const RECT& area) {
     int availableHeight = area.bottom - area.top - 6;
     bool needX, needY;
     for (int pass = 0; pass < 2; ++pass) {
-        needX = width > availableWidth;
-        needY = height > availableHeight;
+        needX = extent.x > availableWidth;
+        needY = extent.y > availableHeight;
         availableWidth = area.right - (needY ? thickness : 0) - area.left - 6;
         availableHeight = area.bottom - (needX ? thickness : 0) - area.top - 6;
     }
-    horizontal->CScrollBar_SetScrollRange(0, needX ? width - availableWidth : 0);
+    horizontal->CScrollBar_SetScrollRange(0, needX ? extent.x - availableWidth : 0);
     horizontal->SetSize(needY ? viewWidth - thickness - 6 : viewWidth - 6, thickness);
-    vertical->CScrollBar_SetScrollRange(0, needY ? height - availableHeight : 0);
+    vertical->CScrollBar_SetScrollRange(0, needY ? extent.y - availableHeight : 0);
     vertical->SetSize(thickness, needX ? viewHeight - thickness - 6 : viewHeight - 6);
     CDSImage::Point offset;
     offset.y = vertical->value;
