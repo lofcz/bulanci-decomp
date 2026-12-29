@@ -83,6 +83,8 @@ FOOTER = """\
 
 
 DECLARATIONS = {
+    # Thread code-page lookup used by the ATL string conversion paths.
+    "PTR_AtlGetThreadACPThunk_004afbfc": "unsigned int (__stdcall *PTR_AtlGetThreadACPThunk_004afbfc)()",
     # Storage and resource class descriptors initialized by 42E910.
     "DAT_004b7cb8": "ClassRegEntry DAT_004b7cb8",
     "DAT_004b7edc": "ClassRegEntry DAT_004b7edc",

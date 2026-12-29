@@ -1247,7 +1247,7 @@ extern unsigned char LAB_0047afd3;
 extern unsigned char LAB_0047ee91;
 
 /* PTR_AtlGetThreadACPThunk_ (1) */
-extern unsigned char PTR_AtlGetThreadACPThunk_004afbfc;
+extern unsigned int (__stdcall *PTR_AtlGetThreadACPThunk_004afbfc)();
 
 /* PTR_ClientToScreen_ (1) */
 extern unsigned char PTR_ClientToScreen_0047f1ec;
