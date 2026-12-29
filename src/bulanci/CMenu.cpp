@@ -53,7 +53,7 @@ void CMenu::SetButtonsBright(bool bright) {
     CDSBitmap* buttons[] = {
         switches[HistoryTab], switches[ExitTab], tabs[HistoryTab].normal, tabs[ExitTab].normal
     };
-    for (int i = 0; i < int(sizeof(buttons) / sizeof(*buttons)); ++i) {
+    for (int i = 0; i < int(_countof(buttons)); ++i) {
         CDSBitmap* button = buttons[i];
         button->GetImage()->opacity = bright ? ControlColor::Opaque : DimmedOpacity;
         button->Invalidate(0, false);

@@ -1,7 +1,6 @@
 #include "CDSMemoryException.h"
 #include "CDSClassRegistry.h"
-
-extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
+#include <wchar.h>
 
 ClassRegEntry CDSMemoryException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
 

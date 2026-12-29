@@ -3,8 +3,7 @@
 #include "CDSStaticTexts.h"
 #include "CDSApiException.h"
 #include "CDSSimpleException.h"
-
-extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
+#include <wchar.h>
 
 ClassRegEntry CDSException::classInfo(ClassId, &CDSObject::classInfo, 0);
 

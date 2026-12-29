@@ -34,9 +34,7 @@
 #include "CMenu.h"
 #include "CGunMouse.h"
 #include "CDate.h"
-
-extern "C" void __cdecl srand(uint seed);
-extern "C" void __cdecl qsort(void*, size_t, size_t, int (__cdecl *)(const void*, const void*));
+#include <stdlib.h>
 
 enum { ModulePathCapacity = 4096, SplashDurationMs = 4000 };
 
@@ -346,7 +344,7 @@ void* __cdecl CBulanci::CreateObject() {
 void CBulanci::OnCreate() {
     srand(CDateTime::LocalTime().time.ToMilliseconds());
     CDSApp::OnCreate();
-    BuildResourceBank(startupResources, sizeof(startupResources) / sizeof(startupResources[0]), 0);
+    BuildResourceBank(startupResources, _countof(startupResources), NULL);
     defaultSoundBank.Reset(resources->GetResourceAs<CDSAudioBank>(GameResource::DefaultSoundBank));
     ResizeClientAndDisplayMode(ScreenWidth, ScreenHeight, CDSRasterBlit::BGRA32, true, true);
     PostEventIfPresent(this, CDSEventRecord::Command, GameEvent::ShowSplash, 0, 0);

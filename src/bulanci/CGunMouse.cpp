@@ -7,8 +7,8 @@
 #include <stdlib.h>
 #include <new>
 
-static uint gunMouseTracks[3] = { GameResource::CursorDotA, GameResource::CursorDotB, GameResource::CursorDotC };
-enum { DotTrackCount = sizeof(gunMouseTracks) / sizeof(gunMouseTracks[0]) };
+static uint gunMouseTracks[] = { GameResource::CursorDotA, GameResource::CursorDotB, GameResource::CursorDotC };
+enum { DotTrackCount = _countof(gunMouseTracks) };
 
 void CGunMouse::Deactivate() {
     active = false;

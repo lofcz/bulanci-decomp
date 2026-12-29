@@ -1,4 +1,5 @@
 #include "CDSStaticTexts.h"
+#include <stdlib.h>
 
 const wchar_t* gameEmptyString = L"";
 const wchar_t* gameLineBreak = L"\r\n";
@@ -171,6 +172,6 @@ static const wchar_t* textTable[] = {
     L"Download",
 };
 
-STATIC_ASSERT(sizeof(textTable) / sizeof(textTable[0]) == GameText::Count);
+STATIC_ASSERT(_countof(textTable) == GameText::Count);
 
 CDSStaticTexts gameTexts(textTable, GameText::Count);

@@ -92,7 +92,7 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
                 if (width > maxWidth)
                     maxWidth = width;
                 ++lineCount;
-                if (lineCount > sizeof(lines) / sizeof(lines[0]))
+                if (lineCount > _countof(lines))
                     CDSMemoryException::ThrowBadAlloc(lineCount * sizeof(TextLine));
                 break;
             case TextStyle::Center:

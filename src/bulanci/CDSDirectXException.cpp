@@ -203,7 +203,7 @@ DirectXError directPlayErrors[] = {
 ClassRegEntry CDSDirectXException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
 
 const wchar_t* CDSDirectXException::LookupHresultName(int result) {
-    int count = sizeof(directPlayErrors) / sizeof(*directPlayErrors);
+    int count = _countof(directPlayErrors);
     while (count) {
         --count;
         if (directDrawErrors[count].code == result)

@@ -50,7 +50,7 @@ void CDSAudioPlayer::SetChannelBalance(int balance) {
     int levels[2];
     levels[EffectsChannel - 1] = balance < 0 ? balance * attenuationStep : DSBVOLUME_MAX;
     levels[MusicChannel - 1] = balance > 0 ? balance * -attenuationStep : DSBVOLUME_MAX;
-    ApplyChannelVolumes(levels, sizeof(levels) / sizeof(*levels));
+    ApplyChannelVolumes(levels, _countof(levels));
 }
 
 void CDSAudioPlayer::SetVolumePercent(int percent) {

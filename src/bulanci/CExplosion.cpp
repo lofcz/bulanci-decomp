@@ -98,7 +98,7 @@ void CExplosion::ApplyAreaDamage() {
     center.BottomRight().Set(bottomRight);
     center.TopLeft().Set(topLeft);
     DamageAtPoint(center, entities, count, true, GameDirection::Left);
-    int direction = sizeof(directions) / sizeof(directions[0]);
+    int direction = _countof(directions);
     while (direction--) {
         CDSRect point = center;
         const int dx = directions[direction].x;
