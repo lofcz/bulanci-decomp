@@ -44,7 +44,7 @@ public:
     /* 403020 */ virtual void OnMouseLeave(const int* point);
     // !DECL 0x00403020 END
     // !DECL 0x00403ac0 BEGIN
-    /* 403AC0 */ void CRadio_Render(void* param_1);
+virtual void Render();
     // !DECL 0x00403ac0 END
     // !DECL 0x00403cc0 BEGIN
     /* 403CC0 */ void SetSelected(uchar index);

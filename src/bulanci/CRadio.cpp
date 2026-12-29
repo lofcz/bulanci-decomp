@@ -61,9 +61,68 @@ void CRadio::OnMouseLeave(const int*) {
 }
 // !FUNC 0x00403020 END
 
+static inline void SetRadioIconRect(RECT& area, const RECT& bounds, int side) {
+    area.left = bounds.left;
+    area.top = bounds.top;
+    area.right = area.left + side;
+    area.bottom = area.top + side;
+}
+
+static inline void SetRadioLabelRect(RECT& area, int width, int side, const RECT& bounds) {
+    area.top = bounds.top;
+    area.left = bounds.left + 11 + side;
+    area.right = area.left + width - side - 11;
+    area.bottom = bounds.top + side;
+}
+
 // !FUNC 0x00403ac0 BEGIN
 /* 403AC0-403CB6 001F6 */
-void CRadio::CRadio_Render(void* param_1) { STUB_BODY(); }
+void CRadio::Render() {
+    int side = images[0]->dimensions.y;
+    RECT icon, label;
+    SetRadioIconRect(icon, screenBounds, side);
+    SetRadioLabelRect(label, screenBounds.right - screenBounds.left, side, screenBounds);
+    uint tint = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
+    if (tint != 0x909090) {
+        for (int i = 0; i < 5; ++i)
+            images[i]->opacity = static_cast<uchar>(tint);
+        style.color = tint;
+    }
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSImage::Raster* raster = app->GetBackBuffer();
+    uchar rows = static_cast<uchar>(options.size);
+    for (uchar row = 0; row < rows; ++row) {
+        Option* item = static_cast<Option*>(options.entries[row]);
+        int state = 4;
+        if (row != pressed) {
+            state = 0;
+            if (row == selected)
+                state = 2;
+            if (row == hovered)
+                ++state;
+        }
+        if (item->flags & 1) {
+            images[state]->opacity = 0x30;
+            style.color = 0x303030;
+        }
+        raster->BlitDispatch(&icon, images[state], 0, 0);
+        font.value->LayOutAndRender(
+            CStaticText::DisplayText(item->label), &label, raster, &style.flags);
+        if (item->flags & 1) {
+            images[state]->opacity = static_cast<uchar>(tint);
+            style.color = tint;
+        }
+        icon.top += side + 2;
+        icon.bottom += side + 2;
+        label.top += side + 2;
+        label.bottom += side + 2;
+    }
+    if (tint != 0x909090) {
+        for (int i = 0; i < 5; ++i)
+            images[i]->opacity = 255;
+        style.color = 0xffffffff;
+    }
+}
 // !FUNC 0x00403ac0 END
 
 // !FUNC 0x00403cc0 BEGIN
