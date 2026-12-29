@@ -5,12 +5,31 @@
 #include "CDSVideoPlayer.h"
 #include "ODSImage.h"
 
-struct CGunMouseCoordQueue {
+struct CDSPointArray {
 	CDSImage::Point* points;
 	int capacity;
+
+	CDSPointArray() : points(0), capacity(0) {}
+	// !DECL 0x00424400 BEGIN
+	/* 424400 */ static void Construct(CDSImage::Point* first, int size);
+	// !DECL 0x00424400 END
+	// !DECL 0x004250c0 BEGIN
+	/* 4250C0 */ void Resize(int size);
+	// !DECL 0x004250c0 END
+	// !DECL 0x00425450 BEGIN
+	/* 425450 */ ~CDSPointArray() { Resize(0); }
+	// !DECL 0x00425450 END
+
+private:
+	CDSPointArray(const CDSPointArray&);
+	CDSPointArray& operator=(const CDSPointArray&);
+};
+
+struct CGunMouseCoordQueue : CDSPointArray {
 	int count;
 	int head;
 
+	CGunMouseCoordQueue() : count(0), head(0) {}
 	// !DECL 0x00423ac0 BEGIN
 	/* 423AC0 */ void Clear();
 	// !DECL 0x00423ac0 END
@@ -20,6 +39,9 @@ struct CGunMouseCoordQueue {
 	// !DECL 0x004243b0 BEGIN
 	/* 4243B0 */ bool Pop(CDSImage::Point& point);
 	// !DECL 0x004243b0 END
+	// !DECL 0x004253d0 BEGIN
+	/* 4253D0 */ bool Reserve(int size);
+	// !DECL 0x004253d0 END
 };
 
 // src: RTTI The image observer at 0x483794 is the second base of CGunMouse.

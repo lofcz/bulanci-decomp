@@ -2,6 +2,8 @@
 
 // !PROLOGUE BEGIN
 #include "Runtime.h"
+#include "_Globals.h"
+#include <new>
 // !PROLOGUE END
 
 // !FUNC 0x004238e0 BEGIN
@@ -91,6 +93,16 @@ bool CGunMouseCoordQueue::Pop(CDSImage::Point& point) {
 }
 // !FUNC 0x004243b0 END
 
+// !FUNC 0x00424400 BEGIN
+/* 424400-424424 00024 */
+void CDSPointArray::Construct(CDSImage::Point* first, int size) {
+    while (size--) {
+        new (first) CDSImage::Point;
+        ++first;
+    }
+}
+// !FUNC 0x00424400 END
+
 // !FUNC 0x00424610 BEGIN
 /* 424610-4249A7 00397 */
 void CGunMouse::CGunMouse_Draw(void*) { STUB_BODY(); }
@@ -100,6 +112,38 @@ void CGunMouse::CGunMouse_Draw(void*) { STUB_BODY(); }
 /* 4249B0-424BC0 00210 */
 void CGunMouse::CGunMouse_Erase(uchar) { STUB_BODY(); }
 // !FUNC 0x004249b0 END
+
+// !FUNC 0x004250c0 BEGIN
+/* 4250C0-425123 00063 */
+void CDSPointArray::Resize(int size) {
+    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
+    if (size > capacity) {
+        points = static_cast<CDSImage::Point*>(allocator->Runtime_ReallocOrThrow(points, size * sizeof(*points)));
+        Construct(points + capacity, size - capacity);
+        capacity = size;
+    } else if (size < capacity) {
+        points = static_cast<CDSImage::Point*>(allocator->Runtime_ReallocOrThrow(points, size * sizeof(*points)));
+        capacity = size;
+    }
+}
+// !FUNC 0x004250c0 END
+
+// !FUNC 0x004253d0 BEGIN
+/* 4253D0-4253F6 00026 */
+bool CGunMouseCoordQueue::Reserve(int size) {
+    if (count == 0) {
+        Resize(size);
+        head = 0;
+        return true;
+    }
+    return false;
+}
+// !FUNC 0x004253d0 END
+
+// !FUNC 0x00425450 BEGIN
+/* 425450-425458 00008 */
+// Inline point storage destructor.
+// !FUNC 0x00425450 END
 
 // !FUNC 0x00425730 BEGIN
 /* 425730-425846 00116 */
