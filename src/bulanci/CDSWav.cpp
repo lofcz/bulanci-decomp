@@ -5,17 +5,8 @@
 #include "CDSDirectSound.h"
 #include "CDSEasyMemStream.h"
 #include "IDSStream.h"
-STATIC_ASSERT(sizeof(IDSAudioSource) == 0x14);
 STATIC_ASSERT(sizeof(CDSWav) == 0x30);
 // !PROLOGUE END
-
-// !FUNC 0x0047d870 BEGIN
-CDSClassRegistry DAT_004b83c0(15); // IDSAudioSource
-// !FUNC 0x0047d870 END
-
-// !FUNC 0x0047ec60 BEGIN
-// VC8 generates the exit callback for DAT_004b83c0.
-// !FUNC 0x0047ec60 END
 
 // !FUNC 0x0047d950 BEGIN
 ClassRegEntry DAT_004b8410(0x29, &DAT_004b7bfc, CDSWav::CreateObject);
@@ -50,13 +41,6 @@ void* CDSWav::CreateObject() {
 }
 // !FUNC 0x0043b9f0 END
 
-// !FUNC 0x0041a510 BEGIN
-/* 41A510-41A516 00006 */
-CDSClassRegistry* IDSAudioSource::GetInterfaceTypeInfo() {
-    return &DAT_004b83c0;
-}
-// !FUNC 0x0041a510 END
-
 // !FUNC 0x0041a520 BEGIN
 /* 41A520-41A526 00006 */
 ClassRegEntry* CDSWav::GetObjectClassTable() {
@@ -70,22 +54,6 @@ void CDSWav::ReleaseObject() {
     ReleaseRef();
 }
 // !FUNC 0x00433040 END
-
-// !FUNC 0x00439fe0 BEGIN
-/* 439FE0-439FF2 00012 */
-IDSAudioSource::~IDSAudioSource() {
-    if (deviceBuffer)
-        deviceBuffer->Release();
-}
-// !FUNC 0x00439fe0 END
-
-// !FUNC 0x0043a000 BEGIN
-/* 43A000-43A029 00029 */
-uint IDSAudioSource::DurationMs() const {
-    uint bytesPerSecond = (format.bitsPerSample >> 3) * format.channels * format.rate;
-    return static_cast<uint>(static_cast<ulonglong>(format.length) * 1000 / bytesPerSecond);
-}
-// !FUNC 0x0043a000 END
 
 // !FUNC 0x0043b950 BEGIN
 /* 43B950-43B953 00003 */
@@ -126,7 +94,7 @@ void CDSWav::GetSourceInfo() {
     if (type->id == 0x27)
         return;
 
-    CDSDirectSound* sound = *reinterpret_cast<CDSDirectSound**>(&DAT_004b84bc);
+    CDSDirectSound* sound = currentSound;
     if (!sound->HasAudioDevice())
         return;
 

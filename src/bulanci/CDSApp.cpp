@@ -91,6 +91,21 @@ STATIC_ASSERT(sizeof(CDSApp) == 0x280);
 STATIC_ASSERT(sizeof(tWAVEFORMATEX) == 18);
 // !PROLOGUE END
 
+const wchar_t* PTR_u_Windowed_004afc9c = L"Windowed";
+const wchar_t* PTR_DAT_004afca0 = L"";
+const wchar_t* PTR_DAT_004afca4 = L"\r\n";
+
+HINSTANCE DAT_004b3b18;
+HWND DAT_004b3b1c;
+CDSView* DAT_004b3b88;
+CDSView* DAT_004b3b8c;
+CDSView* DAT_004b3b90;
+CDSRect DAT_004b3b9c;
+unsigned int DAT_004b3bd8;
+unsigned int DAT_004b3bdc;
+unsigned int DAT_004b7bf8;
+void* DAT_004b84f8;
+
 // !FUNC 0x0047c570 BEGIN
 ClassRegEntry DAT_004b3b20(0x18, &DAT_004b3bac, CDSApp::CreateObject);
 // !FUNC 0x0047c570 END

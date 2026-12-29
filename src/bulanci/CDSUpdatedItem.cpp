@@ -7,20 +7,14 @@
 STATIC_ASSERT(sizeof(IDSUpdated::EventSlot) == 0x1c);
 STATIC_ASSERT(sizeof(CDSUpdatedItem) == 8);
 STATIC_ASSERT(sizeof(CDSCollection) == 0x18);
-STATIC_ASSERT(sizeof(IDSUpdated) == 0x18);
 
 static inline uint SchedulerTimeMs() {
     return DAT_004b3bd8;
 }
 // !PROLOGUE END
 
-// !FUNC 0x0047c7f0 BEGIN
-CDSClassRegistry DAT_004b7c40(5); // IDSUpdated
-// !FUNC 0x0047c7f0 END
-
-// !FUNC 0x0047e680 BEGIN
-// VC8 generates the exit callback for DAT_004b7c40.
-// !FUNC 0x0047e680 END
+CDSCollection* DAT_004b7be8;
+unsigned int DAT_004b7bec;
 
 // !FUNC 0x0047c8d0 BEGIN
 ClassRegEntry updatedItemClass(0x53, &DAT_004b7bfc, CDSUpdatedItem::CreateObject);
@@ -36,13 +30,6 @@ void* CDSUpdatedItem::CreateObject() {
     return new CDSUpdatedItem;
 }
 // !FUNC 0x0042eee0 END
-
-// !FUNC 0x004034d0 BEGIN
-/* 4034D0-4034D6 00006 */
-CDSClassRegistry* IDSUpdated::GetInterfaceTypeInfo() {
-    return &DAT_004b7c40;
-}
-// !FUNC 0x004034d0 END
 
 // 41BAB0 calls the shared empty hook at 467430 on its IDSUpdated base
 // immediately before reading the number of registered timer slots.
