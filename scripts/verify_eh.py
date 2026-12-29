@@ -9,6 +9,7 @@ from functools import lru_cache
 
 import match_leaf as leaf
 from eh.coff import parse
+from eh.destructors import folds
 from eh.funcinfo import PEReader, iter_func_infos
 from eh.runtime import archive_helpers, verified_bindings
 from eh.throw_map import locate_catch, locate_throw
@@ -422,9 +423,21 @@ def verify_all(rows, objects, trusted=None):
                     "sections": [],
                     "reason": str(e)[:140],
                 }
+    # Compare folded destructors only inside EH pairs. They never become
+    # independent owners, throw graph bindings, or additional code coverage.
+    aliases = folds(
+        {va: r for va, (_, r, _) in valid.items()},
+        {r["source"]: obj for obj, r, _ in valid.values()},
+        trust,
+    )
+    comparisons = trust | {name: trust[owner] for name, owner in aliases.items()}
     throws = {}
     for key, (obj, r, refs) in valid.items():
-        results[key] = verify_owner(obj, r, trust)
+        result = results[key] = verify_owner(obj, r, comparisons)
+        if result["status"] == "exact":
+            used = result["sections"][0]["externals"].keys() & aliases.keys()
+            if used:
+                result["folded"] = {name: aliases[name] for name in sorted(used)}
         graphs = check_throws(obj, r, refs, trust)
         if graphs:
             throws[key] = graphs
