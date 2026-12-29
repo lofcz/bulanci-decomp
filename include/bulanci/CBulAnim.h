@@ -7,6 +7,11 @@
 class CBulAnim : public CDSAnim {
     uchar team;
 public:
+    CBulAnim() {}
+    CBulAnim(int x, int y, uchar slot) : CDSAnim(x, y, 0, 0), team(slot) {
+        EnableEvents(0x200);
+    }
+
 	// !DECL 0x0040afd0 BEGIN
 	/* 40AFD0 */ void ApplyTeamPalette(uchar color);
 	// !DECL 0x0040afd0 END
