@@ -406,19 +406,75 @@ ClassRegEntry* CBulanek::GetObjectClassTable() {
 // !FUNC 0x00418ee0 END
 
 // !FUNC 0x004192b0 BEGIN
-/* 4192B0-41947A 001CA */
-uint CBulanek::CBulanek_CheckSlotCollision(uchar param_1) { STUB_BODY(); return 0; }
+/* 4192B0-4194AC 001FC */
+// src: reasoned from the three direction tables at 41947C, 41948C and 41949C.
+bool CBulanek::CheckSlotCollision(uchar targetSlot, int direction) {
+    if (game->FirstLocalPlayer())
+        return false;
+    CGameView* target = gaming->CGaming_GetObjectAtSlotSafe(targetSlot);
+    if (!target)
+        return false;
+    CDSRect gap(0, 0, 0, 0), actor(0, 0, 0, 0);
+    target->GetWorldCollisionRect(&gap);
+    GetWorldCollisionRect(&actor);
+    switch (direction) {
+    case 2: gap.top = gap.bottom; gap.bottom = actor.top; break;
+    case 3: gap.bottom = gap.top; gap.top = actor.bottom; break;
+    case 0: gap.left = gap.right; gap.right = actor.left; break;
+    case 1: gap.right = gap.left; gap.left = actor.right; break;
+    }
+    switch (direction) {
+    case 2:
+    case 3:
+        gap.left = gap.left > actor.left ? gap.left : actor.left;
+        gap.right = gap.right > actor.right ? actor.right : gap.right;
+        break;
+    case 0:
+    case 1:
+        gap.top = gap.top > actor.top ? gap.top : actor.top;
+        gap.bottom = gap.bottom > actor.bottom ? actor.bottom : gap.bottom;
+        break;
+    }
+    const CDSRect initial = gap;
+    CGameView* hits[64];
+    int count = gaming->CExplosion_CollectEntitiesInBlastRect(&gap, hits, 1);
+    for (int i = 0; i < count; ++i) {
+        CDSRect hit(0, 0, 0, 0);
+        hits[i]->GetWorldCollisionRect(&hit);
+        gap.Union(hit);
+    }
+    switch (direction) {
+    case 2:
+    case 3:
+        if (initial.left != gap.left && initial.right != gap.right)
+            return false;
+        // Vertical movement also tests the span along the direction of travel.
+    case 0:
+    case 1:
+        if (initial.top != gap.top && initial.bottom != gap.bottom)
+            return false;
+    }
+    return true;
+}
 // !FUNC 0x004192b0 END
 
 // !FUNC 0x004194b0 BEGIN
-/* 4194B0-4194C7 00017 */
-uint CBulanek::CBulanek_TryApplyPickupMask(uint param_1, uint param_2) { STUB_BODY(); return 0; }
+/* 4194B0-419525 00075 */
+// src: reasoned from the timer and event masks at 420B30 and 420D40.
+bool CBulanek::CheckSlotMaskCollisions(uint mask, int direction) {
+    if (game->FirstLocalPlayer())
+        return false;
+    for (uchar index = 0; mask; ++index) {
+        uint bit = 1u << index;
+        if (mask & bit) {
+            if (CheckSlotCollision(index, direction))
+                return true;
+            mask &= ~bit;
+        }
+    }
+    return false;
+}
 // !FUNC 0x004194b0 END
-
-// !FUNC 0x004194c7 BEGIN
-/* 4194C7-419525 0005E */
-uint CBulanek::CBulanek_CheckSlotMaskCollisions(uint param_1, uint param_2, uint param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x004194c7 END
 
 // !FUNC 0x00419560 BEGIN
 /* 419560-4195B9 00059 */

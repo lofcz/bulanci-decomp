@@ -9,12 +9,13 @@ const adapt = (name, result, args) =>
 const traceShot = adapt("TraceShot", "uint", ["pointer", "pointer", "int", "pointer"]);
 const traceActor = adapt("TraceActor", "uint", ["pointer", "pointer", "pointer"]);
 const traceMovement = adapt("TraceMovement", "uint", ["pointer", "pointer", "pointer"]);
+const traceSlot = adapt("TraceSlot", "uint", ["pointer", "pointer", "uint", "int", "uint8", "pointer"]);
 const union = adapt("UnionRectangles", "void", ["pointer", "pointer"]);
 const renderShot = adapt("RenderShot", "void", ["pointer", "pointer", "pointer"]);
 const visiblePixels = adapt("VisiblePixels", "uint", ["pointer", "pointer", "pointer", "uint"]);
 const compare = new NativeFunction(Process.getModuleByName("msvcrt.dll").getExportByName("memcmp"),
     "int", ["pointer", "pointer", "uint"], {traps: "none"});
-const results = {unions: 0, movement: 0, zones: 0, trackedZones: 0, pistol: 0,
+const results = {unions: 0, slots: 0, masks: 0, queried: 0, movement: 0, zones: 0, trackedZones: 0, pistol: 0,
                  shotgun: 0, rendered: 0, visiblePistol: 0, visibleShotgun: 0};
 const traces = {};
 const shots = {};
@@ -26,6 +27,29 @@ function check(name, actual, candidate) {
     if (JSON.stringify(actual) !== JSON.stringify(candidate))
         throw Error(name + " differs, game [" + actual + "] candidate [" + candidate + "]");
     results[name]++;
+}
+
+// Compare the native read-only queries in the same live scene. Include empty
+// slots, individual visible players, mixed masks, and all four directions.
+const slotQuery = new NativeFunction(at(0x4192b0), "uint8", ["pointer", "uint8", "int"],
+    {abi: "thiscall", traps: "none"});
+const maskQuery = new NativeFunction(at(0x4194b0), "uint8", ["pointer", "uint", "int"],
+    {abi: "thiscall", traps: "none"});
+
+function checkSlots(actor) {
+    for (let direction = 0; direction < 4; direction++) {
+        for (const [name, query, targets] of [
+            ["slots", slotQuery, [0, 1, 2, 3, 255]],
+            ["masks", maskQuery, [0, 1, 2, 4, 8, 15, 14]]
+        ]) {
+            for (const target of targets) {
+                const expected = query(actor, target, direction);
+                const count = traceSlot(base, actor, target, direction, +(query === maskQuery), words);
+                if (count > 1) results.queried++;
+                check(name, expected, words.add((count - 1) * 4).readU32());
+            }
+        }
+    }
 }
 
 function checkUnions() {
@@ -63,6 +87,7 @@ Interceptor.attach(at(0x41af70), {
     onEnter() {
         const actor = this.context.ecx;
         if (actor.add(0x70).readU8() >= 4 || actor.add(0x84).readPointer().isNull()) return;
+        if (actor.add(0x70).readU8() === 0 && results.slots < 100) checkSlots(actor);
         Memory.copy(moving, actor, 0x19c);
         Memory.copy(viewMethods, actor.readPointer(), 0x80);
         viewMethods.add(0x20).writePointer(captureMove);
@@ -222,6 +247,7 @@ Interceptor.attach(at(0x429930), {
             if (!visiblePixels(shot.before, shot.after, pixels, length / 2)) continue;
             const key = name === "pistol" ? "visiblePistol" : "visibleShotgun";
             if (++results[key] === 1) send(name, pixels.readByteArray(length));
+            if (Object.values(results).every(Boolean)) send("covered");
         }
     }
 });

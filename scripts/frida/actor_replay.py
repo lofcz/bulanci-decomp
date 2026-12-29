@@ -26,6 +26,8 @@ METHODS = {
     "CBulanek": {
         "00417410": "?CopyCollisionRectLocal@CBulanek@@",
         "00417460": "?OffsetCollisionRectByFacing@CBulanek@@",
+        "004192b0": "?CheckSlotCollision@CBulanek@@",
+        "004194b0": "?CheckSlotMaskCollisions@CBulanek@@",
         "004195f0": "?ClampMoveRectByCollision@CBulanek@@",
         "0041af70": "?StepMovementAndCollision@CBulanek@@",
         "0041fb90": "?CDSView_SetRect@CBulanek@@",
@@ -119,6 +121,8 @@ def run_game(work, output):
             done.set()
         elif event["payload"] == "ready":
             (work / "ready").touch()
+        elif event["payload"] == "covered":
+            (work / "covered").touch()
         elif data and output:
             (output / (event["payload"] + ".rgb565")).write_bytes(data)
 
@@ -180,8 +184,11 @@ def drive(work, runtime, output):
                 subprocess.run(["xdotool", "mouseup", "1"], check=True)
                 time.sleep(0.6)
             time.sleep(8)
-            for name in ("Right", "space", "space", "Left", "space", "space", "Up",
-                         "space", "Down", "space", "Right", "space"):
+            pattern = ("Right", "space", "space", "Left", "space", "space", "Up",
+                       "space", "Down", "space", "Right", "space")
+            for name in pattern * 2:
+                if child.poll() is not None or (work / "covered").exists():
+                    break
                 key(name)
         finally:
             (work / "done").touch()

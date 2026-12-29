@@ -57,6 +57,30 @@ CGameView* CGaming::SpatialQuery(const CDSRect& proposed, const CDSRect& previou
     return Original<Query>(0x418300)(this, proposed, previous, overlap, includePrevious, excludeFlagged);
 }
 
+CGameView* CGaming::CGaming_GetObjectAtSlotSafe(uchar slot) {
+    typedef CGameView* (__thiscall *Read)(CGaming*, uchar);
+    return Original<Read>(0x416810)(this, slot);
+}
+
+int CGaming::CExplosion_CollectEntitiesInBlastRect(const RECT* area, CGameView** hits, char excludeFlagged) {
+    typedef int (__thiscall *Query)(CGaming*, const RECT*, CGameView**, char);
+    int found = Original<Query>(0x4183d0)(this, area, hits, excludeFlagged);
+    EmitRect(*area);
+    Emit(found);
+    return found;
+}
+
+extern "C" __declspec(dllexport) uint __cdecl TraceSlot(
+        uchar* base, CBulanek* actor, uint target, int direction, bool useMask, uint* trace) {
+    imageBase = base;
+    words = trace;
+    count = 0;
+    bool clear = useMask ? actor->CheckSlotMaskCollisions(target, direction)
+                         : actor->CheckSlotCollision(static_cast<uchar>(target), direction);
+    Emit(clear);
+    return count;
+}
+
 IDSUpdated::EventSlot* IDSUpdated::Scheduler_GetEventSlot(uint index) {
     typedef EventSlot* (__thiscall *Read)(IDSUpdated*, uint);
     return Original<Read>(0x42f1e0)(this, index);
