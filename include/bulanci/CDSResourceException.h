@@ -4,7 +4,7 @@
 #include "CDSException.h"
 #include "CDsString.h"
 
-class CDSResourceException : public CDSTypedException {
+class CDSResourceException : public CDSException {
     static const Vtable classVtable;
     uint resourceId;
     CDsString message;

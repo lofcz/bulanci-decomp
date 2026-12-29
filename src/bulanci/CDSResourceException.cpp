@@ -22,7 +22,7 @@ CDSResourceException::~CDSResourceException() {}
 
 // !FUNC 0x004344a0 BEGIN
 /* 4344A0-4344BF 0001F */
-CDSResourceException::CDSResourceException() : CDSTypedException(classVtable, 6, 8, 1) {
+CDSResourceException::CDSResourceException() : CDSException(classVtable, 6, 8, 1) {
 }
 // !FUNC 0x004344a0 END
 
@@ -38,7 +38,7 @@ void* CDSResourceException::CDSResourceException_DtorScalar(uint flags) {
 
 // !FUNC 0x00434400 BEGIN
 /* 434400-434428 00028 */
-CDSResourceException::CDSResourceException(uint resource) : CDSTypedException(classVtable, 6, 8, 1) {
+CDSResourceException::CDSResourceException(uint resource) : CDSException(classVtable, 6, 8, 1) {
     resourceId = resource;
 }
 // !FUNC 0x00434400 END
