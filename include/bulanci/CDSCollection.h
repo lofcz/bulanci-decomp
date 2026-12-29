@@ -41,6 +41,9 @@ public:
 	// !DECL 0x004310b0 BEGIN
 	/* 4310B0 */ int Insert(void* item, int index);
 	// !DECL 0x004310b0 END
+    // !DECL 0x00431100 BEGIN
+    void Remove(int index, int amount, bool release);
+    // !DECL 0x00431100 END
 	// !DECL 0x00431210 BEGIN
 	/* 431210 */ void CDSCollection_Save(int* param_1);
 	// !DECL 0x00431210 END

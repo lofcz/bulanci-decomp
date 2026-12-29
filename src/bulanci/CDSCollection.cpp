@@ -40,8 +40,7 @@ void CDSCollection::CDSCollection_Resize(int size, bool release) {
     if (count > size) {
         if (release) {
             for (int i = count - 1; i >= size && items[i]; --i) {
-                CDSObject* item = static_cast<CDSObject*>(items[i]);
-                item->objectVtable->release(item);
+                static_cast<CDSObject::VirtualBase*>(items[i])->ReleaseObject();
             }
         }
         count = size;
@@ -135,3 +134,16 @@ int CDSCollection::CDSCollection_InsertKeyed(void* key, Compare compare, bool al
 }
 // !FUNC 0x004312c0 END
 
+
+// !FUNC 0x00431100 BEGIN
+void CDSCollection::Remove(int index, int amount, bool release) {
+    if (release) {
+        for (int i = index + amount - 1; i >= index && items[i]; --i)
+            static_cast<CDSObject::VirtualBase*>(items[i])->ReleaseObject();
+    }
+    int end = index + amount;
+    if (end < count)
+        memmove(items + index, items + end, (count - end) * sizeof(*items));
+    count -= amount;
+}
+// !FUNC 0x00431100 END
