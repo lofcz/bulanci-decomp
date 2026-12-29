@@ -1,4 +1,6 @@
 #include "CHelpScript.h"
+#include "CDSApp.h"
+#include "CDSBitmap.h"
 #include "CStaticText.h"
 #include "CButton.h"
 #include "CDSView.h"
@@ -82,7 +84,15 @@ int CHelpScript::HelpBuildHelpButtonWidget(CDSScript* script) {
 
 // !FUNC 0x004221a0 BEGIN
 /* 4221A0-422278 000D8 */
-CDSBitmap* CHelpScript::HelpBuildHelpBitmapWidget(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CHelpScript::HelpBuildHelpBitmapWidget(CDSScript* script) {
+    CDSScript& stream = *script;
+    CDSImage::Point origin;
+    origin.x = stream.ReadSubExpr();
+    origin.y = stream.ReadSubExpr();
+    CDSImage::RasterRef image(
+        static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(stream.ReadI32(), 0));
+    return reinterpret_cast<int>(new CDSBitmap(origin.x, origin.y, image));
+}
 // !FUNC 0x004221a0 END
 
 // !FUNC 0x004217e0 BEGIN

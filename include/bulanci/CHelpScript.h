@@ -45,7 +45,7 @@ public:
 	/* 421AF0 */ static int HelpBuildHelpButtonWidget(CDSScript* script);
 	// !DECL 0x00421af0 END
 	// !DECL 0x004221a0 BEGIN
-	/* 4221A0 */ static CDSBitmap* HelpBuildHelpBitmapWidget(CDSScript* param_1);
+	/* 4221A0 */ static int HelpBuildHelpBitmapWidget(CDSScript* script);
 	// !DECL 0x004221a0 END
 
 	// !DECL 0x004217e0 BEGIN

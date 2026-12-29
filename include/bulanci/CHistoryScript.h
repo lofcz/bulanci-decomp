@@ -42,7 +42,7 @@ public:
 	/* 422BC0 */ static int HhBuildStaticTextSized(CDSScript* script);
 	// !DECL 0x00422bc0 END
 	// !DECL 0x00423530 BEGIN
-	/* 423530 */ static CDSBitmap* HhBuildHistoryBitmapWidget(CDSScript* param_1);
+	/* 423530 */ static int HhBuildHistoryBitmapWidget(CDSScript* script);
 	// !DECL 0x00423530 END
 	// !DECL 0x00423820 BEGIN
 	/* 423820 */ static int HBuildHistoryMovieWidget(CDSScript* script);

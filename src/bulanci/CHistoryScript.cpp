@@ -1,4 +1,6 @@
 #include "CHistoryScript.h"
+#include "CDSApp.h"
+#include "CDSBitmap.h"
 #include "CStaticText.h"
 #include "CMovieView.h"
 
@@ -76,7 +78,15 @@ int CHistoryScript::HhBuildStaticTextSized(CDSScript* script) {
 
 // !FUNC 0x00423530 BEGIN
 /* 423530-423608 000D8 */
-CDSBitmap* CHistoryScript::HhBuildHistoryBitmapWidget(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CHistoryScript::HhBuildHistoryBitmapWidget(CDSScript* script) {
+    CDSScript& stream = *script;
+    CDSImage::Point origin;
+    origin.x = stream.ReadSubExpr();
+    origin.y = stream.ReadSubExpr();
+    CDSImage::RasterRef image(
+        static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(stream.ReadI32(), 0));
+    return reinterpret_cast<int>(new CDSBitmap(origin.x, origin.y, image));
+}
 // !FUNC 0x00423530 END
 
 // !FUNC 0x00423820 BEGIN
