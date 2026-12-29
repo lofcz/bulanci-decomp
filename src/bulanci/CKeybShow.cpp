@@ -2,8 +2,8 @@
 
 // !FUNC 0x0040bbf0 BEGIN
 /* 40BBF0-40BBF6 00006 */
-uchar* CKeybShow::CKeybShow_GetTypeDescriptor() {
-    return reinterpret_cast<uchar*>(&DAT_004b35b4);
+char** CKeybShow::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b35b4);
 }
 // !FUNC 0x0040bbf0 END
 
