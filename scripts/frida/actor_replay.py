@@ -84,7 +84,8 @@ def build(work):
     ctor = "??0CShot@@QAE@ABUtagPOINT@@PAVCGaming@@EEEPBVCDSCollection@@@Z"
     recorder = ctor.replace("CShot", "RecordedShot")
     subprocess.run(["wine", str(vc / "Bin/link.exe"), "/nologo", "/dll", "/opt:ref",
-                    "/libpath:" + leaf.winpath(vc / "Lib"), "/out:actor.dll",
+                    "/libpath:" + leaf.winpath(vc / "Lib"),
+                    "/libpath:" + leaf.winpath(vc / "PlatformSDK/Lib"), "/out:actor.dll",
                     *(name + ".obj" for name in METHODS), "adapter.obj",
                     "kernel32.lib", f"/alternatename:{ctor}={recorder}"], cwd=work, check=True)
 

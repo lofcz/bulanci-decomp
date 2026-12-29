@@ -27,11 +27,20 @@ static inline void TranslateRect(RECT* rect, int x, int y) {
     rect->right += x;
     rect->bottom += y;
 }
+
 static inline void TranslateRect(RECT* rect, const CDSImage::Point& offset) {
     rect->left += offset.x;
     rect->top += offset.y;
     rect->right += offset.x;
     rect->bottom += offset.y;
+}
+
+static inline CDSRect MakeZoneBounds(int left, int top, int right, int bottom) {
+    CDSRect area;
+    area.bottom = bottom;
+    area.right = right;
+    area.SetOrigin(left, top);
+    return area;
 }
 
 ClassRegEntry CBulanek::classInfo(ClassId, &CGameView::classInfo, CreateObject);
@@ -699,14 +708,6 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
     for (uchar i = CWeapon::KindCount - 1; i; --i)
         ammo[i] = 0;
     gaming->UpdateRoundState(this);
-}
-
-static inline CDSRect MakeZoneBounds(int left, int top, int right, int bottom) {
-    CDSRect area;
-    area.bottom = bottom;
-    area.right = right;
-    area.SetOrigin(left, top);
-    return area;
 }
 
 void CBulanek::SetBounds(CDSRect* rect) {
