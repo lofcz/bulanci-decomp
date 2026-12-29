@@ -33,7 +33,7 @@ public:
     explicit CDSResInfo(uint key) : resourceKey(key), classId(0), owner(0), resource(0) {}
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
-    void* GetKey() const { return reinterpret_cast<void*>(resourceKey); }
+    uint GetKey() const { return resourceKey; }
     uint GetType() const { return classId; }
     CDSObject* RetainResource();
     CDSObject* LoadResource(IDSStream* stream, longlong offset, longlong length, IDSStorage* storage);

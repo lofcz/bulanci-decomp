@@ -1,12 +1,11 @@
 #pragma once
 
 #include "CWindow.h"
-#include "CDynPtrArray.h"
 #include "CHelpScript.h"
 #include "PageNavigation.h"
 
 class CHelpDlg : public CWindow {
-    CDynPtrArray pages;
+    PageNavigation::PageList<CHelpScript> pages;
     int pageIndex;
     CHelpView* pageView;
     CDSStreamReference<CHelpScript> script;

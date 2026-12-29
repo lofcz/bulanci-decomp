@@ -1,12 +1,11 @@
 #pragma once
 
 #include "CWindow.h"
-#include "CDynPtrArray.h"
 #include "CHistoryScript.h"
 #include "PageNavigation.h"
 
 class CHistoryDlg : public CWindow {
-    CDynPtrArray pages;
+    PageNavigation::PageList<CHistoryScript> pages;
     int pageIndex;
     CHistoryView* pageView;
     CDSStreamReference<CHistoryScript> script;

@@ -11,8 +11,8 @@ using namespace PageNavigation;
 void CHistoryDlg::LoadHistoryPage(int index) {
     if (index < 0)
         index = 0;
-    if (index >= pages.size)
-        index = pages.size - 1;
+    if (index >= pages.Count())
+        index = pages.Count() - 1;
     if (index == pageIndex)
         return;
 
@@ -24,8 +24,7 @@ void CHistoryDlg::LoadHistoryPage(int index) {
     if (index != NoPage) {
         pageIndex = index;
         IDSStorage* resources = dsApp->resources;
-        script.Reset(static_cast<CHistoryScript*>(resources->GetResource(
-            reinterpret_cast<uint>(pages[index]), 0)));
+        script.Reset(pages.Load(resources, index));
         script->Detach();
 
         pageView = new CHistoryView;
@@ -41,7 +40,7 @@ void CHistoryDlg::LoadHistoryPage(int index) {
         navigation[First]->CDSView_EnableWidget();
         navigation[Previous]->CDSView_EnableWidget();
     }
-    if (pageIndex >= 0 && pageIndex + 1 < pages.size) {
+    if (pageIndex >= 0 && pageIndex + 1 < pages.Count()) {
         navigation[Next]->CDSView_EnableWidget();
         navigation[Last]->CDSView_EnableWidget();
     }
@@ -59,7 +58,7 @@ void CHistoryDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
         LoadHistoryPage(pageIndex + 1);
         break;
     case GameEvent::LastPage:
-        LoadHistoryPage(pages.size - 1);
+        LoadHistoryPage(pages.Count() - 1);
         break;
     default:
         CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
@@ -72,10 +71,9 @@ CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
 
     IDSStorage* resources = dsApp->resources;
     int count = resources->GetCount();
-    for (int i = 0; i < count;) {
+    for (int i = 0; i < count; ) {
         const CDSResInfo* info = resources->GetEntry(i++);
-        if (info->GetType() == CHistoryScript::ClassId)
-            pages.Insert(info->GetKey(), 0, true);
+        pages.AddIfPage(info);
     }
 
     navigation[First] = new CIcon(
