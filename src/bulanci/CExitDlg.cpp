@@ -1,6 +1,6 @@
 #include "CExitDlg.h"
 #include "CAnim.h"
-#include "CDSImage.h"
+#include "CDSFlxFile.h"
 #include "CDsString.h"
 #include "CDSApp.h"
 #include "CButton.h"
@@ -15,7 +15,7 @@ namespace {
             CDSRegisteredObject* object = resources->GetResource(id, 0);
             if (object)
                 value = object->CheckedCast(*reinterpret_cast<const uint*>(&DAT_004b8370));
-            return reinterpret_cast<IDSVideoSource*>(value);
+            return static_cast<IDSVideoSource*>(value);
         }
         void Clear() {
             if (value)
@@ -23,9 +23,6 @@ namespace {
             value = 0;
         }
     };
-    inline const wchar_t* Text(uint index) {
-        return (*reinterpret_cast<const wchar_t***>(&PTR_PTR_004afbbc))[index];
-    }
 }
 
 // !FUNC 0x0040b290 BEGIN
@@ -52,8 +49,8 @@ CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
     CDSView_AddChild(new CAnim(194, 22, sequence.Lookup(resources, 0x10131), 3), 0);
     sequence.Clear();
     CDSView_AddChild(new CAnim(313, 282, sequence.Lookup(resources, 0x10132), 3), 0);
-    CDSView_AddChild(new CStaticText(CDSImage::Point(40, 72), Text(78), 2, 0x100af), 0);
-    CDSView_AddChild(new CButton(CDSImage::Point(49, 492), Text(83), 0x8004, true, -1, 0), 0);
+    CDSView_AddChild(new CStaticText(CDSImage::Point(40, 72), PTR_PTR_004afbbc[78], 2, 0x100af), 0);
+    CDSView_AddChild(new CButton(CDSImage::Point(49, 492), PTR_PTR_004afbbc[83], 0x8004, true, -1, 0), 0);
 }
 // !FUNC 0x00411b50 END
 

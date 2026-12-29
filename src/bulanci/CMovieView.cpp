@@ -120,7 +120,7 @@ CMovieView::CMovieView(int x, int y, uint fallbackImageId, uint imageId, uint mo
         if (poster.image)
             poster.image->Release();
         if (imageResource)
-            poster.image = static_cast<CDSImage::Raster*>(imageResource->CheckedCast(*reinterpret_cast<const uint*>(&DAT_004b826c)));
+            poster.image = static_cast<CDSImage::Raster*>(imageResource->CheckedCast(DAT_004b826c));
         CDSRegisteredObject* movieResource = resources->GetResource(movieId, 0);
         if (movie.resource)
             movie.resource->ReleaseObject();
@@ -135,7 +135,7 @@ CMovieView::CMovieView(int x, int y, uint fallbackImageId, uint imageId, uint mo
         if (poster.image)
             poster.image->Release();
         if (fallback)
-            poster.image = static_cast<CDSImage::Raster*>(fallback->CheckedCast(*reinterpret_cast<const uint*>(&DAT_004b826c)));
+            poster.image = static_cast<CDSImage::Raster*>(fallback->CheckedCast(DAT_004b826c));
     }
     SetImage(poster.image);
     EnableEvents(0x278);
