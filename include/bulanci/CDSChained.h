@@ -4,8 +4,6 @@
 #include "IDSStreamable.h"
 
 class CDSChained : public CDSObject, public IDSStreamable {
-    friend class CDSChain;
-
 protected:
     CDSChained* previous;
     CDSChained* next;
@@ -17,6 +15,8 @@ public:
     static void* CreateObject();
     // !DECL 0x0042fca0 END
     CDSChained() : previous(0), next(0) {}
+    CDSChained* NextLink() const { return next; }
+    CDSChained* PreviousLink() const { return previous; }
     virtual void ReleaseObject() { delete this; }
     virtual CDSObject* GetOwner() { return this; }
     virtual void Deserialize(IDSStream*) {}

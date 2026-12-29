@@ -15,7 +15,7 @@ class CDSStreamStorage : public CDSObject, public IDSStorage, public IDSReferenc
     CDSCriticalSection lock;
 
     CDSStrmResInfo* EntryAt(int index) const {
-        return static_cast<CDSStrmResInfo*>(entries.items[index]);
+        return static_cast<CDSStrmResInfo*>(entries[index]);
     }
 
 public:

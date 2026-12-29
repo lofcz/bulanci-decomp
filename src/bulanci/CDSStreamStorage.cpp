@@ -168,8 +168,7 @@ CDSObject* CDSStreamStorage::GetResource(uint key, IDSStorage* storage) {
 
 // !FUNC 0x00434140 BEGIN
 CDSObject* CDSStreamStorage::GetResourceByIndex(int index, IDSStorage* storage) {
-    void*& entry = entries.items[index];
-    return LoadEntry(static_cast<CDSStrmResInfo*>(entry), storage);
+    return LoadEntry(static_cast<CDSStrmResInfo*>(entries[index]), storage);
 }
 // !FUNC 0x00434140 END
 

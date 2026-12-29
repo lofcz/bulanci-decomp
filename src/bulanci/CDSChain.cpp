@@ -151,7 +151,7 @@ void CDSChained::MoveBefore(CDSChained* anchor) {
 CDSChained* CDSChain::GetFirst() {
     if (!tail)
         return 0;
-    return tail->next;
+    return tail->NextLink();
 }
 // !FUNC 0x0042f7c0 END
 
@@ -163,7 +163,7 @@ CDSChained* CDSChain::GetLast() {
 
 // !FUNC 0x0042f7e0 BEGIN
 CDSChained* CDSChain::GetPrevious(CDSChained* current) {
-    CDSChained* previous = current->previous;
+    CDSChained* previous = current->PreviousLink();
     return tail != previous ? previous : 0;
 }
 // !FUNC 0x0042f7e0 END
@@ -186,11 +186,11 @@ CDSChained* CDSChain::CDSChain_GetChildAtIndex(int position) {
     if (position < (count >> 1)) {
         child = GetFirst();
         while (position--)
-            child = child->next;
+            child = child->NextLink();
     } else {
         child = GetLast();
         while (++position < count)
-            child = child->previous;
+            child = child->PreviousLink();
     }
     return child;
 }
@@ -198,7 +198,7 @@ CDSChained* CDSChain::CDSChain_GetChildAtIndex(int position) {
 
 // !FUNC 0x0042f920 BEGIN
 CDSChained* CDSChain::GetNext(CDSChained* current) {
-    CDSChained* next = current->next;
+    CDSChained* next = current->NextLink();
     return GetFirst() != next ? next : 0;
 }
 // !FUNC 0x0042f920 END
@@ -207,10 +207,10 @@ CDSChained* CDSChain::GetNext(CDSChained* current) {
 void CDSChain::RemoveListNode(CDSChained* node, bool release) {
     ReleaseIndex();
     if (node == tail) {
-        if (node->next == node)
+        if (node->NextLink() == node)
             tail = 0;
         else
-            tail = node->previous;
+            tail = node->PreviousLink();
     }
     node->Unlink();
     --count;
@@ -265,7 +265,7 @@ void CDSChain::MoveAfter(CDSChained* node, CDSChained* anchor) {
 void CDSChain::MoveBefore(CDSChained* node, CDSChained* anchor) {
     ReleaseIndex();
     if (node == tail)
-        tail = node->previous;
+        tail = node->PreviousLink();
     node->MoveBefore(anchor);
 }
 // !FUNC 0x0042fa50 END
