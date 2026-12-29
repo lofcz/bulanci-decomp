@@ -639,6 +639,44 @@ void CGaming::EquipPlayerWeapon(uchar slot, uchar kind) {
 }
 // !FUNC 0x0041f210 END
 
+// !FUNC 0x004185a0 BEGIN
+/* 4185A0-4185BF 0001F */
+void CGaming::ReceiveCustomScriptPayload(IDSStream* stream) {
+    int args[] = {reinterpret_cast<int>(stream)};
+    script->CallExport(9, 1, args);
+}
+// !FUNC 0x004185a0 END
+
+// !FUNC 0x004209b0 BEGIN
+/* 4209B0-4209EE 0003E */
+bool CGaming::DispatchPlayerAction(uchar slot, uchar action, bool pressed) {
+    CBulanek* actor = static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(slot));
+    if (actor->CanDispatchPlayerAction(action, pressed)) {
+        actor->ApplyAction(action, pressed);
+        return true;
+    }
+    return false;
+}
+// !FUNC 0x004209b0 END
+
+// !FUNC 0x004209f0 BEGIN
+/* 4209F0-420A64 00074 */
+void CGaming::ReceivePlayerState(uchar slot, uchar action, const CDSImage::Point& position) {
+    CBulanek* actor = static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(slot));
+    if (action < 4) {
+        actor->SetPosition(position.x, position.y);
+        actor->ApplyAction(action, true);
+    } else {
+        int code = action;
+        if (action < 8)
+            actor->ApplyAction(code - 4, false);
+        else
+            actor->SetFacingTrack(code - 8, false);
+        actor->SetPosition(position.x, position.y);
+    }
+}
+// !FUNC 0x004209f0 END
+
 // !FUNC 0x00419d20 BEGIN
 /* 419D20-419D60 00040 */
 void CGaming::ClearAllEntities() {

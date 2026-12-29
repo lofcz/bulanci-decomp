@@ -71,6 +71,15 @@ public:
     // !DECL 0x0041f210 BEGIN
     /* 41F210 */ void EquipPlayerWeapon(uchar slot, uchar kind);
     // !DECL 0x0041f210 END
+    // !DECL 0x004185a0 BEGIN
+    /* 4185A0 */ void ReceiveCustomScriptPayload(IDSStream* stream);
+    // !DECL 0x004185a0 END
+    // !DECL 0x004209b0 BEGIN
+    /* 4209B0 */ bool DispatchPlayerAction(uchar slot, uchar action, bool pressed);
+    // !DECL 0x004209b0 END
+    // !DECL 0x004209f0 BEGIN
+    /* 4209F0 */ void ReceivePlayerState(uchar slot, uchar action, const CDSImage::Point& position);
+    // !DECL 0x004209f0 END
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
 	// !DECL 0x00417fb0 BEGIN

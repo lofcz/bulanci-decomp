@@ -402,15 +402,6 @@ public:
 	// !DECL 0x00416407 BEGIN
 	/* 416407 */ uint Catch_00416407();
 	// !DECL 0x00416407 END
-	// !DECL 0x004185a0 BEGIN
-	/* 4185A0 */ uchar CGame_OnNetMsg_t15_FireOnNetCustom(uint param_1);
-	// !DECL 0x004185a0 END
-	// !DECL 0x004209b0 BEGIN
-	/* 4209B0 */ uint CGame_DispatchPlayerAction(uchar param_1, uchar param_2, char param_3);
-	// !DECL 0x004209b0 END
-	// !DECL 0x004209f0 BEGIN
-	/* 4209F0 */ uchar CGaming_OnNetMsg_t0d_PlayerState(uchar param_1, uchar param_2, int* param_3);
-	// !DECL 0x004209f0 END
     // !DECL 0x00413180 BEGIN
     /* 413180 */ void EndRound(bool notify, ushort command);
     // !DECL 0x00413180 END

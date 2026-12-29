@@ -1004,24 +1004,9 @@ void CGame::DrainRecordedNetMessages() {
 uint CGame::Catch_00416407() { STUB_BODY(); return 0; }
 // !FUNC 0x00416407 END
 
-// !FUNC 0x004185a0 BEGIN
-/* 4185A0-4185BF 0001F */
-uchar CGame::CGame_OnNetMsg_t15_FireOnNetCustom(uint param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004185a0 END
 
 
 
-
-
-// !FUNC 0x004209b0 BEGIN
-/* 4209B0-4209EE 0003E */
-uint CGame::CGame_DispatchPlayerAction(uchar param_1, uchar param_2, char param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x004209b0 END
-
-// !FUNC 0x004209f0 BEGIN
-/* 4209F0-420A64 00074 */
-uchar CGame::CGaming_OnNetMsg_t0d_PlayerState(uchar param_1, uchar param_2, int* param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x004209f0 END
 
 // !FUNC 0x0043ca40 BEGIN
 /* 43CA40-43CA48 00008 */
@@ -1295,6 +1280,11 @@ void CGame::TeardownNetworkSession() {
 /* 414770-414782 00012 */
 // The implicit IDSSubject destructor releases the observer array.
 // !FUNC 0x00414770 END
+
+// !FUNC 0x00414910 BEGIN
+/* 414910-41491F 0000F */
+// Generated here from the inline CLevelNameList destructor.
+// !FUNC 0x00414910 END
 
 // !FUNC 0x00407e10 BEGIN
 /* 407E10-407E1F 0000F */
