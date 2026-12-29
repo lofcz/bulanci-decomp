@@ -106,21 +106,6 @@ public:
 	// !DECL 0x0042d160 BEGIN
 	/* 42D160 */ uchar CMenu_DetachChildWithVisibility(int* param_1);
 	// !DECL 0x0042d160 END
-	// !DECL 0x0043ae70 BEGIN
-	/* 43AE70 */ uchar CDSDirectPlay_SetGuids(uint* param_1, uint* param_2);
-	// !DECL 0x0043ae70 END
-	// !DECL 0x0043af00 BEGIN
-	/* 43AF00 */ uchar CDSDirectPlay_HostSession(uint param_1);
-	// !DECL 0x0043af00 END
-	// !DECL 0x0043afa0 BEGIN
-	/* 43AFA0 */ void CDSDirectPlay_JoinSession(uint* param_1);
-	// !DECL 0x0043afa0 END
-	// !DECL 0x0043b360 BEGIN
-	/* 43B360 */ static uchar CDSDirectPlay_ConnectTCP(uchar param_1, uint* param_2, uint* param_3, char* param_4);
-	// !DECL 0x0043b360 END
-	// !DECL 0x0043b620 BEGIN
-	/* 43B620 */ uchar CDSDirectPlay_ConnectLobby(uint* param_1, uint* param_2);
-	// !DECL 0x0043b620 END
 
 	// !DECL 0x004265e0 BEGIN
 	/* 4265E0 */ uchar CMenu_ctor_with_ui(uint param_1, uchar param_2);

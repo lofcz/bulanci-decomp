@@ -173,32 +173,6 @@ void CMenu::CMenu_DetachChild(uchar param_1) { STUB_BODY(); }
 uchar CMenu::CMenu_DetachChildWithVisibility(int* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042d160 END
 
-
-// !FUNC 0x0043ae70 BEGIN
-/* 43AE70-43AF00 00090 */
-uchar CMenu::CDSDirectPlay_SetGuids(uint* param_1, uint* param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0043ae70 END
-
-// !FUNC 0x0043af00 BEGIN
-/* 43AF00-43AF9B 0009B */
-uchar CMenu::CDSDirectPlay_HostSession(uint param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0043af00 END
-
-// !FUNC 0x0043afa0 BEGIN
-/* 43AFA0-43B052 000B2 */
-void CMenu::CDSDirectPlay_JoinSession(uint* param_1) { STUB_BODY(); }
-// !FUNC 0x0043afa0 END
-
-// !FUNC 0x0043b360 BEGIN
-/* 43B360-43B4B1 00151 */
-uchar CMenu::CDSDirectPlay_ConnectTCP(uchar param_1, uint* param_2, uint* param_3, char* param_4) { STUB_BODY(); return 0; }
-// !FUNC 0x0043b360 END
-
-// !FUNC 0x0043b620 BEGIN
-/* 43B620-43B67D 0005D */
-uchar CMenu::CDSDirectPlay_ConnectLobby(uint* param_1, uint* param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0043b620 END
-
 // !FUNC 0x004265e0 BEGIN
 /* 4265E0-426CD9 006F9 */
 uchar CMenu::CMenu_ctor_with_ui(uint param_1, uchar param_2) { STUB_BODY(); return 0; }
