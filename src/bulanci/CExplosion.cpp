@@ -107,19 +107,24 @@ void CExplosion::ApplyAreaDamage() {
         { -4, -4 }, { 4, 4 }, { 4, -4 }, { -4, 4 }
     };
     RECT area = bounds;
-    area.left -= 60;
-    area.top -= 60;
     area.right += 60;
     area.bottom += 60;
+    area.left -= 60;
+    area.top -= 60;
     CGameView* entities[1024];
     CGaming* game = gaming;
     int count = game->CExplosion_CollectEntitiesInBlastRect(&area, entities, true);
     if (!count)
         return;
 
-    int y = (area.bottom + area.top - 4) / 2;
-    int x = (area.right + area.left - 4) / 2;
-    CDSRect center(x, y, x + 4, y + 4);
+    CDSRect::Corner topLeft, bottomRight;
+    topLeft.y = (area.top + area.bottom - 4) / 2;
+    topLeft.x = (area.left + area.right - 4) / 2;
+    bottomRight.y = topLeft.y + 4;
+    bottomRight.x = topLeft.x + 4;
+    CDSRect center(0, 0, 0, 0);
+    center.BottomRight().Set(bottomRight);
+    center.TopLeft().Set(topLeft);
     DamageAtPoint(center, entities, count, true, 0);
     int direction = 8;
     while (direction--) {
