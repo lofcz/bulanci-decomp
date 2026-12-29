@@ -367,7 +367,15 @@
  
 --- a/jerror.h
 +++ b/jerror.h
-@@ -235,57 +235,18 @@
+@@ -227,65 +227,22 @@
+    (cinfo)->err->msg_parm.i[2] = (p3), \
+    (cinfo)->err->msg_parm.i[3] = (p4), \
+-   (*(cinfo)->err->error_exit) ((j_common_ptr) (cinfo)))
+-#define ERREXITS(cinfo,code,str)  \
+-  ((cinfo)->err->msg_code = (code), \
+-   strncpy((cinfo)->err->msg_parm.s, (str), JMSG_STR_PARM_MAX), \
+    (*(cinfo)->err->error_exit) ((j_common_ptr) (cinfo)))
+ 
  #define MAKESTMT(stuff)		do { stuff } while (0)
  
  /* Nonfatal errors (we can keep going, but the data is probably corrupt) */
@@ -438,7 +446,7 @@
  #endif /* JERROR_H */
 --- a/jpeglib.h
 +++ b/jpeglib.h
-@@ -643,12 +643,6 @@
+@@ -643,24 +643,16 @@
  struct jpeg_error_mgr {
    /* Error exit handler: does not return to caller */
    JMETHOD(void, error_exit, (j_common_ptr cinfo));
@@ -451,16 +459,21 @@
  #define JMSG_LENGTH_MAX  200	/* recommended size of format_message buffer */
    /* Reset error state variables at start of a new image */
    JMETHOD(void, reset_error_mgr, (j_common_ptr cinfo));
-@@ -657,7 +651,7 @@
-    * A message can have one string parameter or up to 8 int parameters.
+   
+   /* The message ID code and any parameters are saved here.
+-   * A message can have one string parameter or up to 8 int parameters.
++   * The engine retains only integer parameters.
     */
    int msg_code;
 -#define JMSG_STR_PARM_MAX  80
-+#define JMSG_STR_PARM_MAX  32
-   union {
+-  union {
++  struct {
      int i[8];
-     char s[JMSG_STR_PARM_MAX];
-@@ -687,12 +681,6 @@
+-    char s[JMSG_STR_PARM_MAX];
+   } msg_parm;
+   
+   /* Standard state variables for error facility */
+@@ -687,12 +679,6 @@
     */
    const char * const * jpeg_message_table; /* Library errors */
    int last_jpeg_message;    /* Table contains strings 0..last_jpeg_message */
