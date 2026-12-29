@@ -2,6 +2,8 @@
 #include "_Globals.h"
 #include "CDSApp.h"
 
+extern CDSClassRegistry imageInterface;
+
 // !FUNC 0x00403070 BEGIN
 void CIcon::OnMouseDown(const int*, ushort buttons) {
     if (buttons == 1) {
@@ -90,7 +92,29 @@ uchar* CIcon::CIcon_GetTypeDescriptor() {
 
 // !FUNC 0x004086e0 BEGIN
 /* 4086E0-4087EA 0010A */
-void* CIcon::CIcon_BuildAt(int param_1, int param_2, ushort param_3, int param_4) { STUB_BODY(); return 0; }
+CIcon::CIcon(CDSImage::Point origin, ushort message, const uint* resources) {
+    bounds.left = origin.x;
+    bounds.top = origin.y;
+    command = message;
+    CDSApp::ResourceProvider* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    for (int i = 0; i < 3; ++i) {
+        CDSRegisteredObject* object = reinterpret_cast<CDSRegisteredObject*>(
+            catalog->Load(reinterpret_cast<void*>(resources[i]), 0));
+        if (states[i].image)
+            states[i].image->Release();
+        if (object)
+            states[i].image = static_cast<IDSImage*>(object->CheckedCast(imageInterface.id));
+        if (i == 0) {
+            const CDSImage::Point& size = states[0]->dimensions;
+            int bottom = bounds.top + size.y;
+            int right = bounds.left + size.x;
+            bounds.right = right;
+            bounds.bottom = bottom;
+        }
+    }
+    EnableEvents(0x38);
+    down = false;
+}
 // !FUNC 0x004086e0 END
 
 // !FUNC 0x00406570 BEGIN
