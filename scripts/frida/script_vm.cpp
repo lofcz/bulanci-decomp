@@ -1,6 +1,7 @@
 // Native half of script_vm.py. Use the matched CDSScript unit unmodified.
 #include "CDSScript.h"
 #include "CDSEasyMemStream.h"
+#include "CDSFilterStream.h"
 #include "CDSSimpleException.h"
 #include "CDSStreamException.h"
 #include "Runtime.h"
@@ -54,6 +55,7 @@ int Runtime::MSVCRT::_rand() { return rand(); }
 uchar* IDSStreamable::GetInterfaceTypeInfo() { abort(); }
 uchar* IDSReferenced::GetInterfaceTypeInfo() { abort(); }
 uchar* IDSStream::GetInterfaceTypeInfo() { abort(); }
+uchar* IDSClonable::GetInterfaceTypeInfo() { abort(); }
 void CDsString::Header::Release() { abort(); }
 void CDsString::Write(IDSStream*) const { abort(); }
 void CDsString::WriteLine(IDSStream*, const wchar_t*) const { abort(); }
@@ -67,7 +69,46 @@ struct TestCase {
     uint size;
     uchar program[512];
 };
+struct StreamCase {
+    int origin;
+    int limit;
+    int offset;
+    int length;
+};
 #include "vm_cases.h"
+
+static void checkStream(const StreamCase& test) {
+    CDSStreamReference<CDSEasyMemStream> memory(
+        static_cast<CDSEasyMemStream*>(ClassRegEntry::InitializeByClassId(0x27)));
+    memory->CDSEasyMemStream_InitBackingBuffer(3, 4);
+    memory->WriteBytes(streamBytes, sizeof(streamBytes));
+    CDSStreamReference<CDSFilterStream> filter(
+        static_cast<CDSFilterStream*>(ClassRegEntry::InitializeByClassId(9)));
+    filter->BindSource(memory, test.origin, test.limit);
+    printf("%d %d %d", memory->refCount, int(filter->GetSize()), int(memory->TellPosition()));
+    uchar pair[2];
+    filter->ReadBytes(pair, sizeof(pair));
+    filter->Seek(1, IDSStream::SeekFromCurrent);
+    const uchar marker = 0xab;
+    filter->WriteBytes(&marker, sizeof(marker));
+    printf(" %d %d %d %d %d", pair[0], pair[1], int(filter->TellPosition()),
+           int(memory->TellPosition()), memory->GetBuffer()[test.origin + 3]);
+    filter->Seek(1, IDSStream::SeekFromEnd);
+    if (test.limit < 0)
+        filter->SetSize(-1);
+    printf(" %d %d %d", int(filter->TellPosition()), int(memory->TellPosition()),
+           int(memory->GetSize()));
+    CDSStreamReference<CDSEasyMemStream> copy(filter->CreateFromSlice(test.offset, test.length));
+    int size = int(copy->GetSize());
+    printf(" %d %d", size, int(copy->TellPosition()));
+    for (int i = 0; i < size; ++i)
+        printf(" %d", copy->GetBuffer()[i]);
+    printf(" %d %d", int(filter->TellPosition()), int(memory->TellPosition()));
+    filter->Close();
+    printf(" %d %d", memory->refCount, filter->flags);
+    filter.Clear();
+    printf(" %d\n", memory->refCount);
+}
 
 int main() {
     for (uint i = 0; i < sizeof(cases) / sizeof(*cases); ++i) {
@@ -85,5 +126,7 @@ int main() {
         int global = script.GetGlobalVar(0);
         printf("%d %d %d %d %d\n", below, above, value, global, script.ReadI32());
     }
+    for (uint i = 0; i < sizeof(streamCases) / sizeof(*streamCases); ++i)
+        checkStream(streamCases[i]);
     return allocations ? 2 : 0;
 }

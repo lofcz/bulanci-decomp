@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 ARGS = [17, -5, 9]
 MARKER = 0x12481632
 ENTRY = 4
+STREAM_BYTES = list(range(11, 23))
+STREAM_CASES = [(2, 9, 4, -1), (1, -1, 2, 3), (0, 20, 8, 10)]
 
 
 def word(number):
@@ -136,18 +138,47 @@ def packets():
         yield name, data, [0, 0, result, state, MARKER]
 
 
+def stream_cases():
+    """Track offsets in both views, copied bytes, and source references."""
+    for origin, limit, offset, length in STREAM_CASES:
+        data = STREAM_BYTES.copy()
+        boundary = min(limit, len(data)) if limit >= 0 else len(data)
+        size = boundary - origin
+        trace = [2, size, origin, *data[origin:origin + 2]]
+        data[origin + 3] = 0xab
+        trace.extend([4, origin + 4, 0xab])
+        # End-relative seeks use the filter size as an absolute cursor.
+        cursor = size - 1
+        if limit < 0:
+            data = data[:cursor]
+            boundary = cursor
+        trace.extend([cursor - origin, cursor, len(data)])
+        copied = data[origin + offset:boundary]
+        if length >= 0:
+            copied = copied[:length]
+        trace.extend([len(copied), 0, *copied])
+        end = offset + len(copied)
+        trace.extend([end, origin + end, 1, 0x20, 1])
+        yield f"filter {origin} {limit} slice {offset} {length}", None, trace
+
+
 def native(work, cases):
     import match_leaf as leaf
     lines = ["int arguments[] = {" + ",".join(map(str, ARGS)) + "};", "const TestCase cases[] = {"]
     for _, data, _ in cases:
         lines.append("{%d, {%s}}," % (len(data), ",".join(map(str, data))))
+    lines.extend(["};", "const uchar streamBytes[] = {" + ",".join(map(str, STREAM_BYTES)) + "};",
+                  "const StreamCase streamCases[] = {"])
+    for test in STREAM_CASES:
+        lines.append("{" + ",".join(map(str, test)) + "},")
     (work / "vm_cases.h").write_text("\n".join(lines + ["};"]))
     source = work / "script_vm.cpp"
     shutil.copyfile(Path(__file__).with_suffix(".cpp"), source)
     objects = []
     engine = ROOT / "src/bulanci"
     for unit in (source, engine / "CDSScript.cpp", engine / "CDSEasyMemStream.cpp",
-                 engine / "IDSStream.cpp", engine / "CDSClassRegistry.cpp"):
+                 engine / "IDSStream.cpp", engine / "CDSClassRegistry.cpp",
+                 engine / "CDSObject.cpp", engine / "CDSFilterStream.cpp"):
         output = work / (unit.stem + ".obj")
         output.write_bytes(leaf.compile_unit(unit))
         objects.append(leaf.winpath(output))
@@ -162,7 +193,7 @@ def native(work, cases):
 
 
 AGENT = """
-const {inputs, args} = OPTIONS;
+const {inputs, args, streamBytes, streamCases} = OPTIONS;
 if (Process.arch !== 'ia32') throw Error('expected x86');
 const at = va => Process.mainModule.base.add(va - 0x400000);
 function method(va, ret, ...parameters) {
@@ -201,12 +232,61 @@ function run(input) {
         } finally { dispose(script); }
     } finally { close(stream); }
 }
+const factory = new NativeFunction(at(0x42ef00), 'pointer', ['uint']);
+const release = method(0x401660, 'void');
+const allocate = method(0x430d60, 'void', 'int', 'int');
+const write = method(0x4308c0, 'void', 'pointer', 'uint');
+const size = method(0x409220, 'int64');
+const bind = method(0x430ca0, 'void', 'pointer', 'int64', 'int64');
+const filterSize = method(0x42ffa0, 'int64');
+const filterTell = method(0x430090, 'int64');
+const filterRead = method(0x430420, 'void', 'pointer', 'uint');
+const filterWrite = method(0x430490, 'void', 'pointer', 'uint');
+const filterSeek = method(0x430500, 'void', 'int64', 'int');
+const filterResize = method(0x430d00, 'void', 'int64');
+const slice = method(0x430e70, 'pointer', 'int64', 'int');
+const filterClose = method(0x430c10, 'void');
+function checkStream([origin, limit, offset, length]) {
+    const data = Memory.alloc(streamBytes.length);
+    data.writeByteArray(streamBytes);
+    const source = factory(0x27);
+    const filter = factory(9);
+    const memory = source.add(12);
+    const view = filter.add(12);
+    const refs = source.add(8);
+    allocate(source, 3, 4);
+    write(memory, data, streamBytes.length);
+    bind(filter, memory, int64(origin), int64(limit));
+    const trace = [refs.readS32(), filterSize(view).toNumber(), tell(memory).toNumber()];
+    filterRead(view, data, 2);
+    trace.push(data.readU8(), data.add(1).readU8());
+    filterSeek(view, int64(1), 1);
+    data.writeU8(0xab);
+    filterWrite(view, data, 1);
+    trace.push(filterTell(view).toNumber(), tell(memory).toNumber(),
+               buffer(source).add(origin + 3).readU8());
+    filterSeek(view, int64(1), 2);
+    if (limit < 0) filterResize(view, int64(-1));
+    trace.push(filterTell(view).toNumber(), tell(memory).toNumber(), size(memory).toNumber());
+    const copy = slice(view, int64(offset), length);
+    const count = size(copy.add(12)).toNumber();
+    trace.push(count, tell(copy.add(12)).toNumber());
+    for (let i = 0; i < count; ++i) trace.push(buffer(copy).add(i).readU8());
+    trace.push(filterTell(view).toNumber(), tell(memory).toNumber());
+    filterClose(view);
+    trace.push(refs.readS32(), view.add(4).readU32());
+    release(filter);
+    trace.push(refs.readS32());
+    release(copy);
+    release(source);
+    return trace;
+}
 // Wait for normal game startup to initialize its heap and type registry.
 let started = false;
 Interceptor.attach(at(0x438b30), {onEnter() {
     if (started) return;
     started = true;
-    send(inputs.map(run));
+    send(inputs.map(run).concat(streamCases.map(checkStream)));
 }});
 Interceptor.flush();
 """
@@ -217,7 +297,8 @@ def original(exe):
     import hashlib
     if hashlib.sha256(exe.read_bytes()).hexdigest() != "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39":
         raise ValueError("unexpected executable")
-    options = dict(inputs=[list(data) for _, data, _ in packets()], args=ARGS)
+    options = dict(inputs=[list(data) for _, data, _ in packets()], args=ARGS,
+                   streamBytes=STREAM_BYTES, streamCases=STREAM_CASES)
     done = threading.Event()
     events = []
 
@@ -267,10 +348,11 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         rebuilt = native(Path(tmp), cases)
         observed = reference(Path(tmp))
-    for (name, _, expected), actual, retail in zip(cases, rebuilt, observed, strict=True):
+    checks = cases + list(stream_cases())
+    for (name, _, expected), actual, retail in zip(checks, rebuilt, observed, strict=True):
         if actual != retail or retail != expected:
             raise RuntimeError(f"{name} expected {expected}, retail {retail}, rebuilt {actual}")
-    print(f"{len(cases)} programs agree in VC8 and the reference PE")
+    print(f"{len(cases)} programs and {len(STREAM_CASES)} stream tests agree in VC8 and the reference PE")
 
 
 if __name__ == "__main__":
