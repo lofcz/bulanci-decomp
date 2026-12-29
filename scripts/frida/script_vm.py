@@ -1,13 +1,17 @@
 """Compare VM programs and the embedded resource pack in VC8 and the supplied PE.
 
 Run python scripts/frida/script_vm.py under Linux with the Wine / Frida
-runtime described in trace_leaf.sh. The input programs live in this file.
+runtime described in trace_leaf.sh. Add --native after running build_game.py
+to include the linked game and resolve its entry points from bulanci.map.
 """
 
+import argparse
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
@@ -208,7 +212,7 @@ def storage_case():
     return "resource storage and retention", list(data), trace
 
 
-def native(work, cases):
+def fixture(work, cases):
     import match_leaf as leaf
     lines = [f"const uint seed = {SEED};", "int arguments[] = {" + ",".join(map(str, ARGS)) + "};",
              "const TestCase cases[] = {"]
@@ -254,9 +258,9 @@ def native(work, cases):
 
 
 AGENT = """
-const {inputs, args, seed, streamBytes, streamCases, objectBytes, storageBytes, archiveOffset} = OPTIONS;
+const {inputs, args, seed, streamBytes, streamCases, objectBytes, storageBytes, archiveOffset, locations} = OPTIONS;
 if (Process.arch !== 'ia32') throw Error('expected x86');
-const at = va => Process.mainModule.base.add(va - 0x400000);
+const at = va => Process.mainModule.base.add((locations ? locations[va] : va) - 0x400000);
 function method(va, ret, ...parameters) {
     return new NativeFunction(at(va), ret, ['pointer', ...parameters],
                               {abi: 'thiscall', traps: 'none'});
@@ -446,15 +450,40 @@ Interceptor.flush();
 """
 
 
-def original(exe):
+def linked_addresses(image, linker_map):
+    import check_matches
+    from eh.funcinfo import PEReader
+
+    pe = PEReader(image)
+    text = linker_map.read_text(encoding="latin1")
+    header, = struct.unpack_from("<I", image, 60)
+    timestamp, = struct.unpack_from("<I", image, header + 8)
+    stamp = re.search(r"Timestamp is ([0-9a-fA-F]+)", text)
+    if not stamp or int(stamp[1], 16) != timestamp:
+        raise ValueError("the linker map and executable have different timestamps")
+    # The script uses reference VAs. Resolve every probe and native call
+    # through its decorated symbol, including the VC8 runtime's srand.
+    symbols = {va: row["symbol"] for va, row in check_matches.submissions().items()}
+    symbols[0x4477df] = "_srand"
+    sites = {int(va, 16) for va in re.findall(r"(?:method|at)\((0x[0-9a-f]+)", AGENT + gzip_stream.AGENT)}
+    mapped = {name: int(va, 16) for name, va in re.findall(
+        r"^\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+", text, re.M | re.I)}
+    locations = {va: mapped[symbols[va]] for va in sites}
+    for location in locations.values():
+        pe.read(location, 1, code=True)
+    return locations
+
+
+def capture(exe):
     import frida
-    import hashlib
     image = exe.read_bytes()
-    if hashlib.sha256(image).hexdigest() != "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39":
+    config = json.loads((exe.parent / "capture.json").read_text())
+    if hashlib.sha256(image).hexdigest() != config["sha256"]:
         raise ValueError("unexpected executable")
     options = dict(inputs=[list(data) for _, data, _ in packets()], args=ARGS, seed=SEED,
                    streamBytes=STREAM_BYTES, streamCases=STREAM_CASES, objectBytes=OBJECT_BYTES,
-                   storageBytes=storage_case()[1], archiveOffset=gzip_stream.archive_offset(image))
+                   storageBytes=storage_case()[1], archiveOffset=gzip_stream.archive_offset(image),
+                   locations=config["locations"])
     done = threading.Event()
     events = []
 
@@ -482,41 +511,55 @@ def original(exe):
             pass
 
 
-def reference(work):
+def probe(work, image, locations=None):
     import match_leaf as leaf
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))
     env = dict(os.environ, WINEPREFIX=str(runtime / "wine"), LIBGL_ALWAYS_SOFTWARE="1")
     exe = work / "bulanci.exe"
+    exe.write_bytes(image)
+    (work / "sample.bin").write_bytes(gzip_stream.sample())
+    config = dict(sha256=hashlib.sha256(image).hexdigest(), locations=locations)
+    (work / "capture.json").write_text(json.dumps(config))
     command = ["flock", "-o", str(runtime / "trace.lock"), "xvfb-run", "-a", "-s",
                "-screen 0 1024x768x16", "wine", str(runtime / "python.exe"),
-               leaf.winpath(Path(__file__)), "--original", leaf.winpath(exe)]
+               leaf.winpath(Path(__file__)), "--capture", leaf.winpath(exe)]
     return json.loads(subprocess.check_output(command, env=env))
 
 
 def main():
-    if len(sys.argv) == 3 and sys.argv[1] == "--original":
-        original(Path(sys.argv[2]))
+    if len(sys.argv) == 3 and sys.argv[1] == "--capture":
+        capture(Path(sys.argv[2]))
         return
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--native", nargs="?", type=Path, const=ROOT / "build/native/bulanci.exe",
+                        help="also check a linked executable with a matching .map file")
+    args = parser.parse_args()
     sys.path.insert(0, str(ROOT / "scripts"))
     import match_leaf as leaf
     os.environ.setdefault("WINEDEBUG", "-all")
     cases = list(packets())
+    reference = leaf.reference_image()
+    traces = {}
     with tempfile.TemporaryDirectory() as tmp:
-        (Path(tmp) / "bulanci.exe").write_bytes(leaf.reference_image())
-        (Path(tmp) / "sample.bin").write_bytes(gzip_stream.sample())
-        rebuilt = native(Path(tmp), cases)
-        observed = reference(Path(tmp))
+        traces["reference PE"] = probe(Path(tmp), reference)
+        traces["VC8 fixture"] = fixture(Path(tmp), cases)
+    if args.native:
+        image = args.native.read_bytes()
+        locations = linked_addresses(image, args.native.with_suffix(".map"))
+        with tempfile.TemporaryDirectory() as tmp:
+            traces["linked game"] = probe(Path(tmp), image, locations)
     checks = cases + list(stream_cases())
     checks.append(("object round trip", None, [len(OBJECT_BYTES), *OBJECT_BYTES]))
     checks.append(storage_case())
-    checks.extend(gzip_stream.expected(leaf.reference_image()))
-    for (name, _, expected), actual, retail in zip(checks, rebuilt, observed, strict=True):
-        if len(expected) != len(retail) or len(expected) != len(actual):
-            raise RuntimeError(f"{name} length expected {len(expected)}, retail {len(retail)}, rebuilt {len(actual)}")
-        for index, (want, original_value, value) in enumerate(zip(expected, retail, actual)):
-            if value != original_value or original_value != want:
-                raise RuntimeError(f"{name}[{index}] expected {want}, retail {original_value}, rebuilt {value}")
-    print(f"{len(cases)} programs and {len(checks) - len(cases)} stream tests agree in VC8 and the reference PE")
+    checks.extend(gzip_stream.expected(reference))
+    for label, results in traces.items():
+        for (name, _, expected), actual in zip(checks, results, strict=True):
+            if len(expected) != len(actual):
+                raise RuntimeError(f"{label} {name} length expected {len(expected)}, got {len(actual)}")
+            for index, (want, value) in enumerate(zip(expected, actual)):
+                if value != want:
+                    raise RuntimeError(f"{label} {name}[{index}] expected {want}, got {value}")
+    print(f"{len(cases)} programs and {len(checks) - len(cases)} stream tests agree in {', '.join(traces)}")
 
 
 if __name__ == "__main__":

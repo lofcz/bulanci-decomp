@@ -43,7 +43,7 @@ static void checkArchive(int archiveOffset) {
         decoded.allocate(size);
         gzip.ReadBytes(decoded.get(), size);
         printf(" %u %d %d", adler32(1, decoded.get(), size), int(gzip.TellPosition()),
-               int(file.TellPosition()));
+               int(file.TellPosition()) - archiveOffset);
     }
     printf(" %d\n", file.refCount);
     for (int i = 0; i < size; i += 32768)

@@ -64,7 +64,7 @@ def expected(exe):
     keys = [key for _, key, _, _, _ in struct.iter_unpack("<IIIQI", data[8:position])]
     size = len(data)
     read = [2, size, 0, 2, count, position, keys[0], keys[-1], 1, zlib.adler32(data[32752:32816]),
-            32816, position, zlib.adler32(data[-64:]), size, zlib.adler32(data), size, origin + index, 1]
+            32816, position, zlib.adler32(data[-64:]), size, zlib.adler32(data), size, index, 1]
     payload = sample()
     encoded = encode(payload)
     write = [2, len(payload), len(payload), 1, len(encoded), zlib.adler32(encoded),
@@ -135,7 +135,8 @@ function gzipChecks(archiveOffset) {
         seek(reader, int64(0), 0);
         const decoded = Memory.alloc(length);
         read(reader, decoded, length);
-        trace.push(adler(1, decoded, length), tell(reader).toNumber(), fileTell(stream).toNumber());
+        // Linked and reference executables place the same pack at different offsets.
+        trace.push(adler(1, decoded, length), tell(reader).toNumber(), fileTell(stream).toNumber() - archiveOffset);
         const blocks = [];
         for (let i = 0; i < length; i += 32768)
             blocks.push(adler(1, decoded.add(i), Math.min(32768, length - i)));
