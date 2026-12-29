@@ -9,9 +9,8 @@ public:
     // !DECL 0x0041a7f0 BEGIN
     static void* CreateObject();
     // !DECL 0x0041a7f0 END
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
-    virtual CDSObject* GetOwner();
-    virtual void ReleaseObject();
+    virtual CDSObject* GetOwner() { return this; }
+    virtual void ReleaseObject() { delete this; }
 
 	// !DECL 0x004164f0 BEGIN
 	/* 4164F0 */ virtual void OnShow(uchar shown);
