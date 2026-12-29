@@ -64,13 +64,56 @@ def archive_offset(exe):
     return next(i for i in range(0, min(len(exe), 4000000), 4096) if exe[i:i + 4] == b"GZIP")
 
 
+def level_metadata(payload, language):
+    """Read the literal global assignments in a shipped level's first export."""
+    size, exports, globals_count = struct.unpack_from("<III", payload)
+    if not exports or globals_count < 3 or len(payload) != 12 + size + 4 * exports:
+        raise ValueError("invalid level script")
+    pc, = struct.unpack_from("<I", payload, 12 + size)
+    code = payload[12:12 + size]
+    values = {}
+    pc += 1  # local count
+    while pc < len(code):
+        instruction = code[pc]
+        if instruction == 11:
+            slot, expression = code[pc + 1:pc + 3]
+            pc += 3
+            if expression == 0:
+                values[slot], = struct.unpack_from("<i", code, pc)
+                pc += 4
+            elif expression == 27:
+                units = []
+                while True:
+                    unit, = struct.unpack_from("<H", code, pc)
+                    pc += 2
+                    units.append(unit)
+                    if not unit:
+                        break
+                values[slot] = units
+            else:
+                raise ValueError("nonliteral level metadata")
+        elif instruction == 18 and code[pc + 1:pc + 4] == bytes([3, 0, 0]):
+            # Compare argument zero with an integer literal.
+            value, target = struct.unpack_from("<iI", code, pc + 4)
+            if target <= pc:
+                raise ValueError("unexpected loop in level metadata")
+            pc = target if value == language else pc + 12
+        elif instruction == 17 and code[pc + 1] == 0:
+            result, = struct.unpack_from("<i", code, pc + 2)
+            return [result, values[1], *values[0], *values[2]]
+        else:
+            raise ValueError(f"unknown level metadata instruction {instruction} at {pc}")
+    raise ValueError("level metadata has no return")
+
+
 def expected(exe):
     origin = archive_offset(exe)
     blocks, index = decode(exe[origin:])
     data = b"".join(blocks)
     count = struct.unpack_from("<I", data)[0]
     position = 8 + count * 24
-    keys = [key for _, key, _, _, _ in struct.iter_unpack("<IIIQI", data[8:position])]
+    entries = list(struct.iter_unpack("<IIIQI", data[8:position]))
+    keys = [key for _, key, _, _, _ in entries]
     size = len(data)
     read = [2, size, 0, 2, count, position, keys[0], keys[-1], 1, zlib.adler32(data[32752:32816]),
             32816, position, zlib.adler32(data[-64:]), size, zlib.adler32(data), size, index, 1]
@@ -79,6 +122,12 @@ def expected(exe):
     checks = [("embedded GZIP archive", None, read),
               ("embedded GZIP blocks", None, list(map(zlib.adler32, blocks))),
               ("GZIP clone after parent release", None, clone)]
+    for _, key, class_id, offset, length in entries:
+        if class_id == 0x7ea:
+            start = position + offset + 4
+            for language in (0, 1):
+                values = level_metadata(data[start:start + length], language)
+                checks.append((f"level {key:#x} language {language}", None, [key, language, *values]))
     data = sample()
     for length in write_lengths():
         payload = data[:length]
@@ -117,6 +166,36 @@ function gzipChecks(archiveOffset, writeLengths) {
         assign(name, Memory.allocUtf16String(path));
         fileOpen(file, name.readPointer(), 0x11);
         return file;
+    }
+    function checkLevels(reader) {
+        const releaseLevel = method(0x4216c0, 'void');
+        const storage = Memory.alloc(0x60);
+        const provider = storage.add(4);
+        const argument = Memory.alloc(4);
+        const levels = [];
+        seek(reader, int64(0), 0);
+        openStorage(storage, reader);
+        for (let i = 0; i < getCount(provider); ++i) {
+            const info = getEntry(provider, i);
+            if (info.add(12).readU32() !== 0x7ea) continue;
+            const key = info.add(8).readU32();
+            const script = getResource(provider, key, NULL);
+            for (const language of [0, 1]) {
+                argument.writeS32(language);
+                const result = invoke(script, 0, 1, argument);
+                const row = [key, language, result, getGlobal(script, 1)];
+                for (const slot of [0, 2]) {
+                    const text = ptr(getGlobal(script, slot) >>> 0).readUtf16String();
+                    for (let j = 0; j < text.length; ++j) row.push(text.charCodeAt(j));
+                    row.push(0);
+                }
+                levels.push(row);
+            }
+            releaseLevel(script);
+            if (!info.add(20).readPointer().isNull()) throw Error('retained level script ' + key);
+        }
+        closeStorage(storage);
+        return levels;
     }
     function readArchive() {
         const file = source('bulanci.exe');
@@ -167,8 +246,9 @@ function gzipChecks(archiveOffset, writeLengths) {
         seek(last, int64(-128), 1);
         read(last, sample, 64);
         independent.push(adler(1, sample, 64), tell(last).toNumber());
+        const levels = checkLevels(last);
         release(survivor);
-        return [trace, blocks, independent];
+        return [trace, blocks, independent, ...levels];
     }
     function writeArchive(data, length) {
         const memory = Memory.alloc(0x2c);
