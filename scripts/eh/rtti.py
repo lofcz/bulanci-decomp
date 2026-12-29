@@ -15,6 +15,16 @@ KINDS = (
     "ClassHierarchyDescriptor",
     "CompleteObjectLocator",
 )
+_HEX_DIGITS = str.maketrans("0123456789abcdef", "ABCDEFGHIJKLMNOP")
+
+
+def _encoded_number(value):
+    """VC8 uses a sign prefix, short codes for 1..10, and A..P hex digits."""
+    if value < 0:
+        return "?" + _encoded_number(-value)
+    if 1 <= value <= 10:
+        return str(value - 1)
+    return f"{value:x}".translate(_HEX_DIGITS) + "@"
 
 
 def verify_rtti(obj, symbol, va, bindings=None):
@@ -142,7 +152,11 @@ def _verify(root_kind, obj, symbol, va, bindings):
             if kind == 4:
                 require(name.startswith("??_R4" + hierarchy[5:-1] + "6B"), "locator class mismatch")
             else:
-                require(name.endswith(hierarchy[5:]), "base descriptor class mismatch")
+                # The COMDAT key encodes all three signed PMD displacements and
+                # the attributes. A class can have several distinct base records.
+                fields = struct.unpack_from("<iiiI", raw, 8)
+                key = "".join(_encoded_number(value) for value in fields)
+                require(name == "??_R1" + key + hierarchy[5:], "base descriptor name mismatch")
         fixed = bytearray(raw)
         for offset, target in refs.items():
             if kind == 0:
