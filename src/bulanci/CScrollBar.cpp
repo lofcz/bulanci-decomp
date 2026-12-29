@@ -46,13 +46,13 @@ CScrollBar::Part CScrollBar::HitPart(const int* point) {
     int position, arrow, thumb, trackEnd;
     if (horizontal) {
         position = point[0] - screenBounds.left;
-        arrow = parts[0][0]->dimensions.x;
-        thumb = parts[1][0]->dimensions.x;
+        arrow = parts[FirstArrowImage]->dimensions.x;
+        thumb = parts[ThumbImage]->dimensions.x;
         trackEnd = Width(screenBounds) - arrow;
     } else {
         position = point[1] - screenBounds.top;
-        arrow = parts[0][0]->dimensions.y;
-        thumb = parts[1][0]->dimensions.y;
+        arrow = parts[FirstArrowImage]->dimensions.y;
+        thumb = parts[ThumbImage]->dimensions.y;
         trackEnd = Height(screenBounds) - arrow;
     }
 
@@ -159,14 +159,14 @@ void CScrollBar::OnMouseMove(const int* point) {
     if (pressed == Thumb && maximum > minimum && mouseDown) {
         int span, position;
         if (horizontal) {
-            const int arrow = parts[0][0]->dimensions.x;
-            const int thumb = parts[1][2]->dimensions.x;
+            const int arrow = parts[FirstArrowImage]->dimensions.x;
+            const int thumb = parts[ThumbImage + 2]->dimensions.x;
             span = Width(screenBounds) - 2 * arrow - thumb;
             position = point[0] - screenBounds.left - arrow - thumb / 2 +
                        span / (maximum - minimum) / 2 + 1;
         } else {
-            const int arrow = parts[0][0]->dimensions.y;
-            const int thumb = parts[1][2]->dimensions.y;
+            const int arrow = parts[FirstArrowImage]->dimensions.y;
+            const int thumb = parts[ThumbImage + 2]->dimensions.y;
             span = Height(screenBounds) - 2 * arrow - thumb;
             position = point[1] - screenBounds.top - arrow - thumb / 2 +
                        span / (maximum - minimum) / 2 + 1;
@@ -342,7 +342,40 @@ void CScrollBar::OnMouseUp(const int*, ushort buttons) {
 
 // !FUNC 0x00408370 BEGIN
 /* 408370-40853F 001CF */
-CScrollBar::CScrollBar(ViewRect, const uint*) { STUB_BODY(); }
+CScrollBar::CScrollBar(ViewRect area, const uint* resources) {
+    IDSStorage* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    // Q14: Measure height before width, matching the original orientation test.
+    const int height = area.bottomRight.y - area.topLeft.y;
+    const int width = area.bottomRight.x - area.topLeft.x;
+    horizontal = false;
+    if (width > height)
+        horizontal = true;
+    if (!resources)
+        resources = horizontal ? DAT_004ae5c4 : DAT_004ae5a0;
+    for (int i = 0; i < ImageCount; ++i) {
+        CDSRegisteredObject* object = catalog->GetResource(resources[i], 0);
+        if (parts[i].image)
+            parts[i]->Release();
+        if (object)
+            parts[i].image = static_cast<IDSImage*>(object->CheckedCast(DAT_004b826c));
+    }
+
+    if (horizontal)
+        area.bottomRight.y = area.topLeft.y + parts[FirstArrowImage]->dimensions.y;
+    else
+        area.bottomRight.x = area.topLeft.x + parts[FirstArrowImage]->dimensions.x;
+    bounds.SetOrigin(area.topLeft);
+    bounds.SetCorner(area.bottomRight.x, area.bottomRight.y);
+
+    partStates &= 0xc0;
+    minimum = maximum = value = 0;
+    lineStep = 1;
+    pageStep = 20;
+    pressed = NoPart;
+    Hide();
+    EnableEvents(0x38);
+    Scheduler_RegisterEventSlot(0, 0, 7);
+}
 // !FUNC 0x00408370 END
 
 // !FUNC 0x00404f70 BEGIN

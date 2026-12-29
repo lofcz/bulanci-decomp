@@ -13,7 +13,8 @@ public:
 private:
 	friend class CListViewer;
 	friend class CScroller;
-	CDSImage::RasterRef parts[3][3];
+	enum PartImage { FirstArrowImage, ThumbImage = 3, LastArrowImage = 6, ImageCount = 9 };
+	CDSImage::RasterRef parts[ImageCount];
 	uchar partStates;
 	int minimum, maximum, value;
 	int lineStep, pageStep;
