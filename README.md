@@ -1,11 +1,13 @@
 # Bulánci
 
-[![decomp.dev](https://decomp.dev/lofcz/bulanci-decomp?mode=shield&format=svg)](https://decomp.dev/lofcz/bulanci-decomp)
+[![Decompilation complete · 100% byte match](docs/byte-match.svg)](https://decomp.dev/lofcz/bulanci-decomp)
 
-**The byte-matching decompilation is complete.** This repository rebuilds
-the 32-bit Windows version of Bulánci from C and C++ source. A clean build
-matches all **22,445,318 bytes** of the reference executable, including the
-PE headers, code, data, resources and embedded game pack.
+> [!TIP]
+> **The byte-matching decompilation is complete.**
+>
+> This repository rebuilds the 32-bit Windows version of Bulánci from C and C++ source.
+> A clean build matches all **22,445,318 bytes** of the reference executable, including
+> the PE headers, code, data, resources and embedded game pack.
 
 | Reference | Value |
 |---|---|
