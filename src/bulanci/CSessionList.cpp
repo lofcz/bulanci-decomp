@@ -1,6 +1,7 @@
 #include "CSessionList.h"
 
 // !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
 #include "CButton.h"
 #include "CListBox.h"
 #include "CListViewer.h"
@@ -89,7 +90,7 @@ void CSessionList::SetStatus(CDsString text) {
 
 // !FUNC 0x0040e980 BEGIN
 /* 40E980-40E9E4 00064 */
-CSessionList* CSessionList::CreateObject() {
+void* __cdecl CSessionList::CreateObject() {
     return new CSessionList;
 }
 // !FUNC 0x0040e980 END
@@ -102,3 +103,10 @@ void __cdecl CSessionList::AppendEnumSession(const CDSDirectPlay::Session* sessi
 }
 // !FUNC 0x0040f380 END
 
+// !FUNC 0x0047b560 BEGIN
+ClassRegEntry DAT_004b34fc(0x7e3, &DAT_004b335c, CSessionList::CreateObject);
+// !FUNC 0x0047b560 END
+
+// !FUNC 0x0047e010 BEGIN
+// Compiler-generated cleanup for DAT_004b34fc.
+// !FUNC 0x0047e010 END

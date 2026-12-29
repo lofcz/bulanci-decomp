@@ -24,7 +24,7 @@ public:
 	// Compiler-generated implicit destructor.
 	// !DECL 0x0042acb0 END
 	// !DECL 0x0042af00 BEGIN
-    static CDSImageMouse* CreateObject();
+    static void* __cdecl CreateObject();
 	// !DECL 0x0042af00 END
 
 	// !DECL 0x0042af60 BEGIN

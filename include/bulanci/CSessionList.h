@@ -35,7 +35,7 @@ public:
 	/* 40C5D0 */ void SetStatus(CDsString text);
 	// !DECL 0x0040c5d0 END
 	// !DECL 0x0040e980 BEGIN
-	/* 40E980 */ static CSessionList* CreateObject();
+	/* 40E980 */ static void* __cdecl CreateObject();
 	// !DECL 0x0040e980 END
 	// !DECL 0x0040f380 BEGIN
 	/* 40F380 */ static void __cdecl AppendEnumSession(const CDSDirectPlay::Session* session, void* context);

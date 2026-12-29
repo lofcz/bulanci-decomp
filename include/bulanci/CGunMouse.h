@@ -101,7 +101,7 @@ public:
 	// Compiler-generated scalar deleting destructor.
 	// !DECL 0x004262a0 END
 	// !DECL 0x00426500 BEGIN
-	/* 426500 */ static CGunMouse* CreateObject();
+	/* 426500 */ static void* __cdecl CreateObject();
 	// !DECL 0x00426500 END
 
 };

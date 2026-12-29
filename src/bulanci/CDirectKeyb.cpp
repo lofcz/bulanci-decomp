@@ -1,6 +1,7 @@
 #include "CDirectKeyb.h"
 
 // !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
 #include "CDSSimpleException.h"
 #include <string.h>
 #include <Guiddef.h>
@@ -94,7 +95,7 @@ CDirectKeyb::~CDirectKeyb() {
 
 // !FUNC 0x004123d0 BEGIN
 /* 4123D0-412437 00067 */
-CDirectKeyb* CDirectKeyb::CreateObject() {
+void* __cdecl CDirectKeyb::CreateObject() {
     return new CDirectKeyb;
 }
 // !FUNC 0x004123d0 END
@@ -124,3 +125,10 @@ CDirectKeyb::KeyEdge CDirectKeyb::CDirectKeyb_GetKeyEdge(uchar scanCode) {
 }
 // !FUNC 0x004121a0 END
 
+// !FUNC 0x0047ba40 BEGIN
+ClassRegEntry DAT_004b36ec(0x810, &DAT_004b7bfc, CDirectKeyb::CreateObject);
+// !FUNC 0x0047ba40 END
+
+// !FUNC 0x0047e1b0 BEGIN
+// Compiler-generated cleanup for DAT_004b36ec.
+// !FUNC 0x0047e1b0 END

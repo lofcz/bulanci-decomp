@@ -21,7 +21,7 @@ public:
 	virtual void Erase() {}
 
 	// !DECL 0x0042aa30 BEGIN
-	/* 42AA30 */ static CDSMouse* CreateObject();
+	/* 42AA30 */ static void* __cdecl CreateObject();
 	// !DECL 0x0042aa30 END
 };
 STATIC_ASSERT(sizeof(CDSMouse) == 0x0c);

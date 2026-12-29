@@ -95,7 +95,7 @@ public:
 	/* 404FE0 */ virtual void OnMouseMove(const int* point);
 	// !DECL 0x00404fe0 END
 	// !DECL 0x004063c0 BEGIN
-	/* 4063C0 */ static CScrollBar* CreateObject();
+	/* 4063C0 */ static void* __cdecl CreateObject();
 	// !DECL 0x004063c0 END
 	// !DECL 0x00406430 BEGIN
 	// Primary scalar deleting destructor.

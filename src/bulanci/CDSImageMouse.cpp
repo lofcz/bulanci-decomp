@@ -1,4 +1,8 @@
 #include "CDSImageMouse.h"
+
+// !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
+// !PROLOGUE END
 #include "CDSApp.h"
 
 // !FUNC 0x0042ac80 BEGIN
@@ -17,7 +21,7 @@ ClassRegEntry* CDSImageMouse::GetObjectClassTable() {
 // !FUNC 0x0042acb0 END
 
 // !FUNC 0x0042af00 BEGIN
-CDSImageMouse* CDSImageMouse::CreateObject() {
+void* __cdecl CDSImageMouse::CreateObject() {
     return new CDSImageMouse;
 }
 // !FUNC 0x0042af00 END
@@ -56,3 +60,10 @@ void CDSImageMouse::Erase() {
 }
 // !FUNC 0x0042ba90 END
 
+// !FUNC 0x0047c660 BEGIN
+ClassRegEntry DAT_004b3b74(0x35, &DAT_004b3b54, CDSImageMouse::CreateObject);
+// !FUNC 0x0047c660 END
+
+// !FUNC 0x0047e5e0 BEGIN
+// Compiler-generated cleanup for DAT_004b3b74.
+// !FUNC 0x0047e5e0 END

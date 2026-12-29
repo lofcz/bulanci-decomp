@@ -29,7 +29,7 @@ public:
 	/* 412350 */ virtual ~CDirectKeyb();
 	// !DECL 0x00412350 END
 	// !DECL 0x004123d0 BEGIN
-	/* 4123D0 */ static CDirectKeyb* CreateObject();
+	/* 4123D0 */ static void* __cdecl CreateObject();
 	// !DECL 0x004123d0 END
 	// !DECL 0x00412440 BEGIN
 	// Primary scalar deleting destructor.

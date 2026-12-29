@@ -1,6 +1,7 @@
 #include "CScrollBar.h"
 
 // !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "_Globals.h"
 // !PROLOGUE END
@@ -238,7 +239,7 @@ void CScrollBar::OnMouseMove(const int* point) {
 
 // !FUNC 0x004063c0 BEGIN
 /* 4063C0-406427 00067 */
-CScrollBar* CScrollBar::CreateObject() {
+void* __cdecl CScrollBar::CreateObject() {
     return new CScrollBar;
 }
 // !FUNC 0x004063c0 END
@@ -464,3 +465,19 @@ void CScrollBar::CScrollBar_SetScrollRange(int low, int high) {
 }
 // !FUNC 0x004051d0 END
 
+// !FUNC 0x0047b020 BEGIN
+ClassRegEntry DAT_004b3314(0x7d5, &DAT_004b3bac, CScrollBar::CreateObject);
+// !FUNC 0x0047b020 END
+
+// !FUNC 0x0047de50 BEGIN
+// Compiler-generated cleanup for DAT_004b3314.
+// !FUNC 0x0047de50 END
+
+// !FUNC 0x0047b050 BEGIN
+CDSInterfaceLink scrollBarUpdatedLink(&DAT_004b3314, &DAT_004b7c40,
+    CastClassInterface<CScrollBar, IDSUpdated>);
+// !FUNC 0x0047b050 END
+
+// !FUNC 0x0047de60 BEGIN
+// Compiler-generated cleanup for scrollBarUpdatedLink.
+// !FUNC 0x0047de60 END

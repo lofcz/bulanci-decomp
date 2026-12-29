@@ -1,6 +1,7 @@
 #include "CGunMouse.h"
 
 // !PROLOGUE BEGIN
+#include "CDSClassRegistry.h"
 #include "CDSAllocator.h"
 #include "CDSApp.h"
 #include "CDSFlxFile.h"
@@ -292,9 +293,15 @@ CGunMouse::CGunMouse() {
 
 // !FUNC 0x00426500 BEGIN
 /* 426500-426567 00067 */
-CGunMouse* CGunMouse::CreateObject() {
+void* __cdecl CGunMouse::CreateObject() {
     return new CGunMouse;
 }
 // !FUNC 0x00426500 END
 
+// !FUNC 0x0047c0b0 BEGIN
+ClassRegEntry DAT_004b393c(0x7d1, &DAT_004b3b54, CGunMouse::CreateObject);
+// !FUNC 0x0047c0b0 END
 
+// !FUNC 0x0047e3f0 BEGIN
+// Compiler-generated cleanup for DAT_004b393c.
+// !FUNC 0x0047e3f0 END
