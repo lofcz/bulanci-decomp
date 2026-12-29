@@ -13,7 +13,6 @@
 #include <string.h>
 #include <new>
 #include <WindowsX.h>
-#include "_Globals.h"
 
 STATIC_ASSERT(sizeof(WNDCLASSEXW) == 0x30);
 STATIC_ASSERT(sizeof(MSG) == 0x1c);

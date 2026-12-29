@@ -1,6 +1,5 @@
 #include "CIcon.h"
 #include "CDSClassRegistry.h"
-#include "_Globals.h"
 #include "CDSApp.h"
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"

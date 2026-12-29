@@ -19,7 +19,6 @@
 #include "CDSStaticTexts.h"
 #include "CGaming.h"
 #include "IDSStream.h"
-#include "_Globals.h"
 #include <stddef.h>
 #include <string.h>
 

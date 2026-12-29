@@ -1,6 +1,6 @@
 #include "CDSGZipStream.h"
 #include "CDSAllocator.h"
-#include "_Globals.h"
+#include "CDSStreamException.h"
 #include "CDSClassRegistry.h"
 #include "CDSException.h"
 #include <string.h>
@@ -114,7 +114,7 @@ void CDSGZipStream::ReadBufferAt(longlong target) {
         backingStream->ReadBytes(compressedBlock.get(), storedSize);
         blockLength += BufferPadding;
         if (Decompress(block.get(), compressedBlock.get(), &blockLength, storedSize) != Z_OK)
-            _Globals::ThrowStreamErrorNoReturn(ReadError, this);
+            CDSStreamException::Throw(ReadError, this);
     } else {
         backingStream->ReadBytes(block.get(), storedSize);
     }
@@ -126,7 +126,7 @@ void CDSGZipStream::WriteBuffer() {
     if (blockLength) {
         uint compressedSize = CompressedCapacity;
         if (Compress(compressedBlock.get(), block.get(), &compressedSize, blockLength) != Z_OK)
-            _Globals::ThrowStreamErrorNoReturn(WriteError, this);
+            CDSStreamException::Throw(WriteError, this);
         uint ratio = compressedSize * 100 / blockLength;
         if (ratio < CompressionThresholdPercent)
             backingStream->WriteBytes(compressedBlock.get(), compressedSize);
@@ -143,9 +143,9 @@ void CDSGZipStream::WriteBuffer() {
 
 void CDSGZipStream::ReadBytes(void* destination, uint size) {
     if (!blockTable)
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
+        CDSStreamException::Throw(ClosedError, this);
     if (blockOffset + blockPosition + size > blockTable->uncompressedSize)
-        _Globals::ThrowStreamErrorNoReturn(ReadError, this);
+        CDSStreamException::Throw(ReadError, this);
     uchar* out = static_cast<uchar*>(destination);
     while (size) {
         if (blockPosition == BlockSize)
@@ -161,7 +161,7 @@ void CDSGZipStream::ReadBytes(void* destination, uint size) {
 
 void CDSGZipStream::WriteBytes(const void* source, uint count) {
     if (!blockTable)
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
+        CDSStreamException::Throw(ClosedError, this);
     const uchar* bytes = static_cast<const uchar*>(source);
     while (count) {
         if (blockLength == BlockSize)
@@ -179,19 +179,19 @@ void CDSGZipStream::WriteBytes(const void* source, uint count) {
 
 longlong CDSGZipStream::GetSize() {
     if (!blockTable)
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
+        CDSStreamException::Throw(ClosedError, this);
     return blockTable->uncompressedSize;
 }
 
 longlong CDSGZipStream::TellPosition() {
     if (!blockTable)
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
+        CDSStreamException::Throw(ClosedError, this);
     return blockOffset + blockPosition;
 }
 
 void CDSGZipStream::Seek(longlong offset, int origin) {
     if (flags != Read || !blockTable)
-        _Globals::ThrowStreamErrorNoReturn(SeekError, this);
+        CDSStreamException::Throw(SeekError, this);
     longlong target;
     switch (origin) {
     case SeekFromStart:
@@ -205,7 +205,7 @@ void CDSGZipStream::Seek(longlong offset, int origin) {
         break;
     }
     if (target < 0 || target > blockTable->uncompressedSize)
-        _Globals::ThrowStreamErrorNoReturn(SeekError, this);
+        CDSStreamException::Throw(SeekError, this);
     ReadBufferAt(target);
 }
 
@@ -224,7 +224,7 @@ void CDSGZipStream::FinishStream() {
         uint compressedSize = indexSize * 2 + CompressionOverhead;
         CDSHeapBuffer index(compressedSize);
         if (Compress(index.get(), blockTable->offsets, &compressedSize, indexSize) != Z_OK)
-            _Globals::ThrowStreamErrorNoReturn(WriteError, this);
+            CDSStreamException::Throw(WriteError, this);
         backingStream->WriteBytes(&compressedSize, sizeof(compressedSize));
         backingStream->WriteBytes(index.get(), compressedSize);
     }
@@ -269,7 +269,7 @@ void CDSGZipStream::Open(IDSStream* source, bool writing) {
         uint magic;
         source->ReadBytes(&magic, sizeof(magic));
         if (magic != Signature)
-            _Globals::ThrowStreamErrorNoReturn(OpenError, this);
+            CDSStreamException::Throw(OpenError, this);
         longlong indexOffset;
         source->ReadBytes(&indexOffset, sizeof(indexOffset));
         source->Seek(baseOffset + indexOffset, SeekFromStart);
@@ -282,7 +282,7 @@ void CDSGZipStream::Open(IDSStream* source, bool writing) {
         indexSize = blockTable->offsetCount * sizeof(longlong);
         blockTable->offsets = static_cast<longlong*>(dsAllocator.Allocate(indexSize));
         if (Decompress(blockTable->offsets, index.get(), &indexSize, compressedSize) != Z_OK)
-            _Globals::ThrowStreamErrorNoReturn(ReadError, this);
+            CDSStreamException::Throw(ReadError, this);
         blockTable->offsets[blockTable->offsetCount - 1] = blockTable->offsets[blockTable->offsetCount - 2];
         ReadBufferAt(0);
     }
@@ -302,9 +302,9 @@ CDSGZipStream::CDSGZipStream(IDSStream* source, bool writing) {
 
 void CDSGZipStream::InitClone(CDSGZipStream* other) {
     if (!other || other->flags != Read)
-        _Globals::ThrowStreamErrorNoReturn(OpenError, this);
+        CDSStreamException::Throw(OpenError, this);
     if (!other->blockTable)
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, other);
+        CDSStreamException::Throw(ClosedError, other);
     blockTable = other->blockTable.Get();
     blockTable->AddRef();
     CDSObject* copy = other->backingStream->GetOwnerAs<IDSClonable>()->Clone();

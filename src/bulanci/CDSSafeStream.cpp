@@ -1,7 +1,7 @@
 #include "CDSSafeStream.h"
 #include "CDSSafeStreamInfo.h"
 #include "CDSClassRegistry.h"
-#include "_Globals.h"
+#include "CDSStreamException.h"
 
 ClassRegEntry safeStreamClass(CDSSafeStream::ClassId, &objectClass, CDSSafeStream::CreateObject);
 
@@ -65,7 +65,7 @@ IDSStream* CDSSafeStream::GetThreadSlice() {
     DWORD threadId = GetCurrentThreadId();
     CDSSafeStreamInfo* slice = static_cast<CDSSafeStreamInfo*>(threadSlices.GetFirst());
     if (!slice)
-        _Globals::RaiseStreamException(ClosedError, this);
+        CDSStreamException::ThrowLastError(ClosedError, this);
 
     while (slice) {
         if (slice->threadId == threadId)

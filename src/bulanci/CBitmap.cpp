@@ -5,7 +5,6 @@
 #include "CObstacle.h"
 #include "CShot.h"
 #include "CMina.h"
-#include "_Globals.h"
 #include "CBulanek.h"
 #include "CGame.h"
 #include "CWeapon.h"
@@ -283,7 +282,7 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
             const bool special = bot->IsVampireSlot() || bot->IsScriptOpponentSlot();
             if (special)
                 bot->TryBotRandomAction();
-            else if (_Globals::RandomRange(0, 99) < TeleportChance)
+            else if (CGaming::RandomRange(0, 99) < TeleportChance)
                 owner->TeleportTo(-1, -1, false);
         }
     }

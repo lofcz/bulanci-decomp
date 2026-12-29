@@ -1,5 +1,5 @@
 #include "CDSFileStream.h"
-#include "_Globals.h"
+#include "CDSStreamException.h"
 #include "CDSClassRegistry.h"
 
 static inline DWORD LowPart(longlong value) {
@@ -73,9 +73,9 @@ void CDSFileStream::ReadBytes(void* buffer, uint size) {
     if (size) {
         DWORD bytesRead = 0;
         if (!ReadFile(handle, buffer, size, &bytesRead, NULL))
-            _Globals::RaiseStreamException(ReadError, this);
+            CDSStreamException::ThrowLastError(ReadError, this);
         if (size != bytesRead)
-            _Globals::ThrowStreamErrorNoReturn(ReadError, this, ERROR_HANDLE_EOF);
+            CDSStreamException::Throw(ReadError, this, ERROR_HANDLE_EOF);
     }
 }
 
@@ -83,18 +83,18 @@ void CDSFileStream::WriteBytes(const void* buffer, uint size) {
     if (size) {
         DWORD bytesWritten = 0;
         if (!WriteFile(handle, buffer, size, &bytesWritten, NULL) || bytesWritten != size)
-            _Globals::RaiseStreamException(WriteError, this);
+            CDSStreamException::ThrowLastError(WriteError, this);
     }
 }
 
 void CDSFileStream::LockRegion(longlong offset, longlong size) {
     if (!LockFile(handle, LowPart(offset), HighPart(offset), LowPart(size), HighPart(size)))
-        _Globals::RaiseStreamException(LockError, this);
+        CDSStreamException::ThrowLastError(LockError, this);
 }
 
 void CDSFileStream::UnlockRegion(longlong offset, longlong size) {
     if (!UnlockFile(handle, LowPart(offset), HighPart(offset), LowPart(size), HighPart(size)))
-        _Globals::RaiseStreamException(UnlockError, this);
+        CDSStreamException::ThrowLastError(UnlockError, this);
 }
 
 void CDSFileStream::Seek(longlong offset, int origin) {
@@ -108,7 +108,7 @@ void CDSFileStream::Seek(longlong offset, int origin) {
     if (SetFilePointer(handle, LowPart(offset), &high, method) == INVALID_SET_FILE_POINTER) {
         DWORD error = GetLastError();
         if (error)
-            _Globals::ThrowStreamErrorNoReturn(SeekError, this, error);
+            CDSStreamException::Throw(SeekError, this, error);
     }
 }
 
@@ -117,7 +117,7 @@ void CDSFileStream::SetSize(longlong size) {
     if (size != UseCurrentPosition)
         Seek(size, SeekFromStart);
     if (!SetEndOfFile(handle))
-        _Globals::RaiseStreamException(SizeError, this);
+        CDSStreamException::ThrowLastError(SizeError, this);
     if (size != UseCurrentPosition)
         Seek(savedPosition, SeekFromStart);
 }
@@ -128,7 +128,7 @@ longlong CDSFileStream::GetSize() {
     if (low == INVALID_FILE_SIZE) {
         DWORD error = GetLastError();
         if (error)
-            _Globals::ThrowStreamErrorNoReturn(SizeError, this, error);
+            CDSStreamException::Throw(SizeError, this, error);
     }
     return (static_cast<longlong>(high) << 32) + low;
 }
@@ -139,14 +139,14 @@ longlong CDSFileStream::TellPosition() {
     if (low == INVALID_SET_FILE_POINTER) {
         DWORD error = GetLastError();
         if (error)
-            _Globals::ThrowStreamErrorNoReturn(SeekError, this, error);
+            CDSStreamException::Throw(SeekError, this, error);
     }
     return (static_cast<longlong>(high) << 32) + low;
 }
 
 void CDSFileStream::Flush() {
     if (!FlushFileBuffers(handle))
-        _Globals::RaiseStreamException(FlushError, this);
+        CDSStreamException::ThrowLastError(FlushError, this);
 }
 
 void CDSFileStream::Open(CDsString path, uint mode) {
@@ -180,7 +180,7 @@ void CDSFileStream::Open(CDsString path, uint mode) {
     name = path;
     HANDLE file = CreateFileW(path.c_str(), access, share, NULL, disposition, attributes, NULL);
     if (file == INVALID_HANDLE_VALUE)
-        _Globals::RaiseStreamException(OpenError, this);
+        CDSStreamException::ThrowLastError(OpenError, this);
     handle = file;
     flags = mode;
 }

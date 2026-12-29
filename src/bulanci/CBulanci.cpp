@@ -1,6 +1,5 @@
 #include "CBulanci.h"
 #include "GameResource.h"
-#include "_Globals.h"
 #include "CDirectKeyb.h"
 #include "CDSEasyMemStream.h"
 #include "CDSGZipStream.h"

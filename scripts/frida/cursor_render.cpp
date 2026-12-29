@@ -3,7 +3,7 @@
 #include "CDSImageMouse.h"
 #include "CDSApp.h"
 #include "CScrollBar.h"
-#include "_Globals.h"
+#include "CControls.h"
 #include <new>
 
 extern "C" {
@@ -133,7 +133,7 @@ extern "C" __declspec(dllexport) uint __cdecl RenderImageCursor(
     return dirtyCount;
 }
 
-int _Globals::GetControlTextColor(ushort flags) {
+int ControlColor::GetTint(ushort flags) {
     typedef int (__cdecl *Method)(ushort);
     return Original<Method>(0x402f40)(flags);
 }

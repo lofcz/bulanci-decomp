@@ -7,7 +7,7 @@
 #include "CBulanek.h"
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
-#include "_Globals.h"
+#include "GameSound.h"
 #include "CWeapon.h"
 #include "CObstacle.h"
 #include "CMina.h"
@@ -166,7 +166,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         if (deathSound == sound) {
             deathSound = NULL;
             delayedQuip = CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, GetDelayedQuipSlot(),
-                _Globals::ComputeSpatialPan(&bounds), this, true);
+                GameSound::GetPan(&bounds), this, true);
             CDSAudioPlayer::PlayAndRelease(delayedQuip, false);
         } else if (hitQuip == sound) {
             hitQuip = NULL;
@@ -182,7 +182,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
     case GameEvent::HitQuip:
         if (IsVisible() && !hitQuip) {
             hitQuip = CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, GetHitQuipSlot(),
-                _Globals::ComputeSpatialPan(&bounds), this, true);
+                GameSound::GetPan(&bounds), this, true);
             CDSAudioPlayer::PlayAndRelease(hitQuip, false);
         }
         return;
@@ -235,7 +235,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
                 if (IsSpecialSlot())
                     RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(200)), EventSlot::TrackTime);
                 else
-                    RegisterEventSlot(FireTimer, _Globals::RandomRange(0, 3) * 500, EventSlot::TrackTime);
+                    RegisterEventSlot(FireTimer, CGaming::RandomRange(0, 3) * 500, EventSlot::TrackTime);
             }
         }
         return;

@@ -1,6 +1,6 @@
 #include "CColorSet.h"
 #include "GameEvent.h"
-#include "_Globals.h"
+#include "CControls.h"
 #include "CDSApp.h"
 #include "CDSClassRegistry.h"
 #include "GameResource.h"
@@ -18,7 +18,7 @@ void CColorSet::SaveViewData(void* data) {
 void CColorSet::Render() {
     const RECT& rect = screenBounds;
     ushort state = viewFlags & Focused;
-    int tint = _Globals::GetControlTextColor(state);
+    int tint = ControlColor::GetTint(state);
     IDSImage* canvas = dsApp->GetBackBuffer();
     palette->opacity = static_cast<uchar>(tint);
     CDSRect area(0, 0, 0, 0);

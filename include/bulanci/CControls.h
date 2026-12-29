@@ -15,6 +15,8 @@
 #include "CNumEdit.h"
 
 namespace ControlColor {
+    int GetTint(ushort flags);
+
     enum {
         NormalTint = 0x858585, FocusTint = 0x909090, DisabledTint = 0x303030,
         DisabledOpacity = DisabledTint & 0xff, Opaque = 255,

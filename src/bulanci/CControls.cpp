@@ -1,4 +1,3 @@
-#include "_Globals.h"
 #include "CControls.h"
 #include "GameEvent.h"
 #include "CDSFont.h"
@@ -27,7 +26,7 @@ uint defaultTextColors[CStaticText::StyleColorCount] = { 0, ControlColor::Text, 
 
 ClassRegEntry radioClass(CRadio::ClassId, &viewClass, CRadio::CreateObject);
 
-int _Globals::GetControlTextColor(ushort flags) {
+int ControlColor::GetTint(ushort flags) {
     if (flags & CDSView::Disabled)
         return ControlColor::DisabledTint;
     return (flags & CDSView::Focused) ? ControlColor::FocusTint : ControlColor::NormalTint;
@@ -85,7 +84,7 @@ void CRadio::Render() {
     RECT icon, label;
     SetRadioIconRect(icon, screenBounds, side);
     SetRadioLabelRect(label, screenBounds.right - screenBounds.left, side, screenBounds);
-    uint tint = _Globals::GetControlTextColor(viewFlags & (Focused | Disabled));
+    uint tint = ControlColor::GetTint(viewFlags & (Focused | Disabled));
     if (tint != ControlColor::FocusTint) {
         for (int i = 0; i < ImageCount; ++i)
             images[i]->opacity = static_cast<uchar>(tint);
@@ -461,7 +460,7 @@ ClassRegEntry* CButton::GetObjectClassTable() {
 CButton::~CButton() {}
 
 void CButton::Render() {
-    int color = _Globals::GetControlTextColor(viewFlags & (Focused | Disabled));
+    int color = ControlColor::GetTint(viewFlags & (Focused | Disabled));
     if (color != ControlColor::FocusTint) {
         images[NormalImage]->opacity = uchar(color);
         images[HoverImage]->opacity = uchar(color);
@@ -562,7 +561,7 @@ void* __cdecl CScroller::CreateObject() {
 void CScroller::Render() {
     CDSView::Render();
     IDSImage* surface = dsApp->GetBackBuffer();
-    int tint = _Globals::GetControlTextColor(viewFlags & (Focused | Disabled));
+    int tint = ControlColor::GetTint(viewFlags & (Focused | Disabled));
     DrawFrame(surface, screenBounds, tint, NoFill);
 
     CDSRect area(0, 0, 0, 0);
@@ -892,7 +891,7 @@ CListViewer::Item* CListViewer::NextVisibleItem(const Item* current) {
 }
 
 void CListViewer::RenderContent(const RECT& area) {
-    int tint = _Globals::GetControlTextColor(viewFlags & (Focused | Disabled));
+    int tint = ControlColor::GetTint(viewFlags & (Focused | Disabled));
     CDSRect rect(0, 0, 0, 0), visible(0, 0, 0, 0);
     CDSRect previous(0, 0, 0, 0);
     IDSImage* surface = dsApp->GetBackBuffer();
@@ -1071,7 +1070,7 @@ CEdit::~CEdit() {}
 
 void CEdit::Render() {
     IDSImage* surface = dsApp->GetBackBuffer();
-    int color = _Globals::GetControlTextColor(viewFlags & (Focused | Disabled));
+    int color = ControlColor::GetTint(viewFlags & (Focused | Disabled));
     DrawFrame(surface, screenBounds, color, 0);
 
     CDSRect area = screenBounds;

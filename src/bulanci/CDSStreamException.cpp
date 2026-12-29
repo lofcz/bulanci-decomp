@@ -28,3 +28,7 @@ const wchar_t* CDSStreamException::FormatMessage(const wchar_t* format) {
 void* CDSStreamException::CreateObject() {
     return new CDSStreamException;
 }
+
+void CDSStreamException::ThrowLastError(uint operation, IDSStream* stream) {
+    throw new CDSStreamException(operation, stream);
+}

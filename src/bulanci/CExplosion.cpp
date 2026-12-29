@@ -10,7 +10,7 @@
 #include "CDSFlxFile.h"
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
-#include "_Globals.h"
+#include "GameSound.h"
 
 ClassRegEntry explosionClass(CExplosion::ClassId, &animClass, CExplosion::CreateObject);
 
@@ -70,7 +70,7 @@ CExplosion::CExplosion(const RECT* source, uchar owner) {
     bounds.OffsetByOrigin(*source);
     CDSAudioPlayer::PlayAndRelease(
         CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, effectsBank, CWeapon::Explosion,
-            _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
+            GameSound::GetPan(&bounds), NULL, true), false);
     SetDepthOffset(0);
 }
 

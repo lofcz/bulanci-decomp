@@ -17,6 +17,9 @@ public:
     CDSStreamException(uint operation, IDSStream* stream);
     CDSStreamException(uint operation, IDSStream* stream, DWORD error);
 
+    static void ThrowLastError(uint operation, IDSStream* stream);
+    static void Throw(uint operation, IDSStream* stream, DWORD error = ERROR_SUCCESS);
+
     virtual CDSObject* GetOwner() { return this; }
     virtual ClassRegEntry* GetObjectClassTable();
     virtual const wchar_t* FormatMessage(const wchar_t* format);

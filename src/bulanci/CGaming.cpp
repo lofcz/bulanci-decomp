@@ -16,7 +16,7 @@
 #include "CDSClassRegistry.h"
 #include "CDSRect.h"
 #include "CLevelScript.h"
-#include "_Globals.h"
+#include "GameSound.h"
 #include "CShot.h"
 #include <stdlib.h>
 #include "CBulanci.h"
@@ -54,7 +54,7 @@ void CGaming::TriggerLevelScriptSound(uchar slot, int sound) {
         else
             area = entity->bounds;
         CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, soundBank, sound, _Globals::ComputeSpatialPan(&area), 0, true), false);
+            CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, soundBank, sound, GameSound::GetPan(&area), 0, true), false);
     } else {
         CDSAudioPlayer::PlayAndRelease(
             CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, soundBank, sound, 0, 0, true), false);
@@ -78,7 +78,7 @@ void CGaming::SpawnBulletAndPlaySound(const ShotOrigin& origin, uchar direction,
     default: return;
     }
     CDSAudioPlayer::PlayAndRelease(
-        CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, sound, _Globals::ComputeSpatialPan(area), 0, true), false);
+        CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, sound, GameSound::GetPan(area), 0, true), false);
 }
 
 void CGaming::RegisterObjectAtSlot(CGameView* entity, uchar slot) {
@@ -904,7 +904,7 @@ void CGaming::OnPlayerCollectItem(CBulanek* actor, CGameView* item, uint kind) {
         }
     }
     CDSAudioPlayer::PlayAndRelease(
-        CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, sound, _Globals::ComputeSpatialPan(&actor->bounds), 0, true), false);
+        CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, sound, GameSound::GetPan(&actor->bounds), 0, true), false);
     SetBonusState(WaitingForBonus);
 }
 
@@ -1194,3 +1194,7 @@ ClassRegEntry gamingClass(CGaming::ClassId, &viewClass, CGaming::CreateObject);
 
 CDSInterfaceLink gamingUpdatedLink(&gamingClass, &updatedInterface,
     CastClassInterface<CGaming, IDSUpdated>);
+
+int CGaming::RandomRange(int lower, int upper) {
+    return lower + rand() * (upper - lower + 1) / (RAND_MAX + 1);
+}

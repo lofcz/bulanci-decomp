@@ -2,7 +2,6 @@
 #include <ObjBase.h>
 #include "CDSClassRegistry.h"
 #include "CDSDirectXException.h"
-#include "_Globals.h"
 #include <string.h>
 
 extern "C" {

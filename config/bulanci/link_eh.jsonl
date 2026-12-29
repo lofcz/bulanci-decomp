@@ -473,9 +473,9 @@
 {"source":"src/bulanci/CBulanci.cpp","symbol":"__CT??_R0PAVCDSException@@@84","va":"0x004a5a90"}
 {"source":"src/bulanci/CBulanci.cpp","symbol":"__CT??_R0PAVCDSObject@@@84","va":"0x004a5aac"}
 {"source":"src/bulanci/CBulanci.cpp","symbol":"__CT??_R0PAX@84","va":"0x004a5ac8"}
-{"source":"src/bulanci/_Globals.cpp","symbol":"__TI4PAVCDSStreamException@@","va":"0x004aaa70"}
-{"source":"src/bulanci/_Globals.cpp","symbol":"__CTA4PAVCDSStreamException@@","va":"0x004aaaac"}
-{"source":"src/bulanci/_Globals.cpp","symbol":"__CT??_R0PAVCDSStreamException@@@84","va":"0x004aaac0"}
+{"source":"src/bulanci/CDSStreamException.cpp","symbol":"__TI4PAVCDSStreamException@@","va":"0x004aaa70"}
+{"source":"src/bulanci/CDSStreamException.cpp","symbol":"__CTA4PAVCDSStreamException@@","va":"0x004aaaac"}
+{"source":"src/bulanci/CDSStreamException.cpp","symbol":"__CT??_R0PAVCDSStreamException@@@84","va":"0x004aaac0"}
 {"source":"src/bulanci/CDSResourceException.cpp","symbol":"__TI4PAVCDSResourceException@@","va":"0x004ab2ec"}
 {"source":"src/bulanci/CDSResourceException.cpp","symbol":"__CTA4PAVCDSResourceException@@","va":"0x004ab328"}
 {"source":"src/bulanci/CDSResourceException.cpp","symbol":"__CT??_R0PAVCDSResourceException@@@84","va":"0x004ab33c"}
@@ -498,7 +498,7 @@
 {"source":"src/bulanci/CBulanci.cpp","symbol":"??_R0PAVCDSException@@@8","va":"0x004ae30c"}
 {"source":"src/bulanci/CBulanci.cpp","symbol":"??_R0PAVCDSObject@@@8","va":"0x004ae328"}
 {"source":"src/bulanci/CBulanci.cpp","symbol":"??_R0PAX@8","va":"0x004ae340"}
-{"source":"src/bulanci/_Globals.cpp","symbol":"??_R0PAVCDSStreamException@@@8","va":"0x004afd40"}
+{"source":"src/bulanci/CDSStreamException.cpp","symbol":"??_R0PAVCDSStreamException@@@8","va":"0x004afd40"}
 {"source":"src/bulanci/CDSResourceException.cpp","symbol":"??_R0PAVCDSResourceException@@@8","va":"0x004aff18"}
 {"source":"src/bulanci/CDSMemoryException.cpp","symbol":"??_R0PAVCDSMemoryException@@@8","va":"0x004aff40"}
 {"source":"src/bulanci/CDSSimpleException.cpp","symbol":"??_R0PAVCDSSimpleException@@@8","va":"0x004affcc"}

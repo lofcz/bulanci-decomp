@@ -2,7 +2,7 @@
 #include "CDSClassRegistry.h"
 #include "CDSException.h"
 #include "CDSMemQueue.h"
-#include "_Globals.h"
+#include "CDSStreamException.h"
 #include <string.h>
 
 ClassRegEntry queueStreamClass(CDSQueueStream::ClassId, &objectClass,
@@ -28,7 +28,7 @@ void CDSQueueStream::AttachQueue(CDSMemQueue* source, int size, int offset) {
     queue->Lock();
     try {
         if (size + offset > queue->used)
-            _Globals::ThrowStreamErrorNoReturn(OpenError, this);
+            CDSStreamException::Throw(OpenError, this);
         length = size;
         origin = offset;
         position = 0;
@@ -60,23 +60,23 @@ void CDSQueueStream::ReleaseObject() {
 
 longlong CDSQueueStream::GetSize() {
     if (!queue)
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
+        CDSStreamException::Throw(ClosedError, this);
     return length;
 }
 
 longlong CDSQueueStream::TellPosition() {
     if (!queue)
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
+        CDSStreamException::Throw(ClosedError, this);
     return position;
 }
 
 void CDSQueueStream::SetSize(longlong size) {
     if (!queue)
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
+        CDSStreamException::Throw(ClosedError, this);
     if (size == UseCurrentPosition)
         size = position;
     if (origin + static_cast<int>(size) > queue->used)
-        _Globals::ThrowStreamErrorNoReturn(SizeError, this);
+        CDSStreamException::Throw(SizeError, this);
     length = static_cast<int>(size);
     if (position > length)
         position = length;
@@ -84,7 +84,7 @@ void CDSQueueStream::SetSize(longlong size) {
 
 void CDSQueueStream::Seek(longlong offset, int originMode) {
     if (!queue)
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
+        CDSStreamException::Throw(ClosedError, this);
     int distance = static_cast<int>(offset);
     int target;
     switch (originMode) {
@@ -99,15 +99,15 @@ void CDSQueueStream::Seek(longlong offset, int originMode) {
         break;
     }
     if (target < 0 || target > length)
-        _Globals::ThrowStreamErrorNoReturn(SeekError, this);
+        CDSStreamException::Throw(SeekError, this);
     position = target;
 }
 
 void CDSQueueStream::ReadBytes(void* buffer, uint size) {
     if (!queue)
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
+        CDSStreamException::Throw(ClosedError, this);
     if (position + static_cast<int>(size) > length)
-        _Globals::ThrowStreamErrorNoReturn(ReadError, this);
+        CDSStreamException::Throw(ReadError, this);
     int index = queue->readIndex + origin + position;
     if (index >= queue->capacity)
         index -= queue->capacity;
@@ -127,9 +127,9 @@ void CDSQueueStream::ReadBytes(void* buffer, uint size) {
 
 void CDSQueueStream::WriteBytes(const void* buffer, uint size) {
     if (!queue)
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
+        CDSStreamException::Throw(ClosedError, this);
     if (position + static_cast<int>(size) > length)
-        _Globals::ThrowStreamErrorNoReturn(WriteError, this);
+        CDSStreamException::Throw(WriteError, this);
     int index = queue->readIndex + origin + position;
     if (index >= queue->capacity)
         index -= queue->capacity;

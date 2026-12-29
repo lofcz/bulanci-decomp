@@ -5,7 +5,7 @@
 #include "CShot.h"
 #include "CMina.h"
 #include "CDSClassRegistry.h"
-#include "_Globals.h"
+#include "GameSound.h"
 #include "CDSApp.h"
 #include "CDSFlxFile.h"
 
@@ -53,7 +53,7 @@ void CWeapon::BeginProjectileLaunch() {
 }
 
 void CWeapon::PlaySound(int sound) {
-    _Globals::TriggerSoundEffect(sound, kind, &owner->GetBounds());
+    GameSound::PlayWeaponSound(sound, kind, &owner->GetBounds());
 }
 
 void CWeapon::SetFacing(uchar direction) {

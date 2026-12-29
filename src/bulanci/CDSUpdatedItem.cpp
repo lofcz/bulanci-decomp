@@ -1,7 +1,6 @@
 #include "CDSUpdatedItem.h"
 #include "CDSClassRegistry.h"
 #include "CDSAllocator.h"
-#include "_Globals.h"
 
 static inline uint SchedulerTimeMs() {
     return elapsedMilliseconds;

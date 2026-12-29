@@ -1,7 +1,6 @@
 #include "CScrollBar.h"
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
-#include "_Globals.h"
 #include "CControls.h"
 #include "GameResource.h"
 
@@ -46,7 +45,7 @@ void CScrollBar::ClearHover() {
 }
 
 void CScrollBar::Render() {
-    const int tint = _Globals::GetControlTextColor(viewFlags & (Focused | Disabled));
+    const int tint = ControlColor::GetTint(viewFlags & (Focused | Disabled));
     FirstArrowBitmap()->opacity = static_cast<uchar>(tint);
     ThumbBitmap()->opacity = static_cast<uchar>(tint);
     LastArrowBitmap()->opacity = static_cast<uchar>(tint);

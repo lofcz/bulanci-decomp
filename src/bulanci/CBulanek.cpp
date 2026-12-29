@@ -9,7 +9,7 @@
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
 #include <stdlib.h>
-#include "_Globals.h"
+#include "GameSound.h"
 
 enum {
     ShotgunDeathSample = 22, DeathSample = 23,
@@ -188,7 +188,7 @@ void CBulanek::ReloadPistol() {
     ammo[CWeapon::Pistol] = game->GetMaxAmmoForKind(CWeapon::Pistol);
     CDSAudioPlayer::PlayAndRelease(
         CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::ReloadSample,
-            _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
+            GameSound::GetPan(&bounds), NULL, true), false);
     if (weapon->GetKind() == CWeapon::Pistol)
         RefreshHudWeaponStrip();
 }
@@ -276,22 +276,12 @@ void CBulanek::SnapPositionToFacingAxis() {
         SetPosition(bounds.left, facingAxis);
 }
 
-void _Globals::TriggerSoundEffect(int sound, uchar kind, const RECT* bounds) {
-    if (sound != CWeapon::Silent) {
-        CDSAudioBank* bank = NULL;
-        if (kind > CWeapon::Shotgun)
-            bank = effectsBank;
-        CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, bank, sound, ComputeSpatialPan(bounds), NULL, true), false);
-    }
-}
-
 void CBulanek::PlayPickupSound(uchar kind, const RECT* bounds) {
     static const int sounds[CWeapon::KindCount] = {
         CWeapon::Silent, CWeapon::ShotgunPickup, CWeapon::MinePickup,
         CWeapon::Silent, CWeapon::MachineGunPickup, CWeapon::RocketPickup
     };
-    _Globals::TriggerSoundEffect(sounds[kind], kind, bounds);
+    GameSound::PlayWeaponSound(sounds[kind], kind, bounds);
 }
 
 ClassRegEntry* CBulanek::GetObjectClassTable() {
@@ -578,7 +568,7 @@ bool CBulanek::TeleportTo(int x, int y, bool force) {
     if (started) {
         CDSAudioPlayer::PlayAndRelease(
             CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::TeleportSample,
-                _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
+                GameSound::GetPan(&bounds), NULL, true), false);
         if (IsSpecialSlot())
             SetFacingTrack(GetFacing(), false);
         teleporting = true;
@@ -655,7 +645,7 @@ void CBulanek::Respawn(bool remote, uchar direction, const int* position) {
         ArmTeleportTimer();
     }
     CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-        CDSAudioPlayer::EffectsChannel, NULL, GetSpawnQuipSlot(), _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
+        CDSAudioPlayer::EffectsChannel, NULL, GetSpawnQuipSlot(), GameSound::GetPan(&bounds), NULL, true), false);
     if (IsVampireSlot()) {
         opacity = 0;
         if (GetEventSlot(FadeTimer)->IsSuspended())
@@ -686,7 +676,7 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
         lastAttacker = GameSlot::None;
     } else {
         deathSound = CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, sample,
-            _Globals::ComputeSpatialPan(&bounds), this, true);
+            GameSound::GetPan(&bounds), this, true);
         CDSAudioPlayer::PlayAndRelease(deathSound, false);
     }
     death = new CDeath(this, GetGaming(), flags);

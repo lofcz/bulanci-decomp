@@ -1,6 +1,5 @@
 #include "CDSQueue.h"
 #include "CDSAllocator.h"
-#include "_Globals.h"
 #include <new>
 
 void CDSQueue::InitializeRecords(CDSEventRecord* records, uint count) {

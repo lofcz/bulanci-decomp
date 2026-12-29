@@ -1,5 +1,4 @@
 #include "CDSView.h"
-#include "_Globals.h"
 #include "CDSApp.h"
 #include "CDSClassRegistry.h"
 #include <limits.h>
