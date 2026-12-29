@@ -123,6 +123,8 @@ def run_process(work):
             js += "\n" + (HERE / "display_training.js").read_text()
             if options.get("weapons"):
                 js += "\n" + (HERE / "display_weapons.js").read_text()
+        if (work / "probe.js").is_file():
+            js += "\n" + (work / "probe.js").read_text()
         script = session.create_script(f"const config = {json.dumps(options)};\n" + js)
         script.on("message", lambda event, pixels: events.put((event, pixels)))
         script.load()
@@ -261,7 +263,7 @@ def main():
     run_pair(native, sites, runtime, output, options)
 
 
-def run_pair(native, sites, runtime, output, options):
+def run_pair(native, sites, runtime, output, options, probe=None):
     import match_leaf as leaf
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -270,6 +272,8 @@ def run_pair(native, sites, runtime, output, options):
             work = Path(tmp) / label
             work.mkdir()
             (work / "bulanci.exe").write_bytes(image)
+            if probe is not None:
+                shutil.copyfile(probe, work / "probe.js")
             settings = dict(options, sites=mapping, sha256=hashlib.sha256(image).hexdigest())
             (work / "options.json").write_text(json.dumps(settings))
             # The probe pauses the game at Blt return. Run Wine's graphics
