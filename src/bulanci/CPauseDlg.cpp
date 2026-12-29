@@ -1,6 +1,7 @@
 #include "CPauseDlg.h"
 #include "_Globals.h"
 #include "CGame.h"
+#include "CStartGame2.h"
 #include "CButton.h"
 #include "CStaticText.h"
 #include "ViewRect.h"
@@ -111,7 +112,7 @@ CPauseDlg::CPauseDlg(CGame* currentGame) : CWindow(ViewRect(0, 0, 306, 90), true
     CDSView_AddChild(new CStaticText(ViewRect(0, 12, 306, 35), PauseLabel(84), 2, 5, 0x100ae), 0);
     if (game->network) {
         bounds.bottom += 200;
-        _Globals::CStartGame2_BuildLobbyChatPanel(this, game, 15, 40);
+        CStartGame2::BuildLobbyChatPanel(this, game, 15, 40);
     }
 
     int top = bounds.bottom - 40;

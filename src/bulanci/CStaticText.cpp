@@ -51,6 +51,21 @@ void CStaticText::SetLabel(CDsString text) {
 }
 // !FUNC 0x00405370 END
 
+// !FUNC 0x00405440 BEGIN
+void CStaticText::SetLayout(int alignment, int spacing) {
+    style.alignment = alignment;
+    style.spacing = spacing;
+    uint* flags = &style.flags;
+    if (*flags & 0x10) {
+        RECT area = bounds;
+        font.value->LayOutAndRender(DisplayText(label), &area, 0, flags);
+        AdaptDisplayRect(&area);
+    } else {
+        Invalidate(0, false);
+    }
+}
+// !FUNC 0x00405440 END
+
 // !FUNC 0x004054d0 BEGIN
 void CStaticText::Render() {
     if (!customColor) {

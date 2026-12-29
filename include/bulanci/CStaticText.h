@@ -42,6 +42,9 @@ public:
     // !DECL 0x00405370 BEGIN
     void SetLabel(CDsString text);
     // !DECL 0x00405370 END
+    // !DECL 0x00405440 BEGIN
+    void SetLayout(int alignment, int spacing);
+    // !DECL 0x00405440 END
     // !DECL 0x00406450 BEGIN
     static void* __cdecl CreateObject();
     // !DECL 0x00406450 END
