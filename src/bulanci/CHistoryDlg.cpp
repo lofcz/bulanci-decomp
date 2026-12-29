@@ -39,11 +39,15 @@ uchar CHistoryDlg::CHistoryDlg_ScalarDeletingDtor_thunk_Sub10(uchar param_1) { S
 
 // !FUNC 0x00423470 BEGIN
 /* 423470-423522 000B2 */
-void CHistoryDlg::CHistoryDlg_dtor(uchar param_1) { STUB_BODY(); }
 // !FUNC 0x00423470 END
 
 // !FUNC 0x00423680 BEGIN
 /* 423680-42369E 0001E */
-void* CHistoryDlg::CHistoryDlg_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
+void* CHistoryDlg::CHistoryDlg_ScalarDeletingDtor(uint flags) {
+    this->~CHistoryDlg();
+    if (flags & 1)
+        ::operator delete(this);
+    return this;
+}
 // !FUNC 0x00423680 END
 
