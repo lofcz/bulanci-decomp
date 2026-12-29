@@ -11,6 +11,16 @@ static inline void ResizeStorage(CDSPtrSlotVec* slots, int count) {
 }
 // !PROLOGUE END
 
+// !FUNC 0x0047c740 BEGIN
+/* 47C740-47C74C 0000C */
+CDSPtrSlotVec DAT_004b7c10;
+// !FUNC 0x0047c740 END
+
+// !FUNC 0x0047e6f0 BEGIN
+/* 47E6F0-47E6FD 0000D */
+// Generated exit callback for the application resource slots.
+// !FUNC 0x0047e6f0 END
+
 // !FUNC 0x00403240 BEGIN
 /* 403240-403292 00052 */
 void CDSPtrSlotVec::MemMoveDword(void** destination, void* const* source, int length) {
