@@ -36,7 +36,9 @@ void CSpells::Draw(void* param_1) { STUB_BODY(); }
 
 // !FUNC 0x00427b10 BEGIN
 /* 427B10-427B92 00082 */
-uint* CSpells::CSpells_Allocate() { STUB_BODY(); return 0; }
+CSpells* CSpells::Allocate() {
+    return new CSpells;
+}
 // !FUNC 0x00427b10 END
 
 

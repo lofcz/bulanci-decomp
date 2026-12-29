@@ -18,7 +18,7 @@ public:
 	/* 4278C0 */ void Draw(void* param_1);
 	// !DECL 0x004278c0 END
 	// !DECL 0x00427b10 BEGIN
-	/* 427B10 */ uint* CSpells_Allocate();
+	/* 427B10 */ static CSpells* Allocate();
 	// !DECL 0x00427b10 END
 
 	// !DECL 0x00427d40 BEGIN
