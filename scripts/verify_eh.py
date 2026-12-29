@@ -551,6 +551,53 @@ def verify_all(rows, objects, trusted=None):
     }
 
 
+def link_layout(rows, result):
+    """Export placements and unresolved external symbols from complete proofs only."""
+    from eh.throw_map import type_info_vtable
+    from pe_eh import symbol_key
+
+    need(rows.keys() == result["rows"].keys() and not result["associated"]
+         and not result["conflicting_definitions"], "incomplete EH owner set")
+    pairs = []
+    metadata = {}
+    externals = {"??_7type_info@@6B@": type_info_vtable()}
+    selected = set()
+    for va, row in sorted(rows.items()):
+        proof = result["rows"][va]
+        name, source = row["symbol"], row["source"]
+        if "__ehhandler$" + name in row["bindings"]:
+            need(proof["status"] == "exact" and proof["owner"] == name, f"unverified EH owner {va:#x}")
+            code, data = proof["sections"]
+            pairs.append(dict(parent=f"{va:#010x}", code=f"{code['va']:#010x}", data=f"{data['va']:#010x}"))
+            for section in (code, data):
+                selected.add((section["va"], section["size"], section["kind"]))
+                for symbol, address in section["externals"].items():
+                    key = symbol_key(source, symbol)
+                    need(externals.setdefault(key, address) == address, "ambiguous EH external " + key)
+        else:
+            need(proof["status"] == "none", f"unverified parent {va:#x}")
+        for graph in result["throws"].get(va, ()):
+            need(graph["status"] == "exact", "unverified throw graph")
+            for node in graph["sections"]:
+                selected.add((node["va"], node["size"], node["kind"]))
+                record = dict(source=source, symbol=node["symbol"], va=f"{node['va']:#010x}")
+                prior = metadata.setdefault(node["symbol"], record)
+                need(prior["va"] == record["va"], "ambiguous throw record " + node["symbol"])
+    need(selected == {(s["va"], s["size"], s["kind"]) for s in result["sections"]},
+         "incomplete EH section set")
+    # Most targets are already placed functions. Shared TypeDescriptors
+    # can also be the exception type named in a parent's catch table.
+    placed = {row["symbol"]: va for va, row in rows.items()}
+    placed.update((name, number(record["va"])) for name, record in metadata.items())
+    records = pairs + sorted(metadata.values(), key=lambda r: r["va"])
+    for name, va in sorted(externals.items()):
+        if name in placed:
+            need(placed[name] == va, "conflicting EH binding " + name)
+        else:
+            records.append(dict(symbol=name, va=f"{va:#010x}"))
+    return records
+
+
 def main():
     import check_matches
 
@@ -559,6 +606,8 @@ def main():
     parser.add_argument("--rtti", action="store_true", help="verify full vftables for cleanup comparisons")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--json", action="store_true", help="print full details")
+    parser.add_argument("--write-link-layout", action="store_true",
+                        help="record verified VC8 exception placements for the fixed linker")
     args = parser.parse_args()
     rows = engine_rows(check_matches.submissions(args.live))
     objects = {}
@@ -570,6 +619,12 @@ def main():
 
         trusted = verify_rtti.verify_all(passed, objects)["table_bindings"]
     result = verify_all(passed, objects, trusted)
+    if args.write_link_layout:
+        from pe_eh import LAYOUT
+
+        need(args.rtti and not args.live and not errors, "export requires a clean --rtti verification")
+        records = link_layout(passed, result)
+        check_matches.atomic_write(LAYOUT, "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in records))
     summary = result["summary"]
     summary.update(audit(image()[0], result, passed))
     if args.json:
