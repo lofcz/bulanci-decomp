@@ -1,4 +1,4 @@
-"""Verify DirectInput, DirectPlay and WinMM against the bundled x86 SDKs.
+"""Replay the VC8 import directory, linker thunks and DirectX data.
 
 The keyboard object array lives in an executable section but contains data.
 The short import member describes linkage only. Count its PE thunk separately.
@@ -109,6 +109,8 @@ def verify_imports(pe, layout):
     base, = struct.unpack_from("<I", pe.data, opt + 28)
     directory, desc_size = struct.unpack_from("<II", pe.data, opt + 104)
     iat, table_size = struct.unpack_from("<II", pe.data, opt + 192)
+    require(all(isinstance(r, dict) and set(r) == {"lib", "slot", "symbol"}
+                and isinstance(r["lib"], str) for r in layout), "invalid SDK import row")
     libraries = {r["lib"] for r in layout}
     require(desc_size == 20 * (len(libraries) + 1) and table_size == 4 * len(layout),
             "invalid SDK import layout")
@@ -208,6 +210,9 @@ def verify_all(reserved=()):
         opcode, modrm, target = struct.unpack("<BBI", pe.read(va, 6, True))
         require(opcode == 0xff and modrm == 0x15 and target == imports[TIMER]["slot"],
                 f"wrong WinMM call at {va:#x}")
+    verified.sort(key=lambda s: s["va"])
+    require(all(a["va"] + a["size"] <= b["va"] for a, b in zip(verified, verified[1:])),
+            "overlapping SDK sections")
     prior = [(address(r["va"]), address(r["va"]) + r["size"]) for r in reserved]
     sections = [s for s in verified
                 if not any(a < s["va"] + s["size"] and s["va"] < b for a, b in prior)]

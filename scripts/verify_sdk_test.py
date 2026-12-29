@@ -29,6 +29,15 @@ class SDKTest(unittest.TestCase):
         self.assertEqual(result["data_bytes"], 216)
         self.assertEqual(result["thunk_bytes"], 12)
 
+    def test_import_metadata_is_counted_once(self):
+        complete = sdk.verify_all()
+        second = sdk.verify_all(complete["sections"])
+        self.assertEqual(second["sections"], [])
+        self.assertEqual(second["import_bytes"], 0)
+        iat = sdk.verify_all([dict(va=0x47f1fc, size=4)])
+        self.assertEqual(iat["import_bytes"], complete["import_bytes"] - 532)
+        self.assertEqual(iat["summary"]["excluded"], 1)
+
     def test_independent_pe_mutations(self):
         pe = sdk.PEReader(sdk.leaf.reference_image())
         for va, error in ((0x486cf0, "_DPAID_INet"), (0x486d60, "_IID_IDirectPlay4A"),
