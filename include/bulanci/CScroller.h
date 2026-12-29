@@ -65,9 +65,6 @@ public:
 	// !DECL 0x004229a0 BEGIN
 	/* 4229A0 */ uchar CDSObject_ReleaseViaVtable(int param_1);
 	// !DECL 0x004229a0 END
-	// !DECL 0x0042cbb0 BEGIN
-	/* 42CBB0 */ uchar CScroller_OffsetChildViewRect(int param_1, int param_2);
-	// !DECL 0x0042cbb0 END
 };
 
 #endif

@@ -121,8 +121,3 @@ void* CScroller::CScroller_BuildAt(int param_1, int param_2, uint param_3, int p
 uchar CScroller::CDSObject_ReleaseViaVtable(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004229a0 END
 
-// !FUNC 0x0042cbb0 BEGIN
-/* 42CBB0-42CBE7 00037 */
-uchar CScroller::CScroller_OffsetChildViewRect(int param_1, int param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0042cbb0 END
-
