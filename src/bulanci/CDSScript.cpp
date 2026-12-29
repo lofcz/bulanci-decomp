@@ -1,13 +1,34 @@
 #include "CDSScript.h"
 
+// !PROLOGUE BEGIN
+#include "Runtime.h"
+// !PROLOGUE END
+
+// !FUNC 0x004382c0 BEGIN
+/* 4382C0-4382CE 0000E */
+int CDSScript::OpArgCount(CDSScript* script) {
+    return script->frame->argumentCount;
+}
+// !FUNC 0x004382c0 END
+
+// !FUNC 0x004382d0 BEGIN
+/* 4382D0-4382DA 0000A */
+__declspec(noinline) int CDSScript::SetBytecodeIP(int offset) {
+    return pc = offset;
+}
+// !FUNC 0x004382d0 END
+
 // !FUNC 0x00438310 BEGIN
 /* 438310-43833E 0002E */
-void CDSScript::CDSScript_InstallOpcodeTable(int param_1, void* param_2, int param_3) { STUB_BODY(); }
+__declspec(noinline) void CDSScript::CDSScript_InstallOpcodeTable(int first, Opcode* table, int count) {
+    Runtime::MSVCRT::_memcpy(opcodes + first, table, count * sizeof(Opcode));
+    opcodeCount += count;
+}
 // !FUNC 0x00438310 END
 
 // !FUNC 0x00438350 BEGIN
 /* 438350-438360 00010 */
-int CDSScript::ReadI32() {
+__declspec(noinline) int CDSScript::ReadI32() {
     int value = *reinterpret_cast<const int*>(bytecode + pc);
     pc += sizeof(int);
     return value;
@@ -16,7 +37,7 @@ int CDSScript::ReadI32() {
 
 // !FUNC 0x00438360 BEGIN
 /* 438360-438371 00011 */
-ushort CDSScript::ReadU16() {
+__declspec(noinline) ushort CDSScript::ReadU16() {
     ushort value = *reinterpret_cast<const ushort*>(bytecode + pc);
     pc += sizeof(ushort);
     return value;
@@ -25,7 +46,7 @@ ushort CDSScript::ReadU16() {
 
 // !FUNC 0x00438380 BEGIN
 /* 438380-438390 00010 */
-uchar CDSScript::ReadU8() {
+__declspec(noinline) uchar CDSScript::ReadU8() {
     uint offset = pc++;
     return bytecode[offset];
 }
@@ -53,9 +74,19 @@ uchar CDSScript::CDSScript_AdjustOffsetDtor(uchar param_1) { STUB_BODY(); return
 void CDSScript::CDSScript_dtor(void* param_1) { STUB_BODY(); }
 // !FUNC 0x00438400 END
 
+// !FUNC 0x00438490 BEGIN
+/* 438490-438499 00009 */
+int CDSScript::OpIntConst(CDSScript* script) {
+    return script->ReadI32();
+}
+// !FUNC 0x00438490 END
+
 // !FUNC 0x004384c0 BEGIN
 /* 4384C0-4384D7 00017 */
-void CDSScript::ReadSubExpr(void* param_1) { STUB_BODY(); }
+__declspec(noinline) int CDSScript::ReadSubExpr() {
+    uint opcode = ReadU8();
+    return opcodes[opcode](this);
+}
 // !FUNC 0x004384c0 END
 
 // !FUNC 0x00438c40 BEGIN
