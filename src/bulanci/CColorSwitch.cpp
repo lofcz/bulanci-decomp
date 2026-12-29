@@ -1,6 +1,15 @@
 #include "CColorSwitch.h"
 #include "CGame.h"
 #include "CDSApp.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047b890 BEGIN
+ClassRegEntry colorSwitchClass(0x805, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CColorSwitch::Create);
+// !FUNC 0x0047b890 END
+
+// !FUNC 0x0047e120 BEGIN
+// Compiler-generated exit callback for colorSwitchClass.
+// !FUNC 0x0047e120 END
 
 inline CColorSwitch::CColorSwitch() {}
 
@@ -43,7 +52,7 @@ void CColorSwitch::LoadViewData(const void* data) {
 // !FUNC 0x0040b950 BEGIN
 /* 40B950-40B956 00006 */
 char** CColorSwitch::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3640);
+    return reinterpret_cast<char**>(&colorSwitchClass);
 }
 // !FUNC 0x0040b950 END
 
@@ -82,7 +91,7 @@ void CColorSwitch::OnMouseDown(const int* point, ushort) {
 
 // !FUNC 0x0040ebf0 BEGIN
 /* 40EBF0-40EC7D 0008D */
-CColorSwitch* CColorSwitch::Create() {
+void* __cdecl CColorSwitch::Create() {
     return new CColorSwitch;
 }
 // !FUNC 0x0040ebf0 END
