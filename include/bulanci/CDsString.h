@@ -7,6 +7,9 @@
 
 class IDSStream;
 
+// Each translation unit has its own pointer to the pooled empty string.
+static const wchar_t* cdsEmptyString = L"";
+
 class CDsString {
     struct Header {
         int length;
@@ -73,7 +76,7 @@ public:
     CDsString& Replace(int start, int removed, const CDsString& value);
 // !DECL 0x00406390 END
     const wchar_t* c_str() const {
-        return data ? data : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afe50);
+        return data ? data : cdsEmptyString;
     }
 // !DECL 0x0042d770 BEGIN
     CDsString& Format(const wchar_t* format, ...);
