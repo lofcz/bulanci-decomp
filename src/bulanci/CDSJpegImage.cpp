@@ -63,8 +63,6 @@ struct JpegScan {
     jpeg_error_mgr errors;
     JSAMPROW row;
 
-    // The PE uses an AL/AH loop at 431C57, 431F41 and 431F69. Convert only
-    // the pixels, leaving the BGR plane's row padding and cursor intact.
     void SwapRedBlue(JDIMENSION width) const {
         JSAMPROW pixel = row;
         do {
@@ -75,6 +73,27 @@ struct JpegScan {
         } while (--width);
     }
 };
+
+// The x86 loops at 431C57, 431F41 and 431F69 use AL/AH to exchange BGR
+// and RGB in place. Reload the row and width at each call site, leaving the
+// scan cursor and row padding untouched. VC8 labels are function-scoped.
+#if defined(_MSC_VER) && defined(_M_IX86)
+#define SWAP_JPEG_RED_BLUE(scan, width, loopLabel) \
+    __asm {                                      \
+        __asm mov esi, scan.row                  \
+        __asm mov ecx, width                     \
+        __asm loopLabel:                         \
+        __asm mov al, [esi]                      \
+        __asm mov ah, [esi + 2]                  \
+        __asm mov [esi], ah                      \
+        __asm mov [esi + 2], al                  \
+        __asm add esi, 3                         \
+        __asm dec ecx                            \
+        __asm jnz loopLabel                      \
+    }
+#else
+#define SWAP_JPEG_RED_BLUE(scan, width, loopLabel) scan.SwapRedBlue(width)
+#endif
 
 // !PROLOGUE END
 
@@ -496,7 +515,7 @@ void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* imag
         scan.row = static_cast<JSAMPROW>(image->GetColorPlane());
         while (context.output_scanline < context.output_height) {
             jpeg_read_scanlines(&context, &scan.row, 1);
-            scan.SwapRedBlue(context.output_width);
+            SWAP_JPEG_RED_BLUE(scan, context.output_width, decodeBGR);
             scan.row += image->stride;
         }
         jpeg_finish_decompress(&context);
@@ -562,7 +581,8 @@ bool CDSJpegImage::DefaultResourceFlag() {
 // !FUNC 0x00431e50 BEGIN
 /* 431E50-432027 001D7, including the catch at 431F98 */
 void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int quality) {
-    if (image->format == CDSRasterBlit::BGR24) {
+    const int format = image->format;
+    if (format == CDSRasterBlit::BGR24) {
         JpegScan scan;
         jpeg_compress_struct context;
         try {
@@ -579,9 +599,9 @@ void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int qua
             jpeg_start_compress(&context, TRUE);
             scan.row = static_cast<JSAMPROW>(image->GetColorPlane());
             while (context.next_scanline < context.image_height) {
-                scan.SwapRedBlue(context.image_width);
+                SWAP_JPEG_RED_BLUE(scan, context.image_width, encodeRGB);
                 jpeg_write_scanlines(&context, &scan.row, 1);
-                scan.SwapRedBlue(context.image_width);
+                SWAP_JPEG_RED_BLUE(scan, context.image_width, restoreBGR);
                 scan.row += image->stride;
             }
             jpeg_finish_compress(&context);
@@ -597,6 +617,8 @@ void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int qua
     }
 }
 // !FUNC 0x00431e50 END
+
+#undef SWAP_JPEG_RED_BLUE
 
 // !FUNC 0x00432030 BEGIN
 /* 432030-432066 00036 */
