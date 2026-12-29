@@ -1,5 +1,6 @@
 #include "CDynPtrArray.h"
 #include "GameText.h"
+#include "CDSSortedSearch.h"
 #include "CDSSimpleException.h"
 
 int CDynPtrArray::Find(void* const* key, Compare compare, int length) const {
@@ -27,7 +28,7 @@ int CDynPtrArray::Find(void* const* key, Compare compare, int length) const {
             first = middle + 1;
         }
     }
-    return found ? first : NotFound - first;
+    return CDSSortedSearch::Result(first, found);
 }
 
 void CDynPtrArray::EnsureCapacity(int requested) {
@@ -71,7 +72,7 @@ int CDynPtrArray::Insert(void* entry, Compare compare, bool allowDuplicates) {
             return size++;
         }
     } else if (index < 0 || allowDuplicates) {
-        return InsertAt(entry, index < 0 ? NotFound - index : index);
+        return InsertAt(entry, CDSSortedSearch::InsertionIndex(index));
     }
     return NotFound;
 }

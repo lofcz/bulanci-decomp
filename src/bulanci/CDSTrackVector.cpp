@@ -1,5 +1,6 @@
 #include "CDSTrackVector.h"
 #include "GameText.h"
+#include "CDSSortedSearch.h"
 #include "CDSSimpleException.h"
 
 template void CDSArray<TrackEntry>::Resize(int);
@@ -41,7 +42,7 @@ int CDSTrackVector::Find(const TrackEntry* key, Compare compare, int length) con
         }
     }
 
-    return found ? first : NotFound - first;
+    return CDSSortedSearch::Result(first, found);
 }
 
 void CDSTrackVector::EnsureCapacity(int requested) {
@@ -74,5 +75,5 @@ int CDSTrackVector::Add(const TrackEntry& entry, Compare compare, bool allowDupl
     }
     if (index >= 0 && !allowDuplicates)
         return NotFound;
-    return InsertAt(entry, index < 0 ? NotFound - index : index);
+    return InsertAt(entry, CDSSortedSearch::InsertionIndex(index));
 }

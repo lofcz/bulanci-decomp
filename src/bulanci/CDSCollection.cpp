@@ -1,5 +1,6 @@
 #include "CDSCollection.h"
 #include "GameText.h"
+#include "CDSSortedSearch.h"
 #include "CDSClassRegistry.h"
 #include "CDSAllocator.h"
 #include "IDSStream.h"
@@ -25,7 +26,7 @@ void CDSCollection::Resize(int size, bool release) {
     if (count > size) {
         if (release) {
             for (int i = count - 1; i >= size && items[i]; --i)
-                static_cast<CDSObject*>(items[i])->ReleaseObject();
+                Get<CDSObject>(i)->ReleaseObject();
         }
         count = size;
     }
@@ -54,7 +55,7 @@ void CDSCollection::Serialize(IDSStream* stream) {
     stream->WriteValue(count);
     stream->WriteValue(growth);
     for (int i = 0; i < count; ++i)
-        stream->WriteObject(static_cast<CDSObject*>(items[i]));
+        stream->WriteObject(Get<CDSObject>(i));
 }
 
 CDSCollection::~CDSCollection() {
@@ -101,7 +102,7 @@ int CDSCollection::FindKey(void* key, Compare compare) {
             low = middle + 1;
         }
     }
-    return found ? low : NotFound - low;
+    return CDSSortedSearch::Result(low, found);
 }
 
 int CDSCollection::InsertKeyed(void* key, Compare compare, bool allowDuplicate) {
@@ -117,13 +118,13 @@ int CDSCollection::InsertKeyed(void* key, Compare compare, bool allowDuplicate) 
     }
     if (index >= 0 && !allowDuplicate)
         return NotFound;
-    return Insert(key, index < 0 ? NotFound - index : index);
+    return Insert(key, CDSSortedSearch::InsertionIndex(index));
 }
 
 void CDSCollection::Remove(int index, int amount, bool release) {
     if (release) {
         for (int i = index + amount - 1; i >= index && items[i]; --i)
-            static_cast<CDSObject*>(items[i])->ReleaseObject();
+            Get<CDSObject>(i)->ReleaseObject();
     }
     int end = index + amount;
     if (end < count)

@@ -1,5 +1,6 @@
 #include "CLevelGuidList.h"
 #include "GameText.h"
+#include "CDSSortedSearch.h"
 #include "CDSSimpleException.h"
 
 template void CDSArray<CDsString>::ConstructElements(CDsString*, int);
@@ -42,7 +43,7 @@ int CLevelGuidList::Find(const CDsString* key, Compare compare, int length) cons
             first = middle + 1;
         }
     }
-    return found ? first : NotFound - first;
+    return CDSSortedSearch::Result(first, found);
 }
 
 int CLevelGuidList::IndexOf(CDsString key, Compare compare) const {
@@ -80,5 +81,5 @@ int CLevelGuidList::Add(CDsString guid, Compare compare, bool allowDuplicates) {
     }
     if (index >= 0 && !allowDuplicates)
         return NotFound;
-    return InsertAt(guid, index < 0 ? NotFound - index : index);
+    return InsertAt(guid, CDSSortedSearch::InsertionIndex(index));
 }
