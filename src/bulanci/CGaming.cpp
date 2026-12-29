@@ -1150,20 +1150,22 @@ void CGaming::PlaceAtSafeLocation(CGameView* actor) {
         width = actor->bounds.right - actor->bounds.left;
         height = actor->bounds.bottom - actor->bounds.top;
     }
-    CDSRect proposed;
-    do {
+    for (;;) {
         int y = rand() * (516 - height) / 32768;
         int x = rand() * (801 - width) / 32768;
-        proposed.SetCorner(x + width, y + height);
-        proposed.SetOrigin(x, y);
-    } while (SpatialQuery(proposed, proposed, &overlap, true, false));
-    if (actor->active) {
-        CDSImage::Point position(actor->bounds.left, actor->bounds.top);
-        position.x += proposed.left - previous.left;
-        position.y += proposed.top - previous.top;
-        actor->SetPosition(position.x, position.y);
-    } else {
-        actor->SetPosition(proposed.left, proposed.top);
+        // Q14: The placement test builds the vertical span first, then translates it horizontally.
+        RECT column = {0, y, width, y + height};
+        CDSRect proposed(column.left + x, column.top, column.right + x, column.bottom);
+        if (SpatialQuery(proposed, proposed, &overlap, true, false))
+            continue;
+        if (actor->active) {
+            overlap.TopLeft().Set(actor->bounds.TopLeft());
+            overlap.TopLeft().Offset(proposed.left - previous.left, proposed.top - previous.top);
+            actor->SetPosition(overlap.left, overlap.top);
+        } else {
+            actor->SetPosition(proposed.left, proposed.top);
+        }
+        return;
     }
 }
 // !FUNC 0x0041a140 END
