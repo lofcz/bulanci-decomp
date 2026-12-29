@@ -11,7 +11,7 @@ public:
 
     virtual void QueuePlayback(CDynPtrArray* entries);
     virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
-    virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
+    virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
     virtual ClassRegEntry* GetObjectClassTable();
     CDeath2();
 

@@ -118,10 +118,10 @@ namespace {
                 Record(regions[i].position.y);
             }
         }
-        void OnFrameTime(IDSImage*, ushort hint) {
+        void OnFrameMarker(IDSImage*, ushort marker) {
             if (stats) ++stats->hints;
             Record(4);
-            Record(hint);
+            Record(marker);
         }
         bool Same(const Observer& other) const {
             return used == other.used && !memcmp(values, other.values, used * sizeof(int));

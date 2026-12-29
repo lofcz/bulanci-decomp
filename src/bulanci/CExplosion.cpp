@@ -118,9 +118,9 @@ void CExplosion::ApplyAreaDamage() {
         static_cast<CMina*>(entities[--mines])->ExplodeMine();
 }
 
-void CExplosion::OnFrameTime(CDSImage::Raster*, ushort time) {
-    switch (time) {
-    case 0:
+void CExplosion::OnFrameMarker(CDSImage::Raster*, ushort marker) {
+    switch (marker) {
+    case FirstMarker:
         ApplyAreaDamage();
         break;
     case ODSImage::EndOfTrack:

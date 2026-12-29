@@ -46,7 +46,7 @@ public:
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     virtual void OnShow(uchar shown);
-    virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
+    virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
     static void* CreateObject();
     CDSAnim();
     virtual ClassRegEntry* GetObjectClassTable();

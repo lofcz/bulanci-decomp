@@ -373,11 +373,11 @@ CBitmap::CBitmap(int x, int y, CDSImage::Raster* source)
     SetOwner(this);
 }
 
-void CBitmap::OnFrameTime(CDSImage::Raster*, ushort time) {
+void CBitmap::OnFrameMarker(CDSImage::Raster*, ushort marker) {
     CGaming* arena = gaming;
     if (slot == GameSlot::None || !arena || arena->MissingFlags(Modal))
         return;
-    arena->FireBitmapEvent(this, time);
+    arena->FireBitmapEvent(this, marker);
 }
 
 CObstacle::CObstacle() {
@@ -420,11 +420,11 @@ CShot::CShot(const POINT& origin, CGaming* world, uchar direction,
         spread = rand() * (2 * MaxSpread + 1) / (RAND_MAX + 1) - MaxSpread;
 }
 
-void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
-    enum { BurstEndFrame = 3, TeleportChance = 40 };
+void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
+    enum { LastBurstMarker = 3, TeleportChance = 40 };
     bool teleported = false;
     POINT muzzle;
-    if (kind == Mine && time == 0) {
+    if (kind == Mine && marker == FirstMarker) {
         gaming->AddEntity(new CMina(owner), GameLayer::ByDepth);
         owner->DecrementWeaponAmmo();
         if (owner->GetSlot() > GameSlot::LastPlayer) {
@@ -432,15 +432,15 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
             teleported = true;
         }
     }
-    if (kind == MachineGun && time < EndOfTrack) {
+    if (kind == MachineGun && marker < EndOfTrack) {
         uchar direction = owner->GetFacing();
         SetMuzzlePosition(muzzle, owner, machineGunMuzzleOffsets, direction);
         gaming->AddEntity(
             new CShot(muzzle, gaming, direction, owner->GetSlot(),
-                      static_cast<uchar>(time + CShot::Burst), NULL), GameLayer::ByDepth);
-        PlaySound(time < BurstEndFrame ? MachineGunFire : MachineGunEnd);
+                      static_cast<uchar>(marker + CShot::Burst), NULL), GameLayer::ByDepth);
+        PlaySound(marker < LastBurstMarker ? MachineGunFire : MachineGunEnd);
     }
-    if (kind == RocketLauncher && time == 0) {
+    if (kind == RocketLauncher && marker == FirstMarker) {
         owner->DecrementWeaponAmmo();
         uchar direction = owner->GetFacing();
         SetMuzzlePosition(muzzle, owner, rocketMuzzleOffsets, direction);
@@ -448,7 +448,7 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
             new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Rocket, NULL),
             GameLayer::ByDepth);
         PlaySound(RocketFire);
-    } else if (time == EndOfTrack) {
+    } else if (marker == EndOfTrack) {
         if (kind > Pistol && !owner->GetAmmoForKind(kind) && !gaming->MissingFlags(CDSView::Modal)) {
             if (owner->IsLocalPlayer())
                 owner->PostEvent(CDSEventRecord::Notify, GameEvent::SyncWeapon, kind, 0);

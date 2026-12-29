@@ -454,7 +454,7 @@ void CGaming::OnRemotePrimaryAction(uchar slot) {
     PlayerAt(slot)->TriggerPrimaryActionAndBroadcast();
 }
 
-void CGaming::UnregisterAndRemoveObject(CGameView* entity) {
+void CGaming::DetachEntity(CGameView* entity) {
     if (entity && entity->parent) {
         if (entity == firstSortedEntity)
             firstSortedEntity = static_cast<CGameView*>(entity->nextSibling());
@@ -519,10 +519,10 @@ void CGaming::ClearAllEntities() {
 }
 
 void CGaming::RemovePickups() {
-    UnregisterAndRemoveObject(bonuses[GameBonus::Invisibility]);
-    UnregisterAndRemoveObject(bonuses[GameBonus::Invulnerability]);
-    UnregisterAndRemoveObject(bonuses[GameBonus::UnlimitedAmmo]);
-    UnregisterAndRemoveObject(bonuses[GameBonus::Time]);
+    DetachEntity(bonuses[GameBonus::Invisibility]);
+    DetachEntity(bonuses[GameBonus::Invulnerability]);
+    DetachEntity(bonuses[GameBonus::UnlimitedAmmo]);
+    DetachEntity(bonuses[GameBonus::Time]);
     SetBonusState(WaitingForBonus);
 }
 
@@ -885,8 +885,8 @@ void CGaming::InsertEntityByDepth(CGameView* entity) {
 }
 
 void CGaming::OnPlayerCollectItem(CBulanek* actor, CGameView* item, uint kind) {
-    UnregisterAndRemoveObject(item);
-    actor->SendTeamScoreOnCollect(kind);
+    DetachEntity(item);
+    actor->CollectBonus(kind);
     int sound = OpponentBonusSound;
     if (!actor->slot) {
         switch (kind) {

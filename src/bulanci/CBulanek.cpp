@@ -74,7 +74,7 @@ void CBulanek::FinishTeleport() {
     }
 }
 
-void CBulanek::SendTeamScoreOnCollect(uint kind) {
+void CBulanek::CollectBonus(uint kind) {
     game->StartBonus(kind, slot, false);
 }
 

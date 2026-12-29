@@ -18,8 +18,8 @@ LOCAL = (GAMING, MODAL, 0x41C290, 0x4773FB)
 EXTERNAL = (LOBBY, CTOR, 0x4104F0, 0x4762C5)
 WEAPON = "src/bulanci/CWeapon.cpp"
 ENTITIES = "src/bulanci/GameEntities.cpp"
-FRAME = "?OnFrameTime@CWeapon@@UAEXPAVIDSImage@@G@Z"
-INTERFACE = "?OnFrameTime@ODSImage@@UAEXPAVIDSImage@@G@Z"
+FRAME = "?OnFrameMarker@CWeapon@@UAEXPAVIDSImage@@G@Z"
+INTERFACE = "?OnFrameMarker@ODSImage@@UAEXPAVIDSImage@@G@Z"
 VIRTUAL = (ENTITIES, FRAME, 0x4212B0, 0x477B71)
 CALLEES = (0x41CB70, 0x41A390, 0x417500, 0x41DB00)
 

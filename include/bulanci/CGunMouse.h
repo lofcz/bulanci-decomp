@@ -68,7 +68,7 @@ public:
     virtual void OnDirty(IDSImage*, const RECT*, uint) {}
     virtual void OnTrackSwitch(IDSImage*, IDSImage*) {}
     virtual void OnMove(CDSImage::Raster* image, const CDSImage::Point* delta);
-    virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
+    virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
     virtual void Deactivate();
     virtual void Activate();
     virtual void Draw();

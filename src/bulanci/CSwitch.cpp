@@ -70,8 +70,8 @@ void CSwitch::OnEvent(ushort message, uint first, uint second) {
     }
 }
 
-void CSwitch::OnFrameTime(CDSImage::Raster*, ushort time) {
-    if (time == ODSImage::EndOfTrack) {
+void CSwitch::OnFrameMarker(CDSImage::Raster*, ushort marker) {
+    if (marker == ODSImage::EndOfTrack) {
         CDSApp* app = dsApp;
         if (player.CurrentTrack() == HoverTrack) {
             if (!HitTest(app->GetMousePosition()) && !selected)

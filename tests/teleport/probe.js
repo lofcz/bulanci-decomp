@@ -66,7 +66,7 @@ function install() {
     });
     Interceptor.attach(at(0x41fed0), {
         onEnter(args) {
-            // OnFrameTime receives the ODSImage subobject.
+            // OnFrameMarker receives the ODSImage subobject.
             this.key = this.context.ecx.sub(0x8c).toString();
             this.time = args[1].toInt32() & 0xffff;
         },

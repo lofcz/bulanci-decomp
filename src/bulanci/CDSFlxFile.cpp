@@ -380,7 +380,7 @@ void CDSFlxFile::DecodeFrame(CursorHandle& cursor, IDSImage* image) {
             DecodeRegionList(bytes, data, image);
             break;
         case FlxChunk::FrameMarker:
-            image->BroadcastFrameTimeHint(chunk->Payload<FlxMarker>().id);
+            image->BroadcastFrameMarker(chunk->Payload<FlxMarker>().id);
             break;
         case FlxChunk::Opacity:
             image->opacity = *data;

@@ -13,7 +13,7 @@ void CDeath2::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions)
     origin = regions->position;
 }
 
-void CDeath2::OnFrameTime(CDSImage::Raster*, ushort) {
+void CDeath2::OnFrameMarker(CDSImage::Raster*, ushort) {
     if (gaming->MissingFlags(Modal))
         return;
     Hide();

@@ -137,9 +137,9 @@ public:
     void PostRespawnForDeadPlayer();
     int CountActiveEntities();
     int CountScriptOpponents();
-    void UnregisterAndRemoveObject(CGameView* entity);
+    void DetachEntity(CGameView* entity);
     template<class T> void DestroyEntity(T* const& entity) {
-        UnregisterAndRemoveObject(entity);
+        DetachEntity(entity);
         entity->ReleaseObject();
     }
     template<class T> void ClearEntity(T*& entity) {

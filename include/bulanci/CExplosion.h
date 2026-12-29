@@ -14,7 +14,7 @@ public:
     static void* CreateObject();
     CExplosion(const RECT* source, uchar owner);
     void ApplyAreaDamage();
-    virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
+    virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
 };
 
 STATIC_ASSERT(sizeof(CExplosion) == 0xf4);

@@ -442,7 +442,7 @@ int CLevelScript::OpInsertView(CDSScript* script) {
 
 int CLevelScript::OpRemoveView(CDSScript* script) {
     CGameView* view = script->ReadPointer<CGameView>();
-    AsLevel(script)->gaming->UnregisterAndRemoveObject(view);
+    AsLevel(script)->gaming->DetachEntity(view);
     if (script->ReadSubExpr() && view) {
         view->ReleaseObject();
         return 0;

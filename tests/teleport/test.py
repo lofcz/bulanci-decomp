@@ -55,7 +55,7 @@ def native_hooks(image, map_file):
         0x424610: '?Draw@CGunMouse@@', 0x4280f0: '??0CPanel@@QAE@PAVCGame@@@Z',
         0x417640: '?Render@CBulanek@@', 0x4208c0: '?TriggerPrimaryActionAndBroadcast@CBulanek@@',
         0x419130: '?Render@CBitmap@@', 0x48245c: '??_7CTeleportPoint@@6BCDSObject@@@',
-        0x41fed0: '?OnFrameTime@CTeleportPoint@@', 0x429930: '?UnlockSurface@CDSBackBuffer@@',
+        0x41fed0: '?OnFrameMarker@CTeleportPoint@@', 0x429930: '?UnlockSurface@CDSBackBuffer@@',
         0x42a550: '?HandleBlitResult@CDSApp@@',
     }
     hooks = {}

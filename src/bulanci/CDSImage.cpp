@@ -605,9 +605,9 @@ void IDSImage::NotifyRegionList(int count, const Region* regions) {
         SubscriberAt(--i)->OnRegions(this, count, regions);
 }
 
-void IDSImage::BroadcastFrameTimeHint(ushort time) {
+void IDSImage::BroadcastFrameMarker(ushort marker) {
     for (int i = subscribers.size; i; )
-        SubscriberAt(--i)->OnFrameTime(this, time);
+        SubscriberAt(--i)->OnFrameMarker(this, marker);
 }
 
 void IDSImage::Allocate(int width, int height, int type, char packed, int colors) {

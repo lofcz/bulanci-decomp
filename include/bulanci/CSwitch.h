@@ -24,7 +24,7 @@ public:
     virtual void OnMouseLeave(const IDSImage::Point* point);
     void Click();
     virtual void OnEvent(ushort message, uint first, uint second);
-    virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
+    virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
     static void* __cdecl CreateObject();
     virtual void OnMouseUp(const IDSImage::Point* point, ushort buttons);
 

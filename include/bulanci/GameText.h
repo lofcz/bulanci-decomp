@@ -105,7 +105,7 @@ namespace GameText {
         LifeLimitRule = 96,
         DeathsFormat = 97,
 
-        Unused = 98,
+        Blank = 98,
         DirectInputError = 99,
         Rank = 100,
         Level = 101,

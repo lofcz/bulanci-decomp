@@ -18,6 +18,6 @@ public:
     static void* __cdecl CreateObject();
     virtual void Render();
     CBitmap(int x, int y, CDSImage::Raster* source);
-    virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
+    virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
 };
 STATIC_ASSERT(sizeof(CBitmap) == 0x98);

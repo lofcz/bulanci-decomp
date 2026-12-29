@@ -37,7 +37,7 @@ public:
     void SyncWeaponFrame();
     bool IsSpecialSlot() const;
     void FinishTeleport();
-    void SendTeamScoreOnCollect(uint kind);
+    void CollectBonus(uint kind);
     uchar GetActiveWeaponKind() const;
     uchar GetAmmoForKind(uchar kind) const;
     bool HasReachedDeathLimit() const;

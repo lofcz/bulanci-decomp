@@ -14,6 +14,6 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     static void* __cdecl CreateObject();
     CTeleportPoint(CBulanek* actor, CGaming* gaming, bool center);
-    virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
+    virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
 };
 STATIC_ASSERT(sizeof(CTeleportPoint) == 0xf8);

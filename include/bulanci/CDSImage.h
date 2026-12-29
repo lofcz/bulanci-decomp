@@ -131,7 +131,7 @@ public:
     void NotifyDirtyRect(const RECT* areas, uint count);
     void NotifyMove(const Point* delta);
     void NotifyRegionList(int count, const Region* regions);
-    void BroadcastFrameTimeHint(ushort time);
+    void BroadcastFrameMarker(ushort marker);
     void Allocate(int width, int height, int type, char packed, int colors);
     void AllocMaskPlane();
     void CopyMaskPlane(uchar* source);

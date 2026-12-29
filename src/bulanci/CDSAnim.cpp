@@ -42,8 +42,8 @@ void IDSAnim::SetTrack(int track, int flags, uint* palette) {
         player.Play((playbackFlags & Repeat) == Repeat);
 }
 
-void CDSAnim::OnFrameTime(CDSImage::Raster*, ushort time) {
-    if (time == ODSImage::EndOfTrack) {
+void CDSAnim::OnFrameMarker(CDSImage::Raster*, ushort marker) {
+    if (marker == ODSImage::EndOfTrack) {
         int count = player.TrackCount();
         SetTrack(rand() * count / (RAND_MAX + 1), KeepFlags, 0);
     }

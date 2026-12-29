@@ -57,7 +57,7 @@ void CDSVideoPlayer::Pause() {
     if (!manualPlayback && !IsSuspended()) {
         pauseTimeMs = CDSApp::GetElapsedTime();
         SuspendSlot(FrameTimer);
-        frame->BroadcastFrameTimeHint(ODSImage::EndOfTrack);
+        frame->BroadcastFrameMarker(ODSImage::EndOfTrack);
     }
 }
 

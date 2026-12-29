@@ -41,8 +41,8 @@ void CGunMouse::Activate() {
     trail.Clear();
 }
 
-void CGunMouse::OnFrameTime(CDSImage::Raster*, ushort time) {
-    if (time == ODSImage::EndOfTrack) {
+void CGunMouse::OnFrameMarker(CDSImage::Raster*, ushort marker) {
+    if (marker == ODSImage::EndOfTrack) {
         player.SetCurrentTrack((rand() * DotTrackCount * TrackScale / (RAND_MAX + 1)) >> TrackFractionBits, true);
         if (active)
             player.Play(false);
