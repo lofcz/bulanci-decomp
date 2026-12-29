@@ -26,7 +26,9 @@ static CDSScript::Opcode baseOpcodes[] = {
     CDSScript::OpStrmGetSize
 };
 
-ClassRegEntry scriptClass(0x3b, &objectClass, CDSScript::CreateObject);
+STATIC_ASSERT(sizeof(baseOpcodes) / sizeof(*baseOpcodes) == CDSScript::FirstCustomOpcode);
+
+ClassRegEntry scriptClass(CDSScript::ClassId, &objectClass, CDSScript::CreateObject);
 
 CDSInterfaceLink scriptStreamable(&scriptClass, &streamableInterface,
     CastClassInterface<CDSScript, IDSStreamable>);
@@ -81,8 +83,7 @@ ushort CDSScript::ReadU16() {
 }
 
 uchar CDSScript::ReadU8() {
-    uint offset = pc++;
-    return bytecode.get()[offset];
+    return bytecode[pc++];
 }
 
 CDSScript::CDSScript() {
@@ -91,11 +92,11 @@ CDSScript::CDSScript() {
     bytecodeSize = 0;
     returning = true;
     opcodeCount = 0;
-    frame = 0;
+    frame = NULL;
     exportCount = 0;
-    exports = 0;
-    globals = 0;
-    CDSScript_InstallOpcodeTable(0, baseOpcodes, sizeof(baseOpcodes) / sizeof(*baseOpcodes));
+    exports = NULL;
+    globals = NULL;
+    CDSScript_InstallOpcodeTable(0, baseOpcodes, FirstCustomOpcode);
 }
 
 ClassRegEntry* CDSScript::GetObjectClassTable() {
@@ -149,7 +150,7 @@ int CDSScript::OpGetArg(CDSScript* script) {
 int CDSScript::OpStrConst(CDSScript* script) {
     uint start = script->pc;
     while (script->ReadU16()) {}
-    return reinterpret_cast<int>(script->bytecode.get() + start);
+    return ScriptValue(script->bytecode.get() + start);
 }
 
 int CDSScript::OpShiftRight(CDSScript* script) {
@@ -296,30 +297,30 @@ int CDSScript::OpSetGlobalVar(CDSScript* script) {
 }
 
 int CDSScript::OpStrDup(CDSScript* script) {
-    wchar_t* value = reinterpret_cast<wchar_t*>(script->ReadSubExpr());
+    const wchar_t* value = script->ReadPointer<const wchar_t>();
     if (value) {
         size_t bytes = (wcslen(value) + 1) * sizeof(wchar_t);
         void* copy = dsAllocator.Allocate(bytes);
         memcpy(copy, value, bytes);
-        return reinterpret_cast<int>(copy);
+        return ScriptValue(copy);
     }
     return 0;
 }
 
 int CDSScript::OpStrFree(CDSScript* script) {
-    void* value = reinterpret_cast<void*>(script->ReadSubExpr());
+    void* value = script->ReadPointer<void>();
     if (value)
         dsAllocator.Free(value);
     return 0;
 }
 
 int CDSScript::OpStrLen(CDSScript* script) {
-    const wchar_t* value = reinterpret_cast<const wchar_t*>(script->ReadSubExpr());
+    const wchar_t* value = script->ReadPointer<const wchar_t>();
     return value ? wcslen(value) : 0;
 }
 
 int CDSScript::OpCall(CDSScript* script) {
-    int args[256];
+    int args[MaxArguments];
     int target = script->ReadI32();
     int count = script->ReadU8();
     for (int i = 0; i < count; ++i)
@@ -328,21 +329,21 @@ int CDSScript::OpCall(CDSScript* script) {
 }
 
 int CDSScript::OpStrmDestroy(CDSScript* script) {
-    IDSStream* stream = reinterpret_cast<IDSStream*>(script->ReadSubExpr());
+    IDSStream* stream = script->ReadPointer<IDSStream>();
     stream->Release();
     return 0;
 }
 
 int CDSScript::OpStrmWrite(CDSScript* script) {
-    IDSStream* stream = reinterpret_cast<IDSStream*>(script->ReadSubExpr());
+    IDSStream* stream = script->ReadPointer<IDSStream>();
     int value = script->ReadSubExpr();
     int size = script->ReadSubExpr();
     stream->WriteBytes(&value, size);
-    return reinterpret_cast<int>(stream);
+    return ScriptValue(stream);
 }
 
 int CDSScript::OpStrmRead(CDSScript* script) {
-    IDSStream* stream = reinterpret_cast<IDSStream*>(script->ReadSubExpr());
+    IDSStream* stream = script->ReadPointer<IDSStream>();
     int value = 0;
     int size = script->ReadSubExpr();
     stream->ReadBytes(&value, size);
@@ -350,31 +351,31 @@ int CDSScript::OpStrmRead(CDSScript* script) {
 }
 
 int CDSScript::OpStrmSeek(CDSScript* script) {
-    IDSStream* stream = reinterpret_cast<IDSStream*>(script->ReadSubExpr());
+    IDSStream* stream = script->ReadPointer<IDSStream>();
     int offset = script->ReadSubExpr();
-    stream->Seek(offset, 0);
-    return reinterpret_cast<int>(stream);
+    stream->Seek(offset, IDSStream::SeekFromStart);
+    return ScriptValue(stream);
 }
 
 int CDSScript::OpStrmSetSize(CDSScript* script) {
-    IDSStream* stream = reinterpret_cast<IDSStream*>(script->ReadSubExpr());
+    IDSStream* stream = script->ReadPointer<IDSStream>();
     int size = script->ReadSubExpr();
     stream->SetSize(size);
-    return reinterpret_cast<int>(stream);
+    return ScriptValue(stream);
 }
 
 int CDSScript::OpStrmGetPos(CDSScript* script) {
-    IDSStream* stream = reinterpret_cast<IDSStream*>(script->ReadSubExpr());
+    IDSStream* stream = script->ReadPointer<IDSStream>();
     return static_cast<int>(stream->TellPosition());
 }
 
 int CDSScript::OpStrmGetSize(CDSScript* script) {
-    IDSStream* stream = reinterpret_cast<IDSStream*>(script->ReadSubExpr());
+    IDSStream* stream = script->ReadPointer<IDSStream>();
     return static_cast<int>(stream->GetSize());
 }
 
 int CDSScript::OpStrCharAt(CDSScript* script) {
-    const wchar_t* text = reinterpret_cast<const wchar_t*>(script->ReadSubExpr());
+    const wchar_t* text = script->ReadPointer<const wchar_t>();
     return text[script->ReadSubExpr()];
 }
 
@@ -395,7 +396,7 @@ void* CDSScript::CreateObject() {
 int CDSScript::OpRand(CDSScript* script) {
     int lower = script->ReadSubExpr();
     int upper = script->ReadSubExpr();
-    return lower + rand() * (upper - lower + 1) / 32768;
+    return lower + rand() * (upper - lower + 1) / (RAND_MAX + 1);
 }
 
 int CDSScript::OpAdd(CDSScript* script) {
@@ -419,7 +420,7 @@ int CDSScript::Run(uint target, int argumentCount, int* args) {
     pc = target;
     current.localCount = ReadU8();
     current.argumentCount = argumentCount;
-    current.slots = 0;
+    current.slots = NULL;
     current.result = 0;
     int total = current.localCount + argumentCount;
     if (total)
@@ -449,7 +450,7 @@ int CDSScript::OpGetGlobalVar(CDSScript* script) {
 int CDSScript::OpStrmCreateMem(CDSScript* script) {
     int capacity = script->ReadSubExpr();
     IDSStream* stream = new CDSEasyMemStream(capacity, script->ReadSubExpr());
-    return reinterpret_cast<int>(stream);
+    return ScriptValue(stream);
 }
 
 int CDSScript::CallExport(int index, int argumentCount, int* args) {

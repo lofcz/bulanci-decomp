@@ -14,7 +14,7 @@ class CDSScript : public CDSObject, public IDSStreamable {
     };
 public:
     typedef int (__cdecl *Opcode)(CDSScript*);
-    enum { FirstCustomOpcode = 45 };
+    enum { ClassId = 0x3b, FirstCustomOpcode = 45, OpcodeCount = 256, MaxArguments = 256 };
 private:
     uint pc;
     uint bytecodeSize;
@@ -25,7 +25,7 @@ private:
     uint* exports;
     bool returning;
     int opcodeCount;
-    Opcode opcodes[256];
+    Opcode opcodes[OpcodeCount];
     Frame* frame;
 public:
     virtual CDSObject* GetOwner() { return this; }
@@ -46,6 +46,16 @@ public:
     virtual ~CDSScript();
     static int OpIntConst(CDSScript* script);
     int ReadSubExpr();
+
+    template<class T>
+    T* ReadPointer() {
+        return reinterpret_cast<T*>(ReadSubExpr());
+    }
+
+    static int ScriptValue(const void* pointer) {
+        return reinterpret_cast<int>(pointer);
+    }
+
     static int OpGoto(CDSScript* script);
     static int OpGetLocalVar(CDSScript* script);
     static int OpSetLocalVar(CDSScript* script);

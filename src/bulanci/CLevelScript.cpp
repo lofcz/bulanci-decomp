@@ -17,6 +17,10 @@
 #include "CDSRect.h"
 #include <stdlib.h>
 
+static inline CLevelScript* AsLevel(CDSScript* script) {
+    return static_cast<CLevelScript*>(script);
+}
+
 static const uint pickupAnimationIds[CWeapon::KindCount] = {
     0xffffffff, 0x100b3, 0x1010c, 0xffffffff, 0x100de, 0x100db
 };
@@ -308,174 +312,174 @@ void CLevelScript::ReleaseObject() {
 }
 
 int CLevelScript::OpSetActive(CDSScript* script) {
-    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    CGameView* view = script->ReadPointer<CGameView>();
     view->active = script->ReadSubExpr() > 0;
-    return reinterpret_cast<int>(view);
+    return ScriptValue(view);
 }
 
 int CLevelScript::OpSetInsertMode(CDSScript* script) {
     uchar mode = static_cast<uchar>(script->ReadSubExpr());
-    static_cast<CLevelScript*>(script)->gaming->CGaming_SetEntityRegisterMode(mode);
+    AsLevel(script)->gaming->CGaming_SetEntityRegisterMode(mode);
     return mode;
 }
 
 int CLevelScript::OpShowView(CDSScript* script) {
-    CDSView* view = reinterpret_cast<CDSView*>(script->ReadSubExpr());
+    CDSView* view = script->ReadPointer<CDSView>();
     if (view)
         view->Show();
-    return reinterpret_cast<int>(view);
+    return ScriptValue(view);
 }
 
 int CLevelScript::OpHideView(CDSScript* script) {
-    CDSView* view = reinterpret_cast<CDSView*>(script->ReadSubExpr());
+    CDSView* view = script->ReadPointer<CDSView>();
     if (view)
         view->Hide();
-    return reinterpret_cast<int>(view);
+    return ScriptValue(view);
 }
 
 int CLevelScript::OpGetSlot(CDSScript* script) {
     int slot = script->ReadSubExpr();
-    CGaming* arena = static_cast<CLevelScript*>(script)->gaming;
-    return reinterpret_cast<int>(arena->CGaming_GetObjectAtSlotSafe(static_cast<uchar>(slot)));
+    CGaming* arena = AsLevel(script)->gaming;
+    return ScriptValue(arena->CGaming_GetObjectAtSlotSafe(static_cast<uchar>(slot)));
 }
 
 int CLevelScript::OpSetAnim(CDSScript* script) {
-    CAnim* animation = reinterpret_cast<CAnim*>(script->ReadSubExpr());
+    CAnim* animation = script->ReadPointer<CAnim>();
     int track = script->ReadSubExpr();
     int flags = script->ReadSubExpr();
     animation->SetTrack(track, flags, NULL);
-    return reinterpret_cast<int>(animation);
+    return ScriptValue(animation);
 }
 
 int CLevelScript::OpPauseAnim(CDSScript* script) {
-    CAnim* animation = reinterpret_cast<CAnim*>(script->ReadSubExpr());
+    CAnim* animation = script->ReadPointer<CAnim>();
     animation->PauseIfPlaying();
-    return reinterpret_cast<int>(animation);
+    return ScriptValue(animation);
 }
 
 int CLevelScript::OpSetAnimStopFrame(CDSScript* script) {
-    CAnim* animation = reinterpret_cast<CAnim*>(script->ReadSubExpr());
+    CAnim* animation = script->ReadPointer<CAnim>();
     animation->SetStopFrame(script->ReadSubExpr());
-    return reinterpret_cast<int>(animation);
+    return ScriptValue(animation);
 }
 
 int CLevelScript::OpRegisterTimer(CDSScript* script) {
     uint index = script->ReadSubExpr();
     uint delayMs = script->ReadSubExpr();
     uint flags = script->ReadSubExpr();
-    return static_cast<CLevelScript*>(script)->Scheduler_RegisterEventSlot(index, delayMs, flags)->index;
+    return AsLevel(script)->Scheduler_RegisterEventSlot(index, delayMs, flags)->index;
 }
 
 int CLevelScript::OpResumeTimer(CDSScript* script) {
     int index = script->ReadSubExpr();
-    static_cast<CLevelScript*>(script)->Scheduler_ResumeSlot(index, EventSlot::Now);
+    AsLevel(script)->Scheduler_ResumeSlot(index, EventSlot::Now);
     return index;
 }
 
 int CLevelScript::OpSuspendTimer(CDSScript* script) {
     int index = script->ReadSubExpr();
-    static_cast<CLevelScript*>(script)->Scheduler_SuspendSlot(index);
+    AsLevel(script)->Scheduler_SuspendSlot(index);
     return index;
 }
 
 int CLevelScript::OpReleaseTimer(CDSScript* script) {
     int index = script->ReadSubExpr();
-    static_cast<CLevelScript*>(script)->Scheduler_FreeSlotIfLive(index);
+    AsLevel(script)->Scheduler_FreeSlotIfLive(index);
     return 0;
 }
 
 int CLevelScript::OpSetTimerDelay(CDSScript* script) {
     int index = script->ReadSubExpr();
     uint delayMs = script->ReadSubExpr();
-    static_cast<CLevelScript*>(script)->Scheduler_SetEventDelayMs(index, delayMs);
+    AsLevel(script)->Scheduler_SetEventDelayMs(index, delayMs);
     return index;
 }
 
 int CLevelScript::CLevelScriptOpExt_IsServer(CDSScript* script) {
-    return !static_cast<CLevelScript*>(script)->game->FirstLocalPlayer();
+    return !AsLevel(script)->game->FirstLocalPlayer();
 }
 
 int CLevelScript::OpStrmSend(CDSScript* script) {
-    IDSStream* stream = reinterpret_cast<IDSStream*>(script->ReadSubExpr());
-    static_cast<CLevelScript*>(script)->game->SendCustomScriptPayload(stream);
-    return reinterpret_cast<int>(stream);
+    IDSStream* stream = script->ReadPointer<IDSStream>();
+    AsLevel(script)->game->SendCustomScriptPayload(stream);
+    return ScriptValue(stream);
 }
 
 int CLevelScript::OpSetCommStream(CDSScript* script) {
-    IDSStream* stream = reinterpret_cast<IDSStream*>(script->ReadSubExpr());
-    static_cast<CLevelScript*>(script)->game->SetCommStream(stream);
-    return reinterpret_cast<int>(stream);
+    IDSStream* stream = script->ReadPointer<IDSStream>();
+    AsLevel(script)->game->SetCommStream(stream);
+    return ScriptValue(stream);
 }
 
 int CLevelScript::CLevelScriptOpExt_IsNet(CDSScript* script) {
-    const CGame* game = static_cast<CLevelScript*>(script)->game;
+    const CGame* game = AsLevel(script)->game;
     if (game->HasNetwork())
         return game->FirstLocalPlayer() ? 2 : 1;
     return 0;
 }
 
 int CLevelScript::OpPlayAnim(CDSScript* script) {
-    CAnim* animation = reinterpret_cast<CAnim*>(script->ReadSubExpr());
+    CAnim* animation = script->ReadPointer<CAnim>();
     int repeat = script->ReadSubExpr();
     if (animation)
         animation->SetTimelineActive(repeat != 0);
-    return reinterpret_cast<int>(animation);
+    return ScriptValue(animation);
 }
 
 int CLevelScript::OpSeekAnim(CDSScript* script) {
-    CAnim* anim = reinterpret_cast<CAnim*>(script->ReadSubExpr());
+    CAnim* anim = script->ReadPointer<CAnim>();
     int frame = script->ReadSubExpr();
     if (anim && anim->GetObjectClassTable()->Contains(&animClass)) {
         anim->player.SeekToFrame(frame);
-        return reinterpret_cast<int>(anim);
+        return ScriptValue(anim);
     }
     return 0;
 }
 
 int CLevelScript::OpCollectionResize(CDSScript* script) {
-    CLevelScript* level = static_cast<CLevelScript*>(script);
-    CDSCollection* collection = reinterpret_cast<CDSCollection*>(level->ReadSubExpr());
+    CLevelScript* level = AsLevel(script);
+    CDSCollection* collection = level->ReadPointer<CDSCollection>();
     int size = level->ReadSubExpr();
     bool release = level->ReadSubExpr() != 0;
     if (collection)
         collection->CDSCollection_Resize(size, release);
-    return reinterpret_cast<int>(collection);
+    return ScriptValue(collection);
 }
 
 int CLevelScript::OpCollectionRemove(CDSScript* script) {
-    CLevelScript* level = static_cast<CLevelScript*>(script);
-    CDSCollection* collection = reinterpret_cast<CDSCollection*>(level->ReadSubExpr());
+    CLevelScript* level = AsLevel(script);
+    CDSCollection* collection = level->ReadPointer<CDSCollection>();
     int index = level->ReadSubExpr();
     int count = level->ReadSubExpr();
     bool release = level->ReadSubExpr() != 0;
     if (!collection)
         return 0;
     collection->Remove(index, count, release);
-    return reinterpret_cast<int>(collection);
+    return ScriptValue(collection);
 }
 
 int CLevelScript::OpFreeObject(CDSScript* script) {
-    CDSObject* object = reinterpret_cast<CDSObject*>(script->ReadSubExpr());
+    CDSObject* object = script->ReadPointer<CDSObject>();
     if (object)
         object->ReleaseObject();
     return 0;
 }
 
 int CLevelScript::OpEnableFireThrough(CDSScript* script) {
-    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    CGameView* view = script->ReadPointer<CGameView>();
     view->fireThrough = script->ReadSubExpr() != 0;
-    return reinterpret_cast<int>(view);
+    return ScriptValue(view);
 }
 
 int CLevelScript::OpBindToSlot(CDSScript* script) {
-    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    CGameView* view = script->ReadPointer<CGameView>();
     int slot = script->ReadSubExpr();
-    static_cast<CLevelScript*>(script)->gaming->RegisterObjectAtSlot(view, static_cast<uchar>(slot));
-    return reinterpret_cast<int>(view);
+    AsLevel(script)->gaming->RegisterObjectAtSlot(view, static_cast<uchar>(slot));
+    return ScriptValue(view);
 }
 
 int CLevelScript::OpSetObstacleBounds(CDSScript* script) {
-    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    CGameView* view = script->ReadPointer<CGameView>();
     ViewRect bounds;
     bounds.topLeft.x = script->ReadSubExpr();
     bounds.topLeft.y = script->ReadSubExpr();
@@ -483,33 +487,33 @@ int CLevelScript::OpSetObstacleBounds(CDSScript* script) {
     bounds.bottomRight.y = script->ReadSubExpr();
     view->collision = bounds;
     view->active = true;
-    return reinterpret_cast<int>(view);
+    return ScriptValue(view);
 }
 
 int CLevelScript::OpCreateObstacle(CDSScript* script) {
-    CLevelScript* level = static_cast<CLevelScript*>(script);
+    CLevelScript* level = AsLevel(script);
     RECT rect;
     rect.left = level->ReadSubExpr();
     rect.top = level->ReadSubExpr();
     rect.right = level->ReadSubExpr();
     rect.bottom = level->ReadSubExpr();
-    return reinterpret_cast<int>(new CObstacle(rect));
+    return ScriptValue(new CObstacle(rect));
 }
 
 int CLevelScript::OpResortDepth(CDSScript* script) {
-    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    CGameView* view = script->ReadPointer<CGameView>();
     if (view)
-        static_cast<CLevelScript*>(script)->gaming->InsertEntityByDepth(view);
-    return reinterpret_cast<int>(view);
+        AsLevel(script)->gaming->InsertEntityByDepth(view);
+    return ScriptValue(view);
 }
 
 int CLevelScript::OpTranslateTo(CDSScript* script) {
-    CDSView* view = reinterpret_cast<CDSView*>(script->ReadSubExpr());
+    CDSView* view = script->ReadPointer<CDSView>();
     int x = script->ReadSubExpr();
     int y = script->ReadSubExpr();
     if (view)
         view->SetPosition(x, y);
-    return reinterpret_cast<int>(view);
+    return ScriptValue(view);
 }
 
 int CLevelScript::OpEvalSeq3(CDSScript* script) {
@@ -522,32 +526,32 @@ int CLevelScript::OpEvalSeq3(CDSScript* script) {
 int CLevelScript::OpPlaySlotSound(CDSScript* script) {
     int sound = script->ReadSubExpr();
     uchar slot = static_cast<uchar>(script->ReadSubExpr());
-    static_cast<CLevelScript*>(script)->gaming->TriggerLevelScriptSound(slot, sound);
+    AsLevel(script)->gaming->TriggerLevelScriptSound(slot, sound);
     return 0;
 }
 
 int CLevelScript::OpSetOpacity(CDSScript* script) {
-    CBitmap* bitmap = reinterpret_cast<CBitmap*>(script->ReadSubExpr());
+    CBitmap* bitmap = script->ReadPointer<CBitmap>();
     int opacity = script->ReadSubExpr();
     if (bitmap)
         bitmap->GetImage()->opacity = static_cast<uchar>(opacity);
-    return reinterpret_cast<int>(bitmap);
+    return ScriptValue(bitmap);
 }
 
 int CLevelScript::OpSetTimerData(CDSScript* script) {
     int index = script->ReadSubExpr();
     int data = script->ReadSubExpr();
-    static_cast<CLevelScript*>(script)->Scheduler_GetEventSlot(index)->userData = data;
+    AsLevel(script)->Scheduler_GetEventSlot(index)->userData = data;
     return index;
 }
 
 int CLevelScript::OpGetTimerData(CDSScript* script) {
     uint index = script->ReadSubExpr();
-    return static_cast<CLevelScript*>(script)->Scheduler_GetEventSlot(index)->userData;
+    return AsLevel(script)->Scheduler_GetEventSlot(index)->userData;
 }
 
 int CLevelScript::OpIsAnimationPlaying(CDSScript* script) {
-    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    CGameView* view = script->ReadPointer<CGameView>();
     if (!view || !view->GetObjectClassTable()->Contains(&animClass))
         return 0;
     CDSVideoPlayer& player = static_cast<CAnim*>(view)->player;
@@ -556,88 +560,88 @@ int CLevelScript::OpIsAnimationPlaying(CDSScript* script) {
 }
 
 int CLevelScript::OpNewCollection(CDSScript*) {
-    return reinterpret_cast<int>(new CDSCollection);
+    return ScriptValue(new CDSCollection);
 }
 
 int CLevelScript::OpCollectionCount(CDSScript* script) {
-    CDSCollection* collection = reinterpret_cast<CDSCollection*>(script->ReadSubExpr());
+    CDSCollection* collection = script->ReadPointer<CDSCollection>();
     if (!collection)
         return 0;
     return collection->count;
 }
 
 int CLevelScript::OpCollectionGet(CDSScript* script) {
-    CDSCollection* collection = reinterpret_cast<CDSCollection*>(script->ReadSubExpr());
+    CDSCollection* collection = script->ReadPointer<CDSCollection>();
     int index = script->ReadSubExpr();
     if (!collection)
         return 0;
-    return reinterpret_cast<int>(collection->items[index]);
+    return ScriptValue((*collection)[index]);
 }
 
 int CLevelScript::OpArraySet(CDSScript* script) {
-    CDSCollection* collection = reinterpret_cast<CDSCollection*>(script->ReadSubExpr());
+    CDSCollection* collection = script->ReadPointer<CDSCollection>();
     int index = script->ReadSubExpr();
-    void* item = reinterpret_cast<void*>(script->ReadSubExpr());
+    void* item = script->ReadPointer<void>();
     if (!collection)
         return 0;
-    collection->items[index] = item;
-    return reinterpret_cast<int>(collection);
+    (*collection)[index] = item;
+    return ScriptValue(collection);
 }
 
 int CLevelScript::OpCollectionInsert(CDSScript* script) {
-    CDSCollection* collection = reinterpret_cast<CDSCollection*>(script->ReadSubExpr());
+    CDSCollection* collection = script->ReadPointer<CDSCollection>();
     int index = script->ReadSubExpr();
-    void* item = reinterpret_cast<void*>(script->ReadSubExpr());
+    void* item = script->ReadPointer<void>();
     if (!collection)
         return 0;
     if (index < 0)
         index = collection->count;
     collection->Insert(item, index);
-    return reinterpret_cast<int>(collection);
+    return ScriptValue(collection);
 }
 
 int CLevelScript::OpGetResource(CDSScript* script) {
     try {
-        CBulanci* app = static_cast<CBulanci*>(dsApp);
-        return reinterpret_cast<int>(app->game.GetResource(script->ReadI32()));
+        CBulanci* app = CBulanci::GetApp();
+        return ScriptValue(app->GetGame()->GetResource(script->ReadI32()));
     } catch (CDSException*) {
         return 0;
     }
 }
 
 int CLevelScript::OpSetDepthOffset(CDSScript* script) {
-    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    CGameView* view = script->ReadPointer<CGameView>();
     view->SetDepthOffset(script->ReadSubExpr());
-    return reinterpret_cast<int>(view);
+    return ScriptValue(view);
 }
 
 int CLevelScript::OpInsertView(CDSScript* script) {
-    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
-    static_cast<CLevelScript*>(script)->gaming->CGaming_AddEntity(view, GameLayer::Current);
-    return reinterpret_cast<int>(view);
+    CGameView* view = script->ReadPointer<CGameView>();
+    AsLevel(script)->gaming->CGaming_AddEntity(view, GameLayer::Current);
+    return ScriptValue(view);
 }
 
 int CLevelScript::OpRemoveView(CDSScript* script) {
-    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
-    static_cast<CLevelScript*>(script)->gaming->UnregisterAndRemoveObject(view);
+    CGameView* view = script->ReadPointer<CGameView>();
+    AsLevel(script)->gaming->UnregisterAndRemoveObject(view);
     if (script->ReadSubExpr() && view) {
         view->ReleaseObject();
         return 0;
     }
-    return reinterpret_cast<int>(view);
+    return ScriptValue(view);
 }
 
 int CLevelScript::OpSetMusic(CDSScript* script) {
     uint music = script->ReadI32();
     uint soundBank = script->ReadI32();
-    static_cast<CLevelScript*>(script)->gaming->SetMusicAndSoundBank(music, soundBank);
+    AsLevel(script)->gaming->SetMusicAndSoundBank(music, soundBank);
     return 0;
 }
 
 int CLevelScript::OpDefineDangerZone(CDSScript* script) {
     CDSRect area(0, 0, 0, 0);
     uint id = ReadZone(&area, script);
-    static_cast<CLevelScript*>(script)->gaming->AppendDangerZoneNode(id, &area, DangerZoneNode::Script, NULL);
+    AsLevel(script)->gaming->AppendDangerZoneNode(id, &area, DangerZoneNode::Script, NULL);
     return 0;
 }
 
@@ -645,53 +649,53 @@ int CLevelScript::OpDefineTraceArea(CDSScript* script) {
     CDSRect area(0, 0, 0, 0);
     uint id = ReadZone(&area, script);
     uint flags = script->ReadSubExpr() | DangerZoneNode::Script;
-    static_cast<CLevelScript*>(script)->gaming->AppendDangerZoneNode(id, &area, flags, NULL);
+    AsLevel(script)->gaming->AppendDangerZoneNode(id, &area, flags, NULL);
     return 0;
 }
 
 int CLevelScript::OpCreateBitmap(CDSScript* script) {
-    CLevelScript* level = static_cast<CLevelScript*>(script);
+    CLevelScript* level = AsLevel(script);
     int x = level->ReadSubExpr();
     int y = level->ReadSubExpr();
-    CBulanci* app = static_cast<CBulanci*>(dsApp);
-    CDSObject* resource = app->game.GetResource(level->ReadI32());
+    CBulanci* app = CBulanci::GetApp();
+    CDSObject* resource = app->GetGame()->GetResource(level->ReadI32());
     CDSImage::RasterRef image(resource);
-    return reinterpret_cast<int>(new CBitmap(x, y, image));
+    return ScriptValue(new CBitmap(x, y, image));
 }
 
 int CLevelScript::OpLoadPreface(CDSScript* script) {
-    CBulanci* app = static_cast<CBulanci*>(dsApp);
-    CDSObject* resource = app->game.GetResource(script->ReadI32());
+    CBulanci* app = CBulanci::GetApp();
+    CDSObject* resource = app->GetGame()->GetResource(script->ReadI32());
     CDSImage::RasterRef image(resource);
-    CGaming* gaming = static_cast<CLevelScript*>(script)->gaming;
+    CGaming* gaming = AsLevel(script)->gaming;
     image.TransferTo(gaming->preface);
     return 0;
 }
 
 int CLevelScript::OpSetViewImage(CDSScript* script) {
-    CLevelScript* level = static_cast<CLevelScript*>(script);
-    CBitmap* view = reinterpret_cast<CBitmap*>(level->ReadSubExpr());
+    CLevelScript* level = AsLevel(script);
+    CBitmap* view = level->ReadPointer<CBitmap>();
     uint resourceId = level->ReadI32();
     if (view) {
         CDSImage::Raster* destination = view->GetImage();
-        CBulanci* app = static_cast<CBulanci*>(dsApp);
-        CDSObject* resource = app->game.GetResource(resourceId);
+        CBulanci* app = CBulanci::GetApp();
+        CDSObject* resource = app->GetGame()->GetResource(resourceId);
         CDSImage::RasterRef source(resource);
         destination->CopyMaskPlane(static_cast<uchar*>(source->GetColorPlane()));
     }
-    return reinterpret_cast<int>(view);
+    return ScriptValue(view);
 }
 
 int CLevelScript::OpCreateMine(CDSScript* script) {
-    CLevelScript* level = static_cast<CLevelScript*>(script);
+    CLevelScript* level = AsLevel(script);
     int x = level->ReadSubExpr();
     int y = level->ReadSubExpr();
-    return reinterpret_cast<int>(new CMina(level->gaming, x, y));
+    return ScriptValue(new CMina(level->gaming, x, y));
 }
 
 int CLevelScript::OpKillObject(CDSScript* script) {
     uchar slot = static_cast<uchar>(script->ReadSubExpr());
-    CGameView* view = static_cast<CLevelScript*>(script)->gaming->CGaming_GetObjectAtSlotSafe(slot);
+    CGameView* view = AsLevel(script)->gaming->CGaming_GetObjectAtSlotSafe(slot);
     if (!view || view->GetObjectClassTable()->id != CBulanek::ClassId)
         return 0;
     return static_cast<CBulanek*>(view)->TeleportTo(-1, -1, false);
@@ -702,14 +706,14 @@ int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
     int x = script->ReadSubExpr();
     int y = script->ReadSubExpr();
     bool force = script->ReadSubExpr() != 0;
-    CGameView* view = static_cast<CLevelScript*>(script)->gaming->CGaming_GetObjectAtSlotSafe(slot);
+    CGameView* view = AsLevel(script)->gaming->CGaming_GetObjectAtSlotSafe(slot);
     if (view && view->GetObjectClassTable()->id == CBulanek::ClassId)
         return static_cast<CBulanek*>(view)->TeleportTo(x, y, force);
     return 0;
 }
 
 int CLevelScript::OpFireShot(CDSScript* script) {
-    CLevelScript* level = static_cast<CLevelScript*>(script);
+    CLevelScript* level = AsLevel(script);
     CGaming::ShotOrigin position;
     position.x = script->ReadSubExpr();
     position.y = script->ReadSubExpr();
@@ -723,7 +727,7 @@ int CLevelScript::OpFireShot(CDSScript* script) {
 }
 
 int CLevelScript::OpFireShotEx(CDSScript* script) {
-    CLevelScript* level = static_cast<CLevelScript*>(script);
+    CLevelScript* level = AsLevel(script);
     CGaming::ShotOrigin position;
     position.x = script->ReadSubExpr();
     position.y = script->ReadSubExpr();
@@ -742,17 +746,17 @@ int CLevelScript::OpInsertOpponent(CDSScript* script) {
     int hits = script->ReadSubExpr();
     int speed = script->ReadSubExpr();
     int weapon = script->ReadSubExpr();
-    static_cast<CLevelScript*>(script)->gaming->InsertOpponent(color, hits, speed, weapon);
+    AsLevel(script)->gaming->InsertOpponent(color, hits, speed, weapon);
     return 0;
 }
 
 int CLevelScript::OpInsertPlayers(CDSScript* script) {
-    static_cast<CLevelScript*>(script)->gaming->InsertPlayers();
+    AsLevel(script)->gaming->InsertPlayers();
     return 0;
 }
 
 int CLevelScript::OpInsertVampires(CDSScript* script) {
-    static_cast<CLevelScript*>(script)->gaming->InsertVampires();
+    AsLevel(script)->gaming->InsertVampires();
     return 0;
 }
 
@@ -775,7 +779,7 @@ uint CLevelScript::ReadZone(CDSRect* area, CDSScript* script) {
 }
 
 int CLevelScript::OpCreateAnim(CDSScript* script) {
-    CLevelScript* level = static_cast<CLevelScript*>(script);
+    CLevelScript* level = AsLevel(script);
     int x = level->ReadSubExpr();
     int y = level->ReadSubExpr();
     uchar flags = level->ReadU8();
@@ -783,13 +787,13 @@ int CLevelScript::OpCreateAnim(CDSScript* script) {
     uchar count = level->ReadU8();
     while (count) {
         --count;
-        CBulanci* app = static_cast<CBulanci*>(dsApp);
-        CDSObject* resource = app->game.GetResource(level->ReadI32());
+        CBulanci* app = CBulanci::GetApp();
+        CDSObject* resource = app->GetGame()->GetResource(level->ReadI32());
         CDSStreamReference<IDSVideoSource> sequence(resource, videoSourceInterface);
         anim->BindSequence(sequence);
     }
     anim->SetTrack(0, flags, NULL);
-    return reinterpret_cast<int>(anim);
+    return ScriptValue(anim);
 }
 
 void CGaming::DestroyObjectAtSlot(uchar slot) {
