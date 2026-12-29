@@ -8,11 +8,7 @@ protected:
 	bool fillBackground;
 	CDSObject* resource;
 public:
-	CWindow() {
-		extern const void* const CWindow_streamable_vftable[];
-		streamableVtable = CWindow_streamable_vftable;
-		resource = 0;
-	}
+	CWindow() : resource(0) {}
 	// !DECL 0x00401910 BEGIN
 	virtual ~CWindow();
 	// !DECL 0x00401910 END
@@ -30,7 +26,7 @@ public:
 	/* 405560 */ uchar CWindow_BuildAt(int param_1, int param_2, int param_3, int param_4, uchar param_5);
 	// !DECL 0x00405560 END
 	// !DECL 0x004055c0 BEGIN
-	/* 4055C0 */ void CWindow_Render(uchar param_1);
+	/* 4055C0 */ virtual void Render();
 	// !DECL 0x004055c0 END
 	// !DECL 0x004064e0 BEGIN
 	/* 4064E0 */ static CWindow* Create();
@@ -43,7 +39,6 @@ public:
 	// !DECL 0x0040be20 BEGIN
 	// !DECL 0x0040be20 END
 	// !DECL 0x0040c540 BEGIN
-	/* 40C540 */ uchar CWindow_ScalarDeletingDtor_thunk_0040c540(uchar param_1);
 	// !DECL 0x0040c540 END
 	// !DECL 0x0040f120 BEGIN
 	// !DECL 0x0040f120 END

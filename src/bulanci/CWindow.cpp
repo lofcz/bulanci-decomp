@@ -1,5 +1,6 @@
 #include "CWindow.h"
 #include "CDSApp.h"
+#include "CPoemScroller.h"
 #include "_Globals.h"
 
 static inline uchar WindowKeyState(int key) {
@@ -45,7 +46,12 @@ uchar CWindow::CWindow_BuildAt(int param_1, int param_2, int param_3, int param_
 
 // !FUNC 0x004055c0 BEGIN
 /* 4055C0-4055FA 0003A */
-void CWindow::CWindow_Render(uchar param_1) { STUB_BODY(); }
+void CWindow::Render() {
+    CDSImage::Raster* buffer = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    if (fillBackground)
+        CPoemScroller::BlitStatic(buffer, reinterpret_cast<int*>(&screenBounds), 0xbfbfbf, 0);
+    CDSView::Render();
+}
 // !FUNC 0x004055c0 END
 
 // !FUNC 0x004064e0 BEGIN
@@ -72,7 +78,7 @@ uchar CWindow::CWindow_ctor(uchar param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0040c540 BEGIN
 /* 40C540-40C548 00008 */
-uchar CWindow::CWindow_ScalarDeletingDtor_thunk_0040c540(uchar param_1) { STUB_BODY(); return 0; }
+// Deleting destructor for the streamable interface.
 // !FUNC 0x0040c540 END
 
 // !FUNC 0x0040f120 BEGIN
