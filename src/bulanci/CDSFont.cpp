@@ -11,40 +11,28 @@ struct TextLine {
     int width;
     int alignment;
 };
-
-static inline void PositionGlyph(ViewRect& area, int x, int y) {
-    area.bottomRight.Set(area.bottomRight.x + (x - area.topLeft.x),
-                         area.bottomRight.y + (y - area.topLeft.y));
-    area.topLeft.Set(x, y);
-}
 // !PROLOGUE END
 
 // !FUNC 0x0047d590 BEGIN
-/* 47D590-47D5B2 00022 */
-ClassRegEntry fontClass(0x36, &imageClass, CDSFont::CreateObject);
+ClassRegEntry fontClass(CDSFont::ClassId, &imageClass, CDSFont::CreateObject);
 // !FUNC 0x0047d590 END
 
 // !FUNC 0x0047eb60 BEGIN
-/* 47EB60-47EB61 00001 */
-// Compiler-generated exit callback for fontClass.
 // !FUNC 0x0047eb60 END
 
 // !FUNC 0x00437510 BEGIN
-/* 437510-437516 00006 */
 ClassRegEntry* CDSFont::GetObjectClassTable() {
     return &fontClass;
 }
 // !FUNC 0x00437510 END
 
 // !FUNC 0x00437560 BEGIN
-/* 437560-4375B9 00059 */
 void* CDSFont::CreateObject() {
     return new CDSFont;
 }
 // !FUNC 0x00437560 END
 
 // !FUNC 0x004372b0 BEGIN
-/* 4372B0-4372E7 00037 */
 void CDSFont::Deserialize(IDSStream* stream) {
     CDSImage::Deserialize(stream);
     stream->ReadBytes(&defaultWidth, sizeof(defaultWidth) + sizeof(lineHeight));
@@ -53,7 +41,6 @@ void CDSFont::Deserialize(IDSStream* stream) {
 // !FUNC 0x004372b0 END
 
 // !FUNC 0x004372f0 BEGIN
-/* 4372F0-437327 00037 */
 void CDSFont::Serialize(IDSStream* stream) {
     CDSImage::Serialize(stream);
     stream->WriteBytes(&defaultWidth, sizeof(defaultWidth) + sizeof(lineHeight));
@@ -62,9 +49,8 @@ void CDSFont::Serialize(IDSStream* stream) {
 // !FUNC 0x004372f0 END
 
 // !FUNC 0x00437330 BEGIN
-/* 437330-43736F 0003F */
-uint CDSFont::GetCharWidth(uchar ch, uchar* style) {
-    if (style && (*style & TextStyle::Monospace))
+uint CDSFont::GetCharWidth(uchar ch, uchar* flags) {
+    if (flags && (*flags & TextStyle::Monospace))
         return glyphs['W'].width;
     uchar width = glyphs[ch].width;
     if (width)
@@ -74,7 +60,6 @@ uint CDSFont::GetCharWidth(uchar ch, uchar* style) {
 // !FUNC 0x00437330 END
 
 // !FUNC 0x00437370 BEGIN
-/* 437370-43743F 000CF */
 void CDSFont::DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* style, const uint* options) {
     const Glyph& glyph = glyphs[ch];
     if (glyph.width) {
@@ -88,22 +73,20 @@ void CDSFont::DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* sty
         if (style->flags & TextStyle::Monospace)
             left += (glyphs['W'].width - glyph.width) / 2;
         ViewRect destination(source);
-        PositionGlyph(destination, left, glyph.top + y);
-        target->BlitDispatch(reinterpret_cast<const RECT*>(&destination), this,
-                             reinterpret_cast<const RECT*>(&source), options);
+        destination.MoveTo(left, glyph.top + y);
+        target->BlitDispatch(destination.AsRect(), this, source.AsRect(), options);
     }
-    *x += GetCharWidth(ch, reinterpret_cast<uchar*>(style)) + style->charSpacing;
+    *x += GetCharWidth(ch, *style) + style->charSpacing;
 }
 // !FUNC 0x00437370 END
 
 // !FUNC 0x004375e0 BEGIN
-/* 4375E0-437AF3 00513 */
 void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surface, uint* flags) {
     TextStyle& style = *reinterpret_cast<TextStyle*>(flags);
     CDsFontNarrowConversion narrow(text);
     char* const& encoded = narrow.text;
     if (encoded) {
-        TextLine lines[4096];
+        TextLine lines[MaxLines];
         bool newLine = true;
         int lineCount = 0;
         int maxWidth = 0;
@@ -115,7 +98,7 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
             if (newLine) {
                 lines[lineCount].start = index;
                 newLine = false;
-                alignment = 0;
+                alignment = TextStyle::Left;
                 width = 0;
             }
             ch = encoded[index];
@@ -130,22 +113,21 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
                 lines[lineCount].width = width;
                 if (width > maxWidth)
                     maxWidth = width;
-                // The original checks the capacity after recording the line.
                 ++lineCount;
                 if (lineCount > sizeof(lines) / sizeof(lines[0]))
                     CDSMemoryException::ThrowBadAlloc(lineCount * sizeof(TextLine));
                 break;
-            case 1:
-                alignment = 1;
+            case TextStyle::Center:
+                alignment = TextStyle::Center;
                 break;
-            case 2:
-                alignment = 2;
+            case TextStyle::Right:
+                alignment = TextStyle::Right;
                 break;
             case '\t':
-                width += (GetCharWidth(' ', reinterpret_cast<uchar*>(flags)) + style.charSpacing) * 4;
+                width += (GetCharWidth(' ', style) + style.charSpacing) * TabSize;
                 break;
             default:
-                width += GetCharWidth(ch, reinterpret_cast<uchar*>(flags)) + style.charSpacing;
+                width += GetCharWidth(ch, style) + style.charSpacing;
             }
             ++index;
         } while (ch);
@@ -153,26 +135,26 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
         int height = (lineHeight + style.lineSpacing) * lineCount - style.lineSpacing;
         if (style.flags & TextStyle::Fit) {
             switch (style.flags & TextStyle::Vertical) {
-            case 0:
+            case TextStyle::Top:
                 bounds->bottom = bounds->top + height;
                 break;
-            case 4:
+            case TextStyle::Middle:
                 bounds->top -= (bounds->top - bounds->bottom + height) / 2;
                 bounds->bottom = bounds->top + height;
                 break;
-            case 8:
+            case TextStyle::Bottom:
                 bounds->top = bounds->bottom - height;
                 break;
             }
             switch (style.flags & TextStyle::Horizontal) {
-            case 0:
+            case TextStyle::Left:
                 bounds->right = bounds->left + maxWidth;
                 break;
-            case 1:
+            case TextStyle::Center:
                 bounds->left -= (bounds->left - bounds->right + maxWidth) / 2;
                 bounds->right = bounds->left + maxWidth;
                 break;
-            case 2:
+            case TextStyle::Right:
                 bounds->left = bounds->right - maxWidth;
                 break;
             }
@@ -181,14 +163,14 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
         if (surface) {
             int y, startX;
             switch (style.flags & TextStyle::Vertical) {
-            case 0: y = bounds->top; break;
-            case 4: y = bounds->top + (bounds->bottom - bounds->top - height) / 2; break;
-            case 8: y = bounds->bottom - height; break;
+            case TextStyle::Top: y = bounds->top; break;
+            case TextStyle::Middle: y = bounds->top + (bounds->bottom - bounds->top - height) / 2; break;
+            case TextStyle::Bottom: y = bounds->bottom - height; break;
             }
             switch (style.flags & TextStyle::Horizontal) {
-            case 0: startX = bounds->left; break;
-            case 1: startX = bounds->left + (bounds->right - bounds->left - maxWidth) / 2; break;
-            case 2: startX = bounds->right - maxWidth; break;
+            case TextStyle::Left: startX = bounds->left; break;
+            case TextStyle::Center: startX = bounds->left + (bounds->right - bounds->left - maxWidth) / 2; break;
+            case TextStyle::Right: startX = bounds->right - maxWidth; break;
             }
 
             CDSRect saved = surface->clip;
@@ -196,34 +178,36 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
             clip.Intersect(*bounds);
             surface->SetClip(clip);
 
-            uint options[5];
-            options[4] = reinterpret_cast<uint>(style.colors);
-            options[0] = 9;
-            options[2] = 0;
-            if (style.color != ~0u) {
-                options[0] |= 4;
-                options[1] = style.color;
+            enum { OverrideKey = 1, OverrideOpacity = 4, OverridePalette = 8 };
+            enum { Flags, Opacity, ColorKey, Mask, Palette, OptionCount };
+            uint options[OptionCount];
+            options[Palette] = reinterpret_cast<uint>(style.colors);
+            options[Flags] = OverrideKey | OverridePalette;
+            options[ColorKey] = 0;
+            if (style.color != TextStyle::UseGlyphColors) {
+                options[Flags] |= OverrideOpacity;
+                options[Opacity] = style.color;
             }
 
             for (int line = 0; line < lineCount; ++line) {
                 TextLine& current = lines[line];
                 int x;
                 switch (current.alignment) {
-                case 0: x = startX; break;
-                case 1: x = startX + (maxWidth - current.width) / 2; break;
-                case 2: x = startX - current.width + maxWidth; break;
+                case TextStyle::Left: x = startX; break;
+                case TextStyle::Center: x = startX + (maxWidth - current.width) / 2; break;
+                case TextStyle::Right: x = startX - current.width + maxWidth; break;
                 }
                 int end = current.end;
                 for (int i = current.start; i < end; ++i) {
                     char c = encoded[i];
                     switch (c) {
                     case 0:
-                    case 1:
-                    case 2:
+                    case TextStyle::Center:
+                    case TextStyle::Right:
                     case '\n':
                         break;
                     case '\t':
-                        for (int tab = 0; tab < 4; ++tab)
+                        for (int tab = 0; tab < TabSize; ++tab)
                             DrawChar(' ', surface, &x, y, &style, options);
                         break;
                     default:
