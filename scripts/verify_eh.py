@@ -11,6 +11,7 @@ import match_leaf as leaf
 from eh.coff import MetadataDefinitions, parse
 from eh.destructors import folds
 from eh.funcinfo import PEReader, iter_func_infos
+from eh.handlers import checked_handler
 from eh.runtime import archive_helpers, verified_bindings
 from eh.throw_map import locate_catch, locate_throw
 
@@ -256,6 +257,7 @@ def _verify(obj, row, trusted, ans, conflicts):
     start = h_va - h.value
     need(start + code.size <= va or va + primary.size <= start, "parent/child overlap")
     reader, infos = image()
+    checked_handler(c, h, reader, h_va)
     fi = route_handler(code, h, x, h_va, reader, infos, trusted)
     ans.update(funcinfo=fi["va"], actions=fi["unwindMap"], tries=fi["tryMap"])
     pos = fi["va"] - x.value

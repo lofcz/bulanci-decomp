@@ -167,6 +167,18 @@ class VerifyOwnerTest(unittest.TestCase):
             with self.subTest(conflict=name):
                 self.reject(self.obj, self.row, {**trusted, name: va + 1})
 
+    def test_handler_needs_its_own_safeseh_registration(self):
+        # None of the matched sections changes when the linker registration
+        # is redirected to an otherwise valid function in the same object.
+        index = self.coff.symbol(self.handler).index
+        section, = [s for s in self.coff.sections.values()
+                    if s.name == ".sxdata" and (index,) in struct.iter_unpack("<I", s.data)]
+        position = list(struct.iter_unpack("<I", section.data)).index((index,))
+        data, = struct.unpack_from("<I", self.obj, 20 + 40 * (section.index - 1) + 20)
+        obj = bytearray(self.obj)
+        struct.pack_into("<I", obj, data + 4 * position, self.coff.symbol(self.row["symbol"]).index)
+        self.reject(bytes(obj), self.row, self.trusted)
+
     def test_batch_requires_verified_archive_and_object(self):
         rows = {int(r["va"], 0): r for r in (self.row, self.scalar)}
         objects = {self.row["source"]: self.obj}
