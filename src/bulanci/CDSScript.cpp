@@ -5,7 +5,6 @@
 #include "IDSStream.h"
 #include "CDSEasyMemStream.h"
 #include "Runtime.h"
-#include "_Globals.h"
 #include <malloc.h>
 #include <string.h>
 

@@ -1,7 +1,6 @@
 #ifndef BULANCI_CDS_HEAP_BUFFER_H
 #define BULANCI_CDS_HEAP_BUFFER_H
 
-#include "_Globals.h"
 #include "CDSAllocator.h"
 
 // The unwind action at 0x4798e0 frees the temporary allocation through
@@ -28,11 +27,14 @@ public:
 
     uchar* get() const { return data; }
 
+    // !FUNC 0x004134f0 BEGIN
+    /* 4134F0-41350C 0001C */
     void clear() {
         if (data)
             DAT_004b7c94.Free(data);
         data = 0;
     }
+    // !FUNC 0x004134f0 END
 
     void allocate(uint bytes) {
         clear();

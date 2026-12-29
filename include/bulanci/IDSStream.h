@@ -72,10 +72,13 @@ public:
         if (owner)
             stream = static_cast<T*>(owner->CheckedCast(type.id));
     }
+    // !FUNC 0x004344c0 BEGIN
+    /* 4344C0-4344CE 0000E */
     ~CDSStreamReference() {
         if (stream)
             stream->ReleaseObject();
     }
+    // !FUNC 0x004344c0 END
 
     T* operator->() const { return stream; }
     operator T*() const { return stream; }
