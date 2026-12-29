@@ -1,4 +1,5 @@
 #include "CExplosion.h"
+#include "CGaming.h"
 
 // !FUNC 0x0041aad0 BEGIN
 /* 41AAD0-41AB15 00045 */
@@ -14,7 +15,36 @@ char** CExplosion::GetObjectClassTable() {
 
 // !FUNC 0x0041b250 BEGIN
 /* 41B250-41B383 00133 */
-uint CExplosion::CExplosion_DamageAtPoint(tagRECT* param_1, int* param_2, int param_3, char param_4, uchar param_5) { STUB_BODY(); return 0; }
+bool CExplosion::DamageAtPoint(const CDSRect& area, CGameView* entities[], int count, bool closeRange, int direction) {
+    CDSRect collision(0, 0, 0, 0);
+    while (count--) {
+        CGameView* entity = entities[count];
+        if (!entity)
+            continue;
+        uchar slot = entity->GetSlot();
+        if (slot == 0xff)
+            continue;
+        entity->GetWorldCollisionRect(&collision);
+        if (!CDSRect(area).Intersect(collision).IsEmpty()) {
+            CGaming* game = gaming;
+            CDSImage::Point coords;
+            if (game->TryGetPlayerCoords(slot, &coords)) {
+                if (closeRange)
+                    direction |= 0x80;
+                int hits = 0;
+                while (entities[count]) {
+                    game->ResolvePlayerHit(slot, ownerSlot, static_cast<uchar>(direction), &coords, true);
+                    entities[count] = game->CGaming_GetObjectAtSlotSafe(slot);
+                    if (++hits == 4)
+                        return true;
+                }
+                return false;
+            }
+            return true;
+        }
+    }
+    return false;
+}
 // !FUNC 0x0041b250 END
 
 // !FUNC 0x0041be00 BEGIN

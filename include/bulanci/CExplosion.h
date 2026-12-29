@@ -13,7 +13,7 @@ public:
 	/* 41AB20 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0041ab20 END
 	// !DECL 0x0041b250 BEGIN
-	/* 41B250 */ uint CExplosion_DamageAtPoint(tagRECT* param_1, int* param_2, int param_3, char param_4, uchar param_5);
+	/* 41B250 */ bool DamageAtPoint(const CDSRect& area, CGameView* entities[], int count, bool outer, int direction);
 	// !DECL 0x0041b250 END
 	// !DECL 0x0041be00 BEGIN
 	/* 41BE00 */ static CExplosion* CreateObject();
