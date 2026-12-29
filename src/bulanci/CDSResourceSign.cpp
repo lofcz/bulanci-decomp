@@ -1,9 +1,9 @@
 #include "CDSResourceSign.h"
 
 // !PROLOGUE BEGIN
-// _Globals helpers (CDsString_WriteWStringToStream / CDsString_ReadWStringFromStream / CDate_SetDate) are reached
-// through `this + offset` casts in the matched bodies below.
+#include "CDate.h"
 #include "_Globals.h"
+#include <string.h>
 // !PROLOGUE END
 
 // !FUNC 0x0042e680 BEGIN
@@ -36,18 +36,19 @@ uchar CDSResourceSign::CDSResourceSign_WriteToStream(int* param_1) {
 
 // !FUNC 0x004343a0 BEGIN
 /* 4343A0-4343F5 00055 */
-uchar CDSResourceSign::CDSResourceSign_ReadFromStream(int* param_1) {
+void CDSResourceSign::CDSResourceSign_ReadFromStream(int* stream) {
     char* base = reinterpret_cast<char*>(this);
-    reinterpret_cast<CDSResourceSign*>(base + 0x14)->CDSResourceSign_ReadDateField(param_1);
-    reinterpret_cast<_Globals*>(base + 0x18)->CDsString_ReadWStringFromStream(param_1);
-    reinterpret_cast<_Globals*>(base + 0x1c)->CDsString_ReadWStringFromStream(param_1);
+    reinterpret_cast<CDSResourceSign*>(base + 0x14)->CDSResourceSign_ReadDateField(stream);
+    reinterpret_cast<_Globals*>(base + 0x18)->CDsString_ReadWStringFromStream(stream);
+    reinterpret_cast<_Globals*>(base + 0x1c)->CDsString_ReadWStringFromStream(stream);
+    CDate flagsIntroduced;
+    flagsIntroduced.SetDate(2002, 3, 13);
     int threshold;
-    reinterpret_cast<_Globals*>(&threshold)->CDate_SetDate(reinterpret_cast<uint*>(0x7d2), 3, 0xd);
+    memcpy(&threshold, &flagsIntroduced, sizeof(threshold));
     if (*reinterpret_cast<int*>(base + 0x14) >= threshold) {
         typedef uchar(__thiscall* PFN)(void*, void*, int);
-        reinterpret_cast<PFN*>(*param_1)[4](param_1, base + 0x20, 1);
+        reinterpret_cast<PFN*>(*stream)[4](stream, base + 0x20, 1);
     }
-    return 0;
 }
 // !FUNC 0x004343a0 END
 

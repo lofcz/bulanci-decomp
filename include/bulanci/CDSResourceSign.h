@@ -1,12 +1,7 @@
 #ifndef _C_D_S_RESOURCE_SIGN
 #define _C_D_S_RESOURCE_SIGN
 
-#include "IDSStreamable.h"
-
-class IDSResource : public IDSInterface {
-protected:
-    void* resource;
-};
+#include "CDSResInfo.h"
 
 class CDSResourceSign : public CDSObject::VirtualBase, public IDSStreamable,
                         public IDSResource, public IDSReferenced {
@@ -21,7 +16,7 @@ public:
 	/* 434310 */ uchar CDSResourceSign_WriteToStream(int* param_1);
 	// !DECL 0x00434310 END
 	// !DECL 0x004343a0 BEGIN
-	/* 4343A0 */ uchar CDSResourceSign_ReadFromStream(int* param_1);
+	/* 4343A0 */ void CDSResourceSign_ReadFromStream(int* stream);
 	// !DECL 0x004343a0 END
 	// !DECL 0x00434540 BEGIN
 	/* 434540 */ void* CDSResourceSign_ctor(void* param_1);
