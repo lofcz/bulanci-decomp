@@ -1,6 +1,6 @@
 #include "CDSAnim.h"
 #include "CDSClassRegistry.h"
-#include "CDSFlxFile.h"
+#include "IDSVideoSource.h"
 #include <stdlib.h>
 
 ClassRegEntry dsAnimClass(CDSAnim::ClassId, &dsBitmapClass, CDSAnim::CreateObject);

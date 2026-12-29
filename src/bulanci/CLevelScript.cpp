@@ -13,7 +13,7 @@
 #include "CMina.h"
 #include "CBulanci.h"
 #include "CDSException.h"
-#include "CDSFlxFile.h"
+#include "IDSVideoSource.h"
 #include "CDSClassRegistry.h"
 #include "CDSRect.h"
 #include <stdlib.h>

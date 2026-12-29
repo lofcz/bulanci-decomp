@@ -2,7 +2,7 @@
 #include "GameResource.h"
 #include "CAnim.h"
 #include "IDSStream.h"
-#include "CDSFlxFile.h"
+#include "IDSVideoSource.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
 #include "CDsString.h"

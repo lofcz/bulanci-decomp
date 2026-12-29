@@ -7,7 +7,7 @@
 #include "CWeapon.h"
 #include "GameEvent.h"
 #include "CDSApp.h"
-#include "CDSFlxFile.h"
+#include "IDSVideoSource.h"
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
 #include "GameSound.h"

@@ -22,7 +22,7 @@
 #include "CBulanci.h"
 #include "CPauseDlg.h"
 #include "CAnim.h"
-#include "CDSFlxFile.h"
+#include "IDSVideoSource.h"
 #include "CTeleportPoint.h"
 #include "CDSWavStream.h"
 #include "CDSFileStream.h"

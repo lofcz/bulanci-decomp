@@ -4,7 +4,7 @@
 #include "CGaming.h"
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
-#include "CDSFlxFile.h"
+#include "IDSVideoSource.h"
 
 ClassRegEntry teleportPointClass(CTeleportPoint::ClassId, &animClass, CTeleportPoint::CreateObject);
 

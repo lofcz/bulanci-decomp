@@ -7,7 +7,7 @@
 #include "CScoreItem.h"
 #include "CDSApp.h"
 #include "CBulanci.h"
-#include "CDSFlxFile.h"
+#include "IDSVideoSource.h"
 #include "CAnim.h"
 #include "CDSAudioBank.h"
 #include "CDSStaticTexts.h"

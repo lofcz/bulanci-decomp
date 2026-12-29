@@ -5,7 +5,7 @@
 #include "CExplosion.h"
 #include "CGaming.h"
 #include "CDSApp.h"
-#include "CDSFlxFile.h"
+#include "IDSVideoSource.h"
 #include "GameEvent.h"
 
 enum { MineDepth = -14, ArmTimer = 0, TriggerMargin = 10, ArmingDelayMs = 2000 };

@@ -16,7 +16,7 @@
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
 #include "CBulAnim.h"
-#include "CDSFlxFile.h"
+#include "IDSVideoSource.h"
 #include "CBitmap.h"
 #include <stdlib.h>
 

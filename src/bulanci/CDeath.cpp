@@ -3,7 +3,7 @@
 #include "GameEvent.h"
 #include "CGame.h"
 #include "CDSApp.h"
-#include "CDSFlxFile.h"
+#include "IDSVideoSource.h"
 #include "CBulanek.h"
 #include "CGaming.h"
 #include "CDSClassRegistry.h"
