@@ -12,7 +12,7 @@ class CLevelList;
 class CButton;
 
 class CStartGame2 : public CWindow, public IDSUpdated {
-    enum { PromptTimer = 0, PromptBlinkMs = 500, PlayerBackdrop = 0x1001b };
+    enum { PromptTimer = 0, PromptBlinkMs = 500 };
     enum { MaxNameLength = 40, PlayerSpacing = 130 };
     CEdit* playerNames[GameSlot::PlayerCount];
     CColorSet* colors[GameSlot::PlayerCount];

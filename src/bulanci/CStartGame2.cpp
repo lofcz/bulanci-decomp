@@ -1,4 +1,5 @@
 #include "CStartDialogs.h"
+#include "GameResource.h"
 #include "CColorSwitch.h"
 #include "CChatList.h"
 #include "CChatEdit.h"
@@ -22,7 +23,9 @@
 static const uint gameModeMessages[CBulanciConfigStore::GameTypeCount] = {
     GameText::HitLimitRule, GameText::TimeLimitRule, GameText::LifeLimitRule
 };
-static const uint playerSequences[GameDirection::Count] = { 0x100b4, 0x100b5, 0x100b6, 0x100b7 };
+static const uint playerSequences[GameDirection::Count] = {
+    GameResource::FirstPlaceA, GameResource::FirstPlaceB, GameResource::FirstPlaceC, GameResource::FirstPlaceD
+};
 static const ushort localCommands[] = {
     GameEvent::FirstPlayerKeys, GameEvent::SecondPlayerKeys, GameEvent::ThirdPlayerKeys
 };
@@ -201,7 +204,7 @@ CStartGame2::CStartGame2(CGame* owner)
             colors[slot]->Disable();
         AddChild(colors[slot]);
 
-        CDSImage::RasterRef background(resources->GetResource(PlayerBackdrop, NULL));
+        CDSImage::RasterRef background(resources->GetResource(GameResource::PlayerBackdrop, NULL));
         background->opacity = 128;
         AddChild(new CBitmap(x, 53, background));
         CBulAnim* anim = new CBulAnim(avatarX, 68, slot);

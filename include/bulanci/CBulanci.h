@@ -19,7 +19,6 @@ class CBulanci : public CDSApp {
 public:
     enum { ScreenWidth = 800, ScreenHeight = 600 };
 private:
-    enum { DefaultSoundBank = 0x10004, SplashImage = 0x1013a };
     enum { HiddenCursor, GunCursor };
     friend class CLevelScript;
     friend class CDSAudioBank;

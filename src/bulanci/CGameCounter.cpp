@@ -1,4 +1,5 @@
 #include "CGameCounter.h"
+#include "GameResource.h"
 #include "GameEvent.h"
 #include "CDSClassRegistry.h"
 #include "CDSAudioBank.h"
@@ -38,10 +39,9 @@ void* __cdecl CGameCounter::CreateObject() {
 
 CGameCounter::CGameCounter(CDSImage::Raster* background) {
     IDSStorage* catalog = dsApp->resources;
-    enum { UnlitLight = 0x10022, ReadyLight = 0x10023, StartSignal = 0x10024 };
-    CDSImage::RasterRef unlit(catalog->GetResource(UnlitLight, 0));
-    lightImages[Ready].AssignResource(catalog->GetResource(ReadyLight, 0));
-    lightImages[Start].AssignResource(catalog->GetResource(StartSignal, 0));
+    CDSImage::RasterRef unlit(catalog->GetResource(GameResource::UnlitLight, 0));
+    lightImages[Ready].AssignResource(catalog->GetResource(GameResource::ReadyLight, 0));
+    lightImages[Start].AssignResource(catalog->GetResource(GameResource::StartSignal, 0));
     AddChild(new CDSBitmap(0, 0, background), 0);
     enum { FirstLightX = 517, LightY = 537, LightSpacing = 70 };
     int x = FirstLightX;

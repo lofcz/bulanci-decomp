@@ -1,4 +1,5 @@
 #include "CSetupDlg.h"
+#include "GameResource.h"
 #include "CButton.h"
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
@@ -8,9 +9,9 @@
 #include "CDSStaticTexts.h"
 
 static const uint volumeImages[] = {
-    0x10072, 0x10071, 0x10073,
-    0x10083, 0x10081, 0x10085,
-    0x1007e, 0x1007d, 0x1007f
+    GameResource::VolumeLeft, GameResource::VolumeLeftHover, GameResource::VolumeLeftPressed,
+    GameResource::HorizontalThumb, GameResource::HorizontalThumbHover, GameResource::HorizontalThumbPressed,
+    GameResource::VolumeRight, GameResource::VolumeRightHover, GameResource::VolumeRightPressed
 };
 
 ClassRegEntry setupDlgClass(CSetupDlg::ClassId, &windowClass, CSetupDlg::CreateObject);

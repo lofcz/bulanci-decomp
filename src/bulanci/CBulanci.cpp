@@ -1,4 +1,5 @@
 #include "CBulanci.h"
+#include "GameResource.h"
 #include "_Globals.h"
 #include "CDirectKeyb.h"
 #include "CDSEasyMemStream.h"
@@ -43,17 +44,45 @@ enum { ModulePathCapacity = 4096, SplashDurationMs = 4000 };
 const wchar_t* bulanciRegistryPath = L"Software\\SleepTeam\\Bulanci";
 const wchar_t* emptyFilePath = L"";
 uint startupResources[] = {
-    0x10139, 0x1013c, 0x1013d, 0x1013e, 0x10013, 0x1001c, 0x1001d, 0x1001e, 0x1001f, 0x10020,
-    0x10021, 0x10043, 0x10044, 0x1004b, 0x1004c, 0x10093, 0x10094, 0x1006c, 0x1006d, 0x1006e,
-    0x1006f, 0x10070, 0x10075, 0x10076, 0x10077, 0x10078, 0x10079, 0x1007a, 0x1007b, 0x1007c,
-    0x10080, 0x10081, 0x10082, 0x10083, 0x10084, 0x10085, 0x10086, 0x10087, 0x10088, 0x10089,
-    0x1008a, 0x1008b, 0x1008c, 0x1008d, 0x1008e, 0x1008f, 0x10090, 0x10091, 0x10092, 0x10095,
-    0x100a6, 0x100a9, 0x100ac, 0x100ad, 0x100ae, 0x100af, 0x100b3, 0x100c4, 0x100c6, 0x100c8,
-    0x100ca, 0x100d4, 0x100d5, 0x10109, 0x1010a, 0x1010b, 0x1010d, 0x1010e, 0x1010f, 0x10110,
-    0x10111, 0x10112, 0x10113, 0x10114, 0x10127, 0x10128, 0x10129, 0x1012a, 0x1012b, 0x1012c,
-    0x1012d, 0x1012e, 0x100b4, 0x100b5, 0x100b6, 0x100b7, 0x100b8, 0x100b9, 0x100ba, 0x100bb,
-    0x100bc, 0x100bd, 0x100be, 0x100bf, 0x100c0, 0x100c1, 0x100c2, 0x100c3, 0x10096, 0x100a4,
-    0x10097, 0x10098, 0x10099, 0x1009a, 0x1009b, 0x1009c, 0x1009d, 0x1009e, 0x1009f, 0x1012f
+    GameResource::NightOverlay, GameResource::StartBackground,
+    GameResource::ExitBackground, GameResource::HistoryBackground,
+    GameResource::PaletteImage, GameResource::FramedPortrait, GameResource::PortraitImage,
+    GameResource::ButtonHover, GameResource::ButtonNormal, GameResource::ButtonPressed,
+    GameResource::DigitFrame,
+    GameResource::HistoryImage, GameResource::HistorySelectedImage,
+    GameResource::ExitImage, GameResource::ExitSelectedImage,
+    GameResource::StartImage, GameResource::StartSelectedImage,
+    GameResource::PistolRound,
+    GameResource::BulletDown, GameResource::BulletLeft, GameResource::BulletRight, GameResource::BulletUp,
+    GameResource::PanelImage, GameResource::DigitStrip,
+    GameResource::RadioUncheckedHover, GameResource::RadioCheckedHover,
+    GameResource::RadioUnchecked, GameResource::RadioChecked, GameResource::RadioPressed,
+    GameResource::ReloadBarImage, GameResource::PortraitFrame,
+    GameResource::HorizontalThumbHover, GameResource::VerticalThumbHover,
+    GameResource::HorizontalThumb, GameResource::VerticalThumb,
+    GameResource::HorizontalThumbPressed, GameResource::VerticalThumbPressed,
+    GameResource::DownHover, GameResource::LeftHover, GameResource::RightHover, GameResource::UpHover,
+    GameResource::DownArrow, GameResource::LeftArrow, GameResource::RightArrow, GameResource::UpArrow,
+    GameResource::DownPressed, GameResource::LeftPressed, GameResource::RightPressed, GameResource::UpPressed,
+    GameResource::HighScoreBoard, GameResource::AmmoBackgroundImage, GameResource::ShotgunIcon, GameResource::PistolIcon,
+    GameResource::CrosshairImage, GameResource::ButtonFont, GameResource::DefaultFont,
+    GameResource::ShotgunPickup,
+    GameResource::PlayerDown, GameResource::PlayerLeft, GameResource::PlayerRight, GameResource::PlayerUp,
+    GameResource::SwitchHover, GameResource::SwitchIdle,
+    GameResource::CursorDotC, GameResource::CursorDotB, GameResource::CursorDotA,
+    GameResource::PistolDown, GameResource::PistolLeft, GameResource::PistolRight, GameResource::PistolUp,
+    GameResource::ShotgunDown, GameResource::ShotgunLeft, GameResource::ShotgunRight, GameResource::ShotgunUp,
+    GameResource::DeathDownDown, GameResource::DeathDownUp, GameResource::DeathLeftLeft, GameResource::DeathLeftRight,
+    GameResource::DeathRightLeft, GameResource::DeathRightRight, GameResource::DeathUpDown, GameResource::DeathUpUp,
+    GameResource::FirstPlaceA, GameResource::FirstPlaceB, GameResource::FirstPlaceC, GameResource::FirstPlaceD,
+    GameResource::SecondPlaceA, GameResource::SecondPlaceB, GameResource::SecondPlaceC, GameResource::SecondPlaceD,
+    GameResource::ThirdPlaceA, GameResource::ThirdPlaceB, GameResource::ThirdPlaceC, GameResource::ThirdPlaceD,
+    GameResource::FourthPlaceA, GameResource::FourthPlaceB, GameResource::FourthPlaceC, GameResource::FourthPlaceD,
+    GameResource::Stand1First, GameResource::ScoreBackground,
+    GameResource::Stand2First, GameResource::Stand2Second,
+    GameResource::Stand3First, GameResource::Stand3Second, GameResource::Stand3Third,
+    GameResource::Stand4First, GameResource::Stand4Second, GameResource::Stand4Third, GameResource::Stand4Fourth,
+    GameResource::ScoreOverlay
 };
 
 const wchar_t* configValueName = L"Config";
@@ -253,7 +282,7 @@ void CBulanci::OnCommand(ushort message, uint first, uint second) {
     } else if (message == GameEvent::ShowSplash) {
         {
             CAdvertising splash;
-            splash.LoadSplashImage(SplashImage, SplashDurationMs);
+            splash.LoadSplashImage(GameResource::SplashImage, SplashDurationMs);
             splash.DoModal(this);
         }
         PostEvent(CDSEventRecord::Command, GameEvent::ShowMenu, 0, true);
@@ -319,7 +348,7 @@ void CBulanci::OnCreate() {
     srand(CDateTime::LocalTime().time.ToMilliseconds());
     CDSApp::OnCreate();
     BuildResourceBank(startupResources, sizeof(startupResources) / sizeof(startupResources[0]), 0);
-    defaultSoundBank.Reset(resources->GetResourceAs<CDSAudioBank>(DefaultSoundBank));
+    defaultSoundBank.Reset(resources->GetResourceAs<CDSAudioBank>(GameResource::DefaultSoundBank));
     ResizeClientAndDisplayMode(ScreenWidth, ScreenHeight, CDSRasterBlit::BGRA32, true, true);
     PostEventIfPresent(this, CDSEventRecord::Command, GameEvent::ShowSplash, 0, 0);
 }
