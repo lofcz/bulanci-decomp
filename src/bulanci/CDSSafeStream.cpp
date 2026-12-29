@@ -137,7 +137,7 @@ void CDSSafeStream::RegisterThreadSlice(IDSStream* stream) {
     CDSLockGuard lock(&criticalSection);
     ClearThreadSlices();
     name = stream->GetStreamName();
-    _Globals::CDSObject_AddRef(stream);
+    stream->AddRef();
     threadSlices.Append(new CDSSafeStreamInfo(GetCurrentThreadId(), stream));
     flags = 1;
 }

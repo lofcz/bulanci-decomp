@@ -1,4 +1,5 @@
 #include "CDSObject.h"
+#include "CDSClassRegistry.h"
 
 // !FUNC 0x004011e0 BEGIN
 /* 4011E0-4011E6 00006 */
@@ -21,3 +22,11 @@ void CDSObject::CDSObject_ReleaseViaVtable() {
         objectVtable->destroy(this, 1);
 }
 // !FUNC 0x004245c0 END
+
+// !FUNC 0x0042ea80 BEGIN
+/* 42EA80-42EA95 00015 */
+void IDSInterface::AddRef() {
+    static_cast<IDSReferenced*>(
+        static_cast<CDSRegisteredObject*>(GetOwner())->CheckedCast(1))->AddRef();
+}
+// !FUNC 0x0042ea80 END
