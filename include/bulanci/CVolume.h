@@ -40,13 +40,13 @@ public:
     CVolume(const ViewRect& bounds, const uint* resources);
     // !DECL 0x0040e1b0 END
 	// !DECL 0x0040e230 BEGIN
-	/* 40E230 */ void CVolume_StopAudioPreview();
+	/* 40E230 */ void StopAudioPreview();
 	// !DECL 0x0040e230 END
 	// !DECL 0x0040e270 BEGIN
 	/* 40E270 */ virtual void OnMouseUp(const int* point, ushort buttons);
 	// !DECL 0x0040e270 END
 	// !DECL 0x0040f140 BEGIN
-    static CVolume* CVolume_Allocate();
+    static CVolume* CreateObject();
     // !DECL 0x0040f140 END
 	// !DECL 0x0040fa70 BEGIN
     virtual ~CVolume();

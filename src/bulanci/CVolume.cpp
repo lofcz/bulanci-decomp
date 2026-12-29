@@ -33,7 +33,7 @@ CVolume::CVolume(const ViewRect& bounds, const uint* resources)
 
 // !FUNC 0x0040e230 BEGIN
 /* 40E230-40E261 00031 */
-void CVolume::CVolume_StopAudioPreview() {
+void CVolume::StopAudioPreview() {
     if (preview.player) {
         preview.player->CDSAudioPlayer_Stop(1);
         preview.Release();
@@ -45,20 +45,20 @@ void CVolume::CVolume_StopAudioPreview() {
 // !FUNC 0x0040e270 BEGIN
 /* 40E270-40E28D 0001D */
 void CVolume::OnMouseUp(const int* point, ushort buttons) {
-    CVolume_StopAudioPreview();
+    StopAudioPreview();
     CScrollBar::OnMouseUp(point, buttons);
 }
 // !FUNC 0x0040e270 END
 
 // !FUNC 0x0040f140 BEGIN
-CVolume* CVolume::CVolume_Allocate() {
+CVolume* CVolume::CreateObject() {
     return new CVolume;
 }
 // !FUNC 0x0040f140 END
 
 // !FUNC 0x0040fa70 BEGIN
 CVolume::~CVolume() {
-    CVolume_StopAudioPreview();
+    StopAudioPreview();
 }
 // !FUNC 0x0040fa70 END
 
