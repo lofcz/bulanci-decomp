@@ -12,7 +12,7 @@ class CStaticText : public CDSView {
     friend class CScoreItem;
 public:
     static const wchar_t* DisplayText(const CDsString& text) {
-        return text.Data() ? text.Data() : *reinterpret_cast<const wchar_t* const*>(&PTR_DAT_004ae414);
+        return text.Data() ? text.Data() : PTR_DAT_004ae414;
     }
 
     struct FontReference {
@@ -67,10 +67,10 @@ public:
 	// !DECL 0x004064c0 BEGIN
 	// !DECL 0x004064c0 END
 	// !DECL 0x00406a50 BEGIN
-	/* 406A50 */ CStaticText(CDSImage::Point origin, CDsString text, uint alignment, uint fontId);
+	/* 406A50 */ CStaticText(CDSImage::Point origin, CDsString text, uint charSpacing, uint fontId);
 	// !DECL 0x00406a50 END
 	// !DECL 0x00406ba0 BEGIN
-    CStaticText(ViewRect area, CDsString text, int alignment, int options, uint fontId);
+    CStaticText(ViewRect area, CDsString text, int charSpacing, int options, uint fontId);
 	// !DECL 0x00406ba0 END
 };
 STATIC_ASSERT(sizeof(CStaticText) == 0x98);
