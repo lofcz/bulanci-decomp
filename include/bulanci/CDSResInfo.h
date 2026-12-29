@@ -10,7 +10,7 @@ public:
     IDSResource() : info(0) {}
     ~IDSResource() { Detach(); }
     // !DECL 0x00409470 BEGIN
-    /* 409470 */ virtual uchar* GetInterfaceTypeInfo();
+    /* 409470 */ virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x00409470 END
     // !DECL 0x00409480 BEGIN
     /* 409480 */ virtual bool DefaultResourceFlag();
@@ -39,7 +39,7 @@ public:
     CDSObject* LoadResource(IDSStream* stream, longlong offset, longlong length, IDSStorage* storage);
 
 	// !DECL 0x004339f0 BEGIN
-	/* 4339F0 */ virtual char** GetObjectClassTable();
+	/* 4339F0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x004339f0 END
 	// !DECL 0x00433a00 BEGIN
 	// Generated from the virtual destructor.

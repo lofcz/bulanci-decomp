@@ -12,8 +12,8 @@ void CDSMouse::ReleaseObject() {
 
 // !FUNC 0x00423b10 BEGIN
 /* 423B10-423B16 00006 */
-char** CDSMouse::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3b54);
+ClassRegEntry* CDSMouse::GetObjectClassTable() {
+    return &DAT_004b3b54;
 }
 // !FUNC 0x00423b10 END
 

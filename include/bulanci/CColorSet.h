@@ -17,7 +17,7 @@ public:
 	/* 40AED0 */ virtual void Render();
 	// !DECL 0x0040aed0 END
 	// !DECL 0x0040b780 BEGIN
-	/* 40B780 */ virtual char** GetObjectClassTable();
+	/* 40B780 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040b780 END
 	// !DECL 0x0040b790 BEGIN
 	// Generated from the virtual destructor.

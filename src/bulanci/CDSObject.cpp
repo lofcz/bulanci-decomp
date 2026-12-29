@@ -11,8 +11,8 @@ ClassRegEntry DAT_004b7bfc(0x1, 0, 0);
 
 // !FUNC 0x004011e0 BEGIN
 /* 4011E0-4011E6 00006 */
-char** CDSObject::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7bfc);
+ClassRegEntry* CDSObject::GetObjectClassTable() {
+    return &DAT_004b7bfc;
 }
 // !FUNC 0x004011e0 END
 

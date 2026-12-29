@@ -32,8 +32,8 @@ CGameCounter::CGameCounter() {}
 
 // !FUNC 0x0040bca0 BEGIN
 /* 40BCA0-40BCA6 00006 */
-char** CGameCounter::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b35f0);
+ClassRegEntry* CGameCounter::GetObjectClassTable() {
+    return &DAT_004b35f0;
 }
 // !FUNC 0x0040bca0 END
 

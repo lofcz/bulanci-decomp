@@ -35,11 +35,11 @@ public:
 	// !DECL 0x0040bb90 BEGIN
 // Implicit virtual destructor.
 	// !DECL 0x0040bb90 END
-    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
 	// !DECL 0x0040bb40 BEGIN
-	/* 40BB40 */ virtual char** GetObjectClassTable();
+	/* 40BB40 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040bb40 END
 	// !DECL 0x0040bb50 BEGIN
 // Compiler-generated deleting destructor thunk at this + 0x70.

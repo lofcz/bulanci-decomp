@@ -36,8 +36,8 @@ CChatList::CChatList(const RECT& area, int itemWidth, CGame* owner)
 
 // !FUNC 0x0040d090 BEGIN
 /* 40D090-40D096 00006 */
-char** CChatList::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3668);
+ClassRegEntry* CChatList::GetObjectClassTable() {
+    return &DAT_004b3668;
 }
 // !FUNC 0x0040d090 END
 

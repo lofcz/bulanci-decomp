@@ -14,7 +14,7 @@ public:
 	/* 40AB90 */ void StoreAndInvalidate(uint value, uint maximum);
 	// !DECL 0x0040ab90 END
 	// !DECL 0x0040ad80 BEGIN
-	/* 40AD80 */ virtual char** GetObjectClassTable();
+	/* 40AD80 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040ad80 END
 	// !DECL 0x0040b1f0 BEGIN
 	/* 40B1F0 */ virtual void Render();

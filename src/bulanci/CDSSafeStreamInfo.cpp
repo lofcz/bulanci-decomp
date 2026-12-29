@@ -17,8 +17,8 @@ void* CDSSafeStreamInfo::CreateObject() {
 
 // !FUNC 0x00446cb0 BEGIN
 /* 446CB0-446CB6 00006 */
-char** CDSSafeStreamInfo::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&safeStreamInfoClass);
+ClassRegEntry* CDSSafeStreamInfo::GetObjectClassTable() {
+    return &safeStreamInfoClass;
 }
 // !FUNC 0x00446cb0 END
 

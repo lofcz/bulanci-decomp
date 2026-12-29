@@ -15,8 +15,8 @@ ClassRegEntry shotClass(0x7f2, &DAT_004b3804, CShot::CreateObject);
 
 // !FUNC 0x004170e0 BEGIN
 /* 4170E0-4170E6 00006 */
-char** CShot::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&shotClass);
+ClassRegEntry* CShot::GetObjectClassTable() {
+    return &shotClass;
 }
 // !FUNC 0x004170e0 END
 

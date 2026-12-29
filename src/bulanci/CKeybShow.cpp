@@ -58,8 +58,8 @@ CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) 
 
 // !FUNC 0x0040bbf0 BEGIN
 /* 40BBF0-40BBF6 00006 */
-char** CKeybShow::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&keybShowClass);
+ClassRegEntry* CKeybShow::GetObjectClassTable() {
+    return &keybShowClass;
 }
 // !FUNC 0x0040bbf0 END
 

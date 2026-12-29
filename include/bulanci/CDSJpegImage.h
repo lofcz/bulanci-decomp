@@ -93,7 +93,7 @@ public:
 	/* 431CC0 */ virtual void Deserialize(IDSStream* stream);
 	// !DECL 0x00431cc0 END
 	// !DECL 0x00431d50 BEGIN
-	/* 431D50 */ virtual char** GetObjectClassTable();
+	/* 431D50 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00431d50 END
 	// !DECL 0x00431d60 BEGIN
 	/* 431D60 */ virtual bool DefaultResourceFlag();

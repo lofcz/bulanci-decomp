@@ -80,7 +80,7 @@ class CDSView : public CDSChained, public IDSEventHandler, public IDSUserData {
 public:
     // Primary interface order follows the view table at 0x47f954.
 	// !DECL 0x00403390 BEGIN
-	/* 403390 */ virtual char** GetObjectClassTable();
+	/* 403390 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00403390 END
 	// !DECL 0x0042cea0 BEGIN
 	/* 42CEA0 */ virtual ~CDSView();
@@ -92,7 +92,7 @@ public:
     /* 42CE30 */ static void* __cdecl CreateObject();
     // !DECL 0x0042ce30 END
     virtual void ReleaseObject();
-    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
 	// !DECL 0x0042c2e0 BEGIN
 	/* 42C2E0 */ virtual uint GetViewDataSize();

@@ -36,7 +36,7 @@ public:
 	CButton();
 	// !DECL 0x00404b10 END
 	// !DECL 0x00404ba0 BEGIN
-	/* 404BA0 */ virtual char** GetObjectClassTable();
+	/* 404BA0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00404ba0 END
 	// !DECL 0x00404bb0 BEGIN
 	// !DECL 0x00404bb0 END

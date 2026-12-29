@@ -96,8 +96,8 @@ CDSBmpImage::CDSBmpImage() {}
 
 // !FUNC 0x00432290 BEGIN
 /* 432290-432296 00006 */
-char** CDSBmpImage::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&bmpImageClass);
+ClassRegEntry* CDSBmpImage::GetObjectClassTable() {
+    return &bmpImageClass;
 }
 // !FUNC 0x00432290 END
 

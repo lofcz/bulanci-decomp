@@ -34,8 +34,8 @@ CDSException::CDSException() {
 
 // !FUNC 0x00434a30 BEGIN
 /* 434A30-434A36 00006 */
-char** CDSException::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b81c0);
+ClassRegEntry* CDSException::GetObjectClassTable() {
+    return &DAT_004b81c0;
 }
 // !FUNC 0x00434a30 END
 

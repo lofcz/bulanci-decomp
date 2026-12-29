@@ -65,8 +65,8 @@ CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
 
 // !FUNC 0x00411de0 BEGIN
 /* 411DE0-411DE6 00006 */
-char** CExitDlg::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&exitDlgClass);
+ClassRegEntry* CExitDlg::GetObjectClassTable() {
+    return &exitDlgClass;
 }
 // !FUNC 0x00411de0 END
 

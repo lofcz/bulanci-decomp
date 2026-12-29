@@ -154,8 +154,8 @@ CDSScript::CDSScript() {
 
 // !FUNC 0x004383e0 BEGIN
 /* 4383E0-4383E6 00006 */
-char** CDSScript::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b82dc);
+ClassRegEntry* CDSScript::GetObjectClassTable() {
+    return &DAT_004b82dc;
 }
 // !FUNC 0x004383e0 END
 

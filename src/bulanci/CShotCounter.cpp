@@ -26,8 +26,8 @@ CShotCounter::CShotCounter() {}
 
 // !FUNC 0x00427290 BEGIN
 /* 427290-427296 00006 */
-char** CShotCounter::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&shotCounterClass);
+ClassRegEntry* CShotCounter::GetObjectClassTable() {
+    return &shotCounterClass;
 }
 // !FUNC 0x00427290 END
 

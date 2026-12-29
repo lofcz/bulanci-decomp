@@ -69,8 +69,8 @@ CAdvertising::CAdvertising() : CWindow(ViewRect(0, 0, 800, 600), false) {
 
 // !FUNC 0x0040e710 BEGIN
 /* 40E710-40E716 00006 */
-char** CAdvertising::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b36cc);
+ClassRegEntry* CAdvertising::GetObjectClassTable() {
+    return &DAT_004b36cc;
 }
 // !FUNC 0x0040e710 END
 

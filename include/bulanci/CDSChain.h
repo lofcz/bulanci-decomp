@@ -28,7 +28,7 @@ public:
 	/* 42F920 */ CDSChained* GetNext(CDSChained* current);
 	// !DECL 0x0042f920 END
 	// !DECL 0x00401200 BEGIN
-	/* 401200 */ virtual char** GetObjectClassTable();
+	/* 401200 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00401200 END
 	// !DECL 0x00401210 BEGIN
 	// Generated from the virtual destructor.

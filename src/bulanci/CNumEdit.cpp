@@ -27,8 +27,8 @@ bool CNumEdit::AcceptText(CDsString proposed) {
 
 // !FUNC 0x00406750 BEGIN
 /* 406750-406756 00006 */
-char** CNumEdit::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3414);
+ClassRegEntry* CNumEdit::GetObjectClassTable() {
+    return &DAT_004b3414;
 }
 // !FUNC 0x00406750 END
 

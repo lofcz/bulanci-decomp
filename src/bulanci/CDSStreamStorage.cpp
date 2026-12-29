@@ -61,8 +61,8 @@ CDSClassRegistry storageInterface(10);
 
 // !FUNC 0x00401850 BEGIN
 /* 401850-401856 00006 */
-char** CDSStreamStorage::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&streamStorageClass);
+ClassRegEntry* CDSStreamStorage::GetObjectClassTable() {
+    return &streamStorageClass;
 }
 // !FUNC 0x00401850 END
 
@@ -90,8 +90,8 @@ CDSStrmResInfo* CDSStreamStorage::GetInfo(uint key) {
 
 // !FUNC 0x004018b0 BEGIN
 /* 4018B0-4018B6 00006 */
-uchar* IDSStorage::GetInterfaceTypeInfo() {
-    return reinterpret_cast<uchar*>(&storageInterface);
+CDSClassRegistry* IDSStorage::GetInterfaceTypeInfo() {
+    return &storageInterface;
 }
 // !FUNC 0x004018b0 END
 

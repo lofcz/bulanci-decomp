@@ -32,8 +32,8 @@ void CDSView::ResetViewState() {
 
 // !FUNC 0x00403390 BEGIN
 /* 403390-403396 00006 */
-char** CDSView::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3bac);
+ClassRegEntry* CDSView::GetObjectClassTable() {
+    return &DAT_004b3bac;
 }
 // !FUNC 0x00403390 END
 

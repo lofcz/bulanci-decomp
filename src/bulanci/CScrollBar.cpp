@@ -180,8 +180,8 @@ CScrollBar::CScrollBar() {}
 
 // !FUNC 0x00404840 BEGIN
 /* 404840-404846 00006 */
-char** CScrollBar::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3314);
+ClassRegEntry* CScrollBar::GetObjectClassTable() {
+    return &DAT_004b3314;
 }
 // !FUNC 0x00404840 END
 

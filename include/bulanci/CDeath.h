@@ -21,7 +21,7 @@ public:
 	/* 417A90 */ virtual void OnFrameTime(CDSImage::Raster* image, uint time);
 	// !DECL 0x00417a90 END
 	// !DECL 0x00419a80 BEGIN
-	/* 419A80 */ virtual char** GetObjectClassTable();
+	/* 419A80 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00419a80 END
 	// !DECL 0x0041a860 BEGIN
 	/* 41A860 */ CDeath();

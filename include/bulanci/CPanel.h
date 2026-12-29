@@ -43,7 +43,7 @@ public:
 	/* 427510 */ CPanel();
 	// !DECL 0x00427510 END
 	// !DECL 0x00427590 BEGIN
-    /* 427590 */ virtual char** GetObjectClassTable();
+    /* 427590 */ virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x00427590 END
 	// !DECL 0x004275a0 BEGIN
     /* 4275A0 */ // Compiler-generated IDSEventHandler destructor adjustment.

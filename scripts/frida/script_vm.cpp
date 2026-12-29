@@ -51,10 +51,10 @@ int Runtime::MSVCRT::_rand() { return rand(); }
 
 // Reaching an unrelated subsystem or throwing a stream error is a test
 // failure. These definitions let the linker resolve the complete units.
-uchar* IDSStreamable::GetInterfaceTypeInfo() { abort(); }
-uchar* IDSReferenced::GetInterfaceTypeInfo() { abort(); }
-uchar* IDSStream::GetInterfaceTypeInfo() { abort(); }
-uchar* IDSClonable::GetInterfaceTypeInfo() { abort(); }
+CDSClassRegistry* IDSStreamable::GetInterfaceTypeInfo() { abort(); }
+CDSClassRegistry* IDSReferenced::GetInterfaceTypeInfo() { abort(); }
+CDSClassRegistry* IDSStream::GetInterfaceTypeInfo() { abort(); }
+CDSClassRegistry* IDSClonable::GetInterfaceTypeInfo() { abort(); }
 void CDsString::Header::Release() { abort(); }
 void CDsString::Write(IDSStream*) const { abort(); }
 CDsString& CDsString::Read(IDSStream*) { abort(); }
@@ -63,10 +63,10 @@ CDsString& CDsString::Assign(const wchar_t*) { abort(); }
 CDsString& CDsString::Assign(long) { abort(); }
 void CDSSimpleException::CDSSimpleException_Throw(uint, uint) { abort(); }
 CDSException::CDSException() { abort(); }
-char** CDSException::GetObjectClassTable() { abort(); }
+ClassRegEntry* CDSException::GetObjectClassTable() { abort(); }
 void CDSException::ReleaseObject() { abort(); }
 CDSStreamException::CDSStreamException(uint, IDSStream*, DWORD) { abort(); }
-char** CDSStreamException::GetObjectClassTable() { abort(); }
+ClassRegEntry* CDSStreamException::GetObjectClassTable() { abort(); }
 const wchar_t* CDSStreamException::FormatMessage(const wchar_t*) { abort(); }
 
 struct TestCase {

@@ -41,7 +41,7 @@ public:
     virtual ~CDSAudioVideoPlayer();
     // !DECL 0x0043bc10 END
     // !DECL 0x0043bc90 BEGIN
-    virtual char** GetObjectClassTable();
+    virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x0043bc90 END
     // !DECL 0x0043bca0 BEGIN
     CDSAudioVideoPlayer();

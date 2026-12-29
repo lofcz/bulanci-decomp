@@ -3,8 +3,8 @@
 
 // !FUNC 0x0042ac80 BEGIN
 /* 42AC80-42AC86 00006 */
-char** CDSImageMouse::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3b74);
+ClassRegEntry* CDSImageMouse::GetObjectClassTable() {
+    return &DAT_004b3b74;
 }
 // !FUNC 0x0042ac80 END
 

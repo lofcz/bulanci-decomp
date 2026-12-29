@@ -80,8 +80,8 @@ CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
 
 // !FUNC 0x00423430 BEGIN
 /* 423430-423436 00006 */
-char** CHistoryDlg::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b38d4);
+ClassRegEntry* CHistoryDlg::GetObjectClassTable() {
+    return &DAT_004b38d4;
 }
 // !FUNC 0x00423430 END
 

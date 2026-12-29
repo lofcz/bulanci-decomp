@@ -39,15 +39,15 @@ void* CDSChain::CreateObject() {
 
 // !FUNC 0x004011f0 BEGIN
 /* 4011F0-4011F6 00006 */
-uchar* IDSStreamable::GetInterfaceTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b7cd8);
+CDSClassRegistry* IDSStreamable::GetInterfaceTypeInfo() {
+    return &DAT_004b7cd8;
 }
 // !FUNC 0x004011f0 END
 
 // !FUNC 0x00401200 BEGIN
 /* 401200-401206 00006 */
-char** CDSChain::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&chainClass);
+ClassRegEntry* CDSChain::GetObjectClassTable() {
+    return &chainClass;
 }
 // !FUNC 0x00401200 END
 
@@ -96,7 +96,7 @@ void CDSChain::Deserialize(IDSStream* stream) {
 void CDSChain::Serialize(IDSStream* stream) {
     stream->WriteBytes(&count, sizeof(count));
     for (CDSChained* child = GetFirst(); child; child = GetNext(child)) {
-        int id = reinterpret_cast<ClassRegEntry*>(child->GetObjectClassTable())->id;
+        int id = child->GetObjectClassTable()->id;
         stream->WriteBytes(&id, sizeof(id));
         child->Serialize(stream);
     }

@@ -221,8 +221,8 @@ void* __cdecl CDSApp::CreateObject() {
 
 // !FUNC 0x0042b130 BEGIN
 /* 42B130-42B136 00006 */
-char** CDSApp::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3b20);
+ClassRegEntry* CDSApp::GetObjectClassTable() {
+    return &DAT_004b3b20;
 }
 // !FUNC 0x0042b130 END
 

@@ -275,15 +275,15 @@ CDSObject* CDSImage::GetOwner() {
 
 // !FUNC 0x004255e0 BEGIN
 /* 4255E0-4255E6 00006 */
-uchar* IDSImage::GetInterfaceTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b8268);
+CDSClassRegistry* IDSImage::GetInterfaceTypeInfo() {
+    return &DAT_004b8268;
 }
 // !FUNC 0x004255e0 END
 
 // !FUNC 0x004255f0 BEGIN
 /* 4255F0-4255F6 00006 */
-char** CDSImage::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&imageClass);
+ClassRegEntry* CDSImage::GetObjectClassTable() {
+    return &imageClass;
 }
 // !FUNC 0x004255f0 END
 

@@ -75,8 +75,8 @@ CDSDirectPlaySender::CDSDirectPlaySender() {
 
 // !FUNC 0x0043b130 BEGIN
 /* 43B130-43B136 00006 */
-char** CDSDirectPlaySender::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b83dc);
+ClassRegEntry* CDSDirectPlaySender::GetObjectClassTable() {
+    return &DAT_004b83dc;
 }
 // !FUNC 0x0043b130 END
 

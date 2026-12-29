@@ -47,8 +47,8 @@ CDSEasyMemStream::CDSEasyMemStream(int initialCapacity, int growthStep) {
 
 // !FUNC 0x004091f0 BEGIN
 /* 4091F0-4091F6 00006 */
-char** CDSEasyMemStream::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&memoryStreamClass);
+ClassRegEntry* CDSEasyMemStream::GetObjectClassTable() {
+    return &memoryStreamClass;
 }
 // !FUNC 0x004091f0 END
 

@@ -27,7 +27,7 @@ public:
 	/* 434540 */ CDSResourceSign();
 	// !DECL 0x00434540 END
 	// !DECL 0x004345c0 BEGIN
-	/* 4345C0 */ virtual char** GetObjectClassTable();
+	/* 4345C0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x004345c0 END
 	// !DECL 0x004345d0 BEGIN
 	// !DECL 0x004345d0 END

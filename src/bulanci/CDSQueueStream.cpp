@@ -73,8 +73,8 @@ void CDSQueueStream::AttachQueue(CDSMemQueue* source, int size, int offset) {
 
 // !FUNC 0x00428a20 BEGIN
 /* 428A20-428A26 00006 */
-char** CDSQueueStream::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&queueStreamClass);
+ClassRegEntry* CDSQueueStream::GetObjectClassTable() {
+    return &queueStreamClass;
 }
 // !FUNC 0x00428a20 END
 

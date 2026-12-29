@@ -53,7 +53,7 @@ public:
 	/* 43C3A0 */ CDSMemQueue();
 	// !DECL 0x0043c3a0 END
 	// !DECL 0x0043c3c0 BEGIN
-	/* 43C3C0 */ virtual char** GetObjectClassTable();
+	/* 43C3C0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0043c3c0 END
 	// !DECL 0x0043c3d0 BEGIN
 	/* 43C3D0 */ virtual ~CDSMemQueue();

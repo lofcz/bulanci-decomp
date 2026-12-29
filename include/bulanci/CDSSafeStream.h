@@ -23,7 +23,7 @@ public:
 	/* 433AB0 */ explicit CDSSafeStream(IDSStream* stream);
 	// !DECL 0x00433ab0 END
 	// !DECL 0x00433b60 BEGIN
-	/* 433B60 */ virtual char** GetObjectClassTable();
+	/* 433B60 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00433b60 END
 	// !DECL 0x00433b70 BEGIN
 	/* 433B70 */ virtual void Close();

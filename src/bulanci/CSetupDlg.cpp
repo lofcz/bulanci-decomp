@@ -29,8 +29,8 @@ CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
 
 // !FUNC 0x0040e4d0 BEGIN
 /* 40E4D0-40E4D6 00006 */
-char** CSetupDlg::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&setupDlgClass);
+ClassRegEntry* CSetupDlg::GetObjectClassTable() {
+    return &setupDlgClass;
 }
 // !FUNC 0x0040e4d0 END
 

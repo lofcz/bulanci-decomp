@@ -9,7 +9,7 @@ public:
     // !DECL 0x0041a7f0 BEGIN
     static void* CreateObject();
     // !DECL 0x0041a7f0 END
-    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
 
@@ -24,7 +24,7 @@ public:
 	/* 419870 */ CAnim();
 	// !DECL 0x00419870 END
 	// !DECL 0x00419920 BEGIN
-	/* 419920 */ virtual char** GetObjectClassTable();
+	/* 419920 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00419920 END
 	// !DECL 0x00419930 BEGIN
 	/* 419930 */ // Generated interface adjustment.

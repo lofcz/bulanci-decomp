@@ -53,7 +53,7 @@ void CGaming::TriggerLevelScriptSound(uchar slot, int sound) {
     CGameView* entity = CGaming_GetObjectAtSlotSafe(slot);
     if (entity) {
         CDSRect area(0, 0, 0, 0);
-        if (reinterpret_cast<ClassRegEntry*>(entity->GetObjectClassTable())->id == 0x7f0)
+        if (entity->GetObjectClassTable()->id == 0x7f0)
             entity->GetWorldCollisionRect(&area);
         else
             area = entity->bounds;
@@ -389,7 +389,7 @@ bool CGaming::IsPlayerSlotOccupied(uchar slot) {
     if (slot != 0xff && slot < SlotCount) {
         CGameView* entity = objects[slot];
         if (entity)
-            return reinterpret_cast<ClassRegEntry*>(entity->GetObjectClassTable())->id == 0x7ec;
+            return entity->GetObjectClassTable()->id == 0x7ec;
     }
     return false;
 }
@@ -670,8 +670,8 @@ CGaming::CGaming() {}
 
 // !FUNC 0x0041aca0 BEGIN
 /* 41ACA0-41ACA6 00006 */
-char** CGaming::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3788);
+ClassRegEntry* CGaming::GetObjectClassTable() {
+    return &DAT_004b3788;
 }
 // !FUNC 0x0041aca0 END
 
@@ -1151,7 +1151,7 @@ int CGaming::CExplosion_CollectLandminesInBlastRect(const RECT* area, CGameView*
     int count = 0;
     CGameView* view = static_cast<CGameView*>(entityRoot->children.GetFirst());
     while (view) {
-        if (reinterpret_cast<ClassRegEntry*>(view->GetObjectClassTable())->id == 0x816) {
+        if (view->GetObjectClassTable()->id == 0x816) {
             CDSRect clipped = view->bounds;
             if (!clipped.Intersect(*area).IsEmpty())
                 hits[count++] = view;

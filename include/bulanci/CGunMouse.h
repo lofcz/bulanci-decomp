@@ -89,7 +89,7 @@ public:
 	/* 425730 */ virtual ~CGunMouse();
 	// !DECL 0x00425730 END
 	// !DECL 0x00425850 BEGIN
-	/* 425850 */ virtual char** GetObjectClassTable();
+	/* 425850 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00425850 END
 	// !DECL 0x00425860 BEGIN
 	// Compiler-generated deleting destructor for IDSReferenced.

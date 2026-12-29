@@ -33,8 +33,8 @@ CTcpIpConfig::CTcpIpConfig() : CWindow(ViewRect(0, 0, 312, 160), true) {
 
 // !FUNC 0x0040c2c0 BEGIN
 /* 40C2C0-40C2C6 00006 */
-char** CTcpIpConfig::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b34e8);
+ClassRegEntry* CTcpIpConfig::GetObjectClassTable() {
+    return &DAT_004b34e8;
 }
 // !FUNC 0x0040c2c0 END
 

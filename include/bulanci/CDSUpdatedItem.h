@@ -18,7 +18,7 @@ public:
 	virtual void ReleaseObject() {}
 
 	// !DECL 0x0042ea70 BEGIN
-	/* 42EA70 */ virtual char** GetObjectClassTable();
+	/* 42EA70 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0042ea70 END
 };
 
@@ -26,7 +26,7 @@ public:
 class __declspec(novtable) IDSUpdated : public IDSInterface {
 public:
 	// !DECL 0x004034d0 BEGIN
-	/* 4034D0 */ virtual uchar* GetInterfaceTypeInfo();
+	/* 4034D0 */ virtual CDSClassRegistry* GetInterfaceTypeInfo();
 	// !DECL 0x004034d0 END
 	virtual void OnTimer(uint index) = 0;
 	void BeforeTimerScan();

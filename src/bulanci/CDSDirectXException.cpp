@@ -50,8 +50,8 @@ unknown:
 
 // !FUNC 0x0043b750 BEGIN
 /* 43B750-43B756 00006 */
-char** CDSDirectXException::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&directXExceptionClass);
+ClassRegEntry* CDSDirectXException::GetObjectClassTable() {
+    return &directXExceptionClass;
 }
 // !FUNC 0x0043b750 END
 

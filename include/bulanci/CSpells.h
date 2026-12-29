@@ -13,7 +13,7 @@ public:
 	/* 426DA0 */ virtual void OnEvent(ushort message, uint value, uint extra);
 	// !DECL 0x00426da0 END
 	// !DECL 0x004274b0 BEGIN
-	/* 4274B0 */ virtual char** GetObjectClassTable();
+	/* 4274B0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x004274b0 END
 	// !DECL 0x004278c0 BEGIN
 	/* 4278C0 */ virtual void Render();

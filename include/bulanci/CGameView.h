@@ -44,7 +44,7 @@ public:
 	/* 418FE0 */ void SetDepthOffset(int offset);
 	// !DECL 0x00418fe0 END
 	// !DECL 0x00416f30 BEGIN
-	/* 416F30 */ virtual char** GetObjectClassTable();
+	/* 416F30 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00416f30 END
 	// !DECL 0x00417210 BEGIN
 	/* 417210 */ virtual RECT* GetWorldCollisionRect(RECT* result) const;

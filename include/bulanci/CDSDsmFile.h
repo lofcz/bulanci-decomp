@@ -49,7 +49,7 @@ public:
     /* 428D40 */ CDSDsmFile();
     // !DECL 0x00428d40 END
     // !DECL 0x00428db0 BEGIN
-    /* 428DB0 */ virtual char** GetObjectClassTable();
+    /* 428DB0 */ virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x00428db0 END
     // !DECL 0x00428e40 BEGIN
     /* 428E40 */ virtual void ReleaseObject();

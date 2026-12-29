@@ -12,7 +12,7 @@ public:
     // !DECL 0x0040f2c0 END
 
 	// !DECL 0x0040b760 BEGIN
-	/* 40B760 */ virtual char** GetObjectClassTable();
+	/* 40B760 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040b760 END
 	// !DECL 0x0040be80 BEGIN
 	/* 40BE80 */ CMsgDialog(CDsString message, uint choice);

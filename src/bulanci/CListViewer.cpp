@@ -345,8 +345,8 @@ CListViewer::CListViewer() {}
 
 // !FUNC 0x00407fd0 BEGIN
 /* 407FD0-407FD6 00006 */
-char** CListViewer::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b33a4);
+ClassRegEntry* CListViewer::GetObjectClassTable() {
+    return &DAT_004b33a4;
 }
 // !FUNC 0x00407fd0 END
 

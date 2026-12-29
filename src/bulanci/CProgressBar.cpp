@@ -21,8 +21,8 @@ void CProgressBar::StoreAndInvalidate(uint value, uint maximum) {
 
 // !FUNC 0x0040ad80 BEGIN
 /* 40AD80-40AD86 00006 */
-char** CProgressBar::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&progressBarClass);
+ClassRegEntry* CProgressBar::GetObjectClassTable() {
+    return &progressBarClass;
 }
 // !FUNC 0x0040ad80 END
 

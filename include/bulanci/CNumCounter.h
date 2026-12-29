@@ -13,7 +13,7 @@ class CNumCounter : public CDSView, public IDSUpdated {
     int target[3];
 
 public:
-    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     // !DECL 0x00427020 BEGIN
@@ -29,7 +29,7 @@ public:
     /* 427340 */ CNumCounter();
     // !DECL 0x00427340 END
     // !DECL 0x004273e0 BEGIN
-    /* 4273E0 */ virtual char** GetObjectClassTable();
+    /* 4273E0 */ virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x004273e0 END
     // !DECL 0x004273f0 BEGIN
     // !DECL 0x004273f0 END

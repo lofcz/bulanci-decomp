@@ -31,8 +31,8 @@ void CScoreItem::Serialize(IDSStream* stream) {
 
 // !FUNC 0x004093a0 BEGIN
 /* 4093A0-4093A6 00006 */
-char** CScoreItem::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&scoreItemClass);
+ClassRegEntry* CScoreItem::GetObjectClassTable() {
+    return &scoreItemClass;
 }
 // !FUNC 0x004093a0 END
 

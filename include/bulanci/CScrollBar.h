@@ -45,7 +45,7 @@ private:
 
 public:
 	int Value() const { return value; }
-	virtual uchar* GetInterfaceTypeInfo();
+	virtual CDSClassRegistry* GetInterfaceTypeInfo();
 	virtual CDSObject* GetOwner();
 	virtual void ReleaseObject();
 
@@ -74,7 +74,7 @@ public:
 	/* 404790 */ CScrollBar();
 	// !DECL 0x00404790 END
 	// !DECL 0x00404840 BEGIN
-	/* 404840 */ virtual char** GetObjectClassTable();
+	/* 404840 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00404840 END
 	// !DECL 0x00404850 BEGIN
 	// Deleting destructor for IDSUpdated.

@@ -11,7 +11,7 @@ protected:
     IDSTexts() : count(0), texts(0) {}
 public:
     // !DECL 0x00428870 BEGIN
-    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x00428870 END
 };
 
@@ -20,7 +20,7 @@ public:
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     // !DECL 0x00428880 BEGIN
-    virtual char** GetObjectClassTable();
+    virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x00428880 END
     // !DECL 0x0042eeb0 BEGIN
     static CDSStaticTexts* CreateObject();

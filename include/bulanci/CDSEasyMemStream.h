@@ -23,7 +23,7 @@ public:
 	/* 409170 */ CDSEasyMemStream(int initialCapacity, int growthStep);
 	// !DECL 0x00409170 END
 	// !DECL 0x004091f0 BEGIN
-	/* 4091F0 */ virtual char** GetObjectClassTable();
+	/* 4091F0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x004091f0 END
 	// !DECL 0x00409200 BEGIN
 	/* 409200 */ virtual void Close();

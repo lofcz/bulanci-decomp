@@ -18,8 +18,8 @@ CTeleportPoint::CTeleportPoint() {}
 
 // !FUNC 0x0041a970 BEGIN
 /* 41A970-41A976 00006 */
-char** CTeleportPoint::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&teleportPointClass);
+ClassRegEntry* CTeleportPoint::GetObjectClassTable() {
+    return &teleportPointClass;
 }
 // !FUNC 0x0041a970 END
 

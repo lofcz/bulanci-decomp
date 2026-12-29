@@ -3,8 +3,8 @@
 
 
 // !FUNC 0x0040be30 BEGIN
-char** CVolume::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b36a4);
+ClassRegEntry* CVolume::GetObjectClassTable() {
+    return &DAT_004b36a4;
 }
 // !FUNC 0x0040be30 END
 

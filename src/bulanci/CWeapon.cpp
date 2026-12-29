@@ -97,8 +97,8 @@ CWeapon::CWeapon() {}
 // !FUNC 0x00418f60 BEGIN
 /* 418F60-418F66 00006 */
 // src: RTTI CWeapon, vtable 481EEC.
-char** CWeapon::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&weaponClass);
+ClassRegEntry* CWeapon::GetObjectClassTable() {
+    return &weaponClass;
 }
 // !FUNC 0x00418f60 END
 
@@ -172,7 +172,7 @@ void CWeapon::DetonatePlayerMines() {
     int total = 0;
     int detonated = 0;
     for (CDSView* view = gaming->GetEntityRoot()->GetFirstChild(); view; view = view->nextSibling()) {
-        if (reinterpret_cast<ClassRegEntry*>(view->GetObjectClassTable())->id == 0x816) {
+        if (view->GetObjectClassTable()->id == 0x816) {
             CMina* mine = static_cast<CMina*>(view);
             if (mine->GetSource() == owner) {
                 ++total;

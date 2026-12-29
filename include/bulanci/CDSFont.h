@@ -37,7 +37,7 @@ public:
 	// !DECL 0x00437560 END
 
 	// !DECL 0x00437510 BEGIN
-	/* 437510 */ virtual char** GetObjectClassTable();
+	/* 437510 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00437510 END
 
 	// !DECL 0x004372b0 BEGIN

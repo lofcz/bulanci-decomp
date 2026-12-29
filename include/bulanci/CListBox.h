@@ -23,7 +23,7 @@ public:
 	/* 408200 */ virtual ~CListBox();
 	// !DECL 0x00408200 END
 	// !DECL 0x00408290 BEGIN
-	/* 408290 */ virtual char** GetObjectClassTable();
+	/* 408290 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00408290 END
 	// !DECL 0x004082a0 BEGIN
 	// !DECL 0x004082a0 END

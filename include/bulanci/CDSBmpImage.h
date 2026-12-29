@@ -24,7 +24,7 @@ public:
 	/* 432230 */ CDSBmpImage();
 	// !DECL 0x00432230 END
 	// !DECL 0x00432290 BEGIN
-	/* 432290 */ virtual char** GetObjectClassTable();
+	/* 432290 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00432290 END
 	// !DECL 0x004322a0 BEGIN
 	// VC8 generates the IDSReferenced deleting destructor adjustment.

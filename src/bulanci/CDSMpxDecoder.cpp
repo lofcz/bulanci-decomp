@@ -107,8 +107,8 @@ CDSMpxDecoder::~CDSMpxDecoder() {
 
 // !FUNC 0x00446930 BEGIN
 /* 446930-446936 00006 */
-char** CDSMpxDecoder::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&mpxDecoderClass);
+ClassRegEntry* CDSMpxDecoder::GetObjectClassTable() {
+    return &mpxDecoderClass;
 }
 // !FUNC 0x00446930 END
 

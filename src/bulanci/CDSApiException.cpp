@@ -13,8 +13,8 @@ ClassRegEntry apiExceptionClass(0x1a, &DAT_004b81c0, CDSApiException::CreateObje
 
 // !FUNC 0x00434b00 BEGIN
 /* 434B00-434B06 00006 */
-char** CDSApiException::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&apiExceptionClass);
+ClassRegEntry* CDSApiException::GetObjectClassTable() {
+    return &apiExceptionClass;
 }
 // !FUNC 0x00434b00 END
 

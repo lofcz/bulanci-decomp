@@ -30,8 +30,8 @@ CBitmap::CBitmap() { SetOwner(this); }
 
 
 // !FUNC 0x00419120 BEGIN
-char** CBitmap::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3818);
+ClassRegEntry* CBitmap::GetObjectClassTable() {
+    return &DAT_004b3818;
 }
 // !FUNC 0x00419120 END
 

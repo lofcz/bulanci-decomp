@@ -338,8 +338,8 @@ CBulanci::CBulanci()
 
 // !FUNC 0x00402830 BEGIN
 /* 402830-402836 00006 */
-char** CBulanci::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&bulanciClass);
+ClassRegEntry* CBulanci::GetObjectClassTable() {
+    return &bulanciClass;
 }
 // !FUNC 0x00402830 END
 

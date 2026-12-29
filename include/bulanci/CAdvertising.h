@@ -8,7 +8,7 @@ class CAdvertising : public CWindow, public IDSUpdated {
 	uint unknown88;
 	bool dismissBlocked;
 public:
-	virtual uchar* GetInterfaceTypeInfo();
+	virtual CDSClassRegistry* GetInterfaceTypeInfo();
 	virtual CDSObject* GetOwner();
 	virtual void ReleaseObject();
 	// !DECL 0x0040aca0 BEGIN
@@ -30,7 +30,7 @@ public:
 	/* 40E5F0 */ CAdvertising();
 	// !DECL 0x0040e5f0 END
 	// !DECL 0x0040e710 BEGIN
-	/* 40E710 */ virtual char** GetObjectClassTable();
+	/* 40E710 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040e710 END
 	// !DECL 0x0040e720 BEGIN
 	// !DECL 0x0040e720 END

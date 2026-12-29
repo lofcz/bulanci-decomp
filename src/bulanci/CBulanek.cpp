@@ -339,8 +339,8 @@ CBulanek::CBulanek() {}
 // !FUNC 0x00418e90 BEGIN
 /* 418E90-418E96 00006 */
 // src: RTTI CBulanek, vtable 481E54.
-char** CBulanek::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&bulanekClass);
+ClassRegEntry* CBulanek::GetObjectClassTable() {
+    return &bulanekClass;
 }
 // !FUNC 0x00418e90 END
 

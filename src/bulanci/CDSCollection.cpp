@@ -27,8 +27,8 @@ void* CDSCollection::CreateObject() {
 }
 
 // !FUNC 0x00401230 BEGIN
-char** CDSCollection::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&collectionClass);
+ClassRegEntry* CDSCollection::GetObjectClassTable() {
+    return &collectionClass;
 }
 // !FUNC 0x00401230 END
 

@@ -14,7 +14,7 @@ public:
 	/* 40C060 */ CTcpIpConfig();
 	// !DECL 0x0040c060 END
 	// !DECL 0x0040c2c0 BEGIN
-	/* 40C2C0 */ virtual char** GetObjectClassTable();
+	/* 40C2C0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040c2c0 END
 };
 

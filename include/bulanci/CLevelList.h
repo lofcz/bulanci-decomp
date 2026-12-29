@@ -16,7 +16,7 @@ public:
 	/* 40B0C0 */ CLevelList();
 	// !DECL 0x0040b0c0 END
 	// !DECL 0x0040b120 BEGIN
-	/* 40B120 */ virtual char** GetObjectClassTable();
+	/* 40B120 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040b120 END
     // !DECL 0x0040ba30 BEGIN
     static CLevelList* CreateObject();

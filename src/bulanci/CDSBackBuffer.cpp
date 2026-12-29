@@ -86,8 +86,8 @@ void CDSBackBuffer::RebuildSurface() {
 
 // !FUNC 0x0042ad20 BEGIN
 /* 42AD20-42AD26 00006 */
-char** CDSBackBuffer::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&backBufferClass);
+ClassRegEntry* CDSBackBuffer::GetObjectClassTable() {
+    return &backBufferClass;
 }
 // !FUNC 0x0042ad20 END
 

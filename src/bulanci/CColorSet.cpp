@@ -48,8 +48,8 @@ void CColorSet::Render() {
 
 // !FUNC 0x0040b780 BEGIN
 /* 40B780-40B786 00006 */
-char** CColorSet::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&colorSetClass);
+ClassRegEntry* CColorSet::GetObjectClassTable() {
+    return &colorSetClass;
 }
 // !FUNC 0x0040b780 END
 

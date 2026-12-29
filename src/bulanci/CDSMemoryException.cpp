@@ -44,8 +44,8 @@ CDSMemoryException::CDSMemoryException() throw() : CDSException(1, 1, 0) {
 
 // !FUNC 0x00434a90 BEGIN
 /* 434A90-434A96 00006 */
-char** CDSMemoryException::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&memoryExceptionClass);
+ClassRegEntry* CDSMemoryException::GetObjectClassTable() {
+    return &memoryExceptionClass;
 }
 // !FUNC 0x00434a90 END
 

@@ -31,8 +31,8 @@ void* CDSChained::CreateObject() {
 
 // !FUNC 0x004032c0 BEGIN
 /* 4032C0-4032C6 00006 */
-char** CDSChained::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7cb8);
+ClassRegEntry* CDSChained::GetObjectClassTable() {
+    return &DAT_004b7cb8;
 }
 // !FUNC 0x004032c0 END
 

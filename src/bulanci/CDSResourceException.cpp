@@ -21,8 +21,8 @@ const wchar_t* CDSResourceException::FormatMessage(const wchar_t* format) {
 
 // !FUNC 0x00434430 BEGIN
 /* 434430-434436 00006 */
-char** CDSResourceException::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7f14);
+ClassRegEntry* CDSResourceException::GetObjectClassTable() {
+    return &DAT_004b7f14;
 }
 // !FUNC 0x00434430 END
 

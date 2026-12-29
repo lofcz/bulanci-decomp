@@ -108,8 +108,8 @@ CMenu::CMenu() {}
 
 // !FUNC 0x004245b0 BEGIN
 /* 4245B0-4245B6 00006 */
-char** CMenu::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3984);
+ClassRegEntry* CMenu::GetObjectClassTable() {
+    return &DAT_004b3984;
 }
 // !FUNC 0x004245b0 END
 

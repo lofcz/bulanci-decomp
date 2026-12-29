@@ -88,7 +88,7 @@ public:
 	/* 4026F0 */ CBulanci();
 	// !DECL 0x004026f0 END
 	// !DECL 0x00402830 BEGIN
-	/* 402830 */ virtual char** GetObjectClassTable();
+	/* 402830 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00402830 END
 	// !DECL 0x00402840 BEGIN
 	/* 402840 */ virtual uint GetCursor(const int* point);

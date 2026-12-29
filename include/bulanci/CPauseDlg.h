@@ -25,7 +25,7 @@ public:
 	/* 40B410 */ virtual void CDSApp_RouteSyntheticCloseEvent(ushort command, uint first, uint second);
 	// !DECL 0x0040b410 END
 	// !DECL 0x0040be10 BEGIN
-	/* 40BE10 */ virtual char** GetObjectClassTable();
+	/* 40BE10 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040be10 END
 	// !DECL 0x0040f090 BEGIN
 	/* 40F090 */ static void* CreateObject();

@@ -51,8 +51,8 @@ void CColorSwitch::LoadViewData(const void* data) {
 
 // !FUNC 0x0040b950 BEGIN
 /* 40B950-40B956 00006 */
-char** CColorSwitch::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&colorSwitchClass);
+ClassRegEntry* CColorSwitch::GetObjectClassTable() {
+    return &colorSwitchClass;
 }
 // !FUNC 0x0040b950 END
 

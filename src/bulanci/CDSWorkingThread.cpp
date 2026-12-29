@@ -39,8 +39,8 @@ CDSInterfaceLink workingThreadRunnable(&workingThreadClass, &DAT_004b8588,
 
 // !FUNC 0x0043b120 BEGIN
 /* 43B120-43B126 00006 */
-uchar* IDSRunnable::GetInterfaceTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b8588);
+CDSClassRegistry* IDSRunnable::GetInterfaceTypeInfo() {
+    return &DAT_004b8588;
 }
 // !FUNC 0x0043b120 END
 
@@ -102,8 +102,8 @@ void IDSRunnable::Start(bool suspended) {
 
 // !FUNC 0x00447210 BEGIN
 /* 447210-447216 00006 */
-char** CDSWorkingThread::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&workingThreadClass);
+ClassRegEntry* CDSWorkingThread::GetObjectClassTable() {
+    return &workingThreadClass;
 }
 // !FUNC 0x00447210 END
 

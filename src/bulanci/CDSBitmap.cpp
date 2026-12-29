@@ -12,7 +12,7 @@
 
 // !FUNC 0x0040b820 BEGIN
 /* 40B820-40B826 00006 */
-uchar* IDSBitmap::GetInterfaceTypeInfo() {
+CDSClassRegistry* IDSBitmap::GetInterfaceTypeInfo() {
     return &DAT_004b82fc;
 }
 // !FUNC 0x0040b820 END
@@ -40,8 +40,8 @@ CDSBitmap::CDSBitmap() {
 
 // !FUNC 0x00422980 BEGIN
 /* 422980-422986 00006 */
-char** CDSBitmap::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b830c);
+ClassRegEntry* CDSBitmap::GetObjectClassTable() {
+    return &DAT_004b830c;
 }
 // !FUNC 0x00422980 END
 

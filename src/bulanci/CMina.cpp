@@ -56,8 +56,8 @@ CMina::CMina() {}
 
 // !FUNC 0x0041aa30 BEGIN
 /* 41AA30-41AA36 00006 */
-char** CMina::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&mineClass);
+ClassRegEntry* CMina::GetObjectClassTable() {
+    return &mineClass;
 }
 // !FUNC 0x0041aa30 END
 

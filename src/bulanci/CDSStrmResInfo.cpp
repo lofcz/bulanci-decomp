@@ -31,8 +31,8 @@ void CDSStrmResInfo::Serialize(IDSStream* stream) {
 
 // !FUNC 0x00433a90 BEGIN
 /* 433A90-433A96 00006 */
-char** CDSStrmResInfo::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7ef0);
+ClassRegEntry* CDSStrmResInfo::GetObjectClassTable() {
+    return &DAT_004b7ef0;
 }
 // !FUNC 0x00433a90 END
 

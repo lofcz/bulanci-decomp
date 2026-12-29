@@ -14,7 +14,7 @@ class __declspec(novtable) IDSRunnable : public IDSInterface {
 	volatile bool finished;
 public:
 	// !DECL 0x0043b120 BEGIN
-	/* 43B120 */ virtual uchar* GetInterfaceTypeInfo();
+	/* 43B120 */ virtual CDSClassRegistry* GetInterfaceTypeInfo();
 	// !DECL 0x0043b120 END
 	virtual void Run() = 0;
 	// !DECL 0x004470c0 BEGIN
@@ -41,7 +41,7 @@ public:
 	virtual CDSObject* GetOwner() { return this; }
 	virtual void ReleaseObject() { delete this; }
 	// !DECL 0x00447210 BEGIN
-	/* 447210 */ virtual char** GetObjectClassTable();
+	/* 447210 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00447210 END
 	// !DECL 0x00447220 BEGIN
 	/* 447220 */ virtual void Run();

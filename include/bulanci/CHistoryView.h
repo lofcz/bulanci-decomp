@@ -15,7 +15,7 @@ public:
 	/* 422A70 */ CHistoryView();
 	// !DECL 0x00422a70 END
 	// !DECL 0x00422ad0 BEGIN
-	/* 422AD0 */ virtual char** GetObjectClassTable();
+	/* 422AD0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00422ad0 END
 };
 

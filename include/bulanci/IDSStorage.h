@@ -8,7 +8,7 @@
 class __declspec(novtable) IDSStorage : public IDSInterface {
 public:
     // !DECL 0x004018b0 BEGIN
-    /* 4018B0 */ virtual uchar* GetInterfaceTypeInfo();
+    /* 4018B0 */ virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x004018b0 END
     virtual CDSObject* GetResource(uint key, IDSStorage* storage) = 0;
     virtual CDSObject* GetResourceByIndex(int index, IDSStorage* storage) = 0;

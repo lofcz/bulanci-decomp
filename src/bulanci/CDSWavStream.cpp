@@ -36,8 +36,8 @@ CDSInterfaceLink wavResourceLink(&wavStreamClass, &DAT_004b7f04,
 // !FUNC 0x0043baa0 END
 
 // !FUNC 0x0041a5c0 BEGIN
-char** CDSWavStream::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&wavStreamClass);
+ClassRegEntry* CDSWavStream::GetObjectClassTable() {
+    return &wavStreamClass;
 }
 // !FUNC 0x0041a5c0 END
 

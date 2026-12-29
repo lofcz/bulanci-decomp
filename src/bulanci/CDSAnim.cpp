@@ -34,8 +34,8 @@ CDSInterfaceLink dsAnimInterface(&dsAnimClass, &DAT_004b8304,
 // !FUNC 0x00438f10 END
 
 // !FUNC 0x0040b830 BEGIN
-uchar* IDSAnim::GetInterfaceTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b8304);
+CDSClassRegistry* IDSAnim::GetInterfaceTypeInfo() {
+    return &DAT_004b8304;
 }
 // !FUNC 0x0040b830 END
 
@@ -104,8 +104,8 @@ CDSAnim::CDSAnim() {
 
 // !FUNC 0x00439510 BEGIN
 /* 439510-439516 00006 */
-char** CDSAnim::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&dsAnimClass);
+ClassRegEntry* CDSAnim::GetObjectClassTable() {
+    return &dsAnimClass;
 }
 // !FUNC 0x00439510 END
 

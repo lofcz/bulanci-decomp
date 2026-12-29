@@ -47,8 +47,8 @@ void CDeath::OnFrameTime(CDSImage::Raster*, uint) {
 // !FUNC 0x00419a80 BEGIN
 /* 419A80-419A86 00006 */
 // src: RTTI CDeath, vtable 482184.
-char** CDeath::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&deathClass);
+ClassRegEntry* CDeath::GetObjectClassTable() {
+    return &deathClass;
 }
 // !FUNC 0x00419a80 END
 

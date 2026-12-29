@@ -28,8 +28,8 @@ CHelpView::CHelpView() : CDSView(CDSRect(0, 0, 530, 490)) {
 
 // !FUNC 0x00421900 BEGIN
 /* 421900-421906 00006 */
-char** CHelpView::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&helpViewClass);
+ClassRegEntry* CHelpView::GetObjectClassTable() {
+    return &helpViewClass;
 }
 // !FUNC 0x00421900 END
 

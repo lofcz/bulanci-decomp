@@ -74,7 +74,7 @@ CDSGZipStream::~CDSGZipStream() { CloseInt(); }
 
 // !FUNC 0x00409960 BEGIN
 /* 409960-409966 00006 */
-char** CDSGZipStream::GetObjectClassTable() { return reinterpret_cast<char**>(&gzipStreamClass); }
+ClassRegEntry* CDSGZipStream::GetObjectClassTable() { return &gzipStreamClass; }
 // !FUNC 0x00409960 END
 
 // !FUNC 0x00409980 BEGIN

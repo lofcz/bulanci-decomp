@@ -25,7 +25,7 @@ public:
 	virtual void Deserialize(IDSStream* stream);
 	virtual void Serialize(IDSStream* stream);
 	// !DECL 0x004032c0 BEGIN
-	/* 4032C0 */ virtual char** GetObjectClassTable();
+	/* 4032C0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x004032c0 END
 
 	// !DECL 0x0042f8a0 BEGIN

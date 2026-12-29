@@ -13,11 +13,11 @@ protected:
     CBitmap();
     // !DECL 0x00419070 END
 public:
-    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
 	// !DECL 0x00419120 BEGIN
-    virtual char** GetObjectClassTable();
+    virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x00419120 END
     // !DECL 0x00419140 BEGIN
     // Implicit destructor and interface adjustments.

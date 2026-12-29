@@ -10,7 +10,7 @@ public:
     virtual void ReleaseObject() { ReleaseRef(); }
 
     // !DECL 0x0041a5c0 BEGIN
-    virtual char** GetObjectClassTable();
+    virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x0041a5c0 END
 
     // !DECL 0x0041a5d0 BEGIN

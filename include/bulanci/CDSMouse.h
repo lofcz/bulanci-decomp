@@ -9,7 +9,7 @@ public:
 	virtual CDSObject* GetOwner();
 	virtual void ReleaseObject();
 	// !DECL 0x00423b10 BEGIN
-	/* 423B10 */ virtual char** GetObjectClassTable();
+	/* 423B10 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00423b10 END
 	// !DECL 0x00423b20 BEGIN
 	// Compiler-generated deleting destructor for IDSReferenced.

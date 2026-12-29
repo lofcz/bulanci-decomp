@@ -15,8 +15,8 @@ ClassRegEntry regKeyExceptionClass(0xd, &DAT_004b81c0, CDSRegKeyException::Creat
 
 // !FUNC 0x00437b20 BEGIN
 /* 437B20-437B26 00006 */
-char** CDSRegKeyException::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&regKeyExceptionClass);
+ClassRegEntry* CDSRegKeyException::GetObjectClassTable() {
+    return &regKeyExceptionClass;
 }
 // !FUNC 0x00437b20 END
 

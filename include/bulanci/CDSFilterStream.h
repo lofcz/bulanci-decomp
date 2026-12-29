@@ -7,7 +7,7 @@
 class __declspec(novtable) IDSClonable : public IDSInterface {
 public:
     // !DECL 0x00401610 BEGIN
-    /* 401610 */ virtual uchar* GetInterfaceTypeInfo();
+    /* 401610 */ virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x00401610 END
     virtual CDSObject* Clone() = 0;
 };
@@ -30,7 +30,7 @@ public:
 	/* 42FFA0 */ virtual longlong GetSize();
 	// !DECL 0x0042ffa0 END
 	// !DECL 0x00430080 BEGIN
-	/* 430080 */ virtual char** GetObjectClassTable();
+	/* 430080 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00430080 END
 	// !DECL 0x00430090 BEGIN
 	/* 430090 */ virtual longlong TellPosition();

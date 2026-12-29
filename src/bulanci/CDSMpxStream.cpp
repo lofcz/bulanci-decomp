@@ -34,8 +34,8 @@ CDSInterfaceLink mpxStreamResource(&mpxStreamClass, &DAT_004b7f04,
 
 // !FUNC 0x00432fe0 BEGIN
 /* 432FE0-432FE6 00006 */
-char** CDSMpxStream::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&mpxStreamClass);
+ClassRegEntry* CDSMpxStream::GetObjectClassTable() {
+    return &mpxStreamClass;
 }
 // !FUNC 0x00432fe0 END
 

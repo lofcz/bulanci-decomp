@@ -16,7 +16,7 @@ class CDSStreamStorage : public CDSObject, public IDSStorage, public IDSReferenc
 public:
     virtual CDSObject* GetOwner() { return this; }
 	// !DECL 0x00401850 BEGIN
-	/* 401850 */ virtual char** GetObjectClassTable();
+	/* 401850 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00401850 END
 	// !DECL 0x00401860 BEGIN
 	/* 401860 */ virtual CDSStrmResInfo* GetInfo(uint key);

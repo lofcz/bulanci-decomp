@@ -113,8 +113,8 @@ CLevelScript::CLevelScript() : gaming(0), game(0) {
 
 // !FUNC 0x00418680 BEGIN
 /* 418680-418686 00006 */
-char** CLevelScript::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&levelScriptClass);
+ClassRegEntry* CLevelScript::GetObjectClassTable() {
+    return &levelScriptClass;
 }
 // !FUNC 0x00418680 END
 
@@ -351,7 +351,7 @@ int CLevelScript::OpPlayAnim(CDSScript* script) {
 int CLevelScript::OpSeekAnim(CDSScript* script) {
     CAnim* anim = reinterpret_cast<CAnim*>(script->ReadSubExpr());
     int frame = script->ReadSubExpr();
-    if (anim && reinterpret_cast<ClassRegEntry*>(anim->GetObjectClassTable())->Contains(reinterpret_cast<ClassRegEntry*>(&DAT_004b3768))) {
+    if (anim && anim->GetObjectClassTable()->Contains(&DAT_004b3768)) {
         anim->player.SeekToFrame(frame);
         return reinterpret_cast<int>(anim);
     }
@@ -521,7 +521,7 @@ int CLevelScript::OpGetTimerData(CDSScript* script) {
 /* 418A00-418A48 00048 */
 int CLevelScript::OpIsAnimationPlaying(CDSScript* script) {
     CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
-    if (!view || !reinterpret_cast<ClassRegEntry*>(view->GetObjectClassTable())->Contains(reinterpret_cast<ClassRegEntry*>(&DAT_004b3768)))
+    if (!view || !view->GetObjectClassTable()->Contains(&DAT_004b3768))
         return 0;
     IDSUpdated::EventSlot* slot = static_cast<CAnim*>(view)->player.Scheduler_GetEventSlot(0);
     return (slot->flags & IDSUpdated::EventSlot::Suspended) != IDSUpdated::EventSlot::Suspended;
@@ -717,7 +717,7 @@ int CLevelScript::OpCreateMine(CDSScript* script) {
 int CLevelScript::OpKillObject(CDSScript* script) {
     uchar slot = static_cast<uchar>(script->ReadSubExpr());
     CGameView* view = static_cast<CLevelScript*>(script)->gaming->CGaming_GetObjectAtSlotSafe(slot);
-    if (!view || reinterpret_cast<ClassRegEntry*>(view->GetObjectClassTable())->id != 0x7ec)
+    if (!view || view->GetObjectClassTable()->id != 0x7ec)
         return 0;
     return static_cast<CBulanek*>(view)->TeleportTo(-1, -1, false);
 }
@@ -731,7 +731,7 @@ int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
     int y = script->ReadSubExpr();
     bool force = script->ReadSubExpr() != 0;
     CGameView* view = static_cast<CLevelScript*>(script)->gaming->CGaming_GetObjectAtSlotSafe(slot);
-    if (view && reinterpret_cast<ClassRegEntry*>(view->GetObjectClassTable())->id == 0x7ec)
+    if (view && view->GetObjectClassTable()->id == 0x7ec)
         return static_cast<CBulanek*>(view)->TeleportTo(x, y, force);
     return 0;
 }

@@ -10,8 +10,8 @@ CLevelList::CLevelList() : CListBox(ViewRect(30, 270, 230, 440), 190, 0) {}
 
 // !FUNC 0x0040b120 BEGIN
 /* 40B120-40B126 00006 */
-char** CLevelList::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b36b8);
+ClassRegEntry* CLevelList::GetObjectClassTable() {
+    return &DAT_004b36b8;
 }
 // !FUNC 0x0040b120 END
 

@@ -22,7 +22,7 @@ class CVolume : public CScrollBar {
 public:
     CVolume() {}
 	// !DECL 0x0040be30 BEGIN
-    virtual char** GetObjectClassTable();
+    virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x0040be30 END
 	// !DECL 0x0040be40 BEGIN
     // Deleting destructor and interface adjustments.

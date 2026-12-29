@@ -35,8 +35,8 @@ void CSpells::OnEvent(ushort message, uint value, uint extra) {
 
 // !FUNC 0x004274b0 BEGIN
 /* 4274B0-4274B6 00006 */
-char** CSpells::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&spellsClass);
+ClassRegEntry* CSpells::GetObjectClassTable() {
+    return &spellsClass;
 }
 // !FUNC 0x004274b0 END
 

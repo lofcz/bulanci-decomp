@@ -14,7 +14,7 @@ public:
     explicit CKeybShow(uchar* bindings);
     // !DECL 0x0040f7d0 END
 	// !DECL 0x0040bbf0 BEGIN
-	/* 40BBF0 */ virtual char** GetObjectClassTable();
+	/* 40BBF0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040bbf0 END
 	// !DECL 0x0040edb0 BEGIN
 	/* 40EDB0 */ static void* CreateObject();

@@ -6,7 +6,7 @@
 // Type descriptors 0x4ae22c and 0x4ae280 have no standalone vtables.
 class __declspec(novtable) IDSInterface {
 public:
-    virtual uchar* GetInterfaceTypeInfo() = 0;
+    virtual CDSClassRegistry* GetInterfaceTypeInfo() = 0;
     virtual CDSObject* GetOwner() = 0;
     virtual void ReleaseObject() = 0;
     virtual ~IDSInterface() {}
@@ -26,7 +26,7 @@ public:
     void AddRef() { ++refCount; }
 
     // !DECL 0x00401600 BEGIN
-    /* 401600 */ virtual uchar* GetInterfaceTypeInfo();
+    /* 401600 */ virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x00401600 END
 
     void ReleaseRef() {

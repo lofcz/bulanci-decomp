@@ -52,8 +52,8 @@ void CMovieView::OnEvent(ushort message, uint first, uint second) {
 
 // !FUNC 0x00422a20 BEGIN
 /* 422A20-422A26 00006 */
-char** CMovieView::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&movieViewClass);
+ClassRegEntry* CMovieView::GetObjectClassTable() {
+    return &movieViewClass;
 }
 // !FUNC 0x00422a20 END
 

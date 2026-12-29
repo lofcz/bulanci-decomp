@@ -15,7 +15,7 @@ public:
 	/* 423950 */ virtual ~CSwitch();
 	// !DECL 0x00423950 END
 	// !DECL 0x004239e0 BEGIN
-	/* 4239E0 */ virtual char** GetObjectClassTable();
+	/* 4239E0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x004239e0 END
 	// !DECL 0x004239f0 BEGIN
 	/* 4239F0 */ virtual void OnMouseDown(const int* point, ushort buttons);

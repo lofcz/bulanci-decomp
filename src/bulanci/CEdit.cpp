@@ -39,8 +39,8 @@ CEdit::CEdit() {}
 
 // !FUNC 0x00404dc0 BEGIN
 /* 404DC0-404DC6 00006 */
-char** CEdit::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b33f4);
+ClassRegEntry* CEdit::GetObjectClassTable() {
+    return &DAT_004b33f4;
 }
 // !FUNC 0x00404dc0 END
 

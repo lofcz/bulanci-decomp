@@ -52,15 +52,15 @@ void* CDSWav::CreateObject() {
 
 // !FUNC 0x0041a510 BEGIN
 /* 41A510-41A516 00006 */
-uchar* IDSAudioSource::GetInterfaceTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b83c0);
+CDSClassRegistry* IDSAudioSource::GetInterfaceTypeInfo() {
+    return &DAT_004b83c0;
 }
 // !FUNC 0x0041a510 END
 
 // !FUNC 0x0041a520 BEGIN
 /* 41A520-41A526 00006 */
-char** CDSWav::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b8410);
+ClassRegEntry* CDSWav::GetObjectClassTable() {
+    return &DAT_004b8410;
 }
 // !FUNC 0x0041a520 END
 
@@ -122,7 +122,7 @@ void CDSWav::Read(void** handle, void* buffer, uint size) {
 /* 43BA30-43BA99 00069 */
 void CDSWav::GetSourceInfo() {
     CDSObject* owner = source->GetOwner();
-    ClassRegEntry* type = reinterpret_cast<ClassRegEntry*>(owner->GetObjectClassTable());
+    ClassRegEntry* type = owner->GetObjectClassTable();
     if (type->id == 0x27)
         return;
 

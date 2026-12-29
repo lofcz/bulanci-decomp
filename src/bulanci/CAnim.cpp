@@ -44,8 +44,8 @@ CAnim::CAnim() {
 
 // !FUNC 0x00419920 BEGIN
 /* 419920-419926 00006 */
-char** CAnim::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3768);
+ClassRegEntry* CAnim::GetObjectClassTable() {
+    return &DAT_004b3768;
 }
 // !FUNC 0x00419920 END
 

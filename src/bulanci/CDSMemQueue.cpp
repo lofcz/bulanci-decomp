@@ -203,8 +203,8 @@ CDSMemQueue::CDSMemQueue() {
 
 // !FUNC 0x0043c3c0 BEGIN
 /* 43C3C0-43C3C6 00006 */
-char** CDSMemQueue::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b84a8);
+ClassRegEntry* CDSMemQueue::GetObjectClassTable() {
+    return &DAT_004b84a8;
 }
 // !FUNC 0x0043c3c0 END
 

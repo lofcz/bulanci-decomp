@@ -33,8 +33,8 @@ bool CWindow::CDSView_OnKeyDown(uchar key, bool repeat) {
 
 // !FUNC 0x004049b0 BEGIN
 /* 4049B0-4049B6 00006 */
-char** CWindow::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b335c);
+ClassRegEntry* CWindow::GetObjectClassTable() {
+    return &DAT_004b335c;
 }
 // !FUNC 0x004049b0 END
 

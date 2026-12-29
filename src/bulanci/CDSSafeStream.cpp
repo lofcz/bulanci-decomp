@@ -60,8 +60,8 @@ CDSSafeStream::CDSSafeStream(IDSStream* stream) {
 
 // !FUNC 0x00433b60 BEGIN
 /* 433B60-433B66 00006 */
-char** CDSSafeStream::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&safeStreamClass);
+ClassRegEntry* CDSSafeStream::GetObjectClassTable() {
+    return &safeStreamClass;
 }
 // !FUNC 0x00433b60 END
 

@@ -51,8 +51,8 @@ void CGameTypeDlg::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint
 // !FUNC 0x0040ab00 END
 
 // !FUNC 0x0040bc00 BEGIN
-char** CGameTypeDlg::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b35c8);
+ClassRegEntry* CGameTypeDlg::GetObjectClassTable() {
+    return &DAT_004b35c8;
 }
 // !FUNC 0x0040bc00 END
 

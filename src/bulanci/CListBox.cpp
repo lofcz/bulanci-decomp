@@ -26,8 +26,8 @@ CListBox::~CListBox() {}
 
 // !FUNC 0x00408290 BEGIN
 /* 408290-408296 00006 */
-char** CListBox::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b33e0);
+ClassRegEntry* CListBox::GetObjectClassTable() {
+    return &DAT_004b33e0;
 }
 // !FUNC 0x00408290 END
 

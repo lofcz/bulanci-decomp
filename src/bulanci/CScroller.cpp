@@ -19,8 +19,8 @@ CScroller::CScroller()
 // !FUNC 0x004033d0 END
 
 // !FUNC 0x00403470 BEGIN
-char** CScroller::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3384);
+ClassRegEntry* CScroller::GetObjectClassTable() {
+    return &DAT_004b3384;
 }
 // !FUNC 0x00403470 END
 

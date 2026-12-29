@@ -8,7 +8,7 @@ class IDSInterface;
 class CDSObject {
 public:
 	// !DECL 0x004011e0 BEGIN
-	/* 4011E0 */ virtual char** GetObjectClassTable();
+	/* 4011E0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x004011e0 END
 	// !DECL 0x00403510 BEGIN
 	/* 403510 */ virtual ~CDSObject() {}

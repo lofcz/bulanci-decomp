@@ -45,8 +45,8 @@ void CBulAnim::OnShow(uchar shown) {
 
 // !FUNC 0x0040b870 BEGIN
 /* 40B870-40B876 00006 */
-char** CBulAnim::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&bulAnimClass);
+ClassRegEntry* CBulAnim::GetObjectClassTable() {
+    return &bulAnimClass;
 }
 // !FUNC 0x0040b870 END
 

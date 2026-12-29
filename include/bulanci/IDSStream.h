@@ -21,7 +21,7 @@ public:
     IDSStream() : flags(Closed) {}
 
     // !DECL 0x00401620 BEGIN
-    /* 401620 */ virtual uchar* GetInterfaceTypeInfo();
+    /* 401620 */ virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x00401620 END
 
     virtual void ReadBytes(void* buffer, uint size) = 0;

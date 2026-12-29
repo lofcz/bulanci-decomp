@@ -28,7 +28,7 @@ public:
     /* 4098A0 */ virtual ~CDSGZipStream();
     // !DECL 0x004098a0 END
     // !DECL 0x00409960 BEGIN
-    /* 409960 */ virtual char** GetObjectClassTable();
+    /* 409960 */ virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x00409960 END
     // !DECL 0x004099b0 BEGIN
     /* 4099B0 */ virtual CDsString GetStreamName();

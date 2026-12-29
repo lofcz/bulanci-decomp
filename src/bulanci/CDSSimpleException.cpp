@@ -13,8 +13,8 @@ ClassRegEntry simpleExceptionClass(6, &DAT_004b81c0, CDSSimpleException::CreateO
 
 // !FUNC 0x00434ac0 BEGIN
 /* 434AC0-434AC6 00006 */
-char** CDSSimpleException::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&simpleExceptionClass);
+ClassRegEntry* CDSSimpleException::GetObjectClassTable() {
+    return &simpleExceptionClass;
 }
 // !FUNC 0x00434ac0 END
 

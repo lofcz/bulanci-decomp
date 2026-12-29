@@ -11,7 +11,7 @@ public:
     /* 434DA0 */ static void* CreateObject();
     // !DECL 0x00434da0 END
 	// !DECL 0x00434ac0 BEGIN
-	/* 434AC0 */ virtual char** GetObjectClassTable();
+	/* 434AC0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00434ac0 END
 	// !DECL 0x00434ad0 BEGIN
 	/* 434AD0 */ virtual const wchar_t* FormatMessage(const wchar_t* message);

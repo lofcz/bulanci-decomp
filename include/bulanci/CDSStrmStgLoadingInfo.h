@@ -14,7 +14,7 @@ public:
     }
 
 	// !DECL 0x00433db0 BEGIN
-	/* 433DB0 */ virtual char** GetObjectClassTable();
+	/* 433DB0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00433db0 END
 	// !DECL 0x004340c0 BEGIN
 	/* 4340C0 */ static void* CreateObject();

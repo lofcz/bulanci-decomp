@@ -92,8 +92,8 @@ CButton::CButton() {}
 
 // !FUNC 0x00404ba0 BEGIN
 /* 404BA0-404BA6 00006 */
-char** CButton::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&buttonClass);
+ClassRegEntry* CButton::GetObjectClassTable() {
+    return &buttonClass;
 }
 
 // !FUNC 0x00404ba0 END

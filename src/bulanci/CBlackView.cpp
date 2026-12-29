@@ -19,8 +19,8 @@ ClassRegEntry blackViewClass(0x7fa, &DAT_004b3bac, CBlackView::CreateObject);
 
 // !FUNC 0x00403520 BEGIN
 /* 403520-403526 00006 */
-char** CBlackView::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&blackViewClass);
+ClassRegEntry* CBlackView::GetObjectClassTable() {
+    return &blackViewClass;
 }
 // !FUNC 0x00403520 END
 

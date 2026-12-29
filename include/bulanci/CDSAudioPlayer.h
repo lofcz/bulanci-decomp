@@ -72,7 +72,7 @@ public:
 	/* 422310 */ static CDSAudioPlayer* Create(uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool preload);
 	// !DECL 0x00422310 END
     void ReleaseObject();
-    uchar* GetInterfaceTypeInfo();
+    CDSClassRegistry* GetInterfaceTypeInfo();
     CDSObject* GetOwner();
     void Release();
     bool IsActive() const { return active != 0; }
@@ -80,7 +80,7 @@ public:
     void ClearReceiver() { receiver = 0; }
 
 	// !DECL 0x0043a570 BEGIN
-	/* 43A570 */ virtual char** GetObjectClassTable();
+	/* 43A570 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0043a570 END
 	// !DECL 0x0043a580 BEGIN
 	// Generated from the virtual destructor.

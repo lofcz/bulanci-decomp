@@ -12,7 +12,7 @@ public:
 	/* 4218A0 */ CHelpView();
 	// !DECL 0x004218a0 END
 	// !DECL 0x00421900 BEGIN
-	/* 421900 */ virtual char** GetObjectClassTable();
+	/* 421900 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00421900 END
 	// !DECL 0x00421910 BEGIN
 	// VC8 destructor adjustment for IDSUserData.

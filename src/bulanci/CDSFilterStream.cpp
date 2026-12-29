@@ -66,8 +66,8 @@ longlong CDSFilterStream::GetSize() {
 
 // !FUNC 0x00430080 BEGIN
 /* 430080-430086 00006 */
-char** CDSFilterStream::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&filterStreamClass);
+ClassRegEntry* CDSFilterStream::GetObjectClassTable() {
+    return &filterStreamClass;
 }
 // !FUNC 0x00430080 END
 

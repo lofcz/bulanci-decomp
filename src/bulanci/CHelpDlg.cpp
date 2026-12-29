@@ -94,8 +94,8 @@ CHelpDlg::CHelpDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
 
 // !FUNC 0x004220a0 BEGIN
 /* 4220A0-4220A6 00006 */
-char** CHelpDlg::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3880);
+ClassRegEntry* CHelpDlg::GetObjectClassTable() {
+    return &DAT_004b3880;
 }
 // !FUNC 0x004220a0 END
 

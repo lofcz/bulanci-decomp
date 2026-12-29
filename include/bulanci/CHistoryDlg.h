@@ -47,7 +47,7 @@ public:
 	/* 4231D0 */ CHistoryDlg();
 	// !DECL 0x004231d0 END
 	// !DECL 0x00423430 BEGIN
-	/* 423430 */ virtual char** GetObjectClassTable();
+	/* 423430 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00423430 END
 	// !DECL 0x00423440 BEGIN
 	// !DECL 0x00423440 END

@@ -10,7 +10,7 @@ public:
 	/* 41AAD0 */ CExplosion();
 	// !DECL 0x0041aad0 END
 	// !DECL 0x0041ab20 BEGIN
-	/* 41AB20 */ virtual char** GetObjectClassTable();
+	/* 41AB20 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0041ab20 END
 	// !DECL 0x0041b250 BEGIN
 	/* 41B250 */ bool DamageAtPoint(const CDSRect& area, CGameView* entities[], int count, bool closeRange, int direction);

@@ -22,8 +22,8 @@ CHistoryView::CHistoryView() : CDSView(CDSRect(0, 0, 530, 510)) {
 
 // !FUNC 0x00422ad0 BEGIN
 /* 422AD0-422AD6 00006 */
-char** CHistoryView::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3928);
+ClassRegEntry* CHistoryView::GetObjectClassTable() {
+    return &DAT_004b3928;
 }
 // !FUNC 0x00422ad0 END
 

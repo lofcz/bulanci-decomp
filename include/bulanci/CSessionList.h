@@ -22,7 +22,7 @@ public:
 	/* 40C2D0 */ CSessionList();
 	// !DECL 0x0040c2d0 END
 	// !DECL 0x0040c530 BEGIN
-	/* 40C530 */ virtual char** GetObjectClassTable();
+	/* 40C530 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040c530 END
 
 	// !DECL 0x0040c550 BEGIN

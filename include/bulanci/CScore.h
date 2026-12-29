@@ -23,7 +23,7 @@ public:
 	/* 40ABE0 */ virtual bool CDSView_OnKeyDown(uchar key, bool repeat);
 	// !DECL 0x0040abe0 END
 	// !DECL 0x0040bdd0 BEGIN
-	/* 40BDD0 */ virtual char** GetObjectClassTable();
+	/* 40BDD0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040bdd0 END
 	// !DECL 0x0040bde0 BEGIN
 	// Generated from the virtual destructor.

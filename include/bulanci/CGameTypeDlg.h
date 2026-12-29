@@ -19,7 +19,7 @@ public:
 	/* 40AB00 */ virtual void CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint sender, uint data);
 	// !DECL 0x0040ab00 END
 	// !DECL 0x0040bc00 BEGIN
-    virtual char** GetObjectClassTable();
+    virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x0040bc00 END
 	// !DECL 0x0040ee40 BEGIN
 	/* 40EE40 */ static CGameTypeDlg* CreateObject();

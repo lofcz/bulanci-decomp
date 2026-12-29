@@ -49,8 +49,8 @@ void CGameView::SetDepthOffset(int offset) {
 
 // !FUNC 0x00416f30 BEGIN
 /* 416F30-416F36 00006 */
-char** CGameView::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3804);
+ClassRegEntry* CGameView::GetObjectClassTable() {
+    return &DAT_004b3804;
 }
 // !FUNC 0x00416f30 END
 

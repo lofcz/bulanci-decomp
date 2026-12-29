@@ -179,8 +179,8 @@ CDSDsmFile::CDSDsmFile() {}
 
 // !FUNC 0x00428db0 BEGIN
 /* 428DB0-428DB6 00006 */
-char** CDSDsmFile::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&dsmClass);
+ClassRegEntry* CDSDsmFile::GetObjectClassTable() {
+    return &dsmClass;
 }
 // !FUNC 0x00428db0 END
 

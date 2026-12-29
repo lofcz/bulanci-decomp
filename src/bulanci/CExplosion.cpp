@@ -19,8 +19,8 @@ CExplosion::CExplosion() {}
 
 // !FUNC 0x0041ab20 BEGIN
 /* 41AB20-41AB26 00006 */
-char** CExplosion::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&explosionClass);
+ClassRegEntry* CExplosion::GetObjectClassTable() {
+    return &explosionClass;
 }
 // !FUNC 0x0041ab20 END
 

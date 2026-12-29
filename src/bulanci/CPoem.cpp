@@ -56,8 +56,8 @@ void CPoem::Deserialize(IDSStream* stream) {
 // !FUNC 0x00409100 END
 
 // !FUNC 0x00409420 BEGIN
-char** CPoem::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&poemClass);
+ClassRegEntry* CPoem::GetObjectClassTable() {
+    return &poemClass;
 }
 // !FUNC 0x00409420 END
 

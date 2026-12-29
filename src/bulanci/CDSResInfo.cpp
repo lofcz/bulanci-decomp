@@ -35,8 +35,8 @@ CDSInterfaceLink resourceInfoStreamable(&DAT_004b7f28, &DAT_004b7cd8,
 
 // !FUNC 0x00409470 BEGIN
 /* 409470-409476 00006 */
-uchar* IDSResource::GetInterfaceTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b7f04);
+CDSClassRegistry* IDSResource::GetInterfaceTypeInfo() {
+    return &DAT_004b7f04;
 }
 // !FUNC 0x00409470 END
 
@@ -49,8 +49,8 @@ bool IDSResource::DefaultResourceFlag() {
 
 // !FUNC 0x004339f0 BEGIN
 /* 4339F0-4339F6 00006 */
-char** CDSResInfo::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7f28);
+ClassRegEntry* CDSResInfo::GetObjectClassTable() {
+    return &DAT_004b7f28;
 }
 // !FUNC 0x004339f0 END
 

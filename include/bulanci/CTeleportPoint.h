@@ -13,7 +13,7 @@ public:
 	/* 41A920 */ CTeleportPoint();
 	// !DECL 0x0041a920 END
 	// !DECL 0x0041a970 BEGIN
-	/* 41A970 */ virtual char** GetObjectClassTable();
+	/* 41A970 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0041a970 END
 	// !DECL 0x0041bd20 BEGIN
 	/* 41BD20 */ static void* __cdecl CreateObject();

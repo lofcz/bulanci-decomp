@@ -15,7 +15,7 @@ public:
     /* 401540 */ CDSFileStream(CDsString path, uint mode);
     // !DECL 0x00401540 END
     // !DECL 0x00401630 BEGIN
-    /* 401630 */ virtual char** GetObjectClassTable();
+    /* 401630 */ virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x00401630 END
     // !DECL 0x00401640 BEGIN
     /* 401640 */ virtual void Close();

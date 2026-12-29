@@ -35,8 +35,8 @@ void CDSGZipStreamData::ReleaseObject() {
 
 // !FUNC 0x00434fa0 BEGIN
 /* 434FA0-434FA6 00006 */
-char** CDSGZipStreamData::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&gzipDataClass);
+ClassRegEntry* CDSGZipStreamData::GetObjectClassTable() {
+    return &gzipDataClass;
 }
 // !FUNC 0x00434fa0 END
 

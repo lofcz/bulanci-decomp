@@ -17,7 +17,7 @@ protected:
 
 public:
     // !DECL 0x0040b830 BEGIN
-    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x0040b830 END
     IDSAnim() : bitmap(0), owner(0), playbackFlags(0) {}
     // !DECL 0x00439350 BEGIN
@@ -66,7 +66,7 @@ public:
 	/* 439470 */ CDSAnim();
 	// !DECL 0x00439470 END
 	// !DECL 0x00439510 BEGIN
-	/* 439510 */ virtual char** GetObjectClassTable();
+	/* 439510 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00439510 END
 	// !DECL 0x00439560 BEGIN
 	/* 439560 */ CDSAnim(int x, int y, IDSVideoSource* source, int flags);

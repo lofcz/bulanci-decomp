@@ -124,8 +124,8 @@ CPoemScroller::~CPoemScroller() {
 // !FUNC 0x00425ca0 END
 
 // !FUNC 0x00425da0 BEGIN
-char** CPoemScroller::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&poemScrollerClass);
+ClassRegEntry* CPoemScroller::GetObjectClassTable() {
+    return &poemScrollerClass;
 }
 // !FUNC 0x00425da0 END
 

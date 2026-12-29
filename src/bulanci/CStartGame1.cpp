@@ -152,8 +152,8 @@ CStartGame1::CStartGame1() : CWindow(ViewRect(250, 60, 760, 560), false) {
 
 // !FUNC 0x0040f4b0 BEGIN
 /* 40F4B0-40F4B6 00006 */
-char** CStartGame1::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&startGame1Class);
+ClassRegEntry* CStartGame1::GetObjectClassTable() {
+    return &startGame1Class;
 }
 // !FUNC 0x0040f4b0 END
 

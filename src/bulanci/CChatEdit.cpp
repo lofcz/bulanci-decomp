@@ -14,8 +14,8 @@ ClassRegEntry chatEditClass(0x7f8, reinterpret_cast<ClassRegEntry*>(&DAT_004b33f
 
 // !FUNC 0x0040b9f0 BEGIN
 /* 40B9F0-40B9F6 00006 */
-char** CChatEdit::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&chatEditClass);
+ClassRegEntry* CChatEdit::GetObjectClassTable() {
+    return &chatEditClass;
 }
 // !FUNC 0x0040b9f0 END
 

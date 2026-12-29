@@ -43,8 +43,8 @@ CDSInterfaceLink mpxReferenced(&mpxClass, &DAT_004b7c20,
 
 // !FUNC 0x00432f10 BEGIN
 /* 432F10-432F16 00006 */
-char** CDSMpx::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&mpxClass);
+ClassRegEntry* CDSMpx::GetObjectClassTable() {
+    return &mpxClass;
 }
 // !FUNC 0x00432f10 END
 
@@ -112,7 +112,7 @@ void* CDSMpx::Open() {
 /* 446B90-446BF9 00069 */
 void CDSMpx::GetSourceInfo() {
     CDSObject* owner = backingStream->GetOwner();
-    ClassRegEntry* type = reinterpret_cast<ClassRegEntry*>(owner->GetObjectClassTable());
+    ClassRegEntry* type = owner->GetObjectClassTable();
     if (type->id == 0x27)
         return;
 

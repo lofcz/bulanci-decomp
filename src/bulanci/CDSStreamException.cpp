@@ -15,8 +15,8 @@ ClassRegEntry streamExceptionClass(0x7, &DAT_004b81c0,
 
 // !FUNC 0x0042ffe0 BEGIN
 /* 42FFE0-42FFE6 00006 */
-char** CDSStreamException::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&streamExceptionClass);
+ClassRegEntry* CDSStreamException::GetObjectClassTable() {
+    return &streamExceptionClass;
 }
 // !FUNC 0x0042ffe0 END
 

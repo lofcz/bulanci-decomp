@@ -20,7 +20,7 @@ public:
     }
 
 	// !DECL 0x00403500 BEGIN
-	/* 403500 */ virtual char** GetObjectClassTable();
+	/* 403500 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00403500 END
 	// !DECL 0x00434b10 BEGIN
 	/* 434B10 */ virtual CItemInfo* GetItem();

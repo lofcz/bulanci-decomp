@@ -22,7 +22,7 @@ public:
 	/* 40B850 */ virtual void OnShow(uchar shown);
 	// !DECL 0x0040b850 END
 	// !DECL 0x0040b870 BEGIN
-	/* 40B870 */ virtual char** GetObjectClassTable();
+	/* 40B870 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040b870 END
 	// !DECL 0x0040eaa0 BEGIN
 	/* 40EAA0 */ static void* __cdecl Create();

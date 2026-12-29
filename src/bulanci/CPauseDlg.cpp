@@ -102,8 +102,8 @@ void CPauseDlg::CDSApp_RouteSyntheticCloseEvent(ushort command, uint first, uint
 
 // !FUNC 0x0040be10 BEGIN
 /* 40BE10-40BE16 00006 */
-char** CPauseDlg::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&pauseDlgClass);
+ClassRegEntry* CPauseDlg::GetObjectClassTable() {
+    return &pauseDlgClass;
 }
 // !FUNC 0x0040be10 END
 

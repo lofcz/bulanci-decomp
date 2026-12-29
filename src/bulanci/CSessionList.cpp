@@ -53,8 +53,8 @@ CSessionList::CSessionList() : CWindow(ViewRect(0, 0, 335, 244), true) {
 
 // !FUNC 0x0040c530 BEGIN
 /* 40C530-40C536 00006 */
-char** CSessionList::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b34fc);
+ClassRegEntry* CSessionList::GetObjectClassTable() {
+    return &DAT_004b34fc;
 }
 // !FUNC 0x0040c530 END
 

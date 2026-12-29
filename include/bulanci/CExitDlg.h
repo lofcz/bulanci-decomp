@@ -21,7 +21,7 @@ public:
 	/* 411B50 */ CExitDlg();
 	// !DECL 0x00411b50 END
 	// !DECL 0x00411de0 BEGIN
-	/* 411DE0 */ virtual char** GetObjectClassTable();
+	/* 411DE0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00411de0 END
 };
 STATIC_ASSERT(sizeof(CExitDlg) == 0x7c);

@@ -42,7 +42,7 @@ public:
     // !DECL 0x00439990 BEGIN
     /* 439990 */ int FrameCount() const;
     // !DECL 0x00439990 END
-    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
 	// !DECL 0x00439720 BEGIN
 	/* 439720 */ void TM_SetFrameDelayOverrideMs(int delayMs);
@@ -69,7 +69,7 @@ public:
 	/* 439B90 */ virtual void OnTimer(uint index);
 	// !DECL 0x00439b90 END
 	// !DECL 0x00439d10 BEGIN
-	/* 439D10 */ virtual char** GetObjectClassTable();
+	/* 439D10 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00439d10 END
 	// !DECL 0x00439d30 BEGIN
 	/* 439D30 */ virtual ~CDSVideoPlayer();

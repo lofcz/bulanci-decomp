@@ -244,8 +244,8 @@ CGunMouse::~CGunMouse() {
 
 // !FUNC 0x00425850 BEGIN
 /* 425850-425856 00006 */
-char** CGunMouse::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b393c);
+ClassRegEntry* CGunMouse::GetObjectClassTable() {
+    return &DAT_004b393c;
 }
 // !FUNC 0x00425850 END
 

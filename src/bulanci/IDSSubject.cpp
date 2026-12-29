@@ -48,7 +48,7 @@ void IDSSubject::BroadcastEvent(ushort message, uint first, uint second, IDSEven
 
 // !FUNC 0x00414c90 BEGIN
 /* 414C90-414C96 00006 */
-uchar* IDSSubject::GetInterfaceTypeInfo() {
-    return reinterpret_cast<uchar*>(&subjectInterface);
+CDSClassRegistry* IDSSubject::GetInterfaceTypeInfo() {
+    return &subjectInterface;
 }
 // !FUNC 0x00414c90 END

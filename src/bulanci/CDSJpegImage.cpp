@@ -463,8 +463,8 @@ void CDSJpegImage::Deserialize(IDSStream* stream) { STUB_BODY(); }
 
 // !FUNC 0x00431d50 BEGIN
 /* 431D50-431D56 00006 */
-char** CDSJpegImage::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&jpegImageClass);
+ClassRegEntry* CDSJpegImage::GetObjectClassTable() {
+    return &jpegImageClass;
 }
 // !FUNC 0x00431d50 END
 

@@ -40,8 +40,8 @@ CDSAudioVideoPlayer::~CDSAudioVideoPlayer() {
 // !FUNC 0x0043bc10 END
 
 // !FUNC 0x0043bc90 BEGIN
-char** CDSAudioVideoPlayer::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&audioVideoPlayerClass);
+ClassRegEntry* CDSAudioVideoPlayer::GetObjectClassTable() {
+    return &audioVideoPlayerClass;
 }
 // !FUNC 0x0043bc90 END
 

@@ -114,8 +114,8 @@ CDSInterfaceLink flxFileResource(&flxFileClass, &DAT_004b7f04,
 
 // !FUNC 0x00428da0 BEGIN
 /* 428DA0-428DA6 00006 */
-uchar* IDSVideoSource::GetInterfaceTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b836c);
+CDSClassRegistry* IDSVideoSource::GetInterfaceTypeInfo() {
+    return &DAT_004b836c;
 }
 // !FUNC 0x00428da0 END
 
@@ -168,8 +168,8 @@ void CDSFlxFile::DecodeRegionList(size_t bytes, const uchar* source, CDSImage::R
 
 // !FUNC 0x004328e0 BEGIN
 /* 4328E0-4328E6 00006 */
-char** CDSFlxFile::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&flxFileClass);
+ClassRegEntry* CDSFlxFile::GetObjectClassTable() {
+    return &flxFileClass;
 }
 // !FUNC 0x004328e0 END
 

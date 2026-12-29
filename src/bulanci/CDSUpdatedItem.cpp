@@ -39,8 +39,8 @@ void* CDSUpdatedItem::CreateObject() {
 
 // !FUNC 0x004034d0 BEGIN
 /* 4034D0-4034D6 00006 */
-uchar* IDSUpdated::GetInterfaceTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b7c40);
+CDSClassRegistry* IDSUpdated::GetInterfaceTypeInfo() {
+    return &DAT_004b7c40;
 }
 // !FUNC 0x004034d0 END
 
@@ -57,8 +57,8 @@ bool IDSUpdated::Scheduler_IsSlotSuspended(uint index) {
 
 // !FUNC 0x0042ea70 BEGIN
 /* 42EA70-42EA76 00006 */
-char** CDSUpdatedItem::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&updatedItemClass);
+ClassRegEntry* CDSUpdatedItem::GetObjectClassTable() {
+    return &updatedItemClass;
 }
 // !FUNC 0x0042ea70 END
 

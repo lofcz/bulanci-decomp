@@ -135,8 +135,8 @@ CPanel::CPanel() {}
 // !FUNC 0x00427510 END
 
 // !FUNC 0x00427590 BEGIN
-char** CPanel::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&panelClass);
+ClassRegEntry* CPanel::GetObjectClassTable() {
+    return &panelClass;
 }
 // !FUNC 0x00427590 END
 

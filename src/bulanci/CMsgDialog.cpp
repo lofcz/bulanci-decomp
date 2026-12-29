@@ -14,8 +14,8 @@ ClassRegEntry messageDialogClass(0x7e5, reinterpret_cast<ClassRegEntry*>(&DAT_00
 
 // !FUNC 0x0040b760 BEGIN
 /* 40B760-40B766 00006 */
-char** CMsgDialog::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&messageDialogClass);
+ClassRegEntry* CMsgDialog::GetObjectClassTable() {
+    return &messageDialogClass;
 }
 // !FUNC 0x0040b760 END
 

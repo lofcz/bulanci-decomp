@@ -13,8 +13,8 @@ ClassRegEntry sessionItemClass(0x7e4, &listBoxItemClass, CSessionItem::CreateObj
 
 // !FUNC 0x0040b770 BEGIN
 /* 40B770-40B776 00006 */
-char** CSessionItem::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&sessionItemClass);
+ClassRegEntry* CSessionItem::GetObjectClassTable() {
+    return &sessionItemClass;
 }
 // !FUNC 0x0040b770 END
 

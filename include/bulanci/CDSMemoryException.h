@@ -27,7 +27,7 @@ public:
 	/* 434A70 */ CDSMemoryException() throw();
 	// !DECL 0x00434a70 END
 	// !DECL 0x00434a90 BEGIN
-	/* 434A90 */ virtual char** GetObjectClassTable();
+	/* 434A90 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00434a90 END
 };
 STATIC_ASSERT(sizeof(CDSMemoryException) == 0x240);

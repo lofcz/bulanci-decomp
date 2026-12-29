@@ -31,8 +31,8 @@ ClassRegEntry fontClass(0x36, &imageClass, CDSFont::CreateObject);
 
 // !FUNC 0x00437510 BEGIN
 /* 437510-437516 00006 */
-char** CDSFont::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&fontClass);
+ClassRegEntry* CDSFont::GetObjectClassTable() {
+    return &fontClass;
 }
 // !FUNC 0x00437510 END
 

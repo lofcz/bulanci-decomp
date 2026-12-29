@@ -15,7 +15,7 @@ public:
     virtual void ReleaseObject();
     virtual CDSObject* GetOwner();
 	// !DECL 0x0042ac80 BEGIN
-	/* 42AC80 */ virtual char** GetObjectClassTable();
+	/* 42AC80 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0042ac80 END
 	// !DECL 0x0042aca0 BEGIN
 	// Compiler-generated IDSReferenced deleting destructor adjustor.

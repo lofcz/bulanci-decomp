@@ -23,7 +23,7 @@ public:
 	/* 406290 */ virtual bool AcceptText(CDsString text);
 	// !DECL 0x00406290 END
 	// !DECL 0x00406750 BEGIN
-	/* 406750 */ virtual char** GetObjectClassTable();
+	/* 406750 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00406750 END
 	// !DECL 0x00407220 BEGIN
 	/* 407220 */ void CNumEdit_SetValue(int number);

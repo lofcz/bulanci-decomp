@@ -45,7 +45,7 @@ public:
 	/* 41A710 */ static void* __cdecl CreateObject();
 	// !DECL 0x0041a710 END
 	// !DECL 0x00418f60 BEGIN
-	/* 418F60 */ virtual char** GetObjectClassTable();
+	/* 418F60 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00418f60 END
 	// !DECL 0x0041bf70 BEGIN
 	/* 41BF70 */ virtual void OnDirty(CDSImage::Raster* image, const RECT* areas, uint count);

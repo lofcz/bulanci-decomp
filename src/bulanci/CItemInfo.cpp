@@ -11,8 +11,8 @@ ClassRegEntry DAT_004b33b8(0x7dd, &DAT_004b7bfc, CItemInfo::CreateObject);
 
 // !FUNC 0x00403500 BEGIN
 /* 403500-403506 00006 */
-char** CItemInfo::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b33b8);
+ClassRegEntry* CItemInfo::GetObjectClassTable() {
+    return &DAT_004b33b8;
 }
 // !FUNC 0x00403500 END
 

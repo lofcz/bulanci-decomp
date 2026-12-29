@@ -28,8 +28,8 @@ CSwitch::~CSwitch() {
 
 // !FUNC 0x004239e0 BEGIN
 /* 4239E0-4239E6 00006 */
-char** CSwitch::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&switchClass);
+ClassRegEntry* CSwitch::GetObjectClassTable() {
+    return &switchClass;
 }
 // !FUNC 0x004239e0 END
 

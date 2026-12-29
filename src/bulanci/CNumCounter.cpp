@@ -86,8 +86,8 @@ CNumCounter::CNumCounter() {}
 
 // !FUNC 0x004273e0 BEGIN
 /* 4273E0-4273E6 00006 */
-char** CNumCounter::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&numCounterClass);
+ClassRegEntry* CNumCounter::GetObjectClassTable() {
+    return &numCounterClass;
 }
 // !FUNC 0x004273e0 END
 

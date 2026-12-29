@@ -78,8 +78,8 @@ CDSDirectPlay::CDSDirectPlay() {
 
 // !FUNC 0x0043b2d0 BEGIN
 /* 43B2D0-43B2D6 00006 */
-char** CDSDirectPlay::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b83c8);
+ClassRegEntry* CDSDirectPlay::GetObjectClassTable() {
+    return &DAT_004b83c8;
 }
 // !FUNC 0x0043b2d0 END
 

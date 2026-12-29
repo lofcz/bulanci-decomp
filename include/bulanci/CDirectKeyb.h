@@ -48,7 +48,7 @@ public:
 	// Catch block of the constructor.
 	// !DECL 0x00412302 END
 	// !DECL 0x00412340 BEGIN
-	/* 412340 */ virtual char** GetObjectClassTable();
+	/* 412340 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00412340 END
 	// !DECL 0x00412350 BEGIN
 	/* 412350 */ virtual ~CDirectKeyb();

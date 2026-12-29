@@ -13,7 +13,7 @@ public:
 	/* 40DFB0 */ CLoadingLevel();
 	// !DECL 0x0040dfb0 END
 	// !DECL 0x0040e100 BEGIN
-	/* 40E100 */ virtual char** GetObjectClassTable();
+	/* 40E100 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040e100 END
 	// !DECL 0x0040ef60 BEGIN
 	static CLoadingLevel* CreateObject();

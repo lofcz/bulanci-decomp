@@ -26,7 +26,7 @@ class CDSAudioBankSample : public CDSObject, public IDSAudioSource, public IDSRe
     CDSAudioBankSample() {}
 public:
     void ReleaseObject();
-    uchar* GetInterfaceTypeInfo();
+    CDSClassRegistry* GetInterfaceTypeInfo();
     CDSObject* GetOwner();
     void GetSourceInfo();
     void* Open();
@@ -35,7 +35,7 @@ public:
     // !DECL 0x004291d0 END
     void Close(void* handle);
 	// !DECL 0x00429340 BEGIN
-	/* 429340 */ virtual char** GetObjectClassTable();
+	/* 429340 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00429340 END
 	// !DECL 0x00429350 BEGIN
 	/* 429350 */ // Implicit destructor and interface adjustments.

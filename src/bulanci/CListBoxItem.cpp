@@ -11,7 +11,7 @@ ClassRegEntry listBoxItemClass(0x7de, reinterpret_cast<ClassRegEntry*>(&DAT_004b
 
 // !FUNC 0x00404c70 BEGIN
 /* 404C70-404C76 00006 */
-char** CListBoxItem::GetObjectClassTable() { return reinterpret_cast<char**>(&listBoxItemClass); }
+ClassRegEntry* CListBoxItem::GetObjectClassTable() { return &listBoxItemClass; }
 // !FUNC 0x00404c70 END
 
 // !FUNC 0x00404cb0 BEGIN

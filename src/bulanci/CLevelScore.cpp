@@ -34,8 +34,8 @@ void CLevelScore::Deserialize(IDSStream* stream) {
 
 // !FUNC 0x00409310 BEGIN
 /* 409310-409316 00006 */
-char** CLevelScore::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&levelScoreClass);
+ClassRegEntry* CLevelScore::GetObjectClassTable() {
+    return &levelScoreClass;
 }
 // !FUNC 0x00409310 END
 

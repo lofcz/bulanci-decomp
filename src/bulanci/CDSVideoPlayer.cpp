@@ -56,8 +56,8 @@ void CDSVideoPlayer::OnTimer(uint) {
 
 // !FUNC 0x00439d10 BEGIN
 /* 439D10-439D16 00006 */
-char** CDSVideoPlayer::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&videoPlayerClass);
+ClassRegEntry* CDSVideoPlayer::GetObjectClassTable() {
+    return &videoPlayerClass;
 }
 // !FUNC 0x00439d10 END
 

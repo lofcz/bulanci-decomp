@@ -14,7 +14,7 @@ class CDSAudioBank : public CDSObject, public IDSReferenced, public IDSResource,
     CDSPtrSlotVec samples;
 public:
     void ReleaseObject();
-    uchar* GetInterfaceTypeInfo();
+    CDSClassRegistry* GetInterfaceTypeInfo();
     CDSObject* GetOwner();
     void Release();
     void Serialize(IDSStream*);
@@ -26,7 +26,7 @@ public:
 	/* 429240 */ void ReleaseSampleSlots();
 	// !DECL 0x00429240 END
 	// !DECL 0x004292f0 BEGIN
-	/* 4292F0 */ virtual char** GetObjectClassTable();
+	/* 4292F0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x004292f0 END
 	// !DECL 0x00429310 BEGIN
 	// Generated from the virtual destructor.

@@ -55,8 +55,8 @@ void CDSAudioBankSample::Read(void** handle, void* output, uint size) {
 
 // !FUNC 0x00429340 BEGIN
 /* 429340-429346 00006 */
-char** CDSAudioBankSample::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&audioBankSampleClass);
+ClassRegEntry* CDSAudioBankSample::GetObjectClassTable() {
+    return &audioBankSampleClass;
 }
 // !FUNC 0x00429340 END
 

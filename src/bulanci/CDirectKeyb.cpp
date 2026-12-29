@@ -44,8 +44,8 @@ CDirectKeyb::CDirectKeyb() {
 
 // !FUNC 0x00412340 BEGIN
 /* 412340-412346 00006 */
-char** CDirectKeyb::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b36ec);
+ClassRegEntry* CDirectKeyb::GetObjectClassTable() {
+    return &DAT_004b36ec;
 }
 // !FUNC 0x00412340 END
 

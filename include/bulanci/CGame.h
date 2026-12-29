@@ -380,7 +380,7 @@ public:
 	/* 414550 */ void SendTeamScoreEvent(uchar team, uchar player, bool remote);
 	// !DECL 0x00414550 END
 	// !DECL 0x00414c60 BEGIN
-	/* 414C60 */ virtual char** GetObjectClassTable();
+	/* 414C60 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00414c60 END
 	// !DECL 0x00414ca0 BEGIN
 	/* 414CA0 */ virtual ~CGame();

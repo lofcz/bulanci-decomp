@@ -173,7 +173,7 @@ public:
 	/* 43B270 */ CDSDirectPlay();
 	// !DECL 0x0043b270 END
 	// !DECL 0x0043b2d0 BEGIN
-	/* 43B2D0 */ virtual char** GetObjectClassTable();
+	/* 43B2D0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0043b2d0 END
 	// !DECL 0x0043b2e0 BEGIN
 	/* 43B2E0 */ virtual ~CDSDirectPlay();

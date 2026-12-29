@@ -14,7 +14,7 @@ public:
 	/* 40D010 */ CChatList(const RECT& area, int itemWidth, CGame* owner);
 	// !DECL 0x0040d010 END
 	// !DECL 0x0040d090 BEGIN
-	/* 40D090 */ virtual char** GetObjectClassTable();
+	/* 40D090 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040d090 END
 	// !DECL 0x0040d0b0 BEGIN
 	/* 40D0B0 */ virtual void OnEvent(ushort message, uint sender, uint data);

@@ -176,8 +176,8 @@ CRadio::CRadio() {
 
 // !FUNC 0x004073a0 BEGIN
 /* 4073A0-4073A6 00006 */
-char** CRadio::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&radioClass);
+ClassRegEntry* CRadio::GetObjectClassTable() {
+    return &radioClass;
 }
 // !FUNC 0x004073a0 END
 

@@ -13,8 +13,8 @@ ClassRegEntry obstacleClass(0x7f0, &DAT_004b3804, CObstacle::CreateObject);
 
 // !FUNC 0x00416fb0 BEGIN
 /* 416FB0-416FB6 00006 */
-char** CObstacle::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&obstacleClass);
+ClassRegEntry* CObstacle::GetObjectClassTable() {
+    return &obstacleClass;
 }
 // !FUNC 0x00416fb0 END
 

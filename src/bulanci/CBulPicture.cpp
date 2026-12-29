@@ -49,8 +49,8 @@ void CBulPicture::Render() {
 
 // !FUNC 0x0040b8b0 BEGIN
 /* 40B8B0-40B8B6 00006 */
-char** CBulPicture::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&bulPictureClass);
+ClassRegEntry* CBulPicture::GetObjectClassTable() {
+    return &bulPictureClass;
 }
 // !FUNC 0x0040b8b0 END
 

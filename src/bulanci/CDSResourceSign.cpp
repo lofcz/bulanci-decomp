@@ -41,8 +41,8 @@ CDSResourceSign::CDSResourceSign() {}
 
 // !FUNC 0x004345c0 BEGIN
 /* 4345C0-4345C6 00006 */
-char** CDSResourceSign::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7f48);
+ClassRegEntry* CDSResourceSign::GetObjectClassTable() {
+    return &DAT_004b7f48;
 }
 // !FUNC 0x004345c0 END
 

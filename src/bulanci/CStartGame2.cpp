@@ -46,8 +46,8 @@ CStartGame2::CStartGame2() {}
 
 // !FUNC 0x0040bb40 BEGIN
 /* 40BB40-40BB46 00006 */
-char** CStartGame2::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&startGame2Class);
+ClassRegEntry* CStartGame2::GetObjectClassTable() {
+    return &startGame2Class;
 }
 // !FUNC 0x0040bb40 END
 

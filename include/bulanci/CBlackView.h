@@ -13,7 +13,7 @@ public:
 		Invalidate(0, false);
 	}
 	// !DECL 0x00403520 BEGIN
-	/* 403520 */ virtual char** GetObjectClassTable();
+	/* 403520 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00403520 END
 	// !DECL 0x00404590 BEGIN
 	/* 404590 */ virtual void Render();

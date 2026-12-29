@@ -825,7 +825,7 @@ void CGame::SendOpposingEvent(uchar team, uchar player, bool remote) {
         network->Send(0, message, sizeof(message), 1);
     }
     CDSView* view = modalChild;
-    if (view && reinterpret_cast<ClassRegEntry*>(view->GetObjectClassTable())->id == 0x7ed)
+    if (view && view->GetObjectClassTable()->id == 0x7ed)
         static_cast<CGaming*>(modalChild)->PostOpposingHudEvent(team, player, remote);
 }
 // !FUNC 0x004138b0 END
@@ -885,15 +885,15 @@ void CGame::SendTeamScoreEvent(uchar team, uchar player, bool remote) {
         uchar message[] = {0x16, team, player};
         network->Send(0, message, sizeof(message), 1);
     }
-    if (modalChild && reinterpret_cast<ClassRegEntry*>(modalChild->GetObjectClassTable())->id == 0x7ed)
+    if (modalChild && modalChild->GetObjectClassTable()->id == 0x7ed)
         static_cast<CGaming*>(modalChild)->PostTeamScoreHudEvent(team, player, remote);
 }
 // !FUNC 0x00414550 END
 
 // !FUNC 0x00414c60 BEGIN
 /* 414C60-414C66 00006 */
-char** CGame::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&gameClass);
+ClassRegEntry* CGame::GetObjectClassTable() {
+    return &gameClass;
 }
 // !FUNC 0x00414c60 END
 

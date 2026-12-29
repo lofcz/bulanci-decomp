@@ -27,8 +27,8 @@ CStaticText::CStaticText() {
 
 // !FUNC 0x00404970 BEGIN
 /* 404970-404976 00006 */
-char** CStaticText::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&staticTextClass);
+ClassRegEntry* CStaticText::GetObjectClassTable() {
+    return &staticTextClass;
 }
 // !FUNC 0x00404970 END
 

@@ -12,7 +12,7 @@ class CChatEdit : public CEdit {
 
 public:
 	// !DECL 0x0040b9f0 BEGIN
-	/* 40B9F0 */ virtual char** GetObjectClassTable();
+	/* 40B9F0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040b9f0 END
 	// !DECL 0x0040ce50 BEGIN
 	CChatEdit(const RECT& rect, CColorSwitch* selector, CChatList* list, CGame* session);

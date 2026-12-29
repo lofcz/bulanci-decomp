@@ -20,7 +20,7 @@ public:
 	/* 433980 */ virtual void Serialize(IDSStream* stream);
 	// !DECL 0x00433980 END
 	// !DECL 0x00433a90 BEGIN
-	/* 433A90 */ virtual char** GetObjectClassTable();
+	/* 433A90 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00433a90 END
 	// !DECL 0x00433d80 BEGIN
 	/* 433D80 */ static void* CreateObject();

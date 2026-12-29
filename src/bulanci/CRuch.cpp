@@ -40,8 +40,8 @@ CRuch::CRuch() {
 
 // !FUNC 0x00423d00 BEGIN
 /* 423D00-423D06 00006 */
-char** CRuch::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&ruchClass);
+ClassRegEntry* CRuch::GetObjectClassTable() {
+    return &ruchClass;
 }
 // !FUNC 0x00423d00 END
 
