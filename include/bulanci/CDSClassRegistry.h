@@ -11,6 +11,7 @@ struct CDSClassRegistry {
     // !DECL 0x0042e8f0 BEGIN
     /* 42E8F0 */ CDSClassRegistry(uint interfaceId);
     // !DECL 0x0042e8f0 END
+    ~CDSClassRegistry() {}
 };
 
 struct CDSInterfaceLink;
