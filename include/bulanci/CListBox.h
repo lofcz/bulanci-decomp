@@ -2,6 +2,7 @@
 #define _C_LIST_BOX
 
 #include "CListViewer.h"
+#include "ViewRect.h"
 #include "CStaticText.h"
 
 namespace CListBox {
@@ -12,7 +13,7 @@ protected:
     CStaticText::TextStyle style;
     CListBox() : font(0) {}
 public:
-    /* 408CC0 */ CListBox(CDSRect bounds, int itemWidth, uint layoutFlags);
+    /* 408CC0 */ CListBox(ViewRect bounds, int itemWidth, uint layoutFlags);
 	// !DECL 0x00405fc0 BEGIN
 	/* 405FC0 */ uchar CListBox_RenderItem(int* param_1, int param_2);
 	// !DECL 0x00405fc0 END
