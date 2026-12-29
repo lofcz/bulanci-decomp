@@ -23,7 +23,7 @@ class FuncletTest(unittest.TestCase):
         sources = {GAMING, LOBBY, "src/bulanci/CGame.cpp", "src/bulanci/CControls.cpp"}
         rows = {k: r for k, r in check_matches.submissions().items() if r["source"] in sources}
         cls.objects = {}
-        errors = check_matches.verify(rows, objects=cls.objects)
+        errors = check_matches.verify(rows, jobs=1, objects=cls.objects)
         if errors:
             raise AssertionError(errors)
         # Withhold both primaries even after the corresponding source matches.
