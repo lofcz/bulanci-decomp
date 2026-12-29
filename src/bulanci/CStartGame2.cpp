@@ -16,7 +16,7 @@
 #include "CDSStaticTexts.h"
 
 #include "CBulAnim.h"
-#include "SequenceRef.h"
+#include "CDSFlxFile.h"
 #include "CBitmap.h"
 #include <stdlib.h>
 
@@ -276,12 +276,13 @@ CStartGame2::CStartGame2(CGame* owner)
 
         CDSImage::RasterRef background(resources->GetResource(0x1001b, 0));
         background->opacity = 128;
-        AddChild(new CBitmap(x, 53, background.image));
+        AddChild(new CBitmap(x, 53, background));
         CBulAnim* anim = new CBulAnim(avatarX, 68, slot);
         AddChild(anim);
         for (int i = 0; i < 4; ++i) {
-            SequenceRef sequence(resources->GetResource(playerSequences[i], 0));
-            anim->BindSequence(sequence.source);
+            CDSStreamReference<IDSVideoSource> sequence(
+                resources->GetResource(playerSequences[i], NULL), videoSourceInterface);
+            anim->BindSequence(sequence);
         }
         CGame::BuildTeamPaletteLut(palette, owner->GetPlayerColor(slot));
         anim->SetTrack(rand() * 4 / 32768, 1, palette);

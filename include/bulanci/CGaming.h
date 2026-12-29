@@ -13,6 +13,7 @@ class CPauseDlg;
 extern CDSStreamReference<CDSAudioBank> effectsBank;
 
 struct DangerZoneNode {
+    enum { OpponentBitBase = 0x88 };
     enum { Script = 1, IncludeInvisible = 2, RequireContainment = 4, IncludeOpponents = 8 };
     uint id;
     uint state;
@@ -32,6 +33,12 @@ class CGaming : public CDSView, public IDSUpdated {
         InvisibilityBonus = 0x10125, ShieldBonus = 0x10126,
         VampireLevel = 0x10144, PauseMusic = 0x1014b
     };
+    enum ShotFlags {
+        ShotMask = 3, PistolSound = 0x10, ShotgunSound = 0x20, EmptySound = 0x40, SoundMask = 0xf0
+    };
+    enum BonusSound {
+        TimeSound = 31, InvisibilitySound, AmmoSound, OpponentBonusSound, ShieldSound
+    };
     enum { NoCloseCommand = 0xffff, BasicWeaponCount = 2, ShotFrameCount = 16 };
     CDSStreamReference<CDSAudioBank> soundBank;
     CGame* game;
@@ -41,17 +48,18 @@ class CGaming : public CDSView, public IDSUpdated {
     CDynPtrArray dangerZones;
     CDynPtrArray activeAreas;
     CDynPtrArray teleportPoints;
-    int unknown308, unknown30C;
+    uint reservedPlaybackData;
+    int playbackPosition;
     CDsString musicName;
     bool musicEnabled;
-    uint unknown318;
+    uint reservedPlaybackFlags;
     CDSView* entityRoot;
     CPanel* scorePanel;
     CAnim* bonuses[GameBonus::Count];
     CPauseDlg* pauseDialog;
     int pendingEndSounds;
     int bonusState;
-    uchar unknown340;
+    uchar reservedBonusState;
     uchar registerMode;
     CDSStreamReference<CLevelScript> script;
     CGameView* firstSortedEntity;
@@ -62,6 +70,8 @@ class CGaming : public CDSView, public IDSUpdated {
     CDSImage::RasterRef preface;
     ushort pendingCloseCommand;
     int weaponCount;
+
+    CBulanek* PlayerAt(uchar slot);
 public:
     enum { ClassId = 0x7ed };
     // !DECL 0x0041be70 BEGIN
