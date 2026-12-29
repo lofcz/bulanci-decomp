@@ -145,8 +145,7 @@ void CBulanek::OnShow(uchar shown) {
 }
 
 uchar CBulanek::GetCurrentWeaponAmmo() const {
-    const uchar kind = weapon->GetKind();
-    return GetAmmoForKind(kind);
+    return GetAmmoForKind(weapon->kind);
 }
 
 void CBulanek::CopyCollisionRectLocal(RECT* rect) const {
@@ -544,7 +543,10 @@ bool CBulanek::StepMovementAndCollision() {
     CDSImage::Point position;
     position.y = bounds.top + collisionOffset.y + movement.y - nextOffset.y;
     position.x = bounds.left + collisionOffset.x + movement.x - nextOffset.x;
-    composite.MoveTo(position);
+    const int bottom = composite.bottom - composite.top + position.y;
+    const int right = composite.right - composite.left + position.x;
+    composite.BottomRight().Set(right, bottom);
+    composite.SetOrigin(position);
 
     CopyCollisionRectLocal(&previousCollision);
     collisionOffset = nextOffset;
@@ -708,6 +710,14 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
     gaming->UpdateRoundState(this);
 }
 
+static inline CDSRect MakeZoneBounds(int left, int top, int right, int bottom) {
+    CDSRect area;
+    area.bottom = bottom;
+    area.right = right;
+    area.SetOrigin(left, top);
+    return area;
+}
+
 void CBulanek::CDSView_SetRect(CDSRect* rect) {
     CDSView::CDSView_SetRect(rect);
     if (gaming)
@@ -715,10 +725,10 @@ void CBulanek::CDSView_SetRect(CDSRect* rect) {
     if (zones[GameDirection::Left]) {
         CDSRect area(0, 0, 0, 0);
         GetWorldCollisionRect(&area);
-        zones[GameDirection::Up]->bounds = CDSRect(area.left, 0, area.right, area.top);
-        zones[GameDirection::Down]->bounds = CDSRect(area.left, area.bottom, area.right, GameArea::Bottom);
-        zones[GameDirection::Left]->bounds = CDSRect(0, area.top, area.left, area.bottom);
-        zones[GameDirection::Right]->bounds = CDSRect(area.right, area.top, GameArea::Right, area.bottom);
+        zones[GameDirection::Up]->bounds = MakeZoneBounds(area.left, 0, area.right, area.top);
+        zones[GameDirection::Down]->bounds = MakeZoneBounds(area.left, area.bottom, area.right, GameArea::Bottom);
+        zones[GameDirection::Left]->bounds = MakeZoneBounds(0, area.top, area.left, area.bottom);
+        zones[GameDirection::Right]->bounds = MakeZoneBounds(area.right, area.top, GameArea::Right, area.bottom);
         if (gaming) {
             for (int i = 0; i < GameDirection::Count; ++i)
                 gaming->UpdateTraceAreas(zones[i]);
