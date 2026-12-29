@@ -1,6 +1,5 @@
 #include "CPauseDlg.h"
 #include "CBulanci.h"
-#include "_Globals.h"
 #include "CGame.h"
 #include "CStartGame2.h"
 #include "CButton.h"
@@ -15,7 +14,7 @@ static inline const wchar_t* PauseLabel(int index) {
 /* 40AC20-40AC4D 0002D */
 bool CPauseDlg::CDSView_OnKeyDown(uchar key, bool repeat) {
     if (!repeat && key == 27) {
-        reinterpret_cast<_Globals*>(game)->CGame_NetSendKick_t0a(0);
+        game->SetLocalMidGameStatus(0);
         return true;
     }
     return CWindow::CDSView_OnKeyDown(key, repeat);
@@ -28,10 +27,10 @@ void CPauseDlg::ShowSetup() {
     uchar slot = game->localSlot;
     uchar paused = game->GetPlayerMidGameStatus(slot);
     if (!paused)
-        reinterpret_cast<_Globals*>(game)->CGame_NetSendKick_t0a(1);
+        game->SetLocalMidGameStatus(1);
     static_cast<CBulanci*>(DAT_004b3b88)->ShowSetupDialog(this);
     if (!paused)
-        reinterpret_cast<_Globals*>(game)->CGame_NetSendKick_t0a(0);
+        game->SetLocalMidGameStatus(0);
 }
 // !FUNC 0x0040ac50 END
 
@@ -81,8 +80,8 @@ void CPauseDlg::OnEvent(ushort message, uint slot, uint paused) {
 /* 40B410-40B4A2 00092 */
 void CPauseDlg::CDSApp_RouteSyntheticCloseEvent(ushort command, uint first, uint second) {
     switch (command) {
-    case 0xea: reinterpret_cast<_Globals*>(game)->CGame_NetSendKick_t0a(1); return;
-    case 0xeb: reinterpret_cast<_Globals*>(game)->CGame_NetSendKick_t0a(0); return;
+    case 0xea: game->SetLocalMidGameStatus(1); return;
+    case 0xeb: game->SetLocalMidGameStatus(0); return;
     case 0xec: ShowSetup(); return;
     case 0x8003: parent->PostEvent(0x100, 0x80cd, 1, 0); break;
     case 0x8004:

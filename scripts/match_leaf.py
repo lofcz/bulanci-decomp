@@ -65,7 +65,7 @@ def compiler_flags(unit, inline_level=None):
         flags.append(f"/Ob{inline_level}")
     # CMOVE at 0x42f290 and CMOVG at 0x407689 require an SSE target.
     # The memory queue uses longer branch sequences in five operations.
-    if unit in {"CBulanek", "CColorSwitch", "CDSChain", "CDSImage", "CDSUpdatedItem",
+    if unit in {"CBulanek", "CColorSwitch", "CDSChain", "CDSImage", "CDSScript", "CDSUpdatedItem",
                 "CDSVideoPlayer", "CDSView", "CDSWorkingThread", "CGame", "CGaming", "CRadio"}:
         flags.append("/arch:SSE")
     return flags
