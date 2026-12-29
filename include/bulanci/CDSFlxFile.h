@@ -2,6 +2,7 @@
 #define _C_D_S_FLX_FILE
 
 #include "CDSImage.h"
+#include "CDSHeapBuffer.h"
 #include "IDSStream.h"
 
 extern ClassRegEntry flxFileClass;
@@ -36,15 +37,10 @@ STATIC_ASSERT(sizeof(IDSVideoSource) == 0x18);
 
 class CDSFlxFile : public CDSObject, public IDSVideoSource, public IDSReferenced,
                    public IDSStreamable, public IDSResource {
-	struct FrameData {
-		uchar* data;
-		FrameData() : data(0) {}
-		~FrameData();
-	};
 public:
 	longlong bodyPosition;
 	CDSStreamRef stream;
-	FrameData buffer;
+	CDSHeapBuffer buffer;
 	uint firstFrameOffset, dataSize, frameSize;
 	int transparent;
 
@@ -60,16 +56,16 @@ public:
 	/* 432B60 */ virtual void CloseStream();
 	// !DECL 0x00432b60 END
 	// !DECL 0x00432740 BEGIN
-	/* 432740 */ static uchar DecodeRleColor(int param_1, ushort* param_2, uchar* param_3);
+	/* 432740 */ static void DecodeRleColor(size_t bytes, const uchar* source, void* destination);
 	// !DECL 0x00432740 END
 	// !DECL 0x00432780 BEGIN
-	/* 432780 */ static uchar DecodeDeltaColor(int param_1, ushort* param_2, uchar* param_3);
+	/* 432780 */ static void DecodeDeltaColor(size_t bytes, const uchar* source, void* destination);
 	// !DECL 0x00432780 END
 	// !DECL 0x004327e0 BEGIN
 	/* 4327E0 */ static void DecodeCopyColor(size_t bytes, void* source, void* destination);
 	// !DECL 0x004327e0 END
 	// !DECL 0x00432800 BEGIN
-	/* 432800 */ static uchar DecodePaletteRgb(int param_1, uchar* param_2, ushort* param_3);
+	/* 432800 */ static void DecodePaletteRgb(size_t bytes, const uchar* source, void* destination);
 	// !DECL 0x00432800 END
 	// !DECL 0x00432840 BEGIN
 	/* 432840 */ virtual void ResetCursor(uint* cursor, IDSImage* image);

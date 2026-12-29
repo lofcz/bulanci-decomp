@@ -1,14 +1,8 @@
 #include "CDSFlxFile.h"
-#include "CDSAllocator.h"
 
 // !PROLOGUE BEGIN
-#include "Runtime.h"
 #include "_Globals.h"
-
-inline CDSFlxFile::FrameData::~FrameData() {
-    if (data)
-        DAT_004b7c94.Free(data);
-}
+#include <string.h>
 
 CDSObject* CDSFlxFile::GetOwner() {
     return this;
@@ -23,18 +17,49 @@ struct FlxHeader {
 };
 STATIC_ASSERT(sizeof(FlxHeader) == 0x24);
 
-static inline void AssignStream(CDSStreamRef& stream, IDSStream& source) {
-    source.AddRef();
-    if (stream)
-        stream->Release();
-    stream = &source;
+#pragma pack(push, 1)
+struct FlxFrame {
+    uint size;
+    uchar count;
+};
+
+struct FlxChunk {
+    enum Type {
+        RleColor = 0, DeltaColor = 4, CopyColor = 8, Palette = 9,
+        Move = 10, Regions = 11, FrameTime = 12, Opacity = 13, RleMask = 14, DeltaMask = 15
+    };
+    uint size;
+    uchar type;
+};
+struct FlxMove {
+    short x, y;
+};
+#pragma pack(pop)
+STATIC_ASSERT(sizeof(FlxFrame) == 5);
+STATIC_ASSERT(sizeof(FlxChunk) == 5);
+
+static inline ushort ReadFlxWord(const uchar*& source) {
+    ushort value = static_cast<ushort>(source[0] | (source[1] << 8));
+    source += 2;
+    return value;
 }
 
-static inline void AllocateFrameData(uchar*& data, size_t size) {
-    if (data)
-        DAT_004b7c94.Free(data);
-    data = 0;
-    data = static_cast<uchar*>(DAT_004b7c94.Allocate(size));
+// A negative length copies literals. Other lengths encode one less than
+// the number of copies of the following value.
+static inline void DecodeRun(int length, const uchar*& source, uchar*& dest) {
+    if (length < 0) {
+        memcpy(dest, source, -length);
+        source -= length;
+        dest -= length;
+    } else {
+        memset(dest, *source++, length + 1);
+        dest += length + 1;
+    }
+}
+
+static inline void AssignStream(CDSStreamRef& stream, IDSStream& source) {
+    source.AddRef();
+    stream.Reset(&source);
 }
 // !PROLOGUE END
 
@@ -111,24 +136,61 @@ CDSClassRegistry* IDSVideoSource::GetInterfaceTypeInfo() {
 
 // !FUNC 0x00432740 BEGIN
 /* 432740-432778 00038 */
-uchar CDSFlxFile::DecodeRleColor(int param_1, ushort* param_2, uchar* param_3) { STUB_BODY(); return 0; }
+void CDSFlxFile::DecodeRleColor(size_t bytes, const uchar* source, void* destination) {
+    const uchar* end = source + bytes;
+    uchar* dest = static_cast<uchar*>(destination);
+    while (source < end) {
+        int length = static_cast<signed char>(*source++);
+        if (!length)
+            length = ReadFlxWord(source);
+        DecodeRun(length, source, dest);
+    }
+}
 // !FUNC 0x00432740 END
 
 // !FUNC 0x00432780 BEGIN
 /* 432780-4327D5 00055 */
-uchar CDSFlxFile::DecodeDeltaColor(int param_1, ushort* param_2, uchar* param_3) { STUB_BODY(); return 0; }
+void CDSFlxFile::DecodeDeltaColor(size_t bytes, const uchar* source, void* destination) {
+    const uchar* end = source + bytes;
+    uchar* dest = static_cast<uchar*>(destination);
+    while (source < end) {
+        uint skip = *source++;
+        if (skip == 0xff)
+            skip = ReadFlxWord(source);
+        dest += skip;
+        int length = static_cast<signed char>(*source++);
+        if (!length)
+            continue;
+        if (length == -128)
+            length = static_cast<short>(ReadFlxWord(source));
+        DecodeRun(length, source, dest);
+    }
+}
 // !FUNC 0x00432780 END
 
 // !FUNC 0x004327e0 BEGIN
 /* 4327E0-4327F8 00018 */
 void CDSFlxFile::DecodeCopyColor(size_t bytes, void* source, void* destination) {
-    Runtime::MSVCRT::_memcpy(destination, source, bytes);
+    memcpy(destination, source, bytes);
 }
 // !FUNC 0x004327e0 END
 
 // !FUNC 0x00432800 BEGIN
 /* 432800-432839 00039 */
-uchar CDSFlxFile::DecodePaletteRgb(int param_1, uchar* param_2, ushort* param_3) { STUB_BODY(); return 0; }
+void CDSFlxFile::DecodePaletteRgb(size_t bytes, const uchar* source, void* destination) {
+    const uchar* end = source + bytes;
+    CDSColor* palette = static_cast<CDSColor*>(destination);
+    while (source < end) {
+        palette += *source++;
+        int count = *source++ + 1;
+        while (count--) {
+            palette->blue = *source++;
+            palette->green = *source++;
+            palette->red = *source++;
+            ++palette;
+        }
+    }
+}
 // !FUNC 0x00432800 END
 
 // !FUNC 0x00432840 BEGIN
@@ -260,12 +322,10 @@ void CDSFlxFile::Deserialize(IDSStream* source) {
 /* 432B60-432BD2 00072 */
 void CDSFlxFile::CloseStream() {
     if (stream) {
-        AllocateFrameData(buffer.data, dataSize);
+        buffer.allocate(dataSize);
         stream->Seek(bodyPosition, 0);
-        stream->ReadBytes(buffer.data, dataSize);
-        if (stream)
-            stream->Release();
-        stream = 0;
+        stream->ReadBytes(buffer.get(), dataSize);
+        stream.Clear();
     }
 }
 // !FUNC 0x00432b60 END
@@ -280,7 +340,86 @@ IDSImage* CDSFlxFile::CreateBoundClone() {
 // !FUNC 0x00432be0 END
 
 // !FUNC 0x00432c60 BEGIN
-/* 432C60-432E51 001F1 */
-void CDSFlxFile::DecodeFrame(uint* cursor, IDSImage* image) { STUB_BODY(); }
+/* 432C60-432E94 00234, including the 16-entry switch table */
+void CDSFlxFile::DecodeFrame(uint* cursor, IDSImage* image) {
+    FlxFrame* frame;
+    if (stream) {
+        stream->Seek(bodyPosition + *cursor, IDSStream::SeekFromStart);
+        uint size;
+        stream->ReadBytes(&size, sizeof(size));
+        if (!buffer.get())
+            buffer.allocate(frameSize);
+        frame = reinterpret_cast<FlxFrame*>(buffer.get());
+        frame->size = size;
+        stream->ReadBytes(&frame->count, size - sizeof(size));
+    } else {
+        frame = reinterpret_cast<FlxFrame*>(buffer.get() + *cursor);
+    }
+
+    uint position = *cursor;
+    bool dirty = false;
+    IDSImage::Point delta;
+    uchar count = frame->count;
+    FlxChunk* chunk = reinterpret_cast<FlxChunk*>(frame + 1);
+    while (count--) {
+        uchar* data = reinterpret_cast<uchar*>(chunk + 1);
+        uint bytes = chunk->size - sizeof(FlxChunk);
+        switch (chunk->type) {
+        case FlxChunk::RleColor:
+            DecodeRleColor(bytes, data, image->GetColorPlane());
+            dirty = true;
+            break;
+        case FlxChunk::DeltaColor:
+            DecodeDeltaColor(bytes, data, image->GetColorPlane());
+            dirty = true;
+            break;
+        case FlxChunk::CopyColor:
+            DecodeCopyColor(bytes, data, image->GetColorPlane());
+            dirty = true;
+            break;
+        case FlxChunk::Palette:
+            DecodePaletteRgb(bytes, data, image->GetPaletteBuffer());
+            dirty = true;
+            break;
+        case FlxChunk::Move: {
+            const FlxMove* movement = reinterpret_cast<const FlxMove*>(data);
+            delta.x = movement->x;
+            delta.y = movement->y;
+            image->NotifyMove(&delta);
+            break;
+        }
+        case FlxChunk::Regions:
+            DecodeRegionList(bytes, data, image);
+            break;
+        case FlxChunk::FrameTime:
+            image->BroadcastFrameTimeHint(*reinterpret_cast<const ushort*>(data));
+            break;
+        case FlxChunk::Opacity:
+            image->opacity = *data;
+            dirty = true;
+            break;
+        case FlxChunk::RleMask:
+            if (!image->mask.data)
+                image->AllocMaskPlane();
+            DecodeRleColor(bytes, data, image->mask.data);
+            dirty = true;
+            break;
+        case FlxChunk::DeltaMask:
+            DecodeDeltaColor(bytes, data, image->mask.data);
+            dirty = true;
+            break;
+        }
+        chunk = reinterpret_cast<FlxChunk*>(reinterpret_cast<uchar*>(chunk) + chunk->size);
+    }
+    if (dirty)
+        image->NotifyDirtyAll();
+
+    // A region or timing callback can seek during dispatch.
+    if (position == *cursor) {
+        *cursor += frame->size;
+        if (*cursor >= dataSize)
+            *cursor = firstFrameOffset;
+    }
+}
 // !FUNC 0x00432c60 END
 
