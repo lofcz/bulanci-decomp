@@ -5,13 +5,28 @@ import json
 import struct
 from collections import Counter
 
+import verify_crt
 from eh.coff import parse
 from eh.owners import verify_owners
 from eh.pe_rtti import build_index
 from eh.rtti import verify_hierarchy, verify_rtti
 from eh.throw_map import read, regions, word
 from eh.vtables import extract
-from verify_eh import engine_rows, need
+from verify_eh import engine_rows, need, number
+
+
+def _purecall():
+    rows = [r for r in verify_crt.load_records() if r["symbol"] == "__purecall"]
+    need(len(rows) == 1, "missing or ambiguous CRT __purecall")
+    sections = verify_crt.verify_all(records=rows)["sections"]
+    need(
+        len(sections) == 1
+        and sections[0]["symbol"] == "__purecall"
+        and sections[0]["kind"] == "code"
+        and sections[0]["symbol_offset"] == 0,
+        "invalid CRT __purecall entry",
+    )
+    return sections[0]["va"]
 
 
 def _anchors(index):
@@ -114,7 +129,10 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
     sources = sorted({r["source"] for r in rows.values()})
     if callable(objects):
         objects = {src: objects(src) for src in sources}
-    bindings, constraints, fallbacks, folded = verify_owners(rows, objects, trusted)
+    approved = dict(trusted or {})
+    purecall = _purecall()
+    need(number(approved.setdefault("__purecall", purecall)) == purecall, "conflicting __purecall")
+    bindings, constraints, fallbacks, folded = verify_owners(rows, objects, approved)
     index = build_index()
     chds, anchors = _anchors(index)
     results = {}
@@ -200,7 +218,7 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
     unique = _unique(sections, tuple(reserved))
     summary = {
         "units": len(sources),
-        "owners": len(bindings),
+        "owners": len(bindings.keys() - approved.keys()),
         "tables": len(results),
         "mapped": len(mapped),
         "statuses": Counter(r["status"] for r in results.values()),

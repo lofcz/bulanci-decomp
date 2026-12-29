@@ -2,15 +2,35 @@
 
 import struct
 import unittest
+from unittest.mock import patch
 
 import check_matches
 import match_leaf as leaf
+import verify_crt
 from eh.coff import parse
 from eh.owners import verify_owners
 from eh.pe_rtti import build_index
 from eh.rtti import verify_hierarchy, verify_rtti
 from eh.vtables import extract
-from verify_rtti import verify_all
+from verify_rtti import _purecall, verify_all
+
+
+class PurecallTest(unittest.TestCase):
+    def test_crt_only(self):
+        address = _purecall()
+        self.assertEqual(verify_all({}, {})["summary"]["owners"], 0)
+        with self.assertRaisesRegex(ValueError, "conflicting __purecall"):
+            verify_all({}, {}, {"__purecall": address + 1})
+
+    def test_unverified_entry(self):
+        entry = {"symbol": "__purecall", "symbol_offset": 0, "kind": "code", "va": 1}
+        for sections in ([], [entry, entry], [dict(entry, kind="data")],
+                         [dict(entry, symbol_offset=1)], [dict(entry, symbol="_other")]):
+            with (
+                patch.object(verify_crt, "verify_all", return_value={"sections": sections}),
+                self.assertRaisesRegex(ValueError, "invalid CRT"),
+            ):
+                _purecall()
 
 
 class MetadataTest(unittest.TestCase):
