@@ -6,6 +6,12 @@
 
 class CLevelList : public CListBox::CListBox {
 public:
+    int SelectionCount() const { return selected.size; }
+    CBulanciConfigStore::Level* SelectedLevel() const {
+        CItemInfo* item = static_cast<CItemInfo*>(selected.entries[0]);
+        return reinterpret_cast<CBulanciConfigStore::Level*>(item->Associated());
+    }
+
 	// !DECL 0x0040b0c0 BEGIN
 	/* 40B0C0 */ CLevelList();
 	// !DECL 0x0040b0c0 END
