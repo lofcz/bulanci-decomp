@@ -34,6 +34,7 @@ class CTime {
     uint packedTime;
 
 public:
+    int Hour() const { return static_cast<int>(packedTime) >> 25; }
     // !DECL 0x0042e6c0 BEGIN
     void SetTime(int hour, int minute, int second, int millisecond);
     // !DECL 0x0042e6c0 END

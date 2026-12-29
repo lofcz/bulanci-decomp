@@ -56,7 +56,7 @@ void CTime::SetTime(int hour, int minute, int second, int millisecond) {
 // !FUNC 0x0042e730 BEGIN
 /* 42E730-42E76A 0003A */
 int CTime::ToMilliseconds() const {
-    int hours = static_cast<int>(packedTime) >> 25;
+    int hours = Hour();
     int minutes = static_cast<int>(packedTime << 7) >> 25;
     int seconds = static_cast<int>(packedTime << 14) >> 25;
     int milliseconds = static_cast<int>(packedTime << 21) >> 21;
