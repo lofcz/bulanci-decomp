@@ -38,7 +38,7 @@ public:
 	/* 40CCC0 */ virtual void LoadViewData(const void* data);
 	// !DECL 0x0040ccc0 END
 	// !DECL 0x0040e9f0 BEGIN
-	/* 40E9F0 */ static CColorSet* Create();
+	/* 40E9F0 */ static void* __cdecl Create();
 	// !DECL 0x0040e9f0 END
 	// !DECL 0x0040ea80 BEGIN
 	// Generated from the virtual destructor.

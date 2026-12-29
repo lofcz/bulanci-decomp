@@ -25,7 +25,7 @@ public:
 	/* 40B870 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040b870 END
 	// !DECL 0x0040eaa0 BEGIN
-	/* 40EAA0 */ static CDSAnim* Create();
+	/* 40EAA0 */ static void* __cdecl Create();
 	// !DECL 0x0040eaa0 END
 };
 STATIC_ASSERT(sizeof(CBulAnim) == 0xd4);

@@ -3,6 +3,14 @@
 #include "CDSApp.h"
 #include "CDSClassRegistry.h"
 
+// !FUNC 0x0047b650 BEGIN
+ClassRegEntry colorSetClass(0x7e6, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CColorSet::Create);
+// !FUNC 0x0047b650 END
+
+// !FUNC 0x0047e060 BEGIN
+// Compiler-generated exit callback for colorSetClass.
+// !FUNC 0x0047e060 END
+
 extern CDSClassRegistry imageInterface;
 
 // The linker folded these view data methods with CRadio.
@@ -41,7 +49,7 @@ void CColorSet::Render() {
 // !FUNC 0x0040b780 BEGIN
 /* 40B780-40B786 00006 */
 char** CColorSet::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3558);
+    return reinterpret_cast<char**>(&colorSetClass);
 }
 // !FUNC 0x0040b780 END
 
@@ -84,7 +92,7 @@ void CColorSet::LoadViewData(const void* data) {
 
 // !FUNC 0x0040e9f0 BEGIN
 /* 40E9F0-40EA7D 0008D */
-CColorSet* CColorSet::Create() {
+void* __cdecl CColorSet::Create() {
     return new CColorSet;
 }
 // !FUNC 0x0040e9f0 END

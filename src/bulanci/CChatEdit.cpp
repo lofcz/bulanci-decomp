@@ -2,11 +2,20 @@
 #include "CColorSwitch.h"
 #include "CGame.h"
 #include "CChatList.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047b7a0 BEGIN
+ClassRegEntry chatEditClass(0x7f8, reinterpret_cast<ClassRegEntry*>(&DAT_004b33f4), CChatEdit::Allocate);
+// !FUNC 0x0047b7a0 END
+
+// !FUNC 0x0047e0d0 BEGIN
+// Compiler-generated exit callback for chatEditClass.
+// !FUNC 0x0047e0d0 END
 
 // !FUNC 0x0040b9f0 BEGIN
 /* 40B9F0-40B9F6 00006 */
 char** CChatEdit::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b35dc);
+    return reinterpret_cast<char**>(&chatEditClass);
 }
 // !FUNC 0x0040b9f0 END
 
@@ -46,7 +55,7 @@ inline CChatEdit::CChatEdit() {}
 
 // !FUNC 0x0040eca0 BEGIN
 /* 40ECA0-40ED1B 0007B */
-CChatEdit* CChatEdit::Allocate() {
+void* __cdecl CChatEdit::Allocate() {
     return new CChatEdit;
 }
 // !FUNC 0x0040eca0 END

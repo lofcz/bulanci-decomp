@@ -21,7 +21,7 @@ public:
 	/* 40CEE0 */ bool CDSView_OnKeyDown(uchar key, bool repeat);
 	// !DECL 0x0040cee0 END
 	// !DECL 0x0040eca0 BEGIN
-	/* 40ECA0 */ static CChatEdit* Allocate();
+	/* 40ECA0 */ static void* __cdecl Allocate();
 	// !DECL 0x0040eca0 END
 };
 

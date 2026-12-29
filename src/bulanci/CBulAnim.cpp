@@ -1,5 +1,16 @@
 #include "CBulAnim.h"
 #include "CGame.h"
+#include "CDSClassRegistry.h"
+
+extern ClassRegEntry dsAnimClass;
+
+// !FUNC 0x0047b710 BEGIN
+ClassRegEntry bulAnimClass(0x815, &dsAnimClass, CBulAnim::Create);
+// !FUNC 0x0047b710 END
+
+// !FUNC 0x0047e0a0 BEGIN
+// Compiler-generated exit callback for bulAnimClass.
+// !FUNC 0x0047e0a0 END
 
 // !FUNC 0x0040afd0 BEGIN
 /* 40AFD0-40B015 00045 */
@@ -35,13 +46,13 @@ void CBulAnim::OnShow(uchar shown) {
 // !FUNC 0x0040b870 BEGIN
 /* 40B870-40B876 00006 */
 char** CBulAnim::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b35a0);
+    return reinterpret_cast<char**>(&bulAnimClass);
 }
 // !FUNC 0x0040b870 END
 
 // !FUNC 0x0040eaa0 BEGIN
 /* 40EAA0-40EB29 00089 */
-CDSAnim* CBulAnim::Create() {
+void* __cdecl CBulAnim::Create() {
     return new CBulAnim;
 }
 // !FUNC 0x0040eaa0 END

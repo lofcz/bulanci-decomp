@@ -38,7 +38,7 @@ public:
 	/* 40E120 */ ~CScore();
 	// !DECL 0x0040e120 END
 	// !DECL 0x0040efd0 BEGIN
-	/* 40EFD0 */ static CScore* Create();
+	/* 40EFD0 */ static void* __cdecl Create();
 	// !DECL 0x0040efd0 END
 	// !DECL 0x0040f070 BEGIN
 	// Generated from the virtual destructor.

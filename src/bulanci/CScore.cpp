@@ -1,4 +1,13 @@
 #include "CScore.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047b860 BEGIN
+ClassRegEntry scoreClass(0x7ff, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CScore::Create);
+// !FUNC 0x0047b860 END
+
+// !FUNC 0x0047e110 BEGIN
+// Compiler-generated exit callback for scoreClass.
+// !FUNC 0x0047e110 END
 
 // !FUNC 0x0040abd0 BEGIN
 /* 40ABD0-40ABDF 0000F */
@@ -21,7 +30,7 @@ bool CScore::CDSView_OnKeyDown(uchar key, bool repeat) {
 // !FUNC 0x0040bdd0 BEGIN
 /* 40BDD0-40BDD6 00006 */
 char** CScore::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b362c);
+    return reinterpret_cast<char**>(&scoreClass);
 }
 // !FUNC 0x0040bdd0 END
 
@@ -46,7 +55,7 @@ CScore::~CScore() {
 
 // !FUNC 0x0040efd0 BEGIN
 /* 40EFD0-40F064 00094 */
-CScore* CScore::Create() {
+void* __cdecl CScore::Create() {
     return new CScore;
 }
 // !FUNC 0x0040efd0 END
