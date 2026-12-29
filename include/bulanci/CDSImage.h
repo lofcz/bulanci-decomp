@@ -49,13 +49,6 @@ public:
 		uchar id;
 		Point position;
 	};
-	struct Subscriber {
-		virtual void OnDirty(Raster* image, const RECT* area, uint flags) = 0;
-		virtual void OnMove(Raster* image, const Point* delta) = 0;
-		virtual void OnTrackSwitch(Raster* image, void* track) = 0;
-		virtual void OnRegions(Raster* image, int count, const Region* regions) = 0;
-		virtual void OnFrameTime(Raster* image, uint time) = 0;
-	};
 
 	struct Plane {
 		uchar* data;
@@ -92,13 +85,13 @@ public:
 	/* 4255E0 */ virtual uchar* GetInterfaceTypeInfo();
 	// !DECL 0x004255e0 END
 
-	Subscriber* SubscriberAt(int index) const {
-		return static_cast<Subscriber*>(subscribers.entries[index]);
+	ODSImage* SubscriberAt(int index) const {
+		return static_cast<ODSImage*>(subscribers.entries[index]);
 	}
-	void Subscribe(Subscriber* observer) {
+	void Subscribe(ODSImage* observer) {
 		subscribers.Insert(observer, NULL, true);
 	}
-	void Unsubscribe(Subscriber* observer) {
+	void Unsubscribe(ODSImage* observer) {
 		int index = subscribers.IndexOf(observer);
 		if (index >= 0)
 			subscribers.RemoveRange(index, 1);

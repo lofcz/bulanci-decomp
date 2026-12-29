@@ -1,4 +1,5 @@
 #include "CDSImage.h"
+#include "ODSImage.h"
 #include "CDSAllocator.h"
 
 // !PROLOGUE BEGIN
