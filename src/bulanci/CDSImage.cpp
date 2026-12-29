@@ -6,6 +6,7 @@
 #include "IDSStream.h"
 #include "Runtime.h"
 #include "CDSBlit.h"
+#include "CDSRasterBlit.h"
 #include "CDSBackBuffer.h"
 #include "CDSRect.h"
 #include <math.h>
@@ -40,6 +41,22 @@ static inline void AllocatePlane(uchar*& plane, size_t size) {
 inline IDSImage::Plane::~Plane() {
     if (data)
         DAT_004b7c94.Free(data);
+}
+
+static inline CDSRect BlitBounds(const RECT* area, const IDSImage::Point& size) {
+    if (!area)
+        return CDSRect(0, 0, size.x, size.y);
+    return CDSRect(area->left, area->top, area->right, area->bottom);
+}
+
+static inline int RectWidth(const RECT& area) { return area.right - area.left; }
+static inline int RectHeight(const RECT& area) { return area.bottom - area.top; }
+
+static inline void TranslateRect(CDSRect& area, int x, int y) {
+    area.left += x;
+    area.top += y;
+    area.right += x;
+    area.bottom += y;
 }
 // !PROLOGUE END
 
@@ -466,7 +483,81 @@ void IDSImage::BlitOpaqueFallback(const RECT& dst, IDSImage* source, const RECT&
 
 // !FUNC 0x004368d0 BEGIN
 /* 4368D0-436C60 00390 */
-void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds, const uint* options) { STUB_BODY(); }
+void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds, const uint* options) {
+    const uchar* maskPlane = source->mask.data;
+    CDSRect dst = BlitBounds(destination, dimensions);
+    CDSRect src = BlitBounds(sourceBounds, source->dimensions);
+    if (dst.IsEmpty() || src.IsEmpty() ||
+        RectWidth(src) != RectWidth(dst) || RectHeight(src) != RectHeight(dst))
+        return;
+
+    // Intersect in each image's coordinates, then clip both to their common area.
+    int x = dst.left - src.left;
+    int y = dst.top - src.top;
+    if (src.Intersect(source->clip).IsEmpty() || dst.Intersect(clip).IsEmpty())
+        return;
+    TranslateRect(src, x, y);
+    if (src.Intersect(dst).IsEmpty())
+        return;
+    dst = src;
+    TranslateRect(src, -x, -y);
+
+    enum { OverrideKey = 1, OverrideOpacity = 4, OverridePalette = 8,
+           ForceFallback = 0x10, OverrideMask = 0x20 };
+    int key = source->transparent;
+    int pair = source->format * CDSRasterBlit::FormatCount + format;
+    uint alpha = source->opacity * 0x10101;
+    const void* palette = source->GetPaletteBuffer();
+    bool fallback = false;
+    if (options || key != -1 || alpha != 0xffffff || maskPlane) {
+        if (options) {
+            if (options[0] & OverrideKey)
+                key = options[2];
+            if (options[0] & OverrideOpacity)
+                alpha = options[1];
+            if (options[0] & OverridePalette)
+                palette = reinterpret_cast<const void*>(options[4]);
+            if (options[0] & ForceFallback)
+                fallback = true;
+            if (options[0] & OverrideMask)
+                maskPlane = reinterpret_cast<const uchar*>(options[3]);
+        }
+
+        if (!fallback) {
+            if (alpha != 0xffffff) {
+                if (!alpha)
+                    return;
+                if (maskPlane && CDSRasterBlit::maskOpacity[pair]) {
+                    CDSRasterBlit::maskOpacity[pair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
+                        source->stride, stride, palette, key, maskPlane, source->dimensions.x, alpha);
+                    return;
+                }
+                if (CDSRasterBlit::opacity[pair]) {
+                    CDSRasterBlit::opacity[pair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
+                        source->stride, stride, palette, key, alpha);
+                    return;
+                }
+            }
+            if (maskPlane && CDSRasterBlit::mask[pair]) {
+                CDSRasterBlit::mask[pair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
+                    source->stride, stride, palette, key, maskPlane, source->dimensions.x);
+                return;
+            }
+            if (key != -1 && CDSRasterBlit::keyed[pair]) {
+                CDSRasterBlit::keyed[pair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
+                    source->stride, stride, palette, key);
+                return;
+            }
+        }
+    }
+
+    if (CDSRasterBlit::opaque[pair] && !fallback) {
+        CDSRasterBlit::opaque[pair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
+            source->stride, stride, palette, GetPaletteBuffer());
+    } else {
+        BlitOpaqueFallback(dst, source, src);
+    }
+}
 // !FUNC 0x004368d0 END
 
 // !FUNC 0x00436c60 BEGIN
