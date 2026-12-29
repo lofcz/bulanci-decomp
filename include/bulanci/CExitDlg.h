@@ -5,6 +5,7 @@
 class CAnim;
 
 class CExitDlg : public CWindow {
+    enum { PanelLeft = 221, PanelTop = 24 };
     CAnim* animation;
     uint reserved[2];
 

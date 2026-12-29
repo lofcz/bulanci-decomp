@@ -1,4 +1,5 @@
 #include "CExitDlg.h"
+#include "DialogLayout.h"
 #include "GameResource.h"
 #include "CAnim.h"
 #include "IDSStream.h"
@@ -22,7 +23,8 @@ void CExitDlg::OnCommand(ushort message, uint first, uint second) {
     }
 }
 
-CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
+CExitDlg::CExitDlg() : CWindow(ViewRect(PanelLeft, PanelTop, 762, 569), false) {
+    using namespace DialogLayout;
     IDSStorage* resources = dsApp->resources;
     animation = NULL;
     reserved[0] = 0;
@@ -44,8 +46,8 @@ CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
 
     AddChild(new CStaticText(
         IDSImage::Point(40, 72), gameTexts[GameText::AboutGame], 2, GameResource::DefaultFont));
-    AddChild(new CButton(IDSImage::Point(49, 492), gameTexts[GameText::EndGame], CDSEventRecord::Quit, true,
-                         CButton::Silent, NULL));
+    AddChild(new CButton(IDSImage::Point(MenuButtonX - PanelLeft, MenuButtonY - PanelTop),
+                         gameTexts[GameText::EndGame], CDSEventRecord::Quit, true, CButton::Silent, NULL));
 }
 
 ClassRegEntry* CExitDlg::GetObjectClassTable() {

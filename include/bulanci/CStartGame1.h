@@ -20,6 +20,8 @@ class CStartGame1 : public CWindow, public IDSUpdated {
     CStaticText* localPlayersHeader;
     CStaticText* startPrompt;
 
+    bool IsTraining() const;
+
 public:
     enum { ClassId = 0x7d9 };
     static ClassRegEntry classInfo;

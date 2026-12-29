@@ -26,7 +26,7 @@ CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
     AddChild(balanceLabel);
     balanceBar = new CVolume(ViewRect(25, 42, 270, 80), volumeImages);
     AddChild(balanceBar);
-    balanceBar->SetRange(-Midpoint, Midpoint);
+    balanceBar->SetRange(-EqualMixPercent, EqualMixPercent);
     AddChild(new CButton(Point(buttonLeft, bounds.bottom - ButtonRowHeight), gameTexts[GameText::Ok],
                          CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL));
     AddChild(new CButton(
@@ -41,7 +41,7 @@ ClassRegEntry* CSetupDlg::GetObjectClassTable() {
 void CSetupDlg::UpdateVolumeLabel(int balance) {
     CDsString label;
     const wchar_t* format = gameTexts[GameText::VolumeBalance];
-    label.Format(format, Midpoint - balance, Midpoint + balance);
+    label.Format(format, MusicPercent(balance), EffectsPercent(balance));
     balanceLabel->SetLabel(label);
 }
 

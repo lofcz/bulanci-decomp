@@ -6,7 +6,11 @@
 class CStaticText;
 
 class CSetupDlg : public CWindow {
-    enum { Midpoint = 50 };
+    enum { EqualMixPercent = 50 };
+
+    static int MusicPercent(int balance) { return EqualMixPercent - balance; }
+    static int EffectsPercent(int balance) { return EqualMixPercent + balance; }
+
     CVolume* balanceBar;
     CStaticText* balanceLabel;
 

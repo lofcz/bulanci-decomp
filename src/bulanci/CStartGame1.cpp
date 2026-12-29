@@ -13,9 +13,13 @@ ClassRegEntry CStartGame1::classInfo(ClassId, &CWindow::classInfo, CreateObject)
 CDSInterfaceLink CStartGame1::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CStartGame1, IDSUpdated>);
 
+inline bool CStartGame1::IsTraining() const {
+    return totalPlayers->GetSelected() == OnePlayer &&
+           sessionMode->GetSelected() == CBulanciConfigStore::CreateGame;
+}
+
 void CStartGame1::UpdateConnectionVisibility() {
-    if (totalPlayers->GetSelected() == OnePlayer &&
-        sessionMode->GetSelected() == CBulanciConfigStore::CreateGame) {
+    if (IsTraining()) {
         connectionType->Hide();
         connectionHeader->Hide();
     } else if (totalPlayers->GetSelected() > localPlayers->GetSelected() ||
@@ -112,7 +116,7 @@ void CStartGame1::CreateControls(bool redraw) {
     connectionType->AddOption(gameTexts[GameText::TcpIp], 0);
     connectionType->AddOption(gameTexts[GameText::Ipx], 0);
     AddChild(connectionType);
-    AddChild(new CButton(Point(LobbyButtonX - PanelLeft, LobbyButtonY - PanelTop), gameTexts[GameText::Next],
+    AddChild(new CButton(Point(MenuButtonX - PanelLeft, MenuButtonY - PanelTop), gameTexts[GameText::Next],
                          GameEvent::OpenSession, true, CDSAudioBank::IconClickSample, NULL));
 
     startPrompt = NULL;
@@ -127,8 +131,7 @@ ClassRegEntry* CStartGame1::GetObjectClassTable() {
 }
 
 void CStartGame1::ApplyLocalPlayersConstraints() {
-    if (totalPlayers->GetSelected() == OnePlayer &&
-        sessionMode->GetSelected() == CBulanciConfigStore::CreateGame) {
+    if (IsTraining()) {
         localPlayers->SetSelected(OnePlayer);
         localPlayers->Hide();
         localPlayersHeader->Hide();
