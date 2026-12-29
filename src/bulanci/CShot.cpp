@@ -1,51 +1,14 @@
 #include "CShot.h"
 #include "_Globals.h"
 #include "CDSApp.h"
-#include "CGaming.h"
 #include "CExplosion.h"
 
 // !FUNC 0x004170e0 BEGIN
 /* 4170E0-4170E6 00006 */
-uchar* CShot::CShot_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b37bc);
+char** CShot::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b37bc);
 }
 // !FUNC 0x004170e0 END
-
-// !FUNC 0x004170f0 BEGIN
-/* 4170F0-41714D 0005D */
-// Virtual destructor generated from CGameView and IDSUpdated.
-// !FUNC 0x004170f0 END
-
-// !FUNC 0x00417150 BEGIN
-/* 417150-417158 00008 */
-uchar CShot::CShot_DtorScalar_thunk_Sub18(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00417150 END
-
-// !FUNC 0x00417160 BEGIN
-/* 417160-417168 00008 */
-uchar CShot::CShot_DtorScalar_thunk_Sub4(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00417160 END
-
-// !FUNC 0x00417170 BEGIN
-/* 417170-41717B 0000B */
-uchar CShot::CShot_DtorScalar_thunk_Sub88(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00417170 END
-
-// !FUNC 0x00417180 BEGIN
-/* 417180-417188 00008 */
-uchar CShot::CShot_DtorScalar_thunk_Sub10(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00417180 END
-
-// !FUNC 0x00417190 BEGIN
-/* 417190-4171AE 0001E */
-// Q14: Explicit scalar deleting destructor.
-void* CShot::CShot_DtorScalar(uint flags) {
-    this->CShot::~CShot();
-    if (flags & 1)
-        ::operator delete(this);
-    return this;
-}
-// !FUNC 0x00417190 END
 
 // !FUNC 0x00417b30 BEGIN
 /* 417B30-417BC6 00096 */
@@ -84,11 +47,6 @@ void CShot::CShot_Draw() {
     }
 }
 // !FUNC 0x00417bd0 END
-
-// !FUNC 0x00418ed0 BEGIN
-/* 418ED0-418EDB 0000B */
-uchar CShot::CShot_ReleaseViaVtable_thunk_Sub88(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00418ed0 END
 
 // !FUNC 0x00418f70 BEGIN
 /* 418F70-418FD7 00067 */
@@ -157,11 +115,6 @@ void CShot::OnTimer(uint) {
 }
 // !FUNC 0x00419b40 END
 
-// !FUNC 0x0041a980 BEGIN
-/* 41A980-41A98B 0000B */
-uchar CShot::CDSChain_AdjustThisOffset_ThisMinus84(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0041a980 END
-
 // !FUNC 0x0041b1d0 BEGIN
 /* 41B1D0-41B203 00033 */
 void CShot::CShot_SchedulerTick(void* queue) {
@@ -223,11 +176,6 @@ void CShot::CShot_Update(RECT* destination) {
     }
 }
 // !FUNC 0x0041df60 END
-
-// !FUNC 0x0041edf0 BEGIN
-/* 41EDF0-41EFAB 001BB */
-uchar CShot::CShot_Ctor(int* param_1, CGameView* param_2, uchar param_3, uchar param_4, uchar param_5, int param_6) { STUB_BODY(); return 0; }
-// !FUNC 0x0041edf0 END
 
 // !FUNC 0x0041dd70 BEGIN
 /* 41DD70-41DE5C 000EC */
