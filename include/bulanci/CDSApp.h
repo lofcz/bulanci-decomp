@@ -27,7 +27,11 @@ struct IDirectDraw;
 class CDSApp : public CDSView {
     struct MousePosition {
         int coordinates[2];
-        MousePosition() { coordinates[0] = 0; coordinates[1] = 0; }
+        MousePosition() { Set(0, 0); }
+        void Set(int x, int y) {
+            coordinates[0] = x;
+            coordinates[1] = y;
+        }
         operator const int*() const { return coordinates; }
         operator int*() { return coordinates; }
     };
@@ -127,7 +131,7 @@ public:
 	// !DECL 0x00467430 END
 	virtual void SetCommandLine(const wchar_t*) {}
 	// !DECL 0x0042a660 BEGIN
-	/* 42A660 */ virtual int WndProcDispatch(uint message, WPARAM key, LPARAM coordinates);
+	/* 42A660 */ virtual int WndProcDispatch(uint message, WPARAM wParam, LPARAM lParam);
 	// !DECL 0x0042a660 END
 	// !DECL 0x00429d00 BEGIN
 	/* 429D00 */ virtual void OnActivateApp(bool activate);
@@ -148,7 +152,7 @@ public:
 	/* 429BB0 */ void OnDestroy();
 	// !DECL 0x00429bb0 END
 	// !DECL 0x00429c00 BEGIN
-	/* 429C00 */ static LRESULT __stdcall WindowProc(HWND window, UINT message, WPARAM key, LPARAM coordinates);
+	/* 429C00 */ static LRESULT __stdcall WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 	// !DECL 0x00429c00 END
 	// !DECL 0x00429cc0 BEGIN
 	/* 429CC0 */ void QueueKeyEvent(ushort category, uchar key, bool systemKey);

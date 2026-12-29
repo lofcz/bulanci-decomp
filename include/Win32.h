@@ -70,6 +70,8 @@
 #define MK_RBUTTON 0x0002
 #define MK_SHIFT 0x0004
 #define MK_CONTROL 0x0008
+#define GET_X_LPARAM(value) ((int)(short)(value))
+#define GET_Y_LPARAM(value) ((int)(short)((DWORD)(value) >> 16))
 
 #define SM_CXSCREEN 0
 #define SM_CYSCREEN 1
@@ -139,7 +141,11 @@ typedef long LSTATUS;
 #define FAILED(hr) ((HRESULT)(hr) < 0)
 #define SUCCEEDED(hr) ((HRESULT)(hr) >= 0)
 #define E_FAIL ((HRESULT)0x80004005L)
+#define WAVE_FORMAT_PCM 0x0001
 #define DDLOCK_WAIT 0x00000001L
+#define DDSD_CAPS 0x00000001L
+#define DDSD_HEIGHT 0x00000002L
+#define DDSD_WIDTH 0x00000004L
 #define DDSCAPS_BACKBUFFER 0x00000004L
 #define DDSCAPS_PRIMARYSURFACE 0x00000200L
 #define DDSCL_FULLSCREEN 0x00000001L

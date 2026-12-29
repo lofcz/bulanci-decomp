@@ -340,7 +340,7 @@ void CDSApp::ReleaseResourceIndexSlots() {
 // !FUNC 0x0043c9f0 BEGIN
 /* 43C9F0-43CA3A 0004A */
 void CDSApp::CDSApp_FillPCMWaveFormat(tWAVEFORMATEX* format, ushort channels, uint rate, ushort bits) {
-    format->wFormatTag = 1; // WAVE_FORMAT_PCM
+    format->wFormatTag = WAVE_FORMAT_PCM;
     format->nChannels = channels;
     format->nSamplesPerSec = rate;
     format->wBitsPerSample = bits;
@@ -919,15 +919,15 @@ DrawSurface* CDSApp::CreateSurface(int width, int height, int caps) {
     memset(&desc, 0, sizeof(desc));
     desc.size = sizeof(desc);
     if (width != -1) {
-        desc.flags |= 4;
+        desc.flags |= DDSD_WIDTH;
         desc.width = width;
     }
     if (height != -1) {
-        desc.flags |= 2;
+        desc.flags |= DDSD_HEIGHT;
         desc.height = height;
     }
     if (caps != -1) {
-        desc.flags |= 1;
+        desc.flags |= DDSD_CAPS;
         desc.caps = caps;
     }
     DrawSurface* surface = 0;
@@ -960,12 +960,12 @@ void CDSApp::OnDestroy() {
 
 // !FUNC 0x00429c00 BEGIN
 /* 429C00-429CB6 000B6 */
-LRESULT __stdcall CDSApp::WindowProc(HWND window, UINT message, WPARAM key, LPARAM coordinates) {
+LRESULT __stdcall CDSApp::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     CDSApp* app = dsApp;
     if (app) {
         try {
-            if (app->WndProcDispatch(message, key, coordinates))
-                return DefWindowProcW(window, message, key, coordinates);
+            if (app->WndProcDispatch(message, wParam, lParam))
+                return DefWindowProcW(window, message, wParam, lParam);
             return 0;
         } catch (CDSException* error) {
             error->ReleaseObject();
@@ -1093,15 +1093,14 @@ void CDSApp::SetWindowed(bool enabled) {
 void CDSApp::QueueMouseEvent(ushort category, ushort buttons, LPARAM coordinates) {
     if (!active)
         return;
-    int x = static_cast<short>(coordinates);
-    int y = static_cast<short>(static_cast<uint>(coordinates) >> 16);
+    int x = GET_X_LPARAM(coordinates);
+    int y = GET_Y_LPARAM(coordinates);
     if (windowed) {
-        x = x * (bounds.right - bounds.left) / (displayBounds.right - displayBounds.left);
-        y = y * (bounds.bottom - bounds.top) / (displayBounds.bottom - displayBounds.top);
+        x = x * Width() / (displayBounds.right - displayBounds.left);
+        y = y * Height() / (displayBounds.bottom - displayBounds.top);
     }
     CDSEventRecord event;
-    queuedMousePosition[0] = x;
-    queuedMousePosition[1] = y;
+    queuedMousePosition.Set(x, y);
     memcpy(event.mouse, queuedMousePosition.coordinates, sizeof(event.mouse));
     event.category = category;
     event.buttons = buttons;
@@ -1111,65 +1110,66 @@ void CDSApp::QueueMouseEvent(ushort category, ushort buttons, LPARAM coordinates
 
 // !FUNC 0x0042a660 BEGIN
 /* 42A660-42A904 002A4 */
-int CDSApp::WndProcDispatch(uint message, WPARAM key, LPARAM coordinates) {
+int CDSApp::WndProcDispatch(uint message, WPARAM wParam, LPARAM lParam) {
+    const int modifiers = MK_SHIFT | MK_CONTROL;
     switch (message) {
-    case 0x10:
+    case WM_CLOSE:
         if (modalView)
-            modalView->PostEvent(0x100, 0x8004, 0, 0);
+            modalView->PostEvent(CDSEventRecord::Command, CDSEventRecord::Quit, 0, 0);
         return false;
-    case 2:
+    case WM_DESTROY:
         OnDestroy();
-        mainWindow = 0;
+        mainWindow = NULL;
         PostQuitMessage(0);
         return false;
-    case 0x1c:
-        OnActivateApp(static_cast<ushort>(key) != 0);
+    case WM_ACTIVATEAPP:
+        OnActivateApp(static_cast<ushort>(wParam) != 0);
         break;
-    case 0xf:
+    case WM_PAINT:
         if (active)
             Invalidate(&bounds, true);
         break;
-    case 0x20:
-        SetCursor(0);
+    case WM_SETCURSOR:
+        SetCursor(NULL);
         break;
-    case 0x100:
-        QueueKeyEvent(1, static_cast<uchar>(key), false);
+    case WM_KEYDOWN:
+        QueueKeyEvent(CDSEventRecord::KeyDown, static_cast<uchar>(wParam), false);
         break;
-    case 0x102:
-        QueueKeyEvent(4, static_cast<uchar>(key), false);
+    case WM_CHAR:
+        QueueKeyEvent(CDSEventRecord::Character, static_cast<uchar>(wParam), false);
         break;
-    case 0x101:
-        QueueKeyEvent(2, static_cast<uchar>(key), false);
+    case WM_KEYUP:
+        QueueKeyEvent(CDSEventRecord::KeyUp, static_cast<uchar>(wParam), false);
         break;
-    case 0x104:
-        QueueKeyEvent(1, static_cast<uchar>(key), true);
+    case WM_SYSKEYDOWN:
+        QueueKeyEvent(CDSEventRecord::KeyDown, static_cast<uchar>(wParam), true);
         break;
-    case 0x105:
-        if (static_cast<uchar>(key) == 13)
+    case WM_SYSKEYUP:
+        if (static_cast<uchar>(wParam) == VK_RETURN)
             SetWindowed(!windowed);
         else
-            QueueKeyEvent(2, static_cast<uchar>(key), true);
+            QueueKeyEvent(CDSEventRecord::KeyUp, static_cast<uchar>(wParam), true);
         break;
-    case 0x200:
-        QueueMouseEvent(8, 0, coordinates);
+    case WM_MOUSEMOVE:
+        QueueMouseEvent(CDSEventRecord::MouseMove, 0, lParam);
         break;
-    case 0x204:
-        QueueMouseEvent(0x10, (key & 12) | 2, coordinates);
+    case WM_RBUTTONDOWN:
+        QueueMouseEvent(CDSEventRecord::MouseDown, (wParam & modifiers) | MK_RBUTTON, lParam);
         return false;
-    case 0x201:
-        QueueMouseEvent(0x10, (key & 12) | 1, coordinates);
+    case WM_LBUTTONDOWN:
+        QueueMouseEvent(CDSEventRecord::MouseDown, (wParam & modifiers) | MK_LBUTTON, lParam);
         return false;
-    case 0x205:
-        QueueMouseEvent(0x20, (key & 12) | 2, coordinates);
+    case WM_RBUTTONUP:
+        QueueMouseEvent(CDSEventRecord::MouseUp, (wParam & modifiers) | MK_RBUTTON, lParam);
         return false;
-    case 0x202:
-        QueueMouseEvent(0x20, (key & 12) | 1, coordinates);
+    case WM_LBUTTONUP:
+        QueueMouseEvent(CDSEventRecord::MouseUp, (wParam & modifiers) | MK_LBUTTON, lParam);
         return false;
-    case 0x203:
-        QueueMouseEvent(0x40, (key & 12) | 1, coordinates);
+    case WM_LBUTTONDBLCLK:
+        QueueMouseEvent(CDSEventRecord::DoubleClick, (wParam & modifiers) | MK_LBUTTON, lParam);
         return false;
-    case 0x206:
-        QueueMouseEvent(0x40, (key & 12) | 2, coordinates);
+    case WM_RBUTTONDBLCLK:
+        QueueMouseEvent(CDSEventRecord::DoubleClick, (wParam & modifiers) | MK_RBUTTON, lParam);
         return false;
     }
     return true;
