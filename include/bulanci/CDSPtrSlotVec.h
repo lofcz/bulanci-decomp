@@ -9,6 +9,9 @@ public:
 	uint count;
 
 	CDSPtrSlotVec() : entries(0), count(0) {}
+	explicit CDSPtrSlotVec(int capacity) : entries(0), count(0) {
+		CDSPtrSlotVec_Resize(capacity);
+	}
 	~CDSPtrSlotVec() { CDSPtrSlotVec_Resize(0); }
 
 	// !DECL 0x00403240 BEGIN
