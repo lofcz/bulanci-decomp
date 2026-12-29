@@ -15,6 +15,7 @@ class CStartGame1 : public CWindow, public IDSUpdated {
     CDSView* totalPlayersHeader;
     CDSView* localPlayersHeader;
     CDSView* modalChild;
+    void AddChild(CDSView* child) { CDSView_AddChild(child, 0); }
 public:
 	// !DECL 0x0040fb90 BEGIN
 	/* 40FB90 */ static CStartGame1* CreateObject();
@@ -22,9 +23,6 @@ public:
     virtual uchar* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
-	// !DECL 0x00401280 BEGIN
-	/* 401280 */ static CGame* __stdcall CStartGame1_GetEmbeddedCGamePtr();
-	// !DECL 0x00401280 END
 	// !DECL 0x0040a860 BEGIN
 	/* 40A860 */ void CStartGame1_ApplyHostJoinVisibility();
 	// !DECL 0x0040a860 END

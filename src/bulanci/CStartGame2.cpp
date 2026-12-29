@@ -1,4 +1,7 @@
 #include "CStartGame2.h"
+#include "CColorSet.h"
+#include "CLevelList.h"
+#include "CButton.h"
 #include "CEdit.h"
 #include "CStaticText.h"
 #include "CGame.h"
@@ -60,8 +63,8 @@ void CStartGame2::OnTimer(uint) {
 // !FUNC 0x0040d570 BEGIN
 /* 40D570-40D6A3 00133 */
 void CStartGame2::UpdateGamemodeCaption() {
-    int limit;
-    uchar mode = game->GetModeAndScoreLimit(&limit);
+    uint limit;
+    uchar mode = game->GetModeAndScoreLimit(limit);
     CDsString text;
     const uint* messages = reinterpret_cast<const uint*>(&DAT_004ae6fc);
     const wchar_t* format = PTR_PTR_004afbbc[messages[mode]];
@@ -102,11 +105,11 @@ uchar CStartGame2::CStartGame2_OnBroadcast(short param_1, int param_2, uint para
 /* 40F610-40F7C6 001B6 */
 bool CStartGame2::CanLoseFocus(int reason) {
     if (ushort(reason) == 0x8002) {
-        uchar slot = game->config.defaults.field5;
-        uchar end = slot + game->config.defaults.field6;
+        uchar slot = game->FirstLocalPlayer();
+        uchar end = slot + game->LocalPlayerCount();
         while (slot < end) {
             CDsString name = game->GetPlayerName(slot);
-            for (uchar other = game->mode; other; ) {
+            for (uchar other = game->PlayerCount(); other; ) {
                 --other;
                 if (slot == other)
                     continue;

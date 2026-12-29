@@ -4,14 +4,6 @@
 #include "_Globals.h"
 #include "CBulanci.h"
 
-// !FUNC 0x00401280 BEGIN
-/* 401280-40128B 0000B */
-CGame* __stdcall CStartGame1::CStartGame1_GetEmbeddedCGamePtr() {
-    return static_cast<CBulanci*>(DAT_004b3b88)->GetGame();
-}
-// !FUNC 0x00401280 END
-
-
 // !FUNC 0x0040a860 BEGIN
 /* 40A860-40A8C0 00060 */
 void CStartGame1::CStartGame1_ApplyHostJoinVisibility() {
@@ -87,43 +79,42 @@ void CStartGame1::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
 
 // !FUNC 0x0040c650 BEGIN
 /* 40C650-40CC5D 0060D */
-// Unmatched. The original loads several labels into different registers.
 void CStartGame1::CStartGame1_BuildUi(bool redraw) {
     typedef CDSImage::Point Point;
     ClearAllChildren();
-    CDSView_AddChild(new CStaticText(Point(20, 20), PTR_PTR_004afbbc[34], 2, 0x100ae), 0);
+    AddChild(new CStaticText(Point(20, 20), PTR_PTR_004afbbc[34], 2, 0x100ae));
     gameType = new CRadio(Point(30, 45));
     gameType->AddOption(PTR_PTR_004afbbc[35], 0);
     gameType->AddOption(PTR_PTR_004afbbc[36], 0);
-    CDSView_AddChild(gameType, 0);
+    AddChild(gameType);
 
     totalPlayersHeader = new CStaticText(Point(20, 105), PTR_PTR_004afbbc[37], 2, 0x100ae);
-    CDSView_AddChild(totalPlayersHeader, 0);
+    AddChild(totalPlayersHeader);
     totalPlayers = new CRadio(Point(30, 130));
     totalPlayers->AddOption(PTR_PTR_004afbbc[107], 0);
     totalPlayers->AddOption(PTR_PTR_004afbbc[39], 0);
     totalPlayers->AddOption(PTR_PTR_004afbbc[40], 0);
     totalPlayers->AddOption(PTR_PTR_004afbbc[41], 0);
-    CDSView_AddChild(totalPlayers, 0);
+    AddChild(totalPlayers);
 
     localPlayersHeader = new CStaticText(Point(20, 223), PTR_PTR_004afbbc[42], 2, 0x100ae);
-    CDSView_AddChild(localPlayersHeader, 0);
+    AddChild(localPlayersHeader);
     localPlayers = new CRadio(Point(30, 248));
     localPlayers->AddOption(PTR_PTR_004afbbc[38], 0);
     localPlayers->AddOption(PTR_PTR_004afbbc[39], 0);
     localPlayers->AddOption(PTR_PTR_004afbbc[40], 0);
-    CDSView_AddChild(localPlayers, 0);
+    AddChild(localPlayers);
 
     hostHeader = new CStaticText(Point(20, 325), PTR_PTR_004afbbc[43], 2, 0x100ae);
-    CDSView_AddChild(hostHeader, 0);
+    AddChild(hostHeader);
     hostJoin = new CRadio(Point(30, 350));
     hostJoin->AddOption(PTR_PTR_004afbbc[44], 0);
     hostJoin->AddOption(PTR_PTR_004afbbc[45], 0);
-    CDSView_AddChild(hostJoin, 0);
-    CDSView_AddChild(new CButton(Point(20, 456), PTR_PTR_004afbbc[48], 0xcf, true, 20, 0), 0);
+    AddChild(hostJoin);
+    AddChild(new CButton(Point(20, 456), PTR_PTR_004afbbc[48], 0xcf, true, 20, 0));
 
     modalChild = 0;
-    CGame* game = CStartGame1_GetEmbeddedCGamePtr();
+    CGame* game = CBulanci::GetCurrentGame();
     LoadViewData(game->LobbySettings());
     if (redraw)
         Invalidate(0, false);
