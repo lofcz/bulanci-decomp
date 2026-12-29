@@ -6,6 +6,22 @@
 #include "IDSStream.h"
 #include <stddef.h>
 
+struct FlxHeader {
+    uint totalSize, frameSize, firstFrameOffset;
+    int transparent;
+    CDSImage::Point dimensions;
+    int format;
+    uint duration, lastFrame;
+};
+STATIC_ASSERT(sizeof(FlxHeader) == 0x24);
+
+static inline void AssignStream(IDSStream*& stream, IDSStream& source) {
+    _Globals::CDSObject_AddRef(&source);
+    if (stream)
+        stream->Release();
+    stream = &source;
+}
+
 static inline void AllocateFrameData(uchar*& data, size_t size) {
     _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
     if (data)
@@ -138,7 +154,22 @@ void* CDSFlxFile::ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00432ac0 BEGIN
 /* 432AC0-432B5D 0009D */
-void CDSFlxFile::CDSFlxFile_BindStream(int* param_1) { STUB_BODY(); }
+void CDSFlxFile::StreamHost::BindStream(IDSStream* source) {
+    CDSFlxFile* file = reinterpret_cast<CDSFlxFile*>(reinterpret_cast<uchar*>(this) - offsetof(CDSFlxFile, streamHost));
+    AssignStream(file->stream, *source);
+
+    FlxHeader header;
+    file->stream->ReadBytes(&header, sizeof(header));
+    file->bodyPosition = file->stream->TellPosition();
+    file->sequence.width = header.dimensions.x;
+    file->sequence.height = header.dimensions.y;
+    file->sequence.format = header.format;
+    file->sequence.SetTiming(header.duration, header.lastFrame);
+    file->dataSize = header.totalSize - sizeof(header);
+    file->firstFrameOffset = header.firstFrameOffset;
+    file->frameSize = header.frameSize;
+    file->transparent = header.transparent;
+}
 // !FUNC 0x00432ac0 END
 
 // !FUNC 0x00432b60 BEGIN

@@ -10,16 +10,28 @@ public:
 		int width, height, format;
 		uint duration, lastFrame;
 
+		void SetTiming(uint milliseconds, uint finalFrame) {
+			duration = milliseconds;
+			lastFrame = finalFrame;
+		}
+
 		// !DECL 0x00432b60 BEGIN
 		/* 432B60 */ void CloseStream();
 		// !DECL 0x00432b60 END
+	};
+
+	struct StreamHost {
+		const void* vtable;
+		// !DECL 0x00432ac0 BEGIN
+		/* 432AC0 */ void BindStream(IDSStream* source);
+		// !DECL 0x00432ac0 END
 	};
 
 	const void* vtable;
 	Sequence sequence;
 	const void* referencedVtable;
 	int refs;
-	const void* streamVtable;
+	StreamHost streamHost;
 	const void* resourceVtable;
 	void* chain;
 	longlong bodyPosition;
@@ -88,9 +100,6 @@ public:
 	// !DECL 0x00432aa0 BEGIN
 	/* 432AA0 */ void* ScalarDeletingDtor(uchar param_1);
 	// !DECL 0x00432aa0 END
-	// !DECL 0x00432ac0 BEGIN
-	/* 432AC0 */ void CDSFlxFile_BindStream(int* param_1);
-	// !DECL 0x00432ac0 END
 	// !DECL 0x00432be0 BEGIN
 	/* 432BE0 */ uchar CreateBoundClone(void* param_1);
 	// !DECL 0x00432be0 END
