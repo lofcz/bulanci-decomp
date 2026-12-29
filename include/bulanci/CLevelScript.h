@@ -205,7 +205,7 @@ public:
 	/* 41BB80 */ static int OpDefineTraceArea(CDSScript* script);
 	// !DECL 0x0041bb80 END
 	// !DECL 0x0041d820 BEGIN
-	/* 41D820 */ static CGameView* CLevelScriptOpExt_CreateImage(CDSScript* param_1);
+	/* 41D820 */ static int OpCreateBitmap(CDSScript* script);
 	// !DECL 0x0041d820 END
 	// !DECL 0x0041d8f0 BEGIN
 	/* 41D8F0 */ static int OpLoadPreface(CDSScript* script);

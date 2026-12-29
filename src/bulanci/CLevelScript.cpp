@@ -620,7 +620,15 @@ int CLevelScript::OpDefineTraceArea(CDSScript* script) {
 
 // !FUNC 0x0041d820 BEGIN
 /* 41D820-41D8E9 000C9 */
-CGameView* CLevelScript::CLevelScriptOpExt_CreateImage(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpCreateBitmap(CDSScript* script) {
+    CLevelScript* level = static_cast<CLevelScript*>(script);
+    int x = level->ReadSubExpr();
+    int y = level->ReadSubExpr();
+    CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
+    CDSRegisteredObject* resource = app->game.GetResource(level->ReadI32());
+    CDSImage::RasterRef image(resource);
+    return reinterpret_cast<int>(new CBitmap(x, y, image));
+}
 // !FUNC 0x0041d820 END
 
 // !FUNC 0x0041d8f0 BEGIN
