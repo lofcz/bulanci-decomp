@@ -1,5 +1,4 @@
 #include "CGame.h"
-#include "_Globals.h"
 
 // !FUNC 0x00401d00 BEGIN
 /* 401D00-401D21 00021 */
@@ -39,7 +38,7 @@ void CGame::CGame_InitPlayerSlotFromDefaults(int index) {
 
 // !FUNC 0x00412760 BEGIN
 /* 412760-412771 00011 */
-__declspec(noinline) uchar CGame::CGame_GetSlotProfileByte(uchar index) {
+uchar CGame::CGame_GetSlotProfileByte(uchar index) {
     return slots[index].settings.profile;
 }
 // !FUNC 0x00412760 END
@@ -84,11 +83,11 @@ uchar CGame::CGame_FindPlayerSlot(uchar player) {
 
 // !FUNC 0x00413120 BEGIN
 /* 413120-41315C 0003C */
-__declspec(noinline) int CGame::CGame_FindScheduledEventIndexByKey(uchar high, uchar low) {
+int CGame::CGame_FindScheduledEventIndexByKey(uchar high, uchar low) {
     uint key = (high << 8) + low;
-    for (int i = eventCount; i != 0; ) {
+    for (int i = events.size; i != 0; ) {
         --i;
-        if (events[i]->key == key)
+        if (static_cast<ScheduledEvent*>(events.entries[i])->key == key)
             return i;
     }
     return -1;
@@ -108,7 +107,7 @@ bool CGame::CGame_RemoveScheduledEventByKey(uchar high, uchar low, uchar skipRem
     if (!skipRemoval) {
         int index = CGame_FindScheduledEventIndexByKey(high, low);
         if (index >= 0)
-            reinterpret_cast<_Globals*>(&events)->CDynPtrArray_RemoveRange(index, 1);
+            events.RemoveRange(index, 1);
         else
             return false;
     }
@@ -120,7 +119,7 @@ bool CGame::CGame_RemoveScheduledEventByKey(uchar high, uchar low, uchar skipRem
 /* 413880-4138AB 0002B */
 CGame::ScheduledEvent* CGame::CGame_FindScheduledEventByKey(uchar high, uchar low) {
     int index = CGame_FindScheduledEventIndexByKey(high, low);
-    return index >= 0 ? events[index] : 0;
+    return index >= 0 ? static_cast<ScheduledEvent*>(events.entries[index]) : 0;
 }
 // !FUNC 0x00413880 END
 

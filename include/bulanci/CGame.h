@@ -2,6 +2,7 @@
 #define _C_GAME
 
 #include <globals.h>
+#include "CDynPtrArray.h"
 
 class CGame {
     friend class CBulanek;
@@ -61,9 +62,7 @@ class CGame {
     RoundSettings round;
     uchar unknown1AA[0x1f4 - 0x1aa];
     CGaming* gaming;
-    ScheduledEvent** events;
-    uint eventCapacity;
-    int eventCount;
+    CDynPtrArray events;
 public:
 	// !DECL 0x004125b0 BEGIN
 	/* 4125B0 */ bool IsPlayerAliveForLastMan(uchar slot) const;
