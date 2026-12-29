@@ -22,7 +22,6 @@ class CDSAudioPlayer;
 class CDSAudioVideoPlayer;
 class CDSBackBuffer;
 class CDSBitmap;
-class CDSBmpImage;
 class CDSChain;
 class CDSChained;
 class CDSCollection;

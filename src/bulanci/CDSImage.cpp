@@ -237,11 +237,6 @@ void CDSImage::RasterRef::Clear() {
     image = 0;
 }
 
-// !FUNC 0x00425580 BEGIN
-/* 425580-4255D9 00059 */
-CDSImage::CDSImage() throw() {}
-// !FUNC 0x00425580 END
-
 // !FUNC 0x00425620 BEGIN
 /* 425620-4256B5 00095 */
 CDSImage::CDSImage(const Point& size, int type, char packed) : IDSImage(size, type, packed) {}

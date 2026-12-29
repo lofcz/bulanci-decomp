@@ -241,7 +241,7 @@ public:
 	// !DECL 0x00437290 END
 	virtual CDSObject* GetOwner();
 	// !DECL 0x00425580 BEGIN
-	/* 425580 */ CDSImage() throw();
+	/* 425580 */ CDSImage() throw() {}
 	// !DECL 0x00425580 END
 	// !DECL 0x00425620 BEGIN
 	/* 425620 */ CDSImage(const Point& size, int type, char packed);
