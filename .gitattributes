@@ -1,0 +1,26 @@
+# Keep text normalized in the index on Linux and Windows.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Reference binaries, data archives and extracted media are byte-sensitive.
+*.exe binary
+*.dll binary
+*.obj binary
+*.pdb binary
+*.lib binary
+*.gdt binary
+*.bin binary
+*.pak binary
+*.pack binary
+*.eap binary
+*.eapres binary
+*.zip binary
+*.bmp binary
+*.gif binary
+*.ico binary
+*.jpg binary
+*.png binary
+*.ttf binary
+*.mp3 binary
+*.wav binary
