@@ -1,9 +1,24 @@
 #ifndef _C_D_S_RES_INFO
 #define _C_D_S_RES_INFO
 
-#include <globals.h>
+#include "IDSStreamable.h"
 
-class CDSResInfo {
+class __declspec(novtable) IDSResource : public IDSInterface {
+public:
+    CDSResInfo* info;
+    IDSResource() : info(0) {}
+    ~IDSResource() { Detach(); }
+    // !DECL 0x00434250 BEGIN
+    /* 434250 */ void Detach();
+    // !DECL 0x00434250 END
+};
+
+class CDSResInfo : public CDSObject::VirtualBase, public IDSStreamable {
+    friend class IDSResource;
+    uint resourceKey;
+    uint resourceSize;
+    CDSObject* owner;
+    CDSObject* resource;
 public:
 	// !DECL 0x004339f0 BEGIN
 	/* 4339F0 */ uchar* CDSResInfo_GetTypeInfo();
