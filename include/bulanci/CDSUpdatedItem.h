@@ -74,7 +74,7 @@ public:
 	/* 42F1E0 */ EventSlot* Scheduler_GetEventSlot(uint index);
 	// !DECL 0x0042f1e0 END
 	// !DECL 0x0042f210 BEGIN
-	/* 42F210 */ void Scheduler_RegisterEventSlot(uint index, uint delayMs, uint flags);
+	/* 42F210 */ EventSlot* Scheduler_RegisterEventSlot(uint index, uint delayMs, uint flags);
 	// !DECL 0x0042f210 END
 	// !DECL 0x0042f290 BEGIN
 	/* 42F290 */ void Scheduler_SetEventLastFireMs(uint index, int timeMs);

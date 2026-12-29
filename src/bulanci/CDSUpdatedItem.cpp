@@ -150,7 +150,7 @@ IDSUpdated::EventSlot* IDSUpdated::Scheduler_GetEventSlot(uint index) {
 
 // !FUNC 0x0042f210 BEGIN
 /* 42F210-42F285 00075 */
-void IDSUpdated::Scheduler_RegisterEventSlot(uint index, uint delayMs, uint flags) {
+IDSUpdated::EventSlot* IDSUpdated::Scheduler_RegisterEventSlot(uint index, uint delayMs, uint flags) {
     if (index == ~0u)
         index = slots.count;
     Scheduler_EnsureCapacity(index + 1);
@@ -168,6 +168,7 @@ void IDSUpdated::Scheduler_RegisterEventSlot(uint index, uint delayMs, uint flag
     slot->owner = this;
     slot->index = index;
     slot->field18 = 0;
+    return slot;
 }
 // !FUNC 0x0042f210 END
 
