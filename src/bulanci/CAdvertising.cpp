@@ -97,7 +97,7 @@ uchar CAdvertising::LoadSplashImage(uint param_1) { STUB_BODY(); return 0; }
 /* 401A10-401A6A 0005A */
 void CAdvertising::CAdvertising_dtor() {
     WindowCleanup cleanup = { this };
-    static_cast<IDSUpdated*>(this)->IDSUpdated_dtor();
+    static_cast<IDSUpdated*>(this)->IDSUpdated::~IDSUpdated();
 }
 // !FUNC 0x00401a10 END
 
