@@ -8,12 +8,6 @@ public:
 	// !DECL 0x00416790 BEGIN
 	/* 416790 */ uchar CMina_RenderAnimFrame(char param_1);
 	// !DECL 0x00416790 END
-	// !DECL 0x00419f70 BEGIN
-	/* 419F70 */ uchar CMina_CheckTraceAreasForSlot(uint* param_1);
-	// !DECL 0x00419f70 END
-	// !DECL 0x00419fd0 BEGIN
-	/* 419FD0 */ void CMina_UpdateTraceAreas(void* param_1);
-	// !DECL 0x00419fd0 END
 	// !DECL 0x0041a990 BEGIN
 	/* 41A990 */ uchar CMina_DefaultCtor(uchar param_1, uint param_2);
 	// !DECL 0x0041a990 END
@@ -47,9 +41,6 @@ public:
 	// !DECL 0x0041b210 BEGIN
 	/* 41B210 */ uchar CMina_OnSchedulerHook(void* param_1);
 	// !DECL 0x0041b210 END
-	// !DECL 0x0041b4a0 BEGIN
-	/* 41B4A0 */ uchar CMina_ReleaseDangerZoneNode(void* param_1);
-	// !DECL 0x0041b4a0 END
 	// !DECL 0x0041c010 BEGIN
 	/* 41C010 */ void CMina_dtor(uchar param_1);
 	// !DECL 0x0041c010 END

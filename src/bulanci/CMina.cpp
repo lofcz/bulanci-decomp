@@ -5,15 +5,7 @@
 uchar CMina::CMina_RenderAnimFrame(char param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00416790 END
 
-// !FUNC 0x00419f70 BEGIN
-/* 419F70-419FCA 0005A */
-uchar CMina::CMina_CheckTraceAreasForSlot(uint* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00419f70 END
 
-// !FUNC 0x00419fd0 BEGIN
-/* 419FD0-41A01C 0004C */
-void CMina::CMina_UpdateTraceAreas(void* param_1) { STUB_BODY(); }
-// !FUNC 0x00419fd0 END
 
 // !FUNC 0x0041a990 BEGIN
 /* 41A990-41AA26 00096 */
@@ -72,10 +64,6 @@ uchar CMina::CMina_ScalarDeletingDtor_thunk_Sub10(uchar param_1) { STUB_BODY(); 
 uchar CMina::CMina_OnSchedulerHook(void* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0041b210 END
 
-// !FUNC 0x0041b4a0 BEGIN
-/* 41B4A0-41B500 00060 */
-uchar CMina::CMina_ReleaseDangerZoneNode(void* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0041b4a0 END
 
 // !FUNC 0x0041c010 BEGIN
 /* 41C010-41C0CB 000BB */
