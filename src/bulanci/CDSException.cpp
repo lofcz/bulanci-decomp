@@ -1,5 +1,6 @@
 #include "CDSException.h"
 #include "CDSApiException.h"
+#include "CDSSimpleException.h"
 
 extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
 extern "C" const wchar_t* const* exceptionMessages;
@@ -96,3 +97,10 @@ void CDSApiException::CDSApiException_ThrowFromWin32(uint code) {
     throw exception;
 }
 // !FUNC 0x00434d50 END
+
+// !FUNC 0x00434da0 BEGIN
+/* 434DA0-434DC3 00023 */
+void* CDSSimpleException::CreateObject() {
+    return new CDSSimpleException;
+}
+// !FUNC 0x00434da0 END
