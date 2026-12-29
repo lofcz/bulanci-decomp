@@ -10,14 +10,28 @@
 #include <string.h>
 // !PROLOGUE END
 
-static uint radioImageKeys[5] = { 0x10079, 0x10077, 0x1007a, 0x10078, 0x1007b };
+namespace {
+    enum ControlImage {
+        ButtonHover = 0x1001e, ButtonNormal, ButtonPressed,
+        RadioUncheckedHover = 0x10077, RadioCheckedHover, RadioUnchecked, RadioChecked, RadioPressed
+    };
+    enum ControlColor {
+        NormalTint = 0x858585, FocusTint = 0x909090, DisabledTint = 0x303030,
+        FrameEdge = 0xb7b7b7, FrameGroove = 0x575757
+    };
+    const uint NoFill = ~0u;
+}
+
+static uint radioImageKeys[5] = {
+    RadioUnchecked, RadioUncheckedHover, RadioChecked, RadioCheckedHover, RadioPressed
+};
 uint defaultFontId = CStaticText::DefaultFont;
-static uint buttonImageKeys[3] = { 0x1001f, 0x1001e, 0x10020 };
+static uint buttonImageKeys[3] = { ButtonNormal, ButtonHover, ButtonPressed };
 const wchar_t* emptyControlText = L"";
 uint defaultTextColors[4] = { 0, 0xcecece, 0xadadad, 0x949494 };
 
 // !FUNC 0x0047b080 BEGIN
-ClassRegEntry radioClass(0x7d6, &viewClass, CRadio::CreateObject);
+ClassRegEntry radioClass(CRadio::ClassId, &viewClass, CRadio::CreateObject);
 // !FUNC 0x0047b080 END
 
 // !FUNC 0x0047de70 BEGIN
@@ -25,10 +39,9 @@ ClassRegEntry radioClass(0x7d6, &viewClass, CRadio::CreateObject);
 
 // !FUNC 0x00402f40 BEGIN
 int _Globals::WidgetStateFlags_ToTintColor(ushort flags) {
-    enum { Focused = 2, Disabled = 4 };
-    if (flags & Disabled)
-        return 0x303030;
-    return (flags & Focused) ? 0x909090 : 0x858585;
+    if (flags & CDSView::Disabled)
+        return DisabledTint;
+    return (flags & CDSView::Focused) ? FocusTint : NormalTint;
 }
 // !FUNC 0x00402f40 END
 
@@ -40,37 +53,37 @@ void* CRadio::CreateObject() {
 
 // !FUNC 0x00403d20 BEGIN
 void CRadio::SetItemEnabled(int index, bool enabled) {
-    Option* item = static_cast<Option*>(options.entries[index]);
+    Option* item = OptionAt(index);
     if (enabled)
-        item->flags &= ~1u;
+        item->flags &= ~Option::Disabled;
     else
-        item->flags |= 1;
+        item->flags |= Option::Disabled;
     Invalidate(0, false);
 }
 // !FUNC 0x00403d20 END
 
 // !FUNC 0x00402fb0 BEGIN
 void CRadio::OnMouseDown(const int*, ushort buttons) {
-    if (AcquireKeyboardFocus() && buttons == 1 && hovered != 0xff) {
+    if (AcquireKeyboardFocus() && buttons == MK_LBUTTON && hovered != NoOption) {
         pressed = hovered;
         ClaimModalFocusOnPress();
         Invalidate(0, false);
         tracking = true;
-        CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(1, 0, 14, 0, 0, true), false);
+        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+            CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::RadioPressSample, 0, 0, true), false);
     }
 }
 // !FUNC 0x00402fb0 END
 
 // !FUNC 0x00403010 BEGIN
 uint CRadio::GetViewDataSize() {
-    return 1;
+    return sizeof(selected);
 }
 // !FUNC 0x00403010 END
 
 // !FUNC 0x00403020 BEGIN
 void CRadio::OnMouseLeave(const int*) {
-    hovered = 0xff;
+    hovered = NoOption;
     Invalidate(0, false);
 }
 // !FUNC 0x00403020 END
@@ -84,54 +97,54 @@ static inline void SetRadioIconRect(RECT& area, const RECT& bounds, int side) {
 
 static inline void SetRadioLabelRect(RECT& area, int width, int side, const RECT& bounds) {
     area.top = bounds.top;
-    area.left = bounds.left + 11 + side;
-    area.right = area.left + width - side - 11;
+    area.left = bounds.left + CRadio::LabelGap + side;
+    area.right = area.left + width - side - CRadio::LabelGap;
     area.bottom = bounds.top + side;
 }
 
 // !FUNC 0x00403ac0 BEGIN
 void CRadio::Render() {
-    int side = images[0]->dimensions.y;
+    int side = images[Unchecked]->dimensions.y;
     RECT icon, label;
     SetRadioIconRect(icon, screenBounds, side);
     SetRadioLabelRect(label, screenBounds.right - screenBounds.left, side, screenBounds);
     uint tint = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
-    if (tint != 0x909090) {
-        for (int i = 0; i < 5; ++i)
+    if (tint != FocusTint) {
+        for (int i = 0; i < ImageCount; ++i)
             images[i]->opacity = static_cast<uchar>(tint);
         style.color = tint;
     }
     CDSApp* app = dsApp;
     IDSImage* raster = app->GetBackBuffer();
-    uchar rows = static_cast<uchar>(options.size);
+    uchar rows = static_cast<uchar>(choices.size);
     for (uchar row = 0; row < rows; ++row) {
-        Option* item = static_cast<Option*>(options.entries[row]);
-        int state = 4;
+        Option* item = OptionAt(row);
+        int state = PressedImage;
         if (row != pressed) {
-            state = 0;
+            state = Unchecked;
             if (row == selected)
-                state = 2;
+                state = Checked;
             if (row == hovered)
                 ++state;
         }
-        if (item->flags & 1) {
+        if (item->flags & Option::Disabled) {
             images[state]->opacity = 0x30;
-            style.color = 0x303030;
+            style.color = DisabledTint;
         }
         raster->BlitDispatch(&icon, images[state], 0, 0);
         font->LayOutAndRender(
             CStaticText::DisplayText(item->label), &label, raster, style);
-        if (item->flags & 1) {
+        if (item->flags & Option::Disabled) {
             images[state]->opacity = static_cast<uchar>(tint);
             style.color = tint;
         }
-        icon.top += side + 2;
-        icon.bottom += side + 2;
-        label.top += side + 2;
-        label.bottom += side + 2;
+        icon.top += side + RowGap;
+        icon.bottom += side + RowGap;
+        label.top += side + RowGap;
+        label.bottom += side + RowGap;
     }
-    if (tint != 0x909090) {
-        for (int i = 0; i < 5; ++i)
+    if (tint != FocusTint) {
+        for (int i = 0; i < ImageCount; ++i)
             images[i]->opacity = 255;
         style.color = CDSFont::TextStyle::UseGlyphColors;
     }
@@ -142,7 +155,8 @@ void CRadio::Render() {
 void CRadio::SetSelected(uchar index) {
     if (index != selected) {
         selected = index;
-        SendEventIfPresent(parent, 0x400, 0xce, reinterpret_cast<uint>(this), 0);
+        SendEventIfPresent(parent, CDSEventRecord::Broadcast, GameEvent::RadioChanged,
+                           reinterpret_cast<uint>(this), 0);
         Invalidate(0, false);
     }
 }
@@ -156,20 +170,19 @@ void CRadio::LoadViewData(const void* data) {
 
 // !FUNC 0x00405240 BEGIN
 void CRadio::OnMouseUp(const int*, ushort buttons) {
-    if ((buttons & 1) && pressed != 0xff) {
+    if ((buttons & MK_LBUTTON) && pressed != NoOption) {
         CDSView_OnMouseUpModalInputRefresh();
         tracking = false;
         if (hovered == pressed)
             SetSelected(pressed);
         Invalidate(0, false);
-        pressed = 0xff;
+        pressed = NoOption;
     }
 }
 // !FUNC 0x00405240 END
 
 // !FUNC 0x00407300 BEGIN
-CRadio::CRadio() {
-}
+CRadio::CRadio() {}
 // !FUNC 0x00407300 END
 
 // !FUNC 0x004073a0 BEGIN
@@ -189,10 +202,10 @@ ClassRegEntry* CRadio::GetObjectClassTable() {
 
 // !FUNC 0x00407500 BEGIN
 CRadio::~CRadio() {
-    int remaining = options.size;
+    int remaining = choices.size;
     while (remaining)
-        delete static_cast<Option*>(options.entries[--remaining]);
-    options.Clear();
+        delete OptionAt(--remaining);
+    choices.Clear();
 }
 // !FUNC 0x00407500 END
 
@@ -202,20 +215,21 @@ CRadio::~CRadio() {
 // !FUNC 0x00408540 BEGIN
 CRadio::CRadio(CDSImage::Point location) {
     IDSStorage* catalog = dsApp->resources;
-    ViewRect& rect = reinterpret_cast<ViewRect&>(bounds);
-    rect.topLeft = rect.bottomRight = location;
+    CDSRect::Corner& end = bounds.BottomRight();
+    end.Set(location.x, location.y);
+    bounds.TopLeft().Set(end);
     style.color = CDSFont::TextStyle::UseGlyphColors;
-    style.flags = 4;
+    style.flags = CDSFont::TextStyle::Middle;
     style.charSpacing = 2;
     style.lineSpacing = 0;
     font.Reset(static_cast<CDSFont*>(catalog->GetResource(defaultFontId, 0)));
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < ImageCount; ++i)
         images[i].AssignResource(catalog->GetResource(radioImageKeys[i], 0));
-    hovered = pressed = selected = 0xff;
+    hovered = pressed = selected = NoOption;
     style.colors = defaultTextColors;
     tracking = false;
-    EnableEvents(0x78);
-    EnableOptions(1);
+    EnableEvents(CDSEventRecord::MouseEvents);
+    EnableOptions(Focusable);
 }
 // !FUNC 0x00408540 END
 
@@ -233,29 +247,30 @@ void CRadio::AddOption(CDsString label, uint flags) {
     CDSFont* face = font;
     face->LayOutAndRender(str, &text, 0, style);
     style.flags &= ~CDSFont::TextStyle::Fit;
-    int height = bounds.bottom - bounds.top + images[0]->dimensions.y;
-    if (options.size)
-        height += 2;
-    int current = bounds.right - bounds.left;
-    int width = images[0]->dimensions.x + text.right - text.left + 11;
-    if (current > width) width = current;
+    int height = Height() + images[Unchecked]->dimensions.y;
+    if (choices.size)
+        height += RowGap;
+    int current = Width();
+    int width = images[Unchecked]->dimensions.x + text.right - text.left + LabelGap;
+    if (current > width)
+        width = current;
     SetSize(width, height);
     Option* item = new Option;
     item->label = label;
     item->flags = flags;
-    options.Insert(item, 0, true);
+    choices.Insert(item, 0, true);
 }
 // !FUNC 0x004075f0 END
 
 // !FUNC 0x00405280 BEGIN
 uchar CRadio::HitTestRowAtPoint(const int* point) {
     if (!Contains(screenBounds, point[0], point[1]))
-        return 0xff;
-    int row = (point[1] - screenBounds.top) / (images[0]->dimensions.y + 2);
-    if (row < 0 || row >= options.size)
-        return 0xff;
-    Option* item = static_cast<Option*>(options.entries[row]);
-    return (item->flags & 1) ? 0xff : row;
+        return NoOption;
+    int row = (point[1] - screenBounds.top) / (images[Unchecked]->dimensions.y + RowGap);
+    if (row < 0 || row >= choices.size)
+        return NoOption;
+    Option* item = OptionAt(row);
+    return (item->flags & Option::Disabled) ? NoOption : row;
 }
 // !FUNC 0x00405280 END
 
@@ -348,9 +363,9 @@ void CStaticText::SetLayout(int charSpacing, int lineSpacing) {
 // !FUNC 0x004054d0 BEGIN
 void CStaticText::Render() {
     if (!customColor) {
-        style.color = 0x909090;
+        style.color = FocusTint;
         if (viewFlags & Disabled)
-            style.color = 0x303030;
+            style.color = DisabledTint;
     }
     RECT area = screenBounds;
     IDSImage* surface = dsApp->GetBackBuffer();
@@ -410,22 +425,21 @@ static inline uchar WindowKeyState(int key) {
 
 // !FUNC 0x00403d60 BEGIN
 bool CWindow::CDSView_OnKeyDown(uchar key, bool systemKey) {
-    enum { Tab = 9, Enter = 13, Escape = 27, Shift = 16, Control = 17 };
     switch (key) {
-    case Tab:
-        if (!systemKey && FocusSibling(!(WindowKeyState(Shift) & 1)))
+    case VK_TAB:
+        if (!systemKey && FocusSibling(!(WindowKeyState(VK_SHIFT) & 1)))
             return true;
         break;
-    case Escape:
+    case VK_ESCAPE:
         if (!systemKey) {
-            IDSEventHandler::PostEventIfPresent(static_cast<IDSEventHandler*>(this), 0x100, 0x8003, 0, 0);
+            PostEventIfPresent(this, CDSEventRecord::Command, CDSEventRecord::Cancel, 0, 0);
             return true;
         }
         break;
     }
     bool handled = CDSView::CDSView_OnKeyDown(key, systemKey);
-    if (!handled && key == Enter && !systemKey && !(WindowKeyState(Control) & 3)) {
-        IDSEventHandler::PostEventIfPresent(static_cast<IDSEventHandler*>(this), 0x400, 6, 0, 0);
+    if (!handled && key == VK_RETURN && !systemKey && !(WindowKeyState(VK_CONTROL) & 3)) {
+        PostEventIfPresent(this, CDSEventRecord::Broadcast, CDSEventRecord::DefaultAction, 0, 0);
         return true;
     }
     return handled;
@@ -438,24 +452,20 @@ ClassRegEntry* CWindow::GetObjectClassTable() {
 }
 // !FUNC 0x004049b0 END
 
-static inline void Inset(RECT& area, int border) {
-    area.left += border;
-    area.top += border;
-    area.right += border;
-    area.bottom += border;
-    area.right -= 2 * border;
-    area.bottom -= 2 * border;
+static inline void Inset(CDSRect& area, int border) {
+    area.Offset(border, border);
+    area.BottomRight().Offset(-2 * border, -2 * border);
 }
 
 // !FUNC 0x00404e80 BEGIN
 void DrawFrame(IDSImage* buffer, const RECT& bounds, int alpha, uint fill) {
-    RECT area = bounds;
-    buffer->DrawRectOutline(&area, 0xb7b7b7, alpha);
+    CDSRect area = bounds;
+    buffer->DrawRectOutline(&area, FrameEdge, alpha);
     Inset(area, 1);
-    buffer->DrawRectOutline(&area, 0x575757, alpha);
+    buffer->DrawRectOutline(&area, FrameGroove, alpha);
     Inset(area, 1);
-    buffer->DrawRectOutline(&area, 0xb7b7b7, alpha);
-    if (fill != 0xffffffff) {
+    buffer->DrawRectOutline(&area, FrameEdge, alpha);
+    if (fill != NoFill) {
         Inset(area, 1);
         buffer->FillRect(&area, fill, alpha);
     }
@@ -466,8 +476,8 @@ void DrawFrame(IDSImage* buffer, const RECT& bounds, int alpha, uint fill) {
 CWindow::CWindow(ViewRect rect, bool paintBackground) {
     rect.CopyTo(bounds);
     fillBackground = paintBackground;
-    EnableEvents(0x77f);
-    EnableOptions(1);
+    EnableEvents(CDSEventRecord::AllEvents);
+    EnableOptions(Focusable);
 }
 // !FUNC 0x00405560 END
 
@@ -511,14 +521,14 @@ bool CWindow::FocusSibling(bool forward) {
 // !FUNC 0x00401910 END
 
 // !FUNC 0x0047b0e0 BEGIN
-ClassRegEntry windowClass(0x7d8, &viewClass, CWindow::Create);
+ClassRegEntry windowClass(CWindow::ClassId, &viewClass, CWindow::Create);
 // !FUNC 0x0047b0e0 END
 
 // !FUNC 0x0047de90 BEGIN
 // !FUNC 0x0047de90 END
 
 // !FUNC 0x0047b110 BEGIN
-ClassRegEntry buttonClass(0x7da, &viewClass, CButton::CreateObject);
+ClassRegEntry buttonClass(CButton::ClassId, &viewClass, CButton::CreateObject);
 // !FUNC 0x0047b110 END
 
 // !FUNC 0x0047dea0 BEGIN
@@ -534,16 +544,16 @@ void CButton::OnMouseLeave(const int*) {
 
 // !FUNC 0x004030b0 BEGIN
 void CButton::PlayClickSound() {
-    if (clickSound != -1) {
+    if (clickSound != Silent) {
         CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(1, 0, clickSound, 0, 0, true), false);
+            CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, clickSound, 0, 0, true), false);
     }
 }
 // !FUNC 0x004030b0 END
 
 // !FUNC 0x004030e0 BEGIN
 void CButton::OnMouseDown(const int*, ushort buttons) {
-    if (buttons == 1 && AcquireKeyboardFocus()) {
+    if (buttons == MK_LBUTTON && AcquireKeyboardFocus()) {
         pressed = true;
         PlayClickSound();
         ClaimModalFocusOnPress();
@@ -554,33 +564,31 @@ void CButton::OnMouseDown(const int*, ushort buttons) {
 
 // !FUNC 0x00403f20 BEGIN
 void CButton::OnMouseUp(const int* point, ushort buttons) {
-    if ((buttons & 1) && pressed) {
+    if ((buttons & MK_LBUTTON) && pressed) {
         pressed = false;
         CDSView_OnMouseUpModalInputRefresh();
         Invalidate(0, false);
         if (HitTest(point))
-            IDSEventHandler::PostEventIfPresent(
-                static_cast<IDSEventHandler*>(parent), 0x100, command, 0, 0);
+            PostEventIfPresent(parent, CDSEventRecord::Command, command, 0, 0);
     }
 }
 // !FUNC 0x00403f20 END
 
 // !FUNC 0x00403f90 BEGIN
 bool CButton::CDSView_OnKeyDown(uchar key, bool systemKey) {
-    if (pressed || systemKey || (dsApp->keyState[0x11] & 3))
+    if (pressed || systemKey || (dsApp->keyState[VK_CONTROL] & 3))
         return false;
     switch (key) {
-    case 13:
-        IDSEventHandler::PostEventIfPresent(
-            static_cast<IDSEventHandler*>(parent), 0x100, command, 0, 0);
+    case VK_RETURN:
+        PostEventIfPresent(parent, CDSEventRecord::Command, command, 0, 0);
         PlayClickSound();
         return true;
-    case 37:
-    case 38:
+    case VK_LEFT:
+    case VK_UP:
         static_cast<CWindow*>(parent)->FocusSibling(false);
         return true;
-    case 39:
-    case 40:
+    case VK_RIGHT:
+    case VK_DOWN:
         static_cast<CWindow*>(parent)->FocusSibling(true);
         return true;
     }
@@ -590,10 +598,9 @@ bool CButton::CDSView_OnKeyDown(uchar key, bool systemKey) {
 
 // !FUNC 0x00404060 BEGIN
 void CButton::OnEvent(ushort message, uint, uint) {
-    if (!pressed && message == 6 && activateOnFocus &&
+    if (!pressed && message == CDSEventRecord::DefaultAction && defaultButton &&
         (viewFlags & (Visible | Disabled)) == Visible) {
-        IDSEventHandler::PostEventIfPresent(
-            static_cast<IDSEventHandler*>(parent), 0x100, command, 0, 0);
+        PostEventIfPresent(parent, CDSEventRecord::Command, command, 0, 0);
         PlayClickSound();
     }
 }
@@ -626,21 +633,21 @@ CButton::~CButton() {}
 // !FUNC 0x004056b0 BEGIN
 void CButton::Render() {
     int color = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
-    if (color != 0x909090) {
-        images[0]->opacity = uchar(color);
-        images[1]->opacity = uchar(color);
-        images[2]->opacity = uchar(color);
+    if (color != FocusTint) {
+        images[NormalImage]->opacity = uchar(color);
+        images[HoverImage]->opacity = uchar(color);
+        images[PressedImage]->opacity = uchar(color);
         style.color = color;
     }
 
-    int state = 0;
+    ImageState state = NormalImage;
     if (pressed)
-        state = 2;
+        state = PressedImage;
     else if (viewFlags & MouseOver)
-        state = 1;
+        state = HoverImage;
 
     IDSImage* surface = dsApp->GetBackBuffer();
-    surface->BlitDispatch(&screenBounds, images[state].image, 0, 0);
+    surface->BlitDispatch(&screenBounds, images[state], 0, 0);
     RECT area = screenBounds;
     if (pressed) {
         ++area.top;
@@ -648,10 +655,10 @@ void CButton::Render() {
     }
     font->LayOutAndRender(CStaticText::DisplayText(label), &area, surface, style);
 
-    if (color != 0x909090) {
-        images[0]->opacity = 255;
-        images[1]->opacity = 255;
-        images[2]->opacity = 255;
+    if (color != FocusTint) {
+        images[NormalImage]->opacity = 255;
+        images[HoverImage]->opacity = 255;
+        images[PressedImage]->opacity = 255;
         style.color = CDSFont::TextStyle::UseGlyphColors;
     }
 }
@@ -668,27 +675,29 @@ void* __cdecl CButton::CreateObject() {
 
 // !FUNC 0x004087f0 BEGIN
 CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId,
-                 bool focus, int sound, void* context) {
+                 bool isDefault, int sound, void* imageResources) {
     IDSStorage* catalog = dsApp->resources;
-    const uint* ids = static_cast<const uint*>(context);
+    const uint* ids = static_cast<const uint*>(imageResources);
     if (!ids)
         ids = buttonImageKeys;
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < ImageCount; ++i)
         images[i].AssignResource(catalog->GetResource(ids[i], 0));
     font.Reset(static_cast<CDSFont*>(catalog->GetResource(CStaticText::ButtonFont, 0)));
     style.color = CDSFont::TextStyle::UseGlyphColors;
-    style.flags = 5;
+    style.flags = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle;
     style.SetSpacing(1, 0);
     style.colors = defaultTextColors;
     bounds.SetOrigin(location);
-    bounds.SetSize(CDSImage::Point(images[0]->dimensions.x, images[0]->dimensions.y));
+    const CDSImage::Point& size = images[NormalImage]->dimensions;
+    bounds.SetSize(CDSImage::Point(size.x, size.y));
     label = caption;
     command = commandId;
-    activateOnFocus = focus;
+    defaultButton = isDefault;
     pressed = false;
     clickSound = sound;
-    EnableEvents(0x239);
-    EnableOptions(1);
+    EnableEvents(CDSEventRecord::KeyDown | CDSEventRecord::MouseMove | CDSEventRecord::MouseDown |
+                 CDSEventRecord::MouseUp | CDSEventRecord::Notify);
+    EnableOptions(Focusable);
 }
 // !FUNC 0x004087f0 END
 
@@ -764,7 +773,7 @@ void CScroller::Render() {
     CDSView::Render();
     IDSImage* surface = dsApp->GetBackBuffer();
     int tint = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
-    DrawFrame(surface, screenBounds, tint, ~0u);
+    DrawFrame(surface, screenBounds, tint, NoFill);
 
     CDSRect area(0, 0, 0, 0);
     GetContentRect(&area);
@@ -1353,7 +1362,7 @@ void* CListBoxItem::CreateObject() {
 void CListBox::RenderItem(const RECT& bounds, const CItemInfo* entry) {
     const CListBoxItem* item = static_cast<const CListBoxItem*>(entry);
     if (!item->IsSelected())
-        style.color = 0x858585;
+        style.color = NormalTint;
     RECT area = bounds;
     area.left += TextInset;
     area.right -= TextInset;
@@ -1584,7 +1593,7 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint 
 
 // !FUNC 0x004078f0 BEGIN
 bool CEdit::CDSView_OnKeyDown(uchar key, bool systemKey) {
-    if (systemKey || dsApp->keyState[0x11])
+    if (systemKey || dsApp->keyState[VK_CONTROL])
         return false;
 
     bool changed = true;
