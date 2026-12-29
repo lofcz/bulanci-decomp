@@ -452,9 +452,9 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
         if (kind > Pistol && !owner->GetAmmoForKind(kind) && !gaming->MissingFlags(CDSView::Modal)) {
             if (owner->IsLocalPlayer())
                 owner->PostEvent(CDSEventRecord::Notify, GameEvent::SyncWeapon, kind, 0);
-            if (owner->holdsSpecialPickup) {
+            if (owner->HoldsSpecialPickup()) {
                 gaming->SpawnSpecialPickupIfAllowed(false);
-                owner->holdsSpecialPickup = false;
+                owner->DropSpecialPickup();
             }
         }
         if (owner->GetSlot() > GameSlot::LastPlayer && !teleported) {

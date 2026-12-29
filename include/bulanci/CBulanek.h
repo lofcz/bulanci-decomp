@@ -10,7 +10,6 @@ struct DangerZoneNode;
 class CBulanek : public CGameView, public IDSUpdated, public ODSImage {
     static CDSInterfaceLink updatedLink;
 
-    friend class CWeapon;
     friend class CGaming;
 public:
     enum { ClassId = 0x7ec };
@@ -23,6 +22,11 @@ public:
     int GetFacing() const { return player.CurrentTrack(); }
     const CWeapon* GetWeapon() const { return weapon; }
     uchar GetReloadProgress() const { return reloadProgress; }
+    bool HoldsSpecialPickup() const { return holdsSpecialPickup; }
+    void DropSpecialPickup() { holdsSpecialPickup = false; }
+    bool IsScriptOpponentSlot() const {
+        return slot >= GameSlot::Opponent && slot < GameSlot::Opponent + GameSlot::PlayerCount;
+    }
     bool IsVampireSlot() const {
         return slot >= GameSlot::Vampire && slot < GameSlot::Vampire + GameSlot::PlayerCount;
     }
@@ -138,9 +142,6 @@ private:
 
     bool IsBotSlot() const {
         return slot > GameSlot::LastPlayer && !IsVampireSlot() && !IsScriptOpponentSlot();
-    }
-    bool IsScriptOpponentSlot() const {
-        return slot >= GameSlot::Opponent && slot < GameSlot::Opponent + GameSlot::PlayerCount;
     }
 };
 STATIC_ASSERT(sizeof(CBulanek) == 0x19c);

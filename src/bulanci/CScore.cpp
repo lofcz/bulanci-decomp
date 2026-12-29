@@ -123,14 +123,14 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         name->UseGlyphColors();
         AddChild(name);
         CDsString label;
-        const int deathCount = game->players[slot].deathCount;
+        const int deathCount = game->GetPlayerDeathCount(slot);
         const wchar_t* deathText = gameTexts[GameText::DeathsFormat];
         label.Format(deathText, deathCount);
         CStaticText* deaths = new CStaticText(StandLabelBounds(i, standWidth, 485, 15),
             label, 1, CenterText, GameResource::DefaultFont);
         deaths->UseGlyphColors();
         AddChild(deaths);
-        const uint score = game->players[slot].score;
+        const uint score = game->GetPlayerKills(slot);
         const wchar_t* scoreText = gameTexts[GameText::KillsFormat];
         label.Format(scoreText, score);
         CStaticText* kills = new CStaticText(StandLabelBounds(i, standWidth, 471, 15),
@@ -140,12 +140,12 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         uint colors[2] = {0, 0};
         y = 452;
         for (uchar other = 0; other < GameSlot::PlayerCount; ++other) {
-            if (static_cast<int>(game->players[slot].scoreBySlot[other]) > 0) {
+            if (static_cast<int>(game->GetPlayerKills(slot, other)) > 0) {
                 colors[1] = CGame::GetPlayerTint(game->GetPlayerColor(other)).value;
                 if (colors[1] == CGame::VampireTint)
                     colors[1] = 0x2f2f2f;
                 CDsString amount;
-                amount.Assign(static_cast<long>(game->players[slot].scoreBySlot[other]));
+                amount.Assign(static_cast<long>(game->GetPlayerKills(slot, other)));
                 CStaticText* marker = new CStaticText(ViewRect(scoreLeft[i] + MarkerOffset, y,
                     scoreLeft[i] + standWidth + MarkerOffset, y + LabelHeight),
                     L"\x1f", 1, CenterText, GameResource::DefaultFont);

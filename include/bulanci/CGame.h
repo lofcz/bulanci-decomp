@@ -23,7 +23,6 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
 
     friend class CBulanci;
     friend class CStartGame2;
-    friend class CScore;
     friend class CGaming;
     friend class CChatEdit;
     enum SessionState {
@@ -144,6 +143,9 @@ public:
     uchar* LobbySettings() { return config.lobby; }
     uchar GetModeAndScoreLimit(uint& limit) const;
     void SetPlayerDeathCount(uchar slot, int deaths);
+    int GetPlayerDeathCount(uchar slot) const { return players[slot].deathCount; }
+    uint GetPlayerKills(uchar slot) const { return players[slot].score; }
+    uint GetPlayerKills(uchar slot, uchar victim) const { return players[slot].scoreBySlot[victim]; }
     void ThrowPendingException();
     void LoadLocalPlayerBindings();
     bool AppendKeyToInputBuffer(uchar key, bool pressed);
