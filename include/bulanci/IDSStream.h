@@ -42,6 +42,12 @@ public:
     // !DECL 0x0042a9c0 BEGIN
     /* 42A9C0 */ void WriteLine(CDsString line, const wchar_t* separator);
     // !DECL 0x0042a9c0 END
+    // !DECL 0x0042fd40 BEGIN
+    /* 42FD40 */ CDSRegisteredObject* ReadObject();
+    // !DECL 0x0042fd40 END
+    // !DECL 0x0042ff20 BEGIN
+    /* 42FF20 */ void WriteObject(CDSRegisteredObject* object);
+    // !DECL 0x0042ff20 END
 
     struct CopyProgress {
         IDSStream* destination;

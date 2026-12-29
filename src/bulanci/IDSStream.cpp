@@ -2,6 +2,8 @@
 
 // !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
+#include "CDSException.h"
+#include "IDSStreamable.h"
 #include "_Globals.h"
 #include "CDSEasyMemStream.h"
 #include "CDSFilterStream.h"
@@ -64,6 +66,25 @@ void IDSStream::WriteLine(CDsString line, const wchar_t* separator) {
 }
 // !FUNC 0x0042a9c0 END
 
+// !FUNC 0x0042fd40 BEGIN
+/* 42FD40-42FDE5 000A5 */
+CDSRegisteredObject* IDSStream::ReadObject() {
+    uint classId;
+    ReadBytes(&classId, sizeof(classId));
+    if (!classId)
+        return 0;
+    CDSRegisteredObject* object = static_cast<CDSRegisteredObject*>(ClassRegEntry::InitializeByClassId(classId));
+    try {
+        IDSStreamable* content = static_cast<IDSStreamable*>(object->CheckedCast(6));
+        content->Deserialize(this);
+    } catch (CDSException*) {
+        object->objectVtable->release(object);
+        throw;
+    }
+    return object;
+}
+// !FUNC 0x0042fd40 END
+
 // !FUNC 0x0042fdf0 BEGIN
 /* 42FDF0-42FF19 00129 */
 void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback progress, void* context) {
@@ -89,6 +110,23 @@ void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback pr
     }
 }
 // !FUNC 0x0042fdf0 END
+
+// !FUNC 0x0042ff20 BEGIN
+/* 42FF20-42FF83 00063 */
+void IDSStream::WriteObject(CDSRegisteredObject* object) {
+    if (!object) {
+        uint empty = 0;
+        WriteBytes(&empty, sizeof(empty));
+        return;
+    }
+    IDSStreamable* streamable = static_cast<IDSStreamable*>(object->CheckedCast(6));
+    const ClassRegEntry* type = reinterpret_cast<const ClassRegEntry*>(
+        object->objectVtable->getClassTable(object));
+    int classId = type->id;
+    WriteBytes(&classId, sizeof(classId));
+    streamable->Serialize(this);
+}
+// !FUNC 0x0042ff20 END
 
 // !FUNC 0x004302e0 BEGIN
 /* 4302E0-430353 00073 */
