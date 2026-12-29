@@ -81,7 +81,7 @@ def presented_frame(display, state, rendered):
     start = header[0] + header[19] * 12 + y * pitch + x * 2
     # The window is held at the end of Blt. Allow the X server to finish
     # the pending display update while the game's pixels are unchanged.
-    deadline = time.monotonic() + 1
+    deadline = time.monotonic() + 5
     while True:
         rows = range(start, start + 600 * pitch, pitch)
         actual = b"".join(screen[i:i + 1600] for i in rows)
