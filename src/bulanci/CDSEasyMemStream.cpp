@@ -1,5 +1,10 @@
 #include "CDSEasyMemStream.h"
 
+// !PROLOGUE BEGIN
+#include "CDSSimpleException.h"
+#include <string.h>
+// !PROLOGUE END
+
 // !FUNC 0x00409170 BEGIN
 /* 409170-4091EE 0007E */
 CDSEasyMemStream::CDSEasyMemStream(int initialCapacity, int growthStep) {
@@ -67,7 +72,32 @@ void CDSEasyMemStream::ReleaseBackingBuffer() {
 
 // !FUNC 0x004306e0 BEGIN
 /* 4306E0-4307ED 0010D */
-void CDSEasyMemStream::CDSEasyMemStream_EnsureCapacity(int required) { STUB_BODY(); }
+void CDSEasyMemStream::CDSEasyMemStream_EnsureCapacity(int required) {
+    if (required <= capacity)
+        return;
+    if (!growth)
+        CDSSimpleException::CDSSimpleException_Throw(22, 25);
+    int rounded = (required + growth - 1) / growth * growth;
+    if (!start) {
+        buffer.resize(rounded);
+        capacity = rounded;
+    } else {
+        CDSHeapBuffer replacement(rounded);
+        int newStart = start - capacity + rounded;
+        if (size) {
+            int wrapped = start - capacity + size;
+            int remaining = size;
+            if (wrapped > 0) {
+                memcpy(replacement.get(), buffer.get(), wrapped);
+                remaining -= wrapped;
+            }
+            memcpy(replacement.data + newStart, buffer.data + start, remaining);
+        }
+        start = newStart;
+        capacity = rounded;
+        buffer.take(replacement);
+    }
+}
 // !FUNC 0x004306e0 END
 
 // !FUNC 0x00430a40 BEGIN

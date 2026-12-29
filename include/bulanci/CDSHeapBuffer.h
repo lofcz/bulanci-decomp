@@ -7,6 +7,7 @@
 // the same one-pointer owner used for a stream's backing buffer.
 class CDSHeapBuffer {
     friend class CDSMemQueue;
+    friend class CDSEasyMemStream;
     uchar* data;
 
     CDSHeapBuffer(const CDSHeapBuffer&);

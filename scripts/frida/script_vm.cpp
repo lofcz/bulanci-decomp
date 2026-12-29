@@ -52,6 +52,19 @@ void CDSAllocator::Free(void* memory) {
     free(memory);
 }
 
+void* CDSAllocator::Reallocate(void* memory, size_t bytes) {
+    if (!bytes) {
+        Free(memory);
+        return 0;
+    }
+    if (!memory)
+        return Allocate(bytes);
+    void* resized = realloc(memory, bytes);
+    if (!resized)
+        abort();
+    return resized;
+}
+
 int Runtime::MSVCRT::_rand() { return rand(); }
 
 // Reaching an unrelated subsystem or throwing a stream error is a test
