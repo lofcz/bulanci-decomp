@@ -758,6 +758,13 @@ CBulanciConfigStore::CBulanciConfigStore() {
 // Generated for the array of control bindings.
 // !FUNC 0x004097e0 END
 
+// !FUNC 0x00401040 BEGIN
+/* 401040-401045 00005 */
+void CBulanci::CDSView_DispatchEvent(CDSEventRecord* event) {
+    CDSApp::CDSView_DispatchEvent(event);
+}
+// !FUNC 0x00401040 END
+
 // !FUNC 0x00401050 BEGIN
 /* 401050-401057 00007 */
 uchar* CBulanci::GetLobbySettings() {

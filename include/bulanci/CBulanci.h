@@ -42,6 +42,9 @@ class CBulanci : public CDSApp {
 	CDsString commandLine;
 	bool showScore;
 public:
+	// !DECL 0x00401040 BEGIN
+	/* 401040 */ virtual void CDSView_DispatchEvent(CDSEventRecord* event);
+	// !DECL 0x00401040 END
 	// !DECL 0x00401280 BEGIN
 	/* 401280 */ static CGame* __stdcall GetCurrentGame();
 	// !DECL 0x00401280 END
