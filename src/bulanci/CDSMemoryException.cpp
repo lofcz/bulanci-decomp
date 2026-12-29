@@ -3,15 +3,6 @@
 
 extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
 
-// !FUNC 0x0047d290 BEGIN
-// VC8 initializes the preallocated exception and registers its cleanup.
-CDSMemoryException CDSMemoryException::instance;
-// !FUNC 0x0047d290 END
-
-// !FUNC 0x0047ea50 BEGIN
-// VC8 emits the atexit callback for instance.
-// !FUNC 0x0047ea50 END
-
 // !FUNC 0x0047d2d0 BEGIN
 ClassRegEntry memoryExceptionClass(0x5, &DAT_004b81c0, CDSMemoryException::CreateObject);
 // !FUNC 0x0047d2d0 END
