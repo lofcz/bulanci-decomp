@@ -18,7 +18,6 @@
 #include "CScore.h"
 #include "CSetupDlg.h"
 #include "CPoem.h"
-#include "CDSJpegImage.h"
 #include "CDSMpxStream.h"
 #include "CDSBmpImage.h"
 #include "CHistoryScript.h"
@@ -33,6 +32,8 @@
 #include "CMenu.h"
 #include "CGunMouse.h"
 #include "CDate.h"
+extern ClassRegEntry jpegImageClass;
+
 extern "C" void __cdecl srand(uint seed);
 extern "C" void __cdecl qsort(void*, size_t, size_t, int (__cdecl *)(const void*, const void*));
 
@@ -221,7 +222,7 @@ IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnEr
             if (classId != 94)
                 continue;
             uint key = entry->resourceKey;
-            CDSResourceSign* sign = reinterpret_cast<CDSResourceSign*>(storage->GetResource(key, 0));
+            CDSResourceSign* sign = static_cast<CDSResourceSign*>(storage->GetResource(key, 0));
             CDate minimum;
             minimum.SetDate(2006, 1, 16);
             if (sign->GetDate().Packed() >= minimum.Packed()) {
@@ -427,7 +428,7 @@ void CBulanci::OnCreate() {
     CDSObject* resource = resources->GetResource(0x10004, 0);
     if (cachedResource.value)
         cachedResource.value->ReleaseObject();
-    cachedResource.value = reinterpret_cast<CDSAudioBank*>(resource);
+    cachedResource.value = static_cast<CDSAudioBank*>(resource);
     ResizeClientAndDisplayMode(800, 600, 6, true, true);
     _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(this), 0x100, 0xf7, 0, 0);
 }
@@ -533,7 +534,7 @@ void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
         CDSStrmResInfo* info = storage->GetEntry(--count);
         if (info->classId == 2026) {
             uint key = info->resourceKey;
-            CDSStreamReference<CDSScript> script(reinterpret_cast<CDSScript*>(storage->GetResource(key, 0)));
+            CDSStreamReference<CDSScript> script(static_cast<CDSScript*>(storage->GetResource(key, 0)));
             int argument = 1;
             script->CallExport(0, 1, &argument);
             Level* level = new Level;
