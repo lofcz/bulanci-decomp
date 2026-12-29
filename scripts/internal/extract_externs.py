@@ -310,7 +310,8 @@ def main():
     obj_dir = Path(args.dir)
     out_path = Path(args.out)
     # Older exports treated ATL::_AtlGetThreadACP as a data label.
-    defined = {"LAB_004288eb"}
+    # IDSSubject.cpp supplies the named subjectInterface object.
+    defined = {"LAB_004288eb", "DAT_004b7c30"}
     referenced = defaultdict(set)
     for p in sorted(obj_dir.glob("*.obj")):
         for name, sec, sc, _ in parse_obj(p):
