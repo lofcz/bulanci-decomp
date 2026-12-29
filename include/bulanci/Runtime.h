@@ -27,6 +27,21 @@ struct _IMAGE_SECTION_HEADER;
 typedef void (*_onexit_t)(void);
 typedef int (*_PHNDLR)(int);
 
+// VC8 links the two private sorting helpers with the public C entry point.
+// !DECL 0x004482f0 BEGIN
+/* 4482F0 */ // Local _swap in libcmt.lib(qsort.obj).
+// !DECL 0x004482f0 END
+// !DECL 0x00448320 BEGIN
+/* 448320 */ // Local _shortsort in libcmt.lib(qsort.obj).
+// !DECL 0x00448320 END
+// !DECL 0x004483b0 BEGIN
+/* 4483B0 */ extern "C" void __cdecl qsort(void* base, size_t count, size_t width,
+                                          int (__cdecl *compare)(const void*, const void*));
+// !DECL 0x004483b0 END
+// !DECL 0x0044877d BEGIN
+/* 44877D */ extern "C" const wchar_t* __cdecl wcsrchr(const wchar_t* text, wchar_t ch);
+// !DECL 0x0044877d END
+
 namespace Runtime {
 
 class MSVCRT {

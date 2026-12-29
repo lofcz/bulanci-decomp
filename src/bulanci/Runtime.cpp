@@ -120,10 +120,26 @@ int Runtime::MSVCRT::_alldiv(uint param_1, uint param_2, uint param_3, uint para
 longlong Runtime::MSVCRT::_allmul(uint param_1, int param_2, uint param_3, int param_4) { STUB_BODY(); return 0; }
 // !FUNC 0x004482b0 END
 
+// !FUNC 0x004482f0 BEGIN
+/* 4482F0-448318 00028 */ // VC8 libcmt.lib, qsort.obj, local _swap.
+// !FUNC 0x004482f0 END
+
+// !FUNC 0x00448320 BEGIN
+/* 448320-4483A7 00087 */ // VC8 libcmt.lib, qsort.obj, local _shortsort.
+// !FUNC 0x00448320 END
+
+// !FUNC 0x004483b0 BEGIN
+/* 4483B0-448657 002A7 */ // VC8 libcmt.lib, qsort.obj, _qsort.
+// !FUNC 0x004483b0 END
+
 // !FUNC 0x004486bc BEGIN
 /* 4486BC-44871A 0005E */
 void Runtime::MSVCRT::_ArrayUnwind(void* param_1, uint param_2, int param_3, _func_void_void_ptr* param_4) { STUB_BODY(); }
 // !FUNC 0x004486bc END
+
+// !FUNC 0x0044877d BEGIN
+/* 44877D-4487AD 00030 */ // VC8 libcmt.lib, wcsrchr.obj, _wcsrchr.
+// !FUNC 0x0044877d END
 
 // !FUNC 0x004487ad BEGIN
 /* 4487AD-4487C8 0001B */
