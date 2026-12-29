@@ -5,10 +5,36 @@
 #include <string.h>
 
 extern int channelAttenuation[4];
-extern CDynPtrArray activePlayers;
-extern CDynPtrArray activeAudioPlayers;
-extern CRITICAL_SECTION audioPlayerLock;
-extern CDSDirectSound* currentSound;
+
+// !FUNC 0x0047d7d0 BEGIN
+/* 47D7D0-47D7DC 0000C */
+CDynPtrArray activePlayers;
+// !FUNC 0x0047d7d0 END
+
+// !FUNC 0x0047ec70 BEGIN
+/* 47EC70-47EC87 00017 */
+// Generated exit callback for activePlayers.
+// !FUNC 0x0047ec70 END
+
+// !FUNC 0x0047d7e0 BEGIN
+/* 47D7E0-47D7F7 00017 */
+CDSCriticalSection audioPlayerLock;
+// !FUNC 0x0047d7e0 END
+
+// !FUNC 0x0047ec30 BEGIN
+/* 47EC30-47EC3C 0000C */
+// Generated exit callback for audioPlayerLock.
+// !FUNC 0x0047ec30 END
+
+// !FUNC 0x0047d800 BEGIN
+/* 47D800-47D80C 0000C */
+CDynPtrArray activeAudioPlayers;
+// !FUNC 0x0047d800 END
+
+// !FUNC 0x0047ec90 BEGIN
+/* 47EC90-47ECA7 00017 */
+// Generated exit callback for activeAudioPlayers.
+// !FUNC 0x0047ec90 END
 
 // !FUNC 0x0047d810 BEGIN
 ClassRegEntry audioPlayerClass(40, &DAT_004b7bfc, CDSAudioPlayer::CreateObject);
@@ -156,7 +182,7 @@ ClassRegEntry* CDSAudioPlayer::GetObjectClassTable() {
 /* 43A650-43A73A 000EA */
 CDSAudioPlayer::~CDSAudioPlayer() {
     if (registered) {
-        AudioPlayerLock guard(&audioPlayerLock);
+        CDSLockGuard guard(&audioPlayerLock);
         int index = activeAudioPlayers.IndexOf(this);
         if (index >= 0)
             activeAudioPlayers.RemoveRange(index, 1);
@@ -309,7 +335,7 @@ void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, I
         }
     }
     if (streaming) {
-        AudioPlayerLock guard(&audioPlayerLock);
+        CDSLockGuard guard(&audioPlayerLock);
         activeAudioPlayers.Insert(this, 0, true);
         registered = true;
     }

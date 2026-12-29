@@ -6,18 +6,13 @@
 #include "CDynPtrArray.h"
 #include "CDSDirectSound.h"
 
+#include "CDSCriticalSection.h"
+
 class IDSEventHandler;
 
-extern "C" {
-    __declspec(dllimport) void __stdcall EnterCriticalSection(CRITICAL_SECTION* section);
-    __declspec(dllimport) void __stdcall LeaveCriticalSection(CRITICAL_SECTION* section);
-}
-class AudioPlayerLock {
-    CRITICAL_SECTION* section;
-public:
-    AudioPlayerLock(CRITICAL_SECTION* lock) : section(lock) { EnterCriticalSection(lock); }
-    ~AudioPlayerLock() { LeaveCriticalSection(section); }
-};
+extern CDynPtrArray activePlayers;
+extern CDSCriticalSection audioPlayerLock;
+extern CDynPtrArray activeAudioPlayers;
 
 class CDSAudioSourceRef {
 public:
