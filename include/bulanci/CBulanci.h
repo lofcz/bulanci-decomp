@@ -239,15 +239,9 @@ public:
 	// !DECL 0x004359f3 BEGIN
 	/* 4359F3 */ uchar Catch_004359f3();
 	// !DECL 0x004359f3 END
-	// !DECL 0x00437e20 BEGIN
-	/* 437E20 */ uchar RegOpenKey(int param_1, int param_2, uchar* param_3);
-	// !DECL 0x00437e20 END
 	// !DECL 0x00437f40 BEGIN
 	/* 437F40 */ uint RegQueryDword(int param_1);
 	// !DECL 0x00437f40 END
-	// !DECL 0x00437fe0 BEGIN
-	/* 437FE0 */ uchar RegWriteBinaryStream(uint param_1, int* param_2);
-	// !DECL 0x00437fe0 END
 	// !DECL 0x00438160 BEGIN
 	/* 438160 */ uchar RegQueryBinaryStream(short* name, IDSStream* stream);
 	// !DECL 0x00438160 END
@@ -313,6 +307,15 @@ namespace BulanciRegistry {
 
 		Key();
 		~Key();
+		// !DECL 0x00437e20 BEGIN
+		/* 437E20 */ void Open(uint root, CDsString subkey, uint access);
+		// !DECL 0x00437e20 END
+		// !DECL 0x00437ed0 BEGIN
+		/* 437ED0 */ __declspec(noreturn) void ThrowRegKeyException(long error, const wchar_t* name);
+		// !DECL 0x00437ed0 END
+		// !DECL 0x00437fe0 BEGIN
+		/* 437FE0 */ void WriteBinary(const wchar_t* name, IDSStream* stream);
+		// !DECL 0x00437fe0 END
 	private:
 		Key(const Key&);
 		Key& operator=(const Key&);

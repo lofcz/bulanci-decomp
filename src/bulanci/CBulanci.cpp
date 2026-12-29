@@ -6,6 +6,8 @@
 #include "CDSGZipStream.h"
 #include "CDSSimpleException.h"
 #include "CDSException.h"
+#include "CDSHeapBuffer.h"
+#include "CDSRegKeyException.h"
 #include "IDSStream.h"
 #include "CDSFlxFile.h"
 #include "CDSWav.h"
@@ -15,6 +17,9 @@ extern "C" __declspec(dllimport) wchar_t* __stdcall GetCommandLineW();
 
 extern "C" __declspec(dllimport) HANDLE __stdcall FindFirstFileW(const wchar_t*, WIN32_FIND_DATAW*);
 const HANDLE INVALID_HANDLE_VALUE = reinterpret_cast<HANDLE>(-1);
+
+extern "C" __declspec(dllimport) long __stdcall RegOpenKeyExW(uint root, const wchar_t* subkey, DWORD options, uint access, uint* handle);
+extern "C" __declspec(dllimport) long __stdcall RegSetValueExW(uint handle, const wchar_t* name, DWORD reserved, DWORD type, const BYTE* data, DWORD size);
 
 namespace BulanciRegistry {
 Key::Key() {
@@ -497,7 +502,17 @@ uchar CBulanci::Catch_004359f3() { STUB_BODY(); return 0; }
 
 // !FUNC 0x00437e20 BEGIN
 /* 437E20-437ECF 000AF */
-uchar CBulanci::RegOpenKey(int param_1, int param_2, uchar* param_3) { STUB_BODY(); return 0; }
+void BulanciRegistry::Key::Open(uint root, CDsString subkey, uint access) {
+    const wchar_t* name = subkey.Data();
+    if (!name)
+        name = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004b00c8);
+    long result = RegOpenKeyExW(root, name, 0, access, &handle);
+    if (result) {
+        handle = 0;
+        CDSRegKeyException::ThrowFromWin32(result, subkey);
+    }
+    path = subkey;
+}
 // !FUNC 0x00437e20 END
 
 // !FUNC 0x00437f40 BEGIN
@@ -507,7 +522,18 @@ uint CBulanci::RegQueryDword(int param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00437fe0 BEGIN
 /* 437FE0-4380C0 000E0 */
-uchar CBulanci::RegWriteBinaryStream(uint param_1, int* param_2) { STUB_BODY(); return 0; }
+void BulanciRegistry::Key::WriteBinary(const wchar_t* name, IDSStream* stream) {
+    longlong position = stream->TellPosition();
+    stream->Seek(0, 0);
+    uint length = static_cast<uint>(stream->GetSize());
+    CDSHeapBuffer bytes(length);
+    stream->ReadBytes(bytes.get(), length);
+    stream->Seek(position, 0);
+    const DWORD binary = 3;
+    long error = RegSetValueExW(handle, name, 0, binary, bytes.get(), length);
+    if (error)
+        ThrowRegKeyException(error, name);
+}
 // !FUNC 0x00437fe0 END
 
 // !FUNC 0x00438160 BEGIN
@@ -594,3 +620,11 @@ void CBulanci::CDSChain_LoadConfigFromRegistry() {
 void CBulanci::CDSApp_OnCreate() { STUB_BODY(); }
 // !FUNC 0x0042a210 END
 
+// !FUNC 0x00437ed0 BEGIN
+/* 437ED0-437F3D 0006D */
+void BulanciRegistry::Key::ThrowRegKeyException(long error, const wchar_t* name) {
+    CDsString fullPath;
+    fullPath.Format(L"%s\\%s", path.Data(), name);
+    CDSRegKeyException::ThrowFromWin32(error, fullPath);
+}
+// !FUNC 0x00437ed0 END
