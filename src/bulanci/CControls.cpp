@@ -271,7 +271,7 @@ void CStaticText::SetLayout(int charSpacing, int lineSpacing) {
 }
 
 void CStaticText::Render() {
-    if (!customColor) {
+    if (!useGlyphColors) {
         style.color = ControlColor::FocusTint;
         if (viewFlags & Disabled)
             style.color = ControlColor::DisabledTint;
@@ -299,7 +299,7 @@ CStaticText::CStaticText(CDSImage::Point origin, CDsString text, uint charSpacin
     font.Reset(static_cast<CDSFont*>(dsApp->resources->GetResource(fontId, 0)));
     bounds.SetOrigin(origin);
     font->LayOutAndRender(DisplayText(label), &bounds, 0, layout);
-    customColor = false;
+    useGlyphColors = false;
     CStaticText_SetStyle(defaultTextColors, StyleColorCount);
 }
 
@@ -314,7 +314,7 @@ CStaticText::CStaticText(ViewRect area, CDsString text, int charSpacing, int opt
     label = text;
     font.Reset(static_cast<CDSFont*>(dsApp->resources->GetResource(fontId, 0)));
     area.CopyTo(bounds);
-    customColor = false;
+    useGlyphColors = false;
     CStaticText_SetStyle(defaultTextColors, StyleColorCount);
 }
 
@@ -614,14 +614,14 @@ CScroller::CScroller(ViewRect area) {
     area.bottomRight.y = area.topLeft.y + InitialBarSize;
     horizontal = new CScrollBar(area, 0);
 
-    int barHeight = CScrollBar::Height(horizontal->GetBounds());
-    int barWidth = CScrollBar::Width(vertical->GetBounds());
-    vertical->SetPosition(CScrollBar::Width(GetBounds()) - barWidth - FrameWidth, FrameWidth);
+    const int barHeight = horizontal->GetBounds().GetSize().height;
+    const int barWidth = vertical->GetBounds().GetSize().width;
+    vertical->SetPosition(GetBounds().GetSize().width - barWidth - FrameWidth, FrameWidth);
     vertical->GrowBy(0, -FrameInset - barHeight);
-    vertical->anchors = AdjustLeft | AdjustRight | AdjustBottom;
-    horizontal->SetPosition(FrameWidth, CScrollBar::Height(GetBounds()) - barHeight - FrameWidth);
+    vertical->SetAnchors(AdjustLeft | AdjustRight | AdjustBottom);
+    horizontal->SetPosition(FrameWidth, GetBounds().GetSize().height - barHeight - FrameWidth);
     horizontal->GrowBy(-FrameInset - barWidth, 0);
-    horizontal->anchors = AdjustTop | AdjustRight | AdjustBottom;
+    horizontal->SetAnchors(AdjustTop | AdjustRight | AdjustBottom);
     CDSView_AddChild(vertical, 0);
     CDSView_AddChild(horizontal, 0);
 

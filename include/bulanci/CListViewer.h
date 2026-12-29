@@ -6,7 +6,6 @@
 #include "CItemInfo.h"
 
 class CListViewer : public CScroller {
-protected:
     uint layoutFlags;
     CDSImage::Point itemSize;
     uint : 32;

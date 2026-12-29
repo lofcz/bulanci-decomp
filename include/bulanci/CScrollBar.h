@@ -11,8 +11,6 @@ public:
 
     enum Part { NoPart, FirstArrow, PageBack, Thumb, PageForward, LastArrow };
 private:
-    friend class CListViewer;
-    friend class CScroller;
     enum PartState { Normal, Hover, Pressed, StateCount };
     enum PartImage {
         FirstArrowImage = 0, ThumbImage = StateCount,
@@ -43,8 +41,8 @@ private:
         return firstArrowState == Hover || thumbState == Hover || lastArrowState == Hover;
     }
 
-    static int Width(const RECT& area) { return area.right - area.left; }
-    static int Height(const RECT& area) { return area.bottom - area.top; }
+    static int RectWidth(const RECT& area) { return area.right - area.left; }
+    static int RectHeight(const RECT& area) { return area.bottom - area.top; }
 
     static int Clamp(int candidate, int low, int high) {
         const int capped = candidate > high ? high : candidate;

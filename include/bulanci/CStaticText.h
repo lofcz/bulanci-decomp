@@ -7,9 +7,6 @@
 #include "IDSStream.h"
 
 class CStaticText : public CDSView {
-    friend class CPanel;
-    friend class CScore;
-    friend class CScoreItem;
 public:
     enum { ClassId = 0x7d7, StyleColorCount = 4 };
     enum FontResource { ButtonFont = 0x100ae, DefaultFont = 0x100af, MenuFont = 0x100b0 };
@@ -25,9 +22,9 @@ private:
     TextStyle style;
     CDsString label;
     uint styleColors[StyleColorCount];
-    bool customColor;
+    bool useGlyphColors;
 public:
-    void UseGlyphColors() { customColor = true; }
+    void UseGlyphColors() { useGlyphColors = true; }
     void SetLabel(CDsString text);
     void SetLayout(int charSpacing, int lineSpacing);
     static void* __cdecl CreateObject();
