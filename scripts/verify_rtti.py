@@ -103,6 +103,7 @@ def _slots(coff, table, anchor, trusted, fallbacks, folded):
 
 def _unique(nodes, reserved):
     """Collapse identical metadata shared across TUs. Reject conflicting identities."""
+    excluded = [(number(r["va"]), number(r["size"])) for r in reserved]
     by_name = {}
     for node in nodes:
         key = node["symbol"]
@@ -116,7 +117,7 @@ def _unique(nodes, reserved):
         end = va + entry["size"]
         need(va >= prior and end > va, "overlapping RTTI records")
         prior = end
-        if not any(r["va"] < end and va < r["va"] + r["size"] for r in reserved):
+        if not any(start < end and va < start + size for start, size in excluded):
             sections.append(entry)
     return sections
 
@@ -232,6 +233,10 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
     return {
         "summary": summary,
         "tables": results,
+        "table_bindings": {
+            entry["symbol"]: results[entry["symbol"]]["va"]
+            for entry in unique if entry["kind"] == "vftable"
+        },
         "hierarchies": graphs,
         "unmapped": missing,
         "sections": unique,

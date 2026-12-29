@@ -280,11 +280,15 @@ class WeakTest(unittest.TestCase):
         result = verify_all(self.rows, self.objects)
         table = result["tables"][self.name]
         self.assertEqual(table["status"], "exact", table)
+        self.assertEqual(result["table_bindings"][self.name], table["va"])
+        reserved = verify_all(self.rows, self.objects, reserved=result["sections"])
+        self.assertNotIn(self.name, reserved["table_bindings"])
         (section,) = [s for s in result["sections"] if s["symbol"] == self.name]
         self.assertEqual((section["va"], section["size"]), (table["va"] - 4, 16))
 
     def reject(self, result):
         self.assertEqual(result["tables"][self.name]["status"], "locator_only")
+        self.assertNotIn(self.name, result["table_bindings"])
         self.assertNotIn(self.name, {s["symbol"] for s in result["sections"]})
 
     def test_untracked_fallback(self):

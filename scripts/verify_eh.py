@@ -466,6 +466,7 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="include local ledgers")
+    parser.add_argument("--rtti", action="store_true", help="verify full vftables for cleanup comparisons")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--json", action="store_true", help="print full details")
     args = parser.parse_args()
@@ -473,7 +474,12 @@ def main():
     objects = {}
     errors = check_matches.verify(rows, args.jobs, objects=objects)
     passed = {k: r for k, r in rows.items() if k not in errors}
-    result = verify_all(passed, objects)
+    trusted = {}
+    if args.rtti:
+        import verify_rtti
+
+        trusted = verify_rtti.verify_all(passed, objects)["table_bindings"]
+    result = verify_all(passed, objects, trusted)
     summary = result["summary"]
     if args.json:
         print(json.dumps(result))
