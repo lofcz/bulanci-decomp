@@ -10,6 +10,9 @@ class CDSResourceException : public CDSTypedException {
     CDsString message;
 
 public:
+	// !DECL 0x004346f0 BEGIN
+	/* 4346F0 */ static void ThrowMissingResource(uint key);
+	// !DECL 0x004346f0 END
 	// !DECL 0x00434350 BEGIN
 	/* 434350 */ wchar_t* CDSResourceException_What(const wchar_t* format);
 	// !DECL 0x00434350 END

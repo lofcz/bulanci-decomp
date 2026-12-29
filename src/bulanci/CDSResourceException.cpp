@@ -43,3 +43,9 @@ CDSResourceException::CDSResourceException(uint resource) : CDSTypedException(cl
 }
 // !FUNC 0x00434400 END
 
+// !FUNC 0x004346f0 BEGIN
+/* 4346F0-434759 00069 */
+void CDSResourceException::ThrowMissingResource(uint key) {
+    throw new CDSResourceException(key);
+}
+// !FUNC 0x004346f0 END
