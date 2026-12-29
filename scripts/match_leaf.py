@@ -76,7 +76,7 @@ def compiler_flags(unit, inline_level=None):
         flags.append(f"/Ob{inline_level}")
     # VC8 requires /arch:SSE for the CMOV instructions at 407689, 42d81b,
     # 42f290 and 43a324. Other units retain the default branch sequences.
-    if unit in {"CBulanek", "CColorSwitch", "CControls", "CDSAudioPlayer", "CDSChain", "CDSImage",
+    if unit in {"CBulanek", "CColorSwitch", "CRadio", "CDSAudioPlayer", "CDSChain", "CDSImage",
                 "CDSScript", "CDsString", "CDSUpdatedItem", "CDSVideoPlayer", "CDSView",
                 "CDSWorkingThread", "CGame", "CGaming", "GameSound"}:
         flags.append("/arch:SSE")

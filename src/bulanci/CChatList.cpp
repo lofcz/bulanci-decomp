@@ -4,8 +4,6 @@
 #include "CGame.h"
 #include <string.h>
 
-const wchar_t* CListBox::emptyText = L"";
-
 void CChatList::RecalculateHorizontalExtent() {
     int width = Width() * 3 / 4;
     int i = Count();

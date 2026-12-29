@@ -14,7 +14,10 @@
 #include "CEdit.h"
 #include "CNumEdit.h"
 
+void DrawFrame(IDSImage* buffer, const RECT& bounds, int alpha, uint fill);
+
 namespace ControlColor {
+    const uint NoFill = ~0u;
     int GetTint(ushort flags);
 
     enum {

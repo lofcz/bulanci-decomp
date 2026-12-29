@@ -57,11 +57,11 @@
 {"source":"src/bulanci/CBulanci.cpp","symbol":"?bulanciRegistryPath@@3PB_WB","size":4}
 {"source":"src/bulanci/CBulanci.cpp","symbol":"?emptyFilePath@@3PB_WB","size":4}
 {"source":"src/bulanci/CBulanci.cpp","symbol":"?startupResources@@3PAIA","size":440}
-{"source":"src/bulanci/CControls.cpp","symbol":"?imageKeys@CRadio@@0PAIA","size":20}
-{"source":"src/bulanci/CControls.cpp","symbol":"?fontKey@CRadio@@0IA","size":4}
-{"source":"src/bulanci/CControls.cpp","symbol":"?defaultImageKeys@CButton@@0PAIA","size":12}
+{"source":"src/bulanci/CRadio.cpp","symbol":"?imageKeys@CRadio@@0PAIA","size":20}
+{"source":"src/bulanci/CRadio.cpp","symbol":"?fontKey@CRadio@@0IA","size":4}
+{"source":"src/bulanci/CButton.cpp","symbol":"?defaultImageKeys@CButton@@0PAIA","size":12}
 {"source":"src/bulanci/CDsString.cpp","symbol":"?emptyText@CDsString@@2PB_WB","size":4}
-{"source":"src/bulanci/CControls.cpp","symbol":"?defaultColors@CStaticText@@2PAIA","size":16}
+{"source":"src/bulanci/CStaticText.cpp","symbol":"?defaultColors@CStaticText@@2PAIA","size":16}
 {"source":"src/bulanci/CScrollBar.cpp","symbol":"?verticalImages@CScrollBar@@0PAIA","size":36}
 {"source":"src/bulanci/CScrollBar.cpp","symbol":"?horizontalImages@CScrollBar@@0PAIA","size":36}
 {"source":"src/bulanci/CBulanci.cpp","symbol":"?configValueName@@3PB_WB","size":4}
@@ -78,7 +78,7 @@
 {"source":"src/bulanci/CScore.cpp","symbol":"_scoreSequences","size":64}
 {"source":"src/bulanci/CScore.cpp","symbol":"_scoreLeft","size":16}
 {"source":"src/bulanci/CScore.cpp","symbol":"_scoreTop","size":16}
-{"source":"src/bulanci/CChatList.cpp","symbol":"?emptyText@CListBox@@2PB_WB","size":4}
+{"source":"src/bulanci/CListBox.cpp","symbol":"?emptyText@CListBox@@2PB_WB","size":4,"caller":"0x0040d0b0","offsets":[0]}
 {"source":"src/bulanci/CSetupDlg.cpp","symbol":"_volumeImages","size":36}
 {"source":"src/bulanci/CStartGame2.cpp","symbol":"_localCommands","size":6}
 {"source":"src/bulanci/CScore.cpp","symbol":"_scoreColumns","size":40}

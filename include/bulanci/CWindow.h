@@ -4,8 +4,6 @@
 #include "ViewRect.h"
 #include "IDSStream.h"
 
-void DrawFrame(IDSImage* buffer, const RECT& bounds, int alpha, uint fill);
-
 class CWindow : public CDSView {
 protected:
     bool fillBackground;

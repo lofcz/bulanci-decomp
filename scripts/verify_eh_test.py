@@ -156,7 +156,7 @@ class CoverageTest(unittest.TestCase):
 class VerifyOwnerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = "src/bulanci/CControls.cpp"
+        source = "src/bulanci/CWindow.cpp"
         rows = {r["symbol"]: r for r in check_matches.submissions().values()
                 if r["source"] == source}
         cls.row = rows["?Create@CWindow@@SAPAXXZ"]

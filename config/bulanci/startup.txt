@@ -1,6 +1,15 @@
 CBulanci.obj
 CScrollBar.obj
-CControls.obj
+CRadio.obj
+CStaticText.obj
+CWindow.obj
+CButton.obj
+CScroller.obj
+CItemInfo.obj
+CListBoxItem.obj
+CListBox.obj
+CEdit.obj
+CNumEdit.obj
 CBlackView.obj
 CIcon.obj
 CPoem.obj
