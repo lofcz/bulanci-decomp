@@ -11,11 +11,12 @@ class CColorSwitch : public CDSView {
 
 public:
 	CColorSwitch();
+	uchar Selected() const { return selected; }
 	// !DECL 0x0040aa10 BEGIN
 	/* 40AA10 */ virtual void OnEvent(ushort message, uint first, uint second);
 	// !DECL 0x0040aa10 END
 	// !DECL 0x0040aa40 BEGIN
-	/* 40AA40 */ void CColorSwitch_SetSelected(int index);
+	/* 40AA40 */ void CColorSwitch_SetSelected(uchar value);
 	// !DECL 0x0040aa40 END
 	// !DECL 0x0040aa60 BEGIN
 	/* 40AA60 */ virtual void LoadViewData(const void* data);
@@ -39,7 +40,7 @@ public:
 	/* 40CCD0 */ void CColorSwitch_Render(void* param_1);
 	// !DECL 0x0040ccd0 END
 	// !DECL 0x0040ce00 BEGIN
-	/* 40CE00 */ uchar CColorSwitch_OnMouseClick(int* param_1);
+	/* 40CE00 */ virtual void OnMouseDown(const int* point, ushort buttons);
 	// !DECL 0x0040ce00 END
 	// !DECL 0x0040ebf0 BEGIN
 	/* 40EBF0 */ static CColorSwitch* Create();

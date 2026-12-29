@@ -1,4 +1,5 @@
 #include "CColorSwitch.h"
+#include "CGame.h"
 
 inline CColorSwitch::CColorSwitch() {}
 
@@ -14,8 +15,7 @@ void CColorSwitch::OnEvent(ushort message, uint first, uint second) {
 
 // !FUNC 0x0040aa40 BEGIN
 /* 40AA40-40AA5A 0001A */
-void CColorSwitch::CColorSwitch_SetSelected(int index) {
-    uchar value = static_cast<uchar>(index);
+void CColorSwitch::CColorSwitch_SetSelected(uchar value) {
     if (selected != value) {
         selected = value;
         Invalidate(0, false);
@@ -58,9 +58,16 @@ uchar* CColorSwitch::CColorSwitch_GetTypeDescriptor() {
 void CColorSwitch::CColorSwitch_Render(void* param_1) { STUB_BODY(); }
 // !FUNC 0x0040ccd0 END
 
+static inline int MaxValue(int a, int b) { return a < b ? b : a; }
+
 // !FUNC 0x0040ce00 BEGIN
 /* 40CE00-40CE45 00045 */
-uchar CColorSwitch::CColorSwitch_OnMouseClick(int* param_1) { STUB_BODY(); return 0; }
+void CColorSwitch::OnMouseDown(const int* point, ushort) {
+    int last = game->ColorCount() - 1;
+    int index = (point[0] - screenBounds.left) / 7;
+    int clipped = index > last ? last : index;
+    CColorSwitch_SetSelected(static_cast<uchar>(MaxValue(clipped, 0)));
+}
 // !FUNC 0x0040ce00 END
 
 // !FUNC 0x0040ebf0 BEGIN
