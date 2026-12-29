@@ -4,7 +4,6 @@
 #include "CDSBitmapHeaders.h"
 
 // !PROLOGUE BEGIN
-#include "_Globals.h"
 #include "IDSStream.h"
 #include <string.h>
 #include "CDSBlit.h"
@@ -63,7 +62,7 @@ struct PixelOps {
     }
 };
 
-extern const PixelOps pixelOps_004b0070[] = {
+PixelOps pixelOps_004b0070[CDSRasterBlit::FormatCount] = {
     {PixelOps::ReadPacked<1>, PixelOps::WritePacked<1>},
     {PixelOps::ReadPacked<2>, PixelOps::WritePacked<2>},
     {PixelOps::ReadPacked<4>, PixelOps::WritePacked<4>},

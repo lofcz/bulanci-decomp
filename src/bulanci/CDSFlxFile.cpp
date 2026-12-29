@@ -1,7 +1,6 @@
 #include "CDSFlxFile.h"
 
 // !PROLOGUE BEGIN
-#include "_Globals.h"
 #include <string.h>
 
 CDSObject* CDSFlxFile::GetOwner() {

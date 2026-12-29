@@ -56,10 +56,41 @@ METHODS = {
 }
 
 
+def check_pixel_tables(coff):
+    """Relocate the three format tables independently of the callback code."""
+    import match_leaf as leaf
+    from eh.funcinfo import PEReader
+
+    pe = PEReader(leaf.reference_image())
+    pixels = {prefix: int(va, 16) for va, prefix in METHODS["CDSImage"].items() if "@PixelOps@@" in prefix}
+    for symbol_name, address, length in (("_DAT_004b0030", 0x4b0030, 32),
+                                         ("_DAT_004b0050", 0x4b0050, 32),
+                                         ("?pixelOps_004b0070@", 0x4b0070, 64)):
+        symbol, = (s for s in coff.symbols.values() if s.section > 0 and s.name.startswith(symbol_name))
+        section = coff.sections[symbol.section]
+        if section.name != ".data" or not section.flags & 0x80000000:
+            raise ValueError(f"{symbol_name} must be in writable data")
+        data = bytearray(section.data[symbol.value:symbol.value + length])
+        for relocation in section.relocations:
+            offset = relocation.offset - symbol.value
+            if not 0 <= offset < length:
+                continue
+            if relocation.type != 6 or relocation.addend or offset % 4:
+                raise ValueError(f"invalid pixel function pointer at {address + offset:#x}")
+            prefix, = (key for key in pixels if relocation.symbol.name.startswith(key))
+            leaf.relocate(data, address, offset, relocation.type, pixels.pop(prefix))
+        if data != pe.read(address, length):
+            raise ValueError(f"{symbol_name} differs from the original table at {address:#x}")
+    if pixels:
+        raise ValueError("unreferenced pixel callbacks")
+
+
 def methods(obj, unit):
     from eh.coff import parse
 
     coff = parse(obj)
+    if unit == "CDSImage":
+        check_pixel_tables(coff)
     for prefix in METHODS[unit].values():
         symbol, = (s for s in coff.symbols.values() if s.section > 0 and s.name.startswith(prefix))
         section = coff.sections[symbol.section]
