@@ -18,7 +18,14 @@ public:
 		bottom = y2;
 	}
 	// !DECL 0x00404700 BEGIN
-	/* 404700 */ CDSRect(const RECT& rect);
+	/* 404700 */ CDSRect(const RECT& rect) {
+		// The engine clears both corners before copying the Win32 rectangle.
+		left = 0;
+		top = 0;
+		right = 0;
+		bottom = 0;
+		RECT::operator=(rect);
+	}
 	// !DECL 0x00404700 END
 	// Each endpoint occupies two adjacent LONGs in the Win32 rectangle.
 	struct Corner {

@@ -21,10 +21,7 @@ static inline int ClampExtent(int value, int minimum, int maximum) {
 
 // !FUNC 0x00404700 BEGIN
 /* 404700-40472C 0002C */
-// src: reasoned from the rectangle initialization in 42B5A0.
-CDSRect::CDSRect(const RECT& rect) : RECT() {
-    RECT::operator=(rect);
-}
+// Inline constructor in CDSRect.h, also used to initialize CDSView::bounds.
 // !FUNC 0x00404700 END
 
 // !FUNC 0x00404730 BEGIN

@@ -44,16 +44,12 @@ void CDSView::OnDoubleClick(const int*, ushort) {}
 
 // !FUNC 0x004032d0 BEGIN
 /* 4032D0-40338A 000BA */
-CDSView::CDSView() : bounds(0, 0, 0, 0), screenBounds(0, 0, 0, 0) {
-    ResetViewState();
-}
+// Inline constructor in CDSView.h.
 // !FUNC 0x004032d0 END
 
 // !FUNC 0x0040b560 BEGIN
 /* 40B560-40B637 000D7 */
-CDSView::CDSView(const RECT& area) : bounds(area) {
-    ResetViewState();
-}
+// Inline constructor in CDSView.h.
 // !FUNC 0x0040b560 END
 
 // !FUNC 0x0042beb0 BEGIN

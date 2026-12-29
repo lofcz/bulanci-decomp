@@ -340,4 +340,12 @@ public:
 };
 STATIC_ASSERT(sizeof(CDSView) == 0x68);
 
+inline CDSView::CDSView() : bounds(0, 0, 0, 0), screenBounds(0, 0, 0, 0) {
+    ResetViewState();
+}
+
+inline CDSView::CDSView(const RECT& area) : bounds(area), screenBounds(0, 0, 0, 0) {
+    ResetViewState();
+}
+
 #endif
