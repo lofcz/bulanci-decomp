@@ -4,8 +4,25 @@
 #include "CWindow.h"
 #include "CDSUpdatedItem.h"
 
+class CEdit;
+class CColorSet;
+class CGame;
+class CStaticText;
+class CLevelList;
+class CButton;
+
 class CStartGame2 : public CWindow, public IDSUpdated {
+    CEdit* playerNames[4];
+    CColorSet* colors[4];
+    CGame* game;
+    CStaticText* caption;
+    CStaticText* duplicateWarning;
+    CLevelList* levels;
+    CButton* startButton;
+    bool warningPending;
+    bool fieldBD;
 public:
+    static void BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y);
 	// !DECL 0x0040baa0 BEGIN
 	/* 40BAA0 */ CStartGame2();
 	// !DECL 0x0040baa0 END
@@ -47,10 +64,10 @@ public:
 	/* 40D7E0 */ uchar CStartGame2_OnBroadcast(short param_1, int param_2, uint param_3);
 	// !DECL 0x0040d7e0 END
 	// !DECL 0x0040e760 BEGIN
-	/* 40E760 */ uchar CStartGame1_IdentityCast_Sub6c(int param_1);
+// VC8-generated IDSUpdated GetOwner adjustor.
 	// !DECL 0x0040e760 END
 	// !DECL 0x0040e770 BEGIN
-	/* 40E770 */ uchar CStartGame1_ReleaseViaVtable_Sub70(int param_1);
+// VC8-generated IDSUpdated ReleaseObject adjustor.
 	// !DECL 0x0040e770 END
 	// !DECL 0x0040ed90 BEGIN
 // Compiler-generated scalar deleting destructor.
@@ -103,4 +120,5 @@ public:
 	// !DECL 0x004104f0 END
 };
 
+STATIC_ASSERT(sizeof(CStartGame2) == 0xc0);
 #endif

@@ -65,13 +65,11 @@ uchar CStartGame2::CStartGame2_OnBroadcast(short param_1, int param_2, uint para
 
 
 // !FUNC 0x0040e760 BEGIN
-/* 40E760-40E768 00008 */
-uchar CStartGame2::CStartGame1_IdentityCast_Sub6c(int param_1) { STUB_BODY(); return 0; }
+// VC8-generated IDSUpdated GetOwner adjustor.
 // !FUNC 0x0040e760 END
 
 // !FUNC 0x0040e770 BEGIN
-/* 40E770-40E778 00008 */
-uchar CStartGame2::CStartGame1_ReleaseViaVtable_Sub70(int param_1) { STUB_BODY(); return 0; }
+// VC8-generated IDSUpdated ReleaseObject adjustor.
 // !FUNC 0x0040e770 END
 
 // !FUNC 0x0040ed90 BEGIN
