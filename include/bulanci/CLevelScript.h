@@ -220,7 +220,7 @@ public:
 	/* 41E3E0 */ static int OpKillObject(CDSScript* script);
 	// !DECL 0x0041e3e0 END
 	// !DECL 0x0041e430 BEGIN
-	/* 41E430 */ static uint CLevelScriptOpExt_TeleportPlayerTo(void* param_1);
+	/* 41E430 */ static int OpTeleportPlayerTo(CDSScript* script);
 	// !DECL 0x0041e430 END
 	// !DECL 0x0041f610 BEGIN
 	/* 41F610 */ static uint CLevelScriptOpExt_SpawnEnemyAt(void* param_1);

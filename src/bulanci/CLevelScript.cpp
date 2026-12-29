@@ -667,7 +667,16 @@ int CLevelScript::OpKillObject(CDSScript* script) {
 
 // !FUNC 0x0041e430 BEGIN
 /* 41E430-41E4A9 00079 */
-uint CLevelScript::CLevelScriptOpExt_TeleportPlayerTo(void* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
+    uchar slot = static_cast<uchar>(script->ReadSubExpr());
+    int x = script->ReadSubExpr();
+    int y = script->ReadSubExpr();
+    bool force = script->ReadSubExpr() != 0;
+    CGameView* view = static_cast<CLevelScript*>(script)->gaming->CGaming_GetObjectAtSlotSafe(slot);
+    if (view && reinterpret_cast<ClassRegEntry*>(view->GetObjectClassTable())->id == 0x7ec)
+        return static_cast<uchar>(static_cast<CBulanek*>(view)->CBulanek_OnTakeDamage(x, y, force));
+    return 0;
+}
 // !FUNC 0x0041e430 END
 
 // !FUNC 0x0041f610 BEGIN
