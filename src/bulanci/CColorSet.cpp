@@ -101,7 +101,23 @@ void* __cdecl CColorSet::Create() {
 
 // !FUNC 0x0040f580 BEGIN
 /* 40F580-40F60B 0008B */
-void CColorSet::OnMouseDown(const int* point, ushort buttons) { STUB_BODY(); }
+void CColorSet::OnMouseDown(const int* point, ushort buttons) {
+    if (!AcquireKeyboardFocus())
+        return;
+    int x = point[0] - screenBounds.left;
+    int y = point[1] - screenBounds.top;
+    int width = bounds.right - bounds.left;
+    int height = bounds.bottom - bounds.top;
+    if (x > width - 2)
+        x = width - 2;
+    x = x < 0 ? 0 : x;
+    int column = x / 20;
+    if (y > height - 2)
+        y = height - 2;
+    y = y < 0 ? 0 : y;
+    int row = y / 15;
+    SetColorIndex(static_cast<uchar>(row * 4 + column));
+}
 // !FUNC 0x0040f580 END
 
 // !FUNC 0x0040ffd0 BEGIN

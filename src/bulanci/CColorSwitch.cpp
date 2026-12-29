@@ -74,7 +74,30 @@ ClassRegEntry* CColorSwitch::GetObjectClassTable() {
 
 // !FUNC 0x0040ccd0 BEGIN
 /* 40CCD0-40CDFA 0012A */
-void CColorSwitch::Render() { STUB_BODY(); }
+void CColorSwitch::Render() {
+    uchar count = game->ColorCount();
+    uchar first = game->ChatColor();
+    CDSRect area(0, 0, 0, 0);
+    area.SetOrigin(screenBounds.left + 1, screenBounds.top + 1);
+    area.SetCorner(area.left + 6, area.top + image->dimensions.y);
+    uchar i = 0;
+    IDSImage* canvas = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    for (; i < count; ++i) {
+        uchar color = game->GetPlayerColor(first + i);
+        CDSRect source(0, 0, 0, 0);
+        source.SetOrigin(color * 6, 0);
+        source.bottom = area.bottom - area.top;
+        source.right = source.left + (area.right - area.left);
+        canvas->BlitDispatch(&area, image, &source, 0);
+        area.left += 7;
+        area.right += 7;
+    }
+    if (selected != 0xff) {
+        area.SetOrigin(screenBounds.left + selected * 7, screenBounds.top);
+        area.SetCorner(area.left + 8, area.top + image->dimensions.y + 2);
+        canvas->DrawRectOutline(&area, 0xffffff, 0x909090);
+    }
+}
 // !FUNC 0x0040ccd0 END
 
 static inline int MaxValue(int a, int b) { return a < b ? b : a; }
