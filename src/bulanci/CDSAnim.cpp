@@ -1,6 +1,5 @@
 #include "CDSAnim.h"
 #include "CDSClassRegistry.h"
-#include "IDSVideoSource.h"
 #include <stdlib.h>
 
 ClassRegEntry CDSAnim::classInfo(ClassId, &CDSBitmap::classInfo, CreateObject);
@@ -8,53 +7,10 @@ ClassRegEntry CDSAnim::classInfo(ClassId, &CDSBitmap::classInfo, CreateObject);
 CDSInterfaceLink CDSAnim::animLink(&classInfo, &IDSAnim::interfaceInfo,
     CastClassInterface<CDSAnim, IDSAnim>);
 
-CDSClassRegistry* IDSAnim::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
-}
-
-void IDSAnim::BindSequence(IDSVideoSource* source) {
-    source->CloseStream();
-    player.AddTrackSource(source);
-}
-
-void IDSAnim::Play(bool repeat) {
-    PauseIfPlaying();
-    playbackFlags &= Repeat;
-    if (repeat)
-        playbackFlags |= Repeat;
-    playbackFlags |= PlayOnShow;
-    player.Play(repeat);
-}
-
-void IDSAnim::SetTrack(int track, int flags, uint* palette) {
-    if (flags != KeepFlags)
-        playbackFlags = flags;
-    if (bitmap && !bitmap->GetImage()) {
-        player.SetCurrentTrack(track, false);
-        bitmap->SetImage(player.GetFrame());
-        if (palette)
-            bitmap->SetPalette(palette);
-        player.ResetTrack();
-    } else {
-        player.SetCurrentTrack(track, true);
-    }
-    if (owner && (owner->GetFlags() & CDSView::Attached) && (playbackFlags & PlayOnShow))
-        player.Play((playbackFlags & Repeat) == Repeat);
-}
-
 void CDSAnim::OnFrameMarker(CDSImage::Raster*, ushort marker) {
     if (marker == ODSImage::EndOfTrack) {
         int count = player.TrackCount();
-        SetTrack(rand() * count / (RAND_MAX + 1), KeepFlags, 0);
-    }
-}
-
-IDSAnim::IDSAnim(IDSVideoSource* source, int flags) {
-    owner = 0;
-    bitmap = 0;
-    if (source) {
-        BindSequence(source);
-        SetTrack(0, flags, 0);
+        SetTrack(rand() * count / (RAND_MAX + 1), KeepFlags, NULL);
     }
 }
 

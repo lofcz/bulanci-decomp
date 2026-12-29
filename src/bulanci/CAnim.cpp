@@ -1,6 +1,5 @@
 #include "CAnim.h"
 #include "CDSClassRegistry.h"
-#include "CGameView.h"
 
 ClassRegEntry CAnim::classInfo(ClassId, &CBitmap::classInfo, CreateObject);
 
@@ -32,29 +31,4 @@ void CAnim::QueuePlayback(CDynPtrArray* entries) {
 
 void* CAnim::CreateObject() {
     return new CAnim;
-}
-
-void IDSAnim::PauseIfPlaying() {
-    if (!player.IsSuspended())
-        player.Pause();
-}
-
-void IDSAnim::SetStopFrame(uint index) {
-    player.SetStopFrame(index);
-}
-
-void IDSAnim::OnShow(bool shown) {
-    if (shown) {
-        if (playbackFlags & PlayOnShow)
-            player.Play((playbackFlags & Repeat) == Repeat);
-    } else {
-        PauseIfPlaying();
-    }
-}
-
-void IDSAnim::BindOwner(CDSObject* object) {
-    bitmap = object->CheckedCast<IDSBitmap>();
-    owner = static_cast<CDSView*>(object);
-    if (player.GetFrame())
-        bitmap->SetImage(player.GetFrame());
 }

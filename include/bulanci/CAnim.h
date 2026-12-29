@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CBitmap.h"
-#include "CDSAnim.h"
+#include "IDSAnim.h"
 
 class CAnim : public CBitmap, public IDSAnim {
     static CDSInterfaceLink animLink;

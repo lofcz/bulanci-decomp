@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CGameView.h"
-#include "CDSBitmap.h"
+#include "IDSBitmap.h"
 
 class CBitmap : public CGameView, public IDSBitmap {
     static CDSInterfaceLink bitmapLink;

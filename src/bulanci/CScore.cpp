@@ -9,6 +9,8 @@
 #include "CBulanci.h"
 #include "IDSVideoSource.h"
 #include "CAnim.h"
+#include "CDSAnim.h"
+#include "CDSBitmap.h"
 #include "CDSAudioBank.h"
 #include "CDSStaticTexts.h"
 #include <Win32.h>
