@@ -44,7 +44,7 @@ void CButton::OnMouseUp(const int* point, ushort buttons) {
         CDSView_OnMouseUpModalInputRefresh();
         Invalidate(0, false);
         if (HitTest(point))
-            _Globals::CDSView_PostMessage_NullSafe(
+            IDSEventHandler::PostEventIfPresent(
                 static_cast<IDSEventHandler*>(parent), 0x100, command, 0, 0);
     }
 }
@@ -57,7 +57,7 @@ bool CButton::CDSView_OnKeyDown(uchar key, bool repeat) {
         return false;
     switch (key) {
     case 13:
-        _Globals::CDSView_PostMessage_NullSafe(
+        IDSEventHandler::PostEventIfPresent(
             static_cast<IDSEventHandler*>(parent), 0x100, command, 0, 0);
         PlayClickSound();
         return true;
@@ -79,7 +79,7 @@ bool CButton::CDSView_OnKeyDown(uchar key, bool repeat) {
 void CButton::OnEvent(ushort message, uint, uint) {
     if (!pressed && message == 6 && activateOnFocus &&
         (viewFlags & (Visible | Disabled)) == Visible) {
-        _Globals::CDSView_PostMessage_NullSafe(
+        IDSEventHandler::PostEventIfPresent(
             static_cast<IDSEventHandler*>(parent), 0x100, command, 0, 0);
         PlayClickSound();
     }

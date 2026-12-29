@@ -679,7 +679,7 @@ void CDSApp::FrameBody() {
         while (PeekMessageW(&message, 0, 0, 0, 1)) {
             TranslateMessage(&message);
             if (message.message == 0x12) {
-                _Globals::CDSView_PostMessage_NullSafe(
+                IDSEventHandler::PostEventIfPresent(
                     static_cast<IDSEventHandler*>(DAT_004b3b8c), 0x100, 0x8004, 0, 0);
                 break;
             }

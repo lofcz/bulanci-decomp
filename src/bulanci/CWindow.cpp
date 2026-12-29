@@ -17,14 +17,14 @@ bool CWindow::CDSView_OnKeyDown(uchar key, bool repeat) {
         break;
     case Escape:
         if (!repeat) {
-            _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(this), 0x100, 0x8003, 0, 0);
+            IDSEventHandler::PostEventIfPresent(static_cast<IDSEventHandler*>(this), 0x100, 0x8003, 0, 0);
             return true;
         }
         break;
     }
     bool handled = CDSView::CDSView_OnKeyDown(key, repeat);
     if (!handled && key == Enter && !repeat && !(WindowKeyState(Control) & 3)) {
-        _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(this), 0x400, 6, 0, 0);
+        IDSEventHandler::PostEventIfPresent(static_cast<IDSEventHandler*>(this), 0x400, 6, 0, 0);
         return true;
     }
     return handled;

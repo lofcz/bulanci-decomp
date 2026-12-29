@@ -838,6 +838,13 @@ bool IDSEventHandler::SendEventIfPresent(IDSEventHandler* target, ushort categor
 }
 // !FUNC 0x0042ecc0 END
 
+// !FUNC 0x0042f590 BEGIN
+/* 42F590-42F5B5 00025 */
+bool IDSEventHandler::PostEventIfPresent(IDSEventHandler* target, ushort category, ushort message, uint first, uint second) {
+    return target ? target->PostEvent(category, message, first, second) : false;
+}
+// !FUNC 0x0042f590 END
+
 // !FUNC 0x0042f390 BEGIN
 /* 42F390-42F3DD 0004D */
 bool IDSEventHandler::PostEvent(ushort category, ushort message, uint first, uint second) {

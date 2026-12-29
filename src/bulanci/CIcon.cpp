@@ -61,7 +61,7 @@ void CIcon::OnMouseUp(const int* point, ushort buttons) {
         Invalidate(0, false);
         if (HitTest(point)) {
             CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(1, 0, 20, 0, 0, true), false);
-            _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(parent), 0x100, command, 0, 0);
+            IDSEventHandler::PostEventIfPresent(static_cast<IDSEventHandler*>(parent), 0x100, command, 0, 0);
         }
     }
 }

@@ -93,7 +93,7 @@ void CStartGame1::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint 
 /* 40AE90-40AECB 0003B */
 void CStartGame1::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
     if (message == 0xcf)
-        _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(parent), 0x100, 0xcf, 0, 0);
+        IDSEventHandler::PostEventIfPresent(static_cast<IDSEventHandler*>(parent), 0x100, 0xcf, 0, 0);
     else
         CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
 }

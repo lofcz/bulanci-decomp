@@ -145,10 +145,10 @@ void CBulanci::OpenNetworkSession() {
     try {
         menu->CMenu_SetButtonsBright(false);
         game.OpenNetworkSession();
-        _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(menu), 0x100, 0x80ce, 0, 0);
+        IDSEventHandler::PostEventIfPresent(static_cast<IDSEventHandler*>(menu), 0x100, 0x80ce, 0, 0);
     } catch (CDSException* error) {
         if (HandleException(error) != 20)
-            _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(menu), 0x100, 0xc9, 0, 0);
+            IDSEventHandler::PostEventIfPresent(static_cast<IDSEventHandler*>(menu), 0x100, 0xc9, 0, 0);
     }
     menu->CMenu_SetButtonsBright(true);
 }
@@ -166,7 +166,7 @@ bool CBulanci::StartGameAndShowPostMatchScore() {
     if (!cancelled) {
         CScore score(&game);
         if (score.CDSView_DoModal(this) == 0x8004)
-            _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(DAT_004b3b8c), 0x100, 0x8004, 0, 0);
+            IDSEventHandler::PostEventIfPresent(static_cast<IDSEventHandler*>(DAT_004b3b8c), 0x100, 0x8004, 0, 0);
         const uchar* lobby = game.LobbySettings();
         if (!lobby[0] && lobby[1] == lobby[2])
             showScore = true;
@@ -295,12 +295,12 @@ void CBulanci::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint 
             EndModal(0x8004);
             break;
         case 0x80c8:
-            _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(this), 0x100, 0xcd, 0, 0);
+            IDSEventHandler::PostEventIfPresent(static_cast<IDSEventHandler*>(this), 0x100, 0xcd, 0, 0);
             break;
         }
     } else if (message == 0xcd) {
         if (StartGameAndShowPostMatchScore())
-            _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(this), 0x100, 0xcc, 0, 0);
+            IDSEventHandler::PostEventIfPresent(static_cast<IDSEventHandler*>(this), 0x100, 0xcc, 0, 0);
     } else if (message == 0xf7) {
         {
             CAdvertising splash;
@@ -416,7 +416,7 @@ void CBulanci::OnCreate() {
         cachedResource.value->ReleaseObject();
     cachedResource.value = static_cast<CDSAudioBank*>(resource);
     ResizeClientAndDisplayMode(800, 600, 6, true, true);
-    _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(this), 0x100, 0xf7, 0, 0);
+    IDSEventHandler::PostEventIfPresent(static_cast<IDSEventHandler*>(this), 0x100, 0xf7, 0, 0);
 }
 // !FUNC 0x00402b20 END
 
@@ -726,7 +726,7 @@ uint CBulanci::HandleException(CDSException* error) {
     }
     error->ReleaseObject();
     if (code == 20)
-        _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(DAT_004b3b8c), 0x100, 0x8004, 0, 0);
+        IDSEventHandler::PostEventIfPresent(static_cast<IDSEventHandler*>(DAT_004b3b8c), 0x100, 0x8004, 0, 0);
     return code;
 }
 // !FUNC 0x00401a70 END

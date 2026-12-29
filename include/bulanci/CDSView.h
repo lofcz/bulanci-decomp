@@ -65,6 +65,9 @@ public:
 	// !DECL 0x0042ecc0 BEGIN
 	/* 42ECC0 */ static bool SendEventIfPresent(IDSEventHandler* target, ushort category, ushort message, uint first, uint second);
 	// !DECL 0x0042ecc0 END
+	// !DECL 0x0042f590 BEGIN
+	/* 42F590 */ static bool PostEventIfPresent(IDSEventHandler* target, ushort category, ushort message, uint first, uint second);
+	// !DECL 0x0042f590 END
 	// !DECL 0x0042f390 BEGIN
 	/* 42F390 */ bool PostEvent(ushort category, ushort message, uint first, uint second);
 	// !DECL 0x0042f390 END
