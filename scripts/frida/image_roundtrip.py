@@ -1,4 +1,4 @@
-"""Replay embedded images, JPEGs, fonts and FLX animations in both executables.
+"""Replay embedded images, fonts, FLX animations and DSM movies in both executables.
 
 Run python scripts/frida/image_roundtrip.py after python scripts/build_game.py.
 The metadata, RGB565 frames and re-encoded JPEGs go under build/verify/images.
@@ -22,7 +22,8 @@ SITES = {
     "cast": 0x42e9f0, "stream": 0x430c50, "init": 0x430d60, "buffer": 0x430a70,
     "image": 0x437290, "font": 0x437560, "allocate": 0x436f40, "blit": 0x4368d0,
     "layout": 0x4375e0, "render": 0x42bc00, "teamColors": 0x413c50,
-    "jpeg": 0x432070, "flx": 0x432a50, "player": 0x439f50, "addTrack": 0x439e00,
+    "jpeg": 0x432070, "flx": 0x432a50, "dsm": 0x429040,
+    "player": 0x439f50, "addTrack": 0x439e00,
     "selectTrack": 0x439eb0, "begin": 0x439b40, "advance": 0x4399b0,
 }
 
@@ -46,7 +47,8 @@ def extract(image):
     ids = []
     for header in headers:
         if header.class_id not in (pack.CLASS_BITMAP_SPECIAL, pack.CLASS_FONT,
-                                   pack.CLASS_BITMAP_JPEG, pack.CLASS_BITMAP_SPRITE):
+                                   pack.CLASS_BITMAP_JPEG, pack.CLASS_BITMAP_SPRITE,
+                                   pack.CLASS_BITMAP_JPEG_ANIM):
             continue
         blob = pack._slice_resource(header, data)
         records.extend(struct.pack("<III", header.id, header.class_id, len(blob)))
@@ -74,7 +76,7 @@ def probe(work):
         script.on("message", lambda event, _: events.put(event))
         script.load()
         frida.resume(pid)
-        event = events.get(timeout=90)
+        event = events.get(timeout=180)
         if event["type"] != "send":
             raise RuntimeError(event.get("stack", event))
         (work / "results.json").write_text(json.dumps(event["payload"], indent=2))
@@ -94,18 +96,19 @@ def compare(output, ids):
     for row, rebuilt in zip(rows, native):
         if row != rebuilt:
             raise ValueError(f"resource {row['id']} metadata or playback state differs")
-    animations = [row for row in rows if "frames" in row]
+    movies = [row for row in rows if "audioBytes" in row]
+    animations = [row for row in rows if "frames" in row and "audioBytes" not in row]
     images = [row for row in rows if "frames" not in row and not row["isJpeg"]]
     jpegs = [row for row in rows if row.get("isJpeg")]
-    if not (images and jpegs and animations):
-        raise ValueError("missing image, JPEG or animation resources")
+    if not (images and jpegs and animations and movies):
+        raise ValueError("missing image, JPEG, animation or movie resources")
     encoded = (original / "encoded.bin").read_bytes()
     if len(encoded) != sum(x["written"] for x in jpegs) or encoded != (built / "encoded.bin").read_bytes():
         raise ValueError("JPEG bitstreams differ")
     with (original / "renders.raw").open("rb") as a, (built / "renders.raw").open("rb") as b:
         for row in rows:
             size = row["rows"] * row["pitch"]
-            visible = False
+            visible = changed = False
             for frame in range(len(row["frames"]) if "frames" in row else 1):
                 expected, actual = a.read(size), b.read(size)
                 if len(expected) != size or len(actual) != size:
@@ -116,10 +119,14 @@ def compare(output, ids):
                     raise ValueError(f"resource {row['id']} frame {frame} differs at ({x // 2}, {y})")
                 if not frame:
                     first = expected
+                elif expected != first:
+                    changed = True
                 visible = visible or bool(actual.strip(b"\x31"))
             if "frames" in row:
                 if not visible or first != actual:
                     raise ValueError(f"empty track or restart mismatch in {row['id']}")
+                if "audioBytes" in row and not changed:
+                    raise ValueError(f"movie {row['id']} never changed frames")
                 continue
             span = (row["height"] + 4) * row["pitch"]
             pictures = {actual[i * span:(i + 1) * span] for i in range(row["variants"])}
@@ -139,6 +146,9 @@ def compare(output, ids):
     print(f"{len(jpegs)} JPEGs rendered and re-encoded to {len(encoded):,} identical bytes.")
     frames = sum(len(row["frames"]) - 2 for row in animations)
     print(f"{len(animations)} FLX tracks matched on {frames:,} frames, loops and restarts.")
+    frames = sum(len(row["frames"]) - 1 for row in movies)
+    print(f"{len(movies)} DSM movies matched on {frames:,} frames and loops. "
+          f"Both games read {sum(row['audioBytes'] for row in movies):,} identical PCM bytes.")
 
 
 def main():

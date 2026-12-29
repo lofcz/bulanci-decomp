@@ -15,6 +15,7 @@ function invoke(object, slot, result, types, ...args) {
 const checkedCast = method(address("cast"), "pointer", "uint");
 const createImage = factory("image"), createFont = factory("font"), createStream = factory("stream");
 const createFlx = factory("flx"), createPlayer = factory("player"), createJpeg = factory("jpeg");
+const createDsm = factory("dsm");
 const addTrack = method(address("addTrack"), "void", "pointer");
 const selectTrack = method(address("selectTrack"), "void", "int", "char");
 const begin = method(address("begin"), "void");
@@ -60,7 +61,7 @@ function deserialize(owner, source, size) {
         invoke(checkedCast(owner, 6), 4, "void", ["pointer"], reader);
         return invoke(reader, 8, "int64", []).toNumber();
     } finally {
-        // The FLX source retains its own reference until CloseStream.
+        // Streaming sources retain their own reference to the reader.
         invoke(reader, 2, "void", []);
     }
 }
@@ -116,6 +117,69 @@ function play(id, source, size, captures) {
         }
         return {id, width, height, rows, pitch, format, size, frames};
     } finally {
+        for (const object of [target, video, player])
+            invoke(object, 2, "void", []);
+    }
+}
+
+function movie(id, source, size, captures) {
+    const file = createDsm(), player = createPlayer();
+    const video = checkedCast(file, 14), audio = checkedCast(file, 15);
+    const target = checkedCast(createImage(), 13), handle = Memory.alloc(4);
+    try {
+        const header = deserialize(file, source, size);
+        if (header !== 36 || source.readU32() !== size)
+            throw Error("invalid DSM header");
+        addTrack(player, video);
+        selectTrack(player, 0, 0);
+        const image = player.add(0x30).readPointer();
+        const cursor = player.add(0x1c).readPointer().readPointer();
+        handle.writePointer(invoke(audio, 5, "pointer", []));
+        if (!cursor.equals(handle.readPointer()))
+            throw Error("audio and video acquired separate cursors");
+        const width = video.add(4).readS32(), height = video.add(8).readS32();
+        const count = video.add(20).readU32(), audioBytes = audio.add(4).readU32();
+        const rows = height + 4, bounds = box(2, 2, width + 2, height + 2);
+        allocate(target, width + 4, rows, 4, 0, -1);
+        const pitch = target.add(16).readS32(), pixels = target.add(28).readPointer();
+        const samples = Memory.alloc(audioBytes), frames = [];
+        let next = header, consumed = 0;
+        for (let i = 0; i <= count; ++i) {
+            if (i === count) {
+                if (next !== size || consumed !== audioBytes)
+                    throw Error("incomplete DSM playback");
+                next = header;
+            }
+            // Audio reads queue the JPEGs. At an exact chunk boundary the
+            // reader prefetches the next frame, including at the loop point.
+            const jpegBytes = source.add(next).readU32();
+            next += 4 + jpegBytes;
+            if (next + 4 > size) throw Error("truncated DSM frame " + i);
+            const length = source.add(next).readU32();
+            next += 4;
+            if (!length || next + length > size || length > audioBytes)
+                throw Error("invalid DSM audio chunk " + i);
+            invoke(audio, 6, "void", ["pointer", "pointer", "uint"], handle, samples, length);
+            if (compare(samples, source.add(next), length))
+                throw Error("PCM differs at frame " + i);
+            next += length;
+            consumed += length;
+            if (cursor.add(0x2c).readS32() !== 2)
+                throw Error("missing queued JPEG at frame " + i);
+            if (i === 0) begin(player);
+            else advance(player);
+            if (cursor.add(0x2c).readS32() !== 1 || image.add(4).readS32() !== width ||
+                    image.add(8).readS32() !== height || image.add(12).readS32() !== 5)
+                throw Error("DSM decode failed at frame " + i);
+            fill(pixels, 0x31, pitch * rows);
+            blit(target, bounds, image, NULL, NULL);
+            captures.write(pixels.readByteArray(pitch * rows));
+            frames.push([player.add(0x38).readU32(), jpegBytes, length]);
+        }
+        return {id, width, height, rows, pitch, size, frames, audioBytes};
+    } finally {
+        if (!handle.readPointer().isNull())
+            invoke(audio, 7, "void", ["pointer"], handle.readPointer());
         for (const object of [target, video, player])
             invoke(object, 2, "void", []);
     }
@@ -201,8 +265,10 @@ const hook = Interceptor.attach(address("render"), {
                 const header = input.add(i);
                 const id = header.readU32(), type = header.add(4).readU32(), size = header.add(8).readU32();
                 try {
-                    results.push(type === 52 ? play(id, header.add(12), size, captures) :
-                        roundTrip(id, type, header.add(12), size, captures, encoded));
+                    const source = header.add(12);
+                    if (type === 52) results.push(play(id, source, size, captures));
+                    else if (type === 76) results.push(movie(id, source, size, captures));
+                    else results.push(roundTrip(id, type, source, size, captures, encoded));
                 } catch (error) {
                     throw Error("resource " + id + " failed: " + error.stack);
                 }
