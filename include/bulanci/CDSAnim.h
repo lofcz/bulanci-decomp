@@ -2,8 +2,7 @@
 #define _C_D_S_ANIM
 
 #include "CDSVideoPlayer.h"
-
-class IDSBitmap;
+#include "CDSBitmap.h"
 
 // IDSAnim exists only as a secondary interface on the animated views.
 class __declspec(novtable) IDSAnim : public IDSInterface {
@@ -36,17 +35,27 @@ public:
 
 STATIC_ASSERT(sizeof(IDSAnim) == 0x58);
 
-class CDSAnim {
+class CDSAnim : public CDSBitmap, public IDSAnim {
 public:
+    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSObject* GetOwner();
+    virtual void ReleaseObject();
+    // !DECL 0x004392a0 BEGIN
+    virtual void OnFrameTime(CDSImage::Raster* image, uint time);
+    // !DECL 0x004392a0 END
+    // !DECL 0x00439680 BEGIN
+    static CDSAnim* CreateObject();
+    // !DECL 0x00439680 END
 	// !DECL 0x00439470 BEGIN
-	/* 439470 */ void* DefaultCtor(void* param_1, uint param_2);
+	/* 439470 */ CDSAnim();
 	// !DECL 0x00439470 END
 	// !DECL 0x00439510 BEGIN
 	/* 439510 */ uchar* GetTypeInfo();
 	// !DECL 0x00439510 END
 	// !DECL 0x00439560 BEGIN
-	/* 439560 */ void* ParameterizedCtor(int param_1, int param_2, int* param_3, int param_4);
+	/* 439560 */ CDSAnim(int x, int y, CDSImage* image, int track);
 	// !DECL 0x00439560 END
 };
 
+STATIC_ASSERT(sizeof(CDSAnim) == 0xd0);
 #endif

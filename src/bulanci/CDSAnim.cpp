@@ -1,4 +1,5 @@
 #include "CDSAnim.h"
+#include "Runtime.h"
 
 // !FUNC 0x004390d0 BEGIN
 void IDSAnim::SetTimelineActive(uchar repeat) {
@@ -11,9 +12,20 @@ void IDSAnim::SetTimelineActive(uchar repeat) {
 }
 // !FUNC 0x004390d0 END
 
+// !FUNC 0x004392a0 BEGIN
+void CDSAnim::OnFrameTime(CDSImage::Raster*, uint time) {
+    if (static_cast<ushort>(time) == 0xffff) {
+        int count = player.TrackCount();
+        SetTrack(Runtime::MSVCRT::_rand() * count / 32768, -1, 0);
+    }
+}
+// !FUNC 0x004392a0 END
+
 // !FUNC 0x00439470 BEGIN
 /* 439470-439508 00098 */
-void* CDSAnim::DefaultCtor(void* param_1, uint param_2) { STUB_BODY(); return 0; }
+CDSAnim::CDSAnim() {
+    BindOwner(this);
+}
 // !FUNC 0x00439470 END
 
 // !FUNC 0x00439510 BEGIN
@@ -25,6 +37,39 @@ uchar* CDSAnim::GetTypeInfo() {
 
 // !FUNC 0x00439560 BEGIN
 /* 439560-43960A 000AA */
-void* CDSAnim::ParameterizedCtor(int param_1, int param_2, int* param_3, int param_4) { STUB_BODY(); return 0; }
+CDSAnim::CDSAnim(int x, int y, CDSImage* image, int track)
+    : IDSAnim(image, track) {
+    CDSRect& rect = bounds;
+    rect.left = x;
+    rect.top = y;
+    BindOwner(this);
+}
 // !FUNC 0x00439560 END
+
+// !FUNC 0x00439680 BEGIN
+CDSAnim* CDSAnim::CreateObject() {
+    return new CDSAnim;
+}
+// !FUNC 0x00439680 END
+
+// !FUNC 0x0040ad20 BEGIN
+// !FUNC 0x0040ad20 END
+
+// !FUNC 0x004396f0 BEGIN
+// !FUNC 0x004396f0 END
+
+// !FUNC 0x0040b8a0 BEGIN
+// !FUNC 0x0040b8a0 END
+
+// !FUNC 0x0040b890 BEGIN
+// !FUNC 0x0040b890 END
+
+// !FUNC 0x00439530 BEGIN
+// !FUNC 0x00439530 END
+
+// !FUNC 0x00439520 BEGIN
+// !FUNC 0x00439520 END
+
+// !FUNC 0x00439540 BEGIN
+// !FUNC 0x00439540 END
 
