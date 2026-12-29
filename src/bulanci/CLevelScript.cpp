@@ -910,6 +910,37 @@ int CLevelScript::OpCreateAnim(CDSScript* script) {
 // Null-preserving CDSObject to IDSUpdated cast.
 // !FUNC 0x00408f30 END
 
+// !FUNC 0x0041a0c0 BEGIN
+/* 41A0C0-41A0E8 00028 */
+// Q14: VC8 sees the slot lookup here and preserves ECX for removal.
+void CGaming::DestroyObjectAtSlot(uchar slot) {
+    if (slot != 0xff) {
+        CGameView* entity = CGaming_GetObjectAtSlotSafe(slot);
+        if (entity) {
+            UnregisterAndRemoveObject(entity);
+            entity->ReleaseObject();
+        }
+    }
+}
+// !FUNC 0x0041a0c0 END
+
+// !FUNC 0x0041d280 BEGIN
+/* 41D280-41D2BE 0003E */
+void CGaming::PlaceWorldPickup(uchar kind, uchar slot, const CDSImage::Point& position) {
+    DestroyObjectAtSlot(slot);
+    CGameView* pickup = CreatePickup(kind, slot);
+    pickup->SetPosition(position.x, position.y);
+    CGaming_AddEntity(pickup, 1);
+}
+// !FUNC 0x0041d280 END
+
+// !FUNC 0x0041d2c0 BEGIN
+/* 41D2C0-41D2D1 00011 */
+void CGaming::PlaceSpecialPickup(const CDSImage::Point& position) {
+    PlaceWorldPickup(1, 100, position);
+}
+// !FUNC 0x0041d2c0 END
+
 // !FUNC 0x0041d240 BEGIN
 /* 41D240-41D27C 0003C */
 CGameView* CGaming::CreatePickup(uchar kind, uchar slot) {
