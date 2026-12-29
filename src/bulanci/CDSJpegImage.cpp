@@ -1,9 +1,95 @@
 #include "CDSJpegImage.h"
+#include "CDSAllocator.h"
 
 // !PROLOGUE BEGIN
 #include "Runtime.h"
 #include "IDSStream.h"
 #include "_Globals.h"
+#include "CDSSimpleException.h"
+
+// Stream callbacks for the embedded JPEG codec. The common context starts
+// both compressor and decompressor records.
+struct CDSJpegImage::JpegErrors {
+    void (__cdecl *errorExit)(JpegContext*);
+    void (__cdecl *reset)(JpegContext*);
+    int messageCode;
+    int parameters[8];
+    int traceLevel;
+    int warnings;
+    const char* const* messages;
+    int lastMessage;
+};
+
+struct CDSJpegImage::PoolBlock {
+    PoolBlock* next;
+    uint available;
+    uint capacity;
+};
+
+struct CDSJpegImage::JpegMemory {
+    void* (__cdecl *allocateSmall)(JpegContext*, int pool, uint bytes);
+    void* (__cdecl *allocateLarge)(JpegContext*, int pool, uint bytes);
+    void* allocateSamples;
+    void* allocateBlocks;
+    void* requestSampleArray;
+    void* requestBlockArray;
+    void* realizeArrays;
+    void* accessSampleArray;
+    void* accessBlockArray;
+    void (__cdecl *freePool)(JpegContext*, int pool);
+    void (__cdecl *destroy)(JpegContext*);
+    long maxMemory;
+    long maxAllocation;
+    PoolBlock* pools[PoolCount];
+    void* sampleArrays;
+    void* blockArrays;
+    uint used;
+};
+
+struct CDSJpegImage::JpegSource {
+    uchar* next;
+    int remaining;
+    void (__cdecl *init)(JpegContext*);
+    bool (__cdecl *fill)(JpegContext*);
+    void (__cdecl *skip)(JpegContext*, int);
+    uint (__cdecl *resync)(int, int);
+    void (__cdecl *finish)(JpegContext*);
+    uchar* buffer;
+    IDSStream* stream;
+    longlong start;
+    int length;
+    int consumed;
+};
+
+struct CDSJpegImage::JpegDestination {
+    uchar* next;
+    uint available;
+    void (__cdecl *init)(JpegContext*);
+    bool (__cdecl *flush)(JpegContext*);
+    void (__cdecl *finish)(JpegContext*);
+    IDSStream* stream;
+    uchar* buffer;
+};
+
+struct CDSJpegImage::JpegContext {
+    JpegErrors* errors;
+    JpegMemory* memory;
+    void* progress;
+    void* clientData;
+    int isDecompressor;
+    int state;
+    union {
+        JpegSource* source;
+        JpegDestination* destination;
+    };
+};
+
+STATIC_ASSERT(sizeof(CDSJpegImage::JpegErrors) == 0x3c);
+STATIC_ASSERT(sizeof(CDSJpegImage::JpegMemory) == 0x48);
+STATIC_ASSERT(sizeof(CDSJpegImage::JpegSource) == 0x38);
+STATIC_ASSERT(sizeof(CDSJpegImage::JpegDestination) == 0x1c);
+STATIC_ASSERT(sizeof(CDSJpegImage::JpegContext) == 0x1c);
+
 // ----------------------------------------------------------------------------
 // libjpeg-6b structure layouts inlined for this translation unit.
 //
@@ -87,31 +173,186 @@ void CDSJpegImage::ReleaseObject() {
     ReleaseRef();
 }
 
+// !FUNC 0x00431440 BEGIN
+/* 431440-431465 00025 */
+void CDSJpegImage::InitSource(JpegContext* context) {
+    JpegSource* source = context->source;
+    source->stream->Seek(source->start, 0);
+    source->consumed = 0;
+}
+// !FUNC 0x00431440 END
+
+// !FUNC 0x00431470 BEGIN
+/* 431470-43147F 0000F */
+void CDSJpegImage::FinishSource(JpegContext* context) {
+    context->source->stream = 0;
+}
+// !FUNC 0x00431470 END
+
+// !FUNC 0x00431480 BEGIN
+/* 431480-4314A8 00028 */
+void CDSJpegImage::InitDestination(JpegContext* context) {
+    JpegDestination* dest = context->destination;
+    dest->buffer = static_cast<uchar*>(context->memory->allocateSmall(context, ImagePool, BufferSize));
+    dest->next = dest->buffer;
+    dest->available = BufferSize;
+}
+// !FUNC 0x00431480 END
+
+// !FUNC 0x004314b0 BEGIN
+/* 4314B0-4314DB 0002B */
+bool CDSJpegImage::FlushDestination(JpegContext* context) {
+    JpegDestination* dest = context->destination;
+    dest->stream->WriteBytes(dest->buffer, BufferSize);
+    dest->next = dest->buffer;
+    dest->available = BufferSize;
+    return true;
+}
+// !FUNC 0x004314b0 END
+
+// !FUNC 0x004314e0 BEGIN
+/* 4314E0-431503 00023 */
+void CDSJpegImage::FinishDestination(JpegContext* context) {
+    JpegDestination* dest = context->destination;
+    uint count = BufferSize - dest->available;
+    if (count)
+        dest->stream->WriteBytes(dest->buffer, count);
+}
+// !FUNC 0x004314e0 END
+
 // !FUNC 0x00431510 BEGIN
 /* 431510-43154E 0003E */
-// Bulanci wrapper: install a CDSStreamStorage-backed jpeg_source_mgr.
-// Layout matches the reverse-engineered `cinfo` fingerprint at offset 0x18
-// (cinfo->src) where libjpeg-6b expects a `jpeg_source_mgr *`.  The three
-// `LAB_*` addresses are the init_source / fill_input_buffer / skip_input_data
-// trampolines compiled earlier in the unit; bytes_in_buffer is filled in by
-// fill_input_buffer when the decoder pulls from the wrapped CDSStreamStorage.
-uchar CDSJpegImage::jpeg_CDSStreamStorage_dst(int param_1, uint param_2) {
-    int iVar1;
-    int uVar2;
-
-    if (*reinterpret_cast<int*>(param_1 + 0x18) == 0) {
-        uVar2 = (*reinterpret_cast<int(__cdecl**)(int, int, int)>(
-                    *reinterpret_cast<int*>(param_1 + 4)))(param_1, 0, 0x1c);
-        *reinterpret_cast<int*>(param_1 + 0x18) = uVar2;
-    }
-    iVar1 = *reinterpret_cast<int*>(param_1 + 0x18);
-    *reinterpret_cast<uchar**>(iVar1 + 8) = &LAB_00431480;
-    *reinterpret_cast<uchar**>(iVar1 + 0xc) = &LAB_004314b0;
-    *reinterpret_cast<uchar**>(iVar1 + 0x10) = &LAB_004314e0;
-    *reinterpret_cast<uint*>(iVar1 + 0x14) = param_2;
-    return 0;
+void CDSJpegImage::BindDestination(JpegContext* context, IDSStream* stream) {
+    if (!context->destination)
+        context->destination = static_cast<JpegDestination*>(
+            context->memory->allocateSmall(context, PermanentPool, sizeof(JpegDestination)));
+    JpegDestination* dest = context->destination;
+    dest->init = InitDestination;
+    dest->flush = FlushDestination;
+    dest->finish = FinishDestination;
+    dest->stream = stream;
 }
 // !FUNC 0x00431510 END
+
+// !FUNC 0x00431550 BEGIN
+/* 431550-431567 00017 */
+void CDSJpegImage::ErrorExit(JpegContext* context) {
+    _Globals::jpeg_destroy(reinterpret_cast<int>(context));
+    CDSSimpleException::CDSSimpleException_Throw(13, 15);
+}
+// !FUNC 0x00431550 END
+
+// !FUNC 0x00431570 BEGIN
+/* 431570-431581 00011 */
+void CDSJpegImage::ResetErrors(JpegContext* context) {
+    context->errors->warnings = 0;
+    context->errors->messageCode = 0;
+}
+// !FUNC 0x00431570 END
+
+// !FUNC 0x00431590 BEGIN
+/* 431590-4315B3 00023 */
+CDSJpegImage::JpegErrors* CDSJpegImage::InitErrors(JpegErrors* errors) {
+    errors->errorExit = ErrorExit;
+    errors->reset = ResetErrors;
+    errors->traceLevel = 0;
+    errors->warnings = 0;
+    errors->messageCode = 0;
+    errors->messages = 0;
+    errors->lastMessage = 0;
+    return errors;
+}
+// !FUNC 0x00431590 END
+
+// !FUNC 0x004315c0 BEGIN
+/* 4315C0-4315CE 0000E */
+void** CDSJpegImage::AccessArray(JpegContext* context, void*** rows, uint start, uint count, bool write) {
+    return *rows + start;
+}
+// !FUNC 0x004315c0 END
+
+// !FUNC 0x004315d0 BEGIN
+/* 4315D0-431624 00054 */
+void CDSJpegImage::FreePool(JpegContext* context, int pool) {
+    JpegMemory* memory = context->memory;
+    PoolBlock* block = memory->pools[pool];
+    while (block) {
+        PoolBlock* next = block->next;
+        memory->used -= block->capacity - block->available - sizeof(PoolBlock);
+        DAT_004b7c94.Free(block);
+        block = next;
+    }
+    memory->pools[pool] = 0;
+    if (pool == ImagePool) {
+        memory->sampleArrays = 0;
+        memory->blockArrays = 0;
+    }
+}
+// !FUNC 0x004315d0 END
+
+// !FUNC 0x00431630 BEGIN
+/* 431630-431662 00032 */
+void CDSJpegImage::DestroyMemory(JpegContext* context) {
+    for (int pool = PermanentPool; pool < PoolCount; ++pool)
+        FreePool(context, pool);
+    DAT_004b7c94.Free(context->memory);
+    context->memory = 0;
+}
+// !FUNC 0x00431630 END
+
+// !FUNC 0x00431670 BEGIN
+/* 431670-4316B2 00042 */
+bool CDSJpegImage::FillSource(JpegContext* context) {
+    JpegSource* source = context->source;
+    int remaining = source->length - source->consumed;
+    int count = remaining > BufferSize ? BufferSize : remaining;
+    if (count) {
+        source->stream->ReadBytes(source->buffer, count);
+        source->consumed += count;
+        source->next = source->buffer;
+    }
+    source->remaining = count;
+    return true;
+}
+// !FUNC 0x00431670 END
+
+// !FUNC 0x004316c0 BEGIN
+/* 4316C0-4316F1 00031 */
+void CDSJpegImage::SkipSource(JpegContext* context, int count) {
+    JpegSource* source = context->source;
+    if (count > 0) {
+        while (count > source->remaining) {
+            count -= source->remaining;
+            FillSource(context);
+        }
+        source->next += count;
+        source->remaining -= count;
+    }
+}
+// !FUNC 0x004316c0 END
+
+// !FUNC 0x00431700 BEGIN
+/* 431700-431783 00083 */
+void CDSJpegImage::BindSource(JpegContext* context, IDSStream* stream, int size) {
+    if (!context->source) {
+        JpegSource* source = static_cast<JpegSource*>(
+            context->memory->allocateSmall(context, PermanentPool, sizeof(JpegSource)));
+        context->source = source;
+        source->buffer = static_cast<uchar*>(context->memory->allocateSmall(context, PermanentPool, BufferSize));
+    }
+    JpegSource* source = context->source;
+    source->init = InitSource;
+    source->fill = FillSource;
+    source->skip = SkipSource;
+    source->resync = _Globals::jpeg_resync_to_restart;
+    source->finish = FinishSource;
+    source->stream = stream;
+    source->start = stream->TellPosition();
+    source->length = size;
+    source->remaining = 0;
+    source->next = 0;
+}
+// !FUNC 0x00431700 END
 
 // !FUNC 0x00431cc0 BEGIN
 /* 431CC0-431CEB 0002B */

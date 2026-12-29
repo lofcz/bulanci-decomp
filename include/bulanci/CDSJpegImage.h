@@ -9,9 +9,58 @@ class CDSJpegImage : public CDSObject::VirtualBase, public IDSImage, public IDSR
 public:
 	virtual CDSObject* GetOwner();
 	virtual void ReleaseObject();
+	enum { BufferSize = 4096, PermanentPool = 0, ImagePool = 1, PoolCount = 2 };
+	struct JpegContext;
+	struct JpegSource;
+	struct JpegDestination;
+	struct JpegMemory;
+	struct JpegErrors;
+	struct PoolBlock;
+	// !DECL 0x00431440 BEGIN
+	/* 431440 */ static void InitSource(JpegContext* context);
+	// !DECL 0x00431440 END
+	// !DECL 0x00431470 BEGIN
+	/* 431470 */ static void FinishSource(JpegContext* context);
+	// !DECL 0x00431470 END
+	// !DECL 0x00431480 BEGIN
+	/* 431480 */ static void InitDestination(JpegContext* context);
+	// !DECL 0x00431480 END
+	// !DECL 0x004314b0 BEGIN
+	/* 4314B0 */ static bool FlushDestination(JpegContext* context);
+	// !DECL 0x004314b0 END
+	// !DECL 0x004314e0 BEGIN
+	/* 4314E0 */ static void FinishDestination(JpegContext* context);
+	// !DECL 0x004314e0 END
 	// !DECL 0x00431510 BEGIN
-	/* 431510 */ static uchar jpeg_CDSStreamStorage_dst(int param_1, uint param_2);
+	/* 431510 */ static void BindDestination(JpegContext* context, IDSStream* stream);
 	// !DECL 0x00431510 END
+	// !DECL 0x00431550 BEGIN
+	/* 431550 */ static void ErrorExit(JpegContext* context);
+	// !DECL 0x00431550 END
+	// !DECL 0x00431570 BEGIN
+	/* 431570 */ static void ResetErrors(JpegContext* context);
+	// !DECL 0x00431570 END
+	// !DECL 0x00431590 BEGIN
+	/* 431590 */ static JpegErrors* InitErrors(JpegErrors* errors);
+	// !DECL 0x00431590 END
+	// !DECL 0x004315c0 BEGIN
+	/* 4315C0 */ static void** AccessArray(JpegContext* context, void*** rows, uint start, uint count, bool write);
+	// !DECL 0x004315c0 END
+	// !DECL 0x004315d0 BEGIN
+	/* 4315D0 */ static void FreePool(JpegContext* context, int pool);
+	// !DECL 0x004315d0 END
+	// !DECL 0x00431630 BEGIN
+	/* 431630 */ static void DestroyMemory(JpegContext* context);
+	// !DECL 0x00431630 END
+	// !DECL 0x00431670 BEGIN
+	/* 431670 */ static bool FillSource(JpegContext* context);
+	// !DECL 0x00431670 END
+	// !DECL 0x004316c0 BEGIN
+	/* 4316C0 */ static void SkipSource(JpegContext* context, int count);
+	// !DECL 0x004316c0 END
+	// !DECL 0x00431700 BEGIN
+	/* 431700 */ static void BindSource(JpegContext* context, IDSStream* stream, int size);
+	// !DECL 0x00431700 END
 	// !DECL 0x00431cc0 BEGIN
 	/* 431CC0 */ virtual void Deserialize(IDSStream* stream);
 	// !DECL 0x00431cc0 END
