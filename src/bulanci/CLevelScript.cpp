@@ -80,9 +80,9 @@ CDSInterfaceLink levelScriptUpdated(&levelScriptClass, &DAT_004b7c40,
 /* 41F5D0-41F60B 0003B */
 void CGaming::InsertOpponent(int color, int hits, int speed, int weapon) {
     int count = CountScriptOpponents();
-    if (count < PlayerCount) {
+    if (count < GameSlot::PlayerCount) {
         CGaming_SetEntityRegisterMode(1);
-        SpawnPlayer(static_cast<uchar>(OpponentSlot + count), color, hits, speed, weapon);
+        SpawnPlayer(static_cast<uchar>(GameSlot::Opponent + count), color, hits, speed, weapon);
     }
 }
 // !FUNC 0x0041f5d0 END
@@ -90,7 +90,7 @@ void CGaming::InsertOpponent(int color, int hits, int speed, int weapon) {
 // !FUNC 0x00416810 BEGIN
 /* 416810-41682A 0001A */
 CGameView* CGaming::CGaming_GetObjectAtSlotSafe(uchar slot) {
-    return slot < SlotCount ? objects[slot] : 0;
+    return slot < GameSlot::Count ? objects[slot] : 0;
 }
 // !FUNC 0x00416810 END
 
