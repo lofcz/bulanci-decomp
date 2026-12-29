@@ -11,7 +11,7 @@ import match_leaf as leaf
 from eh.coff import MetadataDefinitions, parse
 from eh.destructors import folds
 from eh.funcinfo import PEReader, iter_func_infos
-from eh.handlers import checked_handler
+from eh.handlers import audit, checked_handler
 from eh.runtime import archive_helpers, verified_bindings
 from eh.throw_map import locate_catch, locate_throw
 
@@ -505,8 +505,8 @@ def verify_all(rows, objects, trusted=None):
         graphs = check_throws(obj, r, refs, trust, conflicts=definitions.conflicts)
         if graphs:
             throws[key] = graphs
-    # A registered prologue and an exact caller can independently anchor a
-    # pair. Its primary never enters rows, trust or the credited ranges.
+    # An exact caller or a CodeView-backed override can anchor a registered
+    # prologue. Its primary never enters rows, trust or the credited ranges.
     from eh.funclets import candidates
 
     associated = {}
@@ -571,6 +571,7 @@ def main():
         trusted = verify_rtti.verify_all(passed, objects)["table_bindings"]
     result = verify_all(passed, objects, trusted)
     summary = result["summary"]
+    summary.update(audit(image()[0], result, passed))
     if args.json:
         print(json.dumps(result))
     else:
@@ -583,6 +584,14 @@ def main():
         print(
             f"{len(result['sections'])} unique sections, {result['code_bytes']} code bytes, {result['data_bytes']} data bytes"
         )
+        total = summary["safe_seh_count"]
+        missing = summary["safe_seh_missing"]
+        print(
+            f"{total - len(missing)}/{total} SafeSEH registrations verified "
+            f"({summary['safe_seh_engine']} engine, {summary['safe_seh_crt']} CRT)"
+        )
+        if missing:
+            print("Unverified handler VAs", *(f"{va:#x}" for va in missing))
     return int(bool(errors or summary["statuses"]["parent_failed"]))
 
 

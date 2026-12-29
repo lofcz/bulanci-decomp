@@ -124,6 +124,13 @@ class FuncletTest(unittest.TestCase):
         data, relocs = struct.unpack_from("<II", obj, 20 + 40 * (primary.index - 1) + 20)
         xdata = coff.symbol("__ehfuncinfo$" + FRAME).section
         mutations = {"signature": obj.replace(FRAME.encode(), FRAME.replace("G@Z", "H@Z").encode())}
+        # Preserve consistent section metadata while hiding the final call.
+        decl, = [s for s in primary.symbols if s.name == primary.name and s.aux]
+        count = primary.relocations.index(last)
+        raw = bytearray(obj)
+        struct.pack_into("<H", raw, 20 + 40 * (primary.index - 1) + 32, count)
+        struct.pack_into("<H", raw, table + 18 * (decl.index + 1) + 4, count)
+        mutations["truncated relocations"] = bytes(raw)
         for label, offset, value in (
             ("foreign section", table + 18 * last.symbol.index + 12, xdata),
             ("DIR32", relocs + 10 * primary.relocations.index(last) + 8, 6),

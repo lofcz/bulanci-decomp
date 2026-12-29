@@ -142,6 +142,10 @@ def _calls(coff, source, refs, rows, trusted, virtual):
         calls.append(ref)
         if not virtual:
             break
+    else:
+        # A marker-only witness must reach an explicit data reference.
+        # Truncating both COFF relocation counts can otherwise drop calls.
+        raise ValueError("unterminated virtual call sequence")
     eh.need(len(callees) >= (2 if virtual else 1), "insufficient verified calls")
     return calls
 
