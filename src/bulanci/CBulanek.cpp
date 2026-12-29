@@ -797,10 +797,10 @@ void CBulanek::Respawn(bool remote, uchar direction, const int* position) {
         death->ReleaseObject();
         death = NULL;
     }
-    if (tombstone) {
-        gaming->UnregisterAndRemoveObject(tombstone);
-        tombstone->ReleaseObject();
-        tombstone = NULL;
+    if (risingGhost) {
+        gaming->UnregisterAndRemoveObject(risingGhost);
+        risingGhost->ReleaseObject();
+        risingGhost = NULL;
     }
     Show();
     active = true;
@@ -859,9 +859,9 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
     death->BindAnimation();
     arena->CGaming_AddEntity(death, 1);
     if (IsVampireSlot()) {
-        tombstone = new CDeath2(this, GetGaming());
-        tombstone->BindAnimation();
-        arena->CGaming_AddEntity(tombstone, 1);
+        risingGhost = new CDeath2(this, GetGaming());
+        risingGhost->BindAnimation();
+        arena->CGaming_AddEntity(risingGhost, 1);
     }
     FinishTeleport();
     if (slot > 3 && !IsVampireSlot() && !IsScriptOpponentSlot() &&

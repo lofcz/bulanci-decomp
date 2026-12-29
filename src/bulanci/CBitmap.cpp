@@ -117,7 +117,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     CDSStreamReference<CDSFlxFile> track;
     previousWeaponImage = NULL;
     death = NULL;
-    tombstone = NULL;
+    risingGhost = NULL;
     previousWeaponOrigin.Set(0, 0);
     unknown_14c.Set(0, 0);
     previousFacing = direction;

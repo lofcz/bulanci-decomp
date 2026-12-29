@@ -211,7 +211,7 @@ public:
 	CGame* game;
 	CWeapon* weapon;
 	CDeath* death;
-	CDeath2* tombstone;
+	CDeath2* risingGhost;
 	CDSImage::Point origin;
 	CDSImage::Point collisionOffset;
 	CDSImage::Point weaponOffset;

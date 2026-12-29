@@ -72,7 +72,7 @@ void CDeath2::QueuePlayback(void* entries) {
 
 // !FUNC 0x0041c860 BEGIN
 /* 41C860-41C993 00133 */
-// src: reasoned from the tombstone resource and the animation anchor at 4166D0.
+// src: reasoned from the rising ghost in sequence 100DA and the animation anchor at 4166D0.
 void CDeath2::BindAnimation() {
     SequenceRef sequence(static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x100da, NULL));
     BindSequence(sequence.source);
