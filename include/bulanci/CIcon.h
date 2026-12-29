@@ -15,7 +15,7 @@ class CIcon : public CDSView {
 
 public:
 	// !DECL 0x00403070 BEGIN
-    virtual void OnMouseDown(int, int buttons);
+    virtual void CDSView_OnLButtonDownAcquireFocus(int, int buttons);
     // !DECL 0x00403070 END
 	// !DECL 0x004030a0 BEGIN
     virtual void OnMouseEnter(const int*);
@@ -25,7 +25,7 @@ public:
 	/* 403E40 */ void CIcon_Render(uchar param_1);
 	// !DECL 0x00403e40 END
 	// !DECL 0x00403ea0 BEGIN
-    virtual void OnMouseUp(int point, int buttons);
+    virtual void OnMouseUp(const int* point, ushort buttons);
     // !DECL 0x00403ea0 END
 	// !DECL 0x004049e0 BEGIN
 	/* 4049E0 */ void* CIcon_ctor(void* param_1);

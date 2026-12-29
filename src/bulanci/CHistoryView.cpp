@@ -3,9 +3,9 @@
 
 // !FUNC 0x00422670 BEGIN
 /* 422670-4226BC 0004C */
-void CHistoryView::CHistoryView_OnEvent(ushort message, uint first, uint second) {
+void CHistoryView::OnEvent(ushort message, uint first, uint second) {
     CDSView* CDSView::*parentLink = &CHistoryView::parent;
-    CDSApp_BroadcastSyntheticEventToChildren(message, first, second);
+    CDSView::CDSApp_BroadcastSyntheticEventToChildren(message, first, second);
     if (message == 0xf0) {
         reinterpret_cast<_Globals*>(parent->*parentLink)->CMenu_EnableBackgroundState(0);
     } else if (message == 0xf1) {

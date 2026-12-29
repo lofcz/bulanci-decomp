@@ -6,7 +6,7 @@
 class CHistoryView : public CDSView {
 public:
 	// !DECL 0x00422670 BEGIN
-	/* 422670 */ void CHistoryView_OnEvent(ushort message, uint first, uint second);
+	/* 422670 */ virtual void OnEvent(ushort message, uint first, uint second);
 	// !DECL 0x00422670 END
 	// !DECL 0x00422a70 BEGIN
 	/* 422A70 */ void* CHistoryView_ctor(void* param_1);

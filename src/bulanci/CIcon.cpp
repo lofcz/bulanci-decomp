@@ -2,7 +2,7 @@
 #include "_Globals.h"
 
 // !FUNC 0x00403070 BEGIN
-void CIcon::OnMouseDown(int, int buttons) {
+void CIcon::CDSView_OnLButtonDownAcquireFocus(int, int buttons) {
     if (static_cast<ushort>(buttons) == 1) {
         down = true;
         ClaimModalFocusOnPress();
@@ -27,12 +27,12 @@ void CIcon::CIcon_Render(uchar param_1) { STUB_BODY(); }
 // !FUNC 0x00403e40 END
 
 // !FUNC 0x00403ea0 BEGIN
-void CIcon::OnMouseUp(int point, int buttons) {
+void CIcon::OnMouseUp(const int* point, ushort buttons) {
     if ((buttons & 1) && down) {
         down = false;
         CDSView_OnMouseUpModalInputRefresh();
         Invalidate(0, false);
-        if (HitTest(reinterpret_cast<const int*>(point))) {
+        if (HitTest(point)) {
             _Globals::CDSAudioPlayer_PlayAndRelease(_Globals::TriggerBankSample(1, 0, 20, 0, 0, true), false);
             _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(parent), 0x100, command, 0, 0);
         }
