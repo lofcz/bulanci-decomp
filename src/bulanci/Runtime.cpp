@@ -132,10 +132,22 @@ longlong Runtime::MSVCRT::_allmul(uint param_1, int param_2, uint param_3, int p
 /* 4483B0-448657 002A7 */ // VC8 libcmt.lib, qsort.obj, _qsort.
 // !FUNC 0x004483b0 END
 
+// !FUNC 0x00448657 BEGIN
+/* 448657-4486BC 00065 */
+// VC8 ehvecctr.obj supplies the vector constructor iterator and its
+// exception cleanup at 4486A4.
+// !FUNC 0x00448657 END
+
 // !FUNC 0x004486bc BEGIN
 /* 4486BC-44871A 0005E */
-void Runtime::MSVCRT::_ArrayUnwind(void* param_1, uint param_2, int param_3, _func_void_void_ptr* param_4) { STUB_BODY(); }
+// VC8 ehvecdtr.obj supplies __ArrayUnwind, including its filter and handler.
 // !FUNC 0x004486bc END
+
+// !FUNC 0x0044871a BEGIN
+/* 44871A-44877D 00063 */
+// VC8 ehvecdtr.obj supplies the vector destructor iterator and its
+// exception cleanup at 448765.
+// !FUNC 0x0044871a END
 
 // !FUNC 0x0044877d BEGIN
 /* 44877D-4487AD 00030 */ // VC8 libcmt.lib, wcsrchr.obj, _wcsrchr.

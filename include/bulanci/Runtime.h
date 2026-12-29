@@ -38,6 +38,15 @@ typedef int (*_PHNDLR)(int);
 /* 4483B0 */ extern "C" void __cdecl qsort(void* base, size_t count, size_t width,
                                           int (__cdecl *compare)(const void*, const void*));
 // !DECL 0x004483b0 END
+// !DECL 0x00448657 BEGIN
+/* 448657 */ // VC8 vector constructor iterator in ehvecctr.obj.
+// !DECL 0x00448657 END
+// !DECL 0x004486bc BEGIN
+/* 4486BC */ // VC8 __ArrayUnwind in ehvecdtr.obj.
+// !DECL 0x004486bc END
+// !DECL 0x0044871a BEGIN
+/* 44871A */ // VC8 vector destructor iterator in ehvecdtr.obj.
+// !DECL 0x0044871a END
 // !DECL 0x0044877d BEGIN
 /* 44877D */ extern "C" const wchar_t* __cdecl wcsrchr(const wchar_t* text, wchar_t ch);
 // !DECL 0x0044877d END
@@ -148,9 +157,6 @@ public:
 	// !DECL 0x004482b0 BEGIN
 	/* 4482B0 */ longlong _allmul(uint param_1, int param_2, uint param_3, int param_4);
 	// !DECL 0x004482b0 END
-	// !DECL 0x004486bc BEGIN
-	/* 4486BC */ void _ArrayUnwind(void* param_1, uint param_2, int param_3, _func_void_void_ptr* param_4);
-	// !DECL 0x004486bc END
 	// !DECL 0x004487ad BEGIN
 	/* 4487AD */ static void _freea(void* param_1);
 	// !DECL 0x004487ad END
