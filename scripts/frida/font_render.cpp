@@ -43,9 +43,9 @@ extern "C" __declspec(dllexport) int __cdecl CheckPixels(uchar* base, IDSImage* 
 }
 
 extern "C" __declspec(dllexport) void __cdecl Blit(uchar* base, IDSImage* target,
-        const RECT* dest, IDSImage* source, const RECT* area, const uint* options, int reference) {
+        const RECT* dest, IDSImage* source, const RECT* area, const IDSImage::BlitOptions* options, int reference) {
     if (reference) {
-        typedef void (__thiscall *Method)(IDSImage*, const RECT*, IDSImage*, const RECT*, const uint*);
+        typedef void (__thiscall *Method)(IDSImage*, const RECT*, IDSImage*, const RECT*, const IDSImage::BlitOptions*);
         Original<Method>(base, 0x4368d0)(target, dest, source, area, options);
     } else {
         target->BlitDispatch(dest, source, area, options);

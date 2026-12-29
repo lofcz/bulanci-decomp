@@ -20,7 +20,7 @@ def candidate(leaf):
     refs = {
         '_dsApp': 0x4b3b88,
         '?FillRect@IDSImage@@QAEXPBUtagRECT@@IH@Z': 0x4365f0,
-        '?BlitDispatch@IDSImage@@QAEXPBUtagRECT@@PAV1@0PBI@Z': 0x4368d0,
+        '?BlitDispatch@IDSImage@@QAEXPBUtagRECT@@PAV1@0PBUBlitOptions@1@@Z': 0x4368d0,
     }
     obj = leaf.compile_unit(ROOT / 'src/bulanci/CNumCounter.cpp')
     _, code = leaf.function(obj, va, '?Render@CNumCounter@@UAEXXZ', refs)

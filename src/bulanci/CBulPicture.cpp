@@ -19,15 +19,14 @@ void CBulPicture::OnEvent(ushort message, uint first, uint second) {
 }
 
 void CBulPicture::Render() {
-    enum { Alpha = 4, Palette = 8 };
-    uint options[5];
-    options[4] = reinterpret_cast<uint>(palette);
-    options[0] = Palette;
+    IDSImage::BlitOptions options;
+    options.palette = palette;
+    options.flags = IDSImage::BlitOptions::OverridePalette;
     if (opacity != 255) {
-        options[1] = opacity + (opacity << 8) + (opacity << 16);
-        options[0] |= Alpha;
+        options.opacity = opacity + (opacity << 8) + (opacity << 16);
+        options.flags |= IDSImage::BlitOptions::OverrideOpacity;
     }
-    dsApp->GetBackBuffer()->BlitDispatch(&screenBounds, surface, NULL, options);
+    dsApp->GetBackBuffer()->BlitDispatch(&screenBounds, surface, NULL, &options);
 }
 
 ClassRegEntry* CBulPicture::GetObjectClassTable() {

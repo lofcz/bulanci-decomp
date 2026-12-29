@@ -32,8 +32,8 @@ void CDSFont::Serialize(IDSStream* stream) {
     stream->WriteBytes(glyphs, sizeof(glyphs));
 }
 
-uint CDSFont::GetCharWidth(uchar ch, uchar* flags) {
-    if (flags && (*flags & TextStyle::Monospace))
+uint CDSFont::GetCharWidth(uchar ch, const TextStyle* style) {
+    if (style && (style->flags & TextStyle::Monospace))
         return glyphs['W'].width;
     uchar width = glyphs[ch].width;
     if (width)
@@ -41,7 +41,7 @@ uint CDSFont::GetCharWidth(uchar ch, uchar* flags) {
     return defaultWidth / 4;
 }
 
-void CDSFont::DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* style, const uint* options) {
+void CDSFont::DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* style, const BlitOptions* options) {
     const Glyph& glyph = glyphs[ch];
     if (glyph.width) {
         ViewRect source;
@@ -57,11 +57,10 @@ void CDSFont::DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* sty
         destination.MoveTo(left, glyph.top + y);
         target->BlitDispatch(destination.AsRect(), this, source.AsRect(), options);
     }
-    *x += GetCharWidth(ch, *style) + style->charSpacing;
+    *x += GetCharWidth(ch, style) + style->charSpacing;
 }
 
-void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surface, uint* flags) {
-    TextStyle& style = *reinterpret_cast<TextStyle*>(flags);
+void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surface, TextStyle& style) {
     CDsFontNarrowConversion narrow(text);
     char* const& encoded = narrow.text;
     if (encoded) {
@@ -157,15 +156,13 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
             clip.Intersect(*bounds);
             surface->SetClip(clip);
 
-            enum { OverrideKey = 1, OverrideOpacity = 4, OverridePalette = 8 };
-            enum { Flags, Opacity, ColorKey, Mask, Palette, OptionCount };
-            uint options[OptionCount];
-            options[Palette] = reinterpret_cast<uint>(style.colors);
-            options[Flags] = OverrideKey | OverridePalette;
-            options[ColorKey] = 0;
+            BlitOptions options;
+            options.palette = style.colors;
+            options.flags = BlitOptions::OverrideKey | BlitOptions::OverridePalette;
+            options.colorKey = 0;
             if (style.color != TextStyle::UseGlyphColors) {
-                options[Flags] |= OverrideOpacity;
-                options[Opacity] = style.color;
+                options.flags |= BlitOptions::OverrideOpacity;
+                options.opacity = style.color;
             }
 
             for (int line = 0; line < lineCount; ++line) {
@@ -187,10 +184,10 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
                         break;
                     case '\t':
                         for (int tab = 0; tab < TabSize; ++tab)
-                            DrawChar(' ', surface, &x, y, &style, options);
+                            DrawChar(' ', surface, &x, y, &style, &options);
                         break;
                     default:
-                        DrawChar(c, surface, &x, y, &style, options);
+                        DrawChar(c, surface, &x, y, &style, &options);
                     }
                 }
                 y += lineHeight + style.lineSpacing;

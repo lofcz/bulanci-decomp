@@ -52,6 +52,18 @@ public:
         Point position;
     };
 
+    struct BlitOptions {
+        enum Flags {
+            OverrideKey = 1, OverrideOpacity = 4, OverridePalette = 8,
+            ForceFallback = 0x10, OverrideMask = 0x20
+        };
+        uint flags;
+        uint opacity;
+        int colorKey;
+        const uchar* mask;
+        const uint* palette;
+    };
+
     Point dimensions;
     int format, stride;
     int colorKey;
@@ -115,7 +127,7 @@ public:
     void ClearBufferPointers();
     void ClearMaskPointer();
     void BlitOpaqueFallback(const RECT& dst, IDSImage* source, const RECT& src);
-    void BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds, const uint* options);
+    void BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds, const BlitOptions* options);
     void FreeBuffers();
     void BindFromSurfaceDesc(const DDSURFACEDESC& desc);
     void SetBlitMask(uchar* plane);
@@ -185,4 +197,5 @@ public:
 STATIC_ASSERT(sizeof(CDSImage::Raster) == 0x48);
 STATIC_ASSERT(sizeof(CDSImage::RasterRef) == 4);
 STATIC_ASSERT(sizeof(CDSImage::Region) == 12);
+STATIC_ASSERT(sizeof(CDSImage::BlitOptions) == 20);
 STATIC_ASSERT(sizeof(CDSImage) == 0x60);

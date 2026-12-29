@@ -44,14 +44,11 @@ public:
 
     virtual void Deserialize(IDSStream* stream);
     virtual void Serialize(IDSStream* stream);
-    uint GetCharWidth(uchar ch, uchar* flags);
-    void DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* style, const uint* options);
-    void LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surface, uint* flags);
-    uint GetCharWidth(uchar ch, TextStyle& style) {
-        return GetCharWidth(ch, reinterpret_cast<uchar*>(&style.flags));
-    }
-    void LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surface, TextStyle& style) {
-        LayOutAndRender(text, bounds, surface, &style.flags);
+    uint GetCharWidth(uchar ch, const TextStyle* style);
+    void DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* style, const BlitOptions* options);
+    void LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surface, TextStyle& style);
+    uint GetCharWidth(uchar ch, const TextStyle& style) {
+        return GetCharWidth(ch, &style);
     }
 };
 

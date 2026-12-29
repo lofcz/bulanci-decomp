@@ -44,13 +44,13 @@ void IDSImage::FreeBuffers() {
 
 void IDSImage::Allocate(int width, int height, int type, char packed, int colors) {
     typedef void (__thiscall *Method)(IDSImage*, int, int, int, char, int);
-    if (trial && trialCount < 4 && !pixels.data && !mask.data)
+    if (trial && trialCount < 4 && !pixels.get() && !mask.get())
         trialImages[trialCount++].image = this;
     Original<Method>(0x436f40)(this, width, height, type, packed, colors);
 }
 
-void IDSImage::BlitDispatch(const RECT* dest, IDSImage* source, const RECT* area, const uint* options) {
-    typedef void (__thiscall *Method)(IDSImage*, const RECT*, IDSImage*, const RECT*, const uint*);
+void IDSImage::BlitDispatch(const RECT* dest, IDSImage* source, const RECT* area, const IDSImage::BlitOptions* options) {
+    typedef void (__thiscall *Method)(IDSImage*, const RECT*, IDSImage*, const RECT*, const IDSImage::BlitOptions*);
     Original<Method>(0x4368d0)(this, dest, source, area, options);
 }
 

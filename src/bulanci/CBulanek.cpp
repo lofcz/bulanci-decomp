@@ -204,18 +204,18 @@ bool CBulanek::AdaptDisplayRect(CDSRect* rect) {
 }
 
 void CBulanek::Render() {
-    enum { OverrideOpacity = 4, InvisibleOpacity = 0x303030 };
-    uint options[5];
-    options[0] = 0;
+    enum { InvisibleOpacity = 0x303030 };
+    IDSImage::BlitOptions options;
+    options.flags = 0;
     if (invisible) {
         if (!IsLocalPlayer() || (game->PlayerCount() == 1 && slot))
             return;
-        options[1] = InvisibleOpacity;
-        options[0] |= OverrideOpacity;
+        options.opacity = InvisibleOpacity;
+        options.flags |= IDSImage::BlitOptions::OverrideOpacity;
     }
     if (!invisible && opacity != FullOpacityPercent) {
-        options[1] = (opacity * 255 / FullOpacityPercent) * 0x10101;
-        options[0] |= OverrideOpacity;
+        options.opacity = (opacity * 255 / FullOpacityPercent) * 0x10101;
+        options.flags |= IDSImage::BlitOptions::OverrideOpacity;
     }
 
     ViewRect body(0, 0, 0, 0), destination(0, 0, 0, 0), source(0, 0, 0, 0);
@@ -232,17 +232,17 @@ void CBulanek::Render() {
         source.topLeft.Set(0, 0);
         source.bottomRight.y = destination.bottomRight.y - destination.topLeft.y;
         source.bottomRight.x = destination.bottomRight.x - destination.topLeft.x;
-        canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, source.AsRect(), options);
+        canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, source.AsRect(), &options);
         break;
     case GameDirection::Up:
         destination.SetSize(size.x, size.y);
-        canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, NULL, options);
+        canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, NULL, &options);
         break;
     }
 
     body.topLeft.Set(screenBounds.left + collisionOffset.x, screenBounds.top + collisionOffset.y);
     body.SetSize(image->dimensions.x, image->dimensions.y);
-    canvas->BlitDispatch(body.AsRect(), image, NULL, options);
+    canvas->BlitDispatch(body.AsRect(), image, NULL, &options);
 
     switch (GetFacing()) {
     case GameDirection::Left:
@@ -251,11 +251,11 @@ void CBulanek::Render() {
         destination.SetSize(size.x, size.y - source.bottomRight.y);
         source.topLeft.y = source.bottomRight.y;
         source.bottomRight.y = size.y;
-        canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, source.AsRect(), options);
+        canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, source.AsRect(), &options);
         break;
     case GameDirection::Down:
         destination.SetSize(size.x, size.y);
-        canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, NULL, options);
+        canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, NULL, &options);
         break;
     }
 }

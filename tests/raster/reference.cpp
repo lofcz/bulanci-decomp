@@ -19,7 +19,8 @@ extern "C" {
 void CDSMemoryException::ThrowBadAlloc(uint bytes) { throw bytes; }
 void CDSSimpleException::Throw(uint code, uint) { throw code; }
 
-typedef void (__thiscall *RetailBlit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const uint*);
+typedef IDSImage::BlitOptions BlitOptions;
+typedef void (__thiscall *RetailBlit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const BlitOptions*);
 
 static void seed(CDSImage& image) {
     for (uint i = 0; i < image.ComputeAllocationSize(); ++i)
@@ -28,7 +29,7 @@ static void seed(CDSImage& image) {
 
 // A positive case must change the reference image before we compare outputs.
 static bool compareBlit(RetailBlit retail, CDSImage& target, const RECT* dst,
-                        CDSImage& source, const RECT* src, const uint* options = 0,
+                        CDSImage& source, const RECT* src, const BlitOptions* options = 0,
                         bool changes = true) {
     CDSImage expected(target.dimensions, target.format, false);
     expected.SetClip(target.clip);
@@ -65,13 +66,19 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
                 actual.SetClip(clip);
                 expected.SetClip(clip);
                 // Key, opacity, mask and forced fallback override flags.
-                const uint flags[] = {0, 1, 5, 33, 37, 16};
+                const uint flags[] = {
+                    0, BlitOptions::OverrideKey,
+                    BlitOptions::OverrideKey | BlitOptions::OverrideOpacity,
+                    BlitOptions::OverrideKey | BlitOptions::OverrideMask,
+                    BlitOptions::OverrideKey | BlitOptions::OverrideOpacity | BlitOptions::OverrideMask,
+                    BlitOptions::ForceFallback
+                };
                 uchar maskPlane[31 * 9];
                 for (int j = 0; j < source.GetMaskSize(); ++j)
                     maskPlane[j] = static_cast<uchar>(j * 17);
-                uint options[] = {flags[mode], 0x757575, source.ReadPixel(4, 3),
-                                  reinterpret_cast<uint>(maskPlane), 0};
-                const uint* opt = mode ? options : 0;
+                BlitOptions options = {flags[mode], 0x757575, static_cast<int>(source.ReadPixel(4, 3)),
+                                       maskPlane, 0};
+                const BlitOptions* opt = mode ? &options : 0;
                 retail(&expected, &dst, &source, &src, opt);
                 actual.BlitDispatch(&dst, &source, &src, opt);
                 if (memcmp(expected.pixels.get(), actual.pixels.get(), bytes))
@@ -93,19 +100,19 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     glyph.colorKey = 3;
     const RECT offset = {-3, -2, 28, 7};
     const RECT character = {3, 1, 14, 7}, label = {-2, 0, 9, 6};
-    uint options[] = {8, 0x757575, 0, 0, reinterpret_cast<uint>(colors)};
-    if (!compareBlit(retail, screen, &offset, picture, 0, options)) return -401;
-    options[0] = 12;
+    BlitOptions options = {BlitOptions::OverridePalette, 0x757575, 0, 0, colors};
+    if (!compareBlit(retail, screen, &offset, picture, 0, &options)) return -401;
+    options.flags |= BlitOptions::OverrideOpacity;
     seed(screen);
-    if (!compareBlit(retail, screen, &offset, picture, 0, options)) return -402;
-    options[1] = 0;
-    if (!compareBlit(retail, screen, &offset, picture, 0, options, false)) return -403;
-    options[0] = 9;
-    if (!compareBlit(retail, screen, &label, glyph, &character, options)) return -404;
-    options[0] = 13;
-    options[1] = 0x204080;
+    if (!compareBlit(retail, screen, &offset, picture, 0, &options)) return -402;
+    options.opacity = 0;
+    if (!compareBlit(retail, screen, &offset, picture, 0, &options, false)) return -403;
+    options.flags = BlitOptions::OverrideKey | BlitOptions::OverridePalette;
+    if (!compareBlit(retail, screen, &label, glyph, &character, &options)) return -404;
+    options.flags |= BlitOptions::OverrideOpacity;
+    options.opacity = 0x204080;
     seed(screen);
-    if (!compareBlit(retail, screen, &label, glyph, &character, options)) return -405;
+    if (!compareBlit(retail, screen, &label, glyph, &character, &options)) return -405;
 
     // The poem strip clips in both coordinate systems and inherits its mask.
     CDSImage page(IDSImage::Point(31, 60), RGB565, false);
@@ -131,14 +138,14 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     if (!compareBlit(retail, screen, &offset, picture, 0)) return -417;
     picture.opacity = 0;
     if (!compareBlit(retail, screen, &offset, picture, 0, 0, false)) return -418;
-    const uint actor[] = {4, 0x303030, 0, 0, 0};
+    const BlitOptions actor = {BlitOptions::OverrideOpacity, 0x303030, 0, 0, 0};
     seed(screen);
-    if (!compareBlit(retail, screen, &offset, picture, 0, actor)) return -419;
+    if (!compareBlit(retail, screen, &offset, picture, 0, &actor)) return -419;
     picture.AllocMaskPlane();
     for (int j = 0; j < picture.GetMaskSize(); ++j)
         picture.mask.get()[j] = static_cast<uchar>(j * 17);
     seed(screen);
-    if (!compareBlit(retail, screen, &offset, picture, 0, actor)) return -420;
+    if (!compareBlit(retail, screen, &offset, picture, 0, &actor)) return -420;
 
     // Save and restore one-pixel cursor strips at the edges of the screen.
     CDSImage row(IDSImage::Point(31, 1), RGB565, false);
@@ -183,7 +190,7 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
 }
 
 extern "C" __declspec(dllexport) void __cdecl BlitImage(
-    IDSImage* destination, const RECT* dst, IDSImage* source, const RECT* src, const uint* options) {
+    IDSImage* destination, const RECT* dst, IDSImage* source, const RECT* src, const BlitOptions* options) {
     destination->BlitDispatch(dst, source, src, options);
 }
 

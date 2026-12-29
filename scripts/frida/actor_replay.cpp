@@ -10,7 +10,7 @@ extern "C" {
 }
 
 namespace {
-    enum Event { SetBounds = 1, Tick, UpdateArea, Ammo, Sound, Play, Decrement, Shot, Insert };
+    enum Event { BoundsChanged = 1, Tick, UpdateArea, Ammo, WeaponSound, AnimationPlayed, Decrement, Shot, Insert };
     uint* words;
     uint count;
     uchar* imageBase;
@@ -34,7 +34,7 @@ namespace {
 }
 
 void CDSView::SetBounds(CDSRect* bounds) {
-    Emit(SetBounds);
+    Emit(BoundsChanged);
     EmitRect(*bounds);
 }
 
@@ -106,12 +106,12 @@ uchar CBulanek::GetCurrentWeaponAmmo() const {
 }
 
 void CWeapon::PlaySound(int id) {
-    Emit(Sound);
+    Emit(WeaponSound);
     Emit(id);
 }
 
 void CDSVideoPlayer::Play(uchar repeat) {
-    Emit(Play);
+    Emit(AnimationPlayed);
     Emit(repeat);
 }
 
@@ -145,8 +145,8 @@ void CGaming::AddEntity(CGameView* entity, uchar slot) {
     ::operator delete(entity);
 }
 
-void IDSImage::BlitDispatch(const RECT* dest, IDSImage* source, const RECT* area, const uint* options) {
-    typedef void (__thiscall *Blit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const uint*);
+void IDSImage::BlitDispatch(const RECT* dest, IDSImage* source, const RECT* area, const IDSImage::BlitOptions* options) {
+    typedef void (__thiscall *Blit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const IDSImage::BlitOptions*);
     Original<Blit>(0x4368d0)(this, dest, source, area, options);
 }
 

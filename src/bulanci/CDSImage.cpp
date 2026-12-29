@@ -511,7 +511,7 @@ void IDSImage::BlitOpaqueFallback(const RECT& dst, IDSImage* source, const RECT&
     }
 }
 
-void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds, const uint* options) {
+void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds, const BlitOptions* options) {
     const uchar* maskPlane = source->mask.get();
     CDSRect dst = BlitBounds(destination, dimensions);
     CDSRect src = BlitBounds(sourceBounds, source->dimensions);
@@ -529,8 +529,6 @@ void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT*
     dst = src;
     src.Offset(-offsetX, -offsetY);
 
-    enum { OverrideKey = 1, OverrideOpacity = 4, OverridePalette = 8,
-           ForceFallback = 0x10, OverrideMask = 0x20 };
     int key = source->colorKey;
     const int pair = CDSRasterBlit::TableIndex(source->format, format);
     uint alpha = source->opacity * 0x10101;
@@ -538,16 +536,16 @@ void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT*
     bool fallback = false;
     if (options || key != NoColorKey || alpha != CDSRasterBlit::FullOpacity || maskPlane) {
         if (options) {
-            if (options[0] & OverrideKey)
-                key = options[2];
-            if (options[0] & OverrideOpacity)
-                alpha = options[1];
-            if (options[0] & OverridePalette)
-                palette = reinterpret_cast<const void*>(options[4]);
-            if (options[0] & ForceFallback)
+            if (options->flags & BlitOptions::OverrideKey)
+                key = options->colorKey;
+            if (options->flags & BlitOptions::OverrideOpacity)
+                alpha = options->opacity;
+            if (options->flags & BlitOptions::OverridePalette)
+                palette = options->palette;
+            if (options->flags & BlitOptions::ForceFallback)
                 fallback = true;
-            if (options[0] & OverrideMask)
-                maskPlane = reinterpret_cast<const uchar*>(options[3]);
+            if (options->flags & BlitOptions::OverrideMask)
+                maskPlane = options->mask;
         }
 
         if (!fallback) {
