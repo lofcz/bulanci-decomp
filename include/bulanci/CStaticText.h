@@ -1,14 +1,29 @@
 #ifndef _C_STATIC_TEXT
 #define _C_STATIC_TEXT
 
-#include <globals.h>
-
+#include "CDSView.h"
 #include "CBulanci.h"
 
-class CStaticText {
+class CStaticText : public CDSView {
+public:
+    struct TextStyle {
+        uint flags;
+        int alignment;
+        int spacing;
+        uint* colors;
+        uint color;
+    };
+
+private:
+    CDSFont* font;
+    TextStyle style;
+    CBulanci label;
+    uint styleColors[4];
+    bool customColor;
+
 public:
 	// !DECL 0x00403040 BEGIN
-	/* 403040 */ uchar CStaticText_SetStyle(void* param_1, int param_2);
+	/* 403040 */ void CStaticText_SetStyle(uint* colors, int count);
 	// !DECL 0x00403040 END
 	// !DECL 0x00404910 BEGIN
 	/* 404910 */ void* CStaticText_ctor(void* param_1);

@@ -1,8 +1,11 @@
 #include "CStaticText.h"
+#include "Runtime.h"
 
 // !FUNC 0x00403040 BEGIN
 /* 403040-403063 00023 */
-uchar CStaticText::CStaticText_SetStyle(void* param_1, int param_2) { STUB_BODY(); return 0; }
+void CStaticText::CStaticText_SetStyle(uint* colors, int count) {
+    Runtime::MSVCRT::_memcpy(styleColors, colors, count * sizeof(*colors));
+}
 // !FUNC 0x00403040 END
 
 // !FUNC 0x00404910 BEGIN

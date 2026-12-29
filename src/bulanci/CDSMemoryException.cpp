@@ -1,8 +1,13 @@
 #include "CDSMemoryException.h"
 
+extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
+
 // !FUNC 0x004349c0 BEGIN
 /* 4349C0-4349DC 0001C */
-wchar_t* CDSMemoryException::CDSMemoryException_What(wchar_t* param_1) { STUB_BODY(); return 0; }
+wchar_t* CDSMemoryException::CDSMemoryException_What(const wchar_t* format) {
+    _swprintf(message, format, requestedBytes);
+    return message;
+}
 // !FUNC 0x004349c0 END
 
 // !FUNC 0x00434a70 BEGIN
