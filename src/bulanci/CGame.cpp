@@ -1364,7 +1364,7 @@ void CGame::OnTimer(uint index) {
                     break;
                 case 0:
                     if (bufferingMessages && sender) {
-                        uchar command = receiveBuffer.get()[0];
+                        uchar command = receiveBuffer.front();
                         if (command >= NetEquipWeapon && command <= NetPickup) {
                             bufferedMessages.WriteBytes(&sender, sizeof(sender));
                             bufferedMessages.WriteBytes(&length, sizeof(length));

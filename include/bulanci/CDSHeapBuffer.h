@@ -27,6 +27,7 @@ public:
     }
     // !FUNC 0x00401520 END
 
+    uchar front() const { return *data; }
     uchar* get() const { return data; }
 
     // !FUNC 0x004134f0 BEGIN
