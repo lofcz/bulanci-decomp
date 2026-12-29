@@ -6,7 +6,6 @@ ClassRegEntry audioVideoPlayerClass(0x4a, &DAT_004b7bfc, CDSAudioVideoPlayer::Cr
 // !FUNC 0x0047da70 END
 
 // !FUNC 0x0047ed50 BEGIN
-// VC8 generates the cleanup for audioVideoPlayerClass.
 // !FUNC 0x0047ed50 END
 
 // !FUNC 0x0043bba0 BEGIN
@@ -14,9 +13,9 @@ void CDSAudioVideoPlayer::CDSAudioVideoPlayer_SetupTrack(IDSAudioSource* source,
                                                         IDSEventHandler* receiver, uint channel) {
     audio->CDSAudioPlayer_Init(source, 0, receiver, channel);
     video.AddTrackSource(track);
-    video.paused = 1;
+    video.manualPlayback = true;
     audio->video = &video;
-    video.SetCurrentTrack(0, 1);
+    video.SetCurrentTrack(0, true);
     video.AdvanceFrame();
 }
 // !FUNC 0x0043bba0 END
@@ -29,7 +28,7 @@ void CDSAudioVideoPlayer::CDSAudioVideoPlayer_Play(uchar loop) {
 
 // !FUNC 0x0043bc00 BEGIN
 void CDSAudioVideoPlayer::CDSAudioVideoPlayer_Stop() {
-    audio->CDSAudioPlayer_Stop(1);
+    audio->CDSAudioPlayer_Stop(true);
 }
 // !FUNC 0x0043bc00 END
 
@@ -47,12 +46,11 @@ ClassRegEntry* CDSAudioVideoPlayer::GetObjectClassTable() {
 
 // !FUNC 0x0043bca0 BEGIN
 CDSAudioVideoPlayer::CDSAudioVideoPlayer() {
-    audio = new CDSAudioPlayer;
+    audio.Reset(new CDSAudioPlayer);
 }
 // !FUNC 0x0043bca0 END
 
 // !FUNC 0x0043bd40 BEGIN
-// VC8 generates the scalar deleting destructor.
 // !FUNC 0x0043bd40 END
 
 // !FUNC 0x0043bd60 BEGIN

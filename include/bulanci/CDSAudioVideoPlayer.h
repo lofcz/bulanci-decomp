@@ -1,5 +1,5 @@
-#ifndef _C_D_S_AUDIO_VIDEO_PLAYER
-#define _C_D_S_AUDIO_VIDEO_PLAYER
+#ifndef BULANCI_CDS_AUDIO_VIDEO_PLAYER_H
+#define BULANCI_CDS_AUDIO_VIDEO_PLAYER_H
 
 #include "CDSAudioPlayer.h"
 #include "CDSVideoPlayer.h"
@@ -8,29 +8,14 @@ class IDSEventHandler;
 class IDSVideoSource;
 
 class CDSAudioVideoPlayer : public CDSObject {
-    struct AudioReference {
-        CDSAudioPlayer* player;
-
-        AudioReference() : player(0) {}
-        ~AudioReference() {
-            if (player)
-                player->ReleaseObject();
-        }
-        CDSAudioPlayer* operator->() const { return player; }
-        void operator=(CDSAudioPlayer* replacement) {
-            if (player)
-                player->ReleaseObject();
-            player = replacement;
-        }
-    };
-
-    AudioReference audio;
+    CDSStreamReference<CDSAudioPlayer> audio;
     CDSVideoPlayer video;
 
 public:
     virtual CDSObject* GetOwner() { return this; }
     // !DECL 0x0043bba0 BEGIN
-    void CDSAudioVideoPlayer_SetupTrack(IDSAudioSource* source, IDSVideoSource* track, IDSEventHandler* receiver, uint channel);
+    void CDSAudioVideoPlayer_SetupTrack(IDSAudioSource* source, IDSVideoSource* track,
+                                       IDSEventHandler* receiver, uint channel);
     // !DECL 0x0043bba0 END
     // !DECL 0x0043bbf0 BEGIN
     void CDSAudioVideoPlayer_Play(uchar loop);
@@ -48,7 +33,6 @@ public:
     CDSAudioVideoPlayer();
     // !DECL 0x0043bca0 END
     // !DECL 0x0043bd40 BEGIN
-    // VC8 generates the scalar deleting destructor.
     // !DECL 0x0043bd40 END
     // !DECL 0x0043bd60 BEGIN
     static void* __cdecl CreateObject();

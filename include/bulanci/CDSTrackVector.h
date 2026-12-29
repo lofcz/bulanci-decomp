@@ -18,7 +18,9 @@ template<> void CDSArray<TrackEntry>::Resize(int requested);
 class CDSTrackVector : public CDSArray<TrackEntry> {
     CDSTrackVector(const CDSTrackVector&);
     CDSTrackVector& operator=(const CDSTrackVector&);
+
 public:
+    enum { NotFound = -1 };
     typedef int (__cdecl *Compare)(const TrackEntry*, const TrackEntry*);
     int count;
     uint growth;
@@ -45,7 +47,10 @@ public:
     // !DECL 0x00439a70 END
 
     // !DECL 0x00439bc0 BEGIN
-    ~CDSTrackVector() { Clear(); Resize(0); }
+    ~CDSTrackVector() {
+        Clear();
+        Resize(0);
+    }
     // !DECL 0x00439bc0 END
 
     // !DECL 0x00439bd0 BEGIN

@@ -25,25 +25,25 @@ int CDSTrackVector::Find(const TrackEntry* key, Compare compare, int length) con
             if (entry.track == key->track)
                 return i;
         }
-        return -1;
+        return NotFound;
     }
 
-    int low = 0;
-    int high = length - 1;
-    int found = 0;
-    while (low <= high) {
-        int mid = (low + high) >> 1;
-        int order = compare(entries + mid, key);
-        if (order >= 0) {
-            high = mid - 1;
-            if (order == 0)
-                found = 1;
+    int first = 0;
+    int last = length - 1;
+    BOOL found = FALSE;
+    while (first <= last) {
+        int middle = (first + last) >> 1;
+        int comparison = compare(entries + middle, key);
+        if (comparison >= 0) {
+            last = middle - 1;
+            if (comparison == 0)
+                found = TRUE;
         } else {
-            low = mid + 1;
+            first = middle + 1;
         }
     }
-    // A miss encodes the insertion position as its bitwise complement.
-    return found ? low : -1 - low;
+
+    return found ? first : NotFound - first;
 }
 // !FUNC 0x00439730 END
 
@@ -75,14 +75,14 @@ int CDSTrackVector::Add(const TrackEntry& entry, Compare compare, bool allowDupl
         index = Find(&entry, compare, count);
     if (!compare) {
         if (!allowDuplicates && index >= 0)
-            return -1;
+            return NotFound;
         EnsureCapacity(count + 1);
         entries[count] = entry;
         return count++;
     }
     if (index >= 0 && !allowDuplicates)
-        return -1;
-    return InsertAt(entry, index < 0 ? -1 - index : index);
+        return NotFound;
+    return InsertAt(entry, index < 0 ? NotFound - index : index);
 }
 // !FUNC 0x00439bd0 END
 
@@ -90,14 +90,14 @@ int CDSTrackVector::Add(const TrackEntry& entry, Compare compare, bool allowDupl
 template<>
 void CDSArray<TrackEntry>::Resize(int requested) {
     if (requested > capacity) {
-        entries = static_cast<TrackEntry*>(DAT_004b7c94.Reallocate(entries, requested * sizeof(TrackEntry)));
+        entries = static_cast<TrackEntry*>(DAT_004b7c94.Reallocate(entries, requested * sizeof(*entries)));
         for (int i = capacity; i < requested; ++i)
             new (entries + i) TrackEntry;
         capacity = requested;
     } else if (requested < capacity) {
         for (int i = requested; i < capacity; ++i)
             entries[i].~TrackEntry();
-        entries = static_cast<TrackEntry*>(DAT_004b7c94.Reallocate(entries, requested * sizeof(TrackEntry)));
+        entries = static_cast<TrackEntry*>(DAT_004b7c94.Reallocate(entries, requested * sizeof(*entries)));
         capacity = requested;
     }
 }
