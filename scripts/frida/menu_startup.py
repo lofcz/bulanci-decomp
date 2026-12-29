@@ -2,9 +2,10 @@
 
 Run python scripts/frida/menu_startup.py [--build-dir DIR] after build_game.py.
 Add --multiplayer to check player limits and join mode before opening a
-three-player local lobby.
+three-player local lobby. Use --bindings for three keyboard dialogs with
+localized names, scan-code names and unassigned keys in a private Config.
 Requires the trace_leaf.sh runtime, Xvfb, xdotool and ImageMagick. No external
-level packs are loaded. Both games use default settings and receive identical
+level packs are loaded. Both games receive identical settings and identical
 clock inputs for the random seed, day/night selection and animation timers.
 """
 
@@ -28,6 +29,33 @@ STAGES = {
     "splash": 0x40FE30, "menu": 0x4265E0, "start": 0x40C650,
     "lobby": 0x4104F0, "setup": 0x40E290, "keyboard": 0x429CC0, "balance": 0x40E590,
 }
+KEY_PROFILES = {
+    "localized": ([0xcb, 0xcd, 0xc8, 0xd0, 0x39, 0x4f],
+                  ["šipka vlevo", "šipka vpravo", "šipka nahoru", "šipka dolů", "mezerník", "Num 1"]),
+    "named": ([0x4b, 0x4d, 0x48, 0x4c, 0x52, 0x2e], ["Num4", "Num6", "Num8", "Num5", "Num0", "C"]),
+    "unassigned": ([0, 0x4d, 0x54, 0x4c, 0x52, 0xff], ["", "Num6", "", "Num5", "Num0", ""]),
+}
+KEY_SITES = {"bindings": 0x40f7d0, "replace": 0x42d5a0, "font": 0x4375e0}
+
+
+def keyboard_config():
+    """Encode the normal LoadConfigFromRegistry stream for three local players."""
+    import struct
+    import gzip_stream
+
+    data = bytearray([0xb4, len(KEY_PROFILES)])
+    for codes, _ in KEY_PROFILES.values():
+        data.extend(codes)
+    # One-, two- and three-player presets. Each entry is color, profile, name.
+    for profile in (0, 0, 1, 0, 1, 2):
+        name = list(KEY_PROFILES)[profile].encode("ascii")
+        data.extend(struct.pack("<BBI", 2 * profile, profile, len(name)) + name)
+    data.extend(bytes([0, 2, 2, 0]))  # Host three players, all local.
+    data.extend(struct.pack("<BBiii", 1, 1, 30, 180, 30))
+    data.extend(struct.pack("<iiiII", 0, 0, 0, 0, 0))  # Audio, history, level, empty score chain.
+    return gzip_stream.encode(data)
+
+
 AGENT = """
 const at = key => Process.mainModule.base.add(sites[key] - 0x400000);
 // Only change the time observed at the engine's own Win32 clock call sites.
@@ -73,6 +101,40 @@ rpc.exports.advance = function (ms) {
     target = ms;
     waiting = true;
 };
+if (sites.bindings) {
+    let dialog = null, constructing = false, number = 0;
+    Interceptor.attach(at("bindings"), {
+        onEnter(args) {
+            constructing = true;
+            dialog = {stage: "bindings" + (++number), empty: 0,
+                      codes: Array.from(new Uint8Array(args[0].readByteArray(6)))};
+        },
+        onLeave() { constructing = false; }
+    });
+    Interceptor.attach(at("replace"), {
+        onEnter(args) {
+            if (!constructing || args[3].toInt32() !== 0) return;
+            // 40f8f2 loads the pointer used by Replace at 40f8ff. Distinct
+            // globals can point to the same pooled literal and render alike.
+            const load = this.returnAddress.sub(0x12);
+            if (load.readU8() !== 0xa1 || !load.add(1).readPointer().equals(at("emptyList")))
+                throw Error("keyboard fallback does not use shared emptyListText");
+            if (args[2].isNull() || !args[2].equals(at("emptyList").readPointer()) ||
+                    args[2].readU16() !== 0) throw Error("missing empty binding string");
+            dialog.empty++;
+        }
+    });
+    Interceptor.attach(at("font"), {
+        onEnter(args) {
+            // Count the key column drawn onto the surface, excluding measurement.
+            if (!dialog || args[2].isNull() || args[1].readS32() !== 510 ||
+                    args[1].add(4).readS32() !== 236) return;
+            dialog.text = args[0].readUtf16String();
+            send(dialog);
+            dialog = null;
+        }
+    });
+}
 const seen = new Set();
 for (const stage of stages) {
     Interceptor.attach(at("stage_" + stage), {
@@ -116,8 +178,10 @@ PLAYER_STEPS = [
 ]
 
 
-def captures(multiplayer):
-    steps = [stage for stage, _, _ in PLAYER_STEPS] if multiplayer else []
+def captures(mode):
+    if mode == "bindings":
+        return ["splash", "menu", "lobby", *KEY_PROFILES, "closed"]
+    steps = [stage for stage, _, _ in PLAYER_STEPS] if mode == "multiplayer" else []
     return ["splash", "menu", *steps, "lobby", "setup", "preview", "ctrl_enter_input",
             "ctrl_enter", "cancel", "reopened", "selected", "opposite", "confirmed",
             "saved", "closed"]
@@ -133,10 +197,13 @@ def observe():
     with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, r"Software\SleepTeam\Bulanci", 0,
                             winreg.KEY_WRITE | winreg.KEY_WOW64_32KEY) as key:
         winreg.SetValueEx(key, "Windowed", 0, winreg.REG_DWORD, 1)
-        try:
-            winreg.DeleteValue(key, "Config")
-        except FileNotFoundError:
-            pass
+        if (work / "Config").is_file():
+            winreg.SetValueEx(key, "Config", 0, winreg.REG_BINARY, (work / "Config").read_bytes())
+        else:
+            try:
+                winreg.DeleteValue(key, "Config")
+            except FileNotFoundError:
+                pass
 
     # CBulanci::ReleaseObject removes *.tmp in GetTempPathW().
     temp = work / "temp"
@@ -194,7 +261,21 @@ def compare_frame(name, reference, actual):
         raise AssertionError(f"{name} first changed pixel at ({x}, {y}), {changed} differed")
 
 
-def drive(work, runtime, multiplayer):
+def check_binding_rows(frames):
+    # The key column starts at dialog origin (355, 215) plus (155, 21).
+    # The 13-pixel font and three pixels of spacing keep blank rows in place.
+    for before, after in [("localized", "named"), ("named", "unassigned")]:
+        for i, (a, b) in enumerate(zip(KEY_PROFILES[before][1], KEY_PROFILES[after][1])):
+            box = (510, 236 + 16 * i, 125, 16)
+            if (crop(frames[before], box) == crop(frames[after], box)) != (a == b):
+                raise AssertionError(f"{before} to {after} did not render row {i + 1} correctly")
+    # Focus stays on the last player's button above the body of the dialog.
+    body = (355, 245, 280, 150)
+    if crop(frames["lobby"], body) != crop(frames["closed"], body):
+        raise AssertionError("Closing the bindings did not restore the lobby")
+
+
+def drive(work, runtime, mode):
     tick = 0
 
     def wait(stage, timeout=20):
@@ -236,14 +317,15 @@ def drive(work, runtime, multiplayer):
                   "sleep", 0.15, "mousemove", "--window", window, x, y)
         raise AssertionError(f"{work.name} crosshair did not reach ({x}, {y})")
 
-    def click(x, y, after_input=None):
+    def click(x, y, after_input=None, *, hold=False):
         aim(x, y)
         mouse("mousedown", 1, "sleep", 0.16, "mouseup", 1)
         time.sleep(0.36)
         if after_input:
             aim(750, 540)
             record(after_input)
-        advance(500)
+        if not hold:
+            advance(500)
 
     def record(name):
         previous = None
@@ -279,97 +361,129 @@ def drive(work, runtime, multiplayer):
             wait("start")
             capture("menu")
             click(286, 112)
-            if multiplayer:
+            if mode == "multiplayer":
                 for stage, points, _ in PLAYER_STEPS:
                     for point in points:
                         click(*point)
                     capture(stage)
+            elif mode == "bindings":
+                click(288, 231)
+                click(288, 349)
             else:
                 click(288, 196)
                 click(288, 316)
             click(308, 528)
             wait("lobby")
             capture("lobby")
-            click(674, 272)
-            wait("balance")
-            capture("setup")
-            click(556, 284)
-            capture("preview")
-            mouse("keydown", "Control_L", "sleep", 0.15, "keydown", "Return",
-                  "sleep", 0.12, "keyup", "Return", "sleep", 0.12, "keyup", "Control_L")
-            # Compare input effects at the same tick, before a moving film
-            # scratch can cross the controls. Also capture the later animation.
-            record("ctrl_enter_input")
-            capture("ctrl_enter")
-            mouse("key", "Escape")
-            capture("cancel")
-            click(670, 272)
-            capture("reopened")
-            click(432, 284, after_input="selected")
-            capture("opposite")
-            click(446, 338)
-            capture("confirmed")
-            click(670, 272)
-            capture("saved")
-            click(546, 338)  # Cancel by mouse after checking keyboard cancellation.
-            capture("closed")
+            if mode == "bindings":
+                # Keep the animated lobby at one tick across all three dialogs.
+                for i, name in enumerate(KEY_PROFILES):
+                    click(300 + 130 * i, 232, hold=True)
+                    wait(f"bindings{i + 1}")
+                    aim(750, 540)
+                    record(name)
+                    click(495, 366, hold=True)
+                aim(750, 540)
+                record("closed")
+            else:
+                click(674, 272)
+                wait("balance")
+                capture("setup")
+                click(556, 284)
+                capture("preview")
+                mouse("keydown", "Control_L", "sleep", 0.15, "keydown", "Return",
+                      "sleep", 0.12, "keyup", "Return", "sleep", 0.12, "keyup", "Control_L")
+                # Compare input effects at the same tick, before a moving film
+                # scratch can cross the controls. Also capture the later animation.
+                record("ctrl_enter_input")
+                capture("ctrl_enter")
+                mouse("key", "Escape")
+                capture("cancel")
+                click(670, 272)
+                capture("reopened")
+                click(432, 284, after_input="selected")
+                capture("opposite")
+                click(446, 338)
+                capture("confirmed")
+                click(670, 272)
+                capture("saved")
+                click(546, 338)  # Cancel by mouse after checking keyboard cancellation.
+                capture("closed")
         finally:
             (work / "done").touch()
         if child.wait(timeout=20) or list(work.glob("*.txt")):
             raise RuntimeError(f"{work.name} reported a startup error\n{trace.read_text()}")
 
 
-def run(name, exe, offsets, runtime, multiplayer=False):
+def run(name, exe, offsets, runtime, mode):
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         work = root / name
         work.mkdir()
         shutil.copyfile(exe, work / "bulanci.exe")
         (work / "offsets.json").write_text(json.dumps(offsets))
+        if mode == "bindings":
+            (work / "Config").write_bytes(keyboard_config())
         subprocess.run(["cp", "-a", "--reflink=auto", runtime / "wine", root / "wine"], check=True)
         (root / "private-prefix").touch()
         env = dict(os.environ, WINEPREFIX=str(root / "wine"), WINEDEBUG="-all",
                    LIBGL_ALWAYS_SOFTWARE="1")
         try:
             subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1280x1024x16 -nocursor",
-                            sys.executable, __file__, str(work), str(runtime),
-                            "multiplayer" if multiplayer else "training"], check=True, env=env)
+                            sys.executable, __file__, str(work), str(runtime), mode], check=True, env=env)
         finally:
             subprocess.run(["wineserver", "-k"], env=env, timeout=10)
             subprocess.run(["wineserver", "-w"], env=env, timeout=15)
         events = [json.loads(line) for line in (work / "events.jsonl").read_text().splitlines()]
         keys = [event["key"] for event in events if event.get("stage") == "keyboard"]
-        if keys != [17, 13, 27]:
+        if keys != ([] if mode == "bindings" else [17, 13, 27]):
             raise AssertionError(f"{name} unexpected key sequence {keys}")
         events = [event for event in events if event.get("stage") != "keyboard"]
         expected = [{"stage": stage} for stage in STAGES if stage != "keyboard"]
         expected[list(STAGES).index("splash")].update(image=0x1013A, duration=4000)
+        if mode == "bindings":
+            expected = expected[:list(STAGES).index("lobby") + 1]
+            for i, (codes, labels) in enumerate(KEY_PROFILES.values(), 1):
+                expected.append(dict(stage=f"bindings{i}", codes=codes,
+                                     text="\n".join(labels), empty=labels.count("")))
         if events != expected:
             raise AssertionError(f"{name} unexpected startup trace {events}")
-        return {key: (work / (key + ".rgb")).read_bytes() for key in captures(multiplayer)}
+        return {key: (work / (key + ".rgb")).read_bytes() for key in captures(mode)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", type=Path, default=ROOT / "build/native")
-    parser.add_argument("--multiplayer", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--multiplayer", dest="mode", action="store_const", const="multiplayer")
+    modes.add_argument("--bindings", dest="mode", action="store_const", const="bindings")
+    parser.set_defaults(mode="training")
     args = parser.parse_args()
     build = args.build_dir
     runtime = Path(os.getenv("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida")).resolve()
     sys.path.insert(0, str(ROOT / "scripts"))
     from display_loop import addresses
+    sites = {"stage_" + k: v for k, v in STAGES.items()}
+    data = {}
+    if args.mode == "bindings":
+        sites.update(KEY_SITES)
+        data["emptyList"] = (0x4ae7a8, "?emptyListText@@3PB_WB")
     original, linked = addresses((build / "bulanci.exe").read_bytes(), build / "bulanci.map",
-                                  extra_sites={"stage_" + k: v for k, v in STAGES.items()})
-    reference = run("reference", ROOT / "orig/bulanci.exe", original, runtime, args.multiplayer)
-    actual = run("native", build / "bulanci.exe", linked, runtime, args.multiplayer)
-    for name in captures(args.multiplayer):
+                                  extra_sites=sites, named_sites=data)
+    reference = run("reference", ROOT / "orig/bulanci.exe", original, runtime, args.mode)
+    actual = run("native", build / "bulanci.exe", linked, runtime, args.mode)
+    for name in captures(args.mode):
         compare_frame(name, reference[name], actual[name])
         print(f"{name} matched all 480,000 pixels")
+    if args.mode == "bindings":
+        check_binding_rows(reference)
+        print("Three keyboard dialogs matched, including three shared empty-string fallbacks")
+        return
     changes = [
         ("reopened", "selected", (370, 248, 255, 28)),
         ("reopened", "selected", (375, 276, 245, 18)),
     ]
-    if args.multiplayer:
+    if args.mode == "multiplayer":
         before = "menu"
         for after, _, box in PLAYER_STEPS:
             changes.append((before, after, box))
@@ -400,6 +514,6 @@ if __name__ == "__main__":
     if os.name == "nt":
         observe()
     elif len(sys.argv) == 4 and not sys.argv[1].startswith("-"):
-        drive(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3] == "multiplayer")
+        drive(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
     else:
         main()
