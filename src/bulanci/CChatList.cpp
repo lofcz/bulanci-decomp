@@ -1,6 +1,7 @@
 #include "CChatList.h"
 #include "CListBoxItem.h"
-
+#include "CGame.h"
+#include <string.h>
 
 // !FUNC 0x00405ea0 BEGIN
 /* 405EA0-405FB2 00112 */
@@ -42,7 +43,26 @@ char** CChatList::GetObjectClassTable() {
 
 // !FUNC 0x0040d0b0 BEGIN
 /* 40D0B0-40D35B 002AB */
-uchar CChatList::CChatList_OnEvent(short param_1, int param_2, uint* param_3) { STUB_BODY(); return 0; }
+void CChatList::OnEvent(ushort message, uint sender, uint data) {
+    if (message == 0xe1) {
+        const CDsString* text = reinterpret_cast<const CDsString*>(data);
+        const wchar_t* body = text->Data() ? text->Data() : *reinterpret_cast<const wchar_t* const*>(&PTR_DAT_004ae7a8);
+        CDsString line;
+        line.Format(L"%s: %s", game->GetPlayerName(static_cast<uchar>(sender)).Buffer(), body);
+        InsertItemAt(new CListBoxItem(line), -1);
+        if (body && !wcscmp(body, L"dormancy6363")) {
+            InsertItemAt(new CListBoxItem(L"DeepSlumber: Tuto hru vyv\u00edjeli:"), -1);
+            InsertItemAt(new CListBoxItem(L"   Jaroslav Wagner"), -1);
+            InsertItemAt(new CListBoxItem(L"   Kamila Hurn\u00edkov\u00e1"), -1);
+            InsertItemAt(new CListBoxItem(L"   Lubor Kopeck\u00fd"), -1);
+            InsertItemAt(new CListBoxItem(L"   Radek Mat\u011bjka"), -1);
+        }
+        RecalculateHorizontalExtent();
+        ScrollToItem(Count() - 1);
+    } else {
+        CScroller::OnEvent(message, sender, data);
+    }
+}
 // !FUNC 0x0040d0b0 END
 
 // !FUNC 0x0040ff20 BEGIN
