@@ -39,17 +39,6 @@ public:
 		~Plane();
 	};
 
-	struct SubscriberArray : CDynPtrArray {
-		SubscriberArray() {
-			size = 0;
-			growth = 8;
-		}
-
-		~SubscriberArray() {
-			size = 0;
-		}
-	};
-
 	Point dimensions;
 	int format, stride;
 	int transparent;
@@ -57,7 +46,7 @@ public:
 	Plane pixels, mask;
 	Point origin, limit;
 	int paletteEntries;
-	SubscriberArray subscribers;
+	CDynPtrArray subscribers;
 
 	IDSImage() {}
 	int GetMaskSize() const { return dimensions.y * dimensions.x; }
@@ -104,6 +93,15 @@ public:
 	// !DECL 0x004362f0 BEGIN
 	/* 4362F0 */ uint ComputeAllocationSize();
 	// !DECL 0x004362f0 END
+	// !DECL 0x00436310 BEGIN
+	/* 436310 */ void DrawHorizontalLine(int x, int y, int endX, uint color, int alpha);
+	// !DECL 0x00436310 END
+	// !DECL 0x00436420 BEGIN
+	/* 436420 */ void DrawVerticalLine(int x, int y, int endY, uint color, int alpha);
+	// !DECL 0x00436420 END
+	// !DECL 0x004365f0 BEGIN
+	/* 4365F0 */ void FillRect(const RECT* area, uint color, int alpha);
+	// !DECL 0x004365f0 END
 	// !DECL 0x00436750 BEGIN
 	/* 436750 */ void ClearBufferPointers();
 	// !DECL 0x00436750 END
@@ -154,6 +152,13 @@ public:
 		RasterRef() : image(0) {}
 		~RasterRef() { if (image) image->Release(); }
 		Raster* operator->() const { return image; }
+		operator Raster*() const { return image; }
+		RasterRef& operator=(Raster* next) {
+			if (image)
+				image->Release();
+			image = next;
+			return *this;
+		}
 
 	private:
 		RasterRef(const RasterRef&);

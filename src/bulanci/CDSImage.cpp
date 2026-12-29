@@ -222,6 +222,21 @@ uint IDSImage::ComputeAllocationSize() {
 }
 // !FUNC 0x004362f0 END
 
+// !FUNC 0x00436310 BEGIN
+/* 436310-436418 00108 */
+void IDSImage::DrawHorizontalLine(int x, int y, int endX, uint color, int alpha) { STUB_BODY(); }
+// !FUNC 0x00436310 END
+
+// !FUNC 0x00436420 BEGIN
+/* 436420-436528 00108 */
+void IDSImage::DrawVerticalLine(int x, int y, int endY, uint color, int alpha) { STUB_BODY(); }
+// !FUNC 0x00436420 END
+
+// !FUNC 0x004365f0 BEGIN
+/* 4365F0-436745 00155 */
+void IDSImage::FillRect(const RECT* area, uint color, int alpha) { STUB_BODY(); }
+// !FUNC 0x004365f0 END
+
 // !FUNC 0x00436750 BEGIN
 /* 436750-436759 00009 */
 void IDSImage::ClearBufferPointers() {
