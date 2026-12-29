@@ -209,10 +209,12 @@ public:
     explicit CDsNarrowConverter(const wchar_t* source) : text(buffer) {
         Convert(source, CDsThreadCodePage());
     }
+// !DECL 0x004045d0 BEGIN
     ~CDsNarrowConverter() throw() {
         if (text != buffer)
             free(text);
     }
+// !DECL 0x004045d0 END
 private:
     CDsNarrowConverter(const CDsNarrowConverter&);
     CDsNarrowConverter& operator=(const CDsNarrowConverter&);
