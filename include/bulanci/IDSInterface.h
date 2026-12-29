@@ -15,6 +15,16 @@ public:
 class IDSReferenced : public IDSInterface {
 public:
     int refCount;
+
+    void ReleaseRef() {
+        if (refCount == 1) {
+            CDSObject* owner = GetOwner();
+            if (owner)
+                owner->objectVtable->destroy(owner, 1);
+        } else {
+            --refCount;
+        }
+    }
 };
 
 STATIC_ASSERT(sizeof(IDSInterface) == 4);

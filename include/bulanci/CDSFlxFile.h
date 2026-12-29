@@ -5,6 +5,25 @@
 
 class CDSFlxFile {
 public:
+	struct Sequence {
+		const void* vtable;
+		int width, height, format;
+		uint duration, lastFrame;
+	};
+
+	const void* vtable;
+	Sequence sequence;
+	const void* referencedVtable;
+	int refs;
+	const void* streamVtable;
+	const void* resourceVtable;
+	void* chain;
+	longlong bodyPosition;
+	IDSStream* stream;
+	uchar* data;
+	uint firstFrameOffset, dataSize, frameSize;
+	int transparent;
+
 	// !DECL 0x00432740 BEGIN
 	/* 432740 */ static uchar DecodeRleColor(int param_1, ushort* param_2, uchar* param_3);
 	// !DECL 0x00432740 END
@@ -45,7 +64,7 @@ public:
 	/* 432940 */ uchar CDSFlxFile_Sub28Dtor(uchar param_1);
 	// !DECL 0x00432940 END
 	// !DECL 0x00432950 BEGIN
-	/* 432950 */ uchar ReleaseRef(int param_1);
+	/* 432950 */ void ReleaseRef();
 	// !DECL 0x00432950 END
 	// !DECL 0x00432980 BEGIN
 	/* 432980 */ uchar CDSFlxFile_Sub1cRelease(int param_1);
@@ -78,5 +97,7 @@ public:
 	/* 432C60 */ void DecodeFrame(uint* param_1, uchar param_2);
 	// !DECL 0x00432c60 END
 };
+
+STATIC_ASSERT(sizeof(CDSFlxFile) == 0x50);
 
 #endif

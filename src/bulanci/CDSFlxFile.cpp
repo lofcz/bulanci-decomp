@@ -90,7 +90,9 @@ uchar CDSFlxFile::CDSFlxFile_Sub28Dtor(uchar param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00432950 BEGIN
 /* 432950-432979 00029 */
-uchar CDSFlxFile::ReleaseRef(int param_1) { STUB_BODY(); return 0; }
+void CDSFlxFile::ReleaseRef() {
+    reinterpret_cast<IDSReferenced*>(&referencedVtable)->ReleaseRef();
+}
 // !FUNC 0x00432950 END
 
 // !FUNC 0x00432980 BEGIN

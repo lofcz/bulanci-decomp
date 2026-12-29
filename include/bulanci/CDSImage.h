@@ -1,7 +1,9 @@
 #ifndef _C_D_S_IMAGE
 #define _C_D_S_IMAGE
 
-#include <globals.h>
+#include "IDSInterface.h"
+
+class IDSStream;
 
 class CDSImage {
 public:
@@ -33,13 +35,15 @@ public:
 		const void* vtable;
 		int width, height, format, stride;
 		int transparent;
-		uchar fill;
+		uchar opacity;
 		uchar* pixels;
 		uchar* mask;
 		int bounds[4];
 		int paletteEntries;
 		Subscriber** subscribers;
 		int capacity, count, growth;
+
+		void Release() { reinterpret_cast<IDSInterface*>(this)->Release(); }
 
 		// !DECL 0x00435fe0 BEGIN
 		// 0x4362f2 calls this function directly from ComputeAllocationSize.
@@ -88,6 +92,9 @@ public:
 		// !DECL 0x00436ff0 BEGIN
 		/* 436FF0 */ void AllocMaskPlane();
 		// !DECL 0x00436ff0 END
+		// !DECL 0x004370b0 BEGIN
+		/* 4370B0 */ void NotifySubscribersOnTrackSwitch(void* track);
+		// !DECL 0x004370b0 END
 	};
 
 	const void* vtable;
@@ -126,7 +133,7 @@ public:
 	/* 4322D0 */ uchar CDSChain_AdjustThisOffset_ThisMinus54(int param_1);
 	// !DECL 0x004322d0 END
 	// !DECL 0x004322f0 BEGIN
-	/* 4322F0 */ uchar CDSImage_ReleaseRefcount(int param_1);
+	/* 4322F0 */ void CDSImage_ReleaseRefcount();
 	// !DECL 0x004322f0 END
 	// !DECL 0x00432320 BEGIN
 	/* 432320 */ uchar CDSImage_ReleaseRefcount_thunk_Sub58(int param_1);
@@ -153,9 +160,6 @@ public:
 	// !DECL 0x004254f0 BEGIN
 	/* 4254F0 */ void CDSImage_dtor(void* param_1);
 	// !DECL 0x004254f0 END
-	// !DECL 0x004370b0 BEGIN
-	/* 4370B0 */ void CDSImage_NotifySubscribersOnTrackSwitch(void* param_1);
-	// !DECL 0x004370b0 END
 };
 
 STATIC_ASSERT(sizeof(CDSImage::Raster) == 0x48);

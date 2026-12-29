@@ -106,7 +106,9 @@ uchar CDSImage::CDSChain_AdjustThisOffset_ThisMinus54(int param_1) { STUB_BODY()
 
 // !FUNC 0x004322f0 BEGIN
 /* 4322F0-432319 00029 */
-uchar CDSImage::CDSImage_ReleaseRefcount(int param_1) { STUB_BODY(); return 0; }
+void CDSImage::CDSImage_ReleaseRefcount() {
+    reinterpret_cast<IDSReferenced*>(&referencedVtable)->ReleaseRef();
+}
 // !FUNC 0x004322f0 END
 
 // !FUNC 0x00432320 BEGIN
@@ -289,6 +291,6 @@ void CDSImage::Raster::AllocMaskPlane() {
 
 // !FUNC 0x004370b0 BEGIN
 /* 4370B0-437152 000A2 */
-void CDSImage::CDSImage_NotifySubscribersOnTrackSwitch(void* param_1) { STUB_BODY(); }
+void CDSImage::Raster::NotifySubscribersOnTrackSwitch(void* track) { STUB_BODY(); }
 // !FUNC 0x004370b0 END
 
