@@ -24,6 +24,14 @@ h1,h2,p{margin:0}h1{font-size:27px;letter-spacing:-1px}h2{font-size:16px;letter-
 .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
 section{border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:0 2px 3px #16244904}
 .cards section{padding:18px 20px;position:relative}
+.cards .track+small{display:block;color:#176b61;margin-top:8px}
+.breakdown{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;margin-bottom:18px;padding:13px 19px}
+.breakdown strong{font-size:14px}
+#proofGroups{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+#proofGroups button{border:0;padding:3px 0;color:#176b61;text-align:left;background:none}
+#proofGroups button:hover{text-decoration:underline}
+#unresolved{margin-left:auto;font-weight:600;white-space:nowrap}
+#unresolved[data-clear=true]{color:#176b61}
 .label,th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:650}
 .big{font-size:36px;font-weight:650;letter-spacing:-1.6px;line-height:1.4;margin:3px 0}
 .primary .big,code{color:var(--blue)}
@@ -87,16 +95,17 @@ aside .muted{margin-top:10px}
 <main>
 <div class="row intro"><h1>Matching progress</h1><small id="verified"></small></div>
 <div class="cards">
-<section class="primary"><div class="label">Functions matched</div><div class="big" id="pct">—</div><svg id="trend" viewBox="0 0 160 50" preserveAspectRatio="none"></svg><small id="count"></small><div class="track" id="coverage"></div></section>
-<section><div class="label">Bytes matched</div><div class="big" id="bytePct">—</div><small id="byteCount"></small><div class="track" id="byteBar"></div></section>
-<section><div class="label">Leaf functions</div><div class="big" id="leafPct">—</div><small id="leafCount"></small><div class="track" id="leafBar"></div></section>
+<section class="primary"><div class="label">Direct source matches</div><div class="big" id="pct">—</div><svg id="trend" viewBox="0 0 160 50" preserveAspectRatio="none"></svg><small id="count"></small><div class="track" id="coverage"></div><small id="separate"></small></section>
+<section><div class="label">Source bytes matched</div><div class="big" id="bytePct">—</div><small id="byteCount"></small><div class="track" id="byteBar"></div><small id="byteSeparate"></small></section>
+<section><div class="label">Leaf source matches</div><div class="big" id="leafPct">—</div><small id="leafCount"></small><div class="track" id="leafBar"></div><small id="leafSeparate"></small></section>
 </div>
+<section class="breakdown"><strong>Verified separately</strong><div id="proofGroups"></div><span id="unresolved"></span></section>
 <div class="layout">
 <section>
 <div class="pad">
-<div class="row"><h2>Functions</h2><small id="results"></small></div>
+<div class="row"><h2>Functions and code ranges</h2><small id="results"></small></div>
 <div class="tools">
-<input type="search" id="search" aria-label="Search functions" placeholder="Search by VA, name or unit">
+<input type="search" id="search" aria-label="Search functions" placeholder="Search by VA, name, unit or proof">
 <select id="unit" aria-label="Unit"><option value="">All units</option></select>
 <label><input id="leaf" type="checkbox"> Leaf only</label>
 </div>
@@ -189,19 +198,31 @@ function render(){
 function update(d){
   $('head').textContent=d.head.slice(0,8)
   $('verified').textContent='Last verified '+stamp(d.verified_at)
-  for(const [label,count,bar,n,total] of [
-    ['pct','count','coverage',d.matched,d.total],
-    ['bytePct','byteCount','byteBar',d.matched_bytes,d.bytes],
-    ['leafPct','leafCount','leafBar',d.leaf_matches,d.leaves]]){
+  functions=d.functions
+  const separate=functions.filter(f=>f.status==='covered')
+  const groupsByProof=new Map()
+  for(const row of separate) groupsByProof.set(row.reason,1+(groupsByProof.get(row.reason)||0))
+  const names=new Map([['VC8 exception handler','VC8 exception ranges'],
+    ['VC8 runtime archive','runtime library ranges'],['SDK import thunk','SDK import stubs']])
+  const links=[...groupsByProof].sort((a,b)=>b[1]-a[1]).map(([proof,n])=>
+    '<button data-proof="'+esc(proof)+'"><b>'+fmt(n)+'</b> '+esc(names.get(proof)||proof)+'</button>').join('')
+  if($('proofGroups').innerHTML!==links) $('proofGroups').innerHTML=links
+  const unresolved=d.total-d.matched-separate.length
+  $('unresolved').textContent=fmt(unresolved)+' unresolved'
+  $('unresolved').dataset.clear=unresolved===0
+  for(const [label,count,bar,n,total,note,other] of [
+    ['pct','count','coverage',d.matched,d.total,'separate',separate.length],
+    ['bytePct','byteCount','byteBar',d.matched_bytes,d.bytes,'byteSeparate',d.byte_counts.covered],
+    ['leafPct','leafCount','leafBar',d.leaf_matches,d.leaves,'leafSeparate',separate.filter(f=>f.leaf).length]]){
     $(label).textContent=pct(n,total)
     $(count).textContent=fmt(n)+' of '+fmt(total)
-    $(bar).innerHTML=segment(n,total)
+    $(bar).innerHTML=segment(n,total)+segment(other,total,'covered')
+    $(note).textContent=fmt(other)+' verified separately'
   }
   const h=d.history.slice(-100)
   const min=Math.min(...h.map(x=>x.matched)), max=Math.max(...h.map(x=>x.matched))
   const points=h.map((x,i)=>[155*(h.at(-1).time===h[0].time?i/(h.length-1):(x.time-h[0].time)/(h.at(-1).time-h[0].time)),45-40*(x.matched-min)/(max-min||1)]).join(' ')
   $('trend').innerHTML=h.length<2?'':`<title>Matched functions from ${stamp(h[0].time)} to ${stamp(h.at(-1).time)}</title><polygon points="0,50 ${points} 155,50" fill="#edf0ff"/><polyline points="${points}" stroke="#314fff" stroke-width="2.5" fill="none" stroke-linejoin="round"/>`
-  functions=d.functions
   $('hourlyBox').hidden=!d.hourly?.length
   if(d.hourly?.length){
     $('hourly').innerHTML='<small>Local time</small><small>Functions</small><small>Bytes</small>'+
@@ -288,6 +309,15 @@ function update(d){
   $('teams').innerHTML=d.teams.map(t=>`<div class="item"><div class="row"><b>${esc(t.id)}</b><span>${t.verified} / ${t.assigned} verified</span></div><div class="track">${segment(t.verified,t.assigned)}</div><div class="row"><small>${t.submitted} submitted</small><time>${stamp(t.updated)}</time></div></div>`).join('')||'<div class="item">No assignments yet.</div>'
   $('commits').innerHTML=d.commits.slice(0,8).map(c=>`<div class="item"><div class="row"><code>${esc(c.hash.slice(0,8))}</code><time>${stamp(c.time)}</time></div><p>${esc(c.subject)}</p></div>`).join('')||'<div class="item">No commits yet.</div>'
   render()
+}
+$('proofGroups').onclick=event=>{
+  const proof=event.target.closest('button')?.dataset.proof
+  if(!proof) return
+  $('unit').value=''
+  $('leaf').checked=false
+  $('search').value=proof
+  filter='covered'
+  reset()
 }
 $('remaining').onclick=event=>{
   const unit=event.target.dataset.unit
