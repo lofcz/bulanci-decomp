@@ -4,6 +4,7 @@
 #include "CDSUpdatedItem.h"
 #include "CDSView.h"
 #include "CDSImage.h"
+#include "ViewRect.h"
 
 class CScroller : public CDSView, public IDSUpdated {
 protected:
@@ -64,7 +65,7 @@ public:
 	/* 406CC0 */ virtual bool CDSView_OnKeyUp(uchar key, bool repeat);
 	// !DECL 0x00406cc0 END
 	// !DECL 0x004089c0 BEGIN
-	/* 4089C0 */ void* CScroller_BuildAt(int param_1, int param_2, uint param_3, int param_4);
+	/* 4089C0 */ explicit CScroller(ViewRect bounds);
 	// !DECL 0x004089c0 END
 	// !DECL 0x004229a0 BEGIN
     // ReleaseObject adjustment for IDSUpdated.

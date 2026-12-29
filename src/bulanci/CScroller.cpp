@@ -115,7 +115,6 @@ bool CScroller::CDSView_OnKeyUp(uchar key, bool repeat) {
 
 // !FUNC 0x004089c0 BEGIN
 /* 4089C0-408BF2 00232 */
-void* CScroller::CScroller_BuildAt(int param_1, int param_2, uint param_3, int param_4) { STUB_BODY(); return 0; }
 // !FUNC 0x004089c0 END
 
 // !FUNC 0x004229a0 BEGIN
