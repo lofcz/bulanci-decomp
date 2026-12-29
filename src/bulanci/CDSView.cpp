@@ -108,7 +108,23 @@ bool CDSView::CDSView_OnChar(uchar character) {
 
 // !FUNC 0x0042ca30 BEGIN
 /* 42CA30-42CADB 000AB */
-void CDSView::Invalidate(const RECT*, bool) { STUB_BODY(); }
+void CDSView::Invalidate(const RECT* rect, bool erase) {
+    if (!(viewFlags & Attached) || (!erase && !(viewFlags & Active)))
+        return;
+    if (!rect) {
+        parent->Invalidate(&bounds, erase);
+        return;
+    }
+    const CDSRect& frame = bounds;
+    CDSRect area(rect->left, rect->top, rect->right, rect->bottom);
+    area.left += frame.left;
+    area.top += frame.top;
+    area.right += frame.left;
+    area.bottom += frame.top;
+    area.Intersect(frame);
+    if (!area.IsEmpty())
+        parent->Invalidate(&area, erase);
+}
 // !FUNC 0x0042ca30 END
 
 // !FUNC 0x0042cea0 BEGIN
@@ -577,7 +593,30 @@ bool CDSView::AdaptDisplayRect(CDSRect* rect) {
 
 // !FUNC 0x0042ccf0 BEGIN
 /* 42CCF0-42CE30 00140 */
-void CDSView::Render() { STUB_BODY(); }
+void CDSView::Render() {
+    CDSView* child = GetFirstChild();
+    if (child) {
+        IDSImage* image = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+        CDSRect& clip = image->clip;
+        CDSRect savedClip(0, 0, 0, 0);
+        savedClip = clip;
+        CDSRect savedArea = DAT_004b3b9c;
+        do {
+            if (child->viewFlags & Active) {
+                DAT_004b3b9c.Intersect(child->screenBounds);
+                if (!DAT_004b3b9c.IsEmpty()) {
+                    image->ResetClip();
+                    clip.Intersect(DAT_004b3b9c);
+                    child->Render();
+                }
+                DAT_004b3b9c = savedArea;
+            }
+            child = child->nextSibling();
+        } while (child);
+        image->ResetClip();
+        clip.Intersect(savedClip);
+    }
+}
 // !FUNC 0x0042ccf0 END
 
 // !FUNC 0x0042cf60 BEGIN
