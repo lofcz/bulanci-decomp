@@ -10,6 +10,32 @@ from verify_eh import unique_sections, verify_all, verify_owner
 
 
 class CoverageTest(unittest.TestCase):
+    def test_two_throws_share_one_complete_graph(self):
+        source = "src/bulanci/CDSException.cpp"
+        root = "__TI4PAVCDSApiException@@"
+        helper = "__CxxThrowException@8"
+        rows = {va: r for va, r in check_matches.submissions().items()
+                if r["source"] == source and root in r["bindings"]}
+        self.assertGreaterEqual(len(rows), 2)
+        obj = leaf.compile_unit(leaf.ROOT / source)
+        trusted = {helper: next(iter(rows.values()))["bindings"][helper]}
+        result = verify_all(rows, {source: obj}, trusted)
+        graphs = [result["throws"][va][0] for va in rows]
+        self.assertTrue(all(g["status"] == "exact" for g in graphs), graphs)
+        nodes = graphs[0]["sections"]
+        self.assertEqual(len(nodes), 10)
+        self.assertEqual(sum(s["kind"] == "ThrowInfo" for s in result["sections"]), 1)
+
+        # A corrupt leaf must invalidate the entire graph for both callers.
+        leaf_node = next(n for n in nodes if n["kind"] == "TypeDescriptor")
+        start, = struct.unpack_from("<I", obj, 20 + 40 * (leaf_node["section"] - 1) + 20)
+        broken = bytearray(obj)
+        broken[start + leaf_node["size"] - 1] ^= 1
+        result = verify_all(rows, {source: bytes(broken)}, trusted)
+        for va in rows:
+            self.assertEqual(result["throws"][va][0]["status"], "blocked")
+        self.assertFalse(any(s["kind"] == "ThrowInfo" for s in result["sections"]))
+
     def test_shared_metadata_and_overlap(self):
         rows = {va: {"size": 8} for va in (100, 200)}
         owners = {va: {"status": "none"} for va in rows}
