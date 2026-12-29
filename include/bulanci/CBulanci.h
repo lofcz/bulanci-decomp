@@ -67,23 +67,6 @@ public:
 STATIC_ASSERT(sizeof(CDSApp) == 0x280);
 STATIC_ASSERT(sizeof(CBulanci) == 0x4cc);
 
-STATIC_ASSERT(sizeof(WIN32_FIND_DATAW) == 0x250);
-
-class CDSFileFind {
-    CDsString directory;
-    WIN32_FIND_DATAW data;
-    HANDLE handle;
-    bool found;
-public:
-    bool Found() const { return found; }
-    void Next() { found = FindNextFileW(handle, &data) != 0; }
-    void Close();
-    ~CDSFileFind();
-    explicit CDSFileFind(CDsString pattern);
-    CDsString GetPath() const;
-    void FindFirst(CDsString pattern);
-};
-
 namespace BulanciRegistry {
     struct Key {
         HKEY handle;

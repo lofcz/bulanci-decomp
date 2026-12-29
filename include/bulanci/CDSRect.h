@@ -108,7 +108,10 @@ public:
         right += frame.left;
         bottom += frame.top;
     }
-    bool Overlaps(const RECT& other) const;
+    bool Overlaps(const RECT& other) const {
+        CDSRect overlap = *this;
+        return !overlap.Intersect(other).IsEmpty();
+    }
     CDSRect& Union(const CDSRect& other);
     CDSRect& Intersect(const RECT& other);
     CDSRect& ClampSize(const Size& minimum, const Size& maximum);

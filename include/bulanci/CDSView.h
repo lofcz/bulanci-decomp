@@ -207,12 +207,8 @@ public:
     void EnableOptions(ushort mask) { options |= mask; }
     void SetAnchors(ushort flags) { anchors = flags; }
     CDSView* GetParent() const { return parent; }
-    CDSView() : bounds(0, 0, 0, 0), screenBounds(0, 0, 0, 0) {
-        ResetViewState();
-    }
-    explicit CDSView(const RECT& area) : bounds(area), screenBounds(0, 0, 0, 0) {
-        ResetViewState();
-    }
+    CDSView();
+    explicit CDSView(const RECT& area);
     bool ReleaseKeyboardFocus();
     void CaptureMouse();
     bool AcquireKeyboardFocus();

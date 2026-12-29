@@ -1,4 +1,5 @@
-{"source":"src/bulanci/CBulanci.cpp","va":"0x0047f668","pool":["?emptyFilePath@@3PB_WB","?registryKey@CBulanci@@0PB_WB"]}
+{"source":"src/bulanci/CDSFileFind.cpp","va":"0x0047f668","pool":["?emptyFilePath@@3PB_WB"]}
+{"source":"src/bulanci/CBulanci.cpp","va":"0x0047f66c","pool":["?registryKey@CBulanci@@0PB_WB"]}
 {"source":"src/bulanci/CBulanciConfigStore.cpp","va":"0x0048039c","pool":["?defaultPlayerNames@CBulanciConfigStore@@0PAPB_WA","?configValueName@CBulanciConfigStore@@0PB_WB"]}
 {"source":"src/bulanci/CLevelScore.cpp","va":"0x0048051c","pool":["_defaultPlayerNames"],"reverse":true}
 {"source":"src/bulanci/CGame.cpp","va":"0x00481aa4","pool":["_bonusKeySequences"],"reverse":true}

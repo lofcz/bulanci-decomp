@@ -55,7 +55,7 @@
 {"source":"src/bulanci/CDSGZipStream.cpp","symbol":"??_C@_05HBMFIKCP@1?41?43?$AA@","size":6}
 {"source":"src/bulanci/CDSQueueStream.cpp","symbol":"??_C@_1BI@FCHCAAFP@?$AAQ?$AAu?$AAe?$AAu?$AAe?$AAS?$AAt?$AAr?$AAe?$AAa?$AAm?$AA?$AA@","size":24}
 {"source":"src/bulanci/CBulanci.cpp","symbol":"?registryKey@CBulanci@@0PB_WB","size":4}
-{"source":"src/bulanci/CBulanci.cpp","symbol":"?emptyFilePath@@3PB_WB","size":4}
+{"source":"src/bulanci/CDSFileFind.cpp","symbol":"?emptyFilePath@@3PB_WB","size":4}
 {"source":"src/bulanci/CBulanci.cpp","symbol":"?startupResources@CBulanci@@0PAIA","size":440}
 {"source":"src/bulanci/CRadio.cpp","symbol":"?imageKeys@CRadio@@0PAIA","size":20}
 {"source":"src/bulanci/CRadio.cpp","symbol":"?fontKey@CRadio@@0IA","size":4}

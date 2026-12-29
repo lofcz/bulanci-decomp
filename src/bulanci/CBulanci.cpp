@@ -23,6 +23,7 @@
 #include "CDSStrmResInfo.h"
 #include "CDSHeapBuffer.h"
 #include "CDSResourceSign.h"
+#include "CDSFileFind.h"
 #include "CDSFileStream.h"
 #include "CDSStreamStorage.h"
 #include "CAdvertising.h"
@@ -74,12 +75,6 @@ uint CBulanci::startupResources[] = {
     GameResource::ScoreOverlay
 };
 
-const wchar_t* emptyFilePath = L"";
-
-inline const wchar_t* FilePathOrEmpty(const CDsString& path) {
-    return path.Buffer() ? path.Buffer() : emptyFilePath;
-}
-
 static inline void CenterWindow(CDSView& dialog, CDSView* parent) {
     const CDSRect& area = parent->GetBounds();
     dialog.SetPosition((parent->Width() - dialog.Width()) / 2,
@@ -92,17 +87,6 @@ ClassRegEntry CBulanci::classInfo(ClassId, &CDSApp::classInfo, CreateObject);
 
 extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE, char* commandLine, int) {
     return CDSApp::AppMain(instance, CDsShortWideConversion(commandLine).text, &CBulanci::classInfo);
-}
-
-CDSFileFind::CDSFileFind(CDsString pattern)
-    : handle(INVALID_HANDLE_VALUE) {
-    FindFirst(pattern);
-}
-
-CDsString CDSFileFind::GetPath() const {
-    CDsString path;
-    path.SetPath(FilePathOrEmpty(directory), data.cFileName);
-    return path;
 }
 
 void CBulanci::SetCommandLine(const wchar_t*) {
@@ -361,10 +345,6 @@ CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, 
     CDSReference<IDSAudioSource> audio(resource, IDSAudioSource::interfaceInfo);
     audio->Preload();
     return CDSAudioPlayer::Create(channel, audio, pan, receiver, preload);
-}
-
-CDSFileFind::~CDSFileFind() {
-    Close();
 }
 
 uint CBulanci::HandleException(CDSException* error) {

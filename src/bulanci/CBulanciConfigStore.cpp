@@ -1,5 +1,6 @@
 #include "CBulanciConfigStore.h"
 #include "CBulanci.h"
+#include "CDSFileFind.h"
 #include "CDirectKeyb.h"
 #include "CDSEasyMemStream.h"
 #include "CDSGZipStream.h"

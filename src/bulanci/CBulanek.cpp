@@ -383,11 +383,6 @@ RECT* CBulanek::GetWorldCollisionRect(RECT* rect) const {
     return OffsetCollisionRectByFacing(&bounds, rect, player.currentTrack);
 }
 
-bool CDSRect::Overlaps(const RECT& other) const {
-    CDSRect overlap = *this;
-    return !overlap.Intersect(other).IsEmpty();
-}
-
 CGameView* CGaming::SpatialQuery(const CDSRect& proposed, const CDSRect& previous, CDSRect* overlap,
                                  bool includePrevious, bool ignoreFireThrough) {
     CGameView* view = static_cast<CGameView*>(entityRoot->GetFirstChild());
