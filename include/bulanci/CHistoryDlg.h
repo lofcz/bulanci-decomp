@@ -6,12 +6,14 @@
 
 class CHistoryDlg : public CWindow {
     struct Pages : CDynPtrArray {
+        Pages() { size = 0; growth = 8; }
         ~Pages() {
             size = 0;
         }
     };
     struct PageRef {
         CDSObject* page;
+        PageRef() : page(0) {}
         void Release() {
             if (page)
                 page->objectVtable->release(page);

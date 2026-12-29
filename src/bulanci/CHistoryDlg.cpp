@@ -1,4 +1,7 @@
 #include "CHistoryDlg.h"
+#include "CDSApp.h"
+#include "CDSStrmResInfo.h"
+#include "CIcon.h"
 
 // !FUNC 0x00422f70 BEGIN
 /* 422F70-423125 001B5 */
@@ -12,6 +15,25 @@ uchar CHistoryDlg::CHistoryDlg_OnEvent(ushort param_1) { STUB_BODY(); return 0; 
 
 // !FUNC 0x004231d0 BEGIN
 /* 4231D0-423423 00253 */
+CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
+    pageIndex = -1;
+    pageView = 0;
+    CDSApp::ResourceProvider* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    int count = resources->GetCount();
+    for (int i = 0; i < count;) {
+        const CDSResInfo* info = resources->GetEntry(i++);
+        if (info->GetType() == 0x802)
+            pages.Insert(info->GetKey(), 0, true);
+    }
+    icons[0] = new CIcon(CDSImage::Point(39, 480), 0xe5, reinterpret_cast<const uint*>(&DAT_00483390));
+    CDSView_AddChild(icons[0], 0);
+    icons[1] = new CIcon(CDSImage::Point(56, 480), 0xe6, reinterpret_cast<const uint*>(&DAT_00483384));
+    CDSView_AddChild(icons[1], 0);
+    icons[2] = new CIcon(CDSImage::Point(72, 480), 0xe7, reinterpret_cast<const uint*>(&DAT_00483378));
+    CDSView_AddChild(icons[2], 0);
+    icons[3] = new CIcon(CDSImage::Point(91, 480), 0xe8, reinterpret_cast<const uint*>(&DAT_0048336c));
+    CDSView_AddChild(icons[3], 0);
+}
 // !FUNC 0x004231d0 END
 
 // !FUNC 0x00423430 BEGIN
