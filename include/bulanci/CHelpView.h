@@ -5,6 +5,9 @@
 
 class CHelpView : public CDSView {
 public:
+	// !DECL 0x004215b0 BEGIN
+	/* 4215B0 */ virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
+	// !DECL 0x004215b0 END
 	// !DECL 0x004218a0 BEGIN
 	/* 4218A0 */ CHelpView();
 	// !DECL 0x004218a0 END

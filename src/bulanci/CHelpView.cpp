@@ -1,5 +1,12 @@
 #include "CHelpView.h"
 
+// !FUNC 0x004215b0 BEGIN
+/* 4215B0-4215B5 00005 */
+void CHelpView::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
+    CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
+}
+// !FUNC 0x004215b0 END
+
 // !FUNC 0x004218a0 BEGIN
 /* 4218A0-4218F7 00057 */
 CHelpView::CHelpView() : CDSView(CDSRect(0, 0, 530, 490)) {
