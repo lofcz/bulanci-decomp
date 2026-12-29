@@ -11,6 +11,7 @@ class IDSUpdated;
 // The scheduler registry stores a CDSUpdatedItem for each IDSUpdated interface.
 class CDSUpdatedItem : public CDSObject {
 public:
+    virtual CDSObject* GetOwner() { return this; }
 	// !DECL 0x0042eee0 BEGIN
 	/* 42EEE0 */ static void* CreateObject();
 	// !DECL 0x0042eee0 END

@@ -5,6 +5,9 @@
 
 class IDSInterface;
 
+// A concrete registered class without interface links supplies GetOwner()
+// itself. Its slot follows the inherited methods, including FormatMessage
+// on exceptions. The common base has only the three slots below.
 class CDSObject {
 public:
 	// !DECL 0x004011e0 BEGIN
