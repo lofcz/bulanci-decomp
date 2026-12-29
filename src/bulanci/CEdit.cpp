@@ -25,7 +25,8 @@ uint CEdit::GetViewDataSize() { return sizeof(CDsString); }
 // !FUNC 0x00404530 BEGIN
 /* 404530-40454B 0001B */
 uint CEdit::MeasureCharWidth(uchar character) {
-    return static_cast<CDSFont*>(font.value)->GetCharWidth(character, reinterpret_cast<uchar*>(&style));
+    CDSFont* face = static_cast<CDSFont*>(font.value);
+    return face->GetCharWidth(character, reinterpret_cast<uchar*>(&style));
 }
 // !FUNC 0x00404530 END
 
@@ -78,7 +79,23 @@ bool CEdit::AcceptText(CDsString) { return true; }
 
 // !FUNC 0x00406eb0 BEGIN
 /* 406EB0-407020 00170 */
-uint CEdit::CEdit_LayoutToCaret(uint param_1) { STUB_BODY(); return 0; }
+bool CEdit::MoveCaret(int position) {
+    int length = text.Length();
+    int end = position > length ? length : position;
+    position = end < 0 ? 0 : end;
+    if (position != caretPosition) {
+        CDsShortNarrowConversion characters(CStaticText::DisplayText(text));
+        caretPosition = position;
+        caretBounds.topLeft.x = 0;
+        int i = 0;
+        for (; i < caretPosition; ++i)
+            caretBounds.topLeft.x += MeasureCharWidth(characters.text[i]) + style.alignment;
+        uchar current = i == text.Length() ? ' ' : characters.text[i];
+        caretBounds.bottomRight.x = caretBounds.topLeft.x + MeasureCharWidth(current) + 2;
+        return true;
+    }
+    return false;
+}
 // !FUNC 0x00406eb0 END
 
 // !FUNC 0x00407020 BEGIN
@@ -86,13 +103,24 @@ uint CEdit::CEdit_LayoutToCaret(uint param_1) { STUB_BODY(); return 0; }
 void CEdit::RepositionCaret() {
     int position = caretPosition;
     caretPosition = -1;
-    CEdit_LayoutToCaret(position);
+    MoveCaret(position);
 }
 // !FUNC 0x00407020 END
 
 // !FUNC 0x00407040 BEGIN
 /* 407040-4070BD 0007D */
-void CEdit::CEdit_OnFocusEvent(short param_1, void* param_2) { STUB_BODY(); }
+void CEdit::OnEvent(ushort message, uint first, uint second) {
+    CDSView::OnEvent(message, first, second);
+    if (message == 2 && first == reinterpret_cast<uint>(this)) {
+        showCaret = true;
+        insertMode = true;
+        MoveCaret(text.Length());
+        Scheduler_ResumeSlot(0, -1);
+    } else if (message == 3 && first == reinterpret_cast<uint>(this)) {
+        showCaret = false;
+        Scheduler_SuspendSlot(0);
+    }
+}
 // !FUNC 0x00407040 END
 
 // !FUNC 0x004070c0 BEGIN
@@ -100,8 +128,9 @@ void CEdit::CEdit_OnFocusEvent(short param_1, void* param_2) { STUB_BODY(); }
 bool CEdit::SetText(CDsString value, bool refresh) {
     if (text.Compare(value)) {
         CDSRect extent(0, 0, 0, 0);
-        static_cast<CDSFont*>(font.value)->LayOutAndRender(
-            CStaticText::DisplayText(value), &extent, 0, &style.flags);
+        const wchar_t* characters = CStaticText::DisplayText(value);
+        CDSFont* face = static_cast<CDSFont*>(font.value);
+        face->LayOutAndRender(characters, &extent, 0, &style.flags);
         if (extent.right - extent.left + 15 > bounds.right - bounds.left)
             return false;
         if (!AcceptText(value))
@@ -126,9 +155,9 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint alignment, uint flags, uint fo
         font.value->ReleaseObject();
     font.value = resource;
     style.alignment = alignment;
+    style.colors = reinterpret_cast<uint*>(&DAT_004ae418);
     style.spacing = 0;
     style.color = ~0u;
-    style.colors = reinterpret_cast<uint*>(&DAT_004ae418);
     style.flags = flags | 0x14;
     bounds.SetOrigin(area.topLeft);
     bounds.SetCorner(area.bottomRight.x, area.bottomRight.y);
@@ -138,7 +167,7 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint alignment, uint flags, uint fo
     showCaret = false;
     caretBounds.topLeft.y = 0;
     caretBounds.bottomRight.y = static_cast<CDSFont*>(font.value)->lineHeight + 2;
-    CEdit_LayoutToCaret(0);
+    MoveCaret(0);
     EnableEvents(0x215);
     options |= Focusable | 0x40;
     Scheduler_RegisterEventSlot(0, 1000, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);

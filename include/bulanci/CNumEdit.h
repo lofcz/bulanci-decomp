@@ -9,29 +9,33 @@ class CNumEdit : public CEdit {
     int value;
 
 public:
+    CNumEdit() {}
+    // !DECL 0x00407d50 BEGIN
+    /* 407D50 */ CNumEdit(ViewRect rect, int maxLength, int minimum, int maximum, uint alignment);
+    // !DECL 0x00407d50 END
 	// !DECL 0x004031a0 BEGIN
-	/* 4031A0 */ void CNumEdit_GetValue(int* result);
+	/* 4031A0 */ virtual void SaveViewData(void* data);
 	// !DECL 0x004031a0 END
 	// !DECL 0x00404550 BEGIN
-	/* 404550 */ bool CNumEdit_ValidateRange(ushort command);
+	/* 404550 */ virtual bool CanLoseFocus(int reason);
 	// !DECL 0x00404550 END
 	// !DECL 0x00406290 BEGIN
-	/* 406290 */ uint CNumEdit_OnTextChanged(int param_1);
+	/* 406290 */ virtual bool AcceptText(CDsString text);
 	// !DECL 0x00406290 END
 	// !DECL 0x00406750 BEGIN
-	/* 406750 */ uchar* CNumEdit_GetTypeDescriptor();
+	/* 406750 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00406750 END
 	// !DECL 0x00407220 BEGIN
 	/* 407220 */ void CNumEdit_SetValue(int number);
 	// !DECL 0x00407220 END
 	// !DECL 0x004073e0 BEGIN
-	/* 4073E0 */ uint* CNumEdit_Allocate();
+	/* 4073E0 */ static void* __cdecl CreateObject();
 	// !DECL 0x004073e0 END
 	// !DECL 0x00407de0 BEGIN
 	/* 407DE0 */ uchar CNumEdit_OnChar(uchar ch);
 	// !DECL 0x00407de0 END
 	// !DECL 0x00407e00 BEGIN
-	/* 407E00 */ void CNumEdit_LoadValue(const int* source);
+	/* 407E00 */ virtual void LoadViewData(const void* data);
 	// !DECL 0x00407e00 END
 	// !DECL 0x00448ed6 BEGIN
 	/* 448ED6 */ static int CNumEdit_ParseWideDigits(wchar_t* text);

@@ -3,15 +3,15 @@
 
 // !FUNC 0x004031a0 BEGIN
 /* 4031A0-4031AF 0000F */
-void CNumEdit::CNumEdit_GetValue(int* result) {
-    *result = value;
+void CNumEdit::SaveViewData(void* data) {
+    *static_cast<int*>(data) = value;
 }
 // !FUNC 0x004031a0 END
 
 // !FUNC 0x00404550 BEGIN
 /* 404550-404587 00037 */
-bool CNumEdit::CNumEdit_ValidateRange(ushort command) {
-    if ((viewFlags & Visible) && command == 0x8002)
+bool CNumEdit::CanLoseFocus(int reason) {
+    if ((viewFlags & Visible) && static_cast<ushort>(reason) == 0x8002)
         return value >= minimum && value <= maximum;
     return true;
 }
@@ -19,13 +19,16 @@ bool CNumEdit::CNumEdit_ValidateRange(ushort command) {
 
 // !FUNC 0x00406290 BEGIN
 /* 406290-4062F7 00067 */
-uint CNumEdit::CNumEdit_OnTextChanged(int param_1) { STUB_BODY(); return 0; }
+bool CNumEdit::AcceptText(CDsString proposed) {
+    value = proposed.ToInt();
+    return true;
+}
 // !FUNC 0x00406290 END
 
 // !FUNC 0x00406750 BEGIN
 /* 406750-406756 00006 */
-uchar* CNumEdit::CNumEdit_GetTypeDescriptor() {
-    return reinterpret_cast<uchar*>(&DAT_004b3414);
+char** CNumEdit::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3414);
 }
 // !FUNC 0x00406750 END
 
@@ -40,8 +43,20 @@ void CNumEdit::CNumEdit_SetValue(int number) {
 
 // !FUNC 0x004073e0 BEGIN
 /* 4073E0-40745B 0007B */
-uint* CNumEdit::CNumEdit_Allocate() { STUB_BODY(); return 0; }
+void* __cdecl CNumEdit::CreateObject() {
+    return new CNumEdit;
+}
 // !FUNC 0x004073e0 END
+
+// !FUNC 0x00407d50 BEGIN
+/* 407D50-407DD7 00087 */
+CNumEdit::CNumEdit(ViewRect rect, int lengthLimit, int lower, int upper, uint alignment)
+    : CEdit(rect, lengthLimit, alignment, 0, 0x100af) {
+    options |= 0x40;
+    value = minimum = lower;
+    maximum = upper;
+}
+// !FUNC 0x00407d50 END
 
 // !FUNC 0x00407de0 BEGIN
 /* 407DE0-407DFC 0001C */
@@ -54,8 +69,8 @@ uchar CNumEdit::CNumEdit_OnChar(uchar ch) {
 
 // !FUNC 0x00407e00 BEGIN
 /* 407E00-407E0F 0000F */
-void CNumEdit::CNumEdit_LoadValue(const int* source) {
-    CNumEdit_SetValue(*source);
+void CNumEdit::LoadViewData(const void* data) {
+    CNumEdit_SetValue(*static_cast<const int*>(data));
 }
 // !FUNC 0x00407e00 END
 

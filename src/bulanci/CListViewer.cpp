@@ -368,7 +368,11 @@ void CListViewer::OnMouseDown(const int* point, ushort) {
 
 // !FUNC 0x00408c00 BEGIN
 /* 408C00-408CBA 000BA */
-void* CListViewer::CListViewer_BuildAt(int param_1, int param_2, uint param_3, int param_4, int param_5, int param_6, uint param_7) { STUB_BODY(); return 0; }
+CListViewer::CListViewer(ViewRect area, CDSImage::Point size, uint flags) : CScroller(area) {
+    itemSize = size;
+    layoutFlags = flags;
+    UpdateContentSize(bounds);
+}
 // !FUNC 0x00408c00 END
 
 // !FUNC 0x004082c0 BEGIN
