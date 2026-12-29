@@ -5,6 +5,15 @@
 
 class ATL {
 public:
+	static const wchar_t* const szStringVal;
+	static const wchar_t* const szMultiStringVal;
+	static const wchar_t* const szDwordVal;
+	static const wchar_t* const szBinaryVal;
+	static const wchar_t* const szValToken;
+	static const wchar_t* const szForceRemove;
+	static const wchar_t* const szNoRemove;
+	static const wchar_t* const szDelete;
+
 	class CAtlException {
 	public:
 	    HRESULT result;
