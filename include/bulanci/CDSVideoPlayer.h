@@ -28,7 +28,7 @@ public:
     // !DECL 0x00439f50 BEGIN
     /* 439F50 */ static void* __cdecl CreateObject();
     // !DECL 0x00439f50 END
-    virtual void ReleaseObject();
+    virtual void ReleaseObject() { delete this; }
 	// !DECL 0x00439e00 BEGIN
 	/* 439E00 */ void AddTrackSource(IDSVideoSource* source);
 	// !DECL 0x00439e00 END
@@ -42,8 +42,7 @@ public:
     // !DECL 0x00439990 BEGIN
     /* 439990 */ int FrameCount() const;
     // !DECL 0x00439990 END
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
-    virtual CDSObject* GetOwner();
+    virtual CDSObject* GetOwner() { return this; }
 	// !DECL 0x00439720 BEGIN
 	/* 439720 */ void TM_SetFrameDelayOverrideMs(int delayMs);
 	// !DECL 0x00439720 END

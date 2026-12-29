@@ -1,38 +1,44 @@
 #include "CDSView.h"
 #include "_Globals.h"
 #include "CDSApp.h"
-#include "CDSQueue.h"
 #include "CDSClassRegistry.h"
 
-// !FUNC 0x0047c7d0 BEGIN
-CDSClassRegistry eventHandlerInterface(4);
-// !FUNC 0x0047c7d0 END
+// !FUNC 0x0047c690 BEGIN
+ClassRegEntry DAT_004b3bac(23, &DAT_004b7bfc, CDSView::CreateObject);
+// !FUNC 0x0047c690 END
 
-// !FUNC 0x0047e670 BEGIN
-// VC8 generates the exit callback for eventHandlerInterface.
-// !FUNC 0x0047e670 END
+// !FUNC 0x0047e5f0 BEGIN
+// VC8 generates the exit callback for the view class.
+// !FUNC 0x0047e5f0 END
 
-// !FUNC 0x0047c830 BEGIN
-CDSClassRegistry userDataInterface(17);
-// !FUNC 0x0047c830 END
+// !FUNC 0x0047c6c0 BEGIN
+CDSInterfaceLink viewEventHandler(&DAT_004b3bac, &eventHandlerInterface,
+    CastClassInterface<CDSView, IDSEventHandler>);
+// !FUNC 0x0047c6c0 END
 
-// !FUNC 0x0047e6a0 BEGIN
-// VC8 generates the exit callback for userDataInterface.
-// !FUNC 0x0047e6a0 END
+// !FUNC 0x0047e600 BEGIN
+// VC8 generates the exit callback for viewEventHandler.
+// !FUNC 0x0047e600 END
 
-// !FUNC 0x00402880 BEGIN
-/* 402880-402886 00006 */
-CDSClassRegistry* IDSEventHandler::GetInterfaceTypeInfo() {
-    return &eventHandlerInterface;
-}
-// !FUNC 0x00402880 END
+// !FUNC 0x0047c6f0 BEGIN
+CDSInterfaceLink viewUserData(&DAT_004b3bac, &userDataInterface,
+    CastClassInterface<CDSView, IDSUserData>);
+// !FUNC 0x0047c6f0 END
 
-// !FUNC 0x00402890 BEGIN
-/* 402890-402896 00006 */
-CDSClassRegistry* IDSUserData::GetInterfaceTypeInfo() {
-    return &userDataInterface;
-}
-// !FUNC 0x00402890 END
+// !FUNC 0x0047e610 BEGIN
+// VC8 generates the exit callback for viewUserData.
+// !FUNC 0x0047e610 END
+
+// The linker folded these interface and default event methods with their peers.
+CDSObject* CDSView::GetOwner() { return this; }
+void CDSView::ReleaseObject() { delete this; }
+uint CDSView::GetCursor(const int*) { return 0; }
+void CDSView::OnShow(uchar) {}
+void CDSView::OnMouseMove(const int*) {}
+void CDSView::OnMouseEnter(const int*) {}
+void CDSView::OnMouseLeave(const int*) {}
+void CDSView::OnMouseUp(const int*, ushort) {}
+void CDSView::OnDoubleClick(const int*, ushort) {}
 
 // !FUNC 0x004032d0 BEGIN
 /* 4032D0-40338A 000BA */
@@ -534,7 +540,7 @@ void CDSView::CDSView_SetRect(CDSRect* rect) {
         UpdateScreenCoordinates(!(delta.width | delta.height));
     CDSView* child = GetFirstChild();
     if (child && (delta.width | delta.height)) {
-        CDSRect area;
+        CDSRect area(0, 0, 0, 0);
         do {
             child->ComputeAnchoredRect(&area, delta);
             child->AdaptDisplayRect(&area);
@@ -559,9 +565,9 @@ void CDSView::AdjustAnchoredEdge(long& edge, int extent, int delta) {
 // !FUNC 0x0042c580 BEGIN
 /* 42C580-42C658 000D8 */
 void CDSView::ComputeAnchoredRect(CDSRect* area, const CDSRect::Size& delta) {
-    const CDSRect& container = parent->bounds;
-    int height = container.bottom - container.top;
-    int width = container.right - container.left;
+    CDSRect::Size size = parent->GetBounds().GetSize();
+    int width = size.width;
+    int height = size.height;
     *area = bounds;
     if (anchors & 1)
         AdjustAnchoredEdge(area->left, width, delta.width);
@@ -571,9 +577,15 @@ void CDSView::ComputeAnchoredRect(CDSRect* area, const CDSRect::Size& delta) {
         AdjustAnchoredEdge(area->top, height, delta.height);
     if (anchors & 8)
         AdjustAnchoredEdge(area->bottom, height, delta.height);
-    CDSRect::Size minimum = {}, maximum = {};
-    CDSView_GetParentBounds(minimum, maximum);
-    area->ClampSize(minimum, maximum);
+    struct {
+        CDSRect::Size minimum, maximum;
+    } limits;
+    limits.minimum.width = 0;
+    limits.minimum.height = 0;
+    limits.maximum.width = 0;
+    limits.maximum.height = 0;
+    CDSView_GetParentBounds(limits.minimum, limits.maximum);
+    area->ClampSize(limits.minimum, limits.maximum);
 }
 // !FUNC 0x0042c580 END
 
@@ -810,73 +822,6 @@ ushort CDSView::CDSView_DoModal(void* owner) {
     return modalResult;
 }
 // !FUNC 0x0042d1a0 END
-
-// !FUNC 0x0042ec40 BEGIN
-/* 42EC40-42EC8C 0004C */
-bool IDSEventHandler::SendEvent(ushort category, ushort message, uint first, uint second) {
-    if (!(eventMask & category))
-        return false;
-    CDSEventRecord event;
-    event.category = category;
-    event.message = message;
-    event.first = first;
-    event.second = second;
-    event.target = this;
-    CDSView_DispatchEvent(&event);
-    return true;
-}
-// !FUNC 0x0042ec40 END
-
-// !FUNC 0x0042ec90 BEGIN
-/* 42EC90-42ECB2 00022 */
-bool IDSEventHandler::DispatchEvent(CDSEventRecord* event) {
-    if (!(eventMask & event->category))
-        return false;
-    event->target = this;
-    CDSView_DispatchEvent(event);
-    return true;
-}
-// !FUNC 0x0042ec90 END
-
-// !FUNC 0x0042ecc0 BEGIN
-/* 42ECC0-42ECE5 00025 */
-bool IDSEventHandler::SendEventIfPresent(IDSEventHandler* target, ushort category, ushort message, uint first, uint second) {
-    return target ? target->SendEvent(category, message, first, second) : false;
-}
-// !FUNC 0x0042ecc0 END
-
-// !FUNC 0x0042f590 BEGIN
-/* 42F590-42F5B5 00025 */
-bool IDSEventHandler::PostEventIfPresent(IDSEventHandler* target, ushort category, ushort message, uint first, uint second) {
-    return target ? target->PostEvent(category, message, first, second) : false;
-}
-// !FUNC 0x0042f590 END
-
-// !FUNC 0x0042f390 BEGIN
-/* 42F390-42F3DD 0004D */
-bool IDSEventHandler::PostEvent(ushort category, ushort message, uint first, uint second) {
-    if (!(eventMask & category))
-        return false;
-    CDSEventRecord event;
-    event.category = category;
-    event.message = message;
-    event.first = first;
-    // Q14: Set the queue destination before the final payload word.
-    event.target = this;
-    event.second = second;
-    return DAT_004b7bf0->CDSQueue_Push(&event);
-}
-// !FUNC 0x0042f390 END
-
-// !FUNC 0x0042f3e0 BEGIN
-/* 42F3E0-42F404 00024 */
-bool IDSEventHandler::PostEvent(CDSEventRecord* event) {
-    if (!(eventMask & event->category))
-        return false;
-    event->target = this;
-    return DAT_004b7bf0->CDSQueue_Push(event);
-}
-// !FUNC 0x0042f3e0 END
 
 // !FUNC 0x004028a0 BEGIN
 /* 4028A0-4028CA 0002A */

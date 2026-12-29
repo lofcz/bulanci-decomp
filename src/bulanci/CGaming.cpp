@@ -37,16 +37,6 @@ const int bulletFrameKeys[16] = {
     0x10050, 0x10051, 0x10052, 0x1004f
 };
 
-// !FUNC 0x0047bb00 BEGIN
-/* 47BB00-47BB0C 0000C */
-CDSStreamReference<CDSAudioBank> effectsBank;
-// !FUNC 0x0047bb00 END
-
-// !FUNC 0x0047e320 BEGIN
-/* 47E320-47E332 00012 */
-// Compiler-generated release of the shared sound bank.
-// !FUNC 0x0047e320 END
-
 // !FUNC 0x00418000 BEGIN
 /* 418000-4180B3 000B3 */
 void CGaming::TriggerLevelScriptSound(uchar slot, int sound) {

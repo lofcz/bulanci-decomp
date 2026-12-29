@@ -80,8 +80,8 @@ public:
     // !DECL 0x004209f0 BEGIN
     /* 4209F0 */ void ReceivePlayerState(uchar slot, uchar action, const CDSImage::Point& position);
     // !DECL 0x004209f0 END
-    virtual CDSObject* GetOwner();
-    virtual void ReleaseObject();
+    virtual CDSObject* GetOwner() { return this; }
+    virtual void ReleaseObject() { delete this; }
 	// !DECL 0x00417fb0 BEGIN
 	/* 417FB0 */ void RegisterObjectAtSlot(CGameView* entity, uchar slot);
 	// !DECL 0x00417fb0 END

@@ -52,7 +52,8 @@ public:
 	// !DECL 0x00416f50 BEGIN
 	/* 416F50 */ virtual int GetSpatialBucketKey() const;
 	// !DECL 0x00416f50 END
-    virtual void QueuePlayback(void* queue);
+    virtual void Render() {}
+    virtual void QueuePlayback(void*) {}
 	// !DECL 0x00418c60 BEGIN
 	/* 418C60 */ static void* __cdecl CreateObject();
 	// !DECL 0x00418c60 END

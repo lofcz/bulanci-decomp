@@ -178,8 +178,8 @@ public:
     // !DECL 0x00415f80 BEGIN
     /* 415F80 */ void DrainRecordedNetMessages();
     // !DECL 0x00415f80 END
-    virtual CDSObject* GetOwner();
-    virtual void ReleaseObject();
+    virtual CDSObject* GetOwner() { return this; }
+    virtual void ReleaseObject() { delete this; }
     virtual void OnTimer(uint index);
     // !DECL 0x00413510 BEGIN
     /* 413510 */ void ResetForLobby();
