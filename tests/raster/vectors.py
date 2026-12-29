@@ -91,6 +91,26 @@ def all_slots():
                     yield job(mode, s, d, i)
 
 
+def overlaps():
+    # One shared plane with a 96-byte pitch and six addressable rows. Vary
+    # the copy direction in both axes, including writes into later source rows.
+    for mode in range(5):
+        for fmt in range(4 if mode else 3, 7):
+            slot = mode * 64 + fmt * 9
+            for pitch in (96, -96):
+                plane = 64 + max(-5 * pitch, 0)
+                for width in (2, 3, 4, 5, 7, 8, 15, 17):
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1),
+                                   (1, 1), (-1, 1), (1, -1), (-1, -1)):
+                        data = bytearray(rng.randbytes(size))
+                        x, y = 1 + dx, 1 + dy
+                        struct.pack_into("<8i3I2i2Ii", data, 0,
+                                         x, y, x + width, y + 4, 1, 1, 1 + width, 5,
+                                         slot, plane, plane, pitch, pitch, 0xffffffff,
+                                         0xb3b3b3, 32 if pitch > 0 else -32)
+                        yield data
+
+
 def mixed():
     for s in range(7):
         for d in range(4, 7):
@@ -127,6 +147,7 @@ def mixed():
 cases = [
     (all_slots, 19264, "e8e97e1b86832681a4db0a53653f64058838a9b694121a2ea32763d41bb4da31"),
     (mixed, 21504, "075e1a4b74262560c593f0448ab3d01582b0fa946d3528bf0944fa6938c1fe25"),
+    (overlaps, 2048, "17872aee2d84529ae4204139e9bcdef344851183291230ac4dc4947b8bcf34de"),
 ]
 
 

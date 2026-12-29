@@ -31,7 +31,9 @@ static bool compareBlit(RetailBlit retail, CDSImage& target, const RECT* dst,
     expected.SetClip(target.clip);
     const uint bytes = target.ComputeAllocationSize();
     memcpy(expected.pixels.get(), target.pixels.get(), bytes);
-    retail(&expected, dst, &source, src, options);
+    // A self-blit reads earlier writes in the same plane, including whole
+    // rows that already moved. Give both dispatchers identical aliasing.
+    retail(&expected, dst, &source == &target ? &expected : &source, src, options);
     if ((memcmp(expected.pixels.get(), target.pixels.get(), bytes) != 0) != changes)
         return false;
     target.BlitDispatch(dst, &source, src, options);
@@ -155,11 +157,26 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     if (!compareBlit(retail, screen, &wide, bitmap, 0, 0, false)) return -413;
     if (!compareBlit(retail, screen, &tall, bitmap, 0, 0, false)) return -414;
     if (!compareBlit(retail, screen, &empty, bitmap, &empty, 0, false)) return -415;
+    // Dispatch rejects these before entering the nonempty raster loops.
+    const RECT flat = {1, 4, 20, 4}, inverted = {1, 5, 20, 3};
+    if (!compareBlit(retail, screen, &flat, bitmap, &flat, 0, false)) return -421;
+    if (!compareBlit(retail, screen, &inverted, bitmap, &inverted, 0, false)) return -422;
     const RECT leftClip = {0, 0, 10, 9}, rightClip = {10, 0, 31, 9};
     bitmap.SetClip(leftClip);
     screen.SetClip(rightClip);
     if (!compareBlit(retail, screen, 0, bitmap, 0, 0, false)) return -416;
-    return cases + 20;
+    // In-place vertical scrolling and its reverse, with one-pixel offsets
+    // to exercise the short tail after a dword copy on 8-, 16- and 24-bit rows.
+    const RECT upper = {0, 0, 29, 8}, lower = {1, 1, 30, 9};
+    for (int format = Indexed8; format <= BGRA32; ++format) {
+        CDSImage surface(size, format, false);
+        seed(surface);
+        if (!compareBlit(retail, surface, &lower, surface, &upper)) return -423 - 2 * format;
+        seed(surface);
+        if (!compareBlit(retail, surface, &upper, surface, &lower)) return -424 - 2 * format;
+        cases += 2;
+    }
+    return cases + 22;
 }
 
 extern "C" __declspec(dllexport) void __cdecl BlitImage(

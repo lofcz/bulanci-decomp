@@ -22,7 +22,7 @@ function run(data) {
         const check = new NativeFunction(dll.getExportByName('CompareImages'), 'int',
             ['pointer'], 'mscdecl');
         const cases = check(base.add(layout.dispatch));
-        if (cases !== 202)
+        if (cases !== 212)
             throw Error('Image dispatch mismatch at case ' + (-cases));
         send({type:'progress', step:cases + ' image dispatch cases passed'});
     }

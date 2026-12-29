@@ -11,8 +11,9 @@ Run `bash tests/raster/test.sh` with GCC or Clang and Python 3.9+.
 The host build uses the engine sources and a small Win32 type shim.
 The deterministic inputs cover all 112 callbacks in 19,264 records and
 all 65,536 mask/opacity pairs on each of 21 mixed paths in 21,504 more.
-The two SHA-256 values in `vectors.py` cover complete records returned
-by the original, including signed pitches, padding and overlapping copies.
+Another 2,048 records move overlapping rows in eight directions with both
+pitch signs through all 16 same-format callbacks. The SHA-256 values in
+`vectors.py` cover complete records returned by the original, including padding.
 
 ## Original dispatch data
 
@@ -45,13 +46,15 @@ The probe checks each slot against the linked symbol, launches a private
 copy and compares its callback outputs with the retail records. It also
 compares the linked image dispatcher with the DLL on the same image cases.
 
-A further 202 comparisons use engine-owned images and the full
+A further 212 comparisons use engine-owned images and the full
 `IDSImage::BlitDispatch` path. The probe checks clipped copies and forced
 fallbacks for all 49 format pairs, then keyed, opacity, mask and combined
-blits for each of the 21 direct-color pairs. Twenty cases cover picture and
+blits for each of the 21 direct-color pairs. Thirty cases cover picture and
 font palettes, a masked poem strip, cursor row and column saves and restores,
 bitmap conversion, inherited opacity for disabled controls, actor opacity
-overrides with and without a mask, and empty or mismatched bounds. These cases require
+overrides with and without a mask, overlapping scrolls, and empty or mismatched
+bounds. Zero and inverted heights are tested at dispatch because the raster
+loops require positive dimensions. These cases require
 the expected change or no-op in retail. The test compares all allocated
 destination bytes, including palettes, padding and untouched pixels.
 
