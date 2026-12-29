@@ -12,7 +12,7 @@ class CDSMpxDecoder : public CDSObject {
     mad_stream stream;
     mad_frame frame;
     mad_synth synth;
-    longlong dataOffset;
+    LONGLONG dataOffset;
     uint bytesRead;
     uint encodedBytes;
     CDSStreamRef input;

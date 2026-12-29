@@ -10,7 +10,7 @@ class CDSMpx : public CDSObject, public IDSAudioSource, public IDSReferenced, pu
 
 protected:
     CDSStreamRef source;
-    longlong dataOffset;
+    LONGLONG dataOffset;
     uint encodedBytes;
 public:
     enum { ClassId = 0x2e };

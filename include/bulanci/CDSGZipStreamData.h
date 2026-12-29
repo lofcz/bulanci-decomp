@@ -7,9 +7,9 @@ class CDSGZipStreamData : public CDSObject, public IDSReferenced {
 
     friend class CDSGZipStream;
 
-    longlong uncompressedSize;
+    LONGLONG uncompressedSize;
     uint offsetCount;
-    longlong* offsets;
+    LONGLONG* offsets;
 public:
     enum { ClassId = 0x24 };
     static ClassRegEntry classInfo;

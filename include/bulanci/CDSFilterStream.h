@@ -8,9 +8,9 @@ class CDSFilterStream : public CDSObject, public IDSReferenced,
     static CDSInterfaceLink streamLink;
     static CDSInterfaceLink clonableLink;
 
-    longlong sourcePosition;
-    longlong startOffset;
-    longlong endOffset;
+    LONGLONG sourcePosition;
+    LONGLONG startOffset;
+    LONGLONG endOffset;
     CDSStreamRef source;
 public:
     enum { ClassId = 9 };
@@ -20,22 +20,22 @@ public:
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual void Flush();
-    virtual longlong GetSize();
+    virtual LONGLONG GetSize();
     virtual ClassRegEntry* GetObjectClassTable();
-    virtual longlong TellPosition();
+    virtual LONGLONG TellPosition();
     virtual CDsString GetStreamName();
     void ReleaseInnerStream();
     virtual void ReadBytes(void* buffer, uint size);
     virtual void WriteBytes(const void* buffer, uint size);
-    virtual void Seek(longlong offset, int origin);
-    virtual void LockRegion(longlong offset, longlong size);
-    virtual void UnlockRegion(longlong offset, longlong size);
+    virtual void Seek(LONGLONG offset, int origin);
+    virtual void LockRegion(LONGLONG offset, LONGLONG size);
+    virtual void UnlockRegion(LONGLONG offset, LONGLONG size);
     static void* CreateObject();
     virtual ~CDSFilterStream();
     virtual void Close();
-    void BindSource(IDSStream* stream, longlong start, longlong end);
-    virtual void SetSize(longlong size);
-    CDSFilterStream(IDSStream* stream, longlong start, longlong end);
+    void BindSource(IDSStream* stream, LONGLONG start, LONGLONG end);
+    virtual void SetSize(LONGLONG size);
+    CDSFilterStream(IDSStream* stream, LONGLONG start, LONGLONG end);
     virtual CDSObject* Clone();
 };
 

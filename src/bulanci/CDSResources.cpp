@@ -124,7 +124,7 @@ CDSObject* CDSStreamStorage::LoadEntry(CDSStrmResInfo* info, IDSStorage* storage
     if (!storage)
         storage = this;
     CDSStrmStgLoadingInfo* loader = GetThreadLoader();
-    longlong savedPosition;
+    LONGLONG savedPosition;
     if (loader->depth++)
         savedPosition = source->TellPosition();
     source->Seek(info->GetStreamOffset() + dataOffset, IDSStream::SeekFromStart);
@@ -229,7 +229,7 @@ void CDSResInfo::DetachResource() {
         resource->CheckedCast<IDSResource>()->Detach();
 }
 
-CDSObject* CDSResInfo::LoadResource(IDSStream* stream, longlong offset, longlong length,
+CDSObject* CDSResInfo::LoadResource(IDSStream* stream, LONGLONG offset, LONGLONG length,
                                     IDSStorage* storage) {
     CDSObject* object = static_cast<CDSObject*>(ClassRegEntry::InitializeByClassId(classId));
     try {

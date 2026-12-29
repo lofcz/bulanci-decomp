@@ -19,7 +19,7 @@ class CDSGZipStream : public CDSObject, public IDSReferenced, public IDSStream, 
         NoBlock = -1
     };
 
-    longlong baseOffset;
+    LONGLONG baseOffset;
     CDSStreamRef backingStream;
     CDSReference<CDSGZipStreamData> blockTable;
     CDSHeapBuffer block;
@@ -27,7 +27,7 @@ class CDSGZipStream : public CDSObject, public IDSReferenced, public IDSStream, 
     uint blockIndex;
     uint blockPosition;
     uint blockLength;
-    longlong blockOffset;
+    LONGLONG blockOffset;
 
     static int Decompress(void* output, const void* input, uint* outputSize, uint inputSize);
     static int Compress(void* output, const void* input, uint* outputSize, uint inputSize);
@@ -42,14 +42,14 @@ public:
     virtual ~CDSGZipStream();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual CDsString GetStreamName();
-    virtual void UnlockRegion(longlong, longlong);
-    void ReadBufferAt(longlong target);
+    virtual void UnlockRegion(LONGLONG, LONGLONG);
+    void ReadBufferAt(LONGLONG target);
     void WriteBuffer();
     virtual void ReadBytes(void* destination, uint size);
     virtual void WriteBytes(const void* source, uint count);
-    virtual longlong GetSize();
-    virtual longlong TellPosition();
-    virtual void Seek(longlong offset, int origin);
+    virtual LONGLONG GetSize();
+    virtual LONGLONG TellPosition();
+    virtual void Seek(LONGLONG offset, int origin);
     void FinishStream();
     static void* CreateObject();
     void AllocateBuffers();
@@ -58,9 +58,9 @@ public:
     void InitClone(CDSGZipStream* other);
     CDSGZipStream(CDSGZipStream* other);
     virtual CDSObject* Clone();
-    virtual void LockRegion(longlong, longlong);
+    virtual void LockRegion(LONGLONG, LONGLONG);
     virtual void Flush();
-    virtual void SetSize(longlong);
+    virtual void SetSize(LONGLONG);
 };
 
 C_ASSERT(sizeof(CDSGZipStream) == 0x48);

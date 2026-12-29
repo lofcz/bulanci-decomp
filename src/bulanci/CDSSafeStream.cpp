@@ -43,7 +43,7 @@ void CDSSafeStream::Flush() {
     RaiseUnsupportedOperation(FlushError);
 }
 
-void CDSSafeStream::SetSize(longlong) {
+void CDSSafeStream::SetSize(LONGLONG) {
     RaiseUnsupportedOperation(SizeError);
 }
 
@@ -93,15 +93,15 @@ void CDSSafeStream::ReadBytes(void* buffer, uint size) {
     GetThreadSlice()->ReadBytes(buffer, size);
 }
 
-void CDSSafeStream::Seek(longlong offset, int origin) {
+void CDSSafeStream::Seek(LONGLONG offset, int origin) {
     GetThreadSlice()->Seek(offset, origin);
 }
 
-longlong CDSSafeStream::TellPosition() {
+LONGLONG CDSSafeStream::TellPosition() {
     return GetThreadSlice()->TellPosition();
 }
 
-longlong CDSSafeStream::GetSize() {
+LONGLONG CDSSafeStream::GetSize() {
     return GetThreadSlice()->GetSize();
 }
 

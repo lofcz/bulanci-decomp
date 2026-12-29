@@ -21,24 +21,24 @@ public:
     static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }
-    virtual void LockRegion(longlong, longlong) { RaiseUnsupportedOperation(LockError); }
-    virtual void UnlockRegion(longlong, longlong) { RaiseUnsupportedOperation(UnlockError); }
+    virtual void LockRegion(LONGLONG, LONGLONG) { RaiseUnsupportedOperation(LockError); }
+    virtual void UnlockRegion(LONGLONG, LONGLONG) { RaiseUnsupportedOperation(UnlockError); }
     explicit CDSSafeStream(IDSStream* stream);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void Close();
     virtual ~CDSSafeStream();
     virtual void WriteBytes(const void* buffer, uint size);
     virtual void Flush();
-    virtual void SetSize(longlong size);
+    virtual void SetSize(LONGLONG size);
     void ClearThreadSlices();
     virtual CDSObject* Clone();
     CDSSafeStream();
     IDSStream* GetThreadSlice();
     void RegisterThreadSlice(IDSStream* stream);
     virtual void ReadBytes(void* buffer, uint size);
-    virtual void Seek(longlong offset, int origin);
-    virtual longlong TellPosition();
-    virtual longlong GetSize();
+    virtual void Seek(LONGLONG offset, int origin);
+    virtual LONGLONG TellPosition();
+    virtual LONGLONG GetSize();
     virtual CDsString GetStreamName();
 };
 

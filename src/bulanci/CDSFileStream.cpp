@@ -2,11 +2,11 @@
 #include "CDSStreamException.h"
 #include "CDSClassRegistry.h"
 
-static inline DWORD LowPart(longlong value) {
+static inline DWORD LowPart(LONGLONG value) {
     return static_cast<DWORD>(value);
 }
 
-static inline DWORD HighPart(longlong value) {
+static inline DWORD HighPart(LONGLONG value) {
     return static_cast<DWORD>(value >> 32);
 }
 
@@ -75,17 +75,17 @@ void CDSFileStream::WriteBytes(const void* buffer, uint size) {
     }
 }
 
-void CDSFileStream::LockRegion(longlong offset, longlong size) {
+void CDSFileStream::LockRegion(LONGLONG offset, LONGLONG size) {
     if (!LockFile(handle, LowPart(offset), HighPart(offset), LowPart(size), HighPart(size)))
         CDSStreamException::ThrowLastError(LockError, this);
 }
 
-void CDSFileStream::UnlockRegion(longlong offset, longlong size) {
+void CDSFileStream::UnlockRegion(LONGLONG offset, LONGLONG size) {
     if (!UnlockFile(handle, LowPart(offset), HighPart(offset), LowPart(size), HighPart(size)))
         CDSStreamException::ThrowLastError(UnlockError, this);
 }
 
-void CDSFileStream::Seek(longlong offset, int origin) {
+void CDSFileStream::Seek(LONGLONG offset, int origin) {
     DWORD method;
     switch (origin) {
     case SeekFromStart:   method = FILE_BEGIN;   break;
@@ -100,8 +100,8 @@ void CDSFileStream::Seek(longlong offset, int origin) {
     }
 }
 
-void CDSFileStream::SetSize(longlong size) {
-    longlong savedPosition = TellPosition();
+void CDSFileStream::SetSize(LONGLONG size) {
+    LONGLONG savedPosition = TellPosition();
     if (size != UseCurrentPosition)
         Seek(size, SeekFromStart);
     if (!SetEndOfFile(handle))
@@ -110,7 +110,7 @@ void CDSFileStream::SetSize(longlong size) {
         Seek(savedPosition, SeekFromStart);
 }
 
-longlong CDSFileStream::GetSize() {
+LONGLONG CDSFileStream::GetSize() {
     DWORD high;
     DWORD low = GetFileSize(handle, &high);
     if (low == INVALID_FILE_SIZE) {
@@ -118,10 +118,10 @@ longlong CDSFileStream::GetSize() {
         if (error)
             CDSStreamException::Throw(SizeError, this, error);
     }
-    return (static_cast<longlong>(high) << 32) + low;
+    return (static_cast<LONGLONG>(high) << 32) + low;
 }
 
-longlong CDSFileStream::TellPosition() {
+LONGLONG CDSFileStream::TellPosition() {
     long high = 0;
     DWORD low = SetFilePointer(handle, 0, &high, FILE_CURRENT);
     if (low == INVALID_SET_FILE_POINTER) {
@@ -129,7 +129,7 @@ longlong CDSFileStream::TellPosition() {
         if (error)
             CDSStreamException::Throw(SeekError, this, error);
     }
-    return (static_cast<longlong>(high) << 32) + low;
+    return (static_cast<LONGLONG>(high) << 32) + low;
 }
 
 void CDSFileStream::Flush() {

@@ -41,16 +41,16 @@ struct Stream : IDSStream {
         pos += size;
         ++writes;
     }
-    void Seek(longlong offset, int origin) {
+    void Seek(LONGLONG offset, int origin) {
         check(origin == SeekFromStart && offset >= 0 && offset <= sizeof(data), "bad seek");
         pos = static_cast<uint>(offset);
     }
-    longlong TellPosition() { return pos; }
-    longlong GetSize() { return sizeof(data); }
-    void SetSize(longlong) { throw "resize"; }
+    LONGLONG TellPosition() { return pos; }
+    LONGLONG GetSize() { return sizeof(data); }
+    void SetSize(LONGLONG) { throw "resize"; }
     void Flush() {}
-    void LockRegion(longlong, longlong) { throw "lock"; }
-    void UnlockRegion(longlong, longlong) { throw "unlock"; }
+    void LockRegion(LONGLONG, LONGLONG) { throw "lock"; }
+    void UnlockRegion(LONGLONG, LONGLONG) { throw "unlock"; }
     CDsString GetStreamName() { throw "name lookup"; }
     void Close() { throw "close of borrowed stream"; }
 };

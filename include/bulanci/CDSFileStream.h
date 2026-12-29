@@ -25,12 +25,12 @@ public:
     void CloseFileHandle();
     virtual void ReadBytes(void* buffer, uint size);
     virtual void WriteBytes(const void* buffer, uint size);
-    virtual void LockRegion(longlong offset, longlong size);
-    virtual void UnlockRegion(longlong offset, longlong size);
-    virtual void Seek(longlong offset, int origin);
-    virtual void SetSize(longlong size);
-    virtual longlong GetSize();
-    virtual longlong TellPosition();
+    virtual void LockRegion(LONGLONG offset, LONGLONG size);
+    virtual void UnlockRegion(LONGLONG offset, LONGLONG size);
+    virtual void Seek(LONGLONG offset, int origin);
+    virtual void SetSize(LONGLONG size);
+    virtual LONGLONG GetSize();
+    virtual LONGLONG TellPosition();
     virtual void Flush();
     void Open(CDsString path, uint mode);
     static void* CreateObject();

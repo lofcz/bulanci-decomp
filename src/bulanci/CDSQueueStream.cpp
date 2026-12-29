@@ -58,19 +58,19 @@ void CDSQueueStream::ReleaseObject() {
     ReleaseRef();
 }
 
-longlong CDSQueueStream::GetSize() {
+LONGLONG CDSQueueStream::GetSize() {
     if (!queue)
         CDSStreamException::Throw(ClosedError, this);
     return length;
 }
 
-longlong CDSQueueStream::TellPosition() {
+LONGLONG CDSQueueStream::TellPosition() {
     if (!queue)
         CDSStreamException::Throw(ClosedError, this);
     return position;
 }
 
-void CDSQueueStream::SetSize(longlong size) {
+void CDSQueueStream::SetSize(LONGLONG size) {
     if (!queue)
         CDSStreamException::Throw(ClosedError, this);
     if (size == UseCurrentPosition)
@@ -82,7 +82,7 @@ void CDSQueueStream::SetSize(longlong size) {
         position = length;
 }
 
-void CDSQueueStream::Seek(longlong offset, int originMode) {
+void CDSQueueStream::Seek(LONGLONG offset, int originMode) {
     if (!queue)
         CDSStreamException::Throw(ClosedError, this);
     int distance = static_cast<int>(offset);

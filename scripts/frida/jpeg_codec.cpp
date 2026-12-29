@@ -23,16 +23,16 @@ namespace {
             ++writes;
         }
         void Flush() {}
-        longlong GetSize() { return size; }
-        longlong TellPosition() { return position; }
-        void SetSize(longlong) { throw 3; }
-        void Seek(longlong offset, int origin) {
+        LONGLONG GetSize() { return size; }
+        LONGLONG TellPosition() { return position; }
+        void SetSize(LONGLONG) { throw 3; }
+        void Seek(LONGLONG offset, int origin) {
             if (origin != SeekFromStart || offset < 0 || offset > size)
                 throw 4;
             position = static_cast<uint>(offset);
         }
-        void LockRegion(longlong, longlong) { throw 5; }
-        void UnlockRegion(longlong, longlong) { throw 6; }
+        void LockRegion(LONGLONG, LONGLONG) { throw 5; }
+        void UnlockRegion(LONGLONG, LONGLONG) { throw 6; }
         CDsString GetStreamName() { throw 7; }
         void Close() {}
     };

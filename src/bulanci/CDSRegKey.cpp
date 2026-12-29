@@ -61,7 +61,7 @@ void CDSRegKey::WriteDword(const wchar_t* name, DWORD value) {
 }
 
 void CDSRegKey::WriteBinary(const wchar_t* name, IDSStream* stream) {
-    longlong savedPosition = stream->TellPosition();
+    LONGLONG savedPosition = stream->TellPosition();
     stream->Seek(0, IDSStream::SeekFromStart);
     DWORD length = static_cast<DWORD>(stream->GetSize());
     CDSHeapBuffer bytes(length);

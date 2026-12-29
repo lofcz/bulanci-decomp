@@ -79,7 +79,7 @@ void IDSStream::WriteObject(CDSObject* object) {
     streamable->Serialize(this);
 }
 
-void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback progress,
+void IDSStream::CopyBulk64(IDSStream* source, LONGLONG size, ProgressCallback progress,
                            void* context) {
     uchar buffer[64 * 1024];
     CopyProgress state;
@@ -105,9 +105,9 @@ void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback pr
     }
 }
 
-CDSEasyMemStream* IDSStream::CreateFromSlice(longlong offset, int length) {
+CDSEasyMemStream* IDSStream::CreateFromSlice(LONGLONG offset, int length) {
     Seek(offset, SeekFromStart);
-    longlong available = GetSize() - offset;
+    LONGLONG available = GetSize() - offset;
     if (length == ToEnd || length > available)
         length = static_cast<int>(available);
     CDSReference<CDSEasyMemStream> copy(
@@ -154,7 +154,7 @@ void CDSStreamException::Throw(IDSStream::OperationError operation, IDSStream* s
     throw new CDSStreamException(operation, stream, systemError);
 }
 
-CDSFilterStream::CDSFilterStream(IDSStream* stream, longlong start, longlong end) {
+CDSFilterStream::CDSFilterStream(IDSStream* stream, LONGLONG start, LONGLONG end) {
     BindSource(stream, start, end);
 }
 
@@ -179,7 +179,7 @@ CDSObject* CDSFilterStream::Clone() {
     return filter;
 }
 
-void CDSFilterStream::BindSource(IDSStream* stream, longlong start, longlong end) {
+void CDSFilterStream::BindSource(IDSStream* stream, LONGLONG start, LONGLONG end) {
     stream->AddRef();
     source.Reset(stream);
     startOffset = start;
@@ -202,14 +202,14 @@ CDsString CDSFilterStream::GetStreamName() {
     return source->GetStreamName();
 }
 
-longlong CDSFilterStream::GetSize() {
-    longlong size = source->GetSize();
+LONGLONG CDSFilterStream::GetSize() {
+    LONGLONG size = source->GetSize();
     if (endOffset >= 0 && size > endOffset)
         size = endOffset;
     return size - startOffset;
 }
 
-longlong CDSFilterStream::TellPosition() {
+LONGLONG CDSFilterStream::TellPosition() {
     return sourcePosition - startOffset;
 }
 
@@ -235,8 +235,8 @@ void CDSFilterStream::Flush() {
     source->Flush();
 }
 
-void CDSFilterStream::Seek(longlong offset, int origin) {
-    longlong target;
+void CDSFilterStream::Seek(LONGLONG offset, int origin) {
+    LONGLONG target;
     switch (origin) {
     case SeekFromStart:
         target = startOffset + offset;
@@ -256,7 +256,7 @@ void CDSFilterStream::Seek(longlong offset, int origin) {
     sourcePosition = target;
 }
 
-void CDSFilterStream::SetSize(longlong size) {
+void CDSFilterStream::SetSize(LONGLONG size) {
     if (endOffset >= 0)
         RaiseUnsupportedOperation(SizeError);
     if (size == UseCurrentPosition)
@@ -264,13 +264,13 @@ void CDSFilterStream::SetSize(longlong size) {
     source->SetSize(startOffset + size);
 }
 
-void CDSFilterStream::LockRegion(longlong offset, longlong size) {
+void CDSFilterStream::LockRegion(LONGLONG offset, LONGLONG size) {
     if (offset < startOffset || (endOffset >= 0 && offset + size > endOffset))
         CDSStreamException::Throw(LockError, this, ERROR_LOCK_FAILED);
     source->LockRegion(offset, size);
 }
 
-void CDSFilterStream::UnlockRegion(longlong offset, longlong size) {
+void CDSFilterStream::UnlockRegion(LONGLONG offset, LONGLONG size) {
     if (offset < startOffset || (endOffset >= 0 && offset + size > endOffset))
         CDSStreamException::Throw(UnlockError, this, ERROR_NOT_LOCKED);
     source->UnlockRegion(offset, size);
@@ -348,11 +348,11 @@ CDsString CDSEasyMemStream::GetStreamName() {
     return CDsString(L"EasyMemoryStream");
 }
 
-longlong CDSEasyMemStream::GetSize() {
+LONGLONG CDSEasyMemStream::GetSize() {
     return size;
 }
 
-longlong CDSEasyMemStream::TellPosition() {
+LONGLONG CDSEasyMemStream::TellPosition() {
     return position;
 }
 
@@ -409,7 +409,7 @@ void CDSEasyMemStream::WriteBytes(const void* data, uint count) {
         size = position;
 }
 
-void CDSEasyMemStream::Seek(longlong offset, int origin) {
+void CDSEasyMemStream::Seek(LONGLONG offset, int origin) {
     if (!buffer.get())
         CDSStreamException::Throw(ClosedError, this);
     int distance = static_cast<int>(offset);
@@ -430,7 +430,7 @@ void CDSEasyMemStream::Seek(longlong offset, int origin) {
     position = target;
 }
 
-void CDSEasyMemStream::SetSize(longlong length) {
+void CDSEasyMemStream::SetSize(LONGLONG length) {
     if (!buffer.get())
         CDSStreamException::Throw(ClosedError, this);
     if (length == UseCurrentPosition)
@@ -442,10 +442,10 @@ void CDSEasyMemStream::SetSize(longlong length) {
         position = size;
 }
 
-void CDSEasyMemStream::LockRegion(longlong offset, longlong length) {
+void CDSEasyMemStream::LockRegion(LONGLONG offset, LONGLONG length) {
     RaiseUnsupportedOperation(LockError);
 }
 
-void CDSEasyMemStream::UnlockRegion(longlong offset, longlong length) {
+void CDSEasyMemStream::UnlockRegion(LONGLONG offset, LONGLONG length) {
     RaiseUnsupportedOperation(UnlockError);
 }

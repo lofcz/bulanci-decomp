@@ -43,7 +43,7 @@ public:
     uint GetResourceId() const { return resourceId; }
     uint GetClassId() const { return classId; }
     CDSObject* RetainResource();
-    CDSObject* LoadResource(IDSStream* stream, longlong offset, longlong length, IDSStorage* storage);
+    CDSObject* LoadResource(IDSStream* stream, LONGLONG offset, LONGLONG length, IDSStorage* storage);
 
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSResInfo();

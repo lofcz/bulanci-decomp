@@ -35,12 +35,12 @@ public:
     virtual void ReadBytes(void* buffer, uint size) = 0;
     virtual void WriteBytes(const void* buffer, uint size) = 0;
     virtual void Flush() = 0;
-    virtual longlong GetSize() = 0;
-    virtual longlong TellPosition() = 0;
-    virtual void SetSize(longlong size) = 0;
-    virtual void Seek(longlong offset, int origin) = 0;
-    virtual void LockRegion(longlong offset, longlong size) = 0;
-    virtual void UnlockRegion(longlong offset, longlong size) = 0;
+    virtual LONGLONG GetSize() = 0;
+    virtual LONGLONG TellPosition() = 0;
+    virtual void SetSize(LONGLONG size) = 0;
+    virtual void Seek(LONGLONG offset, int origin) = 0;
+    virtual void LockRegion(LONGLONG offset, LONGLONG size) = 0;
+    virtual void UnlockRegion(LONGLONG offset, LONGLONG size) = 0;
     virtual CDsString GetStreamName() = 0;
     virtual void Close() = 0;
 
@@ -51,17 +51,17 @@ public:
 
     struct CopyProgress {
         IDSStream* destination;
-        ulonglong copied;
-        ulonglong total;
+        ULONGLONG copied;
+        ULONGLONG total;
     };
     typedef bool (__cdecl *ProgressCallback)(CopyProgress*, void*);
 
-    void CopyBulk64(IDSStream* source, longlong size, ProgressCallback progress = 0,
+    void CopyBulk64(IDSStream* source, LONGLONG size, ProgressCallback progress = 0,
                     void* context = 0);
 
     void RaiseUnsupportedOperation(OperationError error);
 
-    CDSEasyMemStream* CreateFromSlice(longlong offset, int length = ToEnd);
+    CDSEasyMemStream* CreateFromSlice(LONGLONG offset, int length = ToEnd);
 };
 
 C_ASSERT(sizeof(IDSStream) == 8);

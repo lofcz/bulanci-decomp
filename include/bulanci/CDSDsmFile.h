@@ -35,7 +35,7 @@ class CDSDsmFile : public CDSObject, public IDSVideoSource,
     C_ASSERT(sizeof(Cursor) == 0x30);
 
     CDSStreamRef source;
-    longlong streamStart;
+    LONGLONG streamStart;
     uint streamSize;
     CDynPtrArray cursors;
 public:

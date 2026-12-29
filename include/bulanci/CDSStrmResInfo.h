@@ -3,7 +3,7 @@
 #include "CDSResInfo.h"
 
 class CDSStrmResInfo : public CDSResInfo {
-    longlong streamOffset;
+    LONGLONG streamOffset;
     uint payloadSize;
 public:
     enum { ClassId = 0x5a };
@@ -11,7 +11,7 @@ public:
 
     CDSStrmResInfo() {}
     explicit CDSStrmResInfo(uint key) : CDSResInfo(key) {}
-    longlong GetStreamOffset() const { return streamOffset; }
+    LONGLONG GetStreamOffset() const { return streamOffset; }
     uint GetPayloadSize() const { return payloadSize; }
 
     virtual void Deserialize(IDSStream* stream);

@@ -61,7 +61,7 @@ struct CDSJpegImage::JpegMemory : jpeg_memory_mgr {
 struct CDSJpegImage::JpegSource : jpeg_source_mgr {
     JOCTET* buffer;
     IDSStream* stream;
-    longlong streamStart;
+    LONGLONG streamStart;
     int length;
     int bytesRead;
 

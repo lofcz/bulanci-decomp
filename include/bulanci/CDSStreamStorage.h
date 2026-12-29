@@ -13,7 +13,7 @@ class CDSStreamStorage : public CDSObject, public IDSStorage, public IDSReferenc
     static CDSInterfaceLink storageLink;
     static CDSInterfaceLink referencedLink;
 
-    longlong dataOffset;
+    LONGLONG dataOffset;
     CDSStreamRef source;
     CDSCollection entries;
     CDSChain loaders;

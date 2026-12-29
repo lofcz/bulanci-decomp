@@ -10,7 +10,7 @@ class CDSWav : public CDSObject, public IDSAudioSource, public IDSReferenced, pu
 
 protected:
     CDSStreamRef source;
-    longlong dataOffset;
+    LONGLONG dataOffset;
 public:
     enum { ClassId = 0x29 };
     static ClassRegEntry classInfo;

@@ -148,7 +148,7 @@ bool CDSAudioPlayer::UpdatePlaybackPosition() {
         playCursor = playPosition;
     } else {
         const IDSAudioSource::Format& format = input->format;
-        ulonglong elapsedMs = CDSApp::GetElapsedTime() - startTimeMs;
+        ULONGLONG elapsedMs = CDSApp::GetElapsedTime() - startTimeMs;
         bufferStart = static_cast<uint>(elapsedMs * format.BytesPerSample()
                                         * format.sampleRate * format.channels / 1000);
         if (bufferStart > format.byteLength) {
@@ -230,7 +230,7 @@ bool CDSAudioPlayer::OnPlaybackTick() {
                 uint position = bufferStart + playCursor;
                 if (position > format.byteLength)
                     position = format.byteLength;
-                video->SeekToFrame(static_cast<int>(static_cast<longlong>(frames) * position / format.byteLength));
+                video->SeekToFrame(static_cast<int>(static_cast<LONGLONG>(frames) * position / format.byteLength));
             }
         }
     }

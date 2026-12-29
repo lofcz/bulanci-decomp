@@ -223,7 +223,7 @@ namespace {
                 second = game.cursor;
             game.Decode(i, frames, second);
             test.Decode(i, frames, second);
-            const longlong position = game.stream->TellPosition();
+            const LONGLONG position = game.stream->TellPosition();
             if (game.cursor != test.cursor || position != test.stream->TellPosition())
                 return -2;
             if (!game.observer.Same(test.observer)) return -3;

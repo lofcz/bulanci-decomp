@@ -25,12 +25,12 @@ public:
     CDSEasyMemStream(int initialCapacity, int growthStep);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void Close();
-    virtual longlong GetSize();
-    virtual longlong TellPosition();
+    virtual LONGLONG GetSize();
+    virtual LONGLONG TellPosition();
     virtual void ReadBytes(void* data, uint count);
     virtual void WriteBytes(const void* data, uint count);
-    virtual void Seek(longlong offset, int origin);
-    virtual void SetSize(longlong length);
+    virtual void Seek(LONGLONG offset, int origin);
+    virtual void SetSize(LONGLONG length);
     virtual ~CDSEasyMemStream();
     void ReleaseBackingBuffer();
     void EnsureCapacity(int required);
@@ -38,8 +38,8 @@ public:
     uchar* GetBuffer();
     static void* CreateObject();
     void InitBackingBuffer(int initialCapacity, int growthStep);
-    virtual void LockRegion(longlong offset, longlong length);
-    virtual void UnlockRegion(longlong offset, longlong length);
+    virtual void LockRegion(LONGLONG offset, LONGLONG length);
+    virtual void UnlockRegion(LONGLONG offset, LONGLONG length);
 };
 
 C_ASSERT(sizeof(CDSEasyMemStream) == 0x2c);

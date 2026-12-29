@@ -21,14 +21,14 @@ static void printText(int value) {
 static void checkLevels(CDSGZipStream* source) {
     source->Seek(0, IDSStream::SeekFromStart);
     CDSStreamStorage storage(source);
-    longlong start = source->TellPosition();
+    LONGLONG start = source->TellPosition();
     for (int i = 0; i < storage.GetCount(); ++i) {
         CDSStrmResInfo* info = storage.GetEntry(i);
         if (info->GetClassId() != 0x7ea)
             continue;
         // The metadata export uses only CDSScript opcodes. Read its stream
         // without linking gameplay into the standalone fixture.
-        longlong offset = start + info->GetStreamOffset() + sizeof(uint);
+        LONGLONG offset = start + info->GetStreamOffset() + sizeof(uint);
         CDSFilterStream slice(source, offset, offset + info->GetPayloadSize());
         CDSScript script;
         script.Deserialize(&slice);

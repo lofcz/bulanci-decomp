@@ -22,8 +22,8 @@ public:
     static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }
     virtual void Flush() {}
-    virtual void LockRegion(longlong, longlong) { RaiseUnsupportedOperation(LockError); }
-    virtual void UnlockRegion(longlong, longlong) { RaiseUnsupportedOperation(UnlockError); }
+    virtual void LockRegion(LONGLONG, LONGLONG) { RaiseUnsupportedOperation(LockError); }
+    virtual void UnlockRegion(LONGLONG, LONGLONG) { RaiseUnsupportedOperation(UnlockError); }
 
     CDSQueueStream(CDSMemQueue* source, int size, int offset);
     void AttachQueue(CDSMemQueue* source, int size, int offset);
@@ -34,10 +34,10 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSQueueStream();
     virtual void ReleaseObject();
-    virtual longlong GetSize();
-    virtual longlong TellPosition();
-    virtual void SetSize(longlong size);
-    virtual void Seek(longlong offset, int originMode);
+    virtual LONGLONG GetSize();
+    virtual LONGLONG TellPosition();
+    virtual void SetSize(LONGLONG size);
+    virtual void Seek(LONGLONG offset, int originMode);
     virtual void ReadBytes(void* buffer, uint size);
     virtual void WriteBytes(const void* buffer, uint size);
     virtual CDsString GetStreamName();

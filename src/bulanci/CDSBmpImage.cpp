@@ -38,7 +38,7 @@ void CDSBmpImage::ReleaseObject() {
 }
 
 void CDSBmpImage::Deserialize(IDSStream* stream) {
-    const longlong start = stream->TellPosition();
+    const LONGLONG start = stream->TellPosition();
     BITMAPFILEHEADER file;
     stream->ReadBytes(&file, sizeof(file));
     if (file.bfType != BitmapSignature)

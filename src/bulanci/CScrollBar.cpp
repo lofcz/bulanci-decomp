@@ -83,7 +83,7 @@ void CScrollBar::Render() {
 
     int position = 0;
     if (Range())
-        position = int((longlong(value) - minimum) * span / Range());
+        position = int((LONGLONG(value) - minimum) * span / Range());
     int x, y;
     if (horizontal) {
         x = screenBounds.left + arrow.x + position;
@@ -120,7 +120,7 @@ CScrollBar::Part CScrollBar::HitPart(const IDSImage::Point* point) {
     if (position < trackEnd) {
         int start = arrow;
         if (Range())
-            start += int((longlong(value) - minimum) * (trackEnd - thumb - arrow) / Range());
+            start += int((LONGLONG(value) - minimum) * (trackEnd - thumb - arrow) / Range());
         if (position < start)
             return PageBack;
         return position < start + thumb ? Thumb : PageForward;
@@ -188,7 +188,7 @@ void CScrollBar::OnMouseMove(const IDSImage::Point* point) {
             position = point->y - screenBounds.top - arrow - thumb / 2 +
                        span / Range() / 2 + 1;
         }
-        const int offset = int(longlong(Range()) * position / span);
+        const int offset = int(LONGLONG(Range()) * position / span);
         SetValue(minimum + ControlLayout::Clamp(offset, 0, Range()));
     } else if (pressedPart == NoPart) {
         UpdateHover(point);
