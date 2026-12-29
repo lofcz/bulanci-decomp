@@ -5,8 +5,19 @@
 
 class CPauseDlg : public CWindow {
     CGame* game;
-    CDSView* pauseButton;
-    CDSView* resumeButton;
+    CButton* pauseButton;
+    CButton* resumeButton;
+
+    CPauseDlg() {
+        extern const Vtable pauseDialogVtable;
+        extern const void* const pauseDialogStreamable[];
+        extern const EventVtable pauseDialogEvents;
+        extern const void* const pauseDialogUserData[];
+        objectVtable = &pauseDialogVtable;
+        streamableVtable = pauseDialogStreamable;
+        eventVtable = &pauseDialogEvents;
+        userDataVtable = pauseDialogUserData;
+    }
 
 public:
 	// !DECL 0x0040ac20 BEGIN
@@ -22,7 +33,7 @@ public:
 	/* 40BE10 */ ClassRegEntry* CPauseDlg_GetClassTable();
 	// !DECL 0x0040be10 END
 	// !DECL 0x0040f090 BEGIN
-	/* 40F090 */ uint* CPauseDlg_Allocate();
+	/* 40F090 */ static CPauseDlg* Allocate();
 	// !DECL 0x0040f090 END
 
 	// !DECL 0x00411df0 BEGIN

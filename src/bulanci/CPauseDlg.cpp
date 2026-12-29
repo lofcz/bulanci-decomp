@@ -32,7 +32,9 @@ ClassRegEntry* CPauseDlg::CPauseDlg_GetClassTable() {
 
 // !FUNC 0x0040f090 BEGIN
 /* 40F090-40F11D 0008D */
-uint* CPauseDlg::CPauseDlg_Allocate() { STUB_BODY(); return 0; }
+CPauseDlg* CPauseDlg::Allocate() {
+    return new CPauseDlg;
+}
 // !FUNC 0x0040f090 END
 
 // !FUNC 0x00411df0 BEGIN

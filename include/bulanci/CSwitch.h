@@ -1,9 +1,15 @@
 #ifndef _C_SWITCH
 #define _C_SWITCH
 
-#include <globals.h>
+#include "CDSBitmap.h"
+#include "CDSVideoPlayer.h"
 
-class CSwitch {
+class CSwitch : public CDSBitmap {
+    uchar group;
+    CDSVideoPlayer player;
+    uchar pressed;
+    ushort command;
+
 public:
 	// !DECL 0x00423950 BEGIN
 	/* 423950 */ void CSwitch_dtor(uchar param_1);
@@ -12,7 +18,7 @@ public:
 	/* 4239E0 */ uchar* CSwitch_GetClassTable();
 	// !DECL 0x004239e0 END
 	// !DECL 0x004239f0 BEGIN
-	/* 4239F0 */ uchar CSwitch_OnFocusChange(uint param_1, short param_2);
+	/* 4239F0 */ void CSwitch_OnFocusChange(uint source, ushort action);
 	// !DECL 0x004239f0 END
 	// !DECL 0x00423ad0 BEGIN
 	/* 423AD0 */ uchar CSwitch_ScalarDeletingDtor_thunk_Sub68(uchar param_1);
@@ -30,7 +36,7 @@ public:
 	/* 423B30 */ void* CSwitch_ScalarDeletingDtor(uchar param_1);
 	// !DECL 0x00423b30 END
 	// !DECL 0x00423ef0 BEGIN
-	/* 423EF0 */ uchar CSwitch_PlayIdleTrack(int param_1);
+	/* 423EF0 */ void CSwitch_PlayIdleTrack();
 	// !DECL 0x00423ef0 END
 	// !DECL 0x004244a0 BEGIN
 	/* 4244A0 */ uchar CSwitch_DefaultCtor(uchar param_1, uint param_2);

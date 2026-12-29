@@ -9,6 +9,8 @@ uchar* CKeybShow::CKeybShow_GetTypeDescriptor() {
 
 // !FUNC 0x0040edb0 BEGIN
 /* 40EDB0-40EE3D 0008D */
-uint* CKeybShow::CKeybShow_Allocate() { STUB_BODY(); return 0; }
+CKeybShow* CKeybShow::Allocate() {
+    return new CKeybShow;
+}
 // !FUNC 0x0040edb0 END
 

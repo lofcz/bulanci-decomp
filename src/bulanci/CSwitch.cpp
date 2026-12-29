@@ -14,7 +14,10 @@ uchar* CSwitch::CSwitch_GetClassTable() {
 
 // !FUNC 0x004239f0 BEGIN
 /* 4239F0-423A00 00010 */
-uchar CSwitch::CSwitch_OnFocusChange(uint param_1, short param_2) { STUB_BODY(); return 0; }
+void CSwitch::CSwitch_OnFocusChange(uint, ushort action) {
+    if (action == 1)
+        ClaimModalFocusOnPress();
+}
 // !FUNC 0x004239f0 END
 
 // !FUNC 0x00423ad0 BEGIN
@@ -44,7 +47,12 @@ void* CSwitch::CSwitch_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0
 
 // !FUNC 0x00423ef0 BEGIN
 /* 423EF0-423F1F 0002F */
-uchar CSwitch::CSwitch_PlayIdleTrack(int param_1) { STUB_BODY(); return 0; }
+void CSwitch::CSwitch_PlayIdleTrack() {
+    if (player.Scheduler_GetEventSlot(0)->flags & IDSUpdated::EventSlot::Suspended) {
+        player.SetCurrentTrack(1, 1);
+        player.TM_Play(0);
+    }
+}
 // !FUNC 0x00423ef0 END
 
 // !FUNC 0x004244a0 BEGIN
