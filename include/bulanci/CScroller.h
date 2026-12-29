@@ -1,9 +1,15 @@
 #ifndef _C_SCROLLER
 #define _C_SCROLLER
 
-#include <globals.h>
+#include "CDSUpdatedItem.h"
+#include "CDSView.h"
 
-class CScroller {
+class CScroller : public CDSView, public IDSUpdated {
+    int scrollX, scrollY, width, height;
+    CScrollBar* horizontal;
+    CScrollBar* vertical;
+    int scrollCount;
+    void UpdateScrollbars(const RECT& area);
 public:
 	// !DECL 0x00403120 BEGIN
 	/* 403120 */ uchar CScroller_IDSUpdated_ArmSlot(void* param_1);
@@ -33,7 +39,7 @@ public:
 	/* 4034E0 */ void* CScroller_ScalarDeletingDtor(uchar param_1);
 	// !DECL 0x004034e0 END
 	// !DECL 0x004040c0 BEGIN
-	/* 4040C0 */ uchar CScroller_ResetScrollSchedulerSlot(int param_1);
+	/* 4040C0 */ void ResetScrollSchedulerSlot();
 	// !DECL 0x004040c0 END
 	// !DECL 0x00404110 BEGIN
 	/* 404110 */ uchar CScroller_OnViewEvent(short param_1, int param_2);
@@ -45,10 +51,10 @@ public:
 	/* 4057C0 */ uchar CScroller_Render(CListViewer* param_1);
 	// !DECL 0x004057c0 END
 	// !DECL 0x00405930 BEGIN
-	/* 405930 */ bool CScroller_OnKeyDown(char param_1);
+	/* 405930 */ bool CScroller_OnKeyDown(uchar key, uchar flags);
 	// !DECL 0x00405930 END
 	// !DECL 0x00405af0 BEGIN
-	/* 405AF0 */ uchar CScroller_SetRect(int* param_1);
+	/* 405AF0 */ void CScroller_SetRect(int* rect);
 	// !DECL 0x00405af0 END
 	// !DECL 0x00406cc0 BEGIN
 	/* 406CC0 */ bool CScroller_OnKeyUp_00406cc0(char param_1);

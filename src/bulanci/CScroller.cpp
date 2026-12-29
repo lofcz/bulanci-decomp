@@ -1,4 +1,5 @@
 #include "CScroller.h"
+#include "CScrollBar.h"
 
 // !FUNC 0x00403120 BEGIN
 /* 403120-403146 00026 */
@@ -51,7 +52,12 @@ void* CScroller::CScroller_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); retu
 
 // !FUNC 0x004040c0 BEGIN
 /* 4040C0-4040F6 00036 */
-uchar CScroller::CScroller_ResetScrollSchedulerSlot(int param_1) { STUB_BODY(); return 0; }
+void CScroller::ResetScrollSchedulerSlot() {
+    if (Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended)
+        Scheduler_ResumeSlot(0, -1);
+    Scheduler_SetEventLastFireMs(0, -1);
+    ++scrollCount;
+}
 // !FUNC 0x004040c0 END
 
 // !FUNC 0x00404110 BEGIN
@@ -71,13 +77,22 @@ uchar CScroller::CScroller_Render(CListViewer* param_1) { STUB_BODY(); return 0;
 
 // !FUNC 0x00405930 BEGIN
 /* 405930-40596E 0003E */
-bool CScroller::CScroller_OnKeyDown(char param_1) { STUB_BODY(); return 0; }
+bool CScroller::CScroller_OnKeyDown(uchar key, uchar flags) {
+    if (horizontal->HandlePageKeys(key, flags))
+        return true;
+    if (vertical->HandlePageKeys(key, flags))
+        return true;
+    return false;
+}
 // !FUNC 0x00405930 END
 
 
 // !FUNC 0x00405af0 BEGIN
 /* 405AF0-405B0C 0001C */
-uchar CScroller::CScroller_SetRect(int* param_1) { STUB_BODY(); return 0; }
+void CScroller::CScroller_SetRect(int* rect) {
+    CDSView_SetRect(rect);
+    UpdateScrollbars(bounds);
+}
 // !FUNC 0x00405af0 END
 
 
