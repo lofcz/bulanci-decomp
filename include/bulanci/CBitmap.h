@@ -43,6 +43,9 @@ public:
     // !DECL 0x004191a0 BEGIN
     CBitmap(int x, int y, CDSImage::Raster* source);
     // !DECL 0x004191a0 END
+    // !DECL 0x00419280 BEGIN
+    virtual void OnFrameTime(CDSImage::Raster* image, uint time);
+    // !DECL 0x00419280 END
 };
 STATIC_ASSERT(sizeof(CBitmap) == 0x98);
 

@@ -1,4 +1,5 @@
 #include "CBitmap.h"
+#include "CGaming.h"
 #include "CObstacle.h"
 #include "CShot.h"
 #include "Runtime.h"
@@ -76,6 +77,15 @@ CBitmap::CBitmap(int x, int y, CDSImage::Raster* source)
     SetOwner(this);
 }
 // !FUNC 0x004191a0 END
+
+// !FUNC 0x00419280 BEGIN
+void CBitmap::OnFrameTime(CDSImage::Raster*, uint time) {
+    CGaming* game = gaming;
+    if (slot == 0xff || !game || game->MissingFlags(Modal))
+        return;
+    game->FireBitmapEvent(this, static_cast<ushort>(time));
+}
+// !FUNC 0x00419280 END
 
 // !FUNC 0x00416f60 BEGIN
 CObstacle::CObstacle() {
