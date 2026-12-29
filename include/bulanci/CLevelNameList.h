@@ -35,7 +35,7 @@ public:
     int InsertAt(CDsString name, int index);
     // !DECL 0x00414870 END
     // !DECL 0x00414910 BEGIN
-    ~CLevelNameList();
+    ~CLevelNameList() { Clear(); Resize(0); }
     // !DECL 0x00414910 END
     // !DECL 0x00414920 BEGIN
     int Add(CDsString name, Compare compare, bool allowDuplicates);

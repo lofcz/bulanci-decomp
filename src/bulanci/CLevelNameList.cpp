@@ -108,13 +108,6 @@ int CLevelNameList::InsertAt(CDsString name, int index) {
 }
 // !FUNC 0x00414870 END
 
-// !FUNC 0x00414910 BEGIN
-CLevelNameList::~CLevelNameList() {
-    Clear();
-    Resize(0);
-}
-// !FUNC 0x00414910 END
-
 // !FUNC 0x00414920 BEGIN
 int CLevelNameList::Add(CDsString name, Compare compare, bool allowDuplicates) {
     int index;
