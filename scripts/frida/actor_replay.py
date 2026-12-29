@@ -29,8 +29,8 @@ METHODS = {
     "CBulanek": {
         "00417410": "?CopyCollisionRectLocal@CBulanek@@",
         "00417460": "?OffsetCollisionRectByFacing@CBulanek@@",
-        "004192b0": "?CheckSlotCollision@CBulanek@@",
-        "004194b0": "?CheckSlotMaskCollisions@CBulanek@@",
+        "004192b0": "?HasLineOfFireTo@CBulanek@@",
+        "004194b0": "?HasTargetInLineOfFire@CBulanek@@",
         "00404730": "?Overlaps@CDSRect@@",
         "00418300": "?SpatialQuery@CGaming@@",
         "004195f0": "?ClampMoveRectByCollision@CBulanek@@",

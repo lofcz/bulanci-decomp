@@ -288,7 +288,7 @@ void CBulanek::PlayPickupSound(CWeapon::Kind kind, const RECT* bounds) {
     GameSound::PlayWeaponSound(sounds[kind], kind, bounds);
 }
 
-bool CBulanek::CheckSlotCollision(uchar targetSlot, int direction) {
+bool CBulanek::HasLineOfFireTo(uchar targetSlot, int direction) {
     if (!game->IsHost())
         return false;
     CGameView* target = gaming->FindEntity(targetSlot);
@@ -349,13 +349,13 @@ bool CBulanek::CheckSlotCollision(uchar targetSlot, int direction) {
     return true;
 }
 
-bool CBulanek::CheckSlotMaskCollisions(uint mask, int direction) {
+bool CBulanek::HasTargetInLineOfFire(uint mask, int direction) {
     if (!game->IsHost())
         return false;
     for (uchar index = 0; mask; ++index) {
         uint bit = 1u << index;
         if (mask & bit) {
-            if (CheckSlotCollision(index, direction))
+            if (HasLineOfFireTo(index, direction))
                 return true;
             mask &= ~bit;
         }
@@ -673,9 +673,9 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
         SuspendSlot(TeleportTimer);
     if (!HasAimZones() && IsLocalPlayer() && weapon->GetKind() != CWeapon::Pistol)
         EquipWeapon(CWeapon::Pistol);
-    if (holdsSpecialPickup)
-        arena->SpawnSpecialPickupIfAllowed(false);
-    holdsSpecialPickup = false;
+    if (holdsShotgunPickup)
+        arena->SpawnShotgunPickupIfAllowed(false);
+    holdsShotgunPickup = false;
     for (uchar i = CWeapon::KindCount - 1; i; --i)
         ammo[i] = 0;
     gaming->UpdateRoundState(this);
@@ -688,15 +688,15 @@ void CBulanek::SetBounds(CDSRect* rect) {
     if (HasAimZones()) {
         CDSRect area(0, 0, 0, 0);
         GetWorldCollisionRect(&area);
-        zones[GameDirection::Up]->bounds = MakeZoneBounds(area.left, 0, area.right, area.top);
-        zones[GameDirection::Down]->bounds =
+        aimZones[GameDirection::Up]->bounds = MakeZoneBounds(area.left, 0, area.right, area.top);
+        aimZones[GameDirection::Down]->bounds =
             MakeZoneBounds(area.left, area.bottom, area.right, GameArea::Bottom);
-        zones[GameDirection::Left]->bounds = MakeZoneBounds(0, area.top, area.left, area.bottom);
-        zones[GameDirection::Right]->bounds =
+        aimZones[GameDirection::Left]->bounds = MakeZoneBounds(0, area.top, area.left, area.bottom);
+        aimZones[GameDirection::Right]->bounds =
             MakeZoneBounds(area.right, area.top, GameArea::Right, area.bottom);
         if (gaming) {
             for (int i = 0; i < GameDirection::Count; ++i)
-                gaming->RefreshTraceArea(zones[i]);
+                gaming->RefreshTraceArea(aimZones[i]);
         }
     }
 }
@@ -742,7 +742,7 @@ void CBulanek::ApplyAction(int action, bool pressed) {
     }
 }
 
-void CBulanek::TryBotRandomAction() {
+void CBulanek::Wander() {
     enum { StopDenominator = 13 };
     if (!IsLocalPlayer())
         return;
@@ -784,7 +784,7 @@ void CBulanek::OnTimer(uint index) {
     case WanderTimer: {
         CWeapon* current = weapon;
         if (current->IsIdle() && IsSpecialSlot()) {
-            TryBotRandomAction();
+            Wander();
             ArmSpecialSlotTimers();
         }
         break;
@@ -792,9 +792,10 @@ void CBulanek::OnTimer(uint index) {
     case AimTimer:
         if (HasAimZones()) {
             for (int i = 0; i < GameDirection::Count; ++i) {
-                if ((zones[i]->occupantMask & TraceArea::PlayerMask) &&
-                    CheckSlotMaskCollisions(zones[i]->occupantMask & TraceArea::PlayerMask, zones[i]->id)) {
-                    if (SetFacingTrack(zones[i]->id, false))
+                if ((aimZones[i]->occupantMask & TraceArea::PlayerMask) &&
+                    HasTargetInLineOfFire(aimZones[i]->occupantMask & TraceArea::PlayerMask,
+                                          aimZones[i]->id)) {
+                    if (SetFacingTrack(aimZones[i]->id, false))
                         RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(ReactionDelayMs)),
                                           EventSlot::TrackTime);
                     break;
@@ -909,10 +910,11 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         if (!HasAimZones())
             return;
         ushort flags = viewFlags;
-        if ((flags & Visible) && !trackedZone && (flags & Attached)) {
-            trackedZone = GameEvent::Zone(first);
-            if (CheckSlotMaskCollisions(trackedZone->occupantMask & TraceArea::PlayerMask, trackedZone->id) &&
-                SetFacingTrack(trackedZone->id, false)) {
+        if ((flags & Visible) && !activeAimZone && (flags & Attached)) {
+            activeAimZone = GameEvent::Zone(first);
+            if (HasTargetInLineOfFire(activeAimZone->occupantMask & TraceArea::PlayerMask,
+                                      activeAimZone->id) &&
+                SetFacingTrack(activeAimZone->id, false)) {
                 if (IsSpecialSlot())
                     RegisterEventSlot(
                         FireTimer, static_cast<uint>(ScaledDelayMs(ReactionDelayMs)), EventSlot::TrackTime);
@@ -924,13 +926,13 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         return;
     }
     case GameEvent::LeaveZone:
-        if (trackedZone) {
+        if (activeAimZone) {
             FreeSlotIfLive(FireTimer);
-            trackedZone = NULL;
+            activeAimZone = NULL;
         }
         return;
     case GameEvent::BotBlocked:
-        TryBotRandomAction();
+        Wander();
         return;
     default:
         CGameView::OnEvent(message, first, second);

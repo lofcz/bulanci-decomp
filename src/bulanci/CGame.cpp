@@ -757,7 +757,7 @@ void CGame::SendWeaponSelection(uchar slot, uchar kind) {
     }
 }
 
-void CGame::SendSpecialPickup(uchar slot) {
+void CGame::SendShotgunPickup(uchar slot) {
     if (network) {
         PlayerMessage message = { NetShotgunPickup, slot };
         network->Broadcast(message);
@@ -797,7 +797,7 @@ void CGame::SetLocalPauseState(bool paused) {
     BroadcastEvent(GameEvent::PauseState, localPeer, paused, 0);
 }
 
-void CGame::SendSpecialPickupSpawn(const RECT* bounds) {
+void CGame::SendShotgunSpawn(const RECT* bounds) {
     if (network) {
         ShotgunSpawnMessage message;
         message.type = NetShotgunSpawn;
@@ -1294,12 +1294,12 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         if (sessionState == Playing) {
             const ShotgunSpawnMessage& spawn = incoming.shotgun;
             CDSImage::Point position = spawn.position.ToPoint();
-            CurrentArena()->PlaceSpecialPickup(position);
+            CurrentArena()->PlaceShotgunPickup(position);
         }
         break;
     case NetShotgunPickup:
         if (sessionState == Playing)
-            CurrentArena()->OnRemoteSpecialPickup(incoming.player.slot);
+            CurrentArena()->OnRemoteShotgunPickup(incoming.player.slot);
         break;
     case NetPickupSpawn:
         if (sessionState == Playing) {

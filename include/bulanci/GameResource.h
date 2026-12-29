@@ -96,7 +96,7 @@ namespace GameResource {
         RocketLauncherPickup = 0x100db, TimeBonus, AmmoBonus, MachineGunPickup,
         MinePickup = 0x1010c,
         InvisibilityBonus = 0x10125, ShieldBonus,
-        VampireLevel = 0x10144
+        ExitusLevel = 0x10144
     };
 }
 

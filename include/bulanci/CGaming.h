@@ -95,7 +95,7 @@ class CGaming : public CDSView, public IDSUpdated {
 
 public:
     DS_DECLARE_CLASS(CGaming);
-    void SpawnSpecialPickupIfAllowed(bool force);
+    void SpawnShotgunPickupIfAllowed(bool force);
     CDSView* GetEntityRoot() const { return entityRoot; }
     CDSImage::Raster* GetPreface() const { return preface; }
     void LoadLevelMusic();
@@ -134,7 +134,7 @@ public:
     bool TryGetPlayerCoords(uchar slot, CDSImage::Point* coords);
     void OnRemoteReload(uchar slot);
     void OnRemotePickup(uchar slot, uchar kind, uchar itemSlot);
-    void OnRemoteSpecialPickup(uchar slot);
+    void OnRemoteShotgunPickup(uchar slot);
     void OnRemoteRespawn(uchar slot, uchar direction, const CDSImage::Point* position);
     void OnRemotePrimaryAction(uchar slot);
     static int RandomRange(int lower, int upper);
@@ -151,8 +151,8 @@ public:
     virtual bool OnKeyUp(uchar key, bool systemKey);
     CGameView* EntityAt(uchar slot);
     bool EndSoundsFinished();
-    void PostRespawnForDeadPlayer();
-    int CountActiveEntities();
+    void PostVampireRespawn();
+    int CountActiveVampires();
     int CountScriptOpponents();
     void DetachEntity(CGameView* entity);
     template<class T>
@@ -168,24 +168,24 @@ public:
         }
     }
     void ClearAllEntities();
-    void RemovePickups();
-    void ReleasePickup(CAnim*& pickup);
+    void RemoveBonuses();
+    void ReleaseBonus(CAnim*& bonus);
     void RemoveExpiredShots();
     CGaming();
     void RemoveTeleportPoints(CBulanek* actor);
-    void ShowRandomPickup();
+    void ShowRandomBonus();
     void RetestTraceAreasForEntity(CBulanek* actor);
     void CollectPauseTimers(CDynPtrArray* entries);
     virtual ~CGaming();
     virtual void OnShow(bool shown);
     void RunPauseDialog();
     virtual void OnCommand(ushort message, uint first, uint second);
-    void SpawnRandomPickup();
+    void SpawnRandomWeaponPickup();
     void DestroyObjectAtSlot(uchar slot);
 
     void PlaceWorldPickup(uchar kind, uchar slot, const CDSImage::Point& position);
 
-    void PlaceSpecialPickup(const CDSImage::Point& position);
+    void PlaceShotgunPickup(const CDSImage::Point& position);
 
     CGameView* CreatePickup(uchar kind, uchar slot);
     void SpawnPickupAndBroadcast(uchar kind);

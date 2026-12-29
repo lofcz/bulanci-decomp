@@ -171,10 +171,10 @@ public:
     void SetCommStream(IDSStream* stream);
     bool IsPeerPaused(uchar peer) const;
     void SendWeaponSelection(uchar slot, uchar kind);
-    void SendSpecialPickup(uchar slot);
+    void SendShotgunPickup(uchar slot);
     void SendPickup(uchar player, uchar kind, uchar itemSlot);
     void SendRespawn(uchar slot, uchar direction, const CDSImage::Point* position);
-    void SendSpecialPickupSpawn(const RECT* bounds);
+    void SendShotgunSpawn(const RECT* bounds);
     void SendPickupSpawn(uchar kind, uchar itemSlot, const RECT* bounds);
     void SetLocalPauseState(bool paused);
     void SendPlayerState(uchar slot, uchar state, const RECT* bounds);

@@ -1856,21 +1856,21 @@
           "address": "2296"
         },
         {
-          "name": "?CheckSlotCollision@CBulanek@@QAE_NEH@Z",
+          "name": "?HasLineOfFireTo@CBulanek@@QAE_NEH@Z",
           "size": "508",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: bool __thiscall CBulanek::CheckSlotCollision(unsigned char, int)",
+            "demangled_name": "public: bool __thiscall CBulanek::HasLineOfFireTo(unsigned char, int)",
             "virtual_address": "4297392"
           },
           "address": "2302"
         },
         {
-          "name": "?CheckSlotMaskCollisions@CBulanek@@QAE_NIH@Z",
+          "name": "?HasTargetInLineOfFire@CBulanek@@QAE_NIH@Z",
           "size": "117",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: bool __thiscall CBulanek::CheckSlotMaskCollisions(unsigned int, int)",
+            "demangled_name": "public: bool __thiscall CBulanek::HasTargetInLineOfFire(unsigned int, int)",
             "virtual_address": "4297904"
           },
           "address": "2810"
@@ -2066,11 +2066,11 @@
           "address": "6629"
         },
         {
-          "name": "?TryBotRandomAction@CBulanek@@QAEXXZ",
+          "name": "?Wander@CBulanek@@QAEXXZ",
           "size": "148",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CBulanek::TryBotRandomAction(void)",
+            "demangled_name": "public: void __thiscall CBulanek::Wander(void)",
             "virtual_address": "4328080"
           },
           "address": "6778"
@@ -21167,21 +21167,21 @@
           "address": "1045"
         },
         {
-          "name": "?SendSpecialPickupSpawn@CGame@@QAEXPBUtagRECT@@@Z",
+          "name": "?SendShotgunSpawn@CGame@@QAEXPBUtagRECT@@@Z",
           "size": "61",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGame::SendSpecialPickupSpawn(struct tagRECT const *)",
+            "demangled_name": "public: void __thiscall CGame::SendShotgunSpawn(struct tagRECT const *)",
             "virtual_address": "4270416"
           },
           "address": "1063"
         },
         {
-          "name": "?SendSpecialPickup@CGame@@QAEXE@Z",
+          "name": "?SendShotgunPickup@CGame@@QAEXE@Z",
           "size": "44",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGame::SendSpecialPickup(unsigned char)",
+            "demangled_name": "public: void __thiscall CGame::SendShotgunPickup(unsigned char)",
             "virtual_address": "4270480"
           },
           "address": "1124"
@@ -22410,21 +22410,21 @@
           "address": "214"
         },
         {
-          "name": "?PostRespawnForDeadPlayer@CGaming@@QAEXXZ",
+          "name": "?PostVampireRespawn@CGaming@@QAEXXZ",
           "size": "67",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::PostRespawnForDeadPlayer(void)",
+            "demangled_name": "public: void __thiscall CGaming::PostVampireRespawn(void)",
             "virtual_address": "4286704"
           },
           "address": "225"
         },
         {
-          "name": "?CountActiveEntities@CGaming@@QAEHXZ",
+          "name": "?CountActiveVampires@CGaming@@QAEHXZ",
           "size": "41",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: int __thiscall CGaming::CountActiveEntities(void)",
+            "demangled_name": "public: int __thiscall CGaming::CountActiveVampires(void)",
             "virtual_address": "4286784"
           },
           "address": "292"
@@ -22670,11 +22670,11 @@
           "address": "2760"
         },
         {
-          "name": "?RemovePickups@CGaming@@QAEXXZ",
+          "name": "?RemoveBonuses@CGaming@@QAEXXZ",
           "size": "68",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::RemovePickups(void)",
+            "demangled_name": "public: void __thiscall CGaming::RemoveBonuses(void)",
             "virtual_address": "4300352"
           },
           "address": "2978"
@@ -22740,11 +22740,11 @@
           "address": "3662"
         },
         {
-          "name": "?ReleasePickup@CGaming@@QAEXAAPAVCAnim@@@Z",
+          "name": "?ReleaseBonus@CGaming@@QAEXAAPAVCAnim@@@Z",
           "size": "36",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::ReleasePickup(class CAnim *&)",
+            "demangled_name": "public: void __thiscall CGaming::ReleaseBonus(class CAnim *&)",
             "virtual_address": "4301424"
           },
           "address": "3956"
@@ -22880,11 +22880,11 @@
           "address": "4991"
         },
         {
-          "name": "?ShowRandomPickup@CGaming@@QAEXXZ",
+          "name": "?ShowRandomBonus@CGaming@@QAEXXZ",
           "size": "160",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::ShowRandomPickup(void)",
+            "demangled_name": "public: void __thiscall CGaming::ShowRandomBonus(void)",
             "virtual_address": "4306176"
           },
           "address": "5087"
@@ -23030,11 +23030,11 @@
           "address": "9275"
         },
         {
-          "name": "?OnRemoteSpecialPickup@CGaming@@QAEXE@Z",
+          "name": "?OnRemoteShotgunPickup@CGaming@@QAEXE@Z",
           "size": "24",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::OnRemoteSpecialPickup(unsigned char)",
+            "demangled_name": "public: void __thiscall CGaming::OnRemoteShotgunPickup(unsigned char)",
             "virtual_address": "4321328"
           },
           "address": "9305"
@@ -23060,11 +23060,11 @@
           "address": "9439"
         },
         {
-          "name": "?SpawnSpecialPickupIfAllowed@CGaming@@QAEX_N@Z",
+          "name": "?SpawnShotgunPickupIfAllowed@CGaming@@QAEX_N@Z",
           "size": "59",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::SpawnSpecialPickupIfAllowed(bool)",
+            "demangled_name": "public: void __thiscall CGaming::SpawnShotgunPickupIfAllowed(bool)",
             "virtual_address": "4321744"
           },
           "address": "9710"
@@ -33565,11 +33565,11 @@
           "address": "2275"
         },
         {
-          "name": "?PlaceSpecialPickup@CGaming@@QAEXABUPoint@IDSImage@@@Z",
+          "name": "?PlaceShotgunPickup@CGaming@@QAEXABUPoint@IDSImage@@@Z",
           "size": "17",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::PlaceSpecialPickup(struct IDSImage::Point const &)",
+            "demangled_name": "public: void __thiscall CGaming::PlaceShotgunPickup(struct IDSImage::Point const &)",
             "virtual_address": "4313792"
           },
           "address": "2337"
@@ -33585,11 +33585,11 @@
           "address": "2354"
         },
         {
-          "name": "?SpawnRandomPickup@CGaming@@QAEXXZ",
+          "name": "?SpawnRandomWeaponPickup@CGaming@@QAEXXZ",
           "size": "138",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::SpawnRandomPickup(void)",
+            "demangled_name": "public: void __thiscall CGaming::SpawnRandomWeaponPickup(void)",
             "virtual_address": "4318032"
           },
           "address": "2488"

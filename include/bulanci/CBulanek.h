@@ -27,8 +27,8 @@ public:
     int GetFacing() const { return player.CurrentTrack(); }
     const CWeapon* GetWeapon() const { return weapon; }
     uchar GetReloadProgress() const { return reloadProgress; }
-    bool HoldsSpecialPickup() const { return holdsSpecialPickup; }
-    void DropSpecialPickup() { holdsSpecialPickup = false; }
+    bool HoldsShotgunPickup() const { return holdsShotgunPickup; }
+    void DropShotgunPickup() { holdsShotgunPickup = false; }
     bool IsScriptOpponentSlot() const {
         return slot >= GameSlot::Opponent && slot < GameSlot::Opponent + GameSlot::PlayerCount;
     }
@@ -68,8 +68,8 @@ public:
     void SnapPositionToFacingAxis();
     static void PlayPickupSound(CWeapon::Kind kind, const RECT* bounds);
     CBulanek();
-    bool CheckSlotCollision(uchar targetSlot, int direction);
-    bool CheckSlotMaskCollisions(uint mask, int direction);
+    bool HasLineOfFireTo(uchar targetSlot, int direction);
+    bool HasTargetInLineOfFire(uint mask, int direction);
     virtual int GetDrawDepth() const;
     virtual RECT* GetWorldCollisionRect(RECT* rect) const;
     void ClampMoveRectByCollision(const CDSRect& previous, CDSRect& proposed, CDSRect& hitbox,
@@ -92,7 +92,7 @@ public:
     void UpdateFacingAxisAfterTeleport();
     void TriggerPrimaryActionAndBroadcast();
     void ApplyAction(int action, bool pressed);
-    void TryBotRandomAction();
+    void Wander();
     virtual void OnTimer(uint index);
     virtual void OnEvent(ushort message, uint first, uint second);
 
@@ -127,12 +127,12 @@ private:
     bool changingWeaponFacing;
     uchar reservedByte;
     bool teleporting;
-    bool holdsSpecialPickup;
+    bool holdsShotgunPickup;
     CDSAudioPlayer* deathSound;
     CDSAudioPlayer* hitQuip;
     CDSAudioPlayer* delayedQuip;
-    TraceArea* zones[GameDirection::Count];
-    TraceArea* trackedZone;
+    TraceArea* aimZones[GameDirection::Count];
+    TraceArea* activeAimZone;
     int hitsRemaining;
     int maxHits;
     int speedPercent;
@@ -145,7 +145,7 @@ private:
         return 1.0 / (speedPercent / static_cast<double>(NormalSpeedPercent)) * delayMs;
     }
 
-    bool HasAimZones() const { return zones[GameDirection::Left] != NULL; }
+    bool HasAimZones() const { return aimZones[GameDirection::Left] != NULL; }
 
     bool IsBotSlot() const {
         return slot > GameSlot::LastPlayer && !IsVampireSlot() && !IsScriptOpponentSlot();

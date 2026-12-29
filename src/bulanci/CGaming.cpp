@@ -299,7 +299,7 @@ void CGaming::TickPlayerCollisions(CBulanek* actor) {
     InsertEntityByDepth(actor);
     if (actor->IsVisible()) {
         if (actor->IsLocalPlayer()) {
-            for (uchar slot = GameSlot::Pickup + GameSlot::PickupCount; slot > GameSlot::Pickup;) {
+            for (uchar slot = GameSlot::PickupEnd; slot > GameSlot::ShotgunPickup;) {
                 --slot;
                 if (actor->OverlapsEntity(FindEntity(slot)))
                     actor->ApplyPickup(CWeapon::FromPickup, slot);
@@ -389,25 +389,25 @@ bool CGaming::EndSoundsFinished() {
     return true;
 }
 
-void CGaming::PostRespawnForDeadPlayer() {
+void CGaming::PostVampireRespawn() {
     for (int i = 0; i < GameSlot::PlayerCount; ++i) {
-        CBulanek* player = static_cast<CBulanek*>(objects[GameSlot::Vampire + i]);
-        if (player && player->death) {
-            PostEvent(CDSEventRecord::Notify, GameEvent::Respawn, GameEvent::RespawnData(player), 0);
+        CBulanek* vampire = static_cast<CBulanek*>(objects[GameSlot::Vampire + i]);
+        if (vampire && vampire->death) {
+            PostEvent(CDSEventRecord::Notify, GameEvent::Respawn, GameEvent::RespawnData(vampire), 0);
             return;
         }
     }
 }
 
-int CGaming::CountActiveEntities() {
+int CGaming::CountActiveVampires() {
     int count = 0;
-    CGameView** player = objects + GameSlot::Vampire;
+    CGameView** vampire = objects + GameSlot::Vampire;
     int remaining = GameSlot::PlayerCount;
     do {
-        CGameView* view = *player;
+        CGameView* view = *vampire;
         if (view && view->active)
             ++count;
-        ++player;
+        ++vampire;
     } while (--remaining);
     return count;
 }
@@ -456,8 +456,8 @@ void CGaming::OnRemotePickup(uchar slot, uchar kind, uchar itemSlot) {
     PlayerAt(slot)->ApplyPickup(kind, itemSlot);
 }
 
-void CGaming::OnRemoteSpecialPickup(uchar slot) {
-    PlayerAt(slot)->ApplyPickup(CWeapon::Shotgun, GameSlot::Pickup);
+void CGaming::OnRemoteShotgunPickup(uchar slot) {
+    PlayerAt(slot)->ApplyPickup(CWeapon::Shotgun, GameSlot::ShotgunPickup);
 }
 
 void CGaming::OnRemoteRespawn(uchar slot, uchar direction, const CDSImage::Point* position) {
@@ -532,7 +532,7 @@ void CGaming::ClearAllEntities() {
         DestroyEntity(entity);
 }
 
-void CGaming::RemovePickups() {
+void CGaming::RemoveBonuses() {
     DetachEntity(bonuses[GameBonus::Invisibility]);
     DetachEntity(bonuses[GameBonus::Invulnerability]);
     DetachEntity(bonuses[GameBonus::UnlimitedAmmo]);
@@ -540,8 +540,8 @@ void CGaming::RemovePickups() {
     SetBonusState(WaitingForBonus);
 }
 
-void CGaming::ReleasePickup(CAnim*& pickup) {
-    ClearEntity(pickup);
+void CGaming::ReleaseBonus(CAnim*& bonus) {
+    ClearEntity(bonus);
 }
 
 void CGaming::RemoveExpiredShots() {
@@ -569,7 +569,7 @@ void CGaming::RemoveTeleportPoints(CBulanek* actor) {
     }
 }
 
-void CGaming::ShowRandomPickup() {
+void CGaming::ShowRandomBonus() {
     enum { RollCount = UCHAR_MAX + 1, BonusWeight = RollCount / GameBonus::Count };
     int roll = DSRandom::Below(RollCount);
     switch (roll / BonusWeight) {
@@ -614,10 +614,10 @@ void CGaming::CollectPauseTimers(CDynPtrArray* entries) {
 CGaming::~CGaming() {
     if (script)
         script->CallExport(LevelEvent::Shutdown, 0, 0);
-    ReleasePickup(bonuses[GameBonus::Time]);
-    ReleasePickup(bonuses[GameBonus::UnlimitedAmmo]);
-    ReleasePickup(bonuses[GameBonus::Invulnerability]);
-    ReleasePickup(bonuses[GameBonus::Invisibility]);
+    ReleaseBonus(bonuses[GameBonus::Time]);
+    ReleaseBonus(bonuses[GameBonus::UnlimitedAmmo]);
+    ReleaseBonus(bonuses[GameBonus::Invulnerability]);
+    ReleaseBonus(bonuses[GameBonus::Invisibility]);
     ClearAllEntities();
     ClearTraceAreas();
     CDSAudioPlayer::StopAll();
@@ -649,7 +649,7 @@ void CGaming::OnShow(bool shown) {
         }
         CGame* current = game;
         if (current->IsHost() &&
-            current->FindLevelByGuid(current->LevelGuid())->key == GameResource::VampireLevel)
+            current->FindLevelByGuid(current->LevelGuid())->key == GameResource::ExitusLevel)
             RegisterEventSlot(VampireTimer, VampireDelayMs, EventSlot::Periodic);
     } else if (musicPlayer) {
         musicPlayer->Stop(true);
@@ -758,32 +758,32 @@ void CGaming::OnTimer(uint index) {
     if (index == BonusTimer) {
         switch (bonusState) {
         case WaitingForBonus:
-            ShowRandomPickup();
+            ShowRandomBonus();
             break;
         case BonusVisible:
-            RemovePickups();
+            RemoveBonuses();
             break;
         }
     } else if (index == WeaponTimer) {
         enum { WeaponSpawnThreshold = 80 };
         if (DSRandom::Between(0, 100) < WeaponSpawnThreshold)
-            SpawnRandomPickup();
+            SpawnRandomWeaponPickup();
     } else if (index == VampireTimer) {
-        PostRespawnForDeadPlayer();
+        PostVampireRespawn();
     }
 }
 
 void CGaming::RespawnPlayer(CBulanek* actor) {
     enum { VampireSpawnDenominator = 3 };
-    static bool respawningExtraPlayer;
+    static bool respawningExtraVampire;
     actor->Respawn(false, DSRandom::Below(GameDirection::Count), 0);
     RetestTraceAreasForEntity(actor);
-    if (!respawningExtraPlayer && actor->IsVampireSlot() && DSRandom::Below(VampireSpawnDenominator) == 0) {
-        respawningExtraPlayer = true;
-        int count = CountActiveEntities();
+    if (!respawningExtraVampire && actor->IsVampireSlot() && DSRandom::Below(VampireSpawnDenominator) == 0) {
+        respawningExtraVampire = true;
+        int count = CountActiveVampires();
         if (count < GameSlot::PlayerCount)
             RespawnPlayer(static_cast<CBulanek*>(objects[GameSlot::Vampire + count]));
-        respawningExtraPlayer = false;
+        respawningExtraVampire = false;
     }
 }
 
@@ -1171,7 +1171,7 @@ CGaming::CGaming(CGame* owner) {
     script->CallExport(LevelEvent::Initialize, 0, 0);
     try {
         if (weaponCount == BasicWeaponCount)
-            SpawnSpecialPickupIfAllowed(true);
+            SpawnShotgunPickupIfAllowed(true);
         if (game->PlayerCount() == 1) {
             CreateAnimation(&bonuses[GameBonus::Invisibility], GameResource::InvisibilityBonus, false);
             CreateAnimation(&bonuses[GameBonus::Invulnerability], GameResource::ShieldBonus, false);
@@ -1194,7 +1194,7 @@ CGaming::CGaming(CGame* owner) {
     AddChild(pauseDialog);
 }
 
-void CGaming::SpawnSpecialPickupIfAllowed(bool force) {
+void CGaming::SpawnShotgunPickupIfAllowed(bool force) {
     if (!force && !game->IsHost())
         return;
     if (weaponCount == BasicWeaponCount && game->PlayerCount() == 1)

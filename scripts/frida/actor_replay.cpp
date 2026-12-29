@@ -65,8 +65,8 @@ extern "C" __declspec(dllexport) uint __cdecl TraceSlot(
     imageBase = base;
     words = trace;
     count = 0;
-    bool clear = useMask ? actor->CheckSlotMaskCollisions(target, direction)
-                         : actor->CheckSlotCollision(static_cast<uchar>(target), direction);
+    bool clear = useMask ? actor->HasTargetInLineOfFire(target, direction)
+                         : actor->HasLineOfFireTo(static_cast<uchar>(target), direction);
     Emit(clear);
     return count;
 }

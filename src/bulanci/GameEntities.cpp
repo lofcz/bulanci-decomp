@@ -78,12 +78,12 @@ void CGaming::PlaceWorldPickup(uchar kind, uchar slot, const CDSImage::Point& po
     AddEntity(pickup, GameLayer::ByDepth);
 }
 
-void CGaming::PlaceSpecialPickup(const CDSImage::Point& position) {
-    PlaceWorldPickup(CWeapon::Shotgun, GameSlot::Pickup, position);
+void CGaming::PlaceShotgunPickup(const CDSImage::Point& position) {
+    PlaceWorldPickup(CWeapon::Shotgun, GameSlot::ShotgunPickup, position);
 }
 
 static inline bool FindPickupSlot(CGaming* gaming, uchar& slot) {
-    for (slot = GameSlot::Pickup + 1; slot < GameSlot::Pickup + GameSlot::PickupCount; ++slot) {
+    for (slot = GameSlot::ShotgunPickup + 1; slot < GameSlot::PickupEnd; ++slot) {
         if (!gaming->FindEntity(slot))
             return true;
     }
@@ -91,19 +91,19 @@ static inline bool FindPickupSlot(CGaming* gaming, uchar& slot) {
 }
 
 void CGaming::SpawnPickupAndBroadcast(uchar kind) {
-    uchar slot = GameSlot::Pickup;
+    uchar slot = GameSlot::ShotgunPickup;
     if (kind != CWeapon::Shotgun && !FindPickupSlot(this, slot))
         return;
 
     CGameView* pickup = CreatePickup(kind, slot);
     RegisterEntity(pickup);
     if (kind == CWeapon::Shotgun)
-        game->SendSpecialPickupSpawn(&pickup->GetBounds());
+        game->SendShotgunSpawn(&pickup->GetBounds());
     else
         game->SendPickupSpawn(kind, slot, &pickup->GetBounds());
 }
 
-void CGaming::SpawnRandomPickup() {
+void CGaming::SpawnRandomWeaponPickup() {
     if (game->IsHost()) {
         enum { PickupWeight = 25 };
         int count = weaponCount;
@@ -111,7 +111,7 @@ void CGaming::SpawnRandomPickup() {
             DSRandom::Below(count * PickupWeight - PickupWeight) / PickupWeight + CWeapon::Shotgun);
         if (kind >= CWeapon::Detonator)
             ++kind;
-        if (kind == CWeapon::Shotgun && FindEntity(GameSlot::Pickup))
+        if (kind == CWeapon::Shotgun && FindEntity(GameSlot::ShotgunPickup))
             kind = CWeapon::MachineGun;
         if (kind < weaponCount)
             SpawnPickupAndBroadcast(kind);
@@ -193,17 +193,17 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     unlimitedAmmo = playerSlot > GameSlot::LastPlayer;
     invisible = false;
     invulnerable = false;
-    memset(zones, 0, sizeof(zones));
+    memset(aimZones, 0, sizeof(aimZones));
     if (playerSlot > GameSlot::LastPlayer) {
         CDSRect area(0, 0, 0, 0);
         for (int i = 0; i < GameDirection::Count; ++i)
-            zones[i] = arena->AddTraceArea(i, &area, 0, this);
+            aimZones[i] = arena->AddTraceArea(i, &area, 0, this);
     }
-    holdsSpecialPickup = false;
+    holdsShotgunPickup = false;
     deathSound = NULL;
     hitQuip = NULL;
     delayedQuip = NULL;
-    trackedZone = NULL;
+    activeAimZone = NULL;
     changingWeaponFacing = false;
     reservedByte = 0;
     teleporting = false;
@@ -301,7 +301,7 @@ void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) {
     }
     if (IsLocalPlayer()) {
         if (kind == CWeapon::Shotgun)
-            game->SendSpecialPickup(slot);
+            game->SendShotgunPickup(slot);
         else
             game->SendPickup(slot, kind, itemSlot);
     }
@@ -315,7 +315,7 @@ void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) {
     if (IsLocalPlayer())
         EquipWeapon(static_cast<CWeapon::Kind>(kind));
     if (kind == CWeapon::Shotgun && gaming->weaponCount == CGaming::BasicWeaponCount)
-        holdsSpecialPickup = true;
+        holdsShotgunPickup = true;
     PlayPickupSound(static_cast<CWeapon::Kind>(kind), &bounds);
 }
 
@@ -424,16 +424,16 @@ void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
         if (kind > Pistol && !owner->GetAmmoForKind(kind) && !gaming->MissingFlags(CDSView::Modal)) {
             if (owner->IsLocalPlayer())
                 owner->PostEvent(CDSEventRecord::Notify, GameEvent::SyncWeapon, kind, 0);
-            if (owner->HoldsSpecialPickup()) {
-                gaming->SpawnSpecialPickupIfAllowed(false);
-                owner->DropSpecialPickup();
+            if (owner->HoldsShotgunPickup()) {
+                gaming->SpawnShotgunPickupIfAllowed(false);
+                owner->DropShotgunPickup();
             }
         }
         if (owner->GetSlot() > GameSlot::LastPlayer && !teleported) {
             CBulanek* bot = owner;
             const bool special = bot->IsVampireSlot() || bot->IsScriptOpponentSlot();
             if (special)
-                bot->TryBotRandomAction();
+                bot->Wander();
             else if (CGaming::RandomRange(0, 99) < TeleportChance)
                 owner->Teleport();
         }
