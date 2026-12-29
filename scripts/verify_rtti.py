@@ -275,6 +275,15 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
     }
 
 
+def link_layout(report):
+    """Export section addresses only. The linker resolves fresh COFF relocations."""
+    need(report["sections"] and not report["conflicting_definitions"] and
+         all(item["status"] == "exact" for group in ("tables", "hierarchies")
+             for item in report[group].values()),
+         "incomplete RTTI proof")
+    return [dict(va=f"{r['va']:#010x}", symbol=r["symbol"]) for r in report["sections"]]
+
+
 def main():
     import check_matches
 
@@ -282,12 +291,20 @@ def main():
     parser.add_argument("--live", action="store_true", help="include local ledgers")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--json", action="store_true", help="print graph and slot diagnostics")
+    parser.add_argument("--write-link-layout", action="store_true",
+                        help="record verified VC8 RTTI and vftable section placements")
     args = parser.parse_args()
     rows = engine_rows(check_matches.submissions(args.live))
     objects = {}
     errors = check_matches.verify(rows, args.jobs, objects=objects)
     passed = {va: r for va, r in rows.items() if va not in errors}
     result = verify_all(passed, objects)
+    if args.write_link_layout:
+        from pe_rtti import LAYOUT
+
+        need(not args.live and not errors, "export requires a clean RTTI verification")
+        records = link_layout(result)
+        check_matches.atomic_write(LAYOUT, "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in records))
     if args.json:
         print(json.dumps(result))
     else:
