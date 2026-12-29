@@ -6,7 +6,8 @@ import unittest
 import check_matches
 from eh.coff import parse
 from eh.funclets import candidates
-from eh.runtime import verified_bindings
+from eh.runtime import archive_helpers, verified_bindings
+from verify_eh import verify_all
 
 
 GAMING = "src/bulanci/CGaming.cpp"
@@ -15,22 +16,31 @@ MODAL = "?RunPreMatchModal@CGaming@@QAEXXZ"
 CTOR = "??0CStartGame2@@QAE@PAVCGame@@@Z"
 LOCAL = (GAMING, MODAL, 0x41C290, 0x4773FB)
 EXTERNAL = (LOBBY, CTOR, 0x4104F0, 0x4762C5)
+WEAPON = "src/bulanci/CWeapon.cpp"
+FRAME = "?OnFrameTime@CWeapon@@UAEXPAVIDSImage@@G@Z"
+VIRTUAL = (WEAPON, FRAME, 0x4212B0, 0x477B71)
 
 
 class FuncletTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        sources = {GAMING, LOBBY, "src/bulanci/CGame.cpp", "src/bulanci/CControls.cpp"}
-        rows = {k: r for k, r in check_matches.submissions().items() if r["source"] in sources}
+        manifest = check_matches.submissions()
+        direct = (0x405560, 0x40FC20, 0x412520, 0x414790, 0x41D5F0)
+        virtual = (0x418EF0, 0x41CB70, 0x41A390, 0x417500, 0x41DB00)
+        sources = {manifest[k]["source"] for k in direct + virtual}
+        rows = {k: r for k, r in manifest.items() if r["source"] in sources}
         cls.objects = {}
         errors = check_matches.verify(rows, jobs=1, objects=cls.objects)
         if errors:
             raise AssertionError(errors)
         # Withhold both primaries even after the corresponding source matches.
         # Keep their checked callers, first callees and one sibling in the lobby TU.
-        cls.rows = {k: rows[k] for k in (0x405560, 0x40FC20, 0x412520, 0x414790, 0x41D5F0)}
+        cls.rows = {k: rows[k] for k in direct}
         cls.trusted = verified_bindings() | {r["symbol"]: k for k, r in cls.rows.items()}
         cls.coff = parse(cls.objects[GAMING])
+        cls.virtual = {k: rows[k] for k in virtual}
+        cls.external = verified_bindings() | archive_helpers(cls.virtual.values())
+        cls.external.update({r["symbol"]: k for k, r in cls.virtual.items()})
 
     def check(self, *, rows=None, objects=None, trusted=None):
         return set(candidates(
@@ -82,6 +92,51 @@ class FuncletTest(unittest.TestCase):
                    if s.name.startswith("__unwindfunclet$" + MODAL + "$")]
         struct.pack_into("<I", obj, table + 18 * action.index + 8, action.value + 1)
         self.assertEqual(self.check(objects=self.objects | {GAMING: bytes(obj)}), {EXTERNAL})
+
+    def test_virtual_requires_all_consecutive_calls_without_a_slot_binding(self):
+        result = verify_all(self.virtual, self.objects)
+        va = VIRTUAL[2]
+        self.assertNotIn(va, result["rows"])
+        self.assertFalse(any(n["va"] <= va < n["va"] + n["size"] for n in result["sections"]))
+        proof = result["associated"][va]
+        self.assertEqual(proof["status"], "exact", proof)
+        self.assertEqual([(n["va"], n["size"]) for n in proof["sections"]],
+                         [(0x477B50, 60), (0x4A8F1C, 60)])
+        self.assertEqual(self.check(rows=self.virtual, trusted=self.external), {VIRTUAL})
+        for name in ("??2@YAPAXI@Z", *(r["symbol"] for k, r in self.virtual.items() if k != 0x418EF0)):
+            trusted = dict(self.external)
+            del trusted[name]
+            with self.subTest(name=name):
+                self.assertFalse(self.check(rows=self.virtual, trusted=trusted))
+
+    def test_marker_cannot_replace_inconsistent_call_evidence(self):
+        rows = dict(self.virtual)
+        row = rows[0x418EF0]
+        rows[0x418EF0] = dict(row, bindings=row["bindings"] | {FRAME: VIRTUAL[2] + 1})
+        self.assertFalse(self.check(rows=rows, trusted=self.external))
+
+    def test_virtual_rejects_wrong_interface_invalid_callee_and_shortened_prefix(self):
+        obj = self.objects[WEAPON]
+        coff = parse(obj)
+        primary = coff.sections[coff.symbol(FRAME).section]
+        last = next(r for r in primary.relocations if r.symbol.name == self.virtual[0x41DB00]["symbol"])
+        table, = struct.unpack_from("<I", obj, 8)
+        data, relocs = struct.unpack_from("<II", obj, 20 + 40 * (primary.index - 1) + 20)
+        xdata = coff.symbol("__ehfuncinfo$" + FRAME).section
+        mutations = {"signature": obj.replace(FRAME.encode(), FRAME.replace("G@Z", "H@Z").encode())}
+        for label, offset, value in (
+            ("foreign section", table + 18 * last.symbol.index + 12, xdata),
+            ("DIR32", relocs + 10 * primary.relocations.index(last) + 8, 6),
+            ("prologue", data + last.offset - 2, 0),
+        ):
+            raw = bytearray(obj)
+            struct.pack_into("<H", raw, offset, value)
+            mutations[label] = bytes(raw)
+        for label, altered in mutations.items():
+            with self.subTest(mutation=label):
+                self.assertNotEqual(altered, obj)
+                self.assertFalse(self.check(rows=self.virtual, objects=self.objects | {WEAPON: altered},
+                                            trusted=self.external))
 
 
 if __name__ == "__main__":

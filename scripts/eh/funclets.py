@@ -1,8 +1,8 @@
 """Find independently anchored VC8 unwind sections for unsubmitted functions.
 
-An exact caller supplies the primary VA. A PE unwind map and local COFF
-funclet offsets supply possible SafeSEH addresses. The matching prologue
-links the two. None of these steps earns coverage for the primary function.
+An exact caller or the source marker enclosing a virtual's C13 line records
+supplies the primary VA. The PE unwind map and COFF funclet offsets supply
+possible SafeSEH addresses. Neither the primary nor a slot earns coverage.
 """
 
 from collections import defaultdict
@@ -12,6 +12,8 @@ import check_matches
 import match_leaf as leaf
 import verify_eh as eh
 from eh.handlers import checked_handler, read_handlers
+from eh.lines import marker_address
+from eh.vtables import extract
 
 
 def _caller_address(name, source, callers, objects):
@@ -65,7 +67,86 @@ def _routes(coff, primary, handler, name, infos):
             yield starts.pop() + handler.value
 
 
-def _anchor(coff, name, va, rows, trusted, reader, infos, registered):
+def _virtual_class(name):
+    method, _, signature = name.partition("@@")
+    if name.startswith("?") and not name.startswith("??") and signature.startswith(("UAE", "UBE")):
+        return method.partition("@")[2]
+    return ""
+
+
+def _virtual_address(coff, source, name):
+    """Confirm the override against its interface entirely within COFF."""
+    owner = coff.symbol(name)
+    prefix = "??_7" + _virtual_class(name) + "@@6B"
+    tables = {table.name: table for table in extract(coff)}
+    (table, slot), = [
+        (table, slot) for table in tables.values() if table.name.startswith(prefix)
+        for slot in table.slots if slot.symbol_index == owner.index and not slot.fallback
+    ]
+    interface = table.name[len(prefix):-1]
+    eh.need(table.object_offset and interface.endswith("@@"), "expected secondary interface")
+    base = tables["??_7" + interface + "6B@"]
+    inherited, = [s for s in base.slots if s.offset == slot.offset]
+    expected = name.partition("@")[0] + "@" + interface + name.partition("@@")[2]
+    eh.need(
+        not base.object_offset and not inherited.fallback and inherited.target == expected,
+        "interface method mismatch",
+    )
+    return marker_address(coff, source, name)
+
+
+def _calls(coff, source, refs, rows, trusted, virtual):
+    """A marker alone needs corroboration through allocation and the following calls."""
+    if virtual:
+        eh.need(refs[0].symbol.name == "??2@YAPAXI@Z", "expected operator new")
+    callees = set()
+    calls = []
+    for ref in refs:
+        if ref.type != 20:
+            # A corrupted call must not silently shorten the compared prefix.
+            target = ref.symbol
+            section = coff.sections.get(target.section)
+            eh.need(
+                ref.type == 6 and not ref.addend and target.storage == 2 and not target.type
+                and not target.aux and coff.symbol(target.name) == target
+                and section and section.flags & 0xE0000040 == 0x40000040
+                and target.value < len(section.data),
+                "expected direct read-only data after calls",
+            )
+            break
+        callee = ref.symbol
+        eh.need(
+            not ref.addend and callee.storage == 2 and callee.type == 32
+            and callee.section >= 0 and not callee.value and not callee.aux
+            and coff.symbol(callee.name) == callee,
+            "invalid call relocation",
+        )
+        address = eh.number(trusted[callee.name])
+        if virtual and not calls:
+            eh.need(callee.section == 0, "local operator new")
+        else:
+            row = rows[address]
+            eh.need(
+                row["symbol"] == callee.name
+                and (callee.section > 0) == (row["source"] == source),
+                "invalid callee definition",
+            )
+            if callee.section:
+                section = coff.sections[callee.section]
+                eh.need(
+                    section.name == ".text" and section.selection in (1, 2)
+                    and section.flags & 0xE0000020 == 0x60000020,
+                    "invalid local callee section",
+                )
+            callees.add(address)
+        calls.append(ref)
+        if not virtual:
+            break
+    eh.need(len(callees) >= (2 if virtual else 1), "insufficient verified calls")
+    return calls
+
+
+def _anchor(coff, source, name, va, rows, trusted, reader, infos, registered, virtual):
     owner = coff.symbol(name)
     primary = coff.sections[owner.section]
     eh.need(
@@ -98,17 +179,9 @@ def _anchor(coff, name, va, rows, trusted, reader, infos, registered):
         eh.need(refs[index].type == 6 and not refs[index].addend, "invalid cookie reference")
         index += 1
     eh.need(index in (2, 3) and index < len(refs), "incomplete prologue")
-    call = refs[index]
-    callee = call.symbol
-    eh.need(
-        call.type == 20 and not call.addend and callee.storage == 2 and callee.type == 32
-        and callee.section >= 0 and not callee.value and not callee.aux
-        and coff.symbol(callee.name) == callee
-        and rows[trusted[callee.name]]["symbol"] == callee.name,
-        "missing verified first callee",
-    )
-    header = bytearray(primary.data[:call.offset + 4])
-    for ref in refs[1:index + 1]:
+    calls = _calls(coff, source, refs[index:], rows, trusted, virtual)
+    header = bytearray(primary.data[:calls[-1].offset + 4])
+    for ref in refs[1:index] + calls:
         leaf.relocate(header, va, ref.offset, ref.type, eh.number(trusted[ref.symbol.name]))
     original = reader.read(va, len(header), True)
     matches = []
@@ -134,32 +207,41 @@ def candidates(rows, objects, trusted):
         for name in row["bindings"]:
             if name.startswith("?") and name not in accepted and "@?A0x" not in name:
                 callers[name].append(row)
-    if not callers:
-        return
     definitions = defaultdict(list)
     handlers = set()
+    direct = set()
+    allow_virtual = "??2@YAPAXI@Z" in trusted
     units = {}
     for source in sorted({r["source"] for r in rows.values()}):
         obj = units[source] = objects(source) if callable(objects) else objects[source]
-        for sym in eh.parsed(obj).symbols.values():
-            if sym.section > 0 and sym.name in callers:
+        coff = eh.parsed(obj)
+        for sym in coff.symbols.values():
+            if (sym.section > 0 and sym.name not in accepted and "@?A0x" not in sym.name
+                    and (sym.name in callers or (allow_virtual and _virtual_class(sym.name)))):
                 definitions[sym.name].append(source)
             if sym.name.startswith("__ehhandler$"):
                 handlers.add(sym.name.removeprefix("__ehhandler$"))
+        for sec in coff.sections.values():
+            if sec.flags & 0x20:
+                direct.update(r.symbol.name for r in sec.relocations if r.type == 20)
 
     reader, infos = eh.image()
     registered = set(read_handlers(reader))
-    for name in sorted(handlers & callers.keys()):
-        if len(definitions[name]) != 1:
+    for name in sorted(handlers & definitions.keys()):
+        virtual = name not in callers
+        if len(definitions[name]) != 1 or (virtual and name in direct):
             continue
         source = definitions[name][0]
         try:
-            va = _caller_address(name, source, callers[name], units)
+            coff = eh.parsed(units[source])
+            if virtual:
+                va = _virtual_address(coff, source, name)
+            else:
+                va = _caller_address(name, source, callers[name], units)
             bodies = check_matches.markers(leaf.ROOT / source).get(va, ())
             if len(bodies) != 1 or check_matches.FORBIDDEN.search(bodies[0]):
                 continue
-            address = _anchor(eh.parsed(units[source]), name, va, rows, trusted,
-                              reader, infos, registered)
+            address = _anchor(coff, source, name, va, rows, trusted, reader, infos, registered, virtual)
         except (ValueError, KeyError, IndexError, struct.error):
             continue
         yield source, name, va, address
