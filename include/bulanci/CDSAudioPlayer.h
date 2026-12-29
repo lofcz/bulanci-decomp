@@ -34,10 +34,16 @@ public:
 	// !DECL 0x0043a570 BEGIN
 	/* 43A570 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0043a570 END
+	// !DECL 0x0043a580 BEGIN
+	// Generated from the virtual destructor.
+	// !DECL 0x0043a580 END
 
 	// !DECL 0x0043a650 BEGIN
 	/* 43A650 */ ~CDSAudioPlayer();
 	// !DECL 0x0043a650 END
+	// !DECL 0x0043a740 BEGIN
+	// Generated from the virtual destructor.
+	// !DECL 0x0043a740 END
 
 	// !DECL 0x0043a060 BEGIN
 	/* 43A060 */ void ApplyEffectiveVolume(bool force);

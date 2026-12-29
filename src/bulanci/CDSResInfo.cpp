@@ -35,12 +35,20 @@ char** CDSResInfo::GetObjectClassTable() {
 }
 // !FUNC 0x004339f0 END
 
+// !FUNC 0x00433a00 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x00433a00 END
+
 // !FUNC 0x00433a10 BEGIN
 /* 433A10-433A69 00059 */
 CDSResInfo::~CDSResInfo() {
     ReleaseEmbeddedResource();
 }
 // !FUNC 0x00433a10 END
+
+// !FUNC 0x00433a70 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x00433a70 END
 
 // !FUNC 0x00434270 BEGIN
 /* 434270-434286 00016 */

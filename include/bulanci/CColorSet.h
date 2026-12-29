@@ -16,6 +16,18 @@ public:
 	// !DECL 0x0040b780 BEGIN
 	/* 40B780 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040b780 END
+	// !DECL 0x0040b790 BEGIN
+	// Generated from the virtual destructor.
+	// !DECL 0x0040b790 END
+	// !DECL 0x0040b7a0 BEGIN
+	// Generated from the virtual destructor.
+	// !DECL 0x0040b7a0 END
+	// !DECL 0x0040b7b0 BEGIN
+	// Generated from the virtual destructor.
+	// !DECL 0x0040b7b0 END
+	// !DECL 0x0040b7c0 BEGIN
+	// Generated from the virtual destructor.
+	// !DECL 0x0040b7c0 END
 	// !DECL 0x0040cc60 BEGIN
 	/* 40CC60 */ void SetColorIndex(uchar index);
 	// !DECL 0x0040cc60 END
@@ -25,6 +37,9 @@ public:
 	// !DECL 0x0040e9f0 BEGIN
 	/* 40E9F0 */ static CColorSet* Create();
 	// !DECL 0x0040e9f0 END
+	// !DECL 0x0040ea80 BEGIN
+	// Generated from the virtual destructor.
+	// !DECL 0x0040ea80 END
 	// !DECL 0x0040f580 BEGIN
 	/* 40F580 */ uchar CColorSet_OnMouseDown(int* param_1);
 	// !DECL 0x0040f580 END

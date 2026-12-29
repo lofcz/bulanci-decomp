@@ -23,6 +23,15 @@ public:
 	// !DECL 0x004292f0 BEGIN
 	/* 4292F0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x004292f0 END
+	// !DECL 0x00429310 BEGIN
+	// Generated from the virtual destructor.
+	// !DECL 0x00429310 END
+	// !DECL 0x00429320 BEGIN
+	// Generated from the virtual destructor.
+	// !DECL 0x00429320 END
+	// !DECL 0x00429330 BEGIN
+	// Generated from the virtual destructor.
+	// !DECL 0x00429330 END
 	// !DECL 0x004293e0 BEGIN
 	/* 4293E0 */ ~CDSAudioBank();
 	// !DECL 0x004293e0 END
@@ -33,6 +42,9 @@ public:
 	// !DECL 0x00429470 BEGIN
 	/* 429470 */ static CDSAudioBank* Create();
 	// !DECL 0x00429470 END
+	// !DECL 0x004294b0 BEGIN
+	// Generated from the virtual destructor.
+	// !DECL 0x004294b0 END
 };
 
 #endif

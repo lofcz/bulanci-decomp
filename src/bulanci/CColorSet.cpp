@@ -12,6 +12,22 @@ char** CColorSet::GetObjectClassTable() {
 }
 // !FUNC 0x0040b780 END
 
+// !FUNC 0x0040b790 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x0040b790 END
+
+// !FUNC 0x0040b7a0 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x0040b7a0 END
+
+// !FUNC 0x0040b7b0 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x0040b7b0 END
+
+// !FUNC 0x0040b7c0 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x0040b7c0 END
+
 // !FUNC 0x0040cc60 BEGIN
 /* 40CC60-40CCB5 00055 */
 void CColorSet::SetColorIndex(uchar index) {
@@ -41,6 +57,10 @@ CColorSet* CColorSet::Create() {
     return new CColorSet;
 }
 // !FUNC 0x0040e9f0 END
+
+// !FUNC 0x0040ea80 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x0040ea80 END
 
 // !FUNC 0x0040f580 BEGIN
 /* 40F580-40F60B 0008B */

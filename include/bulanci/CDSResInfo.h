@@ -38,9 +38,15 @@ public:
 	// !DECL 0x004339f0 BEGIN
 	/* 4339F0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x004339f0 END
+	// !DECL 0x00433a00 BEGIN
+	// Generated from the virtual destructor.
+	// !DECL 0x00433a00 END
 	// !DECL 0x00433a10 BEGIN
 	/* 433A10 */ ~CDSResInfo();
 	// !DECL 0x00433a10 END
+	// !DECL 0x00433a70 BEGIN
+	// Generated from the virtual destructor.
+	// !DECL 0x00433a70 END
 	// !DECL 0x00434270 BEGIN
 	/* 434270 */ void ReleaseEmbeddedResource();
 	// !DECL 0x00434270 END

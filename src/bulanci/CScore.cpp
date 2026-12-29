@@ -18,6 +18,18 @@ char** CScore::GetObjectClassTable() {
 }
 // !FUNC 0x0040bdd0 END
 
+// !FUNC 0x0040bde0 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x0040bde0 END
+
+// !FUNC 0x0040bdf0 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x0040bdf0 END
+
+// !FUNC 0x0040be00 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x0040be00 END
+
 // !FUNC 0x0040e120 BEGIN
 /* 40E120-40E1A8 00088 */
 CScore::~CScore() {
@@ -31,6 +43,10 @@ CScore* CScore::Create() {
     return new CScore;
 }
 // !FUNC 0x0040efd0 END
+
+// !FUNC 0x0040f070 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x0040f070 END
 
 // !FUNC 0x00411010 BEGIN
 /* 411010-411B4B 00B3B */

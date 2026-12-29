@@ -22,6 +22,18 @@ char** CDSAudioBank::GetObjectClassTable() {
 }
 // !FUNC 0x004292f0 END
 
+// !FUNC 0x00429310 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x00429310 END
+
+// !FUNC 0x00429320 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x00429320 END
+
+// !FUNC 0x00429330 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x00429330 END
+
 // !FUNC 0x004293e0 BEGIN
 /* 4293E0-429468 00088 */
 CDSAudioBank::~CDSAudioBank() {
@@ -40,4 +52,8 @@ CDSAudioBank* CDSAudioBank::Create() {
     return new CDSAudioBank;
 }
 // !FUNC 0x00429470 END
+
+// !FUNC 0x004294b0 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x004294b0 END
 

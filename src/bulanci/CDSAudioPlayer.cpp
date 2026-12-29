@@ -50,6 +50,10 @@ char** CDSAudioPlayer::GetObjectClassTable() {
 }
 // !FUNC 0x0043a570 END
 
+// !FUNC 0x0043a580 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x0043a580 END
+
 // !FUNC 0x0043a650 BEGIN
 /* 43A650-43A73A 000EA */
 CDSAudioPlayer::~CDSAudioPlayer() {
@@ -68,6 +72,10 @@ CDSAudioPlayer::~CDSAudioPlayer() {
         soundBuffer->Release();
 }
 // !FUNC 0x0043a650 END
+
+// !FUNC 0x0043a740 BEGIN
+// Generated from the virtual destructor.
+// !FUNC 0x0043a740 END
 
 // !FUNC 0x0043a060 BEGIN
 /* 43A060-43A0C9 00069 */
