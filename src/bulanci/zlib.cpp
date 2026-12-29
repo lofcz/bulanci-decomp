@@ -6,49 +6,49 @@
 
 // !FUNC 0x0046edc0 BEGIN
 /* 46EDC0-46EE02 00042 */
-uint zlib::inflateReset(int param_1) { STUB_BODY(); return 0; }
+int zlib::inflateReset(Stream* stream) { STUB_BODY(); return 0; }
 // !FUNC 0x0046edc0 END
 
 // !FUNC 0x0046ee10 BEGIN
 /* 46EE10-46EE59 00049 */
-uint zlib::inflateEnd(int param_1) { STUB_BODY(); return 0; }
+int zlib::inflateEnd(Stream* stream) { STUB_BODY(); return 0; }
 // !FUNC 0x0046ee10 END
 
 // !FUNC 0x0046ee60 BEGIN
 /* 46EE60-46EF58 000F8 */
-uint zlib::inflateInit2(int param_1, int param_2, char* param_3, int param_4) { STUB_BODY(); return 0; }
+int zlib::inflateInit2(Stream* stream, int windowBits, const char* version, int streamSize) { STUB_BODY(); return 0; }
 // !FUNC 0x0046ee60 END
 
 // !FUNC 0x0046ef60 BEGIN
 /* 46EF60-46EF7A 0001A */
-uint zlib::inflateInit(int stream, char* version, int streamSize) {
+int zlib::inflateInit(Stream* stream, const char* version, int streamSize) {
     return zlib::inflateInit2(stream, 15, version, streamSize);
 }
 // !FUNC 0x0046ef60 END
 
 // !FUNC 0x0046ef80 BEGIN
 /* 46EF80-46F324 003A4 */
-uint zlib::inflate(int* param_1, int param_2) { STUB_BODY(); return 0; }
+int zlib::inflate(Stream* stream, int flush) { STUB_BODY(); return 0; }
 // !FUNC 0x0046ef80 END
 
 // !FUNC 0x0046f3e0 BEGIN
 /* 46F3E0-46F657 00277 */
-uint zlib::deflate(int* param_1, uint param_2) { STUB_BODY(); return 0; }
+int zlib::deflate(Stream* stream, int flush) { STUB_BODY(); return 0; }
 // !FUNC 0x0046f3e0 END
 
 // !FUNC 0x0046f660 BEGIN
 /* 46F660-46F71E 000BE */
-uint zlib::deflateEnd(int param_1) { STUB_BODY(); return 0; }
+int zlib::deflateEnd(Stream* stream) { STUB_BODY(); return 0; }
 // !FUNC 0x0046f660 END
 
 // !FUNC 0x004702c0 BEGIN
 /* 4702C0-4704BA 001FA */
-uint zlib::deflateInit2(int param_1, uint param_2, int param_3, int param_4, int param_5, uint param_6, char* param_7, int param_8) { STUB_BODY(); return 0; }
+int zlib::deflateInit2(Stream* stream, int level, int method, int windowBits, int memoryLevel, int strategy, const char* version, int streamSize) { STUB_BODY(); return 0; }
 // !FUNC 0x004702c0 END
 
 // !FUNC 0x004704c0 BEGIN
 /* 4704C0-4704E5 00025 */
-uint zlib::deflateInit(int stream, uint level, char* version, int streamSize) {
+int zlib::deflateInit(Stream* stream, int level, const char* version, int streamSize) {
     return zlib::deflateInit2(stream, level, 8, 15, 8, 0, version, streamSize);
 }
 // !FUNC 0x004704c0 END

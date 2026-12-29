@@ -18,9 +18,6 @@ struct localeinfo_struct;
 
 class _Globals {
 public:
-	// !DECL 0x00401020 BEGIN
-	/* 401020 */ static void ThrowWin32ErrorAsHRESULT();
-	// !DECL 0x00401020 END
 	// !DECL 0x00401d70 BEGIN
 	/* 401D70 */ void eh_CDSPtrSlotVec_ResizeZero(CDSPtrSlotVec* param_1);
 	// !DECL 0x00401d70 END
@@ -34,7 +31,7 @@ public:
 	/* 402680 */ int WinMain(HINSTANCE param_1, HINSTANCE param_2, int param_3, int param_4);
 	// !DECL 0x00402680 END
 	// !DECL 0x00402f40 BEGIN
-	/* 402F40 */ static int WidgetStateFlags_ToTintColor(ushort param_1);
+	/* 402F40 */ static int WidgetStateFlags_ToTintColor(ushort flags);
 	// !DECL 0x00402f40 END
 	// !DECL 0x00404be0 BEGIN
 	/* 404BE0 */ uint CreateObject();
@@ -42,9 +39,6 @@ public:
 	// !DECL 0x00407e10 BEGIN
 	/* 407E10 */ void CDSPtrSlotVec_EH_dtor(CDSPtrSlotVec* param_1);
 	// !DECL 0x00407e10 END
-	// !DECL 0x00409510 BEGIN
-	/* 409510 */ void* CDSRegKey_ctor(uint root, CDsString path, uint access);
-	// !DECL 0x00409510 END
 	// !DECL 0x0040ad10 BEGIN
 	/* 40AD10 */ uchar Unwind_CDSVideoPlayer_TM(int param_1);
 	// !DECL 0x0040ad10 END
@@ -57,9 +51,6 @@ public:
 	// !DECL 0x0040f380 BEGIN
 	/* 40F380 */ static void CSessionList_AppendEnumSession(DPEnumSessionInfo* param_1, uchar param_2);
 	// !DECL 0x0040f380 END
-	// !DECL 0x0040fb90 BEGIN
-	/* 40FB90 */ CStartGame1* CreateObject_0040fb90();
-	// !DECL 0x0040fb90 END
 	// !DECL 0x004102d0 BEGIN
 	/* 4102D0 */ static void CStartGame2_BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y);
 	// !DECL 0x004102d0 END
@@ -75,12 +66,6 @@ public:
 	// !DECL 0x00412640 BEGIN
 	/* 412640 */ uint CMenu_GetProfileBindIndex(int param_1);
 	// !DECL 0x00412640 END
-	// !DECL 0x00412660 BEGIN
-	/* 412660 */ uchar CGameGetModeAndScoreLimit(int* param_1);
-	// !DECL 0x00412660 END
-	// !DECL 0x004128a0 BEGIN
-	/* 4128A0 */ uchar CGame_SetTeamScore(uchar param_1, int param_2);
-	// !DECL 0x004128a0 END
 	// !DECL 0x00412950 BEGIN
 	/* 412950 */ uchar CGame_NetSendWorldEvent_t13(ushort* param_1);
 	// !DECL 0x00412950 END
@@ -117,9 +102,6 @@ public:
 	// !DECL 0x00413510 BEGIN
 	/* 413510 */ uchar CGame_ResetForLobby(int param_1);
 	// !DECL 0x00413510 END
-	// !DECL 0x00413560 BEGIN
-	/* 413560 */ int CGame_FindResourceByName(int param_1);
-	// !DECL 0x00413560 END
 	// !DECL 0x004137b0 BEGIN
 	/* 4137B0 */ uchar CMenu_ShowConnectingDialog(uchar param_1);
 	// !DECL 0x004137b0 END
@@ -219,18 +201,9 @@ public:
 	// !DECL 0x00426500 BEGIN
 	/* 426500 */ CGunMouse* CGunMouse_CreateObject();
 	// !DECL 0x00426500 END
-	// !DECL 0x004276c0 BEGIN
-	/* 4276C0 */ uchar CGameCounter_UpdatePlayerScore(uchar param_1, char param_2);
-	// !DECL 0x004276c0 END
-	// !DECL 0x00427710 BEGIN
-	/* 427710 */ uchar CGaming_SetRoundTimerLabelFromString(uint* param_1);
-	// !DECL 0x00427710 END
 	// !DECL 0x00427ba0 BEGIN
 	/* 427BA0 */ CPanel* CreateObject_00427ba0();
 	// !DECL 0x00427ba0 END
-	// !DECL 0x00428c15 BEGIN
-	/* 428C15 */ uchar Catch_00428c15();
-	// !DECL 0x00428c15 END
 	// !DECL 0x00429280 BEGIN
 	/* 429280 */ uchar CDSJpegImage_JpegSetupScope_dtor(int* param_1);
 	// !DECL 0x00429280 END
@@ -258,9 +231,6 @@ public:
 	// !DECL 0x0042ce30 BEGIN
 	/* 42CE30 */ uint* CreateObject_0042ce30();
 	// !DECL 0x0042ce30 END
-	// !DECL 0x0042d5a0 BEGIN
-	/* 42D5A0 */ void* CDsStringInsertWide(int start, size_t removed, wchar_t* text, size_t count);
-	// !DECL 0x0042d5a0 END
 	// !DECL 0x0042e4e0 BEGIN
 	/* 42E4E0 */ void CDsString_WriteTwoWideStringsToStream(int* param_1, wchar_t* param_2);
 	// !DECL 0x0042e4e0 END
@@ -283,32 +253,14 @@ public:
 	/* 42F730 */ void* Runtime_ReallocOrThrow(void* buffer, size_t size);
 	// !DECL 0x0042f730 END
 	// !DECL 0x00430270 BEGIN
-	/* 430270 */ static void RaiseStreamException(uint param_1, int* param_2);
+	/* 430270 */ static void RaiseStreamException(uint error, IDSStream* stream);
 	// !DECL 0x00430270 END
 	// !DECL 0x004302e0 BEGIN
-	/* 4302E0 */ static void ThrowStreamErrorNoReturn(uint error, void* context, uint code);
+	/* 4302E0 */ static void ThrowStreamErrorNoReturn(uint error, IDSStream* stream, uint code);
 	// !DECL 0x004302e0 END
-	// !DECL 0x00431100 BEGIN
-	/* 431100 */ uchar CDSCollection_Remove(int param_1, int param_2, char param_3);
-	// !DECL 0x00431100 END
 	// !DECL 0x004313f5 BEGIN
 	/* 4313F5 */ uchar Catch_004313f5();
 	// !DECL 0x004313f5 END
-	// !DECL 0x00431590 BEGIN
-	/* 431590 */ static uchar CDSJpegImage_InitJpegErrorMgr(uint* param_1);
-	// !DECL 0x00431590 END
-	// !DECL 0x004315d0 BEGIN
-	/* 4315D0 */ static void CDSJpegMemPool_free_pool(void* param_1, int param_2);
-	// !DECL 0x004315d0 END
-	// !DECL 0x00431670 BEGIN
-	/* 431670 */ static uint fill_input_buffer(int param_1);
-	// !DECL 0x00431670 END
-	// !DECL 0x004316c0 BEGIN
-	/* 4316C0 */ static uchar jpeg_skip_input_data(int param_1, int param_2);
-	// !DECL 0x004316c0 END
-	// !DECL 0x00431700 BEGIN
-	/* 431700 */ static uchar jpeg_CDSStreamStorage_src(int param_1, int* param_2, uint param_3);
-	// !DECL 0x00431700 END
 	// !DECL 0x00431790 BEGIN
 	/* 431790 */ static int CDSJpegMemPool_BumpAlloc(int param_1, int param_2, int param_3);
 	// !DECL 0x00431790 END
@@ -351,24 +303,12 @@ public:
 	// !DECL 0x00434930 BEGIN
 	/* 434930 */ CDSResourceSign* InitializeAndAllocate();
 	// !DECL 0x00434930 END
-	// !DECL 0x004349e0 BEGIN
-	/* 4349E0 */ void Runtime_ThrowBadAlloc(uchar* param_1);
-	// !DECL 0x004349e0 END
 	// !DECL 0x00434e30 BEGIN
-	/* 434E30 */ static uint CDSGZipStream_Decompress_static(uint param_1, int param_2, uint* param_3, uint param_4);
+	/* 434E30 */ static uint CDSGZipStream_Decompress_static(void* output, const void* input, uint* outputSize, uint inputSize);
 	// !DECL 0x00434e30 END
 	// !DECL 0x00434ee0 BEGIN
-	/* 434EE0 */ static uint CDSGZipStream_Compress_static(uint param_1, int param_2, uint* param_3, uint param_4);
+	/* 434EE0 */ static uint CDSGZipStream_Compress_static(void* output, const void* input, uint* outputSize, uint inputSize);
 	// !DECL 0x00434ee0 END
-	// !DECL 0x00437440 BEGIN
-	/* 437440 */ uchar WideCharToMultiByte_Wrapper(int param_1, int param_2);
-	// !DECL 0x00437440 END
-	// !DECL 0x004375e0 BEGIN
-	/* 4375E0 */ uchar TextShaper_LayOutAndRender(const wchar_t* text, RECT* bounds, void* surface, uint* flags);
-	// !DECL 0x004375e0 END
-	// !DECL 0x00437b00 BEGIN
-	/* 437B00 */ void CDSRegKey_CloseKey();
-	// !DECL 0x00437b00 END
 	// !DECL 0x004397e0 BEGIN
 	/* 4397E0 */ static void TM_ShiftTrackEntries(uint* param_1, uint* param_2, int param_3);
 	// !DECL 0x004397e0 END
@@ -378,21 +318,9 @@ public:
 	// !DECL 0x00439e79 BEGIN
 	/* 439E79 */ uchar Catch_00439e79();
 	// !DECL 0x00439e79 END
-	// !DECL 0x0043a000 BEGIN
-	/* 43A000 */ int ComputeDurationMs(int param_1);
-	// !DECL 0x0043a000 END
-	// !DECL 0x0043a030 BEGIN
-	/* 43A030 */ void CDSAudioPlayer_SetDirectSoundBufferPosition(uint param_1);
-	// !DECL 0x0043a030 END
-	// !DECL 0x0043a0d0 BEGIN
-	/* 43A0D0 */ void CDSAudioPlayer_SetVolumePercent(uint param_1);
-	// !DECL 0x0043a0d0 END
 	// !DECL 0x0043a590 BEGIN
 	/* 43A590 */ static void CDSAudioPlayer_StopAll();
 	// !DECL 0x0043a590 END
-	// !DECL 0x0043a5e0 BEGIN
-	/* 43A5E0 */ static uchar CDSAudio_ApplyPanTable(void* param_1, int param_2);
-	// !DECL 0x0043a5e0 END
 	// !DECL 0x0043ce50 BEGIN
 	/* 43CE50 */ static uchar BlitOpaque_Indexed1_to_Indexed1(int* param_1, uint* param_2, int param_3, int param_4, int param_5, int param_6);
 	// !DECL 0x0043ce50 END

@@ -5,32 +5,51 @@
 
 class zlib {
 public:
+    struct Stream {
+        const void* next_in;
+        uint avail_in;
+        ulong total_in;
+        void* next_out;
+        uint avail_out;
+        ulong total_out;
+        const char* message;
+        void* state;
+        void* (__cdecl *allocate)(void*, uint, uint);
+        void (__cdecl *release)(void*, void*);
+        void* opaque;
+        int dataType;
+        ulong adler;
+        ulong reserved;
+    };
+
+    enum { Finish = 4, StreamEnd = 1, BufferError = -5, BestCompression = 9 };
+
 	// !DECL 0x0046edc0 BEGIN
-	/* 46EDC0 */ static uint inflateReset(int param_1);
+	/* 46EDC0 */ static int inflateReset(Stream* stream);
 	// !DECL 0x0046edc0 END
 	// !DECL 0x0046ee10 BEGIN
-	/* 46EE10 */ static uint inflateEnd(int param_1);
+	/* 46EE10 */ static int inflateEnd(Stream* stream);
 	// !DECL 0x0046ee10 END
 	// !DECL 0x0046ee60 BEGIN
-	/* 46EE60 */ static uint inflateInit2(int param_1, int param_2, char* param_3, int param_4);
+	/* 46EE60 */ static int inflateInit2(Stream* stream, int windowBits, const char* version, int streamSize);
 	// !DECL 0x0046ee60 END
 	// !DECL 0x0046ef60 BEGIN
-	/* 46EF60 */ static uint inflateInit(int param_1, char* param_2, int param_3);
+	/* 46EF60 */ static int inflateInit(Stream* stream, const char* version, int streamSize);
 	// !DECL 0x0046ef60 END
 	// !DECL 0x0046ef80 BEGIN
-	/* 46EF80 */ static uint inflate(int* param_1, int param_2);
+	/* 46EF80 */ static int inflate(Stream* stream, int flush);
 	// !DECL 0x0046ef80 END
 	// !DECL 0x0046f3e0 BEGIN
-	/* 46F3E0 */ static uint deflate(int* param_1, uint param_2);
+	/* 46F3E0 */ static int deflate(Stream* stream, int flush);
 	// !DECL 0x0046f3e0 END
 	// !DECL 0x0046f660 BEGIN
-	/* 46F660 */ static uint deflateEnd(int param_1);
+	/* 46F660 */ static int deflateEnd(Stream* stream);
 	// !DECL 0x0046f660 END
 	// !DECL 0x004702c0 BEGIN
-	/* 4702C0 */ static uint deflateInit2(int param_1, uint param_2, int param_3, int param_4, int param_5, uint param_6, char* param_7, int param_8);
+	/* 4702C0 */ static int deflateInit2(Stream* stream, int level, int method, int windowBits, int memoryLevel, int strategy, const char* version, int streamSize);
 	// !DECL 0x004702c0 END
 	// !DECL 0x004704c0 BEGIN
-	/* 4704C0 */ static uint deflateInit(int param_1, uint param_2, char* param_3, int param_4);
+	/* 4704C0 */ static int deflateInit(Stream* stream, int level, const char* version, int streamSize);
 	// !DECL 0x004704c0 END
 	// !DECL 0x004704f0 BEGIN
 	/* 4704F0 */ static uchar inflate_blocks_reset(int* param_1, int param_2, int* param_3);
