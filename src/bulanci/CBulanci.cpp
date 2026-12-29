@@ -58,15 +58,15 @@ uint startupResources[] = {
 };
 
 const wchar_t* configValueName = L"Config";
-uchar defaultProfiles[4][6] = {
+uchar defaultProfiles[CBulanciConfigStore::DefaultProfileCount][CBulanciConfigStore::ActionCount] = {
     {DIK_LEFT, DIK_RIGHT, DIK_UP, DIK_DOWN, DIK_SPACE, DIK_C},
     {DIK_S, DIK_F, DIK_E, DIK_D, DIK_A, DIK_Q},
     {DIK_J, DIK_L, DIK_I, DIK_K, DIK_M, DIK_N},
     {DIK_NUMPAD4, DIK_NUMPAD6, DIK_NUMPAD8, DIK_NUMPAD5, DIK_NUMPAD0, DIK_NUMPAD1}
 };
-uchar defaultPrimary[6] = {0x0, 0x0, 0x2, 0x0, 0x2, 0x4};
-uchar defaultSecondary[6] = {0x0, 0x1, 0x3, 0x1, 0x2, 0x3};
-const wchar_t* defaultLabels[6] = {
+uchar defaultPrimary[CBulanciConfigStore::BindingCount] = {0, 0, 2, 0, 2, 4};
+uchar defaultSecondary[CBulanciConfigStore::BindingCount] = {0, 1, 3, 1, 2, 3};
+const wchar_t* defaultLabels[CBulanciConfigStore::BindingCount] = {
     L"Bul\u00edk", L"Bul\u00edk", L"Uzl\u00edk", L"Bul\u00edk", L"Uzl\u00edk", L"Mazl\u00edk"
 };
 const wchar_t* configEmptyString = L"";
@@ -80,7 +80,9 @@ inline const wchar_t* FilePathOrEmpty(const CDsString& path) {
     return path.Buffer() ? path.Buffer() : emptyFilePath;
 }
 
-static inline void RestoreBalance(int value) { CDSAudioPlayer::SetPanPreview(value); }
+static inline void RestoreBalance(int value) {
+    CDSAudioPlayer::SetPanPreview(value);
+}
 
 static inline void CenterWindow(CDSView& dialog, CDSView* parent) {
     const CDSRect& area = parent->GetBounds();
@@ -92,23 +94,19 @@ static inline void CenterWindow(CDSView& dialog, CDSView* parent) {
 // !PROLOGUE END
 
 // !FUNC 0x0047aff0 BEGIN
-
 ClassRegEntry bulanciClass(CBulanci::ClassId, &dsAppClass, CBulanci::CreateObject);
 // !FUNC 0x0047aff0 END
 
 // !FUNC 0x0047de40 BEGIN
-
 // !FUNC 0x0047de40 END
 
 // !FUNC 0x00402680 BEGIN
-
 extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE, char* commandLine, int) {
     return CDSApp::AppMain(instance, CDsShortWideConversion(commandLine).text, &bulanciClass);
 }
 // !FUNC 0x00402680 END
 
 // !FUNC 0x004013b0 BEGIN
-
 CDSFileFind::CDSFileFind(CDsString pattern)
     : handle(INVALID_HANDLE_VALUE) {
     FindFirst(pattern);
@@ -116,7 +114,6 @@ CDSFileFind::CDSFileFind(CDsString pattern)
 // !FUNC 0x004013b0 END
 
 // !FUNC 0x004014b0 BEGIN
-
 CDsString CDSFileFind::GetPath() const {
     CDsString path;
     const wchar_t* base = directory.Data();
@@ -128,7 +125,6 @@ CDsString CDSFileFind::GetPath() const {
 // !FUNC 0x004014b0 END
 
 // !FUNC 0x00401970 BEGIN
-
 void CBulanci::SetCommandLine(const wchar_t*) {
     commandLine.Assign(GetCommandLineW());
     int quote = commandLine.FindLast(L'"', -1);
@@ -138,14 +134,13 @@ void CBulanci::SetCommandLine(const wchar_t*) {
 // !FUNC 0x00401970 END
 
 // !FUNC 0x00401af0 BEGIN
-
 void CBulanci::OpenNetworkSession() {
     try {
         menu->CMenu_SetButtonsBright(false);
         game.OpenNetworkSession();
         PostEventIfPresent(menu, CDSEventRecord::Command, GameEvent::SessionReady, 0, 0);
     } catch (CDSException* error) {
-        if (HandleException(error) != 20)
+        if (HandleException(error) != CDSException::Quit)
             PostEventIfPresent(menu, CDSEventRecord::Command, GameEvent::ShowStartGame, 0, 0);
     }
     menu->CMenu_SetButtonsBright(true);
@@ -153,15 +148,14 @@ void CBulanci::OpenNetworkSession() {
 // !FUNC 0x00401af0 END
 
 // !FUNC 0x00401be0 BEGIN
-
 bool CBulanci::StartGameAndShowPostMatchScore() {
-    bool cancelled = false;
+    bool quit = false;
     try {
         game.CGame_StartGame();
     } catch (CDSException* error) {
-        cancelled = HandleException(error) == 20;
+        quit = HandleException(error) == CDSException::Quit;
     }
-    if (!cancelled) {
+    if (!quit) {
         CScore score(&game);
         if (score.CDSView_DoModal(this) == CDSEventRecord::Quit)
             PostEventIfPresent(modalView, CDSEventRecord::Command, CDSEventRecord::Quit, 0, 0);
@@ -170,16 +164,14 @@ bool CBulanci::StartGameAndShowPostMatchScore() {
             lobby[CBulanciConfigStore::PlayerCountIndex] == lobby[CBulanciConfigStore::LocalCountIndex])
             showScore = true;
     }
-    return !cancelled;
+    return !quit;
 }
 // !FUNC 0x00401be0 END
 
 // !FUNC 0x00401d70 BEGIN
-
 // !FUNC 0x00401d70 END
 
 // !FUNC 0x00401d80 BEGIN
-
 IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnError) {
     CDsString extension = path.GetPathExtension().Lower();
     if (extension.Compare(L"eap") && extension.Compare(L"exe"))
@@ -242,7 +234,6 @@ IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnEr
 // !FUNC 0x00401d80 END
 
 // !FUNC 0x00402180 BEGIN
-
 void CBulanci::CDSApp_PreCreateHook() {
     CBulanciConfigStore& settings = game.Settings();
     wchar_t path[4096];
@@ -250,13 +241,12 @@ void CBulanci::CDSApp_PreCreateHook() {
         CDSApiException::CDSApiException_ThrowFromGetLastError();
     IDSStorage* pack = OpenPackStream(path, true, true);
     resources.Reset(pack);
-    AssignResourceIndexSlot(1, new CGunMouse);
+    AssignResourceIndexSlot(GunCursor, new CGunMouse);
     settings.BuildLevelResourceTable();
 }
 // !FUNC 0x00402180 END
 
 // !FUNC 0x00402290 BEGIN
-
 void CBulanci::ShowSetupDialog(CDSView* parent) {
     CBulanciConfigStore& settings = game.Settings();
     CSetupDlg dialog;
@@ -279,7 +269,6 @@ void CBulanci::ShowSetupDialog(CDSView* parent) {
 // !FUNC 0x00402290 END
 
 // !FUNC 0x00402490 BEGIN
-
 void CBulanci::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
     if (message == GameEvent::ShowMenu) {
         cursor = GunCursor;
@@ -315,7 +304,6 @@ void CBulanci::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint 
 // !FUNC 0x00402490 END
 
 // !FUNC 0x004026f0 BEGIN
-
 CBulanci::CBulanci()
     : CDSApp(L"Bulanci", bulanciRegistryPath) {
     EnableOptions(CustomCursor);
@@ -337,39 +325,32 @@ CBulanci::CBulanci()
 // !FUNC 0x004026f0 END
 
 // !FUNC 0x00402830 BEGIN
-
 ClassRegEntry* CBulanci::GetObjectClassTable() {
     return &bulanciClass;
 }
 // !FUNC 0x00402830 END
 
 // !FUNC 0x00402840 BEGIN
-
 uint CBulanci::GetCursor(const int*) {
     return cursor;
 }
 // !FUNC 0x00402840 END
 
 // !FUNC 0x00402850 BEGIN
-
 // !FUNC 0x00402850 END
 
 // !FUNC 0x00402860 BEGIN
-
 // !FUNC 0x00402860 END
 
 // !FUNC 0x00402870 BEGIN
-
 // !FUNC 0x00402870 END
 
 // !FUNC 0x004028d0 BEGIN
-
 CBulanci::~CBulanci() {
 }
 // !FUNC 0x004028d0 END
 
 // !FUNC 0x00402990 BEGIN
-
 CDSPtrSlotVec* CBulanci::BuildResourceBank(const uint* keys, int count, IDSStorage* storage) {
     if (!storage)
         storage = resources;
@@ -391,18 +372,15 @@ CDSPtrSlotVec* CBulanci::BuildResourceBank(const uint* keys, int count, IDSStora
 // !FUNC 0x00402990 END
 
 // !FUNC 0x00402a90 BEGIN
-
 void* __cdecl CBulanci::CreateObject() {
     return new CBulanci;
 }
 // !FUNC 0x00402a90 END
 
 // !FUNC 0x00402b00 BEGIN
-
 // !FUNC 0x00402b00 END
 
 // !FUNC 0x00402b20 BEGIN
-
 void CBulanci::OnCreate() {
     srand(CDateTime::LocalTime().time.ToMilliseconds());
     CDSApp::OnCreate();
@@ -414,7 +392,6 @@ void CBulanci::OnCreate() {
 // !FUNC 0x00402b20 END
 
 // !FUNC 0x00402bc0 BEGIN
-
 void CBulanci::ReleaseResourceBank(CDSPtrSlotVec* bank) {
     for (uint remaining = bank->count; remaining; ) {
         CDSObject* resource = static_cast<CDSObject*>(bank->entries[--remaining]);
@@ -429,7 +406,6 @@ void CBulanci::ReleaseResourceBank(CDSPtrSlotVec* bank) {
 // !FUNC 0x00402bc0 END
 
 // !FUNC 0x00402c30 BEGIN
-
 void CBulanci::ReleaseObject() {
     defaultSoundBank.Reset(0);
     CDsString pattern;
@@ -446,27 +422,21 @@ void CBulanci::ReleaseObject() {
 // !FUNC 0x00402c30 END
 
 // !FUNC 0x00402df0 BEGIN
-
 // !FUNC 0x00402df0 END
 
 // !FUNC 0x00402e00 BEGIN
-
 // !FUNC 0x00402e00 END
 
 // !FUNC 0x00402e10 BEGIN
-
 // !FUNC 0x00402e10 END
 
 // !FUNC 0x004049c0 BEGIN
-
 // !FUNC 0x004049c0 END
 
 // !FUNC 0x004049d0 BEGIN
-
 // !FUNC 0x004049d0 END
 
 // !FUNC 0x00409cd0 BEGIN
-
 void CBulanciConfigStore::SaveConfigToRegistry() {
     try {
         CDSEasyMemStream memory(0x1000, 0x800);
@@ -500,7 +470,6 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
 // !FUNC 0x00409cd0 END
 
 // !FUNC 0x00409f60 BEGIN
-
 void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
     for (int count = storage->GetCount(); count; ) {
         CDSStrmResInfo* info = storage->GetEntry(--count);
@@ -523,7 +492,6 @@ void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
 // !FUNC 0x00409f60 END
 
 // !FUNC 0x0040a0b0 BEGIN
-
 void CBulanciConfigStore::BuildLevelResourceTable() {
     ClearLevels();
     EnumerateLevelScripts(dsApp->resources);
@@ -550,7 +518,6 @@ void CBulanciConfigStore::BuildLevelResourceTable() {
 // !FUNC 0x0040a0b0 END
 
 // !FUNC 0x0040a290 BEGIN
-
 void CBulanciConfigStore::InstallFactoryDefaults() {
     ClearProfiles();
     version = CurrentVersion;
@@ -583,7 +550,6 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
 // !FUNC 0x0040a290 END
 
 // !FUNC 0x00422550 BEGIN
-
 CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, uint pan,
                                                        IDSEventHandler* receiver, bool preload) {
     CDSObject* resource = static_cast<CBulanci*>(dsApp)->game.GetResource(key);
@@ -594,7 +560,6 @@ CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, 
 // !FUNC 0x00422550 END
 
 // !FUNC 0x0040a440 BEGIN
-
 void CBulanciConfigStore::LoadConfigFromRegistry() {
     try {
         BulanciRegistry::Key key(HKEY_LOCAL_MACHINE, bulanciRegistryPath, KEY_ALL_ACCESS);
@@ -603,7 +568,7 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
         CDSGZipStream gzip(&memory, false);
         gzip.ReadBytes(&version, sizeof(version));
         if (version != CurrentVersion)
-            CDSSimpleException::CDSSimpleException_Throw(9, GameText::InvalidFileFormat);
+            CDSSimpleException::CDSSimpleException_Throw(CDSException::InvalidFormat, GameText::InvalidFileFormat);
 
         uchar count;
         gzip.ReadBytes(&count, 1);
@@ -639,25 +604,21 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
 // !FUNC 0x0040a440 END
 
 // !FUNC 0x00401450 BEGIN
-
 CDSFileFind::~CDSFileFind() {
     Close();
 }
 // !FUNC 0x00401450 END
 
 // !FUNC 0x004095b0 BEGIN
-
 // !FUNC 0x004095b0 END
 
 // !FUNC 0x00409510 BEGIN
-
-BulanciRegistry::Key::Key(uint root, CDsString subkey, uint access) : handle(0) {
+BulanciRegistry::Key::Key(HKEY root, CDsString subkey, REGSAM access) : handle(0) {
     Create(root, subkey, access);
 }
 // !FUNC 0x00409510 END
 
 // !FUNC 0x0040a380 BEGIN
-
 CBulanciConfigStore::~CBulanciConfigStore() {
     SaveConfigToRegistry();
     ClearProfiles();
@@ -666,7 +627,6 @@ CBulanciConfigStore::~CBulanciConfigStore() {
 // !FUNC 0x0040a380 END
 
 // !FUNC 0x00409f20 BEGIN
-
 void CBulanciConfigStore::ClearLevels() {
     int count = levels.size;
     while (count)
@@ -676,7 +636,6 @@ void CBulanciConfigStore::ClearLevels() {
 // !FUNC 0x00409f20 END
 
 // !FUNC 0x004090c0 BEGIN
-
 void CBulanciConfigStore::ClearProfiles() {
     uchar count = static_cast<uchar>(ProfileCount());
     while (count)
@@ -686,7 +645,6 @@ void CBulanciConfigStore::ClearProfiles() {
 // !FUNC 0x004090c0 END
 
 // !FUNC 0x00408ff0 BEGIN
-
 int __cdecl CBulanciConfigStore::CompareLevels(const void* first, const void* second) {
     const Level* left = *static_cast<Level* const*>(first);
     const Level* right = *static_cast<Level* const*>(second);
@@ -695,35 +653,31 @@ int __cdecl CBulanciConfigStore::CompareLevels(const void* first, const void* se
 // !FUNC 0x00408ff0 END
 
 // !FUNC 0x004097f0 BEGIN
-
 CBulanciConfigStore::Level::~Level() {
 }
 // !FUNC 0x004097f0 END
 
 // !FUNC 0x00401a70 BEGIN
-
 uint CBulanci::HandleException(CDSException* error) {
     uint code = error->GetErrorCode();
-    if (code != 4 && code != 20) {
+    if (code != CDSException::Cancelled && code != CDSException::Quit) {
         if (CMsgDialog::ShowModal(error->CDSException_GetMessageW()) == CDSEventRecord::Quit)
-            code = 20;
+            code = CDSException::Quit;
     }
     error->ReleaseObject();
-    if (code == 20)
+    if (code == CDSException::Quit)
         PostEventIfPresent(modalView, CDSEventRecord::Command, CDSEventRecord::Quit, 0, 0);
     return code;
 }
 // !FUNC 0x00401a70 END
 
 // !FUNC 0x00401280 BEGIN
-
 CGame* __stdcall CBulanci::GetCurrentGame() {
     return static_cast<CBulanci*>(dsApp)->GetGame();
 }
 // !FUNC 0x00401280 END
 
 // !FUNC 0x0040a680 BEGIN
-
 CBulanciConfigStore::CBulanciConfigStore() {
     loaded = false;
     LoadConfigFromRegistry();
@@ -731,29 +685,24 @@ CBulanciConfigStore::CBulanciConfigStore() {
 // !FUNC 0x0040a680 END
 
 // !FUNC 0x004097d0 BEGIN
-
 // !FUNC 0x004097d0 END
 
 // !FUNC 0x004097e0 BEGIN
-
 // !FUNC 0x004097e0 END
 
 // !FUNC 0x00401040 BEGIN
-
 void CBulanci::CDSView_DispatchEvent(CDSEventRecord* event) {
     CDSApp::CDSView_DispatchEvent(event);
 }
 // !FUNC 0x00401040 END
 
 // !FUNC 0x004167d0 BEGIN
-
 void CBulanci::Render() {
     CDSApp::Render();
 }
 // !FUNC 0x004167d0 END
 
 // !FUNC 0x00401050 BEGIN
-
 uchar* CBulanci::GetLobbySettings() {
     return game.LobbySettings();
 }

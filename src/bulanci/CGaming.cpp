@@ -784,9 +784,9 @@ void CGaming::OnShow(uchar shown) {
 // !FUNC 0x0041c290 BEGIN
 void CGaming::RunPreMatchModal() {
     game->BeginMessageBuffering();
-    uchar saved[256];
+    uchar saved[CDSApp::KeyCount];
     memcpy(saved, dsApp->keyState, sizeof(saved));
-    saved[VK_ESCAPE] = 1;
+    saved[VK_ESCAPE] = CDSApp::KeyDown;
 
     CDynPtrArray entries;
     CollectPauseTimers(&entries);

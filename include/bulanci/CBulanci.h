@@ -191,7 +191,7 @@ public:
 
 namespace BulanciRegistry {
     struct Key {
-        uint handle;
+        HKEY handle;
         CDsString path;
 
         Key() : handle(0) {}
@@ -199,7 +199,7 @@ namespace BulanciRegistry {
         void ReadBinary(const wchar_t* name, IDSStream* stream);
         // !DECL 0x00438160 END
         // !DECL 0x00409510 BEGIN
-        Key(uint root, CDsString subkey, uint access);
+        Key(HKEY root, CDsString subkey, REGSAM access);
         // !DECL 0x00409510 END
         // !DECL 0x004095b0 BEGIN
         ~Key() {
@@ -211,7 +211,7 @@ namespace BulanciRegistry {
         void Close();
         // !DECL 0x00437b00 END
         // !DECL 0x00437d60 BEGIN
-        void Create(uint root, CDsString subkey, uint access);
+        void Create(HKEY root, CDsString subkey, REGSAM access);
         // !DECL 0x00437d60 END
         // !DECL 0x00437fb0 BEGIN
         void WriteDword(const wchar_t* name, uint value);
@@ -220,10 +220,10 @@ namespace BulanciRegistry {
         uint ReadDword(const wchar_t* name);
         // !DECL 0x00437f40 END
         // !DECL 0x00437e20 BEGIN
-        void Open(uint root, CDsString subkey, uint access);
+        void Open(HKEY root, CDsString subkey, REGSAM access);
         // !DECL 0x00437e20 END
         // !DECL 0x00437ed0 BEGIN
-        __declspec(noreturn) void ThrowRegKeyException(long error, const wchar_t* name);
+        __declspec(noreturn) void ThrowRegKeyException(LSTATUS error, const wchar_t* name);
         // !DECL 0x00437ed0 END
         // !DECL 0x00437fe0 BEGIN
         void WriteBinary(const wchar_t* name, IDSStream* stream);

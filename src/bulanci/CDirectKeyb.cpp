@@ -48,23 +48,22 @@ extern "C" const _DIDATAFORMAT c_dfDIKeyboard;
 // !PROLOGUE END
 
 // !FUNC 0x004121d0 BEGIN
-
 CDirectKeyb::CDirectKeyb() {
     enum { InputCreated = 1, DeviceCreated = 2 };
     int created = 0;
     try {
         if (FAILED(DirectInputCreateW(appInstance, DIRECTINPUT_VERSION, &directInput, 0)))
-            CDSSimpleException::CDSSimpleException_Throw(2003, GameText::DirectInputError);
+            CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
         created |= InputCreated;
         if (FAILED(directInput->CreateDevice(GUID_SysKeyboard, &device, 0)))
-            CDSSimpleException::CDSSimpleException_Throw(2003, GameText::DirectInputError);
+            CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
         created |= DeviceCreated;
         if (FAILED(device->SetCooperativeLevel(mainWindow, DISCL_NONEXCLUSIVE | DISCL_BACKGROUND)))
-            CDSSimpleException::CDSSimpleException_Throw(2003, GameText::DirectInputError);
+            CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
         if (FAILED(device->SetDataFormat(&c_dfDIKeyboard)))
-            CDSSimpleException::CDSSimpleException_Throw(2003, GameText::DirectInputError);
+            CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
         if (FAILED(device->Acquire()))
-            CDSSimpleException::CDSSimpleException_Throw(2003, GameText::DirectInputError);
+            CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
         memset(current, 0, sizeof(current));
     } catch (CDSException*) {
         if (created & DeviceCreated)
@@ -77,18 +76,15 @@ CDirectKeyb::CDirectKeyb() {
 // !FUNC 0x004121d0 END
 
 // !FUNC 0x00412302 BEGIN
-
 // !FUNC 0x00412302 END
 
 // !FUNC 0x00412340 BEGIN
-
 ClassRegEntry* CDirectKeyb::GetObjectClassTable() {
     return &directKeyboardClass;
 }
 // !FUNC 0x00412340 END
 
 // !FUNC 0x00412350 BEGIN
-
 CDirectKeyb::~CDirectKeyb() {
     device->Unacquire();
     device->Release();
@@ -97,27 +93,23 @@ CDirectKeyb::~CDirectKeyb() {
 // !FUNC 0x00412350 END
 
 // !FUNC 0x004123d0 BEGIN
-
 void* __cdecl CDirectKeyb::CreateObject() {
     return new CDirectKeyb;
 }
 // !FUNC 0x004123d0 END
 
 // !FUNC 0x00412440 BEGIN
-
 // !FUNC 0x00412440 END
 
 // !FUNC 0x00412160 BEGIN
-
 void CDirectKeyb::CDirectKeyb_PollKeyboard() {
     memcpy(previous, current, sizeof(current));
     if (FAILED(device->GetDeviceState(sizeof(current), current)))
-        CDSSimpleException::CDSSimpleException_Throw(2003, GameText::DirectInputError);
+        CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
 }
 // !FUNC 0x00412160 END
 
 // !FUNC 0x004121a0 BEGIN
-
 CDirectKeyb::KeyEdge CDirectKeyb::CDirectKeyb_GetKeyEdge(uchar scanCode) {
     if (current[scanCode] == previous[scanCode])
         return Unchanged;
