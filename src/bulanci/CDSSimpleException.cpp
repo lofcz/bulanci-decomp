@@ -15,7 +15,10 @@ const wchar_t* CDSSimpleException::CDSSimpleException_What(const wchar_t* messag
 // !FUNC 0x00434ad0 END
 
 // !FUNC 0x00434c20 BEGIN
-/* 434C20-434C62 00042 */
-void CDSSimpleException::CDSSimpleException_Throw(uint param_1, uint param_2) { STUB_BODY(); }
+/* 434C20-434C63 00043 */
+void CDSSimpleException::CDSSimpleException_Throw(uint code, uint index) {
+    CDSSimpleException* exception = new CDSSimpleException(code, index);
+    throw exception;
+}
 // !FUNC 0x00434c20 END
 
