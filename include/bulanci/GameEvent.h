@@ -5,7 +5,13 @@ namespace GameEvent {
     enum Message {
         SoundEnded = 1,
         SwitchPressed = 0xc8,
+        ShowStartGame = 0xc9,
+        ShowHistory = 0xca,
+        ShowExit = 0xcb,
+        ShowMenu = 0xcc,
+        StartGame = 0xcd,
         RadioChanged = 0xce,
+        OpenSession = 0xcf,
         SelectionChanged = 0xd0,
         ColorSelected = 0xd1,
         TextChanged = 0xd6,
@@ -32,18 +38,23 @@ namespace GameEvent {
         RemoveExpiredShots = 0xf4,
         RemoveTeleportPoints = 0xf5,
         Respawn = 0xf6,
+        ShowSplash = 0xf7,
         WeaponMode = 0xf8,
         Detach = 0xf9,
         BotBlocked = 0x102,
+        Play = 0x80c8,
         PendingException = 0x80c9,
+        Exit = 0x80cb,
         RoundComplete = 0x80cc,
-        AbortRound = 0x80cd
+        AbortRound = 0x80cd,
+        SessionReady = 0x80ce
     };
 }
 
 namespace GameSlot {
     enum {
         PlayerCount = 4,
+        LastPlayer = PlayerCount - 1,
         Vampire = 32,
         Opponent = 36,
         Pickup = 100,

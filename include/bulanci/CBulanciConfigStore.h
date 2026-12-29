@@ -72,7 +72,7 @@ struct CBulanciConfigStore {
     Binding bindings[6];
     uchar options[4];
     CDynPtrArray levels;
-    CDsString configTail;
+    CDsString levelName;
     int panBinding;
     int reservedAudio;
     int historyPage;
