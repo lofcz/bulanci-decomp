@@ -40,8 +40,10 @@ public:
     /* 409620 */ void InitializeDefaultScores();
     // !DECL 0x00409620 END
     // !DECL 0x00409b10 BEGIN
-	/* 409B10 */ CDSChain* CLevelScore_AddPlayerScore(uint* param_1, uchar* param_2, uchar* param_3);
-	// !DECL 0x00409b10 END
+    /* 409B10 */ CScoreItem* AddPlayerScore(const CDsString& name, int kills, int deaths);
+    // !DECL 0x00409b10 END
 };
+
+STATIC_ASSERT(sizeof(CLevelScore) == 0x28);
 
 #endif

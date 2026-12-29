@@ -71,6 +71,22 @@ void CLevelScore::InitializeDefaultScores() {
 
 // !FUNC 0x00409b10 BEGIN
 /* 409B10-409BB9 000A9 */
-CDSChain* CLevelScore::CLevelScore_AddPlayerScore(uint* param_1, uchar* param_2, uchar* param_3) { STUB_BODY(); return 0; }
+CScoreItem* CLevelScore::AddPlayerScore(const CDsString& name, int kills, int deaths) {
+    if (!scores.GetFirst())
+        InitializeDefaultScores();
+    CScoreItem* item = new CScoreItem;
+    CScoreItem* retained = item;
+    item->name = name;
+    item->deaths = deaths;
+    item->kills = kills;
+    scores.Append(item);
+    scores.Sort(CompareScores);
+    for (int count = scores.Count(); count > ScoreLimit;) {
+        CDSChained* last = scores.CDSChain_GetChildAtIndex(--count);
+        if (last == retained)
+            retained = 0;
+        scores.RemoveListNode(last, true);
+    }
+    return retained;
+}
 // !FUNC 0x00409b10 END
-
