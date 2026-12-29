@@ -16,7 +16,18 @@ void CHistoryView::OnEvent(ushort message, uint first, uint second) {
 
 // !FUNC 0x00422a70 BEGIN
 /* 422A70-422AC2 00052 */
-void* CHistoryView::CHistoryView_ctor(void* param_1) { STUB_BODY(); return 0; }
+struct HistoryBounds : RECT {
+    HistoryBounds() {
+        left = 0;
+        top = 0;
+        right = 530;
+        bottom = 510;
+    }
+};
+
+CHistoryView::CHistoryView() : CDSView(HistoryBounds()) {
+    EnableEvents(eventMask, 0x67f);
+}
 // !FUNC 0x00422a70 END
 
 // !FUNC 0x00422ad0 BEGIN
@@ -25,4 +36,10 @@ uchar* CHistoryView::CHistoryView_GetClassTable() {
     return reinterpret_cast<uchar*>(&DAT_004b3928);
 }
 // !FUNC 0x00422ad0 END
+
+// !FUNC 0x00422f00 BEGIN
+CHistoryView* CHistoryView::CreateObject() {
+    return new CHistoryView;
+}
+// !FUNC 0x00422f00 END
 
