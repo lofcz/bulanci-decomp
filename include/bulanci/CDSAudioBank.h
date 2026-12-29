@@ -1,12 +1,19 @@
 #ifndef _C_D_S_AUDIO_BANK
 #define _C_D_S_AUDIO_BANK
 
-#include <globals.h>
+#include "CDSPtrSlotVec.h"
 
 class CDSAudioBank {
+    void* primary;
+    void* referencedInterface;
+    int refs;
+    void* resourceInterface;
+    int state;
+    void* streamableInterface;
+    CDSPtrSlotVec samples;
 public:
 	// !DECL 0x00429240 BEGIN
-	/* 429240 */ void CDSAudioBank_ReleaseSampleSlots(uchar param_1);
+	/* 429240 */ void CDSAudioBank_ReleaseSampleSlots();
 	// !DECL 0x00429240 END
 	// !DECL 0x004292f0 BEGIN
 	/* 4292F0 */ uchar* CDSAudioBank_GetTypeInfo();
@@ -30,9 +37,9 @@ public:
 	/* 42985A */ uchar Catch_0042985a();
 	// !DECL 0x0042985a END
 
-	// !DECL 0x00429480 BEGIN
-	/* 429480 */ void CDSAudioBank_Ctor(void* param_1, void* param_2);
-	// !DECL 0x00429480 END
+	// !DECL 0x00429470 BEGIN
+	/* 429470 */ static CDSAudioBank* Create();
+	// !DECL 0x00429470 END
 };
 
 #endif
