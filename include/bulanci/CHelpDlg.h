@@ -9,7 +9,6 @@ class CHelpDlg : public CWindow {
     struct Pages : CDynPtrArray {
         ~Pages() {
             size = 0;
-            CDSPtrSlotVec_Resize(0);
         }
     } pages;
     int page;
