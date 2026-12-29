@@ -54,7 +54,7 @@ public:
 	/* 40D520 */ virtual void OnTimer(uint index);
 	// !DECL 0x0040d520 END
 	// !DECL 0x0040d570 BEGIN
-	/* 40D570 */ void CStartGame2_UpdateGamemodeCaption();
+	/* 40D570 */ void UpdateGamemodeCaption();
 	// !DECL 0x0040d570 END
 	// !DECL 0x0040d6b0 BEGIN
 	/* 40D6B0 */ uchar CStartGame2_OnCustomMsg(ushort param_1, int param_2, uint param_3);
@@ -72,7 +72,7 @@ public:
 // Compiler-generated scalar deleting destructor.
 	// !DECL 0x0040ed90 END
 	// !DECL 0x0040f610 BEGIN
-	/* 40F610 */ uint CStartGame2_Tick_CheckDuplicateNames(int param_1);
+	/* 40F610 */ virtual bool CanLoseFocus(int reason);
 	// !DECL 0x0040f610 END
 	// !DECL 0x0040fc20 BEGIN
 	/* 40FC20 */ uchar CStartGame2_OnCmd(ushort param_1);

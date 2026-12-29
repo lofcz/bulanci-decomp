@@ -59,7 +59,20 @@ void CStartGame2::OnTimer(uint) {
 
 // !FUNC 0x0040d570 BEGIN
 /* 40D570-40D6A3 00133 */
-void CStartGame2::CStartGame2_UpdateGamemodeCaption() { STUB_BODY(); }
+void CStartGame2::UpdateGamemodeCaption() {
+    int limit;
+    uchar mode = game->GetModeAndScoreLimit(&limit);
+    CDsString text;
+    const uint* messages = reinterpret_cast<const uint*>(&DAT_004ae6fc);
+    const wchar_t* format = PTR_PTR_004afbbc[messages[mode]];
+    text.Format(format, limit);
+    if (!caption) {
+        caption = new CStaticText(CDSImage::Point(121, 212), text, 2, 0x100af);
+        CDSView_AddChild(caption, 0);
+    } else {
+        caption->SetLabel(text);
+    }
+}
 // !FUNC 0x0040d570 END
 
 // !FUNC 0x0040d6b0 BEGIN
@@ -87,7 +100,32 @@ uchar CStartGame2::CStartGame2_OnBroadcast(short param_1, int param_2, uint para
 
 // !FUNC 0x0040f610 BEGIN
 /* 40F610-40F7C6 001B6 */
-uint CStartGame2::CStartGame2_Tick_CheckDuplicateNames(int param_1) { STUB_BODY(); return 0; }
+bool CStartGame2::CanLoseFocus(int reason) {
+    if (ushort(reason) == 0x8002) {
+        uchar slot = game->config.defaults.field5;
+        uchar end = slot + game->config.defaults.field6;
+        while (slot < end) {
+            CDsString name = game->GetPlayerName(slot);
+            for (uchar other = game->mode; other; ) {
+                --other;
+                if (slot == other)
+                    continue;
+                const CDsString& candidate = game->GetPlayerName(other);
+                if (candidate.Compare(name) == 0) {
+                    CDsString message;
+                    const wchar_t* format = PTR_PTR_004afbbc[55];
+                    message.Format(format, name.Data());
+                    if (CMsgDialog::ShowModal(message) == 0x8004)
+                        PostEvent(0x100, 0x8004, 0, 0);
+                    playerNames[slot]->AcquireKeyboardFocus();
+                    return false;
+                }
+            }
+            ++slot;
+        }
+    }
+    return true;
+}
 // !FUNC 0x0040f610 END
 
 // !FUNC 0x0040fc20 BEGIN
