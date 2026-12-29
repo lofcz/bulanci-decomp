@@ -6,7 +6,7 @@
 ClassRegEntry CGameView::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 void PauseEntry::Append(CDynPtrArray* entries, Kind kind, void* target) {
-    PauseEntry* entry = static_cast<PauseEntry*>(dsAllocator.Allocate(sizeof(PauseEntry)));
+    PauseEntry* entry = dsAllocator.Allocate<PauseEntry>();
     entry->kind = kind;
     entry->target = target;
     entries->Insert(entry, NULL, true);

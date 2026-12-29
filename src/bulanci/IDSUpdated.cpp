@@ -119,7 +119,7 @@ IDSUpdated::EventSlot* IDSUpdated::RegisterEventSlot(uint index, uint delayMs, u
     EnsureSlotCapacity(index + 1);
     FreeSlotIfLive(index);
     void*& entry = slots[index];
-    EventSlot* slot = static_cast<EventSlot*>(dsAllocator.Allocate(sizeof(EventSlot)));
+    EventSlot* slot = dsAllocator.Allocate<EventSlot>();
     entry = slot;
     slot->lastFireMs = (flags & EventSlot::TrackTime) ? CDSApp::GetElapsedTime() : 0;
     slot->delayMs = delayMs;

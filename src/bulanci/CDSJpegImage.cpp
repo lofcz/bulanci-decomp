@@ -385,8 +385,7 @@ extern "C" void jinit_memory_mgr(j_common_ptr context) {
     context->mem = NULL;
     CDSJpegImage::JpegMemory* memory;
     try {
-        memory =
-            static_cast<CDSJpegImage::JpegMemory*>(dsAllocator.Allocate(sizeof(CDSJpegImage::JpegMemory)));
+        memory = dsAllocator.Allocate<CDSJpegImage::JpegMemory>();
     } catch (CDSException* error) {
         error->ReleaseObject();
         ERREXIT1(context, JERR_OUT_OF_MEMORY, 0);

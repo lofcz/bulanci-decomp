@@ -597,7 +597,7 @@ void CDSApp::InitAlphaBlendLut() {
     using CDSRasterBlit::alphaBlendTable;
     using CDSRasterBlit::ChannelLevels;
     const int deltaCount = UCHAR_MAX * 2 + 1;
-    alphaBlendTable = static_cast<short*>(dsAllocator.Allocate(deltaCount * ChannelLevels * sizeof(short)));
+    alphaBlendTable = dsAllocator.Allocate<short>(deltaCount * ChannelLevels);
     short* table = alphaBlendTable;
     for (int delta = -UCHAR_MAX; delta < ChannelLevels; ++delta)
         for (int alpha = 0; alpha < ChannelLevels; ++alpha)

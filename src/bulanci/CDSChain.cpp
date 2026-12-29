@@ -217,7 +217,7 @@ void CDSChain::Sort(Compare compare) {
     if (count <= 1)
         return;
 
-    CDSChained** nodes = static_cast<CDSChained**>(dsAllocator.Allocate(count * sizeof(*nodes)));
+    CDSChained** nodes = dsAllocator.Allocate<CDSChained*>(count);
     CDSChained* node = GetFirst();
     int length = 0;
     while (node) {

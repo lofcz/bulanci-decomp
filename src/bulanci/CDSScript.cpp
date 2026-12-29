@@ -60,9 +60,9 @@ void CDSScript::Deserialize(IDSStream* stream) {
     stream->ReadValue(globalCount);
     bytecode.allocate(bytecodeSize);
     if (exportCount)
-        exports = static_cast<uint*>(dsAllocator.Allocate(exportCount * sizeof(uint)));
+        exports = dsAllocator.Allocate<uint>(exportCount);
     if (globalCount)
-        globals = static_cast<int*>(dsAllocator.Allocate(globalCount * sizeof(int)));
+        globals = dsAllocator.Allocate<int>(globalCount);
     stream->ReadBytes(bytecode.get(), bytecodeSize);
     if (exportCount)
         stream->ReadBytes(exports, exportCount * sizeof(uint));
