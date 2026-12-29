@@ -147,7 +147,7 @@ def main():
         build(leaf, work)
         (work / "bulanci.exe").write_bytes(leaf.reference_image())
         subprocess.run(["flock", "-o", str(runtime / "trace.lock"), "xvfb-run", "-a", "-s",
-                        "-screen 0 1280x1024x16 -fbdir .", "wine", str(runtime / "python.exe"), "-B",
+                        "-screen 0 1280x1024x16 -nocursor -fbdir .", "wine", str(runtime / "python.exe"), "-B",
                         leaf.winpath(Path(__file__)), "--probe"], cwd=work, check=True, env=env)
         output = ROOT / "build/verify/dirty-frame.raw"
         output.parent.mkdir(exist_ok=True, parents=True)
