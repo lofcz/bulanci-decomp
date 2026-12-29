@@ -154,7 +154,8 @@ void CGunMouse::Draw() {
         CDSRect area(0, 0, 0, 0);
         area.left = delayed.x - frame.x / 2 + offset.x;
         area.top = delayed.y - frame.y / 2 + offset.y;
-        area.SetSize(savedDot.dimensions);
+        const CDSRect::Corner& origin = area.TopLeft();
+        area.SetCorner(origin.x + savedDot.dimensions.x, origin.y + savedDot.dimensions.y);
         savedDot.BlitDispatch(0, app->GetBackBuffer(), &area, 0);
         app->GetBackBuffer()->BlitDispatch(&area, dotAnimation, 0, 0);
         app->CDSApp_AddDirtyRect(&area);
@@ -198,7 +199,8 @@ void CGunMouse::Erase() {
         CDSRect area(0, 0, 0, 0);
         area.left = delayed.x - frame.x / 2 + offset.x;
         area.top = delayed.y - frame.y / 2 + offset.y;
-        area.SetSize(savedDot.dimensions);
+        const CDSRect::Corner& origin = area.TopLeft();
+        area.SetCorner(origin.x + savedDot.dimensions.x, origin.y + savedDot.dimensions.y);
         app->GetBackBuffer()->BlitDispatch(&area, &savedDot, 0, 0);
         app->CDSApp_AddDirtyRect(&area);
         offset = pendingOffset;
