@@ -184,7 +184,11 @@ def _index(image):
     referenced = set()
     for i in range(0, len(r) - 7, 4):
         locator, first = unpack_from("<II", r, i)
-        if executable(first) and ro <= locator <= ro + len(r) - 20 and locator % 4 == 0:
+        # A word in a literal can equal a locator VA. Identify table starts by
+        # the pair, then require exactly one table for every locator below.
+        if not executable(first):
+            continue
+        if ro <= locator <= ro + len(r) - 20 and locator % 4 == 0:
             sig, _, cd, td, ch = read(locator, "IIIII")
             if ch in hierarchies and (not sig and not cd or td in types):
                 _need(locator in locators, "invalid referenced locator")
@@ -192,7 +196,7 @@ def _index(image):
             continue
         col = locators[locator]
         va = ro + i + 4
-        _need(locator not in referenced and executable(first), "invalid vtable reference")
+        _need(locator not in referenced, "duplicate vtable reference")
         _need(not any(a < va + 4 and va - 4 < b for a, b in spans), "vtable overlaps RTTI")
         referenced.add(locator)
         vtables[va] = {

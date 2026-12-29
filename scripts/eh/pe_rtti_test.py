@@ -39,6 +39,20 @@ class TestIndex(unittest.TestCase):
         self.assertTrue(all(t["name"].startswith(".?AV") for t in tables.values()))
         self.assertTrue(any(t["name"].startswith(".PAV") for t in self.index["types"].values()))
 
+    def test_literal_containing_a_locator_value_is_not_a_second_table(self):
+        # A VC8 link placed a locator at 0x004a0020, also UTF-16LE for " J".
+        ro, data = rtti._sections(self.image)[b".rdata"]
+        pos = data.index("   Jaroslav Wagner".encode("utf-16le")) + 4
+        self.assertEqual(pos % 4, 0)
+        raw = next(off for start, _, off, _ in self.sections if start == ro)
+        sample = bytearray(self.image)
+        struct.pack_into("<I", sample, raw + pos, self.win["locator"])
+        self.assertEqual(rtti._index(sample), self.index)
+        # A second executable entry must still be rejected.
+        struct.pack_into("<I", sample, raw + pos + 4, self.win["first"])
+        with self.assertRaises(ValueError):
+            rtti._index(sample)
+
     def test_bad_pointer(self):
         col = self.win["locator"]
         td = self.win["type"]
