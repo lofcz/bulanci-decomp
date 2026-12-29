@@ -33,6 +33,24 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual(result["code_bytes"], self.report["code_bytes"] - 101)
         self.assertEqual(result["data_bytes"], self.report["data_bytes"] - 28)
 
+    def test_runtime_gaps_are_alignment_only(self):
+        pe = crt.PEReader(crt.leaf.reference_image())
+        cursor = 0x4472fe
+        # DirectInput keyboard data and its import thunk follow the CRT.
+        limit = 0x4557a0
+        for section in self.report["sections"]:
+            va = section["va"]
+            if va < 0x4472fe or va >= 0x4567b0:
+                continue
+            self.assertLess(va, limit)
+            self.assertEqual(section["kind"], "code")
+            if cursor < va:
+                self.assertLess(va - cursor, 16)
+                self.assertEqual(pe.read(cursor, va - cursor, True), b"\xcc" * (va - cursor))
+            cursor = va + section["size"]
+        self.assertEqual(cursor, limit - 4)
+        self.assertEqual(pe.read(cursor, 4, True), b"\xcc" * 4)
+
     def test_incomplete_or_duplicate_sections(self):
         row = next(r for r in self.rows if r["symbol"] == "_swap")
         for records in ([row, row], [dict(row, size=row["size"] - 1)],
