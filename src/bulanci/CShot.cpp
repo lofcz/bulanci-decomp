@@ -155,7 +155,7 @@ uchar CShot::TraceCollision(RECT* destination, CDSRect* previous, uchar* result)
 /* 41DF60-41E065 00105 */
 void CShot::CDSView_SetRect(CDSRect* destination) {
     CDSRect previousBounds = bounds;
-    CGameView_Update(reinterpret_cast<int*>(destination));
+    CGameView::CDSView_SetRect(destination);
     uchar result;
     if (shotType != 0 && shotType < 2) {
         CDSRect oldPellet(0, 0, 0, 0);
