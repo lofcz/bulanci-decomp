@@ -6,7 +6,7 @@
 
 extern "C" const CDSObject::Vtable CDSStreamException_vftable;
 
-class CDSStreamException : public CDSTypedException {
+class CDSStreamException : public CDSException {
     CDsString formattedMessage;
     CDsString systemMessage;
     CDsString streamName;
@@ -15,7 +15,7 @@ class CDSStreamException : public CDSTypedException {
 
 public:
     CDSStreamException()
-        : CDSTypedException(CDSStreamException_vftable), operation(0), lastError(0) {}
+        : CDSException(CDSStreamException_vftable), operation(0), lastError(0) {}
 
     // !DECL 0x0042ffe0 BEGIN
     /* 42FFE0 */ uchar* CDSStreamException_GetClassRegistry();

@@ -17,7 +17,7 @@ CDSStreamException::~CDSStreamException() {}
 // !FUNC 0x004300f0 BEGIN
 /* 4300F0-4301A6 000B6 */
 CDSStreamException::CDSStreamException(uint operationCode, IDSStream* stream)
-    : CDSTypedException(CDSStreamException_vftable, 5, 7, 1) {
+    : CDSException(CDSStreamException_vftable, 5, 7, 1) {
     operation = operationCode;
     lastError = GetLastError();
     streamName = stream->GetStreamName();
@@ -27,7 +27,7 @@ CDSStreamException::CDSStreamException(uint operationCode, IDSStream* stream)
 // !FUNC 0x004301b0 BEGIN
 /* 4301B0-430264 000B4 */
 CDSStreamException::CDSStreamException(uint operationCode, IDSStream* stream, DWORD error)
-    : CDSTypedException(CDSStreamException_vftable, 5, 7, 1) {
+    : CDSException(CDSStreamException_vftable, 5, 7, 1) {
     operation = operationCode;
     lastError = error;
     streamName = stream->GetStreamName();
