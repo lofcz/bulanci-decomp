@@ -62,7 +62,7 @@ public:
 	// !DECL 0x00425260 END
 
 	// !DECL 0x00424bc0 BEGIN
-	/* 424BC0 */ void* CSwitch_ctor(int param_1, int param_2, uchar param_3, ushort param_4);
+	/* 424BC0 */ CSwitch(int x, int y, uchar groupId, ushort commandId);
 	// !DECL 0x00424bc0 END
 };
 

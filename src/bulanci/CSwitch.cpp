@@ -1,6 +1,14 @@
 #include "CSwitch.h"
 #include "CDSApp.h"
+#include "CDSFlxFile.h"
 #include "_Globals.h"
+
+namespace {
+    struct AnimationRef {
+        CDSFlxFile* value;
+        ~AnimationRef() { value->ReleaseObject(); }
+    };
+}
 
 // !FUNC 0x00423950 BEGIN
 CSwitch::~CSwitch() {
@@ -137,6 +145,22 @@ void CSwitch::OnMouseUp(const int*, ushort buttons) {
 
 // !FUNC 0x00424bc0 BEGIN
 /* 424BC0-424CED 0012D */
-void* CSwitch::CSwitch_ctor(int param_1, int param_2, uchar param_3, ushort param_4) { STUB_BODY(); return 0; }
+CSwitch::CSwitch(int x, int y, uchar groupId, ushort commandId) {
+    bounds.left = x;
+    bounds.top = y;
+    uint tracks[] = {0x100d4, 0x100d5};
+    for (int i = 0; i < 2; ++i) {
+        AnimationRef animation = {reinterpret_cast<CDSFlxFile*>(
+            static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(tracks[i], 0))};
+        animation.value->CloseStream();
+        player.AddTrackSource(static_cast<IDSVideoSource*>(animation.value));
+    }
+    player.SetCurrentTrack(0, 1);
+    SetImage(player.GetFrame());
+    EnableEvents(0x238);
+    pressed = 0;
+    command = commandId;
+    group = groupId;
+}
 // !FUNC 0x00424bc0 END
 
