@@ -33,10 +33,7 @@ void CDSQueueStream::AttachQueue(CDSMemQueue* source, int size, int offset) {
 // !FUNC 0x0043be78 END
 
 // !FUNC 0x00428960 BEGIN
-void CDSQueueStream::Close() {
-    DetachQueue();
-    flags = Closed;
-}
+// Inline in CDSQueueStream.h.
 // !FUNC 0x00428960 END
 
 // !FUNC 0x00428a20 BEGIN
