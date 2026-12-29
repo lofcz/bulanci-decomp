@@ -17,6 +17,7 @@ class CDSMemQueue : public CDSObject {
     CDSHeapBuffer buffer;
 
 public:
+    virtual CDSObject* GetOwner() { return this; }
     int GetUsed() const { return used; }
 	// !DECL 0x0043c1d0 BEGIN
 	/* 43C1D0 */ void Init(int increment);
