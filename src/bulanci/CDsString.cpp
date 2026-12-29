@@ -5,9 +5,13 @@
 #include "ATL.h"
 #include "Runtime.h"
 #include "IDSStream.h"
+#include "CDSFileStream.h"
+#include "CDSApiException.h"
 #include <string.h>
 
 extern "C" {
+    __declspec(dllimport) DWORD __stdcall GetFileAttributesW(const wchar_t* path);
+    __declspec(dllimport) DWORD __stdcall GetTempPathW(DWORD length, wchar_t* buffer);
     __declspec(dllimport) DWORD __stdcall FormatMessageW(DWORD flags, const void* source,
         DWORD messageId, DWORD language, wchar_t* buffer, DWORD size, va_list* args);
     __declspec(dllimport) void* __stdcall LocalFree(void* memory);
@@ -398,3 +402,53 @@ template void CDsWideConverter<128>::Convert(const char*, uint);
 // !FUNC 0x0042dab0 BEGIN
 template void CDsWideConverter<0x4000>::Convert(const char*, uint);
 // !FUNC 0x0042dab0 END
+
+// !FUNC 0x0042d310 BEGIN
+bool CDsString::IsDirectory(const wchar_t* path) {
+    const DWORD directory = 0x10;
+    DWORD attributes = GetFileAttributesW(path);
+    if (attributes == 0xffffffff)
+        return false;
+    return (attributes & directory) != 0;
+}
+// !FUNC 0x0042d310 END
+
+// !FUNC 0x0042d330 BEGIN
+bool CDsString::IsFile(const wchar_t* path) {
+    const DWORD directory = 0x10;
+    DWORD attributes = GetFileAttributesW(path);
+    if (attributes == 0xffffffff)
+        return false;
+    return (attributes & directory) == 0;
+}
+// !FUNC 0x0042d330 END
+
+// !FUNC 0x0042d8c0 BEGIN
+CDSFileStream* CDsString::OpenFile(uint mode) const {
+    CDSStreamReference<CDSFileStream> file(new CDSFileStream);
+    file->Open(*this, mode);
+    return file.Detach();
+}
+// !FUNC 0x0042d8c0 END
+
+// !FUNC 0x0042d970 BEGIN
+CDsString CDsString::TempDirectory() {
+    const DWORD badEnvironment = 10;
+    wchar_t path[0x4000];
+    path[0] = 0;
+    if (!GetTempPathW(0x4000, path))
+        CDSApiException::CDSApiException_ThrowFromGetLastError();
+
+    CDsString result(path);
+    if (!result.Length())
+        CDSApiException::CDSApiException_ThrowFromWin32(badEnvironment);
+    const wchar_t* empty = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0);
+    if ((result.data ? result.data : empty)[result.Length() - 1] != L'\\') {
+        wchar_t separator[] = L"\\";
+        reinterpret_cast<_Globals*>(&result)->CDsStringInsertWide(result.Length(), 0, separator, 1);
+    }
+    if (!IsDirectory(result.data ? result.data : empty))
+        CDSApiException::CDSApiException_ThrowFromWin32(badEnvironment);
+    return result;
+}
+// !FUNC 0x0042d970 END

@@ -85,6 +85,19 @@ public:
     CDsString& Clear();
 // !DECL 0x0042dc50 END
 
+// !DECL 0x0042d310 BEGIN
+    static bool IsDirectory(const wchar_t* path);
+// !DECL 0x0042d310 END
+// !DECL 0x0042d330 BEGIN
+    static bool IsFile(const wchar_t* path);
+// !DECL 0x0042d330 END
+// !DECL 0x0042d8c0 BEGIN
+    CDSFileStream* OpenFile(uint mode) const;
+// !DECL 0x0042d8c0 END
+// !DECL 0x0042d970 BEGIN
+    static CDsString TempDirectory();
+// !DECL 0x0042d970 END
+
 // !DECL 0x00401350 BEGIN
     CDsString GetPathExtension() const;
 // !DECL 0x00401350 END
