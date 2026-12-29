@@ -45,7 +45,7 @@ TRAINING_SITES = {
 }
 
 
-def addresses(native, linker_map, training=False, extra_sites=None):
+def addresses(native, linker_map, training=False, extra_sites=None, named_sites=None):
     from eh.funcinfo import PEReader
     import match_leaf as leaf
 
@@ -60,6 +60,12 @@ def addresses(native, linker_map, training=False, extra_sites=None):
         sites.update(extra_sites)
     reference = dict(sites, **{key: original[symbol] for key, symbol in data.items()})
     symbols = dict(data, **{key: rows[va]["symbol"] for key, va in sites.items()})
+    # Compare in-progress functions without entering them in the match ledger.
+    for key, (va, symbol) in (named_sites or {}).items():
+        if key in symbols:
+            raise ValueError(f"duplicate probe site {key}")
+        reference[key] = va
+        symbols[key] = symbol
     table = linker_map.read_text(encoding="latin1")
     pe_header, = struct.unpack_from("<I", native, 60)
     timestamp, = struct.unpack_from("<I", native, pe_header + 8)
@@ -147,7 +153,7 @@ def run_process(work):
                 (work / frame_name(state)).write_bytes(displayed)
                 # DirectDraw may suppress a second present within the same
                 # refresh interval. Pace the desktop as well as the game clock.
-                time.sleep(options["interval"] / 1000)
+                time.sleep(options.get("presentInterval", options["interval"]) / 1000)
                 script.post({"type": "captured"})
             data.append(state)
             if not pixels or state["frame"] % 24 == 0:
