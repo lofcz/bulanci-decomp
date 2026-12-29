@@ -76,6 +76,11 @@ struct JpegCompInfo_layout {
     unsigned char rest[0x54 - 0x1c];
 };
 
+extern "C" const void* const JpegImageTable[];
+extern "C" const void* const JpegRasterTable[];
+extern "C" const void* const JpegReferenceTable[];
+extern "C" const void* const JpegStreamTable[];
+extern "C" const void* const JpegResourceTable[];
 // !PROLOGUE END
 
 // !FUNC 0x00431510 BEGIN
@@ -598,6 +603,27 @@ uchar CDSJpegImage::DecompressToImage(int* param_1, uint param_2, void* param_3)
 
 // !FUNC 0x00431cf0 BEGIN
 /* 431CF0-431D50 00060 */
-void* CDSJpegImage::CDSJpegImage_InitVtables(void* param_1) { STUB_BODY(); return 0; }
+CDSJpegImage::CDSJpegImage() {
+    raster.width = 0;
+    raster.height = 0;
+    raster.pixels = 0;
+    raster.mask = 0;
+    raster.bounds[0] = 0;
+    raster.bounds[1] = 0;
+    raster.bounds[2] = 0;
+    raster.bounds[3] = 0;
+    raster.subscribers.entries = 0;
+    raster.subscribers.count = 0;
+    raster.subscribers.size = 0;
+    raster.subscribers.growth = 8;
+    refs = 1;
+    chain = 0;
+    vtable = JpegImageTable;
+    raster.vtable = JpegRasterTable;
+    referencedVtable = JpegReferenceTable;
+    streamHost.vtable = JpegStreamTable;
+    resourceVtable = JpegResourceTable;
+    quality = 75;
+}
 // !FUNC 0x00431cf0 END
 

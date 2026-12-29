@@ -1,9 +1,10 @@
 #ifndef _C_D_S_JPEG_IMAGE
 #define _C_D_S_JPEG_IMAGE
 
-#include <globals.h>
+#include "CDSImage.h"
 
-class CDSJpegImage {
+class CDSJpegImage : public CDSImage {
+	int quality;
 public:
 	~CDSJpegImage();
 	// !DECL 0x00431510 BEGIN
@@ -132,7 +133,7 @@ public:
 	// !DECL 0x00431b70 END
 
 	// !DECL 0x00431cf0 BEGIN
-	/* 431CF0 */ void* CDSJpegImage_InitVtables(void* param_1);
+	/* 431CF0 */ CDSJpegImage();
 	// !DECL 0x00431cf0 END
 };
 
