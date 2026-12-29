@@ -1,4 +1,5 @@
 #include "CShot.h"
+#include "_Globals.h"
 
 // !FUNC 0x004170e0 BEGIN
 /* 4170E0-4170E6 00006 */
@@ -45,7 +46,21 @@ void* CShot::CShot_DtorScalar(uint flags) {
 
 // !FUNC 0x00417b30 BEGIN
 /* 417B30-417BC6 00096 */
-uchar CShot::CShot_ComputePelletRect(int* param_1, int* param_2, int param_3) { STUB_BODY(); return 0; }
+void CShot::CShot_ComputePelletRect(RECT* base, RECT* pellet, int index) {
+    if (facing != 0 && facing != 1) {
+        int width = sprite->width;
+        pellet->left = base->left + (base->right - base->left - width) * index / 4;
+        pellet->right = pellet->left + width;
+        pellet->top = base->top;
+        pellet->bottom = base->bottom;
+    } else {
+        int height = sprite->height;
+        pellet->top = base->top + (base->bottom - base->top - height) * index / 4;
+        pellet->bottom = pellet->top + height;
+        pellet->left = base->left;
+        pellet->right = base->right;
+    }
+}
 // !FUNC 0x00417b30 END
 
 // !FUNC 0x00417bd0 BEGIN
@@ -70,7 +85,11 @@ uchar CShot::CDSChain_AdjustThisOffset_ThisMinus84(int param_1) { STUB_BODY(); r
 
 // !FUNC 0x0041b1d0 BEGIN
 /* 41B1D0-41B203 00033 */
-uchar CShot::CShot_SchedulerTick(void* param_1) { STUB_BODY(); return 0; }
+void CShot::CShot_SchedulerTick(void* queue) {
+    if (!(timer.Scheduler_GetEventSlot(0)->flags & IDSUpdated::EventSlot::Suspended)) {
+        _Globals::Scheduler_EnqueueEvent(queue, 1, reinterpret_cast<uint>(timer.Scheduler_GetEventSlot(0)));
+    }
+}
 // !FUNC 0x0041b1d0 END
 
 // !FUNC 0x0041de60 BEGIN

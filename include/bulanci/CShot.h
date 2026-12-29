@@ -1,9 +1,26 @@
 #ifndef _C_SHOT
 #define _C_SHOT
 
-#include <globals.h>
+#include "CGameView.h"
+#include "CDSImage.h"
+#include "CDSUpdatedItem.h"
 
-class CShot {
+class CShot : public CGameView {
+	class Timer : public IDSUpdated {
+	public:
+		virtual uchar* GetInterfaceTypeInfo();
+		virtual CDSObject* GetOwner();
+		virtual void Release();
+		virtual void OnTimer(uint index);
+	};
+	Timer timer;
+	CDSImage::Raster* sprite;
+	uchar facing;
+	uchar shooter;
+	uchar shotType;
+	uchar activePellets;
+	bool expired;
+	int spread;
 public:
 	~CShot();
 	// !DECL 0x004170e0 BEGIN
@@ -28,7 +45,7 @@ public:
 	/* 417190 */ void* CShot_DtorScalar(uint flags);
 	// !DECL 0x00417190 END
 	// !DECL 0x00417b30 BEGIN
-	/* 417B30 */ uchar CShot_ComputePelletRect(int* param_1, int* param_2, int param_3);
+	/* 417B30 */ void CShot_ComputePelletRect(RECT* base, RECT* pellet, int index);
 	// !DECL 0x00417b30 END
 	// !DECL 0x00417bd0 BEGIN
 	/* 417BD0 */ void CShot_Draw();
@@ -43,7 +60,7 @@ public:
 	/* 41A980 */ uchar CDSChain_AdjustThisOffset_ThisMinus84(int param_1);
 	// !DECL 0x0041a980 END
 	// !DECL 0x0041b1d0 BEGIN
-	/* 41B1D0 */ uchar CShot_SchedulerTick(void* param_1);
+	/* 41B1D0 */ void CShot_SchedulerTick(void* queue);
 	// !DECL 0x0041b1d0 END
 	// !DECL 0x0041de60 BEGIN
 	/* 41DE60 */ uint TraceCollision(int* param_1, int* param_2, uchar* param_3);
