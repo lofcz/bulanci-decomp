@@ -385,8 +385,7 @@ void CDSGZipStream::InitClone(CDSGZipStream* other) {
         other->backingStream->GetOwner()->CheckedCast(IDSClonable::InterfaceId))->Clone();
     if (backingStream)
         backingStream->Release();
-    if (copy)
-        backingStream = static_cast<IDSStream*>(copy->CheckedCast(streamInterface.id));
+    backingStream.Attach(copy, streamInterface);
     baseOffset = other->baseOffset;
     flags = Read;
     AllocateBuffers();

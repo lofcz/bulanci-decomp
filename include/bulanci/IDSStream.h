@@ -91,8 +91,7 @@ class CDSStreamReference {
 public:
     explicit CDSStreamReference(T* value = 0) : object(value) {}
     CDSStreamReference(CDSObject* owner, const CDSClassRegistry& type) : object(0) {
-        if (owner)
-            object = static_cast<T*>(owner->CheckedCast(type.id));
+        Attach(owner, type);
     }
     // !FUNC 0x004344c0 BEGIN
     ~CDSStreamReference() {
@@ -105,6 +104,12 @@ public:
     operator T*() const { return object; }
     bool operator!() const { return object == 0; }
     void operator=(T* value) { object = value; }
+    T* Attach(CDSObject* owner, const CDSClassRegistry& type) {
+        if (owner)
+            object = static_cast<T*>(owner->CheckedCast(type.id));
+        return object;
+    }
+
     void Reset(T* value) {
         if (object)
             object->ReleaseObject();
