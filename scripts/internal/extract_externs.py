@@ -78,6 +78,10 @@ DECLARATIONS = {
     # GUID_SysKeyboard and c_dfDIKeyboard selected by CDirectKeyb.
     "DAT_00486d70": "const struct _GUID DAT_00486d70",
     "DAT_0048af54": "const struct _DIDATAFORMAT DAT_0048af54",
+    # Player colors, palette lookup data and team colors.
+    "DAT_00481a60": "unsigned char DAT_00481a60[]",
+    "DAT_004aeb20": "unsigned int DAT_004aeb20[]",
+    "DAT_004aef24": "unsigned int DAT_004aef24[]",
     # Sound indices selected by CBulanek at 4166B0, 416670 and 416690.
     "DAT_004aef88": "unsigned int DAT_004aef88[]",
     "DAT_004aef98": "unsigned int DAT_004aef98[]",
