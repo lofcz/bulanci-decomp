@@ -1,15 +1,11 @@
 #ifndef _C_GAME_VIEW
 #define _C_GAME_VIEW
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CGameView {
+class CGameView : public CDSView {
     friend class CGaming;
-    uchar unknown00[0x20];
-    RECT bounds;
-    uchar unknown30[0x44 - 0x30];
-    ushort viewFlags;
-    uchar unknown46[0x68 - 0x46];
+protected:
     uchar state68;
     uchar active;
     uchar state6A;
@@ -23,18 +19,12 @@ public:
 	// !DECL 0x00416f30 BEGIN
 	/* 416F30 */ uchar* CGameView_GetClassTable();
 	// !DECL 0x00416f30 END
-	// !DECL 0x00416f50 BEGIN
-	/* 416F50 */ int CGameView_GetSpatialBucketKey();
-	// !DECL 0x00416f50 END
-	// !DECL 0x00417030 BEGIN
-	/* 417030 */ uchar CShot_SubobjectCtor(uchar param_1);
-	// !DECL 0x00417030 END
 	// !DECL 0x00417210 BEGIN
-	/* 417210 */ RECT* CGameView_GetWorldCollisionRect(RECT* result);
+	/* 417210 */ virtual RECT* GetWorldCollisionRect(RECT* result) const;
 	// !DECL 0x00417210 END
-	// !DECL 0x00417f40 BEGIN
-	/* 417F40 */ uint CGameView_LookupBulletFrameStrip(uchar param_1, int param_2, uchar param_3);
-	// !DECL 0x00417f40 END
+	// !DECL 0x00416f50 BEGIN
+	/* 416F50 */ virtual int GetSpatialBucketKey() const;
+	// !DECL 0x00416f50 END
 	// !DECL 0x00418290 BEGIN
 	/* 418290 */ uchar CLevelScript_FireOnSlotPlaced_FromView(uchar param_1, uchar param_2, uchar param_3);
 	// !DECL 0x00418290 END
@@ -53,9 +43,6 @@ public:
 	// !DECL 0x0041acf0 BEGIN
 	/* 41ACF0 */ void CGameView_OnEvent(short param_1, uint param_2, uint* param_3);
 	// !DECL 0x0041acf0 END
-	// !DECL 0x00439720 BEGIN
-	/* 439720 */ void TM_SetFrameDelayOverrideMs(int param_1);
-	// !DECL 0x00439720 END
 
 	// !DECL 0x00416590 BEGIN
 	/* 416590 */ void CGameView_InitGamingFields();
@@ -76,5 +63,6 @@ public:
 	/* 42C190 */ uchar CGameView_RemoveFromSiblingAnchor(int param_1);
 	// !DECL 0x0042c190 END
 };
+STATIC_ASSERT(sizeof(CGameView) == 0x88);
 
 #endif

@@ -89,12 +89,6 @@ public:
 	// !DECL 0x004224a0 BEGIN
 	/* 4224A0 */ static uchar CStartGame2_AssignBindingLabelFromScanCode(uchar param_1, uchar param_2);
 	// !DECL 0x004224a0 END
-	// !DECL 0x0042d7a0 BEGIN
-	/* 42D7A0 */ uchar CDsString_CompareHandles(uint* param_1);
-	// !DECL 0x0042d7a0 END
-	// !DECL 0x0042ec40 BEGIN
-	/* 42EC40 */ uint CStartGame2_EnqueueEvent(ushort param_1, ushort param_2, uint param_3, uint param_4);
-	// !DECL 0x0042ec40 END
 
 	// !DECL 0x004104f0 BEGIN
 	/* 4104F0 */ void* CStartGame2_ctor(uchar param_1);

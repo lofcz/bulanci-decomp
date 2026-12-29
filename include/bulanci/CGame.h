@@ -64,6 +64,7 @@ class CGame {
     CGaming* gaming;
     CDynPtrArray events;
 public:
+    uchar ColorCount() const { return config.defaults.field6; }
 	// !DECL 0x004125b0 BEGIN
 	/* 4125B0 */ bool IsPlayerAliveForLastMan(uchar slot) const;
 	// !DECL 0x004125b0 END
@@ -145,9 +146,6 @@ public:
 	// !DECL 0x00416407 BEGIN
 	/* 416407 */ uint Catch_00416407();
 	// !DECL 0x00416407 END
-	// !DECL 0x004180c0 BEGIN
-	/* 4180C0 */ uchar CGaming_OnNetMsg_t11_PlayerDie(uchar param_1);
-	// !DECL 0x004180c0 END
 	// !DECL 0x004185a0 BEGIN
 	/* 4185A0 */ uchar CGame_OnNetMsg_t15_FireOnNetCustom(uint param_1);
 	// !DECL 0x004185a0 END
@@ -160,24 +158,12 @@ public:
 	// !DECL 0x0041d2c0 BEGIN
 	/* 41D2C0 */ uchar CGame_OnNetMsg_t13_PlaceSpecialPickup(int* param_1);
 	// !DECL 0x0041d2c0 END
-	// !DECL 0x0041f010 BEGIN
-	/* 41F010 */ uchar CGame_OnNetMsg_t19_PlayerPickedUpWorldObj(uchar param_1, uchar param_2, uchar param_3);
-	// !DECL 0x0041f010 END
-	// !DECL 0x0041f030 BEGIN
-	/* 41F030 */ uchar CGame_OnNetMsg_t14_PlayerPickedUpSpecial(uchar param_1);
-	// !DECL 0x0041f030 END
-	// !DECL 0x00420510 BEGIN
-	/* 420510 */ uchar CGaming_OnNetMsg_t10_Hit(uchar param_1, uchar param_2, int* param_3);
-	// !DECL 0x00420510 END
 	// !DECL 0x004209b0 BEGIN
 	/* 4209B0 */ uint CGame_DispatchPlayerAction(uchar param_1, uchar param_2, char param_3);
 	// !DECL 0x004209b0 END
 	// !DECL 0x004209f0 BEGIN
 	/* 4209F0 */ uchar CGaming_OnNetMsg_t0d_PlayerState(uchar param_1, uchar param_2, int* param_3);
 	// !DECL 0x004209f0 END
-	// !DECL 0x00420a70 BEGIN
-	/* 420A70 */ uchar CGame_OnNetMsg_t0e_PrimaryAction(uchar param_1);
-	// !DECL 0x00420a70 END
 	// !DECL 0x00428e20 BEGIN
 	/* 428E20 */ uchar CDSChain_AdjustThisOffset_ThisMinus18(int param_1);
 	// !DECL 0x00428e20 END

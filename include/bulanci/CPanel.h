@@ -1,10 +1,19 @@
 #ifndef _C_PANEL
 #define _C_PANEL
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CPanel {
+class CPanel : public CDSView {
+    CGame* game;
+    uchar playerCount;
+    uchar unknown6D[3];
+    CDSObject* resources[2];
+    CDSView* ammoLabels[4];
+    CDSView* weaponStrips[4];
 public:
+	// !DECL 0x00427c90 BEGIN
+	/* 427C90 */ void UpdatePlayerAmmoStrip(CBulanek* actor);
+	// !DECL 0x00427c90 END
 	// !DECL 0x00426ce0 BEGIN
 	/* 426CE0 */ void CPanel_OnEvent(short param_1);
 	// !DECL 0x00426ce0 END

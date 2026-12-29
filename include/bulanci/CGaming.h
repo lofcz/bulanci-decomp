@@ -1,20 +1,50 @@
 #ifndef _C_GAMING
 #define _C_GAMING
 
-#include <globals.h>
+#include "CDSView.h"
+class CDSRegisteredObject;
+class CDSRect;
 
-class CGaming {
-    enum { PlayerSlot = 32, PlayerCount = 4, SlotCount = 128 };
-    uchar unknown00[0xc8];
+class CGaming : public CDSView {
+    friend class CBulanek;
+    enum { PlayerSlot = 32, OpponentSlot = 36, PlayerCount = 4, SlotCount = 128 };
+    uchar unknown68[0x88 - 0x68];
+    ODSImage* bulletFrames[16];
     CGameView* objects[SlotCount];
     uchar unknown2C8[0x31c - 0x2c8];
     CDSView* entityRoot;
-    CDSView* scorePanel;
+    CPanel* scorePanel;
     uchar unknown324[0x338 - 0x324];
     int roundEndWait;
     uchar unknown33C[0x341 - 0x33c];
     uchar registerMode;
 public:
+	// !DECL 0x004180c0 BEGIN
+	/* 4180C0 */ void OnRemoteReload(uchar slot);
+	// !DECL 0x004180c0 END
+	// !DECL 0x0041f010 BEGIN
+	/* 41F010 */ void OnRemotePickup(uchar slot, uchar kind, uchar itemSlot);
+	// !DECL 0x0041f010 END
+	// !DECL 0x0041f030 BEGIN
+	/* 41F030 */ void OnRemoteSpecialPickup(uchar slot);
+	// !DECL 0x0041f030 END
+	// !DECL 0x00420510 BEGIN
+	/* 420510 */ void OnRemoteRespawn(uchar slot, uchar direction, const int* position);
+	// !DECL 0x00420510 END
+	// !DECL 0x00420a70 BEGIN
+	/* 420A70 */ void OnRemotePrimaryAction(uchar slot);
+	// !DECL 0x00420a70 END
+    struct BulletFrameSet {
+        uchar unknown00[8];
+        CDSRegisteredObject** images;
+    };
+	// !DECL 0x00417f40 BEGIN
+	/* 417F40 */ ODSImage* LookupBulletFrameStrip(uchar direction, const BulletFrameSet* custom, uchar kind);
+	// !DECL 0x00417f40 END
+	// !DECL 0x00418300 BEGIN
+	/* 418300 */ CGameView* SpatialQuery(const CDSRect& proposed, const CDSRect& previous, CDSRect* overlap,
+	                                     bool includePrevious, bool excludeFlagged);
+	// !DECL 0x00418300 END
 	// !DECL 0x004169a0 BEGIN
 	/* 4169A0 */ void PostTeamScoreHudEvent(uchar team, uchar player, uchar value);
 	// !DECL 0x004169a0 END
@@ -48,15 +78,21 @@ public:
 	// !DECL 0x004168a0 BEGIN
 	/* 4168A0 */ uchar CGaming_OnKeyUp(char param_1);
 	// !DECL 0x004168a0 END
+	// !DECL 0x004168d0 BEGIN
+	/* 4168D0 */ CGameView* CGaming_GetObjectAtSlotUnchecked(uchar slot);
+	// !DECL 0x004168d0 END
 	// !DECL 0x004168e0 BEGIN
 	/* 4168E0 */ bool CGaming_IsRoundEndTransitionComplete();
 	// !DECL 0x004168e0 END
 	// !DECL 0x004168f0 BEGIN
-	/* 4168F0 */ void CGaming_PostMouseMoveToOccupiedHudSlot(uchar param_1);
+	/* 4168F0 */ void PostRespawnForDeadPlayer();
 	// !DECL 0x004168f0 END
 	// !DECL 0x00416940 BEGIN
 	/* 416940 */ int CGaming_CountActiveEntities();
 	// !DECL 0x00416940 END
+	// !DECL 0x00416970 BEGIN
+	/* 416970 */ int CountScriptOpponents();
+	// !DECL 0x00416970 END
 	// !DECL 0x00419ca0 BEGIN
 	/* 419CA0 */ void CGaming_UnregisterAndRemoveObject(uchar param_1);
 	// !DECL 0x00419ca0 END
@@ -138,12 +174,6 @@ public:
 	// !DECL 0x00429f70 BEGIN
 	/* 429F70 */ uchar CGaming_SyncKeyLatchAfterModal(uint* param_1);
 	// !DECL 0x00429f70 END
-	// !DECL 0x00439880 BEGIN
-	/* 439880 */ void CGaming_ArmTrackMgrSchedulerIfUnpaused(CDSVideoPlayer* param_1);
-	// !DECL 0x00439880 END
-	// !DECL 0x00439970 BEGIN
-	/* 439970 */ uchar CGaming_PauseClockIfActive(CDSVideoPlayer* param_1);
-	// !DECL 0x00439970 END
 	// !DECL 0x0043aa70 BEGIN
 	/* 43AA70 */ uchar CGaming_PreMatchModal_RestartDeferredAudio(void* param_1);
 	// !DECL 0x0043aa70 END

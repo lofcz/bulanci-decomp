@@ -1,5 +1,10 @@
 #include "CPanel.h"
 
+// !FUNC 0x00427c90 BEGIN
+/* 427C90-427D31 000A1 */
+void CPanel::UpdatePlayerAmmoStrip(CBulanek*) { STUB_BODY(); }
+// !FUNC 0x00427c90 END
+
 // !FUNC 0x00426ce0 BEGIN
 /* 426CE0-426D70 00090 */
 void CPanel::CPanel_OnEvent(short param_1) { STUB_BODY(); }

@@ -1,12 +1,9 @@
 #include "CGaming.h"
 #include "CGameView.h"
-#include "CStartGame2.h"
-
-// The event receiver is at +0x10 in both panel types. 0x42ec40 is still
-// declared under CStartGame2 in the old mapping.
-static inline CStartGame2* eventReceiver(CDSView* view) {
-    return reinterpret_cast<CStartGame2*>(reinterpret_cast<uchar*>(view) + 0x10);
-}
+#include "CBulanek.h"
+#include "CPanel.h"
+#include "CDSClassRegistry.h"
+#include "CDSRect.h"
 
 // !FUNC 0x00412520 BEGIN
 /* 412520-41254A 0002A */
@@ -55,6 +52,13 @@ uchar CGaming::CGaming_OnKeyDown(char param_1) { STUB_BODY(); return 0; }
 uchar CGaming::CGaming_OnKeyUp(char param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004168a0 END
 
+// !FUNC 0x004168d0 BEGIN
+/* 4168D0-4168DF 0000F */
+CGameView* CGaming::CGaming_GetObjectAtSlotUnchecked(uchar slot) {
+    return objects[slot];
+}
+// !FUNC 0x004168d0 END
+
 // !FUNC 0x004168e0 BEGIN
 /* 4168E0-4168EB 0000B */
 bool CGaming::CGaming_IsRoundEndTransitionComplete() {
@@ -66,7 +70,15 @@ bool CGaming::CGaming_IsRoundEndTransitionComplete() {
 
 // !FUNC 0x004168f0 BEGIN
 /* 4168F0-416933 00043 */
-void CGaming::CGaming_PostMouseMoveToOccupiedHudSlot(uchar param_1) { STUB_BODY(); }
+void CGaming::PostRespawnForDeadPlayer() {
+    for (int i = 0; i < PlayerCount; ++i) {
+        CBulanek* player = static_cast<CBulanek*>(objects[PlayerSlot + i]);
+        if (player && player->death) {
+            PostEvent(0x200, 0xf6, reinterpret_cast<uint>(player), 0);
+            return;
+        }
+    }
+}
 // !FUNC 0x004168f0 END
 
 // !FUNC 0x00416940 BEGIN
@@ -85,12 +97,27 @@ int CGaming::CGaming_CountActiveEntities() {
 }
 // !FUNC 0x00416940 END
 
+// !FUNC 0x00416970 BEGIN
+/* 416970-416991 00021 */
+int CGaming::CountScriptOpponents() {
+    int count = 0;
+    CGameView** opponent = objects + OpponentSlot;
+    int remaining = PlayerCount;
+    do {
+        if (*opponent)
+            ++count;
+        ++opponent;
+    } while (--remaining);
+    return count;
+}
+// !FUNC 0x00416970 END
+
 // !FUNC 0x004169a0 BEGIN
 /* 4169A0-416A03 00063 */
 void CGaming::PostTeamScoreHudEvent(uchar team, uchar player, uchar value) {
     if (team < 3 && scorePanel) {
-        eventReceiver(entityRoot)->CStartGame2_EnqueueEvent(0x400, 0xee, (team << 8) + player, value);
-        eventReceiver(scorePanel)->CStartGame2_EnqueueEvent(0x400, 0xee, (team << 8) + player, value);
+        entityRoot->SendEvent(0x400, 0xee, (team << 8) + player, value);
+        scorePanel->SendEvent(0x400, 0xee, (team << 8) + player, value);
     }
 }
 // !FUNC 0x004169a0 END
@@ -99,11 +126,75 @@ void CGaming::PostTeamScoreHudEvent(uchar team, uchar player, uchar value) {
 /* 416A10-416A68 00058 */
 void CGaming::PostOpposingHudEvent(uchar team, uchar player, uchar value) {
     if (scorePanel) {
-        eventReceiver(scorePanel)->CStartGame2_EnqueueEvent(0x400, 0xef, (team << 8) + player, value);
-        eventReceiver(entityRoot)->CStartGame2_EnqueueEvent(0x400, 0xef, (team << 8) + player, value);
+        scorePanel->SendEvent(0x400, 0xef, (team << 8) + player, value);
+        entityRoot->SendEvent(0x400, 0xef, (team << 8) + player, value);
     }
 }
 // !FUNC 0x00416a10 END
+
+// !FUNC 0x00417f40 BEGIN
+/* 417F40-417F74 00034 */
+ODSImage* CGaming::LookupBulletFrameStrip(uchar direction, const BulletFrameSet* custom, uchar kind) {
+    if (!custom)
+        return bulletFrames[direction + kind * 4];
+    return reinterpret_cast<ODSImage*>(custom->images[direction]->TryCast(0xd));
+}
+// !FUNC 0x00417f40 END
+
+// !FUNC 0x004180c0 BEGIN
+/* 4180C0-4180D4 00014 */
+void CGaming::OnRemoteReload(uchar slot) {
+    static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(slot))->CBulanek_ResetAmmoAndPlayReload();
+}
+// !FUNC 0x004180c0 END
+
+// !FUNC 0x00418300 BEGIN
+/* 418300-4183C1 000C1 */
+CGameView* CGaming::SpatialQuery(const CDSRect& proposed, const CDSRect& previous, CDSRect* overlap,
+                                 bool includePrevious, bool excludeFlagged) {
+    CGameView* view = static_cast<CGameView*>(entityRoot->children.GetFirst());
+    while (view) {
+        if (view->active) {
+            view->GetWorldCollisionRect(overlap);
+            CDSRect clipped = proposed;
+            if (!clipped.Intersect(*overlap).IsEmpty() &&
+                (includePrevious || !previous.Overlaps(*overlap)) &&
+                (!excludeFlagged || !view->state6A))
+                return view;
+        }
+        view = static_cast<CGameView*>(view->nextSibling());
+    }
+    return 0;
+}
+// !FUNC 0x00418300 END
+
+// !FUNC 0x0041f010 BEGIN
+/* 41F010-41F02E 0001E */
+void CGaming::OnRemotePickup(uchar slot, uchar kind, uchar itemSlot) {
+    static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(slot))->ApplyPickup(kind, itemSlot);
+}
+// !FUNC 0x0041f010 END
+
+// !FUNC 0x0041f030 BEGIN
+/* 41F030-41F048 00018 */
+void CGaming::OnRemoteSpecialPickup(uchar slot) {
+    static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(slot))->ApplyPickup(1, 100);
+}
+// !FUNC 0x0041f030 END
+
+// !FUNC 0x00420510 BEGIN
+/* 420510-420530 00020 */
+void CGaming::OnRemoteRespawn(uchar slot, uchar direction, const int* position) {
+    static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(slot))->Respawn(true, direction, position);
+}
+// !FUNC 0x00420510 END
+
+// !FUNC 0x00420a70 BEGIN
+/* 420A70-420A84 00014 */
+void CGaming::OnRemotePrimaryAction(uchar slot) {
+    static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(slot))->TriggerPrimaryActionAndBroadcast();
+}
+// !FUNC 0x00420a70 END
 
 // !FUNC 0x00419ca0 BEGIN
 /* 419CA0-419D14 00074 */
@@ -241,16 +332,6 @@ uchar CGaming::CGaming_ClearSchedulerSlotFlags(int param_1) { STUB_BODY(); retur
 /* 429F70-429FFB 0008B */
 uchar CGaming::CGaming_SyncKeyLatchAfterModal(uint* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00429f70 END
-
-// !FUNC 0x00439880 BEGIN
-/* 439880-4398B0 00030 */
-void CGaming::CGaming_ArmTrackMgrSchedulerIfUnpaused(CDSVideoPlayer* param_1) { STUB_BODY(); }
-// !FUNC 0x00439880 END
-
-// !FUNC 0x00439970 BEGIN
-/* 439970-43998E 0001E */
-uchar CGaming::CGaming_PauseClockIfActive(CDSVideoPlayer* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00439970 END
 
 // !FUNC 0x0043aa70 BEGIN
 /* 43AA70-43AADE 0006E */

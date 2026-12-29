@@ -193,11 +193,6 @@ void* CGame::CGame_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
 uint CGame::Catch_00416407() { STUB_BODY(); return 0; }
 // !FUNC 0x00416407 END
 
-// !FUNC 0x004180c0 BEGIN
-/* 4180C0-4180D4 00014 */
-uchar CGame::CGaming_OnNetMsg_t11_PlayerDie(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004180c0 END
-
 // !FUNC 0x004185a0 BEGIN
 /* 4185A0-4185BF 0001F */
 uchar CGame::CGame_OnNetMsg_t15_FireOnNetCustom(uint param_1) { STUB_BODY(); return 0; }
@@ -218,21 +213,6 @@ uchar CGame::CGame_OnNetMsg_t18_PlaceWorldPickup(uint param_1, uint param_2, int
 uchar CGame::CGame_OnNetMsg_t13_PlaceSpecialPickup(int* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0041d2c0 END
 
-// !FUNC 0x0041f010 BEGIN
-/* 41F010-41F02E 0001E */
-uchar CGame::CGame_OnNetMsg_t19_PlayerPickedUpWorldObj(uchar param_1, uchar param_2, uchar param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x0041f010 END
-
-// !FUNC 0x0041f030 BEGIN
-/* 41F030-41F048 00018 */
-uchar CGame::CGame_OnNetMsg_t14_PlayerPickedUpSpecial(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0041f030 END
-
-
-// !FUNC 0x00420510 BEGIN
-/* 420510-420530 00020 */
-uchar CGame::CGaming_OnNetMsg_t10_Hit(uchar param_1, uchar param_2, int* param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x00420510 END
 
 // !FUNC 0x004209b0 BEGIN
 /* 4209B0-4209EE 0003E */
@@ -243,11 +223,6 @@ uint CGame::CGame_DispatchPlayerAction(uchar param_1, uchar param_2, char param_
 /* 4209F0-420A64 00074 */
 uchar CGame::CGaming_OnNetMsg_t0d_PlayerState(uchar param_1, uchar param_2, int* param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x004209f0 END
-
-// !FUNC 0x00420a70 BEGIN
-/* 420A70-420A84 00014 */
-uchar CGame::CGame_OnNetMsg_t0e_PrimaryAction(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00420a70 END
 
 // !FUNC 0x00428e20 BEGIN
 /* 428E20-428E28 00008 */
