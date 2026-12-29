@@ -716,6 +716,8 @@ def sync(
         "funcs_matched_preserved": 0,
         "funcs_orphaned": 0,
     }
+    if not body_cache and (WORKSPACE_PATH / unit.configPath / "matches.jsonl").is_file():
+        return stats
 
     # Track which addresses we successfully placed; orphans = leftover.
     placed_addrs: set[int] = set()

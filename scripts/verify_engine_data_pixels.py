@@ -31,7 +31,7 @@ def pixel_bindings(unit):
     from verify_crt import leaf, require
 
     path = leaf.ROOT / "src/bulanci/CDSImage.cpp"
-    markers = check_matches.markers(path)
+    markers = check_matches.source_bodies(path)
     debug = [s for s in unit.sections.values() if s.name == ".debug$S"]
     module, = [s for s in debug if not s.comdat]
     bindings = {}

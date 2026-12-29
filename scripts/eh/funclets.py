@@ -281,7 +281,7 @@ def candidates(rows, objects, trusted):
                 va, host = _virtual_address(coff, source, name, rows, units)
             else:
                 va = _caller_address(name, source, callers[name], units)
-            bodies = check_matches.markers(leaf.ROOT / source).get(va, ())
+            bodies = check_matches.source_bodies(leaf.ROOT / source).get(va, ())
             if len(bodies) != 1 or check_matches.FORBIDDEN.search(bodies[0]):
                 continue
             address = _anchor(coff, source, name, va, rows, trusted, reader, infos, registered, host)

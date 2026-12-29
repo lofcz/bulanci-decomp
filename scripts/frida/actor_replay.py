@@ -62,19 +62,14 @@ def methods(data, names):
 
 def build(work):
     import match_leaf as leaf
+    import source_index
 
     # Keep the query and overlap helpers alongside movement as in the
     # game. Require code and relocations to match the complete units.
     for name, targets in METHODS.items():
         unit = ROOT / "src/bulanci" / (name + ".cpp")
-        source = unit.read_text()
-        parts = [source.partition("// !FUNC")[0]]
-        for va in targets:
-            marker = "// !FUNC 0x" + va
-            part, = re.findall(marker + r" BEGIN(.*?)" + marker + r" END", source, re.S)
-            parts.append(part)
         subset = work / unit.name
-        subset.write_text("\n".join(parts))
+        subset.write_text(source_index.subset(unit, targets))
         complete = dict(methods(leaf.compile_unit(unit), targets.values()))
         obj = leaf.compile_unit(subset, inline_level=1)
         if complete != dict(methods(obj, targets.values())):

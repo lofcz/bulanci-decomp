@@ -98,21 +98,20 @@ def methods(obj, unit):
 
 def subset_object(work, name):
     import match_leaf as leaf
+    import source_index
 
     # Avoid linking unrelated font persistence and file system dependencies.
     # Verify the exact text section and every relocation against the full unit.
     unit = ROOT / f"src/bulanci/{name}.cpp"
-    source = unit.read_text()
-    parts = [source.split("// !PROLOGUE END")[0]]
-    if name == "CDsString":
-        start = source.index("template<int Capacity>\nvoid CDsNarrowConverter")
-        parts.append(source[start:source.index("// !FUNC", start)])
-    for va in METHODS[name]:
-        marker = f"// !FUNC 0x{va}"
-        body, = re.findall(marker + r" BEGIN(.*?)" + marker + r" END", source, re.S)
-        parts.append(body)
     subset = work / unit.name
-    subset.write_text("\n".join(parts))
+    if name == "CDsString":
+        source = unit.read_text()
+        start = source.index("template<int Capacity>\nvoid CDsNarrowConverter")
+        end = source.index("template void CDsNarrowConverter", start)
+        subset.write_text(source_index.prefix(unit) + source[start:end] +
+                          "template void CDsNarrowConverter<1024>::Convert(const wchar_t*, uint);\n")
+    else:
+        subset.write_text(source_index.subset(unit, METHODS[name]))
     complete = dict(methods(leaf.compile_unit(unit), name))
     obj = leaf.compile_unit(subset, inline_level=1)
     for symbol, data in methods(obj, name):

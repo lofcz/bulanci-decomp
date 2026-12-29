@@ -67,7 +67,7 @@ class MarkerTest(unittest.TestCase):
         body = review.call_args.args[3]
         for invalid in ("__asm { lodsb }", "_emit 0x90", "volatile int x"):
             with self.subTest(invalid=invalid), patch.object(
-                    check_matches, "markers", return_value={va: [body + invalid]}), self.assertRaises(ValueError):
+                    check_matches, "source_bodies", return_value={va: [body + invalid]}), self.assertRaises(ValueError):
                 marker_address(self.coff, self.source, self.name)
 
     def test_file_identity(self):

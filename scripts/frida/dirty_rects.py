@@ -40,12 +40,13 @@ def build(leaf, work):
     # Keep unrelated static initializers and DirectDraw imports out of the
     # DLL. Check all nine COMDATs and their relocations against the full TU.
     path = ROOT / "src/bulanci/CDSApp.cpp"
-    source = path.read_text()
-    parts = [source.split("// !PROLOGUE END")[0]]
+    import source_index
+    parts = [path.read_text().split("const wchar_t* windowedValueName")[0]]
+    methods = source_index.bodies(path)
     for va in APP_METHODS:
-        marker = f"// !FUNC 0x00{va}"
-        body, = re.findall(marker + r" BEGIN(.*?)" + marker + r" END", source, re.S)
-        parts.append(body)
+        if va != "429880":
+            body, = methods[int(va, 16)]
+            parts.append(body)
     test = work / path.name
     test.write_text("\n".join(parts))
     obj = leaf.compile_unit(test, inline_level=1)

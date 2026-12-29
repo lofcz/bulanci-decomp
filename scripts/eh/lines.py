@@ -1,4 +1,4 @@
-"""Corroborate a source marker with VC8 /Z7 CodeView records for an EH owner."""
+"""Corroborate an EH owner's source definition with VC8 /Z7 CodeView records."""
 
 import hashlib
 import re
@@ -7,6 +7,7 @@ from collections import defaultdict
 
 import check_matches
 import match_leaf as leaf
+import source_index
 
 
 def _need(ok, reason):
@@ -131,19 +132,11 @@ def marker_address(coff, source, name):
         and re.search(r"\b" + re.escape(display) + r"\s*\(", content[first - 1]),
         "procedure does not match its source definition",
     )
-    markers = []
-    for i, line in enumerate(content, 1):
-        match = re.fullmatch(r"\s*//\s*!FUNC\s+(0x[\da-f]+)\s+(BEGIN|END)\s*", line, re.I)
-        if match:
-            markers.append((i, int(match[1], 16), match[2].upper()))
-    va, = [a for (i, a, start), (j, b, end) in zip(markers, markers[1:])
-           if i < first <= last < j and a == b and start == "BEGIN" and end == "END"]
-    body, = check_matches.markers(path).get(va, ())
-    _need(0 < va < 1 << 32 and display in body, "invalid source marker")
+    va = source_index.locate(path, name, first, last)
+    body, = check_matches.source_bodies(path).get(va, ())
+    _need(0 < va < 1 << 32 and display in body, "invalid source definition")
     size = primary.size
     if "__asm" in body:
-        # A marker identifies the retail method even when the rebuilt frame
-        # differs. Only a full COFF comparison can credit the rebuilt code.
         import image_ranges
         target = image_ranges.reviewed().get(va)
         _need(target and target[2] == display, "unreviewed image method")

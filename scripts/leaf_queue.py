@@ -17,14 +17,14 @@ import pefile
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "config/bulanci"
-MARKER = re.compile(r"// !FUNC (0x[\da-fA-F]+) BEGIN(.*?)// !FUNC \1 END", re.S)
 
 
 def sources():
+    import check_matches
     result = defaultdict(list)
-    for path in sorted((ROOT / "src/bulanci").glob("*.cpp")):
-        for match in MARKER.finditer(path.read_text(errors="replace")):
-            result[int(match[1], 16)].append((path.name, "STUB_BODY" in match[2]))
+    for va, row in check_matches.submissions().items():
+        if row["source"].endswith(".cpp"):
+            result[va].append((Path(row["source"]).name, False))
     return result
 
 

@@ -15,6 +15,7 @@ import time
 
 import match_leaf as leaf
 import library_build
+import source_index
 
 ROOT = leaf.ROOT
 BUILD = ROOT / "build"
@@ -63,21 +64,8 @@ def submissions(live=False):
     return dict(sorted(entries.items()))
 
 
-@lru_cache(maxsize=256)
-def source_markers(path, mtime):
-    content = path.read_text(errors="replace")
-    bodies = defaultdict(list)
-    for kind, address, body in re.findall(
-            r"//\s*!(FUNC|DECL)\s+(0x[\da-f]+)\s+BEGIN(.*?)//\s*!\1\s+\2\s+END",
-            content, flags=re.I | re.S):
-        body = re.sub(r"/\*.*?\*/|//[^\n]*", "", body, flags=re.S)
-        if kind == "FUNC" or "{" in body:
-            bodies[int(address, 16)].append(body)
-    return dict(bodies)
-
-
-def markers(path):
-    return source_markers(path, path.stat().st_mtime_ns) if path.is_file() else {}
+def source_bodies(path):
+    return source_index.bodies(path)
 
 
 def review_body(source, va, size, body):
@@ -94,6 +82,55 @@ def review_body(source, va, size, body):
                 allowed = True
                 continue
         raise ValueError("source review required for " + bad.group())
+
+
+THREAD_FIELDS = {
+    "include/bulanci/CDSAudioPlayer.h": ("uchar active", "uchar refillPending", "uchar refilling"),
+    "include/bulanci/CDSDsmFile.h": ("int pendingFrames",),
+    "include/bulanci/CDSWorkingThread.h": ("bool finished",),
+}
+MACRO_UNITS = {"CDSImage", "CDSRasterBlit", "CDSBlit", "CDSJpegImage"}
+MACRO = re.compile(r"^#define\s+\w+(?:[^\n]*\\\n)*[^\n]*", re.M)
+
+
+def review_source(source, text):
+    code = source_index.mask(text)
+    if not FORBIDDEN.search(code):
+        return
+    for field in THREAD_FIELDS.get(source, ()):
+        code = code.replace("volatile " + field + ";", field + ";", 1)
+    if source == "src/bulanci/ATLThreadACP.cpp":
+        code = code.replace("InterlockedExchange(volatile long* target, long value);",
+                            "InterlockedExchange(long* target, long value);", 1)
+    if "__asm" in code:
+        import image_ranges
+        allowed = []
+        unit = Path(source).stem
+        if source == f"src/bulanci/{unit}.cpp" and unit in MACRO_UNITS:
+            allowed.extend(m.span() for m in MACRO.finditer(code))
+        if source == "src/bulanci/CDSImage.cpp":
+            for m in re.finditer(r"static (?:uint|void) (?:Read|Write)(?:Packed|Bytes)\([^;{}]*\)\s*\{", code):
+                allowed.append((m.start(), source_index.block_end(code, m.end() - 1)))
+        reviewed = {name: (va, end) for va, end, owner, name in image_ranges.METHODS
+                    if source == f"src/bulanci/{owner}.cpp"}
+        for m in source_index.DEFINITION.finditer(code):
+            if m["name"] in reviewed:
+                va, end = reviewed[m["name"]]
+                stop = source_index.block_end(code, m.end() - 1)
+                review_body(source, va, end - va, code[m.start():stop])
+                allowed.append((m.start(), stop))
+        for token in re.finditer(r"\b__asm\b", code):
+            if not any(start <= token.start() < end for start, end in allowed):
+                raise ValueError(f"{source}: source review required for __asm")
+        code = re.sub(r"\b__asm\b", "", code)
+    bad = FORBIDDEN.search(code)
+    if bad:
+        raise ValueError(f"{source}: source review required for {bad.group()}")
+
+
+@lru_cache(maxsize=512)
+def review_file(path, mtime):
+    review_source(path.relative_to(ROOT).as_posix(), path.read_text())
 
 
 def stamp(paths):
@@ -155,25 +192,16 @@ def check_unit(item, cache=None, objects=None):
                 atomic_write(log, "\n".join(diagnostics) + "\n")
         if any(re.search(r"\bwarning [CD]\d{4}:", line) for line in diagnostics):
             return dict.fromkeys(rows, f"compiler warning, see {log.name}")
-        bodies = {} if library else markers(src)
-        header = ROOT / "include/bulanci" / (src.stem + ".h")
+        if not library:
+            for path in paths:
+                if path == src or path.is_relative_to(ROOT / "include"):
+                    review_file(path, path.stat().st_mtime_ns)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         return {va: f"compile failed, see {log.name}" if isinstance(error, subprocess.CalledProcessError)
                 else str(error) for va in rows}
     errors = {}
     for va, row in rows.items():
         try:
-            # Vendor originals stay byte-for-byte intact. Their source identity
-            # is pinned by checksums, and each target still needs its full COMDAT.
-            if not library:
-                candidates = bodies.get(va, [])
-                if not candidates:
-                    defining = ROOT / row["definition"] if "definition" in row else header
-                    paths.add(defining)
-                    candidates = markers(defining).get(va, [])
-                if len(candidates) != 1:
-                    raise ValueError("missing or duplicate function marker")
-                review_body(source, va, row["size"], candidates[0])
             expected = leaf.original(va, row["size"])
             _, code = leaf.function(obj, va, row["symbol"], row["bindings"])
             if code != expected:

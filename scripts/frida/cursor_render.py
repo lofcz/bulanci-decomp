@@ -59,6 +59,7 @@ def methods(obj, selected):
 
 def build_adapter(work):
     import match_leaf as leaf
+    import source_index
 
     # VC8 requires definitions for the video player, stream and class registry
     # even with /opt:ref. Isolate the render path for linking, and verify that
@@ -66,14 +67,8 @@ def build_adapter(work):
     objects = []
     for stem, selected in METHODS.items():
         unit = ROOT / f"src/bulanci/{stem}.cpp"
-        source = unit.read_text()
-        parts = [source.partition("// !FUNC")[0]]
-        for va in selected:
-            marker = f"// !FUNC 0x{va}"
-            body, = re.findall(marker + r" BEGIN(.*?)" + marker + r" END", source, re.S)
-            parts.append(body)
         subset = work / unit.name
-        subset.write_text("\n".join(parts))
+        subset.write_text(source_index.subset(unit, selected))
         complete = dict(methods(leaf.compile_unit(unit), selected))
         obj = leaf.compile_unit(subset, inline_level=1)
         for name, result in methods(obj, selected):

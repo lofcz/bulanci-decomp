@@ -66,13 +66,13 @@ class LinkedHandlersTest(unittest.TestCase):
     def test_bmp_marker_reviews_the_retail_method_when_the_frame_differs(self):
         va = 0x432440
         obj = self.objects["CDSBmpImage.obj"]
-        body, = check_matches.markers(leaf.ROOT / bmp.SOURCE)[va]
+        body, = check_matches.source_bodies(leaf.ROOT / bmp.SOURCE)[va]
         body += " __asm { lodsw }"
-        with patch.object(check_matches, "markers", return_value={va: [body]}), patch.object(
+        with patch.object(check_matches, "source_bodies", return_value={va: [body]}), patch.object(
                 check_matches, "review_body", wraps=check_matches.review_body) as review:
             self.assertEqual(linked.marker_address(obj, bmp.SOURCE, bmp.SAVE), va)
         review.assert_called_once_with(bmp.SOURCE, va, image_ranges.reviewed()[va][0] - va, body)
-        with patch.object(check_matches, "markers", return_value={va: [body + " _emit 0x90"]}), \
+        with patch.object(check_matches, "source_bodies", return_value={va: [body + " _emit 0x90"]}), \
                 self.assertRaises(ValueError):
             linked.marker_address(obj, bmp.SOURCE, bmp.SAVE)
 

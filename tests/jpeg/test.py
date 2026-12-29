@@ -10,7 +10,6 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-import check_matches
 import match_leaf as leaf
 import library_build as lib
 
@@ -19,13 +18,11 @@ def roundtrip(directory, vc, env):
     """Link the staged codec with the engine callbacks and a memory stream."""
     src = leaf.ROOT / "src/bulanci"
     image = src / "CDSJpegImage.cpp"
-    # Select InitSource through jinit_memory_mgr by address so changes in
-    # definition order cannot pull the image renderer into this codec test.
-    prologue = image.read_text().split("// !PROLOGUE END")[0]
-    methods = check_matches.markers(image)
-    managers = "\n".join(body for va in sorted(methods) if 0x431440 <= va <= 0x431a70
-                         for body in methods[va])
-    (directory / "callbacks.cpp").write_text(prologue + "\n" + managers)
+    source = image.read_text()
+    header = source[:source.index("ClassRegEntry jpegImageClass")]
+    start = source.index("void CDSJpegImage::InitSource(")
+    end = source.index("void CDSJpegImage::DecompressToImage(")
+    (directory / "callbacks.cpp").write_text(header + source[start:end])
     runner = [] if os.name == "nt" else ["wine"]
     includes = [directory, leaf.ROOT / "include", leaf.ROOT / "include/bulanci",
                 vc / "Include", vc / "PlatformSDK/Include", vc.parent]

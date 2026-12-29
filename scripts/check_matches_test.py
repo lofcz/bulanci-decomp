@@ -1,10 +1,27 @@
 """Static source review remains separate from the byte comparison."""
 import unittest
 
-from check_matches import review_body
+from check_matches import review_body, review_source
 
 
 class ReviewTest(unittest.TestCase):
+    def test_entire_source_is_checked_including_helpers_and_headers(self):
+        for path in ("src/bulanci/CGame.cpp", "include/bulanci/CGame.h"):
+            review_source(path, 'const char* description = "volatile __asm";')
+            for code in ("void Helper() { __asm { nop } }", "volatile int forced;",
+                         "#define READ(value) _ReadWriteBarrier()", "#pragma optimize"):
+                with self.subTest(path=path, code=code), self.assertRaises(ValueError):
+                    review_source(path, code)
+
+    def test_image_whitelist_is_scoped_to_the_reviewed_definitions(self):
+        path = "src/bulanci/CDSFlxFile.cpp"
+        body = 'void CDSFlxFile::DecodeRleColor() { __asm { lodsb } }'
+        review_source(path, body)
+        with self.assertRaisesRegex(ValueError, "source review"):
+            review_source(path, body + "\nvoid CDSFlxFile::Other() { __asm { lodsb } }")
+        with self.assertRaisesRegex(ValueError, "source review"):
+            review_source("src/bulanci/CDSImage.cpp", "void Extra() { __asm { nop } }")
+
     def test_x86_requires_an_entire_reviewed_image_function(self):
         unit = "src/bulanci/CDSFlxFile.cpp"
         body = "__asm { lodsb }"

@@ -43,11 +43,12 @@ def build(leaf, work, name, unit, methods, *, adapter=None, jobs=3):
                0x4011f0, 0x47d100, 0x409470, 0x409480, 0x434250)
     bodies = {va: [] for va in methods}
     for path in (ROOT / "src/bulanci").glob("*.cpp"):
-        markers = check_matches.markers(path)
+        markers = check_matches.source_bodies(path)
         for va in markers.keys() & bodies.keys():
             bodies[va].extend(markers[va])
     registry = (ROOT / "src/bulanci/CDSClassRegistry.cpp").read_text()
-    support = [registry.split("// !FUNC 0x0042ef00 BEGIN")[0], '#include "IDSStream.h"', '#include "CDSResInfo.h"']
+    support = [registry[:registry.index("void* ClassRegEntry::InitializeByClassId(")],
+               '#include "IDSStream.h"', '#include "CDSResInfo.h"']
     for va, matches in bodies.items():
         if len(matches) != 1:
             raise ValueError(f"expected one definition of {va:#x}, found {len(matches)}")
