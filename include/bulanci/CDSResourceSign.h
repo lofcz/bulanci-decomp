@@ -15,6 +15,7 @@ class CDSResourceSign : public CDSObject::VirtualBase, public IDSStreamable,
     uchar flags;
 
 public:
+    const CDate& GetDate() const { return date; }
     virtual uchar* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
 	// !DECL 0x00434310 BEGIN
