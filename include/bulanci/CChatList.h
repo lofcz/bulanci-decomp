@@ -4,6 +4,8 @@
 #include "CListBox.h"
 
 class CChatList : public CListBox::CListBox {
+    CGame* game;
+    CChatList() {}
 public:
 	// !DECL 0x00405b10 BEGIN
 	/* 405B10 */ uchar CChatList_SetHorizontalExtent(uint param_1, uint param_2);
@@ -12,7 +14,7 @@ public:
 	/* 405EA0 */ uchar RecalculateHorizontalExtent(CScroller* param_1);
 	// !DECL 0x00405ea0 END
 	// !DECL 0x0040d010 BEGIN
-	/* 40D010 */ void* CChatList_BuildAt(int* param_1, int param_2, uint param_3);
+	/* 40D010 */ CChatList(const ViewRect& area, int itemWidth, CGame* owner);
 	// !DECL 0x0040d010 END
 	// !DECL 0x0040d090 BEGIN
 	/* 40D090 */ virtual char** GetObjectClassTable();
@@ -24,5 +26,6 @@ public:
 	/* 40FF20 */ uint* CChatList_Allocate();
 	// !DECL 0x0040ff20 END
 };
+STATIC_ASSERT(sizeof(CChatList) == 0xe8);
 
 #endif

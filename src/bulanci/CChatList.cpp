@@ -12,7 +12,10 @@ uchar CChatList::RecalculateHorizontalExtent(CScroller* param_1) { STUB_BODY(); 
 
 // !FUNC 0x0040d010 BEGIN
 /* 40D010-40D089 00079 */
-void* CChatList::CChatList_BuildAt(int* param_1, int param_2, uint param_3) { STUB_BODY(); return 0; }
+CChatList::CChatList(const ViewRect& area, int itemWidth, CGame* owner)
+    : CListBox(area, itemWidth, NoSelection), game(owner) {
+    EnableEvents(0x200);
+}
 // !FUNC 0x0040d010 END
 
 // !FUNC 0x0040d090 BEGIN
