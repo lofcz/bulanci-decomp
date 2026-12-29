@@ -10,6 +10,11 @@ public:
 	int size;
 	int growth;
 
+	// src: reasoned from 407F50 / 408020 and 425460 / 4254F0.
+	CDynPtrArray() : size(0), growth(8) {}
+	~CDynPtrArray() { Clear(); }
+	void Clear() { size = 0; }
+
 	typedef int (__cdecl *Compare)(void* const* left, void* const* right);
 
 	// !DECL 0x004010f0 BEGIN
