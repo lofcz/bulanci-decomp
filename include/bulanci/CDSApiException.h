@@ -19,7 +19,7 @@ public:
 	/* 434D00 */ void CDSApiException_ThrowFromGetLastError();
 	// !DECL 0x00434d00 END
 	// !DECL 0x00434d50 BEGIN
-	/* 434D50 */ uchar CDSApiException_ThrowFromWin32(uint param_1);
+	/* 434D50 */ static void CDSApiException_ThrowFromWin32(uint code);
 	// !DECL 0x00434d50 END
 	// !DECL 0x00434e10 BEGIN
 	/* 434E10 */ void* CDSApiException_DtorScalar(uint flags);

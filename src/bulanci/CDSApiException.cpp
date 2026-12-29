@@ -24,7 +24,7 @@ void CDSApiException::CDSApiException_ThrowFromGetLastError() { STUB_BODY(); }
 
 // !FUNC 0x00434d50 BEGIN
 /* 434D50-434D9A 0004A */
-uchar CDSApiException::CDSApiException_ThrowFromWin32(uint param_1) { STUB_BODY(); return 0; }
+void CDSApiException::CDSApiException_ThrowFromWin32(uint code) { STUB_BODY(); }
 // !FUNC 0x00434d50 END
 
 // !FUNC 0x00434e10 BEGIN
