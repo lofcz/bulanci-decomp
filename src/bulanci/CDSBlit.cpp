@@ -2,6 +2,7 @@
 #include "CDSRasterBlit.h"
 
 using namespace CDSRasterBlit;
+using namespace BlitColor;
 
 #if defined(_MSC_VER) && defined(_M_IX86)
 
@@ -54,8 +55,8 @@ using namespace CDSRasterBlit;
 
 #define READ_24()                       \
     __asm xor eax, eax                  \
-    __asm mov al, [edi+2]               \
-    __asm shl eax, 16                   \
+    __asm mov al, [edi+Red]             \
+    __asm shl eax, RedShift             \
     __asm mov ax, [edi]
 
 #define READ_32()                       \
@@ -66,8 +67,8 @@ using namespace CDSRasterBlit;
 
 #define WRITE_24()                      \
     __asm mov [edi], ax                 \
-    __asm shr eax, 16                   \
-    __asm mov [edi+2], al
+    __asm shr eax, RedShift             \
+    __asm mov [edi+Red], al
 
 #define WRITE_32()                      \
     __asm mov [edi], eax
@@ -80,9 +81,9 @@ using namespace CDSRasterBlit;
 #define PREPARE_BLEND()                 \
     __asm mov eax, alpha                \
     __asm mov [esp-4], eax              \
-    INVERT_OPACITY(0)                   \
-    INVERT_OPACITY(1)                   \
-    INVERT_OPACITY(2)                   \
+    INVERT_OPACITY(Blue)                \
+    INVERT_OPACITY(Green)               \
+    INVERT_OPACITY(Red)                 \
     __asm mov eax, [esp-4]              \
     __asm mov alpha, eax                \
     __asm mov ebx, color
@@ -110,9 +111,9 @@ using namespace CDSRasterBlit;
     READ_##bits()                       \
     __asm push eax                      \
     __asm push ebx                      \
-    BLEND_CHANNEL(0)                    \
-    BLEND_CHANNEL(1)                    \
-    BLEND_CHANNEL(2)                    \
+    BLEND_CHANNEL(Blue)                 \
+    BLEND_CHANNEL(Green)                \
+    BLEND_CHANNEL(Red)                  \
     __asm pop ebx                       \
     __asm pop eax                       \
     PACK_##bits()                       \
@@ -134,10 +135,10 @@ using namespace CDSRasterBlit;
 
 #define SOLID_ROW_24()                  \
     __asm mov edx, eax                  \
-    __asm shr edx, 16                   \
+    __asm shr edx, RedShift             \
     __asm solidPixel:                   \
     __asm mov [edi], ax                 \
-    __asm mov [edi+2], dl               \
+    __asm mov [edi+Red], dl             \
     __asm add edi, 3                    \
     __asm dec ecx                       \
     __asm jnz solidPixel
@@ -246,13 +247,13 @@ using namespace CDSRasterBlit;
 namespace {
 
 inline uint Read565(const uchar* pixel) {
-    return UnpackRGB565(pixel[0] | (pixel[1] << 8));
+    return UnpackRGB565(pixel[0] | (pixel[1] << CHAR_BIT));
 }
 
 inline void Write565(uchar* pixel, uint color) {
     const uint packed = PackRGB565(color);
     pixel[0] = static_cast<uchar>(packed);
-    pixel[1] = static_cast<uchar>(packed >> 8);
+    pixel[1] = static_cast<uchar>(packed >> CHAR_BIT);
 }
 
 inline uchar BlendComponent(const short* table, int background, int foreground, int opacity) {
@@ -265,9 +266,9 @@ template<int Bytes>
 inline void Paint(uchar* pixel, uint color, int alpha) {
     if (alpha != FullOpacity) {
         const uint background = Bytes == 2 ? Read565(pixel) :
-            (pixel[0] | (pixel[1] << 8) | (pixel[2] << 16));
+            (pixel[Blue] | (pixel[Green] << GreenShift) | (pixel[Red] << RedShift));
         uint result = 0;
-        for (int shift = 0; shift < 24; shift += CHAR_BIT) {
+        for (int shift = 0; shift < AlphaShift; shift += CHAR_BIT) {
             const uint component = BlendComponent(alphaBlendTable, (background >> shift) & UCHAR_MAX,
                 (color >> shift) & UCHAR_MAX, (alpha >> shift) & UCHAR_MAX);
             result |= component << shift;
@@ -277,11 +278,11 @@ inline void Paint(uchar* pixel, uint color, int alpha) {
     if (Bytes == 2) {
         Write565(pixel, color);
     } else {
-        pixel[0] = static_cast<uchar>(color);
-        pixel[1] = static_cast<uchar>(color >> 8);
-        pixel[2] = static_cast<uchar>(color >> 16);
+        pixel[Blue] = static_cast<uchar>(color);
+        pixel[Green] = static_cast<uchar>(color >> GreenShift);
+        pixel[Red] = static_cast<uchar>(color >> RedShift);
         if (Bytes == 4 && alpha == FullOpacity)
-            pixel[3] = static_cast<uchar>(color >> 24);
+            pixel[Alpha] = static_cast<uchar>(color >> AlphaShift);
     }
 }
 

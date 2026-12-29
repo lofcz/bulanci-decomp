@@ -1,6 +1,16 @@
 #pragma once
 
 #include <globals.h>
+#include <limits.h>
+
+namespace BlitColor {
+    enum Channel { Blue, Green, Red, Alpha };
+    enum {
+        GreenShift = Green * CHAR_BIT,
+        RedShift = Red * CHAR_BIT,
+        AlphaShift = Alpha * CHAR_BIT
+    };
+}
 
 class CDSBlit {
 public:

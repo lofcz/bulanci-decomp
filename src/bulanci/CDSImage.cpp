@@ -31,7 +31,7 @@ struct PixelOps {
     enum {                                                 \
         bitShift = Bits == 4 ? 2 : Bits == 2 ? 1 : 0,      \
         byteShift = 3 - bitShift,                          \
-        lastIndex = 8 / Bits - 1,                          \
+        lastIndex = CHAR_BIT / Bits - 1,                   \
         pixelMask = (1 << Bits) - 1                        \
     };                                                     \
     PIXEL_ROW(ptr)                                         \
@@ -85,14 +85,15 @@ struct PixelOps {
 
     template<uint Bytes>
     static uint ReadBytes(int x, int y, int stride, const void* plane) {
+        using namespace BlitColor;
         BYTE_PIXEL(esi)
         if (Bytes == 4) {
             __asm mov eax, [esi]
         } else {
             __asm xor eax, eax
             if (Bytes == 3) {
-                __asm mov al, [esi + 2]
-                __asm shl eax, 16
+                __asm mov al, [esi + Red]
+                __asm shl eax, RedShift
             }
             if (Bytes == 1) {
                 __asm mov al, [esi]
@@ -104,6 +105,7 @@ struct PixelOps {
 
     template<uint Bytes>
     static void WriteBytes(int x, int y, uint color, int stride, void* plane) {
+        using namespace BlitColor;
         BYTE_PIXEL(edi)
         __asm mov eax, color
         if (Bytes == 4) {
@@ -113,8 +115,8 @@ struct PixelOps {
         } else {
             __asm mov [edi], ax
             if (Bytes == 3) {
-                __asm shr eax, 16
-                __asm mov [edi + 2], al
+                __asm shr eax, RedShift
+                __asm mov [edi + Red], al
             }
         }
     }
@@ -125,7 +127,7 @@ struct PixelOps {
 #else
     template<uint Bits>
     static uint ReadPacked(int x, int y, int stride, const void* plane) {
-        const uint perByte = 8 / Bits;
+        const uint perByte = CHAR_BIT / Bits;
         const uint shift = (perByte - 1 - x % perByte) * Bits;
         const uchar* row = static_cast<const uchar*>(plane) + y * stride;
         return (row[x / perByte] >> shift) & ((1u << Bits) - 1);
@@ -133,7 +135,7 @@ struct PixelOps {
 
     template<uint Bits>
     static void WritePacked(int x, int y, uint color, int stride, void* plane) {
-        const uint perByte = 8 / Bits;
+        const uint perByte = CHAR_BIT / Bits;
         const uint shift = (perByte - 1 - x % perByte) * Bits;
         const uint mask = (1u << Bits) - 1;
         uchar* row = static_cast<uchar*>(plane) + y * stride;
@@ -146,7 +148,7 @@ struct PixelOps {
         const uchar* pixel = static_cast<const uchar*>(plane) + y * stride + x * Bytes;
         uint value = 0;
         for (uint i = 0; i < Bytes; ++i)
-            value |= static_cast<uint>(pixel[i]) << (8 * i);
+            value |= static_cast<uint>(pixel[i]) << (CHAR_BIT * i);
         return value;
     }
 
@@ -154,7 +156,7 @@ struct PixelOps {
     static void WriteBytes(int x, int y, uint color, int stride, void* plane) {
         uchar* pixel = static_cast<uchar*>(plane) + y * stride + x * Bytes;
         for (uint i = 0; i < Bytes; ++i)
-            pixel[i] = static_cast<uchar>(color >> (8 * i));
+            pixel[i] = static_cast<uchar>(color >> (CHAR_BIT * i));
     }
 #endif
 };
@@ -177,7 +179,8 @@ static inline CDSRect BlitBounds(const RECT* area, const IDSImage::Point& size) 
 }
 
 static inline uint PackedStride(int width, CDSRasterBlit::Format format) {
-    return (CDSRasterBlit::bitsPerPixel[format] * width + 7) / 8;
+    const uint bits = CDSRasterBlit::bitsPerPixel[format] * width;
+    return (bits + CHAR_BIT - 1) / CHAR_BIT;
 }
 
 namespace {
@@ -500,7 +503,7 @@ void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT*
 
     int key = source->colorKey;
     const int pair = CDSRasterBlit::TableIndex(source->format, format);
-    uint alpha = source->opacity * 0x10101;
+    uint alpha = source->opacity * (CDSRasterBlit::FullOpacity / UCHAR_MAX);
     const uint* palette = source->GetPaletteEntries();
     bool fallback = false;
     if (options || key != NoColorKey || alpha != CDSRasterBlit::FullOpacity || maskPlane) {
@@ -580,7 +583,7 @@ void IDSImage::BindFromSurfaceDesc(const DDSURFACEDESC& desc) {
     colorCount = CDSRasterBlit::colorCounts[format];
     stride = desc.lPitch;
     colorKey = NoColorKey;
-    opacity = 255;
+    opacity = UCHAR_MAX;
     ResetClip();
 
     pixels.reset(static_cast<uchar*>(desc.lpSurface));
@@ -621,7 +624,7 @@ void IDSImage::Allocate(int width, int height, CDSRasterBlit::Format type, bool 
 
     pixels.allocate(ComputeAllocationSize());
     colorKey = NoColorKey;
-    opacity = 255;
+    opacity = UCHAR_MAX;
     ResetClip();
 }
 

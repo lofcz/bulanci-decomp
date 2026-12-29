@@ -1,35 +1,38 @@
 #include "CDSRasterBlit.h"
+#include "CDSBlit.h"
 #include <stddef.h>
 #include <string.h>
 
 namespace CDSRasterBlit {
+    using namespace BlitColor;
+
     template<Format F>
     struct Pixel {
         typedef char CheckPackedFormat[(F >= Indexed1 && F <= Indexed4) ? 1 : -1];
-        enum { Bits = 1 << F, PerByte = 8 / Bits, Mask = (1 << Bits) - 1 };
+        enum { Bits = 1 << F, PerByte = CHAR_BIT / Bits, Mask = (1 << Bits) - 1 };
 
         static uint Read(const uchar* row, int x) {
-            const int shift = 8 - Bits - (x % PerByte) * Bits;
+            const int shift = CHAR_BIT - Bits - (x % PerByte) * Bits;
             return (row[x / PerByte] >> shift) & Mask;
         }
     };
 
     template<int Width>
     struct DirectPixel {
-        enum { Bytes = Width, Bits = Bytes * 8 };
+        enum { Bytes = Width, Bits = Bytes * CHAR_BIT };
 
         static uint Read(const uchar* row, int x) {
             const uchar* pixel = row + static_cast<ptrdiff_t>(x) * Bytes;
             uint value = 0;
             for (int i = 0; i < Bytes; ++i)
-                value |= static_cast<uint>(pixel[i]) << (8 * i);
+                value |= static_cast<uint>(pixel[i]) << (CHAR_BIT * i);
             return value;
         }
 
         static void Write(uchar* row, int x, uint value) {
             uchar* pixel = row + static_cast<ptrdiff_t>(x) * Bytes;
             for (int i = 0; i < Bytes; ++i)
-                pixel[i] = static_cast<uchar>(value >> (8 * i));
+                pixel[i] = static_cast<uchar>(value >> (CHAR_BIT * i));
         }
     };
 
@@ -63,7 +66,7 @@ namespace CDSRasterBlit {
 
     inline uint BlendColor(uint background, uint foreground, int coverage) {
         uint result = foreground & ~RgbMask;
-        for (int shift = 0; shift < 24; shift += CHAR_BIT) {
+        for (int shift = 0; shift < AlphaShift; shift += CHAR_BIT) {
             const int from = (background >> shift) & UCHAR_MAX;
             const int to = (foreground >> shift) & UCHAR_MAX;
             const int delta = (to - from) * coverage;
@@ -370,8 +373,8 @@ namespace CDSRasterBlit {
 
 #define READ_BGR24(full, half, low, cursor)                   \
     __asm { xor full, full }                                  \
-    __asm { mov low, [cursor + 2] }                           \
-    __asm { shl full, 16 }                                    \
+    __asm { mov low, [cursor + Red] }                         \
+    __asm { shl full, RedShift }                              \
     __asm { mov half, [cursor] }
 
 #define READ_BACKGROUND_RGB565                                \
@@ -408,9 +411,9 @@ namespace CDSRasterBlit {
 #define BLEND_Blend                                           \
     __asm { push eax }                                        \
     __asm { push ebx }                                        \
-    BLEND_WITH_OPACITY(0)                                     \
-    BLEND_WITH_OPACITY(1)                                     \
-    BLEND_WITH_OPACITY(2)                                     \
+    BLEND_WITH_OPACITY(Blue)                                  \
+    BLEND_WITH_OPACITY(Green)                                 \
+    BLEND_WITH_OPACITY(Red)                                   \
     __asm { pop ebx }                                         \
     __asm { pop eax }
 
@@ -422,9 +425,9 @@ namespace CDSRasterBlit {
 
 #define BLEND_MASKED_PIXEL                                    \
     SELECT_BLEND_COLUMN                                       \
-    BLEND_CHANNEL(0)                                          \
-    BLEND_CHANNEL(1)                                          \
-    BLEND_CHANNEL(2)                                          \
+    BLEND_CHANNEL(Blue)                                       \
+    BLEND_CHANNEL(Green)                                      \
+    BLEND_CHANNEL(Red)                                        \
     __asm { pop ebx }                                         \
     __asm { pop eax }
 
@@ -506,8 +509,8 @@ namespace CDSRasterBlit {
     __asm { mov [edi], ax }
 #define STORE_BGR24                                           \
     __asm { mov [edi], ax }                                   \
-    __asm { shr eax, 16 }                                     \
-    __asm { mov [edi + 2], al }
+    __asm { shr eax, RedShift }                               \
+    __asm { mov [edi + Red], al }
 #define STORE_BGRA32 __asm { mov [edi], eax }
 
 #define RASTER_ARGS                                           \
