@@ -1,4 +1,5 @@
 #include "CSpells.h"
+#include "GameResource.h"
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "ViewRect.h"
@@ -59,9 +60,8 @@ void* CSpells::CreateObject() {
 }
 
 CSpells::CSpells(int x, int y, uchar playerIndex) : CDSBitmap(x, y, NULL) {
-    enum { SpellIcons = 0x1004e };
     IDSStorage* resources = dsApp->resources;
-    CDSImage::RasterRef icons(resources->GetResource(SpellIcons, NULL));
+    CDSImage::RasterRef icons(resources->GetResource(GameResource::SpellIcons, NULL));
     SetImage(icons);
     EnableEvents(CDSEventRecord::Notify);
     spellMask = 0;

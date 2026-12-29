@@ -1,13 +1,11 @@
 #include "CShotCounter.h"
+#include "GameResource.h"
 #include "CDSClassRegistry.h"
-#include "CWeapon.h"
 #include "CDSApp.h"
 
-enum {
-    AmmoBackgroundImage = 0x100a6, ReloadBarImage = 0x1007c,
-    DetonatorImage = 0x100a5
+static uint shotImages[] = {
+    GameResource::AmmoBackgroundImage, GameResource::ReloadBarImage, GameResource::PistolRound
 };
-static uint shotImages[] = { AmmoBackgroundImage, ReloadBarImage, CWeapon::PistolRound };
 
 ClassRegEntry shotCounterClass(CShotCounter::ClassId, &viewClass, CShotCounter::CreateObject);
 
@@ -83,5 +81,5 @@ CShotCounter::CShotCounter(int x, int y) {
     const CDSImage::Point& size = images[Background]->dimensions;
     const CDSRect::Corner& pos = bounds.TopLeft();
     bounds.SetCorner(pos.x + size.x, pos.y + size.y);
-    images[Detonator].AssignResource(catalog->GetResource(DetonatorImage, NULL));
+    images[Detonator].AssignResource(catalog->GetResource(GameResource::DetonatorImage, NULL));
 }

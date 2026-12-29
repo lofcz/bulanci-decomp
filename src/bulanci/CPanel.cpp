@@ -1,4 +1,5 @@
 #include "CPanel.h"
+#include "GameResource.h"
 #include "CBulanek.h"
 #include "CWeapon.h"
 #include "CDSApp.h"
@@ -15,8 +16,7 @@
 #include "CDSStaticTexts.h"
 
 enum {
-    PanelImage = 0x10075, PortraitFrame = 0x10080, PortraitImage = 0x1001d,
-    EliminatedImage = 0x10016, PauseOpacity = 0x9f9f9f,
+    PauseOpacity = 0x9f9f9f,
     CenterText = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle,
     NameWidth = 88, FrameLeft = 5, FrameTop = 40, PortraitInset = 1, PanelGap = 3
 };
@@ -28,17 +28,17 @@ ClassRegEntry panelClass(CPanel::ClassId, &viewClass, CPanel::CreateObject);
 CPanel::CPanel(CGame* owner) {
     game = owner;
     IDSStorage* storage = dsApp->resources;
-    CDSImage::RasterRef background(storage->GetResource(PanelImage, NULL));
+    CDSImage::RasterRef background(storage->GetResource(GameResource::PanelImage, NULL));
     AddChild(new CDSBitmap(0, 0, background));
     const CDSImage::Point& size = background->dimensions;
     bounds = CDSRect(0, CBulanci::ScreenHeight - size.y, CBulanci::ScreenWidth, CBulanci::ScreenHeight);
-    weaponIcons[CWeapon::Pistol].AssignResource(storage->GetResource(CWeapon::PistolIcon, NULL));
-    weaponIcons[CWeapon::Shotgun].AssignResource(storage->GetResource(CWeapon::ShotgunIcon, NULL));
-    CDSImage::RasterRef frame(storage->GetResource(PortraitFrame, NULL));
+    weaponIcons[CWeapon::Pistol].AssignResource(storage->GetResource(GameResource::PistolIcon, NULL));
+    weaponIcons[CWeapon::Shotgun].AssignResource(storage->GetResource(GameResource::ShotgunIcon, NULL));
+    CDSImage::RasterRef frame(storage->GetResource(GameResource::PortraitFrame, NULL));
     static CDSColor statusColors[] = { 0, 0xeeeeee };
     uint limit;
     uchar mode = game->GetModeAndScoreLimit(limit);
-    CDSImage::RasterRef eliminated(storage->GetResource(EliminatedImage, NULL));
+    CDSImage::RasterRef eliminated(storage->GetResource(GameResource::EliminatedImage, NULL));
     playerCount = game->PlayerCount();
     for (uchar i = 0; i < playerCount; ++i) {
         int left = playerPanelLeft[i] + 4;
@@ -46,7 +46,7 @@ CPanel::CPanel(CGame* owner) {
             game->GetPlayerName(i), 1, CenterText, CStaticText::DefaultFont));
         AddChild(new CDSBitmap(playerPanelLeft[i] + FrameLeft, FrameTop, frame));
         portraits[i] = new CBulPicture(playerPanelLeft[i] + FrameLeft + PortraitInset,
-            FrameTop + PortraitInset, i, PortraitImage);
+            FrameTop + PortraitInset, i, GameResource::PortraitImage);
         portraits[i]->ApplyPlayerPalette(game->GetPlayerColor(i));
         CBulPicture* portrait = portraits[i];
         AddChild(portrait);

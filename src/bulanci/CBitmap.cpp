@@ -1,4 +1,5 @@
 #include "CBitmap.h"
+#include "GameResource.h"
 #include "CDSClassRegistry.h"
 #include "CGaming.h"
 #include "CObstacle.h"
@@ -21,8 +22,12 @@ enum {
 static const int startingWeapons[StartingWeaponCount] = {
     CWeapon::Pistol, CWeapon::Shotgun, CWeapon::MachineGun, CWeapon::RocketLauncher
 };
-static uint vampireTracks[GameDirection::Count] = { 0x100c7, 0x100c9, 0x100cb, 0x100c5 };
-static uint playerTracks[GameDirection::Count] = { 0x100c6, 0x100c8, 0x100ca, 0x100c4 };
+static uint vampireTracks[GameDirection::Count] = {
+    GameResource::VampireLeft, GameResource::VampireRight, GameResource::VampireUp, GameResource::VampireDown
+};
+static uint playerTracks[GameDirection::Count] = {
+    GameResource::PlayerLeft, GameResource::PlayerRight, GameResource::PlayerUp, GameResource::PlayerDown
+};
 
 static inline int ClampSpeed(int value) {
     const int capped = value > MaxSpeedPercent ? MaxSpeedPercent : value;
@@ -117,7 +122,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
 
     IDSStorage* resources = dsApp->resources;
     for (int i = 0; i < GameDirection::Count; ++i) {
-        track = static_cast<CDSFlxFile*>(resources->GetResource(tracks[i], NULL));
+        track = resources->GetResourceAs<CDSFlxFile>(tracks[i]);
         track->CloseStream();
         player.AddTrackSource(track);
         track.Clear();

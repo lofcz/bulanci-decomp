@@ -1,4 +1,5 @@
 #include "CLevelScript.h"
+#include "GameResource.h"
 #include "CGame.h"
 #include "CGameView.h"
 #include "CGaming.h"
@@ -18,7 +19,8 @@
 #include <stdlib.h>
 
 static const uint pickupAnimationIds[CWeapon::KindCount] = {
-    0xffffffff, 0x100b3, 0x1010c, 0xffffffff, 0x100de, 0x100db
+    0xffffffff, GameResource::ShotgunPickup, GameResource::MinePickup,
+    0xffffffff, GameResource::MachineGunPickup, GameResource::RocketLauncherPickup
 };
 
 static CDSScript::Opcode levelOpcodes[] = {

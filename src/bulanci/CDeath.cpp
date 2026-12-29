@@ -1,4 +1,5 @@
 #include "CDeath.h"
+#include "GameResource.h"
 #include "GameEvent.h"
 #include "CGame.h"
 #include "CDSApp.h"
@@ -8,13 +9,17 @@
 #include "CDSClassRegistry.h"
 
 uint directionalDeathTracks[GameDirection::Count * GameDirection::Count] = {
-    0x10129, 0x1012a, 0, 0,
-    0x1012b, 0x1012c, 0, 0,
-    0, 0, 0x1012e, 0x1012d,
-    0, 0, 0x10128, 0x10127
+    GameResource::DeathLeftLeft, GameResource::DeathLeftRight, 0, 0,
+    GameResource::DeathRightLeft, GameResource::DeathRightRight, 0, 0,
+    0, 0, GameResource::DeathUpUp, GameResource::DeathUpDown,
+    0, 0, GameResource::DeathDownUp, GameResource::DeathDownDown
 };
-uint blastDeathTracks[GameDirection::Count] = { 0x100ce, 0x100d0, 0x100d2, 0x100cc };
-uint vampireDeathTracks[GameDirection::Count] = { 0x100cf, 0x100d1, 0x100d3, 0x100cd };
+uint blastDeathTracks[GameDirection::Count] = {
+    GameResource::BlastLeft, GameResource::BlastRight, GameResource::BlastUp, GameResource::BlastDown
+};
+uint vampireDeathTracks[GameDirection::Count] = {
+    GameResource::VampireBlastLeft, GameResource::VampireBlastRight, GameResource::VampireBlastUp, GameResource::VampireBlastDown
+};
 
 ClassRegEntry deathClass(CDeath::ClassId, &animClass, CDeath::CreateObject);
 

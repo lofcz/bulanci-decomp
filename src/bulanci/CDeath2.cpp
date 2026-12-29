@@ -1,4 +1,5 @@
 #include "CDeath2.h"
+#include "GameResource.h"
 #include "CBulanek.h"
 #include "CGame.h"
 #include "CDSApp.h"
@@ -37,9 +38,8 @@ void CDeath2::QueuePlayback(CDynPtrArray* entries) {
 }
 
 void CDeath2::BindAnimation() {
-    enum { GhostSequence = 0x100da };
     CDSReference<IDSVideoSource> sequence(
-        dsApp->resources->GetResource(GhostSequence, NULL), videoSourceInterface);
+        dsApp->resources->GetResource(GameResource::GhostSequence, NULL), videoSourceInterface);
     BindSequence(sequence);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
     CGame::BuildPlayerPalette(GetImage()->GetPaletteEntries(), actor->GetColor());

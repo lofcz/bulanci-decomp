@@ -1,4 +1,5 @@
 #include "CScore.h"
+#include "GameResource.h"
 #include "CDSClassRegistry.h"
 #include "CGame.h"
 #include "CStaticText.h"
@@ -14,7 +15,6 @@
 #include <stdlib.h>
 
 enum {
-    ScoreBackground = 0x100a4, HighScoreBoard = 0x10095, ScoreOverlay = 0x1012f,
     CenterText = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle,
     TracksPerPlace = 4, NoRecordPlace = GameSlot::PlayerCount - 1, ScoreRowHeight = 26,
     StandTop = 229, ActorOffset = 33, NameOffset = 28, LabelHeight = 18,
@@ -23,16 +23,16 @@ enum {
 };
 
 uint scoreStands[GameSlot::PlayerCount * GameSlot::PlayerCount] = {
-    0x10096, 0, 0, 0,
-    0x10097, 0x10098, 0, 0,
-    0x10099, 0x1009a, 0x1009b, 0,
-    0x1009c, 0x1009d, 0x1009e, 0x1009f
+    GameResource::Stand1First, 0, 0, 0,
+    GameResource::Stand2First, GameResource::Stand2Second, 0, 0,
+    GameResource::Stand3First, GameResource::Stand3Second, GameResource::Stand3Third, 0,
+    GameResource::Stand4First, GameResource::Stand4Second, GameResource::Stand4Third, GameResource::Stand4Fourth
 };
 uint scoreSequences[GameSlot::PlayerCount * TracksPerPlace] = {
-    0x100b4, 0x100b5, 0x100b6, 0x100b7,
-    0x100b8, 0x100b9, 0x100ba, 0x100bb,
-    0x100bc, 0x100bd, 0x100be, 0x100bf,
-    0x100c0, 0x100c1, 0x100c2, 0x100c3
+    GameResource::FirstPlaceA, GameResource::FirstPlaceB, GameResource::FirstPlaceC, GameResource::FirstPlaceD,
+    GameResource::SecondPlaceA, GameResource::SecondPlaceB, GameResource::SecondPlaceC, GameResource::SecondPlaceD,
+    GameResource::ThirdPlaceA, GameResource::ThirdPlaceB, GameResource::ThirdPlaceC, GameResource::ThirdPlaceD,
+    GameResource::FourthPlaceA, GameResource::FourthPlaceB, GameResource::FourthPlaceC, GameResource::FourthPlaceD
 };
 int scoreLeft[GameSlot::PlayerCount] = {136, 279, 423, 567};
 int scoreTop[GameSlot::PlayerCount] = {240, 270, 300, 330};
@@ -87,7 +87,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
 
     IDSStorage* resources = dsApp->resources;
     CDSImage::RasterRef image;
-    AddChild(new CDSBitmap(0, 0, image.AssignResource(resources->GetResource(ScoreBackground, NULL))));
+    AddChild(new CDSBitmap(0, 0, image.AssignResource(resources->GetResource(GameResource::ScoreBackground, NULL))));
     int place = 0;
     int standWidth;
     count = game->PlayerCount();
@@ -160,7 +160,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         }
     }
     if (game->PlayerCount() == 1) {
-        CDSImage::RasterRef board(resources->GetResource(HighScoreBoard, NULL));
+        CDSImage::RasterRef board(resources->GetResource(GameResource::HighScoreBoard, NULL));
         board->opacity = BoardOpacity;
         AddChild(new CDSBitmap(CScoreItem::BoardLeft, BoardTop, board));
         ViewRect rect;
@@ -194,7 +194,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         }
     }
     CDSReference<IDSVideoSource> overlay(
-        resources->GetResource(ScoreOverlay, NULL), videoSourceInterface);
+        resources->GetResource(GameResource::ScoreOverlay, NULL), videoSourceInterface);
     AddChild(new CAnim(120, 50, overlay, IDSAnim::PlayOnShow));
     scoreMusic.Reset(CDSAudioBank::TriggerBankSample(CDSAudioPlayer::MusicChannel, NULL,
         CDSAudioBank::ScoreSample, 0, NULL, true));

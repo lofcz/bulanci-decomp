@@ -1,4 +1,5 @@
 #include "CExplosion.h"
+#include "GameResource.h"
 #include "CDSClassRegistry.h"
 #include "CGaming.h"
 #include "CMina.h"
@@ -57,11 +58,10 @@ void* CExplosion::CreateObject() {
 }
 
 CExplosion::CExplosion(const RECT* source, uchar owner) {
-    enum { ExplosionSequence = 0x100b2 };
     EnableEvents(CDSEventRecord::Notify);
     ownerSlot = owner;
     CDSReference<IDSVideoSource> sequence(
-        dsApp->resources->GetResource(ExplosionSequence, NULL), videoSourceInterface);
+        dsApp->resources->GetResource(GameResource::ExplosionSequence, NULL), videoSourceInterface);
     BindSequence(sequence);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
 

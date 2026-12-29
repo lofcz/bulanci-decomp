@@ -1,4 +1,5 @@
 #include "CMina.h"
+#include "GameResource.h"
 #include "CDSClassRegistry.h"
 #include "CBulanek.h"
 #include "CExplosion.h"
@@ -7,7 +8,7 @@
 #include "CDSFlxFile.h"
 #include "GameEvent.h"
 
-enum { MineSequence = 0x100b1, MineDepth = -14, ArmTimer = 0, TriggerMargin = 10, ArmingDelayMs = 2000 };
+enum { MineDepth = -14, ArmTimer = 0, TriggerMargin = 10, ArmingDelayMs = 2000 };
 
 static const CDSRect::Corner mineOffsets[GameDirection::Count] = {
     {-3, 44}, {27, 33}, {4, 19}, {23, 49}
@@ -70,7 +71,7 @@ CMina::CMina(CBulanek* owner) {
     point.y += owner->GetBounds().top;
     bounds.SetOrigin(point);
     CDSReference<IDSVideoSource> sequence(
-        dsApp->resources->GetResource(MineSequence, NULL), videoSourceInterface);
+        dsApp->resources->GetResource(GameResource::MineSequence, NULL), videoSourceInterface);
     BindSequence(sequence);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
     SetDepthOffset(MineDepth);
@@ -83,7 +84,7 @@ CMina::CMina(CGaming* gaming, int x, int y) {
     zone = NULL;
     armed = false;
 
-    CDSObject* resource = dsApp->resources->GetResource(MineSequence, NULL);
+    CDSObject* resource = dsApp->resources->GetResource(GameResource::MineSequence, NULL);
     CDSReference<IDSVideoSource> sequence(resource, videoSourceInterface);
     const IDSImage::Point& dimensions = sequence->dimensions;
     CDSImage::Point origin(x - dimensions.x / 2, y - dimensions.y - 2);
