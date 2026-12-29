@@ -14,6 +14,7 @@ class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource,
     CGame* game;
 
 public:
+    enum { ClassId = 2026 };
     virtual CDSObject* GetOwner();
 	// !DECL 0x00416a90 BEGIN
 	/* 416A90 */ virtual void OnTimer(uint index);

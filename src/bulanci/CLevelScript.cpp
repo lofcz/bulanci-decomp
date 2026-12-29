@@ -58,7 +58,7 @@ STATIC_ASSERT(sizeof(levelOpcodes) / sizeof(levelOpcodes[0]) == 58);
 // !PROLOGUE END
 
 // !FUNC 0x0047b410 BEGIN
-ClassRegEntry levelScriptClass(0x7ea, &DAT_004b82dc, CLevelScript::CreateObject);
+ClassRegEntry levelScriptClass(CLevelScript::ClassId, &DAT_004b82dc, CLevelScript::CreateObject);
 // !FUNC 0x0047b410 END
 
 // !FUNC 0x0047b440 BEGIN
