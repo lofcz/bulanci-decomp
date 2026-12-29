@@ -3,14 +3,6 @@
 #include "Runtime.h"
 #include "CDSFlxFile.h"
 
-// !FUNC 0x0047d670 BEGIN
-CDSClassRegistry DAT_004b8304(0x13);
-// !FUNC 0x0047d670 END
-
-// !FUNC 0x0047ebb0 BEGIN
-// Compiler-generated cleanup for DAT_004b8304.
-// !FUNC 0x0047ebb0 END
-
 // !FUNC 0x0047d6f0 BEGIN
 ClassRegEntry dsAnimClass(0x33, &DAT_004b830c,
     CDSAnim::CreateObject);
