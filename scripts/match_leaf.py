@@ -69,10 +69,11 @@ def compiler_flags(unit, inline_level=None):
         if inline_level not in (0, 1, 2):
             raise ValueError("invalid inline level")
         flags.append(f"/Ob{inline_level}")
-    # CMOVE at 0x42f290 and CMOVG at 0x407689 require an SSE target.
-    # The memory queue uses longer branch sequences in five operations.
-    if unit in {"CBulanek", "CColorSwitch", "CDSChain", "CDSImage", "CDSScript", "CDSUpdatedItem",
-                "CDSVideoPlayer", "CDSView", "CDSWorkingThread", "CGame", "CGaming", "CControls"}:
+    # VC8 requires /arch:SSE for the CMOV instructions at 407689, 42d81b,
+    # 42f290 and 43a324. Other units retain the default branch sequences.
+    if unit in {"CBulanek", "CColorSwitch", "CControls", "CDSAudioPlayer", "CDSChain", "CDSImage",
+                "CDSScript", "CDsString", "CDSUpdatedItem", "CDSVideoPlayer", "CDSView",
+                "CDSWorkingThread", "CGame", "CGaming"}:
         flags.append("/arch:SSE")
     return flags + library_build.client_flags(unit)
 
