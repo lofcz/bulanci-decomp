@@ -8,6 +8,7 @@ This only verifies the selected code range, not data, EH tables or callees.
 """
 
 import argparse
+from functools import lru_cache
 import hashlib
 import os
 from pathlib import Path
@@ -22,10 +23,16 @@ IMAGE = ROOT / "orig/bulanci.exe"
 SHA1 = "cab343aabc006a7ac8aef60901becb8bfd70d875"
 
 
-def original(va, size):
+@lru_cache(maxsize=1)
+def reference_image():
     pe = IMAGE.read_bytes()
     if hashlib.sha1(pe).hexdigest() != SHA1:
         raise ValueError(f"{IMAGE} is not the reference build")
+    return pe
+
+
+def original(va, size):
+    pe = reference_image()
     header, = struct.unpack_from("<I", pe, 0x3C)
     count, opt_size = struct.unpack_from("<H12xH", pe, header + 6)
     base, = struct.unpack_from("<I", pe, header + 24 + 28)
@@ -43,7 +50,7 @@ def winpath(path):
     return str(path) if os.name == "nt" else "Z:" + str(path).replace("/", "\\")
 
 
-def compile_unit(source):
+def compile_unit(source, *, log=None):
     # /Gy gives each function a section. /Z7 avoids shared PDB writes.
     tools = MAIN_REPO_ROOT / "tools"
     includes = [ROOT / "include", ROOT / "include/bulanci", tools / "msvc8/Include",
@@ -56,9 +63,22 @@ def compile_unit(source):
         obj = Path(work) / "unit.obj"
         cmd = [] if os.name == "nt" else ["wine"]
         cmd += [str(tools / "msvc8/Bin/cl.exe"), "/nologo", "/c", "/O2",
-                "/GR", "/EHsc", "/Gy", "/Z7", "/Fo" + winpath(obj)]
+                "/GR", "/EHsc", "/Gy", "/Z7", "/W3", "/Fo" + winpath(obj)]
+        if source.resolve().parent == ROOT / "src/bulanci":
+            # /Ob1 retains direct calls in the scheduler, actor (0x419560),
+            # scrollbar (0x403a80), view (0x42d040) and memory queue.
+            if source.stem in {"CDSUpdatedItem", "CBulanek", "CDSChain", "CDSMemQueue",
+                                "CScrollBar", "CGunMouse", "CGame", "CGaming",
+                                "CDSView", "CDSVideoPlayer", "CDSScript", "CDSFilterStream"}:
+                cmd.append("/Ob1")
+            # CMOVE at 0x42f290 is one example. The memory queue instead
+            # requires the longer branch sequence in five operations.
+            if source.stem in {"CDSUpdatedItem", "CBulanek", "CDSChain", "CGame",
+                                "CGaming", "CDSView", "CDSVideoPlayer"}:
+                cmd.append("/arch:SSE")
         cmd += ["/I" + winpath(directory) for directory in includes]
-        subprocess.run(cmd + [winpath(source)], cwd=work, env=env, check=True)
+        subprocess.run(cmd + [winpath(source)], cwd=work, env=env, check=True,
+                       stdout=log, stderr=subprocess.STDOUT if log is not None else None)
         return obj.read_bytes()
 
 
@@ -96,8 +116,12 @@ def function(obj, va, symbol, bindings):
     size, ptr, rel, nrel, flags = struct.unpack_from("<III4xH2xI", obj, pos + 16)
     if value or not size or flags & 0x1020 != 0x1020 or flags & 0x01000000:
         raise ValueError("expected a complete /Gy code COMDAT without relocation overflow")
-    if sum(c[1] == section for c in candidates) != 1:
-        raise ValueError("multiple functions in one code section")
+    # VC8 can label an inline catch funclet inside its owning code section.
+    for other, sec, offset in candidates:
+        if sec == section and other != name:
+            suffix = other.removeprefix("__catch$" + name + "$")
+            if not (suffix.isdecimal() and suffix != other and 0 < offset < size):
+                raise ValueError("multiple functions in one code section")
     code = bytearray(obj[ptr:ptr + size])
     for i in range(nrel):
         site, index, kind = struct.unpack_from("<IIH", obj, rel + 10*i)

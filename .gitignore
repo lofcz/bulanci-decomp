@@ -16,7 +16,7 @@ objdiff.json
 baseline.json
 changes.json
 progress.png
-progress/
+/progress/
 
 # Ghidra MCP snapshots - reproducible from the live database, see
 # `scripts/internal/build_module_map.py`. The derived
