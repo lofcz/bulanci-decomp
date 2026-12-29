@@ -14,3 +14,13 @@ space, channel counts, rates, lengths, phase and filter memory.
 The cases cover Layers I, II and III, the Layer III low sampling frequency
 extension, mono and stereo, and full and half output rates. They start
 after bitstream decoding and end before the engine converts PCM to 16 bits.
+
+## Read-only data
+
+Run `python -B tests/libmad/data.py` with the original executable available.
+This rebuilds seven VC8 units and compares the complete read-only sections
+against the pinned executable. It resolves 59 local pointers from COFF
+symbol offsets and three frame dispatch pointers from decoder entry points.
+All 75,808 bytes are checked, including the relocated pointers. Inter-object
+alignment, unlinked stream strings and the Layer II switch in executable
+code are outside these sections.
