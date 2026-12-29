@@ -101,7 +101,7 @@ uchar CMina::CMina_Ctor(uchar param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0041cce0 BEGIN
 /* 41CCE0-41CE2E 0014E */
-uchar CMina::InitMine(int param_1) { STUB_BODY(); return 0; }
+CMina::CMina(CGaming*, int, int) { STUB_BODY(); }
 // !FUNC 0x0041cce0 END
 
 // !FUNC 0x0041efb0 BEGIN

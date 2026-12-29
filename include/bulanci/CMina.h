@@ -69,7 +69,7 @@ public:
     /* 41CB70 */ uchar CMina_Ctor(uchar param_1);
     // !DECL 0x0041cb70 END
     // !DECL 0x0041cce0 BEGIN
-    /* 41CCE0 */ uchar InitMine(int param_1);
+    /* 41CCE0 */ CMina(CGaming* gaming, int x, int y);
     // !DECL 0x0041cce0 END
     // !DECL 0x0041e070 BEGIN
     /* 41E070 */ bool ExplodeMine();
