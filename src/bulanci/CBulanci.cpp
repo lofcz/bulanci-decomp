@@ -365,20 +365,6 @@ uint CBulanci::GetCursor(const int*) {
 
 // !FUNC 0x00402870 END
 
-// !FUNC 0x00402880 BEGIN
-/* 402880-402886 00006 */
-uchar* CBulanci::GetEventHandlerTypeInfo() {
-    return &DAT_004b7c38;
-}
-// !FUNC 0x00402880 END
-
-// !FUNC 0x00402890 BEGIN
-/* 402890-402896 00006 */
-uchar* CBulanci::GetUserDataTypeInfo() {
-    return &DAT_004b7c50;
-}
-// !FUNC 0x00402890 END
-
 // !FUNC 0x004028d0 BEGIN
 /* 4028D0-40298C 000BC */
 CBulanci::~CBulanci() {

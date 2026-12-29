@@ -102,12 +102,6 @@ public:
 	// !DECL 0x00402870 BEGIN
 	// Generated from the virtual destructor.
 	// !DECL 0x00402870 END
-	// !DECL 0x00402880 BEGIN
-	/* 402880 */ uchar* GetEventHandlerTypeInfo();
-	// !DECL 0x00402880 END
-	// !DECL 0x00402890 BEGIN
-	/* 402890 */ uchar* GetUserDataTypeInfo();
-	// !DECL 0x00402890 END
 	// !DECL 0x004028d0 BEGIN
 	/* 4028D0 */ virtual ~CBulanci();
 	// !DECL 0x004028d0 END
