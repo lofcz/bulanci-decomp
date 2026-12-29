@@ -1,5 +1,12 @@
 #include "CScore.h"
 
+// !FUNC 0x0040abd0 BEGIN
+/* 40ABD0-40ABDF 0000F */
+int __cdecl CScore::ComparePlayers(const void* left, const void* right) {
+    return static_cast<const RankedPlayer*>(right)->score - static_cast<const RankedPlayer*>(left)->score;
+}
+// !FUNC 0x0040abd0 END
+
 // !FUNC 0x0040abe0 BEGIN
 /* 40ABE0-40AC12 00032 */
 bool CScore::CDSView_OnKeyDown(uchar key, bool repeat) {
@@ -50,6 +57,6 @@ CScore* CScore::Create() {
 
 // !FUNC 0x00411010 BEGIN
 /* 411010-411B4B 00B3B */
-uchar CScore::CScore_ctor(uchar param_1) { STUB_BODY(); return 0; }
+CScore::CScore(CGame* game) { STUB_BODY(); }
 // !FUNC 0x00411010 END
 

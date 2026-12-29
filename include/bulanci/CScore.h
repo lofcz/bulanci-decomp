@@ -12,8 +12,12 @@ class CScore : public CWindow {
                 player->ReleaseObject();
         }
     } audio;
+    struct RankedPlayer { uchar slot; int score; };
     CScore() { audio.player = 0; }
 public:
+	// !DECL 0x0040abd0 BEGIN
+	/* 40ABD0 */ static int __cdecl ComparePlayers(const void* left, const void* right);
+	// !DECL 0x0040abd0 END
 	// !DECL 0x0040abe0 BEGIN
 	/* 40ABE0 */ virtual bool CDSView_OnKeyDown(uchar key, bool repeat);
 	// !DECL 0x0040abe0 END
@@ -40,7 +44,7 @@ public:
 	// !DECL 0x0040f070 END
 
 	// !DECL 0x00411010 BEGIN
-	/* 411010 */ uchar CScore_ctor(uchar param_1);
+	/* 411010 */ explicit CScore(CGame* game);
 	// !DECL 0x00411010 END
 };
 
