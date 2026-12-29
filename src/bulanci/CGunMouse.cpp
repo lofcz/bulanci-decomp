@@ -29,8 +29,7 @@ void CGunMouse::OnMove(CDSImage::Raster*, const CDSImage::Point* delta) {
 
 // !FUNC 0x00423ac0 BEGIN
 /* 423AC0-423AC8 00008 */
-// Called out of line at the end of CGunMouse_Activate (0x423bbc).
-__declspec(noinline) void CGunMouseCoordQueue::Clear() {
+void CGunMouseCoordQueue::Clear() {
     count = 0;
 }
 // !FUNC 0x00423ac0 END
