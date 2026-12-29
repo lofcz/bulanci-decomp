@@ -2,6 +2,7 @@
 #define BULANCI_CDS_RECT_H
 
 #include <globals.h>
+#include "CDSImage.h"
 
 class CDSRect : public RECT {
 public:
@@ -21,6 +22,17 @@ public:
 		right = rect.right;
 		bottom = rect.bottom;
 		return *this;
+	}
+	void SetOrigin(const IDSImage::Point& origin) {
+		left = origin.x;
+		top = origin.y;
+	}
+	void SetCorner(int x, int y) {
+		right = x;
+		bottom = y;
+	}
+	void SetSize(const IDSImage::Point& size) {
+		SetCorner(left + size.x, top + size.y);
 	}
 	// !DECL 0x00404730 BEGIN
 	/* 404730 */ bool Overlaps(const RECT& other) const;

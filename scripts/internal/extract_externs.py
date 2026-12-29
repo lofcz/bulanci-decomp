@@ -82,6 +82,9 @@ DECLARATIONS = {
     "DAT_004aef88": "unsigned int DAT_004aef88[]",
     "DAT_004aef98": "unsigned int DAT_004aef98[]",
     "DAT_004aefa8": "unsigned int DAT_004aefa8[]",
+    # CGunMouse iterates three resource IDs at 426187, then casts at 426276.
+    "DAT_004af900": "unsigned int DAT_004af900[3]",
+    "DAT_004b826c": "unsigned int DAT_004b826c",
     # Localized UI strings used by CSetupDlg, CTcpIpConfig and CSessionList.
     "PTR_PTR_004afbbc": "const wchar_t** PTR_PTR_004afbbc",
     # Application instance and main window passed to DirectInput.
