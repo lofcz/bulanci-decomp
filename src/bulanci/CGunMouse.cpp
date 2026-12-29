@@ -1,9 +1,18 @@
 #include "CGunMouse.h"
 
 // !PROLOGUE BEGIN
+#include "CDSApp.h"
+#include "CDSFlxFile.h"
 #include "Runtime.h"
 #include "_Globals.h"
 #include <new>
+
+namespace {
+    struct TrackRef {
+        CDSFlxFile* file;
+        ~TrackRef() { file->ReleaseObject(); }
+    };
+}
 // !PROLOGUE END
 
 // !FUNC 0x004238e0 BEGIN
@@ -166,7 +175,33 @@ char** CGunMouse::GetObjectClassTable() {
 
 // !FUNC 0x00426060 BEGIN
 /* 426060-426297 00237 */
-CGunMouse::CGunMouse() { STUB_BODY(); }
+CGunMouse::CGunMouse() {
+    queue.Reserve(30);
+    lastTick = DAT_004b3bd8;
+    offset.Set(2, 3);
+    pendingOffset = offset;
+
+    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    for (int i = 0; i < 3; ++i) {
+        TrackRef track = { reinterpret_cast<CDSFlxFile*>(resources->GetResource(DAT_004af900[i], 0)) };
+        track.file->CloseStream();
+        player.AddTrackSource(static_cast<IDSVideoSource*>(track.file));
+    }
+
+    player.SetStopFrame(1);
+    player.SetCurrentTrack(0, 1);
+    animation = player.frame.image;
+    _Globals::CDSObject_AddRef(animation.image);
+    animation->Subscribe(this);
+    hasPendingMove = false;
+    active = false;
+
+    CDSRegisteredObject* dot = resources->GetResource(0x100ad, 0);
+    if (dotImage.image)
+        dotImage->Release();
+    if (dot)
+        dotImage.image = static_cast<IDSImage*>(dot->CheckedCast(DAT_004b826c));
+}
 // !FUNC 0x00426060 END
 
 // !FUNC 0x004262a0 BEGIN
