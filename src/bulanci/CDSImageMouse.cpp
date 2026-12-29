@@ -1,25 +1,29 @@
 #include "CDSImageMouse.h"
+#include "CDSApp.h"
 
 // !FUNC 0x0042ac80 BEGIN
 /* 42AC80-42AC86 00006 */
-uchar* CDSImageMouse::CDSImageMouse_GetTypeDescriptor() {
-    return reinterpret_cast<uchar*>(&DAT_004b3b74);
+char** CDSImageMouse::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3b74);
 }
 // !FUNC 0x0042ac80 END
 
 // !FUNC 0x0042aca0 BEGIN
-/* 42ACA0-42ACA8 00008 */
-uchar CDSImageMouse::CDSImageMouse_ScalarDeletingDtor_thunk(uchar param_1) { STUB_BODY(); return 0; }
+// Compiler-generated IDSReferenced deleting destructor adjustor.
 // !FUNC 0x0042aca0 END
 
 // !FUNC 0x0042acb0 BEGIN
-/* 42ACB0-42AD12 00062 */
-uchar CDSImageMouse::CDSImageMouse_dtor(uint* param_1, uint param_2) { STUB_BODY(); return 0; }
+// Compiler-generated implicit destructor.
 // !FUNC 0x0042acb0 END
 
+// !FUNC 0x0042af00 BEGIN
+CDSImageMouse* CDSImageMouse::CreateObject() {
+    return new CDSImageMouse;
+}
+// !FUNC 0x0042af00 END
+
 // !FUNC 0x0042af60 BEGIN
-/* 42AF60-42AF7E 0001E */
-void* CDSImageMouse::CDSImageMouse_vDtor(uchar param_1) { STUB_BODY(); return 0; }
+// Compiler-generated scalar deleting destructor.
 // !FUNC 0x0042af60 END
 
 // !FUNC 0x0042b9a0 BEGIN
@@ -28,7 +32,11 @@ void CDSImageMouse::CDSImageMouse_Draw(void* param_1) { STUB_BODY(); }
 // !FUNC 0x0042b9a0 END
 
 // !FUNC 0x0042ba90 BEGIN
-/* 42BA90-42BAD2 00042 */
-void CDSImageMouse::CDSImageMouse_Erase(void* param_1) { STUB_BODY(); }
+void CDSImageMouse::CDSImageMouse_Erase() {
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSImage::Raster* source = &savedBackground;
+    app->GetBackBuffer()->BlitDispatch(&area, source, 0, 0);
+    app->CDSApp_AddDirtyRect(&area);
+}
 // !FUNC 0x0042ba90 END
 
