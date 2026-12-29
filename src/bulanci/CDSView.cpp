@@ -2,6 +2,37 @@
 #include "_Globals.h"
 #include "CDSApp.h"
 #include "CDSQueue.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047c7d0 BEGIN
+CDSClassRegistry eventHandlerInterface(4);
+// !FUNC 0x0047c7d0 END
+
+// !FUNC 0x0047e670 BEGIN
+// VC8 generates the exit callback for eventHandlerInterface.
+// !FUNC 0x0047e670 END
+
+// !FUNC 0x0047c830 BEGIN
+CDSClassRegistry userDataInterface(17);
+// !FUNC 0x0047c830 END
+
+// !FUNC 0x0047e6a0 BEGIN
+// VC8 generates the exit callback for userDataInterface.
+// !FUNC 0x0047e6a0 END
+
+// !FUNC 0x00402880 BEGIN
+/* 402880-402886 00006 */
+CDSClassRegistry* IDSEventHandler::GetInterfaceTypeInfo() {
+    return &eventHandlerInterface;
+}
+// !FUNC 0x00402880 END
+
+// !FUNC 0x00402890 BEGIN
+/* 402890-402896 00006 */
+CDSClassRegistry* IDSUserData::GetInterfaceTypeInfo() {
+    return &userDataInterface;
+}
+// !FUNC 0x00402890 END
 
 // !FUNC 0x004032d0 BEGIN
 /* 4032D0-40338A 000BA */
@@ -44,17 +75,17 @@ ClassRegEntry* CDSView::GetObjectClassTable() {
 
 // !FUNC 0x0040ad90 BEGIN
 /* 40AD90-40AD98 00008 */
-uchar CDSView::CDSView_ScalarDeletingDtor_thunk(uchar param_1) { STUB_BODY(); return 0; }
+// VC8 adjusts the IDSEventHandler pointer before deleting the view.
 // !FUNC 0x0040ad90 END
 
 // !FUNC 0x0040ada0 BEGIN
 /* 40ADA0-40ADBE 0001E */
-void* CDSView::CDSView_DtorScalar(uchar param_1) { STUB_BODY(); return 0; }
+// VC8 emits the scalar deleting destructor from ~CDSView.
 // !FUNC 0x0040ada0 END
 
 // !FUNC 0x00416f40 BEGIN
 /* 416F40-416F48 00008 */
-uchar CDSView::CDSView_AdjustorThunk04_Dtor(uchar param_1) { STUB_BODY(); return 0; }
+// VC8 adjusts the IDSStreamable pointer before deleting the view.
 // !FUNC 0x00416f40 END
 
 // !FUNC 0x00423db0 BEGIN

@@ -28,10 +28,16 @@ struct CDSEventRecord {
 };
 STATIC_ASSERT(sizeof(CDSEventRecord) == 0x14);
 
+extern CDSClassRegistry eventHandlerInterface;
+extern CDSClassRegistry userDataInterface;
+
 // The abstract event-handler base leaves vtable setup to its concrete owner
 // in both its constructor (42F640) and destructor (42F690).
 class __declspec(novtable) IDSEventHandler : public IDSInterface {
 public:
+    // !DECL 0x00402880 BEGIN
+    /* 402880 */ virtual CDSClassRegistry* GetInterfaceTypeInfo();
+    // !DECL 0x00402880 END
     static int handlerCount;
 	// !DECL 0x0042f640 BEGIN
 	/* 42F640 */ IDSEventHandler();
@@ -69,6 +75,10 @@ public:
 
 // 4032D0 and 40B560 initialize the payload before writing the view's table.
 class __declspec(novtable) IDSUserData : public IDSInterface {
+public:
+    // !DECL 0x00402890 BEGIN
+    /* 402890 */ virtual CDSClassRegistry* GetInterfaceTypeInfo();
+    // !DECL 0x00402890 END
 protected:
     IDSUserData() : userData(0) {}
     void* userData;
@@ -92,7 +102,6 @@ public:
     /* 42CE30 */ static void* __cdecl CreateObject();
     // !DECL 0x0042ce30 END
     virtual void ReleaseObject();
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
 	// !DECL 0x0042c2e0 BEGIN
 	/* 42C2E0 */ virtual uint GetViewDataSize();
@@ -199,6 +208,8 @@ public:
     bool IsVisible() const { return (viewFlags & Visible) != 0; }
     bool IsModal() const { return (viewFlags & Modal) != 0; }
     const CDSRect& GetBounds() const { return bounds; }
+    int Width() const { return bounds.right - bounds.left; }
+    int Height() const { return bounds.bottom - bounds.top; }
     ushort GetFlags() const { return viewFlags; }
     bool MissingFlags(ushort mask) const { return (static_cast<ushort>(~viewFlags) & mask) != 0; }
     void EnableOptions(ushort mask) { options |= mask; }
@@ -269,15 +280,6 @@ public:
 	// !DECL 0x004034a0 BEGIN
 	/* 4034A0 */ // Compiler-generated ReleaseObject adjustment for IDSEventHandler.
 	// !DECL 0x004034a0 END
-	// !DECL 0x0040ad90 BEGIN
-	/* 40AD90 */ uchar CDSView_ScalarDeletingDtor_thunk(uchar param_1);
-	// !DECL 0x0040ad90 END
-	// !DECL 0x0040ada0 BEGIN
-	/* 40ADA0 */ void* CDSView_DtorScalar(uchar param_1);
-	// !DECL 0x0040ada0 END
-	// !DECL 0x00416f40 BEGIN
-	/* 416F40 */ uchar CDSView_AdjustorThunk04_Dtor(uchar param_1);
-	// !DECL 0x00416f40 END
 	// !DECL 0x00423db0 BEGIN
 	/* 423DB0 */ // Compiler-generated ReleaseObject adjustment for IDSUserData.
 	// !DECL 0x00423db0 END
