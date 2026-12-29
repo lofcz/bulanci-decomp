@@ -346,6 +346,10 @@ public:
 	// !DECL 0x00412780 BEGIN
 	/* 412780 */ void PrepareLobbySlots();
 	// !DECL 0x00412780 END
+    // !DECL 0x004125f0 BEGIN
+    /* 4125F0 */ bool AllSlotsHaveState(uchar state) const;
+    // !DECL 0x004125f0 END
+
 	// !DECL 0x00412550 BEGIN
 	/* 412550 */ uchar CGame_FindPlayerSlot(uchar player);
 	// !DECL 0x00412550 END
@@ -397,15 +401,6 @@ public:
 	// !DECL 0x004185a0 BEGIN
 	/* 4185A0 */ uchar CGame_OnNetMsg_t15_FireOnNetCustom(uint param_1);
 	// !DECL 0x004185a0 END
-	// !DECL 0x0041a0c0 BEGIN
-	/* 41A0C0 */ uchar CGame_DestroyObjectAtSlot(uchar param_1);
-	// !DECL 0x0041a0c0 END
-	// !DECL 0x0041d280 BEGIN
-	/* 41D280 */ uchar CGame_OnNetMsg_t18_PlaceWorldPickup(uint param_1, uint param_2, int* param_3);
-	// !DECL 0x0041d280 END
-	// !DECL 0x0041d2c0 BEGIN
-	/* 41D2C0 */ uchar CGame_OnNetMsg_t13_PlaceSpecialPickup(int* param_1);
-	// !DECL 0x0041d2c0 END
 	// !DECL 0x004209b0 BEGIN
 	/* 4209B0 */ uint CGame_DispatchPlayerAction(uchar param_1, uchar param_2, char param_3);
 	// !DECL 0x004209b0 END

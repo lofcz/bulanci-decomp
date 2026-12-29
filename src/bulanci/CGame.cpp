@@ -757,6 +757,20 @@ void CGame::NotifyCountdown(bool send) {
 }
 // !FUNC 0x00412da0 END
 
+// !FUNC 0x004125f0 BEGIN
+/* 4125F0-412631 00041 */
+bool CGame::AllSlotsHaveState(uchar state) const {
+    bool mismatch = false;
+    for (uchar slot = slotCount; slot--; ) {
+        if (slots[slot].state != state) {
+            mismatch = true;
+            break;
+        }
+    }
+    return !mismatch;
+}
+// !FUNC 0x004125f0 END
+
 // !FUNC 0x00412550 BEGIN
 /* 412550-41258B 0003B */
 uchar CGame::CGame_FindPlayerSlot(uchar player) {
@@ -909,7 +923,9 @@ ClassRegEntry* CGame::GetObjectClassTable() {
 
 // !FUNC 0x00414ca0 BEGIN
 /* 414CA0-414DCC 0012C */
-CGame::~CGame() { STUB_BODY(); }
+CGame::~CGame() {
+    TeardownNetworkSession();
+}
 // !FUNC 0x00414ca0 END
 
 // !FUNC 0x00415220 BEGIN
@@ -991,20 +1007,8 @@ uint CGame::Catch_00416407() { STUB_BODY(); return 0; }
 uchar CGame::CGame_OnNetMsg_t15_FireOnNetCustom(uint param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004185a0 END
 
-// !FUNC 0x0041a0c0 BEGIN
-/* 41A0C0-41A0E8 00028 */
-uchar CGame::CGame_DestroyObjectAtSlot(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0041a0c0 END
 
-// !FUNC 0x0041d280 BEGIN
-/* 41D280-41D2BE 0003E */
-uchar CGame::CGame_OnNetMsg_t18_PlaceWorldPickup(uint param_1, uint param_2, int* param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x0041d280 END
 
-// !FUNC 0x0041d2c0 BEGIN
-/* 41D2C0-41D2D1 00011 */
-uchar CGame::CGame_OnNetMsg_t13_PlaceSpecialPickup(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0041d2c0 END
 
 
 // !FUNC 0x004209b0 BEGIN

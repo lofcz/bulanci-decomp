@@ -23,11 +23,12 @@
 #include "CDSWavStream.h"
 #include "CDSFileStream.h"
 #include "CDSException.h"
+#include "CLoadingLevel.h"
+#include "CMsgDialog.h"
 
 extern CDynPtrArray activePlayers;
 
 static inline CBulanci* App() { return static_cast<CBulanci*>(DAT_004b3b88); }
-#include <string.h>
 
 extern "C" void __cdecl srand(uint seed);
 const int bulletFrameKeys[16] = {
@@ -1007,8 +1008,34 @@ void CGaming::OnEvent(ushort message, uint first, uint second) {
 // !FUNC 0x004206a0 END
 
 // !FUNC 0x004180e0 BEGIN
-/* 4180E0-418255 00175 */
-void CGaming::CGaming_OnKillCredit_UpdateScoreHud(CBulanek* param_1) { STUB_BODY(); }
+/* 4180E0-41824E 0016E */
+void CGaming::UpdateScoreHud(CBulanek* actor) {
+    uchar slot = actor->slot;
+    game->CopyScoreBlockToSlot(slot, actor->score, actor->scoreBySlot);
+    uint limit;
+    uchar mode = game->GetModeAndScoreLimit(limit);
+    if (mode != 2 && scorePanel)
+        scorePanel->UpdatePlayerScore(slot, true);
+    if (mode != 0)
+        return;
+
+    CBulanek* leader = 0;
+    int best = 0;
+    for (uchar i = game->PlayerCount(); i; ) {
+        uchar index = --i;
+        if (static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(index))->score > best) {
+            leader = static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(index));
+            best = leader->score;
+        }
+    }
+    if (leader == actor && scorePanel) {
+        CDsString text;
+        text.Format(L"\x01 %s \n\x01 %d ", game->GetPlayerName(slot).Data(), best);
+        scorePanel->SetRoundTimerText(text);
+        if (!game->config.firstLocalPlayer && static_cast<uint>(best) == limit)
+            PostEvent(0x100, 0x80cc, 1, 0);
+    }
+}
 // !FUNC 0x004180e0 END
 
 // !FUNC 0x004183d0 BEGIN
@@ -1244,6 +1271,69 @@ void CGaming::LoadBackgroundMusic(const CDsString& path) {
     }
 }
 // !FUNC 0x0041b6d0 END
+
+// !FUNC 0x0041d2e0 BEGIN
+/* 41D2E0-41D5E2 00302 */
+void CGaming::LoadLevelMusic() {
+    preface = 0;
+    if (!musicId)
+        return;
+
+    CDsString path;
+    path.Format(L"%s%s.tmp", CDsString::TempDirectory(), App()->GetGame()->level);
+    if (CDsString::IsFile(path.c_str())) {
+        try {
+            LoadBackgroundMusic(path);
+            return;
+        } catch (CDSException* error) {
+            error->ReleaseObject();
+        }
+    }
+
+    CLoadingLevel loading;
+    bool attached = false;
+    try {
+        DAT_004b3b88->CDSView_AddChild(&loading, 0);
+        attached = true;
+        static_cast<CDSApp*>(DAT_004b3b88)->FrameBody();
+        CDSObject* object = App()->GetGame()->GetResource(musicId);
+        CDSStreamReference<IDSAudioSource> source(object, DAT_004b83c0);
+        bool opened = false;
+        void* handle;
+        try {
+            CDSStreamRef file(path.OpenFile(10));
+            file->WriteBytes(&source->format, sizeof(source->format));
+            uint remaining = source->format.length;
+            handle = source->Open();
+            opened = true;
+            uchar buffer[0x4000];
+            while (remaining) {
+                uint size = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+                source->Read(&handle, buffer, size);
+                file->WriteBytes(buffer, size);
+                remaining -= size;
+                loading.SetProgress(source->format.length - remaining, source->format.length);
+                static_cast<CDSApp*>(DAT_004b3b88)->PollEventsAndRunFrame();
+            }
+            opened = false;
+            source->Close(handle);
+            file.Reset(0);
+        } catch (CDSException*) {
+            if (opened)
+                source->Close(handle);
+            throw;
+        }
+        attached = false;
+        DAT_004b3b88->DetachChild(&loading);
+        LoadBackgroundMusic(path);
+    } catch (CDSException* error) {
+        if (attached)
+            DAT_004b3b88->DetachChild(&loading);
+        CMsgDialog::ShowModal(error->CDSException_GetMessageW());
+        error->ReleaseObject();
+    }
+}
+// !FUNC 0x0041d2e0 END
 
 // !FUNC 0x0041ba60 BEGIN
 void CGaming::SetMusicAndSoundBank(uint music, uint bank) {

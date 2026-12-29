@@ -8,6 +8,8 @@
 class IDSAudioSource;
 class CPauseDlg;
 
+extern CDSStreamReference<CDSAudioBank> effectsBank;
+
 struct DangerZoneNode {
     enum { Script = 1, IncludeInvisible = 2, RequireContainment = 4, IncludeOpponents = 8 };
     uint id;
@@ -59,6 +61,10 @@ public:
     /* 41F1D0 */ void SpawnSpecialPickupIfAllowed(bool force);
     // !DECL 0x0041f1d0 END
     CDSView* GetEntityRoot() const { return entityRoot; }
+    CDSImage::Raster* GetPreface() const { return preface; }
+    // !DECL 0x0041d2e0 BEGIN
+    /* 41D2E0 */ void LoadLevelMusic();
+    // !DECL 0x0041d2e0 END
     // !DECL 0x00419d60 BEGIN
     /* 419D60 */ void ShowCountdown(ushort seconds);
     // !DECL 0x00419d60 END
@@ -269,6 +275,18 @@ public:
 	// !DECL 0x0041e350 BEGIN
 	/* 41E350 */ void SpawnRandomPickup();
 	// !DECL 0x0041e350 END
+    // !DECL 0x0041a0c0 BEGIN
+    /* 41A0C0 */ void DestroyObjectAtSlot(uchar slot);
+    // !DECL 0x0041a0c0 END
+
+    // !DECL 0x0041d280 BEGIN
+    /* 41D280 */ void PlaceWorldPickup(uchar kind, uchar slot, const CDSImage::Point& position);
+    // !DECL 0x0041d280 END
+
+    // !DECL 0x0041d2c0 BEGIN
+    /* 41D2C0 */ void PlaceSpecialPickup(const CDSImage::Point& position);
+    // !DECL 0x0041d2c0 END
+
     // !DECL 0x0041d240 BEGIN
     /* 41D240 */ CGameView* CreatePickup(uchar kind, uchar slot);
     // !DECL 0x0041d240 END
@@ -289,7 +307,7 @@ public:
 	/* 4168C0 */ void CGaming_SetEntityRegisterMode(uchar mode);
 	// !DECL 0x004168c0 END
 	// !DECL 0x004180e0 BEGIN
-	/* 4180E0 */ void CGaming_OnKillCredit_UpdateScoreHud(CBulanek* param_1);
+	/* 4180E0 */ void UpdateScoreHud(CBulanek* actor);
 	// !DECL 0x004180e0 END
 	// !DECL 0x004183d0 BEGIN
 	/* 4183D0 */ int CExplosion_CollectEntitiesInBlastRect(const RECT* area, CGameView** hits, char excludeFlagged);
