@@ -146,7 +146,7 @@ void CDSQueueStream::ReadBytes(void* buffer, uint size) {
     while (size) {
         uint remaining = queue->capacity - index;
         uint chunk = size > remaining ? remaining : size;
-        memcpy(cursor, queue->buffer.data + index, chunk);
+        memcpy(cursor, queue->buffer.get() + index, chunk);
         cursor += chunk;
         index += chunk;
         size -= chunk;
@@ -170,7 +170,7 @@ void CDSQueueStream::WriteBytes(const void* buffer, uint size) {
     while (size) {
         uint remaining = queue->capacity - index;
         uint chunk = size > remaining ? remaining : size;
-        memcpy(queue->buffer.data + index, cursor, chunk);
+        memcpy(queue->buffer.get() + index, cursor, chunk);
         cursor += chunk;
         index += chunk;
         size -= chunk;
