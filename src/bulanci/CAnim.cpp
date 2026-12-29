@@ -35,7 +35,7 @@ char** CAnim::GetObjectClassTable() {
 
 // !FUNC 0x00419940 BEGIN
 /* 419940-4199F3 000B3 */
-CAnim::CAnim(int x, int y, IDSVideoSource* source, int track) : IDSAnim(source, track) {
+CAnim::CAnim(int x, int y, IDSVideoSource* source, int flags) : IDSAnim(source, flags) {
     CDSRect& rect = bounds;
     rect.left = x;
     rect.top = y;
