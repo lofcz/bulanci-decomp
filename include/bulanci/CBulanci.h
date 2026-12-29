@@ -125,48 +125,12 @@ public:
 	// !DECL 0x004049d0 BEGIN
 	// Generated from CDSView::GetOwner.
 	// !DECL 0x004049d0 END
-	// !DECL 0x00413940 BEGIN
-	/* 413940 */ uint CGame_FindLevelScoreInChain(uchar param_1);
-	// !DECL 0x00413940 END
-	// !DECL 0x0041408a BEGIN
-	/* 41408A */ uchar Catch_0041408a();
-	// !DECL 0x0041408a END
 	// !DECL 0x00416770 BEGIN
 	/* 416770 */ uchar CDSView_OnMouseStub();
 	// !DECL 0x00416770 END
-	// !DECL 0x0041b390 BEGIN
-	/* 41B390 */ uchar CBulanci_RegisterPlayerAndRespawn(CBulanek* param_1);
-	// !DECL 0x0041b390 END
-	// !DECL 0x0041b821 BEGIN
-	/* 41B821 */ uchar Catch_0041b821();
-	// !DECL 0x0041b821 END
-	// !DECL 0x0041cfb0 BEGIN
-	/* 41CFB0 */ uchar CBulanci_AllocAnimFromSprite(uint* param_1, uint param_2, char param_3);
-	// !DECL 0x0041cfb0 END
-	// !DECL 0x0041d2e0 BEGIN
-	/* 41D2E0 */ void CGaming_LoadLevelAssetAndMusic(uchar param_1);
-	// !DECL 0x0041d2e0 END
-	// !DECL 0x0041d580 BEGIN
-	/* 41D580 */ uchar Catch_0041d580();
-	// !DECL 0x0041d580 END
-	// !DECL 0x0041d59d BEGIN
-	/* 41D59D */ uint Catch_0041d59d();
-	// !DECL 0x0041d59d END
-	// !DECL 0x00420455 BEGIN
-	/* 420455 */ uchar Catch_00420455();
-	// !DECL 0x00420455 END
 	// !DECL 0x00422550 BEGIN
 	/* 422550 */ static CDSAudioPlayer* CreateAudioPlayerFromResource(uint channel, uint key, uint position, IDSEventHandler* receiver, bool loop);
 	// !DECL 0x00422550 END
-	// !DECL 0x00427e30 BEGIN
-	/* 427E30 */ CShotCounter* CShotCounterCtor(int param_1, uint param_2);
-	// !DECL 0x00427e30 END
-	// !DECL 0x004280f0 BEGIN
-	/* 4280F0 */ uchar CPanelCtor(uint param_1);
-	// !DECL 0x004280f0 END
-	// !DECL 0x0042c540 BEGIN
-	/* 42C540 */ uchar CDSView_AdjustAnchoredEdge(int* param_1, int param_2, int param_3);
-	// !DECL 0x0042c540 END
 	// !DECL 0x004332d0 BEGIN
 	/* 4332D0 */ void CDSRect_ClampToBounds(int* param_1, int* param_2);
 	// !DECL 0x004332d0 END

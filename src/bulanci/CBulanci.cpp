@@ -521,55 +521,10 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
 }
 // !FUNC 0x0040a290 END
 
-// !FUNC 0x00413940 BEGIN
-/* 413940-4139A4 00064 */
-uint CBulanci::CGame_FindLevelScoreInChain(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00413940 END
-
-// !FUNC 0x0041408a BEGIN
-/* 41408A-4140FA 00070 */
-uchar CBulanci::Catch_0041408a() { STUB_BODY(); return 0; }
-// !FUNC 0x0041408a END
-
 // !FUNC 0x00416770 BEGIN
 /* 416770-416773 00003 */
 uchar CBulanci::CDSView_OnMouseStub() { STUB_BODY(); return 0; }
 // !FUNC 0x00416770 END
-
-// !FUNC 0x0041b390 BEGIN
-/* 41B390-41B3AD 0001D */
-uchar CBulanci::CBulanci_RegisterPlayerAndRespawn(CBulanek* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0041b390 END
-
-// !FUNC 0x0041b821 BEGIN
-/* 41B821-41B843 00022 */
-uchar CBulanci::Catch_0041b821() { STUB_BODY(); return 0; }
-// !FUNC 0x0041b821 END
-
-// !FUNC 0x0041cfb0 BEGIN
-/* 41CFB0-41D08D 000DD */
-uchar CBulanci::CBulanci_AllocAnimFromSprite(uint* param_1, uint param_2, char param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x0041cfb0 END
-
-// !FUNC 0x0041d2e0 BEGIN
-/* 41D2E0-41D580 002A0 */
-void CBulanci::CGaming_LoadLevelAssetAndMusic(uchar param_1) { STUB_BODY(); }
-// !FUNC 0x0041d2e0 END
-
-// !FUNC 0x0041d580 BEGIN
-/* 41D580-41D59D 0001D */
-uchar CBulanci::Catch_0041d580() { STUB_BODY(); return 0; }
-// !FUNC 0x0041d580 END
-
-// !FUNC 0x0041d59d BEGIN
-/* 41D59D-41D5E2 00045 */
-uint CBulanci::Catch_0041d59d() { STUB_BODY(); return 0; }
-// !FUNC 0x0041d59d END
-
-// !FUNC 0x00420455 BEGIN
-/* 420455-420475 00020 */
-uchar CBulanci::Catch_00420455() { STUB_BODY(); return 0; }
-// !FUNC 0x00420455 END
 
 // !FUNC 0x00422550 BEGIN
 /* 422550-4225FC 000AC */
@@ -580,21 +535,6 @@ CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, 
     return CDSAudioPlayer::Create(channel, audio.source, position, receiver, loop);
 }
 // !FUNC 0x00422550 END
-
-// !FUNC 0x00427e30 BEGIN
-/* 427E30-427F6D 0013D */
-CShotCounter* CBulanci::CShotCounterCtor(int param_1, uint param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x00427e30 END
-
-// !FUNC 0x004280f0 BEGIN
-/* 4280F0-428869 00779 */
-uchar CBulanci::CPanelCtor(uint param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004280f0 END
-
-// !FUNC 0x0042c540 BEGIN
-/* 42C540-42C57B 0003B */
-uchar CBulanci::CDSView_AdjustAnchoredEdge(int* param_1, int param_2, int param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x0042c540 END
 
 // !FUNC 0x004332d0 BEGIN
 /* 4332D0-433320 00050 */
