@@ -3,6 +3,8 @@
 
 #include "CDSView.h"
 
+class CDsString;
+
 class CPanel : public CDSView {
     CGame* game;
     uchar playerCount;
@@ -10,7 +12,16 @@ class CPanel : public CDSView {
     CDSObject* resources[2];
     CDSView* ammoLabels[4];
     CDSView* weaponStrips[4];
+    CDSView* eliminatedIndicators[4];
+    CNumCounter* scores[4];
+    CStaticText* timerLabel;
 public:
+    // !DECL 0x004276c0 BEGIN
+    /* 4276C0 */ void UpdatePlayerScore(uchar slot, bool animate);
+    // !DECL 0x004276c0 END
+    // !DECL 0x00427710 BEGIN
+    /* 427710 */ void SetRoundTimerText(const CDsString& text);
+    // !DECL 0x00427710 END
 	// !DECL 0x00427c90 BEGIN
 	/* 427C90 */ void UpdatePlayerAmmoStrip(CBulanek* actor);
 	// !DECL 0x00427c90 END

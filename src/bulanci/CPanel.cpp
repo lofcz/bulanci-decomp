@@ -1,4 +1,25 @@
 #include "CPanel.h"
+#include "CGame.h"
+#include "CNumCounter.h"
+#include "CStaticText.h"
+
+// !FUNC 0x004276c0 BEGIN
+/* 4276C0-42770F 0004F */
+void CPanel::UpdatePlayerScore(uchar slot, bool animate) {
+    if (slot < 4) {
+        scores[slot]->SetValue(game->GetPlayerScoreForMode(slot), animate);
+        if (game->IsPlayerAliveForLastMan(slot) && eliminatedIndicators[slot])
+            eliminatedIndicators[slot]->Show();
+    }
+}
+// !FUNC 0x004276c0 END
+
+// !FUNC 0x00427710 BEGIN
+/* 427710-42773B 0002B */
+void CPanel::SetRoundTimerText(const CDsString& text) {
+    timerLabel->SetLabel(text);
+}
+// !FUNC 0x00427710 END
 
 // !FUNC 0x00427c90 BEGIN
 /* 427C90-427D31 000A1 */
