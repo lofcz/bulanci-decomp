@@ -50,9 +50,6 @@ public:
 	// !DECL 0x00435c20 BEGIN
 	/* 435C20 */ int CPoemScroller_ColorDistanceL1(uint param_1);
 	// !DECL 0x00435c20 END
-	// !DECL 0x00436110 BEGIN
-	/* 436110 */ uchar CPoemScroller_GetPaletteEntry(uint* param_1, int param_2);
-	// !DECL 0x00436110 END
 	// !DECL 0x00436130 BEGIN
 	/* 436130 */ uchar CPoemScroller_SampleSourcePixel(uint param_1, uint param_2);
 	// !DECL 0x00436130 END

@@ -18,7 +18,7 @@ public:
 	/* 409250 */ uchar CDSEasyMemStream_ScalarDeletingDtor_thunk(uchar param_1);
 	// !DECL 0x00409250 END
 	// !DECL 0x00409270 BEGIN
-	/* 409270 */ uchar CDSEasyMemStream_dtor(uint* param_1);
+	/* 409270 */ void CDSEasyMemStream_dtor();
 	// !DECL 0x00409270 END
 	// !DECL 0x004092f0 BEGIN
 	/* 4092F0 */ void* CDSEasyMemStream_ScalarDeletingDtor(uchar param_1);

@@ -9,7 +9,7 @@ public:
 	/* 409030 */ uchar CloseStream(int param_1);
 	// !DECL 0x00409030 END
 	// !DECL 0x004098a0 BEGIN
-	/* 4098A0 */ uchar CDSGZipStream_dtor(uint* param_1);
+	/* 4098A0 */ void CDSGZipStream_dtor();
 	// !DECL 0x004098a0 END
 	// !DECL 0x00409960 BEGIN
 	/* 409960 */ uchar* CDSGZipStream_GetTypeInfo();

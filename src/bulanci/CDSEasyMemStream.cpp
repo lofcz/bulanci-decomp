@@ -27,7 +27,7 @@ uchar CDSEasyMemStream::CDSEasyMemStream_ScalarDeletingDtor_thunk(uchar param_1)
 
 // !FUNC 0x00409270 BEGIN
 /* 409270-4092E7 00077 */
-uchar CDSEasyMemStream::CDSEasyMemStream_dtor(uint* param_1) { STUB_BODY(); return 0; }
+void CDSEasyMemStream::CDSEasyMemStream_dtor() { STUB_BODY(); }
 // !FUNC 0x00409270 END
 
 // !FUNC 0x004092f0 BEGIN

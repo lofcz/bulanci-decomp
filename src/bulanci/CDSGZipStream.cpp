@@ -7,7 +7,7 @@ uchar CDSGZipStream::CloseStream(int param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x004098a0 BEGIN
 /* 4098A0-40995B 000BB */
-uchar CDSGZipStream::CDSGZipStream_dtor(uint* param_1) { STUB_BODY(); return 0; }
+void CDSGZipStream::CDSGZipStream_dtor() { STUB_BODY(); }
 // !FUNC 0x004098a0 END
 
 // !FUNC 0x00409960 BEGIN

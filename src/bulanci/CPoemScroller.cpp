@@ -78,10 +78,6 @@ void* CPoemScroller::CPoemScroller_ScalarDeletingDtor(uchar param_1) { STUB_BODY
 int CPoemScroller::CPoemScroller_ColorDistanceL1(uint param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00435c20 END
 
-// !FUNC 0x00436110 BEGIN
-/* 436110-436125 00015 */
-uchar CPoemScroller::CPoemScroller_GetPaletteEntry(uint* param_1, int param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x00436110 END
 
 // !FUNC 0x00436130 BEGIN
 /* 436130-43615A 0002A */
