@@ -56,9 +56,8 @@ void CDSAudioPlayer::ResumePlayback() {
     active = true;
     startTimeMs += DAT_004b3bd8 - stopTimeMs;
     playing = true;
-    if (soundBuffer) {
+    if (soundBuffer)
         CDSDirectSound::CheckResult(soundBuffer->Play(0, 0, (streaming | looping) ? DSBPLAY_LOOPING : 0));
-    }
     activePlayers.Insert(this, 0, true);
     AddRef();
     notifyOnCompletion = true;
@@ -78,7 +77,7 @@ void CDSAudioPlayer::SetPanPreview(int balance) {
     int levels[2];
     levels[EffectsChannel - 1] = balance < 0 ? balance * attenuationStep : DSBVOLUME_MAX;
     levels[MusicChannel - 1] = balance > 0 ? balance * -attenuationStep : DSBVOLUME_MAX;
-    ApplyPanTable(levels, 2);
+    ApplyPanTable(levels, sizeof(levels) / sizeof(*levels));
 }
 // !FUNC 0x004223e0 END
 
@@ -91,9 +90,8 @@ void CDSAudioPlayer::SetVolumePercent(int percent) {
 
 // !FUNC 0x0043a030 BEGIN
 void CDSAudioPlayer::SetPan(long pan) {
-    if (soundBuffer) {
+    if (soundBuffer)
         CDSDirectSound::CheckResult(soundBuffer->SetPan(pan));
-    }
 }
 // !FUNC 0x0043a030 END
 
@@ -176,9 +174,8 @@ void CDSAudioPlayer::ApplyEffectiveVolume(bool force) {
     int attenuation = channel ? channelAttenuation[channel - 1] : DSBVOLUME_MAX;
     int effective = (attenuation - DSBVOLUME_MIN) * volumePercent / 100 + DSBVOLUME_MIN;
     if (effective != appliedVolume || force) {
-        if (soundBuffer) {
+        if (soundBuffer)
             CDSDirectSound::CheckResult(soundBuffer->SetVolume(effective));
-        }
         appliedVolume = effective;
     }
 }
@@ -262,10 +259,10 @@ bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() {
             ended = UpdatePlaybackPosition();
             positionUpdated = true;
             if (!ended) {
-                uint boundary = playCursor / chunkBytes * chunkBytes;
-                if (boundary < writeCursor)
-                    boundary += bufferBytes;
-                if (boundary > writeCursor + chunkBytes) {
+                uint playingChunkStart = playCursor / chunkBytes * chunkBytes;
+                if (playingChunkStart < writeCursor)
+                    playingChunkStart += bufferBytes;
+                if (playingChunkStart > writeCursor + chunkBytes) {
                     refillPending = true;
                     requestFill = true;
                 }
@@ -298,9 +295,8 @@ void CDSAudioPlayer::FillDirectSoundBuffer() {
             count = length - bytesRead;
         void* data = 0;
         DWORD lockedBytes = chunkBytes;
-        if (soundBuffer) {
+        if (soundBuffer)
             CDSDirectSound::CheckResult(soundBuffer->Lock(writeCursor, chunkBytes, &data, &lockedBytes, 0, 0, 0));
-        }
         if (count)
             input->Read(&sourceHandle, data, count);
         bytesRead += count;
@@ -308,9 +304,8 @@ void CDSAudioPlayer::FillDirectSoundBuffer() {
             bytesRead -= length;
         if (count < chunkBytes && soundBuffer)
             memset(static_cast<uchar*>(data) + count, 0, chunkBytes - count);
-        if (soundBuffer) {
+        if (soundBuffer)
             CDSDirectSound::CheckResult(soundBuffer->Unlock(data, lockedBytes, 0, 0));
-        }
         writeCursor += chunkBytes;
         if (writeCursor == bufferBytes)
             writeCursor = 0;
@@ -331,9 +326,8 @@ void CDSAudioPlayer::CDSAudioPlayer_Stop(uchar notify) {
         if (buffer)
             buffer->Stop();
         playing = false;
-        while (active) {
+        while (active)
             CDSAudioPlayer_OnPlaybackTick();
-        }
         stopTimeMs = DAT_004b3bd8;
     }
 }
@@ -348,8 +342,8 @@ void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, I
     source->AddRef();
     input.Reset(source);
     channel = channelId;
-    uint readBytes = source->format.length;
-    uint size = source->format.length;
+    uint initialBytes = source->format.length;
+    uint capacity = source->format.length;
     chunkBytes = source->format.BytesPerSecond() * BufferDurationMs / 1000 / ChunksPerBuffer;
     bufferBytes = chunkBytes * ChunksPerBuffer;
     receiver = target;
@@ -358,12 +352,12 @@ void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, I
     sourceOpen = true;
     streaming = (options & DSBCAPS_STATIC) != DSBCAPS_STATIC;
     if (streaming) {
-        if (size <= bufferBytes) {
+        if (capacity <= bufferBytes) {
             options |= DSBCAPS_STATIC;
             streaming = false;
         } else {
-            size = bufferBytes;
-            readBytes = bufferBytes;
+            capacity = bufferBytes;
+            initialBytes = bufferBytes;
         }
     }
     if (streaming) {
@@ -375,20 +369,20 @@ void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, I
         if (currentSound->HasAudioDevice())
             soundBuffer = currentSound->DuplicateSoundBuffer(source->deviceBuffer);
     } else {
-        DWORD secondSize = 0;
-        void* first = 0;
-        void* second = 0;
-        DWORD firstSize = size;
+        DWORD wrappedBytes = 0;
+        void* data = 0;
+        void* wrappedData = 0;
+        DWORD lockedBytes = capacity;
         if (currentSound->HasAudioDevice()) {
             soundBuffer = currentSound->CreateSoundBuffer(source->format.channels, source->format.rate,
-                source->format.bitsPerSample, options, size);
-            CDSDirectSound::CheckResult(soundBuffer->Lock(0, size, &first, &firstSize, &second, &secondSize, 0));
+                source->format.bitsPerSample, options, capacity);
+            CDSDirectSound::CheckResult(soundBuffer->Lock(0, capacity, &data, &lockedBytes,
+                                                          &wrappedData, &wrappedBytes, 0));
         }
-        source->Read(&sourceHandle, first, readBytes);
-        bytesRead += readBytes;
-        if (currentSound->HasAudioDevice()) {
-            CDSDirectSound::CheckResult(soundBuffer->Unlock(first, readBytes, second, secondSize));
-        }
+        source->Read(&sourceHandle, data, initialBytes);
+        bytesRead += initialBytes;
+        if (currentSound->HasAudioDevice())
+            CDSDirectSound::CheckResult(soundBuffer->Unlock(data, initialBytes, wrappedData, wrappedBytes));
     }
     writeCursor = 0;
     playCursor = 0;
@@ -409,16 +403,14 @@ void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, I
 void CDSAudioPlayer::CDSAudioPlayer_Play(uchar loop) {
     CDSAudioPlayer_Stop(true);
     looping = loop;
-    if (soundBuffer) {
+    if (soundBuffer)
         CDSDirectSound::CheckResult(soundBuffer->SetCurrentPosition(0));
-    }
     ApplyEffectiveVolume(false);
     active = true;
     startTimeMs = DAT_004b3bd8;
     playing = true;
-    if (soundBuffer) {
+    if (soundBuffer)
         CDSDirectSound::CheckResult(soundBuffer->Play(0, 0, (streaming | looping) ? DSBPLAY_LOOPING : 0));
-    }
     activePlayers.Insert(this, 0, true);
     AddRef();
     notifyOnCompletion = true;

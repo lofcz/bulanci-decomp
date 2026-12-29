@@ -28,7 +28,9 @@ public:
         IconClickSample = 20,
         HistorySample = 24,
         ExitSample = 25,
+        QuitSample = 26,
         StartGameSample = 27,
+        PlaySample = 28,
         ScoreSample = 29,
         VolumePreviewSample = 30,
         TeleportSample = 36
