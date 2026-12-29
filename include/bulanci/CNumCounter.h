@@ -50,7 +50,7 @@ public:
     // !DECL 0x00427af0 BEGIN
     // !DECL 0x00427af0 END
     // !DECL 0x00427f70 BEGIN
-    CNumCounter(CDSImage::Point origin, int initialValue);
+    CNumCounter(int x, int y, int initialValue);
     // !DECL 0x00427f70 END
 };
 

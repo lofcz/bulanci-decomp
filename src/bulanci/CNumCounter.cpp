@@ -105,7 +105,7 @@ extern CDSClassRegistry imageInterface;
 static uint counterImages[] = {0x10076, 0x10021};
 
 // !FUNC 0x00427f70 BEGIN
-CNumCounter::CNumCounter(CDSImage::Point origin, int initialValue) {
+CNumCounter::CNumCounter(int x, int y, int initialValue) {
     CDSApp::ResourceProvider* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
     for (int i = 0; i < 2; ++i) {
         CDSRegisteredObject* object = catalog->GetResource(counterImages[i], 0);
@@ -117,7 +117,7 @@ CNumCounter::CNumCounter(CDSImage::Point origin, int initialValue) {
     value = 0;
     current[0] = current[1] = current[2] = 0;
     target[0] = target[1] = target[2] = 0;
-    bounds.SetOrigin(origin);
+    bounds.SetOrigin(x, y);
     bounds.SetCorner(bounds.left + images[0]->dimensions.x * 3 + 4, bounds.top + images[1]->dimensions.y);
     Scheduler_RegisterEventSlot(0, 100, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
     increasing = true;
