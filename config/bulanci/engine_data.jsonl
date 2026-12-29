@@ -50,7 +50,7 @@
 {"source":"src/bulanci/CDsString.cpp","symbol":"??_C@_19LJDFFCJJ@?$AA?$CF?$AAs?$AA?$CF?$AAs?$AA?$AA@","size":10}
 {"source":"src/bulanci/CDSClassRegistry.cpp","symbol":"??_C@_19DHKNKHAD@?$AAT?$AAe?$AAx?$AAt?$AA?$AA@","size":10}
 {"source":"src/bulanci/CDSStreams.cpp","symbol":"??_C@_1CC@PMAGEPPK@?$AAE?$AAa?$AAs?$AAy?$AAM?$AAe?$AAm?$AAo?$AAr?$AAy?$AAS?$AAt?$AAr?$AAe?$AAa?$AAm?$AA?$AA@","size":34}
-{"source":"src/bulanci/BulanciRegistry.cpp","symbol":"??_C@_1M@DFKENGJN@?$AA?$CF?$AAs?$AA?2?$AA?$CF?$AAs?$AA?$AA@","size":12}
+{"source":"src/bulanci/CDSRegKey.cpp","symbol":"??_C@_1M@DFKENGJN@?$AA?$CF?$AAs?$AA?2?$AA?$CF?$AAs?$AA?$AA@","size":12}
 {"source":"src/bulanci/CDSException.cpp","symbol":"??_C@_1BK@DMAECHCP@?$AAE?$AAx?$AAc?$AAe?$AAp?$AAt?$AAi?$AAo?$AAn?$AA?5?$AA?$CF?$AAd?$AA?$AA@","size":26}
 {"source":"src/bulanci/CDSGZipStream.cpp","symbol":"??_C@_05HBMFIKCP@1?41?43?$AA@","size":6}
 {"source":"src/bulanci/CDSQueueStream.cpp","symbol":"??_C@_1BI@FCHCAAFP@?$AAQ?$AAu?$AAe?$AAu?$AAe?$AAS?$AAt?$AAr?$AAe?$AAa?$AAm?$AA?$AA@","size":24}
@@ -128,7 +128,7 @@
 {"source":"src/bulanci/CDSImage.cpp","symbol":"?colorCounts@CDSRasterBlit@@3PAHA","size":32}
 {"source":"src/bulanci/CDSImage.cpp","symbol":"?bitsPerPixel@CDSRasterBlit@@3PAIA","size":32,"next":"?pixelFormatOps@@3PAUPixelOps@@A"}
 {"source":"src/bulanci/CDSImage.cpp","symbol":"?pixelFormatOps@@3PAUPixelOps@@A","size":64,"callbacks":"PixelOps"}
-{"source":"src/bulanci/BulanciRegistry.cpp","symbol":"?emptyRegistryText@@3PB_WB","size":4}
+{"source":"src/bulanci/CDSRegKey.cpp","symbol":"?emptyText@CDSRegKey@@0PB_WB","size":4}
 {"source":"src/bulanci/CDSScript.cpp","symbol":"?baseOpcodes@CDSScript@@0PAP6AHPAV1@@ZA","size":180}
 {"source":"src/bulanci/CDSAudioPlayer.cpp","symbol":"?activePlayers@CDSAudioPlayer@@0VCDynPtrArray@@A","size":16}
 {"source":"src/bulanci/CDSAudioPlayer.cpp","symbol":"?streamingPlayers@CDSAudioPlayer@@0VCDynPtrArray@@A","size":16}

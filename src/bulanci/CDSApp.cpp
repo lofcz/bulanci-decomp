@@ -1,7 +1,7 @@
 #include "CDSApp.h"
 #include "CDSAllocator.h"
 #include "CDSPtrSlotVec.h"
-#include "CBulanci.h"
+#include "CDSRegKey.h"
 #include "CDSSimpleException.h"
 #include "CDSApiException.h"
 #include "CDSDirectXException.h"
@@ -144,7 +144,7 @@ ClassRegEntry* CDSApp::GetObjectClassTable() {
 
 CDSApp::~CDSApp() {
     try {
-        BulanciRegistry::Key key(HKEY_LOCAL_MACHINE, registryPath, KEY_ALL_ACCESS);
+        CDSRegKey key(HKEY_LOCAL_MACHINE, registryPath, KEY_ALL_ACCESS);
         key.WriteDword(windowedValueName, windowed);
     } catch (CDSException* error) {
         error->ReleaseObject();
@@ -221,7 +221,7 @@ CDSApp::CDSApp(const wchar_t* name, const wchar_t* registryKey)
     EnableEvents(CDSEventRecord::AllEvents);
     InitAlphaBlendLut();
     try {
-        BulanciRegistry::Key key;
+        CDSRegKey key;
         key.Open(HKEY_LOCAL_MACHINE, registryPath, KEY_READ);
         windowed = key.ReadDword(windowedValueName) != 0;
     } catch (CDSException* error) {

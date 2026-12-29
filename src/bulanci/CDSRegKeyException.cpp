@@ -1,7 +1,6 @@
 #include "CDSRegKeyException.h"
 #include "CDSClassRegistry.h"
-
-extern const wchar_t* emptyRegistryText;
+#include "CDSRegKey.h"
 
 ClassRegEntry CDSRegKeyException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
 
@@ -9,7 +8,7 @@ ClassRegEntry* CDSRegKeyException::GetObjectClassTable() {
     return &classInfo;
 }
 
-CDSRegKeyException::CDSRegKeyException(uint error, CDsString path)
+CDSRegKeyException::CDSRegKeyException(LONG error, CDsString path)
     : CDSException(RegistryError, GameText::RegistryError, true) {
     keyPath = path;
     status = error;
@@ -17,13 +16,13 @@ CDSRegKeyException::CDSRegKeyException(uint error, CDsString path)
 
 const wchar_t* CDSRegKeyException::FormatMessage(const wchar_t* format) {
     message.Format(format, keyPath, CDsString::FromWin32Error(status));
-    return message.Data() ? message.Data() : emptyRegistryText;
+    return CDSRegKey::TextOrEmpty(message);
 }
 
 void* __cdecl CDSRegKeyException::CreateObject() {
     return new CDSRegKeyException;
 }
 
-void __stdcall CDSRegKeyException::ThrowFromWin32(uint status, CDsString path) {
+void __stdcall CDSRegKeyException::ThrowFromWin32(LONG status, CDsString path) {
     throw new CDSRegKeyException(status, path);
 }

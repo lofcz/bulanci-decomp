@@ -1,6 +1,7 @@
 #include "CBulanciConfigStore.h"
 #include "CBulanci.h"
 #include "CDSFileFind.h"
+#include "CDSRegKey.h"
 #include "CDirectKeyb.h"
 #include "CDSEasyMemStream.h"
 #include "CDSGZipStream.h"
@@ -72,7 +73,7 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
 
 void CBulanciConfigStore::LoadConfigFromRegistry() {
     try {
-        BulanciRegistry::Key key(HKEY_LOCAL_MACHINE, CBulanci::RegistryKey(), KEY_ALL_ACCESS);
+        CDSRegKey key(HKEY_LOCAL_MACHINE, CBulanci::RegistryKey(), KEY_ALL_ACCESS);
         CDSEasyMemStream memory(ConfigBufferSize, ConfigBufferGrowth);
         key.ReadBinary(configValueName, &memory);
         CDSGZipStream gzip(&memory, false);
@@ -136,7 +137,7 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
         gzip.FinishStream();
         gzip.flags = IDSStream::Closed;
 
-        BulanciRegistry::Key key(HKEY_LOCAL_MACHINE, CBulanci::RegistryKey(), KEY_ALL_ACCESS);
+        CDSRegKey key(HKEY_LOCAL_MACHINE, CBulanci::RegistryKey(), KEY_ALL_ACCESS);
         key.WriteBinary(configValueName, &memory);
     } catch (CDSException* error) {
         error->ReleaseObject();

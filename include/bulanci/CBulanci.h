@@ -66,30 +66,3 @@ public:
 
 STATIC_ASSERT(sizeof(CDSApp) == 0x280);
 STATIC_ASSERT(sizeof(CBulanci) == 0x4cc);
-
-namespace BulanciRegistry {
-    struct Key {
-        HKEY handle;
-        CDsString path;
-
-        Key() : handle(0) {}
-        void ReadBinary(const wchar_t* name, IDSStream* stream);
-        Key(HKEY root, CDsString subkey, REGSAM access);
-        ~Key() {
-            if (handle)
-                Close();
-        }
-        void Close();
-        void Create(HKEY root, CDsString subkey, REGSAM access);
-        void WriteDword(const wchar_t* name, uint value);
-        uint ReadDword(const wchar_t* name);
-        void Open(HKEY root, CDsString subkey, REGSAM access);
-        __declspec(noreturn) void ThrowRegKeyException(LONG error, const wchar_t* name);
-        void WriteBinary(const wchar_t* name, IDSStream* stream);
-    private:
-        Key(const Key&);
-        Key& operator=(const Key&);
-    };
-
-    STATIC_ASSERT(sizeof(Key) == 8);
-}

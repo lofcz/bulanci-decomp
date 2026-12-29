@@ -1,22 +1,21 @@
-#include "CBulanci.h"
+#include "CDSRegKey.h"
+#include "IDSStream.h"
 #include "CDSHeapBuffer.h"
 #include "CDSRegKeyException.h"
 
-const wchar_t* emptyRegistryText = L"";
+const wchar_t* CDSRegKey::emptyText = L"";
 
-BulanciRegistry::Key::Key(HKEY root, CDsString subkey, REGSAM access) : handle(0) {
+CDSRegKey::CDSRegKey(HKEY root, CDsString subkey, REGSAM access) : handle(0) {
     Create(root, subkey, access);
 }
 
-void BulanciRegistry::Key::Close() {
+void CDSRegKey::Close() {
     RegCloseKey(handle);
     handle = 0;
 }
 
-void BulanciRegistry::Key::Create(HKEY root, CDsString subkey, REGSAM access) {
-    const wchar_t* name = subkey.Data();
-    if (!name)
-        name = emptyRegistryText;
+void CDSRegKey::Create(HKEY root, CDsString subkey, REGSAM access) {
+    const wchar_t* name = TextOrEmpty(subkey);
     DWORD disposition;
     LONG status = RegCreateKeyExW(root, name, 0, 0, REG_OPTION_NON_VOLATILE,
                                      access, 0, &handle, &disposition);
@@ -27,10 +26,8 @@ void BulanciRegistry::Key::Create(HKEY root, CDsString subkey, REGSAM access) {
     path = subkey;
 }
 
-void BulanciRegistry::Key::Open(HKEY root, CDsString subkey, REGSAM access) {
-    const wchar_t* name = subkey.Data();
-    if (!name)
-        name = emptyRegistryText;
+void CDSRegKey::Open(HKEY root, CDsString subkey, REGSAM access) {
+    const wchar_t* name = TextOrEmpty(subkey);
     LONG status = RegOpenKeyExW(root, name, 0, access, &handle);
     if (status != ERROR_SUCCESS) {
         handle = 0;
@@ -39,13 +36,13 @@ void BulanciRegistry::Key::Open(HKEY root, CDsString subkey, REGSAM access) {
     path = subkey;
 }
 
-void BulanciRegistry::Key::ThrowRegKeyException(LONG error, const wchar_t* name) {
+void CDSRegKey::ThrowRegKeyException(LONG error, const wchar_t* name) {
     CDsString fullPath;
     fullPath.Format(L"%s\\%s", path.Data(), name);
     CDSRegKeyException::ThrowFromWin32(error, fullPath);
 }
 
-uint BulanciRegistry::Key::ReadDword(const wchar_t* name) {
+DWORD CDSRegKey::ReadDword(const wchar_t* name) {
     DWORD value, type;
     DWORD size = sizeof(value);
     LONG status = RegQueryValueExW(handle, name, 0, &type, reinterpret_cast<BYTE*>(&value), &size);
@@ -56,17 +53,17 @@ uint BulanciRegistry::Key::ReadDword(const wchar_t* name) {
     return value;
 }
 
-void BulanciRegistry::Key::WriteDword(const wchar_t* name, uint value) {
+void CDSRegKey::WriteDword(const wchar_t* name, DWORD value) {
     LONG status = RegSetValueExW(handle, name, 0, REG_DWORD,
                                     reinterpret_cast<const BYTE*>(&value), sizeof(value));
     if (status != ERROR_SUCCESS)
         ThrowRegKeyException(status, name);
 }
 
-void BulanciRegistry::Key::WriteBinary(const wchar_t* name, IDSStream* stream) {
+void CDSRegKey::WriteBinary(const wchar_t* name, IDSStream* stream) {
     longlong savedPosition = stream->TellPosition();
     stream->Seek(0, IDSStream::SeekFromStart);
-    uint length = static_cast<uint>(stream->GetSize());
+    DWORD length = static_cast<DWORD>(stream->GetSize());
     CDSHeapBuffer bytes(length);
     stream->ReadBytes(bytes.get(), length);
     stream->Seek(savedPosition, IDSStream::SeekFromStart);
@@ -75,9 +72,9 @@ void BulanciRegistry::Key::WriteBinary(const wchar_t* name, IDSStream* stream) {
         ThrowRegKeyException(status, name);
 }
 
-void BulanciRegistry::Key::ReadBinary(const wchar_t* name, IDSStream* stream) {
+void CDSRegKey::ReadBinary(const wchar_t* name, IDSStream* stream) {
     stream->SetSize(0);
-    BYTE buffer[2 * 1024];
+    BYTE buffer[InlineValueSize];
     DWORD size = sizeof(buffer);
     DWORD type;
     CDSHeapBuffer overflow;

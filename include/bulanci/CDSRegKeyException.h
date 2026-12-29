@@ -16,9 +16,9 @@ public:
     virtual CDSObject* GetOwner() { return this; }
     virtual ClassRegEntry* GetObjectClassTable();
 
-    CDSRegKeyException(uint error, CDsString path);
+    CDSRegKeyException(LONG error, CDsString path);
     virtual const wchar_t* FormatMessage(const wchar_t* format);
-    static __declspec(noreturn) void __stdcall ThrowFromWin32(uint status, CDsString path);
+    static __declspec(noreturn) void __stdcall ThrowFromWin32(LONG status, CDsString path);
     static void* __cdecl CreateObject();
 };
 

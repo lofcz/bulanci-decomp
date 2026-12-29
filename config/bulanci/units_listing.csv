@@ -1,6 +1,5 @@
 ATL,ATL
 ATLThreadACP,ATLThreadACP
-BulanciRegistry,BulanciRegistry
 CAdvertising,CAdvertising
 CAnim,CAnim
 GameEntities,GameEntities
@@ -69,6 +68,7 @@ CDSQueue,CDSQueue
 CDSQueueStream,CDSQueueStream
 CDSRasterBlit,CDSRasterBlit
 CDSRect,CDSRect
+CDSRegKey,CDSRegKey
 CDSRegKeyException,CDSRegKeyException
 CDSResourceException,CDSResourceException
 CDSResources,CDSResources
