@@ -3,54 +3,50 @@
 #include "CDSClassRegistry.h"
 #include "CButton.h"
 #include "CStaticText.h"
+#include "CDSAudioBank.h"
 
 // !FUNC 0x0047b5c0 BEGIN
-ClassRegEntry messageDialogClass(0x7e5, &windowClass,
-    CMsgDialog::CreateObject);
+ClassRegEntry messageDialogClass(CMsgDialog::ClassId, &windowClass, CMsgDialog::CreateObject);
 // !FUNC 0x0047b5c0 END
 
 // !FUNC 0x0047e030 BEGIN
-// Compiler-generated cleanup for messageDialogClass.
 // !FUNC 0x0047e030 END
 
 // !FUNC 0x0040b760 BEGIN
-/* 40B760-40B766 00006 */
 ClassRegEntry* CMsgDialog::GetObjectClassTable() {
     return &messageDialogClass;
 }
 // !FUNC 0x0040b760 END
 
 // !FUNC 0x0040be80 BEGIN
-/* 40BE80-40C052 001D2 */
 CMsgDialog::CMsgDialog(CDsString message, uint choice)
     : CWindow(ViewRect(0, 0, 0, 0), true) {
-    choice &= 1;
-    CStaticText* label = new CStaticText(CDSImage::Point(), message, 2, 0x100ae);
-    const CDSRect& textBounds = label->GetBounds();
-    int height = textBounds.bottom - textBounds.top;
-    int width = textBounds.right - textBounds.left;
-    CDSImage::Point extent(width + 60, height + 60);
-    CDSImage::Point corner(bounds.left + extent.x, bounds.top + extent.y);
-    bounds.right = corner.x;
-    bounds.bottom = corner.y;
-    label->OffsetRectAndAdapt(30, 10);
-    CDSView_AddChild(label, 0);
+    const int horizontalMargin = 30;
+    const int verticalMargin = 10;
+    const int buttonRowHeight = 40;
 
-    static uint captionIds[] = {29, 30};
-    static ushort commands[] = {0x8002, 0x8003};
-    CButton* button = new CButton(CDSImage::Point(),
-                                  gameTexts[captionIds[choice]],
-                                  commands[choice], true, 20, 0);
-    const CDSRect& buttonBounds = button->GetBounds();
-    int buttonWidth = buttonBounds.right - buttonBounds.left;
-    button->SetPosition((width - buttonWidth + 60) / 2, height + 20);
-    CDSView_AddChild(button, 0);
+    choice &= ButtonCount - 1;
+    CStaticText* label = new CStaticText(IDSImage::Point(), message, 2, CStaticText::ButtonFont);
+    int height = label->Height();
+    int width = label->Width();
+    IDSImage::Point extent(width + 2 * horizontalMargin, height + 2 * verticalMargin + buttonRowHeight);
+    IDSImage::Point corner(bounds.left + extent.x, bounds.top + extent.y);
+    bounds.SetCorner(corner.x, corner.y);
+    label->OffsetRectAndAdapt(horizontalMargin, verticalMargin);
+    CDSView_AddChild(label, NULL);
+
+    static uint captionIds[ButtonCount] = {GameText::Ok, GameText::Cancel};
+    static ushort commands[ButtonCount] = {CDSEventRecord::Accept, CDSEventRecord::Cancel};
+    CButton* button = new CButton(IDSImage::Point(), gameTexts[captionIds[choice]], commands[choice],
+                                  true, CDSAudioBank::IconClickSample, NULL);
+    int buttonWidth = button->Width();
+    button->SetPosition((width - buttonWidth + 2 * horizontalMargin) / 2, height + 2 * verticalMargin);
+    CDSView_AddChild(button, NULL);
     EnableOptions(CenterHorizontally | CenterVertically);
 }
 // !FUNC 0x0040be80 END
 
 // !FUNC 0x0040e780 BEGIN
-/* 40E780-40E80D 0008D */
 void* CMsgDialog::CreateObject() {
     return new CMsgDialog;
 }
@@ -58,7 +54,7 @@ void* CMsgDialog::CreateObject() {
 
 // !FUNC 0x0040f2c0 BEGIN
 ushort CMsgDialog::ShowModal(CDsString text) {
-    CMsgDialog dialog(text, 0);
+    CMsgDialog dialog(text, OkButton);
     return dialog.CDSView_DoModal(dsApp);
 }
 // !FUNC 0x0040f2c0 END
