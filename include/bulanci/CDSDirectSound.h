@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CDSUpdatedItem.h"
+#include "IDSUpdated.h"
 #include "IDSEventHandler.h"
 #include "CDSWorkingThread.h"
 #include "CDSDSPtr.h"

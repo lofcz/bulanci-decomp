@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CWindow.h"
-#include "CDSUpdatedItem.h"
+#include "IDSUpdated.h"
 #include "GameEvent.h"
 
 class CEdit;

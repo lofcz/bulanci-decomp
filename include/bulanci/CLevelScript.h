@@ -2,7 +2,7 @@
 
 #include "CDSScript.h"
 #include "CDSResInfo.h"
-#include "CDSUpdatedItem.h"
+#include "IDSUpdated.h"
 
 class CBulanek;
 class CDSRect;

@@ -5,7 +5,7 @@
 #include "GameEvent.h"
 #include "CDynPtrArray.h"
 #include "CDSImage.h"
-#include "CDSUpdatedItem.h"
+#include "IDSUpdated.h"
 #include "CDsString.h"
 #include "CDSStreams.h"
 #include "IDSSubject.h"

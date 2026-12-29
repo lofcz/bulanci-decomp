@@ -3,7 +3,7 @@
 #include "CDSView.h"
 #include "ViewRect.h"
 #include "CDynPtrArray.h"
-#include "CDSUpdatedItem.h"
+#include "IDSUpdated.h"
 
 class CDSAudioPlayer;
 class CDSVideoPlayer;

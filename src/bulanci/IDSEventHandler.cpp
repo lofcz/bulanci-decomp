@@ -1,8 +1,126 @@
 #include "IDSEventHandler.h"
-#include "CDSQueue.h"
 #include "CDSClassRegistry.h"
+#include "CDSAllocator.h"
+#include <new>
+
+class CDSQueue {
+    CDSEventRecord* records;
+    int capacity;
+    int count;
+    int head;
+
+    void ResizeStorage(int size);
+    static void InitializeRecords(CDSEventRecord* records, uint count);
+    void SetCapacity(int size);
+public:
+    enum { DefaultCapacity = 256 };
+    CDSQueue() : records(0), capacity(0), count(0), head(0) {}
+    ~CDSQueue() { SetCapacity(0); }
+    int GetCount() const { return count; }
+
+    bool Init(int newCapacity);
+    bool Push(const CDSEventRecord* event);
+    bool PopDiscard();
+    bool Pop(CDSEventRecord* event);
+    CDSEventRecord* Peek(int offset);
+};
+C_ASSERT(sizeof(CDSQueue) == 0x10);
+
+void CDSQueue::InitializeRecords(CDSEventRecord* records, uint count) {
+    while (count--) {
+        new (records) CDSEventRecord;
+        ++records;
+    }
+}
+
+bool CDSQueue::Push(const CDSEventRecord* event) {
+    if (count < capacity) {
+        int tail = head + count;
+        if (tail >= capacity)
+            tail -= capacity;
+        records[tail] = *event;
+        ++count;
+        return true;
+    }
+    return false;
+}
+
+bool CDSQueue::PopDiscard() {
+    if (count) {
+        if (++head == capacity)
+            head = 0;
+        --count;
+        return true;
+    }
+    return false;
+}
+
+bool CDSQueue::Pop(CDSEventRecord* event) {
+    if (count) {
+        int index = head++;
+        *event = records[index];
+        if (head == capacity)
+            head = 0;
+        --count;
+        return true;
+    }
+    return false;
+}
+
+CDSEventRecord* CDSQueue::Peek(int offset) {
+    offset += head;
+    if (offset >= capacity)
+        offset -= capacity;
+    return &records[offset];
+}
+
+inline void CDSQueue::ResizeStorage(int size) {
+    records = static_cast<CDSEventRecord*>(dsAllocator.Reallocate(records, size * sizeof(*records)));
+}
+
+void CDSQueue::SetCapacity(int size) {
+    if (size > capacity) {
+        ResizeStorage(size);
+        InitializeRecords(records + capacity, size - capacity);
+        capacity = size;
+    } else if (size < capacity) {
+        ResizeStorage(size);
+        capacity = size;
+    }
+}
+
+bool CDSQueue::Init(int newCapacity) {
+    if (count == 0) {
+        SetCapacity(newCapacity);
+        head = 0;
+        return true;
+    }
+    return false;
+}
 
 CDSClassRegistry IDSEventHandler::interfaceInfo(InterfaceId);
+CDSQueue* IDSEventHandler::eventQueue;
+int IDSEventHandler::handlerCount;
+
+IDSEventHandler::IDSEventHandler() : eventMask(CDSEventRecord::Nothing) {
+    if (!handlerCount++) {
+        eventQueue = new CDSQueue;
+        eventQueue->Init(CDSQueue::DefaultCapacity);
+    }
+}
+
+IDSEventHandler::~IDSEventHandler() {
+    int remaining = eventQueue->GetCount();
+    while (remaining) {
+        CDSEventRecord* event = eventQueue->Peek(--remaining);
+        if (event->target == this)
+            event->target = 0;
+    }
+    if (--handlerCount == 0) {
+        delete eventQueue;
+        eventQueue = 0;
+    }
+}
 
 CDSClassRegistry* IDSEventHandler::GetInterfaceTypeInfo() {
     return &interfaceInfo;

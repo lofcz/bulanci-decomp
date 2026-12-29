@@ -4,7 +4,7 @@
 #include "GameEvent.h"
 #include "CWeapon.h"
 #include "CDSImage.h"
-#include "CDSUpdatedItem.h"
+#include "IDSUpdated.h"
 #include "IDSStream.h"
 #include <stdlib.h>
 class CDSAudioBank;

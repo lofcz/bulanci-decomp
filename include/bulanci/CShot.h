@@ -2,7 +2,7 @@
 
 #include "CGameView.h"
 #include "CDSImage.h"
-#include "CDSUpdatedItem.h"
+#include "IDSUpdated.h"
 #include "CGaming.h"
 #include "GameEvent.h"
 

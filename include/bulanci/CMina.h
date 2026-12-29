@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CAnim.h"
-#include "CDSUpdatedItem.h"
+#include "IDSUpdated.h"
 
 class CBulanek;
 class CGaming;

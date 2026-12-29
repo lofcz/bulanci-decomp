@@ -65,7 +65,6 @@ CDSMpxDecoder,CDSMpxDecoder
 CDSMpxStream,CDSMpxStream
 CDSObject,CDSObject
 CDSPtrSlotVec,CDSPtrSlotVec
-CDSQueue,CDSQueue
 CDSQueueStream,CDSQueueStream
 CDSRasterBlit,CDSRasterBlit
 CDSRect,CDSRect

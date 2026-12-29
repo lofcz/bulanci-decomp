@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CDSImage.h"
-#include "CDSUpdatedItem.h"
+#include "IDSUpdated.h"
 #include "CDSView.h"
 #include "ViewRect.h"
 

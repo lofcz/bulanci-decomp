@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CWindow.h"
-#include "CDSUpdatedItem.h"
+#include "IDSUpdated.h"
 
 class CAdvertising : public CWindow, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
