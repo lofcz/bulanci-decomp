@@ -536,6 +536,8 @@
 {"symbol":"??1CTcpIpConfig@@UAE@XZ","va":"0x0040e110"}
 {"symbol":"??1?$CDSReference@VCDSFont@@@@QAE@XZ","va":"0x004344c0"}
 {"symbol":"??1MovieRef@CMovieView@@QAE@XZ","va":"0x004344c0"}
+{"symbol":"??1?$PageList@VCHelpScript@@@PageNavigation@@QAE@XZ","va":"0x00407e10"}
+{"symbol":"??1?$PageList@VCHistoryScript@@@PageNavigation@@QAE@XZ","va":"0x00407e10"}
 {"symbol":"??1?$CDSReference@VCHelpScript@@@@QAE@XZ","va":"0x004344c0"}
 {"symbol":"??1?$CDSReference@VCHistoryScript@@@@QAE@XZ","va":"0x004344c0"}
 {"symbol":"??1Player@CGame@@QAE@XZ","va":"0x004097e0"}
