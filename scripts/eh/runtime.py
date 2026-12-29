@@ -11,7 +11,7 @@ from .funcinfo import PEReader
 
 def archive_helpers(reserved=()):
     """Verify whole archive members, including throw templates and SEH data."""
-    wanted = {"??3@YAXPAX@Z", "__CxxThrowException@8", "??_M@YGXPAXIHP6EX0@Z@Z"}
+    wanted = {"??3@YAXPAX@Z", "__CxxThrowException@8", "??_M@YGXPAXIHP6EX0@Z@Z", "_free"}
     records = verify_crt.load_records()
     members = {r["member"] for r in records if r["symbol"] in wanted}
     report = verify_crt.verify_all(

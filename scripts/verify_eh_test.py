@@ -159,6 +159,15 @@ class VerifyOwnerTest(unittest.TestCase):
                 struct.pack_into("<" + fmt, raw, record + offset, value)
                 self.reject(bytes(raw), self.row, self.trusted)
 
+    def test_anonymous_cleanup_must_be_local(self):
+        helper = "??3@YAXPAX@Z"
+        anonymous = "?d@?A0x1234@"
+        self.assertEqual(len(helper), len(anonymous))
+        raw = self.obj.replace(helper.encode(), anonymous.encode())
+        trusted = {**self.trusted, anonymous: self.trusted[helper]}
+        result = verify_owner(raw, self.row, trusted)
+        self.assertEqual(result["reason"], "undefined anonymous helper")
+
     def test_full_section_fidelity(self):
         for name in (self.row["symbol"], self.handler, self.info):
             sym = self.coff.symbol(name)

@@ -236,6 +236,8 @@ def _verify(obj, row, trusted, ans):
             if r.symbol.storage == 2:
                 sym = r.symbol
                 need(c.symbol(sym.name) == sym, "ambiguous external")
+                if "@?A0x" in sym.name:
+                    need(sym.section > 0, "undefined anonymous helper")
                 need(
                     sym.section >= 0 and not sym.value and not sym.aux
                     and sym.type == (32 if s is code else 0),
