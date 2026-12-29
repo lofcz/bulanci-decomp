@@ -4,6 +4,7 @@
 #include "CDSUpdatedItem.h"
 #include "CDSView.h"
 #include "CDSWorkingThread.h"
+#include "CDSDSPtr.h"
 
 struct IDirectSound;
 struct IDirectSoundBuffer;
@@ -54,8 +55,6 @@ struct IDirectSoundBuffer : SoundComObject {
     virtual HRESULT __stdcall Restore() = 0;
 };
 
-class CDSDSPtr {};
-
 class CDSDirectSound : public CDSObject::VirtualBase, public IDSUpdated,
                        public IDSEventHandler, public IDSRunnable, public CDSDSPtr {
     IDirectSound* device;
@@ -68,6 +67,7 @@ class CDSDirectSound : public CDSObject::VirtualBase, public IDSUpdated,
     HANDLE wakeEvent;
 
 public:
+    bool HasAudioDevice() const { return device != 0; }
 	// !DECL 0x0043a483 BEGIN
 	/* 43A483 */ uchar Catch_0043a483();
 	// !DECL 0x0043a483 END
