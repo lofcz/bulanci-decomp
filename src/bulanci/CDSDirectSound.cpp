@@ -2,7 +2,6 @@
 #include "CDynPtrArray.h"
 #include "CDSAudioPlayer.h"
 #include "CDSApiException.h"
-#include "_Globals.h"
 #include "CDSDirectXException.h"
 #include <string.h>
 #include "CDSApp.h"
@@ -120,7 +119,7 @@ void CDSDirectSound::InitPrimary(HWND window, ushort channelCount, uint rate, us
 
 // !FUNC 0x0043c9b0 BEGIN
 void CDSDirectSound::StopAllAndReleaseCom() {
-    _Globals::CDSAudioPlayer_StopAll();
+    CDSAudioPlayer::StopAll();
     if (device) {
         if (primaryBuffer) {
             primaryBuffer->Release();
