@@ -7,11 +7,14 @@ struct ViewRect {
     CDSImage::Point topLeft, bottomRight;
 
     ViewRect() {}
-    ViewRect(const RECT& rect) {
+    ViewRect(const RECT& rect) { *this = rect; }
+
+    ViewRect& operator=(const RECT& rect) {
         topLeft.x = rect.left;
         topLeft.y = rect.top;
         bottomRight.x = rect.right;
         bottomRight.y = rect.bottom;
+        return *this;
     }
 
     ViewRect(const ViewRect& rect) {
