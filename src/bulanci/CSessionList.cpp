@@ -2,6 +2,8 @@
 
 // !PROLOGUE BEGIN
 #include "CListViewer.h"
+#include "CSessionItem.h"
+#include "CStaticText.h"
 // !PROLOGUE END
 
 // !FUNC 0x0040adc0 BEGIN
@@ -20,7 +22,7 @@ void CSessionList::CDSApp_BroadcastSyntheticEventToChildren(ushort event, uint s
 
 // !FUNC 0x0040c2d0 BEGIN
 /* 40C2D0-40C52E 0025E */
-void* CSessionList::CSessionList_BuildDialog(void*) { STUB_BODY(); return 0; }
+CSessionList::CSessionList() { STUB_BODY(); }
 // !FUNC 0x0040c2d0 END
 
 // !FUNC 0x0040c530 BEGIN
@@ -40,11 +42,29 @@ CSessionItem* CSessionList::CSessionList_GetPick() {
 
 // !FUNC 0x0040c570 BEGIN
 /* 40C570-40C5C6 00056 */
-void CSessionList::CSessionList_SelectBySessionGuid(uchar*) { STUB_BODY(); }
+void CSessionList::CSessionList_SelectBySessionGuid(const GUID& guid) {
+    CListViewer* viewer = listBox;
+    for (int index = viewer->items.size; index != 0;) {
+        CSessionItem* item = static_cast<CSessionItem*>(viewer->items.entries[--index]);
+        if (item->sessionGuid == guid) {
+            viewer->SetItemSelected(index, true);
+            return;
+        }
+    }
+}
 // !FUNC 0x0040c570 END
 
 // !FUNC 0x0040c5d0 BEGIN
 /* 40C5D0-40C646 00076 */
-void CSessionList::CSessionList_SetStatusFromStringHandle(int) { STUB_BODY(); }
+void CSessionList::SetStatus(CDsString text) {
+    statusText->SetLabel(text);
+}
 // !FUNC 0x0040c5d0 END
+
+// !FUNC 0x0040e980 BEGIN
+/* 40E980-40E9E4 00064 */
+CSessionList* CSessionList::CreateObject() {
+    return new CSessionList;
+}
+// !FUNC 0x0040e980 END
 
