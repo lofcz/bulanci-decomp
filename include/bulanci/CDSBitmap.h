@@ -16,6 +16,7 @@ public:
     enum { InterfaceId = 0x12 };
 
     IDSBitmap() : imageOwner(NULL) {}
+    IDSImage* GetImage() const { return image; }
     // !DECL 0x0040b820 BEGIN
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x0040b820 END
