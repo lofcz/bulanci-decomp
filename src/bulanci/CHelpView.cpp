@@ -22,6 +22,10 @@ char** CHelpView::GetObjectClassTable() {
 }
 // !FUNC 0x00421900 END
 
+// !FUNC 0x00421910 BEGIN
+// VC8 destructor adjustment for IDSUserData.
+// !FUNC 0x00421910 END
+
 // !FUNC 0x00421ba0 BEGIN
 /* 421BA0-421C04 00064 */
 void* __cdecl CHelpView::CreateObject() {

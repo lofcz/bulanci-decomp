@@ -14,6 +14,9 @@ public:
 	// !DECL 0x00421900 BEGIN
 	/* 421900 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00421900 END
+	// !DECL 0x00421910 BEGIN
+	// VC8 destructor adjustment for IDSUserData.
+	// !DECL 0x00421910 END
 	// !DECL 0x00421ba0 BEGIN
 	/* 421BA0 */ static void* __cdecl CreateObject();
 	// !DECL 0x00421ba0 END
