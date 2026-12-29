@@ -1,10 +1,14 @@
 #ifndef _C_D_S_COLLECTION
 #define _C_D_S_COLLECTION
 
-#include <globals.h>
+#include "CDSObject.h"
 
-class CDSCollection {
+class CDSCollection : public CDSObject {
+    const void* const* streamableVtable;
+    void** items;
+    int count, capacity, growth;
 public:
+    typedef int (__cdecl *Compare)(const void*, const void*);
 	// !DECL 0x00401230 BEGIN
 	/* 401230 */ uchar* CDSCollection_GetTypeInfo();
 	// !DECL 0x00401230 END
@@ -24,7 +28,7 @@ public:
 	/* 42FF20 */ uchar CDSCollection_SerializeElement(uint* param_1);
 	// !DECL 0x0042ff20 END
 	// !DECL 0x00431000 BEGIN
-	/* 431000 */ uchar CDSCollection_Resize(int param_1, char param_2);
+	/* 431000 */ void CDSCollection_Resize(int size, bool release);
 	// !DECL 0x00431000 END
 	// !DECL 0x00431210 BEGIN
 	/* 431210 */ void CDSCollection_Save(int* param_1);
@@ -37,7 +41,7 @@ public:
 	// !DECL 0x00431360 END
 
 	// !DECL 0x00431170 BEGIN
-	/* 431170 */ int CDSCollection_FindKeyIndex(int param_1, void* param_2);
+	/* 431170 */ int CDSCollection_FindKeyIndex(void* key, Compare compare);
 	// !DECL 0x00431170 END
 	// !DECL 0x004312c0 BEGIN
 	/* 4312C0 */ int CDSCollection_InsertKeyed(int param_1, void* param_2, char param_3);

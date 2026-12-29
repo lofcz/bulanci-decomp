@@ -1,4 +1,5 @@
 #include "CDSCollection.h"
+#include "_Globals.h"
 
 // !FUNC 0x00401230 BEGIN
 /* 401230-401236 00006 */
@@ -34,7 +35,22 @@ uchar CDSCollection::CDSCollection_SerializeElement(uint* param_1) { STUB_BODY()
 
 // !FUNC 0x00431000 BEGIN
 /* 431000-431064 00064 */
-uchar CDSCollection::CDSCollection_Resize(int param_1, char param_2) { STUB_BODY(); return 0; }
+void CDSCollection::CDSCollection_Resize(int size, bool release) {
+    if (size == capacity)
+        return;
+    if (count > size) {
+        if (release) {
+            for (int i = count - 1; i >= size && items[i]; --i) {
+                CDSObject* item = static_cast<CDSObject*>(items[i]);
+                item->objectVtable->release(item);
+            }
+        }
+        count = size;
+    }
+    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
+    items = static_cast<void**>(allocator->Runtime_ReallocOrThrow(items, size * sizeof(void*)));
+    capacity = size;
+}
 // !FUNC 0x00431000 END
 
 // !FUNC 0x00431210 BEGIN
@@ -54,7 +70,29 @@ void CDSCollection::CDSCollection_Load(uchar param_1) { STUB_BODY(); }
 
 // !FUNC 0x00431170 BEGIN
 /* 431170-431205 00095 */
-int CDSCollection::CDSCollection_FindKeyIndex(int param_1, void* param_2) { STUB_BODY(); return 0; }
+int CDSCollection::CDSCollection_FindKeyIndex(void* key, Compare compare) {
+    if (!compare) {
+        for (int i = 0; i < count; ++i)
+            if (items[i] == key)
+                return i;
+        return -1;
+    }
+
+    int low = 0, high = count - 1;
+    int found = 0;
+    while (low <= high) {
+        int middle = (low + high) >> 1;
+        int order = compare(&items[middle], &key);
+        if (order >= 0) {
+            high = middle - 1;
+            if (order == 0)
+                found = 1;
+        } else {
+            low = middle + 1;
+        }
+    }
+    return found ? low : -1 - low;
+}
 // !FUNC 0x00431170 END
 
 // !FUNC 0x004312c0 BEGIN
