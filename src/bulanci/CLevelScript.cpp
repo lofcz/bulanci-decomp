@@ -18,7 +18,7 @@ namespace {
 
         explicit SequenceRef(CDSRegisteredObject* resource) : source(0) {
             if (resource)
-                source = static_cast<IDSVideoSource*>(resource->CheckedCast(*reinterpret_cast<const uint*>(&DAT_004b8370)));
+                source = static_cast<IDSVideoSource*>(resource->CheckedCast(DAT_004b8370));
         }
         ~SequenceRef() { if (source) source->Release(); }
     };
@@ -709,7 +709,7 @@ int CLevelScript::OpKillObject(CDSScript* script) {
     CGameView* view = static_cast<CLevelScript*>(script)->gaming->CGaming_GetObjectAtSlotSafe(slot);
     if (!view || reinterpret_cast<ClassRegEntry*>(view->GetObjectClassTable())->id != 0x7ec)
         return 0;
-    return static_cast<uchar>(static_cast<CBulanek*>(view)->CBulanek_OnTakeDamage(-1, -1, 0));
+    return static_cast<CBulanek*>(view)->TeleportTo(-1, -1, false);
 }
 // !FUNC 0x0041e3e0 END
 
@@ -722,7 +722,7 @@ int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
     bool force = script->ReadSubExpr() != 0;
     CGameView* view = static_cast<CLevelScript*>(script)->gaming->CGaming_GetObjectAtSlotSafe(slot);
     if (view && reinterpret_cast<ClassRegEntry*>(view->GetObjectClassTable())->id == 0x7ec)
-        return static_cast<uchar>(static_cast<CBulanek*>(view)->CBulanek_OnTakeDamage(x, y, force));
+        return static_cast<CBulanek*>(view)->TeleportTo(x, y, force);
     return 0;
 }
 // !FUNC 0x0041e430 END
