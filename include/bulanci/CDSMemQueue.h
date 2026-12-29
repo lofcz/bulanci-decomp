@@ -2,6 +2,7 @@
 #define _C_D_S_MEM_QUEUE
 
 #include "CDSObject.h"
+#include "CDSHeapBuffer.h"
 #include "IDSStream.h"
 
 struct QueueCriticalSection;
@@ -9,24 +10,14 @@ struct QueueCriticalSection;
 class CDSMemQueue : public CDSObject::VirtualBase {
     friend class CDSQueueStream;
     friend class CDSMpxDecoder;
-    struct Allocation {
-        uchar* data;
-        Allocation() : data(0) {}
-        explicit Allocation(int size);
-        ~Allocation();
-        uchar* Detach() {
-            uchar* result = data;
-            data = 0;
-            return result;
-        }
-    };
     int readIndex, writeIndex;
     int capacity, used;
     int growth;
     QueueCriticalSection* criticalSection;
-    Allocation buffer;
+    CDSHeapBuffer buffer;
 
 public:
+    int GetUsed() const { return used; }
     virtual void ReleaseObject();
 	// !DECL 0x0043c1d0 BEGIN
 	/* 43C1D0 */ void Init(int increment);

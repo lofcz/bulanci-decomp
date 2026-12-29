@@ -2,29 +2,7 @@
 
 // !PROLOGUE BEGIN
 #include "CDSSimpleException.h"
-#include "_Globals.h"
 #include <string.h>
-
-static inline void ReleaseBuffer(uchar*& block) {
-    if (block)
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(block);
-    block = 0;
-}
-
-static inline void AllocateBuffer(uchar*& block, size_t size) {
-    ReleaseBuffer(block);
-    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
-    block = static_cast<uchar*>(allocator->Runtime_MallocOrThrow(size));
-}
-
-inline CDSMemQueue::Allocation::Allocation(int size) : data(0) {
-    AllocateBuffer(data, size);
-}
-
-inline CDSMemQueue::Allocation::~Allocation() {
-    if (data)
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(data);
-}
 
 extern "C" {
     __declspec(dllimport) void __stdcall InitializeCriticalSection(CRITICAL_SECTION* section);
@@ -79,7 +57,7 @@ void CDSMemQueue::Read(void* destination, int length) {
             int remaining = capacity - readIndex;
             int chunk = remaining > length ? length : remaining;
             if (chunk) {
-                memcpy(out, buffer.data + readIndex, chunk);
+                memcpy(out, buffer.get() + readIndex, chunk);
                 out += chunk;
                 readIndex += chunk;
                 length -= chunk;
@@ -134,20 +112,16 @@ void CDSMemQueue::Resize(int minimum) {
     if (!growth)
         CDSSimpleException::CDSSimpleException_Throw(0x16, 0x19);
     int nextCapacity = (minimum + growth - 1) / growth * growth;
-    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
     if (used && writeIndex <= readIndex) {
-        Allocation replacement(nextCapacity);
+        CDSHeapBuffer replacement(nextCapacity);
         int nextRead = readIndex - capacity + nextCapacity;
         if (writeIndex)
-            memcpy(replacement.data, buffer.data, writeIndex);
-        memcpy(replacement.data + nextRead, buffer.data + readIndex, capacity - readIndex);
-        uchar* resized = replacement.Detach();
-        if (buffer.data)
-            allocator->Runtime_Free(buffer.data);
-        buffer.data = resized;
+            memcpy(replacement.get(), buffer.get(), writeIndex);
+        memcpy(replacement.get() + nextRead, buffer.get() + readIndex, capacity - readIndex);
+        buffer.take(replacement);
         readIndex = nextRead;
     } else {
-        buffer.data = static_cast<uchar*>(allocator->Runtime_ReallocOrThrow(buffer.data, nextCapacity));
+        buffer.resize(nextCapacity);
     }
     capacity = nextCapacity;
 }
@@ -157,9 +131,9 @@ void CDSMemQueue::Resize(int minimum) {
 /* 43C590-43C619 00089 */
 void CDSMemQueue::Configure(int initialSize, int increment, bool synchronized) {
     Init(increment);
-    ReleaseBuffer(buffer.data);
+    buffer.clear();
     if (initialSize)
-        AllocateBuffer(buffer.data, initialSize);
+        buffer.allocate(initialSize);
     capacity = initialSize;
     if (synchronized)
         criticalSection = new QueueCriticalSection;
@@ -177,7 +151,7 @@ void CDSMemQueue::Write(const void* data, int length) {
             int remaining = capacity - writeIndex;
             int chunk = remaining > length ? length : remaining;
             if (chunk) {
-                memcpy(buffer.data + writeIndex, source, chunk);
+                memcpy(buffer.get() + writeIndex, source, chunk);
                 source += chunk;
                 writeIndex += chunk;
                 used += chunk;
