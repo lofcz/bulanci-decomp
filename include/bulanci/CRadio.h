@@ -28,7 +28,7 @@ class CRadio : public CDSView {
 public:
     uchar GetSelected() const { return selected; }
     // !DECL 0x00407ec0 BEGIN
-    static CRadio* Create();
+    static void* CreateObject();
     // !DECL 0x00407ec0 END
 
     // !DECL 0x00403d20 BEGIN

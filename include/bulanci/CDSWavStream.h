@@ -58,7 +58,7 @@ public:
     // !DECL 0x0043bab0 END
 
     // !DECL 0x0043bb00 BEGIN
-    static CDSWavStream* Create();
+    static void* CreateObject();
     // !DECL 0x0043bb00 END
 
     // !DECL 0x0043bb50 BEGIN

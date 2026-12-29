@@ -3,9 +3,41 @@
 #include "IDSStream.h"
 #include "_Globals.h"
 
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047d9e0 BEGIN
+ClassRegEntry wavStreamClass(0x2b, &DAT_004b8410, CDSWavStream::CreateObject);
+// !FUNC 0x0047d9e0 END
+
+// !FUNC 0x0047ed20 BEGIN
+// VC8 generates the exit callback for wavStreamClass.
+// !FUNC 0x0047ed20 END
+
+// !FUNC 0x0047da10 BEGIN
+CDSInterfaceLink wavStreamableLink(&wavStreamClass, &DAT_004b7cd8,
+    CastClassInterface<CDSWavStream, IDSStreamable>);
+// !FUNC 0x0047da10 END
+
+// !FUNC 0x0047ed30 BEGIN
+// VC8 generates the exit callback for wavStreamableLink.
+// !FUNC 0x0047ed30 END
+
+// !FUNC 0x0047da40 BEGIN
+CDSInterfaceLink wavResourceLink(&wavStreamClass, &DAT_004b7f04,
+    CastClassInterface<CDSWavStream, IDSResource>);
+// !FUNC 0x0047da40 END
+
+// !FUNC 0x0047ed40 BEGIN
+// VC8 generates the exit callback for wavResourceLink.
+// !FUNC 0x0047ed40 END
+
+// !FUNC 0x0043baa0 BEGIN
+// Instantiated by the IDSResource registration.
+// !FUNC 0x0043baa0 END
+
 // !FUNC 0x0041a5c0 BEGIN
 char** CDSWavStream::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b843c);
+    return reinterpret_cast<char**>(&wavStreamClass);
 }
 // !FUNC 0x0041a5c0 END
 
@@ -58,7 +90,7 @@ void CDSWavStream::Serialize(IDSStream* stream) {
 // !FUNC 0x0043bab0 END
 
 // !FUNC 0x0043bb00 BEGIN
-CDSWavStream* CDSWavStream::Create() {
+void* CDSWavStream::CreateObject() {
     return new CDSWavStream;
 }
 // !FUNC 0x0043bb00 END

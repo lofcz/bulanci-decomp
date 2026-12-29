@@ -1,6 +1,15 @@
 #include "CSpells.h"
+#include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "ViewRect.h"
+
+// !FUNC 0x0047c260 BEGIN
+ClassRegEntry spellsClass(0x80d, &DAT_004b830c, CSpells::CreateObject);
+// !FUNC 0x0047c260 END
+
+// !FUNC 0x0047e480 BEGIN
+// VC8 generates the exit callback for spellsClass.
+// !FUNC 0x0047e480 END
 
 // !FUNC 0x00426da0 BEGIN
 /* 426DA0-426E0F 0006F */
@@ -27,7 +36,7 @@ void CSpells::OnEvent(ushort message, uint value, uint extra) {
 // !FUNC 0x004274b0 BEGIN
 /* 4274B0-4274B6 00006 */
 char** CSpells::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3a30);
+    return reinterpret_cast<char**>(&spellsClass);
 }
 // !FUNC 0x004274b0 END
 
@@ -61,7 +70,7 @@ void CSpells::Render() {
 
 // !FUNC 0x00427b10 BEGIN
 /* 427B10-427B92 00082 */
-CSpells* CSpells::Allocate() {
+void* CSpells::CreateObject() {
     return new CSpells;
 }
 // !FUNC 0x00427b10 END

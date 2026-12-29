@@ -1,10 +1,19 @@
 #include "_Globals.h"
 #include "CRadio.h"
+#include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
 
 static const uint radioImageKeys[5] = { 0x10079, 0x10077, 0x1007a, 0x10078, 0x1007b };
+
+// !FUNC 0x0047b080 BEGIN
+ClassRegEntry radioClass(0x7d6, &DAT_004b3bac, CRadio::CreateObject);
+// !FUNC 0x0047b080 END
+
+// !FUNC 0x0047de70 BEGIN
+// VC8 generates the exit callback for radioClass.
+// !FUNC 0x0047de70 END
 
 // !FUNC 0x00402f40 BEGIN
 /* 402F40-402F60 00020 */
@@ -17,7 +26,7 @@ int _Globals::WidgetStateFlags_ToTintColor(ushort flags) {
 // !FUNC 0x00402f40 END
 
 // !FUNC 0x00407ec0 BEGIN
-CRadio* CRadio::Create() {
+void* CRadio::CreateObject() {
     return new CRadio;
 }
 // !FUNC 0x00407ec0 END
@@ -168,7 +177,7 @@ CRadio::CRadio() {
 // !FUNC 0x004073a0 BEGIN
 /* 4073A0-4073A6 00006 */
 char** CRadio::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3334);
+    return reinterpret_cast<char**>(&radioClass);
 }
 // !FUNC 0x004073a0 END
 

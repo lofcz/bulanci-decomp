@@ -1,4 +1,13 @@
 #include "CItemInfo.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047b1d0 BEGIN
+ClassRegEntry DAT_004b33b8(0x7dd, &DAT_004b7bfc, CItemInfo::CreateObject);
+// !FUNC 0x0047b1d0 END
+
+// !FUNC 0x0047dee0 BEGIN
+// VC8 generates the exit callback for DAT_004b33b8.
+// !FUNC 0x0047dee0 END
 
 // !FUNC 0x00403500 BEGIN
 /* 403500-403506 00006 */
@@ -16,7 +25,7 @@ CItemInfo* CItemInfo::GetItem() {
 
 // !FUNC 0x00404c50 BEGIN
 /* 404C50-404C70 00020 */
-CItemInfo* CItemInfo::CreateObject() {
+void* CItemInfo::CreateObject() {
     return new CItemInfo;
 }
 // !FUNC 0x00404c50 END

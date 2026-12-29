@@ -27,7 +27,7 @@ public:
 	// !DECL 0x00434b10 END
 
 	// !DECL 0x00404c50 BEGIN
-	/* 404C50 */ static CItemInfo* CreateObject();
+	/* 404C50 */ static void* CreateObject();
 	// !DECL 0x00404c50 END
 };
 

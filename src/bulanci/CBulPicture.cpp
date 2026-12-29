@@ -1,6 +1,15 @@
 #include "CBulPicture.h"
+#include "CDSClassRegistry.h"
 #include "CGame.h"
 #include "CDSApp.h"
+
+// !FUNC 0x0047b6e0 BEGIN
+ClassRegEntry bulPictureClass(0x7e8, &DAT_004b3bac, CBulPicture::CreateObject);
+// !FUNC 0x0047b6e0 END
+
+// !FUNC 0x0047e090 BEGIN
+// VC8 generates the exit callback for bulPictureClass.
+// !FUNC 0x0047e090 END
 
 // !FUNC 0x0040aa70 BEGIN
 /* 40AA70-40AA96 00026 */
@@ -41,7 +50,7 @@ void CBulPicture::Render() {
 // !FUNC 0x0040b8b0 BEGIN
 /* 40B8B0-40B8B6 00006 */
 char** CBulPicture::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b358c);
+    return reinterpret_cast<char**>(&bulPictureClass);
 }
 // !FUNC 0x0040b8b0 END
 
@@ -67,7 +76,7 @@ char** CBulPicture::GetObjectClassTable() {
 
 // !FUNC 0x0040eb30 BEGIN
 /* 40EB30-40EBCA 0009A */
-CBulPicture* CBulPicture::CBulPicture_Create() {
+void* CBulPicture::CreateObject() {
     CBulPicture* picture = new CBulPicture;
     if (!picture)
         return 0;

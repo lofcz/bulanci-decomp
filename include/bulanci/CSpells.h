@@ -19,7 +19,7 @@ public:
 	/* 4278C0 */ virtual void Render();
 	// !DECL 0x004278c0 END
 	// !DECL 0x00427b10 BEGIN
-	/* 427B10 */ static CSpells* Allocate();
+	/* 427B10 */ static void* CreateObject();
 	// !DECL 0x00427b10 END
 
 	// !DECL 0x00427d40 BEGIN
