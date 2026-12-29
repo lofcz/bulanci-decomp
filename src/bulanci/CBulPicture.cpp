@@ -1,6 +1,9 @@
 #include "CBulPicture.h"
 #include "_Globals.h"
 
+CBulPicture::CBulPicture() {
+}
+
 // !FUNC 0x0040aa70 BEGIN
 /* 40AA70-40AA96 00026 */
 void CBulPicture::CBulPicture_ApplyTeamPalette(uchar color) {
@@ -50,8 +53,7 @@ uchar CBulPicture::CBulPicture_ScalarDeletingDtor_thunk_Sub4(uchar param_1) { ST
 
 // !FUNC 0x0040b8f0 BEGIN
 /* 40B8F0-40B94E 0005E */
-CBulPicture::~CBulPicture() {
-}
+// Implicit destructor releases the raster before the base view.
 // !FUNC 0x0040b8f0 END
 
 // !FUNC 0x0040eb30 BEGIN
