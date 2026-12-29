@@ -5,12 +5,7 @@
 #include "CDSBitmap.h"
 
 class CGameCounter : public CDSView {
-    struct ObjectRef {
-        CDSImage::Raster* image;
-        ObjectRef();
-        ~ObjectRef();
-    };
-    ObjectRef counters[2];
+    CDSImage::RasterRef counters[2];
     CDSBitmap* children[4];
 public:
 	// !DECL 0x0040bce0 BEGIN
