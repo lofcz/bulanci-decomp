@@ -1,5 +1,6 @@
 """Comparison-only VC8 virtual function and adjustor COMDAT folding."""
 
+import re
 from collections import defaultdict
 
 import match_leaf as leaf
@@ -45,12 +46,40 @@ def _identity(name):
     return name.partition("@")[0], name.partition("@@")[2]
 
 
+_WORD = re.compile(r"[CDEFGHIJKM]|[AP][AB](?:[XCDEFGHIJKM]|_W|[UV]\w+@[0-9]?@)")
+
+
+def _void_words(abi):
+    """Count only unambiguous single-word VC8 thiscall arguments on x86."""
+    if not abi.startswith("UAEX") or not abi.endswith("@Z"):
+        return None
+    args = abi[4:-2]
+    words = 0
+    references = 0
+    while args:
+        match = _WORD.match(args)
+        if match:
+            # VC8 remembers multi-character argument types for later reuse.
+            if match.end() > 1:
+                references += 1
+            args = args[match.end():]
+        elif args[0] in "0123456789" and int(args[0]) < references:
+            args = args[1:]
+        else:
+            return None
+        words += 1
+    return words or None
+
+
 def _compatible(name, owner):
     # Sharing a void implementation across different parameter types requires
     # an independent installation of the declaring class's actual slot.
     left = _identity(name)[1]
     right = _identity(owner)[1]
-    return left == right or (left.startswith("UAEX") and right.startswith("UAEX"))
+    if left == right:
+        return True
+    words = _void_words(left)
+    return words is not None and words == _void_words(right)
 
 
 class Virtuals:

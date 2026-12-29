@@ -6,7 +6,7 @@ from collections import defaultdict
 
 import check_matches
 from eh.coff import parse
-from eh.virtuals import Virtuals
+from eh.virtuals import Virtuals, _void_words
 from verify_rtti import verify_all
 
 
@@ -74,6 +74,22 @@ class VirtualTest(unittest.TestCase):
         address = self.rows[self.by_name[self.view]]["bindings"][self.table]
         candidate.collect(self.coff, {self.table: address}, lambda table: address + 4)
         self.assertFalse(candidate.installed)
+
+    def test_installed_method_must_match_argument_width(self):
+        self.assertEqual(_void_words("UAEXPAVIDSImage@@0@Z"), 2)
+        self.assertIsNone(_void_words("UAEXPAVIDSImage@@1@Z"))
+        self.assertIsNone(_void_words("UAEXI0@Z"))
+        candidate = Virtuals()
+        source = self.rows[self.by_name[self.owner]]["source"]
+        candidate.collect(parse(self.objects[source]), {}, None)
+        public = {self.owner: self.by_name[self.owner]}
+        for arg in ("N", "X", "HH", "UValue@@"):
+            with self.subTest(arg=arg):
+                changed = f"?OnShow@CDSView@@UAEX{arg}@Z"
+                candidate.copies[changed] = candidate.copies[self.owner].copy()
+                candidate.installed.add(changed)
+                result = candidate.resolve(self.rows, public, defaultdict(set), public)
+                self.assertNotIn(changed, result)
 
     def test_ambiguous_owner_and_incompatible_result(self):
         candidate = Virtuals()
