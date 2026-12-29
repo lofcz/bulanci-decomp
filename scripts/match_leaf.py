@@ -50,7 +50,7 @@ def winpath(path):
     return str(path) if os.name == "nt" else "Z:" + str(path).replace("/", "\\")
 
 
-def compile_unit(source, *, log=None, inline_level=None):
+def compile_unit(source, *, log=None, inline_level=None, dependencies=False):
     # /Gy gives each function a section. /Z7 avoids shared PDB writes.
     tools = MAIN_REPO_ROOT / "tools"
     includes = [ROOT / "include", ROOT / "include/bulanci", tools / "msvc8/Include",
@@ -80,7 +80,7 @@ def compile_unit(source, *, log=None, inline_level=None):
                 "CDynPtrArray", "CGame", "CGaming", "CGunMouse", "CListViewer",
                 "CRadio", "CScrollBar", "CStartGame1", "CSwitch", "IDSStream",
                 "CSessionList", "CDSCollection", "CGameTypeDlg", "CVolume", "CScroller", "CDsString",
-                "CButton", "CDSAudioVideoPlayer"
+                "CButton", "CDSAudioVideoPlayer", "CDSChained", "CWindow", "CDSMpxDecoder"
             }:
                 inline_level = 1
             # CMOVE at 0x42f290 is one example. The memory queue instead
@@ -92,6 +92,8 @@ def compile_unit(source, *, log=None, inline_level=None):
             if inline_level not in (0, 1, 2):
                 raise ValueError("invalid inline level")
             cmd.append(f"/Ob{inline_level}")
+        if dependencies:
+            cmd.append("/showIncludes")
         cmd += ["/I" + winpath(directory) for directory in includes]
         subprocess.run(cmd + [winpath(source)], cwd=work, env=env, check=True,
                        stdout=log, stderr=subprocess.STDOUT if log is not None else None)
