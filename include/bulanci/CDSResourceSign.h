@@ -46,6 +46,9 @@ public:
 	// !DECL 0x00434660 END
 	// !DECL 0x00434670 BEGIN
 	// !DECL 0x00434670 END
+    // !DECL 0x00434930 BEGIN
+    static void* CreateObject();
+    // !DECL 0x00434930 END
 	// !DECL 0x004349a0 BEGIN
 	// !DECL 0x004349a0 END
 

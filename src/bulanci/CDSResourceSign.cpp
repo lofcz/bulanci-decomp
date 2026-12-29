@@ -85,3 +85,9 @@ uchar CDSResourceSign::RegisterCDSResourceSignAuxClass2() { STUB_BODY(); return 
 uchar CDSResourceSign::RegisterCDSResourceSignAuxClass3() { STUB_BODY(); return 0; }
 // !FUNC 0x0047d260 END
 
+// !FUNC 0x00434930 BEGIN
+void* CDSResourceSign::CreateObject() {
+    return new CDSResourceSign;
+}
+// !FUNC 0x00434930 END
+
