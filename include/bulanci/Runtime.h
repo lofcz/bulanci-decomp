@@ -41,6 +41,27 @@ typedef int (*_PHNDLR)(int);
 // !DECL 0x0044877d BEGIN
 /* 44877D */ extern "C" const wchar_t* __cdecl wcsrchr(const wchar_t* text, wchar_t ch);
 // !DECL 0x0044877d END
+// !DECL 0x00448ed6 BEGIN
+/* 448ED6 */ extern "C" long __cdecl _wtol(const wchar_t* text);
+// !DECL 0x00448ed6 END
+// !DECL 0x0044eb1e BEGIN
+/* 44EB1E */ // VC8 libcmt.lib, wcstol.obj, wcstoxl.
+// !DECL 0x0044eb1e END
+// !DECL 0x0044ed15 BEGIN
+/* 44ED15 */ extern "C" long __cdecl wcstol(const wchar_t* text, wchar_t** end, int radix);
+// !DECL 0x0044ed15 END
+// !DECL 0x0044ed3e BEGIN
+/* 44ED3E */ extern "C" int __cdecl _iswctype_l(ushort ch, ushort type, localeinfo_struct* locale);
+// !DECL 0x0044ed3e END
+// !DECL 0x00451606 BEGIN
+/* 451606 */ // VC8 libcmt.lib, wchtodig.obj, __wchartodigit.
+// !DECL 0x00451606 END
+// !DECL 0x004522a9 BEGIN
+/* 4522A9 */ // VC8 libcmt.lib, w_str.obj, __crtGetStringTypeW_stat.
+// !DECL 0x004522a9 END
+// !DECL 0x004524cd BEGIN
+/* 4524CD */ // VC8 libcmt.lib, w_str.obj, ___crtGetStringTypeW.
+// !DECL 0x004524cd END
 
 namespace Runtime {
 

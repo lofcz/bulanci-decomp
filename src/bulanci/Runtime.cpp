@@ -186,6 +186,10 @@ int Runtime::MSVCRT::_tmainCRTStartup() { STUB_BODY(); return 0; }
 uchar Runtime::MSVCRT::_mainCRTStartup() { STUB_BODY(); return 0; }
 // !FUNC 0x00448e40 END
 
+// !FUNC 0x00448ed6 BEGIN
+/* 448ED6-448EE7 00011 */ // VC8 libcmt.lib, wtox.obj, __wtol.
+// !FUNC 0x00448ed6 END
+
 // !FUNC 0x00448ef0 BEGIN
 /* 448EF0-449255 00365 */
 void* Runtime::MSVCRT::_memmove(void* param_1, void* param_2, size_t param_3) { STUB_BODY(); return 0; }
@@ -756,6 +760,18 @@ uchar Runtime::MSVCRT::_RTC_Initialize() { STUB_BODY(); return 0; }
 void Runtime::MSVCRT::_security_init_cookie() { STUB_BODY(); }
 // !FUNC 0x0044e9ae END
 
+// !FUNC 0x0044eb1e BEGIN
+/* 44EB1E-44ED15 001F7 */ // VC8 libcmt.lib, wcstol.obj, wcstoxl.
+// !FUNC 0x0044eb1e END
+
+// !FUNC 0x0044ed15 BEGIN
+/* 44ED15-44ED3E 00029 */ // VC8 libcmt.lib, wcstol.obj, _wcstol.
+// !FUNC 0x0044ed15 END
+
+// !FUNC 0x0044ed3e BEGIN
+/* 44ED3E-44EDC0 00082 */ // VC8 libcmt.lib, iswctype.obj, __iswctype_l.
+// !FUNC 0x0044ed3e END
+
 // !FUNC 0x0044edc0 BEGIN
 /* 44EDC0-44EF20 00160 */
 int Runtime::MSVCRT::_flsbuf(int param_1, FILE* param_2) { STUB_BODY(); return 0; }
@@ -1016,10 +1032,22 @@ errno_t Runtime::MSVCRT::_controlfp_s(uint* param_1, uint param_2, uint param_3)
 int Runtime::MSVCRT::_ismbblead(uint param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004515f3 END
 
+// !FUNC 0x00451606 BEGIN
+/* 451606-451788 00182 */ // VC8 libcmt.lib, wchtodig.obj, __wchartodigit.
+// !FUNC 0x00451606 END
+
 // !FUNC 0x00451790 BEGIN
 /* 451790-451825 00095 */
 int Runtime::MSVCRT::_aulldvrm(uint param_1, uint param_2, uint param_3, uint param_4) { STUB_BODY(); return 0; }
 // !FUNC 0x00451790 END
+
+// !FUNC 0x004522a9 BEGIN
+/* 4522A9-4524CD 00224 */ // VC8 libcmt.lib, w_str.obj, __crtGetStringTypeW_stat.
+// !FUNC 0x004522a9 END
+
+// !FUNC 0x004524cd BEGIN
+/* 4524CD-45250B 0003E */ // VC8 libcmt.lib, w_str.obj, ___crtGetStringTypeW.
+// !FUNC 0x004524cd END
 
 // !FUNC 0x0045250b BEGIN
 /* 45250B-4526D7 001CC */
