@@ -1,25 +1,40 @@
 #ifndef _C_D_S_AUDIO_PLAYER
 #define _C_D_S_AUDIO_PLAYER
 
-#include <globals.h>
+#include "CDSWav.h"
+#include "CDynPtrArray.h"
+#include "CDSDirectSound.h"
 
-class CDSAudioPlayer {
+class CDSAudioSourceRef {
+public:
+    IDSAudioSource* source;
+    ~CDSAudioSourceRef() {
+        IDSAudioSource* current = source;
+        if (current)
+            current->Release();
+    }
+};
+
+class CDSAudioPlayer : public CDSObject::VirtualBase, public IDSReferenced, public CDSDSPtr {
+    friend class CDSDirectSound;
 public:
 	// !DECL 0x0043a4f0 BEGIN
-	/* 43A4F0 */ CDSAudioPlayer* CDSAudioPlayer_ctor();
+	/* 43A4F0 */ CDSAudioPlayer();
 	// !DECL 0x0043a4f0 END
+
+    char** GetObjectClassTable();
+    void ReleaseObject();
+    uchar* GetInterfaceTypeInfo();
+    CDSObject* GetOwner();
+    void Release();
+
 	// !DECL 0x0043a570 BEGIN
 	/* 43A570 */ uchar* CDSAudioPlayer_GetTypeInfo();
 	// !DECL 0x0043a570 END
-	// !DECL 0x0043a580 BEGIN
-	/* 43A580 */ uchar CDSAudioPlayer_ScalarDeletingDtor_thunk_Sub4(uchar param_1);
-	// !DECL 0x0043a580 END
+
 	// !DECL 0x0043a650 BEGIN
-	/* 43A650 */ void CDSAudioPlayer_dtor(uchar param_1);
+	/* 43A650 */ ~CDSAudioPlayer();
 	// !DECL 0x0043a650 END
-	// !DECL 0x0043a740 BEGIN
-	/* 43A740 */ void* CDSAudioPlayer_ScalarDeletingDtor(uchar param_1);
-	// !DECL 0x0043a740 END
 
 	// !DECL 0x0043a060 BEGIN
 	/* 43A060 */ void CDSAudioPlayer_ApplyEffectiveVolume(char param_1);
@@ -43,12 +58,9 @@ public:
 	/* 43A9D0 */ uchar CDSAudioPlayer_Play(uchar param_1);
 	// !DECL 0x0043a9d0 END
 private:
-    const void* const* vtable;
-    const void* const* refVtable;
-    int refs;
-    IDSAudioSource* source;
+    CDSAudioSourceRef input;
     uint state;
-    void* soundBuffer;
+    IDirectSoundBuffer* soundBuffer;
     void* context;
     uchar streaming;
     uchar mode;

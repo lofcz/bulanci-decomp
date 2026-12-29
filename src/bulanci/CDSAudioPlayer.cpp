@@ -1,15 +1,20 @@
 #include "CDSAudioPlayer.h"
+extern "C" {
+    __declspec(dllimport) void __stdcall EnterCriticalSection(CRITICAL_SECTION* section);
+    __declspec(dllimport) void __stdcall LeaveCriticalSection(CRITICAL_SECTION* section);
+}
+class AudioPlayerLock {
+    CRITICAL_SECTION* section;
+public:
+    AudioPlayerLock(CRITICAL_SECTION* lock) : section(lock) { EnterCriticalSection(lock); }
+    ~AudioPlayerLock() { LeaveCriticalSection(section); }
+};
 
 // !FUNC 0x0043a4f0 BEGIN
 /* 43A4F0-43A567 00077 */
-CDSAudioPlayer* CDSAudioPlayer::CDSAudioPlayer_ctor() {
-    extern const void* const audioPlayerVtable[];
-    extern const void* const audioPlayerRefVtable[];
+CDSAudioPlayer::CDSAudioPlayer() {
     extern uint audioPlayerSharedState[4];
-    refs = 1;
-    vtable = audioPlayerVtable;
-    refVtable = audioPlayerRefVtable;
-    source = 0;
+    input.source = 0;
     state = 0;
     soundBuffer = 0;
     context = 0;
@@ -33,7 +38,6 @@ CDSAudioPlayer* CDSAudioPlayer::CDSAudioPlayer_ctor() {
         DAT_004b8384 = 1;
     }
     volume = 100;
-    return this;
 }
 // !FUNC 0x0043a4f0 END
 
@@ -44,20 +48,24 @@ uchar* CDSAudioPlayer::CDSAudioPlayer_GetTypeInfo() {
 }
 // !FUNC 0x0043a570 END
 
-// !FUNC 0x0043a580 BEGIN
-/* 43A580-43A588 00008 */
-uchar CDSAudioPlayer::CDSAudioPlayer_ScalarDeletingDtor_thunk_Sub4(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0043a580 END
-
 // !FUNC 0x0043a650 BEGIN
 /* 43A650-43A73A 000EA */
-void CDSAudioPlayer::CDSAudioPlayer_dtor(uchar param_1) { STUB_BODY(); }
+CDSAudioPlayer::~CDSAudioPlayer() {
+    extern CDynPtrArray activeAudioPlayers;
+    extern CRITICAL_SECTION audioPlayerLock;
+    if (flags[2]) {
+        AudioPlayerLock guard(&audioPlayerLock);
+        int index = activeAudioPlayers.IndexOf(this);
+        if (index >= 0)
+            activeAudioPlayers.RemoveRange(index, 1);
+        flags[2] = 0;
+    }
+    if (flags[0])
+        input.source->Close(sourceHandle);
+    if (soundBuffer)
+        soundBuffer->Release();
+}
 // !FUNC 0x0043a650 END
-
-// !FUNC 0x0043a740 BEGIN
-/* 43A740-43A75E 0001E */
-void* CDSAudioPlayer::CDSAudioPlayer_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0043a740 END
 
 // !FUNC 0x0043a060 BEGIN
 /* 43A060-43A0C9 00069 */
