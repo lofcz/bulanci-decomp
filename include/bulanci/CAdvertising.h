@@ -33,14 +33,13 @@ public:
 	/* 40E710 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040e710 END
 	// !DECL 0x0040e720 BEGIN
-	/* 40E720 */ uchar CAdvertising_ScalarDeletingDtor_thunk_Sub10(uchar param_1);
 	// !DECL 0x0040e720 END
 	// !DECL 0x0040e730 BEGIN
-	/* 40E730 */ uchar CAdvertising_ScalarDeletingDtor_thunk_Sub70(uchar param_1);
 	// !DECL 0x0040e730 END
 	// !DECL 0x0040e740 BEGIN
-	/* 40E740 */ uchar deleting_destructor_thunk_0x18(uchar param_1);
 	// !DECL 0x0040e740 END
+	// !DECL 0x0040e750 BEGIN
+	// !DECL 0x0040e750 END
 	// !DECL 0x0040fb70 BEGIN
 	/* 40FB70 */ void* ScalarDeletingDtor(uint flags);
 	// !DECL 0x0040fb70 END
