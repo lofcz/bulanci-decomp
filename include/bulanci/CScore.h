@@ -7,13 +7,14 @@
 class CScore : public CWindow {
     struct AudioRef {
         CDSAudioPlayer* player;
+        AudioRef() : player(0) {}
         ~AudioRef() {
             if (player)
                 player->ReleaseObject();
         }
     } audio;
     struct RankedPlayer { uchar slot; int score; };
-    CScore() { audio.player = 0; }
+    CScore() {}
 public:
 	// !DECL 0x0040abd0 BEGIN
 	/* 40ABD0 */ static int __cdecl ComparePlayers(const void* left, const void* right);
