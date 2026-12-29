@@ -17,10 +17,10 @@ CTOR = "??0CStartGame2@@QAE@PAVCGame@@@Z"
 LOCAL = (GAMING, MODAL, 0x41C290, 0x4773FB)
 EXTERNAL = (LOBBY, CTOR, 0x4104F0, 0x4762C5)
 WEAPON = "src/bulanci/CWeapon.cpp"
-BITMAP = "src/bulanci/CBitmap.cpp"
+ENTITIES = "src/bulanci/GameEntities.cpp"
 FRAME = "?OnFrameTime@CWeapon@@UAEXPAVIDSImage@@G@Z"
 INTERFACE = "?OnFrameTime@ODSImage@@UAEXPAVIDSImage@@G@Z"
-VIRTUAL = (BITMAP, FRAME, 0x4212B0, 0x477B71)
+VIRTUAL = (ENTITIES, FRAME, 0x4212B0, 0x477B71)
 CALLEES = (0x41CB70, 0x41A390, 0x417500, 0x41DB00)
 
 
@@ -30,7 +30,7 @@ class FuncletTest(unittest.TestCase):
         manifest = check_matches.submissions()
         direct = (0x405560, 0x40FC20, 0x412520, 0x414790, 0x41D5F0)
         # The constructor installs the table in CWeapon. GetAmmoForKind and
-        # the frame method share the separately compiled CBitmap unit.
+        # the frame method share the separately compiled GameEntities unit.
         virtual = (0x418EF0, 0x416640, *CALLEES)
         sources = {manifest[k]["source"] for k in direct + virtual}
         rows = {k: r for k, r in manifest.items() if r["source"] in sources}
@@ -147,7 +147,7 @@ class FuncletTest(unittest.TestCase):
                                             trusted=self.external))
 
     def test_virtual_rejects_wrong_interface_invalid_callee_and_shortened_prefix(self):
-        obj = self.objects[BITMAP]
+        obj = self.objects[ENTITIES]
         coff = parse(obj)
         primary = coff.sections[coff.symbol(FRAME).section]
         last = next(r for r in primary.relocations if r.symbol.name == self.virtual[0x41DB00]["symbol"])
@@ -177,7 +177,7 @@ class FuncletTest(unittest.TestCase):
         for label, altered in mutations.items():
             with self.subTest(mutation=label):
                 self.assertNotEqual(altered, obj)
-                self.assertFalse(self.check(rows=self.virtual, objects=self.objects | {BITMAP: altered},
+                self.assertFalse(self.check(rows=self.virtual, objects=self.objects | {ENTITIES: altered},
                                             trusted=self.external))
 
 

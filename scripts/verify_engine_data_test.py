@@ -20,7 +20,7 @@ class EngineDataTest(unittest.TestCase):
         sources = {cls.texts, cls.errors, "src/bulanci/CDSStaticTexts.cpp", cls.keyboard,
                    "src/bulanci/CHelpScript.cpp", "src/bulanci/CHistoryScript.cpp",
                    "src/bulanci/CHelpHistoryScript.cpp", "src/bulanci/CDSImage.cpp",
-                   "src/bulanci/CBitmap.cpp", "src/bulanci/CWeapon.cpp"}
+                   "src/bulanci/GameEntities.cpp", "src/bulanci/CWeapon.cpp"}
         cls.rows = [r for r in load_records() if r["source"] in sources]
         cls.entries = {va: r for va, r in check_matches.submissions().items()
                        if r["source"] in sources}
@@ -36,7 +36,7 @@ class EngineDataTest(unittest.TestCase):
         result = verify_all(self.entries, self.objects, records=rows)
         self.assertEqual([(r["va"], r["size"]) for r in result["sections"]],
                          [(0x4829b0, 32), (0x4829d0, 32)])
-        for src in ("src/bulanci/CBitmap.cpp", "src/bulanci/CWeapon.cpp"):
+        for src in ("src/bulanci/GameEntities.cpp", "src/bulanci/CWeapon.cpp"):
             objects = self.objects.copy()
             del objects[src]
             self.assertEqual(verify_all(self.entries, objects, records=rows)["summary"]["missing"], 2)

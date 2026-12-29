@@ -95,7 +95,7 @@ class LinkedHandlersTest(unittest.TestCase):
             linked._prologue(self.reference, obj, name, va, address, None)
             rows[va] = row
             self.assertEqual(fallback(rows), remaining)
-            for change in (dict(symbol=name + "X"), dict(source="src/bulanci/CBitmap.cpp"),
+            for change in (dict(symbol=name + "X"), dict(source="src/bulanci/GameEntities.cpp"),
                            dict(size=row["size"] - 1), dict(bindings={handler: address + 1})):
                 with self.subTest(va=hex(va), change=change), self.assertRaises(ValueError):
                     fallback(rows | {va: row | change})

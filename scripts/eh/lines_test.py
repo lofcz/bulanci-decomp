@@ -10,7 +10,7 @@ from eh.lines import _records, _subsections, marker_address
 
 
 class MarkerTest(unittest.TestCase):
-    source = "src/bulanci/CBitmap.cpp"
+    source = "src/bulanci/GameEntities.cpp"
     name = "?OnFrameTime@CWeapon@@UAEXPAVIDSImage@@G@Z"
     other = "?CreateObject@CBitmap@@SAPAXXZ"
 

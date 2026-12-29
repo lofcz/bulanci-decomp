@@ -43,7 +43,7 @@ CShot.obj
 CDeath.obj
 CDeath2.obj
 CGameView.obj
-CBitmap.obj
+GameEntities.obj
 CTeleportPoint.obj
 CMina.obj
 CExplosion.obj

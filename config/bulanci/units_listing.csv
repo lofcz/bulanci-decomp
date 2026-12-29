@@ -3,7 +3,7 @@ ATLThreadACP,ATLThreadACP
 BulanciRegistry,BulanciRegistry
 CAdvertising,CAdvertising
 CAnim,CAnim
-CBitmap,CBitmap
+GameEntities,GameEntities
 CBlackView,CBlackView
 CBulAnim,CBulAnim
 CBulPicture,CBulPicture
