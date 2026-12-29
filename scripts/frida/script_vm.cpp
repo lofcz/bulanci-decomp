@@ -155,6 +155,7 @@ int main() {
         if (input.TellPosition() != cases[i].size)
             return 1;
         script.SetGlobalVar(0, -777);
+        srand(seed);
         int below = script.CallExport(-1, 0, 0);
         int above = script.CallExport(1, 0, 0);
         int value = script.CallExport(0, sizeof(arguments) / sizeof(int), arguments);

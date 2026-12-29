@@ -21,6 +21,7 @@ import gzip_stream
 
 ROOT = Path(__file__).resolve().parents[2]
 ARGS = [17, -5, 9]
+SEED = 0xc0ffee
 MARKER = 0x12481632
 ENTRY = 4
 STREAM_BYTES = list(range(11, 23))
@@ -62,6 +63,12 @@ def programs():
         ("bitwise or", 34, 13, 6, 15),
     ]:
         yield name, op(0, ret(op(opcode, integer(left), integer(right)))), expected, -777
+    # This VC8 seed gives 16808, 6449, 648 and 31394. The last two draws
+    # reach both endpoints of the inclusive signed interval.
+    draw = op(1, integer(-7), integer(7))
+    for skipped, first, second in [(0, 0, -5), (2, -7, 7)]:
+        save_draw = op(11, bytes([0]), draw)
+        yield f"random pair after {skipped}", op(0, draw * skipped, save_draw, ret(draw)), second, first
     for upper, lower, value, expected in [(7, 2, 8, 7), (7, 2, -3, 2), (7, 2, 5, 5), (2, 7, 3, 7)]:
         expression = op(8, integer(upper), integer(lower), integer(value))
         yield f"clamp {upper} {lower} {value}", op(0, ret(expression)), expected, -777
@@ -93,6 +100,10 @@ def programs():
     duplicate = op(12, bytes([0]), op(26, literal))
     length = op(11, bytes([0]), op(29, local))
     yield "duplicate and free", op(1, duplicate, length, ret(op(28, local))), 0, 4
+    for text, description in [(integer(0), "null"), (op(27, bytes(2)), "empty")]:
+        duplicate = op(12, bytes([0]), op(26, text))
+        code = op(1, duplicate, length, ret(op(28, local)))
+        yield f"duplicate and free {description}", code, 0, 0
     create = op(12, bytes([0]), op(37, integer(2), integer(4)))
     write = op(39, local, integer(0x1234ABCD), integer(4))
     seek = op(41, local, integer(1))
@@ -116,12 +127,15 @@ def programs():
             yield f"branch {code} {a} {b}", body, 1 if comparison(a, b) else -1, -777
     jump = op(13, word(ENTRY + 1 + 5 + len(miss)))
     yield "jump", op(0, jump, miss, hit), 1, -777
-    for key in [5, 17, -1]:
-        switch = op(24, integer(key), bytes([2]))
-        first = ENTRY + 1 + len(switch) + 16 + len(miss)
-        table = word(5) + word(first) + word(17) + word(first + len(hit))
-        body = op(0, switch, table, miss, hit, ret(integer(2)))
-        yield f"switch {key}", body, {5: 1, 17: 2}.get(key, -1), -777
+    for key, keys in [(5, [5, 17]), (17, [5, 17]), (-1, [5, 17]), (5, []), (5, [17, 5, 5])]:
+        # Switch returns the first matching index and jumps to an absolute
+        # bytecode address. Store the index independently of the jump target.
+        switch = op(11, bytes([0]), op(24, integer(key), bytes([len(keys)])))
+        first = ENTRY + 1 + len(switch) + 8 * len(keys) + len(miss)
+        table = b"".join(word(k) + word(first + i * len(hit)) for i, k in enumerate(keys))
+        body = op(0, switch, table, miss, *(ret(integer(i + 1)) for i in range(len(keys))))
+        index = keys.index(key) if key in keys else -1
+        yield f"switch {key} {keys}", body, index + 1 if index >= 0 else -1, index
     for key, entries, expected in [
         (3, [], -1),
         (8, [(7, 32), (-2, 6)], -1),
@@ -196,7 +210,8 @@ def storage_case():
 
 def native(work, cases):
     import match_leaf as leaf
-    lines = ["int arguments[] = {" + ",".join(map(str, ARGS)) + "};", "const TestCase cases[] = {"]
+    lines = [f"const uint seed = {SEED};", "int arguments[] = {" + ",".join(map(str, ARGS)) + "};",
+             "const TestCase cases[] = {"]
     for _, data, _ in cases:
         lines.append("{%d, {%s}}," % (len(data), ",".join(map(str, data))))
     lines.extend(["};", "const uchar streamBytes[] = {" + ",".join(map(str, STREAM_BYTES)) + "};",
@@ -239,7 +254,7 @@ def native(work, cases):
 
 
 AGENT = """
-const {inputs, args, streamBytes, streamCases, objectBytes, storageBytes, archiveOffset} = OPTIONS;
+const {inputs, args, seed, streamBytes, streamCases, objectBytes, storageBytes, archiveOffset} = OPTIONS;
 if (Process.arch !== 'ia32') throw Error('expected x86');
 const at = va => Process.mainModule.base.add(va - 0x400000);
 function method(va, ret, ...parameters) {
@@ -253,6 +268,7 @@ const setGlobal = method(0x4382f0, 'void', 'int', 'int');
 const getGlobal = method(0x4382e0, 'int', 'int');
 const read = method(0x438350, 'int');
 const invoke = method(0x438c40, 'int', 'int', 'int', 'pointer');
+const srand = new NativeFunction(at(0x4477df), 'void', ['uint']);
 const open = method(0x409170, 'void', 'int', 'int');
 const buffer = method(0x430a70, 'pointer');
 const resize = method(0x4309f0, 'void', 'int64');
@@ -273,6 +289,7 @@ function run(input) {
             deserialize(script.add(4), idsStream);
             if (tell(idsStream).toNumber() !== input.length) throw Error('stream cursor mismatch');
             setGlobal(script, 0, -777);
+            srand(seed);
             return [invoke(script, -1, 0, NULL), invoke(script, 1, 0, NULL),
                     invoke(script, 0, args.length, values), getGlobal(script, 0), read(script)];
         } finally { dispose(script); }
@@ -435,7 +452,7 @@ def original(exe):
     image = exe.read_bytes()
     if hashlib.sha256(image).hexdigest() != "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39":
         raise ValueError("unexpected executable")
-    options = dict(inputs=[list(data) for _, data, _ in packets()], args=ARGS,
+    options = dict(inputs=[list(data) for _, data, _ in packets()], args=ARGS, seed=SEED,
                    streamBytes=STREAM_BYTES, streamCases=STREAM_CASES, objectBytes=OBJECT_BYTES,
                    storageBytes=storage_case()[1], archiveOffset=gzip_stream.archive_offset(image))
     done = threading.Event()
