@@ -12,7 +12,7 @@ class CScroller : public CDSView, public IDSUpdated {
     void UpdateScrollbars(const RECT& area);
 public:
 	// !DECL 0x00403120 BEGIN
-	/* 403120 */ uchar CScroller_IDSUpdated_ArmSlot(void* param_1);
+	/* 403120 */ virtual void OnTimer(uint index);
 	// !DECL 0x00403120 END
 	// !DECL 0x004033d0 BEGIN
 	/* 4033D0 */ uchar CScroller_ctor(uchar param_1);

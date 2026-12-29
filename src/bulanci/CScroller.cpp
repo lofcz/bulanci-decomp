@@ -3,7 +3,11 @@
 
 // !FUNC 0x00403120 BEGIN
 /* 403120-403146 00026 */
-uchar CScroller::CScroller_IDSUpdated_ArmSlot(void* param_1) { STUB_BODY(); return 0; }
+void CScroller::OnTimer(uint) {
+    Invalidate(0, false);
+    scrollCount = 0;
+    Scheduler_SuspendSlot(0);
+}
 // !FUNC 0x00403120 END
 
 // !FUNC 0x004033d0 BEGIN
