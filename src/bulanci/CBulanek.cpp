@@ -150,28 +150,29 @@ bool CBulanek::IsLocalPlayer() const {
 }
 // !FUNC 0x00416720 END
 
+static inline uint RandomDelayMs(int minSeconds, int maxSeconds) {
+    return (rand() * (maxSeconds - minSeconds + 1) / (RAND_MAX + 1) + minSeconds) * 1000;
+}
+
+static inline void RestartTimer(IDSUpdated* scheduler, CBulanek::Timer timer, uint delayMs) {
+    scheduler->Scheduler_SetEventDelayMs(timer, delayMs);
+    scheduler->Scheduler_SetEventLastFireMs(timer, IDSUpdated::EventSlot::Now);
+    if (scheduler->Scheduler_GetEventSlot(timer)->IsSuspended())
+        scheduler->Scheduler_ResumeSlot(timer, IDSUpdated::EventSlot::Now);
+}
+
 // !FUNC 0x00417260 BEGIN
 void CBulanek::ArmTeleportTimer() {
-    if (IsBotSlot()) {
-        Scheduler_SetEventDelayMs(TeleportTimer, (rand() * 11 / (RAND_MAX + 1) + 5) * 1000);
-        Scheduler_SetEventLastFireMs(TeleportTimer, -1);
-        if (Scheduler_GetEventSlot(TeleportTimer)->flags & EventSlot::Suspended)
-            Scheduler_ResumeSlot(TeleportTimer, -1);
-    }
+    if (IsBotSlot())
+        RestartTimer(this, TeleportTimer, RandomDelayMs(5, 15));
 }
 // !FUNC 0x00417260 END
 
 // !FUNC 0x004172d0 BEGIN
 void CBulanek::ArmSpecialSlotTimers() {
     if (IsVampireSlot() || IsScriptOpponentSlot()) {
-        Scheduler_SetEventDelayMs(WanderTimer, (rand() * 10 / (RAND_MAX + 1) + 1) * 1000);
-        Scheduler_SetEventLastFireMs(WanderTimer, -1);
-        if (Scheduler_GetEventSlot(WanderTimer)->flags & EventSlot::Suspended)
-            Scheduler_ResumeSlot(WanderTimer, -1);
-        Scheduler_SetEventDelayMs(AimTimer, 2000);
-        Scheduler_SetEventLastFireMs(AimTimer, -1);
-        if (Scheduler_GetEventSlot(AimTimer)->flags & EventSlot::Suspended)
-            Scheduler_ResumeSlot(AimTimer, -1);
+        RestartTimer(this, WanderTimer, RandomDelayMs(1, 10));
+        RestartTimer(this, AimTimer, 2000);
     }
 }
 // !FUNC 0x004172d0 END
@@ -230,7 +231,7 @@ void CBulanek::DecrementWeaponAmmo() {
     if (kind != CWeapon::Pistol || GetCurrentWeaponAmmo()) {
         if (--ammo[kind] == 0 && kind == CWeapon::Pistol) {
             reloadProgress = 0;
-            Scheduler_ResumeSlot(ReloadTimer, -1);
+            Scheduler_ResumeSlot(ReloadTimer, EventSlot::Now);
         }
         RefreshHudWeaponStrip();
     }
@@ -239,7 +240,7 @@ void CBulanek::DecrementWeaponAmmo() {
 
 // !FUNC 0x00417570 BEGIN
 void CBulanek::CBulanek_ResetAmmoAndPlayReload() {
-    if (!(Scheduler_GetEventSlot(ReloadTimer)->flags & EventSlot::Suspended))
+    if (!Scheduler_GetEventSlot(ReloadTimer)->IsSuspended())
         Scheduler_SuspendSlot(ReloadTimer);
     ammo[CWeapon::Pistol] = game->GetMaxAmmoForKind(CWeapon::Pistol);
     CDSAudioPlayer::PlayAndRelease(
@@ -765,8 +766,8 @@ void CBulanek::Respawn(bool remote, uchar direction, const int* position) {
         CDSAudioPlayer::EffectsChannel, NULL, GetSpawnQuipSlot(), _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
     if (IsVampireSlot()) {
         opacity = 0;
-        if (Scheduler_GetEventSlot(FadeTimer)->flags & EventSlot::Suspended)
-            Scheduler_ResumeSlot(FadeTimer, -1);
+        if (Scheduler_GetEventSlot(FadeTimer)->IsSuspended())
+            Scheduler_ResumeSlot(FadeTimer, EventSlot::Now);
         Invalidate(NULL, false);
     }
 }
@@ -779,7 +780,7 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
         flags |= CDeath::Blast;
     opacity = 100;
     if (IsVampireSlot() && Scheduler_GetEventSlot(FadeTimer) &&
-            !(Scheduler_GetEventSlot(FadeTimer)->flags & EventSlot::Suspended))
+            !Scheduler_GetEventSlot(FadeTimer)->IsSuspended())
         Scheduler_SuspendSlot(FadeTimer);
     Hide();
     CGaming* arena = gaming;
@@ -807,7 +808,7 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
         arena->CGaming_AddEntity(risingGhost, GameLayer::ByDepth);
     }
     FinishTeleport();
-    if (IsBotSlot() && !(Scheduler_GetEventSlot(TeleportTimer)->flags & EventSlot::Suspended))
+    if (IsBotSlot() && !Scheduler_GetEventSlot(TeleportTimer)->IsSuspended())
         Scheduler_SuspendSlot(TeleportTimer);
     if (!zones[GameDirection::Left] && IsLocalPlayer() && weapon->kind != CWeapon::Pistol)
         EquipWeapon(CWeapon::Pistol);

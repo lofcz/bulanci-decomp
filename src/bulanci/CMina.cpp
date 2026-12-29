@@ -7,7 +7,7 @@
 #include "CDSFlxFile.h"
 #include "GameEvent.h"
 
-enum { MineSequence = 0x100b1, MineDepth = -14, TriggerMargin = 10, ArmingDelayMs = 2000 };
+enum { MineSequence = 0x100b1, MineDepth = -14, ArmTimer = 0, TriggerMargin = 10, ArmingDelayMs = 2000 };
 
 static const CDSRect::Corner mineOffsets[GameDirection::Count] = {
     {-3, 44}, {27, 33}, {4, 19}, {23, 49}
@@ -36,7 +36,7 @@ void CMina::OnShow(uchar shown) {
     CDSView::OnShow(shown);
     IDSAnim::OnShow(shown);
     if (shown)
-        Scheduler_RegisterEventSlot(0, ArmingDelayMs, EventSlot::TrackTime);
+        Scheduler_RegisterEventSlot(ArmTimer, ArmingDelayMs, EventSlot::TrackTime);
 }
 // !FUNC 0x00416790 END
 
@@ -77,8 +77,8 @@ ClassRegEntry* CMina::GetObjectClassTable() {
 // !FUNC 0x0041b210 BEGIN
 void CMina::QueuePlayback(void* scheduler) {
     CAnim::QueuePlayback(scheduler);
-    if (!(Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
-        PauseEntry::Append(static_cast<CDynPtrArray*>(scheduler), PauseEntry::Timer, Scheduler_GetEventSlot(0));
+    if (!Scheduler_GetEventSlot(ArmTimer)->IsSuspended())
+        PauseEntry::Append(static_cast<CDynPtrArray*>(scheduler), PauseEntry::Timer, Scheduler_GetEventSlot(ArmTimer));
 }
 // !FUNC 0x0041b210 END
 

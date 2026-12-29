@@ -3,7 +3,7 @@
 #include "CDSApp.h"
 #include <stdlib.h>
 
-enum { MaxPauseMs = 4000, ShowTimeMs = 100, ScratchColor = 0x3f3f3f };
+enum { ScratchTimer = 0, MaxPauseMs = 4000, ShowTimeMs = 100, ScratchColor = 0x3f3f3f };
 
 static inline int RandomBelow(int limit) {
     return rand() * limit / (RAND_MAX + 1);
@@ -34,7 +34,7 @@ CRuch::CRuch() {
     bounds.right = x + 1;
     bounds.bottom = height;
     Hide();
-    Scheduler_RegisterEventSlot(0, RandomBelow(MaxPauseMs + 1),
+    Scheduler_RegisterEventSlot(ScratchTimer, RandomBelow(MaxPauseMs + 1),
                                 EventSlot::TrackTime | EventSlot::Repeat);
 }
 // !FUNC 0x00423c20 END
@@ -66,12 +66,12 @@ ClassRegEntry* CRuch::GetObjectClassTable() {
 // !FUNC 0x00423de0 BEGIN
 void CRuch::OnTimer(uint) {
     if (viewFlags & Visible) {
-        Scheduler_SetEventDelayMs(0, RandomBelow(MaxPauseMs + 1));
+        Scheduler_SetEventDelayMs(ScratchTimer, RandomBelow(MaxPauseMs + 1));
         Hide();
         int lastColumn = dsApp->Width() - 1;
         SetPosition(RandomBelow(lastColumn + 1), 0);
     } else {
-        Scheduler_SetEventDelayMs(0, ShowTimeMs);
+        Scheduler_SetEventDelayMs(ScratchTimer, ShowTimeMs);
         Show();
     }
 }
@@ -87,12 +87,12 @@ void CRuch::Render() {
 // !FUNC 0x00423ea0 BEGIN
 void CRuch::SetEnabled(bool enabled) {
     if (enabled) {
-        if (Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended)
-            Scheduler_ResumeSlot(0, -1);
+        if (Scheduler_GetEventSlot(ScratchTimer)->IsSuspended())
+            Scheduler_ResumeSlot(ScratchTimer, EventSlot::Now);
     } else {
         Hide();
-        if (!(Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
-            Scheduler_SuspendSlot(0);
+        if (!Scheduler_GetEventSlot(ScratchTimer)->IsSuspended())
+            Scheduler_SuspendSlot(ScratchTimer);
     }
 }
 // !FUNC 0x00423ea0 END

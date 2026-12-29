@@ -8,7 +8,7 @@
 #include "GameEvent.h"
 
 class CShot : public CGameView, public IDSUpdated {
-    enum { TravelStep = 40, SpreadStep = 5, TraceSteps = 4 };
+    enum { FlightTimer = 0, TravelStep = 40, SpreadStep = 5, TraceSteps = 4 };
     CDSImage::Raster* sprite;
     uchar facing;
     uchar shooter;

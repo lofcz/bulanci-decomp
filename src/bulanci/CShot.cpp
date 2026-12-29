@@ -118,7 +118,7 @@ void CShot::OnTimer(uint) {
     }
     AdaptDisplayRect(&next);
     if (expired) {
-        Scheduler_SuspendSlot(0);
+        Scheduler_SuspendSlot(FlightTimer);
         Hide();
     }
 }
@@ -126,8 +126,8 @@ void CShot::OnTimer(uint) {
 
 // !FUNC 0x0041b1d0 BEGIN
 void CShot::QueuePlayback(void* queue) {
-    if (!(Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
-        PauseEntry::Append(static_cast<CDynPtrArray*>(queue), PauseEntry::Timer, Scheduler_GetEventSlot(0));
+    if (!Scheduler_GetEventSlot(FlightTimer)->IsSuspended())
+        PauseEntry::Append(static_cast<CDynPtrArray*>(queue), PauseEntry::Timer, Scheduler_GetEventSlot(FlightTimer));
 }
 // !FUNC 0x0041b1d0 END
 
