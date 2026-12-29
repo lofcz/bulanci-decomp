@@ -82,8 +82,8 @@ namespace {
     // Compare the order and complete arguments of every subscriber call.
     struct Observer : ODSImage {
         Stats* stats;
-        uint* cursor;
-        uint seek;
+        IDSVideoSource::CursorHandle* cursor;
+        IDSVideoSource::CursorHandle seek;
         uint used;
         int values[512];
 
@@ -148,7 +148,7 @@ namespace {
         CDSReference<IDSVideoSource> source;
         Observer observer;
         CDSImage::RasterRef image;
-        uint cursor;
+        IDSVideoSource::CursorHandle cursor;
 
         Playback(const uchar* bytes, uint size, bool original, Stats* stats)
             : stream(CreateStream(bytes, size)), observer(stats) {
@@ -168,16 +168,16 @@ namespace {
             }
         }
         ~Playback() { source->ReleaseCursor(cursor); }
-        void Decode(uint index, uint frames, uint second) {
+        void Decode(uint index, uint frames, IDSVideoSource::CursorHandle second) {
             observer.used = 0;
             if (index == frames + 1) {
-                source->ResetCursor(&cursor, image);
+                source->ResetCursor(cursor, image);
                 if (second) {
                     observer.cursor = &cursor;
                     observer.seek = second;
                 }
             }
-            source->DecodeFrame(&cursor, image);
+            source->DecodeFrame(cursor, image);
         }
     };
 
@@ -211,8 +211,8 @@ namespace {
         CDSRect bounds(2, 2, 2 + width, 2 + height);
         const int shape[] = {width, height, a->format, a->stride, a->paletteEntries, a->colorKey};
         trace.Write(shape, sizeof(shape));
-        typedef void (__thiscall *Blit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const uint*);
-        uint second = 0;
+        typedef void (__thiscall *Blit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const IDSImage::BlitOptions*);
+        IDSVideoSource::CursorHandle second = 0;
         for (uint i = 0; i < frames + 2; ++i) {
             stats->current = i;
             if ((mode == 1 && i == 0) || (mode == 2 && i == frames / 2)) {

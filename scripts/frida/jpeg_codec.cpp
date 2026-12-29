@@ -62,7 +62,7 @@ namespace {
 
     typedef void (__cdecl *Encode)(IDSStream*, IDSImage*, int);
     typedef void (__cdecl *Decode)(IDSStream*, int, IDSImage*);
-    typedef void (__thiscall *Blit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const uint*);
+    typedef void (__thiscall *Blit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const IDSImage::BlitOptions*);
 
     // Keep the executable's actual bytes and blit its decoded output while
     // the owning GameImage is alive. The DLL is only the independent oracle.
@@ -171,7 +171,7 @@ extern "C" __declspec(dllexport) int __cdecl TestEncoders(uchar* base, uchar* by
                                   {16,16}, {17,17}, {31,32}, {32,31}, {89,61}};
         for (uint extent = 0; extent < sizeof(extents) / sizeof(extents[0]); ++extent) {
             IDSImage::Point dimensions(extents[extent][0], extents[extent][1]);
-            for (int format = 0; format < CDSRasterBlit::Unknown; ++format) {
+            for (int format = 0; format < CDSRasterBlit::InvalidFormat; ++format) {
                 for (char packed = 0; packed <= 1; ++packed) {
                     CDSImage source(dimensions, format, packed);
                     int n = source.ComputeBufferSize(0);
