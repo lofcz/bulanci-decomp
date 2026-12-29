@@ -197,8 +197,6 @@ private:
     void AdjustAnchoredEdge(long& edge, int extent, int delta);
 public:
     bool IsVisible() const { return (viewFlags & Visible) != 0; }
-    bool IsAttached() const { return (viewFlags & Attached) != 0; }
-    bool IsModal() const { return (viewFlags & Modal) != 0; }
     const CDSRect& GetBounds() const { return bounds; }
     int Width() const { return bounds.right - bounds.left; }
     int Height() const { return bounds.bottom - bounds.top; }
@@ -233,6 +231,12 @@ public:
     void Hide();
     void UpdateScreenCoordinates(bool recursive);
     virtual void CDSView_DispatchEvent(CDSEventRecord* event);
+    void SendControlEvent(ushort category, ushort message) {
+        SendEventIfPresent(parent, category, message, reinterpret_cast<uint>(this), 0);
+    }
+    static CDSView* EventSender(uint address) {
+        return reinterpret_cast<CDSView*>(address);
+    }
 
     void AddChildInternal(CDSView* child, CDSView* anchor);
     void DetachChildInternal(CDSView* child);
