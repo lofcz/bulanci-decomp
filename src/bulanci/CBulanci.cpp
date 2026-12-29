@@ -12,6 +12,13 @@
 #include "CDSFlxFile.h"
 #include "CDSWav.h"
 #include <string.h>
+#include "CDSScript.h"
+#include "CDSStrmResInfo.h"
+
+extern uchar defaultProfiles[4][6];
+extern uchar defaultPrimary[6], defaultSecondary[6];
+extern const wchar_t* defaultLabels[6];
+extern const wchar_t defaultLevel[];
 
 extern "C" __declspec(dllimport) wchar_t* __stdcall GetCommandLineW();
 
@@ -158,7 +165,6 @@ uchar* CBulanci::GetUserDataTypeInfo() {
 }
 // !FUNC 0x00402890 END
 
-
 // !FUNC 0x004028d0 BEGIN
 /* 4028D0-40298C 000BC */
 CBulanci::~CBulanci() {
@@ -260,28 +266,98 @@ void CBulanci::CScore_RenderHighScoreRow(CScoreItem* param_1, int* param_2, int*
 // !FUNC 0x00409bc0 END
 
 // !FUNC 0x00409cd0 BEGIN
-/* 409CD0-409F0D 0023D */
-void CBulanci::SaveConfigToRegistry(CBulanciConfigStore* param_1) { STUB_BODY(); }
-// !FUNC 0x00409cd0 END
+/* 409CD0-409F1D 0024D */
+void CBulanciConfigStore::SaveConfigToRegistry() {
+    try {
+        CDSEasyMemStream memory(0x1000, 0x800);
+        CDSGZipStream gzip(&memory, true);
+        gzip.WriteBytes(&signature, 1);
+        uchar count = static_cast<uchar>(ProfileCount());
+        gzip.WriteBytes(&count, 1);
+        for (uchar i = 0; i < count; ++i)
+            gzip.WriteBytes(ProfileAt(i), sizeof(ControlProfile));
+        for (uint i = 0; i < 6; ++i) {
+            gzip.WriteBytes(&bindings[i].primary, 1);
+            gzip.WriteBytes(&bindings[i].secondary, 1);
+            CDsString(bindings[i].label).Write(&gzip);
+        }
+        gzip.WriteBytes(&options, sizeof(options));
+        gzip.WriteBytes(&optionBlock, sizeof(optionBlock));
+        gzip.WriteBytes(&panBinding, sizeof(panBinding));
+        gzip.WriteBytes(&reservedAudio[0], sizeof(int));
+        gzip.WriteBytes(&reservedAudio[1], sizeof(int));
+        CDsString(configTail).WriteNarrow(&gzip);
+        chain.Serialize(&gzip);
+        gzip.CloseInt();
+        gzip.flags = IDSStream::Closed;
 
-// !FUNC 0x00409f0d BEGIN
-/* 409F0D-409F1D 00010 */
-uint CBulanci::Catch_00409f0d() { STUB_BODY(); return 0; }
-// !FUNC 0x00409f0d END
+        BulanciRegistry::Key key(0x80000002, *reinterpret_cast<const wchar_t**>(&PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000), 0xf003f);
+        key.WriteBinary(*reinterpret_cast<const wchar_t**>(&PTR_u_Config_004ae5e8), &memory);
+    } catch (CDSException* error) {
+        error->objectVtable->release(error);
+    }
+}
+// !FUNC 0x00409cd0 END
 
 // !FUNC 0x00409f60 BEGIN
 /* 409F60-40A0A3 00143 */
-void CBulanci::CBulanci_EnumerateLevelScripts(CDSChain_full* param_1, CDSStreamStorage* param_2) { STUB_BODY(); }
+void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
+    for (int count = storage->GetCount(); count; ) {
+        CDSStrmResInfo* info = storage->GetEntry(--count);
+        if (info->classId == 2026) {
+            uint key = info->resourceKey;
+            CDSStreamReference<CDSScript> script(reinterpret_cast<CDSScript*>(storage->GetResource(key, 0)));
+            int argument = 1;
+            script->CallExport(0, 1, &argument);
+            Level* level = new Level;
+            level->key = info->resourceKey;
+            level->title.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(0)));
+            level->sortOrder = script->GetGlobalVar(1);
+            level->name.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(2)));
+            level->storage.Reset(storage);
+            _Globals::CDSObject_AddRef(storage);
+            levels.Insert(level, 0, true);
+        }
+    }
+}
 // !FUNC 0x00409f60 END
 
 // !FUNC 0x0040a0b0 BEGIN
 /* 40A0B0-40A28E 001DE */
-void CBulanci::CBulanci_BuildLevelResourceTable(CDSChain_full* param_1) { STUB_BODY(); }
+void CBulanci::CBulanci_BuildLevelResourceTable(CBulanciConfigStore* param_1) { STUB_BODY(); }
 // !FUNC 0x0040a0b0 END
 
 // !FUNC 0x0040a290 BEGIN
 /* 40A290-40A374 000E4 */
-void CBulanci::CBulanci_InstallFactoryDefaults() { STUB_BODY(); }
+void CBulanciConfigStore::InstallFactoryDefaults() {
+    ClearProfiles();
+    signature = 0xb4;
+    for (int i = 0; i < 4; ++i) {
+        ControlProfile* profile = new ControlProfile;
+        for (int key = 0; key < 6; ++key)
+            profile->keys[key] = defaultProfiles[i][key];
+        profiles.Insert(profile, 0, true);
+    }
+    for (int i = 0; i < 6; ++i) {
+        bindings[i].primary = defaultPrimary[i];
+        bindings[i].secondary = defaultSecondary[i];
+        bindings[i].label.Assign(defaultLabels[i]);
+    }
+    options[1] = 2;
+    options[2] = 2;
+    options[3] = 0;
+    options[0] = 0;
+    optionBlock.flags[0] = 1;
+    optionBlock.flags[1] = 1;
+    optionBlock.limits[0] = 30;
+    optionBlock.limits[1] = 180;
+    optionBlock.limits[2] = 30;
+    configTail.Assign(defaultLevel);
+    panBinding = 0;
+    reservedAudio[0] = 0;
+    reservedAudio[1] = 0;
+    committed = 1;
+}
 // !FUNC 0x0040a290 END
 
 // !FUNC 0x0040abc0 BEGIN
@@ -419,18 +495,10 @@ uchar CBulanci::CBulanci_ResizeClientAndDisplayMode(int* param_1, int param_2, i
 uchar CBulanci::CDSApp_SetWindowed(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042a500 END
 
-
-
-
-
-
-
 // !FUNC 0x0042c540 BEGIN
 /* 42C540-42C57B 0003B */
 uchar CBulanci::CDSView_AdjustAnchoredEdge(int* param_1, int param_2, int param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x0042c540 END
-
-
 
 // !FUNC 0x004332d0 BEGIN
 /* 4332D0-433320 00050 */
@@ -498,9 +566,28 @@ void BulanciRegistry::Key::WriteBinary(const wchar_t* name, IDSStream* stream) {
 
 // !FUNC 0x00438160 BEGIN
 /* 438160-4382BA 0015A */
-uchar CBulanci::RegQueryBinaryStream(short* name, IDSStream* stream) { STUB_BODY(); return 0; }
+void BulanciRegistry::Key::ReadBinary(const wchar_t* name, IDSStream* stream) {
+    stream->SetSize(0);
+    BYTE buffer[2048];
+    DWORD size = sizeof(buffer);
+    DWORD type;
+    CDSHeapBuffer overflow;
+    long error = RegQueryValueExW(handle, name, 0, &type, buffer, &size);
+    if (error == 234) {
+        overflow.allocate(size);
+        error = RegQueryValueExW(handle, name, 0, &type, overflow.get(), &size);
+    }
+    if (error)
+        ThrowRegKeyException(error, name);
+    if (type != 3)
+        ThrowRegKeyException(1012, name);
+    if (overflow.get())
+        stream->WriteBytes(overflow.get(), size);
+    else
+        stream->WriteBytes(buffer, size);
+    stream->Seek(0, 0);
+}
 // !FUNC 0x00438160 END
-
 
 // !FUNC 0x004482f0 BEGIN
 /* 4482F0-448318 00028 */
@@ -523,50 +610,49 @@ wchar_t* CBulanci::_wcsrchr(wchar_t* param_1, wchar_t param_2) { STUB_BODY(); re
 // !FUNC 0x0044877d END
 
 // !FUNC 0x0040a440 BEGIN
-void CBulanci::CDSChain_LoadConfigFromRegistry() {
-	CDSChain_full& config = *reinterpret_cast<CDSChain_full*>(this);
-	const uchar signature = 0xb4;
+/* 40A440-40A671 00231 */
+void CBulanciConfigStore::LoadConfigFromRegistry() {
+	const uchar expectedSignature = 0xb4;
 	try {
 		BulanciRegistry::Key key(0x80000002, *reinterpret_cast<const wchar_t**>(&PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000), 0xf003f);
 		CDSEasyMemStream memory(0x1000, 0x800);
-		reinterpret_cast<CBulanci*>(&key)->RegQueryBinaryStream(
-		    *reinterpret_cast<short**>(&PTR_u_Config_004ae5e8), &memory);
+		key.ReadBinary(
+		    *reinterpret_cast<const wchar_t**>(&PTR_u_Config_004ae5e8), &memory);
 		CDSGZipStream gzip(&memory, false);
-		gzip.ReadBytes(&config.signature, 1);
-		if (config.signature != signature)
+		gzip.ReadBytes(&signature, 1);
+		if (signature != expectedSignature)
 			CDSSimpleException::CDSSimpleException_Throw(9, 0xb);
 
 		uchar count;
 		gzip.ReadBytes(&count, 1);
 		while (count--) {
-			uchar* profile = static_cast<uchar*>(_Globals::OperatorNewWithBadAlloc(6));
-			gzip.ReadBytes(profile, 6);
-			config.profiles.Insert(profile, 0, true);
+			ControlProfile* profile = new ControlProfile;
+			gzip.ReadBytes(profile, sizeof(ControlProfile));
+			profiles.Insert(profile, 0, true);
 		}
 
 		for (uint i = 0; i < 6; ++i) {
-			CDSChain_full::Binding& binding = config.bindings[i];
-			gzip.ReadBytes(&binding.primary, 1);
-			gzip.ReadBytes(&binding.secondary, 1);
-			binding.label.ReadNarrow(&gzip);
+			gzip.ReadBytes(&bindings[i].primary, 1);
+			gzip.ReadBytes(&bindings[i].secondary, 1);
+			bindings[i].label.ReadNarrow(&gzip);
 		}
 
-		gzip.ReadBytes(&config.options, sizeof(config.options));
-		gzip.ReadBytes(config.optionBlock, sizeof(config.optionBlock));
-		gzip.ReadBytes(&config.panBinding, sizeof(config.panBinding));
-		gzip.ReadBytes(&config.reservedAudio[0], sizeof(int));
-		gzip.ReadBytes(&config.reservedAudio[1], sizeof(int));
-		config.configTail.ReadNarrow(&gzip);
-		config.hydrated = 1;
-		config.chain.vtable->load(&config.chain, &gzip);
-		config.signature = signature;
-		config.committed = 1;
+		gzip.ReadBytes(&options, sizeof(options));
+		gzip.ReadBytes(&optionBlock, sizeof(optionBlock));
+		gzip.ReadBytes(&panBinding, sizeof(panBinding));
+		gzip.ReadBytes(&reservedAudio[0], sizeof(int));
+		gzip.ReadBytes(&reservedAudio[1], sizeof(int));
+		configTail.ReadNarrow(&gzip);
+		hydrated = 1;
+		chain.Deserialize(&gzip);
+		signature = expectedSignature;
+		committed = 1;
 	} catch (CDSException* error) {
-		reinterpret_cast<CDSObject::VirtualBase*>(error)->ReleaseObject();
-		CBulanci_InstallFactoryDefaults();
-		config.hydrated = 1;
+		error->objectVtable->release(error);
+		InstallFactoryDefaults();
+		hydrated = 1;
 	}
-	_Globals::CDSAudio_SetPanPreview(config.panBinding);
+	_Globals::CDSAudio_SetPanPreview(panBinding);
 }
 // !FUNC 0x0040a440 END
 
@@ -635,10 +721,7 @@ void BulanciRegistry::Key::Close() {
 
 // !FUNC 0x004095b0 BEGIN
 /* 4095B0-409612 00062 */
-BulanciRegistry::Key::~Key() {
-    if (handle)
-        Close();
-}
+// Defined inline in CBulanci.h.
 // !FUNC 0x004095b0 END
 
 // !FUNC 0x00409510 BEGIN
@@ -647,3 +730,47 @@ BulanciRegistry::Key::Key(uint root, CDsString subkey, uint access) : handle(0) 
     Create(root, subkey, access);
 }
 // !FUNC 0x00409510 END
+
+// !FUNC 0x0040a380 BEGIN
+/* 40A380-40A43B 000BB */
+CBulanciConfigStore::~CBulanciConfigStore() {
+    SaveConfigToRegistry();
+    ClearProfiles();
+    ClearLevels();
+}
+// !FUNC 0x0040a380 END
+
+// !FUNC 0x00409f20 BEGIN
+/* 409F20-409F5D 0003D */
+void CBulanciConfigStore::ClearLevels() {
+    int count = levels.size;
+    while (count)
+        delete static_cast<Level*>(levels.entries[--count]);
+    levels.Clear();
+}
+// !FUNC 0x00409f20 END
+
+// !FUNC 0x004090c0 BEGIN
+/* 4090C0-4090FE 0003E */
+void CBulanciConfigStore::ClearProfiles() {
+    uchar count = static_cast<uchar>(ProfileCount());
+    while (count)
+        delete ProfileAt(--count);
+    profiles.Clear();
+}
+// !FUNC 0x004090c0 END
+
+// !FUNC 0x00408ff0 BEGIN
+/* 408FF0-409005 00015 */
+int __cdecl CBulanciConfigStore::CompareLevels(const void* first, const void* second) {
+    const Level* left = *static_cast<Level* const*>(first);
+    const Level* right = *static_cast<Level* const*>(second);
+    return left->sortOrder - right->sortOrder;
+}
+// !FUNC 0x00408ff0 END
+
+// !FUNC 0x004097f0 BEGIN
+/* 4097F0-40986A 0007A */
+CBulanciConfigStore::Level::~Level() {
+}
+// !FUNC 0x004097f0 END

@@ -5,6 +5,8 @@
 
 #include "CDsString.h"
 #include "CDynPtrArray.h"
+#include "CDSChain.h"
+#include "IDSStream.h"
 
 #include "CDSApp.h"
 #include "CGame.h"
@@ -119,21 +121,9 @@ public:
 	// !DECL 0x00409bc0 BEGIN
 	/* 409BC0 */ void CScore_RenderHighScoreRow(CScoreItem* param_1, int* param_2, int* param_3, char* param_4, char param_5);
 	// !DECL 0x00409bc0 END
-	// !DECL 0x00409cd0 BEGIN
-	/* 409CD0 */ void SaveConfigToRegistry(CBulanciConfigStore* param_1);
-	// !DECL 0x00409cd0 END
-	// !DECL 0x00409f0d BEGIN
-	/* 409F0D */ uint Catch_00409f0d();
-	// !DECL 0x00409f0d END
-	// !DECL 0x00409f60 BEGIN
-	/* 409F60 */ void CBulanci_EnumerateLevelScripts(CDSChain_full* param_1, CDSStreamStorage* param_2);
-	// !DECL 0x00409f60 END
 	// !DECL 0x0040a0b0 BEGIN
-	/* 40A0B0 */ void CBulanci_BuildLevelResourceTable(CDSChain_full* param_1);
+	/* 40A0B0 */ void CBulanci_BuildLevelResourceTable(CBulanciConfigStore* param_1);
 	// !DECL 0x0040a0b0 END
-	// !DECL 0x0040a290 BEGIN
-	/* 40A290 */ void CBulanci_InstallFactoryDefaults();
-	// !DECL 0x0040a290 END
 	// !DECL 0x0040abc0 BEGIN
 	/* 40ABC0 */ uchar CLoadingLevel_SetProgress(uint param_1, uint param_2);
 	// !DECL 0x0040abc0 END
@@ -221,9 +211,6 @@ public:
 	// !DECL 0x004332d0 BEGIN
 	/* 4332D0 */ void CDSRect_ClampToBounds(int* param_1, int* param_2);
 	// !DECL 0x004332d0 END
-	// !DECL 0x00438160 BEGIN
-	/* 438160 */ uchar RegQueryBinaryStream(short* name, IDSStream* stream);
-	// !DECL 0x00438160 END
 	// !DECL 0x004482f0 BEGIN
 	/* 4482F0 */ static uchar swap();
 	// !DECL 0x004482f0 END
@@ -237,9 +224,6 @@ public:
 	/* 44877D */ static wchar_t* _wcsrchr(wchar_t* param_1, wchar_t param_2);
 	// !DECL 0x0044877d END
 
-	// !DECL 0x0040a440 BEGIN
-	/* 40A440 */ void CDSChain_LoadConfigFromRegistry();
-	// !DECL 0x0040a440 END
 	// !DECL 0x0042a210 BEGIN
 	/* 42A210 */ void CDSApp_OnCreate();
 	// !DECL 0x0042a210 END
@@ -286,11 +270,17 @@ namespace BulanciRegistry {
 		CDsString path;
 
 		Key() : handle(0) {}
+		// !DECL 0x00438160 BEGIN
+		/* 438160 */ void ReadBinary(const wchar_t* name, IDSStream* stream);
+		// !DECL 0x00438160 END
 		// !DECL 0x00409510 BEGIN
 		/* 409510 */ Key(uint root, CDsString subkey, uint access);
 		// !DECL 0x00409510 END
 		// !DECL 0x004095b0 BEGIN
-		/* 4095B0 */ ~Key();
+		/* 4095B0 */ ~Key() {
+            if (handle)
+                Close();
+        }
 		// !DECL 0x004095b0 END
 		// !DECL 0x00437b00 BEGIN
 		/* 437B00 */ void Close();
@@ -322,45 +312,71 @@ namespace BulanciRegistry {
 }
 
 #pragma pack(push, 1)
-class CDSChain_full {
-public:
-	struct Binding {
-		uchar primary;
-		uchar secondary;
-		CDsString label;
-	};
+struct CBulanciConfigStore {
+    struct Level {
+        uint key;
+        int sortOrder;
+        CDsString title;
+        CDSStreamReference<IDSStorage> storage;
+        CDsString name;
 
-	struct Chain {
-		struct Vtable {
-			void* interfaceMethods[4];
-			void (__thiscall *load)(Chain*, IDSStream*);
-		};
-		const Vtable* vtable;
-		void* firstChild;
-		void* heap;
-		uint childCount;
-	};
+        // !DECL 0x004097f0 BEGIN
+        ~Level();
+        // !DECL 0x004097f0 END
+    };
 
-	uint localPlayerId;
-	uchar signature;
-	uchar reserved[8];
-	Binding bindings[6];
-	uint options;
-	CDynPtrArray levels;
-	CDsString configTail;
-	int panBinding;
-	int reservedAudio[2];
-	uchar committed;
-	uchar optionBlock[14];
-	const void* referencedVtable;
-	Chain chain;
-	uchar hydrated;
-	CDynPtrArray profiles;
-	uchar padding[27];
+    struct ControlProfile { uchar keys[6]; };
+    // !DECL 0x00408ff0 BEGIN
+    /* 408FF0 */ static int __cdecl CompareLevels(const void* first, const void* second);
+    // !DECL 0x00408ff0 END
+    // !DECL 0x004090c0 BEGIN
+    /* 4090C0 */ void ClearProfiles();
+    // !DECL 0x004090c0 END
+    // !DECL 0x00409cd0 BEGIN
+    /* 409CD0 */ void SaveConfigToRegistry();
+    // !DECL 0x00409cd0 END
+    // !DECL 0x00409f20 BEGIN
+    /* 409F20 */ void ClearLevels();
+    // !DECL 0x00409f20 END
+    // !DECL 0x00409f60 BEGIN
+    /* 409F60 */ void EnumerateLevelScripts(IDSStorage* storage);
+    // !DECL 0x00409f60 END
+    // !DECL 0x0040a290 BEGIN
+    /* 40A290 */ void InstallFactoryDefaults();
+    // !DECL 0x0040a290 END
+    // !DECL 0x0040a380 BEGIN
+    /* 40A380 */ ~CBulanciConfigStore();
+    // !DECL 0x0040a380 END
+    // !DECL 0x0040a440 BEGIN
+    /* 40A440 */ void LoadConfigFromRegistry();
+    // !DECL 0x0040a440 END
+    struct Binding {
+        uchar primary;
+        uchar secondary;
+        CDsString label;
+    };
+
+    uint localPlayerId;
+    uchar signature;
+    uchar reserved[8];
+    Binding bindings[6];
+    uchar options[4];
+    CDynPtrArray levels;
+    CDsString configTail;
+    int panBinding;
+    int reservedAudio[2];
+    uchar committed;
+    struct OptionBlock { uchar flags[2]; int limits[3]; } optionBlock;
+    CDSChain chain;
+    uchar hydrated;
+    CDynPtrArray profiles;
+    int ProfileCount() const { return profiles.size; }
+    ControlProfile* ProfileAt(uint index) const { return static_cast<ControlProfile*>(profiles.entries[index]); }
+    uchar padding[27];
 };
 #pragma pack(pop)
 
-STATIC_ASSERT(sizeof(CDSChain_full::Binding) == 6);
-STATIC_ASSERT(sizeof(CDSChain_full) == 0xa4);
+STATIC_ASSERT(sizeof(CBulanciConfigStore::Binding) == 6);
+STATIC_ASSERT(sizeof(CBulanciConfigStore) == 0xa4);
 
 #endif
