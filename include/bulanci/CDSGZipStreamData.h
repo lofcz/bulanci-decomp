@@ -11,8 +11,10 @@ class CDSGZipStreamData : public CDSObject::VirtualBase, public IDSReferenced {
 public:
 	CDSGZipStreamData() : offsets(0) {}
 	virtual void ReleaseObject();
-	virtual uchar* GetInterfaceTypeInfo();
 	virtual CDSObject* GetOwner();
+	// !DECL 0x00435470 BEGIN
+	/* 435470 */ static void* CreateObject();
+	// !DECL 0x00435470 END
 	// !DECL 0x00434fa0 BEGIN
 	/* 434FA0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00434fa0 END
