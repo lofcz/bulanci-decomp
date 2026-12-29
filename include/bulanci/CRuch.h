@@ -31,7 +31,7 @@ public:
 	virtual void OnTimer(uint index);
 	// !DECL 0x00423de0 END
 	// !DECL 0x00423e60 BEGIN
-	/* 423E60 */ void CRuch_Render_DrawVerticalLine(uchar param_1);
+	/* 423E60 */ virtual void Render();
 	// !DECL 0x00423e60 END
 	// !DECL 0x00424430 BEGIN
 	/* 424430 */ static CRuch* CreateObject();

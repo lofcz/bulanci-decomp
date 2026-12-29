@@ -1,4 +1,5 @@
 #include "CRuch.h"
+#include "CDSApp.h"
 #include "Runtime.h"
 
 // !FUNC 0x00423c20 BEGIN
@@ -61,7 +62,10 @@ void CRuch::OnTimer(uint) {
 
 // !FUNC 0x00423e60 BEGIN
 /* 423E60-423E95 00035 */
-void CRuch::CRuch_Render_DrawVerticalLine(uchar param_1) { STUB_BODY(); }
+void CRuch::Render() {
+    static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer()->DrawVerticalLine(
+        screenBounds.left, screenBounds.top, screenBounds.bottom, 0x3f3f3f, 0xffffff);
+}
 // !FUNC 0x00423e60 END
 
 // !FUNC 0x00424430 BEGIN
