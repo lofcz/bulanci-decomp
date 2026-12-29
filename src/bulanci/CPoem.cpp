@@ -1,6 +1,6 @@
 #include "CPoem.h"
 #include "CDSClassRegistry.h"
-#include "IDSStream.h"
+#include "CDSGZipStream.h"
 
 // !FUNC 0x0047b350 BEGIN
 ClassRegEntry poemClass(0x7fb, &DAT_004b7bfc, CPoem::CreateObject);
