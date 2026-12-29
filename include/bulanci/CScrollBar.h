@@ -6,130 +6,132 @@
 #include "CDSView.h"
 #include "ViewRect.h"
 
-// src: RTTI CScrollBar receives input through CDSView and repeats through IDSUpdated.
 class CScrollBar : public CDSView, public IDSUpdated {
 public:
-	enum Part { NoPart, FirstArrow, PageBack, Thumb, PageForward, LastArrow };
+    enum Part { NoPart, FirstArrow, PageBack, Thumb, PageForward, LastArrow };
 private:
-	friend class CListViewer;
-	friend class CScroller;
-	enum PartImage { FirstArrowImage, ThumbImage = 3, LastArrowImage = 6, ImageCount = 9 };
-	CDSImage::RasterRef parts[ImageCount];
-	uchar partStates;
-	int minimum, maximum, value;
-	int lineStep, pageStep;
-	bool horizontal;
-	bool mouseDown;
-	Part pressed;
-	CDSImage::Point dragOrigin;
+    friend class CListViewer;
+    friend class CScroller;
+    enum PartState { Normal, Hover, Pressed, StateCount };
+    enum PartImage {
+        FirstArrowImage = 0, ThumbImage = StateCount,
+        LastArrowImage = 2 * StateCount, ImageCount = 3 * StateCount
+    };
+    enum { InitialDelayMs = 300, MinimumDelayMs = 40, AccelerationMs = 30 };
+    enum { TrackEdge = 0xb7b7b7, TrackGroove = 0x575757 };
+    enum { TrackWidth = 9, HorizontalTrackGap = 6, VerticalTrackGap = 9 };
 
-	IDSImage* FirstArrowBitmap() const { return parts[FirstArrowImage + (partStates & 3)]; }
-	IDSImage* ThumbBitmap() const { return parts[ThumbImage + ((partStates >> 2) & 3)]; }
-	IDSImage* LastArrowBitmap() const { return parts[LastArrowImage + ((partStates >> 4) & 3)]; }
+    CDSImage::RasterRef parts[ImageCount];
+    uchar firstArrowState : 2;
+    uchar thumbState : 2;
+    uchar lastArrowState : 2;
+    int minimum, maximum, value;
+    int lineStep, pageStep;
+    bool horizontal;
+    bool pressedByMouse;
+    Part pressedPart;
+    CDSImage::Point dragOrigin;
 
-	enum Key { Control = 0x11, Left = 0x25, Up, Right, Down };
-	uchar BackwardKey() const { return horizontal ? Left : Up; }
-	uchar ForwardKey() const { return horizontal ? Right : Down; }
-	bool HasHover() const {
-		return (partStates & 0x03) == 0x01 || (partStates & 0x0c) == 0x04 ||
-		       (partStates & 0x30) == 0x10;
-	}
+    IDSImage* FirstArrowBitmap() const { return parts[FirstArrowImage + firstArrowState]; }
+    IDSImage* ThumbBitmap() const { return parts[ThumbImage + thumbState]; }
+    IDSImage* LastArrowBitmap() const { return parts[LastArrowImage + lastArrowState]; }
 
-	static int Width(const RECT& area) { return area.right - area.left; }
-	static int Height(const RECT& area) { return area.bottom - area.top; }
+    int Range() const { return maximum - minimum; }
+    uchar BackwardKey() const { return horizontal ? VK_LEFT : VK_UP; }
+    uchar ForwardKey() const { return horizontal ? VK_RIGHT : VK_DOWN; }
+    bool HasHover() const {
+        return firstArrowState == Hover || thumbState == Hover || lastArrowState == Hover;
+    }
 
-	static int Clamp(int candidate, int low, int high) {
-		const int capped = candidate > high ? high : candidate;
-		return low > capped ? low : capped;
-	}
+    static int Width(const RECT& area) { return area.right - area.left; }
+    static int Height(const RECT& area) { return area.bottom - area.top; }
+
+    static int Clamp(int candidate, int low, int high) {
+        const int capped = candidate > high ? high : candidate;
+        return low > capped ? low : capped;
+    }
 
 public:
-	int Value() const { return value; }
-	virtual CDSObject* GetOwner();
-	virtual void ReleaseObject();
+    int Value() const { return value; }
+    virtual CDSObject* GetOwner();
+    virtual void ReleaseObject();
 
-	// !DECL 0x00402e80 BEGIN
-	/* 402E80 */ static void DrawHorizontalTrack(IDSImage* image, int x, int y, int endX, int alpha);
-	// !DECL 0x00402e80 END
-	// !DECL 0x00402ee0 BEGIN
-	/* 402EE0 */ static void DrawVerticalTrack(IDSImage* image, int x, int y, int endY, int alpha);
-	// !DECL 0x00402ee0 END
-	// !DECL 0x00402f60 BEGIN
-	/* 402F60 */ void ClearHover();
-	// !DECL 0x00402f60 END
-	// !DECL 0x00403530 BEGIN
-	/* 403530 */ virtual void Render();
-	// !DECL 0x00403530 END
-	// !DECL 0x00403860 BEGIN
-	/* 403860 */ Part HitPart(const int* point);
-	// !DECL 0x00403860 END
-	// !DECL 0x00403980 BEGIN
-	/* 403980 */ void UpdateHover(const int* point);
-	// !DECL 0x00403980 END
-	// !DECL 0x00403a80 BEGIN
-	/* 403A80 */ virtual void OnMouseLeave(const int* point);
-	// !DECL 0x00403a80 END
-	// !DECL 0x00404790 BEGIN
-	/* 404790 */ CScrollBar() {}
-	// !DECL 0x00404790 END
-	// !DECL 0x00404840 BEGIN
-	/* 404840 */ virtual ClassRegEntry* GetObjectClassTable();
-	// !DECL 0x00404840 END
-	// !DECL 0x00404850 BEGIN
-	// Deleting destructor for IDSUpdated.
-	// !DECL 0x00404850 END
-	// !DECL 0x00404860 BEGIN
-	// Deleting destructor for IDSEventHandler.
-	// !DECL 0x00404860 END
-	// !DECL 0x00404870 BEGIN
-	// Deleting destructor for IDSUserData.
-	// !DECL 0x00404870 END
-	// !DECL 0x00404880 BEGIN
-	// Deleting destructor for IDSStreamable.
-	// !DECL 0x00404880 END
-	// !DECL 0x00404890 BEGIN
-	// Implicit virtual destructor.
-	// !DECL 0x00404890 END
-	// !DECL 0x00404fe0 BEGIN
-	/* 404FE0 */ virtual void OnMouseMove(const int* point);
-	// !DECL 0x00404fe0 END
-	// !DECL 0x004063c0 BEGIN
-	/* 4063C0 */ static void* __cdecl CreateObject();
-	// !DECL 0x004063c0 END
-	// !DECL 0x00406430 BEGIN
-	// Primary scalar deleting destructor.
-	// !DECL 0x00406430 END
-	// !DECL 0x00405110 BEGIN
-	/* 405110 */ bool HandlePageKeys(uchar key, uchar flags);
-	// !DECL 0x00405110 END
-	// !DECL 0x00406770 BEGIN
-	/* 406770 */ virtual void OnTimer(uint index);
-	// !DECL 0x00406770 END
-	// !DECL 0x004067c0 BEGIN
-	/* 4067C0 */ void NudgeOnArrowHold(bool backwards);
-	// !DECL 0x004067c0 END
-	// !DECL 0x00406810 BEGIN
-	/* 406810 */ void SetDragMode(Part part, const int* point);
-	// !DECL 0x00406810 END
-	// !DECL 0x004069b0 BEGIN
-	/* 4069B0 */ bool ReleasePageKeys(uchar key, uchar flags);
-	// !DECL 0x004069b0 END
-	// !DECL 0x00407460 BEGIN
-	/* 407460 */ virtual void OnMouseDown(const int* point, ushort buttons);
-	// !DECL 0x00407460 END
-	// !DECL 0x004074c0 BEGIN
-	/* 4074C0 */ virtual void OnMouseUp(const int* point, ushort buttons);
-	// !DECL 0x004074c0 END
-	// !DECL 0x00408370 BEGIN
-	/* 408370 */ CScrollBar(ViewRect bounds, const uint* resources);
-	// !DECL 0x00408370 END
+    // !DECL 0x00402e80 BEGIN
+    static void DrawHorizontalTrack(IDSImage* image, int x, int y, int endX, int alpha);
+    // !DECL 0x00402e80 END
+    // !DECL 0x00402ee0 BEGIN
+    static void DrawVerticalTrack(IDSImage* image, int x, int y, int endY, int alpha);
+    // !DECL 0x00402ee0 END
+    // !DECL 0x00402f60 BEGIN
+    void ClearHover();
+    // !DECL 0x00402f60 END
+    // !DECL 0x00403530 BEGIN
+    virtual void Render();
+    // !DECL 0x00403530 END
+    // !DECL 0x00403860 BEGIN
+    Part HitPart(const int* point);
+    // !DECL 0x00403860 END
+    // !DECL 0x00403980 BEGIN
+    void UpdateHover(const int* point);
+    // !DECL 0x00403980 END
+    // !DECL 0x00403a80 BEGIN
+    virtual void OnMouseLeave(const int* point);
+    // !DECL 0x00403a80 END
+    // !DECL 0x00404790 BEGIN
+    CScrollBar() {}
+    // !DECL 0x00404790 END
+    // !DECL 0x00404840 BEGIN
+    virtual ClassRegEntry* GetObjectClassTable();
+    // !DECL 0x00404840 END
+    // !DECL 0x00404850 BEGIN
+    // !DECL 0x00404850 END
+    // !DECL 0x00404860 BEGIN
+    // !DECL 0x00404860 END
+    // !DECL 0x00404870 BEGIN
+    // !DECL 0x00404870 END
+    // !DECL 0x00404880 BEGIN
+    // !DECL 0x00404880 END
+    // !DECL 0x00404890 BEGIN
+    // !DECL 0x00404890 END
+    // !DECL 0x00404fe0 BEGIN
+    virtual void OnMouseMove(const int* point);
+    // !DECL 0x00404fe0 END
+    // !DECL 0x004063c0 BEGIN
+    static void* __cdecl CreateObject();
+    // !DECL 0x004063c0 END
+    // !DECL 0x00406430 BEGIN
+    // !DECL 0x00406430 END
+    // !DECL 0x00405110 BEGIN
+    bool HandlePageKeys(uchar key, uchar systemKey);
+    // !DECL 0x00405110 END
+    // !DECL 0x00406770 BEGIN
+    virtual void OnTimer(uint index);
+    // !DECL 0x00406770 END
+    // !DECL 0x004067c0 BEGIN
+    void NudgeOnArrowHold(bool backwards);
+    // !DECL 0x004067c0 END
+    // !DECL 0x00406810 BEGIN
+    void SetDragMode(Part part, const int* point);
+    // !DECL 0x00406810 END
+    // !DECL 0x004069b0 BEGIN
+    bool ReleasePageKeys(uchar key, uchar systemKey);
+    // !DECL 0x004069b0 END
+    // !DECL 0x00407460 BEGIN
+    virtual void OnMouseDown(const int* point, ushort buttons);
+    // !DECL 0x00407460 END
+    // !DECL 0x004074c0 BEGIN
+    virtual void OnMouseUp(const int* point, ushort buttons);
+    // !DECL 0x004074c0 END
+    // !DECL 0x00408370 BEGIN
+    CScrollBar(ViewRect bounds, const uint* resources);
+    // !DECL 0x00408370 END
 
-	// !DECL 0x00404f70 BEGIN
-	/* 404F70 */ int CScrollBar_SetValue(int requested);
-	// !DECL 0x00404f70 END
-	// !DECL 0x004051d0 BEGIN
-	/* 4051D0 */ void CScrollBar_SetScrollRange(int low, int high);
-	// !DECL 0x004051d0 END
+    // !DECL 0x00404f70 BEGIN
+    int CScrollBar_SetValue(int requested);
+    // !DECL 0x00404f70 END
+    // !DECL 0x004051d0 BEGIN
+    void CScrollBar_SetScrollRange(int low, int high);
+    // !DECL 0x004051d0 END
 };
 STATIC_ASSERT(sizeof(CScrollBar) == 0xcc);
 
