@@ -4,6 +4,15 @@
 
 inline CColorSwitch::CColorSwitch() {}
 
+// The linker folded these view data methods with CRadio.
+uint CColorSwitch::GetViewDataSize() {
+    return 1;
+}
+
+void CColorSwitch::SaveViewData(void* data) {
+    *static_cast<uchar*>(data) = selected;
+}
+
 // !FUNC 0x0040aa10 BEGIN
 /* 40AA10-40AA31 00021 */
 void CColorSwitch::OnEvent(ushort message, uint first, uint second) {
@@ -56,7 +65,7 @@ char** CColorSwitch::GetObjectClassTable() {
 
 // !FUNC 0x0040ccd0 BEGIN
 /* 40CCD0-40CDFA 0012A */
-void CColorSwitch::CColorSwitch_Render(void* param_1) { STUB_BODY(); }
+void CColorSwitch::Render() { STUB_BODY(); }
 // !FUNC 0x0040ccd0 END
 
 static inline int MaxValue(int a, int b) { return a < b ? b : a; }

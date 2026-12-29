@@ -5,6 +5,15 @@
 
 extern CDSClassRegistry imageInterface;
 
+// The linker folded these view data methods with CRadio.
+uint CColorSet::GetViewDataSize() {
+    return 1;
+}
+
+void CColorSet::SaveViewData(void* data) {
+    *static_cast<uchar*>(data) = colorIndex;
+}
+
 // !FUNC 0x0040aed0 BEGIN
 /* 40AED0-40AFCB 000FB */
 void CColorSet::Render() {
@@ -86,7 +95,7 @@ CColorSet* CColorSet::Create() {
 
 // !FUNC 0x0040f580 BEGIN
 /* 40F580-40F60B 0008B */
-uchar CColorSet::CColorSet_OnMouseDown(int* param_1) { STUB_BODY(); return 0; }
+void CColorSet::OnMouseDown(const int* point, ushort buttons) { STUB_BODY(); }
 // !FUNC 0x0040f580 END
 
 // !FUNC 0x0040ffd0 BEGIN

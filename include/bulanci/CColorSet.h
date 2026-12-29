@@ -10,6 +10,9 @@ class CColorSet : public CDSView {
     CDSImage::RasterRef palette;
     CColorSet() {}
 public:
+    virtual uint GetViewDataSize();
+    virtual void SaveViewData(void* data);
+
 	// !DECL 0x0040aed0 BEGIN
 	/* 40AED0 */ virtual void Render();
 	// !DECL 0x0040aed0 END
@@ -41,7 +44,7 @@ public:
 	// Generated from the virtual destructor.
 	// !DECL 0x0040ea80 END
 	// !DECL 0x0040f580 BEGIN
-	/* 40F580 */ uchar CColorSet_OnMouseDown(int* param_1);
+	/* 40F580 */ virtual void OnMouseDown(const int* point, ushort buttons);
 	// !DECL 0x0040f580 END
 
 	// !DECL 0x0040ffd0 BEGIN
