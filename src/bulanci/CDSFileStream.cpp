@@ -149,7 +149,7 @@ void CDSFileStream::ReadBytes(void* buffer, uint size) {
     if (size) {
         DWORD read = 0;
         if (!ReadFile(handle, buffer, size, &read, 0))
-            _Globals::RaiseStreamException(1, reinterpret_cast<int*>(static_cast<IDSStream*>(this)));
+            _Globals::RaiseStreamException(1, this);
         if (size != read)
             _Globals::ThrowStreamErrorNoReturn(1, static_cast<IDSStream*>(this), 38);
     }
@@ -162,7 +162,7 @@ void CDSFileStream::WriteBytes(const void* buffer, uint size) {
     if (size) {
         DWORD written = 0;
         if (!WriteFile(handle, buffer, size, &written, NULL) || written != size)
-            _Globals::RaiseStreamException(2, reinterpret_cast<int*>(static_cast<IDSStream*>(this)));
+            _Globals::RaiseStreamException(2, this);
     }
 }
 // !FUNC 0x00433470 END
@@ -172,7 +172,7 @@ void CDSFileStream::WriteBytes(const void* buffer, uint size) {
 void CDSFileStream::LockRegion(longlong offset, longlong size) {
     if (!LockFile(handle, static_cast<DWORD>(offset), static_cast<DWORD>(offset >> 32),
                   static_cast<DWORD>(size), static_cast<DWORD>(size >> 32)))
-        _Globals::RaiseStreamException(5, reinterpret_cast<int*>(static_cast<IDSStream*>(this)));
+        _Globals::RaiseStreamException(5, this);
 }
 // !FUNC 0x004334c0 END
 
@@ -181,7 +181,7 @@ void CDSFileStream::LockRegion(longlong offset, longlong size) {
 void CDSFileStream::UnlockRegion(longlong offset, longlong size) {
     if (!UnlockFile(handle, static_cast<DWORD>(offset), static_cast<DWORD>(offset >> 32),
                     static_cast<DWORD>(size), static_cast<DWORD>(size >> 32)))
-        _Globals::RaiseStreamException(6, reinterpret_cast<int*>(static_cast<IDSStream*>(this)));
+        _Globals::RaiseStreamException(6, this);
 }
 // !FUNC 0x00433510 END
 
@@ -210,7 +210,7 @@ void CDSFileStream::SetSize(longlong size) {
     if (size != -1)
         Seek(size, 0);
     if (!SetEndOfFile(handle))
-        _Globals::RaiseStreamException(4, reinterpret_cast<int*>(static_cast<IDSStream*>(this)));
+        _Globals::RaiseStreamException(4, this);
     if (size != -1)
         Seek(saved, 0);
 }
@@ -248,7 +248,7 @@ longlong CDSFileStream::TellPosition() {
 /* 433720-433747 00027 */
 void CDSFileStream::Flush() {
     if (!FlushFileBuffers(handle))
-        _Globals::RaiseStreamException(7, reinterpret_cast<int*>(static_cast<IDSStream*>(this)));
+        _Globals::RaiseStreamException(7, this);
 }
 // !FUNC 0x00433720 END
 
@@ -285,11 +285,18 @@ void CDSFileStream::Open(CDsString path, uint mode) {
     name = path;
     HANDLE file = CreateFileW(path.c_str(), access, share, 0, disposition, attributes, 0);
     if (file == reinterpret_cast<HANDLE>(-1))
-        _Globals::RaiseStreamException(0, reinterpret_cast<int*>(static_cast<IDSStream*>(this)));
+        _Globals::RaiseStreamException(0, this);
     handle = file;
     flags = mode;
 }
 // !FUNC 0x00433750 END
+
+// !FUNC 0x00433880 BEGIN
+/* 433880-4338C9 00049 */
+void* CDSFileStream::CreateObject() {
+    return new CDSFileStream;
+}
+// !FUNC 0x00433880 END
 
 // !FUNC 0x004338d0 BEGIN
 /* 4338D0-433940 00070 */

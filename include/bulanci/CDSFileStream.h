@@ -62,6 +62,9 @@ public:
     // !DECL 0x00433750 BEGIN
     /* 433750 */ void Open(CDsString path, uint mode);
     // !DECL 0x00433750 END
+    // !DECL 0x00433880 BEGIN
+    /* 433880 */ static void* CreateObject();
+    // !DECL 0x00433880 END
     // !DECL 0x004338d0 BEGIN
     /* 4338D0 */ virtual CDSObject* Clone();
     // !DECL 0x004338d0 END
