@@ -35,10 +35,10 @@ void CMenu::CloseCurrentSubScreen(bool restoreTab) {
     if (currentScreen) {
         switch (activeTab) {
         case StartTab:
-            currentScreen->SaveViewData(static_cast<CBulanci*>(dsApp)->GetLobbySettings());
+            currentScreen->SaveViewData(CBulanci::GetApp()->GetLobbySettings());
             break;
         case HistoryTab:
-            static_cast<CBulanci*>(dsApp)->GetGame()->Settings().historyPage =
+            CBulanci::GetApp()->GetGame()->Settings().historyPage =
                 static_cast<CHistoryDlg*>(currentScreen)->PageIndex();
             break;
         }
@@ -197,7 +197,7 @@ void CMenu::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint sec
         LoadBackgroundResource(HistoryBackground);
         currentScreen = new CHistoryDlg;
         static_cast<CHistoryDlg*>(currentScreen)->LoadHistoryPage(
-            static_cast<CBulanci*>(dsApp)->GetGame()->Settings().historyPage);
+            CBulanci::GetApp()->GetGame()->Settings().historyPage);
         CDSView_AddChild(currentScreen, animations[0]);
         CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
             CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::HistorySample, 0, 0, true), false);
@@ -216,7 +216,7 @@ void CMenu::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint sec
         break;
     case GameEvent::OpenSession:
         CloseCurrentSubScreen(false);
-        static_cast<CBulanci*>(dsApp)->OpenNetworkSession();
+        CBulanci::GetApp()->OpenNetworkSession();
         break;
     case GameEvent::SessionReady:
         DispatchHotkey(GameEvent::Play, CDSAudioBank::PlaySample);
