@@ -4,16 +4,17 @@
 #include "CDSObject.h"
 
 class CItemInfo : public CDSObject::VirtualBase {
-    uint field04;
-    uint field08;
-    uint field0c;
+    friend class CListViewer;
+    int index;
+    uint associated;
+    uint flags;
 
 public:
     virtual void ReleaseObject() { delete this; }
 
     CItemInfo(uint value = 0) {
-        field08 = value;
-        field0c = 0;
+        associated = value;
+        flags = 0;
     }
 
 	// !DECL 0x00403500 BEGIN
