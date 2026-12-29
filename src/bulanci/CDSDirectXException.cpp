@@ -1,5 +1,4 @@
 #include "CDSStaticTexts.h"
-#include "CDSDirectXException.h"
 #include "CDSClassRegistry.h"
 
 struct DirectXError {
@@ -193,6 +192,9 @@ DirectXError directPlayErrors[] = {
     {0x80004001, L"DPERR_UNSUPPORTED"},
     {0x88770118, L"DPERR_USERCANCEL"},
 };
+
+// This unit's CDsString empty pointer follows the three error tables.
+#include "CDSDirectXException.h"
 
 // !FUNC 0x0047d920 BEGIN
 ClassRegEntry directXExceptionClass(0x1b, &DAT_004b81c0, CDSDirectXException::CreateObject);
