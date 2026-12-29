@@ -5,7 +5,7 @@
 // !FUNC 0x00409470 BEGIN
 /* 409470-409476 00006 */
 uchar* IDSResource::GetInterfaceTypeInfo() {
-    return &DAT_004b7f04;
+    return reinterpret_cast<uchar*>(&DAT_004b7f04);
 }
 // !FUNC 0x00409470 END
 

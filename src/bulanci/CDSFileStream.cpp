@@ -88,21 +88,21 @@ CDSFileStream::CDSFileStream(CDsString path, uint mode) : handle(reinterpret_cas
 // !FUNC 0x00401600 BEGIN
 /* 401600-401606 00006 */
 uchar* IDSReferenced::GetInterfaceTypeInfo() {
-    return &DAT_004b7c20;
+    return reinterpret_cast<uchar*>(&DAT_004b7c20);
 }
 // !FUNC 0x00401600 END
 
 // !FUNC 0x00401610 BEGIN
 /* 401610-401616 00006 */
 uchar* IDSClonable::GetInterfaceTypeInfo() {
-    return &DAT_004b7c28;
+    return reinterpret_cast<uchar*>(&DAT_004b7c28);
 }
 // !FUNC 0x00401610 END
 
 // !FUNC 0x00401620 BEGIN
 /* 401620-401626 00006 */
 uchar* IDSStream::GetInterfaceTypeInfo() {
-    return &DAT_004b7ce0;
+    return reinterpret_cast<uchar*>(&DAT_004b7ce0);
 }
 // !FUNC 0x00401620 END
 

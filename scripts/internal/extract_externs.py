@@ -56,6 +56,7 @@ class CDSPtrSlotVec;
 class CDSQueue;
 class CDSRect;
 class CDSView;
+struct CDSClassRegistry;
 struct ClassRegEntry;
 extern "C" {
 #else
@@ -65,6 +66,7 @@ typedef struct CDSPtrSlotVec CDSPtrSlotVec;
 typedef struct CDSQueue CDSQueue;
 typedef struct CDSRect CDSRect;
 typedef struct CDSView CDSView;
+typedef struct CDSClassRegistry CDSClassRegistry;
 typedef struct ClassRegEntry ClassRegEntry;
 #endif
 
@@ -107,6 +109,15 @@ DECLARATIONS = {
     "DAT_004b3488": "ClassRegEntry DAT_004b3488",
     "DAT_004b82dc": "ClassRegEntry DAT_004b82dc",
     "DAT_004b8370": "unsigned int DAT_004b8370",
+    # Class ID 1 at 47C726 and interface registries constructed by 42E8F0.
+    "DAT_004b7bfc": "ClassRegEntry DAT_004b7bfc",
+    "DAT_004b7c20": "CDSClassRegistry DAT_004b7c20",
+    "DAT_004b7c28": "CDSClassRegistry DAT_004b7c28",
+    "DAT_004b7cd8": "CDSClassRegistry DAT_004b7cd8",
+    "DAT_004b7ce0": "CDSClassRegistry DAT_004b7ce0",
+    "DAT_004b7f04": "CDSClassRegistry DAT_004b7f04",
+    "DAT_004b836c": "CDSClassRegistry DAT_004b836c",
+    "DAT_004b83c0": "CDSClassRegistry DAT_004b83c0",
     # Localized UI strings used by CSetupDlg, CTcpIpConfig and CSessionList.
     "PTR_PTR_004afbbc": "const wchar_t** PTR_PTR_004afbbc",
     # Application instance and main window passed to DirectInput.
@@ -120,6 +131,10 @@ DECLARATIONS = {
     # Display bounds and the windowed-mode configuration key.
     "DAT_004b3b9c": "CDSRect DAT_004b3b9c",
     "PTR_u_Windowed_004afc9c": "const wchar_t* PTR_u_Windowed_004afc9c",
+    # Default window class name, palette lengths and display bit depths.
+    "PTR_DAT_004afca0": "const wchar_t* PTR_DAT_004afca0",
+    "DAT_004b0030": "int DAT_004b0030[]",
+    "DAT_004b0050": "unsigned int DAT_004b0050[]",
     # Elapsed and starting ticks initialized in CDSApp at 42E770.
     "DAT_004b3bd8": "unsigned int DAT_004b3bd8",
     "DAT_004b3bdc": "unsigned int DAT_004b3bdc",
