@@ -169,7 +169,7 @@ void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
         return;
     }
     case GameEvent::Setup:
-        static_cast<CBulanci*>(dsApp)->ShowSetupDialog(this);
+        CBulanci::GetApp()->ShowSetupDialog(this);
         return;
     default:
         CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
@@ -183,18 +183,18 @@ void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
 
 CStartGame2::CStartGame2(CGame* owner)
     : CWindow(ViewRect(230, 50, 760, 560), false), game(owner), gameTypeCaption(0) {
-    uchar count = owner->PlayerCount();
-    uchar firstLocal = owner->FirstLocalPlayer();
-    uchar localCount = owner->LocalPlayerCount();
+    const uchar count = owner->PlayerCount();
+    const uchar firstLocal = owner->FirstLocalPlayer();
+    const uchar localCount = owner->LocalPlayerCount();
     EnableOptions(ValidateOnExit);
     IDSStorage* resources = dsApp->resources;
-    uint palette[256];
-    for (int i = 0; i < 256; ++i)
+    uint palette[PaletteSize];
+    for (int i = 0; i < PaletteSize; ++i)
         palette[i] = 0xffffffff;
 
     typedef CDSImage::Point Point;
     for (uchar slot = 0; slot < count; ++slot) {
-        int avatarX = 44 + slot * 130;
+        int avatarX = 44 + slot * PlayerSpacing;
         int x = avatarX - 10;
         bool local = slot >= firstLocal && slot < firstLocal + localCount;
         colors[slot] = new CColorSet(x - 3, 10, slot);
@@ -215,7 +215,7 @@ CStartGame2::CStartGame2(CGame* owner)
         CGame::BuildTeamPaletteLut(palette, owner->GetPlayerColor(slot));
         anim->SetTrack(rand() * GameDirection::Count / (RAND_MAX + 1), IDSAnim::PlayOnShow, palette);
 
-        playerNames[slot] = new CEdit(ViewRect(x - 12, 138, x + 88, 150), 40, 1,
+        playerNames[slot] = new CEdit(ViewRect(x - 12, 138, x + 88, 150), MaxNameLength, 1,
                                       CDSFont::TextStyle::Center, CStaticText::DefaultFont);
         if (!local)
             playerNames[slot]->CDSView_DisableWidget();

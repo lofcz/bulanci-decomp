@@ -28,26 +28,14 @@ private:
     CGame game;
     uint cursor;
     CDynPtrArray resourceBanks;
-    struct SoundBankRef {
-        CDSAudioBank* bank;
-        SoundBankRef() : bank(0) {}
-        ~SoundBankRef() {
-            if (bank)
-                bank->ReleaseObject();
-        }
-        operator CDSAudioBank*() const { return bank; }
-        void Reset(CDSAudioBank* value) {
-            if (bank)
-                bank->ReleaseObject();
-            bank = value;
-        }
-    } defaultSoundBank;
+    CDSStreamReference<CDSAudioBank> defaultSoundBank;
     CDsString commandLine;
     bool reopenLocalSession;
 public:
     enum { ClassId = 2000 };
     virtual void CDSView_DispatchEvent(CDSEventRecord* event);
     virtual void Render();
+    static CBulanci* GetApp() { return static_cast<CBulanci*>(dsApp); }
     static CGame* __stdcall GetCurrentGame();
     CGame* GetGame() { return &game; }
     void OpenNetworkSession();

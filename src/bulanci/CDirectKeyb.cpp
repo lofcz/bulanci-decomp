@@ -44,22 +44,22 @@ extern "C" HRESULT __stdcall DirectInputCreateW(HINSTANCE, DWORD, IDirectInputW*
 extern "C" const GUID GUID_SysKeyboard;
 extern "C" const _DIDATAFORMAT c_dfDIKeyboard;
 
+static inline void CheckInputResult(HRESULT result) {
+    if (FAILED(result))
+        CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
+}
+
 CDirectKeyb::CDirectKeyb() {
     enum { InputCreated = 1, DeviceCreated = 2 };
     int created = 0;
     try {
-        if (FAILED(DirectInputCreateW(appInstance, DIRECTINPUT_VERSION, &directInput, 0)))
-            CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
+        CheckInputResult(DirectInputCreateW(appInstance, DIRECTINPUT_VERSION, &directInput, NULL));
         created |= InputCreated;
-        if (FAILED(directInput->CreateDevice(GUID_SysKeyboard, &device, 0)))
-            CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
+        CheckInputResult(directInput->CreateDevice(GUID_SysKeyboard, &device, NULL));
         created |= DeviceCreated;
-        if (FAILED(device->SetCooperativeLevel(mainWindow, DISCL_NONEXCLUSIVE | DISCL_BACKGROUND)))
-            CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
-        if (FAILED(device->SetDataFormat(&c_dfDIKeyboard)))
-            CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
-        if (FAILED(device->Acquire()))
-            CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
+        CheckInputResult(device->SetCooperativeLevel(mainWindow, DISCL_NONEXCLUSIVE | DISCL_BACKGROUND));
+        CheckInputResult(device->SetDataFormat(&c_dfDIKeyboard));
+        CheckInputResult(device->Acquire());
         memset(current, 0, sizeof(current));
     } catch (CDSException*) {
         if (created & DeviceCreated)
@@ -86,8 +86,7 @@ void* __cdecl CDirectKeyb::CreateObject() {
 
 void CDirectKeyb::CDirectKeyb_PollKeyboard() {
     memcpy(previous, current, sizeof(current));
-    if (FAILED(device->GetDeviceState(sizeof(current), current)))
-        CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
+    CheckInputResult(device->GetDeviceState(sizeof(current), current));
 }
 
 CDirectKeyb::KeyEdge CDirectKeyb::CDirectKeyb_GetKeyEdge(uchar scanCode) {
@@ -96,4 +95,4 @@ CDirectKeyb::KeyEdge CDirectKeyb::CDirectKeyb_GetKeyEdge(uchar scanCode) {
     return (current[scanCode] & KeyDown) == KeyDown ? Pressed : Released;
 }
 
-ClassRegEntry directKeyboardClass(0x810, &objectClass, CDirectKeyb::CreateObject);
+ClassRegEntry directKeyboardClass(CDirectKeyb::ClassId, &objectClass, CDirectKeyb::CreateObject);

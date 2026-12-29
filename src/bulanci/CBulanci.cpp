@@ -20,6 +20,7 @@
 #include "CPoem.h"
 #include "CDSMpxStream.h"
 #include "CDSBmpImage.h"
+#include "CDSRasterBlit.h"
 #include "CHistoryScript.h"
 #include "CHelpScript.h"
 #include "CDSAudioPlayer.h"
@@ -330,7 +331,7 @@ void CBulanci::OnCreate() {
     CDSApp::OnCreate();
     BuildResourceBank(startupResources, sizeof(startupResources) / sizeof(startupResources[0]), 0);
     defaultSoundBank.Reset(static_cast<CDSAudioBank*>(resources->GetResource(DefaultSoundBank, 0)));
-    ResizeClientAndDisplayMode(ScreenWidth, ScreenHeight, 6, true, true);
+    ResizeClientAndDisplayMode(ScreenWidth, ScreenHeight, CDSRasterBlit::BGRA32, true, true);
     PostEventIfPresent(this, CDSEventRecord::Command, GameEvent::ShowSplash, 0, 0);
 }
 
@@ -347,7 +348,7 @@ void CBulanci::ReleaseResourceBank(CDSPtrSlotVec* bank) {
 }
 
 void CBulanci::ReleaseObject() {
-    defaultSoundBank.Reset(0);
+    defaultSoundBank.Clear();
     CDsString pattern;
     pattern.Format(L"%s*.tmp", CDsString::TempDirectory().Buffer());
     CDSFileFind files(pattern);
@@ -356,7 +357,7 @@ void CBulanci::ReleaseObject() {
         files.Next();
     }
     for (int count = resourceBanks.size; count; )
-        ReleaseResourceBank(static_cast<CDSPtrSlotVec*>(resourceBanks.entries[--count]));
+        ReleaseResourceBank(static_cast<CDSPtrSlotVec*>(resourceBanks[--count]));
     CDSApp::ReleaseObject();
 }
 
@@ -377,8 +378,8 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
         gzip.WriteBytes(lobby, sizeof(lobby));
         gzip.WriteBytes(&round, sizeof(round));
         gzip.WriteBytes(&audioBalance, sizeof(audioBalance));
-        gzip.WriteBytes(&legacyAudioSetting, sizeof(int));
-        gzip.WriteBytes(&historyPage, sizeof(int));
+        gzip.WriteBytes(&legacyAudioSetting, sizeof(legacyAudioSetting));
+        gzip.WriteBytes(&historyPage, sizeof(historyPage));
         CDsString(levelName).WriteNarrow(&gzip);
         levelScores.Serialize(&gzip);
         gzip.CloseInt();
@@ -426,7 +427,7 @@ void CBulanciConfigStore::BuildLevelResourceTable() {
     pattern.Format(L"%s\\*.eap", filename);
     CDSFileFind files(pattern);
     while (files.Found()) {
-        CDSStreamReference<IDSStorage> pack(static_cast<CBulanci*>(dsApp)->OpenPackStream(files.GetPath(), false, false));
+        CDSStreamReference<IDSStorage> pack(CBulanci::GetApp()->OpenPackStream(files.GetPath(), false, false));
         if (pack)
             EnumerateLevelScripts(pack);
         files.Next();
@@ -467,7 +468,7 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
 
 CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, uint pan,
                                                        IDSEventHandler* receiver, bool preload) {
-    CDSObject* resource = static_cast<CBulanci*>(dsApp)->game.GetResource(key);
+    CDSObject* resource = CBulanci::GetApp()->game.GetResource(key);
     CDSStreamReference<IDSAudioSource> audio(resource, audioSourceInterface);
     audio->GetSourceInfo();
     return CDSAudioPlayer::Create(channel, audio, pan, receiver, preload);
@@ -565,7 +566,7 @@ uint CBulanci::HandleException(CDSException* error) {
 }
 
 CGame* __stdcall CBulanci::GetCurrentGame() {
-    return static_cast<CBulanci*>(dsApp)->GetGame();
+    return CBulanci::GetApp()->GetGame();
 }
 
 CBulanciConfigStore::CBulanciConfigStore() {
