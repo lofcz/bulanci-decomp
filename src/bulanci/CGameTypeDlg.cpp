@@ -19,7 +19,9 @@ uchar* CGameTypeDlg::CGameTypeDlg_GetClassTable() {
 
 // !FUNC 0x0040ee40 BEGIN
 /* 40EE40-40EED0 00090 */
-uchar CGameTypeDlg::CGameTypeDlg_CreateObject() { STUB_BODY(); return 0; }
+CGameTypeDlg* CGameTypeDlg::CreateObject() {
+    return new CGameTypeDlg;
+}
 // !FUNC 0x0040ee40 END
 
 // !FUNC 0x0040d930 BEGIN
