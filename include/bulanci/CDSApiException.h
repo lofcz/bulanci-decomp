@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDS_API_EXCEPTION_H
-#define BULANCI_CDS_API_EXCEPTION_H
+#pragma once
 
 #include "CDSException.h"
 #include "CDsString.h"
@@ -14,7 +13,6 @@ class CDSApiException : public CDSException {
         : CDSException(ApiError, GameText::ApiError, true), error(code) {}
     CDSApiException()
         : CDSException(ApiError, GameText::ApiError, true), error(GetLastError()) {}
-
 public:
     enum { ClassId = 0x1a };
 
@@ -28,5 +26,3 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CDSApiException) == 0x44);
-
-#endif

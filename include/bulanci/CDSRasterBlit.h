@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDS_RASTER_BLIT_H
-#define BULANCI_CDS_RASTER_BLIT_H
+#pragma once
 
 #include <globals.h>
 
@@ -53,5 +52,3 @@ namespace CDSRasterBlit {
     extern Mask* mask[TableSize];
     extern MaskOpacity* maskOpacity[TableSize];
 }
-
-#endif

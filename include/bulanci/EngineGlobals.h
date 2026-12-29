@@ -1,5 +1,4 @@
-#ifndef BULANCI_ENGINE_GLOBALS_H
-#define BULANCI_ENGINE_GLOBALS_H
+#pragma once
 
 class CDSAllocator;
 class CDSQueue;
@@ -110,5 +109,3 @@ extern uint verticalScrollImages[9];
 extern void* alphaBlendTable;
 
 }
-
-#endif

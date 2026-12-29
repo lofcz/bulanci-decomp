@@ -1,6 +1,4 @@
 #include "CScrollBar.h"
-
-// !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "_Globals.h"
@@ -35,25 +33,19 @@ CDSObject* CScrollBar::GetOwner() {
 void CScrollBar::ReleaseObject() {
     delete this;
 }
-// !PROLOGUE END
 
-// !FUNC 0x00402e80 BEGIN
 void CScrollBar::DrawHorizontalTrack(IDSImage* image, int x, int y, int endX, int alpha) {
     image->DrawHorizontalLine(x, y, endX, ControlColor::FrameEdge, alpha);
     image->DrawHorizontalLine(x, y + 1, endX, ControlColor::FrameGroove, alpha);
     image->DrawHorizontalLine(x, y + 2, endX, ControlColor::FrameEdge, alpha);
 }
-// !FUNC 0x00402e80 END
 
-// !FUNC 0x00402ee0 BEGIN
 void CScrollBar::DrawVerticalTrack(IDSImage* image, int x, int y, int endY, int alpha) {
     image->DrawVerticalLine(x, y, endY, ControlColor::FrameEdge, alpha);
     image->DrawVerticalLine(x + 1, y, endY, ControlColor::FrameGroove, alpha);
     image->DrawVerticalLine(x + 2, y, endY, ControlColor::FrameEdge, alpha);
 }
-// !FUNC 0x00402ee0 END
 
-// !FUNC 0x00402f60 BEGIN
 void CScrollBar::ClearHover() {
     if (firstArrowState == Hover)
         firstArrowState = Normal;
@@ -62,9 +54,7 @@ void CScrollBar::ClearHover() {
     if (lastArrowState == Hover)
         lastArrowState = Normal;
 }
-// !FUNC 0x00402f60 END
 
-// !FUNC 0x00403530 BEGIN
 void CScrollBar::Render() {
     const int tint = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
     FirstArrowBitmap()->opacity = static_cast<uchar>(tint);
@@ -122,9 +112,7 @@ void CScrollBar::Render() {
     ThumbBitmap()->opacity = 255;
     LastArrowBitmap()->opacity = 255;
 }
-// !FUNC 0x00403530 END
 
-// !FUNC 0x00403860 BEGIN
 CScrollBar::Part CScrollBar::HitPart(const int* point) {
     int position, arrow, thumb, trackEnd;
     if (horizontal) {
@@ -151,9 +139,7 @@ CScrollBar::Part CScrollBar::HitPart(const int* point) {
     }
     return LastArrow;
 }
-// !FUNC 0x00403860 END
 
-// !FUNC 0x00403980 BEGIN
 void CScrollBar::UpdateHover(const int* point) {
     switch (HitPart(point)) {
     case FirstArrow:
@@ -186,39 +172,18 @@ void CScrollBar::UpdateHover(const int* point) {
         break;
     }
 }
-// !FUNC 0x00403980 END
 
-// !FUNC 0x00403a80 BEGIN
 void CScrollBar::OnMouseLeave(const int*) {
     if (HasHover()) {
         ClearHover();
         Invalidate(0, false);
     }
 }
-// !FUNC 0x00403a80 END
 
-// !FUNC 0x00404840 BEGIN
 ClassRegEntry* CScrollBar::GetObjectClassTable() {
     return &scrollBarClass;
 }
-// !FUNC 0x00404840 END
 
-// !FUNC 0x00404850 BEGIN
-// !FUNC 0x00404850 END
-
-// !FUNC 0x00404860 BEGIN
-// !FUNC 0x00404860 END
-
-// !FUNC 0x00404870 BEGIN
-// !FUNC 0x00404870 END
-
-// !FUNC 0x00404880 BEGIN
-// !FUNC 0x00404880 END
-
-// !FUNC 0x00404890 BEGIN
-// !FUNC 0x00404890 END
-
-// !FUNC 0x00404fe0 BEGIN
 void CScrollBar::OnMouseMove(const int* point) {
     if (pressedPart == Thumb && maximum > minimum && pressedByMouse) {
         int span, position;
@@ -241,18 +206,11 @@ void CScrollBar::OnMouseMove(const int* point) {
         UpdateHover(point);
     }
 }
-// !FUNC 0x00404fe0 END
 
-// !FUNC 0x004063c0 BEGIN
 void* __cdecl CScrollBar::CreateObject() {
     return new CScrollBar;
 }
-// !FUNC 0x004063c0 END
 
-// !FUNC 0x00406430 BEGIN
-// !FUNC 0x00406430 END
-
-// !FUNC 0x00405110 BEGIN
 bool CScrollBar::HandlePageKeys(uchar key, uchar) {
     if (IsVisible() && pressedPart == NoPart) {
         const uchar backward = BackwardKey();
@@ -279,9 +237,7 @@ bool CScrollBar::HandlePageKeys(uchar key, uchar) {
     }
     return false;
 }
-// !FUNC 0x00405110 END
 
-// !FUNC 0x00406770 BEGIN
 void CScrollBar::OnTimer(uint) {
     uint interval = Scheduler_GetEventSlot(RepeatTimer)->delayMs - AccelerationMs;
     if (interval < MinimumDelayMs)
@@ -289,17 +245,13 @@ void CScrollBar::OnTimer(uint) {
     Scheduler_SetEventDelayMs(RepeatTimer, interval);
     CScrollBar_SetValue(pressedPart == FirstArrow ? value - lineStep : value + lineStep);
 }
-// !FUNC 0x00406770 END
 
-// !FUNC 0x004067c0 BEGIN
 void CScrollBar::NudgeOnArrowHold(bool backwards) {
     CScrollBar_SetValue(value + (backwards ? -lineStep : lineStep));
     Scheduler_ResumeSlot(RepeatTimer, EventSlot::Now);
     Scheduler_SetEventDelayMs(RepeatTimer, InitialDelayMs);
 }
-// !FUNC 0x004067c0 END
 
-// !FUNC 0x00406810 BEGIN
 void CScrollBar::SetDragMode(Part part, const int* point) {
     switch (part) {
     case NoPart: {
@@ -348,9 +300,7 @@ void CScrollBar::SetDragMode(Part part, const int* point) {
     }
     Invalidate(0, false);
 }
-// !FUNC 0x00406810 END
 
-// !FUNC 0x004069b0 BEGIN
 bool CScrollBar::ReleasePageKeys(uchar key, uchar) {
     if (!IsVisible())
         return false;
@@ -368,9 +318,7 @@ bool CScrollBar::ReleasePageKeys(uchar key, uchar) {
     }
     return false;
 }
-// !FUNC 0x004069b0 END
 
-// !FUNC 0x00407460 BEGIN
 void CScrollBar::OnMouseDown(const int* point, ushort buttons) {
     if (parent->AcquireKeyboardFocus() && buttons == MK_LBUTTON && pressedPart == NoPart) {
         pressedByMouse = true;
@@ -379,9 +327,7 @@ void CScrollBar::OnMouseDown(const int* point, ushort buttons) {
             ClaimModalFocusOnPress();
     }
 }
-// !FUNC 0x00407460 END
 
-// !FUNC 0x004074c0 BEGIN
 void CScrollBar::OnMouseUp(const int*, ushort buttons) {
     if ((buttons & MK_LBUTTON) && pressedByMouse && pressedPart != NoPart) {
         if (pressedPart != PageBack && pressedPart != PageForward)
@@ -389,9 +335,7 @@ void CScrollBar::OnMouseUp(const int*, ushort buttons) {
         SetDragMode(NoPart, 0);
     }
 }
-// !FUNC 0x004074c0 END
 
-// !FUNC 0x00408370 BEGIN
 CScrollBar::CScrollBar(ViewRect area, const uint* resources) {
     IDSStorage* catalog = dsApp->resources;
     const int height = area.bottomRight.y - area.topLeft.y;
@@ -420,9 +364,7 @@ CScrollBar::CScrollBar(ViewRect area, const uint* resources) {
     EnableEvents(CDSEventRecord::MouseMove | CDSEventRecord::MouseDown | CDSEventRecord::MouseUp);
     Scheduler_RegisterEventSlot(RepeatTimer, 0, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
 }
-// !FUNC 0x00408370 END
 
-// !FUNC 0x00404f70 BEGIN
 int CScrollBar::CScrollBar_SetValue(int requested) {
     const int next = Clamp(requested, minimum, maximum);
     if (next != value) {
@@ -433,9 +375,7 @@ int CScrollBar::CScrollBar_SetValue(int requested) {
     }
     return value;
 }
-// !FUNC 0x00404f70 END
 
-// !FUNC 0x004051d0 BEGIN
 void CScrollBar::CScrollBar_SetScrollRange(int low, int high) {
     if (low != minimum || high != maximum) {
         minimum = low;
@@ -448,19 +388,8 @@ void CScrollBar::CScrollBar_SetScrollRange(int low, int high) {
             Hide();
     }
 }
-// !FUNC 0x004051d0 END
 
-// !FUNC 0x0047b020 BEGIN
 ClassRegEntry scrollBarClass(CScrollBar::ClassId, &viewClass, CScrollBar::CreateObject);
-// !FUNC 0x0047b020 END
 
-// !FUNC 0x0047de50 BEGIN
-// !FUNC 0x0047de50 END
-
-// !FUNC 0x0047b050 BEGIN
 CDSInterfaceLink scrollBarUpdatedLink(&scrollBarClass, &updatedInterface,
     CastClassInterface<CScrollBar, IDSUpdated>);
-// !FUNC 0x0047b050 END
-
-// !FUNC 0x0047de60 BEGIN
-// !FUNC 0x0047de60 END

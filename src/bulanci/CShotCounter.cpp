@@ -9,14 +9,8 @@ enum {
 };
 static uint shotImages[] = { AmmoBackgroundImage, ReloadBarImage, CWeapon::PistolRound };
 
-// !FUNC 0x0047c230 BEGIN
 ClassRegEntry shotCounterClass(CShotCounter::ClassId, &viewClass, CShotCounter::CreateObject);
-// !FUNC 0x0047c230 END
 
-// !FUNC 0x0047e470 BEGIN
-// !FUNC 0x0047e470 END
-
-// !FUNC 0x00426e10 BEGIN
 void CShotCounter::Render() {
     CDSImage::Raster* target = dsApp->GetBackBuffer();
     target->BlitDispatch(&screenBounds, images[Background], NULL, NULL);
@@ -49,49 +43,24 @@ void CShotCounter::Render() {
         target->BlitDispatch(&screenBounds, images[Detonator], NULL, NULL);
     }
 }
-// !FUNC 0x00426e10 END
 
-// !FUNC 0x00427210 BEGIN
 CShotCounter::CShotCounter() {}
-// !FUNC 0x00427210 END
 
-// !FUNC 0x00427290 BEGIN
 ClassRegEntry* CShotCounter::GetObjectClassTable() {
     return &shotCounterClass;
 }
-// !FUNC 0x00427290 END
 
-// !FUNC 0x004272a0 BEGIN
-// !FUNC 0x004272a0 END
-
-// !FUNC 0x004272b0 BEGIN
-// !FUNC 0x004272b0 END
-
-// !FUNC 0x004272d0 BEGIN
-// !FUNC 0x004272d0 END
-
-// !FUNC 0x00427a60 BEGIN
-// !FUNC 0x00427a60 END
-
-// !FUNC 0x004272c0 BEGIN
-// !FUNC 0x004272c0 END
-
-// !FUNC 0x00426d70 BEGIN
 void CShotCounter::SetEmptyAmmo(uchar count, uchar capacity) {
     amount = count;
     limit = capacity;
     reloading = true;
     Invalidate(NULL, false);
 }
-// !FUNC 0x00426d70 END
 
-// !FUNC 0x004279f0 BEGIN
 void* CShotCounter::CreateObject() {
     return new CShotCounter;
 }
-// !FUNC 0x004279f0 END
 
-// !FUNC 0x00427c30 BEGIN
 void CShotCounter::SetAmmo(CDSImage::Raster* icon, uchar count, uchar capacity) {
     images[AmmoIcon] = NULL;
     if (icon) {
@@ -103,9 +72,7 @@ void CShotCounter::SetAmmo(CDSImage::Raster* icon, uchar count, uchar capacity) 
     reloading = false;
     Invalidate(NULL, false);
 }
-// !FUNC 0x00427c30 END
 
-// !FUNC 0x00427e30 BEGIN
 CShotCounter::CShotCounter(int x, int y) {
     IDSStorage* catalog = dsApp->resources;
     for (int i = 0; i < Detonator; ++i)
@@ -118,4 +85,3 @@ CShotCounter::CShotCounter(int x, int y) {
     bounds.SetCorner(pos.x + size.x, pos.y + size.y);
     images[Detonator].AssignResource(catalog->GetResource(DetonatorImage, NULL));
 }
-// !FUNC 0x00427e30 END

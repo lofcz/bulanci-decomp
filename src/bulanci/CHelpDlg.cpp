@@ -8,14 +8,8 @@
 
 using namespace PageNavigation;
 
-// !FUNC 0x0047bea0 BEGIN
 ClassRegEntry helpDlgClass(CHelpDlg::ClassId, &windowClass, CHelpDlg::CreateObject);
-// !FUNC 0x0047bea0 END
 
-// !FUNC 0x0047e340 BEGIN
-// !FUNC 0x0047e340 END
-
-// !FUNC 0x00421c10 BEGIN
 void CHelpDlg::LoadHelpPage(int index) {
     if (index < 0)
         index = 0;
@@ -54,9 +48,7 @@ void CHelpDlg::LoadHelpPage(int index) {
         navigation[Last]->CDSView_EnableWidget();
     }
 }
-// !FUNC 0x00421c10 END
 
-// !FUNC 0x00421dd0 BEGIN
 void CHelpDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::FirstPage:
@@ -75,9 +67,7 @@ void CHelpDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint 
         CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
     }
 }
-// !FUNC 0x00421dd0 END
 
-// !FUNC 0x00421e40 BEGIN
 CHelpDlg::CHelpDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
     pageIndex = NoPage;
     pageView = 0;
@@ -105,35 +95,15 @@ CHelpDlg::CHelpDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
 
     LoadHelpPage(0);
 }
-// !FUNC 0x00421e40 END
 
-// !FUNC 0x004220a0 BEGIN
 ClassRegEntry* CHelpDlg::GetObjectClassTable() {
     return &helpDlgClass;
 }
-// !FUNC 0x004220a0 END
 
-// !FUNC 0x004220b0 BEGIN
-// !FUNC 0x004220b0 END
-
-// !FUNC 0x004220c0 BEGIN
-// !FUNC 0x004220c0 END
-
-// !FUNC 0x004220d0 BEGIN
-// !FUNC 0x004220d0 END
-
-// !FUNC 0x004220e0 BEGIN
 CHelpDlg::~CHelpDlg() {
     script.Clear();
 }
-// !FUNC 0x004220e0 END
 
-// !FUNC 0x004222f0 BEGIN
-// !FUNC 0x004222f0 END
-
-// !FUNC 0x00422280 BEGIN
 void* CHelpDlg::CreateObject() {
     return new CHelpDlg;
 }
-// !FUNC 0x00422280 END
-

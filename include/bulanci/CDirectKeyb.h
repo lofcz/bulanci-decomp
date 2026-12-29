@@ -1,5 +1,4 @@
-#ifndef _C_DIRECT_KEYB
-#define _C_DIRECT_KEYB
+#pragma once
 
 #include "CDSObject.h"
 
@@ -37,35 +36,16 @@ class CDirectKeyb : public CDSObject {
     uchar previous[ScanCodeCount];
     IDirectInputW* directInput;
     IDirectInputDeviceW* device;
-
 public:
     virtual CDSObject* GetOwner() { return this; }
     enum KeyEdge { Unchanged, Pressed, Released };
 
-    // !DECL 0x004121d0 BEGIN
     CDirectKeyb();
-    // !DECL 0x004121d0 END
-    // !DECL 0x00412302 BEGIN
-    // !DECL 0x00412302 END
-    // !DECL 0x00412340 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
-    // !DECL 0x00412340 END
-    // !DECL 0x00412350 BEGIN
     virtual ~CDirectKeyb();
-    // !DECL 0x00412350 END
-    // !DECL 0x004123d0 BEGIN
     static void* __cdecl CreateObject();
-    // !DECL 0x004123d0 END
-    // !DECL 0x00412440 BEGIN
-    // !DECL 0x00412440 END
 
-    // !DECL 0x00412160 BEGIN
     void CDirectKeyb_PollKeyboard();
-    // !DECL 0x00412160 END
-    // !DECL 0x004121a0 BEGIN
     KeyEdge CDirectKeyb_GetKeyEdge(uchar scanCode);
-    // !DECL 0x004121a0 END
 };
 STATIC_ASSERT(sizeof(CDirectKeyb) == 0x20c);
-
-#endif

@@ -1,6 +1,4 @@
 #include "CMenu.h"
-
-// !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
 #include "GameEvent.h"
 #include "CDSStaticTexts.h"
@@ -16,7 +14,6 @@
 #include "CStartGame1.h"
 #include "CPoemScroller.h"
 #include <string.h>
-// !PROLOGUE END
 
 namespace {
     enum TabImage {
@@ -30,7 +27,6 @@ uint menuTabImages[6] = {
     StartImage, StartSelectedImage, HistoryImage, HistorySelectedImage, ExitImage, ExitSelectedImage
 };
 
-// !FUNC 0x00423a00 BEGIN
 void CMenu::CloseCurrentSubScreen(bool restoreTab) {
     if (restoreTab && activeTab >= StartTab && activeTab < TabImageCount) {
         tabs[activeTab].normal->Show();
@@ -52,17 +48,13 @@ void CMenu::CloseCurrentSubScreen(bool restoreTab) {
         activeTab = NoTab;
     }
 }
-// !FUNC 0x00423a00 END
 
-// !FUNC 0x00423f70 BEGIN
 void CMenu::EnableAnimations(bool enabled) {
     for (int i = 0; i < AnimationCount; ++i)
         if (animations[i])
             animations[i]->SetEnabled(enabled);
 }
-// !FUNC 0x00423f70 END
 
-// !FUNC 0x00423fa0 BEGIN
 void CMenu::CMenu_SetButtonsBright(bool bright) {
     CDSBitmap* buttons[] = {
         switches[HistoryTab], switches[ExitTab], tabs[HistoryTab].normal, tabs[ExitTab].normal
@@ -73,9 +65,7 @@ void CMenu::CMenu_SetButtonsBright(bool bright) {
         button->Invalidate(0, false);
     }
 }
-// !FUNC 0x00423fa0 END
 
-// !FUNC 0x00424010 BEGIN
 void CMenu::EnableBackgroundState(bool enabled) {
     if (backgroundEnabled != enabled) {
         backgroundEnabled = enabled;
@@ -87,9 +77,7 @@ void CMenu::EnableBackgroundState(bool enabled) {
             EnableAnimations(false);
     }
 }
-// !FUNC 0x00424010 END
 
-// !FUNC 0x00424080 BEGIN
 void CMenu::OnTimer(uint) {
     int volume = music->GetVolumePercent();
     if (backgroundEnabled) {
@@ -110,31 +98,13 @@ void CMenu::OnTimer(uint) {
         }
     }
 }
-// !FUNC 0x00424080 END
 
-// !FUNC 0x00424520 BEGIN
 CMenu::CMenu() {}
-// !FUNC 0x00424520 END
 
-// !FUNC 0x004245b0 BEGIN
 ClassRegEntry* CMenu::GetObjectClassTable() {
     return &menuClass;
 }
-// !FUNC 0x004245b0 END
 
-// !FUNC 0x004245d0 BEGIN
-// !FUNC 0x004245d0 END
-
-// !FUNC 0x004245e0 BEGIN
-// !FUNC 0x004245e0 END
-
-// !FUNC 0x004245f0 BEGIN
-// !FUNC 0x004245f0 END
-
-// !FUNC 0x00424600 BEGIN
-// !FUNC 0x00424600 END
-
-// !FUNC 0x00424e70 BEGIN
 CMenu::~CMenu() {
     if (exitSound)
         exitSound->ClearReceiver();
@@ -142,9 +112,7 @@ CMenu::~CMenu() {
     if (music)
         music->CDSAudioPlayer_Stop(true);
 }
-// !FUNC 0x00424e70 END
 
-// !FUNC 0x00424f50 BEGIN
 void CMenu::OnEvent(ushort message, uint first, uint second) {
     if (message == GameEvent::SoundEnded) {
         EndModal(exitCommand);
@@ -153,9 +121,7 @@ void CMenu::OnEvent(ushort message, uint first, uint second) {
         CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
     }
 }
-// !FUNC 0x00424f50 END
 
-// !FUNC 0x00424fa0 BEGIN
 bool CMenu::CDSView_OnKeyDown(uchar key, bool systemKey) {
     if (CDSView::CDSView_OnKeyDown(key, systemKey))
         return true;
@@ -176,18 +142,11 @@ bool CMenu::CDSView_OnKeyDown(uchar key, bool systemKey) {
     }
     return false;
 }
-// !FUNC 0x00424fa0 END
 
-// !FUNC 0x004251d0 BEGIN
 void* __cdecl CMenu::CreateObject() {
     return new CMenu;
 }
-// !FUNC 0x004251d0 END
 
-// !FUNC 0x00425240 BEGIN
-// !FUNC 0x00425240 END
-
-// !FUNC 0x00425340 BEGIN
 void CMenu::DispatchHotkey(ushort command, int sample) {
     exitCommand = command;
     if (!exitSound) {
@@ -200,9 +159,7 @@ void CMenu::DispatchHotkey(ushort command, int sample) {
             switches[i]->CDSView_DisableWidget();
     }
 }
-// !FUNC 0x00425340 END
 
-// !FUNC 0x00425870 BEGIN
 void CMenu::LoadBackgroundResource(uint resource) {
     IDSStorage* resources = dsApp->resources;
     CDSImage::RasterRef image(resources->GetResource(resource, 0));
@@ -215,9 +172,7 @@ void CMenu::LoadBackgroundResource(uint resource) {
     CDSView* anchor = static_cast<CDSView*>(foreground->NextLink());
     CDSView_AddChild(background, anchor);
 }
-// !FUNC 0x00425870 END
 
-// !FUNC 0x00425970 BEGIN
 void CMenu::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::ShowStartGame:
@@ -273,9 +228,7 @@ void CMenu::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint sec
         CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
     }
 }
-// !FUNC 0x00425970 END
 
-// !FUNC 0x004265e0 BEGIN
 CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
     activeTab = NoTab;
     currentScreen = 0;
@@ -325,17 +278,13 @@ CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
     if (initialTab <= ExitTab)
         switches[initialTab]->Click();
 }
-// !FUNC 0x004265e0 END
 
-// !FUNC 0x004252a0 BEGIN
 void CMenu::LoadBackgroundMusic(uint resource) {
     music.Reset(CBulanci::CreateAudioPlayerFromResource(CDSAudioPlayer::MusicChannel, resource, 0, 0, true));
     music->SetVolumePercent(FadedVolume);
     EnableBackgroundState(true);
 }
-// !FUNC 0x004252a0 END
 
-// !FUNC 0x004252f0 BEGIN
 void CMenu::SetDayNightBackground(bool isNight) {
     night = isNight;
     if (night) {
@@ -346,23 +295,15 @@ void CMenu::SetDayNightBackground(bool isNight) {
         nightOverlay->Hide();
     }
 }
-// !FUNC 0x004252f0 END
 
-// !FUNC 0x00425400 BEGIN
 void CMenu::UpdateDayNight(bool force) {
     int hour = CDateTime::LocalTime().time.Hour();
     bool isNight = hour < DayStartHour || hour >= NightStartHour;
     if (isNight != night || force)
         SetDayNightBackground(isNight);
 }
-// !FUNC 0x00425400 END
 
-// !FUNC 0x0047c170 BEGIN
 ClassRegEntry menuClass(CMenu::ClassId, &viewClass, CMenu::CreateObject);
-// !FUNC 0x0047c170 END
-
-// !FUNC 0x0047e430 BEGIN
-// !FUNC 0x0047e430 END
 
 CDSObject* CMenu::GetOwner() {
     return this;

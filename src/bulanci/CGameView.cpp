@@ -3,14 +3,7 @@
 #include "CDSAllocator.h"
 #include "CDSClassRegistry.h"
 
-// !FUNC 0x0047bd50 BEGIN
 ClassRegEntry gameViewClass(CGameView::ClassId, &viewClass, CGameView::CreateObject);
-// !FUNC 0x0047bd50 END
-
-// !FUNC 0x0047e2b0 BEGIN
-// !FUNC 0x0047e2b0 END
-
-// !FUNC 0x0041ad80 BEGIN
 
 void PauseEntry::Append(CDynPtrArray* entries, Kind kind, void* target) {
     PauseEntry* entry = static_cast<PauseEntry*>(dsAllocator.Allocate(sizeof(PauseEntry)));
@@ -18,25 +11,16 @@ void PauseEntry::Append(CDynPtrArray* entries, Kind kind, void* target) {
     entry->target = target;
     entries->Insert(entry, 0, true);
 }
-// !FUNC 0x0041ad80 END
-
-// !FUNC 0x00419530 BEGIN
 
 bool CGameView::OverlapsEntity(const CGameView* other) const {
     if (other && other->parent)
         return other->bounds.Overlaps(bounds);
     return false;
 }
-// !FUNC 0x00419530 END
-
-// !FUNC 0x004165b0 BEGIN
 
 void CGameView::PostDetach() {
     PostEvent(CDSEventRecord::Notify, GameEvent::Detach, 0, 0);
 }
-// !FUNC 0x004165b0 END
-
-// !FUNC 0x00418fe0 BEGIN
 
 void CGameView::SetDepthOffset(int offset) {
     depthOffset = offset;
@@ -44,23 +28,14 @@ void CGameView::SetDepthOffset(int offset) {
     if (gaming && parent)
         gaming->InsertEntityByDepth(this);
 }
-// !FUNC 0x00418fe0 END
-
-// !FUNC 0x00416f30 BEGIN
 
 ClassRegEntry* CGameView::GetObjectClassTable() {
     return &gameViewClass;
 }
-// !FUNC 0x00416f30 END
-
-// !FUNC 0x00416f50 BEGIN
 
 int CGameView::GetSpatialBucketKey() const {
     return depthOffset + bounds.bottom;
 }
-// !FUNC 0x00416f50 END
-
-// !FUNC 0x00417210 BEGIN
 
 RECT* CGameView::GetWorldCollisionRect(RECT* result) const {
     if (IsVisible()) {
@@ -74,9 +49,6 @@ RECT* CGameView::GetWorldCollisionRect(RECT* result) const {
     }
     return result;
 }
-// !FUNC 0x00417210 END
-
-// !FUNC 0x00419010 BEGIN
 
 void CGameView::CDSView_SetRect(CDSRect* rect) {
     if (depthSorted && gaming) {
@@ -88,9 +60,6 @@ void CGameView::CDSView_SetRect(CDSRect* rect) {
         CDSView::CDSView_SetRect(rect);
     }
 }
-// !FUNC 0x00419010 END
-
-// !FUNC 0x0041acf0 BEGIN
 
 void CGameView::OnEvent(ushort message, uint first, uint second) {
     switch (message) {
@@ -111,4 +80,3 @@ void CGameView::OnEvent(ushort message, uint first, uint second) {
         CDSView::OnEvent(message, first, second);
     }
 }
-// !FUNC 0x0041acf0 END

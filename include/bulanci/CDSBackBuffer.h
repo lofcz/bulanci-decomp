@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDSBACKBUFFER_H
-#define BULANCI_CDSBACKBUFFER_H
+#pragma once
 
 #include <globals.h>
 #include <Guiddef.h>
@@ -94,44 +93,21 @@ struct DrawSurface : DirectDrawObject {
 
 class CDSBackBuffer : public CDSObject, public IDSImage {
     DrawSurface* surface;
-
 public:
     enum { ClassId = 0x19 };
 
-    // !DECL 0x0042af80 BEGIN
     static void* CreateObject();
-    // !DECL 0x0042af80 END
     CDSBackBuffer() : surface(0) {}
     DrawSurface* GetSurface() const { return surface; }
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
-    // !DECL 0x004298b0 BEGIN
     uchar RestoreSurface();
-    // !DECL 0x004298b0 END
-    // !DECL 0x004298d0 BEGIN
     uchar LockSurface();
-    // !DECL 0x004298d0 END
-    // !DECL 0x00429930 BEGIN
     uchar UnlockSurface();
-    // !DECL 0x00429930 END
-    // !DECL 0x00429960 BEGIN
     void ReleaseSurface();
-    // !DECL 0x00429960 END
-    // !DECL 0x0042a1c0 BEGIN
     void RebuildSurface();
-    // !DECL 0x0042a1c0 END
-    // !DECL 0x0042ad20 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
-    // !DECL 0x0042ad20 END
-    // !DECL 0x0042ad30 BEGIN
-    // !DECL 0x0042ad30 END
-    // !DECL 0x0042adb0 BEGIN
-    // !DECL 0x0042adb0 END
 
-    // !DECL 0x0042ad40 BEGIN
     virtual ~CDSBackBuffer();
-    // !DECL 0x0042ad40 END
 };
 STATIC_ASSERT(sizeof(CDSBackBuffer) == 0x50);
-
-#endif

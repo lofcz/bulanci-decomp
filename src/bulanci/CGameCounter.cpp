@@ -5,8 +5,6 @@
 #include "CDSAudioPlayer.h"
 #include "CDSApp.h"
 
-// !FUNC 0x0040b140 BEGIN
-
 void CGameCounter::OnEvent(ushort message, uint index, uint data) {
     if (message == GameEvent::Countdown) {
         if (index == LightCount) {
@@ -27,46 +25,17 @@ void CGameCounter::OnEvent(ushort message, uint index, uint data) {
         CDSView::OnEvent(message, index, data);
     }
 }
-// !FUNC 0x0040b140 END
-
-// !FUNC 0x0040bc20 BEGIN
 
 CGameCounter::CGameCounter() {}
-// !FUNC 0x0040bc20 END
-
-// !FUNC 0x0040bca0 BEGIN
 
 ClassRegEntry* CGameCounter::GetObjectClassTable() {
     return &gameCounterClass;
 }
-// !FUNC 0x0040bca0 END
 
-// !FUNC 0x0040bcb0 BEGIN
-
-// !FUNC 0x0040bcb0 END
-
-// !FUNC 0x0040bcc0 BEGIN
-
-// !FUNC 0x0040bcc0 END
-
-// !FUNC 0x0040bcd0 BEGIN
-
-// !FUNC 0x0040bcd0 END
-
-// !FUNC 0x0040ef40 BEGIN
-
-// !FUNC 0x0040ef40 END
-
-// !FUNC 0x0040eed0 BEGIN
 void* __cdecl CGameCounter::CreateObject() {
     return new CGameCounter;
 }
-// !FUNC 0x0040eed0 END
 
-// !FUNC 0x0040bce0 BEGIN
-// !FUNC 0x0040bce0 END
-
-// !FUNC 0x00410e20 BEGIN
 CGameCounter::CGameCounter(CDSImage::Raster* background) {
     IDSStorage* catalog = dsApp->resources;
     enum { UnlitLight = 0x10022, ReadyLight = 0x10023, StartSignal = 0x10024 };
@@ -83,11 +52,5 @@ CGameCounter::CGameCounter(CDSImage::Raster* background) {
     bounds.SetSize(IDSImage::Point(background->dimensions.x, background->dimensions.y));
     EnableEvents(CDSEventRecord::MouseEvents | CDSEventRecord::Command | CDSEventRecord::Notify);
 }
-// !FUNC 0x00410e20 END
 
-// !FUNC 0x0047b7d0 BEGIN
 ClassRegEntry gameCounterClass(CGameCounter::ClassId, &viewClass, CGameCounter::CreateObject);
-// !FUNC 0x0047b7d0 END
-
-// !FUNC 0x0047e0e0 BEGIN
-// !FUNC 0x0047e0e0 END

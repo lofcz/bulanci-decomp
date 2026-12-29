@@ -10,16 +10,13 @@
 #include "CDSStaticTexts.h"
 #include "CNumEdit.h"
 
-// !FUNC 0x0040aad0 BEGIN
 void CGameTypeDlg::UpdateAcceptButton() {
     if (CanLoseFocus(CDSEventRecord::Accept))
         accept->CDSView_EnableWidget();
     else
         accept->CDSView_DisableWidget();
 }
-// !FUNC 0x0040aad0 END
 
-// !FUNC 0x0040ab00 BEGIN
 void CGameTypeDlg::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint sender, uint data) {
     switch (message) {
     case GameEvent::RadioChanged: {
@@ -42,21 +39,15 @@ void CGameTypeDlg::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint
     }
     CDSView::CDSApp_BroadcastSyntheticEventToChildren(message, sender, data);
 }
-// !FUNC 0x0040ab00 END
 
-// !FUNC 0x0040bc00 BEGIN
 ClassRegEntry* CGameTypeDlg::GetObjectClassTable() {
     return &gameTypeDialogClass;
 }
-// !FUNC 0x0040bc00 END
 
-// !FUNC 0x0040ee40 BEGIN
 void* __cdecl CGameTypeDlg::CreateObject() {
     return new CGameTypeDlg;
 }
-// !FUNC 0x0040ee40 END
 
-// !FUNC 0x0040d930 BEGIN
 CGameTypeDlg::CGameTypeDlg(const CGame* game)
     : CWindow(ViewRect(0, 0, 320, 218), true) {
     EnableOptions(CenterHorizontally | CenterVertically | ValidateOnExit);
@@ -96,11 +87,5 @@ CGameTypeDlg::CGameTypeDlg(const CGame* game)
     Attach(new CButton(CDSImage::Point(180, 168), gameTexts[GameText::Cancel],
                        CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));
 }
-// !FUNC 0x0040d930 END
 
-// !FUNC 0x0047b770 BEGIN
 ClassRegEntry gameTypeDialogClass(CGameTypeDlg::ClassId, &windowClass, CGameTypeDlg::CreateObject);
-// !FUNC 0x0047b770 END
-
-// !FUNC 0x0047e0c0 BEGIN
-// !FUNC 0x0047e0c0 END

@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDS_MEMORY_EXCEPTION_H
-#define BULANCI_CDS_MEMORY_EXCEPTION_H
+#pragma once
 
 #include "CDSException.h"
 
@@ -8,7 +7,6 @@ class CDSMemoryException : public CDSException {
 
     uint requestedBytes;
     wchar_t message[256];
-
 public:
     enum { ClassId = 5 };
 
@@ -20,5 +18,3 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
 };
 STATIC_ASSERT(sizeof(CDSMemoryException) == 0x240);
-
-#endif

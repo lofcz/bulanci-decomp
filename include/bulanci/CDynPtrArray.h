@@ -1,5 +1,4 @@
-#ifndef BULANCI_C_DYN_PTR_ARRAY_H
-#define BULANCI_C_DYN_PTR_ARRAY_H
+#pragma once
 
 #include "CDSPtrSlotVec.h"
 
@@ -33,5 +32,3 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CDynPtrArray) == 16);
-
-#endif

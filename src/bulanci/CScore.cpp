@@ -38,20 +38,12 @@ int scoreCaptions[CScoreItem::ColumnCount] = {
     GameText::Rank, GameText::Name, GameText::Kills, GameText::Deaths, GameText::Difference
 };
 
-// !FUNC 0x0047b860 BEGIN
 ClassRegEntry scoreClass(CScore::ClassId, &windowClass, CScore::Create);
-// !FUNC 0x0047b860 END
 
-// !FUNC 0x0047e110 BEGIN
-// !FUNC 0x0047e110 END
-
-// !FUNC 0x0040abd0 BEGIN
 int __cdecl CScore::ComparePlayers(const void* left, const void* right) {
     return static_cast<const RankedPlayer*>(right)->score - static_cast<const RankedPlayer*>(left)->score;
 }
-// !FUNC 0x0040abd0 END
 
-// !FUNC 0x0040abe0 BEGIN
 bool CScore::CDSView_OnKeyDown(uchar key, bool systemKey) {
     if (!systemKey && (key == VK_ESCAPE || key == VK_RETURN)) {
         EndModal(CDSEventRecord::Cancel);
@@ -59,39 +51,19 @@ bool CScore::CDSView_OnKeyDown(uchar key, bool systemKey) {
     }
     return CWindow::CDSView_OnKeyDown(key, systemKey);
 }
-// !FUNC 0x0040abe0 END
 
-// !FUNC 0x0040bdd0 BEGIN
 ClassRegEntry* CScore::GetObjectClassTable() {
     return &scoreClass;
 }
-// !FUNC 0x0040bdd0 END
 
-// !FUNC 0x0040bde0 BEGIN
-// !FUNC 0x0040bde0 END
-
-// !FUNC 0x0040bdf0 BEGIN
-// !FUNC 0x0040bdf0 END
-
-// !FUNC 0x0040be00 BEGIN
-// !FUNC 0x0040be00 END
-
-// !FUNC 0x0040e120 BEGIN
 CScore::~CScore() {
     scoreMusic->CDSAudioPlayer_Stop(true);
 }
-// !FUNC 0x0040e120 END
 
-// !FUNC 0x0040efd0 BEGIN
 void* __cdecl CScore::Create() {
     return new CScore;
 }
-// !FUNC 0x0040efd0 END
 
-// !FUNC 0x0040f070 BEGIN
-// !FUNC 0x0040f070 END
-
-// !FUNC 0x00411010 BEGIN
 CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBulanci::ScreenHeight), false) {
     RankedPlayer order[GameSlot::PlayerCount];
     uchar count = game->PlayerCount();
@@ -220,4 +192,3 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         CDSAudioBank::ScoreSample, 0, NULL, true));
     scoreMusic->CDSAudioPlayer_Play(false);
 }
-// !FUNC 0x00411010 END

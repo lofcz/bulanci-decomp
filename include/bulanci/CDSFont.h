@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDSFONT_H
-#define BULANCI_CDSFONT_H
+#pragma once
 
 #include "CDSImage.h"
 
@@ -39,29 +38,15 @@ public:
 
     CDSFont() : defaultWidth(0), lineHeight(0) {}
 
-    // !DECL 0x00437560 BEGIN
     static void* CreateObject();
-    // !DECL 0x00437560 END
 
-    // !DECL 0x00437510 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
-    // !DECL 0x00437510 END
 
-    // !DECL 0x004372b0 BEGIN
     virtual void Deserialize(IDSStream* stream);
-    // !DECL 0x004372b0 END
-    // !DECL 0x004372f0 BEGIN
     virtual void Serialize(IDSStream* stream);
-    // !DECL 0x004372f0 END
-    // !DECL 0x00437330 BEGIN
     uint GetCharWidth(uchar ch, uchar* flags);
-    // !DECL 0x00437330 END
-    // !DECL 0x00437370 BEGIN
     void DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* style, const uint* options);
-    // !DECL 0x00437370 END
-    // !DECL 0x004375e0 BEGIN
     void LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surface, uint* flags);
-    // !DECL 0x004375e0 END
     uint GetCharWidth(uchar ch, TextStyle& style) {
         return GetCharWidth(ch, reinterpret_cast<uchar*>(&style.flags));
     }
@@ -73,5 +58,3 @@ public:
 STATIC_ASSERT(sizeof(CDSFont::Glyph) == 5);
 STATIC_ASSERT(sizeof(CDSFont::TextStyle) == 20);
 STATIC_ASSERT(sizeof(CDSFont) == 0x568);
-
-#endif

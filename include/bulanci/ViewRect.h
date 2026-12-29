@@ -1,5 +1,4 @@
-#ifndef BULANCI_VIEW_RECT_H
-#define BULANCI_VIEW_RECT_H
+#pragma once
 
 #include "CDSImage.h"
 
@@ -57,5 +56,3 @@ struct ViewRect {
 };
 
 STATIC_ASSERT(sizeof(ViewRect) == sizeof(RECT));
-
-#endif

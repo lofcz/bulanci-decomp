@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDS_SIMPLE_EXCEPTION_H
-#define BULANCI_CDS_SIMPLE_EXCEPTION_H
+#pragma once
 
 #include "CDSException.h"
 
@@ -7,7 +6,6 @@ class CDSSimpleException : public CDSException {
     CDSSimpleException() throw() : CDSException() {}
     CDSSimpleException(uint code, uint textId) throw()
         : CDSException(code, textId, true) {}
-
 public:
     enum { ClassId = 6 };
 
@@ -18,5 +16,3 @@ public:
     static void CDSSimpleException_Throw(uint code, uint textId);
 };
 STATIC_ASSERT(sizeof(CDSSimpleException) == 0x3c);
-
-#endif

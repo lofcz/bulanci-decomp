@@ -1,5 +1,4 @@
-#ifndef BULANCI_PAGE_NAVIGATION_H
-#define BULANCI_PAGE_NAVIGATION_H
+#pragma once
 
 #include <globals.h>
 
@@ -27,5 +26,3 @@ static const uint nextPageImages[] = {
 static const uint lastPageImages[] = {
     PageNavigation::LastNormal, PageNavigation::LastHover, PageNavigation::LastPressed
 };
-
-#endif

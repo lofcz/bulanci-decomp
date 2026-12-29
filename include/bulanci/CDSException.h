@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDS_EXCEPTION_H
-#define BULANCI_CDS_EXCEPTION_H
+#pragma once
 
 #include "CDSObject.h"
 #include "GameText.h"
@@ -10,7 +9,6 @@ class CDSException : public CDSObject {
     uint errorCode;
     uint messageIndex;
     wchar_t fallbackMessage[20];
-
 public:
     enum { ClassId = 4 };
 
@@ -51,5 +49,3 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CDSException) == 0x3c);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDSCLASSREGISTRY_H
-#define BULANCI_CDSCLASSREGISTRY_H
+#pragma once
 
 #include "IDSInterface.h"
 
@@ -8,9 +7,7 @@ struct CDSClassRegistry {
     CDSClassRegistry* next;
     uint id;
 
-    // !DECL 0x0042e8f0 BEGIN
-    /* 42E8F0 */ CDSClassRegistry(uint interfaceId);
-    // !DECL 0x0042e8f0 END
+    CDSClassRegistry(uint interfaceId);
     ~CDSClassRegistry() {}
 };
 
@@ -27,19 +24,11 @@ struct ClassRegEntry {
     Factory factory;
     CDSInterfaceLink* interfaces;
 
-    // !DECL 0x0042e910 BEGIN
-    /* 42E910 */ ClassRegEntry(int classId, ClassRegEntry* baseClass, Factory create);
-    // !DECL 0x0042e910 END
+    ClassRegEntry(int classId, ClassRegEntry* baseClass, Factory create);
     ~ClassRegEntry() {}
-    // !DECL 0x0042e960 BEGIN
-    /* 42E960 */ bool Contains(const ClassRegEntry* target) const;
-    // !DECL 0x0042e960 END
-    // !DECL 0x0042ea20 BEGIN
-    /* 42EA20 */ static void InitializeClassIdLookup(ClassRegEntry* entry);
-    // !DECL 0x0042ea20 END
-    // !DECL 0x0042ef00 BEGIN
-    /* 42EF00 */ static void* InitializeByClassId(uint classId);
-    // !DECL 0x0042ef00 END
+    bool Contains(const ClassRegEntry* target) const;
+    static void InitializeClassIdLookup(ClassRegEntry* entry);
+    static void* InitializeByClassId(uint classId);
 };
 
 template<class Owner, class Interface>
@@ -53,14 +42,10 @@ struct CDSInterfaceLink {
     Cast cast;
     CDSInterfaceLink* next;
 
-    // !DECL 0x0042e980 BEGIN
-    /* 42E980 */ CDSInterfaceLink(ClassRegEntry* owner, CDSClassRegistry* interfaceType, Cast adjust);
-    // !DECL 0x0042e980 END
+    CDSInterfaceLink(ClassRegEntry* owner, CDSClassRegistry* interfaceType, Cast adjust);
     ~CDSInterfaceLink() {}
 };
 
 STATIC_ASSERT(sizeof(CDSClassRegistry) == 8);
 STATIC_ASSERT(sizeof(ClassRegEntry) == 0x14);
 STATIC_ASSERT(sizeof(CDSInterfaceLink) == 12);
-
-#endif

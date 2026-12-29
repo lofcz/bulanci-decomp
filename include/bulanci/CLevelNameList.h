@@ -1,5 +1,4 @@
-#ifndef BULANCI_C_LEVEL_NAME_LIST_H
-#define BULANCI_C_LEVEL_NAME_LIST_H
+#pragma once
 
 #include "CDsString.h"
 #include "CDSArray.h"
@@ -7,7 +6,6 @@
 class CLevelNameList : public CDSArray<CDsString> {
     CLevelNameList(const CLevelNameList&);
     CLevelNameList& operator=(const CLevelNameList&);
-
 public:
     enum { DefaultGrowth = 8, NotFound = -1, AllSlots = -1 };
 
@@ -30,5 +28,3 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CLevelNameList) == 16);
-
-#endif

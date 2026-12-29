@@ -26,4 +26,3 @@ ClassRegEntry* CDSMemoryException::GetObjectClassTable() {
 void* __cdecl CDSMemoryException::CreateObject() {
     return new CDSMemoryException;
 }
-

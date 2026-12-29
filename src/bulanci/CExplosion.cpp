@@ -11,24 +11,14 @@
 #include "CDSAudioPlayer.h"
 #include "_Globals.h"
 
-// !FUNC 0x0047be70 BEGIN
 ClassRegEntry explosionClass(CExplosion::ClassId, &animClass, CExplosion::CreateObject);
-// !FUNC 0x0047be70 END
 
-// !FUNC 0x0047e310 BEGIN
-// !FUNC 0x0047e310 END
-
-// !FUNC 0x0041aad0 BEGIN
 CExplosion::CExplosion() {}
-// !FUNC 0x0041aad0 END
 
-// !FUNC 0x0041ab20 BEGIN
 ClassRegEntry* CExplosion::GetObjectClassTable() {
     return &explosionClass;
 }
-// !FUNC 0x0041ab20 END
 
-// !FUNC 0x0041b250 BEGIN
 bool CExplosion::DamageAtPoint(const CDSRect& area, CGameView* entities[], int count,
                                bool closeRange, int direction) {
     enum { MaxHits = 4 };
@@ -61,15 +51,11 @@ bool CExplosion::DamageAtPoint(const CDSRect& area, CGameView* entities[], int c
     }
     return false;
 }
-// !FUNC 0x0041b250 END
 
-// !FUNC 0x0041be00 BEGIN
 void* CExplosion::CreateObject() {
     return new CExplosion;
 }
-// !FUNC 0x0041be00 END
 
-// !FUNC 0x0041ce30 BEGIN
 CExplosion::CExplosion(const RECT* source, uchar owner) {
     enum { ExplosionSequence = 0x100b2 };
     EnableEvents(CDSEventRecord::Notify);
@@ -87,9 +73,7 @@ CExplosion::CExplosion(const RECT* source, uchar owner) {
             _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
     SetDepthOffset(0);
 }
-// !FUNC 0x0041ce30 END
 
-// !FUNC 0x0041e140 BEGIN
 void CExplosion::ApplyAreaDamage() {
     enum { BlastMargin = 60, ProbeSize = 4, Steps = 15, LastOuterStep = 3 };
     struct Step { int x, y; };
@@ -133,9 +117,7 @@ void CExplosion::ApplyAreaDamage() {
     while (mines)
         static_cast<CMina*>(entities[--mines])->ExplodeMine();
 }
-// !FUNC 0x0041e140 END
 
-// !FUNC 0x0041efe0 BEGIN
 void CExplosion::OnFrameTime(CDSImage::Raster*, ushort time) {
     switch (time) {
     case 0:
@@ -146,4 +128,3 @@ void CExplosion::OnFrameTime(CDSImage::Raster*, ushort time) {
         break;
     }
 }
-// !FUNC 0x0041efe0 END

@@ -16,28 +16,18 @@ uint directionalDeathTracks[GameDirection::Count * GameDirection::Count] = {
 uint blastDeathTracks[GameDirection::Count] = { 0x100ce, 0x100d0, 0x100d2, 0x100cc };
 uint vampireDeathTracks[GameDirection::Count] = { 0x100cf, 0x100d1, 0x100d3, 0x100cd };
 
-// !FUNC 0x0047bcf0 BEGIN
 ClassRegEntry deathClass(CDeath::ClassId, &animClass, CDeath::CreateObject);
-// !FUNC 0x0047bcf0 END
 
-// !FUNC 0x0047e290 BEGIN
-// !FUNC 0x0047e290 END
-
-// !FUNC 0x00417a40 BEGIN
 void CDeath::OnDirty(CDSImage::Raster* image, const RECT* areas, uint count) {
     IDSBitmap::OnDirty(image, areas, count);
     if (active && player.CurrentFrame() >= collisionEndFrame)
         active = false;
 }
-// !FUNC 0x00417a40 END
 
-// !FUNC 0x00417a70 BEGIN
 void CDeath::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions) {
     origin = regions->position;
 }
-// !FUNC 0x00417a70 END
 
-// !FUNC 0x00417a90 BEGIN
 void CDeath::OnFrameTime(CDSImage::Raster*, ushort) {
     if (gaming->MissingFlags(Modal))
         return;
@@ -45,39 +35,27 @@ void CDeath::OnFrameTime(CDSImage::Raster*, ushort) {
     if (actor->IsLocalPlayer() && !actor->HasReachedDeathLimit())
         gaming->PostEvent(CDSEventRecord::Notify, GameEvent::Respawn, reinterpret_cast<uint>(actor), 0);
 }
-// !FUNC 0x00417a90 END
 
-// !FUNC 0x00419a80 BEGIN
 ClassRegEntry* CDeath::GetObjectClassTable() {
     return &deathClass;
 }
-// !FUNC 0x00419a80 END
 
-// !FUNC 0x0041a860 BEGIN
 CDeath::CDeath() {}
-// !FUNC 0x0041a860 END
 
-// !FUNC 0x00419a00 BEGIN
 CDeath::CDeath(CBulanek* owner, CGaming*, uint flags) {
     actor = owner;
     hitDirection = flags & DirectionMask;
     blastDeath = (flags & Blast) != 0;
 }
-// !FUNC 0x00419a00 END
 
-// !FUNC 0x0041bc40 BEGIN
 void* __cdecl CDeath::CreateObject() {
     return new CDeath;
 }
-// !FUNC 0x0041bc40 END
 
-// !FUNC 0x0041b1c0 BEGIN
 void CDeath::QueuePlayback(void* entries) {
     CAnim::QueuePlayback(entries);
 }
-// !FUNC 0x0041b1c0 END
 
-// !FUNC 0x0041c610 BEGIN
 void CDeath::BindAnimation() {
     enum { BlastCollisionFrames = 3 };
     uint resourceId;
@@ -119,4 +97,3 @@ void CDeath::BindAnimation() {
     collision = area;
     active = true;
 }
-// !FUNC 0x0041c610 END

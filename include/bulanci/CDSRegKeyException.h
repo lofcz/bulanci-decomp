@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDS_REG_KEY_EXCEPTION_H
-#define BULANCI_CDS_REG_KEY_EXCEPTION_H
+#pragma once
 
 #include "CDSException.h"
 #include "CDsString.h"
@@ -10,7 +9,6 @@ class CDSRegKeyException : public CDSException {
     CDsString message;
 
     CDSRegKeyException() : CDSException(), status(ERROR_SUCCESS) {}
-
 public:
     enum { ClassId = 0xd };
 
@@ -24,5 +22,3 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CDSRegKeyException) == 0x48);
-
-#endif

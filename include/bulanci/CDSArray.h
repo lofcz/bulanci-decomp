@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDS_ARRAY_H
-#define BULANCI_CDS_ARRAY_H
+#pragma once
 
 #include "CDSAllocator.h"
 #include <new>
@@ -42,5 +41,3 @@ void CDSArray<T>::Resize(int requested) {
         capacity = requested;
     }
 }
-
-#endif

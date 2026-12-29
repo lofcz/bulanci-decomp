@@ -6,57 +6,28 @@
 #include "CDSClassRegistry.h"
 #include "GameEvent.h"
 
-// !FUNC 0x0047c140 BEGIN
 ClassRegEntry switchClass(CSwitch::ClassId, &dsBitmapClass, CSwitch::CreateObject);
-// !FUNC 0x0047c140 END
 
-// !FUNC 0x0047e420 BEGIN
-// !FUNC 0x0047e420 END
-
-// !FUNC 0x00423950 BEGIN
 CSwitch::~CSwitch() {
     SetImage(0);
 }
-// !FUNC 0x00423950 END
 
-// !FUNC 0x004239e0 BEGIN
 ClassRegEntry* CSwitch::GetObjectClassTable() {
     return &switchClass;
 }
-// !FUNC 0x004239e0 END
 
-// !FUNC 0x004239f0 BEGIN
 void CSwitch::OnMouseDown(const int*, ushort buttons) {
     if (buttons == MK_LBUTTON)
         ClaimModalFocusOnPress();
 }
-// !FUNC 0x004239f0 END
 
-// !FUNC 0x00423ad0 BEGIN
-// !FUNC 0x00423ad0 END
-
-// !FUNC 0x00423ae0 BEGIN
-// !FUNC 0x00423ae0 END
-
-// !FUNC 0x00423af0 BEGIN
-// !FUNC 0x00423af0 END
-
-// !FUNC 0x00423b00 BEGIN
-// !FUNC 0x00423b00 END
-
-// !FUNC 0x00423b30 BEGIN
-// !FUNC 0x00423b30 END
-
-// !FUNC 0x00423ef0 BEGIN
 void CSwitch::CSwitch_PlayIdleTrack() {
     if (player.IsSuspended()) {
         player.SetCurrentTrack(IdleTrack, true);
         player.TM_Play(false);
     }
 }
-// !FUNC 0x00423ef0 END
 
-// !FUNC 0x00423f20 BEGIN
 void CSwitch::PlayHoverTrack() {
     if (player.IsSuspended()) {
         player.SetCurrentTrack(HoverTrack, true);
@@ -65,27 +36,19 @@ void CSwitch::PlayHoverTrack() {
             CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::SwitchSample, 0, 0, true), false);
     }
 }
-// !FUNC 0x00423f20 END
 
-// !FUNC 0x004244a0 BEGIN
 CSwitch::CSwitch() {}
-// !FUNC 0x004244a0 END
 
-// !FUNC 0x00424cf0 BEGIN
 void CSwitch::OnMouseEnter(const int*) {
     if (!selected)
         PlayHoverTrack();
 }
-// !FUNC 0x00424cf0 END
 
-// !FUNC 0x00424d10 BEGIN
 void CSwitch::OnMouseLeave(const int*) {
     if (!selected)
         CSwitch_PlayIdleTrack();
 }
-// !FUNC 0x00424d10 END
 
-// !FUNC 0x00424d30 BEGIN
 void CSwitch::Click() {
     if (selected || (viewFlags & (Visible | Disabled)) != Visible)
         return;
@@ -97,9 +60,7 @@ void CSwitch::Click() {
                        reinterpret_cast<uint>(this), 0);
     SendEventIfPresent(parent, CDSEventRecord::Command, command, 0, 0);
 }
-// !FUNC 0x00424d30 END
 
-// !FUNC 0x00424dc0 BEGIN
 void CSwitch::OnEvent(ushort message, uint first, uint second) {
     CDSView::OnEvent(message, first, second);
     CSwitch* sender = reinterpret_cast<CSwitch*>(first);
@@ -108,9 +69,7 @@ void CSwitch::OnEvent(ushort message, uint first, uint second) {
         CSwitch_PlayIdleTrack();
     }
 }
-// !FUNC 0x00424dc0 END
 
-// !FUNC 0x00424e10 BEGIN
 void CSwitch::OnFrameTime(CDSImage::Raster*, ushort time) {
     if (time == ODSImage::EndOfTrack) {
         CDSApp* app = dsApp;
@@ -122,15 +81,11 @@ void CSwitch::OnFrameTime(CDSImage::Raster*, ushort time) {
         }
     }
 }
-// !FUNC 0x00424e10 END
 
-// !FUNC 0x00425160 BEGIN
 void* __cdecl CSwitch::CreateObject() {
     return new CSwitch;
 }
-// !FUNC 0x00425160 END
 
-// !FUNC 0x00425260 BEGIN
 void CSwitch::OnMouseUp(const int*, ushort buttons) {
     if (buttons & MK_LBUTTON) {
         CDSView_OnMouseUpModalInputRefresh();
@@ -139,9 +94,7 @@ void CSwitch::OnMouseUp(const int*, ushort buttons) {
             Click();
     }
 }
-// !FUNC 0x00425260 END
 
-// !FUNC 0x00424bc0 BEGIN
 CSwitch::CSwitch(int x, int y, uchar groupId, ushort commandId) {
     bounds.SetOrigin(x, y);
     const uint tracks[TrackCount] = {HoverAnimation, IdleAnimation};
@@ -160,5 +113,3 @@ CSwitch::CSwitch(int x, int y, uchar groupId, ushort commandId) {
     command = commandId;
     group = groupId;
 }
-// !FUNC 0x00424bc0 END
-

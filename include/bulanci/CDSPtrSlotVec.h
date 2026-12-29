@@ -1,12 +1,10 @@
-#ifndef BULANCI_CDS_PTR_SLOT_VEC_H
-#define BULANCI_CDS_PTR_SLOT_VEC_H
+#pragma once
 
 #include <globals.h>
 
 class CDSPtrSlotVec {
     CDSPtrSlotVec(const CDSPtrSlotVec&);
     CDSPtrSlotVec& operator=(const CDSPtrSlotVec&);
-
 public:
     void** entries;
     uint count;
@@ -25,5 +23,3 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CDSPtrSlotVec) == 8);
-
-#endif

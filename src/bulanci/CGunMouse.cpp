@@ -1,6 +1,4 @@
 #include "CGunMouse.h"
-
-// !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
 #include "CDSAllocator.h"
 #include "CDSApp.h"
@@ -11,16 +9,11 @@
 uint gunMouseTracks[3] = { 0x1010b, 0x1010a, 0x10109 };
 enum { DotTrackCount = sizeof(gunMouseTracks) / sizeof(gunMouseTracks[0]) };
 
-// !PROLOGUE END
-
-// !FUNC 0x004238e0 BEGIN
 void CGunMouse::Deactivate() {
     active = false;
     player.TM_PauseAndStampClock();
 }
-// !FUNC 0x004238e0 END
 
-// !FUNC 0x00423900 BEGIN
 void CGunMouse::OnMove(CDSImage::Raster*, const CDSImage::Point* delta) {
     if (hasPendingMove) {
         pendingOffset.x += delta->x;
@@ -31,15 +24,11 @@ void CGunMouse::OnMove(CDSImage::Raster*, const CDSImage::Point* delta) {
     }
     hasPendingMove = true;
 }
-// !FUNC 0x00423900 END
 
-// !FUNC 0x00423ac0 BEGIN
 void CGunMouseCoordQueue::Clear() {
     count = 0;
 }
-// !FUNC 0x00423ac0 END
 
-// !FUNC 0x00423b50 BEGIN
 void CGunMouse::Activate() {
     dotOffset.Set(OriginX, OriginY);
     pendingOffset = dotOffset;
@@ -50,9 +39,7 @@ void CGunMouse::Activate() {
     dotReady = false;
     trail.Clear();
 }
-// !FUNC 0x00423b50 END
 
-// !FUNC 0x00423bd0 BEGIN
 void CGunMouse::OnFrameTime(CDSImage::Raster*, ushort time) {
     if (time == ODSImage::EndOfTrack) {
         player.SetCurrentTrack((rand() * DotTrackCount * TrackScale / (RAND_MAX + 1)) >> TrackFractionBits, true);
@@ -60,9 +47,7 @@ void CGunMouse::OnFrameTime(CDSImage::Raster*, ushort time) {
             player.TM_Play(false);
     }
 }
-// !FUNC 0x00423bd0 END
 
-// !FUNC 0x00424370 BEGIN
 bool CGunMouseCoordQueue::Push(const CDSImage::Point& point) {
     if (count < capacity) {
         int tail = head + count;
@@ -74,9 +59,7 @@ bool CGunMouseCoordQueue::Push(const CDSImage::Point& point) {
     }
     return false;
 }
-// !FUNC 0x00424370 END
 
-// !FUNC 0x004243b0 BEGIN
 bool CGunMouseCoordQueue::Pop(CDSImage::Point& point) {
     if (count) {
         const int index = head++;
@@ -88,18 +71,14 @@ bool CGunMouseCoordQueue::Pop(CDSImage::Point& point) {
     }
     return false;
 }
-// !FUNC 0x004243b0 END
 
-// !FUNC 0x00424400 BEGIN
 void CDSPointArray::Construct(CDSImage::Point* first, int size) {
     while (size--) {
         new (first) CDSImage::Point;
         ++first;
     }
 }
-// !FUNC 0x00424400 END
 
-// !FUNC 0x00424610 BEGIN
 void CGunMouse::Draw() {
     CDSApp* app = dsApp;
     cursor.Set(app->mousePosition);
@@ -152,9 +131,7 @@ void CGunMouse::Draw() {
     app->CDSApp_AddDirtyRect(&column);
     app->CDSApp_AddDirtyRect(&crosshairArea);
 }
-// !FUNC 0x00424610 END
 
-// !FUNC 0x004249b0 BEGIN
 void CGunMouse::Erase() {
     CDSApp* app = dsApp;
     const IDSImage::Point screen(app->GetBounds().right, app->GetBounds().bottom);
@@ -183,9 +160,7 @@ void CGunMouse::Erase() {
         hasPendingMove = false;
     }
 }
-// !FUNC 0x004249b0 END
 
-// !FUNC 0x004250c0 BEGIN
 void CDSPointArray::Resize(int size) {
     if (size > capacity) {
         points = static_cast<CDSImage::Point*>(
@@ -198,9 +173,7 @@ void CDSPointArray::Resize(int size) {
         capacity = size;
     }
 }
-// !FUNC 0x004250c0 END
 
-// !FUNC 0x004253d0 BEGIN
 bool CGunMouseCoordQueue::Reserve(int size) {
     if (count == 0) {
         Resize(size);
@@ -209,27 +182,15 @@ bool CGunMouseCoordQueue::Reserve(int size) {
     }
     return false;
 }
-// !FUNC 0x004253d0 END
 
-// !FUNC 0x00425450 BEGIN
-// !FUNC 0x00425450 END
-
-// !FUNC 0x00425730 BEGIN
 CGunMouse::~CGunMouse() {
     dotAnimation->Unsubscribe(this);
 }
-// !FUNC 0x00425730 END
 
-// !FUNC 0x00425850 BEGIN
 ClassRegEntry* CGunMouse::GetObjectClassTable() {
     return &gunMouseClass;
 }
-// !FUNC 0x00425850 END
 
-// !FUNC 0x00425860 BEGIN
-// !FUNC 0x00425860 END
-
-// !FUNC 0x00426060 BEGIN
 CGunMouse::CGunMouse() {
     trail.Reserve(TrailLength);
     lastSampleMs = elapsedMilliseconds;
@@ -254,20 +215,9 @@ CGunMouse::CGunMouse() {
 
     crosshair.AssignResource(resources->GetResource(CrosshairImage, NULL));
 }
-// !FUNC 0x00426060 END
 
-// !FUNC 0x004262a0 BEGIN
-// !FUNC 0x004262a0 END
-
-// !FUNC 0x00426500 BEGIN
 void* __cdecl CGunMouse::CreateObject() {
     return new CGunMouse;
 }
-// !FUNC 0x00426500 END
 
-// !FUNC 0x0047c0b0 BEGIN
 ClassRegEntry gunMouseClass(CGunMouse::ClassId, &mouseClass, CGunMouse::CreateObject);
-// !FUNC 0x0047c0b0 END
-
-// !FUNC 0x0047e3f0 BEGIN
-// !FUNC 0x0047e3f0 END

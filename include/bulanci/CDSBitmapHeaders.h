@@ -1,5 +1,5 @@
-#ifndef BULANCI_CDS_BITMAP_HEADERS_H
-#define BULANCI_CDS_BITMAP_HEADERS_H
+#pragma once
+
 #include <globals.h>
 
 #define BI_RGB 0L
@@ -35,5 +35,3 @@ typedef struct tagBITMAPINFO {
 
 STATIC_ASSERT(sizeof(RGBQUAD) == 4);
 STATIC_ASSERT(sizeof(BITMAPINFO) == 44);
-
-#endif

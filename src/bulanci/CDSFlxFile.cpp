@@ -1,6 +1,4 @@
 #include "CDSFlxFile.h"
-
-// !PROLOGUE BEGIN
 #include <string.h>
 
 CDSObject* CDSFlxFile::GetOwner() {
@@ -74,61 +72,24 @@ static inline void DecodeRun(int length, const uchar*& source, uchar*& dest) {
     }
 }
 
-// !PROLOGUE END
-
-// !FUNC 0x0047cdd0 BEGIN
 ClassRegEntry flxFileClass(CDSFlxFile::ClassId, &objectClass, CDSFlxFile::CreateObject);
-// !FUNC 0x0047cdd0 END
 
-// !FUNC 0x0047e8b0 BEGIN
-// !FUNC 0x0047e8b0 END
-
-// !FUNC 0x0047ce00 BEGIN
 CDSInterfaceLink flxFileVideoSource(&flxFileClass, &videoSourceInterface,
     CastClassInterface<CDSFlxFile, IDSVideoSource>);
-// !FUNC 0x0047ce00 END
 
-// !FUNC 0x0047e8c0 BEGIN
-// !FUNC 0x0047e8c0 END
-
-// !FUNC 0x0047ce30 BEGIN
 CDSInterfaceLink flxFileReferenced(&flxFileClass, &referencedInterface,
     CastClassInterface<CDSFlxFile, IDSReferenced>);
-// !FUNC 0x0047ce30 END
 
-// !FUNC 0x0047e8d0 BEGIN
-// !FUNC 0x0047e8d0 END
-
-// !FUNC 0x0047ce60 BEGIN
 CDSInterfaceLink flxFileStreamable(&flxFileClass, &streamableInterface,
     CastClassInterface<CDSFlxFile, IDSStreamable>);
-// !FUNC 0x0047ce60 END
 
-// !FUNC 0x0047e8e0 BEGIN
-// !FUNC 0x0047e8e0 END
-
-// !FUNC 0x0043c7b0 BEGIN
-// !FUNC 0x0043c7b0 END
-
-// !FUNC 0x0047ce90 BEGIN
 CDSInterfaceLink flxFileResource(&flxFileClass, &resourceInterface,
     CastClassInterface<CDSFlxFile, IDSResource>);
-// !FUNC 0x0047ce90 END
 
-// !FUNC 0x0047e8f0 BEGIN
-// !FUNC 0x0047e8f0 END
-
-// !FUNC 0x00432730 BEGIN
-// !FUNC 0x00432730 END
-
-// !FUNC 0x00428da0 BEGIN
 CDSClassRegistry* IDSVideoSource::GetInterfaceTypeInfo() {
     return &videoSourceInterface;
 }
-// !FUNC 0x00428da0 END
 
-// !FUNC 0x00432740 BEGIN
-/* 432740-432778 00038 */
 void CDSFlxFile::DecodeRleColor(size_t bytes, const uchar* source, void* destination) {
 #if defined(_MSC_VER) && defined(_M_IX86)
     __asm {
@@ -172,10 +133,7 @@ void CDSFlxFile::DecodeRleColor(size_t bytes, const uchar* source, void* destina
     }
 #endif
 }
-// !FUNC 0x00432740 END
 
-// !FUNC 0x00432780 BEGIN
-/* 432780-4327D5 00055 */
 void CDSFlxFile::DecodeDeltaColor(size_t bytes, const uchar* source, void* destination) {
 #if defined(_MSC_VER) && defined(_M_IX86)
     __asm {
@@ -243,16 +201,11 @@ void CDSFlxFile::DecodeDeltaColor(size_t bytes, const uchar* source, void* desti
     }
 #endif
 }
-// !FUNC 0x00432780 END
 
-// !FUNC 0x004327e0 BEGIN
 void CDSFlxFile::DecodeCopyColor(size_t bytes, void* source, void* destination) {
     memcpy(destination, source, bytes);
 }
-// !FUNC 0x004327e0 END
 
-// !FUNC 0x00432800 BEGIN
-/* 432800-432839 00039 */
 void CDSFlxFile::DecodePaletteRgb(size_t bytes, const uchar* source, void* destination) {
 #if defined(_MSC_VER) && defined(_M_IX86)
     __asm {
@@ -296,15 +249,11 @@ void CDSFlxFile::DecodePaletteRgb(size_t bytes, const uchar* source, void* desti
     }
 #endif
 }
-// !FUNC 0x00432800 END
 
-// !FUNC 0x00432840 BEGIN
 void CDSFlxFile::ResetCursor(uint* cursor, IDSImage*) {
     *cursor = 0;
 }
-// !FUNC 0x00432840 END
 
-// !FUNC 0x00432850 BEGIN
 void CDSFlxFile::DecodeRegionList(size_t bytes, const uchar* source, CDSImage::Raster* image) {
     const uchar* end = source + bytes;
     enum { MaxRegions = 32 };
@@ -321,63 +270,19 @@ void CDSFlxFile::DecodeRegionList(size_t bytes, const uchar* source, CDSImage::R
     if (count)
         image->NotifyRegionList(count, regions);
 }
-// !FUNC 0x00432850 END
 
-// !FUNC 0x004328e0 BEGIN
 ClassRegEntry* CDSFlxFile::GetObjectClassTable() {
     return &flxFileClass;
 }
-// !FUNC 0x004328e0 END
 
-// !FUNC 0x004328f0 BEGIN
-// !FUNC 0x004328f0 END
-
-// !FUNC 0x00432900 BEGIN
-// !FUNC 0x00432900 END
-
-// !FUNC 0x00432910 BEGIN
-// !FUNC 0x00432910 END
-
-// !FUNC 0x00432920 BEGIN
-// !FUNC 0x00432920 END
-
-// !FUNC 0x00432930 BEGIN
-// !FUNC 0x00432930 END
-
-// !FUNC 0x00432940 BEGIN
-// !FUNC 0x00432940 END
-
-// !FUNC 0x00432950 BEGIN
 void CDSFlxFile::ReleaseObject() {
     ReleaseRef();
 }
-// !FUNC 0x00432950 END
 
-// !FUNC 0x00432980 BEGIN
-// !FUNC 0x00432980 END
-
-// !FUNC 0x00432990 BEGIN
-// !FUNC 0x00432990 END
-
-// !FUNC 0x004329a0 BEGIN
-// !FUNC 0x004329a0 END
-
-// !FUNC 0x004329b0 BEGIN
-// !FUNC 0x004329b0 END
-
-// !FUNC 0x004329c0 BEGIN
-// !FUNC 0x004329c0 END
-
-// !FUNC 0x00432a50 BEGIN
 void* CDSFlxFile::CreateObject() {
     return new CDSFlxFile;
 }
-// !FUNC 0x00432a50 END
 
-// !FUNC 0x00432aa0 BEGIN
-// !FUNC 0x00432aa0 END
-
-// !FUNC 0x00432ac0 BEGIN
 void CDSFlxFile::Deserialize(IDSStream* source) {
     source->AddRef();
     stream.Reset(source);
@@ -394,9 +299,7 @@ void CDSFlxFile::Deserialize(IDSStream* source) {
     maxFrameSize = header.maxFrameSize;
     colorKey = header.colorKey;
 }
-// !FUNC 0x00432ac0 END
 
-// !FUNC 0x00432b60 BEGIN
 void CDSFlxFile::CloseStream() {
     if (stream) {
         frameData.allocate(frameDataSize);
@@ -405,17 +308,13 @@ void CDSFlxFile::CloseStream() {
         stream.Clear();
     }
 }
-// !FUNC 0x00432b60 END
 
-// !FUNC 0x00432be0 BEGIN
 IDSImage* CDSFlxFile::CreateBoundClone() {
     IDSImage* image = new CDSImage(dimensions, format, true);
     image->colorKey = colorKey;
     return image;
 }
-// !FUNC 0x00432be0 END
 
-// !FUNC 0x00432c60 BEGIN
 void CDSFlxFile::DecodeFrame(uint* cursor, IDSImage* image) {
     FlxFrame* frame;
     if (stream) {
@@ -495,5 +394,3 @@ void CDSFlxFile::DecodeFrame(uint* cursor, IDSImage* image) {
             *cursor = loopOffset;
     }
 }
-// !FUNC 0x00432c60 END
-

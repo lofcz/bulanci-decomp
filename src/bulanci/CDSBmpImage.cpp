@@ -7,53 +7,19 @@
 
 static const WORD BitmapSignature = 'B' | ('M' << 8);
 
-// !FUNC 0x0047cce0 BEGIN
 ClassRegEntry bmpImageClass(CDSBmpImage::ClassId, &objectClass, CDSBmpImage::CreateObject);
-// !FUNC 0x0047cce0 END
 
-// !FUNC 0x0047e860 BEGIN
-// !FUNC 0x0047e860 END
-
-// !FUNC 0x0047cd10 BEGIN
 CDSInterfaceLink bmpImageInterface(&bmpImageClass, &imageInterfaceType,
     CastClassInterface<CDSBmpImage, IDSImage>);
-// !FUNC 0x0047cd10 END
 
-// !FUNC 0x0047e870 BEGIN
-// !FUNC 0x0047e870 END
-
-// !FUNC 0x0047cd40 BEGIN
 CDSInterfaceLink bmpImageReferenced(&bmpImageClass, &referencedInterface,
     CastClassInterface<CDSBmpImage, IDSReferenced>);
-// !FUNC 0x0047cd40 END
 
-// !FUNC 0x0047e880 BEGIN
-// !FUNC 0x0047e880 END
-
-// !FUNC 0x004320b0 BEGIN
-// !FUNC 0x004320b0 END
-
-// !FUNC 0x0047cd70 BEGIN
 CDSInterfaceLink bmpImageStreamable(&bmpImageClass, &streamableInterface,
     CastClassInterface<CDSBmpImage, IDSStreamable>);
-// !FUNC 0x0047cd70 END
 
-// !FUNC 0x0047e890 BEGIN
-// !FUNC 0x0047e890 END
-
-// !FUNC 0x00435c10 BEGIN
-// !FUNC 0x00435c10 END
-
-// !FUNC 0x0047cda0 BEGIN
 CDSInterfaceLink bmpImageResource(&bmpImageClass, &resourceInterface,
     CastClassInterface<CDSBmpImage, IDSResource>);
-// !FUNC 0x0047cda0 END
-
-// !FUNC 0x0047e8a0 BEGIN
-// !FUNC 0x0047e8a0 END
-
-// !FUNC 0x00431430 BEGIN
-// !FUNC 0x00431430 END
 
 CDSObject* CDSBmpImage::GetOwner() {
     return this;
@@ -63,11 +29,6 @@ void CDSBmpImage::ReleaseObject() {
     ReleaseRef();
 }
 
-// !FUNC 0x00425130 BEGIN
-// !FUNC 0x00425130 END
-
-// !FUNC 0x004320c0 BEGIN
-/* 4320C0-432230 00170 */
 void CDSBmpImage::Deserialize(IDSStream* stream) {
     const longlong start = stream->TellPosition();
     BITMAPFILEHEADER file;
@@ -132,41 +93,17 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
         }
     }
 }
-// !FUNC 0x004320c0 END
 
-// !FUNC 0x00432230 BEGIN
 CDSBmpImage::CDSBmpImage() {}
-// !FUNC 0x00432230 END
 
-// !FUNC 0x00432290 BEGIN
 ClassRegEntry* CDSBmpImage::GetObjectClassTable() {
     return &bmpImageClass;
 }
-// !FUNC 0x00432290 END
 
-// !FUNC 0x004322a0 BEGIN
-// !FUNC 0x004322a0 END
-
-// !FUNC 0x004322b0 BEGIN
-// !FUNC 0x004322b0 END
-
-// !FUNC 0x004322c0 BEGIN
-// !FUNC 0x004322c0 END
-
-// !FUNC 0x004322e0 BEGIN
-// !FUNC 0x004322e0 END
-
-// !FUNC 0x00432330 BEGIN
 CDSBmpImage::CDSBmpImage(const IDSImage::Point& size, int type, char packed)
     : IDSImage(size, type, packed) {
 }
-// !FUNC 0x00432330 END
 
-// !FUNC 0x004323d0 BEGIN
-// !FUNC 0x004323d0 END
-
-// !FUNC 0x00432440 BEGIN
-/* 432440-4326D7 00297 */
 void CDSBmpImage::Serialize(IDSStream* stream) {
     if (!CDSBmpImage_ValidateStride(false)) {
         CDSBmpImage aligned(dimensions, format, false);
@@ -256,13 +193,7 @@ void CDSBmpImage::Serialize(IDSStream* stream) {
         stream->WriteBytes(output, stride);
     }
 }
-// !FUNC 0x00432440 END
 
-// !FUNC 0x004326e0 BEGIN
 void* __cdecl CDSBmpImage::CreateObject() {
     return new CDSBmpImage;
 }
-// !FUNC 0x004326e0 END
-
-// !FUNC 0x00432700 BEGIN
-// !FUNC 0x00432700 END

@@ -1,6 +1,3 @@
-#ifndef _C_D_S_DS_PTR
-#define _C_D_S_DS_PTR
+#pragma once
 
 class CDSDSPtr {};
-
-#endif

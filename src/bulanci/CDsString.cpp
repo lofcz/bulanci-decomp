@@ -1,8 +1,6 @@
 #include "CDsString.h"
 #include "CDSAllocator.h"
 #include "CDSHeapBuffer.h"
-
-// !PROLOGUE BEGIN
 #include "ATL.h"
 #include "IDSStream.h"
 #include "CDSFileStream.h"
@@ -37,16 +35,11 @@ inline void CDsString::Insert(int start, wchar_t character) {
     Replace(start, 0, text, 1);
 }
 
-// !PROLOGUE END
-
-// !FUNC 0x0042d2d0 BEGIN
 void CDsString::Header::Release() {
     if (--references == 0)
         dsAllocator.Free(this);
 }
-// !FUNC 0x0042d2d0 END
 
-// !FUNC 0x0042d350 BEGIN
 wchar_t* CDsString::Header::Allocate(int capacity, int length) {
     if (!capacity)
         return 0;
@@ -59,46 +52,34 @@ wchar_t* CDsString::Header::Allocate(int capacity, int length) {
     text[length] = 0;
     return text;
 }
-// !FUNC 0x0042d350 END
 
-// !FUNC 0x0042d390 BEGIN
 wchar_t* CDsString::Allocate(int capacity, int length) {
     return Header::Allocate(capacity, length);
 }
-// !FUNC 0x0042d390 END
 
-// !FUNC 0x0042d3a0 BEGIN
 wchar_t* CDsString::Copy(const wchar_t* source, int capacity, int copyLength) {
     wchar_t* text = Header::Allocate(capacity, capacity);
     if (source && copyLength)
         memcpy(text, source, copyLength * sizeof(wchar_t));
     return text;
 }
-// !FUNC 0x0042d3a0 END
 
-// !FUNC 0x0042d3e0 BEGIN
 void CDsString::Header::SetLength(int count) {
     length = count;
     Characters()[count] = 0;
 }
-// !FUNC 0x0042d3e0 END
 
-// !FUNC 0x0042d710 BEGIN
 CDsString& CDsString::FormatV(const wchar_t* format, va_list& args) {
     wchar_t text[BufferLength];
     _vswprintf(text, format, args);
     Assign(text);
     return *this;
 }
-// !FUNC 0x0042d710 END
 
-// !FUNC 0x0042d8a0 BEGIN
 CDsString& CDsString::Assign(long value) {
     return Format(L"%ld", value);
 }
-// !FUNC 0x0042d8a0 END
 
-// !FUNC 0x0042d770 BEGIN
 CDsString& CDsString::Format(const wchar_t* format, ...) {
     va_list args;
     va_start(args, format);
@@ -106,9 +87,7 @@ CDsString& CDsString::Format(const wchar_t* format, ...) {
     va_end(args);
     return *this;
 }
-// !FUNC 0x0042d770 END
 
-// !FUNC 0x00434bd0 BEGIN
 CDsString CDsString::FromWin32Error(DWORD error) {
     wchar_t* message;
     FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_IGNORE_INSERTS |
@@ -118,24 +97,18 @@ CDsString CDsString::FromWin32Error(DWORD error) {
     LocalFree(message);
     return result;
 }
-// !FUNC 0x00434bd0 END
 
-// !FUNC 0x0042d7a0 BEGIN
 int CDsString::Compare(const CDsString& other) const {
     return Compare(other.data);
 }
-// !FUNC 0x0042d7a0 END
 
-// !FUNC 0x0042d440 BEGIN
 void CDsString::Write(IDSStream* stream) const {
     int length = Length();
     stream->WriteBytes(&length, sizeof(length));
     if (length)
         stream->WriteBytes(data, length * sizeof(wchar_t));
 }
-// !FUNC 0x0042d440 END
 
-// !FUNC 0x0042e140 BEGIN
 CDsString& CDsString::Read(IDSStream* stream) {
     int length;
     stream->ReadBytes(&length, sizeof(length));
@@ -151,9 +124,7 @@ CDsString& CDsString::Read(IDSStream* stream) {
     }
     return *this;
 }
-// !FUNC 0x0042e140 END
 
-// !FUNC 0x0042d850 BEGIN
 void CDsString::EnsureUnique() {
     if (data && header()->references != 1) {
         wchar_t* replacement = Copy(data, header()->capacity, header()->length);
@@ -162,9 +133,7 @@ void CDsString::EnsureUnique() {
         data = replacement;
     }
 }
-// !FUNC 0x0042d850 END
 
-// !FUNC 0x0042dc50 BEGIN
 CDsString& CDsString::Clear() {
     if (data) {
         EnsureUnique();
@@ -172,23 +141,17 @@ CDsString& CDsString::Clear() {
     }
     return *this;
 }
-// !FUNC 0x0042dc50 END
 
-// !FUNC 0x00401350 BEGIN
 CDsString CDsString::GetPathExtension() const {
     CDsString extension;
     SplitPath(0, 0, &extension);
     return extension;
 }
-// !FUNC 0x00401350 END
 
-// !FUNC 0x0042d3f0 BEGIN
 int CDsString::Compare(const wchar_t* text) const {
     return wcscmp(c_str(), text ? text : EmptyDsString());
 }
-// !FUNC 0x0042d3f0 END
 
-// !FUNC 0x0042d490 BEGIN
 CDsString& CDsString::operator=(const CDsString& other) {
     int length = other.Length();
     if (CanReuse(length)) {
@@ -203,9 +166,7 @@ CDsString& CDsString::operator=(const CDsString& other) {
     }
     return *this;
 }
-// !FUNC 0x0042d490 END
 
-// !FUNC 0x0042d510 BEGIN
 CDsString& CDsString::Assign(const wchar_t* text) {
     int length = static_cast<int>(wcslen(text ? text : EmptyDsString()));
     if (CanReuse(length)) {
@@ -219,9 +180,7 @@ CDsString& CDsString::Assign(const wchar_t* text) {
     }
     return *this;
 }
-// !FUNC 0x0042d510 END
 
-// !FUNC 0x0042d7b0 BEGIN
 int CDsString::FindLast(wchar_t character, int start) const {
     int length = Length();
     if (start < 0)
@@ -231,9 +190,7 @@ int CDsString::FindLast(wchar_t character, int start) const {
             return start;
     return -1;
 }
-// !FUNC 0x0042d7b0 END
 
-// !FUNC 0x0042d7f0 BEGIN
 CDsString CDsString::Substring(int start, int count) const {
     int length = Length();
     if (count < 0)
@@ -244,9 +201,7 @@ CDsString CDsString::Substring(int start, int count) const {
         return CDsString();
     return CDsString(data + start, count, count);
 }
-// !FUNC 0x0042d7f0 END
 
-// !FUNC 0x0042dc30 BEGIN
 CDsString& CDsString::Lower() {
     if (data) {
         EnsureUnique();
@@ -254,9 +209,7 @@ CDsString& CDsString::Lower() {
     }
     return *this;
 }
-// !FUNC 0x0042dc30 END
 
-// !FUNC 0x0042dc70 BEGIN
 void CDsString::SplitPath(CDsString* directory, CDsString* name, CDsString* extension) const {
     int slash = -1;
     int dot = -1;
@@ -296,9 +249,7 @@ void CDsString::SplitPath(CDsString* directory, CDsString* name, CDsString* exte
     if (extension)
         extension->Clear();
 }
-// !FUNC 0x0042dc70 END
 
-// !FUNC 0x0042dec0 BEGIN
 void CDsString::SplitDirectory(CDsString* directory, CDsString* name) const {
     int slash = FindLast(L'\\');
     if (slash >= 0) {
@@ -313,9 +264,7 @@ void CDsString::SplitDirectory(CDsString* directory, CDsString* name) const {
             *name = *this;
     }
 }
-// !FUNC 0x0042dec0 END
 
-// !FUNC 0x0042dfc0 BEGIN
 CDsString& CDsString::UpdatePath(const wchar_t* directory, const wchar_t* name) {
     CDsString folder;
     CDsString file;
@@ -332,25 +281,19 @@ CDsString& CDsString::UpdatePath(const wchar_t* directory, const wchar_t* name) 
 
     return Format(L"%s%s", folder.c_str(), file.c_str());
 }
-// !FUNC 0x0042dfc0 END
 
-// !FUNC 0x0042e0e0 BEGIN
 CDsString CDsString::GetDirectory() const {
     CDsString directory;
     SplitDirectory(&directory, 0);
     return directory;
 }
-// !FUNC 0x0042e0e0 END
 
-// !FUNC 0x0042e230 BEGIN
 CDsString& CDsString::SetPath(const wchar_t* directory, const wchar_t* name) {
     CDsString folder(directory);
     CDsString file(name);
     return UpdatePath(folder.c_str(), file.c_str());
 }
-// !FUNC 0x0042e230 END
 
-// !FUNC 0x0042e2f0 BEGIN
 CDsString& CDsString::ReadNarrow(IDSStream* stream) {
     uint length;
     stream->ReadBytes(&length, sizeof(length));
@@ -363,16 +306,13 @@ CDsString& CDsString::ReadNarrow(IDSStream* stream) {
     text[length] = 0;
     return Assign(CDsWideConversion(text));
 }
-// !FUNC 0x0042e2f0 END
 
-// !FUNC 0x0042e400 BEGIN
 void CDsString::WriteNarrow(IDSStream* stream) const {
     uint length = Length();
     stream->WriteBytes(&length, sizeof(length));
     if (length)
         stream->WriteBytes(CDsNarrowConversion(c_str()).text, length);
 }
-// !FUNC 0x0042e400 END
 
 template<int Capacity>
 void CDsWideConverter<Capacity>::Convert(const char* source, uint codePage) {
@@ -395,45 +335,32 @@ void CDsWideConverter<Capacity>::Convert(const char* source, uint codePage) {
     }
 }
 
-// !FUNC 0x00401290 BEGIN
 template void CDsWideConverter<128>::Convert(const char*, uint);
-// !FUNC 0x00401290 END
 
-// !FUNC 0x00401d00 BEGIN
 template CDsWideConverter<128>::CDsWideConverter(const char*);
-// !FUNC 0x00401d00 END
 
-// !FUNC 0x0042dab0 BEGIN
 template void CDsWideConverter<CDsString::BufferLength>::Convert(const char*, uint);
-// !FUNC 0x0042dab0 END
 
-// !FUNC 0x0042d310 BEGIN
 bool CDsString::IsDirectory(const wchar_t* path) {
     DWORD attributes = GetFileAttributesW(path);
     if (attributes == INVALID_FILE_ATTRIBUTES)
         return false;
     return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? true : false;
 }
-// !FUNC 0x0042d310 END
 
-// !FUNC 0x0042d330 BEGIN
 bool CDsString::IsFile(const wchar_t* path) {
     DWORD attributes = GetFileAttributesW(path);
     if (attributes == INVALID_FILE_ATTRIBUTES)
         return false;
     return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? false : true;
 }
-// !FUNC 0x0042d330 END
 
-// !FUNC 0x0042d8c0 BEGIN
 CDSFileStream* CDsString::OpenFile(uint mode) const {
     CDSStreamReference<CDSFileStream> file(new CDSFileStream);
     file->Open(*this, mode);
     return file.Detach();
 }
-// !FUNC 0x0042d8c0 END
 
-// !FUNC 0x0042d970 BEGIN
 CDsString CDsString::TempDirectory() {
     wchar_t path[BufferLength];
     path[0] = 0;
@@ -450,7 +377,6 @@ CDsString CDsString::TempDirectory() {
         CDSApiException::CDSApiException_ThrowFromWin32(ERROR_BAD_ENVIRONMENT);
     return result;
 }
-// !FUNC 0x0042d970 END
 
 template<int Capacity>
 void CDsNarrowConverter<Capacity>::Convert(const wchar_t* source, uint codePage) {
@@ -475,33 +401,22 @@ void CDsNarrowConverter<Capacity>::Convert(const wchar_t* source, uint codePage)
     }
 }
 
-// !FUNC 0x004045f0 BEGIN
 template void CDsNarrowConverter<128>::Convert(const wchar_t*, uint);
-// !FUNC 0x004045f0 END
 
-// !FUNC 0x00437440 BEGIN
 template void CDsNarrowConverter<1024>::Convert(const wchar_t*, uint);
-// !FUNC 0x00437440 END
 
-// !FUNC 0x0042db60 BEGIN
 template void CDsNarrowConverter<CDsString::BufferLength>::Convert(const wchar_t*, uint);
-// !FUNC 0x0042db60 END
 
-// !FUNC 0x0042d2f0 BEGIN
 int CDsString::ToInt() const {
     return data ? _wtol(data) : 0;
 }
-// !FUNC 0x0042d2f0 END
 
-// !FUNC 0x00406390 BEGIN
 CDsString& CDsString::Replace(int start, int removed, const CDsString& value) {
     int length = value.Length();
     const wchar_t* text = value.data ? value.data : emptyControlText;
     return Replace(start, removed, text, length);
 }
-// !FUNC 0x00406390 END
 
-// !FUNC 0x0042d5a0 BEGIN
 CDsString& CDsString::Replace(int start, int removed, const wchar_t* text, int length) {
     int oldLength = Length();
     if (removed < 0)
@@ -527,12 +442,9 @@ CDsString& CDsString::Replace(int start, int removed, const wchar_t* text, int l
     }
     return *this;
 }
-// !FUNC 0x0042d5a0 END
 
-// !FUNC 0x0042e4e0 BEGIN
 void CDsString::WriteLine(IDSStream* stream, const wchar_t* separator) const {
     stream->WriteBytes(CDsNarrowConversion(c_str()).text, Length());
     int length = static_cast<int>(wcslen(separator ? separator : EmptyDsString()));
     stream->WriteBytes(CDsShortNarrowConversion(separator ? separator : EmptyDsString()).text, length);
 }
-// !FUNC 0x0042e4e0 END

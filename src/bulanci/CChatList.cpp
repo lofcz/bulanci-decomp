@@ -6,7 +6,6 @@
 
 const wchar_t* emptyListText = L"";
 
-// !FUNC 0x00405ea0 BEGIN
 void CChatList::RecalculateHorizontalExtent() {
     int width = Width() * 3 / 4;
     int i = Count();
@@ -26,22 +25,16 @@ void CChatList::RecalculateHorizontalExtent() {
         UpdateScrollbars(bounds);
     }
 }
-// !FUNC 0x00405ea0 END
 
-// !FUNC 0x0040d010 BEGIN
 CChatList::CChatList(const RECT& area, int itemWidth, CGame* session)
     : CListBox(area, itemWidth, NoSelection), game(session) {
     EnableEvents(CDSEventRecord::Notify);
 }
-// !FUNC 0x0040d010 END
 
-// !FUNC 0x0040d090 BEGIN
 ClassRegEntry* CChatList::GetObjectClassTable() {
     return &chatListClass;
 }
-// !FUNC 0x0040d090 END
 
-// !FUNC 0x0040d0b0 BEGIN
 void CChatList::OnEvent(ushort message, uint sender, uint data) {
     if (message == GameEvent::Chat) {
         const uchar player = static_cast<uchar>(sender);
@@ -63,17 +56,9 @@ void CChatList::OnEvent(ushort message, uint sender, uint data) {
         CScroller::OnEvent(message, sender, data);
     }
 }
-// !FUNC 0x0040d0b0 END
 
-// !FUNC 0x0040ff20 BEGIN
 void* __cdecl CChatList::Allocate() {
     return new CChatList;
 }
-// !FUNC 0x0040ff20 END
 
-// !FUNC 0x0047b8f0 BEGIN
 ClassRegEntry chatListClass(CChatList::ClassId, &listBoxClass, CChatList::Allocate);
-// !FUNC 0x0047b8f0 END
-
-// !FUNC 0x0047e140 BEGIN
-// !FUNC 0x0047e140 END

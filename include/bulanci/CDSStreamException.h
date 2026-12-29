@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDS_STREAM_EXCEPTION_H
-#define BULANCI_CDS_STREAM_EXCEPTION_H
+#pragma once
 
 #include "CDSException.h"
 #include "IDSStream.h"
@@ -10,7 +9,6 @@ class CDSStreamException : public CDSException {
     CDsString streamName;
     uint operation;
     DWORD lastError;
-
 public:
     enum { ClassId = 7 };
 
@@ -26,5 +24,3 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CDSStreamException) == 0x50);
-
-#endif

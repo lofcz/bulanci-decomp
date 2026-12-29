@@ -6,7 +6,6 @@
 #include "CBulPicture.h"
 #include "CShotCounter.h"
 #include "CSpells.h"
-
 #include "CBulanci.h"
 #include "CGame.h"
 #include "CNumCounter.h"
@@ -23,14 +22,8 @@ enum {
 
 int playerPanelLeft[GameSlot::PlayerCount] = { 12, 149, 556, 693 };
 
-// !FUNC 0x0047c200 BEGIN
 ClassRegEntry panelClass(CPanel::ClassId, &viewClass, CPanel::CreateObject);
-// !FUNC 0x0047c200 END
 
-// !FUNC 0x0047e460 BEGIN
-// !FUNC 0x0047e460 END
-
-// !FUNC 0x004280f0 BEGIN
 CPanel::CPanel(CGame* owner) {
     game = owner;
     IDSStorage* storage = dsApp->resources;
@@ -83,9 +76,7 @@ CPanel::CPanel(CGame* owner) {
     timerLabel->CStaticText_SetStyle(&timerColors[0].value, 4);
     EnableEvents(CDSEventRecord::Notify | CDSEventRecord::Broadcast);
 }
-// !FUNC 0x004280f0 END
 
-// !FUNC 0x004276c0 BEGIN
 void CPanel::UpdatePlayerScore(uchar slot, bool animate) {
     if (slot < GameSlot::PlayerCount) {
         scores[slot]->SetValue(game->GetPlayerScoreForMode(slot), animate);
@@ -93,15 +84,11 @@ void CPanel::UpdatePlayerScore(uchar slot, bool animate) {
             eliminatedIndicators[slot]->Show();
     }
 }
-// !FUNC 0x004276c0 END
 
-// !FUNC 0x00427710 BEGIN
 void CPanel::SetRoundTimerText(const CDsString& text) {
     timerLabel->SetLabel(text);
 }
-// !FUNC 0x00427710 END
 
-// !FUNC 0x00427c90 BEGIN
 void CPanel::UpdatePlayerAmmoStrip(CBulanek* actor) {
     uchar slot = actor->GetSlot();
     if (slot >= playerCount)
@@ -117,9 +104,7 @@ void CPanel::UpdatePlayerAmmoStrip(CBulanek* actor) {
         ammoCounters[slot]->SetAmmo(icon, actor->GetCurrentWeaponAmmo(), game->GetMaxAmmoForKind(kind));
     }
 }
-// !FUNC 0x00427c90 END
 
-// !FUNC 0x00426ce0 BEGIN
 void CPanel::OnEvent(ushort message, uint first, uint second) {
     if (message == GameEvent::PauseState) {
         for (uchar i = 0; i < playerCount; ++i) {
@@ -135,31 +120,13 @@ void CPanel::OnEvent(ushort message, uint first, uint second) {
         CDSView::OnEvent(message, first, second);
     }
 }
-// !FUNC 0x00426ce0 END
 
-// !FUNC 0x00427510 BEGIN
 CPanel::CPanel() {}
-// !FUNC 0x00427510 END
 
-// !FUNC 0x00427590 BEGIN
 ClassRegEntry* CPanel::GetObjectClassTable() {
     return &panelClass;
 }
-// !FUNC 0x00427590 END
 
-// !FUNC 0x004275a0 BEGIN
-// !FUNC 0x004275a0 END
-
-// !FUNC 0x004275b0 BEGIN
-// !FUNC 0x004275b0 END
-
-// !FUNC 0x004275c0 BEGIN
-// !FUNC 0x004275c0 END
-
-// !FUNC 0x004275d0 BEGIN
-// !FUNC 0x004275d0 END
-
-// !FUNC 0x00427640 BEGIN
 void CPanel::OnShow(uchar shown) {
     CDSView::OnShow(shown);
     if (shown) {
@@ -169,13 +136,7 @@ void CPanel::OnShow(uchar shown) {
         }
     }
 }
-// !FUNC 0x00427640 END
 
-// !FUNC 0x00427c10 BEGIN
-// !FUNC 0x00427c10 END
-
-// !FUNC 0x00427ba0 BEGIN
 void* __cdecl CPanel::CreateObject() {
     return new CPanel;
 }
-// !FUNC 0x00427ba0 END

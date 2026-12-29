@@ -1,8 +1,6 @@
 #define JPEG_INTERNAL_OPTIONS
 #include "CDSJpegImage.h"
 #include "CDSAllocator.h"
-
-// !PROLOGUE BEGIN
 #include <string.h>
 #include "IDSStream.h"
 #include <jerror.h>
@@ -118,46 +116,19 @@ struct JpegScan {
 #define SWAP_JPEG_RED_BLUE(scan, width, loopLabel) scan.SwapRedBlue(width)
 #endif
 
-// !PROLOGUE END
-
-// !FUNC 0x0047cbf0 BEGIN
 ClassRegEntry jpegImageClass(CDSJpegImage::ClassId, &objectClass, CDSJpegImage::CreateObject);
-// !FUNC 0x0047cbf0 END
 
-// !FUNC 0x0047e810 BEGIN
-// !FUNC 0x0047e810 END
-
-// !FUNC 0x0047cc20 BEGIN
 CDSInterfaceLink jpegImageInterface(&jpegImageClass, &imageInterfaceType,
     CastClassInterface<CDSJpegImage, IDSImage>);
-// !FUNC 0x0047cc20 END
 
-// !FUNC 0x0047e820 BEGIN
-// !FUNC 0x0047e820 END
-
-// !FUNC 0x0047cc50 BEGIN
 CDSInterfaceLink jpegImageReferenced(&jpegImageClass, &referencedInterface,
     CastClassInterface<CDSJpegImage, IDSReferenced>);
-// !FUNC 0x0047cc50 END
 
-// !FUNC 0x0047e830 BEGIN
-// !FUNC 0x0047e830 END
-
-// !FUNC 0x0047cc80 BEGIN
 CDSInterfaceLink jpegImageStreamable(&jpegImageClass, &streamableInterface,
     CastClassInterface<CDSJpegImage, IDSStreamable>);
-// !FUNC 0x0047cc80 END
 
-// !FUNC 0x0047e840 BEGIN
-// !FUNC 0x0047e840 END
-
-// !FUNC 0x0047ccb0 BEGIN
 CDSInterfaceLink jpegImageResource(&jpegImageClass, &resourceInterface,
     CastClassInterface<CDSJpegImage, IDSResource>);
-// !FUNC 0x0047ccb0 END
-
-// !FUNC 0x0047e850 BEGIN
-// !FUNC 0x0047e850 END
 
 CDSObject* CDSJpegImage::GetOwner() {
     return this;
@@ -167,30 +138,23 @@ void CDSJpegImage::ReleaseObject() {
     ReleaseRef();
 }
 
-// !FUNC 0x00431440 BEGIN
 void CDSJpegImage::InitSource(j_decompress_ptr context) {
     JpegSource* source = static_cast<JpegSource*>(context->src);
     source->stream->Seek(source->streamStart, IDSStream::SeekFromStart);
     source->bytesRead = 0;
 }
-// !FUNC 0x00431440 END
 
-// !FUNC 0x00431470 BEGIN
 void CDSJpegImage::FinishSource(j_decompress_ptr context) {
     static_cast<JpegSource*>(context->src)->stream = NULL;
 }
-// !FUNC 0x00431470 END
 
-// !FUNC 0x00431480 BEGIN
 void CDSJpegImage::InitDestination(j_compress_ptr context) {
     JpegDestination* dest = static_cast<JpegDestination*>(context->dest);
     dest->buffer = AllocateSmall<JOCTET>(context, JPOOL_IMAGE, BufferSize);
     dest->next_output_byte = dest->buffer;
     dest->free_in_buffer = BufferSize;
 }
-// !FUNC 0x00431480 END
 
-// !FUNC 0x004314b0 BEGIN
 boolean CDSJpegImage::FlushDestination(j_compress_ptr context) {
     JpegDestination* dest = static_cast<JpegDestination*>(context->dest);
     dest->stream->WriteBytes(dest->buffer, BufferSize);
@@ -198,18 +162,14 @@ boolean CDSJpegImage::FlushDestination(j_compress_ptr context) {
     dest->free_in_buffer = BufferSize;
     return TRUE;
 }
-// !FUNC 0x004314b0 END
 
-// !FUNC 0x004314e0 BEGIN
 void CDSJpegImage::FinishDestination(j_compress_ptr context) {
     JpegDestination* dest = static_cast<JpegDestination*>(context->dest);
     const size_t count = BufferSize - dest->free_in_buffer;
     if (count)
         dest->stream->WriteBytes(dest->buffer, count);
 }
-// !FUNC 0x004314e0 END
 
-// !FUNC 0x00431510 BEGIN
 void CDSJpegImage::BindDestination(j_compress_ptr context, IDSStream* stream) {
     if (!context->dest)
         context->dest = AllocateSmall<JpegDestination>(context, JPOOL_PERMANENT);
@@ -219,24 +179,18 @@ void CDSJpegImage::BindDestination(j_compress_ptr context, IDSStream* stream) {
     dest->term_destination = FinishDestination;
     dest->stream = stream;
 }
-// !FUNC 0x00431510 END
 
-// !FUNC 0x00431550 BEGIN
 void CDSJpegImage::ErrorExit(j_common_ptr context) {
     jpeg_destroy(context);
     CDSSimpleException::CDSSimpleException_Throw(
         CDSSimpleException::CorruptJpeg, GameText::InvalidJpeg);
 }
-// !FUNC 0x00431550 END
 
-// !FUNC 0x00431570 BEGIN
 void CDSJpegImage::ResetErrors(j_common_ptr context) {
     context->err->num_warnings = 0;
     context->err->msg_code = JMSG_NOMESSAGE;
 }
-// !FUNC 0x00431570 END
 
-// !FUNC 0x00431590 BEGIN
 jpeg_error_mgr* CDSJpegImage::InitErrors(jpeg_error_mgr* errors) {
     errors->error_exit = ErrorExit;
     errors->reset_error_mgr = ResetErrors;
@@ -247,16 +201,12 @@ jpeg_error_mgr* CDSJpegImage::InitErrors(jpeg_error_mgr* errors) {
     errors->last_jpeg_message = 0;
     return errors;
 }
-// !FUNC 0x00431590 END
 
-// !FUNC 0x004315c0 BEGIN
 template<class T, class Control>
 T** CDSJpegImage::AccessArray(j_common_ptr, Control* array, JDIMENSION startRow, JDIMENSION, boolean) {
     return array->rows + startRow;
 }
-// !FUNC 0x004315c0 END
 
-// !FUNC 0x004315d0 BEGIN
 void CDSJpegImage::FreePool(j_common_ptr context, int pool) {
     JpegMemory* memory = static_cast<JpegMemory*>(context->mem);
     PoolBlock* block = memory->pools[pool];
@@ -272,18 +222,14 @@ void CDSJpegImage::FreePool(j_common_ptr context, int pool) {
         memory->blockArrays = NULL;
     }
 }
-// !FUNC 0x004315d0 END
 
-// !FUNC 0x00431630 BEGIN
 void CDSJpegImage::DestroyMemory(j_common_ptr context) {
     for (int pool = JPOOL_PERMANENT; pool < JPOOL_NUMPOOLS; ++pool)
         FreePool(context, pool);
     dsAllocator.Free(context->mem);
     context->mem = NULL;
 }
-// !FUNC 0x00431630 END
 
-// !FUNC 0x00431670 BEGIN
 boolean CDSJpegImage::FillSource(j_decompress_ptr context) {
     JpegSource* source = static_cast<JpegSource*>(context->src);
     const int remaining = source->length - source->bytesRead;
@@ -296,9 +242,7 @@ boolean CDSJpegImage::FillSource(j_decompress_ptr context) {
     source->bytes_in_buffer = count;
     return TRUE;
 }
-// !FUNC 0x00431670 END
 
-// !FUNC 0x004316c0 BEGIN
 void CDSJpegImage::SkipSource(j_decompress_ptr context, long count) {
     JpegSource* source = static_cast<JpegSource*>(context->src);
     if (count > 0) {
@@ -310,9 +254,7 @@ void CDSJpegImage::SkipSource(j_decompress_ptr context, long count) {
         source->bytes_in_buffer -= count;
     }
 }
-// !FUNC 0x004316c0 END
 
-// !FUNC 0x00431700 BEGIN
 void CDSJpegImage::BindSource(j_decompress_ptr context, IDSStream* stream, int size) {
     if (!context->src) {
         JpegSource* source = AllocateSmall<JpegSource>(context, JPOOL_PERMANENT);
@@ -331,9 +273,7 @@ void CDSJpegImage::BindSource(j_decompress_ptr context, IDSStream* stream, int s
     source->bytes_in_buffer = 0;
     source->next_input_byte = NULL;
 }
-// !FUNC 0x00431700 END
 
-// !FUNC 0x00431790 BEGIN
 void* CDSJpegImage::AllocatePool(j_common_ptr context, int pool, size_t bytes) {
     JpegMemory* memory = static_cast<JpegMemory*>(context->mem);
     PoolBlock* block = memory->pools[pool];
@@ -359,15 +299,11 @@ void* CDSJpegImage::AllocatePool(j_common_ptr context, int pool, size_t bytes) {
     memory->bytesUsed += bytes;
     return result;
 }
-// !FUNC 0x00431790 END
 
-// !FUNC 0x00431880 BEGIN
 void* CDSJpegImage::AllocateBuffer(j_common_ptr context, int pool, size_t bytes) {
     return AllocatePool(context, pool, bytes);
 }
-// !FUNC 0x00431880 END
 
-// !FUNC 0x00431890 BEGIN
 JSAMPARRAY CDSJpegImage::AllocateSamples(
     j_common_ptr context, int pool, JDIMENSION width, JDIMENSION height) {
     JSAMPARRAY rows = AllocateItems<JSAMPROW>(context, pool, height);
@@ -378,9 +314,7 @@ JSAMPARRAY CDSJpegImage::AllocateSamples(
     }
     return rows;
 }
-// !FUNC 0x00431890 END
 
-// !FUNC 0x004318f0 BEGIN
 JBLOCKARRAY CDSJpegImage::AllocateBlocks(
     j_common_ptr context, int pool, JDIMENSION width, JDIMENSION height) {
     JBLOCKARRAY rows = AllocateItems<JBLOCKROW>(context, pool, height);
@@ -391,9 +325,7 @@ JBLOCKARRAY CDSJpegImage::AllocateBlocks(
     }
     return rows;
 }
-// !FUNC 0x004318f0 END
 
-// !FUNC 0x00431950 BEGIN
 jvirt_sarray_ptr CDSJpegImage::RequestSamples(
     j_common_ptr context, int, boolean clear, JDIMENSION width, JDIMENSION height, JDIMENSION) {
     JpegMemory* memory = static_cast<JpegMemory*>(context->mem);
@@ -402,9 +334,7 @@ jvirt_sarray_ptr CDSJpegImage::RequestSamples(
     memory->sampleArrays = array;
     return array;
 }
-// !FUNC 0x00431950 END
 
-// !FUNC 0x00431990 BEGIN
 jvirt_barray_ptr CDSJpegImage::RequestBlocks(
     j_common_ptr context, int pool, boolean clear, JDIMENSION width, JDIMENSION height, JDIMENSION) {
     JpegMemory* memory = static_cast<JpegMemory*>(context->mem);
@@ -413,9 +343,7 @@ jvirt_barray_ptr CDSJpegImage::RequestBlocks(
     memory->blockArrays = array;
     return array;
 }
-// !FUNC 0x00431990 END
 
-// !FUNC 0x004319d0 BEGIN
 void CDSJpegImage::RealizeArrays(j_common_ptr context) {
     JpegMemory* memory = static_cast<JpegMemory*>(context->mem);
     for (jvirt_sarray_ptr array = memory->sampleArrays; array; array = array->next) {
@@ -433,9 +361,7 @@ void CDSJpegImage::RealizeArrays(j_common_ptr context) {
         }
     }
 }
-// !FUNC 0x004319d0 END
 
-// !FUNC 0x00431a70 BEGIN
 extern "C" void jinit_memory_mgr(j_common_ptr context) {
     context->mem = NULL;
     CDSJpegImage::JpegMemory* memory;
@@ -465,10 +391,7 @@ extern "C" void jinit_memory_mgr(j_common_ptr context) {
     memory->blockArrays = NULL;
     context->mem = memory;
 }
-// !FUNC 0x00431a70 END
 
-// !FUNC 0x00431b70 BEGIN
-/* 431B70-431CBF 0014F */
 void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* image) {
     JpegScan scan;
     jpeg_decompress_struct context;
@@ -496,47 +419,21 @@ void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* imag
         throw;
     }
 }
-// !FUNC 0x00431b70 END
 
-// !FUNC 0x00431cc0 BEGIN
 void CDSJpegImage::Deserialize(IDSStream* stream) {
     DecompressToImage(stream, static_cast<int>(stream->GetSize()), this);
 }
-// !FUNC 0x00431cc0 END
 
-// !FUNC 0x00431cf0 BEGIN
 CDSJpegImage::CDSJpegImage() : quality(DefaultQuality) {}
-// !FUNC 0x00431cf0 END
 
-// !FUNC 0x00431d50 BEGIN
 ClassRegEntry* CDSJpegImage::GetObjectClassTable() {
     return &jpegImageClass;
 }
-// !FUNC 0x00431d50 END
 
-// !FUNC 0x00431d60 BEGIN
 bool CDSJpegImage::DefaultResourceFlag() {
     return true;
 }
-// !FUNC 0x00431d60 END
 
-// !FUNC 0x00431d70 BEGIN
-// !FUNC 0x00431d70 END
-
-// !FUNC 0x00431d80 BEGIN
-// !FUNC 0x00431d80 END
-
-// !FUNC 0x00431da0 BEGIN
-// !FUNC 0x00431da0 END
-
-// !FUNC 0x00431db0 BEGIN
-// !FUNC 0x00431db0 END
-
-// !FUNC 0x00431de0 BEGIN
-// !FUNC 0x00431de0 END
-
-// !FUNC 0x00431e50 BEGIN
-/* 431E50-432027 001D7 */
 void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int quality) {
     const int format = image->format;
     if (format == CDSRasterBlit::BGR24) {
@@ -573,21 +470,13 @@ void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int qua
         CompressFromImage(stream, &converted, quality);
     }
 }
-// !FUNC 0x00431e50 END
 
 #undef SWAP_JPEG_RED_BLUE
 
-// !FUNC 0x00432030 BEGIN
 void CDSJpegImage::Serialize(IDSStream* stream) {
     CompressFromImage(stream, this, quality);
 }
-// !FUNC 0x00432030 END
 
-// !FUNC 0x00432070 BEGIN
 void* CDSJpegImage::CreateObject() {
     return new CDSJpegImage;
 }
-// !FUNC 0x00432070 END
-
-// !FUNC 0x00432090 BEGIN
-// !FUNC 0x00432090 END

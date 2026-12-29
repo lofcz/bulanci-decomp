@@ -15,4 +15,3 @@ void CDSSimpleException::CDSSimpleException_Throw(uint code, uint textId) {
     CDSSimpleException* error = new CDSSimpleException(code, textId);
     throw error;
 }
-

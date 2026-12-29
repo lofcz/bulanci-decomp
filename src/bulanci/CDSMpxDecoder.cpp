@@ -3,39 +3,27 @@
 #include "CDSMpx.h"
 #include <string.h>
 
-// !FUNC 0x0047dc20 BEGIN
 ClassRegEntry mpxDecoderClass(CDSMpxDecoder::ClassId, &objectClass, 0);
-// !FUNC 0x0047dc20 END
 
-// !FUNC 0x0047ede0 BEGIN
-// !FUNC 0x0047ede0 END
-
-// !FUNC 0x004465e0 BEGIN
 void CDSMpxDecoder::ResetDecoderState() {
     mad_stream_init(&stream);
     mad_frame_init(&frame);
     mad_synth_init(&synth);
     mad_stream_buffer(&stream, inputBuffer, 0);
 }
-// !FUNC 0x004465e0 END
 
-// !FUNC 0x00446620 BEGIN
 void CDSMpxDecoder::FinishFrame() throw() {
     mad_frame_finish(&frame);
     mad_stream_finish(&stream);
 }
-// !FUNC 0x00446620 END
 
-// !FUNC 0x00446640 BEGIN
 void CDSMpxDecoder::ReinitDecoder() {
     FinishFrame();
     ResetDecoderState();
     bytesRead = 0;
     pcmQueue.Reset();
 }
-// !FUNC 0x00446640 END
 
-// !FUNC 0x004466c0 BEGIN
 bool CDSMpxDecoder::RefillInputBuffer() {
     int retainedBytes = stream.bufend - stream.next_frame;
     if (retainedBytes > 0)
@@ -51,9 +39,7 @@ bool CDSMpxDecoder::RefillInputBuffer() {
     bytesRead += readBytes;
     return true;
 }
-// !FUNC 0x004466c0 END
 
-// !FUNC 0x00446770 BEGIN
 bool CDSMpxDecoder::DecodeFrame() {
     while (mad_frame_decode(&frame, &stream) == -1) {
         if (stream.error == MAD_ERROR_BUFLEN && !RefillInputBuffer())
@@ -83,21 +69,15 @@ bool CDSMpxDecoder::DecodeFrame() {
     }
     return true;
 }
-// !FUNC 0x00446770 END
 
-// !FUNC 0x004468b0 BEGIN
 CDSMpxDecoder::~CDSMpxDecoder() {
     FinishFrame();
 }
-// !FUNC 0x004468b0 END
 
-// !FUNC 0x00446930 BEGIN
 ClassRegEntry* CDSMpxDecoder::GetObjectClassTable() {
     return &mpxDecoderClass;
 }
-// !FUNC 0x00446930 END
 
-// !FUNC 0x00446940 BEGIN
 void CDSMpxDecoder::ReadPCM(void* destination, uint size) {
     uchar* next = static_cast<uchar*>(destination);
     while (size) {
@@ -115,9 +95,7 @@ void CDSMpxDecoder::ReadPCM(void* destination, uint size) {
         size -= availableBytes;
     }
 }
-// !FUNC 0x00446940 END
 
-// !FUNC 0x00446a00 BEGIN
 CDSMpxDecoder::CDSMpxDecoder(IDSStream* source, uint length) {
     ResetDecoderState();
     bytesRead = 0;
@@ -130,8 +108,3 @@ CDSMpxDecoder::CDSMpxDecoder(IDSStream* source, uint length) {
     pcmQueue.Configure(InitialPcmQueueBytes, InputBufferBytes, false);
     DecodeFrame();
 }
-// !FUNC 0x00446a00 END
-
-// !FUNC 0x00446ae0 BEGIN
-// !FUNC 0x00446ae0 END
-

@@ -3,22 +3,11 @@
 #include "CDSApp.h"
 #include <math.h>
 
-// !FUNC 0x0047c290 BEGIN
 ClassRegEntry numCounterClass(CNumCounter::ClassId, &viewClass, CNumCounter::CreateObject);
-// !FUNC 0x0047c290 END
 
-// !FUNC 0x0047e490 BEGIN
-// !FUNC 0x0047e490 END
-
-// !FUNC 0x0047c2c0 BEGIN
 CDSInterfaceLink numCounterUpdated(&numCounterClass, &updatedInterface,
     CastClassInterface<CNumCounter, IDSUpdated>);
-// !FUNC 0x0047c2c0 END
 
-// !FUNC 0x0047e4a0 BEGIN
-// !FUNC 0x0047e4a0 END
-
-// !FUNC 0x00427020 BEGIN
 void CNumCounter::UpdateDigit(int digit, bool* changed) {
     if (targetOffsets[digit] == offsets[digit])
         return;
@@ -31,9 +20,7 @@ void CNumCounter::UpdateDigit(int digit, bool* changed) {
     }
     *changed = true;
 }
-// !FUNC 0x00427020 END
 
-// !FUNC 0x004270a0 BEGIN
 void CNumCounter::OnTimer(uint) {
     bool changed = false;
     UpdateDigit(Hundreds, &changed);
@@ -44,9 +31,7 @@ void CNumCounter::OnTimer(uint) {
     else
         Invalidate(0, false);
 }
-// !FUNC 0x004270a0 END
 
-// !FUNC 0x00427100 BEGIN
 void CNumCounter::SetValue(int number, bool animate) {
     increasing = abs(number) > abs(value);
     value = number;
@@ -75,34 +60,13 @@ void CNumCounter::SetValue(int number, bool animate) {
         Scheduler_ResumeSlot(ScrollTimer, EventSlot::Now);
     }
 }
-// !FUNC 0x00427100 END
 
-// !FUNC 0x00427340 BEGIN
 CNumCounter::CNumCounter() {}
-// !FUNC 0x00427340 END
 
-// !FUNC 0x004273e0 BEGIN
 ClassRegEntry* CNumCounter::GetObjectClassTable() {
     return &numCounterClass;
 }
-// !FUNC 0x004273e0 END
 
-// !FUNC 0x004273f0 BEGIN
-// !FUNC 0x004273f0 END
-
-// !FUNC 0x00427400 BEGIN
-// !FUNC 0x00427400 END
-
-// !FUNC 0x00427410 BEGIN
-// !FUNC 0x00427410 END
-
-// !FUNC 0x00427420 BEGIN
-// !FUNC 0x00427420 END
-
-// !FUNC 0x00427430 BEGIN
-// !FUNC 0x00427430 END
-
-// !FUNC 0x00427740 BEGIN
 void CNumCounter::Render() {
     const IDSImage::Point& size = images[DigitFrame]->dimensions;
     CDSRect dest(screenBounds.left, screenBounds.top, 0, 0);
@@ -128,20 +92,13 @@ void CNumCounter::Render() {
         dest.Offset(size.x + DigitGap, 0);
     }
 }
-// !FUNC 0x00427740 END
 
-// !FUNC 0x00427a80 BEGIN
 void* CNumCounter::CreateObject() {
     return new CNumCounter;
 }
-// !FUNC 0x00427a80 END
-
-// !FUNC 0x00427af0 BEGIN
-// !FUNC 0x00427af0 END
 
 static uint counterImages[] = {CNumCounter::DigitStripResource, CNumCounter::DigitFrameResource};
 
-// !FUNC 0x00427f70 BEGIN
 CNumCounter::CNumCounter(int x, int y, int initialValue) {
     IDSStorage* resources = dsApp->resources;
     for (int i = 0; i < ImageCount; ++i)
@@ -159,5 +116,3 @@ CNumCounter::CNumCounter(int x, int y, int initialValue) {
     increasing = true;
     SetValue(initialValue, false);
 }
-// !FUNC 0x00427f70 END
-

@@ -1,5 +1,4 @@
-#ifndef _BULANCI_GLOBALS_H
-#define _BULANCI_GLOBALS_H
+#pragma once
 
 #define GLUE(a, b) a##b
 #define STATIC_ASSERT(cond) typedef char GLUE(static_assertion_failed, __LINE__)[(cond) ? 1 : -1]
@@ -64,5 +63,3 @@ STATIC_ASSERT(sizeof(CRITICAL_SECTION) == 0x18);
 
 #include "bulanci/bulanci_fwd.h"
 #include "bulanci/EngineGlobals.h"
-
-#endif

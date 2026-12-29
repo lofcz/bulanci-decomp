@@ -5,30 +5,18 @@
 #include "CDSApp.h"
 #include "CDSFlxFile.h"
 
-// !FUNC 0x0047bde0 BEGIN
 ClassRegEntry teleportPointClass(CTeleportPoint::ClassId, &animClass, CTeleportPoint::CreateObject);
-// !FUNC 0x0047bde0 END
 
-// !FUNC 0x0047e2e0 BEGIN
-// !FUNC 0x0047e2e0 END
-
-// !FUNC 0x0041a920 BEGIN
 CTeleportPoint::CTeleportPoint() {}
-// !FUNC 0x0041a920 END
 
-// !FUNC 0x0041a970 BEGIN
 ClassRegEntry* CTeleportPoint::GetObjectClassTable() {
     return &teleportPointClass;
 }
-// !FUNC 0x0041a970 END
 
-// !FUNC 0x0041bd20 BEGIN
 void* __cdecl CTeleportPoint::CreateObject() {
     return new CTeleportPoint;
 }
-// !FUNC 0x0041bd20 END
 
-// !FUNC 0x0041c9a0 BEGIN
 CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
     : target(actor), centerOnTarget(center) {
     enum { TeleportSequence = 0x10130, PortalDepth = -11 };
@@ -52,9 +40,7 @@ CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
     collision = area;
     active = true;
 }
-// !FUNC 0x0041c9a0 END
 
-// !FUNC 0x0041fed0 BEGIN
 void CTeleportPoint::OnFrameTime(CDSImage::Raster*, ushort time) {
     if (centerOnTarget) {
         if (time != ODSImage::EndOfTrack || gaming->MissingFlags(Modal))
@@ -71,4 +57,3 @@ void CTeleportPoint::OnFrameTime(CDSImage::Raster*, ushort time) {
         target->UpdateFacingAxisAfterTeleport();
     }
 }
-// !FUNC 0x0041fed0 END

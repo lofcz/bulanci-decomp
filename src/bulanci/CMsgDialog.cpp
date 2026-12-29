@@ -5,20 +5,12 @@
 #include "CStaticText.h"
 #include "CDSAudioBank.h"
 
-// !FUNC 0x0047b5c0 BEGIN
 ClassRegEntry messageDialogClass(CMsgDialog::ClassId, &windowClass, CMsgDialog::CreateObject);
-// !FUNC 0x0047b5c0 END
 
-// !FUNC 0x0047e030 BEGIN
-// !FUNC 0x0047e030 END
-
-// !FUNC 0x0040b760 BEGIN
 ClassRegEntry* CMsgDialog::GetObjectClassTable() {
     return &messageDialogClass;
 }
-// !FUNC 0x0040b760 END
 
-// !FUNC 0x0040be80 BEGIN
 CMsgDialog::CMsgDialog(CDsString message, uint choice)
     : CWindow(ViewRect(0, 0, 0, 0), true) {
     const int horizontalMargin = 30;
@@ -44,18 +36,12 @@ CMsgDialog::CMsgDialog(CDsString message, uint choice)
     CDSView_AddChild(button, NULL);
     EnableOptions(CenterHorizontally | CenterVertically);
 }
-// !FUNC 0x0040be80 END
 
-// !FUNC 0x0040e780 BEGIN
 void* CMsgDialog::CreateObject() {
     return new CMsgDialog;
 }
-// !FUNC 0x0040e780 END
 
-// !FUNC 0x0040f2c0 BEGIN
 ushort CMsgDialog::ShowModal(CDsString text) {
     CMsgDialog dialog(text, OkButton);
     return dialog.CDSView_DoModal(dsApp);
 }
-// !FUNC 0x0040f2c0 END
-

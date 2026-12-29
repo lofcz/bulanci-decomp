@@ -14,7 +14,6 @@
 #include "CMsgDialog.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
-
 #include "CBulAnim.h"
 #include "CDSFlxFile.h"
 #include "CBitmap.h"
@@ -28,47 +27,17 @@ static const ushort localCommands[] = {
     GameEvent::FirstPlayerKeys, GameEvent::SecondPlayerKeys, GameEvent::ThirdPlayerKeys
 };
 
-// !FUNC 0x0047b680 BEGIN
 ClassRegEntry startGame2Class(CStartGame2::ClassId, &windowClass, CStartGame2::CreateObject);
-// !FUNC 0x0047b680 END
 
-// !FUNC 0x0047e070 BEGIN
-// !FUNC 0x0047e070 END
-
-// !FUNC 0x0047b6b0 BEGIN
 CDSInterfaceLink startGame2Updated(&startGame2Class, &updatedInterface,
     CastClassInterface<CStartGame2, IDSUpdated>);
-// !FUNC 0x0047b6b0 END
 
-// !FUNC 0x0047e080 BEGIN
-// !FUNC 0x0047e080 END
-
-// !FUNC 0x0040baa0 BEGIN
 CStartGame2::CStartGame2() {}
-// !FUNC 0x0040baa0 END
 
-// !FUNC 0x0040bb40 BEGIN
 ClassRegEntry* CStartGame2::GetObjectClassTable() {
     return &startGame2Class;
 }
-// !FUNC 0x0040bb40 END
 
-// !FUNC 0x0040bb50 BEGIN
-// !FUNC 0x0040bb50 END
-
-// !FUNC 0x0040bb60 BEGIN
-// !FUNC 0x0040bb60 END
-
-// !FUNC 0x0040bb70 BEGIN
-// !FUNC 0x0040bb70 END
-
-// !FUNC 0x0040bb80 BEGIN
-// !FUNC 0x0040bb80 END
-
-// !FUNC 0x0040bb90 BEGIN
-// !FUNC 0x0040bb90 END
-
-// !FUNC 0x0040d520 BEGIN
 void CStartGame2::OnTimer(uint) {
     if (!startPrompt)
         return;
@@ -81,9 +50,7 @@ void CStartGame2::OnTimer(uint) {
     else
         startPrompt->Show();
 }
-// !FUNC 0x0040d520 END
 
-// !FUNC 0x0040d570 BEGIN
 void CStartGame2::UpdateGamemodeCaption() {
     uint limit;
     uchar mode = game->GetModeAndScoreLimit(limit);
@@ -97,9 +64,7 @@ void CStartGame2::UpdateGamemodeCaption() {
         gameTypeCaption->SetLabel(text);
     }
 }
-// !FUNC 0x0040d570 END
 
-// !FUNC 0x0040d6b0 BEGIN
 void CStartGame2::OnEvent(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::PlayerColor:
@@ -126,9 +91,7 @@ void CStartGame2::OnEvent(ushort message, uint first, uint second) {
     }
     CDSView::OnEvent(message, first, second);
 }
-// !FUNC 0x0040d6b0 END
 
-// !FUNC 0x0040d7e0 BEGIN
 void CStartGame2::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::SelectionChanged:
@@ -154,18 +117,7 @@ void CStartGame2::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint 
     }
     CDSView::CDSApp_BroadcastSyntheticEventToChildren(message, first, second);
 }
-// !FUNC 0x0040d7e0 END
 
-// !FUNC 0x0040e760 BEGIN
-// !FUNC 0x0040e760 END
-
-// !FUNC 0x0040e770 BEGIN
-// !FUNC 0x0040e770 END
-
-// !FUNC 0x0040ed90 BEGIN
-// !FUNC 0x0040ed90 END
-
-// !FUNC 0x0040f610 BEGIN
 bool CStartGame2::CanLoseFocus(int reason) {
     if (ushort(reason) == CDSEventRecord::Accept) {
         uchar slot = game->FirstLocalPlayer();
@@ -192,9 +144,7 @@ bool CStartGame2::CanLoseFocus(int reason) {
     }
     return true;
 }
-// !FUNC 0x0040f610 END
 
-// !FUNC 0x0040fc20 BEGIN
 void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
     uchar index;
     switch (message) {
@@ -230,9 +180,7 @@ void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
     if (keyboard.CDSView_DoModal(this) == CDSEventRecord::Quit)
         EndModal(CDSEventRecord::Quit);
 }
-// !FUNC 0x0040fc20 END
 
-// !FUNC 0x004104f0 BEGIN
 CStartGame2::CStartGame2(CGame* owner)
     : CWindow(ViewRect(230, 50, 760, 560), false), game(owner), gameTypeCaption(0) {
     uchar count = owner->PlayerCount();
@@ -311,15 +259,11 @@ CStartGame2::CStartGame2(CGame* owner)
     reservedSerialFlag = false;
     duplicateSerialPending = false;
 }
-// !FUNC 0x004104f0 END
 
-// !FUNC 0x0040ed20 BEGIN
 void* CStartGame2::CreateObject() {
     return new CStartGame2;
 }
-// !FUNC 0x0040ed20 END
 
-// !FUNC 0x004102d0 BEGIN
 void CStartGame2::BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y) {
     if (!game->HasNetwork())
         return;
@@ -341,4 +285,3 @@ void CStartGame2::BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y
     parent->CDSView_AddChild(new CChatEdit(CDSRect::Set(area, x + 10, y + 174, right, y + 206),
                                           selector, list, game), NULL);
 }
-// !FUNC 0x004102d0 END

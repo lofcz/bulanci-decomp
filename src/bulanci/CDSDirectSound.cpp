@@ -18,63 +18,25 @@ extern "C" {
 
 CDSDirectSound* currentSound;
 
-// !FUNC 0x0047db60 BEGIN
 ClassRegEntry directSoundClass(CDSDirectSound::ClassId, &objectClass, CDSDirectSound::CreateObject);
-// !FUNC 0x0047db60 END
 
-// !FUNC 0x0047eda0 BEGIN
-// !FUNC 0x0047eda0 END
-
-// !FUNC 0x0047db90 BEGIN
 CDSInterfaceLink directSoundUpdated(&directSoundClass, &updatedInterface,
     CastClassInterface<CDSDirectSound, IDSUpdated>);
-// !FUNC 0x0047db90 END
 
-// !FUNC 0x0047edb0 BEGIN
-// !FUNC 0x0047edb0 END
-
-// !FUNC 0x0047dbc0 BEGIN
 CDSInterfaceLink directSoundEventHandler(&directSoundClass, &eventHandlerInterface,
     CastClassInterface<CDSDirectSound, IDSEventHandler>);
-// !FUNC 0x0047dbc0 END
 
-// !FUNC 0x0047edc0 BEGIN
-// !FUNC 0x0047edc0 END
-
-// !FUNC 0x0047dbf0 BEGIN
 CDSInterfaceLink directSoundRunnable(&directSoundClass, &runnableInterface,
     CastClassInterface<CDSDirectSound, IDSRunnable>);
-// !FUNC 0x0047dbf0 END
-
-// !FUNC 0x0047edd0 BEGIN
-// !FUNC 0x0047edd0 END
 
 CDSObject* CDSDirectSound::GetOwner() {
     return this;
 }
 
-// !FUNC 0x0043c8a0 BEGIN
 ClassRegEntry* CDSDirectSound::GetObjectClassTable() {
     return &directSoundClass;
 }
-// !FUNC 0x0043c8a0 END
 
-// !FUNC 0x0043ca50 BEGIN
-// !FUNC 0x0043ca50 END
-
-// !FUNC 0x0043ca60 BEGIN
-// !FUNC 0x0043ca60 END
-
-// !FUNC 0x0043ca70 BEGIN
-// !FUNC 0x0043ca70 END
-
-// !FUNC 0x0043ca80 BEGIN
-// !FUNC 0x0043ca80 END
-
-// !FUNC 0x0043cb00 BEGIN
-// !FUNC 0x0043cb00 END
-
-// !FUNC 0x0043ccb0 BEGIN
 void CDSDirectSound::OnTimer(uint) {
     int refillRequests = 0;
     for (int i = activePlayers.size; i; ) {
@@ -85,9 +47,7 @@ void CDSDirectSound::OnTimer(uint) {
     if (refillRequests)
         SetEvent(wakeEvent);
 }
-// !FUNC 0x0043ccb0 END
 
-// !FUNC 0x0043cd00 BEGIN
 void CDSDirectSound::Run() {
     for (;;) {
         if (WaitForSingleObject(wakeEvent, INFINITE) == WAIT_FAILED)
@@ -103,9 +63,7 @@ void CDSDirectSound::Run() {
         }
     }
 }
-// !FUNC 0x0043cd00 END
 
-// !FUNC 0x0043cdc0 BEGIN
 void CDSDirectSound::CDSView_DispatchEvent(CDSEventRecord* event) {
     if (event->category != CDSEventRecord::Notify || event->message != GameEvent::SoundEnded)
         return;
@@ -121,9 +79,7 @@ void CDSDirectSound::CDSView_DispatchEvent(CDSEventRecord* event) {
     player->ReleaseObject();
     ConsumeEvent(event);
 }
-// !FUNC 0x0043cdc0 END
 
-// !FUNC 0x0043cbc0 BEGIN
 void CDSDirectSound::InitPrimary(HWND window, ushort channelCount, uint rate, ushort bits) {
     primaryFormat.sampleRate = rate;
     primaryFormat.bitsPerSample = bits;
@@ -150,9 +106,7 @@ void CDSDirectSound::InitPrimary(HWND window, ushort channelCount, uint rate, us
     device->Release();
     device = 0;
 }
-// !FUNC 0x0043cbc0 END
 
-// !FUNC 0x0043c9b0 BEGIN
 void CDSDirectSound::StopAllAndReleaseCom() {
     CDSAudioPlayer::StopAll();
     if (device) {
@@ -164,9 +118,7 @@ void CDSDirectSound::StopAllAndReleaseCom() {
         device = 0;
     }
 }
-// !FUNC 0x0043c9b0 END
 
-// !FUNC 0x0043cb20 BEGIN
 IDirectSoundBuffer* CDSDirectSound::CreateSoundBuffer(ushort channelCount, uint rate, ushort bits, uint flags, uint bytes) {
     tWAVEFORMATEX format;
     tWAVEFORMATEX* pcm = 0;
@@ -183,9 +135,7 @@ IDirectSoundBuffer* CDSDirectSound::CreateSoundBuffer(ushort channelCount, uint 
     CheckResult(device->CreateSoundBuffer(&description, &buffer, 0));
     return buffer;
 }
-// !FUNC 0x0043cb20 END
 
-// !FUNC 0x0043c7c0 BEGIN
 CDSDirectSound::CDSDirectSound() {
     stopping = false;
     device = 0;
@@ -198,23 +148,17 @@ CDSDirectSound::CDSDirectSound() {
         CDSApiException::CDSApiException_ThrowFromGetLastError();
     Start(false);
 }
-// !FUNC 0x0043c7c0 END
 
 void CDSDirectSound::ReleaseObject() {
     delete this;
 }
 
-// !FUNC 0x0043c980 BEGIN
 IDirectSoundBuffer* CDSDirectSound::DuplicateSoundBuffer(IDirectSoundBuffer* original) {
     IDirectSoundBuffer* duplicate;
     CheckResult(device->DuplicateSoundBuffer(original, &duplicate));
     return duplicate;
 }
-// !FUNC 0x0043c980 END
 
-// !FUNC 0x0043ca90 BEGIN
 void* __cdecl CDSDirectSound::CreateObject() {
     return new CDSDirectSound;
 }
-// !FUNC 0x0043ca90 END
-

@@ -4,12 +4,7 @@
 #include "CDSApp.h"
 #include "CDSClassRegistry.h"
 
-// !FUNC 0x0047b890 BEGIN
 ClassRegEntry colorSwitchClass(CColorSwitch::ClassId, &viewClass, CColorSwitch::Create);
-// !FUNC 0x0047b890 END
-
-// !FUNC 0x0047e120 BEGIN
-// !FUNC 0x0047e120 END
 
 inline CColorSwitch::CColorSwitch() {}
 
@@ -21,49 +16,28 @@ void CColorSwitch::SaveViewData(void* data) {
     *static_cast<uchar*>(data) = selected;
 }
 
-// !FUNC 0x0040aa10 BEGIN
 void CColorSwitch::OnEvent(ushort message, uint first, uint second) {
     if (message == GameEvent::ColorSelected)
         Invalidate(0, false);
     else
         CDSView::OnEvent(message, first, second);
 }
-// !FUNC 0x0040aa10 END
 
-// !FUNC 0x0040aa40 BEGIN
 void CColorSwitch::CColorSwitch_SetSelected(uchar value) {
     if (selected != value) {
         selected = value;
         Invalidate(0, false);
     }
 }
-// !FUNC 0x0040aa40 END
 
-// !FUNC 0x0040aa60 BEGIN
 void CColorSwitch::LoadViewData(const void* data) {
     CColorSwitch_SetSelected(*static_cast<const uchar*>(data));
 }
-// !FUNC 0x0040aa60 END
 
-// !FUNC 0x0040b950 BEGIN
 ClassRegEntry* CColorSwitch::GetObjectClassTable() {
     return &colorSwitchClass;
 }
-// !FUNC 0x0040b950 END
 
-// !FUNC 0x0040b960 BEGIN
-// !FUNC 0x0040b960 END
-
-// !FUNC 0x0040b970 BEGIN
-// !FUNC 0x0040b970 END
-
-// !FUNC 0x0040b980 BEGIN
-// !FUNC 0x0040b980 END
-
-// !FUNC 0x0040b990 BEGIN
-// !FUNC 0x0040b990 END
-
-// !FUNC 0x0040ccd0 BEGIN
 void CColorSwitch::Render() {
     const uchar playerCount = game->LocalPlayerCount();
     uchar i = 0;
@@ -87,31 +61,22 @@ void CColorSwitch::Render() {
         canvas->DrawRectOutline(&area, 0xffffff, ControlColor::FocusTint);
     }
 }
-// !FUNC 0x0040ccd0 END
 
 static inline int MaxValue(int left, int right) {
     return left < right ? right : left;
 }
 
-// !FUNC 0x0040ce00 BEGIN
 void CColorSwitch::OnMouseDown(const int* point, ushort) {
     int last = game->LocalPlayerCount() - 1;
     int index = (point[0] - screenBounds.left) / SwatchStep;
     int clipped = index > last ? last : index;
     CColorSwitch_SetSelected(static_cast<uchar>(MaxValue(clipped, 0)));
 }
-// !FUNC 0x0040ce00 END
 
-// !FUNC 0x0040ebf0 BEGIN
 void* __cdecl CColorSwitch::Create() {
     return new CColorSwitch;
 }
-// !FUNC 0x0040ebf0 END
 
-// !FUNC 0x0040ec80 BEGIN
-// !FUNC 0x0040ec80 END
-
-// !FUNC 0x004100d0 BEGIN
 CColorSwitch::CColorSwitch(int x, int y, CGame* owner) {
     game = owner;
     IDSStorage* resources = dsApp->resources;
@@ -122,5 +87,3 @@ CColorSwitch::CColorSwitch(int x, int y, CGame* owner) {
     selected = 0;
     EnableEvents(CDSEventRecord::MouseDown | CDSEventRecord::Notify);
 }
-// !FUNC 0x004100d0 END
-

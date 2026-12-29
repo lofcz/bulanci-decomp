@@ -1,5 +1,4 @@
-#ifndef BULANCI_GAME_EVENT_H
-#define BULANCI_GAME_EVENT_H
+#pragma once
 
 namespace GameEvent {
     enum Message {
@@ -107,5 +106,3 @@ namespace GameArea {
 namespace GameBonus {
     enum { Invisibility, Invulnerability, UnlimitedAmmo, Time, Count };
 }
-
-#endif

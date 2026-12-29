@@ -1,4 +1,3 @@
-// !PROLOGUE BEGIN
 #include "_Globals.h"
 #include "CControls.h"
 #include "GameEvent.h"
@@ -8,7 +7,6 @@
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
 #include <string.h>
-// !PROLOGUE END
 
 namespace {
     enum ControlImage {
@@ -26,28 +24,18 @@ static uint buttonImageKeys[3] = { ButtonNormal, ButtonHover, ButtonPressed };
 const wchar_t* emptyControlText = L"";
 uint defaultTextColors[CStaticText::StyleColorCount] = { 0, ControlColor::Text, 0xadadad, 0x949494 };
 
-// !FUNC 0x0047b080 BEGIN
 ClassRegEntry radioClass(CRadio::ClassId, &viewClass, CRadio::CreateObject);
-// !FUNC 0x0047b080 END
 
-// !FUNC 0x0047de70 BEGIN
-// !FUNC 0x0047de70 END
-
-// !FUNC 0x00402f40 BEGIN
 int _Globals::WidgetStateFlags_ToTintColor(ushort flags) {
     if (flags & CDSView::Disabled)
         return ControlColor::DisabledTint;
     return (flags & CDSView::Focused) ? ControlColor::FocusTint : ControlColor::NormalTint;
 }
-// !FUNC 0x00402f40 END
 
-// !FUNC 0x00407ec0 BEGIN
 void* CRadio::CreateObject() {
     return new CRadio;
 }
-// !FUNC 0x00407ec0 END
 
-// !FUNC 0x00403d20 BEGIN
 void CRadio::SetItemEnabled(int index, bool enabled) {
     Option* item = OptionAt(index);
     if (enabled)
@@ -56,9 +44,7 @@ void CRadio::SetItemEnabled(int index, bool enabled) {
         item->flags |= Option::Disabled;
     Invalidate(0, false);
 }
-// !FUNC 0x00403d20 END
 
-// !FUNC 0x00402fb0 BEGIN
 void CRadio::OnMouseDown(const int*, ushort buttons) {
     if (AcquireKeyboardFocus() && buttons == MK_LBUTTON && hovered != NoOption) {
         pressed = hovered;
@@ -69,20 +55,15 @@ void CRadio::OnMouseDown(const int*, ushort buttons) {
             CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::RadioPressSample, 0, 0, true), false);
     }
 }
-// !FUNC 0x00402fb0 END
 
-// !FUNC 0x00403010 BEGIN
 uint CRadio::GetViewDataSize() {
     return sizeof(selected);
 }
-// !FUNC 0x00403010 END
 
-// !FUNC 0x00403020 BEGIN
 void CRadio::OnMouseLeave(const int*) {
     hovered = NoOption;
     Invalidate(0, false);
 }
-// !FUNC 0x00403020 END
 
 static inline void SetRadioIconRect(RECT& area, const RECT& bounds, int side) {
     area.left = bounds.left;
@@ -98,7 +79,6 @@ static inline void SetRadioLabelRect(RECT& area, int width, int side, const RECT
     area.bottom = bounds.top + side;
 }
 
-// !FUNC 0x00403ac0 BEGIN
 void CRadio::Render() {
     int side = images[Unchecked]->dimensions.y;
     RECT icon, label;
@@ -145,9 +125,7 @@ void CRadio::Render() {
         style.color = CDSFont::TextStyle::UseGlyphColors;
     }
 }
-// !FUNC 0x00403ac0 END
 
-// !FUNC 0x00403cc0 BEGIN
 void CRadio::SetSelected(uchar index) {
     if (index != selected) {
         selected = index;
@@ -156,15 +134,11 @@ void CRadio::SetSelected(uchar index) {
         Invalidate(0, false);
     }
 }
-// !FUNC 0x00403cc0 END
 
-// !FUNC 0x00403d10 BEGIN
 void CRadio::LoadViewData(const void* data) {
     SetSelected(*static_cast<const uchar*>(data));
 }
-// !FUNC 0x00403d10 END
 
-// !FUNC 0x00405240 BEGIN
 void CRadio::OnMouseUp(const int*, ushort buttons) {
     if ((buttons & MK_LBUTTON) && pressed != NoOption) {
         CDSView_OnMouseUpModalInputRefresh();
@@ -175,40 +149,20 @@ void CRadio::OnMouseUp(const int*, ushort buttons) {
         pressed = NoOption;
     }
 }
-// !FUNC 0x00405240 END
 
-// !FUNC 0x00407300 BEGIN
 CRadio::CRadio() {}
-// !FUNC 0x00407300 END
 
-// !FUNC 0x004073a0 BEGIN
 ClassRegEntry* CRadio::GetObjectClassTable() {
     return &radioClass;
 }
-// !FUNC 0x004073a0 END
 
-// !FUNC 0x004073b0 BEGIN
-// !FUNC 0x004073b0 END
-
-// !FUNC 0x004073c0 BEGIN
-// !FUNC 0x004073c0 END
-
-// !FUNC 0x004073d0 BEGIN
-// !FUNC 0x004073d0 END
-
-// !FUNC 0x00407500 BEGIN
 CRadio::~CRadio() {
     int remaining = choices.size;
     while (remaining)
         delete OptionAt(--remaining);
     choices.Clear();
 }
-// !FUNC 0x00407500 END
 
-// !FUNC 0x00407f30 BEGIN
-// !FUNC 0x00407f30 END
-
-// !FUNC 0x00408540 BEGIN
 CRadio::CRadio(CDSImage::Point location) {
     IDSStorage* catalog = dsApp->resources;
     CDSRect::Corner& end = bounds.BottomRight();
@@ -227,15 +181,11 @@ CRadio::CRadio(CDSImage::Point location) {
     EnableEvents(CDSEventRecord::MouseEvents);
     EnableOptions(Focusable);
 }
-// !FUNC 0x00408540 END
 
-// !FUNC 0x0040aa00 BEGIN
 void CRadio::SaveViewData(void* data) {
     *static_cast<uchar*>(data) = selected;
 }
-// !FUNC 0x0040aa00 END
 
-// !FUNC 0x004075f0 BEGIN
 void CRadio::AddOption(CDsString label, uint flags) {
     style.flags |= CDSFont::TextStyle::Fit;
     CDSRect text(0, 0, 0, 0);
@@ -256,9 +206,7 @@ void CRadio::AddOption(CDsString label, uint flags) {
     item->flags = flags;
     choices.Insert(item, 0, true);
 }
-// !FUNC 0x004075f0 END
 
-// !FUNC 0x00405280 BEGIN
 uchar CRadio::HitTestRowAtPoint(const int* point) {
     if (!Contains(screenBounds, point[0], point[1]))
         return NoOption;
@@ -268,9 +216,7 @@ uchar CRadio::HitTestRowAtPoint(const int* point) {
     Option* item = OptionAt(row);
     return (item->flags & Option::Disabled) ? NoOption : row;
 }
-// !FUNC 0x00405280 END
 
-// !FUNC 0x00406a20 BEGIN
 void CRadio::UpdateHover(const int* point) {
     uchar row = HitTestRowAtPoint(point);
     if (row != hovered) {
@@ -278,9 +224,7 @@ void CRadio::UpdateHover(const int* point) {
         Invalidate(0, false);
     }
 }
-// !FUNC 0x00406a20 END
 
-// !FUNC 0x00407700 BEGIN
 void CRadio::OnMouseMove(const int* point) {
     UpdateHover(point);
 }
@@ -288,48 +232,24 @@ void CRadio::OnMouseMove(const int* point) {
 void CRadio::OnMouseEnter(const int* point) {
     UpdateHover(point);
 }
-// !FUNC 0x00407700 END
 
-// !FUNC 0x0047b0b0 BEGIN
 ClassRegEntry staticTextClass(CStaticText::ClassId, &viewClass, CStaticText::CreateObject);
-// !FUNC 0x0047b0b0 END
 
-// !FUNC 0x0047de80 BEGIN
-// !FUNC 0x0047de80 END
-
-// !FUNC 0x00403040 BEGIN
 void CStaticText::CStaticText_SetStyle(uint* colors, int count) {
     memcpy(styleColors, colors, count * sizeof(*colors));
 }
-// !FUNC 0x00403040 END
 
-// !FUNC 0x00404910 BEGIN
 CStaticText::CStaticText() {
     for (int i = 0; i < StyleColorCount; ++i)
         styleColors[i] = TextStyle::UseGlyphColors;
 }
-// !FUNC 0x00404910 END
 
-// !FUNC 0x00404970 BEGIN
 ClassRegEntry* CStaticText::GetObjectClassTable() {
     return &staticTextClass;
 }
-// !FUNC 0x00404970 END
 
-// !FUNC 0x00404980 BEGIN
-// !FUNC 0x00404980 END
-
-// !FUNC 0x00404990 BEGIN
-// !FUNC 0x00404990 END
-
-// !FUNC 0x004049a0 BEGIN
-// !FUNC 0x004049a0 END
-
-// !FUNC 0x004052e0 BEGIN
 CStaticText::~CStaticText() {}
-// !FUNC 0x004052e0 END
 
-// !FUNC 0x00405370 BEGIN
 void CStaticText::SetLabel(CDsString text) {
     label = text;
     if (style.flags & TextStyle::Fit) {
@@ -339,9 +259,7 @@ void CStaticText::SetLabel(CDsString text) {
     }
     Invalidate(0, false);
 }
-// !FUNC 0x00405370 END
 
-// !FUNC 0x00405440 BEGIN
 void CStaticText::SetLayout(int charSpacing, int lineSpacing) {
     style.charSpacing = charSpacing;
     style.lineSpacing = lineSpacing;
@@ -354,9 +272,7 @@ void CStaticText::SetLayout(int charSpacing, int lineSpacing) {
         Invalidate(0, false);
     }
 }
-// !FUNC 0x00405440 END
 
-// !FUNC 0x004054d0 BEGIN
 void CStaticText::Render() {
     if (!customColor) {
         style.color = ControlColor::FocusTint;
@@ -368,18 +284,11 @@ void CStaticText::Render() {
     font->LayOutAndRender(DisplayText(label), &area, surface, style);
     style.color = CDSFont::TextStyle::UseGlyphColors;
 }
-// !FUNC 0x004054d0 END
 
-// !FUNC 0x00406450 BEGIN
 void* __cdecl CStaticText::CreateObject() {
     return new CStaticText;
 }
-// !FUNC 0x00406450 END
 
-// !FUNC 0x004064c0 BEGIN
-// !FUNC 0x004064c0 END
-
-// !FUNC 0x00406a50 BEGIN
 CStaticText::CStaticText(CDSImage::Point origin, CDsString text, uint charSpacing, uint fontId) {
     for (int i = 0; i < StyleColorCount; ++i)
         styleColors[i] = TextStyle::UseGlyphColors;
@@ -396,9 +305,7 @@ CStaticText::CStaticText(CDSImage::Point origin, CDsString text, uint charSpacin
     customColor = false;
     CStaticText_SetStyle(defaultTextColors, StyleColorCount);
 }
-// !FUNC 0x00406a50 END
 
-// !FUNC 0x00406ba0 BEGIN
 CStaticText::CStaticText(ViewRect area, CDsString text, int charSpacing, int options, uint fontId) {
     uint* colors = styleColors;
     for (int i = 0; i < StyleColorCount; ++i)
@@ -413,13 +320,11 @@ CStaticText::CStaticText(ViewRect area, CDsString text, int charSpacing, int opt
     customColor = false;
     CStaticText_SetStyle(defaultTextColors, StyleColorCount);
 }
-// !FUNC 0x00406ba0 END
 
 static inline uchar WindowKeyState(int key) {
     return dsApp->keyState[key];
 }
 
-// !FUNC 0x00403d60 BEGIN
 bool CWindow::CDSView_OnKeyDown(uchar key, bool systemKey) {
     switch (key) {
     case VK_TAB:
@@ -440,20 +345,16 @@ bool CWindow::CDSView_OnKeyDown(uchar key, bool systemKey) {
     }
     return handled;
 }
-// !FUNC 0x00403d60 END
 
-// !FUNC 0x004049b0 BEGIN
 ClassRegEntry* CWindow::GetObjectClassTable() {
     return &windowClass;
 }
-// !FUNC 0x004049b0 END
 
 static inline void Inset(CDSRect& area, int border) {
     area.Offset(border, border);
     area.BottomRight().Offset(-2 * border, -2 * border);
 }
 
-// !FUNC 0x00404e80 BEGIN
 void DrawFrame(IDSImage* buffer, const RECT& bounds, int alpha, uint fill) {
     CDSRect area = bounds;
     buffer->DrawRectOutline(&area, ControlColor::FrameEdge, alpha);
@@ -466,69 +367,35 @@ void DrawFrame(IDSImage* buffer, const RECT& bounds, int alpha, uint fill) {
         buffer->FillRect(&area, fill, alpha);
     }
 }
-// !FUNC 0x00404e80 END
 
-// !FUNC 0x00405560 BEGIN
 CWindow::CWindow(ViewRect rect, bool paintBackground) {
     rect.CopyTo(bounds);
     fillBackground = paintBackground;
     EnableEvents(CDSEventRecord::AllEvents);
     EnableOptions(Focusable);
 }
-// !FUNC 0x00405560 END
 
-// !FUNC 0x004055c0 BEGIN
 void CWindow::Render() {
     CDSImage::Raster* buffer = dsApp->GetBackBuffer();
     if (fillBackground)
         DrawFrame(buffer, screenBounds, ControlColor::WindowOpacity, 0);
     CDSView::Render();
 }
-// !FUNC 0x004055c0 END
 
-// !FUNC 0x004064e0 BEGIN
 void* __cdecl CWindow::Create() {
     return new CWindow;
 }
-// !FUNC 0x004064e0 END
 
-// !FUNC 0x0040bc10 BEGIN
-// !FUNC 0x0040bc10 END
-
-// !FUNC 0x0040be20 BEGIN
-// !FUNC 0x0040be20 END
-
-// !FUNC 0x0040c540 BEGIN
-// !FUNC 0x0040c540 END
-
-// !FUNC 0x0040f120 BEGIN
-// !FUNC 0x0040f120 END
-
-// !FUNC 0x0042ccd0 BEGIN
 bool CWindow::FocusSibling(bool forward) {
     CDSView* target = FindNextFocusable(forward);
     if (target)
         return target->AcquireKeyboardFocus();
     return true;
 }
-// !FUNC 0x0042ccd0 END
 
-// !FUNC 0x00401910 BEGIN
-// !FUNC 0x00401910 END
-
-// !FUNC 0x0047b0e0 BEGIN
 ClassRegEntry windowClass(CWindow::ClassId, &viewClass, CWindow::Create);
-// !FUNC 0x0047b0e0 END
 
-// !FUNC 0x0047de90 BEGIN
-// !FUNC 0x0047de90 END
-
-// !FUNC 0x0047b110 BEGIN
 ClassRegEntry buttonClass(CButton::ClassId, &viewClass, CButton::CreateObject);
-// !FUNC 0x0047b110 END
-
-// !FUNC 0x0047dea0 BEGIN
-// !FUNC 0x0047dea0 END
 
 void CButton::OnMouseEnter(const int*) {
     Invalidate(0, false);
@@ -538,16 +405,13 @@ void CButton::OnMouseLeave(const int*) {
     Invalidate(0, false);
 }
 
-// !FUNC 0x004030b0 BEGIN
 void CButton::PlayClickSound() {
     if (clickSound != Silent) {
         CDSAudioPlayer::PlayAndRelease(
             CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, clickSound, 0, 0, true), false);
     }
 }
-// !FUNC 0x004030b0 END
 
-// !FUNC 0x004030e0 BEGIN
 void CButton::OnMouseDown(const int*, ushort buttons) {
     if (buttons == MK_LBUTTON && AcquireKeyboardFocus()) {
         pressed = true;
@@ -556,9 +420,7 @@ void CButton::OnMouseDown(const int*, ushort buttons) {
         Invalidate(0, false);
     }
 }
-// !FUNC 0x004030e0 END
 
-// !FUNC 0x00403f20 BEGIN
 void CButton::OnMouseUp(const int* point, ushort buttons) {
     if ((buttons & MK_LBUTTON) && pressed) {
         pressed = false;
@@ -568,9 +430,7 @@ void CButton::OnMouseUp(const int* point, ushort buttons) {
             PostEventIfPresent(parent, CDSEventRecord::Command, command, 0, 0);
     }
 }
-// !FUNC 0x00403f20 END
 
-// !FUNC 0x00403f90 BEGIN
 bool CButton::CDSView_OnKeyDown(uchar key, bool systemKey) {
     if (pressed || systemKey || (dsApp->keyState[VK_CONTROL] & CDSApp::AnyKeyDown))
         return false;
@@ -590,9 +450,7 @@ bool CButton::CDSView_OnKeyDown(uchar key, bool systemKey) {
     }
     return false;
 }
-// !FUNC 0x00403f90 END
 
-// !FUNC 0x00404060 BEGIN
 void CButton::OnEvent(ushort message, uint, uint) {
     if (!pressed && message == CDSEventRecord::DefaultAction && defaultButton &&
         (viewFlags & (Visible | Disabled)) == Visible) {
@@ -600,33 +458,15 @@ void CButton::OnEvent(ushort message, uint, uint) {
         PlayClickSound();
     }
 }
-// !FUNC 0x00404060 END
 
-// !FUNC 0x00404b10 BEGIN
 CButton::CButton() {}
-// !FUNC 0x00404b10 END
 
-// !FUNC 0x00404ba0 BEGIN
 ClassRegEntry* CButton::GetObjectClassTable() {
     return &buttonClass;
 }
 
-// !FUNC 0x00404ba0 END
-
-// !FUNC 0x00404bb0 BEGIN
-// !FUNC 0x00404bb0 END
-
-// !FUNC 0x00404bc0 BEGIN
-// !FUNC 0x00404bc0 END
-
-// !FUNC 0x00404bd0 BEGIN
-// !FUNC 0x00404bd0 END
-
-// !FUNC 0x00405600 BEGIN
 CButton::~CButton() {}
-// !FUNC 0x00405600 END
 
-// !FUNC 0x004056b0 BEGIN
 void CButton::Render() {
     int color = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
     if (color != ControlColor::FocusTint) {
@@ -658,18 +498,11 @@ void CButton::Render() {
         style.color = CDSFont::TextStyle::UseGlyphColors;
     }
 }
-// !FUNC 0x004056b0 END
 
-// !FUNC 0x00406600 BEGIN
 void* __cdecl CButton::CreateObject() {
     return new CButton;
 }
-// !FUNC 0x00406600 END
 
-// !FUNC 0x00406670 BEGIN
-// !FUNC 0x00406670 END
-
-// !FUNC 0x004087f0 BEGIN
 CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId,
                  bool isDefault, int sound, void* imageResources) {
     IDSStorage* catalog = dsApp->resources;
@@ -695,52 +528,27 @@ CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId,
                  CDSEventRecord::MouseUp | CDSEventRecord::Notify);
     EnableOptions(Focusable);
 }
-// !FUNC 0x004087f0 END
 
-// !FUNC 0x00403120 BEGIN
 void CScroller::OnTimer(uint) {
     Invalidate(0, false);
     pendingScrolls = 0;
     Scheduler_SuspendSlot(ScrollTimer);
 }
-// !FUNC 0x00403120 END
 
-// !FUNC 0x004033d0 BEGIN
 CScroller::CScroller()
     : horizontal(0), vertical(0) {}
-// !FUNC 0x004033d0 END
 
-// !FUNC 0x00403470 BEGIN
 ClassRegEntry* CScroller::GetObjectClassTable() {
     return &scrollerClass;
 }
-// !FUNC 0x00403470 END
 
-// !FUNC 0x00403480 BEGIN
-// !FUNC 0x00403480 END
-
-// !FUNC 0x00403490 BEGIN
-// !FUNC 0x00403490 END
-
-// !FUNC 0x004034b0 BEGIN
-// !FUNC 0x004034b0 END
-
-// !FUNC 0x004034c0 BEGIN
-// !FUNC 0x004034c0 END
-
-// !FUNC 0x004034e0 BEGIN
-// !FUNC 0x004034e0 END
-
-// !FUNC 0x004040c0 BEGIN
 void CScroller::ResetScrollSchedulerSlot() {
     if (Scheduler_GetEventSlot(ScrollTimer)->IsSuspended())
         Scheduler_ResumeSlot(ScrollTimer, EventSlot::Now);
     Scheduler_SetEventLastFireMs(ScrollTimer, EventSlot::Now);
     ++pendingScrolls;
 }
-// !FUNC 0x004040c0 END
 
-// !FUNC 0x00404110 BEGIN
 void CScroller::OnEvent(ushort eventId, uint sender, uint data) {
     CDSView::OnEvent(eventId, sender, data);
     if (eventId == CDSEventRecord::ScrollChanged) {
@@ -753,18 +561,11 @@ void CScroller::OnEvent(ushort eventId, uint sender, uint data) {
         }
     }
 }
-// !FUNC 0x00404110 END
 
-// !FUNC 0x00404be0 BEGIN
 void* __cdecl CScroller::CreateObject() {
     return new CScroller;
 }
-// !FUNC 0x00404be0 END
 
-// !FUNC 0x00404de0 BEGIN
-// !FUNC 0x00404de0 END
-
-// !FUNC 0x004057c0 BEGIN
 void CScroller::Render() {
     CDSView::Render();
     IDSImage* surface = dsApp->GetBackBuffer();
@@ -783,9 +584,7 @@ void CScroller::Render() {
         surface->SetClip(previous);
     }
 }
-// !FUNC 0x004057c0 END
 
-// !FUNC 0x00405930 BEGIN
 bool CScroller::CDSView_OnKeyDown(uchar key, bool systemKey) {
     if (horizontal->HandlePageKeys(key, systemKey))
         return true;
@@ -793,16 +592,12 @@ bool CScroller::CDSView_OnKeyDown(uchar key, bool systemKey) {
         return true;
     return false;
 }
-// !FUNC 0x00405930 END
 
-// !FUNC 0x00405af0 BEGIN
 void CScroller::CDSView_SetRect(CDSRect* rect) {
     CDSView::CDSView_SetRect(rect);
     UpdateScrollbars(bounds);
 }
-// !FUNC 0x00405af0 END
 
-// !FUNC 0x00406cc0 BEGIN
 bool CScroller::CDSView_OnKeyUp(uchar key, bool systemKey) {
     if (horizontal->ReleasePageKeys(key, systemKey))
         return true;
@@ -810,9 +605,7 @@ bool CScroller::CDSView_OnKeyUp(uchar key, bool systemKey) {
         return true;
     return false;
 }
-// !FUNC 0x00406cc0 END
 
-// !FUNC 0x004089c0 BEGIN
 CScroller::CScroller(ViewRect area) {
     bounds.SetOrigin(area.topLeft);
     bounds.SetCorner(area.bottomRight.x, area.bottomRight.y);
@@ -842,15 +635,7 @@ CScroller::CScroller(ViewRect area) {
     Scheduler_RegisterEventSlot(ScrollTimer, ScrollDelayMs, EventSlot::Suspended | EventSlot::Repeat);
     pendingScrolls = 0;
 }
-// !FUNC 0x004089c0 END
 
-// !FUNC 0x004229a0 BEGIN
-// !FUNC 0x004229a0 END
-
-// !FUNC 0x00402e20 BEGIN
-// !FUNC 0x00402e20 END
-
-// !FUNC 0x00405970 BEGIN
 void CScroller::UpdateScrollbars(const RECT& area) {
     const RECT& bar = vertical->GetBounds();
     int thickness = bar.right - bar.left;
@@ -874,22 +659,11 @@ void CScroller::UpdateScrollbars(const RECT& area) {
     offset.x = horizontal->Value();
     scroll = offset;
 }
-// !FUNC 0x00405970 END
 
-// !FUNC 0x0047b140 BEGIN
 ClassRegEntry scrollerClass(CScroller::ClassId, &viewClass, CScroller::CreateObject);
-// !FUNC 0x0047b140 END
 
-// !FUNC 0x0047deb0 BEGIN
-// !FUNC 0x0047deb0 END
-
-// !FUNC 0x0047b170 BEGIN
 CDSInterfaceLink scrollerUpdatedLink(&scrollerClass, &updatedInterface,
     CastClassInterface<CScroller, IDSUpdated>);
-// !FUNC 0x0047b170 END
-
-// !FUNC 0x0047dec0 BEGIN
-// !FUNC 0x0047dec0 END
 
 CDSObject* CScroller::GetOwner() {
     return this;
@@ -899,14 +673,11 @@ void CScroller::ReleaseObject() {
     delete this;
 }
 
-// !FUNC 0x00404100 BEGIN
 int CScroller::GetScrollbarThickness() {
     const RECT& track = horizontal->GetBounds();
     return track.bottom - track.top;
 }
-// !FUNC 0x00404100 END
 
-// !FUNC 0x00404180 BEGIN
 void CScroller::GetContentRect(CDSRect* rect) {
     rect->SetOrigin(screenBounds.left + FrameWidth, screenBounds.top + FrameWidth);
     rect->BottomRight().Set(screenBounds.right - FrameWidth, screenBounds.bottom - FrameWidth);
@@ -916,9 +687,7 @@ void CScroller::GetContentRect(CDSRect* rect) {
     if (vertical->IsVisible())
         rect->right -= thickness;
 }
-// !FUNC 0x00404180 END
 
-// !FUNC 0x004041e0 BEGIN
 void CListViewer::CListViewer_GetContentAreaSize(ContentSize* size) {
     int clientHeight = Height();
     size->width = Width();
@@ -931,18 +700,14 @@ void CListViewer::CListViewer_GetContentAreaSize(ContentSize* size) {
     if (vertical->IsVisible())
         size->width -= thickness;
 }
-// !FUNC 0x004041e0 END
 
-// !FUNC 0x00404240 BEGIN
 void CListViewer::GetVisibleRect(CDSRect* rect) {
     ContentSize client;
     CListViewer_GetContentAreaSize(&client);
     rect->SetOrigin(scroll);
     rect->BottomRight().Set(rect->left + client.width, rect->top + client.height);
 }
-// !FUNC 0x00404240 END
 
-// !FUNC 0x00404290 BEGIN
 void CListViewer::CListViewer_IndexToItemRect(int index, RECT* rect) {
     if (layoutFlags & ByColumn) {
         int rows = extent.y / itemSize.y;
@@ -960,18 +725,14 @@ void CListViewer::CListViewer_IndexToItemRect(int index, RECT* rect) {
     rect->right = right;
     rect->bottom = bottom;
 }
-// !FUNC 0x00404290 END
 
-// !FUNC 0x00404320 BEGIN
 void CListViewer::InvalidateItem(Item* item) {
     CDSRect rect(0, 0, 0, 0);
     CListViewer_IndexToItemRect(item->index, &rect);
     rect.Offset(FrameWidth - scroll.x, FrameWidth - scroll.y);
     Invalidate(&rect, false);
 }
-// !FUNC 0x00404320 END
 
-// !FUNC 0x00404390 BEGIN
 void CListViewer::UpdateContentSize(const RECT& area) {
     if (!items.size) {
         extent.Set(0, 0);
@@ -1023,9 +784,7 @@ void CListViewer::UpdateContentSize(const RECT& area) {
     extent.x *= itemSize.x;
     extent.y *= itemSize.y;
 }
-// !FUNC 0x00404390 END
 
-// !FUNC 0x004044f0 BEGIN
 void CListViewer::MapPointToContent(CDSImage::Point* result, const int* point) {
     result->Set(point);
     int dx = scroll.x - screenBounds.left - FrameWidth;
@@ -1033,25 +792,19 @@ void CListViewer::MapPointToContent(CDSImage::Point* result, const int* point) {
     result->x += dx;
     result->y += dy;
 }
-// !FUNC 0x004044f0 END
 
-// !FUNC 0x004058f0 BEGIN
 void CListViewer::SetScrollbarValues(int x, int y) {
     if (horizontal->IsVisible())
         horizontal->CScrollBar_SetValue(x);
     if (vertical->IsVisible())
         vertical->CScrollBar_SetValue(y);
 }
-// !FUNC 0x004058f0 END
 
-// !FUNC 0x00405b10 BEGIN
 void CListViewer::SetItemSize(int width, int height) {
     itemSize.Set(width, height);
     UpdateContentSize(bounds);
 }
-// !FUNC 0x00405b10 END
 
-// !FUNC 0x00405b30 BEGIN
 CListViewer::Item* CListViewer::HitTestItem(int x, int y) {
     int index;
     if (layoutFlags & ByColumn) {
@@ -1069,17 +822,13 @@ CListViewer::Item* CListViewer::HitTestItem(int x, int y) {
     }
     return index >= 0 && index < items.size ? ItemAt(index) : 0;
 }
-// !FUNC 0x00405b30 END
 
-// !FUNC 0x00405bc0 BEGIN
 void CListViewer::ReindexItemsFrom(int index) {
     int count = items.size;
     for (; index < count; ++index)
         ItemAt(index)->index = index;
 }
-// !FUNC 0x00405bc0 END
 
-// !FUNC 0x00405bf0 BEGIN
 void CListViewer::ClearSelectedItems() {
     if (layoutFlags & NoSelection)
         return;
@@ -1091,9 +840,7 @@ void CListViewer::ClearSelectedItems() {
     }
     selected.Clear();
 }
-// !FUNC 0x00405bf0 END
 
-// !FUNC 0x00405c40 BEGIN
 void CListViewer::ClearContent() {
     ClearSelectedItems();
     int remaining = items.size;
@@ -1105,9 +852,7 @@ void CListViewer::ClearContent() {
     extent.Set(0, 0);
     UpdateScrollbars(bounds);
 }
-// !FUNC 0x00405c40 END
 
-// !FUNC 0x00405ca0 BEGIN
 bool CListViewer::ScrollToItem(int index) {
     CDSRect rect(0, 0, 0, 0);
     ContentSize client;
@@ -1136,22 +881,16 @@ bool CListViewer::ScrollToItem(int index) {
     }
     return false;
 }
-// !FUNC 0x00405ca0 END
 
-// !FUNC 0x00405dd0 BEGIN
 void CListViewer::CDSView_SetRect(CDSRect* rect) {
     UpdateContentSize(*rect);
     CScroller::CDSView_SetRect(rect);
 }
-// !FUNC 0x00405dd0 END
 
-// !FUNC 0x00405df0 BEGIN
 CListViewer::Item* CListViewer::FirstVisibleItem() {
     return HitTestItem(scroll.x, scroll.y);
 }
-// !FUNC 0x00405df0 END
 
-// !FUNC 0x00405e10 BEGIN
 CListViewer::Item* CListViewer::NextVisibleItem(const Item* current) {
     int next = current->index + 1;
     if (next >= items.size)
@@ -1161,9 +900,7 @@ CListViewer::Item* CListViewer::NextVisibleItem(const Item* current) {
     GetVisibleRect(&visible);
     return rect.Overlaps(visible) ? ItemAt(next) : 0;
 }
-// !FUNC 0x00405e10 END
 
-// !FUNC 0x00406d00 BEGIN
 void CListViewer::RenderContent(const RECT& area) {
     int tint = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
     CDSRect rect(0, 0, 0, 0), visible(0, 0, 0, 0);
@@ -1189,9 +926,7 @@ void CListViewer::RenderContent(const RECT& area) {
     }
     surface->SetClip(previous);
 }
-// !FUNC 0x00406d00 END
 
-// !FUNC 0x00407710 BEGIN
 void CListViewer::InsertItemAt(CItemInfo* item, int index) {
     if (index == Append)
         index = items.size;
@@ -1201,37 +936,17 @@ void CListViewer::InsertItemAt(CItemInfo* item, int index) {
     UpdateScrollbars(bounds);
     Invalidate(0, false);
 }
-// !FUNC 0x00407710 END
 
-// !FUNC 0x00407f50 BEGIN
 CListViewer::CListViewer() {}
-// !FUNC 0x00407f50 END
 
-// !FUNC 0x00407fd0 BEGIN
 ClassRegEntry* CListViewer::GetObjectClassTable() {
     return &listViewerClass;
 }
-// !FUNC 0x00407fd0 END
 
-// !FUNC 0x00407fe0 BEGIN
-// !FUNC 0x00407fe0 END
-
-// !FUNC 0x00407ff0 BEGIN
-// !FUNC 0x00407ff0 END
-
-// !FUNC 0x00408000 BEGIN
-// !FUNC 0x00408000 END
-
-// !FUNC 0x00408010 BEGIN
-// !FUNC 0x00408010 END
-
-// !FUNC 0x00408020 BEGIN
 CListViewer::~CListViewer() {
     ClearContent();
 }
-// !FUNC 0x00408020 END
 
-// !FUNC 0x004080d0 BEGIN
 void CListViewer::SetItemSelected(int index, uchar select) {
     if ((layoutFlags & NoSelection) || index < 0 || index >= items.size)
         return;
@@ -1252,9 +967,7 @@ void CListViewer::SetItemSelected(int index, uchar select) {
     if (!ScrollToItem(index))
         InvalidateItem(item);
 }
-// !FUNC 0x004080d0 END
 
-// !FUNC 0x004081a0 BEGIN
 void CListViewer::OnMouseDown(const int* point, ushort) {
     if (AcquireKeyboardFocus() && !(layoutFlags & NoSelection)) {
         CDSImage::Point location;
@@ -1264,97 +977,51 @@ void CListViewer::OnMouseDown(const int* point, ushort) {
             SetItemSelected(item->index, true);
     }
 }
-// !FUNC 0x004081a0 END
 
-// !FUNC 0x00408330 BEGIN
-// !FUNC 0x00408330 END
-
-// !FUNC 0x00408c00 BEGIN
 CListViewer::CListViewer(ViewRect area, CDSImage::Point size, uint flags) : CScroller(area) {
     itemSize = size;
     layoutFlags = flags;
     UpdateContentSize(bounds);
 }
-// !FUNC 0x00408c00 END
 
-// !FUNC 0x004082c0 BEGIN
 void* __cdecl CListViewer::CreateObject() {
     return new CListViewer;
 }
-// !FUNC 0x004082c0 END
 
-// !FUNC 0x0047b1a0 BEGIN
 ClassRegEntry listViewerClass(CListViewer::ClassId, &scrollerClass, CListViewer::CreateObject);
-// !FUNC 0x0047b1a0 END
 
-// !FUNC 0x0047ded0 BEGIN
-// !FUNC 0x0047ded0 END
-
-// !FUNC 0x0047b1d0 BEGIN
 ClassRegEntry itemInfoClass(CItemInfo::ClassId, &objectClass, CItemInfo::CreateObject);
-// !FUNC 0x0047b1d0 END
 
-// !FUNC 0x0047dee0 BEGIN
-// !FUNC 0x0047dee0 END
-
-// !FUNC 0x00403500 BEGIN
 ClassRegEntry* CItemInfo::GetObjectClassTable() {
     return &itemInfoClass;
 }
-// !FUNC 0x00403500 END
 
-// !FUNC 0x00434b10 BEGIN
 CDSObject* CItemInfo::GetOwner() {
     return this;
 }
-// !FUNC 0x00434b10 END
 
-// !FUNC 0x00404c50 BEGIN
 void* CItemInfo::CreateObject() {
     return new CItemInfo;
 }
-// !FUNC 0x00404c50 END
 
-// !FUNC 0x0047b200 BEGIN
 ClassRegEntry listBoxItemClass(CListBoxItem::ClassId, &itemInfoClass, CListBoxItem::CreateObject);
-// !FUNC 0x0047b200 END
 
-// !FUNC 0x0047def0 BEGIN
-// !FUNC 0x0047def0 END
-
-// !FUNC 0x00404c70 BEGIN
 ClassRegEntry* CListBoxItem::GetObjectClassTable() { return &listBoxItemClass; }
-// !FUNC 0x00404c70 END
 
-// !FUNC 0x00404cb0 BEGIN
-// !FUNC 0x00404cb0 END
-
-// !FUNC 0x004066c0 BEGIN
-// !FUNC 0x004066c0 END
-
-// !FUNC 0x0040b640 BEGIN
 CListBoxItem::CListBoxItem(CDsString label)
     : CItemInfo(), text(label) {}
-// !FUNC 0x0040b640 END
 
-// !FUNC 0x0040b6d0 BEGIN
 CListBoxItem::CListBoxItem(CDsString label, uint data)
     : CItemInfo(data), text(label) {}
-// !FUNC 0x0040b6d0 END
 
-// !FUNC 0x00404c80 BEGIN
 CDsString CListBoxItem::GetItemText() const {
     return text;
 }
-// !FUNC 0x00404c80 END
 
-// !FUNC 0x00406690 BEGIN
 void* CListBoxItem::CreateObject() {
     return new CListBoxItem;
 }
-// !FUNC 0x00406690 END
 
-// !FUNC 0x00405fc0 BEGIN
 void CListBox::RenderItem(const RECT& bounds, const CItemInfo* entry) {
     const CListBoxItem* item = static_cast<const CListBoxItem*>(entry);
     if (!item->IsSelected())
@@ -1367,36 +1034,17 @@ void CListBox::RenderItem(const RECT& bounds, const CItemInfo* entry) {
     Font()->LayOutAndRender(text, &area, raster, style);
     style.color = CDSFont::TextStyle::UseGlyphColors;
 }
-// !FUNC 0x00405fc0 END
 
-// !FUNC 0x00408200 BEGIN
 CListBox::~CListBox() {}
-// !FUNC 0x00408200 END
 
-// !FUNC 0x00408290 BEGIN
 ClassRegEntry* CListBox::GetObjectClassTable() {
     return &listBoxClass;
 }
-// !FUNC 0x00408290 END
 
-// !FUNC 0x004082a0 BEGIN
-// !FUNC 0x004082a0 END
-// !FUNC 0x004082b0 BEGIN
-// !FUNC 0x004082b0 END
-// !FUNC 0x0040b130 BEGIN
-// !FUNC 0x0040b130 END
-// !FUNC 0x0040d0a0 BEGIN
-// !FUNC 0x0040d0a0 END
-// !FUNC 0x00408350 BEGIN
-// !FUNC 0x00408350 END
-
-// !FUNC 0x00408df0 BEGIN
 void* __cdecl CListBox::Create() {
     return new CListBox;
 }
-// !FUNC 0x00408df0 END
 
-// !FUNC 0x00408cc0 BEGIN
 CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     : CListViewer(bounds, CDSImage::Point(itemWidth, RowHeight), layoutFlags) {
     font.Reset(static_cast<CDSFont*>(dsApp->resources->GetResource(CStaticText::DefaultFont, 0)));
@@ -1405,59 +1053,32 @@ CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     style.SetSpacing(1, 0);
     style.colors = defaultTextColors;
 }
-// !FUNC 0x00408cc0 END
 
-// !FUNC 0x0047b230 BEGIN
 ClassRegEntry listBoxClass(CListBox::ClassId, &listViewerClass, CListBox::Create);
-// !FUNC 0x0047b230 END
 
-// !FUNC 0x0047df00 BEGIN
-// !FUNC 0x0047df00 END
-
-// !FUNC 0x00403150 BEGIN
 void CEdit::OnTimer(uint) {
     showCaret = !showCaret;
     Invalidate(0, false);
 }
-// !FUNC 0x00403150 END
 
-// !FUNC 0x00403170 BEGIN
 void CEdit::SaveViewData(void* data) {
     *static_cast<CDsString*>(data) = text;
 }
-// !FUNC 0x00403170 END
 
-// !FUNC 0x00403190 BEGIN
 uint CEdit::GetViewDataSize() { return sizeof(CDsString); }
-// !FUNC 0x00403190 END
 
-// !FUNC 0x00404530 BEGIN
 uint CEdit::MeasureCharWidth(uchar character) {
     return font->GetCharWidth(character, style);
 }
-// !FUNC 0x00404530 END
 
-// !FUNC 0x00404d10 BEGIN
 CEdit::CEdit() : caretBounds(0, 0, 0, 0) {}
-// !FUNC 0x00404d10 END
 
-// !FUNC 0x00404dc0 BEGIN
 ClassRegEntry* CEdit::GetObjectClassTable() {
     return &editClass;
 }
-// !FUNC 0x00404dc0 END
 
-// !FUNC 0x00404dd0 BEGIN
-// !FUNC 0x00404dd0 END
-
-// !FUNC 0x00404df0 BEGIN
-// !FUNC 0x00404df0 END
-
-// !FUNC 0x00406050 BEGIN
 CEdit::~CEdit() {}
-// !FUNC 0x00406050 END
 
-// !FUNC 0x00406100 BEGIN
 void CEdit::Render() {
     IDSImage* surface = dsApp->GetBackBuffer();
     int color = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
@@ -1484,23 +1105,14 @@ void CEdit::Render() {
         surface->FillRect(&cursor, ControlColor::Text, ControlColor::CaretOpacity);
     }
 }
-// !FUNC 0x00406100 END
 
-// !FUNC 0x00406230 BEGIN
 CDsString CEdit::CharacterText(uchar character) {
     wchar_t result[] = {character, 0};
     return CDsString(result);
 }
-// !FUNC 0x00406230 END
 
-// !FUNC 0x00406270 BEGIN
 bool CEdit::AcceptText(CDsString) { return true; }
-// !FUNC 0x00406270 END
 
-// !FUNC 0x00406760 BEGIN
-// !FUNC 0x00406760 END
-
-// !FUNC 0x00406eb0 BEGIN
 bool CEdit::MoveCaret(int position) {
     int length = text.Length();
     int clipped = position > length ? length : position;
@@ -1517,17 +1129,13 @@ bool CEdit::MoveCaret(int position) {
     }
     return false;
 }
-// !FUNC 0x00406eb0 END
 
-// !FUNC 0x00407020 BEGIN
 void CEdit::RepositionCaret() {
     int position = caretPosition;
     caretPosition = NoCaret;
     MoveCaret(position);
 }
-// !FUNC 0x00407020 END
 
-// !FUNC 0x00407040 BEGIN
 void CEdit::OnEvent(ushort message, uint first, uint second) {
     CDSView::OnEvent(message, first, second);
     if (message == CDSEventRecord::FocusGained && first == reinterpret_cast<uint>(this)) {
@@ -1540,9 +1148,7 @@ void CEdit::OnEvent(ushort message, uint first, uint second) {
         Scheduler_SuspendSlot(BlinkTimer);
     }
 }
-// !FUNC 0x00407040 END
 
-// !FUNC 0x004070c0 BEGIN
 bool CEdit::SetText(CDsString value, bool updateCaret) {
     if (text.Compare(value)) {
         CDSRect extent(0, 0, 0, 0);
@@ -1560,9 +1166,7 @@ bool CEdit::SetText(CDsString value, bool updateCaret) {
     }
     return true;
 }
-// !FUNC 0x004070c0 END
 
-// !FUNC 0x00407760 BEGIN
 CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint fontId)
     : caretBounds(0, 0, 0, 0) {
     typedef CDSFont::TextStyle TextStyle;
@@ -1587,7 +1191,6 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint 
     Scheduler_RegisterEventSlot(BlinkTimer, BlinkIntervalMs,
                                 EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
 }
-// !FUNC 0x00407760 END
 
 inline void CEdit::ResetBlink() {
     showCaret = true;
@@ -1595,7 +1198,6 @@ inline void CEdit::ResetBlink() {
     Invalidate(0, false);
 }
 
-// !FUNC 0x004078f0 BEGIN
 bool CEdit::CDSView_OnKeyDown(uchar key, bool systemKey) {
     if (systemKey || dsApp->keyState[VK_CONTROL])
         return false;
@@ -1648,9 +1250,7 @@ bool CEdit::CDSView_OnKeyDown(uchar key, bool systemKey) {
         ResetBlink();
     return changed;
 }
-// !FUNC 0x004078f0 END
 
-// !FUNC 0x00407b40 BEGIN
 bool CEdit::CDSView_OnChar(uchar character) {
     if (character < ' ')
         return false;
@@ -1678,40 +1278,19 @@ bool CEdit::CDSView_OnChar(uchar character) {
         ResetBlink();
     return accepted;
 }
-// !FUNC 0x00407b40 END
 
-// !FUNC 0x00407d20 BEGIN
 void CEdit::LoadViewData(const void* data) {
     SetText(*static_cast<const CDsString*>(data), true);
 }
-// !FUNC 0x00407d20 END
 
-// !FUNC 0x0040ba00 BEGIN
-// !FUNC 0x0040ba00 END
-
-// !FUNC 0x0040ba10 BEGIN
-// !FUNC 0x0040ba10 END
-
-// !FUNC 0x004066e0 BEGIN
 void* __cdecl CEdit::CreateObject() {
     return new CEdit;
 }
-// !FUNC 0x004066e0 END
 
-// !FUNC 0x0047b260 BEGIN
 ClassRegEntry editClass(CEdit::ClassId, &viewClass, CEdit::CreateObject);
-// !FUNC 0x0047b260 END
 
-// !FUNC 0x0047df10 BEGIN
-// !FUNC 0x0047df10 END
-
-// !FUNC 0x0047b290 BEGIN
 CDSInterfaceLink editUpdatedLink(&editClass, &updatedInterface,
     CastClassInterface<CEdit, IDSUpdated>);
-// !FUNC 0x0047b290 END
-
-// !FUNC 0x0047df20 BEGIN
-// !FUNC 0x0047df20 END
 
 CDSObject* CEdit::GetOwner() {
     return this;
@@ -1721,73 +1300,50 @@ void CEdit::ReleaseObject() {
     delete this;
 }
 
-// !FUNC 0x004031a0 BEGIN
 void CNumEdit::SaveViewData(void* data) {
     *static_cast<int*>(data) = value;
 }
-// !FUNC 0x004031a0 END
 
-// !FUNC 0x00404550 BEGIN
 bool CNumEdit::CanLoseFocus(int reason) {
     if (IsVisible() && static_cast<ushort>(reason) == CDSEventRecord::Accept)
         return value >= minimum && value <= maximum;
     return true;
 }
-// !FUNC 0x00404550 END
 
-// !FUNC 0x00406290 BEGIN
 bool CNumEdit::AcceptText(CDsString proposed) {
     value = proposed.ToInt();
     return true;
 }
-// !FUNC 0x00406290 END
 
-// !FUNC 0x00406750 BEGIN
 ClassRegEntry* CNumEdit::GetObjectClassTable() {
     return &numEditClass;
 }
-// !FUNC 0x00406750 END
 
-// !FUNC 0x00407220 BEGIN
 void CNumEdit::CNumEdit_SetValue(int number) {
     CDsString formatted;
     formatted.Assign(number);
     SetText(formatted, true);
 }
-// !FUNC 0x00407220 END
 
-// !FUNC 0x004073e0 BEGIN
 void* __cdecl CNumEdit::CreateObject() {
     return new CNumEdit;
 }
-// !FUNC 0x004073e0 END
 
-// !FUNC 0x00407d50 BEGIN
 CNumEdit::CNumEdit(ViewRect rect, int lengthLimit, int lower, int upper, uint charSpacing)
     : CEdit(rect, lengthLimit, charSpacing, CDSFont::TextStyle::Left, CStaticText::DefaultFont) {
     EnableOptions(ValidateOnExit);
     value = minimum = lower;
     maximum = upper;
 }
-// !FUNC 0x00407d50 END
 
-// !FUNC 0x00407de0 BEGIN
 bool CNumEdit::CDSView_OnChar(uchar character) {
     if (character >= '0' && character <= '9')
         return CEdit::CDSView_OnChar(character);
     return false;
 }
-// !FUNC 0x00407de0 END
 
-// !FUNC 0x00407e00 BEGIN
 void CNumEdit::LoadViewData(const void* data) {
     CNumEdit_SetValue(*static_cast<const int*>(data));
 }
-// !FUNC 0x00407e00 END
 
-// !FUNC 0x0047b2c0 BEGIN
 ClassRegEntry numEditClass(CNumEdit::ClassId, &editClass, CNumEdit::CreateObject);
-// !FUNC 0x0047b2c0 END
-
-// !FUNC 0x0047df30 BEGIN
-// !FUNC 0x0047df30 END

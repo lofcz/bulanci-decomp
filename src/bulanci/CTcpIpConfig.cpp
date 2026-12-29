@@ -1,22 +1,13 @@
 #include "CTcpIpConfig.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
-
-// !PROLOGUE BEGIN
 #include "CDSAudioBank.h"
 #include "CStaticText.h"
 #include "CEdit.h"
 #include "CButton.h"
-// !PROLOGUE END
 
-// !FUNC 0x0047b530 BEGIN
 ClassRegEntry tcpIpConfigClass(CTcpIpConfig::ClassId, &windowClass, CTcpIpConfig::CreateObject);
-// !FUNC 0x0047b530 END
 
-// !FUNC 0x0047e000 BEGIN
-// !FUNC 0x0047e000 END
-
-// !FUNC 0x0040c060 BEGIN
 CTcpIpConfig::CTcpIpConfig() : CWindow(ViewRect(0, 0, 312, 160), true) {
     const int centered = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle;
     CDSView_AddChild(new CStaticText(ViewRect(20, 20, 292, 60), gameTexts[GameText::EnterAddress],
@@ -31,17 +22,11 @@ CTcpIpConfig::CTcpIpConfig() : CWindow(ViewRect(0, 0, 312, 160), true) {
     bounds.MoveTo(300, 0);
     EnableOptions(CenterVertically);
 }
-// !FUNC 0x0040c060 END
 
-// !FUNC 0x0040c2c0 BEGIN
 ClassRegEntry* CTcpIpConfig::GetObjectClassTable() {
     return &tcpIpConfigClass;
 }
-// !FUNC 0x0040c2c0 END
 
-// !FUNC 0x0040e810 BEGIN
 void* CTcpIpConfig::CreateObject() {
     return new CTcpIpConfig;
 }
-// !FUNC 0x0040e810 END
-

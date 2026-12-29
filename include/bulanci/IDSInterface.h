@@ -1,9 +1,7 @@
-#ifndef BULANCI_IDS_INTERFACE_H
-#define BULANCI_IDS_INTERFACE_H
+#pragma once
 
 #include "CDSObject.h"
 
-// Type descriptors 0x4ae22c and 0x4ae280 have no standalone vtables.
 class __declspec(novtable) IDSInterface {
 public:
     virtual CDSClassRegistry* GetInterfaceTypeInfo() = 0;
@@ -11,9 +9,7 @@ public:
     virtual void ReleaseObject() = 0;
     virtual ~IDSInterface() {}
 
-    // !DECL 0x0042ea80 BEGIN
-    /* 42EA80 */ void AddRef();
-    // !DECL 0x0042ea80 END
+    void AddRef();
 
     void Release() { ReleaseObject(); }
 };
@@ -26,9 +22,7 @@ public:
     IDSReferenced() : refCount(1) {}
     void AddRef() { ++refCount; }
 
-    // !DECL 0x00401600 BEGIN
-    /* 401600 */ virtual CDSClassRegistry* GetInterfaceTypeInfo();
-    // !DECL 0x00401600 END
+    virtual CDSClassRegistry* GetInterfaceTypeInfo();
 
     void ReleaseRef() {
         if (refCount == 1) {
@@ -42,5 +36,3 @@ public:
 
 STATIC_ASSERT(sizeof(IDSInterface) == 4);
 STATIC_ASSERT(sizeof(IDSReferenced) == 8);
-
-#endif

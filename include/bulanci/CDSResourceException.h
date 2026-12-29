@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDS_RESOURCE_EXCEPTION_H
-#define BULANCI_CDS_RESOURCE_EXCEPTION_H
+#pragma once
 
 #include "CDSException.h"
 #include "CDsString.h"
@@ -7,7 +6,6 @@
 class CDSResourceException : public CDSException {
     uint resourceKey;
     CDsString message;
-
 public:
     enum { ClassId = 0xa };
 
@@ -22,5 +20,3 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CDSResourceException) == 0x44);
-
-#endif

@@ -1,6 +1,4 @@
 #include "CDSFont.h"
-
-// !PROLOGUE BEGIN
 #include "IDSStream.h"
 #include "ViewRect.h"
 #include "CDSMemoryException.h"
@@ -11,44 +9,29 @@ struct TextLine {
     int width;
     int alignment;
 };
-// !PROLOGUE END
 
-// !FUNC 0x0047d590 BEGIN
 ClassRegEntry fontClass(CDSFont::ClassId, &imageClass, CDSFont::CreateObject);
-// !FUNC 0x0047d590 END
 
-// !FUNC 0x0047eb60 BEGIN
-// !FUNC 0x0047eb60 END
-
-// !FUNC 0x00437510 BEGIN
 ClassRegEntry* CDSFont::GetObjectClassTable() {
     return &fontClass;
 }
-// !FUNC 0x00437510 END
 
-// !FUNC 0x00437560 BEGIN
 void* CDSFont::CreateObject() {
     return new CDSFont;
 }
-// !FUNC 0x00437560 END
 
-// !FUNC 0x004372b0 BEGIN
 void CDSFont::Deserialize(IDSStream* stream) {
     CDSImage::Deserialize(stream);
     stream->ReadBytes(&defaultWidth, sizeof(defaultWidth) + sizeof(lineHeight));
     stream->ReadBytes(glyphs, sizeof(glyphs));
 }
-// !FUNC 0x004372b0 END
 
-// !FUNC 0x004372f0 BEGIN
 void CDSFont::Serialize(IDSStream* stream) {
     CDSImage::Serialize(stream);
     stream->WriteBytes(&defaultWidth, sizeof(defaultWidth) + sizeof(lineHeight));
     stream->WriteBytes(glyphs, sizeof(glyphs));
 }
-// !FUNC 0x004372f0 END
 
-// !FUNC 0x00437330 BEGIN
 uint CDSFont::GetCharWidth(uchar ch, uchar* flags) {
     if (flags && (*flags & TextStyle::Monospace))
         return glyphs['W'].width;
@@ -57,9 +40,7 @@ uint CDSFont::GetCharWidth(uchar ch, uchar* flags) {
         return width;
     return defaultWidth / 4;
 }
-// !FUNC 0x00437330 END
 
-// !FUNC 0x00437370 BEGIN
 void CDSFont::DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* style, const uint* options) {
     const Glyph& glyph = glyphs[ch];
     if (glyph.width) {
@@ -78,9 +59,7 @@ void CDSFont::DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* sty
     }
     *x += GetCharWidth(ch, *style) + style->charSpacing;
 }
-// !FUNC 0x00437370 END
 
-// !FUNC 0x004375e0 BEGIN
 void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surface, uint* flags) {
     TextStyle& style = *reinterpret_cast<TextStyle*>(flags);
     CDsFontNarrowConversion narrow(text);
@@ -220,4 +199,3 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
         }
     }
 }
-// !FUNC 0x004375e0 END

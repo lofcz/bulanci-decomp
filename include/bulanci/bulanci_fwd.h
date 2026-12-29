@@ -1,4 +1,3 @@
-/* Shared forward declarations for pointer types in the recovered signatures. */
 class ATL;
 class CAnim;
 class CBitmap;
@@ -118,7 +117,6 @@ class bad_alloc;
 class bad_exception;
 class exception;
 class type_info;
-/* Ghidra namespace types used in mapping.csv but absent from unit headers */
 class CDSPtrSlotVec;
 class CDSChain_full;
 class DPEnumSessionInfo;
@@ -149,4 +147,3 @@ struct HPALETTE__;
 struct HRSRC__;
 struct HGLOBAL__;
 struct HLOCAL__;
-/* tagRECT / HINSTANCE__ / HKEY__ forward decls only — typedefs live in globals.h */

@@ -1,6 +1,4 @@
 #include "CDirectKeyb.h"
-
-// !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
 #include "CDSSimpleException.h"
 #include "GameText.h"
@@ -45,9 +43,7 @@ struct IDirectInputW : IUnknown {
 extern "C" HRESULT __stdcall DirectInputCreateW(HINSTANCE, DWORD, IDirectInputW**, IUnknown*);
 extern "C" const GUID GUID_SysKeyboard;
 extern "C" const _DIDATAFORMAT c_dfDIKeyboard;
-// !PROLOGUE END
 
-// !FUNC 0x004121d0 BEGIN
 CDirectKeyb::CDirectKeyb() {
     enum { InputCreated = 1, DeviceCreated = 2 };
     int created = 0;
@@ -73,53 +69,31 @@ CDirectKeyb::CDirectKeyb() {
         throw;
     }
 }
-// !FUNC 0x004121d0 END
 
-// !FUNC 0x00412302 BEGIN
-// !FUNC 0x00412302 END
-
-// !FUNC 0x00412340 BEGIN
 ClassRegEntry* CDirectKeyb::GetObjectClassTable() {
     return &directKeyboardClass;
 }
-// !FUNC 0x00412340 END
 
-// !FUNC 0x00412350 BEGIN
 CDirectKeyb::~CDirectKeyb() {
     device->Unacquire();
     device->Release();
     directInput->Release();
 }
-// !FUNC 0x00412350 END
 
-// !FUNC 0x004123d0 BEGIN
 void* __cdecl CDirectKeyb::CreateObject() {
     return new CDirectKeyb;
 }
-// !FUNC 0x004123d0 END
 
-// !FUNC 0x00412440 BEGIN
-// !FUNC 0x00412440 END
-
-// !FUNC 0x00412160 BEGIN
 void CDirectKeyb::CDirectKeyb_PollKeyboard() {
     memcpy(previous, current, sizeof(current));
     if (FAILED(device->GetDeviceState(sizeof(current), current)))
         CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
 }
-// !FUNC 0x00412160 END
 
-// !FUNC 0x004121a0 BEGIN
 CDirectKeyb::KeyEdge CDirectKeyb::CDirectKeyb_GetKeyEdge(uchar scanCode) {
     if (current[scanCode] == previous[scanCode])
         return Unchanged;
     return (current[scanCode] & KeyDown) == KeyDown ? Pressed : Released;
 }
-// !FUNC 0x004121a0 END
 
-// !FUNC 0x0047ba40 BEGIN
 ClassRegEntry directKeyboardClass(0x810, &objectClass, CDirectKeyb::CreateObject);
-// !FUNC 0x0047ba40 END
-
-// !FUNC 0x0047e1b0 BEGIN
-// !FUNC 0x0047e1b0 END

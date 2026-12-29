@@ -7,25 +7,11 @@
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
 
-// !FUNC 0x0047b5f0 BEGIN
 ClassRegEntry startGame1Class(CStartGame1::ClassId, &windowClass, CStartGame1::CreateObject);
-// !FUNC 0x0047b5f0 END
 
-// !FUNC 0x0047e040 BEGIN
-// !FUNC 0x0047e040 END
-
-// !FUNC 0x0047b620 BEGIN
 CDSInterfaceLink startGame1Updated(&startGame1Class, &updatedInterface,
     CastClassInterface<CStartGame1, IDSUpdated>);
-// !FUNC 0x0047b620 END
 
-// !FUNC 0x0047e050 BEGIN
-// !FUNC 0x0047e050 END
-
-// !FUNC 0x0040a830 BEGIN
-// !FUNC 0x0040a830 END
-
-// !FUNC 0x0040a860 BEGIN
 void CStartGame1::CStartGame1_ApplyHostJoinVisibility() {
     if (totalPlayers->GetSelected() == OnePlayer && sessionMode->GetSelected() == CreateGame) {
         connectionType->Hide();
@@ -39,9 +25,7 @@ void CStartGame1::CStartGame1_ApplyHostJoinVisibility() {
         connectionHeader->Hide();
     }
 }
-// !FUNC 0x0040a860 END
 
-// !FUNC 0x0040a970 BEGIN
 void CStartGame1::CStartGame1_ApplyJoinModeVisibility(uchar mode) {
     if (mode == CreateGame) {
         totalPlayers->Show();
@@ -53,9 +37,7 @@ void CStartGame1::CStartGame1_ApplyJoinModeVisibility(uchar mode) {
     ApplyLocalPlayersConstraints();
     CStartGame1_ApplyHostJoinVisibility();
 }
-// !FUNC 0x0040a970 END
 
-// !FUNC 0x0040ae00 BEGIN
 void CStartGame1::OnTimer(uint) {
     if (startPrompt) {
         if (startPrompt->IsVisible())
@@ -64,9 +46,7 @@ void CStartGame1::OnTimer(uint) {
             startPrompt->Show();
     }
 }
-// !FUNC 0x0040ae00 END
 
-// !FUNC 0x0040ae30 BEGIN
 void CStartGame1::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second) {
     if (message == GameEvent::RadioChanged) {
         CRadio* sender = reinterpret_cast<CRadio*>(first);
@@ -80,18 +60,14 @@ void CStartGame1::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint 
         CDSView::CDSApp_BroadcastSyntheticEventToChildren(message, first, second);
     }
 }
-// !FUNC 0x0040ae30 END
 
-// !FUNC 0x0040ae90 BEGIN
 void CStartGame1::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
     if (message == GameEvent::OpenSession)
         PostEventIfPresent(parent, CDSEventRecord::Command, GameEvent::OpenSession, 0, 0);
     else
         CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
 }
-// !FUNC 0x0040ae90 END
 
-// !FUNC 0x0040c650 BEGIN
 void CStartGame1::CStartGame1_BuildUi(bool redraw) {
     typedef CDSImage::Point Point;
     ClearAllChildren();
@@ -133,33 +109,11 @@ void CStartGame1::CStartGame1_BuildUi(bool redraw) {
     if (redraw)
         Invalidate(0, false);
 }
-// !FUNC 0x0040c650 END
 
-// !FUNC 0x0040f4b0 BEGIN
 ClassRegEntry* CStartGame1::GetObjectClassTable() {
     return &startGame1Class;
 }
-// !FUNC 0x0040f4b0 END
 
-// !FUNC 0x0040f4c0 BEGIN
-// !FUNC 0x0040f4c0 END
-
-// !FUNC 0x0040f4d0 BEGIN
-// !FUNC 0x0040f4d0 END
-
-// !FUNC 0x0040f4e0 BEGIN
-// !FUNC 0x0040f4e0 END
-
-// !FUNC 0x0040f4f0 BEGIN
-// !FUNC 0x0040f4f0 END
-
-// !FUNC 0x0040f500 BEGIN
-// !FUNC 0x0040f500 END
-
-// !FUNC 0x0040f560 BEGIN
-// !FUNC 0x0040f560 END
-
-// !FUNC 0x0040a8c0 BEGIN
 void CStartGame1::ApplyLocalPlayersConstraints() {
     if (totalPlayers->GetSelected() == OnePlayer && sessionMode->GetSelected() == CreateGame) {
         localPlayers->SetSelected(OnePlayer);
@@ -175,23 +129,16 @@ void CStartGame1::ApplyLocalPlayersConstraints() {
             localPlayers->SetSelected(TwoPlayers);
     }
 }
-// !FUNC 0x0040a8c0 END
 
-// !FUNC 0x0040a9d0 BEGIN
 void CStartGame1::OnTotalPlayersChange(uchar) {
     ApplyLocalPlayersConstraints();
     CStartGame1_ApplyHostJoinVisibility();
 }
-// !FUNC 0x0040a9d0 END
 
-// !FUNC 0x0040a9f0 BEGIN
 void CStartGame1::OnLocalPlayersChange(uchar) {
     CStartGame1_ApplyHostJoinVisibility();
 }
-// !FUNC 0x0040a9f0 END
 
-// !FUNC 0x0040fb90 BEGIN
 void* CStartGame1::CreateObject() {
     return new CStartGame1;
 }
-// !FUNC 0x0040fb90 END

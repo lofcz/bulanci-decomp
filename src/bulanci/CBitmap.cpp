@@ -1,8 +1,5 @@
 #include "CBitmap.h"
-
-// !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
-// !PROLOGUE END
 #include "CGaming.h"
 #include "CObstacle.h"
 #include "CShot.h"
@@ -33,29 +30,12 @@ static inline int ClampSpeed(int value) {
     return MinSpeedPercent > capped ? MinSpeedPercent : capped;
 }
 
-// !FUNC 0x00416640 BEGIN
 uchar CBulanek::GetAmmoForKind(uchar kind) const {
     return ammo[kind];
 }
-// !FUNC 0x00416640 END
 
-// !FUNC 0x00418d70 BEGIN
 CBulanek::CBulanek() {}
-// !FUNC 0x00418d70 END
 
-// !FUNC 0x00418ea0 BEGIN
-// !FUNC 0x00418ea0 END
-
-// !FUNC 0x00418eb0 BEGIN
-// !FUNC 0x00418eb0 END
-
-// !FUNC 0x00418ec0 BEGIN
-// !FUNC 0x00418ec0 END
-
-// !FUNC 0x00418ee0 BEGIN
-// !FUNC 0x00418ee0 END
-
-// !FUNC 0x0041adb0 BEGIN
 CBulanek::~CBulanek() {
     ReleaseAudioPlayerRef(deathSound);
     ReleaseAudioPlayerRef(hitQuip);
@@ -63,12 +43,7 @@ CBulanek::~CBulanek() {
     image->Unsubscribe(this);
     weapon->ReleaseObject();
 }
-// !FUNC 0x0041adb0 END
 
-// !FUNC 0x0041bc20 BEGIN
-// !FUNC 0x0041bc20 END
-
-// !FUNC 0x0041e4b0 BEGIN
 CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int direction,
                    int teamColor, int hits, int speedPercent, int weaponKind) {
     speedPercent = ClampSpeed(speedPercent);
@@ -180,12 +155,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
         Scheduler_RegisterEventSlot(TeleportTimer, 0, flags);
     }
 }
-// !FUNC 0x0041e4b0 END
 
-// !FUNC 0x00416510 BEGIN
-// !FUNC 0x00416510 END
-
-// !FUNC 0x00416590 BEGIN
 void CGameView::CGameView_InitGamingFields() {
     depthSorted = false;
     active = false;
@@ -193,94 +163,54 @@ void CGameView::CGameView_InitGamingFields() {
     slot = GameSlot::None;
     gaming = NULL;
 }
-// !FUNC 0x00416590 END
 
-// !FUNC 0x00416480 BEGIN
-// !FUNC 0x00416480 END
-
-// !FUNC 0x00418c60 BEGIN
 void* CGameView::CreateObject() {
     return new CGameView;
 }
-// !FUNC 0x00418c60 END
 
-// !FUNC 0x00419070 BEGIN
 CBitmap::CBitmap() {
     SetOwner(this);
 }
-// !FUNC 0x00419070 END
 
-// !FUNC 0x00419120 BEGIN
 ClassRegEntry* CBitmap::GetObjectClassTable() {
     return &bitmapClass;
 }
-// !FUNC 0x00419120 END
 
-// !FUNC 0x00419140 BEGIN
-// !FUNC 0x00419140 END
-
-// !FUNC 0x00419160 BEGIN
-// !FUNC 0x00419160 END
-
-// !FUNC 0x00419170 BEGIN
-// !FUNC 0x00419170 END
-
-// !FUNC 0x00419180 BEGIN
-// !FUNC 0x00419180 END
-
-// !FUNC 0x00419190 BEGIN
-// !FUNC 0x00419190 END
-
-// !FUNC 0x0041a780 BEGIN
 void* __cdecl CBitmap::CreateObject() {
     return new CBitmap;
 }
-// !FUNC 0x0041a780 END
 
-// !FUNC 0x00419130 BEGIN
 void CBitmap::Render() {
     DrawImage();
 }
-// !FUNC 0x00419130 END
 
-// !FUNC 0x004191a0 BEGIN
 CBitmap::CBitmap(int x, int y, CDSImage::Raster* source)
     : IDSBitmap(source) {
     bounds.SetOrigin(x, y);
     SetOwner(this);
 }
-// !FUNC 0x004191a0 END
 
-// !FUNC 0x00419280 BEGIN
 void CBitmap::OnFrameTime(CDSImage::Raster*, ushort time) {
     CGaming* arena = gaming;
     if (slot == GameSlot::None || !arena || arena->MissingFlags(Modal))
         return;
     arena->FireBitmapEvent(this, time);
 }
-// !FUNC 0x00419280 END
 
-// !FUNC 0x00416f60 BEGIN
 CObstacle::CObstacle() {
     bounds.SetOrigin(0, 0);
     bounds.SetCorner(0, 0);
 }
-// !FUNC 0x00416f60 END
 
-// !FUNC 0x00416fc0 BEGIN
 CObstacle::CObstacle(const RECT& rect) {
     bounds.SetOrigin(0, 0);
     bounds.SetCorner(0, 0);
     collision = rect;
     active = true;
 }
-// !FUNC 0x00416fc0 END
 
-// !FUNC 0x00417030 BEGIN
 CShot::CShot() {}
-// !FUNC 0x00417030 END
 
-// !FUNC 0x0041edf0 BEGIN
 CShot::CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction,
              uchar owner, uchar kind, const CGaming::BulletFrameSet* custom) {
     enum { FlightStepMs = 50, ShotDepth = 15, MaxSpread = 4 };
@@ -306,33 +236,7 @@ CShot::CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction,
     if (shotType >= Burst)
         spread = rand() * (2 * MaxSpread + 1) / (RAND_MAX + 1) - MaxSpread;
 }
-// !FUNC 0x0041edf0 END
 
-// !FUNC 0x00417150 BEGIN
-// !FUNC 0x00417150 END
-
-// !FUNC 0x00417160 BEGIN
-// !FUNC 0x00417160 END
-
-// !FUNC 0x00417170 BEGIN
-// !FUNC 0x00417170 END
-
-// !FUNC 0x00417180 BEGIN
-// !FUNC 0x00417180 END
-
-// !FUNC 0x004170f0 BEGIN
-// !FUNC 0x004170f0 END
-
-// !FUNC 0x00417190 BEGIN
-// !FUNC 0x00417190 END
-
-// !FUNC 0x0041a980 BEGIN
-// !FUNC 0x0041a980 END
-
-// !FUNC 0x00418ed0 BEGIN
-// !FUNC 0x00418ed0 END
-
-// !FUNC 0x004212b0 BEGIN
 void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
     enum { BurstEndFrame = 3, TeleportChance = 40 };
     bool teleported = false;
@@ -380,19 +284,8 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
         }
     }
 }
-// !FUNC 0x004212b0 END
 
-// !FUNC 0x0047bd80 BEGIN
 ClassRegEntry bitmapClass(CBitmap::ClassId, &gameViewClass, CBitmap::CreateObject);
-// !FUNC 0x0047bd80 END
 
-// !FUNC 0x0047e2c0 BEGIN
-// !FUNC 0x0047e2c0 END
-
-// !FUNC 0x0047bdb0 BEGIN
 CDSInterfaceLink bitmapInterfaceLink(&bitmapClass, &bitmapInterface,
     CastClassInterface<CBitmap, IDSBitmap>);
-// !FUNC 0x0047bdb0 END
-
-// !FUNC 0x0047e2d0 BEGIN
-// !FUNC 0x0047e2d0 END

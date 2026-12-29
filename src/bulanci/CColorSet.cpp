@@ -4,12 +4,7 @@
 #include "CDSApp.h"
 #include "CDSClassRegistry.h"
 
-// !FUNC 0x0047b650 BEGIN
 ClassRegEntry colorSetClass(CColorSet::ClassId, &viewClass, CColorSet::Create);
-// !FUNC 0x0047b650 END
-
-// !FUNC 0x0047e060 BEGIN
-// !FUNC 0x0047e060 END
 
 uint CColorSet::GetViewDataSize() {
     return sizeof(colorIndex);
@@ -19,7 +14,6 @@ void CColorSet::SaveViewData(void* data) {
     *static_cast<uchar*>(data) = colorIndex;
 }
 
-// !FUNC 0x0040aed0 BEGIN
 void CColorSet::Render() {
     const RECT& rect = screenBounds;
     ushort state = viewFlags & Focused;
@@ -41,27 +35,11 @@ void CColorSet::Render() {
         canvas->DrawRectOutline(&area, 0xeeeeee, tint);
     }
 }
-// !FUNC 0x0040aed0 END
 
-// !FUNC 0x0040b780 BEGIN
 ClassRegEntry* CColorSet::GetObjectClassTable() {
     return &colorSetClass;
 }
-// !FUNC 0x0040b780 END
 
-// !FUNC 0x0040b790 BEGIN
-// !FUNC 0x0040b790 END
-
-// !FUNC 0x0040b7a0 BEGIN
-// !FUNC 0x0040b7a0 END
-
-// !FUNC 0x0040b7b0 BEGIN
-// !FUNC 0x0040b7b0 END
-
-// !FUNC 0x0040b7c0 BEGIN
-// !FUNC 0x0040b7c0 END
-
-// !FUNC 0x0040cc60 BEGIN
 void CColorSet::SetColorIndex(uchar index) {
     if (index > ColorCount - 1)
         index = ColorCount - 1;
@@ -72,24 +50,15 @@ void CColorSet::SetColorIndex(uchar index) {
                            (colorIndex << 8) + player, 0);
     }
 }
-// !FUNC 0x0040cc60 END
 
-// !FUNC 0x0040ccc0 BEGIN
 void CColorSet::LoadViewData(const void* data) {
     SetColorIndex(*static_cast<const uchar*>(data));
 }
-// !FUNC 0x0040ccc0 END
 
-// !FUNC 0x0040e9f0 BEGIN
 void* __cdecl CColorSet::Create() {
     return new CColorSet;
 }
-// !FUNC 0x0040e9f0 END
 
-// !FUNC 0x0040ea80 BEGIN
-// !FUNC 0x0040ea80 END
-
-// !FUNC 0x0040f580 BEGIN
 void CColorSet::OnMouseDown(const int* point, ushort) {
     if (!AcquireKeyboardFocus())
         return;
@@ -102,9 +71,7 @@ void CColorSet::OnMouseDown(const int* point, ushort) {
     local.y = (clippedY < 0 ? 0 : clippedY) / CellHeight;
     SetColorIndex(static_cast<uchar>(local.y * Columns + local.x));
 }
-// !FUNC 0x0040f580 END
 
-// !FUNC 0x0040ffd0 BEGIN
 CColorSet::CColorSet(int x, int y, uchar playerIndex) {
     CDSRect& rect = bounds;
     rect.SetOrigin(x, y);
@@ -120,5 +87,3 @@ CColorSet::CColorSet(int x, int y, uchar playerIndex) {
     rect.SetCorner(right, bottom);
     EnableEvents(CDSEventRecord::MouseDown);
 }
-// !FUNC 0x0040ffd0 END
-

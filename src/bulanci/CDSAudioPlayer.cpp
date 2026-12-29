@@ -7,49 +7,21 @@
 int channelAttenuation[CDSAudioPlayer::ChannelCount];
 bool channelAttenuationInitialized;
 
-// !FUNC 0x0047d7d0 BEGIN
 CDynPtrArray activePlayers;
-// !FUNC 0x0047d7d0 END
 
-// !FUNC 0x0047ec70 BEGIN
-// !FUNC 0x0047ec70 END
-
-// !FUNC 0x0047d7e0 BEGIN
 CDSCriticalSection audioPlayerLock;
-// !FUNC 0x0047d7e0 END
 
-// !FUNC 0x0047ec30 BEGIN
-// !FUNC 0x0047ec30 END
-
-// !FUNC 0x0047d800 BEGIN
 CDynPtrArray activeAudioPlayers;
-// !FUNC 0x0047d800 END
 
-// !FUNC 0x0047ec90 BEGIN
-// !FUNC 0x0047ec90 END
-
-// !FUNC 0x0047d810 BEGIN
 ClassRegEntry audioPlayerClass(CDSAudioPlayer::ClassId, &objectClass, CDSAudioPlayer::CreateObject);
-// !FUNC 0x0047d810 END
 
-// !FUNC 0x0047ec40 BEGIN
-// !FUNC 0x0047ec40 END
-
-// !FUNC 0x0047d840 BEGIN
 CDSInterfaceLink audioPlayerReferenced(&audioPlayerClass, &referencedInterface,
     CastClassInterface<CDSAudioPlayer, IDSReferenced>);
-// !FUNC 0x0047d840 END
 
-// !FUNC 0x0047ec50 BEGIN
-// !FUNC 0x0047ec50 END
-
-// !FUNC 0x0043a630 BEGIN
 void* __cdecl CDSAudioPlayer::CreateObject() {
     return new CDSAudioPlayer;
 }
-// !FUNC 0x0043a630 END
 
-// !FUNC 0x0043aa70 BEGIN
 void CDSAudioPlayer::ResumePlayback() {
     CDSAudioPlayer_Stop(true);
     ApplyEffectiveVolume(false);
@@ -62,16 +34,12 @@ void CDSAudioPlayer::ResumePlayback() {
     AddRef();
     notifyOnCompletion = true;
 }
-// !FUNC 0x0043aa70 END
 
-// !FUNC 0x004223c0 BEGIN
 void CDSAudioPlayer::PlayAndRelease(CDSAudioPlayer* player, bool loop) {
     player->CDSAudioPlayer_Play(loop);
     player->ReleaseObject();
 }
-// !FUNC 0x004223c0 END
 
-// !FUNC 0x004223e0 BEGIN
 void CDSAudioPlayer::SetPanPreview(int balance) {
     const int attenuationStep = 50;
     int levels[2];
@@ -79,41 +47,31 @@ void CDSAudioPlayer::SetPanPreview(int balance) {
     levels[MusicChannel - 1] = balance > 0 ? balance * -attenuationStep : DSBVOLUME_MAX;
     ApplyPanTable(levels, sizeof(levels) / sizeof(*levels));
 }
-// !FUNC 0x004223e0 END
 
-// !FUNC 0x0043a0d0 BEGIN
 void CDSAudioPlayer::SetVolumePercent(int percent) {
     volumePercent = percent;
     ApplyEffectiveVolume(false);
 }
-// !FUNC 0x0043a0d0 END
 
-// !FUNC 0x0043a030 BEGIN
 void CDSAudioPlayer::SetPan(long pan) {
     if (soundBuffer)
         CDSDirectSound::CheckResult(soundBuffer->SetPan(pan));
 }
-// !FUNC 0x0043a030 END
 
-// !FUNC 0x0043a5e0 BEGIN
 void CDSAudioPlayer::ApplyPanTable(const int* levels, int count) {
     memcpy(channelAttenuation, levels, count * sizeof(*levels));
     channelAttenuationInitialized = true;
     for (int i = activePlayers.size; i; )
         static_cast<CDSAudioPlayer*>(activePlayers[--i])->ApplyEffectiveVolume(false);
 }
-// !FUNC 0x0043a5e0 END
 
-// !FUNC 0x0043a590 BEGIN
 void CDSAudioPlayer::StopAll() {
     for (int i = activePlayers.size; i; )
         static_cast<CDSAudioPlayer*>(activePlayers[--i])->CDSAudioPlayer_Stop(true);
     while (activePlayers.size)
         dsApp->PumpTick();
 }
-// !FUNC 0x0043a590 END
 
-// !FUNC 0x0043a4f0 BEGIN
 CDSAudioPlayer::CDSAudioPlayer() {
     video = 0;
     soundBuffer = 0;
@@ -137,18 +95,11 @@ CDSAudioPlayer::CDSAudioPlayer() {
     }
     volumePercent = 100;
 }
-// !FUNC 0x0043a4f0 END
 
-// !FUNC 0x0043a570 BEGIN
 ClassRegEntry* CDSAudioPlayer::GetObjectClassTable() {
     return &audioPlayerClass;
 }
-// !FUNC 0x0043a570 END
 
-// !FUNC 0x0043a580 BEGIN
-// !FUNC 0x0043a580 END
-
-// !FUNC 0x0043a650 BEGIN
 CDSAudioPlayer::~CDSAudioPlayer() {
     if (registeredForRefills) {
         CDSLockGuard guard(&audioPlayerLock);
@@ -162,12 +113,7 @@ CDSAudioPlayer::~CDSAudioPlayer() {
     if (soundBuffer)
         soundBuffer->Release();
 }
-// !FUNC 0x0043a650 END
 
-// !FUNC 0x0043a740 BEGIN
-// !FUNC 0x0043a740 END
-
-// !FUNC 0x0043a060 BEGIN
 void CDSAudioPlayer::ApplyEffectiveVolume(bool force) {
     int attenuation = channel ? channelAttenuation[channel - 1] : DSBVOLUME_MAX;
     int effective = (attenuation - DSBVOLUME_MIN) * volumePercent / 100 + DSBVOLUME_MIN;
@@ -177,9 +123,7 @@ void CDSAudioPlayer::ApplyEffectiveVolume(bool force) {
         appliedVolume = effective;
     }
 }
-// !FUNC 0x0043a060 END
 
-// !FUNC 0x0043a0f0 BEGIN
 bool CDSAudioPlayer::UpdatePlaybackPosition() {
     bool ended = false;
     if (soundBuffer) {
@@ -214,9 +158,7 @@ bool CDSAudioPlayer::UpdatePlaybackPosition() {
     }
     return ended;
 }
-// !FUNC 0x0043a0f0 END
 
-// !FUNC 0x0043a1f0 BEGIN
 bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() {
     bool requestFill = false;
     if (active) {
@@ -282,9 +224,7 @@ bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() {
     }
     return requestFill;
 }
-// !FUNC 0x0043a1f0 END
 
-// !FUNC 0x0043a350 BEGIN
 void CDSAudioPlayer::FillDirectSoundBuffer() {
     refilling = true;
     try {
@@ -315,9 +255,7 @@ void CDSAudioPlayer::FillDirectSoundBuffer() {
     }
     refilling = false;
 }
-// !FUNC 0x0043a350 END
 
-// !FUNC 0x0043a4a0 BEGIN
 void CDSAudioPlayer::CDSAudioPlayer_Stop(uchar notify) {
     if (active) {
         IDirectSoundBuffer* buffer = soundBuffer;
@@ -330,9 +268,7 @@ void CDSAudioPlayer::CDSAudioPlayer_Stop(uchar notify) {
         stopTimeMs = elapsedMilliseconds;
     }
 }
-// !FUNC 0x0043a4a0 END
 
-// !FUNC 0x0043a760 BEGIN
 void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, IDSEventHandler* target, uint channelId) {
     options &= DSBCAPS_STATIC | DSBCAPS_CTRLPAN | DSBCAPS_CTRLVOLUME | DSBCAPS_GETCURRENTPOSITION2;
     if (channelId)
@@ -396,9 +332,7 @@ void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, I
     }
     ApplyEffectiveVolume(true);
 }
-// !FUNC 0x0043a760 END
 
-// !FUNC 0x0043a9d0 BEGIN
 void CDSAudioPlayer::CDSAudioPlayer_Play(uchar loop) {
     CDSAudioPlayer_Stop(true);
     looping = loop;
@@ -414,5 +348,3 @@ void CDSAudioPlayer::CDSAudioPlayer_Play(uchar loop) {
     AddRef();
     notifyOnCompletion = true;
 }
-// !FUNC 0x0043a9d0 END
-

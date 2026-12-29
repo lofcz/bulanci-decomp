@@ -1,7 +1,5 @@
 #include "CDSGZipStream.h"
 #include "CDSAllocator.h"
-
-// !PROLOGUE BEGIN
 #include "_Globals.h"
 #include "CDSClassRegistry.h"
 #include "CDSException.h"
@@ -15,77 +13,35 @@ CDSObject* CDSGZipStream::GetOwner() {
 void CDSGZipStream::ReleaseObject() {
     ReleaseRef();
 }
-// !PROLOGUE END
 
-// !FUNC 0x0047d360 BEGIN
 ClassRegEntry gzipStreamClass(CDSGZipStream::ClassId, &objectClass, CDSGZipStream::CreateObject);
-// !FUNC 0x0047d360 END
 
-// !FUNC 0x0047eaa0 BEGIN
-// !FUNC 0x0047eaa0 END
-
-// !FUNC 0x0047d390 BEGIN
 CDSInterfaceLink gzipStreamReferenced(&gzipStreamClass, &referencedInterface,
     CastClassInterface<CDSGZipStream, IDSReferenced>);
-// !FUNC 0x0047d390 END
 
-// !FUNC 0x0047eab0 BEGIN
-// !FUNC 0x0047eab0 END
-
-// !FUNC 0x0047d3c0 BEGIN
 CDSInterfaceLink gzipStreamStream(&gzipStreamClass, &streamInterface,
     CastClassInterface<CDSGZipStream, IDSStream>);
-// !FUNC 0x0047d3c0 END
 
-// !FUNC 0x0047eac0 BEGIN
-// !FUNC 0x0047eac0 END
-
-// !FUNC 0x0047d3f0 BEGIN
 CDSInterfaceLink gzipStreamClonable(&gzipStreamClass, &clonableInterface,
     CastClassInterface<CDSGZipStream, IDSClonable>);
-// !FUNC 0x0047d3f0 END
 
-// !FUNC 0x0047ead0 BEGIN
-// !FUNC 0x0047ead0 END
-
-// !FUNC 0x00409030 BEGIN
 void CDSGZipStream::Close() {
     CloseInt();
     flags = Closed;
 }
-// !FUNC 0x00409030 END
 
-// !FUNC 0x004098a0 BEGIN
 CDSGZipStream::~CDSGZipStream() {
     CloseInt();
 }
-// !FUNC 0x004098a0 END
 
-// !FUNC 0x00409960 BEGIN
 ClassRegEntry* CDSGZipStream::GetObjectClassTable() {
     return &gzipStreamClass;
 }
-// !FUNC 0x00409960 END
 
-// !FUNC 0x00409980 BEGIN
-// !FUNC 0x00409980 END
-
-// !FUNC 0x00409990 BEGIN
-// !FUNC 0x00409990 END
-
-// !FUNC 0x004099a0 BEGIN
-// !FUNC 0x004099a0 END
-
-// !FUNC 0x004099b0 BEGIN
 CDsString CDSGZipStream::GetStreamName() {
     return backingStream->GetStreamName();
 }
-// !FUNC 0x004099b0 END
 
-// !FUNC 0x004099d0 BEGIN
-// !FUNC 0x004099d0 END
-
-// !FUNC 0x00434e30 BEGIN
 int CDSGZipStream::Decompress(void* output, const void* input,
                               uint* outputSize, uint inputSize) {
     z_stream stream;
@@ -110,9 +66,7 @@ int CDSGZipStream::Decompress(void* output, const void* input,
     }
     return result;
 }
-// !FUNC 0x00434e30 END
 
-// !FUNC 0x00434ee0 BEGIN
 int CDSGZipStream::Compress(void* output, const void* input,
                             uint* outputSize, uint inputSize) {
     z_stream stream;
@@ -137,15 +91,11 @@ int CDSGZipStream::Compress(void* output, const void* input,
     }
     return result;
 }
-// !FUNC 0x00434ee0 END
 
-// !FUNC 0x00434f90 BEGIN
 void CDSGZipStream::UnlockRegion(longlong, longlong) {
     RaiseUnsupportedOperation(UnlockError);
 }
-// !FUNC 0x00434f90 END
 
-// !FUNC 0x00435050 BEGIN
 void CDSGZipStream::ReadBufferAt(longlong target) {
     uint index = static_cast<uint>(target / BlockSize);
     blockOffset = static_cast<longlong>(index) * BlockSize;
@@ -169,9 +119,7 @@ void CDSGZipStream::ReadBufferAt(longlong target) {
         backingStream->ReadBytes(block.get(), storedSize);
     }
 }
-// !FUNC 0x00435050 END
 
-// !FUNC 0x00435140 BEGIN
 void CDSGZipStream::WriteBuffer() {
     longlong* offsets = blockTable->offsets;
     backingStream->Seek(baseOffset + offsets[blockIndex], SeekFromStart);
@@ -192,9 +140,7 @@ void CDSGZipStream::WriteBuffer() {
     blockLength = 0;
     blockOffset += BlockSize;
 }
-// !FUNC 0x00435140 END
 
-// !FUNC 0x00435220 BEGIN
 void CDSGZipStream::ReadBytes(void* destination, uint size) {
     if (!blockTable)
         _Globals::ThrowStreamErrorNoReturn(ClosedError, this, 0);
@@ -212,9 +158,7 @@ void CDSGZipStream::ReadBytes(void* destination, uint size) {
         out += count;
     }
 }
-// !FUNC 0x00435220 END
 
-// !FUNC 0x004352e0 BEGIN
 void CDSGZipStream::WriteBytes(const void* source, uint count) {
     if (!blockTable)
         _Globals::ThrowStreamErrorNoReturn(ClosedError, this, 0);
@@ -232,25 +176,19 @@ void CDSGZipStream::WriteBytes(const void* source, uint count) {
         blockTable->uncompressedSize += chunk;
     }
 }
-// !FUNC 0x004352e0 END
 
-// !FUNC 0x00435360 BEGIN
 longlong CDSGZipStream::GetSize() {
     if (!blockTable)
         _Globals::ThrowStreamErrorNoReturn(ClosedError, this, 0);
     return blockTable->uncompressedSize;
 }
-// !FUNC 0x00435360 END
 
-// !FUNC 0x00435390 BEGIN
 longlong CDSGZipStream::TellPosition() {
     if (!blockTable)
         _Globals::ThrowStreamErrorNoReturn(ClosedError, this, 0);
     return blockOffset + blockPosition;
 }
-// !FUNC 0x00435390 END
 
-// !FUNC 0x004353c0 BEGIN
 void CDSGZipStream::Seek(longlong offset, int origin) {
     if (flags != Read || !blockTable)
         _Globals::ThrowStreamErrorNoReturn(SeekError, this, 0);
@@ -270,9 +208,7 @@ void CDSGZipStream::Seek(longlong offset, int origin) {
         _Globals::ThrowStreamErrorNoReturn(SeekError, this, 0);
     ReadBufferAt(target);
 }
-// !FUNC 0x004353c0 END
 
-// !FUNC 0x004354a0 BEGIN
 void CDSGZipStream::CloseInt() {
     if (!blockTable)
         return;
@@ -295,15 +231,11 @@ void CDSGZipStream::CloseInt() {
     blockTable.Clear();
     backingStream.Clear();
 }
-// !FUNC 0x004354a0 END
 
-// !FUNC 0x00435620 BEGIN
 void* CDSGZipStream::CreateObject() {
     return new CDSGZipStream;
 }
-// !FUNC 0x00435620 END
 
-// !FUNC 0x00435670 BEGIN
 void CDSGZipStream::AllocateBuffers() {
     block.allocate(BlockSize + BufferPadding);
     compressedBlock.allocate(CompressedCapacity);
@@ -312,9 +244,7 @@ void CDSGZipStream::AllocateBuffers() {
     blockOffset = 0;
     blockIndex = NoBlock;
 }
-// !FUNC 0x00435670 END
 
-// !FUNC 0x004356e0 BEGIN
 void CDSGZipStream::Open(IDSStream* source, bool writing) {
     baseOffset = source->TellPosition();
     backingStream.Reset(source);
@@ -357,9 +287,7 @@ void CDSGZipStream::Open(IDSStream* source, bool writing) {
         ReadBufferAt(0);
     }
 }
-// !FUNC 0x004356e0 END
 
-// !FUNC 0x00435960 BEGIN
 CDSGZipStream::CDSGZipStream(IDSStream* source, bool writing) {
     try {
         Open(source, writing);
@@ -371,9 +299,7 @@ CDSGZipStream::CDSGZipStream(IDSStream* source, bool writing) {
         throw;
     }
 }
-// !FUNC 0x00435960 END
 
-// !FUNC 0x00435a20 BEGIN
 void CDSGZipStream::InitClone(CDSGZipStream* other) {
     if (!other || other->flags != Read)
         _Globals::ThrowStreamErrorNoReturn(OpenError, this, 0);
@@ -391,9 +317,7 @@ void CDSGZipStream::InitClone(CDSGZipStream* other) {
     AllocateBuffers();
     ReadBufferAt(0);
 }
-// !FUNC 0x00435a20 END
 
-// !FUNC 0x00435ae0 BEGIN
 CDSGZipStream::CDSGZipStream(CDSGZipStream* other) {
     try {
         InitClone(other);
@@ -405,19 +329,14 @@ CDSGZipStream::CDSGZipStream(CDSGZipStream* other) {
         throw;
     }
 }
-// !FUNC 0x00435ae0 END
 
-// !FUNC 0x00435ba0 BEGIN
 CDSObject* CDSGZipStream::Clone() {
     return new CDSGZipStream(this);
 }
-// !FUNC 0x00435ba0 END
 
-// !FUNC 0x0043bff0 BEGIN
 void CDSGZipStream::LockRegion(longlong, longlong) {
     RaiseUnsupportedOperation(LockError);
 }
-// !FUNC 0x0043bff0 END
 
 void CDSGZipStream::Flush() {
     RaiseUnsupportedOperation(FlushError);

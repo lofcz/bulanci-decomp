@@ -1,5 +1,4 @@
-#ifndef BULANCI_GAME_TEXT_H
-#define BULANCI_GAME_TEXT_H
+#pragma once
 
 namespace GameText {
     enum Id {
@@ -139,5 +138,3 @@ namespace GameText {
         Count
     };
 }
-
-#endif

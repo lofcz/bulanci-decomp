@@ -173,9 +173,4 @@ static const wchar_t* textTable[] = {
 
 STATIC_ASSERT(sizeof(textTable) / sizeof(textTable[0]) == GameText::Count);
 
-// !FUNC 0x0047c2f0 BEGIN
 CDSStaticTexts gameTexts(textTable, GameText::Count);
-// !FUNC 0x0047c2f0 END
-
-// !FUNC 0x0047e4b0 BEGIN
-// !FUNC 0x0047e4b0 END

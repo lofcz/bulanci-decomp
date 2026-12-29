@@ -1,5 +1,4 @@
-#ifndef _C_GAME
-#define _C_GAME
+#pragma once
 
 #include <globals.h>
 #include <Guiddef.h>
@@ -91,104 +90,42 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     uint bonusKeyCount;
 public:
     enum { ClassId = 0x7e0 };
-    // !DECL 0x00412520 BEGIN
     void BeginMessageBuffering();
-    // !DECL 0x00412520 END
-    // !DECL 0x004129c0 BEGIN
     void StartCountdown();
-    // !DECL 0x004129c0 END
-    // !DECL 0x00412fa0 BEGIN
     void CollectPauseTimers(CDynPtrArray* entries);
-    // !DECL 0x00412fa0 END
-    // !DECL 0x00415f80 BEGIN
     void DrainRecordedNetMessages();
-    // !DECL 0x00415f80 END
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
-    // !DECL 0x00416030 BEGIN
     virtual void OnTimer(uint index);
-    // !DECL 0x00416030 END
-    // !DECL 0x00413510 BEGIN
     void ResetForLobby();
-    // !DECL 0x00413510 END
-    // !DECL 0x004130e0 BEGIN
     void ClearSchedulerChildren();
-    // !DECL 0x004130e0 END
-    // !DECL 0x00412460 BEGIN
     void TeardownNetworkSession();
-    // !DECL 0x00412460 END
-    // !DECL 0x00414a80 BEGIN
     CGame();
-    // !DECL 0x00414a80 END
-    // !DECL 0x00415ef0 BEGIN
     static void* __cdecl CreateObject();
-    // !DECL 0x00415ef0 END
-    // !DECL 0x00412df0 BEGIN
     void SendCustomScriptPayload(IDSStream* stream);
-    // !DECL 0x00412df0 END
-    // !DECL 0x00412c70 BEGIN
     void NotifyPlayerColor(uchar player, IDSEventHandler* except, bool send);
-    // !DECL 0x00412c70 END
-    // !DECL 0x00412cd0 BEGIN
     void NotifyGameType(IDSEventHandler* except, bool send);
-    // !DECL 0x00412cd0 END
-    // !DECL 0x00412d40 BEGIN
     void NotifyGameOption(IDSEventHandler* except, bool send);
-    // !DECL 0x00412d40 END
-    // !DECL 0x00412e90 BEGIN
     void SetPlayerColor(uchar player, uchar color, IDSEventHandler* except);
-    // !DECL 0x00412e90 END
-    // !DECL 0x00412ed0 BEGIN
     void SetGameType(uchar gameType, uint value, IDSEventHandler* except);
-    // !DECL 0x00412ed0 END
-    // !DECL 0x00412f10 BEGIN
     void SetGameOption(uchar option, IDSEventHandler* except);
-    // !DECL 0x00412f10 END
-    // !DECL 0x004139b0 BEGIN
     void NotifyPlayerName(uchar player, IDSEventHandler* except, bool send);
-    // !DECL 0x004139b0 END
-    // !DECL 0x00413a80 BEGIN
     void SetPlayerName(uchar player, CDsString name, IDSEventHandler* except);
-    // !DECL 0x00413a80 END
-    // !DECL 0x00414340 BEGIN
     void NotifySelectedLevel(IDSEventHandler* except, bool send);
-    // !DECL 0x00414340 END
-    // !DECL 0x00414420 BEGIN
     void SetSelectedLevel(CDsString name, IDSEventHandler* except);
-    // !DECL 0x00414420 END
-    // !DECL 0x00413560 BEGIN
     CBulanciConfigStore::Level* FindResourceByName(CDsString name);
-    // !DECL 0x00413560 END
-    // !DECL 0x00413b20 BEGIN
     CDSObject* GetResource(uint id);
-    // !DECL 0x00413b20 END
-    // !DECL 0x00413200 BEGIN
     static ColorSeed CopyDefaultPaletteSeed(int team);
-    // !DECL 0x00413200 END
-    // !DECL 0x00413220 BEGIN
     static void BuildPaletteLut(uint* palette, ColorSeed tint);
-    // !DECL 0x00413220 END
-    // !DECL 0x00413c50 BEGIN
     static void BuildTeamPaletteLut(uint* palette, int team);
-    // !DECL 0x00413c50 END
-    // !DECL 0x00412490 BEGIN
     uchar GetMaxAmmoForKind(uchar kind) const;
-    // !DECL 0x00412490 END
-    // !DECL 0x00412930 BEGIN
     uchar GetPlayerColor(uchar slot) const;
-    // !DECL 0x00412930 END
-    // !DECL 0x00412910 BEGIN
     const CDsString& GetPlayerName(uchar slot) const;
-    // !DECL 0x00412910 END
-    // !DECL 0x00412b60 BEGIN
     void SendPlayerFire(uchar slot);
-    // !DECL 0x00412b60 END
     bool HasNetwork() const { return network != 0; }
     bool IsHost() const { return config.firstLocalPlayer == 0; }
     uint RandomSeed() const { return seed; }
-    // !DECL 0x00412640 BEGIN
     uchar FirstBindingIndex() const;
-    // !DECL 0x00412640 END
     uchar FirstLocalPlayer() const { return config.firstLocalPlayer; }
     uchar LocalPlayerCount() const { return config.localPlayerCount; }
     uchar PlayerCount() const { return playerCount; }
@@ -200,165 +137,59 @@ public:
         return FindResourceByName(levelNames.entries[index]);
     }
     uchar* LobbySettings() { return config.lobby; }
-    // !DECL 0x00412660 BEGIN
     uchar GetModeAndScoreLimit(uint& limit) const;
-    // !DECL 0x00412660 END
-    // !DECL 0x004128a0 BEGIN
     void SetPlayerDeathCount(uchar slot, int deaths);
-    // !DECL 0x004128a0 END
-    // !DECL 0x004127d0 BEGIN
     void ThrowPendingException();
-    // !DECL 0x004127d0 END
-    // !DECL 0x00413620 BEGIN
     void LoadLocalPlayerBindings();
-    // !DECL 0x00413620 END
-    // !DECL 0x00413390 BEGIN
     bool AppendKeyToInputBuffer(uchar key, bool pressed);
-    // !DECL 0x00413390 END
-    // !DECL 0x00414640 BEGIN
     void SyncLobbySettings();
-    // !DECL 0x00414640 END
-    // !DECL 0x00414dd0 BEGIN
     void OpenNetworkSession();
-    // !DECL 0x00414dd0 END
-    // !DECL 0x00412680 BEGIN
     int GetPlayerScoreForMode(uchar slot) const;
-    // !DECL 0x00412680 END
-    // !DECL 0x004126e0 BEGIN
     int GetPlayerScoreForRanking(uchar slot) const;
-    // !DECL 0x004126e0 END
-    // !DECL 0x00414250 BEGIN
     void SetCommStream(IDSStream* stream);
-    // !DECL 0x00414250 END
-    // !DECL 0x00412590 BEGIN
     uchar GetPlayerMidGameStatus(uchar slot) const;
-    // !DECL 0x00412590 END
-    // !DECL 0x00412a40 BEGIN
     void SendPickup(uchar slot, uchar kind);
-    // !DECL 0x00412a40 END
-    // !DECL 0x00412990 BEGIN
     void SendSpecialPickup(uchar slot);
-    // !DECL 0x00412990 END
-    // !DECL 0x00412a80 BEGIN
     void SendPickup(uchar slot, uchar kind, uchar itemSlot);
-    // !DECL 0x00412a80 END
-    // !DECL 0x00412bf0 BEGIN
     void SendRespawn(uchar slot, uchar direction, const CDSImage::Point* position);
-    // !DECL 0x00412bf0 END
-    // !DECL 0x00412950 BEGIN
     void SendSpecialPickupSpawn(const RECT* bounds);
-    // !DECL 0x00412950 END
-    // !DECL 0x00412ac0 BEGIN
     void SendPickupSpawn(uchar kind, uchar slot, const RECT* bounds);
-    // !DECL 0x00412ac0 END
-    // !DECL 0x004124a0 BEGIN
     void SetLocalMidGameStatus(uchar status);
-    // !DECL 0x004124a0 END
-    // !DECL 0x00412b10 BEGIN
     void SendPlayerState(uchar slot, uchar state, const RECT* bounds);
-    // !DECL 0x00412b10 END
-    // !DECL 0x00412c40 BEGIN
     void SendReload(uchar slot);
-    // !DECL 0x00412c40 END
-    // !DECL 0x00412b90 BEGIN
     void SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSImage::Point* position);
-    // !DECL 0x00412b90 END
-    // !DECL 0x004125b0 BEGIN
     bool HasReachedDeathLimit(uchar slot) const;
-    // !DECL 0x004125b0 END
-    // !DECL 0x004128f0 BEGIN
     bool IsLocalPlayerSlot(uchar slot) const;
-    // !DECL 0x004128f0 END
-    // !DECL 0x00412720 BEGIN
     void CGame_InitPlayerSlotFromDefaults(int index);
-    // !DECL 0x00412720 END
-    // !DECL 0x00412760 BEGIN
     uchar CGame_GetSlotProfileByte(uchar index);
-    // !DECL 0x00412760 END
-    // !DECL 0x00412780 BEGIN
     void PrepareLobbySlots();
-    // !DECL 0x00412780 END
-    // !DECL 0x004125f0 BEGIN
     bool AllSlotsHaveState(uchar state) const;
-    // !DECL 0x004125f0 END
 
-    // !DECL 0x00412550 BEGIN
     uchar CGame_FindPlayerSlot(uchar player);
-    // !DECL 0x00412550 END
-    // !DECL 0x00412800 BEGIN
     void OnPlayerDestroyed(uint playerId);
-    // !DECL 0x00412800 END
-    // !DECL 0x00412da0 BEGIN
     void NotifyCountdown(bool send);
-    // !DECL 0x00412da0 END
-    // !DECL 0x00413120 BEGIN
     int CGame_FindScheduledEventIndexByKey(uchar bonus, uchar player);
-    // !DECL 0x00413120 END
-    // !DECL 0x00413160 BEGIN
     uchar* CGame_GetControlBindingTable(uchar player);
-    // !DECL 0x00413160 END
-    // !DECL 0x00413840 BEGIN
     bool CGame_RemoveScheduledEventByKey(uchar bonus, uchar player, uchar skipRemoval);
-    // !DECL 0x00413840 END
-    // !DECL 0x00413880 BEGIN
     ScheduledEvent* CGame_FindScheduledEventByKey(uchar bonus, uchar player);
-    // !DECL 0x00413880 END
-    // !DECL 0x004138b0 BEGIN
     void SendOpposingEvent(uchar bonus, uchar player, bool remote);
-    // !DECL 0x004138b0 END
-    // !DECL 0x00413b90 BEGIN
     void SendChat(uchar color, const CDsString& text, IDSEventHandler* exclude);
-    // !DECL 0x00413b90 END
-    // !DECL 0x004144f0 BEGIN
     void DeferTeamScoreEvent(uchar bonus, uchar player, uint delayMs, bool remote);
-    // !DECL 0x004144f0 END
-    // !DECL 0x00414550 BEGIN
     void SendTeamScoreEvent(uchar bonus, uchar player, bool remote);
-    // !DECL 0x00414550 END
-    // !DECL 0x00414c60 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
-    // !DECL 0x00414c60 END
-    // !DECL 0x00414ca0 BEGIN
     virtual ~CGame();
-    // !DECL 0x00414ca0 END
-    // !DECL 0x00415220 BEGIN
     void RebuildLevelList(const CDsString* names, int count);
-    // !DECL 0x00415220 END
-    // !DECL 0x00415290 BEGIN
     void CGame_ProcessNetMessage(uint sender, uchar* message, uint length);
-    // !DECL 0x00415290 END
-    // !DECL 0x00413180 BEGIN
     void EndRound(bool notify, ushort command);
-    // !DECL 0x00413180 END
-    // !DECL 0x00412a00 BEGIN
     void SendCountdown(ushort seconds);
-    // !DECL 0x00412a00 END
 
-    // !DECL 0x004137b0 BEGIN
     void ShowConnectingDialog();
-    // !DECL 0x004137b0 END
-    // !DECL 0x00413030 BEGIN
     ushort DoModalChild(CDSView* child, bool processNetwork);
-    // !DECL 0x00413030 END
-    // !DECL 0x00413ce0 BEGIN
     void CGame_StartGame();
-    // !DECL 0x00413ce0 END
-    // !DECL 0x00414170 BEGIN
     void PickSession(GUID& instance);
-    // !DECL 0x00414170 END
-    // !DECL 0x00414280 BEGIN
     CScoreItem* CGame_GetOrCreateLevelScore();
-    // !DECL 0x00414280 END
-    // !DECL 0x00413940 BEGIN
     CLevelScore* FindLevelScore();
-    // !DECL 0x00413940 END
-    // !DECL 0x00414790 BEGIN
     void ShowLobby();
-    // !DECL 0x00414790 END
-    // !DECL 0x00412850 BEGIN
     void CopyScoreBlockToSlot(uchar slot, uint score, const uint* scoreBySlot);
-    // !DECL 0x00412850 END
 };
 STATIC_ASSERT(sizeof(CGame) == 0x228);
-
-#endif

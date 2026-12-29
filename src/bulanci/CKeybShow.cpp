@@ -61,14 +61,8 @@ uint bindingLabelIndices[] = {
 };
 }
 
-// !FUNC 0x0047b740 BEGIN
 ClassRegEntry keybShowClass(CKeybShow::ClassId, &windowClass, CKeybShow::CreateObject);
-// !FUNC 0x0047b740 END
 
-// !FUNC 0x0047e0b0 BEGIN
-// !FUNC 0x0047e0b0 END
-
-// !FUNC 0x004224a0 BEGIN
 CDsString CKeybShow::BindingLabel(uchar scanCode) {
     const int localizedCount = GameText::NumPad1 - GameText::LeftArrow + 1;
     for (int i = 0; i < localizedCount; ++i) {
@@ -77,7 +71,6 @@ CDsString CKeybShow::BindingLabel(uchar scanCode) {
     }
     return scanCodeNames[scanCode];
 }
-// !FUNC 0x004224a0 END
 
 static inline void AppendBinding(CDsString& text, const CDsString& label) {
     int start = text.Length();
@@ -92,7 +85,6 @@ static inline void AppendBinding(CDsString& text, const wchar_t* separator) {
     text.Replace(start, 0, value, wcslen(value));
 }
 
-// !FUNC 0x0040f7d0 BEGIN
 CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) {
     CDSView_AddChild(new CStaticText(IDSImage::Point(20, 20), gameTexts[GameText::ControlLabels],
                                     2, CStaticText::ButtonFont), NULL);
@@ -111,17 +103,11 @@ CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) 
                                 true, CDSAudioBank::IconClickSample, NULL), NULL);
     EnableOptions(CenterHorizontally | CenterVertically);
 }
-// !FUNC 0x0040f7d0 END
 
-// !FUNC 0x0040bbf0 BEGIN
 ClassRegEntry* CKeybShow::GetObjectClassTable() {
     return &keybShowClass;
 }
-// !FUNC 0x0040bbf0 END
 
-// !FUNC 0x0040edb0 BEGIN
 void* CKeybShow::CreateObject() {
     return new CKeybShow;
 }
-// !FUNC 0x0040edb0 END
-

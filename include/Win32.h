@@ -1,5 +1,4 @@
-#ifndef BULANCI_WIN32_H
-#define BULANCI_WIN32_H
+#pragma once
 
 #define VK_LBUTTON 0x01
 #define VK_RBUTTON 0x02
@@ -155,5 +154,3 @@ typedef long LSTATUS;
 #define DDERR_WASSTILLDRAWING ((HRESULT)0x8876021CL)
 #define DDERR_SURFACELOST ((HRESULT)0x887601C2L)
 #define DDBLT_WAIT 0x01000000L
-
-#endif

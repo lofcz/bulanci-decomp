@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDSQUEUE_H
-#define BULANCI_CDSQUEUE_H
+#pragma once
 
 #include "CDSView.h"
 
@@ -10,41 +9,20 @@ class CDSQueue {
     int head;
 
     void ResizeStorage(int size);
-    // !DECL 0x0042ea40 BEGIN
     static void InitializeRecords(CDSEventRecord* records, uint count);
-    // !DECL 0x0042ea40 END
-    // !DECL 0x0042ee40 BEGIN
     void SetCapacity(int size);
-    // !DECL 0x0042ee40 END
-
 public:
     enum { DefaultCapacity = 256 };
     CDSQueue() : records(0), capacity(0), count(0), head(0) {}
     ~CDSQueue() { SetCapacity(0); }
     int GetCount() const { return count; }
 
-    // !DECL 0x0042f5c0 BEGIN
     bool Init(int newCapacity);
-    // !DECL 0x0042f5c0 END
-    // !DECL 0x0042ecf0 BEGIN
     bool CDSQueue_Push(const CDSEventRecord* event);
-    // !DECL 0x0042ecf0 END
-    // !DECL 0x0042ed70 BEGIN
     bool PopDiscard();
-    // !DECL 0x0042ed70 END
-    // !DECL 0x0042eda0 BEGIN
     bool Pop(CDSEventRecord* event);
-    // !DECL 0x0042eda0 END
-    // !DECL 0x0042ee20 BEGIN
     CDSEventRecord* Peek(int offset);
-    // !DECL 0x0042ee20 END
-    // !DECL 0x0042f410 BEGIN
     static bool HasPendingEvent();
-    // !DECL 0x0042f410 END
-    // !DECL 0x0042f460 BEGIN
     static void DispatchOneEvent();
-    // !DECL 0x0042f460 END
 };
 STATIC_ASSERT(sizeof(CDSQueue) == 0x10);
-
-#endif

@@ -1,5 +1,4 @@
-#ifndef BULANCI_CONTROLS_H
-#define BULANCI_CONTROLS_H
+#pragma once
 
 #include "CScrollBar.h"
 #include "CDSBitmap.h"
@@ -23,5 +22,3 @@ namespace ControlColor {
         Text = 0xcecece, CaretOpacity = 0xa0a0a0, ListOpacity = 0xa0a0a0
     };
 }
-
-#endif

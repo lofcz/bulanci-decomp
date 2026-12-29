@@ -10,14 +10,8 @@
 #include "CDSAudioBank.h"
 #include "GameEvent.h"
 
-// !FUNC 0x0047b920 BEGIN
 ClassRegEntry pauseDlgClass(CPauseDlg::ClassId, &windowClass, CPauseDlg::CreateObject);
-// !FUNC 0x0047b920 END
 
-// !FUNC 0x0047e150 BEGIN
-// !FUNC 0x0047e150 END
-
-// !FUNC 0x0040ac20 BEGIN
 bool CPauseDlg::CDSView_OnKeyDown(uchar key, bool systemKey) {
     if (!systemKey && key == VK_ESCAPE) {
         game->SetLocalMidGameStatus(false);
@@ -25,9 +19,7 @@ bool CPauseDlg::CDSView_OnKeyDown(uchar key, bool systemKey) {
     }
     return CWindow::CDSView_OnKeyDown(key, systemKey);
 }
-// !FUNC 0x0040ac20 END
 
-// !FUNC 0x0040ac50 BEGIN
 void CPauseDlg::ShowSetup() {
     const uchar wasPaused = game->GetPlayerMidGameStatus(game->LocalSlot());
     if (!wasPaused)
@@ -36,9 +28,7 @@ void CPauseDlg::ShowSetup() {
     if (!wasPaused)
         game->SetLocalMidGameStatus(false);
 }
-// !FUNC 0x0040ac50 END
 
-// !FUNC 0x0040b2f0 BEGIN
 void CPauseDlg::OnEvent(ushort message, uint slot, uint paused) {
     if (message == GameEvent::PauseState) {
         if (static_cast<uchar>(slot) == game->LocalSlot()) {
@@ -80,9 +70,7 @@ void CPauseDlg::OnEvent(ushort message, uint slot, uint paused) {
         CDSView::OnEvent(message, slot, paused);
     }
 }
-// !FUNC 0x0040b2f0 END
 
-// !FUNC 0x0040b410 BEGIN
 void CPauseDlg::CDSApp_RouteSyntheticCloseEvent(ushort command, uint first, uint second) {
     switch (command) {
     case GameEvent::Pause:
@@ -104,21 +92,15 @@ void CPauseDlg::CDSApp_RouteSyntheticCloseEvent(ushort command, uint first, uint
     }
     CDSView::CDSApp_RouteSyntheticCloseEvent(command, first, second);
 }
-// !FUNC 0x0040b410 END
 
-// !FUNC 0x0040be10 BEGIN
 ClassRegEntry* CPauseDlg::GetObjectClassTable() {
     return &pauseDlgClass;
 }
-// !FUNC 0x0040be10 END
 
-// !FUNC 0x0040f090 BEGIN
 void* CPauseDlg::CreateObject() {
     return new CPauseDlg;
 }
-// !FUNC 0x0040f090 END
 
-// !FUNC 0x00411df0 BEGIN
 CPauseDlg::CPauseDlg(CGame* currentGame)
     : CWindow(ViewRect(0, 0, DialogWidth, DialogHeight), true), game(currentGame) {
     CDSView_AddChild(new CStaticText(ViewRect(0, 12, DialogWidth, 35), gameTexts[GameText::GamePaused], 2,
@@ -146,5 +128,3 @@ CPauseDlg::CPauseDlg(CGame* currentGame)
     EnableOptions(PauseOptions);
     Hide();
 }
-// !FUNC 0x00411df0 END
-

@@ -3,16 +3,13 @@
 #include "_Globals.h"
 #include <new>
 
-// !FUNC 0x0042ea40 BEGIN
 void CDSQueue::InitializeRecords(CDSEventRecord* records, uint count) {
     while (count--) {
         new (records) CDSEventRecord;
         ++records;
     }
 }
-// !FUNC 0x0042ea40 END
 
-// !FUNC 0x0042ecf0 BEGIN
 bool CDSQueue::CDSQueue_Push(const CDSEventRecord* event) {
     if (count < capacity) {
         int tail = head + count;
@@ -24,9 +21,7 @@ bool CDSQueue::CDSQueue_Push(const CDSEventRecord* event) {
     }
     return false;
 }
-// !FUNC 0x0042ecf0 END
 
-// !FUNC 0x0042ed70 BEGIN
 bool CDSQueue::PopDiscard() {
     if (count) {
         if (++head == capacity)
@@ -36,9 +31,7 @@ bool CDSQueue::PopDiscard() {
     }
     return false;
 }
-// !FUNC 0x0042ed70 END
 
-// !FUNC 0x0042eda0 BEGIN
 bool CDSQueue::Pop(CDSEventRecord* event) {
     if (count) {
         int index = head++;
@@ -50,22 +43,18 @@ bool CDSQueue::Pop(CDSEventRecord* event) {
     }
     return false;
 }
-// !FUNC 0x0042eda0 END
 
-// !FUNC 0x0042ee20 BEGIN
 CDSEventRecord* CDSQueue::Peek(int offset) {
     offset += head;
     if (offset >= capacity)
         offset -= capacity;
     return &records[offset];
 }
-// !FUNC 0x0042ee20 END
 
 inline void CDSQueue::ResizeStorage(int size) {
     records = static_cast<CDSEventRecord*>(dsAllocator.Reallocate(records, size * sizeof(*records)));
 }
 
-// !FUNC 0x0042ee40 BEGIN
 void CDSQueue::SetCapacity(int size) {
     if (size > capacity) {
         ResizeStorage(size);
@@ -76,9 +65,7 @@ void CDSQueue::SetCapacity(int size) {
         capacity = size;
     }
 }
-// !FUNC 0x0042ee40 END
 
-// !FUNC 0x0042f5c0 BEGIN
 bool CDSQueue::Init(int newCapacity) {
     if (count == 0) {
         SetCapacity(newCapacity);
@@ -87,9 +74,7 @@ bool CDSQueue::Init(int newCapacity) {
     }
     return false;
 }
-// !FUNC 0x0042f5c0 END
 
-// !FUNC 0x0042f410 BEGIN
 bool CDSQueue::HasPendingEvent() {
     if (!eventQueue)
         return false;
@@ -103,9 +88,7 @@ bool CDSQueue::HasPendingEvent() {
     }
     return remaining > 0;
 }
-// !FUNC 0x0042f410 END
 
-// !FUNC 0x0042f460 BEGIN
 void CDSQueue::DispatchOneEvent() {
     if (eventQueue && eventQueue->count) {
         CDSEventRecord event;
@@ -114,21 +97,17 @@ void CDSQueue::DispatchOneEvent() {
             event.target->CDSView_DispatchEvent(&event);
     }
 }
-// !FUNC 0x0042f460 END
 
 CDSQueue* eventQueue;
 int IDSEventHandler::handlerCount;
 
-// !FUNC 0x0042f640 BEGIN
 IDSEventHandler::IDSEventHandler() : eventMask(0) {
     if (!handlerCount++) {
         eventQueue = new CDSQueue;
         eventQueue->Init(CDSQueue::DefaultCapacity);
     }
 }
-// !FUNC 0x0042f640 END
 
-// !FUNC 0x0042f690 BEGIN
 IDSEventHandler::~IDSEventHandler() {
     int remaining = eventQueue->GetCount();
     while (remaining) {
@@ -141,4 +120,3 @@ IDSEventHandler::~IDSEventHandler() {
         eventQueue = 0;
     }
 }
-// !FUNC 0x0042f690 END

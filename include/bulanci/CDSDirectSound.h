@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDS_DIRECT_SOUND_H
-#define BULANCI_CDS_DIRECT_SOUND_H
+#pragma once
 
 #include "CDSUpdatedItem.h"
 #include "CDSView.h"
@@ -90,25 +89,16 @@ class CDSDirectSound : public CDSObject, public IDSUpdated,
     IDSAudioSource::Format primaryFormat;
     bool stopping;
     HANDLE wakeEvent;
-
 public:
     enum { ClassId = 0x49 };
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
 
-    // !DECL 0x0043c7c0 BEGIN
     CDSDirectSound();
-    // !DECL 0x0043c7c0 END
-    // !DECL 0x0043c980 BEGIN
     IDirectSoundBuffer* DuplicateSoundBuffer(IDirectSoundBuffer* original);
-    // !DECL 0x0043c980 END
-    // !DECL 0x0043cb20 BEGIN
     IDirectSoundBuffer* CreateSoundBuffer(ushort channelCount, uint rate, ushort bits, uint flags, uint bytes);
-    // !DECL 0x0043cb20 END
-    // !DECL 0x0043ca90 BEGIN
     static void* __cdecl CreateObject();
-    // !DECL 0x0043ca90 END
     bool HasAudioDevice() const { return device != 0; }
 
     static void CheckResult(HRESULT result) {
@@ -116,10 +106,7 @@ public:
             CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectSound, result);
     }
 
-    // !DECL 0x0043c8a0 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
-    // !DECL 0x0043c8a0 END
-    // !DECL 0x0043c8b0 BEGIN
     ~CDSDirectSound() {
         stopping = true;
         SetEvent(wakeEvent);
@@ -127,37 +114,14 @@ public:
         while (!HasExited()) {}
         CloseHandle(wakeEvent);
     }
-    // !DECL 0x0043c8b0 END
-    // !DECL 0x0043ca50 BEGIN
-    // !DECL 0x0043ca50 END
-    // !DECL 0x0043ca60 BEGIN
-    // !DECL 0x0043ca60 END
-    // !DECL 0x0043ca70 BEGIN
-    // !DECL 0x0043ca70 END
-    // !DECL 0x0043ca80 BEGIN
-    // !DECL 0x0043ca80 END
-    // !DECL 0x0043cb00 BEGIN
-    // !DECL 0x0043cb00 END
-    // !DECL 0x0043ccb0 BEGIN
     virtual void OnTimer(uint index);
-    // !DECL 0x0043ccb0 END
-    // !DECL 0x0043cd00 BEGIN
     virtual void Run();
-    // !DECL 0x0043cd00 END
-    // !DECL 0x0043cdc0 BEGIN
     virtual void CDSView_DispatchEvent(CDSEventRecord* event);
-    // !DECL 0x0043cdc0 END
 
-    // !DECL 0x0043cbc0 BEGIN
     void InitPrimary(HWND window, ushort channelCount, uint rate, ushort bits);
-    // !DECL 0x0043cbc0 END
 
-    // !DECL 0x0043c9b0 BEGIN
     void StopAllAndReleaseCom();
-    // !DECL 0x0043c9b0 END
 };
 
 STATIC_ASSERT(sizeof(DSBUFFERDESC1) == 20);
 STATIC_ASSERT(sizeof(CDSDirectSound) == 0x54);
-
-#endif

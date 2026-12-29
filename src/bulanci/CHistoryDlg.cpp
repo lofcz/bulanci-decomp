@@ -8,7 +8,6 @@
 
 using namespace PageNavigation;
 
-// !FUNC 0x00422f70 BEGIN
 void CHistoryDlg::LoadHistoryPage(int index) {
     if (index < 0)
         index = 0;
@@ -47,9 +46,7 @@ void CHistoryDlg::LoadHistoryPage(int index) {
         navigation[Last]->CDSView_EnableWidget();
     }
 }
-// !FUNC 0x00422f70 END
 
-// !FUNC 0x00423130 BEGIN
 void CHistoryDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::FirstPage:
@@ -68,9 +65,7 @@ void CHistoryDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
         CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
     }
 }
-// !FUNC 0x00423130 END
 
-// !FUNC 0x004231d0 BEGIN
 CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
     pageIndex = NoPage;
     pageView = 0;
@@ -96,41 +91,17 @@ CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
         CDSImage::Point(91, ButtonY), GameEvent::LastPage, lastPageImages);
     CDSView_AddChild(navigation[Last], 0);
 }
-// !FUNC 0x004231d0 END
 
-// !FUNC 0x00423430 BEGIN
 ClassRegEntry* CHistoryDlg::GetObjectClassTable() {
     return &historyDialogClass;
 }
-// !FUNC 0x00423430 END
 
-// !FUNC 0x00423440 BEGIN
-// !FUNC 0x00423440 END
-
-// !FUNC 0x00423450 BEGIN
-// !FUNC 0x00423450 END
-
-// !FUNC 0x00423460 BEGIN
-// !FUNC 0x00423460 END
-
-// !FUNC 0x00423470 BEGIN
 CHistoryDlg::~CHistoryDlg() {
     script.Clear();
 }
-// !FUNC 0x00423470 END
 
-// !FUNC 0x00423680 BEGIN
-// !FUNC 0x00423680 END
-
-// !FUNC 0x00423610 BEGIN
 void* __cdecl CHistoryDlg::CreateObject() {
     return new CHistoryDlg;
 }
-// !FUNC 0x00423610 END
 
-// !FUNC 0x0047bf90 BEGIN
 ClassRegEntry historyDialogClass(CHistoryDlg::ClassId, &windowClass, CHistoryDlg::CreateObject);
-// !FUNC 0x0047bf90 END
-
-// !FUNC 0x0047e390 BEGIN
-// !FUNC 0x0047e390 END

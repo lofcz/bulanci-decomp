@@ -1,6 +1,5 @@
 #include "ATL.h"
 
-// !PROLOGUE BEGIN
 uint (__stdcall *getThreadCodePage)() = ATL::_AtlGetThreadACPThunk;
 
 struct OSVERSIONINFOA {
@@ -19,10 +18,7 @@ extern "C" {
     __declspec(dllimport) BOOL __stdcall GetVersionExA(OSVERSIONINFOA* info);
     __declspec(dllimport) long __stdcall InterlockedExchange(volatile long* target, long value);
 }
-// !PROLOGUE END
 
-// !FUNC 0x00428886 BEGIN
-/* 428886-4288EB 00065 */
 uint __stdcall ATL::_AtlGetThreadACPFake() {
     const DWORD LOCALE_IDEFAULTANSICODEPAGE = 0x1004;
     char digits[7];
@@ -36,17 +32,12 @@ uint __stdcall ATL::_AtlGetThreadACPFake() {
         codePage = GetACP();
     return codePage;
 }
-// !FUNC 0x00428886 END
 
-// !FUNC 0x004288eb BEGIN
 uint __stdcall ATL::_AtlGetThreadACP() {
     const uint CP_THREAD_ACP = 3;
     return CP_THREAD_ACP;
 }
-// !FUNC 0x004288eb END
 
-// !FUNC 0x004288ef BEGIN
-/* 4288EF-428953 00064 */
 uint __stdcall ATL::_AtlGetThreadACPThunk() {
     const DWORD VER_PLATFORM_WIN32_NT = 2;
     OSVERSIONINFOA version;
@@ -59,4 +50,3 @@ uint __stdcall ATL::_AtlGetThreadACPThunk() {
                         reinterpret_cast<long>(getCodePage));
     return getThreadCodePage();
 }
-// !FUNC 0x004288ef END

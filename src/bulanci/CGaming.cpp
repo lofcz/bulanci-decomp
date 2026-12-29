@@ -41,7 +41,6 @@ const int bulletFrameKeys[] = {
     0x10050, 0x10051, 0x10052, 0x1004f
 };
 
-// !FUNC 0x00418000 BEGIN
 void CGaming::TriggerLevelScriptSound(uchar slot, int sound) {
     CGameView* entity = CGaming_GetObjectAtSlotSafe(slot);
     if (entity) {
@@ -57,9 +56,7 @@ void CGaming::TriggerLevelScriptSound(uchar slot, int sound) {
             CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, soundBank, sound, 0, 0, true), false);
     }
 }
-// !FUNC 0x00418000 END
 
-// !FUNC 0x0041f230 BEGIN
 void CGaming::SpawnBulletAndPlaySound(const ShotOrigin& origin, uchar direction, uchar slot, uchar flags,
                                      const RECT* area, const BulletFrameSet* custom) {
     PostEvent(CDSEventRecord::Notify, GameEvent::RemoveExpiredShots, 0, 0);
@@ -79,9 +76,7 @@ void CGaming::SpawnBulletAndPlaySound(const ShotOrigin& origin, uchar direction,
     CDSAudioPlayer::PlayAndRelease(
         CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, sound, _Globals::ComputeSpatialPan(area), 0, true), false);
 }
-// !FUNC 0x0041f230 END
 
-// !FUNC 0x00417fb0 BEGIN
 void CGaming::RegisterObjectAtSlot(CGameView* entity, uchar slot) {
     if (slot < GameSlot::Count) {
         objects[slot] = entity;
@@ -92,9 +87,7 @@ void CGaming::RegisterObjectAtSlot(CGameView* entity, uchar slot) {
         entity->slot = GameSlot::None;
     }
 }
-// !FUNC 0x00417fb0 END
 
-// !FUNC 0x00420550 BEGIN
 void CGaming::InsertVampires() {
     for (int i = 0; i < GameSlot::PlayerCount; ++i) {
         SpawnPlayerAtSlot(static_cast<uchar>(GameSlot::Vampire + i));
@@ -106,9 +99,7 @@ void CGaming::InsertVampires() {
         }
     }
 }
-// !FUNC 0x00420550 END
 
-// !FUNC 0x004205a0 BEGIN
 void CGaming::InsertPlayers() {
     CGaming_SetEntityRegisterMode(GameLayer::ByDepth);
     uchar count = game->PlayerCount();
@@ -119,9 +110,7 @@ void CGaming::InsertPlayers() {
             SpawnPlayerAtSlot(slot);
     }
 }
-// !FUNC 0x004205a0 END
 
-// !FUNC 0x0041f350 BEGIN
 void CGaming::UpdateRoundState(CBulanek* actor) {
     TickPlayerCollisions(actor);
     uchar slot = actor->slot;
@@ -156,9 +145,7 @@ void CGaming::UpdateRoundState(CBulanek* actor) {
     if (!game->FirstLocalPlayer() && eliminated + 1 >= game->PlayerCount())
         PostEvent(CDSEventRecord::Command, GameEvent::RoundComplete, 1, 0);
 }
-// !FUNC 0x0041f350 END
 
-// !FUNC 0x0041f500 BEGIN
 void CGaming::SpawnPlayer(uchar slot, int color, int hits, int speed, int weapon) {
     CBulanek* actor = new CBulanek(game, slot, this, 0, color, hits, speed, weapon);
     CGaming_AddEntity(actor, GameLayer::Current);
@@ -166,22 +153,16 @@ void CGaming::SpawnPlayer(uchar slot, int color, int hits, int speed, int weapon
     PlaceAtSafeLocation(actor);
     actor->SetFacingTrack(rand() * GameDirection::Count / (RAND_MAX + 1), false);
 }
-// !FUNC 0x0041f500 END
 
-// !FUNC 0x00420530 BEGIN
 void CGaming::SpawnPlayerAtSlot(uchar slot) {
     SpawnPlayer(slot, -1, 1, 100, 0);
 }
-// !FUNC 0x00420530 END
 
-// !FUNC 0x004167e0 BEGIN
 void CGaming::SendZoneEvent(DangerZoneNode* zone, bool entered) {
     if (zone->owner)
         zone->owner->SendEvent(CDSEventRecord::Notify, entered ? GameEvent::EnterZone : GameEvent::LeaveZone, reinterpret_cast<uint>(zone), 0);
 }
-// !FUNC 0x004167e0 END
 
-// !FUNC 0x00417c80 BEGIN
 void CGaming::SetAmbientMode(int mode) {
     bonusState = mode;
     switch (mode) {
@@ -196,17 +177,13 @@ void CGaming::SetAmbientMode(int mode) {
         Scheduler_ResumeSlot(BonusTimer, EventSlot::Now);
     Scheduler_SetEventLastFireMs(BonusTimer, EventSlot::Now);
 }
-// !FUNC 0x00417c80 END
 
-// !FUNC 0x00417ce0 BEGIN
 void CGaming::FreeDangerZones() {
     for (int count = dangerZones.size; count; )
         delete static_cast<DangerZoneNode*>(dangerZones.entries[--count]);
     dangerZones.Clear();
 }
-// !FUNC 0x00417ce0 END
 
-// !FUNC 0x00417d20 BEGIN
 void CGaming::DispatchZoneTransition(uint slot, DangerZoneNode* zone, bool entered) {
     uint actor = slot;
     if (slot > GameSlot::LastPlayer)
@@ -229,9 +206,7 @@ void CGaming::DispatchZoneTransition(uint slot, DangerZoneNode* zone, bool enter
         }
     }
 }
-// !FUNC 0x00417d20 END
 
-// !FUNC 0x00417dd0 BEGIN
 void CGaming::UpdateZoneState(uint slot, bool inside, DangerZoneNode* zone, bool invisible) {
     if (slot > GameSlot::LastPlayer) {
         if (!(zone->flags & DangerZoneNode::IncludeOpponents))
@@ -245,30 +220,22 @@ void CGaming::UpdateZoneState(uint slot, bool inside, DangerZoneNode* zone, bool
         DispatchZoneTransition(slot, zone, false);
     }
 }
-// !FUNC 0x00417dd0 END
 
-// !FUNC 0x00418260 BEGIN
 void CGaming::FireBitmapEvent(CGameView* view, ushort eventId) {
     int args[] = {view->slot, eventId};
     script->CallExport(LevelEvent::Bitmap, 2, args);
 }
-// !FUNC 0x00418260 END
 
-// !FUNC 0x00418290 BEGIN
 int CGaming::FireSlotPlacedEvent(uchar slot, uchar owner, uchar direction) {
     int args[] = {slot, owner, direction & 3};
     return script->CallExport(LevelEvent::Hit, 3, args);
 }
-// !FUNC 0x00418290 END
 
-// !FUNC 0x004182d0 BEGIN
 void CGaming::FireSlotDisplacedEvent(uchar slot, uchar victim) {
     int args[] = {slot, victim};
     script->CallExport(LevelEvent::Kill, 2, args);
 }
-// !FUNC 0x004182d0 END
 
-// !FUNC 0x00419e90 BEGIN
 void CGaming::CheckTraceAreasForEntity(DangerZoneNode* zone, uint slot, CDSRect* area, bool invisible) {
     if (!objects[slot]->IsVisible()) {
         area->left = -1;
@@ -284,9 +251,7 @@ void CGaming::CheckTraceAreasForEntity(DangerZoneNode* zone, uint slot, CDSRect*
         UpdateZoneState(slot, area->Overlaps(zone->bounds), zone, invisible);
     }
 }
-// !FUNC 0x00419e90 END
 
-// !FUNC 0x00419f70 BEGIN
 void CGaming::CheckTraceAreasForSlot(uint slot, DangerZoneNode* zone) {
     CBulanek* actor = static_cast<CBulanek*>(objects[slot]);
     if (actor) {
@@ -295,9 +260,7 @@ void CGaming::CheckTraceAreasForSlot(uint slot, DangerZoneNode* zone) {
         CheckTraceAreasForEntity(zone, slot, &area, actor->invisible);
     }
 }
-// !FUNC 0x00419f70 END
 
-// !FUNC 0x00419fd0 BEGIN
 void CGaming::UpdateTraceAreas(DangerZoneNode* zone) {
     if (next) {
         for (uint slot = game->PlayerCount(); slot; )
@@ -306,9 +269,7 @@ void CGaming::UpdateTraceAreas(DangerZoneNode* zone) {
             CheckTraceAreasForSlot(--slot, zone);
     }
 }
-// !FUNC 0x00419fd0 END
 
-// !FUNC 0x0041b4a0 BEGIN
 void CGaming::ReleaseDangerZoneNode(DangerZoneNode* zone) {
     if (zone->state) {
         zone->bounds.SetOrigin(-10, -10);
@@ -320,9 +281,7 @@ void CGaming::ReleaseDangerZoneNode(DangerZoneNode* zone) {
         dangerZones.RemoveRange(index, 1);
     delete zone;
 }
-// !FUNC 0x0041b4a0 END
 
-// !FUNC 0x0041f0c0 BEGIN
 void CGaming::TickPlayerCollisions(CBulanek* actor) {
     InsertEntityByDepth(actor);
     if (actor->IsVisible()) {
@@ -346,16 +305,12 @@ void CGaming::TickPlayerCollisions(CBulanek* actor) {
     }
     RetestTraceAreasForEntity(actor);
 }
-// !FUNC 0x0041f0c0 END
 
-// !FUNC 0x00416830 BEGIN
 void CGaming::SendScriptEvent(uchar slot, ushort message, uint first, uint second) {
     if (slot < GameSlot::Count && objects[slot])
         objects[slot]->SendEvent(CDSEventRecord::Notify, message, first, second);
 }
-// !FUNC 0x00416830 END
 
-// !FUNC 0x00417e40 BEGIN
 bool CGaming::IsPlayerSlotOccupied(uchar slot) {
     if (slot != GameSlot::None && slot < GameSlot::Count) {
         CGameView* entity = objects[slot];
@@ -364,9 +319,7 @@ bool CGaming::IsPlayerSlotOccupied(uchar slot) {
     }
     return false;
 }
-// !FUNC 0x00417e40 END
 
-// !FUNC 0x00417e80 BEGIN
 void CGaming::ResolvePlayerHit(uchar slot, uchar owner, uchar direction, CDSImage::Point* coords, bool notify) {
     if (notify && IsPlayerSlotOccupied(slot))
         game->SendPlayerHit(slot, owner, direction, coords);
@@ -379,17 +332,13 @@ void CGaming::ResolvePlayerHit(uchar slot, uchar owner, uchar direction, CDSImag
     if (owner != GameSlot::None && credit)
         SendScriptEvent(owner, GameEvent::Kill, slot, 0);
 }
-// !FUNC 0x00417e80 END
 
-// !FUNC 0x00417f80 BEGIN
 uchar CGaming::GetWeaponKindAtSlot(uchar slot) {
     if (IsPlayerSlotOccupied(slot))
         return PlayerAt(slot)->GetActiveWeaponKind();
     return 0;
 }
-// !FUNC 0x00417f80 END
 
-// !FUNC 0x0041a0f0 BEGIN
 bool CGaming::TryGetPlayerCoords(uchar slot, CDSImage::Point* coords) {
     if (IsPlayerSlotOccupied(slot)) {
         if (!PlayerAt(slot)->IsLocalPlayer())
@@ -400,9 +349,7 @@ bool CGaming::TryGetPlayerCoords(uchar slot, CDSImage::Point* coords) {
     }
     return true;
 }
-// !FUNC 0x0041a0f0 END
 
-// !FUNC 0x00416860 BEGIN
 bool CGaming::CDSView_OnKeyDown(uchar key, bool) {
     if (game->AppendKeyToInputBuffer(key, true))
         return true;
@@ -412,29 +359,21 @@ bool CGaming::CDSView_OnKeyDown(uchar key, bool) {
     }
     return false;
 }
-// !FUNC 0x00416860 END
 
-// !FUNC 0x004168a0 BEGIN
 bool CGaming::CDSView_OnKeyUp(uchar key, bool) {
     return game->AppendKeyToInputBuffer(key, false);
 }
-// !FUNC 0x004168a0 END
 
-// !FUNC 0x004168d0 BEGIN
 CGameView* CGaming::CGaming_GetObjectAtSlotUnchecked(uchar slot) {
     return objects[slot];
 }
-// !FUNC 0x004168d0 END
 
-// !FUNC 0x004168e0 BEGIN
 bool CGaming::CGaming_IsRoundEndTransitionComplete() {
     if (pendingEndSounds)
         return false;
     return true;
 }
-// !FUNC 0x004168e0 END
 
-// !FUNC 0x004168f0 BEGIN
 void CGaming::PostRespawnForDeadPlayer() {
     for (int i = 0; i < GameSlot::PlayerCount; ++i) {
         CBulanek* player = static_cast<CBulanek*>(objects[GameSlot::Vampire + i]);
@@ -444,9 +383,7 @@ void CGaming::PostRespawnForDeadPlayer() {
         }
     }
 }
-// !FUNC 0x004168f0 END
 
-// !FUNC 0x00416940 BEGIN
 int CGaming::CGaming_CountActiveEntities() {
     int count = 0;
     CGameView** player = objects + GameSlot::Vampire;
@@ -459,9 +396,7 @@ int CGaming::CGaming_CountActiveEntities() {
     } while (--remaining);
     return count;
 }
-// !FUNC 0x00416940 END
 
-// !FUNC 0x00416970 BEGIN
 int CGaming::CountScriptOpponents() {
     int count = 0;
     CGameView** opponent = objects + GameSlot::Opponent;
@@ -473,65 +408,47 @@ int CGaming::CountScriptOpponents() {
     } while (--remaining);
     return count;
 }
-// !FUNC 0x00416970 END
 
-// !FUNC 0x004169a0 BEGIN
 void CGaming::PostTeamScoreHudEvent(uchar bonus, uchar player, uchar remote) {
     if (bonus < GameBonus::Time && scorePanel) {
         entityRoot->SendEvent(CDSEventRecord::Broadcast, GameEvent::StartBonus, (bonus << 8) + player, remote);
         scorePanel->SendEvent(CDSEventRecord::Broadcast, GameEvent::StartBonus, (bonus << 8) + player, remote);
     }
 }
-// !FUNC 0x004169a0 END
 
-// !FUNC 0x00416a10 BEGIN
 void CGaming::PostOpposingHudEvent(uchar bonus, uchar player, uchar remote) {
     if (scorePanel) {
         scorePanel->SendEvent(CDSEventRecord::Broadcast, GameEvent::EndBonus, (bonus << 8) + player, remote);
         entityRoot->SendEvent(CDSEventRecord::Broadcast, GameEvent::EndBonus, (bonus << 8) + player, remote);
     }
 }
-// !FUNC 0x00416a10 END
 
-// !FUNC 0x00417f40 BEGIN
 IDSImage* CGaming::LookupBulletFrameStrip(uchar direction, const BulletFrameSet* custom, uchar kind) {
     if (!custom)
         return bulletFrames[direction + kind * 4];
     return static_cast<IDSImage*>(custom->images[direction]->TryCast(IDSImage::InterfaceId));
 }
-// !FUNC 0x00417f40 END
 
-// !FUNC 0x004180c0 BEGIN
 void CGaming::OnRemoteReload(uchar slot) {
     PlayerAt(slot)->CBulanek_ResetAmmoAndPlayReload();
 }
-// !FUNC 0x004180c0 END
 
-// !FUNC 0x0041f010 BEGIN
 void CGaming::OnRemotePickup(uchar slot, uchar kind, uchar itemSlot) {
     PlayerAt(slot)->ApplyPickup(kind, itemSlot);
 }
-// !FUNC 0x0041f010 END
 
-// !FUNC 0x0041f030 BEGIN
 void CGaming::OnRemoteSpecialPickup(uchar slot) {
     PlayerAt(slot)->ApplyPickup(CWeapon::Shotgun, GameSlot::Pickup);
 }
-// !FUNC 0x0041f030 END
 
-// !FUNC 0x00420510 BEGIN
 void CGaming::OnRemoteRespawn(uchar slot, uchar direction, const int* position) {
     PlayerAt(slot)->Respawn(true, direction, position);
 }
-// !FUNC 0x00420510 END
 
-// !FUNC 0x00420a70 BEGIN
 void CGaming::OnRemotePrimaryAction(uchar slot) {
     PlayerAt(slot)->TriggerPrimaryActionAndBroadcast();
 }
-// !FUNC 0x00420a70 END
 
-// !FUNC 0x00419ca0 BEGIN
 void CGaming::UnregisterAndRemoveObject(CGameView* entity) {
     if (entity && entity->parent) {
         if (entity == firstSortedEntity)
@@ -543,9 +460,7 @@ void CGaming::UnregisterAndRemoveObject(CGameView* entity) {
         entity->gaming = 0;
     }
 }
-// !FUNC 0x00419ca0 END
 
-// !FUNC 0x00419d60 BEGIN
 void CGaming::ShowCountdown(ushort seconds) {
     if (seconds >= 1 && seconds <= 5)
         CDSAudioPlayer::PlayAndRelease(
@@ -560,22 +475,16 @@ void CGaming::ShowCountdown(ushort seconds) {
             PostEvent(CDSEventRecord::Command, GameEvent::RoundComplete, 1, 0);
     }
 }
-// !FUNC 0x00419d60 END
 
-// !FUNC 0x0041f210 BEGIN
 void CGaming::EquipPlayerWeapon(uchar slot, uchar kind) {
     PlayerAt(slot)->EquipWeapon(kind);
 }
-// !FUNC 0x0041f210 END
 
-// !FUNC 0x004185a0 BEGIN
 void CGaming::ReceiveCustomScriptPayload(IDSStream* stream) {
     int args[] = {reinterpret_cast<int>(stream)};
     script->CallExport(LevelEvent::NetworkMessage, 1, args);
 }
-// !FUNC 0x004185a0 END
 
-// !FUNC 0x004209b0 BEGIN
 bool CGaming::DispatchPlayerAction(uchar slot, uchar action, bool pressed) {
     CBulanek* actor = PlayerAt(slot);
     if (actor->CanDispatchPlayerAction(action, pressed)) {
@@ -584,9 +493,7 @@ bool CGaming::DispatchPlayerAction(uchar slot, uchar action, bool pressed) {
     }
     return false;
 }
-// !FUNC 0x004209b0 END
 
-// !FUNC 0x004209f0 BEGIN
 void CGaming::ReceivePlayerState(uchar slot, uchar action, const CDSImage::Point& position) {
     CBulanek* actor = PlayerAt(slot);
     if (action < PlayerState::Stop) {
@@ -600,18 +507,14 @@ void CGaming::ReceivePlayerState(uchar slot, uchar action, const CDSImage::Point
         actor->SetPosition(position.x, position.y);
     }
 }
-// !FUNC 0x004209f0 END
 
-// !FUNC 0x00419d20 BEGIN
 void CGaming::ClearAllEntities() {
     while (CGameView* entity = static_cast<CGameView*>(entityRoot->GetFirstChild())) {
         UnregisterAndRemoveObject(entity);
         entity->ReleaseObject();
     }
 }
-// !FUNC 0x00419d20 END
 
-// !FUNC 0x00419e40 BEGIN
 void CGaming::RemovePickups() {
     UnregisterAndRemoveObject(bonuses[GameBonus::Invisibility]);
     UnregisterAndRemoveObject(bonuses[GameBonus::Invulnerability]);
@@ -619,9 +522,7 @@ void CGaming::RemovePickups() {
     UnregisterAndRemoveObject(bonuses[GameBonus::Time]);
     SetAmbientMode(WaitingForBonus);
 }
-// !FUNC 0x00419e40 END
 
-// !FUNC 0x0041a270 BEGIN
 void CGaming::ReleasePickup(CAnim*& pickup) {
     if (pickup) {
         UnregisterAndRemoveObject(pickup);
@@ -629,9 +530,7 @@ void CGaming::ReleasePickup(CAnim*& pickup) {
         pickup = 0;
     }
 }
-// !FUNC 0x0041a270 END
 
-// !FUNC 0x0041a2a0 BEGIN
 void CGaming::RemoveExpiredShots() {
     for (int count = shots.size; count; ) {
         CShot* shot = static_cast<CShot*>(shots.entries[--count]);
@@ -642,31 +541,13 @@ void CGaming::RemoveExpiredShots() {
         }
     }
 }
-// !FUNC 0x0041a2a0 END
 
-// !FUNC 0x0041ab70 BEGIN
 CGaming::CGaming() {}
-// !FUNC 0x0041ab70 END
 
-// !FUNC 0x0041aca0 BEGIN
 ClassRegEntry* CGaming::GetObjectClassTable() {
     return &gamingClass;
 }
-// !FUNC 0x0041aca0 END
 
-// !FUNC 0x0041acb0 BEGIN
-// !FUNC 0x0041acb0 END
-
-// !FUNC 0x0041acc0 BEGIN
-// !FUNC 0x0041acc0 END
-
-// !FUNC 0x0041acd0 BEGIN
-// !FUNC 0x0041acd0 END
-
-// !FUNC 0x0041ace0 BEGIN
-// !FUNC 0x0041ace0 END
-
-// !FUNC 0x0041b3b0 BEGIN
 void CGaming::RemoveTeleportPoints(CBulanek* actor) {
     int removed = 0;
     for (int i = teleportPoints.size; i; ) {
@@ -680,9 +561,7 @@ void CGaming::RemoveTeleportPoints(CBulanek* actor) {
         }
     }
 }
-// !FUNC 0x0041b3b0 END
 
-// !FUNC 0x0041b500 BEGIN
 void CGaming::ShowRandomPickup() {
     int roll = rand() * 256 / (RAND_MAX + 1);
     switch (roll / 64) {
@@ -701,9 +580,7 @@ void CGaming::ShowRandomPickup() {
     }
     SetAmbientMode(BonusVisible);
 }
-// !FUNC 0x0041b500 END
 
-// !FUNC 0x0041b5a0 BEGIN
 void CGaming::RetestTraceAreasForEntity(CBulanek* actor) {
     if (next) {
         CDSRect area(0, 0, 0, 0);
@@ -716,9 +593,7 @@ void CGaming::RetestTraceAreasForEntity(CBulanek* actor) {
         }
     }
 }
-// !FUNC 0x0041b5a0 END
 
-// !FUNC 0x0041b620 BEGIN
 void CGaming::CollectPauseTimers(CDynPtrArray* entries) {
     if (game->PlayerCount() == 1 && !Scheduler_GetEventSlot(BonusTimer)->IsSuspended())
         PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(BonusTimer));
@@ -728,9 +603,7 @@ void CGaming::CollectPauseTimers(CDynPtrArray* entries) {
         !Scheduler_GetEventSlot(VampireTimer)->IsSuspended())
         PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(VampireTimer));
 }
-// !FUNC 0x0041b620 END
 
-// !FUNC 0x0041b850 BEGIN
 CGaming::~CGaming() {
     if (script)
         script->CallExport(LevelEvent::Shutdown, 0, 0);
@@ -743,12 +616,7 @@ CGaming::~CGaming() {
     CDSAudioPlayer::StopAll();
     effectsBank.Clear();
 }
-// !FUNC 0x0041b850 END
 
-// !FUNC 0x0041bee0 BEGIN
-// !FUNC 0x0041bee0 END
-
-// !FUNC 0x0041c140 BEGIN
 void CGaming::OnShow(uchar shown) {
     CDSView::OnShow(shown);
     if (shown) {
@@ -779,9 +647,7 @@ void CGaming::OnShow(uchar shown) {
         musicPlayer->CDSAudioPlayer_Stop(true);
     }
 }
-// !FUNC 0x0041c140 END
 
-// !FUNC 0x0041c290 BEGIN
 void CGaming::RunPreMatchModal() {
     game->BeginMessageBuffering();
     uchar saved[CDSApp::KeyCount];
@@ -858,9 +724,7 @@ void CGaming::RunPreMatchModal() {
     dsApp->SyncKeyLatchAfterModal(saved);
     game->DrainRecordedNetMessages();
 }
-// !FUNC 0x0041c290 END
 
-// !FUNC 0x0041d5f0 BEGIN
 void CGaming::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
     if (message & CDSEventRecord::CloseMask) {
         if (pendingCloseCommand == NoCloseCommand) {
@@ -881,9 +745,7 @@ void CGaming::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint s
         CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
     }
 }
-// !FUNC 0x0041d5f0 END
 
-// !FUNC 0x0041f050 BEGIN
 void CGaming::OnTimer(uint index) {
     if (index == BonusTimer) {
         switch (bonusState) {
@@ -901,9 +763,7 @@ void CGaming::OnTimer(uint index) {
         PostRespawnForDeadPlayer();
     }
 }
-// !FUNC 0x0041f050 END
 
-// !FUNC 0x00420480 BEGIN
 void CGaming::RespawnPlayer(CBulanek* actor) {
     static bool respawningExtraPlayer;
     actor->Respawn(false, rand() * GameDirection::Count / (RAND_MAX + 1), 0);
@@ -917,9 +777,7 @@ void CGaming::RespawnPlayer(CBulanek* actor) {
         respawningExtraPlayer = false;
     }
 }
-// !FUNC 0x00420480 END
 
-// !FUNC 0x004206a0 BEGIN
 void CGaming::OnEvent(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::SoundEnded:
@@ -951,9 +809,7 @@ void CGaming::OnEvent(ushort message, uint first, uint second) {
         CDSView::OnEvent(message, first, second);
     }
 }
-// !FUNC 0x004206a0 END
 
-// !FUNC 0x004180e0 BEGIN
 void CGaming::UpdateScoreHud(CBulanek* actor) {
     uchar slot = actor->GetSlot();
     int score = actor->score;
@@ -982,9 +838,7 @@ void CGaming::UpdateScoreHud(CBulanek* actor) {
             PostEvent(CDSEventRecord::Command, GameEvent::RoundComplete, 1, 0);
     }
 }
-// !FUNC 0x004180e0 END
 
-// !FUNC 0x004183d0 BEGIN
 int CGaming::CExplosion_CollectEntitiesInBlastRect(const RECT* area, CGameView** hits, char excludeFireThrough) {
     CDSRect collision(0, 0, 0, 0);
     int count = 0;
@@ -1004,9 +858,7 @@ int CGaming::CExplosion_CollectEntitiesInBlastRect(const RECT* area, CGameView**
     }
     return count;
 }
-// !FUNC 0x004183d0 END
 
-// !FUNC 0x004184a0 BEGIN
 void CGaming::InsertEntityByDepth(CGameView* entity) {
     int depth = entity->GetSpatialBucketKey();
     CGameView* anchor = 0;
@@ -1034,9 +886,7 @@ void CGaming::InsertEntityByDepth(CGameView* entity) {
         entity->MoveAfter(anchor);
     }
 }
-// !FUNC 0x004184a0 END
 
-// !FUNC 0x0041a020 BEGIN
 void CGaming::OnPlayerCollectItem(CBulanek* actor, CGameView* item, uint kind) {
     UnregisterAndRemoveObject(item);
     actor->SendTeamScoreOnCollect(kind);
@@ -1053,9 +903,7 @@ void CGaming::OnPlayerCollectItem(CBulanek* actor, CGameView* item, uint kind) {
         CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, sound, _Globals::ComputeSpatialPan(&actor->bounds), 0, true), false);
     SetAmbientMode(WaitingForBonus);
 }
-// !FUNC 0x0041a020 END
 
-// !FUNC 0x0041a140 BEGIN
 void CGaming::PlaceAtSafeLocation(CGameView* actor) {
     CDSRect previous(0, 0, 0, 0);
     CDSRect overlap(0, 0, 0, 0);
@@ -1085,16 +933,12 @@ void CGaming::PlaceAtSafeLocation(CGameView* actor) {
         return;
     }
 }
-// !FUNC 0x0041a140 END
 
-// !FUNC 0x0041b390 BEGIN
 void CGaming::RegisterEntity(CGameView* entity) {
     CGaming_AddEntity(entity, GameLayer::ByDepth);
     PlaceAtSafeLocation(entity);
 }
-// !FUNC 0x0041b390 END
 
-// !FUNC 0x0041cfb0 BEGIN
 void CGaming::CreateAnimation(CAnim** result, uint resourceId, bool registerEntity) {
     CDSObject* resource = App()->GetGame()->GetResource(resourceId);
     CDSStreamReference<IDSVideoSource> sequence(resource, videoSourceInterface);
@@ -1103,9 +947,7 @@ void CGaming::CreateAnimation(CAnim** result, uint resourceId, bool registerEnti
     if (registerEntity)
         RegisterEntity(*result);
 }
-// !FUNC 0x0041cfb0 END
 
-// !FUNC 0x0041d090 BEGIN
 bool CGaming::CreateTeleportPair(CBulanek* actor, int x, int y, bool force) {
     CDSRect previous(0, 0, 0, 0), proposed(0, 0, 0, 0), overlap(0, 0, 0, 0);
     if (x != -1) {
@@ -1135,9 +977,7 @@ bool CGaming::CreateTeleportPair(CBulanek* actor, int x, int y, bool force) {
     }
     return true;
 }
-// !FUNC 0x0041d090 END
 
-// !FUNC 0x0041a2f0 BEGIN
 int CGaming::CExplosion_CollectLandminesInBlastRect(const RECT* area, CGameView** hits) {
     int count = 0;
     CGameView* view = static_cast<CGameView*>(entityRoot->GetFirstChild());
@@ -1151,9 +991,7 @@ int CGaming::CExplosion_CollectLandminesInBlastRect(const RECT* area, CGameView*
     }
     return count;
 }
-// !FUNC 0x0041a2f0 END
 
-// !FUNC 0x0041a390 BEGIN
 void CGaming::CGaming_AddEntity(CGameView* entity, uchar layer) {
     if (layer != GameLayer::Current)
         CGaming_SetEntityRegisterMode(layer);
@@ -1177,9 +1015,7 @@ void CGaming::CGaming_AddEntity(CGameView* entity, uchar layer) {
         break;
     }
 }
-// !FUNC 0x0041a390 END
 
-// !FUNC 0x0041b420 BEGIN
 DangerZoneNode* CGaming::AppendDangerZoneNode(uint id, const CDSRect* area, uint flags, CGameView* owner) {
     DangerZoneNode* zone = new DangerZoneNode;
     zone->bounds = *area;
@@ -1193,9 +1029,7 @@ DangerZoneNode* CGaming::AppendDangerZoneNode(uint id, const CDSRect* area, uint
     UpdateTraceAreas(zone);
     return zone;
 }
-// !FUNC 0x0041b420 END
 
-// !FUNC 0x0041b6d0 BEGIN
 void CGaming::LoadBackgroundMusic(const CDsString& path) {
     try {
         CDSStreamRef file(path.OpenFile(IDSStream::Read));
@@ -1211,9 +1045,7 @@ void CGaming::LoadBackgroundMusic(const CDsString& path) {
         throw;
     }
 }
-// !FUNC 0x0041b6d0 END
 
-// !FUNC 0x0041d2e0 BEGIN
 void CGaming::LoadLevelMusic() {
     preface = 0;
     if (!musicId)
@@ -1273,17 +1105,13 @@ void CGaming::LoadLevelMusic() {
         error->ReleaseObject();
     }
 }
-// !FUNC 0x0041d2e0 END
 
-// !FUNC 0x0041ba60 BEGIN
 void CGaming::SetMusicAndSoundBank(uint music, uint bank) {
     musicId = music;
     if (bank)
         soundBank.Reset(static_cast<CDSAudioBank*>(App()->GetGame()->GetResource(bank)));
 }
-// !FUNC 0x0041ba60 END
 
-// !FUNC 0x0041ff90 BEGIN
 CGaming::CGaming(CGame* owner) {
     bounds.SetOrigin(0, 0);
     bounds.SetCorner(CBulanci::ScreenWidth, CBulanci::ScreenHeight);
@@ -1345,15 +1173,11 @@ CGaming::CGaming(CGame* owner) {
     pauseDialog = new CPauseDlg(game);
     CDSView_AddChild(pauseDialog, 0);
 }
-// !FUNC 0x0041ff90 END
 
-// !FUNC 0x0041be70 BEGIN
 void* CGaming::CreateObject() {
     return new CGaming;
 }
-// !FUNC 0x0041be70 END
 
-// !FUNC 0x0041f1d0 BEGIN
 void CGaming::SpawnSpecialPickupIfAllowed(bool force) {
     if (!force && game->FirstLocalPlayer())
         return;
@@ -1361,20 +1185,8 @@ void CGaming::SpawnSpecialPickupIfAllowed(bool force) {
         return;
     SpawnPickupAndBroadcast(1);
 }
-// !FUNC 0x0041f1d0 END
 
-// !FUNC 0x0047bc00 BEGIN
 ClassRegEntry gamingClass(CGaming::ClassId, &viewClass, CGaming::CreateObject);
-// !FUNC 0x0047bc00 END
 
-// !FUNC 0x0047e240 BEGIN
-// !FUNC 0x0047e240 END
-
-// !FUNC 0x0047bc30 BEGIN
 CDSInterfaceLink gamingUpdatedLink(&gamingClass, &updatedInterface,
     CastClassInterface<CGaming, IDSUpdated>);
-// !FUNC 0x0047bc30 END
-
-// !FUNC 0x0047e250 BEGIN
-// !FUNC 0x0047e250 END
-

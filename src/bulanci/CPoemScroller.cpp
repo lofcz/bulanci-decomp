@@ -9,23 +9,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-// !FUNC 0x0047c1a0 BEGIN
 ClassRegEntry poemScrollerClass(CPoemScroller::ClassId, &viewClass, CPoemScroller::CreateObject);
-// !FUNC 0x0047c1a0 END
 
-// !FUNC 0x0047e440 BEGIN
-// !FUNC 0x0047e440 END
-
-// !FUNC 0x0047c1d0 BEGIN
 CDSInterfaceLink poemScrollerUpdated(&poemScrollerClass, &updatedInterface,
     CastClassInterface<CPoemScroller, IDSUpdated>);
-// !FUNC 0x0047c1d0 END
-
-// !FUNC 0x004238d0 BEGIN
-// !FUNC 0x004238d0 END
-
-// !FUNC 0x0047e450 BEGIN
-// !FUNC 0x0047e450 END
 
 CDSObject* CPoemScroller::GetOwner() {
     return this;
@@ -40,7 +27,6 @@ static inline int RectHeight(const RECT& area) { return area.bottom - area.top; 
 static inline int LimitLower(int value, int low) { return value > low ? value : low; }
 static inline int LimitUpper(int value, int high) { return value <= high ? value : high; }
 
-// !FUNC 0x004240f0 BEGIN
 void CPoemScroller::Render() {
     IDSImage* screen = dsApp->GetBackBuffer();
     const IDSImage::Point& size = textImage->dimensions;
@@ -76,9 +62,7 @@ void CPoemScroller::Render() {
         fadeStrip.ClearMaskPointer();
     }
 }
-// !FUNC 0x004240f0 END
 
-// !FUNC 0x00425060 BEGIN
 void CPoemScroller::Reset() {
     Scheduler_SuspendSlot(ScrollTimer);
     font.Clear();
@@ -86,37 +70,19 @@ void CPoemScroller::Reset() {
         PoemAt(i)->ReleaseObject();
     poems.Clear();
 }
-// !FUNC 0x00425060 END
 
-// !FUNC 0x00425ca0 BEGIN
 CPoemScroller::~CPoemScroller() {
     Reset();
 }
-// !FUNC 0x00425ca0 END
 
-// !FUNC 0x00425da0 BEGIN
 ClassRegEntry* CPoemScroller::GetObjectClassTable() {
     return &poemScrollerClass;
 }
-// !FUNC 0x00425da0 END
-
-// !FUNC 0x00425db0 BEGIN
-// !FUNC 0x00425db0 END
-
-// !FUNC 0x00425dc0 BEGIN
-// !FUNC 0x00425dc0 END
-
-// !FUNC 0x00425dd0 BEGIN
-// !FUNC 0x00425dd0 END
-
-// !FUNC 0x00425de0 BEGIN
-// !FUNC 0x00425de0 END
 
 static inline int ScreenFormat() {
     return dsApp->GetBackBuffer()->format;
 }
 
-// !FUNC 0x00425df0 BEGIN
 void CPoemScroller::PickNextPoem() {
     const int count = poems.size;
     poemIndex = count * rand() / (RAND_MAX + 1);
@@ -150,17 +116,13 @@ void CPoemScroller::PickNextPoem() {
         fadeIn += width;
     }
 }
-// !FUNC 0x00425df0 END
 
-// !FUNC 0x00426030 BEGIN
 void CPoemScroller::OnTimer(uint) {
     if (--scrollY == scrollEnd)
         PickNextPoem();
     Invalidate(0, false);
 }
-// !FUNC 0x00426030 END
 
-// !FUNC 0x004262c0 BEGIN
 CPoemScroller::CPoemScroller() {
     colors[0] = CDSFont::TextStyle::UseGlyphColors;
     colors[1] = CDSFont::TextStyle::UseGlyphColors;
@@ -192,17 +154,7 @@ CPoemScroller::CPoemScroller() {
     Scheduler_SetEventLastFireMs(ScrollTimer, elapsedMilliseconds + InitialDelayMs);
     PickNextPoem();
 }
-// !FUNC 0x004262c0 END
 
-// !FUNC 0x004264c5 BEGIN
-// !FUNC 0x004264c5 END
-
-// !FUNC 0x004264e0 BEGIN
-// !FUNC 0x004264e0 END
-
-// !FUNC 0x00426570 BEGIN
 void* CPoemScroller::CreateObject() {
     return new CPoemScroller;
 }
-// !FUNC 0x00426570 END
-

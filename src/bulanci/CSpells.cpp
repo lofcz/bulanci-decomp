@@ -4,14 +4,8 @@
 #include "ViewRect.h"
 #include "GameEvent.h"
 
-// !FUNC 0x0047c260 BEGIN
 ClassRegEntry spellsClass(CSpells::ClassId, &dsBitmapClass, CSpells::CreateObject);
-// !FUNC 0x0047c260 END
 
-// !FUNC 0x0047e480 BEGIN
-// !FUNC 0x0047e480 END
-
-// !FUNC 0x00426da0 BEGIN
 void CSpells::OnEvent(ushort message, uint value, uint extra) {
     switch (message) {
     case GameEvent::StartBonus:
@@ -30,15 +24,11 @@ void CSpells::OnEvent(ushort message, uint value, uint extra) {
         CDSView::OnEvent(message, value, extra);
     }
 }
-// !FUNC 0x00426da0 END
 
-// !FUNC 0x004274b0 BEGIN
 ClassRegEntry* CSpells::GetObjectClassTable() {
     return &spellsClass;
 }
-// !FUNC 0x004274b0 END
 
-// !FUNC 0x004278c0 BEGIN
 void CSpells::Render() {
     enum { IconCount = GameBonus::UnlimitedAmmo + 1, VisibleMask = (1 << IconCount) - 1 };
     if (!(spellMask & VisibleMask))
@@ -63,15 +53,11 @@ void CSpells::Render() {
         }
     }
 }
-// !FUNC 0x004278c0 END
 
-// !FUNC 0x00427b10 BEGIN
 void* CSpells::CreateObject() {
     return new CSpells;
 }
-// !FUNC 0x00427b10 END
 
-// !FUNC 0x00427d40 BEGIN
 CSpells::CSpells(int x, int y, uchar playerIndex) : CDSBitmap(x, y, NULL) {
     enum { SpellIcons = 0x1004e };
     IDSStorage* resources = dsApp->resources;
@@ -81,4 +67,3 @@ CSpells::CSpells(int x, int y, uchar playerIndex) : CDSBitmap(x, y, NULL) {
     spellMask = 0;
     playerSlot = playerIndex;
 }
-// !FUNC 0x00427d40 END

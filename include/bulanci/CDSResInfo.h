@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDS_RES_INFO_H
-#define BULANCI_CDS_RES_INFO_H
+#pragma once
 
 #include "IDSStreamable.h"
 #include "CDSClassRegistry.h"
@@ -12,15 +11,9 @@ public:
 
     IDSResource() : info(0) {}
     ~IDSResource() { Detach(); }
-    // !DECL 0x00409470 BEGIN
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
-    // !DECL 0x00409470 END
-    // !DECL 0x00409480 BEGIN
     virtual bool DefaultResourceFlag();
-    // !DECL 0x00409480 END
-    // !DECL 0x00434250 BEGIN
     void Detach();
-    // !DECL 0x00434250 END
 };
 
 STATIC_ASSERT(sizeof(IDSResource) == 8);
@@ -45,30 +38,12 @@ public:
     CDSObject* RetainResource();
     CDSObject* LoadResource(IDSStream* stream, longlong offset, longlong length, IDSStorage* storage);
 
-    // !DECL 0x004339f0 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
-    // !DECL 0x004339f0 END
-    // !DECL 0x00433a00 BEGIN
-    // !DECL 0x00433a00 END
-    // !DECL 0x00433a10 BEGIN
     virtual ~CDSResInfo();
-    // !DECL 0x00433a10 END
-    // !DECL 0x00433a70 BEGIN
-    // !DECL 0x00433a70 END
-    // !DECL 0x00434270 BEGIN
     void ReleaseEmbeddedResource();
-    // !DECL 0x00434270 END
-    // !DECL 0x00434290 BEGIN
     virtual void Deserialize(IDSStream* stream);
-    // !DECL 0x00434290 END
-    // !DECL 0x004342c0 BEGIN
     virtual void Serialize(IDSStream* stream);
-    // !DECL 0x004342c0 END
-    // !DECL 0x00434900 BEGIN
     static void* CreateObject();
-    // !DECL 0x00434900 END
 };
 
 STATIC_ASSERT(sizeof(CDSResInfo) == 0x18);
-
-#endif

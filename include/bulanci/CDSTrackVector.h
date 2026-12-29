@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDS_TRACK_VECTOR_H
-#define BULANCI_CDS_TRACK_VECTOR_H
+#pragma once
 
 #include <globals.h>
 #include "CDSArray.h"
@@ -14,7 +13,6 @@ struct TrackEntry {
 class CDSTrackVector : public CDSArray<TrackEntry> {
     CDSTrackVector(const CDSTrackVector&);
     CDSTrackVector& operator=(const CDSTrackVector&);
-
 public:
     enum { DefaultGrowth = 8, NotFound = -1, AllSlots = -1 };
     typedef int (__cdecl *Compare)(const TrackEntry*, const TrackEntry*);
@@ -42,4 +40,3 @@ public:
     int Add(const TrackEntry& entry, Compare compare, bool allowDuplicates);
 };
 STATIC_ASSERT(sizeof(CDSTrackVector) == 16);
-#endif

@@ -1,53 +1,25 @@
-#ifndef _C_WINDOW
-#define _C_WINDOW
+#pragma once
 
 #include "CDSView.h"
 #include "ViewRect.h"
 #include "IDSStream.h"
 
-// !DECL 0x00404e80 BEGIN
 void DrawFrame(IDSImage* buffer, const RECT& bounds, int alpha, uint fill);
-// !DECL 0x00404e80 END
 
 class CWindow : public CDSView {
 protected:
     bool fillBackground;
     CDSStreamReference<CDSObject> resource;
-
 public:
     enum { ClassId = 0x7d8 };
     CWindow() {}
-    // !DECL 0x00401910 BEGIN
-    // !DECL 0x00401910 END
 
-    // !DECL 0x00403d60 BEGIN
     virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
-    // !DECL 0x00403d60 END
-    // !DECL 0x004049b0 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
-    // !DECL 0x004049b0 END
-    // !DECL 0x00405560 BEGIN
     CWindow(ViewRect rect, bool paintBackground);
-    // !DECL 0x00405560 END
-    // !DECL 0x004055c0 BEGIN
     virtual void Render();
-    // !DECL 0x004055c0 END
-    // !DECL 0x004064e0 BEGIN
     static void* __cdecl Create();
-    // !DECL 0x004064e0 END
-    // !DECL 0x0040bc10 BEGIN
-    // !DECL 0x0040bc10 END
-    // !DECL 0x0040be20 BEGIN
-    // !DECL 0x0040be20 END
-    // !DECL 0x0040c540 BEGIN
-    // !DECL 0x0040c540 END
-    // !DECL 0x0040f120 BEGIN
-    // !DECL 0x0040f120 END
-    // !DECL 0x0042ccd0 BEGIN
     bool FocusSibling(bool forward);
-    // !DECL 0x0042ccd0 END
 };
 
 STATIC_ASSERT(sizeof(CWindow) == 0x70);
-
-#endif

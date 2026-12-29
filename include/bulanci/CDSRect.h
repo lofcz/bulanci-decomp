@@ -1,5 +1,4 @@
-#ifndef BULANCI_CDS_RECT_H
-#define BULANCI_CDS_RECT_H
+#pragma once
 
 #include <globals.h>
 
@@ -18,7 +17,6 @@ public:
     CDSRect(long x1, long y1, long x2, long y2) {
         Set(*this, x1, y1, x2, y2);
     }
-    // !DECL 0x00404700 BEGIN
     CDSRect(const RECT& rect) {
         left = 0;
         top = 0;
@@ -26,7 +24,6 @@ public:
         bottom = 0;
         RECT::operator=(rect);
     }
-    // !DECL 0x00404700 END
 
     struct Corner {
         long x, y;
@@ -113,30 +110,16 @@ public:
         right += frame.left;
         bottom += frame.top;
     }
-    // !DECL 0x00404730 BEGIN
     bool Overlaps(const RECT& other) const;
-    // !DECL 0x00404730 END
-    // !DECL 0x00433200 BEGIN
     CDSRect& Union(const CDSRect& other);
-    // !DECL 0x00433200 END
-    // !DECL 0x00433280 BEGIN
     CDSRect& Intersect(const RECT& other);
-    // !DECL 0x00433280 END
-    // !DECL 0x004332d0 BEGIN
     CDSRect& ClampSize(const Size& minimum, const Size& maximum);
-    // !DECL 0x004332d0 END
 
-    // !DECL 0x004032a0 BEGIN
     bool IsEmpty() const { return left >= right || top >= bottom; }
-    // !DECL 0x004032a0 END
-    // !DECL 0x00429880 BEGIN
     uint Area() const {
         return IsEmpty() ? 0 : (right - left) * (bottom - top);
     }
-    // !DECL 0x00429880 END
 };
 
 STATIC_ASSERT(sizeof(CDSRect::Corner) == 2 * sizeof(long));
 STATIC_ASSERT(sizeof(CDSRect) == sizeof(RECT));
-
-#endif
