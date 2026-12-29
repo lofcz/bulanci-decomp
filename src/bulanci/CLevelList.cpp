@@ -17,7 +17,8 @@ char** CLevelList::GetObjectClassTable() {
 
 // !FUNC 0x0040d490 BEGIN
 /* 40D490-40D51E 0008E */
-void CLevelList::RenderItem(const RECT& bounds, const CListBoxItem* item) {
+void CLevelList::RenderItem(const RECT& bounds, const CItemInfo* entry) {
+    const CListBoxItem* item = static_cast<const CListBoxItem*>(entry);
     if (!(item->Flags() & 1))
         style.color = 0x858585;
     RECT area = bounds;
