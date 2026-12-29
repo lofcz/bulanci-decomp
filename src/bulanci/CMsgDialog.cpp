@@ -35,8 +35,8 @@ CMsgDialog::CMsgDialog(CDsString message, uint choice)
     label->OffsetRectAndAdapt(30, 10);
     CDSView_AddChild(label, 0);
 
-    const uint* captionIds = reinterpret_cast<const uint*>(&DAT_004ae6f0);
-    const ushort* commands = reinterpret_cast<const ushort*>(&DAT_004ae6f8);
+    static uint captionIds[] = {29, 30};
+    static ushort commands[] = {0x8002, 0x8003};
     CButton* button = new CButton(CDSImage::Point(),
                                   PTR_PTR_004afbbc[captionIds[choice]],
                                   commands[choice], true, 20, 0);
