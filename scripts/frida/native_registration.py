@@ -21,6 +21,7 @@ if os.name != "nt":
     sys.path.insert(0, str(SCRIPT.parents[1]))
     import check_matches
     import check_startup
+    from eh import pe_rtti
     from verify_crt import PEReader, leaf, require
 
 API = {"main": 0x402680, "created": 0x402B20, "class": 0x42E910, "interface": 0x42E8F0,
@@ -47,7 +48,7 @@ def observe():
             return
         data = message["payload"]
         out[data["phase"]] = data
-        if data["phase"] == "created":
+        if data["phase"] in ("created", "failed"):
             done.set()
 
     pid = frida.spawn([str(Path.cwd() / "bulanci.exe")], cwd=str(Path.cwd()))
@@ -65,6 +66,8 @@ def observe():
             frida.kill(pid)
         except frida.ProcessNotFoundError:
             pass
+    if "failed" in out:
+        raise RuntimeError(out["failed"]["reason"])
     if set(out) != {"main", "created"}:
         raise RuntimeError(f"Incomplete startup trace, received {list(out)}")
     Path("trace.json").write_text(json.dumps(out))
@@ -82,6 +85,40 @@ def symbols(image, map_file):
     return {name: int(address, 16) - base for name, address in lines}
 
 
+def owner_slots():
+    """Find the folded identity method in the original primary tables."""
+    pe = PEReader(leaf.reference_image())
+    slots = {}
+    for table in pe_rtti.build_index()["vtables"].values():
+        if not table["offset"]:
+            for slot in (3, 4):
+                if struct.unpack("<I", pe(table["va"] + slot * 4, 4))[0] == 0x434B10:
+                    slots[table["name"]] = slot
+    require(len(slots) == 16, "original owner slot count")
+    return slots
+
+
+def dispatch_tables(image, base, getters, slots):
+    tables = {}
+    for table in pe_rtti._index(image)["vtables"].values():
+        tables.setdefault(table["name"], {})[table["offset"]] = table["va"] - base
+    pe = PEReader(image)
+    missing = []
+    result = []
+    for name, getter in getters.items():
+        offsets = tables[name]
+        primary = base + offsets[0]
+        require(struct.unpack("<I", pe(primary, 4))[0] == base + getter, f"wrong getter {name}")
+        slot = slots.get(name)
+        if slot:
+            target, = struct.unpack("<I", pe(primary + 4 * slot, 4))
+            if not any(a <= target < b and flags & 0x20000000 for a, b, _, flags in pe.sections):
+                missing.append(name)
+        result.append(dict(name=name, getter=getter, offsets=offsets, slot=slot))
+    require(not missing, f"missing primary owner slots ({len(missing)}): {', '.join(missing)}")
+    return result
+
+
 def capture(image, entries, locations, runtime, prefix):
     def address(va, name=None):
         if locations is None:
@@ -90,12 +127,13 @@ def capture(image, entries, locations, runtime, prefix):
 
     cfg = {key: address(va) for key, va in API.items()}
     cfg.update({key: address(*value) for key, value in SYMBOLS.items()})
-    cfg["getters"] = [address(a) for a, r in entries.items()
-                      if r["symbol"].startswith("?GetObjectClassTable@")]
-    require(len(cfg["getters"]) == 130, "missing class getters")
+    getters = {".?AV" + r["symbol"].split("@")[1] + "@@": address(a)
+               for a, r in entries.items() if r["symbol"].startswith("?GetObjectClassTable@")}
+    require(len(getters) == 130, "missing class getters")
     cfg["dispatch"] += 0x61
     pe = struct.unpack_from("<I", image, 60)[0]
     base = struct.unpack_from("<I", image, pe + 52)[0]
+    cfg["tables"] = dispatch_tables(image, base, getters, owner_slots())
     require(PEReader(image).read(base + cfg["dispatch"], 13, code=True) ==
             PEReader(leaf.reference_image()).read(0x44C389, 13, code=True), "unexpected VC8 doexit loop")
     lock_dir = runtime if prefix == (runtime / "wine").resolve() else prefix
@@ -131,6 +169,7 @@ def graph(trace):
             callbacks["link", links[node]] = cast
     matrix = {classes[c]: dict(row) for c, row in t["matrix"]}
     require(len(matrix) == 130 and sum(map(len, matrix.values())) == 272, "cast hit count")
+    require(t["returns"] == [16, 272], "live primary and interface owner returns")
     require(not t["cache"] and not t["writes"], "populated lookup before WinMain")
     r = trace["created"]
     indices = [classes[c] for c in r["writes"]]
@@ -173,6 +212,7 @@ def compare(original, rebuilt, entries, locations):
     print("259 game cleanups registered and dispatched in reverse order")
     print("130 classes, 19 interfaces, 102 links, 127 mapped factories and 3 null factories")
     print("2470 TryCast results matched, including 272 offsets. Class indices", reference["indices"])
+    print("16 primary and 272 interface owner calls returned the original receiver")
 
 
 def main():
