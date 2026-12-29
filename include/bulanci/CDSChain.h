@@ -8,6 +8,8 @@ class CDSChain : public CDSObject, public IDSStreamable {
     CDSChained* tail;
     CDSChained** childIndex;
     int count;
+
+    void ReleaseIndex();
 public:
     enum { ClassId = 0x4f };
     static ClassRegEntry classInfo;
@@ -27,7 +29,6 @@ public:
     virtual void Serialize(IDSStream* stream);
     virtual ~CDSChain();
 
-    void ReleaseIndex();
     CDSChained* GetChild(int position);
     void RemoveListNode(CDSChained* node, bool release);
     void Prepend(CDSChained* node);
@@ -35,7 +36,7 @@ public:
     void InsertBefore(CDSChained* node, CDSChained* anchor);
     void MoveAfter(CDSChained* node, CDSChained* anchor);
     void MoveBefore(CDSChained* node, CDSChained* anchor);
-    void ClearChildren(bool release);
+    void ClearChildren(bool release = true);
     void Sort(Compare compare);
 };
 

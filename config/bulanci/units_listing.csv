@@ -37,8 +37,7 @@ CDSBackBuffer,CDSBackBuffer
 CDSBitmap,CDSBitmap
 CDSBlit,CDSBlit
 CDSBmpImage,CDSBmpImage
-CDSChain,CDSChain
-CDSChained,CDSChained
+CDSChain,CDSChain,CDSChained
 CDSClassRegistry,CDSRegisteredObject,CDSClassRegistry
 CDSCollection,CDSCollection
 CDSDirectPlay,CDSDirectPlay

@@ -5,6 +5,8 @@
 class CDSChained : public CDSObject, public IDSStreamable {
     static CDSInterfaceLink streamableLink;
 
+    void Link(CDSChained*& leftNext, CDSChained*& rightPrevious);
+
 protected:
     CDSChained* previous;
     CDSChained* next;
@@ -24,9 +26,8 @@ public:
 
     virtual ~CDSChained();
 
-    void InsertAfter(CDSChained* anchor);
-    void Link(CDSChained*& leftNext, CDSChained*& rightPrevious);
     void Unlink();
+    void InsertAfter(CDSChained* anchor);
     void InsertBefore(CDSChained* anchor);
     void MoveAfter(CDSChained* anchor);
     void MoveBefore(CDSChained* anchor);

@@ -12,48 +12,20 @@ ClassRegEntry CDSChain::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 CDSInterfaceLink CDSChain::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSChain, IDSStreamable>);
 
-void* CDSChain::CreateObject() {
-    return new CDSChain;
+ClassRegEntry CDSChained::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
+
+CDSInterfaceLink CDSChained::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
+    CastClassInterface<CDSChained, IDSStreamable>);
+
+void* CDSChained::CreateObject() {
+    return new CDSChained;
 }
 
-ClassRegEntry* CDSChain::GetObjectClassTable() {
+ClassRegEntry* CDSChained::GetObjectClassTable() {
     return &classInfo;
 }
 
-CDSObject* CDSChain::GetOwner() {
-    return this;
-}
-
-void CDSChain::Deserialize(IDSStream* stream) {
-    ClearChildren(true);
-    uint remaining;
-    stream->ReadBytes(&remaining, sizeof(remaining));
-    try {
-        while (remaining--) {
-            uint classId;
-            stream->ReadBytes(&classId, sizeof(classId));
-            CDSChained* child = static_cast<CDSChained*>(ClassRegEntry::InitializeByClassId(classId));
-            child->Deserialize(stream);
-            Append(child);
-        }
-    } catch (CDSException*) {
-        ClearChildren(true);
-        throw;
-    }
-}
-
-void CDSChain::Serialize(IDSStream* stream) {
-    stream->WriteBytes(&count, sizeof(count));
-    for (CDSChained* child = GetFirst(); child; child = GetNext(child)) {
-        uint classId = child->GetObjectClassTable()->id;
-        stream->WriteBytes(&classId, sizeof(classId));
-        child->Serialize(stream);
-    }
-}
-
-CDSChain::~CDSChain() {
-    ClearChildren(true);
-}
+CDSChained::~CDSChained() {}
 
 void CDSChained::Link(CDSChained*& leftNext, CDSChained*& rightPrevious) {
     next = leftNext;
@@ -95,6 +67,49 @@ void CDSChained::MoveBefore(CDSChained* anchor) {
     InsertBefore(anchor);
 }
 
+void* CDSChain::CreateObject() {
+    return new CDSChain;
+}
+
+ClassRegEntry* CDSChain::GetObjectClassTable() {
+    return &classInfo;
+}
+
+CDSObject* CDSChain::GetOwner() {
+    return this;
+}
+
+CDSChain::~CDSChain() {
+    ClearChildren();
+}
+
+void CDSChain::Deserialize(IDSStream* stream) {
+    ClearChildren();
+    int remaining;
+    stream->ReadBytes(&remaining, sizeof(remaining));
+    try {
+        while (remaining--) {
+            uint classId;
+            stream->ReadBytes(&classId, sizeof(classId));
+            CDSChained* node = static_cast<CDSChained*>(ClassRegEntry::InitializeByClassId(classId));
+            node->Deserialize(stream);
+            Append(node);
+        }
+    } catch (CDSException*) {
+        ClearChildren();
+        throw;
+    }
+}
+
+void CDSChain::Serialize(IDSStream* stream) {
+    stream->WriteBytes(&count, sizeof(count));
+    for (CDSChained* node = GetFirst(); node; node = GetNext(node)) {
+        uint classId = node->GetObjectClassTable()->id;
+        stream->WriteBytes(&classId, sizeof(classId));
+        node->Serialize(stream);
+    }
+}
+
 CDSChained* CDSChain::GetFirst() {
     if (!tail)
         return 0;
@@ -110,9 +125,9 @@ CDSChained* CDSChain::GetPrevious(CDSChained* current) {
     return tail != previous ? previous : 0;
 }
 
-void CDSChain::ReleaseIndex() {
-    if (childIndex)
-        dsAllocator.Free(childIndex);
+CDSChained* CDSChain::GetNext(CDSChained* current) {
+    CDSChained* next = current->NextLink();
+    return GetFirst() != next ? next : 0;
 }
 
 CDSChained* CDSChain::GetChild(int position) {
@@ -134,9 +149,9 @@ CDSChained* CDSChain::GetChild(int position) {
     return child;
 }
 
-CDSChained* CDSChain::GetNext(CDSChained* current) {
-    CDSChained* next = current->NextLink();
-    return GetFirst() != next ? next : 0;
+void CDSChain::ReleaseIndex() {
+    if (childIndex)
+        dsAllocator.Free(childIndex);
 }
 
 void CDSChain::RemoveListNode(CDSChained* node, bool release) {
@@ -206,8 +221,10 @@ void CDSChain::Sort(Compare compare) {
     CDSChained** nodes = static_cast<CDSChained**>(dsAllocator.Allocate(count * sizeof(*nodes)));
     CDSChained* node = GetFirst();
     int length = 0;
-    for (; node; node = GetNext(node))
+    while (node) {
         nodes[length++] = node;
+        node = GetNext(node);
+    }
 
     qsort(nodes, count, sizeof(*nodes), compare);
     ClearChildren(false);

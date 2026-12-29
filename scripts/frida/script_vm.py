@@ -236,7 +236,7 @@ def fixture(work, cases, packs):
     units = [source, Path(__file__).with_name("gzip_stream.cpp")]
     units.extend(engine / (unit + ".cpp") for unit in (
         "CDSScript", "CDSStreams", "CDSClassRegistry", "CDSObject", "CDSResources",
-        "CDate", "CDsString", "CDSCollection", "CDSChain", "CDSChained",
+        "CDate", "CDsString", "CDSCollection", "CDSChain",
         "CDSSafeStream", "CDSSafeStreamInfo",
         "CDSFileStream", "ATL", "ATLThreadACP", "IDSInterface",
         "CDSException", "CDSSimpleException", "CDSResourceException", "CDSApiException",

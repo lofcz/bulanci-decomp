@@ -94,7 +94,6 @@ CDSStaticTexts.obj
 CDSUpdatedItem.obj
 CDSAllocator.obj
 CDSChain.obj
-CDSChained.obj
 CDSStreams.obj
 CDSCollection.obj
 CDSJpegImage.obj
