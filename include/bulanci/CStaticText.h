@@ -4,6 +4,7 @@
 #include "CDSView.h"
 #include "CBulanci.h"
 #include "CDSImage.h"
+#include "ViewRect.h"
 
 class CStaticText : public CDSView {
 public:
@@ -37,7 +38,7 @@ private:
     bool customColor;
 
 public:
-    CStaticText(CDSRect area, CDsString text, int alignment, int options, uint fontId);
+    CStaticText(ViewRect area, CDsString text, int alignment, int options, uint fontId);
     // !DECL 0x00405370 BEGIN
     void SetLabel(CDsString text);
     // !DECL 0x00405370 END

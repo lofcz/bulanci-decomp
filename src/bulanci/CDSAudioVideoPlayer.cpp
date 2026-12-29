@@ -1,8 +1,9 @@
 #include "CDSAudioVideoPlayer.h"
 
 // !FUNC 0x0043bba0 BEGIN
-void CDSAudioVideoPlayer::CDSAudioVideoPlayer_SetupTrack(IDSAudioSource* source, void* track, void* options, uchar* volume) {
-    audio->CDSAudioPlayer_Init(source, 0, options, volume);
+void CDSAudioVideoPlayer::CDSAudioVideoPlayer_SetupTrack(IDSAudioSource* source, void* track,
+                                                        IDSEventHandler* receiver, uint channel) {
+    audio->CDSAudioPlayer_Init(source, 0, receiver, reinterpret_cast<uchar*>(channel));
     video.AddTrackSource(track);
     video.paused = 1;
     audio->video = &video;

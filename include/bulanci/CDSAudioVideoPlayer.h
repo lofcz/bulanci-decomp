@@ -4,6 +4,8 @@
 #include "CDSAudioPlayer.h"
 #include "CDSVideoPlayer.h"
 
+class IDSEventHandler;
+
 class CDSAudioVideoPlayer : public CDSObject::VirtualBase {
     struct AudioReference {
         CDSAudioPlayer* player;
@@ -26,7 +28,7 @@ class CDSAudioVideoPlayer : public CDSObject::VirtualBase {
 
 public:
     // !DECL 0x0043bba0 BEGIN
-    void CDSAudioVideoPlayer_SetupTrack(IDSAudioSource* source, void* track, void* options, uchar* volume);
+    void CDSAudioVideoPlayer_SetupTrack(IDSAudioSource* source, void* track, IDSEventHandler* receiver, uint channel);
     // !DECL 0x0043bba0 END
     // !DECL 0x0043bbf0 BEGIN
     void CDSAudioVideoPlayer_Play(uchar loop);
@@ -50,6 +52,7 @@ public:
     static void* __cdecl CreateObject();
     // !DECL 0x0043bd60 END
 
+    CDSImage::Raster* GetFrame() const { return video.frame; }
     virtual void ReleaseObject() { delete this; }
 };
 
