@@ -18,6 +18,15 @@
 #include "CScore.h"
 #include "CDSAudioPlayer.h"
 #include "CDSStrmResInfo.h"
+#include "CDSHeapBuffer.h"
+#include "CDSResourceSign.h"
+#include "CDSFileStream.h"
+#include "CDSStreamStorage.h"
+#include "CAdvertising.h"
+#include "CMenu.h"
+#include "CGunMouse.h"
+#include "CDate.h"
+extern "C" void __cdecl srand(uint seed);
 extern "C" void __cdecl qsort(void*, size_t, size_t, int (__cdecl *)(const void*, const void*));
 
 extern "C" __declspec(dllimport) DWORD __stdcall GetModuleFileNameW(HMODULE, wchar_t*, DWORD);
@@ -91,23 +100,116 @@ bool CBulanci::StartGameAndShowPostMatchScore() {
 // !FUNC 0x00401be0 END
 
 // !FUNC 0x00401d80 BEGIN
-/* 401D80-40214F 003CF */
-
+/* 401D80-402176 003F6 */
+IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnError) {
+    CDsString extension = path.GetPathExtension().Lower();
+    if (extension.Compare(L"eap") && extension.Compare(L"exe"))
+        return 0;
+    CDSStreamRef file(new CDSFileStream(path, 0x11));
+    if (embedded) {
+        const int words = 1000000;
+        CDSHeapBuffer buffer(words * sizeof(uint));
+        file->Seek(0, 0);
+        file->ReadBytes(buffer.get(), words * sizeof(uint));
+        const uint* data = reinterpret_cast<const uint*>(buffer.get());
+        for (int i = 0; i < words; i += 1024) {
+            if (data[i] == 0x50495a47) {
+                file->Seek(i * 4, 0);
+                break;
+            }
+        }
+    }
+    try {
+        CDSStreamRef gzip;
+        CDSStreamReference<IDSStorage> storage;
+        try {
+            gzip = new CDSGZipStream(file, false);
+            storage = new CDSStreamStorage(gzip);
+        } catch (CDSException* error) {
+            if (throwOnError)
+                throw error;
+            error->objectVtable->release(error);
+        }
+        if (!storage)
+            return 0;
+        if (embedded)
+            return storage.Detach();
+        int remaining = storage->GetCount();
+        while (remaining--) {
+            CDSStrmResInfo* entry = storage->GetEntry(remaining);
+            uint classId = entry->GetType();
+            if (classId != 94)
+                continue;
+            uint key = entry->resourceKey;
+            CDSResourceSign* sign = reinterpret_cast<CDSResourceSign*>(storage->GetResource(key, 0));
+            CDate minimum;
+            minimum.SetDate(2006, 1, 16);
+            if (sign->GetDate().Packed() >= minimum.Packed()) {
+                sign->ReleaseObject();
+                return storage.Detach();
+            }
+            sign->ReleaseObject();
+            break;
+        }
+    } catch (CDSException* error) {
+        if (throwOnError)
+            throw error;
+        error->objectVtable->release(error);
+    }
+    return 0;
+}
 // !FUNC 0x00401d80 END
-
-// !FUNC 0x0040214f BEGIN
-/* 40214F-402176 00027 */
-uint CBulanci::Catch_0040214f() { STUB_BODY(); return 0; }
-// !FUNC 0x0040214f END
 
 // !FUNC 0x00402180 BEGIN
 /* 402180-402285 00105 */
-void CBulanci::CBulanci_InitResourceBank(uchar param_1) { STUB_BODY(); }
+void CBulanci::CDSApp_PreCreateHook() {
+    CBulanciConfigStore& settings = game.Settings();
+    wchar_t path[4096];
+    if (!GetModuleFileNameW(0, path, 4096))
+        CDSApiException::CDSApiException_ThrowFromGetLastError();
+    IDSStorage* pack = OpenPackStream(path, true, true);
+    if (resources)
+        resources->Release();
+    resources = pack;
+    AssignResourceIndexSlot(1, reinterpret_cast<CDSObject*>(new CGunMouse));
+    settings.BuildLevelResourceTable();
+}
 // !FUNC 0x00402180 END
 
 // !FUNC 0x00402490 BEGIN
 /* 402490-40267F 001EF */
-uchar CBulanci::CBulanci_OnEvent_MenuStateMachine(ushort param_1, uint param_2) { STUB_BODY(); return 0; }
+void CBulanci::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
+    if (message == 0xcc) {
+        cursor = 1;
+        menu = new CMenu(first, showScore, second != 0);
+        showScore = false;
+        ushort result = menu->CDSView_DoModal(this);
+        delete menu;
+        menu = 0;
+        cursor = 0;
+        switch (result) {
+        case 0x8004:
+        case 0x80cb:
+            EndModal(0x8004);
+            break;
+        case 0x80c8:
+            _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(this), 0x100, 0xcd, 0, 0);
+            break;
+        }
+    } else if (message == 0xcd) {
+        if (StartGameAndShowPostMatchScore())
+            _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(this), 0x100, 0xcc, 0, 0);
+    } else if (message == 0xf7) {
+        {
+            CAdvertising splash;
+            splash.LoadSplashImage(0x1013a, 4000);
+            splash.CDSView_DoModal(this);
+        }
+        PostEvent(0x100, 0xcc, 0, 1);
+    } else {
+        CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
+    }
+}
 // !FUNC 0x00402490 END
 
 // !FUNC 0x004026f0 BEGIN
@@ -217,7 +319,17 @@ void* __cdecl CBulanci::CreateObject() {
 
 // !FUNC 0x00402b20 BEGIN
 /* 402B20-402BBC 0009C */
-uchar CBulanci::CBulanci_OnCreate(uint param_1) { STUB_BODY(); return 0; }
+void CBulanci::OnCreate() {
+    srand(CDateTime::LocalTime().time.ToMilliseconds());
+    CDSApp::OnCreate();
+    BuildResourceBank(reinterpret_cast<const uint*>(&DAT_004ae008), 110, 0);
+    CDSRegisteredObject* resource = resources->GetResource(0x10004, 0);
+    if (cachedResource.value)
+        cachedResource.value->ReleaseObject();
+    cachedResource.value = reinterpret_cast<CDSAudioBank*>(resource);
+    ResizeClientAndDisplayMode(800, 600, 6, true, true);
+    _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(this), 0x100, 0xf7, 0, 0);
+}
 // !FUNC 0x00402b20 END
 
 // !FUNC 0x00402bc0 BEGIN
@@ -298,8 +410,8 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
         gzip.WriteBytes(&options, sizeof(options));
         gzip.WriteBytes(&optionBlock, sizeof(optionBlock));
         gzip.WriteBytes(&panBinding, sizeof(panBinding));
-        gzip.WriteBytes(&reservedAudio[0], sizeof(int));
-        gzip.WriteBytes(&reservedAudio[1], sizeof(int));
+        gzip.WriteBytes(&reservedAudio, sizeof(int));
+        gzip.WriteBytes(&historyPage, sizeof(int));
         CDsString(configTail).WriteNarrow(&gzip);
         chain.Serialize(&gzip);
         gzip.CloseInt();
@@ -390,8 +502,8 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
     optionBlock.limits[2] = 30;
     configTail.Assign(defaultLevel);
     panBinding = 0;
-    reservedAudio[0] = 0;
-    reservedAudio[1] = 0;
+    reservedAudio = 0;
+    historyPage = 0;
     committed = 1;
 }
 // !FUNC 0x0040a290 END
@@ -527,8 +639,8 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
 		gzip.ReadBytes(&options, sizeof(options));
 		gzip.ReadBytes(&optionBlock, sizeof(optionBlock));
 		gzip.ReadBytes(&panBinding, sizeof(panBinding));
-		gzip.ReadBytes(&reservedAudio[0], sizeof(int));
-		gzip.ReadBytes(&reservedAudio[1], sizeof(int));
+		gzip.ReadBytes(&reservedAudio, sizeof(int));
+		gzip.ReadBytes(&historyPage, sizeof(int));
 		configTail.ReadNarrow(&gzip);
 		hydrated = 1;
 		chain.Deserialize(&gzip);

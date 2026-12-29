@@ -16,6 +16,7 @@
 class CBulanci : public CDSApp {
 	friend class CLevelScript;
 	friend class CDSAudioBank;
+	friend class CHistoryDlg;
 	CMenu* menu;
 	CGame game;
 	uint cursor;
@@ -35,6 +36,9 @@ public:
 	/* 401280 */ static CGame* __stdcall GetCurrentGame();
 	// !DECL 0x00401280 END
 	CGame* GetGame() { return &game; }
+	// !DECL 0x00401af0 BEGIN
+	/* 401AF0 */ void OpenNetworkSession();
+	// !DECL 0x00401af0 END
 	// !DECL 0x00402290 BEGIN
 	/* 402290 */ void ShowSetupDialog(CDSView* parent);
 	// !DECL 0x00402290 END
@@ -56,16 +60,13 @@ public:
 	/* 401BE0 */ bool StartGameAndShowPostMatchScore();
 	// !DECL 0x00401be0 END
 	// !DECL 0x00401d80 BEGIN
-	/* 401D80 */ IDSStorage* OpenPackStream(CDsString path, bool embedded, bool throwOnError);
+	/* 401D80 */ IDSStorage* OpenPackStream(CDsString path, int embedded, int throwOnError);
 	// !DECL 0x00401d80 END
-	// !DECL 0x0040214f BEGIN
-	/* 40214F */ uint Catch_0040214f();
-	// !DECL 0x0040214f END
 	// !DECL 0x00402180 BEGIN
-	/* 402180 */ void CBulanci_InitResourceBank(uchar param_1);
+	/* 402180 */ virtual void CDSApp_PreCreateHook();
 	// !DECL 0x00402180 END
 	// !DECL 0x00402490 BEGIN
-	/* 402490 */ uchar CBulanci_OnEvent_MenuStateMachine(ushort param_1, uint param_2);
+	/* 402490 */ virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
 	// !DECL 0x00402490 END
 	// !DECL 0x004026f0 BEGIN
 	/* 4026F0 */ CBulanci();
@@ -101,7 +102,7 @@ public:
 	// Generated from the virtual destructor.
 	// !DECL 0x00402b00 END
 	// !DECL 0x00402b20 BEGIN
-	/* 402B20 */ uchar CBulanci_OnCreate(uint param_1);
+	/* 402B20 */ virtual void OnCreate();
 	// !DECL 0x00402b20 END
 	// !DECL 0x00402bc0 BEGIN
 	/* 402BC0 */ void ReleaseResourceBank(CDSPtrSlotVec* bank);

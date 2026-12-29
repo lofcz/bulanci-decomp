@@ -74,7 +74,8 @@ struct CBulanciConfigStore {
     CDynPtrArray levels;
     CDsString configTail;
     int panBinding;
-    int reservedAudio[2];
+    int reservedAudio;
+    int historyPage;
     uchar committed;
     struct OptionBlock { uchar flags[2]; int limits[3]; } optionBlock;
     CDSChain chain;
