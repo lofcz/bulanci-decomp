@@ -8,6 +8,9 @@ class CRadio : public CDSView {
     enum ImageState { Unchecked, UncheckedHover, Checked, CheckedHover, PressedImage, ImageCount };
     enum { NoOption = 0xff, RowGap = 2 };
 
+    static uint imageKeys[ImageCount];
+    static uint fontKey;
+
     struct Option {
         enum { Disabled = 1 };
         CDsString label;

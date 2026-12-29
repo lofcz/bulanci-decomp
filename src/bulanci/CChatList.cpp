@@ -4,7 +4,7 @@
 #include "CGame.h"
 #include <string.h>
 
-const wchar_t* emptyListText = L"";
+const wchar_t* CListBox::emptyText = L"";
 
 void CChatList::RecalculateHorizontalExtent() {
     int width = Width() * 3 / 4;
@@ -39,7 +39,7 @@ void CChatList::OnEvent(ushort message, uint sender, uint data) {
     if (message == GameEvent::Chat) {
         const uchar player = static_cast<uchar>(sender);
         const CDsString& text = GameEvent::ChatText(data);
-        const wchar_t* body = text.Data() ? text.Data() : emptyListText;
+        const wchar_t* body = text.Data() ? text.Data() : emptyText;
         CDsString line;
         line.Format(L"%s: %s", game->GetPlayerName(player).Buffer(), body);
         InsertItemAt(new CListBoxItem(line));

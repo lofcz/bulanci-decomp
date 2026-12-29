@@ -10,8 +10,10 @@ class CStaticText : public CDSView {
 public:
     enum { ClassId = 0x7d7, StyleColorCount = 4 };
 
+    static uint defaultColors[StyleColorCount];
+
     static const wchar_t* DisplayText(const CDsString& text) {
-        return text.Data() ? text.Data() : emptyControlText;
+        return text.Data() ? text.Data() : CDsString::emptyText;
     }
 
     typedef CDSReference<CDSFont> FontReference;

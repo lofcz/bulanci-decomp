@@ -4,12 +4,12 @@
 #include "CControls.h"
 #include "GameResource.h"
 
-uint verticalScrollImages[9] = {
+uint CScrollBar::verticalImages[ImageCount] = {
     GameResource::UpArrow, GameResource::UpHover, GameResource::UpPressed,
     GameResource::VerticalThumb, GameResource::VerticalThumbHover, GameResource::VerticalThumbPressed,
     GameResource::DownArrow, GameResource::DownHover, GameResource::DownPressed
 };
-uint horizontalScrollImages[9] = {
+uint CScrollBar::horizontalImages[ImageCount] = {
     GameResource::LeftArrow, GameResource::LeftHover, GameResource::LeftPressed,
     GameResource::HorizontalThumb, GameResource::HorizontalThumbHover, GameResource::HorizontalThumbPressed,
     GameResource::RightArrow, GameResource::RightHover, GameResource::RightPressed
@@ -333,7 +333,7 @@ CScrollBar::CScrollBar(ViewRect area, const uint* resources) {
     if (width > height)
         horizontal = true;
     if (!resources)
-        resources = horizontal ? horizontalScrollImages : verticalScrollImages;
+        resources = horizontal ? horizontalImages : verticalImages;
     for (int i = 0; i < ImageCount; ++i)
         parts[i].AssignResource(catalog->GetResource(resources[i], 0));
 

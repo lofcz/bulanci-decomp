@@ -12,17 +12,16 @@ namespace {
     const uint NoFill = ~0u;
 }
 
-static uint radioImageKeys[5] = {
+uint CRadio::imageKeys[ImageCount] = {
     GameResource::RadioUnchecked, GameResource::RadioUncheckedHover,
     GameResource::RadioChecked, GameResource::RadioCheckedHover,
     GameResource::RadioPressed
 };
-uint defaultFontId = GameResource::DefaultFont;
-static uint buttonImageKeys[3] = {
+uint CRadio::fontKey = GameResource::DefaultFont;
+uint CButton::defaultImageKeys[ImageCount] = {
     GameResource::ButtonNormal, GameResource::ButtonHover, GameResource::ButtonPressed
 };
-const wchar_t* emptyControlText = L"";
-uint defaultTextColors[CStaticText::StyleColorCount] = { 0, ControlColor::Text, 0xadadad, 0x949494 };
+uint CStaticText::defaultColors[StyleColorCount] = { 0, ControlColor::Text, 0xadadad, 0x949494 };
 
 ClassRegEntry radioClass(CRadio::ClassId, &viewClass, CRadio::CreateObject);
 
@@ -170,11 +169,11 @@ CRadio::CRadio(CDSImage::Point location) {
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Middle;
     style.SetSpacing(2, 0);
-    font.Reset(catalog->GetResourceAs<CDSFont>(defaultFontId));
+    font.Reset(catalog->GetResourceAs<CDSFont>(fontKey));
     for (int i = 0; i < ImageCount; ++i)
-        images[i].AssignResource(catalog->GetResource(radioImageKeys[i], 0));
+        images[i].AssignResource(catalog->GetResource(imageKeys[i], 0));
     hovered = pressed = selected = NoOption;
-    style.colors = defaultTextColors;
+    style.colors = CStaticText::defaultColors;
     tracking = false;
     EnableEvents(CDSEventRecord::MouseEvents);
     EnableOptions(Focusable);
@@ -299,7 +298,7 @@ CStaticText::CStaticText(CDSImage::Point origin, CDsString text, uint charSpacin
     bounds.SetOrigin(origin);
     font->LayOutAndRender(DisplayText(label), &bounds, 0, layout);
     useGlyphColors = false;
-    SetColors(defaultTextColors, StyleColorCount);
+    SetColors(defaultColors, StyleColorCount);
 }
 
 CStaticText::CStaticText(ViewRect area, CDsString text, int charSpacing, int options, uint fontId) {
@@ -314,7 +313,7 @@ CStaticText::CStaticText(ViewRect area, CDsString text, int charSpacing, int opt
     font.Reset(dsApp->resources->GetResourceAs<CDSFont>(fontId));
     area.CopyTo(bounds);
     useGlyphColors = false;
-    SetColors(defaultTextColors, StyleColorCount);
+    SetColors(defaultColors, StyleColorCount);
 }
 
 bool CWindow::OnKeyDown(uchar key, bool systemKey) {
@@ -500,14 +499,14 @@ CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId,
     IDSStorage* catalog = dsApp->resources;
     const uint* ids = imageResources;
     if (!ids)
-        ids = buttonImageKeys;
+        ids = defaultImageKeys;
     for (int i = 0; i < ImageCount; ++i)
         images[i].AssignResource(catalog->GetResource(ids[i], 0));
     font.Reset(catalog->GetResourceAs<CDSFont>(GameResource::ButtonFont));
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle;
     style.SetSpacing(1, 0);
-    style.colors = defaultTextColors;
+    style.colors = CStaticText::defaultColors;
     bounds.SetOrigin(location);
     const CDSImage::Point& size = images[NormalImage]->dimensions;
     bounds.SetSize(CDSImage::Point(size.x, size.y));
@@ -1019,7 +1018,7 @@ void CListBox::RenderItem(const RECT& bounds, const CItemInfo* entry) {
     area.left += TextInset;
     area.right -= TextInset;
     IDSImage* raster = dsApp->GetBackBuffer();
-    const wchar_t* text = item->Text() ? item->Text() : emptyControlText;
+    const wchar_t* text = item->Text() ? item->Text() : CDsString::emptyText;
     Font()->LayOutAndRender(text, &area, raster, style);
     style.color = CDSFont::TextStyle::UseGlyphColors;
 }
@@ -1040,7 +1039,7 @@ CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Middle;
     style.SetSpacing(1, 0);
-    style.colors = defaultTextColors;
+    style.colors = CStaticText::defaultColors;
 }
 
 ClassRegEntry listBoxClass(CListBox::ClassId, &listViewerClass, CListBox::Create);
@@ -1078,7 +1077,7 @@ void CEdit::Render() {
     area.right -= TextInset;
     const wchar_t* line = text.Data();
     style.color = color;
-    font->LayOutAndRender(line ? line : emptyControlText, &area, surface, style);
+    font->LayOutAndRender(line ? line : CDsString::emptyText, &area, surface, style);
     style.color = CDSFont::TextStyle::UseGlyphColors;
     if (showCaret) {
         CDSRect cursor(0, 0, 0, 0);
@@ -1163,7 +1162,7 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint 
     style.SetSpacing(charSpacing, 0);
     style.flags = flags | TextStyle::Fit | TextStyle::Middle;
     style.color = CDSFont::TextStyle::UseGlyphColors;
-    style.colors = defaultTextColors;
+    style.colors = CStaticText::defaultColors;
     area.CopyTo(bounds);
     bounds.bottom = bounds.top + EditHeight;
     maxLength = lengthLimit;

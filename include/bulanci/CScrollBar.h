@@ -19,6 +19,9 @@ private:
     enum { RepeatTimer = 0, InitialDelayMs = 300, MinimumDelayMs = 40, AccelerationMs = 30 };
     enum { TrackWidth = 9, HorizontalTrackGap = 6, VerticalTrackGap = 9 };
 
+    static uint verticalImages[ImageCount];
+    static uint horizontalImages[ImageCount];
+
     CDSImage::RasterRef parts[ImageCount];
     uchar firstArrowState : 2;
     uchar thumbState : 2;

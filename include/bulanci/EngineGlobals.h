@@ -67,7 +67,6 @@ extern const char* bonusKeySequences[3];
 extern const struct _GUID bulanciApplicationGuid;
 extern const wchar_t* appLineBreak;
 extern const wchar_t* emptyAppText;
-extern const wchar_t* emptyControlText;
 extern const wchar_t* windowedValueName;
 
 extern CDSAllocator dsAllocator;
@@ -83,17 +82,12 @@ extern HWND mainWindow;
 extern int imageColorCounts[];
 extern uint (__stdcall *getThreadCodePage)();
 extern uint basePlayerPalette[];
-extern uint defaultFontId;
-extern uint defaultTextColors[4];
 extern uint elapsedMilliseconds;
-extern uint horizontalScrollImages[9];
 extern uint imageBitsPerPixel[];
-extern uint menuTabImages[6];
 extern uint playerTints[];
 extern uint registeredResourceCount;
 extern uint startMilliseconds;
 extern uint updateClientCount;
-extern uint verticalScrollImages[9];
 extern void* alphaBlendTable;
 
 }

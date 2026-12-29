@@ -16,10 +16,10 @@
 #include "GameResource.h"
 #include <string.h>
 
-uint menuTabImages[6] = {
-    GameResource::StartImage, GameResource::StartSelectedImage,
-    GameResource::HistoryImage, GameResource::HistorySelectedImage,
-    GameResource::ExitImage, GameResource::ExitSelectedImage
+CMenu::TabImages CMenu::tabImages[TabCount] = {
+    { GameResource::StartImage, GameResource::StartSelectedImage },
+    { GameResource::HistoryImage, GameResource::HistorySelectedImage },
+    { GameResource::ExitImage, GameResource::ExitSelectedImage }
 };
 
 void CMenu::CloseCurrentSubScreen(bool restoreTab) {
@@ -244,17 +244,17 @@ CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
 
     CDSImage::RasterRef image;
     AddChild(tabs[StartTab].normal = new CDSBitmap(100, 55,
-        image.AssignResource(resources->GetResource(TabImageId(StartTab, false), 0))), 0);
+        image.AssignResource(resources->GetResource(tabImages[StartTab].normal, 0))), 0);
     AddChild(tabs[StartTab].selected = new CDSBitmap(100, 55,
-        image.AssignResource(resources->GetResource(TabImageId(StartTab, true), 0))), 0);
+        image.AssignResource(resources->GetResource(tabImages[StartTab].selected, 0))), 0);
     AddChild(tabs[HistoryTab].normal = new CDSBitmap(100, 139,
-        image.AssignResource(resources->GetResource(TabImageId(HistoryTab, false), 0))), 0);
+        image.AssignResource(resources->GetResource(tabImages[HistoryTab].normal, 0))), 0);
     AddChild(tabs[HistoryTab].selected = new CDSBitmap(100, 139,
-        image.AssignResource(resources->GetResource(TabImageId(HistoryTab, true), 0))), 0);
+        image.AssignResource(resources->GetResource(tabImages[HistoryTab].selected, 0))), 0);
     AddChild(tabs[ExitTab].normal = new CDSBitmap(100, 223,
-        image.AssignResource(resources->GetResource(TabImageId(ExitTab, false), 0))), 0);
+        image.AssignResource(resources->GetResource(tabImages[ExitTab].normal, 0))), 0);
     AddChild(tabs[ExitTab].selected = new CDSBitmap(100, 223,
-        image.AssignResource(resources->GetResource(TabImageId(ExitTab, true), 0))), 0);
+        image.AssignResource(resources->GetResource(tabImages[ExitTab].selected, 0))), 0);
     tabs[StartTab].selected->Hide();
     tabs[HistoryTab].selected->Hide();
     tabs[ExitTab].selected->Hide();

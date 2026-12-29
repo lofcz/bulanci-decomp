@@ -18,9 +18,11 @@ class CMenu : public CDSView, public IDSUpdated {
         CDSBitmap* normal;
         CDSBitmap* selected;
     };
-    static uint TabImageId(TabIndex tab, bool selected) {
-        return menuTabImages[2 * tab + selected];
-    }
+    struct TabImages {
+        uint normal;
+        uint selected;
+    };
+    static TabImages tabImages[TabCount];
 
     TabIndex activeTab;
     CWindow* currentScreen;

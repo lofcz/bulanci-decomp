@@ -118,7 +118,7 @@ if (sites.bindings) {
             // globals can point to the same pooled literal and render alike.
             const load = this.returnAddress.sub(0x12);
             if (load.readU8() !== 0xa1 || !load.add(1).readPointer().equals(at("emptyList")))
-                throw Error("keyboard fallback does not use shared emptyListText");
+                throw Error("keyboard fallback does not use CListBox::emptyText");
             if (args[2].isNull() || !args[2].equals(at("emptyList").readPointer()) ||
                     args[2].readU16() !== 0) throw Error("missing empty binding string");
             dialog.empty++;
@@ -467,7 +467,7 @@ def main():
     data = {}
     if args.mode == "bindings":
         sites.update(KEY_SITES)
-        data["emptyList"] = (0x4ae7a8, "?emptyListText@@3PB_WB")
+        data["emptyList"] = (0x4ae7a8, "?emptyText@CListBox@@2PB_WB")
     original, linked = addresses((build / "bulanci.exe").read_bytes(), build / "bulanci.map",
                                   extra_sites=sites, named_sites=data)
     reference = run("reference", ROOT / "orig/bulanci.exe", original, runtime, args.mode)

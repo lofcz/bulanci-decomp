@@ -46,6 +46,7 @@ class CDsString {
     }
 public:
     enum { BufferLength = 16 * 1024 };
+    static const wchar_t* emptyText;
 
     CDsString() : data(0) {}
     CDsString(const wchar_t* text) : data(0) { Assign(text); }

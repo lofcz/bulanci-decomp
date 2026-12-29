@@ -7,6 +7,8 @@
 
 class CButton : public CDSView {
     enum ImageState { NormalImage, HoverImage, PressedImage, ImageCount };
+    static uint defaultImageKeys[ImageCount];
+
     CDSImage::RasterRef images[ImageCount];
     CStaticText::FontReference font;
     CStaticText::TextStyle style;

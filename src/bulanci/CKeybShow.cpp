@@ -76,13 +76,13 @@ CDsString CKeybShow::BindingLabel(uchar scanCode) {
 static inline void AppendBinding(CDsString& text, const CDsString& label) {
     int start = text.Length();
     int length = label.Length();
-    const wchar_t* value = label.Data() ? label.Data() : emptyListText;
+    const wchar_t* value = label.Data() ? label.Data() : CListBox::emptyText;
     text.Replace(start, 0, value, length);
 }
 
 static inline void AppendBinding(CDsString& text, const wchar_t* separator) {
     int start = text.Length();
-    const wchar_t* value = separator ? separator : emptyListText;
+    const wchar_t* value = separator ? separator : CListBox::emptyText;
     text.Replace(start, 0, value, wcslen(value));
 }
 

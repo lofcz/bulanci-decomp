@@ -21,7 +21,7 @@ void CLevelList::RenderItem(const RECT& bounds, const CItemInfo* entry) {
     RECT area = bounds;
     area.left += LevelTextInset;
     area.right -= TextInset;
-    const wchar_t* text = item->Text() ? item->Text() : emptyListText;
+    const wchar_t* text = item->Text() ? item->Text() : emptyText;
     Font()->LayOutAndRender(text, &area, dsApp->GetBackBuffer(), style);
     style.color = CDSFont::TextStyle::UseGlyphColors;
 }

@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+const wchar_t* CDsString::emptyText = L"";
+
 inline CDsString::CDsString(int capacity, int length)
     : data(Allocate(capacity, length)) {}
 
@@ -398,7 +400,7 @@ int CDsString::ToInt() const {
 
 CDsString& CDsString::Replace(int start, int removed, const CDsString& value) {
     int length = value.Length();
-    const wchar_t* text = value.data ? value.data : emptyControlText;
+    const wchar_t* text = value.data ? value.data : emptyText;
     return Replace(start, removed, text, length);
 }
 

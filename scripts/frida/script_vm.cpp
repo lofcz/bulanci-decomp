@@ -12,10 +12,8 @@ extern "C" int __cdecl printf(const char*, ...);
 void checkGZipStreams(int archiveOffset, const uint* lengths, uint count);
 void checkExternalLevels(const wchar_t* path);
 
-// Count live stream allocations. The empty string is owned by CControls.
 extern "C" {
     CDSAllocator dsAllocator;
-    const wchar_t* emptyControlText = L"";
 }
 
 static int allocations;

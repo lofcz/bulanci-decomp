@@ -5,8 +5,6 @@
 #include "ViewRect.h"
 #include "CStaticText.h"
 
-extern const wchar_t* emptyListText;
-
 class CListBox : public CListViewer {
 protected:
     enum { RowHeight = 15, TextInset = 2 };
@@ -16,6 +14,7 @@ protected:
     CListBox() {}
 public:
     enum { ClassId = 0x7df };
+    static const wchar_t* emptyText;
 
     CListBox(ViewRect bounds, int itemWidth, uint layoutFlags);
     virtual void RenderItem(const RECT& bounds, const CItemInfo* entry);
