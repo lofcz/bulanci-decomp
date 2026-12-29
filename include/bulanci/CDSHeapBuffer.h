@@ -15,12 +15,12 @@ class CDSHeapBuffer {
 public:
     CDSHeapBuffer() : data(0) {}
     explicit CDSHeapBuffer(int bytes)
-        : data(static_cast<uchar*>(DAT_004b7c94.Allocate(bytes))) {}
+        : data(static_cast<uchar*>(dsAllocator.Allocate(bytes))) {}
 
     // !FUNC 0x00401520 BEGIN
     ~CDSHeapBuffer() {
         if (data)
-            DAT_004b7c94.Free(data);
+            dsAllocator.Free(data);
     }
     // !FUNC 0x00401520 END
 
@@ -30,26 +30,34 @@ public:
     // !FUNC 0x004134f0 BEGIN
     void clear() {
         if (data)
-            DAT_004b7c94.Free(data);
+            dsAllocator.Free(data);
         data = 0;
     }
     // !FUNC 0x004134f0 END
 
     void allocate(uint bytes) {
         clear();
-        data = static_cast<uchar*>(DAT_004b7c94.Allocate(bytes));
+        data = static_cast<uchar*>(dsAllocator.Allocate(bytes));
     }
 
     void resize(uint bytes) {
-        data = static_cast<uchar*>(DAT_004b7c94.Reallocate(data, bytes));
+        data = static_cast<uchar*>(dsAllocator.Reallocate(data, bytes));
+    }
+
+    uchar* detach() {
+        uchar* released = data;
+        data = 0;
+        return released;
+    }
+
+    void reset(uchar* replacement) {
+        if (data)
+            dsAllocator.Free(data);
+        data = replacement;
     }
 
     void take(CDSHeapBuffer& other) {
-        uchar* replacement = other.data;
-        other.data = 0;
-        if (data)
-            DAT_004b7c94.Free(data);
-        data = replacement;
+        reset(other.detach());
     }
 };
 
