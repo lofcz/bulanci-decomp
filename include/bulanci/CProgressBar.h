@@ -4,29 +4,19 @@
 #include "CDSView.h"
 
 class CProgressBar : public CDSView {
-    uint total;
-    uint current;
-
-    static const Vtable progressObject;
-    static const void* const progressStream[];
-    static const EventVtable progressEvent;
-    static const void* const progressUserData[];
+    int total;
+    int current;
 
 public:
-    CProgressBar() {
-        objectVtable = &progressObject;
-        streamableVtable = progressStream;
-        eventVtable = &progressEvent;
-        userDataVtable = progressUserData;
-    }
+    CProgressBar() {}
 	// !DECL 0x0040ab90 BEGIN
 	/* 40AB90 */ void StoreAndInvalidate(uint value, uint maximum);
 	// !DECL 0x0040ab90 END
 	// !DECL 0x0040ad80 BEGIN
-	/* 40AD80 */ uchar* CProgressBar_GetTypeDescriptor();
+	/* 40AD80 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040ad80 END
 	// !DECL 0x0040b1f0 BEGIN
-	/* 40B1F0 */ void CProgressBar_Render(void* param_1);
+	/* 40B1F0 */ virtual void Render();
 	// !DECL 0x0040b1f0 END
 	// !DECL 0x0040bd50 BEGIN
 	/* 40BD50 */ static CProgressBar* CProgressBar_Allocate();
