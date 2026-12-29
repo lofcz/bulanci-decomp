@@ -1,9 +1,15 @@
 #ifndef _C_D_S_RESOURCE_SIGN
 #define _C_D_S_RESOURCE_SIGN
 
-#include <globals.h>
+#include "IDSStreamable.h"
 
-class CDSResourceSign {
+class IDSResource : public IDSInterface {
+protected:
+    void* resource;
+};
+
+class CDSResourceSign : public CDSObject::VirtualBase, public IDSStreamable,
+                        public IDSResource, public IDSReferenced {
 public:
 	// !DECL 0x0042e680 BEGIN
 	/* 42E680 */ uchar CDSResourceSign_ReadDateField(int* param_1);
@@ -33,7 +39,7 @@ public:
 	/* 4345F0 */ uchar CDSResourceSign_scalar_deleting_dtor_thunk_n0x10(uchar param_1);
 	// !DECL 0x004345f0 END
 	// !DECL 0x00434610 BEGIN
-	/* 434610 */ uchar CDSResourceSign_Release(int param_1);
+	/* 434610 */ virtual void ReleaseObject();
 	// !DECL 0x00434610 END
 	// !DECL 0x00434640 BEGIN
 	/* 434640 */ uchar CDSResourceSign_Release_thunk_n0x4(int param_1);

@@ -80,7 +80,9 @@ uchar CDSResourceSign::CDSResourceSign_scalar_deleting_dtor_thunk_n0x10(uchar pa
 
 // !FUNC 0x00434610 BEGIN
 /* 434610-434639 00029 */
-uchar CDSResourceSign::CDSResourceSign_Release(int param_1) { STUB_BODY(); return 0; }
+void CDSResourceSign::ReleaseObject() {
+    IDSReferenced::ReleaseRef();
+}
 // !FUNC 0x00434610 END
 
 // !FUNC 0x00434640 BEGIN
