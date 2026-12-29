@@ -54,8 +54,8 @@ public:
 	// !DECL 0x0042af80 END
 	CDSBackBuffer() : surface(0) {}
 	DrawSurface* GetSurface() const { return surface; }
-	virtual CDSObject* GetOwner();
-	virtual void ReleaseObject();
+	virtual CDSObject* GetOwner() { return this; }
+	virtual void ReleaseObject() { delete this; }
 	// !DECL 0x004298b0 BEGIN
 	/* 4298B0 */ uchar RestoreSurface();
 	// !DECL 0x004298b0 END
