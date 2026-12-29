@@ -49,7 +49,7 @@ public:
 	/* 406050 */ virtual ~CEdit();
 	// !DECL 0x00406050 END
 	// !DECL 0x00406100 BEGIN
-	/* 406100 */ void CEdit_Render(uchar param_1);
+	/* 406100 */ virtual void Render();
 	// !DECL 0x00406100 END
 	// !DECL 0x00406270 BEGIN
 	/* 406270 */ virtual bool AcceptText(CDsString value);
@@ -80,7 +80,7 @@ public:
 	/* 4078F0 */ virtual bool CDSView_OnKeyDown(uchar key, bool repeat);
 	// !DECL 0x004078f0 END
 	// !DECL 0x00407b40 BEGIN
-	/* 407B40 */ uchar CEdit_OnChar(uchar param_1);
+	/* 407B40 */ virtual bool CDSView_OnChar(ushort character);
 	// !DECL 0x00407b40 END
 	// !DECL 0x00407d20 BEGIN
 	/* 407D20 */ virtual void LoadViewData(const void* data);

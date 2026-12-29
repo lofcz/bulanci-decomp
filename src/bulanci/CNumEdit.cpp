@@ -60,10 +60,11 @@ CNumEdit::CNumEdit(ViewRect rect, int lengthLimit, int lower, int upper, uint al
 
 // !FUNC 0x00407de0 BEGIN
 /* 407DE0-407DFC 0001C */
-uchar CNumEdit::CNumEdit_OnChar(uchar ch) {
-    if (ch >= '0' && ch <= '9')
-        return CEdit_OnChar(ch);
-    return 0;
+bool CNumEdit::CDSView_OnChar(ushort character) {
+    uchar digit = static_cast<uchar>(character - '0');
+    if (digit <= 9)
+        return CEdit::CDSView_OnChar(character);
+    return false;
 }
 // !FUNC 0x00407de0 END
 

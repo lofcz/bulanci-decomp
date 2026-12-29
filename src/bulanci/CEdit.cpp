@@ -1,6 +1,8 @@
 #include "CEdit.h"
 #include "CDSApp.h"
 #include "CDSFont.h"
+#include "CWindow.h"
+#include "_Globals.h"
 
 // !FUNC 0x00403150 BEGIN
 /* 403150-40316C 0001C */
@@ -57,7 +59,31 @@ CEdit::~CEdit() {}
 
 // !FUNC 0x00406100 BEGIN
 /* 406100-406225 00125 */
-void CEdit::CEdit_Render(uchar param_1) { STUB_BODY(); }
+void CEdit::Render() {
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    IDSImage* surface = app->GetBackBuffer();
+    int color = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
+    DrawFrame(surface, screenBounds, color, 0);
+
+    CDSRect area = screenBounds;
+    area.left += 5;
+    area.right -= 5;
+    style.color = color;
+    font.value->LayOutAndRender(CStaticText::DisplayText(text), &area, surface, &style.flags);
+    style.color = ~0u;
+    if (showCaret) {
+        CDSRect cursor;
+        cursor.SetOrigin(caretBounds.topLeft.x + area.left - 1,
+                         caretBounds.topLeft.y + area.top - 1);
+        cursor.SetSize(CDSImage::Point(caretBounds.bottomRight.x - caretBounds.topLeft.x,
+                                      caretBounds.bottomRight.y - caretBounds.topLeft.y));
+        if (insertMode)
+            cursor.top = cursor.bottom - 2;
+        if (cursor.right > screenBounds.right - 3)
+            cursor.right = screenBounds.right - 3;
+        surface->FillRect(&cursor, 0xcecece, 0xa0a0a0);
+    }
+}
 // !FUNC 0x00406100 END
 
 // !FUNC 0x00406230 BEGIN
@@ -81,8 +107,8 @@ bool CEdit::AcceptText(CDsString) { return true; }
 /* 406EB0-407020 00170 */
 bool CEdit::MoveCaret(int position) {
     int length = text.Length();
-    int end = position > length ? length : position;
-    position = end < 0 ? 0 : end;
+    int clipped = position > length ? length : position;
+    position = clipped < 0 ? 0 : clipped;
     if (position != caretPosition) {
         CDsShortNarrowConversion characters(CStaticText::DisplayText(text));
         caretPosition = position;
@@ -155,18 +181,19 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint alignment, uint flags, uint fo
         font.value->ReleaseObject();
     font.value = resource;
     style.alignment = alignment;
-    style.colors = reinterpret_cast<uint*>(&DAT_004ae418);
     style.spacing = 0;
-    style.color = ~0u;
     style.flags = flags | 0x14;
+    style.color = ~0u;
+    style.colors = reinterpret_cast<uint*>(&DAT_004ae418);
     bounds.SetOrigin(area.topLeft);
     bounds.SetCorner(area.bottomRight.x, area.bottomRight.y);
     bounds.bottom = bounds.top + 23;
     maxLength = lengthLimit;
     caretPosition = -1;
     showCaret = false;
+    int height = font.value->lineHeight + 2;
     caretBounds.topLeft.y = 0;
-    caretBounds.bottomRight.y = static_cast<CDSFont*>(font.value)->lineHeight + 2;
+    caretBounds.bottomRight.y = height;
     MoveCaret(0);
     EnableEvents(0x215);
     options |= Focusable | 0x40;
@@ -175,13 +202,97 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint alignment, uint flags, uint fo
 // !FUNC 0x00407760 END
 
 // !FUNC 0x004078f0 BEGIN
-/* 4078F0-407AF6 00206 */
-bool CEdit::CDSView_OnKeyDown(uchar, bool) { STUB_BODY(); return false; }
+/* 4078F0-407B3F including the key dispatch tables */
+bool CEdit::CDSView_OnKeyDown(uchar key, bool repeat) {
+    if (repeat || static_cast<CDSApp*>(DAT_004b3b88)->keyState[0x11])
+        return false;
+
+    bool changed = true;
+    switch (key) {
+    case 0x25: // Left
+        changed = MoveCaret(caretPosition - 1);
+        break;
+    case 0x27: // Right
+        changed = MoveCaret(caretPosition + 1);
+        break;
+    case 0x24: // Home
+        changed = MoveCaret(0);
+        break;
+    case 0x23: // End
+        changed = MoveCaret(text.Length());
+        break;
+    case 0x2d: // Insert
+        insertMode = !insertMode;
+        break;
+    case 0x2e: // Delete
+        if (caretPosition < text.Length()) {
+            CDsString proposed(text);
+            int position = caretPosition;
+            proposed.Replace(position, 1, 0, 0);
+            if (!SetText(proposed, true))
+                changed = false;
+        } else {
+            changed = false;
+        }
+        break;
+    case 0x08: // Backspace
+        if (caretPosition > 0) {
+            CDsString proposed(text);
+            int position = caretPosition - 1;
+            proposed.Replace(position, 1, 0, 0);
+            if (!SetText(proposed, false))
+                changed = false;
+            else
+                MoveCaret(caretPosition - 1);
+        } else {
+            changed = false;
+        }
+        break;
+    default:
+        changed = false;
+    }
+    if (changed) {
+        showCaret = true;
+        Scheduler_SetEventLastFireMs(0, -1);
+        Invalidate(0, false);
+    }
+    return changed;
+}
 // !FUNC 0x004078f0 END
 
 // !FUNC 0x00407b40 BEGIN
 /* 407B40-407D1A 001DA */
-uchar CEdit::CEdit_OnChar(uchar param_1) { STUB_BODY(); return 0; }
+bool CEdit::CDSView_OnChar(ushort character) {
+    uchar ch = static_cast<uchar>(character);
+    if (ch < ' ')
+        return false;
+    CDsString input = CharacterText(ch);
+    if (!input.Length())
+        return false;
+
+    bool accepted = false;
+    CDsString proposed(text);
+    if (!insertMode && caretPosition != proposed.Length()) {
+        proposed.Replace(caretPosition, 1, input);
+        if (SetText(proposed, false)) {
+            MoveCaret(caretPosition + input.Length());
+            accepted = true;
+        }
+    } else if (proposed.Length() < maxLength) {
+        int position = caretPosition;
+        proposed.Replace(position, 0, CStaticText::DisplayText(input), input.Length());
+        if (SetText(proposed, false)) {
+            MoveCaret(caretPosition + input.Length());
+            accepted = true;
+        }
+    }
+    if (accepted) {
+        showCaret = true;
+        Scheduler_SetEventLastFireMs(0, -1);
+        Invalidate(0, false);
+    }
+    return accepted;
+}
 // !FUNC 0x00407b40 END
 
 // !FUNC 0x00407d20 BEGIN
