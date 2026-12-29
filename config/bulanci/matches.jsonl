@@ -2201,6 +2201,7 @@
 {"va":"0x00459b80","source":"third_party/libmad-0.15.1b/layer3.c","symbol":"_III_scalefactors_lsf","size":714,"bindings":{"_nsfb_table":4766552,"_mad_bit_read":4560624,"_memset":4488416,"_mad_bit_length":4560496}}
 {"va":"0x00459e50","source":"third_party/libmad-0.15.1b/layer3.c","symbol":"_III_scalefactors","size":514,"bindings":{"_sflen_table":4766520,"_mad_bit_read":4560624,"_mad_bit_length":4560496}}
 {"va":"0x0045a060","source":"third_party/libmad-0.15.1b/layer3.c","symbol":"_III_exponents","size":434,"bindings":{"_pretab":4767428}}
+{"va":"0x0045a2c0","source":"third_party/libmad-0.15.1b/layer3.c","symbol":"_III_huffdecode","size":1807,"bindings":{"_III_exponents":4563040,"_mad_bit_skip":4560560,"_mad_bit_read":4560624,"_mad_huff_pair_table":4839064,"_III_requantize":4563488,"_mad_huff_quad_table":4839052}}
 {"va":"0x0045a9d0","source":"third_party/libmad-0.15.1b/layer3.c","symbol":"_III_reorder","size":300,"bindings":{"_memcpy":4488848}}
 {"va":"0x0045b480","source":"third_party/libmad-0.15.1b/layer3.c","symbol":"_imdct36","size":171,"bindings":{"_dctIV":4567920}}
 {"va":"0x0045ba90","source":"third_party/libmad-0.15.1b/layer3.c","symbol":"_III_overlap","size":161,"bindings":{}}

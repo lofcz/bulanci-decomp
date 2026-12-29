@@ -309,3 +309,36 @@
  		      enum mad_units, enum mad_units, unsigned long);
  
  # endif
+--- a/huffman.h
++++ b/huffman.h
+@@ -29,12 +29,12 @@
+     unsigned short offset : 12;
+   } ptr;
+   struct {
+-    unsigned short final  :  1;
+-    unsigned short hlen   :  3;
+-    unsigned short v      :  1;
+-    unsigned short w      :  1;
+-    unsigned short x      :  1;
+-    unsigned short y      :  1;
++    unsigned char final  :  1;
++    unsigned char hlen   :  3;
++    unsigned char v      :  1;
++    unsigned char w      :  1;
++    unsigned char x      :  1;
++    unsigned char y      :  1;
+   } value;
+   unsigned short final    :  1;
+ };
+--- a/synth.c
++++ b/synth.c
+@@ -532,7 +532,8 @@
+ #  define MLN(hi, lo)		MAD_F_MLN((hi), (lo))
+ #  define MLZ(hi, lo)		MAD_F_MLZ((hi), (lo))
+ #  define SHIFT(x)		(x)
+-#  if defined(MAD_F_SCALEBITS)
++/* Keep the full Q28 window for 64-bit products. */
++#  if defined(MAD_F_SCALEBITS) && !defined(FPM_64BIT)
+ #   undef  MAD_F_SCALEBITS
+ #   define MAD_F_SCALEBITS	(MAD_F_FRACBITS - 12)
+ #   define PRESHIFT(x)		(MAD_F(x) >> 12)
