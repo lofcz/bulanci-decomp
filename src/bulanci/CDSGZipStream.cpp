@@ -6,6 +6,7 @@
 #include "CDSClassRegistry.h"
 #include "CDSException.h"
 #include <string.h>
+#include <zlib.h>
 
 CDSObject* CDSGZipStream::GetOwner() {
     return reinterpret_cast<CDSObject*>(this);
@@ -102,6 +103,62 @@ CDsString CDSGZipStream::GetStreamName() { return stream->GetStreamName(); }
 // Compiler-generated interface adjustment or deleting destructor.
 // !FUNC 0x004099d0 END
 
+// !FUNC 0x00434e30 BEGIN
+/* 434E30-434EDA 000AA */
+int CDSGZipStream::Decompress(void* output, const void* input,
+                              uint* outputSize, uint inputSize) {
+    z_stream stream;
+    stream.next_in = const_cast<Bytef*>(static_cast<const Bytef*>(input));
+    stream.avail_in = inputSize;
+    stream.next_out = static_cast<Bytef*>(output);
+    stream.avail_out = *outputSize;
+    stream.zalloc = 0;
+    stream.zfree = 0;
+    stream.opaque = 0;
+    int result = inflateInit(&stream);
+    if (result == Z_OK) {
+        result = inflate(&stream, Z_FINISH);
+        if (result != Z_STREAM_END) {
+            inflateEnd(&stream);
+            if (result == Z_OK)
+                result = Z_BUF_ERROR;
+        } else {
+            *outputSize = stream.total_out;
+            result = inflateEnd(&stream);
+        }
+    }
+    return result;
+}
+// !FUNC 0x00434e30 END
+
+// !FUNC 0x00434ee0 BEGIN
+/* 434EE0-434F8C 000AC */
+int CDSGZipStream::Compress(void* output, const void* input,
+                            uint* outputSize, uint inputSize) {
+    z_stream stream;
+    stream.next_in = const_cast<Bytef*>(static_cast<const Bytef*>(input));
+    stream.avail_in = inputSize;
+    stream.next_out = static_cast<Bytef*>(output);
+    stream.avail_out = *outputSize;
+    stream.zalloc = 0;
+    stream.zfree = 0;
+    stream.opaque = 0;
+    int result = deflateInit(&stream, Z_BEST_COMPRESSION);
+    if (result == Z_OK) {
+        result = deflate(&stream, Z_FINISH);
+        if (result != Z_STREAM_END) {
+            deflateEnd(&stream);
+            if (result == Z_OK)
+                result = Z_BUF_ERROR;
+        } else {
+            *outputSize = stream.total_out;
+            result = deflateEnd(&stream);
+        }
+    }
+    return result;
+}
+// !FUNC 0x00434ee0 END
+
 // !FUNC 0x00434f90 BEGIN
 /* 434F90-434F9A 0000A */
 void CDSGZipStream::UnlockRegion(longlong, longlong) {
@@ -132,7 +189,7 @@ void CDSGZipStream::ReadBufferAt(longlong target) {
         const uchar* input = compressed.get();
         uchar* output = buffer.get();
         length += 64;
-        if (_Globals::CDSGZipStream_Decompress_static(output, input, &length, bytes))
+        if (Decompress(output, input, &length, bytes))
             _Globals::ThrowStreamErrorNoReturn(1, static_cast<IDSStream*>(this), 0);
     } else {
         stream->ReadBytes(buffer.get(), bytes);
@@ -150,7 +207,7 @@ void CDSGZipStream::WriteBuffer() {
         // Q14: Capture the input before the output for compression.
         uchar* input = buffer.get();
         uchar* output = compressed.get();
-        if (_Globals::CDSGZipStream_Compress_static(output, input, &compressedSize, length))
+        if (Compress(output, input, &compressedSize, length))
             _Globals::ThrowStreamErrorNoReturn(2, static_cast<IDSStream*>(this), 0);
         uint ratio = compressedSize * 100 / length;
         if (ratio < 80)
@@ -261,7 +318,7 @@ void CDSGZipStream::CloseInt() {
         uint compressedSize = indexSize * 2 + 12;
         CDSHeapBuffer index(compressedSize);
         const CDSGZipStreamData& table = *data;
-        if (_Globals::CDSGZipStream_Compress_static(index.get(), table.offsets, &compressedSize, indexSize))
+        if (Compress(index.get(), table.offsets, &compressedSize, indexSize))
             _Globals::ThrowStreamErrorNoReturn(2, static_cast<IDSStream*>(this), 0);
         stream->WriteBytes(&compressedSize, sizeof(compressedSize));
         stream->WriteBytes(index.get(), compressedSize);
@@ -301,6 +358,8 @@ void CDSGZipStream::Open(IDSStream* source, bool writing) {
     data.Reset(fresh);
     AllocateBuffers();
     const uint signature = 0x50495a47;
+    // Q14: Declare both index sizes together before branching on the stream mode.
+    uint compressedSize, indexSize;
     if (writing) {
         blockIndex = 0;
         uint magic = signature;
@@ -323,14 +382,13 @@ void CDSGZipStream::Open(IDSStream* source, bool writing) {
         longlong& size = data->size;
         source->ReadBytes(&size, sizeof(size));
         data->blockCount = static_cast<uint>((data->size + BlockSize - 1) / BlockSize) + 2;
-        uint compressedSize;
         stream->ReadBytes(&compressedSize, sizeof(compressedSize));
         CDSHeapBuffer index(compressedSize + 64);
         stream->ReadBytes(index.get(), compressedSize);
-        uint indexSize = data->blockCount * sizeof(longlong);
+        indexSize = data->blockCount * sizeof(longlong);
         CDSGZipStreamData& table = *data;
         table.offsets = static_cast<longlong*>(DAT_004b7c94.Allocate(indexSize));
-        if (_Globals::CDSGZipStream_Decompress_static(data->offsets, index.get(), &indexSize, compressedSize))
+        if (Decompress(data->offsets, index.get(), &indexSize, compressedSize))
             _Globals::ThrowStreamErrorNoReturn(1, static_cast<IDSStream*>(this), 0);
         data->offsets[data->blockCount - 1] = data->offsets[data->blockCount - 2];
         ReadBufferAt(0);

@@ -13,8 +13,8 @@ JPEG = "jpeg-6b"
 ZLIB = "zlib-1.1.3"
 MAD = "libmad-0.15.1b"
 CLIENTS = {
-    "_Globals": (ZLIB,),
     "CBulanci": (JPEG,),
+    "CDSGZipStream": (ZLIB,),
     "CDSJpegImage": (JPEG,),
     "CDSDsmFile": (JPEG,),
     "CDSMpx": (MAD,),

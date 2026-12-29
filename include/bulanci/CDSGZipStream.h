@@ -17,6 +17,13 @@ class CDSGZipStream : public CDSObject, public IDSReferenced, public IDSStream, 
     uint length;
     longlong blockOffset;
 
+    // !DECL 0x00434e30 BEGIN
+    /* 434E30 */ static int Decompress(void* output, const void* input, uint* outputSize, uint inputSize);
+    // !DECL 0x00434e30 END
+    // !DECL 0x00434ee0 BEGIN
+    /* 434EE0 */ static int Compress(void* output, const void* input, uint* outputSize, uint inputSize);
+    // !DECL 0x00434ee0 END
+
 public:
     CDSGZipStream() {}
     virtual void ReleaseObject();

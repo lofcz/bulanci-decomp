@@ -24,12 +24,6 @@ public:
 	// !DECL 0x004302e0 BEGIN
 	/* 4302E0 */ static void ThrowStreamErrorNoReturn(uint error, IDSStream* stream, uint code);
 	// !DECL 0x004302e0 END
-	// !DECL 0x00434e30 BEGIN
-	/* 434E30 */ static uint CDSGZipStream_Decompress_static(void* output, const void* input, uint* outputSize, uint inputSize);
-	// !DECL 0x00434e30 END
-	// !DECL 0x00434ee0 BEGIN
-	/* 434EE0 */ static uint CDSGZipStream_Compress_static(void* output, const void* input, uint* outputSize, uint inputSize);
-	// !DECL 0x00434ee0 END
 };
 
 #endif
