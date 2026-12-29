@@ -4,7 +4,6 @@
 #include "CGame.h"
 #include "CDSApiException.h"
 #include "CTcpIpConfig.h"
-#include "Runtime.h"
 extern "C" __declspec(dllimport) BOOL __stdcall GetComputerNameW(wchar_t*, DWORD*);
 #include "CGameView.h"
 #include "CGameCounter.h"
@@ -175,7 +174,7 @@ void CGame::OpenNetworkSession() {
         DWORD length = 35;
         if (!GetComputerNameW(computer, &length))
             CDSApiException::CDSApiException_ThrowFromGetLastError();
-        Runtime::MSVCRT::_wcslwr(computer);
+        _wcslwr(computer);
         config.localPlayerCount = config.options[2] + 1;
         config.localPlayerId = 0;
         bufferingMessages = false;

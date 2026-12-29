@@ -2,7 +2,7 @@
 #include "CDSAllocator.h"
 
 // !PROLOGUE BEGIN
-#include "Runtime.h"
+#include <string.h>
 #include "IDSStream.h"
 #include "CDSRasterBlit.h"
 #include <jerror.h>
@@ -422,14 +422,14 @@ void CDSJpegImage::RealizeArrays(j_common_ptr context) {
         if (!array->rows) {
             array->rows = AllocateSamples(context, JPOOL_IMAGE, array->width, array->height);
             if (array->clear)
-                Runtime::MSVCRT::_memset(array->rows[0], 0, array->height * array->width);
+                memset(array->rows[0], 0, array->height * array->width);
         }
     }
     for (jvirt_barray_control* array = memory->blockArrays; array; array = array->next) {
         if (!array->rows) {
             array->rows = AllocateBlocks(context, JPOOL_IMAGE, array->width, array->height);
             if (array->clear)
-                Runtime::MSVCRT::_memset(array->rows[0], 0, array->height * array->width * sizeof(JBLOCK));
+                memset(array->rows[0], 0, array->height * array->width * sizeof(JBLOCK));
         }
     }
 }

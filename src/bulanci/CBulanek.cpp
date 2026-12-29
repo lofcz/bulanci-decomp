@@ -10,7 +10,7 @@
 #include "CDSClassRegistry.h"
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
-#include "Runtime.h"
+#include <stdlib.h>
 #include "_Globals.h"
 
 static inline void TranslateRect(RECT* rect, int x, int y) {
@@ -188,7 +188,7 @@ bool CBulanek::IsLocalPlayer() const {
 // src: reasoned from the timer set after creating a teleport at 41DBA7.
 void CBulanek::ArmTeleportTimer() {
     if (slot > 3 && !IsVampireSlot() && !IsScriptOpponentSlot()) {
-        Scheduler_SetEventDelayMs(2, (Runtime::MSVCRT::_rand() * 11 / 32768 + 5) * 1000);
+        Scheduler_SetEventDelayMs(2, (rand() * 11 / 32768 + 5) * 1000);
         Scheduler_SetEventLastFireMs(2, -1);
         if (Scheduler_GetEventSlot(2)->flags & EventSlot::Suspended)
             Scheduler_ResumeSlot(2, -1);
@@ -201,7 +201,7 @@ void CBulanek::ArmTeleportTimer() {
 // src: reasoned from the special slot ranges and timer dispatch in 420B30.
 void CBulanek::ArmSpecialSlotTimers() {
     if (IsVampireSlot() || IsScriptOpponentSlot()) {
-        Scheduler_SetEventDelayMs(3, (Runtime::MSVCRT::_rand() * 10 / 32768 + 1) * 1000);
+        Scheduler_SetEventDelayMs(3, (rand() * 10 / 32768 + 1) * 1000);
         Scheduler_SetEventLastFireMs(3, -1);
         if (Scheduler_GetEventSlot(3)->flags & EventSlot::Suspended)
             Scheduler_ResumeSlot(3, -1);
@@ -732,7 +732,7 @@ void CBulanek::Respawn(bool remote, uchar direction, const int* position) {
         SetFacingTrack(direction, false);
     } else {
         if (slot > 3)
-            EquipWeapon(Runtime::MSVCRT::_rand() * 101 / 32768 < 10);
+            EquipWeapon(rand() * 101 / 32768 < 10);
         gaming->PlaceAtSafeLocation(this);
         CDSImage::Point spawn(bounds.left, bounds.top);
         SetFacingTrack(direction, false);
@@ -886,12 +886,12 @@ void CBulanek::TryBotRandomAction() {
     CWeapon* current = weapon;
     if (!(current->player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
         return;
-    if (Runtime::MSVCRT::_rand() * 13 / 32768 == 0 &&
+    if (rand() * 13 / 32768 == 0 &&
             !(player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended)) {
         ApplyAction(player.CurrentTrack(), false);
         return;
     }
-    int direction = Runtime::MSVCRT::_rand() * 4 / 32768;
+    int direction = rand() * 4 / 32768;
     if (CanDispatchPlayerAction(direction, true))
         ApplyAction(direction, true);
 }

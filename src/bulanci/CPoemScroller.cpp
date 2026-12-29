@@ -4,7 +4,7 @@
 #include "CDSException.h"
 #include "CDSStrmResInfo.h"
 #include "CPoem.h"
-#include "Runtime.h"
+#include <stdlib.h>
 #include "ViewRect.h"
 #include <string.h>
 
@@ -152,7 +152,7 @@ static inline int ScreenFormat() {
 // !FUNC 0x00425df0 BEGIN
 void CPoemScroller::PickNextPoem() {
     int count = poems.size;
-    poemIndex = count * Runtime::MSVCRT::_rand() / 32768;
+    poemIndex = count * rand() / 32768;
     const RECT& view = GetBounds();
     scrollY = view.bottom - view.top;
     CPoem* poem = static_cast<CPoem*>(poems.entries[poemIndex]);

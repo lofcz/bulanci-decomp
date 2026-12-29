@@ -1,6 +1,6 @@
 #include "CDSAnim.h"
 #include "CDSClassRegistry.h"
-#include "Runtime.h"
+#include <stdlib.h>
 #include "CDSFlxFile.h"
 
 // !FUNC 0x0047d6f0 BEGIN
@@ -71,7 +71,7 @@ void IDSAnim::SetTrack(int track, int flags, uint* palette) {
 void CDSAnim::OnFrameTime(CDSImage::Raster*, uint time) {
     if (static_cast<ushort>(time) == 0xffff) {
         int count = player.TrackCount();
-        SetTrack(Runtime::MSVCRT::_rand() * count / 32768, -1, 0);
+        SetTrack(rand() * count / 32768, -1, 0);
     }
 }
 // !FUNC 0x004392a0 END

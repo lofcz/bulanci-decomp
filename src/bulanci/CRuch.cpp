@@ -1,7 +1,7 @@
 #include "CRuch.h"
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
-#include "Runtime.h"
+#include <stdlib.h>
 
 // !FUNC 0x0047c0e0 BEGIN
 ClassRegEntry ruchClass(0x7d2, &DAT_004b3bac,
@@ -27,13 +27,13 @@ CRuch::CRuch() {
     const RECT& viewport = DAT_004b3b88->*(&CRuch::bounds);
     int width = viewport.right - viewport.left;
     int height = viewport.bottom - viewport.top;
-    int x = Runtime::MSVCRT::_rand() * width / 32768;
+    int x = rand() * width / 32768;
     bounds.left = x;
     bounds.top = 0;
     bounds.right = x + 1;
     bounds.bottom = height;
     Hide();
-    Scheduler_RegisterEventSlot(0, Runtime::MSVCRT::_rand() * 4001 / 32768,
+    Scheduler_RegisterEventSlot(0, rand() * 4001 / 32768,
                                 EventSlot::TrackTime | EventSlot::Repeat);
 }
 // !FUNC 0x00423c20 END
@@ -67,11 +67,11 @@ ClassRegEntry* CRuch::GetObjectClassTable() {
 /* 423DE0-423E5E 0007E */
 void CRuch::OnTimer(uint) {
     if (viewFlags & Visible) {
-        Scheduler_SetEventDelayMs(0, Runtime::MSVCRT::_rand() * 4001 / 32768);
+        Scheduler_SetEventDelayMs(0, rand() * 4001 / 32768);
         Hide();
         const RECT& viewport = DAT_004b3b88->*(&CRuch::bounds);
         int lastColumn = viewport.right - viewport.left - 1;
-        SetPosition(Runtime::MSVCRT::_rand() * (lastColumn + 1) / 32768, 0);
+        SetPosition(rand() * (lastColumn + 1) / 32768, 0);
     } else {
         Scheduler_SetEventDelayMs(0, 100);
         Show();

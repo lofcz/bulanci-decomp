@@ -17,7 +17,7 @@
 #include "CBulAnim.h"
 #include "SequenceRef.h"
 #include "CBitmap.h"
-#include "Runtime.h"
+#include <stdlib.h>
 
 static const uint playerSequences[] = { 0x100b4, 0x100b5, 0x100b6, 0x100b7 };
 static ushort localCommands[] = { 210, 211, 212 };
@@ -283,7 +283,7 @@ CStartGame2::CStartGame2(CGame* owner)
             anim->BindSequence(sequence.source);
         }
         CGame::BuildTeamPaletteLut(palette, owner->GetPlayerColor(slot));
-        anim->SetTrack(Runtime::MSVCRT::_rand() * 4 / 32768, 1, palette);
+        anim->SetTrack(rand() * 4 / 32768, 1, palette);
 
         playerNames[slot] = new CEdit(ViewRect(x - 12, 138, x + 88, 150), 40, 1, 1, 0x100af);
         if (!local)

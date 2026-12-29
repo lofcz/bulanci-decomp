@@ -12,7 +12,7 @@
 #include "CDSException.h"
 #include "SequenceRef.h"
 #include "CDSRect.h"
-#include "Runtime.h"
+#include <stdlib.h>
 
 static const uint pickupAnimationIds[] = {
     0xffffffff, 0x100b3, 0x1010c, 0xffffffff, 0x100de, 0x100db
@@ -983,7 +983,7 @@ available:
 void CGaming::SpawnRandomPickup() {
     if (!game->FirstLocalPlayer()) {
         int count = weaponCount;
-        uchar kind = static_cast<uchar>(Runtime::MSVCRT::_rand() * (count * 25 - 25) / 32768 / 25 + 1);
+        uchar kind = static_cast<uchar>(rand() * (count * 25 - 25) / 32768 / 25 + 1);
         if (kind >= 3)
             ++kind;
         if (kind == 1 && CGaming_GetObjectAtSlotSafe(100))

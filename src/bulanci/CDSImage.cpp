@@ -5,7 +5,7 @@
 // !PROLOGUE BEGIN
 #include "_Globals.h"
 #include "IDSStream.h"
-#include "Runtime.h"
+#include <string.h>
 #include "CDSBlit.h"
 #include "CDSRasterBlit.h"
 #include "CDSBackBuffer.h"
@@ -864,7 +864,7 @@ void IDSImage::AllocMaskPlane() {
 void IDSImage::CopyMaskPlane(uchar* source) {
     uint bytes = GetMaskSize();
     AllocatePlane(mask.data, bytes);
-    Runtime::MSVCRT::_memcpy(mask.data, source, bytes);
+    memcpy(mask.data, source, bytes);
 }
 // !FUNC 0x00437030 END
 

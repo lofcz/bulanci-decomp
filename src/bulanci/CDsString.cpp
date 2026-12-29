@@ -4,12 +4,12 @@
 // !PROLOGUE BEGIN
 #include "_Globals.h"
 #include "ATL.h"
-#include "Runtime.h"
 #include "IDSStream.h"
 #include "CDSFileStream.h"
 #include "CDSApiException.h"
 #include <string.h>
-extern "C" int __cdecl _wtoi(const wchar_t* text);
+extern "C" long __cdecl _wtol(const wchar_t* text);
+extern "C" int __cdecl _vswprintf(wchar_t* buffer, const wchar_t* format, va_list args);
 
 extern "C" {
     __declspec(dllimport) int __stdcall lstrlenW(const wchar_t* text);
@@ -90,7 +90,7 @@ void CDsString::Header::SetLength(int count) {
 // !FUNC 0x0042d710 BEGIN
 CDsString& CDsString::FormatV(const wchar_t* format, va_list& args) {
     wchar_t text[0x4000];
-    Runtime::MSVCRT::_vswprintf(text, const_cast<wchar_t*>(format), reinterpret_cast<int>(args));
+    _vswprintf(text, format, args);
     Assign(text);
     return *this;
 }
@@ -259,7 +259,7 @@ CDsString CDsString::Substring(int start, int count) const {
 CDsString& CDsString::Lower() {
     if (data) {
         EnsureUnique();
-        Runtime::MSVCRT::_wcslwr(data);
+        _wcslwr(data);
     }
     return *this;
 }
@@ -493,7 +493,7 @@ template void CDsNarrowConverter<0x4000>::Convert(const wchar_t*, uint);
 
 // !FUNC 0x0042d2f0 BEGIN
 int CDsString::ToInt() const {
-    return data ? _wtoi(data) : 0;
+    return data ? _wtol(data) : 0;
 }
 // !FUNC 0x0042d2f0 END
 
@@ -525,9 +525,9 @@ CDsString& CDsString::Replace(int start, int removed, const wchar_t* text, int l
     } else {
         CDsString replacement(data, newLength, start);
         if (length)
-            Runtime::MSVCRT::_wcsncpy(replacement.data + start, const_cast<wchar_t*>(text), length);
+            wcsncpy(replacement.data + start, text, length);
         if (tail < oldLength)
-            Runtime::MSVCRT::_wcsncpy(replacement.data + start + length, data + tail, oldLength - tail);
+            wcsncpy(replacement.data + start + length, data + tail, oldLength - tail);
         *this = replacement;
     }
     return *this;

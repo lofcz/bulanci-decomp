@@ -13,7 +13,7 @@
 #include "CLevelScript.h"
 #include "_Globals.h"
 #include "CShot.h"
-#include "Runtime.h"
+#include <stdlib.h>
 #include "CBulanci.h"
 #include "CPauseDlg.h"
 #include "CAnim.h"
@@ -30,7 +30,6 @@ extern CDynPtrArray activePlayers;
 
 static inline CBulanci* App() { return static_cast<CBulanci*>(DAT_004b3b88); }
 
-extern "C" void __cdecl srand(uint seed);
 const int bulletFrameKeys[16] = {
     0x1006e, 0x1006f, 0x10070, 0x1006d,
     0x10018, 0x10019, 0x1001a, 0x10017,
@@ -178,7 +177,7 @@ void CGaming::SpawnPlayer(uchar slot, int color, int hits, int speed, int weapon
     CGaming_AddEntity(actor, 0xff);
     RegisterObjectAtSlot(actor, slot);
     PlaceAtSafeLocation(actor);
-    actor->SetFacingTrack(Runtime::MSVCRT::_rand() * 4 / 32768, false);
+    actor->SetFacingTrack(rand() * 4 / 32768, false);
 }
 // !FUNC 0x0041f500 END
 
@@ -769,7 +768,7 @@ void CGaming::RemoveTeleportPoints(CBulanek* actor) {
 
 // !FUNC 0x0041b500 BEGIN
 void CGaming::ShowRandomPickup() {
-    int roll = Runtime::MSVCRT::_rand() * 256 / 32768;
+    int roll = rand() * 256 / 32768;
     switch (roll / 64) {
     case 0:
         RegisterEntity(pickups[0]);
@@ -988,7 +987,7 @@ void CGaming::OnTimer(uint index) {
             break;
         }
     } else if (index == 1) {
-        if (Runtime::MSVCRT::_rand() * 101 / 32768 < 80)
+        if (rand() * 101 / 32768 < 80)
             SpawnRandomPickup();
     } else if (index == 2) {
         PostRespawnForDeadPlayer();
@@ -998,10 +997,10 @@ void CGaming::OnTimer(uint index) {
 
 // !FUNC 0x00420480 BEGIN
 void CGaming::RespawnPlayer(CBulanek* actor) {
-    actor->Respawn(false, Runtime::MSVCRT::_rand() * 4 / 32768, 0);
+    actor->Respawn(false, rand() * 4 / 32768, 0);
     RetestTraceAreasForEntity(actor);
     if (!DAT_004b372c && actor->slot >= PlayerSlot && actor->slot < OpponentSlot &&
-        Runtime::MSVCRT::_rand() * 3 / 32768 == 0) {
+        rand() * 3 / 32768 == 0) {
         DAT_004b372c = 1;
         int count = CGaming_CountActiveEntities();
         if (count < PlayerCount)
@@ -1162,8 +1161,8 @@ void CGaming::PlaceAtSafeLocation(CGameView* actor) {
     }
     CDSRect proposed;
     do {
-        int y = Runtime::MSVCRT::_rand() * (516 - height) / 32768;
-        int x = Runtime::MSVCRT::_rand() * (801 - width) / 32768;
+        int y = rand() * (516 - height) / 32768;
+        int x = rand() * (801 - width) / 32768;
         proposed.SetCorner(x + width, y + height);
         proposed.SetOrigin(x, y);
     } while (SpatialQuery(proposed, proposed, &overlap, true, false));

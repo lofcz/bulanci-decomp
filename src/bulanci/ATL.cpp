@@ -1,7 +1,6 @@
 #include "ATL.h"
 
 // !PROLOGUE BEGIN
-#include "Runtime.h"
 #include <malloc.h>
 
 extern "C" __declspec(dllimport) DWORD __stdcall GetLastError();
@@ -35,7 +34,7 @@ void ATL::EnsureCapacity(Character** text, int length, Character* buffer, int ca
 
     if (*text != buffer) {
         if (length > capacity) {
-            Character* resized = static_cast<Character*>(Runtime::MSVCRT::_recalloc(*text, length, sizeof(Character)));
+            Character* resized = static_cast<Character*>(_recalloc(*text, length, sizeof(Character)));
             if (!resized)
                 AtlThrow(outOfMemory);
             *text = resized;
@@ -44,7 +43,7 @@ void ATL::EnsureCapacity(Character** text, int length, Character* buffer, int ca
             *text = buffer;
         }
     } else if (length > capacity) {
-        *text = static_cast<Character*>(Runtime::MSVCRT::_calloc(length, sizeof(Character)));
+        *text = static_cast<Character*>(calloc(length, sizeof(Character)));
     } else {
         *text = buffer;
     }

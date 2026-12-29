@@ -8,7 +8,7 @@
 #include "SequenceRef.h"
 #include "CAnim.h"
 #include "CDSAudioBank.h"
-#include "Runtime.h"
+#include <stdlib.h>
 
 uint scoreStands[16] = {
     0x10096, 0, 0, 0,
@@ -131,7 +131,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, 800, 600), false) {
         if (game->PlayerCount() == 1)
             place = 0;
         CGame::BuildTeamPaletteLut(palette, game->GetPlayerColor(slot));
-        animation->SetTrack(Runtime::MSVCRT::_rand() * 4 / 32768, 1, palette);
+        animation->SetTrack(rand() * 4 / 32768, 1, palette);
         int y = scoreTop[place] - 28;
         if (i + 1 < count && order[i + 1].score < order[i].score)
             ++place;
