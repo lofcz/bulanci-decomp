@@ -8,7 +8,7 @@
 namespace {
     struct AnimationRef {
         CDSFlxFile* value;
-        ~AnimationRef() { value->ReleaseObject(); }
+        ~AnimationRef() { if (value) value->ReleaseObject(); }
     };
 }
 
