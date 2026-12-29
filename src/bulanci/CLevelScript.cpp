@@ -905,8 +905,7 @@ int CLevelScript::OpLoadPreface(CDSScript* script) {
     CDSObject* resource = app->game.GetResource(script->ReadI32());
     CDSImage::RasterRef image(resource);
     CGaming* gaming = static_cast<CLevelScript*>(script)->gaming;
-    gaming->preface = image.image;
-    image.Detach();
+    image.TransferTo(gaming->preface);
     return 0;
 }
 // !FUNC 0x0041d8f0 END

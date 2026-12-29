@@ -26,7 +26,6 @@ struct IDirectDraw;
 
 class CDSApp : public CDSView {
     friend class IDSBitmap;
-    friend class CIcon;
     friend class CBulPicture;
     friend class CSpells;
     struct MousePosition {
