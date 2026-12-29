@@ -2,15 +2,22 @@
 
 // !FUNC 0x0041a920 BEGIN
 /* 41A920-41A965 00045 */
-uint* CTeleportPoint::CTeleportPoint_InitVtables(uint* param_1) { STUB_BODY(); return 0; }
+CTeleportPoint::CTeleportPoint() {}
 // !FUNC 0x0041a920 END
 
 // !FUNC 0x0041a970 BEGIN
 /* 41A970-41A976 00006 */
-uchar* CTeleportPoint::CTeleportPoint_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b3838);
+char** CTeleportPoint::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3838);
 }
 // !FUNC 0x0041a970 END
+
+// !FUNC 0x0041bd20 BEGIN
+/* 41BD20-41BD87 00067 */
+void* __cdecl CTeleportPoint::CreateObject() {
+    return new CTeleportPoint;
+}
+// !FUNC 0x0041bd20 END
 
 // !FUNC 0x0041c9a0 BEGIN
 /* 41C9A0-41CB62 001C2 */
