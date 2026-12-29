@@ -8,15 +8,17 @@ class CChatEdit : public CEdit {
     CColorSwitch* colorSwitch;
     CChatList* transcript;
     CGame* game;
+    CChatEdit();
+
 public:
 	// !DECL 0x0040b9f0 BEGIN
 	/* 40B9F0 */ uchar* CChatEdit_GetTypeDescriptor();
 	// !DECL 0x0040b9f0 END
 	// !DECL 0x0040ce50 BEGIN
-	/* 40CE50 */ void* CChatEdit_BuildAt(uint* param_1, uchar* param_2, uchar* param_3, uchar* param_4);
+	CChatEdit(const ViewRect& rect, CColorSwitch* selector, CChatList* list, CGame* session);
 	// !DECL 0x0040ce50 END
 	// !DECL 0x0040cee0 BEGIN
-	/* 40CEE0 */ char CChatEdit_OnChar(uchar* param_1, uchar* param_2);
+	/* 40CEE0 */ bool CDSView_OnKeyDown(uchar key, bool repeat);
 	// !DECL 0x0040cee0 END
 	// !DECL 0x0040eca0 BEGIN
 	/* 40ECA0 */ static CChatEdit* Allocate();

@@ -1,4 +1,7 @@
 #include "CChatEdit.h"
+#include "CColorSwitch.h"
+#include "CGame.h"
+#include "CChatList.h"
 
 // !FUNC 0x0040b9f0 BEGIN
 /* 40B9F0-40B9F6 00006 */
@@ -8,14 +11,38 @@ uchar* CChatEdit::CChatEdit_GetTypeDescriptor() {
 // !FUNC 0x0040b9f0 END
 
 // !FUNC 0x0040ce50 BEGIN
-/* 40CE50-40CEDC 0008C */
-void* CChatEdit::CChatEdit_BuildAt(uint* param_1, uchar* param_2, uchar* param_3, uchar* param_4) { STUB_BODY(); return 0; }
+CChatEdit::CChatEdit(const ViewRect& rect, CColorSwitch* selector, CChatList* list, CGame* session)
+    : CEdit(rect, 120, 1, 0, 0x100af) {
+    colorSwitch = selector;
+    transcript = list;
+    game = session;
+}
 // !FUNC 0x0040ce50 END
 
 // !FUNC 0x0040cee0 BEGIN
 /* 40CEE0-40D00E 0012E */
-char CChatEdit::CChatEdit_OnChar(uchar* param_1, uchar* param_2) { STUB_BODY(); return 0; }
+bool CChatEdit::CDSView_OnKeyDown(uchar key, bool repeat) {
+    if (key == '\r' && !repeat) {
+        if (text.Length()) {
+            if (text.Compare(L"clearchat") == 0) {
+                transcript->ClearContent();
+                transcript->Invalidate(0, false);
+            } else {
+                uchar color = game->ChatColor();
+                if (colorSwitch)
+                    color += colorSwitch->Selected();
+                game->SendChat(color, text, false);
+            }
+            CDsString empty;
+            SetText(empty, true);
+        }
+        return true;
+    }
+    return CEdit::CDSView_OnKeyDown(key, repeat);
+}
 // !FUNC 0x0040cee0 END
+
+inline CChatEdit::CChatEdit() {}
 
 // !FUNC 0x0040eca0 BEGIN
 /* 40ECA0-40ED1B 0007B */
