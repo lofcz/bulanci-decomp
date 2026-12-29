@@ -17,6 +17,8 @@ protected:
     CListBox() {}
 
 public:
+    enum { ClassId = 0x7df };
+
     // !DECL 0x00408cc0 BEGIN
     CListBox(ViewRect bounds, int itemWidth, uint layoutFlags);
     // !DECL 0x00408cc0 END

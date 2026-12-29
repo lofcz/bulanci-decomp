@@ -1,8 +1,6 @@
 #ifndef BULANCI_CONTROLS_H
 #define BULANCI_CONTROLS_H
 
-// Declare CScrollBar before the bitmap and scheduled views. VC8 shares
-// their IDSInterface base descriptors when emitting the RTTI hierarchy.
 #include "CScrollBar.h"
 #include "CDSBitmap.h"
 #include "CRadio.h"

@@ -6,126 +6,117 @@
 #include "CDynPtrArray.h"
 #include "CItemInfo.h"
 
-class CScrollBar;
-
 class CListViewer : public CScroller {
     friend class CSessionList;
+
 protected:
     uint layoutFlags;
     CDSImage::Point itemSize;
-    int unknownA8;
+    uint : 32;
     CDynPtrArray items;
     CDynPtrArray selected;
 
 public:
+    enum { ClassId = 0x7dc };
     int GetItemWidth() const { return itemSize.x; }
     int Count() const { return items.size; }
     typedef CItemInfo Item;
-    enum LayoutFlags { ByColumn = 1, MultipleSelection = 4, NoSelection = 8 };
-    struct ContentSize {
-        int width, height;
-        ContentSize() : width(0), height(0) {}
+    Item* ItemAt(int index) const { return static_cast<Item*>(items.entries[index]); }
+    Item* SelectedItemAt(int index) const { return static_cast<Item*>(selected.entries[index]); }
+    int SelectedCount() const { return selected.size; }
+
+    enum LayoutFlags { ByRow = 0, ByColumn = 1, MultipleSelection = 4, NoSelection = 8 };
+    enum { Append = -1 };
+    struct ContentSize : public CDSRect::Size {
+        ContentSize() { width = 0; height = 0; }
     };
-    struct ItemRect : public CDSRect {
-        ItemRect() : CDSRect(0, 0, 0, 0) {}
-        void Offset(int x, int y) {
-            left += x;
-            top += y;
-            right += x;
-            bottom += y;
-        }
-    };
-	// !DECL 0x004041e0 BEGIN
-	/* 4041E0 */ void CListViewer_GetContentAreaSize(ContentSize* size);
-	// !DECL 0x004041e0 END
-	// !DECL 0x00404240 BEGIN
-	/* 404240 */ void GetVisibleRect(CDSRect* rect);
-	// !DECL 0x00404240 END
-	// !DECL 0x00404290 BEGIN
-	/* 404290 */ void CListViewer_IndexToItemRect(int index, RECT* rect);
-	// !DECL 0x00404290 END
-	// !DECL 0x00404320 BEGIN
-	/* 404320 */ void InvalidateItem(Item* item);
-	// !DECL 0x00404320 END
-	// !DECL 0x00404390 BEGIN
-	/* 404390 */ void UpdateContentSize(const RECT& area);
-	// !DECL 0x00404390 END
-	// !DECL 0x004044f0 BEGIN
-	/* 4044F0 */ void MapPointToContent(CDSImage::Point* result, const int* point);
-	// !DECL 0x004044f0 END
-	// !DECL 0x004058f0 BEGIN
-	/* 4058F0 */ void SetScrollbarValues(int x, int y);
-	// !DECL 0x004058f0 END
-	// !DECL 0x00405b10 BEGIN
-	/* 405B10 */ void SetItemSize(int width, int height);
-	// !DECL 0x00405b10 END
-	// !DECL 0x00405b30 BEGIN
-	/* 405B30 */ Item* HitTestItem(int x, int y);
-	// !DECL 0x00405b30 END
-	// !DECL 0x00405bc0 BEGIN
-	/* 405BC0 */ void ReindexItemsFrom(int index);
-	// !DECL 0x00405bc0 END
-	// !DECL 0x00405bf0 BEGIN
-	/* 405BF0 */ void ClearSelectedItems();
-	// !DECL 0x00405bf0 END
-	// !DECL 0x00405c40 BEGIN
-	/* 405C40 */ void ClearContent();
-	// !DECL 0x00405c40 END
-	// !DECL 0x00405ca0 BEGIN
-	/* 405CA0 */ bool ScrollToItem(int index);
-	// !DECL 0x00405ca0 END
-	// !DECL 0x00405dd0 BEGIN
-	/* 405DD0 */ virtual void CDSView_SetRect(CDSRect* rect);
-	// !DECL 0x00405dd0 END
-	// !DECL 0x00405df0 BEGIN
-	/* 405DF0 */ Item* FirstVisibleItem();
-	// !DECL 0x00405df0 END
-	// !DECL 0x00405e10 BEGIN
-	/* 405E10 */ Item* NextVisibleItem(const Item* current);
-	// !DECL 0x00405e10 END
-	// !DECL 0x00406d00 BEGIN
-	/* 406D00 */ virtual void RenderContent(const RECT& area);
-	// !DECL 0x00406d00 END
+
+    // !DECL 0x004041e0 BEGIN
+    void CListViewer_GetContentAreaSize(ContentSize* size);
+    // !DECL 0x004041e0 END
+    // !DECL 0x00404240 BEGIN
+    void GetVisibleRect(CDSRect* rect);
+    // !DECL 0x00404240 END
+    // !DECL 0x00404290 BEGIN
+    void CListViewer_IndexToItemRect(int index, RECT* rect);
+    // !DECL 0x00404290 END
+    // !DECL 0x00404320 BEGIN
+    void InvalidateItem(Item* item);
+    // !DECL 0x00404320 END
+    // !DECL 0x00404390 BEGIN
+    void UpdateContentSize(const RECT& area);
+    // !DECL 0x00404390 END
+    // !DECL 0x004044f0 BEGIN
+    void MapPointToContent(CDSImage::Point* result, const int* point);
+    // !DECL 0x004044f0 END
+    // !DECL 0x004058f0 BEGIN
+    void SetScrollbarValues(int x, int y);
+    // !DECL 0x004058f0 END
+    // !DECL 0x00405b10 BEGIN
+    void SetItemSize(int width, int height);
+    // !DECL 0x00405b10 END
+    // !DECL 0x00405b30 BEGIN
+    Item* HitTestItem(int x, int y);
+    // !DECL 0x00405b30 END
+    // !DECL 0x00405bc0 BEGIN
+    void ReindexItemsFrom(int index);
+    // !DECL 0x00405bc0 END
+    // !DECL 0x00405bf0 BEGIN
+    void ClearSelectedItems();
+    // !DECL 0x00405bf0 END
+    // !DECL 0x00405c40 BEGIN
+    void ClearContent();
+    // !DECL 0x00405c40 END
+    // !DECL 0x00405ca0 BEGIN
+    bool ScrollToItem(int index);
+    // !DECL 0x00405ca0 END
+    // !DECL 0x00405dd0 BEGIN
+    virtual void CDSView_SetRect(CDSRect* rect);
+    // !DECL 0x00405dd0 END
+    // !DECL 0x00405df0 BEGIN
+    Item* FirstVisibleItem();
+    // !DECL 0x00405df0 END
+    // !DECL 0x00405e10 BEGIN
+    Item* NextVisibleItem(const Item* current);
+    // !DECL 0x00405e10 END
+    // !DECL 0x00406d00 BEGIN
+    virtual void RenderContent(const RECT& area);
+    // !DECL 0x00406d00 END
     virtual void RenderItem(const RECT&, const CItemInfo*) {}
-	// !DECL 0x00407710 BEGIN
-	/* 407710 */ void InsertItemAt(CItemInfo* item, int index = -1);
-	// !DECL 0x00407710 END
-	// !DECL 0x00407f50 BEGIN
-	/* 407F50 */ CListViewer();
-	// !DECL 0x00407f50 END
-	// !DECL 0x00407fd0 BEGIN
-	/* 407FD0 */ virtual ClassRegEntry* GetObjectClassTable();
-	// !DECL 0x00407fd0 END
-	// !DECL 0x00407fe0 BEGIN
-    // Generated by VC8 for the virtual destructor.
-	// !DECL 0x00407fe0 END
-	// !DECL 0x00407ff0 BEGIN
-    // Generated by VC8 for the virtual destructor.
-	// !DECL 0x00407ff0 END
-	// !DECL 0x00408000 BEGIN
-    // Generated by VC8 for the virtual destructor.
-	// !DECL 0x00408000 END
-	// !DECL 0x00408010 BEGIN
-    // Generated by VC8 for the virtual destructor.
-	// !DECL 0x00408010 END
-	// !DECL 0x00408020 BEGIN
-	/* 408020 */ virtual ~CListViewer();
-	// !DECL 0x00408020 END
-	// !DECL 0x004080d0 BEGIN
-	/* 4080D0 */ void SetItemSelected(int index, uchar select);
-	// !DECL 0x004080d0 END
-	// !DECL 0x004081a0 BEGIN
-	/* 4081A0 */ virtual void OnMouseDown(const int* point, ushort buttons);
-	// !DECL 0x004081a0 END
-	// !DECL 0x00408330 BEGIN
-    // Generated by VC8 for the virtual destructor.
-	// !DECL 0x00408330 END
-	// !DECL 0x00408c00 BEGIN
-	/* 408C00 */ CListViewer(ViewRect bounds, CDSImage::Point size, uint flags);
-	// !DECL 0x00408c00 END
-	// !DECL 0x004082c0 BEGIN
-	/* 4082C0 */ static void* __cdecl CreateObject();
-	// !DECL 0x004082c0 END
+    // !DECL 0x00407710 BEGIN
+    void InsertItemAt(CItemInfo* item, int index = Append);
+    // !DECL 0x00407710 END
+    // !DECL 0x00407f50 BEGIN
+    CListViewer();
+    // !DECL 0x00407f50 END
+    // !DECL 0x00407fd0 BEGIN
+    virtual ClassRegEntry* GetObjectClassTable();
+    // !DECL 0x00407fd0 END
+    // !DECL 0x00407fe0 BEGIN
+    // !DECL 0x00407fe0 END
+    // !DECL 0x00407ff0 BEGIN
+    // !DECL 0x00407ff0 END
+    // !DECL 0x00408000 BEGIN
+    // !DECL 0x00408000 END
+    // !DECL 0x00408010 BEGIN
+    // !DECL 0x00408010 END
+    // !DECL 0x00408020 BEGIN
+    virtual ~CListViewer();
+    // !DECL 0x00408020 END
+    // !DECL 0x004080d0 BEGIN
+    void SetItemSelected(int index, uchar select);
+    // !DECL 0x004080d0 END
+    // !DECL 0x004081a0 BEGIN
+    virtual void OnMouseDown(const int* point, ushort buttons);
+    // !DECL 0x004081a0 END
+    // !DECL 0x00408330 BEGIN
+    // !DECL 0x00408330 END
+    // !DECL 0x00408c00 BEGIN
+    CListViewer(ViewRect bounds, CDSImage::Point size, uint flags);
+    // !DECL 0x00408c00 END
+    // !DECL 0x004082c0 BEGIN
+    static void* __cdecl CreateObject();
+    // !DECL 0x004082c0 END
 };
 STATIC_ASSERT(sizeof(CListViewer) == 0xcc);
 
