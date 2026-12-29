@@ -27,7 +27,7 @@ CDSMpx::~CDSMpx() {}
 
 // !FUNC 0x00446670 BEGIN
 /* 446670-446699 00029 */
-int CDSMpx::QuantizeQ31ToS16(int param_1) { STUB_BODY(); return 0; }
+int CDSMpx::QuantizeSample(int sample) { STUB_BODY(); return 0; }
 // !FUNC 0x00446670 END
 
 // !FUNC 0x004466a0 BEGIN
@@ -54,7 +54,7 @@ void* CDSMpx::Open() {
 
 // !FUNC 0x00446b90 BEGIN
 /* 446B90-446BF9 00069 */
-uint CDSMpx::GetSourceInfo() { STUB_BODY(); return 0; }
+void CDSMpx::GetSourceInfo() { STUB_BODY(); }
 // !FUNC 0x00446b90 END
 
 // !FUNC 0x004567b0 BEGIN
