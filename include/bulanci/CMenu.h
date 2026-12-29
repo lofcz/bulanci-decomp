@@ -103,9 +103,6 @@ public:
 	// !DECL 0x0042c000 BEGIN
 	/* 42C000 */ void CMenu_DetachChild(uchar param_1);
 	// !DECL 0x0042c000 END
-	// !DECL 0x0042d160 BEGIN
-	/* 42D160 */ uchar CMenu_DetachChildWithVisibility(int* param_1);
-	// !DECL 0x0042d160 END
 
 	// !DECL 0x004265e0 BEGIN
 	/* 4265E0 */ uchar CMenu_ctor_with_ui(uint param_1, uchar param_2);
