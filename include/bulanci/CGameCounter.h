@@ -8,6 +8,9 @@ class CGameCounter : public CDSView {
     CDSImage::RasterRef counters[2];
     CDSBitmap* children[4];
 public:
+    // !DECL 0x00410e20 BEGIN
+    explicit CGameCounter(CDSImage::Raster* background);
+    // !DECL 0x00410e20 END
 	// !DECL 0x0040bce0 BEGIN
 
 	// !DECL 0x0040bce0 END

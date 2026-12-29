@@ -24,3 +24,9 @@ CLoadingLevel* CLoadingLevel::CreateObject() {
     return new CLoadingLevel;
 }
 // !FUNC 0x0040ef60 END
+
+// !FUNC 0x0040abc0 BEGIN
+void CLoadingLevel::SetProgress(uint value, uint maximum) {
+    progress->StoreAndInvalidate(value, maximum);
+}
+// !FUNC 0x0040abc0 END
