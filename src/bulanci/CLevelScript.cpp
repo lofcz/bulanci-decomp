@@ -6,6 +6,7 @@
 #include "CGaming.h"
 #include "CAnim.h"
 #include "CBulanek.h"
+#include "CWeapon.h"
 #include "CObstacle.h"
 #include "CMina.h"
 #include "CBulanci.h"
@@ -89,6 +90,63 @@ CGameView* CGaming::CGaming_GetObjectAtSlotSafe(uchar slot) {
     return slot < SlotCount ? objects[slot] : 0;
 }
 // !FUNC 0x00416810 END
+
+// !FUNC 0x00420b30 BEGIN
+/* 420B30-420D3C 0020C */
+// Q14: as for ApplyPickup, the original caller reloads ECX after IsSpecialSlot.
+// src: reasoned from the six slots registered by the player and its event handler.
+void CBulanek::OnTimer(uint index) {
+    switch (index) {
+    case 0:
+        if (++reloadProgress == 16) {
+            Scheduler_SuspendSlot(0);
+            if (IsLocalPlayer()) {
+                CBulanek_ResetAmmoAndPlayReload();
+                game->SendReload(slot);
+            }
+        } else if (weapon->kind == 0) {
+            RefreshHudWeaponStrip();
+        }
+        break;
+    case 1:
+        TriggerPrimaryActionAndBroadcast();
+        break;
+    case 2: {
+        CWeapon* current = weapon;
+        if (current->player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended)
+            TeleportTo(-1, -1, false);
+        break;
+    }
+    case 3: {
+        CWeapon* current = weapon;
+        if ((current->player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended) && IsSpecialSlot()) {
+            TryBotRandomAction();
+            ArmSpecialSlotTimers();
+        }
+        break;
+    }
+    case 4:
+        if (zones[0]) {
+            for (int i = 0; i < 4; ++i) {
+                if ((zones[i]->state & 15) && CheckSlotMaskCollisions(zones[i]->state & 15, zones[i]->id)) {
+                    if (SetFacingTrack(zones[i]->id, false))
+                        Scheduler_RegisterEventSlot(1, static_cast<uint>(1.0 / (speed / 100.0) * 200.0), EventSlot::TrackTime);
+                    break;
+                }
+            }
+        }
+        break;
+    case 5:
+        opacity += 10;
+        if (opacity > 100) {
+            opacity = 100;
+            Scheduler_SuspendSlot(5);
+        }
+        Invalidate(0, false);
+        break;
+    }
+}
+// !FUNC 0x00420b30 END
 
 // !FUNC 0x0041eba0 BEGIN
 /* 41EBA0-41ECA0 00100 */

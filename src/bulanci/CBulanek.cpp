@@ -958,11 +958,6 @@ void CBulanek::TryBotRandomAction() {
 }
 // !FUNC 0x00420a90 END
 
-// !FUNC 0x00420b30 BEGIN
-/* 420B30-420D21 001F1 */
-void CBulanek::OnTimer(uint index) { STUB_BODY(); }
-// !FUNC 0x00420b30 END
-
 // !FUNC 0x00420d40 BEGIN
 /* 420D40-421185 00445 */
 void CBulanek::OnEvent(ushort message, uint first, uint second) { STUB_BODY(); }
