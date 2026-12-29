@@ -157,7 +157,3 @@ IDSUpdated,IDSUpdated
 IDSUserData,IDSUserData
 ODSImage,ODSImage,_Globals::ODSImage
 _Globals,_Globals
-_LocaleUpdate,_LocaleUpdate
-exception,exception
-std,std::bad_alloc,std::bad_exception,std::exception
-type_info,type_info

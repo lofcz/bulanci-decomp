@@ -12,23 +12,7 @@ typedef unsigned long ulong;
 typedef __int64 longlong;
 typedef unsigned __int64 ulonglong;
 
-/*
- * Curated Win32 / DirectX typedef stubs.
- *
- * `scripts/ghidra/GenerateMapping.java` preserves typedef names whose
- * base type is a primitive or a struct (`HRESULT`, `DWORD`, `BOOL`,
- * `WAVEFORMATEX`, `GUID`, ...) so they read naturally in mapping.csv
- * and the generated stubs. We pre-declare the most common ones here
- * so the stubs compile against the vendored MSVC8 + DXSDK without
- * having to pull in the full Windows headers in every translation
- * unit. Typedefs not listed here are forward-declared by the stub
- * generator as `struct Name;` - that's fine because every stub body
- * is empty and the parameter is only ever held by pointer.
- *
- * Keep this list short: each entry adds friction if you ever bring
- * in the real `windows.h`. Anything project-specific belongs in its
- * own header.
- */
+// Win32 and DirectX types for the 32-bit engine.
 typedef int BOOL;
 typedef unsigned char BYTE;
 typedef unsigned short WORD;
@@ -40,16 +24,6 @@ typedef int errno_t;
 typedef void *PVOID;
 typedef void *LPVOID;
 
-/* MSVC CRT / PE opaque types used in Runtime and _Globals stubs (pointers only). */
-struct FILE;
-struct localeinfo_struct;
-struct _strflt;
-struct _tiddata;
-struct threadlocaleinfostruct;
-struct threadmbcinfostruct;
-struct _IMAGE_SECTION_HEADER;
-typedef int (*_PHNDLR)(int);
-
 struct RECT {
     long left;
     long top;
@@ -57,10 +31,6 @@ struct RECT {
     long bottom;
 };
 
-/* Win32 window-message types referenced by CDSApp_WndProc and the few
- * Ghidra-recovered WindowProc-style entries.  We keep them as typedef stubs
- * (not via <windows.h>) so a stub-only build can pick up the symbol shapes
- * without pulling in the full SDK. */
 struct HWND__;
 typedef struct HWND__ *HWND;
 typedef unsigned int UINT;

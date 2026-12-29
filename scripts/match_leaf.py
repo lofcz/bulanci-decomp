@@ -61,9 +61,8 @@ def compiler_flags(unit, inline_level=None):
     # Automatic inlining erases calls retained in the PE. Recheck both
     # modes on complete units with inline_audit.py when ownership changes.
     if unit:
-        # VC8 crtdefs.h defaults to the optional secure CRT extensions.
-        # The game links the original _wcslwr and wcsncpy entry points.
-        flags.append("/D__STDC_WANT_SECURE_LIB__=0")
+        # VC8 legacy CRT interfaces: _wcslwr, wcsncpy, three-argument _vswprintf.
+        flags.extend(("/D__STDC_WANT_SECURE_LIB__=0", "/D_CRT_NON_CONFORMING_SWPRINTFS"))
         if inline_level is None:
             inline_level = 1
     if inline_level is not None:
