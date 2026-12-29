@@ -140,12 +140,6 @@ public:
 	// !DECL 0x00410e20 BEGIN
 	/* 410E20 */ uchar CGameCounterCtor(uchar param_1);
 	// !DECL 0x00410e20 END
-	// !DECL 0x00412680 BEGIN
-	/* 412680 */ int CGameGetPlayerScoreForMode(uchar param_1);
-	// !DECL 0x00412680 END
-	// !DECL 0x004126e0 BEGIN
-	/* 4126E0 */ int CGameGetPlayerScoreForRanking(uchar param_1);
-	// !DECL 0x004126e0 END
 	// !DECL 0x00413940 BEGIN
 	/* 413940 */ uint CGame_FindLevelScoreInChain(uchar param_1);
 	// !DECL 0x00413940 END
@@ -194,15 +188,9 @@ public:
 	// !DECL 0x00425400 BEGIN
 	/* 425400 */ uchar CMenu_PollDayNight(char param_1);
 	// !DECL 0x00425400 END
-	// !DECL 0x00427100 BEGIN
-	/* 427100 */ void CNumCounter_SetValue(uint param_1, char param_2);
-	// !DECL 0x00427100 END
 	// !DECL 0x00427e30 BEGIN
 	/* 427E30 */ CShotCounter* CShotCounterCtor(int param_1, uint param_2);
 	// !DECL 0x00427e30 END
-	// !DECL 0x00427f70 BEGIN
-	/* 427F70 */ uchar CNumCounterCtor(uint param_1, int param_2, uint param_3);
-	// !DECL 0x00427f70 END
 	// !DECL 0x004280f0 BEGIN
 	/* 4280F0 */ uchar CPanelCtor(uint param_1);
 	// !DECL 0x004280f0 END
@@ -236,12 +224,6 @@ public:
 	// !DECL 0x0042a660 BEGIN
 	/* 42A660 */ uint CDSApp_WndProcDispatch(uint param_1, ushort param_2, uint param_3);
 	// !DECL 0x0042a660 END
-	// !DECL 0x0042b39b BEGIN
-	/* 42B39B */ uchar* Catch_0042b39b();
-	// !DECL 0x0042b39b END
-	// !DECL 0x0042b3ae BEGIN
-	/* 42B3AE */ uchar CDSApp_ctor_UnwindEpilogue();
-	// !DECL 0x0042b3ae END
 	// !DECL 0x0042c540 BEGIN
 	/* 42C540 */ uchar CDSView_AdjustAnchoredEdge(int* param_1, int param_2, int param_3);
 	// !DECL 0x0042c540 END

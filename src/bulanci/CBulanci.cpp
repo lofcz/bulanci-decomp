@@ -308,16 +308,6 @@ uchar CBulanci::CLoadingLevel_SetProgress(uint param_1, uint param_2) { STUB_BOD
 uchar CBulanci::CGameCounterCtor(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00410e20 END
 
-// !FUNC 0x00412680 BEGIN
-/* 412680-4126D4 00054 */
-int CBulanci::CGameGetPlayerScoreForMode(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00412680 END
-
-// !FUNC 0x004126e0 BEGIN
-/* 4126E0-412711 00031 */
-int CBulanci::CGameGetPlayerScoreForRanking(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004126e0 END
-
 // !FUNC 0x00413940 BEGIN
 /* 413940-4139A4 00064 */
 uint CBulanci::CGame_FindLevelScoreInChain(uchar param_1) { STUB_BODY(); return 0; }
@@ -398,20 +388,10 @@ uchar CBulanci::CMenu_SetDayNightBg(char param_1) { STUB_BODY(); return 0; }
 uchar CBulanci::CMenu_PollDayNight(char param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00425400 END
 
-// !FUNC 0x00427100 BEGIN
-/* 427100-42720C 0010C */
-void CBulanci::CNumCounter_SetValue(uint param_1, char param_2) { STUB_BODY(); }
-// !FUNC 0x00427100 END
-
 // !FUNC 0x00427e30 BEGIN
 /* 427E30-427F6D 0013D */
 CShotCounter* CBulanci::CShotCounterCtor(int param_1, uint param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x00427e30 END
-
-// !FUNC 0x00427f70 BEGIN
-/* 427F70-4280E9 00179 */
-uchar CBulanci::CNumCounterCtor(uint param_1, int param_2, uint param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x00427f70 END
 
 // !FUNC 0x004280f0 BEGIN
 /* 4280F0-428869 00779 */
@@ -467,16 +447,6 @@ uchar CBulanci::CDSApp_MouseQueue(ushort param_1, ushort param_2, uint param_3) 
 /* 42A660-42A89E 0023E */
 uint CBulanci::CDSApp_WndProcDispatch(uint param_1, ushort param_2, uint param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x0042a660 END
-
-// !FUNC 0x0042b39b BEGIN
-/* 42B39B-42B3AB 00010 */
-uchar* CBulanci::Catch_0042b39b() { STUB_BODY(); return 0; }
-// !FUNC 0x0042b39b END
-
-// !FUNC 0x0042b3ae BEGIN
-/* 42B3AE-42B3C4 00016 */
-uchar CBulanci::CDSApp_ctor_UnwindEpilogue() { STUB_BODY(); return 0; }
-// !FUNC 0x0042b3ae END
 
 
 
