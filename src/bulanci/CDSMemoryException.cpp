@@ -3,6 +3,8 @@
 extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
 extern "C" const CDSObject::Vtable CDSMemoryException_vftable;
 
+CDSMemoryException CDSMemoryException::instance;
+
 // !FUNC 0x004349c0 BEGIN
 /* 4349C0-4349DC 0001C */
 wchar_t* CDSMemoryException::CDSMemoryException_What(const wchar_t* format) {
@@ -10,6 +12,13 @@ wchar_t* CDSMemoryException::CDSMemoryException_What(const wchar_t* format) {
     return message;
 }
 // !FUNC 0x004349c0 END
+
+// !FUNC 0x004349e0 BEGIN
+void CDSMemoryException::ThrowBadAlloc(uint bytes) {
+    instance.requestedBytes = bytes;
+    throw &instance;
+}
+// !FUNC 0x004349e0 END
 
 // !FUNC 0x00434a70 BEGIN
 /* 434A70-434A8F 0001F */
