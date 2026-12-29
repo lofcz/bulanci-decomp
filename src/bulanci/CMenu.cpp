@@ -209,7 +209,7 @@ void CMenu::LoadBackgroundResource(uint resource) {
         background->ReleaseObject();
     }
     background = new CDSBitmap(CBulanci::ScreenWidth - image->dimensions.x,
-                               CBulanci::ScreenHeight - image->dimensions.y, image.image);
+                               CBulanci::ScreenHeight - image->dimensions.y, image);
     CDSView* anchor = static_cast<CDSView*>(foreground->NextLink());
     CDSView_AddChild(background, anchor);
 }
