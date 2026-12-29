@@ -99,7 +99,7 @@ CShot::CShot() {}
 
 // !FUNC 0x0041edf0 BEGIN
 /* 41EDF0-41EFAB 001BB */
-CShot::CShot(const CDSImage::Point& origin, CGaming* world, uchar direction, uchar owner, uchar kind, const CGaming::BulletFrameSet* custom) {
+CShot::CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction, uchar owner, uchar kind, const CGaming::BulletFrameSet* custom) {
     spread = 0;
     facing = direction;
     shotType = kind;

@@ -70,7 +70,7 @@ public:
 	/* 41DF60 */ virtual void CDSView_SetRect(int* rect);
 	// !DECL 0x0041df60 END
 	// !DECL 0x0041edf0 BEGIN
-	/* 41EDF0 */ CShot(const CDSImage::Point& origin, CGaming* world, uchar direction, uchar owner, uchar kind, const CGaming::BulletFrameSet* custom);
+	/* 41EDF0 */ CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction, uchar owner, uchar kind, const CGaming::BulletFrameSet* custom);
 	// !DECL 0x0041edf0 END
 
 	// !DECL 0x0041dd70 BEGIN
