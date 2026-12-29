@@ -2,14 +2,29 @@
 
 // !PROLOGUE BEGIN
 #include "CBulanek.h"
+#include "CGaming.h"
+#include "CShot.h"
+#include "CMina.h"
+#include "CDSClassRegistry.h"
 #include "_Globals.h"
 
 static inline void SetRaster(CDSImage::RasterRef& current, CDSImage::Raster* next) {
     if (next)
-        _Globals::CDSObject_AddRef(next);
+        next->AddRef();
     current = next;
 }
 // !PROLOGUE END
+
+// !FUNC 0x0047bb70 BEGIN
+/* 47BB70-47BB95 00025 */
+// src: reasoned from the class ID and factory registered at 47BB70.
+ClassRegEntry weaponClass(0x7eb, &DAT_004b7bfc, CWeapon::CreateObject);
+// !FUNC 0x0047bb70 END
+
+// !FUNC 0x0047e210 BEGIN
+/* 47E210-47E211 00001 */
+// Compiler-generated cleanup for weaponClass.
+// !FUNC 0x0047e210 END
 
 // !FUNC 0x00416750 BEGIN
 /* 416750-41676C 0001C */
@@ -19,6 +34,25 @@ void CWeapon::ReleaseObject() {
     delete this;
 }
 // !FUNC 0x00416750 END
+
+// !FUNC 0x00416770 BEGIN
+/* 416770-416773 00003 */
+// src: RTTI CWeapon, the ODSImage movement callback at 481ED8 uses the inline default.
+// !FUNC 0x00416770 END
+
+// !FUNC 0x00416780 BEGIN
+/* 416780-41678B 0000B */
+// src: reasoned from the two distinct dispatch jumps at 42066A and 420679.
+// The linker folds these starts. Frame zero places a mine at 421310
+// or launches a projectile at 421490.
+void CWeapon::BeginMinePlacement() {
+    player.TM_Play(0);
+}
+
+void CWeapon::BeginProjectileLaunch() {
+    player.TM_Play(0);
+}
+// !FUNC 0x00416780 END
 
 // !FUNC 0x004179a0 BEGIN
 /* 4179A0-4179BC 0001C */
@@ -45,13 +79,36 @@ void CWeapon::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions)
 }
 // !FUNC 0x00417a00 END
 
+// !FUNC 0x00417a20 BEGIN
+/* 417A20-417A37 00017 */
+// src: reasoned from the burst shots emitted in 4212B0.
+void CWeapon::StartBurst() {
+    owner->DecrementWeaponAmmo();
+    player.TM_Play(0);
+}
+// !FUNC 0x00417a20 END
+
+// !FUNC 0x00418ef0 BEGIN
+/* 418EF0-418F5E 0006E */
+// src: RTTI CWeapon, factory 41A710.
+CWeapon::CWeapon() {}
+// !FUNC 0x00418ef0 END
+
 // !FUNC 0x00418f60 BEGIN
 /* 418F60-418F66 00006 */
 // src: RTTI CWeapon, vtable 481EEC.
 char** CWeapon::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3754);
+    return reinterpret_cast<char**>(&weaponClass);
 }
 // !FUNC 0x00418f60 END
+
+// !FUNC 0x0041a710 BEGIN
+/* 41A710-41A774 00064 */
+// src: reasoned from the class registration at 47BB70 and allocation of 70h.
+void* __cdecl CWeapon::CreateObject() {
+    return new CWeapon;
+}
+// !FUNC 0x0041a710 END
 
 // !FUNC 0x0041bf70 BEGIN
 /* 41BF70-41BF7F 0000F */
@@ -105,11 +162,77 @@ void CWeapon::SetImage(CDSImage::Raster* newImage) {
 
 // !FUNC 0x0041dbc0 BEGIN
 /* 41DBC0-41DD6D 001AD */
-void CWeapon::CWeapon_ctor(CBulanek* owner, uchar kind, uchar direction) { STUB_BODY(); }
+CWeapon::CWeapon(CBulanek* owner, uchar kind, uchar direction) { STUB_BODY(); }
 // !FUNC 0x0041dbc0 END
+
+// !FUNC 0x0041ed60 BEGIN
+/* 41ED60-41EDE7 00087 */
+// src: reasoned from the mine class ID, its source actor and the 41E070 call.
+void CWeapon::DetonatePlayerMines() {
+    int total = 0;
+    int detonated = 0;
+    for (CDSView* view = gaming->GetEntityRoot()->GetFirstChild(); view; view = view->nextSibling()) {
+        if (reinterpret_cast<ClassRegEntry*>(view->GetObjectClassTable())->id == 0x816) {
+            CMina* mine = static_cast<CMina*>(view);
+            if (mine->GetSource() == owner) {
+                ++total;
+                if (mine->ExplodeMine())
+                    ++detonated;
+            }
+        }
+    }
+    if (detonated > 0) {
+        player.TM_Play(0);
+        if (detonated == total)
+            owner->DecrementWeaponAmmo();
+    }
+}
+// !FUNC 0x0041ed60 END
 
 // !FUNC 0x0041fce0 BEGIN
 /* 41FCE0-41FDE4 00104 */
-void CWeapon::CWeapon_FirePistol() { STUB_BODY(); }
+// src: reasoned from the ammunition check and type-0 shot at 41FD9D.
+void CWeapon::FirePistol() {
+    if (owner->GetCurrentWeaponAmmo()) {
+        PlaySound(0x15);
+        player.TM_Play(0);
+        owner->DecrementWeaponAmmo();
+        uchar direction = owner->player.CurrentTrack();
+        CGaming::ShotOrigin muzzle = {owner->bounds.left + DAT_00482928[direction][0],
+                                      owner->bounds.top + DAT_00482928[direction][1]};
+        gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), 0, NULL), 1);
+    } else {
+        PlaySound(0x13);
+    }
+}
 // !FUNC 0x0041fce0 END
+
+// !FUNC 0x0041fdf0 BEGIN
+/* 41FDF0-41FEC9 000D9 */
+// src: reasoned from the type-1 shot at 41FE9B and five pellets in 417BD0.
+void CWeapon::FireShotgun() {
+    PlaySound(0xd);
+    player.TM_Play(0);
+    owner->DecrementWeaponAmmo();
+    uchar direction = owner->player.CurrentTrack();
+    CGaming::ShotOrigin muzzle = {owner->bounds.left + DAT_00482948[direction][0],
+                                  owner->bounds.top + DAT_00482948[direction][1]};
+    gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), 1, NULL), 1);
+}
+// !FUNC 0x0041fdf0 END
+
+// !FUNC 0x00420650 BEGIN
+/* 420650-420698 00048 */
+// src: reasoned from the weapon action table at 420680.
+void CWeapon::DispatchAction() {
+    switch (kind) {
+    case 0: FirePistol(); break;
+    case 1: FireShotgun(); break;
+    case 2: BeginMinePlacement(); break;
+    case 3: DetonatePlayerMines(); break;
+    case 4: StartBurst(); break;
+    case 5: BeginProjectileLaunch(); break;
+    }
+}
+// !FUNC 0x00420650 END
 

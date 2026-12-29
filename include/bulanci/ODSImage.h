@@ -5,12 +5,12 @@
 
 class ODSImage : public CDSImage::Subscriber {
 public:
+    // !DECL 0x00416770 BEGIN
+    // 416770, shared default for observers that ignore movement.
     virtual void OnMove(CDSImage::Raster*, const CDSImage::Point*) {}
+    // !DECL 0x00416770 END
     virtual void OnRegions(CDSImage::Raster*, int, const CDSImage::Region*) {}
     virtual void OnFrameTime(CDSImage::Raster*, uint) {}
-	// !DECL 0x00418ef0 BEGIN
-	/* 418EF0 */ uint* ODSImage_FactoryCtor(uint* param_1, int param_2);
-	// !DECL 0x00418ef0 END
 };
 STATIC_ASSERT(sizeof(ODSImage) == 4);
 

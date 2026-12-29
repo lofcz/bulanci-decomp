@@ -7,6 +7,7 @@
 // src: RTTI 481EEC and 481ED4 identify CDSObject and ODSImage.
 class CWeapon : public CDSObject::VirtualBase, public ODSImage {
 	friend class CBulanek;
+	friend class CPanel;
 	CDSVideoPlayer player;
 	CDSImage::RasterRef currentImage;
 	CBulanek* owner;
@@ -21,6 +22,10 @@ public:
 	// !DECL 0x00416750 BEGIN
 	/* 416750 */ virtual void ReleaseObject();
 	// !DECL 0x00416750 END
+	// !DECL 0x00416780 BEGIN
+	/* 416780 */ void BeginMinePlacement();
+	void BeginProjectileLaunch();
+	// !DECL 0x00416780 END
 	// !DECL 0x004179a0 BEGIN
 	/* 4179A0 */ void PlaySound(int sound);
 	// !DECL 0x004179a0 END
@@ -30,6 +35,15 @@ public:
 	// !DECL 0x00417a00 BEGIN
 	/* 417A00 */ virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
 	// !DECL 0x00417a00 END
+	// !DECL 0x00417a20 BEGIN
+	/* 417A20 */ void StartBurst();
+	// !DECL 0x00417a20 END
+	// !DECL 0x00418ef0 BEGIN
+	/* 418EF0 */ CWeapon();
+	// !DECL 0x00418ef0 END
+	// !DECL 0x0041a710 BEGIN
+	/* 41A710 */ static void* __cdecl CreateObject();
+	// !DECL 0x0041a710 END
 	// !DECL 0x00418f60 BEGIN
 	/* 418F60 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00418f60 END
@@ -53,11 +67,20 @@ public:
 	/* 41BF80 */ void SetImage(CDSImage::Raster* newImage);
 	// !DECL 0x0041bf80 END
 	// !DECL 0x0041dbc0 BEGIN
-	/* 41DBC0 */ void CWeapon_ctor(CBulanek* owner, uchar kind, uchar direction);
+	/* 41DBC0 */ CWeapon(CBulanek* owner, uchar kind, uchar direction);
 	// !DECL 0x0041dbc0 END
+	// !DECL 0x0041ed60 BEGIN
+	/* 41ED60 */ void DetonatePlayerMines();
+	// !DECL 0x0041ed60 END
 	// !DECL 0x0041fce0 BEGIN
-	/* 41FCE0 */ void CWeapon_FirePistol();
+	/* 41FCE0 */ void FirePistol();
 	// !DECL 0x0041fce0 END
+	// !DECL 0x0041fdf0 BEGIN
+	/* 41FDF0 */ void FireShotgun();
+	// !DECL 0x0041fdf0 END
+	// !DECL 0x00420650 BEGIN
+	/* 420650 */ void DispatchAction();
+	// !DECL 0x00420650 END
 };
 // 41EAEA allocates the weapon before calling 41DBC0.
 STATIC_ASSERT(sizeof(CWeapon) == 0x70);
