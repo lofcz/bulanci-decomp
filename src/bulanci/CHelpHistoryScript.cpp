@@ -1,5 +1,7 @@
 #include "CHelpHistoryScript.h"
 #include "CDSScript.h"
+#include "CStaticText.h"
+#include <malloc.h>
 
 // !FUNC 0x004215c0 BEGIN
 /* 4215C0-4215DB 0001B */
@@ -12,7 +14,18 @@ int CHelpHistoryScript::HhPassFirstSubExpr(CDSScript* script) {
 
 // !FUNC 0x00421750 BEGIN
 /* 421750-4217DC 0008C */
-CStaticText* CHelpHistoryScript::HhSetStaticTextStyleAttrs(CDSScript* param_1) { STUB_BODY(); return 0; }
+CStaticText* CHelpHistoryScript::HhSetStaticTextStyleAttrs(CDSScript* script) {
+    CStaticText* text = reinterpret_cast<CStaticText*>(script->ReadSubExpr());
+    uchar count = script->ReadU8();
+    uint* colors = static_cast<uint*>(_alloca(count * sizeof(uint)));
+    uchar i = 0;
+    while (i < count) {
+        uint* color = &colors[i++];
+        *color = script->ReadSubExpr();
+    }
+    text->CStaticText_SetStyle(colors, count);
+    return text;
+}
 // !FUNC 0x00421750 END
 
 
