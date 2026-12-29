@@ -23,18 +23,10 @@ void _Globals::ThrowWin32ErrorAsHRESULT() { STUB_BODY(); }
 
 
 
-// !FUNC 0x00401450 BEGIN
-/* 401450-4014AC 0005C */
-uchar _Globals::CBulanci_DirEnumCtx_dtor(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00401450 END
 
 
 
 
-// !FUNC 0x00401a70 BEGIN
-/* 401A70-401AEF 0007F */
-uint _Globals::CDSException_TopLevelFilter(CDSException* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00401a70 END
 
 
 // !FUNC 0x00401d70 BEGIN
@@ -64,20 +56,12 @@ int _Globals::WinMain(HINSTANCE param_1, HINSTANCE param_2, int param_3, int par
 int _Globals::WidgetStateFlags_ToTintColor(ushort param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00402f40 END
 
-// !FUNC 0x004031b0 BEGIN
-/* 4031B0-403240 00090 */
-uchar _Globals::CDsString_EnsureCapacityAnsi(int* param_1, size_t param_2, void* param_3, int param_4) { STUB_BODY(); return 0; }
-// !FUNC 0x004031b0 END
 
 
 
 
 
 
-// !FUNC 0x004045f0 BEGIN
-/* 4045F0-4046B2 000C2 */
-uchar _Globals::CDsString_AssignFromWideCapped80(int param_1, int param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x004045f0 END
 
 
 
@@ -103,10 +87,6 @@ uint _Globals::CreateObject() { STUB_BODY(); return 0; }
 
 
 
-// !FUNC 0x00406a20 BEGIN
-/* 406A20-406A46 00026 */
-uchar _Globals::CRadio_OnMouseMove(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00406a20 END
 
 
 
@@ -123,10 +103,6 @@ void _Globals::CDSPtrSlotVec_EH_dtor(CDSPtrSlotVec* param_1) { STUB_BODY(); }
 
 
 
-// !FUNC 0x004090c0 BEGIN
-/* 4090C0-4090FE 0003E */
-uchar _Globals::CBulanci_ClearProfileKeyList(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004090c0 END
 
 
 // !FUNC 0x00409510 BEGIN
@@ -134,21 +110,9 @@ uchar _Globals::CBulanci_ClearProfileKeyList(int param_1) { STUB_BODY(); return 
 void* _Globals::CDSRegKey_ctor(uint root, CDsString path, uint access) { STUB_BODY(); return 0; }
 // !FUNC 0x00409510 END
 
-// !FUNC 0x004095b0 BEGIN
-/* 4095B0-409612 00062 */
-uchar _Globals::CDSRegKeyQueryScope_dtor(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004095b0 END
 
 
-// !FUNC 0x00409f20 BEGIN
-/* 409F20-409F5D 0003D */
-uchar _Globals::CBulanci_ClearLevelScriptList(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00409f20 END
 
-// !FUNC 0x0040a380 BEGIN
-/* 40A380-40A43B 000BB */
-void _Globals::CBulanci_DestroyConfigStore(CDSChain_full* param_1) { STUB_BODY(); }
-// !FUNC 0x0040a380 END
 
 
 
@@ -230,10 +194,6 @@ uchar _Globals::CGame_SetTeamScore(uchar param_1, int param_2) { STUB_BODY(); re
 // !FUNC 0x004128a0 END
 
 
-// !FUNC 0x00412910 BEGIN
-/* 412910-412922 00012 */
-wchar_t** _Globals::CGameGetPlayerNamePtr(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00412910 END
 
 
 // !FUNC 0x00412950 BEGIN
@@ -261,10 +221,6 @@ uchar _Globals::CGame_NetSendTriByteEvent_t19(uchar param_1, uchar param_2, ucha
 uchar _Globals::CGame_NetSendPlaceObject_t18(uchar param_1, uchar param_2, ushort* param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x00412ac0 END
 
-// !FUNC 0x00412b60 BEGIN
-/* 412B60-412B8C 0002C */
-uchar _Globals::CGame_NetSendPlayerEvent1_t0e(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00412b60 END
 
 
 // !FUNC 0x00412bf0 BEGIN
@@ -331,10 +287,6 @@ uchar _Globals::Catch_004140fa() { STUB_BODY(); return 0; }
 uchar _Globals::Catch_0041415e() { STUB_BODY(); return 0; }
 // !FUNC 0x0041415e END
 
-// !FUNC 0x00414250 BEGIN
-/* 414250-41427B 0002B */
-uchar _Globals::CGame_SetCommStrm(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00414250 END
 
 // !FUNC 0x004144c0 BEGIN
 /* 4144C0-4144EB 0002B */
@@ -380,10 +332,6 @@ int _Globals::CGame_LevelList_AddByName(int param_1, uchar* param_2, uchar* para
 
 
 
-// !FUNC 0x00416780 BEGIN
-/* 416780-41678B 0000B */
-uchar _Globals::CWeapon_PlayFireAnim(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00416780 END
 
 
 
@@ -413,20 +361,12 @@ void _Globals::TriggerSoundEffect(int sound, uchar kind, const RECT* bounds) { S
 uchar _Globals::CBulanek_PlayItemPickupSound(uchar param_1, int* param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x004179c0 END
 
-// !FUNC 0x00417a20 BEGIN
-/* 417A20-417A37 00017 */
-uchar _Globals::CWeapon_FireMachineGunBurstStart(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00417a20 END
 
 
 
 
 
 
-// !FUNC 0x00418000 BEGIN
-/* 418000-4180B3 000B3 */
-uchar _Globals::TriggerLevelScriptSound(uchar param_1, int param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x00418000 END
 
 
 
@@ -516,10 +456,6 @@ uchar _Globals::CGaming_SpawnPickupAndBroadcast(uint param_1) { STUB_BODY(); ret
 
 
 
-// !FUNC 0x0041ed60 BEGIN
-/* 41ED60-41EDE7 00087 */
-uchar _Globals::DetonatePlayerMines(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0041ed60 END
 
 
 // !FUNC 0x0041f1d0 BEGIN
@@ -527,47 +463,19 @@ uchar _Globals::DetonatePlayerMines(int param_1) { STUB_BODY(); return 0; }
 uchar _Globals::CGaming_SpawnSpecialPickupIfAllowed(char param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0041f1d0 END
 
-// !FUNC 0x0041f230 BEGIN
-/* 41F230-41F347 00117 */
-uchar _Globals::CGaming_SpawnBulletAndPlaySound(int* param_1, uchar param_2, uchar param_3, uchar param_4, int* param_5, int param_6) { STUB_BODY(); return 0; }
-// !FUNC 0x0041f230 END
-
-// !FUNC 0x0041f350 BEGIN
-/* 41F350-41F4FC 001AC */
-uchar _Globals::CGaming_TickRoundStateAndScoring(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0041f350 END
-
-// !FUNC 0x0041f500 BEGIN
-/* 41F500-41F5CB 000CB */
-uchar _Globals::CGaming_SpawnAndInitializePlayer(uchar param_1, void* param_2, int param_3, int param_4, int param_5) { STUB_BODY(); return 0; }
-// !FUNC 0x0041f500 END
-
-// !FUNC 0x0041f5d0 BEGIN
-/* 41F5D0-41F60B 0003B */
-uchar _Globals::CGaming_SpawnPracticeDummy(void* param_1, int param_2, int param_3, int param_4) { STUB_BODY(); return 0; }
-// !FUNC 0x0041f5d0 END
 
 
 
 
 
 
-// !FUNC 0x0041fdf0 BEGIN
-/* 41FDF0-41FEC9 000D9 */
-uchar _Globals::CWeapon_FireGrenade(CWeapon* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0041fdf0 END
-
-// !FUNC 0x00420530 BEGIN
-/* 420530-420545 00015 */
-uchar _Globals::CGaming_SpawnPlayerAtSlot(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00420530 END
 
 
 
-// !FUNC 0x00420650 BEGIN
-/* 420650-42067F 0002F */
-uchar _Globals::CBulanek_DispatchCurrentWeaponAction(CWeapon* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00420650 END
+
+
+
+
 
 
 
@@ -675,31 +583,15 @@ uchar _Globals::CDSJpegImage_JpegSetupScope_dtor(int* param_1) { STUB_BODY(); re
 
 
 
-// !FUNC 0x00429c00 BEGIN
-/* 429C00-429CB6 000B6 */
-int _Globals::CDSApp_WndProc(HWND param_1, int param_2, int param_3, int param_4) { STUB_BODY(); return 0; }
-// !FUNC 0x00429c00 END
 
 // !FUNC 0x00429c8d BEGIN
 /* 429C8D-429C9D 00010 */
 uint _Globals::Catch_00429c8d() { STUB_BODY(); return 0; }
 // !FUNC 0x00429c8d END
 
-// !FUNC 0x00429cc0 BEGIN
-/* 429CC0-429CF9 00039 */
-uchar _Globals::CDSApp_KeybQueue(ushort param_1, uchar param_2, uchar param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x00429cc0 END
 
 
-// !FUNC 0x0042a070 BEGIN
-/* 42A070-42A130 000C0 */
-int _Globals::CDSApp_DirtyRectList_FindIndex(int* param_1, void* param_2, int param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x0042a070 END
 
-// !FUNC 0x0042a130 BEGIN
-/* 42A130-42A1B6 00086 */
-void _Globals::CDSApp_DirtyRectList_SlideRecords(void* param_1, void* param_2, int param_3) { STUB_BODY(); }
-// !FUNC 0x0042a130 END
 
 
 
@@ -730,21 +622,6 @@ uchar* _Globals::Catch_0042abb9() { STUB_BODY(); return 0; }
 uint _Globals::Catch_0042ab28_ShowMessageAndRelease() { STUB_BODY(); return 0; }
 // !FUNC 0x0042abcf END
 
-// !FUNC 0x0042ac20 BEGIN
-/* 42AC20-42AC7E 0005E */
-int _Globals::CDSApp_DirtyRectList_InsertAt(uint* param_1, int param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0042ac20 END
-
-
-// !FUNC 0x0042ae40 BEGIN
-/* 42AE40-42AE4F 0000F */
-uchar _Globals::CDSApp_DirtyRectList_Clear(void* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042ae40 END
-
-// !FUNC 0x0042ae50 BEGIN
-/* 42AE50-42AEFA 000AA */
-int _Globals::CDSApp_DirtyRectList_UpsertRect(int* param_1, uchar* param_2, int param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x0042ae50 END
 
 
 
@@ -761,10 +638,9 @@ int _Globals::CDSApp_DirtyRectList_UpsertRect(int* param_1, uchar* param_2, int 
 
 
 
-// !FUNC 0x0042c6c0 BEGIN
-/* 42C6C0-42C6F7 00037 */
-uchar _Globals::CMenu_ClearAllChildren(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042c6c0 END
+
+
+
 
 // !FUNC 0x0042c700 BEGIN
 /* 42C700-42C768 00068 */
@@ -806,10 +682,6 @@ void* _Globals::CDsStringInsertWide(int start, size_t removed, wchar_t* text, si
 
 
 
-// !FUNC 0x0042db60 BEGIN
-/* 42DB60-42DC22 000C2 */
-void _Globals::CDsString_WideToMultiByteBuffer(const wchar_t* text, uint codePage) { STUB_BODY(); }
-// !FUNC 0x0042db60 END
 
 
 
@@ -997,10 +869,6 @@ uchar _Globals::Catch_00431ca9() { STUB_BODY(); return 0; }
 uchar _Globals::Catch_00431f98() { STUB_BODY(); return 0; }
 // !FUNC 0x00431f98 END
 
-// !FUNC 0x004331e0 BEGIN
-/* 4331E0-4331F3 00013 */
-uchar _Globals::CBulanci_CloseFindHandle(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004331e0 END
 
 
 
@@ -1164,20 +1032,8 @@ uchar _Globals::TextShaper_LayOutAndRender(const wchar_t* text, RECT* bounds, vo
 void _Globals::CDSRegKey_CloseKey() { STUB_BODY(); }
 // !FUNC 0x00437b00 END
 
-// !FUNC 0x00437cd0 BEGIN
-/* 437CD0-437D54 00084 */
-uchar _Globals::CDSRegKeyException_ThrowFromWin32(uint param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00437cd0 END
 
-// !FUNC 0x00437d60 BEGIN
-/* 437D60-437E1A 000BA */
-uchar _Globals::InitializeRegistryKey(int param_1, int param_2, int param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x00437d60 END
 
-// !FUNC 0x00437ed0 BEGIN
-/* 437ED0-437F3C 0006C */
-uchar _Globals::ThrowRegKeyException(uint param_1, uint param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x00437ed0 END
 
 
 
@@ -1218,10 +1074,6 @@ void _Globals::TM_ShiftTrackEntries(uint* param_1, uint* param_2, int param_3) {
 
 
 
-// !FUNC 0x00439a30 BEGIN
-/* 439A30-439A62 00032 */
-uchar _Globals::TM_SeekToFrame(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00439a30 END
 
 
 
@@ -1275,10 +1127,6 @@ uchar _Globals::CDSAudio_ApplyPanTable(void* param_1, int param_2) { STUB_BODY()
 
 
 
-// !FUNC 0x0043ade5 BEGIN
-/* 43ADE5-43ADFE 00019 */
-uchar _Globals::Catch_0043ade5() { STUB_BODY(); return 0; }
-// !FUNC 0x0043ade5 END
 
 
 
