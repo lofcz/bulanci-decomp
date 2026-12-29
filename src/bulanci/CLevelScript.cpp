@@ -17,10 +17,6 @@
 #include "CDSRect.h"
 #include <stdlib.h>
 
-static inline CLevelScript* AsLevel(CDSScript* script) {
-    return static_cast<CLevelScript*>(script);
-}
-
 static const uint pickupAnimationIds[CWeapon::KindCount] = {
     0xffffffff, 0x100b3, 0x1010c, 0xffffffff, 0x100de, 0x100db
 };
@@ -56,7 +52,7 @@ static CDSScript::Opcode levelOpcodes[] = {
     CLevelScript::OpEnableFireThrough, CLevelScript::OpInsertVampires,
     CLevelScript::OpInsertOpponent, CLevelScript::OpCreateMine,
 };
-STATIC_ASSERT(sizeof(levelOpcodes) / sizeof(levelOpcodes[0]) == 58);
+STATIC_ASSERT(sizeof(levelOpcodes) / sizeof(*levelOpcodes) == CLevelScript::LevelOpcodeCount);
 
 ClassRegEntry levelScriptClass(CLevelScript::ClassId, &scriptClass, CLevelScript::CreateObject);
 
@@ -299,8 +295,7 @@ void CLevelScript::OnTimer(uint index) {
 }
 
 CLevelScript::CLevelScript() : gaming(NULL), game(NULL) {
-    CDSScript_InstallOpcodeTable(FirstCustomOpcode, levelOpcodes,
-                                 sizeof(levelOpcodes) / sizeof(*levelOpcodes));
+    CDSScript_InstallOpcodeTable(FirstCustomOpcode, levelOpcodes, LevelOpcodeCount);
 }
 
 ClassRegEntry* CLevelScript::GetObjectClassTable() {
@@ -318,7 +313,7 @@ int CLevelScript::OpSetActive(CDSScript* script) {
 }
 
 int CLevelScript::OpSetInsertMode(CDSScript* script) {
-    uchar mode = static_cast<uchar>(script->ReadSubExpr());
+    uchar mode = script->ReadByteExpr();
     AsLevel(script)->gaming->CGaming_SetEntityRegisterMode(mode);
     return mode;
 }
@@ -412,10 +407,11 @@ int CLevelScript::OpSetCommStream(CDSScript* script) {
 }
 
 int CLevelScript::CLevelScriptOpExt_IsNet(CDSScript* script) {
+    enum { Offline, Host, Client };
     const CGame* game = AsLevel(script)->game;
     if (game->HasNetwork())
-        return game->FirstLocalPlayer() ? 2 : 1;
-    return 0;
+        return game->FirstLocalPlayer() ? Client : Host;
+    return Offline;
 }
 
 int CLevelScript::OpPlayAnim(CDSScript* script) {
@@ -525,7 +521,7 @@ int CLevelScript::OpEvalSeq3(CDSScript* script) {
 
 int CLevelScript::OpPlaySlotSound(CDSScript* script) {
     int sound = script->ReadSubExpr();
-    uchar slot = static_cast<uchar>(script->ReadSubExpr());
+    uchar slot = script->ReadByteExpr();
     AsLevel(script)->gaming->TriggerLevelScriptSound(slot, sound);
     return 0;
 }
@@ -694,7 +690,7 @@ int CLevelScript::OpCreateMine(CDSScript* script) {
 }
 
 int CLevelScript::OpKillObject(CDSScript* script) {
-    uchar slot = static_cast<uchar>(script->ReadSubExpr());
+    uchar slot = script->ReadByteExpr();
     CGameView* view = AsLevel(script)->gaming->CGaming_GetObjectAtSlotSafe(slot);
     if (!view || view->GetObjectClassTable()->id != CBulanek::ClassId)
         return 0;
@@ -702,7 +698,7 @@ int CLevelScript::OpKillObject(CDSScript* script) {
 }
 
 int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
-    uchar slot = static_cast<uchar>(script->ReadSubExpr());
+    uchar slot = script->ReadByteExpr();
     int x = script->ReadSubExpr();
     int y = script->ReadSubExpr();
     bool force = script->ReadSubExpr() != 0;
@@ -717,9 +713,9 @@ int CLevelScript::OpFireShot(CDSScript* script) {
     CGaming::ShotOrigin position;
     position.x = script->ReadSubExpr();
     position.y = script->ReadSubExpr();
-    uchar direction = static_cast<uchar>(script->ReadSubExpr());
-    uchar slot = static_cast<uchar>(script->ReadSubExpr());
-    uchar flags = static_cast<uchar>(script->ReadSubExpr());
+    uchar direction = script->ReadByteExpr();
+    uchar slot = script->ReadByteExpr();
+    uchar flags = script->ReadByteExpr();
     const RECT* source = slot < GameSlot::None
         ? &level->gaming->CGaming_GetObjectAtSlotSafe(slot)->GetBounds() : NULL;
     level->gaming->SpawnBulletAndPlaySound(position, direction, slot, flags, source, NULL);
@@ -731,9 +727,9 @@ int CLevelScript::OpFireShotEx(CDSScript* script) {
     CGaming::ShotOrigin position;
     position.x = script->ReadSubExpr();
     position.y = script->ReadSubExpr();
-    uchar direction = static_cast<uchar>(script->ReadSubExpr());
-    uchar slot = static_cast<uchar>(script->ReadSubExpr());
-    uchar flags = static_cast<uchar>(script->ReadSubExpr());
+    uchar direction = script->ReadByteExpr();
+    uchar slot = script->ReadByteExpr();
+    uchar flags = script->ReadByteExpr();
     const CDSCollection* frames = script->ReadPointer<const CDSCollection>();
     const RECT* source = slot < GameSlot::None
         ? &level->gaming->CGaming_GetObjectAtSlotSafe(slot)->GetBounds() : NULL;

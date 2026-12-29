@@ -54,6 +54,7 @@ public:
     ushort ReadU16();
     uchar ReadU8();
     int ReadSubExpr();
+    uchar ReadByteExpr() { return static_cast<uchar>(ReadSubExpr()); }
 
     template<class T>
     T* ReadPointer() {
