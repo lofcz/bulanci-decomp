@@ -167,7 +167,7 @@ IDSUpdated::EventSlot* IDSUpdated::Scheduler_RegisterEventSlot(uint index, uint 
         slot->suspendDepth = 1;
     slot->owner = this;
     slot->index = index;
-    slot->field18 = 0;
+    slot->userData = 0;
     return slot;
 }
 // !FUNC 0x0042f210 END

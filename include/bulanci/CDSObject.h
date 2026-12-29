@@ -26,9 +26,6 @@ public:
 	// !DECL 0x00403510 BEGIN
 	/* 403510 */ void ResetObjectVtable();
 	// !DECL 0x00403510 END
-	// !DECL 0x00414a80 BEGIN
-	/* 414A80 */ CGame* CGame_ctor(CGame* param_1);
-	// !DECL 0x00414a80 END
 	// !DECL 0x004245c0 BEGIN
 	/* 4245C0 */ void CDSObject_ReleaseViaVtable();
 	// !DECL 0x004245c0 END

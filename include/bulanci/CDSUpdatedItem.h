@@ -32,7 +32,7 @@ public:
 		uint suspendDepth;
 		IDSUpdated* owner;
 		uint index;
-		uint field18;
+		uint userData;
 	};
 
 private:

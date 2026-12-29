@@ -14,12 +14,6 @@ void CDSObject::ResetObjectVtable() {
 }
 // !FUNC 0x00403510 END
 
-// !FUNC 0x00414a80 BEGIN
-/* 414A80-414C51 001D1 */
-CGame* CDSObject::CGame_ctor(CGame* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00414a80 END
-
-
 // !FUNC 0x004245c0 BEGIN
 /* 4245C0-4245CE 0000E */
 void CDSObject::CDSObject_ReleaseViaVtable() {
