@@ -84,6 +84,8 @@ class EngineDataTest(unittest.TestCase):
     def test_adjacent_globals_and_shared_literals(self):
         result = verify_all(self.entries, self.objects, records=self.rows)
         spans = {r["va"]: r["size"] for r in result["sections"]}
+        self.assertEqual(spans[0x4af9b0], 4)
+        self.assertEqual(spans[0x4af9b4], 4)
         self.assertEqual(spans[0x4af9b8], 127 * 4)
         self.assertEqual(spans[0x4afbb4], 16)
         self.assertEqual(spans[0x4b0288], 108 * 8)
@@ -91,7 +93,7 @@ class EngineDataTest(unittest.TestCase):
         self.assertEqual(spans[0x4b0670], 53 * 8)
         self.assertEqual(spans[0x47f668], 2)
         self.assertEqual(len(spans), len(result["sections"]))
-        self.assertEqual(result["summary"]["relocations"], 130 + 179 + 256 + 16 + 14)
+        self.assertEqual(result["summary"]["relocations"], 132 + 179 + 256 + 16 + 14)
         self.assertEqual(result["summary"]["excluded"], 0)
         replay = verify_all(self.entries, self.objects, result["sections"], records=self.rows)
         self.assertEqual(replay["data_bytes"], 0)
@@ -180,16 +182,20 @@ class EngineDataTest(unittest.TestCase):
             verify_all(self.entries, self.objects | {src: changed}, records=[row])
 
     def test_pointer_order_matters_even_if_all_strings_still_match(self):
-        data = bytearray(self.objects[self.texts])
-        unit = parse(data)
-        sec = unit.symbol("_textTable").section
-        relocs, = struct.unpack_from("<I", data, 20 + 40 * (sec - 1) + 24)
-        # Exchange the COFF symbol references of the first two strings.
-        data[relocs + 4:relocs + 8], data[relocs + 14:relocs + 18] = (
-            data[relocs + 14:relocs + 18], data[relocs + 4:relocs + 8])
-        objects = self.objects | {self.texts: bytes(data)}
-        with self.assertRaisesRegex(ValueError, "engine data mismatch at 0x4af9b8"):
-            verify_all(self.entries, objects, records=self.rows)
+        unit = parse(self.objects[self.texts])
+        for name, address in (("?gameEmptyString@@3PB_WB", 0x4af9b0), ("_textTable", 0x4af9b8)):
+            with self.subTest(name=name):
+                data = bytearray(self.objects[self.texts])
+                sym = unit.symbol(name)
+                sec = unit.sections[sym.section]
+                base, = struct.unpack_from("<I", data, 20 + 40 * (sym.section - 1) + 24)
+                # Exchange the pair of default pointers or the first two indexed messages.
+                a, b = [base + 10 * i + 4 for i, rel in enumerate(sec.relocations)
+                        if rel.offset - sym.value in (0, 4)]
+                data[a:a + 4], data[b:b + 4] = data[b:b + 4], data[a:a + 4]
+                objects = self.objects | {self.texts: bytes(data)}
+                with self.assertRaisesRegex(ValueError, f"engine data mismatch at {address:#x}"):
+                    verify_all(self.entries, objects, records=self.rows)
 
 
 if __name__ == "__main__":

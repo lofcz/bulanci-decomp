@@ -1,5 +1,10 @@
 #include "CDSStaticTexts.h"
 
+// These two defaults precede the indexed messages. The constructor starts
+// at textTable, so neither pointer contributes to the message count.
+const wchar_t* gameEmptyString = L"";
+const wchar_t* gameLineBreak = L"\r\n";
+
 static const wchar_t* textTable[] = {
     L"",
     L"Nelze alokovat pam\u011b\u0165 (pot\u0159ebuje se %d bajt\u016f).",

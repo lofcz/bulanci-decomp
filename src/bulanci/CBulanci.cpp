@@ -67,6 +67,9 @@ uchar defaultSecondary[6] = {0x0, 0x1, 0x3, 0x1, 0x2, 0x3};
 const wchar_t* defaultLabels[6] = {
     L"Bul\u00edk", L"Bul\u00edk", L"Uzl\u00edk", L"Bul\u00edk", L"Uzl\u00edk", L"Mazl\u00edk"
 };
+// The configuration data ends with a separate pointer to the pooled empty
+// string. No code references this slot as a seventh player label.
+const wchar_t* configEmptyString = L"";
 extern const wchar_t defaultLevel[] = L"0DDB62C1-2E2E-430c-A914-73AD2669796A";
 
 extern "C" __declspec(dllimport) wchar_t* __stdcall GetCommandLineW();

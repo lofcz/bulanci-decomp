@@ -69,6 +69,7 @@
 {"source":"src/bulanci/CBulanci.cpp","symbol":"?defaultPrimary@@3PAEA","size":8}
 {"source":"src/bulanci/CBulanci.cpp","symbol":"?defaultSecondary@@3PAEA","size":8}
 {"source":"src/bulanci/CBulanci.cpp","symbol":"?defaultLabels@@3PAPB_WA","size":24}
+{"source":"src/bulanci/CBulanci.cpp","symbol":"?configEmptyString@@3PB_WB","size":4,"anchor":"?defaultLabels@@3PAPB_WA"}
 {"source":"src/bulanci/CLevelScore.cpp","symbol":"_defaultPlayerNames","size":24}
 {"source":"src/bulanci/CMsgDialog.cpp","symbol":"?captionIds@?1???0CMsgDialog@@QAE@VCDsString@@I@Z@4PAIA","size":8}
 {"source":"src/bulanci/CMsgDialog.cpp","symbol":"?commands@?1???0CMsgDialog@@QAE@VCDsString@@I@Z@4PAGA","size":4}
@@ -108,6 +109,8 @@
 {"source":"src/bulanci/CPanel.cpp","symbol":"_DAT_004af924","size":16}
 {"source":"src/bulanci/CShotCounter.cpp","symbol":"_shotImages","size":12}
 {"source":"src/bulanci/CNumCounter.cpp","symbol":"_counterImages","size":8}
+{"source":"src/bulanci/GameTexts.cpp","symbol":"?gameEmptyString@@3PB_WB","size":4,"anchor":"?gameTexts@@3VCDSStaticTexts@@A"}
+{"source":"src/bulanci/GameTexts.cpp","symbol":"?gameLineBreak@@3PB_WB","size":4,"anchor":"?gameTexts@@3VCDSStaticTexts@@A"}
 {"source":"src/bulanci/GameTexts.cpp","symbol":"_textTable","size":508,"anchor":"?gameTexts@@3VCDSStaticTexts@@A"}
 {"source":"src/bulanci/GameTexts.cpp","symbol":"?gameTexts@@3VCDSStaticTexts@@A","size":16}
 {"source":"src/bulanci/ATLThreadACP.cpp","symbol":"_PTR_AtlGetThreadACPThunk_004afbfc","size":4}
