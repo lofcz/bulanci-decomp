@@ -1,6 +1,9 @@
-// Test adapter for the four CGunMouse methods checked by cursor_render.py.
+// Test adapter for the cursor and scrollbar methods checked by cursor_render.py.
 #include "CGunMouse.h"
 #include "CDSApp.h"
+#include "CScrollBar.h"
+#include "_Globals.h"
+#include <new>
 
 extern "C" {
     CDSView* DAT_004b3b88;
@@ -63,4 +66,41 @@ extern "C" __declspec(dllexport) uint __cdecl RenderCursor(
     else
         mouse->CGunMouse::Draw();
     return dirtyCount;
+}
+
+int _Globals::WidgetStateFlags_ToTintColor(ushort flags) {
+    typedef int (__cdecl *Method)(ushort);
+    return Original<Method>(0x402f40)(flags);
+}
+
+// Use the original constructor to obtain the game's own nine images. The
+// detached widget has no parent, so its screen coordinates equal its bounds.
+extern "C" __declspec(dllexport) CScrollBar* __cdecl OpenBar(int horizontal) {
+    typedef CScrollBar* (__thiscall *Construct)(void*, ViewRect, const uint*);
+    typedef void (__thiscall *Update)(CDSView*, bool);
+    ViewRect area(40, 70, horizontal ? 480 : 64, horizontal ? 94 : 420);
+    void* storage = ::operator new(sizeof(CScrollBar));
+    CScrollBar* bar = Original<Construct>(0x408370)(storage, area, 0);
+    Original<Update>(0x42bf40)(bar, false);
+    return bar;
+}
+
+extern "C" __declspec(dllexport) void __cdecl CloseBar(CScrollBar* bar) {
+    typedef void (__thiscall *Destroy)(CScrollBar*);
+    Original<Destroy>(0x404890)(bar);
+    ::operator delete(bar);
+}
+
+extern "C" __declspec(dllexport) int __cdecl SetBar(CScrollBar* bar, int low, int high, int value) {
+    typedef void (__thiscall *Range)(CScrollBar*, int, int);
+    typedef int (__thiscall *SetValue)(CScrollBar*, int);
+    Original<Range>(0x4051d0)(bar, low, high);
+    return Original<SetValue>(0x404f70)(bar, value);
+}
+
+extern "C" __declspec(dllexport) void __cdecl RenderBar(CScrollBar* bar, int native) {
+    if (native)
+        bar->CScrollBar::Render();
+    else
+        bar->Render();
 }

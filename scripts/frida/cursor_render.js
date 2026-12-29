@@ -1,13 +1,19 @@
 "use strict";
 
 // The launcher checks the game hash before attaching. Only operate on the
-// current game's locked 16-bit back buffer and the cursor it actually draws.
+// current game's locked 16-bit back buffer, cursor and temporary scrollbars.
 const config = OPTIONS;
 if (Process.arch !== "ia32") throw Error("expected the x86 game");
 const base = Process.mainModule.base;
 const at = va => base.add(va - 0x400000);
-const render = new NativeFunction(Module.load(config.dll).getExportByName("RenderCursor"),
-    "uint", ["pointer", "pointer", "pointer", "uint", "int", "pointer"], {traps: "none"});
+const adapter = Module.load(config.dll);
+const method = (name, type, args) =>
+    new NativeFunction(adapter.getExportByName(name), type, args, {traps: "none"});
+const render = method("RenderCursor", "uint", ["pointer", "pointer", "pointer", "uint", "int", "pointer"]);
+const openBar = method("OpenBar", "pointer", ["int"]);
+const setBar = method("SetBar", "int", ["pointer", "int", "int", "int"]);
+const renderBar = method("RenderBar", "void", ["pointer", "int"]);
+const closeBar = method("CloseBar", "void", ["pointer"]);
 const compare = new NativeFunction(Process.getModuleByName("msvcrt.dll").getExportByName("memcmp"),
     "int", ["pointer", "pointer", "uint"], {traps: "none"});
 const nativeRects = Memory.alloc(4 * 16);
@@ -57,6 +63,58 @@ function replay(stage, erase) {
     }
     check(stage);
     retain(stage);
+}
+
+// Exercise the widget in isolation after the live cursor has been erased.
+// Input flags select image variants without taking focus away from the game.
+function testBars() {
+    const cases = [
+        // Name, range, value, packed hover/press state, focus/disable flags.
+        ["zero", 0, 0, 0, 0, 0],
+        ["disabled", 0, 100, 50, 0, 4],
+        ["first-hover", 0, 100, 0, 1, 0],
+        ["first-press", 0, 100, 1, 2, 2],
+        ["thumb-hover", -50, 50, 0, 4, 0],
+        ["thumb-press", -1000000000, 1000000000, 500000000, 8, 2],
+        ["last-hover", 0, 100, 99, 16, 0],
+        ["last-press", 0, 100, 100, 32, 2]
+    ];
+    const complete = [];
+    for (const horizontal of [0, 1]) {
+        const bar = openBar(horizontal);
+        const flags = bar.add(0x44);
+        const states = bar.add(0xa4);
+        const original = flags.readU16();
+        try {
+            const opacity = Array.from({length: 9}, (_, i) =>
+                bar.add(0x80 + i * 4).readPointer().add(0x18));
+            for (const [label, low, high, value, part, mask] of cases) {
+                const name = (horizontal ? "horizontal-" : "vertical-") + label;
+                requireEqual(setBar(bar, low, high, value) === value, name + " value");
+                flags.writeU16((flags.readU16() & ~6) | mask);
+                states.writeU8(part);
+                const initial = opacity.map(p => p.readU8());
+                Memory.copy(current.pixels, buffers.erase.pixels, current.bytes);
+                renderBar(bar, 0);
+                requireEqual(compare(current.pixels, buffers.erase.pixels, current.bytes) !== 0,
+                    name + " invisible");
+                const expected = opacity.map(p => p.readU8());
+                Memory.copy(buffers.draw.pixels, current.pixels, current.bytes);
+                Memory.copy(current.pixels, buffers.erase.pixels, current.bytes);
+                opacity.forEach((p, i) => p.writeU8(initial[i]));
+                renderBar(bar, 1);
+                requireEqual(compare(current.pixels, buffers.draw.pixels, current.bytes) === 0,
+                    name + " pixels");
+                requireEqual(opacity.every((p, i) => p.readU8() === expected[i]), name + " opacity");
+                retain(name);
+                complete.push(name);
+            }
+        } finally {
+            flags.writeU16(original);
+            closeBar(bar);
+        }
+    }
+    return complete;
 }
 
 Interceptor.attach(at(0x42b8a0), {
@@ -146,6 +204,7 @@ Interceptor.attach(at(0x4249b0), {
             replay("erase", 1);
             const mouse = current.mouse;
             send({frame, width: current.width, height: current.height,
+                bars: frame === 2 ? testBars() : [],
                 cursor: pair(mouse.add(0x190)), target: pair(mouse.add(0x198)),
                 ready: mouse.add(0x206).readU8(), tick: current.tick,
                 moved: buffers.eraseInput.flags.readU8(),

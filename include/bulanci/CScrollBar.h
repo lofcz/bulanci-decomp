@@ -23,6 +23,10 @@ private:
 	Part pressed;
 	CDSImage::Point dragOrigin;
 
+	IDSImage* FirstArrowBitmap() const { return parts[FirstArrowImage + (partStates & 3)]; }
+	IDSImage* ThumbBitmap() const { return parts[ThumbImage + ((partStates >> 2) & 3)]; }
+	IDSImage* LastArrowBitmap() const { return parts[LastArrowImage + ((partStates >> 4) & 3)]; }
+
 	enum Key { Control = 0x11, Left = 0x25, Up, Right, Down };
 	uchar BackwardKey() const { return horizontal ? Left : Up; }
 	uchar ForwardKey() const { return horizontal ? Right : Down; }

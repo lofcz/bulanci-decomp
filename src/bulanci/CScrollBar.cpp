@@ -2,6 +2,7 @@
 
 // !PROLOGUE BEGIN
 #include "CDSApp.h"
+#include "_Globals.h"
 // !PROLOGUE END
 
 // !FUNC 0x00402e80 BEGIN
@@ -37,7 +38,63 @@ void CScrollBar::ClearHover() {
 
 // !FUNC 0x00403530 BEGIN
 /* 403530-403860 00330 */
-void CScrollBar::Render() { STUB_BODY(); }
+void CScrollBar::Render() {
+    const int color = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
+    FirstArrowBitmap()->opacity = uchar(color);
+    ThumbBitmap()->opacity = uchar(color);
+    LastArrowBitmap()->opacity = uchar(color);
+
+    IDSImage* surface = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    const IDSImage::Point& arrow = parts[FirstArrowImage]->dimensions;
+    CDSRect area(0, 0, 0, 0);
+    area.SetOrigin(screenBounds.left, screenBounds.top);
+    area.SetSize(arrow);
+    surface->BlitDispatch(&area, FirstArrowBitmap(), 0, 0);
+
+    const int dx = screenBounds.right - arrow.x - area.left;
+    const int dy = screenBounds.bottom - arrow.y - area.top;
+    area.right += dx;
+    area.bottom += dy;
+    area.SetOrigin(screenBounds.right - arrow.x, screenBounds.bottom - arrow.y);
+    surface->BlitDispatch(&area, LastArrowBitmap(), 0, 0);
+
+    const IDSImage::Point& thumb = parts[ThumbImage]->dimensions;
+    int span, margin;
+    if (horizontal) {
+        span = Width(screenBounds) - 2 * arrow.x - thumb.x;
+        margin = (arrow.y - 9) / 2;
+        const int first = screenBounds.left + arrow.x;
+        const int last = screenBounds.right - arrow.x;
+        DrawHorizontalTrack(surface, first, screenBounds.top + margin, last, color);
+        DrawHorizontalTrack(surface, first, screenBounds.top + margin + 6, last, color);
+    } else {
+        span = Height(screenBounds) - 2 * arrow.y - thumb.y;
+        margin = (arrow.x - 9) / 2;
+        const int first = screenBounds.top + arrow.y;
+        const int last = screenBounds.bottom - arrow.y;
+        DrawVerticalTrack(surface, screenBounds.left + margin, first, last, color);
+        DrawVerticalTrack(surface, screenBounds.left + margin + 9, first, last, color);
+    }
+
+    int position = 0;
+    if (maximum - minimum)
+        position = int((longlong(value) - minimum) * span / (maximum - minimum));
+    int x, y;
+    if (horizontal) {
+        x = screenBounds.left + arrow.x + position;
+        y = screenBounds.top + margin - 1;
+    } else {
+        y = screenBounds.top + arrow.y + position;
+        x = screenBounds.left + margin - 1;
+    }
+    area.SetOrigin(x, y);
+    area.SetSize(thumb);
+    surface->BlitDispatch(&area, ThumbBitmap(), 0, 0);
+
+    FirstArrowBitmap()->opacity = 255;
+    ThumbBitmap()->opacity = 255;
+    LastArrowBitmap()->opacity = 255;
+}
 // !FUNC 0x00403530 END
 
 // !FUNC 0x00403860 BEGIN

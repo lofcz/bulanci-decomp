@@ -1,11 +1,11 @@
-"""Compare VC8 gun cursor drawing and erasure with the pinned game under Wine.
+"""Compare VC8 gun cursor and scrollbar drawing with the pinned game under Wine.
 
 Run python scripts/frida/cursor_render.py using the runtime in trace_leaf.sh.
 The test uses a disposable executable and a private Xvfb display. Use
 --frames DIR to retain selected RGB565 buffers and the cursor positions.
 
-This tests behavior for Draw (0x424610) and Erase (0x4249b0). Neither is
-counted as a byte match. Both use the game's existing images and blitters.
+This tests behavior for Draw (0x424610), Erase (0x4249b0) and scrollbar
+Render (0x403530). None count as byte matches. All use the game's images and blitters.
 The original draw performs first-use allocations before each replay.
 """
 
@@ -23,18 +23,25 @@ import threading
 
 ROOT = Path(__file__).resolve().parents[2]
 METHODS = {
-    "00424370": "?Push@CGunMouseCoordQueue@@",
-    "004243b0": "?Pop@CGunMouseCoordQueue@@",
-    "00424610": "?Draw@CGunMouse@@",
-    "004249b0": "?Erase@CGunMouse@@",
+    "CGunMouse": {
+        "00424370": "?Push@CGunMouseCoordQueue@@",
+        "004243b0": "?Pop@CGunMouseCoordQueue@@",
+        "00424610": "?Draw@CGunMouse@@",
+        "004249b0": "?Erase@CGunMouse@@",
+    },
+    "CScrollBar": {
+        "00402e80": "?DrawHorizontalTrack@CScrollBar@@",
+        "00402ee0": "?DrawVerticalTrack@CScrollBar@@",
+        "00403530": "?Render@CScrollBar@@",
+    },
 }
 
 
-def methods(obj):
+def methods(obj, selected):
     from eh.coff import parse
 
     coff = parse(obj)
-    for prefix in METHODS.values():
+    for prefix in selected.values():
         symbol, = (s for s in coff.symbols.values() if s.section > 0 and s.name.startswith(prefix))
         section = coff.sections[symbol.section]
         if not section.comdat or symbol.value or not section.data:
@@ -49,27 +56,29 @@ def build_adapter(work):
     # VC8 requires definitions for the video player, stream and class registry
     # even with /opt:ref. Isolate the render path for linking, and verify that
     # its machine code and every relocation agree with the whole game unit.
-    unit = ROOT / "src/bulanci/CGunMouse.cpp"
-    source = unit.read_text()
-    parts = ['#include "CGunMouse.h"', '#include "CDSApp.h"']
-    for va in METHODS:
-        marker = f"// !FUNC 0x{va}"
-        body, = re.findall(marker + r" BEGIN(.*?)" + marker + r" END", source, re.S)
-        parts.append(body)
-    subset = work / unit.name
-    subset.write_text("\n".join(parts))
-    complete = dict(methods(leaf.compile_unit(unit)))
-    obj = leaf.compile_unit(subset, inline_level=1)
-    for name, result in methods(obj):
-        if complete[name] != result:
-            raise ValueError(f"test object differs from the game unit for {name}")
-
-    (work / "cursor.obj").write_bytes(obj)
+    objects = []
+    for stem, selected in METHODS.items():
+        unit = ROOT / f"src/bulanci/{stem}.cpp"
+        source = unit.read_text()
+        parts = [source.partition("// !FUNC")[0]]
+        for va in selected:
+            marker = f"// !FUNC 0x{va}"
+            body, = re.findall(marker + r" BEGIN(.*?)" + marker + r" END", source, re.S)
+            parts.append(body)
+        subset = work / unit.name
+        subset.write_text("\n".join(parts))
+        complete = dict(methods(leaf.compile_unit(unit), selected))
+        obj = leaf.compile_unit(subset, inline_level=1)
+        for name, result in methods(obj, selected):
+            if complete[name] != result:
+                raise ValueError(f"test object differs from the game unit for {name}")
+        objects.append(stem + ".obj")
+        (work / objects[-1]).write_bytes(obj)
     (work / "adapter.obj").write_bytes(leaf.compile_unit(Path(__file__).with_suffix(".cpp")))
     vc = leaf.MAIN_REPO_ROOT / "tools/msvc8"
     subprocess.run(["wine", str(vc / "Bin/link.exe"), "/nologo", "/dll", "/opt:ref",
                     "/libpath:" + leaf.winpath(vc / "Lib"), "/out:cursor_render.dll",
-                    "cursor.obj", "adapter.obj", "kernel32.lib",
+                    *objects, "adapter.obj", "kernel32.lib",
                     leaf.winpath(vc / "PlatformSDK/Lib/User32.Lib")], cwd=work, check=True)
 
 
@@ -126,9 +135,13 @@ def run_game(work, output):
     delayed = [f for f in frames if f["ready"] and f["target"] != f["cursor"]]
     if len(positions) < 2 or not delayed or all(f["ready"] for f in frames):
         raise RuntimeError("no cursor movement or missing delayed sprite transition")
+    bars = [name for f in frames for name in f["bars"]]
+    if len(set(bars)) != 16:
+        raise RuntimeError(f"incomplete scrollbar coverage: {bars}")
     if output:
         (output / "frames.json").write_text(json.dumps(frames, indent=2))
-    print(f"{len(frames)} pairs, {len(positions)} positions, {len(delayed)} delayed frames")
+    print(f"{len(frames)} pairs, {len(positions)} positions, {len(delayed)} delayed frames, "
+          f"{len(bars)} scrollbar renders")
     print("All draw and erase buffers, dirty rectangles and cursor state agree.")
 
 
