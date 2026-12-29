@@ -319,10 +319,12 @@ def snapshot(entries, errors, checked, history, extra=None):
 
 def revision(entries):
     paths = [ROOT / row["source"] for row in entries.values()]
+    paths.extend(ROOT / name for name in verify_engine_data.sources())
     paths.extend((ROOT / "include").rglob("*.h"))
     paths.extend(ledgers())
     paths.extend((ROOT / "orig/bulanci.exe", verify_crt.MANIFEST, verify_crt.LIBRARY, QUEUE,
-                  verify_codec_data.MANIFEST, verify_engine_data.MANIFEST, verify_sdk.IMPORTS))
+                  verify_codec_data.MANIFEST, verify_engine_data.MANIFEST, verify_sdk.IMPORTS,
+                  ROOT / "config/bulanci/ghidra_functions_dump.csv"))
     paths.extend(directory / name for name in verify_sdk.HASHES
                  for directory in (verify_sdk.SDK, verify_sdk.PLATFORM))
     paths.extend(p for p in library_build.VENDOR.rglob("*") if p.is_file())
@@ -344,9 +346,10 @@ def refresh(server):
                 server.busy = True
                 objects = {}
                 errors = verify(entries, jobs=3, cache=cache, objects=objects)
-                # Some codec units contribute tables but have no matched code.
+                # Raster and codec units can contribute tables without matched code.
                 # Compile them with the same cache and dependency checks.
-                for source in sorted(verify_codec_data.sources() - objects.keys()):
+                tables = verify_codec_data.sources() | verify_engine_data.sources()
+                for source in sorted(tables - objects.keys()):
                     cache.check((source, {}), objects)
                 passed = {va: row for va, row in entries.items() if va not in errors}
                 extra = extra_checks(passed, objects)
