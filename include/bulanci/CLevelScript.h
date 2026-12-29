@@ -184,13 +184,13 @@ public:
 	/* 418B20 */ static int OpCollectionInsert(CDSScript* script);
 	// !DECL 0x00418b20 END
 	// !DECL 0x00418b60 BEGIN
-	/* 418B60 */ static uchar CLevelScriptOpExt_GetImage(int param_1);
+	/* 418B60 */ static int OpGetResource(CDSScript* script);
 	// !DECL 0x00418b60 END
 	// !DECL 0x0041a470 BEGIN
 	/* 41A470 */ static int OpSetDepthOffset(CDSScript* script);
 	// !DECL 0x0041a470 END
 	// !DECL 0x0041a4a0 BEGIN
-	/* 41A4A0 */ static void* CLevelScriptOpExt_InsertView(CDSScript* param_1);
+	/* 41A4A0 */ static int OpInsertView(CDSScript* script);
 	// !DECL 0x0041a4a0 END
 	// !DECL 0x0041a4d0 BEGIN
 	/* 41A4D0 */ static int OpRemoveView(CDSScript* script);
@@ -208,10 +208,10 @@ public:
 	/* 41D820 */ static CGameView* CLevelScriptOpExt_CreateImage(CDSScript* param_1);
 	// !DECL 0x0041d820 END
 	// !DECL 0x0041d8f0 BEGIN
-	/* 41D8F0 */ static uint CLevelScriptOpExt_LoadPreface(uchar param_1);
+	/* 41D8F0 */ static int OpLoadPreface(CDSScript* script);
 	// !DECL 0x0041d8f0 END
 	// !DECL 0x0041d990 BEGIN
-	/* 41D990 */ static int CLevelScriptOpExt_SetViewImage(CDSScript* param_1);
+	/* 41D990 */ static int OpSetViewImage(CDSScript* script);
 	// !DECL 0x0041d990 END
 	// !DECL 0x0041da50 BEGIN
 	/* 41DA50 */ static int OpCreateMine(CDSScript* script);
@@ -229,7 +229,7 @@ public:
 	/* 41F6A0 */ static uint CLevelScriptOpExt_SpawnOpponentEx(void* param_1);
 	// !DECL 0x0041f6a0 END
 	// !DECL 0x0041f730 BEGIN
-	/* 41F730 */ static uint CLevelScriptOpExt_InsertOpponent(CLevelScriptCtx* param_1);
+	/* 41F730 */ static int OpInsertOpponent(CDSScript* script);
 	// !DECL 0x0041f730 END
 	// !DECL 0x00420610 BEGIN
 	/* 420610 */ static int OpInsertPlayers(CDSScript* script);
@@ -246,6 +246,9 @@ public:
 	// !DECL 0x00416ce0 BEGIN
 	/* 416CE0 */ static uint ReadZone(CDSRect* area, CDSScript* script);
 	// !DECL 0x00416ce0 END
+	// !DECL 0x0041d6e0 BEGIN
+	/* 41D6E0 */ static int OpCreateAnim(CDSScript* script);
+	// !DECL 0x0041d6e0 END
 };
 STATIC_ASSERT(sizeof(CLevelScript) == 0x460);
 

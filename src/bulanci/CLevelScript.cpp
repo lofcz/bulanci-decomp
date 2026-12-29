@@ -7,7 +7,22 @@
 #include "CBulanek.h"
 #include "CObstacle.h"
 #include "CMina.h"
+#include "CBulanci.h"
+#include "CDSException.h"
+#include "CDSFlxFile.h"
 #include "CDSRect.h"
+
+namespace {
+    struct SequenceRef {
+        IDSVideoSource* source;
+
+        explicit SequenceRef(CDSRegisteredObject* resource) : source(0) {
+            if (resource)
+                source = static_cast<IDSVideoSource*>(resource->CheckedCast(*reinterpret_cast<const uint*>(&DAT_004b8370)));
+        }
+        ~SequenceRef() { if (source) source->Release(); }
+    };
+}
 
 extern "C" int (__cdecl *levelOpcodes[58])(CDSScript*);
 // !PROLOGUE END
@@ -483,8 +498,15 @@ int CLevelScript::OpCollectionInsert(CDSScript* script) {
 // !FUNC 0x00418b20 END
 
 // !FUNC 0x00418b60 BEGIN
-/* 418B60-418BBC 0005C */
-uchar CLevelScript::CLevelScriptOpExt_GetImage(int param_1) { STUB_BODY(); return 0; }
+/* 418B60-418BD6 00076 */
+int CLevelScript::OpGetResource(CDSScript* script) {
+    try {
+        CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
+        return reinterpret_cast<int>(app->game.GetResource(script->ReadI32()));
+    } catch (CDSException*) {
+        return 0;
+    }
+}
 // !FUNC 0x00418b60 END
 
 // !FUNC 0x0041a470 BEGIN
@@ -498,7 +520,11 @@ int CLevelScript::OpSetDepthOffset(CDSScript* script) {
 
 // !FUNC 0x0041a4a0 BEGIN
 /* 41A4A0-41A4C5 00025 */
-void* CLevelScript::CLevelScriptOpExt_InsertView(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpInsertView(CDSScript* script) {
+    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    static_cast<CLevelScript*>(script)->gaming->CGaming_AddEntity(view, 0xff);
+    return reinterpret_cast<int>(view);
+}
 // !FUNC 0x0041a4a0 END
 
 // !FUNC 0x0041a4d0 BEGIN
@@ -553,12 +579,32 @@ CGameView* CLevelScript::CLevelScriptOpExt_CreateImage(CDSScript* param_1) { STU
 
 // !FUNC 0x0041d8f0 BEGIN
 /* 41D8F0-41D988 00098 */
-uint CLevelScript::CLevelScriptOpExt_LoadPreface(uchar param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpLoadPreface(CDSScript* script) {
+    CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
+    CDSRegisteredObject* resource = app->game.GetResource(script->ReadI32());
+    CDSImage::RasterRef image(resource);
+    CGaming* gaming = static_cast<CLevelScript*>(script)->gaming;
+    gaming->preface = image.image;
+    image.image = 0;
+    return 0;
+}
 // !FUNC 0x0041d8f0 END
 
 // !FUNC 0x0041d990 BEGIN
 /* 41D990-41DA42 000B2 */
-int CLevelScript::CLevelScriptOpExt_SetViewImage(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSetViewImage(CDSScript* script) {
+    CLevelScript* level = static_cast<CLevelScript*>(script);
+    CBitmap* view = reinterpret_cast<CBitmap*>(level->ReadSubExpr());
+    uint resourceId = level->ReadI32();
+    if (view) {
+        CDSImage::Raster* destination = view->image;
+        CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
+        CDSRegisteredObject* resource = app->game.GetResource(resourceId);
+        CDSImage::RasterRef source(resource);
+        destination->CopyMaskPlane(static_cast<uchar*>(source->GetColorPlane()));
+    }
+    return reinterpret_cast<int>(view);
+}
 // !FUNC 0x0041d990 END
 
 // !FUNC 0x0041da50 BEGIN
@@ -599,7 +645,14 @@ uint CLevelScript::CLevelScriptOpExt_SpawnOpponentEx(void* param_1) { STUB_BODY(
 
 // !FUNC 0x0041f730 BEGIN
 /* 41F730-41F770 00040 */
-uint CLevelScript::CLevelScriptOpExt_InsertOpponent(CLevelScriptCtx* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpInsertOpponent(CDSScript* script) {
+    int color = script->ReadSubExpr();
+    int hits = script->ReadSubExpr();
+    int speed = script->ReadSubExpr();
+    int weapon = script->ReadSubExpr();
+    static_cast<CLevelScript*>(script)->gaming->InsertOpponent(color, hits, speed, weapon);
+    return 0;
+}
 // !FUNC 0x0041f730 END
 
 // !FUNC 0x00420610 BEGIN
@@ -645,3 +698,24 @@ uint CLevelScript::ReadZone(CDSRect* area, CDSScript* script) {
     return id;
 }
 // !FUNC 0x00416ce0 END
+
+// !FUNC 0x0041d6e0 BEGIN
+/* 41D6E0-41D812 00132 */
+int CLevelScript::OpCreateAnim(CDSScript* script) {
+    CLevelScript* level = static_cast<CLevelScript*>(script);
+    int x = level->ReadSubExpr();
+    int y = level->ReadSubExpr();
+    uchar flags = level->ReadU8();
+    CAnim* anim = new CAnim(x, y, 0, 0);
+    uchar count = level->ReadU8();
+    while (count) {
+        --count;
+        CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
+        CDSRegisteredObject* resource = app->game.GetResource(level->ReadI32());
+        SequenceRef sequence(resource);
+        anim->BindSequence(sequence.source);
+    }
+    anim->SetTrack(0, flags, 0);
+    return reinterpret_cast<int>(anim);
+}
+// !FUNC 0x0041d6e0 END
