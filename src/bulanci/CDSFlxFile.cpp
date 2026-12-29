@@ -6,7 +6,7 @@ CDSObject* CDSFlxFile::GetOwner() {
 }
 
 struct FlxHeader {
-    uint totalSize, maxFrameSize, loopOffset;
+    uint totalSize, maxFrameSize, loopResumeOffset;
     int colorKey;
     IDSVideoSource::Format video;
 };
@@ -17,7 +17,7 @@ struct FlxPoint {
     short x, y;
 };
 
-struct FlxRegion {
+struct FlxTaggedPoint {
     uchar id;
     FlxPoint position;
 };
@@ -42,7 +42,7 @@ struct FlxFrame {
 struct FlxChunk {
     enum Type {
         RleColor = 0, DeltaColor = 4, CopyColor = 8, Palette = 9,
-        Move = 10, Regions = 11, FrameMarker = 12, Opacity = 13, RleMask = 14, DeltaMask = 15
+        Move = 10, TaggedPoints = 11, FrameMarker = 12, Opacity = 13, RleMask = 14, DeltaMask = 15
     };
     uint size;
     uchar type;
@@ -60,7 +60,7 @@ struct FlxChunk {
 C_ASSERT(sizeof(FlxFrame) == 5);
 C_ASSERT(sizeof(FlxChunk) == 5);
 C_ASSERT(sizeof(FlxPoint) == 4);
-C_ASSERT(sizeof(FlxRegion) == 5);
+C_ASSERT(sizeof(FlxTaggedPoint) == 5);
 C_ASSERT(sizeof(FlxMarker) == 2);
 
 static inline ushort ReadFlxWord(const uchar*& source) {
@@ -204,7 +204,7 @@ void CDSFlxFile::DecodeCopyColor(size_t bytes, void* source, void* destination) 
     memcpy(destination, source, bytes);
 }
 
-void CDSFlxFile::DecodePaletteRgb(size_t bytes, const uchar* source, void* destination) {
+void CDSFlxFile::DecodePaletteBgr(size_t bytes, const uchar* source, void* destination) {
 #if defined(_MSC_VER) && defined(_M_IX86)
     __asm {
         mov esi, source
@@ -258,11 +258,11 @@ void CDSFlxFile::DecodeRegionList(size_t bytes, const uchar* source, CDSImage::R
     CDSImage::Region regions[MaxRegions];
     int count = 0;
     while (source < end && count < MaxRegions) {
-        const FlxRegion* region = reinterpret_cast<const FlxRegion*>(source);
-        regions[count].id = region->id;
-        regions[count].position.x = region->position.x;
-        regions[count].position.y = region->position.y;
-        source += sizeof(FlxRegion);
+        const FlxTaggedPoint* point = reinterpret_cast<const FlxTaggedPoint*>(source);
+        regions[count].id = point->id;
+        regions[count].position.x = point->position.x;
+        regions[count].position.y = point->position.y;
+        source += sizeof(FlxTaggedPoint);
         ++count;
     }
     if (count)
@@ -282,7 +282,7 @@ void CDSFlxFile::Deserialize(IDSStream* source) {
     frameDataStart = stream->TellPosition();
     format = header.video;
     frameDataSize = header.totalSize - sizeof(header);
-    loopOffset = header.loopOffset;
+    loopResumeOffset = header.loopResumeOffset;
     maxFrameSize = header.maxFrameSize;
     colorKey = header.colorKey;
 }
@@ -339,7 +339,7 @@ void CDSFlxFile::DecodeFrame(CursorHandle& cursor, IDSImage* image) {
             dirty = true;
             break;
         case FlxChunk::Palette:
-            DecodePaletteRgb(bytes, data, image->GetPaletteEntries());
+            DecodePaletteBgr(bytes, data, image->GetPaletteEntries());
             dirty = true;
             break;
         case FlxChunk::Move: {
@@ -349,7 +349,7 @@ void CDSFlxFile::DecodeFrame(CursorHandle& cursor, IDSImage* image) {
             image->NotifyMove(&delta);
             break;
         }
-        case FlxChunk::Regions:
+        case FlxChunk::TaggedPoints:
             DecodeRegionList(bytes, data, image);
             break;
         case FlxChunk::FrameMarker:
@@ -378,6 +378,6 @@ void CDSFlxFile::DecodeFrame(CursorHandle& cursor, IDSImage* image) {
     if (frameOffset == cursor) {
         cursor += frame->size;
         if (cursor >= frameDataSize)
-            cursor = loopOffset;
+            cursor = loopResumeOffset;
     }
 }

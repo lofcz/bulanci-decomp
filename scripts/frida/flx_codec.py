@@ -19,7 +19,7 @@ SITES = {
     0x431b70: "?DecompressToImage@CDSJpegImage@@SAXPAVIDSStream@@HPAVIDSImage@@@Z",
     0x432740: "?DecodeRleColor@CDSFlxFile@@SAXIPBEPAX@Z",
     0x432780: "?DecodeDeltaColor@CDSFlxFile@@SAXIPBEPAX@Z",
-    0x432800: "?DecodePaletteRgb@CDSFlxFile@@SAXIPBEPAX@Z",
+    0x432800: "?DecodePaletteBgr@CDSFlxFile@@SAXIPBEPAX@Z",
     0x4370b0: None, 0x430c50: None, 0x430d60: None, 0x432a50: None,
     0x407e20: None, 0x4368d0: None, 0x437290: None, 0x42e9f0: None, 0x436f40: None,
 }

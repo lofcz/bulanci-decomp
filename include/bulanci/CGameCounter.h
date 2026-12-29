@@ -12,7 +12,7 @@ class CGameCounter : public CDSView {
 public:
     DS_DECLARE_CLASS(CGameCounter);
     enum { BeforeFirstStep = 0xff, StepCount = LightCount + 1 };
-    explicit CGameCounter(CDSImage::Raster* background);
+    explicit CGameCounter(CDSImage::Raster* loadingImage);
     virtual void OnEvent(ushort message, uint index, uint data);
     CGameCounter();
 };

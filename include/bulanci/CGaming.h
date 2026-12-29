@@ -86,7 +86,7 @@ class CGaming : public CDSView, public IDSUpdated {
     uint musicId;
     CDSReference<CDSAudioPlayer> musicPlayer, pauseAudio;
     CDSReference<IDSAudioSource> musicSource;
-    CDSImage::RasterRef preface;
+    CDSImage::RasterRef loadingImage;
     ushort pendingCloseCommand;
     int weaponCount;
 
@@ -97,7 +97,7 @@ public:
     DS_DECLARE_CLASS(CGaming);
     void SpawnShotgunPickupIfAllowed(bool force);
     CDSView* GetEntityRoot() const { return entityRoot; }
-    CDSImage::Raster* GetPreface() const { return preface; }
+    CDSImage::Raster* GetLoadingImage() const { return loadingImage; }
     void LoadLevelMusic();
     void ShowCountdown(ushort seconds);
     void EquipPlayerWeapon(uchar slot, uchar kind);

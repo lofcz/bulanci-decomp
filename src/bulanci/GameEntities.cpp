@@ -260,9 +260,10 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     weapon = new CWeapon(this, static_cast<CWeapon::Kind>(weaponKind), static_cast<uchar>(direction));
     gaming = NULL;
     player.SetCurrentTrack(direction, false);
-    const double baseFrameDelayMs = 47.25;
+    enum { WalkCycleDurationMs = 378, WalkCycleFrames = 8 };
+    const double walkFrameDelayMs = static_cast<double>(WalkCycleDurationMs) / WalkCycleFrames;
     if (speedPercent != NormalSpeedPercent)
-        player.SetFrameDelayMs(static_cast<uint>(ScaledDelayMs(baseFrameDelayMs)));
+        player.SetFrameDelayMs(static_cast<uint>(ScaledDelayMs(walkFrameDelayMs)));
     IDSImage* frame = player.GetFrame();
     collision =
         ViewRect(CollisionInset, CollisionTop, frame->dimensions.x - CollisionInset, frame->dimensions.y);

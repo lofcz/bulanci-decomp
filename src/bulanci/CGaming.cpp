@@ -1064,7 +1064,7 @@ void CGaming::LoadBackgroundMusic(const CDsString& path) {
 }
 
 void CGaming::LoadLevelMusic() {
-    preface = 0;
+    loadingImage = 0;
     if (!musicId)
         return;
 

@@ -1836,7 +1836,7 @@ def _flxdelta_apply(body: bytes, working: bytearray, start_pos: int = 0) -> int:
 
 def _flxpalette_apply(body: bytes, palette: bytearray) -> int:
     """Apply a CDSFlxFile palette-update stream (port of
-    ``CDSFlxFile::DecodePaletteRgb @ 0x00432800``).
+    ``CDSFlxFile::DecodePaletteBgr @ 0x00432800``).
 
     This is the **classic FLI/FLC COLOR_256 chunk shape** as used by
     Bulanci (FLX opcode 0x09). Packets repeat until ``body`` is fully
@@ -1846,9 +1846,9 @@ def _flxpalette_apply(body: bytes, palette: bytearray) -> int:
         u8 skip          ; advance cursor by `skip` entries
         u8 count_minus_1 ; write `count_minus_1 + 1` entries from cursor
         repeat (count_minus_1 + 1) times:
-            u8 R
+            u8 B
             u8 G
-            u8 B          ; entry written to palette[cursor], cursor += 1
+            u8 R          ; entry written to palette[cursor], cursor += 1
 
     Ghidra disassembly (``param_3`` is a ``u16*`` so ``+ skip * 2``
     advances by ``skip * 4`` bytes, i.e. ``skip`` BGRA entries):
@@ -1863,12 +1863,9 @@ def _flxpalette_apply(body: bytes, palette: bytearray) -> int:
             param_3 = param_3 + 2;                 // cursor += 1 entry
         } while (--iVar2 != 0);
 
-    The buffer is BGRA in memory but the FLX stream stores RGB in
-    file order (per the FLI/FLC inheritance) and the decompile writes
-    the bytes straight through, so on disk the byte at +0 of an entry
-    is the **R** channel, +1 is **G**, +2 is **B** (despite the BGRA
-    layout name). The PNG encoder accounts for that — see
-    ``_encode_png_indexed``.
+    FLX stores BGR triplets. The decoder copies them directly into
+    each BGRA entry, preserving its fourth byte. ``_encode_png_indexed``
+    converts the palette to RGB for PNG.
 
     ``palette`` is a 1024-byte buffer (256 entries * 4 bytes each).
     Returns the number of palette entries updated.

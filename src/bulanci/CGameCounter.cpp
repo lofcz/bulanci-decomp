@@ -27,12 +27,12 @@ void CGameCounter::OnEvent(ushort message, uint index, uint data) {
 
 CGameCounter::CGameCounter() {}
 
-CGameCounter::CGameCounter(CDSImage::Raster* background) {
+CGameCounter::CGameCounter(CDSImage::Raster* loadingImage) {
     IDSStorage* catalog = dsApp->resources;
     CDSImage::RasterRef unlit(catalog->GetResource(GameResource::UnlitLight, 0));
     lightImages[Ready].AssignResource(catalog->GetResource(GameResource::ReadyLight, 0));
     lightImages[Start].AssignResource(catalog->GetResource(GameResource::StartSignal, 0));
-    AddChild(new CDSBitmap(0, 0, background));
+    AddChild(new CDSBitmap(0, 0, loadingImage));
     enum { FirstLightX = 517, LightY = 537, LightSpacing = 70 };
     int x = FirstLightX;
     for (int i = 0; i < LightCount; x += LightSpacing, ++i) {
@@ -40,7 +40,7 @@ CGameCounter::CGameCounter(CDSImage::Raster* background) {
         AddChild(lights[i]);
     }
     bounds.SetOrigin(0, 0);
-    bounds.SetSize(IDSImage::Point(background->dimensions.x, background->dimensions.y));
+    bounds.SetSize(IDSImage::Point(loadingImage->dimensions.x, loadingImage->dimensions.y));
     EnableEvents(CDSEventRecord::MouseEvents | CDSEventRecord::Command | CDSEventRecord::Notify);
 }
 

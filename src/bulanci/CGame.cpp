@@ -1526,7 +1526,7 @@ void CGame::StartGame() {
         bool attached = false;
         bool observing = false;
         bool counting = false;
-        CGameCounter counter(arena.GetPreface());
+        CGameCounter counter(arena.GetLoadingImage());
         try {
             keyboard = new CDirectKeyb;
             app->AddChild(&counter);

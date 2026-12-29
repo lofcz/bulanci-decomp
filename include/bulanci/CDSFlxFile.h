@@ -18,7 +18,7 @@ class CDSFlxFile
     LONGLONG frameDataStart;
     CDSStreamRef stream;
     CDSHeapBuffer frameData;
-    uint loopOffset, frameDataSize, maxFrameSize;
+    uint loopResumeOffset, frameDataSize, maxFrameSize;
     int colorKey;
 
 public:
@@ -34,7 +34,7 @@ public:
     static void DecodeRleColor(size_t bytes, const uchar* source, void* destination);
     static void DecodeDeltaColor(size_t bytes, const uchar* source, void* destination);
     static void DecodeCopyColor(size_t bytes, void* source, void* destination);
-    static void DecodePaletteRgb(size_t bytes, const uchar* source, void* destination);
+    static void DecodePaletteBgr(size_t bytes, const uchar* source, void* destination);
     virtual void ResetCursor(CursorHandle& cursor, IDSImage* image);
     static void DecodeRegionList(size_t bytes, const uchar* source, CDSImage::Raster* image);
     virtual void ReleaseObject();

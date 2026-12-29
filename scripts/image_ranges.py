@@ -12,7 +12,7 @@ METHODS = (
     (0x432440, 0x4326d7, "CDSBmpImage", "CDSBmpImage::Serialize"),
     (0x432740, 0x432778, "CDSFlxFile", "CDSFlxFile::DecodeRleColor"),
     (0x432780, 0x4327d5, "CDSFlxFile", "CDSFlxFile::DecodeDeltaColor"),
-    (0x432800, 0x432839, "CDSFlxFile", "CDSFlxFile::DecodePaletteRgb"),
+    (0x432800, 0x432839, "CDSFlxFile", "CDSFlxFile::DecodePaletteBgr"),
     (0x435d00, 0x435d30, "CDSImage", "PixelOps::ReadPacked<1>"),
     (0x435d30, 0x435d62, "CDSImage", "PixelOps::ReadPacked<2>"),
     (0x435d70, 0x435da2, "CDSImage", "PixelOps::ReadPacked<4>"),

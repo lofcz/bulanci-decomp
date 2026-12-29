@@ -8632,11 +8632,11 @@
           "address": "156"
         },
         {
-          "name": "?DecodePaletteRgb@CDSFlxFile@@SAXIPBEPAX@Z",
+          "name": "?DecodePaletteBgr@CDSFlxFile@@SAXIPBEPAX@Z",
           "size": "57",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static void __cdecl CDSFlxFile::DecodePaletteRgb(unsigned int, unsigned char const *, void *)",
+            "demangled_name": "public: static void __cdecl CDSFlxFile::DecodePaletteBgr(unsigned int, unsigned char const *, void *)",
             "virtual_address": "4401152"
           },
           "address": "180"

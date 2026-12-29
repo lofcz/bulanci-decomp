@@ -416,7 +416,7 @@ int CLevelScript::OpLoadPreface(CDSScript* script) {
     CDSObject* resource = app->GetGame()->GetResource(script->ReadResourceId());
     CDSImage::RasterRef image(resource);
     CGaming* gaming = AsLevel(script)->gaming;
-    image.TransferTo(gaming->preface);
+    image.TransferTo(gaming->loadingImage);
     return 0;
 }
 
