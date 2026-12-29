@@ -9,20 +9,8 @@
 #include "CMina.h"
 #include "CBulanci.h"
 #include "CDSException.h"
-#include "CDSFlxFile.h"
+#include "SequenceRef.h"
 #include "CDSRect.h"
-
-namespace {
-    struct SequenceRef {
-        IDSVideoSource* source;
-
-        explicit SequenceRef(CDSRegisteredObject* resource) : source(0) {
-            if (resource)
-                source = static_cast<IDSVideoSource*>(resource->CheckedCast(DAT_004b8370));
-        }
-        ~SequenceRef() { if (source) source->Release(); }
-    };
-}
 
 static int (__cdecl *levelOpcodes[])(CDSScript*) = {
     CLevelScript::OpCreateAnim, CLevelScript::OpCreateBitmap,
@@ -64,12 +52,12 @@ ClassRegEntry levelScriptClass(0x7ea, &DAT_004b82dc, CLevelScript::CreateObject)
 // !FUNC 0x0047b410 END
 
 // !FUNC 0x0047b440 BEGIN
-CDSInterfaceLink levelScriptReferenced(&levelScriptClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7c20),
+CDSInterfaceLink levelScriptReferenced(&levelScriptClass, &DAT_004b7c20,
     CastClassInterface<CLevelScript, IDSReferenced>);
 // !FUNC 0x0047b440 END
 
 // !FUNC 0x0047b470 BEGIN
-CDSInterfaceLink levelScriptResource(&levelScriptClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7f04),
+CDSInterfaceLink levelScriptResource(&levelScriptClass, &DAT_004b7f04,
     CastClassInterface<CLevelScript, IDSResource>);
 // !FUNC 0x0047b470 END
 
