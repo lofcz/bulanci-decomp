@@ -10,6 +10,7 @@
 #include "CGame.h"
 
 class CBulanci : public CDSApp {
+	friend class CLevelScript;
 	CMenu* menu;
 	CGame game;
 	uint cursor;
@@ -205,9 +206,6 @@ public:
 	// !DECL 0x00429990 BEGIN
 	/* 429990 */ uchar CDSApp_InitDirectDraw(uint param_1);
 	// !DECL 0x00429990 END
-	// !DECL 0x00429a40 BEGIN
-	/* 429A40 */ uchar CDSApp_ReleaseBackBufferAndSurface(int param_1);
-	// !DECL 0x00429a40 END
 	// !DECL 0x00429a80 BEGIN
 	/* 429A80 */ uchar CDSApp_RefreshBlitDestRect(int param_1);
 	// !DECL 0x00429a80 END
@@ -220,12 +218,6 @@ public:
 	// !DECL 0x00429bb0 BEGIN
 	/* 429BB0 */ uchar CDSApp_OnDestroy(uchar param_1);
 	// !DECL 0x00429bb0 END
-	// !DECL 0x00429d60 BEGIN
-	/* 429D60 */ ushort CDSApp_Run(void* param_1);
-	// !DECL 0x00429d60 END
-	// !DECL 0x0042a000 BEGIN
-	/* 42A000 */ uint CDSView_OnKeyDown(char param_1, char param_2);
-	// !DECL 0x0042a000 END
 	// !DECL 0x0042a1c0 BEGIN
 	/* 42A1C0 */ uchar CBulanci_RebuildBackBufferSurface(uchar param_1);
 	// !DECL 0x0042a1c0 END
@@ -247,15 +239,9 @@ public:
 	// !DECL 0x0042b3ae BEGIN
 	/* 42B3AE */ uchar CDSApp_ctor_UnwindEpilogue();
 	// !DECL 0x0042b3ae END
-	// !DECL 0x0042be90 BEGIN
-	/* 42BE90 */ uchar CBulanci_PollEventsAndRunFrame(uchar param_1);
-	// !DECL 0x0042be90 END
 	// !DECL 0x0042c540 BEGIN
 	/* 42C540 */ uchar CDSView_AdjustAnchoredEdge(int* param_1, int param_2, int param_3);
 	// !DECL 0x0042c540 END
-	// !DECL 0x0042f4b0 BEGIN
-	/* 42F4B0 */ static uchar CBulanci_AssignResourceIndexSlot(int param_1, uint param_2, uint param_3, uint param_4);
-	// !DECL 0x0042f4b0 END
 	// !DECL 0x004332d0 BEGIN
 	/* 4332D0 */ void CDSRect_ClampToBounds(int* param_1, int* param_2);
 	// !DECL 0x004332d0 END

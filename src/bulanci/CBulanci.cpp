@@ -372,11 +372,6 @@ uchar CBulanci::CPanelCtor(uint param_1) { STUB_BODY(); return 0; }
 uchar CBulanci::CDSApp_InitDirectDraw(uint param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00429990 END
 
-// !FUNC 0x00429a40 BEGIN
-/* 429A40-429A74 00034 */
-uchar CBulanci::CDSApp_ReleaseBackBufferAndSurface(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00429a40 END
-
 // !FUNC 0x00429a80 BEGIN
 /* 429A80-429AE9 00069 */
 uchar CBulanci::CDSApp_RefreshBlitDestRect(int param_1) { STUB_BODY(); return 0; }
@@ -396,16 +391,6 @@ uchar CBulanci::CBulanci_ReleasePrimarySurface(int param_1) { STUB_BODY(); retur
 /* 429BB0-429BCB 0001B */
 uchar CBulanci::CDSApp_OnDestroy(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00429bb0 END
-
-// !FUNC 0x00429d60 BEGIN
-/* 429D60-429D86 00026 */
-ushort CBulanci::CDSApp_Run(void* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00429d60 END
-
-// !FUNC 0x0042a000 BEGIN
-/* 42A000-42A03C 0003C */
-uint CBulanci::CDSView_OnKeyDown(char param_1, char param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0042a000 END
 
 // !FUNC 0x0042a1c0 BEGIN
 /* 42A1C0-42A208 00048 */
@@ -442,11 +427,6 @@ uchar* CBulanci::Catch_0042b39b() { STUB_BODY(); return 0; }
 uchar CBulanci::CDSApp_ctor_UnwindEpilogue() { STUB_BODY(); return 0; }
 // !FUNC 0x0042b3ae END
 
-// !FUNC 0x0042be90 BEGIN
-/* 42BE90-42BEAB 0001B */
-uchar CBulanci::CBulanci_PollEventsAndRunFrame(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042be90 END
-
 
 
 
@@ -459,11 +439,6 @@ uchar CBulanci::CDSView_AdjustAnchoredEdge(int* param_1, int param_2, int param_
 // !FUNC 0x0042c540 END
 
 
-
-// !FUNC 0x0042f4b0 BEGIN
-/* 42F4B0-42F522 00072 */
-uchar CBulanci::CBulanci_AssignResourceIndexSlot(int param_1, uint param_2, uint param_3, uint param_4) { STUB_BODY(); return 0; }
-// !FUNC 0x0042f4b0 END
 
 // !FUNC 0x004332d0 BEGIN
 /* 4332D0-433320 00050 */
