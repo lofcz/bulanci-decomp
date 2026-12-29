@@ -27,14 +27,13 @@ class CPoemScroller : public CDSView, public IDSUpdated {
     CPoem* PoemAt(int index) const { return poems.Get<CPoem>(index); }
 
 public:
-    DS_DECLARE_CLASS(0x7fc);
+    DS_DECLARE_CLASS(CPoemScroller);
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     virtual void Render();
     void Reset();
 
     virtual ~CPoemScroller();
-    virtual ClassRegEntry* GetObjectClassTable();
     void PickNextPoem();
     virtual void OnTimer(uint index);
     CPoemScroller();

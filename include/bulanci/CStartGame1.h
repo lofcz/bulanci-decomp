@@ -23,7 +23,7 @@ class CStartGame1 : public CWindow, public IDSUpdated {
     bool IsTraining() const;
 
 public:
-    DS_DECLARE_CLASS(0x7d9);
+    DS_DECLARE_CLASS(CStartGame1);
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
     void UpdateConnectionVisibility();
@@ -36,7 +36,6 @@ public:
         : CWindow(ViewRect(PanelLeft, PanelTop, DialogLayout::LobbyRight, DialogLayout::LobbyBottom), false) {
         CreateControls(false);
     }
-    virtual ClassRegEntry* GetObjectClassTable();
 
     void ApplyLocalPlayersConstraints();
     void OnTotalPlayersChange(uchar selection);

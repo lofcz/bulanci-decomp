@@ -8,8 +8,7 @@ class CTcpIpConfig : public CWindow {
     enum { MaxAddressLength = 18 };
 
 public:
-    DS_DECLARE_CLASS(0x7e2);
+    DS_DECLARE_CLASS(CTcpIpConfig);
 
     CTcpIpConfig();
-    virtual ClassRegEntry* GetObjectClassTable();
 };

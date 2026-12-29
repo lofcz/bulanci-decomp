@@ -16,7 +16,7 @@ class CColorSwitch : public CDSView {
     CDSImage::RasterRef colorStrip;
 
 public:
-    DS_DECLARE_CLASS(0x805);
+    DS_DECLARE_CLASS(CColorSwitch);
 
     CColorSwitch();
     uchar Selected() const { return selected; }
@@ -26,7 +26,6 @@ public:
     virtual void OnEvent(ushort message, uint first, uint second);
     void SetSelected(uchar value);
     virtual void LoadViewData(const void* data);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void Render();
     virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
     CColorSwitch(int x, int y, CGame* owner);

@@ -34,15 +34,13 @@ class CDSMpxDecoder : public CDSObject {
     void QueuePcmSample(const int& sample) { pcmQueue.Write(&sample, sizeof(PcmSample)); }
 
 public:
-    enum { ClassId = 0x2c };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS_INFO(CDSMpxDecoder);
     typedef short PcmSample;
 
     CDSMpxDecoder(IDSStream* source, uint encodedLength);
     void ReadPCM(void* destination, uint size);
 
     virtual ~CDSMpxDecoder();
-    virtual ClassRegEntry* GetObjectClassTable();
 };
 
 C_ASSERT(sizeof(CDSMpxDecoder) == 0x98c8);

@@ -4,9 +4,7 @@
 
 class __declspec(novtable) IDSUserData : public IDSInterface {
 public:
-    DS_DECLARE_INTERFACE(17);
-
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
+    DS_DECLARE_INTERFACE(IDSUserData);
 
 protected:
     IDSUserData() : userData(0) {}

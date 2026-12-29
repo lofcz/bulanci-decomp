@@ -17,7 +17,7 @@ class CNumCounter : public CDSView, public IDSUpdated {
     int targetOffsets[DigitCount];
 
 public:
-    DS_DECLARE_CLASS(0x7f5);
+    DS_DECLARE_CLASS(CNumCounter);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
@@ -25,7 +25,6 @@ public:
     virtual void OnTimer(uint index);
     void SetValue(int number, bool animate);
     CNumCounter();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void Render();
     CNumCounter(int x, int y, int initialValue);
 };

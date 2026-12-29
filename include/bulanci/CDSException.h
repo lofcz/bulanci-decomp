@@ -5,8 +5,7 @@
 
 class CDSException : public CDSObject {
 public:
-    enum { ClassId = 4 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS_INFO(CDSException);
 
     enum Error {
         NoError = 0,
@@ -48,7 +47,6 @@ public:
     Error GetErrorCode() const { return errorCode; }
     GameText::Id GetMessageId() const { return messageIndex; }
     virtual void ReleaseObject();
-    virtual ClassRegEntry* GetObjectClassTable();
 
     const wchar_t* GetMessageText();
 };

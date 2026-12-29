@@ -13,14 +13,13 @@ class CDeath : public CAnim {
     CDSImage::Point frameAnchor;
 
 public:
-    DS_DECLARE_CLASS(0x7f3);
+    DS_DECLARE_CLASS(CDeath);
     enum { Blast = 0x80 };
 
     virtual void QueuePlayback(CDynPtrArray* entries);
     virtual void OnDirty(CDSImage::Raster* image, const RECT* areas, uint count);
     virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
     virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
-    virtual ClassRegEntry* GetObjectClassTable();
     CDeath();
 
     CDeath(CBulanek* actor, CGaming* arena, uint flags);

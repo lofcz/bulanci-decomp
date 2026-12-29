@@ -10,12 +10,11 @@ protected:
     CDSBitmap();
 
 public:
-    DS_DECLARE_CLASS(0x32);
+    DS_DECLARE_CLASS(CDSBitmap);
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     virtual void Render();
-    virtual ClassRegEntry* GetObjectClassTable();
     CDSBitmap(int x, int y, CDSImage::Raster* source);
 };
 C_ASSERT(sizeof(CDSBitmap) == 0x78);

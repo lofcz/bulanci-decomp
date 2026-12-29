@@ -94,7 +94,7 @@ class CGaming : public CDSView, public IDSUpdated {
     CGameView* FirstEntity() const;
 
 public:
-    DS_DECLARE_CLASS(0x7ed);
+    DS_DECLARE_CLASS(CGaming);
     void SpawnSpecialPickupIfAllowed(bool force);
     CDSView* GetEntityRoot() const { return entityRoot; }
     CDSImage::Raster* GetPreface() const { return preface; }
@@ -172,7 +172,6 @@ public:
     void ReleasePickup(CAnim*& pickup);
     void RemoveExpiredShots();
     CGaming();
-    virtual ClassRegEntry* GetObjectClassTable();
     void RemoveTeleportPoints(CBulanek* actor);
     void ShowRandomPickup();
     void RetestTraceAreasForEntity(CBulanek* actor);

@@ -12,7 +12,7 @@ class CDSBackBuffer : public CDSObject, public IDSImage {
     IDirectDrawSurface* surface;
 
 public:
-    DS_DECLARE_CLASS(0x19);
+    DS_DECLARE_CLASS(CDSBackBuffer);
 
     CDSBackBuffer() : surface(0) {}
     IDirectDrawSurface* GetSurface() const { return surface; }
@@ -23,7 +23,6 @@ public:
     bool UnlockSurface();
     void ReleaseSurface();
     void RebuildSurface();
-    virtual ClassRegEntry* GetObjectClassTable();
 
     virtual ~CDSBackBuffer();
 };

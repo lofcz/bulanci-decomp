@@ -32,7 +32,7 @@ class CDSMemQueue : public CDSObject {
     }
 
 public:
-    DS_DECLARE_CLASS(0x46);
+    DS_DECLARE_CLASS(CDSMemQueue);
 
     virtual CDSObject* GetOwner() { return this; }
     int GetUsed() const { return used; }
@@ -54,7 +54,6 @@ public:
     void WriteValue(const T& value) { Write(&value, sizeof(value)); }
 
     CDSMemQueue();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSMemQueue();
 };
 

@@ -4,10 +4,9 @@
 
 class CObstacle : public CGameView {
 public:
-    DS_DECLARE_CLASS(0x7f0);
+    DS_DECLARE_CLASS(CObstacle);
 
     CObstacle();
-    virtual ClassRegEntry* GetObjectClassTable();
     explicit CObstacle(const RECT& rect);
 };
 

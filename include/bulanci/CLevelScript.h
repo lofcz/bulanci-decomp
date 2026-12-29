@@ -26,12 +26,11 @@ class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource,
     static CLevelScript* AsLevel(CDSScript* script) { return static_cast<CLevelScript*>(script); }
 
 public:
-    DS_DECLARE_CLASS(0x7ea);
+    DS_DECLARE_CLASS(CLevelScript);
     enum { LevelOpcodeCount = 58 };
     CLevelScript();
     virtual CDSObject* GetOwner();
     virtual void OnTimer(uint index);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void ReleaseObject();
 
     void Bind(CGaming* gaming, CGame* game);

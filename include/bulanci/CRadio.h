@@ -46,7 +46,7 @@ class CRadio : public CDSView {
     }
 
 public:
-    DS_DECLARE_CLASS(0x7d6);
+    DS_DECLARE_CLASS(CRadio);
 
     uchar GetSelected() const { return selected; }
 
@@ -59,7 +59,6 @@ public:
     virtual void LoadViewData(const void* data);
     virtual void OnMouseUp(const IDSImage::Point* point, ushort buttons);
     CRadio();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CRadio();
     explicit CRadio(CDSImage::Point location);
     virtual void SaveViewData(void* data);

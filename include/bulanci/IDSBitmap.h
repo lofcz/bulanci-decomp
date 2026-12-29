@@ -10,11 +10,10 @@ class __declspec(novtable) IDSBitmap : public IDSInterface, public ODSImage {
     CDSImage::RasterRef image;
 
 public:
-    DS_DECLARE_INTERFACE(0x12);
+    DS_DECLARE_INTERFACE(IDSBitmap);
 
     IDSBitmap() : imageOwner(NULL) {}
     IDSImage* GetImage() const { return image; }
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     explicit IDSBitmap(CDSImage::Raster* source);
     virtual ~IDSBitmap();
     void SetOwner(CDSView* owner);

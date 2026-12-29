@@ -16,13 +16,12 @@ class CSessionList : public CWindow {
     CButton* connectButton;
 
 public:
-    DS_DECLARE_CLASS(0x7e3);
+    DS_DECLARE_CLASS(CSessionList);
 
     CListViewer* GetListBox() const { return listBox; }
     void ClearSessions();
     virtual void OnBroadcast(ushort event, uint sender, uint data);
     CSessionList();
-    virtual ClassRegEntry* GetObjectClassTable();
 
     CSessionItem* SelectedSession();
     void SelectSession(const GUID& guid);

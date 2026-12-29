@@ -12,10 +12,9 @@ class CExitDlg : public CWindow {
     CStaticText* startsLeftLabel;
 
 public:
-    DS_DECLARE_CLASS(0x806);
+    DS_DECLARE_CLASS(CExitDlg);
 
     virtual void OnCommand(ushort message, uint first, uint second);
     CExitDlg();
-    virtual ClassRegEntry* GetObjectClassTable();
 };
 C_ASSERT(sizeof(CExitDlg) == 0x7c);

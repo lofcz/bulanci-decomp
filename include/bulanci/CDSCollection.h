@@ -6,7 +6,7 @@ class CDSCollection : public CDSObject, public IDSStreamable {
     static CDSInterfaceLink streamableLink;
 
 public:
-    DS_DECLARE_CLASS(0x57);
+    DS_DECLARE_CLASS(CDSCollection);
     enum { DefaultGrowth = 32, NotFound = -1 };
     typedef int (__cdecl *Compare)(const void*, const void*);
 
@@ -26,7 +26,6 @@ public:
     virtual void ReleaseObject() { delete this; }
     virtual CDSObject* GetOwner() { return this; }
 
-    virtual ClassRegEntry* GetObjectClassTable();
     void Resize(int size, bool release);
     void EnsureCapacity(int size);
     int Insert(void* item, int index);

@@ -10,11 +10,10 @@ class CDSSafeStreamInfo : public CDSChained {
     CDSStreamRef source;
 
 public:
-    DS_DECLARE_CLASS(0x51);
+    DS_DECLARE_CLASS(CDSSafeStreamInfo);
 
     CDSSafeStreamInfo() {}
     CDSSafeStreamInfo(DWORD id, IDSStream* stream) : threadId(id), source(stream) {}
-    virtual ClassRegEntry* GetObjectClassTable();
 };
 
 C_ASSERT(sizeof(CDSSafeStreamInfo) == 0x18);

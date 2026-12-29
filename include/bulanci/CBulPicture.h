@@ -11,13 +11,12 @@ class CBulPicture : public CDSView {
     uchar opacity;
 
 public:
-    DS_DECLARE_CLASS(0x7e8);
+    DS_DECLARE_CLASS(CBulPicture);
 
     CBulPicture() { CGame::ClearTeamPalette(palette); }
     void ApplyPlayerPalette(uchar color);
     virtual void OnEvent(ushort message, uint first, uint second);
     virtual void Render();
-    virtual ClassRegEntry* GetObjectClassTable();
 
     CBulPicture(int x, int y, uchar slot, uint resourceId);
 };

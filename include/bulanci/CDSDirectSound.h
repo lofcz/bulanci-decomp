@@ -33,7 +33,7 @@ class CDSDirectSound
     HANDLE wakeEvent;
 
 public:
-    DS_DECLARE_CLASS(0x49);
+    DS_DECLARE_CLASS(CDSDirectSound);
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
@@ -49,7 +49,6 @@ public:
             CDSDirectXException::ThrowFromHResult(CDSDirectXException::DirectSound, result);
     }
 
-    virtual ClassRegEntry* GetObjectClassTable();
     ~CDSDirectSound() {
         stopping = true;
         SetEvent(wakeEvent);

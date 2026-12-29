@@ -11,10 +11,9 @@ class CKeybShow : public CWindow {
     static CDsString BindingLabel(uchar scanCode);
 
 public:
-    DS_DECLARE_CLASS(0x7e9);
+    DS_DECLARE_CLASS(CKeybShow);
 
     CKeybShow() {}
     explicit CKeybShow(uchar* bindings);
-    virtual ClassRegEntry* GetObjectClassTable();
 };
 C_ASSERT(sizeof(CKeybShow) == 0x70);

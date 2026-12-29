@@ -11,12 +11,11 @@ class CDSFileStream : public CDSObject, public IDSReferenced, public IDSStream, 
     HANDLE handle;
 
 public:
-    DS_DECLARE_CLASS(3);
+    DS_DECLARE_CLASS(CDSFileStream);
 
     CDSFileStream() : handle(INVALID_HANDLE_VALUE) {}
     virtual CDSObject* GetOwner();
     CDSFileStream(CDsString path, uint mode);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void Close();
     virtual void ReleaseObject();
     virtual ~CDSFileStream();

@@ -23,14 +23,13 @@ private:
     int spread;
 
 public:
-    DS_DECLARE_CLASS(0x7f2);
+    DS_DECLARE_CLASS(CShot);
     enum { PelletCount = 5 };
 
     CShot();
     bool IsExpired() const { return expired; }
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
-    virtual ClassRegEntry* GetObjectClassTable();
     void ComputePelletRect(RECT* base, RECT* pellet, int index);
     virtual void Render();
     virtual void OnTimer(uint index);

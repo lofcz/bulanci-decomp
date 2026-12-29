@@ -15,9 +15,8 @@ class CDSView : public CDSChained, public IDSEventHandler, public IDSUserData {
     friend class IDSBitmap;
 
 public:
-    DS_DECLARE_CLASS(0x17);
+    DS_DECLARE_CLASS(CDSView);
 
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSView();
     static CDSView* GetModalView() { return modalView; }
     static void RefreshInputChainCursor();

@@ -17,7 +17,7 @@ class CDSQueueStream : public CDSObject, public IDSStream, public IDSReferenced 
     void DetachQueue();
 
 public:
-    DS_DECLARE_CLASS(0x4b);
+    DS_DECLARE_CLASS(CDSQueueStream);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void Flush() {}
@@ -30,7 +30,6 @@ public:
         DetachQueue();
         flags = Closed;
     }
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSQueueStream();
     virtual void ReleaseObject();
     virtual LONGLONG GetSize();

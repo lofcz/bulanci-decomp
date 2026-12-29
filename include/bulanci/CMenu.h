@@ -50,7 +50,7 @@ class CMenu : public CDSView, public IDSUpdated {
     bool backgroundEnabled;
 
 public:
-    DS_DECLARE_CLASS(0x7d4);
+    DS_DECLARE_CLASS(CMenu);
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
@@ -63,7 +63,6 @@ public:
     void SetButtonsBright(bool bright);
     virtual void OnTimer(uint index);
     CMenu();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CMenu();
     virtual void OnEvent(ushort message, uint first, uint second);
     virtual bool OnKeyDown(uchar key, bool systemKey);

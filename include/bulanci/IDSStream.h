@@ -9,7 +9,7 @@ class CDSEasyMemStream;
 
 class __declspec(novtable) IDSStream : public IDSInterface {
 public:
-    DS_DECLARE_INTERFACE(7);
+    DS_DECLARE_INTERFACE(IDSStream);
     enum OpenMode {
         Read = 0x01,
         Write = 0x02,
@@ -28,8 +28,6 @@ public:
     uint flags;
 
     IDSStream() : flags(Closed) {}
-
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
 
     virtual void ReadBytes(void* buffer, uint size) = 0;
     virtual void WriteBytes(const void* buffer, uint size) = 0;

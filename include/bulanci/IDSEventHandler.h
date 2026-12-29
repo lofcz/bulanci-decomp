@@ -57,9 +57,8 @@ class __declspec(novtable) IDSEventHandler : public IDSInterface {
     static int handlerCount;
 
 public:
-    DS_DECLARE_INTERFACE(4);
+    DS_DECLARE_INTERFACE(IDSEventHandler);
 
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     IDSEventHandler();
     virtual ~IDSEventHandler();
     static bool HasPendingEvent();

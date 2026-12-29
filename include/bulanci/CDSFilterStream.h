@@ -13,14 +13,13 @@ class CDSFilterStream : public CDSObject, public IDSReferenced, public IDSStream
     CDSStreamRef source;
 
 public:
-    DS_DECLARE_CLASS(9);
+    DS_DECLARE_CLASS(CDSFilterStream);
 
     CDSFilterStream() {}
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual void Flush();
     virtual LONGLONG GetSize();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual LONGLONG TellPosition();
     virtual CDsString GetStreamName();
     void ReleaseInnerStream();

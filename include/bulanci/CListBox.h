@@ -14,13 +14,12 @@ protected:
     CListBox() {}
 
 public:
-    DS_DECLARE_CLASS(0x7df);
+    DS_DECLARE_CLASS(CListBox);
     static const wchar_t* emptyText;
 
     CListBox(ViewRect bounds, int itemWidth, uint layoutFlags);
     virtual void RenderItem(const RECT& bounds, const CItemInfo* entry);
     virtual ~CListBox();
-    virtual ClassRegEntry* GetObjectClassTable();
 };
 
 C_ASSERT(sizeof(CListBox) == 0xe4);

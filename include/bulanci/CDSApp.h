@@ -11,7 +11,7 @@
 
 class CDSApp : public CDSView {
 public:
-    DS_DECLARE_CLASS(0x18);
+    DS_DECLARE_CLASS(CDSApp);
     enum { KeyCount = 256 };
     enum KeyState {
         KeyDown = 1, SystemKeyDown = 2, SuppressKeyDown = 4,
@@ -143,7 +143,6 @@ public:
     void PollEventsAndRunFrame();
     static void AssignResourceIndexSlot(int index, CDSObject* resource);
     void PumpTick();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSApp();
     virtual void ReleaseObject();
     static void InitClock();

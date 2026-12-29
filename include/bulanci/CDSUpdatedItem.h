@@ -6,12 +6,10 @@ class IDSUpdated;
 
 class CDSUpdatedItem : public CDSObject {
 public:
-    DS_DECLARE_CLASS(0x53);
+    DS_DECLARE_CLASS(CDSUpdatedItem);
     IDSUpdated* owner;
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() {}
-
-    virtual ClassRegEntry* GetObjectClassTable();
 };
 C_ASSERT(sizeof(CDSUpdatedItem) == 8);

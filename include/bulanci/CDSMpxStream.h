@@ -8,13 +8,12 @@ class CDSMpxStream : public CDSMpx, public IDSStreamable, public IDSResource {
     static CDSInterfaceLink resourceLink;
 
 public:
-    DS_DECLARE_CLASS(0x30);
+    DS_DECLARE_CLASS(CDSMpxStream);
 
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual CDSObject* GetOwner() { return this; }
     virtual void Deserialize(IDSStream* stream);
     virtual void Serialize(IDSStream* stream);
-    virtual ClassRegEntry* GetObjectClassTable();
 };
 
 C_ASSERT(sizeof(CDSMpxStream) == 0x48);

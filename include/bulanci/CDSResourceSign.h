@@ -17,14 +17,13 @@ class CDSResourceSign : public CDSObject, public IDSStreamable, public IDSResour
     uchar signatureFlags;
 
 public:
-    DS_DECLARE_CLASS(0x5e);
+    DS_DECLARE_CLASS(CDSResourceSign);
 
     const CDate& GetDate() const { return date; }
     virtual CDSObject* GetOwner() { return this; }
     virtual void Serialize(IDSStream* stream);
     virtual void Deserialize(IDSStream* stream);
     CDSResourceSign();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void ReleaseObject();
 };
 

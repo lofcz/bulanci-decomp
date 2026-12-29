@@ -100,7 +100,7 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     ScheduledEvent* BonusTimerAt(int index) const { return bonusTimers.Get<ScheduledEvent>(index); }
 
 public:
-    DS_DECLARE_CLASS(0x7e0);
+    DS_DECLARE_CLASS(CGame);
     void BeginMessageBuffering();
     void StartCountdown();
     void CollectPauseTimers(CDynPtrArray* entries);
@@ -199,7 +199,6 @@ public:
     void SendChat(uchar player, const CDsString& text, IDSEventHandler* exclude);
     void ScheduleBonusExpiration(GameBonus::Kind bonus, uchar player, uint delayMs, bool remote);
     void StartBonus(GameBonus::Kind bonus, uchar player, bool remote);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CGame();
     void RebuildLevelList(const CDsString* guids, int count);
     void ProcessNetworkMessage(DPID sender, const void* message, DWORD length);

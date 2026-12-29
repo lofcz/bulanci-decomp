@@ -7,7 +7,7 @@ class CDSStrmResInfo : public CDSResInfo {
     uint payloadSize;
 
 public:
-    DS_DECLARE_CLASS(0x5a);
+    DS_DECLARE_CLASS(CDSStrmResInfo);
 
     CDSStrmResInfo() {}
     explicit CDSStrmResInfo(uint key) : CDSResInfo(key) {}
@@ -16,7 +16,6 @@ public:
 
     virtual void Deserialize(IDSStream* stream);
     virtual void Serialize(IDSStream* stream);
-    virtual ClassRegEntry* GetObjectClassTable();
 };
 
 C_ASSERT(sizeof(CDSStrmResInfo) == 0x28);

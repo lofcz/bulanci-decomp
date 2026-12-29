@@ -11,10 +11,9 @@ class CDSRegKeyException : public CDSException {
     CDSRegKeyException() : CDSException(), status(ERROR_SUCCESS) {}
 
 public:
-    DS_DECLARE_CLASS(0xd);
+    DS_DECLARE_CLASS(CDSRegKeyException);
 
     virtual CDSObject* GetOwner() { return this; }
-    virtual ClassRegEntry* GetObjectClassTable();
 
     CDSRegKeyException(LONG error, CDsString path);
     virtual const wchar_t* FormatMessage(const wchar_t* format);

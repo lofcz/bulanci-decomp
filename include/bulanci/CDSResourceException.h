@@ -8,7 +8,7 @@ class CDSResourceException : public CDSException {
     CDsString message;
 
 public:
-    DS_DECLARE_CLASS(0xa);
+    DS_DECLARE_CLASS(CDSResourceException);
 
     CDSResourceException();
     explicit CDSResourceException(uint key);
@@ -16,7 +16,6 @@ public:
     virtual CDSObject* GetOwner() { return this; }
     static void ThrowMissingResource(uint key);
     virtual const wchar_t* FormatMessage(const wchar_t* format);
-    virtual ClassRegEntry* GetObjectClassTable();
 };
 
 C_ASSERT(sizeof(CDSResourceException) == 0x44);

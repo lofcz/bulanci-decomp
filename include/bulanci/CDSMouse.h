@@ -6,11 +6,10 @@ class CDSMouse : public CDSObject, public IDSReferenced {
     static CDSInterfaceLink referencedLink;
 
 public:
-    DS_DECLARE_CLASS(0x1d);
+    DS_DECLARE_CLASS(CDSMouse);
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
-    virtual ClassRegEntry* GetObjectClassTable();
 
     virtual void Activate() {}
     virtual void Deactivate() {}

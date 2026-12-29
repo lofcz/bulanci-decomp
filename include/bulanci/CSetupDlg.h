@@ -16,12 +16,11 @@ class CSetupDlg : public CWindow {
     CStaticText* balanceLabel;
 
 public:
-    DS_DECLARE_CLASS(0x80a);
+    DS_DECLARE_CLASS(CSetupDlg);
     int GetBalance() const { return balanceBar->Value(); }
     static void PreviewBalance(int balance) { GameSound::SetBalance(balance); }
 
     CSetupDlg();
-    virtual ClassRegEntry* GetObjectClassTable();
     void UpdateVolumeLabel(int balance);
     virtual void OnEvent(ushort message, uint first, uint second);
 

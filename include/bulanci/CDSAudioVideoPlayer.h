@@ -11,14 +11,13 @@ class CDSAudioVideoPlayer : public CDSObject {
     CDSVideoPlayer video;
 
 public:
-    DS_DECLARE_CLASS(0x4a);
+    DS_DECLARE_CLASS(CDSAudioVideoPlayer);
 
     virtual CDSObject* GetOwner() { return this; }
     void SetupTrack(IDSAudioSource* source, IDSVideoSource* track, IDSEventHandler* receiver, uint channel);
     void Play(bool loop);
     void Stop();
     virtual ~CDSAudioVideoPlayer();
-    virtual ClassRegEntry* GetObjectClassTable();
     CDSAudioVideoPlayer();
 
     CDSImage::Raster* GetFrame() const { return video.GetFrame(); }

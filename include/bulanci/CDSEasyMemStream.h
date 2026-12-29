@@ -15,7 +15,7 @@ class CDSEasyMemStream : public CDSObject, public IDSReferenced, public IDSStrea
     CDSHeapBuffer buffer;
 
 public:
-    DS_DECLARE_CLASS(0x27);
+    DS_DECLARE_CLASS(CDSEasyMemStream);
     enum { FixedCapacity = 0 };
 
     CDSEasyMemStream() {}
@@ -24,7 +24,6 @@ public:
     virtual void Flush() {}
 
     CDSEasyMemStream(int initialCapacity, int growthStep);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void Close();
     virtual LONGLONG GetSize();
     virtual LONGLONG TellPosition();

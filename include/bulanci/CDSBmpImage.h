@@ -14,7 +14,7 @@ class CDSBmpImage
     static CDSInterfaceLink resourceLink;
 
 public:
-    DS_DECLARE_CLASS(0x16);
+    DS_DECLARE_CLASS(CDSBmpImage);
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
@@ -22,7 +22,6 @@ public:
     virtual void Serialize(IDSStream* stream);
 
     CDSBmpImage();
-    virtual ClassRegEntry* GetObjectClassTable();
     CDSBmpImage(const IDSImage::Point& size, CDSRasterBlit::Format type, bool packed);
 };
 

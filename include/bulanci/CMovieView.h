@@ -21,12 +21,11 @@ class CMovieView : public CDSBitmap {
     }
 
 public:
-    DS_DECLARE_CLASS(0x80e);
+    DS_DECLARE_CLASS(CMovieView);
 
     void StopPlayback();
     virtual void OnShow(bool shown);
     virtual void OnEvent(ushort message, uint first, uint second);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CMovieView();
     void StartPlayback(bool loop);
     virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);

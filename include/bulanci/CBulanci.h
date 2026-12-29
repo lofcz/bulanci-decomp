@@ -33,7 +33,7 @@ private:
     bool reopenLocalSession;
 
 public:
-    DS_DECLARE_CLASS(2000);
+    DS_DECLARE_CLASS(CBulanci);
     virtual void HandleEvent(CDSEventRecord* event);
     virtual void Render();
     static CBulanci* GetApp() { return static_cast<CBulanci*>(dsApp); }
@@ -54,7 +54,6 @@ public:
     virtual void BeforeCreate();
     virtual void OnCommand(ushort message, uint first, uint second);
     CBulanci();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual uint GetCursor(const IDSImage::Point* point);
     virtual ~CBulanci();
     CDSPtrSlotVec* BuildResourceBank(const uint* keys, int count, IDSStorage* storage);

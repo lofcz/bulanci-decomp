@@ -15,10 +15,9 @@ protected:
     CDSVideoPlayer player;
 
 public:
-    DS_DECLARE_INTERFACE(0x13);
+    DS_DECLARE_INTERFACE(IDSAnim);
     enum PlaybackFlags { KeepFlags = -1, PlayOnShow = 1, Repeat = 2 };
 
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     IDSAnim() : bitmap(NULL), owner(NULL), playbackFlags(0) {}
     IDSAnim(IDSVideoSource* source, int flags);
     void BindSequence(IDSVideoSource* source);

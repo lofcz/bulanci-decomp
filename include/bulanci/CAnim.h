@@ -7,7 +7,7 @@ class CAnim : public CBitmap, public IDSAnim {
     static CDSInterfaceLink animLink;
 
 public:
-    DS_DECLARE_CLASS(0x7ef);
+    DS_DECLARE_CLASS(CAnim);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
@@ -15,7 +15,6 @@ public:
     virtual void OnShow(bool shown);
 
     CAnim();
-    virtual ClassRegEntry* GetObjectClassTable();
     CAnim(int x, int y, IDSVideoSource* source, int flags);
     virtual void QueuePlayback(CDynPtrArray* entries);
 };

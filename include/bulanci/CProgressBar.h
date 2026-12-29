@@ -9,11 +9,10 @@ class CProgressBar : public CDSView {
     int current;
 
 public:
-    DS_DECLARE_CLASS(0x7fd);
+    DS_DECLARE_CLASS(CProgressBar);
 
     CProgressBar() {}
     void StoreAndInvalidate(uint value, uint maximum);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void Render();
     CProgressBar(ViewRect area);
 };

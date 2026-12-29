@@ -14,14 +14,13 @@ class CHistoryDlg : public CWindow {
     PageNavigation::Buttons navigation;
 
 public:
-    DS_DECLARE_CLASS(0x803);
+    DS_DECLARE_CLASS(CHistoryDlg);
 
     int PageIndex() const { return pageIndex; }
 
     void LoadHistoryPage(int index);
     virtual void OnCommand(ushort message, uint first, uint second);
     CHistoryDlg();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CHistoryDlg();
 };
 C_ASSERT(sizeof(CHistoryDlg) == 0x9c);

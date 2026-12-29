@@ -17,7 +17,7 @@ class CDSAudioPlayer : public CDSObject, public IDSReferenced, public CDSDSPtr {
     friend class CDSAudioVideoPlayer;
 
 public:
-    DS_DECLARE_CLASS(0x28);
+    DS_DECLARE_CLASS(CDSAudioPlayer);
 
     enum { ChannelCount = 4 };
 
@@ -26,7 +26,6 @@ public:
 
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual CDSObject* GetOwner() { return this; }
-    virtual ClassRegEntry* GetObjectClassTable();
 
     void Init(IDSAudioSource* source, uint bufferCaps, IDSEventHandler* listener, uint channelId);
     void Play(bool loop);

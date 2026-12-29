@@ -12,12 +12,11 @@ class CHelpScript : public CDSScript, public IDSReferenced, public IDSResource {
     CDSView* pageView;
 
 public:
-    DS_DECLARE_CLASS(0x81c);
+    DS_DECLARE_CLASS(CHelpScript);
 
     virtual void ReleaseObject();
     virtual CDSObject* GetOwner();
     CHelpScript();
-    virtual ClassRegEntry* GetObjectClassTable();
     void SetPageView(CDSView* parent);
 
 private:

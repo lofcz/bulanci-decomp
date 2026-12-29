@@ -12,10 +12,9 @@ class CDSApiException : public CDSException {
     CDSApiException() throw() : CDSException(ApiError, GameText::ApiError, true), error(GetLastError()) {}
 
 public:
-    DS_DECLARE_CLASS(0x1a);
+    DS_DECLARE_CLASS(CDSApiException);
 
     virtual CDSObject* GetOwner() { return this; }
-    virtual ClassRegEntry* GetObjectClassTable();
 
     virtual const wchar_t* FormatMessage(const wchar_t* format);
     static void ThrowLastError();

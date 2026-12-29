@@ -11,14 +11,13 @@ class CShotCounter : public CDSView {
     bool reloading;
 
 public:
-    DS_DECLARE_CLASS(0x7f4);
+    DS_DECLARE_CLASS(CShotCounter);
 
     CShotCounter(int x, int y);
     void SetAmmo(CDSImage::Raster* icon, uchar count, uchar capacity);
     void SetEmptyAmmo(uchar count, uchar capacity);
     virtual void Render();
     CShotCounter();
-    virtual ClassRegEntry* GetObjectClassTable();
 };
 
 C_ASSERT(sizeof(CShotCounter) == 0x7c);

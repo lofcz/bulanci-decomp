@@ -7,13 +7,12 @@ class CDSResInfo;
 
 class __declspec(novtable) IDSResource : public IDSInterface {
 public:
-    DS_DECLARE_INTERFACE(9);
+    DS_DECLARE_INTERFACE(IDSResource);
 
     CDSResInfo* info;
 
     IDSResource() : info(0) {}
     ~IDSResource() { Detach(); }
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual bool RequiresSeparateStream();
     void Detach();
 };
@@ -29,7 +28,7 @@ class CDSResInfo : public CDSObject, public IDSStreamable {
     uint classId;
 
 public:
-    DS_DECLARE_CLASS(0x58);
+    DS_DECLARE_CLASS(CDSResInfo);
 
     IDSStorage* owner;
     CDSObject* resource;
@@ -43,7 +42,6 @@ public:
     CDSObject* RetainResource();
     CDSObject* LoadResource(IDSStream* stream, LONGLONG offset, LONGLONG length, IDSStorage* storage);
 
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSResInfo();
     void DetachResource();
     virtual void Deserialize(IDSStream* stream);

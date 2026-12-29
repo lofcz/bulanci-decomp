@@ -10,12 +10,11 @@ class CDeath2 : public CAnim {
     CDSImage::Point frameAnchor;
 
 public:
-    DS_DECLARE_CLASS(0x81e);
+    DS_DECLARE_CLASS(CDeath2);
 
     virtual void QueuePlayback(CDynPtrArray* entries);
     virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
     virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
-    virtual ClassRegEntry* GetObjectClassTable();
     CDeath2();
 
     CDeath2(CBulanek* actor, CGaming* arena);

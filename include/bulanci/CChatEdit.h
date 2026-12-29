@@ -14,9 +14,8 @@ class CChatEdit : public CEdit {
     CChatEdit();
 
 public:
-    DS_DECLARE_CLASS(0x7f8);
+    DS_DECLARE_CLASS(CChatEdit);
 
-    virtual ClassRegEntry* GetObjectClassTable();
     CChatEdit(const RECT& rect, CColorSwitch* selector, CChatList* list, CGame* session);
     virtual bool OnKeyDown(uchar key, bool systemKey);
 };

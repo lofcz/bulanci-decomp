@@ -17,13 +17,12 @@ class CColorSet : public CDSView {
     CColorSet() {}
 
 public:
-    DS_DECLARE_CLASS(0x7e6);
+    DS_DECLARE_CLASS(CColorSet);
 
     virtual uint GetViewDataSize();
     virtual void SaveViewData(void* data);
 
     virtual void Render();
-    virtual ClassRegEntry* GetObjectClassTable();
     void SetColorIndex(uchar index);
     virtual void LoadViewData(const void* data);
     virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);

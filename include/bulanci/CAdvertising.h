@@ -11,7 +11,7 @@ class CAdvertising : public CWindow, public IDSUpdated {
     bool dismissBlocked;
 
 public:
-    DS_DECLARE_CLASS(0x814);
+    DS_DECLARE_CLASS(CAdvertising);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
@@ -21,7 +21,6 @@ public:
     virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
     virtual bool OnKeyDown(uchar key, bool systemKey);
     CAdvertising();
-    virtual ClassRegEntry* GetObjectClassTable();
     void LoadSplashImage(uint imageId, uint delayMs);
 };
 C_ASSERT(sizeof(CAdvertising) == 0x90);

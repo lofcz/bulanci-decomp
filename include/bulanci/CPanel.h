@@ -29,7 +29,7 @@ class CPanel : public CDSView {
     CBlackView* pauseCovers[GameSlot::PlayerCount];
 
 public:
-    DS_DECLARE_CLASS(0x7ee);
+    DS_DECLARE_CLASS(CPanel);
 
     explicit CPanel(CGame* owner);
     void UpdatePlayerScore(uchar slot, bool animate);
@@ -37,7 +37,6 @@ public:
     void UpdatePlayerAmmoStrip(CBulanek* actor);
     virtual void OnEvent(ushort message, uint first, uint second);
     CPanel();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void OnShow(bool shown);
 };
 

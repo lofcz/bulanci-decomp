@@ -8,7 +8,7 @@ class CDSScript : public CDSObject, public IDSStreamable {
 
 public:
     typedef int (__cdecl *Opcode)(CDSScript*);
-    DS_DECLARE_CLASS(0x3b);
+    DS_DECLARE_CLASS(CDSScript);
     enum { FirstCustomOpcode = 45, MaxOpcodes = 256, MaxArguments = 256 };
 
 private:
@@ -45,7 +45,6 @@ public:
     virtual void ReleaseObject() { delete this; }
     virtual void Serialize(IDSStream* stream);
     virtual void Deserialize(IDSStream* stream);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSScript();
 
     int SetBytecodeIP(int offset);

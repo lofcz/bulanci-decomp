@@ -18,11 +18,10 @@ class CGameTypeDlg : public CWindow {
     CButton* accept;
 
 public:
-    DS_DECLARE_CLASS(0x7f7);
+    DS_DECLARE_CLASS(CGameTypeDlg);
     CGameTypeDlg() {}
     void UpdateAcceptButton();
     virtual void OnBroadcast(ushort message, uint sender, uint data);
-    virtual ClassRegEntry* GetObjectClassTable();
 
     explicit CGameTypeDlg(const CGame* game);
 };

@@ -14,11 +14,10 @@ protected:
     uint encodedBytes;
 
 public:
-    DS_DECLARE_CLASS(0x2e);
+    DS_DECLARE_CLASS(CDSMpx);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSMpx();
     static int QuantizeSample(int sample);
     virtual void Close(Handle handle);

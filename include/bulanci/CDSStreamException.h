@@ -11,7 +11,7 @@ class CDSStreamException : public CDSException {
     DWORD lastError;
 
 public:
-    DS_DECLARE_CLASS(7);
+    DS_DECLARE_CLASS(CDSStreamException);
 
     CDSStreamException() : CDSException(), operation(IDSStream::OpenError), lastError(ERROR_SUCCESS) {}
     CDSStreamException(IDSStream::OperationError operation, IDSStream* stream);
@@ -21,7 +21,6 @@ public:
     static void Throw(IDSStream::OperationError operation, IDSStream* stream, DWORD error = ERROR_SUCCESS);
 
     virtual CDSObject* GetOwner() { return this; }
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual const wchar_t* FormatMessage(const wchar_t* format);
 };
 

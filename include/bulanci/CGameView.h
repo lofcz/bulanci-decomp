@@ -39,7 +39,7 @@ protected:
     CGaming* gaming;
 
 public:
-    DS_DECLARE_CLASS(0x801);
+    DS_DECLARE_CLASS(CGameView);
     CGameView() { InitEntity(); }
     uchar GetSlot() const { return slot; }
     void SetActive(bool enabled) { active = enabled; }
@@ -54,7 +54,6 @@ public:
     bool OverlapsEntity(const CGameView* other) const;
     void PostDetach();
     void SetDepthOffset(int offset);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual RECT* GetWorldCollisionRect(RECT* result) const;
     virtual int GetDrawDepth() const;
     virtual void Render() {}

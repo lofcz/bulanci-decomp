@@ -8,7 +8,7 @@
 
 class CStaticText : public CDSView {
 public:
-    DS_DECLARE_CLASS(0x7d7);
+    DS_DECLARE_CLASS(CStaticText);
     enum { StyleColorCount = 4 };
 
     static uint defaultColors[StyleColorCount];
@@ -33,7 +33,6 @@ public:
     void SetLayout(int charSpacing, int lineSpacing);
     void SetColors(uint* colors, int count);
     CStaticText();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CStaticText();
     virtual void Render();
     CStaticText(CDSImage::Point origin, CDsString text, uint charSpacing, uint fontId);

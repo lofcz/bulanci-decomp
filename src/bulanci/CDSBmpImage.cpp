@@ -1,5 +1,5 @@
-#include "CDSBitmapHeaders.h"
 #include "CDSBmpImage.h"
+#include "CDSBitmapHeaders.h"
 #include "CDSRasterBlit.h"
 #include "CDSHeapBuffer.h"
 #include "CDSSimpleException.h"

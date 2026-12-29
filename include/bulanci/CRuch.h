@@ -6,12 +6,11 @@ class CRuch : public CDSView, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
 
 public:
-    DS_DECLARE_CLASS(0x7d2);
+    DS_DECLARE_CLASS(CRuch);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
     CRuch();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void OnTimer(uint index);
     virtual void Render();
     void SetEnabled(bool enabled);

@@ -12,10 +12,9 @@ class CSwitch : public CDSBitmap {
     ushort command;
 
 public:
-    DS_DECLARE_CLASS(0x7d3);
+    DS_DECLARE_CLASS(CSwitch);
 
     virtual ~CSwitch();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
     void PlayIdleTrack();
     void PlayHoverTrack();

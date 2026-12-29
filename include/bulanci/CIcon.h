@@ -12,7 +12,7 @@ class CIcon : public CDSView {
     ushort command;
 
 public:
-    DS_DECLARE_CLASS(0x809);
+    DS_DECLARE_CLASS(CIcon);
 
     virtual void OnMouseDown(const IDSImage::Point*, ushort buttons);
     virtual void OnMouseEnter(const IDSImage::Point*);
@@ -20,7 +20,6 @@ public:
     virtual void Render();
     virtual void OnMouseUp(const IDSImage::Point* point, ushort buttons);
     CIcon();
-    virtual ClassRegEntry* GetObjectClassTable();
     CIcon(IDSImage::Point origin, ushort message, const uint* imageIds);
 };
 C_ASSERT(sizeof(CIcon) == 0x78);

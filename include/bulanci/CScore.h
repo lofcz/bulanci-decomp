@@ -16,11 +16,10 @@ class CScore : public CWindow {
     CScore() {}
 
 public:
-    DS_DECLARE_CLASS(0x7ff);
+    DS_DECLARE_CLASS(CScore);
 
     static int __cdecl ComparePlayers(const void* left, const void* right);
     virtual bool OnKeyDown(uchar key, bool systemKey);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CScore();
 
     explicit CScore(CGame* game);

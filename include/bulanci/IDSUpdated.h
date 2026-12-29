@@ -8,9 +8,8 @@
 
 class __declspec(novtable) IDSUpdated : public IDSInterface {
 public:
-    DS_DECLARE_INTERFACE(5);
+    DS_DECLARE_INTERFACE(IDSUpdated);
 
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual void OnTimer(uint index) = 0;
     void BeforeTimerScan();
     uint BeginTimerScan() {

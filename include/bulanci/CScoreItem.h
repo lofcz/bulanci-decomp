@@ -13,7 +13,7 @@ class CScoreItem : public CDSChained {
     int deaths;
 
 public:
-    DS_DECLARE_CLASS(0x812);
+    DS_DECLARE_CLASS(CScoreItem);
     enum { BoardLeft = 330 };
     enum Column { Rank, Name, Kills, Deaths, Difference, ColumnCount };
 
@@ -26,7 +26,6 @@ public:
 
     virtual void Deserialize(IDSStream* stream);
     virtual void Serialize(IDSStream* stream);
-    virtual ClassRegEntry* GetObjectClassTable();
 
     bool Matches(const CScoreItem& other) const;
     void AddScoreLabel(CDSView* parent, const ColumnBounds& column, ViewRect& rect, const CDsString& text,

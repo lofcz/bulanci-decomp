@@ -4,10 +4,9 @@
 
 class CHelpView : public CDSView {
 public:
-    DS_DECLARE_CLASS(0x81d);
+    DS_DECLARE_CLASS(CHelpView);
 
     virtual void OnCommand(ushort message, uint first, uint second);
     CHelpView();
-    virtual ClassRegEntry* GetObjectClassTable();
 };
 C_ASSERT(sizeof(CHelpView) == 0x68);

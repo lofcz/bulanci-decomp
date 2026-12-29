@@ -24,7 +24,7 @@ class CDSAudioBank
     }
 
 public:
-    DS_DECLARE_CLASS(0x43);
+    DS_DECLARE_CLASS(CDSAudioBank);
 
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual CDSObject* GetOwner() { return this; }
@@ -32,7 +32,6 @@ public:
 
     IDSAudioSource* GetSample(uint index) const { return samples.Get<IDSAudioSource>(index); }
     void ReleaseSampleSlots();
-    virtual ClassRegEntry* GetObjectClassTable();
     ~CDSAudioBank();
     virtual void Deserialize(IDSStream* stream);
 };

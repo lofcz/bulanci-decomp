@@ -16,14 +16,13 @@ class CPauseDlg : public CWindow {
     void ShowSetup();
 
 public:
-    DS_DECLARE_CLASS(0x808);
+    DS_DECLARE_CLASS(CPauseDlg);
 
     CPauseDlg() {}
 
     virtual bool OnKeyDown(uchar key, bool systemKey);
     virtual void OnEvent(ushort message, uint peer, uint paused);
     virtual void OnCommand(ushort command, uint first, uint second);
-    virtual ClassRegEntry* GetObjectClassTable();
 
     explicit CPauseDlg(CGame* currentGame);
 };

@@ -14,7 +14,7 @@ class CEdit : public CDSView, public IDSUpdated {
     void ResetBlink();
 
 public:
-    DS_DECLARE_CLASS(0x7e1);
+    DS_DECLARE_CLASS(CEdit);
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
 
@@ -35,7 +35,6 @@ public:
     virtual uint GetViewDataSize();
     uint MeasureCharWidth(uchar character);
     CEdit();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CEdit();
     virtual void Render();
     virtual bool AcceptText(CDsString value);

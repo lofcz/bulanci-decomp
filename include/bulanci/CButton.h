@@ -19,7 +19,7 @@ class CButton : public CDSView {
     int clickSound;
 
 public:
-    DS_DECLARE_CLASS(0x7da);
+    DS_DECLARE_CLASS(CButton);
     enum { Silent = -1 };
 
     virtual void OnMouseEnter(const IDSImage::Point* point);
@@ -31,7 +31,6 @@ public:
     virtual bool OnKeyDown(uchar key, bool systemKey);
     virtual void OnEvent(ushort message, uint first, uint second);
     CButton();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CButton();
     virtual void Render();
     CButton(CDSImage::Point location, CDsString caption, ushort command, bool isDefault, int clickSound,

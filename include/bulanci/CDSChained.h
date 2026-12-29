@@ -12,7 +12,7 @@ protected:
     CDSChained* next;
 
 public:
-    DS_DECLARE_CLASS(0x50);
+    DS_DECLARE_CLASS(CDSChained);
 
     CDSChained() : previous(0), next(0) {}
     CDSChained* NextLink() const { return next; }
@@ -21,7 +21,6 @@ public:
     virtual CDSObject* GetOwner() { return this; }
     virtual void Deserialize(IDSStream*) {}
     virtual void Serialize(IDSStream*) {}
-    virtual ClassRegEntry* GetObjectClassTable();
 
     virtual ~CDSChained();
 

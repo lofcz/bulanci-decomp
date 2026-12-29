@@ -8,7 +8,7 @@ class CBlackView : public CDSView {
     CBlackView() : opacity(CDSRasterBlit::FullOpacity) {}
 
 public:
-    DS_DECLARE_CLASS(0x7fa);
+    DS_DECLARE_CLASS(CBlackView);
 
     explicit CBlackView(const RECT& rectangle) : CDSView(rectangle), opacity(CDSRasterBlit::FullOpacity) {}
 
@@ -16,7 +16,6 @@ public:
         opacity = value;
         Invalidate(0, false);
     }
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void Render();
 };
 C_ASSERT(sizeof(CBlackView) == 0x6c);

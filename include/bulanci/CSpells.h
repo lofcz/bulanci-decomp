@@ -8,10 +8,9 @@ class CSpells : public CDSBitmap {
     CSpells() {}
 
 public:
-    DS_DECLARE_CLASS(0x80d);
+    DS_DECLARE_CLASS(CSpells);
 
     virtual void OnEvent(ushort message, uint value, uint extra);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void Render();
 
     CSpells(int x, int y, uchar playerIndex);

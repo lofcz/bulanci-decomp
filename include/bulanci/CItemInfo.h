@@ -10,7 +10,7 @@ class CItemInfo : public CDSObject {
     uint flags;
 
 public:
-    DS_DECLARE_CLASS(0x7dd);
+    DS_DECLARE_CLASS(CItemInfo);
     enum { Selected = 1 };
 
     virtual void ReleaseObject() { delete this; }
@@ -19,7 +19,6 @@ public:
 
     CItemInfo(CBulanciConfigStore::Level* itemLevel = NULL) : level(itemLevel), flags(0) {}
 
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual CDSObject* GetOwner();
 };
 C_ASSERT(sizeof(CItemInfo) == 0x10);

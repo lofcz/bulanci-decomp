@@ -4,7 +4,7 @@
 
 class __declspec(novtable) IDSVideoSource : public IDSInterface {
 public:
-    DS_DECLARE_INTERFACE(14);
+    DS_DECLARE_INTERFACE(IDSVideoSource);
     typedef UINT_PTR CursorHandle;
 
     struct Format {
@@ -22,7 +22,6 @@ public:
 
     uint FrameTime(uint index) const { return index * format.durationMs / format.frameCount; }
 
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual void CloseStream() = 0;
     virtual CursorHandle CreateCursor() = 0;
     virtual void ResetCursor(CursorHandle& cursor, IDSImage* image) = 0;

@@ -7,7 +7,7 @@ CDSClassRegistry* CDSClassRegistry::head;
 ClassRegEntry* ClassRegEntry::head;
 ClassRegEntry* ClassRegEntry::byId[LookupSize];
 
-static CDSClassRegistry unlinkedInterface(11);
+static CDSClassRegistry unlinkedInterface(DSInterfaceId::Unlinked);
 
 CDSClassRegistry::CDSClassRegistry(uint interfaceId) {
     next = head;

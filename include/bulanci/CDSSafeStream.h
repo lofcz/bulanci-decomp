@@ -15,14 +15,13 @@ class CDSSafeStream : public CDSObject, public IDSStream, public IDSReferenced, 
     CDsString name;
 
 public:
-    DS_DECLARE_CLASS(0x48);
+    DS_DECLARE_CLASS(CDSSafeStream);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual void LockRegion(LONGLONG, LONGLONG) { RaiseUnsupportedOperation(LockError); }
     virtual void UnlockRegion(LONGLONG, LONGLONG) { RaiseUnsupportedOperation(UnlockError); }
     explicit CDSSafeStream(IDSStream* stream);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void Close();
     virtual ~CDSSafeStream();
     virtual void WriteBytes(const void* buffer, uint size);

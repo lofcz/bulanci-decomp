@@ -10,11 +10,10 @@ protected:
     CDSReference<CDSObject> resource;
 
 public:
-    DS_DECLARE_CLASS(0x7d8);
+    DS_DECLARE_CLASS(CWindow);
     CWindow() {}
 
     virtual bool OnKeyDown(uchar key, bool systemKey);
-    virtual ClassRegEntry* GetObjectClassTable();
     CWindow(ViewRect rect, bool paintBackground);
     virtual void Render();
     bool FocusSibling(bool forward);

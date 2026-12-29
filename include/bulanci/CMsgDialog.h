@@ -5,13 +5,12 @@
 
 class CMsgDialog : public CWindow {
 public:
-    DS_DECLARE_CLASS(0x7e5);
+    DS_DECLARE_CLASS(CMsgDialog);
     enum ButtonChoice { OkButton, CancelButton, ButtonCount };
 
     CMsgDialog() {}
     static ushort ShowModal(CDsString text);
 
-    virtual ClassRegEntry* GetObjectClassTable();
     CMsgDialog(CDsString message, uint choice);
 };
 

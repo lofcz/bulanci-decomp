@@ -22,10 +22,9 @@ class CDSStreamStorage : public CDSObject, public IDSStorage, public IDSReferenc
     CDSStrmResInfo* EntryAt(int index) const { return entries.Get<CDSStrmResInfo>(index); }
 
 public:
-    DS_DECLARE_CLASS(0xb);
+    DS_DECLARE_CLASS(CDSStreamStorage);
 
     virtual CDSObject* GetOwner() { return this; }
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual CDSStrmResInfo* GetInfo(uint key);
     virtual void ReleaseObject();
     virtual int GetCount();

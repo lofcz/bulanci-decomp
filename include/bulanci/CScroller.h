@@ -16,13 +16,12 @@ protected:
     int pendingScrolls;
 
 public:
-    DS_DECLARE_CLASS(0x7db);
+    DS_DECLARE_CLASS(CScroller);
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     virtual void OnTimer(uint index);
     CScroller();
-    virtual ClassRegEntry* GetObjectClassTable();
     void ResetScrollSchedulerSlot();
     int GetScrollbarThickness();
     void GetContentRect(CDSRect* rect);

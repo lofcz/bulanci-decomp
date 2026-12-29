@@ -7,9 +7,8 @@ class __declspec(novtable) IDSSubject : public IDSInterface {
     CDynPtrArray observers;
 
 public:
-    DS_DECLARE_INTERFACE(3);
+    DS_DECLARE_INTERFACE(IDSSubject);
 
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     void RemoveObserver(IDSEventHandler* observer);
     void AddObserver(IDSEventHandler* observer);
     void BroadcastEvent(ushort message, uint first, uint second, IDSEventHandler* exclude);

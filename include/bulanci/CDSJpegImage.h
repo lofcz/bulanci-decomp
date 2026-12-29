@@ -25,7 +25,7 @@ class CDSJpegImage
     int quality;
 
 public:
-    DS_DECLARE_CLASS(0x15);
+    DS_DECLARE_CLASS(CDSJpegImage);
     enum { BufferSize = 4096, DefaultQuality = 75 };
 
     virtual CDSObject* GetOwner();
@@ -62,7 +62,6 @@ public:
                                           JDIMENSION height, JDIMENSION maxAccess);
     static void RealizeArrays(j_common_ptr context);
     virtual void Deserialize(IDSStream* stream);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual bool RequiresSeparateStream();
     static void CompressFromImage(IDSStream* stream, IDSImage* image, int quality);
     virtual void Serialize(IDSStream* stream);

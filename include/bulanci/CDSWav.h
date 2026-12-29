@@ -13,12 +13,11 @@ protected:
     LONGLONG dataOffset;
 
 public:
-    DS_DECLARE_CLASS(0x29);
+    DS_DECLARE_CLASS(CDSWav);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void Preload();
     virtual void Close(Handle) {}
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual void ReleaseObject();
     virtual Handle Open();
     virtual void Read(Handle& offset, void* buffer, uint size);

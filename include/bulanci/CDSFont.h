@@ -4,7 +4,7 @@
 
 class CDSFont : public CDSImage {
 public:
-    DS_DECLARE_CLASS(0x36);
+    DS_DECLARE_CLASS(CDSFont);
     enum { GlyphCount = 256, TabSize = 4, MaxLines = 4096 };
 
 #pragma pack(push, 1)
@@ -46,9 +46,6 @@ private:
     Metrics metrics;
 
 public:
-
-    virtual ClassRegEntry* GetObjectClassTable();
-
     virtual void Deserialize(IDSStream* stream);
     virtual void Serialize(IDSStream* stream);
     int GetLineHeight() const { return metrics.lineHeight; }

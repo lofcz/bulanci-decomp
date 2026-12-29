@@ -66,7 +66,7 @@ class CGunMouse : public CDSMouse, public ODSImage {
     }
 
 public:
-    DS_DECLARE_CLASS(0x7d1);
+    DS_DECLARE_CLASS(CGunMouse);
 
     virtual void OnDirty(IDSImage*, const RECT*, uint) {}
     virtual void OnTrackSwitch(IDSImage*, IDSImage*) {}
@@ -77,7 +77,6 @@ public:
     virtual void Draw();
     virtual void Erase();
     virtual ~CGunMouse();
-    virtual ClassRegEntry* GetObjectClassTable();
     CGunMouse();
 };
 C_ASSERT(sizeof(CGunMouse) == 0x218);

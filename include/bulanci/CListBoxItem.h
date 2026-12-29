@@ -7,13 +7,12 @@ class CListBoxItem : public CItemInfo {
     CDsString text;
 
 public:
-    DS_DECLARE_CLASS(0x7de);
+    DS_DECLARE_CLASS(CListBoxItem);
     CListBoxItem() {}
 
     const wchar_t* Text() const { return text.Data(); }
 
     CDsString GetItemText() const;
-    virtual ClassRegEntry* GetObjectClassTable();
     CListBoxItem(CDsString label);
 
     CListBoxItem(CDsString label, CBulanciConfigStore::Level* level);

@@ -12,7 +12,7 @@ class CDSChain : public CDSObject, public IDSStreamable {
     void ReleaseIndex();
 
 public:
-    DS_DECLARE_CLASS(0x4f);
+    DS_DECLARE_CLASS(CDSChain);
     typedef int (__cdecl *Compare)(const void*, const void*);
 
     CDSChain() : tail(0), childIndex(0), count(0) {}
@@ -22,7 +22,6 @@ public:
     CDSChained* GetLast();
     CDSChained* GetPrevious(CDSChained* current);
     CDSChained* GetNext(CDSChained* current);
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual CDSObject* GetOwner();
     virtual void Deserialize(IDSStream* stream);
     virtual void Serialize(IDSStream* stream);

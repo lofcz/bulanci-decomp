@@ -7,7 +7,7 @@ struct IDirectSoundBuffer;
 
 class __declspec(novtable) IDSAudioSource : public IDSInterface {
 public:
-    DS_DECLARE_INTERFACE(15);
+    DS_DECLARE_INTERFACE(IDSAudioSource);
 
     typedef UINT_PTR Handle;
 
@@ -34,7 +34,6 @@ private:
 
 public:
     IDSAudioSource() : cachedBuffer(0) {}
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual ~IDSAudioSource();
     uint DurationMs() const;
     virtual void Preload() = 0;

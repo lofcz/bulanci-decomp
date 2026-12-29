@@ -8,10 +8,9 @@ class CVolume : public CScrollBar {
     CDSReference<CDSAudioPlayer> preview;
 
 public:
-    DS_DECLARE_CLASS(0x80b);
+    DS_DECLARE_CLASS(CVolume);
 
     CVolume() {}
-    virtual ClassRegEntry* GetObjectClassTable();
     CVolume(const ViewRect& bounds, const uint* resources);
     void StopAudioPreview();
     virtual void OnMouseUp(const IDSImage::Point* point, ushort buttons);

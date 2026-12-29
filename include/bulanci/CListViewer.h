@@ -13,7 +13,7 @@ class CListViewer : public CScroller {
     CDynPtrArray selected;
 
 public:
-    DS_DECLARE_CLASS(0x7dc);
+    DS_DECLARE_CLASS(CListViewer);
     int GetItemWidth() const { return itemSize.x; }
     int Count() const { return items.size; }
     typedef CItemInfo Item;
@@ -59,7 +59,6 @@ public:
     virtual void RenderItem(const RECT&, const CItemInfo*) {}
     void InsertItemAt(CItemInfo* item, int index = Append);
     CListViewer();
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CListViewer();
     void SetItemSelected(int index, uchar select);
     virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);

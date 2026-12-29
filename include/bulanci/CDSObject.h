@@ -1,23 +1,26 @@
 #pragma once
 
 #include <globals.h>
+#include "DSObjectIds.h"
 
 struct CDSClassRegistry;
 struct CDSInterfaceLink;
 struct ClassRegEntry;
 class IDSInterface;
 
-#define DS_DECLARE_CLASS(Id) \
-    enum { ClassId = Id }; \
+#define DS_DECLARE_CLASS_INFO(Type) \
+    enum { ClassId = DSClassId::Type }; \
     static ClassRegEntry classInfo; \
+    virtual ClassRegEntry* GetObjectClassTable()
+
+#define DS_DECLARE_CLASS(Type) \
+    DS_DECLARE_CLASS_INFO(Type); \
     static void* __cdecl CreateObject()
 
 class CDSObject {
 public:
-    enum { ClassId = 1 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS_INFO(CDSObject);
 
-    virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSObject() {}
     virtual void ReleaseObject();
 
