@@ -31,7 +31,7 @@ void CHelpDlg::LoadHelpPage(int requested) {
     if (requested != -1) {
         page = requested;
         CDSApp::ResourceProvider* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
-        script = reinterpret_cast<CHelpScript*>(resources->GetResource(reinterpret_cast<uint>(pages[page]), 0));
+        script = static_cast<CHelpScript*>(resources->GetResource(reinterpret_cast<uint>(pages[page]), 0));
         script->Detach();
 
         pageView = new CHelpView;
@@ -76,6 +76,11 @@ void CHelpDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint 
 }
 // !FUNC 0x00421dd0 END
 
+static const uint firstPageImages[] = { 0x10038, 0x10037, 0x10039 };
+static const uint previousPageImages[] = { 0x1003b, 0x1003a, 0x1003c };
+static const uint nextPageImages[] = { 0x1003e, 0x1003d, 0x1003f };
+static const uint lastPageImages[] = { 0x10041, 0x10040, 0x10042 };
+
 // !FUNC 0x00421e40 BEGIN
 /* 421E40-42209C 0025C */
 CHelpDlg::CHelpDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
@@ -89,13 +94,13 @@ CHelpDlg::CHelpDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
         if (info->GetType() == 0x81c)
             pages.Insert(info->GetKey(), 0, true);
     }
-    navigation[0] = new CIcon(CDSImage::Point(39, 480), 0xe5, reinterpret_cast<const uint*>(&DAT_00482b28));
+    navigation[0] = new CIcon(CDSImage::Point(39, 480), 0xe5, firstPageImages);
     CDSView_AddChild(navigation[0], 0);
-    navigation[1] = new CIcon(CDSImage::Point(56, 480), 0xe6, reinterpret_cast<const uint*>(&DAT_00482b1c));
+    navigation[1] = new CIcon(CDSImage::Point(56, 480), 0xe6, previousPageImages);
     CDSView_AddChild(navigation[1], 0);
-    navigation[2] = new CIcon(CDSImage::Point(72, 480), 0xe7, reinterpret_cast<const uint*>(&DAT_00482b10));
+    navigation[2] = new CIcon(CDSImage::Point(72, 480), 0xe7, nextPageImages);
     CDSView_AddChild(navigation[2], 0);
-    navigation[3] = new CIcon(CDSImage::Point(91, 480), 0xe8, reinterpret_cast<const uint*>(&DAT_00482b04));
+    navigation[3] = new CIcon(CDSImage::Point(91, 480), 0xe8, lastPageImages);
     CDSView_AddChild(navigation[3], 0);
     LoadHelpPage(0);
 }
