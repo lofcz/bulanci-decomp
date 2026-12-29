@@ -14,6 +14,8 @@ void* CMsgDialog::CMsgDialog_ctor(int param_1, uint* param_2) { STUB_BODY(); ret
 
 // !FUNC 0x0040e780 BEGIN
 /* 40E780-40E80D 0008D */
-uint* CMsgDialog::CMsgDialog_Allocate() { STUB_BODY(); return 0; }
+CMsgDialog* CMsgDialog::CMsgDialog_Allocate() {
+    return new CMsgDialog;
+}
 // !FUNC 0x0040e780 END
 
