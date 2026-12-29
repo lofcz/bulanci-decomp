@@ -82,6 +82,8 @@ public:
     // !DECL 0x004209f0 END
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
+    // The linker folds this forwarding override with CBulanci::Render at 4167D0.
+    virtual void Render() { CDSView::Render(); }
 	// !DECL 0x00417fb0 BEGIN
 	/* 417FB0 */ void RegisterObjectAtSlot(CGameView* entity, uchar slot);
 	// !DECL 0x00417fb0 END
