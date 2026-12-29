@@ -2,10 +2,12 @@
 #define _C_GAME_VIEW
 
 #include "CDSView.h"
+#include "CDSImage.h"
 
 class CGameView : public CDSView {
     friend class CGaming;
     friend class CShot;
+    friend class CLevelScript;
 protected:
     uchar state68;
     uchar active;
@@ -14,10 +16,28 @@ protected:
     int depthOffset;
     uchar slot;
     uchar unknown71[3];
-    CDSRect collision;
+    struct ViewRect {
+        CDSImage::Point topLeft;
+        CDSImage::Point bottomRight;
+
+        void CopyTo(RECT& value) const {
+            value.left = topLeft.x;
+            value.top = topLeft.y;
+            value.right = bottomRight.x;
+            value.bottom = bottomRight.y;
+        }
+        operator RECT() const {
+            RECT value;
+            CopyTo(value);
+            return value;
+        }
+    } collision;
     CGaming* gaming;
 public:
     CGameView() { CGameView_InitGamingFields(); }
+	// !DECL 0x00419530 BEGIN
+	/* 419530 */ bool OverlapsEntity(const CGameView* other) const;
+	// !DECL 0x00419530 END
 	// !DECL 0x004165b0 BEGIN
 	/* 4165B0 */ void PostDetach();
 	// !DECL 0x004165b0 END
@@ -33,12 +53,7 @@ public:
 	// !DECL 0x00416f50 BEGIN
 	/* 416F50 */ virtual int GetSpatialBucketKey() const;
 	// !DECL 0x00416f50 END
-	// !DECL 0x00418290 BEGIN
-	/* 418290 */ uchar CLevelScript_FireOnSlotPlaced_FromView(uchar param_1, uchar param_2, uchar param_3);
-	// !DECL 0x00418290 END
-	// !DECL 0x004182d0 BEGIN
-	/* 4182D0 */ uchar CGameView_FireOnSlotDisplaced(uchar param_1, uchar param_2);
-	// !DECL 0x004182d0 END
+    virtual void QueuePlayback(void* queue);
 	// !DECL 0x00418c60 BEGIN
 	/* 418C60 */ void* CGameView_CreateObject();
 	// !DECL 0x00418c60 END

@@ -4,10 +4,14 @@
 #include <globals.h>
 #include "CDynPtrArray.h"
 #include "CDSImage.h"
+#include "CDSUpdatedItem.h"
+#include "CDsString.h"
+#include "IDSStream.h"
 
-class CDsString;
+class IDSStream;
+class CDSRegisteredObject;
 
-class CGame {
+class CGame : public CDSObject::VirtualBase, public IDSUpdated {
     friend class CBulanek;
     friend class CGaming;
     friend class CChatEdit;
@@ -15,14 +19,14 @@ class CGame {
     // The configuration and network records use 35-byte players and 13-byte slots.
 #pragma pack(push, 1)
     struct Player {
-        uchar unknown00;
+        uchar color;
         uchar profile;
-        uchar unknown02[4];
+        CDsString name;
         uint* slotKey;
         uint score;
         uint scoreBySlot[4];
         uint lastManRound;
-        uchar unknown22;
+        uchar lives;
     };
     struct SlotProfile {
         uint key;
@@ -38,7 +42,8 @@ class CGame {
     };
     struct Configuration {
         SlotProfile defaults;
-        uchar unknown38[0x86 - 0x38];
+        uchar unknown38[0x62 - 0x38];
+        uchar lobbySettings[0x86 - 0x62];
         uchar field86;
         uchar unknown87[0xaa - 0x87];
         uchar** controlBindings;
@@ -54,16 +59,27 @@ class CGame {
         uchar type, slot, state;
         short x, y;
     };
+    struct ScriptMessage {
+        uchar type;
+        ushort size;
+        uchar payload[4096 - 3];
+    };
 #pragma pack(pop)
-    struct ScheduledEvent {
-        uchar unknown00[0x18];
-        uint key;
+    typedef IDSUpdated::EventSlot ScheduledEvent;
+    union ColorSeed {
+        uint value;
+        struct Channels { uchar blue, green, red, alpha; } channels;
+        explicit ColorSeed(uint color) : value(color) {}
+        ColorSeed(const ColorSeed& color) : value(color.value) {}
     };
     STATIC_ASSERT(sizeof(Player) == 0x23);
     STATIC_ASSERT(sizeof(Slot) == 0x0d);
     STATIC_ASSERT(sizeof(PlayerStateMessage) == 7);
+    STATIC_ASSERT(sizeof(ColorSeed) == 4);
+    STATIC_ASSERT(sizeof(ScriptMessage) == 4096);
 
-    uchar unknown00[0x31];
+    uchar unknown1C[0x30 - 0x1c];
+    uchar gameType;
     Configuration config;
     uchar mode;
     uchar unknownD9;
@@ -72,12 +88,68 @@ class CGame {
     Player players[4];
     Slot slots[4];
     RoundSettings round;
-    uchar unknown1AA[0x1dc - 0x1aa];
+    CDSStreamRef commStream;
+    uchar unknown1B0[0x1dc - 0x1b0];
     CDSDirectPlay* network;
     uchar unknown1E0[0x1f4 - 0x1e0];
     CGaming* gaming;
     CDynPtrArray events;
+    CDirectKeyb* keyboard;
+    bool roundActive;
+    bool streamReset;
+    ushort countdown;
+    char keySequence[20];
+    uint keyCount;
 public:
+    virtual char** GetObjectClassTable();
+    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSObject* GetOwner();
+    virtual void ReleaseObject();
+    virtual void OnTimer(uint index);
+	// !DECL 0x00414a80 BEGIN
+	/* 414A80 */ CGame();
+	// !DECL 0x00414a80 END
+	// !DECL 0x00415ef0 BEGIN
+	/* 415EF0 */ static CGame* CreateObject();
+	// !DECL 0x00415ef0 END
+	// !DECL 0x00412df0 BEGIN
+	/* 412DF0 */ void SendCustomScriptPayload(IDSStream* stream);
+	// !DECL 0x00412df0 END
+	// !DECL 0x00413b20 BEGIN
+	/* 413B20 */ CDSRegisteredObject* GetResource(uint id);
+	// !DECL 0x00413b20 END
+	// !DECL 0x00413200 BEGIN
+	/* 413200 */ static ColorSeed CopyDefaultPaletteSeed(int team);
+	// !DECL 0x00413200 END
+	// !DECL 0x00413220 BEGIN
+	/* 413220 */ static void BuildPaletteLut(uint* palette, ColorSeed tint);
+	// !DECL 0x00413220 END
+	// !DECL 0x00413c50 BEGIN
+	/* 413C50 */ static void BuildTeamPaletteLut(uint* palette, int team);
+	// !DECL 0x00413c50 END
+	// !DECL 0x00412490 BEGIN
+	/* 412490 */ uchar GetMaxAmmoForKind(uchar kind) const;
+	// !DECL 0x00412490 END
+	// !DECL 0x00412930 BEGIN
+	/* 412930 */ uchar GetPlayerColor(uchar slot) const;
+	// !DECL 0x00412930 END
+	// !DECL 0x00412910 BEGIN
+	/* 412910 */ const CDsString& GetPlayerName(uchar slot) const;
+	// !DECL 0x00412910 END
+	// !DECL 0x00412b60 BEGIN
+	/* 412B60 */ void SendPlayerFire(uchar slot);
+	// !DECL 0x00412b60 END
+    bool HasNetwork() const { return network != 0; }
+    uchar* LobbySettings() { return config.lobbySettings; }
+	// !DECL 0x00412680 BEGIN
+	/* 412680 */ int GetPlayerScoreForMode(uchar slot) const;
+	// !DECL 0x00412680 END
+	// !DECL 0x004126e0 BEGIN
+	/* 4126E0 */ int GetPlayerScoreForRanking(uchar slot) const;
+	// !DECL 0x004126e0 END
+	// !DECL 0x00414250 BEGIN
+	/* 414250 */ void SetCommStream(IDSStream* stream);
+	// !DECL 0x00414250 END
     uchar ColorCount() const { return config.defaults.field6; }
     uchar ChatColor() const { return config.defaults.field5; }
 	// !DECL 0x00412590 BEGIN
@@ -144,10 +216,10 @@ public:
 	/* 413B90 */ void SendChat(uchar color, const CDsString& text, bool local);
 	// !DECL 0x00413b90 END
 	// !DECL 0x004144f0 BEGIN
-	/* 4144F0 */ uchar CGame_DeferTeamScoreSchedulerEvent(uchar param_1, uchar param_2, uint param_3, char param_4);
+	/* 4144F0 */ void DeferTeamScoreEvent(uchar team, uchar player, uint delayMs, bool remote);
 	// !DECL 0x004144f0 END
 	// !DECL 0x00414550 BEGIN
-	/* 414550 */ uchar CGame_NetSendTeamScoreEvent_t16(uint param_1, uint param_2, uint param_3);
+	/* 414550 */ void SendTeamScoreEvent(uchar team, uchar player, bool remote);
 	// !DECL 0x00414550 END
 	// !DECL 0x00414c60 BEGIN
 	/* 414C60 */ uchar* CGame_GetTypeInfo();
@@ -162,7 +234,7 @@ public:
 	/* 414C90 */ uchar* CGame_GetTypeInfo_EventHandler();
 	// !DECL 0x00414c90 END
 	// !DECL 0x00414ca0 BEGIN
-	/* 414CA0 */ void CGame_dtor(uchar param_1);
+	/* 414CA0 */ virtual ~CGame();
 	// !DECL 0x00414ca0 END
 	// !DECL 0x00415220 BEGIN
 	/* 415220 */ uchar CGame_RebuildLevelListFromPlayerRecs(uint* param_1, int param_2);
@@ -223,5 +295,6 @@ public:
 	/* 412850 */ void CopyScoreBlockToSlot(uchar slot, uint score, const uint* scoreBySlot);
 	// !DECL 0x00412850 END
 };
+STATIC_ASSERT(sizeof(CGame) == 0x228);
 
 #endif

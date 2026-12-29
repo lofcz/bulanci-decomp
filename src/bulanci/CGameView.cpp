@@ -1,6 +1,15 @@
 #include "CGameView.h"
 #include "CGaming.h"
 
+// !FUNC 0x00419530 BEGIN
+/* 419530-419552 00022 */
+bool CGameView::OverlapsEntity(const CGameView* other) const {
+    if (other && other->parent)
+        return other->bounds.Overlaps(bounds);
+    return false;
+}
+// !FUNC 0x00419530 END
+
 // !FUNC 0x004165b0 BEGIN
 /* 4165B0-4165C7 00017 */
 void CGameView::PostDetach() {
@@ -36,7 +45,7 @@ int CGameView::GetSpatialBucketKey() const {
 /* 417210-417256 00046 */
 RECT* CGameView::GetWorldCollisionRect(RECT* result) const {
     if (viewFlags & 1) {
-        *result = collision;
+        collision.CopyTo(*result);
         result->left += bounds.left;
         result->top += bounds.top;
         result->right += bounds.left;
@@ -48,16 +57,6 @@ RECT* CGameView::GetWorldCollisionRect(RECT* result) const {
     return result;
 }
 // !FUNC 0x00417210 END
-
-// !FUNC 0x00418290 BEGIN
-/* 418290-4182C9 00039 */
-uchar CGameView::CLevelScript_FireOnSlotPlaced_FromView(uchar param_1, uchar param_2, uchar param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x00418290 END
-
-// !FUNC 0x004182d0 BEGIN
-/* 4182D0-4182FD 0002D */
-uchar CGameView::CGameView_FireOnSlotDisplaced(uchar param_1, uchar param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x004182d0 END
 
 // !FUNC 0x00418c60 BEGIN
 /* 418C60-418D00 000A0 */

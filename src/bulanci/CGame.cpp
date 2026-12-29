@@ -1,5 +1,136 @@
 #include "CGame.h"
 #include "CDSDirectPlay.h"
+#include "CDSClassRegistry.h"
+#include "CGaming.h"
+#include "IDSStream.h"
+#include "_Globals.h"
+#include <string.h>
+
+// !FUNC 0x00412490 BEGIN
+/* 412490-41249E 0000E */
+uchar CGame::GetMaxAmmoForKind(uchar kind) const {
+    return DAT_00481a60[kind];
+}
+// !FUNC 0x00412490 END
+
+// !FUNC 0x00412680 BEGIN
+/* 412680-4126D4 00054 */
+int CGame::GetPlayerScoreForMode(uchar slot) const {
+    switch (round.gameType) {
+    case 0:
+        return players[slot].score;
+    case 1:
+        return players[slot].score - players[slot].lastManRound;
+    default:
+        return round.lastManRound - players[slot].lastManRound;
+    }
+}
+// !FUNC 0x00412680 END
+
+// !FUNC 0x004126e0 BEGIN
+/* 4126E0-412711 00031 */
+int CGame::GetPlayerScoreForRanking(uchar slot) const {
+    int score = GetPlayerScoreForMode(slot);
+    if (round.gameType == 2 && !score)
+        score = players[slot].lives - 4;
+    return score;
+}
+// !FUNC 0x004126e0 END
+
+// !FUNC 0x00414250 BEGIN
+/* 414250-41427B 0002B */
+void CGame::SetCommStream(IDSStream* stream) {
+    _Globals::CDSObject_AddRef(stream);
+    commStream.Reset(stream);
+}
+// !FUNC 0x00414250 END
+
+// !FUNC 0x00412930 BEGIN
+/* 412930-412942 00012 */
+uchar CGame::GetPlayerColor(uchar slot) const {
+    return players[slot].color;
+}
+// !FUNC 0x00412930 END
+
+// !FUNC 0x00412910 BEGIN
+/* 412910-412922 00012 */
+const CDsString& CGame::GetPlayerName(uchar slot) const {
+    return players[slot].name;
+}
+// !FUNC 0x00412910 END
+
+// !FUNC 0x00412b60 BEGIN
+/* 412B60-412B8C 0002C */
+void CGame::SendPlayerFire(uchar slot) {
+    if (network) {
+        uchar message[] = {0x0e, slot};
+        network->Send(0, message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412b60 END
+
+// !FUNC 0x00412df0 BEGIN
+/* 412DF0-412E88 00098 */
+void CGame::SendCustomScriptPayload(IDSStream* stream) {
+    if (network) {
+        ScriptMessage message;
+        message.type = 0x15;
+        message.size = static_cast<ushort>(stream->GetSize());
+        stream->Seek(0, 0);
+        stream->ReadBytes(message.payload, message.size);
+        network->Send(0, &message, 3 + message.size, 1);
+    }
+}
+// !FUNC 0x00412df0 END
+
+// !FUNC 0x00413b20 BEGIN
+/* 413B20-413B8F 0006F */
+CDSRegisteredObject* CGame::GetResource(uint) { STUB_BODY(); return 0; }
+// !FUNC 0x00413b20 END
+
+// !FUNC 0x00413200 BEGIN
+/* 413200-413212 00012 */
+CGame::ColorSeed CGame::CopyDefaultPaletteSeed(int team) {
+    return ColorSeed(DAT_004aef24[team]);
+}
+// !FUNC 0x00413200 END
+
+// !FUNC 0x00413220 BEGIN
+/* 413220-413389 00169 */
+void CGame::BuildPaletteLut(uint* palette, ColorSeed tint) {
+    memcpy(palette, DAT_004aeb20, 256 * sizeof(uint));
+    palette[127] = tint.value;
+    for (int i = 0; i < 15; ++i) {
+        reinterpret_cast<uchar*>(&palette[112 + i])[2] = static_cast<uchar>(tint.channels.red + (15 - i) * (255 - tint.channels.red) / 15);
+        reinterpret_cast<uchar*>(&palette[112 + i])[1] = static_cast<uchar>(tint.channels.green + (15 - i) * (255 - tint.channels.green) / 15);
+        reinterpret_cast<uchar*>(&palette[112 + i])[0] = static_cast<uchar>(tint.channels.blue + (15 - i) * (255 - tint.channels.blue) / 15);
+    }
+    for (int i = 0; i < 24; ++i) {
+        reinterpret_cast<uchar*>(&palette[128 + i])[2] = static_cast<uchar>(tint.channels.red - (i + 1) * tint.channels.red / 24);
+        reinterpret_cast<uchar*>(&palette[128 + i])[1] = static_cast<uchar>(tint.channels.green - (i + 1) * tint.channels.green / 24);
+        reinterpret_cast<uchar*>(&palette[128 + i])[0] = static_cast<uchar>(tint.channels.blue - (i + 1) * tint.channels.blue / 24);
+    }
+}
+// !FUNC 0x00413220 END
+
+// !FUNC 0x00413c50 BEGIN
+/* 413C50-413C6F 0001F */
+void CGame::BuildTeamPaletteLut(uint* palette, int team) {
+    BuildPaletteLut(palette, CopyDefaultPaletteSeed(team));
+}
+// !FUNC 0x00413c50 END
+
+// !FUNC 0x00414a80 BEGIN
+/* 414A80-414C51 001D1 */
+CGame::CGame() { STUB_BODY(); }
+// !FUNC 0x00414a80 END
+
+// !FUNC 0x00415ef0 BEGIN
+/* 415EF0-415F57 00067 */
+CGame* CGame::CreateObject() {
+    return new CGame;
+}
+// !FUNC 0x00415ef0 END
 
 // !FUNC 0x00412590 BEGIN
 /* 412590-4125A2 00012 */
@@ -150,7 +281,7 @@ int CGame::CGame_FindScheduledEventIndexByKey(uchar high, uchar low) {
     uint key = (high << 8) + low;
     for (int i = events.size; i != 0; ) {
         --i;
-        if (static_cast<ScheduledEvent*>(events.entries[i])->key == key)
+        if (static_cast<ScheduledEvent*>(events.entries[i])->userData == key)
             return i;
     }
     return -1;
@@ -198,12 +329,45 @@ void CGame::SendChat(uchar, const CDsString&, bool) { STUB_BODY(); }
 
 // !FUNC 0x004144f0 BEGIN
 /* 4144F0-414546 00056 */
-uchar CGame::CGame_DeferTeamScoreSchedulerEvent(uchar param_1, uchar param_2, uint param_3, char param_4) { STUB_BODY(); return 0; }
+void CGame::DeferTeamScoreEvent(uchar team, uchar player, uint delayMs, bool remote) {
+    if (!remote) {
+        ScheduledEvent* event = Scheduler_RegisterEventSlot(-1, delayMs, EventSlot::TrackTime);
+        uint index = event->index;
+        Scheduler_GetEventSlot(index)->userData = (team << 8) + player;
+        events.Insert(event, 0, true);
+    }
+}
 // !FUNC 0x004144f0 END
 
 // !FUNC 0x00414550 BEGIN
 /* 414550-414638 000E8 */
-uchar CGame::CGame_NetSendTeamScoreEvent_t16(uint param_1, uint param_2, uint param_3) { STUB_BODY(); return 0; }
+void CGame::SendTeamScoreEvent(uchar team, uchar player, bool remote) {
+    if (gameType != 6)
+        return;
+    if (team > 2) {
+        if (team == 3) {
+            if (player < 3)
+                countdown += 15;
+            else {
+                int remaining = countdown - 15;
+                countdown = static_cast<ushort>(remaining > 1 ? remaining : 1);
+            }
+        }
+    } else {
+        ScheduledEvent* event = CGame_FindScheduledEventByKey(team, player);
+        if (event) {
+            Scheduler_SetEventLastFireMs(event->index, -1);
+            return;
+        }
+        DeferTeamScoreEvent(team, player, 20000, remote);
+    }
+    if (!remote && network) {
+        uchar message[] = {0x16, team, player};
+        network->Send(0, message, sizeof(message), 1);
+    }
+    if (gaming && reinterpret_cast<ClassRegEntry*>(gaming->GetObjectClassTable())->id == 0x7ed)
+        gaming->PostTeamScoreHudEvent(team, player, remote);
+}
 // !FUNC 0x00414550 END
 
 // !FUNC 0x00414c60 BEGIN
@@ -232,7 +396,7 @@ uchar* CGame::CGame_GetTypeInfo_EventHandler() {
 
 // !FUNC 0x00414ca0 BEGIN
 /* 414CA0-414DCC 0012C */
-void CGame::CGame_dtor(uchar param_1) { STUB_BODY(); }
+CGame::~CGame() { STUB_BODY(); }
 // !FUNC 0x00414ca0 END
 
 // !FUNC 0x00415220 BEGIN
