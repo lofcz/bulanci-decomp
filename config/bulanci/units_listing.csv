@@ -52,7 +52,7 @@ CDSFlxFile,CDSFlxFile
 CDSFont,CDSFont,CDSFont::CDSFont,_Globals::CDSFont
 CDSGZipStream,CDSGZipStream
 CDSGZipStreamData,CDSGZipStreamData
-CDSImage,CDSImage,_Globals::CDSImage
+CDSImage,CDSImage,_Globals::CDSImage,ODSImage,_Globals::ODSImage
 CDSImageMouse,CDSImageMouse
 CDSJpegImage,CDSJpegImage,_Globals::CDSJpegImage
 CDSMemQueue,CDSMemQueue
@@ -150,5 +150,4 @@ IDSInterface,IDSInterface
 IDSSubject,IDSSubject
 IDSUpdated,IDSUpdated
 IDSUserData,IDSUserData
-ODSImage,ODSImage,_Globals::ODSImage
 GameSound,GameSound
