@@ -86,7 +86,7 @@ void CDeath::BindAnimation() {
         collisionEndFrame = static_cast<int>(sequence->frameCount) * 3 / 4;
     BindSequence(sequence);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
-    CGame::BuildPlayerPalette(static_cast<uint*>(GetImage()->GetPaletteBuffer()), actor->GetColor());
+    CGame::BuildPlayerPalette(GetImage()->GetPaletteEntries(), actor->GetColor());
     CDSImage::Point anchor;
     actor->GetAnimationAnchor(&anchor);
     bounds.MoveTo(CDSImage::Point(anchor.x - origin.x, anchor.y - origin.y));

@@ -99,6 +99,7 @@ public:
     bool ValidateStride(char packed);
     void FillBitmapInfoHeader(BITMAPINFOHEADER* out);
     void* GetPaletteBuffer();
+    uint* GetPaletteEntries() { return static_cast<uint*>(GetPaletteBuffer()); }
     void* GetColorPlane();
     CDSColor GetPaletteEntry(int index);
     uint ReadPixel(int x, int y);
