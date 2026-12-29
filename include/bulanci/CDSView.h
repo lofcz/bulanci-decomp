@@ -138,8 +138,8 @@ public:
     virtual void OnEvent(ushort message, uint first, uint second);
 
     enum ViewOptions {
-        Focusable = 1, CenterHorizontally = 4, CenterVertically = 8,
-        CustomCursor = 0x10, ValidateOnExit = 0x40
+        Focusable = 1, Application = 2, CenterHorizontally = 4, CenterVertically = 8,
+        CustomCursor = 0x10, Menu = 0x20, ValidateOnExit = 0x40
     };
     enum ViewFlags {
         Visible = 1, Focused = 2, Disabled = 4, MouseOver = 8, Modal = 0x10,

@@ -88,7 +88,7 @@ public:
     static uchar KeyMask(bool systemKey) { return KeyDown + systemKey; }
     uchar keyState[KeyCount];
 private:
-    enum { AppOptions = Focusable | 0x02 | ValidateOnExit };
+    enum { AppOptions = Focusable | Application | ValidateOnExit };
     enum { Stereo = 2, SampleRate = 22050, BitsPerSample = 16 };
     enum { SurfaceDefault = -1 };
 
