@@ -7,8 +7,11 @@
 
 class IDSStream;
 
-// Each translation unit has its own pointer to the pooled empty string.
-static const wchar_t* cdsEmptyString = L"";
+// Only units that use the fallback own a pointer to the pooled literal.
+static inline const wchar_t* EmptyDsString() {
+    static const wchar_t* empty = L"";
+    return empty;
+}
 
 class CDsString {
     struct Header {
@@ -71,7 +74,7 @@ public:
     CDsString& Replace(int start, int removed, const CDsString& value);
 // !DECL 0x00406390 END
     const wchar_t* c_str() const {
-        return data ? data : cdsEmptyString;
+        return data ? data : EmptyDsString();
     }
 // !DECL 0x0042d770 BEGIN
     CDsString& Format(const wchar_t* format, ...);

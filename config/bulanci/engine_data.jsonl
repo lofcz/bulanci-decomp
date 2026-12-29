@@ -83,7 +83,7 @@
 {"source":"src/bulanci/CScore.cpp","symbol":"?scoreColumns@@3PAHA","size":40}
 {"source":"src/bulanci/CScore.cpp","symbol":"?scoreCaptions@@3PAHA","size":20}
 {"source":"src/bulanci/CGame.cpp","symbol":"_DAT_004aeb20","size":1024}
-{"source":"src/bulanci/CGame.cpp","symbol":"_cdsEmptyString","size":4}
+{"source":"src/bulanci/CGame.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CGame.cpp","symbol":"_DAT_004aef24","size":36}
 {"source":"src/bulanci/CGame.cpp","symbol":"_PTR_DAT_004aef78","size":12}
 {"source":"src/bulanci/CBulanek.cpp","symbol":"_DAT_004aef88","size":16}
@@ -93,7 +93,7 @@
 {"source":"src/bulanci/CDeath.cpp","symbol":"_DAT_004aeff8","size":16}
 {"source":"src/bulanci/CDeath.cpp","symbol":"_DAT_004af008","size":16}
 {"source":"src/bulanci/CLevelScript.cpp","symbol":"_levelOpcodes","size":232}
-{"source":"src/bulanci/CGaming.cpp","symbol":"_cdsEmptyString","size":4}
+{"source":"src/bulanci/CGaming.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CBitmap.cpp","symbol":"_vampireTracks","size":16}
 {"source":"src/bulanci/CBitmap.cpp","symbol":"_playerTracks","size":16}
 {"source":"src/bulanci/CHelpScript.cpp","symbol":"_helpOpcodes","size":32}
@@ -102,7 +102,7 @@
 {"source":"src/bulanci/CKeybShow.cpp","symbol":"_localizedScanCodes","size":12}
 {"source":"src/bulanci/CKeybShow.cpp","symbol":"_bindingLabelIndices","size":44}
 {"source":"src/bulanci/CHistoryScript.cpp","symbol":"_historyOpcodes","size":32,"folded":{"?HhAddChildToParentView@CHistoryScript@@SAHPAVCDSScript@@@Z":"?HhAddChildToParentView@CHelpScript@@SAHPAVCDSScript@@@Z"}}
-{"source":"src/bulanci/CPoemScroller.cpp","symbol":"_cdsEmptyString","size":4}
+{"source":"src/bulanci/CPoemScroller.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CGunMouse.cpp","symbol":"_DAT_004af900","size":12}
 {"source":"src/bulanci/CMenu.cpp","symbol":"_DAT_004af90c","size":24}
 {"source":"src/bulanci/CPanel.cpp","symbol":"_DAT_004af924","size":16}
@@ -114,14 +114,14 @@
 {"source":"src/bulanci/CDSApp.cpp","symbol":"_PTR_u_Windowed_004afc9c","size":4}
 {"source":"src/bulanci/CDSApp.cpp","symbol":"_PTR_DAT_004afca0","size":4}
 {"source":"src/bulanci/CDSApp.cpp","symbol":"_PTR_DAT_004afca4","size":4}
-{"source":"src/bulanci/CDsString.cpp","symbol":"_cdsEmptyString","size":4}
+{"source":"src/bulanci/CDsString.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CDate.cpp","symbol":"_daysBeforeMonth","size":52}
-{"source":"src/bulanci/CDSClassRegistry.cpp","symbol":"_cdsEmptyString","size":4}
-{"source":"src/bulanci/CDSStreamException.cpp","symbol":"_cdsEmptyString","size":4}
+{"source":"src/bulanci/CDSClassRegistry.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
+{"source":"src/bulanci/CDSStreamException.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CDSFileFind.cpp","symbol":"?emptyFindPattern@@3PB_WB","size":4}
-{"source":"src/bulanci/CDSFileStream.cpp","symbol":"_cdsEmptyString","size":4}
-{"source":"src/bulanci/CDSResourceException.cpp","symbol":"_cdsEmptyString","size":4}
-{"source":"src/bulanci/CDSApiException.cpp","symbol":"_cdsEmptyString","size":4}
+{"source":"src/bulanci/CDSFileStream.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
+{"source":"src/bulanci/CDSResourceException.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
+{"source":"src/bulanci/CDSApiException.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CDSImage.cpp","symbol":"_DAT_004b0030","size":32}
 {"source":"src/bulanci/CDSImage.cpp","symbol":"_DAT_004b0050","size":32,"next":"?pixelOps_004b0070@@3PAUPixelOps@@A"}
 {"source":"src/bulanci/CDSImage.cpp","symbol":"?pixelOps_004b0070@@3PAUPixelOps@@A","size":64,"callbacks":"PixelOps"}
@@ -132,7 +132,7 @@
 {"source":"src/bulanci/CDSDirectXException.cpp","symbol":"?directDrawErrors@@3PAUDirectXError@@A","size":864}
 {"source":"src/bulanci/CDSDirectXException.cpp","symbol":"?directSoundErrors@@3PAUDirectXError@@A","size":136,"anchor":"?directDrawErrors@@3PAUDirectXError@@A"}
 {"source":"src/bulanci/CDSDirectXException.cpp","symbol":"?directPlayErrors@@3PAUDirectXError@@A","size":424,"anchor":"?directDrawErrors@@3PAUDirectXError@@A"}
-{"source":"src/bulanci/CDSDirectXException.cpp","symbol":"_cdsEmptyString","size":4}
+{"source":"src/bulanci/CDSDirectXException.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?opaque@CDSRasterBlit@@3PAP6AXPBURECT@@0PAXPBXHH22@ZA","size":256}
 {"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?keyed@CDSRasterBlit@@3PAP6AXPBURECT@@0PAXPBXHH2I@ZA","size":256}
 {"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?opacity@CDSRasterBlit@@3PAP6AXPBURECT@@0PAXPBXHH2II@ZA","size":256}

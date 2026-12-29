@@ -193,7 +193,7 @@ CDsString CDsString::GetPathExtension() const {
 // !FUNC 0x0042d3f0 BEGIN
 int CDsString::Compare(const wchar_t* text) const {
     return wcscmp(c_str(),
-                  text ? text : cdsEmptyString);
+                  text ? text : EmptyDsString());
 }
 // !FUNC 0x0042d3f0 END
 
@@ -216,7 +216,7 @@ CDsString& CDsString::operator=(const CDsString& other) {
 
 // !FUNC 0x0042d510 BEGIN
 CDsString& CDsString::Assign(const wchar_t* text) {
-    int length = static_cast<int>(wcslen(text ? text : cdsEmptyString));
+    int length = static_cast<int>(wcslen(text ? text : EmptyDsString()));
     if (data && length <= header()->capacity && header()->references == 1) {
         if (length)
             memcpy(data, text, length * sizeof(wchar_t));
@@ -547,7 +547,7 @@ CDsString& CDsString::Replace(int start, int removed, const wchar_t* text, int l
 /* 42E4E0-42E62B 0014B */
 void CDsString::WriteLine(IDSStream* stream, const wchar_t* separator) const {
     stream->WriteBytes(CDsNarrowConversion(c_str()).text, Length());
-    int length = static_cast<int>(wcslen(separator ? separator : cdsEmptyString));
-    stream->WriteBytes(CDsShortNarrowConversion(separator ? separator : cdsEmptyString).text, length);
+    int length = static_cast<int>(wcslen(separator ? separator : EmptyDsString()));
+    stream->WriteBytes(CDsShortNarrowConversion(separator ? separator : EmptyDsString()).text, length);
 }
 // !FUNC 0x0042e4e0 END

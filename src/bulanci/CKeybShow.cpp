@@ -1,6 +1,11 @@
-#include <globals.h>
+#include "CKeybShow.h"
+#include "CListBox.h"
+#include "CButton.h"
+#include "CStaticText.h"
+#include "CDSClassRegistry.h"
+#include "CDSStaticTexts.h"
+#include <string.h>
 
-// Keep the keyboard tables together before CDsString's per-unit empty string.
 extern "C" {
 const wchar_t* scanCodeNames[256] = {
     L"", L"Esc", L"1", L"2", L"3", L"4", L"5", L"6",
@@ -44,13 +49,6 @@ uchar localizedScanCodes[] = { 0xcb, 0xcd, 0xc8, 0xd0, 0x39, 0x4f, 0x52, 0x4b, 0
 uint bindingLabelIndices[] = { 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76 };
 }
 
-#include "CKeybShow.h"
-#include "CButton.h"
-#include "CStaticText.h"
-#include "CDSClassRegistry.h"
-#include "CDSStaticTexts.h"
-#include <string.h>
-
 // !FUNC 0x0047b740 BEGIN
 ClassRegEntry keybShowClass(0x7e9, &DAT_004b335c, CKeybShow::CreateObject);
 // !FUNC 0x0047b740 END
@@ -72,13 +70,13 @@ CDsString CKeybShow::BindingLabel(uchar code) {
 static inline void AppendBinding(CDsString& text, const CDsString& label) {
     int start = text.Length();
     int length = label.Length();
-    const wchar_t* value = label.c_str();
+    const wchar_t* value = label.Data() ? label.Data() : emptyListText;
     text.Replace(start, 0, value, length);
 }
 
 static inline void AppendBinding(CDsString& text, const wchar_t* separator) {
     int start = text.Length();
-    const wchar_t* value = separator ? separator : cdsEmptyString;
+    const wchar_t* value = separator ? separator : emptyListText;
     text.Replace(start, 0, value, wcslen(value));
 }
 
