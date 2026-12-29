@@ -17,6 +17,10 @@ class CDSQueue {
     // !DECL 0x0042ee40 END
 
 public:
+    CDSQueue() : records(0), capacity(0), count(0), head(0) {}
+    ~CDSQueue() { SetCapacity(0); }
+    int GetCount() const { return count; }
+
     // !DECL 0x0042f5c0 BEGIN
     /* 42F5C0 */ bool Init(int newCapacity);
     // !DECL 0x0042f5c0 END
