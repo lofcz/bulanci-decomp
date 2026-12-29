@@ -734,7 +734,7 @@ void CDSApp::AssignResourceIndexSlot(int index, CDSObject* resource) {
             DAT_004b7c10.entries[i] = 0;
     }
     if (DAT_004b7c10.entries[index])
-        CDSSimpleException::CDSSimpleException_Throw(0x12, 0x12);
+        CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::RegistrationFailed, CDSSimpleException::CannotRegister);
     DAT_004b7c10.entries[index] = resource;
     ++DAT_004b7bf8;
 }
@@ -814,7 +814,7 @@ void CDSApp::DirtyRectList::Resize(int length) {
 void CDSApp::DirtyRectList::EnsureCapacity(int length) {
     if (capacity < length) {
         if (!growth)
-            CDSSimpleException::CDSSimpleException_Throw(11, 13);
+            CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::CollectionError, CDSSimpleException::CannotGrow);
         Resize((static_cast<uint>(length) / growth + 1) * growth);
     }
 }

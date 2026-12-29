@@ -527,7 +527,7 @@ int CLevelScript::OpSetTimerDelay(CDSScript* script) {
 // !FUNC 0x00416d30 BEGIN
 /* 416D30-416D43 00013 */
 int CLevelScript::CLevelScriptOpExt_IsServer(CDSScript* script) {
-    return !static_cast<CLevelScript*>(script)->game->ChatColor();
+    return !static_cast<CLevelScript*>(script)->game->FirstLocalPlayer();
 }
 // !FUNC 0x00416d30 END
 
@@ -554,7 +554,7 @@ int CLevelScript::OpSetCommStream(CDSScript* script) {
 int CLevelScript::CLevelScriptOpExt_IsNet(CDSScript* script) {
     const CGame* game = static_cast<CLevelScript*>(script)->game;
     if (game->HasNetwork())
-        return game->ChatColor() ? 2 : 1;
+        return game->FirstLocalPlayer() ? 2 : 1;
     return 0;
 }
 // !FUNC 0x00416d90 END

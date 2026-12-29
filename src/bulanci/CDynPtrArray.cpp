@@ -44,7 +44,7 @@ int CDynPtrArray::Find(void* const* key, Compare compare, int length) const {
 void CDynPtrArray::EnsureCapacity(int capacity) {
     if (static_cast<int>(count) < capacity) {
         if (!growth)
-            CDSSimpleException::CDSSimpleException_Throw(11, 13);
+            CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::CollectionError, CDSSimpleException::CannotGrow);
         CDSPtrSlotVec_Resize((static_cast<uint>(capacity) / growth + 1) * growth);
     }
 }

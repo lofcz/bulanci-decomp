@@ -62,7 +62,7 @@ void CDSCollection::CDSCollection_Resize(int size, bool release) {
 void CDSCollection::EnsureCapacity(int size) {
     if (size > capacity) {
         if (growth <= 0)
-            CDSSimpleException::CDSSimpleException_Throw(11, 13);
+            CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::CollectionError, CDSSimpleException::CannotGrow);
         CDSCollection_Resize((size / growth + 1) * growth, true);
     }
 }

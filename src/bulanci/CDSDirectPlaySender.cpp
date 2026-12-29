@@ -24,11 +24,9 @@ void CDSDirectPlaySender::Bind(DirectPlayConnection* peer, uint player) {
 // !FUNC 0x0043ad20 BEGIN
 /* 43AD20-43AE1C 000FC */
 void CDSDirectPlaySender::Run() {
-    const DWORD waitForever = 0xffffffff;
-    const DWORD waitFailed = 0xffffffff;
     bool locked = false;
     for (;;) {
-        if (WaitForSingleObject(wakeEvent, waitForever) == waitFailed)
+        if (WaitForSingleObject(wakeEvent, INFINITE) == WAIT_FAILED)
             CDSApiException::CDSApiException_ThrowFromGetLastError();
         if (stopping)
             return;

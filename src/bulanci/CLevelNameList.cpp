@@ -90,7 +90,7 @@ void CDSArray<T>::Resize(int requested) {
 void CLevelNameList::EnsureCapacity(int requested) {
     if (capacity < requested) {
         if (!growth)
-            CDSSimpleException::CDSSimpleException_Throw(11, 13);
+            CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::CollectionError, CDSSimpleException::CannotGrow);
         Resize((requested / growth + 1) * growth);
     }
 }
