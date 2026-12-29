@@ -274,9 +274,12 @@ class VerifyOwnerTest(unittest.TestCase):
 
     def test_runtime_calls_require_external_functions(self):
         table, = struct.unpack_from("<I", self.obj, 8)
+        data = next(s.index for s in self.coff.sections.values() if s.name == ".rdata")
         for name in ("___CxxFrameHandler3", "@__security_check_cookie@4", "??3@YAXPAX@Z"):
             record = table + 18 * self.coff.symbol(name).index
-            for offset, fmt, value in ((8, "I", 4), (12, "h", -1), (14, "H", 0), (16, "B", 3)):
+            for offset, fmt, value in (
+                (8, "I", 4), (12, "h", -1), (12, "h", data), (14, "H", 0), (16, "B", 3)
+            ):
                 raw = bytearray(self.obj)
                 struct.pack_into("<" + fmt, raw, record + offset, value)
                 self.reject(bytes(raw), self.row, self.trusted)

@@ -283,6 +283,14 @@ def _verify_pair(obj, ans, h_va, trusted, conflicts, parent_bindings=None):
                     and sym.type == (32 if s is code else 0),
                     "invalid external " + sym.name,
                 )
+                if s is code and sym.section:
+                    body = c.sections[sym.section]
+                    need(
+                        body.name == ".text" and body.selection in (1, 2)
+                        and body.flags & 0xE0000020 == 0x60000020
+                        and [a for a in body.symbols if a.type == 32] == [sym],
+                        "invalid cleanup definition " + sym.name,
+                    )
     prove_cleanups(code, h, data)
     start = h_va - h.value
     need(start + code.size <= va or va + primary.size <= start, "parent/child overlap")
