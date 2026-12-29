@@ -23,6 +23,7 @@ public:
 	// Each endpoint occupies two adjacent LONGs in the Win32 rectangle.
 	struct Corner {
 		long x, y;
+		void Set(long left, long top) { x = left; y = top; }
 		void Set(const Corner& point) { x = point.x; y = point.y; }
 		bool operator==(const Corner& point) const { return x == point.x && y == point.y; }
 	};

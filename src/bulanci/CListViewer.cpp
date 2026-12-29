@@ -18,10 +18,8 @@ int CScroller::GetScrollbarThickness() {
 // !FUNC 0x00404180 BEGIN
 /* 404180-4041D5 00055 */
 void CScroller::GetContentRect(CDSRect* rect) {
-    CDSImage::Point origin(screenBounds.left + 3, screenBounds.top + 3);
-    rect->SetOrigin(origin);
-    CDSImage::Point corner(screenBounds.right - 3, screenBounds.bottom - 3);
-    rect->SetCorner(corner.x, corner.y);
+    rect->SetOrigin(screenBounds.left + 3, screenBounds.top + 3);
+    rect->BottomRight().Set(screenBounds.right - 3, screenBounds.bottom - 3);
     int thickness = GetScrollbarThickness();
     if (horizontal->viewFlags & Visible)
         rect->bottom -= thickness;
@@ -52,7 +50,7 @@ void CListViewer::GetVisibleRect(CDSRect* rect) {
     ContentSize client;
     CListViewer_GetContentAreaSize(&client);
     rect->SetOrigin(scroll);
-    rect->SetSize(CDSImage::Point(client.width, client.height));
+    rect->BottomRight().Set(rect->left + client.width, rect->top + client.height);
 }
 // !FUNC 0x00404240 END
 
