@@ -24,7 +24,38 @@ namespace {
     };
 }
 
-extern "C" int (__cdecl *levelOpcodes[58])(CDSScript*);
+static int (__cdecl *levelOpcodes[])(CDSScript*) = {
+    CLevelScript::OpCreateAnim, CLevelScript::OpCreateBitmap,
+    CLevelScript::OpCreateObstacle, CLevelScript::OpSetObstacleBounds,
+    CLevelScript::OpSetDepthOffset, CLevelScript::OpInsertPlayers,
+    CLevelScript::OpInsertView, CLevelScript::OpSetInsertMode,
+    CLevelScript::OpLoadPreface, CLevelScript::OpSetMusic,
+    CLevelScript::OpSetActive, CLevelScript::OpBindToSlot,
+    CLevelScript::OpResortDepth, CLevelScript::OpTranslateTo,
+    CLevelScript::OpShowView, CLevelScript::OpHideView,
+    CLevelScript::OpEvalSeq3, CLevelScript::OpGetSlot,
+    CLevelScript::OpSetAnim, CLevelScript::OpPauseAnim,
+    CLevelScript::OpPlaySlotSound, CLevelScript::OpSetAnimStopFrame,
+    CLevelScript::OpFireShot, CLevelScript::OpRegisterTimer,
+    CLevelScript::OpResumeTimer, CLevelScript::OpSuspendTimer,
+    CLevelScript::OpReleaseTimer, CLevelScript::OpSetTimerDelay,
+    CLevelScript::OpDefineDangerZone, CLevelScript::CLevelScriptOpExt_IsServer,
+    CLevelScript::OpStrmSend, CLevelScript::OpSetCommStream,
+    CLevelScript::CLevelScriptOpExt_IsNet, CLevelScript::OpSetOpacity,
+    CLevelScript::OpSetViewImage, CLevelScript::OpPlayAnim,
+    CLevelScript::OpSetTimerData, CLevelScript::OpGetTimerData,
+    CLevelScript::OpDefineTraceArea, CLevelScript::OpKillObject,
+    CLevelScript::OpTeleportPlayerTo, CLevelScript::OpRemoveView,
+    CLevelScript::OpIsAnimationPlaying, CLevelScript::OpSeekAnim,
+    CLevelScript::OpNewCollection, CLevelScript::OpCollectionCount,
+    CLevelScript::OpCollectionResize, CLevelScript::OpCollectionGet,
+    CLevelScript::OpArraySet, CLevelScript::OpCollectionRemove,
+    CLevelScript::OpCollectionInsert, CLevelScript::OpFreeObject,
+    CLevelScript::OpGetResource, CLevelScript::OpFireShotEx,
+    CLevelScript::OpEnableFireThrough, CLevelScript::OpInsertVampires,
+    CLevelScript::OpInsertOpponent, CLevelScript::OpCreateMine,
+};
+STATIC_ASSERT(sizeof(levelOpcodes) / sizeof(levelOpcodes[0]) == 58);
 // !PROLOGUE END
 
 // !FUNC 0x0041f5d0 BEGIN
