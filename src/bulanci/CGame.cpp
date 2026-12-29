@@ -601,35 +601,35 @@ CDSObject* CGame::GetResource(uint id) {
     return dsApp->resources->GetResource(id, 0);
 }
 
-CGame::ColorSeed CGame::CopyDefaultPaletteSeed(int team) {
-    return ColorSeed(playerTints[team]);
+CDSColor CGame::GetPlayerTint(int team) {
+    return CDSColor(playerTints[team]);
 }
 
-void CGame::BuildPaletteLut(uint* palette, ColorSeed tint) {
+void CGame::BuildPaletteLut(uint* palette, CDSColor tint) {
     enum { TintIndex = 127, Highlights = 15, Shadows = 24 };
     memcpy(palette, basePlayerPalette, sizeof(basePlayerPalette));
     CDSColor* colors = reinterpret_cast<CDSColor*>(palette);
     colors[TintIndex].value = tint.value;
     for (int i = 0; i < Highlights; ++i) {
         colors[TintIndex - Highlights + i].red =
-            tint.channels.red + (Highlights - i) * (255 - tint.channels.red) / Highlights;
+            tint.red + (Highlights - i) * (255 - tint.red) / Highlights;
         colors[TintIndex - Highlights + i].green =
-            tint.channels.green + (Highlights - i) * (255 - tint.channels.green) / Highlights;
+            tint.green + (Highlights - i) * (255 - tint.green) / Highlights;
         colors[TintIndex - Highlights + i].blue =
-            tint.channels.blue + (Highlights - i) * (255 - tint.channels.blue) / Highlights;
+            tint.blue + (Highlights - i) * (255 - tint.blue) / Highlights;
     }
     for (int i = 0; i < Shadows; ++i) {
         colors[TintIndex + 1 + i].red =
-            tint.channels.red - (i + 1) * tint.channels.red / Shadows;
+            tint.red - (i + 1) * tint.red / Shadows;
         colors[TintIndex + 1 + i].green =
-            tint.channels.green - (i + 1) * tint.channels.green / Shadows;
+            tint.green - (i + 1) * tint.green / Shadows;
         colors[TintIndex + 1 + i].blue =
-            tint.channels.blue - (i + 1) * tint.channels.blue / Shadows;
+            tint.blue - (i + 1) * tint.blue / Shadows;
     }
 }
 
 void CGame::BuildTeamPaletteLut(uint* palette, int team) {
-    BuildPaletteLut(palette, CopyDefaultPaletteSeed(team));
+    BuildPaletteLut(palette, GetPlayerTint(team));
 }
 
 CGame::CGame() {

@@ -12,7 +12,7 @@ public:
     enum { ClassId = 0x7f3 };
     enum { DirectionMask = 3, Blast = 0x80 };
 
-    virtual void QueuePlayback(void* entries);
+    virtual void QueuePlayback(CDynPtrArray* entries);
     virtual void OnDirty(CDSImage::Raster* image, const RECT* areas, uint count);
     virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
     virtual void OnFrameTime(CDSImage::Raster* image, ushort time);

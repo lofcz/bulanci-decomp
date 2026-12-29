@@ -49,7 +49,7 @@ public:
     virtual RECT* GetWorldCollisionRect(RECT* result) const;
     virtual int GetSpatialBucketKey() const;
     virtual void Render() {}
-    virtual void QueuePlayback(void*) {}
+    virtual void QueuePlayback(CDynPtrArray*) {}
     static void* __cdecl CreateObject();
     virtual void CDSView_SetRect(CDSRect* rect);
     virtual void OnEvent(ushort message, uint first, uint second);

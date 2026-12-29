@@ -6,6 +6,7 @@
 #include "CDSUpdatedItem.h"
 #include "IDSStream.h"
 class CDSAudioBank;
+class CDSCollection;
 class IDSAudioSource;
 class CPauseDlg;
 
@@ -117,14 +118,10 @@ public:
     void OnRemoteRespawn(uchar slot, uchar direction, const int* position);
     void OnRemotePrimaryAction(uchar slot);
     struct ShotOrigin { int x, y; };
-    struct BulletFrameSet {
-        uchar unknown00[8];
-        CDSObject** images;
-    };
     void TriggerLevelScriptSound(uchar slot, int sound);
     void SpawnBulletAndPlaySound(const ShotOrigin& origin, uchar direction, uchar slot, uchar flags,
-                                            const RECT* area, const BulletFrameSet* custom);
-    IDSImage* LookupBulletFrameStrip(uchar direction, const BulletFrameSet* custom, uchar kind);
+                                            const RECT* area, const CDSCollection* frames);
+    IDSImage* LookupBulletFrameStrip(uchar direction, const CDSCollection* frames, uchar kind);
     CGameView* SpatialQuery(const CDSRect& proposed, const CDSRect& previous, CDSRect* overlap,
                                          bool includePrevious, bool excludeFlagged);
     void PostTeamScoreHudEvent(uchar bonus, uchar player, uchar remote);

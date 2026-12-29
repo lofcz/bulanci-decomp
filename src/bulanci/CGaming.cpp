@@ -1,4 +1,5 @@
 #include "CGaming.h"
+#include "CDSCollection.h"
 #include "CDSAllocator.h"
 #include "CDSVideoPlayer.h"
 #include <string.h>
@@ -58,11 +59,11 @@ void CGaming::TriggerLevelScriptSound(uchar slot, int sound) {
 }
 
 void CGaming::SpawnBulletAndPlaySound(const ShotOrigin& origin, uchar direction, uchar slot, uchar flags,
-                                     const RECT* area, const BulletFrameSet* custom) {
+                                     const RECT* area, const CDSCollection* frames) {
     PostEvent(CDSEventRecord::Notify, GameEvent::RemoveExpiredShots, 0, 0);
     uchar kind = flags & ShotMask;
     if (kind) {
-        CShot* shot = new CShot(origin, this, direction, slot, kind - 1, custom);
+        CShot* shot = new CShot(origin, this, direction, slot, kind - 1, frames);
         shots.Insert(shot, 0, true);
         CGaming_AddEntity(shot, GameLayer::ByDepth);
     }
@@ -423,10 +424,10 @@ void CGaming::PostOpposingHudEvent(uchar bonus, uchar player, uchar remote) {
     }
 }
 
-IDSImage* CGaming::LookupBulletFrameStrip(uchar direction, const BulletFrameSet* custom, uchar kind) {
-    if (!custom)
-        return bulletFrames[direction + kind * 4];
-    return static_cast<IDSImage*>(custom->images[direction]->TryCast(IDSImage::InterfaceId));
+IDSImage* CGaming::LookupBulletFrameStrip(uchar direction, const CDSCollection* frames, uchar kind) {
+    if (!frames)
+        return bulletFrames[direction + kind * GameDirection::Count];
+    return static_cast<CDSObject*>((*frames)[direction])->TryCast<IDSImage>();
 }
 
 void CGaming::OnRemoteReload(uchar slot) {

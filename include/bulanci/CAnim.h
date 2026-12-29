@@ -16,7 +16,7 @@ public:
     CAnim();
     virtual ClassRegEntry* GetObjectClassTable();
     CAnim(int x, int y, IDSVideoSource* source, int flags);
-    virtual void QueuePlayback(void* pauseList);
+    virtual void QueuePlayback(CDynPtrArray* entries);
 };
 
 STATIC_ASSERT(sizeof(CAnim) == 0xf0);

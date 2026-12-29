@@ -501,9 +501,9 @@ void* __cdecl CButton::CreateObject() {
 }
 
 CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId,
-                 bool isDefault, int sound, void* imageResources) {
+                 bool isDefault, int sound, const uint* imageResources) {
     IDSStorage* catalog = dsApp->resources;
-    const uint* ids = static_cast<const uint*>(imageResources);
+    const uint* ids = imageResources;
     if (!ids)
         ids = buttonImageKeys;
     for (int i = 0; i < ImageCount; ++i)

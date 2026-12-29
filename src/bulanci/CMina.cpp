@@ -31,10 +31,10 @@ ClassRegEntry* CMina::GetObjectClassTable() {
     return &mineClass;
 }
 
-void CMina::QueuePlayback(void* scheduler) {
-    CAnim::QueuePlayback(scheduler);
+void CMina::QueuePlayback(CDynPtrArray* entries) {
+    CAnim::QueuePlayback(entries);
     if (!Scheduler_GetEventSlot(ArmTimer)->IsSuspended())
-        PauseEntry::Append(static_cast<CDynPtrArray*>(scheduler), PauseEntry::Timer, Scheduler_GetEventSlot(ArmTimer));
+        PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(ArmTimer));
 }
 
 void* CMina::CreateObject() {

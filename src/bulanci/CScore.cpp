@@ -133,7 +133,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         y = 452;
         for (uchar other = 0; other < GameSlot::PlayerCount; ++other) {
             if (static_cast<int>(game->players[slot].scoreBySlot[other]) > 0) {
-                colors[1] = CGame::CopyDefaultPaletteSeed(game->GetPlayerColor(other)).value;
+                colors[1] = CGame::GetPlayerTint(game->GetPlayerColor(other)).value;
                 if (colors[1] == 0x5f5f5f)
                     colors[1] = 0x2f2f2f;
                 CDsString amount;

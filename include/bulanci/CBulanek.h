@@ -66,7 +66,7 @@ public:
         CDSRect& hitbox, const CDSRect& previousHitbox);
     bool SetFacingTrack(int direction, bool play);
     virtual ~CBulanek();
-    virtual void QueuePlayback(void* scheduler);
+    virtual void QueuePlayback(CDynPtrArray* entries);
     bool StepMovementAndCollision();
     virtual void OnDirty(CDSImage::Raster* image, const RECT* areas, uint count);
     bool TeleportTo(int x, int y, bool force);

@@ -47,15 +47,8 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     };
 #pragma pack(pop)
     typedef IDSUpdated::EventSlot ScheduledEvent;
-    union ColorSeed {
-        uint value;
-        struct Channels { uchar blue, green, red, alpha; } channels;
-        explicit ColorSeed(uint color) : value(color) {}
-        ColorSeed(const ColorSeed& color) : value(color.value) {}
-    };
     STATIC_ASSERT(sizeof(Player) == 0x23);
     STATIC_ASSERT(sizeof(Slot) == 0x0d);
-    STATIC_ASSERT(sizeof(ColorSeed) == 4);
 
     uchar sessionState;
     CBulanciConfigStore config;
@@ -115,8 +108,8 @@ public:
     void SetSelectedLevel(CDsString name, IDSEventHandler* except);
     CBulanciConfigStore::Level* FindResourceByName(CDsString name);
     CDSObject* GetResource(uint id);
-    static ColorSeed CopyDefaultPaletteSeed(int team);
-    static void BuildPaletteLut(uint* palette, ColorSeed tint);
+    static CDSColor GetPlayerTint(int team);
+    static void BuildPaletteLut(uint* palette, CDSColor tint);
     static void BuildTeamPaletteLut(uint* palette, int team);
     uchar GetMaxAmmoForKind(uchar kind) const;
     uchar GetPlayerColor(uchar slot) const;

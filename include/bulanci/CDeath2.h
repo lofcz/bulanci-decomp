@@ -8,7 +8,7 @@ class CDeath2 : public CAnim {
 public:
     enum { ClassId = 0x81e };
 
-    virtual void QueuePlayback(void* entries);
+    virtual void QueuePlayback(CDynPtrArray* entries);
     virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
     virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
     virtual ClassRegEntry* GetObjectClassTable();

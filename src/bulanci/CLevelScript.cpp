@@ -734,7 +734,7 @@ int CLevelScript::OpFireShotEx(CDSScript* script) {
     uchar direction = static_cast<uchar>(script->ReadSubExpr());
     uchar slot = static_cast<uchar>(script->ReadSubExpr());
     uchar flags = static_cast<uchar>(script->ReadSubExpr());
-    const CGaming::BulletFrameSet* frames = reinterpret_cast<const CGaming::BulletFrameSet*>(script->ReadSubExpr());
+    const CDSCollection* frames = script->ReadPointer<const CDSCollection>();
     const RECT* source = slot < GameSlot::None
         ? &level->gaming->CGaming_GetObjectAtSlotSafe(slot)->GetBounds() : NULL;
     level->gaming->SpawnBulletAndPlaySound(position, direction, slot, flags, source, frames);

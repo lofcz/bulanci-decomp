@@ -32,7 +32,7 @@ public:
     virtual void Render();
     static void* __cdecl CreateObject();
     CButton(CDSImage::Point location, CDsString caption, ushort command, bool isDefault,
-            int clickSound, void* imageResources);
+            int clickSound, const uint* imageResources);
 };
 
 STATIC_ASSERT(sizeof(CButton) == 0x98);

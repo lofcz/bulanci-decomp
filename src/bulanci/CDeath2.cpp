@@ -32,7 +32,7 @@ void* __cdecl CDeath2::CreateObject() {
     return new CDeath2;
 }
 
-void CDeath2::QueuePlayback(void* entries) {
+void CDeath2::QueuePlayback(CDynPtrArray* entries) {
     CAnim::QueuePlayback(entries);
 }
 

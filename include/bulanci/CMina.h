@@ -20,7 +20,7 @@ public:
     virtual void OnShow(uchar shown);
     CMina();
     virtual ClassRegEntry* GetObjectClassTable();
-    virtual void QueuePlayback(void* scheduler);
+    virtual void QueuePlayback(CDynPtrArray* entries);
     static void* CreateObject();
     virtual ~CMina();
     virtual void OnTimer(uint index);
