@@ -8,13 +8,57 @@
 struct IDirectSound;
 struct IDirectSoundBuffer;
 
-class CDSDSPtr {
-protected:
-    IDirectSound* device;
+struct tWAVEFORMATEX;
+
+// DirectSound COM slots follow the bundled DirectX SDK dsound.h.
+struct SoundComObject {
+    virtual HRESULT __stdcall QueryInterface(const void* type, void** object) = 0;
+    virtual ulong __stdcall AddRef() = 0;
+    virtual ulong __stdcall Release() = 0;
 };
+struct SoundBufferDesc {
+    DWORD size;
+    DWORD flags;
+    DWORD bytes;
+    DWORD reserved;
+    tWAVEFORMATEX* format;
+};
+struct IDirectSound : SoundComObject {
+    virtual HRESULT __stdcall CreateSoundBuffer(const SoundBufferDesc*, IDirectSoundBuffer**, SoundComObject*) = 0;
+    virtual HRESULT __stdcall GetCaps(void*) = 0;
+    virtual HRESULT __stdcall DuplicateSoundBuffer(IDirectSoundBuffer*, IDirectSoundBuffer**) = 0;
+    virtual HRESULT __stdcall SetCooperativeLevel(HWND, DWORD) = 0;
+    virtual HRESULT __stdcall Compact() = 0;
+    virtual HRESULT __stdcall GetSpeakerConfig(DWORD*) = 0;
+    virtual HRESULT __stdcall SetSpeakerConfig(DWORD) = 0;
+    virtual HRESULT __stdcall Initialize(const void*) = 0;
+};
+struct IDirectSoundBuffer : SoundComObject {
+    virtual HRESULT __stdcall GetCaps(void*) = 0;
+    virtual HRESULT __stdcall GetCurrentPosition(DWORD*, DWORD*) = 0;
+    virtual HRESULT __stdcall GetFormat(tWAVEFORMATEX*, DWORD, DWORD*) = 0;
+    virtual HRESULT __stdcall GetVolume(long*) = 0;
+    virtual HRESULT __stdcall GetPan(long*) = 0;
+    virtual HRESULT __stdcall GetFrequency(DWORD*) = 0;
+    virtual HRESULT __stdcall GetStatus(DWORD*) = 0;
+    virtual HRESULT __stdcall Initialize(IDirectSound*, const void*) = 0;
+    virtual HRESULT __stdcall Lock(DWORD, DWORD, void**, DWORD*, void**, DWORD*, DWORD) = 0;
+    virtual HRESULT __stdcall Play(DWORD, DWORD, DWORD) = 0;
+    virtual HRESULT __stdcall SetCurrentPosition(DWORD) = 0;
+    virtual HRESULT __stdcall SetFormat(const tWAVEFORMATEX*) = 0;
+    virtual HRESULT __stdcall SetVolume(long) = 0;
+    virtual HRESULT __stdcall SetPan(long) = 0;
+    virtual HRESULT __stdcall SetFrequency(DWORD) = 0;
+    virtual HRESULT __stdcall Stop() = 0;
+    virtual HRESULT __stdcall Unlock(void*, DWORD, void*, DWORD) = 0;
+    virtual HRESULT __stdcall Restore() = 0;
+};
+
+class CDSDSPtr {};
 
 class CDSDirectSound : public CDSObject::VirtualBase, public IDSUpdated,
                        public IDSEventHandler, public IDSRunnable, public CDSDSPtr {
+    IDirectSound* device;
     IDirectSoundBuffer* primaryBuffer;
     uint bufferSize;
     ushort channels;
