@@ -1,13 +1,25 @@
 #include "CDSException.h"
 
+extern "C" const CDSObject::Vtable CDSException_vftable;
+
 // !FUNC 0x0042fff0 BEGIN
 /* 42FFF0-430000 00010 */
-uchar CDSException::CDSException_ReleaseViaFlag(int* param_1) { STUB_BODY(); return 0; }
+void CDSException::CDSException_ReleaseViaFlag() {
+    if (autoDelete)
+        objectVtable->destroy(this, 1);
+}
 // !FUNC 0x0042fff0 END
 
 // !FUNC 0x00434a10 BEGIN
 /* 434A10-434A28 00018 */
-uchar CDSException::CDSException_InitBaseFields(uint* param_1) { STUB_BODY(); return 0; }
+CDSException* CDSException::CDSException_InitBaseFields() {
+    objectVtable = &CDSException_vftable;
+    errorCode = 0;
+    autoDelete = 1;
+    cachedMessage = 0;
+    messageIndex = 0;
+    return this;
+}
 // !FUNC 0x00434a10 END
 
 // !FUNC 0x00434a30 BEGIN
@@ -19,12 +31,24 @@ uchar* CDSException::CDSException_GetTypeInfo() {
 
 // !FUNC 0x00434a40 BEGIN
 /* 434A40-434A67 00027 */
-void CDSException::CDSException_InitFields(uint param_1, uint param_2, uchar param_3) { STUB_BODY(); }
+CDSException* CDSException::CDSException_InitFields(uint code, uint index, uchar release) {
+    objectVtable = &CDSException_vftable;
+    errorCode = code;
+    autoDelete = release;
+    cachedMessage = 0;
+    messageIndex = index;
+    return this;
+}
 // !FUNC 0x00434a40 END
 
 // !FUNC 0x00434ae0 BEGIN
 /* 434AE0-434AFF 0001F */
-void* CDSException::CDSException_DtorScalar(uchar param_1) { STUB_BODY(); return 0; }
+void* CDSException::CDSException_DtorScalar(uchar flags) {
+    objectVtable = &CDSObject_vftable;
+    if (flags & 1)
+        ::operator delete(this);
+    return this;
+}
 // !FUNC 0x00434ae0 END
 
 // !FUNC 0x00434b80 BEGIN

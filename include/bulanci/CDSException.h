@@ -1,24 +1,29 @@
 #ifndef _C_D_S_EXCEPTION
 #define _C_D_S_EXCEPTION
 
-#include <globals.h>
+#include "CDSObject.h"
 
-class CDSException {
+class CDSException : public CDSObject {
+	uchar autoDelete;
+	wchar_t* cachedMessage;
+	uint errorCode;
+	uint messageIndex;
+
 public:
 	// !DECL 0x0042fff0 BEGIN
-	/* 42FFF0 */ uchar CDSException_ReleaseViaFlag(int* param_1);
+	/* 42FFF0 */ void CDSException_ReleaseViaFlag();
 	// !DECL 0x0042fff0 END
 	// !DECL 0x00434a10 BEGIN
-	/* 434A10 */ uchar CDSException_InitBaseFields(uint* param_1);
+	/* 434A10 */ CDSException* CDSException_InitBaseFields();
 	// !DECL 0x00434a10 END
 	// !DECL 0x00434a30 BEGIN
 	/* 434A30 */ uchar* CDSException_GetTypeInfo();
 	// !DECL 0x00434a30 END
 	// !DECL 0x00434a40 BEGIN
-	/* 434A40 */ void CDSException_InitFields(uint param_1, uint param_2, uchar param_3);
+	/* 434A40 */ CDSException* CDSException_InitFields(uint code, uint index, uchar release);
 	// !DECL 0x00434a40 END
 	// !DECL 0x00434ae0 BEGIN
-	/* 434AE0 */ void* CDSException_DtorScalar(uchar param_1);
+	/* 434AE0 */ void* CDSException_DtorScalar(uchar flags);
 	// !DECL 0x00434ae0 END
 	// !DECL 0x00434b80 BEGIN
 	/* 434B80 */ wchar_t* CDSException_GetMessageW();
@@ -30,5 +35,7 @@ public:
 	/* 44D39D */ static uint _set_abort_behavior(uint param_1, uint param_2);
 	// !DECL 0x0044d39d END
 };
+
+STATIC_ASSERT(sizeof(CDSException) == 0x14);
 
 #endif
