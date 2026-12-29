@@ -6,6 +6,26 @@
 #include "IDSStream.h"
 #include <stddef.h>
 
+extern const void* const flxVtable_004872d0[];
+extern const void* const sequenceVtable_004872a4[];
+extern const void* const flxReferencedVtable_00487290[];
+extern const void* const flxStreamVtable_00487274[];
+extern const void* const flxResourceVtable_0048725c[];
+
+CDSFlxFile::CDSFlxFile() {
+    sequence.width = 0;
+    sequence.height = 0;
+    refs = 1;
+    chain = 0;
+    vtable = flxVtable_004872d0;
+    sequence.vtable = sequenceVtable_004872a4;
+    referencedVtable = flxReferencedVtable_00487290;
+    streamHost.vtable = flxStreamVtable_00487274;
+    resourceVtable = flxResourceVtable_0048725c;
+    stream = 0;
+    data = 0;
+}
+
 struct FlxHeader {
     uint totalSize, frameSize, firstFrameOffset;
     int transparent;
@@ -146,6 +166,13 @@ uchar CDSFlxFile::CDSFlxFile_Sub28Release(int param_1) { STUB_BODY(); return 0; 
 /* 4329C0-432A43 00083 */
 uchar CDSFlxFile::DestructInPlace(uint* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004329c0 END
+
+// !FUNC 0x00432a50 BEGIN
+/* 432A50-432A9C 0004C */
+CDSFlxFile* CDSFlxFile::CreateObject() {
+    return new CDSFlxFile;
+}
+// !FUNC 0x00432a50 END
 
 // !FUNC 0x00432aa0 BEGIN
 /* 432AA0-432ABE 0001E */

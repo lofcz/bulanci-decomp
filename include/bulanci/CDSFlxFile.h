@@ -40,6 +40,8 @@ public:
 	uint firstFrameOffset, dataSize, frameSize;
 	int transparent;
 
+	CDSFlxFile();
+
 	// !DECL 0x00432740 BEGIN
 	/* 432740 */ static uchar DecodeRleColor(int param_1, ushort* param_2, uchar* param_3);
 	// !DECL 0x00432740 END
@@ -97,6 +99,9 @@ public:
 	// !DECL 0x004329c0 BEGIN
 	/* 4329C0 */ uchar DestructInPlace(uint* param_1);
 	// !DECL 0x004329c0 END
+	// !DECL 0x00432a50 BEGIN
+	/* 432A50 */ static CDSFlxFile* CreateObject();
+	// !DECL 0x00432a50 END
 	// !DECL 0x00432aa0 BEGIN
 	/* 432AA0 */ void* ScalarDeletingDtor(uchar param_1);
 	// !DECL 0x00432aa0 END
