@@ -58,6 +58,22 @@ class ArchiveTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "CRT mismatch at 0x448657"):
             crt.verify_all(records=rows)
 
+    def test_interior_symbol_preserves_leading_data(self):
+        rows = copy.deepcopy(self.rows)
+        table = next(r for r in rows if r["symbol"] == "??_7bad_alloc@std@@6B@")
+        self.assertEqual(table["symbol_offset"], 4)
+        del table["symbol_offset"]
+        with self.assertRaisesRegex(ValueError, "missing section symbol"):
+            crt.verify_all(records=rows)
+
+    def test_identical_copy_sections_are_constrained_by_callers(self):
+        rows = copy.deepcopy(self.rows)
+        copy_row = next(r for r in rows if r["symbol"] == "_memcpy")
+        move_row = next(r for r in rows if r["symbol"] == "_memmove")
+        copy_row["va"], move_row["va"] = move_row["va"], copy_row["va"]
+        with self.assertRaisesRegex(ValueError, "inconsistent external"):
+            crt.verify_all(records=rows)
+
     def test_archive_identity_and_member_bounds(self):
         with patch.object(crt, "LIBRARY_SHA256", "0" * 64):
             with self.assertRaisesRegex(ValueError, "unexpected libcmt"):

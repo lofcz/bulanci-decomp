@@ -91,7 +91,11 @@ def verify_all(reserved=(), *, records=None):
         require(sec.data and sec.size == row["size"] == len(sec.data), "incomplete section")
         require(sec.name == row["name"] and sec.name.startswith((".text", ".xdata", ".rdata", ".data")),
                 "unexpected section name")
-        require(any(s.name == row["symbol"] and s.value == 0 and s.name != sec.name
+        # A vtable can follow a COL pointer. Some CRT entries follow alignment
+        # bytes within the same section. Always verify the entire section.
+        offset = row.get("symbol_offset", 0)
+        require(type(offset) is int and 0 <= offset < sec.size, "invalid CRT symbol offset")
+        require(any(s.name == row["symbol"] and s.value == offset and s.name != sec.name
                     for s in sec.symbols), "missing section symbol " + row["symbol"])
         for sym in sec.symbols:
             if sym.storage == 2:
@@ -137,7 +141,7 @@ def verify_all(reserved=(), *, records=None):
             continue
         relocations += len(sec.relocations)
         sections.append(dict(va=va, size=sec.size, symbol=row["symbol"], member=member,
-                             kind="code" if code else "data"))
+                             symbol_offset=row.get("symbol_offset", 0), kind="code" if code else "data"))
     counts = {kind: [s["size"] for s in sections if s["kind"] == kind]
               for kind in ("code", "data")}
     return {
