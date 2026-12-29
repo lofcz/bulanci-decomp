@@ -2,6 +2,7 @@
 
 #include <globals.h>
 #include "CDSChain.h"
+#include "CDSImage.h"
 #include "CDSRect.h"
 #include "IDSInterface.h"
 
@@ -23,11 +24,6 @@ struct CDSEventRecord {
         DefaultAction = 6, ScrollChanged = 7, AppActivated = 8, AppDeactivated = 9
     };
 
-    struct Keyboard {
-        uchar key;
-        bool systemKey;
-    };
-
     IDSEventHandler* target;
     ushort category;
     union {
@@ -36,29 +32,17 @@ struct CDSEventRecord {
             uint first;
             uint second;
         };
-        Keyboard keyboard;
+        struct {
+            uchar key;
+            bool systemKey;
+        };
         struct {
             ushort buttons;
-            int mouse[2];
+            IDSImage::Point mouse;
         };
     };
 
     static uint SenderData(const void* sender) { return reinterpret_cast<uint>(sender); }
-
-    CDSEventRecord() : first(0), second(0) {}
-    CDSEventRecord& operator=(const CDSEventRecord& event) {
-        target = event.target;
-        category = event.category;
-        message = event.message;
-        first = event.first;
-        second = event.second;
-        keyboard.key = event.keyboard.key;
-        keyboard.systemKey = event.keyboard.systemKey;
-        buttons = event.buttons;
-        mouse[0] = event.mouse[0];
-        mouse[1] = event.mouse[1];
-        return *this;
-    }
 };
 STATIC_ASSERT(sizeof(CDSEventRecord) == 0x14);
 
@@ -116,8 +100,8 @@ public:
     virtual uint GetViewDataSize();
     virtual void SaveViewData(void* data);
     virtual void LoadViewData(const void* data);
-    virtual uint GetCursor(const int* point);
-    virtual bool HitTest(const int* point);
+    virtual uint GetCursor(const IDSImage::Point* point);
+    virtual bool HitTest(const IDSImage::Point* point);
     virtual bool AdaptDisplayRect(CDSRect* rect);
     virtual void Invalidate(const RECT* rect, bool erase);
     virtual void ComputeAnchoredRect(CDSRect* area, const CDSRect::Size& delta);
@@ -126,12 +110,12 @@ public:
     virtual bool CanLoseFocus(int reason);
     virtual void Render();
     virtual void OnShow(uchar shown);
-    virtual void OnMouseMove(const int* point);
-    virtual void OnMouseEnter(const int* point);
-    virtual void OnMouseLeave(const int* point);
-    virtual void OnMouseDown(const int* point, ushort buttons);
-    virtual void OnMouseUp(const int* point, ushort buttons);
-    virtual void OnDoubleClick(const int* point, ushort buttons);
+    virtual void OnMouseMove(const IDSImage::Point* point);
+    virtual void OnMouseEnter(const IDSImage::Point* point);
+    virtual void OnMouseLeave(const IDSImage::Point* point);
+    virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
+    virtual void OnMouseUp(const IDSImage::Point* point, ushort buttons);
+    virtual void OnDoubleClick(const IDSImage::Point* point, ushort buttons);
     virtual bool OnKeyDown(uchar key, bool systemKey);
     virtual bool OnKeyUp(uchar key, bool systemKey);
     virtual bool OnChar(uchar character);
@@ -248,14 +232,14 @@ public:
     void AddChild(CDSView* child, CDSView* anchor);
     void AddChild(CDSView* child) { AddChild(child, NULL); }
 
-    void EnterInputChain(const int* point);
-    void LeaveInputChain(const int* point);
-    CDSView* ResolveInputChainFromHitTest(const int* point);
+    void EnterInputChain(const IDSImage::Point* point);
+    void LeaveInputChain(const IDSImage::Point* point);
+    CDSView* ResolveInputChainFromHitTest(const IDSImage::Point* point);
     void SetInputChainHead();
     void ReleaseMouseCapture();
     void ReleaseChildCapture();
     void UpdateMouseAfterHide();
     bool Disable();
-    ushort DoModal(void* owner);
+    ushort DoModal(CDSView* host);
 };
 STATIC_ASSERT(sizeof(CDSView) == 0x68);

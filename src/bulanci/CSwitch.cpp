@@ -17,7 +17,7 @@ ClassRegEntry* CSwitch::GetObjectClassTable() {
     return &switchClass;
 }
 
-void CSwitch::OnMouseDown(const int*, ushort buttons) {
+void CSwitch::OnMouseDown(const IDSImage::Point*, ushort buttons) {
     if (buttons == MK_LBUTTON)
         CaptureMouse();
 }
@@ -40,12 +40,12 @@ void CSwitch::PlayHoverTrack() {
 
 CSwitch::CSwitch() {}
 
-void CSwitch::OnMouseEnter(const int*) {
+void CSwitch::OnMouseEnter(const IDSImage::Point*) {
     if (!selected)
         PlayHoverTrack();
 }
 
-void CSwitch::OnMouseLeave(const int*) {
+void CSwitch::OnMouseLeave(const IDSImage::Point*) {
     if (!selected)
         PlayIdleTrack();
 }
@@ -86,10 +86,10 @@ void* __cdecl CSwitch::CreateObject() {
     return new CSwitch;
 }
 
-void CSwitch::OnMouseUp(const int*, ushort buttons) {
+void CSwitch::OnMouseUp(const IDSImage::Point*, ushort buttons) {
     if (buttons & MK_LBUTTON) {
         ReleaseMouseCapture();
-        const int* cursor = dsApp->GetMousePosition();
+        const IDSImage::Point* cursor = dsApp->GetMousePosition();
         if (HitTest(cursor))
             Click();
     }

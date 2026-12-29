@@ -18,12 +18,12 @@ class CButton : public CDSView {
 public:
     enum { ClassId = 0x7da, Silent = -1 };
 
-    virtual void OnMouseEnter(const int* point);
-    virtual void OnMouseLeave(const int* point);
+    virtual void OnMouseEnter(const IDSImage::Point* point);
+    virtual void OnMouseLeave(const IDSImage::Point* point);
 
     void PlayClickSound();
-    virtual void OnMouseDown(const int* point, ushort buttons);
-    virtual void OnMouseUp(const int* point, ushort buttons);
+    virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
+    virtual void OnMouseUp(const IDSImage::Point* point, ushort buttons);
     virtual bool OnKeyDown(uchar key, bool systemKey);
     virtual void OnEvent(ushort message, uint first, uint second);
     CButton();

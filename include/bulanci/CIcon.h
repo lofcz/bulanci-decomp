@@ -14,11 +14,11 @@ public:
     enum { ClassId = 0x809 };
 
     static void* __cdecl CreateObject();
-    virtual void OnMouseDown(const int*, ushort buttons);
-    virtual void OnMouseEnter(const int*);
-    virtual void OnMouseLeave(const int*);
+    virtual void OnMouseDown(const IDSImage::Point*, ushort buttons);
+    virtual void OnMouseEnter(const IDSImage::Point*);
+    virtual void OnMouseLeave(const IDSImage::Point*);
     virtual void Render();
-    virtual void OnMouseUp(const int* point, ushort buttons);
+    virtual void OnMouseUp(const IDSImage::Point* point, ushort buttons);
     CIcon();
     virtual ClassRegEntry* GetObjectClassTable();
     CIcon(IDSImage::Point origin, ushort message, const uint* imageIds);

@@ -313,7 +313,7 @@ ClassRegEntry* CBulanci::GetObjectClassTable() {
     return &bulanciClass;
 }
 
-uint CBulanci::GetCursor(const int*) {
+uint CBulanci::GetCursor(const IDSImage::Point*) {
     return cursor;
 }
 

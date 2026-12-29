@@ -57,20 +57,20 @@ public:
     static void DrawVerticalTrack(IDSImage* image, int x, int y, int endY, int alpha);
     void ClearHover();
     virtual void Render();
-    Part HitPart(const int* point);
-    void UpdateHover(const int* point);
-    virtual void OnMouseLeave(const int* point);
+    Part HitPart(const IDSImage::Point* point);
+    void UpdateHover(const IDSImage::Point* point);
+    virtual void OnMouseLeave(const IDSImage::Point* point);
     CScrollBar() {}
     virtual ClassRegEntry* GetObjectClassTable();
-    virtual void OnMouseMove(const int* point);
+    virtual void OnMouseMove(const IDSImage::Point* point);
     static void* __cdecl CreateObject();
     bool HandlePageKeys(uchar key, uchar systemKey);
     virtual void OnTimer(uint index);
     void NudgeOnArrowHold(bool backwards);
-    void SetDragMode(Part part, const int* point);
+    void SetDragMode(Part part, const IDSImage::Point* point);
     bool ReleasePageKeys(uchar key, uchar systemKey);
-    virtual void OnMouseDown(const int* point, ushort buttons);
-    virtual void OnMouseUp(const int* point, ushort buttons);
+    virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
+    virtual void OnMouseUp(const IDSImage::Point* point, ushort buttons);
     CScrollBar(ViewRect bounds, const uint* resources);
 
     int SetValue(int requested);

@@ -60,10 +60,10 @@ void* __cdecl CColorSet::Create() {
     return new CColorSet;
 }
 
-void CColorSet::OnMouseDown(const int* point, ushort) {
+void CColorSet::OnMouseDown(const IDSImage::Point* point, ushort) {
     if (!AcquireKeyboardFocus())
         return;
-    CDSRect::Corner local = {point[0], point[1]};
+    CDSRect::Corner local = {point->x, point->y};
     local.Offset(-screenBounds.left, -screenBounds.top);
     CDSRect::Size size = bounds.GetSize();
     int clippedX = local.x > size.width - 2 * Border ? size.width - 2 * Border : local.x;

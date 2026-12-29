@@ -51,7 +51,7 @@ public:
     virtual void OnCommand(ushort message, uint first, uint second);
     CBulanci();
     virtual ClassRegEntry* GetObjectClassTable();
-    virtual uint GetCursor(const int* point);
+    virtual uint GetCursor(const IDSImage::Point* point);
     virtual ~CBulanci();
     CDSPtrSlotVec* BuildResourceBank(const uint* keys, int count, IDSStorage* storage);
     virtual void OnCreate();

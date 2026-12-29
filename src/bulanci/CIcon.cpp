@@ -6,7 +6,7 @@
 
 ClassRegEntry iconClass(CIcon::ClassId, &viewClass, CIcon::CreateObject);
 
-void CIcon::OnMouseDown(const int*, ushort buttons) {
+void CIcon::OnMouseDown(const IDSImage::Point*, ushort buttons) {
     if (buttons == MK_LBUTTON) {
         pressed = true;
         CaptureMouse();
@@ -14,11 +14,11 @@ void CIcon::OnMouseDown(const int*, ushort buttons) {
     }
 }
 
-void CIcon::OnMouseEnter(const int*) {
+void CIcon::OnMouseEnter(const IDSImage::Point*) {
     Invalidate(0, false);
 }
 
-void CIcon::OnMouseLeave(const int*) {
+void CIcon::OnMouseLeave(const IDSImage::Point*) {
     Invalidate(0, false);
 }
 
@@ -38,7 +38,7 @@ void CIcon::Render() {
         image->opacity = FullOpacity;
 }
 
-void CIcon::OnMouseUp(const int* point, ushort buttons) {
+void CIcon::OnMouseUp(const IDSImage::Point* point, ushort buttons) {
     if ((buttons & MK_LBUTTON) && pressed) {
         pressed = false;
         ReleaseMouseCapture();

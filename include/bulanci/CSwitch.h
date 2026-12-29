@@ -15,17 +15,17 @@ public:
 
     virtual ~CSwitch();
     virtual ClassRegEntry* GetObjectClassTable();
-    virtual void OnMouseDown(const int* point, ushort buttons);
+    virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
     void PlayIdleTrack();
     void PlayHoverTrack();
     CSwitch();
-    virtual void OnMouseEnter(const int* point);
-    virtual void OnMouseLeave(const int* point);
+    virtual void OnMouseEnter(const IDSImage::Point* point);
+    virtual void OnMouseLeave(const IDSImage::Point* point);
     void Click();
     virtual void OnEvent(ushort message, uint first, uint second);
     virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
     static void* __cdecl CreateObject();
-    virtual void OnMouseUp(const int* point, ushort buttons);
+    virtual void OnMouseUp(const IDSImage::Point* point, ushort buttons);
 
     CSwitch(int x, int y, uchar groupId, ushort commandId);
 };

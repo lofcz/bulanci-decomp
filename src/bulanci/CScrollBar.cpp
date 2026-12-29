@@ -102,15 +102,15 @@ void CScrollBar::Render() {
     LastArrowBitmap()->opacity = ControlColor::Opaque;
 }
 
-CScrollBar::Part CScrollBar::HitPart(const int* point) {
+CScrollBar::Part CScrollBar::HitPart(const IDSImage::Point* point) {
     int position, arrow, thumb, trackEnd;
     if (horizontal) {
-        position = point[0] - screenBounds.left;
+        position = point->x - screenBounds.left;
         arrow = parts[FirstArrowImage]->dimensions.x;
         thumb = parts[ThumbImage]->dimensions.x;
         trackEnd = RectWidth(screenBounds) - arrow;
     } else {
-        position = point[1] - screenBounds.top;
+        position = point->y - screenBounds.top;
         arrow = parts[FirstArrowImage]->dimensions.y;
         thumb = parts[ThumbImage]->dimensions.y;
         trackEnd = RectHeight(screenBounds) - arrow;
@@ -129,7 +129,7 @@ CScrollBar::Part CScrollBar::HitPart(const int* point) {
     return LastArrow;
 }
 
-void CScrollBar::UpdateHover(const int* point) {
+void CScrollBar::UpdateHover(const IDSImage::Point* point) {
     switch (HitPart(point)) {
     case FirstArrow:
         if (firstArrowState == Normal) {
@@ -162,7 +162,7 @@ void CScrollBar::UpdateHover(const int* point) {
     }
 }
 
-void CScrollBar::OnMouseLeave(const int*) {
+void CScrollBar::OnMouseLeave(const IDSImage::Point*) {
     if (HasHover()) {
         ClearHover();
         Invalidate(0, false);
@@ -173,20 +173,20 @@ ClassRegEntry* CScrollBar::GetObjectClassTable() {
     return &scrollBarClass;
 }
 
-void CScrollBar::OnMouseMove(const int* point) {
+void CScrollBar::OnMouseMove(const IDSImage::Point* point) {
     if (pressedPart == Thumb && maximum > minimum && pressedByMouse) {
         int span, position;
         if (horizontal) {
             const int arrow = parts[FirstArrowImage]->dimensions.x;
             const int thumb = parts[ThumbImage + Pressed]->dimensions.x;
             span = RectWidth(screenBounds) - 2 * arrow - thumb;
-            position = point[0] - screenBounds.left - arrow - thumb / 2 +
+            position = point->x - screenBounds.left - arrow - thumb / 2 +
                        span / Range() / 2 + 1;
         } else {
             const int arrow = parts[FirstArrowImage]->dimensions.y;
             const int thumb = parts[ThumbImage + Pressed]->dimensions.y;
             span = RectHeight(screenBounds) - 2 * arrow - thumb;
-            position = point[1] - screenBounds.top - arrow - thumb / 2 +
+            position = point->y - screenBounds.top - arrow - thumb / 2 +
                        span / Range() / 2 + 1;
         }
         const int offset = int(longlong(Range()) * position / span);
@@ -241,7 +241,7 @@ void CScrollBar::NudgeOnArrowHold(bool backwards) {
     SetEventDelayMs(RepeatTimer, InitialDelayMs);
 }
 
-void CScrollBar::SetDragMode(Part part, const int* point) {
+void CScrollBar::SetDragMode(Part part, const IDSImage::Point* point) {
     switch (part) {
     case NoPart: {
         switch (pressedPart) {
@@ -257,7 +257,7 @@ void CScrollBar::SetDragMode(Part part, const int* point) {
             SuspendSlot(RepeatTimer);
             break;
         }
-        const int* cursor = dsApp->GetMousePosition();
+        const IDSImage::Point* cursor = dsApp->GetMousePosition();
         if (HitTest(cursor))
             UpdateHover(cursor);
         pressedPart = NoPart;
@@ -275,7 +275,7 @@ void CScrollBar::SetDragMode(Part part, const int* point) {
     case Thumb:
         thumbState = Pressed;
         pressedPart = Thumb;
-        dragOrigin.Set(point);
+        dragOrigin = *point;
         break;
     case PageForward:
         pressedPart = PageForward;
@@ -308,7 +308,7 @@ bool CScrollBar::ReleasePageKeys(uchar key, uchar) {
     return false;
 }
 
-void CScrollBar::OnMouseDown(const int* point, ushort buttons) {
+void CScrollBar::OnMouseDown(const IDSImage::Point* point, ushort buttons) {
     if (parent->AcquireKeyboardFocus() && buttons == MK_LBUTTON && pressedPart == NoPart) {
         pressedByMouse = true;
         SetDragMode(HitPart(point), point);
@@ -317,7 +317,7 @@ void CScrollBar::OnMouseDown(const int* point, ushort buttons) {
     }
 }
 
-void CScrollBar::OnMouseUp(const int*, ushort buttons) {
+void CScrollBar::OnMouseUp(const IDSImage::Point*, ushort buttons) {
     if ((buttons & MK_LBUTTON) && pressedByMouse && pressedPart != NoPart) {
         if (pressedPart != PageBack && pressedPart != PageForward)
             ReleaseMouseCapture();

@@ -67,9 +67,9 @@ static inline int MaxValue(int left, int right) {
     return left < right ? right : left;
 }
 
-void CColorSwitch::OnMouseDown(const int* point, ushort) {
+void CColorSwitch::OnMouseDown(const IDSImage::Point* point, ushort) {
     int last = game->LocalPlayerCount() - 1;
-    int index = (point[0] - screenBounds.left) / SwatchStep;
+    int index = (point->x - screenBounds.left) / SwatchStep;
     int clipped = index > last ? last : index;
     SetSelected(static_cast<uchar>(MaxValue(clipped, 0)));
 }

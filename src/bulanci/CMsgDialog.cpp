@@ -1,4 +1,5 @@
 #include "CMsgDialog.h"
+#include "CDSApp.h"
 #include "CDSStaticTexts.h"
 #include "CDSClassRegistry.h"
 #include "CButton.h"

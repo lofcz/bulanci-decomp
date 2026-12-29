@@ -24,7 +24,7 @@ public:
     void SetColorIndex(uchar index);
     virtual void LoadViewData(const void* data);
     static void* __cdecl Create();
-    virtual void OnMouseDown(const int* point, ushort buttons);
+    virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
 
     CColorSet(int x, int y, uchar playerIndex);
 };

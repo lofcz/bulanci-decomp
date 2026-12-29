@@ -74,7 +74,7 @@ public:
     void ApplyPickup(uchar kind, uchar itemSlot);
     void CycleWeaponPickup();
     void SyncWeaponFromSpawner();
-    void Respawn(bool remote, uchar direction, const int* position);
+    void Respawn(bool remote, uchar direction, const CDSImage::Point* position);
     void OnDeath(uchar attacker, uchar flags);
     virtual void SetBounds(CDSRect* rect);
     void UpdateFacingAxisAfterTeleport();

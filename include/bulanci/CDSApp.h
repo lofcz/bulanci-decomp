@@ -22,15 +22,6 @@ private:
     enum { Stereo = 2, SampleRate = 22050, BitsPerSample = 16 };
     enum { SurfaceDefault = -1 };
 
-    struct MousePosition {
-        int coordinates[2];
-        MousePosition() { Set(0, 0); }
-        void Set(int x, int y) {
-            coordinates[0] = x;
-            coordinates[1] = y;
-        }
-    };
-
     struct DirtyRectList {
         enum { GrowthStep = 8, MaxExtraPixels = 5000, MaxExtraPercent = 40 };
         typedef int (__cdecl *Compare)(const CDSRect*, const CDSRect*);
@@ -75,8 +66,8 @@ private:
 
     CDSReference<CDSMouse> currentMouse;
     CDSReference<CDSMouse> pendingMouse;
-    MousePosition mousePosition;
-    MousePosition queuedMousePosition;
+    IDSImage::Point mousePosition;
+    IDSImage::Point queuedMousePosition;
     uchar keyState[KeyCount];
 
     CDSDirectSound sound;
@@ -90,7 +81,7 @@ private:
 public:
     IDSImage* GetBackBuffer() { return &backBuffer; }
     int GetDisplayFormat() const { return displayFormat; }
-    const int* GetMousePosition() const { return mousePosition.coordinates; }
+    const IDSImage::Point* GetMousePosition() const { return &mousePosition; }
     const uchar* GetKeyboardState() const { return keyState; }
     uchar GetKeyState(uchar key) const { return keyState[key]; }
 
@@ -114,7 +105,7 @@ public:
     void QueueMouseEvent(ushort category, ushort buttons, LPARAM coordinates);
     void ResizeClientAndDisplayMode(int width, int height, int format, bool allowFallback, bool force);
     static void InitAlphaBlendLut();
-    virtual uint GetCursor(const int* point);
+    virtual uint GetCursor(const IDSImage::Point* point);
     virtual void HandleEvent(CDSEventRecord* event);
     CDSApp();
     static void* __cdecl CreateObject();

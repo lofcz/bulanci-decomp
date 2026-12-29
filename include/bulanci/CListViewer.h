@@ -36,7 +36,7 @@ public:
     void GetItemRect(int index, RECT* rect);
     void InvalidateItem(Item* item);
     void UpdateContentSize(const RECT& area);
-    void MapPointToContent(CDSImage::Point* result, const int* point);
+    void MapPointToContent(CDSImage::Point* result, const IDSImage::Point* point);
     void SetScrollbarValues(int x, int y);
     void SetItemSize(int width, int height);
     Item* HitTestItem(int x, int y);
@@ -54,7 +54,7 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CListViewer();
     void SetItemSelected(int index, uchar select);
-    virtual void OnMouseDown(const int* point, ushort buttons);
+    virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
     CListViewer(ViewRect bounds, CDSImage::Point size, uint flags);
     static void* __cdecl CreateObject();
 };

@@ -15,13 +15,13 @@ CDSInterfaceLink viewUserData(&viewClass, &userDataInterface,
 
 CDSObject* CDSView::GetOwner() { return this; }
 void CDSView::ReleaseObject() { delete this; }
-uint CDSView::GetCursor(const int*) { return 0; }
+uint CDSView::GetCursor(const IDSImage::Point*) { return 0; }
 void CDSView::OnShow(uchar) {}
-void CDSView::OnMouseMove(const int*) {}
-void CDSView::OnMouseEnter(const int*) {}
-void CDSView::OnMouseLeave(const int*) {}
-void CDSView::OnMouseUp(const int*, ushort) {}
-void CDSView::OnDoubleClick(const int*, ushort) {}
+void CDSView::OnMouseMove(const IDSImage::Point*) {}
+void CDSView::OnMouseEnter(const IDSImage::Point*) {}
+void CDSView::OnMouseLeave(const IDSImage::Point*) {}
+void CDSView::OnMouseUp(const IDSImage::Point*, ushort) {}
+void CDSView::OnDoubleClick(const IDSImage::Point*, ushort) {}
 
 void CDSView::ResetViewState() {
     viewFlags = Visible;
@@ -90,7 +90,7 @@ CDSView::~CDSView() {
     ClearAllChildren();
 }
 
-void CDSView::OnMouseDown(const int*, ushort) {
+void CDSView::OnMouseDown(const IDSImage::Point*, ushort) {
     AcquireKeyboardFocus();
 }
 
@@ -226,7 +226,7 @@ void CDSView::UpdateInputChainOnMouseMove() {
     CDSApp* app = dsApp;
     if (!app)
         return;
-    const int* point = app->GetMousePosition();
+    const IDSImage::Point* point = app->GetMousePosition();
     if (HitTest(point) || mouseCapture) {
         ResolveInputChainFromHitTest(point)->SetInputChainHead();
     } else if (mouseOverView) {
@@ -302,19 +302,19 @@ void CDSView::AddChild(CDSView* child, CDSView* anchor) {
         child->AcquireKeyboardFocus();
 }
 
-void CDSView::EnterInputChain(const int* point) {
+void CDSView::EnterInputChain(const IDSImage::Point* point) {
     viewFlags |= MouseOver;
     if (AcceptsEvent(CDSEventRecord::MouseMove))
         OnMouseEnter(point);
 }
 
-void CDSView::LeaveInputChain(const int* point) {
+void CDSView::LeaveInputChain(const IDSImage::Point* point) {
     viewFlags &= ~MouseOver;
     if (AcceptsEvent(CDSEventRecord::MouseMove))
         OnMouseLeave(point);
 }
 
-CDSView* CDSView::ResolveInputChainFromHitTest(const int* point) {
+CDSView* CDSView::ResolveInputChainFromHitTest(const IDSImage::Point* point) {
     if (mouseCapture)
         return mouseCapture;
     for (CDSView* child = GetLastChild(); child; child = child->previousSibling()) {
@@ -329,7 +329,7 @@ void CDSView::SetInputChainHead() {
         return;
     if (mouseOverView != this) {
         CDSView* old = mouseOverView;
-        const int* point = dsApp->GetMousePosition();
+        const IDSImage::Point* point = dsApp->GetMousePosition();
         CDSView* common = this;
         while (common && !(common->viewFlags & MouseOver)) {
             common->EnterInputChain(point);
@@ -490,7 +490,7 @@ void CDSView::UpdateMouseAfterHide() {
         if (mouseCapture)
             ReleaseChildCapture();
         if (modalView) {
-            const int* point = dsApp->GetMousePosition();
+            const IDSImage::Point* point = dsApp->GetMousePosition();
             if (HitTest(point))
                 modalView->UpdateInputChainOnMouseMove();
         }
@@ -545,11 +545,10 @@ bool CDSView::Disable() {
     return false;
 }
 
-ushort CDSView::DoModal(void* owner) {
+ushort CDSView::DoModal(CDSView* host) {
     if (!dsApp)
         return CDSEventRecord::Cancel;
 
-    CDSView* host = static_cast<CDSView*>(owner);
     bool added = false;
     if (host && !parent) {
         if (!(host->viewFlags & Active))
@@ -586,9 +585,9 @@ ushort CDSView::DoModal(void* owner) {
     return modalResult;
 }
 
-bool CDSView::HitTest(const int* point) {
-    int y = point[1];
-    int x = point[0];
+bool CDSView::HitTest(const IDSImage::Point* point) {
+    int y = point->y;
+    int x = point->x;
     return screenBounds.left <= x && screenBounds.top <= y &&
            screenBounds.right > x && screenBounds.bottom > y;
 }

@@ -35,13 +35,13 @@ public:
     static void* CreateObject();
 
     void SetItemEnabled(int index, bool enabled);
-    virtual void OnMouseDown(const int* point, ushort buttons);
+    virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
     virtual uint GetViewDataSize();
-    virtual void OnMouseLeave(const int* point);
+    virtual void OnMouseLeave(const IDSImage::Point* point);
     virtual void Render();
     void SetSelected(uchar index);
     virtual void LoadViewData(const void* data);
-    virtual void OnMouseUp(const int* point, ushort buttons);
+    virtual void OnMouseUp(const IDSImage::Point* point, ushort buttons);
     CRadio();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CRadio();
@@ -50,10 +50,10 @@ public:
 
     void AddOption(CDsString label, uint flags);
 
-    uchar HitTestRowAtPoint(const int* point);
-    void UpdateHover(const int* point);
-    virtual void OnMouseMove(const int* point);
-    virtual void OnMouseEnter(const int* point);
+    uchar HitTestRowAtPoint(const IDSImage::Point* point);
+    void UpdateHover(const IDSImage::Point* point);
+    virtual void OnMouseMove(const IDSImage::Point* point);
+    virtual void OnMouseEnter(const IDSImage::Point* point);
 };
 
 STATIC_ASSERT(sizeof(CRadio) == 0xa8);

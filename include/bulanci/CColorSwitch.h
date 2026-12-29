@@ -25,7 +25,7 @@ public:
     virtual void LoadViewData(const void* data);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void Render();
-    virtual void OnMouseDown(const int* point, ushort buttons);
+    virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
     static void* __cdecl Create();
     CColorSwitch(int x, int y, CGame* owner);
 };

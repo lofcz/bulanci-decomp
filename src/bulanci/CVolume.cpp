@@ -18,7 +18,7 @@ void CVolume::StopAudioPreview() {
     }
 }
 
-void CVolume::OnMouseUp(const int* point, ushort buttons) {
+void CVolume::OnMouseUp(const IDSImage::Point* point, ushort buttons) {
     StopAudioPreview();
     CScrollBar::OnMouseUp(point, buttons);
 }
@@ -31,7 +31,7 @@ CVolume::~CVolume() {
     StopAudioPreview();
 }
 
-void CVolume::OnMouseDown(const int* point, ushort buttons) {
+void CVolume::OnMouseDown(const IDSImage::Point* point, ushort buttons) {
     AcquireKeyboardFocus();
     CScrollBar::OnMouseDown(point, buttons);
     preview.Reset(CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0,

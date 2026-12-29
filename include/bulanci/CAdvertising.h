@@ -20,7 +20,7 @@ public:
     void ArmDismissTimer(uint delayMs);
     bool Dismiss();
     virtual void OnTimer(uint index);
-    virtual void OnMouseDown(const int* point, ushort buttons);
+    virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
     virtual bool OnKeyDown(uchar key, bool systemKey);
     CAdvertising();
     virtual ClassRegEntry* GetObjectClassTable();

@@ -43,7 +43,7 @@ TARGETS = {
     "_elapsedMilliseconds": 0x4B3BD8,
     "?RefreshInputChainCursor@CDSView@@SAXXZ": 0x42C700,
     "?Play@CDSAudioPlayer@@QAEXE@Z": 0x43A9D0,
-    "?DoModal@CDSView@@QAEGPAX@Z": 0x42D1A0,
+    "?DoModal@CDSView@@QAEGPAV1@@Z": 0x42D1A0,
     "?ResumePlayback@CDSAudioPlayer@@QAEXXZ": 0x43AA70,
     "?ResumeSlot@IDSUpdated@@QAEXIH@Z": 0x42F330,
     "?ResumeClock@CDSVideoPlayer@@QAEXXZ": 0x439970,

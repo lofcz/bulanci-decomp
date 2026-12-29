@@ -24,8 +24,8 @@ import setup_dialog
 ROOT = Path(__file__).resolve().parents[2]
 SITES = {
     "setup": (0x402290, setup_dialog.SYMBOL),
-    "down": (0x407460, "?OnMouseDown@CScrollBar@@UAEXPBHG@Z"),
-    "up": (0x4074c0, "?OnMouseUp@CScrollBar@@UAEXPBHG@Z"),
+    "down": (0x407460, "?OnMouseDown@CScrollBar@@UAEXPBUPoint@IDSImage@@G@Z"),
+    "up": (0x4074c0, "?OnMouseUp@CScrollBar@@UAEXPBUPoint@IDSImage@@G@Z"),
     "preview": (0x4223e0, "?SetChannelBalance@CDSAudioPlayer@@SAXH@Z"),
     "capture": (0x4b3b94, "?mouseCapture@CDSView@@1PAV1@A"),
 }

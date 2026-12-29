@@ -70,27 +70,27 @@ int CDSApp::AppMain(HINSTANCE instance, const wchar_t* commandLine, ClassRegEntr
     return 0;
 }
 
-uint CDSApp::GetCursor(const int*) {
+uint CDSApp::GetCursor(const IDSImage::Point*) {
     return 0;
 }
 
 void CDSApp::HandleEvent(CDSEventRecord* event) {
     if (event->category & CDSEventRecord::MouseEvents) {
-        memcpy(mousePosition.coordinates, event->mouse, sizeof(event->mouse));
+        mousePosition = event->mouse;
         if (event->category & CDSEventRecord::MouseMove) {
             if (modalView)
                 modalView->UpdateInputChainOnMouseMove();
             if (!mouseOverView)
                 return;
             if (mouseOverView->AcceptsEvent(CDSEventRecord::MouseMove))
-                mouseOverView->OnMouseMove(event->mouse);
+                mouseOverView->OnMouseMove(&event->mouse);
         }
         if (!mouseOverView)
             return;
         if (event->category & CDSEventRecord::MouseDown) {
             for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
                 if (target->AcceptsEvent(CDSEventRecord::MouseDown)) {
-                    target->OnMouseDown(event->mouse, event->buttons);
+                    target->OnMouseDown(&event->mouse, event->buttons);
                     break;
                 }
             }
@@ -98,7 +98,7 @@ void CDSApp::HandleEvent(CDSEventRecord* event) {
         if (event->category & CDSEventRecord::MouseUp) {
             for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
                 if (target->AcceptsEvent(CDSEventRecord::MouseUp)) {
-                    target->OnMouseUp(event->mouse, event->buttons);
+                    target->OnMouseUp(&event->mouse, event->buttons);
                     break;
                 }
             }
@@ -106,7 +106,7 @@ void CDSApp::HandleEvent(CDSEventRecord* event) {
         if (event->category & CDSEventRecord::DoubleClick) {
             for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
                 if (target->AcceptsEvent(CDSEventRecord::DoubleClick)) {
-                    target->OnDoubleClick(event->mouse, event->buttons);
+                    target->OnDoubleClick(&event->mouse, event->buttons);
                     break;
                 }
             }
@@ -115,21 +115,21 @@ void CDSApp::HandleEvent(CDSEventRecord* event) {
                modalView->AcceptsEvent(event->category)) {
         switch (event->category) {
         case CDSEventRecord::KeyDown:
-            if (!(keyState[event->keyboard.key] & SuppressKeyDown)) {
-                keyState[event->keyboard.key] |= KeyMask(event->keyboard.systemKey);
-                modalView->OnKeyDown(event->keyboard.key, event->keyboard.systemKey);
+            if (!(keyState[event->key] & SuppressKeyDown)) {
+                keyState[event->key] |= KeyMask(event->systemKey);
+                modalView->OnKeyDown(event->key, event->systemKey);
             }
             break;
         case CDSEventRecord::KeyUp: {
-            uchar mask = KeyMask(event->keyboard.systemKey);
-            if (keyState[event->keyboard.key] & mask) {
-                keyState[event->keyboard.key] &= ~mask;
-                modalView->OnKeyUp(event->keyboard.key, event->keyboard.systemKey);
+            uchar mask = KeyMask(event->systemKey);
+            if (keyState[event->key] & mask) {
+                keyState[event->key] &= ~mask;
+                modalView->OnKeyUp(event->key, event->systemKey);
             }
             break;
         }
         case CDSEventRecord::Character:
-            modalView->OnChar(event->keyboard.key);
+            modalView->OnChar(event->key);
             break;
         }
     } else {
@@ -699,9 +699,9 @@ LRESULT __stdcall CDSApp::WindowProc(HWND window, UINT message, WPARAM wParam, L
 
 void CDSApp::QueueKeyEvent(ushort category, uchar key, bool systemKey) {
     CDSEventRecord event;
-    event.keyboard.key = key;
+    event.key = key;
     event.category = category;
-    event.keyboard.systemKey = systemKey;
+    event.systemKey = systemKey;
     PostEvent(&event);
 }
 
@@ -809,7 +809,7 @@ void CDSApp::QueueMouseEvent(ushort category, ushort buttons, LPARAM coordinates
     }
     CDSEventRecord event;
     queuedMousePosition.Set(x, y);
-    memcpy(event.mouse, queuedMousePosition.coordinates, sizeof(event.mouse));
+    event.mouse = queuedMousePosition;
     event.category = category;
     event.buttons = buttons;
     PostEvent(&event);

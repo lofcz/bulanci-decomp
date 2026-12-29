@@ -54,7 +54,7 @@ void* CMovieView::CreateObject() {
     return new CMovieView;
 }
 
-void CMovieView::OnMouseDown(const int*, ushort) {
+void CMovieView::OnMouseDown(const IDSImage::Point*, ushort) {
     if (movie) {
         if (player)
             StopPlayback();

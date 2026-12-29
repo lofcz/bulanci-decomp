@@ -1205,8 +1205,8 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
     case NetRespawn:
         if (sessionState == Playing) {
             const PlayerStateMessage& spawn = incoming.playerState;
-            int position[2] = {spawn.x, spawn.y};
-            CurrentArena()->OnRemoteRespawn(spawn.slot, spawn.state, position);
+            CDSImage::Point position(spawn.x, spawn.y);
+            CurrentArena()->OnRemoteRespawn(spawn.slot, spawn.state, &position);
         }
         break;
     case NetReload:

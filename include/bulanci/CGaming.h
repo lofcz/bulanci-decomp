@@ -115,7 +115,7 @@ public:
     void OnRemoteReload(uchar slot);
     void OnRemotePickup(uchar slot, uchar kind, uchar itemSlot);
     void OnRemoteSpecialPickup(uchar slot);
-    void OnRemoteRespawn(uchar slot, uchar direction, const int* position);
+    void OnRemoteRespawn(uchar slot, uchar direction, const CDSImage::Point* position);
     void OnRemotePrimaryAction(uchar slot);
     static int RandomRange(int lower, int upper);
     void TriggerLevelScriptSound(uchar slot, int sound);

@@ -29,7 +29,7 @@ public:
     virtual ~CMovieView();
     void StartPlayback(uchar loop);
     static void* CreateObject();
-    virtual void OnMouseDown(const int* point, ushort buttons);
+    virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
     CMovieView(int x, int y, uint fallbackImageId, uint posterId, uint movieId);
 };
 

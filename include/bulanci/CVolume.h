@@ -13,9 +13,9 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     CVolume(const ViewRect& bounds, const uint* resources);
     void StopAudioPreview();
-    virtual void OnMouseUp(const int* point, ushort buttons);
+    virtual void OnMouseUp(const IDSImage::Point* point, ushort buttons);
     static void* __cdecl CreateObject();
     virtual ~CVolume();
-    virtual void OnMouseDown(const int* point, ushort buttons);
+    virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
 };
 STATIC_ASSERT(sizeof(CVolume) == 0xd0);

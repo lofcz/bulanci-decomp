@@ -160,7 +160,7 @@ extern "C" __declspec(dllexport) int __cdecl SetBar(
         CScrollBar* bar, int low, int high, int value, CScrollBar::Part part, int press) {
     typedef void (__thiscall *Range)(CScrollBar*, int, int);
     typedef int (__thiscall *SetValue)(CScrollBar*, int);
-    typedef void (__thiscall *Drag)(CScrollBar*, CScrollBar::Part, const int*);
+    typedef void (__thiscall *Drag)(CScrollBar*, CScrollBar::Part, const IDSImage::Point*);
     Original<Drag>(0x406810)(bar, CScrollBar::NoPart, 0);
     bar->OnMouseLeave(0);
     Original<Range>(0x4051d0)(bar, low, high);
@@ -169,15 +169,15 @@ extern "C" __declspec(dllexport) int __cdecl SetBar(
         // Let the reconstructed hit test locate the requested part. The
         // original mouse handlers then select the image and nudge the value.
         const RECT& r = bar->GetBounds();
-        int point[2] = { (r.left + r.right) / 2, (r.top + r.bottom) / 2 };
+        IDSImage::Point point((r.left + r.right) / 2, (r.top + r.bottom) / 2);
         const bool horizontal = r.right - r.left > r.bottom - r.top;
-        int& axis = point[horizontal ? 0 : 1];
+        int& axis = horizontal ? point.x : point.y;
         const int end = horizontal ? r.right : r.bottom;
         for (axis = horizontal ? r.left : r.top; axis < end; ++axis) {
-            if (bar->HitPart(point) == part) {
-                bar->OnMouseMove(point);
+            if (bar->HitPart(&point) == part) {
+                bar->OnMouseMove(&point);
                 if (press)
-                    Original<Drag>(0x406810)(bar, part, point);
+                    Original<Drag>(0x406810)(bar, part, &point);
                 break;
             }
         }

@@ -85,10 +85,6 @@ public:
         left = x;
         top = y;
     }
-    void SetOrigin(const int* origin) {
-        left = origin[0];
-        top = origin[1];
-    }
     template<class Point>
     void SetOrigin(const Point& origin) {
         left = origin.x;

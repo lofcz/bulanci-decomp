@@ -82,7 +82,7 @@ void CDSPointArray::Construct(CDSImage::Point* first, int size) {
 
 void CGunMouse::Draw() {
     CDSApp* app = dsApp;
-    cursor.Set(app->GetMousePosition());
+    cursor = *app->GetMousePosition();
     const IDSImage::Point screen(app->GetBounds().right, app->GetBounds().bottom);
     const IDSImage::Point& size = crosshair->dimensions;
     IDSImage* surface = app->GetBackBuffer();

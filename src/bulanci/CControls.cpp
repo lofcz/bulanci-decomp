@@ -45,7 +45,7 @@ void CRadio::SetItemEnabled(int index, bool enabled) {
     Invalidate(0, false);
 }
 
-void CRadio::OnMouseDown(const int*, ushort buttons) {
+void CRadio::OnMouseDown(const IDSImage::Point*, ushort buttons) {
     if (AcquireKeyboardFocus() && buttons == MK_LBUTTON && hovered != NoOption) {
         pressed = hovered;
         CaptureMouse();
@@ -60,7 +60,7 @@ uint CRadio::GetViewDataSize() {
     return sizeof(selected);
 }
 
-void CRadio::OnMouseLeave(const int*) {
+void CRadio::OnMouseLeave(const IDSImage::Point*) {
     hovered = NoOption;
     Invalidate(0, false);
 }
@@ -138,7 +138,7 @@ void CRadio::LoadViewData(const void* data) {
     SetSelected(*static_cast<const uchar*>(data));
 }
 
-void CRadio::OnMouseUp(const int*, ushort buttons) {
+void CRadio::OnMouseUp(const IDSImage::Point*, ushort buttons) {
     if ((buttons & MK_LBUTTON) && pressed != NoOption) {
         ReleaseMouseCapture();
         tracking = false;
@@ -203,17 +203,17 @@ void CRadio::AddOption(CDsString label, uint flags) {
     choices.Insert(item, 0, true);
 }
 
-uchar CRadio::HitTestRowAtPoint(const int* point) {
-    if (!Contains(screenBounds, point[0], point[1]))
+uchar CRadio::HitTestRowAtPoint(const IDSImage::Point* point) {
+    if (!Contains(screenBounds, point->x, point->y))
         return NoOption;
-    int row = (point[1] - screenBounds.top) / (images[Unchecked]->dimensions.y + RowGap);
+    int row = (point->y - screenBounds.top) / (images[Unchecked]->dimensions.y + RowGap);
     if (row < 0 || row >= choices.size)
         return NoOption;
     Option* item = OptionAt(row);
     return (item->flags & Option::Disabled) ? NoOption : row;
 }
 
-void CRadio::UpdateHover(const int* point) {
+void CRadio::UpdateHover(const IDSImage::Point* point) {
     uchar row = HitTestRowAtPoint(point);
     if (row != hovered) {
         hovered = row;
@@ -221,11 +221,11 @@ void CRadio::UpdateHover(const int* point) {
     }
 }
 
-void CRadio::OnMouseMove(const int* point) {
+void CRadio::OnMouseMove(const IDSImage::Point* point) {
     UpdateHover(point);
 }
 
-void CRadio::OnMouseEnter(const int* point) {
+void CRadio::OnMouseEnter(const IDSImage::Point* point) {
     UpdateHover(point);
 }
 
@@ -389,11 +389,11 @@ ClassRegEntry windowClass(CWindow::ClassId, &viewClass, CWindow::Create);
 
 ClassRegEntry buttonClass(CButton::ClassId, &viewClass, CButton::CreateObject);
 
-void CButton::OnMouseEnter(const int*) {
+void CButton::OnMouseEnter(const IDSImage::Point*) {
     Invalidate(0, false);
 }
 
-void CButton::OnMouseLeave(const int*) {
+void CButton::OnMouseLeave(const IDSImage::Point*) {
     Invalidate(0, false);
 }
 
@@ -404,7 +404,7 @@ void CButton::PlayClickSound() {
     }
 }
 
-void CButton::OnMouseDown(const int*, ushort buttons) {
+void CButton::OnMouseDown(const IDSImage::Point*, ushort buttons) {
     if (buttons == MK_LBUTTON && AcquireKeyboardFocus()) {
         pressed = true;
         PlayClickSound();
@@ -413,7 +413,7 @@ void CButton::OnMouseDown(const int*, ushort buttons) {
     }
 }
 
-void CButton::OnMouseUp(const int* point, ushort buttons) {
+void CButton::OnMouseUp(const IDSImage::Point* point, ushort buttons) {
     if ((buttons & MK_LBUTTON) && pressed) {
         pressed = false;
         ReleaseMouseCapture();
@@ -774,8 +774,8 @@ void CListViewer::UpdateContentSize(const RECT& area) {
     extent.y *= itemSize.y;
 }
 
-void CListViewer::MapPointToContent(CDSImage::Point* result, const int* point) {
-    result->Set(point);
+void CListViewer::MapPointToContent(CDSImage::Point* result, const IDSImage::Point* point) {
+    *result = *point;
     int dx = scroll.x - screenBounds.left - FrameWidth;
     int dy = scroll.y - screenBounds.top - FrameWidth;
     result->x += dx;
@@ -957,7 +957,7 @@ void CListViewer::SetItemSelected(int index, uchar select) {
         InvalidateItem(item);
 }
 
-void CListViewer::OnMouseDown(const int* point, ushort) {
+void CListViewer::OnMouseDown(const IDSImage::Point* point, ushort) {
     if (AcquireKeyboardFocus() && !(layoutFlags & NoSelection)) {
         CDSImage::Point location;
         MapPointToContent(&location, point);

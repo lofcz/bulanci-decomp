@@ -445,7 +445,7 @@ void CGaming::OnRemoteSpecialPickup(uchar slot) {
     PlayerAt(slot)->ApplyPickup(CWeapon::Shotgun, GameSlot::Pickup);
 }
 
-void CGaming::OnRemoteRespawn(uchar slot, uchar direction, const int* position) {
+void CGaming::OnRemoteRespawn(uchar slot, uchar direction, const CDSImage::Point* position) {
     PlayerAt(slot)->Respawn(true, direction, position);
 }
 

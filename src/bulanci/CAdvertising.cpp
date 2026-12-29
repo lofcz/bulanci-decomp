@@ -18,7 +18,7 @@ void CAdvertising::OnTimer(uint) {
     SuspendSlot(DismissTimer);
 }
 
-void CAdvertising::OnMouseDown(const int* point, ushort buttons) {
+void CAdvertising::OnMouseDown(const IDSImage::Point* point, ushort buttons) {
     CDSView::OnMouseDown(point, buttons);
     if (!dismissBlocked)
         Dismiss();

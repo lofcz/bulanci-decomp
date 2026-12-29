@@ -620,7 +620,7 @@ void CBulanek::SyncWeaponFromSpawner() {
         EquipWeapon(kind);
 }
 
-void CBulanek::Respawn(bool remote, uchar direction, const int* position) {
+void CBulanek::Respawn(bool remote, uchar direction, const CDSImage::Point* position) {
     if (death) {
         gaming->UnregisterAndRemoveObject(death);
         death->ReleaseObject();
@@ -634,7 +634,7 @@ void CBulanek::Respawn(bool remote, uchar direction, const int* position) {
     Show();
     active = true;
     if (remote) {
-        SetPosition(position[0], position[1]);
+        SetPosition(position->x, position->y);
         SetFacingTrack(direction, false);
     } else {
         if (slot > GameSlot::LastPlayer)
