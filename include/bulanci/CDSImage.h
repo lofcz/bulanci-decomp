@@ -69,7 +69,7 @@ public:
 	int paletteEntries;
 	CDynPtrArray subscribers;
 
-	IDSImage() {}
+	IDSImage() : clip(0, 0, 0, 0) {}
 	void SetClip(int width, int height) {
 		clip.SetOrigin(0, 0);
 		clip.SetCorner(width, height);
