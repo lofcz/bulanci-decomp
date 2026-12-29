@@ -11,7 +11,7 @@ from verify_eh import verified_parent, verify_all
 
 RASTER = "??1RasterRef@CDSImage@@QAE@XZ"
 STREAM = "??1?$CDSReference@VIDSStream@@@@QAE@XZ"
-PAGES = "??1Pages@CHelpDlg@@QAE@XZ"
+PAGES = "??1?$PageList@VCHelpScript@@@PageNavigation@@QAE@XZ"
 ARRAY = "??1CDynPtrArray@@QAE@XZ"
 RESIZE = "?Resize@CDSPtrSlotVec@@QAEXH@Z"
 SPLASH = "?LoadSplashImage@CAdvertising@@QAEXII@Z"

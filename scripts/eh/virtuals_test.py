@@ -114,7 +114,7 @@ class WordResultTest(unittest.TestCase):
     source = "src/bulanci/CDSFlxFile.cpp"
     table = "??_7CDSFlxFile@@6BIDSVideoSource@@@"
     alias = "?CreateCursor@CDSFlxFile@@UAEIXZ"
-    owner = "?Open@CDSWav@@UAEPAXXZ"
+    owner = "?Open@CDSWav@@UAEIXZ"
 
     @classmethod
     def setUpClass(cls):
@@ -132,20 +132,21 @@ class WordResultTest(unittest.TestCase):
         if errors:
             raise AssertionError(errors)
 
-    def test_both_table_installations_and_checked_owner_required(self):
+    def test_matching_signature_requires_alias_table_and_checked_owner(self):
         report = verify_all(self.rows, self.objects)
         table = report["tables"][self.table]
         self.assertEqual(table["status"], "exact", table)
         self.assertEqual(table["slots"]["folded_slots"][20], self.owner)
         self.assertEqual(report["table_bindings"][self.table], table["va"])
-        for missing in (
-            self.owner, "?CreateObject@CDSFlxFile@@SAPAXXZ", "?CreateObject@CDSWav@@SAPAXXZ"
-        ):
+        for missing in (self.owner, "?CreateObject@CDSFlxFile@@SAPAXXZ"):
             with self.subTest(missing=missing):
                 rows = {k: r for k, r in self.rows.items() if r["symbol"] != missing}
                 report = verify_all(rows, self.objects)
                 self.assertIn(self.alias, report["tables"][self.table]["slots"]["unknown"])
                 self.assertNotIn(self.table, report["table_bindings"])
+        rows = {k: r for k, r in self.rows.items() if r["symbol"] != "?CreateObject@CDSWav@@SAPAXXZ"}
+        table = verify_all(rows, self.objects)["tables"][self.table]
+        self.assertEqual(table["slots"]["folded_slots"][20], self.owner)
 
     def test_changed_return_body(self):
         raw = bytearray(self.objects[self.source])
@@ -160,7 +161,13 @@ class WordResultTest(unittest.TestCase):
         pair = {self.alias, self.owner}
         self.assertTrue(_compatible(self.alias, self.owner, (), pair))
         self.assertTrue(_compatible(self.owner, self.alias, (), pair))
-        self.assertFalse(_compatible(self.alias, self.owner, ((1, "?callee"),), pair))
+        pointer = "?Open@Example@@UAEPAXXZ"
+        mixed = {self.alias, pointer}
+        self.assertTrue(_compatible(self.alias, pointer, (), mixed))
+        self.assertTrue(_compatible(pointer, self.alias, (), mixed))
+        self.assertFalse(_compatible(self.alias, pointer, (), {self.alias}))
+        self.assertFalse(_compatible(self.alias, pointer, (), {pointer}))
+        self.assertFalse(_compatible(self.alias, pointer, ((1, "?callee"),), mixed))
         for signature in ("UAEXXZ", "UAENXZ", "UAEGXZ", "UAE_JXZ", "UAAIXZ", "UAEII@Z"):
             with self.subTest(signature=signature):
                 other = "?Other@Example@@" + signature
