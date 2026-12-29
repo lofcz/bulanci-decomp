@@ -21,7 +21,7 @@ extern "C" {
 }
 
 CDSObject* CDSFileStream::GetOwner() {
-    return reinterpret_cast<CDSObject*>(this);
+    return this;
 }
 // !PROLOGUE END
 
@@ -355,7 +355,7 @@ void* CDSFileStream::CreateObject() {
 // !FUNC 0x004338d0 BEGIN
 /* 4338D0-433940 00070 */
 CDSObject* CDSFileStream::Clone() {
-    return reinterpret_cast<CDSObject*>(new CDSFileStream(name, flags));
+    return new CDSFileStream(name, flags);
 }
 // !FUNC 0x004338d0 END
 

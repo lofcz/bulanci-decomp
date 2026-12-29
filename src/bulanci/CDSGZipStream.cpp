@@ -9,7 +9,7 @@
 #include <zlib.h>
 
 CDSObject* CDSGZipStream::GetOwner() {
-    return reinterpret_cast<CDSObject*>(this);
+    return this;
 }
 
 void CDSGZipStream::ReleaseObject() {
@@ -450,7 +450,7 @@ CDSGZipStream::CDSGZipStream(CDSGZipStream* other) {
 
 // !FUNC 0x00435ba0 BEGIN
 /* 435BA0-435C0D 0006D */
-CDSObject* CDSGZipStream::Clone() { return reinterpret_cast<CDSObject*>(new CDSGZipStream(this)); }
+CDSObject* CDSGZipStream::Clone() { return new CDSGZipStream(this); }
 // !FUNC 0x00435ba0 END
 
 // !FUNC 0x0043bff0 BEGIN

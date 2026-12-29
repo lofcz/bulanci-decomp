@@ -1,6 +1,5 @@
 #include "CDSGZipStreamData.h"
 #include "CDSAllocator.h"
-#include "_Globals.h"
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047d420 BEGIN
@@ -25,7 +24,7 @@ CDSInterfaceLink gzipDataReferenced(&gzipDataClass, &DAT_004b7c20,
 // !FUNC 0x0047eaf0 END
 
 CDSObject* CDSGZipStreamData::GetOwner() {
-    return reinterpret_cast<CDSObject*>(this);
+    return this;
 }
 
 void CDSGZipStreamData::ReleaseObject() {
