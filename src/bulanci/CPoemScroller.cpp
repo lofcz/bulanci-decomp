@@ -129,7 +129,7 @@ CPoemScroller::CPoemScroller() {
     bounds.SetOrigin(IDSImage::Point(10, 384));
     bounds.SetCorner(215, 550);
     IDSStorage* resources = dsApp->resources;
-    CDSFont* face = static_cast<CDSFont*>(resources->GetResource(CStaticText::DefaultFont, 0));
+    CDSFont* face = resources->GetResourceAs<CDSFont>(CStaticText::DefaultFont);
     font.Reset(face);
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Fit;
@@ -142,7 +142,7 @@ CPoemScroller::CPoemScroller() {
         while (index--) {
             CDSStrmResInfo* entry = resources->GetEntry(index);
             if (entry->GetType() == CPoem::ClassId) {
-                uint key = entry->resourceKey;
+                uint key = entry->GetKey();
                 poems.Insert(resources->GetResource(key, 0), 0, true);
             }
         }

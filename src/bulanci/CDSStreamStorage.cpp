@@ -82,7 +82,7 @@ CDSObject* CDSStreamStorage::LoadEntry(CDSStrmResInfo* info, IDSStorage* storage
     source->Seek(info->GetStreamOffset() + dataOffset, IDSStream::SeekFromStart);
     uint classId;
     source->ReadBytes(&classId, sizeof(classId));
-    if (classId != info->classId)
+    if (classId != info->GetType())
         CDSSimpleException::Throw(
             CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
     CDSObject* resource = info->LoadResource(source,
@@ -116,7 +116,7 @@ void IDSResource::Detach() {
 int CDSStreamStorage::CompareKey(const void* first, const void* second) {
     const CDSStrmResInfo* left = *static_cast<const CDSStrmResInfo* const*>(first);
     const CDSStrmResInfo* right = *static_cast<const CDSStrmResInfo* const*>(second);
-    return static_cast<int>(left->resourceKey - right->resourceKey);
+    return static_cast<int>(left->GetKey() - right->GetKey());
 }
 
 void CDSResourceSign::Serialize(IDSStream* stream) {

@@ -179,8 +179,8 @@ IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnEr
             uint classId = entry->GetType();
             if (classId != CDSResourceSign::ClassId)
                 continue;
-            uint key = entry->resourceKey;
-            CDSResourceSign* sign = static_cast<CDSResourceSign*>(storage->GetResource(key, NULL));
+            uint key = entry->GetKey();
+            CDSResourceSign* sign = storage->GetResourceAs<CDSResourceSign>(key);
             CDate minimum;
             minimum.SetDate(2006, 1, 16);
             if (sign->GetDate().Packed() >= minimum.Packed()) {
@@ -319,7 +319,7 @@ void CBulanci::OnCreate() {
     srand(CDateTime::LocalTime().time.ToMilliseconds());
     CDSApp::OnCreate();
     BuildResourceBank(startupResources, sizeof(startupResources) / sizeof(startupResources[0]), 0);
-    defaultSoundBank.Reset(static_cast<CDSAudioBank*>(resources->GetResource(DefaultSoundBank, 0)));
+    defaultSoundBank.Reset(resources->GetResourceAs<CDSAudioBank>(DefaultSoundBank));
     ResizeClientAndDisplayMode(ScreenWidth, ScreenHeight, CDSRasterBlit::BGRA32, true, true);
     PostEventIfPresent(this, CDSEventRecord::Command, GameEvent::ShowSplash, 0, 0);
 }
@@ -384,13 +384,13 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
 void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
     for (int count = storage->GetCount(); count; ) {
         CDSStrmResInfo* info = storage->GetEntry(--count);
-        if (info->classId == CLevelScript::ClassId) {
-            uint key = info->resourceKey;
-            CDSReference<CDSScript> script(static_cast<CDSScript*>(storage->GetResource(key, 0)));
+        if (info->GetType() == CLevelScript::ClassId) {
+            uint key = info->GetKey();
+            CDSReference<CDSScript> script(storage->GetResourceAs<CDSScript>(key));
             int descriptionRequest = 1;
             script->CallExport(LevelEvent::Describe, 1, &descriptionRequest);
             Level* level = new Level;
-            level->key = info->resourceKey;
+            level->key = info->GetKey();
             level->title.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(Level::Title)));
             level->sortOrder = script->GetGlobalVar(Level::SortOrder);
             level->name.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(Level::Name)));

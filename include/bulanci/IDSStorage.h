@@ -12,6 +12,11 @@ public:
     virtual int GetCount() = 0;
     virtual CDSStrmResInfo* GetEntry(int index) = 0;
     virtual CDSStrmResInfo* GetInfo(uint key) = 0;
+
+    template<class T>
+    T* GetResourceAs(uint key, IDSStorage* storage = NULL) {
+        return static_cast<T*>(GetResource(key, storage));
+    }
 };
 
 STATIC_ASSERT(sizeof(IDSStorage) == 4);
