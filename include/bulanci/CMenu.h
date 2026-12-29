@@ -10,7 +10,8 @@ class CSwitch;
 
 class CMenu : public CDSView, public IDSUpdated {
     enum TabIndex { NoTab = -1, StartTab, HistoryTab, ExitTab, TabCount };
-    enum { TabCapacity = 4, AnimationCount = 4 };
+    enum { TabCapacity = 4, TabImageCount = TabCount * 2, AnimationCount = 4 };
+    enum { DayStartHour = 6, NightStartHour = 22, DimmedOpacity = 80 };
     enum { FadeTimer = 0, FadeIntervalMs = 120, FadedVolume = 70, FullVolume = 100 };
     enum { MenuOptions = Focusable | 0x20, SwitchGroup = 1 };
     enum BackgroundResource {
@@ -23,6 +24,10 @@ class CMenu : public CDSView, public IDSUpdated {
         CDSBitmap* normal;
         CDSBitmap* selected;
     };
+    static uint TabImageId(TabIndex tab, bool selected) {
+        return menuTabImages[2 * tab + selected];
+    }
+
     TabIndex activeTab;
     CDSView* currentScreen;
     CDSBitmap* background;
@@ -34,7 +39,7 @@ class CMenu : public CDSView, public IDSUpdated {
     CDSBitmap* nightOverlay;
     ushort exitCommand;
     CRuch* animations[AnimationCount];
-    bool showScore;
+    bool reopenLocalSession;
     bool night;
     bool backgroundEnabled;
 
@@ -106,7 +111,7 @@ public:
     // !DECL 0x00425970 END
 
     // !DECL 0x004265e0 BEGIN
-    CMenu(uint screen, bool showScore, bool afterSplash);
+    CMenu(uint initialTab, bool reopenSession, bool afterSplash);
     // !DECL 0x004265e0 END
 };
 STATIC_ASSERT(sizeof(CMenu) == 0xe4);

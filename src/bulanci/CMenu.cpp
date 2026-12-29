@@ -32,7 +32,7 @@ uint menuTabImages[6] = {
 
 // !FUNC 0x00423a00 BEGIN
 void CMenu::CloseCurrentSubScreen(bool restoreTab) {
-    if (restoreTab && activeTab >= StartTab && activeTab < 2 * TabCount) {
+    if (restoreTab && activeTab >= StartTab && activeTab < TabImageCount) {
         tabs[activeTab].normal->Show();
         tabs[activeTab].selected->Hide();
     }
@@ -64,10 +64,12 @@ void CMenu::EnableAnimations(bool enabled) {
 
 // !FUNC 0x00423fa0 BEGIN
 void CMenu::CMenu_SetButtonsBright(bool bright) {
-    CDSBitmap* buttons[] = {switches[HistoryTab], switches[ExitTab], tabs[HistoryTab].normal, tabs[ExitTab].normal};
+    CDSBitmap* buttons[] = {
+        switches[HistoryTab], switches[ExitTab], tabs[HistoryTab].normal, tabs[ExitTab].normal
+    };
     for (int i = 0; i < int(sizeof(buttons) / sizeof(*buttons)); ++i) {
         CDSBitmap* button = buttons[i];
-        button->GetImage()->opacity = bright ? 255 : 80;
+        button->GetImage()->opacity = bright ? ControlColor::Opaque : DimmedOpacity;
         button->Invalidate(0, false);
     }
 }
@@ -79,7 +81,7 @@ void CMenu::EnableBackgroundState(bool enabled) {
         backgroundEnabled = enabled;
         if (enabled && !music->IsActive())
             music->CDSAudioPlayer_Play(true);
-        if (Scheduler_GetEventSlot(FadeTimer)->flags & EventSlot::Suspended)
+        if (Scheduler_GetEventSlot(FadeTimer)->IsSuspended())
             Scheduler_ResumeSlot(FadeTimer, EventSlot::Now);
         if (!backgroundEnabled)
             EnableAnimations(false);
@@ -228,9 +230,9 @@ void CMenu::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint sec
         CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
             CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::StartGameSample, 0, 0, true), false);
         activeTab = StartTab;
-        if (showScore) {
+        if (reopenLocalSession) {
             currentScreen->PostEvent(CDSEventRecord::Command, GameEvent::OpenSession, 0, 0);
-            showScore = false;
+            reopenLocalSession = false;
         }
         break;
     case GameEvent::ShowHistory:
@@ -274,7 +276,7 @@ void CMenu::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint sec
 // !FUNC 0x00425970 END
 
 // !FUNC 0x004265e0 BEGIN
-CMenu::CMenu(uint screen, bool score, bool) {
+CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
     activeTab = NoTab;
     currentScreen = 0;
     background = 0;
@@ -282,7 +284,7 @@ CMenu::CMenu(uint screen, bool score, bool) {
     bounds.SetCorner(CBulanci::ScreenWidth, CBulanci::ScreenHeight);
     EnableEvents(CDSEventRecord::AllEvents);
     EnableOptions(MenuOptions);
-    showScore = score;
+    reopenLocalSession = reopenSession;
 
     IDSStorage* resources = dsApp->resources;
     CDSImage::RasterRef frame(resources->GetResource(MenuFrame, 0));
@@ -293,17 +295,17 @@ CMenu::CMenu(uint screen, bool score, bool) {
 
     CDSImage::RasterRef image;
     CDSView_AddChild(tabs[StartTab].normal = new CDSBitmap(100, 55,
-        image.AssignResource(resources->GetResource(menuTabImages[0], 0))), 0);
+        image.AssignResource(resources->GetResource(TabImageId(StartTab, false), 0))), 0);
     CDSView_AddChild(tabs[StartTab].selected = new CDSBitmap(100, 55,
-        image.AssignResource(resources->GetResource(menuTabImages[1], 0))), 0);
+        image.AssignResource(resources->GetResource(TabImageId(StartTab, true), 0))), 0);
     CDSView_AddChild(tabs[HistoryTab].normal = new CDSBitmap(100, 139,
-        image.AssignResource(resources->GetResource(menuTabImages[2], 0))), 0);
+        image.AssignResource(resources->GetResource(TabImageId(HistoryTab, false), 0))), 0);
     CDSView_AddChild(tabs[HistoryTab].selected = new CDSBitmap(100, 139,
-        image.AssignResource(resources->GetResource(menuTabImages[3], 0))), 0);
+        image.AssignResource(resources->GetResource(TabImageId(HistoryTab, true), 0))), 0);
     CDSView_AddChild(tabs[ExitTab].normal = new CDSBitmap(100, 223,
-        image.AssignResource(resources->GetResource(menuTabImages[4], 0))), 0);
+        image.AssignResource(resources->GetResource(TabImageId(ExitTab, false), 0))), 0);
     CDSView_AddChild(tabs[ExitTab].selected = new CDSBitmap(100, 223,
-        image.AssignResource(resources->GetResource(menuTabImages[5], 0))), 0);
+        image.AssignResource(resources->GetResource(TabImageId(ExitTab, true), 0))), 0);
     tabs[StartTab].selected->Hide();
     tabs[HistoryTab].selected->Hide();
     tabs[ExitTab].selected->Hide();
@@ -320,8 +322,8 @@ CMenu::CMenu(uint screen, bool score, bool) {
     Scheduler_RegisterEventSlot(FadeTimer, FadeIntervalMs,
                                 EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
     UpdateDayNight(true);
-    if (screen <= ExitTab)
-        switches[screen]->Click();
+    if (initialTab <= ExitTab)
+        switches[initialTab]->Click();
 }
 // !FUNC 0x004265e0 END
 
@@ -349,7 +351,7 @@ void CMenu::SetDayNightBackground(bool isNight) {
 // !FUNC 0x00425400 BEGIN
 void CMenu::UpdateDayNight(bool force) {
     int hour = CDateTime::LocalTime().time.Hour();
-    bool isNight = hour < 6 || hour >= 22;
+    bool isNight = hour < DayStartHour || hour >= NightStartHour;
     if (isNight != night || force)
         SetDayNightBackground(isNight);
 }
