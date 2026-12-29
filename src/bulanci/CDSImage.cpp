@@ -15,8 +15,6 @@ struct PixelOps {
     void (__cdecl *write)(int x, int y, uint color, int stride, void* plane);
 };
 extern const PixelOps pixelOps_004b0070[];
-extern const int defaultPaletteEntries_004b0030[];
-extern const uint bitsPerPixel_004b0050[];
 
 struct tagBITMAPINFOHEADER {
     DWORD biSize;
@@ -201,7 +199,7 @@ IDSImage::~IDSImage() {
 /* 436020-436055 00035 */
 bool IDSImage::CDSBmpImage_ValidateStride(char packed) {
     if (packed)
-        return (bitsPerPixel_004b0050[format] * dimensions.x + 7) / 8 == stride;
+        return (DAT_004b0050[format] * dimensions.x + 7) / 8 == stride;
     return (stride & 3) == 0;
 }
 // !FUNC 0x00436020 END
@@ -213,7 +211,7 @@ void IDSImage::CDSBmpImage_FillBitmapInfoHeader(BITMAPINFOHEADER* out) {
     if (paletteEntries > 0 && paletteEntries <= 256)
         colors = paletteEntries;
     out->biSize = sizeof(*out);
-    out->biBitCount = static_cast<WORD>(bitsPerPixel_004b0050[format]);
+    out->biBitCount = static_cast<WORD>(DAT_004b0050[format]);
     out->biClrImportant = 0;
     out->biClrUsed = paletteEntries == colors ? 0 : colors;
     out->biCompression = 0;
@@ -503,7 +501,7 @@ void IDSImage::BindFromSurfaceDesc(const DrawSurfaceDesc& desc) {
     dimensions.x = desc.width;
     dimensions.y = desc.height;
     format = MapBitCountToFormat(desc.bitCount);
-    paletteEntries = defaultPaletteEntries_004b0030[format];
+    paletteEntries = DAT_004b0030[format];
     stride = desc.pitch;
     transparent = -1;
     opacity = 0xff;
@@ -561,10 +559,10 @@ void IDSImage::BroadcastFrameTimeHint(uint time) {
 /* 436F40-436FEE 000AE */
 void IDSImage::CDSImage_Allocate(int w, int h, int type, char packed, int colors) {
     FreeBuffers();
-    paletteEntries = colors == -1 ? defaultPaletteEntries_004b0030[type] : colors;
+    paletteEntries = colors == -1 ? DAT_004b0030[type] : colors;
     dimensions.Set(w, h);
     format = type;
-    stride = (bitsPerPixel_004b0050[type] * w + 7) / 8;
+    stride = (DAT_004b0050[type] * w + 7) / 8;
     if (!packed)
         stride = (stride + 3) & ~3;
 
