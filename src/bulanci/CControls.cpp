@@ -17,6 +17,7 @@
 // the six consecutive startup entries at 0x47f224 through 0x47f238.
 
 static const uint radioImageKeys[5] = { 0x10079, 0x10077, 0x1007a, 0x10078, 0x1007b };
+static const uint buttonImageKeys[3] = { 0x1001f, 0x1001e, 0x10020 };
 
 // !FUNC 0x0047b080 BEGIN
 ClassRegEntry radioClass(0x7d6, &DAT_004b3bac, CRadio::CreateObject);
@@ -413,7 +414,24 @@ void* __cdecl CStaticText::CreateObject() {
 // !FUNC 0x00406a50 END
 
 // !FUNC 0x00406ba0 BEGIN
-/* 406BA0-406CBD 0011D */
+CStaticText::CStaticText(ViewRect area, CDsString text, int charSpacing, int options, uint fontId) {
+    uint* colors = styleColors;
+    for (int i = 0; i < 4; ++i)
+        colors[i] = ~0u;
+    style.color = ~0u;
+    style.flags = options & ~TextStyle::Fit;
+    style.colors = colors;
+    style.SetSpacing(charSpacing, 0);
+    label = text;
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSFont* loaded = static_cast<CDSFont*>(app->resources->GetResource(fontId, 0));
+    if (font.value)
+        font.value->ReleaseObject();
+    font.value = loaded;
+    area.CopyTo(bounds);
+    customColor = false;
+    CStaticText_SetStyle(reinterpret_cast<uint*>(&DAT_004ae418), 4);
+}
 // !FUNC 0x00406ba0 END
 
 static inline uchar WindowKeyState(int key) {
@@ -704,7 +722,32 @@ void* __cdecl CButton::CreateObject() {
 // !FUNC 0x00406670 END
 
 // !FUNC 0x004087f0 BEGIN
-/* 4087F0-4089BC 001CC */
+CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId,
+                 bool focus, int sound, void* context) {
+    IDSStorage* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    const uint* ids = static_cast<const uint*>(context);
+    if (!ids)
+        ids = buttonImageKeys;
+    for (int i = 0; i < 3; ++i)
+        images[i].AssignResource(catalog->GetResource(ids[i], 0));
+    CDSFont* loaded = static_cast<CDSFont*>(catalog->GetResource(0x100ae, 0));
+    if (font.value)
+        font.value->ReleaseObject();
+    font.value = loaded;
+    style.color = ~0u;
+    style.flags = 5;
+    style.SetSpacing(1, 0);
+    style.colors = reinterpret_cast<uint*>(&DAT_004ae418);
+    bounds.SetOrigin(location);
+    bounds.SetSize(CDSImage::Point(images[0]->dimensions.x, images[0]->dimensions.y));
+    label = caption;
+    command = commandId;
+    activateOnFocus = focus;
+    pressed = false;
+    clickSound = sound;
+    EnableEvents(0x239);
+    EnableOptions(1);
+}
 // !FUNC 0x004087f0 END
 
 // !FUNC 0x00403120 BEGIN
