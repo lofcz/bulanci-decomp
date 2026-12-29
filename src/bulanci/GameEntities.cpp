@@ -25,12 +25,8 @@ enum {
 static const int startingWeapons[StartingWeaponCount] = {
     CWeapon::Pistol, CWeapon::Shotgun, CWeapon::MachineGun, CWeapon::RocketLauncher
 };
-static uint vampireTracks[GameDirection::Count] = {
-    GameResource::VampireLeft, GameResource::VampireRight, GameResource::VampireUp, GameResource::VampireDown
-};
-static uint playerTracks[GameDirection::Count] = {
-    GameResource::PlayerLeft, GameResource::PlayerRight, GameResource::PlayerUp, GameResource::PlayerDown
-};
+static uint vampireTracks[GameDirection::Count] = { GAME_DIRECTION_TRACKS(Vampire) };
+static uint playerTracks[GameDirection::Count] = { GAME_DIRECTION_TRACKS(Player) };
 
 static const uint pickupAnimationIds[CWeapon::KindCount] = {
     GameResource::None, GameResource::ShotgunPickup, GameResource::MinePickup,

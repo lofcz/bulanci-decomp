@@ -10,6 +10,8 @@
 #include "CDSFlxFile.h"
 
 namespace {
+    using namespace GameResource;
+
     struct WeaponResources {
         uint tracks[GameDirection::Count];
         uint weaponIcon, ammoIcon;
@@ -17,18 +19,12 @@ namespace {
     };
 
     const WeaponResources weaponResources[CWeapon::KindCount] = {
-        {{GameResource::PistolLeft, GameResource::PistolRight, GameResource::PistolUp, GameResource::PistolDown},
-         GameResource::PistolIcon, GameResource::PistolRound, CWeapon::Silent},
-        {{GameResource::ShotgunLeft, GameResource::ShotgunRight, GameResource::ShotgunUp, GameResource::ShotgunDown},
-         GameResource::ShotgunIcon, GameResource::ShotgunShell, CWeapon::ShotgunPickup},
-        {{GameResource::MineLeft, GameResource::MineRight, GameResource::MineUp, GameResource::MineDown},
-         GameResource::MineIcon, GameResource::MineRound, CWeapon::MinePickup},
-        {{GameResource::DetonatorLeft, GameResource::DetonatorRight, GameResource::DetonatorUp, GameResource::DetonatorDown},
-         GameResource::DetonatorIcon, 0, CWeapon::Silent},
-        {{GameResource::MachineGunLeft, GameResource::MachineGunRight, GameResource::MachineGunUp, GameResource::MachineGunDown},
-         GameResource::MachineGunIcon, GameResource::MachineGunRound, CWeapon::MachineGunPickup},
-        {{GameResource::RocketLauncherLeft, GameResource::RocketLauncherRight, GameResource::RocketLauncherUp, GameResource::RocketLauncherDown},
-         GameResource::RocketLauncherIcon, GameResource::RocketRound, CWeapon::RocketPickup}
+        {{ GAME_DIRECTION_TRACKS(Pistol) }, PistolIcon, PistolRound, CWeapon::Silent },
+        {{ GAME_DIRECTION_TRACKS(Shotgun) }, ShotgunIcon, ShotgunShell, CWeapon::ShotgunPickup },
+        {{ GAME_DIRECTION_TRACKS(Mine) }, MineIcon, MineRound, CWeapon::MinePickup },
+        {{ GAME_DIRECTION_TRACKS(Detonator) }, DetonatorIcon, 0, CWeapon::Silent },
+        {{ GAME_DIRECTION_TRACKS(MachineGun) }, MachineGunIcon, MachineGunRound, CWeapon::MachineGunPickup },
+        {{ GAME_DIRECTION_TRACKS(RocketLauncher) }, RocketLauncherIcon, RocketRound, CWeapon::RocketPickup }
     };
 }
 

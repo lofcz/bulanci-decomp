@@ -99,3 +99,10 @@ namespace GameResource {
         VampireLevel = 0x10144
     };
 }
+
+#define GAME_DIRECTION_TRACKS(name) \
+    GameResource::name##Left, GameResource::name##Right, GameResource::name##Up, GameResource::name##Down
+
+#define GAME_PLACE_TRACKS(place) \
+    GameResource::place##PlaceA, GameResource::place##PlaceB, \
+    GameResource::place##PlaceC, GameResource::place##PlaceD

@@ -41,10 +41,10 @@ inline CBulanek* CGaming::PlayerAt(uchar slot) {
 }
 
 const int bulletFrameKeys[] = {
-    GameResource::BulletLeft, GameResource::BulletRight, GameResource::BulletUp, GameResource::BulletDown,
-    GameResource::BuckshotLeft, GameResource::BuckshotRight, GameResource::BuckshotUp, GameResource::BuckshotDown,
-    GameResource::RocketLeft, GameResource::RocketRight, GameResource::RocketUp, GameResource::RocketDown,
-    GameResource::BurstLeft, GameResource::BurstRight, GameResource::BurstUp, GameResource::BurstDown
+    GAME_DIRECTION_TRACKS(Bullet),
+    GAME_DIRECTION_TRACKS(Buckshot),
+    GAME_DIRECTION_TRACKS(Rocket),
+    GAME_DIRECTION_TRACKS(Burst)
 };
 
 void CGaming::TriggerLevelScriptSound(uchar slot, int sound) {

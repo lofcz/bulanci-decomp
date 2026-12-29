@@ -25,9 +25,7 @@
 static GameText::Id gameModeMessages[CBulanciConfigStore::GameTypeCount] = {
     GameText::HitLimitRule, GameText::TimeLimitRule, GameText::LifeLimitRule
 };
-static const uint playerSequences[GameResource::TracksPerPlace] = {
-    GameResource::FirstPlaceA, GameResource::FirstPlaceB, GameResource::FirstPlaceC, GameResource::FirstPlaceD
-};
+static const uint playerSequences[GameResource::TracksPerPlace] = { GAME_PLACE_TRACKS(First) };
 static ushort localCommands[CBulanciConfigStore::MaxLocalPlayers] = {
     GameEvent::FirstPlayerKeys, GameEvent::SecondPlayerKeys, GameEvent::ThirdPlayerKeys
 };

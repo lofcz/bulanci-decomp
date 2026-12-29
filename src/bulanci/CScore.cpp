@@ -28,16 +28,16 @@ enum {
 };
 
 static uint scoreStands[GameSlot::PlayerCount][GameSlot::PlayerCount] = {
-    {GameResource::Stand1First, 0, 0, 0},
-    {GameResource::Stand2First, GameResource::Stand2Second, 0, 0},
-    {GameResource::Stand3First, GameResource::Stand3Second, GameResource::Stand3Third, 0},
+    {GameResource::Stand1First},
+    {GameResource::Stand2First, GameResource::Stand2Second},
+    {GameResource::Stand3First, GameResource::Stand3Second, GameResource::Stand3Third},
     {GameResource::Stand4First, GameResource::Stand4Second, GameResource::Stand4Third, GameResource::Stand4Fourth}
 };
 static uint scoreSequences[GameSlot::PlayerCount][GameResource::TracksPerPlace] = {
-    {GameResource::FirstPlaceA, GameResource::FirstPlaceB, GameResource::FirstPlaceC, GameResource::FirstPlaceD},
-    {GameResource::SecondPlaceA, GameResource::SecondPlaceB, GameResource::SecondPlaceC, GameResource::SecondPlaceD},
-    {GameResource::ThirdPlaceA, GameResource::ThirdPlaceB, GameResource::ThirdPlaceC, GameResource::ThirdPlaceD},
-    {GameResource::FourthPlaceA, GameResource::FourthPlaceB, GameResource::FourthPlaceC, GameResource::FourthPlaceD}
+    { GAME_PLACE_TRACKS(First) },
+    { GAME_PLACE_TRACKS(Second) },
+    { GAME_PLACE_TRACKS(Third) },
+    { GAME_PLACE_TRACKS(Fourth) }
 };
 static int scoreLeft[GameSlot::PlayerCount] = { 136, 279, 423, 567 };
 static int scoreTop[GameSlot::PlayerCount] = { 240, 270, 300, 330 };

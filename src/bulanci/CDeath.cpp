@@ -14,12 +14,8 @@ static uint directionalDeathTracks[GameDirection::Count * GameDirection::Count] 
     0, 0, GameResource::DeathUpUp, GameResource::DeathUpDown,
     0, 0, GameResource::DeathDownUp, GameResource::DeathDownDown
 };
-static uint blastDeathTracks[GameDirection::Count] = {
-    GameResource::BlastLeft, GameResource::BlastRight, GameResource::BlastUp, GameResource::BlastDown
-};
-static uint vampireDeathTracks[GameDirection::Count] = {
-    GameResource::VampireBlastLeft, GameResource::VampireBlastRight, GameResource::VampireBlastUp, GameResource::VampireBlastDown
-};
+static uint blastDeathTracks[GameDirection::Count] = { GAME_DIRECTION_TRACKS(Blast) };
+static uint vampireDeathTracks[GameDirection::Count] = { GAME_DIRECTION_TRACKS(VampireBlast) };
 
 ClassRegEntry CDeath::classInfo(ClassId, &CAnim::classInfo, CreateObject);
 
