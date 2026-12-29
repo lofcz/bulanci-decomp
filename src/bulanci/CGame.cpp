@@ -69,10 +69,6 @@ namespace {
         int levelCount;
         char computerName[ComputerNameCapacity];
     };
-    struct JoinMessage {
-        JoinHeader header;
-        char levelGuids[LobbyPacketSize - sizeof(JoinHeader)];
-    };
     struct RosterHeader {
         NetCommand type;
         DPID recipient;
@@ -90,10 +86,15 @@ namespace {
 
         bool Rejected() const { return rejection.host == 0; }
     };
-    struct RosterMessage {
-        RosterHeader header;
-        char levelGuids[LobbyPacketSize - sizeof(RosterHeader)];
+    template<class Header>
+    struct LevelListMessage {
+        Header header;
+        char levelGuids[LobbyPacketSize - sizeof(Header)];
+
+        DWORD ByteLength() const { return sizeof(Header) + header.levelCount * LevelGuidLength; }
     };
+    typedef LevelListMessage<JoinHeader> JoinMessage;
+    typedef LevelListMessage<RosterHeader> RosterMessage;
     struct PlayerMessage {
         NetCommand type;
         uchar slot;
@@ -151,7 +152,9 @@ namespace {
         uchar player;
         wchar_t text[(PacketSize - sizeof(NetCommand) - sizeof(uchar)) / sizeof(wchar_t)];
 
-        DWORD SetText(const CDsString& value) {
+        DWORD SetText(NetCommand command, uchar slot, const CDsString& value) {
+            type = command;
+            player = slot;
             int length = value.Length();
             const wchar_t* data = value.c_str();
             DWORD bytes = (length + 1) * sizeof(wchar_t);
@@ -209,6 +212,8 @@ namespace {
         NetCommand type;
         ushort size;
         uchar payload[PacketSize - sizeof(NetCommand) - sizeof(ushort)];
+
+        DWORD ByteLength() const { return offsetof(ScriptMessage, payload) + size; }
     };
     union NetworkMessage {
         NetCommand type;
@@ -269,6 +274,15 @@ namespace {
     C_ASSERT(sizeof(RoundTimeMessage) == 3);
     C_ASSERT(sizeof(PlayerStateMessage) == 7);
     C_ASSERT(sizeof(ScriptMessage) == 4096);
+
+    struct LevelGuidText {
+        char text[LevelGuidLength + 1];
+
+        explicit LevelGuidText(const char* field) {
+            text[LevelGuidLength] = 0;
+            memcpy(text, field, LevelGuidLength);
+        }
+    };
 }
 
 static const GUID bulanciApplicationGuid = {0x739ecd1d, 0x7ddc, 0x4116, {0x84, 0x44, 0x38, 0xf6, 0x77, 0xcb, 0x32, 0x9f}};
@@ -423,6 +437,11 @@ void CGame::SyncLobbySettings() {
     }
 }
 
+template<class Message>
+inline void CGame::BroadcastPacket(const Message& packet) {
+    network->Send(DPID_ALLPLAYERS, &packet, packet.ByteLength(), DPSEND_GUARANTEED);
+}
+
 void CGame::OpenNetworkSession() {
     try {
         selectedLevel = 0;
@@ -503,8 +522,7 @@ void CGame::OpenNetworkSession() {
                 memcpy(destination, CDsShortNarrowConversion(entry->guid.c_str()).text, LevelGuidLength);
                 destination += LevelGuidLength;
             }
-            network->Send(DPID_ALLPLAYERS, message, sizeof(JoinHeader) + message->header.levelCount * LevelGuidLength,
-                          DPSEND_GUARANTEED);
+            BroadcastPacket(*message);
             ShowConnectingDialog();
         }
         if (network)
@@ -563,7 +581,7 @@ void CGame::SendCustomScriptPayload(IDSStream* stream) {
         message.size = static_cast<ushort>(stream->GetSize());
         stream->Seek(0, IDSStream::SeekFromStart);
         stream->ReadBytes(message.payload, message.size);
-        network->Send(DPID_ALLPLAYERS, &message, offsetof(ScriptMessage, payload) + message.size, DPSEND_GUARANTEED);
+        BroadcastPacket(message);
     }
 }
 
@@ -625,9 +643,7 @@ void CGame::NotifyPlayerName(uchar player, IDSEventHandler* except, bool send) {
     BroadcastEvent(GameEvent::PlayerName, player, 0, except);
     if (network && send) {
         PlayerTextMessage message;
-        message.type = NetRename;
-        message.player = player;
-        DWORD bytes = message.SetText(players[player].name);
+        DWORD bytes = message.SetText(NetRename, player, players[player].name);
         network->Send(DPID_ALLPLAYERS, &message, bytes, DPSEND_GUARANTEED);
     }
 }
@@ -950,9 +966,7 @@ void CGame::SendChat(uchar player, const CDsString& text, IDSEventHandler* exclu
     BroadcastEvent(GameEvent::Chat, player, GameEvent::ChatData(text), exclude);
     if (network) {
         PlayerTextMessage message;
-        message.type = NetChat;
-        message.player = player;
-        DWORD bytes = message.SetText(text);
+        DWORD bytes = message.SetText(NetChat, player, text);
         network->Send(DPID_ALLPLAYERS, &message, bytes, DPSEND_GUARANTEED);
     }
 }
@@ -1080,10 +1094,8 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
             int remaining = request.levelCount;
             const char* source = incoming.join.levelGuids;
             while (remaining--) {
-                char guidText[LevelGuidLength + 1];
-                guidText[LevelGuidLength] = 0;
-                memcpy(guidText, source, LevelGuidLength);
-                CDsString guid((CDsShortWideConversion(guidText)));
+                LevelGuidText guidText(source);
+                CDsString guid(CDsShortWideConversion(guidText.text));
                 const int available = levelGuids.count;
                 for (int i = 0; i < available; ++i) {
                     const CDsString& candidate = levelGuids.entries[i];
@@ -1122,7 +1134,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         reply.joinedPlayers = joinedPlayers;
         reply.playerCount = playerCount;
         reply.seed = seed;
-        network->Send(DPID_ALLPLAYERS, roster, sizeof(reply) + reply.levelCount * LevelGuidLength, DPSEND_GUARANTEED);
+        BroadcastPacket(*roster);
         if (joinedPlayers == playerCount && sessionState == WaitingForPlayers)
             IDSEventHandler::PostEventIfPresent(modalChild, CDSEventRecord::Command, CDSEventRecord::Accept, 0, 0);
         break;
@@ -1171,10 +1183,8 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         CDsString sharedGuids[SharedLevelCapacity];
         const char* source = incoming.roster.levelGuids;
         for (int i = 0; i < reply.levelCount; ++i) {
-            char guidText[LevelGuidLength + 1];
-            guidText[LevelGuidLength] = 0;
-            memcpy(guidText, source, LevelGuidLength);
-            sharedGuids[i].Assign(CDsShortWideConversion(guidText));
+            LevelGuidText guidText(source);
+            sharedGuids[i].Assign(CDsShortWideConversion(guidText.text));
             source += LevelGuidLength;
         }
         RebuildLevelList(sharedGuids, reply.levelCount);
@@ -1466,8 +1476,8 @@ ushort CGame::DoModalChild(CDSView* child, bool processNetwork) {
     modalChild = child;
     ushort result = child->DoModal(app);
     modalChild = 0;
-    if (processNetwork && !GetEventSlot(NetworkTimer)->IsSuspended())
-        SuspendSlot(NetworkTimer);
+    if (processNetwork)
+        SuspendActiveTimer(NetworkTimer);
     switch (result) {
     case CDSEventRecord::Quit:
         CDSSimpleException::Throw(CDSException::Quit, GameText::Empty);
@@ -1572,8 +1582,7 @@ void CGame::StartGame() {
             DoModalChild(&arena, true);
             watchingArena = false;
             RemoveObserver(&arena);
-            if (!GetEventSlot(KeyboardTimer)->IsSuspended())
-                SuspendSlot(KeyboardTimer);
+            SuspendActiveTimer(KeyboardTimer);
             keyboard->ReleaseObject();
             keyboard = 0;
         } catch (CDSException*) {
@@ -1685,10 +1694,8 @@ void CGame::TeardownNetworkSession() {
 }
 
 void CGame::EndRound(bool notify, ushort command) {
-    for (uint i = 0; i < TimerCount; ++i) {
-        if (!GetEventSlot(i)->IsSuspended())
-            SuspendSlot(i);
-    }
+    for (uint i = 0; i < TimerCount; ++i)
+        SuspendActiveTimer(i);
     roundActive = false;
     app->ClearKeyBlocks();
     if (network && notify) {

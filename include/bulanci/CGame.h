@@ -83,6 +83,12 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     uint bonusKeyCount;
 
     CGaming* CurrentArena() const;
+    template<class Message>
+    void BroadcastPacket(const Message& packet);
+    void SuspendActiveTimer(uint index) {
+        if (!GetEventSlot(index)->IsSuspended())
+            SuspendSlot(index);
+    }
     bool HasBufferedMessages() { return bufferedMessages.TellPosition() != bufferedMessages.GetSize(); }
     ScheduledEvent* BonusTimerAt(int index) const { return bonusTimers.Get<ScheduledEvent>(index); }
 public:
