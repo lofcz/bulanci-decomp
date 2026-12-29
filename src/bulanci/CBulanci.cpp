@@ -87,20 +87,19 @@ uchar CBulanci::CBulanci_OnEvent_MenuStateMachine(ushort param_1, uint param_2) 
 
 // !FUNC 0x004026f0 BEGIN
 /* 4026F0-402828 00138 */
-void* CBulanci::CBulanci_ctor(void* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004026f0 END
 
 // !FUNC 0x00402830 BEGIN
 /* 402830-402836 00006 */
-uchar* CBulanci::CBulanci_GetAppDescriptor() {
-    return reinterpret_cast<uchar*>(&DAT_004b3300);
+char** CBulanci::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3300);
 }
 // !FUNC 0x00402830 END
 
 // !FUNC 0x00402840 BEGIN
 /* 402840-402849 00009 */
-uint CBulanci::CBulanci_GetDataKindStubZero(int param_1) {
-    return *reinterpret_cast<uint*>(reinterpret_cast<char*>(this) + 0x4ac);
+uint CBulanci::GetCursor(const int*) {
+    return cursor;
 }
 // !FUNC 0x00402840 END
 
@@ -121,15 +120,15 @@ uchar CBulanci::CBulanci_DtorScalar_thunk_Sub18(uchar param_1) { STUB_BODY(); re
 
 // !FUNC 0x00402880 BEGIN
 /* 402880-402886 00006 */
-uchar* CBulanci::CBulanci_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b7c38);
+uchar* CBulanci::GetEventHandlerTypeInfo() {
+    return &DAT_004b7c38;
 }
 // !FUNC 0x00402880 END
 
 // !FUNC 0x00402890 BEGIN
 /* 402890-402896 00006 */
-uchar* CBulanci::CDSReferenced_GetTypeInfo_Base() {
-    return reinterpret_cast<uchar*>(&DAT_004b7c50);
+uchar* CBulanci::GetUserDataTypeInfo() {
+    return &DAT_004b7c50;
 }
 // !FUNC 0x00402890 END
 
@@ -143,6 +142,13 @@ void CBulanci::CBulanci_DestroyEmbedFields() { STUB_BODY(); }
 /* 402990-402A8E 000FE */
 CDSPtrSlotVec* CBulanci::CBulanci_BuildBitmapCache(int param_1, int param_2, int* param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x00402990 END
+
+// !FUNC 0x00402a90 BEGIN
+/* 402A90-402AF7 00067 */
+void* __cdecl CBulanci::CreateObject() {
+    return new CBulanci;
+}
+// !FUNC 0x00402a90 END
 
 // !FUNC 0x00402b00 BEGIN
 /* 402B00-402B1E 0001E */

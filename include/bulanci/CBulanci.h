@@ -6,11 +6,21 @@
 #include "CDsString.h"
 #include "CDynPtrArray.h"
 
-// Legacy UI declarations still pass their text as CBulanci.
-class CBulanci : public CDsString {
+#include "CDSApp.h"
+#include "CGame.h"
+
+class CBulanci : public CDSApp {
+	CMenu* menu;
+	CGame game;
+	uint cursor;
+	CDynPtrArray resourceBanks;
+	CDSRegisteredObject* cachedResource;
+	CDsString commandLine;
+	bool showScore;
 public:
-	CBulanci() {}
-	CBulanci(short* literal) : CDsString(reinterpret_cast<const wchar_t*>(literal)) {}
+	// !DECL 0x00402a90 BEGIN
+	static void* __cdecl CreateObject();
+	// !DECL 0x00402a90 END
 
 	// !DECL 0x004013b0 BEGIN
 	/* 4013B0 */ uchar CBulanci_DirEnumCtx_ctor(int param_1);
@@ -43,13 +53,13 @@ public:
 	/* 402490 */ uchar CBulanci_OnEvent_MenuStateMachine(ushort param_1, uint param_2);
 	// !DECL 0x00402490 END
 	// !DECL 0x004026f0 BEGIN
-	/* 4026F0 */ void* CBulanci_ctor(void* param_1);
+	/* 4026F0 */ CBulanci();
 	// !DECL 0x004026f0 END
 	// !DECL 0x00402830 BEGIN
-	/* 402830 */ uchar* CBulanci_GetAppDescriptor();
+	/* 402830 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00402830 END
 	// !DECL 0x00402840 BEGIN
-	/* 402840 */ uint CBulanci_GetDataKindStubZero(int param_1);
+	/* 402840 */ virtual uint GetCursor(const int* point);
 	// !DECL 0x00402840 END
 	// !DECL 0x00402850 BEGIN
 	/* 402850 */ uchar CBulanci_DtorScalar_thunk_Sub4(uchar param_1);
@@ -61,10 +71,10 @@ public:
 	/* 402870 */ uchar CBulanci_DtorScalar_thunk_Sub18(uchar param_1);
 	// !DECL 0x00402870 END
 	// !DECL 0x00402880 BEGIN
-	/* 402880 */ uchar* CBulanci_GetClassTable();
+	/* 402880 */ uchar* GetEventHandlerTypeInfo();
 	// !DECL 0x00402880 END
 	// !DECL 0x00402890 BEGIN
-	/* 402890 */ uchar* CDSReferenced_GetTypeInfo_Base();
+	/* 402890 */ uchar* GetUserDataTypeInfo();
 	// !DECL 0x00402890 END
 	// !DECL 0x004028d0 BEGIN
 	/* 4028D0 */ void CBulanci_DestroyEmbedFields();
@@ -309,7 +319,8 @@ public:
 	// !DECL 0x0042a550 END
 };
 
-STATIC_ASSERT(sizeof(CBulanci) == 4);
+STATIC_ASSERT(sizeof(CDSApp) == 0x280);
+STATIC_ASSERT(sizeof(CBulanci) == 0x4cc);
 
 namespace BulanciRegistry {
 	struct Key {
