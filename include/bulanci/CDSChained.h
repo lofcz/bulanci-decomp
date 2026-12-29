@@ -15,10 +15,10 @@ public:
 	/* 40B560 */ void* CDSChained_InitWithRect(int* param_1);
 	// !DECL 0x0040b560 END
 	// !DECL 0x0042beb0 BEGIN
-	/* 42BEB0 */ uchar CDSChained_ResetChainCounters(int param_1);
+	/* 42BEB0 */ void ResetViewState();
 	// !DECL 0x0042beb0 END
 	// !DECL 0x0042f8a0 BEGIN
-	/* 42F8A0 */ uchar CDSChained_InitIDSReferencedVtable(uint* param_1);
+	/* 42F8A0 */ void ResetBaseVtables();
 	// !DECL 0x0042f8a0 END
 	// !DECL 0x00433dc0 BEGIN
 	/* 433DC0 */ uchar CDSChained_ScalarDeletingDtor_thunk(uchar param_1);

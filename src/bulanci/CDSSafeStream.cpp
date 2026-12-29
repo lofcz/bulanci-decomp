@@ -54,7 +54,12 @@ uchar CDSSafeStream::CDSSafeStream_Write(CDSFilterStream* param_1) { STUB_BODY()
 
 // !FUNC 0x00446ca0 BEGIN
 /* 446CA0-446CA8 00008 */
-int CDSSafeStream::CDSSafeStream_AddRef(int param_1) { STUB_BODY(); return 0; }
+CDSSafeStream* CDSSafeStream::CDSSafeStream_AddRef() {
+    // Slot 4 of the interface at +0x14 returns the owning stream.
+    uchar* face = reinterpret_cast<uchar*>(this);
+    ++*reinterpret_cast<uint*>(face - 4);
+    return reinterpret_cast<CDSSafeStream*>(face - 0x14);
+}
 // !FUNC 0x00446ca0 END
 
 // !FUNC 0x00446d30 BEGIN

@@ -15,7 +15,11 @@ void CDSUpdatedItem::CDSUpdatedItem_ctor(void* param_1) { STUB_BODY(); }
 
 // !FUNC 0x0042eaa0 BEGIN
 /* 42EAA0-42EABE 0001E */
-bool CDSUpdatedItem::Scheduler_IsSlotLive(uint param_1) { STUB_BODY(); return 0; }
+bool CDSUpdatedItem::Scheduler_IsSlotLive(uint index) {
+    if (index >= slotCount)
+        return false;
+    return slots[index] != 0;
+}
 // !FUNC 0x0042eaa0 END
 
 // !FUNC 0x0042eac0 BEGIN

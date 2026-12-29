@@ -4,6 +4,11 @@
 #include <globals.h>
 
 class CDSUpdatedItem {
+    struct EventSlot;
+    uint prefix[3];
+    EventSlot** slots;
+    uint slotCount;
+
 public:
 	// !DECL 0x0042ea70 BEGIN
 	/* 42EA70 */ uchar* CDSUpdatedItem_GetTypeInfo();
@@ -13,7 +18,7 @@ public:
 	// !DECL 0x0042f060 END
 
 	// !DECL 0x0042eaa0 BEGIN
-	/* 42EAA0 */ bool Scheduler_IsSlotLive(uint param_1);
+	/* 42EAA0 */ bool Scheduler_IsSlotLive(uint index);
 	// !DECL 0x0042eaa0 END
 	// !DECL 0x0042eac0 BEGIN
 	/* 42EAC0 */ void Scheduler_FreeSlotIfLive(uint param_1);

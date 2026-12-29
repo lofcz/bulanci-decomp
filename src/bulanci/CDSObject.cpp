@@ -2,14 +2,16 @@
 
 // !FUNC 0x004011e0 BEGIN
 /* 4011E0-4011E6 00006 */
-uchar* CDSObject::CDSObject_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b7bfc);
+char** CDSObject::CDSObject_GetClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b7bfc);
 }
 // !FUNC 0x004011e0 END
 
 // !FUNC 0x00403510 BEGIN
 /* 403510-403517 00007 */
-uchar CDSObject::CDSObject_AssignIDSReferencedVftable(uint* param_1) { STUB_BODY(); return 0; }
+void CDSObject::CDSObject_AssignIDSReferencedVftable() {
+    *reinterpret_cast<const void* const**>(this) = CDSObject_vftable;
+}
 // !FUNC 0x00403510 END
 
 // !FUNC 0x00414a80 BEGIN
@@ -57,7 +59,22 @@ uint* CDSObject::CDSDirectSound_ctor(uchar param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00447170 BEGIN
 /* 447170-447181 00011 */
-uchar CDSObject::CDSObject_ClearRefcountFields(int param_1) { STUB_BODY(); return 0; }
+void* CDSObject::CDSWorkingThread_InitState() {
+    // Both derived constructors supply the thread subobject and install its vtable.
+    struct ThreadState {
+        const void* vtable;
+        HANDLE handle;
+        uint threadId;
+        uint field0c;
+        bool started;
+    };
+    ThreadState* thread = reinterpret_cast<ThreadState*>(this);
+    thread->handle = 0;
+    thread->threadId = 0;
+    thread->field0c = 0;
+    thread->started = false;
+    return thread;
+}
 // !FUNC 0x00447170 END
 
 // !FUNC 0x004471d0 BEGIN

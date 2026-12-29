@@ -36,7 +36,7 @@ public:
 	/* 446C00 */ uchar CDSSafeStream_Write(CDSFilterStream* param_1);
 	// !DECL 0x00446c00 END
 	// !DECL 0x00446ca0 BEGIN
-	/* 446CA0 */ int CDSSafeStream_AddRef(int param_1);
+	/* 446CA0 */ CDSSafeStream* CDSSafeStream_AddRef();
 	// !DECL 0x00446ca0 END
 	// !DECL 0x00446d30 BEGIN
 	/* 446D30 */ uint* CDSSafeStream_InitBase(uchar param_1);

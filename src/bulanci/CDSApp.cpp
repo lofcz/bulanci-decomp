@@ -1,8 +1,25 @@
 #include "CDSApp.h"
 
+// !PROLOGUE BEGIN
+#pragma pack(push, 1)
+struct tWAVEFORMATEX {
+    WORD wFormatTag;
+    WORD nChannels;
+    DWORD nSamplesPerSec;
+    DWORD nAvgBytesPerSec;
+    WORD nBlockAlign;
+    WORD wBitsPerSample;
+    WORD cbSize;
+};
+#pragma pack(pop)
+STATIC_ASSERT(sizeof(tWAVEFORMATEX) == 18);
+// !PROLOGUE END
+
 // !FUNC 0x004033a0 BEGIN
 /* 4033A0-4033A5 00005 */
-uint CDSApp::CDSView_GetDataKindStubZero(int param_1) { STUB_BODY(); return 0; }
+uint CDSApp::CDSView_GetDataKindStubZero(int) {
+    return 0;
+}
 // !FUNC 0x004033a0 END
 
 // !FUNC 0x00429db0 BEGIN
@@ -97,7 +114,15 @@ uchar CDSApp::RegWriteDword(int param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0043c9f0 BEGIN
 /* 43C9F0-43CA3A 0004A */
-uchar CDSApp::CDSApp_FillPCMWaveFormat(ushort* param_1, ushort param_2, int param_3, ushort param_4) { STUB_BODY(); return 0; }
+void CDSApp::CDSApp_FillPCMWaveFormat(tWAVEFORMATEX* format, ushort channels, uint rate, ushort bits) {
+    format->wFormatTag = 1; // WAVE_FORMAT_PCM
+    format->nChannels = channels;
+    format->nSamplesPerSec = rate;
+    format->wBitsPerSample = bits;
+    format->nBlockAlign = static_cast<WORD>(channels * bits / 8);
+    format->nAvgBytesPerSec = rate * format->nBlockAlign;
+    format->cbSize = 0;
+}
 // !FUNC 0x0043c9f0 END
 
 // !FUNC 0x0043cb20 BEGIN
@@ -113,7 +138,8 @@ uchar CDSApp::CDSApp_FreeAlphaBlendLut() { STUB_BODY(); return 0; }
 
 // !FUNC 0x00467430 BEGIN
 /* 467430-467431 00001 */
-void CDSApp::CDSApp_PreCreateHook() { STUB_BODY(); }
+// Shared by several empty virtual hooks, including stream flush.
+void CDSApp::CDSApp_PreCreateHook() {}
 // !FUNC 0x00467430 END
 
 // !FUNC 0x00429bd0 BEGIN

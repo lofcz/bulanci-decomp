@@ -46,7 +46,9 @@ uchar CDSWav::CDSMpxStream_ReleaseRefcount_thunk_Sub4(int param_1) { STUB_BODY()
 
 // !FUNC 0x0043b950 BEGIN
 /* 43B950-43B953 00003 */
-uint CDSWav::CDSWav_HandleAcquireReadThunk() { STUB_BODY(); return 0; }
+uint CDSWav::CDSWav_HandleAcquireReadThunk() {
+    return 0;
+}
 // !FUNC 0x0043b950 END
 
 

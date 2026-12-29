@@ -3,13 +3,15 @@
 
 #include <globals.h>
 
+extern "C" const void* const CDSObject_vftable[];
+
 class CDSObject {
 public:
 	// !DECL 0x004011e0 BEGIN
 	/* 4011E0 */ char** CDSObject_GetClassTable();
 	// !DECL 0x004011e0 END
 	// !DECL 0x00403510 BEGIN
-	/* 403510 */ uchar CDSObject_AssignIDSReferencedVftable(uint* param_1);
+	/* 403510 */ void CDSObject_AssignIDSReferencedVftable();
 	// !DECL 0x00403510 END
 	// !DECL 0x00414a80 BEGIN
 	/* 414A80 */ CGame* CGame_ctor(CGame* param_1);
@@ -36,7 +38,7 @@ public:
 	/* 43C7C0 */ uint* CDSDirectSound_ctor(uchar param_1);
 	// !DECL 0x0043c7c0 END
 	// !DECL 0x00447170 BEGIN
-	/* 447170 */ uchar CDSObject_ClearRefcountFields(int param_1);
+	/* 447170 */ void* CDSWorkingThread_InitState();
 	// !DECL 0x00447170 END
 	// !DECL 0x004471d0 BEGIN
 	/* 4471D0 */ uchar CDSWorkingThread_Start(char param_1);

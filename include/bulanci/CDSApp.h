@@ -3,6 +3,8 @@
 
 #include <globals.h>
 
+struct tWAVEFORMATEX;
+
 class CDSApp {
 public:
 	// !DECL 0x004033a0 BEGIN
@@ -60,7 +62,7 @@ public:
 	/* 437FB0 */ uchar RegWriteDword(int param_1);
 	// !DECL 0x00437fb0 END
 	// !DECL 0x0043c9f0 BEGIN
-	/* 43C9F0 */ static uchar CDSApp_FillPCMWaveFormat(ushort* param_1, ushort param_2, int param_3, ushort param_4);
+	/* 43C9F0 */ static void CDSApp_FillPCMWaveFormat(tWAVEFORMATEX* format, ushort channels, uint rate, ushort bits);
 	// !DECL 0x0043c9f0 END
 	// !DECL 0x0043cb20 BEGIN
 	/* 43CB20 */ int CDSApp_CreateSoundBuffer(ushort param_1, int param_2, ushort param_3, uint param_4, uint param_5);

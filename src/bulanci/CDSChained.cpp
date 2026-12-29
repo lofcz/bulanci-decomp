@@ -1,5 +1,10 @@
 #include "CDSChained.h"
 
+// !PROLOGUE BEGIN
+#include "CDSObject.h"
+extern "C" const void* const CDSChained_secondary_vftable[];
+// !PROLOGUE END
+
 // !FUNC 0x004032c0 BEGIN
 /* 4032C0-4032C6 00006 */
 uchar* CDSChained::CDSChained_GetTypeInfo() {
@@ -19,12 +24,35 @@ void* CDSChained::CDSChained_InitWithRect(int* param_1) { STUB_BODY(); return 0;
 
 // !FUNC 0x0042beb0 BEGIN
 /* 42BEB0-42BECE 0001E */
-uchar CDSChained::CDSChained_ResetChainCounters(int param_1) { STUB_BODY(); return 0; }
+void CDSChained::ResetViewState() {
+    // The two view constructors call this after installing their interfaces.
+    struct ViewState {
+        uint field40;
+        ushort flags;
+        ushort alignment;
+        ushort anchors;
+        ushort field4a;
+        CDSView* parent;
+        CDSView* field50;
+    };
+    ViewState* view = reinterpret_cast<ViewState*>(reinterpret_cast<uchar*>(this) + 0x40);
+    view->flags = 1;
+    view->alignment = 0;
+    view->anchors = 0;
+    view->field4a = 0;
+    view->field40 = 0;
+    view->field50 = 0;
+    view->parent = 0;
+}
 // !FUNC 0x0042beb0 END
 
 // !FUNC 0x0042f8a0 BEGIN
 /* 42F8A0-42F8AE 0000E */
-uchar CDSChained::CDSChained_InitIDSReferencedVtable(uint* param_1) { STUB_BODY(); return 0; }
+void CDSChained::ResetBaseVtables() {
+    const void* const** interfaces = reinterpret_cast<const void* const**>(this);
+    interfaces[1] = CDSChained_secondary_vftable;
+    interfaces[0] = CDSObject_vftable;
+}
 // !FUNC 0x0042f8a0 END
 
 // !FUNC 0x00433dc0 BEGIN
