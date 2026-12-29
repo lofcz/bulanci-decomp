@@ -93,6 +93,7 @@ struct DirectPlayLobby : DirectPlayObject {
 
 class CDSDirectPlay : public CDSObject {
 public:
+    virtual CDSObject* GetOwner() { return this; }
     typedef GUID Guid;
     STATIC_ASSERT(sizeof(Guid) == 16);
     struct Session {
