@@ -33,7 +33,10 @@ class CDSAudioPlayer : public CDSObject, public IDSReferenced, public CDSDSPtr {
     friend class CGaming;
     friend class CDSDirectSound;
     friend class CDSAudioVideoPlayer;
+
 public:
+    enum Channel { EffectsChannel = 1, MusicChannel = 2 };
+
 	// !DECL 0x0043a630 BEGIN
 	/* 43A630 */ static void* __cdecl CreateObject();
 	// !DECL 0x0043a630 END

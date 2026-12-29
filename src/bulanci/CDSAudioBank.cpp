@@ -11,7 +11,6 @@ ClassRegEntry audioBankClass(67, &DAT_004b7bfc, CDSAudioBank::Create);
 // !FUNC 0x0047c4b0 END
 
 // !FUNC 0x0047e550 BEGIN
-// Compiler-generated exit callback for audioBankClass.
 // !FUNC 0x0047e550 END
 
 // !FUNC 0x0047c4e0 BEGIN
@@ -20,7 +19,6 @@ CDSInterfaceLink audioBankReferenced(&audioBankClass, &DAT_004b7c20,
 // !FUNC 0x0047c4e0 END
 
 // !FUNC 0x0047e560 BEGIN
-// Compiler-generated exit callback for audioBankReferenced.
 // !FUNC 0x0047e560 END
 
 // !FUNC 0x0047c510 BEGIN
@@ -29,7 +27,6 @@ CDSInterfaceLink audioBankResource(&audioBankClass, &DAT_004b7f04,
 // !FUNC 0x0047c510 END
 
 // !FUNC 0x0047e570 BEGIN
-// Compiler-generated exit callback for audioBankResource.
 // !FUNC 0x0047e570 END
 
 // !FUNC 0x0047c540 BEGIN
@@ -38,25 +35,22 @@ CDSInterfaceLink audioBankStreamable(&audioBankClass, &DAT_004b7cd8,
 // !FUNC 0x0047c540 END
 
 // !FUNC 0x0047e580 BEGIN
-// Compiler-generated exit callback for audioBankStreamable.
 // !FUNC 0x0047e580 END
 
 // !FUNC 0x00422430 BEGIN
-/* 422430-42246B 0003B */
-CDSAudioPlayer* CDSAudioBank::TriggerBankSample(uint channel, CDSAudioBank* bank, int index, int pan, IDSEventHandler* receiver, bool preload) {
+CDSAudioPlayer* CDSAudioBank::TriggerBankSample(uint channel, CDSAudioBank* bank, int index, int pan,
+                                                IDSEventHandler* receiver, bool preload) {
     if (!bank)
-        bank = static_cast<CBulanci*>(DAT_004b3b88)->cachedResource.value;
-    IDSAudioSource* sample = static_cast<IDSAudioSource*>(bank->samples.entries[index]);
-    return CDSAudioPlayer::Create(channel, sample, pan, receiver, preload);
+        bank = static_cast<CBulanci*>(DAT_004b3b88)->defaultSoundBank;
+    return CDSAudioPlayer::Create(channel, bank->GetSample(index), pan, receiver, preload);
 }
 // !FUNC 0x00422430 END
 
 // !FUNC 0x00429240 BEGIN
-/* 429240-429276 00036 */
 void CDSAudioBank::ReleaseSampleSlots() {
     uint i = samples.count;
     while (i) {
-        IDSAudioSource* sample = static_cast<IDSAudioSource*>(samples.entries[--i]);
+        IDSAudioSource* sample = GetSample(--i);
         if (sample)
             sample->ReleaseObject();
     }
@@ -65,26 +59,21 @@ void CDSAudioBank::ReleaseSampleSlots() {
 // !FUNC 0x00429240 END
 
 // !FUNC 0x004292f0 BEGIN
-/* 4292F0-4292F6 00006 */
 ClassRegEntry* CDSAudioBank::GetObjectClassTable() {
     return &audioBankClass;
 }
 // !FUNC 0x004292f0 END
 
 // !FUNC 0x00429310 BEGIN
-// Generated from the virtual destructor.
 // !FUNC 0x00429310 END
 
 // !FUNC 0x00429320 BEGIN
-// Generated from the virtual destructor.
 // !FUNC 0x00429320 END
 
 // !FUNC 0x00429330 BEGIN
-// Generated from the virtual destructor.
 // !FUNC 0x00429330 END
 
 // !FUNC 0x004293e0 BEGIN
-/* 4293E0-429468 00088 */
 CDSAudioBank::~CDSAudioBank() {
     ReleaseSampleSlots();
 }
@@ -106,42 +95,41 @@ struct CDSAudioBank::SampleReader {
 };
 
 // !FUNC 0x00429600 BEGIN
-/* 429600-429875 00275 */
 void CDSAudioBank::Deserialize(IDSStream* stream) {
     ReleaseSampleSlots();
     CDSStreamReference<IDSAudioSource> source;
     try {
-        uint key;
-        stream->ReadBytes(&key, sizeof(key));
+        uint sourceKey;
+        stream->ReadBytes(&sourceKey, sizeof(sourceKey));
         IDSStorage* storage = info ? info->owner : 0;
-        CDSObject* object = storage->GetResource(key, 0);
-        if (object)
-            source = static_cast<IDSAudioSource*>(object->CheckedCast(DAT_004b83c0.id));
+        CDSObject* resource = storage->GetResource(sourceKey, 0);
+        if (resource)
+            source = static_cast<IDSAudioSource*>(resource->CheckedCast(DAT_004b83c0.id));
 
-        uint skip;
-        int count;
-        stream->ReadBytes(&skip, sizeof(skip));
-        stream->ReadBytes(&count, sizeof(count));
-        longlong start = stream->TellPosition();
-        samples.CDSPtrSlotVec_Resize(count);
-        for (int i = 0; i < count; ++i)
+        uint skipBytes;
+        int sampleCount;
+        stream->ReadBytes(&skipBytes, sizeof(skipBytes));
+        stream->ReadBytes(&sampleCount, sizeof(sampleCount));
+        longlong sampleTable = stream->TellPosition();
+        samples.CDSPtrSlotVec_Resize(sampleCount);
+        for (int i = 0; i < sampleCount; ++i)
             samples.entries[i] = 0;
 
         SampleReader reader(source);
-        if (skip && currentSound->HasAudioDevice()) {
-            skip = source->format.rate * skip / 22050;
-            CDSHeapBuffer discard(skip);
-            source->Read(&reader.cursor, discard.get(), skip);
+        if (skipBytes && currentSound->HasAudioDevice()) {
+            skipBytes = source->format.rate * skipBytes / BankSampleRate;
+            CDSHeapBuffer discard(skipBytes);
+            source->Read(&reader.cursor, discard.get(), skipBytes);
         }
-        stream->Seek(start, 0);
-        for (int i = 0; i < count; ++i) {
-            uint bytes;
-            stream->ReadBytes(&bytes, sizeof(bytes));
-            bytes = source->format.rate * bytes / 22050;
-            longlong resume = stream->TellPosition();
-            IDSAudioSource* sample = new CDSAudioBankSample(source, &reader.cursor, bytes);
+        stream->Seek(sampleTable, IDSStream::SeekFromStart);
+        for (int i = 0; i < sampleCount; ++i) {
+            uint sampleBytes;
+            stream->ReadBytes(&sampleBytes, sizeof(sampleBytes));
+            sampleBytes = source->format.rate * sampleBytes / BankSampleRate;
+            longlong nextEntry = stream->TellPosition();
+            IDSAudioSource* sample = new CDSAudioBankSample(source, &reader.cursor, sampleBytes);
             samples.entries[i] = sample;
-            stream->Seek(resume, 0);
+            stream->Seek(nextEntry, IDSStream::SeekFromStart);
         }
     } catch (CDSException*) {
         if (source)
@@ -152,24 +140,22 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
 // !FUNC 0x00429600 END
 
 // !FUNC 0x00429470 BEGIN
-/* 429470-4294AF 0003F */
 void* __cdecl CDSAudioBank::Create() {
     return new CDSAudioBank;
 }
 // !FUNC 0x00429470 END
 
 // !FUNC 0x004294b0 BEGIN
-// Generated from the virtual destructor.
 // !FUNC 0x004294b0 END
 
 // !FUNC 0x00422310 BEGIN
-/* 422310-4223B4 000A4 */
-CDSAudioPlayer* CDSAudioPlayer::Create(uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool preload) {
+CDSAudioPlayer* CDSAudioPlayer::Create(uint channel, IDSAudioSource* source, int pan,
+                                       IDSEventHandler* receiver, bool preload) {
     uint flags = 0;
-    if (pan || channel == 1)
-        flags |= 0x40;
+    if (pan || channel == EffectsChannel)
+        flags |= DSBCAPS_CTRLPAN;
     if (preload)
-        flags |= 2;
+        flags |= DSBCAPS_STATIC;
     CDSAudioPlayer* player = new CDSAudioPlayer;
     player->CDSAudioPlayer_Init(source, flags, receiver, channel);
     if (pan)
