@@ -210,8 +210,6 @@ public:
     enum { ClassId = 0x1c };
 
     struct RasterRef {
-        Raster* image;
-
         RasterRef() : image(NULL) {}
         explicit RasterRef(CDSObject* resource) : image(NULL) {
             if (resource)
@@ -225,6 +223,10 @@ public:
             return image;
         }
         void Clear();
+        void TransferTo(RasterRef& destination) {
+            destination = image;
+            image = NULL;
+        }
         ~RasterRef() {
             if (image)
                 image->Release();
@@ -239,6 +241,8 @@ public:
         }
 
     private:
+        Raster* image;
+
         RasterRef(const RasterRef&);
         RasterRef& operator=(const RasterRef&);
     };
