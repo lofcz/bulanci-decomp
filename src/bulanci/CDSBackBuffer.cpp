@@ -1,4 +1,6 @@
 #include "CDSBackBuffer.h"
+#include "CDSApp.h"
+#include "CDSDirectXException.h"
 #include <string.h>
 
 // !FUNC 0x004298b0 BEGIN
@@ -41,6 +43,21 @@ void CDSBackBuffer::ReleaseSurface() {
     FreeBuffers();
 }
 // !FUNC 0x00429960 END
+
+// !FUNC 0x0042a1c0 BEGIN
+/* 42A1C0-42A208 00048 */
+void CDSBackBuffer::RebuildSurface() {
+    ReleaseSurface();
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    const CDSRect& area = app->GetBounds();
+    int width = area.right - area.left;
+    int height = area.bottom - area.top;
+    surface = app->CreateSurface(width, height, 4);
+    if (!LockSurface())
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(0, 0x80004005);
+    UnlockSurface();
+}
+// !FUNC 0x0042a1c0 END
 
 // !FUNC 0x0042ad20 BEGIN
 /* 42AD20-42AD26 00006 */

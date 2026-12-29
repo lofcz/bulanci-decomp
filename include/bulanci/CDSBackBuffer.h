@@ -27,6 +27,7 @@ struct DrawSurfaceDesc {
 };
 STATIC_ASSERT(sizeof(DrawSurfaceDesc) == 0x6c);
 
+struct DrawClipper;
 struct DrawSurface {
 	struct Vtable {
 		const void* methods00[2];
@@ -37,7 +38,8 @@ struct DrawSurface {
 		HRESULT (__stdcall *Lock)(DrawSurface*, const RECT*, DrawSurfaceDesc*, DWORD, HANDLE);
 		const void* method68;
 		HRESULT (__stdcall *Restore)(DrawSurface*);
-		const void* methods70[4];
+		HRESULT (__stdcall *SetClipper)(DrawSurface*, DrawClipper*);
+		const void* methods74[3];
 		HRESULT (__stdcall *Unlock)(DrawSurface*, void*);
 	};
 	const Vtable* vtable;
@@ -63,6 +65,9 @@ public:
 	// !DECL 0x00429960 BEGIN
 	/* 429960 */ void ReleaseSurface();
 	// !DECL 0x00429960 END
+	// !DECL 0x0042a1c0 BEGIN
+	/* 42A1C0 */ void RebuildSurface();
+	// !DECL 0x0042a1c0 END
 	// !DECL 0x0042ad20 BEGIN
 	/* 42AD20 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0042ad20 END
