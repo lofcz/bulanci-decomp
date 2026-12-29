@@ -1,5 +1,5 @@
-#ifndef _C_D_S_STRM_RES_INFO
-#define _C_D_S_STRM_RES_INFO
+#ifndef BULANCI_CDS_STRM_RES_INFO_H
+#define BULANCI_CDS_STRM_RES_INFO_H
 
 #include "CDSResInfo.h"
 
@@ -13,18 +13,18 @@ public:
     longlong GetStreamOffset() const { return streamOffset; }
     uint GetStoredSize() const { return storedSize; }
 
-	// !DECL 0x00433940 BEGIN
-	/* 433940 */ virtual void Deserialize(IDSStream* stream);
-	// !DECL 0x00433940 END
-	// !DECL 0x00433980 BEGIN
-	/* 433980 */ virtual void Serialize(IDSStream* stream);
-	// !DECL 0x00433980 END
-	// !DECL 0x00433a90 BEGIN
-	/* 433A90 */ virtual ClassRegEntry* GetObjectClassTable();
-	// !DECL 0x00433a90 END
-	// !DECL 0x00433d80 BEGIN
-	/* 433D80 */ static void* CreateObject();
-	// !DECL 0x00433d80 END
+    // !DECL 0x00433940 BEGIN
+    virtual void Deserialize(IDSStream* stream);
+    // !DECL 0x00433940 END
+    // !DECL 0x00433980 BEGIN
+    virtual void Serialize(IDSStream* stream);
+    // !DECL 0x00433980 END
+    // !DECL 0x00433a90 BEGIN
+    virtual ClassRegEntry* GetObjectClassTable();
+    // !DECL 0x00433a90 END
+    // !DECL 0x00433d80 BEGIN
+    static void* CreateObject();
+    // !DECL 0x00433d80 END
 };
 
 STATIC_ASSERT(sizeof(CDSStrmResInfo) == 0x28);
