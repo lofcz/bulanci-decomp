@@ -1,14 +1,9 @@
 #include "CLevelScript.h"
-#include "GameResource.h"
 #include "CGame.h"
 #include "CGameView.h"
 #include "CGaming.h"
 #include "CAnim.h"
 #include "CBulanek.h"
-#include "CDSAudioBank.h"
-#include "CDSAudioPlayer.h"
-#include "GameSound.h"
-#include "CWeapon.h"
 #include "CObstacle.h"
 #include "CMina.h"
 #include "CBulanci.h"
@@ -17,11 +12,6 @@
 #include "CDSClassRegistry.h"
 #include "CDSRect.h"
 #include <stdlib.h>
-
-static const uint pickupAnimationIds[CWeapon::KindCount] = {
-    GameResource::None, GameResource::ShotgunPickup, GameResource::MinePickup,
-    GameResource::None, GameResource::MachineGunPickup, GameResource::RocketLauncherPickup
-};
 
 CDSScript::Opcode CLevelScript::levelOpcodes[] = {
     CLevelScript::OpCreateAnim, CLevelScript::OpCreateImage,
@@ -66,51 +56,6 @@ CDSInterfaceLink CLevelScript::resourceLink(&classInfo, &IDSResource::interfaceI
 CDSInterfaceLink CLevelScript::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CLevelScript, IDSUpdated>);
 
-void CGaming::InsertOpponent(int color, int hits, int speedPercent, int weapon) {
-    int count = CountScriptOpponents();
-    if (count < GameSlot::PlayerCount) {
-        SetInsertLayer(GameLayer::ByDepth);
-        SpawnPlayer(static_cast<uchar>(GameSlot::Opponent + count), color, hits, speedPercent, weapon);
-    }
-}
-
-CGameView* CGaming::FindEntity(uchar slot) {
-    return slot < GameSlot::Count ? objects[slot] : NULL;
-}
-
-void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) {
-    if (itemSlot != GameSlot::None) {
-        CGameView* item = gaming->FindEntity(itemSlot);
-        if (item) {
-            if (kind == CWeapon::FromPickup)
-                kind = item->GetPickupKind();
-            gaming->DestroyEntity(item);
-        }
-    }
-    if (IsLocalPlayer()) {
-        if (kind == CWeapon::Shotgun)
-            game->SendSpecialPickup(slot);
-        else
-            game->SendPickup(slot, kind, itemSlot);
-    }
-    if (kind == CWeapon::Mine) {
-        uchar limit = game->GetMaxAmmoForKind(CWeapon::Mine);
-        uchar count = ammo[CWeapon::Mine] + 1;
-        ammo[CWeapon::Mine] = count > limit ? limit : count;
-    } else {
-        ammo[kind] = game->GetMaxAmmoForKind(kind);
-    }
-    if (IsLocalPlayer())
-        EquipWeapon(kind);
-    if (kind == CWeapon::Shotgun && gaming->weaponCount == CGaming::BasicWeaponCount)
-        holdsSpecialPickup = true;
-    PlayPickupSound(kind, &bounds);
-}
-
-void CGaming::SetInsertLayer(uchar mode) {
-    insertLayer = mode;
-}
-
 CDSObject* CLevelScript::GetOwner() {
     return this;
 }
@@ -136,12 +81,6 @@ int CLevelScript::OpSetActive(CDSScript* script) {
     CGameView* view = script->ReadPointer<CGameView>();
     view->SetActive(script->ReadSubExpr() > 0);
     return ScriptValue(view);
-}
-
-int CLevelScript::OpSetInsertMode(CDSScript* script) {
-    uchar mode = script->ReadByteExpr();
-    AsLevel(script)->gaming->SetInsertLayer(mode);
-    return mode;
 }
 
 int CLevelScript::OpShowView(CDSScript* script) {
@@ -534,39 +473,6 @@ int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
     return player ? player->TeleportTo(x, y, force) : 0;
 }
 
-inline void CLevelScript::ReadShot(POINT& position, uchar& direction, uchar& slot, uchar& flags) {
-    position.x = ReadSubExpr();
-    position.y = ReadSubExpr();
-    direction = ReadByteExpr();
-    slot = ReadByteExpr();
-    flags = ReadByteExpr();
-}
-
-inline void CLevelScript::SpawnShot(const POINT& position, uchar direction, uchar slot, uchar flags,
-                                    const CDSCollection* frames) {
-    const RECT* source = slot < GameSlot::None ? &gaming->FindEntity(slot)->GetBounds() : NULL;
-    gaming->SpawnBulletAndPlaySound(position, direction, slot, flags, source, frames);
-}
-
-int CLevelScript::OpFireShot(CDSScript* script) {
-    CLevelScript* level = AsLevel(script);
-    POINT position;
-    uchar direction, slot, flags;
-    level->ReadShot(position, direction, slot, flags);
-    level->SpawnShot(position, direction, slot, flags);
-    return 0;
-}
-
-int CLevelScript::OpFireShotEx(CDSScript* script) {
-    CLevelScript* level = AsLevel(script);
-    POINT position;
-    uchar direction, slot, flags;
-    level->ReadShot(position, direction, slot, flags);
-    const CDSCollection* frames = script->ReadPointer<const CDSCollection>();
-    level->SpawnShot(position, direction, slot, flags, frames);
-    return 0;
-}
-
 int CLevelScript::OpInsertOpponent(CDSScript* script) {
     int color = script->ReadSubExpr();
     int hits = script->ReadSubExpr();
@@ -620,68 +526,6 @@ int CLevelScript::OpCreateAnim(CDSScript* script) {
     }
     anim->SetTrack(0, flags, NULL);
     return ScriptValue(anim);
-}
-
-void CGaming::DestroyObjectAtSlot(uchar slot) {
-    if (slot != GameSlot::None) {
-        CGameView* entity = FindEntity(slot);
-        if (entity)
-            DestroyEntity(entity);
-    }
-}
-
-void CGaming::PlaceWorldPickup(uchar kind, uchar slot, const CDSImage::Point& position) {
-    DestroyObjectAtSlot(slot);
-    CGameView* pickup = CreatePickup(kind, slot);
-    pickup->SetPosition(position.x, position.y);
-    AddEntity(pickup, GameLayer::ByDepth);
-}
-
-void CGaming::PlaceSpecialPickup(const CDSImage::Point& position) {
-    PlaceWorldPickup(CWeapon::Shotgun, GameSlot::Pickup, position);
-}
-
-CGameView* CGaming::CreatePickup(uchar kind, uchar slot) {
-    CAnim* animation;
-    CreateAnimation(&animation, pickupAnimationIds[kind], false);
-    CGameView* pickup = animation;
-    pickup->SetPickupKind(kind);
-    RegisterObjectAtSlot(pickup, slot);
-    return pickup;
-}
-
-void CGaming::SpawnPickupAndBroadcast(uchar kind) {
-    uchar slot = GameSlot::Pickup;
-    if (kind != CWeapon::Shotgun) {
-        for (slot = GameSlot::Pickup + 1; slot < GameSlot::Pickup + GameSlot::PickupCount; ++slot) {
-            if (!FindEntity(slot))
-                goto available;
-        }
-        return;
-    }
-
-available:
-    CGameView* pickup = CreatePickup(kind, slot);
-    RegisterEntity(pickup);
-    if (kind == CWeapon::Shotgun)
-        game->SendSpecialPickupSpawn(&pickup->GetBounds());
-    else
-        game->SendPickupSpawn(kind, slot, &pickup->GetBounds());
-}
-
-void CGaming::SpawnRandomPickup() {
-    if (game->IsHost()) {
-        enum { PickupWeight = 25 };
-        int count = weaponCount;
-        uchar kind = static_cast<uchar>(RandomBelow(count * PickupWeight - PickupWeight)
-            / PickupWeight + CWeapon::Shotgun);
-        if (kind >= CWeapon::Detonator)
-            ++kind;
-        if (kind == CWeapon::Shotgun && FindEntity(GameSlot::Pickup))
-            kind = CWeapon::MachineGun;
-        if (kind < weaponCount)
-            SpawnPickupAndBroadcast(kind);
-    }
 }
 
 void CLevelScript::QueueActiveTimers(CDynPtrArray* queue) {

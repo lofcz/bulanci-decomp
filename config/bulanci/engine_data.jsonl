@@ -23,7 +23,7 @@
 {"source":"src/bulanci/CBulanek.cpp","symbol":"?sounds@?1??PlayPickupSound@CBulanek@@SAXEPBUtagRECT@@@Z@4QBHB","size":24}
 {"source":"src/bulanci/CGaming.cpp","symbol":"??_C@_1BI@NECNGLBM@?$AA?$AB?$AA?5?$AA?$CF?$AAs?$AA?5?$AA?6?$AA?$AB?$AA?5?$AA?$CF?$AAd?$AA?5?$AA?$AA@","size":24}
 {"source":"src/bulanci/CMina.cpp","symbol":"_mineOffsets","size":32}
-{"source":"src/bulanci/CLevelScript.cpp","symbol":"_pickupAnimationIds","size":24}
+{"source":"src/bulanci/GameEntities.cpp","symbol":"_pickupAnimationIds","size":24}
 {"source":"src/bulanci/CGaming.cpp","symbol":"??_C@_1BC@GLDOLLCO@?$AA?$CF?$AAs?$AA?$CF?$AAs?$AA?4?$AAt?$AAm?$AAp?$AA?$AA@","size":18}
 {"source":"src/bulanci/CWeapon.cpp","symbol":"_weaponResources","size":168}
 {"source":"src/bulanci/CExplosion.cpp","symbol":"?directions@?2??ApplyAreaDamage@CExplosion@@QAEXXZ@4QBUStep@?1??12@QAEXXZ@B","size":64}

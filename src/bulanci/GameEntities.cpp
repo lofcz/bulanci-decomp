@@ -2,6 +2,7 @@
 #include "GameResource.h"
 #include "CDSClassRegistry.h"
 #include "CGaming.h"
+#include "CAnim.h"
 #include "CObstacle.h"
 #include "CShot.h"
 #include "CMina.h"
@@ -31,9 +32,133 @@ static uint playerTracks[GameDirection::Count] = {
     GameResource::PlayerLeft, GameResource::PlayerRight, GameResource::PlayerUp, GameResource::PlayerDown
 };
 
+static const uint pickupAnimationIds[CWeapon::KindCount] = {
+    GameResource::None, GameResource::ShotgunPickup, GameResource::MinePickup,
+    GameResource::None, GameResource::MachineGunPickup, GameResource::RocketLauncherPickup
+};
+
 static inline int ClampSpeed(int value) {
     const int capped = value > MaxSpeedPercent ? MaxSpeedPercent : value;
     return MinSpeedPercent > capped ? MinSpeedPercent : capped;
+}
+
+CGameView* CGaming::FindEntity(uchar slot) {
+    return slot < GameSlot::Count ? objects[slot] : NULL;
+}
+
+void CGaming::DestroyObjectAtSlot(uchar slot) {
+    if (slot != GameSlot::None) {
+        CGameView* entity = FindEntity(slot);
+        if (entity)
+            DestroyEntity(entity);
+    }
+}
+
+void CGaming::SetInsertLayer(uchar mode) {
+    insertLayer = mode;
+}
+
+void CGaming::InsertOpponent(int color, int hits, int speedPercent, int weapon) {
+    int count = CountScriptOpponents();
+    if (count < GameSlot::PlayerCount) {
+        SetInsertLayer(GameLayer::ByDepth);
+        SpawnPlayer(static_cast<uchar>(GameSlot::Opponent + count), color, hits, speedPercent, weapon);
+    }
+}
+
+CGameView* CGaming::CreatePickup(uchar kind, uchar slot) {
+    CAnim* animation;
+    CreateAnimation(&animation, pickupAnimationIds[kind], false);
+    CGameView* pickup = animation;
+    pickup->SetPickupKind(kind);
+    RegisterObjectAtSlot(pickup, slot);
+    return pickup;
+}
+
+void CGaming::PlaceWorldPickup(uchar kind, uchar slot, const CDSImage::Point& position) {
+    DestroyObjectAtSlot(slot);
+    CGameView* pickup = CreatePickup(kind, slot);
+    pickup->SetPosition(position.x, position.y);
+    AddEntity(pickup, GameLayer::ByDepth);
+}
+
+void CGaming::PlaceSpecialPickup(const CDSImage::Point& position) {
+    PlaceWorldPickup(CWeapon::Shotgun, GameSlot::Pickup, position);
+}
+
+static inline bool FindPickupSlot(CGaming* gaming, uchar& slot) {
+    for (slot = GameSlot::Pickup + 1; slot < GameSlot::Pickup + GameSlot::PickupCount; ++slot) {
+        if (!gaming->FindEntity(slot))
+            return true;
+    }
+    return false;
+}
+
+void CGaming::SpawnPickupAndBroadcast(uchar kind) {
+    uchar slot = GameSlot::Pickup;
+    if (kind != CWeapon::Shotgun && !FindPickupSlot(this, slot))
+        return;
+
+    CGameView* pickup = CreatePickup(kind, slot);
+    RegisterEntity(pickup);
+    if (kind == CWeapon::Shotgun)
+        game->SendSpecialPickupSpawn(&pickup->GetBounds());
+    else
+        game->SendPickupSpawn(kind, slot, &pickup->GetBounds());
+}
+
+void CGaming::SpawnRandomPickup() {
+    if (game->IsHost()) {
+        enum { PickupWeight = 25 };
+        int count = weaponCount;
+        uchar kind = static_cast<uchar>(RandomBelow(count * PickupWeight - PickupWeight)
+            / PickupWeight + CWeapon::Shotgun);
+        if (kind >= CWeapon::Detonator)
+            ++kind;
+        if (kind == CWeapon::Shotgun && FindEntity(GameSlot::Pickup))
+            kind = CWeapon::MachineGun;
+        if (kind < weaponCount)
+            SpawnPickupAndBroadcast(kind);
+    }
+}
+
+int CLevelScript::OpSetInsertMode(CDSScript* script) {
+    uchar mode = script->ReadByteExpr();
+    AsLevel(script)->gaming->SetInsertLayer(mode);
+    return mode;
+}
+
+inline void CLevelScript::ReadShot(POINT& position, uchar& direction, uchar& slot, uchar& flags) {
+    position.x = ReadSubExpr();
+    position.y = ReadSubExpr();
+    direction = ReadByteExpr();
+    slot = ReadByteExpr();
+    flags = ReadByteExpr();
+}
+
+inline void CLevelScript::SpawnShot(const POINT& position, uchar direction, uchar slot, uchar flags,
+                                    const CDSCollection* frames) {
+    const RECT* source = slot < GameSlot::None ? &gaming->FindEntity(slot)->GetBounds() : NULL;
+    gaming->SpawnBulletAndPlaySound(position, direction, slot, flags, source, frames);
+}
+
+int CLevelScript::OpFireShot(CDSScript* script) {
+    CLevelScript* level = AsLevel(script);
+    POINT position;
+    uchar direction, slot, flags;
+    level->ReadShot(position, direction, slot, flags);
+    level->SpawnShot(position, direction, slot, flags);
+    return 0;
+}
+
+int CLevelScript::OpFireShotEx(CDSScript* script) {
+    CLevelScript* level = AsLevel(script);
+    POINT position;
+    uchar direction, slot, flags;
+    level->ReadShot(position, direction, slot, flags);
+    const CDSCollection* frames = script->ReadPointer<const CDSCollection>();
+    level->SpawnShot(position, direction, slot, flags, frames);
+    return 0;
 }
 
 uchar CBulanek::GetAmmoForKind(uchar kind) const {
@@ -338,6 +463,35 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
     default:
         CGameView::OnEvent(message, first, second);
     }
+}
+
+void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) {
+    if (itemSlot != GameSlot::None) {
+        CGameView* item = gaming->FindEntity(itemSlot);
+        if (item) {
+            if (kind == CWeapon::FromPickup)
+                kind = item->GetPickupKind();
+            gaming->DestroyEntity(item);
+        }
+    }
+    if (IsLocalPlayer()) {
+        if (kind == CWeapon::Shotgun)
+            game->SendSpecialPickup(slot);
+        else
+            game->SendPickup(slot, kind, itemSlot);
+    }
+    if (kind == CWeapon::Mine) {
+        uchar limit = game->GetMaxAmmoForKind(CWeapon::Mine);
+        uchar count = ammo[CWeapon::Mine] + 1;
+        ammo[CWeapon::Mine] = count > limit ? limit : count;
+    } else {
+        ammo[kind] = game->GetMaxAmmoForKind(kind);
+    }
+    if (IsLocalPlayer())
+        EquipWeapon(kind);
+    if (kind == CWeapon::Shotgun && gaming->weaponCount == CGaming::BasicWeaponCount)
+        holdsSpecialPickup = true;
+    PlayPickupSound(kind, &bounds);
 }
 
 void CGameView::InitEntity() {
