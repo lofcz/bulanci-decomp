@@ -1,5 +1,6 @@
 #include "CBulPicture.h"
 #include "_Globals.h"
+#include "CDSApp.h"
 
 // !FUNC 0x0040aa70 BEGIN
 /* 40AA70-40AA96 00026 */
@@ -23,7 +24,18 @@ void CBulPicture::OnEvent(ushort message, uint first, uint second) {
 
 // !FUNC 0x0040b050 BEGIN
 /* 40B050-40B0B5 00065 */
-uchar CBulPicture::CBulPicture_DrawSurface(void* param_1) { STUB_BODY(); return 0; }
+void CBulPicture::Render() {
+    enum { Alpha = 4, Palette = 8 };
+    uint options[5];
+    options[4] = reinterpret_cast<uint>(palette);
+    options[0] = Palette;
+    if (opacity != 255) {
+        options[1] = opacity + (opacity << 8) + (opacity << 16);
+        options[0] |= Alpha;
+    }
+    CDSImage::Raster* source = surface.image;
+    static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer()->BlitDispatch(&screenBounds, source, 0, options);
+}
 // !FUNC 0x0040b050 END
 
 // !FUNC 0x0040b8b0 BEGIN
