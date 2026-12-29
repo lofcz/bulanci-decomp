@@ -1,4 +1,4 @@
-#include "CBulanciConfigStore.h"
+﻿#include "CBulanciConfigStore.h"
 #include "CBulanci.h"
 #include "CDSFileFind.h"
 #include "CDSRegKey.h"
@@ -24,7 +24,7 @@ CBulanciConfigStore::ControlProfile CBulanciConfigStore::defaultProfiles[] = {
 uchar CBulanciConfigStore::defaultPlayerColors[BindingCount] = {0, 0, 2, 0, 2, 4};
 uchar CBulanciConfigStore::defaultProfileIndices[BindingCount] = {0, 1, 3, 1, 2, 3};
 const wchar_t* CBulanciConfigStore::defaultPlayerNames[BindingCount] = {
-    L"Bul\u00edk", L"Bul\u00edk", L"Uzl\u00edk", L"Bul\u00edk", L"Uzl\u00edk", L"Mazl\u00edk"
+    L"Bulík", L"Bulík", L"Uzlík", L"Bulík", L"Uzlík", L"Mazlík"
 };
 const wchar_t* CBulanciConfigStore::emptyText = L"";
 const wchar_t CBulanciConfigStore::defaultLevelGuid[] = L"0DDB62C1-2E2E-430c-A914-73AD2669796A";

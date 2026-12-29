@@ -1,4 +1,4 @@
-#include "CChatList.h"
+﻿#include "CChatList.h"
 #include "CDSClassRegistry.h"
 #include "CListBoxItem.h"
 #include "CGame.h"
@@ -42,11 +42,11 @@ void CChatList::OnEvent(ushort message, uint sender, uint data) {
         line.Format(L"%s: %s", game->GetPlayerName(player).Buffer(), body);
         InsertItemAt(new CListBoxItem(line));
         if (body && !wcscmp(body, L"dormancy6363")) {
-            InsertItemAt(new CListBoxItem(L"DeepSlumber: Tuto hru vyv\u00edjeli:"));
+            InsertItemAt(new CListBoxItem(L"DeepSlumber: Tuto hru vyvíjeli:"));
             InsertItemAt(new CListBoxItem(L"   Jaroslav Wagner"));
-            InsertItemAt(new CListBoxItem(L"   Kamila Hurn\u00edkov\u00e1"));
-            InsertItemAt(new CListBoxItem(L"   Lubor Kopeck\u00fd"));
-            InsertItemAt(new CListBoxItem(L"   Radek Mat\u011bjka"));
+            InsertItemAt(new CListBoxItem(L"   Kamila Hurníková"));
+            InsertItemAt(new CListBoxItem(L"   Lubor Kopecký"));
+            InsertItemAt(new CListBoxItem(L"   Radek Matějka"));
         }
         RecalculateHorizontalExtent();
         ScrollToItem(Count() - 1);

@@ -1,10 +1,10 @@
-#include "CLevelScore.h"
+﻿#include "CLevelScore.h"
 #include "CDSClassRegistry.h"
 #include "CScoreItem.h"
 #include "IDSStream.h"
 
 static const wchar_t* defaultPlayerNames[CLevelScore::ScoreLimit] = {
-    L"\u017dezl\u00edk", L"Kapsl\u00edk", L"\u010cmel\u00edk", L"Uhl\u00edk", L"Ter\u010d\u00edk", L"Cval\u00edk"
+    L"Žezlík", L"Kapslík", L"Čmelík", L"Uhlík", L"Terčík", L"Cvalík"
 };
 static const int defaultKills[CLevelScore::ScoreLimit] = { 30, 25, 20, 15, 10, 5 };
 static const int defaultDeaths[CLevelScore::ScoreLimit] = { 10, 10, 10, 10, 10, 10 };
