@@ -13,7 +13,7 @@ void CChatList::RecalculateHorizontalExtent() {
     while (i) {
         --i;
         RECT area = {0, 0, 0, 0};
-        const CListBoxItem* item = static_cast<const CListBoxItem*>(ItemAt(i));
+        const CListBoxItem* item = ItemAt<CListBoxItem>(i);
         Font()->LayOutAndRender(CStaticText::DisplayText(item->GetItemText()), &area, 0, style);
         if (area.right - area.left > width)
             width = area.right - area.left;

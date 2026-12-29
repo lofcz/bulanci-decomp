@@ -46,12 +46,12 @@ ClassRegEntry* CSessionList::GetObjectClassTable() {
 }
 
 CSessionItem* CSessionList::CSessionList_GetPick() {
-    return listBox->SelectedCount() ? static_cast<CSessionItem*>(listBox->SelectedItemAt(0)) : 0;
+    return listBox->SelectedCount() ? listBox->SelectedItemAt<CSessionItem>(0) : 0;
 }
 
 void CSessionList::CSessionList_SelectBySessionGuid(const GUID& guid) {
     for (int index = listBox->Count(); index--; ) {
-        CSessionItem* item = static_cast<CSessionItem*>(listBox->ItemAt(index));
+        CSessionItem* item = listBox->ItemAt<CSessionItem>(index);
         if (item->sessionGuid == guid) {
             listBox->SetItemSelected(index, true);
             return;

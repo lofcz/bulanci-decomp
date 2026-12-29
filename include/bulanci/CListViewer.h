@@ -20,6 +20,11 @@ public:
     Item* SelectedItemAt(int index) const { return static_cast<Item*>(selected[index]); }
     int SelectedCount() const { return selected.size; }
 
+    template<class T>
+    T* ItemAt(int index) const { return static_cast<T*>(ItemAt(index)); }
+    template<class T>
+    T* SelectedItemAt(int index) const { return static_cast<T*>(SelectedItemAt(index)); }
+
     enum LayoutFlags { ByRow = 0, ByColumn = 1, MultipleSelection = 4, NoSelection = 8 };
     enum { Append = -1 };
     struct ContentSize : public CDSRect::Size {
