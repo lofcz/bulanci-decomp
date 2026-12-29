@@ -1,6 +1,8 @@
 #include "ATL.h"
 
 // !PROLOGUE BEGIN
+uint (__stdcall *PTR_AtlGetThreadACPThunk_004afbfc)() = ATL::_AtlGetThreadACPThunk;
+
 struct OSVERSIONINFOA {
     DWORD dwOSVersionInfoSize;
     DWORD dwMajorVersion;

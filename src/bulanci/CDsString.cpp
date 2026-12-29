@@ -9,7 +9,7 @@
 #include "CDSApiException.h"
 #include <string.h>
 #include <stdlib.h>
-extern "C" int __cdecl _vswprintf(wchar_t* buffer, const wchar_t* format, va_list args);
+#include <stdio.h>
 
 extern "C" {
     __declspec(dllimport) int __stdcall lstrlenW(const wchar_t* text);
