@@ -1,11 +1,19 @@
 #include "CDSAnim.h"
 #include "Runtime.h"
+#include "CDSFlxFile.h"
 
 // !FUNC 0x0040b830 BEGIN
 uchar* IDSAnim::GetInterfaceTypeInfo() {
     return reinterpret_cast<uchar*>(&DAT_004b8304);
 }
 // !FUNC 0x0040b830 END
+
+// !FUNC 0x00438f90 BEGIN
+void IDSAnim::BindSequence(IDSVideoSource* source) {
+    source->CloseStream();
+    player.AddTrackSource(source);
+}
+// !FUNC 0x00438f90 END
 
 // !FUNC 0x004390d0 BEGIN
 void IDSAnim::SetTimelineActive(uchar repeat) {
@@ -17,6 +25,24 @@ void IDSAnim::SetTimelineActive(uchar repeat) {
     player.TM_Play(repeat);
 }
 // !FUNC 0x004390d0 END
+
+// !FUNC 0x004391e0 BEGIN
+void IDSAnim::SetTrack(int track, int flags, uint* palette) {
+    if (flags != -1)
+        playbackFlags = flags;
+    if (bitmap && !bitmap->image.image) {
+        player.SetCurrentTrack(track, false);
+        bitmap->SetImage(player.frame);
+        if (palette)
+            bitmap->SetPalette(palette);
+        player.BeginCurrentTrackPlayback();
+    } else {
+        player.SetCurrentTrack(track, true);
+    }
+    if (owner && (static_cast<CDSView*>(owner)->GetFlags() & 0x40) && (playbackFlags & 1))
+        player.TM_Play((playbackFlags & 2) == 2);
+}
+// !FUNC 0x004391e0 END
 
 // !FUNC 0x004392a0 BEGIN
 void CDSAnim::OnFrameTime(CDSImage::Raster*, uint time) {

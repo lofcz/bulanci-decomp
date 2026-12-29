@@ -22,11 +22,15 @@ public:
     // !DECL 0x00439350 BEGIN
     IDSAnim(IDSVideoSource* source, int flags);
     // !DECL 0x00439350 END
+    // !DECL 0x00438f90 BEGIN
     void BindSequence(IDSVideoSource* source);
+    // !DECL 0x00438f90 END
     // !DECL 0x00439270 BEGIN
     void BindOwner(CDSObject::VirtualBase* object);
     // !DECL 0x00439270 END
+    // !DECL 0x004391e0 BEGIN
     void SetTrack(int track, int flags, uint* palette);
+    // !DECL 0x004391e0 END
     // !DECL 0x00438fe0 BEGIN
     void OnShow(uchar shown);
     // !DECL 0x00438fe0 END
