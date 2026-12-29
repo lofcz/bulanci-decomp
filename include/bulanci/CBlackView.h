@@ -7,6 +7,7 @@ class CBlackView : public CDSView {
 	uint color;
 	CBlackView();
 public:
+	explicit CBlackView(const RECT& rectangle) : CDSView(rectangle), color(0xffffff) {}
 	// !DECL 0x00403520 BEGIN
 	/* 403520 */ uchar* CBlackView_GetClassTable();
 	// !DECL 0x00403520 END
