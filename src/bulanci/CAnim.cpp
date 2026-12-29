@@ -29,7 +29,7 @@ char** CAnim::GetObjectClassTable() {
 
 // !FUNC 0x00419930 BEGIN
 /* 419930-41993B 0000B */
-uchar CAnim::CAnim_ReleaseViaVtable_thunk_Sub98(int param_1) { STUB_BODY(); return 0; }
+// Generated interface adjustment.
 // !FUNC 0x00419930 END
 
 // !FUNC 0x00419940 BEGIN
@@ -69,7 +69,7 @@ CAnim::CAnim(int x, int y, CDSImage* image, int track) : IDSAnim(image, track) {
 
 // !FUNC 0x0041ab40 BEGIN
 /* 41AB40-41AB4B 0000B */
-uchar CAnim::CDSChain_AdjustThisOffset_ThisMinus94(int param_1) { STUB_BODY(); return 0; }
+// Generated interface adjustment.
 // !FUNC 0x0041ab40 END
 
 // !FUNC 0x0041ab50 BEGIN
