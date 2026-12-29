@@ -1,4 +1,4 @@
-"""Replay the reference and the packaged VC8 game in separate Wine prefixes.
+"""Check Ctrl+Enter leaves the preview open, Escape cancels, and OK persists.
 
 Run python scripts/frida/menu_startup.py [--build-dir DIR] after build_game.py.
 Requires the trace_leaf.sh runtime, Xvfb, xdotool and ImageMagick. No external
@@ -34,6 +34,7 @@ STAGES = {
     "start": (0x40C650, "?CStartGame1_BuildUi@CStartGame1@@QAEX_N@Z"),
     "lobby": (0x4104F0, "??0CStartGame2@@QAE@PAVCGame@@@Z"),
     "setup": (0x40E290, "??0CSetupDlg@@QAE@XZ"),
+    "keyboard": (0x429CC0, "?QueueKeyEvent@CDSApp@@QAEXGE_N@Z"),
     "balance": (0x40E590, "?SetVolumeBinding@CSetupDlg@@QAEXH@Z"),
 }
 AGENT = """
@@ -41,6 +42,14 @@ const seen = new Set();
 for (const [stage, rva] of Object.entries(OFFSETS)) {
     Interceptor.attach(Process.mainModule.base.add(rva), {
         onEnter(args) {
+            if (stage === 'keyboard') {
+                if (!seen.has('balance')) return;
+                const category = args[0].toUInt32() & 65535;
+                const key = args[1].toUInt32() & 255;
+                if (category === 1 && [17, 13, 27].includes(key))
+                    send({stage, key});
+                return;
+            }
             if (seen.has(stage)) return;
             seen.add(stage);
             if (stage === 'splash')
@@ -67,7 +76,13 @@ REGIONS = {
     "lobby": LOBBY,
     "setup": DIALOG,
     "preview": DIALOG,
+    "ctrl_enter": DIALOG,
     "cancel": LOBBY,
+    "reopened": DIALOG,
+    "opposite": DIALOG,
+    "confirmed": LOBBY,
+    "saved": DIALOG,
+    "closed": LOBBY,
 }
 
 
@@ -107,7 +122,7 @@ def observe():
         script.on("message", receive)
         script.load()
         frida.resume(pid)
-        deadline = time.monotonic() + 90
+        deadline = time.monotonic() + 150
         while time.monotonic() < deadline and not Path("done").exists():
             if session.is_detached:
                 raise RuntimeError("Game exited before the replay finished")
@@ -136,24 +151,46 @@ def drive(work, runtime):
     def mouse(*args):
         subprocess.run(["xdotool", *map(str, args)], check=True)
 
-    def click(x, y):
+    def frame_rgb():
+        frame = subprocess.check_output(
+            ["import", "-window", window, "-depth", "8", "rgb:-"], timeout=5)
+        if len(frame) != 800 * 600 * 3:
+            raise ValueError(f"{work.name} expected 800x600, got {len(frame)} RGB bytes")
+        return frame
+
+    def aim(x, y):
+        # Wait for the game to draw both red crosshair axes before clicking.
+        deadline = time.monotonic() + 8
         mouse("mousemove", "--window", window, x, y)
-        time.sleep(0.21)
+        while time.monotonic() < deadline:
+            time.sleep(0.2)
+            frame = frame_rgb()
+            row = frame[2400 * y:2400 * (y + 1)]
+            column = memoryview(frame)[3 * x:]
+            if (sum(r > g + 40 for r, g in zip(row[::3], row[1::3])) > 720 and
+                    sum(r > g + 40 for r, g in zip(column[::2400], column[1::2400])) > 540):
+                return
+            mouse("mousemove", "--window", window, x - 3, y + 3,
+                  "sleep", 0.15, "mousemove", "--window", window, x, y)
+        raise AssertionError(f"{work.name} crosshair did not reach ({x}, {y})")
+
+    def click(x, y):
+        aim(x, y)
         mouse("mousedown", 1, "sleep", 0.16, "mouseup", 1)
         time.sleep(0.36)
 
     def capture(name):
         if name != "splash":
-            mouse("mousemove", "--window", window, 750, 540)
-        time.sleep(0.7 if name == "splash" else 2.4)
+            aim(750, 540)
+            time.sleep(2.4)
         previous = None
         for _ in range(16):
-            frame = subprocess.check_output(
-                ["import", "-window", window, "-depth", "8", "rgb:-"], timeout=5)
-            if len(frame) != 800 * 600 * 3:
-                raise ValueError(f"{work.name} {name} expected 800x600, got {len(frame)} RGB bytes")
+            frame = frame_rgb()
+            if name == "splash" and (work / "menu").exists():
+                raise AssertionError(f"{work.name} missed splash before menu")
             current = [crop(frame, box) for box in REGIONS[name]]
             if current == previous and all(max(region) > 50 for region in current):
+                print(f"{work.name} captured {name}", flush=True)
                 (work / (name + ".rgb")).write_bytes(frame)
                 return
             previous = current
@@ -182,8 +219,21 @@ def drive(work, runtime):
             capture("setup")
             click(556, 284)
             capture("preview")
-            click(546, 338)
+            mouse("keydown", "Control_L", "sleep", 0.15, "keydown", "Return",
+                  "sleep", 0.12, "keyup", "Return", "sleep", 0.12, "keyup", "Control_L")
+            capture("ctrl_enter")
+            mouse("key", "Escape")
             capture("cancel")
+            click(670, 272)
+            capture("reopened")
+            click(432, 284)
+            capture("opposite")
+            click(446, 338)
+            capture("confirmed")
+            click(670, 272)
+            capture("saved")
+            click(546, 338)  # Cancel by mouse after checking keyboard cancellation.
+            capture("closed")
         finally:
             (work / "done").touch()
         if child.wait(timeout=20) or list(work.glob("*.txt")):
@@ -219,7 +269,11 @@ def run(name, exe, offsets, runtime):
             subprocess.run(["wineserver", "-k"], env=env, timeout=10)
             subprocess.run(["wineserver", "-w"], env=env, timeout=15)
         events = [json.loads(line) for line in (work / "events.jsonl").read_text().splitlines()]
-        expected = [{"stage": stage} for stage in STAGES]
+        keys = [event["key"] for event in events if event.get("stage") == "keyboard"]
+        if keys != [17, 13, 27]:
+            raise AssertionError(f"{name} unexpected key sequence {keys}")
+        events = [event for event in events if event.get("stage") != "keyboard"]
+        expected = [{"stage": stage} for stage in STAGES if stage != "keyboard"]
         expected[list(STAGES).index("splash")].update(image=0x1013A, duration=4000)
         if events != expected:
             raise AssertionError(f"{name} unexpected startup trace {events}")
@@ -235,6 +289,21 @@ def main():
     original = {key: va - 0x400000 for key, (va, _) in STAGES.items()}
     reference = run("reference", ROOT / "orig/bulanci.exe", original, runtime)
     actual = run("native", build / "bulanci.exe", linked, runtime)
+    for before, after, box in [
+        ("reopened", "opposite", (370, 248, 255, 28)),
+        ("reopened", "opposite", (375, 276, 245, 18)),
+    ]:
+        if crop(reference[before], box) == crop(reference[after], box):
+            raise AssertionError(f"{before} to {after} did not change {box}")
+    for before, after, box in [
+        ("preview", "ctrl_enter", DIALOG[0]),
+        ("setup", "reopened", (370, 248, 255, 28)),
+        ("opposite", "saved", (370, 248, 255, 28)),
+        ("lobby", "confirmed", OPTIONS),
+        ("lobby", "closed", OPTIONS),
+    ]:
+        if crop(reference[before], box) != crop(reference[after], box):
+            raise AssertionError(f"{before} to {after} did not restore {box}")
     for label, box in [("balance text", (370, 248, 255, 28)), ("slider", (375, 276, 245, 18))]:
         if crop(reference["setup"], box) == crop(reference["preview"], box):
             raise AssertionError(f"Unchanged {label} during preview")
