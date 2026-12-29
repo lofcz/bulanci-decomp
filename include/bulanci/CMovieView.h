@@ -17,7 +17,7 @@ class CMovieView : public CDSBitmap {
 
     void BroadcastPlayback(ushort eventId) {
         CDSView& owner = *parent;
-        owner.SendEvent(CDSEventRecord::Broadcast, eventId, reinterpret_cast<uint>(this), 0);
+        owner.SendEvent(CDSEventRecord::Broadcast, eventId, CDSEventRecord::SenderData(this), 0);
     }
 public:
     enum { ClassId = 0x80e };

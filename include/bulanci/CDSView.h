@@ -43,6 +43,8 @@ struct CDSEventRecord {
         };
     };
 
+    static uint SenderData(const void* sender) { return reinterpret_cast<uint>(sender); }
+
     CDSEventRecord() : first(0), second(0) {}
     CDSEventRecord& operator=(const CDSEventRecord& event) {
         target = event.target;
@@ -78,7 +80,7 @@ public:
     void EnableEvents(ushort mask) { eventMask |= mask; }
     void ConsumeEvent(CDSEventRecord* event) {
         event->category = 0;
-        event->second = reinterpret_cast<uint>(this);
+        event->second = CDSEventRecord::SenderData(this);
     }
     virtual void HandleEvent(CDSEventRecord* event) = 0;
     bool SendEvent(ushort category, ushort message, uint first, uint second);
@@ -232,7 +234,7 @@ public:
     void UpdateScreenCoordinates(bool recursive);
     virtual void HandleEvent(CDSEventRecord* event);
     bool SendControlEvent(ushort category, ushort message) {
-        return SendEventIfPresent(parent, category, message, reinterpret_cast<uint>(this), 0);
+        return SendEventIfPresent(parent, category, message, CDSEventRecord::SenderData(this), 0);
     }
     static CDSView* EventSender(uint address) {
         return reinterpret_cast<CDSView*>(address);

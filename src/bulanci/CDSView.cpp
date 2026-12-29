@@ -190,7 +190,7 @@ bool CDSView::ReleaseKeyboardFocus() {
         viewFlags &= ~Focused;
         if (parent) {
             parent->focusedChild = 0;
-            parent->SendEvent(CDSEventRecord::Broadcast, CDSEventRecord::FocusLost, reinterpret_cast<uint>(this), 0);
+            parent->SendEvent(CDSEventRecord::Broadcast, CDSEventRecord::FocusLost, CDSEventRecord::SenderData(this), 0);
             Invalidate(0, false);
         }
     }
@@ -244,7 +244,7 @@ bool CDSView::AcquireKeyboardFocus() {
             (!parent->focusedChild || parent->focusedChild->ReleaseKeyboardFocus())) {
             viewFlags |= Focused;
             parent->focusedChild = this;
-            parent->SendEvent(CDSEventRecord::Broadcast, CDSEventRecord::FocusGained, reinterpret_cast<uint>(this), 0);
+            parent->SendEvent(CDSEventRecord::Broadcast, CDSEventRecord::FocusGained, CDSEventRecord::SenderData(this), 0);
             Invalidate(0, false);
             return true;
         }
