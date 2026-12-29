@@ -14,6 +14,7 @@ class CDSApiException : public CDSException {
     CDSApiException()
         : CDSException(14, 2, 1), error(GetLastError()) {}
 public:
+    virtual CDSObject* GetOwner() { return this; }
 	// !DECL 0x00434dd0 BEGIN
 	/* 434DD0 */ static void* __cdecl CreateObject();
 	// !DECL 0x00434dd0 END

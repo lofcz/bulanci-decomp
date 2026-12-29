@@ -10,6 +10,7 @@ class CDSRegKeyException : public CDSException {
 	CDsString formatted;
     CDSRegKeyException() : CDSException(), status(0) {}
 public:
+    virtual CDSObject* GetOwner() { return this; }
 	// !DECL 0x00437b20 BEGIN
 	/* 437B20 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00437b20 END

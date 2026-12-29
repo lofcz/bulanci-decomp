@@ -12,6 +12,7 @@ class CDSStreamException : public CDSException {
     DWORD lastError;
 
 public:
+    virtual CDSObject* GetOwner() { return this; }
     CDSStreamException()
         : CDSException(), operation(0), lastError(0) {}
 

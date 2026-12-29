@@ -15,6 +15,7 @@ class CDSDirectXException : public CDSException {
         : CDSException(15, 3, 1), context(kind), result(hr) {}
 
 public:
+    virtual CDSObject* GetOwner() { return this; }
     // !DECL 0x0043b6f0 BEGIN
     static const wchar_t* LookupHresultName(int result);
     // !DECL 0x0043b6f0 END

@@ -9,6 +9,7 @@ class CDSResourceException : public CDSException {
     CDsString message;
 
 public:
+    virtual CDSObject* GetOwner() { return this; }
 	// !DECL 0x004346f0 BEGIN
 	/* 4346F0 */ static void ThrowMissingResource(uint key);
 	// !DECL 0x004346f0 END

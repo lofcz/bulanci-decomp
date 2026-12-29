@@ -7,6 +7,7 @@ class CDSSimpleException : public CDSException {
     CDSSimpleException() throw() : CDSException() {}
     CDSSimpleException(uint code, uint index) throw() : CDSException(code, index, 1) {}
 public:
+    virtual CDSObject* GetOwner() { return this; }
     // !DECL 0x00434da0 BEGIN
     /* 434DA0 */ static void* CreateObject();
     // !DECL 0x00434da0 END

@@ -14,6 +14,7 @@ class CDSMemoryException : public CDSException {
     wchar_t message[256];
 
 public:
+    virtual CDSObject* GetOwner() { return this; }
     // !DECL 0x00434aa0 BEGIN
     static void* __cdecl CreateObject();
     // !DECL 0x00434aa0 END
