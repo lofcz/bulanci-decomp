@@ -17,10 +17,6 @@ uchar CDSSafeStreamInfo::CDSSafeStreamInfo_AdjustorThunk04_Dtor(uchar param_1) {
 uchar CDSSafeStreamInfo::CDSSafeStreamInfo_dtor(uint* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00446cd0 END
 
-// !FUNC 0x00446ea0 BEGIN
-/* 446EA0-446F83 000E3 */
-void CDSSafeStreamInfo::CDSSafeStream_RegisterThreadSlice(int* param_1) { STUB_BODY(); }
-// !FUNC 0x00446ea0 END
 
 // !FUNC 0x00447080 BEGIN
 /* 447080-44709E 0001E */
