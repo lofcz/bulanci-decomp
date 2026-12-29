@@ -253,7 +253,7 @@ void CDSAudioPlayer::FillDirectSoundBuffer() {
     refilling = false;
 }
 
-void CDSAudioPlayer::Stop(uchar notify) {
+void CDSAudioPlayer::Stop(bool notify) {
     if (active) {
         IDirectSoundBuffer* buffer = soundBuffer;
         notifyOnCompletion = notify;
@@ -330,7 +330,7 @@ void CDSAudioPlayer::Init(IDSAudioSource* source, uint options, IDSEventHandler*
     ApplyEffectiveVolume(true);
 }
 
-void CDSAudioPlayer::Play(uchar loop) {
+void CDSAudioPlayer::Play(bool loop) {
     Stop(true);
     looping = loop;
     if (soundBuffer)

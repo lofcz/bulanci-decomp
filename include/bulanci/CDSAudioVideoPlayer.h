@@ -14,8 +14,8 @@ public:
 
     virtual CDSObject* GetOwner() { return this; }
     void SetupTrack(IDSAudioSource* source, IDSVideoSource* track,
-                                       IDSEventHandler* receiver, uint channel);
-    void Play(uchar loop);
+                    IDSEventHandler* receiver, uint channel);
+    void Play(bool loop);
     void Stop();
     virtual ~CDSAudioVideoPlayer();
     virtual ClassRegEntry* GetObjectClassTable();

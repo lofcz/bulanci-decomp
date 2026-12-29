@@ -41,7 +41,7 @@ ClassRegEntry* CMovieView::GetObjectClassTable() {
 
 CMovieView::~CMovieView() {}
 
-void CMovieView::StartPlayback(uchar loop) {
+void CMovieView::StartPlayback(bool loop) {
     StopPlayback();
     BroadcastPlayback(GameEvent::MovieStarted);
     player = new CDSAudioVideoPlayer;

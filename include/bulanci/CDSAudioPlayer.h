@@ -18,38 +18,41 @@ public:
     enum Channel { EffectsChannel = 1, MusicChannel = 2 };
     enum { ChannelCount = 4 };
 
+    CDSAudioPlayer();
+    ~CDSAudioPlayer();
+
+    virtual void ReleaseObject() { ReleaseRef(); }
+    virtual CDSObject* GetOwner() { return this; }
+    virtual ClassRegEntry* GetObjectClassTable();
+
     static void* __cdecl CreateObject();
+    static CDSAudioPlayer* Create(uint channel, IDSAudioSource* source, int pan,
+                                  IDSEventHandler* receiver, bool preload);
+
+    void Init(IDSAudioSource* source, uint options, IDSEventHandler* target, uint channelId);
+    void Play(bool loop);
+    void Stop(bool notify);
     void ResumePlayback();
-    static void PlayAndRelease(CDSAudioPlayer* player, bool loop);
-    static void SetChannelBalance(int balance);
+    bool IsActive() const { return active != 0; }
+    void ClearReceiver() { receiver = 0; }
+
+    int GetVolumePercent() const { return volumePercent; }
     void SetVolumePercent(int percent);
     void SetPan(long pan);
-    static void ApplyChannelVolumes(const int* levels, int count);
+
+    static void PlayAndRelease(CDSAudioPlayer* player, bool loop);
+    static void SetChannelBalance(int balance);
     static void StopAll();
     static int ActiveCount() { return activePlayers.size; }
     static CDSAudioPlayer* ActivePlayer(int index) { return activePlayers.Get<CDSAudioPlayer>(index); }
-    CDSAudioPlayer();
 
-    static CDSAudioPlayer* Create(uint channel, IDSAudioSource* source, int pan,
-                                  IDSEventHandler* receiver, bool preload);
-    virtual void ReleaseObject() { ReleaseRef(); }
-    virtual CDSObject* GetOwner() { return this; }
-    bool IsActive() const { return active != 0; }
-    int GetVolumePercent() const { return volumePercent; }
-    void ClearReceiver() { receiver = 0; }
-
-    virtual ClassRegEntry* GetObjectClassTable();
-
-    ~CDSAudioPlayer();
-
-    void ApplyEffectiveVolume(bool force);
-    bool UpdatePlaybackPosition();
-    bool OnPlaybackTick();
-    void FillDirectSoundBuffer();
-    void Stop(uchar notify);
-    void Init(IDSAudioSource* source, uint options, IDSEventHandler* target, uint channelId);
-    void Play(uchar loop);
 private:
+    bool OnPlaybackTick();
+    bool UpdatePlaybackPosition();
+    void FillDirectSoundBuffer();
+    void ApplyEffectiveVolume(bool force);
+    static void ApplyChannelVolumes(const int* levels, int count);
+
     enum { BufferDurationMs = 4000, ChunksPerBuffer = 8 };
 
     static int channelAttenuation[ChannelCount];
@@ -62,10 +65,10 @@ private:
     CDSVideoPlayer* video;
     IDirectSoundBuffer* soundBuffer;
     IDSEventHandler* receiver;
-    uchar streaming;
-    uchar looping;
+    bool streaming;
+    bool looping;
     bool sourceOpen;
-    uchar notifyOnCompletion;
+    bool notifyOnCompletion;
     bool registeredForRefills;
     bool playing;
     volatile uchar active;

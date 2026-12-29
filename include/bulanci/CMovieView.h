@@ -27,7 +27,7 @@ public:
     virtual void OnEvent(ushort message, uint first, uint second);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CMovieView();
-    void StartPlayback(uchar loop);
+    void StartPlayback(bool loop);
     static void* CreateObject();
     virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
     CMovieView(int x, int y, uint fallbackImageId, uint posterId, uint movieId);
