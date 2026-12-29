@@ -12,9 +12,14 @@ ClassRegEntry shotCounterClass(0x7f4, &DAT_004b3bac, CShotCounter::CreateObject)
 // Compiler-generated cleanup for shotCounterClass.
 // !FUNC 0x0047e470 END
 
+static inline void MoveTo(CDSRect& rect, int x, int y) {
+    rect.right += x - rect.left;
+    rect.bottom += y - rect.top;
+    rect.SetOrigin(x, y);
+}
+
 // !FUNC 0x00426e10 BEGIN
 /* 426E10-427012 00202 */
-// Unmatched. The reference uses the last frame index as the bar divisor.
 void CShotCounter::Render() {
     CDSImage::Raster* target = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
     target->BlitDispatch(&screenBounds, images[0].image, 0, 0);
@@ -24,14 +29,15 @@ void CShotCounter::Render() {
     if (empty) {
         CDSImage::Raster* bar = images[1].image;
         int width = amount * bar->dimensions.x / (limit - 1);
-        CDSRect source;
-        CDSRect dest;
-        source.SetCorner(width, bar->dimensions.y);
+        CDSRect source(0, 0, 0, 0);
+        CDSRect dest(0, 0, 0, 0);
+        source.SetSize(IDSImage::Point(width, bar->dimensions.y));
         dest = source;
         dest.Offset(screenBounds.left + 1, screenBounds.top + 1);
         target->BlitDispatch(&dest, bar, &source, 0);
-    } else if (CDSImage::Raster* shot = images[2].image) {
-        CDSRect dest;
+    } else if (images[2].image) {
+        CDSImage::Raster* shot = images[2].image;
+        CDSRect dest(0, 0, 0, 0);
         float gap = float(images[0]->dimensions.x - shot->dimensions.x * limit) / limit;
         dest.SetOrigin(screenBounds.TopLeft());
         dest.SetSize(shot->dimensions);
@@ -39,7 +45,7 @@ void CShotCounter::Render() {
         int start = dest.left;
         for (uchar i = 0; i < amount; ++i) {
             int x = start + int(i * gap + 0.5) + i * shot->dimensions.x;
-            dest.Offset(x - dest.left, 0);
+            MoveTo(dest, x, dest.top);
             target->BlitDispatch(&dest, images[2].image, 0, 0);
         }
     } else if (images[3].image) {
