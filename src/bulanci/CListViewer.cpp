@@ -7,7 +7,7 @@
 // !FUNC 0x00404100 BEGIN
 /* 404100-404110 00010 */
 int CListViewer::CListViewer_GetScrollbarThickness() {
-    const RECT& track = horizontal->frame;
+    const RECT& track = horizontal->bounds;
     return track.bottom - track.top;
 }
 // !FUNC 0x00404100 END
@@ -15,15 +15,15 @@ int CListViewer::CListViewer_GetScrollbarThickness() {
 // !FUNC 0x004041e0 BEGIN
 /* 4041E0-404232 00052 */
 void CListViewer::CListViewer_GetContentAreaSize(ContentSize* size) {
-    int clientHeight = frame.bottom - frame.top;
-    size->width = frame.right - frame.left;
+    int clientHeight = bounds.bottom - bounds.top;
+    size->width = bounds.right - bounds.left;
     size->height = clientHeight;
     size->width -= 6;
     size->height -= 6;
     int thickness = CListViewer_GetScrollbarThickness();
-    if (horizontal->flags & 1)
+    if (horizontal->viewFlags & Visible)
         size->height -= thickness;
-    if (vertical->flags & 1)
+    if (vertical->viewFlags & Visible)
         size->width -= thickness;
 }
 // !FUNC 0x004041e0 END

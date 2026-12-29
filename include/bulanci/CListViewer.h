@@ -1,15 +1,13 @@
 #ifndef _C_LIST_VIEWER
 #define _C_LIST_VIEWER
 
-#include <globals.h>
+#include "CDSView.h"
 
 class CScrollBar;
 
-class CListViewer {
+class CListViewer : public CDSView {
     friend class CSessionList;
-    uchar view[0x20];
-    RECT frame;
-    uchar viewState[0x80 - 0x30];
+    uchar controlState[0x18];
     int scrollX;
     int scrollY;
     int width;

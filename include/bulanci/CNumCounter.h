@@ -1,14 +1,14 @@
 #ifndef _C_NUM_COUNTER
 #define _C_NUM_COUNTER
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CNumCounter {
+class CNumCounter : public CDSView {
     struct DigitSet {
         uchar unknown[8];
         int count;
     };
-    uchar view[0x80];
+    uchar controlState[0x18];
     DigitSet* sets[2];
     bool increasing;
     uchar unknown[7];
