@@ -1,8 +1,6 @@
 #include "CDSResInfo.h"
 #include "IDSStream.h"
 
-inline IDSInterface::~IDSInterface() {}
-inline CDSObject::VirtualBase::~VirtualBase() {}
 
 // !FUNC 0x00434250 BEGIN
 /* 434250-434263 00013 */

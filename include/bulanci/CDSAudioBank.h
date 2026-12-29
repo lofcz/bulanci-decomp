@@ -3,36 +3,34 @@
 
 #include "CDSPtrSlotVec.h"
 
-class CDSAudioBank {
-    void* primary;
-    void* referencedInterface;
-    int refs;
-    void* resourceInterface;
-    int state;
-    void* streamableInterface;
-    CDSPtrSlotVec samples;
+#include "CDSResInfo.h"
+
+class CDSAudioBank : public CDSObject::VirtualBase, public IDSReferenced, public IDSResource, public IDSStreamable {
+    struct SampleSlots : CDSPtrSlotVec {
+        ~SampleSlots() { CDSPtrSlotVec_Resize(0); }
+    } samples;
 public:
+    CDSAudioBank() {
+        samples.entries = 0;
+        samples.count = 0;
+    }
+    char** GetObjectClassTable();
+    void ReleaseObject();
+    uchar* GetInterfaceTypeInfo();
+    CDSObject* GetOwner();
+    void Release();
+    void Deserialize(IDSStream*);
+    void Serialize(IDSStream*);
+
 	// !DECL 0x00429240 BEGIN
 	/* 429240 */ void CDSAudioBank_ReleaseSampleSlots();
 	// !DECL 0x00429240 END
 	// !DECL 0x004292f0 BEGIN
 	/* 4292F0 */ uchar* CDSAudioBank_GetTypeInfo();
 	// !DECL 0x004292f0 END
-	// !DECL 0x00429310 BEGIN
-	/* 429310 */ uchar CDSAudioBank_ScalarDeletingDtor_thunk_Sub0c(uchar param_1);
-	// !DECL 0x00429310 END
-	// !DECL 0x00429320 BEGIN
-	/* 429320 */ uchar CDSAudioBank_AdjustOffsetDtor(uchar param_1);
-	// !DECL 0x00429320 END
-	// !DECL 0x00429330 BEGIN
-	/* 429330 */ uchar CDSAudioBank_ScalarDeletingDtor_thunk(uchar param_1);
-	// !DECL 0x00429330 END
 	// !DECL 0x004293e0 BEGIN
-	/* 4293E0 */ uchar CDSAudioBank_dtor(uint* param_1, uint param_2);
+	/* 4293E0 */ ~CDSAudioBank();
 	// !DECL 0x004293e0 END
-	// !DECL 0x004294b0 BEGIN
-	/* 4294B0 */ void* CDSAudioBank_ScalarDeletingDtor(uchar param_1);
-	// !DECL 0x004294b0 END
 	// !DECL 0x0042985a BEGIN
 	/* 42985A */ uchar Catch_0042985a();
 	// !DECL 0x0042985a END
