@@ -1,91 +1,97 @@
 #pragma once
 
-#include <globals.h>
+#include "IDSEventHandler.h"
+#include <limits.h>
 
 class CBulanek;
 class CDsString;
 struct DangerZoneNode;
 
 namespace GameEvent {
+    enum { FirstGameMessage = 200 };
     enum Message {
         SoundEnded = 1,
-        SwitchPressed = 0xc8,
-        ShowStartGame = 0xc9,
-        ShowHistory = 0xca,
-        ShowExit = 0xcb,
-        ShowMenu = 0xcc,
-        StartGame = 0xcd,
-        RadioChanged = 0xce,
-        OpenSession = 0xcf,
-        SelectionChanged = 0xd0,
-        ColorSelected = 0xd1,
-        FirstPlayerKeys = 0xd2,
-        SecondPlayerKeys = 0xd3,
-        ThirdPlayerKeys = 0xd4,
-        TextChanged = 0xd6,
-        Hit = 0xd7,
-        Kill = 0xd8,
-        SyncWeapon = 0xd9,
-        EditGameType = 0xda,
-        HitQuip = 0xdb,
-        PlayerName = 0xdd,
-        PlayerColor = 0xde,
-        Level = 0xdf,
-        GameType = 0xe0,
-        Chat = 0xe1,
-        Countdown = 0xe2,
-        Progress = 0xe3,
-        FirstPage = 0xe5,
-        PreviousPage = 0xe6,
-        NextPage = 0xe7,
-        LastPage = 0xe8,
-        PauseState = 0xe9,
-        Pause = 0xea,
-        Resume = 0xeb,
-        Setup = 0xec,
-        ShowPauseDialog = 0xed,
-        StartBonus = 0xee,
-        EndBonus = 0xef,
-        MovieStarted = 0xf0,
-        MovieStopped = 0xf1,
-        EnterZone = 0xf2,
-        LeaveZone = 0xf3,
-        RemoveExpiredShots = 0xf4,
-        RemoveTeleportPoints = 0xf5,
-        Respawn = 0xf6,
-        ShowSplash = 0xf7,
-        WeaponMode = 0xf8,
-        Detach = 0xf9,
-        BotBlocked = 0x102,
-        Play = 0x80c8,
-        PendingException = 0x80c9,
-        ResumeGame = 0x80ca,
-        Exit = 0x80cb,
-        RoundComplete = 0x80cc,
-        AbortRound = 0x80cd,
-        SessionReady = 0x80ce
+        SwitchPressed = FirstGameMessage,
+        ShowStartGame,
+        ShowHistory,
+        ShowExit,
+        ShowMenu,
+        StartGame,
+        RadioChanged,
+        OpenSession,
+        SelectionChanged,
+        ColorSelected,
+        FirstPlayerKeys,
+        SecondPlayerKeys,
+        ThirdPlayerKeys,
+        TextChanged = 214,
+        Hit,
+        Kill,
+        SyncWeapon,
+        EditGameType,
+        HitQuip,
+        PlayerName = 221,
+        PlayerColor,
+        Level,
+        GameType,
+        Chat,
+        Countdown,
+        Progress,
+        FirstPage = 229,
+        PreviousPage,
+        NextPage,
+        LastPage,
+        PauseState,
+        Pause,
+        Resume,
+        Setup,
+        ShowPauseDialog,
+        StartBonus,
+        EndBonus,
+        MovieStarted,
+        MovieStopped,
+        EnterZone,
+        LeaveZone,
+        RemoveExpiredShots,
+        RemoveTeleportPoints,
+        Respawn,
+        ShowSplash,
+        WeaponMode,
+        Detach,
+        BotBlocked = 258,
+        Play = CDSEventRecord::CloseMask | FirstGameMessage,
+        PendingException,
+        ResumeGame,
+        Exit,
+        RoundComplete,
+        AbortRound,
+        SessionReady
     };
 
-    inline uint ColorData(uchar player, uchar color) {
-        return (color << 8) + player;
+    inline uint PackBytes(uchar low, uchar high) {
+        return (high << CHAR_BIT) + low;
     }
 
-    inline uchar SelectedPlayer(uint data) { return static_cast<uchar>(data); }
-    inline uchar SelectedColor(uint data) { return static_cast<uchar>(data >> 8); }
+    inline uint ColorData(uchar player, uchar color) {
+        return PackBytes(player, color);
+    }
+
+    inline uchar SelectedPlayer(uint data) { return LOBYTE(data); }
+    inline uchar SelectedColor(uint data) { return HIBYTE(data); }
 
     inline uint BonusData(uchar bonus, uchar player) {
-        return (bonus << 8) + player;
+        return PackBytes(player, bonus);
     }
 
-    inline uchar BonusPlayer(uint data) { return static_cast<uchar>(data); }
-    inline uint BonusKind(uint data) { return data >> 8; }
+    inline uchar BonusPlayer(uint data) { return LOBYTE(data); }
+    inline uint BonusKind(uint data) { return data >> CHAR_BIT; }
 
     inline uint HitData(uchar attacker, uchar flags) {
-        return (attacker << 8) + flags;
+        return PackBytes(flags, attacker);
     }
 
-    inline uchar HitAttacker(uint data) { return static_cast<uchar>(data >> 8); }
-    inline uchar HitFlags(uint data) { return static_cast<uchar>(data); }
+    inline uchar HitAttacker(uint data) { return HIBYTE(data); }
+    inline uchar HitFlags(uint data) { return LOBYTE(data); }
 
     inline uint HitCreditData(int& credit) {
         return reinterpret_cast<uint>(&credit);
