@@ -8,6 +8,7 @@
 #include "SequenceRef.h"
 #include "CAnim.h"
 #include "CDSAudioBank.h"
+#include "CDSStaticTexts.h"
 #include <stdlib.h>
 
 uint scoreStands[16] = {
@@ -28,7 +29,7 @@ int scoreColumns[10] = {3, 49, 57, 150, 158, 217, 222, 281, 286, 345};
 int scoreCaptions[5] = {100, 102, 103, 104, 105};
 
 // !FUNC 0x0047b860 BEGIN
-ClassRegEntry scoreClass(0x7ff, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CScore::Create);
+ClassRegEntry scoreClass(0x7ff, &DAT_004b335c, CScore::Create);
 // !FUNC 0x0047b860 END
 
 // !FUNC 0x0047e110 BEGIN
@@ -141,13 +142,13 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, 800, 600), false) {
         CDSView_AddChild(name, 0);
         CDsString label;
         const int deathCount = game->players[slot].deathCount;
-        const wchar_t* deathText = PTR_PTR_004afbbc[97];
+        const wchar_t* deathText = gameTexts[97];
         label.Format(deathText, deathCount);
         CStaticText* deaths = new CStaticText(ViewRect(scoreLeft[i], 485, scoreLeft[i] + width, 500), label, 1, 5, 0x100af);
         deaths->customColor = true;
         CDSView_AddChild(deaths, 0);
         const uint score = game->players[slot].score;
-        const wchar_t* scoreText = PTR_PTR_004afbbc[91];
+        const wchar_t* scoreText = gameTexts[91];
         label.Format(scoreText, score);
         CStaticText* kills = new CStaticText(ViewRect(scoreLeft[i], 471, scoreLeft[i] + width, 486), label, 1, 5, 0x100af);
         kills->customColor = true;
@@ -184,7 +185,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, 800, 600), false) {
         for (int col = 0; col < 5; ++col) {
             rect.topLeft.x = scoreColumns[col * 2] + 330;
             rect.bottomRight.x = scoreColumns[col * 2 + 1] + 330;
-            CStaticText* text = new CStaticText(rect, PTR_PTR_004afbbc[scoreCaptions[col]], 1, 5, 0x100af);
+            CStaticText* text = new CStaticText(rect, gameTexts[scoreCaptions[col]], 1, 5, 0x100af);
             text->customColor = true;
             CDSView_AddChild(text, 0);
         }

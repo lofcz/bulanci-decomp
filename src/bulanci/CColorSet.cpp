@@ -4,7 +4,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047b650 BEGIN
-ClassRegEntry colorSetClass(0x7e6, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CColorSet::Create);
+ClassRegEntry colorSetClass(0x7e6, &DAT_004b3bac, CColorSet::Create);
 // !FUNC 0x0047b650 END
 
 // !FUNC 0x0047e060 BEGIN

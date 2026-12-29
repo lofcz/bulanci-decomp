@@ -4,7 +4,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047b890 BEGIN
-ClassRegEntry colorSwitchClass(0x805, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CColorSwitch::Create);
+ClassRegEntry colorSwitchClass(0x805, &DAT_004b3bac, CColorSwitch::Create);
 // !FUNC 0x0047b890 END
 
 // !FUNC 0x0047e120 BEGIN
