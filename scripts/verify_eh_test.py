@@ -10,6 +10,12 @@ from verify_eh import unique_sections, verify_all, verify_owner
 
 
 class CoverageTest(unittest.TestCase):
+    def test_vendor_objects_never_supply_engine_bindings(self):
+        rows = {k: {"source": f"third_party/lib/{k}.c", "symbol": "helper"} for k in (1, 2)}
+        result = verify_all(rows, lambda source: self.fail(source))
+        self.assertEqual(result["rows"], {})
+        self.assertEqual(result["sections"], [])
+
     def test_two_throws_share_one_complete_graph(self):
         source = "src/bulanci/CDSException.cpp"
         root = "__TI4PAVCDSApiException@@"

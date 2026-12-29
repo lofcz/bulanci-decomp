@@ -11,7 +11,7 @@ from eh.pe_rtti import build_index
 from eh.rtti import verify_hierarchy, verify_rtti
 from eh.throw_map import read, regions, word
 from eh.vtables import extract
-from verify_eh import need
+from verify_eh import engine_rows, need
 
 
 def _anchors(index):
@@ -99,6 +99,7 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
     Pass earlier coverage (e.g. EH sections) in reserved to prevent double credit.
     Only entire exact hierarchy or locator graphs and their exact tables contribute.
     """
+    rows = engine_rows(rows)
     sources = sorted({r["source"] for r in rows.values()})
     if callable(objects):
         objects = {src: objects(src) for src in sources}
@@ -214,7 +215,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--json", action="store_true", help="print graph and slot diagnostics")
     args = parser.parse_args()
-    rows = check_matches.submissions(args.live)
+    rows = engine_rows(check_matches.submissions(args.live))
     objects = {}
     errors = check_matches.verify(rows, args.jobs, objects=objects)
     passed = {va: r for va, r in rows.items() if va not in errors}

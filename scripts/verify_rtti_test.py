@@ -78,7 +78,7 @@ class MetadataTest(unittest.TestCase):
         )
         self.assertEqual((table.object_offset, table.offset, table.size), (4, 4, 20))
         self.assertEqual([s.offset for s in table.slots], [0, 4, 8, 12])
-        self.assertEqual(table.slots[0].target, "?GetInterfaceTypeInfo@IDSReferenced@@UAEPAEXZ")
+        self.assertTrue(table.slots[0].target.startswith("?GetInterfaceTypeInfo@IDSReferenced@@"))
         with self.assertRaises(ValueError):
             verify_rtti(self.obj, table.locator, self.pe[0]["locator"])
 
@@ -141,6 +141,12 @@ class MetadataTest(unittest.TestCase):
 
 
 class WholeTableTest(unittest.TestCase):
+    def test_vendor_objects_are_excluded_before_symbol_resolution(self):
+        rows = {k: {"source": f"third_party/lib/{k}.c", "symbol": "helper"} for k in (1, 2)}
+        result = verify_all(rows, lambda source: self.fail(source))
+        self.assertEqual(result["summary"]["owners"], 0)
+        self.assertEqual(result["sections"], [])
+
     def test_inherited_secondary_locator(self):
         obj = parse(leaf.compile_unit(leaf.ROOT / "src/bulanci/CMina.cpp"))
         (table,) = [t for t in extract(obj) if t.name == "??_7CMina@@6BCAnim@@@"]

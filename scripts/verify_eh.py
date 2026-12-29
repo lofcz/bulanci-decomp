@@ -364,11 +364,17 @@ def unique_sections(rows, results, throws):
     ]
 
 
+def engine_rows(rows):
+    """Vendor objects can reuse static names and have unrelated section layouts."""
+    return {va: row for va, row in rows.items() if row["source"].startswith("src/bulanci/")}
+
+
 def verify_all(rows, objects, trusted=None):
     """Pass checker-approved rows keyed by int VA and full object bytes by source
     (mapping or callback). Only independently approved external VAs may be supplied.
     The returned sections exclude parents and contain unique, exact COMDATs only.
     """
+    rows = engine_rows(rows)
     trust = verified_bindings()
     for k, v in (trusted or {}).items():
         need(trust.setdefault(k, number(v)) == number(v), "trusted conflict " + k)
@@ -432,7 +438,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--json", action="store_true", help="print full details")
     args = parser.parse_args()
-    rows = check_matches.submissions(args.live)
+    rows = engine_rows(check_matches.submissions(args.live))
     objects = {}
     errors = check_matches.verify(rows, args.jobs, objects=objects)
     passed = {k: r for k, r in rows.items() if k not in errors}
