@@ -6,15 +6,9 @@
 #include "CDSChained.h"
 #include "IDSStream.h"
 class CDSSafeStreamInfo : public CDSChained {
+    friend class CDSSafeStream;
     uint threadId;
-    struct StreamRef {
-        IDSStream* stream;
-        StreamRef() : stream(0) {}
-        ~StreamRef() {
-            if (stream)
-                stream->ReleaseObject();
-        }
-    } source;
+    CDSStreamRef source;
 public:
     // !DECL 0x00447050 BEGIN
     static CDSSafeStreamInfo* Create();
