@@ -72,12 +72,10 @@ class FixedLink(unittest.TestCase):
             self.assertEqual(len(sources), len(game.check_matches.submissions()))
             self.assertEqual(sum(int(row["size"]) for row in sources), 396668)
 
-            # Change only a constant in ThrowWin32ErrorAsHRESULT. The new
-            # instruction has the same length and the same relocation sites.
             source = root / "src/bulanci/ATL.cpp"
             code = source.read_bytes()
-            self.assertEqual(code.count(b"0x80070000"), 1)
-            source.write_bytes(code.replace(b"0x80070000", b"0x80060000"))
+            self.assertIn(b"AtlThrow(E_OUTOFMEMORY)", code)
+            source.write_bytes(code.replace(b"AtlThrow(E_OUTOFMEMORY)", b"AtlThrow(E_FAIL)"))
             result = build()
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("whole-file SHA-256 mismatch", result.stdout, result.stdout[-3000:])

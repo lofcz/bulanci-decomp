@@ -15,28 +15,24 @@ void __stdcall ATL::AtlThrow(HRESULT error) {
 }
 
 void ATL::ThrowWin32ErrorAsHRESULT() {
-    HRESULT error = GetLastError();
-    if (error > 0)
-        error = (error & 0xffff) | 0x80070000;
-    AtlThrow(error);
+    const DWORD error = GetLastError();
+    AtlThrow(HRESULT_FROM_WIN32(error));
 }
 
 template<class Character>
 void ATL::EnsureCapacity(Character** text, int length, Character* buffer, int capacity) {
-    const HRESULT invalidArgument = 0x80070057;
-    const HRESULT outOfMemory = 0x8007000e;
     if (!text)
-        AtlThrow(invalidArgument);
+        AtlThrow(E_INVALIDARG);
     if (length < 0)
-        AtlThrow(invalidArgument);
+        AtlThrow(E_INVALIDARG);
     if (!buffer)
-        AtlThrow(invalidArgument);
+        AtlThrow(E_INVALIDARG);
 
     if (*text != buffer) {
         if (length > capacity) {
             Character* resized = static_cast<Character*>(_recalloc(*text, length, sizeof(Character)));
             if (!resized)
-                AtlThrow(outOfMemory);
+                AtlThrow(E_OUTOFMEMORY);
             *text = resized;
         } else {
             free(*text);
@@ -48,7 +44,7 @@ void ATL::EnsureCapacity(Character** text, int length, Character* buffer, int ca
         *text = buffer;
     }
     if (!*text)
-        AtlThrow(outOfMemory);
+        AtlThrow(E_OUTOFMEMORY);
 }
 
 template void ATL::EnsureCapacity<wchar_t>(wchar_t**, int, wchar_t*, int);
