@@ -22,9 +22,9 @@ static inline void SetFont(CStaticText::FontReference& font, CDSFont* face) {
 }
 
 // Q14: Group the two text layout settings as a single operation.
-static inline void SetPoemStyle(CStaticText::TextStyle& style, int alignment, int spacing) {
-    style.alignment = alignment;
-    style.spacing = spacing;
+static inline void SetPoemStyle(CStaticText::TextStyle& style, int charSpacing, int lineSpacing) {
+    style.charSpacing = charSpacing;
+    style.lineSpacing = lineSpacing;
 }
 
 static const int fadeHeight = 40;

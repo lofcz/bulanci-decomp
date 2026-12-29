@@ -115,7 +115,7 @@ bool CEdit::MoveCaret(int position) {
         caretBounds.topLeft.x = 0;
         int i = 0;
         for (; i < caretPosition; ++i)
-            caretBounds.topLeft.x += MeasureCharWidth(characters.text[i]) + style.alignment;
+            caretBounds.topLeft.x += MeasureCharWidth(characters.text[i]) + style.charSpacing;
         uchar current = i == text.Length() ? ' ' : characters.text[i];
         caretBounds.bottomRight.x = caretBounds.topLeft.x + MeasureCharWidth(current) + 2;
         return true;
@@ -173,15 +173,15 @@ bool CEdit::SetText(CDsString value, bool refresh) {
 
 // !FUNC 0x00407760 BEGIN
 /* 407760-4078ED 0018D */
-CEdit::CEdit(ViewRect area, int lengthLimit, uint alignment, uint flags, uint fontId) {
+CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint fontId) {
     flags &= 0x23;
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
     CDSFont* resource = reinterpret_cast<CDSFont*>(app->resources->GetResource(fontId, 0));
     if (font.value)
         font.value->ReleaseObject();
     font.value = resource;
-    style.alignment = alignment;
-    style.spacing = 0;
+    style.charSpacing = charSpacing;
+    style.lineSpacing = 0;
     style.flags = flags | 0x14;
     style.color = ~0u;
     style.colors = reinterpret_cast<uint*>(&DAT_004ae418);

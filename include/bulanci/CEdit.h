@@ -74,7 +74,7 @@ public:
 	/* 4070C0 */ bool SetText(CDsString value, bool refresh);
 	// !DECL 0x004070c0 END
 	// !DECL 0x00407760 BEGIN
-	/* 407760 */ CEdit(ViewRect area, int maxLength, uint alignment, uint flags, uint fontId);
+	/* 407760 */ CEdit(ViewRect area, int maxLength, uint charSpacing, uint flags, uint fontId);
 	// !DECL 0x00407760 END
 
 	// !DECL 0x004078f0 BEGIN

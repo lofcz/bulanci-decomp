@@ -209,8 +209,8 @@ CRadio::CRadio(CDSImage::Point location) {
     rect.topLeft = rect.bottomRight = location;
     style.color = ~0u;
     style.flags = 4;
-    style.alignment = 2;
-    style.spacing = 0;
+    style.charSpacing = 2;
+    style.lineSpacing = 0;
     CDSFont* loaded = reinterpret_cast<CDSFont*>(catalog->GetResource(*reinterpret_cast<const uint*>(&DAT_004ae404), 0));
     if (font.value)
         font.value->ReleaseObject();

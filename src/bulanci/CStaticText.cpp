@@ -52,9 +52,9 @@ void CStaticText::SetLabel(CDsString text) {
 // !FUNC 0x00405370 END
 
 // !FUNC 0x00405440 BEGIN
-void CStaticText::SetLayout(int alignment, int spacing) {
-    style.alignment = alignment;
-    style.spacing = spacing;
+void CStaticText::SetLayout(int charSpacing, int lineSpacing) {
+    style.charSpacing = charSpacing;
+    style.lineSpacing = lineSpacing;
     uint* flags = &style.flags;
     if (*flags & 0x10) {
         CDSRect area = bounds;

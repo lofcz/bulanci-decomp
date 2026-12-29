@@ -23,14 +23,7 @@ public:
         }
     };
 
-    struct TextStyle {
-        TextStyle() : alignment(0), spacing(0) {}
-        uint flags;
-        int alignment;
-        int spacing;
-        uint* colors;
-        uint color;
-    };
+    typedef CDSFont::TextStyle TextStyle;
 
 private:
     FontReference font;
@@ -44,7 +37,7 @@ public:
     void SetLabel(CDsString text);
     // !DECL 0x00405370 END
     // !DECL 0x00405440 BEGIN
-    void SetLayout(int alignment, int spacing);
+    void SetLayout(int charSpacing, int lineSpacing);
     // !DECL 0x00405440 END
     // !DECL 0x00406450 BEGIN
     static void* __cdecl CreateObject();

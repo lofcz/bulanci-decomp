@@ -11,7 +11,7 @@ class CNumEdit : public CEdit {
 public:
     CNumEdit() {}
     // !DECL 0x00407d50 BEGIN
-    /* 407D50 */ CNumEdit(ViewRect rect, int maxLength, int minimum, int maximum, uint alignment);
+    /* 407D50 */ CNumEdit(ViewRect rect, int maxLength, int minimum, int maximum, uint charSpacing);
     // !DECL 0x00407d50 END
 	// !DECL 0x004031a0 BEGIN
 	/* 4031A0 */ virtual void SaveViewData(void* data);

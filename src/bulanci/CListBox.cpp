@@ -69,8 +69,8 @@ CListBox::CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     font.value = reinterpret_cast<CDSFont*>(resource);
     style.color = 0xffffffff;
     style.flags = 4;
-    style.alignment = 1;
-    style.spacing = 0;
+    style.charSpacing = 1;
+    style.lineSpacing = 0;
     style.colors = reinterpret_cast<uint*>(&DAT_004ae418);
 }
 // !FUNC 0x00408cc0 END

@@ -50,8 +50,8 @@ void* __cdecl CNumEdit::CreateObject() {
 
 // !FUNC 0x00407d50 BEGIN
 /* 407D50-407DD7 00087 */
-CNumEdit::CNumEdit(ViewRect rect, int lengthLimit, int lower, int upper, uint alignment)
-    : CEdit(rect, lengthLimit, alignment, 0, 0x100af) {
+CNumEdit::CNumEdit(ViewRect rect, int lengthLimit, int lower, int upper, uint charSpacing)
+    : CEdit(rect, lengthLimit, charSpacing, 0, 0x100af) {
     options |= 0x40;
     value = minimum = lower;
     maximum = upper;
