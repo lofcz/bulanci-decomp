@@ -243,7 +243,7 @@ CStartGame1* _Globals::CreateObject_0040fb90() { STUB_BODY(); return 0; }
 
 // !FUNC 0x004102d0 BEGIN
 /* 4102D0-4104E3 00213 */
-void _Globals::CStartGame2_BuildLobbyChatPanel(CStartGame2* param_1, uchar param_2, int param_3, int param_4) { STUB_BODY(); }
+void _Globals::CStartGame2_BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y) { STUB_BODY(); }
 // !FUNC 0x004102d0 END
 
 // !FUNC 0x004120f0 BEGIN
@@ -456,10 +456,6 @@ int _Globals::CGame_LevelList_AddByName(int param_1, uchar* param_2, uchar* para
 CGame* _Globals::CreateObject_00415ef0() { STUB_BODY(); return 0; }
 // !FUNC 0x00415ef0 END
 
-// !FUNC 0x00416510 BEGIN
-/* 416510-41656D 0005D */
-uchar _Globals::CDSView_DtorTeardownAnimInner(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00416510 END
 
 
 
@@ -597,15 +593,7 @@ uchar _Globals::Scheduler_EnqueueEvent(void* param_1, uint param_2, uint param_3
 
 
 
-// !FUNC 0x0041bc40 BEGIN
-/* 41BC40-41BCA7 00067 */
-uint _Globals::CreateObject_0041bc40() { STUB_BODY(); return 0; }
-// !FUNC 0x0041bc40 END
 
-// !FUNC 0x0041bcb0 BEGIN
-/* 41BCB0-41BD17 00067 */
-uint* _Globals::CreateObject_0041bcb0() { STUB_BODY(); return 0; }
-// !FUNC 0x0041bcb0 END
 
 
 // !FUNC 0x0041bd90 BEGIN
@@ -781,10 +769,6 @@ uchar _Globals::CPoemScroller_ReleaseOwnedResources(int param_1) { STUB_BODY(); 
 uchar _Globals::CDSVec_ResizeIntPair(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004250c0 END
 
-// !FUNC 0x00425160 BEGIN
-/* 425160-4251C7 00067 */
-uint _Globals::CreateObject_00425160() { STUB_BODY(); return 0; }
-// !FUNC 0x00425160 END
 
 // !FUNC 0x004251d0 BEGIN
 /* 4251D0-425237 00067 */
@@ -1123,15 +1107,7 @@ void _Globals::RaiseStreamException(uint param_1, int* param_2) { STUB_BODY(); }
 // !FUNC 0x00430270 END
 
 
-// !FUNC 0x00430a70 BEGIN
-/* 430A70-430A84 00014 */
-uchar _Globals::CDSEasyMemStream_GuardReadable(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00430a70 END
 
-// !FUNC 0x00430e70 BEGIN
-/* 430E70-430F3B 000CB */
-CDSEasyMemStream* _Globals::CDSEasyMemStream_CreateFromStreamSlice(void* param_1, uint param_2, void* param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x00430e70 END
 
 
 
@@ -1453,10 +1429,6 @@ void* _Globals::AnimInner_InitParam(int* param_1, int param_2) { STUB_BODY(); re
 uint* _Globals::CreateObject_00439610() { STUB_BODY(); return 0; }
 // !FUNC 0x00439610 END
 
-// !FUNC 0x00439680 BEGIN
-/* 439680-4396E7 00067 */
-CDSAnim* _Globals::CreateObject_00439680() { STUB_BODY(); return 0; }
-// !FUNC 0x00439680 END
 
 
 
@@ -1564,10 +1536,6 @@ uint _Globals::CreateObject_0043b590() { STUB_BODY(); return 0; }
 
 
 
-// !FUNC 0x0043ca90 BEGIN
-/* 43CA90-43CAF4 00064 */
-uint* _Globals::CreateObject_0043ca90() { STUB_BODY(); return 0; }
-// !FUNC 0x0043ca90 END
 
 // !FUNC 0x0043ce50 BEGIN
 /* 43CE50-43CF01 000B1 */
