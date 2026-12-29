@@ -20,6 +20,7 @@ public:
 
 class __declspec(novtable) IDSReferenced : public IDSInterface {
 public:
+    enum { InterfaceId = 1 };
     int refCount;
 
     IDSReferenced() : refCount(1) {}

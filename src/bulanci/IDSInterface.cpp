@@ -13,7 +13,7 @@ static CDSClassRegistry rootInterface(0);
 
 // !FUNC 0x0047c770 BEGIN
 /* 47C770-47C788 00018 */
-CDSClassRegistry DAT_004b7c20(1); // IDSReferenced
+CDSClassRegistry DAT_004b7c20(IDSReferenced::InterfaceId);
 // !FUNC 0x0047c770 END
 
 // !FUNC 0x0047e640 BEGIN
