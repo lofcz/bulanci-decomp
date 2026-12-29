@@ -7,6 +7,9 @@
 
 class CTcpIpConfig : public CWindow {
 public:
+    // !DECL 0x0040e810 BEGIN
+    static CTcpIpConfig* CreateObject();
+    // !DECL 0x0040e810 END
 	// !DECL 0x0040c060 BEGIN
 	/* 40C060 */ CTcpIpConfig();
 	// !DECL 0x0040c060 END
