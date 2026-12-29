@@ -104,6 +104,27 @@ class MetadataTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_all(rows, objects, {rows[va]["symbol"]: va + 1})
 
+    def test_conflicting_base_rejects_both_copies_and_dependent_tables(self):
+        source = "src/bulanci/CDSGZipStreamData.cpp"
+        callbacks = [(va, r) for va, r in check_matches.submissions().items()
+                     if r["source"] == source and r["symbol"].startswith("??__F")]
+        (va, first), (vb, second) = callbacks[:2]
+        other = "src/bulanci/other.cpp"
+        rows = {va: first, vb: {**second, "source": other}}
+        section = self.obj.symbol(self.root).section
+        (offset,) = struct.unpack_from("<I", self.raw, 20 + 40 * (section - 1) + 20)
+        changed = self.change(offset + 4, 5)
+        for pair in ((changed, self.raw), (self.raw, changed)):
+            report = verify_all(rows, dict(zip((source, other), pair)))
+            self.assertEqual(report["conflicting_definitions"], [self.root])
+            self.assertEqual(report["hierarchies"][self.root]["status"], "blocked")
+            self.assertEqual(report["tables"][self.table.name]["status"], "blocked")
+            self.assertNotIn(self.table.name, report["table_bindings"])
+            credited = {r["symbol"] for r in report["sections"]}
+            self.assertNotIn(self.root, credited)
+            self.assertNotIn(self.table.locator, credited)
+            self.assertIn("??_R3CDSObject@@8", credited)
+
     def test_secondary_table(self):
         table = self.table
         graph = verify_rtti(self.obj, table.locator, self.pe[4]["locator"])

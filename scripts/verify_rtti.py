@@ -122,6 +122,28 @@ def _unique(nodes, reserved):
     return sections
 
 
+def _conflicts(units):
+    """A differing COMDAT disqualifies every graph using it, in either TU order."""
+    signatures = {}
+    conflicts = set()
+    for obj in units:
+        coff = parse(obj)
+        for sym in coff.symbols.values():
+            if sym.section <= 0 or not sym.name.startswith(("??_R", "??_7")):
+                continue
+            sec = coff.sections[sym.section]
+            signature = (
+                sec.name,
+                sec.selection,
+                sym.value,
+                sec.data,
+                tuple(sorted((r.offset, r.type, r.symbol.name) for r in sec.relocations)),
+            )
+            if signatures.setdefault(sym.name, signature) != signature:
+                conflicts.add(sym.name)
+    return conflicts
+
+
 def verify_all(rows, objects, trusted=None, *, reserved=()):
     """Use checker-passed rows keyed by int VA and full object bytes by source.
 
@@ -141,27 +163,19 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
     chds, anchors = _anchors(index)
     results = {}
     graphs = {}
-    signatures = {}
+    conflicts = _conflicts(objects[src] for src in sources)
+
+    def check_graph(nodes):
+        for node in nodes:
+            if node["symbol"] in conflicts:
+                raise ValueError("inconsistent metadata definitions " + node["symbol"])
+
     sections = []
     mapped = set()
     for source in sources:
         coff = parse(objects[source])
         for sym in coff.symbols.values():
-            if sym.section <= 0 or not sym.name.startswith(("??_R", "??_7")):
-                continue
-            sec = coff.sections[sym.section]
-            signature = (
-                sec.name,
-                sec.selection,
-                sym.value,
-                sec.data,
-                tuple(sorted((r.offset, r.type, r.symbol.name) for r in sec.relocations)),
-            )
-            need(
-                signatures.setdefault(sym.name, signature) == signature,
-                "inconsistent metadata definitions " + sym.name,
-            )
-            if not sym.name.startswith("??_R3"):
+            if sym.section <= 0 or not sym.name.startswith("??_R3"):
                 continue
             proof = graphs.setdefault(sym.name, {"status": "blocked", "sources": []})
             proof["sources"].append(source)
@@ -170,6 +184,7 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
                 continue
             try:
                 nodes = verify_hierarchy(coff, sym.name, chds[sym.name], constraints)
+                check_graph(nodes)
             except ValueError as exc:
                 need(proof["status"] != "exact", "inconsistent hierarchy " + sym.name)
                 proof["reason"] = str(exc)
@@ -184,6 +199,9 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
             else:
                 results[name] = {"status": "blocked", "sources": [source]}
             proof = results[name]
+            if name in conflicts:
+                proof["reason"] = "inconsistent metadata definitions " + name
+                continue
             root = "??_R3" + name[4:].rsplit("6B", 1)[0] + "8"
             anchor = anchors.get((chds.get(root), table.object_offset))
             if anchor is None:
@@ -199,6 +217,7 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
             proof["va"] = va
             try:
                 nodes = verify_rtti(coff, table.locator, anchor["locator"], constraints)
+                check_graph(nodes)
             except ValueError as exc:
                 need("locator" not in proof, "inconsistent locator " + name)
                 proof["reason"] = str(exc)
@@ -232,6 +251,7 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
     missing = {va: r["name"] for va, r in index["vtables"].items() if va not in mapped}
     return {
         "summary": summary,
+        "conflicting_definitions": sorted(conflicts),
         "tables": results,
         "table_bindings": {
             entry["symbol"]: results[entry["symbol"]]["va"]
