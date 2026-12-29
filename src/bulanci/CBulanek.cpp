@@ -6,8 +6,6 @@
 #include "CGaming.h"
 #include "CPanel.h"
 #include "CDSClassRegistry.h"
-#include "CDSAudioBank.h"
-#include "CDSAudioPlayer.h"
 #include "GameSound.h"
 #include <limits.h>
 #include <stdlib.h>
@@ -196,9 +194,8 @@ void CBulanek::ReloadPistol() {
     if (!GetEventSlot(ReloadTimer)->IsSuspended())
         SuspendSlot(ReloadTimer);
     ammo[CWeapon::Pistol] = game->GetMaxAmmoForKind(CWeapon::Pistol);
-    CDSAudioPlayer::PlayAndRelease(
-        CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::ReloadSample,
-            GameSound::GetPan(&bounds), NULL, true), false);
+    CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+        CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::ReloadSample, GameSound::GetPan(&bounds)));
     if (weapon->GetKind() == CWeapon::Pistol)
         RefreshHudWeaponStrip();
 }
@@ -577,9 +574,8 @@ bool CBulanek::TeleportTo(int x, int y, bool force) {
         return false;
     bool started = gaming->CreateTeleportPair(this, x, y, force);
     if (started) {
-        CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::TeleportSample,
-                GameSound::GetPan(&bounds), NULL, true), false);
+        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+            CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::TeleportSample, GameSound::GetPan(&bounds)));
         if (IsSpecialSlot())
             SetFacingTrack(GetFacing(), false);
         teleporting = true;
@@ -649,7 +645,7 @@ void CBulanek::Respawn(bool remote, uchar direction, const CDSImage::Point* posi
         ArmTeleportTimer();
     }
     CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-        CDSAudioPlayer::EffectsChannel, NULL, GetSpawnQuipSlot(), GameSound::GetPan(&bounds), NULL, true), false);
+        CDSAudioPlayer::EffectsChannel, NULL, GetSpawnQuipSlot(), GameSound::GetPan(&bounds)));
     if (IsVampireSlot()) {
         opacity = 0;
         if (GetEventSlot(FadeTimer)->IsSuspended())
@@ -679,9 +675,9 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
         arena->SendScriptEvent(lastAttacker, GameEvent::HitQuip, 0, 0);
         lastAttacker = GameSlot::None;
     } else {
-        deathSound = CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, sample,
-            GameSound::GetPan(&bounds), this, true);
-        CDSAudioPlayer::PlayAndRelease(deathSound, false);
+        deathSound = CDSAudioBank::TriggerBankSample(
+            CDSAudioPlayer::EffectsChannel, NULL, sample, GameSound::GetPan(&bounds), this);
+        CDSAudioPlayer::PlayAndRelease(deathSound);
     }
     death = new CDeath(this, GetGaming(), flags);
     death->BindAnimation();

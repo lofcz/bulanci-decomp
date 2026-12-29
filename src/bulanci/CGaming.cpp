@@ -5,8 +5,6 @@
 #include "CDSAllocator.h"
 #include "CDSVideoPlayer.h"
 #include <string.h>
-#include "CDSAudioBank.h"
-#include "CDSAudioPlayer.h"
 #include "CGame.h"
 #include "CGameView.h"
 #include "CBulanek.h"
@@ -55,11 +53,11 @@ void CGaming::TriggerLevelScriptSound(uchar slot, int sound) {
             entity->GetWorldCollisionRect(&area);
         else
             area = entity->bounds;
-        CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, soundBank, sound, GameSound::GetPan(&area), 0, true), false);
+        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+            CDSAudioPlayer::EffectsChannel, soundBank, sound, GameSound::GetPan(&area)));
     } else {
-        CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, soundBank, sound, 0, 0, true), false);
+        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+            CDSAudioPlayer::EffectsChannel, soundBank, sound));
     }
 }
 
@@ -79,8 +77,8 @@ void CGaming::SpawnBulletAndPlaySound(const POINT& origin, uchar direction, ucha
     case EmptySound: sound = CWeapon::PistolEmpty; break;
     default: return;
     }
-    CDSAudioPlayer::PlayAndRelease(
-        CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, sound, GameSound::GetPan(area), 0, true), false);
+    CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+        CDSAudioPlayer::EffectsChannel, NULL, sound, GameSound::GetPan(area)));
 }
 
 void CGaming::RegisterObjectAtSlot(CGameView* entity, uchar slot) {
@@ -471,8 +469,7 @@ void CGaming::DetachEntity(CGameView* entity) {
 void CGaming::ShowCountdown(ushort seconds) {
     enum { CountdownBeepSeconds = 5 };
     if (seconds >= 1 && seconds <= CountdownBeepSeconds)
-        CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::CountdownSample, 0, 0, true), false);
+        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::CountdownSample));
     CDsString text;
     text.Assign(seconds);
     if (scorePanel)
@@ -639,11 +636,11 @@ void CGaming::OnShow(uchar shown) {
             uint delay = WeaponDelayMs;
             if (game->PlayerCount() == 1)
                 delay = TrainingWeaponDelayMs;
-            RegisterEventSlot(WeaponTimer, delay, EventSlot::TrackTime | EventSlot::Repeat);
+            RegisterEventSlot(WeaponTimer, delay, EventSlot::Periodic);
         }
         CGame* current = game;
         if (current->IsHost() && current->FindLevelByGuid(current->LevelGuid())->key == GameResource::VampireLevel)
-            RegisterEventSlot(VampireTimer, VampireDelayMs, EventSlot::TrackTime | EventSlot::Repeat);
+            RegisterEventSlot(VampireTimer, VampireDelayMs, EventSlot::Periodic);
     } else if (musicPlayer) {
         musicPlayer->Stop(true);
     }
@@ -732,8 +729,8 @@ void CGaming::OnCommand(ushort message, uint first, uint second) {
             pendingCloseCommand = message;
             game->EndRound(message == CDSEventRecord::Quit || first != 0, message);
             ++pendingEndSounds;
-            CDSAudioPlayer::PlayAndRelease(
-                CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::StartStopSample, 0, this, true), false);
+            CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+                CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::StartStopSample, DSBPAN_CENTER, this));
             while (!EndSoundsFinished())
                 dsApp->PumpTick();
             EndModal(pendingCloseCommand);
@@ -902,8 +899,8 @@ void CGaming::OnPlayerCollectItem(CBulanek* actor, CGameView* item, uint kind) {
         case GameBonus::UnlimitedAmmo: sound = AmmoSound; break;
         }
     }
-    CDSAudioPlayer::PlayAndRelease(
-        CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, sound, GameSound::GetPan(&actor->bounds), 0, true), false);
+    CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+        CDSAudioPlayer::EffectsChannel, NULL, sound, GameSound::GetPan(&actor->bounds)));
     SetBonusState(WaitingForBonus);
 }
 
@@ -1161,7 +1158,7 @@ CGaming::CGaming(CGame* owner) {
             CreateAnimation(&bonuses[GameBonus::Invulnerability], GameResource::ShieldBonus, false);
             CreateAnimation(&bonuses[GameBonus::UnlimitedAmmo], GameResource::AmmoBonus, false);
             CreateAnimation(&bonuses[GameBonus::Time], GameResource::TimeBonus, false);
-            RegisterEventSlot(BonusTimer, 0, EventSlot::TrackTime | EventSlot::Repeat);
+            RegisterEventSlot(BonusTimer, 0, EventSlot::Periodic);
             SetBonusState(WaitingForBonus);
         }
         AddChild(GetEntityRoot());

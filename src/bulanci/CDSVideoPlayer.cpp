@@ -156,5 +156,5 @@ CDSVideoPlayer::CDSVideoPlayer() {
     stopFrame = 0;
     pauseTimeMs = EventSlot::Now;
     frameDelayOverrideMs = UseTrackTiming;
-    RegisterEventSlot(FrameTimer, 0, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+    RegisterEventSlot(FrameTimer, 0, EventSlot::PausedPeriodic);
 }

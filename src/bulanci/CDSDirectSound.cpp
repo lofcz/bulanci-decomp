@@ -6,6 +6,7 @@
 #include "CDSApiException.h"
 #include "CDSApp.h"
 #include "GameEvent.h"
+#include <limits.h>
 
 CDSDirectSound* CDSDSPtr::directSound;
 
@@ -64,38 +65,46 @@ void CDSDirectSound::HandleEvent(CDSEventRecord* event) {
         if (listener && listener != this)
             listener->SendEvent(CDSEventRecord::Notify, GameEvent::SoundEnded, event->first, 0);
     }
-    int index = CDSAudioPlayer::activePlayers.IndexOf(player);
-    if (index >= 0)
-        CDSAudioPlayer::activePlayers.RemoveRange(index, 1);
+    player->UnregisterPlayback();
     player->ReleaseObject();
     ConsumeEvent(event);
 }
 
-void CDSDirectSound::InitPrimary(HWND window, ushort channelCount, uint rate, ushort bits) {
-    primaryFormat.sampleRate = rate;
-    primaryFormat.bitsPerSample = bits;
-    primaryFormat.channels = channelCount;
+void CDSDirectSound::InitWaveFormat(WAVEFORMATEX& format, ushort channels, uint sampleRate, ushort bitsPerSample) {
+    format.wFormatTag = WAVE_FORMAT_PCM;
+    format.nChannels = channels;
+    format.nSamplesPerSec = sampleRate;
+    format.wBitsPerSample = bitsPerSample;
+    format.nBlockAlign = static_cast<WORD>(channels * bitsPerSample / CHAR_BIT);
+    format.nAvgBytesPerSec = sampleRate * format.nBlockAlign;
+    format.cbSize = 0;
+}
+
+void CDSDirectSound::InitPrimary(HWND window, ushort channels, uint sampleRate, ushort bitsPerSample) {
+    primaryFormat.sampleRate = sampleRate;
+    primaryFormat.bitsPerSample = bitsPerSample;
+    primaryFormat.channels = channels;
     primaryFormat.byteLength = 0;
-    if (FAILED(CoCreateInstance(CLSID_DirectSound, 0, CLSCTX_ALL, IID_IDirectSound,
+    if (FAILED(CoCreateInstance(CLSID_DirectSound, NULL, CLSCTX_ALL, IID_IDirectSound,
                                 reinterpret_cast<void**>(&device))) ||
-        FAILED(device->Initialize(0))) {
+        FAILED(device->Initialize(NULL))) {
         if (device)
             device->Release();
-        device = 0;
+        device = NULL;
         return;
     }
     if (SUCCEEDED(device->SetCooperativeLevel(window, DSSCL_EXCLUSIVE))) {
         WAVEFORMATEX format;
-        CDSApp::InitWaveFormat(&format, channelCount, rate, bits);
-        primaryBuffer = CreateSoundBuffer(channelCount, rate, bits, DSBCAPS_PRIMARYBUFFER, 0);
+        InitWaveFormat(format, channels, sampleRate, bitsPerSample);
+        primaryBuffer = CreateSoundBuffer(channels, sampleRate, bitsPerSample, DSBCAPS_PRIMARYBUFFER, 0);
         if (SUCCEEDED(primaryBuffer->SetFormat(&format)) &&
             SUCCEEDED(primaryBuffer->Play(0, 0, DSBPLAY_LOOPING)))
             return;
         primaryBuffer->Release();
-        primaryBuffer = 0;
+        primaryBuffer = NULL;
     }
     device->Release();
-    device = 0;
+    device = NULL;
 }
 
 void CDSDirectSound::StopAllAndReleaseCom() {
@@ -103,38 +112,39 @@ void CDSDirectSound::StopAllAndReleaseCom() {
     if (device) {
         if (primaryBuffer) {
             primaryBuffer->Release();
-            primaryBuffer = 0;
+            primaryBuffer = NULL;
         }
         device->Release();
-        device = 0;
+        device = NULL;
     }
 }
 
-IDirectSoundBuffer* CDSDirectSound::CreateSoundBuffer(ushort channelCount, uint rate, ushort bits, uint flags, uint bytes) {
+IDirectSoundBuffer* CDSDirectSound::CreateSoundBuffer(ushort channels, uint sampleRate, ushort bitsPerSample,
+                                                       uint bufferCaps, uint bufferBytes) {
     WAVEFORMATEX format;
-    WAVEFORMATEX* pcm = 0;
-    if (!(flags & DSBCAPS_PRIMARYBUFFER)) {
-        CDSApp::InitWaveFormat(&format, channelCount, rate, bits);
+    WAVEFORMATEX* pcm = NULL;
+    if (!(bufferCaps & DSBCAPS_PRIMARYBUFFER)) {
+        InitWaveFormat(format, channels, sampleRate, bitsPerSample);
         pcm = &format;
     }
     DSBUFFERDESC description = {};
     description.dwSize = sizeof(description);
-    description.dwFlags = flags;
-    description.dwBufferBytes = bytes;
+    description.dwFlags = bufferCaps;
+    description.dwBufferBytes = bufferBytes;
     description.lpwfxFormat = pcm;
     IDirectSoundBuffer* buffer;
-    CheckResult(device->CreateSoundBuffer(&description, &buffer, 0));
+    CheckResult(device->CreateSoundBuffer(&description, &buffer, NULL));
     return buffer;
 }
 
 CDSDirectSound::CDSDirectSound() {
     stopping = false;
-    device = 0;
-    primaryBuffer = 0;
+    device = NULL;
+    primaryBuffer = NULL;
     directSound = this;
     EnableEvents(CDSEventRecord::Notify);
-    RegisterEventSlot(PlaybackTimer, PlaybackPollIntervalMs, EventSlot::TrackTime | EventSlot::Repeat);
-    wakeEvent = CreateEventW(0, FALSE, FALSE, 0);
+    RegisterEventSlot(PlaybackTimer, PlaybackPollIntervalMs, EventSlot::Periodic);
+    wakeEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (wakeEvent == INVALID_HANDLE_VALUE)
         CDSApiException::ThrowLastError();
     Start(false);

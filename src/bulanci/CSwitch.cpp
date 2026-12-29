@@ -1,8 +1,7 @@
 #include "CSwitch.h"
 #include "CDSApp.h"
 #include "CDSFlxFile.h"
-#include "CDSAudioBank.h"
-#include "CDSAudioPlayer.h"
+#include "GameSound.h"
 #include "CDSClassRegistry.h"
 #include "GameEvent.h"
 #include "GameResource.h"
@@ -33,8 +32,7 @@ void CSwitch::PlayHoverTrack() {
     if (player.IsSuspended()) {
         player.SetCurrentTrack(HoverTrack, true);
         player.Play(false);
-        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-            CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::SwitchSample, 0, 0, true), false);
+        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::SwitchSample));
     }
 }
 

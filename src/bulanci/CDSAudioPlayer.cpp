@@ -98,7 +98,7 @@ CDSAudioPlayer::CDSAudioPlayer() {
             channelAttenuation[i] = DSBVOLUME_MAX;
         channelAttenuationInitialized = true;
     }
-    volumePercent = 100;
+    volumePercent = FullVolume;
 }
 
 ClassRegEntry* CDSAudioPlayer::GetObjectClassTable() {
@@ -121,7 +121,7 @@ CDSAudioPlayer::~CDSAudioPlayer() {
 
 void CDSAudioPlayer::ApplyEffectiveVolume(bool force) {
     int attenuation = channel ? channelAttenuation[channel - 1] : DSBVOLUME_MAX;
-    int effective = (attenuation - DSBVOLUME_MIN) * volumePercent / 100 + DSBVOLUME_MIN;
+    int effective = (attenuation - DSBVOLUME_MIN) * volumePercent / FullVolume + DSBVOLUME_MIN;
     if (effective != appliedVolume || force) {
         if (soundBuffer)
             CDSDirectSound::CheckResult(soundBuffer->SetVolume(effective));
@@ -149,7 +149,7 @@ bool CDSAudioPlayer::UpdatePlaybackPosition() {
     } else {
         const IDSAudioSource::Format& format = input->format;
         ulonglong elapsedMs = CDSApp::GetElapsedTime() - startTimeMs;
-        bufferStart = static_cast<uint>(elapsedMs * (format.bitsPerSample / 8)
+        bufferStart = static_cast<uint>(elapsedMs * format.BytesPerSample()
                                         * format.sampleRate * format.channels / 1000);
         if (bufferStart > format.byteLength) {
             if (!looping) {
@@ -281,10 +281,10 @@ void CDSAudioPlayer::Stop(bool notify) {
     }
 }
 
-void CDSAudioPlayer::Init(IDSAudioSource* source, uint options, IDSEventHandler* target, uint channelId) {
-    options &= DSBCAPS_STATIC | DSBCAPS_CTRLPAN | DSBCAPS_CTRLVOLUME | DSBCAPS_GETCURRENTPOSITION2;
+void CDSAudioPlayer::Init(IDSAudioSource* source, uint bufferCaps, IDSEventHandler* listener, uint channelId) {
+    bufferCaps &= SupportedBufferCaps;
     if (channelId)
-        options |= DSBCAPS_CTRLVOLUME;
+        bufferCaps |= DSBCAPS_CTRLVOLUME;
 
     source->AddRef();
     input.Reset(source);
@@ -293,14 +293,14 @@ void CDSAudioPlayer::Init(IDSAudioSource* source, uint options, IDSEventHandler*
     uint capacity = source->format.byteLength;
     chunkBytes = source->format.BytesPerSecond() * BufferDurationMs / 1000 / ChunksPerBuffer;
     bufferBytes = chunkBytes * ChunksPerBuffer;
-    receiver = target;
+    receiver = listener;
 
     sourceHandle = source->Open();
     sourceOpen = true;
-    streaming = (options & DSBCAPS_STATIC) != DSBCAPS_STATIC;
+    streaming = (bufferCaps & DSBCAPS_STATIC) != DSBCAPS_STATIC;
     if (streaming) {
         if (capacity <= bufferBytes) {
-            options |= DSBCAPS_STATIC;
+            bufferCaps |= DSBCAPS_STATIC;
             streaming = false;
         } else {
             capacity = bufferBytes;
@@ -312,7 +312,7 @@ void CDSAudioPlayer::Init(IDSAudioSource* source, uint options, IDSEventHandler*
         streamingPlayers.Insert(this, 0, true);
         registeredForRefills = true;
     }
-    if ((options & DSBCAPS_STATIC) && source->cachedBuffer) {
+    if ((bufferCaps & DSBCAPS_STATIC) && source->cachedBuffer) {
         if (directSound->HasAudioDevice())
             soundBuffer = directSound->DuplicateSoundBuffer(source->cachedBuffer);
     } else {
@@ -322,7 +322,7 @@ void CDSAudioPlayer::Init(IDSAudioSource* source, uint options, IDSEventHandler*
         DWORD lockedBytes = capacity;
         if (directSound->HasAudioDevice()) {
             soundBuffer = directSound->CreateSoundBuffer(source->format.channels, source->format.sampleRate,
-                source->format.bitsPerSample, options, capacity);
+                source->format.bitsPerSample, bufferCaps, capacity);
             CDSDirectSound::CheckResult(soundBuffer->Lock(0, capacity, &data, &lockedBytes,
                                                           &wrappedData, &wrappedBytes, 0));
         }
@@ -334,7 +334,7 @@ void CDSAudioPlayer::Init(IDSAudioSource* source, uint options, IDSEventHandler*
     writeCursor = 0;
     playCursor = 0;
     bufferStart = 0;
-    if ((options & DSBCAPS_STATIC) && !source->cachedBuffer && directSound->HasAudioDevice()) {
+    if ((bufferCaps & DSBCAPS_STATIC) && !source->cachedBuffer && directSound->HasAudioDevice()) {
         source->cachedBuffer = soundBuffer;
         soundBuffer->AddRef();
     }

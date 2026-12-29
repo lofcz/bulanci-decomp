@@ -253,8 +253,7 @@ CStartGame2::CStartGame2(CGame* owner)
         startPrompt = new CStaticText(Point(40, 495), gameTexts[GameText::StartPrompt], 2, GameResource::DefaultFont);
         AddChild(startPrompt);
         startPrompt->Hide();
-        RegisterEventSlot(PromptTimer, PromptBlinkMs,
-                          EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+        RegisterEventSlot(PromptTimer, PromptBlinkMs, EventSlot::PausedPeriodic);
     }
     AddChild(new CButton(Point(140, 466), gameTexts[GameText::Cancel],
                          CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));

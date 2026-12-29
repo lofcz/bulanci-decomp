@@ -17,11 +17,11 @@ CDSInterfaceLink CDSAudioBank::resourceLink(&classInfo, &IDSResource::interfaceI
 CDSInterfaceLink CDSAudioBank::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSAudioBank, IDSStreamable>);
 
-CDSAudioPlayer* CDSAudioBank::TriggerBankSample(uint channel, CDSAudioBank* bank, int index, int pan,
+CDSAudioPlayer* CDSAudioBank::TriggerBankSample(uint channel, CDSAudioBank* bank, int sampleIndex, int pan,
                                                 IDSEventHandler* receiver, bool preload) {
     if (!bank)
         bank = CBulanci::GetApp()->defaultSoundBank;
-    return CDSAudioPlayer::Create(channel, bank->GetSample(index), pan, receiver, preload);
+    return CDSAudioPlayer::Create(channel, bank->GetSample(sampleIndex), pan, receiver, preload);
 }
 
 void CDSAudioBank::ReleaseSampleSlots() {

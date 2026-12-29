@@ -198,7 +198,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
     CDSReference<IDSVideoSource> overlay(
         resources->GetResource(GameResource::ScoreOverlay, NULL), IDSVideoSource::interfaceInfo);
     AddChild(new CAnim(120, 50, overlay, IDSAnim::PlayOnShow));
-    scoreMusic.Reset(CDSAudioBank::TriggerBankSample(CDSAudioPlayer::MusicChannel, NULL,
-        CDSAudioBank::ScoreSample, 0, NULL, true));
+    scoreMusic.Reset(CDSAudioBank::TriggerBankSample(
+        CDSAudioPlayer::MusicChannel, NULL, CDSAudioBank::ScoreSample));
     scoreMusic->Play(false);
 }

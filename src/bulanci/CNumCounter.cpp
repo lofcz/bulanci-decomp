@@ -112,8 +112,7 @@ CNumCounter::CNumCounter(int x, int y, int initialValue) {
     bounds.SetOrigin(x, y);
     bounds.SetCorner(bounds.left + images[DigitStrip]->dimensions.x * DigitCount + DigitGap * (DigitCount - 1),
                      bounds.top + images[DigitFrame]->dimensions.y);
-    RegisterEventSlot(ScrollTimer, ScrollIntervalMs,
-                      EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+    RegisterEventSlot(ScrollTimer, ScrollIntervalMs, EventSlot::PausedPeriodic);
     increasing = true;
     SetValue(initialValue, false);
 }

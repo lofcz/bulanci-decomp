@@ -703,15 +703,16 @@ CGame::CGame() {
     keyboard = 0;
     selectedLevel = 0;
     ResetForLobby();
-    const uint flags = EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat;
-    RegisterEventSlot(KeyboardTimer, 1, flags);
+    enum { PollIntervalMs = 1, SecondMs = 1000, MinuteMs = 60 * SecondMs };
+    const uint flags = EventSlot::PausedPeriodic;
+    RegisterEventSlot(KeyboardTimer, PollIntervalMs, flags);
     RegisterEventSlot(BonusKeyTimer, BonusKeyDelayMs, flags);
-    RegisterEventSlot(MinuteTimer, 60000, flags);
-    RegisterEventSlot(NetworkTimer, 1, flags);
-    RegisterEventSlot(SessionListTimer, 1000, flags);
-    RegisterEventSlot(CountdownTimer, 1000, flags);
+    RegisterEventSlot(MinuteTimer, MinuteMs, flags);
+    RegisterEventSlot(NetworkTimer, PollIntervalMs, flags);
+    RegisterEventSlot(SessionListTimer, SecondMs, flags);
+    RegisterEventSlot(CountdownTimer, SecondMs, flags);
     RegisterEventSlot(ImmediateTimer, 0, flags);
-    RegisterEventSlot(RoundTimer, 1000, flags);
+    RegisterEventSlot(RoundTimer, SecondMs, flags);
 }
 
 void* CGame::CreateObject() {

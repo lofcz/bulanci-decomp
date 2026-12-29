@@ -1,6 +1,7 @@
 #pragma once
 
 #include "IDSInterface.h"
+#include <limits.h>
 
 struct IDirectSoundBuffer;
 
@@ -17,7 +18,8 @@ public:
         ushort bitsPerSample;
         uint sampleRate;
 
-        uint BytesPerSecond() const { return (bitsPerSample / 8) * channels * sampleRate; }
+        uint BytesPerSample() const { return bitsPerSample / CHAR_BIT; }
+        uint BytesPerSecond() const { return BytesPerSample() * channels * sampleRate; }
     };
 
     Format format;

@@ -18,7 +18,6 @@ STATIC_ASSERT(sizeof(MSG) == 0x1c);
 STATIC_ASSERT(sizeof(CDSView) == 0x68);
 STATIC_ASSERT(sizeof(CDSBackBuffer) == 0x50);
 STATIC_ASSERT(sizeof(CDSApp) == 0x280);
-STATIC_ASSERT(sizeof(WAVEFORMATEX) == 18);
 
 const wchar_t* CDSApp::windowedValueName = L"Windowed";
 const wchar_t* CDSApp::emptyAppText = L"";
@@ -185,16 +184,6 @@ void CDSApp::ReleaseResourceIndexSlots() {
         registeredResources.Resize(0);
         registeredResourceCount = 0;
     }
-}
-
-void CDSApp::InitWaveFormat(WAVEFORMATEX* format, ushort channels, uint rate, ushort bits) {
-    format->wFormatTag = WAVE_FORMAT_PCM;
-    format->nChannels = channels;
-    format->nSamplesPerSec = rate;
-    format->wBitsPerSample = bits;
-    format->nBlockAlign = static_cast<WORD>(channels * bits / CHAR_BIT);
-    format->nAvgBytesPerSec = rate * format->nBlockAlign;
-    format->cbSize = 0;
 }
 
 void CDSApp::FreeAlphaBlendLut() {

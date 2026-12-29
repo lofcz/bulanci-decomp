@@ -3,8 +3,7 @@
 #include "GameEvent.h"
 #include "CDSStaticTexts.h"
 #include "CDSBitmap.h"
-#include "CDSAudioPlayer.h"
-#include "CDSAudioBank.h"
+#include "GameSound.h"
 #include "CBulanci.h"
 #include "CSwitch.h"
 #include "CRuch.h"
@@ -147,9 +146,9 @@ void CMenu::CloseAfterSound(ushort command, int sample) {
     if (!exitSound) {
         EnableBackgroundState(false);
         exitSound.Reset(CDSAudioBank::TriggerBankSample(
-            CDSAudioPlayer::EffectsChannel, 0, sample, 0, this, true));
+            CDSAudioPlayer::EffectsChannel, NULL, sample, DSBPAN_CENTER, this));
         exitSound->AddRef();
-        CDSAudioPlayer::PlayAndRelease(exitSound, false);
+        CDSAudioPlayer::PlayAndRelease(exitSound);
         for (int i = 0; i < TabCount; ++i)
             switches[i]->Disable();
     }
@@ -177,8 +176,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         LoadBackgroundResource(GameResource::StartBackground);
         currentScreen = new CStartGame1;
         AddChild(currentScreen, animations[0]);
-        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-            CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::StartGameSample, 0, 0, true), false);
+        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::StartGameSample));
         activeTab = StartTab;
         if (reopenLocalSession) {
             currentScreen->PostEvent(CDSEventRecord::Command, GameEvent::OpenSession, 0, 0);
@@ -194,8 +192,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         currentScreen = history;
         history->LoadHistoryPage(CBulanci::GetApp()->GetGame()->Settings().historyPage);
         AddChild(currentScreen, animations[0]);
-        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-            CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::HistorySample, 0, 0, true), false);
+        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::HistorySample));
         activeTab = HistoryTab;
         break;
     }
@@ -206,8 +203,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         LoadBackgroundResource(GameResource::ExitBackground);
         currentScreen = new CExitDlg;
         AddChild(currentScreen, animations[0]);
-        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-            CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::ExitSample, 0, 0, true), false);
+        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::ExitSample));
         activeTab = ExitTab;
         break;
     case GameEvent::OpenSession:
@@ -268,8 +264,7 @@ CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
         AddChild(animations[i] = new CRuch, 0);
     EnableAnimations(false);
     backgroundEnabled = false;
-    RegisterEventSlot(FadeTimer, FadeIntervalMs,
-                                EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+    RegisterEventSlot(FadeTimer, FadeIntervalMs, EventSlot::PausedPeriodic);
     UpdateDayNight(true);
     if (initialTab <= ExitTab)
         switches[initialTab]->Click();

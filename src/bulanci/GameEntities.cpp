@@ -12,8 +12,6 @@
 #include "CDSFlxFile.h"
 #include "GameSound.h"
 #include "CLevelScript.h"
-#include "CDSAudioBank.h"
-#include "CDSAudioPlayer.h"
 #include "CBulanci.h"
 #include <stdlib.h>
 #include <string.h>
@@ -151,7 +149,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     player.BeginCurrentTrackPlayback();
     EnableEvents(CDSEventRecord::Notify);
 
-    const uint flags = EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat;
+    const uint flags = EventSlot::PausedPeriodic;
     RegisterEventSlot(ReloadTimer, game->PlayerCount() == 1 ? SoloReloadStepMs : MultiplayerReloadStepMs, flags);
     if (vampire) {
         RegisterEventSlot(WanderTimer, 0, flags);
@@ -251,9 +249,9 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         CDSAudioPlayer* sound = CDSEventRecord::Sender<CDSAudioPlayer>(first);
         if (deathSound == sound) {
             deathSound = NULL;
-            delayedQuip = CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, GetDelayedQuipSlot(),
-                GameSound::GetPan(&bounds), this, true);
-            CDSAudioPlayer::PlayAndRelease(delayedQuip, false);
+            delayedQuip = CDSAudioBank::TriggerBankSample(
+                CDSAudioPlayer::EffectsChannel, NULL, GetDelayedQuipSlot(), GameSound::GetPan(&bounds), this);
+            CDSAudioPlayer::PlayAndRelease(delayedQuip);
         } else if (hitQuip == sound) {
             hitQuip = NULL;
         } else if (delayedQuip == sound) {
@@ -267,9 +265,9 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
     }
     case GameEvent::HitQuip:
         if (IsVisible() && !hitQuip) {
-            hitQuip = CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, GetHitQuipSlot(),
-                GameSound::GetPan(&bounds), this, true);
-            CDSAudioPlayer::PlayAndRelease(hitQuip, false);
+            hitQuip = CDSAudioBank::TriggerBankSample(
+                CDSAudioPlayer::EffectsChannel, NULL, GetHitQuipSlot(), GameSound::GetPan(&bounds), this);
+            CDSAudioPlayer::PlayAndRelease(hitQuip);
         }
         return;
     case GameEvent::StartBonus:
@@ -410,7 +408,7 @@ CShot::CShot(const POINT& origin, CGaming* world, uchar direction,
     expired = false;
     activePellets = (1 << PelletCount) - 1;
     SetDepthOffset(ShotDepth);
-    RegisterEventSlot(FlightTimer, FlightStepMs, EventSlot::TrackTime | EventSlot::Repeat);
+    RegisterEventSlot(FlightTimer, FlightStepMs, EventSlot::Periodic);
     CDSRect overlap(0, 0, 0, 0);
     CGameView* target = world->SpatialQuery(bounds, bounds, &overlap, true, true);
     if (target) {

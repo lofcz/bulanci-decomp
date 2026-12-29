@@ -145,7 +145,6 @@ public:
     static void InitClock();
     static void UpdateClock();
     static void ReleaseResourceIndexSlots();
-    static void InitWaveFormat(WAVEFORMATEX* format, ushort channels, uint rate, ushort bits);
     static void FreeAlphaBlendLut();
 
     uchar RestoreLostSurfaces();

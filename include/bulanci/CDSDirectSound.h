@@ -20,6 +20,8 @@ class CDSDirectSound : public CDSObject, public IDSUpdated,
 
     enum { PlaybackTimer = 0, PlaybackPollIntervalMs = 80 };
 
+    static void InitWaveFormat(WAVEFORMATEX& format, ushort channels, uint sampleRate, ushort bitsPerSample);
+
     IDirectSound* device;
     IDirectSoundBuffer* primaryBuffer;
     IDSAudioSource::Format primaryFormat;
@@ -34,7 +36,8 @@ public:
 
     CDSDirectSound();
     IDirectSoundBuffer* DuplicateSoundBuffer(IDirectSoundBuffer* original);
-    IDirectSoundBuffer* CreateSoundBuffer(ushort channelCount, uint rate, ushort bits, uint flags, uint bytes);
+    IDirectSoundBuffer* CreateSoundBuffer(ushort channels, uint sampleRate, ushort bitsPerSample,
+                                          uint bufferCaps, uint bufferBytes);
     static void* __cdecl CreateObject();
     bool HasAudioDevice() const { return device != 0; }
 
@@ -55,10 +58,11 @@ public:
     virtual void Run();
     virtual void HandleEvent(CDSEventRecord* event);
 
-    void InitPrimary(HWND window, ushort channelCount, uint rate, ushort bits);
+    void InitPrimary(HWND window, ushort channels, uint sampleRate, ushort bitsPerSample);
 
     void StopAllAndReleaseCom();
 };
 
+STATIC_ASSERT(sizeof(WAVEFORMATEX) == 18);
 STATIC_ASSERT(sizeof(DSBUFFERDESC) == 20);
 STATIC_ASSERT(sizeof(CDSDirectSound) == 0x54);

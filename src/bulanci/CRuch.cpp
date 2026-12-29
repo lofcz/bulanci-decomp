@@ -23,8 +23,7 @@ CRuch::CRuch() {
     bounds.right = x + 1;
     bounds.bottom = height;
     Hide();
-    RegisterEventSlot(ScratchTimer, RandomBelow(MaxPauseMs + 1),
-                                EventSlot::TrackTime | EventSlot::Repeat);
+    RegisterEventSlot(ScratchTimer, RandomBelow(MaxPauseMs + 1), EventSlot::Periodic);
 }
 
 ClassRegEntry* CRuch::GetObjectClassTable() {

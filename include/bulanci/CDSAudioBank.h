@@ -44,8 +44,9 @@ public:
     virtual CDSObject* GetOwner() { return this; }
     virtual void Serialize(IDSStream*) {}
 
-    static CDSAudioPlayer* TriggerBankSample(uint channel, CDSAudioBank* bank, int index, int pan,
-                                             IDSEventHandler* receiver, bool preload);
+    static CDSAudioPlayer* TriggerBankSample(uint channel, CDSAudioBank* bank, int sampleIndex,
+                                             int pan = DSBPAN_CENTER, IDSEventHandler* receiver = NULL,
+                                             bool preload = true);
     void ReleaseSampleSlots();
     virtual ClassRegEntry* GetObjectClassTable();
     ~CDSAudioBank();

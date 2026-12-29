@@ -5,7 +5,7 @@
 #include "CDSClassRegistry.h"
 
 void CAdvertising::ArmDismissTimer(uint delayMs) {
-    RegisterEventSlot(DismissTimer, delayMs, EventSlot::TrackTime | EventSlot::Repeat);
+    RegisterEventSlot(DismissTimer, delayMs, EventSlot::Periodic);
 }
 
 bool CAdvertising::Dismiss() {

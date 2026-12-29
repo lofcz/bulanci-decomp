@@ -78,7 +78,7 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
 
     CGaming* CurrentArena() const;
     bool HasBufferedMessages() { return bufferedMessages.TellPosition() != bufferedMessages.GetSize(); }
-    ScheduledEvent* BonusTimerAt(int index) const { return static_cast<ScheduledEvent*>(bonusTimers[index]); }
+    ScheduledEvent* BonusTimerAt(int index) const { return bonusTimers.Get<ScheduledEvent>(index); }
 public:
     enum { ClassId = 0x7e0 };
     static ClassRegEntry classInfo;

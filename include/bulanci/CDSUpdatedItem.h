@@ -34,7 +34,11 @@ public:
     }
 
     struct EventSlot {
-        enum { Suspended = 1, TrackTime = 2, Repeat = 4 };
+        enum Flags {
+            Suspended = 1, TrackTime = 2, Repeat = 4,
+            Periodic = TrackTime | Repeat,
+            PausedPeriodic = Suspended | Periodic
+        };
         enum { Now = -1 };
         static const uint Append = ~0u;
         uint lastFireMs;
@@ -46,6 +50,11 @@ public:
         uint userData;
 
         bool IsSuspended() const { return (flags & Suspended) != 0; }
+
+        void Suspend() {
+            flags |= Suspended;
+            ++suspendDepth;
+        }
     };
 private:
     static CDSCollection* updatedItems;
@@ -76,7 +85,7 @@ public:
     void SetEventLastFireMs(uint index, int timeMs);
     void SetEventDelayMs(uint index, uint delayMs);
     void SuspendSlot(uint index);
-    void ResumeSlot(uint index, int startMs);
+    void ResumeSlot(uint index, int pausedAtMs);
 };
 
 STATIC_ASSERT(sizeof(CDSUpdatedItem) == 8);

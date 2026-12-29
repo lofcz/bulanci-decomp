@@ -32,7 +32,7 @@ public:
     static CDSAudioPlayer* Create(uint channel, IDSAudioSource* source, int pan,
                                   IDSEventHandler* receiver, bool preload);
 
-    void Init(IDSAudioSource* source, uint options, IDSEventHandler* target, uint channelId);
+    void Init(IDSAudioSource* source, uint bufferCaps, IDSEventHandler* listener, uint channelId);
     void Play(bool loop);
     void Stop(bool notify);
     void ResumePlayback();
@@ -43,7 +43,7 @@ public:
     void SetVolumePercent(int percent);
     void SetPan(long pan);
 
-    static void PlayAndRelease(CDSAudioPlayer* player, bool loop);
+    static void PlayAndRelease(CDSAudioPlayer* player, bool loop = false);
     static void SetChannelBalance(int balance);
     static void StopAll();
     static int ActiveCount() { return activePlayers.size; }
@@ -52,6 +52,11 @@ public:
 private:
     void StartBuffer();
     void RegisterPlayback();
+    void UnregisterPlayback() {
+        int index = activePlayers.IndexOf(this);
+        if (index >= 0)
+            activePlayers.RemoveRange(index, 1);
+    }
     void PostCompletion();
     bool OnPlaybackTick();
     bool UpdatePlaybackPosition();
@@ -59,7 +64,11 @@ private:
     void ApplyEffectiveVolume(bool force);
     static void ApplyChannelVolumes(const int* levels, int count);
 
-    enum { BufferDurationMs = 4000, ChunksPerBuffer = 8 };
+    enum { BufferDurationMs = 4000, ChunksPerBuffer = 8, FullVolume = 100 };
+    enum {
+        SupportedBufferCaps = DSBCAPS_STATIC | DSBCAPS_CTRLPAN |
+                              DSBCAPS_CTRLVOLUME | DSBCAPS_GETCURRENTPOSITION2
+    };
 
     static int channelAttenuation[ChannelCount];
     static bool channelAttenuationInitialized;

@@ -88,7 +88,7 @@ void IDSUpdated::DispatchDueEvents() {
 }
 
 void IDSUpdated::EnsureSlotCapacity(uint count) {
-    int firstNewSlot = slots.count;
+    int firstNewSlot = slots.Capacity();
     if (count > slots.count) {
         slots.Resize(count);
         for (; firstNewSlot < static_cast<int>(count); ++firstNewSlot)
@@ -152,24 +152,22 @@ void IDSUpdated::SetEventDelayMs(uint index, uint delayMs) {
 }
 
 void IDSUpdated::SuspendSlot(uint index) {
-    if (IsSlotLive(index)) {
-        EventSlot* slot = GetEventSlot(index);
-        slot->flags |= EventSlot::Suspended;
-        ++slot->suspendDepth;
-    }
+    if (IsSlotLive(index))
+        GetEventSlot(index)->Suspend();
 }
 
-void IDSUpdated::ResumeSlot(uint index, int startMs) {
+void IDSUpdated::ResumeSlot(uint index, int pausedAtMs) {
     if (!IsSlotLive(index))
         return;
     EventSlot* slot = GetEventSlot(index);
-    if ((slot->flags & EventSlot::Suspended) && --slot->suspendDepth == 0) {
-        slot->flags &= ~EventSlot::Suspended;
-        if (slot->flags & EventSlot::TrackTime) {
-            if (startMs == EventSlot::Now)
-                slot->lastFireMs = CDSApp::GetElapsedTime();
-            else
-                slot->lastFireMs += CDSApp::GetElapsedTime() - startMs;
-        }
+    if (!(slot->flags & EventSlot::Suspended) || --slot->suspendDepth != 0)
+        return;
+
+    slot->flags &= ~EventSlot::Suspended;
+    if (slot->flags & EventSlot::TrackTime) {
+        if (pausedAtMs == EventSlot::Now)
+            slot->lastFireMs = CDSApp::GetElapsedTime();
+        else
+            slot->lastFireMs += CDSApp::GetElapsedTime() - pausedAtMs;
     }
 }

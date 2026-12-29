@@ -8,8 +8,6 @@
 #include "GameEvent.h"
 #include "CDSApp.h"
 #include "IDSVideoSource.h"
-#include "CDSAudioBank.h"
-#include "CDSAudioPlayer.h"
 #include "GameSound.h"
 
 ClassRegEntry CExplosion::classInfo(ClassId, &CAnim::classInfo, CreateObject);
@@ -68,9 +66,8 @@ CExplosion::CExplosion(const RECT* source, uchar owner) {
     bounds.Offset((source->right - source->left - bounds.right) / 2,
                   (source->bottom - source->top - bounds.bottom) / 2);
     bounds.OffsetByOrigin(*source);
-    CDSAudioPlayer::PlayAndRelease(
-        CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, effectsBank, CWeapon::Explosion,
-            GameSound::GetPan(&bounds), NULL, true), false);
+    CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+        CDSAudioPlayer::EffectsChannel, effectsBank, CWeapon::Explosion, GameSound::GetPan(&bounds)));
     SetDepthOffset(0);
 }
 

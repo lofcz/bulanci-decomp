@@ -3,8 +3,7 @@
 #include "CDSFont.h"
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
-#include "CDSAudioBank.h"
-#include "CDSAudioPlayer.h"
+#include "GameSound.h"
 #include "GameResource.h"
 #include <string.h>
 
@@ -50,8 +49,7 @@ void CRadio::OnMouseDown(const IDSImage::Point*, ushort buttons) {
         CaptureMouse();
         Invalidate(0, false);
         tracking = true;
-        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-            CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::RadioPressSample, 0, 0, true), false);
+        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::RadioPressSample));
     }
 }
 
@@ -398,8 +396,7 @@ void CButton::OnMouseLeave(const IDSImage::Point*) {
 
 void CButton::PlayClickSound() {
     if (clickSound != Silent) {
-        CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, clickSound, 0, 0, true), false);
+        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(clickSound));
     }
 }
 
@@ -1174,8 +1171,7 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint 
     EnableEvents(CDSEventRecord::KeyDown | CDSEventRecord::Character |
                  CDSEventRecord::MouseDown | CDSEventRecord::Notify);
     EnableOptions(Focusable | ValidateOnExit);
-    RegisterEventSlot(BlinkTimer, BlinkIntervalMs,
-                                EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+    RegisterEventSlot(BlinkTimer, BlinkIntervalMs, EventSlot::PausedPeriodic);
 }
 
 inline void CEdit::ResetBlink() {

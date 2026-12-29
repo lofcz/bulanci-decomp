@@ -350,7 +350,7 @@ CScrollBar::CScrollBar(ViewRect area, const uint* resources) {
     pressedPart = NoPart;
     Hide();
     EnableEvents(CDSEventRecord::MouseMove | CDSEventRecord::MouseDown | CDSEventRecord::MouseUp);
-    RegisterEventSlot(RepeatTimer, 0, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+    RegisterEventSlot(RepeatTimer, 0, EventSlot::PausedPeriodic);
 }
 
 int CScrollBar::SetValue(int requested) {

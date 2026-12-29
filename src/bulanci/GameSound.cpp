@@ -1,17 +1,15 @@
 #include "GameSound.h"
 #include "GameEvent.h"
 #include "CWeapon.h"
-#include "CDSAudioBank.h"
-#include "CDSAudioPlayer.h"
 
-void GameSound::PlayWeaponSound(int sound, uchar kind, const RECT* bounds) {
-    if (sound != CWeapon::Silent) {
-        CDSAudioBank* bank = NULL;
-        if (kind > CWeapon::Shotgun)
-            bank = effectsBank;
-        CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, bank, sound, GetPan(bounds), NULL, true), false);
-    }
+void GameSound::PlayWeaponSound(int sampleIndex, uchar weaponKind, const RECT* bounds) {
+    if (sampleIndex == CWeapon::Silent)
+        return;
+    CDSAudioBank* bank = NULL;
+    if (weaponKind > CWeapon::Shotgun)
+        bank = effectsBank;
+    CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+        CDSAudioPlayer::EffectsChannel, bank, sampleIndex, GetPan(bounds)));
 }
 
 int GameSound::GetPan(const RECT* bounds) {
