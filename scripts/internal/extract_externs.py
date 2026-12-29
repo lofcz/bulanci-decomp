@@ -50,16 +50,22 @@ HEADER = """\
 #define BULANCI_EXTERNS_H
 
 #ifdef __cplusplus
+class CDSAllocator;
 class CDSCollection;
 class CDSPtrSlotVec;
 class CDSQueue;
+class CDSRect;
 class CDSView;
+struct ClassRegEntry;
 extern "C" {
 #else
+typedef struct CDSAllocator CDSAllocator;
 typedef struct CDSCollection CDSCollection;
 typedef struct CDSPtrSlotVec CDSPtrSlotVec;
 typedef struct CDSQueue CDSQueue;
+typedef struct CDSRect CDSRect;
 typedef struct CDSView CDSView;
+typedef struct ClassRegEntry ClassRegEntry;
 #endif
 
 """
@@ -75,6 +81,11 @@ FOOTER = """\
 
 
 DECLARATIONS = {
+    # Muzzle offsets indexed by direction. Each row is an x,y displacement.
+    "DAT_00482928": "const int DAT_00482928[4][2]",
+    "DAT_00482948": "const int DAT_00482948[4][2]",
+    "DAT_004829b0": "const int DAT_004829b0[4][2]",
+    "DAT_004829d0": "const int DAT_004829d0[4][2]",
     # GUID_SysKeyboard and c_dfDIKeyboard selected by CDirectKeyb.
     "DAT_00486d70": "const struct _GUID DAT_00486d70",
     "DAT_0048af54": "const struct _DIDATAFORMAT DAT_0048af54",
@@ -92,6 +103,10 @@ DECLARATIONS = {
     # CGunMouse iterates three resource IDs at 426187, then casts at 426276.
     "DAT_004af900": "unsigned int DAT_004af900[3]",
     "DAT_004b826c": "unsigned int DAT_004b826c",
+    # Level-script and script class descriptors, plus the video-source interface ID.
+    "DAT_004b3488": "ClassRegEntry DAT_004b3488",
+    "DAT_004b82dc": "ClassRegEntry DAT_004b82dc",
+    "DAT_004b8370": "unsigned int DAT_004b8370",
     # Localized UI strings used by CSetupDlg, CTcpIpConfig and CSessionList.
     "PTR_PTR_004afbbc": "const wchar_t** PTR_PTR_004afbbc",
     # Application instance and main window passed to DirectInput.
@@ -102,6 +117,9 @@ DECLARATIONS = {
     "DAT_004b3b8c": "CDSView* DAT_004b3b8c",
     "DAT_004b3b90": "CDSView* DAT_004b3b90",
     "DAT_004b3b94": "CDSView* DAT_004b3b94",
+    # Display bounds and the windowed-mode configuration key.
+    "DAT_004b3b9c": "CDSRect DAT_004b3b9c",
+    "PTR_u_Windowed_004afc9c": "const wchar_t* PTR_u_Windowed_004afc9c",
     # Elapsed and starting ticks initialized in CDSApp at 42E770.
     "DAT_004b3bd8": "unsigned int DAT_004b3bd8",
     "DAT_004b3bdc": "unsigned int DAT_004b3bdc",
@@ -113,6 +131,8 @@ DECLARATIONS = {
     # Resource slots and count in 42F4B0 and 42F530.
     "DAT_004b7bf8": "unsigned int DAT_004b7bf8",
     "DAT_004b7c10": "CDSPtrSlotVec DAT_004b7c10",
+    # Engine allocator used by 41AD80 and the pointer array implementation.
+    "DAT_004b7c94": "CDSAllocator DAT_004b7c94",
     # Allocated lookup table released at 4465B0.
     "DAT_004b84f8": "void* DAT_004b84f8",
 }

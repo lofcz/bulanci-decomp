@@ -11,16 +11,22 @@
 #define BULANCI_EXTERNS_H
 
 #ifdef __cplusplus
+class CDSAllocator;
 class CDSCollection;
 class CDSPtrSlotVec;
 class CDSQueue;
+class CDSRect;
 class CDSView;
+struct ClassRegEntry;
 extern "C" {
 #else
+typedef struct CDSAllocator CDSAllocator;
 typedef struct CDSCollection CDSCollection;
 typedef struct CDSPtrSlotVec CDSPtrSlotVec;
 typedef struct CDSQueue CDSQueue;
+typedef struct CDSRect CDSRect;
 typedef struct CDSView CDSView;
+typedef struct ClassRegEntry ClassRegEntry;
 #endif
 
 /* DAT_ (657) */
@@ -67,15 +73,15 @@ extern unsigned char DAT_00482820;
 extern unsigned char DAT_00482908;
 extern unsigned char DAT_00482910;
 extern unsigned char DAT_00482918;
-extern unsigned char DAT_00482928;
+extern const int DAT_00482928[4][2];
 extern unsigned char DAT_0048292c;
-extern unsigned char DAT_00482948;
+extern const int DAT_00482948[4][2];
 extern unsigned char DAT_0048294c;
 extern unsigned char DAT_00482968;
 extern unsigned char DAT_004829a8;
-extern unsigned char DAT_004829b0;
+extern const int DAT_004829b0[4][2];
 extern unsigned char DAT_004829b4;
-extern unsigned char DAT_004829d0;
+extern const int DAT_004829d0[4][2];
 extern unsigned char DAT_004829d4;
 extern unsigned char DAT_00482b04;
 extern unsigned char DAT_00482b10;
@@ -388,7 +394,7 @@ extern unsigned char DAT_004b3414;
 extern unsigned char DAT_004b3428;
 extern unsigned char DAT_004b343c;
 extern unsigned char DAT_004b3450;
-extern unsigned char DAT_004b3488;
+extern ClassRegEntry DAT_004b3488;
 extern unsigned char DAT_004b34c0;
 extern unsigned char DAT_004b34d4;
 extern unsigned char DAT_004b34e8;
@@ -481,7 +487,7 @@ extern CDSView* DAT_004b3b88;
 extern CDSView* DAT_004b3b8c;
 extern CDSView* DAT_004b3b90;
 extern CDSView* DAT_004b3b94;
-extern unsigned char DAT_004b3b9c;
+extern CDSRect DAT_004b3b9c;
 extern unsigned char DAT_004b3ba0;
 extern unsigned char DAT_004b3ba4;
 extern unsigned char DAT_004b3ba8;
@@ -508,7 +514,7 @@ extern unsigned char DAT_004b7c50;
 extern unsigned char DAT_004b7c58;
 extern unsigned char DAT_004b7c60;
 extern unsigned char DAT_004b7c80;
-extern unsigned char DAT_004b7c94;
+extern CDSAllocator DAT_004b7c94;
 extern unsigned char DAT_004b7c98;
 extern unsigned char DAT_004b7cb8;
 extern unsigned char DAT_004b7cd8;
@@ -544,14 +550,14 @@ extern unsigned int DAT_004b826c;
 extern unsigned char DAT_004b8270;
 extern unsigned char DAT_004b82b4;
 extern unsigned char DAT_004b82c8;
-extern unsigned char DAT_004b82dc;
+extern ClassRegEntry DAT_004b82dc;
 extern unsigned char DAT_004b82fc;
 extern unsigned char DAT_004b8304;
 extern unsigned char DAT_004b830c;
 extern unsigned char DAT_004b832c;
 extern unsigned char DAT_004b834c;
 extern unsigned char DAT_004b836c;
-extern unsigned char DAT_004b8370;
+extern unsigned int DAT_004b8370;
 extern unsigned char DAT_004b8374;
 extern unsigned char DAT_004b8378;
 extern unsigned char DAT_004b837c;
@@ -1714,7 +1720,7 @@ extern unsigned char PTR_u_Config_004ae5e8;
 extern unsigned char PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000;
 
 /* PTR_u_Windowed_ (1) */
-extern unsigned char PTR_u_Windowed_004afc9c;
+extern const wchar_t* PTR_u_Windowed_004afc9c;
 
 /* PTR_u_null_0048ae14_ (1) */
 extern unsigned char PTR_u_null_0048ae14_004b1fe4;
