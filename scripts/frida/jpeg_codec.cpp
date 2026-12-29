@@ -1,54 +1,8 @@
 // Isolated x86 JPEG test adapter. Both codecs use the same stream contract.
 #include "CDSJpegImage.h"
-#include "CDSRasterBlit.h"
-#include "CDSAllocator.h"
-#include "CDSMemoryException.h"
-#include "CDSSimpleException.h"
-#include "IDSStream.h"
-#include "Runtime.h"
-#include <string.h>
-
-extern "C" {
-    void* DAT_004b84f8;
-    int DAT_004b0030[CDSRasterBlit::FormatCount];
-    uint DAT_004b0050[CDSRasterBlit::FormatCount];
-}
-
-namespace CDSRasterBlit {
-    Opaque* opaque[TableSize];
-    Keyed* keyed[TableSize];
-    Opacity* opacity[TableSize];
-    Mask* mask[TableSize];
-    MaskOpacity* maskOpacity[TableSize];
-}
+#include "image_probe.h"
 
 namespace {
-    uchar* imageBase;
-
-    template<class T>
-    T Original(uint address) {
-        return reinterpret_cast<T>(imageBase + (address - 0x400000));
-    }
-
-    template<class T, int N>
-    void Bind(T (&table)[N], uint address) {
-        memcpy(table, Original<const void*>(address), sizeof(table));
-    }
-
-    void BindGame(uchar* base) {
-        if (imageBase == base)
-            return;
-        imageBase = base;
-        DAT_004b84f8 = *Original<void**>(0x4b84f8);
-        Bind(DAT_004b0030, 0x4b0030);
-        Bind(DAT_004b0050, 0x4b0050);
-        Bind(CDSRasterBlit::opaque, 0x4b08c8);
-        Bind(CDSRasterBlit::keyed, 0x4b09c8);
-        Bind(CDSRasterBlit::opacity, 0x4b0ac8);
-        Bind(CDSRasterBlit::mask, 0x4b0bc8);
-        Bind(CDSRasterBlit::maskOpacity, 0x4b0cc8);
-    }
-
     struct Stream : IDSStream {
         uchar* bytes;
         uint size, position, reads, writes;
@@ -138,20 +92,6 @@ namespace {
         if (test.writes > stats->maxWrites) stats->maxWrites = test.writes;
         return game.position;
     }
-}
-
-void* Runtime::MSVCRT::_memset(void* destination, int value, size_t count) {
-    return memset(destination, value, count);
-}
-void* Runtime::MSVCRT::_memcpy(void* destination, void* source, size_t count) {
-    return memcpy(destination, source, count);
-}
-void CDSMemoryException::ThrowBadAlloc(uint bytes) {
-    throw bytes;
-}
-void CDSSimpleException::CDSSimpleException_Throw(uint code, uint index) {
-    typedef void (__cdecl *Throw)(uint, uint);
-    Original<Throw>(0x434c20)(code, index);
 }
 
 extern "C" __declspec(dllexport) int __cdecl Replay(uchar* base, uchar* bytes, uint size,

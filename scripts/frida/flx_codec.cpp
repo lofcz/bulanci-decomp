@@ -1,0 +1,181 @@
+// x86 FLX comparison. Game and rebuilt instances have independent stream
+// positions, decoded buffers, subscriber lists and rendering destinations.
+#include "CDSFlxFile.h"
+#include "CDSEasyMemStream.h"
+#include "ODSImage.h"
+#include "image_probe.h"
+
+namespace {
+    struct Stats {
+        uint decoded, dirty, moves, regions, hints, seeks, current;
+    };
+
+    // Compare the order and complete arguments of every subscriber call.
+    struct Observer : ODSImage {
+        Stats* stats;
+        uint* cursor;
+        uint seek;
+        uint used;
+        int values[512];
+
+        explicit Observer(Stats* totals) : stats(totals), cursor(0), seek(0), used(0) {}
+        void Record(int value) {
+            if (used == sizeof(values) / sizeof(values[0])) throw 1;
+            values[used++] = value;
+        }
+        void OnDirty(IDSImage*, const RECT* area, uint flags) {
+            if (stats) ++stats->dirty;
+            Record(1);
+            Record(area->left); Record(area->top); Record(area->right); Record(area->bottom);
+            Record(flags);
+            if (cursor) {
+                if (stats) ++stats->seeks;
+                *cursor = seek;
+            }
+        }
+        void OnMove(IDSImage*, const IDSImage::Point* movement) {
+            if (stats) ++stats->moves;
+            Record(2);
+            Record(movement->x); Record(movement->y);
+        }
+        void OnTrackSwitch(IDSImage*, IDSImage*) { throw 2; }
+        void OnRegions(IDSImage*, int count, const IDSImage::Region* regions) {
+            if (stats) ++stats->regions;
+            Record(3);
+            Record(count);
+            for (int i = 0; i < count; ++i) {
+                Record(regions[i].id);
+                Record(regions[i].position.x);
+                Record(regions[i].position.y);
+            }
+        }
+        void OnFrameTime(IDSImage*, uint ms) {
+            if (stats) ++stats->hints;
+            Record(4);
+            Record(ms);
+        }
+        bool Same(const Observer& other) const {
+            return used == other.used && !memcmp(values, other.values, used * sizeof(int));
+        }
+    };
+
+    typedef void* (__cdecl *Factory)();
+
+    // Use real game memory streams for both readers. Include a prefix so
+    // seeking relative to the body is distinguishable from absolute seeking.
+    IDSStream* CreateStream(const uchar* bytes, uint size) {
+        typedef void (__thiscall *Init)(CDSEasyMemStream*, int, int);
+        CDSEasyMemStream* memory = static_cast<CDSEasyMemStream*>(Original<Factory>(0x430c50)());
+        Original<Init>(0x430d60)(memory, size + 7, 0);
+        IDSStream* stream = memory;
+        stream->WriteBytes(bytes, 7);
+        stream->WriteBytes(bytes, size);
+        stream->Seek(7, IDSStream::SeekFromStart);
+        return stream;
+    }
+
+    struct Playback {
+        CDSStreamRef stream;
+        CDSStreamReference<IDSVideoSource> source;
+        Observer observer;
+        CDSImage::RasterRef image;
+        uint cursor;
+
+        Playback(const uchar* bytes, uint size, bool original, Stats* stats)
+            : stream(CreateStream(bytes, size)), observer(stats) {
+            CDSFlxFile* file = static_cast<CDSFlxFile*>(original
+                ? Original<Factory>(0x432a50)() : CDSFlxFile::CreateObject());
+            source = file;
+            IDSStreamable* resource = file;
+            resource->Deserialize(stream);
+            image = source->CreateBoundClone();
+            cursor = source->CreateCursor();
+            memset(image->pixels.data, 0x31, image->ComputeBufferSize(0));
+            if (original) {
+                typedef int (__thiscall *Insert)(CDynPtrArray*, void*, CDynPtrArray::Compare, bool);
+                Original<Insert>(0x407e20)(&image->subscribers, &observer, 0, true);
+            } else {
+                image->Subscribe(&observer);
+            }
+        }
+        ~Playback() { source->ReleaseCursor(cursor); }
+        void Decode(uint index, uint frames, uint second) {
+            observer.used = 0;
+            if (index == frames + 1) {
+                source->ResetCursor(&cursor, image);
+                if (second) {
+                    observer.cursor = &cursor;
+                    observer.seek = second;
+                }
+            }
+            source->DecodeFrame(&cursor, image);
+        }
+    };
+
+    int Compare(const uchar* bytes, uint size, uint frames, int mode, uchar* sample, uint pitch, Stats* stats) {
+        Playback game(bytes, size, true, 0), test(bytes, size, false, stats);
+        IDSImage* a = game.image;
+        IDSImage* b = test.image;
+        if (a->dimensions != b->dimensions || a->format != b->format || a->stride != b->stride ||
+                a->paletteEntries != b->paletteEntries || a->transparent != b->transparent ||
+                game.source->durationMs != test.source->durationMs ||
+                game.source->frameCount != test.source->frameCount ||
+                test.source->frameCount + 1 != frames)
+            return -1;
+        int width = a->dimensions.x, height = a->dimensions.y;
+        IDSImage::Point dimensions(width + 4, height + 4);
+        CDSImage expected(dimensions, CDSRasterBlit::RGB565, 0);
+        CDSImage rebuilt(dimensions, CDSRasterBlit::RGB565, 0);
+        CDSRect bounds(2, 2, 2 + width, 2 + height);
+        typedef void (__thiscall *Blit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const uint*);
+        uint second = 0;
+        for (uint i = 0; i < frames + 2; ++i) {
+            stats->current = i;
+            if ((mode == 1 && i == 0) || (mode == 2 && i == frames / 2)) {
+                game.source->CloseStream();
+                test.source->CloseStream();
+            }
+            if (i == 2 && frames > 2)
+                second = game.cursor;
+            game.Decode(i, frames, second);
+            test.Decode(i, frames, second);
+            if (game.cursor != test.cursor || game.stream->TellPosition() != test.stream->TellPosition())
+                return -2;
+            if (!game.observer.Same(test.observer)) return -3;
+            if (a->opacity != b->opacity || memcmp(a->pixels.data, b->pixels.data, a->ComputeBufferSize(0)))
+                return -4;
+            if (!!a->mask.data != !!b->mask.data ||
+                    (a->mask.data && memcmp(a->mask.data, b->mask.data, a->GetMaskSize())))
+                return -5;
+            int length = expected.ComputeBufferSize(0);
+            memset(expected.pixels.data, 0x39, length);
+            memset(rebuilt.pixels.data, 0x39, length);
+            Original<Blit>(0x4368d0)(&expected, &bounds, a, 0, 0);
+            rebuilt.BlitDispatch(&bounds, b, 0, 0);
+            if (memcmp(expected.pixels.data, rebuilt.pixels.data, length)) return -6;
+            ++stats->decoded;
+            if (!mode && i == frames / 2) {
+                for (int y = 0; y < height; ++y)
+                    memcpy(sample + y * pitch, rebuilt.pixels.data + (y + 2) * rebuilt.stride + 4, width * 2);
+            }
+        }
+        return 0;
+    }
+}
+
+extern "C" __declspec(dllexport) int __cdecl Replay(uchar* base, const uchar* bytes, uint size,
+        uint frames, uchar* sample, uint pitch, Stats* stats) {
+    BindGame(base);
+    try {
+        for (int mode = 0; mode < 3; ++mode) {
+            int status = Compare(bytes, size, frames, mode, sample, pitch, stats);
+            if (status) return status;
+        }
+        return 0;
+    } catch (CDSException* error) {
+        error->ReleaseObject();
+        return -7;
+    } catch (...) {
+        return -8;
+    }
+}

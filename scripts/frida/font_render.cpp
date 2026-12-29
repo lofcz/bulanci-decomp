@@ -1,9 +1,7 @@
 // x86 test adapter. Font, style and palette data originate in the game.
 #include "CDSFont.h"
 #include "CDSMemoryException.h"
-#include "Runtime.h"
 #include "CDSRasterBlit.h"
-#include <malloc.h>
 #include <string.h>
 
 extern "C" uint (__stdcall *PTR_AtlGetThreadACPThunk_004afbfc)() = 0;
@@ -39,14 +37,6 @@ namespace {
         BindTable(CDSRasterBlit::mask, 0x4b0bc8);
         BindTable(CDSRasterBlit::maskOpacity, 0x4b0cc8);
     }
-}
-
-void* Runtime::MSVCRT::_calloc(size_t count, size_t size) {
-    return calloc(count, size);
-}
-
-void* Runtime::MSVCRT::_recalloc(void* memory, size_t count, size_t size) {
-    return ::_recalloc(memory, count, size);
 }
 
 void CDSMemoryException::ThrowBadAlloc(uint bytes) {
