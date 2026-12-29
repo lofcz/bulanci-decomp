@@ -102,7 +102,13 @@ void CScroller::CScroller_SetRect(int* rect) {
 
 // !FUNC 0x00406cc0 BEGIN
 /* 406CC0-406CFE 0003E */
-bool CScroller::CScroller_OnKeyUp_00406cc0(char param_1) { STUB_BODY(); return 0; }
+bool CScroller::OnKeyUp(uchar key, uchar flags) {
+    if (horizontal->ReleasePageKeys(key, flags))
+        return true;
+    if (vertical->ReleasePageKeys(key, flags))
+        return true;
+    return false;
+}
 // !FUNC 0x00406cc0 END
 
 // !FUNC 0x004089c0 BEGIN

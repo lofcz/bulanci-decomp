@@ -57,7 +57,7 @@ public:
 	/* 405AF0 */ void CScroller_SetRect(int* rect);
 	// !DECL 0x00405af0 END
 	// !DECL 0x00406cc0 BEGIN
-	/* 406CC0 */ bool CScroller_OnKeyUp_00406cc0(char param_1);
+	/* 406CC0 */ bool OnKeyUp(uchar key, uchar flags);
 	// !DECL 0x00406cc0 END
 	// !DECL 0x004089c0 BEGIN
 	/* 4089C0 */ void* CScroller_BuildAt(int param_1, int param_2, uint param_3, int param_4);
