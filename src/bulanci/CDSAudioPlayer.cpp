@@ -15,7 +15,7 @@ public:
 CDSAudioPlayer::CDSAudioPlayer() {
     extern uint audioPlayerSharedState[4];
     input.source = 0;
-    state = 0;
+    video = 0;
     soundBuffer = 0;
     context = 0;
     bytesRead = 0;

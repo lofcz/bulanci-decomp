@@ -17,6 +17,7 @@ public:
 
 class CDSAudioPlayer : public CDSObject::VirtualBase, public IDSReferenced, public CDSDSPtr {
     friend class CDSDirectSound;
+    friend class CDSAudioVideoPlayer;
 public:
 	// !DECL 0x0043a4f0 BEGIN
 	/* 43A4F0 */ CDSAudioPlayer();
@@ -59,7 +60,7 @@ public:
 	// !DECL 0x0043a9d0 END
 private:
     CDSAudioSourceRef input;
-    uint state;
+    CDSVideoPlayer* video;
     IDirectSoundBuffer* soundBuffer;
     void* context;
     uchar streaming;
