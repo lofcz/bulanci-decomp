@@ -22,7 +22,7 @@ public:
     void BindSequence(IDSVideoSource* source);
     void BindOwner(CDSObject* object);
     void SetTrack(int track, int flags, uint* palette);
-    void OnShow(uchar shown);
+    void OnShow(bool shown);
     void PauseIfPlaying();
     void SetStopFrame(uint index);
     void SeekToFrame(int frame) { player.SeekToFrame(frame); }
@@ -45,7 +45,7 @@ public:
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
-    virtual void OnShow(uchar shown);
+    virtual void OnShow(bool shown);
     virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
     static void* CreateObject();
     CDSAnim();

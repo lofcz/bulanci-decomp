@@ -9,7 +9,7 @@
 class CDSQueue;
 class IDSEventHandler;
 struct CDSEventRecord {
-    enum Category {
+    enum Category : ushort {
         Nothing = 0, KeyDown = 1, KeyUp = 2, Character = 4,
         MouseMove = 8, MouseDown = 0x10, MouseUp = 0x20, DoubleClick = 0x40,
         Command = 0x100, Notify = 0x200, Broadcast = 0x400,
@@ -26,7 +26,7 @@ struct CDSEventRecord {
     };
 
     IDSEventHandler* target;
-    ushort category;
+    Category category;
     union {
         struct {
             ushort message;
@@ -65,18 +65,18 @@ public:
 protected:
     ushort eventMask;
 public:
-    int AcceptsEvent(ushort category) const { return eventMask & category; }
+    int AcceptsEvent(CDSEventRecord::Category category) const { return eventMask & category; }
     void EnableEvents(ushort mask) { eventMask |= mask; }
     void ConsumeEvent(CDSEventRecord* event) {
         event->category = CDSEventRecord::Nothing;
         event->second = CDSEventRecord::SenderData(this);
     }
     virtual void HandleEvent(CDSEventRecord* event) = 0;
-    bool SendEvent(ushort category, ushort message, uint first, uint second);
+    bool SendEvent(CDSEventRecord::Category category, ushort message, uint first, uint second);
     bool DispatchEvent(CDSEventRecord* event);
-    static bool SendEventIfPresent(IDSEventHandler* target, ushort category, ushort message, uint first, uint second);
-    static bool PostEventIfPresent(IDSEventHandler* target, ushort category, ushort message, uint first, uint second);
-    bool PostEvent(ushort category, ushort message, uint first, uint second);
+    static bool SendEventIfPresent(IDSEventHandler* target, CDSEventRecord::Category category, ushort message, uint first, uint second);
+    static bool PostEventIfPresent(IDSEventHandler* target, CDSEventRecord::Category category, ushort message, uint first, uint second);
+    bool PostEvent(CDSEventRecord::Category category, ushort message, uint first, uint second);
     bool PostEvent(CDSEventRecord* event);
 };
 
@@ -120,7 +120,7 @@ public:
     virtual void GetSizeLimits(CDSRect::Size& minimum, CDSRect::Size& maximum);
     virtual bool CanLoseFocus(int reason);
     virtual void Render();
-    virtual void OnShow(uchar shown);
+    virtual void OnShow(bool shown);
     virtual void OnMouseMove(const IDSImage::Point* point);
     virtual void OnMouseEnter(const IDSImage::Point* point);
     virtual void OnMouseLeave(const IDSImage::Point* point);
@@ -233,7 +233,7 @@ public:
     void Hide();
     void UpdateScreenCoordinates(bool recursive);
     virtual void HandleEvent(CDSEventRecord* event);
-    bool SendControlEvent(ushort category, ushort message) {
+    bool SendControlEvent(CDSEventRecord::Category category, ushort message) {
         return SendEventIfPresent(parent, category, message, CDSEventRecord::SenderData(this), 0);
     }
     static CDSView* EventSender(uint address) {

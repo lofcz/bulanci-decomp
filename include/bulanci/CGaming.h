@@ -161,7 +161,7 @@ public:
     void RetestTraceAreasForEntity(CBulanek* actor);
     void CollectPauseTimers(CDynPtrArray* entries);
     virtual ~CGaming();
-    virtual void OnShow(uchar shown);
+    virtual void OnShow(bool shown);
     void RunPauseDialog();
     virtual void OnCommand(ushort message, uint first, uint second);
     void SpawnRandomPickup();

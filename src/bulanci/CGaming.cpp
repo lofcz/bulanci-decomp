@@ -615,7 +615,7 @@ CGaming::~CGaming() {
     effectsBank.Clear();
 }
 
-void CGaming::OnShow(uchar shown) {
+void CGaming::OnShow(bool shown) {
     CDSView::OnShow(shown);
     if (shown) {
         script->CallExport(LevelEvent::Start, 0, 0);

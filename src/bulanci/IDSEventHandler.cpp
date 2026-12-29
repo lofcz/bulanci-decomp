@@ -8,7 +8,7 @@ CDSClassRegistry* IDSEventHandler::GetInterfaceTypeInfo() {
     return &interfaceInfo;
 }
 
-bool IDSEventHandler::SendEvent(ushort category, ushort message, uint first, uint second) {
+bool IDSEventHandler::SendEvent(CDSEventRecord::Category category, ushort message, uint first, uint second) {
     if (!AcceptsEvent(category))
         return false;
     CDSEventRecord event;
@@ -29,17 +29,17 @@ bool IDSEventHandler::DispatchEvent(CDSEventRecord* event) {
     return true;
 }
 
-bool IDSEventHandler::SendEventIfPresent(IDSEventHandler* target, ushort category,
+bool IDSEventHandler::SendEventIfPresent(IDSEventHandler* target, CDSEventRecord::Category category,
                                           ushort message, uint first, uint second) {
     return target ? target->SendEvent(category, message, first, second) : false;
 }
 
-bool IDSEventHandler::PostEventIfPresent(IDSEventHandler* target, ushort category,
+bool IDSEventHandler::PostEventIfPresent(IDSEventHandler* target, CDSEventRecord::Category category,
                                           ushort message, uint first, uint second) {
     return target ? target->PostEvent(category, message, first, second) : false;
 }
 
-bool IDSEventHandler::PostEvent(ushort category, ushort message, uint first, uint second) {
+bool IDSEventHandler::PostEvent(CDSEventRecord::Category category, ushort message, uint first, uint second) {
     if (!AcceptsEvent(category))
         return false;
     CDSEventRecord event;

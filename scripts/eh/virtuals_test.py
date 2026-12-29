@@ -79,6 +79,9 @@ class VirtualTest(unittest.TestCase):
         self.assertEqual(_void_words("UAEXPAVIDSImage@@0@Z"), 2)
         self.assertIsNone(_void_words("UAEXPAVIDSImage@@1@Z"))
         self.assertIsNone(_void_words("UAEXI0@Z"))
+        self.assertEqual(_void_words("UAEX_N@Z"), 1)
+        self.assertEqual(_void_words("UAEXHHH_N0@Z"), 5)
+        self.assertIsNone(_void_words("UAEXN@Z"))
         candidate = Virtuals()
         source = self.rows[self.by_name[self.owner]]["source"]
         candidate.collect(parse(self.objects[source]), {}, None)
@@ -95,9 +98,9 @@ class VirtualTest(unittest.TestCase):
         candidate = Virtuals()
         raw = parse(self.objects[self.rows[self.by_name[self.owner]]["source"]])
         candidate.collect(raw, {}, None)
-        alias = "?OnShow@CDSView@@UAEXE@Z"
+        alias = "?OnShow@CDSView@@UAEX_N@Z"
         other = "?Another@CDSView@@UAEXE@Z"
-        incompatible = "?OnShow@CDSView@@UAEIE@Z"
+        incompatible = "?OnShow@CDSView@@UAEI_N@Z"
         for name in (alias, other, incompatible):
             candidate.copies[name] = candidate.copies[self.owner].copy()
             candidate.installed.add(name)

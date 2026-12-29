@@ -14,7 +14,7 @@ void CMovieView::StopPlayback() {
     }
 }
 
-void CMovieView::OnShow(uchar shown) {
+void CMovieView::OnShow(bool shown) {
     if (!shown)
         StopPlayback();
     CDSView::OnShow(shown);

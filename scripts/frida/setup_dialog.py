@@ -26,7 +26,7 @@ TARGETS = {
     "?SetPosition@CDSView@@QAEXHH@Z": 0x42CC80,
     "?OffsetRectAndAdapt@CDSView@@QAEXHH@Z": 0x42CC30,
     "?DoModal@CDSView@@QAEGPAV1@@Z": 0x42D1A0,
-    "?PostEvent@IDSEventHandler@@QAE_NGGII@Z": 0x42F390,
+    "?PostEvent@IDSEventHandler@@QAE_NW4Category@CDSEventRecord@@GII@Z": 0x42F390,
     "?SetChannelBalance@CDSAudioPlayer@@SAXH@Z": 0x4223E0,
     "??1CWindow@@UAE@XZ": 0x401910,
 }

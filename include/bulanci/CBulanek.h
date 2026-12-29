@@ -49,7 +49,7 @@ public:
     bool IsLocalPlayer() const;
     void ArmTeleportTimer();
     void ArmSpecialSlotTimers();
-    virtual void OnShow(uchar shown);
+    virtual void OnShow(bool shown);
     uchar GetCurrentWeaponAmmo() const;
     void CopyCollisionRectLocal(RECT* rect) const;
     RECT* OffsetCollisionRectByFacing(const RECT* origin, RECT* rect, int direction) const;

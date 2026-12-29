@@ -84,7 +84,7 @@ void CDSAnim::ReleaseObject() {
     delete this;
 }
 
-void CDSAnim::OnShow(uchar shown) {
+void CDSAnim::OnShow(bool shown) {
     CDSView::OnShow(shown);
     IDSAnim::OnShow(shown);
 }

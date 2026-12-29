@@ -46,7 +46,7 @@ def _identity(name):
     return name.partition("@")[0], name.partition("@@")[2]
 
 
-_WORD = re.compile(r"[CDEFGHIJKM]|[AP][AB](?:[XCDEFGHIJKM]|_W|[UV]\w+@[0-9]?@)")
+_WORD = re.compile(r"[CDEFGHIJKM]|_N|[AP][AB](?:[XCDEFGHIJKM]|_W|[UV]\w+@[0-9]?@)")
 _WORD_RESULT = re.compile(r"UAE(?:[HIJK]|PAX)XZ")
 
 

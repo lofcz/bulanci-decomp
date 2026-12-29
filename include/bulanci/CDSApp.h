@@ -116,9 +116,9 @@ public:
     void ReleaseDirectDraw();
     void OnDestroy();
     static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
-    void QueueKeyEvent(ushort category, uchar key, bool systemKey);
+    void QueueKeyEvent(CDSEventRecord::Category category, uchar key, bool systemKey);
     void SetWindowed(bool enabled);
-    void QueueMouseEvent(ushort category, ushort buttons, LPARAM coordinates);
+    void QueueMouseEvent(CDSEventRecord::Category category, ushort buttons, LPARAM coordinates);
     void ResizeClientAndDisplayMode(int width, int height, int format, bool allowFallback, bool force);
     static void InitAlphaBlendLut();
     virtual uint GetCursor(const IDSImage::Point* point);

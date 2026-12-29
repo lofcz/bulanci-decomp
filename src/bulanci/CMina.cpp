@@ -19,7 +19,7 @@ ClassRegEntry CMina::classInfo(ClassId, &CAnim::classInfo, CreateObject);
 CDSInterfaceLink CMina::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CMina, IDSUpdated>);
 
-void CMina::OnShow(uchar shown) {
+void CMina::OnShow(bool shown) {
     CDSView::OnShow(shown);
     IDSAnim::OnShow(shown);
     if (shown)

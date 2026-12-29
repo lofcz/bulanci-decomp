@@ -14,7 +14,7 @@ public:
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
 
-    virtual void OnShow(uchar shown);
+    virtual void OnShow(bool shown);
 
     CAnim();
     virtual ClassRegEntry* GetObjectClassTable();

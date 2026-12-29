@@ -19,7 +19,7 @@ CDSInterfaceLink CDSView::userDataLink(&classInfo, &IDSUserData::interfaceInfo,
 CDSObject* CDSView::GetOwner() { return this; }
 void CDSView::ReleaseObject() { delete this; }
 uint CDSView::GetCursor(const IDSImage::Point*) { return NoCursor; }
-void CDSView::OnShow(uchar) {}
+void CDSView::OnShow(bool) {}
 void CDSView::OnMouseMove(const IDSImage::Point*) {}
 void CDSView::OnMouseEnter(const IDSImage::Point*) {}
 void CDSView::OnMouseLeave(const IDSImage::Point*) {}

@@ -24,7 +24,7 @@ METHODS = {
     "poll": (0x416030, "?OnTimer@CGame@@UAEXI@Z"),
     "dispatch": (0x415290, "?ProcessNetworkMessage@CGame@@QAEXKPBXK@Z"),
     "receive": (0x43AB70, "?Receive@CDSDirectPlay@@QAEJPAKPAX0@Z"),
-    "post": (0x42F390, "?PostEvent@IDSEventHandler@@QAE_NGGII@Z"),
+    "post": (0x42F390, "?PostEvent@IDSEventHandler@@QAE_NW4Category@CDSEventRecord@@GII@Z"),
     "free": (0x42F720, "?Free@CDSAllocator@@QAEXPAX@Z"),
     "allocator": (0x4B7C94, "?dsAllocator@@3VCDSAllocator@@A"),
 }

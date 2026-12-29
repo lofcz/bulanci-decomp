@@ -7,7 +7,7 @@ ClassRegEntry CAnim::classInfo(ClassId, &CBitmap::classInfo, CreateObject);
 CDSInterfaceLink CAnim::animLink(&classInfo, &IDSAnim::interfaceInfo,
     CastClassInterface<CAnim, IDSAnim>);
 
-void CAnim::OnShow(uchar shown) {
+void CAnim::OnShow(bool shown) {
     CDSView::OnShow(shown);
     IDSAnim::OnShow(shown);
 }
@@ -43,7 +43,7 @@ void IDSAnim::SetStopFrame(uint index) {
     player.SetStopFrame(index);
 }
 
-void IDSAnim::OnShow(uchar shown) {
+void IDSAnim::OnShow(bool shown) {
     if (shown) {
         if (playbackFlags & PlayOnShow)
             player.Play((playbackFlags & Repeat) == Repeat);

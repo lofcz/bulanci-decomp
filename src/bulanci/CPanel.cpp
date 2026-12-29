@@ -129,7 +129,7 @@ ClassRegEntry* CPanel::GetObjectClassTable() {
     return &classInfo;
 }
 
-void CPanel::OnShow(uchar shown) {
+void CPanel::OnShow(bool shown) {
     CDSView::OnShow(shown);
     if (shown) {
         for (uchar slot = 0; slot < playerCount; ++slot) {

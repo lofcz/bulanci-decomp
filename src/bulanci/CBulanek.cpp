@@ -141,7 +141,7 @@ void CBulanek::ArmSpecialSlotTimers() {
     }
 }
 
-void CBulanek::OnShow(uchar shown) {
+void CBulanek::OnShow(bool shown) {
     CDSView::OnShow(shown);
     if (shown) {
         if (slot < GameSlot::PlayerCount)

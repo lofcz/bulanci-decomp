@@ -33,7 +33,7 @@ public:
     virtual void OnEvent(ushort message, uint first, uint second);
     CPanel();
     virtual ClassRegEntry* GetObjectClassTable();
-    virtual void OnShow(uchar shown);
+    virtual void OnShow(bool shown);
 };
 
 STATIC_ASSERT(sizeof(CPanel) == 0xfc);

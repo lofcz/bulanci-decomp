@@ -24,7 +24,7 @@ public:
     static ClassRegEntry classInfo;
 
     void StopPlayback();
-    virtual void OnShow(uchar shown);
+    virtual void OnShow(bool shown);
     virtual void OnEvent(ushort message, uint first, uint second);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CMovieView();

@@ -684,7 +684,7 @@ LRESULT CALLBACK CDSApp::WindowProc(HWND window, UINT message, WPARAM wParam, LP
     return 1;
 }
 
-void CDSApp::QueueKeyEvent(ushort category, uchar key, bool systemKey) {
+void CDSApp::QueueKeyEvent(CDSEventRecord::Category category, uchar key, bool systemKey) {
     CDSEventRecord event;
     event.key = key;
     event.category = category;
@@ -785,7 +785,7 @@ void CDSApp::SetWindowed(bool enabled) {
     }
 }
 
-void CDSApp::QueueMouseEvent(ushort category, ushort buttons, LPARAM coordinates) {
+void CDSApp::QueueMouseEvent(CDSEventRecord::Category category, ushort buttons, LPARAM coordinates) {
     if (!appActive)
         return;
     int x = GET_X_LPARAM(coordinates);
