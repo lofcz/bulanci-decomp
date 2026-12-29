@@ -21,7 +21,9 @@ def build(leaf, work, name, unit, methods, *, adapter=None, jobs=3):
     tools = leaf.MAIN_REPO_ROOT / "tools"
     vc = tools / "msvc8"
     units = ["CDSAllocator", "CDSBlit", "CDSObject", "CDSRect", "CDSPtrSlotVec",
-             "CDSImage", "CDynPtrArray", unit]
+             "CDSImage", "CDynPtrArray", "CDSRasterBlit"]
+    if unit not in units:
+        units.append(unit)
     files = [ROOT / f"src/bulanci/{name}.cpp" for name in units]
     packages = library.CLIENTS.get(unit, ())
     files += [ROOT / path for path in sorted(library.sources()) if Path(path).parent.name in packages]

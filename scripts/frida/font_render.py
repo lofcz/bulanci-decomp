@@ -2,7 +2,8 @@
 
 Run python scripts/frida/font_render.py with the environment in trace_leaf.sh.
 Use --frames DIR to retain raw frames and the recorded dimensions and stride.
-The rebuilt path uses the VC8 image dispatcher and the game's pixel kernels.
+The rebuilt path uses VC8 versions of the image dispatcher, raster kernels
+and ATL code page selection.
 """
 
 import argparse
@@ -103,7 +104,7 @@ def build_adapter(work):
     import match_leaf as leaf
 
     objects = []
-    for name in (*METHODS, "ATL", "CDSRect", "font_render"):
+    for name in (*METHODS, "ATL", "ATLThreadACP", "CDSRect", "CDSRasterBlit", "font_render"):
         if name in METHODS:
             obj = subset_object(work, name)
         else:
