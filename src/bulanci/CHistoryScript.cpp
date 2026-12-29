@@ -43,10 +43,10 @@ int CHistoryScript::HhBuildStaticTextAuto(CDSScript* script) {
     CDSScript& stream = *script;
     int x = stream.ReadSubExpr();
     int y = stream.ReadSubExpr();
-    const wchar_t* text = reinterpret_cast<const wchar_t*>(stream.ReadSubExpr());
+    const wchar_t* text = stream.ReadPointer<const wchar_t>();
     uint charSpacing = stream.ReadSubExpr();
     CStaticText* widget = new CStaticText(CDSImage::Point(x, y), text, charSpacing, stream.ReadI32());
-    return reinterpret_cast<int>(widget);
+    return ScriptValue(widget);
 }
 
 int CHistoryScript::HhBuildStaticTextSized(CDSScript* script) {
@@ -56,11 +56,11 @@ int CHistoryScript::HhBuildStaticTextSized(CDSScript* script) {
     area.topLeft.y = stream.ReadSubExpr();
     area.bottomRight.x = stream.ReadSubExpr();
     area.bottomRight.y = stream.ReadSubExpr();
-    const wchar_t* text = reinterpret_cast<const wchar_t*>(stream.ReadSubExpr());
+    const wchar_t* text = stream.ReadPointer<const wchar_t>();
     int charSpacing = stream.ReadSubExpr();
     uint fontId = stream.ReadI32();
     CStaticText* widget = new CStaticText(area, text, charSpacing, stream.ReadSubExpr(), fontId);
-    return reinterpret_cast<int>(widget);
+    return ScriptValue(widget);
 }
 
 int CHistoryScript::HhBuildHistoryBitmapWidget(CDSScript* script) {
@@ -69,7 +69,7 @@ int CHistoryScript::HhBuildHistoryBitmapWidget(CDSScript* script) {
     origin.x = stream.ReadSubExpr();
     origin.y = stream.ReadSubExpr();
     CDSImage::RasterRef image(dsApp->resources->GetResource(stream.ReadI32(), 0));
-    return reinterpret_cast<int>(new CDSBitmap(origin.x, origin.y, image));
+    return ScriptValue(new CDSBitmap(origin.x, origin.y, image));
 }
 
 int CHistoryScript::HBuildHistoryMovieWidget(CDSScript* script) {
@@ -79,14 +79,14 @@ int CHistoryScript::HBuildHistoryMovieWidget(CDSScript* script) {
     uint fallbackImageId = stream.ReadI32();
     uint posterId = stream.ReadSubExpr();
     uint movieId = stream.ReadSubExpr();
-    return reinterpret_cast<int>(new CMovieView(x, y, fallbackImageId, posterId, movieId));
+    return ScriptValue(new CMovieView(x, y, fallbackImageId, posterId, movieId));
 }
 
 int CHistoryScript::HhAddChildToParentView(CDSScript* script) {
     CHistoryScript* history = static_cast<CHistoryScript*>(script);
-    CDSView* child = reinterpret_cast<CDSView*>(history->ReadSubExpr());
+    CDSView* child = history->ReadPointer<CDSView>();
     history->pageView->CDSView_AddChild(child, 0);
-    return reinterpret_cast<int>(child);
+    return ScriptValue(child);
 }
 
 void CHistoryScript::SetBoundParentView(CDSView* parent) {

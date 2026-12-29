@@ -41,10 +41,10 @@ int CHelpScript::HelpBuildStaticTextAuto(CDSScript* script) {
     CDSScript& stream = *script;
     int x = stream.ReadSubExpr();
     int y = stream.ReadSubExpr();
-    const wchar_t* text = reinterpret_cast<const wchar_t*>(stream.ReadSubExpr());
+    const wchar_t* text = stream.ReadPointer<const wchar_t>();
     uint charSpacing = stream.ReadSubExpr();
     CStaticText* widget = new CStaticText(CDSImage::Point(x, y), text, charSpacing, stream.ReadI32());
-    return reinterpret_cast<int>(widget);
+    return ScriptValue(widget);
 }
 
 int CHelpScript::HelpBuildStaticTextSized(CDSScript* script) {
@@ -54,22 +54,22 @@ int CHelpScript::HelpBuildStaticTextSized(CDSScript* script) {
     area.topLeft.y = stream.ReadSubExpr();
     area.bottomRight.x = stream.ReadSubExpr();
     area.bottomRight.y = stream.ReadSubExpr();
-    const wchar_t* text = reinterpret_cast<const wchar_t*>(stream.ReadSubExpr());
+    const wchar_t* text = stream.ReadPointer<const wchar_t>();
     int charSpacing = stream.ReadSubExpr();
     uint fontId = stream.ReadI32();
     CStaticText* widget = new CStaticText(area, text, charSpacing, stream.ReadSubExpr(), fontId);
-    return reinterpret_cast<int>(widget);
+    return ScriptValue(widget);
 }
 
 int CHelpScript::HelpBuildHelpButtonWidget(CDSScript* script) {
     CDSScript& stream = *script;
     int x = stream.ReadSubExpr();
     int y = stream.ReadSubExpr();
-    const wchar_t* caption = reinterpret_cast<const wchar_t*>(stream.ReadSubExpr());
+    const wchar_t* caption = stream.ReadPointer<const wchar_t>();
     ushort command = static_cast<ushort>(stream.ReadSubExpr());
     CButton* button = new CButton(CDSImage::Point(x, y), caption, command, false,
                                   CDSAudioBank::IconClickSample, 0);
-    return reinterpret_cast<int>(button);
+    return ScriptValue(button);
 }
 
 int CHelpScript::HelpBuildHelpBitmapWidget(CDSScript* script) {
@@ -78,14 +78,14 @@ int CHelpScript::HelpBuildHelpBitmapWidget(CDSScript* script) {
     origin.x = stream.ReadSubExpr();
     origin.y = stream.ReadSubExpr();
     CDSImage::RasterRef image(dsApp->resources->GetResource(stream.ReadI32(), 0));
-    return reinterpret_cast<int>(new CDSBitmap(origin.x, origin.y, image));
+    return ScriptValue(new CDSBitmap(origin.x, origin.y, image));
 }
 
 int CHelpScript::HhAddChildToParentView(CDSScript* script) {
     CHelpScript* help = static_cast<CHelpScript*>(script);
-    CDSView* child = reinterpret_cast<CDSView*>(help->ReadSubExpr());
+    CDSView* child = help->ReadPointer<CDSView>();
     help->pageView->CDSView_AddChild(child, 0);
-    return reinterpret_cast<int>(child);
+    return ScriptValue(child);
 }
 
 void CHelpScript::SetBoundParentView(CDSView* parent) {
