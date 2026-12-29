@@ -1,4 +1,6 @@
 #include "CDSDirectSound.h"
+#include "CDSClassRegistry.h"
+#include "CDSCriticalSection.h"
 #include "CDynPtrArray.h"
 #include "CDSAudioPlayer.h"
 #include "CDSApiException.h"
@@ -16,8 +18,47 @@ extern "C" {
 
 extern CDynPtrArray activePlayers;
 extern CDynPtrArray activeAudioPlayers;
-extern CRITICAL_SECTION audioPlayerLock;
-extern CDSDirectSound* currentSound;
+extern CDSCriticalSection audioPlayerLock;
+CDSDirectSound* currentSound;
+
+// !FUNC 0x0047db60 BEGIN
+ClassRegEntry DAT_004b84c0(0x49, &DAT_004b7bfc, CDSDirectSound::CreateObject);
+// !FUNC 0x0047db60 END
+
+// !FUNC 0x0047eda0 BEGIN
+// VC8 generates the exit callback for DAT_004b84c0.
+// !FUNC 0x0047eda0 END
+
+// !FUNC 0x0047db90 BEGIN
+CDSInterfaceLink directSoundUpdated(&DAT_004b84c0, &DAT_004b7c40,
+    CastClassInterface<CDSDirectSound, IDSUpdated>);
+// !FUNC 0x0047db90 END
+
+// !FUNC 0x0047edb0 BEGIN
+// VC8 generates the exit callback for directSoundUpdated.
+// !FUNC 0x0047edb0 END
+
+// !FUNC 0x0047dbc0 BEGIN
+CDSInterfaceLink directSoundEventHandler(&DAT_004b84c0, &eventHandlerInterface,
+    CastClassInterface<CDSDirectSound, IDSEventHandler>);
+// !FUNC 0x0047dbc0 END
+
+// !FUNC 0x0047edc0 BEGIN
+// VC8 generates the exit callback for directSoundEventHandler.
+// !FUNC 0x0047edc0 END
+
+// !FUNC 0x0047dbf0 BEGIN
+CDSInterfaceLink directSoundRunnable(&DAT_004b84c0, &DAT_004b8588,
+    CastClassInterface<CDSDirectSound, IDSRunnable>);
+// !FUNC 0x0047dbf0 END
+
+// !FUNC 0x0047edd0 BEGIN
+// VC8 generates the exit callback for directSoundRunnable.
+// !FUNC 0x0047edd0 END
+
+CDSObject* CDSDirectSound::GetOwner() {
+    return this;
+}
 
 // !FUNC 0x0043c8a0 BEGIN
 /* 43C8A0-43C8A6 00006 */
@@ -78,7 +119,7 @@ void CDSDirectSound::Run() {
         if (stopping)
             return;
 
-        AudioPlayerLock guard(&audioPlayerLock);
+        CDSLockGuard guard(&audioPlayerLock);
         for (int i = activeAudioPlayers.size; i; ) {
             CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(activeAudioPlayers.entries[--i]);
             if (player->refillPending)

@@ -67,7 +67,6 @@ class CDSDirectSound : public CDSObject, public IDSUpdated,
     HANDLE wakeEvent;
 
 public:
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
 
@@ -124,5 +123,7 @@ public:
 	// !DECL 0x0043c9b0 END
 };
 STATIC_ASSERT(sizeof(CDSDirectSound) == 0x54);
+
+extern CDSDirectSound* currentSound;
 
 #endif
