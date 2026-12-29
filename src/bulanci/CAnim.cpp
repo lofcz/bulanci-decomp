@@ -53,7 +53,7 @@ void IDSAnim::OnShow(uchar shown) {
 }
 
 void IDSAnim::BindOwner(CDSObject* object) {
-    bitmap = static_cast<IDSBitmap*>(object->CheckedCast(IDSBitmap::InterfaceId));
+    bitmap = object->CheckedCast<IDSBitmap>();
     owner = static_cast<CDSView*>(object);
     if (player.GetFrame())
         bitmap->SetImage(player.GetFrame());

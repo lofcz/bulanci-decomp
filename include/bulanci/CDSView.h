@@ -205,6 +205,7 @@ public:
     ushort GetFlags() const { return viewFlags; }
     bool MissingFlags(ushort mask) const { return (static_cast<ushort>(~viewFlags) & mask) != 0; }
     void EnableOptions(ushort mask) { options |= mask; }
+    void SetAnchors(ushort flags) { anchors = flags; }
     CDSView* GetParent() const { return parent; }
     CDSView() : bounds(0, 0, 0, 0), screenBounds(0, 0, 0, 0) {
         ResetViewState();
