@@ -5,6 +5,9 @@ runtime described in trace_leaf.sh. Use --frames DIR to retain completed
 800x600 RGB565 frames containing visible pistol and shotgun projectiles.
 The test exercises the original arena. The candidate records weapon and
 collision calls separately and renders shots using the game's own blitter.
+
+Use --native build/native/bulanci.exe to compare the linked player with
+retail, including the actual displayed frames at the arena boundaries.
 """
 
 import argparse
@@ -13,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -178,18 +182,84 @@ def drive(work, runtime, output):
             raise RuntimeError("actor replay failed")
 
 
+def verify_movement(work):
+    import display_loop
+
+    walls, directions, offsets = set(), set(), set()
+    visible = 0
+    for frame in display_loop.timeline(work):
+        if "gameplay" not in frame:
+            continue
+        game = frame["gameplay"]
+        pose, step = game["pose"], game["step"]
+        if pose["frame"] != frame["frame"] or pose["steps"] != game["steps"]:
+            continue
+        if (step["bounds"] != game["bounds"] or step["offsets"] != pose["offsets"] or
+                step["facing"] != pose["facing"]):
+            raise ValueError(f"actor moved between collision and draw at frame {frame['frame']}")
+        # Ignore pixels painted over by the other views or the cursor. Only
+        # count frames where both layers reached the actual Xvfb desktop.
+        pixels = (work / display_loop.frame_name(frame)).read_bytes()
+        layers = {part for part, x, y, color in pose["samples"]
+                  if struct.unpack_from("<H", pixels, 2 * (y * 800 + x))[0] == color}
+        if layers != {"weapon", "body"}:
+            continue
+        visible += 1
+        offsets.add(tuple(pose["offsets"][2:]))
+        edge = (0, 2, 1, 3)[step["facing"]]
+        sign = -1 if edge < 2 else 1
+        if sign * step["delta"][edge % 2] > 0:
+            directions.add(step["facing"])
+        limit = step["arena"][edge]
+        if step["hitbox"][edge] == limit and sign * (step["proposed"][edge] - limit) > 0:
+            walls.add(edge)
+    if {edge % 2 for edge in walls} != {0, 1} or directions != {0, 1, 2, 3} or len(offsets) < 2:
+        raise ValueError(f"incomplete movement coverage {walls=} {directions=} {offsets=}")
+    print(f"{visible} displayed player and weapon frames, {len(walls)} arena edges, "
+          f"{len(offsets)} weapon offsets.")
+
+
+def linked_game(path, output, runtime):
+    import display_loop
+    import match_leaf as leaf
+    import native_registration
+    from eh.funcinfo import PEReader
+
+    image = path.read_bytes()
+    linker_map = path.with_suffix(".map")
+    step = "?StepMovementAndCollision@CBulanek@@QAE_NXZ"
+    symbols = {name: 0x400000 + rva for name, rva in native_registration.symbols(image, linker_map).items()}
+    obj = leaf.compile_unit(ROOT / "src/bulanci/CBulanek.cpp")
+    va = symbols[step]
+    _, code = leaf.function(obj, va, step, symbols)
+    if PEReader(image).read(va, len(code), code=True) != code:
+        raise ValueError("linked movement differs from the current CBulanek unit")
+    sites = display_loop.addresses(image, linker_map, True,
+                                   extra_sites={"clamp": 0x4195f0, "blit": 0x4368d0},
+                                   named_sites={"step": (0x41af70, step)})
+    # Move into the right edge, back away and fire, repeat at the top.
+    options = dict(training=True, actor=True, interval=16, frames=144,
+                   scanCodes=[0xcd, 0xcb, 0x39, 0xc8, 0xc8, 0xd0, 0x39])
+    display_loop.run_pair(image, sites, runtime, output, options)
+    verify_movement(output / "native")
+
+
 def main():
     if sys.argv[1:2] == ["--game"]:
         run_game(Path(sys.argv[2]), Path(sys.argv[3]) if len(sys.argv) > 3 else None)
         return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--frames", type=Path)
+    parser.add_argument("--native", type=Path, help="run the linked movement and collision replay")
     parser.add_argument("--display", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     sys.path.insert(0, str(ROOT / "scripts"))
     import match_leaf as leaf
 
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))
+    if args.native:
+        linked_game(args.native, args.frames or ROOT / "build/verify/movement", runtime)
+        return
     if args.display:
         drive(args.display, runtime, args.frames)
         return

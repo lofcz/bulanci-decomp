@@ -31,7 +31,7 @@ function trainingSession() {
     // Apply the same scan-code sequence at the DirectInput boundary. The
     // original keyboard object still polls, compares edges, and uses the
     // configured bindings. The sequence uses arrows and Space.
-    const keys = [0xcd, 0x39, 0x39, 0xcb, 0x39, 0x39, 0xc8, 0x39, 0xd0, 0x39];
+    const keys = config.scanCodes || [0xcd, 0x39, 0x39, 0xcb, 0x39, 0x39, 0xc8, 0x39, 0xd0, 0x39];
     Interceptor.attach(at("keyboard"), {
         onEnter() { this.keyboard = this.context.ecx; },
         onLeave() {
@@ -96,6 +96,7 @@ function trainingSession() {
             onEnter() { stats[operation]++; }
         });
     }
+    if (config.actor) observeMovement(stats);
     Interceptor.attach(at("player"), {
         onEnter() {
             const actor = this.context.ecx;
@@ -128,4 +129,90 @@ function trainingSession() {
     }
 
     return {stats, advance, ready: () => firstPoll && stats.player};
+}
+
+// Linked actor replay. Track the local player's collision correction through
+// the actual view update, then follow each sprite to the displayed desktop.
+function observeMovement(stats) {
+    const coord = (p, off) => p.add(off).readS32();
+    const read = (p, off, count) => Array.from({length: count}, (_, i) => coord(p, off + i * 4));
+    const local = actor => !actor.add(0x70).readU8() && !actor.add(0x84).readPointer().isNull();
+    let active, drawing;
+    stats.steps = 0;
+    Interceptor.attach(at("step"), {
+        onEnter() {
+            const actor = this.context.ecx;
+            if (!local(actor)) return;
+            this.actor = actor;
+            this.outer = active;
+            active = {delta: read(actor, 0x15c, 2), facing: coord(actor, 0xd4)};
+        },
+        onLeave(result) {
+            if (!this.actor) return;
+            if (!(result.toInt32() & 255) || !active.hitbox ||
+                    read(this.actor, 0x15c, 2).some(Boolean))
+                throw Error("incomplete movement step");
+            active.bounds = read(this.actor, 0x20, 4);
+            active.offsets = read(this.actor, 0x10c, 4);
+            stats.steps++;
+            stats.step = active;
+            active = this.outer;
+        }
+    });
+    Interceptor.attach(at("clamp"), {
+        onEnter(args) {
+            if (!active || !local(this.context.ecx)) return;
+            this.hitbox = args[2];
+            active.proposed = read(this.hitbox, 0, 4);
+            const parent = this.context.ecx.add(0x4c).readPointer();
+            if (!parent.isNull()) {
+                const [l, t, r, b] = read(parent, 0x20, 4);
+                active.arena = [0, 0, r - l, b - t];
+            }
+        },
+        onLeave() {
+            if (this.hitbox) active.hitbox = read(this.hitbox, 0, 4);
+        }
+    });
+    Interceptor.attach(at("player"), {
+        onEnter() {
+            const actor = this.context.ecx;
+            if (!local(actor)) return;
+            const weapon = actor.add(0xf8).readPointer();
+            drawing = {body: actor.add(0xf0).readPointer(), weapon: weapon.add(0x50).readPointer()};
+            stats.pose = {frame: frames + 1, facing: coord(actor, 0xd4), steps: stats.steps,
+                          screen: read(actor, 0x30, 2), offsets: read(actor, 0x10c, 4), samples: []};
+        },
+        onLeave() { drawing = null; }
+    });
+    Interceptor.attach(at("blit"), {
+        onEnter(args) {
+            if (!drawing) return;
+            const part = args[1].equals(drawing.body) ? "body" : "weapon";
+            if (!args[1].equals(drawing[part])) throw Error("unexpected player image");
+            const [x, y, right, bottom] = read(args[0], 0, 4);
+            const [sx, sy] = args[2].isNull() ? [0, 0] : read(args[2], 0, 2);
+            const pose = stats.pose, index = part === "body" ? 0 : 2;
+            if (x - sx !== pose.screen[0] + pose.offsets[index] ||
+                y - sy !== pose.screen[1] + pose.offsets[index + 1])
+                throw Error(part + " blit displaced from player offset");
+            const top = Math.max(0, y), height = Math.min(600, bottom) - top;
+            if (height <= 0) return;
+            const pixels = this.context.ecx.add(28).readPointer().add(top * 1600);
+            this.rows = () => new Uint16Array(pixels.readByteArray(1600 * height));
+            this.before = this.rows();
+            this.area = [part, Math.max(x, 0), Math.min(right, 800), top];
+        },
+        onLeave() {
+            if (!this.before) return;
+            const [part, left, right, top] = this.area, after = this.rows();
+            for (let row = 0; row < after.length; row += 800) {
+                for (let x = left; x < right; x++) {
+                    if (this.before[row + x] === after[row + x]) continue;
+                    stats.pose.samples.push([part, x, top + row / 800, after[row + x]]);
+                    return;
+                }
+            }
+        }
+    });
 }
