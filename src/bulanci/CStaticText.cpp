@@ -46,7 +46,7 @@ void CStaticText::SetLabel(CDsString text) {
     if (style.flags & 0x10) {
         RECT area = bounds;
         reinterpret_cast<_Globals*>(font.value)->TextShaper_LayOutAndRender(
-            reinterpret_cast<int>(DisplayText(label)), reinterpret_cast<tagRECT*>(&area), 0, &style.flags);
+            DisplayText(label), &area, 0, &style.flags);
         AdaptDisplayRect(&area);
     }
     Invalidate(0, false);
@@ -62,9 +62,9 @@ void CStaticText::Render() {
     }
     RECT area = screenBounds;
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
-    CPoemScroller* surface = reinterpret_cast<CPoemScroller*>(app->GetBackBuffer());
+    CDSImage::Raster* surface = app->GetBackBuffer();
     reinterpret_cast<_Globals*>(font.value)->TextShaper_LayOutAndRender(
-        reinterpret_cast<int>(DisplayText(label)), reinterpret_cast<tagRECT*>(&area), surface, &style.flags);
+        DisplayText(label), &area, surface, &style.flags);
     style.color = ~0u;
 }
 // !FUNC 0x004054d0 END

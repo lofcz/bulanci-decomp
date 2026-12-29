@@ -128,8 +128,7 @@ void CButton::Render() {
         ++area.bottom;
     }
     reinterpret_cast<_Globals*>(font.value)->TextShaper_LayOutAndRender(
-        reinterpret_cast<int>(CStaticText::DisplayText(label)), reinterpret_cast<tagRECT*>(&area),
-        reinterpret_cast<CPoemScroller*>(surface), &style.flags);
+        CStaticText::DisplayText(label), &area, surface, &style.flags);
 
     if (color != 0x909090) {
         images[0]->opacity = 255;
