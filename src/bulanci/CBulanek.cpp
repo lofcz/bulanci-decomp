@@ -358,7 +358,7 @@ bool CBulanek::CheckSlotCollision(uchar targetSlot, int direction) {
 }
 
 bool CBulanek::CheckSlotMaskCollisions(uint mask, int direction) {
-    if (game->FirstLocalPlayer())
+    if (!game->IsHost())
         return false;
     for (uchar index = 0; mask; ++index) {
         uint bit = 1u << index;
@@ -512,7 +512,7 @@ void CBulanek::QueuePlayback(CDynPtrArray* entries) {
     if (!player.IsSuspended())
         PauseEntry::Append(entries, &player);
     for (int i = 0; i < TimerCount; ++i) {
-        if (GetEventSlot(i) && !(GetEventSlot(i)->flags & EventSlot::Suspended))
+        if (GetEventSlot(i) && !GetEventSlot(i)->IsSuspended())
             PauseEntry::Append(entries, GetEventSlot(i));
     }
     CWeapon* current = weapon;
@@ -685,7 +685,7 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
     FinishTeleport();
     if (IsBotSlot() && !GetEventSlot(TeleportTimer)->IsSuspended())
         SuspendSlot(TeleportTimer);
-    if (!zones[GameDirection::Left] && IsLocalPlayer() && weapon->GetKind() != CWeapon::Pistol)
+    if (!HasAimZones() && IsLocalPlayer() && weapon->GetKind() != CWeapon::Pistol)
         EquipWeapon(CWeapon::Pistol);
     if (holdsSpecialPickup)
         arena->SpawnSpecialPickupIfAllowed(false);
@@ -699,7 +699,7 @@ void CBulanek::SetBounds(CDSRect* rect) {
     CDSView::SetBounds(rect);
     if (gaming)
         gaming->TickPlayerCollisions(this);
-    if (zones[GameDirection::Left]) {
+    if (HasAimZones()) {
         CDSRect area(0, 0, 0, 0);
         GetWorldCollisionRect(&area);
         zones[GameDirection::Up]->bounds = MakeZoneBounds(area.left, 0, area.right, area.top);

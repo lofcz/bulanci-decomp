@@ -2,7 +2,9 @@
 
 #include <globals.h>
 
+class CBulanek;
 class CDsString;
+struct DangerZoneNode;
 
 namespace GameEvent {
     enum Message {
@@ -84,6 +86,30 @@ namespace GameEvent {
 
     inline uchar HitAttacker(uint data) { return static_cast<uchar>(data >> 8); }
     inline uchar HitFlags(uint data) { return static_cast<uchar>(data); }
+
+    inline uint HitCreditData(int& credit) {
+        return reinterpret_cast<uint>(&credit);
+    }
+
+    inline int& HitCredit(uint data) {
+        return *reinterpret_cast<int*>(data);
+    }
+
+    inline uint ZoneData(DangerZoneNode* zone) {
+        return reinterpret_cast<uint>(zone);
+    }
+
+    inline DangerZoneNode* Zone(uint data) {
+        return reinterpret_cast<DangerZoneNode*>(data);
+    }
+
+    inline uint RespawnData(CBulanek* player) {
+        return reinterpret_cast<uint>(player);
+    }
+
+    inline CBulanek* RespawnTarget(uint data) {
+        return reinterpret_cast<CBulanek*>(data);
+    }
 
     inline uint ChatData(const CDsString& text) {
         return reinterpret_cast<uint>(&text);

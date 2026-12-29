@@ -320,7 +320,7 @@ void CBulanek::OnTimer(uint index) {
         break;
     }
     case AimTimer:
-        if (zones[GameDirection::Left]) {
+        if (HasAimZones()) {
             for (int i = 0; i < GameDirection::Count; ++i) {
                 if ((zones[i]->state & PlayerMask) &&
                         CheckSlotMaskCollisions(zones[i]->state & PlayerMask, zones[i]->id)) {
@@ -345,15 +345,15 @@ void CBulanek::OnTimer(uint index) {
 void CBulanek::OnEvent(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::Hit: {
-        uint* killCredit = reinterpret_cast<uint*>(second);
+        int& killCredit = GameEvent::HitCredit(second);
         if (IsVisible() && !invulnerable) {
             bool killed = !IsSpecialSlot() || --hitsRemaining == 0;
             if (killed)
                 OnDeath(GameEvent::HitAttacker(first), GameEvent::HitFlags(first));
             else
-                *killCredit = 0;
+                killCredit = 0;
         } else {
-            *killCredit = 0;
+            killCredit = 0;
         }
         return;
     }
@@ -435,11 +435,11 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         return;
     case GameEvent::EnterZone: {
         enum { MaxReactionSteps = 3, ReactionStepMs = 500 };
-        if (!zones[GameDirection::Left])
+        if (!HasAimZones())
             return;
         ushort flags = viewFlags;
         if ((flags & Visible) && !trackedZone && (flags & Attached)) {
-            trackedZone = reinterpret_cast<DangerZoneNode*>(first);
+            trackedZone = GameEvent::Zone(first);
             if (CheckSlotMaskCollisions(trackedZone->state & PlayerMask, trackedZone->id) &&
                     SetFacingTrack(trackedZone->id, false)) {
                 if (IsSpecialSlot())

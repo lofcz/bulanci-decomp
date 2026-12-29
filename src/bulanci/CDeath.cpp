@@ -38,7 +38,7 @@ void CDeath::OnFrameMarker(CDSImage::Raster*, ushort) {
         return;
     Hide();
     if (actor->IsLocalPlayer() && !actor->HasReachedDeathLimit())
-        gaming->PostEvent(CDSEventRecord::Notify, GameEvent::Respawn, reinterpret_cast<uint>(actor), 0);
+        gaming->PostEvent(CDSEventRecord::Notify, GameEvent::Respawn, GameEvent::RespawnData(actor), 0);
 }
 
 ClassRegEntry* CDeath::GetObjectClassTable() {

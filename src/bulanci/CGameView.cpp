@@ -67,8 +67,7 @@ void CGameView::OnEvent(ushort message, uint first, uint second) {
         uchar victim = slot;
         uchar attacker = GameEvent::HitAttacker(first);
         uchar flags = GameEvent::HitFlags(first);
-        int& credit = *reinterpret_cast<int*>(second);
-        credit = gaming->OnScriptHit(victim, attacker, flags);
+        GameEvent::HitCredit(second) = gaming->OnScriptHit(victim, attacker, flags);
         break;
     }
     case GameEvent::Kill:

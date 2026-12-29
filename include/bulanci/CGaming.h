@@ -113,7 +113,7 @@ public:
     void TickPlayerCollisions(CBulanek* actor);
     void SendScriptEvent(uchar slot, ushort message, uint first, uint second);
     bool IsPlayerSlotOccupied(uchar slot);
-    void ResolvePlayerHit(uchar slot, uchar owner, uchar direction, CDSImage::Point* coords, bool notify);
+    void ResolvePlayerHit(uchar slot, uchar owner, uchar hitFlags, CDSImage::Point* coords, bool notify);
     uchar GetWeaponKindAtSlot(uchar slot);
     bool TryGetPlayerCoords(uchar slot, CDSImage::Point* coords);
     void OnRemoteReload(uchar slot);

@@ -142,6 +142,8 @@ private:
         return 1.0 / (speedPercent / static_cast<double>(NormalSpeedPercent)) * delayMs;
     }
 
+    bool HasAimZones() const { return zones[GameDirection::Left] != NULL; }
+
     bool IsBotSlot() const {
         return slot > GameSlot::LastPlayer && !IsVampireSlot() && !IsScriptOpponentSlot();
     }

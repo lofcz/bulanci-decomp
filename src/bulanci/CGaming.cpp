@@ -165,7 +165,8 @@ void CGaming::SpawnPlayerAtSlot(uchar slot) {
 
 void CGaming::SendZoneEvent(DangerZoneNode* zone, bool entered) {
     if (zone->owner)
-        zone->owner->SendEvent(CDSEventRecord::Notify, entered ? GameEvent::EnterZone : GameEvent::LeaveZone, reinterpret_cast<uint>(zone), 0);
+        zone->owner->SendEvent(CDSEventRecord::Notify, entered ? GameEvent::EnterZone : GameEvent::LeaveZone,
+                               GameEvent::ZoneData(zone), 0);
 }
 
 void CGaming::SetBonusState(int mode) {
@@ -325,14 +326,15 @@ bool CGaming::IsPlayerSlotOccupied(uchar slot) {
     return false;
 }
 
-void CGaming::ResolvePlayerHit(uchar slot, uchar owner, uchar direction, CDSImage::Point* coords, bool notify) {
+void CGaming::ResolvePlayerHit(uchar slot, uchar owner, uchar hitFlags, CDSImage::Point* coords, bool notify) {
     if (notify && IsPlayerSlotOccupied(slot))
-        game->SendPlayerHit(slot, owner, direction, coords);
+        game->SendPlayerHit(slot, owner, hitFlags, coords);
     int credit = 1;
     if (slot != GameSlot::None) {
         if (IsPlayerSlotOccupied(slot) && !notify)
             EntityAt(slot)->SetPosition(coords->x, coords->y);
-        SendScriptEvent(slot, GameEvent::Hit, GameEvent::HitData(owner, direction), reinterpret_cast<uint>(&credit));
+        SendScriptEvent(slot, GameEvent::Hit, GameEvent::HitData(owner, hitFlags),
+                        GameEvent::HitCreditData(credit));
     }
     if (owner != GameSlot::None && credit)
         SendScriptEvent(owner, GameEvent::Kill, slot, 0);
@@ -383,7 +385,7 @@ void CGaming::PostRespawnForDeadPlayer() {
     for (int i = 0; i < GameSlot::PlayerCount; ++i) {
         CBulanek* player = static_cast<CBulanek*>(objects[GameSlot::Vampire + i]);
         if (player && player->death) {
-            PostEvent(CDSEventRecord::Notify, GameEvent::Respawn, reinterpret_cast<uint>(player), 0);
+            PostEvent(CDSEventRecord::Notify, GameEvent::Respawn, GameEvent::RespawnData(player), 0);
             return;
         }
     }
@@ -800,7 +802,7 @@ void CGaming::OnEvent(ushort message, uint first, uint second) {
         RemoveTeleportPoints(CDSEventRecord::Sender<CBulanek>(first));
         break;
     case GameEvent::Respawn:
-        RespawnPlayer(reinterpret_cast<CBulanek*>(first));
+        RespawnPlayer(GameEvent::RespawnTarget(first));
         break;
     case CDSEventRecord::AppDeactivated:
         game->SetLocalPauseState(true);
