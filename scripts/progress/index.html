@@ -98,7 +98,8 @@ footer{padding:13px 18px;gap:6px}footer span{margin-right:auto}footer button{pad
 <footer><span id="range"></span><button id="prev">Previous</button><button id="next">Next</button></footer>
 </section>
 <aside>
-<section class="pad"><div class="row"><h2>Byte distribution</h2><small id="size"></small></div><div class="track" id="distribution"></div><div id="legend"></div></section>
+<section class="pad"><div class="row"><h2>Byte distribution</h2><small id="size"></small></div><div class="track" id="distribution"></div><div id="legend"></div><p class="muted">Coverage counts each byte in known function ranges once.</p></section>
+<section class="pad" id="ehBox" hidden><div class="row"><h2>Exception handlers</h2><small id="ehCount"></small></div><div class="track" id="ehBar"></div><p id="ehBytes" class="muted"></p></section>
 <section><div class="pad row"><h2>Teams</h2><small id="teamCount"></small></div><div id="teams"></div></section>
 <section><h2 class="pad">Recent commits</h2><div id="commits"></div></section>
 </aside>
@@ -132,13 +133,22 @@ for(const [key,name] of Object.entries(fields)){
   $('columns').append(th)
 }
 function reset(){page=0; render()}
+function uniqueBytes(rows){
+  let end=0, bytes=0
+  for(const row of rows.slice().sort((a,b)=>Number(a.va)-Number(b.va))){
+    const start=Number(row.va), next=start+row.size
+    bytes+=Math.max(0,next-Math.max(start,end))
+    end=Math.max(end,next)
+  }
+  return bytes
+}
 for(const id of ['search','unit','leaf']) $(id).oninput=reset
 $('prev').onclick=()=>{page--;render()}
 $('next').onclick=()=>{page++;render()}
 function render(){
   const query=$('search').value.trim().toLowerCase(), unit=$('unit').value, leaf=$('leaf').checked
   const rows=functions.filter(f=>(!unit || unit===f.unit) && (!leaf || f.leaf) &&
-    (!query || [f.va,f.name,f.unit].some(v=>String(v??'').toLowerCase().includes(query))))
+    (!query || [f.va,f.name,f.unit,f.reason].some(v=>String(v??'').toLowerCase().includes(query))))
   for(const btn of $('filters').children){
     const key=btn.dataset.key
     btn.setAttribute('aria-pressed',key===filter)
@@ -153,9 +163,9 @@ function render(){
   hits.sort((a,b)=>order*(sort==='size'?a.size-b.size:sort==='va'?Number(a.va)-Number(b.va):String(a[sort]??'').localeCompare(b[sort]??'')))
   page=Math.max(0,Math.min(page,Math.ceil(hits.length/limit)-1))
   const start=page*limit
-  $('results').textContent=fmt(hits.reduce((n,f)=>n+f.size,0))+' bytes'
+  $('results').textContent=fmt(uniqueBytes(hits))+' bytes'
   $('rows').innerHTML=hits.slice(start,start+limit).map(f=>
-    `<tr><td class="mono">${esc(f.va)}</td><td class="mono cut" title="${esc(f.name)}">${esc(f.name||'—')}</td><td class="cut" title="${esc(f.unit)}">${esc(f.unit||'—')}</td><td>${fmt(f.size)}</td><td><span class="badge dot ${esc(f.status)}">${esc(title(f.status))}</span></td></tr>`
+    `<tr><td class="mono">${esc(f.va)}</td><td class="mono cut" title="${esc(f.name)}">${esc(f.name||'—')}</td><td class="cut" title="${esc(f.unit)}">${esc(f.unit||'—')}</td><td>${fmt(f.size)}</td><td><span class="badge dot ${esc(f.status)}" title="${esc(f.reason)}">${esc(title(f.status))}</span></td></tr>`
   ).join('') || '<tr><td colspan="5">No functions match these filters.</td></tr>'
   $('range').textContent=(hits.length?fmt(start+1):0)+'–'+fmt(Math.min(start+limit,hits.length))+' of '+fmt(hits.length)
   $('prev').disabled=!page
@@ -185,7 +195,13 @@ function update(d){
     if(choices.includes(prev)) $('unit').value=prev
   }
   $('size').textContent=fmt(d.bytes)+' bytes'
-  const sizes=statuses.map(s=>functions.reduce((n,f)=>n+(f.status===s?f.size:0),0))
+  const sizes=statuses.map(s=>d.byte_counts?.[s]??functions.reduce((n,f)=>n+(f.status===s?f.size:0),0))
+  $('ehBox').hidden=!d.eh
+  if(d.eh){
+    $('ehCount').textContent=fmt(d.eh.exact)+' / '+fmt(d.eh.mapped)+' verified'
+    $('ehBar').innerHTML=segment(d.eh.exact,d.eh.mapped)
+    $('ehBytes').textContent=fmt(d.eh.code_bytes)+' code bytes and '+fmt(d.eh.data_bytes)+' metadata bytes verified separately from function totals.'
+  }
   $('distribution').innerHTML=statuses.map((s,i)=>segment(sizes[i],d.bytes,s)).join('')
   $('legend').innerHTML=statuses.map((s,i)=>`<span class="dot ${s}">${title(s)}</span><span>${fmt(sizes[i])}</span><small>${pct(sizes[i],d.bytes)}</small>`).join('')
   $('teamCount').textContent=d.teams.length+' total'
@@ -202,8 +218,9 @@ async function poll(){
     if(!res.ok) throw Error(res.status)
     const data=await res.json()
     update(data)
-    $('live').className='ok'
-    $('live').textContent='Live'
+    const state=res.headers.get('X-Verification')
+    $('live').className=state==='retry'?'bad':'ok'
+    $('live').textContent=state==='retry'?'Retrying':state==='checking'?'Rechecking':'Live'
     $('live').title='Updated '+stamp(data.updated)
   }catch(error){
     $('live').className='bad'
