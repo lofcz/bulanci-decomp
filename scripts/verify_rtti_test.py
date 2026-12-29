@@ -279,9 +279,10 @@ class WholeTableTest(unittest.TestCase):
 class WeakTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.src = "src/bulanci/CDSResourceSign.cpp"
+        rows = check_matches.submissions()
+        cls.src = rows[0x4349A0]["source"]
         cls.name = "??_7CDSResourceSign@@6BCDSObject@@@"
-        unit = {va: r for va, r in check_matches.submissions().items() if r["source"] == cls.src}
+        unit = {va: r for va, r in rows.items() if r["source"] == cls.src}
         cls.objects = {}
         errors = check_matches.verify(unit, objects=cls.objects)
         cls.raw = cls.objects[cls.src]
