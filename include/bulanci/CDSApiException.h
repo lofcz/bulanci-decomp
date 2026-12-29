@@ -18,7 +18,7 @@ public:
 	/* 434C70 */ wchar_t* CDSApiException_What(const wchar_t* format);
 	// !DECL 0x00434c70 END
 	// !DECL 0x00434d00 BEGIN
-	/* 434D00 */ void CDSApiException_ThrowFromGetLastError();
+	/* 434D00 */ static void CDSApiException_ThrowFromGetLastError();
 	// !DECL 0x00434d00 END
 	// !DECL 0x00434d50 BEGIN
 	/* 434D50 */ static void CDSApiException_ThrowFromWin32(uint code);
