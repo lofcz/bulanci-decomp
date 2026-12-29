@@ -38,16 +38,6 @@ static inline void AllocateFrameData(uchar*& data, size_t size) {
 }
 // !PROLOGUE END
 
-// !FUNC 0x0047d7b0 BEGIN
-/* 47D7B0-47D7C8 00018 */
-CDSClassRegistry DAT_004b836c(14); // IDSVideoSource
-// !FUNC 0x0047d7b0 END
-
-// !FUNC 0x0047ec20 BEGIN
-/* 47EC20-47EC21 00001 */
-// Compiler-generated exit callback for DAT_004b836c.
-// !FUNC 0x0047ec20 END
-
 // !FUNC 0x0047cdd0 BEGIN
 /* 47CDD0-47CDF2 00022 */
 ClassRegEntry flxFileClass(0x34, &DAT_004b7bfc, CDSFlxFile::CreateObject);
