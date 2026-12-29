@@ -11,7 +11,7 @@ public:
 	/* 405EA0 */ void RecalculateHorizontalExtent();
 	// !DECL 0x00405ea0 END
 	// !DECL 0x0040d010 BEGIN
-	/* 40D010 */ CChatList(const ViewRect& area, int itemWidth, CGame* owner);
+	/* 40D010 */ CChatList(const RECT& area, int itemWidth, CGame* owner);
 	// !DECL 0x0040d010 END
 	// !DECL 0x0040d090 BEGIN
 	/* 40D090 */ virtual char** GetObjectClassTable();

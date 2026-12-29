@@ -28,7 +28,7 @@ void CChatList::RecalculateHorizontalExtent() {
 
 // !FUNC 0x0040d010 BEGIN
 /* 40D010-40D089 00079 */
-CChatList::CChatList(const ViewRect& area, int itemWidth, CGame* owner)
+CChatList::CChatList(const RECT& area, int itemWidth, CGame* owner)
     : CListBox(area, itemWidth, NoSelection), game(owner) {
     EnableEvents(0x200);
 }
