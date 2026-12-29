@@ -2,34 +2,9 @@
 #define _C_DIRECT_KEYB
 
 #include "CDSObject.h"
-#include <Guiddef.h>
 
-struct _DIDATAFORMAT;
-struct IUnknown;
-
-// DirectInput 3 COM slots used by the keyboard.
-struct IDirectInputDeviceW {
-	struct Methods {
-		void* unknown00[2];
-		ulong (__stdcall *Release)(IDirectInputDeviceW*);
-		void* unknown0c[4];
-		HRESULT (__stdcall *Acquire)(IDirectInputDeviceW*);
-		HRESULT (__stdcall *Unacquire)(IDirectInputDeviceW*);
-		HRESULT (__stdcall *GetDeviceState)(IDirectInputDeviceW*, DWORD, void*);
-		void* getDeviceData;
-		HRESULT (__stdcall *SetDataFormat)(IDirectInputDeviceW*, const _DIDATAFORMAT*);
-		void* setEventNotification;
-		HRESULT (__stdcall *SetCooperativeLevel)(IDirectInputDeviceW*, HWND, DWORD);
-	} *methods;
-};
-
-struct IDirectInputW {
-	struct Methods {
-		void* unknown00[2];
-		ulong (__stdcall *Release)(IDirectInputW*);
-		HRESULT (__stdcall *CreateDevice)(IDirectInputW*, const GUID&, IDirectInputDeviceW**, IUnknown*);
-	} *methods;
-};
+struct IDirectInputW;
+struct IDirectInputDeviceW;
 
 class CDirectKeyb : public CDSObject {
 	uchar current[256];

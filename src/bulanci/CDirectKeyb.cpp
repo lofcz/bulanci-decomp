@@ -3,6 +3,40 @@
 // !PROLOGUE BEGIN
 #include "CDSSimpleException.h"
 #include <string.h>
+#include <Guiddef.h>
+
+// DirectInput 3 interfaces through the last methods used by the keyboard.
+// The declarations follow dinput.h in the bundled DirectX SDK.
+struct _DIDATAFORMAT;
+struct DIDEVCAPS;
+struct DIDEVICEOBJECTINSTANCEW;
+struct DIDEVICEOBJECTDATA;
+struct DIPROPHEADER;
+typedef BOOL (__stdcall *LPDIENUMDEVICEOBJECTSCALLBACKW)(const DIDEVICEOBJECTINSTANCEW*, void*);
+
+struct IUnknown {
+    virtual HRESULT __stdcall QueryInterface(const GUID&, void**) = 0;
+    virtual ulong __stdcall AddRef() = 0;
+    virtual ulong __stdcall Release() = 0;
+};
+
+struct IDirectInputDeviceW : IUnknown {
+    virtual HRESULT __stdcall GetCapabilities(DIDEVCAPS*) = 0;
+    virtual HRESULT __stdcall EnumObjects(LPDIENUMDEVICEOBJECTSCALLBACKW, void*, DWORD) = 0;
+    virtual HRESULT __stdcall GetProperty(const GUID&, DIPROPHEADER*) = 0;
+    virtual HRESULT __stdcall SetProperty(const GUID&, const DIPROPHEADER*) = 0;
+    virtual HRESULT __stdcall Acquire() = 0;
+    virtual HRESULT __stdcall Unacquire() = 0;
+    virtual HRESULT __stdcall GetDeviceState(DWORD, void*) = 0;
+    virtual HRESULT __stdcall GetDeviceData(DWORD, DIDEVICEOBJECTDATA*, DWORD*, DWORD) = 0;
+    virtual HRESULT __stdcall SetDataFormat(const _DIDATAFORMAT*) = 0;
+    virtual HRESULT __stdcall SetEventNotification(HANDLE) = 0;
+    virtual HRESULT __stdcall SetCooperativeLevel(HWND, DWORD) = 0;
+};
+
+struct IDirectInputW : IUnknown {
+    virtual HRESULT __stdcall CreateDevice(const GUID&, IDirectInputDeviceW**, IUnknown*) = 0;
+};
 
 extern "C" HRESULT __stdcall DirectInputCreateW(HINSTANCE, DWORD, IDirectInputW**, IUnknown*);
 // !PROLOGUE END
@@ -17,21 +51,21 @@ CDirectKeyb::CDirectKeyb() {
         if (DirectInputCreateW(DAT_004b3b18, 0x300, &directInput, 0) < 0)
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
         created |= InputCreated;
-        if (directInput->methods->CreateDevice(directInput, DAT_00486d70, &device, 0) < 0)
+        if (directInput->CreateDevice(DAT_00486d70, &device, 0) < 0)
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
         created |= DeviceCreated;
-        if (device->methods->SetCooperativeLevel(device, DAT_004b3b1c, NonExclusive | Background) < 0)
+        if (device->SetCooperativeLevel(DAT_004b3b1c, NonExclusive | Background) < 0)
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
-        if (device->methods->SetDataFormat(device, &DAT_0048af54) < 0)
+        if (device->SetDataFormat(&DAT_0048af54) < 0)
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
-        if (device->methods->Acquire(device) < 0)
+        if (device->Acquire() < 0)
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
         memset(current, 0, sizeof(current));
     } catch (CDSException*) {
         if (created & DeviceCreated)
-            device->methods->Release(device);
+            device->Release();
         if (created & InputCreated)
-            directInput->methods->Release(directInput);
+            directInput->Release();
         throw;
     }
 }
@@ -52,9 +86,9 @@ ClassRegEntry* CDirectKeyb::GetObjectClassTable() {
 // !FUNC 0x00412350 BEGIN
 /* 412350-4123C7 00077 */
 CDirectKeyb::~CDirectKeyb() {
-    device->methods->Unacquire(device);
-    device->methods->Release(device);
-    directInput->methods->Release(directInput);
+    device->Unacquire();
+    device->Release();
+    directInput->Release();
 }
 // !FUNC 0x00412350 END
 
@@ -75,7 +109,7 @@ CDirectKeyb* CDirectKeyb::CreateObject() {
 // src: REASONED DirectInput polling preserves the preceding 256 scan codes.
 void CDirectKeyb::CDirectKeyb_PollKeyboard() {
     memcpy(previous, current, sizeof(current));
-    if (device->methods->GetDeviceState(device, sizeof(current), current) < 0)
+    if (device->GetDeviceState(sizeof(current), current) < 0)
         CDSSimpleException::CDSSimpleException_Throw(2003, 99);
 }
 // !FUNC 0x00412160 END
