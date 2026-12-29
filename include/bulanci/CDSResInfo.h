@@ -8,6 +8,7 @@ class __declspec(novtable) IDSResource : public IDSInterface {
 public:
     CDSResInfo* info;
     IDSResource() : info(0) {}
+    virtual uchar* GetInterfaceTypeInfo();
     ~IDSResource() { Detach(); }
     // !DECL 0x00434250 BEGIN
     /* 434250 */ void Detach();
