@@ -1,5 +1,43 @@
 #include "CDSDirectPlay.h"
 
+// !PROLOGUE BEGIN
+#include "CDSDirectXException.h"
+// !PROLOGUE END
+
+// !FUNC 0x0043ab70 BEGIN
+/* 43AB70-43AB9E 0002E */
+HRESULT CDSDirectPlay::Receive(uint* from, void* data, uint* size) {
+    uint recipient = 0;
+    return connection->methods->receive(connection, from, &recipient, 0, data, size);
+}
+// !FUNC 0x0043ab70 END
+
+// !FUNC 0x0043abd0 BEGIN
+/* 43ABD0-43ABFC 0002C */
+void CDSDirectPlay::InitializeConnection() {
+    void* compoundAddress = address;
+    HRESULT result = connection->methods->initializeConnection(connection, compoundAddress, 0);
+    if (result < 0)
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
+    initialized = true;
+}
+// !FUNC 0x0043abd0 END
+
+// !FUNC 0x0043ac00 BEGIN
+/* 43AC00-43AC97 00097 */
+HRESULT CDSDirectPlay::EnumSessions(void* callback, void* context) { STUB_BODY(); return 0; }
+// !FUNC 0x0043ac00 END
+
+// !FUNC 0x0043aca0 BEGIN
+/* 43ACA0-43ACDE 0003E */
+void CDSDirectPlay::CreateLocalPlayer() {
+    HRESULT result = connection->methods->createPlayer(connection, &localPlayerId, 0, 0, 0, 0, 0);
+    if (result < 0)
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
+    sender.Bind(connection, localPlayerId);
+}
+// !FUNC 0x0043aca0 END
+
 // !FUNC 0x0043b270 BEGIN
 /* 43B270-43B2CE 0005E */
 uchar CDSDirectPlay::CDSDirectPlay_ctor(uchar param_1) { STUB_BODY(); return 0; }

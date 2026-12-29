@@ -1,9 +1,20 @@
 #ifndef _C_MENU
 #define _C_MENU
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CMenu {
+class CMenu : public CDSView {
+    struct Tab {
+        CDSBitmap* normal;
+        CDSBitmap* selected;
+    };
+    uchar menuState[0x18];
+    int activeTab;
+    CDSView* currentScreen;
+    uchar unknown88[8];
+    Tab tabs[3];
+    uchar unknownA8[0x0c];
+    CDSBitmap* switches[2];
 public:
 	// !DECL 0x00401050 BEGIN
 	/* 401050 */ int CMenu_GetAppSubstruct();
@@ -17,15 +28,6 @@ public:
 	// !DECL 0x00401bb4 BEGIN
 	/* 401BB4 */ uchar CMenu_HideAllButtons();
 	// !DECL 0x00401bb4 END
-	// !DECL 0x00412720 BEGIN
-	/* 412720 */ void CGame_InitPlayerSlotFromDefaults(int index);
-	// !DECL 0x00412720 END
-	// !DECL 0x00412760 BEGIN
-	/* 412760 */ uchar CGame_GetSlotProfileByte(uchar index);
-	// !DECL 0x00412760 END
-	// !DECL 0x00412780 BEGIN
-	/* 412780 */ uchar CMenu_CleanupSlots(uchar param_1);
-	// !DECL 0x00412780 END
 	// !DECL 0x004127d0 BEGIN
 	/* 4127D0 */ uchar CMenu_ThrowModalDone(int param_1);
 	// !DECL 0x004127d0 END
@@ -54,7 +56,7 @@ public:
 	/* 423A00 */ uchar CMenu_CloseCurrentSubScreen(char param_1);
 	// !DECL 0x00423a00 END
 	// !DECL 0x00423fa0 BEGIN
-	/* 423FA0 */ uchar CMenu_SetButtonsHidden(char param_1);
+	/* 423FA0 */ void CMenu_SetButtonsBright(bool bright);
 	// !DECL 0x00423fa0 END
 	// !DECL 0x00424080 BEGIN
 	/* 424080 */ void CMenu_OnMusicFadeTick(uchar param_1);
@@ -104,15 +106,6 @@ public:
 	// !DECL 0x0042d160 BEGIN
 	/* 42D160 */ uchar CMenu_DetachChildWithVisibility(int* param_1);
 	// !DECL 0x0042d160 END
-	// !DECL 0x0043aba0 BEGIN
-	/* 43ABA0 */ void CDSDirectPlaySender_Bind(void* directPlay, uint playerId);
-	// !DECL 0x0043aba0 END
-	// !DECL 0x0043abd0 BEGIN
-	/* 43ABD0 */ uchar CDSDirectPlay_InitializeConnection(int param_1);
-	// !DECL 0x0043abd0 END
-	// !DECL 0x0043aca0 BEGIN
-	/* 43ACA0 */ void CDSDirectPlay_CreateLocalPlayer(uchar param_1);
-	// !DECL 0x0043aca0 END
 	// !DECL 0x0043ae70 BEGIN
 	/* 43AE70 */ uchar CDSDirectPlay_SetGuids(uint* param_1, uint* param_2);
 	// !DECL 0x0043ae70 END

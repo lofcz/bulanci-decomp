@@ -1,5 +1,13 @@
 #include "CDSDirectPlaySender.h"
 
+// !FUNC 0x0043aba0 BEGIN
+/* 43ABA0-43ABB1 00011 */
+void CDSDirectPlaySender::Bind(DirectPlayConnection* peer, uint player) {
+    connection = peer;
+    playerId = player;
+}
+// !FUNC 0x0043aba0 END
+
 // !FUNC 0x0043ad20 BEGIN
 /* 43AD20-43AD55 00035 */
 void CDSDirectPlaySender::CDSDirectPlaySender_ThreadEntry(uchar param_1) { STUB_BODY(); }

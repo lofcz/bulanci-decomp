@@ -1,10 +1,23 @@
 #ifndef _C_D_S_DIRECT_PLAY_SENDER
 #define _C_D_S_DIRECT_PLAY_SENDER
 
-#include <globals.h>
+#include "CDSObject.h"
 
-class CDSDirectPlaySender {
+struct DirectPlayConnection;
+
+class CDSDirectPlaySender : public CDSObject {
+    uchar thread[0x14];
+    uchar queue[0x20];
+    void* scratch;
+    uint scratchCapacity;
+    HANDLE wakeEvent;
+    bool stopping;
+    DirectPlayConnection* connection;
+    uint playerId;
 public:
+	// !DECL 0x0043aba0 BEGIN
+	/* 43ABA0 */ void Bind(DirectPlayConnection* peer, uint player);
+	// !DECL 0x0043aba0 END
 	// !DECL 0x0043ad20 BEGIN
 	/* 43AD20 */ void CDSDirectPlaySender_ThreadEntry(uchar param_1);
 	// !DECL 0x0043ad20 END
@@ -24,5 +37,6 @@ public:
 	/* 43B530 */ void* CDSDirectPlaySender_scalar_deleting_dtor(uchar param_1);
 	// !DECL 0x0043b530 END
 };
+STATIC_ASSERT(sizeof(CDSDirectPlaySender) == 0x50);
 
 #endif

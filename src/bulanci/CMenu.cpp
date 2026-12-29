@@ -1,39 +1,7 @@
 #include "CMenu.h"
 
 // !PROLOGUE BEGIN
-namespace {
-// 00414f17 passes the game object. Its packed slot array ends at 0x19c.
-#pragma pack(push, 1)
-struct SlotProfile {
-    uint playerId;
-    uchar profileByte;
-    uchar field5;
-    uchar field6;
-};
-
-struct PlayerSlot {
-    SlotProfile profile;
-    uchar state;
-    uchar unknown[5];
-};
-
-struct GameSlots {
-    uchar prefix[0x31];
-    SlotProfile defaults;
-    uchar middle[0x168 - 0x38];
-    PlayerSlot slots[4];
-};
-#pragma pack(pop)
-STATIC_ASSERT(sizeof(PlayerSlot) == 13);
-STATIC_ASSERT(sizeof(GameSlots) == 0x19c);
-
-// 0043acd6 passes the sender subobject at DirectPlay + 0x3c.
-struct DirectPlaySender {
-    uchar prefix[0x48];
-    void* directPlay;
-    uint playerId;
-};
-}
+#include "CDSBitmap.h"
 // !PROLOGUE END
 
 // !FUNC 0x00401050 BEGIN
@@ -62,28 +30,6 @@ uchar CMenu::CMenu_HideAllButtons() { STUB_BODY(); return 0; }
 
 
 
-// !FUNC 0x00412720 BEGIN
-/* 412720-41275A 0003A */
-void CMenu::CGame_InitPlayerSlotFromDefaults(int index) {
-    GameSlots* game = reinterpret_cast<GameSlots*>(this);
-    game->slots[index].profile.field5 = game->defaults.field5;
-    game->slots[index].profile.field6 = game->defaults.field6;
-    game->slots[index].profile.profileByte = game->defaults.profileByte;
-    game->slots[index].profile.playerId = game->defaults.playerId;
-}
-// !FUNC 0x00412720 END
-
-// !FUNC 0x00412760 BEGIN
-/* 412760-412771 00011 */
-uchar CMenu::CGame_GetSlotProfileByte(uchar index) {
-    return reinterpret_cast<GameSlots*>(this)->slots[index].profile.profileByte;
-}
-// !FUNC 0x00412760 END
-
-// !FUNC 0x00412780 BEGIN
-/* 412780-4127C2 00042 */
-uchar CMenu::CMenu_CleanupSlots(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00412780 END
 
 // !FUNC 0x004127d0 BEGIN
 /* 4127D0-4127F3 00023 */
@@ -135,7 +81,14 @@ uchar CMenu::CMenu_CloseCurrentSubScreen(char param_1) { STUB_BODY(); return 0; 
 
 // !FUNC 0x00423fa0 BEGIN
 /* 423FA0-424005 00065 */
-uchar CMenu::CMenu_SetButtonsHidden(char param_1) { STUB_BODY(); return 0; }
+void CMenu::CMenu_SetButtonsBright(bool bright) {
+    CDSBitmap* buttons[] = {switches[0], switches[1], tabs[1].normal, tabs[2].normal};
+    for (int i = 0; i < 4; ++i) {
+        CDSBitmap* button = buttons[i];
+        button->image->opacity = bright ? 255 : 80;
+        button->viewVtable()->invalidate(button, 0, false);
+    }
+}
 // !FUNC 0x00423fa0 END
 
 // !FUNC 0x00424080 BEGIN
@@ -220,24 +173,6 @@ void CMenu::CMenu_DetachChild(uchar param_1) { STUB_BODY(); }
 uchar CMenu::CMenu_DetachChildWithVisibility(int* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042d160 END
 
-// !FUNC 0x0043aba0 BEGIN
-/* 43ABA0-43ABB1 00011 */
-void CMenu::CDSDirectPlaySender_Bind(void* directPlay, uint playerId) {
-    DirectPlaySender* sender = reinterpret_cast<DirectPlaySender*>(this);
-    sender->directPlay = directPlay;
-    sender->playerId = playerId;
-}
-// !FUNC 0x0043aba0 END
-
-// !FUNC 0x0043abd0 BEGIN
-/* 43ABD0-43ABFC 0002C */
-uchar CMenu::CDSDirectPlay_InitializeConnection(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0043abd0 END
-
-// !FUNC 0x0043aca0 BEGIN
-/* 43ACA0-43ACDE 0003E */
-void CMenu::CDSDirectPlay_CreateLocalPlayer(uchar param_1) { STUB_BODY(); }
-// !FUNC 0x0043aca0 END
 
 // !FUNC 0x0043ae70 BEGIN
 /* 43AE70-43AF00 00090 */
