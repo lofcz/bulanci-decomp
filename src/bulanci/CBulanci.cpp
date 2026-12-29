@@ -6,8 +6,6 @@
 #include "CDSGZipStream.h"
 #include "CDSSimpleException.h"
 #include "CDSException.h"
-#include "CDSHeapBuffer.h"
-#include "CDSRegKeyException.h"
 #include "IDSStream.h"
 #include "CDSFlxFile.h"
 #include "CDSWav.h"
@@ -31,16 +29,13 @@ extern const wchar_t defaultLevel[];
 
 extern "C" __declspec(dllimport) wchar_t* __stdcall GetCommandLineW();
 
-extern "C" __declspec(dllimport) HANDLE __stdcall FindFirstFileW(const wchar_t*, WIN32_FIND_DATAW*);
-extern "C" __declspec(dllimport) BOOL __stdcall FindClose(HANDLE handle);
 const HANDLE INVALID_HANDLE_VALUE = reinterpret_cast<HANDLE>(-1);
 
-extern "C" __declspec(dllimport) long __stdcall RegOpenKeyExW(uint root, const wchar_t* subkey, DWORD options, uint access, uint* handle);
-extern "C" __declspec(dllimport) long __stdcall RegSetValueExW(uint handle, const wchar_t* name, DWORD reserved, DWORD type, const BYTE* data, DWORD size);
+extern "C" __declspec(dllimport) BOOL __stdcall DeleteFileW(const wchar_t* path);
 
-extern "C" __declspec(dllimport) long __stdcall RegQueryValueExW(uint, const wchar_t*, DWORD*, DWORD*, BYTE*, DWORD*);
-extern "C" __declspec(dllimport) long __stdcall RegCreateKeyExW(uint, const wchar_t*, DWORD, wchar_t*, DWORD, uint, void*, uint*, DWORD*);
-extern "C" __declspec(dllimport) long __stdcall RegCloseKey(uint handle);
+inline const wchar_t* FilePathOrEmpty(const CDsString& path) {
+    return path.Buffer() ? path.Buffer() : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004ae004);
+}
 
 // !PROLOGUE END
 
@@ -242,7 +237,21 @@ void CBulanci::ReleaseResourceBank(CDSPtrSlotVec* bank) {
 
 // !FUNC 0x00402c30 BEGIN
 /* 402C30-402DE3 001B3 */
-
+void CBulanci::ReleaseObject() {
+    if (cachedResource.value)
+        cachedResource.value->ReleaseObject();
+    cachedResource.value = 0;
+    CDsString pattern;
+    pattern.Format(L"%s*.tmp", CDsString::TempDirectory().Buffer());
+    CDSFileFind files(pattern);
+    while (files.Found()) {
+        DeleteFileW(FilePathOrEmpty(files.GetPath()));
+        files.Next();
+    }
+    for (int count = resourceBanks.size; count; )
+        ReleaseResourceBank(static_cast<CDSPtrSlotVec*>(resourceBanks.entries[--count]));
+    CDSApp::ReleaseObject();
+}
 // !FUNC 0x00402c30 END
 
 // !FUNC 0x00402df0 BEGIN
@@ -467,90 +476,6 @@ uchar CBulanci::CDSView_AdjustAnchoredEdge(int* param_1, int param_2, int param_
 void CBulanci::CDSRect_ClampToBounds(int* param_1, int* param_2) { STUB_BODY(); }
 // !FUNC 0x004332d0 END
 
-// !FUNC 0x00433320 BEGIN
-/* 433320-4333DA 000BA */
-void CDSFileFind::FindFirst(CDsString pattern) {
-    Close();
-    const wchar_t* name = pattern.Data();
-    if (!name)
-        name = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afe4c);
-    handle = FindFirstFileW(name, &data);
-    found = handle != INVALID_HANDLE_VALUE;
-    if (found)
-        directory = pattern.GetDirectory();
-}
-// !FUNC 0x00433320 END
-
-// !FUNC 0x00437e20 BEGIN
-/* 437E20-437ECF 000AF */
-void BulanciRegistry::Key::Open(uint root, CDsString subkey, uint access) {
-    const wchar_t* name = subkey.Data();
-    if (!name)
-        name = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004b00c8);
-    long result = RegOpenKeyExW(root, name, 0, access, &handle);
-    if (result) {
-        handle = 0;
-        CDSRegKeyException::ThrowFromWin32(result, subkey);
-    }
-    path = subkey;
-}
-// !FUNC 0x00437e20 END
-
-// !FUNC 0x00437f40 BEGIN
-/* 437F40-437FA2 00062 */
-uint BulanciRegistry::Key::ReadDword(const wchar_t* name) {
-    DWORD value, type;
-    DWORD size = sizeof(value);
-    long result = RegQueryValueExW(handle, name, 0, &type, reinterpret_cast<BYTE*>(&value), &size);
-    if (result)
-        ThrowRegKeyException(result, name);
-    if (type != 4 && type != 5)
-        ThrowRegKeyException(1012, name);
-    return value;
-}
-// !FUNC 0x00437f40 END
-
-// !FUNC 0x00437fe0 BEGIN
-/* 437FE0-4380C0 000E0 */
-void BulanciRegistry::Key::WriteBinary(const wchar_t* name, IDSStream* stream) {
-    longlong position = stream->TellPosition();
-    stream->Seek(0, 0);
-    uint length = static_cast<uint>(stream->GetSize());
-    CDSHeapBuffer bytes(length);
-    stream->ReadBytes(bytes.get(), length);
-    stream->Seek(position, 0);
-    const DWORD binary = 3;
-    long error = RegSetValueExW(handle, name, 0, binary, bytes.get(), length);
-    if (error)
-        ThrowRegKeyException(error, name);
-}
-// !FUNC 0x00437fe0 END
-
-// !FUNC 0x00438160 BEGIN
-/* 438160-4382BA 0015A */
-void BulanciRegistry::Key::ReadBinary(const wchar_t* name, IDSStream* stream) {
-    stream->SetSize(0);
-    BYTE buffer[2048];
-    DWORD size = sizeof(buffer);
-    DWORD type;
-    CDSHeapBuffer overflow;
-    long error = RegQueryValueExW(handle, name, 0, &type, buffer, &size);
-    if (error == 234) {
-        overflow.allocate(size);
-        error = RegQueryValueExW(handle, name, 0, &type, overflow.get(), &size);
-    }
-    if (error)
-        ThrowRegKeyException(error, name);
-    if (type != 3)
-        ThrowRegKeyException(1012, name);
-    if (overflow.get())
-        stream->WriteBytes(overflow.get(), size);
-    else
-        stream->WriteBytes(buffer, size);
-    stream->Seek(0, 0);
-}
-// !FUNC 0x00438160 END
-
 // !FUNC 0x004482f0 BEGIN
 /* 4482F0-448318 00028 */
 uchar CBulanci::swap() { STUB_BODY(); return 0; }
@@ -618,63 +543,12 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
 }
 // !FUNC 0x0040a440 END
 
-// !FUNC 0x00437ed0 BEGIN
-/* 437ED0-437F3D 0006D */
-void BulanciRegistry::Key::ThrowRegKeyException(long error, const wchar_t* name) {
-    CDsString fullPath;
-    fullPath.Format(L"%s\\%s", path.Data(), name);
-    CDSRegKeyException::ThrowFromWin32(error, fullPath);
-}
-// !FUNC 0x00437ed0 END
-
 // !FUNC 0x00401450 BEGIN
 /* 401450-4014AC 0005C */
 CDSFileFind::~CDSFileFind() {
     Close();
 }
 // !FUNC 0x00401450 END
-
-// !FUNC 0x004331e0 BEGIN
-/* 4331E0-4331F3 00013 */
-void CDSFileFind::Close() {
-    if (handle != INVALID_HANDLE_VALUE)
-        FindClose(handle);
-}
-// !FUNC 0x004331e0 END
-
-// !FUNC 0x00437fb0 BEGIN
-/* 437FB0-437FDF 0002F */
-void BulanciRegistry::Key::WriteDword(const wchar_t* name, uint value) {
-    const DWORD dword = 4;
-    long error = RegSetValueExW(handle, name, 0, dword, reinterpret_cast<const BYTE*>(&value), sizeof(value));
-    if (error)
-        ThrowRegKeyException(error, name);
-}
-// !FUNC 0x00437fb0 END
-
-// !FUNC 0x00437d60 BEGIN
-/* 437D60-437E1A 000BA */
-void BulanciRegistry::Key::Create(uint root, CDsString subkey, uint access) {
-    const wchar_t* name = subkey.Data();
-    if (!name)
-        name = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004b00c8);
-    DWORD disposition;
-    long result = RegCreateKeyExW(root, name, 0, 0, 0, access, 0, &handle, &disposition);
-    if (result) {
-        handle = 0;
-        CDSRegKeyException::ThrowFromWin32(result, subkey);
-    }
-    path = subkey;
-}
-// !FUNC 0x00437d60 END
-
-// !FUNC 0x00437b00 BEGIN
-/* 437B00-437B14 00014 */
-void BulanciRegistry::Key::Close() {
-    RegCloseKey(handle);
-    handle = 0;
-}
-// !FUNC 0x00437b00 END
 
 // !FUNC 0x004095b0 BEGIN
 /* 4095B0-409612 00062 */

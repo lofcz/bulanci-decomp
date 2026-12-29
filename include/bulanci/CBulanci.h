@@ -35,6 +35,9 @@ public:
 	/* 401280 */ static CGame* __stdcall GetCurrentGame();
 	// !DECL 0x00401280 END
 	CGame* GetGame() { return &game; }
+	// !DECL 0x00402290 BEGIN
+	/* 402290 */ void ShowSetupDialog(CDSView* parent);
+	// !DECL 0x00402290 END
 	// !DECL 0x00401050 BEGIN
 	/* 401050 */ uchar* GetLobbySettings();
 	// !DECL 0x00401050 END
