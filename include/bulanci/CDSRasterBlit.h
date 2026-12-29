@@ -10,9 +10,10 @@ namespace CDSRasterBlit {
     };
     enum {
         TableSize = FormatCount * FormatCount,
-        MaxPaletteEntries = 256,
+        MaxIndexBits = 8,
+        MaxPaletteEntries = 1 << MaxIndexBits,
         RgbMask = 0x00ffffff,
-        FullOpacity = 0x00ffffff
+        FullOpacity = RgbMask
     };
     enum {
         ChannelLevels = UCHAR_MAX + 1,

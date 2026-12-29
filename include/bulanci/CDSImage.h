@@ -23,7 +23,7 @@ struct CDSColor {
 
     int ColorDistanceL1(CDSColor color) const;
 };
-C_ASSERT(sizeof(CDSColor) == 4);
+C_ASSERT(sizeof(CDSColor) == sizeof(RGBQUAD));
 
 class __declspec(novtable) IDSImage : public IDSInterface {
 public:

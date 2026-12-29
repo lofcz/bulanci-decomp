@@ -4,7 +4,12 @@
 #include "CDSHeapBuffer.h"
 #include "CDSSimpleException.h"
 #include "IDSStream.h"
+#include <stddef.h>
 #include <string.h>
+
+C_ASSERT(offsetof(CDSColor, blue) == offsetof(RGBQUAD, rgbBlue));
+C_ASSERT(offsetof(CDSColor, green) == offsetof(RGBQUAD, rgbGreen));
+C_ASSERT(offsetof(CDSColor, red) == offsetof(RGBQUAD, rgbRed));
 
 static const WORD BitmapSignature = MAKEWORD('B', 'M');
 
@@ -56,8 +61,8 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
         colors = CDSRasterBlit::colorCounts[type];
     Allocate(info.biWidth, info.biHeight, type, false, colors);
     stream->Seek(start + info.biSize + sizeof(file), IDSStream::SeekFromStart);
-    if (info.biBitCount <= 8)
-        stream->ReadBytes(GetPaletteEntries(), colors * sizeof(RGBQUAD));
+    if (info.biBitCount <= CDSRasterBlit::MaxIndexBits)
+        stream->ReadBytes(GetPaletteEntries(), BitmapPaletteBytes(colors));
 
     int rows = dimensions.y;
     uchar* row = GetColorPlane() + stride * rows;
@@ -115,7 +120,7 @@ void CDSBmpImage::Serialize(IDSStream* stream) {
         CDSBmpImage aligned(dimensions, format, false);
         if (HasPalette()) {
             const int count = colorCount;
-            memcpy(aligned.GetPaletteEntries(), GetPaletteEntries(), count * sizeof(RGBQUAD));
+            memcpy(aligned.GetPaletteEntries(), GetPaletteEntries(), BitmapPaletteBytes(count));
         }
 #if !defined(_MSC_VER) || !defined(_M_IX86)
         memset(aligned.GetColorPlane(), 0, aligned.stride * dimensions.y);
@@ -140,16 +145,16 @@ void CDSBmpImage::Serialize(IDSStream* stream) {
     int colors = 0;
     if (HasPalette())
         colors = colorCount;
-    const uint dibSize = stride * dimensions.y + colors * sizeof(RGBQUAD) + info.biSize;
+    const uint dibSize = stride * dimensions.y + BitmapPaletteBytes(colors) + info.biSize;
     BITMAPFILEHEADER file;
     file.bfType = BitmapSignature;
     file.bfSize = sizeof(file) + dibSize;
     file.bfReserved1 = file.bfReserved2 = 0;
-    file.bfOffBits = sizeof(file) + info.biSize + colors * sizeof(RGBQUAD);
+    file.bfOffBits = sizeof(file) + info.biSize + BitmapPaletteBytes(colors);
     stream->WriteValue(file);
     stream->WriteValue(info);
     if (HasPalette())
-        stream->WriteBytes(GetPaletteEntries(), colors * sizeof(RGBQUAD));
+        stream->WriteBytes(GetPaletteEntries(), BitmapPaletteBytes(colors));
 
     int rows = dimensions.y;
     uchar* row = GetColorPlane() + stride * rows;

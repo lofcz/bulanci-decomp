@@ -7,7 +7,7 @@
 #include <string.h>
 
 int CDSRasterBlit::colorCounts[CDSRasterBlit::FormatCount] = {
-    2, 4, 16, 256, 1 << 16, 1 << 24, 1 << 24, -1
+    2, 4, 16, CDSRasterBlit::MaxPaletteEntries, 1 << 16, 1 << 24, 1 << 24, -1
 };
 uint CDSRasterBlit::bitsPerPixel[CDSRasterBlit::FormatCount] = {
     1, 2, 4, 8, 16, 24, 32, 0
@@ -267,7 +267,7 @@ CDSRasterBlit::Format IDSImage::MapBitCountToFormat(int bitCount) {
 
 int IDSImage::ComputeBufferSize(bool omitPalette) {
     if (colorCount && format <= CDSRasterBlit::Indexed8)
-        return stride * dimensions.y + (omitPalette ? 0 : colorCount * sizeof(CDSColor));
+        return stride * dimensions.y + (omitPalette ? 0 : BitmapPaletteBytes(colorCount));
     return stride * dimensions.y;
 }
 
@@ -314,7 +314,7 @@ uchar* IDSImage::GetColorPlane() {
     if (!data)
         return NULL;
     if (HasPalette())
-        return data + colorCount * sizeof(CDSColor);
+        return data + BitmapPaletteBytes(colorCount);
     return data;
 }
 

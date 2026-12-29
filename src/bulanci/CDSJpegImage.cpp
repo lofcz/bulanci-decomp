@@ -7,14 +7,16 @@
 #include "CDSSimpleException.h"
 
 struct CDSJpegImage::PoolBlock {
-    enum { Alignment = 8, DefaultSize = 32 * 1024 };
+    enum { AllocationUnit = 8, DefaultSize = 32 * 1024 };
 
     PoolBlock* next;
     size_t available;
     size_t capacity;
 
+    size_t PayloadUsed() const { return capacity - available - sizeof(PoolBlock); }
+
     uchar* Allocate(size_t bytes) {
-        uchar* result = reinterpret_cast<uchar*>(this) + capacity - available;
+        uchar* result = reinterpret_cast<uchar*>(this + 1) + PayloadUsed();
         available -= bytes;
         return result;
     }
@@ -80,6 +82,8 @@ struct CDSJpegImage::JpegDestination : jpeg_destination_mgr {
     }
 };
 
+C_ASSERT(sizeof(JSAMPLE) * RGB_PIXELSIZE == sizeof(RGBTRIPLE));
+C_ASSERT(RGB_RED == 0 && RGB_GREEN == 1 && RGB_BLUE == 2);
 C_ASSERT(sizeof(jpeg_error_mgr) == 0x3c);
 C_ASSERT(sizeof(CDSJpegImage::JpegMemory) == 0x48);
 C_ASSERT(sizeof(CDSJpegImage::JpegSource) == 0x38);
@@ -246,7 +250,7 @@ void CDSJpegImage::FreePool(j_common_ptr context, int pool) {
     PoolBlock* block = memory->pools[pool];
     while (block) {
         PoolBlock* next = block->next;
-        memory->bytesUsed -= block->capacity - block->available - sizeof(PoolBlock);
+        memory->bytesUsed -= block->PayloadUsed();
         dsAllocator.Free(block);
         block = next;
     }
@@ -311,11 +315,12 @@ void CDSJpegImage::BindSource(j_decompress_ptr context, IDSStream* stream, int s
 void* CDSJpegImage::AllocatePool(j_common_ptr context, int pool, size_t bytes) {
     JpegMemory* memory = JpegMemory::From(context);
     PoolBlock* block = memory->pools[pool];
-    bytes = (bytes + PoolBlock::Alignment - 1) & ~(PoolBlock::Alignment - 1);
+    bytes = (bytes + PoolBlock::AllocationUnit - 1) & ~(PoolBlock::AllocationUnit - 1);
     if (!block || block->available < bytes) {
         size_t size = PoolBlock::DefaultSize;
-        if (bytes + sizeof(PoolBlock) >= size)
-            size = bytes + sizeof(PoolBlock);
+        const size_t required = bytes + sizeof(PoolBlock);
+        if (required >= size)
+            size = required;
         PoolBlock* next;
         try {
             next = static_cast<PoolBlock*>(dsAllocator.Allocate(size));
@@ -400,8 +405,8 @@ extern "C" void jinit_memory_mgr(j_common_ptr context) {
     memory->max_alloc_chunk = 0;
     memory->max_memory_to_use = 0;
     memory->bytesUsed = 0;
-    memory->pools[JPOOL_PERMANENT] = NULL;
-    memory->pools[JPOOL_IMAGE] = NULL;
+    for (int pool = JPOOL_PERMANENT; pool < JPOOL_NUMPOOLS; ++pool)
+        memory->pools[pool] = NULL;
     memory->sampleArrays = NULL;
     memory->blockArrays = NULL;
     context->mem = memory;
