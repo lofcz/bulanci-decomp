@@ -1,7 +1,7 @@
 #include "ATL.h"
 
 // !PROLOGUE BEGIN
-uint (__stdcall *PTR_AtlGetThreadACPThunk_004afbfc)() = ATL::_AtlGetThreadACPThunk;
+uint (__stdcall *getThreadCodePage)() = ATL::_AtlGetThreadACPThunk;
 
 struct OSVERSIONINFOA {
     DWORD dwOSVersionInfoSize;
@@ -55,8 +55,8 @@ uint __stdcall ATL::_AtlGetThreadACPThunk() {
     uint (__stdcall *getCodePage)() =
         version.dwPlatformId == VER_PLATFORM_WIN32_NT && version.dwMajorVersion >= 5
         ? _AtlGetThreadACP : _AtlGetThreadACPFake;
-    InterlockedExchange(reinterpret_cast<long*>(&PTR_AtlGetThreadACPThunk_004afbfc),
+    InterlockedExchange(reinterpret_cast<long*>(&getThreadCodePage),
                         reinterpret_cast<long>(getCodePage));
-    return PTR_AtlGetThreadACPThunk_004afbfc();
+    return getThreadCodePage();
 }
 // !FUNC 0x004288ef END

@@ -76,7 +76,7 @@ CDSDirectPlaySender::CDSDirectPlaySender() {
 // !FUNC 0x0043b130 BEGIN
 /* 43B130-43B136 00006 */
 ClassRegEntry* CDSDirectPlaySender::GetObjectClassTable() {
-    return &DAT_004b83dc;
+    return &directPlaySenderClass;
 }
 // !FUNC 0x0043b130 END
 
@@ -135,15 +135,15 @@ void* __cdecl CDSDirectPlaySender::CreateObject() {
 // !FUNC 0x0043b200 END
 
 // !FUNC 0x0047d8c0 BEGIN
-ClassRegEntry DAT_004b83dc(0x47, &DAT_004b7bfc, CDSDirectPlaySender::CreateObject);
+ClassRegEntry directPlaySenderClass(0x47, &objectClass, CDSDirectPlaySender::CreateObject);
 // !FUNC 0x0047d8c0 END
 
 // !FUNC 0x0047ecc0 BEGIN
-// Compiler-generated cleanup for DAT_004b83dc.
+// Compiler-generated cleanup for directPlaySenderClass.
 // !FUNC 0x0047ecc0 END
 
 // !FUNC 0x0047d8f0 BEGIN
-CDSInterfaceLink directPlaySenderRunnableLink(&DAT_004b83dc, &DAT_004b8588,
+CDSInterfaceLink directPlaySenderRunnableLink(&directPlaySenderClass, &runnableInterface,
     CastClassInterface<CDSDirectPlaySender, IDSRunnable>);
 // !FUNC 0x0047d8f0 END
 

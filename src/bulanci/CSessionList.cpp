@@ -56,7 +56,7 @@ CSessionList::CSessionList() : CWindow(ViewRect(0, 0, 335, 244), true) {
 // !FUNC 0x0040c530 BEGIN
 /* 40C530-40C536 00006 */
 ClassRegEntry* CSessionList::GetObjectClassTable() {
-    return &DAT_004b34fc;
+    return &sessionListClass;
 }
 // !FUNC 0x0040c530 END
 
@@ -105,9 +105,9 @@ void __cdecl CSessionList::AppendEnumSession(const CDSDirectPlay::Session* sessi
 // !FUNC 0x0040f380 END
 
 // !FUNC 0x0047b560 BEGIN
-ClassRegEntry DAT_004b34fc(0x7e3, &DAT_004b335c, CSessionList::CreateObject);
+ClassRegEntry sessionListClass(0x7e3, &windowClass, CSessionList::CreateObject);
 // !FUNC 0x0047b560 END
 
 // !FUNC 0x0047e010 BEGIN
-// Compiler-generated cleanup for DAT_004b34fc.
+// Compiler-generated cleanup for sessionListClass.
 // !FUNC 0x0047e010 END

@@ -3,7 +3,7 @@
 
 // !FUNC 0x0047d300 BEGIN
 /* 47D300-47D322 00022 */
-ClassRegEntry apiExceptionClass(0x1a, &DAT_004b81c0, CDSApiException::CreateObject);
+ClassRegEntry apiExceptionClass(0x1a, &exceptionClass, CDSApiException::CreateObject);
 // !FUNC 0x0047d300 END
 
 // !FUNC 0x0047ea80 BEGIN

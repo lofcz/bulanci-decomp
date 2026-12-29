@@ -7,17 +7,17 @@
 #include "CGaming.h"
 #include "CDSClassRegistry.h"
 
-uint DAT_004aefb8[GameDirection::Count * GameDirection::Count] = {
+uint directionalDeathTracks[GameDirection::Count * GameDirection::Count] = {
     0x10129, 0x1012a, 0, 0,
     0x1012b, 0x1012c, 0, 0,
     0, 0, 0x1012e, 0x1012d,
     0, 0, 0x10128, 0x10127
 };
-uint DAT_004aeff8[GameDirection::Count] = { 0x100ce, 0x100d0, 0x100d2, 0x100cc };
-uint DAT_004af008[GameDirection::Count] = { 0x100cf, 0x100d1, 0x100d3, 0x100cd };
+uint blastDeathTracks[GameDirection::Count] = { 0x100ce, 0x100d0, 0x100d2, 0x100cc };
+uint vampireDeathTracks[GameDirection::Count] = { 0x100cf, 0x100d1, 0x100d3, 0x100cd };
 
 // !FUNC 0x0047bcf0 BEGIN
-ClassRegEntry deathClass(CDeath::ClassId, &DAT_004b3768, CDeath::CreateObject);
+ClassRegEntry deathClass(CDeath::ClassId, &animClass, CDeath::CreateObject);
 // !FUNC 0x0047bcf0 END
 
 // !FUNC 0x0047e290 BEGIN
@@ -82,24 +82,24 @@ void CDeath::BindAnimation() {
     uint resourceId;
     uint facing;
     if (blastDeath) {
-        resourceId = DAT_004aeff8[hitDirection];
+        resourceId = blastDeathTracks[hitDirection];
         facing = hitDirection;
         if (actor->IsVampireSlot())
-            resourceId = DAT_004af008[hitDirection];
+            resourceId = vampireDeathTracks[hitDirection];
     } else {
         uint index = hitDirection + actor->player.CurrentTrack() * GameDirection::Count;
         if (hitDirection < GameDirection::Up) {
-            while (!DAT_004aefb8[index])
+            while (!directionalDeathTracks[index])
                 index -= GameDirection::Count;
         } else {
-            while (!DAT_004aefb8[index])
+            while (!directionalDeathTracks[index])
                 index += GameDirection::Count;
         }
         facing = index / GameDirection::Count;
-        resourceId = DAT_004aefb8[index];
+        resourceId = directionalDeathTracks[index];
     }
     actor->SetFacingTrack(facing, false);
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     SequenceRef sequence(resources->GetResource(resourceId, NULL));
     if (blastDeath)
         collisionEndFrame = 3;

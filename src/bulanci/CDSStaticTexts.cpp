@@ -10,7 +10,7 @@ CDSClassRegistry textsInterface(8);
 // !FUNC 0x0047e6b0 END
 
 // !FUNC 0x0047c870 BEGIN
-ClassRegEntry staticTextsClass(8, &DAT_004b7bfc, CDSStaticTexts::CreateObject);
+ClassRegEntry staticTextsClass(8, &objectClass, CDSStaticTexts::CreateObject);
 // !FUNC 0x0047c870 END
 
 // !FUNC 0x0047e6c0 BEGIN

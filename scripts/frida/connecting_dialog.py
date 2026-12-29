@@ -26,7 +26,7 @@ METHODS = {
     "receive": (0x43AB70, "?Receive@CDSDirectPlay@@QAEJPAIPAX0@Z"),
     "post": (0x42F390, "?PostEvent@IDSEventHandler@@QAE_NGGII@Z"),
     "free": (0x42F720, "?Free@CDSAllocator@@QAEXPAX@Z"),
-    "allocator": (0x4B7C94, "_DAT_004b7c94"),
+    "allocator": (0x4B7C94, "_dsAllocator"),
 }
 
 AGENT = """
@@ -249,8 +249,8 @@ def rebuild(leaf, reference):
         "__ehhandler$" + METHODS["poll"][1]: 0x476AC0,
         "??0CDsString@@QAE@XZ": 0x409010,
         "?ReceivePlayerState@CGaming@@QAEXEEABUPoint@IDSImage@@@Z": 0x4209F0,
-        "_DAT_004b3b8c": 0x4B3B8C,
-        "_PTR_DAT_004aef78": 0x4AEF78,
+        "_modalView": 0x4B3B8C,
+        "_bonusKeySequences": 0x4AEF78,
         "?gameTexts@@3VCDSStaticTexts@@A": 0x4AFBB4,
         METHODS["dispatch"][1]: METHODS["dispatch"][0],
     })

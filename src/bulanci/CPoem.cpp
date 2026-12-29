@@ -3,7 +3,7 @@
 #include "CDSGZipStream.h"
 
 // !FUNC 0x0047b350 BEGIN
-ClassRegEntry poemClass(0x7fb, &DAT_004b7bfc, CPoem::CreateObject);
+ClassRegEntry poemClass(CPoem::ClassId, &objectClass, CPoem::CreateObject);
 // !FUNC 0x0047b350 END
 
 // !FUNC 0x0047df60 BEGIN
@@ -11,7 +11,7 @@ ClassRegEntry poemClass(0x7fb, &DAT_004b7bfc, CPoem::CreateObject);
 // !FUNC 0x0047df60 END
 
 // !FUNC 0x0047b380 BEGIN
-CDSInterfaceLink poemReferenced(&poemClass, &DAT_004b7c20,
+CDSInterfaceLink poemReferenced(&poemClass, &referencedInterface,
     CastClassInterface<CPoem, IDSReferenced>);
 // !FUNC 0x0047b380 END
 
@@ -20,7 +20,7 @@ CDSInterfaceLink poemReferenced(&poemClass, &DAT_004b7c20,
 // !FUNC 0x0047df70 END
 
 // !FUNC 0x0047b3b0 BEGIN
-CDSInterfaceLink poemResource(&poemClass, &DAT_004b7f04,
+CDSInterfaceLink poemResource(&poemClass, &resourceInterface,
     CastClassInterface<CPoem, IDSResource>);
 // !FUNC 0x0047b3b0 END
 
@@ -29,7 +29,7 @@ CDSInterfaceLink poemResource(&poemClass, &DAT_004b7f04,
 // !FUNC 0x0047df80 END
 
 // !FUNC 0x0047b3e0 BEGIN
-CDSInterfaceLink poemStreamable(&poemClass, &DAT_004b7cd8,
+CDSInterfaceLink poemStreamable(&poemClass, &streamableInterface,
     CastClassInterface<CPoem, IDSStreamable>);
 // !FUNC 0x0047b3e0 END
 

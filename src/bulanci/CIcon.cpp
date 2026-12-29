@@ -6,7 +6,7 @@
 #include "CDSAudioPlayer.h"
 
 // !FUNC 0x0047b320 BEGIN
-ClassRegEntry iconClass(0x809, &DAT_004b3bac, CIcon::CreateObject);
+ClassRegEntry iconClass(0x809, &viewClass, CIcon::CreateObject);
 // !FUNC 0x0047b320 END
 
 // !FUNC 0x0047df50 BEGIN
@@ -46,7 +46,7 @@ void CIcon::Render() {
         image->opacity = 128;
     }
 
-    CDSImage::Raster* target = &static_cast<CDSApp*>(DAT_004b3b88)->backBuffer;
+    CDSImage::Raster* target = &dsApp->backBuffer;
     target->BlitDispatch(&screenBounds, image, 0, 0);
     if (viewFlags & Disabled)
         image->opacity = 255;
@@ -105,13 +105,13 @@ CIcon::CIcon(CDSImage::Point origin, ushort message, const uint* resources) {
     bounds.left = origin.x;
     bounds.top = origin.y;
     command = message;
-    CDSApp::ResourceProvider* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    CDSApp::ResourceProvider* catalog = dsApp->resources;
     for (int i = 0; i < 3; ++i) {
         CDSObject* object = catalog->GetResource(resources[i], 0);
         if (states[i].image)
             states[i].image->Release();
         if (object)
-            states[i].image = static_cast<IDSImage*>(object->CheckedCast(DAT_004b8268.id));
+            states[i].image = static_cast<IDSImage*>(object->CheckedCast(imageInterfaceType.id));
         if (i == 0) {
             const CDSImage::Point& size = states[0]->dimensions;
             int bottom = bounds.top + size.y;

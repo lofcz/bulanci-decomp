@@ -70,7 +70,7 @@ bool IDSEventHandler::PostEvent(ushort category, ushort message, uint first, uin
     // Q14: Set the queue destination before the final payload word.
     event.target = this;
     event.second = second;
-    return DAT_004b7bf0->CDSQueue_Push(&event);
+    return eventQueue->CDSQueue_Push(&event);
 }
 // !FUNC 0x0042f390 END
 
@@ -80,6 +80,6 @@ bool IDSEventHandler::PostEvent(CDSEventRecord* event) {
     if (!(eventMask & event->category))
         return false;
     event->target = this;
-    return DAT_004b7bf0->CDSQueue_Push(event);
+    return eventQueue->CDSQueue_Push(event);
 }
 // !FUNC 0x0042f3e0 END

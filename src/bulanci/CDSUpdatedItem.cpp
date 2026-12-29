@@ -6,15 +6,15 @@
 #include "_Globals.h"
 
 static inline uint SchedulerTimeMs() {
-    return DAT_004b3bd8;
+    return elapsedMilliseconds;
 }
 // !PROLOGUE END
 
-CDSCollection* DAT_004b7be8;
-uint DAT_004b7bec;
+CDSCollection* updatedItems;
+uint updateClientCount;
 
 // !FUNC 0x0047c8d0 BEGIN
-ClassRegEntry updatedItemClass(CDSUpdatedItem::ClassId, &DAT_004b7bfc, CDSUpdatedItem::CreateObject);
+ClassRegEntry updatedItemClass(CDSUpdatedItem::ClassId, &objectClass, CDSUpdatedItem::CreateObject);
 // !FUNC 0x0047c8d0 END
 
 // !FUNC 0x0047e6e0 BEGIN
@@ -42,19 +42,19 @@ ClassRegEntry* CDSUpdatedItem::GetObjectClassTable() {
 
 // !FUNC 0x0042f060 BEGIN
 IDSUpdated::IDSUpdated() {
-    if (!DAT_004b7be8)
-        DAT_004b7be8 = new CDSCollection;
+    if (!updatedItems)
+        updatedItems = new CDSCollection;
     registration.owner = this;
-    int vacancy = DAT_004b7be8->count;
+    int vacancy = updatedItems->count;
     while (vacancy--) {
-        if (!DAT_004b7be8->items[vacancy])
+        if (!updatedItems->items[vacancy])
             break;
     }
     if (vacancy == -1)
-        DAT_004b7be8->CDSCollection_InsertKeyed(&registration, 0, true);
+        updatedItems->CDSCollection_InsertKeyed(&registration, 0, true);
     else
-        DAT_004b7be8->items[vacancy] = &registration;
-    ++DAT_004b7bec;
+        updatedItems->items[vacancy] = &registration;
+    ++updateClientCount;
     dispatching = false;
 }
 // !FUNC 0x0042f060 END
@@ -62,11 +62,11 @@ IDSUpdated::IDSUpdated() {
 // !FUNC 0x0042f140 BEGIN
 IDSUpdated::~IDSUpdated() {
     Scheduler_ClearSlots();
-    int index = DAT_004b7be8->CDSCollection_FindKeyIndex(&registration, 0);
-    DAT_004b7be8->items[index] = 0;
-    if (--DAT_004b7bec == 0) {
-        DAT_004b7be8->ReleaseObject();
-        DAT_004b7be8 = 0;
+    int index = updatedItems->CDSCollection_FindKeyIndex(&registration, 0);
+    updatedItems->items[index] = 0;
+    if (--updateClientCount == 0) {
+        updatedItems->ReleaseObject();
+        updatedItems = 0;
     }
 }
 // !FUNC 0x0042f140 END
@@ -80,7 +80,7 @@ bool IDSUpdated::Scheduler_IsSlotLive(uint index) {
 // !FUNC 0x0042eaa0 END
 
 inline void IDSUpdated::FreeSlot(uint index) {
-    DAT_004b7c94.Free(slots.entries[index]);
+    dsAllocator.Free(slots.entries[index]);
     slots.entries[index] = 0;
 }
 
@@ -130,13 +130,13 @@ void IDSUpdated::Scheduler_EnsureCapacity(uint count) {
 
 // !FUNC 0x0042ebf0 BEGIN
 void IDSUpdated::Scheduler_PulseTasks() {
-    if (!DAT_004b7be8)
+    if (!updatedItems)
         return;
-    for (uint i = DAT_004b7be8->count; i != 0; ) {
+    for (uint i = updatedItems->count; i != 0; ) {
         --i;
-        if (!DAT_004b7be8)
+        if (!updatedItems)
             break;
-        CDSUpdatedItem* item = static_cast<CDSUpdatedItem*>(DAT_004b7be8->items[i]);
+        CDSUpdatedItem* item = static_cast<CDSUpdatedItem*>(updatedItems->items[i]);
         if (item) {
             item->owner->dispatching = true;
             item->owner->Scheduler_DispatchDueEvents();
@@ -161,7 +161,7 @@ IDSUpdated::EventSlot* IDSUpdated::Scheduler_RegisterEventSlot(uint index, uint 
     Scheduler_EnsureCapacity(index + 1);
     Scheduler_FreeSlotIfLive(index);
     void*& entry = slots.entries[index];
-    EventSlot* slot = static_cast<EventSlot*>(DAT_004b7c94.Allocate(sizeof(EventSlot)));
+    EventSlot* slot = static_cast<EventSlot*>(dsAllocator.Allocate(sizeof(EventSlot)));
     entry = slot;
     slot->lastFireMs = (flags & EventSlot::TrackTime) ? SchedulerTimeMs() : 0;
     slot->delayMs = delayMs;

@@ -17,7 +17,7 @@ CLoadingLevel::CLoadingLevel() : CWindow(ViewRect(0, 0, 250, 75), true) {
 // !FUNC 0x0040e100 BEGIN
 /* 40E100-40E106 00006 */
 ClassRegEntry* CLoadingLevel::GetObjectClassTable() {
-    return &DAT_004b3618;
+    return &loadingLevelClass;
 }
 // !FUNC 0x0040e100 END
 
@@ -38,9 +38,9 @@ void CLoadingLevel::SetProgress(uint value, uint maximum) {
 // !FUNC 0x0040abc0 END
 
 // !FUNC 0x0047b830 BEGIN
-ClassRegEntry DAT_004b3618(0x7fe, &DAT_004b335c, CLoadingLevel::CreateObject);
+ClassRegEntry loadingLevelClass(0x7fe, &windowClass, CLoadingLevel::CreateObject);
 // !FUNC 0x0047b830 END
 
 // !FUNC 0x0047e100 BEGIN
-// Compiler-generated cleanup for DAT_004b3618.
+// Compiler-generated cleanup for loadingLevelClass.
 // !FUNC 0x0047e100 END

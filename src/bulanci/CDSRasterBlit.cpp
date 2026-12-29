@@ -375,7 +375,7 @@ namespace CDSRasterBlit {
 
 #define BLEND_COLUMN                                          \
     __asm { shl eax, 1 }                                      \
-    __asm { add eax, DAT_004b84f8 }                           \
+    __asm { add eax, alphaBlendTable }                           \
     __asm { mov [esp - 4], eax }
 
 #define BLEND_CHANNEL(channel)                                \

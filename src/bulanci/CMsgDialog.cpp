@@ -5,7 +5,7 @@
 #include "CStaticText.h"
 
 // !FUNC 0x0047b5c0 BEGIN
-ClassRegEntry messageDialogClass(0x7e5, &DAT_004b335c,
+ClassRegEntry messageDialogClass(0x7e5, &windowClass,
     CMsgDialog::CreateObject);
 // !FUNC 0x0047b5c0 END
 
@@ -59,7 +59,7 @@ void* CMsgDialog::CreateObject() {
 // !FUNC 0x0040f2c0 BEGIN
 ushort CMsgDialog::ShowModal(CDsString text) {
     CMsgDialog dialog(text, 0);
-    return dialog.CDSView_DoModal(DAT_004b3b88);
+    return dialog.CDSView_DoModal(dsApp);
 }
 // !FUNC 0x0040f2c0 END
 

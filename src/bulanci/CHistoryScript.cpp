@@ -6,7 +6,7 @@
 #include "CMovieView.h"
 
 // !FUNC 0x0047bfc0 BEGIN
-ClassRegEntry historyScriptClass(0x802, &DAT_004b82dc, CHistoryScript::CreateObject);
+ClassRegEntry historyScriptClass(0x802, &scriptClass, CHistoryScript::CreateObject);
 // !FUNC 0x0047bfc0 END
 
 // !FUNC 0x0047e3a0 BEGIN
@@ -14,7 +14,7 @@ ClassRegEntry historyScriptClass(0x802, &DAT_004b82dc, CHistoryScript::CreateObj
 // !FUNC 0x0047e3a0 END
 
 // !FUNC 0x0047bff0 BEGIN
-CDSInterfaceLink historyScriptReferenced(&historyScriptClass, &DAT_004b7c20,
+CDSInterfaceLink historyScriptReferenced(&historyScriptClass, &referencedInterface,
     CastClassInterface<CHistoryScript, IDSReferenced>);
 // !FUNC 0x0047bff0 END
 
@@ -23,7 +23,7 @@ CDSInterfaceLink historyScriptReferenced(&historyScriptClass, &DAT_004b7c20,
 // !FUNC 0x0047e3b0 END
 
 // !FUNC 0x0047c020 BEGIN
-CDSInterfaceLink historyScriptResource(&historyScriptClass, &DAT_004b7f04,
+CDSInterfaceLink historyScriptResource(&historyScriptClass, &resourceInterface,
     CastClassInterface<CHistoryScript, IDSResource>);
 // !FUNC 0x0047c020 END
 
@@ -122,7 +122,7 @@ int CHistoryScript::HhBuildHistoryBitmapWidget(CDSScript* script) {
     origin.x = stream.ReadSubExpr();
     origin.y = stream.ReadSubExpr();
     CDSImage::RasterRef image(
-        static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(stream.ReadI32(), 0));
+        dsApp->resources->GetResource(stream.ReadI32(), 0));
     return reinterpret_cast<int>(new CDSBitmap(origin.x, origin.y, image));
 }
 // !FUNC 0x00423530 END

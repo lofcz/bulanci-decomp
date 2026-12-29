@@ -3,8 +3,8 @@
 #include "CDSBlit.h"
 
 extern "C" {
-    void* DAT_004b84f8 = 0;
+    void* alphaBlendTable = 0;
     __declspec(dllexport) void __cdecl UseBlendTable(void* table) {
-        DAT_004b84f8 = table;
+        alphaBlendTable = table;
     }
 }

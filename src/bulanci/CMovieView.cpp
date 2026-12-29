@@ -4,7 +4,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047c050 BEGIN
-ClassRegEntry movieViewClass(0x80e, &DAT_004b830c, CMovieView::CreateObject);
+ClassRegEntry movieViewClass(0x80e, &dsBitmapClass, CMovieView::CreateObject);
 // !FUNC 0x0047c050 END
 
 // !FUNC 0x0047e3d0 BEGIN
@@ -17,7 +17,7 @@ void CMovieView::StopPlayback() {
     if (player) {
         player->CDSAudioVideoPlayer_Stop();
         while (player)
-            static_cast<CDSApp*>(DAT_004b3b88)->PumpTick();
+            dsApp->PumpTick();
     }
 }
 // !FUNC 0x00422630 END
@@ -122,14 +122,14 @@ void CMovieView::OnMouseDown(const int*, ushort) {
 /* 4236A0-423811 00171 */
 CMovieView::CMovieView(int x, int y, uint fallbackImageId, uint imageId, uint movieId)
     : CDSBitmap(x, y, 0) {
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     player = 0;
     try {
         CDSObject* imageResource = resources->GetResource(imageId, 0);
         if (poster.image)
             poster.image->Release();
         if (imageResource)
-            poster.image = static_cast<CDSImage::Raster*>(imageResource->CheckedCast(DAT_004b8268.id));
+            poster.image = static_cast<CDSImage::Raster*>(imageResource->CheckedCast(imageInterfaceType.id));
         CDSObject* movieResource = resources->GetResource(movieId, 0);
         if (movie.resource)
             movie.resource->ReleaseObject();
@@ -144,7 +144,7 @@ CMovieView::CMovieView(int x, int y, uint fallbackImageId, uint imageId, uint mo
         if (poster.image)
             poster.image->Release();
         if (fallback)
-            poster.image = static_cast<CDSImage::Raster*>(fallback->CheckedCast(DAT_004b8268.id));
+            poster.image = static_cast<CDSImage::Raster*>(fallback->CheckedCast(imageInterfaceType.id));
     }
     SetImage(poster.image);
     EnableEvents(0x278);

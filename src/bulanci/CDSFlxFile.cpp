@@ -69,14 +69,14 @@ static inline void DecodeRun(int length, const uchar*& source, uchar*& dest) {
 // !PROLOGUE END
 
 // !FUNC 0x0047cdd0 BEGIN
-ClassRegEntry flxFileClass(0x34, &DAT_004b7bfc, CDSFlxFile::CreateObject);
+ClassRegEntry flxFileClass(0x34, &objectClass, CDSFlxFile::CreateObject);
 // !FUNC 0x0047cdd0 END
 
 // !FUNC 0x0047e8b0 BEGIN
 // !FUNC 0x0047e8b0 END
 
 // !FUNC 0x0047ce00 BEGIN
-CDSInterfaceLink flxFileVideoSource(&flxFileClass, &DAT_004b836c,
+CDSInterfaceLink flxFileVideoSource(&flxFileClass, &videoSourceInterface,
     CastClassInterface<CDSFlxFile, IDSVideoSource>);
 // !FUNC 0x0047ce00 END
 
@@ -84,7 +84,7 @@ CDSInterfaceLink flxFileVideoSource(&flxFileClass, &DAT_004b836c,
 // !FUNC 0x0047e8c0 END
 
 // !FUNC 0x0047ce30 BEGIN
-CDSInterfaceLink flxFileReferenced(&flxFileClass, &DAT_004b7c20,
+CDSInterfaceLink flxFileReferenced(&flxFileClass, &referencedInterface,
     CastClassInterface<CDSFlxFile, IDSReferenced>);
 // !FUNC 0x0047ce30 END
 
@@ -92,7 +92,7 @@ CDSInterfaceLink flxFileReferenced(&flxFileClass, &DAT_004b7c20,
 // !FUNC 0x0047e8d0 END
 
 // !FUNC 0x0047ce60 BEGIN
-CDSInterfaceLink flxFileStreamable(&flxFileClass, &DAT_004b7cd8,
+CDSInterfaceLink flxFileStreamable(&flxFileClass, &streamableInterface,
     CastClassInterface<CDSFlxFile, IDSStreamable>);
 // !FUNC 0x0047ce60 END
 
@@ -103,7 +103,7 @@ CDSInterfaceLink flxFileStreamable(&flxFileClass, &DAT_004b7cd8,
 // !FUNC 0x0043c7b0 END
 
 // !FUNC 0x0047ce90 BEGIN
-CDSInterfaceLink flxFileResource(&flxFileClass, &DAT_004b7f04,
+CDSInterfaceLink flxFileResource(&flxFileClass, &resourceInterface,
     CastClassInterface<CDSFlxFile, IDSResource>);
 // !FUNC 0x0047ce90 END
 
@@ -115,7 +115,7 @@ CDSInterfaceLink flxFileResource(&flxFileClass, &DAT_004b7f04,
 
 // !FUNC 0x00428da0 BEGIN
 CDSClassRegistry* IDSVideoSource::GetInterfaceTypeInfo() {
-    return &DAT_004b836c;
+    return &videoSourceInterface;
 }
 // !FUNC 0x00428da0 END
 

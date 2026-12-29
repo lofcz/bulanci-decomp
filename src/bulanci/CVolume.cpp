@@ -7,7 +7,7 @@
 
 // !FUNC 0x0040be30 BEGIN
 ClassRegEntry* CVolume::GetObjectClassTable() {
-    return &DAT_004b36a4;
+    return &volumeClass;
 }
 // !FUNC 0x0040be30 END
 
@@ -73,7 +73,7 @@ void CVolume::OnMouseDown(const int* point, ushort buttons) {
 // !FUNC 0x0040fc00 END
 
 // !FUNC 0x0047b980 BEGIN
-ClassRegEntry DAT_004b36a4(0x80b, &DAT_004b3314, CVolume::CreateObject);
+ClassRegEntry volumeClass(0x80b, &scrollBarClass, CVolume::CreateObject);
 // !FUNC 0x0047b980 END
 
 // !FUNC 0x0047e170 BEGIN

@@ -62,7 +62,7 @@ CDSEventRecord* CDSQueue::Peek(int offset) {
 // !FUNC 0x0042ee20 END
 
 inline void CDSQueue::ResizeStorage(int size) {
-    records = static_cast<CDSEventRecord*>(DAT_004b7c94.Reallocate(records, size * sizeof(*records)));
+    records = static_cast<CDSEventRecord*>(dsAllocator.Reallocate(records, size * sizeof(*records)));
 }
 
 // !FUNC 0x0042ee40 BEGIN
@@ -91,11 +91,11 @@ bool CDSQueue::Init(int newCapacity) {
 
 // !FUNC 0x0042f410 BEGIN
 bool CDSQueue::HasPendingEvent() {
-    if (!DAT_004b7bf0)
+    if (!eventQueue)
         return false;
-    int remaining = DAT_004b7bf0->count;
+    int remaining = eventQueue->count;
     while (remaining) {
-        CDSQueue* queue = DAT_004b7bf0;
+        CDSQueue* queue = eventQueue;
         if (queue->Peek(0)->target)
             break;
         queue->PopDiscard();
@@ -107,38 +107,38 @@ bool CDSQueue::HasPendingEvent() {
 
 // !FUNC 0x0042f460 BEGIN
 void CDSQueue::DispatchOneEvent() {
-    if (DAT_004b7bf0 && DAT_004b7bf0->count) {
+    if (eventQueue && eventQueue->count) {
         CDSEventRecord event;
-        DAT_004b7bf0->Pop(&event);
+        eventQueue->Pop(&event);
         if (event.target)
             event.target->CDSView_DispatchEvent(&event);
     }
 }
 // !FUNC 0x0042f460 END
 
-CDSQueue* DAT_004b7bf0;
+CDSQueue* eventQueue;
 int IDSEventHandler::handlerCount;
 
 // !FUNC 0x0042f640 BEGIN
 IDSEventHandler::IDSEventHandler() : eventMask(0) {
     if (!handlerCount++) {
-        DAT_004b7bf0 = new CDSQueue;
-        DAT_004b7bf0->Init(CDSQueue::DefaultCapacity);
+        eventQueue = new CDSQueue;
+        eventQueue->Init(CDSQueue::DefaultCapacity);
     }
 }
 // !FUNC 0x0042f640 END
 
 // !FUNC 0x0042f690 BEGIN
 IDSEventHandler::~IDSEventHandler() {
-    int remaining = DAT_004b7bf0->GetCount();
+    int remaining = eventQueue->GetCount();
     while (remaining) {
-        CDSEventRecord* event = DAT_004b7bf0->Peek(--remaining);
+        CDSEventRecord* event = eventQueue->Peek(--remaining);
         if (event->target == this)
             event->target = 0;
     }
     if (--handlerCount == 0) {
-        delete DAT_004b7bf0;
-        DAT_004b7bf0 = 0;
+        delete eventQueue;
+        eventQueue = 0;
     }
 }
 // !FUNC 0x0042f690 END

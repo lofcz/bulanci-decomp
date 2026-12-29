@@ -13,15 +13,15 @@ STATIC_ASSERT(sizeof(CDSWorkingThread) == 0x20);
 // !PROLOGUE END
 
 // !FUNC 0x0047ddc0 BEGIN
-CDSClassRegistry DAT_004b8588(12); // IDSRunnable
+CDSClassRegistry runnableInterface(12); // IDSRunnable
 // !FUNC 0x0047ddc0 END
 
 // !FUNC 0x0047ee70 BEGIN
-// VC8 generates the exit callback for DAT_004b8588.
+// VC8 generates the exit callback for runnableInterface.
 // !FUNC 0x0047ee70 END
 
 // !FUNC 0x0047dde0 BEGIN
-ClassRegEntry workingThreadClass(0x12, &DAT_004b7bfc, CDSWorkingThread::CreateObject);
+ClassRegEntry workingThreadClass(0x12, &objectClass, CDSWorkingThread::CreateObject);
 // !FUNC 0x0047dde0 END
 
 // !FUNC 0x0047ee80 BEGIN
@@ -29,7 +29,7 @@ ClassRegEntry workingThreadClass(0x12, &DAT_004b7bfc, CDSWorkingThread::CreateOb
 // !FUNC 0x0047ee80 END
 
 // !FUNC 0x0047de10 BEGIN
-CDSInterfaceLink workingThreadRunnable(&workingThreadClass, &DAT_004b8588,
+CDSInterfaceLink workingThreadRunnable(&workingThreadClass, &runnableInterface,
     CastClassInterface<CDSWorkingThread, IDSRunnable>);
 // !FUNC 0x0047de10 END
 
@@ -40,7 +40,7 @@ CDSInterfaceLink workingThreadRunnable(&workingThreadClass, &DAT_004b8588,
 // !FUNC 0x0043b120 BEGIN
 /* 43B120-43B126 00006 */
 CDSClassRegistry* IDSRunnable::GetInterfaceTypeInfo() {
-    return &DAT_004b8588;
+    return &runnableInterface;
 }
 // !FUNC 0x0043b120 END
 

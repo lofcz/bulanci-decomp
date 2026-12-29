@@ -14,14 +14,14 @@ static const CGaming::ShotOrigin mineOffsets[GameDirection::Count] = {
 };
 
 // !FUNC 0x0047be10 BEGIN
-ClassRegEntry mineClass(CMina::ClassId, &DAT_004b3768, CMina::CreateObject);
+ClassRegEntry mineClass(CMina::ClassId, &animClass, CMina::CreateObject);
 // !FUNC 0x0047be10 END
 
 // !FUNC 0x0047e2f0 BEGIN
 // !FUNC 0x0047e2f0 END
 
 // !FUNC 0x0047be40 BEGIN
-CDSInterfaceLink mineUpdated(&mineClass, &DAT_004b7c40,
+CDSInterfaceLink mineUpdated(&mineClass, &updatedInterface,
     CastClassInterface<CMina, IDSUpdated>);
 // !FUNC 0x0047be40 END
 
@@ -125,7 +125,7 @@ CMina::CMina(CBulanek* owner) {
     point.y += owner->GetBounds().top;
     bounds.SetOrigin(point);
     CDSStreamReference<IDSVideoSource> sequence(
-        static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(MineSequence, NULL), DAT_004b836c);
+        dsApp->resources->GetResource(MineSequence, NULL), videoSourceInterface);
     BindSequence(sequence);
     SetTrack(0, 1, NULL);
     SetDepthOffset(MineDepth);
@@ -140,8 +140,8 @@ CMina::CMina(CGaming* gaming, int x, int y) {
     zone = 0;
     armed = false;
 
-    CDSObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(MineSequence, NULL);
-    CDSStreamReference<IDSVideoSource> sequence(resource, DAT_004b836c);
+    CDSObject* resource = dsApp->resources->GetResource(MineSequence, NULL);
+    CDSStreamReference<IDSVideoSource> sequence(resource, videoSourceInterface);
     const IDSImage::Point& dimensions = sequence->dimensions;
     CDSImage::Point origin(x - dimensions.x / 2, y - dimensions.y - 2);
     bounds.SetOrigin(origin);

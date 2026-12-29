@@ -12,7 +12,7 @@
 #include "_Globals.h"
 
 // !FUNC 0x0047be70 BEGIN
-ClassRegEntry explosionClass(CExplosion::ClassId, &DAT_004b3768, CExplosion::CreateObject);
+ClassRegEntry explosionClass(CExplosion::ClassId, &animClass, CExplosion::CreateObject);
 // !FUNC 0x0047be70 END
 
 // !FUNC 0x0047e310 BEGIN
@@ -74,7 +74,7 @@ CExplosion::CExplosion(const RECT* source, uchar owner) {
     EnableEvents(CDSEventRecord::Notify);
     ownerSlot = owner;
     CDSStreamReference<IDSVideoSource> sequence(
-        static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(ExplosionSequence, NULL), DAT_004b836c);
+        dsApp->resources->GetResource(ExplosionSequence, NULL), videoSourceInterface);
     BindSequence(sequence);
     SetTrack(0, 1, NULL);
 

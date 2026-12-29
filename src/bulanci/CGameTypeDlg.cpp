@@ -57,7 +57,7 @@ void CGameTypeDlg::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint
 
 // !FUNC 0x0040bc00 BEGIN
 ClassRegEntry* CGameTypeDlg::GetObjectClassTable() {
-    return &DAT_004b35c8;
+    return &gameTypeDialogClass;
 }
 // !FUNC 0x0040bc00 END
 
@@ -103,9 +103,9 @@ CGameTypeDlg::CGameTypeDlg(const CGame* game)
 // !FUNC 0x0040d930 END
 
 // !FUNC 0x0047b770 BEGIN
-ClassRegEntry DAT_004b35c8(0x7f7, &DAT_004b335c, CGameTypeDlg::CreateObject);
+ClassRegEntry gameTypeDialogClass(0x7f7, &windowClass, CGameTypeDlg::CreateObject);
 // !FUNC 0x0047b770 END
 
 // !FUNC 0x0047e0c0 BEGIN
-// Compiler-generated cleanup for DAT_004b35c8.
+// Compiler-generated cleanup for gameTypeDialogClass.
 // !FUNC 0x0047e0c0 END

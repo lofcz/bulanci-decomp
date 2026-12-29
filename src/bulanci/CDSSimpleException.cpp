@@ -3,7 +3,7 @@
 
 // !FUNC 0x0047d330 BEGIN
 /* 47D330-47D352 00022 */
-ClassRegEntry simpleExceptionClass(6, &DAT_004b81c0, CDSSimpleException::CreateObject);
+ClassRegEntry simpleExceptionClass(6, &exceptionClass, CDSSimpleException::CreateObject);
 // !FUNC 0x0047d330 END
 
 // !FUNC 0x0047ea90 BEGIN

@@ -7,11 +7,11 @@
 extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
 
 // !FUNC 0x0047d2b0 BEGIN
-ClassRegEntry DAT_004b81c0(0x4, &DAT_004b7bfc, 0);
+ClassRegEntry exceptionClass(0x4, &objectClass, 0);
 // !FUNC 0x0047d2b0 END
 
 // !FUNC 0x0047ea60 BEGIN
-// VC8 generates the exit callback for DAT_004b81c0.
+// VC8 generates the exit callback for exceptionClass.
 // !FUNC 0x0047ea60 END
 
 // !FUNC 0x0042fff0 BEGIN
@@ -35,7 +35,7 @@ CDSException::CDSException() {
 // !FUNC 0x00434a30 BEGIN
 /* 434A30-434A36 00006 */
 ClassRegEntry* CDSException::GetObjectClassTable() {
-    return &DAT_004b81c0;
+    return &exceptionClass;
 }
 // !FUNC 0x00434a30 END
 

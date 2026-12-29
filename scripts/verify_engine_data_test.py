@@ -42,7 +42,7 @@ class EngineDataTest(unittest.TestCase):
             verify_all(self.entries, self.objects, records=[dict(rows[0], offsets=[0])])
         entries = self.entries.copy()
         owner = entries[0x4212b0]
-        entries[0x4212b0] = dict(owner, bindings=dict(owner["bindings"], _DAT_004829b0=0x4829d0))
+        entries[0x4212b0] = dict(owner, bindings=dict(owner["bindings"], _rocketMuzzleOffsets=0x4829d0))
         with self.assertRaisesRegex(ValueError, "unverified external caller"):
             verify_all(entries, self.objects, records=rows)
 
@@ -145,7 +145,7 @@ class EngineDataTest(unittest.TestCase):
                 verify_all(self.entries, self.objects, records=rows)
 
     def test_padding_is_not_part_of_the_bits_per_pixel_array(self):
-        row = next(r for r in self.rows if r["symbol"] == "_DAT_004b0050")
+        row = next(r for r in self.rows if r["symbol"] == "_imageBitsPerPixel")
         result = verify_all(self.entries, self.objects, records=[row])
         self.assertEqual(result["data_bytes"], 32)
         self.assertEqual(result["sections"][0]["va"], 0x4b0050)

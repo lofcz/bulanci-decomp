@@ -25,7 +25,7 @@ static const uint playerSequences[] = { 0x100b4, 0x100b5, 0x100b6, 0x100b7 };
 static ushort localCommands[] = { 210, 211, 212 };
 
 // !FUNC 0x0047b680 BEGIN
-ClassRegEntry startGame2Class(0x7e7, &DAT_004b335c, CStartGame2::CreateObject);
+ClassRegEntry startGame2Class(0x7e7, &windowClass, CStartGame2::CreateObject);
 // !FUNC 0x0047b680 END
 
 // !FUNC 0x0047e070 BEGIN
@@ -33,7 +33,7 @@ ClassRegEntry startGame2Class(0x7e7, &DAT_004b335c, CStartGame2::CreateObject);
 // !FUNC 0x0047e070 END
 
 // !FUNC 0x0047b6b0 BEGIN
-CDSInterfaceLink startGame2Updated(&startGame2Class, &DAT_004b7c40,
+CDSInterfaceLink startGame2Updated(&startGame2Class, &updatedInterface,
     CastClassInterface<CStartGame2, IDSUpdated>);
 // !FUNC 0x0047b6b0 END
 
@@ -238,7 +238,7 @@ void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
         return;
     }
     case 236:
-        static_cast<CBulanci*>(DAT_004b3b88)->ShowSetupDialog(this);
+        static_cast<CBulanci*>(dsApp)->ShowSetupDialog(this);
         return;
     default:
         CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
@@ -259,7 +259,7 @@ CStartGame2::CStartGame2(CGame* owner)
     uchar firstLocal = owner->FirstLocalPlayer();
     uchar localCount = owner->LocalPlayerCount();
     EnableOptions(0x40);
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     uint palette[256];
     for (int i = 0; i < 256; ++i)
         palette[i] = 0xffffffff;

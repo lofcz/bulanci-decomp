@@ -4,7 +4,7 @@
 #include "CStaticText.h"
 
 // !FUNC 0x0047b4d0 BEGIN
-ClassRegEntry scoreItemClass(0x812, &DAT_004b7cb8, CScoreItem::CreateObject);
+ClassRegEntry scoreItemClass(0x812, &chainedClass, CScoreItem::CreateObject);
 // !FUNC 0x0047b4d0 END
 
 // !FUNC 0x0047dfe0 BEGIN

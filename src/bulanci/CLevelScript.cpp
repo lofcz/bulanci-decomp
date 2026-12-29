@@ -58,21 +58,21 @@ STATIC_ASSERT(sizeof(levelOpcodes) / sizeof(levelOpcodes[0]) == 58);
 // !PROLOGUE END
 
 // !FUNC 0x0047b410 BEGIN
-ClassRegEntry levelScriptClass(CLevelScript::ClassId, &DAT_004b82dc, CLevelScript::CreateObject);
+ClassRegEntry levelScriptClass(CLevelScript::ClassId, &scriptClass, CLevelScript::CreateObject);
 // !FUNC 0x0047b410 END
 
 // !FUNC 0x0047b440 BEGIN
-CDSInterfaceLink levelScriptReferenced(&levelScriptClass, &DAT_004b7c20,
+CDSInterfaceLink levelScriptReferenced(&levelScriptClass, &referencedInterface,
     CastClassInterface<CLevelScript, IDSReferenced>);
 // !FUNC 0x0047b440 END
 
 // !FUNC 0x0047b470 BEGIN
-CDSInterfaceLink levelScriptResource(&levelScriptClass, &DAT_004b7f04,
+CDSInterfaceLink levelScriptResource(&levelScriptClass, &resourceInterface,
     CastClassInterface<CLevelScript, IDSResource>);
 // !FUNC 0x0047b470 END
 
 // !FUNC 0x0047b4a0 BEGIN
-CDSInterfaceLink levelScriptUpdated(&levelScriptClass, &DAT_004b7c40,
+CDSInterfaceLink levelScriptUpdated(&levelScriptClass, &updatedInterface,
     CastClassInterface<CLevelScript, IDSUpdated>);
 // !FUNC 0x0047b4a0 END
 
@@ -575,7 +575,7 @@ int CLevelScript::OpPlayAnim(CDSScript* script) {
 int CLevelScript::OpSeekAnim(CDSScript* script) {
     CAnim* anim = reinterpret_cast<CAnim*>(script->ReadSubExpr());
     int frame = script->ReadSubExpr();
-    if (anim && anim->GetObjectClassTable()->Contains(&DAT_004b3768)) {
+    if (anim && anim->GetObjectClassTable()->Contains(&animClass)) {
         anim->player.SeekToFrame(frame);
         return reinterpret_cast<int>(anim);
     }
@@ -745,7 +745,7 @@ int CLevelScript::OpGetTimerData(CDSScript* script) {
 /* 418A00-418A48 00048 */
 int CLevelScript::OpIsAnimationPlaying(CDSScript* script) {
     CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
-    if (!view || !view->GetObjectClassTable()->Contains(&DAT_004b3768))
+    if (!view || !view->GetObjectClassTable()->Contains(&animClass))
         return 0;
     IDSUpdated::EventSlot* slot = static_cast<CAnim*>(view)->player.Scheduler_GetEventSlot(0);
     return (slot->flags & IDSUpdated::EventSlot::Suspended) != IDSUpdated::EventSlot::Suspended;
@@ -812,7 +812,7 @@ int CLevelScript::OpCollectionInsert(CDSScript* script) {
 /* 418B60-418BD6 00076 */
 int CLevelScript::OpGetResource(CDSScript* script) {
     try {
-        CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
+        CBulanci* app = static_cast<CBulanci*>(dsApp);
         return reinterpret_cast<int>(app->game.GetResource(script->ReadI32()));
     } catch (CDSException*) {
         return 0;
@@ -889,7 +889,7 @@ int CLevelScript::OpCreateBitmap(CDSScript* script) {
     CLevelScript* level = static_cast<CLevelScript*>(script);
     int x = level->ReadSubExpr();
     int y = level->ReadSubExpr();
-    CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
+    CBulanci* app = static_cast<CBulanci*>(dsApp);
     CDSObject* resource = app->game.GetResource(level->ReadI32());
     CDSImage::RasterRef image(resource);
     return reinterpret_cast<int>(new CBitmap(x, y, image));
@@ -899,7 +899,7 @@ int CLevelScript::OpCreateBitmap(CDSScript* script) {
 // !FUNC 0x0041d8f0 BEGIN
 /* 41D8F0-41D988 00098 */
 int CLevelScript::OpLoadPreface(CDSScript* script) {
-    CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
+    CBulanci* app = static_cast<CBulanci*>(dsApp);
     CDSObject* resource = app->game.GetResource(script->ReadI32());
     CDSImage::RasterRef image(resource);
     CGaming* gaming = static_cast<CLevelScript*>(script)->gaming;
@@ -917,7 +917,7 @@ int CLevelScript::OpSetViewImage(CDSScript* script) {
     uint resourceId = level->ReadI32();
     if (view) {
         CDSImage::Raster* destination = view->image;
-        CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
+        CBulanci* app = static_cast<CBulanci*>(dsApp);
         CDSObject* resource = app->game.GetResource(resourceId);
         CDSImage::RasterRef source(resource);
         destination->CopyMaskPlane(static_cast<uchar*>(source->GetColorPlane()));
@@ -1061,7 +1061,7 @@ int CLevelScript::OpCreateAnim(CDSScript* script) {
     uchar count = level->ReadU8();
     while (count) {
         --count;
-        CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
+        CBulanci* app = static_cast<CBulanci*>(dsApp);
         CDSObject* resource = app->game.GetResource(level->ReadI32());
         SequenceRef sequence(resource);
         anim->BindSequence(sequence.source);

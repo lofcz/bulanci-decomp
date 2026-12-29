@@ -3,7 +3,7 @@
 #include "CMenu.h"
 
 // !FUNC 0x0047c080 BEGIN
-ClassRegEntry historyViewClass(0x80f, &DAT_004b3bac, CHistoryView::CreateObject);
+ClassRegEntry historyViewClass(0x80f, &viewClass, CHistoryView::CreateObject);
 // !FUNC 0x0047c080 END
 
 // !FUNC 0x0047e3e0 BEGIN

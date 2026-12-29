@@ -7,7 +7,7 @@
 #include "CDSStaticTexts.h"
 
 // !FUNC 0x0047b5f0 BEGIN
-ClassRegEntry startGame1Class(0x7d9, &DAT_004b335c, CStartGame1::CreateObject);
+ClassRegEntry startGame1Class(0x7d9, &windowClass, CStartGame1::CreateObject);
 // !FUNC 0x0047b5f0 END
 
 // !FUNC 0x0047e040 BEGIN
@@ -15,7 +15,7 @@ ClassRegEntry startGame1Class(0x7d9, &DAT_004b335c, CStartGame1::CreateObject);
 // !FUNC 0x0047e040 END
 
 // !FUNC 0x0047b620 BEGIN
-CDSInterfaceLink startGame1Updated(&startGame1Class, &DAT_004b7c40,
+CDSInterfaceLink startGame1Updated(&startGame1Class, &updatedInterface,
     CastClassInterface<CStartGame1, IDSUpdated>);
 // !FUNC 0x0047b620 END
 
@@ -67,7 +67,7 @@ void CStartGame1::OnTimer(uint) {
     if (modalChild) {
         if (modalChild->IsVisible())
             modalChild->Hide();
-        else if (DAT_004b3b8c == parent)
+        else if (modalView == parent)
             modalChild->Show();
     }
 }

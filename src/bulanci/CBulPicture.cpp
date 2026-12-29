@@ -4,7 +4,7 @@
 #include "CDSApp.h"
 
 // !FUNC 0x0047b6e0 BEGIN
-ClassRegEntry bulPictureClass(0x7e8, &DAT_004b3bac, CBulPicture::CreateObject);
+ClassRegEntry bulPictureClass(0x7e8, &viewClass, CBulPicture::CreateObject);
 // !FUNC 0x0047b6e0 END
 
 // !FUNC 0x0047e090 BEGIN
@@ -43,7 +43,7 @@ void CBulPicture::Render() {
         options[0] |= Alpha;
     }
     CDSImage::Raster* source = surface.image;
-    static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer()->BlitDispatch(&screenBounds, source, 0, options);
+    dsApp->GetBackBuffer()->BlitDispatch(&screenBounds, source, 0, options);
 }
 // !FUNC 0x0040b050 END
 
@@ -99,11 +99,11 @@ CBulPicture::CBulPicture(int x, int y, uchar teamIndex, uint resourceId) {
     CDSRect& rect = bounds;
     rect.left = x;
     rect.top = y;
-    CDSObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(resourceId, 0);
+    CDSObject* resource = dsApp->resources->GetResource(resourceId, 0);
     if (surface.image)
         surface.image->Release();
     if (resource)
-        surface.image = static_cast<CDSImage::Raster*>(resource->CheckedCast(DAT_004b8268.id));
+        surface.image = static_cast<CDSImage::Raster*>(resource->CheckedCast(imageInterfaceType.id));
     const CDSImage::Point& size = surface->dimensions;
     const long right = rect.left + size.x;
     const long bottom = rect.top + size.y;

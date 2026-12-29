@@ -6,7 +6,7 @@
 #include "CIcon.h"
 
 // !FUNC 0x0047bea0 BEGIN
-ClassRegEntry helpDlgClass(0x818, &DAT_004b335c, CHelpDlg::CreateObject);
+ClassRegEntry helpDlgClass(0x818, &windowClass, CHelpDlg::CreateObject);
 // !FUNC 0x0047bea0 END
 
 // !FUNC 0x0047e340 BEGIN
@@ -30,7 +30,7 @@ void CHelpDlg::LoadHelpPage(int requested) {
     }
     if (requested != -1) {
         page = requested;
-        CDSApp::ResourceProvider* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+        CDSApp::ResourceProvider* resources = dsApp->resources;
         script = static_cast<CHelpScript*>(resources->GetResource(reinterpret_cast<uint>(pages[page]), 0));
         script->Detach();
 
@@ -86,7 +86,7 @@ static const uint lastPageImages[] = { 0x10041, 0x10040, 0x10042 };
 CHelpDlg::CHelpDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
     page = -1;
     pageView = 0;
-    CDSApp::ResourceProvider* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    CDSApp::ResourceProvider* resources = dsApp->resources;
     int count = resources->GetCount();
     int i = 0;
     while (i < count) {

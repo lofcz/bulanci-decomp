@@ -26,7 +26,7 @@ namespace {
     };
 }
 
-uint DAT_004af90c[6] = {
+uint menuTabImages[6] = {
     StartImage, StartSelectedImage, HistoryImage, HistorySelectedImage, ExitImage, ExitSelectedImage
 };
 
@@ -39,10 +39,10 @@ void CMenu::CloseCurrentSubScreen(bool restoreTab) {
     if (currentScreen) {
         switch (activeTab) {
         case StartTab:
-            currentScreen->SaveViewData(static_cast<CBulanci*>(DAT_004b3b88)->GetLobbySettings());
+            currentScreen->SaveViewData(static_cast<CBulanci*>(dsApp)->GetLobbySettings());
             break;
         case HistoryTab:
-            static_cast<CBulanci*>(DAT_004b3b88)->GetGame()->Settings().historyPage =
+            static_cast<CBulanci*>(dsApp)->GetGame()->Settings().historyPage =
                 static_cast<CHistoryDlg*>(currentScreen)->PageIndex();
             break;
         }
@@ -116,7 +116,7 @@ CMenu::CMenu() {}
 
 // !FUNC 0x004245b0 BEGIN
 ClassRegEntry* CMenu::GetObjectClassTable() {
-    return &DAT_004b3984;
+    return &menuClass;
 }
 // !FUNC 0x004245b0 END
 
@@ -202,7 +202,7 @@ void CMenu::DispatchHotkey(ushort command, int sample) {
 
 // !FUNC 0x00425870 BEGIN
 void CMenu::LoadBackgroundResource(uint resource) {
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     CDSImage::RasterRef image(resources->GetResource(resource, 0));
     if (background) {
         DetachChild(background);
@@ -240,7 +240,7 @@ void CMenu::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint sec
         LoadBackgroundResource(HistoryBackground);
         currentScreen = new CHistoryDlg;
         static_cast<CHistoryDlg*>(currentScreen)->LoadHistoryPage(
-            static_cast<CBulanci*>(DAT_004b3b88)->GetGame()->Settings().historyPage);
+            static_cast<CBulanci*>(dsApp)->GetGame()->Settings().historyPage);
         CDSView_AddChild(currentScreen, animations[0]);
         CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
             CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::HistorySample, 0, 0, true), false);
@@ -259,7 +259,7 @@ void CMenu::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint sec
         break;
     case GameEvent::OpenSession:
         CloseCurrentSubScreen(false);
-        static_cast<CBulanci*>(DAT_004b3b88)->OpenNetworkSession();
+        static_cast<CBulanci*>(dsApp)->OpenNetworkSession();
         break;
     case GameEvent::SessionReady:
         DispatchHotkey(GameEvent::Play, CDSAudioBank::PlaySample);
@@ -284,7 +284,7 @@ CMenu::CMenu(uint screen, bool score, bool) {
     EnableOptions(MenuOptions);
     showScore = score;
 
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     CDSImage::RasterRef frame(resources->GetResource(MenuFrame, 0));
     CDSView_AddChild(foreground = new CDSBitmap(0, 0, frame), 0);
     CDSView_AddChild(switches[StartTab] = new CSwitch(35, 37, SwitchGroup, GameEvent::ShowStartGame), 0);
@@ -293,17 +293,17 @@ CMenu::CMenu(uint screen, bool score, bool) {
 
     CDSImage::RasterRef image;
     CDSView_AddChild(tabs[StartTab].normal = new CDSBitmap(100, 55,
-        image.AssignResource(resources->GetResource(DAT_004af90c[0], 0))), 0);
+        image.AssignResource(resources->GetResource(menuTabImages[0], 0))), 0);
     CDSView_AddChild(tabs[StartTab].selected = new CDSBitmap(100, 55,
-        image.AssignResource(resources->GetResource(DAT_004af90c[1], 0))), 0);
+        image.AssignResource(resources->GetResource(menuTabImages[1], 0))), 0);
     CDSView_AddChild(tabs[HistoryTab].normal = new CDSBitmap(100, 139,
-        image.AssignResource(resources->GetResource(DAT_004af90c[2], 0))), 0);
+        image.AssignResource(resources->GetResource(menuTabImages[2], 0))), 0);
     CDSView_AddChild(tabs[HistoryTab].selected = new CDSBitmap(100, 139,
-        image.AssignResource(resources->GetResource(DAT_004af90c[3], 0))), 0);
+        image.AssignResource(resources->GetResource(menuTabImages[3], 0))), 0);
     CDSView_AddChild(tabs[ExitTab].normal = new CDSBitmap(100, 223,
-        image.AssignResource(resources->GetResource(DAT_004af90c[4], 0))), 0);
+        image.AssignResource(resources->GetResource(menuTabImages[4], 0))), 0);
     CDSView_AddChild(tabs[ExitTab].selected = new CDSBitmap(100, 223,
-        image.AssignResource(resources->GetResource(DAT_004af90c[5], 0))), 0);
+        image.AssignResource(resources->GetResource(menuTabImages[5], 0))), 0);
     tabs[StartTab].selected->Hide();
     tabs[HistoryTab].selected->Hide();
     tabs[ExitTab].selected->Hide();
@@ -356,7 +356,7 @@ void CMenu::UpdateDayNight(bool force) {
 // !FUNC 0x00425400 END
 
 // !FUNC 0x0047c170 BEGIN
-ClassRegEntry DAT_004b3984(CMenu::ClassId, &DAT_004b3bac, CMenu::CreateObject);
+ClassRegEntry menuClass(CMenu::ClassId, &viewClass, CMenu::CreateObject);
 // !FUNC 0x0047c170 END
 
 // !FUNC 0x0047e430 BEGIN

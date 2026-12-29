@@ -90,7 +90,7 @@ CDSDirectPlay::CDSDirectPlay() {
 // !FUNC 0x0043b2d0 BEGIN
 /* 43B2D0-43B2D6 00006 */
 ClassRegEntry* CDSDirectPlay::GetObjectClassTable() {
-    return &DAT_004b83c8;
+    return &directPlayClass;
 }
 // !FUNC 0x0043b2d0 END
 
@@ -270,9 +270,9 @@ void* __cdecl CDSDirectPlay::CreateObject() {
 // !FUNC 0x0043b590 END
 
 // !FUNC 0x0047d890 BEGIN
-ClassRegEntry DAT_004b83c8(0x38, &DAT_004b7bfc, CDSDirectPlay::CreateObject);
+ClassRegEntry directPlayClass(0x38, &objectClass, CDSDirectPlay::CreateObject);
 // !FUNC 0x0047d890 END
 
 // !FUNC 0x0047ecb0 BEGIN
-// Compiler-generated cleanup for DAT_004b83c8.
+// Compiler-generated cleanup for directPlayClass.
 // !FUNC 0x0047ecb0 END

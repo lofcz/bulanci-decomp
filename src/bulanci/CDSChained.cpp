@@ -6,15 +6,15 @@ STATIC_ASSERT(sizeof(CDSChained) == 0x10);
 // !PROLOGUE END
 
 // !FUNC 0x0047c970 BEGIN
-ClassRegEntry DAT_004b7cb8(0x50, &DAT_004b7bfc, CDSChained::CreateObject);
+ClassRegEntry chainedClass(0x50, &objectClass, CDSChained::CreateObject);
 // !FUNC 0x0047c970 END
 
 // !FUNC 0x0047e730 BEGIN
-// VC8 generates the exit callback for DAT_004b7cb8.
+// VC8 generates the exit callback for chainedClass.
 // !FUNC 0x0047e730 END
 
 // !FUNC 0x0047c9a0 BEGIN
-CDSInterfaceLink chainedStreamable(&DAT_004b7cb8, &DAT_004b7cd8,
+CDSInterfaceLink chainedStreamable(&chainedClass, &streamableInterface,
     CastClassInterface<CDSChained, IDSStreamable>);
 // !FUNC 0x0047c9a0 END
 
@@ -32,7 +32,7 @@ void* CDSChained::CreateObject() {
 // !FUNC 0x004032c0 BEGIN
 /* 4032C0-4032C6 00006 */
 ClassRegEntry* CDSChained::GetObjectClassTable() {
-    return &DAT_004b7cb8;
+    return &chainedClass;
 }
 // !FUNC 0x004032c0 END
 

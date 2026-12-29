@@ -15,7 +15,7 @@ CLevelList::CLevelList() : CListBox(ViewRect(30, 270, 230, 440), 190, 0) {}
 // !FUNC 0x0040b120 BEGIN
 /* 40B120-40B126 00006 */
 ClassRegEntry* CLevelList::GetObjectClassTable() {
-    return &DAT_004b36b8;
+    return &levelListClass;
 }
 // !FUNC 0x0040b120 END
 
@@ -35,7 +35,7 @@ void CLevelList::RenderItem(const RECT& bounds, const CItemInfo* entry) {
     area.left += 5;
     area.right -= 2;
     const wchar_t* text = item->Text() ? item->Text() : emptyListText;
-    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSApp* app = dsApp;
     CDSImage::Raster* raster = app->GetBackBuffer();
     font.value->LayOutAndRender(
         text, &area, raster, &style.flags);
@@ -64,9 +64,9 @@ void CLevelList::SelectLevel(CDsString name) {
 // !FUNC 0x0040d3f0 END
 
 // !FUNC 0x0047b9b0 BEGIN
-ClassRegEntry DAT_004b36b8(0x80c, &DAT_004b33e0, CLevelList::CreateObject);
+ClassRegEntry levelListClass(0x80c, &listBoxClass, CLevelList::CreateObject);
 // !FUNC 0x0047b9b0 END
 
 // !FUNC 0x0047e180 BEGIN
-// Compiler-generated cleanup for DAT_004b36b8.
+// Compiler-generated cleanup for levelListClass.
 // !FUNC 0x0047e180 END

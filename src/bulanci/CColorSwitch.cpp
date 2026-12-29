@@ -4,7 +4,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047b890 BEGIN
-ClassRegEntry colorSwitchClass(0x805, &DAT_004b3bac, CColorSwitch::Create);
+ClassRegEntry colorSwitchClass(0x805, &viewClass, CColorSwitch::Create);
 // !FUNC 0x0047b890 END
 
 // !FUNC 0x0047e120 BEGIN
@@ -70,7 +70,7 @@ void CColorSwitch::Render() {
     CDSRect area(0, 0, 0, 0);
     area.SetOrigin(screenBounds.left + 1, screenBounds.top + 1);
     area.SetCorner(area.left + SwatchWidth, area.top + colorStrip->dimensions.y);
-    IDSImage* canvas = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    IDSImage* canvas = dsApp->GetBackBuffer();
     for (; i < playerCount; ++i) {
         uchar color = game->GetPlayerColor(firstPlayer + i);
         CDSRect source(0, 0, 0, 0);
@@ -113,7 +113,7 @@ void* __cdecl CColorSwitch::Create() {
 // !FUNC 0x004100d0 BEGIN
 CColorSwitch::CColorSwitch(int x, int y, CGame* owner) {
     game = owner;
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     colorStrip.AssignResource(resources->GetResource(ColorStripImage, 0));
     bounds.SetOrigin(x, y);
     bounds.right = bounds.left + game->LocalPlayerCount() * SwatchStep + 1;

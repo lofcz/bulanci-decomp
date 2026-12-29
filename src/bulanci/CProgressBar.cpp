@@ -3,7 +3,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047b800 BEGIN
-ClassRegEntry progressBarClass(0x7fd, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CProgressBar::CreateObject);
+ClassRegEntry progressBarClass(0x7fd, reinterpret_cast<ClassRegEntry*>(&viewClass), CProgressBar::CreateObject);
 // !FUNC 0x0047b800 END
 
 // !FUNC 0x0047e0f0 BEGIN
@@ -29,7 +29,7 @@ ClassRegEntry* CProgressBar::GetObjectClassTable() {
 // !FUNC 0x0040b1f0 BEGIN
 /* 40B1F0-40B28E 0009E */
 void CProgressBar::Render() {
-    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSApp* app = dsApp;
     CDSImage::Raster* target = app->GetBackBuffer();
     const RECT& area = screenBounds;
     target->DrawRectOutline(&area, 0, 0xffffff);

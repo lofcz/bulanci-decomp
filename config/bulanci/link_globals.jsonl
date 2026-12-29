@@ -1,9 +1,9 @@
 {"source":"src/bulanci/CBulanci.cpp","va":"0x0047f668","pool":["?emptyFilePath@@3PB_WB","?bulanciRegistryPath@@3PB_WB"]}
 {"source":"src/bulanci/CBulanci.cpp","va":"0x0048039c","pool":["?defaultLabels@@3PAPB_WA","?configValueName@@3PB_WB"]}
 {"source":"src/bulanci/CLevelScore.cpp","va":"0x0048051c","pool":["_defaultPlayerNames"],"reverse":true}
-{"source":"src/bulanci/CGame.cpp","va":"0x00481aa4","pool":["_PTR_DAT_004aef78"],"reverse":true}
+{"source":"src/bulanci/CGame.cpp","va":"0x00481aa4","pool":["_bonusKeySequences"],"reverse":true}
 {"source":"src/bulanci/CKeybShow.cpp","va":"0x00482bf4","pool":["_scanCodeNames"]}
-{"source":"src/bulanci/CDSApp.cpp","va":"0x00483bfc","pool":["_PTR_DAT_004afca4"]}
+{"source":"src/bulanci/CDSApp.cpp","va":"0x00483bfc","pool":["_appLineBreak"]}
 {"source":"src/bulanci/ATL.cpp","va":"0x00483c04","pool":["?szNoRemove@ATL@@2QB_WB","?szForceRemove@ATL@@2QB_WB","?szValToken@ATL@@2QB_WB"]}
 {"source":"src/bulanci/ATL.cpp","va":"0x00483c38","symbol":"?szStringVal@ATL@@2QB_WB","size":4}
 {"source":"src/bulanci/ATL.cpp","va":"0x00483c3c","symbol":"?szMultiStringVal@ATL@@2QB_WB","size":4}
@@ -14,5 +14,5 @@
 {"source":"src/bulanci/ATL.cpp","va":"0x00483c50","symbol":"?szNoRemove@ATL@@2QB_WB","size":4}
 {"source":"src/bulanci/ATL.cpp","va":"0x00483c54","symbol":"?szDelete@ATL@@2QB_WB","size":4}
 {"source":"src/bulanci/GameTexts.cpp","va":"0x00483c58","pool":["_textTable"]}
-{"source":"src/bulanci/CDSApp.cpp","va":"0x00486f40","pool":["_PTR_u_Windowed_004afc9c"]}
+{"source":"src/bulanci/CDSApp.cpp","va":"0x00486f40","pool":["_windowedValueName"]}
 {"source":"src/bulanci/CDSDirectXException.cpp","va":"0x004877f4","pool":["?directPlayErrors@@3PAUDirectXError@@A","?directSoundErrors@@3PAUDirectXError@@A","?directDrawErrors@@3PAUDirectXError@@A"]}

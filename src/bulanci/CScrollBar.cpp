@@ -16,12 +16,12 @@ namespace {
     };
 }
 
-uint DAT_004ae5a0[9] = {
+uint verticalScrollImages[9] = {
     UpArrow, UpHover, UpPressed,
     VerticalThumb, VerticalThumbHover, VerticalThumbPressed,
     DownArrow, DownHover, DownPressed
 };
-uint DAT_004ae5c4[9] = {
+uint horizontalScrollImages[9] = {
     LeftArrow, LeftHover, LeftPressed,
     HorizontalThumb, HorizontalThumbHover, HorizontalThumbPressed,
     RightArrow, RightHover, RightPressed
@@ -70,7 +70,7 @@ void CScrollBar::Render() {
     ThumbBitmap()->opacity = static_cast<uchar>(tint);
     LastArrowBitmap()->opacity = static_cast<uchar>(tint);
 
-    IDSImage* surface = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    IDSImage* surface = dsApp->GetBackBuffer();
     const IDSImage::Point& arrow = parts[FirstArrowImage]->dimensions;
     CDSRect area(0, 0, 0, 0);
     area.SetOrigin(screenBounds.left, screenBounds.top);
@@ -198,7 +198,7 @@ void CScrollBar::OnMouseLeave(const int*) {
 
 // !FUNC 0x00404840 BEGIN
 ClassRegEntry* CScrollBar::GetObjectClassTable() {
-    return &DAT_004b3314;
+    return &scrollBarClass;
 }
 // !FUNC 0x00404840 END
 
@@ -256,7 +256,7 @@ bool CScrollBar::HandlePageKeys(uchar key, uchar) {
     if (IsVisible() && pressedPart == NoPart) {
         const uchar backward = BackwardKey();
         const uchar forward = ForwardKey();
-        if (static_cast<CDSApp*>(DAT_004b3b88)->keyState[VK_CONTROL] & 1) {
+        if (dsApp->keyState[VK_CONTROL] & 1) {
             if (key == backward) {
                 CScrollBar_SetValue(value - pageStep);
                 return true;
@@ -315,7 +315,7 @@ void CScrollBar::SetDragMode(Part part, const int* point) {
             Scheduler_SuspendSlot(0);
             break;
         }
-        const int* cursor = static_cast<CDSApp*>(DAT_004b3b88)->mousePosition;
+        const int* cursor = dsApp->mousePosition;
         if (HitTest(cursor))
             UpdateHover(cursor);
         pressedPart = NoPart;
@@ -392,14 +392,14 @@ void CScrollBar::OnMouseUp(const int*, ushort buttons) {
 
 // !FUNC 0x00408370 BEGIN
 CScrollBar::CScrollBar(ViewRect area, const uint* resources) {
-    IDSStorage* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* catalog = dsApp->resources;
     const int height = area.bottomRight.y - area.topLeft.y;
     const int width = area.bottomRight.x - area.topLeft.x;
     horizontal = false;
     if (width > height)
         horizontal = true;
     if (!resources)
-        resources = horizontal ? DAT_004ae5c4 : DAT_004ae5a0;
+        resources = horizontal ? horizontalScrollImages : verticalScrollImages;
     for (int i = 0; i < ImageCount; ++i)
         parts[i].AssignResource(catalog->GetResource(resources[i], 0));
 
@@ -450,14 +450,14 @@ void CScrollBar::CScrollBar_SetScrollRange(int low, int high) {
 // !FUNC 0x004051d0 END
 
 // !FUNC 0x0047b020 BEGIN
-ClassRegEntry DAT_004b3314(0x7d5, &DAT_004b3bac, CScrollBar::CreateObject);
+ClassRegEntry scrollBarClass(0x7d5, &viewClass, CScrollBar::CreateObject);
 // !FUNC 0x0047b020 END
 
 // !FUNC 0x0047de50 BEGIN
 // !FUNC 0x0047de50 END
 
 // !FUNC 0x0047b050 BEGIN
-CDSInterfaceLink scrollBarUpdatedLink(&DAT_004b3314, &DAT_004b7c40,
+CDSInterfaceLink scrollBarUpdatedLink(&scrollBarClass, &updatedInterface,
     CastClassInterface<CScrollBar, IDSUpdated>);
 // !FUNC 0x0047b050 END
 

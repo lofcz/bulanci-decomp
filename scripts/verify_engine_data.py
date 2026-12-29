@@ -198,7 +198,7 @@ def verify_all(passed, objects, reserved=(), *, records=None):
         callbacks = {}
         if "callbacks" in row:
             require(row["callbacks"] == "PixelOps" and src == "src/bulanci/CDSImage.cpp"
-                    and name == "?pixelOps_004b0070@@3PAUPixelOps@@A", "unknown callback table")
+                    and name == "?pixelFormatOps@@3PAUPixelOps@@A", "unknown callback table")
             callbacks = pixel_bindings(unit)
         cursor = None
         count = previous = 0

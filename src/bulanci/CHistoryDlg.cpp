@@ -21,7 +21,7 @@ void CHistoryDlg::LoadHistoryPage(int index) {
     }
     if (index != -1) {
         pageIndex = index;
-        IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+        IDSStorage* resources = dsApp->resources;
         currentPage = static_cast<CHistoryScript*>(resources->GetResource(reinterpret_cast<uint>(pages[index]), 0));
         currentPage->Detach();
         pageView = new CHistoryView;
@@ -66,7 +66,7 @@ static const uint lastPageImages[] = { 0x10041, 0x10040, 0x10042 };
 CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
     pageIndex = -1;
     pageView = 0;
-    CDSApp::ResourceProvider* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    CDSApp::ResourceProvider* resources = dsApp->resources;
     int count = resources->GetCount();
     for (int i = 0; i < count;) {
         const CDSResInfo* info = resources->GetEntry(i++);
@@ -87,7 +87,7 @@ CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
 // !FUNC 0x00423430 BEGIN
 /* 423430-423436 00006 */
 ClassRegEntry* CHistoryDlg::GetObjectClassTable() {
-    return &DAT_004b38d4;
+    return &historyDialogClass;
 }
 // !FUNC 0x00423430 END
 
@@ -125,9 +125,9 @@ void* __cdecl CHistoryDlg::CreateObject() {
 // !FUNC 0x00423610 END
 
 // !FUNC 0x0047bf90 BEGIN
-ClassRegEntry DAT_004b38d4(0x803, &DAT_004b335c, CHistoryDlg::CreateObject);
+ClassRegEntry historyDialogClass(0x803, &windowClass, CHistoryDlg::CreateObject);
 // !FUNC 0x0047bf90 END
 
 // !FUNC 0x0047e390 BEGIN
-// Compiler-generated cleanup for DAT_004b38d4.
+// Compiler-generated cleanup for historyDialogClass.
 // !FUNC 0x0047e390 END

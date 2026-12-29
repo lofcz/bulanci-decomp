@@ -7,8 +7,8 @@
 #include <new>
 
 extern "C" {
-    CDSView* DAT_004b3b88;
-    uint DAT_004b3bd8;
+    CDSApp* dsApp;
+    uint elapsedMilliseconds;
 }
 
 namespace {
@@ -73,8 +73,8 @@ void CDSApp::CDSApp_AddDirtyRect(const RECT* area) {
 extern "C" __declspec(dllexport) uint __cdecl RenderCursor(
         uchar* base, CDSApp* app, CGunMouse* mouse, uint tick, int erase, RECT* dirty, int firstUse) {
     imageBase = base;
-    DAT_004b3b88 = app;
-    DAT_004b3bd8 = tick;
+    dsApp = app;
+    elapsedMilliseconds = tick;
     recordedRects = dirty;
     dirtyCount = 0;
     trial = firstUse != 0;

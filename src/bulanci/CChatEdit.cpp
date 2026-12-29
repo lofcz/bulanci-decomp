@@ -5,7 +5,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047b7a0 BEGIN
-ClassRegEntry chatEditClass(0x7f8, &DAT_004b33f4, CChatEdit::Allocate);
+ClassRegEntry chatEditClass(0x7f8, &editClass, CChatEdit::Allocate);
 // !FUNC 0x0047b7a0 END
 
 // !FUNC 0x0047e0d0 BEGIN

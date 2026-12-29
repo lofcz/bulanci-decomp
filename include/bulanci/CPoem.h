@@ -10,6 +10,7 @@ class CPoem : public CDSObject, public IDSReferenced,
               public IDSResource, public IDSStreamable {
     CDsString text;
 public:
+    enum { ClassId = 2043 };
     const wchar_t* GetText() const {
         return text.c_str();
     }

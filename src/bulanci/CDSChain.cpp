@@ -14,7 +14,7 @@ STATIC_ASSERT(sizeof(CDSChain) == 0x14);
 // !PROLOGUE END
 
 // !FUNC 0x0047c910 BEGIN
-ClassRegEntry chainClass(0x4f, &DAT_004b7bfc, CDSChain::CreateObject);
+ClassRegEntry chainClass(0x4f, &objectClass, CDSChain::CreateObject);
 // !FUNC 0x0047c910 END
 
 // !FUNC 0x0047e710 BEGIN
@@ -22,7 +22,7 @@ ClassRegEntry chainClass(0x4f, &DAT_004b7bfc, CDSChain::CreateObject);
 // !FUNC 0x0047e710 END
 
 // !FUNC 0x0047c940 BEGIN
-CDSInterfaceLink chainStreamable(&chainClass, &DAT_004b7cd8,
+CDSInterfaceLink chainStreamable(&chainClass, &streamableInterface,
     CastClassInterface<CDSChain, IDSStreamable>);
 // !FUNC 0x0047c940 END
 
@@ -40,7 +40,7 @@ void* CDSChain::CreateObject() {
 // !FUNC 0x004011f0 BEGIN
 /* 4011F0-4011F6 00006 */
 CDSClassRegistry* IDSStreamable::GetInterfaceTypeInfo() {
-    return &DAT_004b7cd8;
+    return &streamableInterface;
 }
 // !FUNC 0x004011f0 END
 
@@ -198,7 +198,7 @@ CDSChained* CDSChain::GetPrevious(CDSChained* current) {
 /* 42F800-42F813 00013 */
 void CDSChain::ReleaseIndex() {
     if (index)
-        DAT_004b7c94.Free(index);
+        dsAllocator.Free(index);
 }
 // !FUNC 0x0042f800 END
 
@@ -317,7 +317,7 @@ void CDSChain::ClearChildren(bool release) {
 void CDSChain::Sort(int (__cdecl *compare)(const void*, const void*)) {
     if (count > 1) {
         CDSChained** nodes = static_cast<CDSChained**>(
-            DAT_004b7c94.Allocate(count * sizeof(CDSChained*)));
+            dsAllocator.Allocate(count * sizeof(CDSChained*)));
         CDSChained* node = GetFirst();
         int length = 0;
         for (; node; node = GetNext(node))
@@ -326,7 +326,7 @@ void CDSChain::Sort(int (__cdecl *compare)(const void*, const void*)) {
         ClearChildren(false);
         while (length)
             Prepend(nodes[--length]);
-        DAT_004b7c94.Free(nodes);
+        dsAllocator.Free(nodes);
     }
 }
 // !FUNC 0x0042fae0 END

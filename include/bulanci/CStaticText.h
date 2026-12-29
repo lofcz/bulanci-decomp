@@ -14,7 +14,7 @@ public:
     enum FontResource { ButtonFont = 0x100ae, DefaultFont = 0x100af, MenuFont = 0x100b0 };
 
     static const wchar_t* DisplayText(const CDsString& text) {
-        return text.Data() ? text.Data() : PTR_DAT_004ae414;
+        return text.Data() ? text.Data() : emptyControlText;
     }
 
     struct FontReference {

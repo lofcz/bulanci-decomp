@@ -4,7 +4,7 @@
 
 // !FUNC 0x0047c900 BEGIN
 /* 47C900-47C90C 0000C */
-CDSAllocator DAT_004b7c94;
+CDSAllocator dsAllocator;
 // !FUNC 0x0047c900 END
 
 // !FUNC 0x0047e700 BEGIN

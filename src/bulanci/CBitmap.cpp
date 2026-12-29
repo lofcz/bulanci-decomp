@@ -143,7 +143,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     else if (opponent && teamColor >= 0 && teamColor < TeamColors)
         color = static_cast<uchar>(teamColor);
 
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     for (int i = 0; i < GameDirection::Count; ++i) {
         track = static_cast<CDSFlxFile*>(resources->GetResource(tracks[i], NULL));
         track->CloseStream();
@@ -214,7 +214,7 @@ CBitmap::CBitmap() {
 
 // !FUNC 0x00419120 BEGIN
 ClassRegEntry* CBitmap::GetObjectClassTable() {
-    return &DAT_004b3818;
+    return &bitmapClass;
 }
 // !FUNC 0x00419120 END
 
@@ -352,7 +352,7 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
     }
     if (kind == MachineGun && time < EndOfTrack) {
         uchar direction = owner->player.CurrentTrack();
-        SetMuzzlePosition(muzzle, owner, DAT_004829d0, direction);
+        SetMuzzlePosition(muzzle, owner, machineGunMuzzleOffsets, direction);
         gaming->CGaming_AddEntity(
             new CShot(muzzle, gaming, direction, owner->GetSlot(),
                       static_cast<uchar>(time + CShot::Burst), NULL), GameLayer::ByDepth);
@@ -361,7 +361,7 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
     if (kind == RocketLauncher && time == 0) {
         owner->DecrementWeaponAmmo();
         uchar direction = owner->player.CurrentTrack();
-        SetMuzzlePosition(muzzle, owner, DAT_004829b0, direction);
+        SetMuzzlePosition(muzzle, owner, rocketMuzzleOffsets, direction);
         gaming->CGaming_AddEntity(
             new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Rocket, NULL),
             GameLayer::ByDepth);
@@ -388,14 +388,14 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
 // !FUNC 0x004212b0 END
 
 // !FUNC 0x0047bd80 BEGIN
-ClassRegEntry DAT_004b3818(CBitmap::ClassId, &DAT_004b3804, CBitmap::CreateObject);
+ClassRegEntry bitmapClass(CBitmap::ClassId, &gameViewClass, CBitmap::CreateObject);
 // !FUNC 0x0047bd80 END
 
 // !FUNC 0x0047e2c0 BEGIN
 // !FUNC 0x0047e2c0 END
 
 // !FUNC 0x0047bdb0 BEGIN
-CDSInterfaceLink bitmapInterfaceLink(&DAT_004b3818, &DAT_004b82fc,
+CDSInterfaceLink bitmapInterfaceLink(&bitmapClass, &bitmapInterface,
     CastClassInterface<CBitmap, IDSBitmap>);
 // !FUNC 0x0047bdb0 END
 

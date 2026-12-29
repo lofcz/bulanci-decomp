@@ -29,7 +29,7 @@ int scoreColumns[10] = {3, 49, 57, 150, 158, 217, 222, 281, 286, 345};
 int scoreCaptions[5] = {100, 102, 103, 104, 105};
 
 // !FUNC 0x0047b860 BEGIN
-ClassRegEntry scoreClass(0x7ff, &DAT_004b335c, CScore::Create);
+ClassRegEntry scoreClass(0x7ff, &windowClass, CScore::Create);
 // !FUNC 0x0047b860 END
 
 // !FUNC 0x0047e110 BEGIN
@@ -107,7 +107,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, 800, 600), false) {
     if (game->PlayerCount() == 1)
         current = game->CGame_GetOrCreateLevelScore();
 
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     CDSImage::RasterRef image;
     CDSView_AddChild(new CDSBitmap(0, 0, image.AssignResource(resources->GetResource(0x100a4, 0))), 0);
     int place = 0;

@@ -50,7 +50,7 @@ uint bindingLabelIndices[] = { 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76 };
 }
 
 // !FUNC 0x0047b740 BEGIN
-ClassRegEntry keybShowClass(0x7e9, &DAT_004b335c, CKeybShow::CreateObject);
+ClassRegEntry keybShowClass(0x7e9, &windowClass, CKeybShow::CreateObject);
 // !FUNC 0x0047b740 END
 
 // !FUNC 0x0047e0b0 BEGIN

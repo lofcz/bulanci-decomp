@@ -1,4 +1,4 @@
-#include "CDSBitmap.h"
+#include "CControls.h"
 
 // !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
@@ -11,7 +11,7 @@
 
 // !FUNC 0x0040b820 BEGIN
 CDSClassRegistry* IDSBitmap::GetInterfaceTypeInfo() {
-    return &DAT_004b82fc;
+    return &bitmapInterface;
 }
 // !FUNC 0x0040b820 END
 
@@ -35,7 +35,7 @@ CDSBitmap::CDSBitmap() {
 
 // !FUNC 0x00422980 BEGIN
 ClassRegEntry* CDSBitmap::GetObjectClassTable() {
-    return &DAT_004b830c;
+    return &dsBitmapClass;
 }
 // !FUNC 0x00422980 END
 
@@ -98,7 +98,7 @@ void IDSBitmap::SetOwner(CDSView* owner) {
 // !FUNC 0x00439080 BEGIN
 void IDSBitmap::DrawImage() {
     if (image && imageOwner) {
-        IDSImage* destination = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+        IDSImage* destination = dsApp->GetBackBuffer();
         destination->BlitDispatch(&imageOwner->screenBounds, image, NULL, NULL);
     }
 }
@@ -148,14 +148,14 @@ void* __cdecl CDSBitmap::CreateObject() {
 // !FUNC 0x00439610 END
 
 // !FUNC 0x0047d690 BEGIN
-ClassRegEntry DAT_004b830c(CDSBitmap::ClassId, &DAT_004b3bac, CDSBitmap::CreateObject);
+ClassRegEntry dsBitmapClass(CDSBitmap::ClassId, &viewClass, CDSBitmap::CreateObject);
 // !FUNC 0x0047d690 END
 
 // !FUNC 0x0047ebc0 BEGIN
 // !FUNC 0x0047ebc0 END
 
 // !FUNC 0x0047d6c0 BEGIN
-CDSInterfaceLink dsBitmapInterfaceLink(&DAT_004b830c, &DAT_004b82fc,
+CDSInterfaceLink dsBitmapInterfaceLink(&dsBitmapClass, &bitmapInterface,
     CastClassInterface<CDSBitmap, IDSBitmap>);
 // !FUNC 0x0047d6c0 END
 

@@ -1,7 +1,7 @@
 #ifndef _C_SWITCH
 #define _C_SWITCH
 
-#include "CDSBitmap.h"
+#include "CControls.h"
 #include "CDSVideoPlayer.h"
 
 class CSwitch : public CDSBitmap {

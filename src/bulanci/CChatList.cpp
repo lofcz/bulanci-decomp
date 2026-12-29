@@ -37,7 +37,7 @@ CChatList::CChatList(const RECT& area, int itemWidth, CGame* session)
 
 // !FUNC 0x0040d090 BEGIN
 ClassRegEntry* CChatList::GetObjectClassTable() {
-    return &DAT_004b3668;
+    return &chatListClass;
 }
 // !FUNC 0x0040d090 END
 
@@ -72,7 +72,7 @@ void* __cdecl CChatList::Allocate() {
 // !FUNC 0x0040ff20 END
 
 // !FUNC 0x0047b8f0 BEGIN
-ClassRegEntry DAT_004b3668(0x807, &DAT_004b33e0, CChatList::Allocate);
+ClassRegEntry chatListClass(0x807, &listBoxClass, CChatList::Allocate);
 // !FUNC 0x0047b8f0 END
 
 // !FUNC 0x0047e140 BEGIN

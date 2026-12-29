@@ -14,8 +14,8 @@ void checkExternalLevels(const wchar_t* path);
 
 // Count live stream allocations. The empty string is owned by CControls.
 extern "C" {
-    CDSAllocator DAT_004b7c94;
-    const wchar_t* PTR_DAT_004ae414 = L"";
+    CDSAllocator dsAllocator;
+    const wchar_t* emptyControlText = L"";
 }
 
 static int allocations;

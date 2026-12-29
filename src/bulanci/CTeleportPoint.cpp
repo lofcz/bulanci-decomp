@@ -6,7 +6,7 @@
 #include "SequenceRef.h"
 
 // !FUNC 0x0047bde0 BEGIN
-ClassRegEntry teleportPointClass(CTeleportPoint::ClassId, &DAT_004b3768, CTeleportPoint::CreateObject);
+ClassRegEntry teleportPointClass(CTeleportPoint::ClassId, &animClass, CTeleportPoint::CreateObject);
 // !FUNC 0x0047bde0 END
 
 // !FUNC 0x0047e2e0 BEGIN
@@ -32,7 +32,7 @@ void* __cdecl CTeleportPoint::CreateObject() {
 CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
     : target(actor), centerOnTarget(center) {
     enum { TeleportSequence = 0x10130, PortalDepth = -11 };
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     SequenceRef animation(resources->GetResource(TeleportSequence, NULL));
     BindSequence(animation.source);
     SetTrack(0, 1, NULL);

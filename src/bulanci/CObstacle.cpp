@@ -2,7 +2,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047bc60 BEGIN
-ClassRegEntry obstacleClass(CObstacle::ClassId, &DAT_004b3804, CObstacle::CreateObject);
+ClassRegEntry obstacleClass(CObstacle::ClassId, &gameViewClass, CObstacle::CreateObject);
 // !FUNC 0x0047bc60 END
 
 // !FUNC 0x0047e260 BEGIN

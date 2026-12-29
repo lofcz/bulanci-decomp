@@ -21,7 +21,7 @@ struct SequenceRef {
     // Call Clear before acquiring the next resource.
     IDSVideoSource* Attach(CDSObject* resource) {
         if (resource)
-            source = static_cast<IDSVideoSource*>(resource->CheckedCast(DAT_004b836c.id));
+            source = static_cast<IDSVideoSource*>(resource->CheckedCast(videoSourceInterface.id));
         return source;
     }
     ~SequenceRef() { if (source) source->Release(); }

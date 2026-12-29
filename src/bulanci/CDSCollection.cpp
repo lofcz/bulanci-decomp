@@ -6,7 +6,7 @@
 #include <string.h>
 
 // !FUNC 0x0047cb90 BEGIN
-ClassRegEntry collectionClass(0x57, &DAT_004b7bfc, CDSCollection::CreateObject);
+ClassRegEntry collectionClass(0x57, &objectClass, CDSCollection::CreateObject);
 // !FUNC 0x0047cb90 END
 
 // !FUNC 0x0047e7f0 BEGIN
@@ -14,7 +14,7 @@ ClassRegEntry collectionClass(0x57, &DAT_004b7bfc, CDSCollection::CreateObject);
 // !FUNC 0x0047e7f0 END
 
 // !FUNC 0x0047cbc0 BEGIN
-CDSInterfaceLink collectionStreamable(&collectionClass, &DAT_004b7cd8,
+CDSInterfaceLink collectionStreamable(&collectionClass, &streamableInterface,
     CastClassInterface<CDSCollection, IDSStreamable>);
 // !FUNC 0x0047cbc0 END
 
@@ -53,7 +53,7 @@ void CDSCollection::CDSCollection_Resize(int size, bool release) {
         }
         count = size;
     }
-    items = static_cast<void**>(DAT_004b7c94.Reallocate(items, size * sizeof(void*)));
+    items = static_cast<void**>(dsAllocator.Reallocate(items, size * sizeof(void*)));
     capacity = size;
 }
 // !FUNC 0x00431000 END

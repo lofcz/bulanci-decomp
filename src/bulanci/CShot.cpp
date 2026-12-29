@@ -4,14 +4,14 @@
 #include "CExplosion.h"
 
 // !FUNC 0x0047bc90 BEGIN
-ClassRegEntry shotClass(CShot::ClassId, &DAT_004b3804, CShot::CreateObject);
+ClassRegEntry shotClass(CShot::ClassId, &gameViewClass, CShot::CreateObject);
 // !FUNC 0x0047bc90 END
 
 // !FUNC 0x0047e270 BEGIN
 // !FUNC 0x0047e270 END
 
 // !FUNC 0x0047bcc0 BEGIN
-CDSInterfaceLink shotUpdated(&shotClass, &DAT_004b7c40,
+CDSInterfaceLink shotUpdated(&shotClass, &updatedInterface,
     CastClassInterface<CShot, IDSUpdated>);
 // !FUNC 0x0047bcc0 END
 
@@ -44,7 +44,7 @@ void CShot::CShot_ComputePelletRect(RECT* base, RECT* pellet, int index) {
 
 // !FUNC 0x00417bd0 BEGIN
 void CShot::Render() {
-    CDSImage::Raster* target = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    CDSImage::Raster* target = dsApp->GetBackBuffer();
     if (shotType != Bullet && shotType != Rocket) {
         RECT pellet = { 0, 0, 0, 0 };
         for (int index = 0, bit = 1; index < PelletCount; ++index, bit <<= 1) {

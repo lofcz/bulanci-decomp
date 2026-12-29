@@ -5,7 +5,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047b650 BEGIN
-ClassRegEntry colorSetClass(0x7e6, &DAT_004b3bac, CColorSet::Create);
+ClassRegEntry colorSetClass(0x7e6, &viewClass, CColorSet::Create);
 // !FUNC 0x0047b650 END
 
 // !FUNC 0x0047e060 BEGIN
@@ -24,7 +24,7 @@ void CColorSet::Render() {
     const RECT& rect = screenBounds;
     ushort state = viewFlags & Focused;
     int tint = _Globals::WidgetStateFlags_ToTintColor(state);
-    IDSImage* canvas = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    IDSImage* canvas = dsApp->GetBackBuffer();
     palette->opacity = static_cast<uchar>(tint);
     CDSRect area(0, 0, 0, 0);
     area.SetOrigin(screenBounds.left + Border, screenBounds.top + Border);
@@ -111,7 +111,7 @@ CColorSet::CColorSet(int x, int y, uchar teamIndex) {
     colorIndex = NoColor;
     team = teamIndex;
     options |= Focusable;
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     palette.AssignResource(resources->GetResource(PaletteImage, 0));
     const IDSImage::Point& size = palette->dimensions;
     const RECT& base = bounds;

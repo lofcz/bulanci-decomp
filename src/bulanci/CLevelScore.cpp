@@ -10,7 +10,7 @@ static const int defaultKills[] = { 30, 25, 20, 15, 10, 5 };
 static const int defaultDeaths[] = { 10, 10, 10, 10, 10, 10 };
 
 // !FUNC 0x0047b500 BEGIN
-ClassRegEntry levelScoreClass(0x813, &DAT_004b7cb8,
+ClassRegEntry levelScoreClass(0x813, &chainedClass,
     CLevelScore::CreateObject);
 // !FUNC 0x0047b500 END
 

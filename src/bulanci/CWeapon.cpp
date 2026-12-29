@@ -27,14 +27,14 @@ namespace {
     };
 }
 
-const int DAT_00482928[GameDirection::Count][2] = { {-19, 46}, {77, 25}, {17, -11}, {32, 84} };
-const int DAT_00482948[GameDirection::Count][2] = { {-19, 47}, {77, 33}, {18, -11}, {29, 84} };
-const int DAT_004829b0[GameDirection::Count][2] = { {-25, 40}, {77, 27}, {16, -17}, {26, 84} };
-const int DAT_004829d0[GameDirection::Count][2] = { {-19, 44}, {77, 33}, {19, -13}, {28, 88} };
+const int pistolMuzzleOffsets[GameDirection::Count][2] = { {-19, 46}, {77, 25}, {17, -11}, {32, 84} };
+const int shotgunMuzzleOffsets[GameDirection::Count][2] = { {-19, 47}, {77, 33}, {18, -11}, {29, 84} };
+const int rocketMuzzleOffsets[GameDirection::Count][2] = { {-25, 40}, {77, 27}, {16, -17}, {26, 84} };
+const int machineGunMuzzleOffsets[GameDirection::Count][2] = { {-19, 44}, {77, 33}, {19, -13}, {28, 88} };
 // !PROLOGUE END
 
 // !FUNC 0x0047bb70 BEGIN
-ClassRegEntry weaponClass(CWeapon::ClassId, &DAT_004b7bfc, CWeapon::CreateObject);
+ClassRegEntry weaponClass(CWeapon::ClassId, &objectClass, CWeapon::CreateObject);
 // !FUNC 0x0047bb70 END
 
 // !FUNC 0x0047e210 BEGIN
@@ -140,7 +140,7 @@ void CWeapon::SetImage(CDSImage::Raster* newImage) {
 
 // !FUNC 0x0041dbc0 BEGIN
 CWeapon::CWeapon(CBulanek* actor, uchar weaponKind, uchar direction) {
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     kind = weaponKind;
     owner = NULL;
     gaming = actor->GetGaming();
@@ -192,7 +192,7 @@ void CWeapon::FirePistol() {
         owner->DecrementWeaponAmmo();
         uchar direction = owner->player.CurrentTrack();
         CGaming::ShotOrigin muzzle;
-        SetMuzzlePosition(muzzle, owner, DAT_00482928, direction);
+        SetMuzzlePosition(muzzle, owner, pistolMuzzleOffsets, direction);
         gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Bullet, NULL), GameLayer::ByDepth);
     } else {
         PlaySound(PistolEmpty);
@@ -207,7 +207,7 @@ void CWeapon::FireShotgun() {
     owner->DecrementWeaponAmmo();
     uchar direction = owner->player.CurrentTrack();
     CGaming::ShotOrigin muzzle;
-    SetMuzzlePosition(muzzle, owner, DAT_00482948, direction);
+    SetMuzzlePosition(muzzle, owner, shotgunMuzzleOffsets, direction);
     gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Buckshot, NULL), GameLayer::ByDepth);
 }
 // !FUNC 0x0041fdf0 END

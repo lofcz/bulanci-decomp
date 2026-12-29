@@ -3,14 +3,14 @@
 #include "CGameView.h"
 
 // !FUNC 0x0047bba0 BEGIN
-ClassRegEntry DAT_004b3768(CAnim::ClassId, &DAT_004b3818, CAnim::CreateObject);
+ClassRegEntry animClass(CAnim::ClassId, &bitmapClass, CAnim::CreateObject);
 // !FUNC 0x0047bba0 END
 
 // !FUNC 0x0047e220 BEGIN
 // !FUNC 0x0047e220 END
 
 // !FUNC 0x0047bbd0 BEGIN
-CDSInterfaceLink animInterface(&DAT_004b3768, &DAT_004b8304,
+CDSInterfaceLink animInterface(&animClass, &animInterfaceType,
     CastClassInterface<CAnim, IDSAnim>);
 // !FUNC 0x0047bbd0 END
 
@@ -38,7 +38,7 @@ CAnim::CAnim() {
 
 // !FUNC 0x00419920 BEGIN
 ClassRegEntry* CAnim::GetObjectClassTable() {
-    return &DAT_004b3768;
+    return &animClass;
 }
 // !FUNC 0x00419920 END
 

@@ -90,7 +90,7 @@
     __asm shr eax, channel * 8          \
     __asm and eax, 255                  \
     __asm shl eax, 1                    \
-    __asm add eax, DAT_004b84f8         \
+    __asm add eax, alphaBlendTable         \
     __asm mov [esp-4], eax              \
     __asm xor eax, eax                  \
     __asm xor ebx, ebx                  \
@@ -262,7 +262,7 @@ inline uchar BlendComponent(const short* table, int background, int foreground, 
 template<int Bytes>
 inline void Paint(uchar* pixel, uint color, int alpha) {
     if (alpha != CDSRasterBlit::FullOpacity) {
-        const short* table = static_cast<const short*>(DAT_004b84f8);
+        const short* table = static_cast<const short*>(alphaBlendTable);
         const uint background = Bytes == 2 ? Read565(pixel) :
             (pixel[0] | (pixel[1] << 8) | (pixel[2] << 16));
         uint result = 0;

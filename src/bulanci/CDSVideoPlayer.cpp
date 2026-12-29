@@ -5,14 +5,14 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047d750 BEGIN
-ClassRegEntry videoPlayerClass(CDSVideoPlayer::ClassId, &DAT_004b7bfc, CDSVideoPlayer::CreateObject);
+ClassRegEntry videoPlayerClass(CDSVideoPlayer::ClassId, &objectClass, CDSVideoPlayer::CreateObject);
 // !FUNC 0x0047d750 END
 
 // !FUNC 0x0047ec00 BEGIN
 // !FUNC 0x0047ec00 END
 
 // !FUNC 0x0047d780 BEGIN
-CDSInterfaceLink videoPlayerUpdated(&videoPlayerClass, &DAT_004b7c40,
+CDSInterfaceLink videoPlayerUpdated(&videoPlayerClass, &updatedInterface,
     CastClassInterface<CDSVideoPlayer, IDSUpdated>);
 // !FUNC 0x0047d780 END
 
@@ -20,7 +20,7 @@ CDSInterfaceLink videoPlayerUpdated(&videoPlayerClass, &DAT_004b7c40,
 // !FUNC 0x0047ec10 END
 
 // !FUNC 0x0047d7b0 BEGIN
-CDSClassRegistry DAT_004b836c(IDSVideoSource::InterfaceId);
+CDSClassRegistry videoSourceInterface(IDSVideoSource::InterfaceId);
 // !FUNC 0x0047d7b0 END
 
 // !FUNC 0x0047ec20 BEGIN
@@ -93,7 +93,7 @@ void CDSVideoPlayer::TM_SetFrameDelayOverrideMs(int delayMs) {
 // !FUNC 0x00439840 BEGIN
 void CDSVideoPlayer::TM_PauseAndStampClock() {
     if (!manualPlayback && !IsSuspended()) {
-        pauseTimeMs = DAT_004b3bd8;
+        pauseTimeMs = elapsedMilliseconds;
         Scheduler_SuspendSlot(FrameTimer);
         frame->BroadcastFrameTimeHint(ODSImage::EndOfTrack);
     }
@@ -103,7 +103,7 @@ void CDSVideoPlayer::TM_PauseAndStampClock() {
 // !FUNC 0x00439880 BEGIN
 void CDSVideoPlayer::SuspendClock() {
     if (!manualPlayback && !IsSuspended()) {
-        pauseTimeMs = DAT_004b3bd8;
+        pauseTimeMs = elapsedMilliseconds;
         Scheduler_SuspendSlot(FrameTimer);
     }
 }

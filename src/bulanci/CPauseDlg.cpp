@@ -9,7 +9,7 @@
 #include "CDSStaticTexts.h"
 
 // !FUNC 0x0047b920 BEGIN
-ClassRegEntry pauseDlgClass(0x808, &DAT_004b335c, CPauseDlg::CreateObject);
+ClassRegEntry pauseDlgClass(0x808, &windowClass, CPauseDlg::CreateObject);
 // !FUNC 0x0047b920 END
 
 // !FUNC 0x0047e150 BEGIN
@@ -34,7 +34,7 @@ void CPauseDlg::ShowSetup() {
     uchar paused = game->GetPlayerMidGameStatus(slot);
     if (!paused)
         game->SetLocalMidGameStatus(1);
-    static_cast<CBulanci*>(DAT_004b3b88)->ShowSetupDialog(this);
+    static_cast<CBulanci*>(dsApp)->ShowSetupDialog(this);
     if (!paused)
         game->SetLocalMidGameStatus(0);
 }

@@ -11,14 +11,14 @@
 // !PROLOGUE END
 
 // !FUNC 0x0047c9d0 BEGIN
-CDSClassRegistry DAT_004b7cd8(IDSStreamable::InterfaceId);
+CDSClassRegistry streamableInterface(IDSStreamable::InterfaceId);
 // !FUNC 0x0047c9d0 END
 
 // !FUNC 0x0047e750 BEGIN
 // !FUNC 0x0047e750 END
 
 // !FUNC 0x0047c9f0 BEGIN
-CDSClassRegistry DAT_004b7ce0(IDSStream::InterfaceId);
+CDSClassRegistry streamInterface(IDSStream::InterfaceId);
 // !FUNC 0x0047c9f0 END
 
 // !FUNC 0x0047e760 BEGIN

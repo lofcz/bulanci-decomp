@@ -4,14 +4,14 @@
 #include <stdlib.h>
 
 // !FUNC 0x0047d6f0 BEGIN
-ClassRegEntry dsAnimClass(CDSAnim::ClassId, &DAT_004b830c, CDSAnim::CreateObject);
+ClassRegEntry dsAnimClass(CDSAnim::ClassId, &dsBitmapClass, CDSAnim::CreateObject);
 // !FUNC 0x0047d6f0 END
 
 // !FUNC 0x0047ebe0 BEGIN
 // !FUNC 0x0047ebe0 END
 
 // !FUNC 0x0047d720 BEGIN
-CDSInterfaceLink dsAnimInterface(&dsAnimClass, &DAT_004b8304,
+CDSInterfaceLink dsAnimInterface(&dsAnimClass, &animInterfaceType,
     CastClassInterface<CDSAnim, IDSAnim>);
 // !FUNC 0x0047d720 END
 
@@ -23,7 +23,7 @@ CDSInterfaceLink dsAnimInterface(&dsAnimClass, &DAT_004b8304,
 
 // !FUNC 0x0040b830 BEGIN
 CDSClassRegistry* IDSAnim::GetInterfaceTypeInfo() {
-    return &DAT_004b8304;
+    return &animInterfaceType;
 }
 // !FUNC 0x0040b830 END
 

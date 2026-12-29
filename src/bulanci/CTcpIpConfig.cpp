@@ -19,7 +19,7 @@ static inline void SetArea(CDSRect& area, int x, int y, int width, int height) {
 // !PROLOGUE END
 
 // !FUNC 0x0047b530 BEGIN
-ClassRegEntry tcpIpConfigClass(0x7e2, &DAT_004b335c, CTcpIpConfig::CreateObject);
+ClassRegEntry tcpIpConfigClass(0x7e2, &windowClass, CTcpIpConfig::CreateObject);
 // !FUNC 0x0047b530 END
 
 // !FUNC 0x0047e000 BEGIN

@@ -6,14 +6,14 @@
 STATIC_ASSERT(sizeof(CDSPtrSlotVec) == 8);
 
 static inline void ResizeStorage(CDSPtrSlotVec* slots, int count) {
-    slots->entries = static_cast<void**>(DAT_004b7c94.Reallocate(slots->entries, count * sizeof(void*)));
+    slots->entries = static_cast<void**>(dsAllocator.Reallocate(slots->entries, count * sizeof(void*)));
     slots->count = count;
 }
 // !PROLOGUE END
 
 // !FUNC 0x0047c740 BEGIN
 /* 47C740-47C74C 0000C */
-CDSPtrSlotVec DAT_004b7c10;
+CDSPtrSlotVec registeredResources;
 // !FUNC 0x0047c740 END
 
 // !FUNC 0x0047e6f0 BEGIN

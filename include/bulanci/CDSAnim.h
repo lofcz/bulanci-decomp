@@ -2,7 +2,7 @@
 #define BULANCI_CDSANIM_H
 
 #include "CDSVideoPlayer.h"
-#include "CDSBitmap.h"
+#include "CControls.h"
 
 class IDSVideoSource;
 

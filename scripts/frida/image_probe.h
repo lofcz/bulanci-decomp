@@ -11,7 +11,7 @@
 #include <string.h>
 
 extern "C" {
-    void* DAT_004b84f8;
+    void* alphaBlendTable;
 }
 
 namespace {
@@ -36,7 +36,7 @@ namespace {
     void BindGame(uchar* base) {
         // The game installs the raster table during startup, after DLL load.
         imageBase = base;
-        DAT_004b84f8 = *Original<void**>(0x4b84f8);
+        alphaBlendTable = *Original<void**>(0x4b84f8);
     }
 }
 

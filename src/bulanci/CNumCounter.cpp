@@ -4,7 +4,7 @@
 #include <math.h>
 
 // !FUNC 0x0047c290 BEGIN
-ClassRegEntry numCounterClass(0x7f5, &DAT_004b3bac,
+ClassRegEntry numCounterClass(0x7f5, &viewClass,
     CNumCounter::CreateObject);
 // !FUNC 0x0047c290 END
 
@@ -13,7 +13,7 @@ ClassRegEntry numCounterClass(0x7f5, &DAT_004b3bac,
 // !FUNC 0x0047e490 END
 
 // !FUNC 0x0047c2c0 BEGIN
-CDSInterfaceLink numCounterUpdated(&numCounterClass, &DAT_004b7c40,
+CDSInterfaceLink numCounterUpdated(&numCounterClass, &updatedInterface,
     CastClassInterface<CNumCounter, IDSUpdated>);
 // !FUNC 0x0047c2c0 END
 
@@ -112,7 +112,7 @@ void CNumCounter::Render() {
     const IDSImage::Point& size = images[1]->dimensions;
     CDSRect dest(screenBounds.left, screenBounds.top, 0, 0);
     dest.SetSize(size);
-    IDSImage* buffer = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    IDSImage* buffer = dsApp->GetBackBuffer();
     for (int i = 0; i < 3; ++i) {
         int offset = current[i];
         // Move the digit-sized window to its row on the scrolling strip.
@@ -148,13 +148,13 @@ static uint counterImages[] = {0x10076, 0x10021};
 
 // !FUNC 0x00427f70 BEGIN
 CNumCounter::CNumCounter(int x, int y, int initialValue) {
-    CDSApp::ResourceProvider* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    CDSApp::ResourceProvider* catalog = dsApp->resources;
     for (int i = 0; i < 2; ++i) {
         CDSObject* object = catalog->GetResource(counterImages[i], 0);
         if (images[i].image)
             images[i].image->Release();
         if (object)
-            images[i].image = static_cast<IDSImage*>(object->CheckedCast(DAT_004b8268.id));
+            images[i].image = static_cast<IDSImage*>(object->CheckedCast(imageInterfaceType.id));
     }
     value = 0;
     current[0] = current[1] = current[2] = 0;

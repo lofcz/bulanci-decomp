@@ -10,9 +10,9 @@ using namespace CDSRasterBlit;
 
 // The original x86 blend loops use the table initialized by CDSApp.
 extern "C" {
-    void* DAT_004b84f8;
+    void* alphaBlendTable;
     __declspec(dllexport) void __cdecl UseBlendTable(void* table) {
-        DAT_004b84f8 = table;
+        alphaBlendTable = table;
     }
 }
 

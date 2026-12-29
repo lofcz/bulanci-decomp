@@ -103,7 +103,7 @@ ClassRegEntry* CAdvertising::GetObjectClassTable() {
 // !FUNC 0x0040fe30 BEGIN
 /* 40FE30-40FF1C 000EC */
 void CAdvertising::LoadSplashImage(uint key, uint delayMs) {
-    CDSImage::RasterRef image(static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(key, 0));
+    CDSImage::RasterRef image(dsApp->resources->GetResource(key, 0));
     const CDSImage::Point size = image->dimensions;
     CDSView_AddChild(new CDSBitmap((800 - size.x) / 2, (600 - size.y) / 2, image), 0);
     ArmDismissTimer(delayMs);
@@ -122,7 +122,7 @@ void* __cdecl CAdvertising::CreateObject() {
 // !FUNC 0x0040f250 END
 
 // !FUNC 0x0047b9e0 BEGIN
-ClassRegEntry CAdvertising::registration(0x814, &DAT_004b335c, CAdvertising::CreateObject);
+ClassRegEntry CAdvertising::registration(0x814, &windowClass, CAdvertising::CreateObject);
 // !FUNC 0x0047b9e0 END
 
 // !FUNC 0x0047e190 BEGIN
@@ -130,7 +130,7 @@ ClassRegEntry CAdvertising::registration(0x814, &DAT_004b335c, CAdvertising::Cre
 // !FUNC 0x0047e190 END
 
 // !FUNC 0x0047ba10 BEGIN
-CDSInterfaceLink CAdvertising::updatedLink(&registration, &DAT_004b7c40,
+CDSInterfaceLink CAdvertising::updatedLink(&registration, &updatedInterface,
     CastClassInterface<CAdvertising, IDSUpdated>);
 // !FUNC 0x0047ba10 END
 

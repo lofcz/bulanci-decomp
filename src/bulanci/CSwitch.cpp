@@ -7,7 +7,7 @@
 #include "GameEvent.h"
 
 // !FUNC 0x0047c140 BEGIN
-ClassRegEntry switchClass(CSwitch::ClassId, &DAT_004b830c, CSwitch::CreateObject);
+ClassRegEntry switchClass(CSwitch::ClassId, &dsBitmapClass, CSwitch::CreateObject);
 // !FUNC 0x0047c140 END
 
 // !FUNC 0x0047e420 BEGIN
@@ -113,7 +113,7 @@ void CSwitch::OnEvent(ushort message, uint first, uint second) {
 // !FUNC 0x00424e10 BEGIN
 void CSwitch::OnFrameTime(CDSImage::Raster*, ushort time) {
     if (time == ODSImage::EndOfTrack) {
-        CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+        CDSApp* app = dsApp;
         if (player.CurrentTrack() == HoverTrack) {
             if (!HitTest(app->mousePosition) && !selected)
                 CSwitch_PlayIdleTrack();
@@ -134,7 +134,7 @@ void* __cdecl CSwitch::CreateObject() {
 void CSwitch::OnMouseUp(const int*, ushort buttons) {
     if (buttons & MK_LBUTTON) {
         CDSView_OnMouseUpModalInputRefresh();
-        const int* cursor = static_cast<CDSApp*>(DAT_004b3b88)->mousePosition;
+        const int* cursor = dsApp->mousePosition;
         if (HitTest(cursor))
             Click();
     }
@@ -146,7 +146,7 @@ CSwitch::CSwitch(int x, int y, uchar groupId, ushort commandId) {
     bounds.SetOrigin(x, y);
     const uint tracks[TrackCount] = {HoverAnimation, IdleAnimation};
     for (int i = 0; i < TrackCount; ++i) {
-        IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+        IDSStorage* resources = dsApp->resources;
         CDSStreamReference<CDSFlxFile> animation(
             static_cast<CDSFlxFile*>(resources->GetResource(tracks[i], 0)));
         animation->CloseStream();

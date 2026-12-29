@@ -9,7 +9,7 @@ enum {
 static uint shotImages[] = { AmmoBackgroundImage, ReloadBarImage, PistolRoundImage };
 
 // !FUNC 0x0047c230 BEGIN
-ClassRegEntry shotCounterClass(CShotCounter::ClassId, &DAT_004b3bac, CShotCounter::CreateObject);
+ClassRegEntry shotCounterClass(CShotCounter::ClassId, &viewClass, CShotCounter::CreateObject);
 // !FUNC 0x0047c230 END
 
 // !FUNC 0x0047e470 BEGIN
@@ -17,7 +17,7 @@ ClassRegEntry shotCounterClass(CShotCounter::ClassId, &DAT_004b3bac, CShotCounte
 
 // !FUNC 0x00426e10 BEGIN
 void CShotCounter::Render() {
-    CDSImage::Raster* target = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    CDSImage::Raster* target = dsApp->GetBackBuffer();
     target->BlitDispatch(&screenBounds, images[Background], NULL, NULL);
     if (!limit)
         return;
@@ -106,7 +106,7 @@ void CShotCounter::SetAmmo(CDSImage::Raster* icon, uchar count, uchar capacity) 
 
 // !FUNC 0x00427e30 BEGIN
 CShotCounter::CShotCounter(int x, int y) {
-    IDSStorage* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* catalog = dsApp->resources;
     for (int i = 0; i < Detonator; ++i)
         images[i].AssignResource(catalog->GetResource(shotImages[i], NULL));
     amount = 0;

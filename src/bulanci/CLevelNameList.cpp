@@ -75,12 +75,12 @@ void CDSArray<T>::ReleaseRange(T* first, int count) {
 template<class T>
 void CDSArray<T>::Resize(int requested) {
     if (requested > capacity) {
-        entries = static_cast<T*>(DAT_004b7c94.Reallocate(entries, requested * sizeof(T)));
+        entries = static_cast<T*>(dsAllocator.Reallocate(entries, requested * sizeof(T)));
         ConstructElements(entries + capacity, requested - capacity);
         capacity = requested;
     } else if (requested < capacity) {
         ReleaseRange(entries + requested, capacity - requested);
-        entries = static_cast<T*>(DAT_004b7c94.Reallocate(entries, requested * sizeof(T)));
+        entries = static_cast<T*>(dsAllocator.Reallocate(entries, requested * sizeof(T)));
         capacity = requested;
     }
 }

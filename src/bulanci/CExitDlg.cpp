@@ -9,7 +9,7 @@
 #include "CStaticText.h"
 
 // !FUNC 0x0047b8c0 BEGIN
-ClassRegEntry exitDlgClass(0x806, &DAT_004b335c, CExitDlg::CreateObject);
+ClassRegEntry exitDlgClass(0x806, &windowClass, CExitDlg::CreateObject);
 // !FUNC 0x0047b8c0 END
 
 // !FUNC 0x0047e130 BEGIN
@@ -32,7 +32,7 @@ void CExitDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint 
 // !FUNC 0x00411b50 BEGIN
 /* 411B50-411DD3 00283 */
 CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     animation = 0;
     field74 = 0;
     field78 = 0;

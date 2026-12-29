@@ -5,7 +5,7 @@
 #include "GameEvent.h"
 
 // !FUNC 0x0047c260 BEGIN
-ClassRegEntry spellsClass(CSpells::ClassId, &DAT_004b830c, CSpells::CreateObject);
+ClassRegEntry spellsClass(CSpells::ClassId, &dsBitmapClass, CSpells::CreateObject);
 // !FUNC 0x0047c260 END
 
 // !FUNC 0x0047e480 BEGIN
@@ -44,7 +44,7 @@ void CSpells::Render() {
     if (!(spellMask & VisibleMask))
         return;
 
-    IDSImage* target = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    IDSImage* target = dsApp->GetBackBuffer();
     IDSImage* source = image;
     static ViewRect icons[IconCount] = {
         ViewRect(25, 0, 36, 14),
@@ -74,7 +74,7 @@ void* CSpells::CreateObject() {
 // !FUNC 0x00427d40 BEGIN
 CSpells::CSpells(int x, int y, uchar playerIndex) : CDSBitmap(x, y, NULL) {
     enum { SpellIcons = 0x1004e };
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     CDSImage::RasterRef icons(resources->GetResource(SpellIcons, NULL));
     SetImage(icons);
     EnableEvents(CDSEventRecord::Notify);

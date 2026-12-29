@@ -8,8 +8,8 @@
 #include <stdlib.h>
 #include <new>
 
-uint DAT_004af900[3] = { 0x1010b, 0x1010a, 0x10109 };
-enum { DotTrackCount = sizeof(DAT_004af900) / sizeof(DAT_004af900[0]) };
+uint gunMouseTracks[3] = { 0x1010b, 0x1010a, 0x10109 };
+enum { DotTrackCount = sizeof(gunMouseTracks) / sizeof(gunMouseTracks[0]) };
 
 // !PROLOGUE END
 
@@ -43,7 +43,7 @@ void CGunMouseCoordQueue::Clear() {
 void CGunMouse::Activate() {
     dotOffset.Set(OriginX, OriginY);
     pendingOffset = dotOffset;
-    lastSampleMs = DAT_004b3bd8;
+    lastSampleMs = elapsedMilliseconds;
     player.SetCurrentTrack(0, true);
     player.TM_Play(false);
     active = true;
@@ -101,7 +101,7 @@ void CDSPointArray::Construct(CDSImage::Point* first, int size) {
 
 // !FUNC 0x00424610 BEGIN
 void CGunMouse::Draw() {
-    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSApp* app = dsApp;
     cursor.Set(app->mousePosition);
     const IDSImage::Point screen(app->GetBounds().right, app->GetBounds().bottom);
     const IDSImage::Point& size = crosshair->dimensions;
@@ -118,7 +118,7 @@ void CGunMouse::Draw() {
         savedCrosshair.CDSImage_Allocate(size.x, size.y, app->GetDisplayFormat(), 0, -1);
     }
 
-    if (lastSampleMs + SamplePeriodMs <= DAT_004b3bd8) {
+    if (lastSampleMs + SamplePeriodMs <= elapsedMilliseconds) {
         lastSampleMs += SamplePeriodMs;
         trail.Push(cursor);
     }
@@ -157,7 +157,7 @@ void CGunMouse::Draw() {
 
 // !FUNC 0x004249b0 BEGIN
 void CGunMouse::Erase() {
-    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSApp* app = dsApp;
     const IDSImage::Point screen(app->GetBounds().right, app->GetBounds().bottom);
     const IDSImage::Point& size = crosshair->dimensions;
     CDSRect crosshairArea;
@@ -191,12 +191,12 @@ void CGunMouse::Erase() {
 void CDSPointArray::Resize(int size) {
     if (size > capacity) {
         points = static_cast<CDSImage::Point*>(
-            DAT_004b7c94.Reallocate(points, size * sizeof(*points)));
+            dsAllocator.Reallocate(points, size * sizeof(*points)));
         Construct(points + capacity, size - capacity);
         capacity = size;
     } else if (size < capacity) {
         points = static_cast<CDSImage::Point*>(
-            DAT_004b7c94.Reallocate(points, size * sizeof(*points)));
+            dsAllocator.Reallocate(points, size * sizeof(*points)));
         capacity = size;
     }
 }
@@ -224,7 +224,7 @@ CGunMouse::~CGunMouse() {
 
 // !FUNC 0x00425850 BEGIN
 ClassRegEntry* CGunMouse::GetObjectClassTable() {
-    return &DAT_004b393c;
+    return &gunMouseClass;
 }
 // !FUNC 0x00425850 END
 
@@ -234,14 +234,14 @@ ClassRegEntry* CGunMouse::GetObjectClassTable() {
 // !FUNC 0x00426060 BEGIN
 CGunMouse::CGunMouse() {
     trail.Reserve(TrailLength);
-    lastSampleMs = DAT_004b3bd8;
+    lastSampleMs = elapsedMilliseconds;
     dotOffset.Set(OriginX, OriginY);
     pendingOffset = dotOffset;
 
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     for (int i = 0; i < DotTrackCount; ++i) {
         CDSStreamReference<CDSFlxFile> track(
-            static_cast<CDSFlxFile*>(resources->GetResource(DAT_004af900[i], 0)));
+            static_cast<CDSFlxFile*>(resources->GetResource(gunMouseTracks[i], 0)));
         track->CloseStream();
         player.AddTrackSource(track);
     }
@@ -268,7 +268,7 @@ void* __cdecl CGunMouse::CreateObject() {
 // !FUNC 0x00426500 END
 
 // !FUNC 0x0047c0b0 BEGIN
-ClassRegEntry DAT_004b393c(CGunMouse::ClassId, &DAT_004b3b54, CGunMouse::CreateObject);
+ClassRegEntry gunMouseClass(CGunMouse::ClassId, &mouseClass, CGunMouse::CreateObject);
 // !FUNC 0x0047c0b0 END
 
 // !FUNC 0x0047e3f0 BEGIN

@@ -6,7 +6,7 @@
 #include "CDSApp.h"
 
 extern "C" {
-    CDSView* DAT_004b3b88;
+    CDSApp* dsApp;
 }
 
 namespace {
@@ -173,7 +173,7 @@ extern "C" __declspec(dllexport) uint __cdecl TraceActor(
 extern "C" __declspec(dllexport) void __cdecl RenderShot(
         uchar* base, CDSApp* app, CShot* shot) {
     imageBase = base;
-    DAT_004b3b88 = app;
+    dsApp = app;
     shot->CShot::Render();
 }
 

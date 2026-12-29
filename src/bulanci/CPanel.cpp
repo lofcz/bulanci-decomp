@@ -14,10 +14,10 @@
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
 
-int DAT_004af924[4] = { 12, 149, 556, 693 };
+int playerPanelLeft[4] = { 12, 149, 556, 693 };
 
 // !FUNC 0x0047c200 BEGIN
-ClassRegEntry panelClass(0x7ee, &DAT_004b3bac, CPanel::CreateObject);
+ClassRegEntry panelClass(0x7ee, &viewClass, CPanel::CreateObject);
 // !FUNC 0x0047c200 END
 
 // !FUNC 0x0047e460 BEGIN
@@ -27,7 +27,7 @@ ClassRegEntry panelClass(0x7ee, &DAT_004b3bac, CPanel::CreateObject);
 // !FUNC 0x004280f0 BEGIN
 CPanel::CPanel(CGame* owner) {
     game = owner;
-    IDSStorage* storage = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* storage = dsApp->resources;
     CDSImage::RasterRef background(storage->GetResource(0x10075, 0));
     CDSView_AddChild(new CDSBitmap(0, 0, background), 0);
     const CDSImage::Point& size = background->dimensions;
@@ -41,20 +41,20 @@ CPanel::CPanel(CGame* owner) {
     CDSImage::RasterRef eliminated(storage->GetResource(0x10016, 0));
     playerCount = game->PlayerCount();
     for (uchar i = 0; i < playerCount; ++i) {
-        int left = DAT_004af924[i] + 4;
+        int left = playerPanelLeft[i] + 4;
         CDSView_AddChild(names[i] = new CStaticText(ViewRect(left, 9, left + 88, 22),
             game->GetPlayerName(i), 1, 5, 0x100af), 0);
-        CDSView_AddChild(new CDSBitmap(DAT_004af924[i] + 5, 40, frame), 0);
-        portraits[i] = new CBulPicture(DAT_004af924[i] + 6, 41, i, 0x1001d);
+        CDSView_AddChild(new CDSBitmap(playerPanelLeft[i] + 5, 40, frame), 0);
+        portraits[i] = new CBulPicture(playerPanelLeft[i] + 6, 41, i, 0x1001d);
         portraits[i]->CBulPicture_ApplyTeamPalette(game->GetPlayerColor(i));
         CBulPicture* portrait = portraits[i];
         CDSView_AddChild(portrait, 0);
         eliminatedIndicators[i] = 0;
         if (mode == 2) {
-            CDSView_AddChild(eliminatedIndicators[i] = new CDSBitmap(DAT_004af924[i] + 35, 60, eliminated), 0);
+            CDSView_AddChild(eliminatedIndicators[i] = new CDSBitmap(playerPanelLeft[i] + 35, 60, eliminated), 0);
             eliminatedIndicators[i]->Hide();
         }
-        CDSView_AddChild(new CSpells(DAT_004af924[i] + 6, 41, i), 0);
+        CDSView_AddChild(new CSpells(playerPanelLeft[i] + 6, 41, i), 0);
         const CDSRect& area = portraits[i]->GetBounds();
         CDSView_AddChild(covers[i] = new CBlackView(area), 0);
         covers[i]->SetColor(0x9f9f9f);

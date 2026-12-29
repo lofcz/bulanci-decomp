@@ -10,14 +10,14 @@ static inline int RandomBelow(int limit) {
 }
 
 // !FUNC 0x0047c0e0 BEGIN
-ClassRegEntry ruchClass(CRuch::ClassId, &DAT_004b3bac, CRuch::CreateObject);
+ClassRegEntry ruchClass(CRuch::ClassId, &viewClass, CRuch::CreateObject);
 // !FUNC 0x0047c0e0 END
 
 // !FUNC 0x0047e400 BEGIN
 // !FUNC 0x0047e400 END
 
 // !FUNC 0x0047c110 BEGIN
-CDSInterfaceLink ruchUpdated(&ruchClass, &DAT_004b7c40,
+CDSInterfaceLink ruchUpdated(&ruchClass, &updatedInterface,
     CastClassInterface<CRuch, IDSUpdated>);
 // !FUNC 0x0047c110 END
 
@@ -26,7 +26,7 @@ CDSInterfaceLink ruchUpdated(&ruchClass, &DAT_004b7c40,
 
 // !FUNC 0x00423c20 BEGIN
 CRuch::CRuch() {
-    const RECT& viewport = DAT_004b3b88->GetBounds();
+    const RECT& viewport = dsApp->GetBounds();
     int width = viewport.right - viewport.left;
     int height = viewport.bottom - viewport.top;
     int x = RandomBelow(width);
@@ -69,7 +69,7 @@ void CRuch::OnTimer(uint) {
     if (viewFlags & Visible) {
         Scheduler_SetEventDelayMs(0, RandomBelow(MaxPauseMs + 1));
         Hide();
-        int lastColumn = DAT_004b3b88->Width() - 1;
+        int lastColumn = dsApp->Width() - 1;
         SetPosition(RandomBelow(lastColumn + 1), 0);
     } else {
         Scheduler_SetEventDelayMs(0, ShowTimeMs);
@@ -80,7 +80,7 @@ void CRuch::OnTimer(uint) {
 
 // !FUNC 0x00423e60 BEGIN
 void CRuch::Render() {
-    static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer()->DrawVerticalLine(
+    dsApp->GetBackBuffer()->DrawVerticalLine(
         screenBounds.left, screenBounds.top, screenBounds.bottom, ScratchColor, Opaque);
 }
 // !FUNC 0x00423e60 END

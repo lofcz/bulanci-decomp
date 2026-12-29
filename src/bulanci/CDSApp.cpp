@@ -91,27 +91,27 @@ STATIC_ASSERT(sizeof(CDSApp) == 0x280);
 STATIC_ASSERT(sizeof(tWAVEFORMATEX) == 18);
 // !PROLOGUE END
 
-const wchar_t* PTR_u_Windowed_004afc9c = L"Windowed";
-const wchar_t* PTR_DAT_004afca0 = L"";
-const wchar_t* PTR_DAT_004afca4 = L"\r\n";
+const wchar_t* windowedValueName = L"Windowed";
+const wchar_t* emptyAppText = L"";
+const wchar_t* appLineBreak = L"\r\n";
 
-HINSTANCE DAT_004b3b18;
-HWND DAT_004b3b1c;
-CDSView* DAT_004b3b88;
-CDSView* DAT_004b3b8c;
-CDSView* DAT_004b3b90;
-CDSRect DAT_004b3b9c;
-unsigned int DAT_004b3bd8;
-unsigned int DAT_004b3bdc;
-unsigned int DAT_004b7bf8;
-void* DAT_004b84f8;
+HINSTANCE appInstance;
+HWND mainWindow;
+CDSApp* dsApp;
+CDSView* modalView;
+CDSView* mouseOverView;
+CDSRect renderClip;
+unsigned int elapsedMilliseconds;
+unsigned int startMilliseconds;
+unsigned int registeredResourceCount;
+void* alphaBlendTable;
 
 // !FUNC 0x0047c570 BEGIN
-ClassRegEntry DAT_004b3b20(0x18, &DAT_004b3bac, CDSApp::CreateObject);
+ClassRegEntry dsAppClass(0x18, &viewClass, CDSApp::CreateObject);
 // !FUNC 0x0047c570 END
 
 // !FUNC 0x0047e590 BEGIN
-// VC8 generates the exit callback for DAT_004b3b20.
+// VC8 generates the exit callback for dsAppClass.
 // !FUNC 0x0047e590 END
 
 // !FUNC 0x0042aa60 BEGIN
@@ -121,25 +121,25 @@ int CDSApp::AppMain(HINSTANCE instance, const wchar_t* commandLine, ClassRegEntr
     CDsString appName;
     try {
         appClass->factory();
-        appName = static_cast<CDSApp*>(DAT_004b3b88)->applicationName;
-        DAT_004b3b18 = instance;
-        static_cast<CDSApp*>(DAT_004b3b88)->SetCommandLine(commandLine);
-        static_cast<CDSApp*>(DAT_004b3b88)->OnCreate();
-        static_cast<CDSApp*>(DAT_004b3b88)->Run();
-        static_cast<CDSApp*>(DAT_004b3b88)->ReleaseObject();
+        appName = dsApp->applicationName;
+        appInstance = instance;
+        dsApp->SetCommandLine(commandLine);
+        dsApp->OnCreate();
+        dsApp->Run();
+        dsApp->ReleaseObject();
     } catch (CDSException* error) {
         const wchar_t* message = error->CDSException_GetMessageW();
         try {
             CDsString path;
             path.Format(L"%s.txt", appName.Data());
             CDSFileStream stream(path, 10);
-            stream.WriteLine(message, PTR_DAT_004afca4);
+            stream.WriteLine(message, appLineBreak);
         } catch (CDSException* nested) {
             nested->ReleaseObject();
         }
-        if (DAT_004b3b88) {
-            MessageBoxW(DAT_004b3b1c, message, appName.Data() ? appName.Data() : PTR_DAT_004afca0, 0x2010);
-            static_cast<CDSApp*>(DAT_004b3b88)->ReleaseObject();
+        if (dsApp) {
+            MessageBoxW(mainWindow, message, appName.Data() ? appName.Data() : emptyAppText, 0x2010);
+            dsApp->ReleaseObject();
         }
         error->ReleaseObject();
     }
@@ -161,17 +161,17 @@ void CDSApp::CDSView_DispatchEvent(CDSEventRecord* event) {
     if (event->category & 0x78) {
         memcpy(mousePosition.coordinates, event->mouse, sizeof(event->mouse));
         if (event->category & 8) {
-            if (DAT_004b3b8c)
-                DAT_004b3b8c->UpdateInputChainOnMouseMove();
-            if (!DAT_004b3b90)
+            if (modalView)
+                modalView->UpdateInputChainOnMouseMove();
+            if (!mouseOverView)
                 return;
-            if (DAT_004b3b90->GetEventMask() & 8)
-                DAT_004b3b90->OnMouseMove(event->mouse);
+            if (mouseOverView->GetEventMask() & 8)
+                mouseOverView->OnMouseMove(event->mouse);
         }
-        if (!DAT_004b3b90)
+        if (!mouseOverView)
             return;
         if (event->category & 0x10) {
-            for (CDSView* target = DAT_004b3b90; target; target = target->GetParent()) {
+            for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
                 if (target->GetEventMask() & 0x10) {
                     target->OnMouseDown(event->mouse, event->message);
                     break;
@@ -179,7 +179,7 @@ void CDSApp::CDSView_DispatchEvent(CDSEventRecord* event) {
             }
         }
         if (event->category & 0x20) {
-            for (CDSView* target = DAT_004b3b90; target; target = target->GetParent()) {
+            for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
                 if (target->GetEventMask() & 0x20) {
                     target->OnMouseUp(event->mouse, event->message);
                     break;
@@ -187,32 +187,32 @@ void CDSApp::CDSView_DispatchEvent(CDSEventRecord* event) {
             }
         }
         if (event->category & 0x40) {
-            for (CDSView* target = DAT_004b3b90; target; target = target->GetParent()) {
+            for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
                 if (target->GetEventMask() & 0x40) {
                     target->OnDoubleClick(event->mouse, event->message);
                     break;
                 }
             }
         }
-    } else if ((event->category & 7) && DAT_004b3b8c &&
-               (DAT_004b3b8c->GetEventMask() & event->category)) {
+    } else if ((event->category & 7) && modalView &&
+               (modalView->GetEventMask() & event->category)) {
         switch (event->category) {
         case 1:
             if (!(keyState[event->keyboard.key] & 4)) {
                 keyState[event->keyboard.key] |= event->keyboard.systemKey + 1;
-                DAT_004b3b8c->CDSView_OnKeyDown(event->keyboard.key, event->keyboard.systemKey);
+                modalView->CDSView_OnKeyDown(event->keyboard.key, event->keyboard.systemKey);
             }
             break;
         case 2: {
             uchar mask = event->keyboard.systemKey + 1;
             if (keyState[event->keyboard.key] & mask) {
                 keyState[event->keyboard.key] &= ~mask;
-                DAT_004b3b8c->CDSView_OnKeyUp(event->keyboard.key, event->keyboard.systemKey);
+                modalView->CDSView_OnKeyUp(event->keyboard.key, event->keyboard.systemKey);
             }
             break;
         }
         case 4:
-            DAT_004b3b8c->CDSView_OnChar(event->keyboard.key);
+            modalView->CDSView_OnChar(event->keyboard.key);
             break;
         }
     } else {
@@ -237,7 +237,7 @@ void* __cdecl CDSApp::CreateObject() {
 // !FUNC 0x0042b130 BEGIN
 /* 42B130-42B136 00006 */
 ClassRegEntry* CDSApp::GetObjectClassTable() {
-    return &DAT_004b3b20;
+    return &dsAppClass;
 }
 // !FUNC 0x0042b130 END
 
@@ -261,21 +261,21 @@ ClassRegEntry* CDSApp::GetObjectClassTable() {
 CDSApp::~CDSApp() {
     try {
         BulanciRegistry::Key key(0x80000002, registryPath, 0xf003f);
-        key.WriteDword(PTR_u_Windowed_004afc9c, windowed);
+        key.WriteDword(windowedValueName, windowed);
     } catch (CDSException* error) {
         error->ReleaseObject();
     }
     CDSApp_FreeAlphaBlendLut();
-    DAT_004b3b90 = 0;
-    DAT_004b3b88 = 0;
+    mouseOverView = 0;
+    dsApp = 0;
 }
 // !FUNC 0x0042b3d0 END
 
 // !FUNC 0x0042b560 BEGIN
 /* 42B560-42B592 00032 */
 void CDSApp::ReleaseObject() {
-    if (DAT_004b3b1c)
-        DestroyWindow(DAT_004b3b1c);
+    if (mainWindow)
+        DestroyWindow(mainWindow);
     SetMouseIndex(0);
     ReleaseResourceIndexSlots();
     delete this;
@@ -307,32 +307,32 @@ void CDSApp::ReleaseObject() {
 // !FUNC 0x0042e770 BEGIN
 /* 42E770-42E786 00016 */
 void CDSApp::CDSApp_InitClock() {
-    DAT_004b3bdc = timeGetTime();
-    DAT_004b3bd8 = 0;
+    startMilliseconds = timeGetTime();
+    elapsedMilliseconds = 0;
 }
 // !FUNC 0x0042e770 END
 
 // !FUNC 0x0042e790 BEGIN
 /* 42E790-42E7A2 00012 */
 void CDSApp::CDSApp_UpdateClock() {
-    DAT_004b3bd8 = timeGetTime() - DAT_004b3bdc;
+    elapsedMilliseconds = timeGetTime() - startMilliseconds;
 }
 // !FUNC 0x0042e790 END
 
 // !FUNC 0x0042f530 BEGIN
 /* 42F530-42F590 00060 */
 void CDSApp::ReleaseResourceIndexSlots() {
-    if (DAT_004b7bf8) {
-        for (uint i = DAT_004b7c10.count; i != 0; ) {
+    if (registeredResourceCount) {
+        for (uint i = registeredResources.count; i != 0; ) {
             --i;
-            if (DAT_004b7c10.entries[i]) {
-                CDSObject* resource = static_cast<CDSObject*>(DAT_004b7c10.entries[i]);
+            if (registeredResources.entries[i]) {
+                CDSObject* resource = static_cast<CDSObject*>(registeredResources.entries[i]);
                 resource->ReleaseObject();
-                DAT_004b7c10.entries[i] = 0;
+                registeredResources.entries[i] = 0;
             }
         }
-        DAT_004b7c10.CDSPtrSlotVec_Resize(0);
-        DAT_004b7bf8 = 0;
+        registeredResources.CDSPtrSlotVec_Resize(0);
+        registeredResourceCount = 0;
     }
 }
 // !FUNC 0x0042f530 END
@@ -353,9 +353,9 @@ void CDSApp::CDSApp_FillPCMWaveFormat(tWAVEFORMATEX* format, ushort channels, ui
 // !FUNC 0x004465b0 BEGIN
 /* 4465B0-4465CF 0001F */
 void CDSApp::CDSApp_FreeAlphaBlendLut() {
-    if (DAT_004b84f8) {
-        DAT_004b7c94.Free(DAT_004b84f8);
-        DAT_004b84f8 = 0;
+    if (alphaBlendTable) {
+        dsAllocator.Free(alphaBlendTable);
+        alphaBlendTable = 0;
     }
 }
 // !FUNC 0x004465b0 END
@@ -369,7 +369,7 @@ void CDSApp::CDSApp_PreCreateHook() {}
 // !FUNC 0x00429bd0 BEGIN
 /* 429BD0-429BF6 00026 */
 uchar CDSApp::CDSApp_RestoreLostSurfaces() {
-    return primarySurface->vtable->Restore(primarySurface) >= 0 && backBuffer.RestoreSurface();
+    return SUCCEEDED(primarySurface->Restore()) && backBuffer.RestoreSurface();
 }
 // !FUNC 0x00429bd0 END
 
@@ -377,12 +377,12 @@ uchar CDSApp::CDSApp_RestoreLostSurfaces() {
 /* 42B170-42B3C4 00254 */
 CDSApp::CDSApp(const wchar_t* name, const wchar_t* registryKey)
     : applicationName(name), registryPath(registryKey), displayBounds(0, 0, 0, 0) {
-    DAT_004b3b18 = 0;
-    DAT_004b3b1c = 0;
+    appInstance = 0;
+    mainWindow = 0;
     directDraw = 0;
     primarySurface = 0;
-    DAT_004b3b88 = this;
-    DAT_004b3b90 = this;
+    dsApp = this;
+    mouseOverView = this;
     active = true;
     flushDirtyRects = true;
     windowed = false;
@@ -398,7 +398,7 @@ CDSApp::CDSApp(const wchar_t* name, const wchar_t* registryKey)
     try {
         BulanciRegistry::Key key;
         key.Open(0x80000002, registryPath, 0x20019);
-        windowed = key.ReadDword(PTR_u_Windowed_004afc9c) != 0;
+        windowed = key.ReadDword(windowedValueName) != 0;
     } catch (CDSException* error) {
         error->ReleaseObject();
     }
@@ -482,7 +482,7 @@ void CDSApp::CDSApp_AddDirtyRect(const RECT* area) {
 void CDSApp::ReleaseSurfaces() {
     backBuffer.ReleaseSurface();
     if (primarySurface)
-        primarySurface->vtable->Release(primarySurface);
+        primarySurface->Release();
     primarySurface = 0;
     displayFormat = 7;
     requestedFormat = 7;
@@ -582,7 +582,7 @@ void CDSApp::SetMouseIndex(uint index) {
         return;
     pendingMouse.Clear();
     if (index) {
-        pendingMouse.Reset(static_cast<CDSMouse*>(DAT_004b7c10.entries[index]));
+        pendingMouse.Reset(static_cast<CDSMouse*>(registeredResources.entries[index]));
         pendingMouse->AddRef();
     }
     mouseIndex = index;
@@ -605,8 +605,8 @@ void CDSApp::FlushDirtyRects() {
         dirtyRects.count = 0;
         const DWORD wait = 0x1000000;
         if (windowed) {
-            HRESULT result = primarySurface->vtable->Blt(
-                primarySurface, &displayBounds, backBuffer.GetSurface(), 0, wait, 0);
+            HRESULT result = primarySurface->Blt(
+                &displayBounds, backBuffer.GetSurface(), 0, wait, 0);
             if (HandleBlitResult(result))
                 return;
             pendingRects.count = 0;
@@ -617,8 +617,8 @@ void CDSApp::FlushDirtyRects() {
             do {
                 CDSRect& area = pendingRects.entries[--i];
                 if (!area.IsEmpty()) {
-                    HRESULT result = primarySurface->vtable->Blt(
-                        primarySurface, &area, backBuffer.GetSurface(), &area, wait, 0);
+                    HRESULT result = primarySurface->Blt(
+                        &area, backBuffer.GetSurface(), &area, wait, 0);
                     if (HandleBlitResult(result))
                         return;
                     area.right = area.left;
@@ -652,8 +652,8 @@ void CDSApp::RenderFrame() {
             currentMouse->Erase();
         int count = pendingRects.count;
         for (int i = 0; i < count; ++i) {
-            DAT_004b3b9c = pendingRects.entries[i];
-            if (!DAT_004b3b9c.IsEmpty())
+            renderClip = pendingRects.entries[i];
+            if (!renderClip.IsEmpty())
                 Render();
         }
         if (currentMouse != pendingMouse) {
@@ -671,8 +671,8 @@ void CDSApp::RenderFrame() {
             currentMouse->Draw();
         backBuffer.UnlockSurface();
     }
-    DAT_004b3b9c = bounds;
-    backBuffer.SetClip(DAT_004b3b9c);
+    renderClip = bounds;
+    backBuffer.SetClip(renderClip);
     FlushDirtyRectsIfFlagged();
 }
 // !FUNC 0x0042bc00 END
@@ -696,7 +696,7 @@ void CDSApp::FrameBody() {
             TranslateMessage(&message);
             if (message.message == 0x12) {
                 IDSEventHandler::PostEventIfPresent(
-                    static_cast<IDSEventHandler*>(DAT_004b3b8c), 0x100, 0x8004, 0, 0);
+                    static_cast<IDSEventHandler*>(modalView), 0x100, 0x8004, 0, 0);
                 break;
             }
             DispatchMessageW(&message);
@@ -727,16 +727,16 @@ void CDSApp::PollEventsAndRunFrame() {
 // !FUNC 0x0042f4b0 BEGIN
 /* 42F4B0-42F522 00072 */
 void CDSApp::AssignResourceIndexSlot(int index, CDSObject* resource) {
-    int count = DAT_004b7c10.count;
+    int count = registeredResources.count;
     if (count <= index) {
-        DAT_004b7c10.CDSPtrSlotVec_Resize(index + 1);
+        registeredResources.CDSPtrSlotVec_Resize(index + 1);
         for (int i = count; i <= index; ++i)
-            DAT_004b7c10.entries[i] = 0;
+            registeredResources.entries[i] = 0;
     }
-    if (DAT_004b7c10.entries[index])
+    if (registeredResources.entries[index])
         CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::RegistrationFailed, CDSSimpleException::CannotRegister);
-    DAT_004b7c10.entries[index] = resource;
-    ++DAT_004b7bf8;
+    registeredResources.entries[index] = resource;
+    ++registeredResourceCount;
 }
 // !FUNC 0x0042f4b0 END
 
@@ -799,11 +799,11 @@ void CDSApp::DirtyRectList::Move(CDSRect* destination, const CDSRect* source, in
 /* 42A910-42A971 00061 */
 void CDSApp::DirtyRectList::Resize(int length) {
     if (length > capacity) {
-        entries = static_cast<CDSRect*>(DAT_004b7c94.Reallocate(entries, length * sizeof(CDSRect)));
+        entries = static_cast<CDSRect*>(dsAllocator.Reallocate(entries, length * sizeof(CDSRect)));
         Construct(entries + capacity, length - capacity);
         capacity = length;
     } else if (length < capacity) {
-        entries = static_cast<CDSRect*>(DAT_004b7c94.Reallocate(entries, length * sizeof(CDSRect)));
+        entries = static_cast<CDSRect*>(dsAllocator.Reallocate(entries, length * sizeof(CDSRect)));
         capacity = length;
     }
 }
@@ -859,9 +859,9 @@ int CDSApp::DirtyRectList::Insert(const CDSRect& area, Compare compare, bool all
 // !FUNC 0x00446550 BEGIN
 /* 446550-4465A6 00056 */
 void CDSApp::InitAlphaBlendLut() {
-    DAT_004b84f8 = DAT_004b7c94.Allocate(
+    alphaBlendTable = dsAllocator.Allocate(
         511 * 256 * sizeof(short));
-    short* table = static_cast<short*>(DAT_004b84f8);
+    short* table = static_cast<short*>(alphaBlendTable);
     for (int delta = -255; delta < 256; ++delta)
         for (int alpha = 0; alpha < 256; ++alpha)
             *table++ = static_cast<short>(alpha * delta / 255);
@@ -883,15 +883,15 @@ void CDSApp::InitDirectDraw() {
         uint height = bounds.bottom - bounds.top;
         if (desktopWidth < width || desktopHeight < height)
             CDSDirectXException::CDSDirectXException_ThrowFromHresult(0, 0x88760078);
-        SetWindowPos(DAT_004b3b1c, reinterpret_cast<HWND>(-2),
+        SetWindowPos(mainWindow, reinterpret_cast<HWND>(-2),
             (desktopWidth - width) / 2, (desktopHeight - height) / 2, width, height, 0x40);
     }
     HRESULT result = DirectDrawCreate(0, &directDraw, 0);
     if (result >= 0) {
         if (windowed)
-            result = directDraw->vtable->SetCooperativeLevel(directDraw, DAT_004b3b1c, 8);
+            result = directDraw->vtable->SetCooperativeLevel(directDraw, mainWindow, 8);
         else
-            result = directDraw->vtable->SetCooperativeLevel(directDraw, DAT_004b3b1c, 0x11);
+            result = directDraw->vtable->SetCooperativeLevel(directDraw, mainWindow, 0x11);
     }
     if (result < 0)
         CDSDirectXException::CDSDirectXException_ThrowFromHresult(0, result);
@@ -902,9 +902,9 @@ void CDSApp::InitDirectDraw() {
 /* 429A80-429AE9 00069 */
 void CDSApp::UpdateDisplayBounds() {
     if (windowed) {
-        GetClientRect(DAT_004b3b1c, &displayBounds);
-        ClientToScreen(DAT_004b3b1c, &displayBounds.left);
-        ClientToScreen(DAT_004b3b1c, &displayBounds.right);
+        GetClientRect(mainWindow, &displayBounds);
+        ClientToScreen(mainWindow, &displayBounds.left);
+        ClientToScreen(mainWindow, &displayBounds.right);
     } else {
         displayBounds = bounds;
     }
@@ -960,7 +960,7 @@ void CDSApp::OnDestroy() {
 // !FUNC 0x00429c00 BEGIN
 /* 429C00-429CB6 000B6 */
 LRESULT __stdcall CDSApp::WindowProc(HWND window, UINT message, WPARAM key, LPARAM coordinates) {
-    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSApp* app = dsApp;
     if (app) {
         try {
             if (app->WndProcDispatch(message, key, coordinates))
@@ -997,7 +997,7 @@ void CDSApp::OnCreate() {
     windowClass.lpfnWndProc = WindowProc;
     windowClass.cbClsExtra = 0;
     windowClass.cbWndExtra = 0;
-    windowClass.hInstance = DAT_004b3b18;
+    windowClass.hInstance = appInstance;
     windowClass.hIcon = 0;
     windowClass.hCursor = 0;
     windowClass.hbrBackground = GetStockObject(4);
@@ -1005,20 +1005,20 @@ void CDSApp::OnCreate() {
     if (applicationName.Data())
         windowClass.lpszClassName = applicationName.Data();
     else
-        windowClass.lpszClassName = PTR_DAT_004afca0;
+        windowClass.lpszClassName = emptyAppText;
     windowClass.hIconSm = 0;
     if (!RegisterClassExW(&windowClass))
         CDSApiException::CDSApiException_ThrowFromGetLastError();
 
     int height = bounds.bottom - bounds.top;
     int width = bounds.right - bounds.left;
-    DAT_004b3b1c = CreateWindowExW(0, WindowClassName(), WindowClassName(), 0x80000000,
-                                  0, 0, width, height, 0, 0, DAT_004b3b18, 0);
-    if (!DAT_004b3b1c)
+    mainWindow = CreateWindowExW(0, WindowClassName(), WindowClassName(), 0x80000000,
+                                  0, 0, width, height, 0, 0, appInstance, 0);
+    if (!mainWindow)
         CDSApiException::CDSApiException_ThrowFromGetLastError();
-    SetFocus(DAT_004b3b1c);
+    SetFocus(mainWindow);
     InitDirectDraw();
-    sound.InitPrimary(DAT_004b3b1c, 2, 22050, 16);
+    sound.InitPrimary(mainWindow, 2, 22050, 16);
     CDSApp_InitClock();
     SetAttached(true);
     SetActive(true);
@@ -1042,11 +1042,11 @@ void CDSApp::ResizeClientAndDisplayMode(int width, int height, int format, bool 
             result = 0x88760078;
             while (result < 0 && i < 3) {
                 result = directDraw->vtable->SetDisplayMode(directDraw, width, height,
-                                                           DAT_004b0050[formats[i++]]);
+                                                           imageBitsPerPixel[formats[i++]]);
             }
             displayFormat = formats[i - 1];
         } else {
-            uint bitsPerPixel = DAT_004b0050[format];
+            uint bitsPerPixel = imageBitsPerPixel[format];
             result = directDraw->vtable->SetDisplayMode(directDraw, width, height, bitsPerPixel);
             displayFormat = format;
         }
@@ -1058,16 +1058,16 @@ void CDSApp::ResizeClientAndDisplayMode(int width, int height, int format, bool 
         DrawClipper* clipper = 0;
         result = directDraw->vtable->CreateClipper(directDraw, 0, &clipper, 0);
         if (result >= 0) {
-            result = clipper->vtable->SetHWnd(clipper, 0, DAT_004b3b1c);
+            result = clipper->vtable->SetHWnd(clipper, 0, mainWindow);
             if (result >= 0)
-                result = primarySurface->vtable->SetClipper(primarySurface, clipper);
+                result = primarySurface->SetClipper(clipper);
             clipper->vtable->Release(clipper);
         }
     }
     if (result < 0)
         CDSDirectXException::CDSDirectXException_ThrowFromHresult(0, result);
     backBuffer.RebuildSurface();
-    DAT_004b3b9c = bounds;
+    renderClip = bounds;
     screenBounds = bounds;
     Invalidate(&bounds, true);
 }
@@ -1115,12 +1115,12 @@ void CDSApp::QueueMouseEvent(ushort category, ushort message, LPARAM coordinates
 int CDSApp::WndProcDispatch(uint message, WPARAM key, LPARAM coordinates) {
     switch (message) {
     case 0x10:
-        if (DAT_004b3b8c)
-            DAT_004b3b8c->PostEvent(0x100, 0x8004, 0, 0);
+        if (modalView)
+            modalView->PostEvent(0x100, 0x8004, 0, 0);
         return false;
     case 2:
         OnDestroy();
-        DAT_004b3b1c = 0;
+        mainWindow = 0;
         PostQuitMessage(0);
         return false;
     case 0x1c:

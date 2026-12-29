@@ -9,7 +9,7 @@
 #include <string.h>
 
 // !FUNC 0x0047c1a0 BEGIN
-ClassRegEntry poemScrollerClass(0x7fc, &DAT_004b3bac,
+ClassRegEntry poemScrollerClass(0x7fc, &viewClass,
     CPoemScroller::CreateObject);
 // !FUNC 0x0047c1a0 END
 
@@ -18,7 +18,7 @@ ClassRegEntry poemScrollerClass(0x7fc, &DAT_004b3bac,
 // !FUNC 0x0047e440 END
 
 // !FUNC 0x0047c1d0 BEGIN
-CDSInterfaceLink poemScrollerUpdated(&poemScrollerClass, &DAT_004b7c40,
+CDSInterfaceLink poemScrollerUpdated(&poemScrollerClass, &updatedInterface,
     CastClassInterface<CPoemScroller, IDSUpdated>);
 // !FUNC 0x0047c1d0 END
 
@@ -70,7 +70,7 @@ static inline void SetExtent(ViewRect& area, int width, int height) {
 
 // !FUNC 0x004240f0 BEGIN
 void CPoemScroller::Render() {
-    IDSImage* screen = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    IDSImage* screen = dsApp->GetBackBuffer();
     const IDSImage::Point& size = textImage->dimensions;
     int height = RectHeight(screenBounds);
     int x = (RectWidth(screenBounds) - size.x) / 2;
@@ -146,7 +146,7 @@ ClassRegEntry* CPoemScroller::GetObjectClassTable() {
 // !FUNC 0x00425de0 END
 
 static inline int ScreenFormat() {
-    return static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer()->format;
+    return dsApp->GetBackBuffer()->format;
 }
 
 // !FUNC 0x00425df0 BEGIN
@@ -205,7 +205,7 @@ CPoemScroller::CPoemScroller() {
     colors[1] = ~0u;
     bounds.SetOrigin(IDSImage::Point(10, 384));
     bounds.SetCorner(215, 550);
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     CDSFont* face = static_cast<CDSFont*>(resources->GetResource(0x100af, 0));
     SetFont(font, face);
     style.color = ~0u;
@@ -228,7 +228,7 @@ CPoemScroller::CPoemScroller() {
         throw;
     }
     Scheduler_RegisterEventSlot(0, 120, EventSlot::TrackTime | EventSlot::Repeat);
-    Scheduler_SetEventLastFireMs(0, DAT_004b3bd8 + 3000);
+    Scheduler_SetEventLastFireMs(0, elapsedMilliseconds + 3000);
     PickNextPoem();
 }
 // !FUNC 0x004262c0 END

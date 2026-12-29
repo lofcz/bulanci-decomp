@@ -71,7 +71,7 @@ class CDSApp : public CDSView {
     CDsString applicationName;
     CDsString registryPath;
     const wchar_t* WindowClassName() const {
-        return applicationName.Data() ? applicationName.Data() : PTR_DAT_004afca0;
+        return applicationName.Data() ? applicationName.Data() : emptyAppText;
     }
 public:
     typedef IDSStorage ResourceProvider;

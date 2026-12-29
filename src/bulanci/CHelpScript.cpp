@@ -7,7 +7,7 @@
 #include "CDSView.h"
 
 // !FUNC 0x0047bed0 BEGIN
-ClassRegEntry helpScriptClass(0x81c, &DAT_004b82dc, CHelpScript::CreateObject);
+ClassRegEntry helpScriptClass(0x81c, &scriptClass, CHelpScript::CreateObject);
 // !FUNC 0x0047bed0 END
 
 // !FUNC 0x0047e350 BEGIN
@@ -15,7 +15,7 @@ ClassRegEntry helpScriptClass(0x81c, &DAT_004b82dc, CHelpScript::CreateObject);
 // !FUNC 0x0047e350 END
 
 // !FUNC 0x0047bf00 BEGIN
-CDSInterfaceLink helpScriptReferenced(&helpScriptClass, &DAT_004b7c20,
+CDSInterfaceLink helpScriptReferenced(&helpScriptClass, &referencedInterface,
     CastClassInterface<CHelpScript, IDSReferenced>);
 // !FUNC 0x0047bf00 END
 
@@ -24,7 +24,7 @@ CDSInterfaceLink helpScriptReferenced(&helpScriptClass, &DAT_004b7c20,
 // !FUNC 0x0047e360 END
 
 // !FUNC 0x0047bf30 BEGIN
-CDSInterfaceLink helpScriptResource(&helpScriptClass, &DAT_004b7f04,
+CDSInterfaceLink helpScriptResource(&helpScriptClass, &resourceInterface,
     CastClassInterface<CHelpScript, IDSResource>);
 // !FUNC 0x0047bf30 END
 
@@ -128,7 +128,7 @@ int CHelpScript::HelpBuildHelpBitmapWidget(CDSScript* script) {
     origin.x = stream.ReadSubExpr();
     origin.y = stream.ReadSubExpr();
     CDSImage::RasterRef image(
-        static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(stream.ReadI32(), 0));
+        dsApp->resources->GetResource(stream.ReadI32(), 0));
     return reinterpret_cast<int>(new CDSBitmap(origin.x, origin.y, image));
 }
 // !FUNC 0x004221a0 END

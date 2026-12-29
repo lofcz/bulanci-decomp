@@ -197,7 +197,7 @@ DirectXError directPlayErrors[] = {
 #include "CDSDirectXException.h"
 
 // !FUNC 0x0047d920 BEGIN
-ClassRegEntry directXExceptionClass(0x1b, &DAT_004b81c0, CDSDirectXException::CreateObject);
+ClassRegEntry directXExceptionClass(0x1b, &exceptionClass, CDSDirectXException::CreateObject);
 // !FUNC 0x0047d920 END
 
 // !FUNC 0x0047ece0 BEGIN

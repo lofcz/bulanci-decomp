@@ -9,7 +9,7 @@ STATIC_ASSERT(sizeof(CBlackView) == 0x6c);
 
 // !FUNC 0x0047b2f0 BEGIN
 /* 47B2F0-47B315 00025 */
-ClassRegEntry blackViewClass(0x7fa, &DAT_004b3bac, CBlackView::CreateObject);
+ClassRegEntry blackViewClass(0x7fa, &viewClass, CBlackView::CreateObject);
 // !FUNC 0x0047b2f0 END
 
 // !FUNC 0x0047df40 BEGIN
@@ -27,7 +27,7 @@ ClassRegEntry* CBlackView::GetObjectClassTable() {
 // !FUNC 0x00404590 BEGIN
 /* 404590-4045C6 00036 */
 void CBlackView::Render() {
-    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSApp* app = dsApp;
     app->GetBackBuffer()->FillRect(&screenBounds, 0, color);
 }
 // !FUNC 0x00404590 END

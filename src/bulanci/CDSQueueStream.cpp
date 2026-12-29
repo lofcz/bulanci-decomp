@@ -1,4 +1,4 @@
-#include "CDSQueueStream.h"
+#include "CDSStreams.h"
 #include "CDSClassRegistry.h"
 #include "CDSException.h"
 #include "CDSMemQueue.h"

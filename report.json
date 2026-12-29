@@ -754,11 +754,11 @@
           "address": "818"
         },
         {
-          "name": "??__EDAT_004b3768@@YAXXZ",
+          "name": "??__EanimClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3768::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl animClass::`dynamic initializer'(void)",
             "virtual_address": "4701088"
           },
           "address": "861"
@@ -774,11 +774,11 @@
           "address": "898"
         },
         {
-          "name": "??__FDAT_004b3768@@YAXXZ",
+          "name": "??__FanimClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3768::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl animClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710944"
           },
           "address": "935"
@@ -1214,11 +1214,11 @@
           "address": "4007"
         },
         {
-          "name": "??__EDAT_004b3818@@YAXXZ",
+          "name": "??__EbitmapClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3818::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl bitmapClass::`dynamic initializer'(void)",
             "virtual_address": "4701568"
           },
           "address": "4772"
@@ -1234,11 +1234,11 @@
           "address": "4809"
         },
         {
-          "name": "??__FDAT_004b3818@@YAXXZ",
+          "name": "??__FbitmapClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3818::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl bitmapClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4711104"
           },
           "address": "4846"
@@ -3012,21 +3012,21 @@
           "address": "1084"
         },
         {
-          "name": "??__EDAT_004b3668@@YAXXZ",
+          "name": "??__EchatListClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3668::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl chatListClass::`dynamic initializer'(void)",
             "virtual_address": "4700400"
           },
           "address": "1247"
         },
         {
-          "name": "??__FDAT_004b3668@@YAXXZ",
+          "name": "??__FchatListClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3668::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl chatListClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710720"
           },
           "address": "1284"
@@ -5146,11 +5146,11 @@
           "address": "16835"
         },
         {
-          "name": "??__EDAT_004b335c@@YAXXZ",
+          "name": "??__EwindowClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b335c::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl windowClass::`dynamic initializer'(void)",
             "virtual_address": "4698336"
           },
           "address": "16872"
@@ -5166,11 +5166,11 @@
           "address": "16909"
         },
         {
-          "name": "??__EDAT_004b3384@@YAXXZ",
+          "name": "??__EscrollerClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3384::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl scrollerClass::`dynamic initializer'(void)",
             "virtual_address": "4698432"
           },
           "address": "16946"
@@ -5186,21 +5186,21 @@
           "address": "16983"
         },
         {
-          "name": "??__EDAT_004b33a4@@YAXXZ",
+          "name": "??__ElistViewerClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b33a4::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl listViewerClass::`dynamic initializer'(void)",
             "virtual_address": "4698528"
           },
           "address": "17020"
         },
         {
-          "name": "??__EDAT_004b33b8@@YAXXZ",
+          "name": "??__EitemInfoClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b33b8::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl itemInfoClass::`dynamic initializer'(void)",
             "virtual_address": "4698576"
           },
           "address": "17057"
@@ -5216,21 +5216,21 @@
           "address": "17094"
         },
         {
-          "name": "??__EDAT_004b33e0@@YAXXZ",
+          "name": "??__ElistBoxClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b33e0::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl listBoxClass::`dynamic initializer'(void)",
             "virtual_address": "4698672"
           },
           "address": "17131"
         },
         {
-          "name": "??__EDAT_004b33f4@@YAXXZ",
+          "name": "??__EeditClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b33f4::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl editClass::`dynamic initializer'(void)",
             "virtual_address": "4698720"
           },
           "address": "17168"
@@ -5246,11 +5246,11 @@
           "address": "17205"
         },
         {
-          "name": "??__EDAT_004b3414@@YAXXZ",
+          "name": "??__EnumEditClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3414::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl numEditClass::`dynamic initializer'(void)",
             "virtual_address": "4698816"
           },
           "address": "17242"
@@ -5276,11 +5276,11 @@
           "address": "17280"
         },
         {
-          "name": "??__FDAT_004b335c@@YAXXZ",
+          "name": "??__FwindowClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b335c::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl windowClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710032"
           },
           "address": "17281"
@@ -5296,11 +5296,11 @@
           "address": "17282"
         },
         {
-          "name": "??__FDAT_004b3384@@YAXXZ",
+          "name": "??__FscrollerClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3384::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl scrollerClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710064"
           },
           "address": "17283"
@@ -5316,21 +5316,21 @@
           "address": "17284"
         },
         {
-          "name": "??__FDAT_004b33a4@@YAXXZ",
+          "name": "??__FlistViewerClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b33a4::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl listViewerClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710096"
           },
           "address": "17285"
         },
         {
-          "name": "??__FDAT_004b33b8@@YAXXZ",
+          "name": "??__FitemInfoClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b33b8::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl itemInfoClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710112"
           },
           "address": "17286"
@@ -5346,21 +5346,21 @@
           "address": "17287"
         },
         {
-          "name": "??__FDAT_004b33e0@@YAXXZ",
+          "name": "??__FlistBoxClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b33e0::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl listBoxClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710144"
           },
           "address": "17288"
         },
         {
-          "name": "??__FDAT_004b33f4@@YAXXZ",
+          "name": "??__FeditClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b33f4::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl editClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710160"
           },
           "address": "17289"
@@ -5376,11 +5376,11 @@
           "address": "17290"
         },
         {
-          "name": "??__FDAT_004b3414@@YAXXZ",
+          "name": "??__FnumEditClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3414::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl numEditClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710192"
           },
           "address": "17291"
@@ -5451,21 +5451,21 @@
           "address": "51"
         },
         {
-          "name": "??__EDAT_004b7c94@@YAXXZ",
+          "name": "??__EdsAllocator@@YAXXZ",
           "size": "12",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7c94::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl dsAllocator::`dynamic initializer'(void)",
             "virtual_address": "4704512"
           },
           "address": "127"
         },
         {
-          "name": "??__FDAT_004b7c94@@YAXXZ",
+          "name": "??__FdsAllocator@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7c94::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl dsAllocator::`dynamic atexit destructor'(void)",
             "virtual_address": "4712192"
           },
           "address": "139"
@@ -6560,21 +6560,21 @@
           "address": "8455"
         },
         {
-          "name": "??__EDAT_004b3b20@@YAXXZ",
+          "name": "??__EdsAppClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3b20::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl dsAppClass::`dynamic initializer'(void)",
             "virtual_address": "4703600"
           },
           "address": "8456"
         },
         {
-          "name": "??__FDAT_004b3b20@@YAXXZ",
+          "name": "??__FdsAppClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3b20::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl dsAppClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4711824"
           },
           "address": "8490"
@@ -7889,11 +7889,11 @@
           "address": "1128"
         },
         {
-          "name": "??__EDAT_004b830c@@YAXXZ",
+          "name": "??__EdsBitmapClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b830c::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl dsBitmapClass::`dynamic initializer'(void)",
             "virtual_address": "4707984"
           },
           "address": "1228"
@@ -7909,11 +7909,11 @@
           "address": "1262"
         },
         {
-          "name": "??__FDAT_004b830c@@YAXXZ",
+          "name": "??__FdsBitmapClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b830c::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl dsBitmapClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4713408"
           },
           "address": "1299"
@@ -8809,11 +8809,11 @@
           "address": "67"
         },
         {
-          "name": "??__EDAT_004b7cb8@@YAXXZ",
+          "name": "??__EchainedClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7cb8::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl chainedClass::`dynamic initializer'(void)",
             "virtual_address": "4704624"
           },
           "address": "97"
@@ -8829,11 +8829,11 @@
           "address": "131"
         },
         {
-          "name": "??__FDAT_004b7cb8@@YAXXZ",
+          "name": "??__FchainedClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7cb8::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl chainedClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4712240"
           },
           "address": "168"
@@ -9439,21 +9439,21 @@
           "address": "2096"
         },
         {
-          "name": "??__EDAT_004b83c8@@YAXXZ",
+          "name": "??__EdirectPlayClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b83c8::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl directPlayClass::`dynamic initializer'(void)",
             "virtual_address": "4708496"
           },
           "address": "2117"
         },
         {
-          "name": "??__FDAT_004b83c8@@YAXXZ",
+          "name": "??__FdirectPlayClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b83c8::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl directPlayClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4713648"
           },
           "address": "2151"
@@ -9604,11 +9604,11 @@
           "address": "837"
         },
         {
-          "name": "??__EDAT_004b83dc@@YAXXZ",
+          "name": "??__EdirectPlaySenderClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b83dc::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl directPlaySenderClass::`dynamic initializer'(void)",
             "virtual_address": "4708544"
           },
           "address": "916"
@@ -9624,11 +9624,11 @@
           "address": "950"
         },
         {
-          "name": "??__FDAT_004b83dc@@YAXXZ",
+          "name": "??__FdirectPlaySenderClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b83dc::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl directPlaySenderClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4713664"
           },
           "address": "987"
@@ -9839,11 +9839,11 @@
           "address": "1321"
         },
         {
-          "name": "??__EDAT_004b84c0@@YAXXZ",
+          "name": "??__EdirectSoundClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b84c0::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl directSoundClass::`dynamic initializer'(void)",
             "virtual_address": "4709216"
           },
           "address": "1457"
@@ -9879,11 +9879,11 @@
           "address": "1565"
         },
         {
-          "name": "??__FDAT_004b84c0@@YAXXZ",
+          "name": "??__FdirectSoundClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b84c0::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl directSoundClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4713888"
           },
           "address": "1602"
@@ -10972,21 +10972,21 @@
           "address": "522"
         },
         {
-          "name": "??__EDAT_004b81c0@@YAXXZ",
+          "name": "??__EexceptionClass@@YAXXZ",
           "size": "31",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b81c0::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl exceptionClass::`dynamic initializer'(void)",
             "virtual_address": "4706992"
           },
           "address": "552"
         },
         {
-          "name": "??__FDAT_004b81c0@@YAXXZ",
+          "name": "??__FexceptionClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b81c0::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl exceptionClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4713056"
           },
           "address": "583"
@@ -13608,11 +13608,11 @@
           "address": "6091"
         },
         {
-          "name": "??__EDAT_004b8268@@YAXXZ",
+          "name": "??__EimageInterfaceType@@YAXXZ",
           "size": "24",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b8268::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl imageInterfaceType::`dynamic initializer'(void)",
             "virtual_address": "4707456"
           },
           "address": "6121"
@@ -13668,11 +13668,11 @@
           "address": "6290"
         },
         {
-          "name": "??__FDAT_004b8268@@YAXXZ",
+          "name": "??__FimageInterfaceType@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b8268::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl imageInterfaceType::`dynamic atexit destructor'(void)",
             "virtual_address": "4713216"
           },
           "address": "6327"
@@ -13833,21 +13833,21 @@
           "address": "455"
         },
         {
-          "name": "??__EDAT_004b3b74@@YAXXZ",
+          "name": "??__EimageMouseClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3b74::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl imageMouseClass::`dynamic initializer'(void)",
             "virtual_address": "4703840"
           },
           "address": "521"
         },
         {
-          "name": "??__FDAT_004b3b74@@YAXXZ",
+          "name": "??__FimageMouseClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3b74::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl imageMouseClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4711904"
           },
           "address": "555"
@@ -14542,21 +14542,21 @@
           "address": "1225"
         },
         {
-          "name": "??__EDAT_004b84a8@@YAXXZ",
+          "name": "??__EmemoryQueueClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b84a8::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl memoryQueueClass::`dynamic initializer'(void)",
             "virtual_address": "4709168"
           },
           "address": "1413"
         },
         {
-          "name": "??__FDAT_004b84a8@@YAXXZ",
+          "name": "??__FmemoryQueueClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b84a8::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl memoryQueueClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4713872"
           },
           "address": "1447"
@@ -14785,11 +14785,11 @@
           "address": "14"
         },
         {
-          "name": "??__EDAT_004b3b54@@YAXXZ",
+          "name": "??__EmouseClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3b54::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl mouseClass::`dynamic initializer'(void)",
             "virtual_address": "4703744"
           },
           "address": "52"
@@ -14805,11 +14805,11 @@
           "address": "86"
         },
         {
-          "name": "??__FDAT_004b3b54@@YAXXZ",
+          "name": "??__FmouseClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3b54::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl mouseClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4711872"
           },
           "address": "123"
@@ -15475,21 +15475,21 @@
           "address": "20"
         },
         {
-          "name": "??__EDAT_004b7bfc@@YAXXZ",
+          "name": "??__EobjectClass@@YAXXZ",
           "size": "28",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7bfc::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl objectClass::`dynamic initializer'(void)",
             "virtual_address": "4704032"
           },
           "address": "41"
         },
         {
-          "name": "??__FDAT_004b7bfc@@YAXXZ",
+          "name": "??__FobjectClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7bfc::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl objectClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4711968"
           },
           "address": "69"
@@ -15560,21 +15560,21 @@
           "address": "161"
         },
         {
-          "name": "??__EDAT_004b7c10@@YAXXZ",
+          "name": "??__EregisteredResources@@YAXXZ",
           "size": "12",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7c10::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl registeredResources::`dynamic initializer'(void)",
             "virtual_address": "4704064"
           },
           "address": "205"
         },
         {
-          "name": "??__FDAT_004b7c10@@YAXXZ",
+          "name": "??__FregisteredResources@@YAXXZ",
           "size": "13",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7c10::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl registeredResources::`dynamic atexit destructor'(void)",
             "virtual_address": "4712176"
           },
           "address": "217"
@@ -17528,11 +17528,11 @@
           "address": "250"
         },
         {
-          "name": "??__EDAT_004b7f28@@YAXXZ",
+          "name": "??__EresourceInfoClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7f28::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl resourceInfoClass::`dynamic initializer'(void)",
             "virtual_address": "4706672"
           },
           "address": "289"
@@ -17548,11 +17548,11 @@
           "address": "323"
         },
         {
-          "name": "??__FDAT_004b7f28@@YAXXZ",
+          "name": "??__FresourceInfoClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7f28::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl resourceInfoClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4712944"
           },
           "address": "360"
@@ -17692,21 +17692,21 @@
           "address": "405"
         },
         {
-          "name": "??__EDAT_004b7f14@@YAXXZ",
+          "name": "??__EresourceExceptionClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7f14::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl resourceExceptionClass::`dynamic initializer'(void)",
             "virtual_address": "4706624"
           },
           "address": "435"
         },
         {
-          "name": "??__FDAT_004b7f14@@YAXXZ",
+          "name": "??__FresourceExceptionClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7f14::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl resourceExceptionClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4712928"
           },
           "address": "469"
@@ -17757,11 +17757,11 @@
           "address": "0"
         },
         {
-          "name": "??__EDAT_004b7f48@@YAXXZ",
+          "name": "??__EresourceSignClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7f48::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl resourceSignClass::`dynamic initializer'(void)",
             "virtual_address": "4706768"
           },
           "address": "15"
@@ -17797,11 +17797,11 @@
           "address": "123"
         },
         {
-          "name": "??__FDAT_004b7f48@@YAXXZ",
+          "name": "??__FresourceSignClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7f48::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl resourceSignClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4712976"
           },
           "address": "160"
@@ -18971,11 +18971,11 @@
           "address": "2576"
         },
         {
-          "name": "??__EDAT_004b82dc@@YAXXZ",
+          "name": "??__EscriptClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b82dc::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl scriptClass::`dynamic initializer'(void)",
             "virtual_address": "4707824"
           },
           "address": "2784"
@@ -18991,11 +18991,11 @@
           "address": "2818"
         },
         {
-          "name": "??__FDAT_004b82dc@@YAXXZ",
+          "name": "??__FscriptClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b82dc::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl scriptClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4713344"
           },
           "address": "2855"
@@ -19985,21 +19985,21 @@
           "address": "104"
         },
         {
-          "name": "??__EDAT_004b7ef0@@YAXXZ",
+          "name": "??__EstreamResourceInfoClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7ef0::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl streamResourceInfoClass::`dynamic initializer'(void)",
             "virtual_address": "4706512"
           },
           "address": "143"
         },
         {
-          "name": "??__FDAT_004b7ef0@@YAXXZ",
+          "name": "??__FstreamResourceInfoClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7ef0::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl streamResourceInfoClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4712880"
           },
           "address": "177"
@@ -20060,21 +20060,21 @@
           "address": "6"
         },
         {
-          "name": "??__EDAT_004b7edc@@YAXXZ",
+          "name": "??__EstreamStorageLoadingInfoClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7edc::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl streamStorageLoadingInfoClass::`dynamic initializer'(void)",
             "virtual_address": "4706464"
           },
           "address": "48"
         },
         {
-          "name": "??__FDAT_004b7edc@@YAXXZ",
+          "name": "??__FstreamStorageLoadingInfoClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7edc::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl streamStorageLoadingInfoClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4712864"
           },
           "address": "82"
@@ -20655,11 +20655,11 @@
           "address": "1353"
         },
         {
-          "name": "??__EDAT_004b836c@@YAXXZ",
+          "name": "??__EvideoSourceInterface@@YAXXZ",
           "size": "24",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b836c::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl videoSourceInterface::`dynamic initializer'(void)",
             "virtual_address": "4708272"
           },
           "address": "1390"
@@ -20685,11 +20685,11 @@
           "address": "1415"
         },
         {
-          "name": "??__FDAT_004b836c@@YAXXZ",
+          "name": "??__FvideoSourceInterface@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b836c::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl videoSourceInterface::`dynamic atexit destructor'(void)",
             "virtual_address": "4713504"
           },
           "address": "1416"
@@ -21360,11 +21360,11 @@
           "address": "4822"
         },
         {
-          "name": "??__EDAT_004b3bac@@YAXXZ",
+          "name": "??__EviewClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3bac::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl viewClass::`dynamic initializer'(void)",
             "virtual_address": "4703888"
           },
           "address": "4825"
@@ -21390,11 +21390,11 @@
           "address": "4896"
         },
         {
-          "name": "??__FDAT_004b3bac@@YAXXZ",
+          "name": "??__FviewClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3bac::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl viewClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4711920"
           },
           "address": "4933"
@@ -21725,11 +21725,11 @@
           "address": "858"
         },
         {
-          "name": "??__EDAT_004b8410@@YAXXZ",
+          "name": "??__EwavClass@@YAXXZ",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b8410::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl wavClass::`dynamic initializer'(void)",
             "virtual_address": "4708688"
           },
           "address": "925"
@@ -21785,11 +21785,11 @@
           "address": "1104"
         },
         {
-          "name": "??__FDAT_004b8410@@YAXXZ",
+          "name": "??__FwavClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b8410::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl wavClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4713712"
           },
           "address": "1141"
@@ -22000,11 +22000,11 @@
           "address": "466"
         },
         {
-          "name": "??__EDAT_004b8588@@YAXXZ",
+          "name": "??__ErunnableInterface@@YAXXZ",
           "size": "24",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b8588::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl runnableInterface::`dynamic initializer'(void)",
             "virtual_address": "4709824"
           },
           "address": "496"
@@ -22030,11 +22030,11 @@
           "address": "554"
         },
         {
-          "name": "??__FDAT_004b8588@@YAXXZ",
+          "name": "??__FrunnableInterface@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b8588::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl runnableInterface::`dynamic atexit destructor'(void)",
             "virtual_address": "4714096"
           },
           "address": "591"
@@ -22578,21 +22578,21 @@
           "address": "695"
         },
         {
-          "name": "??__EDAT_004b36ec@@YAXXZ",
+          "name": "??__EdirectKeyboardClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b36ec::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl directKeyboardClass::`dynamic initializer'(void)",
             "virtual_address": "4700736"
           },
           "address": "725"
         },
         {
-          "name": "??__FDAT_004b36ec@@YAXXZ",
+          "name": "??__FdirectKeyboardClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b36ec::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl directKeyboardClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710832"
           },
           "address": "762"
@@ -24587,21 +24587,21 @@
           "address": "558"
         },
         {
-          "name": "??__EDAT_004b35f0@@YAXXZ",
+          "name": "??__EgameCounterClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b35f0::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl gameCounterClass::`dynamic initializer'(void)",
             "virtual_address": "4700112"
           },
           "address": "1054"
         },
         {
-          "name": "??__FDAT_004b35f0@@YAXXZ",
+          "name": "??__FgameCounterClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b35f0::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl gameCounterClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710624"
           },
           "address": "1091"
@@ -24692,21 +24692,21 @@
           "address": "1759"
         },
         {
-          "name": "??__EDAT_004b35c8@@YAXXZ",
+          "name": "??__EgameTypeDialogClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b35c8::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl gameTypeDialogClass::`dynamic initializer'(void)",
             "virtual_address": "4700016"
           },
           "address": "1903"
         },
         {
-          "name": "??__FDAT_004b35c8@@YAXXZ",
+          "name": "??__FgameTypeDialogClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b35c8::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl gameTypeDialogClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710592"
           },
           "address": "1940"
@@ -24837,21 +24837,21 @@
           "address": "408"
         },
         {
-          "name": "??__EDAT_004b3804@@YAXXZ",
+          "name": "??__EgameViewClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3804::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl gameViewClass::`dynamic initializer'(void)",
             "virtual_address": "4701520"
           },
           "address": "448"
         },
         {
-          "name": "??__FDAT_004b3804@@YAXXZ",
+          "name": "??__FgameViewClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3804::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl gameViewClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4711088"
           },
           "address": "485"
@@ -25767,11 +25767,11 @@
           "address": "13002"
         },
         {
-          "name": "??__EDAT_004b3788@@YAXXZ",
+          "name": "??__EgamingClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3788::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl gamingClass::`dynamic initializer'(void)",
             "virtual_address": "4701184"
           },
           "address": "13022"
@@ -25787,11 +25787,11 @@
           "address": "13059"
         },
         {
-          "name": "??__FDAT_004b3788@@YAXXZ",
+          "name": "??__FgamingClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3788::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl gamingClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710976"
           },
           "address": "13096"
@@ -26041,21 +26041,21 @@
           "address": "2937"
         },
         {
-          "name": "??__EDAT_004b393c@@YAXXZ",
+          "name": "??__EgunMouseClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b393c::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl gunMouseClass::`dynamic initializer'(void)",
             "virtual_address": "4702384"
           },
           "address": "3040"
         },
         {
-          "name": "??__FDAT_004b393c@@YAXXZ",
+          "name": "??__FgunMouseClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b393c::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl gunMouseClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4711408"
           },
           "address": "3077"
@@ -26783,21 +26783,21 @@
           "address": "1455"
         },
         {
-          "name": "??__EDAT_004b38d4@@YAXXZ",
+          "name": "??__EhistoryDialogClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b38d4::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl historyDialogClass::`dynamic initializer'(void)",
             "virtual_address": "4702096"
           },
           "address": "1485"
         },
         {
-          "name": "??__FDAT_004b38d4@@YAXXZ",
+          "name": "??__FhistoryDialogClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b38d4::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl historyDialogClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4711312"
           },
           "address": "1522"
@@ -27522,21 +27522,21 @@
           "address": "498"
         },
         {
-          "name": "??__EDAT_004b36b8@@YAXXZ",
+          "name": "??__ElevelListClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b36b8::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl levelListClass::`dynamic initializer'(void)",
             "virtual_address": "4700592"
           },
           "address": "640"
         },
         {
-          "name": "??__FDAT_004b36b8@@YAXXZ",
+          "name": "??__FlevelListClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b36b8::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl levelListClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710784"
           },
           "address": "677"
@@ -28992,21 +28992,21 @@
           "address": "352"
         },
         {
-          "name": "??__EDAT_004b3618@@YAXXZ",
+          "name": "??__EloadingLevelClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3618::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl loadingLevelClass::`dynamic initializer'(void)",
             "virtual_address": "4700208"
           },
           "address": "452"
         },
         {
-          "name": "??__FDAT_004b3618@@YAXXZ",
+          "name": "??__FloadingLevelClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3618::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl loadingLevelClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710656"
           },
           "address": "489"
@@ -29286,21 +29286,21 @@
           "address": "2745"
         },
         {
-          "name": "??__EDAT_004b3984@@YAXXZ",
+          "name": "??__EmenuClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3984::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl menuClass::`dynamic initializer'(void)",
             "virtual_address": "4702576"
           },
           "address": "4530"
         },
         {
-          "name": "??__FDAT_004b3984@@YAXXZ",
+          "name": "??__FmenuClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3984::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl menuClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4711472"
           },
           "address": "4567"
@@ -31935,11 +31935,11 @@
           "address": "3600"
         },
         {
-          "name": "??__EDAT_004b3314@@YAXXZ",
+          "name": "??__EscrollBarClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3314::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl scrollBarClass::`dynamic initializer'(void)",
             "virtual_address": "4698144"
           },
           "address": "4063"
@@ -31955,11 +31955,11 @@
           "address": "4100"
         },
         {
-          "name": "??__FDAT_004b3314@@YAXXZ",
+          "name": "??__FscrollBarClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b3314::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl scrollBarClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4709968"
           },
           "address": "4137"
@@ -32185,21 +32185,21 @@
           "address": "1010"
         },
         {
-          "name": "??__EDAT_004b34fc@@YAXXZ",
+          "name": "??__EsessionListClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b34fc::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl sessionListClass::`dynamic initializer'(void)",
             "virtual_address": "4699488"
           },
           "address": "1124"
         },
         {
-          "name": "??__FDAT_004b34fc@@YAXXZ",
+          "name": "??__FsessionListClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b34fc::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl sessionListClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710416"
           },
           "address": "1161"
@@ -33924,21 +33924,21 @@
           "address": "637"
         },
         {
-          "name": "??__EDAT_004b36a4@@YAXXZ",
+          "name": "??__EvolumeClass@@YAXXZ",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b36a4::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl volumeClass::`dynamic initializer'(void)",
             "virtual_address": "4700544"
           },
           "address": "667"
         },
         {
-          "name": "??__FDAT_004b36a4@@YAXXZ",
+          "name": "??__FvolumeClass@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b36a4::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl volumeClass::`dynamic atexit destructor'(void)",
             "virtual_address": "4710768"
           },
           "address": "704"
@@ -34368,21 +34368,21 @@
       ],
       "functions": [
         {
-          "name": "??__EDAT_004b8304@@YAXXZ",
+          "name": "??__EanimInterfaceType@@YAXXZ",
           "size": "24",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b8304::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl animInterfaceType::`dynamic initializer'(void)",
             "virtual_address": "4707952"
           },
           "address": "0"
         },
         {
-          "name": "??__FDAT_004b8304@@YAXXZ",
+          "name": "??__FanimInterfaceType@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b8304::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl animInterfaceType::`dynamic atexit destructor'(void)",
             "virtual_address": "4713392"
           },
           "address": "24"
@@ -34453,21 +34453,21 @@
           "address": "24"
         },
         {
-          "name": "??__EDAT_004b83c0@@YAXXZ",
+          "name": "??__EaudioSourceInterface@@YAXXZ",
           "size": "24",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b83c0::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl audioSourceInterface::`dynamic initializer'(void)",
             "virtual_address": "4708464"
           },
           "address": "65"
         },
         {
-          "name": "??__FDAT_004b83c0@@YAXXZ",
+          "name": "??__FaudioSourceInterface@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b83c0::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl audioSourceInterface::`dynamic atexit destructor'(void)",
             "virtual_address": "4713568"
           },
           "address": "89"
@@ -34508,21 +34508,21 @@
       ],
       "functions": [
         {
-          "name": "??__EDAT_004b82fc@@YAXXZ",
+          "name": "??__EbitmapInterface@@YAXXZ",
           "size": "24",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b82fc::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl bitmapInterface::`dynamic initializer'(void)",
             "virtual_address": "4707920"
           },
           "address": "0"
         },
         {
-          "name": "??__FDAT_004b82fc@@YAXXZ",
+          "name": "??__FbitmapInterface@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b82fc::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl bitmapInterface::`dynamic atexit destructor'(void)",
             "virtual_address": "4713376"
           },
           "address": "24"
@@ -34698,21 +34698,21 @@
           "address": "0"
         },
         {
-          "name": "??__EDAT_004b7c20@@YAXXZ",
+          "name": "??__EreferencedInterface@@YAXXZ",
           "size": "24",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7c20::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl referencedInterface::`dynamic initializer'(void)",
             "virtual_address": "4704112"
           },
           "address": "24"
         },
         {
-          "name": "??__EDAT_004b7c28@@YAXXZ",
+          "name": "??__EclonableInterface@@YAXXZ",
           "size": "24",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7c28::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl clonableInterface::`dynamic initializer'(void)",
             "virtual_address": "4704144"
           },
           "address": "48"
@@ -34728,21 +34728,21 @@
           "address": "72"
         },
         {
-          "name": "??__FDAT_004b7c20@@YAXXZ",
+          "name": "??__FreferencedInterface@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7c20::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl referencedInterface::`dynamic atexit destructor'(void)",
             "virtual_address": "4712000"
           },
           "address": "73"
         },
         {
-          "name": "??__FDAT_004b7c28@@YAXXZ",
+          "name": "??__FclonableInterface@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7c28::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl clonableInterface::`dynamic atexit destructor'(void)",
             "virtual_address": "4712016"
           },
           "address": "74"
@@ -34783,21 +34783,21 @@
       ],
       "functions": [
         {
-          "name": "??__EDAT_004b7f04@@YAXXZ",
+          "name": "??__EresourceInterface@@YAXXZ",
           "size": "24",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7f04::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl resourceInterface::`dynamic initializer'(void)",
             "virtual_address": "4706560"
           },
           "address": "0"
         },
         {
-          "name": "??__FDAT_004b7f04@@YAXXZ",
+          "name": "??__FresourceInterface@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7f04::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl resourceInterface::`dynamic atexit destructor'(void)",
             "virtual_address": "4712896"
           },
           "address": "24"
@@ -35103,41 +35103,41 @@
           "address": "2198"
         },
         {
-          "name": "??__EDAT_004b7cd8@@YAXXZ",
+          "name": "??__EstreamableInterface@@YAXXZ",
           "size": "24",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7cd8::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl streamableInterface::`dynamic initializer'(void)",
             "virtual_address": "4704720"
           },
           "address": "2401"
         },
         {
-          "name": "??__EDAT_004b7ce0@@YAXXZ",
+          "name": "??__EstreamInterface@@YAXXZ",
           "size": "24",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7ce0::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl streamInterface::`dynamic initializer'(void)",
             "virtual_address": "4704752"
           },
           "address": "2425"
         },
         {
-          "name": "??__FDAT_004b7cd8@@YAXXZ",
+          "name": "??__FstreamableInterface@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7cd8::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl streamableInterface::`dynamic atexit destructor'(void)",
             "virtual_address": "4712272"
           },
           "address": "2449"
         },
         {
-          "name": "??__FDAT_004b7ce0@@YAXXZ",
+          "name": "??__FstreamInterface@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7ce0::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl streamInterface::`dynamic atexit destructor'(void)",
             "virtual_address": "4712288"
           },
           "address": "2450"
@@ -35283,21 +35283,21 @@
           "address": "0"
         },
         {
-          "name": "??__EDAT_004b7c40@@YAXXZ",
+          "name": "??__EupdatedInterface@@YAXXZ",
           "size": "24",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7c40::`dynamic initializer'(void)",
+            "demangled_name": "void __cdecl updatedInterface::`dynamic initializer'(void)",
             "virtual_address": "4704240"
           },
           "address": "6"
         },
         {
-          "name": "??__FDAT_004b7c40@@YAXXZ",
+          "name": "??__FupdatedInterface@@YAXXZ",
           "size": "1",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "void __cdecl DAT_004b7c40::`dynamic atexit destructor'(void)",
+            "demangled_name": "void __cdecl updatedInterface::`dynamic atexit destructor'(void)",
             "virtual_address": "4712064"
           },
           "address": "30"

@@ -5,7 +5,7 @@ extern const wchar_t* emptyRegistryText;
 
 // !FUNC 0x0047d5c0 BEGIN
 /* 47D5C0-47D5E2 00022 */
-ClassRegEntry regKeyExceptionClass(0xd, &DAT_004b81c0, CDSRegKeyException::CreateObject);
+ClassRegEntry regKeyExceptionClass(0xd, &exceptionClass, CDSRegKeyException::CreateObject);
 // !FUNC 0x0047d5c0 END
 
 // !FUNC 0x0047eb70 BEGIN

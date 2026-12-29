@@ -3,7 +3,7 @@
 #include "CDSAllocator.h"
 #include "CDSSimpleException.h"
 
-CDSAllocator DAT_004b7c94;
+CDSAllocator dsAllocator;
 
 namespace {
     CDSAllocator* allocator;

@@ -545,7 +545,7 @@
 {"symbol":"??1Pages@CHistoryDlg@@QAE@XZ","va":"0x00407e10"}
 {"symbol":"??1Player@CGame@@QAE@XZ","va":"0x004097e0"}
 {"symbol":"??1RasterRef@CDSImage@@QAE@XZ","va":"0x004344c0"}
-{"symbol":"??1ResourceReference@CBulanci@@QAE@XZ","va":"0x004344c0"}
+{"symbol":"??1SoundBankRef@CBulanci@@QAE@XZ","va":"0x004344c0"}
 {"symbol":"??1ScriptRef@CHelpDlg@@QAE@XZ","va":"0x004344c0"}
 {"symbol":"??1SequenceRef@@QAE@XZ","va":"0x004344c0"}
 {"symbol":"??3@YAXPAX@Z","va":"0x004472fe"}

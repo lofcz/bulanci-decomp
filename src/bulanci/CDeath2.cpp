@@ -7,7 +7,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047bd20 BEGIN
-ClassRegEntry death2Class(CDeath2::ClassId, &DAT_004b3768, CDeath2::CreateObject);
+ClassRegEntry death2Class(CDeath2::ClassId, &animClass, CDeath2::CreateObject);
 // !FUNC 0x0047bd20 END
 
 // !FUNC 0x0047e2a0 BEGIN
@@ -56,7 +56,7 @@ void CDeath2::QueuePlayback(void* entries) {
 // !FUNC 0x0041c860 BEGIN
 void CDeath2::BindAnimation() {
     enum { GhostSequence = 0x100da };
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     SequenceRef sequence(resources->GetResource(GhostSequence, NULL));
     BindSequence(sequence.source);
     SetTrack(0, 1, NULL);
