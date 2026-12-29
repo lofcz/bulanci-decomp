@@ -14,6 +14,9 @@ class CDSMemoryException : public CDSException {
     wchar_t message[256];
 
 public:
+    // !DECL 0x00434aa0 BEGIN
+    static void* __cdecl CreateObject();
+    // !DECL 0x00434aa0 END
 	// !DECL 0x004349c0 BEGIN
 	/* 4349C0 */ wchar_t* CDSMemoryException_What(const wchar_t* format);
 	// !DECL 0x004349c0 END
@@ -21,7 +24,7 @@ public:
     static void ThrowBadAlloc(uint bytes);
     // !DECL 0x004349e0 END
 	// !DECL 0x00434a70 BEGIN
-	/* 434A70 */ CDSMemoryException();
+	/* 434A70 */ CDSMemoryException() throw();
 	// !DECL 0x00434a70 END
 	// !DECL 0x00434a90 BEGIN
 	/* 434A90 */ uchar* CDSMemoryException_GetClassTable();

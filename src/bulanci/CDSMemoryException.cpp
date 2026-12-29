@@ -29,7 +29,7 @@ void CDSMemoryException::ThrowBadAlloc(uint bytes) {
 
 // !FUNC 0x00434a70 BEGIN
 /* 434A70-434A8F 0001F */
-CDSMemoryException::CDSMemoryException() : CDSException(1, 1, 0) {
+CDSMemoryException::CDSMemoryException() throw() : CDSException(1, 1, 0) {
     objectVtable = &CDSMemoryException_vftable;
     requestedBytes = 0;
 }
@@ -41,4 +41,10 @@ uchar* CDSMemoryException::CDSMemoryException_GetClassTable() {
     return reinterpret_cast<uchar*>(&DAT_004b81d4);
 }
 // !FUNC 0x00434a90 END
+
+// !FUNC 0x00434aa0 BEGIN
+void* __cdecl CDSMemoryException::CreateObject() {
+    return new CDSMemoryException;
+}
+// !FUNC 0x00434aa0 END
 
