@@ -161,3 +161,10 @@ void CDSAnim::ReleaseObject() {
 // !FUNC 0x0040b880 BEGIN
 // !FUNC 0x0040b880 END
 
+// !FUNC 0x0040b850 BEGIN
+void CDSAnim::OnShow(uchar shown) {
+    CDSView::OnShow(shown);
+    IDSAnim::OnShow(shown);
+}
+// !FUNC 0x0040b850 END
+

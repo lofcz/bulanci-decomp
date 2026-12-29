@@ -52,6 +52,9 @@ class CDSAnim : public CDSBitmap, public IDSAnim {
 public:
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
+    // !DECL 0x0040b850 BEGIN
+    virtual void OnShow(uchar shown);
+    // !DECL 0x0040b850 END
     // !DECL 0x00439550 BEGIN
     // !DECL 0x00439550 END
     // !DECL 0x0040b880 BEGIN
