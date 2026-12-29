@@ -3,7 +3,7 @@
 
 #include "CDSView.h"
 #include "CDsString.h"
-#include "CDSImage.h"
+#include "CDSFont.h"
 #include "ViewRect.h"
 
 class CStaticText : public CDSView {
@@ -13,7 +13,7 @@ public:
     }
 
     struct FontReference {
-        CDSObject::VirtualBase* value;
+        CDSFont* value;
         FontReference() : value(0) {}
         ~FontReference() {
             if (value)

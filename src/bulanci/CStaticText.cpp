@@ -1,7 +1,6 @@
 #include "CStaticText.h"
 #include "Runtime.h"
 #include "CDSApp.h"
-#include "_Globals.h"
 
 // !FUNC 0x00403040 BEGIN
 /* 403040-403063 00023 */
@@ -45,8 +44,7 @@ void CStaticText::SetLabel(CDsString text) {
     label = text;
     if (style.flags & 0x10) {
         RECT area = bounds;
-        reinterpret_cast<_Globals*>(font.value)->TextShaper_LayOutAndRender(
-            DisplayText(label), &area, 0, &style.flags);
+        font.value->LayOutAndRender(DisplayText(label), &area, 0, &style.flags);
         AdaptDisplayRect(&area);
     }
     Invalidate(0, false);
@@ -63,8 +61,7 @@ void CStaticText::Render() {
     RECT area = screenBounds;
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
     CDSImage::Raster* surface = app->GetBackBuffer();
-    reinterpret_cast<_Globals*>(font.value)->TextShaper_LayOutAndRender(
-        DisplayText(label), &area, surface, &style.flags);
+    font.value->LayOutAndRender(DisplayText(label), &area, surface, &style.flags);
     style.color = ~0u;
 }
 // !FUNC 0x004054d0 END
