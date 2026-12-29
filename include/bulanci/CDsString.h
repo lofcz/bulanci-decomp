@@ -168,8 +168,7 @@ public:
 STATIC_ASSERT(sizeof(CDsString) == 4);
 
 inline uint CDsThreadCodePage() {
-    typedef uint (__stdcall *GetCodePage)();
-    return (*reinterpret_cast<GetCodePage*>(&PTR_AtlGetThreadACPThunk_004afbfc))();
+    return PTR_AtlGetThreadACPThunk_004afbfc();
 }
 
 template<int Capacity>
