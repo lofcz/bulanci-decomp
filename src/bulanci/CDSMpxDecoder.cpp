@@ -1,4 +1,104 @@
 #include "CDSMpxDecoder.h"
+#include "CDSMpx.h"
+#include "_Globals.h"
+#include <string.h>
+
+extern "C" {
+    void mad_stream_finish(CDSMpxDecoder::MadStream*);
+    void mad_frame_finish(CDSMpxDecoder::MadFrame*);
+    void mad_stream_init(CDSMpxDecoder::MadStream*);
+    void mad_frame_init(CDSMpxDecoder::MadFrame*);
+    void mad_synth_init(CDSMpxDecoder::MadSynth*);
+    void mad_stream_buffer(CDSMpxDecoder::MadStream*, const uchar*, uint);
+    int mad_frame_decode(CDSMpxDecoder::MadFrame*, CDSMpxDecoder::MadStream*);
+    void mad_synth_frame(CDSMpxDecoder::MadSynth*, const CDSMpxDecoder::MadFrame*);
+}
+
+static inline void AssignStream(CDSStreamRef& stream, IDSStream* source) {
+    if (stream)
+        stream->ReleaseObject();
+    stream = source;
+    _Globals::CDSObject_AddRef(stream);
+}
+
+// !FUNC 0x004465e0 BEGIN
+/* 4465E0-446617 00037 */
+void CDSMpxDecoder::ResetDecoderState() {
+    mad_stream_init(&stream);
+    mad_frame_init(&frame);
+    mad_synth_init(&synth);
+    mad_stream_buffer(&stream, buffer, 0);
+}
+// !FUNC 0x004465e0 END
+
+// !FUNC 0x00446620 BEGIN
+/* 446620-44663A 0001A */
+void CDSMpxDecoder::FinishFrame() throw() {
+    mad_frame_finish(&frame);
+    mad_stream_finish(&stream);
+}
+// !FUNC 0x00446620 END
+
+// !FUNC 0x00446640 BEGIN
+/* 446640-446665 00025 */
+void CDSMpxDecoder::ReinitDecoder() {
+    FinishFrame();
+    ResetDecoderState();
+    bytesRead = 0;
+    output.Reset();
+}
+// !FUNC 0x00446640 END
+
+// !FUNC 0x004466c0 BEGIN
+/* 4466C0-446770 000B0 */
+bool CDSMpxDecoder::RefillInputBuffer() {
+    int remaining = stream.end - stream.nextFrame;
+    if (remaining > 0)
+        memmove(buffer, buffer + sizeof(buffer) - remaining, remaining);
+    uint available = dataSize - bytesRead;
+    uint space = sizeof(buffer) - remaining;
+    uint amount = space > available ? available : space;
+    if (!amount)
+        return false;
+    input->Seek(startPosition + bytesRead, 0);
+    input->ReadBytes(buffer + remaining, amount);
+    mad_stream_buffer(&stream, buffer, remaining + amount);
+    bytesRead += amount;
+    return true;
+}
+// !FUNC 0x004466c0 END
+
+// !FUNC 0x00446770 BEGIN
+/* 446770-4468A2 00132 */
+bool CDSMpxDecoder::DecodeFrame() {
+    while (mad_frame_decode(&frame, &stream) == -1) {
+        if (stream.error == 1 && !RefillInputBuffer())
+            return false;
+    }
+    if (!channels) {
+        channels = frame.mode ? 2 : 1;
+        sampleRate = frame.sampleRate;
+    }
+    mad_synth_frame(&synth, &frame);
+    int count = synth.length;
+    const int* left = synth.samples[0];
+    const int* right = synth.samples[1];
+    if (synth.channels == 2) {
+        while (count--) {
+            int sample = CDSMpx::QuantizeSample(*left++);
+            output.Write(&sample, sizeof(short));
+            sample = CDSMpx::QuantizeSample(*right++);
+            output.Write(&sample, sizeof(short));
+        }
+    } else {
+        while (count--) {
+            int sample = CDSMpx::QuantizeSample(*left++);
+            output.Write(&sample, sizeof(short));
+        }
+    }
+    return true;
+}
+// !FUNC 0x00446770 END
 
 // !FUNC 0x004468b0 BEGIN
 /* 4468B0-446923 00073 */
@@ -13,6 +113,21 @@ char** CDSMpxDecoder::GetObjectClassTable() {
     return reinterpret_cast<char**>(&DAT_004b84fc);
 }
 // !FUNC 0x00446930 END
+
+// !FUNC 0x00446a00 BEGIN
+/* 446A00-446ADF 000DF */
+CDSMpxDecoder::CDSMpxDecoder(IDSStream* source, uint length) {
+    ResetDecoderState();
+    bytesRead = 0;
+    dataSize = length;
+    AssignStream(input, source);
+    startPosition = input->TellPosition();
+    channels = 0;
+    sampleRate = 0;
+    output.Configure(0x8014, sizeof(buffer), false);
+    DecodeFrame();
+}
+// !FUNC 0x00446a00 END
 
 // !FUNC 0x00446ae0 BEGIN
 /* 446AE0-446AFE 0001E */

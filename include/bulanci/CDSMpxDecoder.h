@@ -4,14 +4,7 @@
 #include "CDSMemQueue.h"
 
 class CDSMpxDecoder : public CDSObject::VirtualBase {
-    struct StreamRef {
-        IDSStream* stream;
-        StreamRef() : stream(0) {}
-        ~StreamRef() {
-            if (stream)
-                stream->ReleaseObject();
-        }
-    };
+public:
     struct BitCursor {
         const uchar* byte;
         ushort cache, remaining;
@@ -49,19 +42,41 @@ class CDSMpxDecoder : public CDSObject::VirtualBase {
         int samples[2][1152];
     };
 
+private:
     MadStream stream;
     MadFrame frame;
     MadSynth synth;
     longlong startPosition;
-    int bytesRead, dataSize;
-    StreamRef input;
+    uint bytesRead, dataSize;
+    CDSStreamRef input;
     CDSMemQueue output;
     uchar buffer[16384];
     int channels, sampleRate;
 
-    void FinishFrame() throw();
+    // !DECL 0x004465e0 BEGIN
+    /* 4465E0 */ void ResetDecoderState();
+    // !DECL 0x004465e0 END
+    // !DECL 0x00446620 BEGIN
+    /* 446620 */ void FinishFrame() throw();
+    // !DECL 0x00446620 END
+
+    // !DECL 0x00446640 BEGIN
+    /* 446640 */ void ReinitDecoder();
+    // !DECL 0x00446640 END
+    // !DECL 0x004466c0 BEGIN
+    /* 4466C0 */ bool RefillInputBuffer();
+    // !DECL 0x004466c0 END
+    // !DECL 0x00446770 BEGIN
+    /* 446770 */ bool DecodeFrame();
+    // !DECL 0x00446770 END
 
 public:
+    // !DECL 0x00446a00 BEGIN
+    /* 446A00 */ CDSMpxDecoder(IDSStream* source, uint length);
+    // !DECL 0x00446a00 END
+    // !DECL 0x00446940 BEGIN
+    /* 446940 */ void ReadPCM(void* destination, uint size);
+    // !DECL 0x00446940 END
     virtual void ReleaseObject();
 
     // !DECL 0x004468b0 BEGIN
