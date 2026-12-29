@@ -15,11 +15,28 @@ struct FlxHeader {
 STATIC_ASSERT(sizeof(FlxHeader) == 0x24);
 
 #pragma pack(push, 1)
+struct FlxPoint {
+    short x, y;
+};
+
+struct FlxRegion {
+    uchar id;
+    FlxPoint position;
+};
+
+struct FlxMarker {
+    ushort id;
+};
+
 struct FlxChunk;
 
 struct FlxFrame {
     uint size;
     uchar chunkCount;
+
+    static FlxFrame* At(const CDSHeapBuffer& buffer, size_t offset = 0) {
+        return reinterpret_cast<FlxFrame*>(buffer.get() + offset);
+    }
 
     FlxChunk* FirstChunk() { return reinterpret_cast<FlxChunk*>(this + 1); }
 };
@@ -27,31 +44,28 @@ struct FlxFrame {
 struct FlxChunk {
     enum Type {
         RleColor = 0, DeltaColor = 4, CopyColor = 8, Palette = 9,
-        Move = 10, Regions = 11, FrameTime = 12, Opacity = 13, RleMask = 14, DeltaMask = 15
+        Move = 10, Regions = 11, FrameMarker = 12, Opacity = 13, RleMask = 14, DeltaMask = 15
     };
     uint size;
     uchar type;
 
+    template<class T>
+    const T& Payload() const {
+        return *reinterpret_cast<const T*>(this + 1);
+    }
+
     uint DataSize() const { return size - sizeof(FlxChunk); }
     uchar* Data() { return reinterpret_cast<uchar*>(this + 1); }
     FlxChunk* Next() {
-        return reinterpret_cast<FlxChunk*>(reinterpret_cast<uchar*>(this) + size);
+        return reinterpret_cast<FlxChunk*>(Data() + DataSize());
     }
-};
-
-struct FlxMove {
-    short x, y;
-};
-
-struct FlxRegion {
-    uchar id;
-    short x, y;
 };
 #pragma pack(pop)
 STATIC_ASSERT(sizeof(FlxFrame) == 5);
 STATIC_ASSERT(sizeof(FlxChunk) == 5);
-STATIC_ASSERT(sizeof(FlxMove) == 4);
+STATIC_ASSERT(sizeof(FlxPoint) == 4);
 STATIC_ASSERT(sizeof(FlxRegion) == 5);
+STATIC_ASSERT(sizeof(FlxMarker) == 2);
 
 static inline ushort ReadFlxWord(const uchar*& source) {
     const ushort value = static_cast<ushort>(source[0] | (source[1] << 8));
@@ -262,8 +276,8 @@ void CDSFlxFile::DecodeRegionList(size_t bytes, const uchar* source, CDSImage::R
     while (source < end && count < MaxRegions) {
         const FlxRegion* region = reinterpret_cast<const FlxRegion*>(source);
         regions[count].id = region->id;
-        regions[count].position.x = region->x;
-        regions[count].position.y = region->y;
+        regions[count].position.x = region->position.x;
+        regions[count].position.y = region->position.y;
         source += sizeof(FlxRegion);
         ++count;
     }
@@ -323,14 +337,14 @@ void CDSFlxFile::DecodeFrame(CursorHandle& cursor, IDSImage* image) {
         stream->ReadBytes(&size, sizeof(size));
         if (!frameData.get())
             frameData.allocate(maxFrameSize);
-        frame = reinterpret_cast<FlxFrame*>(frameData.get());
+        frame = FlxFrame::At(frameData);
         frame->size = size;
         stream->ReadBytes(&frame->chunkCount, size - sizeof(size));
     } else {
-        frame = reinterpret_cast<FlxFrame*>(frameData.get() + cursor);
+        frame = FlxFrame::At(frameData, cursor);
     }
 
-    const uint frameOffset = cursor;
+    const CursorHandle frameOffset = cursor;
     bool dirty = false;
     IDSImage::Point delta;
     uchar chunksLeft = frame->chunkCount;
@@ -356,17 +370,17 @@ void CDSFlxFile::DecodeFrame(CursorHandle& cursor, IDSImage* image) {
             dirty = true;
             break;
         case FlxChunk::Move: {
-            const FlxMove* movement = reinterpret_cast<const FlxMove*>(data);
-            delta.x = movement->x;
-            delta.y = movement->y;
+            const FlxPoint& movement = chunk->Payload<FlxPoint>();
+            delta.x = movement.x;
+            delta.y = movement.y;
             image->NotifyMove(&delta);
             break;
         }
         case FlxChunk::Regions:
             DecodeRegionList(bytes, data, image);
             break;
-        case FlxChunk::FrameTime:
-            image->BroadcastFrameTimeHint(*reinterpret_cast<const ushort*>(data));
+        case FlxChunk::FrameMarker:
+            image->BroadcastFrameTimeHint(chunk->Payload<FlxMarker>().id);
             break;
         case FlxChunk::Opacity:
             image->opacity = *data;
