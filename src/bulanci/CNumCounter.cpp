@@ -115,7 +115,10 @@ void CNumCounter::Render() {
     IDSImage* buffer = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
     for (int i = 0; i < 3; ++i) {
         int offset = current[i];
-        CDSRect source(0, offset, dest.right - dest.left, dest.bottom - dest.top + offset);
+        // Move the digit-sized window to its row on the scrolling strip.
+        CDSRect source(dest.left, dest.top, dest.right, dest.bottom);
+        source.BottomRight().Set(source.right - source.left, source.bottom - source.top + offset);
+        source.TopLeft().Set(0, offset);
         buffer->BlitDispatch(&dest, images[0], &source, 0);
         int overflow = source.bottom - images[0]->dimensions.y;
         if (overflow > 0) {
