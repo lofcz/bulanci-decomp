@@ -38,12 +38,14 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
 
 #pragma pack(push, 1)
     struct Player {
+        enum { NotEliminated = GameSlot::PlayerCount };
+
         uchar color;
         uchar profile;
         CDsString name;
         GamePeer* peer;
-        uint score;
-        uint scoreBySlot[GameSlot::PlayerCount];
+        uint kills;
+        uint killsByVictim[GameSlot::PlayerCount];
         int deathCount;
         uchar eliminationOrder;
     };
@@ -78,11 +80,15 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     CDirectKeyb* keyboard;
     bool roundActive;
     bool bufferingMessages;
-    ushort countdown;
+    ushort remainingSeconds;
     char bonusKeys[20];
     uint bonusKeyCount;
 
     CGaming* CurrentArena() const;
+    bool IsArenaOpen() const;
+    int DeathLimit() const {
+        return static_cast<int>(round.scoreLimits[CBulanciConfigStore::DeathLimit]);
+    }
     template<class Message>
     void BroadcastPacket(const Message& packet);
     void SuspendActiveTimer(uint index) {
@@ -151,8 +157,8 @@ public:
     CBulanciConfigStore::GameType GetModeAndScoreLimit(uint& limit) const;
     void SetPlayerDeathCount(uchar slot, int deaths);
     int GetPlayerDeathCount(uchar slot) const { return players[slot].deathCount; }
-    uint GetPlayerKills(uchar slot) const { return players[slot].score; }
-    uint GetPlayerKills(uchar slot, uchar victim) const { return players[slot].scoreBySlot[victim]; }
+    uint GetPlayerKills(uchar slot) const { return players[slot].kills; }
+    uint GetPlayerKills(uchar slot, uchar victim) const { return players[slot].killsByVictim[victim]; }
     void ThrowPendingException();
     void LoadLocalPlayerBindings();
     bool AppendKeyToInputBuffer(uchar key, bool pressed);
@@ -164,10 +170,10 @@ public:
     bool IsPeerPaused(uchar peer) const;
     void SendWeaponSelection(uchar slot, uchar kind);
     void SendSpecialPickup(uchar slot);
-    void SendPickup(uchar slot, uchar kind, uchar itemSlot);
+    void SendPickup(uchar player, uchar kind, uchar itemSlot);
     void SendRespawn(uchar slot, uchar direction, const CDSImage::Point* position);
     void SendSpecialPickupSpawn(const RECT* bounds);
-    void SendPickupSpawn(uchar kind, uchar slot, const RECT* bounds);
+    void SendPickupSpawn(uchar kind, uchar itemSlot, const RECT* bounds);
     void SetLocalPauseState(bool paused);
     void SendPlayerState(uchar slot, uchar state, const RECT* bounds);
     void SendReload(uchar slot);
@@ -204,6 +210,6 @@ public:
     CScoreItem* RecordLevelScore();
     CLevelScore* FindLevelScore();
     void ShowLobby();
-    void CopyScoreBlockToSlot(uchar slot, uint score, const uint* scoreBySlot);
+    void CopyScoreBlockToSlot(uchar slot, uint kills, const uint* killsByVictim);
 };
 C_ASSERT(sizeof(CGame) == 0x228);

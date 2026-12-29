@@ -26,7 +26,12 @@
 #include <string.h>
 
 namespace {
-    enum { TrainingSeconds = 150, TimeBonusSeconds = 15, BonusDurationMs = 20000, BonusKeyDelayMs = 400 };
+    inline bool IsTimedBonus(GameBonus::Kind bonus) {
+        return bonus <= GameBonus::UnlimitedAmmo;
+    }
+
+    enum { PollIntervalMs = 1, SecondMs = 1000, MinuteMs = 60 * SecondMs };
+    enum { TrainingSeconds = 150, TimeBonusSeconds = 15, BonusDurationMs = 20 * SecondMs, BonusKeyDelayMs = 400 };
     enum JoinError : DWORD { SessionStarted, TooManyLocalPlayers, NoSharedLevel };
     enum {
         ComputerNameCapacity = 35, LevelGuidLength = 36, SharedLevelCapacity = 512,
@@ -52,8 +57,8 @@ namespace {
         NetRespawn = 16,
         NetReload = 17,
         NetRoundTime = 18,
-        NetSpecialPickupSpawn = 19,
-        NetSpecialPickup = 20,
+        NetShotgunSpawn = 19,
+        NetShotgunPickup = 20,
         NetScript = 21,
         NetStartBonus = 22,
         NetEndBonus = 23,
@@ -101,11 +106,14 @@ namespace {
     };
     struct WeaponMessage {
         NetCommand type;
-        uchar slot, kind;
+        uchar slot;
+        CWeapon::Kind kind;
     };
     struct PickupMessage {
         NetCommand type;
-        uchar itemSlot, kind, slot;
+        uchar itemSlot;
+        CWeapon::Kind kind;
+        uchar player;
     };
     struct ReadyMessage {
         NetCommand type;
@@ -183,15 +191,19 @@ namespace {
             y = static_cast<short>(top);
         }
 
+        void Set(const CDSImage::Point& position) { Set(position.x, position.y); }
+        void Set(const RECT& bounds) { Set(bounds.left, bounds.top); }
+
         CDSImage::Point ToPoint() const { return CDSImage::Point(x, y); }
     };
-    struct SpecialPickupSpawnMessage {
+    struct ShotgunSpawnMessage {
         NetCommand type;
         NetworkPosition position;
     };
     struct PickupSpawnMessage {
         NetCommand type;
-        uchar kind, slot;
+        CWeapon::Kind kind;
+        uchar itemSlot;
         NetworkPosition position;
     };
     struct PlayerStateMessage {
@@ -238,7 +250,7 @@ namespace {
         HitMessage hit;
         EndRoundMessage endRound;
         RoundTimeMessage roundTime;
-        SpecialPickupSpawnMessage specialPickup;
+        ShotgunSpawnMessage shotgun;
         PickupSpawnMessage spawn;
         PickupMessage pickup;
         ScriptMessage script;
@@ -269,7 +281,7 @@ namespace {
     C_ASSERT(sizeof(RosterMessage) == LobbyPacketSize);
     C_ASSERT(sizeof(NetworkPosition) == 4);
     C_ASSERT(sizeof(PickupSpawnMessage) == 7);
-    C_ASSERT(sizeof(SpecialPickupSpawnMessage) == 5);
+    C_ASSERT(sizeof(ShotgunSpawnMessage) == 5);
     C_ASSERT(sizeof(RespawnMessage) == 7);
     C_ASSERT(sizeof(HitMessage) == 8);
     C_ASSERT(sizeof(RoundTimeMessage) == 3);
@@ -333,7 +345,8 @@ static uint playerTints[] = {
     0x00088d00, 0x00cf5757, 0x009c7157, 0x00d73308, 0x00b3a900,
     0x00bb64bb, 0x007b7bc0, CGame::VampireTint, 0x00888888
 };
-static const char* bonusKeySequences[GameBonus::Time] = { "442", "232", "324" };
+static const char* bonusKeySequences[] = { "442", "232", "324" };
+C_ASSERT(_countof(bonusKeySequences) == GameBonus::UnlimitedAmmo + 1);
 
 ClassRegEntry CGame::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
@@ -355,8 +368,7 @@ CBulanciConfigStore::GameType CGame::GetModeAndScoreLimit(uint& limit) const {
 void CGame::SetPlayerDeathCount(uchar slot, int deaths) {
     if (slot < GameSlot::PlayerCount) {
         players[slot].deathCount = deaths;
-        if (round.gameType == CBulanciConfigStore::DeathLimit &&
-            static_cast<int>(round.scoreLimits[CBulanciConfigStore::DeathLimit]) == deaths)
+        if (round.gameType == CBulanciConfigStore::DeathLimit && DeathLimit() == deaths)
             players[slot].eliminationOrder = nextEliminationOrder++;
     }
 }
@@ -369,6 +381,11 @@ void CGame::ThrowPendingException() {
 
 inline CGaming* CGame::CurrentArena() const {
     return static_cast<CGaming*>(modalChild);
+}
+
+inline bool CGame::IsArenaOpen() const {
+    CDSView* view = modalChild;
+    return view && view->GetObjectClassTable()->id == CGaming::ClassId;
 }
 
 uchar CGame::FirstBindingIndex() const {
@@ -467,10 +484,10 @@ void CGame::OpenNetworkSession() {
         peerCount = 0;
         for (int i = 0; i < GameSlot::PlayerCount; ++i) {
             peers[i].paused = false;
-            players[i].scoreBySlot[0] = 0;
-            players[i].scoreBySlot[1] = 0;
-            players[i].scoreBySlot[2] = 0;
-            players[i].scoreBySlot[3] = 0;
+            players[i].killsByVictim[0] = 0;
+            players[i].killsByVictim[1] = 0;
+            players[i].killsByVictim[2] = 0;
+            players[i].killsByVictim[3] = 0;
         }
         if (config.lobby.sessionMode == CBulanciConfigStore::CreateGame) {
             playerCount = config.lobby.playerCountIndex + 1;
@@ -557,9 +574,9 @@ void CGame::OpenNetworkSession() {
 int CGame::GetPlayerScoreForMode(uchar slot) const {
     switch (round.gameType) {
     case CBulanciConfigStore::ScoreLimit:
-        return players[slot].score;
+        return players[slot].kills;
     case CBulanciConfigStore::TimeLimit:
-        return players[slot].score - players[slot].deathCount;
+        return players[slot].kills - players[slot].deathCount;
     default:
         return round.scoreLimits[CBulanciConfigStore::DeathLimit] - players[slot].deathCount;
     }
@@ -568,7 +585,7 @@ int CGame::GetPlayerScoreForMode(uchar slot) const {
 int CGame::GetPlayerScoreForRanking(uchar slot) const {
     int score = GetPlayerScoreForMode(slot);
     if (round.gameType == CBulanciConfigStore::DeathLimit && !score)
-        score = players[slot].eliminationOrder - GameSlot::PlayerCount;
+        score = players[slot].eliminationOrder - Player::NotEliminated;
     return score;
 }
 
@@ -745,7 +762,6 @@ CGame::CGame() {
     keyboard = 0;
     selectedLevel = 0;
     ResetForLobby();
-    enum { PollIntervalMs = 1, SecondMs = 1000, MinuteMs = 60 * SecondMs };
     const uint flags = EventSlot::PausedPeriodic;
     RegisterEventSlot(KeyboardTimer, PollIntervalMs, flags);
     RegisterEventSlot(BonusKeyTimer, BonusKeyDelayMs, flags);
@@ -767,25 +783,25 @@ bool CGame::IsPeerPaused(uchar peer) const {
 
 void CGame::SendWeaponSelection(uchar slot, uchar kind) {
     if (network) {
-        WeaponMessage message = { NetEquipWeapon, slot, kind };
+        WeaponMessage message = { NetEquipWeapon, slot, static_cast<CWeapon::Kind>(kind) };
         network->Broadcast(message);
     }
 }
 
 void CGame::SendSpecialPickup(uchar slot) {
     if (network) {
-        PlayerMessage message = { NetSpecialPickup, slot };
+        PlayerMessage message = { NetShotgunPickup, slot };
         network->Broadcast(message);
     }
 }
 
-void CGame::SendPickup(uchar slot, uchar kind, uchar itemSlot) {
+void CGame::SendPickup(uchar player, uchar kind, uchar itemSlot) {
     if (network) {
         PickupMessage message;
         message.type = NetPickup;
-        message.slot = slot;
+        message.player = player;
         message.itemSlot = itemSlot;
-        message.kind = kind;
+        message.kind = static_cast<CWeapon::Kind>(kind);
         network->Broadcast(message);
     }
 }
@@ -796,7 +812,7 @@ void CGame::SendRespawn(uchar slot, uchar direction, const CDSImage::Point* posi
         message.type = NetRespawn;
         message.direction = direction;
         message.slot = slot;
-        message.position.Set(position->x, position->y);
+        message.position.Set(*position);
         network->Broadcast(message);
     }
 }
@@ -814,20 +830,20 @@ void CGame::SetLocalPauseState(bool paused) {
 
 void CGame::SendSpecialPickupSpawn(const RECT* bounds) {
     if (network) {
-        SpecialPickupSpawnMessage message;
-        message.type = NetSpecialPickupSpawn;
-        message.position.Set(bounds->left, bounds->top);
+        ShotgunSpawnMessage message;
+        message.type = NetShotgunSpawn;
+        message.position.Set(*bounds);
         network->Broadcast(message);
     }
 }
 
-void CGame::SendPickupSpawn(uchar kind, uchar slot, const RECT* bounds) {
+void CGame::SendPickupSpawn(uchar kind, uchar itemSlot, const RECT* bounds) {
     if (network) {
         PickupSpawnMessage message;
         message.type = NetPickupSpawn;
-        message.kind = kind;
-        message.slot = slot;
-        message.position.Set(bounds->left, bounds->top);
+        message.kind = static_cast<CWeapon::Kind>(kind);
+        message.itemSlot = itemSlot;
+        message.position.Set(*bounds);
         network->Broadcast(message);
     }
 }
@@ -838,7 +854,7 @@ void CGame::SendPlayerState(uchar slot, uchar state, const RECT* bounds) {
         message.type = NetInput;
         message.slot = slot;
         message.state = state;
-        message.position.Set(bounds->left, bounds->top);
+        message.position.Set(*bounds);
         network->Broadcast(message);
     }
 }
@@ -857,15 +873,14 @@ void CGame::SendPlayerHit(uchar victim, uchar attacker, uchar flags, const CDSIm
         message.attacker = attacker;
         message.flags = flags;
         message.victim = victim;
-        message.position.Set(position->x, position->y);
+        message.position.Set(*position);
         network->Broadcast(message);
     }
 }
 
 bool CGame::HasReachedDeathLimit(uchar slot) const {
     if (round.gameType == CBulanciConfigStore::DeathLimit && slot < GameSlot::PlayerCount)
-        return players[slot].deathCount ==
-               static_cast<int>(round.scoreLimits[CBulanciConfigStore::DeathLimit]);
+        return players[slot].deathCount == DeathLimit();
     return false;
 }
 
@@ -965,7 +980,7 @@ CGame::ScheduledEvent* CGame::FindBonusTimer(GameBonus::Kind bonus, uchar player
 }
 
 void CGame::EndBonus(GameBonus::Kind bonus, uchar player, bool remote) {
-    if (bonus <= GameBonus::UnlimitedAmmo && !RemoveBonusTimer(bonus, player, remote))
+    if (IsTimedBonus(bonus) && !RemoveBonusTimer(bonus, player, remote))
         return;
     if (sessionState != Playing)
         return;
@@ -973,8 +988,7 @@ void CGame::EndBonus(GameBonus::Kind bonus, uchar player, bool remote) {
         BonusMessage message = { NetEndBonus, bonus, player };
         network->Broadcast(message);
     }
-    CDSView* view = modalChild;
-    if (view && view->GetObjectClassTable()->id == CGaming::ClassId)
+    if (IsArenaOpen())
         CurrentArena()->HideBonus(bonus, player, remote);
 }
 
@@ -999,13 +1013,13 @@ void CGame::ScheduleBonusExpiration(GameBonus::Kind bonus, uchar player, uint de
 void CGame::StartBonus(GameBonus::Kind bonus, uchar player, bool remote) {
     if (sessionState != Playing)
         return;
-    if (bonus > GameBonus::UnlimitedAmmo) {
+    if (!IsTimedBonus(bonus)) {
         if (bonus == GameBonus::Time) {
             if (player < CBulanciConfigStore::MaxLocalPlayers)
-                countdown += TimeBonusSeconds;
+                remainingSeconds += TimeBonusSeconds;
             else {
-                int remaining = countdown - TimeBonusSeconds;
-                countdown = static_cast<ushort>(remaining > 1 ? remaining : 1);
+                int remaining = remainingSeconds - TimeBonusSeconds;
+                remainingSeconds = static_cast<ushort>(remaining > 1 ? remaining : 1);
             }
         }
     } else {
@@ -1020,7 +1034,7 @@ void CGame::StartBonus(GameBonus::Kind bonus, uchar player, bool remote) {
         BonusMessage message = { NetStartBonus, bonus, player };
         network->Broadcast(message);
     }
-    if (modalChild && modalChild->GetObjectClassTable()->id == CGaming::ClassId)
+    if (IsArenaOpen())
         CurrentArena()->ShowBonus(bonus, player, remote);
 }
 
@@ -1046,9 +1060,9 @@ void CGame::BeginMessageBuffering() {
 }
 
 void CGame::StartCountdown() {
-    countdown = static_cast<ushort>(config.round.scoreLimits[CBulanciConfigStore::TimeLimit]);
+    remainingSeconds = static_cast<ushort>(config.round.scoreLimits[CBulanciConfigStore::TimeLimit]);
     ResumeSlot(RoundTimer, EventSlot::Now);
-    CurrentArena()->ShowCountdown(countdown);
+    CurrentArena()->ShowCountdown(remainingSeconds);
 }
 
 void CGame::CollectPauseTimers(CDynPtrArray* entries) {
@@ -1307,18 +1321,18 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         break;
     case NetRoundTime:
         if (sessionState == Playing) {
-            countdown = incoming.roundTime.seconds;
-            CurrentArena()->ShowCountdown(countdown);
+            remainingSeconds = incoming.roundTime.seconds;
+            CurrentArena()->ShowCountdown(remainingSeconds);
         }
         break;
-    case NetSpecialPickupSpawn:
+    case NetShotgunSpawn:
         if (sessionState == Playing) {
-            const SpecialPickupSpawnMessage& spawn = incoming.specialPickup;
+            const ShotgunSpawnMessage& spawn = incoming.shotgun;
             CDSImage::Point position = spawn.position.ToPoint();
             CurrentArena()->PlaceSpecialPickup(position);
         }
         break;
-    case NetSpecialPickup:
+    case NetShotgunPickup:
         if (sessionState == Playing)
             CurrentArena()->OnRemoteSpecialPickup(incoming.player.slot);
         break;
@@ -1326,13 +1340,13 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         if (sessionState == Playing) {
             const PickupSpawnMessage& spawn = incoming.spawn;
             CDSImage::Point position = spawn.position.ToPoint();
-            CurrentArena()->PlaceWorldPickup(spawn.kind, spawn.slot, position);
+            CurrentArena()->PlaceWorldPickup(spawn.kind, spawn.itemSlot, position);
         }
         break;
     case NetPickup:
         if (sessionState == Playing)
             CurrentArena()->OnRemotePickup(
-                incoming.pickup.slot, incoming.pickup.kind, incoming.pickup.itemSlot);
+                incoming.pickup.player, incoming.pickup.kind, incoming.pickup.itemSlot);
         break;
     case NetScript:
         if (sessionState == Playing && commStream) {
@@ -1456,11 +1470,11 @@ void CGame::OnTimer(uint index) {
                 --countdownStep;
             break;
         case RoundTimer:
-            static_cast<CGaming*>(modalChild)->ShowCountdown(countdown - 1);
+            static_cast<CGaming*>(modalChild)->ShowCountdown(remainingSeconds - 1);
             break;
         case BonusKeyTimer:
             bonusKeys[bonusKeyCount] = 0;
-            for (uchar bonus = 0; bonus < GameBonus::Time; ++bonus) {
+            for (uchar bonus = 0; bonus < _countof(bonusKeySequences); ++bonus) {
                 if (!strcmp(bonusKeys + 1, bonusKeySequences[bonus])) {
                     StartBonus(static_cast<GameBonus::Kind>(bonus), bonusKeys[0] - '1', false);
                     break;
@@ -1530,9 +1544,9 @@ void CGame::StartGame() {
         for (int i = peerCount; i--;)
             peers[i].roundProgress = 0;
         for (int i = playerCount; i--;) {
-            players[i].score = 0;
+            players[i].kills = 0;
             players[i].deathCount = 0;
-            players[i].eliminationOrder = GameSlot::PlayerCount;
+            players[i].eliminationOrder = Player::NotEliminated;
         }
         nextEliminationOrder = 0;
         if (IsHost() && network) {
@@ -1649,7 +1663,7 @@ CScoreItem* CGame::RecordLevelScore() {
         config.levelScores.Append(scores);
     }
     int deaths = players[0].deathCount;
-    int kills = players[0].score;
+    int kills = players[0].kills;
     return scores->AddPlayerScore(GetPlayerName(0), kills, deaths);
 }
 
@@ -1679,11 +1693,11 @@ void CGame::ShowLobby() {
     }
 }
 
-void CGame::CopyScoreBlockToSlot(uchar slot, uint score, const uint* scoreBySlot) {
+void CGame::CopyScoreBlockToSlot(uchar slot, uint kills, const uint* killsByVictim) {
     if (slot < GameSlot::PlayerCount) {
-        players[slot].score = score;
-        for (int i = 0; i < GameSlot::PlayerCount; ++i)
-            players[slot].scoreBySlot[i] = scoreBySlot[i];
+        players[slot].kills = kills;
+        for (int victim = 0; victim < GameSlot::PlayerCount; ++victim)
+            players[slot].killsByVictim[victim] = killsByVictim[victim];
     }
 }
 
@@ -1726,11 +1740,9 @@ void CGame::EndRound(bool notify, ushort command) {
 }
 
 void CGame::SendCountdown(ushort seconds) {
-    countdown = seconds;
+    remainingSeconds = seconds;
     if (network) {
-        RoundTimeMessage message;
-        message.type = NetRoundTime;
-        message.seconds = seconds;
+        RoundTimeMessage message = { NetRoundTime, seconds };
         network->Broadcast(message);
     }
 }
