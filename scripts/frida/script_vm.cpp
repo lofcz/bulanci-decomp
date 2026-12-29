@@ -1,7 +1,6 @@
 // Native half of script_vm.py. Use the matched CDSScript unit unmodified.
 #include "CDSScript.h"
-#include "CDSEasyMemStream.h"
-#include "CDSFilterStream.h"
+#include "CDSStreams.h"
 #include "CDSStreamStorage.h"
 #include "CDSStrmResInfo.h"
 #include "CDSResourceSign.h"

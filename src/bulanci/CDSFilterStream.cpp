@@ -1,4 +1,4 @@
-#include "CDSFilterStream.h"
+#include "CDSStreams.h"
 
 // !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"

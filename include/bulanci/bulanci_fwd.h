@@ -31,7 +31,6 @@ class CDSDirectPlaySender;
 class CDSDirectSound;
 class CDSDirectXException;
 class CDSDsmFile;
-class CDSEasyMemStream;
 class CDSException;
 class CDSFileStream;
 class CDSFilterStream;

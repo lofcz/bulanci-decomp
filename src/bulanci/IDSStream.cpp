@@ -1,12 +1,10 @@
-#include "IDSStream.h"
+#include "CDSStreams.h"
 
 // !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
 #include "CDSException.h"
 #include "IDSStreamable.h"
 #include "_Globals.h"
-#include "CDSEasyMemStream.h"
-#include "CDSFilterStream.h"
 #include "CDSSimpleException.h"
 #include "CDSStreamException.h"
 #include <string.h>

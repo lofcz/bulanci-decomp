@@ -1,4 +1,4 @@
-#include "CDSEasyMemStream.h"
+#include "CDSStreams.h"
 
 // !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"

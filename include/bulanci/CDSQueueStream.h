@@ -20,7 +20,7 @@ public:
     // !DECL 0x0043c160 BEGIN
     static void* CreateObject();
     // !DECL 0x0043c160 END
-    virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
+    virtual CDSObject* GetOwner() { return this; }
     virtual void Flush() {}
     virtual void LockRegion(longlong, longlong) { RaiseUnsupportedOperation(5); }
     virtual void UnlockRegion(longlong, longlong) { RaiseUnsupportedOperation(6); }
