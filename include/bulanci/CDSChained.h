@@ -15,12 +15,8 @@ public:
 	// !DECL 0x004032c0 BEGIN
 	/* 4032C0 */ uchar* CDSChained_GetTypeInfo();
 	// !DECL 0x004032c0 END
-	// !DECL 0x004032d0 BEGIN
-	/* 4032D0 */ uint* CDSChained_ctor(uint* param_1);
-	// !DECL 0x004032d0 END
-	// !DECL 0x0040b560 BEGIN
-	/* 40B560 */ void* CDSChained_InitWithRect(int* param_1);
-	// !DECL 0x0040b560 END
+
+
 	// !DECL 0x0042f8a0 BEGIN
 	/* 42F8A0 */ void ResetBaseVtables();
 	// !DECL 0x0042f8a0 END

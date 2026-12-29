@@ -12,15 +12,7 @@ uchar* CDSChained::CDSChained_GetTypeInfo() {
 }
 // !FUNC 0x004032c0 END
 
-// !FUNC 0x004032d0 BEGIN
-/* 4032D0-40338A 000BA */
-uint* CDSChained::CDSChained_ctor(uint* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004032d0 END
 
-// !FUNC 0x0040b560 BEGIN
-/* 40B560-40B637 000D7 */
-void* CDSChained::CDSChained_InitWithRect(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0040b560 END
 
 // !FUNC 0x0042f8a0 BEGIN
 /* 42F8A0-42F8AE 0000E */
