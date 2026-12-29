@@ -58,7 +58,7 @@ public:
     void CopyBulk64(IDSStream* source, longlong size, ProgressCallback progress = 0,
                     void* context = 0);
 
-    void RaiseUnsupportedOperation(uint error);
+    void RaiseUnsupportedOperation(OperationError error);
 
     CDSEasyMemStream* CreateFromSlice(longlong offset, int length = ToEnd);
 };

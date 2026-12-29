@@ -11,7 +11,7 @@ const wchar_t* CDSSimpleException::FormatMessage(const wchar_t* message) {
     return message;
 }
 
-void CDSSimpleException::Throw(uint code, uint textId) {
+void CDSSimpleException::Throw(Error code, GameText::Id textId) {
     CDSSimpleException* error = new CDSSimpleException(code, textId);
     throw error;
 }

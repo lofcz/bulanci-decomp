@@ -117,16 +117,16 @@ CDSEasyMemStream* IDSStream::CreateFromSlice(longlong offset, int length) {
     return copy.Detach();
 }
 
-void IDSStream::RaiseUnsupportedOperation(uint error) {
+void IDSStream::RaiseUnsupportedOperation(OperationError error) {
     CDSStreamException::Throw(error, this, ERROR_CALL_NOT_IMPLEMENTED);
 }
 
-CDSStreamException::CDSStreamException(uint operation, IDSStream* stream)
+CDSStreamException::CDSStreamException(IDSStream::OperationError operation, IDSStream* stream)
     : CDSException(FileError, GameText::FileError, true), operation(operation), lastError(GetLastError()) {
     streamName = stream->GetStreamName();
 }
 
-CDSStreamException::CDSStreamException(uint operation, IDSStream* stream, DWORD error)
+CDSStreamException::CDSStreamException(IDSStream::OperationError operation, IDSStream* stream, DWORD error)
     : CDSException(FileError, GameText::FileError, true), operation(operation), lastError(error) {
     streamName = stream->GetStreamName();
 }
@@ -146,11 +146,11 @@ const wchar_t* CDSStreamException::FormatMessage(const wchar_t* format) {
     return formattedMessage.c_str();
 }
 
-void CDSStreamException::ThrowLastError(uint operation, IDSStream* stream) {
+void CDSStreamException::ThrowLastError(IDSStream::OperationError operation, IDSStream* stream) {
     throw new CDSStreamException(operation, stream);
 }
 
-void CDSStreamException::Throw(uint operation, IDSStream* stream, DWORD systemError) {
+void CDSStreamException::Throw(IDSStream::OperationError operation, IDSStream* stream, DWORD systemError) {
     throw new CDSStreamException(operation, stream, systemError);
 }
 

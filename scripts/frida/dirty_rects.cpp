@@ -8,7 +8,7 @@ CDSAllocator dsAllocator;
 namespace {
     CDSAllocator* allocator;
     typedef void* (__thiscall *ReallocateBuffer)(CDSAllocator*, void*, size_t);
-    typedef void (__cdecl *ThrowError)(uint, uint);
+    typedef void (__cdecl *ThrowError)(CDSException::Error, GameText::Id);
     ReallocateBuffer reallocateBuffer;
     ThrowError throwError;
 }
@@ -23,6 +23,6 @@ void* CDSAllocator::Reallocate(void* buffer, size_t size) {
     return reallocateBuffer(allocator, buffer, size);
 }
 
-void CDSSimpleException::Throw(uint code, uint index) {
+void CDSSimpleException::Throw(Error code, GameText::Id index) {
     throwError(code, index);
 }

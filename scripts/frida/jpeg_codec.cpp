@@ -201,11 +201,9 @@ namespace {
     // Take the calling convention and parameter types from the IJG declarations.
     template<class T> T Game(uint va, T) { return Original<T>(va); }
 
-    bool CodecError(CDSException* error, uint code = 13, uint message = 15) {
-        // CDSException keeps its message index immediately after errorCode.
-        uint index;
-        memcpy(&index, reinterpret_cast<uchar*>(error) + 0x10, sizeof(index));
-        bool expected = error->GetErrorCode() == code && index == message;
+    bool CodecError(CDSException* error, CDSException::Error code = CDSException::CorruptJpeg,
+                    GameText::Id message = GameText::InvalidJpeg) {
+        bool expected = error->GetErrorCode() == code && error->GetMessageId() == message;
         error->ReleaseObject();
         return expected;
     }
@@ -219,7 +217,7 @@ namespace {
             if (count != size) throw 13;
             if (!writes) return Stream::WriteBytes(buffer, count);
             memcpy(bytes + size, image.pixels.get(), image.stride * image.dimensions.y);
-            CDSSimpleException::Throw(22, 25);
+            CDSSimpleException::Throw(CDSException::QueueOverflow, GameText::QueueOverflow);
         }
     };
 
@@ -277,7 +275,8 @@ extern "C" __declspec(dllexport) int __cdecl TestFullStream(int dll, uchar* outp
         encode(&stream, &image, 100);
         return -2;
     } catch (CDSException* e) {
-        if (!CodecError(e, 22, 25) || stream.writes != 1 || stream.position != stream.size)
+        if (!CodecError(e, CDSException::QueueOverflow, GameText::QueueOverflow) ||
+            stream.writes != 1 || stream.position != stream.size)
             return -3;
     } catch (...) {
         return -4;

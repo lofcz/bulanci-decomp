@@ -22,7 +22,7 @@ ClassRegEntry* CDSException::GetObjectClassTable() {
     return &classInfo;
 }
 
-CDSException::CDSException(uint code, uint textId, uchar deleteOnRelease) {
+CDSException::CDSException(Error code, GameText::Id textId, bool deleteOnRelease) {
     errorCode = code;
     autoDelete = deleteOnRelease;
     cachedMessage = 0;

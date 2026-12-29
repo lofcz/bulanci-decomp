@@ -348,7 +348,7 @@ CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, 
 }
 
 uint CBulanci::HandleException(CDSException* error) {
-    uint code = error->GetErrorCode();
+    CDSException::Error code = error->GetErrorCode();
     if (code != CDSException::Cancelled && code != CDSException::Quit) {
         if (CMsgDialog::ShowModal(error->GetMessageText()) == CDSEventRecord::Quit)
             code = CDSException::Quit;

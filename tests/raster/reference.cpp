@@ -16,7 +16,7 @@ extern "C" __declspec(dllexport) void __cdecl UseBlendTable(short* table) {
 }
 
 void CDSMemoryException::ThrowBadAlloc(uint bytes) { throw bytes; }
-void CDSSimpleException::Throw(uint code, uint) { throw code; }
+void CDSSimpleException::Throw(Error code, GameText::Id) { throw static_cast<uint>(code); }
 
 typedef IDSImage::BlitOptions BlitOptions;
 typedef void (__thiscall *RetailBlit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const BlitOptions*);

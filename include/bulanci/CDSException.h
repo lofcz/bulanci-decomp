@@ -4,11 +4,6 @@
 #include "GameText.h"
 
 class CDSException : public CDSObject {
-    uchar autoDelete;
-    const wchar_t* cachedMessage;
-    uint errorCode;
-    uint messageIndex;
-    wchar_t fallbackMessage[20];
 public:
     enum { ClassId = 4 };
     static ClassRegEntry classInfo;
@@ -38,11 +33,19 @@ public:
         DirectInputError = 2003
     };
 
+private:
+    bool autoDelete;
+    const wchar_t* cachedMessage;
+    Error errorCode;
+    GameText::Id messageIndex;
+    wchar_t fallbackMessage[20];
+public:
     virtual const wchar_t* FormatMessage(const wchar_t* format) = 0;
     CDSException();
-    CDSException(uint code, uint textId, uchar deleteOnRelease);
+    CDSException(Error code, GameText::Id textId, bool deleteOnRelease);
 
-    uint GetErrorCode() const { return errorCode; }
+    Error GetErrorCode() const { return errorCode; }
+    GameText::Id GetMessageId() const { return messageIndex; }
     virtual void ReleaseObject();
     virtual ClassRegEntry* GetObjectClassTable();
 

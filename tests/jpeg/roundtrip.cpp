@@ -8,10 +8,10 @@
 
 extern "C" int __cdecl printf(const char*, ...);
 
-struct CodecError { uint code, index; };
+struct CodecError { CDSException::Error code; GameText::Id index; };
 
 // Stop at the exception boundary. The standalone codec has no game UI.
-void CDSSimpleException::Throw(uint code, uint index) {
+void CDSSimpleException::Throw(Error code, GameText::Id index) {
     CodecError error = { code, index };
     throw error;
 }
@@ -135,7 +135,8 @@ static void cleanup() {
         jpeg_start_decompress(&d);  // No header has been read.
         throw "accepted invalid decoder state";
     } catch (CodecError e) {
-        check(e.code == 13 && e.index == 15 && errors.msg_code == JERR_BAD_STATE, "error mapping");
+        check(e.code == CDSException::CorruptJpeg && e.index == GameText::InvalidJpeg &&
+              errors.msg_code == JERR_BAD_STATE, "error mapping");
         check(!d.mem && !d.global_state, "error cleanup");
     }
     jpeg_destroy_decompress(&d);

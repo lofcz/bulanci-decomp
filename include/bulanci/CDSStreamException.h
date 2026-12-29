@@ -7,7 +7,7 @@ class CDSStreamException : public CDSException {
     CDsString formattedMessage;
     CDsString systemMessage;
     CDsString streamName;
-    uint operation;
+    IDSStream::OperationError operation;
     DWORD lastError;
 public:
     enum { ClassId = 7 };
@@ -15,11 +15,11 @@ public:
 
     CDSStreamException()
         : CDSException(), operation(IDSStream::OpenError), lastError(ERROR_SUCCESS) {}
-    CDSStreamException(uint operation, IDSStream* stream);
-    CDSStreamException(uint operation, IDSStream* stream, DWORD error);
+    CDSStreamException(IDSStream::OperationError operation, IDSStream* stream);
+    CDSStreamException(IDSStream::OperationError operation, IDSStream* stream, DWORD error);
 
-    static void ThrowLastError(uint operation, IDSStream* stream);
-    static void Throw(uint operation, IDSStream* stream, DWORD error = ERROR_SUCCESS);
+    static void ThrowLastError(IDSStream::OperationError operation, IDSStream* stream);
+    static void Throw(IDSStream::OperationError operation, IDSStream* stream, DWORD error = ERROR_SUCCESS);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual ClassRegEntry* GetObjectClassTable();
