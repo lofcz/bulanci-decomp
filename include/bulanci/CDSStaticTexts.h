@@ -1,15 +1,16 @@
-#ifndef _C_D_S_STATIC_TEXTS
-#define _C_D_S_STATIC_TEXTS
+#ifndef BULANCI_CDSSTATICTEXTS_H
+#define BULANCI_CDSSTATICTEXTS_H
 
 #include "IDSInterface.h"
+#include "GameText.h"
 
-// RTTI lists IDSTexts only as a base of CDSStaticTexts.
 class __declspec(novtable) IDSTexts : public IDSInterface {
 protected:
     const wchar_t** texts;
     int count;
     IDSTexts(const wchar_t** table, int size) : texts(table), count(size) {}
 public:
+    enum { InterfaceId = 8 };
     const wchar_t* operator[](uint index) const { return texts[index]; }
     // !DECL 0x00428870 BEGIN
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
@@ -18,6 +19,7 @@ public:
 
 class CDSStaticTexts : public CDSObject, public IDSTexts {
 public:
+    enum { ClassId = 8 };
     CDSStaticTexts(const wchar_t** table = 0, int size = 0) : IDSTexts(table, size) {}
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }

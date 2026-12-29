@@ -1,7 +1,5 @@
 #include "CDSStaticTexts.h"
 
-// These two defaults precede the indexed messages. The constructor starts
-// at textTable, so neither pointer contributes to the message count.
 const wchar_t* gameEmptyString = L"";
 const wchar_t* gameLineBreak = L"\r\n";
 
@@ -173,10 +171,11 @@ static const wchar_t* textTable[] = {
     L"Download",
 };
 
+STATIC_ASSERT(sizeof(textTable) / sizeof(textTable[0]) == GameText::Count);
+
 // !FUNC 0x0047c2f0 BEGIN
-CDSStaticTexts gameTexts(textTable, sizeof(textTable) / sizeof(textTable[0]));
+CDSStaticTexts gameTexts(textTable, GameText::Count);
 // !FUNC 0x0047c2f0 END
 
 // !FUNC 0x0047e4b0 BEGIN
-// Compiler-generated exit callback for gameTexts.
 // !FUNC 0x0047e4b0 END
