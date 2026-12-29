@@ -65,10 +65,8 @@ public:
 	// !DECL 0x00422310 BEGIN
 	/* 422310 */ static CDSAudioPlayer* Create(uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool preload);
 	// !DECL 0x00422310 END
-    void ReleaseObject();
-    CDSClassRegistry* GetInterfaceTypeInfo();
-    CDSObject* GetOwner();
-    void Release();
+    virtual void ReleaseObject() { ReleaseRef(); }
+    virtual CDSObject* GetOwner() { return this; }
     bool IsActive() const { return active != 0; }
     int GetVolumePercent() const { return volume; }
     void ClearReceiver() { receiver = 0; }

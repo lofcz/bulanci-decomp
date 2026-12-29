@@ -13,11 +13,9 @@ class CDSAudioBank : public CDSObject, public IDSReferenced, public IDSResource,
     // !DECL 0x00429280 END
     CDSPtrSlotVec samples;
 public:
-    void ReleaseObject();
-    CDSClassRegistry* GetInterfaceTypeInfo();
-    CDSObject* GetOwner();
-    void Release();
-    void Serialize(IDSStream*);
+    virtual void ReleaseObject() { ReleaseRef(); }
+    virtual CDSObject* GetOwner() { return this; }
+    virtual void Serialize(IDSStream*) {}
 
 	// !DECL 0x00422430 BEGIN
 	/* 422430 */ static CDSAudioPlayer* TriggerBankSample(uint channel, CDSAudioBank* bank, int index, int pan, IDSEventHandler* receiver, bool preload);

@@ -6,8 +6,6 @@
 #include "CDSHeapBuffer.h"
 #include "IDSStorage.h"
 
-extern CDSDirectSound* currentSound;
-
 // !FUNC 0x0047c4b0 BEGIN
 ClassRegEntry audioBankClass(67, &DAT_004b7bfc, CDSAudioBank::Create);
 // !FUNC 0x0047c4b0 END

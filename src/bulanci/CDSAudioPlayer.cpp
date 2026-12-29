@@ -5,7 +5,8 @@
 #include "CDSDirectXException.h"
 #include <string.h>
 
-extern int channelAttenuation[4];
+int channelAttenuation[4];
+bool channelAttenuationInitialized;
 
 // !FUNC 0x0047d7d0 BEGIN
 /* 47D7D0-47D7DC 0000C */
@@ -121,7 +122,7 @@ void CDSAudioPlayer::SetPan(long pan) {
 /* 43A5E0-43A629 00049 */
 void CDSAudioPlayer::ApplyPanTable(const int* levels, int count) {
     memcpy(channelAttenuation, levels, count * sizeof(*levels));
-    DAT_004b8384 = 1;
+    channelAttenuationInitialized = true;
     int i = activePlayers.size;
     while (i)
         static_cast<CDSAudioPlayer*>(activePlayers.entries[--i])->ApplyEffectiveVolume(false);
@@ -157,12 +158,12 @@ CDSAudioPlayer::CDSAudioPlayer() {
     appliedVolume = 0;
     startTime = 0;
     stopTime = 0;
-    if (!DAT_004b8384) {
+    if (!channelAttenuationInitialized) {
         channelAttenuation[0] = 0;
         channelAttenuation[1] = 0;
         channelAttenuation[2] = 0;
         channelAttenuation[3] = 0;
-        DAT_004b8384 = 1;
+        channelAttenuationInitialized = true;
     }
     volume = 100;
 }
