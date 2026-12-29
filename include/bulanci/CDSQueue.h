@@ -18,7 +18,7 @@ public:
     int GetCount() const { return count; }
 
     bool Init(int newCapacity);
-    bool CDSQueue_Push(const CDSEventRecord* event);
+    bool Push(const CDSEventRecord* event);
     bool PopDiscard();
     bool Pop(CDSEventRecord* event);
     CDSEventRecord* Peek(int offset);

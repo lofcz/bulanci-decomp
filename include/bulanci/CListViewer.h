@@ -31,9 +31,9 @@ public:
         ContentSize() { width = 0; height = 0; }
     };
 
-    void CListViewer_GetContentAreaSize(ContentSize* size);
+    void GetContentAreaSize(ContentSize* size);
     void GetVisibleRect(CDSRect* rect);
-    void CListViewer_IndexToItemRect(int index, RECT* rect);
+    void GetItemRect(int index, RECT* rect);
     void InvalidateItem(Item* item);
     void UpdateContentSize(const RECT& area);
     void MapPointToContent(CDSImage::Point* result, const int* point);
@@ -44,7 +44,7 @@ public:
     void ClearSelectedItems();
     void ClearContent();
     bool ScrollToItem(int index);
-    virtual void CDSView_SetRect(CDSRect* rect);
+    virtual void SetBounds(CDSRect* rect);
     Item* FirstVisibleItem();
     Item* NextVisibleItem(const Item* current);
     virtual void RenderContent(const RECT& area);

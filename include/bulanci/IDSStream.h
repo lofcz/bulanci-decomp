@@ -65,17 +65,17 @@ public:
 STATIC_ASSERT(sizeof(IDSStream) == 8);
 
 template<class T>
-class CDSStreamReference {
+class CDSReference {
     T* object;
 
-    CDSStreamReference(const CDSStreamReference&);
-    CDSStreamReference& operator=(const CDSStreamReference&);
+    CDSReference(const CDSReference&);
+    CDSReference& operator=(const CDSReference&);
 public:
-    explicit CDSStreamReference(T* value = 0) : object(value) {}
-    CDSStreamReference(CDSObject* owner, const CDSClassRegistry& type) : object(0) {
+    explicit CDSReference(T* value = 0) : object(value) {}
+    CDSReference(CDSObject* owner, const CDSClassRegistry& type) : object(0) {
         Attach(owner, type);
     }
-    ~CDSStreamReference() {
+    ~CDSReference() {
         if (object)
             object->ReleaseObject();
     }
@@ -104,5 +104,5 @@ public:
     }
 };
 
-typedef CDSStreamReference<IDSStream> CDSStreamRef;
+typedef CDSReference<IDSStream> CDSStreamRef;
 STATIC_ASSERT(sizeof(CDSStreamRef) == 4);

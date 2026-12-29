@@ -13,6 +13,6 @@ public:
     static void* CreateObject();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual const wchar_t* FormatMessage(const wchar_t* message);
-    static void CDSSimpleException_Throw(uint code, uint textId);
+    static void Throw(uint code, uint textId);
 };
 STATIC_ASSERT(sizeof(CDSSimpleException) == 0x3c);

@@ -110,7 +110,7 @@ public:
     void SetPlayerName(uchar player, CDsString name, IDSEventHandler* except);
     void NotifySelectedLevel(IDSEventHandler* except, bool send);
     void SetSelectedLevel(CDsString name, IDSEventHandler* except);
-    CBulanciConfigStore::Level* FindResourceByName(CDsString name);
+    CBulanciConfigStore::Level* FindLevelByName(CDsString name);
     CDSObject* GetResource(uint id);
     enum { PlayerColorCount = 8, VampireColor = 7, VampireTint = 0x5f5f5f };
     static void ClearTeamPalette(uint* palette) {
@@ -118,8 +118,8 @@ public:
             palette[i] = 0xffffffff;
     }
     static CDSColor GetPlayerTint(int team);
-    static void BuildPaletteLut(uint* palette, CDSColor tint);
-    static void BuildTeamPaletteLut(uint* palette, int team);
+    static void ApplyPlayerTint(uint* palette, CDSColor tint);
+    static void BuildPlayerPalette(uint* palette, int team);
     uchar GetMaxAmmoForKind(uchar kind) const;
     uchar GetPlayerColor(uchar slot) const;
     const CDsString& GetPlayerName(uchar slot) const;
@@ -136,7 +136,7 @@ public:
     bool SupportsWeaponMode() const { return config.supportsWeaponMode; }
     CBulanciConfigStore& Settings() { return config; }
     CBulanciConfigStore::Level* GetLevel(int index) {
-        return FindResourceByName(levelNames.entries[index]);
+        return FindLevelByName(levelNames.entries[index]);
     }
     uchar* LobbySettings() { return config.lobby; }
     uchar GetModeAndScoreLimit(uint& limit) const;
@@ -149,47 +149,47 @@ public:
     int GetPlayerScoreForMode(uchar slot) const;
     int GetPlayerScoreForRanking(uchar slot) const;
     void SetCommStream(IDSStream* stream);
-    uchar GetPlayerMidGameStatus(uchar slot) const;
+    uchar GetPeerPauseState(uchar slot) const;
     void SendPickup(uchar slot, uchar kind);
     void SendSpecialPickup(uchar slot);
     void SendPickup(uchar slot, uchar kind, uchar itemSlot);
     void SendRespawn(uchar slot, uchar direction, const CDSImage::Point* position);
     void SendSpecialPickupSpawn(const RECT* bounds);
     void SendPickupSpawn(uchar kind, uchar slot, const RECT* bounds);
-    void SetLocalMidGameStatus(uchar status);
+    void SetLocalPauseState(uchar status);
     void SendPlayerState(uchar slot, uchar state, const RECT* bounds);
     void SendReload(uchar slot);
     void SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSImage::Point* position);
     bool HasReachedDeathLimit(uchar slot) const;
     bool IsLocalPlayerSlot(uchar slot) const;
-    void CGame_InitPlayerSlotFromDefaults(int index);
-    uchar CGame_GetSlotProfileByte(uchar index);
+    void InitPeerFromConfig(int index);
+    uchar GetPeerVersion(uchar index);
     void PrepareLobbySlots();
     bool AllSlotsHaveState(uchar state) const;
 
-    uchar CGame_FindPlayerSlot(uchar player);
+    uchar FindPeerForPlayer(uchar player);
     void OnPlayerDestroyed(uint playerId);
     void NotifyCountdown(bool send);
-    int CGame_FindScheduledEventIndexByKey(uchar bonus, uchar player);
-    uchar* CGame_GetControlBindingTable(uchar player);
-    bool CGame_RemoveScheduledEventByKey(uchar bonus, uchar player, uchar skipRemoval);
-    ScheduledEvent* CGame_FindScheduledEventByKey(uchar bonus, uchar player);
-    void SendOpposingEvent(uchar bonus, uchar player, bool remote);
+    int FindBonusTimerIndex(uchar bonus, uchar player);
+    uchar* GetPlayerKeys(uchar player);
+    bool RemoveBonusTimer(uchar bonus, uchar player, uchar skipRemoval);
+    ScheduledEvent* FindBonusTimer(uchar bonus, uchar player);
+    void EndBonus(uchar bonus, uchar player, bool remote);
     void SendChat(uchar color, const CDsString& text, IDSEventHandler* exclude);
-    void DeferTeamScoreEvent(uchar bonus, uchar player, uint delayMs, bool remote);
-    void SendTeamScoreEvent(uchar bonus, uchar player, bool remote);
+    void ScheduleBonusExpiration(uchar bonus, uchar player, uint delayMs, bool remote);
+    void StartBonus(uchar bonus, uchar player, bool remote);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CGame();
     void RebuildLevelList(const CDsString* names, int count);
-    void CGame_ProcessNetMessage(uint sender, uchar* message, uint length);
+    void ProcessNetworkMessage(uint sender, uchar* message, uint length);
     void EndRound(bool notify, ushort command);
     void SendCountdown(ushort seconds);
 
     void ShowConnectingDialog();
     ushort DoModalChild(CDSView* child, bool processNetwork);
-    void CGame_StartGame();
+    void StartGame();
     void PickSession(GUID& instance);
-    CScoreItem* CGame_GetOrCreateLevelScore();
+    CScoreItem* RecordLevelScore();
     CLevelScore* FindLevelScore();
     void ShowLobby();
     void CopyScoreBlockToSlot(uchar slot, uint score, const uint* scoreBySlot);

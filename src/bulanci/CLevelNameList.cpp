@@ -52,7 +52,7 @@ int CLevelNameList::IndexOf(CDsString key, Compare compare) const {
 void CLevelNameList::EnsureCapacity(int requested) {
     if (capacity < requested) {
         if (!growth)
-            CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::CollectionError,
+            CDSSimpleException::Throw(CDSSimpleException::CollectionError,
                                                         GameText::CannotAddItem);
         Resize((requested / growth + 1) * growth);
     }

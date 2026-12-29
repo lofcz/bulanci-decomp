@@ -25,13 +25,13 @@ public:
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
     virtual ClassRegEntry* GetObjectClassTable();
-    void CShot_ComputePelletRect(RECT* base, RECT* pellet, int index);
+    void ComputePelletRect(RECT* base, RECT* pellet, int index);
     virtual void Render();
     static void* __cdecl CreateObject();
     virtual void OnTimer(uint index);
     virtual void QueuePlayback(CDynPtrArray* entries);
     uchar TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot);
-    virtual void CDSView_SetRect(CDSRect* destination);
+    virtual void SetBounds(CDSRect* destination);
     CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction, uchar owner,
         uchar kind, const CDSCollection* frames);
 

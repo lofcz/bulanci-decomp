@@ -45,7 +45,7 @@ void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback pr
         state.total = size;
         state.copied = 0;
         if (!progress(&state, context))
-            CDSSimpleException::CDSSimpleException_Throw(
+            CDSSimpleException::Throw(
                 CDSSimpleException::Cancelled, GameText::OperationCancelled);
     }
     while (size) {
@@ -56,7 +56,7 @@ void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback pr
         if (progress) {
             state.copied += count;
             if (!progress(&state, context))
-                CDSSimpleException::CDSSimpleException_Throw(
+                CDSSimpleException::Throw(
                     CDSSimpleException::Cancelled, GameText::OperationCancelled);
         }
     }
@@ -162,7 +162,7 @@ void CDSEasyMemStream::WriteBytes(const void* data, uint count) {
     if (!buffer.get())
         _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
     int bytes = static_cast<int>(count);
-    CDSEasyMemStream_EnsureCapacity(position + bytes);
+    EnsureCapacity(position + bytes);
     const uchar* source = static_cast<const uchar*>(data);
     if (bufferStart) {
         int index = bufferStart + position;
@@ -209,7 +209,7 @@ void CDSEasyMemStream::SetSize(longlong length) {
     if (length == UseCurrentPosition)
         length = position;
     int newSize = static_cast<int>(length);
-    CDSEasyMemStream_EnsureCapacity(newSize);
+    EnsureCapacity(newSize);
     size = newSize;
     if (position > size)
         position = size;
@@ -246,7 +246,7 @@ CDSEasyMemStream* IDSStream::CreateFromSlice(longlong offset, int length) {
     longlong available = GetSize() - offset;
     if (length == ToEnd || length > available)
         length = static_cast<int>(available);
-    CDSStreamReference<CDSEasyMemStream> copy(
+    CDSReference<CDSEasyMemStream> copy(
         new CDSEasyMemStream(length, CDSEasyMemStream::FixedCapacity));
     copy->SetSize(length);
     ReadBytes(copy->GetBuffer(), length);

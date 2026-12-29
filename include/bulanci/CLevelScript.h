@@ -58,10 +58,10 @@ public:
     static int OpReleaseTimer(CDSScript* script);
     static int OpSetTimerDelay(CDSScript* script);
     static int OpDefineDangerZone(CDSScript* script);
-    static int CLevelScriptOpExt_IsServer(CDSScript* script);
+    static int OpIsServer(CDSScript* script);
     static int OpStrmSend(CDSScript* script);
     static int OpSetCommStream(CDSScript* script);
-    static int CLevelScriptOpExt_IsNet(CDSScript* script);
+    static int OpNetworkMode(CDSScript* script);
     static int OpSetOpacity(CDSScript* script);
     static int OpSetViewImage(CDSScript* script);
     static int OpPlayAnim(CDSScript* script);

@@ -296,20 +296,20 @@ int IDSImage::ComputeBufferSize(char omitPalette) {
 }
 
 IDSImage::IDSImage(const Point& size, int type, char packed) {
-    CDSImage_Allocate(size.x, size.y, type, packed, DefaultColorCount);
+    Allocate(size.x, size.y, type, packed, DefaultColorCount);
 }
 
 IDSImage::~IDSImage() {
     FreeBuffers();
 }
 
-bool IDSImage::CDSBmpImage_ValidateStride(char packed) {
+bool IDSImage::ValidateStride(char packed) {
     if (packed)
         return PackedStride(dimensions.x, format) == stride;
     return (stride & (sizeof(DWORD) - 1)) == 0;
 }
 
-void IDSImage::CDSBmpImage_FillBitmapInfoHeader(BITMAPINFOHEADER* out) {
+void IDSImage::FillBitmapInfoHeader(BITMAPINFOHEADER* out) {
     int colors = 0;
     if (HasPalette())
         colors = paletteEntries;
@@ -643,7 +643,7 @@ void IDSImage::BroadcastFrameTimeHint(ushort time) {
         SubscriberAt(--i)->OnFrameTime(this, time);
 }
 
-void IDSImage::CDSImage_Allocate(int width, int height, int type, char packed, int colors) {
+void IDSImage::Allocate(int width, int height, int type, char packed, int colors) {
     FreeBuffers();
     paletteEntries = colors == DefaultColorCount ? imageColorCounts[type] : colors;
     dimensions.Set(width, height);
@@ -675,7 +675,7 @@ void IDSImage::NotifyDirtyAll() {
 
 void IDSImage::NotifySubscribersOnTrackSwitch(IDSImage* replacement) {
     CDynPtrArray snapshot;
-    snapshot.AssignFromDesc(subscribers);
+    snapshot.Assign(subscribers);
     if (snapshot.size) {
         TrackSwitchNotification event = BeginTrackSwitch(snapshot, this, replacement);
         do {

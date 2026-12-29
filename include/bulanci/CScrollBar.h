@@ -73,7 +73,7 @@ public:
     virtual void OnMouseUp(const int* point, ushort buttons);
     CScrollBar(ViewRect bounds, const uint* resources);
 
-    int CScrollBar_SetValue(int requested);
-    void CScrollBar_SetScrollRange(int low, int high);
+    int SetValue(int requested);
+    void SetRange(int low, int high);
 };
 STATIC_ASSERT(sizeof(CScrollBar) == 0xcc);

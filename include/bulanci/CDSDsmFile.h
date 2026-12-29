@@ -38,7 +38,7 @@ public:
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void CloseStream() {}
-    virtual void GetSourceInfo() {}
+    virtual void Preload() {}
     virtual void Serialize(IDSStream*) {}
     virtual void ResetCursor(uint*, IDSImage*) {}
     virtual void Read(void** handle, void* buffer, uint size);

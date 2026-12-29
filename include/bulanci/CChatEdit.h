@@ -15,7 +15,7 @@ public:
 
     virtual ClassRegEntry* GetObjectClassTable();
     CChatEdit(const RECT& rect, CColorSwitch* selector, CChatList* list, CGame* session);
-    virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
+    virtual bool OnKeyDown(uchar key, bool systemKey);
     static void* __cdecl Allocate();
 };
 

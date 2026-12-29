@@ -23,7 +23,7 @@ CRuch::CRuch() {
     bounds.right = x + 1;
     bounds.bottom = height;
     Hide();
-    Scheduler_RegisterEventSlot(ScratchTimer, RandomBelow(MaxPauseMs + 1),
+    RegisterEventSlot(ScratchTimer, RandomBelow(MaxPauseMs + 1),
                                 EventSlot::TrackTime | EventSlot::Repeat);
 }
 
@@ -33,12 +33,12 @@ ClassRegEntry* CRuch::GetObjectClassTable() {
 
 void CRuch::OnTimer(uint) {
     if (viewFlags & Visible) {
-        Scheduler_SetEventDelayMs(ScratchTimer, RandomBelow(MaxPauseMs + 1));
+        SetEventDelayMs(ScratchTimer, RandomBelow(MaxPauseMs + 1));
         Hide();
         int lastColumn = dsApp->Width() - 1;
         SetPosition(RandomBelow(lastColumn + 1), 0);
     } else {
-        Scheduler_SetEventDelayMs(ScratchTimer, ShowTimeMs);
+        SetEventDelayMs(ScratchTimer, ShowTimeMs);
         Show();
     }
 }
@@ -50,12 +50,12 @@ void CRuch::Render() {
 
 void CRuch::SetEnabled(bool enabled) {
     if (enabled) {
-        if (Scheduler_GetEventSlot(ScratchTimer)->IsSuspended())
-            Scheduler_ResumeSlot(ScratchTimer, EventSlot::Now);
+        if (GetEventSlot(ScratchTimer)->IsSuspended())
+            ResumeSlot(ScratchTimer, EventSlot::Now);
     } else {
         Hide();
-        if (!Scheduler_GetEventSlot(ScratchTimer)->IsSuspended())
-            Scheduler_SuspendSlot(ScratchTimer);
+        if (!GetEventSlot(ScratchTimer)->IsSuspended())
+            SuspendSlot(ScratchTimer);
     }
 }
 

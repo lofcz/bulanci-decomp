@@ -242,7 +242,7 @@ const wchar_t* CDSDirectXException::FormatMessage(const wchar_t* format) {
     return message.c_str();
 }
 
-void CDSDirectXException::CDSDirectXException_ThrowFromHresult(uint context, uint result) {
+void CDSDirectXException::ThrowFromHResult(uint context, uint result) {
     CDSDirectXException* error = new CDSDirectXException(static_cast<Context>(context), result);
     throw error;
 }

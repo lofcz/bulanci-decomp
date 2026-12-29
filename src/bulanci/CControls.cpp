@@ -26,7 +26,7 @@ uint defaultTextColors[CStaticText::StyleColorCount] = { 0, ControlColor::Text, 
 
 ClassRegEntry radioClass(CRadio::ClassId, &viewClass, CRadio::CreateObject);
 
-int _Globals::WidgetStateFlags_ToTintColor(ushort flags) {
+int _Globals::GetControlTextColor(ushort flags) {
     if (flags & CDSView::Disabled)
         return ControlColor::DisabledTint;
     return (flags & CDSView::Focused) ? ControlColor::FocusTint : ControlColor::NormalTint;
@@ -48,7 +48,7 @@ void CRadio::SetItemEnabled(int index, bool enabled) {
 void CRadio::OnMouseDown(const int*, ushort buttons) {
     if (AcquireKeyboardFocus() && buttons == MK_LBUTTON && hovered != NoOption) {
         pressed = hovered;
-        ClaimModalFocusOnPress();
+        CaptureMouse();
         Invalidate(0, false);
         tracking = true;
         CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
@@ -84,7 +84,7 @@ void CRadio::Render() {
     RECT icon, label;
     SetRadioIconRect(icon, screenBounds, side);
     SetRadioLabelRect(label, screenBounds.right - screenBounds.left, side, screenBounds);
-    uint tint = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
+    uint tint = _Globals::GetControlTextColor(viewFlags & (Focused | Disabled));
     if (tint != ControlColor::FocusTint) {
         for (int i = 0; i < ImageCount; ++i)
             images[i]->opacity = static_cast<uchar>(tint);
@@ -140,7 +140,7 @@ void CRadio::LoadViewData(const void* data) {
 
 void CRadio::OnMouseUp(const int*, ushort buttons) {
     if ((buttons & MK_LBUTTON) && pressed != NoOption) {
-        CDSView_OnMouseUpModalInputRefresh();
+        ReleaseMouseCapture();
         tracking = false;
         if (hovered == pressed)
             SetSelected(pressed);
@@ -231,7 +231,7 @@ void CRadio::OnMouseEnter(const int* point) {
 
 ClassRegEntry staticTextClass(CStaticText::ClassId, &viewClass, CStaticText::CreateObject);
 
-void CStaticText::CStaticText_SetStyle(uint* colors, int count) {
+void CStaticText::SetColors(uint* colors, int count) {
     memcpy(styleColors, colors, count * sizeof(*colors));
 }
 
@@ -299,7 +299,7 @@ CStaticText::CStaticText(CDSImage::Point origin, CDsString text, uint charSpacin
     bounds.SetOrigin(origin);
     font->LayOutAndRender(DisplayText(label), &bounds, 0, layout);
     useGlyphColors = false;
-    CStaticText_SetStyle(defaultTextColors, StyleColorCount);
+    SetColors(defaultTextColors, StyleColorCount);
 }
 
 CStaticText::CStaticText(ViewRect area, CDsString text, int charSpacing, int options, uint fontId) {
@@ -314,10 +314,10 @@ CStaticText::CStaticText(ViewRect area, CDsString text, int charSpacing, int opt
     font.Reset(static_cast<CDSFont*>(dsApp->resources->GetResource(fontId, 0)));
     area.CopyTo(bounds);
     useGlyphColors = false;
-    CStaticText_SetStyle(defaultTextColors, StyleColorCount);
+    SetColors(defaultTextColors, StyleColorCount);
 }
 
-bool CWindow::CDSView_OnKeyDown(uchar key, bool systemKey) {
+bool CWindow::OnKeyDown(uchar key, bool systemKey) {
     switch (key) {
     case VK_TAB:
         if (!systemKey && FocusSibling(!(dsApp->GetKeyState(VK_SHIFT) & CDSApp::KeyDown)))
@@ -330,7 +330,7 @@ bool CWindow::CDSView_OnKeyDown(uchar key, bool systemKey) {
         }
         break;
     }
-    bool handled = CDSView::CDSView_OnKeyDown(key, systemKey);
+    bool handled = CDSView::OnKeyDown(key, systemKey);
     if (!handled && key == VK_RETURN && !systemKey && !(dsApp->GetKeyState(VK_CONTROL) & CDSApp::AnyKeyDown)) {
         PostEventIfPresent(this, CDSEventRecord::Broadcast, CDSEventRecord::DefaultAction, 0, 0);
         return true;
@@ -408,7 +408,7 @@ void CButton::OnMouseDown(const int*, ushort buttons) {
     if (buttons == MK_LBUTTON && AcquireKeyboardFocus()) {
         pressed = true;
         PlayClickSound();
-        ClaimModalFocusOnPress();
+        CaptureMouse();
         Invalidate(0, false);
     }
 }
@@ -416,14 +416,14 @@ void CButton::OnMouseDown(const int*, ushort buttons) {
 void CButton::OnMouseUp(const int* point, ushort buttons) {
     if ((buttons & MK_LBUTTON) && pressed) {
         pressed = false;
-        CDSView_OnMouseUpModalInputRefresh();
+        ReleaseMouseCapture();
         Invalidate(0, false);
         if (HitTest(point))
             PostEventIfPresent(parent, CDSEventRecord::Command, command, 0, 0);
     }
 }
 
-bool CButton::CDSView_OnKeyDown(uchar key, bool systemKey) {
+bool CButton::OnKeyDown(uchar key, bool systemKey) {
     if (pressed || systemKey || (dsApp->GetKeyState(VK_CONTROL) & CDSApp::AnyKeyDown))
         return false;
     switch (key) {
@@ -460,7 +460,7 @@ ClassRegEntry* CButton::GetObjectClassTable() {
 CButton::~CButton() {}
 
 void CButton::Render() {
-    int color = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
+    int color = _Globals::GetControlTextColor(viewFlags & (Focused | Disabled));
     if (color != ControlColor::FocusTint) {
         images[NormalImage]->opacity = uchar(color);
         images[HoverImage]->opacity = uchar(color);
@@ -524,7 +524,7 @@ CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId,
 void CScroller::OnTimer(uint) {
     Invalidate(0, false);
     pendingScrolls = 0;
-    Scheduler_SuspendSlot(ScrollTimer);
+    SuspendSlot(ScrollTimer);
 }
 
 CScroller::CScroller()
@@ -535,9 +535,9 @@ ClassRegEntry* CScroller::GetObjectClassTable() {
 }
 
 void CScroller::ResetScrollSchedulerSlot() {
-    if (Scheduler_GetEventSlot(ScrollTimer)->IsSuspended())
-        Scheduler_ResumeSlot(ScrollTimer, EventSlot::Now);
-    Scheduler_SetEventLastFireMs(ScrollTimer, EventSlot::Now);
+    if (GetEventSlot(ScrollTimer)->IsSuspended())
+        ResumeSlot(ScrollTimer, EventSlot::Now);
+    SetEventLastFireMs(ScrollTimer, EventSlot::Now);
     ++pendingScrolls;
 }
 
@@ -561,7 +561,7 @@ void* __cdecl CScroller::CreateObject() {
 void CScroller::Render() {
     CDSView::Render();
     IDSImage* surface = dsApp->GetBackBuffer();
-    int tint = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
+    int tint = _Globals::GetControlTextColor(viewFlags & (Focused | Disabled));
     DrawFrame(surface, screenBounds, tint, NoFill);
 
     CDSRect area(0, 0, 0, 0);
@@ -577,7 +577,7 @@ void CScroller::Render() {
     }
 }
 
-bool CScroller::CDSView_OnKeyDown(uchar key, bool systemKey) {
+bool CScroller::OnKeyDown(uchar key, bool systemKey) {
     if (horizontal->HandlePageKeys(key, systemKey))
         return true;
     if (vertical->HandlePageKeys(key, systemKey))
@@ -585,12 +585,12 @@ bool CScroller::CDSView_OnKeyDown(uchar key, bool systemKey) {
     return false;
 }
 
-void CScroller::CDSView_SetRect(CDSRect* rect) {
-    CDSView::CDSView_SetRect(rect);
+void CScroller::SetBounds(CDSRect* rect) {
+    CDSView::SetBounds(rect);
     UpdateScrollbars(bounds);
 }
 
-bool CScroller::CDSView_OnKeyUp(uchar key, bool systemKey) {
+bool CScroller::OnKeyUp(uchar key, bool systemKey) {
     if (horizontal->ReleasePageKeys(key, systemKey))
         return true;
     if (vertical->ReleasePageKeys(key, systemKey))
@@ -617,14 +617,14 @@ CScroller::CScroller(ViewRect area) {
     horizontal->SetPosition(FrameWidth, GetBounds().GetSize().height - barHeight - FrameWidth);
     horizontal->GrowBy(-FrameInset - barWidth, 0);
     horizontal->SetAnchors(AdjustTop | AdjustRight | AdjustBottom);
-    CDSView_AddChild(vertical, 0);
-    CDSView_AddChild(horizontal, 0);
+    AddChild(vertical, 0);
+    AddChild(horizontal, 0);
 
     scroll = CDSImage::Point(0, 0);
     EnableEvents(CDSEventRecord::KeyDown | CDSEventRecord::KeyUp | CDSEventRecord::MouseMove |
                  CDSEventRecord::MouseDown | CDSEventRecord::MouseUp | CDSEventRecord::Notify);
     EnableOptions(Focusable);
-    Scheduler_RegisterEventSlot(ScrollTimer, ScrollDelayMs, EventSlot::Suspended | EventSlot::Repeat);
+    RegisterEventSlot(ScrollTimer, ScrollDelayMs, EventSlot::Suspended | EventSlot::Repeat);
     pendingScrolls = 0;
 }
 
@@ -642,9 +642,9 @@ void CScroller::UpdateScrollbars(const RECT& area) {
         availableWidth = area.right - (needVertical ? thickness : 0) - area.left - FrameInset;
         availableHeight = area.bottom - (needHorizontal ? thickness : 0) - area.top - FrameInset;
     }
-    horizontal->CScrollBar_SetScrollRange(0, needHorizontal ? extent.x - availableWidth : 0);
+    horizontal->SetRange(0, needHorizontal ? extent.x - availableWidth : 0);
     horizontal->SetSize(needVertical ? viewWidth - thickness - FrameInset : viewWidth - FrameInset, thickness);
-    vertical->CScrollBar_SetScrollRange(0, needVertical ? extent.y - availableHeight : 0);
+    vertical->SetRange(0, needVertical ? extent.y - availableHeight : 0);
     vertical->SetSize(thickness, needHorizontal ? viewHeight - thickness - FrameInset : viewHeight - FrameInset);
     scroll.Set(horizontal->Value(), vertical->Value());
 }
@@ -677,7 +677,7 @@ void CScroller::GetContentRect(CDSRect* rect) {
         rect->right -= thickness;
 }
 
-void CListViewer::CListViewer_GetContentAreaSize(ContentSize* size) {
+void CListViewer::GetContentAreaSize(ContentSize* size) {
     int clientHeight = Height();
     size->width = Width();
     size->height = clientHeight;
@@ -692,12 +692,12 @@ void CListViewer::CListViewer_GetContentAreaSize(ContentSize* size) {
 
 void CListViewer::GetVisibleRect(CDSRect* rect) {
     ContentSize client;
-    CListViewer_GetContentAreaSize(&client);
+    GetContentAreaSize(&client);
     rect->SetOrigin(scroll);
     rect->BottomRight().Set(rect->left + client.width, rect->top + client.height);
 }
 
-void CListViewer::CListViewer_IndexToItemRect(int index, RECT* rect) {
+void CListViewer::GetItemRect(int index, RECT* rect) {
     if (layoutFlags & ByColumn) {
         int rows = extent.y / itemSize.y;
         rect->left = index / rows;
@@ -717,7 +717,7 @@ void CListViewer::CListViewer_IndexToItemRect(int index, RECT* rect) {
 
 void CListViewer::InvalidateItem(Item* item) {
     CDSRect rect(0, 0, 0, 0);
-    CListViewer_IndexToItemRect(item->index, &rect);
+    GetItemRect(item->index, &rect);
     rect.Offset(FrameWidth - scroll.x, FrameWidth - scroll.y);
     Invalidate(&rect, false);
 }
@@ -784,9 +784,9 @@ void CListViewer::MapPointToContent(CDSImage::Point* result, const int* point) {
 
 void CListViewer::SetScrollbarValues(int x, int y) {
     if (horizontal->IsVisible())
-        horizontal->CScrollBar_SetValue(x);
+        horizontal->SetValue(x);
     if (vertical->IsVisible())
-        vertical->CScrollBar_SetValue(y);
+        vertical->SetValue(y);
 }
 
 void CListViewer::SetItemSize(int width, int height) {
@@ -845,9 +845,9 @@ void CListViewer::ClearContent() {
 bool CListViewer::ScrollToItem(int index) {
     CDSRect rect(0, 0, 0, 0);
     ContentSize client;
-    CListViewer_IndexToItemRect(index, &rect);
+    GetItemRect(index, &rect);
     rect.Offset(-scroll.x, -scroll.y);
-    CListViewer_GetContentAreaSize(&client);
+    GetContentAreaSize(&client);
     const CDSImage::Point& position = scroll;
     if (layoutFlags & ByColumn) {
         if (rect.left < 0) {
@@ -871,9 +871,9 @@ bool CListViewer::ScrollToItem(int index) {
     return false;
 }
 
-void CListViewer::CDSView_SetRect(CDSRect* rect) {
+void CListViewer::SetBounds(CDSRect* rect) {
     UpdateContentSize(*rect);
-    CScroller::CDSView_SetRect(rect);
+    CScroller::SetBounds(rect);
 }
 
 CListViewer::Item* CListViewer::FirstVisibleItem() {
@@ -885,13 +885,13 @@ CListViewer::Item* CListViewer::NextVisibleItem(const Item* current) {
     if (next >= items.size)
         return 0;
     CDSRect rect(0, 0, 0, 0), visible(0, 0, 0, 0);
-    CListViewer_IndexToItemRect(next, &rect);
+    GetItemRect(next, &rect);
     GetVisibleRect(&visible);
     return rect.Overlaps(visible) ? ItemAt(next) : 0;
 }
 
 void CListViewer::RenderContent(const RECT& area) {
-    int tint = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
+    int tint = _Globals::GetControlTextColor(viewFlags & (Focused | Disabled));
     CDSRect rect(0, 0, 0, 0), visible(0, 0, 0, 0);
     CDSRect previous(0, 0, 0, 0);
     IDSImage* surface = dsApp->GetBackBuffer();
@@ -903,7 +903,7 @@ void CListViewer::RenderContent(const RECT& area) {
     Item* item = FirstVisibleItem();
     previous = surface->clip;
     while (item) {
-        CListViewer_IndexToItemRect(item->index, &rect);
+        GetItemRect(item->index, &rect);
         rect.Offset(area.left - scroll.x, area.top - scroll.y);
         visible = rect;
         visible.Intersect(previous);
@@ -1070,7 +1070,7 @@ CEdit::~CEdit() {}
 
 void CEdit::Render() {
     IDSImage* surface = dsApp->GetBackBuffer();
-    int color = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
+    int color = _Globals::GetControlTextColor(viewFlags & (Focused | Disabled));
     DrawFrame(surface, screenBounds, color, 0);
 
     CDSRect area = screenBounds;
@@ -1131,10 +1131,10 @@ void CEdit::OnEvent(ushort message, uint first, uint second) {
         showCaret = true;
         insertMode = true;
         MoveCaret(text.Length());
-        Scheduler_ResumeSlot(BlinkTimer, EventSlot::Now);
+        ResumeSlot(BlinkTimer, EventSlot::Now);
     } else if (message == CDSEventRecord::FocusLost && EventSender(first) == this) {
         showCaret = false;
-        Scheduler_SuspendSlot(BlinkTimer);
+        SuspendSlot(BlinkTimer);
     }
 }
 
@@ -1176,17 +1176,17 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint 
     EnableEvents(CDSEventRecord::KeyDown | CDSEventRecord::Character |
                  CDSEventRecord::MouseDown | CDSEventRecord::Notify);
     EnableOptions(Focusable | ValidateOnExit);
-    Scheduler_RegisterEventSlot(BlinkTimer, BlinkIntervalMs,
+    RegisterEventSlot(BlinkTimer, BlinkIntervalMs,
                                 EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
 }
 
 inline void CEdit::ResetBlink() {
     showCaret = true;
-    Scheduler_SetEventLastFireMs(BlinkTimer, EventSlot::Now);
+    SetEventLastFireMs(BlinkTimer, EventSlot::Now);
     Invalidate(0, false);
 }
 
-bool CEdit::CDSView_OnKeyDown(uchar key, bool systemKey) {
+bool CEdit::OnKeyDown(uchar key, bool systemKey) {
     if (systemKey || dsApp->GetKeyState(VK_CONTROL))
         return false;
 
@@ -1239,7 +1239,7 @@ bool CEdit::CDSView_OnKeyDown(uchar key, bool systemKey) {
     return changed;
 }
 
-bool CEdit::CDSView_OnChar(uchar character) {
+bool CEdit::OnChar(uchar character) {
     if (character < ' ')
         return false;
     CDsString input = CharacterText(character);
@@ -1307,7 +1307,7 @@ ClassRegEntry* CNumEdit::GetObjectClassTable() {
     return &numEditClass;
 }
 
-void CNumEdit::CNumEdit_SetValue(int number) {
+void CNumEdit::SetValue(int number) {
     CDsString formatted;
     formatted.Assign(number);
     SetText(formatted, true);
@@ -1324,14 +1324,14 @@ CNumEdit::CNumEdit(ViewRect rect, int lengthLimit, int lower, int upper, uint ch
     maximum = upper;
 }
 
-bool CNumEdit::CDSView_OnChar(uchar character) {
+bool CNumEdit::OnChar(uchar character) {
     if (character >= '0' && character <= '9')
-        return CEdit::CDSView_OnChar(character);
+        return CEdit::OnChar(character);
     return false;
 }
 
 void CNumEdit::LoadViewData(const void* data) {
-    CNumEdit_SetValue(*static_cast<const int*>(data));
+    SetValue(*static_cast<const int*>(data));
 }
 
 ClassRegEntry numEditClass(CNumEdit::ClassId, &editClass, CNumEdit::CreateObject);

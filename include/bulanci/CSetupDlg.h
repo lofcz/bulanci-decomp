@@ -10,7 +10,7 @@ class CSetupDlg : public CWindow {
 public:
     enum { ClassId = 0x80a };
     int GetVolumeBinding() const { return balanceBar->Value(); }
-    static void PreviewBalance(int balance) { CDSAudioPlayer::SetPanPreview(balance); }
+    static void PreviewBalance(int balance) { CDSAudioPlayer::SetChannelBalance(balance); }
 
     CSetupDlg();
     virtual ClassRegEntry* GetObjectClassTable();

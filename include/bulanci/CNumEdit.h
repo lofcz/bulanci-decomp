@@ -14,9 +14,9 @@ public:
     virtual bool CanLoseFocus(int reason);
     virtual bool AcceptText(CDsString text);
     virtual ClassRegEntry* GetObjectClassTable();
-    void CNumEdit_SetValue(int number);
+    void SetValue(int number);
     static void* __cdecl CreateObject();
-    virtual bool CDSView_OnChar(uchar character);
+    virtual bool OnChar(uchar character);
     virtual void LoadViewData(const void* data);
 };
 STATIC_ASSERT(sizeof(CNumEdit) == 0xc4);

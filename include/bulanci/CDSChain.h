@@ -25,7 +25,7 @@ public:
     virtual ~CDSChain();
 
     void ReleaseIndex();
-    CDSChained* CDSChain_GetChildAtIndex(int position);
+    CDSChained* GetChild(int position);
     void RemoveListNode(CDSChained* node, bool release);
     void Prepend(CDSChained* node);
     void Append(CDSChained* node);

@@ -40,7 +40,7 @@ bool CExplosion::DamageAtPoint(const CDSRect& area, CGameView* entities[], int c
                 int hits = 0;
                 while (entities[count]) {
                     arena->ResolvePlayerHit(slot, ownerSlot, static_cast<uchar>(direction), &coords, true);
-                    entities[count] = arena->CGaming_GetObjectAtSlotSafe(slot);
+                    entities[count] = arena->FindEntity(slot);
                     if (++hits == MaxHits)
                         return true;
                 }
@@ -60,7 +60,7 @@ CExplosion::CExplosion(const RECT* source, uchar owner) {
     enum { ExplosionSequence = 0x100b2 };
     EnableEvents(CDSEventRecord::Notify);
     ownerSlot = owner;
-    CDSStreamReference<IDSVideoSource> sequence(
+    CDSReference<IDSVideoSource> sequence(
         dsApp->resources->GetResource(ExplosionSequence, NULL), videoSourceInterface);
     BindSequence(sequence);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
@@ -88,7 +88,7 @@ void CExplosion::ApplyAreaDamage() {
     area.top -= BlastMargin;
     CGameView* entities[1024];
     CGaming* game = gaming;
-    int count = game->CExplosion_CollectEntitiesInBlastRect(&area, entities, true);
+    int count = game->CollectEntitiesInRect(&area, entities, true);
     if (!count)
         return;
 
@@ -113,7 +113,7 @@ void CExplosion::ApplyAreaDamage() {
                 break;
         }
     }
-    int mines = game->CExplosion_CollectLandminesInBlastRect(&area, entities);
+    int mines = game->CollectMinesInRect(&area, entities);
     while (mines)
         static_cast<CMina*>(entities[--mines])->ExplodeMine();
 }

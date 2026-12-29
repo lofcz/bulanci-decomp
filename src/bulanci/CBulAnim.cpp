@@ -10,7 +10,7 @@ ClassRegEntry bulAnimClass(CBulAnim::ClassId, &dsAnimClass, CBulAnim::Create);
 void CBulAnim::ApplyTeamPalette(uchar color) {
     uint palette[CDSRasterBlit::MaxPaletteEntries];
     CGame::ClearTeamPalette(palette);
-    CGame::BuildTeamPaletteLut(palette, color);
+    CGame::BuildPlayerPalette(palette, color);
     IDSBitmap::SetPalette(palette);
 }
 

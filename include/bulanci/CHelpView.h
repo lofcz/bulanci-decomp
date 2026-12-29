@@ -6,7 +6,7 @@ class CHelpView : public CDSView {
 public:
     enum { ClassId = 0x81d };
 
-    virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
+    virtual void OnCommand(ushort message, uint first, uint second);
     CHelpView();
     virtual ClassRegEntry* GetObjectClassTable();
     static void* __cdecl CreateObject();

@@ -3,8 +3,8 @@
 
 ClassRegEntry helpViewClass(CHelpView::ClassId, &viewClass, CHelpView::CreateObject);
 
-void CHelpView::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
-    CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
+void CHelpView::OnCommand(ushort message, uint first, uint second) {
+    CDSView::OnCommand(message, first, second);
 }
 
 CHelpView::CHelpView() : CDSView(CDSRect(0, 0, 530, 490)) {

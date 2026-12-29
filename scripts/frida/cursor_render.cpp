@@ -42,7 +42,7 @@ void IDSImage::FreeBuffers() {
     Original<Method>(0x436d50)(this);
 }
 
-void IDSImage::CDSImage_Allocate(int width, int height, int type, char packed, int colors) {
+void IDSImage::Allocate(int width, int height, int type, char packed, int colors) {
     typedef void (__thiscall *Method)(IDSImage*, int, int, int, char, int);
     if (trial && trialCount < 4 && !pixels.data && !mask.data)
         trialImages[trialCount++].image = this;
@@ -64,7 +64,7 @@ void IDSImage::DrawVerticalLine(int x, int y, int endY, uint color, int alpha) {
     Original<Method>(0x436420)(this, x, y, endY, color, alpha);
 }
 
-void CDSApp::CDSApp_AddDirtyRect(const RECT* area) {
+void CDSApp::AddDirtyRect(const RECT* area) {
     if (dirtyCount < 4)
         recordedRects[dirtyCount] = *area;
     ++dirtyCount;
@@ -133,7 +133,7 @@ extern "C" __declspec(dllexport) uint __cdecl RenderImageCursor(
     return dirtyCount;
 }
 
-int _Globals::WidgetStateFlags_ToTintColor(ushort flags) {
+int _Globals::GetControlTextColor(ushort flags) {
     typedef int (__cdecl *Method)(ushort);
     return Original<Method>(0x402f40)(flags);
 }

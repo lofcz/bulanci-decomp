@@ -23,7 +23,7 @@ void IDSAnim::SetTimelineActive(uchar repeat) {
     if (repeat)
         playbackFlags |= Repeat;
     playbackFlags |= PlayOnShow;
-    player.TM_Play(repeat);
+    player.Play(repeat);
 }
 
 void IDSAnim::SetTrack(int track, int flags, uint* palette) {
@@ -39,7 +39,7 @@ void IDSAnim::SetTrack(int track, int flags, uint* palette) {
         player.SetCurrentTrack(track, true);
     }
     if (owner && (owner->GetFlags() & CDSView::Attached) && (playbackFlags & PlayOnShow))
-        player.TM_Play((playbackFlags & Repeat) == Repeat);
+        player.Play((playbackFlags & Repeat) == Repeat);
 }
 
 void CDSAnim::OnFrameTime(CDSImage::Raster*, ushort time) {

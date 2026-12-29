@@ -14,7 +14,7 @@ CChatEdit::CChatEdit(const RECT& rect, CColorSwitch* selector, CChatList* list, 
     : CEdit(rect, MaxMessageLength, 1, CDSFont::TextStyle::Left, CStaticText::DefaultFont),
       colorSwitch(selector), transcript(list), game(session) {}
 
-bool CChatEdit::CDSView_OnKeyDown(uchar key, bool systemKey) {
+bool CChatEdit::OnKeyDown(uchar key, bool systemKey) {
     if (key == VK_RETURN && !systemKey) {
         if (text.Length()) {
             if (text.Compare(L"clearchat") == 0) {
@@ -31,7 +31,7 @@ bool CChatEdit::CDSView_OnKeyDown(uchar key, bool systemKey) {
         }
         return true;
     }
-    return CEdit::CDSView_OnKeyDown(key, systemKey);
+    return CEdit::OnKeyDown(key, systemKey);
 }
 
 inline CChatEdit::CChatEdit() {}

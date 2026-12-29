@@ -12,7 +12,7 @@ ClassRegEntry* CShot::GetObjectClassTable() {
     return &shotClass;
 }
 
-void CShot::CShot_ComputePelletRect(RECT* base, RECT* pellet, int index) {
+void CShot::ComputePelletRect(RECT* base, RECT* pellet, int index) {
     if (facing != GameDirection::Left && facing != GameDirection::Right) {
         int width = sprite->dimensions.x;
         pellet->left = base->left + (base->right - base->left - width) * index / (PelletCount - 1);
@@ -34,7 +34,7 @@ void CShot::Render() {
         RECT pellet = { 0, 0, 0, 0 };
         for (int index = 0, bit = 1; index < PelletCount; ++index, bit <<= 1) {
             if (activePellets & bit) {
-                CShot_ComputePelletRect(&bounds, &pellet, index);
+                ComputePelletRect(&bounds, &pellet, index);
                 target->BlitDispatch(&pellet, sprite, NULL, NULL);
             }
         }
@@ -99,14 +99,14 @@ void CShot::OnTimer(uint) {
     }
     AdaptDisplayRect(&next);
     if (expired) {
-        Scheduler_SuspendSlot(FlightTimer);
+        SuspendSlot(FlightTimer);
         Hide();
     }
 }
 
 void CShot::QueuePlayback(CDynPtrArray* entries) {
-    if (!Scheduler_GetEventSlot(FlightTimer)->IsSuspended())
-        PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(FlightTimer));
+    if (!GetEventSlot(FlightTimer)->IsSuspended())
+        PauseEntry::Append(entries, PauseEntry::Timer, GetEventSlot(FlightTimer));
 }
 
 uchar CShot::TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot) {
@@ -129,17 +129,17 @@ uchar CShot::TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot
            destination->right > GameArea::Right || destination->bottom > GameArea::Bottom;
 }
 
-void CShot::CDSView_SetRect(CDSRect* destination) {
+void CShot::SetBounds(CDSRect* destination) {
     CDSRect previousBounds = bounds;
-    CGameView::CDSView_SetRect(destination);
+    CGameView::SetBounds(destination);
     uchar hitSlot;
     if (shotType != Bullet && shotType < Rocket) {
         CDSRect oldPellet(0, 0, 0, 0);
         CDSRect newPellet(0, 0, 0, 0);
         for (int index = 0, bit = 1; index < PelletCount; ++index, bit <<= 1) {
             if (activePellets & bit) {
-                CShot_ComputePelletRect(&previousBounds, &oldPellet, index);
-                CShot_ComputePelletRect(destination, &newPellet, index);
+                ComputePelletRect(&previousBounds, &oldPellet, index);
+                ComputePelletRect(destination, &newPellet, index);
                 if (TraceCollision(&newPellet, &oldPellet, &hitSlot))
                     activePellets &= ~bit;
             }
@@ -154,7 +154,7 @@ void CShot::CDSView_SetRect(CDSRect* destination) {
 void CShot::ResolveHit(CGameView* target, CGaming* world) {
     uchar player = target->GetSlot();
     if (shotType == Rocket) {
-        target->GetGaming()->CGaming_AddEntity(new CExplosion(&bounds, shooter), GameLayer::ByDepth);
+        target->GetGaming()->AddEntity(new CExplosion(&bounds, shooter), GameLayer::ByDepth);
     } else {
         CDSImage::Point coords;
         if (world->TryGetPlayerCoords(player, &coords))

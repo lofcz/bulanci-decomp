@@ -5,7 +5,7 @@
 #include "IDSStream.h"
 
 class CScore : public CWindow {
-    CDSStreamReference<CDSAudioPlayer> scoreMusic;
+    CDSReference<CDSAudioPlayer> scoreMusic;
     struct RankedPlayer {
         uchar slot;
         int score;
@@ -16,7 +16,7 @@ public:
     enum { ClassId = 0x7ff };
 
     static int __cdecl ComparePlayers(const void* left, const void* right);
-    virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
+    virtual bool OnKeyDown(uchar key, bool systemKey);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CScore();
     static void* __cdecl Create();

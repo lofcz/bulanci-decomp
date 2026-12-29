@@ -23,6 +23,6 @@ void* CDSAllocator::Reallocate(void* buffer, size_t size) {
     return reallocateBuffer(allocator, buffer, size);
 }
 
-void CDSSimpleException::CDSSimpleException_Throw(uint code, uint index) {
+void CDSSimpleException::Throw(uint code, uint index) {
     throwError(code, index);
 }

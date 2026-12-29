@@ -26,7 +26,7 @@ public:
     int InsertAt(void* entry, int index);
     int Insert(void* entry, Compare compare, bool allowDuplicates);
 
-    void AssignFromDesc(const CDynPtrArray& source);
+    void Assign(const CDynPtrArray& source);
 };
 
 STATIC_ASSERT(sizeof(CDynPtrArray) == 16);

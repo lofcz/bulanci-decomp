@@ -39,7 +39,7 @@ struct CBulanciConfigStore : GamePeer {
         uint key;
         int sortOrder;
         CDsString title;
-        CDSStreamReference<IDSStorage> storage;
+        CDSReference<IDSStorage> storage;
         CDsString name;
 
         ~Level();

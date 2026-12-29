@@ -14,7 +14,7 @@ public:
     enum { ClassId = 0x7e8 };
 
     CBulPicture() { CGame::ClearTeamPalette(palette); }
-    void CBulPicture_ApplyTeamPalette(uchar color);
+    void ApplyPlayerPalette(uchar color);
     virtual void OnEvent(ushort message, uint first, uint second);
     virtual void Render();
     virtual ClassRegEntry* GetObjectClassTable();

@@ -1,3 +1,3 @@
 #include "CDSAudioBank.h"
 
-CDSStreamReference<CDSAudioBank> effectsBank;
+CDSReference<CDSAudioBank> effectsBank;

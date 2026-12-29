@@ -28,7 +28,7 @@ void CDSMemQueue::Read(void* destination, int length) {
     Lock();
     try {
         if (used < length)
-            CDSSimpleException::CDSSimpleException_Throw(
+            CDSSimpleException::Throw(
                 CDSSimpleException::QueueUnderflow, GameText::QueueUnderflow);
         uchar* output = static_cast<uchar*>(destination);
         while (length) {
@@ -55,7 +55,7 @@ void CDSMemQueue::Skip(int length) {
     Lock();
     try {
         if (used < length)
-            CDSSimpleException::CDSSimpleException_Throw(
+            CDSSimpleException::Throw(
                 CDSSimpleException::QueueUnderflow, GameText::QueueUnderflow);
         readIndex += length;
         used -= length;
@@ -80,7 +80,7 @@ void CDSMemQueue::Resize(int minimum) {
     if (minimum <= capacity)
         return;
     if (!growth)
-        CDSSimpleException::CDSSimpleException_Throw(
+        CDSSimpleException::Throw(
             CDSSimpleException::QueueOverflow, GameText::QueueOverflow);
     int nextCapacity = (minimum + growth - 1) / growth * growth;
     if (used && writeIndex <= readIndex) {

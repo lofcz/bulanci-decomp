@@ -18,12 +18,12 @@ void CDate::Write(IDSStream* stream) const {
 
 void CDate::SetDate(int year, int month, int day) {
     if (year < -MaxYear || year > MaxYear || month < 1 || month > MonthsPerYear || day < 1)
-        CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::InvalidTime, GameText::InvalidTime);
+        CDSSimpleException::Throw(CDSSimpleException::InvalidTime, GameText::InvalidTime);
     int daysInMonth = daysBeforeMonth[month] - daysBeforeMonth[month - 1];
     if (day == 29 && month == February && IsLeapYear(year))
         ++daysInMonth;
     if (day > daysInMonth)
-        CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::InvalidTime, GameText::InvalidTime);
+        CDSSimpleException::Throw(CDSSimpleException::InvalidTime, GameText::InvalidTime);
     this->year = year;
     this->month = month;
     this->day = day;
@@ -32,7 +32,7 @@ void CDate::SetDate(int year, int month, int day) {
 void CTime::SetTime(int hour, int minute, int second, int millisecond) {
     if (hour < 0 || hour > HoursPerDay - 1 || minute < 0 || minute > MinutesPerHour - 1 ||
         second < 0 || second > SecondsPerMinute - 1 || millisecond < 0 || millisecond > MillisecondsPerSecond - 1)
-        CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::InvalidTime, GameText::InvalidTime);
+        CDSSimpleException::Throw(CDSSimpleException::InvalidTime, GameText::InvalidTime);
     this->hour = hour;
     this->minute = minute;
     this->second = second;

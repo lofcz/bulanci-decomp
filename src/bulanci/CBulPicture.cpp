@@ -4,15 +4,15 @@
 
 ClassRegEntry bulPictureClass(CBulPicture::ClassId, &viewClass, CBulPicture::CreateObject);
 
-void CBulPicture::CBulPicture_ApplyTeamPalette(uchar color) {
-    CGame::BuildTeamPaletteLut(palette, color);
+void CBulPicture::ApplyPlayerPalette(uchar color) {
+    CGame::BuildPlayerPalette(palette, color);
     Invalidate(NULL, false);
 }
 
 void CBulPicture::OnEvent(ushort message, uint first, uint second) {
     if (message == GameEvent::ColorSelected) {
         if (team == static_cast<uchar>(first))
-            CBulPicture_ApplyTeamPalette(static_cast<uchar>(first >> 8));
+            ApplyPlayerPalette(static_cast<uchar>(first >> 8));
     } else {
         CDSView::OnEvent(message, first, second);
     }

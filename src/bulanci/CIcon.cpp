@@ -10,7 +10,7 @@ ClassRegEntry iconClass(CIcon::ClassId, &viewClass, CIcon::CreateObject);
 void CIcon::OnMouseDown(const int*, ushort buttons) {
     if (buttons == MK_LBUTTON) {
         pressed = true;
-        ClaimModalFocusOnPress();
+        CaptureMouse();
         Invalidate(0, false);
     }
 }
@@ -42,7 +42,7 @@ void CIcon::Render() {
 void CIcon::OnMouseUp(const int* point, ushort buttons) {
     if ((buttons & MK_LBUTTON) && pressed) {
         pressed = false;
-        CDSView_OnMouseUpModalInputRefresh();
+        ReleaseMouseCapture();
         Invalidate(0, false);
         if (HitTest(point)) {
             CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(

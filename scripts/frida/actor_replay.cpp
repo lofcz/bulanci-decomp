@@ -33,7 +33,7 @@ namespace {
     }
 }
 
-void CDSView::CDSView_SetRect(CDSRect* bounds) {
+void CDSView::SetBounds(CDSRect* bounds) {
     Emit(SetBounds);
     EmitRect(*bounds);
 }
@@ -49,12 +49,12 @@ void CGaming::UpdateTraceAreas(DangerZoneNode* area) {
 }
 
 // These queries read current arena and timer state without advancing it.
-CGameView* CGaming::CGaming_GetObjectAtSlotSafe(uchar slot) {
+CGameView* CGaming::FindEntity(uchar slot) {
     typedef CGameView* (__thiscall *Read)(CGaming*, uchar);
     return Original<Read>(0x416810)(this, slot);
 }
 
-int CGaming::CExplosion_CollectEntitiesInBlastRect(const RECT* area, CGameView** hits, char excludeFlagged) {
+int CGaming::CollectEntitiesInRect(const RECT* area, CGameView** hits, char excludeFlagged) {
     typedef int (__thiscall *Query)(CGaming*, const RECT*, CGameView**, char);
     int found = Original<Query>(0x4183d0)(this, area, hits, excludeFlagged);
     EmitRect(*area);
@@ -73,7 +73,7 @@ extern "C" __declspec(dllexport) uint __cdecl TraceSlot(
     return count;
 }
 
-IDSUpdated::EventSlot* IDSUpdated::Scheduler_GetEventSlot(uint index) {
+IDSUpdated::EventSlot* IDSUpdated::GetEventSlot(uint index) {
     typedef EventSlot* (__thiscall *Read)(IDSUpdated*, uint);
     return Original<Read>(0x42f1e0)(this, index);
 }
@@ -110,7 +110,7 @@ void CWeapon::PlaySound(int id) {
     Emit(id);
 }
 
-void CDSVideoPlayer::TM_Play(uchar repeat) {
+void CDSVideoPlayer::Play(uchar repeat) {
     Emit(Play);
     Emit(repeat);
 }
@@ -139,7 +139,7 @@ RecordedShot::RecordedShot(const CGaming::ShotOrigin& origin, CGaming* arena, uc
     Emit(reinterpret_cast<uint>(frames));
 }
 
-void CGaming::CGaming_AddEntity(CGameView* entity, uchar slot) {
+void CGaming::AddEntity(CGameView* entity, uchar slot) {
     Emit(Insert);
     Emit(slot);
     ::operator delete(entity);
@@ -166,7 +166,7 @@ extern "C" __declspec(dllexport) uint __cdecl TraceActor(
         CBulanek* actor, CDSRect* bounds, uint* trace) {
     words = trace;
     count = 0;
-    actor->CBulanek::CDSView_SetRect(bounds);
+    actor->CBulanek::SetBounds(bounds);
     return count;
 }
 

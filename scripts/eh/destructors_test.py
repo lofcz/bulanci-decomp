@@ -10,10 +10,10 @@ from eh.destructors import folds
 from verify_eh import verified_parent, verify_all
 
 RASTER = "??1RasterRef@CDSImage@@QAE@XZ"
-STREAM = "??1?$CDSStreamReference@VIDSStream@@@@QAE@XZ"
+STREAM = "??1?$CDSReference@VIDSStream@@@@QAE@XZ"
 PAGES = "??1Pages@CHelpDlg@@QAE@XZ"
 ARRAY = "??1CDynPtrArray@@QAE@XZ"
-RESIZE = "?CDSPtrSlotVec_Resize@CDSPtrSlotVec@@QAEXH@Z"
+RESIZE = "?Resize@CDSPtrSlotVec@@QAEXH@Z"
 SPLASH = "?LoadSplashImage@CAdvertising@@QAEXII@Z"
 
 

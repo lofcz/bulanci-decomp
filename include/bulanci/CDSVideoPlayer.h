@@ -31,14 +31,14 @@ public:
     int CurrentFrame() const { return nextFrame; }
     IDSImage* GetFrame() const { return frame; }
     bool IsSuspended() {
-        return (Scheduler_GetEventSlot(FrameTimer)->flags & EventSlot::Suspended) != 0;
+        return (GetEventSlot(FrameTimer)->flags & EventSlot::Suspended) != 0;
     }
     void SeekToFrame(int index);
     int TrackCount() const;
     int FrameCount() const;
     virtual CDSObject* GetOwner() { return this; }
-    void TM_SetFrameDelayOverrideMs(int delayMs);
-    void TM_PauseAndStampClock();
+    void SetFrameDelayMs(int delayMs);
+    void Pause();
     void SuspendClock();
     void ResumeClock();
     void AdvanceFrame();
@@ -49,7 +49,7 @@ public:
     virtual ~CDSVideoPlayer();
 
     void SetStopFrame(uint index);
-    void TM_Play(uchar repeat);
+    void Play(uchar repeat);
     CDSVideoPlayer();
 };
 STATIC_ASSERT(sizeof(CDSVideoPlayer) == 0x48);

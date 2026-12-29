@@ -33,16 +33,16 @@ const int machineGunMuzzleOffsets[GameDirection::Count][2] = { {-19, 44}, {77, 3
 ClassRegEntry weaponClass(CWeapon::ClassId, &objectClass, CWeapon::CreateObject);
 
 void CWeapon::ReleaseObject() {
-    player.TM_PauseAndStampClock();
+    player.Pause();
     delete this;
 }
 
 void CWeapon::BeginMinePlacement() {
-    player.TM_Play(false);
+    player.Play(false);
 }
 
 void CWeapon::BeginProjectileLaunch() {
-    player.TM_Play(false);
+    player.Play(false);
 }
 
 void CWeapon::PlaySound(int sound) {
@@ -60,7 +60,7 @@ void CWeapon::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions)
 
 void CWeapon::StartBurst() {
     owner->DecrementWeaponAmmo();
-    player.TM_Play(false);
+    player.Play(false);
 }
 
 CWeapon::CWeapon() {}
@@ -75,7 +75,7 @@ void* __cdecl CWeapon::CreateObject() {
 
 void CWeapon::OnDirty(CDSImage::Raster*, const RECT*, uint) {
     if (owner)
-        owner->CBulanek_SyncWeaponWalkFromTrack();
+        owner->SyncWeaponFrame();
 }
 
 CWeapon::~CWeapon() {
@@ -104,7 +104,7 @@ CWeapon::CWeapon(CBulanek* actor, uchar weaponKind, uchar direction) {
     owner = NULL;
     gaming = actor->GetGaming();
     const WeaponResources& weapon = weaponResources[kind];
-    CDSStreamReference<CDSFlxFile> track;
+    CDSReference<CDSFlxFile> track;
     for (int i = 0; i < GameDirection::Count; ++i) {
         track = static_cast<CDSFlxFile*>(resources->GetResource(weapon.tracks[i], NULL));
         track->CloseStream();
@@ -134,7 +134,7 @@ void CWeapon::DetonatePlayerMines() {
         }
     }
     if (detonated > 0) {
-        player.TM_Play(false);
+        player.Play(false);
         if (detonated == total)
             owner->DecrementWeaponAmmo();
     }
@@ -143,12 +143,12 @@ void CWeapon::DetonatePlayerMines() {
 void CWeapon::FirePistol() {
     if (owner->GetCurrentWeaponAmmo()) {
         PlaySound(PistolFire);
-        player.TM_Play(false);
+        player.Play(false);
         owner->DecrementWeaponAmmo();
         uchar direction = owner->GetFacing();
         CGaming::ShotOrigin muzzle;
         SetMuzzlePosition(muzzle, owner, pistolMuzzleOffsets, direction);
-        gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Bullet, NULL), GameLayer::ByDepth);
+        gaming->AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Bullet, NULL), GameLayer::ByDepth);
     } else {
         PlaySound(PistolEmpty);
     }
@@ -156,12 +156,12 @@ void CWeapon::FirePistol() {
 
 void CWeapon::FireShotgun() {
     PlaySound(ShotgunFire);
-    player.TM_Play(false);
+    player.Play(false);
     owner->DecrementWeaponAmmo();
     uchar direction = owner->GetFacing();
     CGaming::ShotOrigin muzzle;
     SetMuzzlePosition(muzzle, owner, shotgunMuzzleOffsets, direction);
-    gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Buckshot, NULL), GameLayer::ByDepth);
+    gaming->AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Buckshot, NULL), GameLayer::ByDepth);
 }
 
 void CWeapon::DispatchAction() {

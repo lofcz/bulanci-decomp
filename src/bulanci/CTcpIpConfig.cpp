@@ -10,13 +10,13 @@ ClassRegEntry tcpIpConfigClass(CTcpIpConfig::ClassId, &windowClass, CTcpIpConfig
 
 CTcpIpConfig::CTcpIpConfig() : CWindow(ViewRect(0, 0, 312, 160), true) {
     const int centered = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle;
-    CDSView_AddChild(new CStaticText(ViewRect(20, 20, 292, 60), gameTexts[GameText::EnterAddress],
+    AddChild(new CStaticText(ViewRect(20, 20, 292, 60), gameTexts[GameText::EnterAddress],
                                     1, centered, CStaticText::ButtonFont), 0);
-    CDSView_AddChild(new CEdit(ViewRect(20, 70, 292, 60), MaxAddressLength,
+    AddChild(new CEdit(ViewRect(20, 70, 292, 60), MaxAddressLength,
                               2, CDSFont::TextStyle::Left, CStaticText::DefaultFont), 0);
-    CDSView_AddChild(new CButton(CDSImage::Point(73, 115), gameTexts[GameText::Ok],
+    AddChild(new CButton(CDSImage::Point(73, 115), gameTexts[GameText::Ok],
                                 CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL), 0);
-    CDSView_AddChild(new CButton(CDSImage::Point(163, 115), gameTexts[GameText::Cancel],
+    AddChild(new CButton(CDSImage::Point(163, 115), gameTexts[GameText::Cancel],
                                 CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL), 0);
 
     bounds.MoveTo(300, 0);

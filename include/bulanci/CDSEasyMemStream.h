@@ -29,11 +29,11 @@ public:
     virtual void SetSize(longlong length);
     virtual ~CDSEasyMemStream();
     void ReleaseBackingBuffer();
-    void CDSEasyMemStream_EnsureCapacity(int required);
+    void EnsureCapacity(int required);
     virtual CDsString GetStreamName();
     uchar* GetBuffer();
     static void* CreateObject();
-    void CDSEasyMemStream_InitBackingBuffer(int initialCapacity, int growthStep);
+    void InitBackingBuffer(int initialCapacity, int growthStep);
     virtual void LockRegion(longlong offset, longlong length);
     virtual void UnlockRegion(longlong offset, longlong length);
 };

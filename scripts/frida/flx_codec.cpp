@@ -145,7 +145,7 @@ namespace {
 
     struct Playback {
         CDSStreamRef stream;
-        CDSStreamReference<IDSVideoSource> source;
+        CDSReference<IDSVideoSource> source;
         Observer observer;
         CDSImage::RasterRef image;
         uint cursor;

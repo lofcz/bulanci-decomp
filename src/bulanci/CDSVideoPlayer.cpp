@@ -28,7 +28,7 @@ int CDSVideoPlayer::FrameCount() const {
 void CDSVideoPlayer::OnTimer(uint) {
     AdvanceFrame();
     if (nextFrame == stopFrame && !loop)
-        TM_PauseAndStampClock();
+        Pause();
 }
 
 ClassRegEntry* CDSVideoPlayer::GetObjectClassTable() {
@@ -48,14 +48,14 @@ void CDSVideoPlayer::SetStopFrame(uint index) {
     stopFrame = index;
 }
 
-void CDSVideoPlayer::TM_SetFrameDelayOverrideMs(int delayMs) {
+void CDSVideoPlayer::SetFrameDelayMs(int delayMs) {
     frameDelayOverrideMs = delayMs;
 }
 
-void CDSVideoPlayer::TM_PauseAndStampClock() {
+void CDSVideoPlayer::Pause() {
     if (!manualPlayback && !IsSuspended()) {
         pauseTimeMs = elapsedMilliseconds;
-        Scheduler_SuspendSlot(FrameTimer);
+        SuspendSlot(FrameTimer);
         frame->BroadcastFrameTimeHint(ODSImage::EndOfTrack);
     }
 }
@@ -63,22 +63,22 @@ void CDSVideoPlayer::TM_PauseAndStampClock() {
 void CDSVideoPlayer::SuspendClock() {
     if (!manualPlayback && !IsSuspended()) {
         pauseTimeMs = elapsedMilliseconds;
-        Scheduler_SuspendSlot(FrameTimer);
+        SuspendSlot(FrameTimer);
     }
 }
 
-void CDSVideoPlayer::TM_Play(uchar repeat) {
+void CDSVideoPlayer::Play(uchar repeat) {
     if (!manualPlayback) {
-        TM_PauseAndStampClock();
+        Pause();
         loop = repeat;
-        Scheduler_ResumeSlot(FrameTimer, EventSlot::Now);
+        ResumeSlot(FrameTimer, EventSlot::Now);
     }
 }
 
 void CDSVideoPlayer::ResumeClock() {
     if (!manualPlayback) {
-        TM_PauseAndStampClock();
-        Scheduler_ResumeSlot(FrameTimer, pauseTimeMs);
+        Pause();
+        ResumeSlot(FrameTimer, pauseTimeMs);
     }
 }
 
@@ -87,9 +87,9 @@ void CDSVideoPlayer::AdvanceFrame() {
     if (!manualPlayback) {
         if (frameDelayOverrideMs == UseTrackTiming) {
             uint duration = entry.track->FrameTime(nextFrame + 1) - entry.track->FrameTime(nextFrame);
-            Scheduler_SetEventDelayMs(FrameTimer, duration);
+            SetEventDelayMs(FrameTimer, duration);
         } else {
-            Scheduler_SetEventDelayMs(FrameTimer, frameDelayOverrideMs);
+            SetEventDelayMs(FrameTimer, frameDelayOverrideMs);
         }
     }
     entry.track->DecodeFrame(&entry.cursor, frame);
@@ -110,7 +110,7 @@ void CDSVideoPlayer::BeginCurrentTrackPlayback() {
     entry.track->ResetCursor(&entry.cursor, frame);
     nextFrame = 0;
     if (!manualPlayback) {
-        Scheduler_SetEventLastFireMs(FrameTimer, EventSlot::Now);
+        SetEventLastFireMs(FrameTimer, EventSlot::Now);
         AdvanceFrame();
     }
 }
@@ -133,7 +133,7 @@ void CDSVideoPlayer::AddTrackSource(IDSVideoSource* source) {
 }
 
 void CDSVideoPlayer::SetCurrentTrack(int track, char play) {
-    TM_PauseAndStampClock();
+    Pause();
     IDSVideoSource* previous = currentTrack >= 0 ? tracks[currentTrack].track : 0;
     IDSVideoSource* selected = tracks[track].track;
     if (!previous || selected->dimensions != previous->dimensions || selected->format != previous->format) {
@@ -155,5 +155,5 @@ CDSVideoPlayer::CDSVideoPlayer() {
     stopFrame = 0;
     pauseTimeMs = EventSlot::Now;
     frameDelayOverrideMs = UseTrackTiming;
-    Scheduler_RegisterEventSlot(FrameTimer, 0, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+    RegisterEventSlot(FrameTimer, 0, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
 }

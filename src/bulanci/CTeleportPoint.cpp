@@ -20,7 +20,7 @@ void* __cdecl CTeleportPoint::CreateObject() {
 CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
     : target(actor), centerOnTarget(center) {
     enum { TeleportSequence = 0x10130, PortalDepth = -11 };
-    CDSStreamReference<IDSVideoSource> animation(
+    CDSReference<IDSVideoSource> animation(
         dsApp->resources->GetResource(TeleportSequence, NULL), videoSourceInterface);
     BindSequence(animation);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);

@@ -23,7 +23,7 @@ public:
     virtual void Read(void** handle, void* buffer, uint size);
     static void* __cdecl CreateObject();
     virtual void* Open();
-    virtual void GetSourceInfo();
+    virtual void Preload();
 };
 
 STATIC_ASSERT(sizeof(CDSMpx) == 0x38);

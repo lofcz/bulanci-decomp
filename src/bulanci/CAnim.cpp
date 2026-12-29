@@ -36,7 +36,7 @@ void* CAnim::CreateObject() {
 
 void IDSAnim::PauseIfPlaying() {
     if (!player.IsSuspended())
-        player.TM_PauseAndStampClock();
+        player.Pause();
 }
 
 void IDSAnim::SetStopFrame(uint index) {
@@ -46,7 +46,7 @@ void IDSAnim::SetStopFrame(uint index) {
 void IDSAnim::OnShow(uchar shown) {
     if (shown) {
         if (playbackFlags & PlayOnShow)
-            player.TM_Play((playbackFlags & Repeat) == Repeat);
+            player.Play((playbackFlags & Repeat) == Repeat);
     } else {
         PauseIfPlaying();
     }

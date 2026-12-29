@@ -218,7 +218,7 @@ namespace {
             if (count != size) throw 13;
             if (!writes) return Stream::WriteBytes(buffer, count);
             memcpy(bytes + size, image.pixels.get(), image.stride * image.dimensions.y);
-            CDSSimpleException::CDSSimpleException_Throw(22, 25);
+            CDSSimpleException::Throw(22, 25);
         }
     };
 

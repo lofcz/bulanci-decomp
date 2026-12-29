@@ -9,33 +9,33 @@
 
 void CSessionList::ClearSessions() {
     listBox->ClearContent();
-    connectButton->CDSView_DisableWidget();
+    connectButton->Disable();
 }
 
-void CSessionList::CDSApp_BroadcastSyntheticEventToChildren(ushort event, uint sender, uint data) {
+void CSessionList::OnBroadcast(ushort event, uint sender, uint data) {
     if (event == GameEvent::SelectionChanged) {
         if (listBox->SelectedCount())
-            connectButton->CDSView_EnableWidget();
+            connectButton->Enable();
         else
-            connectButton->CDSView_DisableWidget();
+            connectButton->Disable();
     } else {
-        CDSView::CDSApp_BroadcastSyntheticEventToChildren(event, sender, data);
+        CDSView::OnBroadcast(event, sender, data);
     }
 }
 
 CSessionList::CSessionList() : CWindow(ViewRect(0, 0, 335, 244), true) {
     statusText = new CStaticText(CDSImage::Point(20, 20), gameTexts[GameText::StartingSearch],
                                  2, CStaticText::ButtonFont);
-    CDSView_AddChild(statusText, 0);
+    AddChild(statusText, 0);
     listBox = new CListBox(ViewRect(20, 50, 315, 180), 280, CListViewer::ByRow);
-    CDSView_AddChild(listBox, 0);
+    AddChild(listBox, 0);
 
     connectButton = new CButton(CDSImage::Point(83, 200), gameTexts[GameText::Connect],
                                 CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL);
-    CDSView_AddChild(connectButton, 0);
-    CDSView_AddChild(new CButton(CDSImage::Point(173, 200), gameTexts[GameText::Cancel],
+    AddChild(connectButton, 0);
+    AddChild(new CButton(CDSImage::Point(173, 200), gameTexts[GameText::Cancel],
                                 CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL), 0);
-    connectButton->CDSView_DisableWidget();
+    connectButton->Disable();
 
     bounds.MoveTo(300, 0);
     EnableOptions(CenterVertically);
@@ -45,11 +45,11 @@ ClassRegEntry* CSessionList::GetObjectClassTable() {
     return &sessionListClass;
 }
 
-CSessionItem* CSessionList::CSessionList_GetPick() {
+CSessionItem* CSessionList::SelectedSession() {
     return listBox->SelectedCount() ? listBox->SelectedItemAt<CSessionItem>(0) : 0;
 }
 
-void CSessionList::CSessionList_SelectBySessionGuid(const GUID& guid) {
+void CSessionList::SelectSession(const GUID& guid) {
     for (int index = listBox->Count(); index--; ) {
         CSessionItem* item = listBox->ItemAt<CSessionItem>(index);
         if (item->sessionGuid == guid) {

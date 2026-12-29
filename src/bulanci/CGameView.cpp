@@ -50,14 +50,14 @@ RECT* CGameView::GetWorldCollisionRect(RECT* result) const {
     return result;
 }
 
-void CGameView::CDSView_SetRect(CDSRect* rect) {
+void CGameView::SetBounds(CDSRect* rect) {
     if (depthSorted && gaming) {
         int previousDepth = GetSpatialBucketKey();
-        CDSView::CDSView_SetRect(rect);
+        CDSView::SetBounds(rect);
         if (previousDepth != GetSpatialBucketKey())
             gaming->InsertEntityByDepth(this);
     } else {
-        CDSView::CDSView_SetRect(rect);
+        CDSView::SetBounds(rect);
     }
 }
 

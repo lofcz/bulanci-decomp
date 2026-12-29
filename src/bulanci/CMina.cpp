@@ -22,7 +22,7 @@ void CMina::OnShow(uchar shown) {
     CDSView::OnShow(shown);
     IDSAnim::OnShow(shown);
     if (shown)
-        Scheduler_RegisterEventSlot(ArmTimer, ArmingDelayMs, EventSlot::TrackTime);
+        RegisterEventSlot(ArmTimer, ArmingDelayMs, EventSlot::TrackTime);
 }
 
 CMina::CMina() {}
@@ -33,8 +33,8 @@ ClassRegEntry* CMina::GetObjectClassTable() {
 
 void CMina::QueuePlayback(CDynPtrArray* entries) {
     CAnim::QueuePlayback(entries);
-    if (!Scheduler_GetEventSlot(ArmTimer)->IsSuspended())
-        PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(ArmTimer));
+    if (!GetEventSlot(ArmTimer)->IsSuspended())
+        PauseEntry::Append(entries, PauseEntry::Timer, GetEventSlot(ArmTimer));
 }
 
 void* CMina::CreateObject() {
@@ -69,7 +69,7 @@ CMina::CMina(CBulanek* owner) {
     point.x += owner->GetBounds().left;
     point.y += owner->GetBounds().top;
     bounds.SetOrigin(point);
-    CDSStreamReference<IDSVideoSource> sequence(
+    CDSReference<IDSVideoSource> sequence(
         dsApp->resources->GetResource(MineSequence, NULL), videoSourceInterface);
     BindSequence(sequence);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
@@ -84,7 +84,7 @@ CMina::CMina(CGaming* gaming, int x, int y) {
     armed = false;
 
     CDSObject* resource = dsApp->resources->GetResource(MineSequence, NULL);
-    CDSStreamReference<IDSVideoSource> sequence(resource, videoSourceInterface);
+    CDSReference<IDSVideoSource> sequence(resource, videoSourceInterface);
     const IDSImage::Point& dimensions = sequence->dimensions;
     CDSImage::Point origin(x - dimensions.x / 2, y - dimensions.y - 2);
     bounds.SetOrigin(origin);
@@ -102,7 +102,7 @@ bool CMina::ExplodeMine() {
     uchar ownerSlot = GameSlot::None;
     if (source)
         ownerSlot = source->GetSlot();
-    zoneManager->CGaming_AddEntity(new CExplosion(&bounds, ownerSlot), GameLayer::ByDepth);
+    zoneManager->AddEntity(new CExplosion(&bounds, ownerSlot), GameLayer::ByDepth);
     return true;
 }
 

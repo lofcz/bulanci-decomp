@@ -10,16 +10,16 @@ class CHistoryScript : public CDSScript, public IDSReferenced, public IDSResourc
 public:
     enum { ClassId = 0x802 };
 
-    static int HhAddChildToParentView(CDSScript* script);
-    void SetBoundParentView(CDSView* parent);
+    static int AddChild(CDSScript* script);
+    void SetPageView(CDSView* parent);
     virtual void ReleaseObject();
     virtual CDSObject* GetOwner();
     CHistoryScript();
     virtual ClassRegEntry* GetObjectClassTable();
     static void* __cdecl CreateObject();
-    static int HhBuildStaticTextAuto(CDSScript* script);
-    static int HhBuildStaticTextSized(CDSScript* script);
-    static int HhBuildHistoryBitmapWidget(CDSScript* script);
-    static int HBuildHistoryMovieWidget(CDSScript* script);
+    static int CreateLabel(CDSScript* script);
+    static int CreateTextBox(CDSScript* script);
+    static int CreateBitmapView(CDSScript* script);
+    static int CreateMovieView(CDSScript* script);
 };
 STATIC_ASSERT(sizeof(CHistoryScript) == 0x444);

@@ -13,7 +13,7 @@ public:
     enum { ClassId = 0x806 };
 
     static void* CreateObject();
-    virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
+    virtual void OnCommand(ushort message, uint first, uint second);
     CExitDlg();
     virtual ClassRegEntry* GetObjectClassTable();
 };

@@ -182,7 +182,7 @@ void CDSJpegImage::BindDestination(j_compress_ptr context, IDSStream* stream) {
 
 void CDSJpegImage::ErrorExit(j_common_ptr context) {
     jpeg_destroy(context);
-    CDSSimpleException::CDSSimpleException_Throw(
+    CDSSimpleException::Throw(
         CDSSimpleException::CorruptJpeg, GameText::InvalidJpeg);
 }
 
@@ -402,9 +402,9 @@ void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* imag
         jpeg_read_header(&context, TRUE);
         jpeg_start_decompress(&context);
         if (context.output_components != RGB_PIXELSIZE)
-            CDSSimpleException::CDSSimpleException_Throw(
+            CDSSimpleException::Throw(
                 CDSSimpleException::CorruptJpeg, GameText::InvalidJpeg);
-        image->CDSImage_Allocate(context.output_width, context.output_height,
+        image->Allocate(context.output_width, context.output_height,
                                  CDSRasterBlit::BGR24, false, DefaultColorCount);
         scan.row = static_cast<JSAMPROW>(image->GetColorPlane());
         while (context.output_scanline < context.output_height) {
@@ -430,7 +430,7 @@ ClassRegEntry* CDSJpegImage::GetObjectClassTable() {
     return &jpegImageClass;
 }
 
-bool CDSJpegImage::DefaultResourceFlag() {
+bool CDSJpegImage::RequiresSeparateStream() {
     return true;
 }
 

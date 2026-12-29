@@ -11,7 +11,7 @@ class IDSEventHandler;
 
 extern CDynPtrArray activePlayers;
 extern CDSCriticalSection audioPlayerLock;
-extern CDynPtrArray activeAudioPlayers;
+extern CDynPtrArray streamingPlayers;
 
 class CDSAudioPlayer : public CDSObject, public IDSReferenced, public CDSDSPtr {
     friend class CDSDirectSound;
@@ -25,10 +25,10 @@ public:
     static void* __cdecl CreateObject();
     void ResumePlayback();
     static void PlayAndRelease(CDSAudioPlayer* player, bool loop);
-    static void SetPanPreview(int balance);
+    static void SetChannelBalance(int balance);
     void SetVolumePercent(int percent);
     void SetPan(long pan);
-    static void ApplyPanTable(const int* levels, int count);
+    static void ApplyChannelVolumes(const int* levels, int count);
     static void StopAll();
     CDSAudioPlayer();
 
@@ -46,15 +46,15 @@ public:
 
     void ApplyEffectiveVolume(bool force);
     bool UpdatePlaybackPosition();
-    bool CDSAudioPlayer_OnPlaybackTick();
+    bool OnPlaybackTick();
     void FillDirectSoundBuffer();
-    void CDSAudioPlayer_Stop(uchar notify);
-    void CDSAudioPlayer_Init(IDSAudioSource* source, uint options, IDSEventHandler* target, uint channelId);
-    void CDSAudioPlayer_Play(uchar loop);
+    void Stop(uchar notify);
+    void Init(IDSAudioSource* source, uint options, IDSEventHandler* target, uint channelId);
+    void Play(uchar loop);
 private:
     enum { BufferDurationMs = 4000, ChunksPerBuffer = 8 };
 
-    CDSStreamReference<IDSAudioSource> input;
+    CDSReference<IDSAudioSource> input;
     CDSVideoPlayer* video;
     IDirectSoundBuffer* soundBuffer;
     IDSEventHandler* receiver;

@@ -52,10 +52,10 @@ const ADDR = {
     CMenu_EnableBackgroundState:         abs(0x00424010),
     CMenu_OnMusicFadeTick:               abs(0x00424080),
     CDSAudioPlayer_CreateFromResource:   abs(0x00422550),
-    CDSAudioPlayer_Init:                 abs(0x0043a760),
-    CDSAudioPlayer_Play:                 abs(0x0043a9d0),
+    Init:                 abs(0x0043a760),
+    Play:                 abs(0x0043a9d0),
     CDSAudioPlayer_PlayAndRelease:       abs(0x004223c0),
-    CDSAudioPlayer_Stop:                 abs(0x0043a4a0),
+    Stop:                 abs(0x0043a4a0),
     CDSAudioPlayer_SetVolumePercent:     abs(0x0043a0d0),
     CDSAudioPlayer_ApplyEffectiveVolume: abs(0x0043a060),
     TriggerBankSample:                   abs(0x00422430),
@@ -387,7 +387,7 @@ Interceptor.attach(ADDR.TriggerBankSample, {
     },
 });
 
-attachThiscall(ADDR.CDSAudioPlayer_Init, "CDSAudioPlayer_Init", {
+attachThiscall(ADDR.Init, "Init", {
     onEnter(args) {
         this.sample = args[0];
         this.flags = args[1].toUInt32();
@@ -398,7 +398,7 @@ attachThiscall(ADDR.CDSAudioPlayer_Init, "CDSAudioPlayer_Init", {
             initFlags: this.flags,
             initCategoryArg: this.categoryArg,
         }));
-        emit("CDSAudioPlayer_Init.enter", {
+        emit("Init.enter", {
             player: hex(this.self),
             meta: playerContext(this.self),
             sample: sampleSnapshot(this.sample),
@@ -410,7 +410,7 @@ attachThiscall(ADDR.CDSAudioPlayer_Init, "CDSAudioPlayer_Init", {
     onLeave() {
         rememberPlayer(this.self, {});
         hookDirectSoundSetVolumeForBuffer(readPtr(this.self, 0x14));
-        emit("CDSAudioPlayer_Init.leave", {
+        emit("Init.leave", {
             player: playerSnapshot(this.self),
             meta: playerContext(this.self),
         });
@@ -454,16 +454,16 @@ attachThiscall(ADDR.CDSAudioPlayer_ApplyEffectiveVolume, "CDSAudioPlayer_ApplyEf
     },
 });
 
-attachThiscall(ADDR.CDSAudioPlayer_Play, "CDSAudioPlayer_Play", {
+attachThiscall(ADDR.Play, "Play", {
     onEnter(args) {
-        emit("CDSAudioPlayer_Play.enter", {
+        emit("Play.enter", {
             loopArg: args[0].toInt32() & 0xff,
             before: playerSnapshot(this.self),
             meta: playerContext(this.self),
         });
     },
     onLeave() {
-        emit("CDSAudioPlayer_Play.leave", {
+        emit("Play.leave", {
             after: playerSnapshot(this.self),
             meta: playerContext(this.self),
         });
@@ -485,16 +485,16 @@ Interceptor.attach(ADDR.CDSAudioPlayer_PlayAndRelease, {
     },
 });
 
-attachThiscall(ADDR.CDSAudioPlayer_Stop, "CDSAudioPlayer_Stop", {
+attachThiscall(ADDR.Stop, "Stop", {
     onEnter(args) {
-        emit("CDSAudioPlayer_Stop.enter", {
+        emit("Stop.enter", {
             preserveFlag: args[0].toInt32() & 0xff,
             before: playerSnapshot(this.self),
             meta: playerContext(this.self),
         });
     },
     onLeave() {
-        emit("CDSAudioPlayer_Stop.leave", {
+        emit("Stop.leave", {
             after: playerSnapshot(this.self),
             meta: playerContext(this.self),
         });

@@ -7,16 +7,16 @@ class IDSEventHandler;
 class IDSVideoSource;
 
 class CDSAudioVideoPlayer : public CDSObject {
-    CDSStreamReference<CDSAudioPlayer> audio;
+    CDSReference<CDSAudioPlayer> audio;
     CDSVideoPlayer video;
 public:
     enum { ClassId = 0x4a };
 
     virtual CDSObject* GetOwner() { return this; }
-    void CDSAudioVideoPlayer_SetupTrack(IDSAudioSource* source, IDSVideoSource* track,
+    void SetupTrack(IDSAudioSource* source, IDSVideoSource* track,
                                        IDSEventHandler* receiver, uint channel);
-    void CDSAudioVideoPlayer_Play(uchar loop);
-    void CDSAudioVideoPlayer_Stop();
+    void Play(uchar loop);
+    void Stop();
     virtual ~CDSAudioVideoPlayer();
     virtual ClassRegEntry* GetObjectClassTable();
     CDSAudioVideoPlayer();

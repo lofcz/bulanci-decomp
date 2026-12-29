@@ -27,7 +27,7 @@ public:
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
     virtual void OnTrackSwitch(IDSImage*, IDSImage*) {}
-    void CBulanek_SyncWeaponWalkFromTrack();
+    void SyncWeaponFrame();
     bool IsSpecialSlot() const;
     void FinishTeleport();
     void SendTeamScoreOnCollect(uint kind);
@@ -48,7 +48,7 @@ public:
     RECT* OffsetCollisionRectByFacing(const RECT* origin, RECT* rect, int direction) const;
     bool CanDispatchPlayerAction(int action, bool pressed) const;
     void DecrementWeaponAmmo();
-    void CBulanek_ResetAmmoAndPlayReload();
+    void ReloadPistol();
     virtual bool AdaptDisplayRect(CDSRect* rect);
     virtual void Render();
     virtual void OnMove(CDSImage::Raster* image, const CDSImage::Point* delta);
@@ -76,7 +76,7 @@ public:
     void SyncWeaponFromSpawner();
     void Respawn(bool remote, uchar direction, const int* position);
     void OnDeath(uchar attacker, uchar flags);
-    virtual void CDSView_SetRect(CDSRect* rect);
+    virtual void SetBounds(CDSRect* rect);
     void UpdateFacingAxisAfterTeleport();
     void TriggerPrimaryActionAndBroadcast();
     void ApplyAction(int action, bool pressed);

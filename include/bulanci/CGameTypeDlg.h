@@ -19,7 +19,7 @@ public:
     enum { ClassId = 0x7f7 };
     CGameTypeDlg() {}
     void UpdateAcceptButton();
-    virtual void CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint sender, uint data);
+    virtual void OnBroadcast(ushort message, uint sender, uint data);
     virtual ClassRegEntry* GetObjectClassTable();
     static void* __cdecl CreateObject();
 

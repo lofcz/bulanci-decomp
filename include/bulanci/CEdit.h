@@ -41,8 +41,8 @@ public:
     bool SetText(CDsString value, bool updateCaret);
     CEdit(ViewRect area, int maxLength, uint charSpacing, uint flags, uint fontId);
 
-    virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
-    virtual bool CDSView_OnChar(uchar character);
+    virtual bool OnKeyDown(uchar key, bool systemKey);
+    virtual bool OnChar(uchar character);
     virtual void LoadViewData(const void* data);
     static void* __cdecl CreateObject();
 };

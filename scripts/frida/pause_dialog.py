@@ -22,11 +22,11 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 ENTRY = 0x41C290
 SIZE = 0x295
-SYMBOL = "?RunPreMatchModal@CGaming@@QAEXXZ"
+SYMBOL = "?RunPauseDialog@CGaming@@QAEXXZ"
 CURSOR_DRAW = "?Draw@CGunMouse@@UAEXXZ"
 ARENA_CTOR = "??0CGaming@@QAE@PAVCGame@@@Z"
 TARGETS = {
-    "__ehhandler$?RunPreMatchModal@CGaming@@QAEXXZ": 0x4773FB,
+    "__ehhandler$?RunPauseDialog@CGaming@@QAEXXZ": 0x4773FB,
     "___security_cookie": 0x4B0E44,
     "?BeginMessageBuffering@CGame@@QAEXXZ": 0x412520,
     "_dsApp": 0x4B3B88,
@@ -37,21 +37,21 @@ TARGETS = {
     "?QueueActiveTimers@CLevelScript@@QAEXPAVCDynPtrArray@@@Z": 0x41BAB0,
     "?activePlayers@@3VCDynPtrArray@@A": 0x4B020C,
     "?Append@PauseEntry@@SAXPAVCDynPtrArray@@W4Kind@1@PAX@Z": 0x41AD80,
-    "?CDSAudioPlayer_Stop@CDSAudioPlayer@@QAEXE@Z": 0x43A4A0,
-    "?Scheduler_SuspendSlot@IDSUpdated@@QAEXI@Z": 0x42F300,
+    "?Stop@CDSAudioPlayer@@QAEXE@Z": 0x43A4A0,
+    "?SuspendSlot@IDSUpdated@@QAEXI@Z": 0x42F300,
     "?SuspendClock@CDSVideoPlayer@@QAEXXZ": 0x439880,
     "_elapsedMilliseconds": 0x4B3BD8,
     "?RefreshInputChainCursor@CDSView@@SAXXZ": 0x42C700,
-    "?CDSAudioPlayer_Play@CDSAudioPlayer@@QAEXE@Z": 0x43A9D0,
-    "?CDSView_DoModal@CDSView@@QAEGPAX@Z": 0x42D1A0,
+    "?Play@CDSAudioPlayer@@QAEXE@Z": 0x43A9D0,
+    "?DoModal@CDSView@@QAEGPAX@Z": 0x42D1A0,
     "?ResumePlayback@CDSAudioPlayer@@QAEXXZ": 0x43AA70,
-    "?Scheduler_ResumeSlot@IDSUpdated@@QAEXIH@Z": 0x42F330,
+    "?ResumeSlot@IDSUpdated@@QAEXIH@Z": 0x42F330,
     "?ResumeClock@CDSVideoPlayer@@QAEXXZ": 0x439970,
     "_dsAllocator": 0x4B7C94,
     "?Free@CDSAllocator@@QAEXPAX@Z": 0x42F720,
     "?SyncKeyLatchAfterModal@CDSApp@@QAEXPBE@Z": 0x429F70,
     "?DrainRecordedNetMessages@CGame@@QAEXXZ": 0x415F80,
-    "?CDSPtrSlotVec_Resize@CDSPtrSlotVec@@QAEXH@Z": 0x406340,
+    "?Resize@CDSPtrSlotVec@@QAEXH@Z": 0x406340,
     "@__security_check_cookie@4": 0x447BD5,
 }
 
@@ -112,10 +112,10 @@ for (const [name, rva] of Object.entries(HOOKS)) {
                 call.push(sounds.indexOf(this.context.ecx.toString()));
             else if (name.startsWith("CDSAudioPlayer_")) {
                 call.push(args[0].toUInt32() & 255);
-                if (name === "CDSAudioPlayer_Stop" && call[1] === 0)
+                if (name === "Stop" && call[1] === 0)
                     call.push(sounds.indexOf(this.context.ecx.toString()));
             }
-            else if (name === "CDSView_DoModal") {
+            else if (name === "DoModal") {
                 send("paused" + ++pauses);
                 this.dialog = this.context.ecx;
                 for (let offset = 0x20; offset < 0x30; offset += 4)
@@ -254,14 +254,14 @@ def check_audio(calls):
     # identity and order against the active list observed on that entry.
     count = calls[0][1]
     appended = [c[1:] for c in calls if c[0] == "Append"]
-    stopped = [c[2] for c in calls if c[:2] == ["CDSAudioPlayer_Stop", 0]]
+    stopped = [c[2] for c in calls if c[:2] == ["Stop", 0]]
     resumed = [c[1] for c in calls if c[0] == "ResumePlayback"]
     if appended != [[2, i] for i in reversed(range(count))]:
         raise AssertionError(("audio collection", count, appended))
     if stopped != list(range(count)) or resumed != stopped:
         raise AssertionError(("audio restoration", count, stopped, resumed))
     return [c for c in calls[1:] if c[0] not in ("Append", "ResumePlayback")
-            and c[:2] != ["CDSAudioPlayer_Stop", 0]]
+            and c[:2] != ["Stop", 0]]
 
 
 def verify(ref, test):
@@ -270,13 +270,13 @@ def verify(ref, test):
     if list(map(check_audio, traces)) != list(map(check_audio, actual)):
         raise AssertionError(f"pause call sequence changed\nreference {traces}\nrebuilt {actual}")
     for number, calls in enumerate(traces, 1):
-        for stop, start in (("Scheduler_SuspendSlot", "Scheduler_ResumeSlot"),
+        for stop, start in (("SuspendSlot", "ResumeSlot"),
                             ("SuspendClock", "ResumeClock")):
             before = [c[1:] for c in calls if c[0] == stop]
             after = [c[1:] for c in calls if c[0] == start]
             if not before or before != after:
                 raise AssertionError((stop, before, after))
-        for call in (["BeginMessageBuffering"], ["CDSView_DoModal", 247, 255, 553, 345],
+        for call in (["BeginMessageBuffering"], ["DoModal", 247, 255, 553, 345],
                      ["result", 0x80CA], ["SyncKeyLatchAfterModal", 1], ["DrainRecordedNetMessages"]):
             if call not in calls:
                 raise AssertionError(f"missing pause event {call}")

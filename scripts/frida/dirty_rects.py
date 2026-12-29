@@ -30,7 +30,7 @@ APP_METHODS = {
     "42ac20": "?InsertAt@DirtyRectList@CDSApp@@",
     "42ae50": "?Insert@DirtyRectList@CDSApp@@",
     "429880": "?Area@CDSRect@@",
-    "42b5a0": "?CDSApp_AddDirtyRectCoalesced@CDSApp@@",
+    "42b5a0": "?MergeDirtyRect@CDSApp@@",
 }
 
 

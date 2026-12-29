@@ -21,7 +21,7 @@ class TableOwnershipTest(unittest.TestCase):
         owners = {
             "??1CDsString@@QAE@XZ",
             "??1CDSHeapBuffer@@QAE@XZ",
-            "??1?$CDSStreamReference@VIDSStream@@@@QAE@XZ",
+            "??1?$CDSReference@VIDSStream@@@@QAE@XZ",
         }
         rows = {va: r for va, r in manifest.items() if va == cls.va or r["symbol"] in owners}
         sources = {r["source"] for r in rows.values()}

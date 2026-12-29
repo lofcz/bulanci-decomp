@@ -12,12 +12,12 @@
 
 void CGameTypeDlg::UpdateAcceptButton() {
     if (CanLoseFocus(CDSEventRecord::Accept))
-        accept->CDSView_EnableWidget();
+        accept->Enable();
     else
-        accept->CDSView_DisableWidget();
+        accept->Disable();
 }
 
-void CGameTypeDlg::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint sender, uint data) {
+void CGameTypeDlg::OnBroadcast(ushort message, uint sender, uint data) {
     switch (message) {
     case GameEvent::RadioChanged: {
         CRadio* changed = static_cast<CRadio*>(EventSender(sender));
@@ -37,7 +37,7 @@ void CGameTypeDlg::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint
         UpdateAcceptButton();
         break;
     }
-    CDSView::CDSApp_BroadcastSyntheticEventToChildren(message, sender, data);
+    CDSView::OnBroadcast(message, sender, data);
 }
 
 ClassRegEntry* CGameTypeDlg::GetObjectClassTable() {
@@ -65,8 +65,8 @@ CGameTypeDlg::CGameTypeDlg(const CGame* game)
     weaponMode->AddOption(gameTexts[GameText::AllWeapons], 0);
     AddChild(weaponMode);
     if (!game->SupportsWeaponMode()) {
-        weaponLabel->CDSView_DisableWidget();
-        weaponMode->CDSView_DisableWidget();
+        weaponLabel->Disable();
+        weaponMode->Disable();
     }
     weaponMode->Hide();
     weaponLabel->Hide();

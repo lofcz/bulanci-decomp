@@ -4,7 +4,7 @@
 
 class CHelpHistoryScript {
 public:
-    static int HhPassFirstSubExpr(CDSScript* script);
-    static int HhSetStaticTextStyleAttrs(CDSScript* script);
-    static int HhSetByteFieldAt0x18(CDSScript* script);
+    static int KeepFirst(CDSScript* script);
+    static int SetTextColors(CDSScript* script);
+    static int SetBitmapOpacity(CDSScript* script);
 };

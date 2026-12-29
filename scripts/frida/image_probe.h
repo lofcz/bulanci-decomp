@@ -48,7 +48,7 @@ extern "C" __declspec(dllexport) void __cdecl MapGameSites(uchar* base, const Im
 void CDSMemoryException::ThrowBadAlloc(uint bytes) {
     throw bytes;
 }
-void CDSSimpleException::CDSSimpleException_Throw(uint code, uint index) {
+void CDSSimpleException::Throw(uint code, uint index) {
     typedef void (__cdecl *Throw)(uint, uint);
     Original<Throw>(0x434c20)(code, index);
 }

@@ -35,12 +35,12 @@ METHODS = {
         "00418300": "?SpatialQuery@CGaming@@",
         "004195f0": "?ClampMoveRectByCollision@CBulanek@@",
         "0041af70": "?StepMovementAndCollision@CBulanek@@",
-        "0041fb90": "?CDSView_SetRect@CBulanek@@",
+        "0041fb90": "?SetBounds@CBulanek@@",
     },
     "CDSChain": {"0042f7c0": "?GetFirst@CDSChain@@", "0042f920": "?GetNext@CDSChain@@"},
     "CDSRect": {"00433200": "?Union@CDSRect@@", "00433280": "?Intersect@CDSRect@@"},
     "CWeapon": {"0041fce0": "?FirePistol@CWeapon@@", "0041fdf0": "?FireShotgun@CWeapon@@"},
-    "CShot": {"00417b30": "?CShot_ComputePelletRect@CShot@@", "00417bd0": "?Render@CShot@@"},
+    "CShot": {"00417b30": "?ComputePelletRect@CShot@@", "00417bd0": "?Render@CShot@@"},
 }
 
 

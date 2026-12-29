@@ -26,12 +26,12 @@ CDSInterfaceLink gzipStreamClonable(&gzipStreamClass, &clonableInterface,
     CastClassInterface<CDSGZipStream, IDSClonable>);
 
 void CDSGZipStream::Close() {
-    CloseInt();
+    FinishStream();
     flags = Closed;
 }
 
 CDSGZipStream::~CDSGZipStream() {
-    CloseInt();
+    FinishStream();
 }
 
 ClassRegEntry* CDSGZipStream::GetObjectClassTable() {
@@ -209,7 +209,7 @@ void CDSGZipStream::Seek(longlong offset, int origin) {
     ReadBufferAt(target);
 }
 
-void CDSGZipStream::CloseInt() {
+void CDSGZipStream::FinishStream() {
     if (!blockTable)
         return;
     if (flags == Write) {

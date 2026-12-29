@@ -64,7 +64,7 @@ void CPoemScroller::Render() {
 }
 
 void CPoemScroller::Reset() {
-    Scheduler_SuspendSlot(ScrollTimer);
+    SuspendSlot(ScrollTimer);
     font.Clear();
     for (int i = poems.size; i--; )
         PoemAt(i)->ReleaseObject();
@@ -101,7 +101,7 @@ void CPoemScroller::PickNextPoem() {
     int maskSize = width * FadeHeight;
     masks[TopFade].allocate(maskSize);
     masks[BottomFade].allocate(maskSize);
-    fadeStrip.CDSImage_Allocate(width, FadeHeight, textImage->format, false, IDSImage::DefaultColorCount);
+    fadeStrip.Allocate(width, FadeHeight, textImage->format, false, IDSImage::DefaultColorCount);
     fadeStrip.colorKey = 0;
     uchar opacity = OpacityStep;
     int rows = FadeHeight;
@@ -150,8 +150,8 @@ CPoemScroller::CPoemScroller() {
         Reset();
         throw;
     }
-    Scheduler_RegisterEventSlot(ScrollTimer, ScrollIntervalMs, EventSlot::TrackTime | EventSlot::Repeat);
-    Scheduler_SetEventLastFireMs(ScrollTimer, elapsedMilliseconds + InitialDelayMs);
+    RegisterEventSlot(ScrollTimer, ScrollIntervalMs, EventSlot::TrackTime | EventSlot::Repeat);
+    SetEventLastFireMs(ScrollTimer, elapsedMilliseconds + InitialDelayMs);
     PickNextPoem();
 }
 

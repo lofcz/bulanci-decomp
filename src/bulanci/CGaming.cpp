@@ -34,7 +34,7 @@ inline CGameView* CGaming::FirstEntity() const {
 }
 
 inline CBulanek* CGaming::PlayerAt(uchar slot) {
-    return static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(slot));
+    return static_cast<CBulanek*>(EntityAt(slot));
 }
 
 const int bulletFrameKeys[] = {
@@ -45,7 +45,7 @@ const int bulletFrameKeys[] = {
 };
 
 void CGaming::TriggerLevelScriptSound(uchar slot, int sound) {
-    CGameView* entity = CGaming_GetObjectAtSlotSafe(slot);
+    CGameView* entity = FindEntity(slot);
     if (entity) {
         CDSRect area(0, 0, 0, 0);
         if (entity->GetObjectClassTable()->id == CObstacle::ClassId)
@@ -67,7 +67,7 @@ void CGaming::SpawnBulletAndPlaySound(const ShotOrigin& origin, uchar direction,
     if (kind) {
         CShot* shot = new CShot(origin, this, direction, slot, kind - 1, frames);
         shots.Insert(shot, 0, true);
-        CGaming_AddEntity(shot, GameLayer::ByDepth);
+        AddEntity(shot, GameLayer::ByDepth);
     }
     int sound;
     switch (flags & SoundMask) {
@@ -104,7 +104,7 @@ void CGaming::InsertVampires() {
 }
 
 void CGaming::InsertPlayers() {
-    CGaming_SetEntityRegisterMode(GameLayer::ByDepth);
+    SetInsertLayer(GameLayer::ByDepth);
     uchar count = game->PlayerCount();
     for (uchar slot = 0; slot < count; ++slot)
         SpawnPlayerAtSlot(slot);
@@ -151,7 +151,7 @@ void CGaming::UpdateRoundState(CBulanek* actor) {
 
 void CGaming::SpawnPlayer(uchar slot, int color, int hits, int speed, int weapon) {
     CBulanek* actor = new CBulanek(game, slot, this, 0, color, hits, speed, weapon);
-    CGaming_AddEntity(actor, GameLayer::Current);
+    AddEntity(actor, GameLayer::Current);
     RegisterObjectAtSlot(actor, slot);
     PlaceAtSafeLocation(actor);
     actor->SetFacingTrack(rand() * GameDirection::Count / (RAND_MAX + 1), false);
@@ -166,19 +166,19 @@ void CGaming::SendZoneEvent(DangerZoneNode* zone, bool entered) {
         zone->owner->SendEvent(CDSEventRecord::Notify, entered ? GameEvent::EnterZone : GameEvent::LeaveZone, reinterpret_cast<uint>(zone), 0);
 }
 
-void CGaming::SetAmbientMode(int mode) {
+void CGaming::SetBonusState(int mode) {
     bonusState = mode;
     switch (mode) {
     case WaitingForBonus:
-        Scheduler_SetEventDelayMs(BonusTimer, BonusDelayMs);
+        SetEventDelayMs(BonusTimer, BonusDelayMs);
         break;
     case BonusVisible:
-        Scheduler_SetEventDelayMs(BonusTimer, BonusLifetimeMs);
+        SetEventDelayMs(BonusTimer, BonusLifetimeMs);
         break;
     }
-    if (Scheduler_GetEventSlot(BonusTimer)->IsSuspended())
-        Scheduler_ResumeSlot(BonusTimer, EventSlot::Now);
-    Scheduler_SetEventLastFireMs(BonusTimer, EventSlot::Now);
+    if (GetEventSlot(BonusTimer)->IsSuspended())
+        ResumeSlot(BonusTimer, EventSlot::Now);
+    SetEventLastFireMs(BonusTimer, EventSlot::Now);
 }
 
 void CGaming::FreeDangerZones() {
@@ -291,7 +291,7 @@ void CGaming::TickPlayerCollisions(CBulanek* actor) {
         if (actor->IsLocalPlayer()) {
             for (uchar slot = GameSlot::Pickup + GameSlot::PickupCount; slot > GameSlot::Pickup; ) {
                 --slot;
-                if (actor->OverlapsEntity(CGaming_GetObjectAtSlotSafe(slot)))
+                if (actor->OverlapsEntity(FindEntity(slot)))
                     actor->ApplyPickup(CWeapon::FromPickup, slot);
             }
         }
@@ -329,7 +329,7 @@ void CGaming::ResolvePlayerHit(uchar slot, uchar owner, uchar direction, CDSImag
     uint credit = 1;
     if (slot != GameSlot::None) {
         if (IsPlayerSlotOccupied(slot) && !notify)
-            CGaming_GetObjectAtSlotUnchecked(slot)->SetPosition(coords->x, coords->y);
+            EntityAt(slot)->SetPosition(coords->x, coords->y);
         SendScriptEvent(slot, GameEvent::Hit, (owner << 8) + direction, reinterpret_cast<uint>(&credit));
     }
     if (owner != GameSlot::None && credit)
@@ -346,32 +346,32 @@ bool CGaming::TryGetPlayerCoords(uchar slot, CDSImage::Point* coords) {
     if (IsPlayerSlotOccupied(slot)) {
         if (!PlayerAt(slot)->IsLocalPlayer())
             return false;
-        const RECT& rect = CGaming_GetObjectAtSlotUnchecked(slot)->bounds;
+        const RECT& rect = EntityAt(slot)->bounds;
         coords->x = rect.left;
         coords->y = rect.top;
     }
     return true;
 }
 
-bool CGaming::CDSView_OnKeyDown(uchar key, bool) {
+bool CGaming::OnKeyDown(uchar key, bool) {
     if (game->AppendKeyToInputBuffer(key, true))
         return true;
     if (key == VK_ESCAPE) {
-        game->SetLocalMidGameStatus(true);
+        game->SetLocalPauseState(true);
         return true;
     }
     return false;
 }
 
-bool CGaming::CDSView_OnKeyUp(uchar key, bool) {
+bool CGaming::OnKeyUp(uchar key, bool) {
     return game->AppendKeyToInputBuffer(key, false);
 }
 
-CGameView* CGaming::CGaming_GetObjectAtSlotUnchecked(uchar slot) {
+CGameView* CGaming::EntityAt(uchar slot) {
     return objects[slot];
 }
 
-bool CGaming::CGaming_IsRoundEndTransitionComplete() {
+bool CGaming::EndSoundsFinished() {
     if (pendingEndSounds)
         return false;
     return true;
@@ -387,7 +387,7 @@ void CGaming::PostRespawnForDeadPlayer() {
     }
 }
 
-int CGaming::CGaming_CountActiveEntities() {
+int CGaming::CountActiveEntities() {
     int count = 0;
     CGameView** player = objects + GameSlot::Vampire;
     int remaining = GameSlot::PlayerCount;
@@ -412,14 +412,14 @@ int CGaming::CountScriptOpponents() {
     return count;
 }
 
-void CGaming::PostTeamScoreHudEvent(uchar bonus, uchar player, uchar remote) {
+void CGaming::ShowBonus(uchar bonus, uchar player, uchar remote) {
     if (bonus < GameBonus::Time && scorePanel) {
         entityRoot->SendEvent(CDSEventRecord::Broadcast, GameEvent::StartBonus, (bonus << 8) + player, remote);
         scorePanel->SendEvent(CDSEventRecord::Broadcast, GameEvent::StartBonus, (bonus << 8) + player, remote);
     }
 }
 
-void CGaming::PostOpposingHudEvent(uchar bonus, uchar player, uchar remote) {
+void CGaming::HideBonus(uchar bonus, uchar player, uchar remote) {
     if (scorePanel) {
         scorePanel->SendEvent(CDSEventRecord::Broadcast, GameEvent::EndBonus, (bonus << 8) + player, remote);
         entityRoot->SendEvent(CDSEventRecord::Broadcast, GameEvent::EndBonus, (bonus << 8) + player, remote);
@@ -433,7 +433,7 @@ IDSImage* CGaming::LookupBulletFrameStrip(uchar direction, const CDSCollection* 
 }
 
 void CGaming::OnRemoteReload(uchar slot) {
-    PlayerAt(slot)->CBulanek_ResetAmmoAndPlayReload();
+    PlayerAt(slot)->ReloadPistol();
 }
 
 void CGaming::OnRemotePickup(uchar slot, uchar kind, uchar itemSlot) {
@@ -523,7 +523,7 @@ void CGaming::RemovePickups() {
     UnregisterAndRemoveObject(bonuses[GameBonus::Invulnerability]);
     UnregisterAndRemoveObject(bonuses[GameBonus::UnlimitedAmmo]);
     UnregisterAndRemoveObject(bonuses[GameBonus::Time]);
-    SetAmbientMode(WaitingForBonus);
+    SetBonusState(WaitingForBonus);
 }
 
 void CGaming::ReleasePickup(CAnim*& pickup) {
@@ -581,7 +581,7 @@ void CGaming::ShowRandomPickup() {
         RegisterEntity(bonuses[GameBonus::Time]);
         break;
     }
-    SetAmbientMode(BonusVisible);
+    SetBonusState(BonusVisible);
 }
 
 void CGaming::RetestTraceAreasForEntity(CBulanek* actor) {
@@ -598,13 +598,13 @@ void CGaming::RetestTraceAreasForEntity(CBulanek* actor) {
 }
 
 void CGaming::CollectPauseTimers(CDynPtrArray* entries) {
-    if (game->PlayerCount() == 1 && !Scheduler_GetEventSlot(BonusTimer)->IsSuspended())
-        PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(BonusTimer));
+    if (game->PlayerCount() == 1 && !GetEventSlot(BonusTimer)->IsSuspended())
+        PauseEntry::Append(entries, PauseEntry::Timer, GetEventSlot(BonusTimer));
     if (game->IsHost() && weaponCount > BasicWeaponCount)
-        PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(WeaponTimer));
-    if (game->IsHost() && Scheduler_GetEventSlot(VampireTimer) &&
-        !Scheduler_GetEventSlot(VampireTimer)->IsSuspended())
-        PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(VampireTimer));
+        PauseEntry::Append(entries, PauseEntry::Timer, GetEventSlot(WeaponTimer));
+    if (game->IsHost() && GetEventSlot(VampireTimer) &&
+        !GetEventSlot(VampireTimer)->IsSuspended())
+        PauseEntry::Append(entries, PauseEntry::Timer, GetEventSlot(VampireTimer));
 }
 
 CGaming::~CGaming() {
@@ -625,14 +625,14 @@ void CGaming::OnShow(uchar shown) {
     if (shown) {
         script->CallExport(LevelEvent::Start, 0, 0);
         if (musicPlayer)
-            musicPlayer->CDSAudioPlayer_Play(true);
+            musicPlayer->Play(true);
         if (game->IsHost() && game->round.gameType == CBulanciConfigStore::TimeLimit)
             game->StartCountdown();
 
         uchar count = game->PlayerCount();
         while (count)
             RetestTraceAreasForEntity(PlayerAt(--count));
-        if (CGaming_GetObjectAtSlotSafe(GameSlot::Count - 1)) {
+        if (FindEntity(GameSlot::Count - 1)) {
             for (uchar remaining = GameSlot::BotCount; remaining; --remaining)
                 RetestTraceAreasForEntity(PlayerAt(GameSlot::Count - remaining));
         }
@@ -641,17 +641,17 @@ void CGaming::OnShow(uchar shown) {
             uint delay = WeaponDelayMs;
             if (game->PlayerCount() == 1)
                 delay = TrainingWeaponDelayMs;
-            Scheduler_RegisterEventSlot(WeaponTimer, delay, EventSlot::TrackTime | EventSlot::Repeat);
+            RegisterEventSlot(WeaponTimer, delay, EventSlot::TrackTime | EventSlot::Repeat);
         }
         CGame* current = game;
-        if (current->IsHost() && current->FindResourceByName(current->level)->key == VampireLevel)
-            Scheduler_RegisterEventSlot(VampireTimer, VampireDelayMs, EventSlot::TrackTime | EventSlot::Repeat);
+        if (current->IsHost() && current->FindLevelByName(current->level)->key == VampireLevel)
+            RegisterEventSlot(VampireTimer, VampireDelayMs, EventSlot::TrackTime | EventSlot::Repeat);
     } else if (musicPlayer) {
-        musicPlayer->CDSAudioPlayer_Stop(true);
+        musicPlayer->Stop(true);
     }
 }
 
-void CGaming::RunPreMatchModal() {
+void CGaming::RunPauseDialog() {
     game->BeginMessageBuffering();
     uchar saved[CDSApp::KeyCount];
     memcpy(saved, dsApp->GetKeyboardState(), sizeof(saved));
@@ -682,13 +682,13 @@ void CGaming::RunPreMatchModal() {
             break;
         case PauseEntry::Timer: {
             IDSUpdated::EventSlot* slot = entry->TimerSlot();
-            slot->owner->Scheduler_SuspendSlot(slot->index);
+            slot->owner->SuspendSlot(slot->index);
             break;
         }
         case PauseEntry::Audio: {
             CDSAudioPlayer* player = entry->AudioPlayer();
             player->AddRef();
-            player->CDSAudioPlayer_Stop(false);
+            player->Stop(false);
             break;
         }
         }
@@ -697,9 +697,9 @@ void CGaming::RunPreMatchModal() {
     uint pausedAt = elapsedMilliseconds;
     CBulanci::GetApp()->cursor = CBulanci::GunCursor;
     RefreshInputChainCursor();
-    pauseAudio->CDSAudioPlayer_Play(true);
-    pauseDialog->CDSView_DoModal(0);
-    pauseAudio->CDSAudioPlayer_Stop(true);
+    pauseAudio->Play(true);
+    pauseDialog->DoModal(0);
+    pauseAudio->Stop(true);
     CBulanci::GetApp()->cursor = CBulanci::HiddenCursor;
     RefreshInputChainCursor();
 
@@ -711,7 +711,7 @@ void CGaming::RunPreMatchModal() {
             break;
         case PauseEntry::Timer: {
             IDSUpdated::EventSlot* slot = entry->TimerSlot();
-            slot->owner->Scheduler_ResumeSlot(slot->index, pausedAt);
+            slot->owner->ResumeSlot(slot->index, pausedAt);
             break;
         }
         case PauseEntry::Audio: {
@@ -728,7 +728,7 @@ void CGaming::RunPreMatchModal() {
     game->DrainRecordedNetMessages();
 }
 
-void CGaming::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
+void CGaming::OnCommand(ushort message, uint first, uint second) {
     if (message & CDSEventRecord::CloseMask) {
         if (pendingCloseCommand == NoCloseCommand) {
             pendingCloseCommand = message;
@@ -736,16 +736,16 @@ void CGaming::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint s
             ++pendingEndSounds;
             CDSAudioPlayer::PlayAndRelease(
                 CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::StartStopSample, 0, this, true), false);
-            while (!CGaming_IsRoundEndTransitionComplete())
+            while (!EndSoundsFinished())
                 dsApp->PumpTick();
             EndModal(pendingCloseCommand);
         } else if (message == CDSEventRecord::Quit) {
             pendingCloseCommand = message;
         }
     } else if (message == GameEvent::ShowPauseDialog && pendingCloseCommand == NoCloseCommand) {
-        RunPreMatchModal();
+        RunPauseDialog();
     } else {
-        CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
+        CDSView::OnCommand(message, first, second);
     }
 }
 
@@ -774,7 +774,7 @@ void CGaming::RespawnPlayer(CBulanek* actor) {
     if (!respawningExtraPlayer && actor->slot >= GameSlot::Vampire && actor->slot < GameSlot::Opponent &&
         rand() * 3 / (RAND_MAX + 1) == 0) {
         respawningExtraPlayer = true;
-        int count = CGaming_CountActiveEntities();
+        int count = CountActiveEntities();
         if (count < GameSlot::PlayerCount)
             RespawnPlayer(static_cast<CBulanek*>(objects[GameSlot::Vampire + count]));
         respawningExtraPlayer = false;
@@ -806,7 +806,7 @@ void CGaming::OnEvent(ushort message, uint first, uint second) {
         RespawnPlayer(reinterpret_cast<CBulanek*>(first));
         break;
     case CDSEventRecord::AppDeactivated:
-        game->SetLocalMidGameStatus(true);
+        game->SetLocalPauseState(true);
         break;
     default:
         CDSView::OnEvent(message, first, second);
@@ -842,7 +842,7 @@ void CGaming::UpdateScoreHud(CBulanek* actor) {
     }
 }
 
-int CGaming::CExplosion_CollectEntitiesInBlastRect(const RECT* area, CGameView** hits, char excludeFireThrough) {
+int CGaming::CollectEntitiesInRect(const RECT* area, CGameView** hits, char excludeFireThrough) {
     CDSRect collision(0, 0, 0, 0);
     int count = 0;
     CGameView* view = FirstEntity();
@@ -904,7 +904,7 @@ void CGaming::OnPlayerCollectItem(CBulanek* actor, CGameView* item, uint kind) {
     }
     CDSAudioPlayer::PlayAndRelease(
         CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, sound, _Globals::ComputeSpatialPan(&actor->bounds), 0, true), false);
-    SetAmbientMode(WaitingForBonus);
+    SetBonusState(WaitingForBonus);
 }
 
 void CGaming::PlaceAtSafeLocation(CGameView* actor) {
@@ -938,13 +938,13 @@ void CGaming::PlaceAtSafeLocation(CGameView* actor) {
 }
 
 void CGaming::RegisterEntity(CGameView* entity) {
-    CGaming_AddEntity(entity, GameLayer::ByDepth);
+    AddEntity(entity, GameLayer::ByDepth);
     PlaceAtSafeLocation(entity);
 }
 
 void CGaming::CreateAnimation(CAnim** result, uint resourceId, bool registerEntity) {
     CDSObject* resource = CBulanci::GetApp()->GetGame()->GetResource(resourceId);
-    CDSStreamReference<IDSVideoSource> sequence(resource, videoSourceInterface);
+    CDSReference<IDSVideoSource> sequence(resource, videoSourceInterface);
     *result = new CAnim(0, 0, sequence, IDSAnim::PlayOnShow | IDSAnim::Repeat);
     (*result)->SetDepthOffset(0);
     if (registerEntity)
@@ -968,10 +968,10 @@ bool CGaming::CreateTeleportPair(CBulanek* actor, int x, int y, bool force) {
 
     CTeleportPoint* source = new CTeleportPoint(actor, this, true);
     teleportPoints.Insert(source, 0, true);
-    CGaming_AddEntity(source, GameLayer::ByDepth);
+    AddEntity(source, GameLayer::ByDepth);
     CTeleportPoint* destination = new CTeleportPoint(actor, this, false);
     teleportPoints.Insert(destination, 0, true);
-    CGaming_AddEntity(destination, GameLayer::Current);
+    AddEntity(destination, GameLayer::Current);
     if (x == -1) {
         PlaceAtSafeLocation(destination);
     } else {
@@ -981,7 +981,7 @@ bool CGaming::CreateTeleportPair(CBulanek* actor, int x, int y, bool force) {
     return true;
 }
 
-int CGaming::CExplosion_CollectLandminesInBlastRect(const RECT* area, CGameView** hits) {
+int CGaming::CollectMinesInRect(const RECT* area, CGameView** hits) {
     int count = 0;
     CGameView* view = FirstEntity();
     while (view) {
@@ -995,9 +995,9 @@ int CGaming::CExplosion_CollectLandminesInBlastRect(const RECT* area, CGameView*
     return count;
 }
 
-void CGaming::CGaming_AddEntity(CGameView* entity, uchar layer) {
+void CGaming::AddEntity(CGameView* entity, uchar layer) {
     if (layer != GameLayer::Current)
-        CGaming_SetEntityRegisterMode(layer);
+        SetInsertLayer(layer);
     entity->gaming = this;
     switch (registerMode) {
     case GameLayer::Foreground:
@@ -1008,13 +1008,13 @@ void CGaming::CGaming_AddEntity(CGameView* entity, uchar layer) {
             firstSortedEntity = entity;
         break;
     case GameLayer::ByDepth:
-        entityRoot->CDSView_AddChild(entity, firstForegroundEntity);
+        entityRoot->AddChild(entity, firstForegroundEntity);
         if (!firstSortedEntity || !firstSortedEntity->depthSorted)
             firstSortedEntity = entity;
         InsertEntityByDepth(entity);
         break;
     case GameLayer::Background:
-        entityRoot->CDSView_AddChild(entity, firstSortedEntity);
+        entityRoot->AddChild(entity, firstSortedEntity);
         break;
     }
 }
@@ -1036,12 +1036,12 @@ DangerZoneNode* CGaming::AppendDangerZoneNode(uint id, const CDSRect* area, uint
 void CGaming::LoadBackgroundMusic(const CDsString& path) {
     try {
         CDSStreamRef file(path.OpenFile(IDSStream::Read));
-        CDSStreamReference<CDSWavStream> wav(new CDSWavStream);
+        CDSReference<CDSWavStream> wav(new CDSWavStream);
         wav->Deserialize(file);
         musicSource.Reset(wav);
         musicSource->AddRef();
         musicPlayer.Reset(new CDSAudioPlayer);
-        musicPlayer->CDSAudioPlayer_Init(musicSource, 0, 0, CDSAudioPlayer::MusicChannel);
+        musicPlayer->Init(musicSource, 0, 0, CDSAudioPlayer::MusicChannel);
     } catch (CDSException*) {
         musicSource.Clear();
         musicPlayer.Clear();
@@ -1072,7 +1072,7 @@ void CGaming::LoadLevelMusic() {
         attached = true;
         dsApp->FrameBody();
         CDSObject* object = CBulanci::GetApp()->GetGame()->GetResource(musicId);
-        CDSStreamReference<IDSAudioSource> source(object, audioSourceInterface);
+        CDSReference<IDSAudioSource> source(object, audioSourceInterface);
         bool opened = false;
         void* handle;
         try {
@@ -1104,7 +1104,7 @@ void CGaming::LoadLevelMusic() {
     } catch (CDSException* error) {
         if (attached)
             dsApp->DetachChild(&loading);
-        CMsgDialog::ShowModal(error->CDSException_GetMessageW());
+        CMsgDialog::ShowModal(error->GetMessageText());
         error->ReleaseObject();
     }
 }
@@ -1147,7 +1147,7 @@ CGaming::CGaming(CGame* owner) {
     entityRoot->EnableEvents(CDSEventRecord::Broadcast);
     scorePanel = 0;
     CGame* current = game;
-    uint levelKey = current->FindResourceByName(current->level)->key;
+    uint levelKey = current->FindLevelByName(current->level)->key;
     script.Reset(static_cast<CLevelScript*>(CBulanci::GetApp()->GetGame()->GetResource(levelKey)));
     script->Detach();
     script->Bind(this, game);
@@ -1160,8 +1160,8 @@ CGaming::CGaming(CGame* owner) {
             CreateAnimation(&bonuses[GameBonus::Invulnerability], ShieldBonus, false);
             CreateAnimation(&bonuses[GameBonus::UnlimitedAmmo], AmmoBonus, false);
             CreateAnimation(&bonuses[GameBonus::Time], TimeBonus, false);
-            Scheduler_RegisterEventSlot(BonusTimer, 0, EventSlot::TrackTime | EventSlot::Repeat);
-            SetAmbientMode(WaitingForBonus);
+            RegisterEventSlot(BonusTimer, 0, EventSlot::TrackTime | EventSlot::Repeat);
+            SetBonusState(WaitingForBonus);
         }
         AddChild(GetEntityRoot());
         scorePanel = new CPanel(game);

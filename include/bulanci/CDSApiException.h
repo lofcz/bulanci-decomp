@@ -19,8 +19,8 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
 
     virtual const wchar_t* FormatMessage(const wchar_t* format);
-    static void CDSApiException_ThrowFromGetLastError();
-    static void CDSApiException_ThrowFromWin32(uint code);
+    static void ThrowLastError();
+    static void ThrowFromWin32(uint code);
 };
 
 STATIC_ASSERT(sizeof(CDSApiException) == 0x44);

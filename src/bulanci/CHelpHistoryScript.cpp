@@ -4,13 +4,13 @@
 #include "CDSBitmap.h"
 #include <malloc.h>
 
-int CHelpHistoryScript::HhPassFirstSubExpr(CDSScript* script) {
+int CHelpHistoryScript::KeepFirst(CDSScript* script) {
     int result = script->ReadSubExpr();
     script->ReadSubExpr();
     return result;
 }
 
-int CHelpHistoryScript::HhSetStaticTextStyleAttrs(CDSScript* script) {
+int CHelpHistoryScript::SetTextColors(CDSScript* script) {
     CStaticText* text = script->ReadPointer<CStaticText>();
     uchar colorCount = script->ReadU8();
     uint* colors = static_cast<uint*>(_alloca(colorCount * sizeof(uint)));
@@ -18,11 +18,11 @@ int CHelpHistoryScript::HhSetStaticTextStyleAttrs(CDSScript* script) {
         uint* color = &colors[i++];
         *color = script->ReadSubExpr();
     }
-    text->CStaticText_SetStyle(colors, colorCount);
+    text->SetColors(colors, colorCount);
     return CDSScript::ScriptValue(text);
 }
 
-int CHelpHistoryScript::HhSetByteFieldAt0x18(CDSScript* script) {
+int CHelpHistoryScript::SetBitmapOpacity(CDSScript* script) {
     CDSBitmap* bitmap = script->ReadPointer<CDSBitmap>();
     IDSImage* image = bitmap->GetImage();
     image->opacity = static_cast<uchar>(script->ReadSubExpr());

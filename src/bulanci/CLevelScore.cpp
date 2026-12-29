@@ -57,7 +57,7 @@ CScoreItem* CLevelScore::AddPlayerScore(const CDsString& name, int kills, int de
     scores.Sort(CompareScores);
     int count = scores.Count();
     while (count > ScoreLimit) {
-        CDSChained* last = scores.CDSChain_GetChildAtIndex(--count);
+        CDSChained* last = scores.GetChild(--count);
         if (last == retained)
             retained = NULL;
         scores.RemoveListNode(last, true);

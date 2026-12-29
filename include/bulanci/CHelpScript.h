@@ -15,12 +15,12 @@ public:
     virtual CDSObject* GetOwner();
     CHelpScript();
     virtual ClassRegEntry* GetObjectClassTable();
-    static int HelpBuildStaticTextAuto(CDSScript* script);
-    static int HelpBuildStaticTextSized(CDSScript* script);
-    static int HelpBuildHelpButtonWidget(CDSScript* script);
-    static int HelpBuildHelpBitmapWidget(CDSScript* script);
+    static int CreateLabel(CDSScript* script);
+    static int CreateTextBox(CDSScript* script);
+    static int CreateButton(CDSScript* script);
+    static int CreateBitmapView(CDSScript* script);
 
-    static int HhAddChildToParentView(CDSScript* script);
-    void SetBoundParentView(CDSView* parent);
+    static int AddChild(CDSScript* script);
+    void SetPageView(CDSView* parent);
 };
 STATIC_ASSERT(sizeof(CHelpScript) == 0x444);

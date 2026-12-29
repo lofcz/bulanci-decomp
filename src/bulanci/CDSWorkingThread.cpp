@@ -56,7 +56,7 @@ void IDSRunnable::Start(bool suspended) {
     uint flags = suspended ? CREATE_SUSPENDED : 0;
     handle = reinterpret_cast<HANDLE>(_beginthreadex(NULL, 0, ThreadProc, this, flags, &threadId));
     if (!handle)
-        CDSApiException::CDSApiException_ThrowFromWin32(errno);
+        CDSApiException::ThrowFromWin32(errno);
 }
 
 ClassRegEntry* CDSWorkingThread::GetObjectClassTable() {

@@ -13,7 +13,7 @@ public:
 
     static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }
-    virtual void GetSourceInfo();
+    virtual void Preload();
     virtual void Close(void*) {}
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void ReleaseObject();

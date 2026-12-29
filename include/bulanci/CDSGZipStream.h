@@ -17,7 +17,7 @@ class CDSGZipStream : public CDSObject, public IDSReferenced, public IDSStream, 
 
     longlong baseOffset;
     CDSStreamRef backingStream;
-    CDSStreamReference<CDSGZipStreamData> blockTable;
+    CDSReference<CDSGZipStreamData> blockTable;
     CDSHeapBuffer block;
     CDSHeapBuffer compressedBlock;
     uint blockIndex;
@@ -45,7 +45,7 @@ public:
     virtual longlong GetSize();
     virtual longlong TellPosition();
     virtual void Seek(longlong offset, int origin);
-    void CloseInt();
+    void FinishStream();
     static void* CreateObject();
     void AllocateBuffers();
     void Open(IDSStream* source, bool writing);

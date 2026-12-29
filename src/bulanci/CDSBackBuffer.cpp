@@ -48,7 +48,7 @@ void CDSBackBuffer::RebuildSurface() {
     CDSRect::Size size = app->GetBounds().GetSize();
     surface = app->CreateSurface(size.width, size.height, DDSCAPS_BACKBUFFER);
     if (!LockSurface())
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectDraw, E_FAIL);
+        CDSDirectXException::ThrowFromHResult(CDSDirectXException::DirectDraw, E_FAIL);
     UnlockSurface();
 }
 

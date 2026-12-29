@@ -31,7 +31,7 @@ void CDSAudioBank::ReleaseSampleSlots() {
         if (sample)
             sample->ReleaseObject();
     }
-    samples.CDSPtrSlotVec_Resize(0);
+    samples.Resize(0);
 }
 
 ClassRegEntry* CDSAudioBank::GetObjectClassTable() {
@@ -43,7 +43,7 @@ CDSAudioBank::~CDSAudioBank() {
 }
 
 struct CDSAudioBank::SampleReader {
-    CDSStreamReference<IDSAudioSource> source;
+    CDSReference<IDSAudioSource> source;
     void* cursor;
 
     explicit SampleReader(IDSAudioSource* audio) {
@@ -57,7 +57,7 @@ struct CDSAudioBank::SampleReader {
 
 void CDSAudioBank::Deserialize(IDSStream* stream) {
     ReleaseSampleSlots();
-    CDSStreamReference<IDSAudioSource> source;
+    CDSReference<IDSAudioSource> source;
     try {
         uint sourceKey;
         stream->ReadBytes(&sourceKey, sizeof(sourceKey));
@@ -70,7 +70,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
         stream->ReadBytes(&skipBytes, sizeof(skipBytes));
         stream->ReadBytes(&sampleCount, sizeof(sampleCount));
         longlong sampleTable = stream->TellPosition();
-        samples.CDSPtrSlotVec_Resize(sampleCount);
+        samples.Resize(sampleCount);
         for (int i = 0; i < sampleCount; ++i)
             samples[i] = 0;
 
@@ -109,7 +109,7 @@ CDSAudioPlayer* CDSAudioPlayer::Create(uint channel, IDSAudioSource* source, int
     if (preload)
         flags |= DSBCAPS_STATIC;
     CDSAudioPlayer* player = new CDSAudioPlayer;
-    player->CDSAudioPlayer_Init(source, flags, receiver, channel);
+    player->Init(source, flags, receiver, channel);
     if (pan)
         player->SetPan(pan);
     return player;

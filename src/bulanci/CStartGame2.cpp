@@ -81,8 +81,8 @@ void CStartGame2::OnEvent(ushort message, uint first, uint second) {
         return;
     case GameEvent::Progress:
         if (first == GamePeer::LoadingLevel) {
-            startButton->CDSView_EnableWidget();
-            Scheduler_ResumeSlot(PromptTimer, EventSlot::Now);
+            startButton->Enable();
+            ResumeSlot(PromptTimer, EventSlot::Now);
         }
         break;
     case GameEvent::Chat:
@@ -92,7 +92,7 @@ void CStartGame2::OnEvent(ushort message, uint first, uint second) {
     CDSView::OnEvent(message, first, second);
 }
 
-void CStartGame2::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second) {
+void CStartGame2::OnBroadcast(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::SelectionChanged:
         if (EventSender(first) == levels && levels->SelectionCount() == 1) {
@@ -115,7 +115,7 @@ void CStartGame2::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint 
         break;
     }
     }
-    CDSView::CDSApp_BroadcastSyntheticEventToChildren(message, first, second);
+    CDSView::OnBroadcast(message, first, second);
 }
 
 bool CStartGame2::CanLoseFocus(int reason) {
@@ -145,7 +145,7 @@ bool CStartGame2::CanLoseFocus(int reason) {
     return true;
 }
 
-void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
+void CStartGame2::OnCommand(ushort message, uint first, uint second) {
     uchar index;
     switch (message) {
     case GameEvent::FirstPlayerKeys: index = 0; break;
@@ -155,7 +155,7 @@ void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
         CGameTypeDlg settings(game);
         CGame::RoundSettings values = game->round;
         settings.CDSView::LoadViewData(&values);
-        switch (settings.CDSView_DoModal(this)) {
+        switch (settings.DoModal(this)) {
         case CDSEventRecord::Quit:
             EndModal(CDSEventRecord::Quit);
             break;
@@ -172,12 +172,12 @@ void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
         CBulanci::GetApp()->ShowSetupDialog(this);
         return;
     default:
-        CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
+        CDSView::OnCommand(message, first, second);
         return;
     }
 
-    CKeybShow keyboard(game->CGame_GetControlBindingTable(game->FirstLocalPlayer() + index));
-    if (keyboard.CDSView_DoModal(this) == CDSEventRecord::Quit)
+    CKeybShow keyboard(game->GetPlayerKeys(game->FirstLocalPlayer() + index));
+    if (keyboard.DoModal(this) == CDSEventRecord::Quit)
         EndModal(CDSEventRecord::Quit);
 }
 
@@ -198,7 +198,7 @@ CStartGame2::CStartGame2(CGame* owner)
         bool local = slot >= firstLocal && slot < firstLocal + localCount;
         colors[slot] = new CColorSet(x - 3, 10, slot);
         if (!local)
-            colors[slot]->CDSView_DisableWidget();
+            colors[slot]->Disable();
         AddChild(colors[slot]);
 
         CDSImage::RasterRef background(resources->GetResource(PlayerBackdrop, NULL));
@@ -207,17 +207,17 @@ CStartGame2::CStartGame2(CGame* owner)
         CBulAnim* anim = new CBulAnim(avatarX, 68, slot);
         AddChild(anim);
         for (int i = 0; i < GameDirection::Count; ++i) {
-            CDSStreamReference<IDSVideoSource> sequence(
+            CDSReference<IDSVideoSource> sequence(
                 resources->GetResource(playerSequences[i], NULL), videoSourceInterface);
             anim->BindSequence(sequence);
         }
-        CGame::BuildTeamPaletteLut(palette, owner->GetPlayerColor(slot));
+        CGame::BuildPlayerPalette(palette, owner->GetPlayerColor(slot));
         anim->SetTrack(rand() * GameDirection::Count / (RAND_MAX + 1), IDSAnim::PlayOnShow, palette);
 
         playerNames[slot] = new CEdit(ViewRect(x - 12, 138, x + 88, 150), MaxNameLength, 1,
                                       CDSFont::TextStyle::Center, CStaticText::DefaultFont);
         if (!local)
-            playerNames[slot]->CDSView_DisableWidget();
+            playerNames[slot]->Disable();
         AddChild(playerNames[slot]);
         if (local)
             AddChild(new CButton(Point(x - 3, 170), gameTexts[GameText::Controls],
@@ -238,7 +238,7 @@ CStartGame2::CStartGame2(CGame* owner)
         levels->AddLevel(game->GetLevel(i));
     AddChild(levels);
     if (!game->IsHost())
-        levels->CDSView_DisableWidget();
+        levels->Disable();
     BuildLobbyChatPanel(this, game, 240, 244);
 
     startButton = new CButton(Point(40, 466), gameTexts[GameText::Start],
@@ -246,11 +246,11 @@ CStartGame2::CStartGame2(CGame* owner)
     AddChild(startButton);
     startPrompt = NULL;
     if (!game->IsHost()) {
-        startButton->CDSView_DisableWidget();
+        startButton->Disable();
         startPrompt = new CStaticText(Point(40, 495), gameTexts[GameText::StartPrompt], 2, CStaticText::DefaultFont);
         AddChild(startPrompt);
         startPrompt->Hide();
-        Scheduler_RegisterEventSlot(PromptTimer, PromptBlinkMs,
+        RegisterEventSlot(PromptTimer, PromptBlinkMs,
                                     EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
     }
     AddChild(new CButton(Point(140, 466), gameTexts[GameText::Cancel],

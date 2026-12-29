@@ -59,11 +59,11 @@ struct StreamCase {
 #include "vm_cases.h"
 
 static void checkStream(const StreamCase& test) {
-    CDSStreamReference<CDSEasyMemStream> memory(
+    CDSReference<CDSEasyMemStream> memory(
         static_cast<CDSEasyMemStream*>(ClassRegEntry::InitializeByClassId(0x27)));
-    memory->CDSEasyMemStream_InitBackingBuffer(3, 4);
+    memory->InitBackingBuffer(3, 4);
     memory->WriteBytes(streamBytes, sizeof(streamBytes));
-    CDSStreamReference<CDSFilterStream> filter(
+    CDSReference<CDSFilterStream> filter(
         static_cast<CDSFilterStream*>(ClassRegEntry::InitializeByClassId(9)));
     filter->BindSource(memory, test.origin, test.limit);
     printf("%d %d %d", memory->refCount, int(filter->GetSize()), int(memory->TellPosition()));
@@ -79,7 +79,7 @@ static void checkStream(const StreamCase& test) {
         filter->SetSize(-1);
     printf(" %d %d %d", int(filter->TellPosition()), int(memory->TellPosition()),
            int(memory->GetSize()));
-    CDSStreamReference<CDSEasyMemStream> copy(filter->CreateFromSlice(test.offset, test.length));
+    CDSReference<CDSEasyMemStream> copy(filter->CreateFromSlice(test.offset, test.length));
     int size = int(copy->GetSize());
     printf(" %d %d", size, int(copy->TellPosition()));
     for (int i = 0; i < size; ++i)

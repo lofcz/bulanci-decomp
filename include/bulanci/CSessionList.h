@@ -17,12 +17,12 @@ public:
 
     CListViewer* GetListBox() const { return listBox; }
     void ClearSessions();
-    virtual void CDSApp_BroadcastSyntheticEventToChildren(ushort event, uint sender, uint data);
+    virtual void OnBroadcast(ushort event, uint sender, uint data);
     CSessionList();
     virtual ClassRegEntry* GetObjectClassTable();
 
-    CSessionItem* CSessionList_GetPick();
-    void CSessionList_SelectBySessionGuid(const GUID& guid);
+    CSessionItem* SelectedSession();
+    void SelectSession(const GUID& guid);
     void SetStatus(CDsString text);
     static void* __cdecl CreateObject();
     static void __cdecl AppendEnumSession(const CDSDirectPlay::Session* session, void* context);

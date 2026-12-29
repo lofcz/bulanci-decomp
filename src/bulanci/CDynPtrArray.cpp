@@ -33,16 +33,16 @@ int CDynPtrArray::Find(void* const* key, Compare compare, int length) const {
 void CDynPtrArray::EnsureCapacity(int requested) {
     if (Capacity() < requested) {
         if (!growth)
-            CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::CollectionError,
+            CDSSimpleException::Throw(CDSSimpleException::CollectionError,
                                                         GameText::CannotAddItem);
-        CDSPtrSlotVec_Resize((requested / growth + 1) * growth);
+        Resize((requested / growth + 1) * growth);
     }
 }
 
 void CDynPtrArray::RemoveRange(int index, int length) {
     int end = index + length;
     if (end < size)
-        MemMoveDword(entries + index, entries + end, size - end);
+        MoveSlots(entries + index, entries + end, size - end);
     size -= length;
 }
 
@@ -55,7 +55,7 @@ void CDynPtrArray::Remove(void* entry, Compare compare) {
 int CDynPtrArray::InsertAt(void* entry, int index) {
     EnsureCapacity(size + 1);
     if (size - index)
-        MemMoveDword(&entries[index + 1], &entries[index], size - index);
+        MoveSlots(&entries[index + 1], &entries[index], size - index);
     entries[index] = entry;
     ++size;
     return index;
@@ -77,8 +77,8 @@ int CDynPtrArray::Insert(void* entry, Compare compare, bool allowDuplicates) {
     return NotFound;
 }
 
-void CDynPtrArray::AssignFromDesc(const CDynPtrArray& source) {
+void CDynPtrArray::Assign(const CDynPtrArray& source) {
     Clear();
-    CDSPtrSlotVec::AssignFromDesc(source);
+    CDSPtrSlotVec::Assign(source);
     size = source.size;
 }

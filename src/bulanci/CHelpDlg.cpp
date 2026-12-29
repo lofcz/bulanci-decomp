@@ -30,25 +30,25 @@ void CHelpDlg::LoadHelpPage(int index) {
         script->Detach();
 
         pageView = new CHelpView;
-        script->SetBoundParentView(pageView);
+        script->SetPageView(pageView);
         int argument = 1;
         script->CallExport(BuildPage, 1, &argument);
-        CDSView_AddChild(pageView, navigation[First]);
+        AddChild(pageView, navigation[First]);
     }
 
     for (int i = ButtonCount; i; )
-        navigation[--i]->CDSView_DisableWidget();
+        navigation[--i]->Disable();
     if (pageIndex > 0) {
-        navigation[First]->CDSView_EnableWidget();
-        navigation[Previous]->CDSView_EnableWidget();
+        navigation[First]->Enable();
+        navigation[Previous]->Enable();
     }
     if (pageIndex >= 0 && pageIndex + 1 < pages.Count()) {
-        navigation[Next]->CDSView_EnableWidget();
-        navigation[Last]->CDSView_EnableWidget();
+        navigation[Next]->Enable();
+        navigation[Last]->Enable();
     }
 }
 
-void CHelpDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
+void CHelpDlg::OnCommand(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::FirstPage:
         LoadHelpPage(0);
@@ -63,7 +63,7 @@ void CHelpDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint 
         LoadHelpPage(pages.Count() - 1);
         break;
     default:
-        CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
+        CDSView::OnCommand(message, first, second);
     }
 }
 

@@ -28,12 +28,12 @@ private:
     CGame game;
     uint cursor;
     CDynPtrArray resourceBanks;
-    CDSStreamReference<CDSAudioBank> defaultSoundBank;
+    CDSReference<CDSAudioBank> defaultSoundBank;
     CDsString commandLine;
     bool reopenLocalSession;
 public:
     enum { ClassId = 2000 };
-    virtual void CDSView_DispatchEvent(CDSEventRecord* event);
+    virtual void HandleEvent(CDSEventRecord* event);
     virtual void Render();
     static CBulanci* GetApp() { return static_cast<CBulanci*>(dsApp); }
     static CGame* __stdcall GetCurrentGame();
@@ -48,8 +48,8 @@ public:
     virtual void SetCommandLine(const wchar_t*);
     bool StartGameAndShowPostMatchScore();
     IDSStorage* OpenPackStream(CDsString path, int embedded, int throwOnError);
-    virtual void CDSApp_PreCreateHook();
-    virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
+    virtual void BeforeCreate();
+    virtual void OnCommand(ushort message, uint first, uint second);
     CBulanci();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual uint GetCursor(const int* point);

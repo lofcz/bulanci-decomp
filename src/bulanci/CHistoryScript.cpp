@@ -15,19 +15,19 @@ CDSInterfaceLink historyScriptResource(&historyScriptClass, &resourceInterface,
 
 extern "C" {
 CDSScript::Opcode historyOpcodes[] = {
-    &CHistoryScript::HhBuildStaticTextAuto,
-    &CHistoryScript::HhBuildStaticTextSized,
-    &CHistoryScript::HhBuildHistoryBitmapWidget,
-    &CHelpHistoryScript::HhSetStaticTextStyleAttrs,
-    &CHelpHistoryScript::HhPassFirstSubExpr,
-    &CHelpHistoryScript::HhSetByteFieldAt0x18,
-    &CHistoryScript::HhAddChildToParentView,
-    &CHistoryScript::HBuildHistoryMovieWidget
+    &CHistoryScript::CreateLabel,
+    &CHistoryScript::CreateTextBox,
+    &CHistoryScript::CreateBitmapView,
+    &CHelpHistoryScript::SetTextColors,
+    &CHelpHistoryScript::KeepFirst,
+    &CHelpHistoryScript::SetBitmapOpacity,
+    &CHistoryScript::AddChild,
+    &CHistoryScript::CreateMovieView
 };
 }
 
 CHistoryScript::CHistoryScript() : pageView(0) {
-    CDSScript_InstallOpcodeTable(FirstCustomOpcode, historyOpcodes,
+    InstallOpcodeTable(FirstCustomOpcode, historyOpcodes,
                                  sizeof(historyOpcodes) / sizeof(*historyOpcodes));
 }
 
@@ -39,7 +39,7 @@ void* __cdecl CHistoryScript::CreateObject() {
     return new CHistoryScript;
 }
 
-int CHistoryScript::HhBuildStaticTextAuto(CDSScript* script) {
+int CHistoryScript::CreateLabel(CDSScript* script) {
     CDSScript& stream = *script;
     int x = stream.ReadSubExpr();
     int y = stream.ReadSubExpr();
@@ -49,7 +49,7 @@ int CHistoryScript::HhBuildStaticTextAuto(CDSScript* script) {
     return ScriptValue(widget);
 }
 
-int CHistoryScript::HhBuildStaticTextSized(CDSScript* script) {
+int CHistoryScript::CreateTextBox(CDSScript* script) {
     CDSScript& stream = *script;
     ViewRect area;
     area.topLeft.x = stream.ReadSubExpr();
@@ -63,7 +63,7 @@ int CHistoryScript::HhBuildStaticTextSized(CDSScript* script) {
     return ScriptValue(widget);
 }
 
-int CHistoryScript::HhBuildHistoryBitmapWidget(CDSScript* script) {
+int CHistoryScript::CreateBitmapView(CDSScript* script) {
     CDSScript& stream = *script;
     CDSImage::Point origin;
     origin.x = stream.ReadSubExpr();
@@ -72,7 +72,7 @@ int CHistoryScript::HhBuildHistoryBitmapWidget(CDSScript* script) {
     return ScriptValue(new CDSBitmap(origin.x, origin.y, image));
 }
 
-int CHistoryScript::HBuildHistoryMovieWidget(CDSScript* script) {
+int CHistoryScript::CreateMovieView(CDSScript* script) {
     CDSScript& stream = *script;
     int x = stream.ReadSubExpr();
     int y = stream.ReadSubExpr();
@@ -82,14 +82,14 @@ int CHistoryScript::HBuildHistoryMovieWidget(CDSScript* script) {
     return ScriptValue(new CMovieView(x, y, fallbackImageId, posterId, movieId));
 }
 
-int CHistoryScript::HhAddChildToParentView(CDSScript* script) {
+int CHistoryScript::AddChild(CDSScript* script) {
     CHistoryScript* history = static_cast<CHistoryScript*>(script);
     CDSView* child = history->ReadPointer<CDSView>();
     history->pageView->AddChild(child);
     return ScriptValue(child);
 }
 
-void CHistoryScript::SetBoundParentView(CDSView* parent) {
+void CHistoryScript::SetPageView(CDSView* parent) {
     pageView = parent;
 }
 

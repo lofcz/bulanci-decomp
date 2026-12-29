@@ -31,7 +31,7 @@ CDSException::CDSException(uint code, uint textId, uchar deleteOnRelease) {
     messageIndex = textId;
 }
 
-const wchar_t* CDSException::CDSException_GetMessageW() {
+const wchar_t* CDSException::GetMessageText() {
     if (!cachedMessage) {
         const wchar_t* format = gameTexts[messageIndex];
         if (format) {
@@ -44,11 +44,11 @@ const wchar_t* CDSException::CDSException_GetMessageW() {
     return cachedMessage;
 }
 
-void CDSApiException::CDSApiException_ThrowFromGetLastError() {
+void CDSApiException::ThrowLastError() {
     throw new CDSApiException();
 }
 
-void CDSApiException::CDSApiException_ThrowFromWin32(uint code) {
+void CDSApiException::ThrowFromWin32(uint code) {
     throw new CDSApiException(code);
 }
 

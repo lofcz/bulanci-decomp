@@ -21,7 +21,7 @@ public:
     virtual void SaveViewData(void* data);
 
     virtual void OnEvent(ushort message, uint first, uint second);
-    void CColorSwitch_SetSelected(uchar value);
+    void SetSelected(uchar value);
     virtual void LoadViewData(const void* data);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void Render();

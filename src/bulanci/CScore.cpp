@@ -51,12 +51,12 @@ int __cdecl CScore::ComparePlayers(const void* left, const void* right) {
     return static_cast<const RankedPlayer*>(right)->score - static_cast<const RankedPlayer*>(left)->score;
 }
 
-bool CScore::CDSView_OnKeyDown(uchar key, bool systemKey) {
+bool CScore::OnKeyDown(uchar key, bool systemKey) {
     if (!systemKey && (key == VK_ESCAPE || key == VK_RETURN)) {
         EndModal(CDSEventRecord::Cancel);
         return true;
     }
-    return CWindow::CDSView_OnKeyDown(key, systemKey);
+    return CWindow::OnKeyDown(key, systemKey);
 }
 
 ClassRegEntry* CScore::GetObjectClassTable() {
@@ -64,7 +64,7 @@ ClassRegEntry* CScore::GetObjectClassTable() {
 }
 
 CScore::~CScore() {
-    scoreMusic->CDSAudioPlayer_Stop(true);
+    scoreMusic->Stop(true);
 }
 
 void* __cdecl CScore::Create() {
@@ -83,7 +83,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
     qsort(order, count, sizeof(order[0]), ComparePlayers);
     CScoreItem* newScore = NULL;
     if (game->PlayerCount() == 1)
-        newScore = game->CGame_GetOrCreateLevelScore();
+        newScore = game->RecordLevelScore();
 
     IDSStorage* resources = dsApp->resources;
     CDSImage::RasterRef image;
@@ -104,13 +104,13 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         if (game->PlayerCount() == 1 && !newScore)
             place = NoRecordPlace;
         for (int track = 0; track < TracksPerPlace; ++track) {
-            CDSStreamReference<IDSVideoSource> sequence(
+            CDSReference<IDSVideoSource> sequence(
                 resources->GetResource(scoreSequences[place * TracksPerPlace + track], NULL), videoSourceInterface);
             animation->BindSequence(sequence);
         }
         if (game->PlayerCount() == 1)
             place = 0;
-        CGame::BuildTeamPaletteLut(palette, game->GetPlayerColor(slot));
+        CGame::BuildPlayerPalette(palette, game->GetPlayerColor(slot));
         animation->SetTrack(rand() * TracksPerPlace / (RAND_MAX + 1), IDSAnim::PlayOnShow, palette);
         int y = scoreTop[place] - NameOffset;
         if (i + 1 < count && order[i + 1].score < order[i].score)
@@ -147,7 +147,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
                 CStaticText* marker = new CStaticText(ViewRect(scoreLeft[i] + MarkerOffset, y,
                     scoreLeft[i] + standWidth + MarkerOffset, y + LabelHeight),
                     L"\x1f", 1, CenterText, CStaticText::DefaultFont);
-                marker->CStaticText_SetStyle(colors, 2);
+                marker->SetColors(colors, 2);
                 marker->UseGlyphColors();
                 AddChild(marker);
                 CStaticText* number = new CStaticText(ViewRect(scoreLeft[i] + CountOffset, y,
@@ -193,10 +193,10 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
                 ++rank;
         }
     }
-    CDSStreamReference<IDSVideoSource> overlay(
+    CDSReference<IDSVideoSource> overlay(
         resources->GetResource(ScoreOverlay, NULL), videoSourceInterface);
     AddChild(new CAnim(120, 50, overlay, IDSAnim::PlayOnShow));
     scoreMusic.Reset(CDSAudioBank::TriggerBankSample(CDSAudioPlayer::MusicChannel, NULL,
         CDSAudioBank::ScoreSample, 0, NULL, true));
-    scoreMusic->CDSAudioPlayer_Play(false);
+    scoreMusic->Play(false);
 }

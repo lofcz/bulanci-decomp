@@ -5,7 +5,7 @@
 
 class _Globals {
 public:
-    static int WidgetStateFlags_ToTintColor(ushort flags);
+    static int GetControlTextColor(ushort flags);
     static int RandomRange(int lower, int upper);
     static void TriggerSoundEffect(int sound, uchar kind, const RECT* bounds);
     static int ComputeSpatialPan(const RECT* bounds);

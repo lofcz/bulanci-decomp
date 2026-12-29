@@ -12,21 +12,21 @@
 
 ClassRegEntry pauseDlgClass(CPauseDlg::ClassId, &windowClass, CPauseDlg::CreateObject);
 
-bool CPauseDlg::CDSView_OnKeyDown(uchar key, bool systemKey) {
+bool CPauseDlg::OnKeyDown(uchar key, bool systemKey) {
     if (!systemKey && key == VK_ESCAPE) {
-        game->SetLocalMidGameStatus(false);
+        game->SetLocalPauseState(false);
         return true;
     }
-    return CWindow::CDSView_OnKeyDown(key, systemKey);
+    return CWindow::OnKeyDown(key, systemKey);
 }
 
 void CPauseDlg::ShowSetup() {
-    const uchar wasPaused = game->GetPlayerMidGameStatus(game->LocalSlot());
+    const uchar wasPaused = game->GetPeerPauseState(game->LocalSlot());
     if (!wasPaused)
-        game->SetLocalMidGameStatus(true);
+        game->SetLocalPauseState(true);
     static_cast<CBulanci*>(dsApp)->ShowSetupDialog(this);
     if (!wasPaused)
-        game->SetLocalMidGameStatus(false);
+        game->SetLocalPauseState(false);
 }
 
 void CPauseDlg::OnEvent(ushort message, uint slot, uint paused) {
@@ -57,7 +57,7 @@ void CPauseDlg::OnEvent(ushort message, uint slot, uint paused) {
         int pausedPlayers = 0;
         uchar remaining = game->SlotCount();
         while (remaining) {
-            if (game->GetPlayerMidGameStatus(--remaining))
+            if (game->GetPeerPauseState(--remaining))
                 ++pausedPlayers;
         }
         if (paused) {
@@ -71,13 +71,13 @@ void CPauseDlg::OnEvent(ushort message, uint slot, uint paused) {
     }
 }
 
-void CPauseDlg::CDSApp_RouteSyntheticCloseEvent(ushort command, uint first, uint second) {
+void CPauseDlg::OnCommand(ushort command, uint first, uint second) {
     switch (command) {
     case GameEvent::Pause:
-        game->SetLocalMidGameStatus(true);
+        game->SetLocalPauseState(true);
         return;
     case GameEvent::Resume:
-        game->SetLocalMidGameStatus(false);
+        game->SetLocalPauseState(false);
         return;
     case GameEvent::Setup:
         ShowSetup();
@@ -90,7 +90,7 @@ void CPauseDlg::CDSApp_RouteSyntheticCloseEvent(ushort command, uint first, uint
         parent->PostEvent(CDSEventRecord::Command, command, 0, 0);
         break;
     }
-    CDSView::CDSApp_RouteSyntheticCloseEvent(command, first, second);
+    CDSView::OnCommand(command, first, second);
 }
 
 ClassRegEntry* CPauseDlg::GetObjectClassTable() {

@@ -15,7 +15,7 @@ public:
         return text.Data() ? text.Data() : emptyControlText;
     }
 
-    typedef CDSStreamReference<CDSFont> FontReference;
+    typedef CDSReference<CDSFont> FontReference;
     typedef CDSFont::TextStyle TextStyle;
 private:
     FontReference font;
@@ -28,7 +28,7 @@ public:
     void SetLabel(CDsString text);
     void SetLayout(int charSpacing, int lineSpacing);
     static void* __cdecl CreateObject();
-    void CStaticText_SetStyle(uint* colors, int count);
+    void SetColors(uint* colors, int count);
     CStaticText();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CStaticText();

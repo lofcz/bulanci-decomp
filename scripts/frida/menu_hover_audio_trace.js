@@ -11,7 +11,7 @@
 //      enter / leave / hover-track / sample-trigger event occur?
 //   4. Does retail STOP an in-flight hover sample when a new hover
 //      starts (voice-stealing), or does it genuinely let multiple
-//      hover voices mix? -> hook CDSAudioPlayer_Play / _Stop and check
+//      hover voices mix? -> hook Play / _Stop and check
 //      whether Stop is ever called on a tracked player with
 //      `fromInsidePlay == false` AND `sampleCursor_0x28 < byteLen`.
 //      Such an event would be a smoking gun for voice-stealing; its
@@ -80,23 +80,23 @@ function abs(va) { return ptr(va).add(SLIDE); }
 // All addresses double-checked via `ghidra-mcp.get_function_by_address`.
 //   CSwitch_OnMouseEnter   @ 0x00424cf0  (16-byte tail-call thunk)
 //   CSwitch_OnMouseLeave   @ 0x00424d10  (16-byte tail-call thunk)
-//   CSwitch_PlayIdleTrack  @ 0x00423ef0  (46-byte function)
+//   PlayIdleTrack  @ 0x00423ef0  (46-byte function)
 //   CSwitch_PlayHoverTrack @ 0x00423f20  (77-byte function)  <-- WAS WRONG ONCE
 //   TriggerBankSample      @ 0x00422430
-//   CDSAudioPlayer_Init    @ 0x0043a760
-//   CDSAudioPlayer_Play    @ 0x0043a9d0
-//   CDSAudioPlayer_Stop    @ 0x0043a4a0
+//   Init    @ 0x0043a760
+//   Play    @ 0x0043a9d0
+//   Stop    @ 0x0043a4a0
 //   Scheduler_ArmSlot      @ 0x0042f300  (was FUN_0042f300)
 //   Scheduler_AckSlot      @ 0x0042f330  (was FUN_0042f330)
 const ADDR = {
     CSwitch_OnMouseEnter:   abs(0x00424cf0),
     CSwitch_OnMouseLeave:   abs(0x00424d10),
-    CSwitch_PlayIdleTrack:  abs(0x00423ef0),
+    PlayIdleTrack:  abs(0x00423ef0),
     CSwitch_PlayHoverTrack: abs(0x00423f20),
     TriggerBankSample:      abs(0x00422430),
-    CDSAudioPlayer_Init:    abs(0x0043a760),
-    CDSAudioPlayer_Play:    abs(0x0043a9d0),
-    CDSAudioPlayer_Stop:    abs(0x0043a4a0),
+    Init:    abs(0x0043a760),
+    Play:    abs(0x0043a9d0),
+    Stop:    abs(0x0043a4a0),
     Scheduler_ArmSlot:      abs(0x0042f300),
     Scheduler_AckSlot:      abs(0x0042f330),
     g_dwElapsedMs:          abs(0x004b3bd8),
@@ -105,12 +105,12 @@ const ADDR = {
 console.error(`[+] menu_hover_audio_trace.js loaded: ${MOD.name} @ ${MODULE_BASE} (slide=${SLIDE.toInt32()})`);
 console.error(`[+] CSwitch_OnMouseEnter      @ ${ADDR.CSwitch_OnMouseEnter}`);
 console.error(`[+] CSwitch_OnMouseLeave      @ ${ADDR.CSwitch_OnMouseLeave}`);
-console.error(`[+] CSwitch_PlayIdleTrack     @ ${ADDR.CSwitch_PlayIdleTrack}`);
+console.error(`[+] PlayIdleTrack     @ ${ADDR.PlayIdleTrack}`);
 console.error(`[+] CSwitch_PlayHoverTrack    @ ${ADDR.CSwitch_PlayHoverTrack}`);
 console.error(`[+] TriggerBankSample         @ ${ADDR.TriggerBankSample}`);
-console.error(`[+] CDSAudioPlayer_Init       @ ${ADDR.CDSAudioPlayer_Init}`);
-console.error(`[+] CDSAudioPlayer_Play       @ ${ADDR.CDSAudioPlayer_Play}`);
-console.error(`[+] CDSAudioPlayer_Stop       @ ${ADDR.CDSAudioPlayer_Stop}`);
+console.error(`[+] Init       @ ${ADDR.Init}`);
+console.error(`[+] Play       @ ${ADDR.Play}`);
+console.error(`[+] Stop       @ ${ADDR.Stop}`);
 console.error(`[+] Scheduler_ArmSlot         @ ${ADDR.Scheduler_ArmSlot}`);
 console.error(`[+] Scheduler_AckSlot         @ ${ADDR.Scheduler_AckSlot}`);
 
@@ -125,7 +125,7 @@ let pendingTriggerSlot = null;
 
 // Map<playerPtrString, {kind, slot, createdAt}> -- every player that
 // originated from a TriggerBankSample for a slot we care about.
-// Populated in CDSAudioPlayer_Init.onEnter, consulted from Play/Stop
+// Populated in Init.onEnter, consulted from Play/Stop
 // hooks to decide whether to emit and what label to attach.
 const trackedPlayers = new Map();
 
@@ -238,7 +238,7 @@ Process.setExceptionHandler(function (details) {
 //      eligible (idle state == 0). If we see this event, retail decided
 //      to play the hover sample.
 //
-// CSwitch_PlayIdleTrack (0x00423ef0):
+// PlayIdleTrack (0x00423ef0):
 //   Counterpart to PlayHoverTrack; mouse-leave path.
 //
 // CSwitch_OnMouseLeave (0x00424d10):
@@ -264,8 +264,8 @@ hookFastcallThis(ADDR.CSwitch_OnMouseLeave, "CSwitch_OnMouseLeave", function (sw
 hookFastcallThis(ADDR.CSwitch_PlayHoverTrack, "CSwitch_PlayHoverTrack", function (sw) {
     emit("CSwitch_PlayHoverTrack", { sw: switchInfo(sw) });
 });
-hookFastcallThis(ADDR.CSwitch_PlayIdleTrack, "CSwitch_PlayIdleTrack", function (sw) {
-    emit("CSwitch_PlayIdleTrack", { sw: switchInfo(sw) });
+hookFastcallThis(ADDR.PlayIdleTrack, "PlayIdleTrack", function (sw) {
+    emit("PlayIdleTrack", { sw: switchInfo(sw) });
 });
 
 // ─────────────────────────────────────────── TriggerBankSample
@@ -276,11 +276,11 @@ hookFastcallThis(ADDR.CSwitch_PlayIdleTrack, "CSwitch_PlayIdleTrack", function (
 //   slot 0x1b -> Start click voice cue
 //   slot 0x18 -> History click voice cue
 //   slot 0x19 -> Quit click voice cue
-//   slot 0x1a -> X-button exit (DispatchHotkey)
-//   slot 0x1c -> F12 (DispatchHotkey)
+//   slot 0x1a -> X-button exit (CloseAfterSound)
+//   slot 0x1c -> F12 (CloseAfterSound)
 //
 // pendingTriggerSlot links this call to the immediately nested
-// CDSAudioPlayer_Init hook below; the chain is single-threaded so the
+// Init hook below; the chain is single-threaded so the
 // state machine is race-free.
 Interceptor.attach(ADDR.TriggerBankSample, {
     onEnter(args) {
@@ -311,9 +311,9 @@ Interceptor.attach(ADDR.TriggerBankSample, {
     },
 });
 
-// ─────────────────────────────────────────── CDSAudioPlayer_Init
+// ─────────────────────────────────────────── Init
 //
-// __thiscall CDSAudioPlayer_Init(this, sample, flags, eventTarget,
+// __thiscall Init(this, sample, flags, eventTarget,
 //                                categoryOrTarget)
 //   - Read default volumePercent at +0x54 (retail engine units: 0..100).
 //   - Read category pointer at +0x4c.
@@ -322,7 +322,7 @@ Interceptor.attach(ADDR.TriggerBankSample, {
 // We only emit for Init calls that came from a TriggerBankSample we
 // care about (pendingTriggerSlot != null), so background-music Init
 // calls never touch our reads.
-Interceptor.attach(ADDR.CDSAudioPlayer_Init, {
+Interceptor.attach(ADDR.Init, {
     onEnter(args) {
         try {
             if (pendingTriggerSlot === null) { this.trace = false; return; }
@@ -334,7 +334,7 @@ Interceptor.attach(ADDR.CDSAudioPlayer_Init, {
             this.eventTarget = ptr(args[2]);
         } catch (e) {
             this.trace = false;
-            emit("hook_error", { hook: "CDSAudioPlayer_Init.onEnter", error: String(e) });
+            emit("hook_error", { hook: "Init.onEnter", error: String(e) });
         }
     },
     onLeave() {
@@ -357,7 +357,7 @@ Interceptor.attach(ADDR.CDSAudioPlayer_Init, {
                 slot:      this.slot,
                 createdAt: nowMs(),
             });
-            emit("CDSAudioPlayer_Init", {
+            emit("Init", {
                 kind:                       TRACE_SLOTS[this.slot],
                 slot:                       this.slot,
                 player:                     hex(p),
@@ -370,19 +370,19 @@ Interceptor.attach(ADDR.CDSAudioPlayer_Init, {
                 liveTrackedCount:           trackedPlayers.size,
             });
         } catch (e) {
-            emit("hook_error", { hook: "CDSAudioPlayer_Init.onLeave", error: String(e) });
+            emit("hook_error", { hook: "Init.onLeave", error: String(e) });
         }
     },
 });
 
-// ─────────────────────────────────────────── CDSAudioPlayer_Play
+// ─────────────────────────────────────────── Play
 //
 // __thiscall, ECX = this. param_1 is the play-flags byte. We emit
 // only for players we tagged in Init above. The first thing inside
 // Play is a `Stop(this, 1)` -- harmless for freshly created players
 // because their +0x22 "active" byte is 0; we identify it from the
 // Stop hook by checking the return address (it lands inside Play).
-Interceptor.attach(ADDR.CDSAudioPlayer_Play, {
+Interceptor.attach(ADDR.Play, {
     onEnter() {
         try {
             const self = ptr(this.context.ecx);
@@ -391,7 +391,7 @@ Interceptor.attach(ADDR.CDSAudioPlayer_Play, {
             this.trace = true;
             this.self = self;
             this.tag = tag;
-            emit("CDSAudioPlayer_Play.enter", {
+            emit("Play.enter", {
                 kind:                       tag.kind,
                 slot:                       tag.slot,
                 player:                     hex(self),
@@ -401,13 +401,13 @@ Interceptor.attach(ADDR.CDSAudioPlayer_Play, {
             });
         } catch (e) {
             this.trace = false;
-            emit("hook_error", { hook: "CDSAudioPlayer_Play.onEnter", error: String(e) });
+            emit("hook_error", { hook: "Play.onEnter", error: String(e) });
         }
     },
     onLeave() {
         if (!this.trace) return;
         try {
-            emit("CDSAudioPlayer_Play.leave", {
+            emit("Play.leave", {
                 kind:                       this.tag.kind,
                 player:                     hex(this.self),
                 active_0x22:                readU8(this.self, 0x22),
@@ -415,16 +415,16 @@ Interceptor.attach(ADDR.CDSAudioPlayer_Play, {
                 cachedEffectiveVolume_0x50: readS32(this.self, 0x50),
             });
         } catch (e) {
-            emit("hook_error", { hook: "CDSAudioPlayer_Play.onLeave", error: String(e) });
+            emit("hook_error", { hook: "Play.onLeave", error: String(e) });
         }
     },
 });
 
-// ─────────────────────────────────────────── CDSAudioPlayer_Stop
+// ─────────────────────────────────────────── Stop
 //
 // __thiscall, ECX = this. We emit ONLY when:
 //   (a) `this` is a tracked menu player AND
-//   (b) the call did not originate inside CDSAudioPlayer_Play's first
+//   (b) the call did not originate inside Play's first
 //       instruction (that Stop is a no-op cleanup for freshly created
 //       players and would just flood the log).
 //
@@ -433,9 +433,9 @@ Interceptor.attach(ADDR.CDSAudioPlayer_Play, {
 // CSwitch is currently active, retail is doing voice-stealing.
 // If the only Stop calls we see are post-Init from inside Play
 // itself, retail genuinely allows overlap (no stealing).
-const PLAY_BODY_START = ADDR.CDSAudioPlayer_Play;
-const PLAY_BODY_END   = ADDR.CDSAudioPlayer_Play.add(0x93); // body 0x0043a9d0..0x0043aa62
-Interceptor.attach(ADDR.CDSAudioPlayer_Stop, {
+const PLAY_BODY_START = ADDR.Play;
+const PLAY_BODY_END   = ADDR.Play.add(0x93); // body 0x0043a9d0..0x0043aa62
+Interceptor.attach(ADDR.Stop, {
     onEnter(args) {
         try {
             const self = ptr(this.context.ecx);
@@ -447,7 +447,7 @@ Interceptor.attach(ADDR.CDSAudioPlayer_Stop, {
             this.trace = true;
             this.self = self;
             this.tag = tag;
-            emit("CDSAudioPlayer_Stop.enter", {
+            emit("Stop.enter", {
                 kind:                this.tag.kind,
                 player:              hex(self),
                 drain:               args[0].toInt32() & 0xff,
@@ -459,20 +459,20 @@ Interceptor.attach(ADDR.CDSAudioPlayer_Stop, {
             });
         } catch (e) {
             this.trace = false;
-            emit("hook_error", { hook: "CDSAudioPlayer_Stop.onEnter", error: String(e) });
+            emit("hook_error", { hook: "Stop.onEnter", error: String(e) });
         }
     },
     onLeave() {
         if (!this.trace) return;
         try {
-            emit("CDSAudioPlayer_Stop.leave", {
+            emit("Stop.leave", {
                 kind:           this.tag.kind,
                 player:         hex(this.self),
                 active_0x22:    readU8(this.self, 0x22),
                 dsPlaying_0x21: readU8(this.self, 0x21),
             });
         } catch (e) {
-            emit("hook_error", { hook: "CDSAudioPlayer_Stop.onLeave", error: String(e) });
+            emit("hook_error", { hook: "Stop.onLeave", error: String(e) });
         }
     },
 });

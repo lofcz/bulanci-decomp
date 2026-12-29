@@ -17,7 +17,7 @@ bool IDSEventHandler::SendEvent(ushort category, ushort message, uint first, uin
     event.first = first;
     event.second = second;
     event.target = this;
-    CDSView_DispatchEvent(&event);
+    HandleEvent(&event);
     return true;
 }
 
@@ -25,7 +25,7 @@ bool IDSEventHandler::DispatchEvent(CDSEventRecord* event) {
     if (!AcceptsEvent(event->category))
         return false;
     event->target = this;
-    CDSView_DispatchEvent(event);
+    HandleEvent(event);
     return true;
 }
 
@@ -48,12 +48,12 @@ bool IDSEventHandler::PostEvent(ushort category, ushort message, uint first, uin
     event.first = first;
     event.target = this;
     event.second = second;
-    return eventQueue->CDSQueue_Push(&event);
+    return eventQueue->Push(&event);
 }
 
 bool IDSEventHandler::PostEvent(CDSEventRecord* event) {
     if (!AcceptsEvent(event->category))
         return false;
     event->target = this;
-    return eventQueue->CDSQueue_Push(event);
+    return eventQueue->Push(event);
 }

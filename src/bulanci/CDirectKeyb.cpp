@@ -6,7 +6,7 @@
 
 static inline void CheckInputResult(HRESULT result) {
     if (FAILED(result))
-        CDSSimpleException::CDSSimpleException_Throw(CDSException::DirectInputError, GameText::DirectInputError);
+        CDSSimpleException::Throw(CDSException::DirectInputError, GameText::DirectInputError);
 }
 
 CDirectKeyb::CDirectKeyb() {
@@ -44,12 +44,12 @@ void* __cdecl CDirectKeyb::CreateObject() {
     return new CDirectKeyb;
 }
 
-void CDirectKeyb::CDirectKeyb_PollKeyboard() {
+void CDirectKeyb::Poll() {
     memcpy(previous, current, sizeof(current));
     CheckInputResult(device->GetDeviceState(sizeof(current), current));
 }
 
-CDirectKeyb::KeyEdge CDirectKeyb::CDirectKeyb_GetKeyEdge(uchar scanCode) {
+CDirectKeyb::KeyEdge CDirectKeyb::GetKeyEdge(uchar scanCode) {
     if (current[scanCode] == previous[scanCode])
         return Unchanged;
     return (current[scanCode] & KeyDown) == KeyDown ? Pressed : Released;

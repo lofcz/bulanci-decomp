@@ -28,7 +28,7 @@ public:
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual ~IDSAudioSource();
     uint DurationMs() const;
-    virtual void GetSourceInfo() = 0;
+    virtual void Preload() = 0;
     virtual void* Open() = 0;
     virtual void Read(void** handle, void* buffer, uint size) = 0;
     virtual void Close(void* handle) = 0;

@@ -10,7 +10,7 @@ class CDSCollection;
 class IDSAudioSource;
 class CPauseDlg;
 
-extern CDSStreamReference<CDSAudioBank> effectsBank;
+extern CDSReference<CDSAudioBank> effectsBank;
 
 struct DangerZoneNode {
     enum { OpponentBitBase = 0x88 };
@@ -44,7 +44,7 @@ class CGaming : public CDSView, public IDSUpdated {
         BonusDelayMs = 25000, BonusLifetimeMs = 10000, WeaponDelayMs = 5000,
         TrainingWeaponDelayMs = 10000, VampireDelayMs = 7000
     };
-    CDSStreamReference<CDSAudioBank> soundBank;
+    CDSReference<CDSAudioBank> soundBank;
     CGame* game;
     CDSImage::RasterRef bulletFrames[ShotFrameCount];
     CGameView* objects[GameSlot::Count];
@@ -65,12 +65,12 @@ class CGaming : public CDSView, public IDSUpdated {
     int bonusState;
     uchar reservedBonusState;
     uchar registerMode;
-    CDSStreamReference<CLevelScript> script;
+    CDSReference<CLevelScript> script;
     CGameView* firstSortedEntity;
     CDSView* firstForegroundEntity;
     uint musicId;
-    CDSStreamReference<CDSAudioPlayer> musicPlayer, pauseAudio;
-    CDSStreamReference<IDSAudioSource> musicSource;
+    CDSReference<CDSAudioPlayer> musicPlayer, pauseAudio;
+    CDSReference<IDSAudioSource> musicSource;
     CDSImage::RasterRef preface;
     ushort pendingCloseCommand;
     int weaponCount;
@@ -99,7 +99,7 @@ public:
     void UpdateRoundState(CBulanek* actor);
     void SpawnPlayer(uchar slot, int color, int hits, int speed, int weapon);
     void SpawnPlayerAtSlot(uchar slot);
-    void SetAmbientMode(int mode);
+    void SetBonusState(int mode);
     void SendZoneEvent(DangerZoneNode* zone, bool entered);
     void FreeDangerZones();
     void DispatchZoneTransition(uint slot, DangerZoneNode* zone, bool entered);
@@ -129,15 +129,15 @@ public:
     IDSImage* LookupBulletFrameStrip(uchar direction, const CDSCollection* frames, uchar kind);
     CGameView* SpatialQuery(const CDSRect& proposed, const CDSRect& previous, CDSRect* overlap,
                                          bool includePrevious, bool excludeFlagged);
-    void PostTeamScoreHudEvent(uchar bonus, uchar player, uchar remote);
-    void PostOpposingHudEvent(uchar bonus, uchar player, uchar remote);
-    CGameView* CGaming_GetObjectAtSlotSafe(uchar slot);
-    virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
-    virtual bool CDSView_OnKeyUp(uchar key, bool systemKey);
-    CGameView* CGaming_GetObjectAtSlotUnchecked(uchar slot);
-    bool CGaming_IsRoundEndTransitionComplete();
+    void ShowBonus(uchar bonus, uchar player, uchar remote);
+    void HideBonus(uchar bonus, uchar player, uchar remote);
+    CGameView* FindEntity(uchar slot);
+    virtual bool OnKeyDown(uchar key, bool systemKey);
+    virtual bool OnKeyUp(uchar key, bool systemKey);
+    CGameView* EntityAt(uchar slot);
+    bool EndSoundsFinished();
     void PostRespawnForDeadPlayer();
-    int CGaming_CountActiveEntities();
+    int CountActiveEntities();
     int CountScriptOpponents();
     void UnregisterAndRemoveObject(CGameView* entity);
     void ClearAllEntities();
@@ -152,8 +152,8 @@ public:
     void CollectPauseTimers(CDynPtrArray* entries);
     virtual ~CGaming();
     virtual void OnShow(uchar shown);
-    void RunPreMatchModal();
-    virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
+    void RunPauseDialog();
+    virtual void OnCommand(ushort message, uint first, uint second);
     void SpawnRandomPickup();
     void DestroyObjectAtSlot(uchar slot);
 
@@ -167,17 +167,17 @@ public:
     void RespawnPlayer(CBulanek* actor);
     virtual void OnEvent(ushort message, uint first, uint second);
 
-    void CGaming_SetEntityRegisterMode(uchar mode);
+    void SetInsertLayer(uchar mode);
     void UpdateScoreHud(CBulanek* actor);
-    int CExplosion_CollectEntitiesInBlastRect(const RECT* area, CGameView** hits, char excludeFireThrough);
+    int CollectEntitiesInRect(const RECT* area, CGameView** hits, char excludeFireThrough);
     void InsertEntityByDepth(CGameView* entity);
     void OnPlayerCollectItem(CBulanek* actor, CGameView* item, uint kind);
     void PlaceAtSafeLocation(CGameView* actor);
     void RegisterEntity(CGameView* entity);
     void CreateAnimation(CAnim** result, uint resourceId, bool registerEntity);
     bool CreateTeleportPair(CBulanek* actor, int x, int y, bool force);
-    int CExplosion_CollectLandminesInBlastRect(const RECT* area, CGameView** hits);
-    void CGaming_AddEntity(CGameView* entity, uchar layer);
+    int CollectMinesInRect(const RECT* area, CGameView** hits);
+    void AddEntity(CGameView* entity, uchar layer);
     DangerZoneNode* AppendDangerZoneNode(uint id, const CDSRect* area, uint flags, CGameView* owner);
     void LoadBackgroundMusic(const CDsString& path);
     void SetMusicAndSoundBank(uint music, uint bank);

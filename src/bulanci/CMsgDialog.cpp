@@ -43,5 +43,5 @@ void* CMsgDialog::CreateObject() {
 
 ushort CMsgDialog::ShowModal(CDsString text) {
     CMsgDialog dialog(text, OkButton);
-    return dialog.CDSView_DoModal(dsApp);
+    return dialog.DoModal(dsApp);
 }

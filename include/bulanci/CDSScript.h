@@ -46,7 +46,7 @@ public:
     int SetBytecodeIP(int offset);
     int GetGlobalVar(int index);
     void SetGlobalVar(int index, int value);
-    void CDSScript_InstallOpcodeTable(int first, Opcode* table, int count);
+    void InstallOpcodeTable(int first, Opcode* table, int count);
     int Run(uint target, int argumentCount, int* args);
     int CallExport(int index, int argumentCount, int* args);
 

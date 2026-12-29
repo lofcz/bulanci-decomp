@@ -17,7 +17,7 @@ void CColorSet::SaveViewData(void* data) {
 void CColorSet::Render() {
     const RECT& rect = screenBounds;
     ushort state = viewFlags & Focused;
-    int tint = _Globals::WidgetStateFlags_ToTintColor(state);
+    int tint = _Globals::GetControlTextColor(state);
     IDSImage* canvas = dsApp->GetBackBuffer();
     palette->opacity = static_cast<uchar>(tint);
     CDSRect area(0, 0, 0, 0);

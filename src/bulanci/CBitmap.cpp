@@ -84,7 +84,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     const uint* tracks = playerTracks;
     if (vampire)
         tracks = vampireTracks;
-    CDSStreamReference<CDSFlxFile> track;
+    CDSReference<CDSFlxFile> track;
     previousWeaponImage = NULL;
     death = NULL;
     risingGhost = NULL;
@@ -129,7 +129,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     gaming = NULL;
     player.SetCurrentTrack(direction, false);
     if (speedPercent != NormalSpeedPercent)
-        player.TM_SetFrameDelayOverrideMs(static_cast<uint>(ScaledDelayMs(47.25)));
+        player.SetFrameDelayMs(static_cast<uint>(ScaledDelayMs(47.25)));
     IDSImage* frame = player.GetFrame();
     collision = ViewRect(CollisionInset, CollisionTop, frame->dimensions.x - CollisionInset, frame->dimensions.y);
     active = true;
@@ -137,25 +137,25 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     frame->AddRef();
     image = frame;
     image->Subscribe(this);
-    CGame::BuildTeamPaletteLut(static_cast<uint*>(image->GetPaletteBuffer()), color);
+    CGame::BuildPlayerPalette(static_cast<uint*>(image->GetPaletteBuffer()), color);
     player.BeginCurrentTrackPlayback();
     EnableEvents(CDSEventRecord::Notify);
 
     const uint flags = EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat;
-    Scheduler_RegisterEventSlot(ReloadTimer, game->PlayerCount() == 1 ? SoloReloadStepMs : MultiplayerReloadStepMs, flags);
+    RegisterEventSlot(ReloadTimer, game->PlayerCount() == 1 ? SoloReloadStepMs : MultiplayerReloadStepMs, flags);
     if (vampire) {
-        Scheduler_RegisterEventSlot(WanderTimer, 0, flags);
-        Scheduler_RegisterEventSlot(AimTimer, 0, flags);
-        Scheduler_RegisterEventSlot(FadeTimer, FadeStepMs, flags);
+        RegisterEventSlot(WanderTimer, 0, flags);
+        RegisterEventSlot(AimTimer, 0, flags);
+        RegisterEventSlot(FadeTimer, FadeStepMs, flags);
     } else if (opponent) {
-        Scheduler_RegisterEventSlot(WanderTimer, 0, flags);
-        Scheduler_RegisterEventSlot(AimTimer, 0, flags);
+        RegisterEventSlot(WanderTimer, 0, flags);
+        RegisterEventSlot(AimTimer, 0, flags);
     } else if (playerSlot > GameSlot::LastPlayer) {
-        Scheduler_RegisterEventSlot(TeleportTimer, 0, flags);
+        RegisterEventSlot(TeleportTimer, 0, flags);
     }
 }
 
-void CGameView::CGameView_InitGamingFields() {
+void CGameView::InitEntity() {
     depthSorted = false;
     active = false;
     fireThrough = false;
@@ -223,14 +223,14 @@ CShot::CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction,
     expired = false;
     activePellets = (1 << PelletCount) - 1;
     SetDepthOffset(ShotDepth);
-    Scheduler_RegisterEventSlot(FlightTimer, FlightStepMs, EventSlot::TrackTime | EventSlot::Repeat);
+    RegisterEventSlot(FlightTimer, FlightStepMs, EventSlot::TrackTime | EventSlot::Repeat);
     CDSRect overlap(0, 0, 0, 0);
     CGameView* target = world->SpatialQuery(bounds, bounds, &overlap, true, true);
     if (target) {
         ResolveHit(target, world);
         expired = true;
         Hide();
-        Scheduler_SuspendSlot(FlightTimer);
+        SuspendSlot(FlightTimer);
     }
     if (shotType >= Burst)
         spread = rand() * (2 * MaxSpread + 1) / (RAND_MAX + 1) - MaxSpread;
@@ -241,7 +241,7 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
     bool teleported = false;
     CGaming::ShotOrigin muzzle;
     if (kind == Mine && time == 0) {
-        gaming->CGaming_AddEntity(new CMina(owner), GameLayer::ByDepth);
+        gaming->AddEntity(new CMina(owner), GameLayer::ByDepth);
         owner->DecrementWeaponAmmo();
         if (owner->GetSlot() > GameSlot::LastPlayer) {
             owner->TeleportTo(-1, -1, false);
@@ -251,7 +251,7 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
     if (kind == MachineGun && time < EndOfTrack) {
         uchar direction = owner->GetFacing();
         SetMuzzlePosition(muzzle, owner, machineGunMuzzleOffsets, direction);
-        gaming->CGaming_AddEntity(
+        gaming->AddEntity(
             new CShot(muzzle, gaming, direction, owner->GetSlot(),
                       static_cast<uchar>(time + CShot::Burst), NULL), GameLayer::ByDepth);
         PlaySound(time < BurstEndFrame ? MachineGunFire : MachineGunEnd);
@@ -260,7 +260,7 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
         owner->DecrementWeaponAmmo();
         uchar direction = owner->GetFacing();
         SetMuzzlePosition(muzzle, owner, rocketMuzzleOffsets, direction);
-        gaming->CGaming_AddEntity(
+        gaming->AddEntity(
             new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Rocket, NULL),
             GameLayer::ByDepth);
         PlaySound(RocketFire);

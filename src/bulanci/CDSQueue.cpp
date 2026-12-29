@@ -10,7 +10,7 @@ void CDSQueue::InitializeRecords(CDSEventRecord* records, uint count) {
     }
 }
 
-bool CDSQueue::CDSQueue_Push(const CDSEventRecord* event) {
+bool CDSQueue::Push(const CDSEventRecord* event) {
     if (count < capacity) {
         int tail = head + count;
         if (tail >= capacity)
@@ -94,7 +94,7 @@ void CDSQueue::DispatchOneEvent() {
         CDSEventRecord event;
         eventQueue->Pop(&event);
         if (event.target)
-            event.target->CDSView_DispatchEvent(&event);
+            event.target->HandleEvent(&event);
     }
 }
 

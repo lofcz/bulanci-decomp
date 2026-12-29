@@ -22,14 +22,14 @@ public:
     static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
-    void CStartGame1_ApplyHostJoinVisibility();
-    void CStartGame1_ApplyJoinModeVisibility(uchar mode);
+    void UpdateConnectionVisibility();
+    void UpdateSessionMode(uchar mode);
     virtual void OnTimer(uint index);
-    virtual void CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second);
-    virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
-    void CStartGame1_BuildUi(bool redraw);
+    virtual void OnBroadcast(ushort message, uint first, uint second);
+    virtual void OnCommand(ushort message, uint first, uint second);
+    void CreateControls(bool redraw);
     CStartGame1() : CWindow(ViewRect(250, 60, 760, 560), false) {
-        CStartGame1_BuildUi(false);
+        CreateControls(false);
     }
     virtual ClassRegEntry* GetObjectClassTable();
 

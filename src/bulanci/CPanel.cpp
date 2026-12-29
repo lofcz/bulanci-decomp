@@ -47,7 +47,7 @@ CPanel::CPanel(CGame* owner) {
         AddChild(new CDSBitmap(playerPanelLeft[i] + FrameLeft, FrameTop, frame));
         portraits[i] = new CBulPicture(playerPanelLeft[i] + FrameLeft + PortraitInset,
             FrameTop + PortraitInset, i, PortraitImage);
-        portraits[i]->CBulPicture_ApplyTeamPalette(game->GetPlayerColor(i));
+        portraits[i]->ApplyPlayerPalette(game->GetPlayerColor(i));
         CBulPicture* portrait = portraits[i];
         AddChild(portrait);
         eliminatedIndicators[i] = NULL;
@@ -62,7 +62,7 @@ CPanel::CPanel(CGame* owner) {
         pauseCovers[i]->Hide();
         AddChild(pauseLabels[i] = new CStaticText(area, gameTexts[GameText::PauseLabel],
             1, CenterText, CStaticText::DefaultFont));
-        pauseLabels[i]->CStaticText_SetStyle(&statusColors[0].value, 2);
+        pauseLabels[i]->SetColors(&statusColors[0].value, 2);
         pauseLabels[i]->UseGlyphColors();
         pauseLabels[i]->Hide();
         AddChild(ammoCounters[i] = new CShotCounter(area.left, area.bottom + PanelGap));
@@ -75,7 +75,7 @@ CPanel::CPanel(CGame* owner) {
     CDsString text;
     AddChild(timerLabel = new CStaticText(ViewRect(358, 45, 444, 95), text,
         1, CenterText, CStaticText::ButtonFont));
-    timerLabel->CStaticText_SetStyle(&timerColors[0].value, CStaticText::StyleColorCount);
+    timerLabel->SetColors(&timerColors[0].value, CStaticText::StyleColorCount);
     EnableEvents(CDSEventRecord::Notify | CDSEventRecord::Broadcast);
 }
 
@@ -110,7 +110,7 @@ void CPanel::UpdatePlayerAmmoStrip(CBulanek* actor) {
 void CPanel::OnEvent(ushort message, uint first, uint second) {
     if (message == GameEvent::PauseState) {
         for (uchar i = 0; i < playerCount; ++i) {
-            if (game->GetPlayerMidGameStatus(game->CGame_FindPlayerSlot(i))) {
+            if (game->GetPeerPauseState(game->FindPeerForPlayer(i))) {
                 pauseCovers[i]->Show();
                 pauseLabels[i]->Show();
             } else {
@@ -133,7 +133,7 @@ void CPanel::OnShow(uchar shown) {
     CDSView::OnShow(shown);
     if (shown) {
         for (uchar slot = 0; slot < playerCount; ++slot) {
-            portraits[slot]->CBulPicture_ApplyTeamPalette(game->GetPlayerColor(slot));
+            portraits[slot]->ApplyPlayerPalette(game->GetPlayerColor(slot));
             names[slot]->SetLabel(game->GetPlayerName(slot));
         }
     }

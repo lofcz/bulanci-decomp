@@ -19,7 +19,7 @@ ClassRegEntry* CDSCollection::GetObjectClassTable() {
     return &collectionClass;
 }
 
-void CDSCollection::CDSCollection_Resize(int size, bool release) {
+void CDSCollection::Resize(int size, bool release) {
     if (size == capacity)
         return;
     if (count > size) {
@@ -36,9 +36,9 @@ void CDSCollection::CDSCollection_Resize(int size, bool release) {
 void CDSCollection::EnsureCapacity(int size) {
     if (size > capacity) {
         if (growth <= 0)
-            CDSSimpleException::CDSSimpleException_Throw(
+            CDSSimpleException::Throw(
                 CDSSimpleException::CollectionError, GameText::CannotAddItem);
-        CDSCollection_Resize((size / growth + 1) * growth, true);
+        Resize((size / growth + 1) * growth, true);
     }
 }
 
@@ -59,28 +59,28 @@ void CDSCollection::Serialize(IDSStream* stream) {
 }
 
 CDSCollection::~CDSCollection() {
-    CDSCollection_Resize(0, true);
+    Resize(0, true);
 }
 
 void CDSCollection::Deserialize(IDSStream* stream) {
-    CDSCollection_Resize(0, true);
+    Resize(0, true);
     int size;
     stream->ReadBytes(&size, sizeof(size));
     stream->ReadBytes(&growth, sizeof(growth));
     try {
-        CDSCollection_Resize(size, true);
+        Resize(size, true);
         int remaining = size;
         while (remaining--) {
             items[count] = stream->ReadObject();
             ++count;
         }
     } catch (CDSException*) {
-        CDSCollection_Resize(0, true);
+        Resize(0, true);
         throw;
     }
 }
 
-int CDSCollection::CDSCollection_FindKeyIndex(void* key, Compare compare) {
+int CDSCollection::FindKey(void* key, Compare compare) {
     if (!compare) {
         for (int i = 0; i < count; ++i)
             if (items[i] == key)
@@ -105,10 +105,10 @@ int CDSCollection::CDSCollection_FindKeyIndex(void* key, Compare compare) {
     return found ? low : NotFound - low;
 }
 
-int CDSCollection::CDSCollection_InsertKeyed(void* key, Compare compare, bool allowDuplicate) {
+int CDSCollection::InsertKeyed(void* key, Compare compare, bool allowDuplicate) {
     int index;
     if (!allowDuplicate || compare)
-        index = CDSCollection_FindKeyIndex(key, compare);
+        index = FindKey(key, compare);
     if (!compare) {
         if (!allowDuplicate && index >= 0)
             return NotFound;

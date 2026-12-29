@@ -13,7 +13,7 @@ CVolume::CVolume(const ViewRect& bounds, const uint* resources)
 
 void CVolume::StopAudioPreview() {
     if (preview) {
-        preview->CDSAudioPlayer_Stop(true);
+        preview->Stop(true);
         preview.Clear();
     }
 }

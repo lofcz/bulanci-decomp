@@ -45,7 +45,7 @@ CDSStrmResInfo* CDSStreamStorage::GetEntry(int index) {
 
 CDSStrmResInfo* CDSStreamStorage::FindResource(uint key) {
     CDSStrmResInfo search(key);
-    int index = entries.CDSCollection_FindKeyIndex(&search, CompareKey);
+    int index = entries.FindKey(&search, CompareKey);
     if (index < 0)
         CDSResourceException::ThrowMissingResource(key);
     return EntryAt(index);
@@ -83,7 +83,7 @@ CDSObject* CDSStreamStorage::LoadEntry(CDSStrmResInfo* info, IDSStorage* storage
     uint classId;
     source->ReadBytes(&classId, sizeof(classId));
     if (classId != info->classId)
-        CDSSimpleException::CDSSimpleException_Throw(
+        CDSSimpleException::Throw(
             CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
     CDSObject* resource = info->LoadResource(source,
         info->GetStreamOffset() + dataOffset + sizeof(classId), info->GetStoredSize(), storage);
@@ -160,10 +160,10 @@ CDSObject* CDSResInfo::LoadResource(IDSStream* stream, longlong offset, longlong
         owner = storage;
         resource = object;
         linkedResource->info = this;
-        if (linkedResource->DefaultResourceFlag()) {
-            CDSStreamReference<CDSFilterStream> slice(
+        if (linkedResource->RequiresSeparateStream()) {
+            CDSReference<CDSFilterStream> slice(
                 new CDSFilterStream(stream, offset, offset + length));
-            CDSStreamReference<CDSSafeStream> threadStream(new CDSSafeStream(slice));
+            CDSReference<CDSSafeStream> threadStream(new CDSSafeStream(slice));
             streamable->Deserialize(threadStream);
             return object;
         }

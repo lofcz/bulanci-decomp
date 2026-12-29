@@ -55,23 +55,23 @@ private:
     }
     void FreeSlot(uint index);
 public:
-    bool Scheduler_IsSlotSuspended(uint index);
+    bool IsSlotSuspended(uint index);
 
     IDSUpdated();
     virtual ~IDSUpdated();
 
-    bool Scheduler_IsSlotLive(uint index);
-    void Scheduler_FreeSlotIfLive(uint index);
-    void Scheduler_ClearSlots();
-    void Scheduler_DispatchDueEvents();
-    void Scheduler_EnsureCapacity(uint count);
-    static void Scheduler_PulseTasks();
-    EventSlot* Scheduler_GetEventSlot(uint index);
-    EventSlot* Scheduler_RegisterEventSlot(uint index, uint delayMs, uint flags);
-    void Scheduler_SetEventLastFireMs(uint index, int timeMs);
-    void Scheduler_SetEventDelayMs(uint index, uint delayMs);
-    void Scheduler_SuspendSlot(uint index);
-    void Scheduler_ResumeSlot(uint index, int startMs);
+    bool IsSlotLive(uint index);
+    void FreeSlotIfLive(uint index);
+    void ClearSlots();
+    void DispatchDueEvents();
+    void EnsureSlotCapacity(uint count);
+    static void UpdateTimers();
+    EventSlot* GetEventSlot(uint index);
+    EventSlot* RegisterEventSlot(uint index, uint delayMs, uint flags);
+    void SetEventLastFireMs(uint index, int timeMs);
+    void SetEventDelayMs(uint index, uint delayMs);
+    void SuspendSlot(uint index);
+    void ResumeSlot(uint index, int startMs);
 };
 
 STATIC_ASSERT(sizeof(CDSUpdatedItem) == 8);

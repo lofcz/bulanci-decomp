@@ -13,7 +13,7 @@ void CDSDirectPlaySender::Run() {
     bool locked = false;
     for (;;) {
         if (WaitForSingleObject(wakeEvent, INFINITE) == WAIT_FAILED)
-            CDSApiException::CDSApiException_ThrowFromGetLastError();
+            CDSApiException::ThrowLastError();
         if (stopping)
             return;
         if (!connection)
@@ -31,7 +31,7 @@ void CDSDirectPlaySender::Run() {
                     HRESULT result = connection->Send(playerId, DPID_ALLPLAYERS, DPSEND_GUARANTEED,
                                                       scratch.get(), length);
                     if (FAILED(result))
-                        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, result);
+                        CDSDirectXException::ThrowFromHResult(CDSDirectXException::DirectPlay, result);
                 }
             }
         } catch (CDSException*) {
@@ -45,7 +45,7 @@ void CDSDirectPlaySender::Run() {
 CDSDirectPlaySender::CDSDirectPlaySender() {
     wakeEvent = CreateEventW(0, FALSE, FALSE, 0);
     if (!wakeEvent)
-        CDSApiException::CDSApiException_ThrowFromGetLastError();
+        CDSApiException::ThrowLastError();
     scratchCapacity = 0;
     stopping = false;
     queue.Configure(8192, 2048, true);

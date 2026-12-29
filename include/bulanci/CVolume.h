@@ -5,7 +5,7 @@
 #include "CDSAudioPlayer.h"
 
 class CVolume : public CScrollBar {
-    CDSStreamReference<CDSAudioPlayer> preview;
+    CDSReference<CDSAudioPlayer> preview;
 public:
     enum { ClassId = 0x80b };
 

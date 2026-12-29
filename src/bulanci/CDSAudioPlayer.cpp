@@ -11,7 +11,7 @@ CDynPtrArray activePlayers;
 
 CDSCriticalSection audioPlayerLock;
 
-CDynPtrArray activeAudioPlayers;
+CDynPtrArray streamingPlayers;
 
 ClassRegEntry audioPlayerClass(CDSAudioPlayer::ClassId, &objectClass, CDSAudioPlayer::CreateObject);
 
@@ -23,7 +23,7 @@ void* __cdecl CDSAudioPlayer::CreateObject() {
 }
 
 void CDSAudioPlayer::ResumePlayback() {
-    CDSAudioPlayer_Stop(true);
+    Stop(true);
     ApplyEffectiveVolume(false);
     active = true;
     startTimeMs += elapsedMilliseconds - stopTimeMs;
@@ -36,16 +36,16 @@ void CDSAudioPlayer::ResumePlayback() {
 }
 
 void CDSAudioPlayer::PlayAndRelease(CDSAudioPlayer* player, bool loop) {
-    player->CDSAudioPlayer_Play(loop);
+    player->Play(loop);
     player->ReleaseObject();
 }
 
-void CDSAudioPlayer::SetPanPreview(int balance) {
+void CDSAudioPlayer::SetChannelBalance(int balance) {
     const int attenuationStep = 50;
     int levels[2];
     levels[EffectsChannel - 1] = balance < 0 ? balance * attenuationStep : DSBVOLUME_MAX;
     levels[MusicChannel - 1] = balance > 0 ? balance * -attenuationStep : DSBVOLUME_MAX;
-    ApplyPanTable(levels, sizeof(levels) / sizeof(*levels));
+    ApplyChannelVolumes(levels, sizeof(levels) / sizeof(*levels));
 }
 
 void CDSAudioPlayer::SetVolumePercent(int percent) {
@@ -58,7 +58,7 @@ void CDSAudioPlayer::SetPan(long pan) {
         CDSDirectSound::CheckResult(soundBuffer->SetPan(pan));
 }
 
-void CDSAudioPlayer::ApplyPanTable(const int* levels, int count) {
+void CDSAudioPlayer::ApplyChannelVolumes(const int* levels, int count) {
     memcpy(channelAttenuation, levels, count * sizeof(*levels));
     channelAttenuationInitialized = true;
     for (int i = activePlayers.size; i; )
@@ -67,7 +67,7 @@ void CDSAudioPlayer::ApplyPanTable(const int* levels, int count) {
 
 void CDSAudioPlayer::StopAll() {
     for (int i = activePlayers.size; i; )
-        static_cast<CDSAudioPlayer*>(activePlayers[--i])->CDSAudioPlayer_Stop(true);
+        static_cast<CDSAudioPlayer*>(activePlayers[--i])->Stop(true);
     while (activePlayers.size)
         dsApp->PumpTick();
 }
@@ -103,9 +103,9 @@ ClassRegEntry* CDSAudioPlayer::GetObjectClassTable() {
 CDSAudioPlayer::~CDSAudioPlayer() {
     if (registeredForRefills) {
         CDSLockGuard guard(&audioPlayerLock);
-        int index = activeAudioPlayers.IndexOf(this);
+        int index = streamingPlayers.IndexOf(this);
         if (index >= 0)
-            activeAudioPlayers.RemoveRange(index, 1);
+            streamingPlayers.RemoveRange(index, 1);
         registeredForRefills = false;
     }
     if (sourceOpen)
@@ -159,7 +159,7 @@ bool CDSAudioPlayer::UpdatePlaybackPosition() {
     return ended;
 }
 
-bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() {
+bool CDSAudioPlayer::OnPlaybackTick() {
     bool requestFill = false;
     if (active) {
         if (refilling)
@@ -256,7 +256,7 @@ void CDSAudioPlayer::FillDirectSoundBuffer() {
     refilling = false;
 }
 
-void CDSAudioPlayer::CDSAudioPlayer_Stop(uchar notify) {
+void CDSAudioPlayer::Stop(uchar notify) {
     if (active) {
         IDirectSoundBuffer* buffer = soundBuffer;
         notifyOnCompletion = notify;
@@ -264,12 +264,12 @@ void CDSAudioPlayer::CDSAudioPlayer_Stop(uchar notify) {
             buffer->Stop();
         playing = false;
         while (active)
-            CDSAudioPlayer_OnPlaybackTick();
+            OnPlaybackTick();
         stopTimeMs = elapsedMilliseconds;
     }
 }
 
-void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, IDSEventHandler* target, uint channelId) {
+void CDSAudioPlayer::Init(IDSAudioSource* source, uint options, IDSEventHandler* target, uint channelId) {
     options &= DSBCAPS_STATIC | DSBCAPS_CTRLPAN | DSBCAPS_CTRLVOLUME | DSBCAPS_GETCURRENTPOSITION2;
     if (channelId)
         options |= DSBCAPS_CTRLVOLUME;
@@ -297,7 +297,7 @@ void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, I
     }
     if (streaming) {
         CDSLockGuard guard(&audioPlayerLock);
-        activeAudioPlayers.Insert(this, 0, true);
+        streamingPlayers.Insert(this, 0, true);
         registeredForRefills = true;
     }
     if ((options & DSBCAPS_STATIC) && source->cachedBuffer) {
@@ -333,8 +333,8 @@ void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, I
     ApplyEffectiveVolume(true);
 }
 
-void CDSAudioPlayer::CDSAudioPlayer_Play(uchar loop) {
-    CDSAudioPlayer_Stop(true);
+void CDSAudioPlayer::Play(uchar loop) {
+    Stop(true);
     looping = loop;
     if (soundBuffer)
         CDSDirectSound::CheckResult(soundBuffer->SetCurrentPosition(0));

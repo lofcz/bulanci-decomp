@@ -17,7 +17,7 @@ public:
     virtual ~CSwitch();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void OnMouseDown(const int* point, ushort buttons);
-    void CSwitch_PlayIdleTrack();
+    void PlayIdleTrack();
     void PlayHoverTrack();
     CSwitch();
     virtual void OnMouseEnter(const int* point);

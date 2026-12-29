@@ -11,13 +11,13 @@
 
 ClassRegEntry exitDlgClass(CExitDlg::ClassId, &windowClass, CExitDlg::CreateObject);
 
-void CExitDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
+void CExitDlg::OnCommand(ushort message, uint first, uint second) {
     if (message == CDSEventRecord::Quit) {
         if (animation)
             animation->SetTimelineActive(false);
         parent->PostEvent(CDSEventRecord::Command, message, 0, 0);
     } else {
-        CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
+        CDSView::OnCommand(message, first, second);
     }
 }
 
@@ -28,7 +28,7 @@ CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
     reserved[1] = 0;
 
     const int flags = IDSAnim::PlayOnShow | IDSAnim::Repeat;
-    CDSStreamReference<IDSVideoSource> sequence;
+    CDSReference<IDSVideoSource> sequence;
     AddChild(new CAnim(194, 22,
         sequence.Attach(resources->GetResource(UpperAnimation, NULL), videoSourceInterface), flags));
     sequence.Clear();

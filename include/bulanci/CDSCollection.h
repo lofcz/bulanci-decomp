@@ -25,7 +25,7 @@ public:
     virtual CDSObject* GetOwner() { return this; }
 
     virtual ClassRegEntry* GetObjectClassTable();
-    void CDSCollection_Resize(int size, bool release);
+    void Resize(int size, bool release);
     void EnsureCapacity(int size);
     int Insert(void* item, int index);
     void Remove(int index, int amount, bool release);
@@ -33,8 +33,8 @@ public:
     virtual ~CDSCollection();
     virtual void Deserialize(IDSStream* stream);
 
-    int CDSCollection_FindKeyIndex(void* key, Compare compare);
-    int CDSCollection_InsertKeyed(void* key, Compare compare, bool allowDuplicate);
+    int FindKey(void* key, Compare compare);
+    int InsertKeyed(void* key, Compare compare, bool allowDuplicate);
 };
 
 STATIC_ASSERT(sizeof(CDSCollection) == 0x18);

@@ -50,7 +50,7 @@ void CDSWav::Read(void** handle, void* buffer, uint size) {
     }
 }
 
-void CDSWav::GetSourceInfo() {
+void CDSWav::Preload() {
     if (source->GetOwner()->GetObjectClassTable()->id == CDSEasyMemStream::ClassId)
         return;
 

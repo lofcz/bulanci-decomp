@@ -17,19 +17,19 @@ CDSInterfaceLink helpScriptResource(&helpScriptClass, &resourceInterface,
 
 extern "C" {
 CDSScript::Opcode helpOpcodes[] = {
-    &CHelpScript::HelpBuildStaticTextAuto,
-    &CHelpScript::HelpBuildStaticTextSized,
-    &CHelpScript::HelpBuildHelpBitmapWidget,
-    &CHelpHistoryScript::HhSetStaticTextStyleAttrs,
-    &CHelpHistoryScript::HhPassFirstSubExpr,
-    &CHelpHistoryScript::HhSetByteFieldAt0x18,
-    &CHelpScript::HhAddChildToParentView,
-    &CHelpScript::HelpBuildHelpButtonWidget
+    &CHelpScript::CreateLabel,
+    &CHelpScript::CreateTextBox,
+    &CHelpScript::CreateBitmapView,
+    &CHelpHistoryScript::SetTextColors,
+    &CHelpHistoryScript::KeepFirst,
+    &CHelpHistoryScript::SetBitmapOpacity,
+    &CHelpScript::AddChild,
+    &CHelpScript::CreateButton
 };
 }
 
 CHelpScript::CHelpScript() : pageView(0) {
-    CDSScript_InstallOpcodeTable(FirstCustomOpcode, helpOpcodes,
+    InstallOpcodeTable(FirstCustomOpcode, helpOpcodes,
                                  sizeof(helpOpcodes) / sizeof(*helpOpcodes));
 }
 
@@ -37,7 +37,7 @@ ClassRegEntry* CHelpScript::GetObjectClassTable() {
     return &helpScriptClass;
 }
 
-int CHelpScript::HelpBuildStaticTextAuto(CDSScript* script) {
+int CHelpScript::CreateLabel(CDSScript* script) {
     CDSScript& stream = *script;
     int x = stream.ReadSubExpr();
     int y = stream.ReadSubExpr();
@@ -47,7 +47,7 @@ int CHelpScript::HelpBuildStaticTextAuto(CDSScript* script) {
     return ScriptValue(widget);
 }
 
-int CHelpScript::HelpBuildStaticTextSized(CDSScript* script) {
+int CHelpScript::CreateTextBox(CDSScript* script) {
     CDSScript& stream = *script;
     ViewRect area;
     area.topLeft.x = stream.ReadSubExpr();
@@ -61,7 +61,7 @@ int CHelpScript::HelpBuildStaticTextSized(CDSScript* script) {
     return ScriptValue(widget);
 }
 
-int CHelpScript::HelpBuildHelpButtonWidget(CDSScript* script) {
+int CHelpScript::CreateButton(CDSScript* script) {
     CDSScript& stream = *script;
     int x = stream.ReadSubExpr();
     int y = stream.ReadSubExpr();
@@ -72,7 +72,7 @@ int CHelpScript::HelpBuildHelpButtonWidget(CDSScript* script) {
     return ScriptValue(button);
 }
 
-int CHelpScript::HelpBuildHelpBitmapWidget(CDSScript* script) {
+int CHelpScript::CreateBitmapView(CDSScript* script) {
     CDSScript& stream = *script;
     CDSImage::Point origin;
     origin.x = stream.ReadSubExpr();
@@ -81,14 +81,14 @@ int CHelpScript::HelpBuildHelpBitmapWidget(CDSScript* script) {
     return ScriptValue(new CDSBitmap(origin.x, origin.y, image));
 }
 
-int CHelpScript::HhAddChildToParentView(CDSScript* script) {
+int CHelpScript::AddChild(CDSScript* script) {
     CHelpScript* help = static_cast<CHelpScript*>(script);
     CDSView* child = help->ReadPointer<CDSView>();
     help->pageView->AddChild(child);
     return ScriptValue(child);
 }
 
-void CHelpScript::SetBoundParentView(CDSView* parent) {
+void CHelpScript::SetPageView(CDSView* parent) {
     pageView = parent;
 }
 

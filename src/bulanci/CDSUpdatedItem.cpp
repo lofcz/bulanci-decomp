@@ -18,8 +18,8 @@ void* CDSUpdatedItem::CreateObject() {
 
 void IDSUpdated::BeforeTimerScan() {}
 
-bool IDSUpdated::Scheduler_IsSlotSuspended(uint index) {
-    return (Scheduler_GetEventSlot(index)->flags & EventSlot::Suspended) == EventSlot::Suspended;
+bool IDSUpdated::IsSlotSuspended(uint index) {
+    return (GetEventSlot(index)->flags & EventSlot::Suspended) == EventSlot::Suspended;
 }
 
 ClassRegEntry* CDSUpdatedItem::GetObjectClassTable() {
@@ -36,7 +36,7 @@ IDSUpdated::IDSUpdated() {
             break;
     }
     if (vacancy == CDSCollection::NotFound)
-        updatedItems->CDSCollection_InsertKeyed(&registration, 0, true);
+        updatedItems->InsertKeyed(&registration, 0, true);
     else
         (*updatedItems)[vacancy] = &registration;
     ++updateClientCount;
@@ -44,8 +44,8 @@ IDSUpdated::IDSUpdated() {
 }
 
 IDSUpdated::~IDSUpdated() {
-    Scheduler_ClearSlots();
-    int index = updatedItems->CDSCollection_FindKeyIndex(&registration, 0);
+    ClearSlots();
+    int index = updatedItems->FindKey(&registration, 0);
     (*updatedItems)[index] = 0;
     if (--updateClientCount == 0) {
         updatedItems->ReleaseObject();
@@ -53,7 +53,7 @@ IDSUpdated::~IDSUpdated() {
     }
 }
 
-bool IDSUpdated::Scheduler_IsSlotLive(uint index) {
+bool IDSUpdated::IsSlotLive(uint index) {
     if (index >= slots.count)
         return false;
     return slots[index] != 0;
@@ -64,18 +64,18 @@ inline void IDSUpdated::FreeSlot(uint index) {
     slots[index] = 0;
 }
 
-void IDSUpdated::Scheduler_FreeSlotIfLive(uint index) {
-    if (Scheduler_IsSlotLive(index))
+void IDSUpdated::FreeSlotIfLive(uint index) {
+    if (IsSlotLive(index))
         FreeSlot(index);
 }
 
-void IDSUpdated::Scheduler_ClearSlots() {
+void IDSUpdated::ClearSlots() {
     for (uint index = slots.count; index; )
-        Scheduler_FreeSlotIfLive(--index);
-    slots.CDSPtrSlotVec_Resize(0);
+        FreeSlotIfLive(--index);
+    slots.Resize(0);
 }
 
-void IDSUpdated::Scheduler_DispatchDueEvents() {
+void IDSUpdated::DispatchDueEvents() {
     for (uint index = slots.count; index; ) {
         EventSlot* slot = SlotAt(--index);
         if (!slot)
@@ -91,16 +91,16 @@ void IDSUpdated::Scheduler_DispatchDueEvents() {
     }
 }
 
-void IDSUpdated::Scheduler_EnsureCapacity(uint count) {
+void IDSUpdated::EnsureSlotCapacity(uint count) {
     int firstNewSlot = slots.count;
     if (count > slots.count) {
-        slots.CDSPtrSlotVec_Resize(count);
+        slots.Resize(count);
         for (; firstNewSlot < static_cast<int>(count); ++firstNewSlot)
             slots[firstNewSlot] = 0;
     }
 }
 
-void IDSUpdated::Scheduler_PulseTasks() {
+void IDSUpdated::UpdateTimers() {
     if (!updatedItems)
         return;
     for (uint i = updatedItems->count; i != 0; ) {
@@ -110,23 +110,23 @@ void IDSUpdated::Scheduler_PulseTasks() {
         CDSUpdatedItem* item = updatedItems->Get<CDSUpdatedItem>(i);
         if (item) {
             item->owner->dispatching = true;
-            item->owner->Scheduler_DispatchDueEvents();
+            item->owner->DispatchDueEvents();
             item->owner->dispatching = false;
         }
     }
 }
 
-IDSUpdated::EventSlot* IDSUpdated::Scheduler_GetEventSlot(uint index) {
-    if (Scheduler_IsSlotLive(index))
+IDSUpdated::EventSlot* IDSUpdated::GetEventSlot(uint index) {
+    if (IsSlotLive(index))
         return SlotAt(index);
     return 0;
 }
 
-IDSUpdated::EventSlot* IDSUpdated::Scheduler_RegisterEventSlot(uint index, uint delayMs, uint flags) {
+IDSUpdated::EventSlot* IDSUpdated::RegisterEventSlot(uint index, uint delayMs, uint flags) {
     if (index == EventSlot::Append)
         index = slots.count;
-    Scheduler_EnsureCapacity(index + 1);
-    Scheduler_FreeSlotIfLive(index);
+    EnsureSlotCapacity(index + 1);
+    FreeSlotIfLive(index);
     void*& entry = slots[index];
     EventSlot* slot = static_cast<EventSlot*>(dsAllocator.Allocate(sizeof(EventSlot)));
     entry = slot;
@@ -142,31 +142,31 @@ IDSUpdated::EventSlot* IDSUpdated::Scheduler_RegisterEventSlot(uint index, uint 
     return slot;
 }
 
-void IDSUpdated::Scheduler_SetEventLastFireMs(uint index, int timeMs) {
-    if (Scheduler_IsSlotLive(index)) {
+void IDSUpdated::SetEventLastFireMs(uint index, int timeMs) {
+    if (IsSlotLive(index)) {
         if (timeMs == EventSlot::Now)
             timeMs = SchedulerTimeMs();
-        Scheduler_GetEventSlot(index)->lastFireMs = timeMs;
+        GetEventSlot(index)->lastFireMs = timeMs;
     }
 }
 
-void IDSUpdated::Scheduler_SetEventDelayMs(uint index, uint delayMs) {
-    if (Scheduler_IsSlotLive(index))
-        Scheduler_GetEventSlot(index)->delayMs = delayMs;
+void IDSUpdated::SetEventDelayMs(uint index, uint delayMs) {
+    if (IsSlotLive(index))
+        GetEventSlot(index)->delayMs = delayMs;
 }
 
-void IDSUpdated::Scheduler_SuspendSlot(uint index) {
-    if (Scheduler_IsSlotLive(index)) {
-        EventSlot* slot = Scheduler_GetEventSlot(index);
+void IDSUpdated::SuspendSlot(uint index) {
+    if (IsSlotLive(index)) {
+        EventSlot* slot = GetEventSlot(index);
         slot->flags |= EventSlot::Suspended;
         ++slot->suspendDepth;
     }
 }
 
-void IDSUpdated::Scheduler_ResumeSlot(uint index, int startMs) {
-    if (!Scheduler_IsSlotLive(index))
+void IDSUpdated::ResumeSlot(uint index, int startMs) {
+    if (!IsSlotLive(index))
         return;
-    EventSlot* slot = Scheduler_GetEventSlot(index);
+    EventSlot* slot = GetEventSlot(index);
     if ((slot->flags & EventSlot::Suspended) && --slot->suspendDepth == 0) {
         slot->flags &= ~EventSlot::Suspended;
         if (slot->flags & EventSlot::TrackTime) {

@@ -12,7 +12,7 @@ public:
     IDSResource() : info(0) {}
     ~IDSResource() { Detach(); }
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
-    virtual bool DefaultResourceFlag();
+    virtual bool RequiresSeparateStream();
     void Detach();
 };
 
@@ -40,7 +40,7 @@ public:
 
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSResInfo();
-    void ReleaseEmbeddedResource();
+    void DetachResource();
     virtual void Deserialize(IDSStream* stream);
     virtual void Serialize(IDSStream* stream);
     static void* CreateObject();

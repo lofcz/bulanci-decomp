@@ -10,7 +10,7 @@ CDSClassRegistry* IDSResource::GetInterfaceTypeInfo() {
     return &resourceInterface;
 }
 
-bool IDSResource::DefaultResourceFlag() {
+bool IDSResource::RequiresSeparateStream() {
     return false;
 }
 
@@ -19,10 +19,10 @@ ClassRegEntry* CDSResInfo::GetObjectClassTable() {
 }
 
 CDSResInfo::~CDSResInfo() {
-    ReleaseEmbeddedResource();
+    DetachResource();
 }
 
-void CDSResInfo::ReleaseEmbeddedResource() {
+void CDSResInfo::DetachResource() {
     if (resource)
         resource->CheckedCast<IDSResource>()->Detach();
 }

@@ -14,7 +14,7 @@ CDSInterfaceLink memoryStreamInterface(&memoryStreamClass, &streamInterface,
     CastClassInterface<CDSEasyMemStream, IDSStream>);
 
 CDSEasyMemStream::CDSEasyMemStream(int initialCapacity, int growthStep) {
-    CDSEasyMemStream_InitBackingBuffer(initialCapacity, growthStep);
+    InitBackingBuffer(initialCapacity, growthStep);
 }
 
 ClassRegEntry* CDSEasyMemStream::GetObjectClassTable() {
@@ -42,11 +42,11 @@ void CDSEasyMemStream::ReleaseBackingBuffer() {
     buffer.clear();
 }
 
-void CDSEasyMemStream::CDSEasyMemStream_EnsureCapacity(int required) {
+void CDSEasyMemStream::EnsureCapacity(int required) {
     if (required <= capacity)
         return;
     if (growth == FixedCapacity)
-        CDSSimpleException::CDSSimpleException_Throw(
+        CDSSimpleException::Throw(
             CDSSimpleException::QueueOverflow, GameText::QueueOverflow);
     int newCapacity = (required + growth - 1) / growth * growth;
     if (!bufferStart) {
@@ -78,7 +78,7 @@ void* CDSEasyMemStream::CreateObject() {
     return new CDSEasyMemStream;
 }
 
-void CDSEasyMemStream::CDSEasyMemStream_InitBackingBuffer(int initialCapacity, int growthStep) {
+void CDSEasyMemStream::InitBackingBuffer(int initialCapacity, int growthStep) {
     buffer.allocate(initialCapacity);
     capacity = initialCapacity;
     position = size = 0;

@@ -3,7 +3,7 @@
 
 CDSPtrSlotVec registeredResources;
 
-void CDSPtrSlotVec::MemMoveDword(void** destination, void* const* source, int length) {
+void CDSPtrSlotVec::MoveSlots(void** destination, void* const* source, int length) {
     if (destination < source) {
         for (int i = 0; i < length; ++i)
             destination[i] = source[i];
@@ -13,7 +13,7 @@ void CDSPtrSlotVec::MemMoveDword(void** destination, void* const* source, int le
     }
 }
 
-void CDSPtrSlotVec::CDSPtrSlotVec_Resize(int newCount) {
+void CDSPtrSlotVec::Resize(int newCount) {
     int previous = Capacity();
     if (newCount > previous) {
         entries = static_cast<void**>(dsAllocator.Reallocate(entries, newCount * sizeof(*entries)));
@@ -26,8 +26,8 @@ void CDSPtrSlotVec::CDSPtrSlotVec_Resize(int newCount) {
     }
 }
 
-void CDSPtrSlotVec::AssignFromDesc(const CDSPtrSlotVec& source) {
-    CDSPtrSlotVec_Resize(source.Capacity());
+void CDSPtrSlotVec::Assign(const CDSPtrSlotVec& source) {
+    Resize(source.Capacity());
     if (count)
-        MemMoveDword(entries, source.entries, Capacity());
+        MoveSlots(entries, source.entries, Capacity());
 }

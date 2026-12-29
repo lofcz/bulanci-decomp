@@ -27,9 +27,9 @@ public:
     static void* __cdecl CreateObject();
     virtual void Render();
     virtual void RenderContent(const RECT&) {}
-    virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
-    virtual void CDSView_SetRect(CDSRect* rect);
-    virtual bool CDSView_OnKeyUp(uchar key, bool systemKey);
+    virtual bool OnKeyDown(uchar key, bool systemKey);
+    virtual void SetBounds(CDSRect* rect);
+    virtual bool OnKeyUp(uchar key, bool systemKey);
     explicit CScroller(ViewRect bounds);
 protected:
     void UpdateScrollbars(const RECT& area);

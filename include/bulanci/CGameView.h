@@ -36,7 +36,7 @@ protected:
 
 public:
     enum { ClassId = 0x801 };
-    CGameView() { CGameView_InitGamingFields(); }
+    CGameView() { InitEntity(); }
     uchar GetSlot() const { return slot; }
     CGaming* GetGaming() const { return gaming; }
     uchar GetPickupKind() const { return static_cast<uchar>(reinterpret_cast<uint>(userData)); }
@@ -49,9 +49,9 @@ public:
     virtual void Render() {}
     virtual void QueuePlayback(CDynPtrArray*) {}
     static void* __cdecl CreateObject();
-    virtual void CDSView_SetRect(CDSRect* rect);
+    virtual void SetBounds(CDSRect* rect);
     virtual void OnEvent(ushort message, uint first, uint second);
 
-    void CGameView_InitGamingFields();
+    void InitEntity();
 };
 STATIC_ASSERT(sizeof(CGameView) == 0x88);

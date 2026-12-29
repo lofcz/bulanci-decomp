@@ -18,10 +18,10 @@ public:
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
     void ArmDismissTimer(uint delayMs);
-    bool CAdvertising_Dismiss();
+    bool Dismiss();
     virtual void OnTimer(uint index);
     virtual void OnMouseDown(const int* point, ushort buttons);
-    virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
+    virtual bool OnKeyDown(uchar key, bool systemKey);
     CAdvertising();
     virtual ClassRegEntry* GetObjectClassTable();
     void LoadSplashImage(uint imageId, uint delayMs);

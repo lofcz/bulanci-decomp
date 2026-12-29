@@ -35,7 +35,7 @@ public:
 
     static void CheckResult(HRESULT result) {
         if (FAILED(result))
-            CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectSound, result);
+            CDSDirectXException::ThrowFromHResult(CDSDirectXException::DirectSound, result);
     }
 
     virtual ClassRegEntry* GetObjectClassTable();
@@ -48,7 +48,7 @@ public:
     }
     virtual void OnTimer(uint index);
     virtual void Run();
-    virtual void CDSView_DispatchEvent(CDSEventRecord* event);
+    virtual void HandleEvent(CDSEventRecord* event);
 
     void InitPrimary(HWND window, ushort channelCount, uint rate, ushort bits);
 

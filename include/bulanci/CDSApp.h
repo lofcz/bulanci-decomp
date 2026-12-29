@@ -62,7 +62,7 @@ private:
     static uchar KeyMask(bool systemKey) { return KeyDown + systemKey; }
 
 public:
-    CDSStreamReference<IDSStorage> resources;
+    CDSReference<IDSStorage> resources;
 
 private:
     IDirectDraw* directDraw;
@@ -73,8 +73,8 @@ private:
     int requestedFormat;
     bool windowed;
 
-    CDSStreamReference<CDSMouse> currentMouse;
-    CDSStreamReference<CDSMouse> pendingMouse;
+    CDSReference<CDSMouse> currentMouse;
+    CDSReference<CDSMouse> pendingMouse;
     MousePosition mousePosition;
     MousePosition queuedMousePosition;
     uchar keyState[KeyCount];
@@ -99,7 +99,7 @@ public:
     virtual ushort Run();
     void SyncKeyLatchAfterModal(const uchar* saved);
     void ClearKeyBlocks();
-    virtual void CDSApp_PreCreateHook();
+    virtual void BeforeCreate();
     virtual void SetCommandLine(const wchar_t*) {}
     virtual int WndProcDispatch(uint message, WPARAM wParam, LPARAM lParam);
     virtual void OnActivateApp(bool activate);
@@ -115,11 +115,11 @@ public:
     void ResizeClientAndDisplayMode(int width, int height, int format, bool allowFallback, bool force);
     static void InitAlphaBlendLut();
     virtual uint GetCursor(const int* point);
-    virtual void CDSView_DispatchEvent(CDSEventRecord* event);
+    virtual void HandleEvent(CDSEventRecord* event);
     CDSApp();
     static void* __cdecl CreateObject();
     void ReleaseSurfaces();
-    virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
+    virtual bool OnKeyDown(uchar key, bool systemKey);
     bool HandleBlitResult(HRESULT result);
     uchar TryLockBackBuffer();
     void SetMouseIndex(uint index);
@@ -135,14 +135,14 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSApp();
     virtual void ReleaseObject();
-    static void CDSApp_InitClock();
-    static void CDSApp_UpdateClock();
+    static void InitClock();
+    static void UpdateClock();
     static void ReleaseResourceIndexSlots();
-    static void CDSApp_FillPCMWaveFormat(WAVEFORMATEX* format, ushort channels, uint rate, ushort bits);
-    static void CDSApp_FreeAlphaBlendLut();
+    static void InitWaveFormat(WAVEFORMATEX* format, ushort channels, uint rate, ushort bits);
+    static void FreeAlphaBlendLut();
 
-    uchar CDSApp_RestoreLostSurfaces();
+    uchar RestoreLostSurfaces();
     CDSApp(const wchar_t* name, const wchar_t* registryKey);
-    void CDSApp_AddDirtyRectCoalesced(DirtyRectList* list, const RECT* area);
-    void CDSApp_AddDirtyRect(const RECT* area);
+    void MergeDirtyRect(DirtyRectList* list, const RECT* area);
+    void AddDirtyRect(const RECT* area);
 };

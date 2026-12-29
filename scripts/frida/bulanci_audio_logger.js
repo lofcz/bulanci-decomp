@@ -159,8 +159,8 @@
         CBulanci_OnCreate:        abs(0x00402b20),
         CGaming_ctor:             abs(0x0041ff90),
         CMenu_OpenNetworkSession: abs(0x00414dd0),
-        CGame_StartGame:          abs(0x00413ce0),
-        CGame_ProcessNetMessage:  abs(0x00415290),  // actual function address
+        StartGame:          abs(0x00413ce0),
+        ProcessNetworkMessage:  abs(0x00415290),  // actual function address
         g_dwElapsedMs:            abs(0x004b3bd8),
     };
 
@@ -1098,7 +1098,7 @@
     //
     // The +0xd4 field is set to g_dwElapsedMs at CMenu_OpenNetworkSession @ 0x414f31
     // (the "Start Game" button). For multiplayer, it's synced from the host's
-    // message offset 0x1B in CGame_ProcessNetMessage.
+    // message offset 0x1B in ProcessNetworkMessage.
     //
     // We hook all three to log and compare.
 
@@ -1278,7 +1278,7 @@
     // ───────────────────────────── MemoryAccessMonitor on CGame+0xd4
     //
     // We need to find the single-player +0xd4 writer.  Strategy:
-    //   1. Hook CGame_StartGame onEnter → grab the CGame* (the param/this).
+    //   1. Hook StartGame onEnter → grab the CGame* (the param/this).
     //   2. Install MemoryAccessMonitor on (CGame* + 0xd4, 4 bytes), write-only.
     //   3. The monitor fires on EVERY write to +0xd4; we log details.from
     //      (writing instruction's address) and the value being written.
@@ -1355,24 +1355,24 @@
         seedMonitor = null;
     }
 
-    // ── CGame_StartGame @ 0x413ce0 — install seed monitor on entry, uninstall
+    // ── StartGame @ 0x413ce0 — install seed monitor on entry, uninstall
     //    at CGaming_ctor so we catch only the writes between "Start" and match load.
     {
-        Interceptor.attach(ADDR.CGame_StartGame, {
+        Interceptor.attach(ADDR.StartGame, {
             onEnter(args) {
                 // __thiscall: `this` is in ECX, args[0..] are stack args.
-                // CGame_StartGame has signature void(CGame *this) — no other args.
+                // StartGame has signature void(CGame *this) — no other args.
                 const pThis = this.context.ecx;   // CGame*
                 this.pThis = pThis;
                 const beforeVal = safe(() => pThis.add(0xd4).readU32(), null);
                 const beforeElapsedMs = readElapsedMs();
                 const YEL = "\x1b[33m", RST = "\x1b[0m";
-                console.log(`${YEL}[SEED] CGame_StartGame ENTER  this=${pThis}  ` +
+                console.log(`${YEL}[SEED] StartGame ENTER  this=${pThis}  ` +
                     `this+0xd4(before)=0x${(beforeVal||0).toString(16).padStart(8,"0")}  ` +
                     `g_dwElapsedMs=${beforeElapsedMs}${RST}`);
                 emit("seed", {
                     t:        nowMs(),
-                    where:    "CGame_StartGame.enter",
+                    where:    "StartGame.enter",
                     pThis:    pThis ? pThis.toString() : null,
                     beforeVal: beforeVal,
                     elapsedMs: beforeElapsedMs,
@@ -1381,7 +1381,7 @@
                 startSeedMonitor(pThis);
             },
             onLeave(retval) {
-                // After CGame_StartGame returns, the CGaming_ctor has been called
+                // After StartGame returns, the CGaming_ctor has been called
                 // and the seed has been read.  Disable the monitor so we don't
                 // get spammed with per-frame writes to other +0xd4 fields.
                 stopSeedMonitor();

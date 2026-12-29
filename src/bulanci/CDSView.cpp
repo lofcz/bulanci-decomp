@@ -38,35 +38,35 @@ ClassRegEntry* CDSView::GetObjectClassTable() {
     return &viewClass;
 }
 
-void CDSView::CDSView_DispatchEvent(CDSEventRecord* event) {
+void CDSView::HandleEvent(CDSEventRecord* event) {
     switch (event->category) {
     case CDSEventRecord::Command:
-        CDSApp_RouteSyntheticCloseEvent(event->message, event->first, event->second);
+        OnCommand(event->message, event->first, event->second);
         break;
     case CDSEventRecord::Notify:
         OnEvent(event->message, event->first, event->second);
         break;
     case CDSEventRecord::Broadcast:
-        CDSApp_BroadcastSyntheticEventToChildren(event->message, event->first, event->second);
+        OnBroadcast(event->message, event->first, event->second);
         break;
     }
 }
 
-bool CDSView::CDSView_OnKeyDown(uchar key, bool systemKey) {
+bool CDSView::OnKeyDown(uchar key, bool systemKey) {
     if (focusedChild && focusedChild->AcceptsEvent(CDSEventRecord::KeyDown))
-        return focusedChild->CDSView_OnKeyDown(key, systemKey);
+        return focusedChild->OnKeyDown(key, systemKey);
     return false;
 }
 
-bool CDSView::CDSView_OnKeyUp(uchar key, bool systemKey) {
+bool CDSView::OnKeyUp(uchar key, bool systemKey) {
     if (focusedChild && focusedChild->AcceptsEvent(CDSEventRecord::KeyUp))
-        return focusedChild->CDSView_OnKeyUp(key, systemKey);
+        return focusedChild->OnKeyUp(key, systemKey);
     return false;
 }
 
-bool CDSView::CDSView_OnChar(uchar character) {
+bool CDSView::OnChar(uchar character) {
     if (focusedChild && focusedChild->AcceptsEvent(CDSEventRecord::Character))
-        return focusedChild->CDSView_OnChar(character);
+        return focusedChild->OnChar(character);
     return false;
 }
 
@@ -216,7 +216,7 @@ void CDSView::EndModal(ushort result) {
         modalResult = result;
 }
 
-void CDSView::ClaimModalFocusOnPress() {
+void CDSView::CaptureMouse() {
     if ((viewFlags & (Active | Disabled)) == Active) {
         SetInputChainHead();
         mouseCapture = this;
@@ -271,7 +271,7 @@ void CDSView::Show() {
     }
 }
 
-bool CDSView::CDSView_EnableWidget() {
+bool CDSView::Enable() {
     if (viewFlags & Disabled) {
         viewFlags &= ~Disabled;
         if (viewFlags & Active) {
@@ -283,7 +283,7 @@ bool CDSView::CDSView_EnableWidget() {
     return false;
 }
 
-void CDSView::CDSView_AddChild(CDSView* child, CDSView* anchor) {
+void CDSView::AddChild(CDSView* child, CDSView* anchor) {
     if (child->options & (CenterHorizontally | CenterVertically)) {
         CDSRect::Corner origin = child->bounds.TopLeft();
         CDSRect::Size size = child->bounds.GetSize();
@@ -347,7 +347,7 @@ void CDSView::SetInputChainHead() {
     RefreshInputChainCursor();
 }
 
-void CDSView::CDSView_GetParentBounds(CDSRect::Size& minimum, CDSRect::Size& maximum) {
+void CDSView::GetSizeLimits(CDSRect::Size& minimum, CDSRect::Size& maximum) {
     minimum.width = 0;
     minimum.height = 0;
     CDSView* container = parent;
@@ -362,7 +362,7 @@ void CDSView::CDSView_GetParentBounds(CDSRect::Size& minimum, CDSRect::Size& max
     }
 }
 
-void CDSView::CDSView_SetRect(CDSRect* rect) {
+void CDSView::SetBounds(CDSRect* rect) {
     CDSRect::Size delta = {
         rect->right - rect->left - Width(),
         rect->bottom - rect->top - Height()
@@ -404,7 +404,7 @@ void CDSView::ComputeAnchoredRect(CDSRect* area, const CDSRect::Size& delta) {
     ClampToParent(*area);
 }
 
-void CDSView::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second) {
+void CDSView::OnBroadcast(ushort message, uint first, uint second) {
     CDSEventRecord event;
     event.category = CDSEventRecord::Notify;
     event.message = message;
@@ -414,7 +414,7 @@ void CDSView::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint firs
         child->DispatchEvent(&event);
 }
 
-void CDSView::CDSApp_RouteSyntheticCloseEvent(ushort message, uint, uint) {
+void CDSView::OnCommand(ushort message, uint, uint) {
     if (message & CDSEventRecord::CloseMask)
         EndModal(message);
 }
@@ -427,7 +427,7 @@ bool CDSView::AdaptDisplayRect(CDSRect* rect) {
             Invalidate(0, false);
             SetActive(false);
         }
-        CDSView_SetRect(rect);
+        SetBounds(rect);
         if (active) {
             SetActive(true);
             Invalidate(0, false);
@@ -464,7 +464,7 @@ void CDSView::Render() {
     }
 }
 
-void CDSView::CDSView_OnMouseUpModalInputRefresh() {
+void CDSView::ReleaseMouseCapture() {
     CDSApp* app = dsApp;
     if (app) {
         mouseCapture = 0;
@@ -473,23 +473,23 @@ void CDSView::CDSView_OnMouseUpModalInputRefresh() {
     }
 }
 
-void CDSView::CDSView_RefreshModalFocusFromChildren() {
+void CDSView::ReleaseChildCapture() {
     if (mouseCapture == this) {
-        CDSView_OnMouseUpModalInputRefresh();
+        ReleaseMouseCapture();
         return;
     }
     for (CDSView* child = GetFirstChild(); child; child = child->nextSibling()) {
         if (child->viewFlags & MouseOver) {
-            child->CDSView_RefreshModalFocusFromChildren();
+            child->ReleaseChildCapture();
             return;
         }
     }
 }
 
-void CDSView::CDSView_TeardownModalFocusChain() {
+void CDSView::UpdateMouseAfterHide() {
     if (dsApp && (viewFlags & MouseOver)) {
         if (mouseCapture)
-            CDSView_RefreshModalFocusFromChildren();
+            ReleaseChildCapture();
         if (modalView) {
             const int* point = dsApp->GetMousePosition();
             if (HitTest(point))
@@ -528,17 +528,17 @@ void CDSView::Hide() {
         viewFlags &= ~Visible;
         if (viewFlags & Active) {
             SetActive(false);
-            CDSView_TeardownModalFocusChain();
+            UpdateMouseAfterHide();
             Invalidate(0, true);
         }
     }
 }
 
-bool CDSView::CDSView_DisableWidget() {
+bool CDSView::Disable() {
     if (!(viewFlags & Disabled)) {
         viewFlags |= Disabled;
         if (viewFlags & Active) {
-            CDSView_TeardownModalFocusChain();
+            UpdateMouseAfterHide();
             Invalidate(0, false);
         }
         return true;
@@ -546,7 +546,7 @@ bool CDSView::CDSView_DisableWidget() {
     return false;
 }
 
-ushort CDSView::CDSView_DoModal(void* owner) {
+ushort CDSView::DoModal(void* owner) {
     if (!dsApp)
         return CDSEventRecord::Cancel;
 
@@ -555,7 +555,7 @@ ushort CDSView::CDSView_DoModal(void* owner) {
     if (host && !parent) {
         if (!(host->viewFlags & Active))
             return CDSEventRecord::Cancel;
-        host->CDSView_AddChild(this, 0);
+        host->AddChild(this, 0);
         added = true;
     } else if (parent && !(parent->viewFlags & Active)) {
         return CDSEventRecord::Cancel;

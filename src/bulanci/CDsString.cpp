@@ -341,7 +341,7 @@ bool CDsString::IsFile(const wchar_t* path) {
 }
 
 CDSFileStream* CDsString::OpenFile(uint mode) const {
-    CDSStreamReference<CDSFileStream> file(new CDSFileStream);
+    CDSReference<CDSFileStream> file(new CDSFileStream);
     file->Open(*this, mode);
     return file.Detach();
 }
@@ -350,16 +350,16 @@ CDsString CDsString::TempDirectory() {
     wchar_t path[BufferLength];
     path[0] = 0;
     if (!GetTempPathW(BufferLength, path))
-        CDSApiException::CDSApiException_ThrowFromGetLastError();
+        CDSApiException::ThrowLastError();
 
     CDsString result(path);
     if (!result.Length())
-        CDSApiException::CDSApiException_ThrowFromWin32(ERROR_BAD_ENVIRONMENT);
+        CDSApiException::ThrowFromWin32(ERROR_BAD_ENVIRONMENT);
     if (result.c_str()[result.Length() - 1] != L'\\') {
         result.Insert(result.Length(), L'\\');
     }
     if (!IsDirectory(result.c_str()))
-        CDSApiException::CDSApiException_ThrowFromWin32(ERROR_BAD_ENVIRONMENT);
+        CDSApiException::ThrowFromWin32(ERROR_BAD_ENVIRONMENT);
     return result;
 }
 

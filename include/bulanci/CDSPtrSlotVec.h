@@ -11,9 +11,9 @@ public:
 
     CDSPtrSlotVec() : entries(0), count(0) {}
     explicit CDSPtrSlotVec(int capacity) : entries(0), count(0) {
-        CDSPtrSlotVec_Resize(capacity);
+        Resize(capacity);
     }
-    ~CDSPtrSlotVec() { CDSPtrSlotVec_Resize(0); }
+    ~CDSPtrSlotVec() { Resize(0); }
 
     int Capacity() const { return static_cast<int>(count); }
 
@@ -24,9 +24,9 @@ public:
     template<class T>
     T* Get(int index) const { return static_cast<T*>(entries[index]); }
 
-    static void MemMoveDword(void** destination, void* const* source, int length);
-    void CDSPtrSlotVec_Resize(int newCount);
-    void AssignFromDesc(const CDSPtrSlotVec& source);
+    static void MoveSlots(void** destination, void* const* source, int length);
+    void Resize(int newCount);
+    void Assign(const CDSPtrSlotVec& source);
 };
 
 STATIC_ASSERT(sizeof(CDSPtrSlotVec) == 8);

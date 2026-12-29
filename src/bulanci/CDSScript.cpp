@@ -49,7 +49,7 @@ void CDSScript::SetGlobalVar(int index, int value) {
     globals[index] = value;
 }
 
-void CDSScript::CDSScript_InstallOpcodeTable(int first, Opcode* table, int count) {
+void CDSScript::InstallOpcodeTable(int first, Opcode* table, int count) {
     memcpy(opcodes + first, table, count * sizeof(Opcode));
     opcodeCount += count;
 }
@@ -100,7 +100,7 @@ CDSScript::CDSScript() {
     exportCount = 0;
     exports = NULL;
     globals = NULL;
-    CDSScript_InstallOpcodeTable(0, baseOpcodes, FirstCustomOpcode);
+    InstallOpcodeTable(0, baseOpcodes, FirstCustomOpcode);
 }
 
 ClassRegEntry* CDSScript::GetObjectClassTable() {

@@ -25,9 +25,9 @@ TARGETS = {
     "?SetVolumeBinding@CSetupDlg@@QAEXH@Z": 0x40E590,
     "?SetPosition@CDSView@@QAEXHH@Z": 0x42CC80,
     "?OffsetRectAndAdapt@CDSView@@QAEXHH@Z": 0x42CC30,
-    "?CDSView_DoModal@CDSView@@QAEGPAX@Z": 0x42D1A0,
+    "?DoModal@CDSView@@QAEGPAX@Z": 0x42D1A0,
     "?PostEvent@IDSEventHandler@@QAE_NGGII@Z": 0x42F390,
-    "?SetPanPreview@CDSAudioPlayer@@SAXH@Z": 0x4223E0,
+    "?SetChannelBalance@CDSAudioPlayer@@SAXH@Z": 0x4223E0,
     "??1CWindow@@UAE@XZ": 0x401910,
 }
 

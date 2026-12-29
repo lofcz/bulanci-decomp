@@ -51,7 +51,7 @@ int CDSApp::AppMain(HINSTANCE instance, const wchar_t* commandLine, ClassRegEntr
         dsApp->Run();
         dsApp->ReleaseObject();
     } catch (CDSException* error) {
-        const wchar_t* message = error->CDSException_GetMessageW();
+        const wchar_t* message = error->GetMessageText();
         try {
             CDsString path;
             path.Format(L"%s.txt", appName.Data());
@@ -75,7 +75,7 @@ uint CDSApp::GetCursor(const int*) {
     return 0;
 }
 
-void CDSApp::CDSView_DispatchEvent(CDSEventRecord* event) {
+void CDSApp::HandleEvent(CDSEventRecord* event) {
     if (event->category & CDSEventRecord::MouseEvents) {
         memcpy(mousePosition.coordinates, event->mouse, sizeof(event->mouse));
         if (event->category & CDSEventRecord::MouseMove) {
@@ -118,23 +118,23 @@ void CDSApp::CDSView_DispatchEvent(CDSEventRecord* event) {
         case CDSEventRecord::KeyDown:
             if (!(keyState[event->keyboard.key] & SuppressKeyDown)) {
                 keyState[event->keyboard.key] |= KeyMask(event->keyboard.systemKey);
-                modalView->CDSView_OnKeyDown(event->keyboard.key, event->keyboard.systemKey);
+                modalView->OnKeyDown(event->keyboard.key, event->keyboard.systemKey);
             }
             break;
         case CDSEventRecord::KeyUp: {
             uchar mask = KeyMask(event->keyboard.systemKey);
             if (keyState[event->keyboard.key] & mask) {
                 keyState[event->keyboard.key] &= ~mask;
-                modalView->CDSView_OnKeyUp(event->keyboard.key, event->keyboard.systemKey);
+                modalView->OnKeyUp(event->keyboard.key, event->keyboard.systemKey);
             }
             break;
         }
         case CDSEventRecord::Character:
-            modalView->CDSView_OnChar(event->keyboard.key);
+            modalView->OnChar(event->keyboard.key);
             break;
         }
     } else {
-        CDSView::CDSView_DispatchEvent(event);
+        CDSView::HandleEvent(event);
     }
 }
 
@@ -155,7 +155,7 @@ CDSApp::~CDSApp() {
     } catch (CDSException* error) {
         error->ReleaseObject();
     }
-    CDSApp_FreeAlphaBlendLut();
+    FreeAlphaBlendLut();
     mouseOverView = NULL;
     dsApp = NULL;
 }
@@ -168,12 +168,12 @@ void CDSApp::ReleaseObject() {
     delete this;
 }
 
-void CDSApp::CDSApp_InitClock() {
+void CDSApp::InitClock() {
     startMilliseconds = timeGetTime();
     elapsedMilliseconds = 0;
 }
 
-void CDSApp::CDSApp_UpdateClock() {
+void CDSApp::UpdateClock() {
     elapsedMilliseconds = timeGetTime() - startMilliseconds;
 }
 
@@ -187,12 +187,12 @@ void CDSApp::ReleaseResourceIndexSlots() {
                 registeredResources[i] = NULL;
             }
         }
-        registeredResources.CDSPtrSlotVec_Resize(0);
+        registeredResources.Resize(0);
         registeredResourceCount = 0;
     }
 }
 
-void CDSApp::CDSApp_FillPCMWaveFormat(WAVEFORMATEX* format, ushort channels, uint rate, ushort bits) {
+void CDSApp::InitWaveFormat(WAVEFORMATEX* format, ushort channels, uint rate, ushort bits) {
     format->wFormatTag = WAVE_FORMAT_PCM;
     format->nChannels = channels;
     format->nSamplesPerSec = rate;
@@ -202,16 +202,16 @@ void CDSApp::CDSApp_FillPCMWaveFormat(WAVEFORMATEX* format, ushort channels, uin
     format->cbSize = 0;
 }
 
-void CDSApp::CDSApp_FreeAlphaBlendLut() {
+void CDSApp::FreeAlphaBlendLut() {
     if (alphaBlendTable) {
         dsAllocator.Free(alphaBlendTable);
         alphaBlendTable = NULL;
     }
 }
 
-void CDSApp::CDSApp_PreCreateHook() {}
+void CDSApp::BeforeCreate() {}
 
-uchar CDSApp::CDSApp_RestoreLostSurfaces() {
+uchar CDSApp::RestoreLostSurfaces() {
     return SUCCEEDED(primarySurface->Restore()) && backBuffer.RestoreSurface();
 }
 
@@ -244,7 +244,7 @@ CDSApp::CDSApp(const wchar_t* name, const wchar_t* registryKey)
     }
 }
 
-void CDSApp::CDSApp_AddDirtyRectCoalesced(DirtyRectList* list, const RECT* area) {
+void CDSApp::MergeDirtyRect(DirtyRectList* list, const RECT* area) {
     CDSRect clipped(area->left, area->top, area->right, area->bottom);
     clipped.Intersect(bounds);
     if (clipped.IsEmpty())
@@ -293,7 +293,7 @@ void CDSApp::CDSApp_AddDirtyRectCoalesced(DirtyRectList* list, const RECT* area)
         if (merge) {
             clipped.Union(rect);
             rect.SetEmpty();
-            CDSApp_AddDirtyRectCoalesced(list, &clipped);
+            MergeDirtyRect(list, &clipped);
             return;
         }
     }
@@ -304,8 +304,8 @@ void CDSApp::CDSApp_AddDirtyRectCoalesced(DirtyRectList* list, const RECT* area)
         list->Insert(clipped, NULL, true);
 }
 
-void CDSApp::CDSApp_AddDirtyRect(const RECT* area) {
-    CDSApp_AddDirtyRectCoalesced(&surfaceChanges, area);
+void CDSApp::AddDirtyRect(const RECT* area) {
+    MergeDirtyRect(&surfaceChanges, area);
 }
 
 void CDSApp::ReleaseSurfaces() {
@@ -330,7 +330,7 @@ void CDSApp::OnActivateApp(bool activate) {
 }
 
 ushort CDSApp::Run() {
-    ushort result = CDSView_DoModal(NULL);
+    ushort result = DoModal(NULL);
     SetActive(false);
     SetAttached(false);
     return result;
@@ -354,8 +354,8 @@ void CDSApp::ClearKeyBlocks() {
         keyState[--i] &= ~SuppressKeyDown;
 }
 
-bool CDSApp::CDSView_OnKeyDown(uchar key, bool systemKey) {
-    if (CDSView::CDSView_OnKeyDown(key, systemKey))
+bool CDSApp::OnKeyDown(uchar key, bool systemKey) {
+    if (CDSView::OnKeyDown(key, systemKey))
         return true;
     if (key == 'X' && systemKey) {
         EndModal(CDSEventRecord::Quit);
@@ -367,7 +367,7 @@ bool CDSApp::CDSView_OnKeyDown(uchar key, bool systemKey) {
 bool CDSApp::HandleBlitResult(HRESULT result) {
     if (SUCCEEDED(result))
         return false;
-    if (result != DDERR_WASSTILLDRAWING && result == DDERR_SURFACELOST && !CDSApp_RestoreLostSurfaces())
+    if (result != DDERR_WASSTILLDRAWING && result == DDERR_SURFACELOST && !RestoreLostSurfaces())
         Invalidate(&bounds, true);
     return true;
 }
@@ -375,7 +375,7 @@ bool CDSApp::HandleBlitResult(HRESULT result) {
 uchar CDSApp::TryLockBackBuffer() {
     uchar result = backBuffer.LockSurface();
     if (!result) {
-        result = CDSApp_RestoreLostSurfaces();
+        result = RestoreLostSurfaces();
         if (result)
             return backBuffer.LockSurface();
     }
@@ -394,7 +394,7 @@ void CDSApp::SetMouseIndex(uint index) {
 }
 
 void CDSApp::QueueDirtyRect(const RECT* area) {
-    CDSApp_AddDirtyRectCoalesced(&pendingRedraws, area);
+    MergeDirtyRect(&pendingRedraws, area);
 }
 
 void CDSApp::FlushDirtyRects() {
@@ -474,8 +474,8 @@ void CDSApp::Invalidate(const RECT* rect, bool erase) {
 }
 
 void CDSApp::FrameBody() {
-    CDSApp_UpdateClock();
-    IDSUpdated::Scheduler_PulseTasks();
+    UpdateClock();
+    IDSUpdated::UpdateTimers();
     if (!CDSQueue::HasPendingEvent()) {
         MSG message;
         while (PeekMessageW(&message, NULL, 0, 0, PM_REMOVE)) {
@@ -505,12 +505,12 @@ void CDSApp::PollEventsAndRunFrame() {
 void CDSApp::AssignResourceIndexSlot(int index, CDSObject* resource) {
     int count = registeredResources.Capacity();
     if (count <= index) {
-        registeredResources.CDSPtrSlotVec_Resize(index + 1);
+        registeredResources.Resize(index + 1);
         for (int i = count; i <= index; ++i)
             registeredResources[i] = NULL;
     }
     if (registeredResources[index])
-        CDSSimpleException::CDSSimpleException_Throw(CDSException::RegistrationFailed, GameText::RegistrationFailed);
+        CDSSimpleException::Throw(CDSException::RegistrationFailed, GameText::RegistrationFailed);
     registeredResources[index] = resource;
     ++registeredResourceCount;
 }
@@ -574,7 +574,7 @@ void CDSApp::DirtyRectList::Resize(int length) {
 void CDSApp::DirtyRectList::EnsureCapacity(int length) {
     if (capacity < length) {
         if (!growth)
-            CDSSimpleException::CDSSimpleException_Throw(CDSException::CollectionError, GameText::CannotAddItem);
+            CDSSimpleException::Throw(CDSException::CollectionError, GameText::CannotAddItem);
         Resize((static_cast<uint>(length) / growth + 1) * growth);
     }
 }
@@ -621,7 +621,7 @@ void CDSApp::InitDirectDraw() {
         uint width = Width();
         uint height = Height();
         if (desktopWidth < width || desktopHeight < height)
-            CDSDirectXException::CDSDirectXException_ThrowFromHresult(
+            CDSDirectXException::ThrowFromHResult(
                 CDSDirectXException::DirectDraw, DDERR_INVALIDMODE);
         SetWindowPos(mainWindow, HWND_NOTOPMOST,
             (desktopWidth - width) / 2, (desktopHeight - height) / 2, width, height, SWP_SHOWWINDOW);
@@ -634,7 +634,7 @@ void CDSApp::InitDirectDraw() {
             result = directDraw->SetCooperativeLevel(mainWindow, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN);
     }
     if (FAILED(result))
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectDraw, result);
+        CDSDirectXException::ThrowFromHResult(CDSDirectXException::DirectDraw, result);
 }
 
 void CDSApp::UpdateDisplayBounds() {
@@ -666,7 +666,7 @@ IDirectDrawSurface* CDSApp::CreateSurface(int width, int height, int caps) {
     IDirectDrawSurface* surface = NULL;
     HRESULT result = directDraw->CreateSurface(&desc, &surface, NULL);
     if (FAILED(result))
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectDraw, result);
+        CDSDirectXException::ThrowFromHResult(CDSDirectXException::DirectDraw, result);
     return surface;
 }
 
@@ -707,7 +707,7 @@ void CDSApp::QueueKeyEvent(ushort category, uchar key, bool systemKey) {
 }
 
 void CDSApp::OnCreate() {
-    CDSApp_PreCreateHook();
+    BeforeCreate();
     WNDCLASSEXW windowClass;
     windowClass.cbSize = sizeof(windowClass);
     windowClass.style = 0;
@@ -725,18 +725,18 @@ void CDSApp::OnCreate() {
         windowClass.lpszClassName = emptyAppText;
     windowClass.hIconSm = NULL;
     if (!RegisterClassExW(&windowClass))
-        CDSApiException::CDSApiException_ThrowFromGetLastError();
+        CDSApiException::ThrowLastError();
 
     int height = Height();
     int width = Width();
     mainWindow = CreateWindowExW(0, WindowClassName(), WindowClassName(), WS_POPUP,
                                  0, 0, width, height, NULL, NULL, appInstance, NULL);
     if (!mainWindow)
-        CDSApiException::CDSApiException_ThrowFromGetLastError();
+        CDSApiException::ThrowLastError();
     SetFocus(mainWindow);
     InitDirectDraw();
     sound.InitPrimary(mainWindow, Stereo, SampleRate, BitsPerSample);
-    CDSApp_InitClock();
+    InitClock();
     SetAttached(true);
     SetActive(true);
 }
@@ -779,7 +779,7 @@ void CDSApp::ResizeClientAndDisplayMode(int width, int height, int format, bool 
         }
     }
     if (FAILED(result))
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectDraw, result);
+        CDSDirectXException::ThrowFromHResult(CDSDirectXException::DirectDraw, result);
     backBuffer.RebuildSurface();
     renderClip = bounds;
     screenBounds = bounds;

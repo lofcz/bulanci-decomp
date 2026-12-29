@@ -21,18 +21,18 @@ void CDSImageMouse::Draw() {
     if (!savedBackground.GetColorPlane() || savedBackground.dimensions != cursorImage->dimensions) {
         savedBackground.FreeBuffers();
         const IDSImage::Point& size = cursorImage->dimensions;
-        savedBackground.CDSImage_Allocate(size.x, size.y, app->GetDisplayFormat(), false,
+        savedBackground.Allocate(size.x, size.y, app->GetDisplayFormat(), false,
                                           IDSImage::DefaultColorCount);
     }
     savedBackground.BlitDispatch(0, app->GetBackBuffer(), &cursorBounds, 0);
     app->GetBackBuffer()->BlitDispatch(&cursorBounds, cursorImage, 0, 0);
-    app->CDSApp_AddDirtyRect(&cursorBounds);
+    app->AddDirtyRect(&cursorBounds);
 }
 
 void CDSImageMouse::Erase() {
     CDSApp* app = dsApp;
     app->GetBackBuffer()->BlitDispatch(&cursorBounds, &savedBackground, 0, 0);
-    app->CDSApp_AddDirtyRect(&cursorBounds);
+    app->AddDirtyRect(&cursorBounds);
 }
 
 ClassRegEntry imageMouseClass(CDSImageMouse::ClassId, &mouseClass, CDSImageMouse::CreateObject);

@@ -24,7 +24,7 @@ public:
     void PlayClickSound();
     virtual void OnMouseDown(const int* point, ushort buttons);
     virtual void OnMouseUp(const int* point, ushort buttons);
-    virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
+    virtual bool OnKeyDown(uchar key, bool systemKey);
     virtual void OnEvent(ushort message, uint first, uint second);
     CButton();
     virtual ClassRegEntry* GetObjectClassTable();

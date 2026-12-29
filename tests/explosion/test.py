@@ -34,17 +34,17 @@ def candidate(leaf):
         '?BindSequence@IDSAnim@@QAEXPAVIDSVideoSource@@@Z': 0x438f90,
         '?SetTrack@IDSAnim@@QAEXHHPAI@Z': 0x4391e0,
         '?ComputeSpatialPan@_Globals@@SAHPBUtagRECT@@@Z': 0x422500,
-        '?effectsBank@@3V?$CDSStreamReference@VCDSAudioBank@@@@A': 0x4b3730,
+        '?effectsBank@@3V?$CDSReference@VCDSAudioBank@@@@A': 0x4b3730,
         '?TriggerBankSample@CDSAudioBank@@SAPAVCDSAudioPlayer@@IPAV1@HHPAVIDSEventHandler@@_N@Z': 0x422430,
         '?PlayAndRelease@CDSAudioPlayer@@SAXPAV1@_N@Z': 0x4223c0,
         '?SetDepthOffset@CGameView@@QAEXH@Z': 0x418fe0,
     })
     damage = {
         '__chkstk': 0x447cb0,
-        '?CExplosion_CollectEntitiesInBlastRect@CGaming@@QAEHPBUtagRECT@@PAPAVCGameView@@D@Z': 0x4183d0,
+        '?CollectEntitiesInRect@CGaming@@QAEHPBUtagRECT@@PAPAVCGameView@@D@Z': 0x4183d0,
         '?DamageAtPoint@CExplosion@@QAE_NABVCDSRect@@QAPAVCGameView@@H_NH@Z': 0x41b250,
         '?directions@?2??ApplyAreaDamage@CExplosion@@QAEXXZ@4QBUStep@?1??12@QAEXXZ@B': 0x4828c8,
-        '?CExplosion_CollectLandminesInBlastRect@CGaming@@QAEHPBUtagRECT@@PAPAVCGameView@@@Z': 0x41a2f0,
+        '?CollectMinesInRect@CGaming@@QAEHPBUtagRECT@@PAPAVCGameView@@@Z': 0x41a2f0,
         '?ExplodeMine@CMina@@QAE_NXZ': 0x41e070,
     }
     for address, size, symbol, bindings in (

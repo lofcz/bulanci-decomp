@@ -35,9 +35,9 @@ public:
     virtual void OnTimer(uint index);
     void UpdateGamemodeCaption();
     virtual void OnEvent(ushort message, uint first, uint second);
-    virtual void CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second);
+    virtual void OnBroadcast(ushort message, uint first, uint second);
     virtual bool CanLoseFocus(int reason);
-    virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
+    virtual void OnCommand(ushort message, uint first, uint second);
     explicit CStartGame2(CGame* owner);
 };
 

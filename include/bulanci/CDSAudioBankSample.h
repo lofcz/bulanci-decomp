@@ -13,7 +13,7 @@ public:
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual CDSObject* GetOwner() { return this; }
 
-    virtual void GetSourceInfo() {}
+    virtual void Preload() {}
     virtual void* Open() { return 0; }
     virtual void Read(void** handle, void* output, uint size);
     virtual void Close(void*) {}

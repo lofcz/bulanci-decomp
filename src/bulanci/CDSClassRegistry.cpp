@@ -54,7 +54,7 @@ IDSInterface* CDSObject::TryCast(uint interfaceId) {
 IDSInterface* CDSObject::CheckedCast(uint interfaceId) {
     IDSInterface* result = TryCast(interfaceId);
     if (!result)
-        CDSSimpleException::CDSSimpleException_Throw(
+        CDSSimpleException::Throw(
             CDSSimpleException::NoInterface, GameText::InterfaceNotFound);
     return result;
 }
@@ -77,7 +77,7 @@ void* ClassRegEntry::InitializeByClassId(uint classId) {
     CDsString missingClass;
     missingClass.Assign(static_cast<long>(classId));
     MessageBoxW(NULL, missingClass.c_str(), L"Text", MB_OK);
-    CDSSimpleException::CDSSimpleException_Throw(
+    CDSSimpleException::Throw(
         CDSSimpleException::NoFactory, GameText::ClassNotFound);
     return 0;
 }

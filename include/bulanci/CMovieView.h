@@ -5,7 +5,7 @@
 #include "CDSDsmFile.h"
 
 class CMovieView : public CDSBitmap {
-    struct MovieRef : CDSStreamReference<CDSDsmFile> {
+    struct MovieRef : CDSReference<CDSDsmFile> {
         void Clear();
     };
 

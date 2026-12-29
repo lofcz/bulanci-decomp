@@ -21,7 +21,7 @@ CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
     AddChild(balanceLabel);
     balanceBar = new CVolume(ViewRect(25, 42, 270, 80), volumeImages);
     AddChild(balanceBar);
-    balanceBar->CScrollBar_SetScrollRange(-Midpoint, Midpoint);
+    balanceBar->SetRange(-Midpoint, Midpoint);
     AddChild(new CButton(CDSImage::Point(55, bounds.bottom - 50), gameTexts[GameText::Ok],
                          CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL));
     AddChild(new CButton(CDSImage::Point(155, bounds.bottom - 50), gameTexts[GameText::Cancel],
@@ -48,7 +48,7 @@ void CSetupDlg::OnEvent(ushort message, uint first, uint) {
 }
 
 void CSetupDlg::SetVolumeBinding(int balance) {
-    balanceBar->CScrollBar_SetValue(balance);
+    balanceBar->SetValue(balance);
     UpdateVolumeLabel(balance);
 }
 

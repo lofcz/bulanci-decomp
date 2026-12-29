@@ -36,9 +36,9 @@ static CDSScript::Opcode levelOpcodes[] = {
     CLevelScript::OpFireShot, CLevelScript::OpRegisterTimer,
     CLevelScript::OpResumeTimer, CLevelScript::OpSuspendTimer,
     CLevelScript::OpReleaseTimer, CLevelScript::OpSetTimerDelay,
-    CLevelScript::OpDefineDangerZone, CLevelScript::CLevelScriptOpExt_IsServer,
+    CLevelScript::OpDefineDangerZone, CLevelScript::OpIsServer,
     CLevelScript::OpStrmSend, CLevelScript::OpSetCommStream,
-    CLevelScript::CLevelScriptOpExt_IsNet, CLevelScript::OpSetOpacity,
+    CLevelScript::OpNetworkMode, CLevelScript::OpSetOpacity,
     CLevelScript::OpSetViewImage, CLevelScript::OpPlayAnim,
     CLevelScript::OpSetTimerData, CLevelScript::OpGetTimerData,
     CLevelScript::OpDefineTraceArea, CLevelScript::OpKillObject,
@@ -68,12 +68,12 @@ CDSInterfaceLink levelScriptUpdated(&levelScriptClass, &updatedInterface,
 void CGaming::InsertOpponent(int color, int hits, int speed, int weapon) {
     int count = CountScriptOpponents();
     if (count < GameSlot::PlayerCount) {
-        CGaming_SetEntityRegisterMode(GameLayer::ByDepth);
+        SetInsertLayer(GameLayer::ByDepth);
         SpawnPlayer(static_cast<uchar>(GameSlot::Opponent + count), color, hits, speed, weapon);
     }
 }
 
-CGameView* CGaming::CGaming_GetObjectAtSlotSafe(uchar slot) {
+CGameView* CGaming::FindEntity(uchar slot) {
     return slot < GameSlot::Count ? objects[slot] : NULL;
 }
 
@@ -82,9 +82,9 @@ void CBulanek::OnTimer(uint index) {
     switch (index) {
     case ReloadTimer:
         if (++reloadProgress == ReloadSteps) {
-            Scheduler_SuspendSlot(ReloadTimer);
+            SuspendSlot(ReloadTimer);
             if (IsLocalPlayer()) {
-                CBulanek_ResetAmmoAndPlayReload();
+                ReloadPistol();
                 game->SendReload(slot);
             }
         } else if (weapon->GetKind() == CWeapon::Pistol) {
@@ -114,7 +114,7 @@ void CBulanek::OnTimer(uint index) {
                 if ((zones[i]->state & PlayerMask) &&
                         CheckSlotMaskCollisions(zones[i]->state & PlayerMask, zones[i]->id)) {
                     if (SetFacingTrack(zones[i]->id, false))
-                        Scheduler_RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(200)), EventSlot::TrackTime);
+                        RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(200)), EventSlot::TrackTime);
                     break;
                 }
             }
@@ -124,7 +124,7 @@ void CBulanek::OnTimer(uint index) {
         opacity += FadeStep;
         if (opacity > FullOpacityPercent) {
             opacity = FullOpacityPercent;
-            Scheduler_SuspendSlot(FadeTimer);
+            SuspendSlot(FadeTimer);
         }
         Invalidate(NULL, false);
         break;
@@ -231,16 +231,16 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
             if (CheckSlotMaskCollisions(trackedZone->state & PlayerMask, trackedZone->id) &&
                     SetFacingTrack(trackedZone->id, false)) {
                 if (IsSpecialSlot())
-                    Scheduler_RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(200)), EventSlot::TrackTime);
+                    RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(200)), EventSlot::TrackTime);
                 else
-                    Scheduler_RegisterEventSlot(FireTimer, _Globals::RandomRange(0, 3) * 500, EventSlot::TrackTime);
+                    RegisterEventSlot(FireTimer, _Globals::RandomRange(0, 3) * 500, EventSlot::TrackTime);
             }
         }
         return;
     }
     case GameEvent::LeaveZone:
         if (trackedZone) {
-            Scheduler_FreeSlotIfLive(FireTimer);
+            FreeSlotIfLive(FireTimer);
             trackedZone = NULL;
         }
         return;
@@ -254,7 +254,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
 
 void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) {
     if (itemSlot != GameSlot::None) {
-        CGameView* item = gaming->CGaming_GetObjectAtSlotSafe(itemSlot);
+        CGameView* item = gaming->FindEntity(itemSlot);
         if (item) {
             if (kind == CWeapon::FromPickup)
                 kind = item->GetPickupKind();
@@ -282,7 +282,7 @@ void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) {
     PlayPickupSound(kind, &bounds);
 }
 
-void CGaming::CGaming_SetEntityRegisterMode(uchar mode) {
+void CGaming::SetInsertLayer(uchar mode) {
     registerMode = mode;
 }
 
@@ -295,7 +295,7 @@ void CLevelScript::OnTimer(uint index) {
 }
 
 CLevelScript::CLevelScript() : gaming(NULL), game(NULL) {
-    CDSScript_InstallOpcodeTable(FirstCustomOpcode, levelOpcodes, LevelOpcodeCount);
+    InstallOpcodeTable(FirstCustomOpcode, levelOpcodes, LevelOpcodeCount);
 }
 
 ClassRegEntry* CLevelScript::GetObjectClassTable() {
@@ -314,7 +314,7 @@ int CLevelScript::OpSetActive(CDSScript* script) {
 
 int CLevelScript::OpSetInsertMode(CDSScript* script) {
     uchar mode = script->ReadByteExpr();
-    AsLevel(script)->gaming->CGaming_SetEntityRegisterMode(mode);
+    AsLevel(script)->gaming->SetInsertLayer(mode);
     return mode;
 }
 
@@ -335,7 +335,7 @@ int CLevelScript::OpHideView(CDSScript* script) {
 int CLevelScript::OpGetSlot(CDSScript* script) {
     int slot = script->ReadSubExpr();
     CGaming* arena = AsLevel(script)->gaming;
-    return ScriptValue(arena->CGaming_GetObjectAtSlotSafe(static_cast<uchar>(slot)));
+    return ScriptValue(arena->FindEntity(static_cast<uchar>(slot)));
 }
 
 int CLevelScript::OpSetAnim(CDSScript* script) {
@@ -362,35 +362,35 @@ int CLevelScript::OpRegisterTimer(CDSScript* script) {
     uint index = script->ReadSubExpr();
     uint delayMs = script->ReadSubExpr();
     uint flags = script->ReadSubExpr();
-    return AsLevel(script)->Scheduler_RegisterEventSlot(index, delayMs, flags)->index;
+    return AsLevel(script)->RegisterEventSlot(index, delayMs, flags)->index;
 }
 
 int CLevelScript::OpResumeTimer(CDSScript* script) {
     int index = script->ReadSubExpr();
-    AsLevel(script)->Scheduler_ResumeSlot(index, EventSlot::Now);
+    AsLevel(script)->ResumeSlot(index, EventSlot::Now);
     return index;
 }
 
 int CLevelScript::OpSuspendTimer(CDSScript* script) {
     int index = script->ReadSubExpr();
-    AsLevel(script)->Scheduler_SuspendSlot(index);
+    AsLevel(script)->SuspendSlot(index);
     return index;
 }
 
 int CLevelScript::OpReleaseTimer(CDSScript* script) {
     int index = script->ReadSubExpr();
-    AsLevel(script)->Scheduler_FreeSlotIfLive(index);
+    AsLevel(script)->FreeSlotIfLive(index);
     return 0;
 }
 
 int CLevelScript::OpSetTimerDelay(CDSScript* script) {
     int index = script->ReadSubExpr();
     uint delayMs = script->ReadSubExpr();
-    AsLevel(script)->Scheduler_SetEventDelayMs(index, delayMs);
+    AsLevel(script)->SetEventDelayMs(index, delayMs);
     return index;
 }
 
-int CLevelScript::CLevelScriptOpExt_IsServer(CDSScript* script) {
+int CLevelScript::OpIsServer(CDSScript* script) {
     return !AsLevel(script)->game->FirstLocalPlayer();
 }
 
@@ -406,7 +406,7 @@ int CLevelScript::OpSetCommStream(CDSScript* script) {
     return ScriptValue(stream);
 }
 
-int CLevelScript::CLevelScriptOpExt_IsNet(CDSScript* script) {
+int CLevelScript::OpNetworkMode(CDSScript* script) {
     enum { Offline, Host, Client };
     const CGame* game = AsLevel(script)->game;
     if (game->HasNetwork())
@@ -438,7 +438,7 @@ int CLevelScript::OpCollectionResize(CDSScript* script) {
     int size = level->ReadSubExpr();
     bool release = level->ReadSubExpr() != 0;
     if (collection)
-        collection->CDSCollection_Resize(size, release);
+        collection->Resize(size, release);
     return ScriptValue(collection);
 }
 
@@ -537,13 +537,13 @@ int CLevelScript::OpSetOpacity(CDSScript* script) {
 int CLevelScript::OpSetTimerData(CDSScript* script) {
     int index = script->ReadSubExpr();
     int data = script->ReadSubExpr();
-    AsLevel(script)->Scheduler_GetEventSlot(index)->userData = data;
+    AsLevel(script)->GetEventSlot(index)->userData = data;
     return index;
 }
 
 int CLevelScript::OpGetTimerData(CDSScript* script) {
     uint index = script->ReadSubExpr();
-    return AsLevel(script)->Scheduler_GetEventSlot(index)->userData;
+    return AsLevel(script)->GetEventSlot(index)->userData;
 }
 
 int CLevelScript::OpIsAnimationPlaying(CDSScript* script) {
@@ -551,7 +551,7 @@ int CLevelScript::OpIsAnimationPlaying(CDSScript* script) {
     if (!view || !view->GetObjectClassTable()->Contains(&animClass))
         return 0;
     CDSVideoPlayer& player = static_cast<CAnim*>(view)->player;
-    EventSlot* slot = player.Scheduler_GetEventSlot(CDSVideoPlayer::FrameTimer);
+    EventSlot* slot = player.GetEventSlot(CDSVideoPlayer::FrameTimer);
     return (slot->flags & EventSlot::Suspended) != EventSlot::Suspended;
 }
 
@@ -613,7 +613,7 @@ int CLevelScript::OpSetDepthOffset(CDSScript* script) {
 
 int CLevelScript::OpInsertView(CDSScript* script) {
     CGameView* view = script->ReadPointer<CGameView>();
-    AsLevel(script)->gaming->CGaming_AddEntity(view, GameLayer::Current);
+    AsLevel(script)->gaming->AddEntity(view, GameLayer::Current);
     return ScriptValue(view);
 }
 
@@ -691,7 +691,7 @@ int CLevelScript::OpCreateMine(CDSScript* script) {
 
 int CLevelScript::OpKillObject(CDSScript* script) {
     uchar slot = script->ReadByteExpr();
-    CGameView* view = AsLevel(script)->gaming->CGaming_GetObjectAtSlotSafe(slot);
+    CGameView* view = AsLevel(script)->gaming->FindEntity(slot);
     if (!view || view->GetObjectClassTable()->id != CBulanek::ClassId)
         return 0;
     return static_cast<CBulanek*>(view)->TeleportTo(-1, -1, false);
@@ -702,7 +702,7 @@ int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
     int x = script->ReadSubExpr();
     int y = script->ReadSubExpr();
     bool force = script->ReadSubExpr() != 0;
-    CGameView* view = AsLevel(script)->gaming->CGaming_GetObjectAtSlotSafe(slot);
+    CGameView* view = AsLevel(script)->gaming->FindEntity(slot);
     if (view && view->GetObjectClassTable()->id == CBulanek::ClassId)
         return static_cast<CBulanek*>(view)->TeleportTo(x, y, force);
     return 0;
@@ -717,7 +717,7 @@ int CLevelScript::OpFireShot(CDSScript* script) {
     uchar slot = script->ReadByteExpr();
     uchar flags = script->ReadByteExpr();
     const RECT* source = slot < GameSlot::None
-        ? &level->gaming->CGaming_GetObjectAtSlotSafe(slot)->GetBounds() : NULL;
+        ? &level->gaming->FindEntity(slot)->GetBounds() : NULL;
     level->gaming->SpawnBulletAndPlaySound(position, direction, slot, flags, source, NULL);
     return 0;
 }
@@ -732,7 +732,7 @@ int CLevelScript::OpFireShotEx(CDSScript* script) {
     uchar flags = script->ReadByteExpr();
     const CDSCollection* frames = script->ReadPointer<const CDSCollection>();
     const RECT* source = slot < GameSlot::None
-        ? &level->gaming->CGaming_GetObjectAtSlotSafe(slot)->GetBounds() : NULL;
+        ? &level->gaming->FindEntity(slot)->GetBounds() : NULL;
     level->gaming->SpawnBulletAndPlaySound(position, direction, slot, flags, source, frames);
     return 0;
 }
@@ -785,7 +785,7 @@ int CLevelScript::OpCreateAnim(CDSScript* script) {
         --count;
         CBulanci* app = CBulanci::GetApp();
         CDSObject* resource = app->GetGame()->GetResource(level->ReadI32());
-        CDSStreamReference<IDSVideoSource> sequence(resource, videoSourceInterface);
+        CDSReference<IDSVideoSource> sequence(resource, videoSourceInterface);
         anim->BindSequence(sequence);
     }
     anim->SetTrack(0, flags, NULL);
@@ -794,7 +794,7 @@ int CLevelScript::OpCreateAnim(CDSScript* script) {
 
 void CGaming::DestroyObjectAtSlot(uchar slot) {
     if (slot != GameSlot::None) {
-        CGameView* entity = CGaming_GetObjectAtSlotSafe(slot);
+        CGameView* entity = FindEntity(slot);
         if (entity) {
             UnregisterAndRemoveObject(entity);
             entity->ReleaseObject();
@@ -806,7 +806,7 @@ void CGaming::PlaceWorldPickup(uchar kind, uchar slot, const CDSImage::Point& po
     DestroyObjectAtSlot(slot);
     CGameView* pickup = CreatePickup(kind, slot);
     pickup->SetPosition(position.x, position.y);
-    CGaming_AddEntity(pickup, GameLayer::ByDepth);
+    AddEntity(pickup, GameLayer::ByDepth);
 }
 
 void CGaming::PlaceSpecialPickup(const CDSImage::Point& position) {
@@ -826,7 +826,7 @@ void CGaming::SpawnPickupAndBroadcast(uchar kind) {
     uchar slot = GameSlot::Pickup;
     if (kind != CWeapon::Shotgun) {
         for (slot = GameSlot::Pickup + 1; slot < GameSlot::Pickup + GameSlot::PickupCount; ++slot) {
-            if (!CGaming_GetObjectAtSlotSafe(slot))
+            if (!FindEntity(slot))
                 goto available;
         }
         return;
@@ -849,7 +849,7 @@ void CGaming::SpawnRandomPickup() {
             / (RAND_MAX + 1) / PickupWeight + CWeapon::Shotgun);
         if (kind >= CWeapon::Detonator)
             ++kind;
-        if (kind == CWeapon::Shotgun && CGaming_GetObjectAtSlotSafe(GameSlot::Pickup))
+        if (kind == CWeapon::Shotgun && FindEntity(GameSlot::Pickup))
             kind = CWeapon::MachineGun;
         if (kind < weaponCount)
             SpawnPickupAndBroadcast(kind);
@@ -859,7 +859,7 @@ void CGaming::SpawnRandomPickup() {
 void CLevelScript::QueueActiveTimers(CDynPtrArray* queue) {
     uint count = BeginTimerScan();
     while (count) {
-        EventSlot* slot = Scheduler_GetEventSlot(--count);
+        EventSlot* slot = GetEventSlot(--count);
         if (slot && !slot->IsSuspended())
             PauseEntry::Append(queue, PauseEntry::Timer, slot);
     }

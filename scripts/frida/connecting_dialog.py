@@ -22,7 +22,7 @@ METHODS = {
     "setup": (0x402290, "?ShowSetupDialog@CBulanci@@QAEXPAVCDSView@@@Z"),
     "show": (0x4137B0, "?ShowConnectingDialog@CGame@@QAEXXZ"),
     "poll": (0x416030, "?OnTimer@CGame@@UAEXI@Z"),
-    "dispatch": (0x415290, "?CGame_ProcessNetMessage@CGame@@QAEXIPAEI@Z"),
+    "dispatch": (0x415290, "?ProcessNetworkMessage@CGame@@QAEXIPAEI@Z"),
     "receive": (0x43AB70, "?Receive@CDSDirectPlay@@QAEJPAIPAX0@Z"),
     "post": (0x42F390, "?PostEvent@IDSEventHandler@@QAE_NGGII@Z"),
     "free": (0x42F720, "?Free@CDSAllocator@@QAEXPAX@Z"),

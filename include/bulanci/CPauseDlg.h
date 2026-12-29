@@ -16,9 +16,9 @@ public:
 
     CPauseDlg() {}
 
-    virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
+    virtual bool OnKeyDown(uchar key, bool systemKey);
     virtual void OnEvent(ushort message, uint slot, uint paused);
-    virtual void CDSApp_RouteSyntheticCloseEvent(ushort command, uint first, uint second);
+    virtual void OnCommand(ushort command, uint first, uint second);
     virtual ClassRegEntry* GetObjectClassTable();
     static void* CreateObject();
 

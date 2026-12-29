@@ -11,7 +11,7 @@ enum { DotTrackCount = sizeof(gunMouseTracks) / sizeof(gunMouseTracks[0]) };
 
 void CGunMouse::Deactivate() {
     active = false;
-    player.TM_PauseAndStampClock();
+    player.Pause();
 }
 
 void CGunMouse::OnMove(CDSImage::Raster*, const CDSImage::Point* delta) {
@@ -34,7 +34,7 @@ void CGunMouse::Activate() {
     pendingOffset = dotOffset;
     lastSampleMs = elapsedMilliseconds;
     player.SetCurrentTrack(0, true);
-    player.TM_Play(false);
+    player.Play(false);
     active = true;
     dotReady = false;
     trail.Clear();
@@ -44,7 +44,7 @@ void CGunMouse::OnFrameTime(CDSImage::Raster*, ushort time) {
     if (time == ODSImage::EndOfTrack) {
         player.SetCurrentTrack((rand() * DotTrackCount * TrackScale / (RAND_MAX + 1)) >> TrackFractionBits, true);
         if (active)
-            player.TM_Play(false);
+            player.Play(false);
     }
 }
 
@@ -91,9 +91,9 @@ void CGunMouse::Draw() {
     SetCrosshairBounds(crosshairArea, size);
 
     if (!savedRow.GetColorPlane()) {
-        savedRow.CDSImage_Allocate(screen.x, 1, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
-        savedColumn.CDSImage_Allocate(1, screen.y, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
-        savedCrosshair.CDSImage_Allocate(size.x, size.y, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
+        savedRow.Allocate(screen.x, 1, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
+        savedColumn.Allocate(1, screen.y, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
+        savedCrosshair.Allocate(size.x, size.y, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
     }
 
     if (lastSampleMs + SamplePeriodMs <= elapsedMilliseconds) {
@@ -103,7 +103,7 @@ void CGunMouse::Draw() {
     if (trail.GetCount() == TrailLength) {
         if (!savedDot.GetColorPlane()) {
             const IDSImage::Point& frame = dotAnimation->dimensions;
-            savedDot.CDSImage_Allocate(frame.x, frame.y, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
+            savedDot.Allocate(frame.x, frame.y, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
         }
         trail.Pop(dotPosition);
         dotReady = true;
@@ -116,7 +116,7 @@ void CGunMouse::Draw() {
         area.SetCorner(origin.x + savedDot.dimensions.x, origin.y + savedDot.dimensions.y);
         savedDot.BlitDispatch(NULL, app->GetBackBuffer(), &area, NULL);
         app->GetBackBuffer()->BlitDispatch(&area, dotAnimation, NULL, NULL);
-        app->CDSApp_AddDirtyRect(&area);
+        app->AddDirtyRect(&area);
     }
 
     savedRow.BlitDispatch(NULL, app->GetBackBuffer(), &row, NULL);
@@ -127,9 +127,9 @@ void CGunMouse::Draw() {
     surface->DrawVerticalLine(column.left, column.top, crosshairArea.top, SightColor, SightOpacity);
     surface->DrawVerticalLine(column.left, crosshairArea.bottom, column.bottom, SightColor, SightOpacity);
     surface->BlitDispatch(&crosshairArea, crosshair, NULL, NULL);
-    app->CDSApp_AddDirtyRect(&row);
-    app->CDSApp_AddDirtyRect(&column);
-    app->CDSApp_AddDirtyRect(&crosshairArea);
+    app->AddDirtyRect(&row);
+    app->AddDirtyRect(&column);
+    app->AddDirtyRect(&crosshairArea);
 }
 
 void CGunMouse::Erase() {
@@ -144,9 +144,9 @@ void CGunMouse::Erase() {
     app->GetBackBuffer()->BlitDispatch(&row, &savedRow, NULL, NULL);
     app->GetBackBuffer()->BlitDispatch(&column, &savedColumn, NULL, NULL);
     app->GetBackBuffer()->BlitDispatch(&crosshairArea, &savedCrosshair, NULL, NULL);
-    app->CDSApp_AddDirtyRect(&row);
-    app->CDSApp_AddDirtyRect(&column);
-    app->CDSApp_AddDirtyRect(&crosshairArea);
+    app->AddDirtyRect(&row);
+    app->AddDirtyRect(&column);
+    app->AddDirtyRect(&crosshairArea);
 
     if (dotReady) {
         const IDSImage::Point& frame = dotAnimation->dimensions;
@@ -155,7 +155,7 @@ void CGunMouse::Erase() {
         const CDSRect::Corner& origin = area.TopLeft();
         area.SetCorner(origin.x + savedDot.dimensions.x, origin.y + savedDot.dimensions.y);
         app->GetBackBuffer()->BlitDispatch(&area, &savedDot, NULL, NULL);
-        app->CDSApp_AddDirtyRect(&area);
+        app->AddDirtyRect(&area);
         dotOffset = pendingOffset;
         hasPendingMove = false;
     }
@@ -199,7 +199,7 @@ CGunMouse::CGunMouse() {
 
     IDSStorage* resources = dsApp->resources;
     for (int i = 0; i < DotTrackCount; ++i) {
-        CDSStreamReference<CDSFlxFile> track(
+        CDSReference<CDSFlxFile> track(
             static_cast<CDSFlxFile*>(resources->GetResource(gunMouseTracks[i], 0)));
         track->CloseStream();
         player.AddTrackSource(track);

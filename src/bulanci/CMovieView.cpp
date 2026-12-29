@@ -8,7 +8,7 @@ ClassRegEntry movieViewClass(CMovieView::ClassId, &dsBitmapClass, CMovieView::Cr
 
 void CMovieView::StopPlayback() {
     if (player) {
-        player->CDSAudioVideoPlayer_Stop();
+        player->Stop();
         while (player)
             dsApp->PumpTick();
     }
@@ -23,7 +23,7 @@ void CMovieView::OnShow(uchar shown) {
 void CMovieView::OnEvent(ushort message, uint first, uint second) {
     if (message == GameEvent::SoundEnded) {
         SetImage(poster);
-        player->CDSAudioVideoPlayer_Stop();
+        player->Stop();
         player->ReleaseObject();
         player = NULL;
         BroadcastPlayback(GameEvent::MovieStopped);
@@ -45,9 +45,9 @@ void CMovieView::StartPlayback(uchar loop) {
     StopPlayback();
     BroadcastPlayback(GameEvent::MovieStarted);
     player = new CDSAudioVideoPlayer;
-    player->CDSAudioVideoPlayer_SetupTrack(movie, movie, this, CDSAudioPlayer::MusicChannel);
+    player->SetupTrack(movie, movie, this, CDSAudioPlayer::MusicChannel);
     SetImage(player->GetFrame());
-    player->CDSAudioVideoPlayer_Play(loop);
+    player->Play(loop);
 }
 
 void* CMovieView::CreateObject() {

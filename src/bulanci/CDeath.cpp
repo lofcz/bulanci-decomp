@@ -78,7 +78,7 @@ void CDeath::BindAnimation() {
         resourceId = directionalDeathTracks[index];
     }
     actor->SetFacingTrack(facing, false);
-    CDSStreamReference<IDSVideoSource> sequence(
+    CDSReference<IDSVideoSource> sequence(
         dsApp->resources->GetResource(resourceId, NULL), videoSourceInterface);
     if (blastDeath)
         collisionEndFrame = BlastCollisionFrames;
@@ -86,7 +86,7 @@ void CDeath::BindAnimation() {
         collisionEndFrame = static_cast<int>(sequence->frameCount) * 3 / 4;
     BindSequence(sequence);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
-    CGame::BuildTeamPaletteLut(static_cast<uint*>(GetImage()->GetPaletteBuffer()), actor->GetColor());
+    CGame::BuildPlayerPalette(static_cast<uint*>(GetImage()->GetPaletteBuffer()), actor->GetColor());
     CDSImage::Point anchor;
     actor->GetAnimationAnchor(&anchor);
     bounds.MoveTo(CDSImage::Point(anchor.x - origin.x, anchor.y - origin.y));

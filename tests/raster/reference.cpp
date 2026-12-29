@@ -17,7 +17,7 @@ extern "C" {
 }
 
 void CDSMemoryException::ThrowBadAlloc(uint bytes) { throw bytes; }
-void CDSSimpleException::CDSSimpleException_Throw(uint code, uint) { throw code; }
+void CDSSimpleException::Throw(uint code, uint) { throw code; }
 
 typedef void (__thiscall *RetailBlit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const uint*);
 

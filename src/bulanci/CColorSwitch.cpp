@@ -23,7 +23,7 @@ void CColorSwitch::OnEvent(ushort message, uint first, uint second) {
         CDSView::OnEvent(message, first, second);
 }
 
-void CColorSwitch::CColorSwitch_SetSelected(uchar value) {
+void CColorSwitch::SetSelected(uchar value) {
     if (selected != value) {
         selected = value;
         Invalidate(0, false);
@@ -31,7 +31,7 @@ void CColorSwitch::CColorSwitch_SetSelected(uchar value) {
 }
 
 void CColorSwitch::LoadViewData(const void* data) {
-    CColorSwitch_SetSelected(*static_cast<const uchar*>(data));
+    SetSelected(*static_cast<const uchar*>(data));
 }
 
 ClassRegEntry* CColorSwitch::GetObjectClassTable() {
@@ -70,7 +70,7 @@ void CColorSwitch::OnMouseDown(const int* point, ushort) {
     int last = game->LocalPlayerCount() - 1;
     int index = (point[0] - screenBounds.left) / SwatchStep;
     int clipped = index > last ? last : index;
-    CColorSwitch_SetSelected(static_cast<uchar>(MaxValue(clipped, 0)));
+    SetSelected(static_cast<uchar>(MaxValue(clipped, 0)));
 }
 
 void* __cdecl CColorSwitch::Create() {

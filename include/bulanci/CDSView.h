@@ -80,7 +80,7 @@ public:
         event->category = 0;
         event->second = reinterpret_cast<uint>(this);
     }
-    virtual void CDSView_DispatchEvent(CDSEventRecord* event) = 0;
+    virtual void HandleEvent(CDSEventRecord* event) = 0;
     bool SendEvent(ushort category, ushort message, uint first, uint second);
     bool DispatchEvent(CDSEventRecord* event);
     static bool SendEventIfPresent(IDSEventHandler* target, ushort category, ushort message, uint first, uint second);
@@ -119,8 +119,8 @@ public:
     virtual bool AdaptDisplayRect(CDSRect* rect);
     virtual void Invalidate(const RECT* rect, bool erase);
     virtual void ComputeAnchoredRect(CDSRect* area, const CDSRect::Size& delta);
-    virtual void CDSView_SetRect(CDSRect* rect);
-    virtual void CDSView_GetParentBounds(CDSRect::Size& minimum, CDSRect::Size& maximum);
+    virtual void SetBounds(CDSRect* rect);
+    virtual void GetSizeLimits(CDSRect::Size& minimum, CDSRect::Size& maximum);
     virtual bool CanLoseFocus(int reason);
     virtual void Render();
     virtual void OnShow(uchar shown);
@@ -130,11 +130,11 @@ public:
     virtual void OnMouseDown(const int* point, ushort buttons);
     virtual void OnMouseUp(const int* point, ushort buttons);
     virtual void OnDoubleClick(const int* point, ushort buttons);
-    virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
-    virtual bool CDSView_OnKeyUp(uchar key, bool systemKey);
-    virtual bool CDSView_OnChar(uchar character);
-    virtual void CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second);
-    virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
+    virtual bool OnKeyDown(uchar key, bool systemKey);
+    virtual bool OnKeyUp(uchar key, bool systemKey);
+    virtual bool OnChar(uchar character);
+    virtual void OnBroadcast(ushort message, uint first, uint second);
+    virtual void OnCommand(ushort message, uint first, uint second);
     virtual void OnEvent(ushort message, uint first, uint second);
 
     enum ViewOptions {
@@ -190,7 +190,7 @@ private:
     };
     void ClampToParent(CDSRect& area) {
         SizeLimits limits;
-        CDSView_GetParentBounds(limits.minimum, limits.maximum);
+        GetSizeLimits(limits.minimum, limits.maximum);
         area.ClampSize(limits.minimum, limits.maximum);
     }
 
@@ -212,7 +212,7 @@ public:
         ResetViewState();
     }
     bool ReleaseKeyboardFocus();
-    void ClaimModalFocusOnPress();
+    void CaptureMouse();
     bool AcquireKeyboardFocus();
     CDSView* FindNextFocusable(bool forward);
     void ClearAllChildren();
@@ -224,13 +224,13 @@ public:
     void SetActive(bool active);
     void UpdateInputChainOnMouseMove();
     void UpdateFocusOnShow();
-    bool CDSView_EnableWidget();
+    bool Enable();
     void ResetViewState();
     void SetAttached(bool attached);
     void SetPosition(int x, int y);
     void Hide();
     void UpdateScreenCoordinates(bool recursive);
-    virtual void CDSView_DispatchEvent(CDSEventRecord* event);
+    virtual void HandleEvent(CDSEventRecord* event);
     bool SendControlEvent(ushort category, ushort message) {
         return SendEventIfPresent(parent, category, message, reinterpret_cast<uint>(this), 0);
     }
@@ -243,17 +243,17 @@ public:
     void DetachChild(CDSView* child);
     void EndModal(ushort result);
     void Show();
-    void CDSView_AddChild(CDSView* child, CDSView* anchor);
-    void AddChild(CDSView* child) { CDSView_AddChild(child, NULL); }
+    void AddChild(CDSView* child, CDSView* anchor);
+    void AddChild(CDSView* child) { AddChild(child, NULL); }
 
     void EnterInputChain(const int* point);
     void LeaveInputChain(const int* point);
     CDSView* ResolveInputChainFromHitTest(const int* point);
     void SetInputChainHead();
-    void CDSView_OnMouseUpModalInputRefresh();
-    void CDSView_RefreshModalFocusFromChildren();
-    void CDSView_TeardownModalFocusChain();
-    bool CDSView_DisableWidget();
-    ushort CDSView_DoModal(void* owner);
+    void ReleaseMouseCapture();
+    void ReleaseChildCapture();
+    void UpdateMouseAfterHide();
+    bool Disable();
+    ushort DoModal(void* owner);
 };
 STATIC_ASSERT(sizeof(CDSView) == 0x68);

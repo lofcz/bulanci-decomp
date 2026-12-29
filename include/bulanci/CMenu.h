@@ -33,8 +33,8 @@ class CMenu : public CDSView, public IDSUpdated {
     CDSBitmap* foreground;
     Tab tabs[TabCapacity];
     CSwitch* switches[TabCapacity];
-    CDSStreamReference<CDSAudioPlayer> music;
-    CDSStreamReference<CDSAudioPlayer> exitSound;
+    CDSReference<CDSAudioPlayer> music;
+    CDSReference<CDSAudioPlayer> exitSound;
     CDSBitmap* nightOverlay;
     ushort exitCommand;
     CRuch* animations[AnimationCount];
@@ -53,16 +53,16 @@ public:
     void SetDayNightBackground(bool isNight);
     void UpdateDayNight(bool force);
     void CloseCurrentSubScreen(bool restoreTab);
-    void CMenu_SetButtonsBright(bool bright);
+    void SetButtonsBright(bool bright);
     virtual void OnTimer(uint index);
     CMenu();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CMenu();
     virtual void OnEvent(ushort message, uint first, uint second);
-    virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
-    void DispatchHotkey(ushort command, int sample);
+    virtual bool OnKeyDown(uchar key, bool systemKey);
+    void CloseAfterSound(ushort command, int sample);
     void LoadBackgroundResource(uint resource);
-    virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
+    virtual void OnCommand(ushort message, uint first, uint second);
 
     CMenu(uint initialTab, bool reopenSession, bool afterSplash);
 };

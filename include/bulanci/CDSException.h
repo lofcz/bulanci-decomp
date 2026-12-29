@@ -45,7 +45,7 @@ public:
     virtual void ReleaseObject();
     virtual ClassRegEntry* GetObjectClassTable();
 
-    const wchar_t* CDSException_GetMessageW();
+    const wchar_t* GetMessageText();
 };
 
 STATIC_ASSERT(sizeof(CDSException) == 0x3c);

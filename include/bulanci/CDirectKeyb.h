@@ -21,7 +21,7 @@ public:
     virtual ~CDirectKeyb();
     static void* __cdecl CreateObject();
 
-    void CDirectKeyb_PollKeyboard();
-    KeyEdge CDirectKeyb_GetKeyEdge(uchar scanCode);
+    void Poll();
+    KeyEdge GetKeyEdge(uchar scanCode);
 };
 STATIC_ASSERT(sizeof(CDirectKeyb) == 0x20c);

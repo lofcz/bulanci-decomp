@@ -18,20 +18,20 @@ ClassRegEntry* CSwitch::GetObjectClassTable() {
 
 void CSwitch::OnMouseDown(const int*, ushort buttons) {
     if (buttons == MK_LBUTTON)
-        ClaimModalFocusOnPress();
+        CaptureMouse();
 }
 
-void CSwitch::CSwitch_PlayIdleTrack() {
+void CSwitch::PlayIdleTrack() {
     if (player.IsSuspended()) {
         player.SetCurrentTrack(IdleTrack, true);
-        player.TM_Play(false);
+        player.Play(false);
     }
 }
 
 void CSwitch::PlayHoverTrack() {
     if (player.IsSuspended()) {
         player.SetCurrentTrack(HoverTrack, true);
-        player.TM_Play(false);
+        player.Play(false);
         CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
             CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::SwitchSample, 0, 0, true), false);
     }
@@ -46,7 +46,7 @@ void CSwitch::OnMouseEnter(const int*) {
 
 void CSwitch::OnMouseLeave(const int*) {
     if (!selected)
-        CSwitch_PlayIdleTrack();
+        PlayIdleTrack();
 }
 
 void CSwitch::Click() {
@@ -65,7 +65,7 @@ void CSwitch::OnEvent(ushort message, uint first, uint second) {
     CSwitch* sender = static_cast<CSwitch*>(EventSender(first));
     if (message == GameEvent::SwitchPressed && sender != this && sender->group == group && selected) {
         selected = false;
-        CSwitch_PlayIdleTrack();
+        PlayIdleTrack();
     }
 }
 
@@ -74,7 +74,7 @@ void CSwitch::OnFrameTime(CDSImage::Raster*, ushort time) {
         CDSApp* app = dsApp;
         if (player.CurrentTrack() == HoverTrack) {
             if (!HitTest(app->GetMousePosition()) && !selected)
-                CSwitch_PlayIdleTrack();
+                PlayIdleTrack();
         } else if (HitTest(app->GetMousePosition()) || selected) {
             PlayHoverTrack();
         }
@@ -87,7 +87,7 @@ void* __cdecl CSwitch::CreateObject() {
 
 void CSwitch::OnMouseUp(const int*, ushort buttons) {
     if (buttons & MK_LBUTTON) {
-        CDSView_OnMouseUpModalInputRefresh();
+        ReleaseMouseCapture();
         const int* cursor = dsApp->GetMousePosition();
         if (HitTest(cursor))
             Click();
@@ -99,7 +99,7 @@ CSwitch::CSwitch(int x, int y, uchar groupId, ushort commandId) {
     const uint tracks[TrackCount] = {HoverAnimation, IdleAnimation};
     for (int i = 0; i < TrackCount; ++i) {
         IDSStorage* resources = dsApp->resources;
-        CDSStreamReference<CDSFlxFile> animation(
+        CDSReference<CDSFlxFile> animation(
             static_cast<CDSFlxFile*>(resources->GetResource(tracks[i], 0)));
         animation->CloseStream();
         player.AddTrackSource(animation);

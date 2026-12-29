@@ -30,7 +30,7 @@ public:
     static const wchar_t* ResolveMessage(uint context, uint result);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual const wchar_t* FormatMessage(const wchar_t* format);
-    static void CDSDirectXException_ThrowFromHresult(uint context, uint result);
+    static void ThrowFromHResult(uint context, uint result);
     static void* __cdecl CreateObject();
 };
 

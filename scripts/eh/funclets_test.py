@@ -12,7 +12,7 @@ from verify_eh import verify_all
 
 GAMING = "src/bulanci/CGaming.cpp"
 LOBBY = "src/bulanci/CStartGame2.cpp"
-MODAL = "?RunPreMatchModal@CGaming@@QAEXXZ"
+MODAL = "?RunPauseDialog@CGaming@@QAEXXZ"
 CTOR = "??0CStartGame2@@QAE@PAVCGame@@@Z"
 LOCAL = (GAMING, MODAL, 0x41C290, 0x4773FB)
 EXTERNAL = (LOBBY, CTOR, 0x4104F0, 0x4762C5)

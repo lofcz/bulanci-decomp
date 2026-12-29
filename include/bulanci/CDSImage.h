@@ -96,8 +96,8 @@ public:
 
     static int MapBitCountToFormat(int bitCount);
     int ComputeBufferSize(char omitPalette);
-    bool CDSBmpImage_ValidateStride(char packed);
-    void CDSBmpImage_FillBitmapInfoHeader(BITMAPINFOHEADER* out);
+    bool ValidateStride(char packed);
+    void FillBitmapInfoHeader(BITMAPINFOHEADER* out);
     void* GetPaletteBuffer();
     void* GetColorPlane();
     CDSColor GetPaletteEntry(int index);
@@ -122,7 +122,7 @@ public:
     void NotifyMove(const Point* delta);
     void NotifyRegionList(int count, const Region* regions);
     void BroadcastFrameTimeHint(ushort time);
-    void CDSImage_Allocate(int width, int height, int type, char packed, int colors);
+    void Allocate(int width, int height, int type, char packed, int colors);
     void AllocMaskPlane();
     void CopyMaskPlane(uchar* source);
     void NotifyDirtyAll();

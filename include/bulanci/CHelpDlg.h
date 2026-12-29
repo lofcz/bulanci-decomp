@@ -8,14 +8,14 @@ class CHelpDlg : public CWindow {
     PageNavigation::PageList<CHelpScript> pages;
     int pageIndex;
     CHelpView* pageView;
-    CDSStreamReference<CHelpScript> script;
+    CDSReference<CHelpScript> script;
     CIcon* navigation[PageNavigation::ButtonCount];
 public:
     enum { ClassId = 0x818 };
 
     static void* __cdecl CreateObject();
     void LoadHelpPage(int index);
-    virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
+    virtual void OnCommand(ushort message, uint first, uint second);
     CHelpDlg();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CHelpDlg();

@@ -11,7 +11,7 @@ extern "C" int __cdecl printf(const char*, ...);
 struct CodecError { uint code, index; };
 
 // Stop at the exception boundary. The standalone codec has no game UI.
-void CDSSimpleException::CDSSimpleException_Throw(uint code, uint index) {
+void CDSSimpleException::Throw(uint code, uint index) {
     CodecError error = { code, index };
     throw error;
 }

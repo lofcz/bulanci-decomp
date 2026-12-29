@@ -38,11 +38,11 @@ void CDeath2::QueuePlayback(CDynPtrArray* entries) {
 
 void CDeath2::BindAnimation() {
     enum { GhostSequence = 0x100da };
-    CDSStreamReference<IDSVideoSource> sequence(
+    CDSReference<IDSVideoSource> sequence(
         dsApp->resources->GetResource(GhostSequence, NULL), videoSourceInterface);
     BindSequence(sequence);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
-    CGame::BuildTeamPaletteLut(static_cast<uint*>(GetImage()->GetPaletteBuffer()), actor->GetColor());
+    CGame::BuildPlayerPalette(static_cast<uint*>(GetImage()->GetPaletteBuffer()), actor->GetColor());
     CDSImage::Point anchor;
     actor->GetAnimationAnchor(&anchor);
     bounds.MoveTo(CDSImage::Point(anchor.x - origin.x, anchor.y - origin.y));

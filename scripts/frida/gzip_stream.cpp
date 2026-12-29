@@ -54,7 +54,7 @@ static void checkArchive(int archiveOffset) {
     CDSFileStream file(L"bulanci.exe", 0x11);
     file.Seek(archiveOffset, 0);
     CDSHeapBuffer decoded;
-    CDSStreamReference<CDSGZipStream> survivor;
+    CDSReference<CDSGZipStream> survivor;
     int size;
     {
         CDSGZipStream gzip(&file, false);
@@ -71,7 +71,7 @@ static void checkArchive(int archiveOffset) {
                     abort();
             }
         }
-        CDSStreamReference<CDSGZipStream> copy(static_cast<CDSGZipStream*>(gzip.Clone()));
+        CDSReference<CDSGZipStream> copy(static_cast<CDSGZipStream*>(gzip.Clone()));
         uchar sample[64];
         copy->Seek(32752, IDSStream::SeekFromStart);
         copy->ReadBytes(sample, sizeof(sample));

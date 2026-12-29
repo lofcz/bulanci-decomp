@@ -5,31 +5,31 @@
 #include "CDSClassRegistry.h"
 
 void CAdvertising::ArmDismissTimer(uint delayMs) {
-    Scheduler_RegisterEventSlot(DismissTimer, delayMs, EventSlot::TrackTime | EventSlot::Repeat);
+    RegisterEventSlot(DismissTimer, delayMs, EventSlot::TrackTime | EventSlot::Repeat);
 }
 
-bool CAdvertising::CAdvertising_Dismiss() {
+bool CAdvertising::Dismiss() {
     PostEvent(CDSEventRecord::Command, CDSEventRecord::Cancel, 0, 0);
     return true;
 }
 
 void CAdvertising::OnTimer(uint) {
-    CAdvertising_Dismiss();
-    Scheduler_SuspendSlot(DismissTimer);
+    Dismiss();
+    SuspendSlot(DismissTimer);
 }
 
 void CAdvertising::OnMouseDown(const int* point, ushort buttons) {
     CDSView::OnMouseDown(point, buttons);
     if (!dismissBlocked)
-        CAdvertising_Dismiss();
+        Dismiss();
 }
 
-bool CAdvertising::CDSView_OnKeyDown(uchar key, bool systemKey) {
-    if (CWindow::CDSView_OnKeyDown(key, systemKey))
+bool CAdvertising::OnKeyDown(uchar key, bool systemKey) {
+    if (CWindow::OnKeyDown(key, systemKey))
         return true;
     if (dismissBlocked)
         return false;
-    return CAdvertising_Dismiss();
+    return Dismiss();
 }
 
 CAdvertising::CAdvertising()

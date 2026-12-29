@@ -47,7 +47,7 @@ void* CDSMpx::Open() {
     return new CDSMpxDecoder(source, encodedBytes);
 }
 
-void CDSMpx::GetSourceInfo() {
+void CDSMpx::Preload() {
     if (source->GetOwner()->GetObjectClassTable()->id == CDSEasyMemStream::ClassId)
         return;
 

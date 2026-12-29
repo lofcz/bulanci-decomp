@@ -27,7 +27,7 @@ void CNumCounter::OnTimer(uint) {
     UpdateDigit(Tens, &changed);
     UpdateDigit(Ones, &changed);
     if (!changed)
-        Scheduler_SuspendSlot(ScrollTimer);
+        SuspendSlot(ScrollTimer);
     else
         Invalidate(0, false);
 }
@@ -57,7 +57,7 @@ void CNumCounter::SetValue(int number, bool animate) {
     } else if (targetOffsets[Hundreds] != offsets[Hundreds] ||
                targetOffsets[Tens] != offsets[Tens] ||
                targetOffsets[Ones] != offsets[Ones]) {
-        Scheduler_ResumeSlot(ScrollTimer, EventSlot::Now);
+        ResumeSlot(ScrollTimer, EventSlot::Now);
     }
 }
 
@@ -111,7 +111,7 @@ CNumCounter::CNumCounter(int x, int y, int initialValue) {
     bounds.SetOrigin(x, y);
     bounds.SetCorner(bounds.left + images[DigitStrip]->dimensions.x * DigitCount + DigitGap * (DigitCount - 1),
                      bounds.top + images[DigitFrame]->dimensions.y);
-    Scheduler_RegisterEventSlot(ScrollTimer, ScrollIntervalMs,
+    RegisterEventSlot(ScrollTimer, ScrollIntervalMs,
                                 EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
     increasing = true;
     SetValue(initialValue, false);

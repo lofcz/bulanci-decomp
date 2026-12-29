@@ -3,9 +3,9 @@
 
 ClassRegEntry audioVideoPlayerClass(CDSAudioVideoPlayer::ClassId, &objectClass, CDSAudioVideoPlayer::CreateObject);
 
-void CDSAudioVideoPlayer::CDSAudioVideoPlayer_SetupTrack(IDSAudioSource* source, IDSVideoSource* track,
+void CDSAudioVideoPlayer::SetupTrack(IDSAudioSource* source, IDSVideoSource* track,
                                                         IDSEventHandler* receiver, uint channel) {
-    audio->CDSAudioPlayer_Init(source, 0, receiver, channel);
+    audio->Init(source, 0, receiver, channel);
     video.AddTrackSource(track);
     video.manualPlayback = true;
     audio->video = &video;
@@ -13,16 +13,16 @@ void CDSAudioVideoPlayer::CDSAudioVideoPlayer_SetupTrack(IDSAudioSource* source,
     video.AdvanceFrame();
 }
 
-void CDSAudioVideoPlayer::CDSAudioVideoPlayer_Play(uchar loop) {
-    audio->CDSAudioPlayer_Play(loop);
+void CDSAudioVideoPlayer::Play(uchar loop) {
+    audio->Play(loop);
 }
 
-void CDSAudioVideoPlayer::CDSAudioVideoPlayer_Stop() {
-    audio->CDSAudioPlayer_Stop(true);
+void CDSAudioVideoPlayer::Stop() {
+    audio->Stop(true);
 }
 
 CDSAudioVideoPlayer::~CDSAudioVideoPlayer() {
-    CDSAudioVideoPlayer_Stop();
+    Stop();
 }
 
 ClassRegEntry* CDSAudioVideoPlayer::GetObjectClassTable() {

@@ -119,9 +119,9 @@ void CDSChain::ReleaseIndex() {
         dsAllocator.Free(childIndex);
 }
 
-CDSChained* CDSChain::CDSChain_GetChildAtIndex(int position) {
+CDSChained* CDSChain::GetChild(int position) {
     if (position < 0 || position > count)
-        CDSSimpleException::CDSSimpleException_Throw(
+        CDSSimpleException::Throw(
             CDSSimpleException::InvalidIndex, GameText::InvalidIndex);
     if (childIndex)
         return childIndex[position];

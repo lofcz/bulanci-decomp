@@ -55,7 +55,7 @@ public:
     static void RealizeArrays(j_common_ptr context);
     virtual void Deserialize(IDSStream* stream);
     virtual ClassRegEntry* GetObjectClassTable();
-    virtual bool DefaultResourceFlag();
+    virtual bool RequiresSeparateStream();
     static void CompressFromImage(IDSStream* stream, IDSImage* image, int quality);
     virtual void Serialize(IDSStream* stream);
     static void* CreateObject();
