@@ -2,11 +2,17 @@
 #define _C_LIST_BOX
 
 #include "CListViewer.h"
+#include "CStaticText.h"
 
 namespace CListBox {
 
 class CListBox : public CListViewer {
+protected:
+    CDSFont* font;
+    CStaticText::TextStyle style;
+    CListBox() : font(0) {}
 public:
+    /* 408CC0 */ CListBox(CDSRect bounds, int itemWidth, uint layoutFlags);
 	// !DECL 0x00405fc0 BEGIN
 	/* 405FC0 */ uchar CListBox_RenderItem(int* param_1, int param_2);
 	// !DECL 0x00405fc0 END
@@ -24,6 +30,7 @@ public:
 	// !DECL 0x00408df0 END
 };
 
+STATIC_ASSERT(sizeof(CListBox) == 0xe4);
 } // namespace CListBox
 
 #endif
