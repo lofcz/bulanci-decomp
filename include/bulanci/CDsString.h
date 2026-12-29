@@ -27,16 +27,6 @@ class CDsString {
     };
     wchar_t* data;
 
-    class StringBytes {
-    public:
-        char* data;
-        explicit StringBytes(uint length);
-        ~StringBytes();
-    private:
-        StringBytes(const StringBytes&);
-        StringBytes& operator=(const StringBytes&);
-    };
-
     Header* header() const { return reinterpret_cast<Header*>(data) - 1; }
 // !DECL 0x0042d390 BEGIN
     static wchar_t* Allocate(int capacity, int length);

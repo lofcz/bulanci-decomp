@@ -1,5 +1,6 @@
 #include "CDsString.h"
 #include "CDSAllocator.h"
+#include "CDSHeapBuffer.h"
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
@@ -31,15 +32,6 @@ inline CDsString::CDsString(int capacity, int length)
 
 inline CDsString::CDsString(const wchar_t* text, int capacity, int length)
     : data(Copy(text, capacity, length)) {}
-
-inline CDsString::StringBytes::StringBytes(uint length) {
-    data = static_cast<char*>(DAT_004b7c94.Allocate(length));
-}
-
-inline CDsString::StringBytes::~StringBytes() {
-    if (data)
-        DAT_004b7c94.Free(data);
-}
 
 inline void CDsString::Insert(int start, wchar_t character) {
     wchar_t text[2];
@@ -358,10 +350,10 @@ CDsString& CDsString::ReadNarrow(IDSStream* stream) {
     if (!length)
         return Clear();
 
-    StringBytes bytes(length + 1);
-    stream->ReadBytes(bytes.data, length);
-    bytes.data[length] = 0;
-    return Assign(CDsWideConversion(bytes.data).text);
+    CDSHeapBuffer bytes(length + 1);
+    stream->ReadBytes(bytes.get(), length);
+    bytes.get()[length] = 0;
+    return Assign(CDsWideConversion(reinterpret_cast<const char*>(bytes.get())).text);
 }
 // !FUNC 0x0042e2f0 END
 
@@ -513,24 +505,23 @@ CDsString& CDsString::Replace(int start, int removed, const wchar_t* text, int l
     if (removed < 0)
         removed = oldLength - start;
     int tail = start + removed;
-    if (!length && !removed)
-        return *this;
-
-    int newLength = oldLength - removed + length;
-    if (data && newLength <= header()->capacity && header()->references == 1) {
-        if (tail < oldLength && removed != length)
-            memmove(data + start + length, data + tail, (oldLength - tail) * sizeof(wchar_t));
-        if (length)
-            memmove(data + start, text, length * sizeof(wchar_t));
-        if (newLength != oldLength)
-            header()->SetLength(newLength);
-    } else {
-        CDsString replacement(data, newLength, start);
-        if (length)
-            wcsncpy(replacement.data + start, text, length);
-        if (tail < oldLength)
-            wcsncpy(replacement.data + start + length, data + tail, oldLength - tail);
-        *this = replacement;
+    if (length || removed) {
+        int newLength = oldLength - removed + length;
+        if (!data || newLength > header()->capacity || header()->references != 1) {
+            CDsString replacement(data, newLength, start);
+            if (length)
+                wcsncpy(replacement.data + start, text, length);
+            if (tail < oldLength)
+                wcsncpy(replacement.data + start + length, data + tail, oldLength - tail);
+            *this = replacement;
+        } else {
+            if (tail < oldLength && removed != length)
+                memmove(data + start + length, data + tail, (oldLength - tail) * sizeof(wchar_t));
+            if (length)
+                memmove(data + start, text, length * sizeof(wchar_t));
+            if (newLength != oldLength)
+                header()->SetLength(newLength);
+        }
     }
     return *this;
 }
