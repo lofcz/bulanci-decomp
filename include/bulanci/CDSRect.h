@@ -78,6 +78,13 @@ public:
         BottomRight().Set(next.BottomRight());
         TopLeft().Set(next.TopLeft());
     }
+    CDSRect& Set(int x1, int y1, int x2, int y2) {
+        left = x1;
+        top = y1;
+        right = x2;
+        bottom = y2;
+        return *this;
+    }
     void SetOrigin(int x, int y) {
         left = x;
         top = y;
