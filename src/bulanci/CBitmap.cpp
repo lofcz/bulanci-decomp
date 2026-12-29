@@ -6,9 +6,8 @@ uchar CBitmap::CLevelScript_FireOnBitmapEvt_FromView(int param_1, ushort param_2
 // !FUNC 0x00418260 END
 
 // !FUNC 0x00419120 BEGIN
-/* 419120-419126 00006 */
-uchar* CBitmap::CBitmap_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b3818);
+char** CBitmap::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3818);
 }
 // !FUNC 0x00419120 END
 
@@ -38,4 +37,8 @@ uchar CBitmap::CBitmap_ScalarDeletingDtor_thunk_Sub10(uchar param_1) { STUB_BODY
 uchar CBitmap::CBitmap_ScalarDeletingDtor_thunk_Sub18(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00419190 END
 
-
+// !FUNC 0x0041a780 BEGIN
+CBitmap* CBitmap::CreateObject() {
+    return new CBitmap;
+}
+// !FUNC 0x0041a780 END

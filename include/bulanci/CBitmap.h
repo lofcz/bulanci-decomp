@@ -1,16 +1,20 @@
 #ifndef _C_BITMAP
 #define _C_BITMAP
 
-#include <globals.h>
+#include "CGameView.h"
+#include "CDSBitmap.h"
 
-class CBitmap {
+class CBitmap : public CGameView, public IDSBitmap {
+protected:
+    CBitmap();
+    virtual ~CBitmap();
 public:
 	// !DECL 0x00418260 BEGIN
 	/* 418260 */ uchar CLevelScript_FireOnBitmapEvt_FromView(int param_1, ushort param_2);
 	// !DECL 0x00418260 END
 	// !DECL 0x00419120 BEGIN
-	/* 419120 */ uchar* CBitmap_GetClassTable();
-	// !DECL 0x00419120 END
+    virtual char** GetObjectClassTable();
+    // !DECL 0x00419120 END
 	// !DECL 0x00419140 BEGIN
 	/* 419140 */ void* CBitmap_ScalarDeletingDtor(uchar param_1);
 	// !DECL 0x00419140 END
@@ -26,6 +30,10 @@ public:
 	// !DECL 0x00419190 BEGIN
 	/* 419190 */ uchar CBitmap_ScalarDeletingDtor_thunk_Sub18(uchar param_1);
 	// !DECL 0x00419190 END
+    // !DECL 0x0041a780 BEGIN
+    static CBitmap* CreateObject();
+    // !DECL 0x0041a780 END
 };
+STATIC_ASSERT(sizeof(CBitmap) == 0x98);
 
 #endif
