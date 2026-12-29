@@ -57,7 +57,9 @@ uchar CListViewer::CListViewer_OnMouseClick(int* param_1) { STUB_BODY(); return 
 
 // !FUNC 0x00405df0 BEGIN
 /* 405DF0-405E04 00014 */
-uchar CListViewer::CListViewer_RefreshHitTestAtScroll(void* param_1) { STUB_BODY(); return 0; }
+void* CListViewer::CListViewer_RefreshHitTestAtScroll() {
+    return CListViewer_HitTestItem(scrollX, scrollY);
+}
 // !FUNC 0x00405df0 END
 
 // !FUNC 0x00405e10 BEGIN

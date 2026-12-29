@@ -4,7 +4,9 @@
 #include <globals.h>
 
 class CListViewer {
-    uchar view[0x88];
+    uchar view[0x80];
+    int scrollX;
+    int scrollY;
     int width;
     int height;
     uchar unknown90[0xc];
@@ -30,7 +32,7 @@ public:
 	/* 405DD0 */ uchar CListViewer_OnMouseClick(int* param_1);
 	// !DECL 0x00405dd0 END
 	// !DECL 0x00405df0 BEGIN
-	/* 405DF0 */ uchar CListViewer_RefreshHitTestAtScroll(void* param_1);
+	/* 405DF0 */ void* CListViewer_RefreshHitTestAtScroll();
 	// !DECL 0x00405df0 END
 	// !DECL 0x00405e10 BEGIN
 	/* 405E10 */ void* CListViewer_AddItem(void* param_1);

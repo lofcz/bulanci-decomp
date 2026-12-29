@@ -52,22 +52,37 @@ uchar CNumEdit::CNumEdit_vDtor(void* param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0042d2f0 BEGIN
 /* 42D2F0-42D303 00013 */
-uint CNumEdit::CNumEdit_ParseDecimalValue(uint* param_1) { STUB_BODY(); return 0; }
+int CNumEdit::CNumEdit_ParseDecimalValue() {
+    // ECX points at the string handle, not the enclosing edit control.
+    wchar_t* text = *reinterpret_cast<wchar_t**>(this);
+    return text ? CNumEdit_ParseWideDigits(text) : 0;
+}
 // !FUNC 0x0042d2f0 END
 
 // !FUNC 0x00448ed6 BEGIN
 /* 448ED6-448EE7 00011 */
-uchar CNumEdit::CNumEdit_ParseWideDigitsToUint(wchar_t* param_1) { STUB_BODY(); return 0; }
+#pragma optimize("s", on)
+__declspec(noinline) int CNumEdit::CNumEdit_ParseWideDigits(wchar_t* text) {
+    return _wcstol(text, 0, 10);
+}
+#pragma optimize("", on)
 // !FUNC 0x00448ed6 END
 
 // !FUNC 0x0044eb1e BEGIN
 /* 44EB1E-44ED15 001F7 */
-ulong CNumEdit::wcstoxl(localeinfo_struct* param_1, wchar_t* param_2, wchar_t** param_3, int param_4, int param_5) { STUB_BODY(); return 0; }
+__declspec(noinline) ulong CNumEdit::wcstoxl(localeinfo_struct* param_1, wchar_t* param_2, wchar_t** param_3, int param_4, int param_5) { STUB_BODY(); return 0; }
 // !FUNC 0x0044eb1e END
 
 // !FUNC 0x0044ed15 BEGIN
 /* 44ED15-44ED3E 00029 */
-long CNumEdit::_wcstol(wchar_t* param_1, wchar_t** param_2, int param_3) { STUB_BODY(); return 0; }
+#pragma optimize("s", on)
+#pragma optimize("y", off)
+__declspec(noinline) long CNumEdit::_wcstol(wchar_t* text, wchar_t** end, int base) {
+    if (!*reinterpret_cast<int*>(&DAT_004b8aec))
+        return wcstoxl(reinterpret_cast<localeinfo_struct*>(&PTR_DAT_004b17a8), text, end, base, 0);
+    return wcstoxl(0, text, end, base, 0);
+}
+#pragma optimize("", on)
 // !FUNC 0x0044ed15 END
 
 // !FUNC 0x0044ed3e BEGIN
