@@ -14,9 +14,10 @@ protected:
     int depthOffset;
     uchar slot;
     uchar unknown71[3];
-    RECT collision;
+    CDSRect collision;
     CGaming* gaming;
 public:
+    CGameView() { CGameView_InitGamingFields(); }
 	// !DECL 0x004165b0 BEGIN
 	/* 4165B0 */ void PostDetach();
 	// !DECL 0x004165b0 END
@@ -44,9 +45,6 @@ public:
 	// !DECL 0x00419010 BEGIN
 	/* 419010 */ void CGameView_Update(int* param_1);
 	// !DECL 0x00419010 END
-	// !DECL 0x004191a0 BEGIN
-	/* 4191A0 */ void* CGameView_ctor(int param_1, int param_2, int* param_3);
-	// !DECL 0x004191a0 END
 	// !DECL 0x0041acf0 BEGIN
 	/* 41ACF0 */ void CGameView_OnEvent(short param_1, uint param_2, uint* param_3);
 	// !DECL 0x0041acf0 END
@@ -54,15 +52,6 @@ public:
 	// !DECL 0x00416590 BEGIN
 	/* 416590 */ void CGameView_InitGamingFields();
 	// !DECL 0x00416590 END
-	// !DECL 0x00419070 BEGIN
-	/* 419070 */ CAnim* CBitmap_ViewHeader_Init(CAnim* param_1);
-	// !DECL 0x00419070 END
-	// !DECL 0x00419130 BEGIN
-	/* 419130 */ void CBitmap_OnDraw();
-	// !DECL 0x00419130 END
-	// !DECL 0x00419280 BEGIN
-	/* 419280 */ void CBitmap_FireOnBitmapEvtFromView(uint param_1, ushort param_2);
-	// !DECL 0x00419280 END
 };
 STATIC_ASSERT(sizeof(CGameView) == 0x88);
 

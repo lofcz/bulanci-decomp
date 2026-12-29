@@ -1,5 +1,10 @@
 #include "CStartGame2.h"
 
+// !FUNC 0x0040baa0 BEGIN
+/* 40BAA0-40BB31 00091 */
+CStartGame2::CStartGame2() {}
+// !FUNC 0x0040baa0 END
+
 // !FUNC 0x00405440 BEGIN
 /* 405440-4054C1 00081 */
 uchar CStartGame2::CStaticText_SetLayoutAndInvalidate(uint param_1, uint param_2) { STUB_BODY(); return 0; }
@@ -12,30 +17,35 @@ uchar CStartGame2::CNumEdit_BuildAt(uint param_1, uint param_2, uint param_3, ui
 
 // !FUNC 0x0040bb40 BEGIN
 /* 40BB40-40BB46 00006 */
-uchar* CStartGame2::CStartGame2_GetTypeDescriptor() {
-    return reinterpret_cast<uchar*>(&DAT_004b356c);
+char** CStartGame2::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b356c);
 }
 // !FUNC 0x0040bb40 END
 
 // !FUNC 0x0040bb50 BEGIN
 /* 40BB50-40BB58 00008 */
-uchar CStartGame2::CStartGame2_VectorDtorWrapper_thunk_Sub70(uchar param_1) { STUB_BODY(); return 0; }
+// Compiler-generated deleting destructor thunk at this + 0x70.
 // !FUNC 0x0040bb50 END
 
 // !FUNC 0x0040bb60 BEGIN
 /* 40BB60-40BB68 00008 */
-uchar CStartGame2::CStartGame2_VectorDtorWrapper_thunk_Sub18(uchar param_1) { STUB_BODY(); return 0; }
+// Compiler-generated deleting destructor thunk at this + 0x18.
 // !FUNC 0x0040bb60 END
 
 // !FUNC 0x0040bb70 BEGIN
 /* 40BB70-40BB78 00008 */
-uchar CStartGame2::CStartGame2_VectorDtorWrapper_thunk_Sub4(uchar param_1) { STUB_BODY(); return 0; }
+// Compiler-generated deleting destructor thunk at this + 0x4.
 // !FUNC 0x0040bb70 END
 
 // !FUNC 0x0040bb80 BEGIN
 /* 40BB80-40BB88 00008 */
-uchar CStartGame2::CStartGame2_VectorDtorWrapper_thunk_Sub10(uchar param_1) { STUB_BODY(); return 0; }
+// Compiler-generated deleting destructor thunk at this + 0x10.
 // !FUNC 0x0040bb80 END
+
+// !FUNC 0x0040bb90 BEGIN
+/* 40BB90-40BBEA 0005A */
+// Implicit virtual destructor.
+// !FUNC 0x0040bb90 END
 
 
 // !FUNC 0x0040d520 BEGIN
@@ -71,7 +81,7 @@ uchar CStartGame2::CStartGame1_ReleaseViaVtable_Sub70(int param_1) { STUB_BODY()
 
 // !FUNC 0x0040ed90 BEGIN
 /* 40ED90-40EDAE 0001E */
-uchar CStartGame2::CStartGame2_VectorDtorWrapper(uchar param_1) { STUB_BODY(); return 0; }
+// Compiler-generated scalar deleting destructor.
 // !FUNC 0x0040ed90 END
 
 // !FUNC 0x0040f610 BEGIN

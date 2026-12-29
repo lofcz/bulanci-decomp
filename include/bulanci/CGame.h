@@ -50,6 +50,10 @@ class CGame {
         uchar unknown19E[8];
         uint lastManRound;
     };
+    struct PlayerStateMessage {
+        uchar type, slot, state;
+        short x, y;
+    };
 #pragma pack(pop)
     struct ScheduledEvent {
         uchar unknown00[0x18];
@@ -57,6 +61,7 @@ class CGame {
     };
     STATIC_ASSERT(sizeof(Player) == 0x23);
     STATIC_ASSERT(sizeof(Slot) == 0x0d);
+    STATIC_ASSERT(sizeof(PlayerStateMessage) == 7);
 
     uchar unknown00[0x31];
     Configuration config;
@@ -78,6 +83,15 @@ public:
 	// !DECL 0x00412590 BEGIN
 	/* 412590 */ uchar GetPlayerMidGameStatus(uchar slot) const;
 	// !DECL 0x00412590 END
+	// !DECL 0x00412a40 BEGIN
+	/* 412A40 */ void SendPickup(uchar slot, uchar kind);
+	// !DECL 0x00412a40 END
+	// !DECL 0x00412b10 BEGIN
+	/* 412B10 */ void SendPlayerState(uchar slot, uchar state, const RECT* bounds);
+	// !DECL 0x00412b10 END
+	// !DECL 0x00412c40 BEGIN
+	/* 412C40 */ void SendReload(uchar slot);
+	// !DECL 0x00412c40 END
 	// !DECL 0x00412b90 BEGIN
 	/* 412B90 */ void SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSImage::Point* position);
 	// !DECL 0x00412b90 END

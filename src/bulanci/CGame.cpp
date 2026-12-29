@@ -8,6 +8,41 @@ uchar CGame::GetPlayerMidGameStatus(uchar slot) const {
 }
 // !FUNC 0x00412590 END
 
+// !FUNC 0x00412a40 BEGIN
+/* 412A40-412A74 00034 */
+void CGame::SendPickup(uchar slot, uchar kind) {
+    if (network) {
+        uchar message[] = {0x0c, slot, kind};
+        network->Send(0, message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412a40 END
+
+// !FUNC 0x00412b10 BEGIN
+/* 412B10-412B5D 0004D */
+void CGame::SendPlayerState(uchar slot, uchar state, const RECT* bounds) {
+    if (network) {
+        PlayerStateMessage message;
+        message.type = 0x0d;
+        message.slot = slot;
+        message.state = state;
+        message.x = static_cast<short>(bounds->left);
+        message.y = static_cast<short>(bounds->top);
+        network->Send(0, &message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412b10 END
+
+// !FUNC 0x00412c40 BEGIN
+/* 412C40-412C6C 0002C */
+void CGame::SendReload(uchar slot) {
+    if (network) {
+        uchar message[] = {0x11, slot};
+        network->Send(0, message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412c40 END
+
 // !FUNC 0x00412b90 BEGIN
 /* 412B90-412BE5 00055 */
 void CGame::SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSImage::Point* position) {

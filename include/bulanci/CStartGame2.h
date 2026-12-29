@@ -1,10 +1,21 @@
 #ifndef _C_START_GAME2
 #define _C_START_GAME2
 
-#include <globals.h>
+#include "CWindow.h"
+#include "CDSUpdatedItem.h"
 
-class CStartGame2 {
+class CStartGame2 : public CWindow, public IDSUpdated {
 public:
+	// !DECL 0x0040baa0 BEGIN
+	/* 40BAA0 */ CStartGame2();
+	// !DECL 0x0040baa0 END
+	// !DECL 0x0040bb90 BEGIN
+// Implicit virtual destructor.
+	// !DECL 0x0040bb90 END
+    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSObject* GetOwner();
+    virtual void ReleaseObject();
+    virtual void OnTimer(uint index);
 	// !DECL 0x00405440 BEGIN
 	/* 405440 */ uchar CStaticText_SetLayoutAndInvalidate(uint param_1, uint param_2);
 	// !DECL 0x00405440 END
@@ -12,19 +23,19 @@ public:
 	/* 407D50 */ uchar CNumEdit_BuildAt(uint param_1, uint param_2, uint param_3, uint param_4, uint param_5, uint param_6, uint param_7, uint param_8);
 	// !DECL 0x00407d50 END
 	// !DECL 0x0040bb40 BEGIN
-	/* 40BB40 */ uchar* CStartGame2_GetTypeDescriptor();
+	/* 40BB40 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040bb40 END
 	// !DECL 0x0040bb50 BEGIN
-	/* 40BB50 */ uchar CStartGame2_VectorDtorWrapper_thunk_Sub70(uchar param_1);
+// Compiler-generated deleting destructor thunk at this + 0x70.
 	// !DECL 0x0040bb50 END
 	// !DECL 0x0040bb60 BEGIN
-	/* 40BB60 */ uchar CStartGame2_VectorDtorWrapper_thunk_Sub18(uchar param_1);
+// Compiler-generated deleting destructor thunk at this + 0x18.
 	// !DECL 0x0040bb60 END
 	// !DECL 0x0040bb70 BEGIN
-	/* 40BB70 */ uchar CStartGame2_VectorDtorWrapper_thunk_Sub4(uchar param_1);
+// Compiler-generated deleting destructor thunk at this + 0x4.
 	// !DECL 0x0040bb70 END
 	// !DECL 0x0040bb80 BEGIN
-	/* 40BB80 */ uchar CStartGame2_VectorDtorWrapper_thunk_Sub10(uchar param_1);
+// Compiler-generated deleting destructor thunk at this + 0x10.
 	// !DECL 0x0040bb80 END
 	// !DECL 0x0040d520 BEGIN
 	/* 40D520 */ void CStartGame2_UpdateDuplicateSerialWarning();
@@ -45,7 +56,7 @@ public:
 	/* 40E770 */ uchar CStartGame1_ReleaseViaVtable_Sub70(int param_1);
 	// !DECL 0x0040e770 END
 	// !DECL 0x0040ed90 BEGIN
-	/* 40ED90 */ uchar CStartGame2_VectorDtorWrapper(uchar param_1);
+// Compiler-generated scalar deleting destructor.
 	// !DECL 0x0040ed90 END
 	// !DECL 0x0040f610 BEGIN
 	/* 40F610 */ uint CStartGame2_Tick_CheckDuplicateNames(int param_1);
