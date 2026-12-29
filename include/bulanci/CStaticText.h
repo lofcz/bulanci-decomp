@@ -52,7 +52,7 @@ public:
 	/* 404910 */ CStaticText();
 	// !DECL 0x00404910 END
 	// !DECL 0x00404970 BEGIN
-	/* 404970 */ uchar* CStaticText_GetTypeDescriptor();
+	/* 404970 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00404970 END
 	// !DECL 0x00404980 BEGIN
 	// !DECL 0x00404980 END

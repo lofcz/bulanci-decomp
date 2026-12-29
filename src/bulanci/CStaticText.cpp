@@ -19,8 +19,8 @@ CStaticText::CStaticText() {
 
 // !FUNC 0x00404970 BEGIN
 /* 404970-404976 00006 */
-uchar* CStaticText::CStaticText_GetTypeDescriptor() {
-    return reinterpret_cast<uchar*>(&DAT_004b3348);
+char** CStaticText::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3348);
 }
 // !FUNC 0x00404970 END
 

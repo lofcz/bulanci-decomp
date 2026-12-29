@@ -85,9 +85,6 @@ char** CButton::GetObjectClassTable() {
     return reinterpret_cast<char**>(&DAT_004b3370);
 }
 
-uchar* CButton::CButton_GetTypeDescriptor() {
-    return reinterpret_cast<uchar*>(&DAT_004b3370);
-}
 // !FUNC 0x00404ba0 END
 
 // !FUNC 0x00404bb0 BEGIN
