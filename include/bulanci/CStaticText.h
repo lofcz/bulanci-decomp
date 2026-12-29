@@ -7,6 +7,7 @@
 #include "ViewRect.h"
 
 class CStaticText : public CDSView {
+    friend class CScoreItem;
 public:
     static const wchar_t* DisplayText(const CDsString& text) {
         return text.Data() ? text.Data() : *reinterpret_cast<const wchar_t* const*>(&PTR_DAT_004ae414);
