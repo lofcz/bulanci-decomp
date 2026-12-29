@@ -2,10 +2,12 @@
 #define _C_D_S_AUDIO_BANK
 
 #include "CDSPtrSlotVec.h"
+#include "CDSDirectSound.h"
 
 #include "CDSResInfo.h"
 
-class CDSAudioBank : public CDSObject::VirtualBase, public IDSReferenced, public IDSResource, public IDSStreamable {
+class CDSAudioBank : public CDSObject::VirtualBase, public IDSReferenced, public IDSResource,
+                     public IDSStreamable, public CDSDSPtr {
     struct SampleSlots : CDSPtrSlotVec {
         ~SampleSlots() { CDSPtrSlotVec_Resize(0); }
     } samples;
