@@ -96,7 +96,7 @@ void* CDSSimpleException::CreateObject() {
 
 // !FUNC 0x00434dd0 BEGIN
 /* 434DD0-434E0C 0003C */
-CDSApiException* CDSApiException::CreateObject() {
+void* __cdecl CDSApiException::CreateObject() {
     return new CDSApiException;
 }
 // !FUNC 0x00434dd0 END

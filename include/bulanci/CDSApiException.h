@@ -15,7 +15,7 @@ class CDSApiException : public CDSException {
         : CDSException(14, 2, 1), error(GetLastError()) {}
 public:
 	// !DECL 0x00434dd0 BEGIN
-	/* 434DD0 */ static CDSApiException* CreateObject();
+	/* 434DD0 */ static void* __cdecl CreateObject();
 	// !DECL 0x00434dd0 END
 	// !DECL 0x00434b00 BEGIN
 	/* 434B00 */ virtual char** GetObjectClassTable();
