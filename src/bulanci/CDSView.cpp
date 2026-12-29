@@ -3,7 +3,7 @@
 #include "CDSApp.h"
 #include "CDSClassRegistry.h"
 
-CDSView* DAT_004b3b94;
+CDSView* CDSView::mouseCapture;
 
 // !FUNC 0x0047c690 BEGIN
 ClassRegEntry DAT_004b3bac(23, &DAT_004b7bfc, CDSView::CreateObject);
@@ -348,7 +348,7 @@ void CDSView::EndModal(ushort result) {
 void CDSView::ClaimModalFocusOnPress() {
     if ((viewFlags & (Active | Disabled)) == Active) {
         SetInputChainHead();
-        DAT_004b3b94 = this;
+        mouseCapture = this;
     }
 }
 // !FUNC 0x0042c860 END
@@ -360,7 +360,7 @@ void CDSView::UpdateInputChainOnMouseMove() {
     if (!app)
         return;
     const int* point = app->mousePosition;
-    if (HitTest(point) || DAT_004b3b94) {
+    if (HitTest(point) || mouseCapture) {
         ResolveInputChainFromHitTest(point)->SetInputChainHead();
     } else if (DAT_004b3b90) {
         for (CDSView* old = DAT_004b3b90; old; old = old->parent)
@@ -394,7 +394,7 @@ bool CDSView::AcquireKeyboardFocus() {
 /* 42C960-42C990 00030 */
 void CDSView::UpdateFocusOnShow() {
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
-    if (app && !DAT_004b3b94 && HitTest(app->mousePosition))
+    if (app && !mouseCapture && HitTest(app->mousePosition))
         UpdateInputChainOnMouseMove();
 }
 // !FUNC 0x0042c960 END
@@ -477,8 +477,8 @@ void CDSView::LeaveInputChain(const int* point) {
 // !FUNC 0x0042c1c0 BEGIN
 /* 42C1C0-42C22A 0006A */
 CDSView* CDSView::ResolveInputChainFromHitTest(const int* point) {
-    if (DAT_004b3b94)
-        return DAT_004b3b94;
+    if (mouseCapture)
+        return mouseCapture;
     for (CDSView* child = static_cast<CDSView*>(children.GetLast()); child; child = child->previousSibling()) {
         if ((child->viewFlags & (Active | Disabled)) == Active && child->HitTest(point))
             return child->ResolveInputChainFromHitTest(point);
@@ -676,7 +676,7 @@ void CDSView::Render() {
 void CDSView::CDSView_OnMouseUpModalInputRefresh() {
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
     if (app) {
-        DAT_004b3b94 = 0;
+        mouseCapture = 0;
         if (DAT_004b3b8c && !HitTest(app->mousePosition))
             DAT_004b3b8c->UpdateInputChainOnMouseMove();
     }
@@ -686,7 +686,7 @@ void CDSView::CDSView_OnMouseUpModalInputRefresh() {
 // !FUNC 0x0042cfa0 BEGIN
 /* 42CFA0-42CFE9 00049 */
 void CDSView::CDSView_RefreshModalFocusFromChildren() {
-    if (DAT_004b3b94 == this) {
+    if (mouseCapture == this) {
         CDSView_OnMouseUpModalInputRefresh();
         return;
     }
@@ -703,7 +703,7 @@ void CDSView::CDSView_RefreshModalFocusFromChildren() {
 /* 42CFF0-42D03F 0004F */
 void CDSView::CDSView_TeardownModalFocusChain() {
     if (DAT_004b3b88 && (viewFlags & MouseOver)) {
-        if (DAT_004b3b94)
+        if (mouseCapture)
             CDSView_RefreshModalFocusFromChildren();
         if (DAT_004b3b8c) {
             const int* point = static_cast<CDSApp*>(DAT_004b3b88)->mousePosition;

@@ -191,6 +191,7 @@ public:
     }
 
 protected:
+    static CDSView* mouseCapture;
     CDSRect bounds;
     CDSRect screenBounds;
     uint field40;

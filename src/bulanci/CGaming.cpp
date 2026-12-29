@@ -28,8 +28,6 @@
 
 extern CDynPtrArray activePlayers;
 
-uchar DAT_004b372c;
-
 static inline CBulanci* App() { return static_cast<CBulanci*>(DAT_004b3b88); }
 
 const int bulletFrameKeys[16] = {
@@ -989,15 +987,16 @@ void CGaming::OnTimer(uint index) {
 
 // !FUNC 0x00420480 BEGIN
 void CGaming::RespawnPlayer(CBulanek* actor) {
+    static bool respawningExtraPlayer;
     actor->Respawn(false, rand() * 4 / 32768, 0);
     RetestTraceAreasForEntity(actor);
-    if (!DAT_004b372c && actor->slot >= PlayerSlot && actor->slot < OpponentSlot &&
+    if (!respawningExtraPlayer && actor->slot >= PlayerSlot && actor->slot < OpponentSlot &&
         rand() * 3 / 32768 == 0) {
-        DAT_004b372c = 1;
+        respawningExtraPlayer = true;
         int count = CGaming_CountActiveEntities();
         if (count < PlayerCount)
             RespawnPlayer(static_cast<CBulanek*>(objects[PlayerSlot + count]));
-        DAT_004b372c = 0;
+        respawningExtraPlayer = false;
     }
 }
 // !FUNC 0x00420480 END
