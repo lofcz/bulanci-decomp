@@ -35,14 +35,6 @@ void CBulAnim::OnEvent(ushort message, uint first, uint second) {
 }
 // !FUNC 0x0040b020 END
 
-// !FUNC 0x0040b850 BEGIN
-/* 40B850-40B86C 0001C */
-void CBulAnim::OnShow(uchar shown) {
-    CDSView::OnShow(shown);
-    IDSAnim::OnShow(shown);
-}
-// !FUNC 0x0040b850 END
-
 // !FUNC 0x0040b870 BEGIN
 /* 40B870-40B876 00006 */
 ClassRegEntry* CBulAnim::GetObjectClassTable() {

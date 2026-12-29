@@ -18,9 +18,6 @@ public:
 	// !DECL 0x0040b020 BEGIN
 	/* 40B020 */ void OnEvent(ushort message, uint first, uint second);
 	// !DECL 0x0040b020 END
-	// !DECL 0x0040b850 BEGIN
-	/* 40B850 */ virtual void OnShow(uchar shown);
-	// !DECL 0x0040b850 END
 	// !DECL 0x0040b870 BEGIN
 	/* 40B870 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040b870 END
