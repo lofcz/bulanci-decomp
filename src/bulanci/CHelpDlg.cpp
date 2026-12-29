@@ -4,23 +4,24 @@
 #include "CDSApp.h"
 #include "CDSStrmResInfo.h"
 #include "CIcon.h"
+#include "GameEvent.h"
+
+using namespace PageNavigation;
 
 // !FUNC 0x0047bea0 BEGIN
-ClassRegEntry helpDlgClass(0x818, &windowClass, CHelpDlg::CreateObject);
+ClassRegEntry helpDlgClass(CHelpDlg::ClassId, &windowClass, CHelpDlg::CreateObject);
 // !FUNC 0x0047bea0 END
 
 // !FUNC 0x0047e340 BEGIN
-// Generated cleanup for helpDlgClass.
 // !FUNC 0x0047e340 END
 
 // !FUNC 0x00421c10 BEGIN
-/* 421C10-421DC5 001B5 */
-void CHelpDlg::LoadHelpPage(int requested) {
-    if (requested < 0)
-        requested = 0;
-    if (requested >= pages.size)
-        requested = pages.size - 1;
-    if (requested == page)
+void CHelpDlg::LoadHelpPage(int index) {
+    if (index < 0)
+        index = 0;
+    if (index >= pages.size)
+        index = pages.size - 1;
+    if (index == pageIndex)
         return;
 
     if (pageView) {
@@ -28,46 +29,46 @@ void CHelpDlg::LoadHelpPage(int requested) {
         pageView->ReleaseObject();
         script.Clear();
     }
-    if (requested != -1) {
-        page = requested;
-        CDSApp::ResourceProvider* resources = dsApp->resources;
-        script = static_cast<CHelpScript*>(resources->GetResource(reinterpret_cast<uint>(pages[page]), 0));
+    if (index != NoPage) {
+        pageIndex = index;
+        IDSStorage* resources = dsApp->resources;
+        script.Reset(static_cast<CHelpScript*>(resources->GetResource(
+            reinterpret_cast<uint>(pages[index]), 0)));
         script->Detach();
 
         pageView = new CHelpView;
         script->SetBoundParentView(pageView);
         int argument = 1;
-        script->CallExport(0, 1, &argument);
-        CDSView_AddChild(pageView, navigation[0]);
+        script->CallExport(BuildPage, 1, &argument);
+        CDSView_AddChild(pageView, navigation[First]);
     }
 
-    for (int i = 4; i; )
+    for (int i = ButtonCount; i; )
         navigation[--i]->CDSView_DisableWidget();
-    if (page > 0) {
-        navigation[0]->CDSView_EnableWidget();
-        navigation[1]->CDSView_EnableWidget();
+    if (pageIndex > 0) {
+        navigation[First]->CDSView_EnableWidget();
+        navigation[Previous]->CDSView_EnableWidget();
     }
-    if (page >= 0 && page + 1 < pages.size) {
-        navigation[2]->CDSView_EnableWidget();
-        navigation[3]->CDSView_EnableWidget();
+    if (pageIndex >= 0 && pageIndex + 1 < pages.size) {
+        navigation[Next]->CDSView_EnableWidget();
+        navigation[Last]->CDSView_EnableWidget();
     }
 }
 // !FUNC 0x00421c10 END
 
 // !FUNC 0x00421dd0 BEGIN
-/* 421DD0-421E40 00070 */
 void CHelpDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
     switch (message) {
-    case 0xe5:
+    case GameEvent::FirstPage:
         LoadHelpPage(0);
         break;
-    case 0xe6:
-        LoadHelpPage(page - 1);
+    case GameEvent::PreviousPage:
+        LoadHelpPage(pageIndex - 1);
         break;
-    case 0xe7:
-        LoadHelpPage(page + 1);
+    case GameEvent::NextPage:
+        LoadHelpPage(pageIndex + 1);
         break;
-    case 0xe8:
+    case GameEvent::LastPage:
         LoadHelpPage(pages.size - 1);
         break;
     default:
@@ -76,66 +77,59 @@ void CHelpDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint 
 }
 // !FUNC 0x00421dd0 END
 
-static const uint firstPageImages[] = { 0x10038, 0x10037, 0x10039 };
-static const uint previousPageImages[] = { 0x1003b, 0x1003a, 0x1003c };
-static const uint nextPageImages[] = { 0x1003e, 0x1003d, 0x1003f };
-static const uint lastPageImages[] = { 0x10041, 0x10040, 0x10042 };
-
 // !FUNC 0x00421e40 BEGIN
-/* 421E40-42209C 0025C */
 CHelpDlg::CHelpDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
-    page = -1;
+    pageIndex = NoPage;
     pageView = 0;
-    CDSApp::ResourceProvider* resources = dsApp->resources;
+
+    IDSStorage* resources = dsApp->resources;
     int count = resources->GetCount();
-    int i = 0;
-    while (i < count) {
+    for (int i = 0; i < count;) {
         const CDSResInfo* info = resources->GetEntry(i++);
-        if (info->GetType() == 0x81c)
+        if (info->GetType() == CHelpScript::ClassId)
             pages.Insert(info->GetKey(), 0, true);
     }
-    navigation[0] = new CIcon(CDSImage::Point(39, 480), 0xe5, firstPageImages);
-    CDSView_AddChild(navigation[0], 0);
-    navigation[1] = new CIcon(CDSImage::Point(56, 480), 0xe6, previousPageImages);
-    CDSView_AddChild(navigation[1], 0);
-    navigation[2] = new CIcon(CDSImage::Point(72, 480), 0xe7, nextPageImages);
-    CDSView_AddChild(navigation[2], 0);
-    navigation[3] = new CIcon(CDSImage::Point(91, 480), 0xe8, lastPageImages);
-    CDSView_AddChild(navigation[3], 0);
+
+    navigation[First] = new CIcon(
+        CDSImage::Point(39, ButtonY), GameEvent::FirstPage, firstPageImages);
+    CDSView_AddChild(navigation[First], 0);
+    navigation[Previous] = new CIcon(
+        CDSImage::Point(56, ButtonY), GameEvent::PreviousPage, previousPageImages);
+    CDSView_AddChild(navigation[Previous], 0);
+    navigation[Next] = new CIcon(
+        CDSImage::Point(72, ButtonY), GameEvent::NextPage, nextPageImages);
+    CDSView_AddChild(navigation[Next], 0);
+    navigation[Last] = new CIcon(
+        CDSImage::Point(91, ButtonY), GameEvent::LastPage, lastPageImages);
+    CDSView_AddChild(navigation[Last], 0);
+
     LoadHelpPage(0);
 }
 // !FUNC 0x00421e40 END
 
 // !FUNC 0x004220a0 BEGIN
-/* 4220A0-4220A6 00006 */
 ClassRegEntry* CHelpDlg::GetObjectClassTable() {
     return &helpDlgClass;
 }
 // !FUNC 0x004220a0 END
 
 // !FUNC 0x004220b0 BEGIN
-// Generated by VC8 from the virtual destructor.
 // !FUNC 0x004220b0 END
 
 // !FUNC 0x004220c0 BEGIN
-// Generated by VC8 from the virtual destructor.
 // !FUNC 0x004220c0 END
 
 // !FUNC 0x004220d0 BEGIN
-// Generated by VC8 from the virtual destructor.
 // !FUNC 0x004220d0 END
 
 // !FUNC 0x004220e0 BEGIN
-/* 4220E0-422192 000B2 */
 CHelpDlg::~CHelpDlg() {
     script.Clear();
 }
 // !FUNC 0x004220e0 END
 
 // !FUNC 0x004222f0 BEGIN
-// Generated by VC8 from the virtual destructor.
 // !FUNC 0x004222f0 END
-
 
 // !FUNC 0x00422280 BEGIN
 void* CHelpDlg::CreateObject() {
