@@ -1,8 +1,6 @@
 #include "CDSGZipStreamData.h"
 #include "_Globals.h"
 
-inline IDSInterface::~IDSInterface() {}
-inline CDSObject::VirtualBase::~VirtualBase() {}
 
 // !FUNC 0x00434fa0 BEGIN
 /* 434FA0-434FA6 00006 */
