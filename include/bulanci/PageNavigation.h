@@ -2,9 +2,11 @@
 
 #include "CDynPtrArray.h"
 #include "CDSResInfo.h"
+#include "DialogLayout.h"
 #include "IDSStorage.h"
 #include "GameResource.h"
 #include "CIcon.h"
+#include "ViewRect.h"
 
 namespace PageNavigation {
     template<class Script>
@@ -34,7 +36,20 @@ namespace PageNavigation {
 
     enum Button { First, Previous, Next, Last, ButtonCount };
     enum { NoPage = -1, BuildPage = 0 };
-    enum { FirstX = 39, PreviousX = 56, NextX = 72, LastX = 91, ButtonY = 480 };
+    enum {
+        FirstX = DialogLayout::MenuButtonX - DialogLayout::PageLeft,
+        PreviousX = 56, NextX = 72, LastX = 91,
+        ButtonY = DialogLayout::MenuButtonY - DialogLayout::PageTop
+    };
+
+    inline ViewRect PanelBounds() {
+        using namespace DialogLayout;
+        return ViewRect(PageLeft, PageTop, PanelRight, PanelBottom);
+    }
+
+    inline CDSImage::Point ButtonPosition(int x) {
+        return CDSImage::Point(x, ButtonY);
+    }
 
     class Buttons {
         CIcon* icons[ButtonCount];
@@ -52,14 +67,16 @@ namespace PageNavigation {
                 icons[--i]->Disable();
         }
 
-        void EnableBack() {
-            icons[First]->Enable();
-            icons[Previous]->Enable();
-        }
-
-        void EnableForward() {
-            icons[Next]->Enable();
-            icons[Last]->Enable();
+        template<class Script>
+        void EnableAvailable(const int& page, const PageList<Script>& pages) {
+            if (page > 0) {
+                icons[First]->Enable();
+                icons[Previous]->Enable();
+            }
+            if (page >= 0 && page + 1 < pages.Count()) {
+                icons[Next]->Enable();
+                icons[Last]->Enable();
+            }
         }
     };
 }

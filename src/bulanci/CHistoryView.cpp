@@ -1,4 +1,5 @@
 #include "CHistoryView.h"
+#include "DialogLayout.h"
 #include "CDSClassRegistry.h"
 #include "CMenu.h"
 #include "GameEvent.h"
@@ -14,7 +15,7 @@ void CHistoryView::OnBroadcast(ushort message, uint first, uint second) {
     }
 }
 
-CHistoryView::CHistoryView() : CDSView(CDSRect(0, 0, 530, 510)) {
+CHistoryView::CHistoryView() : CDSView(CDSRect(0, 0, DialogLayout::PageWidth, 510)) {
     EnableEvents(CDSEventRecord::AllEvents & ~CDSEventRecord::Command);
 }
 

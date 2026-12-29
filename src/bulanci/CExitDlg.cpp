@@ -23,7 +23,8 @@ void CExitDlg::OnCommand(ushort message, uint first, uint second) {
     }
 }
 
-CExitDlg::CExitDlg() : CWindow(ViewRect(PanelLeft, PanelTop, 762, 569), false) {
+CExitDlg::CExitDlg()
+    : CWindow(ViewRect(PanelLeft, PanelTop, DialogLayout::PanelRight, DialogLayout::PanelBottom), false) {
     using namespace DialogLayout;
     IDSStorage* resources = dsApp->resources;
     animation = NULL;

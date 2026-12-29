@@ -31,10 +31,7 @@ void CHistoryDlg::LoadHistoryPage(int index) {
     }
 
     navigation.DisableAll();
-    if (pageIndex > 0)
-        navigation.EnableBack();
-    if (pageIndex >= 0 && pageIndex + 1 < pages.Count())
-        navigation.EnableForward();
+    navigation.EnableAvailable(pageIndex, pages);
 }
 
 void CHistoryDlg::OnCommand(ushort message, uint first, uint second) {
@@ -56,7 +53,7 @@ void CHistoryDlg::OnCommand(ushort message, uint first, uint second) {
     }
 }
 
-CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
+CHistoryDlg::CHistoryDlg() : CWindow(PanelBounds(), false) {
     pageIndex = NoPage;
     pageView = 0;
 
@@ -67,15 +64,11 @@ CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
         pages.AddIfPage(info);
     }
 
+    navigation.Add(this, First, new CIcon(ButtonPosition(FirstX), GameEvent::FirstPage, firstPageImages));
     navigation.Add(
-        this, First, new CIcon(CDSImage::Point(FirstX, ButtonY), GameEvent::FirstPage, firstPageImages));
-    navigation.Add(
-        this, Previous,
-        new CIcon(CDSImage::Point(PreviousX, ButtonY), GameEvent::PreviousPage, previousPageImages));
-    navigation.Add(
-        this, Next, new CIcon(CDSImage::Point(NextX, ButtonY), GameEvent::NextPage, nextPageImages));
-    navigation.Add(
-        this, Last, new CIcon(CDSImage::Point(LastX, ButtonY), GameEvent::LastPage, lastPageImages));
+        this, Previous, new CIcon(ButtonPosition(PreviousX), GameEvent::PreviousPage, previousPageImages));
+    navigation.Add(this, Next, new CIcon(ButtonPosition(NextX), GameEvent::NextPage, nextPageImages));
+    navigation.Add(this, Last, new CIcon(ButtonPosition(LastX), GameEvent::LastPage, lastPageImages));
 }
 
 ClassRegEntry* CHistoryDlg::GetObjectClassTable() {
