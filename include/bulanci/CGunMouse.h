@@ -61,7 +61,7 @@ public:
 	/* 425730 */ void CGunMouse_dtor(uchar);
 	// !DECL 0x00425730 END
 	// !DECL 0x00425850 BEGIN
-	/* 425850 */ virtual uchar* CDSMouse_GetClassRegistry();
+	/* 425850 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00425850 END
 	// !DECL 0x00425860 BEGIN
 	/* 425860 */ uchar CGunMouse_ScalarDeletingDtor_thunk(uchar flags);
