@@ -21,6 +21,17 @@ void CDSAnim::OnFrameTime(CDSImage::Raster*, uint time) {
 }
 // !FUNC 0x004392a0 END
 
+// !FUNC 0x00439350 BEGIN
+IDSAnim::IDSAnim(IDSVideoSource* source, int flags) {
+    owner = 0;
+    bitmap = 0;
+    if (source) {
+        BindSequence(source);
+        SetTrack(0, flags, 0);
+    }
+}
+// !FUNC 0x00439350 END
+
 // !FUNC 0x00439470 BEGIN
 /* 439470-439508 00098 */
 CDSAnim::CDSAnim() {
@@ -37,8 +48,8 @@ uchar* CDSAnim::GetTypeInfo() {
 
 // !FUNC 0x00439560 BEGIN
 /* 439560-43960A 000AA */
-CDSAnim::CDSAnim(int x, int y, CDSImage* image, int track)
-    : IDSAnim(image, track) {
+CDSAnim::CDSAnim(int x, int y, IDSVideoSource* source, int flags)
+    : IDSAnim(source, flags) {
     CDSRect& rect = bounds;
     rect.left = x;
     rect.top = y;

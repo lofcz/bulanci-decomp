@@ -4,6 +4,8 @@
 #include "CDSVideoPlayer.h"
 #include "CDSBitmap.h"
 
+class IDSVideoSource;
+
 // IDSAnim exists only as a secondary interface on the animated views.
 class __declspec(novtable) IDSAnim : public IDSInterface {
 protected:
@@ -14,7 +16,10 @@ protected:
 
 public:
     IDSAnim() : bitmap(0), owner(0), playbackFlags(0) {}
-    IDSAnim(CDSImage* image, int track);
+    // !DECL 0x00439350 BEGIN
+    IDSAnim(IDSVideoSource* source, int flags);
+    // !DECL 0x00439350 END
+    void BindSequence(IDSVideoSource* source);
     // !DECL 0x00439270 BEGIN
     void BindOwner(CDSObject::VirtualBase* object);
     // !DECL 0x00439270 END
@@ -53,7 +58,7 @@ public:
 	/* 439510 */ uchar* GetTypeInfo();
 	// !DECL 0x00439510 END
 	// !DECL 0x00439560 BEGIN
-	/* 439560 */ CDSAnim(int x, int y, CDSImage* image, int track);
+	/* 439560 */ CDSAnim(int x, int y, IDSVideoSource* source, int flags);
 	// !DECL 0x00439560 END
 };
 
