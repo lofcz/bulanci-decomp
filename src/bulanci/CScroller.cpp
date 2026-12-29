@@ -3,6 +3,9 @@
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
 
+using ControlLayout::FrameWidth;
+using ControlLayout::FrameInset;
+
 void CScroller::OnTimer(uint) {
     Invalidate(0, false);
     pendingScrolls = 0;
@@ -66,9 +69,7 @@ CScroller::CScroller(ViewRect area) {
     bounds.SetCorner(area.bottomRight.x, area.bottomRight.y);
     area.bottomRight.x = area.topLeft.x + InitialBarSize;
     vertical = new CScrollBar(area, 0);
-    const CDSRect& frame = GetBounds();
-    area.topLeft = CDSImage::Point(frame.left, frame.top);
-    area.bottomRight = CDSImage::Point(frame.right, frame.bottom);
+    area = GetBounds();
     area.bottomRight.y = area.topLeft.y + InitialBarSize;
     horizontal = new CScrollBar(area, 0);
 
@@ -80,8 +81,8 @@ CScroller::CScroller(ViewRect area) {
     horizontal->SetPosition(FrameWidth, GetBounds().Height() - barHeight - FrameWidth);
     horizontal->GrowBy(-FrameInset - barWidth, 0);
     horizontal->SetAnchors(AdjustTop | AdjustRight | AdjustBottom);
-    AddChild(vertical, 0);
-    AddChild(horizontal, 0);
+    AddChild(vertical);
+    AddChild(horizontal);
 
     scroll = CDSImage::Point(0, 0);
     EnableEvents(CDSEventRecord::KeyDown | CDSEventRecord::KeyUp | CDSEventRecord::MouseMove |
@@ -184,6 +185,10 @@ void CListViewer::InvalidateItem(Item* item) {
     Invalidate(&rect, false);
 }
 
+static inline int LineCount(int items, int itemsPerLine) {
+    return (items + itemsPerLine - 1) / itemsPerLine;
+}
+
 void CListViewer::UpdateContentSize(const RECT& area) {
     if (!items.size) {
         extent.Set(0, 0);
@@ -210,7 +215,7 @@ void CListViewer::UpdateContentSize(const RECT& area) {
         itemClipped = true;
     }
     if (itemsWithBar != itemsPerLine) {
-        int lines = (items.size + itemsPerLine - 1) / itemsPerLine;
+        int lines = LineCount(items.size, itemsPerLine);
         if (layoutFlags & ByColumn) {
             int room = availableWidth - padding;
             if (itemClipped)
@@ -227,10 +232,10 @@ void CListViewer::UpdateContentSize(const RECT& area) {
     }
     if (layoutFlags & ByColumn) {
         extent.y = itemsPerLine;
-        extent.x = (items.size + itemsPerLine - 1) / itemsPerLine;
+        extent.x = LineCount(items.size, itemsPerLine);
     } else {
         extent.x = itemsPerLine;
-        extent.y = (items.size + itemsPerLine - 1) / itemsPerLine;
+        extent.y = LineCount(items.size, itemsPerLine);
     }
     extent.x *= itemSize.x;
     extent.y *= itemSize.y;
@@ -376,7 +381,7 @@ void CListViewer::SetItemSelected(int index, uchar select) {
     if ((layoutFlags & NoSelection) || index < 0 || index >= items.size)
         return;
     Item* item = ItemAt(index);
-    if ((item->flags & Item::Selected) == static_cast<uint>(select != 0))
+    if ((item->flags & Item::Selected) == (select ? Item::Selected : 0))
         return;
     if (select) {
         if (!(layoutFlags & MultipleSelection))

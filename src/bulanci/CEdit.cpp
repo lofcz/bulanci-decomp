@@ -34,9 +34,7 @@ CDsString CEdit::CharacterText(uchar character) {
 bool CEdit::AcceptText(CDsString) { return true; }
 
 bool CEdit::MoveCaret(int position) {
-    int length = text.Length();
-    int clipped = position > length ? length : position;
-    position = clipped < 0 ? 0 : clipped;
+    position = ControlLayout::Clamp(position, 0, text.Length());
     if (position != caretPosition) {
         CDsShortNarrowConversion characters(CStaticText::DisplayText(text));
         caretPosition = position;
@@ -73,7 +71,7 @@ bool CEdit::SetText(CDsString value, bool updateCaret) {
     if (text.Compare(value)) {
         CDSRect extent(0, 0, 0, 0);
         font->LayOutAndRender(CStaticText::DisplayText(value), &extent, 0, style);
-        if (extent.right - extent.left + TextMargin > Width())
+        if (extent.Width() + TextMargin > Width())
             return false;
         if (!AcceptText(value))
             return false;

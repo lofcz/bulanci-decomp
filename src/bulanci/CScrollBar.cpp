@@ -45,7 +45,7 @@ void CScrollBar::ClearHover() {
 }
 
 void CScrollBar::Render() {
-    const int tint = ControlColor::GetTint(viewFlags & (Focused | Disabled));
+    const int tint = ControlColor::GetTint(viewFlags & ControlColor::StateMask);
     FirstArrowBitmap()->opacity = static_cast<uchar>(tint);
     ThumbBitmap()->opacity = static_cast<uchar>(tint);
     LastArrowBitmap()->opacity = static_cast<uchar>(tint);
@@ -189,7 +189,7 @@ void CScrollBar::OnMouseMove(const IDSImage::Point* point) {
                        span / Range() / 2 + 1;
         }
         const int offset = int(longlong(Range()) * position / span);
-        SetValue(minimum + Clamp(offset, 0, Range()));
+        SetValue(minimum + ControlLayout::Clamp(offset, 0, Range()));
     } else if (pressedPart == NoPart) {
         UpdateHover(point);
     }
@@ -354,7 +354,7 @@ CScrollBar::CScrollBar(ViewRect area, const uint* resources) {
 }
 
 int CScrollBar::SetValue(int requested) {
-    const int next = Clamp(requested, minimum, maximum);
+    const int next = ControlLayout::Clamp(requested, minimum, maximum);
     if (next != value) {
         value = next;
         Invalidate(0, false);
@@ -367,7 +367,7 @@ void CScrollBar::SetRange(int low, int high) {
     if (low != minimum || high != maximum) {
         minimum = low;
         maximum = high;
-        value = Clamp(value, minimum, maximum);
+        value = ControlLayout::Clamp(value, minimum, maximum);
         Invalidate(0, false);
         if (maximum > minimum)
             Show();

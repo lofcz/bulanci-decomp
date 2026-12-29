@@ -44,7 +44,7 @@ void CRadio::Render() {
     RECT icon, label;
     SetRadioIconRect(icon, screenBounds, side);
     SetRadioLabelRect(label, screenBounds.right - screenBounds.left, side, screenBounds);
-    uint tint = ControlColor::GetTint(viewFlags & (Focused | Disabled));
+    uint tint = ControlColor::GetTint(viewFlags & ControlColor::StateMask);
     if (tint != ControlColor::FocusTint) {
         for (int i = 0; i < ImageCount; ++i)
             images[i]->opacity = static_cast<uchar>(tint);
@@ -106,7 +106,7 @@ void CWindow::Render() {
 }
 
 void CButton::Render() {
-    int color = ControlColor::GetTint(viewFlags & (Focused | Disabled));
+    int color = ControlColor::GetTint(viewFlags & ControlColor::StateMask);
     if (color != ControlColor::FocusTint) {
         images[NormalImage]->opacity = uchar(color);
         images[HoverImage]->opacity = uchar(color);
@@ -140,7 +140,7 @@ void CButton::Render() {
 void CScroller::Render() {
     CDSView::Render();
     IDSImage* surface = dsApp->GetBackBuffer();
-    int tint = ControlColor::GetTint(viewFlags & (Focused | Disabled));
+    int tint = ControlColor::GetTint(viewFlags & ControlColor::StateMask);
     DrawFrame(surface, screenBounds, tint, ControlColor::NoFill);
 
     CDSRect area(0, 0, 0, 0);
@@ -157,7 +157,7 @@ void CScroller::Render() {
 }
 
 void CListViewer::RenderContent(const RECT& area) {
-    int tint = ControlColor::GetTint(viewFlags & (Focused | Disabled));
+    int tint = ControlColor::GetTint(viewFlags & ControlColor::StateMask);
     CDSRect rect(0, 0, 0, 0), visible(0, 0, 0, 0);
     CDSRect previous(0, 0, 0, 0);
     IDSImage* surface = dsApp->GetBackBuffer();
@@ -197,7 +197,7 @@ void CListBox::RenderItem(const RECT& bounds, const CItemInfo* entry) {
 
 void CEdit::Render() {
     IDSImage* surface = dsApp->GetBackBuffer();
-    int color = ControlColor::GetTint(viewFlags & (Focused | Disabled));
+    int color = ControlColor::GetTint(viewFlags & ControlColor::StateMask);
     DrawFrame(surface, screenBounds, color, 0);
 
     CDSRect area = screenBounds;
@@ -215,7 +215,7 @@ void CEdit::Render() {
         cursor.BottomRight().Set(cursor.left + size.width, cursor.top + size.height);
         if (insertMode)
             cursor.top = cursor.bottom - UnderlineHeight;
-        int limit = screenBounds.right - 3;
+        int limit = screenBounds.right - ControlLayout::FrameWidth;
         if (cursor.right > limit)
             cursor.right = limit;
         surface->FillRect(&cursor, ControlColor::Text, ControlColor::CaretOpacity);

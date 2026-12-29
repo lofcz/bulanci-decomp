@@ -14,7 +14,7 @@ public:
 
     enum Part { NoPart, FirstArrow, PageBack, Thumb, PageForward, LastArrow };
 private:
-    enum PartState { Normal, Hover, Pressed, StateCount };
+    enum PartState : uchar { Normal, Hover, Pressed, StateCount };
     enum PartImage {
         FirstArrowImage = 0, ThumbImage = StateCount,
         LastArrowImage = 2 * StateCount, ImageCount = 3 * StateCount
@@ -26,9 +26,9 @@ private:
     static uint horizontalImages[ImageCount];
 
     CDSImage::RasterRef parts[ImageCount];
-    uchar firstArrowState : 2;
-    uchar thumbState : 2;
-    uchar lastArrowState : 2;
+    PartState firstArrowState : 2;
+    PartState thumbState : 2;
+    PartState lastArrowState : 2;
     int minimum, maximum, value;
     int lineStep, pageStep;
     bool horizontal;
@@ -45,11 +45,6 @@ private:
     uchar ForwardKey() const { return horizontal ? VK_RIGHT : VK_DOWN; }
     bool HasHover() const {
         return firstArrowState == Hover || thumbState == Hover || lastArrowState == Hover;
-    }
-
-    static int Clamp(int candidate, int low, int high) {
-        const int capped = candidate > high ? high : candidate;
-        return low > capped ? low : capped;
     }
 public:
     int Value() const { return value; }

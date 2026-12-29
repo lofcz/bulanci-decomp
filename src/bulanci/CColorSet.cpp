@@ -65,10 +65,8 @@ void CColorSet::OnMouseDown(const IDSImage::Point* point, ushort) {
     CDSRect::Corner local = {point->x, point->y};
     local.Offset(-screenBounds.left, -screenBounds.top);
     CDSRect::Size size = bounds.GetSize();
-    int clippedX = local.x > size.width - 2 * Border ? size.width - 2 * Border : local.x;
-    local.x = (clippedX < 0 ? 0 : clippedX) / CellWidth;
-    int clippedY = local.y > size.height - 2 * Border ? size.height - 2 * Border : local.y;
-    local.y = (clippedY < 0 ? 0 : clippedY) / CellHeight;
+    local.x = ControlLayout::Clamp(local.x, 0, size.width - 2 * Border) / CellWidth;
+    local.y = ControlLayout::Clamp(local.y, 0, size.height - 2 * Border) / CellHeight;
     SetColorIndex(static_cast<uchar>(local.y * Columns + local.x));
 }
 

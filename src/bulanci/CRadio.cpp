@@ -115,7 +115,7 @@ void CRadio::AddOption(CDsString label, uint flags) {
     if (choices.size)
         height += RowGap;
     int current = Width();
-    int width = images[Unchecked]->dimensions.x + text.right - text.left + LabelGap;
+    int width = images[Unchecked]->dimensions.x + text.Width() + LabelGap;
     if (current > width)
         width = current;
     SetSize(width, height);

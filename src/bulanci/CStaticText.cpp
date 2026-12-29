@@ -3,7 +3,9 @@
 #include "CDSApp.h"
 #include <string.h>
 
-uint CStaticText::defaultColors[StyleColorCount] = { 0, ControlColor::Text, 0xadadad, 0x949494 };
+uint CStaticText::defaultColors[StyleColorCount] = {
+    0, ControlColor::Text, ControlColor::TextMidtone, ControlColor::TextShade
+};
 
 ClassRegEntry CStaticText::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
