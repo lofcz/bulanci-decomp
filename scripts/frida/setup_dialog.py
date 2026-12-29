@@ -55,7 +55,7 @@ Interceptor.attach(base.add(0x2d1a0), {
 """
 
 
-def observe():
+def observe(agent=AGENT):
     import frida
 
     done = threading.Event()
@@ -75,7 +75,7 @@ def observe():
     try:
         session = frida.attach(pid)
         session.on("detached", lambda *args: done.set())
-        script = session.create_script(AGENT)
+        script = session.create_script(agent)
         script.on("message", receive)
         script.load()
         frida.resume(pid)
@@ -88,7 +88,7 @@ def observe():
     print(json.dumps(events))
 
 
-def replay(work, runtime):
+def replay(work, runtime, observer=__file__, exercise=None):
     def mouse(*args):
         subprocess.run(["xdotool", *map(str, args)], check=True)
 
@@ -100,9 +100,10 @@ def replay(work, runtime):
         mouse("mouseup", 1)
         time.sleep(0.36)
 
-    def capture(name):
-        # Park both crosshair axes outside the dialog and wait out the click marker.
-        mouse("mousemove", "--window", window, 164, 160)
+    def capture(name, park=True):
+        # A captured drag can already have both crosshair axes outside the dialog.
+        if park:
+            mouse("mousemove", "--window", window, 164, 160)
         time.sleep(2.3)
         previous = None
         for _ in range(12):
@@ -116,7 +117,7 @@ def replay(work, runtime):
             time.sleep(0.25)
         raise AssertionError("dialog did not settle in " + name)
 
-    with subprocess.Popen(["wine", runtime / "python.exe", Path(__file__).resolve()],
+    with subprocess.Popen(["wine", runtime / "python.exe", Path(observer).resolve()],
                           cwd=work, stdout=subprocess.PIPE) as game:
         window = subprocess.check_output(
             ["xdotool", "search", "--sync", "--onlyvisible", "--name", "^Bulanci$"],
@@ -129,6 +130,8 @@ def replay(work, runtime):
         capture("initial")
         click(556, 284)
         capture("preview")
+        if exercise:
+            exercise(window, mouse, click, capture)
         click(546, 338)  # Cancel
         click(670, 272)
         capture("cancelled")
