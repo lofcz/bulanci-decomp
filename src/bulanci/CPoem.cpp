@@ -19,18 +19,6 @@ uchar CPoem::CPoem_ScalarDeletingDtor_thunk_n0xc(uchar param_1) { STUB_BODY(); r
 uchar CPoem::CPoem_ScalarDeletingDtor_thunk_n0x4(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00409460 END
 
-// !FUNC 0x00409470 BEGIN
-/* 409470-409476 00006 */
-uchar* CPoem::GetResourceName() {
-    return reinterpret_cast<uchar*>(&DAT_004b7f04);
-}
-// !FUNC 0x00409470 END
-
-// !FUNC 0x00409480 BEGIN
-/* 409480-409483 00003 */
-uchar CPoem::AlwaysReturnsZero() { return 0; }
-// !FUNC 0x00409480 END
-
 // !FUNC 0x004094a0 BEGIN
 /* 4094A0-40950D 0006D */
 uchar CPoem::CPoem_dtor(uint* param_1) { STUB_BODY(); return 0; }

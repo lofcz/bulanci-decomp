@@ -14,12 +14,6 @@ public:
 	// !DECL 0x00409460 BEGIN
 	/* 409460 */ uchar CPoem_ScalarDeletingDtor_thunk_n0x4(uchar param_1);
 	// !DECL 0x00409460 END
-	// !DECL 0x00409470 BEGIN
-	/* 409470 */ uchar* GetResourceName();
-	// !DECL 0x00409470 END
-	// !DECL 0x00409480 BEGIN
-	/* 409480 */ uchar AlwaysReturnsZero();
-	// !DECL 0x00409480 END
 	// !DECL 0x004094a0 BEGIN
 	/* 4094A0 */ uchar CPoem_dtor(uint* param_1);
 	// !DECL 0x004094a0 END
