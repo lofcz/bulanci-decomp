@@ -896,7 +896,7 @@ void CGame::NotifyCountdown(bool send) {
     }
 }
 
-bool CGame::AllSlotsHaveState(uchar state) const {
+bool CGame::AllPeersInState(GamePeer::State state) const {
     bool mismatch = false;
     for (uchar peer = peerCount; peer--; ) {
         if (peers[peer].state != state) {
@@ -1238,7 +1238,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
     case NetReady: {
         peers[incoming.ready.peer].state = incoming.ready.state;
         CDSView* child = modalChild;
-        if (child && AllSlotsHaveState(incoming.ready.state))
+        if (child && AllPeersInState(incoming.ready.state))
             child->PostEvent(CDSEventRecord::Command, CDSEventRecord::Accept, 0, 0);
         break;
     }
@@ -1538,7 +1538,7 @@ void CGame::StartGame() {
                 peers[localPeer].state = GamePeer::LevelReady;
                 ReadyMessage ready = {NetReady, localPeer, GamePeer::LevelReady};
                 network->Broadcast(ready);
-                if (!AllSlotsHaveState(GamePeer::LevelReady))
+                if (!AllPeersInState(GamePeer::LevelReady))
                     ShowConnectingDialog();
             }
             AddObserver(&counter);

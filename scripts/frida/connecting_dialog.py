@@ -17,7 +17,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 METHODS = {
-    "ready": (0x4125F0, "?AllSlotsHaveState@CGame@@QBE_NE@Z"),
+    "ready": (0x4125F0, "?AllPeersInState@CGame@@QBE_NW4State@GamePeer@@@Z"),
     "cursor": (0x424610, "?Draw@CGunMouse@@UAEXXZ"),
     "setup": (0x402290, "?ShowSetupDialog@CBulanci@@QAEXPAVCDSView@@@Z"),
     "show": (0x4137B0, "?ShowConnectingDialog@CGame@@QAEXXZ"),

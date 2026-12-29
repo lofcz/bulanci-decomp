@@ -178,7 +178,7 @@ public:
     void InitPeerFromConfig(int index);
     uchar GetPeerVersion(uchar index);
     void PrepareLobbySlots();
-    bool AllSlotsHaveState(uchar state) const;
+    bool AllPeersInState(GamePeer::State state) const;
 
     uchar FindPeerForPlayer(uchar player);
     void OnPlayerDestroyed(DPID playerId);
