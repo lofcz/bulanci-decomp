@@ -1,4 +1,5 @@
 ATL,ATL
+ATLThreadACP,ATLThreadACP
 BulanciRegistry,BulanciRegistry
 CAdvertising,CAdvertising
 CAnim,CAnim
@@ -71,6 +72,7 @@ CDSStreamException,CDSStreamException
 CDSStreamStorage,CDSStreamStorage
 CDSStrmResInfo,CDSStrmResInfo
 CDSStrmStgLoadingInfo,CDSStrmStgLoadingInfo
+CDSTrackVector,CDSTrackVector
 CDSUpdatedItem,CDSUpdatedItem
 CDSVideoPlayer,CDSVideoPlayer
 CDSView,CDSView,_Globals::CDSView

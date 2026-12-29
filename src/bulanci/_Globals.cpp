@@ -64,15 +64,7 @@ int _Globals::ComputeSpatialPan(const RECT* bounds) {
 }
 // !FUNC 0x00422500 END
 
-// !FUNC 0x0042c700 BEGIN
-/* 42C700-42C768 00068 */
-void _Globals::CDSApp_RefreshInputChainHitTest() { STUB_BODY(); }
-// !FUNC 0x0042c700 END
 
-// !FUNC 0x0042ce30 BEGIN
-/* 42CE30-42CE94 00064 */
-uint* _Globals::CreateObject_0042ce30() { STUB_BODY(); return 0; }
-// !FUNC 0x0042ce30 END
 
 // !FUNC 0x00430270 BEGIN
 /* 430270-4302DE 0006E */
@@ -740,15 +732,7 @@ void* _Globals::OperatorNewWithBadAlloc(size_t param_1) { STUB_BODY(); return 0;
 uchar _Globals::_onexit_unlock8_epilog() { STUB_BODY(); return 0; }
 // !FUNC 0x00447e6c END
 
-// !FUNC 0x004486a4 BEGIN
-/* 4486A4-4486BC 00018 */
-void _Globals::eh_vector_constructor_iterator_unwind_epilog() { STUB_BODY(); }
-// !FUNC 0x004486a4 END
 
-// !FUNC 0x00448765 BEGIN
-/* 448765-44877D 00018 */
-void _Globals::eh_vector_destructor_iterator_unwind_epilog() { STUB_BODY(); }
-// !FUNC 0x00448765 END
 
 // !FUNC 0x004489d1 BEGIN
 /* 4489D1-448A04 00033 */

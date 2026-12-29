@@ -54,7 +54,9 @@ def compiler_flags(unit, inline_level=None):
     # /EHsc drops a string unwind state across a C call in the file
     # stream destructor. /EHs retains the original handler.
     exceptions = "/EHs" if unit == "CDSFileStream" else "/EHsc"
-    flags = ["/O2", "/GR", exceptions, "/Gy", "/Z7", "/W3"]
+    # The three adjacent ATL code-page routines are packed without
+    # alignment at 428886, 4288eb and 4288ef in the library build.
+    flags = ["/O1" if unit == "ATLThreadACP" else "/O2", "/GR", exceptions, "/Gy", "/Z7", "/W3"]
     # Automatic inlining erases calls retained in the PE. Recheck both
     # modes on complete units with inline_audit.py when ownership changes.
     if unit and inline_level is None:

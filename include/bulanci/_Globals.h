@@ -48,12 +48,6 @@ public:
 	// !DECL 0x00422500 BEGIN
 	/* 422500 */ static int ComputeSpatialPan(const RECT* bounds);
 	// !DECL 0x00422500 END
-	// !DECL 0x0042c700 BEGIN
-	/* 42C700 */ static void CDSApp_RefreshInputChainHitTest();
-	// !DECL 0x0042c700 END
-	// !DECL 0x0042ce30 BEGIN
-	/* 42CE30 */ uint* CreateObject_0042ce30();
-	// !DECL 0x0042ce30 END
 	// !DECL 0x00430270 BEGIN
 	/* 430270 */ static void RaiseStreamException(uint error, IDSStream* stream);
 	// !DECL 0x00430270 END
@@ -426,12 +420,6 @@ public:
 	// !DECL 0x00447e6c BEGIN
 	/* 447E6C */ uchar _onexit_unlock8_epilog();
 	// !DECL 0x00447e6c END
-	// !DECL 0x004486a4 BEGIN
-	/* 4486A4 */ void eh_vector_constructor_iterator_unwind_epilog();
-	// !DECL 0x004486a4 END
-	// !DECL 0x00448765 BEGIN
-	/* 448765 */ void eh_vector_destructor_iterator_unwind_epilog();
-	// !DECL 0x00448765 END
 	// !DECL 0x004489d1 BEGIN
 	/* 4489D1 */ static errno_t FID_conflict_wcslwr_s_l(wchar_t* param_1, size_t param_2, int param_3);
 	// !DECL 0x004489d1 END

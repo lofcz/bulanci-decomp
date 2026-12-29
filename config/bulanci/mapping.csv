@@ -1334,6 +1334,7 @@
 ;CDSStaticTexts::IDSTexts_GetTypeInfo;0x428870;0x6;__stdcall;;uchar*
 ;CDSStaticTexts::CDSStaticTexts_GetClassTable;0x428880;0x6;__stdcall;;uchar*
 ;ATL::_AtlGetThreadACPFake;0x428886;0x65;__stdcall;;uint
+;ATL::_AtlGetThreadACP;0x4288eb;0x4;__stdcall;;uint
 ;ATL::_AtlGetThreadACPThunk;0x4288ef;0x64;__stdcall;;uint
 ;CDSQueueStream::CloseStream;0x428960;0x14;__fastcall;;uchar;int
 ;CDSDsmFile::InitializeQueueStreamView;0x4289a0;0x7e;__thiscall;;CDSDsmFile*;CDSDsmFile*;int;uchar*;int
