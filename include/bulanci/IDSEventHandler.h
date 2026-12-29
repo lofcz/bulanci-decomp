@@ -19,7 +19,7 @@ struct CDSEventRecord {
         Accept = CloseMask | 2, Cancel = CloseMask | 3, Quit = CloseMask | 4
     };
     enum Notification {
-        FocusGained = 2, FocusLost = 3, ValidateFocus = 4,
+        SoundEnded = 1, FocusGained = 2, FocusLost = 3, ValidateFocus = 4,
         DefaultAction = 6, ScrollChanged = 7, AppActivated = 8, AppDeactivated = 9
     };
 

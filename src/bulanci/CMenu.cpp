@@ -109,7 +109,7 @@ CMenu::~CMenu() {
 }
 
 void CMenu::OnEvent(ushort message, uint first, uint second) {
-    if (message == GameEvent::SoundEnded) {
+    if (message == CDSEventRecord::SoundEnded) {
         EndModal(exitCommand);
         exitSound.Clear();
     } else {

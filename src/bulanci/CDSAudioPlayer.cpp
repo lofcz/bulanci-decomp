@@ -1,7 +1,7 @@
 #include "CDSAudioPlayer.h"
 #include "CDSApp.h"
 #include "CDSVideoPlayer.h"
-#include "GameEvent.h"
+#include "IDSEventHandler.h"
 #include <string.h>
 
 int CDSAudioPlayer::channelAttenuation[ChannelCount];
@@ -167,7 +167,7 @@ bool CDSAudioPlayer::UpdatePlaybackPosition() {
 
 inline void CDSAudioPlayer::PostCompletion() {
     directSound->PostEvent(
-        CDSEventRecord::Notify, GameEvent::SoundEnded, CDSEventRecord::SenderData(this), 0);
+        CDSEventRecord::Notify, CDSEventRecord::SoundEnded, CDSEventRecord::SenderData(this), 0);
 }
 
 bool CDSAudioPlayer::OnPlaybackTick() {

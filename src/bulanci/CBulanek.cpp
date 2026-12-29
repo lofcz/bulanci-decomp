@@ -852,7 +852,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
     case GameEvent::SyncWeapon:
         SyncWeaponFromSpawner();
         return;
-    case GameEvent::SoundEnded: {
+    case CDSEventRecord::SoundEnded: {
         CDSAudioPlayer* sound = CDSEventRecord::Sender<CDSAudioPlayer>(first);
         if (deathSound == sound) {
             deathSound = NULL;

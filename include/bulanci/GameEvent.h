@@ -14,7 +14,6 @@ namespace GameBonus {
 namespace GameEvent {
     enum { FirstGameMessage = 200 };
     enum Message {
-        SoundEnded = 1,
         SwitchPressed = FirstGameMessage,
         ShowStartGame,
         ShowHistory,

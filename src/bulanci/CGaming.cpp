@@ -793,7 +793,7 @@ void CGaming::RespawnPlayer(CBulanek* actor) {
 
 void CGaming::OnEvent(ushort message, uint first, uint second) {
     switch (message) {
-    case GameEvent::SoundEnded:
+    case CDSEventRecord::SoundEnded:
         --pendingEndSounds;
         break;
     case GameEvent::Chat:

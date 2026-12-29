@@ -21,7 +21,7 @@ void CMovieView::OnShow(bool shown) {
 }
 
 void CMovieView::OnEvent(ushort message, uint first, uint second) {
-    if (message == GameEvent::SoundEnded) {
+    if (message == CDSEventRecord::SoundEnded) {
         SetImage(poster);
         player->Stop();
         player->ReleaseObject();

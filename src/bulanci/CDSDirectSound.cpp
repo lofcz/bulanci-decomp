@@ -5,7 +5,7 @@
 #include "CDSAudioPlayer.h"
 #include "CDSApiException.h"
 #include "CDSApp.h"
-#include "GameEvent.h"
+#include "IDSEventHandler.h"
 #include <limits.h>
 
 CDSDirectSound* CDSDSPtr::directSound;
@@ -57,13 +57,13 @@ void CDSDirectSound::Run() {
 }
 
 void CDSDirectSound::HandleEvent(CDSEventRecord* event) {
-    if (event->category != CDSEventRecord::Notify || event->message != GameEvent::SoundEnded)
+    if (event->category != CDSEventRecord::Notify || event->message != CDSEventRecord::SoundEnded)
         return;
     CDSAudioPlayer* player = CDSEventRecord::Sender<CDSAudioPlayer>(event->first);
     if (player->notifyOnCompletion) {
         IDSEventHandler* listener = player->receiver;
         if (listener && listener != this)
-            listener->SendEvent(CDSEventRecord::Notify, GameEvent::SoundEnded, event->first, 0);
+            listener->SendEvent(CDSEventRecord::Notify, CDSEventRecord::SoundEnded, event->first, 0);
     }
     player->UnregisterPlayback();
     player->ReleaseObject();
