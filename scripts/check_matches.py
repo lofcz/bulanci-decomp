@@ -14,6 +14,7 @@ import tempfile
 import time
 
 import match_leaf as leaf
+import library_build
 
 ROOT = leaf.ROOT
 BUILD = ROOT / "build"
@@ -34,6 +35,7 @@ def ledgers():
 
 def submissions(live=False):
     paths = [MANIFEST]
+    libraries = library_build.sources()
     if live:
         paths += sorted(ledgers(), key=lambda p: p.stat().st_mtime_ns)
     entries = {}
@@ -50,7 +52,7 @@ def submissions(live=False):
                 raise ValueError(f"{path} duplicates {addr:#x}")
             claimed.add(addr)
             source = row["source"]
-            if not re.fullmatch(r"src/bulanci/\w+\.cpp", source):
+            if source not in libraries and not re.fullmatch(r"src/bulanci/\w+\.cpp", source):
                 raise ValueError(f"invalid source {source}")
             entries[addr] = dict(va=f"0x{addr:08x}", source=source, symbol=row["symbol"],
                                  size=number(row["size"]), bindings={
@@ -115,14 +117,17 @@ def check_unit(item, cache=None, objects=None):
     src = ROOT / source
     log = BUILD / "verify" / (src.stem + ".log")
     try:
+        library = src.suffix == ".c" and source in library_build.sources()
+        if not library and not re.fullmatch(r"src/bulanci/\w+\.cpp", source):
+            raise ValueError(f"invalid source {source}")
         started = time.time_ns()
+        paths = {src} | library_build.inputs(source)
         with tempfile.TemporaryFile() as stream:
             try:
                 obj = leaf.compile_unit(src, log=stream, dependencies=True)
             finally:
                 stream.seek(0)
                 messages = stream.read().decode("latin1").splitlines()
-                paths = {src}
                 diagnostics = []
                 for message in messages:
                     if message.startswith("Note: including file:"):
@@ -134,7 +139,7 @@ def check_unit(item, cache=None, objects=None):
                 atomic_write(log, "\n".join(diagnostics) + "\n")
         if any(re.search(r"\bwarning [CD]\d{4}:", line) for line in diagnostics):
             return dict.fromkeys(rows, f"compiler warning, see {log.name}")
-        bodies = markers(src)
+        bodies = {} if library else markers(src)
         header = ROOT / "include/bulanci" / (src.stem + ".h")
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         return {va: f"compile failed, see {log.name}" if isinstance(error, subprocess.CalledProcessError)
@@ -142,17 +147,19 @@ def check_unit(item, cache=None, objects=None):
     errors = {}
     for va, row in rows.items():
         try:
-            candidates = bodies.get(va, [])
-            if not candidates:
-                defining = ROOT / row["definition"] if "definition" in row else header
-                paths.add(defining)
-                candidates = markers(defining).get(va, [])
-            if len(candidates) != 1:
-                raise ValueError("missing or duplicate function marker")
-            body = candidates[0]
-            bad = FORBIDDEN.search(body)
-            if bad:
-                raise ValueError("source review required for " + bad.group())
+            # Vendor originals stay byte-for-byte intact. Their source identity
+            # is pinned by checksums, and each target still needs its full COMDAT.
+            if not library:
+                candidates = bodies.get(va, [])
+                if not candidates:
+                    defining = ROOT / row["definition"] if "definition" in row else header
+                    paths.add(defining)
+                    candidates = markers(defining).get(va, [])
+                if len(candidates) != 1:
+                    raise ValueError("missing or duplicate function marker")
+                bad = FORBIDDEN.search(candidates[0])
+                if bad:
+                    raise ValueError("source review required for " + bad.group())
             expected = leaf.original(va, row["size"])
             _, code = leaf.function(obj, va, row["symbol"], row["bindings"])
             if code != expected:
@@ -183,19 +190,31 @@ def verify(entries, jobs=4, cache=None, objects=None):
         if va < last_end:
             errors[va] = "overlapping submission"
         last_end = max(last_end, va + row["size"])
-    for aliases in symbols.values():
-        if len(aliases) > 1:
-            errors.update(dict.fromkeys(aliases, "duplicate symbol"))
+    collisions = {name: vas for name, vas in symbols.items() if len(vas) > 1}
+    inspect = {entries[va]["source"] for vas in collisions.values() for va in vas}
+    compiled = objects if objects is not None else {}
     leaf.reference_image.cache_clear()
     leaf.reference_image()
     def check(item):
+        retain = compiled if objects is not None or item[0] in inspect else None
         if cache is not None:
-            return cache.check(item, objects)
-        return check_unit(item, objects=objects)
+            return cache.check(item, retain)
+        return check_unit(item, objects=retain)
 
     with ThreadPoolExecutor(jobs) as pool:
         for failures in pool.map(check, units.items()):
             errors.update(failures)
+    private = {source: leaf.private_functions(compiled[source]) for source in inspect if source in compiled}
+    for symbol, vas in collisions.items():
+        # Two C units can each have an unrelated static function of the same name.
+        scopes = defaultdict(list)
+        for va in vas:
+            source = entries[va]["source"]
+            if source in private:
+                scopes[source if symbol in private[source] else None].append(va)
+        for aliases in scopes.values():
+            if len(aliases) > 1:
+                errors.update(dict.fromkeys(aliases, "duplicate symbol"))
     return errors
 
 

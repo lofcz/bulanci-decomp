@@ -136,7 +136,6 @@ class bad_alloc;
 class bad_exception;
 class exception;
 class type_info;
-class zlib;
 /* Ghidra namespace types used in mapping.csv but absent from unit headers */
 class CDSPtrSlotVec;
 class CDSChain_full;

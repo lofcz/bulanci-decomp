@@ -17,6 +17,7 @@ import subprocess
 import tempfile
 
 from _state_root import MAIN_REPO_ROOT
+import library_build
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = ROOT / "orig/bulanci.exe"
@@ -70,7 +71,7 @@ def compiler_flags(unit, inline_level=None):
     if unit in {"CBulanek", "CColorSwitch", "CDSChain", "CDSImage", "CDSScript", "CDSUpdatedItem",
                 "CDSVideoPlayer", "CDSView", "CDSWorkingThread", "CGame", "CGaming", "CRadio"}:
         flags.append("/arch:SSE")
-    return flags
+    return flags + library_build.client_flags(unit)
 
 
 def compile_unit(source, *, log=None, inline_level=None, dependencies=False):
@@ -85,9 +86,23 @@ def compile_unit(source, *, log=None, inline_level=None, dependencies=False):
     with tempfile.TemporaryDirectory() as work:
         obj = Path(work) / "unit.obj"
         cmd = [] if os.name == "nt" else ["wine"]
-        engine = source.resolve().parent == ROOT / "src/bulanci"
-        cmd += [str(tools / "msvc8/Bin/cl.exe"), "/nologo", "/c",
-                *compiler_flags(source.stem if engine else None, inline_level), "/Fo" + winpath(obj)]
+        source = source.resolve()
+        engine = source.parent == ROOT / "src/bulanci"
+        flags = compiler_flags(source.stem if engine else None, inline_level)
+        if source.is_relative_to(ROOT / "third_party"):
+            if source.relative_to(ROOT).as_posix() not in library_build.sources():
+                raise ValueError(f"unlisted library source {source}")
+            package = source.parent.name
+            flags = library_build.flags(package, source.name)
+            directory = library_build.prepare(package, Path(work))
+            source = directory / source.name
+            includes = [directory, *includes[2:4]]
+            if package == library_build.MAD:
+                includes.insert(0, directory / "msvc++")
+        elif engine:
+            packages = library_build.CLIENTS.get(source.stem, ())
+            includes[:0] = [library_build.prepare(pkg, Path(work)) for pkg in packages]
+        cmd += [str(tools / "msvc8/Bin/cl.exe"), "/nologo", "/c", *flags, "/Fo" + winpath(obj)]
         if dependencies:
             cmd.append("/showIncludes")
         cmd += ["/I" + winpath(directory) for directory in includes]
@@ -106,13 +121,14 @@ def relocate(code, va, site, kind, target):
 
 
 @lru_cache(maxsize=8)
-def coff_symbols(obj):
+def _coff_info(obj):
     machine, sections, table, count, optional = struct.unpack_from("<HH4xIIH", obj)
     if machine != 0x14C or optional:
         raise ValueError("expected an i386 COFF object")
     strings = table + 18 * count
     names = {}
     local = {}
+    private = set()
     candidates = []
     i = 0
     while i < count:
@@ -123,10 +139,21 @@ def coff_symbols(obj):
         name = names[i] = raw.rstrip(b"\0").decode("latin1")
         if 0 < section <= sections and typ == 0x20 and storage in (2, 3):
             candidates.append((name, section, value))
+            if storage == 3:
+                private.add(name)
         if 0 < section <= sections and typ == 0 and storage in (3, 6):
             local[i] = section, value
         i += 1 + aux
-    return names, candidates, local
+    return names, candidates, local, private
+
+
+def coff_symbols(obj):
+    return _coff_info(obj)[:3]
+
+
+def private_functions(obj):
+    """Names with IMAGE_SYM_CLASS_STATIC linkage are scoped to their object."""
+    return _coff_info(obj)[3]
 
 
 def function(obj, va, symbol, bindings, *, calls=None):
