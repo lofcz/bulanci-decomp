@@ -11,9 +11,52 @@ void* CGame::CGame_InitWidePathFromMbcs(int param_1) { STUB_BODY(); return 0; }
 uchar CGame::CGame_FocusLobbyScroller(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0040a840 END
 
+// !FUNC 0x004125b0 BEGIN
+/* 4125B0-4125E1 00031 */
+bool CGame::IsPlayerAliveForLastMan(uchar slot) const {
+    if (round.gameType == 2 && slot < 4)
+        return players[slot].lastManRound == round.lastManRound;
+    return false;
+}
+// !FUNC 0x004125b0 END
 
+// !FUNC 0x004128f0 BEGIN
+/* 4128F0-41290E 0001E */
+bool CGame::IsLocalPlayerSlot(uchar slot) const {
+    return *players[slot].slotKey == config.defaults.key;
+}
+// !FUNC 0x004128f0 END
 
+// !FUNC 0x00412720 BEGIN
+/* 412720-41275A 0003A */
+void CGame::CGame_InitPlayerSlotFromDefaults(int index) {
+    slots[index].settings.field5 = config.defaults.field5;
+    slots[index].settings.field6 = config.defaults.field6;
+    slots[index].settings.profile = config.defaults.profile;
+    slots[index].settings.key = config.defaults.key;
+}
+// !FUNC 0x00412720 END
 
+// !FUNC 0x00412760 BEGIN
+/* 412760-412771 00011 */
+__declspec(noinline) uchar CGame::CGame_GetSlotProfileByte(uchar index) {
+    return slots[index].settings.profile;
+}
+// !FUNC 0x00412760 END
+
+// !FUNC 0x00412780 BEGIN
+/* 412780-4127C2 00042 */
+void CGame::PrepareLobbySlots() {
+    if (mode == 1)
+        round.field19D = 1;
+    for (uchar i = slotCount; i != 0; ) {
+        if (CGame_GetSlotProfileByte(--i) < 11) {
+            config.field86 = 0;
+            return;
+        }
+    }
+}
+// !FUNC 0x00412780 END
 
 // !FUNC 0x00412800 BEGIN
 /* 412800-41284F 0004F */
@@ -32,7 +75,7 @@ uchar CGame::CGame_FindPlayerSlot(uchar player) {
     uint key = *players[player].slotKey;
     while (slot != 0) {
         --slot;
-        if (slots[slot].key == key)
+        if (slots[slot].settings.key == key)
             return slot;
     }
     return 0;
@@ -55,7 +98,7 @@ __declspec(noinline) int CGame::CGame_FindScheduledEventIndexByKey(uchar high, u
 // !FUNC 0x00413160 BEGIN
 /* 413160-41317C 0001C */
 uchar* CGame::CGame_GetControlBindingTable(uchar player) {
-    return controlBindings[players[player].profile];
+    return config.controlBindings[players[player].profile];
 }
 // !FUNC 0x00413160 END
 
@@ -216,16 +259,6 @@ uchar CGame::CDSChain_AdjustThisOffset_ThisMinus18(int param_1) { STUB_BODY(); r
 /* 42EFF0-42F055 00065 */
 uchar CGame::BroadcastEvent(ushort param_1, uint param_2, uint param_3, void* param_4) { STUB_BODY(); return 0; }
 // !FUNC 0x0042eff0 END
-
-// !FUNC 0x0043ab70 BEGIN
-/* 43AB70-43AB9E 0002E */
-uchar CGame::CDSDirectPlay_Receive(uint param_1, uint param_2, uint param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x0043ab70 END
-
-// !FUNC 0x0043ac00 BEGIN
-/* 43AC00-43AC97 00097 */
-void CGame::CDSDirectPlay_EnumSessions() { STUB_BODY(); }
-// !FUNC 0x0043ac00 END
 
 // !FUNC 0x0043ca40 BEGIN
 /* 43CA40-43CA48 00008 */

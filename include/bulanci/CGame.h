@@ -3,8 +3,10 @@
 
 #include <globals.h>
 
-#pragma pack(push, 1)
 class CGame {
+    friend class CBulanek;
+    // The configuration and network records use 35-byte players and 13-byte slots.
+#pragma pack(push, 1)
     struct Player {
         uchar unknown00;
         uchar profile;
@@ -12,12 +14,35 @@ class CGame {
         uint* slotKey;
         uint score;
         uint scoreBySlot[4];
-        uchar unknown1e[5];
+        uint lastManRound;
+        uchar unknown22;
+    };
+    struct SlotProfile {
+        uint key;
+        uchar profile;
+        uchar field5;
+        uchar field6;
     };
     struct Slot {
-        uint key;
-        uchar unknown04[9];
+        SlotProfile settings;
+        uchar state;
+        uchar unknown08[5];
     };
+    struct Configuration {
+        SlotProfile defaults;
+        uchar unknown38[0x86 - 0x38];
+        uchar field86;
+        uchar unknown87[0xaa - 0x87];
+        uchar** controlBindings;
+        uchar unknownAE[0xd8 - 0xae];
+    };
+    struct RoundSettings {
+        uchar gameType;
+        uchar field19D;
+        uchar unknown19E[8];
+        uint lastManRound;
+    };
+#pragma pack(pop)
     struct ScheduledEvent {
         uchar unknown00[0x18];
         uint key;
@@ -25,19 +50,36 @@ class CGame {
     STATIC_ASSERT(sizeof(Player) == 0x23);
     STATIC_ASSERT(sizeof(Slot) == 0x0d);
 
-    // Recovered fields only. The profile pointer belongs to the embedded config.
-    uchar unknown00[0xaa];
-    uchar** controlBindings;
-    uchar unknownAE[0xda - 0xae];
+    uchar unknown00[0x31];
+    Configuration config;
+    uchar mode;
+    uchar unknownD9;
     uchar slotCount;
     uchar unknownDB;
     Player players[4];
     Slot slots[4];
-    uchar unknown19C[0x1f8 - 0x19c];
+    RoundSettings round;
+    uchar unknown1AA[0x1f4 - 0x1aa];
+    CGaming* gaming;
     ScheduledEvent** events;
     uint eventCapacity;
     int eventCount;
 public:
+	// !DECL 0x004125b0 BEGIN
+	/* 4125B0 */ bool IsPlayerAliveForLastMan(uchar slot) const;
+	// !DECL 0x004125b0 END
+	// !DECL 0x004128f0 BEGIN
+	/* 4128F0 */ bool IsLocalPlayerSlot(uchar slot) const;
+	// !DECL 0x004128f0 END
+	// !DECL 0x00412720 BEGIN
+	/* 412720 */ void CGame_InitPlayerSlotFromDefaults(int index);
+	// !DECL 0x00412720 END
+	// !DECL 0x00412760 BEGIN
+	/* 412760 */ uchar CGame_GetSlotProfileByte(uchar index);
+	// !DECL 0x00412760 END
+	// !DECL 0x00412780 BEGIN
+	/* 412780 */ void PrepareLobbySlots();
+	// !DECL 0x00412780 END
 	// !DECL 0x00412550 BEGIN
 	/* 412550 */ uchar CGame_FindPlayerSlot(uchar player);
 	// !DECL 0x00412550 END
@@ -143,12 +185,6 @@ public:
 	// !DECL 0x0042eff0 BEGIN
 	/* 42EFF0 */ uchar BroadcastEvent(ushort param_1, uint param_2, uint param_3, void* param_4);
 	// !DECL 0x0042eff0 END
-	// !DECL 0x0043ab70 BEGIN
-	/* 43AB70 */ uchar CDSDirectPlay_Receive(uint param_1, uint param_2, uint param_3);
-	// !DECL 0x0043ab70 END
-	// !DECL 0x0043ac00 BEGIN
-	/* 43AC00 */ void CDSDirectPlay_EnumSessions();
-	// !DECL 0x0043ac00 END
 	// !DECL 0x0043ca40 BEGIN
 	/* 43CA40 */ uchar CDSObject_ReleaseViaVtable_ThisMinus1c(int param_1);
 	// !DECL 0x0043ca40 END
@@ -172,6 +208,5 @@ public:
 	/* 412850 */ void CopyScoreBlockToSlot(uchar slot, uint score, const uint* scoreBySlot);
 	// !DECL 0x00412850 END
 };
-#pragma pack(pop)
 
 #endif
