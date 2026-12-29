@@ -76,7 +76,7 @@ ClassRegEntry* CScore::GetObjectClassTable() {
 // !FUNC 0x0040e120 BEGIN
 /* 40E120-40E1A8 00088 */
 CScore::~CScore() {
-    audio.player->CDSAudioPlayer_Stop(1);
+    audio->CDSAudioPlayer_Stop(1);
 }
 // !FUNC 0x0040e120 END
 
@@ -193,7 +193,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, 800, 600), false) {
         CScoreItem* item = static_cast<CScoreItem*>(scores.GetFirst());
         bool highlight = false;
         int rank = 1;
-        bool found = false;
+        int found = 0;
         while (item) {
             rect.topLeft.y += 26;
             rect.bottomRight.y += 26;
@@ -211,11 +211,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, 800, 600), false) {
     }
     SequenceRef overlay(resources->GetResource(0x1012f, 0));
     CDSView_AddChild(new CAnim(120, 50, overlay.source, 1), 0);
-    CDSAudioPlayer* sound = CDSAudioBank::TriggerBankSample(2, 0, 29, 0, 0, true);
-    if (audio.player)
-        audio.player->ReleaseObject();
-    audio.player = sound;
-    sound->CDSAudioPlayer_Play(0);
+    audio.Reset(CDSAudioBank::TriggerBankSample(2, 0, 29, 0, 0, true));
+    audio->CDSAudioPlayer_Play(0);
 }
 // !FUNC 0x00411010 END
-

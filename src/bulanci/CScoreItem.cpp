@@ -53,7 +53,7 @@ ClassRegEntry* CScoreItem::GetObjectClassTable() {
 
 // !FUNC 0x00409080 BEGIN
 /* 409080-4090B1 00031 */
-int CScoreItem::Matches(const CScoreItem& other) const {
+bool CScoreItem::Matches(const CScoreItem& other) const {
     return other.deaths == deaths && other.kills == kills && !other.name.Compare(name);
 }
 // !FUNC 0x00409080 END

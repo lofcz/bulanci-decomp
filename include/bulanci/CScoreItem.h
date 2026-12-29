@@ -36,7 +36,7 @@ public:
 	// !DECL 0x00409a90 END
 
 	// !DECL 0x00409080 BEGIN
-	/* 409080 */ int Matches(const CScoreItem& other) const;
+	/* 409080 */ bool Matches(const CScoreItem& other) const;
 	// !DECL 0x00409080 END
     // !DECL 0x004096d0 BEGIN
     void AddScoreLabel(CDSView* parent, const int* columns, ViewRect& rect, const CDsString& text, bool highlighted, bool alternateFont);

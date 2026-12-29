@@ -3,16 +3,10 @@
 
 #include "CWindow.h"
 #include "CDSAudioPlayer.h"
+#include "IDSStream.h"
 
 class CScore : public CWindow {
-    struct AudioRef {
-        CDSAudioPlayer* player;
-        AudioRef() : player(0) {}
-        ~AudioRef() {
-            if (player)
-                player->ReleaseObject();
-        }
-    } audio;
+    CDSStreamReference<CDSAudioPlayer> audio;
     struct RankedPlayer { uchar slot; int score; };
     CScore() {}
 public:
