@@ -73,9 +73,11 @@ def _coff(obj):
         require(sym.section > 0 and sym.storage == 2 and not sym.type and not sym.value
                 and counts[name] == 1, f"invalid COFF definition {name}")
         sec = coff.sections[sym.section]
-        expected = ".data" if name.startswith("??_R0") else ".xdata$x"
+        # VC8 puts writable TypeDescriptors in .data and read-only throw records in .xdata$x.
+        expected, flags = ((".data", 0xC0000040) if name.startswith("??_R0")
+                           else (".xdata$x", 0x40000040))
         require(sec.name == expected and sec.comdat and sec.selection == 2
-                and sec.flags & 0x40 and not sec.flags & 0x20000020
+                and sec.flags & 0xE00000E0 == flags
                 and len(sec.data) == sec.size > 0, f"bad metadata section {sec.index}")
         require(len(sec.symbols) == 2 and any(s.name == sec.name and s.storage == 3
                 and s.aux for s in sec.symbols), f"ambiguous section {sec.index}")
@@ -88,6 +90,10 @@ def _coff(obj):
             if target.name == "??_7type_info@@6B@":
                 require(not target.section and not target.value and not target.type,
                         "expected external type_info vftable")
+            if ((name.startswith("__TI") and rel.offset in (4, 8)) or
+                    (name.startswith("__CT??_R0") and rel.offset == 24)):
+                require(target.type == 0x20 and target.section >= 0 and not target.value,
+                        "expected throw metadata function")
             refs[rel.offset] = target.name
         definitions[name] = sec.index, sec.data, refs
     return definitions
@@ -187,8 +193,11 @@ def _verify(definitions, symbol, va, bindings):
             require(refs.get(4, "").startswith("__CT??_R0" + root.group(2) + "@8"),
                     "first catchable type differs from throw type")
         elif kind == "CatchableType":
+            # VC8 appends the copy constructor (when present) and decimal
+            # sizeOrOffset to the decorated TypeDescriptor name.
             require(n == 28 and refs.get(4, "").startswith("??_R0") and
-                    name.startswith("__CT" + refs[4]), "bad CatchableType")
+                    name == "__CT" + refs[4] + refs.get(24, "") + str(word(raw, 20)),
+                    "bad CatchableType")
             children[4] = "TypeDescriptor"
             optional = {24}
         else:
