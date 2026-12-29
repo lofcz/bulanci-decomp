@@ -13,7 +13,7 @@ namespace {
     struct WeaponResources {
         uint tracks[GameDirection::Count];
         uint weaponIcon, ammoIcon;
-        int pickupSound;
+        CWeapon::Sound pickupSound;
     };
 
     const WeaponResources weaponResources[CWeapon::KindCount] = {
@@ -105,7 +105,7 @@ void CWeapon::SetImage(CDSImage::Raster* newImage) {
     }
 }
 
-CWeapon::CWeapon(CBulanek* actor, uchar weaponKind, uchar direction) {
+CWeapon::CWeapon(CBulanek* actor, Kind weaponKind, uchar direction) {
     IDSStorage* resources = dsApp->resources;
     kind = weaponKind;
     owner = NULL;

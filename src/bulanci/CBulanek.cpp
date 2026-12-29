@@ -76,7 +76,7 @@ void CBulanek::CollectBonus(uint kind) {
     game->StartBonus(kind, slot, false);
 }
 
-uchar CBulanek::GetActiveWeaponKind() const {
+CWeapon::Kind CBulanek::GetActiveWeaponKind() const {
     return weapon->GetKind();
 }
 
@@ -180,7 +180,7 @@ bool CBulanek::CanDispatchPlayerAction(int action, bool pressed) const {
 void CBulanek::DecrementWeaponAmmo() {
     if (unlimitedAmmo || slot >= GameSlot::PlayerCount)
         return;
-    uchar kind = weapon->GetKind();
+    CWeapon::Kind kind = weapon->GetKind();
     if (kind != CWeapon::Pistol || GetCurrentWeaponAmmo()) {
         if (--ammo[kind] == 0 && kind == CWeapon::Pistol) {
             reloadProgress = 0;
@@ -579,7 +579,7 @@ bool CBulanek::TeleportTo(int x, int y, bool force) {
     return started;
 }
 
-void CBulanek::EquipWeapon(uchar kind) {
+void CBulanek::EquipWeapon(CWeapon::Kind kind) {
     if (IsVampireSlot() || IsScriptOpponentSlot())
         return;
     if (weapon) {
@@ -598,7 +598,7 @@ void CBulanek::EquipWeapon(uchar kind) {
 }
 
 void CBulanek::CycleWeaponPickup() {
-    uchar current = weapon->GetKind();
+    CWeapon::Kind current = weapon->GetKind();
     uchar next = current + 1;
     while (current != next) {
         if (next == gaming->weaponCount)
@@ -608,7 +608,7 @@ void CBulanek::CycleWeaponPickup() {
         ++next;
     }
     if (current != next)
-        EquipWeapon(next);
+        EquipWeapon(static_cast<CWeapon::Kind>(next));
 }
 
 void CBulanek::SyncWeaponFromSpawner() {
@@ -618,7 +618,7 @@ void CBulanek::SyncWeaponFromSpawner() {
             break;
     }
     if (kind != weapon->GetKind())
-        EquipWeapon(kind);
+        EquipWeapon(static_cast<CWeapon::Kind>(kind));
 }
 
 void CBulanek::Respawn(bool remote, uchar direction, const CDSImage::Point* position) {

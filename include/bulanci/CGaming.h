@@ -2,6 +2,7 @@
 
 #include "CDSView.h"
 #include "GameEvent.h"
+#include "CWeapon.h"
 #include "CDSImage.h"
 #include "CDSUpdatedItem.h"
 #include "IDSStream.h"
@@ -10,8 +11,6 @@ class CDSAudioBank;
 class CDSCollection;
 class IDSAudioSource;
 class CPauseDlg;
-
-extern CDSReference<CDSAudioBank> effectsBank;
 
 struct DangerZoneNode {
     enum { OpponentBitBase = 0x88 };
@@ -114,7 +113,7 @@ public:
     void SendScriptEvent(uchar slot, ushort message, uint first, uint second);
     bool IsPlayerSlotOccupied(uchar slot);
     void ResolvePlayerHit(uchar slot, uchar owner, uchar hitFlags, CDSImage::Point* coords, bool notify);
-    uchar GetWeaponKindAtSlot(uchar slot);
+    CWeapon::Kind GetWeaponKindAtSlot(uchar slot);
     bool TryGetPlayerCoords(uchar slot, CDSImage::Point* coords);
     void OnRemoteReload(uchar slot);
     void OnRemotePickup(uchar slot, uchar kind, uchar itemSlot);

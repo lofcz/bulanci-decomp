@@ -257,7 +257,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     }
 
     gaming = arena;
-    weapon = new CWeapon(this, static_cast<uchar>(weaponKind), static_cast<uchar>(direction));
+    weapon = new CWeapon(this, static_cast<CWeapon::Kind>(weaponKind), static_cast<uchar>(direction));
     gaming = NULL;
     player.SetCurrentTrack(direction, false);
     const double baseFrameDelayMs = 47.25;
@@ -488,7 +488,7 @@ void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) {
         ammo[kind] = game->GetMaxAmmoForKind(kind);
     }
     if (IsLocalPlayer())
-        EquipWeapon(kind);
+        EquipWeapon(static_cast<CWeapon::Kind>(kind));
     if (kind == CWeapon::Shotgun && gaming->weaponCount == CGaming::BasicWeaponCount)
         holdsSpecialPickup = true;
     PlayPickupSound(kind, &bounds);

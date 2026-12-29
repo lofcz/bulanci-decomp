@@ -340,10 +340,10 @@ void CGaming::ResolvePlayerHit(uchar slot, uchar owner, uchar hitFlags, CDSImage
         SendScriptEvent(owner, GameEvent::Kill, slot, 0);
 }
 
-uchar CGaming::GetWeaponKindAtSlot(uchar slot) {
+CWeapon::Kind CGaming::GetWeaponKindAtSlot(uchar slot) {
     if (IsPlayerSlotOccupied(slot))
         return PlayerAt(slot)->GetActiveWeaponKind();
-    return 0;
+    return CWeapon::Pistol;
 }
 
 bool CGaming::TryGetPlayerCoords(uchar slot, CDSImage::Point* coords) {
@@ -484,7 +484,7 @@ void CGaming::ShowCountdown(ushort seconds) {
 }
 
 void CGaming::EquipPlayerWeapon(uchar slot, uchar kind) {
-    PlayerAt(slot)->EquipWeapon(kind);
+    PlayerAt(slot)->EquipWeapon(static_cast<CWeapon::Kind>(kind));
 }
 
 void CGaming::ReceiveCustomScriptPayload(IDSStream* stream) {

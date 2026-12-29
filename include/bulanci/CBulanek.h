@@ -38,7 +38,7 @@ public:
     bool IsSpecialSlot() const;
     void FinishTeleport();
     void CollectBonus(uint kind);
-    uchar GetActiveWeaponKind() const;
+    CWeapon::Kind GetActiveWeaponKind() const;
     uchar GetAmmoForKind(uchar kind) const;
     bool HasReachedDeathLimit() const;
     uint GetSpawnQuipSlot() const;
@@ -79,7 +79,7 @@ public:
     enum { RandomDestination = -1 };
     bool TeleportTo(int x, int y, bool force);
     bool Teleport() { return TeleportTo(RandomDestination, RandomDestination, false); }
-    void EquipWeapon(uchar kind);
+    void EquipWeapon(CWeapon::Kind kind);
     void ApplyPickup(uchar kind, uchar itemSlot);
     void CycleWeaponPickup();
     void SyncWeaponFromSpawner();

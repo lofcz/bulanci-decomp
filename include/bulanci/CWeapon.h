@@ -2,10 +2,16 @@
 
 #include "CDSVideoPlayer.h"
 #include "ODSImage.h"
-#include "CGaming.h"
+#include "CDSView.h"
 #include "GameEvent.h"
 
 class CWeapon : public CDSObject, public ODSImage {
+public:
+    enum Kind : uchar {
+        Pistol, Shotgun, Mine, Detonator, MachineGun, RocketLauncher, KindCount, FromPickup = 0xff
+    };
+
+private:
     static const POINT pistolMuzzleOffsets[GameDirection::Count];
     static const POINT shotgunMuzzleOffsets[GameDirection::Count];
     static const POINT rocketMuzzleOffsets[GameDirection::Count];
@@ -17,7 +23,7 @@ class CWeapon : public CDSObject, public ODSImage {
     CBulanek* owner;
     CGaming* gaming;
     CDSImage::Point origin;
-    uchar kind;
+    Kind kind;
     CDSImage::RasterRef weaponIcon;
     CDSImage::RasterRef ammoIcon;
 
@@ -37,9 +43,8 @@ public:
         MachineGunFire = 3, MachineGunEnd = 4, RocketPickup = 5, RocketFire = 7,
         ShotgunFire = 13, ShotgunPickup = 15, PistolEmpty = 19, PistolFire = 21
     };
-    enum Kind { Pistol, Shotgun, Mine, Detonator, MachineGun, RocketLauncher, KindCount, FromPickup = 0xff };
 
-    uchar GetKind() const { return kind; }
+    Kind GetKind() const { return kind; }
     bool IsIdle() { return player.IsSuspended(); }
     CDSImage::Raster* GetWeaponIcon() const { return weaponIcon; }
     CDSImage::Raster* GetAmmoIcon() const { return ammoIcon; }
@@ -61,7 +66,7 @@ public:
     virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
 
     void SetImage(CDSImage::Raster* newImage);
-    CWeapon(CBulanek* owner, uchar kind, uchar direction);
+    CWeapon(CBulanek* owner, Kind kind, uchar direction);
     void DetonatePlayerMines();
     void FirePistol();
     void FireShotgun();

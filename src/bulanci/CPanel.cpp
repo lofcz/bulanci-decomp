@@ -96,7 +96,7 @@ void CPanel::UpdatePlayerAmmoStrip(CBulanek* actor) {
     if (slot >= playerCount)
         return;
     const CWeapon* weapon = actor->GetWeapon();
-    uchar kind = weapon->GetKind();
+    CWeapon::Kind kind = weapon->GetKind();
     weaponStrips[slot]->SetImage(weapon->GetWeaponIcon());
     weaponStrips[slot]->Invalidate(NULL, false);
     if (kind == CWeapon::Pistol && !actor->GetCurrentWeaponAmmo())
