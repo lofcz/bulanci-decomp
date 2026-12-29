@@ -16,6 +16,7 @@
 #include "CDSApiException.h"
 #include "CMsgDialog.h"
 #include "CScore.h"
+#include "CSetupDlg.h"
 #include "CDSAudioPlayer.h"
 #include "CDSStrmResInfo.h"
 #include "CDSHeapBuffer.h"
@@ -46,6 +47,17 @@ inline const wchar_t* FilePathOrEmpty(const CDsString& path) {
     return path.Buffer() ? path.Buffer() : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004ae004);
 }
 
+static inline void RestorePan(int value) { CDSAudioPlayer::SetPanPreview(value); }
+static inline int ViewLeft(CDSView* view) { return view->GetBounds().left; }
+static inline int ViewTop(CDSView* view) { return view->GetBounds().top; }
+
+static inline void CenterWindow(CDSView& dialog, CDSView* parent) {
+    const CDSRect& area = parent->GetBounds();
+    const CDSRect& box = dialog.GetBounds();
+    dialog.SetPosition(((area.right - area.left) - (box.right - box.left)) / 2,
+                       ((area.bottom - area.top) - (box.bottom - box.top)) / 2);
+    dialog.OffsetRectAndAdapt(ViewLeft(parent), ViewTop(parent));
+}
 // !PROLOGUE END
 
 // !FUNC 0x0047aff0 BEGIN
@@ -210,6 +222,29 @@ void CBulanci::CDSApp_PreCreateHook() {
     settings.BuildLevelResourceTable();
 }
 // !FUNC 0x00402180 END
+
+// !FUNC 0x00402290 BEGIN
+/* 402290-402490 00200 */
+void CBulanci::ShowSetupDialog(CDSView* parent) {
+    CBulanciConfigStore& settings = game.Settings();
+    CSetupDlg dialog;
+    dialog.SetVolumeBinding(settings.panBinding);
+    CenterWindow(dialog, parent);
+    ushort result = dialog.CDSView_DoModal(this);
+    switch (result) {
+    case 0x8002:
+        settings.panBinding = dialog.GetVolumeBinding();
+        break;
+    case 0x8004:
+    case 0x80cc:
+    case 0x80cd:
+        parent->PostEvent(0x100, result, 0, 0);
+        break;
+    default:
+        RestorePan(settings.panBinding);
+    }
+}
+// !FUNC 0x00402290 END
 
 // !FUNC 0x00402490 BEGIN
 /* 402490-40267F 001EF */
@@ -616,7 +651,7 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
 		InstallFactoryDefaults();
 		hydrated = 1;
 	}
-	CDSAudioPlayer::SetPanPreview(panBinding);
+	RestorePan(panBinding);
 }
 // !FUNC 0x0040a440 END
 
