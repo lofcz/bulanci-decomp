@@ -3,7 +3,7 @@
 #include "CGaming.h"
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
-#include "SequenceRef.h"
+#include "CDSFlxFile.h"
 
 // !FUNC 0x0047bde0 BEGIN
 ClassRegEntry teleportPointClass(CTeleportPoint::ClassId, &animClass, CTeleportPoint::CreateObject);
@@ -32,10 +32,10 @@ void* __cdecl CTeleportPoint::CreateObject() {
 CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
     : target(actor), centerOnTarget(center) {
     enum { TeleportSequence = 0x10130, PortalDepth = -11 };
-    IDSStorage* resources = dsApp->resources;
-    SequenceRef animation(resources->GetResource(TeleportSequence, NULL));
-    BindSequence(animation.source);
-    SetTrack(0, 1, NULL);
+    CDSStreamReference<IDSVideoSource> animation(
+        dsApp->resources->GetResource(TeleportSequence, NULL), videoSourceInterface);
+    BindSequence(animation);
+    SetTrack(0, IDSAnim::PlayOnShow, NULL);
     CDSRect area(0, 0, 0, 0);
     target->GetWorldCollisionRect(&area);
     SetDepthOffset(PortalDepth);
@@ -61,11 +61,11 @@ void CTeleportPoint::OnFrameTime(CDSImage::Raster*, ushort time) {
             return;
         target->FinishTeleport();
     } else if (time == 0) {
-        CDSRect destination(0, 0, 0, 0), actor(0, 0, 0, 0);
+        CDSRect destination(0, 0, 0, 0), hitbox(0, 0, 0, 0);
         GetWorldCollisionRect(&destination);
-        target->GetWorldCollisionRect(&actor);
-        int x = target->GetBounds().left - actor.left + destination.left;
-        int y = target->GetBounds().top - actor.top + destination.top;
+        target->GetWorldCollisionRect(&hitbox);
+        int x = target->GetBounds().left - hitbox.left + destination.left;
+        int y = target->GetBounds().top - hitbox.top + destination.top;
         active = false;
         target->SetPosition(x, y);
         target->UpdateFacingAxisAfterTeleport();

@@ -9,7 +9,7 @@
 
 enum { MineSequence = 0x100b1, MineDepth = -14, TriggerMargin = 10, ArmingDelayMs = 2000 };
 
-static const CGaming::ShotOrigin mineOffsets[GameDirection::Count] = {
+static const CDSRect::Corner mineOffsets[GameDirection::Count] = {
     {-3, 44}, {27, 33}, {4, 19}, {23, 49}
 };
 
@@ -116,7 +116,7 @@ void CMina::OnTimer(uint) {
 CMina::CMina(CBulanek* owner) {
     EnableEvents(CDSEventRecord::Notify);
     source = owner;
-    zone = 0;
+    zone = NULL;
     armed = false;
     zoneManager = owner->GetGaming();
     const uchar facing = static_cast<uchar>(owner->player.CurrentTrack());
@@ -127,7 +127,7 @@ CMina::CMina(CBulanek* owner) {
     CDSStreamReference<IDSVideoSource> sequence(
         dsApp->resources->GetResource(MineSequence, NULL), videoSourceInterface);
     BindSequence(sequence);
-    SetTrack(0, 1, NULL);
+    SetTrack(0, IDSAnim::PlayOnShow, NULL);
     SetDepthOffset(MineDepth);
 }
 // !FUNC 0x0041cb70 END
@@ -136,8 +136,8 @@ CMina::CMina(CBulanek* owner) {
 CMina::CMina(CGaming* gaming, int x, int y) {
     EnableEvents(CDSEventRecord::Notify);
     zoneManager = gaming;
-    source = 0;
-    zone = 0;
+    source = NULL;
+    zone = NULL;
     armed = false;
 
     CDSObject* resource = dsApp->resources->GetResource(MineSequence, NULL);
@@ -146,7 +146,7 @@ CMina::CMina(CGaming* gaming, int x, int y) {
     CDSImage::Point origin(x - dimensions.x / 2, y - dimensions.y - 2);
     bounds.SetOrigin(origin);
     BindSequence(sequence);
-    SetTrack(0, 1, NULL);
+    SetTrack(0, IDSAnim::PlayOnShow, NULL);
     SetDepthOffset(MineDepth);
 }
 // !FUNC 0x0041cce0 END

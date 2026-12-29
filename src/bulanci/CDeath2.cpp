@@ -2,7 +2,7 @@
 #include "CBulanek.h"
 #include "CGame.h"
 #include "CDSApp.h"
-#include "SequenceRef.h"
+#include "CDSFlxFile.h"
 #include "CGaming.h"
 #include "CDSClassRegistry.h"
 
@@ -56,10 +56,10 @@ void CDeath2::QueuePlayback(void* entries) {
 // !FUNC 0x0041c860 BEGIN
 void CDeath2::BindAnimation() {
     enum { GhostSequence = 0x100da };
-    IDSStorage* resources = dsApp->resources;
-    SequenceRef sequence(resources->GetResource(GhostSequence, NULL));
-    BindSequence(sequence.source);
-    SetTrack(0, 1, NULL);
+    CDSStreamReference<IDSVideoSource> sequence(
+        dsApp->resources->GetResource(GhostSequence, NULL), videoSourceInterface);
+    BindSequence(sequence);
+    SetTrack(0, IDSAnim::PlayOnShow, NULL);
     CGame::BuildTeamPaletteLut(static_cast<uint*>(image->GetPaletteBuffer()), actor->GetColor());
     CDSImage::Point anchor;
     actor->GetAnimationAnchor(&anchor);

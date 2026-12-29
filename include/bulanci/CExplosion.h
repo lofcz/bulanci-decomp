@@ -1,5 +1,5 @@
-#ifndef _C_EXPLOSION
-#define _C_EXPLOSION
+#ifndef BULANCI_CEXPLOSION_H
+#define BULANCI_CEXPLOSION_H
 
 #include "CAnim.h"
 

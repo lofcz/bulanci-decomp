@@ -1,5 +1,5 @@
-#ifndef _C_TELEPORT_POINT
-#define _C_TELEPORT_POINT
+#ifndef BULANCI_CTELEPORTPOINT_H
+#define BULANCI_CTELEPORTPOINT_H
 
 #include "CAnim.h"
 

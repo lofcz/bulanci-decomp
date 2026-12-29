@@ -1,5 +1,5 @@
-#ifndef _C_MINA
-#define _C_MINA
+#ifndef BULANCI_CMINA_H
+#define BULANCI_CMINA_H
 
 #include "CAnim.h"
 #include "CDSUpdatedItem.h"

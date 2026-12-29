@@ -2,7 +2,7 @@
 #include "GameEvent.h"
 #include "CGame.h"
 #include "CDSApp.h"
-#include "SequenceRef.h"
+#include "CDSFlxFile.h"
 #include "CBulanek.h"
 #include "CGaming.h"
 #include "CDSClassRegistry.h"
@@ -79,6 +79,7 @@ void CDeath::QueuePlayback(void* entries) {
 
 // !FUNC 0x0041c610 BEGIN
 void CDeath::BindAnimation() {
+    enum { BlastCollisionFrames = 3 };
     uint resourceId;
     uint facing;
     if (blastDeath) {
@@ -99,14 +100,14 @@ void CDeath::BindAnimation() {
         resourceId = directionalDeathTracks[index];
     }
     actor->SetFacingTrack(facing, false);
-    IDSStorage* resources = dsApp->resources;
-    SequenceRef sequence(resources->GetResource(resourceId, NULL));
+    CDSStreamReference<IDSVideoSource> sequence(
+        dsApp->resources->GetResource(resourceId, NULL), videoSourceInterface);
     if (blastDeath)
-        collisionEndFrame = 3;
+        collisionEndFrame = BlastCollisionFrames;
     else
-        collisionEndFrame = static_cast<int>(sequence.source->frameCount) * 3 / 4;
-    BindSequence(sequence.source);
-    SetTrack(0, 1, NULL);
+        collisionEndFrame = static_cast<int>(sequence->frameCount) * 3 / 4;
+    BindSequence(sequence);
+    SetTrack(0, IDSAnim::PlayOnShow, NULL);
     CGame::BuildTeamPaletteLut(static_cast<uint*>(image->GetPaletteBuffer()), actor->GetColor());
     CDSImage::Point anchor;
     actor->GetAnimationAnchor(&anchor);

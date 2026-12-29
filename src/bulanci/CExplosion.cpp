@@ -29,7 +29,8 @@ ClassRegEntry* CExplosion::GetObjectClassTable() {
 // !FUNC 0x0041ab20 END
 
 // !FUNC 0x0041b250 BEGIN
-bool CExplosion::DamageAtPoint(const CDSRect& area, CGameView* entities[], int count, bool closeRange, int direction) {
+bool CExplosion::DamageAtPoint(const CDSRect& area, CGameView* entities[], int count,
+                               bool closeRange, int direction) {
     enum { MaxHits = 4 };
     CDSRect hitbox(0, 0, 0, 0);
     while (count--) {
@@ -41,15 +42,15 @@ bool CExplosion::DamageAtPoint(const CDSRect& area, CGameView* entities[], int c
             continue;
         entity->GetWorldCollisionRect(&hitbox);
         if (!CDSRect(area).Intersect(hitbox).IsEmpty()) {
-            CGaming* game = gaming;
+            CGaming* arena = gaming;
             CDSImage::Point coords;
-            if (game->TryGetPlayerCoords(slot, &coords)) {
+            if (arena->TryGetPlayerCoords(slot, &coords)) {
                 if (closeRange)
                     direction |= CDeath::Blast;
                 int hits = 0;
                 while (entities[count]) {
-                    game->ResolvePlayerHit(slot, ownerSlot, static_cast<uchar>(direction), &coords, true);
-                    entities[count] = game->CGaming_GetObjectAtSlotSafe(slot);
+                    arena->ResolvePlayerHit(slot, ownerSlot, static_cast<uchar>(direction), &coords, true);
+                    entities[count] = arena->CGaming_GetObjectAtSlotSafe(slot);
                     if (++hits == MaxHits)
                         return true;
                 }
@@ -76,7 +77,7 @@ CExplosion::CExplosion(const RECT* source, uchar owner) {
     CDSStreamReference<IDSVideoSource> sequence(
         dsApp->resources->GetResource(ExplosionSequence, NULL), videoSourceInterface);
     BindSequence(sequence);
-    SetTrack(0, 1, NULL);
+    SetTrack(0, IDSAnim::PlayOnShow, NULL);
 
     bounds.Offset((source->right - source->left - bounds.right) / 2,
                   (source->bottom - source->top - bounds.bottom) / 2);
@@ -90,7 +91,7 @@ CExplosion::CExplosion(const RECT* source, uchar owner) {
 
 // !FUNC 0x0041e140 BEGIN
 void CExplosion::ApplyAreaDamage() {
-    enum { BlastMargin = 60, ProbeSize = 4, Steps = 15, OuterSteps = 3 };
+    enum { BlastMargin = 60, ProbeSize = 4, Steps = 15, LastOuterStep = 3 };
     struct Step { int x, y; };
     static const Step directions[] = {
         { -6, 0 }, { 6, 0 }, { 0, -6 }, { 0, 6 },
@@ -124,7 +125,7 @@ void CExplosion::ApplyAreaDamage() {
         int remaining = Steps;
         while (remaining--) {
             point.Offset(dx, dy);
-            if (DamageAtPoint(point, entities, count, remaining > OuterSteps, direction & CDeath::DirectionMask))
+            if (DamageAtPoint(point, entities, count, remaining > LastOuterStep, direction & CDeath::DirectionMask))
                 break;
         }
     }
