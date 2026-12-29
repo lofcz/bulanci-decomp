@@ -22410,11 +22410,11 @@
           "address": "0"
         },
         {
-          "name": "?SendZoneEvent@CGaming@@QAEXPAUDangerZoneNode@@_N@Z",
+          "name": "?SendZoneEvent@CGaming@@QAEXPAUTraceArea@@_N@Z",
           "size": "45",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::SendZoneEvent(struct DangerZoneNode *, bool)",
+            "demangled_name": "public: void __thiscall CGaming::SendZoneEvent(struct TraceArea *, bool)",
             "virtual_address": "4286432"
           },
           "address": "36"
@@ -22530,31 +22530,31 @@
           "address": "553"
         },
         {
-          "name": "?FreeDangerZones@CGaming@@QAEXXZ",
+          "name": "?ClearTraceAreas@CGaming@@QAEXXZ",
           "size": "55",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::FreeDangerZones(void)",
+            "demangled_name": "public: void __thiscall CGaming::ClearTraceAreas(void)",
             "virtual_address": "4291808"
           },
           "address": "642"
         },
         {
-          "name": "?DispatchZoneTransition@CGaming@@QAEXIPAUDangerZoneNode@@_N@Z",
+          "name": "?DispatchZoneTransition@CGaming@@QAEXIPAUTraceArea@@_N@Z",
           "size": "175",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::DispatchZoneTransition(unsigned int, struct DangerZoneNode *, bool)",
+            "demangled_name": "public: void __thiscall CGaming::DispatchZoneTransition(unsigned int, struct TraceArea *, bool)",
             "virtual_address": "4291872"
           },
           "address": "697"
         },
         {
-          "name": "?UpdateZoneState@CGaming@@QAEXI_NPAUDangerZoneNode@@0@Z",
+          "name": "?UpdateZoneState@CGaming@@QAEXI_NPAUTraceArea@@0@Z",
           "size": "105",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::UpdateZoneState(unsigned int, bool, struct DangerZoneNode *, bool)",
+            "demangled_name": "public: void __thiscall CGaming::UpdateZoneState(unsigned int, bool, struct TraceArea *, bool)",
             "virtual_address": "4292048"
           },
           "address": "872"
@@ -22740,31 +22740,31 @@
           "address": "2978"
         },
         {
-          "name": "?CheckTraceAreasForEntity@CGaming@@QAEXPAUDangerZoneNode@@IPAVCDSRect@@_N@Z",
+          "name": "?CheckTraceArea@CGaming@@QAEXPAUTraceArea@@IPAVCDSRect@@_N@Z",
           "size": "219",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::CheckTraceAreasForEntity(struct DangerZoneNode *, unsigned int, class CDSRect *, bool)",
+            "demangled_name": "public: void __thiscall CGaming::CheckTraceArea(struct TraceArea *, unsigned int, class CDSRect *, bool)",
             "virtual_address": "4300432"
           },
           "address": "3046"
         },
         {
-          "name": "?CheckTraceAreasForSlot@CGaming@@QAEXIPAUDangerZoneNode@@@Z",
+          "name": "?CheckTraceAreaForSlot@CGaming@@QAEXIPAUTraceArea@@@Z",
           "size": "90",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::CheckTraceAreasForSlot(unsigned int, struct DangerZoneNode *)",
+            "demangled_name": "public: void __thiscall CGaming::CheckTraceAreaForSlot(unsigned int, struct TraceArea *)",
             "virtual_address": "4300656"
           },
           "address": "3265"
         },
         {
-          "name": "?UpdateTraceAreas@CGaming@@QAEXPAUDangerZoneNode@@@Z",
+          "name": "?RefreshTraceArea@CGaming@@QAEXPAUTraceArea@@@Z",
           "size": "76",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::UpdateTraceAreas(struct DangerZoneNode *)",
+            "demangled_name": "public: void __thiscall CGaming::RefreshTraceArea(struct TraceArea *)",
             "virtual_address": "4300752"
           },
           "address": "3355"
@@ -22920,21 +22920,21 @@
           "address": "4760"
         },
         {
-          "name": "?AppendDangerZoneNode@CGaming@@QAEPAUDangerZoneNode@@IPBVCDSRect@@IPAVCGameView@@@Z",
+          "name": "?AddTraceArea@CGaming@@QAEPAUTraceArea@@IPBVCDSRect@@IPAVCGameView@@@Z",
           "size": "128",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: struct DangerZoneNode * __thiscall CGaming::AppendDangerZoneNode(unsigned int, class CDSRect const *, unsigned int, class CGameView *)",
+            "demangled_name": "public: struct TraceArea * __thiscall CGaming::AddTraceArea(unsigned int, class CDSRect const *, unsigned int, class CGameView *)",
             "virtual_address": "4305952"
           },
           "address": "4863"
         },
         {
-          "name": "?ReleaseDangerZoneNode@CGaming@@QAEXPAUDangerZoneNode@@@Z",
+          "name": "?RemoveTraceArea@CGaming@@QAEXPAUTraceArea@@@Z",
           "size": "96",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::ReleaseDangerZoneNode(struct DangerZoneNode *)",
+            "demangled_name": "public: void __thiscall CGaming::RemoveTraceArea(struct TraceArea *)",
             "virtual_address": "4306080"
           },
           "address": "4991"
@@ -26053,11 +26053,11 @@
           "address": "2740"
         },
         {
-          "name": "?OpDefineDangerZone@CLevelScript@@CAHPAVCDSScript@@@Z",
+          "name": "?OpDefineSimpleTraceArea@CLevelScript@@CAHPAVCDSScript@@@Z",
           "size": "69",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "private: static int __cdecl CLevelScript::OpDefineDangerZone(class CDSScript *)",
+            "demangled_name": "private: static int __cdecl CLevelScript::OpDefineSimpleTraceArea(class CDSScript *)",
             "virtual_address": "4307760"
           },
           "address": "2780"
