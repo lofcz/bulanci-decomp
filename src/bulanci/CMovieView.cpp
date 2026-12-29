@@ -4,7 +4,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047c050 BEGIN
-ClassRegEntry movieViewClass(0x80e, reinterpret_cast<ClassRegEntry*>(&DAT_004b830c), CMovieView::CreateObject);
+ClassRegEntry movieViewClass(0x80e, &DAT_004b830c, CMovieView::CreateObject);
 // !FUNC 0x0047c050 END
 
 // !FUNC 0x0047e3d0 BEGIN

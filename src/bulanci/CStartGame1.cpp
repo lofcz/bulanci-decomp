@@ -4,9 +4,10 @@
 #include "_Globals.h"
 #include "CBulanci.h"
 #include "CDSClassRegistry.h"
+#include "CDSStaticTexts.h"
 
 // !FUNC 0x0047b5f0 BEGIN
-ClassRegEntry startGame1Class(0x7d9, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CStartGame1::CreateObject);
+ClassRegEntry startGame1Class(0x7d9, &DAT_004b335c, CStartGame1::CreateObject);
 // !FUNC 0x0047b5f0 END
 
 // !FUNC 0x0047e040 BEGIN
@@ -104,36 +105,36 @@ void CStartGame1::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
 void CStartGame1::CStartGame1_BuildUi(bool redraw) {
     typedef CDSImage::Point Point;
     ClearAllChildren();
-    AddChild(new CStaticText(Point(20, 20), PTR_PTR_004afbbc[34], 2, 0x100ae));
+    AddChild(new CStaticText(Point(20, 20), gameTexts[34], 2, 0x100ae));
     gameType = new CRadio(Point(30, 45));
-    gameType->AddOption(PTR_PTR_004afbbc[35], 0);
-    gameType->AddOption(PTR_PTR_004afbbc[36], 0);
+    gameType->AddOption(gameTexts[35], 0);
+    gameType->AddOption(gameTexts[36], 0);
     AddChild(gameType);
 
-    totalPlayersHeader = new CStaticText(Point(20, 105), PTR_PTR_004afbbc[37], 2, 0x100ae);
+    totalPlayersHeader = new CStaticText(Point(20, 105), gameTexts[37], 2, 0x100ae);
     AddChild(totalPlayersHeader);
     totalPlayers = new CRadio(Point(30, 130));
-    totalPlayers->AddOption(PTR_PTR_004afbbc[107], 0);
-    totalPlayers->AddOption(PTR_PTR_004afbbc[39], 0);
-    totalPlayers->AddOption(PTR_PTR_004afbbc[40], 0);
-    totalPlayers->AddOption(PTR_PTR_004afbbc[41], 0);
+    totalPlayers->AddOption(gameTexts[107], 0);
+    totalPlayers->AddOption(gameTexts[39], 0);
+    totalPlayers->AddOption(gameTexts[40], 0);
+    totalPlayers->AddOption(gameTexts[41], 0);
     AddChild(totalPlayers);
 
-    localPlayersHeader = new CStaticText(Point(20, 223), PTR_PTR_004afbbc[42], 2, 0x100ae);
+    localPlayersHeader = new CStaticText(Point(20, 223), gameTexts[42], 2, 0x100ae);
     AddChild(localPlayersHeader);
     localPlayers = new CRadio(Point(30, 248));
-    localPlayers->AddOption(PTR_PTR_004afbbc[38], 0);
-    localPlayers->AddOption(PTR_PTR_004afbbc[39], 0);
-    localPlayers->AddOption(PTR_PTR_004afbbc[40], 0);
+    localPlayers->AddOption(gameTexts[38], 0);
+    localPlayers->AddOption(gameTexts[39], 0);
+    localPlayers->AddOption(gameTexts[40], 0);
     AddChild(localPlayers);
 
-    hostHeader = new CStaticText(Point(20, 325), PTR_PTR_004afbbc[43], 2, 0x100ae);
+    hostHeader = new CStaticText(Point(20, 325), gameTexts[43], 2, 0x100ae);
     AddChild(hostHeader);
     hostJoin = new CRadio(Point(30, 350));
-    hostJoin->AddOption(PTR_PTR_004afbbc[44], 0);
-    hostJoin->AddOption(PTR_PTR_004afbbc[45], 0);
+    hostJoin->AddOption(gameTexts[44], 0);
+    hostJoin->AddOption(gameTexts[45], 0);
     AddChild(hostJoin);
-    AddChild(new CButton(Point(20, 456), PTR_PTR_004afbbc[48], 0xcf, true, 20, 0));
+    AddChild(new CButton(Point(20, 456), gameTexts[48], 0xcf, true, 20, 0));
 
     modalChild = 0;
     CGame* game = CBulanci::GetCurrentGame();

@@ -20,9 +20,8 @@ public:
 	// !DECL 0x0040fb90 BEGIN
 	/* 40FB90 */ static void* CreateObject();
 	// !DECL 0x0040fb90 END
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
-    virtual CDSObject* GetOwner();
-    virtual void ReleaseObject();
+    virtual CDSObject* GetOwner() { return this; }
+    virtual void ReleaseObject() { delete this; }
 	// !DECL 0x0040a860 BEGIN
 	/* 40A860 */ void CStartGame1_ApplyHostJoinVisibility();
 	// !DECL 0x0040a860 END
