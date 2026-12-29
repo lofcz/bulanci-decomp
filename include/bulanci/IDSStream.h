@@ -12,6 +12,12 @@ public:
     enum { Closed = 0x20 };
     uint flags;
 
+    IDSStream() : flags(Closed) {}
+
+    // !DECL 0x00401620 BEGIN
+    /* 401620 */ virtual uchar* GetInterfaceTypeInfo();
+    // !DECL 0x00401620 END
+
     virtual void ReadBytes(void* buffer, uint size) = 0;
     virtual void WriteBytes(const void* buffer, uint size) = 0;
     virtual void Flush() = 0;
@@ -24,8 +30,24 @@ public:
     virtual CDsString GetStreamName() = 0;
     virtual void Close() = 0;
 
+    // !DECL 0x00409110 BEGIN
+    /* 409110 */ void WriteString(CDsString text);
+    // !DECL 0x00409110 END
+
+    struct CopyProgress {
+        IDSStream* destination;
+        ulonglong copied;
+        ulonglong total;
+    };
+    typedef bool (__cdecl *ProgressCallback)(CopyProgress*, void*);
+
+    // !DECL 0x0042fdf0 BEGIN
+    /* 42FDF0 */ void CopyBulk64(IDSStream* source, longlong size, ProgressCallback progress = 0,
+                                void* context = 0);
+    // !DECL 0x0042fdf0 END
+
     // !DECL 0x00430c90 BEGIN
-    /* 430C90 */ __declspec(noreturn) void RaiseUnsupportedOperation(uint error);
+    /* 430C90 */ void RaiseUnsupportedOperation(uint error);
     // !DECL 0x00430c90 END
 };
 

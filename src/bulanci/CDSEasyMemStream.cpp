@@ -2,6 +2,7 @@
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
+#include "CDSSimpleException.h"
 #include <string.h>
 // !PROLOGUE END
 
@@ -39,16 +40,6 @@ longlong CDSEasyMemStream::TellPosition() {
 }
 // !FUNC 0x00409230 END
 
-// !FUNC 0x00430980 BEGIN
-/* 430980-4309EB 0006B */
-void CDSEasyMemStream::Seek(longlong offset, int mode) { STUB_BODY(); }
-// !FUNC 0x00430980 END
-
-// !FUNC 0x004309f0 BEGIN
-/* 4309F0-430A3F 0004F */
-void CDSEasyMemStream::SetSize(longlong length) { STUB_BODY(); }
-// !FUNC 0x004309f0 END
-
 // !FUNC 0x00409240 BEGIN
 /* 409240-409248 00008 */
 uchar CDSEasyMemStream::CDSEasyMemStream_ScalarDeletingDtor_thunk_Sub4(uchar param_1) { STUB_BODY(); return 0; }
@@ -72,9 +63,7 @@ void* CDSEasyMemStream::CDSEasyMemStream_ScalarDeletingDtor(uchar param_1) { STU
 // !FUNC 0x004306c0 BEGIN
 /* 4306C0-4306DE 0001E */
 void CDSEasyMemStream::ReleaseBackingBuffer() {
-    if (buffer)
-        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(buffer);
-    buffer = 0;
+    buffer.clear();
 }
 // !FUNC 0x004306c0 END
 
@@ -93,11 +82,7 @@ CDsString CDSEasyMemStream::GetStreamName() {
 // !FUNC 0x00430d60 BEGIN
 /* 430D60-430DAE 0004E */
 void CDSEasyMemStream::CDSEasyMemStream_InitBackingBuffer(int initialCapacity, int growthStep) {
-    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
-    if (buffer)
-        allocator->Runtime_Free(buffer);
-    buffer = 0;
-    buffer = static_cast<uchar*>(allocator->Runtime_MallocOrThrow(initialCapacity));
+    buffer.allocate(initialCapacity);
     capacity = initialCapacity;
     position = size = 0;
     start = 0;
@@ -105,18 +90,3 @@ void CDSEasyMemStream::CDSEasyMemStream_InitBackingBuffer(int initialCapacity, i
     flags = 7;
 }
 // !FUNC 0x00430d60 END
-
-// !FUNC 0x00430db0 BEGIN
-/* 430DB0-430DB8 00008 */
-void CDSEasyMemStream::LockRegion(longlong offset, longlong length) {
-    RaiseUnsupportedOperation(5);
-}
-// !FUNC 0x00430db0 END
-
-// !FUNC 0x00430dc0 BEGIN
-/* 430DC0-430DC8 00008 */
-void CDSEasyMemStream::UnlockRegion(longlong offset, longlong length) {
-    RaiseUnsupportedOperation(6);
-}
-// !FUNC 0x00430dc0 END
-

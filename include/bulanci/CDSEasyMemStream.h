@@ -2,6 +2,7 @@
 #define _C_D_S_EASY_MEM_STREAM
 
 #include "IDSStream.h"
+#include "CDSHeapBuffer.h"
 
 // The IDSStream subobject starts at +0xc in the hierarchy at 0x4a01f0.
 class CDSEasyMemStream : public CDSObject::VirtualBase, public IDSReferenced, public IDSStream {
@@ -10,7 +11,7 @@ class CDSEasyMemStream : public CDSObject::VirtualBase, public IDSReferenced, pu
     int capacity;
     int growth;
     int start;
-    uchar* buffer;
+    CDSHeapBuffer buffer;
 
 public:
 	// !DECL 0x00409170 BEGIN
@@ -28,6 +29,12 @@ public:
 	// !DECL 0x00409230 BEGIN
 	/* 409230 */ virtual longlong TellPosition();
 	// !DECL 0x00409230 END
+	// !DECL 0x004307f0 BEGIN
+	/* 4307F0 */ virtual void ReadBytes(void* data, uint count);
+	// !DECL 0x004307f0 END
+	// !DECL 0x004308c0 BEGIN
+	/* 4308C0 */ virtual void WriteBytes(const void* data, uint count);
+	// !DECL 0x004308c0 END
 	// !DECL 0x00430980 BEGIN
 	/* 430980 */ virtual void Seek(longlong offset, int mode);
 	// !DECL 0x00430980 END

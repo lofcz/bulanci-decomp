@@ -3,8 +3,12 @@
 
 #include "IDSStream.h"
 
-class IDSClonable : public IDSInterface {
+// The type descriptor at 0x4ae2b4 has no independent vtable.
+class __declspec(novtable) IDSClonable : public IDSInterface {
 public:
+    // !DECL 0x00401610 BEGIN
+    /* 401610 */ virtual uchar* GetInterfaceTypeInfo();
+    // !DECL 0x00401610 END
     virtual CDSObject* Clone() = 0;
 };
 

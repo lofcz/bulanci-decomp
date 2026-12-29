@@ -8,8 +8,10 @@ class __declspec(novtable) IDSInterface {
 public:
     virtual uchar* GetInterfaceTypeInfo() = 0;
     virtual CDSObject* GetOwner() = 0;
-    virtual void Release() = 0;
+    virtual void ReleaseObject() = 0;
     virtual ~IDSInterface() {}
+
+    void Release() { ReleaseObject(); }
 };
 
 class __declspec(novtable) IDSReferenced : public IDSInterface {
@@ -17,6 +19,10 @@ public:
     int refCount;
 
     IDSReferenced() : refCount(1) {}
+
+    // !DECL 0x00401600 BEGIN
+    /* 401600 */ virtual uchar* GetInterfaceTypeInfo();
+    // !DECL 0x00401600 END
 
     void ReleaseRef() {
         if (refCount == 1) {
