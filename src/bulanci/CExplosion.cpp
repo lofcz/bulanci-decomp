@@ -2,6 +2,11 @@
 #include "CDSClassRegistry.h"
 #include "CGaming.h"
 #include "CMina.h"
+#include "CDSApp.h"
+#include "CDSFlxFile.h"
+#include "CDSAudioBank.h"
+#include "CDSAudioPlayer.h"
+#include "_Globals.h"
 
 // !FUNC 0x0047be70 BEGIN
 ClassRegEntry explosionClass(0x817, &DAT_004b3768,
@@ -65,9 +70,32 @@ void* CExplosion::CreateObject() {
 }
 // !FUNC 0x0041be00 END
 
+namespace {
+    inline void Offset(RECT& rect, const long& x, const long& y) {
+        rect.left += x;
+        rect.top += y;
+        rect.right += x;
+        rect.bottom += y;
+    }
+}
+
 // !FUNC 0x0041ce30 BEGIN
 /* 41CE30-41CFA9 00179 */
-CExplosion::CExplosion(const RECT*, uchar) { STUB_BODY(); }
+CExplosion::CExplosion(const RECT* source, uchar owner) {
+    EnableEvents(0x200);
+    ownerSlot = owner;
+    CDSStreamReference<IDSVideoSource> sequence(
+        static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x100b2, 0), DAT_004b836c);
+    BindSequence(sequence);
+    SetTrack(0, 1, 0);
+
+    Offset(bounds, (source->right - source->left - bounds.right) / 2,
+                   (source->bottom - source->top - bounds.bottom) / 2);
+    Offset(bounds, source->left, source->top);
+    CDSAudioPlayer::PlayAndRelease(
+        CDSAudioBank::TriggerBankSample(1, effectsBank, 1, _Globals::ComputeSpatialPan(&bounds), 0, true), false);
+    SetDepthOffset(0);
+}
 // !FUNC 0x0041ce30 END
 
 // !FUNC 0x0041e140 BEGIN
