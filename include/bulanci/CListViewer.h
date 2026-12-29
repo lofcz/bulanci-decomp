@@ -9,14 +9,16 @@ class CScrollBar;
 
 class CListViewer : public CScroller {
     friend class CSessionList;
+protected:
     uint layoutFlags;
-    int itemWidth;
-    int itemHeight;
+    CDSImage::Point itemSize;
     int unknownA8;
     CDynPtrArray items;
     CDynPtrArray selected;
 
 public:
+    int GetItemWidth() const { return itemSize.x; }
+    int Count() const { return items.size; }
     typedef CItemInfo Item;
     enum LayoutFlags { ByColumn = 1, MultipleSelection = 4, NoSelection = 8 };
     struct ContentSize {
@@ -39,7 +41,7 @@ public:
 	/* 4041E0 */ void CListViewer_GetContentAreaSize(ContentSize* size);
 	// !DECL 0x004041e0 END
 	// !DECL 0x00404240 BEGIN
-	/* 404240 */ void GetVisibleRect(RECT* rect);
+	/* 404240 */ void GetVisibleRect(CDSRect* rect);
 	// !DECL 0x00404240 END
 	// !DECL 0x00404290 BEGIN
 	/* 404290 */ void CListViewer_IndexToItemRect(int index, RECT* rect);
@@ -47,15 +49,24 @@ public:
 	// !DECL 0x00404320 BEGIN
 	/* 404320 */ void InvalidateItem(Item* item);
 	// !DECL 0x00404320 END
+	// !DECL 0x00404390 BEGIN
+	/* 404390 */ void UpdateContentSize(const RECT& area);
+	// !DECL 0x00404390 END
 	// !DECL 0x004044f0 BEGIN
 	/* 4044F0 */ void MapPointToContent(CDSImage::Point* result, const int* point);
 	// !DECL 0x004044f0 END
 	// !DECL 0x004058f0 BEGIN
 	/* 4058F0 */ void SetScrollbarValues(int x, int y);
 	// !DECL 0x004058f0 END
+	// !DECL 0x00405b10 BEGIN
+	/* 405B10 */ void SetItemSize(int width, int height);
+	// !DECL 0x00405b10 END
 	// !DECL 0x00405b30 BEGIN
 	/* 405B30 */ void* CListViewer_HitTestItem(int x, int y);
 	// !DECL 0x00405b30 END
+	// !DECL 0x00405bc0 BEGIN
+	/* 405BC0 */ void ReindexItemsFrom(int index);
+	// !DECL 0x00405bc0 END
 	// !DECL 0x00405bf0 BEGIN
 	/* 405BF0 */ void ClearSelectedItems();
 	// !DECL 0x00405bf0 END
@@ -66,7 +77,7 @@ public:
 	/* 405CA0 */ bool ScrollToItem(int index);
 	// !DECL 0x00405ca0 END
 	// !DECL 0x00405dd0 BEGIN
-	/* 405DD0 */ uchar CListViewer_OnMouseClick(int* param_1);
+	/* 405DD0 */ virtual void CDSView_SetRect(int* rect);
 	// !DECL 0x00405dd0 END
 	// !DECL 0x00405df0 BEGIN
 	/* 405DF0 */ void* CListViewer_RefreshHitTestAtScroll();
@@ -77,6 +88,9 @@ public:
 	// !DECL 0x00406d00 BEGIN
 	/* 406D00 */ uchar CListViewer_RenderItems(int* param_1);
 	// !DECL 0x00406d00 END
+	// !DECL 0x00407710 BEGIN
+	/* 407710 */ void InsertItemAt(CItemInfo* item, int index = -1);
+	// !DECL 0x00407710 END
 	// !DECL 0x00407f50 BEGIN
 	/* 407F50 */ CListViewer();
 	// !DECL 0x00407f50 END
@@ -110,6 +124,9 @@ public:
 	// !DECL 0x00408c00 BEGIN
 	/* 408C00 */ void* CListViewer_BuildAt(int param_1, int param_2, uint param_3, int param_4, int param_5, int param_6, uint param_7);
 	// !DECL 0x00408c00 END
+	// !DECL 0x004082c0 BEGIN
+	/* 4082C0 */ static void* __cdecl CreateObject();
+	// !DECL 0x004082c0 END
 };
 STATIC_ASSERT(sizeof(CListViewer) == 0xcc);
 

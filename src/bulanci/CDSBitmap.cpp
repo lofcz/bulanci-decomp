@@ -68,8 +68,7 @@ char** CDSBitmap::GetObjectClassTable() {
 // !FUNC 0x004393d0 BEGIN
 /* 4393D0-43946E 0009E */
 CDSBitmap::CDSBitmap(int x, int y, CDSImage::Raster* source) : IDSBitmap(source) {
-    bounds.left = x;
-    bounds.top = y;
+    bounds.SetOrigin(IDSImage::Point(x, y));
     SetOwner(this);
 }
 // !FUNC 0x004393d0 END
@@ -162,4 +161,11 @@ IDSBitmap::~IDSBitmap() {
     SetImage(0);
 }
 // !FUNC 0x004392e0 END
+
+// !FUNC 0x00439610 BEGIN
+/* 439610-439674 00064 */
+void* __cdecl CDSBitmap::CreateObject() {
+    return new CDSBitmap;
+}
+// !FUNC 0x00439610 END
 

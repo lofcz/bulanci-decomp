@@ -30,13 +30,11 @@ void CListViewer::CListViewer_GetContentAreaSize(ContentSize* size) {
 
 // !FUNC 0x00404240 BEGIN
 /* 404240-404289 00049 */
-void CListViewer::GetVisibleRect(RECT* rect) {
+void CListViewer::GetVisibleRect(CDSRect* rect) {
     ContentSize client;
     CListViewer_GetContentAreaSize(&client);
-    rect->left = scroll.x;
-    rect->top = scroll.y;
-    rect->right = rect->left + client.width;
-    rect->bottom = rect->top + client.height;
+    rect->SetOrigin(scroll);
+    rect->SetCorner(rect->left + client.width, rect->top + client.height);
 }
 // !FUNC 0x00404240 END
 
@@ -45,18 +43,18 @@ void CListViewer::GetVisibleRect(RECT* rect) {
 /* 404290-404318 00088 */
 void CListViewer::CListViewer_IndexToItemRect(int index, RECT* rect) {
     if (layoutFlags & ByColumn) {
-        int rows = height / itemHeight;
+        int rows = height / itemSize.y;
         rect->left = index / rows;
         rect->top = index - rect->left * rows;
     } else {
-        int columns = width / itemWidth;
+        int columns = width / itemSize.x;
         rect->top = index / columns;
         rect->left = index - rect->top * columns;
     }
-    rect->left *= itemWidth;
-    rect->top *= itemHeight;
-    int bottom = rect->top + itemHeight;
-    int right = rect->left + itemWidth;
+    rect->left *= itemSize.x;
+    rect->top *= itemSize.y;
+    int bottom = rect->top + itemSize.y;
+    int right = rect->left + itemSize.x;
     rect->right = right;
     rect->bottom = bottom;
 }
@@ -71,6 +69,57 @@ void CListViewer::InvalidateItem(Item* item) {
     Invalidate(&rect, false);
 }
 // !FUNC 0x00404320 END
+
+// !FUNC 0x00404390 BEGIN
+/* 404390-4044E3 00153 */
+void CListViewer::UpdateContentSize(const RECT& area) {
+    if (!items.size) {
+        width = 0;
+        height = 0;
+        return;
+    }
+
+    int availableWidth = area.right - area.left;
+    int availableHeight = area.bottom - area.top;
+    int thickness = CListViewer_GetScrollbarThickness();
+    bool clipped = false;
+    uint byColumn = layoutFlags & ByColumn;
+    int withBar, perLine;
+    if (byColumn) {
+        withBar = (availableHeight - thickness - 2) / itemSize.y;
+        perLine = (availableHeight - 2) / itemSize.y;
+    } else {
+        withBar = (availableWidth - thickness - 2) / itemSize.x;
+        perLine = (availableWidth - 2) / itemSize.x;
+    }
+    if (!withBar)
+        withBar = 1;
+    if (!perLine) {
+        perLine = 1;
+        clipped = true;
+    }
+    if (withBar != perLine) {
+        int lines = (items.size + perLine - 1) / perLine;
+        if (byColumn) {
+            if (itemSize.x * lines > availableWidth - 2 - (clipped ? thickness : 0))
+                perLine = withBar;
+        } else {
+            if (itemSize.y * lines > availableHeight - 2 - (clipped ? thickness : 0))
+                perLine = withBar;
+        }
+    }
+    int lines = (items.size + perLine - 1) / perLine;
+    if (byColumn) {
+        height = perLine;
+        width = lines;
+    } else {
+        width = perLine;
+        height = lines;
+    }
+    width *= itemSize.x;
+    height *= itemSize.y;
+}
+// !FUNC 0x00404390 END
 
 // !FUNC 0x004044f0 BEGIN
 /* 4044F0-404524 00034 */
@@ -94,26 +143,43 @@ void CListViewer::SetScrollbarValues(int x, int y) {
 }
 // !FUNC 0x004058f0 END
 
+// !FUNC 0x00405b10 BEGIN
+/* 405B10-405B30 00020 */
+void CListViewer::SetItemSize(int width, int height) {
+    itemSize.Set(width, height);
+    UpdateContentSize(bounds);
+}
+// !FUNC 0x00405b10 END
+
 // !FUNC 0x00405b30 BEGIN
 /* 405B30-405BB5 00085 */
 void* CListViewer::CListViewer_HitTestItem(int x, int y) {
     int index;
     if (layoutFlags & ByColumn) {
-        int row = y / itemHeight;
-        int rows = height / itemHeight;
+        int row = y / itemSize.y;
+        int rows = height / itemSize.y;
         if (row == rows)
             return 0;
-        index = (x / itemWidth) * rows + row;
+        index = (x / itemSize.x) * rows + row;
     } else {
-        int column = x / itemWidth;
-        int columns = width / itemWidth;
+        int column = x / itemSize.x;
+        int columns = width / itemSize.x;
         if (column == columns)
             return 0;
-        index = (y / itemHeight) * columns + column;
+        index = (y / itemSize.y) * columns + column;
     }
     return index >= 0 && index < items.size ? items.entries[index] : 0;
 }
 // !FUNC 0x00405b30 END
+
+// !FUNC 0x00405bc0 BEGIN
+/* 405BC0-405BE7 00027 */
+void CListViewer::ReindexItemsFrom(int index) {
+    int count = items.size;
+    for (; index < count; ++index)
+        static_cast<Item*>(items.entries[index])->index = index;
+}
+// !FUNC 0x00405bc0 END
 
 // !FUNC 0x00405bf0 BEGIN
 /* 405BF0-405C3A 0004A */
@@ -179,7 +245,10 @@ bool CListViewer::ScrollToItem(int index) {
 
 // !FUNC 0x00405dd0 BEGIN
 /* 405DD0-405DEB 0001B */
-uchar CListViewer::CListViewer_OnMouseClick(int* param_1) { STUB_BODY(); return 0; }
+void CListViewer::CDSView_SetRect(int* rect) {
+    UpdateContentSize(*reinterpret_cast<const RECT*>(rect));
+    CScroller::CDSView_SetRect(rect);
+}
 // !FUNC 0x00405dd0 END
 
 // !FUNC 0x00405df0 BEGIN
@@ -198,9 +267,9 @@ CListViewer::Item* CListViewer::NextVisibleItem(const Item* current) {
     ItemRect rect, visible;
     CListViewer_IndexToItemRect(next, &rect);
     GetVisibleRect(&visible);
-    if (rect.Overlaps(visible))
-        return static_cast<Item*>(items.entries[next]);
-    return 0;
+    if (!rect.Overlaps(visible))
+        return 0;
+    return static_cast<Item*>(items.entries[next]);
 }
 // !FUNC 0x00405e10 END
 
@@ -209,9 +278,22 @@ CListViewer::Item* CListViewer::NextVisibleItem(const Item* current) {
 uchar CListViewer::CListViewer_RenderItems(int* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00406d00 END
 
+// !FUNC 0x00407710 BEGIN
+/* 407710-40775F 0004F */
+void CListViewer::InsertItemAt(CItemInfo* item, int index) {
+    if (index == -1)
+        index = items.size;
+    items.InsertAt(item, index);
+    ReindexItemsFrom(index);
+    UpdateContentSize(bounds);
+    UpdateScrollbars(bounds);
+    Invalidate(0, false);
+}
+// !FUNC 0x00407710 END
+
 // !FUNC 0x00407f50 BEGIN
 /* 407F50-407FC1 00071 */
-CListViewer::CListViewer() : itemWidth(0), itemHeight(0) {}
+CListViewer::CListViewer() {}
 // !FUNC 0x00407f50 END
 
 // !FUNC 0x00407fd0 BEGIN
@@ -288,4 +370,11 @@ void CListViewer::OnMouseDown(const int* point, ushort) {
 /* 408C00-408CBA 000BA */
 void* CListViewer::CListViewer_BuildAt(int param_1, int param_2, uint param_3, int param_4, int param_5, int param_6, uint param_7) { STUB_BODY(); return 0; }
 // !FUNC 0x00408c00 END
+
+// !FUNC 0x004082c0 BEGIN
+/* 4082C0-408327 00067 */
+void* __cdecl CListViewer::CreateObject() {
+    return new CListViewer;
+}
+// !FUNC 0x004082c0 END
 

@@ -84,6 +84,9 @@ public:
 	// !DECL 0x004393d0 BEGIN
 	/* 4393D0 */ CDSBitmap(int x, int y, CDSImage::Raster* source);
 	// !DECL 0x004393d0 END
+	// !DECL 0x00439610 BEGIN
+	/* 439610 */ static void* __cdecl CreateObject();
+	// !DECL 0x00439610 END
 };
 STATIC_ASSERT(sizeof(CDSBitmap) == 0x78);
 
