@@ -1,5 +1,5 @@
 #include "CVolume.h"
-#include "_Globals.h"
+#include "CDSAudioBank.h"
 
 
 // !FUNC 0x0040be30 BEGIN
@@ -67,9 +67,9 @@ CVolume::~CVolume() {
 void CVolume::OnMouseDown(const int* point, ushort buttons) {
     AcquireKeyboardFocus();
     CScrollBar::OnMouseDown(point, buttons);
-    preview = _Globals::TriggerBankSample(1, 0, 30, 0, 0, true);
+    preview = CDSAudioBank::TriggerBankSample(1, 0, 30, 0, 0, true);
     preview.player->AddRef();
-    _Globals::CDSAudioPlayer_PlayAndRelease(preview.player, DAT_004b3b94 == this);
+    CDSAudioPlayer::PlayAndRelease(preview.player, DAT_004b3b94 == this);
 }
 // !FUNC 0x0040fb00 END
 
