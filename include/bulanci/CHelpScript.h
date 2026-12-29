@@ -17,12 +17,15 @@ public:
     virtual CDSObject* GetOwner();
     CHelpScript();
     virtual ClassRegEntry* GetObjectClassTable();
+    void SetPageView(CDSView* parent);
+
+private:
+    static Opcode helpOpcodes[];
+
     static int CreateLabel(CDSScript* script);
     static int CreateTextBox(CDSScript* script);
     static int CreateButton(CDSScript* script);
     static int CreateBitmapView(CDSScript* script);
-
     static int AddChild(CDSScript* script);
-    void SetPageView(CDSView* parent);
 };
 STATIC_ASSERT(sizeof(CHelpScript) == 0x444);

@@ -12,13 +12,17 @@ public:
     enum { ClassId = 0x802 };
     static ClassRegEntry classInfo;
 
-    static int AddChild(CDSScript* script);
     void SetPageView(CDSView* parent);
     virtual void ReleaseObject();
     virtual CDSObject* GetOwner();
     CHistoryScript();
     virtual ClassRegEntry* GetObjectClassTable();
     static void* __cdecl CreateObject();
+
+private:
+    static Opcode historyOpcodes[];
+
+    static int AddChild(CDSScript* script);
     static int CreateLabel(CDSScript* script);
     static int CreateTextBox(CDSScript* script);
     static int CreateBitmapView(CDSScript* script);

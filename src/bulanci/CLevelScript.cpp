@@ -23,7 +23,7 @@ static const uint pickupAnimationIds[CWeapon::KindCount] = {
     GameResource::None, GameResource::MachineGunPickup, GameResource::RocketLauncherPickup
 };
 
-static CDSScript::Opcode levelOpcodes[] = {
+CDSScript::Opcode CLevelScript::levelOpcodes[] = {
     CLevelScript::OpCreateAnim, CLevelScript::OpCreateImage,
     CLevelScript::OpCreateObstacle, CLevelScript::OpSetObstacleBounds,
     CLevelScript::OpSetOrderAxis, CLevelScript::OpInsertBulanci,
@@ -54,7 +54,6 @@ static CDSScript::Opcode levelOpcodes[] = {
     CLevelScript::OpEnableFireThrough, CLevelScript::OpInsertVampires,
     CLevelScript::OpInsertOpponent, CLevelScript::OpCreateMine,
 };
-STATIC_ASSERT(sizeof(levelOpcodes) / sizeof(*levelOpcodes) == CLevelScript::LevelOpcodeCount);
 
 ClassRegEntry CLevelScript::classInfo(ClassId, &CDSScript::classInfo, CreateObject);
 
@@ -121,6 +120,7 @@ void CLevelScript::OnTimer(uint index) {
 }
 
 CLevelScript::CLevelScript() : gaming(NULL), game(NULL) {
+    STATIC_ASSERT(_countof(levelOpcodes) == LevelOpcodeCount);
     InstallOpcodeTable(FirstCustomOpcode, levelOpcodes, LevelOpcodeCount);
 }
 

@@ -15,8 +15,7 @@ CDSInterfaceLink CHelpScript::referencedLink(&classInfo, &IDSReferenced::interfa
 CDSInterfaceLink CHelpScript::resourceLink(&classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CHelpScript, IDSResource>);
 
-extern "C" {
-CDSScript::Opcode helpOpcodes[] = {
+CDSScript::Opcode CHelpScript::helpOpcodes[] = {
     &CHelpScript::CreateLabel,
     &CHelpScript::CreateTextBox,
     &CHelpScript::CreateBitmapView,
@@ -26,11 +25,9 @@ CDSScript::Opcode helpOpcodes[] = {
     &CHelpScript::AddChild,
     &CHelpScript::CreateButton
 };
-}
 
-CHelpScript::CHelpScript() : pageView(0) {
-    InstallOpcodeTable(FirstCustomOpcode, helpOpcodes,
-                                 sizeof(helpOpcodes) / sizeof(*helpOpcodes));
+CHelpScript::CHelpScript() : pageView(NULL) {
+    InstallOpcodeTable(FirstCustomOpcode, helpOpcodes, _countof(helpOpcodes));
 }
 
 ClassRegEntry* CHelpScript::GetObjectClassTable() {

@@ -8,7 +8,7 @@
 #include <malloc.h>
 #include <string.h>
 
-static CDSScript::Opcode baseOpcodes[] = {
+CDSScript::Opcode CDSScript::baseOpcodes[] = {
     CDSScript::OpIntConst, CDSScript::OpRand, CDSScript::OpGetGlobalVar,
     CDSScript::OpGetLocalVar, CDSScript::OpAdd, CDSScript::OpSub,
     CDSScript::OpMul, CDSScript::OpDiv, CDSScript::OpClamp, CDSScript::OpMin,
@@ -26,7 +26,6 @@ static CDSScript::Opcode baseOpcodes[] = {
     CDSScript::OpStrmGetSize
 };
 
-STATIC_ASSERT(sizeof(baseOpcodes) / sizeof(*baseOpcodes) == CDSScript::FirstCustomOpcode);
 
 ClassRegEntry CDSScript::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
@@ -100,6 +99,7 @@ CDSScript::CDSScript() {
     exportCount = 0;
     exports = NULL;
     globals = NULL;
+    STATIC_ASSERT(_countof(baseOpcodes) == FirstCustomOpcode);
     InstallOpcodeTable(0, baseOpcodes, FirstCustomOpcode);
 }
 

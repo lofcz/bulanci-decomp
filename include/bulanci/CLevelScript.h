@@ -37,6 +37,9 @@ public:
     void QueueActiveTimers(CDynPtrArray* queue);
     static uint ReadZone(CDSRect* area, CDSScript* script);
 
+private:
+    static Opcode levelOpcodes[];
+
     static int OpCreateAnim(CDSScript* script);
     static int OpCreateImage(CDSScript* script);
     static int OpCreateObstacle(CDSScript* script);

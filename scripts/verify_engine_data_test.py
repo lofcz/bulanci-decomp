@@ -115,7 +115,7 @@ class EngineDataTest(unittest.TestCase):
             verify_all(self.entries, self.objects, records=[dict(table, reverse_pool=False)])
 
     def test_folded_callback_requires_both_bodies(self):
-        row = next(r for r in self.rows if r["symbol"] == "_historyOpcodes")
+        row = next(r for r in self.rows if r["symbol"] == "?historyOpcodes@CHistoryScript@@0PAP6AHPAVCDSScript@@@ZA")
         src = row["source"]
         alias, = row["folded"]
         entries = self.entries.copy()

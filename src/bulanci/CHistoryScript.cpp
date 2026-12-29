@@ -13,8 +13,7 @@ CDSInterfaceLink CHistoryScript::referencedLink(&classInfo, &IDSReferenced::inte
 CDSInterfaceLink CHistoryScript::resourceLink(&classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CHistoryScript, IDSResource>);
 
-extern "C" {
-CDSScript::Opcode historyOpcodes[] = {
+CDSScript::Opcode CHistoryScript::historyOpcodes[] = {
     &CHistoryScript::CreateLabel,
     &CHistoryScript::CreateTextBox,
     &CHistoryScript::CreateBitmapView,
@@ -24,11 +23,9 @@ CDSScript::Opcode historyOpcodes[] = {
     &CHistoryScript::AddChild,
     &CHistoryScript::CreateMovieView
 };
-}
 
-CHistoryScript::CHistoryScript() : pageView(0) {
-    InstallOpcodeTable(FirstCustomOpcode, historyOpcodes,
-                                 sizeof(historyOpcodes) / sizeof(*historyOpcodes));
+CHistoryScript::CHistoryScript() : pageView(NULL) {
+    InstallOpcodeTable(FirstCustomOpcode, historyOpcodes, _countof(historyOpcodes));
 }
 
 ClassRegEntry* CHistoryScript::GetObjectClassTable() {

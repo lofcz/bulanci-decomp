@@ -68,6 +68,9 @@ public:
         return reinterpret_cast<int>(pointer);
     }
 
+private:
+    static Opcode baseOpcodes[];
+
     static int OpIntConst(CDSScript* script);
     static int OpRand(CDSScript* script);
     static int OpGetGlobalVar(CDSScript* script);
