@@ -1100,9 +1100,8 @@ void CListViewer::UpdateContentSize(const RECT& area) {
     int availableHeight = area.bottom - area.top;
     int thickness = GetScrollbarThickness();
     bool clipped = false;
-    uint byColumn = layoutFlags & ByColumn;
     int withBar, perLine;
-    if (byColumn) {
+    if (layoutFlags & ByColumn) {
         withBar = (availableHeight - thickness - 2) / itemSize.y;
         perLine = (availableHeight - 2) / itemSize.y;
     } else {
@@ -1117,27 +1116,26 @@ void CListViewer::UpdateContentSize(const RECT& area) {
     }
     if (withBar != perLine) {
         int lines = (items.size + perLine - 1) / perLine;
-        if (byColumn) {
-            availableWidth -= 2;
+        if (layoutFlags & ByColumn) {
+            int room = availableWidth - 2;
             if (clipped)
-                availableWidth -= thickness;
-            if (itemSize.x * lines > availableWidth)
+                room -= thickness;
+            if (itemSize.x * lines > room)
                 perLine = withBar;
         } else {
-            availableHeight -= 2;
+            int room = availableHeight - 2;
             if (clipped)
-                availableHeight -= thickness;
-            if (itemSize.y * lines > availableHeight)
+                room -= thickness;
+            if (itemSize.y * lines > room)
                 perLine = withBar;
         }
     }
-    int lines = (items.size + perLine - 1) / perLine;
-    if (byColumn) {
+    if (layoutFlags & ByColumn) {
         extent.y = perLine;
-        extent.x = lines;
+        extent.x = (items.size + perLine - 1) / perLine;
     } else {
         extent.x = perLine;
-        extent.y = lines;
+        extent.y = (items.size + perLine - 1) / perLine;
     }
     extent.x *= itemSize.x;
     extent.y *= itemSize.y;
