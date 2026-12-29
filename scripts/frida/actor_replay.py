@@ -31,11 +31,14 @@ METHODS = {
         "00417460": "?OffsetCollisionRectByFacing@CBulanek@@",
         "004192b0": "?CheckSlotCollision@CBulanek@@",
         "004194b0": "?CheckSlotMaskCollisions@CBulanek@@",
+        "00404730": "?Overlaps@CDSRect@@",
+        "00418300": "?SpatialQuery@CGaming@@",
         "004195f0": "?ClampMoveRectByCollision@CBulanek@@",
         "0041af70": "?StepMovementAndCollision@CBulanek@@",
         "0041fb90": "?CDSView_SetRect@CBulanek@@",
     },
-    "CDSRect": {"00433200": "?Union@CDSRect@@"},
+    "CDSChain": {"0042f7c0": "?GetFirst@CDSChain@@", "0042f920": "?GetNext@CDSChain@@"},
+    "CDSRect": {"00433200": "?Union@CDSRect@@", "00433280": "?Intersect@CDSRect@@"},
     "CWeapon": {"0041fce0": "?FirePistol@CWeapon@@", "0041fdf0": "?FireShotgun@CWeapon@@"},
     "CShot": {"00417b30": "?CShot_ComputePelletRect@CShot@@", "00417bd0": "?Render@CShot@@"},
 }
@@ -60,8 +63,8 @@ def methods(data, names):
 def build(work):
     import match_leaf as leaf
 
-    # Isolate the methods to link without the rest of the unfinished
-    # game. Require their code and every relocation to match the real units.
+    # Keep the query and overlap helpers alongside movement as in the
+    # game. Require code and relocations to match the complete units.
     for name, targets in METHODS.items():
         unit = ROOT / "src/bulanci" / (name + ".cpp")
         source = unit.read_text()
@@ -87,7 +90,7 @@ def build(work):
     recorder = ctor.replace("CShot", "RecordedShot")
     subprocess.run(["wine", str(vc / "Bin/link.exe"), "/nologo", "/dll", "/opt:ref",
                     "/libpath:" + leaf.winpath(vc / "Lib"), "/out:actor.dll",
-                    "CWeapon.obj", "CBulanek.obj", "CShot.obj", "CDSRect.obj", "adapter.obj",
+                    *(name + ".obj" for name in METHODS), "adapter.obj",
                     "kernel32.lib", f"/alternatename:{ctor}={recorder}"], cwd=work, check=True)
 
 
@@ -220,6 +223,7 @@ def verify_movement(work):
 
 
 def linked_game(path, output, runtime):
+    import check_matches
     import display_loop
     import match_leaf as leaf
     import native_registration
@@ -227,16 +231,25 @@ def linked_game(path, output, runtime):
 
     image = path.read_bytes()
     linker_map = path.with_suffix(".map")
-    step = "?StepMovementAndCollision@CBulanek@@QAE_NXZ"
-    symbols = {name: 0x400000 + rva for name, rva in native_registration.symbols(image, linker_map).items()}
+    pe = PEReader(image)
+    rows = check_matches.submissions()
+    symbols = {name: 0x400000 + rva
+               for name, rva in native_registration.symbols(image, linker_map).items()}
     obj = leaf.compile_unit(ROOT / "src/bulanci/CBulanek.cpp")
-    va = symbols[step]
-    _, code = leaf.function(obj, va, step, symbols)
-    if PEReader(image).read(va, len(code), code=True) != code:
-        raise ValueError("linked movement differs from the current CBulanek unit")
-    sites = display_loop.addresses(image, linker_map, True,
-                                   extra_sites={"clamp": 0x4195f0, "blit": 0x4368d0},
-                                   named_sites={"step": (0x41af70, step)})
+    # Relocate the same freshly compiled methods to both executable layouts.
+    for marker in METHODS["CBulanek"]:
+        va = int(marker, 16)
+        row = rows[va]
+        name = row["symbol"]
+        _, reference = leaf.function(obj, va, name, row["bindings"])
+        if reference != leaf.original(va, row["size"]):
+            raise ValueError(f"{name} differs from retail at {va:#x}")
+        linked = symbols[name]
+        _, code = leaf.function(obj, linked, name, symbols)
+        if pe.read(linked, len(code), code=True) != code:
+            raise ValueError(f"linked {name} differs from the current CBulanek unit")
+    sites = display_loop.addresses(image, linker_map, True, extra_sites={
+        "step": 0x41af70, "clamp": 0x4195f0, "blit": 0x4368d0})
     # Move into the right edge, back away and fire, repeat at the top.
     options = dict(training=True, actor=True, interval=16, frames=144,
                    scanCodes=[0xcd, 0xcb, 0x39, 0xc8, 0xc8, 0xd0, 0x39])

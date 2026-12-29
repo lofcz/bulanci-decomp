@@ -49,13 +49,6 @@ void CGaming::UpdateTraceAreas(DangerZoneNode* area) {
 }
 
 // These queries read current arena and timer state without advancing it.
-CGameView* CGaming::SpatialQuery(const CDSRect& proposed, const CDSRect& previous,
-                               CDSRect* overlap, bool includePrevious, bool excludeFlagged) {
-    typedef CGameView* (__thiscall *Query)(CGaming*, const CDSRect&, const CDSRect&,
-                                           CDSRect*, bool, bool);
-    return Original<Query>(0x418300)(this, proposed, previous, overlap, includePrevious, excludeFlagged);
-}
-
 CGameView* CGaming::CGaming_GetObjectAtSlotSafe(uchar slot) {
     typedef CGameView* (__thiscall *Read)(CGaming*, uchar);
     return Original<Read>(0x416810)(this, slot);
