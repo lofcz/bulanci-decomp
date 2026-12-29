@@ -1229,22 +1229,23 @@ bool CListViewer::ScrollToItem(int index) {
     CListViewer_IndexToItemRect(index, &rect);
     rect.Offset(-scroll.x, -scroll.y);
     CListViewer_GetContentAreaSize(&client);
+    const CDSImage::Point& position = scroll;
     if (layoutFlags & ByColumn) {
         if (rect.left < 0) {
-            SetScrollbarValues(rect.left + scroll.x, scroll.y);
+            SetScrollbarValues(position.x + rect.left, position.y);
             return true;
         }
         if (rect.right > client.width) {
-            SetScrollbarValues(rect.right + (scroll.x - client.width), scroll.y);
+            SetScrollbarValues(position.x + (rect.right - client.width), position.y);
             return true;
         }
     } else {
         if (rect.top < 0) {
-            SetScrollbarValues(scroll.x, rect.top + scroll.y);
+            SetScrollbarValues(position.x, position.y + rect.top);
             return true;
         }
         if (rect.bottom > client.height) {
-            SetScrollbarValues(scroll.x, rect.bottom + (scroll.y - client.height));
+            SetScrollbarValues(position.x, position.y + (rect.bottom - client.height));
             return true;
         }
     }
