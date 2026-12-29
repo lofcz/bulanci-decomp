@@ -21,6 +21,9 @@ MARKER = 0x12481632
 ENTRY = 4
 STREAM_BYTES = list(range(11, 23))
 STREAM_CASES = [(2, 9, 4, -1), (1, -1, 2, 3), (0, 20, 8, 10)]
+# A null object, a CDSResInfo and its stream-backed subclass. The latter
+# inherits IDSStreamable registration and carries a 64-bit offset.
+OBJECT_BYTES = list(struct.pack("<IIIIIIIQI", 0, 0x58, 123, 59, 0x5a, 456, 90, 0x100000005, 1234))
 
 
 def word(number):
@@ -171,14 +174,16 @@ def native(work, cases):
                   "const StreamCase streamCases[] = {"])
     for test in STREAM_CASES:
         lines.append("{" + ",".join(map(str, test)) + "},")
-    (work / "vm_cases.h").write_text("\n".join(lines + ["};"]))
+    lines.extend(["};", "const uchar objectBytes[] = {" + ",".join(map(str, OBJECT_BYTES)) + "};"])
+    (work / "vm_cases.h").write_text("\n".join(lines))
     source = work / "script_vm.cpp"
     shutil.copyfile(Path(__file__).with_suffix(".cpp"), source)
     objects = []
     engine = ROOT / "src/bulanci"
     for unit in (source, engine / "CDSScript.cpp", engine / "CDSEasyMemStream.cpp",
                  engine / "IDSStream.cpp", engine / "CDSClassRegistry.cpp",
-                 engine / "CDSObject.cpp", engine / "CDSFilterStream.cpp"):
+                 engine / "CDSObject.cpp", engine / "CDSFilterStream.cpp",
+                 engine / "CDSResInfo.cpp", engine / "CDSStrmResInfo.cpp"):
         output = work / (unit.stem + ".obj")
         output.write_bytes(leaf.compile_unit(unit))
         objects.append(leaf.winpath(output))
@@ -193,7 +198,7 @@ def native(work, cases):
 
 
 AGENT = """
-const {inputs, args, streamBytes, streamCases} = OPTIONS;
+const {inputs, args, streamBytes, streamCases, objectBytes} = OPTIONS;
 if (Process.arch !== 'ia32') throw Error('expected x86');
 const at = va => Process.mainModule.base.add(va - 0x400000);
 function method(va, ret, ...parameters) {
@@ -281,12 +286,40 @@ function checkStream([origin, limit, offset, length]) {
     release(source);
     return trace;
 }
+const readObject = method(0x42fd40, 'pointer');
+const writeObject = method(0x42ff20, 'void', 'pointer');
+const releaseInfo = method(0x4245c0, 'void');
+function checkObjects() {
+    const input = Memory.alloc(0x2c);
+    const output = Memory.alloc(0x2c);
+    const reader = input.add(12);
+    const writer = output.add(12);
+    open(input, objectBytes.length, 0);
+    open(output, objectBytes.length, 0);
+    try {
+        buffer(input).writeByteArray(objectBytes);
+        resize(reader, int64(objectBytes.length));
+        while (tell(reader).toNumber() < objectBytes.length) {
+            const object = readObject(reader);
+            writeObject(writer, object);
+            if (!object.isNull()) releaseInfo(object);
+        }
+        const trace = [tell(reader).toNumber()];
+        const bytes = buffer(output);
+        const count = size(writer).toNumber();
+        for (let i = 0; i < count; ++i) trace.push(bytes.add(i).readU8());
+        return trace;
+    } finally {
+        close(output);
+        close(input);
+    }
+}
 // Wait for normal game startup to initialize its heap and type registry.
 let started = false;
 Interceptor.attach(at(0x438b30), {onEnter() {
     if (started) return;
     started = true;
-    send(inputs.map(run).concat(streamCases.map(checkStream)));
+    send(inputs.map(run).concat(streamCases.map(checkStream), [checkObjects()]));
 }});
 Interceptor.flush();
 """
@@ -298,7 +331,7 @@ def original(exe):
     if hashlib.sha256(exe.read_bytes()).hexdigest() != "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39":
         raise ValueError("unexpected executable")
     options = dict(inputs=[list(data) for _, data, _ in packets()], args=ARGS,
-                   streamBytes=STREAM_BYTES, streamCases=STREAM_CASES)
+                   streamBytes=STREAM_BYTES, streamCases=STREAM_CASES, objectBytes=OBJECT_BYTES)
     done = threading.Event()
     events = []
 
@@ -349,10 +382,11 @@ def main():
         rebuilt = native(Path(tmp), cases)
         observed = reference(Path(tmp))
     checks = cases + list(stream_cases())
+    checks.append(("object round trip", None, [len(OBJECT_BYTES), *OBJECT_BYTES]))
     for (name, _, expected), actual, retail in zip(checks, rebuilt, observed, strict=True):
         if actual != retail or retail != expected:
             raise RuntimeError(f"{name} expected {expected}, retail {retail}, rebuilt {actual}")
-    print(f"{len(cases)} programs and {len(STREAM_CASES)} stream tests agree in VC8 and the reference PE")
+    print(f"{len(cases)} programs and {len(checks) - len(cases)} stream tests agree in VC8 and the reference PE")
 
 
 if __name__ == "__main__":

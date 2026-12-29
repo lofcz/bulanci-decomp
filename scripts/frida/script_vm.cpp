@@ -110,6 +110,23 @@ static void checkStream(const StreamCase& test) {
     printf(" %d\n", memory->refCount);
 }
 
+static void checkObjects() {
+    CDSEasyMemStream input(sizeof(objectBytes), 0);
+    CDSEasyMemStream output(sizeof(objectBytes), 0);
+    memcpy(input.GetBuffer(), objectBytes, sizeof(objectBytes));
+    input.SetSize(sizeof(objectBytes));
+    while (input.TellPosition() < input.GetSize()) {
+        CDSRegisteredObject* object = input.ReadObject();
+        output.WriteObject(object);
+        if (object)
+            object->objectVtable->release(object);
+    }
+    printf("%d", int(input.TellPosition()));
+    for (int i = 0; i < output.GetSize(); ++i)
+        printf(" %d", output.GetBuffer()[i]);
+    printf("\n");
+}
+
 int main() {
     for (uint i = 0; i < sizeof(cases) / sizeof(*cases); ++i) {
         CDSEasyMemStream input(cases[i].size, 0);
@@ -128,5 +145,6 @@ int main() {
     }
     for (uint i = 0; i < sizeof(streamCases) / sizeof(*streamCases); ++i)
         checkStream(streamCases[i]);
+    checkObjects();
     return allocations ? 2 : 0;
 }
