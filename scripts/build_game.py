@@ -43,17 +43,34 @@ def sources():
 
 
 def object_order(units):
-    """Keep initializers in PE order and libraries in first code contribution order."""
+    """Keep the original order of game objects that carry initializers."""
     startup = check_startup.ORDER.read_text().splitlines()
-    files = {path.stem + ".obj": path for path in units}
-    if len(startup) != len(set(startup)) or set(startup) - files.keys():
+    files = {path.stem + ".obj" for path in units if path.suffix == ".cpp"}
+    if len(startup) != len(set(startup)) or set(startup) - files:
         raise ValueError("missing or duplicate startup object")
     first = {}
     for va, row in check_matches.submissions().items():
         first.setdefault(Path(row["source"]).stem + ".obj", va)
-    remaining = files.keys() - set(startup)
-    return startup + sorted(remaining, key=lambda n: (
-        files[n].suffix == ".c", first.get(n, 1 << 32), n))
+    return startup + sorted(files - set(startup), key=lambda n: (first.get(n, 1 << 32), n))
+
+
+def codec_archives(units):
+    """Let LINK extract codec members on demand, as it does for the CRT."""
+    archives = {library_build.MAD: "libmad.lib", library_build.JPEG: "jpeg.lib",
+                library_build.ZLIB: "zlib.lib"}
+    members = {lib: [] for lib in archives.values()}
+    for path in sorted(units):
+        if path.suffix == ".c":
+            members[archives[path.parent.name]].append(path.stem + ".obj")
+    return members
+
+
+def build_environment():
+    env = dict(os.environ)
+    env.setdefault("WINEDEBUG", "-all")
+    for key in ("LINK", "_LINK_", "LIB", "LIBPATH"):
+        env.pop(key, None)
+    return env
 
 
 def compile_object(source, target):
@@ -88,12 +105,18 @@ def write_graph(units):
         writer.variable("script", f'"{script}"')
         writer.rule("vc8", "$python $script --compile $in $out", deps="msvc",
                     description="VC8 $out")
+        librarian = VC / "Bin/lib.exe"
+        prefix = "" if os.name == "nt" else "wine "
+        writer.rule("archive", prefix + f'"{librarian}" /nologo /out:$out $in',
+                    description="LIB $out")
         for path in units:
             inputs = library_build.inputs(path) | {
                 script, Path(leaf.__file__), Path(library_build.__file__), VC / "Bin/cl.exe"}
             inputs.discard(path)
             writer.build(path.stem + ".obj", "vc8", str(path),
                          implicit=sorted(str(p) for p in inputs))
+        for archive, members in codec_archives(units).items():
+            writer.build(archive, "archive", members, implicit=str(librarian))
 
 
 def resources(image):
@@ -168,15 +191,11 @@ def link(units, live):
     args = ["/NOLOGO", "/MACHINE:X86", "/SUBSYSTEM:WINDOWS,4.0", "/INCREMENTAL:NO",
             "/OPT:REF", "/OPT:ICF", "/NODEFAULTLIB", "/MANIFEST:NO", "/BASE:0x400000",
             "/FILEALIGN:4096", "/MAP:bulanci.map", "/OUT:engine.exe", *object_order(units),
-            "game.res", *(f'"{leaf.winpath(path)}"' for path in libraries)]
+            "game.res", *(f'"{leaf.winpath(path)}"' for path in libraries), *codec_archives(units)]
     (OUT / "game.rsp").write_bytes(("\r\n".join(args) + "\r\n").encode("ascii"))
-    env = dict(os.environ)
-    env.setdefault("WINEDEBUG", "-all")
-    for key in ("LINK", "_LINK_", "LIB", "LIBPATH"):
-        env.pop(key, None)
     command = [] if os.name == "nt" else ["wine"]
     command.extend([str(VC / "Bin/link.exe"), "@game.rsp"])
-    result = subprocess.run(command, cwd=OUT, env=env, stdout=subprocess.PIPE,
+    result = subprocess.run(command, cwd=OUT, env=build_environment(), stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT)
     (OUT / "link.log").write_bytes(result.stdout)
     if result.stdout:
@@ -206,7 +225,7 @@ def main():
     units = sources()
     OUT.mkdir(exist_ok=True, parents=True)
     write_graph(units)
-    build = subprocess.run(["ninja", "-j", str(args.jobs)], cwd=OUT)
+    build = subprocess.run(["ninja", "-j", str(args.jobs)], cwd=OUT, env=build_environment())
     if build.returncode:
         raise SystemExit(build.returncode)
     if not args.objects:

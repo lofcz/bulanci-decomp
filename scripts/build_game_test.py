@@ -15,8 +15,14 @@ class GameBuild(unittest.TestCase):
         order = game.object_order(units)
         startup = game.check_startup.ORDER.read_text().splitlines()
         self.assertEqual(order[:len(startup)], startup)
-        self.assertCountEqual(order, [p.with_suffix(".obj").name for p in units])
-        self.assertNotIn("minimad.obj", order)
+        libs = game.codec_archives(units)
+        self.assertEqual(list(libs), ["libmad.lib", "jpeg.lib", "zlib.lib"])
+        self.assertIn("layer12.obj", libs["libmad.lib"])
+        self.assertIn("jcparam.obj", libs["jpeg.lib"])
+        self.assertIn("inftrees.obj", libs["zlib.lib"])
+        members = [name for files in libs.values() for name in files]
+        self.assertCountEqual(order + members, [p.with_suffix(".obj").name for p in units])
+        self.assertNotIn("minimad.obj", members)
 
     def test_icon_and_manifest_records(self):
         items = game.resources(game.leaf.reference_image())
