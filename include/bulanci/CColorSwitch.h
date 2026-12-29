@@ -9,6 +9,7 @@ class CColorSwitch : public CDSView {
 	CDSObject* image;
 
 public:
+	CColorSwitch();
 	// !DECL 0x0040aa10 BEGIN
 	/* 40AA10 */ uchar CColorSwitch_OnEvent(short param_1);
 	// !DECL 0x0040aa10 END
@@ -40,7 +41,7 @@ public:
 	/* 40CE00 */ uchar CColorSwitch_OnMouseClick(int* param_1);
 	// !DECL 0x0040ce00 END
 	// !DECL 0x0040ebf0 BEGIN
-	/* 40EBF0 */ uint* CColorSwitch_ctor();
+	/* 40EBF0 */ static CColorSwitch* Create();
 	// !DECL 0x0040ebf0 END
 	// !DECL 0x0040ec80 BEGIN
 	/* 40EC80 */ void* CColorSwitch_vDtor(uchar param_1);

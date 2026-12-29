@@ -1,5 +1,18 @@
 #include "CColorSwitch.h"
 
+extern "C" const CDSObject::Vtable CColorSwitch_vftable;
+extern "C" const void* const CColorSwitch_streamableVftable[];
+extern "C" const void* const CColorSwitch_eventVftable[];
+extern "C" const void* const CColorSwitch_userDataVftable[];
+
+inline CColorSwitch::CColorSwitch() {
+    objectVtable = &CColorSwitch_vftable;
+    streamableVtable = CColorSwitch_streamableVftable;
+    eventVtable = reinterpret_cast<const EventVtable*>(CColorSwitch_eventVftable);
+    userDataVtable = CColorSwitch_userDataVftable;
+    image = 0;
+}
+
 // !FUNC 0x0040aa10 BEGIN
 /* 40AA10-40AA31 00021 */
 uchar CColorSwitch::CColorSwitch_OnEvent(short param_1) { STUB_BODY(); return 0; }
@@ -59,7 +72,9 @@ uchar CColorSwitch::CColorSwitch_OnMouseClick(int* param_1) { STUB_BODY(); retur
 
 // !FUNC 0x0040ebf0 BEGIN
 /* 40EBF0-40EC7D 0008D */
-uint* CColorSwitch::CColorSwitch_ctor() { STUB_BODY(); return 0; }
+CColorSwitch* CColorSwitch::Create() {
+    return new CColorSwitch;
+}
 // !FUNC 0x0040ebf0 END
 
 // !FUNC 0x0040ec80 BEGIN
