@@ -11,6 +11,9 @@ class CDeath : public CAnim {
 	bool alternate;
 	CDSImage::Point origin;
 public:
+	// !DECL 0x0041b1c0 BEGIN
+	/* 41B1C0 */ virtual void QueuePlayback(void* entries);
+	// !DECL 0x0041b1c0 END
 	// !DECL 0x00417a40 BEGIN
 	/* 417A40 */ virtual void OnDirty(CDSImage::Raster* image, const RECT* areas, uint count);
 	// !DECL 0x00417a40 END

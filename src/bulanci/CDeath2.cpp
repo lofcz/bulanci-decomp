@@ -61,6 +61,11 @@ void* __cdecl CDeath2::CreateObject() {
 }
 // !FUNC 0x0041bcb0 END
 
+// src: RTTI CDeath2, slot 482304 shares 41B1C0 with CDeath.
+void CDeath2::QueuePlayback(void* entries) {
+    CAnim::QueuePlayback(entries);
+}
+
 // !FUNC 0x0041c860 BEGIN
 /* 41C860-41C993 00133 */
 void CDeath2::BindAnimation() { STUB_BODY(); }

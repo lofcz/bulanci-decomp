@@ -76,6 +76,14 @@ void* __cdecl CDeath::CreateObject() {
 }
 // !FUNC 0x0041bc40 END
 
+// !FUNC 0x0041b1c0 BEGIN
+/* 41B1C0-41B1C5 00005 */
+// src: RTTI CDeath and CDeath2, slots 4821FC and 482304 share this tail call.
+void CDeath::QueuePlayback(void* entries) {
+    CAnim::QueuePlayback(entries);
+}
+// !FUNC 0x0041b1c0 END
+
 // !FUNC 0x0041c610 BEGIN
 /* 41C610-41C857 00247 */
 void CDeath::BindAnimation() { STUB_BODY(); }

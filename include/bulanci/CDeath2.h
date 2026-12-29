@@ -8,6 +8,7 @@ class CDeath2 : public CAnim {
 	CBulanek* actor;
 	CDSImage::Point origin;
 public:
+	virtual void QueuePlayback(void* entries);
 	// !DECL 0x00417af0 BEGIN
 	/* 417AF0 */ virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
 	// !DECL 0x00417af0 END
