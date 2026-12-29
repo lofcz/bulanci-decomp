@@ -4,6 +4,16 @@
 
 static const uint radioImageKeys[5] = { 0x10079, 0x10077, 0x1007a, 0x10078, 0x1007b };
 
+// !FUNC 0x00402f40 BEGIN
+/* 402F40-402F60 00020 */
+int _Globals::WidgetStateFlags_ToTintColor(ushort flags) {
+    enum { Focused = 2, Disabled = 4 };
+    if (flags & Disabled)
+        return 0x303030;
+    return (flags & Focused) ? 0x909090 : 0x858585;
+}
+// !FUNC 0x00402f40 END
+
 // !FUNC 0x00407ec0 BEGIN
 CRadio* CRadio::Create() {
     return new CRadio;
