@@ -94,7 +94,7 @@ void CBulanek::SendTeamScoreOnCollect(uint kind) {
 
 // !FUNC 0x00416630 BEGIN
 uchar CBulanek::GetActiveWeaponKind() const {
-    return weapon->kind;
+    return weapon->GetKind();
 }
 // !FUNC 0x00416630 END
 
@@ -227,7 +227,7 @@ bool CBulanek::CanDispatchPlayerAction(int action, bool pressed) const {
 void CBulanek::DecrementWeaponAmmo() {
     if (unlimitedAmmo || slot >= GameSlot::PlayerCount)
         return;
-    uchar kind = weapon->kind;
+    uchar kind = weapon->GetKind();
     if (kind != CWeapon::Pistol || GetCurrentWeaponAmmo()) {
         if (--ammo[kind] == 0 && kind == CWeapon::Pistol) {
             reloadProgress = 0;
@@ -246,7 +246,7 @@ void CBulanek::CBulanek_ResetAmmoAndPlayReload() {
     CDSAudioPlayer::PlayAndRelease(
         CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::ReloadSample,
             _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
-    if (weapon->kind == CWeapon::Pistol)
+    if (weapon->GetKind() == CWeapon::Pistol)
         RefreshHudWeaponStrip();
 }
 // !FUNC 0x00417570 END
@@ -274,8 +274,8 @@ void CBulanek::Render() {
         options[1] = InvisibleOpacity;
         options[0] |= OverrideOpacity;
     }
-    if (!invisible && opacity != 100) {
-        options[1] = (opacity * 255 / 100) * 0x10101;
+    if (!invisible && opacity != FullOpacityPercent) {
+        options[1] = (opacity * 255 / FullOpacityPercent) * 0x10101;
         options[0] |= OverrideOpacity;
     }
 
@@ -710,7 +710,7 @@ void CBulanek::EquipWeapon(uchar kind) {
 
 // !FUNC 0x0041eca0 BEGIN
 void CBulanek::CycleWeaponPickup() {
-    uchar current = weapon->kind;
+    uchar current = weapon->GetKind();
     uchar next = current + 1;
     while (current != next) {
         if (next == gaming->weaponCount)
@@ -731,7 +731,7 @@ void CBulanek::SyncWeaponFromSpawner() {
         if (ammo[kind] || kind == CWeapon::Pistol)
             break;
     }
-    if (kind != weapon->kind)
+    if (kind != weapon->GetKind())
         EquipWeapon(kind);
 }
 // !FUNC 0x0041ed10 END
@@ -778,7 +778,7 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
     hitsRemaining = maxHits;
     if (IsVampireSlot())
         flags |= CDeath::Blast;
-    opacity = 100;
+    opacity = FullOpacityPercent;
     if (IsVampireSlot() && Scheduler_GetEventSlot(FadeTimer) &&
             !Scheduler_GetEventSlot(FadeTimer)->IsSuspended())
         Scheduler_SuspendSlot(FadeTimer);
@@ -810,7 +810,7 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
     FinishTeleport();
     if (IsBotSlot() && !Scheduler_GetEventSlot(TeleportTimer)->IsSuspended())
         Scheduler_SuspendSlot(TeleportTimer);
-    if (!zones[GameDirection::Left] && IsLocalPlayer() && weapon->kind != CWeapon::Pistol)
+    if (!zones[GameDirection::Left] && IsLocalPlayer() && weapon->GetKind() != CWeapon::Pistol)
         EquipWeapon(CWeapon::Pistol);
     if (holdsSpecialPickup)
         arena->SpawnSpecialPickupIfAllowed(false);

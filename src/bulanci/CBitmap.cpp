@@ -19,7 +19,8 @@
 enum {
     MinSpeedPercent = 40, MaxSpeedPercent = 200,
     TeamColors = 8, VampireColor = 7,
-    StartingWeaponCount = 4
+    StartingWeaponCount = 4, SoloReloadStepMs = 150, MultiplayerReloadStepMs = 500,
+    FadeStepMs = 100, CollisionInset = 2, CollisionTop = 25
 };
 static const int startingWeapons[StartingWeaponCount] = {
     CWeapon::Pistol, CWeapon::Shotgun, CWeapon::MachineGun, CWeapon::RocketLauncher
@@ -104,7 +105,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     bounds.SetOrigin(0, 0);
     collisionOffset.Set(0, 0);
     movement.Set(0, 0);
-    opacity = 100;
+    opacity = FullOpacityPercent;
 
     const uint* tracks = playerTracks;
     if (vampire)
@@ -122,9 +123,9 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     hitsRemaining = hits;
     maxHits = hits;
     if (playerSlot > GameSlot::LastPlayer) {
-        quipIndex &= GameSlot::PlayerCount - 1;
+        quipIndex &= GameSlot::LastPlayer;
         if (!quipIndex)
-            quipIndex = GameSlot::PlayerCount - 1;
+            quipIndex = GameSlot::LastPlayer;
     }
     memset(ammo, 0, sizeof(ammo));
     ammo[CWeapon::Pistol] = game->GetMaxAmmoForKind(CWeapon::Pistol);
@@ -153,10 +154,10 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     weapon = new CWeapon(this, static_cast<uchar>(weaponKind), static_cast<uchar>(direction));
     gaming = NULL;
     player.SetCurrentTrack(direction, false);
-    if (speedPercent != 100)
-        player.TM_SetFrameDelayOverrideMs(static_cast<uint>(1.0 / (speed / 100.0) * 47.25));
+    if (speedPercent != NormalSpeedPercent)
+        player.TM_SetFrameDelayOverrideMs(ScaledDelayMs(47.25));
     IDSImage* frame = player.GetFrame();
-    collision = ViewRect(2, 25, frame->dimensions.x - 2, frame->dimensions.y);
+    collision = ViewRect(CollisionInset, CollisionTop, frame->dimensions.x - CollisionInset, frame->dimensions.y);
     active = true;
     SetDepthOffset(0);
     frame->AddRef();
@@ -167,11 +168,11 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     EnableEvents(CDSEventRecord::Notify);
 
     const uint flags = EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat;
-    Scheduler_RegisterEventSlot(ReloadTimer, game->PlayerCount() == 1 ? 150 : 500, flags);
+    Scheduler_RegisterEventSlot(ReloadTimer, game->PlayerCount() == 1 ? SoloReloadStepMs : MultiplayerReloadStepMs, flags);
     if (vampire) {
         Scheduler_RegisterEventSlot(WanderTimer, 0, flags);
         Scheduler_RegisterEventSlot(AimTimer, 0, flags);
-        Scheduler_RegisterEventSlot(FadeTimer, 100, flags);
+        Scheduler_RegisterEventSlot(FadeTimer, FadeStepMs, flags);
     } else if (opponent) {
         Scheduler_RegisterEventSlot(WanderTimer, 0, flags);
         Scheduler_RegisterEventSlot(AimTimer, 0, flags);
@@ -282,6 +283,7 @@ CShot::CShot() {}
 // !FUNC 0x0041edf0 BEGIN
 CShot::CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction,
              uchar owner, uchar kind, const CGaming::BulletFrameSet* custom) {
+    enum { FlightStepMs = 50, ShotDepth = 15, MaxSpread = 4 };
     spread = 0;
     facing = direction;
     shotType = kind;
@@ -291,20 +293,18 @@ CShot::CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction,
     bounds.SetSize(sprite->dimensions);
     expired = false;
     activePellets = (1 << PelletCount) - 1;
-    SetDepthOffset(15);
-    Scheduler_RegisterEventSlot(0, 50, EventSlot::TrackTime | EventSlot::Repeat);
+    SetDepthOffset(ShotDepth);
+    Scheduler_RegisterEventSlot(FlightTimer, FlightStepMs, EventSlot::TrackTime | EventSlot::Repeat);
     CDSRect overlap(0, 0, 0, 0);
     CGameView* target = world->SpatialQuery(bounds, bounds, &overlap, true, true);
     if (target) {
         ResolveHit(target, world);
         expired = true;
         Hide();
-        Scheduler_SuspendSlot(0);
+        Scheduler_SuspendSlot(FlightTimer);
     }
-    if (shotType >= Burst) {
-        const int maxSpread = 4;
-        spread = rand() * (2 * maxSpread + 1) / (RAND_MAX + 1) - maxSpread;
-    }
+    if (shotType >= Burst)
+        spread = rand() * (2 * MaxSpread + 1) / (RAND_MAX + 1) - MaxSpread;
 }
 // !FUNC 0x0041edf0 END
 
@@ -334,6 +334,7 @@ CShot::CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction,
 
 // !FUNC 0x004212b0 BEGIN
 void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
+    enum { BurstEndFrame = 3, TeleportChance = 40 };
     bool teleported = false;
     CGaming::ShotOrigin muzzle;
     if (kind == Mine && time == 0) {
@@ -345,16 +346,16 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
         }
     }
     if (kind == MachineGun && time < EndOfTrack) {
-        uchar direction = owner->player.CurrentTrack();
+        uchar direction = owner->GetFacing();
         SetMuzzlePosition(muzzle, owner, machineGunMuzzleOffsets, direction);
         gaming->CGaming_AddEntity(
             new CShot(muzzle, gaming, direction, owner->GetSlot(),
                       static_cast<uchar>(time + CShot::Burst), NULL), GameLayer::ByDepth);
-        PlaySound(time < 3 ? MachineGunFire : MachineGunEnd);
+        PlaySound(time < BurstEndFrame ? MachineGunFire : MachineGunEnd);
     }
     if (kind == RocketLauncher && time == 0) {
         owner->DecrementWeaponAmmo();
-        uchar direction = owner->player.CurrentTrack();
+        uchar direction = owner->GetFacing();
         SetMuzzlePosition(muzzle, owner, rocketMuzzleOffsets, direction);
         gaming->CGaming_AddEntity(
             new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Rocket, NULL),
@@ -374,7 +375,7 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
             const bool special = bot->IsVampireSlot() || bot->IsScriptOpponentSlot();
             if (special)
                 bot->TryBotRandomAction();
-            else if (_Globals::RandomRange(0, 99) < 40)
+            else if (_Globals::RandomRange(0, 99) < TeleportChance)
                 owner->TeleportTo(-1, -1, false);
         }
     }
