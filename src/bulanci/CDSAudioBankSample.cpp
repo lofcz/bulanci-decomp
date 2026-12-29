@@ -91,7 +91,7 @@ void* CDSAudioBankSample::CreateObject() {
 CDSAudioBankSample::CDSAudioBankSample(IDSAudioSource* source, void** cursor, uint bytes) {
     format = source->format;
     format.length = bytes;
-    if ((*reinterpret_cast<CDSDirectSound**>(&DAT_004b84bc))->HasAudioDevice())
+    if (currentSound->HasAudioDevice())
         buffer.Allocate(bytes);
     source->Read(cursor, buffer.samples, bytes);
 }

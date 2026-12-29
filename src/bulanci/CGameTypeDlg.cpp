@@ -10,6 +10,7 @@
 #include "CButton.h"
 #include "CRadio.h"
 #include "CStaticText.h"
+#include "CDSStaticTexts.h"
 #include "CNumEdit.h"
 
 STATIC_ASSERT(sizeof(CRadio) == 0xa8);
@@ -17,7 +18,7 @@ STATIC_ASSERT(sizeof(CButton) == 0x98);
 STATIC_ASSERT(sizeof(CStaticText) == 0x98);
 
 static inline const wchar_t* DialogString(int index) {
-    return (*reinterpret_cast<const wchar_t***>(&PTR_PTR_004afbbc))[index];
+    return gameTexts[index];
 }
 
 // !FUNC 0x0040aad0 BEGIN

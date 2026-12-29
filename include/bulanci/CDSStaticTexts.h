@@ -10,6 +10,7 @@ protected:
     int count;
     IDSTexts(const wchar_t** table, int size) : texts(table), count(size) {}
 public:
+    const wchar_t* operator[](uint index) const { return texts[index]; }
     // !DECL 0x00428870 BEGIN
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x00428870 END
@@ -18,8 +19,8 @@ public:
 class CDSStaticTexts : public CDSObject, public IDSTexts {
 public:
     CDSStaticTexts(const wchar_t** table = 0, int size = 0) : IDSTexts(table, size) {}
-    virtual CDSObject* GetOwner();
-    virtual void ReleaseObject();
+    virtual CDSObject* GetOwner() { return this; }
+    virtual void ReleaseObject() { delete this; }
     // !DECL 0x00428880 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x00428880 END
