@@ -6,14 +6,14 @@
 STATIC_ASSERT(sizeof(CDSAudioBankSample) == 0x24);
 
 // !FUNC 0x0047c420 BEGIN
-ClassRegEntry audioBankSampleClass(0x44, &DAT_004b7bfc, CDSAudioBankSample::CreateObject);
+ClassRegEntry audioBankSampleClass(0x44, &objectClass, CDSAudioBankSample::CreateObject);
 // !FUNC 0x0047c420 END
 
 // !FUNC 0x0047e520 BEGIN
 // !FUNC 0x0047e520 END
 
 // !FUNC 0x0047c450 BEGIN
-CDSInterfaceLink audioBankSampleSource(&audioBankSampleClass, &DAT_004b83c0,
+CDSInterfaceLink audioBankSampleSource(&audioBankSampleClass, &audioSourceInterface,
     CastClassInterface<CDSAudioBankSample, IDSAudioSource>);
 // !FUNC 0x0047c450 END
 
@@ -21,7 +21,7 @@ CDSInterfaceLink audioBankSampleSource(&audioBankSampleClass, &DAT_004b83c0,
 // !FUNC 0x0047e530 END
 
 // !FUNC 0x0047c480 BEGIN
-CDSInterfaceLink audioBankSampleReferenced(&audioBankSampleClass, &DAT_004b7c20,
+CDSInterfaceLink audioBankSampleReferenced(&audioBankSampleClass, &referencedInterface,
     CastClassInterface<CDSAudioBankSample, IDSReferenced>);
 // !FUNC 0x0047c480 END
 
@@ -35,7 +35,7 @@ void CDSAudioBankSample::Read(void** handle, void* output, uint size) {
     uint& offset = ByteOffset(handle);
     uchar* destination = static_cast<uchar*>(output);
     while (size) {
-        uint chunk = format.length - offset;
+        uint chunk = format.byteLength - offset;
         if (chunk > size)
             chunk = size;
         if (chunk) {
@@ -44,7 +44,7 @@ void CDSAudioBankSample::Read(void** handle, void* output, uint size) {
             offset += chunk;
             size -= chunk;
         }
-        if (offset >= format.length)
+        if (offset >= format.byteLength)
             offset = 0;
     }
 }
@@ -77,7 +77,7 @@ void* CDSAudioBankSample::CreateObject() {
 // !FUNC 0x00429530 BEGIN
 CDSAudioBankSample::CDSAudioBankSample(IDSAudioSource* source, void** cursor, uint bytes) {
     format = source->format;
-    format.length = bytes;
+    format.byteLength = bytes;
     if (currentSound->HasAudioDevice())
         buffer.allocate(bytes);
     source->Read(cursor, buffer.get(), bytes);

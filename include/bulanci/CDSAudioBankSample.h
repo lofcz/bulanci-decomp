@@ -1,7 +1,7 @@
 #ifndef BULANCI_CDS_AUDIO_BANK_SAMPLE_H
 #define BULANCI_CDS_AUDIO_BANK_SAMPLE_H
 
-#include "CDSWav.h"
+#include "IDSAudioSource.h"
 #include "CDSHeapBuffer.h"
 #include "CDSDSPtr.h"
 

@@ -10,14 +10,14 @@ STATIC_ASSERT(sizeof(CDSWav) == 0x30);
 // !PROLOGUE END
 
 // !FUNC 0x0047d950 BEGIN
-ClassRegEntry DAT_004b8410(0x29, &DAT_004b7bfc, CDSWav::CreateObject);
+ClassRegEntry wavClass(0x29, &objectClass, CDSWav::CreateObject);
 // !FUNC 0x0047d950 END
 
 // !FUNC 0x0047ecf0 BEGIN
 // !FUNC 0x0047ecf0 END
 
 // !FUNC 0x0047d980 BEGIN
-CDSInterfaceLink wavAudioSource(&DAT_004b8410, &DAT_004b83c0,
+CDSInterfaceLink wavAudioSource(&wavClass, &audioSourceInterface,
     CastClassInterface<CDSWav, IDSAudioSource>);
 // !FUNC 0x0047d980 END
 
@@ -25,7 +25,7 @@ CDSInterfaceLink wavAudioSource(&DAT_004b8410, &DAT_004b83c0,
 // !FUNC 0x0047ed00 END
 
 // !FUNC 0x0047d9b0 BEGIN
-CDSInterfaceLink wavReferenced(&DAT_004b8410, &DAT_004b7c20,
+CDSInterfaceLink wavReferenced(&wavClass, &referencedInterface,
     CastClassInterface<CDSWav, IDSReferenced>);
 // !FUNC 0x0047d9b0 END
 
@@ -40,7 +40,7 @@ void* CDSWav::CreateObject() {
 
 // !FUNC 0x0041a520 BEGIN
 ClassRegEntry* CDSWav::GetObjectClassTable() {
-    return &DAT_004b8410;
+    return &wavClass;
 }
 // !FUNC 0x0041a520 END
 
@@ -63,7 +63,7 @@ void CDSWav::Read(void** handle, void* buffer, uint size) {
     uint& offset = ByteOffset(handle);
     uchar* destination = static_cast<uchar*>(buffer);
     while (size) {
-        uint chunk = format.length - offset;
+        uint chunk = format.byteLength - offset;
         if (size <= chunk)
             chunk = size;
         if (chunk) {
@@ -73,7 +73,7 @@ void CDSWav::Read(void** handle, void* buffer, uint size) {
             destination += chunk;
             size -= chunk;
         }
-        if (offset >= format.length)
+        if (offset >= format.byteLength)
             offset = 0;
     }
 }
@@ -87,20 +87,20 @@ void CDSWav::GetSourceInfo() {
     if (!currentSound->HasAudioDevice())
         return;
 
-    source.Reset(source->CreateFromSlice(dataOffset, format.length));
+    source.Reset(source->CreateFromSlice(dataOffset, format.byteLength));
     dataOffset = 0;
 }
 // !FUNC 0x0043ba30 END
 
 // !FUNC 0x0047d9e0 BEGIN
-ClassRegEntry wavStreamClass(0x2b, &DAT_004b8410, CDSWavStream::CreateObject);
+ClassRegEntry wavStreamClass(0x2b, &wavClass, CDSWavStream::CreateObject);
 // !FUNC 0x0047d9e0 END
 
 // !FUNC 0x0047ed20 BEGIN
 // !FUNC 0x0047ed20 END
 
 // !FUNC 0x0047da10 BEGIN
-CDSInterfaceLink wavStreamableLink(&wavStreamClass, &DAT_004b7cd8,
+CDSInterfaceLink wavStreamableLink(&wavStreamClass, &streamableInterface,
     CastClassInterface<CDSWavStream, IDSStreamable>);
 // !FUNC 0x0047da10 END
 
@@ -108,7 +108,7 @@ CDSInterfaceLink wavStreamableLink(&wavStreamClass, &DAT_004b7cd8,
 // !FUNC 0x0047ed30 END
 
 // !FUNC 0x0047da40 BEGIN
-CDSInterfaceLink wavResourceLink(&wavStreamClass, &DAT_004b7f04,
+CDSInterfaceLink wavResourceLink(&wavStreamClass, &resourceInterface,
     CastClassInterface<CDSWavStream, IDSResource>);
 // !FUNC 0x0047da40 END
 
@@ -158,7 +158,7 @@ ClassRegEntry* CDSWavStream::GetObjectClassTable() {
 void CDSWavStream::Serialize(IDSStream* stream) {
     stream->WriteBytes(&format, sizeof(format));
     source->Seek(dataOffset, IDSStream::SeekFromStart);
-    stream->CopyBulk64(source, format.length);
+    stream->CopyBulk64(source, format.byteLength);
 }
 // !FUNC 0x0043bab0 END
 

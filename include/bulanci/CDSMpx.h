@@ -1,7 +1,7 @@
 #ifndef BULANCI_CDS_MPX_H
 #define BULANCI_CDS_MPX_H
 
-#include "CDSWav.h"
+#include "IDSAudioSource.h"
 #include "CDSDSPtr.h"
 #include "IDSStream.h"
 

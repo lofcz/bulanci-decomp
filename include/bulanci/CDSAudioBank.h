@@ -4,7 +4,8 @@
 #include "CDSPtrSlotVec.h"
 #include "CDSDirectSound.h"
 #include "CDSResInfo.h"
-#include "CDSWav.h"
+#include "IDSAudioSource.h"
+#include "IDSStream.h"
 
 class CDSAudioBank : public CDSObject, public IDSReferenced, public IDSResource,
                      public IDSStreamable, public CDSDSPtr {

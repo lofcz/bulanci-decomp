@@ -1,7 +1,8 @@
 #ifndef BULANCI_CDS_AUDIO_PLAYER_H
 #define BULANCI_CDS_AUDIO_PLAYER_H
 
-#include "CDSWav.h"
+#include "IDSAudioSource.h"
+#include "IDSStream.h"
 #include "CDSClassRegistry.h"
 #include "CDynPtrArray.h"
 #include "CDSDirectSound.h"

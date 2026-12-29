@@ -1,47 +1,9 @@
 #ifndef BULANCI_CDS_WAV_H
 #define BULANCI_CDS_WAV_H
 
-#include <globals.h>
-#include "IDSInterface.h"
+#include "IDSAudioSource.h"
 #include "IDSStream.h"
 #include "CDSDSPtr.h"
-
-struct IDirectSoundBuffer;
-
-class __declspec(novtable) IDSAudioSource : public IDSInterface {
-protected:
-    static uint& ByteOffset(void** handle) { return reinterpret_cast<uint&>(*handle); }
-
-public:
-    enum { InterfaceId = 15 };
-
-    struct Format {
-        uint length;
-        ushort channels;
-        ushort bitsPerSample;
-        uint rate;
-
-        uint BytesPerSecond() const { return (bitsPerSample / 8) * channels * rate; }
-    };
-
-    Format format;
-    IDirectSoundBuffer* deviceBuffer;
-
-    IDSAudioSource() : deviceBuffer(0) {}
-    // !DECL 0x0041a510 BEGIN
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
-    // !DECL 0x0041a510 END
-    // !DECL 0x00439fe0 BEGIN
-    virtual ~IDSAudioSource();
-    // !DECL 0x00439fe0 END
-    // !DECL 0x0043a000 BEGIN
-    uint DurationMs() const;
-    // !DECL 0x0043a000 END
-    virtual void GetSourceInfo() = 0;
-    virtual void* Open() = 0;
-    virtual void Read(void** handle, void* buffer, uint size) = 0;
-    virtual void Close(void* handle) = 0;
-};
 
 class CDSWav : public CDSObject, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
 protected:

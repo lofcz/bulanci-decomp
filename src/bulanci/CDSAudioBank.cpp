@@ -7,14 +7,14 @@
 #include "IDSStorage.h"
 
 // !FUNC 0x0047c4b0 BEGIN
-ClassRegEntry audioBankClass(67, &DAT_004b7bfc, CDSAudioBank::Create);
+ClassRegEntry audioBankClass(67, &objectClass, CDSAudioBank::Create);
 // !FUNC 0x0047c4b0 END
 
 // !FUNC 0x0047e550 BEGIN
 // !FUNC 0x0047e550 END
 
 // !FUNC 0x0047c4e0 BEGIN
-CDSInterfaceLink audioBankReferenced(&audioBankClass, &DAT_004b7c20,
+CDSInterfaceLink audioBankReferenced(&audioBankClass, &referencedInterface,
     CastClassInterface<CDSAudioBank, IDSReferenced>);
 // !FUNC 0x0047c4e0 END
 
@@ -22,7 +22,7 @@ CDSInterfaceLink audioBankReferenced(&audioBankClass, &DAT_004b7c20,
 // !FUNC 0x0047e560 END
 
 // !FUNC 0x0047c510 BEGIN
-CDSInterfaceLink audioBankResource(&audioBankClass, &DAT_004b7f04,
+CDSInterfaceLink audioBankResource(&audioBankClass, &resourceInterface,
     CastClassInterface<CDSAudioBank, IDSResource>);
 // !FUNC 0x0047c510 END
 
@@ -30,7 +30,7 @@ CDSInterfaceLink audioBankResource(&audioBankClass, &DAT_004b7f04,
 // !FUNC 0x0047e570 END
 
 // !FUNC 0x0047c540 BEGIN
-CDSInterfaceLink audioBankStreamable(&audioBankClass, &DAT_004b7cd8,
+CDSInterfaceLink audioBankStreamable(&audioBankClass, &streamableInterface,
     CastClassInterface<CDSAudioBank, IDSStreamable>);
 // !FUNC 0x0047c540 END
 
@@ -41,7 +41,7 @@ CDSInterfaceLink audioBankStreamable(&audioBankClass, &DAT_004b7cd8,
 CDSAudioPlayer* CDSAudioBank::TriggerBankSample(uint channel, CDSAudioBank* bank, int index, int pan,
                                                 IDSEventHandler* receiver, bool preload) {
     if (!bank)
-        bank = static_cast<CBulanci*>(DAT_004b3b88)->defaultSoundBank;
+        bank = static_cast<CBulanci*>(dsApp)->defaultSoundBank;
     return CDSAudioPlayer::Create(channel, bank->GetSample(index), pan, receiver, preload);
 }
 // !FUNC 0x00422430 END
@@ -104,7 +104,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
         IDSStorage* storage = info ? info->owner : 0;
         CDSObject* resource = storage->GetResource(sourceKey, 0);
         if (resource)
-            source = static_cast<IDSAudioSource*>(resource->CheckedCast(DAT_004b83c0.id));
+            source = static_cast<IDSAudioSource*>(resource->CheckedCast(audioSourceInterface.id));
 
         uint skipBytes;
         int sampleCount;
@@ -117,7 +117,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
 
         SampleReader reader(source);
         if (skipBytes && currentSound->HasAudioDevice()) {
-            skipBytes = source->format.rate * skipBytes / BankSampleRate;
+            skipBytes = source->format.sampleRate * skipBytes / BankSampleRate;
             CDSHeapBuffer discard(skipBytes);
             source->Read(&reader.cursor, discard.get(), skipBytes);
         }
@@ -125,7 +125,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
         for (int i = 0; i < sampleCount; ++i) {
             uint sampleBytes;
             stream->ReadBytes(&sampleBytes, sizeof(sampleBytes));
-            sampleBytes = source->format.rate * sampleBytes / BankSampleRate;
+            sampleBytes = source->format.sampleRate * sampleBytes / BankSampleRate;
             longlong nextEntry = stream->TellPosition();
             IDSAudioSource* sample = new CDSAudioBankSample(source, &reader.cursor, sampleBytes);
             samples.entries[i] = sample;
