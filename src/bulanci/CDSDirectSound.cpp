@@ -16,9 +16,6 @@ extern "C" {
     __declspec(dllimport) BOOL __stdcall CloseHandle(HANDLE handle);
 }
 
-extern CDynPtrArray activePlayers;
-extern CDynPtrArray activeAudioPlayers;
-extern CDSCriticalSection audioPlayerLock;
 CDSDirectSound* currentSound;
 
 // !FUNC 0x0047db60 BEGIN
