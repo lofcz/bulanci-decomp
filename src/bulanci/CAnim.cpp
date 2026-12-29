@@ -34,7 +34,12 @@ uchar CAnim::CAnim_ReleaseViaVtable_thunk_Sub98(int param_1) { STUB_BODY(); retu
 
 // !FUNC 0x00419940 BEGIN
 /* 419940-4199F3 000B3 */
-void* CAnim::CAnim_ctor(int param_1, int param_2, int* param_3, int param_4) { STUB_BODY(); return 0; }
+CAnim::CAnim(int x, int y, CDSImage* image, int track) : IDSAnim(image, track) {
+    CDSRect& rect = bounds;
+    rect.left = x;
+    rect.top = y;
+    BindOwner(this);
+}
 // !FUNC 0x00419940 END
 
 // !FUNC 0x00419a90 BEGIN
