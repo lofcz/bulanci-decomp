@@ -105,8 +105,8 @@ public:
 	/* 43AFA0 */ void JoinSession(const Guid& instance);
 	// !DECL 0x0043afa0 END
 	// !DECL 0x0043b360 BEGIN
-	/* 43B360 */ static void ConnectTCP(CDSDirectPlay* session, const Guid& provider,
-                                       const Guid& application, const char* host);
+    // 0x4150ee passes a trailing null after the address and pops all five words.
+    /* 43B360 */ void ConnectTCP(const Guid& provider, const Guid& application, const char* host, ...);
 	// !DECL 0x0043b360 END
 	// !DECL 0x0043b620 BEGIN
 	/* 43B620 */ void ConnectLobby(const Guid& provider, const Guid& application);

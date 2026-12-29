@@ -201,32 +201,31 @@ void CDSDirectPlay::JoinSession(const Guid& instance) {
 
 // !FUNC 0x0043b360 BEGIN
 /* 43B360-43B4B1 00151 */
-void CDSDirectPlay::ConnectTCP(CDSDirectPlay* session, const Guid& provider,
-                               const Guid& application, const char* host) {
-    session->SetGuids(provider, application);
+void CDSDirectPlay::ConnectTCP(const Guid& provider, const Guid& application, const char* host, ...) {
+    SetGuids(provider, application);
     DirectPlayLobby::AddressPart parts[4];
     parts[0].type = *reinterpret_cast<const Guid*>(&DAT_00486d00);
     parts[0].size = sizeof(Guid);
-    parts[0].data = &session->providerId;
+    parts[0].data = &providerId;
     uint count = 1;
-    if (session->providerId == *reinterpret_cast<const Guid*>(&DAT_00486d30)) {
+    if (providerId == *reinterpret_cast<const Guid*>(&DAT_00486d30)) {
         parts[1].type = *reinterpret_cast<const Guid*>(&DAT_00486cf0);
         parts[1].size = strlen(host) + 1;
         parts[1].data = host;
         count = 2;
     }
 
-    HRESULT result = session->lobby->methods->createCompoundAddress(
-        session->lobby, parts, count, 0, &session->addressSize);
+    HRESULT result = lobby->methods->createCompoundAddress(
+        lobby, parts, count, 0, &addressSize);
     const HRESULT bufferTooSmall = 0x8877001e;
     if (result != bufferTooSmall)
         CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
-    session->address.allocate(session->addressSize);
-    result = session->lobby->methods->createCompoundAddress(
-        session->lobby, parts, count, session->address.get(), &session->addressSize);
+    address.allocate(addressSize);
+    result = lobby->methods->createCompoundAddress(
+        lobby, parts, count, address.get(), &addressSize);
     if (result < 0)
         CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
-    session->InitializeConnection();
+    InitializeConnection();
 }
 // !FUNC 0x0043b360 END
 
