@@ -139,11 +139,12 @@ Interceptor.attach(at(0x429930), {
     }
 });
 
-Interceptor.attach(at(0x42bb58), {
-    onEnter() {
-        if (!locked || !this.context.esi.equals(app)) return;
+// Observe HandleBlitResult at entry so the saved registers inside FlushDirtyRects stay intact.
+Interceptor.attach(at(0x42a550), {
+    onEnter(args) {
+        if (!locked || !this.context.ecx.equals(app) || !this.returnAddress.equals(at(0x42bb60))) return;
         locked = false;
-        if (this.context.eax.toInt32() < 0) throw Error("DirectDraw presentation failed");
+        if (args[0].toInt32() < 0) throw Error("DirectDraw presentation failed");
         if (stats.frame && compare(rendered, previous, bytes) !== 0) stats.changed++;
         Memory.copy(previous, rendered, bytes);
         stats.frame++;

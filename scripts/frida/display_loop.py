@@ -27,7 +27,7 @@ SITES = {
     "lock": 0x4298d0, "unlock": 0x429930, "release": 0x429960,
     "destroy": 0x429bb0, "menuDtor": 0x424e70, "gameDtor": 0x4028d0,
     "appDtor": 0x42b3d0, "init": 0x42e770, "update": 0x42e790,
-    "date": 0x42e8b0,
+    "date": 0x42e8b0, "blitResult": 0x42a550,
 }
 DATA = {
     "menu": "??_7CMenu@@6BCDSObject@@@", "window": "_DAT_004b3b1c",
@@ -62,7 +62,7 @@ def addresses(native, linker_map):
     # Check the instructions surrounding interior probe sites in the linked image.
     pe = PEReader(native)
     for key, offset, length in (("init", 0, 2), ("update", 0, 2),
-                                ("date", 9, 2), ("flush", 0x76, 5),
+                                ("date", 9, 2), ("flush", 0x80, 4),
                                 ("render", 0x10a, 4)):
         if pe.read(candidate[key] + offset, length, code=True) != leaf.original(reference[key] + offset, length):
             raise ValueError(f"executable and linker map disagree at {key} + {offset:#x}")

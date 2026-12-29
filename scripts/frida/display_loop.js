@@ -99,12 +99,14 @@ Interceptor.attach(at("unlock"), {
         unlocks++;
     }
 });
-Interceptor.attach(at("flush").add(0x78), {
-    onEnter() {
-        if (!capture) return;
-        if (this.context.eax.toInt32() < 0 || buffer) throw Error("windowed Blt failed");
+// At the call to HandleBlitResult the stack holds a genuine return address.
+// Immediately after Blt the same slot instead contains the caller's saved EDI.
+Interceptor.attach(at("blitResult"), {
+    onEnter(args) {
+        if (!capture || !this.returnAddress.equals(at("flush").add(0x80))) return;
+        if (args[0].toInt32() < 0 || buffer) throw Error("windowed Blt failed");
         frames++;
-        capture.state.presented = rects(this.context.esi.add(0x254));
+        capture.state.presented = rects(this.context.ecx.add(0x254));
         send(capture.state, capture.pixels);
         recv("captured", () => {}).wait();
         capture = null;
