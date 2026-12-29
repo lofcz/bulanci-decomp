@@ -35,10 +35,35 @@ extern "C" void __cdecl qsort(void*, size_t, size_t, int (__cdecl *)(const void*
 
 extern "C" __declspec(dllimport) DWORD __stdcall GetModuleFileNameW(HMODULE, wchar_t*, DWORD);
 
-extern uchar defaultProfiles[4][6];
-extern uchar defaultPrimary[6], defaultSecondary[6];
-extern const wchar_t* defaultLabels[6];
-extern const wchar_t defaultLevel[];
+const wchar_t* bulanciRegistryPath = L"Software\\SleepTeam\\Bulanci";
+const wchar_t* emptyFilePath = L"";
+uint startupResources[] = {
+    0x10139, 0x1013c, 0x1013d, 0x1013e, 0x10013, 0x1001c, 0x1001d, 0x1001e, 0x1001f, 0x10020,
+    0x10021, 0x10043, 0x10044, 0x1004b, 0x1004c, 0x10093, 0x10094, 0x1006c, 0x1006d, 0x1006e,
+    0x1006f, 0x10070, 0x10075, 0x10076, 0x10077, 0x10078, 0x10079, 0x1007a, 0x1007b, 0x1007c,
+    0x10080, 0x10081, 0x10082, 0x10083, 0x10084, 0x10085, 0x10086, 0x10087, 0x10088, 0x10089,
+    0x1008a, 0x1008b, 0x1008c, 0x1008d, 0x1008e, 0x1008f, 0x10090, 0x10091, 0x10092, 0x10095,
+    0x100a6, 0x100a9, 0x100ac, 0x100ad, 0x100ae, 0x100af, 0x100b3, 0x100c4, 0x100c6, 0x100c8,
+    0x100ca, 0x100d4, 0x100d5, 0x10109, 0x1010a, 0x1010b, 0x1010d, 0x1010e, 0x1010f, 0x10110,
+    0x10111, 0x10112, 0x10113, 0x10114, 0x10127, 0x10128, 0x10129, 0x1012a, 0x1012b, 0x1012c,
+    0x1012d, 0x1012e, 0x100b4, 0x100b5, 0x100b6, 0x100b7, 0x100b8, 0x100b9, 0x100ba, 0x100bb,
+    0x100bc, 0x100bd, 0x100be, 0x100bf, 0x100c0, 0x100c1, 0x100c2, 0x100c3, 0x10096, 0x100a4,
+    0x10097, 0x10098, 0x10099, 0x1009a, 0x1009b, 0x1009c, 0x1009d, 0x1009e, 0x1009f, 0x1012f
+};
+
+const wchar_t* configValueName = L"Config";
+uchar defaultProfiles[4][6] = {
+    {0xcb, 0xcd, 0xc8, 0xd0, 0x39, 0x2e},
+    {0x1f, 0x21, 0x12, 0x20, 0x1e, 0x10},
+    {0x24, 0x26, 0x17, 0x25, 0x32, 0x31},
+    {0x4b, 0x4d, 0x48, 0x4c, 0x52, 0x4f}
+};
+uchar defaultPrimary[6] = {0x0, 0x0, 0x2, 0x0, 0x2, 0x4};
+uchar defaultSecondary[6] = {0x0, 0x1, 0x3, 0x1, 0x2, 0x3};
+const wchar_t* defaultLabels[6] = {
+    L"Bul\u00edk", L"Bul\u00edk", L"Uzl\u00edk", L"Bul\u00edk", L"Uzl\u00edk", L"Mazl\u00edk"
+};
+extern const wchar_t defaultLevel[] = L"0DDB62C1-2E2E-430c-A914-73AD2669796A";
 
 extern "C" __declspec(dllimport) wchar_t* __stdcall GetCommandLineW();
 
@@ -47,7 +72,7 @@ const HANDLE INVALID_HANDLE_VALUE = reinterpret_cast<HANDLE>(-1);
 extern "C" __declspec(dllimport) BOOL __stdcall DeleteFileW(const wchar_t* path);
 
 inline const wchar_t* FilePathOrEmpty(const CDsString& path) {
-    return path.Buffer() ? path.Buffer() : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004ae004);
+    return path.Buffer() ? path.Buffer() : emptyFilePath;
 }
 
 static inline void RestorePan(int value) { CDSAudioPlayer::SetPanPreview(value); }
@@ -94,7 +119,7 @@ CDsString CDSFileFind::GetPath() const {
     CDsString path;
     const wchar_t* base = directory.Data();
     if (!base)
-        base = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004ae004);
+        base = emptyFilePath;
     path.SetPath(base, data.cFileName);
     return path;
 }
@@ -221,7 +246,7 @@ void CBulanci::CDSApp_PreCreateHook() {
         CDSApiException::CDSApiException_ThrowFromGetLastError();
     IDSStorage* pack = OpenPackStream(path, true, true);
     resources.Reset(pack);
-    AssignResourceIndexSlot(1, reinterpret_cast<CDSObject*>(new CGunMouse));
+    AssignResourceIndexSlot(1, new CGunMouse);
     settings.BuildLevelResourceTable();
 }
 // !FUNC 0x00402180 END
@@ -288,7 +313,7 @@ void CBulanci::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint 
 // !FUNC 0x004026f0 BEGIN
 /* 4026F0-402828 00138 */
 CBulanci::CBulanci()
-    : CDSApp(L"Bulanci", *reinterpret_cast<const wchar_t**>(&PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000)) {
+    : CDSApp(L"Bulanci", bulanciRegistryPath) {
     options |= 0x10;
     menu = 0;
     cursor = 0;
@@ -395,7 +420,7 @@ void* __cdecl CBulanci::CreateObject() {
 void CBulanci::OnCreate() {
     srand(CDateTime::LocalTime().time.ToMilliseconds());
     CDSApp::OnCreate();
-    BuildResourceBank(reinterpret_cast<const uint*>(&DAT_004ae008), 110, 0);
+    BuildResourceBank(startupResources, sizeof(startupResources) / sizeof(startupResources[0]), 0);
     CDSRegisteredObject* resource = resources->GetResource(0x10004, 0);
     if (cachedResource.value)
         cachedResource.value->ReleaseObject();
@@ -490,8 +515,8 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
         gzip.CloseInt();
         gzip.flags = IDSStream::Closed;
 
-        BulanciRegistry::Key key(0x80000002, *reinterpret_cast<const wchar_t**>(&PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000), 0xf003f);
-        key.WriteBinary(*reinterpret_cast<const wchar_t**>(&PTR_u_Config_004ae5e8), &memory);
+        BulanciRegistry::Key key(0x80000002, bulanciRegistryPath, 0xf003f);
+        key.WriteBinary(configValueName, &memory);
     } catch (CDSException* error) {
         error->ReleaseObject();
     }
@@ -596,10 +621,10 @@ CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, 
 void CBulanciConfigStore::LoadConfigFromRegistry() {
 	const uchar expectedSignature = 0xb4;
 	try {
-		BulanciRegistry::Key key(0x80000002, *reinterpret_cast<const wchar_t**>(&PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000), 0xf003f);
+		BulanciRegistry::Key key(0x80000002, bulanciRegistryPath, 0xf003f);
 		CDSEasyMemStream memory(0x1000, 0x800);
 		key.ReadBinary(
-		    *reinterpret_cast<const wchar_t**>(&PTR_u_Config_004ae5e8), &memory);
+		    configValueName, &memory);
 		CDSGZipStream gzip(&memory, false);
 		gzip.ReadBytes(&signature, 1);
 		if (signature != expectedSignature)
