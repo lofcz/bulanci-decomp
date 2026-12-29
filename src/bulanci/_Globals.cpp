@@ -1600,7 +1600,7 @@ uchar _Globals::CDSEventQueue_ClearForTarget(int param_1) { STUB_BODY(); return 
 
 // !FUNC 0x0042f6f0 BEGIN
 /* 42F6F0-42F715 00025 */
-void* _Globals::Runtime_MallocOrThrow(uchar* param_1) { STUB_BODY(); return 0; }
+void* _Globals::Runtime_MallocOrThrow(size_t size) { STUB_BODY(); return 0; }
 // !FUNC 0x0042f6f0 END
 
 // !FUNC 0x0042f720 BEGIN
@@ -1610,7 +1610,7 @@ void _Globals::Runtime_Free(void* param_1) { STUB_BODY(); }
 
 // !FUNC 0x0042f730 BEGIN
 /* 42F730-42F77C 0004C */
-void* _Globals::Runtime_ReallocOrThrow(void* param_1, uchar* param_2) { STUB_BODY(); return 0; }
+void* _Globals::Runtime_ReallocOrThrow(void* buffer, size_t size) { STUB_BODY(); return 0; }
 // !FUNC 0x0042f730 END
 
 // !FUNC 0x0042f780 BEGIN
@@ -2195,7 +2195,7 @@ void _Globals::TM_ShiftTrackEntries(uint* param_1, uint* param_2, int param_3) {
 
 // !FUNC 0x00439840 BEGIN
 /* 439840-43987D 0003D */
-void _Globals::TM_PauseAndStampClock(CDSVideoPlayer* param_1) { STUB_BODY(); }
+void _Globals::TM_PauseAndStampClock() { STUB_BODY(); }
 // !FUNC 0x00439840 END
 
 // !FUNC 0x004398b0 BEGIN

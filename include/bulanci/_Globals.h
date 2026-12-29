@@ -921,13 +921,13 @@ public:
 	/* 42F690 */ uchar CDSEventQueue_ClearForTarget(int param_1);
 	// !DECL 0x0042f690 END
 	// !DECL 0x0042f6f0 BEGIN
-	/* 42F6F0 */ void* Runtime_MallocOrThrow(uchar* param_1);
+	/* 42F6F0 */ void* Runtime_MallocOrThrow(size_t size);
 	// !DECL 0x0042f6f0 END
 	// !DECL 0x0042f720 BEGIN
 	/* 42F720 */ void Runtime_Free(void* param_1);
 	// !DECL 0x0042f720 END
 	// !DECL 0x0042f730 BEGIN
-	/* 42F730 */ void* Runtime_ReallocOrThrow(void* param_1, uchar* param_2);
+	/* 42F730 */ void* Runtime_ReallocOrThrow(void* buffer, size_t size);
 	// !DECL 0x0042f730 END
 	// !DECL 0x0042f780 BEGIN
 	/* 42F780 */ uchar CDSChained_LinkIntrusiveNode(uint* param_1, uint* param_2);
@@ -1215,7 +1215,7 @@ public:
 	/* 4397E0 */ static void TM_ShiftTrackEntries(uint* param_1, uint* param_2, int param_3);
 	// !DECL 0x004397e0 END
 	// !DECL 0x00439840 BEGIN
-	/* 439840 */ void TM_PauseAndStampClock(CDSVideoPlayer* param_1);
+	/* 439840 */ void TM_PauseAndStampClock();
 	// !DECL 0x00439840 END
 	// !DECL 0x004398b0 BEGIN
 	/* 4398B0 */ uchar TM_ClearTracks(int param_1);

@@ -1,6 +1,7 @@
 #include "CWeapon.h"
 
 // !PROLOGUE BEGIN
+#include "CBulanek.h"
 #include "_Globals.h"
 // !PROLOGUE END
 
@@ -31,19 +32,12 @@ uchar* CWeapon::CWeapon_GetClassTable() {
 }
 // !FUNC 0x00418f60 END
 
-// !FUNC 0x0041bf00 BEGIN
-/* 41BF00-41BF66 00066 */
-void CWeapon::Update(uchar param_1) { STUB_BODY(); }
-// !FUNC 0x0041bf00 END
-
 // !FUNC 0x0041bf70 BEGIN
 /* 41BF70-41BF7F 0000F */
-uchar CWeapon::CWeapon_HideAssociatedView(int param_1) {
-    CWeapon* weapon = *reinterpret_cast<CWeapon**>(reinterpret_cast<char*>(param_1) + 0x50);
-    if (weapon != NULL) {
-        weapon->Update(reinterpret_cast<int*>(weapon));
-    }
-    return 0;
+void CWeapon::OnTrackEvent(uint, uint, uint) {
+    CBulanek* holder = *reinterpret_cast<CBulanek**>(reinterpret_cast<char*>(this) + 0x50);
+    if (holder)
+        holder->CBulanek_SyncWeaponWalkFromTrack();
 }
 // !FUNC 0x0041bf70 END
 
@@ -54,9 +48,9 @@ uchar CWeapon::CWeapon_dtor(uint* param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0041c600 BEGIN
 /* 41C600-41C610 00010 */
-uchar CWeapon::Init(uint param_1, int* param_2) {
-    reinterpret_cast<_Globals*>(reinterpret_cast<char*>(this) - 16)->CWeapon_SetTrackHolder(param_2);
-    return 0;
+void CWeapon::Init(uint, CBulanek* holder) {
+    // This interface starts four bytes into the weapon.
+    reinterpret_cast<CWeapon*>(reinterpret_cast<char*>(this) - 4)->CWeapon_SetTrackHolder(holder);
 }
 // !FUNC 0x0041c600 END
 

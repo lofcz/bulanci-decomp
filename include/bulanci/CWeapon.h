@@ -17,17 +17,14 @@ public:
 	// !DECL 0x00418f60 BEGIN
 	/* 418F60 */ uchar* CWeapon_GetClassTable();
 	// !DECL 0x00418f60 END
-	// !DECL 0x0041bf00 BEGIN
-	/* 41BF00 */ void Update(uchar param_1);
-	// !DECL 0x0041bf00 END
 	// !DECL 0x0041bf70 BEGIN
-	/* 41BF70 */ void CWeapon_HideAssociatedView();
+	/* 41BF70 */ void OnTrackEvent(uint, uint, uint);
 	// !DECL 0x0041bf70 END
 	// !DECL 0x0041c550 BEGIN
 	/* 41C550 */ uchar CWeapon_dtor(uint* param_1);
 	// !DECL 0x0041c550 END
 	// !DECL 0x0041c600 BEGIN
-	/* 41C600 */ uchar Init(uint param_1, int* param_2);
+	/* 41C600 */ void Init(uint, CBulanek* holder);
 	// !DECL 0x0041c600 END
 	// !DECL 0x0041dae0 BEGIN
 	/* 41DAE0 */ void* CWeapon_ScalarDeletingDtor(uchar param_1);
