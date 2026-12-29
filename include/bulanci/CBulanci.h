@@ -13,6 +13,7 @@
 
 class CBulanci : public CDSApp {
 	friend class CLevelScript;
+	friend class CDSAudioBank;
 	CMenu* menu;
 	CGame game;
 	uint cursor;
@@ -29,25 +30,22 @@ class CBulanci : public CDSApp {
 	bool showScore;
 public:
 	CGame* GetGame() { return &game; }
+		// !DECL 0x00401a70 BEGIN
+		/* 401A70 */ uint HandleException(CDSException* error);
+		// !DECL 0x00401a70 END
 
 	// !DECL 0x00402a90 BEGIN
 	static void* __cdecl CreateObject();
 	// !DECL 0x00402a90 END
 
 	// !DECL 0x00401970 BEGIN
-	/* 401970 */ void SetCommandLine(const wchar_t*);
+	/* 401970 */ virtual void SetCommandLine(const wchar_t*);
 	// !DECL 0x00401970 END
 	// !DECL 0x00401be0 BEGIN
-	/* 401BE0 */ void CBulanci_StartGameAndShowPostMatchScore(uchar param_1);
+	/* 401BE0 */ bool StartGameAndShowPostMatchScore();
 	// !DECL 0x00401be0 END
-	// !DECL 0x00401c30 BEGIN
-	/* 401C30 */ uchar* Catch_00401c30();
-	// !DECL 0x00401c30 END
-	// !DECL 0x00401c59 BEGIN
-	/* 401C59 */ bool CBulanci_ShowPostMatchScoreModal();
-	// !DECL 0x00401c59 END
 	// !DECL 0x00401d80 BEGIN
-	/* 401D80 */ CDSStreamStorage* CBulanci_OpenPackStream(void* param_1, void* param_2);
+	/* 401D80 */ IDSStorage* OpenPackStream(CDsString path, bool embedded, bool throwOnError);
 	// !DECL 0x00401d80 END
 	// !DECL 0x0040214f BEGIN
 	/* 40214F */ uint Catch_0040214f();
@@ -115,15 +113,6 @@ public:
 	// !DECL 0x004049d0 BEGIN
 	// Generated from CDSView::GetOwner.
 	// !DECL 0x004049d0 END
-	// !DECL 0x004096d0 BEGIN
-	/* 4096D0 */ void CScore_AllocStaticTextAt(CScoreItem* param_1, int* param_2, int* param_3, uint* param_4, char param_5, char param_6);
-	// !DECL 0x004096d0 END
-	// !DECL 0x00409bc0 BEGIN
-	/* 409BC0 */ void CScore_RenderHighScoreRow(CScoreItem* param_1, int* param_2, int* param_3, char* param_4, char param_5);
-	// !DECL 0x00409bc0 END
-	// !DECL 0x0040a0b0 BEGIN
-	/* 40A0B0 */ void CBulanci_BuildLevelResourceTable(CBulanciConfigStore* param_1);
-	// !DECL 0x0040a0b0 END
 	// !DECL 0x0040abc0 BEGIN
 	/* 40ABC0 */ uchar CLoadingLevel_SetProgress(uint param_1, uint param_2);
 	// !DECL 0x0040abc0 END
@@ -161,7 +150,7 @@ public:
 	/* 420455 */ uchar Catch_00420455();
 	// !DECL 0x00420455 END
 	// !DECL 0x00422550 BEGIN
-	/* 422550 */ static void* CDSAudioPlayer_CreateFromResource(uchar* param_1, uint param_2, int param_3, void* param_4, char param_5);
+	/* 422550 */ static CDSAudioPlayer* CreateAudioPlayerFromResource(uint channel, uint key, uint position, IDSEventHandler* receiver, bool loop);
 	// !DECL 0x00422550 END
 	// !DECL 0x00423f70 BEGIN
 	/* 423F70 */ uchar CMenu_EnableAllRuch(char param_1);
@@ -181,9 +170,6 @@ public:
 	// !DECL 0x004280f0 BEGIN
 	/* 4280F0 */ uchar CPanelCtor(uint param_1);
 	// !DECL 0x004280f0 END
-	// !DECL 0x00429990 BEGIN
-	/* 429990 */ uchar CDSApp_InitDirectDraw(uint param_1);
-	// !DECL 0x00429990 END
 	// !DECL 0x00429a80 BEGIN
 	/* 429A80 */ uchar CDSApp_RefreshBlitDestRect(int param_1);
 	// !DECL 0x00429a80 END
@@ -224,9 +210,6 @@ public:
 	/* 44877D */ static wchar_t* _wcsrchr(wchar_t* param_1, wchar_t param_2);
 	// !DECL 0x0044877d END
 
-	// !DECL 0x0042a210 BEGIN
-	/* 42A210 */ void CDSApp_OnCreate();
-	// !DECL 0x0042a210 END
 };
 
 STATIC_ASSERT(sizeof(CDSApp) == 0x280);
@@ -241,12 +224,16 @@ struct WIN32_FIND_DATAW {
 };
 STATIC_ASSERT(sizeof(WIN32_FIND_DATAW) == 0x250);
 
+extern "C" __declspec(dllimport) BOOL __stdcall FindNextFileW(HANDLE handle, WIN32_FIND_DATAW* data);
+
 class CDSFileFind {
     CDsString directory;
     WIN32_FIND_DATAW data;
     HANDLE handle;
     bool found;
 public:
+    bool Found() const { return found; }
+    void Next() { found = FindNextFileW(handle, &data) != 0; }
     // !DECL 0x004331e0 BEGIN
     void Close();
     // !DECL 0x004331e0 END
@@ -326,6 +313,9 @@ struct CBulanciConfigStore {
     };
 
     struct ControlProfile { uchar keys[6]; };
+		// !DECL 0x0040a0b0 BEGIN
+		/* 40A0B0 */ void BuildLevelResourceTable();
+		// !DECL 0x0040a0b0 END
     // !DECL 0x00408ff0 BEGIN
     /* 408FF0 */ static int __cdecl CompareLevels(const void* first, const void* second);
     // !DECL 0x00408ff0 END

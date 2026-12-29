@@ -13,7 +13,14 @@
 #include "CDSWav.h"
 #include <string.h>
 #include "CDSScript.h"
+#include "CDSApiException.h"
+#include "CMsgDialog.h"
+#include "CScore.h"
+#include "CDSAudioPlayer.h"
 #include "CDSStrmResInfo.h"
+extern "C" void __cdecl qsort(void*, size_t, size_t, int (__cdecl *)(const void*, const void*));
+
+extern "C" __declspec(dllimport) DWORD __stdcall GetModuleFileNameW(HMODULE, wchar_t*, DWORD);
 
 extern uchar defaultProfiles[4][6];
 extern uchar defaultPrimary[6], defaultSecondary[6];
@@ -66,23 +73,29 @@ void CBulanci::SetCommandLine(const wchar_t*) {
 // !FUNC 0x00401970 END
 
 // !FUNC 0x00401be0 BEGIN
-/* 401BE0-401C30 00050 */
-void CBulanci::CBulanci_StartGameAndShowPostMatchScore(uchar param_1) { STUB_BODY(); }
+/* 401BE0-401CF4 00114 */
+bool CBulanci::StartGameAndShowPostMatchScore() {
+    bool cancelled = false;
+    try {
+        game.CGame_StartGame();
+    } catch (CDSException* error) {
+        cancelled = HandleException(error) == 20;
+    }
+    if (!cancelled) {
+        CScore score(&game);
+        if (score.CDSView_DoModal(this) == 0x8004)
+            _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(DAT_004b3b8c), 0x100, 0x8004, 0, 0);
+        const uchar* lobby = game.LobbySettings();
+        if (!lobby[0] && lobby[1] == lobby[2])
+            showScore = true;
+    }
+    return !cancelled;
+}
 // !FUNC 0x00401be0 END
-
-// !FUNC 0x00401c30 BEGIN
-/* 401C30-401C4B 0001B */
-uchar* CBulanci::Catch_00401c30() { STUB_BODY(); return 0; }
-// !FUNC 0x00401c30 END
-
-// !FUNC 0x00401c59 BEGIN
-/* 401C59-401CF4 0009B */
-bool CBulanci::CBulanci_ShowPostMatchScoreModal() { STUB_BODY(); return 0; }
-// !FUNC 0x00401c59 END
 
 // !FUNC 0x00401d80 BEGIN
 /* 401D80-40214F 003CF */
-CDSStreamStorage* CBulanci::CBulanci_OpenPackStream(void* param_1, void* param_2) { STUB_BODY(); return 0; }
+
 // !FUNC 0x00401d80 END
 
 // !FUNC 0x0040214f BEGIN
@@ -255,16 +268,6 @@ void CBulanci::ReleaseResourceBank(CDSPtrSlotVec* bank) {
 
 // !FUNC 0x004049d0 END
 
-// !FUNC 0x004096d0 BEGIN
-/* 4096D0-4097C5 000F5 */
-void CBulanci::CScore_AllocStaticTextAt(CScoreItem* param_1, int* param_2, int* param_3, uint* param_4, char param_5, char param_6) { STUB_BODY(); }
-// !FUNC 0x004096d0 END
-
-// !FUNC 0x00409bc0 BEGIN
-/* 409BC0-409CCC 0010C */
-void CBulanci::CScore_RenderHighScoreRow(CScoreItem* param_1, int* param_2, int* param_3, char* param_4, char param_5) { STUB_BODY(); }
-// !FUNC 0x00409bc0 END
-
 // !FUNC 0x00409cd0 BEGIN
 /* 409CD0-409F1D 0024D */
 void CBulanciConfigStore::SaveConfigToRegistry() {
@@ -324,7 +327,29 @@ void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
 
 // !FUNC 0x0040a0b0 BEGIN
 /* 40A0B0-40A28E 001DE */
-void CBulanci::CBulanci_BuildLevelResourceTable(CBulanciConfigStore* param_1) { STUB_BODY(); }
+void CBulanciConfigStore::BuildLevelResourceTable() {
+    ClearLevels();
+    EnumerateLevelScripts(static_cast<CDSApp*>(DAT_004b3b88)->resources);
+    wchar_t filename[4096];
+    filename[0] = 0;
+    if (!GetModuleFileNameW(0, filename, 4096))
+        CDSApiException::CDSApiException_ThrowFromGetLastError();
+    wchar_t* separator = wcsrchr(filename, L'\\');
+    if (!separator)
+        CDSApiException::CDSApiException_ThrowFromWin32(10);
+    *separator = 0;
+    CDsString pattern;
+    pattern.Format(L"%s\\*.eap", filename);
+    CDSFileFind files(pattern);
+    while (files.Found()) {
+        CDSStreamReference<IDSStorage> pack(static_cast<CBulanci*>(DAT_004b3b88)->OpenPackStream(files.GetPath(), false, false));
+        if (pack)
+            EnumerateLevelScripts(pack);
+        files.Next();
+    }
+    if (levels.size > 1)
+        qsort(levels.entries, levels.size, sizeof(void*), CompareLevels);
+}
 // !FUNC 0x0040a0b0 END
 
 // !FUNC 0x0040a290 BEGIN
@@ -422,7 +447,12 @@ uchar CBulanci::Catch_00420455() { STUB_BODY(); return 0; }
 
 // !FUNC 0x00422550 BEGIN
 /* 422550-4225FC 000AC */
-void* CBulanci::CDSAudioPlayer_CreateFromResource(uchar* param_1, uint param_2, int param_3, void* param_4, char param_5) { STUB_BODY(); return 0; }
+CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, uint position, IDSEventHandler* receiver, bool loop) {
+    CDSRegisteredObject* resource = static_cast<CBulanci*>(DAT_004b3b88)->game.GetResource(key);
+    CDSAudioSourceRef audio(resource);
+    audio.source->GetSourceInfo();
+    return CDSAudioPlayer::Create(channel, audio.source, position, receiver, loop);
+}
 // !FUNC 0x00422550 END
 
 // !FUNC 0x00423f70 BEGIN
@@ -454,11 +484,6 @@ CShotCounter* CBulanci::CShotCounterCtor(int param_1, uint param_2) { STUB_BODY(
 /* 4280F0-428869 00779 */
 uchar CBulanci::CPanelCtor(uint param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004280f0 END
-
-// !FUNC 0x00429990 BEGIN
-/* 429990-429A3D 000AD */
-uchar CBulanci::CDSApp_InitDirectDraw(uint param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00429990 END
 
 // !FUNC 0x00429a80 BEGIN
 /* 429A80-429AE9 00069 */
@@ -652,14 +677,9 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
 		InstallFactoryDefaults();
 		hydrated = 1;
 	}
-	_Globals::CDSAudio_SetPanPreview(panBinding);
+	CDSAudioPlayer::SetPanPreview(panBinding);
 }
 // !FUNC 0x0040a440 END
-
-// !FUNC 0x0042a210 BEGIN
-/* 42A210-42A324 00114 */
-void CBulanci::CDSApp_OnCreate() { STUB_BODY(); }
-// !FUNC 0x0042a210 END
 
 // !FUNC 0x00437ed0 BEGIN
 /* 437ED0-437F3D 0006D */
@@ -774,3 +794,18 @@ int __cdecl CBulanciConfigStore::CompareLevels(const void* first, const void* se
 CBulanciConfigStore::Level::~Level() {
 }
 // !FUNC 0x004097f0 END
+
+// !FUNC 0x00401a70 BEGIN
+/* 401A70-401AEF 0007F */
+uint CBulanci::HandleException(CDSException* error) {
+    uint code = error->GetErrorCode();
+    if (code != 4 && code != 20) {
+        if (CMsgDialog::ShowModal(error->CDSException_GetMessageW()) == 0x8004)
+            code = 20;
+    }
+    error->objectVtable->release(error);
+    if (code == 20)
+        _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(DAT_004b3b8c), 0x100, 0x8004, 0, 0);
+    return code;
+}
+// !FUNC 0x00401a70 END
