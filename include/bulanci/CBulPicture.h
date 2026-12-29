@@ -5,15 +5,7 @@
 #include "CDSImage.h"
 
 class CBulPicture : public CDSView {
-    struct SurfaceRef {
-        CDSImage::Raster* image;
-        SurfaceRef() : image(0) {}
-        ~SurfaceRef() {
-            if (image)
-                image->Release();
-        }
-    };
-    SurfaceRef surface;
+    CDSImage::RasterRef surface;
     uint palette[256];
     uchar team;
     uchar opacity;
