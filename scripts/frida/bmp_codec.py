@@ -145,7 +145,7 @@ def frame565(rows, width, bits, palette):
     return bytes(frame)
 
 
-def validate(cases, results, raw, displayed, native):
+def validate(cases, results, raw, displayed):
     capture = io.BytesIO(raw)
     canvas = bytearray(FRAME_GUARD * (800 * 600 * 2))
     for i, ((c, source), states) in enumerate(zip(cases, results, strict=True)):
@@ -187,7 +187,7 @@ def validate(cases, results, raw, displayed, native):
             encoded = [capture.read(pitch(w, out_bits)) for _ in range(h)][::-1]
             check("stream end guard", capture.read(len(STREAM_GUARD)), STREAM_GUARD)
             for y, (row, actual) in enumerate(zip(source, encoded)):
-                expected = encoded_row(row, w, bits, 0 if native else fill)
+                expected = encoded_row(row, w, bits, fill)
                 check(f"encoded row {y} with heap fill {fill:#04x}", actual, expected)
         if not c["custom"]:
             if bits == 16:
@@ -265,24 +265,23 @@ def main():
     native = args.native.read_bytes()
     linked = symbols(native, args.native.with_suffix(".map"))
     names = {va: row["symbol"] for va, row in check_matches.submissions().items()}
-    # The two original conversion loops lack exact C++ matches.
-    names[0x4320c0] = "?Deserialize@CDSBmpImage@@UAEXPAVIDSStream@@@Z"
-    names[0x432440] = "?Serialize@CDSBmpImage@@UAEXPAVIDSStream@@@Z"
     original_sites = {key: va - 0x400000 for key, va in SITES.items()}
     linked_sites = {key: linked[names[va]] for key, va in SITES.items()}
     cases = list(fixtures())
     with tempfile.TemporaryDirectory() as tmp:
         original = probe(Path(tmp) / "original", cases, leaf.reference_image(), original_sites)
-        validate(cases, *original, native=False)
+        validate(cases, *original)
         candidate = probe(Path(tmp) / "linked", cases, native, linked_sites)
-        validate(cases, *candidate, native=True)
+        validate(cases, *candidate)
+    if candidate[1] != original[1]:
+        raise ValueError("Serialized BMP data differs between builds")
     if candidate[2] != original[2]:
         raise ValueError("RGB565 renders differ between builds")
     if args.frame:
         args.frame.write_bytes(candidate[2])
     print("Native SHA-256", hashlib.sha256(native).hexdigest())
     print(f"{len(cases)} BMP cases and {sum(map(len, candidate[0]))} displayed RGB565 tiles agree. "
-          "Original temporary padding and unused bits track both heap fills. Native clears them.")
+          "Temporary padding and unused bits track both heap fills in both builds.")
     print("RGB565 SHA-256", hashlib.sha256(candidate[2]).hexdigest())
 
 

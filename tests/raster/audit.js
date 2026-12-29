@@ -19,6 +19,8 @@ function run(data) {
         lut.add(510).readS16() !== -255)
         throw Error('The game blend table is not initialized');
     if (!callbacks.size) {
+        new NativeFunction(dll.getExportByName('UseBlendTable'), 'void',
+            ['pointer'], 'mscdecl')(lut);
         const check = new NativeFunction(dll.getExportByName('CompareImages'), 'int',
             ['pointer'], 'mscdecl');
         const cases = check(base.add(layout.dispatch));

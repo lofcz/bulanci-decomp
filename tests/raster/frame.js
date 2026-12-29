@@ -8,6 +8,10 @@ function run(actors) {
     const dll = scenario === 'original' ? null : Module.load(dllPath);
     let active = false;
     if (dll) {
+        const lut = base.add(layout.lut).readPointer();
+        if (lut.isNull()) throw Error('The game blend table is not initialized');
+        new NativeFunction(dll.getExportByName('UseBlendTable'), 'void',
+            ['pointer'], 'mscdecl')(lut);
         const dispatch = new NativeFunction(dll.getExportByName('BlitImage'), 'void',
             ['pointer','pointer','pointer','pointer','pointer'], 'mscdecl');
         // Compare whole planes, including untouched rows, row padding and the palette.

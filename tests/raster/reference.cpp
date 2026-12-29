@@ -8,9 +8,12 @@ using namespace CDSRasterBlit;
 #include "CDSSimpleException.h"
 #include <string.h>
 
-// The probe never uses the fill lookup table or error dialogs.
+// The original x86 blend loops use the table initialized by CDSApp.
 extern "C" {
     void* DAT_004b84f8;
+    __declspec(dllexport) void __cdecl UseBlendTable(void* table) {
+        DAT_004b84f8 = table;
+    }
 }
 
 void CDSMemoryException::ThrowBadAlloc(uint bytes) { throw bytes; }
