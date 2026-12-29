@@ -4247,14 +4247,14 @@
       "name": "bulanci/CDSAudioBank",
       "measures": {
         "fuzzy_match_percent": 100.0,
-        "total_code": "1413",
-        "matched_code": "1413",
+        "total_code": "1190",
+        "matched_code": "1190",
         "matched_code_percent": 100.0,
         "matched_data_percent": 100.0,
-        "total_functions": 20,
-        "matched_functions": 20,
+        "total_functions": 18,
+        "matched_functions": 18,
         "matched_functions_percent": 100.0,
-        "complete_code": "1413",
+        "complete_code": "1190",
         "complete_code_percent": 100.0,
         "complete_data_percent": 100.0,
         "total_units": 1,
@@ -4263,32 +4263,12 @@
       "sections": [
         {
           "name": ".text",
-          "size": "1413",
+          "size": "1190",
           "fuzzy_match_percent": 100.0,
           "metadata": {}
         }
       ],
       "functions": [
-        {
-          "name": "?Create@CDSAudioPlayer@@SAPAV1@IPAVIDSAudioSource@@HPAVIDSEventHandler@@_N@Z",
-          "size": "164",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static class CDSAudioPlayer * __cdecl CDSAudioPlayer::Create(unsigned int, class IDSAudioSource *, int, class IDSEventHandler *, bool)",
-            "virtual_address": "4334352"
-          },
-          "address": "0"
-        },
-        {
-          "name": "?TriggerBankSample@CDSAudioBank@@SAPAVCDSAudioPlayer@@IPAV1@HHPAVIDSEventHandler@@_N@Z",
-          "size": "59",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static class CDSAudioPlayer * __cdecl CDSAudioBank::TriggerBankSample(unsigned int, class CDSAudioBank *, int, int, class IDSEventHandler *, bool)",
-            "virtual_address": "4334640"
-          },
-          "address": "164"
-        },
         {
           "name": "?ReleaseSampleSlots@CDSAudioBank@@QAEXXZ",
           "size": "54",
@@ -4297,7 +4277,7 @@
             "demangled_name": "public: void __thiscall CDSAudioBank::ReleaseSampleSlots(void)",
             "virtual_address": "4362816"
           },
-          "address": "223"
+          "address": "0"
         },
         {
           "name": "??1SampleReader@CDSAudioBank@@QAE@XZ",
@@ -4307,7 +4287,7 @@
             "demangled_name": "public: __thiscall CDSAudioBank::SampleReader::~SampleReader(void)",
             "virtual_address": "4362880"
           },
-          "address": "277"
+          "address": "54"
         },
         {
           "name": "?GetObjectClassTable@CDSAudioBank@@UAEPAUClassRegEntry@@XZ",
@@ -4317,7 +4297,7 @@
             "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CDSAudioBank::GetObjectClassTable(void)",
             "virtual_address": "4362992"
           },
-          "address": "376"
+          "address": "153"
         },
         {
           "name": "??_ECDSAudioBank@@WM@AEPAXI@Z",
@@ -4327,7 +4307,7 @@
             "demangled_name": "[thunk]: public: virtual void * __thiscall CDSAudioBank::`vector deleting destructor'(unsigned int)",
             "virtual_address": "4363024"
           },
-          "address": "382"
+          "address": "159"
         },
         {
           "name": "??_ECDSAudioBank@@WBE@AEPAXI@Z",
@@ -4337,7 +4317,7 @@
             "demangled_name": "[thunk]: public: virtual void * __thiscall CDSAudioBank::`vector deleting destructor'(unsigned int)",
             "virtual_address": "4363040"
           },
-          "address": "390"
+          "address": "167"
         },
         {
           "name": "??_ECDSAudioBank@@W3AEPAXI@Z",
@@ -4347,7 +4327,7 @@
             "demangled_name": "[thunk]: public: virtual void * __thiscall CDSAudioBank::`vector deleting destructor'(unsigned int)",
             "virtual_address": "4363056"
           },
-          "address": "398"
+          "address": "175"
         },
         {
           "name": "??1CDSAudioBank@@UAE@XZ",
@@ -4357,7 +4337,7 @@
             "demangled_name": "public: virtual __thiscall CDSAudioBank::~CDSAudioBank(void)",
             "virtual_address": "4363232"
           },
-          "address": "406"
+          "address": "183"
         },
         {
           "name": "?CreateObject@CDSAudioBank@@SAPAXXZ",
@@ -4367,7 +4347,7 @@
             "demangled_name": "public: static void * __cdecl CDSAudioBank::CreateObject(void)",
             "virtual_address": "4363376"
           },
-          "address": "542"
+          "address": "319"
         },
         {
           "name": "??_GCDSAudioBank@@UAEPAXI@Z",
@@ -4377,7 +4357,7 @@
             "demangled_name": "public: virtual void * __thiscall CDSAudioBank::`scalar deleting destructor'(unsigned int)",
             "virtual_address": "4363440"
           },
-          "address": "605"
+          "address": "382"
         },
         {
           "name": "?Deserialize@CDSAudioBank@@UAEXPAVIDSStream@@@Z",
@@ -4387,7 +4367,7 @@
             "demangled_name": "public: virtual void __thiscall CDSAudioBank::Deserialize(class IDSStream *)",
             "virtual_address": "4363776"
           },
-          "address": "635"
+          "address": "412"
         },
         {
           "name": "??__E?classInfo@CDSAudioBank@@2UClassRegEntry@@A@@YAXXZ",
@@ -4396,7 +4376,7 @@
           "metadata": {
             "virtual_address": "4703408"
           },
-          "address": "1264"
+          "address": "1041"
         },
         {
           "name": "??__E?referencedLink@CDSAudioBank@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -4405,7 +4385,7 @@
           "metadata": {
             "virtual_address": "4703456"
           },
-          "address": "1298"
+          "address": "1075"
         },
         {
           "name": "??__E?resourceLink@CDSAudioBank@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -4414,7 +4394,7 @@
           "metadata": {
             "virtual_address": "4703504"
           },
-          "address": "1335"
+          "address": "1112"
         },
         {
           "name": "??__E?streamableLink@CDSAudioBank@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -4423,7 +4403,7 @@
           "metadata": {
             "virtual_address": "4703552"
           },
-          "address": "1372"
+          "address": "1149"
         },
         {
           "name": "??__F?classInfo@CDSAudioBank@@2UClassRegEntry@@A@@YAXXZ",
@@ -4432,7 +4412,7 @@
           "metadata": {
             "virtual_address": "4711760"
           },
-          "address": "1409"
+          "address": "1186"
         },
         {
           "name": "??__F?referencedLink@CDSAudioBank@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -4441,7 +4421,7 @@
           "metadata": {
             "virtual_address": "4711776"
           },
-          "address": "1410"
+          "address": "1187"
         },
         {
           "name": "??__F?resourceLink@CDSAudioBank@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -4450,7 +4430,7 @@
           "metadata": {
             "virtual_address": "4711792"
           },
-          "address": "1411"
+          "address": "1188"
         },
         {
           "name": "??__F?streamableLink@CDSAudioBank@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -4459,7 +4439,7 @@
           "metadata": {
             "virtual_address": "4711808"
           },
-          "address": "1412"
+          "address": "1189"
         }
       ],
       "metadata": {
@@ -33773,14 +33753,14 @@
       "name": "bulanci/GameSound",
       "measures": {
         "fuzzy_match_percent": 100.0,
-        "total_code": "164",
-        "matched_code": "164",
+        "total_code": "387",
+        "matched_code": "387",
         "matched_code_percent": 100.0,
         "matched_data_percent": 100.0,
-        "total_functions": 4,
-        "matched_functions": 4,
+        "total_functions": 6,
+        "matched_functions": 6,
         "matched_functions_percent": 100.0,
-        "complete_code": "164",
+        "complete_code": "387",
         "complete_code_percent": 100.0,
         "complete_data_percent": 100.0,
         "total_units": 1,
@@ -33789,7 +33769,7 @@
       "sections": [
         {
           "name": ".text",
-          "size": "164",
+          "size": "387",
           "fuzzy_match_percent": 100.0,
           "metadata": {}
         }
@@ -33806,6 +33786,26 @@
           "address": "0"
         },
         {
+          "name": "?CreatePlayer@GameSound@@YAPAVCDSAudioPlayer@@IPAVIDSAudioSource@@HPAVIDSEventHandler@@_N@Z",
+          "size": "164",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "class CDSAudioPlayer * __cdecl GameSound::CreatePlayer(unsigned int, class IDSAudioSource *, int, class IDSEventHandler *, bool)",
+            "virtual_address": "4334352"
+          },
+          "address": "69"
+        },
+        {
+          "name": "?TriggerBankSample@GameSound@@YAPAVCDSAudioPlayer@@IPAVCDSAudioBank@@HHPAVIDSEventHandler@@_N@Z",
+          "size": "59",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "class CDSAudioPlayer * __cdecl GameSound::TriggerBankSample(unsigned int, class CDSAudioBank *, int, int, class IDSEventHandler *, bool)",
+            "virtual_address": "4334640"
+          },
+          "address": "233"
+        },
+        {
           "name": "?GetPan@GameSound@@YAHPBUtagRECT@@@Z",
           "size": "65",
           "fuzzy_match_percent": 100.0,
@@ -33813,7 +33813,7 @@
             "demangled_name": "int __cdecl GameSound::GetPan(struct tagRECT const *)",
             "virtual_address": "4334848"
           },
-          "address": "69"
+          "address": "292"
         },
         {
           "name": "??__EeffectsBank@GameSound@@YAXXZ",
@@ -33823,7 +33823,7 @@
             "demangled_name": "void __cdecl GameSound::effectsBank::`dynamic initializer'(void)",
             "virtual_address": "4700928"
           },
-          "address": "134"
+          "address": "357"
         },
         {
           "name": "??__FeffectsBank@GameSound@@YAXXZ",
@@ -33833,7 +33833,7 @@
             "demangled_name": "void __cdecl GameSound::effectsBank::`dynamic atexit destructor'(void)",
             "virtual_address": "4711200"
           },
-          "address": "146"
+          "address": "369"
         }
       ],
       "metadata": {
@@ -37350,7 +37350,7 @@
           "address": "13731"
         },
         {
-          "name": "__ehhandler$?Create@CDSAudioPlayer@@SAPAV1@IPAVIDSAudioSource@@HPAVIDSEventHandler@@_N@Z",
+          "name": "__ehhandler$?CreatePlayer@GameSound@@YAPAVCDSAudioPlayer@@IPAVIDSAudioSource@@HPAVIDSEventHandler@@_N@Z",
           "size": "27",
           "fuzzy_match_percent": 100.0,
           "metadata": {
