@@ -245,7 +245,7 @@ public:
 	// 420F8E / 421027 toggle visibility, 41764A suppresses remote rendering.
 	bool invisible;
 	bool unlimitedAmmo;
-	uchar unknown_19a[2];
+	bool invulnerable;
 
 private:
 	// InsertVampires (420550) and InsertOpponent (41F5D0) allocate four slots each.

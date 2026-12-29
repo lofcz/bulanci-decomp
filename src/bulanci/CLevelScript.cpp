@@ -6,6 +6,9 @@
 #include "CGaming.h"
 #include "CAnim.h"
 #include "CBulanek.h"
+#include "CDSAudioBank.h"
+#include "CDSAudioPlayer.h"
+#include "_Globals.h"
 #include "CWeapon.h"
 #include "CObstacle.h"
 #include "CMina.h"
@@ -147,6 +150,130 @@ void CBulanek::OnTimer(uint index) {
     }
 }
 // !FUNC 0x00420b30 END
+
+// !FUNC 0x00420d40 BEGIN
+/* 420D40-4212A4 00564 */
+// Q14: the timer and event handlers share calls to the external player methods.
+// src: reasoned from the arena messages and the tables following 421185.
+void CBulanek::OnEvent(ushort message, uint first, uint second) {
+    switch (message) {
+    case 0xd7:
+        if (IsVisible() && !invulnerable) {
+            bool killed = !IsSpecialSlot() || --hitsRemaining == 0;
+            if (killed)
+                OnDeath(static_cast<uchar>(first >> 8), static_cast<uchar>(first));
+            else
+                *reinterpret_cast<uint*>(second) = 0;
+        } else {
+            *reinterpret_cast<uint*>(second) = 0;
+        }
+        return;
+    case 0xd8: {
+        uchar victim = static_cast<uchar>(first);
+        if (gaming->IsPlayerSlotOccupied(victim)) {
+            ++score;
+            if (victim < 4)
+                ++scoreBySlot[victim];
+            gaming->UpdateScoreHud(this);
+        }
+        return;
+    }
+    case 0xd9:
+        SyncWeaponFromSpawner();
+        return;
+    case 1: {
+        CDSAudioPlayer* sound = reinterpret_cast<CDSAudioPlayer*>(first);
+        if (deathSound == sound) {
+            deathSound = NULL;
+            extraSound = CDSAudioBank::TriggerBankSample(1, NULL, GetDelayedQuipSlot(),
+                _Globals::ComputeSpatialPan(&bounds), this, true);
+            CDSAudioPlayer::PlayAndRelease(extraSound, false);
+        } else if (voice == sound) {
+            voice = NULL;
+        } else if (extraSound == sound) {
+            extraSound = NULL;
+            if (lastAttacker != 0xff) {
+                gaming->SendScriptEvent(lastAttacker, 0xdb, 0, 0);
+                lastAttacker = 0xff;
+            }
+        }
+        return;
+    }
+    case 0xdb:
+        if (IsVisible() && !voice) {
+            voice = CDSAudioBank::TriggerBankSample(1, NULL, GetHitQuipSlot(),
+                _Globals::ComputeSpatialPan(&bounds), this, true);
+            CDSAudioPlayer::PlayAndRelease(voice, false);
+        }
+        return;
+    case 0xee:
+        switch (static_cast<uchar>(first >> 8)) {
+        case 0:
+            if (static_cast<uchar>(first) == slot) {
+                invisible = true;
+                gaming->RetestTraceAreasForEntity(this);
+                Invalidate(NULL, false);
+            }
+            break;
+        case 1:
+            if (static_cast<uchar>(first) == slot)
+                invulnerable = true;
+            break;
+        case 2:
+            if (static_cast<uchar>(first) == slot)
+                unlimitedAmmo = true;
+            break;
+        }
+        return;
+    case 0xef:
+        switch (static_cast<uchar>(first >> 8)) {
+        case 0:
+            if (static_cast<uchar>(first) == slot) {
+                invisible = false;
+                gaming->RetestTraceAreasForEntity(this);
+                Invalidate(NULL, false);
+            }
+            break;
+        case 1:
+            if (static_cast<uchar>(first) == slot)
+                invulnerable = false;
+            break;
+        case 2:
+            if (static_cast<uchar>(first) == slot)
+                unlimitedAmmo = false;
+            break;
+        }
+        return;
+    case 0xf2: {
+        if (!zones[0])
+            return;
+        ushort flags = viewFlags;
+        if ((flags & Visible) && !trackedZone && (flags & Attached)) {
+            trackedZone = reinterpret_cast<DangerZoneNode*>(first);
+            if (CheckSlotMaskCollisions(trackedZone->state & 15, trackedZone->id) &&
+                    SetFacingTrack(trackedZone->id, false)) {
+                if (IsSpecialSlot())
+                    Scheduler_RegisterEventSlot(1, static_cast<uint>(1.0 / (speed / 100.0) * 200.0), EventSlot::TrackTime);
+                else
+                    Scheduler_RegisterEventSlot(1, _Globals::RandomRange(0, 3) * 500, EventSlot::TrackTime);
+            }
+        }
+        return;
+    }
+    case 0xf3:
+        if (trackedZone) {
+            Scheduler_FreeSlotIfLive(1);
+            trackedZone = NULL;
+        }
+        return;
+    case 0x102:
+        TryBotRandomAction();
+        return;
+    default:
+        CGameView::OnEvent(message, first, second);
+    }
+}
+// !FUNC 0x00420d40 END
 
 // !FUNC 0x0041eba0 BEGIN
 /* 41EBA0-41ECA0 00100 */

@@ -958,11 +958,6 @@ void CBulanek::TryBotRandomAction() {
 }
 // !FUNC 0x00420a90 END
 
-// !FUNC 0x00420d40 BEGIN
-/* 420D40-421185 00445 */
-void CBulanek::OnEvent(ushort message, uint first, uint second) { STUB_BODY(); }
-// !FUNC 0x00420d40 END
-
 // !FUNC 0x00422470 BEGIN
 /* 422470-422493 00023 */
 // src: reasoned from the three receiver references released in 41ADB0.
