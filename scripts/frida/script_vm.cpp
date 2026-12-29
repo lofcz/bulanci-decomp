@@ -14,8 +14,8 @@ extern "C" __declspec(noreturn) void __cdecl abort();
 // Supply the allocator and data symbols normally provided by the game.
 extern "C" {
     CDSAllocator DAT_004b7c94;
-    ClassRegEntry DAT_004b82dc(0x3b, 0, 0);
-    uchar DAT_004b7d34, PTR_DAT_004afd18;
+    ClassRegEntry DAT_004b7bfc(1, 0, 0);
+    uchar PTR_DAT_004afd18;
     extern const CDSObject::Vtable CDSObject_vftable = {};
 
     int (__cdecl *baseOpcodes[45])(CDSScript*) = {
