@@ -29,7 +29,10 @@ public:
     IDSStorage* owner;
     CDSRegisteredObject* resource;
 
+    CDSResInfo() : owner(0), resource(0) {}
     explicit CDSResInfo(uint key) : resourceKey(key), classId(0), owner(0), resource(0) {}
+    virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
+    virtual void ReleaseObject() { delete this; }
     void* GetKey() const { return reinterpret_cast<void*>(resourceKey); }
     uint GetType() const { return classId; }
     CDSRegisteredObject* RetainResource();
@@ -56,7 +59,12 @@ public:
 	// !DECL 0x004342c0 BEGIN
 	/* 4342C0 */ virtual void Serialize(IDSStream* stream);
 	// !DECL 0x004342c0 END
+	// !DECL 0x00434900 BEGIN
+	/* 434900 */ static void* CreateObject();
+	// !DECL 0x00434900 END
 
 };
+
+STATIC_ASSERT(sizeof(CDSResInfo) == 0x18);
 
 #endif

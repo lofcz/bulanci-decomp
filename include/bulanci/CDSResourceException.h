@@ -25,6 +25,9 @@ public:
 	// !DECL 0x004344a0 BEGIN
 	/* 4344A0 */ CDSResourceException();
 	// !DECL 0x004344a0 END
+	// !DECL 0x004344d0 BEGIN
+	/* 4344D0 */ static void* CreateObject();
+	// !DECL 0x004344d0 END
 	// !DECL 0x004348e0 BEGIN
 	/* 4348E0 */ void* CDSResourceException_DtorScalar(uint flags);
 	// !DECL 0x004348e0 END

@@ -8,12 +8,10 @@ class CDSStrmResInfo : public CDSResInfo {
     uint storedSize;
 
 public:
+    CDSStrmResInfo() {}
     explicit CDSStrmResInfo(uint key) : CDSResInfo(key) {}
     longlong GetStreamOffset() const { return streamOffset; }
     uint GetStoredSize() const { return storedSize; }
-
-    virtual CDSObject* GetOwner();
-    virtual void ReleaseObject();
 
 	// !DECL 0x00433940 BEGIN
 	/* 433940 */ virtual void Deserialize(IDSStream* stream);
@@ -24,6 +22,11 @@ public:
 	// !DECL 0x00433a90 BEGIN
 	/* 433A90 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00433a90 END
+	// !DECL 0x00433d80 BEGIN
+	/* 433D80 */ static void* CreateObject();
+	// !DECL 0x00433d80 END
 };
+
+STATIC_ASSERT(sizeof(CDSStrmResInfo) == 0x28);
 
 #endif

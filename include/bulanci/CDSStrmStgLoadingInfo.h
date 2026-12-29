@@ -8,6 +8,7 @@ public:
     DWORD threadId;
     uint depth;
 
+    CDSStrmStgLoadingInfo() : depth(0) {}
     explicit CDSStrmStgLoadingInfo(DWORD id) : depth(0) {
         threadId = id;
     }
@@ -15,6 +16,9 @@ public:
 	// !DECL 0x00433db0 BEGIN
 	/* 433DB0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00433db0 END
+	// !DECL 0x004340c0 BEGIN
+	/* 4340C0 */ static void* CreateObject();
+	// !DECL 0x004340c0 END
 };
 
 STATIC_ASSERT(sizeof(CDSStrmStgLoadingInfo) == 0x18);
