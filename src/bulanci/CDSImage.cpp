@@ -340,7 +340,8 @@ int CDSColor::ColorDistanceL1(CDSColor color) const {
 // !FUNC 0x00435c20 END
 
 // !FUNC 0x00435c70 BEGIN
-/* 435C70-435CB7 00047 */
+/* 435C70-435CF8 00088 */
+// The switch includes its jump table at 435CB8 and case index table at 435CD8.
 int IDSImage::MapBitCountToFormat(int bitCount) {
     switch (bitCount) {
     case 1:  return 0;
