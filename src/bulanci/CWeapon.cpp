@@ -18,12 +18,12 @@ namespace {
     };
 
     const WeaponResources weaponResources[CWeapon::KindCount] = {
-        {{0x1010e, 0x1010f, 0x10110, 0x1010d}, 0x100ac, 0x1006c, CWeapon::Silent},
-        {{0x10112, 0x10113, 0x10114, 0x10111}, 0x100a9, 0x100a0, CWeapon::ShotgunPickup},
-        {{0x10116, 0x10117, 0x10118, 0x10115}, 0x100aa, 0x100a3, CWeapon::MinePickup},
-        {{0x1011a, 0x1011b, 0x1011c, 0x10119}, 0x100ab, 0,       CWeapon::Silent},
-        {{0x1011e, 0x1011f, 0x10120, 0x1011d}, 0x100a8, 0x100a2, CWeapon::MachineGunPickup},
-        {{0x10122, 0x10123, 0x10124, 0x10121}, 0x100a7, 0x100a1, CWeapon::RocketPickup}
+        {{0x1010e, 0x1010f, 0x10110, 0x1010d}, CWeapon::PistolIcon, CWeapon::PistolRound, CWeapon::Silent},
+        {{0x10112, 0x10113, 0x10114, 0x10111}, CWeapon::ShotgunIcon, CWeapon::ShotgunShell, CWeapon::ShotgunPickup},
+        {{0x10116, 0x10117, 0x10118, 0x10115}, CWeapon::MineIcon, CWeapon::MineRound, CWeapon::MinePickup},
+        {{0x1011a, 0x1011b, 0x1011c, 0x10119}, CWeapon::DetonatorIcon, 0, CWeapon::Silent},
+        {{0x1011e, 0x1011f, 0x10120, 0x1011d}, CWeapon::MachineGunIcon, CWeapon::MachineGunRound, CWeapon::MachineGunPickup},
+        {{0x10122, 0x10123, 0x10124, 0x10121}, CWeapon::RocketLauncherIcon, CWeapon::RocketRound, CWeapon::RocketPickup}
     };
 }
 
@@ -177,7 +177,7 @@ void CWeapon::DetonatePlayerMines() {
         }
     }
     if (detonated > 0) {
-        player.TM_Play(0);
+        player.TM_Play(false);
         if (detonated == total)
             owner->DecrementWeaponAmmo();
     }

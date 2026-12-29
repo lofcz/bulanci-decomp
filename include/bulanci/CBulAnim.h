@@ -1,5 +1,5 @@
-#ifndef _C_BUL_ANIM
-#define _C_BUL_ANIM
+#ifndef BULANCI_CBULANIM_H
+#define BULANCI_CBULANIM_H
 
 #include "CDSAnim.h"
 

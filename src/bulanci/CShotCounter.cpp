@@ -1,12 +1,13 @@
 #include "CShotCounter.h"
 #include "CDSClassRegistry.h"
+#include "CWeapon.h"
 #include "CDSApp.h"
 
 enum {
     AmmoBackgroundImage = 0x100a6, ReloadBarImage = 0x1007c,
-    PistolRoundImage = 0x1006c, DetonatorImage = 0x100a5
+    DetonatorImage = 0x100a5
 };
-static uint shotImages[] = { AmmoBackgroundImage, ReloadBarImage, PistolRoundImage };
+static uint shotImages[] = { AmmoBackgroundImage, ReloadBarImage, CWeapon::PistolRound };
 
 // !FUNC 0x0047c230 BEGIN
 ClassRegEntry shotCounterClass(CShotCounter::ClassId, &viewClass, CShotCounter::CreateObject);

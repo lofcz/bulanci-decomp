@@ -1,5 +1,5 @@
-#ifndef _C_SHOT_COUNTER
-#define _C_SHOT_COUNTER
+#ifndef BULANCI_CSHOTCOUNTER_H
+#define BULANCI_CSHOTCOUNTER_H
 
 #include "CDSView.h"
 #include "CDSImage.h"

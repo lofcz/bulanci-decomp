@@ -14,9 +14,8 @@ ClassRegEntry bulAnimClass(CBulAnim::ClassId, &dsAnimClass, CBulAnim::Create);
 
 // !FUNC 0x0040afd0 BEGIN
 void CBulAnim::ApplyTeamPalette(uchar color) {
-    enum { PaletteSize = 256 };
-    uint palette[PaletteSize];
-    for (int i = 0; i < PaletteSize; ++i)
+    uint palette[CDSRasterBlit::MaxPaletteEntries];
+    for (int i = 0; i < CDSRasterBlit::MaxPaletteEntries; ++i)
         palette[i] = 0xffffffff;
     CGame::BuildTeamPaletteLut(palette, color);
     IDSBitmap::SetPalette(palette);
