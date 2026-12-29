@@ -1,4 +1,5 @@
 #include "CMina.h"
+#include "CDSClassRegistry.h"
 #include "CBulanek.h"
 #include "CExplosion.h"
 #include "CGaming.h"
@@ -12,6 +13,32 @@ struct MineOffset { int x, y; };
 static const MineOffset mineOffsets[] = {
     {-3, 44}, {27, 33}, {4, 19}, {23, 49}
 };
+
+// !FUNC 0x0047be10 BEGIN
+/* 47BE10-47BE35 00025 */
+ClassRegEntry mineClass(0x816, &DAT_004b3768, CMina::CreateObject);
+// !FUNC 0x0047be10 END
+
+// !FUNC 0x0047e2f0 BEGIN
+/* 47E2F0-47E2F1 00001 */
+// Compiler-generated cleanup for mineClass.
+// !FUNC 0x0047e2f0 END
+
+// !FUNC 0x0047be40 BEGIN
+/* 47BE40-47BE65 00025 */
+CDSInterfaceLink mineUpdated(&mineClass, &DAT_004b7c40,
+    CastClassInterface<CMina, IDSUpdated>);
+// !FUNC 0x0047be40 END
+
+// !FUNC 0x00416570 BEGIN
+/* 416570-416581 00011 */
+// CastClassInterface adjusts a non-null CMina to its IDSUpdated base.
+// !FUNC 0x00416570 END
+
+// !FUNC 0x0047e300 BEGIN
+/* 47E300-47E301 00001 */
+// Compiler-generated cleanup for mineUpdated.
+// !FUNC 0x0047e300 END
 
 // !FUNC 0x00416790 BEGIN
 void CMina::OnShow(uchar shown) {
@@ -30,7 +57,7 @@ CMina::CMina() {}
 // !FUNC 0x0041aa30 BEGIN
 /* 41AA30-41AA36 00006 */
 char** CMina::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b384c);
+    return reinterpret_cast<char**>(&mineClass);
 }
 // !FUNC 0x0041aa30 END
 
@@ -75,7 +102,7 @@ void CMina::QueuePlayback(void* scheduler) {
 // !FUNC 0x0041b210 END
 
 // !FUNC 0x0041bd90 BEGIN
-CMina* CMina::CreateObject() {
+void* CMina::CreateObject() {
     return new CMina;
 }
 // !FUNC 0x0041bd90 END

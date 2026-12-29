@@ -55,7 +55,7 @@ public:
     virtual void QueuePlayback(void* scheduler);
     // !DECL 0x0041b210 END
     // !DECL 0x0041bd90 BEGIN
-    static CMina* CreateObject();
+    static void* CreateObject();
     // !DECL 0x0041bd90 END
     // !DECL 0x0041c010 BEGIN
     virtual ~CMina();
