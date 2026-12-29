@@ -3,6 +3,7 @@
 
 #include <globals.h>
 #include <stdarg.h>
+#include <malloc.h>
 
 class IDSStream;
 
@@ -134,6 +135,33 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CDsString) == 4);
+
+inline uint CDsThreadCodePage() {
+    typedef uint (__stdcall *GetCodePage)();
+    return (*reinterpret_cast<GetCodePage*>(&PTR_AtlGetThreadACPThunk_004afbfc))();
+}
+
+class CDsShortWideConversion {
+public:
+    wchar_t* text;
+    wchar_t buffer[128];
+
+    explicit CDsShortWideConversion(const char* source) : text(buffer) {
+        Convert(source, CDsThreadCodePage());
+    }
+    ~CDsShortWideConversion() throw() {
+        if (text != buffer)
+            free(text);
+    }
+private:
+    CDsShortWideConversion(const CDsShortWideConversion&);
+    CDsShortWideConversion& operator=(const CDsShortWideConversion&);
+// !DECL 0x00401290 BEGIN
+    void Convert(const char* source, uint codePage);
+// !DECL 0x00401290 END
+};
+
+STATIC_ASSERT(sizeof(CDsShortWideConversion) == 0x104);
 
 class CDsWideConversion {
 public:

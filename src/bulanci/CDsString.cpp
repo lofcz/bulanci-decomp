@@ -2,6 +2,7 @@
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
+#include "ATL.h"
 #include "Runtime.h"
 #include "IDSStream.h"
 #include <string.h>
@@ -14,13 +15,6 @@ extern "C" {
     __declspec(dllimport) int __stdcall MultiByteToWideChar(uint codePage, DWORD flags,
         const char* text, int length, wchar_t* output, int capacity);
     __declspec(dllimport) DWORD __stdcall GetLastError();
-}
-
-namespace {
-inline uint ThreadCodePage() {
-    typedef uint (__stdcall *GetCodePage)();
-    return (*reinterpret_cast<GetCodePage*>(&PTR_AtlGetThreadACPThunk_004afbfc))();
-}
 }
 
 inline CDsString::CDsString(int capacity, int length)
@@ -36,7 +30,7 @@ inline CDsString::StringBytes::~StringBytes() {
 }
 
 inline CDsWideConversion::CDsWideConversion(const char* source) : text(buffer) {
-    Convert(source, ThreadCodePage());
+    Convert(source, CDsThreadCodePage());
 }
 
 inline CDsWideConversion::~CDsWideConversion() {
@@ -45,7 +39,7 @@ inline CDsWideConversion::~CDsWideConversion() {
 }
 
 inline CDsNarrowConversion::CDsNarrowConversion(const wchar_t* source) : text(buffer) {
-    reinterpret_cast<_Globals*>(this)->CDsString_WideToMultiByteBuffer(source, ThreadCodePage());
+    reinterpret_cast<_Globals*>(this)->CDsString_WideToMultiByteBuffer(source, CDsThreadCodePage());
 }
 
 inline CDsNarrowConversion::~CDsNarrowConversion() {
@@ -384,25 +378,38 @@ void CDsString::WriteNarrow(IDSStream* stream) const {
 }
 // !FUNC 0x0042e400 END
 
-// !FUNC 0x0042dab0 BEGIN
-void CDsWideConversion::Convert(const char* source, uint codePage) {
+namespace {
+template<int Capacity>
+inline void ConvertToWide(wchar_t*& text, wchar_t (&buffer)[Capacity], const char* source, uint codePage) {
     if (!source) {
         text = 0;
         return;
     }
 
     int length = lstrlenA(source) + 1;
-    _Globals::CDsString_EnsureCapacityWide(reinterpret_cast<int*>(&text), length, buffer, 0x4000);
-    bool failed = !MultiByteToWideChar(codePage, 0, source, length, text, length);
+    ATL::EnsureWideCapacity(&text, length, buffer, Capacity);
+    BOOL failed = !MultiByteToWideChar(codePage, 0, source, length, text, length);
     if (failed) {
         const DWORD insufficientBuffer = 122;
         if (GetLastError() == insufficientBuffer) {
             int capacity = MultiByteToWideChar(codePage, 0, source, length, 0, 0);
-            _Globals::CDsString_EnsureCapacityWide(reinterpret_cast<int*>(&text), capacity, buffer, 0x4000);
+            ATL::EnsureWideCapacity(&text, capacity, buffer, Capacity);
             failed = !MultiByteToWideChar(codePage, 0, source, length, text, capacity);
         }
         if (failed)
             _Globals::ThrowWin32ErrorAsHRESULT();
     }
+}
+}
+
+// !FUNC 0x00401290 BEGIN
+void CDsShortWideConversion::Convert(const char* source, uint codePage) {
+    ConvertToWide(text, buffer, source, codePage);
+}
+// !FUNC 0x00401290 END
+
+// !FUNC 0x0042dab0 BEGIN
+void CDsWideConversion::Convert(const char* source, uint codePage) {
+    ConvertToWide(text, buffer, source, codePage);
 }
 // !FUNC 0x0042dab0 END
