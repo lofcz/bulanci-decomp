@@ -25,6 +25,114 @@ struct PixelOps {
     uint (__cdecl *read)(int x, int y, int stride, const void* plane);
     void (__cdecl *write)(int x, int y, uint color, int stride, void* plane);
 
+#if defined(_MSC_VER) && defined(_M_IX86)
+    // VC8 saves ESI for readers, EDI for writers and EBX for the packed
+    // write mask. Readers return the pixel directly in EAX.
+#define PIXEL_ROW(ptr)                                     \
+    __asm { mov ptr, plane }                               \
+    __asm { mov eax, y }                                   \
+    __asm { imul eax, stride }                             \
+    __asm { add ptr, eax }
+
+    // Indexed pixels start at the high end of each byte. CL holds the
+    // shift needed to bring the selected pixel down to bit zero.
+#define PACKED_PIXEL(ptr)                                  \
+    enum {                                                 \
+        bitShift = Bits == 4 ? 2 : Bits == 2 ? 1 : 0,      \
+        byteShift = 3 - bitShift,                          \
+        lastIndex = 8 / Bits - 1,                          \
+        pixelMask = (1 << Bits) - 1                        \
+    };                                                     \
+    PIXEL_ROW(ptr)                                         \
+    __asm { mov eax, x }                                   \
+    __asm { shr eax, byteShift }                           \
+    __asm { add ptr, eax }                                 \
+    __asm { mov eax, x }                                   \
+    __asm { and eax, lastIndex }                           \
+    __asm { mov ecx, lastIndex }                           \
+    __asm { sub ecx, eax }                                 \
+    if (Bits > 1) __asm { shl ecx, bitShift }
+
+#define BYTE_PIXEL(ptr)                                    \
+    PIXEL_ROW(ptr)                                         \
+    if (Bytes == 4) {                                      \
+        __asm { mov eax, x }                               \
+        __asm { shl eax, 2 }                               \
+        __asm { add ptr, eax }                             \
+    } else {                                               \
+        __asm { add ptr, x }                               \
+        if (Bytes >= 2) __asm { add ptr, x }               \
+        if (Bytes == 3) __asm { add ptr, x }               \
+    }
+
+    template<uint Bits>
+    static uint ReadPacked(int x, int y, int stride, const void* plane) {
+        PACKED_PIXEL(esi)
+        __asm {
+            mov al, [esi]
+            shr eax, cl
+            and eax, pixelMask
+        }
+    }
+
+    template<uint Bits>
+    static void WritePacked(int x, int y, uint color, int stride, void* plane) {
+        PACKED_PIXEL(edi)
+        __asm {
+            mov eax, color
+            and eax, pixelMask
+            shl eax, cl
+            mov ebx, pixelMask
+            shl ebx, cl
+            not ebx
+            mov dl, [edi]
+            and edx, ebx
+            or edx, eax
+            mov [edi], dl
+        }
+    }
+
+    // A 24-bit pixel uses a word and a byte, even at the end of a row.
+    template<uint Bytes>
+    static uint ReadBytes(int x, int y, int stride, const void* plane) {
+        BYTE_PIXEL(esi)
+        if (Bytes == 4) {
+            __asm mov eax, [esi]
+        } else {
+            __asm xor eax, eax
+            if (Bytes == 3) {
+                __asm mov al, [esi + 2]
+                __asm shl eax, 16
+            }
+            if (Bytes == 1) {
+                __asm mov al, [esi]
+            } else {
+                __asm mov ax, [esi]
+            }
+        }
+    }
+
+    template<uint Bytes>
+    static void WriteBytes(int x, int y, uint color, int stride, void* plane) {
+        BYTE_PIXEL(edi)
+        __asm mov eax, color
+        if (Bytes == 4) {
+            __asm mov [edi], eax
+        } else if (Bytes == 1) {
+            __asm mov [edi], al
+        } else {
+            __asm mov [edi], ax
+            if (Bytes == 3) {
+                __asm shr eax, 16
+                __asm mov [edi + 2], al
+            }
+        }
+    }
+
+#undef BYTE_PIXEL
+#undef PACKED_PIXEL
+#undef PIXEL_ROW
+#else
     // Indexed pixels start at the high end of each byte.
     template<uint Bits>
     static uint ReadPacked(int x, int y, int stride, const void* plane) {
@@ -60,6 +168,7 @@ struct PixelOps {
         for (uint i = 0; i < Bytes; ++i)
             pixel[i] = static_cast<uchar>(color >> (8 * i));
     }
+#endif
 };
 
 PixelOps pixelOps_004b0070[CDSRasterBlit::FormatCount] = {
