@@ -80,7 +80,7 @@ CGameTypeDlg::CGameTypeDlg(const CGame* game)
     secondary->AddOption(DialogString(109), 0);
     secondary->AddOption(DialogString(110), 0);
     Attach(secondary);
-    if (!game->config.field86) {
+    if (!game->IsCommitted()) {
         heading->CDSView_DisableWidget();
         secondary->CDSView_DisableWidget();
     }
