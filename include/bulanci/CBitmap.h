@@ -7,31 +7,27 @@
 class CBitmap : public CGameView, public IDSBitmap {
 protected:
     // !DECL 0x00416510 BEGIN
-    // Implicit destructor and interface adjustments.
     // !DECL 0x00416510 END
     // !DECL 0x00419070 BEGIN
     CBitmap();
     // !DECL 0x00419070 END
 public:
+    enum { ClassId = 0x800 };
+
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
-	// !DECL 0x00419120 BEGIN
+    // !DECL 0x00419120 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x00419120 END
     // !DECL 0x00419140 BEGIN
-    // Implicit destructor and interface adjustments.
     // !DECL 0x00419140 END
     // !DECL 0x00419160 BEGIN
-    // Implicit destructor and interface adjustments.
     // !DECL 0x00419160 END
     // !DECL 0x00419170 BEGIN
-    // Implicit destructor and interface adjustments.
     // !DECL 0x00419170 END
     // !DECL 0x00419180 BEGIN
-    // Implicit destructor and interface adjustments.
     // !DECL 0x00419180 END
     // !DECL 0x00419190 BEGIN
-    // Implicit destructor and interface adjustments.
     // !DECL 0x00419190 END
     // !DECL 0x0041a780 BEGIN
     static void* __cdecl CreateObject();

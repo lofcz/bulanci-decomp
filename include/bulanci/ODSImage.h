@@ -5,9 +5,10 @@
 
 class ODSImage {
 public:
-    virtual void OnDirty(CDSImage::Raster* image, const RECT* area, uint flags) = 0;
+    enum { EndOfTrack = 0xffff };
+
+    virtual void OnDirty(CDSImage::Raster* image, const RECT* areas, uint count) = 0;
     // !DECL 0x00416770 BEGIN
-    // 416770, shared default for observers that ignore movement.
     virtual void OnMove(CDSImage::Raster*, const CDSImage::Point*) {}
     // !DECL 0x00416770 END
     virtual void OnTrackSwitch(IDSImage* image, IDSImage* replacement) = 0;
