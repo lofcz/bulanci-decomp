@@ -12,13 +12,34 @@ CGame* __stdcall CStartGame1::CStartGame1_GetEmbeddedCGamePtr() {
 
 // !FUNC 0x0040a860 BEGIN
 /* 40A860-40A8C0 00060 */
-void CStartGame1::CStartGame1_ApplyHostJoinVisibility(void* param_1) { STUB_BODY(); }
+void CStartGame1::CStartGame1_ApplyHostJoinVisibility() {
+    if (!totalPlayers->GetSelected() && !gameType->GetSelected()) {
+        hostJoin->Hide();
+        hostHeader->Hide();
+    } else if (totalPlayers->GetSelected() > localPlayers->GetSelected() || gameType->GetSelected() == 1) {
+        hostJoin->Show();
+        hostHeader->Show();
+    } else {
+        hostJoin->Hide();
+        hostHeader->Hide();
+    }
+}
 // !FUNC 0x0040a860 END
 
 
 // !FUNC 0x0040a970 BEGIN
 /* 40A970-40A9CA 0005A */
-uchar CStartGame1::CStartGame1_ApplyJoinModeVisibility(char param_1) { STUB_BODY(); return 0; }
+void CStartGame1::CStartGame1_ApplyJoinModeVisibility(uchar join) {
+    if (!join) {
+        totalPlayers->Show();
+        totalPlayersHeader->Show();
+    } else {
+        totalPlayersHeader->Hide();
+        totalPlayers->Hide();
+    }
+    ApplyLocalPlayersConstraints();
+    CStartGame1_ApplyHostJoinVisibility();
+}
 // !FUNC 0x0040a970 END
 
 
@@ -37,7 +58,19 @@ void CStartGame1::OnTimer(uint) {
 
 // !FUNC 0x0040ae30 BEGIN
 /* 40AE30-40AE8C 0005C */
-uchar CStartGame1::CStartGame1_OnRadioChange(short param_1, void* param_2, uint param_3) { STUB_BODY(); return 0; }
+void CStartGame1::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second) {
+    if (message == 0xce) {
+        CRadio* sender = reinterpret_cast<CRadio*>(first);
+        if (sender == gameType)
+            CStartGame1_ApplyJoinModeVisibility(gameType->GetSelected());
+        else if (sender == totalPlayers)
+            OnTotalPlayersChange(totalPlayers->GetSelected());
+        else if (sender == localPlayers)
+            OnLocalPlayersChange(localPlayers->GetSelected());
+    } else {
+        CDSView::CDSApp_BroadcastSyntheticEventToChildren(message, first, second);
+    }
+}
 // !FUNC 0x0040ae30 END
 
 // !FUNC 0x0040ae90 BEGIN
@@ -99,16 +132,35 @@ void* CStartGame1::CStartGame1_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); 
 
 // !FUNC 0x0040a8c0 BEGIN
 /* 40A8C0-40A961 000A1 */
-uchar CStartGame1::ApplyLocalPlayersConstraints(int param_1) { STUB_BODY(); return 0; }
+void CStartGame1::ApplyLocalPlayersConstraints()
+{
+    if (!totalPlayers->GetSelected() && !gameType->GetSelected()) {
+        localPlayers->CRadio_SetSelected(0);
+        localPlayers->Hide();
+        localPlayersHeader->Hide();
+    } else {
+        localPlayers->Show();
+        localPlayersHeader->Show();
+        bool restricted = totalPlayers->GetSelected() == 1 && !gameType->GetSelected();
+        localPlayers->SetItemDisabled(2, !restricted);
+        if (localPlayers->GetSelected() == 2 && restricted)
+            localPlayers->CRadio_SetSelected(1);
+    }
+}
 // !FUNC 0x0040a8c0 END
 
 // !FUNC 0x0040a9d0 BEGIN
 /* 40A9D0-40A9E3 00013 */
-uchar CStartGame1::OnTotalPlayersChange(void* param_1) { STUB_BODY(); return 0; }
+void CStartGame1::OnTotalPlayersChange(uchar) {
+    ApplyLocalPlayersConstraints();
+    CStartGame1_ApplyHostJoinVisibility();
+}
 // !FUNC 0x0040a9d0 END
 
 // !FUNC 0x0040a9f0 BEGIN
 /* 40A9F0-40A9F8 00008 */
-uchar CStartGame1::OnLocalPlayersChange(void* param_1) { STUB_BODY(); return 0; }
+void CStartGame1::OnLocalPlayersChange(uchar) {
+    CStartGame1_ApplyHostJoinVisibility();
+}
 // !FUNC 0x0040a9f0 END
 

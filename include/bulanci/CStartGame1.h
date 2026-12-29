@@ -20,16 +20,16 @@ public:
 	/* 401280 */ static CGame* __stdcall CStartGame1_GetEmbeddedCGamePtr();
 	// !DECL 0x00401280 END
 	// !DECL 0x0040a860 BEGIN
-	/* 40A860 */ void CStartGame1_ApplyHostJoinVisibility(void* param_1);
+	/* 40A860 */ void CStartGame1_ApplyHostJoinVisibility();
 	// !DECL 0x0040a860 END
 	// !DECL 0x0040a970 BEGIN
-	/* 40A970 */ uchar CStartGame1_ApplyJoinModeVisibility(char param_1);
+	/* 40A970 */ void CStartGame1_ApplyJoinModeVisibility(uchar join);
 	// !DECL 0x0040a970 END
 	// !DECL 0x0040ae00 BEGIN
 	/* 40AE00 */ virtual void OnTimer(uint index);
 	// !DECL 0x0040ae00 END
 	// !DECL 0x0040ae30 BEGIN
-	/* 40AE30 */ uchar CStartGame1_OnRadioChange(short param_1, void* param_2, uint param_3);
+	/* 40AE30 */ virtual void CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second);
 	// !DECL 0x0040ae30 END
 	// !DECL 0x0040ae90 BEGIN
 	/* 40AE90 */ virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
@@ -63,13 +63,13 @@ public:
 	// !DECL 0x0040f560 END
 
 	// !DECL 0x0040a8c0 BEGIN
-	/* 40A8C0 */ uchar ApplyLocalPlayersConstraints(int param_1);
+	/* 40A8C0 */ void ApplyLocalPlayersConstraints();
 	// !DECL 0x0040a8c0 END
 	// !DECL 0x0040a9d0 BEGIN
-	/* 40A9D0 */ uchar OnTotalPlayersChange(void* param_1);
+	/* 40A9D0 */ void OnTotalPlayersChange(uchar selection);
 	// !DECL 0x0040a9d0 END
 	// !DECL 0x0040a9f0 BEGIN
-	/* 40A9F0 */ uchar OnLocalPlayersChange(void* param_1);
+	/* 40A9F0 */ void OnLocalPlayersChange(uchar players);
 	// !DECL 0x0040a9f0 END
 };
 STATIC_ASSERT(sizeof(CStartGame1) == 0xa8);
