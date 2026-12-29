@@ -25,7 +25,8 @@ if os.name != "nt":
     from verify_crt import PEReader, leaf, require
 
 API = {"main": 0x402680, "created": 0x402B20, "class": 0x42E910, "interface": 0x42E8F0,
-       "link": 0x42E980, "tryCast": 0x42E9A0, "write": 0x42EA20}
+       "link": 0x42E980, "tryCast": 0x42E9A0, "checkedCast": 0x42E9F0,
+       "write": 0x42EA20, "addRef": 0x42EA80}
 SYMBOLS = {
     "classes": (0x4B7BE4, "?head@ClassRegEntry@@2PAU1@A"),
     "interfaces": (0x4B7BE0, "?head@CDSClassRegistry@@2PAU1@A"),
@@ -170,6 +171,8 @@ def graph(trace):
     matrix = {classes[c]: dict(row) for c, row in t["matrix"]}
     require(len(matrix) == 130 and sum(map(len, matrix.values())) == 272, "cast hit count")
     require(t["returns"] == [16, 272], "live primary and interface owner returns")
+    require(t["refPairs"] == sum(len(row) for row in matrix.values() if 1 in row) == 81,
+            "incomplete AddRef and ReleaseObject coverage")
     require(not t["cache"] and not t["writes"], "populated lookup before WinMain")
     r = trace["created"]
     indices = [classes[c] for c in r["writes"]]
@@ -213,6 +216,7 @@ def compare(original, rebuilt, entries, locations):
     print("130 classes, 19 interfaces, 102 links, 127 mapped factories and 3 null factories")
     print("2470 TryCast results matched, including 272 offsets. Class indices", reference["indices"])
     print("16 primary and 272 interface owner calls returned the original receiver")
+    print("272 checked casts and descriptors, 81 AddRef and ReleaseObject pairs matched")
 
 
 def main():

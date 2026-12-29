@@ -39,42 +39,62 @@ function snapshot() {
     // methods only need the vptrs, so this avoids constructing device owners.
     const obj = Memory.alloc(8192);
     const returns = [0, 0];
-    function ownerCall(receiver, slot) {
+    let refPairs = 0;
+    function invoke(receiver, slot, result = 'pointer') {
         const method = receiver.readPointer().add(4 * slot).readPointer();
-        return new NativeFunction(method, 'pointer', ['pointer'], 'thiscall')(receiver);
+        return new NativeFunction(method, result, ['pointer'], 'thiscall')(receiver);
     }
     const cast = new NativeFunction(addr(cfg.tryCast), 'pointer', ['pointer', 'uint'], 'thiscall');
+    const checked = new NativeFunction(addr(cfg.checkedCast), 'pointer', ['pointer', 'uint'], 'thiscall');
+    const addRef = new NativeFunction(addr(cfg.addRef), 'void', ['pointer'], 'thiscall');
     const matrix = [];
     for (const {name, getter, offsets, slot} of cfg.tables) {
         obj.writePointer(addr(offsets[0]));
         if (rva(obj.readPointer().readPointer()) !== getter) throw Error('Wrong getter ' + name);
-        const owner = ownerCall(obj, 0);
+        const owner = invoke(obj, 0);
         // ID 16 is a gap. The high bits in the other ID must not truncate to ID 1.
         for (const id of [16, 0x10001]) {
             if (!cast(obj, id).isNull()) throw Error('Unexpected interface ' + id + ' on ' + name);
         }
         const hits = [];
-        for (const [, id] of interfaces) {
+        for (const [descriptor, id] of interfaces) {
             const p = cast(obj, id);
             if (!p.isNull()) {
                 const offset = p.sub(obj).toUInt32();
-                if (!offset || offset > 8188 || offset % 4 || !(offset in offsets))
+                if (!offset || offset + (id === 1 ? 8 : 4) > 8192 || offset % 4 || !(offset in offsets))
                     throw Error('Invalid cast offset ' + offset + ' on ' + name);
                 p.writePointer(addr(offsets[offset]));
-                if (!ownerCall(p, 1).equals(obj)) throw Error('Wrong owner ' + name + ' ID ' + id);
+                if (!checked(obj, id).equals(p)) throw Error('Checked cast ' + name + ' ID ' + id);
+                if (rva(invoke(p, 0)) !== descriptor) throw Error('Descriptor ' + name + ' ID ' + id);
+                if (!invoke(p, 1).equals(obj)) throw Error('Wrong owner ' + name + ' ID ' + id);
                 returns[1]++;
                 hits.push([id, offset]);
+            }
+        }
+        // AddRef follows GetOwner and CheckedCast(1) from any sibling.
+        // Only release the extra reference, keeping scratch storage alive.
+        const referenced = hits.find(([id]) => id === 1);
+        if (referenced) {
+            const count = obj.add(referenced[1] + 4);
+            count.writeS32(1);
+            for (const [id, offset] of hits) {
+                const p = obj.add(offset);
+                addRef(p);
+                if (count.readS32() !== 2) throw Error('AddRef ' + name + ' ID ' + id);
+                invoke(p, 2, 'void');
+                if (count.readS32() !== 1) throw Error('Release ' + name + ' ID ' + id);
+                refPairs++;
             }
         }
         const concrete = !owner.add(12).readPointer().isNull();
         if (Boolean(slot) !== (concrete && hits.length === 0)) throw Error('Owner slot ' + name);
         if (slot) {
-            if (!ownerCall(obj, slot).equals(obj)) throw Error('Wrong primary owner ' + name);
+            if (!invoke(obj, slot).equals(obj)) throw Error('Wrong primary owner ' + name);
             returns[0]++;
         }
         matrix.push([rva(owner), hits]);
     }
-    send({phase: 'main', order, classes, interfaces, cache, matrix, writes, registered, returns});
+    send({phase: 'main', order, classes, interfaces, cache, matrix, writes, registered, returns, refPairs});
 }
 
 for (const type of ['class', 'interface', 'link']) {
