@@ -1,7 +1,7 @@
 #include "CLevelList.h"
 #include "CDSApp.h"
 #include "CListBoxItem.h"
-#include "_Globals.h"
+#include "CDSFont.h"
 
 // !FUNC 0x0040b0c0 BEGIN
 /* 40B0C0-40B11B 0005B */
@@ -26,7 +26,7 @@ void CLevelList::RenderItem(const RECT& bounds, const CListBoxItem* item) {
     const wchar_t* text = item->Text() ? item->Text() : *reinterpret_cast<const wchar_t* const*>(&PTR_DAT_004ae7a8);
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
     CDSImage::Raster* raster = app->GetBackBuffer();
-    reinterpret_cast<_Globals*>(font.value)->TextShaper_LayOutAndRender(
+    font.value->LayOutAndRender(
         text, &area, raster, &style.flags);
     style.color = 0xffffffff;
 }
