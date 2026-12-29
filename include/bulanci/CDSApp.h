@@ -31,7 +31,11 @@ class CDSApp : public CDSView {
 public:
     int mousePosition[2];
 private:
-    uchar unknownF8[0x254 - 0xf8];
+    uchar unknownF8[0x100 - 0xf8];
+public:
+    uchar keyState[256];
+private:
+    uchar unknown200[0x254 - 0x200];
     DirtyRectList pendingRects;
     DirtyRectList dirtyRects;
 
