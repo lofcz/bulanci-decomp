@@ -259,11 +259,6 @@ uchar CBulanci::Catch_0041408a() { STUB_BODY(); return 0; }
 uchar CBulanci::CDSView_OnMouseStub() { STUB_BODY(); return 0; }
 // !FUNC 0x00416770 END
 
-// !FUNC 0x00416a70 BEGIN
-/* 416A70-416A87 00017 */
-uchar CBulanci::CBulanci_CopyNetSessionFields(uint param_1, CDSDirectPlay* param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x00416a70 END
-
 // !FUNC 0x0041b390 BEGIN
 /* 41B390-41B3AD 0001D */
 uchar CBulanci::CBulanci_RegisterPlayerAndRespawn(CBulanek* param_1) { STUB_BODY(); return 0; }
@@ -454,51 +449,6 @@ uchar CBulanci::CBulanci_PollEventsAndRunFrame(uchar param_1) { STUB_BODY(); ret
 /* 42C540-42C57B 0003B */
 uchar CBulanci::CDSView_AdjustAnchoredEdge(int* param_1, int param_2, int param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x0042c540 END
-
-// !FUNC 0x0042d310 BEGIN
-/* 42D310-42D329 00019 */
-uint CBulanci::CBulanci_NormalizePathForExistenceCheck(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042d310 END
-
-// !FUNC 0x0042d330 BEGIN
-/* 42D330-42D34B 0001B */
-uint CBulanci::CBulanci_GetPathSuffixCompareIndex(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042d330 END
-
-// !FUNC 0x0042d8c0 BEGIN
-/* 42D8C0-42D967 000A7 */
-CDSFileStream* CBulanci::CBulanci_CreateCDSFileStream(void* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042d8c0 END
-
-// !FUNC 0x0042d970 BEGIN
-/* 42D970-42DAA3 00133 */
-uchar CBulanci::CBulanci_AssignTempPathWithTrailingBackslash(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042d970 END
-
-// !FUNC 0x0042e6c0 BEGIN
-/* 42E6C0-42E729 00069 */
-uchar CBulanci::PackTimeToDword(uint* param_1, uint param_2, uint param_3, uint param_4) { STUB_BODY(); return 0; }
-// !FUNC 0x0042e6c0 END
-
-// !FUNC 0x0042e730 BEGIN
-/* 42E730-42E76A 0003A */
-int CBulanci::CBulanci_PackedTimeToMs(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042e730 END
-
-// !FUNC 0x0042e850 BEGIN
-/* 42E850-42E878 00028 */
-uchar CBulanci::CBulanci_PackTimeDwordFromSystemTime(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042e850 END
-
-// !FUNC 0x0042e880 BEGIN
-/* 42E880-42E8A2 00022 */
-uchar CBulanci::CBulanci_SetDateFromShortFields(ushort* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042e880 END
-
-// !FUNC 0x0042e8b0 BEGIN
-/* 42E8B0-42E8E3 00033 */
-uchar CBulanci::BuildLocalDateTime(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042e8b0 END
 
 
 
