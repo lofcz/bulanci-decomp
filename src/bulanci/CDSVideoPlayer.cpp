@@ -20,6 +20,14 @@ CDSInterfaceLink videoPlayerUpdated(&videoPlayerClass, &DAT_004b7c40,
 // VC8 generates the exit callback for videoPlayerUpdated.
 // !FUNC 0x0047ec10 END
 
+// !FUNC 0x0047d7b0 BEGIN
+CDSClassRegistry DAT_004b836c(14); // IDSVideoSource
+// !FUNC 0x0047d7b0 END
+
+// !FUNC 0x0047ec20 BEGIN
+// VC8 generates the exit callback for the video source interface.
+// !FUNC 0x0047ec20 END
+
 // !FUNC 0x00439f50 BEGIN
 /* 439F50-439FB4 00064 */
 void* __cdecl CDSVideoPlayer::CreateObject() {
