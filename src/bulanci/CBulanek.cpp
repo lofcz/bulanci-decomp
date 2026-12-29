@@ -152,7 +152,7 @@ bool CBulanek::IsLocalPlayer() const {
 
 // !FUNC 0x00417260 BEGIN
 void CBulanek::ArmTeleportTimer() {
-    if (slot > GameSlot::LastPlayer && !IsVampireSlot() && !IsScriptOpponentSlot()) {
+    if (IsBotSlot()) {
         Scheduler_SetEventDelayMs(TeleportTimer, (rand() * 11 / (RAND_MAX + 1) + 5) * 1000);
         Scheduler_SetEventLastFireMs(TeleportTimer, -1);
         if (Scheduler_GetEventSlot(TeleportTimer)->flags & EventSlot::Suspended)
@@ -180,9 +180,8 @@ void CBulanek::ArmSpecialSlotTimers() {
 void CBulanek::OnShow(uchar shown) {
     CDSView::OnShow(shown);
     if (shown) {
-        if (slot < GameSlot::PlayerCount) {
+        if (slot < GameSlot::PlayerCount)
             color = game->GetPlayerColor(GetSlot());
-        }
         CGame::BuildTeamPaletteLut(static_cast<uint*>(image->GetPaletteBuffer()), color);
         ArmTeleportTimer();
         ArmSpecialSlotTimers();
@@ -265,13 +264,13 @@ bool CBulanek::AdaptDisplayRect(CDSRect* rect) {
 
 // !FUNC 0x00417640 BEGIN
 void CBulanek::Render() {
-    enum { OverrideOpacity = 4 };
+    enum { OverrideOpacity = 4, InvisibleOpacity = 0x303030 };
     uint options[5];
     options[0] = 0;
     if (invisible) {
         if (!IsLocalPlayer() || (game->PlayerCount() == 1 && slot))
             return;
-        options[1] = 0x303030;
+        options[1] = InvisibleOpacity;
         options[0] |= OverrideOpacity;
     }
     if (!invisible && opacity != 100) {
@@ -287,35 +286,35 @@ void CBulanek::Render() {
     case GameDirection::Left:
     case GameDirection::Right:
         if (player.CurrentTrack() == GameDirection::Left)
-            destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y + size.y / 2 - 7);
+            destination.SetSize(size.x, size.y / 2 - 7);
         else
-            destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y + size.y / 2 + 5);
+            destination.SetSize(size.x, size.y / 2 + 5);
         source.topLeft.Set(0, 0);
         source.bottomRight.y = destination.bottomRight.y - destination.topLeft.y;
         source.bottomRight.x = destination.bottomRight.x - destination.topLeft.x;
         canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, source.AsRect(), options);
         break;
     case GameDirection::Up:
-        destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y + size.y);
+        destination.SetSize(size.x, size.y);
         canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, NULL, options);
         break;
     }
 
     body.topLeft.Set(screenBounds.left + collisionOffset.x, screenBounds.top + collisionOffset.y);
-    body.bottomRight.Set(body.topLeft.x + image->dimensions.x, body.topLeft.y + image->dimensions.y);
+    body.SetSize(image->dimensions.x, image->dimensions.y);
     canvas->BlitDispatch(body.AsRect(), image, NULL, options);
 
     switch (player.CurrentTrack()) {
     case GameDirection::Left:
     case GameDirection::Right:
         destination.topLeft.y += source.bottomRight.y;
-        destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y - source.bottomRight.y + size.y);
+        destination.SetSize(size.x, size.y - source.bottomRight.y);
         source.topLeft.y = source.bottomRight.y;
         source.bottomRight.y = size.y;
         canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, source.AsRect(), options);
         break;
     case GameDirection::Down:
-        destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y + size.y);
+        destination.SetSize(size.x, size.y);
         canvas->BlitDispatch(destination.AsRect(), weapon->currentImage, NULL, options);
         break;
     }
@@ -383,10 +382,22 @@ bool CBulanek::CheckSlotCollision(uchar targetSlot, int direction) {
     target->GetWorldCollisionRect(&gap);
     GetWorldCollisionRect(&actor);
     switch (direction) {
-    case GameDirection::Up: gap.top = gap.bottom; gap.bottom = actor.top; break;
-    case GameDirection::Down: gap.bottom = gap.top; gap.top = actor.bottom; break;
-    case GameDirection::Left: gap.left = gap.right; gap.right = actor.left; break;
-    case GameDirection::Right: gap.right = gap.left; gap.left = actor.right; break;
+    case GameDirection::Up:
+        gap.top = gap.bottom;
+        gap.bottom = actor.top;
+        break;
+    case GameDirection::Down:
+        gap.bottom = gap.top;
+        gap.top = actor.bottom;
+        break;
+    case GameDirection::Left:
+        gap.left = gap.right;
+        gap.right = actor.left;
+        break;
+    case GameDirection::Right:
+        gap.right = gap.left;
+        gap.left = actor.right;
+        break;
     }
     switch (direction) {
     case GameDirection::Up:
@@ -402,8 +413,8 @@ bool CBulanek::CheckSlotCollision(uchar targetSlot, int direction) {
     }
     const CDSRect initial = gap;
     CGameView* hits[64];
-    CGaming* world = gaming;
-    int count = world->CExplosion_CollectEntitiesInBlastRect(&gap, hits, 1);
+    CGaming* arena = gaming;
+    int count = arena->CExplosion_CollectEntitiesInBlastRect(&gap, hits, true);
     for (int i = 0; i < count; ++i) {
         CDSRect hit(0, 0, 0, 0);
         hits[i]->GetWorldCollisionRect(&hit);
@@ -464,20 +475,20 @@ bool CDSRect::Overlaps(const RECT& other) const {
 
 // !FUNC 0x00418300 BEGIN
 CGameView* CGaming::SpatialQuery(const CDSRect& proposed, const CDSRect& previous, CDSRect* overlap,
-                                 bool includePrevious, bool excludeFlagged) {
-    CGameView* view = static_cast<CGameView*>(entityRoot->children.GetFirst());
+                                 bool includePrevious, bool ignoreFireThrough) {
+    CGameView* view = static_cast<CGameView*>(entityRoot->GetFirstChild());
     while (view) {
         if (view->active) {
             view->GetWorldCollisionRect(overlap);
             CDSRect clipped = proposed;
             if (!clipped.Intersect(*overlap).IsEmpty() &&
                 (includePrevious || !previous.Overlaps(*overlap)) &&
-                (!excludeFlagged || !view->fireThrough))
+                (!ignoreFireThrough || !view->fireThrough))
                 return view;
         }
         view = static_cast<CGameView*>(view->nextSibling());
     }
-    return 0;
+    return NULL;
 }
 // !FUNC 0x00418300 END
 
@@ -614,12 +625,12 @@ void CBulanek::QueuePlayback(void* scheduler) {
 bool CBulanek::StepMovementAndCollision() {
     const CDSImage::Point& weaponSize = weapon->currentImage->dimensions;
     const CDSImage::Point& bodySize = image->dimensions;
-    CDSRect weaponRect(0, 0, weaponSize.x, weaponSize.y);
+    CDSRect frameBounds(0, 0, weaponSize.x, weaponSize.y);
     CDSRect bodyRect(0, 0, bodySize.x, bodySize.y);
     CDSRect composite(0, 0, 0, 0);
     CDSRect previousCollision(0, 0, 0, 0);
     bodyRect.Offset(weapon->origin.x - origin.x, weapon->origin.y - origin.y);
-    composite = weaponRect;
+    composite = frameBounds;
     composite.Union(bodyRect);
 
     CDSImage::Point nextOffset(bodyRect.left - composite.left, bodyRect.top - composite.top);
@@ -635,7 +646,7 @@ bool CBulanek::StepMovementAndCollision() {
     CopyCollisionRectLocal(&previousCollision);
     collisionOffset = nextOffset;
     movement.Set(0, 0);
-    CopyCollisionRectLocal(&weaponRect);
+    CopyCollisionRectLocal(&frameBounds);
     OffsetCollisionRectByFacing(&bounds, &previousCollision, previousFacing);
     previousFacing = player.CurrentTrack();
     if (player.IsSuspended()) {
@@ -644,8 +655,8 @@ bool CBulanek::StepMovementAndCollision() {
         else
             facingAxis = composite.top;
     }
-    OffsetCollisionRectByFacing(&composite, &weaponRect, previousFacing);
-    ClampMoveRectByCollision(bounds, composite, weaponRect, previousCollision);
+    OffsetCollisionRectByFacing(&composite, &frameBounds, previousFacing);
+    ClampMoveRectByCollision(bounds, composite, frameBounds, previousCollision);
     if (!AdaptDisplayRect(&composite))
         Invalidate(NULL, false);
     return true;
@@ -660,7 +671,7 @@ void CBulanek::OnDirty(CDSImage::Raster*, const RECT*, uint) {
 
 // !FUNC 0x0041db00 BEGIN
 bool CBulanek::TeleportTo(int x, int y, bool force) {
-    if (death || teleporting || !gaming || gaming->MissingFlags(Modal) || !(viewFlags & Visible))
+    if (death || teleporting || !gaming || gaming->MissingFlags(Modal) || !IsVisible())
         return false;
     bool started = gaming->CreateTeleportPair(this, x, y, force);
     if (started) {
@@ -796,8 +807,7 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
         arena->CGaming_AddEntity(risingGhost, GameLayer::ByDepth);
     }
     FinishTeleport();
-    if (slot > GameSlot::LastPlayer && !IsVampireSlot() && !IsScriptOpponentSlot() &&
-            !(Scheduler_GetEventSlot(TeleportTimer)->flags & EventSlot::Suspended))
+    if (IsBotSlot() && !(Scheduler_GetEventSlot(TeleportTimer)->flags & EventSlot::Suspended))
         Scheduler_SuspendSlot(TeleportTimer);
     if (!zones[GameDirection::Left] && IsLocalPlayer() && weapon->kind != CWeapon::Pistol)
         EquipWeapon(CWeapon::Pistol);
@@ -853,7 +863,7 @@ void CBulanek::UpdateFacingAxisAfterTeleport() {
 
 // !FUNC 0x004208c0 BEGIN
 void CBulanek::TriggerPrimaryActionAndBroadcast() {
-    if (!(viewFlags & Visible))
+    if (!IsVisible())
         return;
     CWeapon* current = weapon;
     if (current->player.IsSuspended()) {
@@ -892,8 +902,7 @@ void CBulanek::TryBotRandomAction() {
     CWeapon* current = weapon;
     if (!current->player.IsSuspended())
         return;
-    if (rand() * 13 / (RAND_MAX + 1) == 0 &&
-            !player.IsSuspended()) {
+    if (rand() * 13 / (RAND_MAX + 1) == 0 && !player.IsSuspended()) {
         ApplyAction(player.CurrentTrack(), false);
         return;
     }

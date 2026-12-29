@@ -138,7 +138,8 @@ public:
     virtual RECT* GetWorldCollisionRect(RECT* rect) const;
     // !DECL 0x004195c0 END
     // !DECL 0x004195f0 BEGIN
-    void ClampMoveRectByCollision(const CDSRect& previous, CDSRect& proposed, CDSRect& hitbox, const CDSRect& previousHitbox);
+    void ClampMoveRectByCollision(const CDSRect& previous, CDSRect& proposed,
+        CDSRect& hitbox, const CDSRect& previousHitbox);
     // !DECL 0x004195f0 END
     // !DECL 0x004197b0 BEGIN
     bool SetFacingTrack(int direction, bool play);
@@ -249,6 +250,9 @@ private:
     bool unlimitedAmmo;
     bool invulnerable;
 
+    bool IsBotSlot() const {
+        return slot > GameSlot::LastPlayer && !IsVampireSlot() && !IsScriptOpponentSlot();
+    }
     bool IsVampireSlot() const {
         return slot >= GameSlot::Vampire && slot < GameSlot::Vampire + GameSlot::PlayerCount;
     }
