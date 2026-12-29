@@ -1,71 +1,66 @@
-// Compare each original call with the probe on identical input, presenting
-// the probe result. Keep the saved function pointers alive through the frame.
+// Compare retail and rebuilt IDSImage::BlitDispatch on the same live image.
+// The game keeps ownership of both images and their clipped rectangles.
 function run(actors) {
     const base = Process.mainModule.base;
-    const table = base.add(0xb08c8);
-    const changed = [];
-    const counts = {};
-    let buttons = 0, capture = null, thread = null, failed = false;
+    const counts = {}, changed = {};
+    let buttons = 0, capture = null, thread = null, rendered = false;
     const training = scenario === 'training';
     const dll = scenario === 'original' ? null : Module.load(dllPath);
-    const getTable = dll && new NativeFunction(dll.getExportByName('GetTable'), 'pointer',
-        ['uint'], 'mscdecl');
-    let installed = false, rendered = false;
-
-    function compare(index, original, rebuilt, args) {
-        const [dst, , out, , , dp] = args;
-        const bytes = index % 8 - 2;
-        const left = dst.readS32(), top = dst.add(4).readS32();
-        const width = dst.add(8).readS32() - left;
-        const height = dst.add(12).readS32() - top;
-        const span = (height - 1) * dp;
-        const first = out.add(dp * top + left * bytes + Math.min(0, span));
-        // The opaque 4-bit to BGR24 kernel also touches the byte after the run.
-        const spill = index === 2 * 8 + 5 ? 1 : 0;
-        const length = Math.abs(span) + width * bytes + spill;
-        if (width <= 0 || height <= 0) throw Error('Empty dispatch');
-        const before = first.readByteArray(length);
-        original(...args);
-        const expected = Checksum.compute('sha256', first.readByteArray(length));
-        first.writeByteArray(before);
-        rebuilt(...args);
-        if (Checksum.compute('sha256', first.readByteArray(length)) !== expected)
-            throw Error('Different destination at slot ' + index);
-        counts[index] = (counts[index] || 0) + 1;
-    }
-
+    let active = false;
     if (dll) {
-        const tails = [['pointer'], ['uint'], ['uint','uint'],
-                       ['uint','pointer','int'], ['uint','pointer','int','uint']];
-        for (let i = 0; i < 320; ++i) {
-            const cell = table.add(i * 4);
-            const address = cell.readPointer();
-            if (address.isNull()) continue;
-            const sig = ['pointer','pointer','pointer','pointer','int','int','pointer']
-                .concat(tails[Math.floor(i / 64)]);
-            const original = new NativeFunction(address, 'void', sig, 'mscdecl');
-            const target = getTable(Math.floor(i / 64)).add((i % 64) * 4).readPointer();
-            const rebuilt = new NativeFunction(target, 'void', sig, 'mscdecl');
-            const callback = new NativeCallback(function (...args) {
-                try { compare(i, original, rebuilt, args); }
-                catch (e) { failed = true; send({type:'failure', error:String(e)}); }
-            }, 'void', sig, 'mscdecl');
-            changed.push({cell, address, callback});
-        }
-        if (changed.length !== 112) throw Error('Unexpected game tables');
-        function install() {
-            if (installed) return;
-            for (const entry of changed) entry.cell.writePointer(entry.callback);
-            installed = true;
-            send({type:"progress", step:"Installed callbacks"});
-        }
+        const dispatch = new NativeFunction(dll.getExportByName('BlitImage'), 'void',
+            ['pointer','pointer','pointer','pointer','pointer'], 'mscdecl');
+        // Compare whole planes, including untouched rows, row padding and the palette.
+        const compare = new NativeFunction(Process.getModuleByName('msvcrt.dll')
+            .getExportByName('memcmp'), 'int', ['pointer','pointer','uint'], 'mscdecl');
+        Interceptor.attach(base.add(0x368d0), {
+            onEnter(args) {
+                if (!active || this.threadId !== thread) return;
+                const image = this.context.ecx;
+                const height = image.add(8).readS32();
+                const stride = image.add(16).readS32();
+                const data = image.add(28).readPointer();
+                const entries = image.add(52).readS32();
+                const palette = entries > 0 && entries <= 256 ? entries * 4 : 0;
+                if (data.isNull() || height <= 0 || !stride || (stride < 0 && palette))
+                    throw Error('Unexpected image layout');
+                this.size = Math.abs(stride) * height + palette;
+                this.start = data.add(Math.min(0, (height - 1) * stride));
+                this.before = Memory.alloc(this.size);
+                Memory.copy(this.before, this.start, this.size);
+                this.caller = this.returnAddress.sub(base).toString();
+                this.params = [image, args[0], args[1], args[2], args[3]];
+            },
+            onLeave() {
+                if (!this.params) return;
+                const expected = Memory.alloc(this.size);
+                Memory.copy(expected, this.start, this.size);
+                if (compare(expected, this.before, this.size))
+                    changed[this.caller] = (changed[this.caller] || 0) + 1;
+                Memory.copy(this.start, this.before, this.size);
+                try {
+                    dispatch(...this.params);
+                    if (compare(this.start, expected, this.size))
+                        throw Error('Image differs at caller ' + this.caller);
+                    counts[this.caller] = (counts[this.caller] || 0) + 1;
+                } catch (error) {
+                    Memory.copy(this.start, expected, this.size);
+                    send({type:'failure', error:String(error)});
+                }
+            }
+        });
+        Interceptor.attach(base.add(0x2bc00), {
+            onEnter() {
+                if (!capture) {
+                    thread = this.threadId;
+                    active = true;
+                }
+            }
+        });
         if (training) {
-            Interceptor.attach(base.add(0x2bc00), { onEnter: install });
             Interceptor.attach(base.add(0x17640), {
-                onEnter() { if (installed) rendered = true; }
+                onEnter() { if (active) rendered = true; }
             });
-        } else {
-            Interceptor.attach(base.add(0x265e0), { onLeave: install });
         }
     }
 
@@ -80,7 +75,7 @@ function run(actors) {
             if (buffer.add(8).readS32() !== 800 || buffer.add(12).readS32() !== 600 ||
                 buffer.add(16).readS32() !== 4 || buffer.add(20).readS32() !== 1600)
                 throw Error('Expected 800 by 600 RGB565');
-            for (const entry of changed) entry.cell.writePointer(entry.address);
+            active = false;
             capture = buffer.add(32).readPointer().readByteArray(960000);
             thread = this.threadId;
         }
@@ -90,9 +85,11 @@ function run(actors) {
         onEnter() {
             if (!capture || thread !== this.threadId) return;
             const hr = this.context.eax.toInt32();
-            if (hr < 0 || failed || (dll && !Object.keys(counts).length))
+            // Return offsets in CBulanek::Render and CButton::Render.
+            const calls = training ? ['0x177d0', '0x17817', '0x17866', '0x178bc'] : ['0x5732'];
+            if (hr < 0 || (dll && !calls.some(site => changed[site])))
                 throw Error('Frame comparison or presentation failed');
-            send({type:'result', buttons, actors, counts, hr}, capture);
+            send({type:'result', buttons, actors, counts, changed, hr}, capture);
             capture = null;
             thread = null;
         }

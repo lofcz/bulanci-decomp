@@ -32,19 +32,28 @@ Use `RASTER_WINEPREFIX` for a separate configured windowed Wine prefix.
 Set `RASTER_FRAME_DIR` to an existing absolute scratch directory to keep
 the three raw 800 × 600 RGB565 captures.
 
-The live test links the checked COFF object into a temporary DLL. In a
-disposable game copy it runs every input through the original and rebuilt
-dispatch slots using their native signatures. Both results must agree
-with the portable build over the entire record.
+The shared image probe builds a temporary VC8 DLL from the complete
+`CDSImage`, `CDSRasterBlit`, `CDSRect` and allocator units. The table check
+uses the object from that build. A disposable game copy runs every input
+through the original and rebuilt slots. Both results must agree with the
+portable build over the entire record.
 
-Separate launches capture the original and rebuilt menu. Training mode
-enters the local arena and waits for actor rendering before swapping the
-tables at a frame boundary. During each swap the probe runs the original
-callback, restores its input, runs the DLL, compares the written span,
-and leaves the DLL result on screen. The test captures the composed
-backbuffer before unlock and requires successful DirectDraw presentation.
-Independent menu launches can capture different phases of the animated
-Start button, so whole-frame hashes are reported separately.
+A further 182 comparisons use engine-owned images and the full
+`IDSImage::BlitDispatch` path. The probe checks clipped copies and forced
+fallbacks for all 49 format pairs, then keyed, opacity, mask and combined
+blits for each of the 21 direct-color pairs. It compares all allocated
+destination bytes, including palettes, padding and untouched pixels.
+
+Separate launches capture the original menu, the menu with native image
+dispatch and a local training frame. During rendering, each original
+dispatcher call runs first. The probe restores the destination, calls the
+DLL with the same borrowed images and options, compares the complete
+destination plane and leaves the DLL result on screen. Menu and training
+must show a pixel change from a button and an actor call respectively.
+The test captures the composed backbuffer before unlock and requires
+successful DirectDraw presentation. Independent menu launches can capture
+different phases of the animated Start button, so whole-frame hashes are
+reported separately.
 
 ## Pixel conventions
 

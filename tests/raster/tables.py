@@ -5,7 +5,6 @@ import csv
 from pathlib import Path
 import re
 import struct
-import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -88,7 +87,14 @@ def main():
     parser.add_argument("--tsv", type=Path)
     parser.add_argument("--dll", type=Path, help="existing temporary build directory")
     args = parser.parse_args()
-    data = leaf.compile_unit(leaf.ROOT / "src/bulanci/CDSRasterBlit.cpp")
+    if args.dll:
+        sys.path.insert(0, str(leaf.ROOT / "scripts/frida"))
+        import image_probe
+        image_probe.build(leaf, args.dll, "reference", "CDSRasterBlit", {},
+                          adapter=HERE / "reference.cpp", jobs=1)
+        data = (args.dll / "CDSRasterBlit.obj").read_bytes()
+    else:
+        data = leaf.compile_unit(leaf.ROOT / "src/bulanci/CDSRasterBlit.cpp")
     rows = verify(data)
     if args.tsv:
         with args.tsv.open("w") as out:
@@ -96,13 +102,6 @@ def main():
             for i in range(320):
                 address, name = rows.get(4 * i, (0, ""))
                 print(MODES[i // 64][0], i // 8 % 8, i % 8, f"{address:08x}", name, sep="\t", file=out)
-    if args.dll:
-        (args.dll / "raster.obj").write_bytes(data)
-        (args.dll / "reference.obj").write_bytes(leaf.compile_unit(HERE / "reference.cpp"))
-        vc = leaf.MAIN_REPO_ROOT / "tools/msvc8"
-        subprocess.run(["wine", str(vc / "Bin/link.exe"), "/nologo", "/dll",
-                        "/libpath:" + leaf.winpath(vc / "Lib"), "/out:reference.dll",
-                        "reference.obj", "raster.obj", "kernel32.lib"], cwd=args.dll, check=True)
 
 
 if __name__ == "__main__":

@@ -19,6 +19,14 @@ function run(data) {
     if (lut.isNull() || lut.add(510 * 256 * 2 + 510).readS16() !== 255 ||
         lut.add(510).readS16() !== -255)
         throw Error('The game blend table is not initialized');
+    if (!callbacks.size) {
+        const check = new NativeFunction(dll.getExportByName('CompareImages'), 'int',
+            ['pointer'], 'mscdecl');
+        const cases = check(base.add(0x368d0));
+        if (cases !== 182)
+            throw Error('Image dispatch mismatch at mode/slot index ' + (-1 - cases));
+        send({type:'progress', step:cases + ' image dispatch cases passed'});
+    }
     const buffer = Memory.alloc(data.byteLength * 2);
     buffer.writeByteArray(data);
     buffer.add(data.byteLength).writeByteArray(data);

@@ -3,6 +3,67 @@
 using namespace CDSRasterBlit;
 
 #ifdef _WIN32
+#include "CDSImage.h"
+#include "CDSMemoryException.h"
+#include "CDSSimpleException.h"
+#include <string.h>
+
+// The probe never uses the fill lookup table or error dialogs.
+extern "C" {
+    void* DAT_004b84f8;
+}
+
+void CDSMemoryException::ThrowBadAlloc(uint bytes) { throw bytes; }
+void CDSSimpleException::CDSSimpleException_Throw(uint code, uint) { throw code; }
+
+typedef void (__thiscall *RetailBlit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const uint*);
+
+// Use the engine's constructor, allocator, palette layout, mask and destructor.
+// Keep the last destination pixel outside the run for the 4-bit to BGR24 spill.
+extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
+    const IDSImage::Point size(31, 9);
+    const RECT dst = {2, 1, 29, 8}, src = {1, 2, 28, 9};
+    int cases = 0;
+    for (int s = Indexed1; s < Unknown; ++s) {
+        CDSImage source(size, s, false);
+        for (uint i = 0; i < source.ComputeAllocationSize(); ++i)
+            source.pixels.data[i] = static_cast<uchar>(i * 43 + i / 3);
+        for (int d = Indexed1; d < Unknown; ++d) {
+            CDSImage expected(size, d, false), actual(size, d, false);
+            const uint bytes = expected.ComputeAllocationSize();
+            for (int mode = 0; mode < 6; ++mode) {
+                if (d < RGB565 && mode != 0 && mode != 5)
+                    continue;
+                for (uint i = 0; i < bytes; ++i)
+                    expected.pixels.data[i] = static_cast<uchar>(i * 31 + i / 7);
+                memcpy(actual.pixels.data, expected.pixels.data, bytes);
+                const RECT clip = {4, 0, 27, 7};
+                actual.SetClip(clip);
+                expected.SetClip(clip);
+                // Key, opacity, mask and forced fallback override flags.
+                const uint flags[] = {0, 1, 5, 33, 37, 16};
+                uchar maskPlane[31 * 9];
+                for (int j = 0; j < source.GetMaskSize(); ++j)
+                    maskPlane[j] = static_cast<uchar>(j * 17);
+                uint options[] = {flags[mode], 0x757575, source.ReadPixel(4, 3),
+                                  reinterpret_cast<uint>(maskPlane), 0};
+                const uint* opt = mode ? options : 0;
+                retail(&expected, &dst, &source, &src, opt);
+                actual.BlitDispatch(&dst, &source, &src, opt);
+                if (memcmp(expected.pixels.data, actual.pixels.data, bytes))
+                    return -1 - (mode * TableSize + s * FormatCount + d);
+                ++cases;
+            }
+        }
+    }
+    return cases;
+}
+
+extern "C" __declspec(dllexport) void __cdecl BlitImage(
+    IDSImage* destination, const RECT* dst, IDSImage* source, const RECT* src, const uint* options) {
+    destination->BlitDispatch(dst, source, src, options);
+}
+
 // Expose the compiled callback tables to the Frida harness.
 extern "C" __declspec(dllexport) void* __cdecl GetTable(unsigned mode) {
     void* tables[] = {opaque, keyed, opacity, mask, maskOpacity};
