@@ -1,5 +1,16 @@
 #include "CDSAnim.h"
 
+// !FUNC 0x004390d0 BEGIN
+void IDSAnim::SetTimelineActive(uchar repeat) {
+    PauseIfPlaying();
+    playbackFlags &= 2;
+    if (repeat)
+        playbackFlags |= 2;
+    playbackFlags |= 1;
+    player.TM_Play(repeat);
+}
+// !FUNC 0x004390d0 END
+
 // !FUNC 0x00439470 BEGIN
 /* 439470-439508 00098 */
 void* CDSAnim::DefaultCtor(void* param_1, uint param_2) { STUB_BODY(); return 0; }
