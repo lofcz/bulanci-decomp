@@ -1,5 +1,4 @@
 #include "CShot.h"
-#include "_Globals.h"
 #include "CDSApp.h"
 #include "CExplosion.h"
 
@@ -58,7 +57,7 @@ void* __cdecl CShot::CreateObject() {
 // !FUNC 0x00419b40 BEGIN
 /* 419B40-419C98 00158 */
 void CShot::OnTimer(uint) {
-    RECT next = bounds;
+    CDSRect next = bounds;
     switch (facing) {
     case 0:
         next.left -= 40;
@@ -119,7 +118,7 @@ void CShot::OnTimer(uint) {
 /* 41B1D0-41B203 00033 */
 void CShot::QueuePlayback(void* queue) {
     if (!(Scheduler_GetEventSlot(0)->flags & IDSUpdated::EventSlot::Suspended)) {
-        _Globals::Scheduler_EnqueueEvent(queue, 1, reinterpret_cast<uint>(Scheduler_GetEventSlot(0)));
+        PauseEntry::Append(static_cast<CDynPtrArray*>(queue), PauseEntry::Timer, Scheduler_GetEventSlot(0));
     }
 }
 // !FUNC 0x0041b1d0 END
@@ -154,10 +153,9 @@ uchar CShot::TraceCollision(RECT* destination, CDSRect* previous, uchar* result)
 
 // !FUNC 0x0041df60 BEGIN
 /* 41DF60-41E065 00105 */
-void CShot::CDSView_SetRect(int* rect) {
-    RECT* destination = reinterpret_cast<RECT*>(rect);
+void CShot::CDSView_SetRect(CDSRect* destination) {
     CDSRect previousBounds = bounds;
-    CGameView_Update(rect);
+    CGameView_Update(reinterpret_cast<int*>(destination));
     uchar result;
     if (shotType != 0 && shotType < 2) {
         CDSRect oldPellet(0, 0, 0, 0);

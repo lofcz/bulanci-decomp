@@ -68,7 +68,7 @@ public:
 	/* 41DE60 */ uchar TraceCollision(RECT* destination, CDSRect* previous, uchar* result);
 	// !DECL 0x0041de60 END
 	// !DECL 0x0041df60 BEGIN
-	/* 41DF60 */ virtual void CDSView_SetRect(int* rect);
+	/* 41DF60 */ virtual void CDSView_SetRect(CDSRect* destination);
 	// !DECL 0x0041df60 END
 	// !DECL 0x0041edf0 BEGIN
 	/* 41EDF0 */ CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction, uchar owner, uchar kind, const CGaming::BulletFrameSet* custom);
