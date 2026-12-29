@@ -22,6 +22,10 @@ public:
 		bottom = rect.bottom;
 		return *this;
 	}
+	bool operator==(const CDSRect& other) const {
+		return left == other.left && top == other.top &&
+		       right == other.right && bottom == other.bottom;
+	}
 	template<class Point>
 	CDSRect(const RECT* rect, const Point& size) {
 		if (rect) {
@@ -66,6 +70,11 @@ public:
 	// !DECL 0x004032a0 BEGIN
 	/* 4032A0 */ bool IsEmpty() const { return left >= right || top >= bottom; }
 	// !DECL 0x004032a0 END
+	// !DECL 0x00429880 BEGIN
+	/* 429880 */ uint Area() const {
+		return IsEmpty() ? 0 : (right - left) * (bottom - top);
+	}
+	// !DECL 0x00429880 END
 };
 
 STATIC_ASSERT(sizeof(CDSRect) == sizeof(RECT));
