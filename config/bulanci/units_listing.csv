@@ -22,8 +22,10 @@ CDSAudioVideoPlayer,CDSAudioVideoPlayer
 CDSBackBuffer,CDSBackBuffer
 CDSBitmap,CDSBitmap
 CDSBmpImage,CDSBmpImage
+CDSBlit,CDSBlit
 CDSChain,CDSChain
 CDSChained,CDSChained
+CDSClassRegistry,CDSRegisteredObject,CDSClassRegistry
 CDSCollection,CDSCollection
 CDSDirectPlay,CDSDirectPlay
 CDSDirectPlaySender,CDSDirectPlaySender
@@ -49,7 +51,9 @@ CDSMpxDecoder,CDSMpxDecoder
 CDSMpxStream,CDSMpxStream
 CDSObject,CDSObject
 CDSPtrSlotVec,CDSPtrSlotVec
+CDSQueue,CDSQueue
 CDSQueueStream,CDSQueueStream
+CDSRect,CDSRect
 CDSRegKeyException,CDSRegKeyException
 CDSResInfo,CDSResInfo
 CDSResourceException,CDSResourceException
@@ -69,9 +73,12 @@ CDSView,CDSView,_Globals::CDSView
 CDSWav,CDSWav
 CDSWavStream,CDSWavStream
 CDSWorkingThread,CDSWorkingThread
+CDate,CDate
 CDeath,CDeath
 CDeath2,CDeath2
 CDirectKeyb,CDirectKeyb
+CDynPtrArray,CDynPtrArray
+CDsString,CDsString
 CEdit,CEdit
 CExitDlg,CExitDlg
 CExplosion,CExplosion
@@ -132,6 +139,7 @@ CVolume,CVolume
 CWeapon,CWeapon
 CWindow,CWindow
 ODSImage,ODSImage,_Globals::ODSImage
+IDSStream,IDSStream
 Runtime,Runtime::MSVCRT
 _Globals,_Globals
 _LocaleUpdate,_LocaleUpdate

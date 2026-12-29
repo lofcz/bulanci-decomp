@@ -33,11 +33,11 @@ GZipStream::GZipStream(IDSStream* source) {
 }
 
 GZipStream::~GZipStream() {
-	reinterpret_cast<CDSGZipStream*>(this)->CDSGZipStream_dtor();
+	reinterpret_cast<CDSGZipStream*>(this)->CDSGZipStream::~CDSGZipStream();
 }
 
 void GZipStream::read(void* data, uint size) {
-	reinterpret_cast<CDSGZipStream*>(stream())->ReadBytes(data, size);
+	stream()->ReadBytes(data, size);
 }
 }
 // !PROLOGUE END
@@ -140,10 +140,6 @@ uchar* CBulanci::CDSReferenced_GetTypeInfo_Base() {
 }
 // !FUNC 0x00402890 END
 
-// !FUNC 0x004028a0 BEGIN
-/* 4028A0-4028CA 0002A */
-uint CBulanci::CDSView_HitTest(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004028a0 END
 
 // !FUNC 0x004028d0 BEGIN
 /* 4028D0-40298C 000BC */
@@ -455,35 +451,11 @@ uchar CBulanci::CDSView_Invalidate(int* param_1, char param_2) { STUB_BODY(); re
 uchar CBulanci::CBulanci_PollEventsAndRunFrame(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042be90 END
 
-// !FUNC 0x0042c0e0 BEGIN
-/* 42C0E0-42C0FB 0001B */
-uint CBulanci::CDSView_OnKeyUp(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042c0e0 END
 
-// !FUNC 0x0042c100 BEGIN
-/* 42C100-42C11B 0001B */
-uint CBulanci::CDSView_OnChar(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042c100 END
 
-// !FUNC 0x0042c2e0 BEGIN
-/* 42C2E0-42C318 00038 */
-int CBulanci::CDSView_GetDataSize(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042c2e0 END
 
-// !FUNC 0x0042c320 BEGIN
-/* 42C320-42C364 00044 */
-void CBulanci::CDSView_SaveData(int param_1) { STUB_BODY(); }
-// !FUNC 0x0042c320 END
 
-// !FUNC 0x0042c370 BEGIN
-/* 42C370-42C3B4 00044 */
-void CBulanci::CDSView_LoadData(int param_1) { STUB_BODY(); }
-// !FUNC 0x0042c370 END
 
-// !FUNC 0x0042c3e0 BEGIN
-/* 42C3E0-42C426 00046 */
-uint CBulanci::CDSView_IsModalDoneRecursive(uint param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042c3e0 END
 
 // !FUNC 0x0042c540 BEGIN
 /* 42C540-42C57B 0003B */
@@ -600,10 +572,6 @@ uchar CBulanci::RegWriteBinaryStream(uint param_1, int* param_2) { STUB_BODY(); 
 uchar CBulanci::RegQueryBinaryStream(short* name, IDSStream* stream) { STUB_BODY(); return 0; }
 // !FUNC 0x00438160 END
 
-// !FUNC 0x00438f80 BEGIN
-/* 438F80-438F83 00003 */
-uchar CBulanci::CDSView_EmptyHook27() { STUB_BODY(); return 0; }
-// !FUNC 0x00438f80 END
 
 // !FUNC 0x00446550 BEGIN
 /* 446550-4465A6 00056 */

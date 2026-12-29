@@ -67,9 +67,6 @@ public:
 	// !DECL 0x00402890 BEGIN
 	/* 402890 */ uchar* CDSReferenced_GetTypeInfo_Base();
 	// !DECL 0x00402890 END
-	// !DECL 0x004028a0 BEGIN
-	/* 4028A0 */ uint CDSView_HitTest(int* param_1);
-	// !DECL 0x004028a0 END
 	// !DECL 0x004028d0 BEGIN
 	/* 4028D0 */ void CBulanci_DestroyEmbedFields();
 	// !DECL 0x004028d0 END
@@ -256,24 +253,6 @@ public:
 	// !DECL 0x0042be90 BEGIN
 	/* 42BE90 */ uchar CBulanci_PollEventsAndRunFrame(uchar param_1);
 	// !DECL 0x0042be90 END
-	// !DECL 0x0042c0e0 BEGIN
-	/* 42C0E0 */ uint CDSView_OnKeyUp(int param_1);
-	// !DECL 0x0042c0e0 END
-	// !DECL 0x0042c100 BEGIN
-	/* 42C100 */ uint CDSView_OnChar(int param_1);
-	// !DECL 0x0042c100 END
-	// !DECL 0x0042c2e0 BEGIN
-	/* 42C2E0 */ int CDSView_GetDataSize(uchar param_1);
-	// !DECL 0x0042c2e0 END
-	// !DECL 0x0042c320 BEGIN
-	/* 42C320 */ void CDSView_SaveData(int param_1);
-	// !DECL 0x0042c320 END
-	// !DECL 0x0042c370 BEGIN
-	/* 42C370 */ void CDSView_LoadData(int param_1);
-	// !DECL 0x0042c370 END
-	// !DECL 0x0042c3e0 BEGIN
-	/* 42C3E0 */ uint CDSView_IsModalDoneRecursive(uint param_1);
-	// !DECL 0x0042c3e0 END
 	// !DECL 0x0042c540 BEGIN
 	/* 42C540 */ uchar CDSView_AdjustAnchoredEdge(int* param_1, int param_2, int param_3);
 	// !DECL 0x0042c540 END
@@ -343,9 +322,6 @@ public:
 	// !DECL 0x00438160 BEGIN
 	/* 438160 */ uchar RegQueryBinaryStream(short* name, IDSStream* stream);
 	// !DECL 0x00438160 END
-	// !DECL 0x00438f80 BEGIN
-	/* 438F80 */ uchar CDSView_EmptyHook27();
-	// !DECL 0x00438f80 END
 	// !DECL 0x00446550 BEGIN
 	/* 446550 */ uchar InitAlphaBlendLut();
 	// !DECL 0x00446550 END
