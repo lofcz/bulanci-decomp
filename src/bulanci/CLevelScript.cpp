@@ -277,7 +277,11 @@ int CLevelScript::OpStrmSend(CDSScript* script) {
 
 // !FUNC 0x00416d70 BEGIN
 /* 416D70-416D90 00020 */
-int* CLevelScript::CLevelScriptOpExt_SetCommStrm(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSetCommStream(CDSScript* script) {
+    IDSStream* stream = reinterpret_cast<IDSStream*>(script->ReadSubExpr());
+    static_cast<CLevelScript*>(script)->game->SetCommStream(stream);
+    return reinterpret_cast<int>(stream);
+}
 // !FUNC 0x00416d70 END
 
 // !FUNC 0x00416d90 BEGIN
@@ -435,7 +439,12 @@ int CLevelScript::OpEvalSeq3(CDSScript* script) {
 
 // !FUNC 0x00418950 BEGIN
 /* 418950-418980 00030 */
-uint CLevelScript::CLevelScriptOpExt_SpawnAtView(void* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpPlaySlotSound(CDSScript* script) {
+    int sound = script->ReadSubExpr();
+    uchar slot = static_cast<uchar>(script->ReadSubExpr());
+    static_cast<CLevelScript*>(script)->gaming->TriggerLevelScriptSound(slot, sound);
+    return 0;
+}
 // !FUNC 0x00418950 END
 
 // !FUNC 0x00418980 BEGIN

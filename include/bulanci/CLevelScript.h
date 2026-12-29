@@ -112,7 +112,7 @@ public:
 	/* 416D50 */ static int OpStrmSend(CDSScript* script);
 	// !DECL 0x00416d50 END
 	// !DECL 0x00416d70 BEGIN
-	/* 416D70 */ static int* CLevelScriptOpExt_SetCommStrm(CDSScript* param_1);
+	/* 416D70 */ static int OpSetCommStream(CDSScript* script);
 	// !DECL 0x00416d70 END
 	// !DECL 0x00416d90 BEGIN
 	/* 416D90 */ static int CLevelScriptOpExt_IsNet(CDSScript* script);
@@ -154,7 +154,7 @@ public:
 	/* 418920 */ static int OpEvalSeq3(CDSScript* script);
 	// !DECL 0x00418920 END
 	// !DECL 0x00418950 BEGIN
-	/* 418950 */ static uint CLevelScriptOpExt_SpawnAtView(void* param_1);
+	/* 418950 */ static int OpPlaySlotSound(CDSScript* script);
 	// !DECL 0x00418950 END
 	// !DECL 0x00418980 BEGIN
 	/* 418980 */ static int OpSetOpacity(CDSScript* script);
