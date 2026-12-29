@@ -22,7 +22,7 @@ public:
 	/* 41C9A0 */ CTeleportPoint(CBulanek* actor, CGaming* gaming, bool center);
 	// !DECL 0x0041c9a0 END
 	// !DECL 0x0041fed0 BEGIN
-	/* 41FED0 */ virtual void OnFrameTime(CDSImage::Raster* image, uint time);
+	/* 41FED0 */ virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
 	// !DECL 0x0041fed0 END
 };
 STATIC_ASSERT(sizeof(CTeleportPoint) == 0xf8);

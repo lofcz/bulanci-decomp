@@ -71,7 +71,7 @@ public:
 	/* 423900 */ virtual void OnMove(CDSImage::Raster* image, const CDSImage::Point* delta);
 	// !DECL 0x00423900 END
 	// !DECL 0x00423bd0 BEGIN
-	/* 423BD0 */ virtual void OnFrameTime(CDSImage::Raster* image, uint time);
+	/* 423BD0 */ virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
 	// !DECL 0x00423bd0 END
 	// !DECL 0x004238e0 BEGIN
 	/* 4238E0 */ virtual void Deactivate();

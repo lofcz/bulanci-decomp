@@ -48,7 +48,7 @@ void CDeath::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions) 
 // !FUNC 0x00417a90 BEGIN
 /* 417A90-417AE5 00055 */
 // src: RTTI CDeath, ODSImage vtable 482110.
-void CDeath::OnFrameTime(CDSImage::Raster*, uint) {
+void CDeath::OnFrameTime(CDSImage::Raster*, ushort) {
     if (gaming->MissingFlags(Modal))
         return;
     Hide();

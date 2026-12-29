@@ -52,7 +52,7 @@ public:
 	/* 424DC0 */ virtual void OnEvent(ushort message, uint first, uint second);
 	// !DECL 0x00424dc0 END
 	// !DECL 0x00424e10 BEGIN
-	/* 424E10 */ virtual void OnFrameTime(CDSImage::Raster* image, uint time);
+	/* 424E10 */ virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
 	// !DECL 0x00424e10 END
 	// !DECL 0x00425160 BEGIN
 	/* 425160 */ static void* __cdecl CreateObject();

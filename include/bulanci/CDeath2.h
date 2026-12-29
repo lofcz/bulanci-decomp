@@ -13,7 +13,7 @@ public:
 	/* 417AF0 */ virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
 	// !DECL 0x00417af0 END
 	// !DECL 0x00417b10 BEGIN
-	/* 417B10 */ virtual void OnFrameTime(CDSImage::Raster* image, uint time);
+	/* 417B10 */ virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
 	// !DECL 0x00417b10 END
 	// !DECL 0x00419b00 BEGIN
 	/* 419B00 */ virtual ClassRegEntry* GetObjectClassTable();

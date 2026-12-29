@@ -104,10 +104,10 @@ namespace {
                 Record(regions[i].position.y);
             }
         }
-        void OnFrameTime(IDSImage*, uint ms) {
+        void OnFrameTime(IDSImage*, ushort hint) {
             if (stats) ++stats->hints;
             Record(4);
-            Record(ms);
+            Record(hint);
         }
         bool Same(const Observer& other) const {
             return used == other.used && !memcmp(values, other.values, used * sizeof(int));

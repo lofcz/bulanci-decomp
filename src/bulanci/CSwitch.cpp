@@ -123,8 +123,8 @@ void CSwitch::OnEvent(ushort message, uint first, uint second) {
 // !FUNC 0x00424dc0 END
 
 // !FUNC 0x00424e10 BEGIN
-void CSwitch::OnFrameTime(CDSImage::Raster*, uint time) {
-    if (ushort(time) == 0xffff) {
+void CSwitch::OnFrameTime(CDSImage::Raster*, ushort time) {
+    if (time == 0xffff) {
         CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
         if (player.CurrentTrack() == 0) {
             if (!HitTest(app->mousePosition) && !pressed)

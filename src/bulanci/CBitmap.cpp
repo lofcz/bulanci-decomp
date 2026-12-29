@@ -265,11 +265,11 @@ CBitmap::CBitmap(int x, int y, CDSImage::Raster* source)
 // !FUNC 0x004191a0 END
 
 // !FUNC 0x00419280 BEGIN
-void CBitmap::OnFrameTime(CDSImage::Raster*, uint time) {
+void CBitmap::OnFrameTime(CDSImage::Raster*, ushort time) {
     CGaming* game = gaming;
     if (slot == 0xff || !game || game->MissingFlags(Modal))
         return;
-    game->FireBitmapEvent(this, static_cast<ushort>(time));
+    game->FireBitmapEvent(this, time);
 }
 // !FUNC 0x00419280 END
 

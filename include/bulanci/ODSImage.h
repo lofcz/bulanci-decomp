@@ -12,7 +12,7 @@ public:
     // !DECL 0x00416770 END
     virtual void OnTrackSwitch(IDSImage* image, IDSImage* replacement) = 0;
     virtual void OnRegions(CDSImage::Raster*, int, const CDSImage::Region*) {}
-    virtual void OnFrameTime(CDSImage::Raster*, uint) {}
+    virtual void OnFrameTime(CDSImage::Raster*, ushort) {}
 };
 STATIC_ASSERT(sizeof(ODSImage) == 4);
 

@@ -25,7 +25,7 @@ public:
 	/* 41E140 */ void ApplyAreaDamage();
 	// !DECL 0x0041e140 END
 	// !DECL 0x0041efe0 BEGIN
-	/* 41EFE0 */ virtual void OnFrameTime(CDSImage::Raster* image, uint time);
+	/* 41EFE0 */ virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
 	// !DECL 0x0041efe0 END
 };
 

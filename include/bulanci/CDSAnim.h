@@ -60,7 +60,7 @@ public:
     // !DECL 0x0040b880 BEGIN
     // !DECL 0x0040b880 END
     // !DECL 0x004392a0 BEGIN
-    virtual void OnFrameTime(CDSImage::Raster* image, uint time);
+    virtual void OnFrameTime(CDSImage::Raster* image, ushort time);
     // !DECL 0x004392a0 END
     // !DECL 0x00439680 BEGIN
     static void* CreateObject();

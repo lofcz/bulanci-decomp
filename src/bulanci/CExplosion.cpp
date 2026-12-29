@@ -144,8 +144,8 @@ void CExplosion::ApplyAreaDamage() {
 
 // !FUNC 0x0041efe0 BEGIN
 /* 41EFE0-41F00C 0002C */
-void CExplosion::OnFrameTime(CDSImage::Raster*, uint time) {
-    switch (static_cast<ushort>(time)) {
+void CExplosion::OnFrameTime(CDSImage::Raster*, ushort time) {
+    switch (time) {
     case 0:
         ApplyAreaDamage();
         break;

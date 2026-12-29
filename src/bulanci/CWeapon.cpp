@@ -180,10 +180,10 @@ void CWeapon::OnTrackSwitch(IDSImage*, IDSImage* replacement) {
 // !FUNC 0x004212b0 BEGIN
 /* 4212B0-4215AD 002FD */
 // src: reasoned from the animation frame notifications and the mine and projectile constructors.
-void CWeapon::OnFrameTime(CDSImage::Raster*, uint time) {
+void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
     bool teleported = false;
     CGaming::ShotOrigin muzzle;
-    if (kind == 2 && ushort(time) == 0) {
+    if (kind == 2 && time == 0) {
         gaming->CGaming_AddEntity(new CMina(owner), 1);
         owner->DecrementWeaponAmmo();
         if (owner->GetSlot() > 3) {
@@ -191,21 +191,21 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, uint time) {
             teleported = true;
         }
     }
-    if (kind == 4 && ushort(time) < 0xffff) {
+    if (kind == 4 && time < 0xffff) {
         uchar direction = owner->player.CurrentTrack();
         muzzle.x = owner->bounds.left + DAT_004829d0[direction][0];
         muzzle.y = owner->bounds.top + DAT_004829d0[direction][1];
-        gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), uchar(ushort(time) + 3), NULL), 1);
-        PlaySound(ushort(time) < 3 ? 3 : 4);
+        gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), uchar(time + 3), NULL), 1);
+        PlaySound(time < 3 ? 3 : 4);
     }
-    if (kind == 5 && ushort(time) == 0) {
+    if (kind == 5 && time == 0) {
         owner->DecrementWeaponAmmo();
         uchar direction = owner->player.CurrentTrack();
         muzzle.x = owner->bounds.left + DAT_004829b0[direction][0];
         muzzle.y = owner->bounds.top + DAT_004829b0[direction][1];
         gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), 2, NULL), 1);
         PlaySound(7);
-    } else if (ushort(time) == 0xffff) {
+    } else if (time == 0xffff) {
         if (kind > 0 && !owner->GetAmmoForKind(kind) && !gaming->MissingFlags(0x10)) {
             if (owner->IsLocalPlayer())
                 owner->PostEvent(0x200, 0xd9, kind, 0);

@@ -181,7 +181,7 @@ public:
 	/* 436EB0 */ void NotifyRegionList(int length, const Region* regions);
 	// !DECL 0x00436eb0 END
 	// !DECL 0x00436ef0 BEGIN
-	/* 436EF0 */ void BroadcastFrameTimeHint(uint time);
+	/* 436EF0 */ void BroadcastFrameTimeHint(ushort time);
 	// !DECL 0x00436ef0 END
 	// !DECL 0x00436f40 BEGIN
 	/* 436F40 */ void CDSImage_Allocate(int w, int h, int type, char packed, int colors);

@@ -811,7 +811,7 @@ void IDSImage::NotifyRegionList(int length, const Region* regions) {
 
 // !FUNC 0x00436ef0 BEGIN
 /* 436EF0-436F1D 0002D */
-void IDSImage::BroadcastFrameTimeHint(uint time) {
+void IDSImage::BroadcastFrameTimeHint(ushort time) {
     for (int i = subscribers.size; i; )
         SubscriberAt(--i)->OnFrameTime(this, time);
 }

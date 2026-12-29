@@ -59,12 +59,12 @@ CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
 
 // !FUNC 0x0041fed0 BEGIN
 /* 41FED0-41FF8E 000BE */
-void CTeleportPoint::OnFrameTime(CDSImage::Raster*, uint time) {
+void CTeleportPoint::OnFrameTime(CDSImage::Raster*, ushort time) {
     if (centerOnTarget) {
-        if (ushort(time) != 0xffff || gaming->MissingFlags(Modal))
+        if (time != 0xffff || gaming->MissingFlags(Modal))
             return;
         target->FinishTeleport();
-    } else if (ushort(time) == 0) {
+    } else if (time == 0) {
         CDSRect destination(0, 0, 0, 0), actor(0, 0, 0, 0);
         GetWorldCollisionRect(&destination);
         target->GetWorldCollisionRect(&actor);

@@ -60,8 +60,8 @@ void CGunMouse::Activate() {
 
 // !FUNC 0x00423bd0 BEGIN
 /* 423BD0-423C1E 0004E */
-void CGunMouse::OnFrameTime(CDSImage::Raster*, uint time) {
-    if (ushort(time) == 0xffff) {
+void CGunMouse::OnFrameTime(CDSImage::Raster*, ushort time) {
+    if (time == 0xffff) {
         // The original random-range helper uses four fractional bits.
         player.SetCurrentTrack(((rand() * 3 * 16) / 32768) >> 4, 1);
         if (active)

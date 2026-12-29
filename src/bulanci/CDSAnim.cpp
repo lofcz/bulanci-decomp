@@ -68,8 +68,8 @@ void IDSAnim::SetTrack(int track, int flags, uint* palette) {
 // !FUNC 0x004391e0 END
 
 // !FUNC 0x004392a0 BEGIN
-void CDSAnim::OnFrameTime(CDSImage::Raster*, uint time) {
-    if (static_cast<ushort>(time) == 0xffff) {
+void CDSAnim::OnFrameTime(CDSImage::Raster*, ushort time) {
+    if (time == 0xffff) {
         int count = player.TrackCount();
         SetTrack(rand() * count / 32768, -1, 0);
     }
