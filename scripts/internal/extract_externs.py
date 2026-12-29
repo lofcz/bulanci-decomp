@@ -83,6 +83,15 @@ FOOTER = """\
 
 
 DECLARATIONS = {
+    # Storage and resource class descriptors initialized by 42E910.
+    "DAT_004b7cb8": "ClassRegEntry DAT_004b7cb8",
+    "DAT_004b7edc": "ClassRegEntry DAT_004b7edc",
+    "DAT_004b7ef0": "ClassRegEntry DAT_004b7ef0",
+    "DAT_004b7f14": "ClassRegEntry DAT_004b7f14",
+    "DAT_004b7f28": "ClassRegEntry DAT_004b7f28",
+    "DAT_004b81c0": "ClassRegEntry DAT_004b81c0",
+    # Resource IDs for the six pickup kinds selected by 41D240.
+    "DAT_004827f4": "const unsigned int DAT_004827f4[6]",
     # Muzzle offsets indexed by direction. Each row is an x,y displacement.
     "DAT_00482928": "const int DAT_00482928[4][2]",
     "DAT_00482948": "const int DAT_00482948[4][2]",
@@ -120,6 +129,10 @@ DECLARATIONS = {
     "DAT_004b7f04": "CDSClassRegistry DAT_004b7f04",
     "DAT_004b836c": "CDSClassRegistry DAT_004b836c",
     "DAT_004b83c0": "CDSClassRegistry DAT_004b83c0",
+    # CAnim and CGameView class bases, and the IDSUpdated interface.
+    "DAT_004b3768": "ClassRegEntry DAT_004b3768",
+    "DAT_004b3804": "ClassRegEntry DAT_004b3804",
+    "DAT_004b7c40": "CDSClassRegistry DAT_004b7c40",
     # Localized UI strings used by CSetupDlg, CTcpIpConfig and CSessionList.
     "PTR_PTR_004afbbc": "const wchar_t** PTR_PTR_004afbbc",
     # Application instance and main window passed to DirectInput.
