@@ -9,7 +9,7 @@ public:
 	CMsgDialog() {}
 
 	// !DECL 0x0040b760 BEGIN
-	/* 40B760 */ ClassRegEntry* CMsgDialog_GetClassTable();
+	/* 40B760 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040b760 END
 	// !DECL 0x0040be80 BEGIN
 	/* 40BE80 */ CMsgDialog(CDsString message, uint choice);

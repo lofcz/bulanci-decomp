@@ -4,8 +4,8 @@
 
 // !FUNC 0x0040b760 BEGIN
 /* 40B760-40B766 00006 */
-ClassRegEntry* CMsgDialog::CMsgDialog_GetClassTable() {
-    return reinterpret_cast<ClassRegEntry*>(&DAT_004b3524);
+char** CMsgDialog::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3524);
 }
 // !FUNC 0x0040b760 END
 
@@ -15,7 +15,7 @@ CMsgDialog::CMsgDialog(CDsString message, uint choice)
     : CWindow(ViewRect(0, 0, 0, 0), true) {
     choice &= 1;
     CStaticText* label = new CStaticText(CDSImage::Point(), message, 2, 0x100ae);
-    const CDSRect& textBounds = label->*(&CMsgDialog::bounds);
+    const CDSRect& textBounds = label->GetBounds();
     int height = textBounds.bottom - textBounds.top;
     int width = textBounds.right - textBounds.left;
     CDSImage::Point extent(width + 60, height + 60);
@@ -28,9 +28,9 @@ CMsgDialog::CMsgDialog(CDsString message, uint choice)
     const uint* captionIds = reinterpret_cast<const uint*>(&DAT_004ae6f0);
     const ushort* commands = reinterpret_cast<const ushort*>(&DAT_004ae6f8);
     CButton* button = new CButton(CDSImage::Point(),
-                                  (*reinterpret_cast<const wchar_t***>(&PTR_PTR_004afbbc))[captionIds[choice]],
+                                  PTR_PTR_004afbbc[captionIds[choice]],
                                   commands[choice], true, 20, 0);
-    const CDSRect& buttonBounds = button->*(&CMsgDialog::bounds);
+    const CDSRect& buttonBounds = button->GetBounds();
     int buttonWidth = buttonBounds.right - buttonBounds.left;
     button->SetPosition((width - buttonWidth + 60) / 2, height + 20);
     CDSView_AddChild(button, 0);
