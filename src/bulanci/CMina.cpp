@@ -8,6 +8,11 @@
 
 extern CDSClassRegistry videoInterface;
 
+struct MineOffset { int x, y; };
+static const MineOffset mineOffsets[] = {
+    {-3, 44}, {27, 33}, {4, 19}, {23, 49}
+};
+
 // !FUNC 0x00416790 BEGIN
 void CMina::OnShow(uchar shown) {
     CDSView::OnShow(shown);
@@ -102,7 +107,23 @@ void CMina::OnTimer(uint) {
 
 // !FUNC 0x0041cb70 BEGIN
 /* 41CB70-41CCD3 00163 */
-CMina::CMina(CBulanek* owner) : source(owner) { STUB_BODY(); }
+CMina::CMina(CBulanek* owner) {
+    EnableEvents(0x200);
+    source = owner;
+    zone = 0;
+    armed = false;
+    zoneManager = owner->GetGaming();
+    const uchar facing = static_cast<uchar>(owner->player.CurrentTrack());
+    CDSImage::Point point(mineOffsets[facing].x, mineOffsets[facing].y);
+    point.x += owner->GetBounds().left;
+    point.y += owner->GetBounds().top;
+    bounds.SetOrigin(point);
+    CDSStreamReference<IDSVideoSource> sequence(
+        static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x100b1, 0), videoInterface);
+    BindSequence(sequence);
+    SetTrack(0, 1, 0);
+    SetDepthOffset(-14);
+}
 // !FUNC 0x0041cb70 END
 
 // !FUNC 0x0041cce0 BEGIN
