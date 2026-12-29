@@ -4,6 +4,23 @@
 #include "Runtime.h"
 #include "_Globals.h"
 #include <string.h>
+
+namespace {
+// Prefix shared by the stream interfaces at 0x4803dc, 0x480594 and 0x4870fc.
+struct ScriptStream {
+    virtual void* GetClassRegistry() = 0;
+    virtual void AddRef() = 0;
+    virtual void Release() = 0;
+    virtual ~ScriptStream() = 0;
+    virtual void ReadBytes(void* buffer, uint size) = 0;
+    virtual void WriteBytes(const void* buffer, uint size) = 0;
+    virtual void Flush() = 0;
+    virtual longlong GetSize() = 0;
+    virtual longlong TellPosition() = 0;
+    virtual void SetSize(longlong size) = 0;
+    virtual void Seek(longlong offset, int origin) = 0;
+};
+}
 // !PROLOGUE END
 
 // !FUNC 0x004382c0 BEGIN
@@ -367,6 +384,73 @@ int CDSScript::OpCall(CDSScript* script) {
     return reinterpret_cast<_Globals*>(script)->CDSScript_Run(target, count, args);
 }
 // !FUNC 0x00438de0 END
+
+// !FUNC 0x004389f0 BEGIN
+/* 4389F0-438A05 00015 */
+int CDSScript::OpStrmDestroy(CDSScript* script) {
+    ScriptStream* stream = reinterpret_cast<ScriptStream*>(script->ReadSubExpr());
+    stream->Release();
+    return 0;
+}
+// !FUNC 0x004389f0 END
+
+// !FUNC 0x00438a10 BEGIN
+/* 438A10-438A47 00037 */
+int CDSScript::OpStrmWrite(CDSScript* script) {
+    ScriptStream* stream = reinterpret_cast<ScriptStream*>(script->ReadSubExpr());
+    int value = script->ReadSubExpr();
+    int size = script->ReadSubExpr();
+    stream->WriteBytes(&value, size);
+    return reinterpret_cast<int>(stream);
+}
+// !FUNC 0x00438a10 END
+
+// !FUNC 0x00438a50 BEGIN
+/* 438A50-438A86 00036 */
+int CDSScript::OpStrmRead(CDSScript* script) {
+    ScriptStream* stream = reinterpret_cast<ScriptStream*>(script->ReadSubExpr());
+    int value = 0;
+    int size = script->ReadSubExpr();
+    stream->ReadBytes(&value, size);
+    return value;
+}
+// !FUNC 0x00438a50 END
+
+// !FUNC 0x00438a90 BEGIN
+/* 438A90-438AB9 00029 */
+int CDSScript::OpStrmSeek(CDSScript* script) {
+    ScriptStream* stream = reinterpret_cast<ScriptStream*>(script->ReadSubExpr());
+    int offset = script->ReadSubExpr();
+    stream->Seek(offset, 0);
+    return reinterpret_cast<int>(stream);
+}
+// !FUNC 0x00438a90 END
+
+// !FUNC 0x00438ac0 BEGIN
+/* 438AC0-438AE7 00027 */
+int CDSScript::OpStrmSetSize(CDSScript* script) {
+    ScriptStream* stream = reinterpret_cast<ScriptStream*>(script->ReadSubExpr());
+    int size = script->ReadSubExpr();
+    stream->SetSize(size);
+    return reinterpret_cast<int>(stream);
+}
+// !FUNC 0x00438ac0 END
+
+// !FUNC 0x00438af0 BEGIN
+/* 438AF0-438B02 00012 */
+int CDSScript::OpStrmGetPos(CDSScript* script) {
+    ScriptStream* stream = reinterpret_cast<ScriptStream*>(script->ReadSubExpr());
+    return static_cast<int>(stream->TellPosition());
+}
+// !FUNC 0x00438af0 END
+
+// !FUNC 0x00438b10 BEGIN
+/* 438B10-438B22 00012 */
+int CDSScript::OpStrmGetSize(CDSScript* script) {
+    ScriptStream* stream = reinterpret_cast<ScriptStream*>(script->ReadSubExpr());
+    return static_cast<int>(stream->GetSize());
+}
+// !FUNC 0x00438b10 END
 
 // !FUNC 0x00438c40 BEGIN
 /* 438C40-438C61 00021 */

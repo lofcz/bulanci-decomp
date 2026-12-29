@@ -143,6 +143,27 @@ public:
 	// !DECL 0x00438de0 BEGIN
 	/* 438DE0 */ static int OpCall(CDSScript* script);
 	// !DECL 0x00438de0 END
+	// !DECL 0x004389f0 BEGIN
+	/* 4389F0 */ static int OpStrmDestroy(CDSScript* script);
+	// !DECL 0x004389f0 END
+	// !DECL 0x00438a10 BEGIN
+	/* 438A10 */ static int OpStrmWrite(CDSScript* script);
+	// !DECL 0x00438a10 END
+	// !DECL 0x00438a50 BEGIN
+	/* 438A50 */ static int OpStrmRead(CDSScript* script);
+	// !DECL 0x00438a50 END
+	// !DECL 0x00438a90 BEGIN
+	/* 438A90 */ static int OpStrmSeek(CDSScript* script);
+	// !DECL 0x00438a90 END
+	// !DECL 0x00438ac0 BEGIN
+	/* 438AC0 */ static int OpStrmSetSize(CDSScript* script);
+	// !DECL 0x00438ac0 END
+	// !DECL 0x00438af0 BEGIN
+	/* 438AF0 */ static int OpStrmGetPos(CDSScript* script);
+	// !DECL 0x00438af0 END
+	// !DECL 0x00438b10 BEGIN
+	/* 438B10 */ static int OpStrmGetSize(CDSScript* script);
+	// !DECL 0x00438b10 END
 	// !DECL 0x00438c40 BEGIN
 	/* 438C40 */ uint CallExport(int index, int argumentCount, void* args);
 	// !DECL 0x00438c40 END
