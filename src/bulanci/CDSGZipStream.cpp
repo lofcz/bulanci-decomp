@@ -254,7 +254,7 @@ void CDSGZipStream::Open(IDSStream* source, bool writing) {
     uint compressedSize, indexSize;
     if (writing) {
         blockIndex = 0;
-        uint magic = Signature;
+        FOURCC magic = Signature;
         source->WriteValue(magic);
         LONGLONG indexOffset = 0;
         source->WriteValue(indexOffset);
@@ -263,7 +263,7 @@ void CDSGZipStream::Open(IDSStream* source, bool writing) {
         blockTable->offsetCount = 1;
         blockTable->uncompressedSize = 0;
     } else {
-        uint magic;
+        FOURCC magic;
         source->ReadValue(magic);
         if (magic != Signature)
             CDSStreamException::Throw(OpenError, this);

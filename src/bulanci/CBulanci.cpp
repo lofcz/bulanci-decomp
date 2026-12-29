@@ -132,16 +132,16 @@ IDSStorage* CBulanci::OpenPackStream(CDsString path, PackLocation location, Pack
         return 0;
     CDSStreamRef file(new CDSFileStream(path, IDSStream::Read | IDSStream::Share));
     if (location != ExternalPack) {
-        const int words = 1000000;
-        const int wordSize = sizeof(uint);
-        const int pageSize = 4096;
-        CDSHeapBuffer buffer(words * wordSize);
+        enum { ScanWords = 1000000, PageBytes = 4096 };
+        const int SignatureBytes = sizeof(FOURCC);
+        const int ScanBytes = ScanWords * SignatureBytes;
+        CDSHeapBuffer buffer(ScanBytes);
         file->Seek(0, IDSStream::SeekFromStart);
-        file->ReadBytes(buffer.get(), words * wordSize);
-        const uint* data = reinterpret_cast<const uint*>(buffer.get());
-        for (int i = 0; i < words; i += pageSize / wordSize) {
-            if (data[i] == CDSGZipStream::Signature) {
-                file->Seek(i * wordSize, IDSStream::SeekFromStart);
+        file->ReadBytes(buffer.get(), ScanBytes);
+        const FOURCC* signatures = reinterpret_cast<const FOURCC*>(buffer.get());
+        for (int i = 0; i < ScanWords; i += PageBytes / SignatureBytes) {
+            if (signatures[i] == CDSGZipStream::Signature) {
+                file->Seek(i * SignatureBytes, IDSStream::SeekFromStart);
                 break;
             }
         }

@@ -3,6 +3,7 @@
 #include "CDSFilterStream.h"
 #include "CDSGZipStreamData.h"
 #include "CDSHeapBuffer.h"
+#include <MMSystem.h>
 
 class CDSGZipStream : public CDSObject, public IDSReferenced, public IDSStream, public IDSClonable {
     static CDSInterfaceLink referencedLink;
@@ -15,7 +16,7 @@ class CDSGZipStream : public CDSObject, public IDSReferenced, public IDSStream, 
         CompressionOverhead = 12,
         CompressedCapacity = BlockSize * 5 / 4 + CompressionOverhead,
         CompressionThresholdPercent = 80,
-        OffsetCapacity = 22400,
+        OffsetCapacity = 700 * 1024 * 1024 / BlockSize,
         NoBlock = -1
     };
 
@@ -33,7 +34,7 @@ class CDSGZipStream : public CDSObject, public IDSReferenced, public IDSStream, 
     static int Compress(void* output, const void* input, uint* outputSize, uint inputSize);
 
 public:
-    enum { ClassId = 0x23, Signature = 0x50495a47 };
+    enum { ClassId = 0x23, Signature = MAKEFOURCC('G', 'Z', 'I', 'P') };
     static ClassRegEntry classInfo;
 
     CDSGZipStream() {}
