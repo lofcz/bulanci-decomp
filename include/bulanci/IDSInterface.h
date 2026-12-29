@@ -21,21 +21,21 @@ public:
 };
 
 class __declspec(novtable) IDSReferenced : public IDSInterface {
+    int referenceCount;
+
 public:
     enum { InterfaceId = 1 };
-    int refCount;
 
-    IDSReferenced() : refCount(1) {}
-    void AddRef() { ++refCount; }
+    IDSReferenced() : referenceCount(1) {}
+    void AddRef() { ++referenceCount; }
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
 
     void ReleaseRef() {
-        if (refCount == 1) {
+        if (referenceCount == 1)
             delete GetOwner();
-        } else {
-            --refCount;
-        }
+        else
+            --referenceCount;
     }
 };
 

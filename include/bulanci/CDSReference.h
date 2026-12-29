@@ -18,10 +18,12 @@ public:
             object->ReleaseObject();
     }
 
+    T* Get() const { return object; }
     T* operator->() const { return object; }
     operator T*() const { return object; }
     bool operator!() const { return object == 0; }
     void operator=(T* value) { object = value; }
+
     T* Attach(CDSObject* owner, const CDSClassRegistry& type) {
         if (owner)
             object = owner->CheckedCast<T>(type);

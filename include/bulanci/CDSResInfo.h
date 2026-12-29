@@ -21,11 +21,12 @@ STATIC_ASSERT(sizeof(IDSResource) == 8);
 class IDSStorage;
 
 class CDSResInfo : public CDSObject, public IDSStreamable {
+    uint resourceKey;
+    uint classId;
+
 public:
     enum { ClassId = 0x58 };
 
-    uint resourceKey;
-    uint classId;
     IDSStorage* owner;
     CDSObject* resource;
 
