@@ -95,10 +95,6 @@ uchar _Globals::CDsString_EnsureCapacityAnsi(int* param_1, size_t param_2, void*
 
 
 
-// !FUNC 0x00404320 BEGIN
-/* 404320-40438A 0006A */
-uchar _Globals::CListViewer_ScrollToItem(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00404320 END
 
 // !FUNC 0x00404390 BEGIN
 /* 404390-4044E3 00153 */
@@ -137,10 +133,6 @@ uchar _Globals::CStaticText_SetLabelFromStringHandle(int* param_1) { STUB_BODY()
 uchar _Globals::CListViewer_ReindexItemsFrom(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00405bc0 END
 
-// !FUNC 0x00405bf0 BEGIN
-/* 405BF0-405C3A 0004A */
-uchar _Globals::CListViewer_ClearSelectedItems(void* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00405bf0 END
 
 // !FUNC 0x00405c40 BEGIN
 /* 405C40-405C97 00057 */
@@ -208,10 +200,6 @@ void _Globals::CDSPtrSlotVec_EH_dtor(CDSPtrSlotVec* param_1) { STUB_BODY(); }
 uint _Globals::CreateObject_00407ec0() { STUB_BODY(); return 0; }
 // !FUNC 0x00407ec0 END
 
-// !FUNC 0x004080d0 BEGIN
-/* 4080D0-408198 000C8 */
-uchar _Globals::CListViewer_SetItemSelected(int param_1, char param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x004080d0 END
 
 // !FUNC 0x004082c0 BEGIN
 /* 4082C0-408327 00067 */
@@ -1158,10 +1146,6 @@ uchar _Globals::CDSApp_FrameBody(uchar param_1) { STUB_BODY(); return 0; }
 uchar _Globals::CDSApp_PumpTick(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042be60 END
 
-// !FUNC 0x0042bed0 BEGIN
-/* 42BED0-42BF39 00069 */
-uchar _Globals::CDSView_SetModalEligible(uint param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042bed0 END
 
 
 
@@ -1381,15 +1365,7 @@ uchar _Globals::CDSEasyMemStream_GuardReadable(int param_1) { STUB_BODY(); retur
 CDSEasyMemStream* _Globals::CDSEasyMemStream_CreateFromStreamSlice(void* param_1, uint param_2, void* param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x00430e70 END
 
-// !FUNC 0x00431070 BEGIN
-/* 431070-4310AC 0003C */
-uchar _Globals::CDSCollection_EnsureCapacity(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00431070 END
 
-// !FUNC 0x004310b0 BEGIN
-/* 4310B0-4310FA 0004A */
-int _Globals::CDSCollection_Insert(uint param_1, int param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x004310b0 END
 
 // !FUNC 0x00431100 BEGIN
 /* 431100-43116A 0006A */
@@ -1806,7 +1782,7 @@ void _Globals::CDSAudioPlayer_SetVolumePercent(uint param_1) { STUB_BODY(); }
 
 // !FUNC 0x0043a590 BEGIN
 /* 43A590-43A5D6 00046 */
-uchar _Globals::CDSAudioPlayer_StopAll() { STUB_BODY(); return 0; }
+void _Globals::CDSAudioPlayer_StopAll() { STUB_BODY(); }
 // !FUNC 0x0043a590 END
 
 // !FUNC 0x0043a5e0 BEGIN
@@ -2566,19 +2542,7 @@ uchar _Globals::Catch_All_0044b352() { STUB_BODY(); return 0; }
 
 // !FUNC 0x0044b490 BEGIN
 /* 44B490-44B506 00076 */
-/* CallCatchBlock catch epilogue (VS2005 CRT): sole CALL @ 0x0044b477; no prologue — uses
-   caller EBP/ESI/EDI from CallCatchBlock@0x0044b36a. */
-__declspec(noinline) uchar _Globals::CallCatchBlock_epilog() {
-    int caller_ebp = 0;
-    EHExceptionRecord* exception_record = 0;
-    int registration_edi = 0;
-    __asm {
-        mov caller_ebp, ebp
-        mov exception_record, esi
-        mov registration_edi, edi
-    }
-    char* const frame = reinterpret_cast<char*>(caller_ebp);
-    int* const registration = reinterpret_cast<int*>(registration_edi);
+void _Globals::CallCatchBlock_epilog(char* frame, EHExceptionRecord* exception_record, int* registration) {
     *reinterpret_cast<uint*>(reinterpret_cast<char*>(registration) - 4) =
         *reinterpret_cast<uint*>(frame - 0x24);
     Runtime::MSVCRT::_FindAndUnlinkFrame(*reinterpret_cast<void**>(frame - 0x28));
@@ -2607,7 +2571,6 @@ __declspec(noinline) uchar _Globals::CallCatchBlock_epilog() {
             }
         }
     }
-    return 0;
 }
 // !FUNC 0x0044b490 END
 
@@ -2842,23 +2805,14 @@ uchar _Globals::imdct36(int param_1, int* param_2) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0045b370 BEGIN
 /* 45B370-45B477 00107 */
-uchar _Globals::dctIV(int* param_1) { STUB_BODY(); return 0; }
+void _Globals::dctIV(const int* input, int* output) { STUB_BODY(); }
 // !FUNC 0x0045b370 END
 
 // !FUNC 0x0045b480 BEGIN
 /* 45B480-45B52B 000AB */
-/* libmad III_imdct_l imdct36 split: EDI=z[36] from III_imdct_l@0x45b538, stack arg X. */
-__declspec(noinline) void _Globals::imdct36_post_dctIV_scatter(int* param_1) {
-    int* z;
+void _Globals::imdct36_post_dctIV_scatter(const int* input, int* z) {
     int scratch[18];
-
-    __asm {
-        mov z, edi
-    }
-    __asm {
-        mov eax, param_1
-    }
-    dctIV(scratch);
+    dctIV(input, scratch);
     for (int i = 0; i < 9; ++i)
         z[i] = scratch[9 + i];
     for (int i = 0; i < 18; ++i)
@@ -3001,7 +2955,7 @@ uchar _Globals::jinit_marker_reader(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0045e6a0 BEGIN
 /* 45E6A0-45E787 000E7 */
 // libjpeg-6b: jpeg_CreateDecompress (jdapimin.c) -- version/struct guards + init.
-__declspec(noinline) uchar _Globals::jpeg_CreateDecompress(int* param_1, int param_2, int param_3) {
+uchar _Globals::jpeg_CreateDecompress(int* param_1, int param_2, int param_3) {
     int iVar1;
     int* ecx;
     int* edx;
@@ -3271,7 +3225,6 @@ void _Globals::create_context_buffer_edge_replicate(int param_1) {
     int loop1_count;
     uint* pu_loop;
     uint sample;
-    int loop2_count;
     uint* pu_fake_mid;
     uint* pu_row;
     int loop2_rem;
@@ -3388,7 +3341,7 @@ void _Globals::pre_process_context_row_shift(int* param_1) {
 // !FUNC 0x00461460 BEGIN
 /* 461460-461533 000D3 */
 // libjpeg-6b: decompress prep sample-buffer init (jcprepct/jdmainct LOCAL).
-__declspec(noinline) void _Globals::jinit_d_prep_controller_sample_bufs(int* cinfo, char buffer_mode) {
+void _Globals::jinit_d_prep_controller_sample_bufs(int* cinfo, char buffer_mode) {
     uint* prep;
     int row_height;
     int comp_idx;
@@ -3687,6 +3640,11 @@ uchar _Globals::build_colormap_sample_tables(int* param_1) { STUB_BODY(); return
 // !FUNC 0x00466a50 END
 
 
+// !FUNC 0x00466b70 BEGIN
+/* 466B70-466CB5 00145 */
+void _Globals::BuildColorIndex(int* cinfo) { STUB_BODY(); }
+// !FUNC 0x00466b70 END
+
 // !FUNC 0x00466cc0 BEGIN
 /* 466CC0-466D34 00074 */
 int* _Globals::alloc_scaled_quant_table_from_rdata(int param_1) { STUB_BODY(); return 0; }
@@ -3725,7 +3683,7 @@ void _Globals::alloc_fancy_upsample_row_bufs(int* param_1) { STUB_BODY(); }
 // !FUNC 0x00467340 BEGIN
 /* 467340-467423 000E3 */
 // libjpeg-6b merged-upsampler start_pass (jdmerge.c family LOCAL).
-__declspec(noinline) void _Globals::start_pass_merged_upsampler(int* cinfo) {
+void _Globals::start_pass_merged_upsampler(int* cinfo) {
     int upsample;
     int method;
     int* color_buf;
@@ -3756,8 +3714,7 @@ __declspec(noinline) void _Globals::start_pass_merged_upsampler(int* cinfo) {
         }
         *reinterpret_cast<int*>(upsample + 0x30) = 0;
         if (*reinterpret_cast<char*>(upsample + 0x1c) == '\0') {
-            typedef void (__cdecl *BuildColorIndex)(int*);
-            reinterpret_cast<BuildColorIndex>(0x00466b70)(cinfo);
+            BuildColorIndex(cinfo);
         }
         if (*reinterpret_cast<int*>(upsample + 0x34) == 0) {
             init_scaled_quant_tables_dedup();
@@ -3937,27 +3894,9 @@ uchar _Globals::start_pass_huff_decoder_00469770(int* param_1, char param_2) { S
 
 // !FUNC 0x0046a840 BEGIN
 /* 46A840-46A86A 0002A */
-/* IJG jcprepct.c expand_bottom_edge LOCAL split: EDI=image_data, EAX=input_rows,
-   EBX=output_rows at entry; stack=num_cols. */
-__declspec(noinline) void _Globals::expand_bottom_edge(size_t num_cols) {
-    int image_data;
-    int input_rows;
-    int output_rows;
-    int source_row;
-
-    __asm {
-        mov image_data, edi
-        mov input_rows, eax
-        mov output_rows, ebx
-    }
-    if (input_rows >= output_rows) {
-        return;
-    }
-    source_row = input_rows - 1;
-    do {
-        jcopy_sample_rows(image_data, source_row, image_data, input_rows, 1, num_cols);
-        input_rows = input_rows + 1;
-    } while (input_rows < output_rows);
+void _Globals::expand_bottom_edge(int image_data, int input_rows, int output_rows, size_t num_cols) {
+    for (int row = input_rows; row < output_rows; ++row)
+        jcopy_sample_rows(image_data, input_rows - 1, image_data, row, 1, num_cols);
 }
 // !FUNC 0x0046a840 END
 
@@ -4049,114 +3988,41 @@ void _Globals::pass_startup(int* param_1) { STUB_BODY(); }
 
 // !FUNC 0x0046db50 BEGIN
 /* 46DB50-46DFC0 00470 */
-void _Globals::h2v1_merged_upsample_ycbcr_colormap(int param_1, int param_2, int param_3, int* param_4, int param_5) {
-    int* quant_row = *reinterpret_cast<int**>(param_2 + 0x50);
-    int colormap_base = *reinterpret_cast<int*>(param_1 + 0x120) + 0x80;
-    short* sample_ptr = reinterpret_cast<short*>(param_3 + 0x30);
-    int loop_idx = 6;
-    int blend_y[7];
-    int blend_cr_row2;
-    int blend_y2[7];
-    int blend_cb_row2;
-    int* blend_out = blend_y + 1;
-    bool continue_blend;
+void _Globals::jpeg_idct_2x2(const char* decoder, const char* component, const short* coefficients,
+                            uchar** output, uint column) {
+    const int* quant = *reinterpret_cast<const int* const*>(component + 0x50);
+    const uchar* range = *reinterpret_cast<const uchar* const*>(decoder + 0x120) + 128;
+    int rows[2][8];
 
-    do {
-        if (loop_idx != 4 && loop_idx != 2 && loop_idx != 0) {
-            if (sample_ptr[-0x10] == 0 && sample_ptr[0] == 0 && sample_ptr[0x10] == 0 &&
-                sample_ptr[0x20] == 0) {
-                blend_out[-1] = static_cast<int>(sample_ptr[-0x18]) * quant_row[0] * 4;
-            } else {
-                int chroma_blend = static_cast<int>(sample_ptr[0x10]) * quant_row[0x28] * 0x1b37 +
-                                   static_cast<int>(sample_ptr[0x20]) * quant_row[0x38] * -0x1712 +
-                                   static_cast<int>(sample_ptr[-0x10]) * quant_row[8] * 0x73fc +
-                                   static_cast<int>(sample_ptr[0]) * quant_row[0x18] * -0x28ba;
-                int y_scaled = static_cast<int>(sample_ptr[-0x18]) * quant_row[0] * 0x8000;
-                blend_out[-1] = (chroma_blend + 0x1000 + y_scaled) >> 0xd;
-                y_scaled = ((y_scaled - chroma_blend) + 0x1000) >> 0xd;
-                blend_out[7] = y_scaled;
-            }
+    // Averaging a group of four pixels cancels frequencies 2, 4 and 6.
+    for (int x = 0; x < 8; ++x) {
+        if (x != 0 && (x & 1) == 0)
+            continue;
+        const short* in = coefficients + x;
+        const int* scale = quant + x;
+        const int dc = in[0] * scale[0];
+        if (in[8] == 0 && in[24] == 0 && in[40] == 0 && in[56] == 0) {
+            rows[0][x] = rows[1][x] = dc * 4;
+        } else {
+            const int odd = in[8] * scale[8] * 0x73fc - in[24] * scale[24] * 0x28ba
+                          + in[40] * scale[40] * 0x1b37 - in[56] * scale[56] * 0x1712;
+            rows[0][x] = (dc * 0x8000 + odd + 0x1000) >> 13;
+            rows[1][x] = (dc * 0x8000 - odd + 0x1000) >> 13;
         }
-        if (loop_idx != 5 && loop_idx != 3 && loop_idx != 1) {
-            if (sample_ptr[-0xf] == 0 && sample_ptr[1] == 0 && sample_ptr[0x11] == 0 &&
-                sample_ptr[0x21] == 0) {
-                *blend_out = static_cast<int>(sample_ptr[-0x17]) * quant_row[1] * 4;
-            } else {
-                int chroma_blend = static_cast<int>(sample_ptr[0x11]) * quant_row[0x29] * 0x1b37 +
-                                   static_cast<int>(sample_ptr[0x21]) * quant_row[0x39] * -0x1712 +
-                                   static_cast<int>(sample_ptr[1]) * quant_row[0x19] * -0x28ba +
-                                   static_cast<int>(sample_ptr[-0xf]) * quant_row[9] * 0x73fc;
-                int y_scaled = static_cast<int>(sample_ptr[-0x17]) * quant_row[1] * 0x8000;
-                *blend_out = (chroma_blend + 0x1000 + y_scaled) >> 0xd;
-                y_scaled = ((y_scaled - chroma_blend) + 0x1000) >> 0xd;
-                blend_out[8] = y_scaled;
-            }
-        }
-        if (loop_idx != 6 && loop_idx != 4 && loop_idx != 2) {
-            if (sample_ptr[-0xe] == 0 && sample_ptr[2] == 0 && sample_ptr[0x12] == 0 &&
-                sample_ptr[0x22] == 0) {
-                blend_out[1] = static_cast<int>(sample_ptr[-0x16]) * quant_row[2] * 4;
-            } else {
-                int chroma_blend = static_cast<int>(sample_ptr[0x12]) * quant_row[0x2a] * 0x1b37 +
-                                   static_cast<int>(sample_ptr[0x22]) * quant_row[0x3a] * -0x1712 +
-                                   static_cast<int>(sample_ptr[2]) * quant_row[0x1a] * -0x28ba +
-                                   static_cast<int>(sample_ptr[-0xe]) * quant_row[10] * 0x73fc;
-                int y_scaled = static_cast<int>(sample_ptr[-0x16]) * quant_row[2] * 0x8000;
-                blend_out[1] = (chroma_blend + 0x1000 + y_scaled) >> 0xd;
-                y_scaled = ((y_scaled - chroma_blend) + 0x1000) >> 0xd;
-                blend_out[9] = y_scaled;
-            }
-        }
-        if (loop_idx != 7 && loop_idx != 5 && loop_idx != 3) {
-            if (sample_ptr[-0xd] == 0 && sample_ptr[3] == 0 && sample_ptr[0x13] == 0 &&
-                sample_ptr[0x23] == 0) {
-                blend_out[2] = static_cast<int>(sample_ptr[-0x15]) * quant_row[3] * 4;
-            } else {
-                int chroma_blend = static_cast<int>(sample_ptr[0x13]) * quant_row[0x2b] * 0x1b37 +
-                                   static_cast<int>(sample_ptr[0x23]) * quant_row[0x3b] * -0x1712 +
-                                   static_cast<int>(sample_ptr[3]) * quant_row[0x1b] * -0x28ba +
-                                   static_cast<int>(sample_ptr[-0xd]) * quant_row[0xb] * 0x73fc;
-                int y_scaled = static_cast<int>(sample_ptr[-0x15]) * quant_row[3] * 0x8000;
-                blend_out[2] = (chroma_blend + 0x1000 + y_scaled) >> 0xd;
-                y_scaled = ((y_scaled - chroma_blend) + 0x1000) >> 0xd;
-                blend_out[10] = y_scaled;
-            }
-        }
-        int loop_tail = loop_idx + -2;
-        continue_blend = (loop_idx != 2) && (-1 < loop_tail);
-        sample_ptr = sample_ptr + 4;
-        quant_row = quant_row + 4;
-        blend_out = blend_out + 4;
-        loop_idx = loop_idx + -4;
-    } while (continue_blend);
-
-    uchar* out_row0 = reinterpret_cast<uchar*>(param_4[0] + param_5);
-    uchar lut_byte;
-    if (blend_y[1] == 0 && blend_y[3] == 0 && blend_y[5] == 0 && blend_cr_row2 == 0) {
-        lut_byte = *reinterpret_cast<uchar*>(((blend_y[0] + 0x10) >> 5 & 0x3ffU) + colormap_base);
-        *out_row0 = lut_byte;
-    } else {
-        int chroma_lut = blend_y[1] * 0x73fc + blend_y[3] * -0x28ba + blend_y[5] * 0x1b37 + blend_cr_row2 * -0x1712;
-        *out_row0 =
-            *reinterpret_cast<uchar*>(((chroma_lut + 0x80000 + blend_y[0] * 0x8000) >> 0x14 & 0x3ffU) + colormap_base);
-        lut_byte = *reinterpret_cast<uchar*>(
-            (((blend_y[0] * 0x8000 - chroma_lut) + 0x80000) >> 0x14 & 0x3ffU) + colormap_base);
     }
-    out_row0[1] = lut_byte;
-
-    uchar* out_row1 = reinterpret_cast<uchar*>(param_4[1] + param_5);
-    if (blend_y2[1] == 0 && blend_y2[3] == 0 && blend_y2[5] == 0 && blend_cb_row2 == 0) {
-        lut_byte = *reinterpret_cast<uchar*>(((blend_y2[0] + 0x10) >> 5 & 0x3ffU) + colormap_base);
-        *out_row1 = lut_byte;
-        out_row1[1] = lut_byte;
-        return;
+    for (int y = 0; y < 2; ++y) {
+        const int* row = rows[y];
+        uchar* out = output[y] + column;
+        if (row[1] == 0 && row[3] == 0 && row[5] == 0 && row[7] == 0) {
+            out[0] = out[1] = range[((row[0] + 16) >> 5) & 1023];
+        } else {
+            const int dc = row[0] * 0x8000;
+            const int odd = row[1] * 0x73fc - row[3] * 0x28ba
+                          + row[5] * 0x1b37 - row[7] * 0x1712;
+            out[0] = range[((dc + odd + 0x80000) >> 20) & 1023];
+            out[1] = range[((dc - odd + 0x80000) >> 20) & 1023];
+        }
     }
-    int chroma_lut2 =
-        blend_y2[1] * 0x73fc + blend_y2[5] * 0x1b37 + blend_cb_row2 * -0x1712 + blend_y2[3] * -0x28ba;
-    *out_row1 =
-        *reinterpret_cast<uchar*>(((chroma_lut2 + 0x80000 + blend_y2[0] * 0x8000) >> 0x14 & 0x3ffU) + colormap_base);
-    out_row1[1] = *reinterpret_cast<uchar*>(
-        (((blend_y2[0] * 0x8000 - chroma_lut2) + 0x80000) >> 0x14 & 0x3ffU) + colormap_base);
 }
 // !FUNC 0x0046db50 END
 
@@ -4204,35 +4070,33 @@ uchar _Globals::pqdownheap(int param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x004713d0 BEGIN
 /* 4713D0-4715E6 00217 — zlib trees.c gen_bitlen tail; EAX=deflate_state* at entry (build_tree@00472774) */
-uchar _Globals::gen_bitlen_tail(int* param_1) {
-    int s;
-    __asm { mov s, eax }
+void _Globals::gen_bitlen_tail(uchar* state, int* descriptor) {
 
-    int max_code = param_1[1];
-    char* tree = reinterpret_cast<char*>(*param_1);
-    int* stat_desc = reinterpret_cast<int*>(param_1[2]);
+    int max_code = descriptor[1];
+    char* tree = reinterpret_cast<char*>(*descriptor);
+    int* stat_desc = reinterpret_cast<int*>(descriptor[2]);
     char* stree = reinterpret_cast<char*>(stat_desc[0]);
     int* extra_bits = reinterpret_cast<int*>(stat_desc[1]);
     int extra_base = stat_desc[2];
     unsigned max_length = static_cast<unsigned>(stat_desc[4]);
 
-    *reinterpret_cast<int*>(s + 0xb34) = 0;
-    *reinterpret_cast<int*>(s + 0xb38) = 0;
-    *reinterpret_cast<int*>(s + 0xb3c) = 0;
-    *reinterpret_cast<int*>(s + 0xb40) = 0;
-    *reinterpret_cast<int*>(s + 0xb44) = 0;
-    *reinterpret_cast<int*>(s + 0xb48) = 0;
-    *reinterpret_cast<int*>(s + 0xb4c) = 0;
-    *reinterpret_cast<int*>(s + 0xb50) = 0;
+    *reinterpret_cast<int*>(state + 0xb34) = 0;
+    *reinterpret_cast<int*>(state + 0xb38) = 0;
+    *reinterpret_cast<int*>(state + 0xb3c) = 0;
+    *reinterpret_cast<int*>(state + 0xb40) = 0;
+    *reinterpret_cast<int*>(state + 0xb44) = 0;
+    *reinterpret_cast<int*>(state + 0xb48) = 0;
+    *reinterpret_cast<int*>(state + 0xb4c) = 0;
+    *reinterpret_cast<int*>(state + 0xb50) = 0;
 
-    int heap_max = *reinterpret_cast<int*>(s + 0x144c);
-    int root_n = *reinterpret_cast<int*>(s + 0xb54 + heap_max * 4);
+    int heap_max = *reinterpret_cast<int*>(state + 0x144c);
+    int root_n = *reinterpret_cast<int*>(state + 0xb54 + heap_max * 4);
     *reinterpret_cast<short*>(tree + 2 + root_n * 4) = 0;
 
     int h = heap_max + 1;
     int overflow = 0;
     if (h < 0x23d) {
-        int* heap_ptr = reinterpret_cast<int*>(s + 0xb54 + h * 4);
+        int* heap_ptr = reinterpret_cast<int*>(state + 0xb54 + h * 4);
         int heap_left = 0x23d - h;
         int heap_tail = h + heap_left;
         do {
@@ -4250,18 +4114,18 @@ uchar _Globals::gen_bitlen_tail(int* param_1) {
             }
             *reinterpret_cast<short*>(tree + 2 + n * 4) = static_cast<short>(bits);
             if (n <= max_code) {
-                short* bl_entry = reinterpret_cast<short*>(s + 0xb34 + bits * 2);
+                short* bl_entry = reinterpret_cast<short*>(state + 0xb34 + bits * 2);
                 *bl_entry = static_cast<short>(*bl_entry + 1);
                 int xbits = 0;
                 if (extra_base <= n) {
                     xbits = extra_bits[n - extra_base];
                 }
                 unsigned freq = *reinterpret_cast<unsigned short*>(tree + n * 4);
-                *reinterpret_cast<int*>(s + 0x16a0) =
-                    *reinterpret_cast<int*>(s + 0x16a0) + (bits + xbits) * freq;
+                *reinterpret_cast<int*>(state + 0x16a0) =
+                    *reinterpret_cast<int*>(state + 0x16a0) + (bits + xbits) * freq;
                 if (stree != 0) {
-                    *reinterpret_cast<int*>(s + 0x16a4) =
-                        *reinterpret_cast<int*>(s + 0x16a4) +
+                    *reinterpret_cast<int*>(state + 0x16a4) =
+                        *reinterpret_cast<int*>(state + 0x16a4) +
                         (static_cast<unsigned>(*reinterpret_cast<unsigned short*>(stree + 2 + n * 4)) +
                          xbits) *
                             freq;
@@ -4274,17 +4138,17 @@ uchar _Globals::gen_bitlen_tail(int* param_1) {
         if (overflow != 0) {
             int bits_idx = static_cast<int>(max_length) - 1;
             unsigned short* pu_bl =
-                reinterpret_cast<unsigned short*>(s + 0xb34 + max_length * 2);
+                reinterpret_cast<unsigned short*>(state + 0xb34 + max_length * 2);
             do {
-                short s_count = *reinterpret_cast<short*>(s + 0xb34 + bits_idx * 2);
+                short s_count = *reinterpret_cast<short*>(state + 0xb34 + bits_idx * 2);
                 int walk = bits_idx;
                 while (s_count == 0) {
                     walk = walk - 1;
-                    s_count = *reinterpret_cast<short*>(s + 0xb34 + walk * 2);
+                    s_count = *reinterpret_cast<short*>(state + 0xb34 + walk * 2);
                 }
-                short* ps_fix = reinterpret_cast<short*>(s + 0xb34 + walk * 2);
+                short* ps_fix = reinterpret_cast<short*>(state + 0xb34 + walk * 2);
                 *ps_fix = static_cast<short>(*ps_fix - 1);
-                ps_fix = reinterpret_cast<short*>(s + 0xb36 + walk * 2);
+                ps_fix = reinterpret_cast<short*>(state + 0xb36 + walk * 2);
                 *ps_fix = static_cast<short>(*ps_fix + 2);
                 *pu_bl = static_cast<unsigned short>(*pu_bl - 1);
                 overflow = overflow - 2;
@@ -4293,7 +4157,7 @@ uchar _Globals::gen_bitlen_tail(int* param_1) {
             for (unsigned cur_bits = max_length; cur_bits != 0; cur_bits = cur_bits - 1) {
                 unsigned n_left = *pu_bl;
                 if (n_left != 0) {
-                    int* heap_walk = reinterpret_cast<int*>(s + 0xb54 + heap_tail * 4);
+                    int* heap_walk = reinterpret_cast<int*>(state + 0xb54 + heap_tail * 4);
                     int heap_scan = heap_tail;
                     do {
                         int m = *(heap_walk - 1);
@@ -4303,8 +4167,8 @@ uchar _Globals::gen_bitlen_tail(int* param_1) {
                             unsigned old_len =
                                 *reinterpret_cast<unsigned short*>(tree + 2 + m * 4);
                             if (old_len != cur_bits) {
-                                *reinterpret_cast<int*>(s + 0x16a0) =
-                                    *reinterpret_cast<int*>(s + 0x16a0) +
+                                *reinterpret_cast<int*>(state + 0x16a0) =
+                                    *reinterpret_cast<int*>(state + 0x16a0) +
                                     (cur_bits - old_len) *
                                         *reinterpret_cast<unsigned short*>(tree + m * 4);
                                 *reinterpret_cast<short*>(tree + 2 + m * 4) =
@@ -4319,7 +4183,6 @@ uchar _Globals::gen_bitlen_tail(int* param_1) {
             }
         }
     }
-    return 0;
 }
 // !FUNC 0x004713d0 END
 
@@ -4352,39 +4215,24 @@ uchar _Globals::bi_flush() { STUB_BODY(); return 0; }
 
 // !FUNC 0x004723a0 BEGIN
 /* 4723A0-472413 00073 */
-uchar _Globals::bi_windup() { STUB_BODY(); return 0; }
+void _Globals::bi_windup(uchar* state) { STUB_BODY(); }
 // !FUNC 0x004723a0 END
 
 // !FUNC 0x00472420 BEGIN
 /* 472420-4724A2 00082 */
-/* zlib 1.1.3 trees.c copy_block LOCAL split: EAX=deflate_state* from send_bits caller;
-   __fastcall stored_len/buf; stack emit_len_nlen (always 1 from send_bits). */
-__declspec(noinline) void _Globals::copy_block(uint stored_len, uchar* buf, int emit_len_nlen) {
-    int s;
-    uchar bVar2;
-
-    __asm mov s, eax
-    bi_windup();
-    *reinterpret_cast<uint*>(s + 0x16ac) = 8;
-    if (emit_len_nlen != 0) {
-        *reinterpret_cast<uchar*>(*reinterpret_cast<int*>(s + 0x14) + *reinterpret_cast<int*>(s + 8)) =
-            static_cast<uchar>(stored_len);
-        *reinterpret_cast<int*>(s + 0x14) = *reinterpret_cast<int*>(s + 0x14) + 1;
-        bVar2 = static_cast<uchar>(stored_len >> 8);
-        *reinterpret_cast<uchar*>(*reinterpret_cast<int*>(s + 0x14) + *reinterpret_cast<int*>(s + 8)) = bVar2;
-        *reinterpret_cast<int*>(s + 0x14) = *reinterpret_cast<int*>(s + 0x14) + 1;
-        *reinterpret_cast<uchar*>(*reinterpret_cast<int*>(s + 8) + *reinterpret_cast<int*>(s + 0x14)) =
-            static_cast<uchar>(~static_cast<uchar>(stored_len));
-        *reinterpret_cast<int*>(s + 0x14) = *reinterpret_cast<int*>(s + 0x14) + 1;
-        *reinterpret_cast<uchar*>(*reinterpret_cast<int*>(s + 8) + *reinterpret_cast<int*>(s + 0x14)) =
-            static_cast<uchar>(~bVar2);
-        *reinterpret_cast<int*>(s + 0x14) = *reinterpret_cast<int*>(s + 0x14) + 1;
+void _Globals::copy_block(uchar* state, uint length, const uchar* source, bool writeLength) {
+    bi_windup(state);
+    *reinterpret_cast<uint*>(state + 0x16ac) = 8;
+    uchar* pendingBuffer = *reinterpret_cast<uchar**>(state + 8);
+    uint& pending = *reinterpret_cast<uint*>(state + 0x14);
+    if (writeLength) {
+        pendingBuffer[pending++] = static_cast<uchar>(length);
+        pendingBuffer[pending++] = static_cast<uchar>(length >> 8);
+        pendingBuffer[pending++] = static_cast<uchar>(~length);
+        pendingBuffer[pending++] = static_cast<uchar>(~length >> 8);
     }
-    for (; stored_len != 0; stored_len = stored_len - 1) {
-        *reinterpret_cast<uchar*>(*reinterpret_cast<int*>(s + 0x14) + *reinterpret_cast<int*>(s + 8)) = *buf;
-        *reinterpret_cast<int*>(s + 0x14) = *reinterpret_cast<int*>(s + 0x14) + 1;
-        buf = buf + 1;
-    }
+    for (uint i = 0; i < length; ++i)
+        pendingBuffer[pending++] = source[i];
 }
 // !FUNC 0x00472420 END
 

@@ -63,9 +63,6 @@ public:
 	// !DECL 0x004031b0 BEGIN
 	/* 4031B0 */ static uchar CDsString_EnsureCapacityAnsi(int* param_1, size_t param_2, void* param_3, int param_4);
 	// !DECL 0x004031b0 END
-	// !DECL 0x00404320 BEGIN
-	/* 404320 */ uchar CListViewer_ScrollToItem(int param_1);
-	// !DECL 0x00404320 END
 	// !DECL 0x00404390 BEGIN
 	/* 404390 */ uchar CListViewer_UpdateContentSize(int* param_1);
 	// !DECL 0x00404390 END
@@ -84,9 +81,6 @@ public:
 	// !DECL 0x00405bc0 BEGIN
 	/* 405BC0 */ uchar CListViewer_ReindexItemsFrom(int param_1);
 	// !DECL 0x00405bc0 END
-	// !DECL 0x00405bf0 BEGIN
-	/* 405BF0 */ uchar CListViewer_ClearSelectedItems(void* param_1);
-	// !DECL 0x00405bf0 END
 	// !DECL 0x00405c40 BEGIN
 	/* 405C40 */ uchar CScroller_ClearContent(CScroller* param_1);
 	// !DECL 0x00405c40 END
@@ -123,9 +117,6 @@ public:
 	// !DECL 0x00407ec0 BEGIN
 	/* 407EC0 */ uint CreateObject_00407ec0();
 	// !DECL 0x00407ec0 END
-	// !DECL 0x004080d0 BEGIN
-	/* 4080D0 */ uchar CListViewer_SetItemSelected(int param_1, char param_2);
-	// !DECL 0x004080d0 END
 	// !DECL 0x004082c0 BEGIN
 	/* 4082C0 */ uint* CreateObject_004082c0();
 	// !DECL 0x004082c0 END
@@ -651,9 +642,6 @@ public:
 	// !DECL 0x0042be60 BEGIN
 	/* 42BE60 */ uchar CDSApp_PumpTick(uchar param_1);
 	// !DECL 0x0042be60 END
-	// !DECL 0x0042bed0 BEGIN
-	/* 42BED0 */ uchar CDSView_SetModalEligible(uint param_1);
-	// !DECL 0x0042bed0 END
 	// !DECL 0x0042c6c0 BEGIN
 	/* 42C6C0 */ uchar CMenu_ClearAllChildren(uchar param_1);
 	// !DECL 0x0042c6c0 END
@@ -744,12 +732,6 @@ public:
 	// !DECL 0x00430e70 BEGIN
 	/* 430E70 */ CDSEasyMemStream* CDSEasyMemStream_CreateFromStreamSlice(void* param_1, uint param_2, void* param_3);
 	// !DECL 0x00430e70 END
-	// !DECL 0x00431070 BEGIN
-	/* 431070 */ uchar CDSCollection_EnsureCapacity(int param_1);
-	// !DECL 0x00431070 END
-	// !DECL 0x004310b0 BEGIN
-	/* 4310B0 */ int CDSCollection_Insert(uint param_1, int param_2);
-	// !DECL 0x004310b0 END
 	// !DECL 0x00431100 BEGIN
 	/* 431100 */ uchar CDSCollection_Remove(int param_1, int param_2, char param_3);
 	// !DECL 0x00431100 END
@@ -910,7 +892,7 @@ public:
 	/* 43A0D0 */ void CDSAudioPlayer_SetVolumePercent(uint param_1);
 	// !DECL 0x0043a0d0 END
 	// !DECL 0x0043a590 BEGIN
-	/* 43A590 */ uchar CDSAudioPlayer_StopAll();
+	/* 43A590 */ static void CDSAudioPlayer_StopAll();
 	// !DECL 0x0043a590 END
 	// !DECL 0x0043a5e0 BEGIN
 	/* 43A5E0 */ static uchar CDSAudio_ApplyPanTable(void* param_1, int param_2);
@@ -1351,7 +1333,7 @@ public:
 	/* 44B352 */ uchar Catch_All_0044b352();
 	// !DECL 0x0044b352 END
 	// !DECL 0x0044b490 BEGIN
-	/* 44B490 */ uchar CallCatchBlock_epilog();
+	/* 44B490 */ static void CallCatchBlock_epilog(char* frame, EHExceptionRecord* exception_record, int* registration);
 	// !DECL 0x0044b490 END
 	// !DECL 0x0044bfad BEGIN
 	/* 44BFAD */ static uchar fastzero_I(void* param_1, uint param_2);
@@ -1486,10 +1468,10 @@ public:
 	/* 45B250 */ static uchar imdct36(int param_1, int* param_2);
 	// !DECL 0x0045b250 END
 	// !DECL 0x0045b370 BEGIN
-	/* 45B370 */ static uchar dctIV(int* param_1);
+	/* 45B370 */ static void dctIV(const int* input, int* output);
 	// !DECL 0x0045b370 END
 	// !DECL 0x0045b480 BEGIN
-	/* 45B480 */ static void imdct36_post_dctIV_scatter(int* param_1);
+	/* 45B480 */ static void imdct36_post_dctIV_scatter(const int* input, int* output);
 	// !DECL 0x0045b480 END
 	// !DECL 0x0045b530 BEGIN
 	/* 45B530 */ void III_imdct_l(uint param_1);
@@ -1857,6 +1839,9 @@ public:
 	// !DECL 0x00466a50 BEGIN
 	/* 466A50 */ static uchar build_colormap_sample_tables(int* param_1);
 	// !DECL 0x00466a50 END
+	// !DECL 0x00466b70 BEGIN
+	/* 466B70 */ static void BuildColorIndex(int* cinfo);
+	// !DECL 0x00466b70 END
 	// !DECL 0x00466cc0 BEGIN
 	/* 466CC0 */ int* alloc_scaled_quant_table_from_rdata(int param_1);
 	// !DECL 0x00466cc0 END
@@ -1969,7 +1954,7 @@ public:
 	/* 469770 */ static uchar start_pass_huff_decoder_00469770(int* param_1, char param_2);
 	// !DECL 0x00469770 END
 	// !DECL 0x0046a840 BEGIN
-	/* 46A840 */ static void expand_bottom_edge(size_t param_1);
+	/* 46A840 */ static void expand_bottom_edge(int image_data, int input_rows, int output_rows, size_t num_cols);
 	// !DECL 0x0046a840 END
 	// !DECL 0x0046a870 BEGIN
 	/* 46A870 */ static void pre_process_data(int* param_1, int param_2, uint* param_3, uint param_4, int param_5, uint* param_6, uint param_7);
@@ -2023,7 +2008,7 @@ public:
 	/* 46C850 */ static void pass_startup(int* param_1);
 	// !DECL 0x0046c850 END
 	// !DECL 0x0046db50 BEGIN
-	/* 46DB50 */ static void h2v1_merged_upsample_ycbcr_colormap(int param_1, int param_2, int param_3, int* param_4, int param_5);
+	/* 46DB50 */ static void jpeg_idct_2x2(const char* decoder, const char* component, const short* coefficients, uchar** output, uint column);
 	// !DECL 0x0046db50 END
 	// !DECL 0x0046e000 BEGIN
 	/* 46E000 */ static uchar jpeg_idct_islow(int param_1);
@@ -2047,7 +2032,7 @@ public:
 	/* 471300 */ static uchar pqdownheap(int param_1);
 	// !DECL 0x00471300 END
 	// !DECL 0x004713d0 BEGIN
-	/* 4713D0 */ uchar gen_bitlen_tail(int* param_1);
+	/* 4713D0 */ static void gen_bitlen_tail(uchar* state, int* descriptor);
 	// !DECL 0x004713d0 END
 	// !DECL 0x004715f0 BEGIN
 	/* 4715F0 */ uchar zlib_scan_tree(int param_1);
@@ -2065,10 +2050,10 @@ public:
 	/* 472320 */ uchar bi_flush();
 	// !DECL 0x00472320 END
 	// !DECL 0x004723a0 BEGIN
-	/* 4723A0 */ uchar bi_windup();
+	/* 4723A0 */ static void bi_windup(uchar* state);
 	// !DECL 0x004723a0 END
 	// !DECL 0x00472420 BEGIN
-	/* 472420 */ void copy_block(uint param_1, uchar* param_2, int param_3);
+	/* 472420 */ static void copy_block(uchar* state, uint length, const uchar* source, bool writeLength);
 	// !DECL 0x00472420 END
 	// !DECL 0x004724b0 BEGIN
 	/* 4724B0 */ static uchar zlib_tr_init(int param_1);
