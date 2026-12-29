@@ -98,9 +98,10 @@ public:
         subscribers.Insert(observer, NULL, true);
     }
     void Unsubscribe(ODSImage* observer) {
-        int index = subscribers.IndexOf(observer);
+        CDynPtrArray& observers = subscribers;
+        const int index = observers.IndexOf(observer);
         if (index >= 0)
-            subscribers.RemoveRange(index, 1);
+            observers.RemoveRange(index, 1);
     }
 
     // !DECL 0x00435c70 BEGIN

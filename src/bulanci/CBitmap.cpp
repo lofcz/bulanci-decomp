@@ -59,10 +59,7 @@ CBulanek::~CBulanek() {
     ReleaseAudioPlayerRef(deathSound);
     ReleaseAudioPlayerRef(hitQuip);
     ReleaseAudioPlayerRef(delayedQuip);
-    CDynPtrArray& observers = image->subscribers;
-    const int index = observers.IndexOf(static_cast<ODSImage*>(this));
-    if (index >= 0)
-        observers.RemoveRange(index, 1);
+    image->Unsubscribe(this);
     weapon->ReleaseObject();
 }
 // !FUNC 0x0041adb0 END
@@ -273,10 +270,7 @@ CObstacle::CObstacle() {
 CObstacle::CObstacle(const RECT& rect) {
     bounds.SetOrigin(0, 0);
     bounds.SetCorner(0, 0);
-    collision.topLeft.x = rect.left;
-    collision.topLeft.y = rect.top;
-    collision.bottomRight.x = rect.right;
-    collision.bottomRight.y = rect.bottom;
+    collision = rect;
     active = true;
 }
 // !FUNC 0x00416fc0 END
