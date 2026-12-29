@@ -1,14 +1,14 @@
 #include "CHistoryView.h"
-#include "_Globals.h"
+#include "CMenu.h"
 
 // !FUNC 0x00422670 BEGIN
 /* 422670-4226BC 0004C */
 void CHistoryView::OnEvent(ushort message, uint first, uint second) {
     CDSView::CDSApp_BroadcastSyntheticEventToChildren(message, first, second);
     if (message == 0xf0) {
-        reinterpret_cast<_Globals*>(parent->GetParent())->CMenu_EnableBackgroundState(0);
+        static_cast<CMenu*>(parent->GetParent())->EnableBackgroundState(false);
     } else if (message == 0xf1) {
-        reinterpret_cast<_Globals*>(parent->GetParent())->CMenu_EnableBackgroundState(1);
+        static_cast<CMenu*>(parent->GetParent())->EnableBackgroundState(true);
     }
 }
 // !FUNC 0x00422670 END
