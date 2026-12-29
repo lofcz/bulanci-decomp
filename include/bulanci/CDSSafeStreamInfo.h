@@ -13,7 +13,7 @@ public:
     CDSSafeStreamInfo() {}
     CDSSafeStreamInfo(uint id, IDSStream* stream) : threadId(id), source(stream) {}
     // !DECL 0x00447050 BEGIN
-    static CDSSafeStreamInfo* Create();
+    static void* CreateObject();
     // !DECL 0x00447050 END
 	// !DECL 0x00446cb0 BEGIN
     virtual char** GetObjectClassTable();

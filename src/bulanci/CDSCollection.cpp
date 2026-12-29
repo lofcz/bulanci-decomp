@@ -1,12 +1,34 @@
 #include "CDSCollection.h"
+#include "CDSClassRegistry.h"
 #include "CDSAllocator.h"
 #include "IDSStream.h"
 #include "CDSSimpleException.h"
 #include <string.h>
 
+// !FUNC 0x0047cb90 BEGIN
+ClassRegEntry collectionClass(0x57, &DAT_004b7bfc, CDSCollection::CreateObject);
+// !FUNC 0x0047cb90 END
+
+// !FUNC 0x0047e7f0 BEGIN
+// Compiler-generated exit callback for collectionClass.
+// !FUNC 0x0047e7f0 END
+
+// !FUNC 0x0047cbc0 BEGIN
+CDSInterfaceLink collectionStreamable(&collectionClass, &DAT_004b7cd8,
+    CastClassInterface<CDSCollection, IDSStreamable>);
+// !FUNC 0x0047cbc0 END
+
+// !FUNC 0x0047e800 BEGIN
+// Compiler-generated exit callback for collectionStreamable.
+// !FUNC 0x0047e800 END
+
+void* CDSCollection::CreateObject() {
+    return new CDSCollection;
+}
+
 // !FUNC 0x00401230 BEGIN
 char** CDSCollection::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7d60);
+    return reinterpret_cast<char**>(&collectionClass);
 }
 // !FUNC 0x00401230 END
 

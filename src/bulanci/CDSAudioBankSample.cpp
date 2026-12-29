@@ -1,8 +1,35 @@
 #include "CDSAudioBankSample.h"
+#include "CDSClassRegistry.h"
 
 #include "CDSDirectSound.h"
 #include "Runtime.h"
 STATIC_ASSERT(sizeof(CDSAudioBankSample) == 0x24);
+
+// !FUNC 0x0047c420 BEGIN
+ClassRegEntry audioBankSampleClass(0x44, &DAT_004b7bfc, CDSAudioBankSample::CreateObject);
+// !FUNC 0x0047c420 END
+
+// !FUNC 0x0047e520 BEGIN
+// Compiler-generated exit callback for audioBankSampleClass.
+// !FUNC 0x0047e520 END
+
+// !FUNC 0x0047c450 BEGIN
+CDSInterfaceLink audioBankSampleSource(&audioBankSampleClass, &DAT_004b83c0,
+    CastClassInterface<CDSAudioBankSample, IDSAudioSource>);
+// !FUNC 0x0047c450 END
+
+// !FUNC 0x0047e530 BEGIN
+// Compiler-generated exit callback for audioBankSampleSource.
+// !FUNC 0x0047e530 END
+
+// !FUNC 0x0047c480 BEGIN
+CDSInterfaceLink audioBankSampleReferenced(&audioBankSampleClass, &DAT_004b7c20,
+    CastClassInterface<CDSAudioBankSample, IDSReferenced>);
+// !FUNC 0x0047c480 END
+
+// !FUNC 0x0047e540 BEGIN
+// Compiler-generated exit callback for audioBankSampleReferenced.
+// !FUNC 0x0047e540 END
 
 // !FUNC 0x004291d0 BEGIN
 void CDSAudioBankSample::Read(void** handle, void* output, uint size) {
@@ -29,7 +56,7 @@ void CDSAudioBankSample::Read(void** handle, void* output, uint size) {
 // !FUNC 0x00429340 BEGIN
 /* 429340-429346 00006 */
 char** CDSAudioBankSample::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3ab4);
+    return reinterpret_cast<char**>(&audioBankSampleClass);
 }
 // !FUNC 0x00429340 END
 

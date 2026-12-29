@@ -1,7 +1,16 @@
 #include "CDSSafeStreamInfo.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047dd90 BEGIN
+ClassRegEntry safeStreamInfoClass(0x51, &DAT_004b7cb8, CDSSafeStreamInfo::CreateObject);
+// !FUNC 0x0047dd90 END
+
+// !FUNC 0x0047ee60 BEGIN
+// Compiler-generated exit callback for safeStreamInfoClass.
+// !FUNC 0x0047ee60 END
 
 // !FUNC 0x00447050 BEGIN
-CDSSafeStreamInfo* CDSSafeStreamInfo::Create() {
+void* CDSSafeStreamInfo::CreateObject() {
     return new CDSSafeStreamInfo;
 }
 // !FUNC 0x00447050 END
@@ -9,7 +18,7 @@ CDSSafeStreamInfo* CDSSafeStreamInfo::Create() {
 // !FUNC 0x00446cb0 BEGIN
 /* 446CB0-446CB6 00006 */
 char** CDSSafeStreamInfo::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b8574);
+    return reinterpret_cast<char**>(&safeStreamInfoClass);
 }
 // !FUNC 0x00446cb0 END
 

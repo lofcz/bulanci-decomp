@@ -3,12 +3,15 @@
 
 #include "IDSStreamable.h"
 
+extern ClassRegEntry collectionClass;
+
 class CDSCollection : public CDSObject, public IDSStreamable {
 public:
     virtual void ReleaseObject();
     virtual CDSObject* GetOwner();
 
     CDSCollection() : items(0), count(0), capacity(0), growth(32) {}
+    static void* CreateObject();
     void** items;
     int count, capacity, growth;
     typedef int (__cdecl *Compare)(const void*, const void*);
