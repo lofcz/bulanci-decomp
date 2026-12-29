@@ -20,13 +20,21 @@ public:
     // !DECL 0x00434250 END
 };
 
+class IDSStorage;
+
 class CDSResInfo : public CDSObject::VirtualBase, public IDSStreamable {
-    friend class IDSResource;
-    uint resourceKey;
-    uint resourceSize;
-    CDSObject* owner;
-    CDSRegisteredObject* resource;
 public:
+    uint resourceKey;
+    uint classId;
+    IDSStorage* owner;
+    CDSRegisteredObject* resource;
+
+    explicit CDSResInfo(uint key) : resourceKey(key), classId(0), owner(0), resource(0) {}
+    void* GetKey() const { return reinterpret_cast<void*>(resourceKey); }
+    uint GetType() const { return classId; }
+    CDSRegisteredObject* RetainResource();
+    CDSRegisteredObject* LoadResource(IDSStream* stream, longlong offset, longlong length, IDSStorage* storage);
+
 	// !DECL 0x004339f0 BEGIN
 	/* 4339F0 */ uchar* CDSResInfo_GetTypeInfo();
 	// !DECL 0x004339f0 END

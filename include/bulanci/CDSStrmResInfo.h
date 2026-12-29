@@ -4,9 +4,15 @@
 #include "CDSResInfo.h"
 
 class CDSStrmResInfo : public CDSResInfo {
+public:
     longlong streamOffset;
     uint storedSize;
-public:
+
+    explicit CDSStrmResInfo(uint key) : CDSResInfo(key) {}
+    virtual char** GetObjectClassTable();
+    virtual CDSObject* GetOwner();
+    virtual void ReleaseObject();
+
 	// !DECL 0x00433940 BEGIN
 	/* 433940 */ virtual void Deserialize(IDSStream* stream);
 	// !DECL 0x00433940 END

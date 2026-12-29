@@ -54,7 +54,7 @@ void CDSResInfo::CDSResInfo_ReleaseEmbeddedResource() {
 /* 434290-4342BB 0002B */
 void CDSResInfo::Deserialize(IDSStream* stream) {
     stream->ReadBytes(&resourceKey, sizeof(resourceKey));
-    stream->ReadBytes(&resourceSize, sizeof(resourceSize));
+    stream->ReadBytes(&classId, sizeof(classId));
 }
 // !FUNC 0x00434290 END
 
@@ -62,7 +62,7 @@ void CDSResInfo::Deserialize(IDSStream* stream) {
 /* 4342C0-4342EB 0002B */
 void CDSResInfo::Serialize(IDSStream* stream) {
     stream->WriteBytes(&resourceKey, sizeof(resourceKey));
-    stream->WriteBytes(&resourceSize, sizeof(resourceSize));
+    stream->WriteBytes(&classId, sizeof(classId));
 }
 // !FUNC 0x004342c0 END
 
