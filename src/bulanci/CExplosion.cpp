@@ -89,8 +89,8 @@ CExplosion::CExplosion(const RECT* source, uchar owner) {
     BindSequence(sequence);
     SetTrack(0, 1, 0);
 
-    Offset(bounds, (source->right - source->left - bounds.right) / 2,
-                   (source->bottom - source->top - bounds.bottom) / 2);
+    bounds.Offset((source->right - source->left - bounds.right) / 2,
+                  (source->bottom - source->top - bounds.bottom) / 2);
     Offset(bounds, source->left, source->top);
     CDSAudioPlayer::PlayAndRelease(
         CDSAudioBank::TriggerBankSample(1, effectsBank, 1, _Globals::ComputeSpatialPan(&bounds), 0, true), false);
