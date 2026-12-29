@@ -99,9 +99,8 @@ CDSDirectPlay::~CDSDirectPlay() {
 void CDSDirectPlay::ResetMembers() {
     lobby = 0;
     connection = 0;
-    const Guid& empty = *reinterpret_cast<const Guid*>(&DAT_0049efd8);
-    applicationId = empty;
-    providerId = empty;
+    applicationId = DAT_0049efd8;
+    providerId = DAT_0049efd8;
     addressSize = 0;
     initialized = false;
     sessionOpen = false;
@@ -202,12 +201,12 @@ void CDSDirectPlay::JoinSession(const Guid& instance) {
 void CDSDirectPlay::ConnectTCP(const Guid& provider, const Guid& application, const char* host, ...) {
     SetGuids(provider, application);
     DirectPlayLobby::AddressPart parts[4];
-    parts[0].type = *reinterpret_cast<const Guid*>(&DAT_00486d00);
+    parts[0].type = DAT_00486d00;
     parts[0].size = sizeof(Guid);
     parts[0].data = &providerId;
     uint count = 1;
-    if (providerId == *reinterpret_cast<const Guid*>(&DAT_00486d30)) {
-        parts[1].type = *reinterpret_cast<const Guid*>(&DAT_00486cf0);
+    if (providerId == DAT_00486d30) {
+        parts[1].type = DAT_00486cf0;
         parts[1].size = strlen(host) + 1;
         parts[1].data = host;
         count = 2;
