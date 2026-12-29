@@ -11,7 +11,7 @@ void CNumEdit::CNumEdit_GetValue(int* result) {
 // !FUNC 0x00404550 BEGIN
 /* 404550-404587 00037 */
 bool CNumEdit::CNumEdit_ValidateRange(ushort command) {
-    if ((flags & 1) && command == 0x8002)
+    if ((viewFlags & Visible) && command == 0x8002)
         return value >= minimum && value <= maximum;
     return true;
 }

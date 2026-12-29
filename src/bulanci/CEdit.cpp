@@ -22,7 +22,7 @@ uchar CEdit::CEdit_MeasureCharWidth(uchar param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00404d10 BEGIN
 /* 404D10-404DB5 000A5 */
-uchar CEdit::CEdit_ctor(uchar param_1) { STUB_BODY(); return 0; }
+CEdit::CEdit() { STUB_BODY(); }
 // !FUNC 0x00404d10 END
 
 // !FUNC 0x00404dc0 BEGIN

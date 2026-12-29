@@ -4,9 +4,6 @@
 #include "CEdit.h"
 
 class CNumEdit : public CEdit {
-    uchar view[0x44];
-    ushort flags;
-    uchar edit[0xb8 - 0x46];
     int minimum;
     int maximum;
     int value;
@@ -61,5 +58,6 @@ public:
 	/* 4524CD */ static uchar _crtGetStringTypeW(localeinfo_struct* param_1, ulong param_2, wchar_t* param_3, int param_4, ushort* param_5, int param_6, int param_7);
 	// !DECL 0x004524cd END
 };
+STATIC_ASSERT(sizeof(CNumEdit) == 0xc4);
 
 #endif

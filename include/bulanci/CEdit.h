@@ -1,9 +1,16 @@
 #ifndef _C_EDIT
 #define _C_EDIT
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CEdit {
+class CEdit : public CDSView {
+protected:
+    uchar timer[0x18];
+    CDSObject* font;
+    uint editFlags;
+    uint maxLength;
+    uint caret;
+    uint textState[10];
 public:
 	// !DECL 0x00403150 BEGIN
 	/* 403150 */ uchar CEdit_GetTextLength(int param_1);
@@ -18,7 +25,7 @@ public:
 	/* 404530 */ uchar CEdit_MeasureCharWidth(uchar param_1);
 	// !DECL 0x00404530 END
 	// !DECL 0x00404d10 BEGIN
-	/* 404D10 */ uchar CEdit_ctor(uchar param_1);
+	/* 404D10 */ CEdit();
 	// !DECL 0x00404d10 END
 	// !DECL 0x00404dc0 BEGIN
 	/* 404DC0 */ uchar* CEdit_GetTypeDescriptor();
@@ -77,5 +84,6 @@ public:
 	/* 40BA10 */ void* CEdit_vDtor(uchar param_1);
 	// !DECL 0x0040ba10 END
 };
+STATIC_ASSERT(sizeof(CEdit) == 0xb8);
 
 #endif
