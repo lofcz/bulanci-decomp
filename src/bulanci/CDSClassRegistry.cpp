@@ -1,10 +1,13 @@
 #include "CDSClassRegistry.h"
 #include "CDSSimpleException.h"
+#include "CDsString.h"
 #include <string.h>
+
+extern "C" __declspec(dllimport) int __stdcall MessageBoxW(HWND owner, const wchar_t* text, const wchar_t* caption, uint flags);
 
 CDSClassRegistry* CDSClassRegistry::head;
 ClassRegEntry* ClassRegEntry::head;
-ClassRegEntry* ClassRegEntry::byId[4096];
+ClassRegEntry* ClassRegEntry::byId[LookupSize];
 
 // !FUNC 0x0042e8f0 BEGIN
 /* 42E8F0-42E909 00019 */
@@ -74,3 +77,32 @@ IDSInterface* CDSRegisteredObject::CheckedCast(uint interfaceId) {
     return result;
 }
 // !FUNC 0x0042e9f0 END
+
+// !FUNC 0x0042ea20 BEGIN
+/* 42EA20-42EA36 00016 */
+void ClassRegEntry::InitializeClassIdLookup(ClassRegEntry* entry) {
+    uint classId = static_cast<uint>(entry->id);
+    if (classId < LookupSize)
+        byId[classId] = entry;
+}
+// !FUNC 0x0042ea20 END
+
+// !FUNC 0x0042ef00 BEGIN
+/* 42EF00-42EFE2 000E2 */
+void* ClassRegEntry::InitializeByClassId(uint classId) {
+    if (classId < LookupSize && byId[classId])
+        return byId[classId]->factory();
+
+    for (ClassRegEntry* entry = head; entry; entry = entry->next) {
+        if (static_cast<uint>(entry->id) == classId)
+            return entry->factory();
+    }
+
+    CDsString text;
+    text.Assign(static_cast<long>(classId));
+    const wchar_t* message = text.Data() ? text.Data() : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afd18);
+    MessageBoxW(0, message, L"Text", 0);
+    CDSSimpleException::CDSSimpleException_Throw(2, 4);
+    return 0;
+}
+// !FUNC 0x0042ef00 END

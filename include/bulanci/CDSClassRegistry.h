@@ -17,7 +17,8 @@ struct CDSInterfaceLink;
 struct ClassRegEntry {
     typedef void* (*Factory)();
     static ClassRegEntry* head;
-    static ClassRegEntry* byId[4096];
+    enum { LookupSize = 4096 };
+    static ClassRegEntry* byId[LookupSize];
 
     ClassRegEntry* next;
     ClassRegEntry* base;
@@ -31,6 +32,12 @@ struct ClassRegEntry {
     // !DECL 0x0042e960 BEGIN
     /* 42E960 */ bool Contains(const ClassRegEntry* target) const;
     // !DECL 0x0042e960 END
+    // !DECL 0x0042ea20 BEGIN
+    /* 42EA20 */ static void InitializeClassIdLookup(ClassRegEntry* entry);
+    // !DECL 0x0042ea20 END
+    // !DECL 0x0042ef00 BEGIN
+    /* 42EF00 */ static void* InitializeByClassId(uint classId);
+    // !DECL 0x0042ef00 END
 };
 
 struct CDSInterfaceLink {
