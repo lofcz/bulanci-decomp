@@ -4,11 +4,7 @@
 #include "CDSView.h"
 #include "IDSVideoSource.h"
 
-CDSClassRegistry IDSAnim::interfaceInfo(InterfaceId);
-
-CDSClassRegistry* IDSAnim::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
-}
+DS_REGISTER_INTERFACE(IDSAnim);
 
 IDSAnim::IDSAnim(IDSVideoSource* source, int flags) {
     owner = NULL;

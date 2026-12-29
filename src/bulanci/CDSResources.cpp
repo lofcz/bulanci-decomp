@@ -15,10 +15,8 @@ DS_IMPLEMENT_INTERFACE(CDSStreamStorage, IDSReferenced, referencedLink);
 DS_IMPLEMENT_CLASS(CDSStrmStgLoadingInfo, CDSChained);
 
 DS_IMPLEMENT_CLASS(CDSStrmResInfo, CDSResInfo);
-
-CDSClassRegistry IDSResource::interfaceInfo(InterfaceId);
-
-CDSClassRegistry IDSStorage::interfaceInfo(InterfaceId);
+DS_REGISTER_INTERFACE(IDSResource);
+DS_REGISTER_INTERFACE(IDSStorage);
 
 ClassRegEntry CDSResourceException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
 
@@ -135,10 +133,6 @@ void CDSStrmResInfo::Deserialize(IDSStream* stream) {
     stream->ReadValue(payloadSize);
 }
 
-CDSClassRegistry* IDSResource::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
-}
-
 bool IDSResource::RequiresSeparateStream() {
     return false;
 }
@@ -150,10 +144,6 @@ void IDSResource::Detach() {
         linked->owner = 0;
         info = 0;
     }
-}
-
-CDSClassRegistry* IDSStorage::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
 }
 
 CDSResInfo::~CDSResInfo() {

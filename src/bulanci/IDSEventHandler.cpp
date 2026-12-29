@@ -99,7 +99,7 @@ bool CDSQueue::Init(int newCapacity) {
     return false;
 }
 
-CDSClassRegistry IDSEventHandler::interfaceInfo(InterfaceId);
+DS_REGISTER_INTERFACE(IDSEventHandler);
 CDSQueue* IDSEventHandler::eventQueue;
 int IDSEventHandler::handlerCount;
 
@@ -121,10 +121,6 @@ IDSEventHandler::~IDSEventHandler() {
         delete eventQueue;
         eventQueue = 0;
     }
-}
-
-CDSClassRegistry* IDSEventHandler::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
 }
 
 bool IDSEventHandler::SendEvent(CDSEventRecord::Category category, ushort message, uint first, uint second) {

@@ -3,13 +3,9 @@
 #include "CDSClassRegistry.h"
 #include "CDSAllocator.h"
 
-CDSClassRegistry IDSUpdated::interfaceInfo(InterfaceId);
+DS_REGISTER_INTERFACE(IDSUpdated);
 CDSCollection* IDSUpdated::updatedItems;
 uint IDSUpdated::updateClientCount;
-
-CDSClassRegistry* IDSUpdated::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
-}
 
 void IDSUpdated::BeforeTimerScan() {}
 

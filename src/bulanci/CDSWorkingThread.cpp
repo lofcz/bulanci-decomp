@@ -6,14 +6,10 @@
 #include <errno.h>
 #include <stdlib.h>
 
-CDSClassRegistry IDSRunnable::interfaceInfo(InterfaceId);
+DS_REGISTER_INTERFACE(IDSRunnable);
 
 DS_IMPLEMENT_CLASS(CDSWorkingThread, CDSObject);
 DS_IMPLEMENT_INTERFACE(CDSWorkingThread, IDSRunnable, runnableLink);
-
-CDSClassRegistry* IDSRunnable::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
-}
 
 bool IDSRunnable::HasExited() {
     if (!finished)

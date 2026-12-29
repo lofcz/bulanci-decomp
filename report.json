@@ -8569,14 +8569,14 @@
       "name": "bulanci/CDSFlxFile",
       "measures": {
         "fuzzy_match_percent": 100.0,
-        "total_code": "1901",
-        "matched_code": "1901",
+        "total_code": "1895",
+        "matched_code": "1895",
         "matched_code_percent": 100.0,
         "matched_data_percent": 100.0,
-        "total_functions": 38,
-        "matched_functions": 38,
+        "total_functions": 37,
+        "matched_functions": 37,
         "matched_functions_percent": 100.0,
-        "complete_code": "1901",
+        "complete_code": "1895",
         "complete_code_percent": 100.0,
         "complete_data_percent": 100.0,
         "total_units": 1,
@@ -8585,22 +8585,12 @@
       "sections": [
         {
           "name": ".text",
-          "size": "1901",
+          "size": "1895",
           "fuzzy_match_percent": 100.0,
           "metadata": {}
         }
       ],
       "functions": [
-        {
-          "name": "?GetInterfaceTypeInfo@IDSVideoSource@@UAEPAUCDSClassRegistry@@XZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual struct CDSClassRegistry * __thiscall IDSVideoSource::GetInterfaceTypeInfo(void)",
-            "virtual_address": "4361632"
-          },
-          "address": "0"
-        },
         {
           "name": "??$CastClassInterface@VCDSFlxFile@@VIDSResource@@@@YAPAVIDSInterface@@PAVCDSObject@@@Z",
           "size": "15",
@@ -8609,7 +8599,7 @@
             "demangled_name": "class IDSInterface * __cdecl CastClassInterface<class CDSFlxFile, class IDSResource>(class CDSObject *)",
             "virtual_address": "4400944"
           },
-          "address": "6"
+          "address": "0"
         },
         {
           "name": "?DecodeRleColor@CDSFlxFile@@SAXIPBEPAX@Z",
@@ -8619,7 +8609,7 @@
             "demangled_name": "public: static void __cdecl CDSFlxFile::DecodeRleColor(unsigned int, unsigned char const *, void *)",
             "virtual_address": "4400960"
           },
-          "address": "21"
+          "address": "15"
         },
         {
           "name": "?DecodeDeltaColor@CDSFlxFile@@SAXIPBEPAX@Z",
@@ -8629,7 +8619,7 @@
             "demangled_name": "public: static void __cdecl CDSFlxFile::DecodeDeltaColor(unsigned int, unsigned char const *, void *)",
             "virtual_address": "4401024"
           },
-          "address": "77"
+          "address": "71"
         },
         {
           "name": "?DecodeCopyColor@CDSFlxFile@@SAXIPAX0@Z",
@@ -8639,7 +8629,7 @@
             "demangled_name": "public: static void __cdecl CDSFlxFile::DecodeCopyColor(unsigned int, void *, void *)",
             "virtual_address": "4401120"
           },
-          "address": "162"
+          "address": "156"
         },
         {
           "name": "?DecodePaletteRgb@CDSFlxFile@@SAXIPBEPAX@Z",
@@ -8649,7 +8639,7 @@
             "demangled_name": "public: static void __cdecl CDSFlxFile::DecodePaletteRgb(unsigned int, unsigned char const *, void *)",
             "virtual_address": "4401152"
           },
-          "address": "186"
+          "address": "180"
         },
         {
           "name": "?ResetCursor@CDSFlxFile@@UAEXAAIPAVIDSImage@@@Z",
@@ -8659,7 +8649,7 @@
             "demangled_name": "public: virtual void __thiscall CDSFlxFile::ResetCursor(unsigned int &, class IDSImage *)",
             "virtual_address": "4401216"
           },
-          "address": "243"
+          "address": "237"
         },
         {
           "name": "?DecodeRegionList@CDSFlxFile@@SAXIPBEPAVIDSImage@@@Z",
@@ -8669,7 +8659,7 @@
             "demangled_name": "public: static void __cdecl CDSFlxFile::DecodeRegionList(unsigned int, unsigned char const *, class IDSImage *)",
             "virtual_address": "4401232"
           },
-          "address": "256"
+          "address": "250"
         },
         {
           "name": "?GetObjectClassTable@CDSFlxFile@@UAEPAUClassRegEntry@@XZ",
@@ -8679,7 +8669,7 @@
             "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CDSFlxFile::GetObjectClassTable(void)",
             "virtual_address": "4401376"
           },
-          "address": "387"
+          "address": "381"
         },
         {
           "name": "??_ECDSFlxFile@@WBM@AEPAXI@Z",
@@ -8689,7 +8679,7 @@
             "demangled_name": "[thunk]: public: virtual void * __thiscall CDSFlxFile::`vector deleting destructor'(unsigned int)",
             "virtual_address": "4401392"
           },
-          "address": "393"
+          "address": "387"
         },
         {
           "name": "?GetOwner@CDSFlxFile@@WCA@AEPAVCDSObject@@XZ",
@@ -8699,7 +8689,7 @@
             "demangled_name": "[thunk]: public: virtual class CDSObject * __thiscall CDSFlxFile::GetOwner(void)",
             "virtual_address": "4401408"
           },
-          "address": "401"
+          "address": "395"
         },
         {
           "name": "??_ECDSFlxFile@@W3AEPAXI@Z",
@@ -8709,7 +8699,7 @@
             "demangled_name": "[thunk]: public: virtual void * __thiscall CDSFlxFile::`vector deleting destructor'(unsigned int)",
             "virtual_address": "4401424"
           },
-          "address": "409"
+          "address": "403"
         },
         {
           "name": "??_ECDSFlxFile@@WCE@AEPAXI@Z",
@@ -8719,7 +8709,7 @@
             "demangled_name": "[thunk]: public: virtual void * __thiscall CDSFlxFile::`vector deleting destructor'(unsigned int)",
             "virtual_address": "4401440"
           },
-          "address": "417"
+          "address": "411"
         },
         {
           "name": "?GetOwner@CDSFlxFile@@WCE@AEPAVCDSObject@@XZ",
@@ -8729,7 +8719,7 @@
             "demangled_name": "[thunk]: public: virtual class CDSObject * __thiscall CDSFlxFile::GetOwner(void)",
             "virtual_address": "4401456"
           },
-          "address": "425"
+          "address": "419"
         },
         {
           "name": "??_ECDSFlxFile@@WCI@AEPAXI@Z",
@@ -8739,7 +8729,7 @@
             "demangled_name": "[thunk]: public: virtual void * __thiscall CDSFlxFile::`vector deleting destructor'(unsigned int)",
             "virtual_address": "4401472"
           },
-          "address": "433"
+          "address": "427"
         },
         {
           "name": "?ReleaseObject@CDSFlxFile@@UAEXXZ",
@@ -8749,7 +8739,7 @@
             "demangled_name": "public: virtual void __thiscall CDSFlxFile::ReleaseObject(void)",
             "virtual_address": "4401488"
           },
-          "address": "441"
+          "address": "435"
         },
         {
           "name": "?ReleaseObject@CDSFlxFile@@WBM@AEXXZ",
@@ -8759,7 +8749,7 @@
             "demangled_name": "[thunk]: public: virtual void __thiscall CDSFlxFile::ReleaseObject(void)",
             "virtual_address": "4401536"
           },
-          "address": "482"
+          "address": "476"
         },
         {
           "name": "?ReleaseObject@CDSFlxFile@@W3AEXXZ",
@@ -8769,7 +8759,7 @@
             "demangled_name": "[thunk]: public: virtual void __thiscall CDSFlxFile::ReleaseObject(void)",
             "virtual_address": "4401552"
           },
-          "address": "490"
+          "address": "484"
         },
         {
           "name": "?ReleaseObject@CDSFlxFile@@WCE@AEXXZ",
@@ -8779,7 +8769,7 @@
             "demangled_name": "[thunk]: public: virtual void __thiscall CDSFlxFile::ReleaseObject(void)",
             "virtual_address": "4401568"
           },
-          "address": "498"
+          "address": "492"
         },
         {
           "name": "?ReleaseObject@CDSFlxFile@@WCI@AEXXZ",
@@ -8789,7 +8779,7 @@
             "demangled_name": "[thunk]: public: virtual void __thiscall CDSFlxFile::ReleaseObject(void)",
             "virtual_address": "4401584"
           },
-          "address": "506"
+          "address": "500"
         },
         {
           "name": "??1CDSFlxFile@@UAE@XZ",
@@ -8799,7 +8789,7 @@
             "demangled_name": "public: virtual __thiscall CDSFlxFile::~CDSFlxFile(void)",
             "virtual_address": "4401600"
           },
-          "address": "514"
+          "address": "508"
         },
         {
           "name": "?CreateObject@CDSFlxFile@@SAPAXXZ",
@@ -8809,7 +8799,7 @@
             "demangled_name": "public: static void * __cdecl CDSFlxFile::CreateObject(void)",
             "virtual_address": "4401744"
           },
-          "address": "645"
+          "address": "639"
         },
         {
           "name": "??_GCDSFlxFile@@UAEPAXI@Z",
@@ -8819,7 +8809,7 @@
             "demangled_name": "public: virtual void * __thiscall CDSFlxFile::`scalar deleting destructor'(unsigned int)",
             "virtual_address": "4401824"
           },
-          "address": "721"
+          "address": "715"
         },
         {
           "name": "?Deserialize@CDSFlxFile@@UAEXPAVIDSStream@@@Z",
@@ -8829,7 +8819,7 @@
             "demangled_name": "public: virtual void __thiscall CDSFlxFile::Deserialize(class IDSStream *)",
             "virtual_address": "4401856"
           },
-          "address": "751"
+          "address": "745"
         },
         {
           "name": "?CloseStream@CDSFlxFile@@UAEXXZ",
@@ -8839,7 +8829,7 @@
             "demangled_name": "public: virtual void __thiscall CDSFlxFile::CloseStream(void)",
             "virtual_address": "4402016"
           },
-          "address": "908"
+          "address": "902"
         },
         {
           "name": "?CreateBoundClone@CDSFlxFile@@UAEPAVIDSImage@@XZ",
@@ -8849,7 +8839,7 @@
             "demangled_name": "public: virtual class IDSImage * __thiscall CDSFlxFile::CreateBoundClone(void)",
             "virtual_address": "4402144"
           },
-          "address": "1022"
+          "address": "1016"
         },
         {
           "name": "?DecodeFrame@CDSFlxFile@@UAEXAAIPAVIDSImage@@@Z",
@@ -8859,7 +8849,7 @@
             "demangled_name": "public: virtual void __thiscall CDSFlxFile::DecodeFrame(unsigned int &, class IDSImage *)",
             "virtual_address": "4402272"
           },
-          "address": "1135"
+          "address": "1129"
         },
         {
           "name": "??$CastClassInterface@VCDSFlxFile@@VIDSStreamable@@@@YAPAVIDSInterface@@PAVCDSObject@@@Z",
@@ -8869,7 +8859,7 @@
             "demangled_name": "class IDSInterface * __cdecl CastClassInterface<class CDSFlxFile, class IDSStreamable>(class CDSObject *)",
             "virtual_address": "4442032"
           },
-          "address": "1699"
+          "address": "1693"
         },
         {
           "name": "??__E?classInfo@CDSFlxFile@@2UClassRegEntry@@A@@YAXXZ",
@@ -8878,7 +8868,7 @@
           "metadata": {
             "virtual_address": "4705744"
           },
-          "address": "1714"
+          "address": "1708"
         },
         {
           "name": "??__E?videoSourceLink@CDSFlxFile@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -8887,7 +8877,7 @@
           "metadata": {
             "virtual_address": "4705792"
           },
-          "address": "1748"
+          "address": "1742"
         },
         {
           "name": "??__E?referencedLink@CDSFlxFile@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -8896,7 +8886,7 @@
           "metadata": {
             "virtual_address": "4705840"
           },
-          "address": "1785"
+          "address": "1779"
         },
         {
           "name": "??__E?streamableLink@CDSFlxFile@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -8905,7 +8895,7 @@
           "metadata": {
             "virtual_address": "4705888"
           },
-          "address": "1822"
+          "address": "1816"
         },
         {
           "name": "??__E?resourceLink@CDSFlxFile@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -8914,7 +8904,7 @@
           "metadata": {
             "virtual_address": "4705936"
           },
-          "address": "1859"
+          "address": "1853"
         },
         {
           "name": "??__F?classInfo@CDSFlxFile@@2UClassRegEntry@@A@@YAXXZ",
@@ -8923,7 +8913,7 @@
           "metadata": {
             "virtual_address": "4712624"
           },
-          "address": "1896"
+          "address": "1890"
         },
         {
           "name": "??__F?videoSourceLink@CDSFlxFile@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -8932,7 +8922,7 @@
           "metadata": {
             "virtual_address": "4712640"
           },
-          "address": "1897"
+          "address": "1891"
         },
         {
           "name": "??__F?referencedLink@CDSFlxFile@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -8941,7 +8931,7 @@
           "metadata": {
             "virtual_address": "4712656"
           },
-          "address": "1898"
+          "address": "1892"
         },
         {
           "name": "??__F?streamableLink@CDSFlxFile@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -8950,7 +8940,7 @@
           "metadata": {
             "virtual_address": "4712672"
           },
-          "address": "1899"
+          "address": "1893"
         },
         {
           "name": "??__F?resourceLink@CDSFlxFile@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -8959,7 +8949,7 @@
           "metadata": {
             "virtual_address": "4712688"
           },
-          "address": "1900"
+          "address": "1894"
         }
       ],
       "metadata": {
@@ -17531,14 +17521,14 @@
       "name": "bulanci/CDSVideoPlayer",
       "measures": {
         "fuzzy_match_percent": 100.0,
-        "total_code": "1417",
-        "matched_code": "1417",
+        "total_code": "1423",
+        "matched_code": "1423",
         "matched_code_percent": 100.0,
         "matched_data_percent": 100.0,
-        "total_functions": 26,
-        "matched_functions": 26,
+        "total_functions": 27,
+        "matched_functions": 27,
         "matched_functions_percent": 100.0,
-        "complete_code": "1417",
+        "complete_code": "1423",
         "complete_code_percent": 100.0,
         "complete_data_percent": 100.0,
         "total_units": 1,
@@ -17547,12 +17537,22 @@
       "sections": [
         {
           "name": ".text",
-          "size": "1417",
+          "size": "1423",
           "fuzzy_match_percent": 100.0,
           "metadata": {}
         }
       ],
       "functions": [
+        {
+          "name": "?GetInterfaceTypeInfo@IDSVideoSource@@UAEPAUCDSClassRegistry@@XZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual struct CDSClassRegistry * __thiscall IDSVideoSource::GetInterfaceTypeInfo(void)",
+            "virtual_address": "4361632"
+          },
+          "address": "0"
+        },
         {
           "name": "?SetStopFrame@CDSVideoPlayer@@QAEXI@Z",
           "size": "10",
@@ -17561,7 +17561,7 @@
             "demangled_name": "public: void __thiscall CDSVideoPlayer::SetStopFrame(unsigned int)",
             "virtual_address": "4429584"
           },
-          "address": "0"
+          "address": "6"
         },
         {
           "name": "?SetFrameDelayMs@CDSVideoPlayer@@QAEXH@Z",
@@ -17571,7 +17571,7 @@
             "demangled_name": "public: void __thiscall CDSVideoPlayer::SetFrameDelayMs(int)",
             "virtual_address": "4429600"
           },
-          "address": "10"
+          "address": "16"
         },
         {
           "name": "?Pause@CDSVideoPlayer@@QAEXXZ",
@@ -17581,7 +17581,7 @@
             "demangled_name": "public: void __thiscall CDSVideoPlayer::Pause(void)",
             "virtual_address": "4429888"
           },
-          "address": "20"
+          "address": "26"
         },
         {
           "name": "?SuspendClock@CDSVideoPlayer@@QAEXXZ",
@@ -17591,7 +17591,7 @@
             "demangled_name": "public: void __thiscall CDSVideoPlayer::SuspendClock(void)",
             "virtual_address": "4429952"
           },
-          "address": "81"
+          "address": "87"
         },
         {
           "name": "?Play@CDSVideoPlayer@@QAEX_N@Z",
@@ -17601,7 +17601,7 @@
             "demangled_name": "public: void __thiscall CDSVideoPlayer::Play(bool)",
             "virtual_address": "4430144"
           },
-          "address": "129"
+          "address": "135"
         },
         {
           "name": "?ResumeClock@CDSVideoPlayer@@QAEXXZ",
@@ -17611,7 +17611,7 @@
             "demangled_name": "public: void __thiscall CDSVideoPlayer::ResumeClock(void)",
             "virtual_address": "4430192"
           },
-          "address": "166"
+          "address": "172"
         },
         {
           "name": "?FrameCount@CDSVideoPlayer@@QBEHXZ",
@@ -17621,7 +17621,7 @@
             "demangled_name": "public: int __thiscall CDSVideoPlayer::FrameCount(void) const",
             "virtual_address": "4430224"
           },
-          "address": "196"
+          "address": "202"
         },
         {
           "name": "?AdvanceFrame@CDSVideoPlayer@@QAEXXZ",
@@ -17631,7 +17631,7 @@
             "demangled_name": "public: void __thiscall CDSVideoPlayer::AdvanceFrame(void)",
             "virtual_address": "4430256"
           },
-          "address": "218"
+          "address": "224"
         },
         {
           "name": "?SeekToFrame@CDSVideoPlayer@@QAEXH@Z",
@@ -17641,7 +17641,7 @@
             "demangled_name": "public: void __thiscall CDSVideoPlayer::SeekToFrame(int)",
             "virtual_address": "4430384"
           },
-          "address": "346"
+          "address": "352"
         },
         {
           "name": "?ResetTrack@CDSVideoPlayer@@QAEXXZ",
@@ -17651,7 +17651,7 @@
             "demangled_name": "public: void __thiscall CDSVideoPlayer::ResetTrack(void)",
             "virtual_address": "4430656"
           },
-          "address": "396"
+          "address": "402"
         },
         {
           "name": "?OnTimer@CDSVideoPlayer@@UAEXI@Z",
@@ -17661,7 +17661,7 @@
             "demangled_name": "public: virtual void __thiscall CDSVideoPlayer::OnTimer(unsigned int)",
             "virtual_address": "4430736"
           },
-          "address": "461"
+          "address": "467"
         },
         {
           "name": "??1CDSTrackVector@@QAE@XZ",
@@ -17671,7 +17671,7 @@
             "demangled_name": "public: __thiscall CDSTrackVector::~CDSTrackVector(void)",
             "virtual_address": "4430784"
           },
-          "address": "501"
+          "address": "507"
         },
         {
           "name": "??0CDSVideoPlayer@@QAE@XZ",
@@ -17681,7 +17681,7 @@
             "demangled_name": "public: __thiscall CDSVideoPlayer::CDSVideoPlayer(void)",
             "virtual_address": "4430960"
           },
-          "address": "516"
+          "address": "522"
         },
         {
           "name": "?GetObjectClassTable@CDSVideoPlayer@@UAEPAUClassRegEntry@@XZ",
@@ -17691,7 +17691,7 @@
             "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CDSVideoPlayer::GetObjectClassTable(void)",
             "virtual_address": "4431120"
           },
-          "address": "666"
+          "address": "672"
         },
         {
           "name": "??_ECDSVideoPlayer@@W3AEPAXI@Z",
@@ -17701,7 +17701,7 @@
             "demangled_name": "[thunk]: public: virtual void * __thiscall CDSVideoPlayer::`vector deleting destructor'(unsigned int)",
             "virtual_address": "4431136"
           },
-          "address": "672"
+          "address": "678"
         },
         {
           "name": "??1CDSVideoPlayer@@UAE@XZ",
@@ -17711,7 +17711,7 @@
             "demangled_name": "public: virtual __thiscall CDSVideoPlayer::~CDSVideoPlayer(void)",
             "virtual_address": "4431152"
           },
-          "address": "680"
+          "address": "686"
         },
         {
           "name": "?AddTrackSource@CDSVideoPlayer@@QAEXPAVIDSVideoSource@@@Z",
@@ -17721,7 +17721,7 @@
             "demangled_name": "public: void __thiscall CDSVideoPlayer::AddTrackSource(class IDSVideoSource *)",
             "virtual_address": "4431360"
           },
-          "address": "877"
+          "address": "883"
         },
         {
           "name": "?SetCurrentTrack@CDSVideoPlayer@@QAEXH_N@Z",
@@ -17731,7 +17731,7 @@
             "demangled_name": "public: void __thiscall CDSVideoPlayer::SetCurrentTrack(int, bool)",
             "virtual_address": "4431536"
           },
-          "address": "1039"
+          "address": "1045"
         },
         {
           "name": "?CreateObject@CDSVideoPlayer@@SAPAXXZ",
@@ -17741,7 +17741,7 @@
             "demangled_name": "public: static void * __cdecl CDSVideoPlayer::CreateObject(void)",
             "virtual_address": "4431696"
           },
-          "address": "1189"
+          "address": "1195"
         },
         {
           "name": "??_GCDSVideoPlayer@@UAEPAXI@Z",
@@ -17751,7 +17751,7 @@
             "demangled_name": "public: virtual void * __thiscall CDSVideoPlayer::`scalar deleting destructor'(unsigned int)",
             "virtual_address": "4431808"
           },
-          "address": "1289"
+          "address": "1295"
         },
         {
           "name": "??__E?classInfo@CDSVideoPlayer@@2UClassRegEntry@@A@@YAXXZ",
@@ -17760,7 +17760,7 @@
           "metadata": {
             "virtual_address": "4708176"
           },
-          "address": "1319"
+          "address": "1325"
         },
         {
           "name": "??__E?updatedLink@CDSVideoPlayer@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -17769,7 +17769,7 @@
           "metadata": {
             "virtual_address": "4708224"
           },
-          "address": "1353"
+          "address": "1359"
         },
         {
           "name": "??__E?interfaceInfo@IDSVideoSource@@2UCDSClassRegistry@@A@@YAXXZ",
@@ -17778,7 +17778,7 @@
           "metadata": {
             "virtual_address": "4708272"
           },
-          "address": "1390"
+          "address": "1396"
         },
         {
           "name": "??__F?classInfo@CDSVideoPlayer@@2UClassRegEntry@@A@@YAXXZ",
@@ -17787,7 +17787,7 @@
           "metadata": {
             "virtual_address": "4713472"
           },
-          "address": "1414"
+          "address": "1420"
         },
         {
           "name": "??__F?updatedLink@CDSVideoPlayer@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -17796,7 +17796,7 @@
           "metadata": {
             "virtual_address": "4713488"
           },
-          "address": "1415"
+          "address": "1421"
         },
         {
           "name": "??__F?interfaceInfo@IDSVideoSource@@2UCDSClassRegistry@@A@@YAXXZ",
@@ -17805,7 +17805,7 @@
           "metadata": {
             "virtual_address": "4713504"
           },
-          "address": "1416"
+          "address": "1422"
         }
       ],
       "metadata": {

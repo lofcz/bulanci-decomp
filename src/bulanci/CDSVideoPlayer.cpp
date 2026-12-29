@@ -7,8 +7,7 @@
 
 DS_IMPLEMENT_CLASS(CDSVideoPlayer, CDSObject);
 DS_IMPLEMENT_INTERFACE(CDSVideoPlayer, IDSUpdated, updatedLink);
-
-CDSClassRegistry IDSVideoSource::interfaceInfo(InterfaceId);
+DS_REGISTER_INTERFACE(IDSVideoSource);
 
 int CDSVideoPlayer::TrackCount() const {
     return tracks.count;

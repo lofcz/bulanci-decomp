@@ -52,7 +52,8 @@ def build(leaf, work, name, unit, methods, *, adapter=None, jobs=3):
     for va, matches in bodies.items():
         if len(matches) != 1:
             raise ValueError(f"expected one definition of {va:#x}, found {len(matches)}")
-        support.append(matches[0])
+        if matches[0] not in support:
+            support.append(matches[0])
     (work / "interfaces.cpp").write_text("\n".join(support))
     files.append(work / "interfaces.cpp")
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:

@@ -187,7 +187,7 @@ namespace {
     }
 }
 
-CDSClassRegistry IDSImage::interfaceInfo(InterfaceId);
+DS_REGISTER_INTERFACE(IDSImage);
 
 DS_IMPLEMENT_CLASS(CDSImage, CDSObject);
 DS_IMPLEMENT_INTERFACE(CDSImage, IDSImage, imageLink);
@@ -204,10 +204,6 @@ CDSImage::CDSImage(const Point& size, CDSRasterBlit::Format type, bool packed)
 
 CDSObject* CDSImage::GetOwner() {
     return this;
-}
-
-CDSClassRegistry* IDSImage::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
 }
 
 void CDSImage::ReleaseObject() {

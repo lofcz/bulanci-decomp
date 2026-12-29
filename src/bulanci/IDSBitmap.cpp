@@ -3,11 +3,7 @@
 #include "CDSApp.h"
 #include <string.h>
 
-CDSClassRegistry IDSBitmap::interfaceInfo(InterfaceId);
-
-CDSClassRegistry* IDSBitmap::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
-}
+DS_REGISTER_INTERFACE(IDSBitmap);
 
 IDSBitmap::IDSBitmap(CDSImage::Raster* source) : imageOwner(NULL) {
     SetImage(source);

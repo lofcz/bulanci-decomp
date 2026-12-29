@@ -61,5 +61,9 @@ C_ASSERT(sizeof(CDSInterfaceLink) == 12);
     void* __cdecl Type::CreateObject() { return new Type; } \
     ClassRegEntry Type::classInfo(ClassId, &Base::classInfo, CreateObject)
 
+#define DS_REGISTER_INTERFACE(Type) \
+    CDSClassRegistry* Type::GetInterfaceTypeInfo() { return &interfaceInfo; } \
+    CDSClassRegistry Type::interfaceInfo(InterfaceId)
+
 #define DS_IMPLEMENT_INTERFACE(Type, Interface, Link) \
     CDSInterfaceLink Type::Link(&classInfo, &Interface::interfaceInfo, CastClassInterface<Type, Interface>)

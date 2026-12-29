@@ -7,9 +7,8 @@
 #include "CDSStreamException.h"
 #include <string.h>
 
-CDSClassRegistry IDSStreamable::interfaceInfo(InterfaceId);
-
-CDSClassRegistry IDSStream::interfaceInfo(InterfaceId);
+DS_REGISTER_INTERFACE(IDSStreamable);
+DS_REGISTER_INTERFACE(IDSStream);
 
 DS_IMPLEMENT_CLASS(CDSStreamException, CDSException);
 
@@ -21,14 +20,6 @@ DS_IMPLEMENT_INTERFACE(CDSFilterStream, IDSClonable, clonableLink);
 DS_IMPLEMENT_CLASS(CDSEasyMemStream, CDSObject);
 DS_IMPLEMENT_INTERFACE(CDSEasyMemStream, IDSReferenced, referencedLink);
 DS_IMPLEMENT_INTERFACE(CDSEasyMemStream, IDSStream, streamLink);
-
-CDSClassRegistry* IDSStreamable::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
-}
-
-CDSClassRegistry* IDSStream::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
-}
 
 void IDSStream::WriteString(CDsString text) {
     text.Write(this);

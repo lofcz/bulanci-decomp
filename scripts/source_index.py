@@ -18,7 +18,8 @@ INSTANTIATION = re.compile(r"^template\s+\w+\s+(\w+::\w+<\d+>)\([^;{}]*\);", re.
 REGISTRATION = re.compile(
     r"^(?:static\s+)?(?:ClassRegEntry|CDSClassRegistry|CDSInterfaceLink)\s+"
     r"(?P<name>[\w:]+)\s*\([^;{}]+\);", re.M)
-IMPLEMENTATION = re.compile(r"^(DS_IMPLEMENT_(?:CLASS|INTERFACE))\((\w+(?:, *\w+)+)\);$", re.M)
+IMPLEMENTATION = re.compile(
+    r"^(DS_IMPLEMENT_CLASS|DS_REGISTER_INTERFACE|DS_IMPLEMENT_INTERFACE)\((\w+(?:, *\w+)*)\);$", re.M)
 REGISTRY = ROOT / "include/bulanci/CDSClassRegistry.h"
 
 
@@ -45,7 +46,7 @@ def method_spans(code):
 @lru_cache(maxsize=1)
 def _registry_macros(stamp):
     macros = {}
-    pattern = r"^#define (DS_IMPLEMENT_\w+)\(([^)]+)\) ((?:[^\n]*\\\n)*[^\n]+)"
+    pattern = r"^#define (DS_(?:IMPLEMENT|REGISTER)_\w+)\(([^)]+)\) ((?:[^\n]*\\\n)*[^\n]+)"
     for name, args, body in re.findall(pattern, mask(REGISTRY.read_text()), re.M):
         macros[name] = (re.split(r", *", args), re.sub(r" *\\\n *", "\n", body).strip())
     return macros

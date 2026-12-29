@@ -30,6 +30,17 @@ class SourceSubsetTest(unittest.TestCase):
         body = "    if (enabled) {\n        Submit();\n    }\n"
         self.assertEqual(list(source_index.method_spans(body)), [])
 
+    def test_interface_registration_supplies_both_the_getter_and_descriptor(self):
+        source = source_index.ROOT / "src/bulanci/CDSVideoPlayer.cpp"
+        getter, descriptor = 0x428DA0, 0x47D7B0
+        bodies = source_index.bodies(source)
+        invocation, = bodies[descriptor]
+        self.assertEqual(bodies[getter], [invocation])
+        expanded = source_index.expand_registration(invocation)
+        self.assertIn("IDSVideoSource::GetInterfaceTypeInfo()", expanded)
+        self.assertIn("IDSVideoSource::interfaceInfo(InterfaceId)", expanded)
+        self.assertEqual(source_index.subset(source, [getter, descriptor]).count(invocation), 1)
+
     def test_free_functions_have_source_bodies(self):
         cases = (
             ("CBulanci", 0x402680, 'extern "C" int __stdcall WinMain('),
@@ -90,7 +101,7 @@ class ReviewTest(unittest.TestCase):
     def test_game_sources_have_no_comments_or_decompiler_placeholders(self):
         root = source_index.ROOT
         files = [path for folder in ("src/bulanci", "include") for path in (root / folder).rglob("*")
-                 if path.suffix.lower() in {".c", ".cpp", ".h", ".hpp", ".inl"}]
+                 if path.suffix.lower() in {".c", ".cpp", ".h", ".hpp", ".inc", ".inl"}]
         self.assertTrue(files)
         for path in files:
             relative = path.relative_to(root).as_posix()

@@ -88,10 +88,6 @@ DS_IMPLEMENT_INTERFACE(CDSFlxFile, IDSReferenced, referencedLink);
 DS_IMPLEMENT_INTERFACE(CDSFlxFile, IDSStreamable, streamableLink);
 DS_IMPLEMENT_INTERFACE(CDSFlxFile, IDSResource, resourceLink);
 
-CDSClassRegistry* IDSVideoSource::GetInterfaceTypeInfo() {
-    return &interfaceInfo;
-}
-
 void CDSFlxFile::DecodeRleColor(size_t bytes, const uchar* source, void* destination) {
 #if defined(_MSC_VER) && defined(_M_IX86)
     __asm {
