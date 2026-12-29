@@ -1,4 +1,5 @@
 #include "CMina.h"
+#include "CGaming.h"
 #include "_Globals.h"
 
 // !FUNC 0x00416790 BEGIN
@@ -70,11 +71,23 @@ CMina* CMina::CreateObject() {
 
 // !FUNC 0x0041c010 BEGIN
 /* 41C010-41C0CB 000BB */
-CMina::~CMina() { STUB_BODY(); }
+CMina::~CMina() {
+    if (zone)
+        zoneManager->ReleaseDangerZoneNode(zone);
+}
 // !FUNC 0x0041c010 END
 
 // !FUNC 0x0041c0d0 BEGIN
-void CMina::OnTimer(uint) { STUB_BODY(); }
+void CMina::OnTimer(uint) {
+    armed = true;
+    const CDSRect& mineBounds = bounds;
+    CDSRect area = mineBounds;
+    area.left -= 10;
+    area.top -= 10;
+    area.right += 10;
+    area.bottom += 10;
+    zone = zoneManager->AppendDangerZoneNode(0, &area, 10, this);
+}
 // !FUNC 0x0041c0d0 END
 
 // !FUNC 0x0041c530 BEGIN
