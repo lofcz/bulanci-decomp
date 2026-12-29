@@ -45,16 +45,16 @@ void* CRuch::CRuch_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00423de0 BEGIN
 /* 423DE0-423E5E 0007E */
-void CRuch::Timer::OnTimer(uint) {
-    if (Owner()->viewFlags & Visible) {
+void CRuch::OnTimer(uint) {
+    if (viewFlags & Visible) {
         Scheduler_SetEventDelayMs(0, Runtime::MSVCRT::_rand() * 4001 / 32768);
-        Owner()->Hide();
+        Hide();
         const RECT& viewport = DAT_004b3b88->*(&CRuch::bounds);
         int lastColumn = viewport.right - viewport.left - 1;
-        Owner()->SetPosition(Runtime::MSVCRT::_rand() * (lastColumn + 1) / 32768, 0);
+        SetPosition(Runtime::MSVCRT::_rand() * (lastColumn + 1) / 32768, 0);
     } else {
         Scheduler_SetEventDelayMs(0, 100);
-        Owner()->Show();
+        Show();
     }
 }
 // !FUNC 0x00423de0 END
