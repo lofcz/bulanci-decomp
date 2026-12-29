@@ -6,14 +6,14 @@
 
 // !FUNC 0x0040adc0 BEGIN
 /* 40ADC0-40ADF2 00032 */
-void CSessionList::CSessionList_OnEvent(short event, uint sender, uint data) {
+void CSessionList::CDSApp_BroadcastSyntheticEventToChildren(ushort event, uint sender, uint data) {
     if (event == 0xd0) {
         if (listBox->selectedCount)
             defaultButton->CDSView_EnableWidget();
         else
             defaultButton->CDSView_DisableWidget();
     } else {
-        CDSApp_BroadcastSyntheticEventToChildren(event, sender, data);
+        CDSView::CDSApp_BroadcastSyntheticEventToChildren(event, sender, data);
     }
 }
 // !FUNC 0x0040adc0 END
@@ -25,8 +25,8 @@ void* CSessionList::CSessionList_BuildDialog(void*) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0040c530 BEGIN
 /* 40C530-40C536 00006 */
-uchar* CSessionList::CSessionList_GetTypeDescriptor() {
-    return &DAT_004b34fc;
+char** CSessionList::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b34fc);
 }
 // !FUNC 0x0040c530 END
 

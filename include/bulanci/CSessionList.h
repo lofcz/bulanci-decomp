@@ -11,13 +11,13 @@ class CSessionList : public CDSView {
 
 public:
 	// !DECL 0x0040adc0 BEGIN
-	/* 40ADC0 */ void CSessionList_OnEvent(short event, uint sender, uint data);
+	/* 40ADC0 */ virtual void CDSApp_BroadcastSyntheticEventToChildren(ushort event, uint sender, uint data);
 	// !DECL 0x0040adc0 END
 	// !DECL 0x0040c2d0 BEGIN
 	/* 40C2D0 */ void* CSessionList_BuildDialog(void*);
 	// !DECL 0x0040c2d0 END
 	// !DECL 0x0040c530 BEGIN
-	/* 40C530 */ uchar* CSessionList_GetTypeDescriptor();
+	/* 40C530 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040c530 END
 
 	// !DECL 0x0040c550 BEGIN
