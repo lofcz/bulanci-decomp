@@ -13,9 +13,8 @@ protected:
     CBitmap();
     // !DECL 0x00419070 END
 public:
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
-    virtual CDSObject* GetOwner();
-    virtual void ReleaseObject();
+    virtual CDSObject* GetOwner() { return this; }
+    virtual void ReleaseObject() { delete this; }
 	// !DECL 0x00419120 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x00419120 END
