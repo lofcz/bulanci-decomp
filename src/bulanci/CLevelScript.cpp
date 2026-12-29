@@ -86,6 +86,41 @@ CGameView* CGaming::CGaming_GetObjectAtSlotSafe(uchar slot) {
 }
 // !FUNC 0x00416810 END
 
+// !FUNC 0x0041eba0 BEGIN
+/* 41EBA0-41ECA0 00100 */
+// Q14: 41EBB5 keeps the arena after the same-unit slot lookup at 416810.
+// src: reasoned from item removal at 41EBCF and the two pickup broadcasts.
+void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) {
+    if (itemSlot != 0xff) {
+        CGameView* item = gaming->CGaming_GetObjectAtSlotSafe(itemSlot);
+        if (item) {
+            if (kind == 0xff)
+                kind = item->GetPickupKind();
+            gaming->UnregisterAndRemoveObject(item);
+            item->ReleaseObject();
+        }
+    }
+    if (IsLocalPlayer()) {
+        if (kind == 1)
+            game->SendSpecialPickup(slot);
+        else
+            game->SendPickup(slot, kind, itemSlot);
+    }
+    if (kind == 2) {
+        uchar limit = game->GetMaxAmmoForKind(2);
+        uchar count = ammo[2] + 1;
+        ammo[2] = count > limit ? limit : count;
+    } else {
+        ammo[kind] = game->GetMaxAmmoForKind(kind);
+    }
+    if (IsLocalPlayer())
+        EquipWeapon(kind);
+    if (kind == 1 && gaming->weaponCount == 2)
+        unknown_16b = 1;
+    PlayPickupSound(kind, &bounds);
+}
+// !FUNC 0x0041eba0 END
+
 // !FUNC 0x004168c0 BEGIN
 /* 4168C0-4168CD 0000D */
 void CGaming::CGaming_SetEntityRegisterMode(uchar mode) {

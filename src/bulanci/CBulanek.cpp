@@ -508,11 +508,6 @@ bool CBulanek::TeleportTo(int x, int y, bool force) {
 void CBulanek::EquipWeapon(uchar kind) { STUB_BODY(); }
 // !FUNC 0x0041ea90 END
 
-// !FUNC 0x0041eba0 BEGIN
-/* 41EBA0-41ECA0 00100 */
-void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) { STUB_BODY(); }
-// !FUNC 0x0041eba0 END
-
 // !FUNC 0x0041eca0 BEGIN
 /* 41ECA0-41ED01 00061 */
 // src: reasoned from the weapon selection action in 420910.

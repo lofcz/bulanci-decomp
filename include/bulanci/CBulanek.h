@@ -217,7 +217,9 @@ public:
 	uchar reloadProgress;
 	uchar color;
 	uchar quipIndex;
-	uchar unknown_125[0x17];
+	uchar unknown_125[3];
+	int score;
+	uint scoreBySlot[4];
 	int deathCount;
 	int opacity;
 	uchar lastAttacker;
