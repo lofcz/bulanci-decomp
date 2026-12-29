@@ -11,11 +11,11 @@ namespace {
         IDSInterface* value;
         SequenceRef() : value(0) {}
         ~SequenceRef() { if (value) value->Release(); }
-        CDSImage* Lookup(CDSApp::ResourceProvider* resources, uint id) {
-            CDSRegisteredObject* object = resources->Lookup(id, 0);
+        IDSVideoSource* Lookup(IDSStorage* resources, uint id) {
+            CDSRegisteredObject* object = resources->GetResource(id, 0);
             if (object)
                 value = object->CheckedCast(*reinterpret_cast<const uint*>(&DAT_004b8370));
-            return reinterpret_cast<CDSImage*>(value);
+            return reinterpret_cast<IDSVideoSource*>(value);
         }
         void Clear() {
             if (value)
@@ -44,7 +44,7 @@ void CExitDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint 
 // !FUNC 0x00411b50 BEGIN
 /* 411B50-411DD3 00283 */
 CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
-    CDSApp::ResourceProvider* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
     animation = 0;
     field74 = 0;
     field78 = 0;
