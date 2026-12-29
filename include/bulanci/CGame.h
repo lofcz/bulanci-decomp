@@ -29,21 +29,21 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     friend class CPauseDlg;
     // The configuration and network records use 35-byte players and 13-byte slots.
 #pragma pack(push, 1)
+    struct SlotProfile {
+        uint key;
+        uchar profile;
+        uchar firstPlayer;
+        uchar playerCount;
+    };
     struct Player {
         uchar color;
         uchar profile;
         CDsString name;
-        uint* slotKey;
+        SlotProfile* slot;
         uint score;
         uint scoreBySlot[4];
         int deathCount;
         uchar eliminationOrder;
-    };
-    struct SlotProfile {
-        uint key;
-        uchar profile;
-        uchar field5;
-        uchar field6;
     };
     struct Slot {
         SlotProfile settings;
@@ -61,6 +61,15 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
         int levelCount;
         char reserved[35];
         char levels[0x4000 - 42];
+    };
+    struct RosterHeader {
+        uchar type;
+        uint recipient;
+        uchar limit, count;
+        uchar profiles[4];
+        uint keys[4];
+        uint seed;
+        int levelCount;
     };
     struct ColorMessage {
         uchar type, player, color;
@@ -108,6 +117,10 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
         uchar type, slot, state;
         short x, y;
     };
+    struct HitMessage {
+        uchar type, slot, owner, direction;
+        short x, y;
+    };
     struct ScriptMessage {
         uchar type;
         ushort size;
@@ -127,6 +140,8 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     STATIC_ASSERT(sizeof(LevelMessage) == 38);
     STATIC_ASSERT(sizeof(RenameMessage) == 4096);
     STATIC_ASSERT(sizeof(JoinMessage) == 0x4000);
+    STATIC_ASSERT(sizeof(RosterHeader) == 35);
+    STATIC_ASSERT(sizeof(HitMessage) == 8);
     STATIC_ASSERT(sizeof(CountdownMessage) == 3);
     STATIC_ASSERT(sizeof(ChatMessage) == 4096);
     STATIC_ASSERT(sizeof(PlayerStateMessage) == 7);
@@ -141,7 +156,7 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     CBulanciConfigStore::Level* selectedLevel;
     uint seed;
     uchar mode;
-    uchar unknownD9;
+    uchar joinedPlayers;
     uchar slotCount;
     uchar localSlot;
     Player players[4];
@@ -180,7 +195,9 @@ public:
     // !DECL 0x00415f80 END
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
-    virtual void OnTimer(uint index);
+    // !DECL 0x00416030 BEGIN
+    /* 416030 */ virtual void OnTimer(uint index);
+    // !DECL 0x00416030 END
     // !DECL 0x00413510 BEGIN
     /* 413510 */ void ResetForLobby();
     // !DECL 0x00413510 END
@@ -399,9 +416,6 @@ public:
 	// !DECL 0x00415290 BEGIN
 	/* 415290 */ void CGame_ProcessNetMessage(uint sender, uchar* message, uint length);
 	// !DECL 0x00415290 END
-	// !DECL 0x00416407 BEGIN
-	/* 416407 */ uint Catch_00416407();
-	// !DECL 0x00416407 END
     // !DECL 0x00413180 BEGIN
     /* 413180 */ void EndRound(bool notify, ushort command);
     // !DECL 0x00413180 END

@@ -1,5 +1,6 @@
 #include "CSessionList.h"
 #include "CSessionItem.h"
+#include "CListViewer.h"
 #include "CStartGame2.h"
 #include "CGame.h"
 #include "CDSApiException.h"
@@ -14,6 +15,7 @@ extern "C" __declspec(dllimport) BOOL __stdcall GetComputerNameW(wchar_t*, DWORD
 #include "CDSSimpleException.h"
 #include "CLevelScore.h"
 #include "CDSDirectPlay.h"
+#include "CDSDirectXException.h"
 #include "CDSClassRegistry.h"
 #include "CGaming.h"
 #include "IDSStream.h"
@@ -97,10 +99,10 @@ uchar CGame::FirstBindingIndex() const {
 void CGame::LoadLocalPlayerBindings() {
     int player = config.firstLocalPlayer;
     localSlot = slotCount;
-    uint* key = 0;
+    SlotProfile* local = 0;
     while (localSlot--) {
         if (slots[localSlot].settings.key == config.localPlayerId) {
-            key = &slots[localSlot].settings.key;
+            local = &slots[localSlot].settings;
             break;
         }
     }
@@ -108,7 +110,7 @@ void CGame::LoadLocalPlayerBindings() {
         players[i].color = 0;
     int binding = FirstBindingIndex();
     for (int i = 0; i < config.localPlayerCount; ++i) {
-        players[player].slotKey = key;
+        players[player].slot = local;
         players[player].name = config.bindings[binding].label;
         players[player].color = config.bindings[binding].primary;
         players[player].profile = config.bindings[binding].secondary;
@@ -179,7 +181,7 @@ void CGame::OpenNetworkSession() {
         config.localPlayerId = 0;
         bufferingMessages = false;
         mode = 0;
-        unknownD9 = 0;
+        joinedPlayers = 0;
         slotCount = 0;
         for (int i = 0; i < 4; ++i) {
             slots[i].midGameStatus = 0;
@@ -212,8 +214,8 @@ void CGame::OpenNetworkSession() {
                 gameType = 2;
                 config.localPlayerId = slots[0].settings.key = network->LocalPlayerId();
                 for (uchar i = 0; i < config.localPlayerCount; ++i)
-                    players[i].slotKey = &slots[0].settings.key;
-                unknownD9 = config.localPlayerCount;
+                    players[i].slot = &slots[0].settings;
+                joinedPlayers = config.localPlayerCount;
                 ShowConnectingDialog();
             }
         } else {
@@ -672,10 +674,7 @@ void CGame::SendReload(uchar slot) {
 /* 412B90-412BE5 00055 */
 void CGame::SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSImage::Point* position) {
     if (network) {
-        struct HitMessage {
-            uchar type, slot, owner, direction;
-            short x, y;
-        } message;
+        HitMessage message;
         message.type = 0x0f;
         // Q14: the original packs the two hit attributes before the target slot.
         message.owner = owner;
@@ -700,15 +699,15 @@ bool CGame::HasReachedDeathLimit(uchar slot) const {
 // !FUNC 0x004128f0 BEGIN
 /* 4128F0-41290E 0001E */
 bool CGame::IsLocalPlayerSlot(uchar slot) const {
-    return *players[slot].slotKey == config.localPlayerId;
+    return players[slot].slot->key == config.localPlayerId;
 }
 // !FUNC 0x004128f0 END
 
 // !FUNC 0x00412720 BEGIN
 /* 412720-41275A 0003A */
 void CGame::CGame_InitPlayerSlotFromDefaults(int index) {
-    slots[index].settings.field5 = config.firstLocalPlayer;
-    slots[index].settings.field6 = config.localPlayerCount;
+    slots[index].settings.firstPlayer = config.firstLocalPlayer;
+    slots[index].settings.playerCount = config.localPlayerCount;
     slots[index].settings.profile = config.signature;
     slots[index].settings.key = config.localPlayerId;
 }
@@ -776,7 +775,7 @@ bool CGame::AllSlotsHaveState(uchar state) const {
 /* 412550-41258B 0003B */
 uchar CGame::CGame_FindPlayerSlot(uchar player) {
     uchar slot = slotCount;
-    uint key = *players[player].slotKey;
+    uint key = players[player].slot->key;
     while (slot != 0) {
         --slot;
         if (slots[slot].settings.key == key)
@@ -998,10 +997,135 @@ void CGame::DrainRecordedNetMessages() {
 // !FUNC 0x00415f60 END
 
 
-// !FUNC 0x00416407 BEGIN
-/* 416407-416456 0004F */
-uint CGame::Catch_00416407() { STUB_BODY(); return 0; }
-// !FUNC 0x00416407 END
+// !FUNC 0x00416030 BEGIN
+/* 416030-416474 00444 */
+void CGame::OnTimer(uint index) {
+    try {
+        if (index == 7) {
+            Scheduler_SetEventLastFireMs(index, -1);
+            if (!roundActive)
+                return;
+            CGaming* arena = static_cast<CGaming*>(modalChild);
+            if (!arena)
+                return;
+            keyboard->CDirectKeyb_PollKeyboard();
+            uchar player = config.firstLocalPlayer;
+            for (uchar remaining = config.localPlayerCount; remaining--; ++player) {
+                uchar* keys = CGame_GetControlBindingTable(player);
+                for (uchar action = 0; action < 6; ++action) {
+                    switch (keyboard->CDirectKeyb_GetKeyEdge(keys[action])) {
+                    case CDirectKeyb::Pressed:
+                        arena->DispatchPlayerAction(player, action, true);
+                        break;
+                    case CDirectKeyb::Released:
+                        arena->DispatchPlayerAction(player, action, false);
+                        break;
+                    }
+                }
+            }
+            return;
+        }
+
+        switch (index) {
+        case 0: {
+            Scheduler_SetEventLastFireMs(0, -1);
+            uint sender = 0;
+            bool retry = true;
+            while (retry) {
+                uint length = receiveCapacity;
+                HRESULT result = network->Receive(&sender, receiveBuffer.get(), &length);
+                switch (result) {
+                case 0x8877001e: // DPERR_BUFFERTOOSMALL
+                    receiveBuffer.resize(length);
+                    receiveCapacity = length;
+                    break;
+                case 0:
+                    if (bufferingMessages && sender) {
+                        uchar command = receiveBuffer.get()[0];
+                        if (command >= 12 && command <= 25) {
+                            bufferedMessages.WriteBytes(&sender, sizeof(sender));
+                            bufferedMessages.WriteBytes(&length, sizeof(length));
+                            bufferedMessages.WriteBytes(receiveBuffer.get(), length);
+                            retry = false;
+                            break;
+                        }
+                    }
+                    CGame_ProcessNetMessage(sender, receiveBuffer.get(), length);
+                    retry = false;
+                    break;
+                case 0x887700be: // DPERR_NOMESSAGES
+                    retry = false;
+                    break;
+                default:
+                    CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
+                }
+            }
+            break;
+        }
+        case 1: {
+            Scheduler_SetEventLastFireMs(1, -1);
+            CSessionList* sessions = static_cast<CSessionList*>(modalChild);
+            CSessionItem* selected = sessions->CSessionList_GetPick();
+            GUID instance;
+            if (selected)
+                instance = selected->sessionGuid;
+            sessions->ClearSessions();
+            HRESULT result = network->EnumSessions(CSessionList::AppendEnumSession, sessions);
+            switch (result) {
+            case 0x8877015e: // DPERR_CONNECTING
+                sessions->SetStatus(PTR_PTR_004afbbc[65]);
+                break;
+            case 0:
+                sessions->SetStatus(PTR_PTR_004afbbc[64]);
+                break;
+            default:
+                CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
+            }
+            if (!selected) {
+                if (sessions->GetListBox()->Count())
+                    sessions->GetListBox()->SetItemSelected(0, 1);
+            } else {
+                sessions->CSessionList_SelectBySessionGuid(instance);
+            }
+            break;
+        }
+        case 2:
+            Scheduler_SetEventLastFireMs(2, -1);
+            if (++countdownStep < 5)
+                NotifyCountdown(true);
+            else
+                --countdownStep;
+            break;
+        case 4:
+            static_cast<CGaming*>(modalChild)->ShowCountdown(countdown - 1);
+            break;
+        case 6:
+            keySequence[keyCount] = 0;
+            for (uchar team = 0; team < 3; ++team) {
+                if (!strcmp(keySequence + 1, PTR_DAT_004aef78[team])) {
+                    SendTeamScoreEvent(team, keySequence[0] - '1', false);
+                    break;
+                }
+            }
+            keyCount = 0;
+            Scheduler_SuspendSlot(6);
+            break;
+        default: {
+            uint data = Scheduler_GetEventSlot(index)->userData;
+            uchar team = static_cast<uchar>(data >> 8);
+            SendOpposingEvent(team, static_cast<uchar>(data), false);
+            break;
+        }
+        }
+    } catch (CDSException* error) {
+        if (pendingException)
+            error->ReleaseObject();
+        else
+            pendingException = error;
+        IDSEventHandler::PostEventIfPresent(modalChild, 0x100, 0x80c9, 0, 0);
+    }
+}
+// !FUNC 0x00416030 END
 
 
 
