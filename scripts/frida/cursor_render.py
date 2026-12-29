@@ -34,6 +34,7 @@ METHODS = {
         "00402e80": "?DrawHorizontalTrack@CScrollBar@@",
         "00402ee0": "?DrawVerticalTrack@CScrollBar@@",
         "00403530": "?Render@CScrollBar@@",
+        "00403860": "?HitPart@CScrollBar@@",
     },
     "CDSImageMouse": {
         "0042b9a0": "?Draw@CDSImageMouse@@",

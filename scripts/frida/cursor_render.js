@@ -14,7 +14,7 @@ const openCursor = method("OpenImageCursor", "pointer", []);
 const closeCursor = method("CloseImageCursor", "void", ["pointer"]);
 const imageCursor = method("RenderImageCursor", "uint", ["pointer", "int", "int", "pointer"]);
 const openBar = method("OpenBar", "pointer", ["int"]);
-const setBar = method("SetBar", "int", ["pointer", "int", "int", "int"]);
+const setBar = method("SetBar", "int", ["pointer", "int", "int", "int", "int", "int"]);
 const renderBar = method("RenderBar", "void", ["pointer", "int"]);
 const closeBar = method("CloseBar", "void", ["pointer"]);
 const compare = new NativeFunction(Process.getModuleByName("msvcrt.dll").getExportByName("memcmp"),
@@ -74,18 +74,19 @@ function replay(stage, erase) {
 }
 
 // Exercise the widget in isolation after the live cursor has been erased.
-// Input flags select image variants without taking focus away from the game.
+// The game retains keyboard focus while the detached widget handles the pointer.
 function testBars() {
+    const first = 1, thumb = 3, last = 5;
     const cases = [
-        // Name, range, value, packed hover/press state, focus/disable flags.
-        ["zero", 0, 0, 0, 0, 0],
-        ["disabled", 0, 100, 50, 0, 4],
-        ["first-hover", 0, 100, 0, 1, 0],
-        ["first-press", 0, 100, 1, 2, 2],
-        ["thumb-hover", -50, 50, 0, 4, 0],
-        ["thumb-press", -1000000000, 1000000000, 500000000, 8, 2],
-        ["last-hover", 0, 100, 99, 16, 0],
-        ["last-press", 0, 100, 100, 32, 2]
+        // Name, range, value, target, press, focus/disable flags.
+        ["zero", 0, 0, 0, 0, 0, 0],
+        ["disabled", 0, 100, 50, 0, 0, 4],
+        ["first-hover", 0, 100, 0, first, 0, 0],
+        ["first-press", 0, 100, 1, first, 1, 2],
+        ["thumb-hover", -50, 50, 0, thumb, 0, 0],
+        ["thumb-press", -1000000000, 1000000000, 500000000, thumb, 1, 2],
+        ["last-hover", 0, 100, 99, last, 0, 0],
+        ["last-press", 0, 100, 99, last, 1, 2]
     ];
     const complete = [];
     for (const horizontal of [0, 1]) {
@@ -96,11 +97,14 @@ function testBars() {
         try {
             const opacity = Array.from({length: 9}, (_, i) =>
                 bar.add(0x80 + i * 4).readPointer().add(0x18));
-            for (const [label, low, high, value, part, mask] of cases) {
+            for (const [label, low, high, value, part, press, mask] of cases) {
                 const name = (horizontal ? "horizontal-" : "vertical-") + label;
-                requireEqual(setBar(bar, low, high, value) === value, name + " value");
                 flags.writeU16((flags.readU16() & ~6) | mask);
-                states.writeU8(part);
+                const step = part === first ? -1 : part === last ? 1 : 0;
+                requireEqual(setBar(bar, low, high, value, part, press) === value + step * press,
+                    name + " value");
+                const state = part ? (press ? 2 : 1) << (part - 1) : 0;
+                requireEqual((states.readU8() & 63) === state, name + " pointer state");
                 const initial = opacity.map(p => p.readU8());
                 Memory.copy(current.pixels, buffers.erase.pixels, current.bytes);
                 renderBar(bar, 0);
