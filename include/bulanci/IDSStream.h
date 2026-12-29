@@ -2,6 +2,7 @@
 #define BULANCI_IDS_STREAM_H
 
 #include "IDSInterface.h"
+#include "CDsString.h"
 
 // The same stream slots are present on the memory, compression and filter
 // streams at 0x4803dc, 0x480594 and 0x4870fc respectively.
@@ -19,8 +20,12 @@ public:
     virtual void Seek(longlong offset, int origin) = 0;
     virtual void LockRegion(longlong offset, longlong size) = 0;
     virtual void UnlockRegion(longlong offset, longlong size) = 0;
-    virtual uint* GetStreamName(uint* result) = 0;
+    virtual CDsString GetStreamName() = 0;
     virtual void Close() = 0;
+
+    // !DECL 0x00430c90 BEGIN
+    /* 430C90 */ __declspec(noreturn) void RaiseUnsupportedOperation(uint error);
+    // !DECL 0x00430c90 END
 };
 
 STATIC_ASSERT(sizeof(IDSStream) == 8);
