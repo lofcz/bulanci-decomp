@@ -3,6 +3,17 @@
 #include "_Globals.h"
 #include "CDSClassRegistry.h"
 
+// !FUNC 0x0047d420 BEGIN
+/* 47D420-47D442 00022 */
+ClassRegEntry gzipDataClass(0x24, reinterpret_cast<ClassRegEntry*>(&DAT_004b7bfc), CDSGZipStreamData::CreateObject);
+// !FUNC 0x0047d420 END
+
+// !FUNC 0x0047d450 BEGIN
+/* 47D450-47D475 00025 */
+CDSInterfaceLink gzipDataReferenced(&gzipDataClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7c20),
+    CastClassInterface<CDSGZipStreamData, IDSReferenced>);
+// !FUNC 0x0047d450 END
+
 CDSObject* CDSGZipStreamData::GetOwner() {
     return reinterpret_cast<CDSObject*>(this);
 }
@@ -15,7 +26,7 @@ void CDSGZipStreamData::ReleaseObject() {
 // !FUNC 0x00434fa0 BEGIN
 /* 434FA0-434FA6 00006 */
 char** CDSGZipStreamData::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b8248);
+    return reinterpret_cast<char**>(&gzipDataClass);
 }
 // !FUNC 0x00434fa0 END
 

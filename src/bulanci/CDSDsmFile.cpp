@@ -7,12 +7,47 @@
 #include "_Globals.h"
 
 inline void CDSDsmFile::SetSource(IDSStream* stream) {
-    _Globals::CDSObject_AddRef(stream);
+    stream->AddRef();
     if (source)
         source->ReleaseObject();
     source = stream;
 }
 // !PROLOGUE END
+
+// !FUNC 0x0047c300 BEGIN
+/* 47C300-47C322 00022 */
+ClassRegEntry dsmClass(0x4c, reinterpret_cast<ClassRegEntry*>(&DAT_004b7bfc), CDSDsmFile::CreateObject);
+// !FUNC 0x0047c300 END
+
+// !FUNC 0x0047c330 BEGIN
+/* 47C330-47C355 00025 */
+CDSInterfaceLink dsmVideoSource(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b836c),
+    CastClassInterface<CDSDsmFile, IDSVideoSource>);
+// !FUNC 0x0047c330 END
+
+// !FUNC 0x0047c360 BEGIN
+/* 47C360-47C385 00025 */
+CDSInterfaceLink dsmAudioSource(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b83c0),
+    CastClassInterface<CDSDsmFile, IDSAudioSource>);
+// !FUNC 0x0047c360 END
+
+// !FUNC 0x0047c390 BEGIN
+/* 47C390-47C3B5 00025 */
+CDSInterfaceLink dsmReferenced(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7c20),
+    CastClassInterface<CDSDsmFile, IDSReferenced>);
+// !FUNC 0x0047c390 END
+
+// !FUNC 0x0047c3c0 BEGIN
+/* 47C3C0-47C3E5 00025 */
+CDSInterfaceLink dsmStreamable(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7cd8),
+    CastClassInterface<CDSDsmFile, IDSStreamable>);
+// !FUNC 0x0047c3c0 END
+
+// !FUNC 0x0047c3f0 BEGIN
+/* 47C3F0-47C415 00025 */
+CDSInterfaceLink dsmResource(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7f04),
+    CastClassInterface<CDSDsmFile, IDSResource>);
+// !FUNC 0x0047c3f0 END
 
 // !FUNC 0x00428ad0 BEGIN
 /* 428AD0-428C3D 0016D */
@@ -90,7 +125,7 @@ CDSDsmFile::CDSDsmFile() {}
 // !FUNC 0x00428db0 BEGIN
 /* 428DB0-428DB6 00006 */
 char** CDSDsmFile::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3a64);
+    return reinterpret_cast<char**>(&dsmClass);
 }
 // !FUNC 0x00428db0 END
 

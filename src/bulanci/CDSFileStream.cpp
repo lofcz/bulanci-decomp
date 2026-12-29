@@ -4,6 +4,7 @@
 typedef long* PLONG;
 typedef DWORD* LPDWORD;
 #include "_Globals.h"
+#include "CDSClassRegistry.h"
 
 extern "C" {
     __declspec(dllimport) BOOL __stdcall CloseHandle(HANDLE);
@@ -23,6 +24,29 @@ CDSObject* CDSFileStream::GetOwner() {
     return reinterpret_cast<CDSObject*>(this);
 }
 // !PROLOGUE END
+
+// !FUNC 0x0047cf50 BEGIN
+/* 47CF50-47CF72 00022 */
+ClassRegEntry fileStreamClass(0x3, reinterpret_cast<ClassRegEntry*>(&DAT_004b7bfc), CDSFileStream::CreateObject);
+// !FUNC 0x0047cf50 END
+
+// !FUNC 0x0047cf80 BEGIN
+/* 47CF80-47CFA5 00025 */
+CDSInterfaceLink fileStreamReferenced(&fileStreamClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7c20),
+    CastClassInterface<CDSFileStream, IDSReferenced>);
+// !FUNC 0x0047cf80 END
+
+// !FUNC 0x0047cfb0 BEGIN
+/* 47CFB0-47CFD5 00025 */
+CDSInterfaceLink fileStreamStream(&fileStreamClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7ce0),
+    CastClassInterface<CDSFileStream, IDSStream>);
+// !FUNC 0x0047cfb0 END
+
+// !FUNC 0x0047cfe0 BEGIN
+/* 47CFE0-47D005 00025 */
+CDSInterfaceLink fileStreamClonable(&fileStreamClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7c28),
+    CastClassInterface<CDSFileStream, IDSClonable>);
+// !FUNC 0x0047cfe0 END
 
 // !FUNC 0x00401540 BEGIN
 /* 401540-4015FC 000BC */
@@ -55,7 +79,7 @@ uchar* IDSStream::GetInterfaceTypeInfo() {
 // !FUNC 0x00401630 BEGIN
 /* 401630-401636 00006 */
 char** CDSFileStream::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7e78);
+    return reinterpret_cast<char**>(&fileStreamClass);
 }
 // !FUNC 0x00401630 END
 

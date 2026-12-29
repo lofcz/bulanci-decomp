@@ -5,6 +5,9 @@
 #include "CDSWav.h"
 #include "CDSMemQueue.h"
 #include "CDynPtrArray.h"
+#include "CDSClassRegistry.h"
+
+extern ClassRegEntry dsmClass;
 
 class CDSDsmFile : public CDSObject::VirtualBase, public IDSVideoSource,
                    public IDSAudioSource, public IDSReferenced,
