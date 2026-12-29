@@ -4,7 +4,8 @@ Run python scripts/frida/menu_startup.py [--build-dir DIR] after build_game.py.
 Add --multiplayer to check player limits and join mode before opening a
 three-player local lobby.
 Requires the trace_leaf.sh runtime, Xvfb, xdotool and ImageMagick. No external
-level packs are loaded. The game runs unmodified with default settings.
+level packs are loaded. Both games use default settings and receive identical
+clock inputs for the random seed, day/night selection and animation timers.
 """
 
 import argparse
@@ -12,7 +13,6 @@ import ctypes
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -22,27 +22,60 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 STAGES = {
-    "WinMain": (0x402680, "_WinMain@16"),
-    "AppMain": (0x42AA60, "?AppMain@CDSApp@@SAHPAXPB_WPAUClassRegEntry@@@Z"),
-    "factory": (0x402A90, "?CreateObject@CBulanci@@SAPAXXZ"),
-    "constructor": (0x4026F0, "??0CBulanci@@QAE@XZ"),
-    "config": (0x40A440, "?LoadConfigFromRegistry@CBulanciConfigStore@@QAEXXZ"),
-    "create": (0x402B20, "?OnCreate@CBulanci@@UAEXXZ"),
-    "preload": (0x402180, "?CDSApp_PreCreateHook@CBulanci@@UAEXXZ"),
-    "pack": (0x401D80, "?OpenPackStream@CBulanci@@QAEPAVIDSStorage@@VCDsString@@HH@Z"),
-    "run": (0x429D60, "?Run@CDSApp@@UAEGXZ"),
-    "splash": (0x40FE30, "?LoadSplashImage@CAdvertising@@QAEXII@Z"),
-    "menu": (0x4265E0, "??0CMenu@@QAE@I_N0@Z"),
-    "start": (0x40C650, "?CStartGame1_BuildUi@CStartGame1@@QAEX_N@Z"),
-    "lobby": (0x4104F0, "??0CStartGame2@@QAE@PAVCGame@@@Z"),
-    "setup": (0x40E290, "??0CSetupDlg@@QAE@XZ"),
-    "keyboard": (0x429CC0, "?QueueKeyEvent@CDSApp@@QAEXGE_N@Z"),
-    "balance": (0x40E590, "?SetVolumeBinding@CSetupDlg@@QAEXH@Z"),
+    "WinMain": 0x402680, "AppMain": 0x42AA60, "factory": 0x402A90,
+    "constructor": 0x4026F0, "config": 0x40A440, "create": 0x402B20,
+    "preload": 0x402180, "pack": 0x401D80, "run": 0x429D60,
+    "splash": 0x40FE30, "menu": 0x4265E0, "start": 0x40C650,
+    "lobby": 0x4104F0, "setup": 0x40E290, "keyboard": 0x429CC0, "balance": 0x40E590,
 }
 AGENT = """
+const at = key => Process.mainModule.base.add(sites[key] - 0x400000);
+// Only change the time observed at the engine's own Win32 clock call sites.
+// The menu seeds rand() before initializing the elapsed time clock.
+let tick = 0, target = 0, waiting = false, initialized = false, dates = 0;
+Interceptor.attach(at("dateApi").readPointer(), {
+    onEnter(args) {
+        if (this.returnAddress.equals(at("date").add(15))) this.time = args[0];
+    },
+    onLeave() {
+        if (!this.time) return;
+        dates++;
+        const time = [2026, 1, 4, 15, 12, Math.floor(tick / 60000),
+                      Math.floor(tick / 1000) % 60, tick % 1000];
+        time.forEach((value, i) => this.time.add(2 * i).writeU16(value));
+    }
+});
+Interceptor.attach(at("clockApi").readPointer(), {
+    onEnter() {
+        this.init = this.returnAddress.equals(at("init").add(6));
+        this.update = this.returnAddress.equals(at("update").add(6));
+    },
+    onLeave(result) {
+        if (this.init) {
+            if (initialized || !dates) throw Error("unexpected clock initialization");
+            initialized = true;
+        }
+        if (this.update) {
+            if (!initialized || at("time").readU32() !== tick) throw Error("clock diverged");
+            // Sample the gun cursor at its 10 ms cadence. Acknowledge only
+            // after the game has rendered the last tick of this interval.
+            if (tick < target) tick = Math.min(tick + 10, target);
+            else if (waiting) {
+                waiting = false;
+                send({tick});
+            }
+        }
+        if (this.init || this.update) result.replace(10000 + tick);
+    }
+});
+rpc.exports.advance = function (ms) {
+    if (waiting || ms <= tick) throw Error("invalid clock step");
+    target = ms;
+    waiting = true;
+};
 const seen = new Set();
-for (const [stage, rva] of Object.entries(OFFSETS)) {
-    Interceptor.attach(Process.mainModule.base.add(rva), {
+for (const stage of stages) {
+    Interceptor.attach(at("stage_" + stage), {
         onEnter(args) {
             if (stage === 'keyboard') {
                 if (!seen.has('balance')) return;
@@ -66,27 +99,10 @@ Interceptor.attach(Process.getModuleByName('user32.dll').getExportByName('Messag
 Interceptor.flush();
 """
 
-# Compare the whole splash. Later screens have a moving crosshair, portrait
-# and scrolling poem. Check the static controls, including the dimmed tabs.
+# These boxes check specific changes across stages of a single run.
 TABS = (25, 27, 205, 255)
 # The setup button keeps focus after the dialog closes. Compare it separately.
 OPTIONS = (245, 186, 370, 350)
-LOBBY = [TABS, OPTIONS, (253, 53, 360, 60), (629, 259, 84, 28)]
-DIALOG = [(350, 235, 290, 140)]
-REGIONS = {
-    "splash": [(0, 0, 800, 600)],
-    "menu": [TABS, (248, 60, 258, 478)],
-    "lobby": LOBBY,
-    "setup": DIALOG,
-    "preview": DIALOG,
-    "ctrl_enter": DIALOG,
-    "cancel": LOBBY,
-    "reopened": DIALOG,
-    "opposite": DIALOG,
-    "confirmed": LOBBY,
-    "saved": DIALOG,
-    "closed": LOBBY,
-}
 # Each selection must also change the indicated part of the previous screen.
 # Check the local player limit, network choices and host-only count controls.
 PLAYER_STEPS = [
@@ -100,10 +116,11 @@ PLAYER_STEPS = [
 ]
 
 
-def regions(multiplayer):
-    if not multiplayer:
-        return REGIONS
-    return REGIONS | {stage: [(246, 78, 290, 463)] for stage, _, _ in PLAYER_STEPS}
+def captures(multiplayer):
+    steps = [stage for stage, _, _ in PLAYER_STEPS] if multiplayer else []
+    return ["splash", "menu", *steps, "lobby", "setup", "preview", "ctrl_enter_input",
+            "ctrl_enter", "cancel", "reopened", "selected", "opposite", "confirmed",
+            "saved", "closed"]
 
 
 def observe():
@@ -132,13 +149,17 @@ def observe():
 
     def receive(message, _):
         event = message.get("payload", {"error": str(message)})
+        if "tick" in event:
+            (work / f"at-{event['tick']}").touch()
+            return
         print(json.dumps(event), flush=True)
         (work / event.get("stage", "failed")).touch()
 
     pid = frida.spawn([str(work / "bulanci.exe")], cwd=str(work), env=dict(os.environ))
     try:
         session = frida.attach(pid)
-        script = session.create_script(AGENT.replace("OFFSETS", Path("offsets.json").read_text()))
+        script = session.create_script("const sites = " + Path("offsets.json").read_text() + ";\n"
+                                       + "const stages = " + json.dumps(list(STAGES)) + ";\n" + AGENT)
         script.on("message", receive)
         script.load()
         frida.resume(pid)
@@ -146,7 +167,10 @@ def observe():
         while time.monotonic() < deadline and not Path("done").exists():
             if session.is_detached:
                 raise RuntimeError("Game exited before the replay finished")
-            time.sleep(0.1)
+            for step in work.glob("advance-*"):
+                step.unlink()
+                script.exports_sync.advance(int(step.name.split("-")[1]))
+            time.sleep(0.03)
     finally:
         try:
             frida.kill(pid)
@@ -160,8 +184,18 @@ def crop(frame, box):
                     range(3 * (800 * y + x), 3 * (800 * (y + height) + x), 2400))
 
 
+def compare_frame(name, reference, actual):
+    if len(reference) != 800 * 600 * 3 or len(actual) != len(reference):
+        raise AssertionError(f"{name} incomplete 800x600 RGB capture")
+    if actual != reference:
+        first = next(i for i, (a, b) in enumerate(zip(reference, actual)) if a != b)
+        y, x = divmod(first // 3, 800)
+        changed = sum(reference[i:i+3] != actual[i:i+3] for i in range(0, len(reference), 3))
+        raise AssertionError(f"{name} first changed pixel at ({x}, {y}), {changed} differed")
+
+
 def drive(work, runtime, multiplayer):
-    boxes = regions(multiplayer)
+    tick = 0
 
     def wait(stage, timeout=20):
         deadline = time.monotonic() + timeout
@@ -172,6 +206,12 @@ def drive(work, runtime, multiplayer):
 
     def mouse(*args):
         subprocess.run(["xdotool", *map(str, args)], check=True)
+
+    def advance(ms):
+        nonlocal tick
+        tick += ms
+        (work / f"advance-{tick}").touch()
+        wait(f"at-{tick}")
 
     def frame_rgb():
         frame = subprocess.check_output(
@@ -196,28 +236,33 @@ def drive(work, runtime, multiplayer):
                   "sleep", 0.15, "mousemove", "--window", window, x, y)
         raise AssertionError(f"{work.name} crosshair did not reach ({x}, {y})")
 
-    def click(x, y):
+    def click(x, y, after_input=None):
         aim(x, y)
         mouse("mousedown", 1, "sleep", 0.16, "mouseup", 1)
         time.sleep(0.36)
-
-    def capture(name):
-        if name != "splash":
+        if after_input:
             aim(750, 540)
-            time.sleep(2.4)
+            record(after_input)
+        advance(500)
+
+    def record(name):
         previous = None
         for _ in range(16):
             frame = frame_rgb()
             if name == "splash" and (work / "menu").exists():
                 raise AssertionError(f"{work.name} missed splash before menu")
-            current = [crop(frame, box) for box in boxes[name]]
-            if current == previous and all(max(region) > 50 for region in current):
-                print(f"{work.name} captured {name}", flush=True)
+            if frame == previous and max(frame) > 50:
+                print(f"{work.name} captured {name} at {tick} ms", flush=True)
                 (work / (name + ".rgb")).write_bytes(frame)
                 return
-            previous = current
+            previous = frame
             time.sleep(0.25)
         raise AssertionError(f"{work.name} {name} remained blank or unstable")
+
+    def capture(name):
+        aim(750, 540)
+        advance(2800)
+        record(name)
 
     trace = work / "events.jsonl"
     with trace.open("wb") as stream, subprocess.Popen(
@@ -229,7 +274,8 @@ def drive(work, runtime, multiplayer):
             window = subprocess.check_output(
                 ["xdotool", "search", "--onlyvisible", "--name", "^Bulanci$"],
                 text=True, timeout=5).splitlines()[0]
-            capture("splash")
+            record("splash")
+            advance(4000)
             wait("start")
             capture("menu")
             click(286, 112)
@@ -251,12 +297,15 @@ def drive(work, runtime, multiplayer):
             capture("preview")
             mouse("keydown", "Control_L", "sleep", 0.15, "keydown", "Return",
                   "sleep", 0.12, "keyup", "Return", "sleep", 0.12, "keyup", "Control_L")
+            # Compare input effects at the same tick, before a moving film
+            # scratch can cross the controls. Also capture the later animation.
+            record("ctrl_enter_input")
             capture("ctrl_enter")
             mouse("key", "Escape")
             capture("cancel")
             click(670, 272)
             capture("reopened")
-            click(432, 284)
+            click(432, 284, after_input="selected")
             capture("opposite")
             click(446, 338)
             capture("confirmed")
@@ -268,17 +317,6 @@ def drive(work, runtime, multiplayer):
             (work / "done").touch()
         if child.wait(timeout=20) or list(work.glob("*.txt")):
             raise RuntimeError(f"{work.name} reported a startup error\n{trace.read_text()}")
-
-
-def linked_offsets(path):
-    text = path.read_text(errors="replace")
-    base = int(re.search(r"Preferred load address is ([\da-fA-F]+)", text)[1], 16)
-    symbols = {}
-    for line in text.splitlines():
-        fields = line.split()
-        if len(fields) >= 5 and fields[3] == "f":
-            symbols[fields[1]] = int(fields[2], 16) - base
-    return {key: symbols[symbol] for key, (_, symbol) in STAGES.items()}
 
 
 def run(name, exe, offsets, runtime, multiplayer=False):
@@ -308,7 +346,7 @@ def run(name, exe, offsets, runtime, multiplayer=False):
         expected[list(STAGES).index("splash")].update(image=0x1013A, duration=4000)
         if events != expected:
             raise AssertionError(f"{name} unexpected startup trace {events}")
-        return {key: (work / (key + ".rgb")).read_bytes() for key in regions(multiplayer)}
+        return {key: (work / (key + ".rgb")).read_bytes() for key in captures(multiplayer)}
 
 
 def main():
@@ -318,13 +356,18 @@ def main():
     args = parser.parse_args()
     build = args.build_dir
     runtime = Path(os.getenv("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida")).resolve()
-    linked = linked_offsets(build / "bulanci.map")
-    original = {key: va - 0x400000 for key, (va, _) in STAGES.items()}
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from display_loop import addresses
+    original, linked = addresses((build / "bulanci.exe").read_bytes(), build / "bulanci.map",
+                                  extra_sites={"stage_" + k: v for k, v in STAGES.items()})
     reference = run("reference", ROOT / "orig/bulanci.exe", original, runtime, args.multiplayer)
     actual = run("native", build / "bulanci.exe", linked, runtime, args.multiplayer)
+    for name in captures(args.multiplayer):
+        compare_frame(name, reference[name], actual[name])
+        print(f"{name} matched all 480,000 pixels")
     changes = [
-        ("reopened", "opposite", (370, 248, 255, 28)),
-        ("reopened", "opposite", (375, 276, 245, 18)),
+        ("reopened", "selected", (370, 248, 255, 28)),
+        ("reopened", "selected", (375, 276, 245, 18)),
     ]
     if args.multiplayer:
         before = "menu"
@@ -334,10 +377,11 @@ def main():
     for before, after, box in changes:
         if crop(reference[before], box) == crop(reference[after], box):
             raise AssertionError(f"{before} to {after} did not change {box}")
+    if reference["preview"] != reference["ctrl_enter_input"]:
+        raise AssertionError("Ctrl+Enter changed the preview")
     for before, after, box in [
-        ("preview", "ctrl_enter", DIALOG[0]),
         ("setup", "reopened", (370, 248, 255, 28)),
-        ("opposite", "saved", (370, 248, 255, 28)),
+        ("selected", "saved", (370, 248, 255, 28)),
         ("lobby", "confirmed", OPTIONS),
         ("lobby", "closed", OPTIONS),
     ]:
@@ -350,16 +394,6 @@ def main():
         raise AssertionError("Cancel did not restore the lobby")
     if sum(crop(reference["menu"], TABS)) <= sum(crop(reference["lobby"], TABS)):
         raise AssertionError("Menu tabs did not dim")
-    for name, boxes in regions(args.multiplayer).items():
-        a, b = reference[name], actual[name]
-        for box in boxes:
-            ref, got = crop(a, box), crop(b, box)
-            if ref != got:
-                first = next(i for i, pair in enumerate(zip(ref, got)) if pair[0] != pair[1])
-                y, x = divmod(first // 3, box[2])
-                raise AssertionError(f"{name} first changed pixel at ({box[0] + x}, {box[1] + y})")
-        changed = sum(a[i:i+3] != b[i:i+3] for i in range(0, len(a), 3))
-        print(f"{name} matched in all checked areas, {changed} other pixels differed")
 
 
 if __name__ == "__main__":
