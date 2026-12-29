@@ -6,11 +6,17 @@
 
 class CShotCounter : public CDSView {
     CDSImage::RasterRef images[4];
-    uchar shots;
-    uchar state;
-
+    uchar amount;
+    uchar limit;
+    bool empty;
 
 public:
+	// !DECL 0x004279f0 BEGIN
+	/* 4279F0 */ static CShotCounter* CreateObject();
+	// !DECL 0x004279f0 END
+	// !DECL 0x00426d70 BEGIN
+	/* 426D70 */ void SetEmptyAmmo(uchar count, uchar capacity);
+	// !DECL 0x00426d70 END
 	// !DECL 0x00426e10 BEGIN
 	/* 426E10 */ virtual void Render();
 	// !DECL 0x00426e10 END
