@@ -20,16 +20,6 @@ wchar_t* CDSApiException::CDSApiException_What(const wchar_t* format) {
 }
 // !FUNC 0x00434c70 END
 
-// !FUNC 0x00434d00 BEGIN
-/* 434D00-434D4C 0004C */
-void CDSApiException::CDSApiException_ThrowFromGetLastError() { STUB_BODY(); }
-// !FUNC 0x00434d00 END
-
-// !FUNC 0x00434d50 BEGIN
-/* 434D50-434D9A 0004A */
-void CDSApiException::CDSApiException_ThrowFromWin32(uint code) { STUB_BODY(); }
-// !FUNC 0x00434d50 END
-
 // !FUNC 0x00434e10 BEGIN
 /* 434E10-434E2E 0001E */
 // Q14: Explicit scalar deleting destructor.

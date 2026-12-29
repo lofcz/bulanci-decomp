@@ -4,9 +4,16 @@
 #include "CDSException.h"
 #include "CDsString.h"
 
+extern "C" const CDSObject::Vtable CDSApiException_vftable;
+extern "C" __declspec(dllimport) DWORD __stdcall GetLastError();
+
 class CDSApiException : public CDSException {
 	CDsString message;
 	DWORD error;
+    explicit CDSApiException(DWORD code)
+        : CDSException(CDSApiException_vftable, 14, 2, 1), error(code) {}
+    CDSApiException()
+        : CDSException(CDSApiException_vftable, 14, 2, 1), error(GetLastError()) {}
 public:
 	// !DECL 0x00434b00 BEGIN
 	/* 434B00 */ uchar* CDSApiException_GetClassTable();

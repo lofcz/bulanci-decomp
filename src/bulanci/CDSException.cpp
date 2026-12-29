@@ -1,4 +1,5 @@
 #include "CDSException.h"
+#include "CDSApiException.h"
 
 extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
 extern "C" const wchar_t* const* exceptionMessages;
@@ -80,3 +81,18 @@ uchar CDSException::_purecall() { STUB_BODY(); return 0; }
 uint CDSException::_set_abort_behavior(uint param_1, uint param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x0044d39d END
 
+// !FUNC 0x00434d00 BEGIN
+/* 434D00-434D4D 0004D */
+void CDSApiException::CDSApiException_ThrowFromGetLastError() {
+    CDSApiException* exception = new CDSApiException();
+    throw exception;
+}
+// !FUNC 0x00434d00 END
+
+// !FUNC 0x00434d50 BEGIN
+/* 434D50-434D9B 0004B */
+void CDSApiException::CDSApiException_ThrowFromWin32(uint code) {
+    CDSApiException* exception = new CDSApiException(code);
+    throw exception;
+}
+// !FUNC 0x00434d50 END
