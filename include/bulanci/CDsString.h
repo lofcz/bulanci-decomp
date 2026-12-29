@@ -171,6 +171,7 @@ class CDsWideConverter {
 public:
     wchar_t* text;
     wchar_t buffer[Capacity];
+    operator wchar_t*() const { return text; }
 
 // !DECL 0x00401d00 BEGIN
     explicit CDsWideConverter(const char* source) : text(buffer) {

@@ -1058,22 +1058,27 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint /* length 
         if (config.firstLocalPlayer)
             break;
         const JoinMessage& request = *reinterpret_cast<const JoinMessage*>(message);
+        // Q14: The join count is read directly from the packet again when assigning slots.
+        const uchar& requested = request.playerCount;
         uchar packet[0x4000];
         RosterHeader& reply = *reinterpret_cast<RosterHeader*>(packet);
         memset(&reply, 0, sizeof(reply));
         reply.type = NetRoster;
         reply.recipient = sender;
-        if (joinedPlayers + request.playerCount <= playerCount) {
+        if (joinedPlayers + requested <= playerCount) {
             CDsString shared[512];
             int count = 0;
+            int remaining = request.levelCount;
             const char* source = request.levels;
-            for (int remaining = request.levelCount; remaining--; ) {
+            while (remaining--) {
                 char path[37];
                 path[36] = 0;
                 memcpy(path, source, 36);
-                CDsString name(CDsShortWideConversion(path).text);
-                for (int i = 0; i < levelNames.count; ++i) {
-                    if (!levelNames.entries[i].Compare(name)) {
+                CDsString name((CDsShortWideConversion(path)));
+                const int available = levelNames.count;
+                for (int i = 0; i < available; ++i) {
+                    const CDsString& candidate = levelNames.entries[i];
+                    if (!candidate.Compare(name)) {
                         shared[count++] = name;
                         break;
                     }
@@ -1084,10 +1089,10 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint /* length 
                 RebuildLevelList(shared, count);
                 SlotProfile* slot = &slots[slotCount++].settings;
                 slot->firstPlayer = joinedPlayers;
-                slot->playerCount = request.playerCount;
+                slot->playerCount = requested;
                 slot->profile = request.signature;
                 slot->key = sender;
-                for (uchar i = 0; i < request.playerCount; ++i)
+                for (uchar i = 0; i < requested; ++i)
                     players[joinedPlayers++].slot = slot;
                 for (uchar i = 0; i < joinedPlayers; ++i) {
                     reply.profiles[i] = players[i].slot->profile;
@@ -1105,9 +1110,9 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint /* length 
         } else if (sessionState == WaitingForPlayers) {
             reply.keys[1] = 1;
         }
-        reply.seed = seed;
         reply.count = joinedPlayers;
         reply.limit = playerCount;
+        reply.seed = seed;
         network->Send(0, packet, sizeof(reply) + reply.levelCount * 36, 1);
         if (joinedPlayers == playerCount && sessionState == WaitingForPlayers)
             IDSEventHandler::PostEventIfPresent(modalChild, 0x100, 0x8002, 0, 0);
@@ -1134,13 +1139,15 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint /* length 
         joinedPlayers = reply.count;
         slotCount = 0;
         uint lastKey = 0;
-        SlotProfile* slot = 0;
+        // A successful roster starts with a nonzero DirectPlay ID. Each change
+        // of ID starts a new slot shared by that peer's local players.
+        SlotProfile* slot;
         for (uchar i = 0; i < joinedPlayers; ++i) {
             if (lastKey != reply.keys[i]) {
                 slot = &slots[slotCount++].settings;
                 slot->firstPlayer = i;
                 slot->playerCount = 0;
-                slot->key = lastKey = reply.keys[i];
+                lastKey = slot->key = reply.keys[i];
                 slot->profile = reply.profiles[i];
                 if (lastKey == config.localPlayerId)
                     config.firstLocalPlayer = i;
@@ -1154,7 +1161,7 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint /* length 
             char path[37];
             path[36] = 0;
             memcpy(path, source, 36);
-            shared[i].Assign(CDsShortWideConversion(path).text);
+            shared[i].Assign(CDsShortWideConversion(path));
             source += 36;
         }
         RebuildLevelList(shared, reply.levelCount);
@@ -1190,7 +1197,7 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint /* length 
         break;
     case NetLevel: {
         const LevelMessage& selected = *reinterpret_cast<const LevelMessage*>(message);
-        level.Assign(CDsShortWideConversion(selected.level).text);
+        level.Assign(CDsShortWideConversion(selected.level));
         selectedLevel = 0;
         NotifySelectedLevel(0, false);
         break;
