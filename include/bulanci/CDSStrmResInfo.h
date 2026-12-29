@@ -4,10 +4,10 @@
 #include "CDSResInfo.h"
 
 class CDSStrmResInfo : public CDSResInfo {
-public:
     longlong streamOffset;
     uint storedSize;
 
+public:
     explicit CDSStrmResInfo(uint key) : CDSResInfo(key) {}
     longlong GetStreamOffset() const { return streamOffset; }
     uint GetStoredSize() const { return storedSize; }
