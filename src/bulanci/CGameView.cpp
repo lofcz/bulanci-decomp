@@ -10,8 +10,7 @@ uchar* CGameView::CGameView_GetClassTable() {
 // !FUNC 0x00416f50 BEGIN
 /* 416F50-416F57 00007 */
 int CGameView::CGameView_GetSpatialBucketKey() {
-    return *reinterpret_cast<int*>(reinterpret_cast<char*>(this) + 0x6c)
-         + *reinterpret_cast<int*>(reinterpret_cast<char*>(this) + 0x2c);
+    return depthOffset + bounds.bottom;
 }
 // !FUNC 0x00416f50 END
 

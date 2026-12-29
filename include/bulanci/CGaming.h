@@ -7,12 +7,20 @@ class CGaming {
     enum { PlayerSlot = 32, PlayerCount = 4, SlotCount = 128 };
     uchar unknown00[0xc8];
     CGameView* objects[SlotCount];
-    uchar unknown2C8[0x338 - 0x2c8];
+    uchar unknown2C8[0x31c - 0x2c8];
+    CDSView* entityRoot;
+    CDSView* scorePanel;
+    uchar unknown324[0x338 - 0x324];
     int roundEndWait;
+    uchar unknown33C[0x341 - 0x33c];
+    uchar registerMode;
 public:
-	// !DECL 0x004033b0 BEGIN
-	/* 4033B0 */ bool CGaming_IsSchedulerSlotActive(uint param_1);
-	// !DECL 0x004033b0 END
+	// !DECL 0x004169a0 BEGIN
+	/* 4169A0 */ void PostTeamScoreHudEvent(uchar team, uchar player, uchar value);
+	// !DECL 0x004169a0 END
+	// !DECL 0x00416a10 BEGIN
+	/* 416A10 */ void PostOpposingHudEvent(uchar team, uchar player, uchar value);
+	// !DECL 0x00416a10 END
 	// !DECL 0x00412520 BEGIN
 	/* 412520 */ uchar CGaming_BeginDemoRecording(int param_1);
 	// !DECL 0x00412520 END
@@ -141,7 +149,7 @@ public:
 	// !DECL 0x0043aa70 END
 
 	// !DECL 0x004168c0 BEGIN
-	/* 4168C0 */ uchar CGaming_SetEntityRegisterMode(uchar param_1);
+	/* 4168C0 */ void CGaming_SetEntityRegisterMode(uchar mode);
 	// !DECL 0x004168c0 END
 	// !DECL 0x004180e0 BEGIN
 	/* 4180E0 */ void CGaming_OnKillCredit_UpdateScoreHud(CBulanek* param_1);

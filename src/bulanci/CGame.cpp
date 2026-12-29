@@ -1,4 +1,5 @@
 #include "CGame.h"
+#include "_Globals.h"
 
 // !FUNC 0x00401d00 BEGIN
 /* 401D00-401D21 00021 */
@@ -40,7 +41,7 @@ uchar CGame::CGame_FindPlayerSlot(uchar player) {
 
 // !FUNC 0x00413120 BEGIN
 /* 413120-41315C 0003C */
-int CGame::CGame_FindScheduledEventIndexByKey(uchar high, uchar low) {
+__declspec(noinline) int CGame::CGame_FindScheduledEventIndexByKey(uchar high, uchar low) {
     uint key = (high << 8) + low;
     for (int i = eventCount; i != 0; ) {
         --i;
@@ -60,12 +61,24 @@ uchar* CGame::CGame_GetControlBindingTable(uchar player) {
 
 // !FUNC 0x00413840 BEGIN
 /* 413840-413879 00039 */
-uint CGame::CGame_RemoveScheduledEventByKey(uchar param_1, uchar param_2, char param_3) { STUB_BODY(); return 0; }
+bool CGame::CGame_RemoveScheduledEventByKey(uchar high, uchar low, uchar skipRemoval) {
+    if (!skipRemoval) {
+        int index = CGame_FindScheduledEventIndexByKey(high, low);
+        if (index >= 0)
+            reinterpret_cast<_Globals*>(&events)->CDynPtrArray_RemoveRange(index, 1);
+        else
+            return false;
+    }
+    return true;
+}
 // !FUNC 0x00413840 END
 
 // !FUNC 0x00413880 BEGIN
 /* 413880-4138AB 0002B */
-uint CGame::CGame_FindScheduledEventByKey(uchar param_1, uchar param_2) { STUB_BODY(); return 0; }
+CGame::ScheduledEvent* CGame::CGame_FindScheduledEventByKey(uchar high, uchar low) {
+    int index = CGame_FindScheduledEventIndexByKey(high, low);
+    return index >= 0 ? events[index] : 0;
+}
 // !FUNC 0x00413880 END
 
 // !FUNC 0x004138b0 BEGIN
@@ -137,16 +150,6 @@ void* CGame::CGame_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
 /* 416407-416456 0004F */
 uint CGame::Catch_00416407() { STUB_BODY(); return 0; }
 // !FUNC 0x00416407 END
-
-// !FUNC 0x004169a0 BEGIN
-/* 4169A0-416A03 00063 */
-uchar CGame::CGame_PostTeamScoreHudEvent_0xEE(uchar param_1, uchar param_2, uchar param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x004169a0 END
-
-// !FUNC 0x00416a10 BEGIN
-/* 416A10-416A68 00058 */
-uchar CGame::CGame_PostOpposingHudEvent_0xEF(uchar param_1, uchar param_2, uchar param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x00416a10 END
 
 // !FUNC 0x004180c0 BEGIN
 /* 4180C0-4180D4 00014 */

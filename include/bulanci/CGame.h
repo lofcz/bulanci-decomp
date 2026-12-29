@@ -60,10 +60,10 @@ public:
 	/* 413160 */ uchar* CGame_GetControlBindingTable(uchar player);
 	// !DECL 0x00413160 END
 	// !DECL 0x00413840 BEGIN
-	/* 413840 */ uint CGame_RemoveScheduledEventByKey(uchar param_1, uchar param_2, char param_3);
+	/* 413840 */ bool CGame_RemoveScheduledEventByKey(uchar high, uchar low, uchar skipRemoval);
 	// !DECL 0x00413840 END
 	// !DECL 0x00413880 BEGIN
-	/* 413880 */ uint CGame_FindScheduledEventByKey(uchar param_1, uchar param_2);
+	/* 413880 */ ScheduledEvent* CGame_FindScheduledEventByKey(uchar high, uchar low);
 	// !DECL 0x00413880 END
 	// !DECL 0x004138b0 BEGIN
 	/* 4138B0 */ uchar CGame_NetSendOpposingEvent_t17(uint param_1, uint param_2, uint param_3);
@@ -104,12 +104,6 @@ public:
 	// !DECL 0x00416407 BEGIN
 	/* 416407 */ uint Catch_00416407();
 	// !DECL 0x00416407 END
-	// !DECL 0x004169a0 BEGIN
-	/* 4169A0 */ uchar CGame_PostTeamScoreHudEvent_0xEE(uchar param_1, uchar param_2, uchar param_3);
-	// !DECL 0x004169a0 END
-	// !DECL 0x00416a10 BEGIN
-	/* 416A10 */ uchar CGame_PostOpposingHudEvent_0xEF(uchar param_1, uchar param_2, uchar param_3);
-	// !DECL 0x00416a10 END
 	// !DECL 0x004180c0 BEGIN
 	/* 4180C0 */ uchar CGaming_OnNetMsg_t11_PlayerDie(uchar param_1);
 	// !DECL 0x004180c0 END

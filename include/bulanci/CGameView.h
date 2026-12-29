@@ -13,7 +13,8 @@ class CGameView {
     uchar state68;
     uchar active;
     uchar state6A;
-    uchar unknown6B[0x70 - 0x6b];
+    uchar state6B;
+    int depthOffset;
     uchar slot;
     uchar unknown71[3];
     RECT collision;

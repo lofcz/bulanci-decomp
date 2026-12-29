@@ -1,10 +1,12 @@
 #include "CGaming.h"
 #include "CGameView.h"
+#include "CStartGame2.h"
 
-// !FUNC 0x004033b0 BEGIN
-/* 4033B0-4033CB 0001B */
-bool CGaming::CGaming_IsSchedulerSlotActive(uint param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004033b0 END
+// The event receiver is at +0x10 in both panel types. 0x42ec40 is still
+// declared under CStartGame2 in the old mapping.
+static inline CStartGame2* eventReceiver(CDSView* view) {
+    return reinterpret_cast<CStartGame2*>(reinterpret_cast<uchar*>(view) + 0x10);
+}
 
 // !FUNC 0x00412520 BEGIN
 /* 412520-41254A 0002A */
@@ -82,6 +84,26 @@ int CGaming::CGaming_CountActiveEntities() {
     return count;
 }
 // !FUNC 0x00416940 END
+
+// !FUNC 0x004169a0 BEGIN
+/* 4169A0-416A03 00063 */
+void CGaming::PostTeamScoreHudEvent(uchar team, uchar player, uchar value) {
+    if (team < 3 && scorePanel) {
+        eventReceiver(entityRoot)->CStartGame2_EnqueueEvent(0x400, 0xee, (team << 8) + player, value);
+        eventReceiver(scorePanel)->CStartGame2_EnqueueEvent(0x400, 0xee, (team << 8) + player, value);
+    }
+}
+// !FUNC 0x004169a0 END
+
+// !FUNC 0x00416a10 BEGIN
+/* 416A10-416A68 00058 */
+void CGaming::PostOpposingHudEvent(uchar team, uchar player, uchar value) {
+    if (scorePanel) {
+        eventReceiver(scorePanel)->CStartGame2_EnqueueEvent(0x400, 0xef, (team << 8) + player, value);
+        eventReceiver(entityRoot)->CStartGame2_EnqueueEvent(0x400, 0xef, (team << 8) + player, value);
+    }
+}
+// !FUNC 0x00416a10 END
 
 // !FUNC 0x00419ca0 BEGIN
 /* 419CA0-419D14 00074 */
@@ -237,9 +259,8 @@ uchar CGaming::CGaming_PreMatchModal_RestartDeferredAudio(void* param_1) { STUB_
 
 // !FUNC 0x004168c0 BEGIN
 /* 4168C0-4168CD 0000D */
-uchar CGaming::CGaming_SetEntityRegisterMode(uchar param_1) {
-    *(reinterpret_cast<uchar*>(this) + 0x341) = param_1;
-    return param_1;
+void CGaming::CGaming_SetEntityRegisterMode(uchar mode) {
+    registerMode = mode;
 }
 // !FUNC 0x004168c0 END
 
