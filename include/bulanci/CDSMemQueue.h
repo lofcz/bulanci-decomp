@@ -18,7 +18,6 @@ class CDSMemQueue : public CDSObject {
 
 public:
     int GetUsed() const { return used; }
-    virtual void ReleaseObject();
 	// !DECL 0x0043c1d0 BEGIN
 	/* 43C1D0 */ void Init(int increment);
 	// !DECL 0x0043c1d0 END
