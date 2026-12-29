@@ -1,9 +1,12 @@
 #ifndef _C_HELP_SCRIPT
 #define _C_HELP_SCRIPT
 
-#include <globals.h>
+#include "CDSScript.h"
+#include "CDSResourceSign.h"
 
-class CHelpScript {
+class CHelpScript : public CDSScript, public IDSReferenced, public IDSResource {
+	CDSView* boundParentView;
+
 public:
 	// !DECL 0x004215e0 BEGIN
 	/* 4215E0 */ void* CHelpScript_ctor(void* param_1);
@@ -40,11 +43,12 @@ public:
 	// !DECL 0x004221a0 END
 
 	// !DECL 0x004217e0 BEGIN
-	/* 4217E0 */ static void* HhAddChildToParentView(void* param_1);
+	/* 4217E0 */ static int HhAddChildToParentView(CDSScript* script);
 	// !DECL 0x004217e0 END
 	// !DECL 0x00422620 BEGIN
-	/* 422620 */ void CDSScript_SetBoundParentView(void* param_1);
+	/* 422620 */ void SetBoundParentView(CDSView* parent);
 	// !DECL 0x00422620 END
 };
+STATIC_ASSERT(sizeof(CHelpScript) == 0x444);
 
 #endif

@@ -1,4 +1,5 @@
 #include "CHelpScript.h"
+#include "CDSView.h"
 
 // !FUNC 0x004215e0 BEGIN
 /* 4215E0-421672 00092 */
@@ -59,13 +60,18 @@ CDSBitmap* CHelpScript::HelpBuildHelpBitmapWidget(CDSScript* param_1) { STUB_BOD
 
 // !FUNC 0x004217e0 BEGIN
 /* 4217E0-421802 00022 */
-void* CHelpScript::HhAddChildToParentView(void* param_1) { STUB_BODY(); return 0; }
+int CHelpScript::HhAddChildToParentView(CDSScript* script) {
+    CHelpScript* help = static_cast<CHelpScript*>(script);
+    int child = help->ReadSubExpr();
+    help->boundParentView->CDSView_AddChild(reinterpret_cast<CDSView*>(child), 0);
+    return child;
+}
 // !FUNC 0x004217e0 END
 
 // !FUNC 0x00422620 BEGIN
 /* 422620-42262D 0000D */
-void CHelpScript::CDSScript_SetBoundParentView(void* param_1) {
-    *reinterpret_cast<void**>(reinterpret_cast<char*>(this) + 0x440) = param_1;
+void CHelpScript::SetBoundParentView(CDSView* parent) {
+    boundParentView = parent;
 }
 // !FUNC 0x00422620 END
 
