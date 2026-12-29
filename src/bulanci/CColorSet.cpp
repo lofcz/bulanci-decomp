@@ -104,19 +104,14 @@ void* __cdecl CColorSet::Create() {
 void CColorSet::OnMouseDown(const int* point, ushort buttons) {
     if (!AcquireKeyboardFocus())
         return;
-    int x = point[0] - screenBounds.left;
-    int y = point[1] - screenBounds.top;
-    int width = bounds.right - bounds.left;
-    int height = bounds.bottom - bounds.top;
-    if (x > width - 2)
-        x = width - 2;
-    x = x < 0 ? 0 : x;
-    int column = x / 20;
-    if (y > height - 2)
-        y = height - 2;
-    y = y < 0 ? 0 : y;
-    int row = y / 15;
-    SetColorIndex(static_cast<uchar>(row * 4 + column));
+    CDSRect::Corner local = {point[0], point[1]};
+    local.Offset(-screenBounds.left, -screenBounds.top);
+    CDSRect::Size size = bounds.GetSize();
+    int clippedX = local.x > size.width - 2 ? size.width - 2 : local.x;
+    local.x = (clippedX < 0 ? 0 : clippedX) / 20;
+    int clippedY = local.y > size.height - 2 ? size.height - 2 : local.y;
+    local.y = (clippedY < 0 ? 0 : clippedY) / 15;
+    SetColorIndex(static_cast<uchar>(local.y * 4 + local.x));
 }
 // !FUNC 0x0040f580 END
 
