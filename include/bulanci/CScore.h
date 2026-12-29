@@ -1,12 +1,12 @@
 #ifndef _C_SCORE
 #define _C_SCORE
 
-#include <globals.h>
+#include "CWindow.h"
 
-class CScore {
+class CScore : public CWindow {
 public:
 	// !DECL 0x0040abe0 BEGIN
-	/* 40ABE0 */ uchar OnKeyPress(char key, char modifiers);
+	/* 40ABE0 */ virtual bool OnKeyDown(uchar key, bool repeat);
 	// !DECL 0x0040abe0 END
 	// !DECL 0x0040bdd0 BEGIN
 	/* 40BDD0 */ uchar* GetClassIdentifier();

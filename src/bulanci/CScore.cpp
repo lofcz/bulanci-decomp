@@ -1,15 +1,13 @@
 #include "CScore.h"
-#include "CWindow.h"
-#include "CDSView.h"
 
 // !FUNC 0x0040abe0 BEGIN
 /* 40ABE0-40AC12 00032 */
-uchar CScore::OnKeyPress(char key, char modifiers) {
-    if (!modifiers && (key == 27 || key == 13)) {
-        reinterpret_cast<CDSView*>(this)->EndModal(0x8003);
-        return 1;
+bool CScore::OnKeyDown(uchar key, bool repeat) {
+    if (!repeat && (key == 27 || key == 13)) {
+        EndModal(0x8003);
+        return true;
     }
-    return static_cast<uchar>(reinterpret_cast<CWindow*>(this)->CWindow_OnKeyDownTabEscEnter(key, modifiers));
+    return CWindow::OnKeyDown(key, repeat);
 }
 // !FUNC 0x0040abe0 END
 
