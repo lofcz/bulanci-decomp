@@ -49,10 +49,10 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     const IDSImage::Point size(31, 9);
     const RECT dst = {2, 1, 29, 8}, src = {1, 2, 28, 9};
     int cases = 0;
-    for (int s = Indexed1; s < Unknown; ++s) {
+    for (int s = Indexed1; s < InvalidFormat; ++s) {
         CDSImage source(size, s, false);
         seed(source);
-        for (int d = Indexed1; d < Unknown; ++d) {
+        for (int d = Indexed1; d < InvalidFormat; ++d) {
             CDSImage expected(size, d, false), actual(size, d, false);
             const uint bytes = expected.ComputeAllocationSize();
             for (int mode = 0; mode < 6; ++mode) {
@@ -243,8 +243,8 @@ void run(uchar* record) {
 int main() {
     for (unsigned i = 0; i < TableSize; ++i) {
         const unsigned dst = i % FormatCount;
-        const bool direct = i / FormatCount < Unknown && dst >= RGB565 && dst < Unknown;
-        const bool indexed = i / FormatCount < Unknown && dst == Indexed8;
+        const bool direct = i / FormatCount < InvalidFormat && dst >= RGB565 && dst < InvalidFormat;
+        const bool indexed = i / FormatCount < InvalidFormat && dst == Indexed8;
         if (bool(opaque[i]) != (direct || indexed) || bool(keyed[i]) != direct ||
             bool(opacity[i]) != direct || bool(mask[i]) != direct || bool(maskOpacity[i]) != direct)
             return 1;

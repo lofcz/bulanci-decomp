@@ -1,10 +1,7 @@
 #include "CDSBlit.h"
+#include "CDSRasterBlit.h"
 
 #if defined(_MSC_VER) && defined(_M_IX86)
-
-// The x86 fills take nonempty, clipped bounds. EDI walks the destination,
-// ECX counts pixels and ESI counts rectangle rows. These leaf loops use the
-// two dwords immediately below ESP as temporary storage between pushes.
 
 #define ADD_X_16(left)                  \
     __asm add eax, left                 \
@@ -26,8 +23,6 @@
     ADD_X_##bits(left)                  \
     __asm add edi, eax
 
-// EAX holds a BGR color. Shift green separately so its six bits sit
-// just above the five bits of blue when packing a 565 pixel.
 #define PACK_16()                       \
     __asm shr ah, 2                     \
     __asm shr eax, 3                    \
@@ -75,7 +70,6 @@
 #define WRITE_32()                      \
     __asm mov [edi], eax
 
-// Replace each source opacity with the destination weight once per fill.
 #define INVERT_OPACITY(channel)         \
     __asm mov eax, 255                  \
     __asm sub al, [esp-4+channel]       \
@@ -91,8 +85,6 @@
     __asm mov alpha, eax                \
     __asm mov ebx, color
 
-// [esp] is the source and [esp+4] is the destination. Each row of the
-// signed difference table contains 256 shorts indexed by weight.
 #define BLEND_CHANNEL(channel)          \
     __asm mov eax, alpha                \
     __asm shr eax, channel * 8          \
@@ -111,7 +103,6 @@
     __asm add bx, [eax]                 \
     __asm mov [esp+4+channel], bl
 
-// Only the BGR bytes are blended, preserving the high byte on 32-bit planes.
 #define BLEND_PIXELS(bits, step)        \
     __asm blendPixel:                   \
     READ_##bits()                       \
@@ -128,7 +119,6 @@
     __asm dec ecx                       \
     __asm jnz blendPixel
 
-// Opaque 565 spans store two copies at a time, then a possible odd pixel.
 #define SOLID_ROW_16()                  \
     __asm push ax                       \
     __asm shl eax, 16                   \
@@ -196,7 +186,6 @@
     SOLID_ROW_##bits()                  \
     BLEND_LINE(bits, x, endX, bits / 8)
 
-// Advance past the remainder of each scanline after painting width pixels.
 #define ROW_SKIP_16()                   \
     __asm add eax, eax                  \
     __asm sub ebx, eax
@@ -255,32 +244,31 @@
 namespace {
 
 inline uint Read565(const uchar* pixel) {
-    uint packed = pixel[0] | (pixel[1] << 8);
-    return ((packed & 0xf800) << 8) | ((packed & 0x07e0) << 5) | ((packed & 0x001f) << 3);
+    return CDSRasterBlit::UnpackRGB565(pixel[0] | (pixel[1] << 8));
 }
 
 inline void Write565(uchar* pixel, uint color) {
-    uint packed = ((color >> 8) & 0xf800) | ((color >> 5) & 0x07e0) | ((color >> 3) & 0x001f);
+    const uint packed = CDSRasterBlit::PackRGB565(color);
     pixel[0] = static_cast<uchar>(packed);
     pixel[1] = static_cast<uchar>(packed >> 8);
 }
 
-// Each color component has its own opacity. The table stores signed
-// differences scaled by the remaining destination weight.
-inline uchar BlendComponent(const short* table, int dest, int source, int opacity) {
-    return static_cast<uchar>(source + table[(dest - source + 255) * 256 + 255 - opacity]);
+inline uchar BlendComponent(const short* table, int background, int foreground, int opacity) {
+    const int difference = background - foreground;
+    const int weight = 255 - opacity;
+    return static_cast<uchar>(foreground + table[(difference + 255) * 256 + weight]);
 }
 
 template<int Bytes>
 inline void Paint(uchar* pixel, uint color, int alpha) {
-    if (alpha != 0xffffff) {
+    if (alpha != CDSRasterBlit::FullOpacity) {
         const short* table = static_cast<const short*>(DAT_004b84f8);
-        uint dest = Bytes == 2 ? Read565(pixel) :
+        const uint background = Bytes == 2 ? Read565(pixel) :
             (pixel[0] | (pixel[1] << 8) | (pixel[2] << 16));
         uint result = 0;
         for (int shift = 0; shift < 24; shift += 8) {
-            uint component = BlendComponent(table, (dest >> shift) & 255,
-                                            (color >> shift) & 255, (alpha >> shift) & 255);
+            const uint component = BlendComponent(table, (background >> shift) & 255,
+                (color >> shift) & 255, (alpha >> shift) & 255);
             result |= component << shift;
         }
         color = result;
@@ -291,8 +279,7 @@ inline void Paint(uchar* pixel, uint color, int alpha) {
         pixel[0] = static_cast<uchar>(color);
         pixel[1] = static_cast<uchar>(color >> 8);
         pixel[2] = static_cast<uchar>(color >> 16);
-        // Blended BGRA writes leave the destination high byte intact.
-        if (Bytes == 4 && alpha == 0xffffff)
+        if (Bytes == 4 && alpha == CDSRasterBlit::FullOpacity)
             pixel[3] = static_cast<uchar>(color >> 24);
     }
 }
@@ -311,12 +298,11 @@ inline void Fill(int left, int top, int right, int bottom, void* plane, int stri
 
 template<int Bytes>
 inline void Fill(const RECT* area, void* plane, int stride, uint color, int alpha) {
-    // A fully transparent fill returns before reading either the bounds or the plane.
     if (alpha)
         Fill<Bytes>(area->left, area->top, area->right, area->bottom, plane, stride, color, alpha);
 }
 
-} // namespace
+}
 
 #define FILL_COLUMN(bits) Fill<bits / 8>(x, y, x + 1, endY, plane, stride, color, alpha)
 #define FILL_SPAN(bits)   Fill<bits / 8>(x, y, endX, y + 1, plane, stride, color, alpha)

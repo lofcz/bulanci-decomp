@@ -3,8 +3,6 @@
 #include <string.h>
 
 namespace CDSRasterBlit {
-    // Portable implementations also define the generic Blit interface.
-    // Packed indices start at the high bits of each byte.
     template<Format F>
     struct Pixel {
         typedef char CheckPackedFormat[(F >= Indexed1 && F <= Indexed4) ? 1 : -1];
@@ -16,7 +14,6 @@ namespace CDSRasterBlit {
         }
     };
 
-    // Color planes use little-endian pixels and may begin at any byte boundary.
     template<int Width>
     struct DirectPixel {
         enum { Bytes = Width, Bits = Bytes * 8 };
@@ -25,7 +22,7 @@ namespace CDSRasterBlit {
             const uchar* pixel = row + static_cast<ptrdiff_t>(x) * Bytes;
             uint value = 0;
             for (int i = 0; i < Bytes; ++i)
-                value |= uint(pixel[i]) << (8 * i);
+                value |= static_cast<uint>(pixel[i]) << (8 * i);
             return value;
         }
 
@@ -46,52 +43,50 @@ namespace CDSRasterBlit {
         if (F <= Indexed8)
             return palette[raw];
         if (F == RGB565)
-            return ((raw & 0xf800) << 8) | ((raw & 0x7e0) << 5) | ((raw & 31) << 3);
+            return UnpackRGB565(raw);
         return raw;
     }
 
     template<Format F>
     inline uint Encode(uint rgb) {
         if (F == RGB565)
-            return ((rgb >> 8) & 0xf800) | ((rgb >> 5) & 0x7e0) | ((rgb >> 3) & 31);
+            return PackRGB565(rgb);
         return rgb;
     }
 
     inline uchar ExactIndex(uint color, const uint* palette) {
-        for (int i = 0; i < 256; ++i)
-            if (palette[i] == (color & 0xffffff))
+        for (int i = 0; i < MaxPaletteEntries; ++i)
+            if (palette[i] == (color & RgbMask))
                 return static_cast<uchar>(i);
         return 0;
     }
 
     inline uint BlendColor(uint background, uint foreground, int coverage) {
-        // The blend table truncates signed deltas toward zero. Alpha is copied.
-        uint result = foreground & 0xff000000u;
+        uint result = foreground & ~RgbMask;
         for (int shift = 0; shift < 24; shift += 8) {
             const int from = (background >> shift) & 255;
             const int to = (foreground >> shift) & 255;
             const int delta = (to - from) * coverage;
             const int change = delta < 0 ? -((-delta) / 255) : delta / 255;
-            result |= uint(from + change) << shift;
+            result |= static_cast<uint>(from + change) << shift;
         }
         return result;
     }
 
-    // Each four-byte read precedes its write, even on overlapping surfaces.
     inline void CopyRow(uchar* out, const uchar* in, ptrdiff_t bytes) {
-        ptrdiff_t i = 0;
-        for (; i <= bytes - 4; i += 4) {
-            uchar word[4];
-            memcpy(word, in + i, 4);
-            memcpy(out + i, word, 4);
+        const ptrdiff_t wordBytes = sizeof(uint);
+        ptrdiff_t offset = 0;
+        for (; offset <= bytes - wordBytes; offset += wordBytes) {
+            uint word;
+            memcpy(&word, in + offset, sizeof(word));
+            memcpy(out + offset, &word, sizeof(word));
         }
-        for (; i < bytes; ++i)
-            out[i] = in[i];
+        for (; offset < bytes; ++offset)
+            out[offset] = in[offset];
     }
 
     enum Operation { Plain, WithKey, WithOpacity, WithMask, WithMaskOpacity };
 
-    // Both rectangles are preclipped to the same size by the image dispatcher.
     template<Format S, Format D, Operation M>
     void Transfer(const RECT& dst, const RECT& src, void* destination, const void* source,
                   int sourceStride, int destinationStride, const void* palette, uint key,
@@ -105,7 +100,8 @@ namespace CDSRasterBlit {
         if (width <= 0 || height <= 0)
             return;
 
-        const int fade = M == WithOpacity || M == WithMaskOpacity ? 255 - int(opacity & 255) : 0;
+        const int fade = M == WithOpacity || M == WithMaskOpacity
+            ? 255 - static_cast<int>(opacity & 255) : 0;
         for (int y = 0; y < height; ++y) {
             const ptrdiff_t sy = src.top + y;
             const uchar* input = in + sy * sourceStride;
@@ -135,7 +131,6 @@ namespace CDSRasterBlit {
                     color = BlendColor(background, color, mask > fade ? mask - fade : 0);
                 }
                 if (M == Plain && S == Indexed4 && D == BGR24) {
-                    // A fourth byte is written even at the end of the run.
                     Pixel<BGRA32>::Write(output + ptrdiff_t(dx) * 3, 0, color);
                 } else {
                     Pixel<D>::Write(output, dx, Encode<D>(color));
@@ -183,12 +178,6 @@ namespace CDSRasterBlit {
     };
 
 #if defined(_MSC_VER) && defined(_M_IX86)
-    // The dispatcher supplies clipped nonempty rectangles. ESI and EDI
-    // walk the source and destination, EDX the optional mask. Packed
-    // sources keep the current bit offset in CL. VC8 owns the frame.
-    //
-    // State shared by the row and pixel loops. A mask advances in bytes
-    // independently of the source and destination color formats.
     struct RowState {
         int sourceSkip;
         int remaining;
@@ -198,9 +187,6 @@ namespace CDSRasterBlit {
         int rowBytes;
     };
 
-    // Each scanline counts destination bytes. The skips below advance the
-    // cursors from the end of one clipped span to the next start. With a
-    // packed source the last pixel can leave ESI inside the same byte.
 #define WIDTH(rect)                                           \
     __asm { mov ebx, rect }                                   \
     __asm { mov eax, [ebx]RECT.right }                        \
@@ -260,8 +246,6 @@ namespace CDSRasterBlit {
     __asm { sub eax, [ebx]RECT.top }                          \
     __asm { mov span.rows, eax }
 
-    // Compute the first pixel of a plane from its own stride. EDX is the
-    // high half of each product, so the mask cursor is saved until last.
 #define TOP(rect, cursor, plane, pitch)                       \
     __asm { mov ebx, rect }                                   \
     __asm { mov cursor, plane }                               \
@@ -354,7 +338,6 @@ namespace CDSRasterBlit {
     __asm { dec span.rows }                                   \
     __asm { jne nextRow }
 
-    // Plain equal-format spans are copied as whole rows.
 #define COPY_ROW                                              \
     __asm { mov ecx, span.remaining }                         \
     __asm { mov eax, ecx }                                    \
@@ -364,8 +347,6 @@ namespace CDSRasterBlit {
     __asm { mov ecx, eax }                                    \
     __asm { rep movsb }
 
-    // Expand 5:6:5 to 8:8:8 with zero low bits. After shifting the low
-    // eleven bits by three, the green field occupies the high byte.
 #define EXPAND_RGB565(full, half, high)                       \
     __asm { mov [esp - 4], full }                             \
     __asm { and full, 0xf800 }                                \
@@ -377,14 +358,12 @@ namespace CDSRasterBlit {
     __asm { shl high, 2 }                                     \
     __asm { or full, [esp - 8] }
 
-    // Load the red byte separately so the read ends at this pixel.
 #define READ_BGR24(full, half, low, cursor)                   \
     __asm { xor full, full }                                  \
     __asm { mov low, [cursor + 2] }                           \
     __asm { shl full, 16 }                                    \
     __asm { mov half, [cursor] }
 
-    // Keep the source in EAX while decoding the background into EBX.
 #define READ_BACKGROUND_RGB565                                \
     __asm { xor ebx, ebx }                                    \
     __asm { mov bx, [edi] }                                   \
@@ -394,15 +373,11 @@ namespace CDSRasterBlit {
 #define READ_BACKGROUND_BGRA32                                \
     __asm { mov ebx, [edi] }
 
-    // CDSApp::InitAlphaBlendLut stores 256 signed words per delta.
-    // Save the selected coverage column just below the two stacked pixels.
 #define BLEND_COLUMN                                          \
     __asm { shl eax, 1 }                                      \
     __asm { add eax, DAT_004b84f8 }                           \
     __asm { mov [esp - 4], eax }
 
-    // Add the scaled difference to the background at [esp], replacing
-    // only the source B, G and R bytes at [esp + 4]. Alpha stays intact.
 #define BLEND_CHANNEL(channel)                                \
     __asm { xor eax, eax }                                    \
     __asm { xor ebx, ebx }                                    \
@@ -415,7 +390,6 @@ namespace CDSRasterBlit {
     __asm { add bx, [eax] }                                   \
     __asm { mov [esp + 4 + channel], bl }
 
-    // The constant-opacity path selects its column for each channel.
 #define BLEND_WITH_OPACITY(channel)                           \
     __asm { mov eax, opacity }                                \
     BLEND_COLUMN                                              \
@@ -430,7 +404,6 @@ namespace CDSRasterBlit {
     __asm { pop ebx }                                         \
     __asm { pop eax }
 
-    // Both mask paths share a single coverage value across the pixel.
 #define LOAD_BLEND_MASK                                       \
     __asm { push eax }                                        \
     __asm { push ebx }                                        \
@@ -449,7 +422,6 @@ namespace CDSRasterBlit {
     LOAD_BLEND_MASK                                           \
     BLEND_MASKED_PIXEL
 
-    // Reducing opacity subtracts a constant fade from the mask.
 #define BLEND_BlendMaskOpacity                                \
     LOAD_BLEND_MASK                                           \
     __asm { add eax, opacity }                                \
@@ -459,8 +431,6 @@ namespace CDSRasterBlit {
     __asm { coverageReady: }                                  \
     BLEND_MASKED_PIXEL
 
-    // Compare the raw source value before palette lookup or RGB565 expansion.
-    // For packed sources CL selects the pixel, starting at the high bits.
 #define LOAD_PACKED(indexMask)                                \
     __asm { mov al, [esi] }                                   \
     __asm { shr al, cl }                                      \
@@ -473,7 +443,6 @@ namespace CDSRasterBlit {
     __asm { xor eax, eax }                                    \
     __asm { mov al, [esi] }
 
-    // A keyed 565-to-565 copy clears the high word just once per row.
 #define LOAD_RGB565_KEYED __asm { mov ax, [esi] }
 #define LOAD_RGB565                                           \
     __asm { xor eax, eax }                                    \
@@ -485,7 +454,6 @@ namespace CDSRasterBlit {
     __asm { cmp eax, key }                                    \
     __asm { je skipPixel }
 
-    // Some keyed copies keep the palette in EBX for the whole row.
 #define DECODE_CACHED __asm { mov eax, [ebx + eax * 4] }
 #define DECODE_INDEX                                          \
     __asm { shl eax, 2 }                                      \
@@ -500,7 +468,6 @@ namespace CDSRasterBlit {
 #define DECODE_BGR24
 #define DECODE_BGRA32
 
-    // Direct color to Indexed8 uses the first exact RGB match or index zero.
 #define FIND_INDEX                                            \
     __asm { and eax, 0xffffff }                               \
     __asm { mov ebx, outputPalette }                          \
@@ -515,8 +482,6 @@ namespace CDSRasterBlit {
     __asm { indexReady: }                                     \
     __asm { mov eax, edx }
 
-    // Quantize only RGB for a 16-bit target. A 24-bit target writes a
-    // word and a byte, except for the original Indexed4 copy below.
 #define STORE_Indexed8 __asm { mov [edi], al }
 #define STORE_RGB565                                          \
     __asm { shr ah, 2 }                                       \
@@ -551,8 +516,6 @@ namespace CDSRasterBlit {
     ROW_START
 #define RASTER_END ADVANCE_PLANES ROW_END
 
-    // A copy may transfer packed indices directly, expand through the
-    // palette, or search for the result in the destination palette.
 #define COPY_INDEX(S, D)                                      \
     __asm { nextPixel: }                                      \
     LOAD_##S                                                  \
@@ -571,8 +534,6 @@ namespace CDSRasterBlit {
     DECODE_##S                                                \
     STORE_##D                                                 \
     NEXT_PIXEL(S, D)
-    // The original Indexed4 to BGR24 path writes a DWORD and advances
-    // by three bytes, even at the last pixel.
 #define COPY_WIDE(S, D)                                       \
     __asm { nextPixel: }                                      \
     LOAD_##S                                                  \
@@ -1211,93 +1172,41 @@ namespace CDSRasterBlit {
 #undef WIDTH
 #endif
 
+#define DIRECT_TARGETS(source, method) \
+    Blit<source, RGB565>::method, Blit<source, BGR24>::method, Blit<source, BGRA32>::method
+
+#define COPY_TARGETS(source) \
+    0, 0, 0, Blit<source, Indexed8>::Copy, DIRECT_TARGETS(source, Copy), 0
+
+#define COLOR_TARGETS(source, method) \
+    0, 0, 0, 0, DIRECT_TARGETS(source, method), 0
+
+#define COLOR_TABLE(method) \
+    COLOR_TARGETS(Indexed1, method), \
+    COLOR_TARGETS(Indexed2, method), \
+    COLOR_TARGETS(Indexed4, method), \
+    COLOR_TARGETS(Indexed8, method), \
+    COLOR_TARGETS(RGB565, method),   \
+    COLOR_TARGETS(BGR24, method),    \
+    COLOR_TARGETS(BGRA32, method)
+
     Opaque* opaque[TableSize] = {
-        0, 0, 0, Blit<Indexed1, Indexed8>::Copy, Blit<Indexed1, RGB565>::Copy,
-        Blit<Indexed1, BGR24>::Copy, Blit<Indexed1, BGRA32>::Copy, 0,
-        0, 0, 0, Blit<Indexed2, Indexed8>::Copy, Blit<Indexed2, RGB565>::Copy,
-        Blit<Indexed2, BGR24>::Copy, Blit<Indexed2, BGRA32>::Copy, 0,
-        0, 0, 0, Blit<Indexed4, Indexed8>::Copy, Blit<Indexed4, RGB565>::Copy,
-        Blit<Indexed4, BGR24>::Copy, Blit<Indexed4, BGRA32>::Copy, 0,
-        0, 0, 0, Blit<Indexed8, Indexed8>::Copy, Blit<Indexed8, RGB565>::Copy,
-        Blit<Indexed8, BGR24>::Copy, Blit<Indexed8, BGRA32>::Copy, 0,
-        0, 0, 0, Blit<RGB565, Indexed8>::Copy, Blit<RGB565, RGB565>::Copy,
-        Blit<RGB565, BGR24>::Copy, Blit<RGB565, BGRA32>::Copy, 0,
-        0, 0, 0, Blit<BGR24, Indexed8>::Copy, Blit<BGR24, RGB565>::Copy,
-        Blit<BGR24, BGR24>::Copy, Blit<BGR24, BGRA32>::Copy, 0,
-        0, 0, 0, Blit<BGRA32, Indexed8>::Copy, Blit<BGRA32, RGB565>::Copy,
-        Blit<BGRA32, BGR24>::Copy, Blit<BGRA32, BGRA32>::Copy, 0,
-        0, 0, 0, 0, 0, 0, 0, 0
+        COPY_TARGETS(Indexed1),
+        COPY_TARGETS(Indexed2),
+        COPY_TARGETS(Indexed4),
+        COPY_TARGETS(Indexed8),
+        COPY_TARGETS(RGB565),
+        COPY_TARGETS(BGR24),
+        COPY_TARGETS(BGRA32)
     };
 
-    Keyed* keyed[TableSize] = {
-        0, 0, 0, 0, Blit<Indexed1, RGB565>::CopyKeyed,
-        Blit<Indexed1, BGR24>::CopyKeyed, Blit<Indexed1, BGRA32>::CopyKeyed, 0,
-        0, 0, 0, 0, Blit<Indexed2, RGB565>::CopyKeyed,
-        Blit<Indexed2, BGR24>::CopyKeyed, Blit<Indexed2, BGRA32>::CopyKeyed, 0,
-        0, 0, 0, 0, Blit<Indexed4, RGB565>::CopyKeyed,
-        Blit<Indexed4, BGR24>::CopyKeyed, Blit<Indexed4, BGRA32>::CopyKeyed, 0,
-        0, 0, 0, 0, Blit<Indexed8, RGB565>::CopyKeyed,
-        Blit<Indexed8, BGR24>::CopyKeyed, Blit<Indexed8, BGRA32>::CopyKeyed, 0,
-        0, 0, 0, 0, Blit<RGB565, RGB565>::CopyKeyed,
-        Blit<RGB565, BGR24>::CopyKeyed, Blit<RGB565, BGRA32>::CopyKeyed, 0,
-        0, 0, 0, 0, Blit<BGR24, RGB565>::CopyKeyed,
-        Blit<BGR24, BGR24>::CopyKeyed, Blit<BGR24, BGRA32>::CopyKeyed, 0,
-        0, 0, 0, 0, Blit<BGRA32, RGB565>::CopyKeyed,
-        Blit<BGRA32, BGR24>::CopyKeyed, Blit<BGRA32, BGRA32>::CopyKeyed, 0,
-        0, 0, 0, 0, 0, 0, 0, 0
-    };
+    Keyed* keyed[TableSize] = { COLOR_TABLE(CopyKeyed) };
+    Opacity* opacity[TableSize] = { COLOR_TABLE(Blend) };
+    Mask* mask[TableSize] = { COLOR_TABLE(BlendMask) };
+    MaskOpacity* maskOpacity[TableSize] = { COLOR_TABLE(BlendMaskOpacity) };
 
-    Opacity* opacity[TableSize] = {
-        0, 0, 0, 0, Blit<Indexed1, RGB565>::Blend,
-        Blit<Indexed1, BGR24>::Blend, Blit<Indexed1, BGRA32>::Blend, 0,
-        0, 0, 0, 0, Blit<Indexed2, RGB565>::Blend,
-        Blit<Indexed2, BGR24>::Blend, Blit<Indexed2, BGRA32>::Blend, 0,
-        0, 0, 0, 0, Blit<Indexed4, RGB565>::Blend,
-        Blit<Indexed4, BGR24>::Blend, Blit<Indexed4, BGRA32>::Blend, 0,
-        0, 0, 0, 0, Blit<Indexed8, RGB565>::Blend,
-        Blit<Indexed8, BGR24>::Blend, Blit<Indexed8, BGRA32>::Blend, 0,
-        0, 0, 0, 0, Blit<RGB565, RGB565>::Blend,
-        Blit<RGB565, BGR24>::Blend, Blit<RGB565, BGRA32>::Blend, 0,
-        0, 0, 0, 0, Blit<BGR24, RGB565>::Blend,
-        Blit<BGR24, BGR24>::Blend, Blit<BGR24, BGRA32>::Blend, 0,
-        0, 0, 0, 0, Blit<BGRA32, RGB565>::Blend,
-        Blit<BGRA32, BGR24>::Blend, Blit<BGRA32, BGRA32>::Blend, 0,
-        0, 0, 0, 0, 0, 0, 0, 0
-    };
-
-    Mask* mask[TableSize] = {
-        0, 0, 0, 0, Blit<Indexed1, RGB565>::BlendMask,
-        Blit<Indexed1, BGR24>::BlendMask, Blit<Indexed1, BGRA32>::BlendMask, 0,
-        0, 0, 0, 0, Blit<Indexed2, RGB565>::BlendMask,
-        Blit<Indexed2, BGR24>::BlendMask, Blit<Indexed2, BGRA32>::BlendMask, 0,
-        0, 0, 0, 0, Blit<Indexed4, RGB565>::BlendMask,
-        Blit<Indexed4, BGR24>::BlendMask, Blit<Indexed4, BGRA32>::BlendMask, 0,
-        0, 0, 0, 0, Blit<Indexed8, RGB565>::BlendMask,
-        Blit<Indexed8, BGR24>::BlendMask, Blit<Indexed8, BGRA32>::BlendMask, 0,
-        0, 0, 0, 0, Blit<RGB565, RGB565>::BlendMask,
-        Blit<RGB565, BGR24>::BlendMask, Blit<RGB565, BGRA32>::BlendMask, 0,
-        0, 0, 0, 0, Blit<BGR24, RGB565>::BlendMask,
-        Blit<BGR24, BGR24>::BlendMask, Blit<BGR24, BGRA32>::BlendMask, 0,
-        0, 0, 0, 0, Blit<BGRA32, RGB565>::BlendMask,
-        Blit<BGRA32, BGR24>::BlendMask, Blit<BGRA32, BGRA32>::BlendMask, 0,
-        0, 0, 0, 0, 0, 0, 0, 0
-    };
-
-    MaskOpacity* maskOpacity[TableSize] = {
-        0, 0, 0, 0, Blit<Indexed1, RGB565>::BlendMaskOpacity,
-        Blit<Indexed1, BGR24>::BlendMaskOpacity, Blit<Indexed1, BGRA32>::BlendMaskOpacity, 0,
-        0, 0, 0, 0, Blit<Indexed2, RGB565>::BlendMaskOpacity,
-        Blit<Indexed2, BGR24>::BlendMaskOpacity, Blit<Indexed2, BGRA32>::BlendMaskOpacity, 0,
-        0, 0, 0, 0, Blit<Indexed4, RGB565>::BlendMaskOpacity,
-        Blit<Indexed4, BGR24>::BlendMaskOpacity, Blit<Indexed4, BGRA32>::BlendMaskOpacity, 0,
-        0, 0, 0, 0, Blit<Indexed8, RGB565>::BlendMaskOpacity,
-        Blit<Indexed8, BGR24>::BlendMaskOpacity, Blit<Indexed8, BGRA32>::BlendMaskOpacity, 0,
-        0, 0, 0, 0, Blit<RGB565, RGB565>::BlendMaskOpacity,
-        Blit<RGB565, BGR24>::BlendMaskOpacity, Blit<RGB565, BGRA32>::BlendMaskOpacity, 0,
-        0, 0, 0, 0, Blit<BGR24, RGB565>::BlendMaskOpacity,
-        Blit<BGR24, BGR24>::BlendMaskOpacity, Blit<BGR24, BGRA32>::BlendMaskOpacity, 0,
-        0, 0, 0, 0, Blit<BGRA32, RGB565>::BlendMaskOpacity,
-        Blit<BGRA32, BGR24>::BlendMaskOpacity, Blit<BGRA32, BGRA32>::BlendMaskOpacity, 0,
-        0, 0, 0, 0, 0, 0, 0, 0
-    };
+#undef COLOR_TABLE
+#undef COLOR_TARGETS
+#undef COPY_TARGETS
+#undef DIRECT_TARGETS
 }
