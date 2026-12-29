@@ -5,17 +5,7 @@
 
 class CMsgDialog : public CWindow {
 public:
-	CMsgDialog() {
-		extern const Vtable CMsgDialog_vftable;
-		extern const void* const CMsgDialog_streamable_vftable[];
-		extern const EventVtable CMsgDialog_event_vftable;
-		extern const void* const CMsgDialog_userdata_vftable[];
-		resource = 0;
-		objectVtable = &CMsgDialog_vftable;
-		streamableVtable = CMsgDialog_streamable_vftable;
-		eventVtable = &CMsgDialog_event_vftable;
-		userDataVtable = CMsgDialog_userdata_vftable;
-	}
+	CMsgDialog() {}
 
 	// !DECL 0x0040b760 BEGIN
 	/* 40B760 */ ClassRegEntry* CMsgDialog_GetClassTable();
