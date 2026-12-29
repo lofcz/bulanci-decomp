@@ -29,6 +29,12 @@ uchar CDSApiException::CDSApiException_ThrowFromWin32(uint param_1) { STUB_BODY(
 
 // !FUNC 0x00434e10 BEGIN
 /* 434E10-434E2E 0001E */
-void* CDSApiException::CDSApiException_DtorScalar(uchar param_1) { STUB_BODY(); return 0; }
+// Q14: Explicit scalar deleting destructor.
+void* CDSApiException::CDSApiException_DtorScalar(uint flags) {
+    this->~CDSApiException();
+    if (flags & 1)
+        ::operator delete(this);
+    return this;
+}
 // !FUNC 0x00434e10 END
 

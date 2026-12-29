@@ -5,6 +5,7 @@
 
 class CDSMpxStream {
 public:
+	~CDSMpxStream();
 	// !DECL 0x00432fe0 BEGIN
 	/* 432FE0 */ uchar* CDSMpxStream_GetTypeInfo();
 	// !DECL 0x00432fe0 END
@@ -30,7 +31,7 @@ public:
 	/* 4330B0 */ void CDSMpxStream_dtor(uchar param_1);
 	// !DECL 0x004330b0 END
 	// !DECL 0x00433160 BEGIN
-	/* 433160 */ void* CDSMpxStream_ScalarDeletingDtor(uchar param_1);
+	/* 433160 */ void* CDSMpxStream_ScalarDeletingDtor(uint flags);
 	// !DECL 0x00433160 END
 };
 

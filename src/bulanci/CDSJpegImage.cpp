@@ -158,7 +158,13 @@ void CDSJpegImage::CDSJpegImage_Save(void* param_1) { STUB_BODY(); }
 
 // !FUNC 0x00432090 BEGIN
 /* 432090-4320AE 0001E */
-void* CDSJpegImage::CDSJpegImage_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
+// Q14: Explicit scalar deleting destructor.
+void* CDSJpegImage::CDSJpegImage_ScalarDeletingDtor(uint flags) {
+    this->~CDSJpegImage();
+    if (flags & 1)
+        ::operator delete(this);
+    return this;
+}
 // !FUNC 0x00432090 END
 
 // !FUNC 0x0045ecc0 BEGIN

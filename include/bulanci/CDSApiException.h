@@ -5,6 +5,7 @@
 
 class CDSApiException {
 public:
+	~CDSApiException();
 	// !DECL 0x00434b00 BEGIN
 	/* 434B00 */ uchar* CDSApiException_GetClassTable();
 	// !DECL 0x00434b00 END
@@ -21,7 +22,7 @@ public:
 	/* 434D50 */ uchar CDSApiException_ThrowFromWin32(uint param_1);
 	// !DECL 0x00434d50 END
 	// !DECL 0x00434e10 BEGIN
-	/* 434E10 */ void* CDSApiException_DtorScalar(uchar param_1);
+	/* 434E10 */ void* CDSApiException_DtorScalar(uint flags);
 	// !DECL 0x00434e10 END
 };
 

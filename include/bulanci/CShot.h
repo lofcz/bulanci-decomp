@@ -5,6 +5,7 @@
 
 class CShot {
 public:
+	~CShot();
 	// !DECL 0x004170e0 BEGIN
 	/* 4170E0 */ uchar* CShot_GetClassTable();
 	// !DECL 0x004170e0 END
@@ -24,7 +25,7 @@ public:
 	/* 417180 */ uchar CShot_DtorScalar_thunk_Sub10(uchar param_1);
 	// !DECL 0x00417180 END
 	// !DECL 0x00417190 BEGIN
-	/* 417190 */ uchar CShot_DtorScalar(uchar param_1);
+	/* 417190 */ void* CShot_DtorScalar(uint flags);
 	// !DECL 0x00417190 END
 	// !DECL 0x00417b30 BEGIN
 	/* 417B30 */ uchar CShot_ComputePelletRect(int* param_1, int* param_2, int param_3);

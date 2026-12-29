@@ -45,7 +45,13 @@ void CDSMpxStream::CDSMpxStream_dtor(uchar param_1) { STUB_BODY(); }
 
 // !FUNC 0x00433160 BEGIN
 /* 433160-43317E 0001E */
-void* CDSMpxStream::CDSMpxStream_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
+// Q14: Explicit scalar deleting destructor.
+void* CDSMpxStream::CDSMpxStream_ScalarDeletingDtor(uint flags) {
+    this->~CDSMpxStream();
+    if (flags & 1)
+        ::operator delete(this);
+    return this;
+}
 // !FUNC 0x00433160 END
 
 

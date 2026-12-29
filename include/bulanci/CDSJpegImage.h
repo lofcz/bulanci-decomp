@@ -5,6 +5,7 @@
 
 class CDSJpegImage {
 public:
+	~CDSJpegImage();
 	// !DECL 0x00431510 BEGIN
 	/* 431510 */ static uchar jpeg_CDSStreamStorage_dst(int param_1, uint param_2);
 	// !DECL 0x00431510 END
@@ -39,7 +40,7 @@ public:
 	/* 432030 */ void CDSJpegImage_Save(void* param_1);
 	// !DECL 0x00432030 END
 	// !DECL 0x00432090 BEGIN
-	/* 432090 */ void* CDSJpegImage_ScalarDeletingDtor(uchar param_1);
+	/* 432090 */ void* CDSJpegImage_ScalarDeletingDtor(uint flags);
 	// !DECL 0x00432090 END
 	// !DECL 0x0045ecc0 BEGIN
 	/* 45ECC0 */ static uchar jpeg_CreateCompress(int* param_1, int param_2, int param_3);

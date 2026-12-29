@@ -34,7 +34,13 @@ uchar CShot::CShot_DtorScalar_thunk_Sub10(uchar param_1) { STUB_BODY(); return 0
 
 // !FUNC 0x00417190 BEGIN
 /* 417190-4171AE 0001E */
-uchar CShot::CShot_DtorScalar(uchar param_1) { STUB_BODY(); return 0; }
+// Q14: Explicit scalar deleting destructor.
+void* CShot::CShot_DtorScalar(uint flags) {
+    this->~CShot();
+    if (flags & 1)
+        ::operator delete(this);
+    return this;
+}
 // !FUNC 0x00417190 END
 
 // !FUNC 0x00417b30 BEGIN
