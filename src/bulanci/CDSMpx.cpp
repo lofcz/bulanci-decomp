@@ -1,5 +1,8 @@
 #include "CDSMpx.h"
 #include "CDSMpxDecoder.h"
+#include "CDSClassRegistry.h"
+#include "CDSDirectSound.h"
+#include "CDSEasyMemStream.h"
 
 // !FUNC 0x00432f10 BEGIN
 /* 432F10-432F16 00006 */
@@ -54,7 +57,22 @@ void* CDSMpx::Open() {
 
 // !FUNC 0x00446b90 BEGIN
 /* 446B90-446BF9 00069 */
-void CDSMpx::GetSourceInfo() { STUB_BODY(); }
+void CDSMpx::GetSourceInfo() {
+    CDSObject* owner = backingStream->GetOwner();
+    ClassRegEntry* type = reinterpret_cast<ClassRegEntry*>(owner->objectVtable->getClassTable(owner));
+    if (type->id == 0x27)
+        return;
+
+    CDSDirectSound* sound = *reinterpret_cast<CDSDirectSound**>(&DAT_004b84bc);
+    if (!sound->HasAudioDevice())
+        return;
+
+    IDSStream* copy = backingStream->CreateFromSlice(streamOffset, streamLength);
+    if (backingStream)
+        backingStream->ReleaseObject();
+    backingStream = copy;
+    streamOffset = 0;
+}
 // !FUNC 0x00446b90 END
 
 // !FUNC 0x004567b0 BEGIN
