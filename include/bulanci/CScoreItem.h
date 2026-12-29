@@ -7,6 +7,7 @@
 
 class CScoreItem : public CDSChained {
     friend class CLevelScore;
+    friend class CScore;
     CDsString name;
     int kills;
     int deaths;
