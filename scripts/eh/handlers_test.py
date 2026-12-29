@@ -2,12 +2,13 @@
 
 import struct
 import unittest
+from unittest.mock import patch
 
 import match_leaf
 import verify_crt
 from eh.coff import parse
 from eh.funcinfo import PEReader
-from eh.handlers import checked_handler, read_handlers, registered_symbols
+from eh.handlers import audit, checked_handler, read_handlers, registered_symbols
 
 
 class HandlerTest(unittest.TestCase):
@@ -87,6 +88,52 @@ class HandlerTest(unittest.TestCase):
                 changed = parse(raw)
                 with self.assertRaises(ValueError):
                     checked_handler(changed, self.handler, self.reader, self.va)
+
+    def test_archive_only_cannot_complete_the_table(self):
+        report = {"sections": [], "rows": {}, "associated": {}}
+        result = audit(self.reader, report, {})
+        self.assertEqual(result["safe_seh_count"], self.count)
+        self.assertEqual(result["safe_seh_crt"], 6)
+        self.assertEqual(result["safe_seh_engine"], 0)
+        self.assertFalse(result["safe_seh_complete"])
+        self.assertNotIn("sections", result)
+        self.assertEqual(len(result["safe_seh_missing"]), self.count - 6)
+        self.assertNotIn(self.va, result["safe_seh_missing"])
+        for va in (self.table, self.table + self.count * 4 - 1):
+            with self.assertRaisesRegex(ValueError, "overlapping SafeSEH table"):
+                audit(self.reader, report, {va: {"va": va, "size": 1}})
+
+    def test_undefined_registration_requires_both_sides(self):
+        report = {"sections": [], "rows": {}, "associated": {}}
+
+        def defined_only(obj):
+            return tuple(s for s in registered_symbols(obj) if s.section)
+
+        with patch("eh.handlers.registered_symbols", side_effect=defined_only):
+            with self.assertRaisesRegex(ValueError, "inconsistent CRT SafeSEH"):
+                audit(self.reader, report, {})
+        rows = verify_crt.load_records()
+        for missing in ("__except_handler4", "__SEH_prolog4", "__load_config_used"):
+            subset = [r for r in rows if r["symbol"] != missing]
+            with patch.object(verify_crt, "load_records", return_value=subset):
+                with self.assertRaisesRegex(ValueError, "missing SafeSEH archive evidence"):
+                    audit(self.reader, report, {})
+
+    def test_interior_handler_cannot_slide_within_exact_code(self):
+        report = {"sections": [], "rows": {}, "associated": {}}
+        row, = [r for r in verify_crt.load_records() if r["symbol"] == "__global_unwind2"]
+        handler, = registered_symbols(self.unwind)
+        va = verify_crt.address(row["va"]) + handler.value
+        index = read_handlers(self.reader).index(va)
+        raw = bytearray(self.reader.data)
+        struct.pack_into("<I", raw, self.offset(self.table) + index * 4, va + 1 - self.base)
+        changed = PEReader(raw)
+        self.assertEqual(read_handlers(changed)[index], va + 1)
+        with self.assertRaisesRegex(ValueError, "requires the verified image"):
+            audit(changed, report, {})
+        with patch.object(match_leaf, "reference_image", return_value=changed.data):
+            with self.assertRaisesRegex(ValueError, "inconsistent CRT SafeSEH"):
+                audit(changed, report, {})
 
 
 if __name__ == "__main__":
