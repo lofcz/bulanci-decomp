@@ -1,9 +1,10 @@
 #ifndef _C_VOLUME
 #define _C_VOLUME
 
-#include <globals.h>
+#include "CScrollBar.h"
 
-class CVolume {
+class CVolume : public CScrollBar {
+    CDSAudioPlayer* preview;
 public:
 	// !DECL 0x0040be30 BEGIN
 	/* 40BE30 */ uchar* CVolume_GetTypeDescriptor();
@@ -24,7 +25,7 @@ public:
 	/* 40E1B0 */ uchar CVolume_BuildAt(int* param_1, uint* param_2);
 	// !DECL 0x0040e1b0 END
 	// !DECL 0x0040e230 BEGIN
-	/* 40E230 */ void CVolume_StopAudioPreview(uchar param_1);
+	/* 40E230 */ void CVolume_StopAudioPreview();
 	// !DECL 0x0040e230 END
 	// !DECL 0x0040e270 BEGIN
 	/* 40E270 */ uchar CVolume_OnMouseUp(uint param_1, uchar param_2);

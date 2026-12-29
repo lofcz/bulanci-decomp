@@ -1,4 +1,5 @@
 #include "CVolume.h"
+#include "CDSAudioPlayer.h"
 
 // !FUNC 0x0040be30 BEGIN
 /* 40BE30-40BE36 00006 */
@@ -34,7 +35,16 @@ uchar CVolume::CVolume_BuildAt(int* param_1, uint* param_2) { STUB_BODY(); retur
 
 // !FUNC 0x0040e230 BEGIN
 /* 40E230-40E261 00031 */
-void CVolume::CVolume_StopAudioPreview(uchar param_1) { STUB_BODY(); }
+void CVolume::CVolume_StopAudioPreview() {
+    if (preview) {
+        preview->CDSAudioPlayer_Stop(1);
+        if (preview) {
+            CDSObject* object = reinterpret_cast<CDSObject*>(preview);
+            object->objectVtable->release(object);
+        }
+        preview = 0;
+    }
+}
 // !FUNC 0x0040e230 END
 
 // !FUNC 0x0040e270 BEGIN
