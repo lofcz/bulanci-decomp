@@ -29,7 +29,7 @@ void CDSQueueStream::AttachQueue(CDSMemQueue* source, int size, int offset) {
         if (size + offset > queue->used)
             CDSStreamException::Throw(OpenError, this);
         length = size;
-        origin = offset;
+        startOffset = offset;
         position = 0;
         flags = Read | Write | Temporary;
     } catch (CDSException*) {
@@ -74,19 +74,20 @@ void CDSQueueStream::SetSize(LONGLONG size) {
         CDSStreamException::Throw(ClosedError, this);
     if (size == UseCurrentPosition)
         size = position;
-    if (origin + static_cast<int>(size) > queue->used)
+    int newLength = static_cast<int>(size);
+    if (startOffset + newLength > queue->used)
         CDSStreamException::Throw(SizeError, this);
-    length = static_cast<int>(size);
+    length = newLength;
     if (position > length)
         position = length;
 }
 
-void CDSQueueStream::Seek(LONGLONG offset, int originMode) {
+void CDSQueueStream::Seek(LONGLONG offset, int origin) {
     if (!queue)
         CDSStreamException::Throw(ClosedError, this);
     int distance = static_cast<int>(offset);
     int target;
-    switch (originMode) {
+    switch (origin) {
     case SeekFromCurrent:
         target = position + distance;
         break;
@@ -107,7 +108,7 @@ void CDSQueueStream::ReadBytes(void* buffer, uint size) {
         CDSStreamException::Throw(ClosedError, this);
     if (position + static_cast<int>(size) > length)
         CDSStreamException::Throw(ReadError, this);
-    int index = queue->readIndex + origin + position;
+    int index = queue->readIndex + startOffset + position;
     if (index >= queue->capacity)
         index -= queue->capacity;
     uchar* cursor = static_cast<uchar*>(buffer);
@@ -115,7 +116,7 @@ void CDSQueueStream::ReadBytes(void* buffer, uint size) {
     while (size) {
         uint contiguous = queue->capacity - index;
         uint chunk = size > contiguous ? contiguous : size;
-        memcpy(cursor, queue->buffer.get() + index, chunk);
+        memcpy(cursor, &queue->buffer[index], chunk);
         cursor += chunk;
         index += chunk;
         size -= chunk;
@@ -129,7 +130,7 @@ void CDSQueueStream::WriteBytes(const void* buffer, uint size) {
         CDSStreamException::Throw(ClosedError, this);
     if (position + static_cast<int>(size) > length)
         CDSStreamException::Throw(WriteError, this);
-    int index = queue->readIndex + origin + position;
+    int index = queue->readIndex + startOffset + position;
     if (index >= queue->capacity)
         index -= queue->capacity;
     const uchar* cursor = static_cast<const uchar*>(buffer);
@@ -137,7 +138,7 @@ void CDSQueueStream::WriteBytes(const void* buffer, uint size) {
     while (size) {
         uint contiguous = queue->capacity - index;
         uint chunk = size > contiguous ? contiguous : size;
-        memcpy(queue->buffer.get() + index, cursor, chunk);
+        memcpy(&queue->buffer[index], cursor, chunk);
         cursor += chunk;
         index += chunk;
         size -= chunk;

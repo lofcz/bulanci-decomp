@@ -49,7 +49,7 @@ void CDSSafeStream::SetSize(LONGLONG) {
 
 void CDSSafeStream::ClearThreadSlices() {
     CDSLockGuard lock(&criticalSection);
-    threadSlices.ClearChildren(true);
+    threadSlices.ClearChildren();
     name.Clear();
 }
 

@@ -10,7 +10,7 @@ class CDSQueueStream : public CDSObject, public IDSStream, public IDSReferenced 
 
     CDSQueueStream() : queue(0) {}
     CDSMemQueue* queue;
-    int origin;
+    int startOffset;
     int length;
     int position;
 
@@ -38,7 +38,7 @@ public:
     virtual LONGLONG GetSize();
     virtual LONGLONG TellPosition();
     virtual void SetSize(LONGLONG size);
-    virtual void Seek(LONGLONG offset, int originMode);
+    virtual void Seek(LONGLONG offset, int origin);
     virtual void ReadBytes(void* buffer, uint size);
     virtual void WriteBytes(const void* buffer, uint size);
     virtual CDsString GetStreamName();

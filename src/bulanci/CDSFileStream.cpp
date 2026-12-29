@@ -13,9 +13,8 @@ static inline DWORD HighPart(LONGLONG value) {
     return static_cast<DWORD>(value >> DwordBits);
 }
 
-template<class High>
-static inline LONGLONG FileOffset(DWORD low, High high) {
-    return (static_cast<LONGLONG>(high) << DwordBits) + low;
+static inline LONGLONG FileOffset(DWORD low, ULONGLONG high) {
+    return (high << DwordBits) + low;
 }
 
 CDSObject* CDSFileStream::GetOwner() {
@@ -109,7 +108,7 @@ void CDSFileStream::Seek(LONGLONG offset, int origin) {
     LONG high = HighPart(offset);
     if (SetFilePointer(handle, LowPart(offset), &high, method) == INVALID_SET_FILE_POINTER) {
         DWORD error = GetLastError();
-        if (error)
+        if (error != ERROR_SUCCESS)
             CDSStreamException::Throw(SeekError, this, error);
     }
 }
@@ -129,7 +128,7 @@ LONGLONG CDSFileStream::GetSize() {
     DWORD low = GetFileSize(handle, &high);
     if (low == INVALID_FILE_SIZE) {
         DWORD error = GetLastError();
-        if (error)
+        if (error != ERROR_SUCCESS)
             CDSStreamException::Throw(SizeError, this, error);
     }
     return FileOffset(low, high);
@@ -140,7 +139,7 @@ LONGLONG CDSFileStream::TellPosition() {
     DWORD low = SetFilePointer(handle, 0, &high, FILE_CURRENT);
     if (low == INVALID_SET_FILE_POINTER) {
         DWORD error = GetLastError();
-        if (error)
+        if (error != ERROR_SUCCESS)
             CDSStreamException::Throw(SeekError, this, error);
     }
     return FileOffset(low, high);

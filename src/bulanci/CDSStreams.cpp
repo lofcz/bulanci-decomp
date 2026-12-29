@@ -76,6 +76,12 @@ void IDSStream::WriteObject(CDSObject* object) {
     streamable->Serialize(this);
 }
 
+static inline void ReportCopyProgress(IDSStream::ProgressCallback progress, IDSStream::CopyProgress& state,
+                                      void* context) {
+    if (!progress(&state, context))
+        CDSSimpleException::Throw(CDSSimpleException::Cancelled, GameText::OperationCancelled);
+}
+
 void IDSStream::CopyBulk64(IDSStream* source, LONGLONG size, ProgressCallback progress, void* context) {
     uchar buffer[64 * 1024];
     CopyProgress state;
@@ -83,18 +89,16 @@ void IDSStream::CopyBulk64(IDSStream* source, LONGLONG size, ProgressCallback pr
         state.destination = this;
         state.total = size;
         state.copied = 0;
-        if (!progress(&state, context))
-            CDSSimpleException::Throw(CDSSimpleException::Cancelled, GameText::OperationCancelled);
+        ReportCopyProgress(progress, state, context);
     }
     while (size) {
-        uint count = size > sizeof(buffer) ? sizeof(buffer) : static_cast<uint>(size);
-        source->ReadBytes(buffer, count);
-        WriteBytes(buffer, count);
-        size -= count;
+        uint chunk = size > sizeof(buffer) ? sizeof(buffer) : static_cast<uint>(size);
+        source->ReadBytes(buffer, chunk);
+        WriteBytes(buffer, chunk);
+        size -= chunk;
         if (progress) {
-            state.copied += count;
-            if (!progress(&state, context))
-                CDSSimpleException::Throw(CDSSimpleException::Cancelled, GameText::OperationCancelled);
+            state.copied += chunk;
+            ReportCopyProgress(progress, state, context);
         }
     }
 }
@@ -165,8 +169,7 @@ void* CDSFilterStream::CreateObject() {
 
 CDSObject* CDSFilterStream::Clone() {
     IDSClonable* clonable = source->GetOwnerAs<IDSClonable>();
-    CDSObject* clone = clonable->Clone();
-    CDSStreamRef copy(clone, IDSStream::interfaceInfo);
+    CDSStreamRef copy(clonable->Clone(), IDSStream::interfaceInfo);
     CDSFilterStream* filter = new CDSFilterStream(copy, startOffset, endOffset);
     copy.Detach();
     return filter;
