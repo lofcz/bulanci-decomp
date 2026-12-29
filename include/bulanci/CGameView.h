@@ -4,6 +4,20 @@
 #include <globals.h>
 
 class CGameView {
+    friend class CGaming;
+    uchar unknown00[0x20];
+    RECT bounds;
+    uchar unknown30[0x44 - 0x30];
+    ushort viewFlags;
+    uchar unknown46[0x68 - 0x46];
+    uchar state68;
+    uchar active;
+    uchar state6A;
+    uchar unknown6B[0x70 - 0x6b];
+    uchar slot;
+    uchar unknown71[3];
+    RECT collision;
+    CGaming* gaming;
 public:
 	// !DECL 0x00416f30 BEGIN
 	/* 416F30 */ uchar* CGameView_GetClassTable();
@@ -15,7 +29,7 @@ public:
 	/* 417030 */ uchar CShot_SubobjectCtor(uchar param_1);
 	// !DECL 0x00417030 END
 	// !DECL 0x00417210 BEGIN
-	/* 417210 */ uchar CGameView_GetWorldCollisionRect(int* param_1);
+	/* 417210 */ RECT* CGameView_GetWorldCollisionRect(RECT* result);
 	// !DECL 0x00417210 END
 	// !DECL 0x00417f40 BEGIN
 	/* 417F40 */ uint CGameView_LookupBulletFrameStrip(uchar param_1, int param_2, uchar param_3);
@@ -43,7 +57,7 @@ public:
 	// !DECL 0x00439720 END
 
 	// !DECL 0x00416590 BEGIN
-	/* 416590 */ void CGameView_InitGamingFields(void* param_1);
+	/* 416590 */ void CGameView_InitGamingFields();
 	// !DECL 0x00416590 END
 	// !DECL 0x00419070 BEGIN
 	/* 419070 */ CAnim* CBitmap_ViewHeader_Init(CAnim* param_1);

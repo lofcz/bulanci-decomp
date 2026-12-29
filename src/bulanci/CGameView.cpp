@@ -22,7 +22,19 @@ uchar CGameView::CShot_SubobjectCtor(uchar param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00417210 BEGIN
 /* 417210-417256 00046 */
-uchar CGameView::CGameView_GetWorldCollisionRect(int* param_1) { STUB_BODY(); return 0; }
+RECT* CGameView::CGameView_GetWorldCollisionRect(RECT* result) {
+    if (viewFlags & 1) {
+        *result = collision;
+        result->left += bounds.left;
+        result->top += bounds.top;
+        result->right += bounds.left;
+        result->bottom += bounds.top;
+    } else {
+        // A hidden view signals an empty rectangle by collapsing its width.
+        result->right = result->left;
+    }
+    return result;
+}
 // !FUNC 0x00417210 END
 
 // !FUNC 0x00417f40 BEGIN
@@ -71,7 +83,13 @@ void CGameView::TM_SetFrameDelayOverrideMs(int param_1) {
 
 // !FUNC 0x00416590 BEGIN
 /* 416590-4165A6 00016 */
-void CGameView::CGameView_InitGamingFields(void* param_1) { STUB_BODY(); }
+void CGameView::CGameView_InitGamingFields() {
+    state68 = 0;
+    active = 0;
+    state6A = 0;
+    slot = 0xff;
+    gaming = 0;
+}
 // !FUNC 0x00416590 END
 
 // !FUNC 0x00419070 BEGIN

@@ -24,14 +24,38 @@ uchar CGame::CGame_OnSysMsg_DestroyPlayer(int param_1) { STUB_BODY(); return 0; 
 void CGame::CGame_NetSendCountdown_t07(char param_1) { STUB_BODY(); }
 // !FUNC 0x00412da0 END
 
+// !FUNC 0x00412550 BEGIN
+/* 412550-41258B 0003B */
+uchar CGame::CGame_FindPlayerSlot(uchar player) {
+    uchar slot = slotCount;
+    uint key = *players[player].slotKey;
+    while (slot != 0) {
+        --slot;
+        if (slots[slot].key == key)
+            return slot;
+    }
+    return 0;
+}
+// !FUNC 0x00412550 END
+
 // !FUNC 0x00413120 BEGIN
 /* 413120-41315C 0003C */
-int CGame::CGame_FindScheduledEventIndexByKey(uchar param_1, uchar param_2) { STUB_BODY(); return 0; }
+int CGame::CGame_FindScheduledEventIndexByKey(uchar high, uchar low) {
+    uint key = (high << 8) + low;
+    for (int i = eventCount; i != 0; ) {
+        --i;
+        if (events[i]->key == key)
+            return i;
+    }
+    return -1;
+}
 // !FUNC 0x00413120 END
 
 // !FUNC 0x00413160 BEGIN
 /* 413160-41317C 0001C */
-uint CGame::CGame_GetControlBindingTable(uchar param_1) { STUB_BODY(); return 0; }
+uchar* CGame::CGame_GetControlBindingTable(uchar player) {
+    return controlBindings[players[player].profile];
+}
 // !FUNC 0x00413160 END
 
 // !FUNC 0x00413840 BEGIN
@@ -229,4 +253,15 @@ void CGame::CGame_GetOrCreateLevelScore() { STUB_BODY(); }
 /* 414790-414847 000B7 */
 void CGame::CMenu_ShowLobby(uchar param_1) { STUB_BODY(); }
 // !FUNC 0x00414790 END
+
+// !FUNC 0x00412850 BEGIN
+/* 412850-412894 00044 */
+void CGame::CopyScoreBlockToSlot(uchar slot, uint score, const uint* scoreBySlot) {
+    if (slot < 4) {
+        players[slot].score = score;
+        for (int i = 0; i < 4; ++i)
+            players[slot].scoreBySlot[i] = scoreBySlot[i];
+    }
+}
+// !FUNC 0x00412850 END
 

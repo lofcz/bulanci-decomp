@@ -5,9 +5,6 @@
 
 class CPanel {
 public:
-	// !DECL 0x00412550 BEGIN
-	/* 412550 */ uchar CPanel_FindPlayerSlot(uchar param_1);
-	// !DECL 0x00412550 END
 	// !DECL 0x00426ce0 BEGIN
 	/* 426CE0 */ void CPanel_OnEvent(short param_1);
 	// !DECL 0x00426ce0 END

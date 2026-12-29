@@ -1,10 +1,5 @@
 #include "CPanel.h"
 
-// !FUNC 0x00412550 BEGIN
-/* 412550-41258B 0003B */
-uchar CPanel::CPanel_FindPlayerSlot(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00412550 END
-
 // !FUNC 0x00426ce0 BEGIN
 /* 426CE0-426D70 00090 */
 void CPanel::CPanel_OnEvent(short param_1) { STUB_BODY(); }

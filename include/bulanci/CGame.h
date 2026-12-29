@@ -3,8 +3,44 @@
 
 #include <globals.h>
 
+#pragma pack(push, 1)
 class CGame {
+    struct Player {
+        uchar unknown00;
+        uchar profile;
+        uchar unknown02[4];
+        uint* slotKey;
+        uint score;
+        uint scoreBySlot[4];
+        uchar unknown1e[5];
+    };
+    struct Slot {
+        uint key;
+        uchar unknown04[9];
+    };
+    struct ScheduledEvent {
+        uchar unknown00[0x18];
+        uint key;
+    };
+    STATIC_ASSERT(sizeof(Player) == 0x23);
+    STATIC_ASSERT(sizeof(Slot) == 0x0d);
+
+    // Recovered fields only. The profile pointer belongs to the embedded config.
+    uchar unknown00[0xaa];
+    uchar** controlBindings;
+    uchar unknownAE[0xda - 0xae];
+    uchar slotCount;
+    uchar unknownDB;
+    Player players[4];
+    Slot slots[4];
+    uchar unknown19C[0x1f8 - 0x19c];
+    ScheduledEvent** events;
+    uint eventCapacity;
+    int eventCount;
 public:
+	// !DECL 0x00412550 BEGIN
+	/* 412550 */ uchar CGame_FindPlayerSlot(uchar player);
+	// !DECL 0x00412550 END
 	// !DECL 0x00401d00 BEGIN
 	/* 401D00 */ void* CGame_InitWidePathFromMbcs(int param_1);
 	// !DECL 0x00401d00 END
@@ -18,10 +54,10 @@ public:
 	/* 412DA0 */ void CGame_NetSendCountdown_t07(char param_1);
 	// !DECL 0x00412da0 END
 	// !DECL 0x00413120 BEGIN
-	/* 413120 */ int CGame_FindScheduledEventIndexByKey(uchar param_1, uchar param_2);
+	/* 413120 */ int CGame_FindScheduledEventIndexByKey(uchar high, uchar low);
 	// !DECL 0x00413120 END
 	// !DECL 0x00413160 BEGIN
-	/* 413160 */ uint CGame_GetControlBindingTable(uchar param_1);
+	/* 413160 */ uchar* CGame_GetControlBindingTable(uchar player);
 	// !DECL 0x00413160 END
 	// !DECL 0x00413840 BEGIN
 	/* 413840 */ uint CGame_RemoveScheduledEventByKey(uchar param_1, uchar param_2, char param_3);
@@ -138,6 +174,10 @@ public:
 	// !DECL 0x00414790 BEGIN
 	/* 414790 */ void CMenu_ShowLobby(uchar param_1);
 	// !DECL 0x00414790 END
+	// !DECL 0x00412850 BEGIN
+	/* 412850 */ void CopyScoreBlockToSlot(uchar slot, uint score, const uint* scoreBySlot);
+	// !DECL 0x00412850 END
 };
+#pragma pack(pop)
 
 #endif

@@ -4,6 +4,11 @@
 #include <globals.h>
 
 class CGaming {
+    enum { PlayerSlot = 32, PlayerCount = 4, SlotCount = 128 };
+    uchar unknown00[0xc8];
+    CGameView* objects[SlotCount];
+    uchar unknown2C8[0x338 - 0x2c8];
+    int roundEndWait;
 public:
 	// !DECL 0x004033b0 BEGIN
 	/* 4033B0 */ bool CGaming_IsSchedulerSlotActive(uint param_1);
@@ -27,7 +32,7 @@ public:
 	/* 415F80 */ void CGaming_DrainRecordedNetMessages(uchar param_1);
 	// !DECL 0x00415f80 END
 	// !DECL 0x00416810 BEGIN
-	/* 416810 */ uint CGaming_GetObjectAtSlotSafe(uchar param_1);
+	/* 416810 */ CGameView* CGaming_GetObjectAtSlotSafe(uchar slot);
 	// !DECL 0x00416810 END
 	// !DECL 0x00416860 BEGIN
 	/* 416860 */ uchar CGaming_OnKeyDown(char param_1);
@@ -36,13 +41,13 @@ public:
 	/* 4168A0 */ uchar CGaming_OnKeyUp(char param_1);
 	// !DECL 0x004168a0 END
 	// !DECL 0x004168e0 BEGIN
-	/* 4168E0 */ bool CGaming_IsRoundEndTransitionComplete(int param_1);
+	/* 4168E0 */ bool CGaming_IsRoundEndTransitionComplete();
 	// !DECL 0x004168e0 END
 	// !DECL 0x004168f0 BEGIN
 	/* 4168F0 */ void CGaming_PostMouseMoveToOccupiedHudSlot(uchar param_1);
 	// !DECL 0x004168f0 END
 	// !DECL 0x00416940 BEGIN
-	/* 416940 */ int CGaming_CountActiveEntities(int param_1);
+	/* 416940 */ int CGaming_CountActiveEntities();
 	// !DECL 0x00416940 END
 	// !DECL 0x00419ca0 BEGIN
 	/* 419CA0 */ void CGaming_UnregisterAndRemoveObject(uchar param_1);

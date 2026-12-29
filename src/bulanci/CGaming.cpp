@@ -1,4 +1,5 @@
 #include "CGaming.h"
+#include "CGameView.h"
 
 // !FUNC 0x004033b0 BEGIN
 /* 4033B0-4033CB 0001B */
@@ -37,7 +38,9 @@ void CGaming::CGaming_DrainRecordedNetMessages(uchar param_1) { STUB_BODY(); }
 
 // !FUNC 0x00416810 BEGIN
 /* 416810-41682A 0001A */
-uint CGaming::CGaming_GetObjectAtSlotSafe(uchar param_1) { STUB_BODY(); return 0; }
+CGameView* CGaming::CGaming_GetObjectAtSlotSafe(uchar slot) {
+    return slot < SlotCount ? objects[slot] : 0;
+}
 // !FUNC 0x00416810 END
 
 // !FUNC 0x00416860 BEGIN
@@ -52,7 +55,11 @@ uchar CGaming::CGaming_OnKeyUp(char param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x004168e0 BEGIN
 /* 4168E0-4168EB 0000B */
-bool CGaming::CGaming_IsRoundEndTransitionComplete(int param_1) { STUB_BODY(); return 0; }
+bool CGaming::CGaming_IsRoundEndTransitionComplete() {
+    if (roundEndWait)
+        return false;
+    return true;
+}
 // !FUNC 0x004168e0 END
 
 // !FUNC 0x004168f0 BEGIN
@@ -62,7 +69,18 @@ void CGaming::CGaming_PostMouseMoveToOccupiedHudSlot(uchar param_1) { STUB_BODY(
 
 // !FUNC 0x00416940 BEGIN
 /* 416940-416969 00029 */
-int CGaming::CGaming_CountActiveEntities(int param_1) { STUB_BODY(); return 0; }
+int CGaming::CGaming_CountActiveEntities() {
+    int count = 0;
+    CGameView** player = objects + PlayerSlot;
+    int remaining = PlayerCount;
+    do {
+        CGameView* view = *player;
+        if (view && view->active)
+            ++count;
+        ++player;
+    } while (--remaining);
+    return count;
+}
 // !FUNC 0x00416940 END
 
 // !FUNC 0x00419ca0 BEGIN
