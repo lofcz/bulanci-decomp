@@ -2,7 +2,11 @@
 #include "CBulanek.h"
 #include "CExplosion.h"
 #include "CGaming.h"
+#include "CDSApp.h"
+#include "CDSFlxFile.h"
 #include "_Globals.h"
+
+extern CDSClassRegistry videoInterface;
 
 // !FUNC 0x00416790 BEGIN
 void CMina::OnShow(uchar shown) {
@@ -103,7 +107,22 @@ CMina::CMina(CBulanek* owner) : source(owner) { STUB_BODY(); }
 
 // !FUNC 0x0041cce0 BEGIN
 /* 41CCE0-41CE2E 0014E */
-CMina::CMina(CGaming*, int, int) { STUB_BODY(); }
+CMina::CMina(CGaming* gaming, int x, int y) {
+    EnableEvents(0x200);
+    zoneManager = gaming;
+    source = 0;
+    zone = 0;
+    armed = false;
+
+    CDSRegisteredObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x100b1, 0);
+    CDSStreamReference<IDSVideoSource> sequence(resource, videoInterface);
+    const IDSImage::Point& dimensions = sequence->dimensions;
+    CDSImage::Point origin(x - dimensions.x / 2, y - dimensions.y - 2);
+    bounds.SetOrigin(origin);
+    BindSequence(sequence);
+    SetTrack(0, 1, 0);
+    SetDepthOffset(-14);
+}
 // !FUNC 0x0041cce0 END
 
 // !FUNC 0x0041e070 BEGIN
