@@ -19,6 +19,7 @@ struct tWAVEFORMATEX {
 
 class CDSApp : public CDSView {
     friend class IDSBitmap;
+    friend class CIcon;
     struct DirtyRectList {
         RECT* entries;
         int capacity;
@@ -102,9 +103,6 @@ public:
 	// !DECL 0x0043c9f0 BEGIN
 	/* 43C9F0 */ static void CDSApp_FillPCMWaveFormat(tWAVEFORMATEX* format, ushort channels, uint rate, ushort bits);
 	// !DECL 0x0043c9f0 END
-	// !DECL 0x0043cb20 BEGIN
-	/* 43CB20 */ int CDSApp_CreateSoundBuffer(ushort param_1, int param_2, ushort param_3, uint param_4, uint param_5);
-	// !DECL 0x0043cb20 END
 	// !DECL 0x004465b0 BEGIN
 	/* 4465B0 */ static void CDSApp_FreeAlphaBlendLut();
 	// !DECL 0x004465b0 END

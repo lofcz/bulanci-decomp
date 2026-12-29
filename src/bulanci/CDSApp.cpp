@@ -142,12 +142,6 @@ void CDSApp::CDSApp_FillPCMWaveFormat(tWAVEFORMATEX* format, ushort channels, ui
 }
 // !FUNC 0x0043c9f0 END
 
-// !FUNC 0x0043cb20 BEGIN
-/* 43CB20-43CBB2 00092 */
-int CDSApp::CDSApp_CreateSoundBuffer(ushort param_1, int param_2, ushort param_3, uint param_4, uint param_5) { STUB_BODY(); return 0; }
-// !FUNC 0x0043cb20 END
-
-
 // !FUNC 0x004465b0 BEGIN
 /* 4465B0-4465CF 0001F */
 void CDSApp::CDSApp_FreeAlphaBlendLut() {

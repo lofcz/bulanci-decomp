@@ -4,7 +4,8 @@
 #include <globals.h>
 #include "IDSInterface.h"
 
-class IDSRunnable : public IDSInterface {
+// Type descriptor 4B0250 appears only in derived class hierarchies.
+class __declspec(novtable) IDSRunnable : public IDSInterface {
 	HANDLE handle;
 	uint threadId;
 	CDSException* exception;
@@ -20,10 +21,10 @@ public:
 	/* 4470F0 */ static uint __stdcall ThreadProc(void* arg);
 	// !DECL 0x004470f0 END
 	// !DECL 0x00447170 BEGIN
-	/* 447170 */ IDSRunnable* InitState();
+	/* 447170 */ IDSRunnable();
 	// !DECL 0x00447170 END
 	// !DECL 0x00447190 BEGIN
-	/* 447190 */ void JoinAndRelease();
+	/* 447190 */ virtual ~IDSRunnable();
 	// !DECL 0x00447190 END
 	// !DECL 0x004471d0 BEGIN
 	/* 4471D0 */ void Start(bool suspended);

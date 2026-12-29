@@ -41,18 +41,12 @@ uint __stdcall IDSRunnable::ThreadProc(void* arg) {
 
 // !FUNC 0x00447170 BEGIN
 /* 447170-447181 00011 */
-IDSRunnable* IDSRunnable::InitState() {
-    handle = 0;
-    threadId = 0;
-    exception = 0;
-    finished = false;
-    return this;
-}
+IDSRunnable::IDSRunnable() : handle(0), threadId(0), exception(0), finished(false) {}
 // !FUNC 0x00447170 END
 
 // !FUNC 0x00447190 BEGIN
 /* 447190-4471C8 00038 */
-void IDSRunnable::JoinAndRelease() {
+IDSRunnable::~IDSRunnable() {
     if (handle) {
         while (!HasExited()) {}
         CloseHandle(handle);

@@ -4,8 +4,25 @@
 #include <globals.h>
 #include "IDSInterface.h"
 
-class IDSAudioSource : public IDSInterface {
-	uchar unknown04[0x10];
+struct IDirectSoundBuffer;
+
+// Type descriptor 4AF220 appears only in derived class hierarchies.
+class __declspec(novtable) IDSAudioSource : public IDSInterface {
+public:
+	struct Format {
+		uint length;
+		ushort channels;
+		ushort bitsPerSample;
+		uint rate;
+	} format;
+	IDirectSoundBuffer* deviceBuffer;
+
+	IDSAudioSource() : deviceBuffer(0) {}
+	virtual ~IDSAudioSource();
+	virtual uint GetSourceInfo() = 0;
+	virtual void* Open() = 0;
+	virtual void Read(void** handle, void* buffer, uint size) = 0;
+	virtual void Close(void* handle) = 0;
 };
 
 class CDSWav : public CDSObject::VirtualBase, public IDSAudioSource, public IDSReferenced {
