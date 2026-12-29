@@ -8,7 +8,7 @@ class CColorSet : public CDSView {
     uchar colorIndex;
     uchar team;
     CDSImage::RasterRef palette;
-    CColorSet();
+    CColorSet() {}
 public:
 	// !DECL 0x0040aed0 BEGIN
 	/* 40AED0 */ void CColorSet_Render(void* param_1);

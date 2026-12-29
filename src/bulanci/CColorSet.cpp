@@ -49,8 +49,6 @@ void CColorSet::LoadViewData(const void* data) {
 }
 // !FUNC 0x0040ccc0 END
 
-CColorSet::CColorSet() {}
-
 // !FUNC 0x0040e9f0 BEGIN
 /* 40E9F0-40EA7D 0008D */
 CColorSet* CColorSet::Create() {
