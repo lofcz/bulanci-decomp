@@ -92,7 +92,7 @@ static inline void CenterWindow(CDSView& dialog, CDSView* parent) {
 
 // !FUNC 0x0047aff0 BEGIN
 
-ClassRegEntry bulanciClass(CBulanci::ClassId, &DAT_004b3b20, CBulanci::CreateObject);
+ClassRegEntry bulanciClass(CBulanci::ClassId, &dsAppClass, CBulanci::CreateObject);
 // !FUNC 0x0047aff0 END
 
 // !FUNC 0x0047de40 BEGIN
@@ -163,7 +163,7 @@ bool CBulanci::StartGameAndShowPostMatchScore() {
     if (!cancelled) {
         CScore score(&game);
         if (score.CDSView_DoModal(this) == CDSEventRecord::Quit)
-            PostEventIfPresent(DAT_004b3b8c, CDSEventRecord::Command, CDSEventRecord::Quit, 0, 0);
+            PostEventIfPresent(modalView, CDSEventRecord::Command, CDSEventRecord::Quit, 0, 0);
         const uchar* lobby = game.LobbySettings();
         if (!lobby[CBulanciConfigStore::JoinGame] &&
             lobby[CBulanciConfigStore::PlayerCountIndex] == lobby[CBulanciConfigStore::LocalCountIndex])
@@ -525,7 +525,7 @@ void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
 
 void CBulanciConfigStore::BuildLevelResourceTable() {
     ClearLevels();
-    EnumerateLevelScripts(static_cast<CDSApp*>(DAT_004b3b88)->resources);
+    EnumerateLevelScripts(dsApp->resources);
     wchar_t filename[4096];
     filename[0] = 0;
     if (!GetModuleFileNameW(0, filename, 4096))
@@ -538,7 +538,7 @@ void CBulanciConfigStore::BuildLevelResourceTable() {
     pattern.Format(L"%s\\*.eap", filename);
     CDSFileFind files(pattern);
     while (files.Found()) {
-        CDSStreamReference<IDSStorage> pack(static_cast<CBulanci*>(DAT_004b3b88)->OpenPackStream(files.GetPath(), false, false));
+        CDSStreamReference<IDSStorage> pack(static_cast<CBulanci*>(dsApp)->OpenPackStream(files.GetPath(), false, false));
         if (pack)
             EnumerateLevelScripts(pack);
         files.Next();
@@ -585,8 +585,8 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
 
 CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, uint pan,
                                                        IDSEventHandler* receiver, bool preload) {
-    CDSObject* resource = static_cast<CBulanci*>(DAT_004b3b88)->game.GetResource(key);
-    CDSStreamReference<IDSAudioSource> audio(resource, DAT_004b83c0);
+    CDSObject* resource = static_cast<CBulanci*>(dsApp)->game.GetResource(key);
+    CDSStreamReference<IDSAudioSource> audio(resource, audioSourceInterface);
     audio->GetSourceInfo();
     return CDSAudioPlayer::Create(channel, audio, pan, receiver, preload);
 }
@@ -709,7 +709,7 @@ uint CBulanci::HandleException(CDSException* error) {
     }
     error->ReleaseObject();
     if (code == 20)
-        PostEventIfPresent(DAT_004b3b8c, CDSEventRecord::Command, CDSEventRecord::Quit, 0, 0);
+        PostEventIfPresent(modalView, CDSEventRecord::Command, CDSEventRecord::Quit, 0, 0);
     return code;
 }
 // !FUNC 0x00401a70 END
@@ -717,7 +717,7 @@ uint CBulanci::HandleException(CDSException* error) {
 // !FUNC 0x00401280 BEGIN
 
 CGame* __stdcall CBulanci::GetCurrentGame() {
-    return static_cast<CBulanci*>(DAT_004b3b88)->GetGame();
+    return static_cast<CBulanci*>(dsApp)->GetGame();
 }
 // !FUNC 0x00401280 END
 

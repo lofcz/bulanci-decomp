@@ -28,7 +28,7 @@
 
 extern CDynPtrArray activePlayers;
 
-static inline CBulanci* App() { return static_cast<CBulanci*>(DAT_004b3b88); }
+static inline CBulanci* App() { return static_cast<CBulanci*>(dsApp); }
 
 const int bulletFrameKeys[16] = {
     0x1006e, 0x1006f, 0x10070, 0x1006d,
@@ -699,7 +699,7 @@ CGaming::CGaming() {}
 // !FUNC 0x0041aca0 BEGIN
 /* 41ACA0-41ACA6 00006 */
 ClassRegEntry* CGaming::GetObjectClassTable() {
-    return &DAT_004b3788;
+    return &gamingClass;
 }
 // !FUNC 0x0041aca0 END
 
@@ -842,7 +842,7 @@ void CGaming::OnShow(uchar shown) {
 void CGaming::RunPreMatchModal() {
     game->BeginMessageBuffering();
     uchar saved[256];
-    memcpy(saved, static_cast<CDSApp*>(DAT_004b3b88)->keyState, sizeof(saved));
+    memcpy(saved, dsApp->keyState, sizeof(saved));
     saved[27] = 1;
 
     CDynPtrArray entries;
@@ -883,13 +883,13 @@ void CGaming::RunPreMatchModal() {
         }
     }
 
-    uint pausedAt = DAT_004b3bd8;
-    static_cast<CBulanci*>(DAT_004b3b88)->cursor = 1;
+    uint pausedAt = elapsedMilliseconds;
+    static_cast<CBulanci*>(dsApp)->cursor = 1;
     RefreshInputChainCursor();
     pauseAudio->CDSAudioPlayer_Play(1);
     pauseDialog->CDSView_DoModal(0);
     pauseAudio->CDSAudioPlayer_Stop(1);
-    static_cast<CBulanci*>(DAT_004b3b88)->cursor = 0;
+    static_cast<CBulanci*>(dsApp)->cursor = 0;
     RefreshInputChainCursor();
 
     for (int i = entries.size; i; ) {
@@ -910,10 +910,10 @@ void CGaming::RunPreMatchModal() {
             break;
         }
         }
-        DAT_004b7c94.Free(entry);
+        dsAllocator.Free(entry);
     }
 
-    static_cast<CDSApp*>(DAT_004b3b88)->SyncKeyLatchAfterModal(saved);
+    dsApp->SyncKeyLatchAfterModal(saved);
     game->DrainRecordedNetMessages();
 }
 // !FUNC 0x0041c290 END
@@ -929,7 +929,7 @@ void CGaming::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint s
             CDSAudioPlayer::PlayAndRelease(
                 CDSAudioBank::TriggerBankSample(1, 0, 17, 0, this, true), false);
             while (!CGaming_IsRoundEndTransitionComplete())
-                static_cast<CDSApp*>(DAT_004b3b88)->PumpTick();
+                dsApp->PumpTick();
             EndModal(pendingCloseCommand);
         } else if (message == 0x8004) {
             pendingCloseCommand = message;
@@ -1306,11 +1306,11 @@ void CGaming::LoadLevelMusic() {
     CLoadingLevel loading;
     bool attached = false;
     try {
-        DAT_004b3b88->CDSView_AddChild(&loading, 0);
+        dsApp->CDSView_AddChild(&loading, 0);
         attached = true;
-        static_cast<CDSApp*>(DAT_004b3b88)->FrameBody();
+        dsApp->FrameBody();
         CDSObject* object = App()->GetGame()->GetResource(musicId);
-        CDSStreamReference<IDSAudioSource> source(object, DAT_004b83c0);
+        CDSStreamReference<IDSAudioSource> source(object, audioSourceInterface);
         bool opened = false;
         void* handle;
         try {
@@ -1326,7 +1326,7 @@ void CGaming::LoadLevelMusic() {
                 file->WriteBytes(buffer, size);
                 remaining -= size;
                 loading.SetProgress(source->format.length - remaining, source->format.length);
-                static_cast<CDSApp*>(DAT_004b3b88)->PollEventsAndRunFrame();
+                dsApp->PollEventsAndRunFrame();
             }
             opened = false;
             source->Close(handle);
@@ -1337,11 +1337,11 @@ void CGaming::LoadLevelMusic() {
             throw;
         }
         attached = false;
-        DAT_004b3b88->DetachChild(&loading);
+        dsApp->DetachChild(&loading);
         LoadBackgroundMusic(path);
     } catch (CDSException* error) {
         if (attached)
-            DAT_004b3b88->DetachChild(&loading);
+            dsApp->DetachChild(&loading);
         CMsgDialog::ShowModal(error->CDSException_GetMessageW());
         error->ReleaseObject();
     }
@@ -1352,7 +1352,7 @@ void CGaming::LoadLevelMusic() {
 void CGaming::SetMusicAndSoundBank(uint music, uint bank) {
     musicId = music;
     if (bank != 0) {
-        soundBank.Reset(reinterpret_cast<CDSAudioBank*>(static_cast<CBulanci*>(DAT_004b3b88)->game.GetResource(bank)));
+        soundBank.Reset(reinterpret_cast<CDSAudioBank*>(static_cast<CBulanci*>(dsApp)->game.GetResource(bank)));
     }
 }
 // !FUNC 0x0041ba60 END
@@ -1375,7 +1375,7 @@ CGaming::CGaming(CGame* owner) {
     weaponCount = 2;
     if (owner->config.supportsWeaponMode && owner->round.weaponMode == CBulanciConfigStore::AllWeapons)
         weaponCount = 6;
-    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* resources = dsApp->resources;
     roundEndWait = 0;
     pauseAudio.Reset(CBulanci::CreateAudioPlayerFromResource(2, 0x1014b, 0, 0, false));
     effectsBank.Reset(reinterpret_cast<CDSAudioBank*>(resources->GetResource(0x10003, 0)));
@@ -1385,7 +1385,7 @@ CGaming::CGaming(CGame* owner) {
         if (frame.image)
             frame.image->Release();
         if (resource)
-            frame.image = static_cast<IDSImage*>(resource->CheckedCast(DAT_004b8268.id));
+            frame.image = static_cast<IDSImage*>(resource->CheckedCast(imageInterfaceType.id));
     }
     musicId = 0;
     pickups[0] = 0;
@@ -1398,7 +1398,7 @@ CGaming::CGaming(CGame* owner) {
     scorePanel = 0;
     CGame* current = game;
     uint levelKey = current->FindResourceByName(current->level)->key;
-    CBulanci* app = static_cast<CBulanci*>(DAT_004b3b88);
+    CBulanci* app = static_cast<CBulanci*>(dsApp);
     script.Reset(reinterpret_cast<CLevelScript*>(app->GetGame()->GetResource(levelKey)));
     script->Detach();
     script->Bind(this, game);
@@ -1448,15 +1448,15 @@ void CGaming::SpawnSpecialPickupIfAllowed(bool force) {
 // !FUNC 0x0041f1d0 END
 
 // !FUNC 0x0047bc00 BEGIN
-ClassRegEntry DAT_004b3788(CGaming::ClassId, &DAT_004b3bac, CGaming::CreateObject);
+ClassRegEntry gamingClass(CGaming::ClassId, &viewClass, CGaming::CreateObject);
 // !FUNC 0x0047bc00 END
 
 // !FUNC 0x0047e240 BEGIN
-// Compiler-generated cleanup for DAT_004b3788.
+// Compiler-generated cleanup for gamingClass.
 // !FUNC 0x0047e240 END
 
 // !FUNC 0x0047bc30 BEGIN
-CDSInterfaceLink gamingUpdatedLink(&DAT_004b3788, &DAT_004b7c40,
+CDSInterfaceLink gamingUpdatedLink(&gamingClass, &updatedInterface,
     CastClassInterface<CGaming, IDSUpdated>);
 // !FUNC 0x0047bc30 END
 

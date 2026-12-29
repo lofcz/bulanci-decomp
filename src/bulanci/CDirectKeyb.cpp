@@ -52,13 +52,13 @@ CDirectKeyb::CDirectKeyb() {
     enum { InputCreated = 1, DeviceCreated = 2 };
     int created = 0;
     try {
-        if (FAILED(DirectInputCreateW(DAT_004b3b18, DIRECTINPUT_VERSION, &directInput, 0)))
+        if (FAILED(DirectInputCreateW(appInstance, DIRECTINPUT_VERSION, &directInput, 0)))
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
         created |= InputCreated;
         if (FAILED(directInput->CreateDevice(GUID_SysKeyboard, &device, 0)))
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
         created |= DeviceCreated;
-        if (FAILED(device->SetCooperativeLevel(DAT_004b3b1c, DISCL_NONEXCLUSIVE | DISCL_BACKGROUND)))
+        if (FAILED(device->SetCooperativeLevel(mainWindow, DISCL_NONEXCLUSIVE | DISCL_BACKGROUND)))
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
         if (FAILED(device->SetDataFormat(&c_dfDIKeyboard)))
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
@@ -82,7 +82,7 @@ CDirectKeyb::CDirectKeyb() {
 // !FUNC 0x00412340 BEGIN
 
 ClassRegEntry* CDirectKeyb::GetObjectClassTable() {
-    return &DAT_004b36ec;
+    return &directKeyboardClass;
 }
 // !FUNC 0x00412340 END
 
@@ -125,7 +125,7 @@ CDirectKeyb::KeyEdge CDirectKeyb::CDirectKeyb_GetKeyEdge(uchar scanCode) {
 // !FUNC 0x004121a0 END
 
 // !FUNC 0x0047ba40 BEGIN
-ClassRegEntry DAT_004b36ec(0x810, &DAT_004b7bfc, CDirectKeyb::CreateObject);
+ClassRegEntry directKeyboardClass(0x810, &objectClass, CDirectKeyb::CreateObject);
 // !FUNC 0x0047ba40 END
 
 // !FUNC 0x0047e1b0 BEGIN

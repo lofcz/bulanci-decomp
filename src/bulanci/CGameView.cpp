@@ -4,7 +4,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047bd50 BEGIN
-ClassRegEntry DAT_004b3804(CGameView::ClassId, &DAT_004b3bac, CGameView::CreateObject);
+ClassRegEntry gameViewClass(CGameView::ClassId, &viewClass, CGameView::CreateObject);
 // !FUNC 0x0047bd50 END
 
 // !FUNC 0x0047e2b0 BEGIN
@@ -13,7 +13,7 @@ ClassRegEntry DAT_004b3804(CGameView::ClassId, &DAT_004b3bac, CGameView::CreateO
 // !FUNC 0x0041ad80 BEGIN
 
 void PauseEntry::Append(CDynPtrArray* entries, Kind kind, void* target) {
-    PauseEntry* entry = static_cast<PauseEntry*>(DAT_004b7c94.Allocate(sizeof(PauseEntry)));
+    PauseEntry* entry = static_cast<PauseEntry*>(dsAllocator.Allocate(sizeof(PauseEntry)));
     entry->kind = kind;
     entry->target = target;
     entries->Insert(entry, 0, true);
@@ -49,7 +49,7 @@ void CGameView::SetDepthOffset(int offset) {
 // !FUNC 0x00416f30 BEGIN
 
 ClassRegEntry* CGameView::GetObjectClassTable() {
-    return &DAT_004b3804;
+    return &gameViewClass;
 }
 // !FUNC 0x00416f30 END
 

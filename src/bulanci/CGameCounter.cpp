@@ -37,7 +37,7 @@ CGameCounter::CGameCounter() {}
 // !FUNC 0x0040bca0 BEGIN
 
 ClassRegEntry* CGameCounter::GetObjectClassTable() {
-    return &DAT_004b35f0;
+    return &gameCounterClass;
 }
 // !FUNC 0x0040bca0 END
 
@@ -68,7 +68,7 @@ void* __cdecl CGameCounter::CreateObject() {
 
 // !FUNC 0x00410e20 BEGIN
 CGameCounter::CGameCounter(CDSImage::Raster* background) {
-    IDSStorage* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    IDSStorage* catalog = dsApp->resources;
     enum { UnlitLight = 0x10022, ReadyLight = 0x10023, StartSignal = 0x10024 };
     CDSImage::RasterRef unlit(catalog->GetResource(UnlitLight, 0));
     lightImages[Ready].AssignResource(catalog->GetResource(ReadyLight, 0));
@@ -86,7 +86,7 @@ CGameCounter::CGameCounter(CDSImage::Raster* background) {
 // !FUNC 0x00410e20 END
 
 // !FUNC 0x0047b7d0 BEGIN
-ClassRegEntry DAT_004b35f0(CGameCounter::ClassId, &DAT_004b3bac, CGameCounter::CreateObject);
+ClassRegEntry gameCounterClass(CGameCounter::ClassId, &viewClass, CGameCounter::CreateObject);
 // !FUNC 0x0047b7d0 END
 
 // !FUNC 0x0047e0e0 BEGIN
