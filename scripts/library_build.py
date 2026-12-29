@@ -78,7 +78,10 @@ def prepare(package, work):
 def flags(package, filename):
     result = ["/O2", "/Ob1", "/Gy", "/Z7", "/W3"]
     if package == JPEG:
-        return result + ["/TC", "/arch:SSE", "/DJDCT_DEFAULT=JDCT_IFAST"]
+        # update_box at 465650 uses the C++ optimizer. The IJG header
+        # retains C linkage for the external quantization entry point.
+        language = "/TP" if filename == "jquant2.c" else "/TC"
+        return result + [language, "/arch:SSE", "/DJDCT_DEFAULT=JDCT_IFAST"]
     if package == ZLIB:
         language = "/TP" if filename in ("deflate.c", "trees.c") else "/TC"
         return result + [language, "/arch:SSE", "/GR", "/EHsc"]
