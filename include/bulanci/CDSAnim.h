@@ -1,21 +1,22 @@
-#ifndef _C_D_S_ANIM
-#define _C_D_S_ANIM
+#ifndef BULANCI_CDSANIM_H
+#define BULANCI_CDSANIM_H
 
 #include "CDSVideoPlayer.h"
-#include "CControls.h"
+#include "CDSBitmap.h"
 
 class IDSVideoSource;
 
-// IDSAnim exists only as a secondary interface on the animated views.
 class __declspec(novtable) IDSAnim : public IDSInterface {
     friend class CLevelScript;
 protected:
     IDSBitmap* bitmap;
-    CDSObject* owner;
+    CDSView* owner;
     uint playbackFlags;
     CDSVideoPlayer player;
 
 public:
+    enum PlaybackFlags { KeepFlags = -1, PlayOnShow = 1, Repeat = 2 };
+
     // !DECL 0x0040b830 BEGIN
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     // !DECL 0x0040b830 END
@@ -50,6 +51,8 @@ STATIC_ASSERT(sizeof(IDSAnim) == 0x58);
 
 class CDSAnim : public CDSBitmap, public IDSAnim {
 public:
+    enum { ClassId = 0x33 };
+
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     // !DECL 0x0040b850 BEGIN
@@ -65,15 +68,15 @@ public:
     // !DECL 0x00439680 BEGIN
     static void* CreateObject();
     // !DECL 0x00439680 END
-	// !DECL 0x00439470 BEGIN
-	/* 439470 */ CDSAnim();
-	// !DECL 0x00439470 END
-	// !DECL 0x00439510 BEGIN
-	/* 439510 */ virtual ClassRegEntry* GetObjectClassTable();
-	// !DECL 0x00439510 END
-	// !DECL 0x00439560 BEGIN
-	/* 439560 */ CDSAnim(int x, int y, IDSVideoSource* source, int flags);
-	// !DECL 0x00439560 END
+    // !DECL 0x00439470 BEGIN
+    CDSAnim();
+    // !DECL 0x00439470 END
+    // !DECL 0x00439510 BEGIN
+    virtual ClassRegEntry* GetObjectClassTable();
+    // !DECL 0x00439510 END
+    // !DECL 0x00439560 BEGIN
+    CDSAnim(int x, int y, IDSVideoSource* source, int flags);
+    // !DECL 0x00439560 END
 };
 
 STATIC_ASSERT(sizeof(CDSAnim) == 0xd0);

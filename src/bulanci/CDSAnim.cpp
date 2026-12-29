@@ -1,15 +1,13 @@
 #include "CDSAnim.h"
 #include "CDSClassRegistry.h"
-#include <stdlib.h>
 #include "CDSFlxFile.h"
+#include <stdlib.h>
 
 // !FUNC 0x0047d6f0 BEGIN
-ClassRegEntry dsAnimClass(0x33, &DAT_004b830c,
-    CDSAnim::CreateObject);
+ClassRegEntry dsAnimClass(CDSAnim::ClassId, &DAT_004b830c, CDSAnim::CreateObject);
 // !FUNC 0x0047d6f0 END
 
 // !FUNC 0x0047ebe0 BEGIN
-// Compiler-generated cleanup for dsAnimClass.
 // !FUNC 0x0047ebe0 END
 
 // !FUNC 0x0047d720 BEGIN
@@ -18,11 +16,9 @@ CDSInterfaceLink dsAnimInterface(&dsAnimClass, &DAT_004b8304,
 // !FUNC 0x0047d720 END
 
 // !FUNC 0x0047ebf0 BEGIN
-// Compiler-generated cleanup for dsAnimInterface.
 // !FUNC 0x0047ebf0 END
 
 // !FUNC 0x00438f10 BEGIN
-// CastClassInterface adjusts a non-null CDSAnim to its IDSAnim base.
 // !FUNC 0x00438f10 END
 
 // !FUNC 0x0040b830 BEGIN
@@ -41,37 +37,37 @@ void IDSAnim::BindSequence(IDSVideoSource* source) {
 // !FUNC 0x004390d0 BEGIN
 void IDSAnim::SetTimelineActive(uchar repeat) {
     PauseIfPlaying();
-    playbackFlags &= 2;
+    playbackFlags &= Repeat;
     if (repeat)
-        playbackFlags |= 2;
-    playbackFlags |= 1;
+        playbackFlags |= Repeat;
+    playbackFlags |= PlayOnShow;
     player.TM_Play(repeat);
 }
 // !FUNC 0x004390d0 END
 
 // !FUNC 0x004391e0 BEGIN
 void IDSAnim::SetTrack(int track, int flags, uint* palette) {
-    if (flags != -1)
+    if (flags != KeepFlags)
         playbackFlags = flags;
-    if (bitmap && !bitmap->image.image) {
+    if (bitmap && !bitmap->image) {
         player.SetCurrentTrack(track, false);
-        bitmap->SetImage(player.frame);
+        bitmap->SetImage(player.GetFrame());
         if (palette)
             bitmap->SetPalette(palette);
         player.BeginCurrentTrackPlayback();
     } else {
         player.SetCurrentTrack(track, true);
     }
-    if (owner && (static_cast<CDSView*>(owner)->GetFlags() & 0x40) && (playbackFlags & 1))
-        player.TM_Play((playbackFlags & 2) == 2);
+    if (owner && (owner->GetFlags() & CDSView::Attached) && (playbackFlags & PlayOnShow))
+        player.TM_Play((playbackFlags & Repeat) == Repeat);
 }
 // !FUNC 0x004391e0 END
 
 // !FUNC 0x004392a0 BEGIN
 void CDSAnim::OnFrameTime(CDSImage::Raster*, ushort time) {
-    if (time == 0xffff) {
+    if (time == ODSImage::EndOfTrack) {
         int count = player.TrackCount();
-        SetTrack(rand() * count / 32768, -1, 0);
+        SetTrack(rand() * count / (RAND_MAX + 1), KeepFlags, 0);
     }
 }
 // !FUNC 0x004392a0 END
@@ -88,26 +84,21 @@ IDSAnim::IDSAnim(IDSVideoSource* source, int flags) {
 // !FUNC 0x00439350 END
 
 // !FUNC 0x00439470 BEGIN
-/* 439470-439508 00098 */
 CDSAnim::CDSAnim() {
     BindOwner(this);
 }
 // !FUNC 0x00439470 END
 
 // !FUNC 0x00439510 BEGIN
-/* 439510-439516 00006 */
 ClassRegEntry* CDSAnim::GetObjectClassTable() {
     return &dsAnimClass;
 }
 // !FUNC 0x00439510 END
 
 // !FUNC 0x00439560 BEGIN
-/* 439560-43960A 000AA */
 CDSAnim::CDSAnim(int x, int y, IDSVideoSource* source, int flags)
     : IDSAnim(source, flags) {
-    CDSRect& rect = bounds;
-    rect.left = x;
-    rect.top = y;
+    bounds.SetOrigin(x, y);
     BindOwner(this);
 }
 // !FUNC 0x00439560 END
@@ -119,7 +110,6 @@ void* CDSAnim::CreateObject() {
 // !FUNC 0x00439680 END
 
 // !FUNC 0x0040ad10 BEGIN
-// The implicit IDSAnim destructor destroys its video player.
 // !FUNC 0x0040ad10 END
 
 // !FUNC 0x0040ad20 BEGIN
@@ -144,7 +134,7 @@ void* CDSAnim::CreateObject() {
 // !FUNC 0x00439540 END
 
 CDSObject* CDSAnim::GetOwner() {
-    return reinterpret_cast<CDSObject*>(this);
+    return this;
 }
 
 void CDSAnim::ReleaseObject() {
