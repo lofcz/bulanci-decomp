@@ -64,6 +64,15 @@ class MetadataDefinitions:
         self.signatures = {}
         self.conflicts = set()
 
+    @staticmethod
+    def _edge(rel):
+        target = rel.symbol
+        # A virtual method may be defined locally or by another unit. For
+        # data edges, an external declaration and a local definition have
+        # different roles, but positive section numbers are TU-specific.
+        section = min(target.section, 1) if not target.type else None
+        return (rel.offset, rel.type, target.name, target.type, target.storage, target.value, section)
+
     def collect(self, coff):
         for sym in coff.symbols.values():
             if sym.section <= 0 or not sym.name.startswith(self.prefixes):
@@ -72,7 +81,7 @@ class MetadataDefinitions:
             # Compare decorated relocation targets, never TU-local indices.
             signature = (
                 sec.name, sec.selection, sec.flags, sym.value, sym.type, sym.storage, sec.data,
-                tuple(sorted((r.offset, r.type, r.symbol.name) for r in sec.relocations)),
+                tuple(sorted(self._edge(r) for r in sec.relocations)),
             )
             if self.signatures.setdefault(sym.name, signature) != signature:
                 self.conflicts.add(sym.name)

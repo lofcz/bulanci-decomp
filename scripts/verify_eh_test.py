@@ -120,6 +120,18 @@ class CoverageTest(unittest.TestCase):
                 self.assertTrue(all(g["status"] == "blocked" for g in report["throws"][va]))
             self.assertEqual(report["sections"], [])
 
+        # A conflicting type_info declaration changes no descriptor bytes
+        # or relocation names. Reject both copies even in that case.
+        original = objects[source]
+        vf = coff.parse(original).symbol("??_7type_info@@6B@")
+        symbols, = struct.unpack_from("<I", original, 8)
+        for field, fmt in ((8, "I"), (12, "h"), (14, "H"), (16, "B")):
+            obj = bytearray(original)
+            struct.pack_into("<" + fmt, obj, symbols + 18 * vf.index + field, 1)
+            report = verify_all(rows, {**objects, source: bytes(obj)})
+            self.assertIn(name, report["conflicting_definitions"])
+            self.assertEqual(report["sections"], [])
+
     def test_shared_metadata_and_overlap(self):
         rows = {va: {"size": 8} for va in (100, 200)}
         owners = {va: {"status": "none"} for va in rows}
