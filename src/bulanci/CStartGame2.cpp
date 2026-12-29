@@ -44,9 +44,9 @@ ClassRegEntry* CStartGame2::GetObjectClassTable() {
 void CStartGame2::OnTimer(uint) {
     if (!startPrompt)
         return;
-    if (duplicateSerialPending) {
+    if (duplicateSerialWarningPending) {
         startPrompt->SetLabel(L"Cannot start the game - duplicated serial numbers !");
-        duplicateSerialPending = false;
+        duplicateSerialWarningPending = false;
     }
     if (startPrompt->IsVisible())
         startPrompt->Hide();
@@ -275,8 +275,8 @@ CStartGame2::CStartGame2(CGame* owner)
     }
     AddChild(new CButton(Point(startPosition.x + ButtonSpacing, startPosition.y), gameTexts[GameText::Cancel],
                          CDSEventRecord::Cancel, false, GameSample::IconClick, NULL));
-    reservedFlag = false;
-    duplicateSerialPending = false;
+    duplicateSerialBroadcastPending = false;
+    duplicateSerialWarningPending = false;
 }
 
 void* CStartGame2::CreateObject() {

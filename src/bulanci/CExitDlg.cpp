@@ -28,8 +28,8 @@ CExitDlg::CExitDlg()
     using namespace DialogLayout;
     IDSStorage* resources = dsApp->resources;
     animation = NULL;
-    reserved[0] = 0;
-    reserved[1] = 0;
+    reserved = 0;
+    startsLeftLabel = NULL;
 
     const int flags = IDSAnim::PlayOnShow | IDSAnim::Repeat;
     CDSReference<IDSVideoSource> sequence;
