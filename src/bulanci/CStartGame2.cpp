@@ -23,7 +23,7 @@
 static uint gameModeMessages[CBulanciConfigStore::GameTypeCount] = {
     GameText::HitLimitRule, GameText::TimeLimitRule, GameText::LifeLimitRule
 };
-static const uint playerSequences[GameDirection::Count] = {
+static const uint playerSequences[GameResource::TracksPerPlace] = {
     GameResource::FirstPlaceA, GameResource::FirstPlaceB, GameResource::FirstPlaceC, GameResource::FirstPlaceD
 };
 static ushort localCommands[] = {
@@ -209,13 +209,13 @@ CStartGame2::CStartGame2(CGame* owner)
         AddChild(new CBitmap(x, 53, background));
         CBulAnim* anim = new CBulAnim(avatarX, 68, slot);
         AddChild(anim);
-        for (int i = 0; i < GameDirection::Count; ++i) {
+        for (int i = 0; i < GameResource::TracksPerPlace; ++i) {
             CDSReference<IDSVideoSource> sequence(
                 resources->GetResource(playerSequences[i], NULL), videoSourceInterface);
             anim->BindSequence(sequence);
         }
         CGame::BuildPlayerPalette(palette, owner->GetPlayerColor(slot));
-        anim->SetTrack(rand() * GameDirection::Count / (RAND_MAX + 1), IDSAnim::PlayOnShow, palette);
+        anim->SetTrack(rand() * GameResource::TracksPerPlace / (RAND_MAX + 1), IDSAnim::PlayOnShow, palette);
 
         playerNames[slot] = new CEdit(ViewRect(x - 12, 138, x + 88, 150), MaxNameLength, 1,
                                       CDSFont::TextStyle::Center, GameResource::DefaultFont);
@@ -254,7 +254,7 @@ CStartGame2::CStartGame2(CGame* owner)
         AddChild(startPrompt);
         startPrompt->Hide();
         RegisterEventSlot(PromptTimer, PromptBlinkMs,
-                                    EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+                          EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
     }
     AddChild(new CButton(Point(140, 466), gameTexts[GameText::Cancel],
                          CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));

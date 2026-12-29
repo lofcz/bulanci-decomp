@@ -16,7 +16,7 @@
 
 enum {
     CenterText = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle,
-    TracksPerPlace = 4, NoRecordPlace = GameSlot::PlayerCount - 1, ScoreRowHeight = 26,
+    NoRecordPlace = GameSlot::PlayerCount - 1, ScoreRowHeight = 26,
     StandTop = 229, ActorOffset = 33, NameOffset = 28, LabelHeight = 18,
     VictimRowHeight = 14, MarkerOffset = -15, CountOffset = 5,
     BoardTop = 190, HeaderHeight = 23, BoardOpacity = 128
@@ -28,7 +28,7 @@ static uint scoreStands[GameSlot::PlayerCount][GameSlot::PlayerCount] = {
     {GameResource::Stand3First, GameResource::Stand3Second, GameResource::Stand3Third, 0},
     {GameResource::Stand4First, GameResource::Stand4Second, GameResource::Stand4Third, GameResource::Stand4Fourth}
 };
-static uint scoreSequences[GameSlot::PlayerCount][TracksPerPlace] = {
+static uint scoreSequences[GameSlot::PlayerCount][GameResource::TracksPerPlace] = {
     {GameResource::FirstPlaceA, GameResource::FirstPlaceB, GameResource::FirstPlaceC, GameResource::FirstPlaceD},
     {GameResource::SecondPlaceA, GameResource::SecondPlaceB, GameResource::SecondPlaceC, GameResource::SecondPlaceD},
     {GameResource::ThirdPlaceA, GameResource::ThirdPlaceB, GameResource::ThirdPlaceC, GameResource::ThirdPlaceD},
@@ -105,7 +105,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         AddChild(animation);
         if (game->PlayerCount() == 1 && !newScore)
             place = NoRecordPlace;
-        for (int track = 0; track < TracksPerPlace; ++track) {
+        for (int track = 0; track < GameResource::TracksPerPlace; ++track) {
             CDSReference<IDSVideoSource> sequence(
                 resources->GetResource(scoreSequences[place][track], NULL), videoSourceInterface);
             animation->BindSequence(sequence);
@@ -113,7 +113,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         if (game->PlayerCount() == 1)
             place = 0;
         CGame::BuildPlayerPalette(palette, game->GetPlayerColor(slot));
-        animation->SetTrack(rand() * TracksPerPlace / (RAND_MAX + 1), IDSAnim::PlayOnShow, palette);
+        animation->SetTrack(rand() * GameResource::TracksPerPlace / (RAND_MAX + 1), IDSAnim::PlayOnShow, palette);
         int y = scoreTop[place] - NameOffset;
         if (i + 1 < count && order[i + 1].score < order[i].score)
             ++place;

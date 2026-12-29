@@ -61,6 +61,8 @@ namespace GameResource {
         ScoreOverlay = 0x1012f
     };
 
+    enum { TracksPerPlace = FirstPlaceD - FirstPlaceA + 1 };
+
     enum Actor {
         PlayerDown = 0x100c4, VampireDown, PlayerLeft, VampireLeft,
         PlayerRight, VampireRight, PlayerUp, VampireUp,
