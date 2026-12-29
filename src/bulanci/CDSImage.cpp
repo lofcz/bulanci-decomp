@@ -35,6 +35,12 @@ inline IDSImage::Plane::~Plane() {
 }
 // !PROLOGUE END
 
+void CDSImage::RasterRef::Clear() {
+    if (image)
+        image->Release();
+    image = 0;
+}
+
 // !FUNC 0x00425580 BEGIN
 /* 425580-4255D9 00059 */
 CDSImage::CDSImage() throw() {}
@@ -232,6 +238,11 @@ void IDSImage::DrawHorizontalLine(int x, int y, int endX, uint color, int alpha)
 void IDSImage::DrawVerticalLine(int x, int y, int endY, uint color, int alpha) { STUB_BODY(); }
 // !FUNC 0x00436420 END
 
+// !FUNC 0x00436530 BEGIN
+/* 436530-4365EA 000BA */
+void IDSImage::DrawRectOutline(const RECT* area, uint color, int alpha) { STUB_BODY(); }
+// !FUNC 0x00436530 END
+
 // !FUNC 0x004365f0 BEGIN
 /* 4365F0-436745 00155 */
 void IDSImage::FillRect(const RECT* area, uint color, int alpha) { STUB_BODY(); }
@@ -282,6 +293,15 @@ void IDSImage::FreeBuffers() {
 }
 // !FUNC 0x00436d50 END
 
+// !FUNC 0x00436e10 BEGIN
+/* 436E10-436E3B 0002B */
+void IDSImage::SetBlitMask(uchar* plane) {
+    if (mask.data)
+        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(mask.data);
+    mask.data = plane;
+}
+// !FUNC 0x00436e10 END
+
 // !FUNC 0x00436e40 BEGIN
 /* 436E40-436E73 00033 */
 void IDSImage::NotifyDirtyRect(const RECT* area, uint flags) {
@@ -328,9 +348,7 @@ void IDSImage::CDSImage_Allocate(int w, int h, int type, char packed, int colors
     AllocatePlane(pixels.data, ComputeAllocationSize());
     transparent = -1;
     opacity = 0xff;
-    origin.x = 0;
-    origin.y = 0;
-    limit.Set(dimensions.x, dimensions.y);
+    ResetClip();
 }
 // !FUNC 0x00436f40 END
 
@@ -369,5 +387,24 @@ void IDSImage::NotifySubscribersOnTrackSwitch(void* track) { STUB_BODY(); }
 
 // !FUNC 0x00437160 BEGIN
 /* 437160-437285 00125 */
-void CDSImage::Deserialize(IDSStream* stream) { STUB_BODY(); }
+void CDSImage::Deserialize(IDSStream* stream) {
+    FreeBuffers();
+    bool hasMask;
+    stream->ReadBytes(&dimensions.x, sizeof(dimensions));
+    stream->ReadBytes(&format, sizeof(format));
+    stream->ReadBytes(&stride, sizeof(stride));
+    stream->ReadBytes(&transparent, sizeof(transparent));
+    stream->ReadBytes(&opacity, sizeof(opacity));
+    stream->ReadBytes(&paletteEntries, sizeof(paletteEntries));
+    stream->ReadBytes(&hasMask, sizeof(hasMask));
+
+    ResetClip();
+    AllocatePlane(pixels.data, ComputeAllocationSize());
+    stream->ReadBytes(pixels.data, ComputeBufferSize(0));
+    if (hasMask) {
+        uint bytes = GetMaskSize();
+        AllocatePlane(mask.data, bytes);
+        stream->ReadBytes(mask.data, bytes);
+    }
+}
 // !FUNC 0x00437160 END

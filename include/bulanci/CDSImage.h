@@ -2,6 +2,7 @@
 #define _C_D_S_IMAGE
 
 #include "CDSResInfo.h"
+#include "CDSClassRegistry.h"
 #include "CDynPtrArray.h"
 
 // 0x4af8b4 is the abstract IDSImage base at offset 4 of both CDSImage and
@@ -49,6 +50,13 @@ public:
 	CDynPtrArray subscribers;
 
 	IDSImage() {}
+	void SetClip(int width, int height) {
+		origin.Set(0, 0);
+		limit.Set(width, height);
+	}
+	void ResetClip() {
+		SetClip(dimensions.x, dimensions.y);
+	}
 	int GetMaskSize() const { return dimensions.y * dimensions.x; }
 	// !DECL 0x00425460 BEGIN
 	/* 425460 */ IDSImage(const Point& size, int type, char packed);
@@ -99,6 +107,9 @@ public:
 	// !DECL 0x00436420 BEGIN
 	/* 436420 */ void DrawVerticalLine(int x, int y, int endY, uint color, int alpha);
 	// !DECL 0x00436420 END
+	// !DECL 0x00436530 BEGIN
+	/* 436530 */ void DrawRectOutline(const RECT* area, uint color, int alpha);
+	// !DECL 0x00436530 END
 	// !DECL 0x004365f0 BEGIN
 	/* 4365F0 */ void FillRect(const RECT* area, uint color, int alpha);
 	// !DECL 0x004365f0 END
@@ -114,6 +125,9 @@ public:
 	// !DECL 0x00436d50 BEGIN
 	/* 436D50 */ void FreeBuffers();
 	// !DECL 0x00436d50 END
+	// !DECL 0x00436e10 BEGIN
+	/* 436E10 */ void SetBlitMask(uchar* plane);
+	// !DECL 0x00436e10 END
 	// !DECL 0x00436e40 BEGIN
 	/* 436E40 */ void NotifyDirtyRect(const RECT* area, uint flags);
 	// !DECL 0x00436e40 END
@@ -150,6 +164,11 @@ public:
 		Raster* image;
 
 		RasterRef() : image(0) {}
+		explicit RasterRef(CDSRegisteredObject* resource) : image(0) {
+			if (resource)
+				image = static_cast<Raster*>(resource->CheckedCast(DAT_004b826c));
+		}
+		void Clear();
 		~RasterRef() { if (image) image->Release(); }
 		Raster* operator->() const { return image; }
 		operator Raster*() const { return image; }
