@@ -75,10 +75,16 @@ FOOTER = """\
 
 
 DECLARATIONS = {
+    # GUID_SysKeyboard and c_dfDIKeyboard selected by CDirectKeyb.
+    "DAT_00486d70": "const struct _GUID DAT_00486d70",
+    "DAT_0048af54": "const struct _DIDATAFORMAT DAT_0048af54",
     # Sound indices selected by CBulanek at 4166B0, 416670 and 416690.
     "DAT_004aef88": "unsigned int DAT_004aef88[]",
     "DAT_004aef98": "unsigned int DAT_004aef98[]",
     "DAT_004aefa8": "unsigned int DAT_004aefa8[]",
+    # Application instance and main window passed to DirectInput.
+    "DAT_004b3b18": "HINSTANCE DAT_004b3b18",
+    "DAT_004b3b1c": "HWND DAT_004b3b1c",
     # View focus state in 42C960, 42C990 and 42CFF0.
     "DAT_004b3b88": "CDSView* DAT_004b3b88",
     "DAT_004b3b8c": "CDSView* DAT_004b3b8c",
