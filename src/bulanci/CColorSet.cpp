@@ -1,5 +1,4 @@
 #include "CColorSet.h"
-#include "_Globals.h"
 
 // !FUNC 0x0040aed0 BEGIN
 /* 40AED0-40AFCB 000FB */
@@ -41,7 +40,7 @@ void CColorSet::CColorSet_SetColorIndex(uchar index) {
     if (index != colorIndex) {
         colorIndex = index;
         viewVtable()->invalidate(this, 0, false);
-        _Globals::CStartGame2_EnqueueEvent_NullSafe(static_cast<IDSEventHandler*>(parent),
+        IDSEventHandler::SendEventIfPresent(static_cast<IDSEventHandler*>(parent),
             0x400, 0xd1, (colorIndex << 8) + team, 0);
     }
 }
@@ -49,12 +48,28 @@ void CColorSet::CColorSet_SetColorIndex(uchar index) {
 
 // !FUNC 0x0040ccc0 BEGIN
 /* 40CCC0-40CCD0 00010 */
-uchar CColorSet::CColorSet_LoadData(uchar* param_1) { STUB_BODY(); return 0; }
+void CColorSet::CColorSet_LoadData(const uchar* data) {
+    CColorSet_SetColorIndex(*data);
+}
 // !FUNC 0x0040ccc0 END
+
+CColorSet::CColorSet() {
+    extern const CDSObject::Vtable CColorSet_vftable;
+    extern const void* const CColorSet_streamableVftable[];
+    extern const EventVtable CColorSet_eventVftable;
+    extern const void* const CColorSet_userDataVftable[];
+    objectVtable = &CColorSet_vftable;
+    streamableVtable = CColorSet_streamableVftable;
+    eventVtable = &CColorSet_eventVftable;
+    userDataVtable = CColorSet_userDataVftable;
+    image = 0;
+}
 
 // !FUNC 0x0040e9f0 BEGIN
 /* 40E9F0-40EA7D 0008D */
-void* CColorSet::CColorSet_Allocate() { STUB_BODY(); return 0; }
+CColorSet* CColorSet::CColorSet_Allocate() {
+    return new CColorSet;
+}
 // !FUNC 0x0040e9f0 END
 
 // !FUNC 0x0040ea80 BEGIN

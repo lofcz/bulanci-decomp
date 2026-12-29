@@ -6,6 +6,7 @@ class CColorSet : public CDSView {
     uchar colorIndex;
     uchar team;
     CDSImage* image;
+    CColorSet();
 public:
 	// !DECL 0x0040aed0 BEGIN
 	/* 40AED0 */ void CColorSet_Render(void* param_1);
@@ -29,10 +30,10 @@ public:
 	/* 40CC60 */ void CColorSet_SetColorIndex(uchar index);
 	// !DECL 0x0040cc60 END
 	// !DECL 0x0040ccc0 BEGIN
-	/* 40CCC0 */ uchar CColorSet_LoadData(uchar* param_1);
+	/* 40CCC0 */ void CColorSet_LoadData(const uchar* data);
 	// !DECL 0x0040ccc0 END
 	// !DECL 0x0040e9f0 BEGIN
-	/* 40E9F0 */ void* CColorSet_Allocate();
+	/* 40E9F0 */ static CColorSet* CColorSet_Allocate();
 	// !DECL 0x0040e9f0 END
 	// !DECL 0x0040ea80 BEGIN
 	/* 40EA80 */ void* CColorSet_vDtor(uchar param_1);
