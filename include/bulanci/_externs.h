@@ -309,7 +309,7 @@ extern unsigned char DAT_004af2dc;
 extern unsigned char DAT_004af2ec;
 extern unsigned char DAT_004af774;
 extern unsigned int DAT_004af900[3];
-extern unsigned char DAT_004af90c;
+extern unsigned int DAT_004af90c[6];
 extern unsigned char DAT_004af910;
 extern unsigned char DAT_004af914;
 extern unsigned char DAT_004af918;

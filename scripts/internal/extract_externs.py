@@ -104,6 +104,8 @@ DECLARATIONS = {
     "DAT_004aefa8": "unsigned int DAT_004aefa8[]",
     # CGunMouse iterates three resource IDs at 426187, then casts at 426276.
     "DAT_004af900": "unsigned int DAT_004af900[3]",
+    # CMenu selects three pairs of tab resources in 4265E0.
+    "DAT_004af90c": "unsigned int DAT_004af90c[6]",
     "DAT_004b826c": "unsigned int DAT_004b826c",
     # Level-script and script class descriptors, plus the video-source interface ID.
     "DAT_004b3488": "ClassRegEntry DAT_004b3488",
