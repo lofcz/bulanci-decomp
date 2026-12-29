@@ -16,16 +16,23 @@ public:
 	// !DECL 0x00404700 BEGIN
 	/* 404700 */ CDSRect(const RECT& rect);
 	// !DECL 0x00404700 END
+	// Each endpoint occupies two adjacent LONGs in the Win32 rectangle.
+	struct Corner {
+		long x, y;
+		void Set(const Corner& point) { x = point.x; y = point.y; }
+		bool operator==(const Corner& point) const { return x == point.x && y == point.y; }
+	};
+	Corner& TopLeft() { return *reinterpret_cast<Corner*>(&left); }
+	const Corner& TopLeft() const { return *reinterpret_cast<const Corner*>(&left); }
+	Corner& BottomRight() { return *reinterpret_cast<Corner*>(&right); }
+	const Corner& BottomRight() const { return *reinterpret_cast<const Corner*>(&right); }
 	CDSRect& operator=(const CDSRect& rect) {
-		left = rect.left;
-		top = rect.top;
-		right = rect.right;
-		bottom = rect.bottom;
+		TopLeft().Set(rect.TopLeft());
+		BottomRight().Set(rect.BottomRight());
 		return *this;
 	}
 	bool operator==(const CDSRect& other) const {
-		return left == other.left && top == other.top &&
-		       right == other.right && bottom == other.bottom;
+		return TopLeft() == other.TopLeft() && BottomRight() == other.BottomRight();
 	}
 	template<class Point>
 	CDSRect(const RECT* rect, const Point& size) {
@@ -93,6 +100,7 @@ public:
 	// !DECL 0x00429880 END
 };
 
+STATIC_ASSERT(sizeof(CDSRect::Corner) == 2 * sizeof(long));
 STATIC_ASSERT(sizeof(CDSRect) == sizeof(RECT));
 
 #endif
