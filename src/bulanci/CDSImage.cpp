@@ -1,16 +1,13 @@
 #include "CDSImage.h"
 #include "ODSImage.h"
-#include "CDSAllocator.h"
 #include "CDSBitmapHeaders.h"
 #include "IDSStream.h"
-#include <string.h>
 #include "CDSBlit.h"
-#include "CDSBackBuffer.h"
-#include "CDSRect.h"
 #include <stdlib.h>
+#include <string.h>
 
 int CDSRasterBlit::colorCounts[CDSRasterBlit::FormatCount] = {
-    2, 4, 16, 256, 65536, 16777216, 16777216, -1
+    2, 4, 16, 256, 1 << 16, 1 << 24, 1 << 24, -1
 };
 uint CDSRasterBlit::bitsPerPixel[CDSRasterBlit::FormatCount] = {
     1, 2, 4, 8, 16, 24, 32, 0
@@ -282,13 +279,13 @@ bool IDSImage::ValidateStride(bool packed) {
 }
 
 void IDSImage::FillBitmapInfoHeader(BITMAPINFOHEADER* out) {
-    int colors = 0;
+    int paletteSize = 0;
     if (HasPalette())
-        colors = colorCount;
+        paletteSize = colorCount;
     out->biSize = sizeof(*out);
     out->biBitCount = static_cast<WORD>(CDSRasterBlit::bitsPerPixel[format]);
     out->biClrImportant = 0;
-    out->biClrUsed = colorCount == colors ? 0 : colors;
+    out->biClrUsed = colorCount == paletteSize ? 0 : paletteSize;
     out->biCompression = BI_RGB;
     out->biHeight = dimensions.y;
     out->biWidth = dimensions.x;
@@ -299,17 +296,19 @@ void IDSImage::FillBitmapInfoHeader(BITMAPINFOHEADER* out) {
 }
 
 uint* IDSImage::GetPaletteEntries() {
-    if (pixels.get() && HasPalette())
-        return reinterpret_cast<uint*>(pixels.get());
+    uchar* data = pixels.get();
+    if (data && HasPalette())
+        return reinterpret_cast<uint*>(data);
     return NULL;
 }
 
 uchar* IDSImage::GetColorPlane() {
-    if (!pixels.get())
+    uchar* data = pixels.get();
+    if (!data)
         return NULL;
     if (HasPalette())
-        return pixels.get() + colorCount * sizeof(CDSColor);
-    return pixels.get();
+        return data + colorCount * sizeof(CDSColor);
+    return data;
 }
 
 CDSColor IDSImage::GetPaletteEntry(int index) {
@@ -326,13 +325,15 @@ bool IDSImage::WritePixel(int x, int y, uint pixel) {
 }
 
 CDSColor IDSImage::ReadColor(int x, int y) {
-    uint pixel = pixelFormatOps[format].read(x, y, stride, GetColorPlane());
+    const uint pixel = pixelFormatOps[format].read(x, y, stride, GetColorPlane());
     return HasPalette() ? GetPaletteEntry(pixel) : CDSColor(pixel);
 }
 
 int IDSImage::FindNearestPaletteIndex(CDSColor color) {
+    enum { NoMatchDistance = 1000 };
+    C_ASSERT(NoMatchDistance > 3 * UCHAR_MAX);
     int index = colorCount;
-    int bestDistance = 1000;
+    int bestDistance = NoMatchDistance;
     int bestIndex = -1;
     const uint* palette = GetPaletteEntries();
     while (index) {
@@ -350,7 +351,7 @@ int IDSImage::FindNearestPaletteIndex(CDSColor color) {
 
 bool IDSImage::WriteColor(int x, int y, CDSColor color) {
     if (HasPalette()) {
-        int index = FindNearestPaletteIndex(color);
+        const int index = FindNearestPaletteIndex(color);
         pixelFormatOps[format].write(x, y, index, stride, GetColorPlane());
     } else {
         pixelFormatOps[format].write(x, y, color.value, stride, GetColorPlane());
@@ -360,20 +361,24 @@ bool IDSImage::WriteColor(int x, int y, CDSColor color) {
 
 uint IDSImage::ComputeAllocationSize() {
     const uint alignment = 12;
-    return (ComputeBufferSize(false) + alignment - 1) / alignment * alignment;
+    return (ComputeBufferSize() + alignment - 1) / alignment * alignment;
+}
+
+static inline bool ClipSpan(int& start, int& end, const long& lower, const long& upper) {
+    if (start > end) {
+        const int first = start;
+        start = end;
+        end = first;
+    }
+    start = start > lower ? start : lower;
+    end = end > upper ? upper : end;
+    return start < end;
 }
 
 void IDSImage::DrawHorizontalLine(int x, int y, int endX, uint color, int alpha) {
     if (y < clip.top || y >= clip.bottom)
         return;
-    if (x > endX) {
-        int temp = x;
-        x = endX;
-        endX = temp;
-    }
-    x = x > clip.left ? x : clip.left;
-    endX = endX > clip.right ? clip.right : endX;
-    if (x >= endX)
+    if (!ClipSpan(x, endX, clip.left, clip.right))
         return;
 
     switch (format) {
@@ -395,14 +400,7 @@ void IDSImage::DrawHorizontalLine(int x, int y, int endX, uint color, int alpha)
 void IDSImage::DrawVerticalLine(int x, int y, int endY, uint color, int alpha) {
     if (x < clip.left || x >= clip.right)
         return;
-    if (y > endY) {
-        int temp = y;
-        y = endY;
-        endY = temp;
-    }
-    y = y > clip.top ? y : clip.top;
-    endY = endY > clip.bottom ? clip.bottom : endY;
-    if (y >= endY)
+    if (!ClipSpan(y, endY, clip.top, clip.bottom))
         return;
 
     switch (format) {
@@ -469,13 +467,13 @@ void IDSImage::BlitOpaqueFallback(const RECT& dst, IDSImage* source, const RECT&
     const int height = src.bottom - src.top;
     const int width = src.right - src.left;
     if (source->HasPalette() && HasPalette()) {
-        uchar indices[CDSRasterBlit::MaxPaletteEntries];
-        int count = source->colorCount;
+        uchar paletteMap[CDSRasterBlit::MaxPaletteEntries];
+        const int count = source->colorCount;
         for (int i = 0; i < count; ++i)
-            indices[i] = static_cast<uchar>(FindNearestPaletteIndex(source->GetPaletteEntry(i)));
+            paletteMap[i] = static_cast<uchar>(FindNearestPaletteIndex(source->GetPaletteEntry(i)));
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < width; ++x)
-                WritePixel(dst.left + x, dst.top + y, indices[source->ReadPixel(src.left + x, src.top + y)]);
+                WritePixel(dst.left + x, dst.top + y, paletteMap[source->ReadPixel(src.left + x, src.top + y)]);
     } else {
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < width; ++x)
@@ -502,10 +500,10 @@ void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT*
     src.Offset(-offsetX, -offsetY);
 
     int key = source->colorKey;
-    const int pair = CDSRasterBlit::TableIndex(source->format, format);
+    const int formatPair = CDSRasterBlit::TableIndex(source->format, format);
     uint alpha = source->opacity * (CDSRasterBlit::FullOpacity / UCHAR_MAX);
     const uint* palette = source->GetPaletteEntries();
-    bool fallback = false;
+    bool forceFallback = false;
     if (options || key != NoColorKey || alpha != CDSRasterBlit::FullOpacity || maskPlane) {
         if (options) {
             if (options->flags & BlitOptions::OverrideKey)
@@ -515,41 +513,41 @@ void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT*
             if (options->flags & BlitOptions::OverridePalette)
                 palette = options->palette;
             if (options->flags & BlitOptions::ForceFallback)
-                fallback = true;
+                forceFallback = true;
             if (options->flags & BlitOptions::OverrideMask)
                 maskPlane = options->mask;
         }
 
-        if (!fallback) {
+        if (!forceFallback) {
             if (alpha != CDSRasterBlit::FullOpacity) {
                 if (!alpha)
                     return;
-                if (maskPlane && CDSRasterBlit::maskOpacity[pair]) {
-                    CDSRasterBlit::maskOpacity[pair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
+                if (maskPlane && CDSRasterBlit::maskOpacity[formatPair]) {
+                    CDSRasterBlit::maskOpacity[formatPair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
                         source->stride, stride, palette, key, maskPlane, source->dimensions.x, alpha);
                     return;
                 }
-                if (CDSRasterBlit::opacity[pair]) {
-                    CDSRasterBlit::opacity[pair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
+                if (CDSRasterBlit::opacity[formatPair]) {
+                    CDSRasterBlit::opacity[formatPair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
                         source->stride, stride, palette, key, alpha);
                     return;
                 }
             }
-            if (maskPlane && CDSRasterBlit::mask[pair]) {
-                CDSRasterBlit::mask[pair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
+            if (maskPlane && CDSRasterBlit::mask[formatPair]) {
+                CDSRasterBlit::mask[formatPair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
                     source->stride, stride, palette, key, maskPlane, source->dimensions.x);
                 return;
             }
-            if (key != NoColorKey && CDSRasterBlit::keyed[pair]) {
-                CDSRasterBlit::keyed[pair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
+            if (key != NoColorKey && CDSRasterBlit::keyed[formatPair]) {
+                CDSRasterBlit::keyed[formatPair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
                     source->stride, stride, palette, key);
                 return;
             }
         }
     }
 
-    if (CDSRasterBlit::opaque[pair] && !fallback) {
-        CDSRasterBlit::opaque[pair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
+    if (CDSRasterBlit::opaque[formatPair] && !forceFallback) {
+        CDSRasterBlit::opaque[formatPair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
             source->stride, stride, palette, GetPaletteEntries());
     } else {
         BlitOpaqueFallback(dst, source, src);
@@ -557,7 +555,7 @@ void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT*
 }
 
 void CDSImage::Serialize(IDSStream* stream) {
-    bool hasMask = mask.get() != NULL;
+    const bool hasMask = mask.get() != NULL;
     stream->WriteBytes(&dimensions, sizeof(dimensions));
     stream->WriteBytes(&format, sizeof(format));
     stream->WriteBytes(&stride, sizeof(stride));
@@ -565,7 +563,7 @@ void CDSImage::Serialize(IDSStream* stream) {
     stream->WriteBytes(&opacity, sizeof(opacity));
     stream->WriteBytes(&colorCount, sizeof(colorCount));
     stream->WriteBytes(&hasMask, sizeof(hasMask));
-    stream->WriteBytes(pixels.get(), ComputeBufferSize(false));
+    stream->WriteBytes(pixels.get(), ComputeBufferSize());
     if (hasMask)
         stream->WriteBytes(mask.get(), GetMaskSize());
 }
@@ -633,7 +631,7 @@ void IDSImage::AllocMaskPlane() {
 }
 
 void IDSImage::CopyMaskPlane(uchar* source) {
-    uint bytes = GetMaskSize();
+    const uint bytes = GetMaskSize();
     mask.allocate(bytes);
     memcpy(mask.get(), source, bytes);
 }
@@ -667,9 +665,9 @@ void CDSImage::Deserialize(IDSStream* stream) {
 
     ResetClip();
     pixels.allocate(ComputeAllocationSize());
-    stream->ReadBytes(pixels.get(), ComputeBufferSize(false));
+    stream->ReadBytes(pixels.get(), ComputeBufferSize());
     if (hasMask) {
-        uint bytes = GetMaskSize();
+        const uint bytes = GetMaskSize();
         mask.allocate(bytes);
         stream->ReadBytes(mask.get(), bytes);
     }

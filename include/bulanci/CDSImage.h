@@ -75,6 +75,10 @@ public:
     CDynPtrArray subscribers;
 
     IDSImage() : clip(0, 0, 0, 0) {}
+    IDSImage(const Point& size, CDSRasterBlit::Format type, bool packed);
+    virtual ~IDSImage();
+    virtual CDSClassRegistry* GetInterfaceTypeInfo();
+
     void SetClip(int width, int height) {
         clip.SetOrigin(0, 0);
         clip.SetCorner(width, height);
@@ -89,10 +93,7 @@ public:
     bool HasPalette() const {
         return colorCount > 0 && colorCount <= CDSRasterBlit::MaxPaletteEntries;
     }
-    int GetMaskSize() const { return dimensions.y * dimensions.x; }
-    IDSImage(const Point& size, CDSRasterBlit::Format type, bool packed);
-    virtual ~IDSImage();
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
+    int GetMaskSize() const { return dimensions.x * dimensions.y; }
 
     ODSImage* SubscriberAt(int index) const {
         return subscribers.Get<ODSImage>(index);
@@ -108,7 +109,8 @@ public:
     }
 
     static CDSRasterBlit::Format MapBitCountToFormat(int bitCount);
-    int ComputeBufferSize(bool omitPalette);
+    int ComputeBufferSize(bool omitPalette = false);
+    uint ComputeAllocationSize();
     bool ValidateStride(bool packed);
     void FillBitmapInfoHeader(BITMAPINFOHEADER* out);
     uint* GetPaletteEntries();
@@ -119,7 +121,6 @@ public:
     CDSColor ReadColor(int x, int y);
     int FindNearestPaletteIndex(CDSColor color);
     bool WriteColor(int x, int y, CDSColor color);
-    uint ComputeAllocationSize();
     void DrawHorizontalLine(int x, int y, int endX, uint color, int alpha);
     void DrawVerticalLine(int x, int y, int endY, uint color, int alpha);
     void DrawRectOutline(const RECT* area, uint color, int alpha);
@@ -156,8 +157,7 @@ public:
     struct RasterRef {
         RasterRef() : image(NULL) {}
         explicit RasterRef(CDSObject* resource) : image(NULL) {
-            if (resource)
-                image = resource->CheckedCast<Raster>(IDSImage::interfaceInfo);
+            AssignResource(resource);
         }
         Raster* AssignResource(CDSObject* next) {
             if (image)
