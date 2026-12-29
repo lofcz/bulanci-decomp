@@ -1,4 +1,4 @@
-#include "CStartGame2.h"
+#include "CStartDialogs.h"
 #include "CColorSwitch.h"
 #include "CChatList.h"
 #include "CChatEdit.h"

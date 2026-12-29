@@ -41,7 +41,9 @@ public:
 	/* 40C650 */ void CStartGame1_BuildUi(bool redraw);
 	// !DECL 0x0040c650 END
 	// !DECL 0x0040f400 BEGIN
-	/* 40F400 */ CStartGame1();
+	/* 40F400 */ CStartGame1() : CWindow(ViewRect(250, 60, 760, 560), false) {
+		CStartGame1_BuildUi(false);
+	}
 	// !DECL 0x0040f400 END
 	// !DECL 0x0040f4b0 BEGIN
 	/* 40F4B0 */ virtual ClassRegEntry* GetObjectClassTable();

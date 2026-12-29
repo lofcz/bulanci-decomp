@@ -1,6 +1,6 @@
 #include "CGame.h"
 #include "CButton.h"
-#include "CStartGame1.h"
+#include "CStartDialogs.h"
 #include "_Globals.h"
 #include "CBulanci.h"
 #include "CDSClassRegistry.h"
@@ -143,13 +143,6 @@ void CStartGame1::CStartGame1_BuildUi(bool redraw) {
         Invalidate(0, false);
 }
 // !FUNC 0x0040c650 END
-
-// !FUNC 0x0040f400 BEGIN
-/* 40F400-40F4AB 000AB */
-CStartGame1::CStartGame1() : CWindow(ViewRect(250, 60, 760, 560), false) {
-    CStartGame1_BuildUi(false);
-}
-// !FUNC 0x0040f400 END
 
 // !FUNC 0x0040f4b0 BEGIN
 /* 40F4B0-40F4B6 00006 */

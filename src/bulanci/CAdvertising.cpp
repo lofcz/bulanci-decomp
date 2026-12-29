@@ -1,6 +1,6 @@
 #include "CBlackView.h"
 #include "CDSClassRegistry.h"
-#include "CAdvertising.h"
+#include "CStartDialogs.h"
 #include "CDSApp.h"
 #include "CDSBitmap.h"
 
