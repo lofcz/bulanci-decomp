@@ -5,7 +5,7 @@
 /* 40AA70-40AA96 00026 */
 void CBulPicture::CBulPicture_ApplyTeamPalette(uchar color) {
     _Globals::CGame_BuildTeamPaletteLut(palette, color);
-    viewVtable()->invalidate(this, 0, false);
+    Invalidate(0, false);
 }
 // !FUNC 0x0040aa70 END
 
