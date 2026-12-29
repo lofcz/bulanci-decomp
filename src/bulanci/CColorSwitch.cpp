@@ -1,5 +1,6 @@
 #include "CColorSwitch.h"
 #include "CGame.h"
+#include "CDSApp.h"
 
 inline CColorSwitch::CColorSwitch() {}
 
@@ -83,6 +84,18 @@ CColorSwitch* CColorSwitch::Create() {
 
 // !FUNC 0x004100d0 BEGIN
 /* 4100D0-4101C8 000F8 */
-void* CColorSwitch::CColorSwitch_BuildAt(uint param_1, uint param_2, void* param_3) { STUB_BODY(); return 0; }
+CColorSwitch::CColorSwitch(int x, int y, CGame* owner) {
+    game = owner;
+    CDSRegisteredObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x10014, 0);
+    if (image)
+        image->Release();
+    if (resource)
+        image.image = static_cast<IDSImage*>(resource->CheckedCast(DAT_004b826c));
+    bounds.SetOrigin(x, y);
+    bounds.right = bounds.left + game->ColorCount() * 7 + 1;
+    bounds.bottom = bounds.top + image->dimensions.y + 2;
+    selected = 0;
+    EnableEvents(0x210);
+}
 // !FUNC 0x004100d0 END
 
