@@ -37,6 +37,9 @@ public:
 	// !DECL 0x004469a0 BEGIN
 	/* 4469A0 */ virtual void Read(void** handle, void* buffer, uint size);
 	// !DECL 0x004469a0 END
+	// !DECL 0x004469c0 BEGIN
+	/* 4469C0 */ static void* __cdecl CreateObject();
+	// !DECL 0x004469c0 END
 	// !DECL 0x00446b00 BEGIN
 	/* 446B00 */ virtual void* Open();
 	// !DECL 0x00446b00 END

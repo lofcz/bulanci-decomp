@@ -56,6 +56,13 @@ void CDSMpx::Read(void** handle, void* buffer, uint size) {
 }
 // !FUNC 0x004469a0 END
 
+// !FUNC 0x004469c0 BEGIN
+/* 4469C0-4469F5 00035 */
+void* __cdecl CDSMpx::CreateObject() {
+    return new CDSMpx;
+}
+// !FUNC 0x004469c0 END
+
 // !FUNC 0x00446b00 BEGIN
 /* 446B00-446B88 00088 */
 void* CDSMpx::Open() {
