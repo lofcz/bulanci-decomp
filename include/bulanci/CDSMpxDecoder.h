@@ -42,7 +42,6 @@ public:
     // !DECL 0x00446940 BEGIN
     /* 446940 */ void ReadPCM(void* destination, uint size);
     // !DECL 0x00446940 END
-    virtual void ReleaseObject();
 
     // !DECL 0x004468b0 BEGIN
     /* 4468B0 */ virtual ~CDSMpxDecoder();

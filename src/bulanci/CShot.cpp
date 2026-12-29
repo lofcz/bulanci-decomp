@@ -13,6 +13,17 @@ ClassRegEntry shotClass(0x7f2, &DAT_004b3804, CShot::CreateObject);
 // Compiler-generated exit callback for shotClass.
 // !FUNC 0x0047e270 END
 
+// !FUNC 0x0047bcc0 BEGIN
+/* 47BCC0-47BCE5 00025 */
+CDSInterfaceLink shotUpdated(&shotClass, &DAT_004b7c40,
+    CastClassInterface<CShot, IDSUpdated>);
+// !FUNC 0x0047bcc0 END
+
+// !FUNC 0x0047e280 BEGIN
+/* 47E280-47E281 00001 */
+// Compiler-generated exit callback for shotUpdated.
+// !FUNC 0x0047e280 END
+
 // !FUNC 0x004170e0 BEGIN
 /* 4170E0-4170E6 00006 */
 ClassRegEntry* CShot::GetObjectClassTable() {
