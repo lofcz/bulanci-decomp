@@ -11,6 +11,10 @@ public:
     virtual void ReleaseObject() = 0;
     virtual ~IDSInterface() {}
 
+    // !DECL 0x0042ea80 BEGIN
+    /* 42EA80 */ void AddRef();
+    // !DECL 0x0042ea80 END
+
     void Release() { ReleaseObject(); }
 };
 

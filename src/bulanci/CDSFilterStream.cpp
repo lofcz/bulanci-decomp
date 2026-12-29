@@ -1,7 +1,6 @@
 #include "CDSFilterStream.h"
 
 // !PROLOGUE BEGIN
-#include "_Globals.h"
 #include "CDSClassRegistry.h"
 // !PROLOGUE END
 
@@ -88,7 +87,7 @@ void CDSFilterStream::Close() {
 // !FUNC 0x00430ca0 BEGIN
 /* 430CA0-430CFB 0005B */
 void CDSFilterStream::BindSource(IDSStream* stream, longlong start, longlong end) {
-    _Globals::CDSObject_AddRef(stream);
+    stream->AddRef();
     source.Reset(stream);
     origin = start;
     position = start;
