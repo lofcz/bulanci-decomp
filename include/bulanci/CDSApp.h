@@ -128,7 +128,7 @@ public:
     void ReleaseSurfaces();
     virtual bool OnKeyDown(uchar key, bool systemKey);
     bool HandleBlitResult(HRESULT result);
-    uchar TryLockBackBuffer();
+    bool TryLockBackBuffer();
     void SetMouseIndex(uint index);
     void QueueDirtyRect(const RECT* area);
     void FlushDirtyRects();
@@ -147,7 +147,7 @@ public:
     static void ReleaseResourceIndexSlots();
     static void FreeAlphaBlendLut();
 
-    uchar RestoreLostSurfaces();
+    bool RestoreLostSurfaces();
     CDSApp(const wchar_t* name, const wchar_t* registryKey);
     void MergeDirtyRect(DirtyRectList* list, const RECT* area);
     void AddDirtyRect(const RECT* area);

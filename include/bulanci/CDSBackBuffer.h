@@ -19,9 +19,9 @@ public:
     IDirectDrawSurface* GetSurface() const { return surface; }
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
-    uchar RestoreSurface();
-    uchar LockSurface();
-    uchar UnlockSurface();
+    bool RestoreSurface();
+    bool LockSurface();
+    bool UnlockSurface();
     void ReleaseSurface();
     void RebuildSurface();
     virtual ClassRegEntry* GetObjectClassTable();

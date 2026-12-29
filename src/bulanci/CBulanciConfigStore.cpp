@@ -202,7 +202,8 @@ void CBulanciConfigStore::BuildLevelResourceTable() {
     pattern.Format(L"%s\\*.eap", filename);
     CDSFileFind files(pattern);
     while (files.Found()) {
-        CDSReference<IDSStorage> pack(CBulanci::GetApp()->OpenPackStream(files.GetPath(), false, false));
+        CDSReference<IDSStorage> pack(CBulanci::GetApp()->OpenPackStream(
+            files.GetPath(), CBulanci::ExternalPack, CBulanci::SkipInvalidPack));
         if (pack)
             EnumerateLevelScripts(pack);
         files.Next();

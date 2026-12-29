@@ -13,11 +13,13 @@ void* CDSBackBuffer::CreateObject() {
     return new CDSBackBuffer;
 }
 
-uchar CDSBackBuffer::RestoreSurface() {
-    return SUCCEEDED(surface->Restore());
+bool CDSBackBuffer::RestoreSurface() {
+    if (FAILED(surface->Restore()))
+        return false;
+    return true;
 }
 
-uchar CDSBackBuffer::LockSurface() {
+bool CDSBackBuffer::LockSurface() {
     DDSURFACEDESC desc;
     memset(&desc, 0, sizeof(desc));
     desc.dwSize = sizeof(desc);
@@ -27,9 +29,11 @@ uchar CDSBackBuffer::LockSurface() {
     return true;
 }
 
-uchar CDSBackBuffer::UnlockSurface() {
+bool CDSBackBuffer::UnlockSurface() {
     ClearBufferPointers();
-    return SUCCEEDED(surface->Unlock(NULL));
+    if (FAILED(surface->Unlock(NULL)))
+        return false;
+    return true;
 }
 
 void CDSBackBuffer::ReleaseSurface() {

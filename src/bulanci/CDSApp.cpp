@@ -196,8 +196,10 @@ void CDSApp::FreeAlphaBlendLut() {
 
 void CDSApp::BeforeCreate() {}
 
-uchar CDSApp::RestoreLostSurfaces() {
-    return SUCCEEDED(primarySurface->Restore()) && backBuffer.RestoreSurface();
+bool CDSApp::RestoreLostSurfaces() {
+    if (FAILED(primarySurface->Restore()) || !backBuffer.RestoreSurface())
+        return false;
+    return true;
 }
 
 CDSApp::CDSApp(const wchar_t* name, const wchar_t* registryKey)
@@ -352,13 +354,15 @@ bool CDSApp::OnKeyDown(uchar key, bool systemKey) {
 bool CDSApp::HandleBlitResult(HRESULT result) {
     if (SUCCEEDED(result))
         return false;
-    if (result != DDERR_WASSTILLDRAWING && result == DDERR_SURFACELOST && !RestoreLostSurfaces())
+    if (result == DDERR_WASSTILLDRAWING)
+        return true;
+    if (result == DDERR_SURFACELOST && !RestoreLostSurfaces())
         Invalidate(&bounds, true);
     return true;
 }
 
-uchar CDSApp::TryLockBackBuffer() {
-    uchar result = backBuffer.LockSurface();
+bool CDSApp::TryLockBackBuffer() {
+    bool result = backBuffer.LockSurface();
     if (!result) {
         result = RestoreLostSurfaces();
         if (result)

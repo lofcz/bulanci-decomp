@@ -43,13 +43,15 @@ public:
     void OpenNetworkSession();
     void ShowSetupDialog(CDSView* parent);
     CBulanciConfigStore::LobbyOptions* GetLobbySettings();
-    uint HandleException(CDSException* error);
+    CDSException::Error HandleException(CDSException* error);
 
     static void* __cdecl CreateObject();
 
     virtual void SetCommandLine(const wchar_t*);
     bool StartGameAndShowPostMatchScore();
-    IDSStorage* OpenPackStream(CDsString path, int embedded, int throwOnError);
+    enum PackLocation { ExternalPack, EmbeddedPack };
+    enum PackErrorPolicy { SkipInvalidPack, ReportPackError };
+    IDSStorage* OpenPackStream(CDsString path, PackLocation location, PackErrorPolicy policy);
     virtual void BeforeCreate();
     virtual void OnCommand(ushort message, uint first, uint second);
     CBulanci();

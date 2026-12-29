@@ -127,12 +127,12 @@ bool CBulanci::StartGameAndShowPostMatchScore() {
     return !quit;
 }
 
-IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnError) {
+IDSStorage* CBulanci::OpenPackStream(CDsString path, PackLocation location, PackErrorPolicy policy) {
     CDsString extension = path.GetPathExtension().Lower();
     if (extension.Compare(L"eap") && extension.Compare(L"exe"))
         return 0;
     CDSStreamRef file(new CDSFileStream(path, IDSStream::Read | IDSStream::Share));
-    if (embedded) {
+    if (location != ExternalPack) {
         const int words = 1000000;
         const int wordSize = sizeof(uint);
         const int pageSize = 4096;
@@ -154,13 +154,13 @@ IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnEr
             gzip = new CDSGZipStream(file, false);
             storage = new CDSStreamStorage(gzip);
         } catch (CDSException* error) {
-            if (throwOnError)
+            if (policy != SkipInvalidPack)
                 throw error;
             error->ReleaseObject();
         }
         if (!storage)
             return 0;
-        if (embedded)
+        if (location != ExternalPack)
             return storage.Detach();
         int remaining = storage->GetCount();
         while (remaining--) {
@@ -180,7 +180,7 @@ IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnEr
             break;
         }
     } catch (CDSException* error) {
-        if (throwOnError)
+        if (policy != SkipInvalidPack)
             throw error;
         error->ReleaseObject();
     }
@@ -192,7 +192,7 @@ void CBulanci::BeforeCreate() {
     wchar_t path[ModulePathCapacity];
     if (!GetModuleFileNameW(NULL, path, ModulePathCapacity))
         CDSApiException::ThrowLastError();
-    IDSStorage* pack = OpenPackStream(path, true, true);
+    IDSStorage* pack = OpenPackStream(path, EmbeddedPack, ReportPackError);
     resources.Reset(pack);
     AssignResourceIndexSlot(GunCursor, new CGunMouse);
     settings.BuildLevelResourceTable();
@@ -347,7 +347,7 @@ CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, 
     return CDSAudioPlayer::Create(channel, audio, pan, receiver, preload);
 }
 
-uint CBulanci::HandleException(CDSException* error) {
+CDSException::Error CBulanci::HandleException(CDSException* error) {
     CDSException::Error code = error->GetErrorCode();
     if (code != CDSException::Cancelled && code != CDSException::Quit) {
         if (CMsgDialog::ShowModal(error->GetMessageText()) == CDSEventRecord::Quit)
