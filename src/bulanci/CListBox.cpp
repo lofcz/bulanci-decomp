@@ -14,7 +14,7 @@ void CListBox::RenderItem(const RECT& bounds, const CItemInfo* entry) {
     area.right -= 2;
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
     CDSImage::Raster* raster = app->GetBackBuffer();
-    const wchar_t* text = item->Text() ? item->Text() : *reinterpret_cast<const wchar_t* const*>(&PTR_DAT_004ae414);
+    const wchar_t* text = item->Text() ? item->Text() : PTR_DAT_004ae414;
     Font()->LayOutAndRender(text, &area, raster, &style.flags);
     style.color = 0xffffffff;
 }
@@ -72,7 +72,7 @@ CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     style.flags = 4;
     style.charSpacing = 1;
     style.lineSpacing = 0;
-    style.colors = reinterpret_cast<uint*>(&DAT_004ae418);
+    style.colors = DAT_004ae418;
 }
 // !FUNC 0x00408cc0 END
 
