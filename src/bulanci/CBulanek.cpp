@@ -25,21 +25,6 @@ static inline void TranslateRect(RECT* rect, const CDSImage::Point& offset) {
 void CBulanek::CBulanek_SyncWeaponWalkFromTrack() { STUB_BODY(); }
 // !FUNC 0x0041bf00 END
 
-// !FUNC 0x00412a40 BEGIN
-/* 412A40-412A74 00034 */
-uchar CBulanek::CGame_NetSendDamage_t0c(uchar param_1, uchar param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x00412a40 END
-
-// !FUNC 0x00412b10 BEGIN
-/* 412B10-412B5D 0004D */
-uchar CBulanek::CGame_NetSendPlayerState_t0d(uchar param_1, uchar param_2, ushort* param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x00412b10 END
-
-// !FUNC 0x00412c40 BEGIN
-/* 412C40-412C6C 0002C */
-uchar CBulanek::CGame_NetSendPlayerDie_t11(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00412c40 END
-
 // !FUNC 0x00416490 BEGIN
 /* 416490-4164AC 0001C */
 // src: reasoned from the slot ranges assigned in 420550 and 41F5D0.

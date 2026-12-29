@@ -12,15 +12,6 @@ public:
 	// !DECL 0x0041bf00 BEGIN
 	/* 41BF00 */ void CBulanek_SyncWeaponWalkFromTrack();
 	// !DECL 0x0041bf00 END
-	// !DECL 0x00412a40 BEGIN
-	/* 412A40 */ uchar CGame_NetSendDamage_t0c(uchar param_1, uchar param_2);
-	// !DECL 0x00412a40 END
-	// !DECL 0x00412b10 BEGIN
-	/* 412B10 */ uchar CGame_NetSendPlayerState_t0d(uchar param_1, uchar param_2, ushort* param_3);
-	// !DECL 0x00412b10 END
-	// !DECL 0x00412c40 BEGIN
-	/* 412C40 */ uchar CGame_NetSendPlayerDie_t11(uchar param_1);
-	// !DECL 0x00412c40 END
 	// !DECL 0x00416490 BEGIN
 	/* 416490 */ bool IsSpecialSlot() const;
 	// !DECL 0x00416490 END
@@ -212,7 +203,9 @@ public:
 	CDSImage::Point movement;
 	CDSImage::Raster* previousWeaponImage;
 	bool updatingWeapon;
-	uchar unknown_169[0x30];
+	uchar unknown_169[0x2f];
+	// 420F8E / 421027 toggle visibility, 41764A suppresses remote rendering.
+	bool invisible;
 	bool unlimitedAmmo;
 	uchar unknown_19a[2];
 
