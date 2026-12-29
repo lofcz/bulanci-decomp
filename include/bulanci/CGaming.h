@@ -35,7 +35,7 @@ class CGaming : public CDSView, public IDSUpdated {
     int unknown308, unknown30C;
     CDsString musicName;
     bool musicEnabled;
-    uchar unknown315[7];
+    uint unknown318;
     CDSView* entityRoot;
     CPanel* scorePanel;
     CAnim* pickups[4];

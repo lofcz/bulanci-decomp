@@ -7,6 +7,8 @@
 #include "Runtime.h"
 extern "C" __declspec(dllimport) BOOL __stdcall GetComputerNameW(wchar_t*, DWORD*);
 #include "CGameView.h"
+#include "CGameCounter.h"
+#include "CDirectKeyb.h"
 #include "CDSApp.h"
 #include "CDSException.h"
 #include "CMsgDialog.h"
@@ -1059,8 +1061,122 @@ ushort CGame::DoModalChild(CDSView* child, bool processNetwork) {
 // !FUNC 0x00413030 END
 
 // !FUNC 0x00413ce0 BEGIN
-/* 413CE0-41408A 003AA */
-void CGame::CGame_StartGame() { STUB_BODY(); }
+/* 413CE0-414170 00490 */
+void CGame::CGame_StartGame() {
+    try {
+        selectedLevel = 0;
+        keyCount = 0;
+        int binding = FirstBindingIndex();
+        int first = config.firstLocalPlayer;
+        for (uchar i = 0; i < config.localPlayerCount; ++i) {
+            config.bindings[binding].label = players[first + i].name;
+            config.bindings[binding].primary = players[first + i].color;
+            ++binding;
+        }
+        if (mode != 1)
+            config.optionBlock.flags[1] = round.field19D;
+        config.optionBlock.limits[round.gameType] = round.scoreLimits[round.gameType];
+        config.optionBlock.flags[0] = round.gameType;
+        config.configTail = level;
+        for (int i = slotCount; i--; )
+            slots[i].roundProgress = 0;
+        for (int i = mode; i--; ) {
+            players[i].score = 0;
+            players[i].deathCount = 0;
+            players[i].eliminationOrder = 4;
+        }
+        nextEliminationOrder = 0;
+        if (!config.firstLocalPlayer && network) {
+            RoundMessage message;
+            message.type = 9;
+            message.state = 1;
+            message.value = 0;
+            network->Send(0, &message, sizeof(message), 1);
+        }
+
+        CGaming arena(this);
+        bool attached = false;
+        bool observing = false;
+        bool counting = false;
+        CGameCounter counter(arena.GetPreface());
+        try {
+            keyboard = new CDirectKeyb;
+            app->CDSView_AddChild(&counter, 0);
+            attached = true;
+            app->FrameBody();
+            arena.LoadLevelMusic();
+            gameType = 4;
+            if (network) {
+                slots[localSlot].state = 2;
+                uchar ready[] = {8, localSlot, 2};
+                network->Send(0, ready, sizeof(ready), 1);
+                if (!AllSlotsHaveState(2))
+                    ShowConnectingDialog();
+            }
+            AddObserver(&counter);
+            observing = true;
+            gameType = 5;
+            countdownStep = 0xff;
+            if (!config.firstLocalPlayer) {
+                Scheduler_ResumeSlot(2, -1);
+                counting = true;
+            }
+            DoModalChild(&counter, true);
+            if (counting) {
+                counting = false;
+                Scheduler_SuspendSlot(2);
+            }
+            observing = false;
+            RemoveObserver(&counter);
+            attached = false;
+            app->DetachChild(&counter);
+        } catch (...) {
+            if (counting)
+                Scheduler_SuspendSlot(2);
+            if (observing)
+                RemoveObserver(&counter);
+            if (attached)
+                app->DetachChild(&counter);
+            if (keyboard) {
+                keyboard->ReleaseObject();
+                keyboard = 0;
+            }
+            throw;
+        }
+
+        gameType = 6;
+        roundActive = true;
+        bool watchingArena = false;
+        try {
+            Scheduler_ResumeSlot(7, -1);
+            AddObserver(&arena);
+            watchingArena = true;
+            DoModalChild(&arena, true);
+            watchingArena = false;
+            RemoveObserver(&arena);
+            if (!(Scheduler_GetEventSlot(7)->flags & EventSlot::Suspended))
+                Scheduler_SuspendSlot(7);
+            keyboard->ReleaseObject();
+            keyboard = 0;
+        } catch (...) {
+            if (!Scheduler_IsSlotSuspended(6))
+                Scheduler_SuspendSlot(6);
+            if (watchingArena)
+                RemoveObserver(&arena);
+            if (keyboard) {
+                if (!Scheduler_IsSlotSuspended(7))
+                    Scheduler_SuspendSlot(7);
+                keyboard->ReleaseObject();
+                keyboard = 0;
+            }
+            throw;
+        }
+        ResetForLobby();
+    } catch (...) {
+        ResetForLobby();
+        throw;
+    }
+}
 // !FUNC 0x00413ce0 END
 
 // !FUNC 0x00414170 BEGIN

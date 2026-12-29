@@ -48,7 +48,7 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     struct Slot {
         SlotProfile settings;
         uchar state;
-        uchar unknown08[4];
+        uint roundProgress;
         uchar midGameStatus;
     };
     struct RoundSettings {
@@ -67,6 +67,10 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     };
     struct GameTypeMessage {
         uchar type, gameType;
+        uint value;
+    };
+    struct RoundMessage {
+        uchar type, state;
         uint value;
     };
     struct OptionMessage {
