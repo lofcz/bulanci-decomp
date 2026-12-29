@@ -49,7 +49,7 @@ void IDSAnim::SetTimelineActive(uchar repeat) {
 void IDSAnim::SetTrack(int track, int flags, uint* palette) {
     if (flags != KeepFlags)
         playbackFlags = flags;
-    if (bitmap && !bitmap->image) {
+    if (bitmap && !bitmap->GetImage()) {
         player.SetCurrentTrack(track, false);
         bitmap->SetImage(player.GetFrame());
         if (palette)
