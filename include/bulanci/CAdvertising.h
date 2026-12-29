@@ -13,9 +13,8 @@ class CAdvertising : public CWindow, public IDSUpdated {
 	uint unknown88;
 	bool dismissBlocked;
 public:
-	virtual CDSClassRegistry* GetInterfaceTypeInfo();
-	virtual CDSObject* GetOwner();
-	virtual void ReleaseObject();
+	virtual CDSObject* GetOwner() { return this; }
+	virtual void ReleaseObject() { delete this; }
 	// !DECL 0x0040aca0 BEGIN
 	/* 40ACA0 */ void ArmDismissTimer(uint delayMs);
 	// !DECL 0x0040aca0 END
