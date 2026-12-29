@@ -9,7 +9,6 @@
 class CStaticText : public CDSView {
 public:
     enum { ClassId = 0x7d7, StyleColorCount = 4 };
-    enum FontResource { ButtonFont = 0x100ae, DefaultFont = 0x100af, MenuFont = 0x100b0 };
 
     static const wchar_t* DisplayText(const CDsString& text) {
         return text.Data() ? text.Data() : emptyControlText;
