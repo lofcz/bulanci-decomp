@@ -433,12 +433,6 @@ void CBulanek::PlayPickupSound(uchar kind, const RECT* bounds) {
 }
 // !FUNC 0x004179c0 END
 
-// !FUNC 0x00418d70 BEGIN
-/* 418D70-418E8B 0011B */
-// src: RTTI CBulanek, factory 41A6A0.
-CBulanek::CBulanek() {}
-// !FUNC 0x00418d70 END
-
 // !FUNC 0x00418e90 BEGIN
 /* 418E90-418E96 00006 */
 // src: RTTI CBulanek, vtable 481E54.
@@ -499,7 +493,9 @@ bool CBulanek::CheckSlotCollision(uchar targetSlot, int direction) {
     }
     const CDSRect initial = gap;
     CGameView* hits[64];
-    int count = gaming->CExplosion_CollectEntitiesInBlastRect(&gap, hits, 1);
+    // Q14: the arena reference is taken after both virtual collision queries.
+    CGaming* world = gaming;
+    int count = world->CExplosion_CollectEntitiesInBlastRect(&gap, hits, 1);
     for (int i = 0; i < count; ++i) {
         CDSRect hit(0, 0, 0, 0);
         hits[i]->GetWorldCollisionRect(&hit);

@@ -23,6 +23,12 @@ static inline int ClampSpeed(int value) {
     return 40 > capped ? 40 : capped;
 }
 
+// !FUNC 0x00418d70 BEGIN
+/* 418D70-418E8B 0011B */
+// src: RTTI CBulanek, factory 41A6A0.
+CBulanek::CBulanek() {}
+// !FUNC 0x00418d70 END
+
 // !FUNC 0x0041e4b0 BEGIN
 /* 41E4B0-41EA87 005D7 */
 // Q14: as for CBitmap and CShot, the original constructor inlines the CGameView base here.
