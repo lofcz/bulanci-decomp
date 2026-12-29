@@ -11,9 +11,6 @@ public:
 	// !DECL 0x0040b020 BEGIN
 	/* 40B020 */ uchar CBulAnim_OnTeamPaletteEvt(short param_1, uint param_2);
 	// !DECL 0x0040b020 END
-	// !DECL 0x0040b820 BEGIN
-	/* 40B820 */ uchar* GetTypeInfo_Sub68();
-	// !DECL 0x0040b820 END
 	// !DECL 0x0040b830 BEGIN
 	/* 40B830 */ uchar* GetTypeInfo_Sub78();
 	// !DECL 0x0040b830 END
@@ -29,18 +26,6 @@ public:
 	// !DECL 0x0040eaa0 BEGIN
 	/* 40EAA0 */ CDSAnim* CreateCBulAnim();
 	// !DECL 0x0040eaa0 END
-	// !DECL 0x00438f20 BEGIN
-	/* 438F20 */ uchar IDSAnim_NotifyEvents(uint param_1, int param_2, int param_3);
-	// !DECL 0x00438f20 END
-	// !DECL 0x00438f60 BEGIN
-	/* 438F60 */ uchar IDSAnim_BindUserData(uint param_1, int* param_2);
-	// !DECL 0x00438f60 END
-	// !DECL 0x00439010 BEGIN
-	/* 439010 */ void SetPalette(uint* param_1);
-	// !DECL 0x00439010 END
-	// !DECL 0x004391d0 BEGIN
-	/* 4391D0 */ uchar IDSAnim_SetSequence_thunk(uint param_1, CDSImage* param_2);
-	// !DECL 0x004391d0 END
 	// !DECL 0x00439550 BEGIN
 	/* 439550 */ uchar Sub78ChainOp_thunk(int param_1);
 	// !DECL 0x00439550 END

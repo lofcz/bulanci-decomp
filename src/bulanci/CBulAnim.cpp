@@ -10,13 +10,6 @@ uchar CBulAnim::CBulAnim_ApplyTeamPalette(uchar param_1) { STUB_BODY(); return 0
 uchar CBulAnim::CBulAnim_OnTeamPaletteEvt(short param_1, uint param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x0040b020 END
 
-// !FUNC 0x0040b820 BEGIN
-/* 40B820-40B826 00006 */
-uchar* CBulAnim::GetTypeInfo_Sub68() {
-    return reinterpret_cast<uchar*>(&DAT_004b82fc);
-}
-// !FUNC 0x0040b820 END
-
 // !FUNC 0x0040b830 BEGIN
 /* 40B830-40B836 00006 */
 uchar* CBulAnim::GetTypeInfo_Sub78() {
@@ -45,27 +38,6 @@ uchar CBulAnim::Sub78_CDSObjectAdjust_thunk(int param_1) { STUB_BODY(); return 0
 /* 40EAA0-40EB29 00089 */
 CDSAnim* CBulAnim::CreateCBulAnim() { STUB_BODY(); return 0; }
 // !FUNC 0x0040eaa0 END
-
-// !FUNC 0x00438f20 BEGIN
-/* 438F20-438F5D 0003D */
-uchar CBulAnim::IDSAnim_NotifyEvents(uint param_1, int param_2, int param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x00438f20 END
-
-// !FUNC 0x00438f60 BEGIN
-/* 438F60-438F80 00020 */
-uchar CBulAnim::IDSAnim_BindUserData(uint param_1, int* param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x00438f60 END
-
-// !FUNC 0x00439010 BEGIN
-/* 439010-439044 00034 */
-void CBulAnim::SetPalette(uint* param_1) { STUB_BODY(); }
-// !FUNC 0x00439010 END
-
-// !FUNC 0x004391d0 BEGIN
-/* 4391D0-4391E0 00010 */
-uchar CBulAnim::IDSAnim_SetSequence_thunk(uint param_1, CDSImage* param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x004391d0 END
-
 
 // !FUNC 0x00439550 BEGIN
 /* 439550-439558 00008 */
