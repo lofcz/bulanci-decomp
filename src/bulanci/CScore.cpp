@@ -112,7 +112,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
 
         CStaticText* name = new CStaticText(ViewRect(scoreLeft[i], y, scoreLeft[i] + standWidth, y + 18),
             game->GetPlayerName(slot), 1, CenterText, CStaticText::DefaultFont);
-        name->customColor = true;
+        name->UseGlyphColors();
         CDSView_AddChild(name, NULL);
         CDsString label;
         const int deathCount = game->players[slot].deathCount;
@@ -120,14 +120,14 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         label.Format(deathText, deathCount);
         CStaticText* deaths = new CStaticText(ViewRect(scoreLeft[i], 485, scoreLeft[i] + standWidth, 500),
             label, 1, CenterText, CStaticText::DefaultFont);
-        deaths->customColor = true;
+        deaths->UseGlyphColors();
         CDSView_AddChild(deaths, NULL);
         const uint score = game->players[slot].score;
         const wchar_t* scoreText = gameTexts[GameText::KillsFormat];
         label.Format(scoreText, score);
         CStaticText* kills = new CStaticText(ViewRect(scoreLeft[i], 471, scoreLeft[i] + standWidth, 486),
             label, 1, CenterText, CStaticText::DefaultFont);
-        kills->customColor = true;
+        kills->UseGlyphColors();
         CDSView_AddChild(kills, NULL);
         uint colors[2] = {0, 0};
         y = 452;
@@ -141,11 +141,11 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
                 CStaticText* marker = new CStaticText(ViewRect(scoreLeft[i] - 15, y, scoreLeft[i] + standWidth - 15, y + 18),
                     L"\x1f", 1, CenterText, CStaticText::DefaultFont);
                 marker->CStaticText_SetStyle(colors, 2);
-                marker->customColor = true;
+                marker->UseGlyphColors();
                 CDSView_AddChild(marker, NULL);
                 CStaticText* number = new CStaticText(ViewRect(scoreLeft[i] + 5, y, scoreLeft[i] + standWidth + 5, y + 18),
                     amount, 1, CenterText, CStaticText::DefaultFont);
-                number->customColor = true;
+                number->UseGlyphColors();
                 CDSView_AddChild(number, NULL);
                 y -= 14;
             }
@@ -162,7 +162,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
             rect.topLeft.x = scoreColumns[col * 2] + CScoreItem::BoardLeft;
             rect.bottomRight.x = scoreColumns[col * 2 + 1] + CScoreItem::BoardLeft;
             CStaticText* text = new CStaticText(rect, gameTexts[scoreCaptions[col]], 1, CenterText, CStaticText::DefaultFont);
-            text->customColor = true;
+            text->UseGlyphColors();
             CDSView_AddChild(text, NULL);
         }
         CDSChain& scores = game->FindLevelScore()->scores;

@@ -38,7 +38,7 @@ void CScoreItem::AddScoreLabel(CDSView* parent, const int* column, ViewRect& rec
     rect.bottomRight.x = BoardLeft + column[1];
     CStaticText* label = new CStaticText(rect, text, 1, options, CStaticText::DefaultFont);
     if (highlighted)
-        label->customColor = true;
+        label->UseGlyphColors();
     parent->CDSView_AddChild(label, NULL);
 }
 

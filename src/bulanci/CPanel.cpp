@@ -61,7 +61,7 @@ CPanel::CPanel(CGame* owner) {
         CDSView_AddChild(pauseLabels[i] = new CStaticText(area, gameTexts[GameText::PauseLabel],
             1, CenterText, CStaticText::DefaultFont), NULL);
         pauseLabels[i]->CStaticText_SetStyle(&statusColors[0].value, 2);
-        pauseLabels[i]->customColor = true;
+        pauseLabels[i]->UseGlyphColors();
         pauseLabels[i]->Hide();
         CDSView_AddChild(ammoCounters[i] = new CShotCounter(area.left, area.bottom + 3), NULL);
         CDSView_AddChild(weaponStrips[i] = new CDSBitmap(area.right + 3,
