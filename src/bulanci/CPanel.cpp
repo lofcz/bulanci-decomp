@@ -2,6 +2,12 @@
 #include "CGame.h"
 #include "CNumCounter.h"
 #include "CStaticText.h"
+#include "CDSBitmap.h"
+
+// !FUNC 0x004280f0 BEGIN
+/* 4280F0-428869 00779 */
+CPanel::CPanel(CGame*) { STUB_BODY(); }
+// !FUNC 0x004280f0 END
 
 // !FUNC 0x004276c0 BEGIN
 /* 4276C0-42770F 0004F */
@@ -33,7 +39,7 @@ void CPanel::CPanel_OnEvent(short param_1) { STUB_BODY(); }
 
 // !FUNC 0x00427510 BEGIN
 /* 427510-42758A 0007A */
-void* CPanel::CPanel_ctor(void* param_1) { STUB_BODY(); return 0; }
+CPanel::CPanel() {}
 // !FUNC 0x00427510 END
 
 // !FUNC 0x00427590 BEGIN

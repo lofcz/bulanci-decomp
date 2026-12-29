@@ -2,6 +2,7 @@
 #define _C_PANEL
 
 #include "CDSView.h"
+#include "CDSImage.h"
 
 class CDsString;
 
@@ -9,13 +10,20 @@ class CPanel : public CDSView {
     CGame* game;
     uchar playerCount;
     uchar unknown6D[3];
-    CDSObject* resources[2];
-    CDSView* ammoLabels[4];
-    CDSView* weaponStrips[4];
-    CDSView* eliminatedIndicators[4];
+    CDSImage::RasterRef resources[2];
+    CShotCounter* ammoLabels[4];
+    CDSBitmap* weaponStrips[4];
+    CDSBitmap* eliminatedIndicators[4];
     CNumCounter* scores[4];
     CStaticText* timerLabel;
+    CBulPicture* portraits[4];
+    CStaticText* names[4];
+    CStaticText* statusLabels[4];
+    CBlackView* covers[4];
 public:
+    // !DECL 0x004280f0 BEGIN
+    /* 4280F0 */ explicit CPanel(CGame* owner);
+    // !DECL 0x004280f0 END
     // !DECL 0x004276c0 BEGIN
     /* 4276C0 */ void UpdatePlayerScore(uchar slot, bool animate);
     // !DECL 0x004276c0 END
@@ -29,7 +37,7 @@ public:
 	/* 426CE0 */ void CPanel_OnEvent(short param_1);
 	// !DECL 0x00426ce0 END
 	// !DECL 0x00427510 BEGIN
-	/* 427510 */ void* CPanel_ctor(void* param_1);
+	/* 427510 */ CPanel();
 	// !DECL 0x00427510 END
 	// !DECL 0x00427590 BEGIN
 	/* 427590 */ uchar* CPanel_GetTypeDescriptor();
@@ -53,5 +61,7 @@ public:
 	/* 427C10 */ void* CPanel_vDtor(uchar param_1);
 	// !DECL 0x00427c10 END
 };
+
+STATIC_ASSERT(sizeof(CPanel) == 0xfc);
 
 #endif
