@@ -36,9 +36,6 @@ public:
 	// !DECL 0x0043ad20 BEGIN
 	/* 43AD20 */ virtual void Run();
 	// !DECL 0x0043ad20 END
-	// !DECL 0x0043b120 BEGIN
-	/* 43B120 */ virtual uchar* GetInterfaceTypeInfo();
-	// !DECL 0x0043b120 END
 	// !DECL 0x0043b130 BEGIN
 	/* 43B130 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0043b130 END

@@ -49,7 +49,7 @@ void CDSDirectPlaySender::Run() {
                         CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
                 }
             }
-        } catch (...) {
+        } catch (CDSException*) {
             if (locked)
                 queue.Unlock();
             throw;
@@ -73,12 +73,6 @@ CDSDirectPlaySender::CDSDirectPlaySender() {
 }
 // !FUNC 0x0043b060 END
 
-// !FUNC 0x0043b120 BEGIN
-/* 43B120-43B126 00006 */
-uchar* CDSDirectPlaySender::GetInterfaceTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b8588);
-}
-// !FUNC 0x0043b120 END
 
 // !FUNC 0x0043b130 BEGIN
 /* 43B130-43B136 00006 */

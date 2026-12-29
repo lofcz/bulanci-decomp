@@ -66,7 +66,7 @@ void CDSMemQueue::Read(void* destination, int length) {
             if (readIndex == capacity)
                 readIndex = 0;
         }
-    } catch (...) {
+    } catch (CDSException*) {
         Unlock();
         throw;
     }
@@ -85,7 +85,7 @@ void CDSMemQueue::Skip(int length) {
         used -= length;
         if (readIndex >= capacity)
             readIndex -= capacity;
-    } catch (...) {
+    } catch (CDSException*) {
         Unlock();
         throw;
     }
@@ -160,7 +160,7 @@ void CDSMemQueue::Write(const void* data, int length) {
             if (writeIndex == capacity)
                 writeIndex = 0;
         }
-    } catch (...) {
+    } catch (CDSException*) {
         Unlock();
         throw;
     }
@@ -186,7 +186,7 @@ void CDSMemQueue::AppendStream(IDSStream* stream, int length) {
             if (writeIndex == capacity)
                 writeIndex = 0;
         }
-    } catch (...) {
+    } catch (CDSException*) {
         Unlock();
         throw;
     }
