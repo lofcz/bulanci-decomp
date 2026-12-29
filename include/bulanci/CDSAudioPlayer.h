@@ -36,9 +36,13 @@ public:
 };
 
 class CDSAudioPlayer : public CDSObject::VirtualBase, public IDSReferenced, public CDSDSPtr {
+    friend class CGaming;
     friend class CDSDirectSound;
     friend class CDSAudioVideoPlayer;
 public:
+	// !DECL 0x0043aa70 BEGIN
+	/* 43AA70 */ void ResumePlayback();
+	// !DECL 0x0043aa70 END
 	// !DECL 0x004223c0 BEGIN
 	/* 4223C0 */ static void PlayAndRelease(CDSAudioPlayer* player, bool loop);
 	// !DECL 0x004223c0 END

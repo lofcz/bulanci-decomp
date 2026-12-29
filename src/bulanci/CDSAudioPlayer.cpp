@@ -10,6 +10,25 @@ extern CDynPtrArray activeAudioPlayers;
 extern CRITICAL_SECTION audioPlayerLock;
 extern CDSDirectSound* currentSound;
 
+// !FUNC 0x0043aa70 BEGIN
+/* 43AA70-43AADE 0006E */
+void CDSAudioPlayer::ResumePlayback() {
+    CDSAudioPlayer_Stop(1);
+    ApplyEffectiveVolume(false);
+    active = 1;
+    startTime += DAT_004b3bd8 - stopTime;
+    playing = 1;
+    if (soundBuffer) {
+        HRESULT result = soundBuffer->Play(0, 0, (streaming | looping) ? 1 : 0);
+        if (result < 0)
+            CDSDirectXException::CDSDirectXException_ThrowFromHresult(1, result);
+    }
+    activePlayers.Insert(this, 0, true);
+    ++refCount;
+    notifyOnCompletion = 1;
+}
+// !FUNC 0x0043aa70 END
+
 // !FUNC 0x004223c0 BEGIN
 /* 4223C0-4223DB 0001B */
 void CDSAudioPlayer::PlayAndRelease(CDSAudioPlayer* player, bool loop) {
