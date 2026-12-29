@@ -13,17 +13,19 @@
 #include "CGame.h"
 #include "CMsgDialog.h"
 #include "CDSClassRegistry.h"
+#include "CDSStaticTexts.h"
 
 #include "CBulAnim.h"
 #include "SequenceRef.h"
 #include "CBitmap.h"
 #include <stdlib.h>
 
+static const uint gameModeMessages[] = { 56, 57, 96 };
 static const uint playerSequences[] = { 0x100b4, 0x100b5, 0x100b6, 0x100b7 };
 static ushort localCommands[] = { 210, 211, 212 };
 
 // !FUNC 0x0047b680 BEGIN
-ClassRegEntry startGame2Class(0x7e7, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CStartGame2::CreateObject);
+ClassRegEntry startGame2Class(0x7e7, &DAT_004b335c, CStartGame2::CreateObject);
 // !FUNC 0x0047b680 END
 
 // !FUNC 0x0047e070 BEGIN
@@ -98,8 +100,7 @@ void CStartGame2::UpdateGamemodeCaption() {
     uint limit;
     uchar mode = game->GetModeAndScoreLimit(limit);
     CDsString text;
-    const uint* messages = reinterpret_cast<const uint*>(&DAT_004ae6fc);
-    const wchar_t* format = PTR_PTR_004afbbc[messages[mode]];
+    const wchar_t* format = gameTexts[gameModeMessages[mode]];
     text.Format(format, limit);
     if (!caption) {
         caption = new CStaticText(CDSImage::Point(121, 212), text, 2, 0x100af);
@@ -196,7 +197,7 @@ bool CStartGame2::CanLoseFocus(int reason) {
                 const CDsString& candidate = game->GetPlayerName(other);
                 if (candidate.Compare(name) == 0) {
                     CDsString message;
-                    const wchar_t* format = PTR_PTR_004afbbc[55];
+                    const wchar_t* format = gameTexts[55];
                     message.Format(format, name.Data());
                     if (CMsgDialog::ShowModal(message) == 0x8004)
                         PostEvent(0x100, 0x8004, 0, 0);
@@ -290,15 +291,15 @@ CStartGame2::CStartGame2(CGame* owner)
             playerNames[slot]->CDSView_DisableWidget();
         AddChild(playerNames[slot]);
         if (local)
-            AddChild(new CButton(Point(x - 3, 170), PTR_PTR_004afbbc[49],
+            AddChild(new CButton(Point(x - 3, 170), gameTexts[49],
                                   localCommands[slot - firstLocal], false, 20, 0));
     }
     if (!game->config.firstLocalPlayer && count > 1)
-        AddChild(new CButton(Point(31, 208), PTR_PTR_004afbbc[51], 0xda, false, 20, 0));
+        AddChild(new CButton(Point(31, 208), gameTexts[51], 0xda, false, 20, 0));
     else
-        AddChild(new CStaticText(Point(20, 210), PTR_PTR_004afbbc[50], 2, 0x100ae));
-    AddChild(new CButton(Point(400, 210), PTR_PTR_004afbbc[87], 0xec, false, 20, 0));
-    AddChild(new CStaticText(Point(20, 244), PTR_PTR_004afbbc[52], 2, 0x100ae));
+        AddChild(new CStaticText(Point(20, 210), gameTexts[50], 2, 0x100ae));
+    AddChild(new CButton(Point(400, 210), gameTexts[87], 0xec, false, 20, 0));
+    AddChild(new CStaticText(Point(20, 244), gameTexts[52], 2, 0x100ae));
 
     levels = new CLevelList;
     int levelCount = game->levelNames.count;
@@ -309,17 +310,17 @@ CStartGame2::CStartGame2(CGame* owner)
         levels->CDSView_DisableWidget();
     BuildLobbyChatPanel(this, game, 240, 244);
 
-    startButton = new CButton(Point(40, 466), PTR_PTR_004afbbc[54], 0x8002, true, -1, 0);
+    startButton = new CButton(Point(40, 466), gameTexts[54], 0x8002, true, -1, 0);
     AddChild(startButton);
     duplicateWarning = 0;
     if (game->config.firstLocalPlayer) {
         startButton->CDSView_DisableWidget();
-        duplicateWarning = new CStaticText(Point(40, 495), PTR_PTR_004afbbc[106], 2, 0x100af);
+        duplicateWarning = new CStaticText(Point(40, 495), gameTexts[106], 2, 0x100af);
         AddChild(duplicateWarning);
         duplicateWarning->Hide();
         Scheduler_RegisterEventSlot(0, 500, 7);
     }
-    AddChild(new CButton(Point(140, 466), PTR_PTR_004afbbc[30], 0x8003, false, 20, 0));
+    AddChild(new CButton(Point(140, 466), gameTexts[30], 0x8003, false, 20, 0));
     fieldBD = false;
     warningPending = false;
 }
@@ -356,7 +357,7 @@ void CStartGame2::BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y
         selector->SetPosition(right - width, y + 178);
         right = right - width - 3;
     }
-    parent->CDSView_AddChild(new CStaticText(CDSImage::Point(x, y), PTR_PTR_004afbbc[53], 2, 0x100ae), 0);
+    parent->CDSView_AddChild(new CStaticText(CDSImage::Point(x, y), gameTexts[53], 2, 0x100ae), 0);
     RECT area;
     CChatList* list = new CChatList(ChatRect(area, x + 10, y + 26, x + 270, y + 166), 290, game);
     parent->CDSView_AddChild(list, 0);

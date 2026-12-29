@@ -35,9 +35,8 @@ public:
 	// !DECL 0x0040bb90 BEGIN
 // Implicit virtual destructor.
 	// !DECL 0x0040bb90 END
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
-    virtual CDSObject* GetOwner();
-    virtual void ReleaseObject();
+    virtual CDSObject* GetOwner() { return this; }
+    virtual void ReleaseObject() { delete this; }
 	// !DECL 0x0040bb40 BEGIN
 	/* 40BB40 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040bb40 END
