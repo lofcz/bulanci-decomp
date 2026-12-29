@@ -225,6 +225,7 @@ def fixture(work, cases):
     lines.extend(["};", "const uchar objectBytes[] = {" + ",".join(map(str, OBJECT_BYTES)) + "};",
                   "const uchar storageBytes[] = {" + ",".join(map(str, storage_case()[1])) + "};"])
     lines.append(f"const int archiveOffset = {gzip_stream.archive_offset(leaf.reference_image())};")
+    lines.append("const uint writeLengths[] = {" + ",".join(map(str, gzip_stream.write_lengths())) + "};")
     (work / "vm_cases.h").write_text("\n".join(lines))
     source = work / "script_vm.cpp"
     shutil.copyfile(Path(__file__).with_suffix(".cpp"), source)
@@ -258,7 +259,8 @@ def fixture(work, cases):
 
 
 AGENT = """
-const {inputs, args, seed, streamBytes, streamCases, objectBytes, storageBytes, archiveOffset, locations} = OPTIONS;
+const {inputs, args, seed, streamBytes, streamCases, objectBytes, storageBytes,
+       archiveOffset, writeLengths, locations} = OPTIONS;
 if (Process.arch !== 'ia32') throw Error('expected x86');
 const at = va => Process.mainModule.base.add((locations ? locations[va] : va) - 0x400000);
 function method(va, ret, ...parameters) {
@@ -444,7 +446,7 @@ Interceptor.attach(at(0x438b30), {onEnter() {
     if (started) return;
     started = true;
     send(inputs.map(run).concat(streamCases.map(checkStream), [checkObjects(), checkStorage()],
-                                gzipChecks(archiveOffset)));
+                                gzipChecks(archiveOffset, writeLengths)));
 }});
 Interceptor.flush();
 """
@@ -483,7 +485,7 @@ def capture(exe):
     options = dict(inputs=[list(data) for _, data, _ in packets()], args=ARGS, seed=SEED,
                    streamBytes=STREAM_BYTES, streamCases=STREAM_CASES, objectBytes=OBJECT_BYTES,
                    storageBytes=storage_case()[1], archiveOffset=gzip_stream.archive_offset(image),
-                   locations=config["locations"])
+                   writeLengths=gzip_stream.write_lengths(), locations=config["locations"])
     done = threading.Event()
     events = []
 

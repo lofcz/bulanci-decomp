@@ -51,16 +51,13 @@ static void checkArchive(int archiveOffset) {
     printf("\n");
 }
 
-static void checkWrite() {
-    CDSFileStream sample(L"sample.bin", 0x11);
-    uint length = uint(sample.GetSize());
-    CDSHeapBuffer data(length);
-    sample.ReadBytes(data.get(), length);
+static void checkWrite(const uchar* data, uint length) {
     CDSEasyMemStream memory(0x1000, 0x800);
     {
         CDSGZipStream gzip(&memory, true);
-        gzip.WriteBytes(data.get(), 17);
-        gzip.WriteBytes(data.get() + 17, length - 17);
+        gzip.WriteBytes(data, length < 17 ? length : 17);
+        if (length > 17)
+            gzip.WriteBytes(data + 17, length - 17);
         printf("%d %d %d", memory.refCount, int(gzip.TellPosition()), int(gzip.GetSize()));
         gzip.Close();
         int size = int(memory.GetSize());
@@ -69,16 +66,24 @@ static void checkWrite() {
     memory.Seek(0, 0);
     {
         CDSGZipStream gzip(&memory, false);
-        CDSHeapBuffer decoded(length);
+        CDSHeapBuffer decoded(length ? length : 1);
         gzip.ReadBytes(decoded.get(), length);
-        if (memcmp(data.get(), decoded.get(), length))
+        if (memcmp(data, decoded.get(), length))
             abort();
         printf(" %u %d", adler32(1, decoded.get(), length), int(gzip.TellPosition()));
     }
     printf(" %d\n", memory.refCount);
 }
 
-void checkGZipStreams(int archiveOffset) {
+void checkGZipStreams(int archiveOffset, const uint* lengths, uint count) {
     checkArchive(archiveOffset);
-    checkWrite();
+    CDSFileStream sample(L"sample.bin", 0x11);
+    uint size = uint(sample.GetSize());
+    CDSHeapBuffer data(size);
+    sample.ReadBytes(data.get(), size);
+    for (uint i = 0; i < count; ++i) {
+        if (lengths[i] > size)
+            abort();
+        checkWrite(data.get(), lengths[i]);
+    }
 }

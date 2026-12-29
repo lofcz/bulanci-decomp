@@ -9,7 +9,13 @@ BLOCK_SIZE = 32768
 
 def sample():
     """Include a compressed block, a raw block, and a partial final block."""
-    return b"a" * BLOCK_SIZE + random.Random(11).randbytes(BLOCK_SIZE) + b"test " * 31
+    return b"ab" * (BLOCK_SIZE // 2) + random.Random(11).randbytes(BLOCK_SIZE) + b"test " * 31
+
+
+def write_lengths():
+    # The 15- and 16-byte prefixes both compress to 12 bytes. The writer
+    # stores the first raw at exactly 80% and compresses the second at 75%.
+    return [0, 1, 15, 16, BLOCK_SIZE - 1, BLOCK_SIZE, BLOCK_SIZE + 1, 2 * BLOCK_SIZE, len(sample())]
 
 
 def decode(archive):
@@ -38,6 +44,9 @@ def decode(archive):
 def encode(data):
     archive = bytearray(struct.pack("<4sQ", b"GZIP", 0))
     offsets = [len(archive)]
+    if not data:
+        # Closing the writer finalizes its current block even when empty.
+        offsets.append(len(archive))
     for index in range(0, len(data), BLOCK_SIZE):
         source = data[index:index + BLOCK_SIZE]
         compressed = zlib.compress(source, 9)
@@ -65,17 +74,19 @@ def expected(exe):
     size = len(data)
     read = [2, size, 0, 2, count, position, keys[0], keys[-1], 1, zlib.adler32(data[32752:32816]),
             32816, position, zlib.adler32(data[-64:]), size, zlib.adler32(data), size, index, 1]
-    payload = sample()
-    encoded = encode(payload)
-    write = [2, len(payload), len(payload), 1, len(encoded), zlib.adler32(encoded),
-             zlib.adler32(payload), len(payload), 1]
-    return [("embedded GZIP archive", None, read),
-            ("embedded GZIP blocks", None, list(map(zlib.adler32, blocks))),
-            ("GZIP block writer", None, write)]
+    checks = [("embedded GZIP archive", None, read),
+              ("embedded GZIP blocks", None, list(map(zlib.adler32, blocks)))]
+    data = sample()
+    for length in write_lengths():
+        payload = data[:length]
+        encoded = encode(payload)
+        write = [2, length, length, 1, len(encoded), zlib.adler32(encoded), zlib.adler32(payload), length, 1]
+        checks.append((f"GZIP writer {length}", None, write))
+    return checks
 
 
 AGENT = """
-function gzipChecks(archiveOffset) {
+function gzipChecks(archiveOffset, writeLengths) {
     const adler = new NativeFunction(at(0x471120), 'uint', ['uint', 'pointer', 'uint']);
     const assign = method(0x42d510, 'pointer', 'pointer');
     const fileOpen = method(0x433750, 'void', 'pointer', 'uint');
@@ -146,12 +157,7 @@ function gzipChecks(archiveOffset) {
         release(file);
         return [trace, blocks];
     }
-    function writeArchive() {
-        const file = source('sample.bin');
-        const stream = file.add(12);
-        const length = fileSize(stream).toNumber();
-        const data = Memory.alloc(length);
-        fileRead(stream, data, length);
+    function writeArchive(data, length) {
         const memory = Memory.alloc(0x2c);
         memoryOpen(memory, 0x1000, 0x800);
         const backing = memory.add(12);
@@ -159,8 +165,8 @@ function gzipChecks(archiveOffset) {
         const gzip = Memory.alloc(0x48);
         const output = gzip.add(12);
         open(gzip, backing, 1);
-        write(output, data, 17);
-        write(output, data.add(17), length - 17);
+        write(output, data, Math.min(17, length));
+        if (length > 17) write(output, data.add(17), length - 17);
         const trace = [refs.readS32(), tell(output).toNumber(), size(output).toNumber()];
         close(output);
         const written = memorySize(backing).toNumber();
@@ -168,7 +174,7 @@ function gzipChecks(archiveOffset) {
         dispose(gzip);
         memorySeek(backing, int64(0), 0);
         open(gzip, backing, 0);
-        const decoded = Memory.alloc(length);
+        const decoded = Memory.alloc(Math.max(1, length));
         read(output, decoded, length);
         const original = new Uint8Array(data.readByteArray(length));
         const result = new Uint8Array(decoded.readByteArray(length));
@@ -178,9 +184,15 @@ function gzipChecks(archiveOffset) {
         dispose(gzip);
         trace.push(refs.readS32());
         memoryClose(memory);
-        release(file);
         return trace;
     }
-    return [...readArchive(), writeArchive()];
+    const file = source('sample.bin');
+    const stream = file.add(12);
+    const length = fileSize(stream).toNumber();
+    const data = Memory.alloc(length);
+    fileRead(stream, data, length);
+    release(file);
+    if (Math.max(...writeLengths) > length) throw Error('short GZIP sample file');
+    return [...readArchive(), ...writeLengths.map(size => writeArchive(data, size))];
 }
 """

@@ -10,7 +10,7 @@
 #include <string.h>
 
 extern "C" int __cdecl printf(const char*, ...);
-void checkGZipStreams(int archiveOffset);
+void checkGZipStreams(int archiveOffset, const uint* lengths, uint count);
 
 // Count live stream allocations. The empty string is owned by CControls.
 extern "C" {
@@ -166,6 +166,6 @@ int main() {
         checkStream(streamCases[i]);
     checkObjects();
     checkStorage();
-    checkGZipStreams(archiveOffset);
+    checkGZipStreams(archiveOffset, writeLengths, sizeof(writeLengths) / sizeof(*writeLengths));
     return allocations ? 2 : 0;
 }
