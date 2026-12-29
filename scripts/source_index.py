@@ -33,13 +33,20 @@ def block_end(code, opening):
     raise ValueError("unclosed source definition")
 
 
+def method_spans(code):
+    end = 0
+    while match := DEFINITION.search(code, end):
+        end = block_end(code, match.end() - 1)
+        yield match["name"], match.start(), end
+
+
 @lru_cache(maxsize=256)
 def _definitions(path, stamp):
     text = path.read_text()
     code = mask(text)
     found = defaultdict(list)
-    for match in DEFINITION.finditer(code):
-        found[match["name"]].append((match.start(), block_end(code, match.end() - 1)))
+    for name, start, end in method_spans(code):
+        found[name].append((start, end))
     for pattern in (INSTANTIATION, REGISTRATION):
         for match in pattern.finditer(code):
             found[match[1]].append(match.span())

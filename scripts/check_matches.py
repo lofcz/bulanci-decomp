@@ -115,12 +115,11 @@ def review_source(source, text):
                 allowed.append((m.start(), source_index.block_end(code, m.end() - 1)))
         reviewed = {name: (va, end) for va, end, owner, name in image_ranges.METHODS
                     if source == f"src/bulanci/{owner}.cpp"}
-        for m in source_index.DEFINITION.finditer(code):
-            if m["name"] in reviewed:
-                va, end = reviewed[m["name"]]
-                stop = source_index.block_end(code, m.end() - 1)
-                review_body(source, va, end - va, code[m.start():stop])
-                allowed.append((m.start(), stop))
+        for name, start, stop in source_index.method_spans(code):
+            if name in reviewed:
+                va, end = reviewed[name]
+                review_body(source, va, end - va, code[start:stop])
+                allowed.append((start, stop))
         for token in re.finditer(r"\b__asm\b", code):
             if not any(start <= token.start() < end for start, end in allowed):
                 raise ValueError(f"{source}: source review required for __asm")

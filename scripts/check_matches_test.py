@@ -1,4 +1,6 @@
 """Static source review remains separate from the byte comparison."""
+from pathlib import Path
+import tempfile
 import unittest
 
 import source_index
@@ -6,6 +8,26 @@ from check_matches import review_body, review_source
 
 
 class SourceSubsetTest(unittest.TestCase):
+    def test_multiline_condition_does_not_define_its_callee(self):
+        source = """void Arena::Respawn() {
+    if (active &&
+        Random::Below(limit) == 0) {
+        Spawn();
+    }
+}
+
+int Random::Below(int limit) {
+    return Roll(limit);
+}
+"""
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "Arena.cpp"
+            path.write_text(source)
+            text, definitions = source_index.definitions(path)
+        self.assertEqual(len(definitions["Random::Below"]), 1)
+        first, last = definitions["Random::Below"][0]
+        self.assertEqual(text[first:last], source.split("\n\n")[1].rstrip())
+
     def test_actor_subset_retains_header_owned_collision_helpers(self):
         actor = source_index.ROOT / "src/bulanci/CBulanek.cpp"
         selected = source_index.subset(actor, [0x404730, 0x418300])
