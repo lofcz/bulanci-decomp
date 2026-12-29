@@ -81,16 +81,16 @@ ClassRegEntry* CStartGame2::GetObjectClassTable() {
 // !FUNC 0x0040d520 BEGIN
 /* 40D520-40D570 00050 */
 void CStartGame2::OnTimer(uint) {
-    if (!duplicateWarning)
+    if (!startPrompt)
         return;
-    if (warningPending) {
-        duplicateWarning->SetLabel(L"Cannot start the game - duplicated serial numbers !");
-        warningPending = false;
+    if (duplicateSerialPending) {
+        startPrompt->SetLabel(L"Cannot start the game - duplicated serial numbers !");
+        duplicateSerialPending = false;
     }
-    if (duplicateWarning->IsVisible())
-        duplicateWarning->Hide();
+    if (startPrompt->IsVisible())
+        startPrompt->Hide();
     else
-        duplicateWarning->Show();
+        startPrompt->Show();
 }
 // !FUNC 0x0040d520 END
 
@@ -213,7 +213,7 @@ bool CStartGame2::CanLoseFocus(int reason) {
 // !FUNC 0x0040f610 END
 
 // !FUNC 0x0040fc20 BEGIN
-/* 40FC20-40FDF7 001D7 */
+/* 40FC20-40FE2B 0020B */
 void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
     uchar index;
     switch (message) {
@@ -312,17 +312,17 @@ CStartGame2::CStartGame2(CGame* owner)
 
     startButton = new CButton(Point(40, 466), gameTexts[54], 0x8002, true, -1, 0);
     AddChild(startButton);
-    duplicateWarning = 0;
+    startPrompt = 0;
     if (game->config.firstLocalPlayer) {
         startButton->CDSView_DisableWidget();
-        duplicateWarning = new CStaticText(Point(40, 495), gameTexts[106], 2, 0x100af);
-        AddChild(duplicateWarning);
-        duplicateWarning->Hide();
-        Scheduler_RegisterEventSlot(0, 500, 7);
+        startPrompt = new CStaticText(Point(40, 495), gameTexts[106], 2, 0x100af);
+        AddChild(startPrompt);
+        startPrompt->Hide();
+        Scheduler_RegisterEventSlot(0, 500, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
     }
     AddChild(new CButton(Point(140, 466), gameTexts[30], 0x8003, false, 20, 0));
     fieldBD = false;
-    warningPending = false;
+    duplicateSerialPending = false;
 }
 // !FUNC 0x004104f0 END
 

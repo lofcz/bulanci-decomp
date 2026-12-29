@@ -16,10 +16,10 @@ class CStartGame2 : public CWindow, public IDSUpdated {
     CColorSet* colors[4];
     CGame* game;
     CStaticText* caption;
-    CStaticText* duplicateWarning;
+    CStaticText* startPrompt;
     CLevelList* levels;
     CButton* startButton;
-    bool warningPending;
+    bool duplicateSerialPending;
     bool fieldBD;
     void AddChild(CDSView* child) { CDSView_AddChild(child, 0); }
 public:
