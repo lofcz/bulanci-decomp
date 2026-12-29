@@ -76,7 +76,7 @@ public:
     /* 41E070 */ bool ExplodeMine();
     // !DECL 0x0041e070 END
     // !DECL 0x0041efb0 BEGIN
-    /* 41EFB0 */ void OnEvent(ushort message, uint first, uint* second);
+    /* 41EFB0 */ virtual void OnEvent(ushort message, uint first, uint second);
     // !DECL 0x0041efb0 END
 };
 STATIC_ASSERT(sizeof(CMina) == 0x118);

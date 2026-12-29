@@ -70,7 +70,7 @@ char** CMina::GetObjectClassTable() {
 void CMina::QueuePlayback(void* scheduler) {
     CAnim::QueuePlayback(scheduler);
     if (!(Scheduler_GetEventSlot(0)->flags & IDSUpdated::EventSlot::Suspended))
-        _Globals::Scheduler_EnqueueEvent(scheduler, 1, reinterpret_cast<uint>(Scheduler_GetEventSlot(0)));
+        PauseEntry::Append(static_cast<CDynPtrArray*>(scheduler), PauseEntry::Timer, Scheduler_GetEventSlot(0));
 }
 // !FUNC 0x0041b210 END
 
@@ -163,7 +163,7 @@ bool CMina::ExplodeMine() {
 
 // !FUNC 0x0041efb0 BEGIN
 /* 41EFB0-41EFD4 00024 */
-void CMina::OnEvent(ushort message, uint first, uint* second) {
+void CMina::OnEvent(ushort message, uint first, uint second) {
     switch (message) {
     case 0xf2:
         ExplodeMine();
@@ -171,7 +171,7 @@ void CMina::OnEvent(ushort message, uint first, uint* second) {
     case 0xf3:
         break;
     default:
-        CGameView_OnEvent(static_cast<short>(message), first, second);
+        CGameView::OnEvent(message, first, second);
     }
 }
 // !FUNC 0x0041efb0 END
