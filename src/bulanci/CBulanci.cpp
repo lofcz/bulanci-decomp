@@ -2,6 +2,7 @@
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
+#include "CDSEasyMemStream.h"
 #include "CDSGZipStream.h"
 #include "CDSSimpleException.h"
 #include "CDSException.h"
@@ -18,14 +19,6 @@ Key::Key() {
 Key::~Key() {
 	if (handle)
 		reinterpret_cast<_Globals*>(this)->CDSRegKey_CloseKey();
-}
-
-MemoryStream::MemoryStream() {
-	object()->CDSEasyMemStream_ctor(0x1000, 0x800);
-}
-
-MemoryStream::~MemoryStream() {
-	object()->CDSEasyMemStream_dtor();
 }
 
 GZipStream::GZipStream(IDSStream* source) {
@@ -596,10 +589,10 @@ void CBulanci::CDSChain_LoadConfigFromRegistry() {
 	const uchar signature = 0xb4;
 	try {
 		BulanciRegistry::Key key;
-		BulanciRegistry::MemoryStream memory;
+		CDSEasyMemStream memory(0x1000, 0x800);
 		reinterpret_cast<CBulanci*>(&key)->RegQueryBinaryStream(
-		    *reinterpret_cast<short**>(&PTR_u_Config_004ae5e8), memory.stream());
-		BulanciRegistry::GZipStream gzip(memory.stream());
+		    *reinterpret_cast<short**>(&PTR_u_Config_004ae5e8), &memory);
+		BulanciRegistry::GZipStream gzip(&memory);
 		gzip.read(&config.signature, 1);
 		if (config.signature != signature)
 			CDSSimpleException::CDSSimpleException_Throw(9, 0xb);

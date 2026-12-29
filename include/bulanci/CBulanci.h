@@ -5,7 +5,6 @@
 
 #include "CDsString.h"
 #include "CDynPtrArray.h"
-#include "CDSEasyMemStream.h"
 
 // Legacy UI declarations still pass their text as CBulanci.
 class CBulanci : public CDsString {
@@ -372,17 +371,6 @@ namespace BulanciRegistry {
 		StreamBase& operator=(const StreamBase&);
 	};
 
-	struct MemoryStream {
-		MemoryStream();
-		~MemoryStream();
-		IDSStream* stream() { return object(); }
-	private:
-		uint storage[sizeof(CDSEasyMemStream) / sizeof(uint)];
-		CDSEasyMemStream* object() { return reinterpret_cast<CDSEasyMemStream*>(storage); }
-		MemoryStream(const MemoryStream&);
-		MemoryStream& operator=(const MemoryStream&);
-	};
-
 	struct GZipStream : StreamBase {
 		const void* filterVtable;
 		uint state[12];
@@ -393,7 +381,6 @@ namespace BulanciRegistry {
 	};
 
 	STATIC_ASSERT(sizeof(Key) == 8);
-	STATIC_ASSERT(sizeof(MemoryStream) == 0x2c);
 	STATIC_ASSERT(sizeof(GZipStream) == 0x48);
 }
 
