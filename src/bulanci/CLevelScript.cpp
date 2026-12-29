@@ -14,6 +14,10 @@
 #include "CDSRect.h"
 #include "Runtime.h"
 
+static const uint pickupAnimationIds[] = {
+    0xffffffff, 0x100b3, 0x1010c, 0xffffffff, 0x100de, 0x100db
+};
+
 static int (__cdecl *levelOpcodes[])(CDSScript*) = {
     CLevelScript::OpCreateAnim, CLevelScript::OpCreateBitmap,
     CLevelScript::OpCreateObstacle, CLevelScript::OpSetObstacleBounds,
@@ -945,7 +949,7 @@ void CGaming::PlaceSpecialPickup(const CDSImage::Point& position) {
 /* 41D240-41D27C 0003C */
 CGameView* CGaming::CreatePickup(uchar kind, uchar slot) {
     CAnim* animation;
-    CreateAnimation(&animation, DAT_004827f4[kind], false);
+    CreateAnimation(&animation, pickupAnimationIds[kind], false);
     CGameView* pickup = animation;
     pickup->userData = reinterpret_cast<void*>(kind);
     RegisterObjectAtSlot(pickup, slot);
