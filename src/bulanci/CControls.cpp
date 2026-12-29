@@ -1698,10 +1698,9 @@ bool CEdit::MoveCaret(int position) {
         CDsShortNarrowConversion characters(CStaticText::DisplayText(text));
         caretPosition = position;
         caretBounds.left = 0;
-        int i = 0;
-        for (; i < caretPosition; ++i)
-            caretBounds.left += MeasureCharWidth(characters.text[i]) + style.charSpacing;
-        uchar current = i == text.Length() ? ' ' : characters.text[i];
+        for (position = 0; position < caretPosition; ++position)
+            caretBounds.left += MeasureCharWidth(characters.text[position]) + style.charSpacing;
+        uchar current = position == text.Length() ? ' ' : characters.text[position];
         caretBounds.right = caretBounds.left + MeasureCharWidth(current) + 2;
         return true;
     }
