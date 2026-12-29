@@ -8,10 +8,8 @@ class CScore : public CWindow {
     struct AudioRef {
         CDSAudioPlayer* player;
         ~AudioRef() {
-            if (player) {
-                CDSObject* object = reinterpret_cast<CDSObject*>(player);
-                object->objectVtable->release(object);
-            }
+            if (player)
+                player->ReleaseObject();
         }
     } audio;
     CScore() { audio.player = 0; }
