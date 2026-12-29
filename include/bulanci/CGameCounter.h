@@ -9,8 +9,9 @@ class CGameCounter : public CDSView {
     CDSImage::RasterRef lightImages[ImageCount];
     CDSBitmap* lights[LightCount];
 public:
-    enum { ClassId = 0x7f9, StepCount = LightCount + 1 };
+    enum { ClassId = 0x7f9 };
     static ClassRegEntry classInfo;
+    enum { BeforeFirstStep = 0xff, StepCount = LightCount + 1 };
     explicit CGameCounter(CDSImage::Raster* background);
     virtual void OnEvent(ushort message, uint index, uint data);
     CGameCounter();

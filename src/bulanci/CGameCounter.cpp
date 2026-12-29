@@ -42,12 +42,12 @@ CGameCounter::CGameCounter(CDSImage::Raster* background) {
     CDSImage::RasterRef unlit(catalog->GetResource(GameResource::UnlitLight, 0));
     lightImages[Ready].AssignResource(catalog->GetResource(GameResource::ReadyLight, 0));
     lightImages[Start].AssignResource(catalog->GetResource(GameResource::StartSignal, 0));
-    AddChild(new CDSBitmap(0, 0, background), 0);
+    AddChild(new CDSBitmap(0, 0, background));
     enum { FirstLightX = 517, LightY = 537, LightSpacing = 70 };
     int x = FirstLightX;
     for (int i = 0; i < LightCount; x += LightSpacing, ++i) {
         lights[i] = new CDSBitmap(x, LightY, unlit);
-        AddChild(lights[i], 0);
+        AddChild(lights[i]);
     }
     bounds.SetOrigin(0, 0);
     bounds.SetSize(IDSImage::Point(background->dimensions.x, background->dimensions.y));

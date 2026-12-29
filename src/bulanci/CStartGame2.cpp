@@ -26,7 +26,7 @@ static uint gameModeMessages[CBulanciConfigStore::GameTypeCount] = {
 static const uint playerSequences[GameResource::TracksPerPlace] = {
     GameResource::FirstPlaceA, GameResource::FirstPlaceB, GameResource::FirstPlaceC, GameResource::FirstPlaceD
 };
-static ushort localCommands[] = {
+static ushort localCommands[CBulanciConfigStore::MaxLocalPlayers] = {
     GameEvent::FirstPlayerKeys, GameEvent::SecondPlayerKeys, GameEvent::ThirdPlayerKeys
 };
 

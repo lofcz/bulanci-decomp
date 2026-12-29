@@ -22,7 +22,8 @@ struct GamePeer {
 
 struct CBulanciConfigStore : GamePeer {
     enum { CurrentVersion = 0xb4, ActionCount = GameAction::Count, DefaultProfileCount = 4 };
-    enum BindingOffset { Solo = 0, Pair = Solo + 1, Trio = Pair + 2, BindingCount = Trio + 3 };
+    enum { MaxLocalPlayers = 3 };
+    enum BindingOffset { Solo = 0, Pair = Solo + 1, Trio = Pair + 2, BindingCount = Trio + MaxLocalPlayers };
     enum { ConfigBufferSize = 4096, ConfigBufferGrowth = 2048 };
     enum LobbyOption { JoinGame, PlayerCountIndex, LocalCountIndex, Provider, LobbyOptionCount };
     enum Protocol { TcpIp, Ipx };

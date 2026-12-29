@@ -18,7 +18,9 @@
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
 #include "CGaming.h"
+#include "CWeapon.h"
 #include "IDSStream.h"
+#include <limits.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -205,7 +207,7 @@ namespace {
 }
 
 const GUID bulanciApplicationGuid = {0x739ecd1d, 0x7ddc, 0x4116, {0x84, 0x44, 0x38, 0xf6, 0x77, 0xcb, 0x32, 0x9f}};
-static const uchar maxAmmoForKind[6] = {5, 4, 4, 1, 4, 2};
+static const uchar maxAmmoForKind[CWeapon::KindCount] = {5, 4, 4, 1, 4, 2};
 
 uint basePlayerPalette[CDSRasterBlit::MaxPaletteEntries] = {
     0x00000000, 0x000000ab, 0x0000ab00, 0x0000abab, 0x00ab0000, 0x00ab00ab, 0x00ab5700, 0x00ababab,
@@ -440,7 +442,7 @@ void CGame::OpenNetworkSession() {
             ShowConnectingDialog();
         }
         if (network)
-            bufferedMessages.InitBackingBuffer(8192, 4096);
+            bufferedMessages.InitBackingBuffer(2 * PacketSize, PacketSize);
         LoadLocalPlayerBindings();
         sessionState = Configuring;
         ShowLobby();
@@ -622,11 +624,11 @@ void CGame::ApplyPlayerTint(uint* palette, CDSColor tint) {
     colors[TintIndex].value = tint.value;
     for (int i = 0; i < Highlights; ++i) {
         colors[TintIndex - Highlights + i].red =
-            tint.red + (Highlights - i) * (255 - tint.red) / Highlights;
+            tint.red + (Highlights - i) * (UCHAR_MAX - tint.red) / Highlights;
         colors[TintIndex - Highlights + i].green =
-            tint.green + (Highlights - i) * (255 - tint.green) / Highlights;
+            tint.green + (Highlights - i) * (UCHAR_MAX - tint.green) / Highlights;
         colors[TintIndex - Highlights + i].blue =
-            tint.blue + (Highlights - i) * (255 - tint.blue) / Highlights;
+            tint.blue + (Highlights - i) * (UCHAR_MAX - tint.blue) / Highlights;
     }
     for (int i = 0; i < Shadows; ++i) {
         colors[TintIndex + 1 + i].red =
@@ -914,7 +916,7 @@ void CGame::StartBonus(uchar bonus, uchar player, bool remote) {
         return;
     if (bonus > GameBonus::UnlimitedAmmo) {
         if (bonus == GameBonus::Time) {
-            if (player < 3)
+            if (player < CBulanciConfigStore::MaxLocalPlayers)
                 countdown += TimeBonusSeconds;
             else {
                 int remaining = countdown - TimeBonusSeconds;
@@ -1355,7 +1357,7 @@ void CGame::OnTimer(uint index) {
             }
             if (!selected) {
                 if (sessions->GetListBox()->Count())
-                    sessions->GetListBox()->SetItemSelected(0, 1);
+                    sessions->GetListBox()->SetItemSelected(0, true);
             } else {
                 sessions->SelectSession(instance);
             }
@@ -1462,7 +1464,7 @@ void CGame::StartGame() {
         CGameCounter counter(arena.GetPreface());
         try {
             keyboard = new CDirectKeyb;
-            app->AddChild(&counter, 0);
+            app->AddChild(&counter);
             attached = true;
             app->FrameBody();
             arena.LoadLevelMusic();
@@ -1477,7 +1479,7 @@ void CGame::StartGame() {
             AddObserver(&counter);
             observing = true;
             sessionState = CountingDown;
-            countdownStep = 0xff;
+            countdownStep = CGameCounter::BeforeFirstStep;
             if (!config.firstLocalPlayer) {
                 ResumeSlot(CountdownTimer, EventSlot::Now);
                 counting = true;
