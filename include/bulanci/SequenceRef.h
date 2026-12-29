@@ -7,9 +7,22 @@
 struct SequenceRef {
     IDSVideoSource* source;
 
+    SequenceRef() : source(0) {}
     explicit SequenceRef(CDSObject* resource) : source(0) {
+        Attach(resource);
+    }
+
+    void Clear() {
+        if (source)
+            source->Release();
+        source = 0;
+    }
+
+    // Call Clear before acquiring the next resource.
+    IDSVideoSource* Attach(CDSObject* resource) {
         if (resource)
             source = static_cast<IDSVideoSource*>(resource->CheckedCast(DAT_004b836c.id));
+        return source;
     }
     ~SequenceRef() { if (source) source->Release(); }
 };
