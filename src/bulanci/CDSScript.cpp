@@ -147,7 +147,7 @@ int CDSScript::OpReturn(CDSScript* script) {
 int CDSScript::OpGetArg(CDSScript* script) {
     Frame* current = script->frame;
     int index = script->ReadSubExpr();
-    return current->slots[current->localCount + index];
+    return current->Arguments()[index];
 }
 
 int CDSScript::OpStrConst(CDSScript* script) {
@@ -303,7 +303,7 @@ int CDSScript::OpStrLen(CDSScript* script) {
 
 int CDSScript::OpCall(CDSScript* script) {
     int args[MaxArguments];
-    int target = script->ReadI32();
+    uint target = script->ReadI32();
     int count = script->ReadU8();
     for (int i = 0; i < count; ++i)
         args[i] = script->ReadSubExpr();
@@ -319,16 +319,16 @@ int CDSScript::OpStrmDestroy(CDSScript* script) {
 int CDSScript::OpStrmWrite(CDSScript* script) {
     IDSStream* stream = script->ReadPointer<IDSStream>();
     int value = script->ReadSubExpr();
-    int size = script->ReadSubExpr();
-    stream->WriteBytes(&value, size);
+    uint bytes = script->ReadSubExpr();
+    stream->WriteBytes(&value, bytes);
     return ScriptValue(stream);
 }
 
 int CDSScript::OpStrmRead(CDSScript* script) {
     IDSStream* stream = script->ReadPointer<IDSStream>();
     int value = 0;
-    int size = script->ReadSubExpr();
-    stream->ReadBytes(&value, size);
+    uint bytes = script->ReadSubExpr();
+    stream->ReadBytes(&value, bytes);
     return value;
 }
 
@@ -408,7 +408,7 @@ int CDSScript::Run(uint target, int argumentCount, int* args) {
     if (total)
         current.slots = static_cast<int*>(_alloca(total * sizeof(int)));
     if (argumentCount)
-        memcpy(current.slots + current.localCount, args, argumentCount * sizeof(int));
+        memcpy(current.Arguments(), args, argumentCount * sizeof(int));
     current.previous = frame;
     frame = &current;
     try {

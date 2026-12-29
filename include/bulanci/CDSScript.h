@@ -19,6 +19,8 @@ private:
         int* slots;
         int result;
         Frame* previous;
+
+        int* Arguments() const { return slots + localCount; }
     };
 
     uint pc;
@@ -59,6 +61,8 @@ public:
     uchar ReadU8();
     int ReadSubExpr();
     uchar ReadByteExpr() { return static_cast<uchar>(ReadSubExpr()); }
+    bool ReadBoolExpr() { return ReadSubExpr() != 0; }
+    uint ReadResourceId() { return static_cast<uint>(ReadI32()); }
 
     template<class T>
     T* ReadPointer() {
