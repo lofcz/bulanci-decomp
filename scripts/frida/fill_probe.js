@@ -119,10 +119,12 @@ Interceptor.attach(at(0x429930), {
     }
 });
 
-Interceptor.attach(at(0x42bb58), {
-    onEnter() {
-        if (!capture || owner !== this.threadId) return;
-        if (this.context.eax.toInt32() < 0) throw Error('Presentation failed');
+// Observe the call to HandleBlitResult at function entry. A hook on the
+// caller's return path can perturb the saved registers in FlushDirtyRects.
+Interceptor.attach(at(0x42a550), {
+    onEnter(args) {
+        if (!capture || owner !== this.threadId || !this.returnAddress.equals(at(0x42bb60))) return;
+        if (args[0].toInt32() < 0) throw Error('Presentation failed');
         send({cases, compared, live: functions.reduce((n, f) => n + f.calls, 0),
               frame: Checksum.compute('sha256', capture)}, capture);
         capture = null;
