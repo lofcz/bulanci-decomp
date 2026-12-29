@@ -1,9 +1,9 @@
 #ifndef _C_MINA
 #define _C_MINA
 
-#include <globals.h>
+#include "CGameView.h"
 
-class CMina {
+class CMina : public CGameView {
 public:
 	// !DECL 0x00416790 BEGIN
 	/* 416790 */ uchar CMina_RenderAnimFrame(char param_1);
@@ -65,8 +65,11 @@ public:
 	// !DECL 0x0041cce0 BEGIN
 	/* 41CCE0 */ uchar InitMine(int param_1);
 	// !DECL 0x0041cce0 END
+	// !DECL 0x0041e070 BEGIN
+	/* 41E070 */ bool ExplodeMine();
+	// !DECL 0x0041e070 END
 	// !DECL 0x0041efb0 BEGIN
-	/* 41EFB0 */ uchar CExplosion_OnEvent(short param_1, uint param_2, uint* param_3);
+	/* 41EFB0 */ void OnEvent(ushort message, uint first, uint* second);
 	// !DECL 0x0041efb0 END
 };
 

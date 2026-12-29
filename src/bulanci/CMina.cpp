@@ -104,6 +104,16 @@ uchar CMina::InitMine(int param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0041efb0 BEGIN
 /* 41EFB0-41EFD4 00024 */
-uchar CMina::CExplosion_OnEvent(short param_1, uint param_2, uint* param_3) { STUB_BODY(); return 0; }
+void CMina::OnEvent(ushort message, uint first, uint* second) {
+    switch (message) {
+    case 0xf2:
+        ExplodeMine();
+        break;
+    case 0xf3:
+        break;
+    default:
+        CGameView_OnEvent(static_cast<short>(message), first, second);
+    }
+}
 // !FUNC 0x0041efb0 END
 
