@@ -85,9 +85,6 @@ public:
     static void* __cdecl CreateObject();
     // !DECL 0x0043ca90 END
     bool HasAudioDevice() const { return device != 0; }
-	// !DECL 0x0043a483 BEGIN
-	/* 43A483 */ uchar Catch_0043a483();
-	// !DECL 0x0043a483 END
 	// !DECL 0x0043c8a0 BEGIN
 	/* 43C8A0 */ uchar* CDSDirectSound_GetTypeInfo();
 	// !DECL 0x0043c8a0 END

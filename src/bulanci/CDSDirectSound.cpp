@@ -17,11 +17,6 @@ extern "C" {
 extern CDynPtrArray activePlayers;
 extern CDSDirectSound* currentSound;
 
-// !FUNC 0x0043a483 BEGIN
-/* 43A483-43A493 00010 */
-uchar CDSDirectSound::Catch_0043a483() { STUB_BODY(); return 0; }
-// !FUNC 0x0043a483 END
-
 // !FUNC 0x0043c8a0 BEGIN
 /* 43C8A0-43C8A6 00006 */
 uchar* CDSDirectSound::CDSDirectSound_GetTypeInfo() {
