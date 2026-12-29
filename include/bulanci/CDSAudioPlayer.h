@@ -57,6 +57,7 @@ public:
     uchar* GetInterfaceTypeInfo();
     CDSObject* GetOwner();
     void Release();
+    bool IsActive() const { return active != 0; }
     int GetVolumePercent() const { return volume; }
     void ClearReceiver() { receiver = 0; }
 

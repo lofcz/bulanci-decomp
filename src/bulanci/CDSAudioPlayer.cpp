@@ -253,7 +253,7 @@ void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, I
     if (channelId)
         options |= 0x80;
 
-    _Globals::CDSObject_AddRef(source);
+    source->AddRef();
     if (input.source)
         input.source->Release();
     input.source = source;
