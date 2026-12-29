@@ -2,12 +2,12 @@
 
 // !FUNC 0x00408f50 BEGIN
 /* 408F50-408F84 00034 */
-void CScoreItem::Deserialize(int* param_1) { STUB_BODY(); }
+void CScoreItem::Deserialize(IDSStream* stream) { STUB_BODY(); }
 // !FUNC 0x00408f50 END
 
 // !FUNC 0x00408f90 BEGIN
 /* 408F90-408FC4 00034 */
-void CScoreItem::Serialize(int* param_1) { STUB_BODY(); }
+void CScoreItem::Serialize(IDSStream* stream) { STUB_BODY(); }
 // !FUNC 0x00408f90 END
 
 // !FUNC 0x004093a0 BEGIN

@@ -5,16 +5,17 @@
 #include "CDsString.h"
 
 class CScoreItem : public CDSChained {
+    friend class CLevelScore;
     CDsString name;
     int kills;
     int deaths;
 
 public:
 	// !DECL 0x00408f50 BEGIN
-	/* 408F50 */ void Deserialize(int* param_1);
+	/* 408F50 */ void Deserialize(IDSStream* stream);
 	// !DECL 0x00408f50 END
 	// !DECL 0x00408f90 BEGIN
-	/* 408F90 */ void Serialize(int* param_1);
+	/* 408F90 */ void Serialize(IDSStream* stream);
 	// !DECL 0x00408f90 END
 	// !DECL 0x004093a0 BEGIN
 	/* 4093A0 */ virtual char** GetObjectClassTable();
