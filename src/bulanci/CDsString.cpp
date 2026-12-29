@@ -5,7 +5,6 @@
 #include "Runtime.h"
 #include "IDSStream.h"
 #include <string.h>
-#include <stdarg.h>
 
 extern "C" {
     __declspec(dllimport) DWORD __stdcall FormatMessageW(DWORD flags, const void* source,
@@ -25,7 +24,7 @@ inline uint ThreadCodePage() {
 }
 
 inline CDsString::CDsString(int capacity, int length)
-    : data(reinterpret_cast<wchar_t*>(_Globals::CDsString_AllocWide(capacity, length))) {}
+    : data(Allocate(capacity, length)) {}
 
 inline CDsString::StringBytes::StringBytes(uint length) {
     data = static_cast<char*>(reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_MallocOrThrow(length));
@@ -63,12 +62,63 @@ void CDsString::Header::Release() {
 }
 // !FUNC 0x0042d2d0 END
 
+// !FUNC 0x0042d350 BEGIN
+wchar_t* CDsString::Header::Allocate(int capacity, int length) {
+    if (!capacity)
+        return 0;
+    Header* block = static_cast<Header*>(reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_MallocOrThrow(
+        sizeof(Header) + (capacity + 1) * sizeof(wchar_t)));
+    block->capacity = capacity;
+    block->references = 1;
+    block->length = length;
+    wchar_t* text = reinterpret_cast<wchar_t*>(block + 1);
+    text[length] = 0;
+    return text;
+}
+// !FUNC 0x0042d350 END
+
+// !FUNC 0x0042d390 BEGIN
+wchar_t* CDsString::Allocate(int capacity, int length) {
+    return Header::Allocate(capacity, length);
+}
+// !FUNC 0x0042d390 END
+
+// !FUNC 0x0042d3a0 BEGIN
+wchar_t* CDsString::Copy(const wchar_t* source, int capacity, int length) {
+    wchar_t* text = Header::Allocate(capacity, capacity);
+    if (source && length)
+        memcpy(text, source, length * sizeof(wchar_t));
+    return text;
+}
+// !FUNC 0x0042d3a0 END
+
+// !FUNC 0x0042d3e0 BEGIN
+void CDsString::Header::SetLength(int count) {
+    length = count;
+    reinterpret_cast<wchar_t*>(this + 1)[count] = 0;
+}
+// !FUNC 0x0042d3e0 END
+
+// !FUNC 0x0042d710 BEGIN
+CDsString& CDsString::FormatV(const wchar_t* format, va_list& args) {
+    wchar_t text[0x4000];
+    Runtime::MSVCRT::_vswprintf(text, const_cast<wchar_t*>(format), reinterpret_cast<int>(args));
+    Assign(text);
+    return *this;
+}
+// !FUNC 0x0042d710 END
+
+// !FUNC 0x0042d8a0 BEGIN
+CDsString& CDsString::Assign(long value) {
+    return Format(L"%ld", value);
+}
+// !FUNC 0x0042d8a0 END
+
 // !FUNC 0x0042d770 BEGIN
 CDsString& CDsString::Format(const wchar_t* format, ...) {
     va_list args;
     va_start(args, format);
-    reinterpret_cast<_Globals*>(this)->CDsStringVsprintfToStackBuffer(
-        const_cast<wchar_t*>(format), reinterpret_cast<uint*>(&args));
+    FormatV(format, args);
     va_end(args);
     return *this;
 }
@@ -112,7 +162,7 @@ CDsString& CDsString::Read(IDSStream* stream) {
         return Clear();
     if (data && length <= header()->capacity && header()->references == 1) {
         stream->ReadBytes(data, length * sizeof(wchar_t));
-        reinterpret_cast<_Globals*>(header())->CDsStringSetLengthAndTerminate(length);
+        header()->SetLength(length);
     } else {
         CDsString replacement(length, length);
         stream->ReadBytes(replacement.data, length * sizeof(wchar_t));
@@ -125,9 +175,8 @@ CDsString& CDsString::Read(IDSStream* stream) {
 // !FUNC 0x0042d850 BEGIN
 void CDsString::EnsureUnique() {
     if (data && header()->references != 1) {
-        wchar_t* replacement = reinterpret_cast<wchar_t*>(_Globals::CDsStringAllocAndCopyWide(
-            data, header()->capacity, header()->length));
-        reinterpret_cast<_Globals*>(reinterpret_cast<Header*>(replacement) - 1)->CDsStringSetLengthAndTerminate(Length());
+        wchar_t* replacement = Copy(data, header()->capacity, header()->length);
+        (reinterpret_cast<Header*>(replacement) - 1)->SetLength(Length());
         header()->Release();
         data = replacement;
     }
@@ -138,7 +187,7 @@ void CDsString::EnsureUnique() {
 CDsString& CDsString::Clear() {
     if (data) {
         EnsureUnique();
-        reinterpret_cast<_Globals*>(header())->CDsStringSetLengthAndTerminate(0);
+        header()->SetLength(0);
     }
     return *this;
 }
@@ -165,7 +214,7 @@ CDsString& CDsString::operator=(const CDsString& other) {
     if (data && length <= header()->capacity && header()->references == 1) {
         if (length)
             memmove(data, other.data, length * sizeof(wchar_t));
-        reinterpret_cast<_Globals*>(header())->CDsStringSetLengthAndTerminate(length);
+        header()->SetLength(length);
     } else {
         if (other.data)
             ++other.header()->references;
@@ -182,10 +231,9 @@ CDsString& CDsString::Assign(const wchar_t* text) {
     if (data && length <= header()->capacity && header()->references == 1) {
         if (length)
             memcpy(data, text, length * sizeof(wchar_t));
-        reinterpret_cast<_Globals*>(header())->CDsStringSetLengthAndTerminate(length);
+        header()->SetLength(length);
     } else {
-        wchar_t* replacement = reinterpret_cast<wchar_t*>(_Globals::CDsStringAllocAndCopyWide(
-            const_cast<wchar_t*>(text), length, length));
+        wchar_t* replacement = Copy(text, length, length);
         release();
         data = replacement;
     }
@@ -214,7 +262,7 @@ CDsString CDsString::Substring(int start, int count) const {
         count = length - start;
     CDsString result;
     if (count > 0)
-        result.data = reinterpret_cast<wchar_t*>(_Globals::CDsStringAllocAndCopyWide(data + start, count, count));
+        result.data = Copy(data + start, count, count);
     return result;
 }
 // !FUNC 0x0042d7f0 END

@@ -2,6 +2,7 @@
 #define BULANCI_CDS_STRING_H
 
 #include <globals.h>
+#include <stdarg.h>
 
 class IDSStream;
 
@@ -10,6 +11,12 @@ class CDsString {
         int length;
         int capacity;
         int references;
+// !DECL 0x0042d350 BEGIN
+        static wchar_t* Allocate(int capacity, int length);
+// !DECL 0x0042d350 END
+// !DECL 0x0042d3e0 BEGIN
+        void SetLength(int length);
+// !DECL 0x0042d3e0 END
 // !DECL 0x0042d2d0 BEGIN
         void Release();
 // !DECL 0x0042d2d0 END
@@ -27,6 +34,15 @@ class CDsString {
     };
 
     Header* header() const { return reinterpret_cast<Header*>(data) - 1; }
+// !DECL 0x0042d390 BEGIN
+    static wchar_t* Allocate(int capacity, int length);
+// !DECL 0x0042d390 END
+// !DECL 0x0042d3a0 BEGIN
+    static wchar_t* Copy(const wchar_t* source, int capacity, int length);
+// !DECL 0x0042d3a0 END
+// !DECL 0x0042d710 BEGIN
+    CDsString& FormatV(const wchar_t* format, va_list& args);
+// !DECL 0x0042d710 END
     CDsString(int capacity, int length);
     void release() { if (data) header()->Release(); }
 public:
@@ -80,6 +96,9 @@ public:
 // !DECL 0x0042d510 BEGIN
     CDsString& Assign(const wchar_t* text);
 // !DECL 0x0042d510 END
+// !DECL 0x0042d8a0 BEGIN
+    CDsString& Assign(long value);
+// !DECL 0x0042d8a0 END
 // !DECL 0x0042d7b0 BEGIN
     int FindLast(wchar_t character, int start) const;
 // !DECL 0x0042d7b0 END
