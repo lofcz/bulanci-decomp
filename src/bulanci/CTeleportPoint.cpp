@@ -6,42 +6,39 @@
 #include "SequenceRef.h"
 
 // !FUNC 0x0047bde0 BEGIN
-ClassRegEntry teleportPointClass(0x811, &DAT_004b3768, CTeleportPoint::CreateObject);
+ClassRegEntry teleportPointClass(CTeleportPoint::ClassId, &DAT_004b3768, CTeleportPoint::CreateObject);
 // !FUNC 0x0047bde0 END
 
 // !FUNC 0x0047e2e0 BEGIN
-// VC8 generates the cleanup for teleportPointClass.
 // !FUNC 0x0047e2e0 END
 
 // !FUNC 0x0041a920 BEGIN
-/* 41A920-41A965 00045 */
 CTeleportPoint::CTeleportPoint() {}
 // !FUNC 0x0041a920 END
 
 // !FUNC 0x0041a970 BEGIN
-/* 41A970-41A976 00006 */
 ClassRegEntry* CTeleportPoint::GetObjectClassTable() {
     return &teleportPointClass;
 }
 // !FUNC 0x0041a970 END
 
 // !FUNC 0x0041bd20 BEGIN
-/* 41BD20-41BD87 00067 */
 void* __cdecl CTeleportPoint::CreateObject() {
     return new CTeleportPoint;
 }
 // !FUNC 0x0041bd20 END
 
 // !FUNC 0x0041c9a0 BEGIN
-/* 41C9A0-41CB62 001C2 */
 CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
     : target(actor), centerOnTarget(center) {
-    SequenceRef animation(static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x10130, 0));
+    enum { TeleportSequence = 0x10130, PortalDepth = -11 };
+    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    SequenceRef animation(resources->GetResource(TeleportSequence, NULL));
     BindSequence(animation.source);
-    SetTrack(0, 1, 0);
+    SetTrack(0, 1, NULL);
     CDSRect area(0, 0, 0, 0);
     target->GetWorldCollisionRect(&area);
-    SetDepthOffset(-11);
+    SetDepthOffset(PortalDepth);
     int dx = (Width() - (area.right - area.left)) / 2;
     int dy = (Height() - (area.bottom - area.top)) / 2;
     if (centerOnTarget) {
@@ -53,15 +50,14 @@ CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
     }
     area.MoveTo(CDSImage::Point(bounds.left + dx, bounds.top + dy));
     collision = area;
-    active = 1;
+    active = true;
 }
 // !FUNC 0x0041c9a0 END
 
 // !FUNC 0x0041fed0 BEGIN
-/* 41FED0-41FF8E 000BE */
 void CTeleportPoint::OnFrameTime(CDSImage::Raster*, ushort time) {
     if (centerOnTarget) {
-        if (time != 0xffff || gaming->MissingFlags(Modal))
+        if (time != ODSImage::EndOfTrack || gaming->MissingFlags(Modal))
             return;
         target->FinishTeleport();
     } else if (time == 0) {
@@ -70,10 +66,9 @@ void CTeleportPoint::OnFrameTime(CDSImage::Raster*, ushort time) {
         target->GetWorldCollisionRect(&actor);
         int x = target->GetBounds().left - actor.left + destination.left;
         int y = target->GetBounds().top - actor.top + destination.top;
-        active = 0;
+        active = false;
         target->SetPosition(x, y);
         target->UpdateFacingAxisAfterTeleport();
     }
 }
 // !FUNC 0x0041fed0 END
-
