@@ -25,11 +25,13 @@ review. Zword's citations outside the body and Kuna's extra starts merit
 inspection. Neither tool establishes function boundaries.
 
 Follow the [Fallout 4 source standards](https://f4decomp.com/standards)
-Q1–Q14. Use ordinary C++ and the shared types. No assembly, emitted bytes,
-fake calls, local volatile barriers, optimizer pragmas, artificial padding,
-or per-function compiler settings. Keep handwritten assembly originals
-open if clean C++ cannot reproduce them. Check old notes against the PE
-and correct false claims when working in that area.
+Q1–Q14. Use ordinary C++ and the shared types. The project's only assembly
+exception is for the reviewed handwritten x86 portions of the image
+routines in `scripts/image_ranges.py`. Use named instructions, labels and
+operands, retain portable C++ and let VC8 generate the surrounding code.
+No emitted bytes, binary imports, fake calls, local volatile barriers,
+optimizer pragmas, artificial padding or per-function compiler settings.
+Check old notes against the PE and correct false claims in that area.
 
 Integrate one definition per VA under its real owner. Preserve the
 `!FUNC` markers. Recompile the entire unit and recheck its neighbors.

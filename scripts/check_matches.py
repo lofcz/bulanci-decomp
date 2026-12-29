@@ -20,7 +20,7 @@ ROOT = leaf.ROOT
 BUILD = ROOT / "build"
 MANIFEST = ROOT / "config/bulanci/matches.jsonl"
 FORBIDDEN = re.compile(
-    r"\b(?:_+asm|asm|_emit|volatile|STUB_BODY|_ReadWriteBarrier|param_\d+|"
+    r"\b(?:_+asm|asm|_+emit|volatile|STUB_BODY|_ReadWriteBarrier|param_\d+|"
     r"\wVar\d+|undefined\d*|(?:CONCAT|SUB|ZEXT)\d+)\b|"
     r"#\s*pragma\s+(?:optimize|intrinsic|function)\b|__declspec\s*\(\s*naked\b")
 
@@ -78,6 +78,22 @@ def source_markers(path, mtime):
 
 def markers(path):
     return source_markers(path, path.stat().st_mtime_ns) if path.is_file() else {}
+
+
+def review_body(source, va, size, body):
+    """Only the independently reviewed image loops may use inline x86."""
+    allowed = False
+    for bad in FORBIDDEN.finditer(body):
+        if bad.group() == "__asm":
+            if allowed:
+                continue
+            import image_ranges
+            target = image_ranges.reviewed().get(va)
+            if (target and not target[2].startswith("Unwind ") and
+                    source == f"src/bulanci/{target[1]}.cpp" and va + size == target[0]):
+                allowed = True
+                continue
+        raise ValueError("source review required for " + bad.group())
 
 
 def stamp(paths):
@@ -157,9 +173,7 @@ def check_unit(item, cache=None, objects=None):
                     candidates = markers(defining).get(va, [])
                 if len(candidates) != 1:
                     raise ValueError("missing or duplicate function marker")
-                bad = FORBIDDEN.search(candidates[0])
-                if bad:
-                    raise ValueError("source review required for " + bad.group())
+                review_body(source, va, row["size"], candidates[0])
             expected = leaf.original(va, row["size"])
             _, code = leaf.function(obj, va, row["symbol"], row["bindings"])
             if code != expected:

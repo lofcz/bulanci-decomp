@@ -1,0 +1,27 @@
+"""Static source review remains separate from the byte comparison."""
+import unittest
+
+from check_matches import review_body
+
+
+class ReviewTest(unittest.TestCase):
+    def test_x86_requires_an_entire_reviewed_image_function(self):
+        unit = "src/bulanci/CDSFlxFile.cpp"
+        body = "__asm { lodsb }"
+        review_body(unit, 0x432740, 56, body)
+        for source, va, size in ((unit, 0x432740, 55), (unit, 0x432741, 55),
+                                 ("src/bulanci/CGame.cpp", 0x432740, 56),
+                                 ("src/bulanci/CDSJpegImage.cpp", 0x479a90, 40)):
+            with self.assertRaisesRegex(ValueError, "source review"):
+                review_body(source, va, size, body)
+
+    def test_reviewed_x86_cannot_hide_other_disallowed_constructs(self):
+        for extra in ("_emit 0x90", "__emit 0x90", "volatile int x", "STUB_BODY()",
+                      "__declspec(naked)", "#pragma optimize"):
+            with self.assertRaisesRegex(ValueError, "source review"):
+                review_body("src/bulanci/CDSFlxFile.cpp", 0x432740, 56,
+                            "__asm { lodsb } " + extra)
+
+
+if __name__ == "__main__":
+    unittest.main()

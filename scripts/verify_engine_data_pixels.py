@@ -1,7 +1,7 @@
 """Retail pixel callbacks used by the direct raster tests and VC8 data audit.
 
-Addresses identify entry points only. The retail routines have
-different code from the C++ templates. No code bytes are credited here.
+Addresses identify entry points only. The match ledger verifies the full
+code of each specialization separately from the table relocations.
 """
 import struct
 
