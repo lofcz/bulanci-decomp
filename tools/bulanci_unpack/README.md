@@ -63,9 +63,7 @@ silently skipped.
 ```
 +0    uint32  magic = 'GZIP' (0x50495A47)
 +4    int64   dirOff  (offset relative to container start)
-+12   ...     N back-to-back 32 KiB-uncompressed chunks; each chunk is
-              stored as a zlib deflate stream (with 0x78 0xDA header) if it
-              compresses smaller than 32 KiB, otherwise raw uncompressed bytes.
++12   ...     N consecutive blocks of up to 32 KiB each
 
 @dirOff
       int64   uncompressedSize    (total inflated payload bytes)
@@ -74,7 +72,14 @@ silently skipped.
               chunk_offsets[0]   == 12      (= first chunk position)
               chunk_offsets[N]   == dirOff  (= one past the last chunk)
               chunk_size[n]      = chunk_offsets[n+1] - chunk_offsets[n]
+              decoded_size[n]    = min(32768, uncompressedSize - 32768*n)
 ```
+
+The reader copies a block directly when its stored and decoded lengths
+match. Otherwise it decompresses the block with zlib. The final block
+can be short and uncompressed, as in Bulánci 1.00 and Combat Pillows 1.4.
+The game's writer uses compression below an 80% size ratio. The editor
+uses it whenever the compressed block is smaller.
 
 For the `bulanci.exe` container, the start offset is the end of the last PE
 section's raw data (the standard PE overlay convention).

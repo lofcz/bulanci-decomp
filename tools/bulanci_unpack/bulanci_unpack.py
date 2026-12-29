@@ -192,16 +192,19 @@ def decompress_container(buf: bytes, start: int) -> Tuple[bytes, ContainerInfo]:
         a = chunk_offsets[n]
         b = chunk_offsets[n + 1]
         size = b - a
+        expected = min(CHUNK_SIZE, uncompressed_size - n * CHUNK_SIZE)
         if size <= 0 or size > CHUNK_SIZE:
             raise ValueError(f"Bad chunk[{n}] size {size}")
         chunk_bytes = bytes(buf[start + a : start + b])
-        if size < CHUNK_SIZE:
+        if size == expected:
+            inflated = chunk_bytes
+        else:
             try:
                 inflated = zlib.decompress(chunk_bytes)
             except zlib.error as exc:
                 raise ValueError(f"Inflate failed at chunk {n}: {exc}") from exc
-        else:
-            inflated = chunk_bytes
+            if len(inflated) != expected:
+                raise ValueError(f"Inflated chunk {n} has {len(inflated)} bytes, expected {expected}")
         out.extend(inflated)
 
     if len(out) != uncompressed_size:
