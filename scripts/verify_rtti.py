@@ -6,7 +6,7 @@ import struct
 from collections import Counter
 
 import verify_crt
-from eh.coff import parse
+from eh.coff import MetadataDefinitions, parse
 from eh.owners import verify_owners
 from eh.pe_rtti import build_index
 from eh.rtti import verify_hierarchy, verify_rtti
@@ -124,24 +124,10 @@ def _unique(nodes, reserved):
 
 def _conflicts(units):
     """A differing COMDAT disqualifies every graph using it, in either TU order."""
-    signatures = {}
-    conflicts = set()
+    definitions = MetadataDefinitions("??_R", "??_7")
     for obj in units:
-        coff = parse(obj)
-        for sym in coff.symbols.values():
-            if sym.section <= 0 or not sym.name.startswith(("??_R", "??_7")):
-                continue
-            sec = coff.sections[sym.section]
-            signature = (
-                sec.name,
-                sec.selection,
-                sym.value,
-                sec.data,
-                tuple(sorted((r.offset, r.type, r.symbol.name) for r in sec.relocations)),
-            )
-            if signatures.setdefault(sym.name, signature) != signature:
-                conflicts.add(sym.name)
-    return conflicts
+        definitions.collect(parse(obj))
+    return definitions.conflicts
 
 
 def verify_all(rows, objects, trusted=None, *, reserved=()):

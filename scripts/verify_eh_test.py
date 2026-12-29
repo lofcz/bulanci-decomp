@@ -57,6 +57,34 @@ class CoverageTest(unittest.TestCase):
             self.assertEqual(result["throws"][va][0]["status"], "blocked")
         self.assertFalse(any(s["kind"] == "ThrowInfo" for s in result["sections"]))
 
+    def test_conflicting_definition_invalidates_other_units_throws_and_catches(self):
+        manifest = check_matches.submissions()
+        catch, first, second = 0x401AF0, 0x401D80, 0x4127D0
+        rows = {va: manifest[va] for va in (catch, first, second)}
+        sources = {r["source"] for r in rows.values()}
+        full = {va: r for va, r in manifest.items() if r["source"] in sources}
+        objects = {}
+        self.assertEqual(check_matches.verify(full, jobs=2, objects=objects), {})
+        baseline = verify_all(rows, objects)
+        self.assertEqual(baseline["rows"][catch]["status"], "exact")
+        self.assertTrue(all(baseline["throws"][va][0]["status"] == "exact" for va in (first, second)))
+
+        # Both units emit the same descriptor. A successful replay of the
+        # first unit cannot tell us which copy the linker selected.
+        name = "??_R0PAVCDSException@@@8"
+        source = rows[second]["source"]
+        obj = bytearray(objects[source])
+        sec = coff.parse(obj).symbol(name).section
+        offset, = struct.unpack_from("<I", obj, 20 + 40 * (sec - 1) + 20)
+        obj[offset + 8] ^= 1
+        for order in (rows, dict(reversed(rows.items()))):
+            report = verify_all(order, {**objects, source: bytes(obj)})
+            self.assertEqual(report["conflicting_definitions"], [name])
+            self.assertEqual(report["rows"][catch]["status"], "blocked")
+            for va in (first, second):
+                self.assertTrue(all(g["status"] == "blocked" for g in report["throws"][va]))
+            self.assertEqual(report["sections"], [])
+
     def test_shared_metadata_and_overlap(self):
         rows = {va: {"size": 8} for va in (100, 200)}
         owners = {va: {"status": "none"} for va in rows}

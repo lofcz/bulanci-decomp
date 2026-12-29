@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 
 import match_leaf as leaf
-from eh.coff import parse
+from eh.coff import MetadataDefinitions, parse
 from eh.destructors import folds
 from eh.funcinfo import PEReader, iter_func_infos
 from eh.runtime import archive_helpers, verified_bindings
@@ -160,17 +160,17 @@ def prove_tables(fi, off, sec, owner, primary, code, bases, trusted):
     need(not fields, "missing xdata relocation")
 
 
-def verify_owner(obj, row, trusted):
+def verify_owner(obj, row, trusted, *, conflicts=()):
     """Use one normalized, previously verified row. Only caller-approved external VAs."""
     ans = {"status": "blocked", "sections": [], "reason": "", "owner": row["symbol"], "va": row["va"]}
     try:
-        _verify(obj, row, trusted, ans)
+        _verify(obj, row, trusted, ans, conflicts)
     except (ValueError, KeyError, IndexError, struct.error, OverflowError, TypeError) as e:
         ans["reason"] = str(e)
     return ans
 
 
-def _verify(obj, row, trusted, ans):
+def _verify(obj, row, trusted, ans, conflicts):
     va = number(row["va"])
     name = row["symbol"]
     bind = {k: number(v) for k, v in row["bindings"].items()}
@@ -264,6 +264,7 @@ def _verify(obj, row, trusted, ans):
     if catches:
         trusted = trusted.copy()
         for symbol in catches:
+            need(symbol not in conflicts, "inconsistent catch descriptor " + symbol)
             address = locate_catch(obj, symbol)
             need(trusted.setdefault(symbol, address) == address, "conflicting catch descriptor")
             need(bind.get(symbol, address) == address, "parent catch conflict")
@@ -323,7 +324,7 @@ def verified_parent(obj, r):
     return list(sites(c.sections[owner.section]))
 
 
-def check_throws(obj, r, refs, trusted):
+def check_throws(obj, r, refs, trusted, *, conflicts=()):
     out = []
     roots = [a for a in refs if a.symbol.name.startswith("__TI")]
     if not roots:
@@ -346,6 +347,8 @@ def check_throws(obj, r, refs, trusted):
                 "bad throw relocation",
             )
             graph = locate_throw(obj, sym, trusted)
+            for node in graph:
+                need(node["symbol"] not in conflicts, "inconsistent throw metadata " + node["symbol"])
             need(
                 graph[0]["va"] == r["bindings"][sym] and graph[0]["section"] == rel.symbol.section,
                 "throw root conflicts with parent",
@@ -412,6 +415,8 @@ def verify_all(rows, objects, trusted=None):
         by_tu[r["source"]].append(r)
     results = {}
     valid = {}
+    units = {}
+    definitions = MetadataDefinitions("__TI", "__CT", "??_R0")
     for src, group in by_tu.items():
         try:
             obj = objects(src) if callable(objects) else objects[src]
@@ -426,6 +431,9 @@ def verify_all(rows, objects, trusted=None):
                 need(owner.storage in (2, 3) and owner.type == 32, "invalid owner")
                 if owner.storage == 2:
                     need(trust.setdefault(r["symbol"], key) == key, "trusted owner conflict")
+                if src not in units:
+                    units[src] = obj
+                    definitions.collect(parsed(obj))
                 valid[key] = (obj, r, refs)
             except (ValueError, KeyError, IndexError, struct.error) as e:
                 results[key] = {
@@ -439,18 +447,18 @@ def verify_all(rows, objects, trusted=None):
     # independent owners, throw graph bindings, or additional code coverage.
     aliases = folds(
         {va: r for va, (_, r, _) in valid.items()},
-        {r["source"]: obj for obj, r, _ in valid.values()},
+        units,
         trust,
     )
     comparisons = trust | {name: trust[owner] for name, owner in aliases.items()}
     throws = {}
     for key, (obj, r, refs) in valid.items():
-        result = results[key] = verify_owner(obj, r, comparisons)
+        result = results[key] = verify_owner(obj, r, comparisons, conflicts=definitions.conflicts)
         if result["status"] == "exact":
             used = result["sections"][0]["externals"].keys() & aliases.keys()
             if used:
                 result["folded"] = {name: aliases[name] for name in sorted(used)}
-        graphs = check_throws(obj, r, refs, trust)
+        graphs = check_throws(obj, r, refs, trust, conflicts=definitions.conflicts)
         if graphs:
             throws[key] = graphs
     sections = unique_sections(rows, results, throws)
@@ -465,6 +473,7 @@ def verify_all(rows, objects, trusted=None):
     }
     return {
         "summary": summary,
+        "conflicting_definitions": sorted(definitions.conflicts),
         "rows": results,
         "throws": throws,
         "sections": sections,

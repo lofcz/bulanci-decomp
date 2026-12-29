@@ -56,6 +56,28 @@ class Coff:
         return matches[0]
 
 
+class MetadataDefinitions:
+    """Detect incompatible copies of a named COMDAT across compiled units."""
+
+    def __init__(self, *prefixes):
+        self.prefixes = prefixes
+        self.signatures = {}
+        self.conflicts = set()
+
+    def collect(self, coff):
+        for sym in coff.symbols.values():
+            if sym.section <= 0 or not sym.name.startswith(self.prefixes):
+                continue
+            sec = coff.sections[sym.section]
+            # Compare decorated relocation targets, never TU-local indices.
+            signature = (
+                sec.name, sec.selection, sec.flags, sym.value, sym.type, sym.storage, sec.data,
+                tuple(sorted((r.offset, r.type, r.symbol.name) for r in sec.relocations)),
+            )
+            if self.signatures.setdefault(sym.name, signature) != signature:
+                self.conflicts.add(sym.name)
+
+
 def parse(obj: bytes) -> Coff:
     """Parse metadata only. Uninitialized sections have empty data and a size."""
     def require(start, length, what):
