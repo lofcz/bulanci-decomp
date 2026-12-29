@@ -1,22 +1,24 @@
 #ifndef _C_D_S_G_ZIP_STREAM_DATA
 #define _C_D_S_G_ZIP_STREAM_DATA
 
-#include <globals.h>
+#include "IDSInterface.h"
 
-class CDSGZipStreamData {
+class CDSGZipStreamData : public CDSObject::VirtualBase, public IDSReferenced {
+	longlong size;
+	uint blockCount;
+	longlong* offsets;
 public:
+	virtual void ReleaseObject();
+	virtual uchar* GetInterfaceTypeInfo();
+	virtual CDSObject* GetOwner();
+	virtual void Release();
 	// !DECL 0x00434fa0 BEGIN
-	/* 434FA0 */ uchar* CDSGZipStreamData_GetTypeInfo();
+	/* 434FA0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00434fa0 END
-	// !DECL 0x00434fb0 BEGIN
-	/* 434FB0 */ uchar CDSGZipStreamData_ScalarDeletingDtor_thunk_Sub4(uchar param_1);
-	// !DECL 0x00434fb0 END
 	// !DECL 0x00434fc0 BEGIN
-	/* 434FC0 */ void CDSGZipStreamData_dtor(void* param_1);
+	/* 434FC0 */ virtual ~CDSGZipStreamData();
 	// !DECL 0x00434fc0 END
-	// !DECL 0x00435030 BEGIN
-	/* 435030 */ void* CDSGZipStreamData_ScalarDeletingDtor(uchar param_1);
-	// !DECL 0x00435030 END
 };
+STATIC_ASSERT(sizeof(CDSGZipStreamData) == 0x20);
 
 #endif
