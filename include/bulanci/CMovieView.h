@@ -3,10 +3,11 @@
 
 #include "CDSBitmap.h"
 #include "CDSAudioVideoPlayer.h"
+#include "CDSDsmFile.h"
 
 class CMovieView : public CDSBitmap {
     struct MovieRef {
-        CDSObject::VirtualBase* resource;
+        CDSDsmFile* resource;
 
         MovieRef() : resource(0) {}
         void Clear();

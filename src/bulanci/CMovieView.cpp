@@ -85,7 +85,7 @@ CMovieView::CMovieView(int x, int y, uint fallbackImageId, uint imageId, uint mo
         CDSRegisteredObject* movieResource = resources->GetResource(movieId, 0);
         if (movie.resource)
             movie.resource->ReleaseObject();
-        movie.resource = reinterpret_cast<CDSObject::VirtualBase*>(movieResource);
+        movie.resource = reinterpret_cast<CDSDsmFile*>(movieResource);
     } catch (CDSException* error) {
         error->objectVtable->release(error);
         poster.Clear();
