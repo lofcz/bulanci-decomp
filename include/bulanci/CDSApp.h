@@ -4,6 +4,8 @@
 #include <globals.h>
 #include "CDSView.h"
 #include "CDSBackBuffer.h"
+#include "CDSClassRegistry.h"
+#include "IDSStorage.h"
 
 #pragma pack(push, 1)
 struct tWAVEFORMATEX {
@@ -28,7 +30,12 @@ class CDSApp : public CDSView {
         int count;
         int growth;
     };
-    uchar unknown68[0x78 - 0x68];
+    uchar unknown68[0x70 - 0x68];
+public:
+    typedef IDSStorage ResourceProvider;
+    ResourceProvider* resources;
+private:
+    uchar unknown74[0x78 - 0x74];
     DrawSurface* primarySurface;
     CDSBackBuffer backBuffer;
     uchar unknownCC[0xf0 - 0xcc];
@@ -43,6 +50,10 @@ private:
     uchar unknown200[0x254 - 0x200];
     DirtyRectList pendingRects;
     DirtyRectList dirtyRects;
+    bool active;
+    bool flushDirtyRects;
+    uint unknown278;
+    CDSView* pendingChild;
 
 public:
 	// !DECL 0x004033a0 BEGIN

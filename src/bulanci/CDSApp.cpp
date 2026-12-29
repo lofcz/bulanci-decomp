@@ -6,6 +6,7 @@
 extern "C" __declspec(dllimport) DWORD __stdcall timeGetTime();
 STATIC_ASSERT(sizeof(CDSView) == 0x68);
 STATIC_ASSERT(sizeof(CDSBackBuffer) == 0x50);
+STATIC_ASSERT(sizeof(CDSApp) == 0x280);
 STATIC_ASSERT(sizeof(tWAVEFORMATEX) == 18);
 // !PROLOGUE END
 
