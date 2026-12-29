@@ -1,7 +1,7 @@
 {
 const site = address => Process.mainModule.base.add(address - 0x400000);
 const interfaces = new Map(), casts = {}, tints = {};
-let step = 0, mainThread, defaults = 0, savedOffset, written;
+let step = 0, mainThread, defaults = 0, savedOffset, written, failedName;
 
 function watch(name, fields = []) {
     const n = ++step;
@@ -69,7 +69,7 @@ Interceptor.attach(site(0x402680), {
     },
     onLeave() {
         if (config.fields === "registry") watch("CDSClassRegistry");
-        send({event: "fields", casts, tints, defaults, savedOffset, written, descriptors: [...interfaces.keys()]});
+        send({event: "fields", casts, tints, defaults, savedOffset, written, failedName, descriptors: [...interfaces.keys()]});
     }
 });
 
@@ -83,7 +83,7 @@ case "menu": {
     lifetime("CAdvertising", 0x40e5f0, 0x401a10,
         [view, ["reserved", 0x88], ["dismissBlocked", 0x8c, 1]]);
     lifetime("CExitDlg", 0x411b50, 0x401910,
-        [view, ["animation", 0x70], ["reserved[0]", 0x74], ["reserved[1]", 0x78]]);
+        [view, ["animation", 0x70], ["reserved", 0x74], ["startsLeftLabel", 0x78]]);
     let start, exit;
     Interceptor.attach(site(0x40c650), {onEnter() { start = body; }});
     Interceptor.attach(site(0x411b50), {onEnter() { exit = body; }});
@@ -111,7 +111,8 @@ case "actor":
     break;
 case "arena":
     lifetime("CStartGame2", 0x4104f0, 0x40bb90, [
-        view, ["levels", 0xb4], ["duplicateSerialPending", 0xbc, 1], ["reservedFlag", 0xbd, 1]
+        view, ["levels", 0xb4], ["duplicateSerialWarningPending", 0xbc, 1],
+        ["duplicateSerialBroadcastPending", 0xbd, 1]
     ]);
     lifetime("CGaming", 0x41ff90, 0x41b850, [
         ["reservedValue", 0x30c], ["reservedText", 0x310],
@@ -133,6 +134,15 @@ case "settings":
         ["passThroughSetting.low", 0x302, 2], ["passThroughSetting.high", 0x304, 2], ["historyPage.low", 0x306, 2]
     ]);
     Interceptor.attach(site(0x40a290), {onEnter() { defaults++; }});
+    Interceptor.attach(site(0x435265), function () {
+        const {ebx, ecx, edx, esp} = this.context;
+        if (esp.add(12).readPointer().equals(site(0x42e37b))) {
+            const requested = ebx.toUInt32();
+            const offset = ecx.toUInt32() - requested;
+            const available = edx.add(0x10).readU64().toNumber() - offset;
+            failedName = {offset, requested, available};
+        }
+    });
     Interceptor.attach(site(0x409e14), function () {
         const stream = this.context.ecx.add(0x18).readPointer();
         savedOffset = stream.add(0x10).readU64().toNumber();

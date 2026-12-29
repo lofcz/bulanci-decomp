@@ -47,6 +47,11 @@ def probe():
     if seed.exists():
         with winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, registry) as key:
             winreg.SetValueEx(key, "Config", 0, winreg.REG_BINARY, seed.read_bytes())
+    if (work / "previous").exists():
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, registry) as key:
+            data, kind = winreg.QueryValueEx(key, "Config")
+            if kind != winreg.REG_BINARY or data != (work / "previous").read_bytes():
+                raise ValueError("the prior game save is missing or changed")
     display_loop.run_process(work)
     if json.loads((work / "options.json").read_text())["fields"] != "settings":
         return
@@ -86,7 +91,7 @@ def profile(blob, marker=None):
     return data, offset
 
 
-def validate(case, watches, trace, expected_frames):
+def validate(case, watches, trace, expected_frames, training):
     if [r["name"] for r in watches] != list(CASES[case]):
         raise ValueError(f"{case}: incomplete object lifetimes")
     for record in watches:
@@ -105,9 +110,11 @@ def validate(case, watches, trace, expected_frames):
     frames = [r for r in trace if "sha256" in r]
     if len(frames) < 2 or len({r["sha256"] for r in frames}) < 2:
         raise ValueError("missing or static displayed frames")
-    if case != "menu" and len(frames) != expected_frames:
+    if len(frames) != expected_frames:
         raise ValueError("incomplete frame replay")
-    if "gameplay" in frames[-1]:
+    if training:
+        if not all("gameplay" in frame for frame in frames):
+            raise ValueError("missing gameplay frames")
         play = frames[-1]["gameplay"]
         if not (play["pressed"] and play["released"] and play["player"] and play["bullet"]):
             raise ValueError("missing input or projectile coverage")
@@ -128,6 +135,10 @@ def run(work, output, case, label, image, training, seed=None):
     import field_watch
 
     print(f"Watching {label}", flush=True)
+    previous = work / "previous"
+    previous.unlink(missing_ok=True)
+    if seed is None and (work / "saved").exists():
+        (work / "saved").rename(previous)
     for path in [*work.glob("watch-*.json"), *work.glob("armed-*"), work / "seed",
                  work / "saved", work / "trace.json"]:
         path.unlink(missing_ok=True)
@@ -157,7 +168,7 @@ def run(work, output, case, label, image, training, seed=None):
     finally:
         subprocess.run(["wineserver", "-w"], env=env, check=True, timeout=30)
     trace = json.loads((work / "trace.json").read_text())
-    result = validate(case, watches, trace, options["frames"])
+    result = validate(case, watches, trace, options["frames"], training)
     result["sha256"] = options["sha256"]
     result["training"] = training
     for row in watches:
@@ -184,7 +195,14 @@ def settings(work, output, reference, exact):
         return blob
 
     defaults = replay("factory", reference)
-    replay("reload", exact)
+    reloaded = replay("reload", exact)
+    if defaults != reloaded or not all(results[key]["defaults"] == 1 for key in ("factory", "reload")):
+        raise ValueError("expected the original factory settings on both launches")
+    failure = results["reload"].get("failedName")
+    if not failure or failure["requested"] <= failure["available"]:
+        raise ValueError("missing the narrow name read failure on reload")
+    print(f"  Name read failed at {failure['offset']} with {failure['requested']} bytes "
+          f"requested and {failure['available']} remaining")
     saved = []
     for name, image, value in (("control", reference, 0), ("marker", exact, MARKER)):
         raw, _ = profile(defaults, value)

@@ -36,11 +36,11 @@ class Samples(unittest.TestCase):
 
     def test_missing_lifetime_or_constructor_only_control_is_inconclusive(self):
         with self.assertRaisesRegex(ValueError, "lifetimes"):
-            trace.validate("app", [], [], 2)
+            trace.validate("app", [], [], 2, True)
         for hits in ({}, {"0x42b314": 1}):
             record = dict(name="CDSApp", begin=0, end=2, fields={"mouseIndex": dict(nextPC=hits)})
             with self.assertRaisesRegex(ValueError, "independent accesses"):
-                trace.validate("app", [record], [], 2)
+                trace.validate("app", [record], [], 2, True)
 
 
 class Config(unittest.TestCase):
