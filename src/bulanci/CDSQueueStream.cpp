@@ -1,4 +1,5 @@
 #include "CDSQueueStream.h"
+#include "CDSException.h"
 #include "CDSMemQueue.h"
 #include "_Globals.h"
 #include <string.h>
@@ -21,7 +22,7 @@ void CDSQueueStream::AttachQueue(CDSMemQueue* source, int size, int offset) {
         origin = offset;
         position = 0;
         flags = 7;
-    } catch (...) {
+    } catch (CDSException*) {
         Close();
         throw;
     }
