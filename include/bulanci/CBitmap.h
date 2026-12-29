@@ -9,6 +9,9 @@ protected:
     CBitmap();
     virtual ~CBitmap();
 public:
+    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSObject* GetOwner();
+    virtual void ReleaseObject();
 	// !DECL 0x00418260 BEGIN
 	/* 418260 */ uchar CLevelScript_FireOnBitmapEvt_FromView(int param_1, ushort param_2);
 	// !DECL 0x00418260 END
