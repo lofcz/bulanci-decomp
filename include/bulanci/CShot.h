@@ -18,6 +18,7 @@ public:
 	// !DECL 0x00417030 BEGIN
 	/* 417030 */ CShot();
 	// !DECL 0x00417030 END
+	bool IsExpired() const { return expired; }
 	virtual uchar* GetInterfaceTypeInfo();
 	virtual CDSObject* GetOwner();
 	virtual void ReleaseObject();
