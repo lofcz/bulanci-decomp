@@ -33,3 +33,10 @@ CDsString CListBoxItem::GetItemText() const {
     return text;
 }
 // !FUNC 0x00404c80 END
+
+// !FUNC 0x00406690 BEGIN
+/* 406690-4066B3 00023 */
+void* CListBoxItem::CreateObject() {
+    return new CListBoxItem;
+}
+// !FUNC 0x00406690 END

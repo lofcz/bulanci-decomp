@@ -8,6 +8,11 @@ class CListBoxItem : public CItemInfo {
     CDsString text;
 
 public:
+    CListBoxItem() {}
+
+    // !DECL 0x00406690 BEGIN
+    /* 406690 */ static void* CreateObject();
+    // !DECL 0x00406690 END
     const wchar_t* Text() const { return text.Data(); }
 
 	// !DECL 0x00404c80 BEGIN

@@ -6,6 +6,11 @@
 
 class CSessionItem : public CListBoxItem {
 public:
+    CSessionItem() {}
+
+    // !DECL 0x0040e880 BEGIN
+    /* 40E880 */ static void* CreateObject();
+    // !DECL 0x0040e880 END
 	// src: REASONED Session enumeration copies the instance GUID after the label.
 	GUID sessionGuid;
 	// !DECL 0x0040b770 BEGIN

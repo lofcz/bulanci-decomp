@@ -15,3 +15,10 @@ CSessionItem::CSessionItem(const CDSDirectPlay::Session* session)
 }
 // !FUNC 0x0040e8b0 END
 
+
+// !FUNC 0x0040e880 BEGIN
+/* 40E880-40E8A3 00023 */
+void* CSessionItem::CreateObject() {
+    return new CSessionItem;
+}
+// !FUNC 0x0040e880 END
