@@ -65,6 +65,7 @@ private:
     const wchar_t* WindowClassName() const {
         return applicationName.Data() ? applicationName.Data() : emptyAppText;
     }
+    void InvalidateScreen() { Invalidate(&bounds, true); }
     static uchar KeyMask(bool systemKey) { return KeyDown + systemKey; }
 
 public:
@@ -138,7 +139,7 @@ public:
     void FlushDirtyRects();
     void FlushDirtyRectsIfFlagged();
     void RenderFrame();
-    virtual void Invalidate(const RECT* rect, bool erase);
+    virtual void Invalidate(const RECT* rect = NULL, bool erase = false);
     void FrameBody();
     void PollEventsAndRunFrame();
     static void AssignResourceIndexSlot(int index, CDSObject* resource);

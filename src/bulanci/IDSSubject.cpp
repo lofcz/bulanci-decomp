@@ -17,10 +17,7 @@ void IDSSubject::BroadcastEvent(ushort message, uint first, uint second, IDSEven
     int count = observers.size;
     if (count) {
         CDSEventRecord event;
-        event.category = CDSEventRecord::Notify;
-        event.message = message;
-        event.first = first;
-        event.second = second;
+        event.SetMessage(CDSEventRecord::Notify, message, first, second);
         for (int i = 0; i < count; ++i) {
             IDSEventHandler* handler = static_cast<IDSEventHandler*>(observers[i]);
             if (handler != exclude)

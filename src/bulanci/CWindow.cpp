@@ -1,4 +1,4 @@
-#include "CControls.h"
+#include "CWindow.h"
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
 

@@ -232,7 +232,7 @@ CDSApp::CDSApp(const wchar_t* name, const wchar_t* registryKey)
 }
 
 void CDSApp::MergeDirtyRect(DirtyRectList* list, const RECT* area) {
-    CDSRect clipped(area->left, area->top, area->right, area->bottom);
+    CDSRect clipped(*area);
     clipped.Intersect(bounds);
     if (clipped.IsEmpty())
         return;
@@ -309,7 +309,7 @@ void CDSApp::OnActivateApp(bool activate) {
         return;
     appActive = activate;
     if (appActive) {
-        Invalidate(&bounds, true);
+        InvalidateScreen();
         PostEvent(CDSEventRecord::Broadcast, CDSEventRecord::AppActivated, 0, 0);
     } else {
         PostEvent(CDSEventRecord::Broadcast, CDSEventRecord::AppDeactivated, 0, 0);
@@ -357,7 +357,7 @@ bool CDSApp::HandleBlitResult(HRESULT result) {
     if (result == DDERR_WASSTILLDRAWING)
         return true;
     if (result == DDERR_SURFACELOST && !RestoreLostSurfaces())
-        Invalidate(&bounds, true);
+        InvalidateScreen();
     return true;
 }
 
@@ -458,7 +458,7 @@ void CDSApp::RenderFrame() {
 }
 
 void CDSApp::Invalidate(const RECT* rect, bool erase) {
-    if (appActive && (erase || (viewFlags & Active)))
+    if (appActive && CanInvalidate(erase))
         QueueDirtyRect(rect ? rect : &bounds);
 }
 
@@ -776,7 +776,7 @@ void CDSApp::ResizeClientAndDisplayMode(
     backBuffer.RebuildSurface();
     renderClip = bounds;
     screenBounds = bounds;
-    Invalidate(&bounds, true);
+    InvalidateScreen();
 }
 
 void CDSApp::SetWindowed(bool enabled) {
@@ -826,7 +826,7 @@ BOOL CDSApp::WndProcDispatch(UINT message, WPARAM wParam, LPARAM lParam) {
         break;
     case WM_PAINT:
         if (appActive)
-            Invalidate(&bounds, true);
+            InvalidateScreen();
         break;
     case WM_SETCURSOR:
         SetCursor(NULL);

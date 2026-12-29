@@ -131,10 +131,7 @@ bool IDSEventHandler::SendEvent(CDSEventRecord::Category category, ushort messag
     if (!AcceptsEvent(category))
         return false;
     CDSEventRecord event;
-    event.category = category;
-    event.message = message;
-    event.first = first;
-    event.second = second;
+    event.SetMessage(category, message, first, second);
     event.target = this;
     HandleEvent(&event);
     return true;
@@ -162,11 +159,8 @@ bool IDSEventHandler::PostEvent(CDSEventRecord::Category category, ushort messag
     if (!AcceptsEvent(category))
         return false;
     CDSEventRecord event;
-    event.category = category;
-    event.message = message;
-    event.first = first;
+    event.SetMessage(category, message, first, second);
     event.target = this;
-    event.second = second;
     return eventQueue->Push(&event);
 }
 

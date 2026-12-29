@@ -31,12 +31,9 @@ void CDSView::SetActive(bool active) {
     else
         viewFlags &= ~Active;
 
-    CDSView* child = GetFirstChild();
-    while (child) {
-        if (child->viewFlags & Visible)
+    for (CDSView* child = GetFirstChild(); child; child = child->GetNextSibling())
+        if (child->IsVisible())
             child->SetActive(active);
-        child = child->GetNextSibling();
-    }
 }
 
 bool CDSView::Enable() {
@@ -44,7 +41,7 @@ bool CDSView::Enable() {
         viewFlags &= ~Disabled;
         if (viewFlags & Active) {
             UpdateFocusOnShow();
-            Invalidate(NULL, false);
+            Invalidate();
         }
         return true;
     }
@@ -56,7 +53,7 @@ bool CDSView::Disable() {
         viewFlags |= Disabled;
         if (viewFlags & Active) {
             UpdateMouseAfterHide();
-            Invalidate(NULL, false);
+            Invalidate();
         }
         return true;
     }
@@ -70,7 +67,7 @@ void CDSView::Show() {
             SetActive(true);
             if (!(viewFlags & Disabled))
                 UpdateFocusOnShow();
-            Invalidate(NULL, false);
+            Invalidate();
         }
     }
 }

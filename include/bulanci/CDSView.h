@@ -31,7 +31,7 @@ public:
     virtual uint GetCursor(const IDSImage::Point* point);
     virtual bool HitTest(const IDSImage::Point* point);
     virtual bool AdaptDisplayRect(CDSRect* rect);
-    virtual void Invalidate(const RECT* rect, bool erase);
+    virtual void Invalidate(const RECT* rect = NULL, bool erase = false);
     virtual void ComputeAnchoredRect(CDSRect* area, const CDSRect::Size& delta);
     virtual void SetBounds(CDSRect* rect);
     virtual void GetSizeLimits(CDSRect::Size& minimum, CDSRect::Size& maximum);
@@ -99,7 +99,14 @@ protected:
     CDSView* focusedChild;
     CDSChain children;
 
+    bool CanInvalidate(bool erase) const { return erase || (viewFlags & Active); }
+
 private:
+    bool CanReceiveFocus() const {
+        return (options & Focusable) && (viewFlags & (Visible | Disabled)) == Visible;
+    }
+    bool CanReceiveMouse() const { return (viewFlags & (Active | Disabled)) == Active; }
+
     struct SizeLimits {
         CDSRect::Size minimum, maximum;
         SizeLimits() {

@@ -15,7 +15,8 @@ struct CDSEventRecord {
         AllEvents = KeyboardEvents | MouseEvents | Command | Notify | Broadcast
     };
     enum CommandId {
-        NoCommand = 0, CloseMask = 0x8000, Accept = 0x8002, Cancel = 0x8003, Quit = 0x8004
+        NoCommand = 0, CloseMask = 0x8000,
+        Accept = CloseMask | 2, Cancel = CloseMask | 3, Quit = CloseMask | 4
     };
     enum Notification {
         FocusGained = 2, FocusLost = 3, ValidateFocus = 4,
@@ -39,6 +40,8 @@ struct CDSEventRecord {
             IDSImage::Point mouse;
         };
     };
+
+    void SetMessage(Category type, ushort id, uint firstValue, uint secondValue);
 
     static uint SenderData(const void* sender) { return reinterpret_cast<uint>(sender); }
 
@@ -83,3 +86,10 @@ public:
     bool PostEvent(CDSEventRecord::Category category, ushort message, uint first, uint second);
     bool PostEvent(CDSEventRecord* event);
 };
+
+inline void CDSEventRecord::SetMessage(Category type, ushort id, uint firstValue, uint secondValue) {
+    category = type;
+    message = id;
+    first = firstValue;
+    second = secondValue;
+}
