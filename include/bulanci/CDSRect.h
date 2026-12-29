@@ -25,6 +25,7 @@ public:
 		long x, y;
 		void Set(long left, long top) { x = left; y = top; }
 		void Set(const Corner& point) { x = point.x; y = point.y; }
+		void Offset(int dx, int dy) { x += dx; y += dy; }
 		bool operator==(const Corner& point) const { return x == point.x && y == point.y; }
 	};
 	Corner& TopLeft() { return *reinterpret_cast<Corner*>(&left); }
@@ -78,13 +79,9 @@ public:
 	void SetSize(const Point& size) {
 		SetCorner(left + size.x, top + size.y);
 	}
-	static void OffsetPoint(long& px, long& py, int x, int y) {
-		px += x;
-		py += y;
-	}
 	void Offset(int x, int y) {
-		OffsetPoint(left, top, x, y);
-		OffsetPoint(right, bottom, x, y);
+		TopLeft().Offset(x, y);
+		BottomRight().Offset(x, y);
 	}
 	// !DECL 0x00404730 BEGIN
 	/* 404730 */ bool Overlaps(const RECT& other) const;
