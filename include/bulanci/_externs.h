@@ -11,7 +11,16 @@
 #define BULANCI_EXTERNS_H
 
 #ifdef __cplusplus
+class CDSPtrSlotVec;
+class CDSUpdatedItemRegistry;
+class CDSView;
+class _Globals;
 extern "C" {
+#else
+typedef struct CDSPtrSlotVec CDSPtrSlotVec;
+typedef struct CDSUpdatedItemRegistry CDSUpdatedItemRegistry;
+typedef struct CDSView CDSView;
+typedef struct _Globals _Globals;
 #endif
 
 /* DAT_ (657) */
@@ -468,10 +477,10 @@ extern unsigned char DAT_004b3b20;
 extern unsigned char DAT_004b3b34;
 extern unsigned char DAT_004b3b54;
 extern unsigned char DAT_004b3b74;
-extern unsigned char DAT_004b3b88;
-extern unsigned char DAT_004b3b8c;
+extern CDSView* DAT_004b3b88;
+extern CDSView* DAT_004b3b8c;
 extern unsigned char DAT_004b3b90;
-extern unsigned char DAT_004b3b94;
+extern unsigned int DAT_004b3b94;
 extern unsigned char DAT_004b3b9c;
 extern unsigned char DAT_004b3ba0;
 extern unsigned char DAT_004b3ba4;
@@ -482,13 +491,13 @@ extern unsigned int DAT_004b3bdc;
 extern unsigned char DAT_004b3be0;
 extern unsigned char DAT_004b7be0;
 extern unsigned char DAT_004b7be4;
-extern unsigned char DAT_004b7be8;
-extern unsigned char DAT_004b7bec;
-extern unsigned char DAT_004b7bf0;
+extern CDSUpdatedItemRegistry* DAT_004b7be8;
+extern unsigned int DAT_004b7bec;
+extern _Globals* DAT_004b7bf0;
 extern unsigned char DAT_004b7bf4;
-extern unsigned char DAT_004b7bf8;
+extern unsigned int DAT_004b7bf8;
 extern unsigned char DAT_004b7bfc;
-extern unsigned char DAT_004b7c10;
+extern CDSPtrSlotVec DAT_004b7c10;
 extern unsigned char DAT_004b7c14;
 extern unsigned char DAT_004b7c20;
 extern unsigned char DAT_004b7c28;
@@ -562,7 +571,7 @@ extern unsigned char DAT_004b847c;
 extern unsigned char DAT_004b84a8;
 extern unsigned char DAT_004b84bc;
 extern unsigned char DAT_004b84c0;
-extern unsigned char DAT_004b84f8;
+extern void* DAT_004b84f8;
 extern unsigned char DAT_004b84fc;
 extern unsigned char DAT_004b8510;
 extern unsigned char DAT_004b853c;

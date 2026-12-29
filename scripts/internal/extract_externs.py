@@ -50,7 +50,16 @@ HEADER = """\
 #define BULANCI_EXTERNS_H
 
 #ifdef __cplusplus
+class CDSPtrSlotVec;
+class CDSUpdatedItemRegistry;
+class CDSView;
+class _Globals;
 extern "C" {
+#else
+typedef struct CDSPtrSlotVec CDSPtrSlotVec;
+typedef struct CDSUpdatedItemRegistry CDSUpdatedItemRegistry;
+typedef struct CDSView CDSView;
+typedef struct _Globals _Globals;
 #endif
 
 """
@@ -69,9 +78,23 @@ DECLARATIONS = {
     # Sound indices selected by CBulanek at 4166B0 and 416690.
     "DAT_004aef88": "unsigned int DAT_004aef88[]",
     "DAT_004aefa8": "unsigned int DAT_004aefa8[]",
+    # View focus state in 42C960, 42C990 and 42CFF0.
+    "DAT_004b3b88": "CDSView* DAT_004b3b88",
+    "DAT_004b3b8c": "CDSView* DAT_004b3b8c",
+    "DAT_004b3b94": "unsigned int DAT_004b3b94",
     # Elapsed and starting ticks initialized in CDSApp at 42E770.
     "DAT_004b3bd8": "unsigned int DAT_004b3bd8",
     "DAT_004b3bdc": "unsigned int DAT_004b3bdc",
+    # Scheduler registry and task count.
+    "DAT_004b7be8": "CDSUpdatedItemRegistry* DAT_004b7be8",
+    "DAT_004b7bec": "unsigned int DAT_004b7bec",
+    # The event queue receives posted records at 42F390.
+    "DAT_004b7bf0": "_Globals* DAT_004b7bf0",
+    # Resource slots and count in 42F4B0 and 42F530.
+    "DAT_004b7bf8": "unsigned int DAT_004b7bf8",
+    "DAT_004b7c10": "CDSPtrSlotVec DAT_004b7c10",
+    # Allocated lookup table released at 4465B0.
+    "DAT_004b84f8": "void* DAT_004b84f8",
 }
 
 
