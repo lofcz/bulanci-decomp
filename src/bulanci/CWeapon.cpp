@@ -74,7 +74,7 @@ void CWeapon::SetFacing(uchar direction) {
 }
 
 void CWeapon::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions) {
-    origin = regions->position;
+    frameAnchor = regions->position;
 }
 
 void CWeapon::StartBurst() {

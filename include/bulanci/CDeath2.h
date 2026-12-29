@@ -7,7 +7,7 @@ class CGaming;
 
 class CDeath2 : public CAnim {
     const CBulanek* actor;
-    CDSImage::Point origin;
+    CDSImage::Point frameAnchor;
 
 public:
     enum { ClassId = 0x81e };

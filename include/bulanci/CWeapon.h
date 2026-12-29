@@ -25,7 +25,7 @@ private:
     CDSImage::RasterRef currentImage;
     CBulanek* owner;
     CGaming* gaming;
-    CDSImage::Point origin;
+    CDSImage::Point frameAnchor;
     Kind kind;
     CDSImage::RasterRef weaponIcon;
     CDSImage::RasterRef ammoIcon;

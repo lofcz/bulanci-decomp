@@ -111,8 +111,8 @@ private:
     CWeapon* weapon;
     CDeath* death;
     CDeath2* risingGhost;
-    CDSImage::Point origin;
-    CDSImage::Point collisionOffset;
+    CDSImage::Point frameAnchor;
+    CDSImage::Point bodyOffset;
     CDSImage::Point weaponOffset;
     uchar ammo[CWeapon::KindCount];
     uchar reloadProgress;
@@ -124,8 +124,8 @@ private:
     int opacity;
     uchar lastAttacker;
     int previousFacing;
-    CDSImage::Point previousBodyOrigin;
-    CDSImage::Point previousWeaponOrigin;
+    CDSImage::Point reservedPoint;
+    CDSImage::Point previousWeaponAnchor;
     CDSImage::Point movement;
     CDSImage::Raster* previousWeaponImage;
     bool updatingWeapon;

@@ -30,7 +30,7 @@ void CDeath::OnDirty(CDSImage::Raster* image, const RECT* areas, uint count) {
 }
 
 void CDeath::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions) {
-    origin = regions->position;
+    frameAnchor = regions->position;
 }
 
 void CDeath::OnFrameMarker(CDSImage::Raster*, ushort) {
@@ -92,9 +92,9 @@ void CDeath::BindAnimation() {
     BindSequence(sequence);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
     CGame::BuildPlayerPalette(GetImage()->GetPaletteEntries(), actor->GetColor());
-    CDSImage::Point anchor;
-    actor->GetAnimationAnchor(&anchor);
-    bounds.MoveTo(CDSImage::Point(anchor.x - origin.x, anchor.y - origin.y));
+    CDSImage::Point actorAnchor;
+    actor->GetAnimationAnchor(&actorAnchor);
+    bounds.MoveTo(CDSImage::Point(actorAnchor.x - frameAnchor.x, actorAnchor.y - frameAnchor.y));
     SetDepthOffset(actor->GetDrawDepth() - bounds.bottom);
     CDSRect area(0, 0, 0, 0);
     actor->GetWorldCollisionRect(&area);

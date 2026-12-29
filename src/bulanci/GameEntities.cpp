@@ -212,7 +212,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     teleporting = false;
     game = session;
     bounds.SetOrigin(0, 0);
-    collisionOffset.Set(0, 0);
+    bodyOffset.Set(0, 0);
     movement.Set(0, 0);
     opacity = FullOpacityPercent;
 
@@ -223,8 +223,8 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     previousWeaponImage = NULL;
     death = NULL;
     risingGhost = NULL;
-    previousWeaponOrigin.Set(0, 0);
-    previousBodyOrigin.Set(0, 0);
+    previousWeaponAnchor.Set(0, 0);
+    reservedPoint.Set(0, 0);
     previousFacing = direction;
     lastAttacker = GameSlot::None;
     facingAxis = 0;

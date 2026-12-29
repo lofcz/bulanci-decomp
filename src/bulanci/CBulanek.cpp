@@ -49,12 +49,12 @@ CDSInterfaceLink CBulanek::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
 void CBulanek::SyncWeaponFrame() {
     if (!weapon)
         return;
-    if (previousWeaponOrigin.x == weapon->origin.x && previousWeaponOrigin.y == weapon->origin.y &&
+    if (previousWeaponAnchor.x == weapon->frameAnchor.x && previousWeaponAnchor.y == weapon->frameAnchor.y &&
         previousWeaponImage == weapon->currentImage) {
         Invalidate(NULL, false);
         return;
     }
-    previousWeaponOrigin = weapon->origin;
+    previousWeaponAnchor = weapon->frameAnchor;
     previousWeaponImage = weapon->currentImage;
     if (!updatingWeapon)
         StepMovementAndCollision();
@@ -100,8 +100,8 @@ uint CBulanek::GetHitQuipSlot() const {
 }
 
 void CBulanek::GetAnimationAnchor(CDSImage::Point* result) const {
-    result->x = collisionOffset.x + origin.x + bounds.left;
-    result->y = collisionOffset.y + origin.y + bounds.top;
+    result->x = bodyOffset.x + frameAnchor.x + bounds.left;
+    result->y = bodyOffset.y + frameAnchor.y + bounds.top;
 }
 
 void CBulanek::RefreshHudWeaponStrip() {
@@ -155,7 +155,7 @@ uchar CBulanek::GetCurrentWeaponAmmo() const {
 
 void CBulanek::CopyCollisionRectLocal(RECT* rect) const {
     collision.CopyTo(*rect);
-    TranslateRect(rect, collisionOffset);
+    TranslateRect(rect, bodyOffset);
 }
 
 RECT* CBulanek::OffsetCollisionRectByFacing(const RECT* origin, RECT* rect, int direction) const {
@@ -245,7 +245,7 @@ void CBulanek::Render() {
         break;
     }
 
-    body.topLeft.Set(screenBounds.left + collisionOffset.x, screenBounds.top + collisionOffset.y);
+    body.topLeft.Set(screenBounds.left + bodyOffset.x, screenBounds.top + bodyOffset.y);
     body.SetSize(image->dimensions.x, image->dimensions.y);
     canvas->BlitDispatch(body.AsRect(), image, NULL, &options);
 
@@ -270,7 +270,7 @@ void CBulanek::OnMove(CDSImage::Raster*, const CDSImage::Point* delta) {
 }
 
 void CBulanek::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions) {
-    origin = regions->position;
+    frameAnchor = regions->position;
 }
 
 void CBulanek::SnapPositionToFacingAxis() {
@@ -370,7 +370,7 @@ bool CBulanek::CheckSlotMaskCollisions(uint mask, int direction) {
 
 int CBulanek::GetDrawDepth() const {
     RECT rect = collision;
-    TranslateRect(&rect, collisionOffset);
+    TranslateRect(&rect, bodyOffset);
     OffsetCollisionRectByFacing(&bounds, &rect, GetFacing());
     return rect.bottom;
 }
@@ -523,22 +523,22 @@ bool CBulanek::StepMovementAndCollision() {
     CDSRect bodyRect(0, 0, bodySize.x, bodySize.y);
     CDSRect composite(0, 0, 0, 0);
     CDSRect previousCollision(0, 0, 0, 0);
-    bodyRect.Offset(weapon->origin.x - origin.x, weapon->origin.y - origin.y);
+    bodyRect.Offset(weapon->frameAnchor.x - frameAnchor.x, weapon->frameAnchor.y - frameAnchor.y);
     composite = frameBounds;
     composite.Union(bodyRect);
 
-    CDSImage::Point nextOffset(bodyRect.left - composite.left, bodyRect.top - composite.top);
+    CDSImage::Point nextBodyOffset(bodyRect.left - composite.left, bodyRect.top - composite.top);
     weaponOffset.Set(-composite.left, -composite.top);
     CDSImage::Point position;
-    position.y = bounds.top + collisionOffset.y + movement.y - nextOffset.y;
-    position.x = bounds.left + collisionOffset.x + movement.x - nextOffset.x;
+    position.y = bounds.top + bodyOffset.y + movement.y - nextBodyOffset.y;
+    position.x = bounds.left + bodyOffset.x + movement.x - nextBodyOffset.x;
     const int bottom = composite.bottom - composite.top + position.y;
     const int right = composite.right - composite.left + position.x;
     composite.BottomRight().Set(right, bottom);
     composite.SetOrigin(position);
 
     CopyCollisionRectLocal(&previousCollision);
-    collisionOffset = nextOffset;
+    bodyOffset = nextBodyOffset;
     movement.Set(0, 0);
     CopyCollisionRectLocal(&frameBounds);
     OffsetCollisionRectByFacing(&bounds, &previousCollision, previousFacing);

@@ -10,7 +10,7 @@ class CDeath : public CAnim {
     int hitDirection;
     int collisionEndFrame;
     bool blastDeath;
-    CDSImage::Point origin;
+    CDSImage::Point frameAnchor;
 
 public:
     enum { ClassId = 0x7f3 };
