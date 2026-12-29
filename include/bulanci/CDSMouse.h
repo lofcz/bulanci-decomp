@@ -4,7 +4,7 @@
 #include "IDSInterface.h"
 
 // src: RTTI The IDSReferenced base follows the primary mouse interface.
-class CDSMouse : public CDSObject::VirtualBase, public IDSReferenced {
+class CDSMouse : public CDSObject, public IDSReferenced {
 public:
 	virtual CDSObject* GetOwner();
 	virtual void ReleaseObject();

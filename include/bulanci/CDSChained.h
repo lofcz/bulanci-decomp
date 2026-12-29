@@ -5,7 +5,7 @@
 #include "CDSObject.h"
 #include "IDSStreamable.h"
 
-class CDSChained : public CDSObject::VirtualBase, public IDSStreamable {
+class CDSChained : public CDSObject, public IDSStreamable {
 	friend class CDSChain;
 protected:
 	CDSChained* previous;

@@ -15,7 +15,7 @@ public:
     // !DECL 0x00428870 END
 };
 
-class CDSStaticTexts : public CDSObject::VirtualBase, public IDSTexts {
+class CDSStaticTexts : public CDSObject, public IDSTexts {
 public:
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();

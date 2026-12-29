@@ -3,7 +3,7 @@
 
 #include "CDSImage.h"
 
-class CDSJpegImage : public CDSObject::VirtualBase, public IDSImage, public IDSReferenced,
+class CDSJpegImage : public CDSObject, public IDSImage, public IDSReferenced,
                      public IDSStreamable, public IDSResource {
 	int quality;
 public:

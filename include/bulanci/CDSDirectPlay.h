@@ -54,7 +54,7 @@ struct DirectPlayLobby {
     const Methods* methods;
 };
 
-class CDSDirectPlay : public CDSObject::VirtualBase {
+class CDSDirectPlay : public CDSObject {
 public:
     typedef GUID Guid;
     STATIC_ASSERT(sizeof(Guid) == 16);

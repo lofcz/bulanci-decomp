@@ -5,7 +5,7 @@
 #include "CDSGZipStreamData.h"
 #include "CDSHeapBuffer.h"
 
-class CDSGZipStream : public CDSObject::VirtualBase, public IDSReferenced, public IDSStream, public IDSClonable {
+class CDSGZipStream : public CDSObject, public IDSReferenced, public IDSStream, public IDSClonable {
     enum { BlockSize = 32768, CompressedCapacity = BlockSize * 5 / 4 + 12 };
     longlong baseOffset;
     CDSStreamRef stream;

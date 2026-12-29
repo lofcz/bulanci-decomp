@@ -257,7 +257,7 @@ CDSRegisteredObject* CDSResInfo::LoadResource(IDSStream* stream, longlong offset
         }
         content->Deserialize(stream);
     } catch (CDSException*) {
-        object->objectVtable->release(object);
+        object->ReleaseObject();
         throw;
     }
     return object;

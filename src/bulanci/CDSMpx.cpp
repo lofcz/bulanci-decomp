@@ -75,7 +75,7 @@ void* CDSMpx::Open() {
 /* 446B90-446BF9 00069 */
 void CDSMpx::GetSourceInfo() {
     CDSObject* owner = backingStream->GetOwner();
-    ClassRegEntry* type = reinterpret_cast<ClassRegEntry*>(owner->objectVtable->getClassTable(owner));
+    ClassRegEntry* type = reinterpret_cast<ClassRegEntry*>(owner->GetObjectClassTable());
     if (type->id == 0x27)
         return;
 

@@ -5,7 +5,7 @@
 #include "ODSImage.h"
 
 // src: RTTI 481EEC and 481ED4 identify CDSObject and ODSImage.
-class CWeapon : public CDSObject::VirtualBase, public ODSImage {
+class CWeapon : public CDSObject, public ODSImage {
 	friend class CBulanek;
 	friend class CPanel;
 	CDSVideoPlayer player;

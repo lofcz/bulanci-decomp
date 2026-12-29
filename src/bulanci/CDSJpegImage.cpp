@@ -386,7 +386,7 @@ void* CDSJpegImage::AllocatePool(JpegContext* context, int pool, uint bytes) {
             next->available = size - sizeof(PoolBlock);
             next->next = block;
         } catch (CDSException* error) {
-            error->objectVtable->release(error);
+            error->ReleaseObject();
             context->errors->messageCode = 0x36;
             context->errors->parameters[0] = 0;
             context->errors->errorExit(context);
@@ -497,7 +497,7 @@ void CDSJpegImage::InitMemory(JpegContext* context) {
     try {
         memory = static_cast<JpegMemory*>(DAT_004b7c94.Allocate(sizeof(JpegMemory)));
     } catch (CDSException* error) {
-        error->objectVtable->release(error);
+        error->ReleaseObject();
         context->errors->messageCode = 0x36;
         context->errors->parameters[0] = 0;
         context->errors->errorExit(context);

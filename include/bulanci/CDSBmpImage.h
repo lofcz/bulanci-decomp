@@ -3,7 +3,7 @@
 
 #include "CDSImage.h"
 
-class CDSBmpImage : public CDSObject::VirtualBase, public IDSImage, public IDSReferenced,
+class CDSBmpImage : public CDSObject, public IDSImage, public IDSReferenced,
                     public IDSStreamable, public IDSResource {
 public:
 	virtual CDSObject* GetOwner();

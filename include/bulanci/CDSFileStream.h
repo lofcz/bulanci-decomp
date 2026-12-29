@@ -3,7 +3,7 @@
 
 #include "CDSFilterStream.h"
 
-class CDSFileStream : public CDSObject::VirtualBase, public IDSReferenced,
+class CDSFileStream : public CDSObject, public IDSReferenced,
                       public IDSStream, public IDSClonable {
     CDsString name;
     HANDLE handle;

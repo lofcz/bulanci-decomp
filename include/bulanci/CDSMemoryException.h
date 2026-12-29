@@ -18,7 +18,7 @@ public:
     static void* __cdecl CreateObject();
     // !DECL 0x00434aa0 END
 	// !DECL 0x004349c0 BEGIN
-	/* 4349C0 */ wchar_t* CDSMemoryException_What(const wchar_t* format);
+	/* 4349C0 */ virtual const wchar_t* FormatMessage(const wchar_t* format);
 	// !DECL 0x004349c0 END
     // !DECL 0x004349e0 BEGIN
     static void ThrowBadAlloc(uint bytes);
@@ -27,7 +27,7 @@ public:
 	/* 434A70 */ CDSMemoryException() throw();
 	// !DECL 0x00434a70 END
 	// !DECL 0x00434a90 BEGIN
-	/* 434A90 */ uchar* CDSMemoryException_GetClassTable();
+	/* 434A90 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00434a90 END
 };
 STATIC_ASSERT(sizeof(CDSMemoryException) == 0x240);

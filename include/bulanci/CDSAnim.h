@@ -11,7 +11,7 @@ class __declspec(novtable) IDSAnim : public IDSInterface {
     friend class CLevelScript;
 protected:
     IDSBitmap* bitmap;
-    CDSObject::VirtualBase* owner;
+    CDSObject* owner;
     uint playbackFlags;
     CDSVideoPlayer player;
 
@@ -27,7 +27,7 @@ public:
     void BindSequence(IDSVideoSource* source);
     // !DECL 0x00438f90 END
     // !DECL 0x00439270 BEGIN
-    void BindOwner(CDSObject::VirtualBase* object);
+    void BindOwner(CDSObject* object);
     // !DECL 0x00439270 END
     // !DECL 0x004391e0 BEGIN
     void SetTrack(int track, int flags, uint* palette);

@@ -3,7 +3,7 @@
 
 #include "CDSObject.h"
 
-class CItemInfo : public CDSObject::VirtualBase {
+class CItemInfo : public CDSObject {
     friend class CListViewer;
     int index;
     uint associated;

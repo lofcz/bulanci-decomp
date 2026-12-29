@@ -112,7 +112,7 @@ void CPoemScroller::Reset() {
     Scheduler_SuspendSlot(0);
     SetFont(font, 0);
     for (int i = poems.size; i--; )
-        static_cast<CDSObject::VirtualBase*>(poems.entries[i])->ReleaseObject();
+        static_cast<CDSObject*>(poems.entries[i])->ReleaseObject();
     poems.Clear();
 }
 // !FUNC 0x00425060 END

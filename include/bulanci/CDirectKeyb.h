@@ -31,7 +31,7 @@ struct IDirectInputW {
 	} *methods;
 };
 
-class CDirectKeyb : public CDSObject::VirtualBase {
+class CDirectKeyb : public CDSObject {
 	uchar current[256];
 	uchar previous[256];
 	IDirectInputW* directInput;

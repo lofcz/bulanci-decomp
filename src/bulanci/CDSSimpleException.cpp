@@ -13,14 +13,14 @@ ClassRegEntry simpleExceptionClass(6, &DAT_004b81c0, CDSSimpleException::CreateO
 
 // !FUNC 0x00434ac0 BEGIN
 /* 434AC0-434AC6 00006 */
-uchar* CDSSimpleException::CDSSimpleException_GetClassTable() {
-    return reinterpret_cast<uchar*>(&simpleExceptionClass);
+char** CDSSimpleException::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&simpleExceptionClass);
 }
 // !FUNC 0x00434ac0 END
 
 // !FUNC 0x00434ad0 BEGIN
 /* 434AD0-434AD7 00007 */
-const wchar_t* CDSSimpleException::CDSSimpleException_What(const wchar_t* message) {
+const wchar_t* CDSSimpleException::FormatMessage(const wchar_t* message) {
     return message;
 }
 // !FUNC 0x00434ad0 END

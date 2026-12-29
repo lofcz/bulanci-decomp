@@ -7,7 +7,7 @@
 
 struct DirectPlayConnection;
 
-class CDSDirectPlaySender : public CDSObject::VirtualBase, public IDSRunnable {
+class CDSDirectPlaySender : public CDSObject, public IDSRunnable {
     CDSMemQueue queue;
     CDSHeapBuffer scratch;
     uint scratchCapacity;

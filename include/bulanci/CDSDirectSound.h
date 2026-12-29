@@ -55,7 +55,7 @@ struct IDirectSoundBuffer : SoundComObject {
     virtual HRESULT __stdcall Restore() = 0;
 };
 
-class CDSDirectSound : public CDSObject::VirtualBase, public IDSUpdated,
+class CDSDirectSound : public CDSObject, public IDSUpdated,
                        public IDSEventHandler, public IDSRunnable, public CDSDSPtr {
     IDirectSound* device;
     IDirectSoundBuffer* primaryBuffer;

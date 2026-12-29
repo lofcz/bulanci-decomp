@@ -7,7 +7,7 @@
 class IDSEventHandler;
 class IDSVideoSource;
 
-class CDSAudioVideoPlayer : public CDSObject::VirtualBase {
+class CDSAudioVideoPlayer : public CDSObject {
     struct AudioReference {
         CDSAudioPlayer* player;
 

@@ -59,7 +59,7 @@ IDSRunnable::~IDSRunnable() {
         CloseHandle(handle);
     }
     if (exception)
-        exception->objectVtable->release(exception);
+        exception->ReleaseObject();
 }
 // !FUNC 0x00447190 END
 

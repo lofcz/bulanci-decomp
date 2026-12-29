@@ -4,7 +4,7 @@
 #include "IDSStreamable.h"
 #include "CDSHeapBuffer.h"
 
-class CDSScript : public CDSObject::VirtualBase, public IDSStreamable {
+class CDSScript : public CDSObject, public IDSStreamable {
 	struct Frame {
 		uint savedPc;
 		int localCount;

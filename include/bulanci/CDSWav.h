@@ -35,7 +35,7 @@ public:
 	virtual void Close(void* handle) = 0;
 };
 
-class CDSWav : public CDSObject::VirtualBase, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
+class CDSWav : public CDSObject, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
 protected:
 	CDSStreamRef source;
 	longlong sourceOffset;

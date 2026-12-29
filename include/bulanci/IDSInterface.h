@@ -32,8 +32,7 @@ public:
     void ReleaseRef() {
         if (refCount == 1) {
             CDSObject* owner = GetOwner();
-            if (owner)
-                owner->objectVtable->destroy(owner, 1);
+            delete owner;
         } else {
             --refCount;
         }

@@ -6,7 +6,7 @@
 
 extern ClassRegEntry poemClass;
 
-class CPoem : public CDSObject::VirtualBase, public IDSReferenced,
+class CPoem : public CDSObject, public IDSReferenced,
               public IDSResource, public IDSStreamable {
     CDsString text;
 public:

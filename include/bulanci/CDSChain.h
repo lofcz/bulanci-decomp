@@ -4,7 +4,7 @@
 #include <globals.h>
 #include "CDSChained.h"
 
-class CDSChain : public CDSObject::VirtualBase, public IDSStreamable {
+class CDSChain : public CDSObject, public IDSStreamable {
 	CDSChained* last;
 	CDSChained** index;
 	int count;

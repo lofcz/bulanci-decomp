@@ -12,7 +12,7 @@ public:
     virtual CDSObject* Clone() = 0;
 };
 
-class CDSFilterStream : public CDSObject::VirtualBase, public IDSReferenced,
+class CDSFilterStream : public CDSObject, public IDSReferenced,
                         public IDSStream, public IDSClonable {
     longlong position;
     longlong origin;

@@ -32,7 +32,7 @@ public:
 
 STATIC_ASSERT(sizeof(IDSVideoSource) == 0x18);
 
-class CDSFlxFile : public CDSObject::VirtualBase, public IDSVideoSource, public IDSReferenced,
+class CDSFlxFile : public CDSObject, public IDSVideoSource, public IDSReferenced,
                    public IDSStreamable, public IDSResource {
 	struct FrameData {
 		uchar* data;

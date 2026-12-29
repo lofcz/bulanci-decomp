@@ -45,7 +45,7 @@ struct DrawSurface {
 	const Vtable* vtable;
 };
 
-class CDSBackBuffer : public CDSObject::VirtualBase, public CDSImage::Raster {
+class CDSBackBuffer : public CDSObject, public CDSImage::Raster {
 private:
 	DrawSurface* surface;
 public:

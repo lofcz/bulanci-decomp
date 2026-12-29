@@ -3,7 +3,7 @@
 
 #include "CDSMemQueue.h"
 
-class CDSMpxDecoder : public CDSObject::VirtualBase {
+class CDSMpxDecoder : public CDSObject {
 public:
     struct BitCursor {
         const uchar* byte;

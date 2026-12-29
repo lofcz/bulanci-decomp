@@ -202,7 +202,7 @@ public:
 	// !DECL 0x004370b0 END
 };
 
-class CDSImage : public CDSObject::VirtualBase, public IDSImage, public IDSReferenced,
+class CDSImage : public CDSObject, public IDSImage, public IDSReferenced,
                  public IDSStreamable, public IDSResource {
 public:
 	struct RasterRef {

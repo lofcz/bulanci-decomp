@@ -180,7 +180,7 @@ IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnEr
         } catch (CDSException* error) {
             if (throwOnError)
                 throw error;
-            error->objectVtable->release(error);
+            error->ReleaseObject();
         }
         if (!storage)
             return 0;
@@ -206,7 +206,7 @@ IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnEr
     } catch (CDSException* error) {
         if (throwOnError)
             throw error;
-        error->objectVtable->release(error);
+        error->ReleaseObject();
     }
     return 0;
 }
@@ -409,7 +409,7 @@ void CBulanci::OnCreate() {
 /* 402BC0-402C2D 0006D */
 void CBulanci::ReleaseResourceBank(CDSPtrSlotVec* bank) {
     for (uint remaining = bank->count; remaining; ) {
-        CDSObject::VirtualBase* resource = static_cast<CDSObject::VirtualBase*>(bank->entries[--remaining]);
+        CDSObject* resource = static_cast<CDSObject*>(bank->entries[--remaining]);
         if (resource)
             resource->ReleaseObject();
     }
@@ -493,7 +493,7 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
         BulanciRegistry::Key key(0x80000002, *reinterpret_cast<const wchar_t**>(&PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000), 0xf003f);
         key.WriteBinary(*reinterpret_cast<const wchar_t**>(&PTR_u_Config_004ae5e8), &memory);
     } catch (CDSException* error) {
-        error->objectVtable->release(error);
+        error->ReleaseObject();
     }
 }
 // !FUNC 0x00409cd0 END
@@ -630,7 +630,7 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
 		signature = expectedSignature;
 		committed = 1;
 	} catch (CDSException* error) {
-		error->objectVtable->release(error);
+		error->ReleaseObject();
 		InstallFactoryDefaults();
 		hydrated = 1;
 	}
@@ -709,7 +709,7 @@ uint CBulanci::HandleException(CDSException* error) {
         if (CMsgDialog::ShowModal(error->CDSException_GetMessageW()) == 0x8004)
             code = 20;
     }
-    error->objectVtable->release(error);
+    error->ReleaseObject();
     if (code == 20)
         _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(DAT_004b3b8c), 0x100, 0x8004, 0, 0);
     return code;

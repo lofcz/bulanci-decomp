@@ -35,7 +35,7 @@ public:
     }
 };
 
-class CDSAudioPlayer : public CDSObject::VirtualBase, public IDSReferenced, public CDSDSPtr {
+class CDSAudioPlayer : public CDSObject, public IDSReferenced, public CDSDSPtr {
     friend class CGaming;
     friend class CDSDirectSound;
     friend class CDSAudioVideoPlayer;

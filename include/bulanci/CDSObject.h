@@ -5,34 +5,15 @@
 
 class CDSObject {
 public:
-	// Streams combine several virtual interfaces with this primary base.
-	class VirtualBase {
-	public:
-		virtual char** GetObjectClassTable() = 0;
-		virtual ~VirtualBase() {}
-		virtual void ReleaseObject() = 0;
-	};
-
-	struct Vtable {
-		char** (__thiscall *getClassTable)(CDSObject*);
-		void* (__thiscall *destroy)(CDSObject*, uint flags);
-		void (__thiscall *release)(CDSObject*);
-	};
-	const Vtable* objectVtable;
-
 	// !DECL 0x004011e0 BEGIN
-	/* 4011E0 */ char** CDSObject_GetClassTable();
+	/* 4011E0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x004011e0 END
 	// !DECL 0x00403510 BEGIN
-	/* 403510 */ void ResetObjectVtable();
+	/* 403510 */ virtual ~CDSObject() {}
 	// !DECL 0x00403510 END
 	// !DECL 0x004245c0 BEGIN
-	/* 4245C0 */ void CDSObject_ReleaseViaVtable();
+	/* 4245C0 */ virtual void ReleaseObject();
 	// !DECL 0x004245c0 END
-
-
 };
-
-extern "C" const CDSObject::Vtable CDSObject_vftable;
 
 #endif

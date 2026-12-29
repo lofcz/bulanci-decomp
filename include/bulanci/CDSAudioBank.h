@@ -6,7 +6,7 @@
 
 #include "CDSResInfo.h"
 
-class CDSAudioBank : public CDSObject::VirtualBase, public IDSReferenced, public IDSResource,
+class CDSAudioBank : public CDSObject, public IDSReferenced, public IDSResource,
                      public IDSStreamable, public CDSDSPtr {
     // !DECL 0x00429280 BEGIN
     struct SampleReader;

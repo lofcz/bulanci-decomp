@@ -9,7 +9,7 @@
 
 class IDSVideoSource;
 
-class CDSVideoPlayer : public CDSObject::VirtualBase, public IDSUpdated {
+class CDSVideoPlayer : public CDSObject, public IDSUpdated {
     friend class CBulanek;
     friend class CDSAudioVideoPlayer;
     friend class IDSAnim;

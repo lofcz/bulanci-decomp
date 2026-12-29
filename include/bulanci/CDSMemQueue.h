@@ -7,7 +7,7 @@
 
 struct QueueCriticalSection;
 
-class CDSMemQueue : public CDSObject::VirtualBase {
+class CDSMemQueue : public CDSObject {
     friend class CDSQueueStream;
     friend class CDSMpxDecoder;
     int readIndex, writeIndex;

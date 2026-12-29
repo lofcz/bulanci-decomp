@@ -6,7 +6,7 @@
 #include "CDSChain.h"
 #include "CDSCriticalSection.h"
 
-class CDSSafeStream : public CDSObject::VirtualBase, public IDSStream,
+class CDSSafeStream : public CDSObject, public IDSStream,
                       public IDSReferenced, public IDSClonable {
 	CDSChain threadSlices;
 	CDSCriticalSection criticalSection;

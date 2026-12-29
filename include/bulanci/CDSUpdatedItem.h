@@ -9,7 +9,7 @@
 class IDSUpdated;
 
 // The scheduler registry stores a CDSUpdatedItem for each IDSUpdated interface.
-class CDSUpdatedItem : public CDSObject::VirtualBase {
+class CDSUpdatedItem : public CDSObject {
 public:
 	IDSUpdated* owner;
 	virtual void ReleaseObject() {}

@@ -57,7 +57,7 @@ CDSInterfaceLink::CDSInterfaceLink(ClassRegEntry* owner, CDSClassRegistry* inter
 // !FUNC 0x0042e9a0 BEGIN
 /* 42E9A0-42E9EA 0004A */
 IDSInterface* CDSRegisteredObject::TryCast(uint interfaceId) {
-    ClassRegEntry* entry = reinterpret_cast<ClassRegEntry*>(objectVtable->getClassTable(this));
+    ClassRegEntry* entry = reinterpret_cast<ClassRegEntry*>(GetObjectClassTable());
     for (; entry; entry = entry->base) {
         for (CDSInterfaceLink* link = entry->interfaces; link; link = link->next) {
             if (link->type->id == interfaceId)

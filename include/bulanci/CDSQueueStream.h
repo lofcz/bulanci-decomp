@@ -5,7 +5,7 @@
 
 class CDSMemQueue;
 
-class CDSQueueStream : public CDSObject::VirtualBase, public IDSStream, public IDSReferenced {
+class CDSQueueStream : public CDSObject, public IDSStream, public IDSReferenced {
     CDSMemQueue* queue;
     int origin;
     int length;

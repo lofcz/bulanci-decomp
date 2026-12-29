@@ -5,7 +5,7 @@
 #include "CDSDSPtr.h"
 #include "IDSStream.h"
 
-class CDSMpx : public CDSObject::VirtualBase, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
+class CDSMpx : public CDSObject, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
 protected:
     CDSStreamRef backingStream;
     longlong streamOffset;

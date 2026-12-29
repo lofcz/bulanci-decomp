@@ -22,7 +22,7 @@ public:
 
 class IDSStorage;
 
-class CDSResInfo : public CDSObject::VirtualBase, public IDSStreamable {
+class CDSResInfo : public CDSObject, public IDSStreamable {
 public:
     uint resourceKey;
     uint classId;

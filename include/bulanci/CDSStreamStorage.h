@@ -7,7 +7,7 @@
 #include "IDSStream.h"
 #include "IDSStorage.h"
 
-class CDSStreamStorage : public CDSObject::VirtualBase, public IDSStorage, public IDSReferenced {
+class CDSStreamStorage : public CDSObject, public IDSStorage, public IDSReferenced {
     longlong dataOffset;
     CDSStreamRef source;
     CDSCollection entries;

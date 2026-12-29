@@ -392,7 +392,7 @@ int CLevelScript::OpCollectionRemove(CDSScript* script) {
 // !FUNC 0x00416ee0 BEGIN
 /* 416EE0-416EF9 00019 */
 int CLevelScript::OpFreeObject(CDSScript* script) {
-    CDSObject::VirtualBase* object = reinterpret_cast<CDSObject::VirtualBase*>(script->ReadSubExpr());
+    CDSObject* object = reinterpret_cast<CDSObject*>(script->ReadSubExpr());
     if (object)
         object->ReleaseObject();
     return 0;

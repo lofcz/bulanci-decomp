@@ -3,7 +3,7 @@
 
 #include "IDSStreamable.h"
 
-class CDSCollection : public CDSObject::VirtualBase, public IDSStreamable {
+class CDSCollection : public CDSObject, public IDSStreamable {
 public:
     virtual void ReleaseObject();
     virtual CDSObject* GetOwner();

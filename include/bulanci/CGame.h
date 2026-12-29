@@ -18,7 +18,7 @@ class CDSApp;
 class IDSStream;
 class CDSRegisteredObject;
 
-class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubject {
+class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     friend class CBulanek;
     friend class CBulanci;
     friend class CStartGame2;

@@ -12,7 +12,7 @@ class CWindow : public CDSView {
 protected:
 	bool fillBackground;
     struct ResourceRef {
-        CDSObject::VirtualBase* value;
+        CDSObject* value;
         ResourceRef() : value(0) {}
         ~ResourceRef() { if (value) value->ReleaseObject(); }
     };

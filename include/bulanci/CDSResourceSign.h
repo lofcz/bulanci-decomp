@@ -5,7 +5,7 @@
 #include "CDate.h"
 #include "CDsString.h"
 
-class CDSResourceSign : public CDSObject::VirtualBase, public IDSStreamable,
+class CDSResourceSign : public CDSObject, public IDSStreamable,
                         public IDSResource, public IDSReferenced {
     struct SignatureDate : public CDate {
         SignatureDate() { SetDate(0, 1, 1); }

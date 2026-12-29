@@ -21,7 +21,7 @@ public:
         samples = static_cast<uchar*>(DAT_004b7c94.Allocate(bytes));
     }
 };
-class CDSAudioBankSample : public CDSObject::VirtualBase, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
+class CDSAudioBankSample : public CDSObject, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
     SampleBuffer buffer;
 public:
     void ReleaseObject();

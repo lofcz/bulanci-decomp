@@ -126,7 +126,7 @@ CMovieView::CMovieView(int x, int y, uint fallbackImageId, uint imageId, uint mo
             movie.resource->ReleaseObject();
         movie.resource = reinterpret_cast<CDSDsmFile*>(movieResource);
     } catch (CDSException* error) {
-        error->objectVtable->release(error);
+        error->ReleaseObject();
         poster.Clear();
         movie.Clear();
     }

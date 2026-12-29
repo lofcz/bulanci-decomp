@@ -34,7 +34,7 @@ public:
 	// !DECL 0x004471d0 END
 };
 
-class CDSWorkingThread : public CDSObject::VirtualBase, public IDSRunnable {
+class CDSWorkingThread : public CDSObject, public IDSRunnable {
 	void (__cdecl *callback)(void*);
 	void* context;
 public:

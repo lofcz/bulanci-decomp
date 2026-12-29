@@ -81,7 +81,7 @@ void CDSWav::Read(void** handle, void* buffer, uint size) {
 /* 43BA30-43BA99 00069 */
 void CDSWav::GetSourceInfo() {
     CDSObject* owner = source->GetOwner();
-    ClassRegEntry* type = reinterpret_cast<ClassRegEntry*>(owner->objectVtable->getClassTable(owner));
+    ClassRegEntry* type = reinterpret_cast<ClassRegEntry*>(owner->GetObjectClassTable());
     if (type->id == 0x27)
         return;
 

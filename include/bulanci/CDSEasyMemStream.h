@@ -5,7 +5,7 @@
 #include "CDSHeapBuffer.h"
 
 // The IDSStream subobject starts at +0xc in the hierarchy at 0x4a01f0.
-class CDSEasyMemStream : public CDSObject::VirtualBase, public IDSReferenced, public IDSStream {
+class CDSEasyMemStream : public CDSObject, public IDSReferenced, public IDSStream {
     int position;
     int size;
     int capacity;

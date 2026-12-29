@@ -9,7 +9,7 @@
 
 extern ClassRegEntry dsmClass;
 
-class CDSDsmFile : public CDSObject::VirtualBase, public IDSVideoSource,
+class CDSDsmFile : public CDSObject, public IDSVideoSource,
                    public IDSAudioSource, public IDSReferenced,
                    public IDSStreamable, public IDSResource {
     enum { Audio = 1, Video = 2, HeaderSize = 36 };
