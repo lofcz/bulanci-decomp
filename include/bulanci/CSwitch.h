@@ -48,10 +48,10 @@ public:
 	/* 424CF0 */ virtual void OnMouseEnter(const int* point);
 	// !DECL 0x00424cf0 END
 	// !DECL 0x00424d10 BEGIN
-	/* 424D10 */ uchar CSwitch_OnMouseLeave(int param_1);
+	/* 424D10 */ virtual void OnMouseLeave(const int* point);
 	// !DECL 0x00424d10 END
 	// !DECL 0x00424dc0 BEGIN
-	/* 424DC0 */ uchar CSwitch_OnSiblingPressed(short param_1, void* param_2);
+	/* 424DC0 */ virtual void OnEvent(ushort message, uint first, uint second);
 	// !DECL 0x00424dc0 END
 	// !DECL 0x00424e10 BEGIN
 	/* 424E10 */ void CSwitch_OnAnimEnd(uint param_1, short param_2);

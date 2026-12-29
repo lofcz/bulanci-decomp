@@ -83,12 +83,22 @@ void CSwitch::OnMouseEnter(const int*) {
 
 // !FUNC 0x00424d10 BEGIN
 /* 424D10-424D21 00011 */
-uchar CSwitch::CSwitch_OnMouseLeave(int param_1) { STUB_BODY(); return 0; }
+void CSwitch::OnMouseLeave(const int*) {
+    if (!pressed)
+        CSwitch_PlayIdleTrack();
+}
 // !FUNC 0x00424d10 END
 
 // !FUNC 0x00424dc0 BEGIN
 /* 424DC0-424E09 00049 */
-uchar CSwitch::CSwitch_OnSiblingPressed(short param_1, void* param_2) { STUB_BODY(); return 0; }
+void CSwitch::OnEvent(ushort message, uint first, uint second) {
+    CDSView::OnEvent(message, first, second);
+    CSwitch* sender = reinterpret_cast<CSwitch*>(first);
+    if (message == 0xc8 && sender != this && sender->group == group && pressed) {
+        pressed = 0;
+        CSwitch_PlayIdleTrack();
+    }
+}
 // !FUNC 0x00424dc0 END
 
 // !FUNC 0x00424e10 BEGIN
