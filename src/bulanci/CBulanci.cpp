@@ -131,6 +131,11 @@ bool CBulanci::StartGameAndShowPostMatchScore() {
 }
 // !FUNC 0x00401be0 END
 
+// !FUNC 0x00401d70 BEGIN
+/* 401D70-401D78 00008 */
+// Generated from the inline CDSPtrSlotVec destructor.
+// !FUNC 0x00401d70 END
+
 // !FUNC 0x00401d80 BEGIN
 /* 401D80-402176 003F6 */
 IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnError) {
