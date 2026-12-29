@@ -96,7 +96,7 @@ void CMina::OnTimer(uint) {
 
 // !FUNC 0x0041cb70 BEGIN
 /* 41CB70-41CCD3 00163 */
-uchar CMina::CMina_Ctor(uchar param_1) { STUB_BODY(); return 0; }
+CMina::CMina(CBulanek* owner) : source(owner) { STUB_BODY(); }
 // !FUNC 0x0041cb70 END
 
 // !FUNC 0x0041cce0 BEGIN
