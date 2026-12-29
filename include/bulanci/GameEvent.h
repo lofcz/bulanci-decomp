@@ -96,8 +96,8 @@ namespace GameEvent {
 
 namespace LevelEvent {
     enum {
-        Describe, Initialize, Shutdown, Bitmap, Hit, Kill,
-        Timer, EnterZone, LeaveZone, NetworkMessage, Start
+        Describe, Initialize, Shutdown, ImageNotify, Hit, HitSuccess,
+        Timer, EnterZone, LeaveZone, Receive, Start
     };
 }
 
@@ -117,7 +117,7 @@ namespace GameSlot {
 }
 
 namespace GameDirection {
-    enum { Left, Right, Up, Down, Count };
+    enum { Left, Right, Up, Down, Count, Mask = Count - 1 };
 }
 
 namespace GameAction {

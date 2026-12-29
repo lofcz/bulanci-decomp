@@ -38,11 +38,11 @@ public:
     static uint ReadZone(CDSRect* area, CDSScript* script);
 
     static int OpCreateAnim(CDSScript* script);
-    static int OpCreateBitmap(CDSScript* script);
+    static int OpCreateImage(CDSScript* script);
     static int OpCreateObstacle(CDSScript* script);
     static int OpSetObstacleBounds(CDSScript* script);
-    static int OpSetDepthOffset(CDSScript* script);
-    static int OpInsertPlayers(CDSScript* script);
+    static int OpSetOrderAxis(CDSScript* script);
+    static int OpInsertBulanci(CDSScript* script);
     static int OpInsertView(CDSScript* script);
     static int OpSetInsertMode(CDSScript* script);
     static int OpLoadPreface(CDSScript* script);
@@ -50,10 +50,10 @@ public:
     static int OpSetActive(CDSScript* script);
     static int OpBindToSlot(CDSScript* script);
     static int OpResortDepth(CDSScript* script);
-    static int OpTranslateTo(CDSScript* script);
+    static int OpSetPosition(CDSScript* script);
     static int OpShowView(CDSScript* script);
     static int OpHideView(CDSScript* script);
-    static int OpEvalSeq3(CDSScript* script);
+    static int OpEvaluateAndReturnFirst(CDSScript* script);
     static int OpGetSlot(CDSScript* script);
     static int OpSetAnim(CDSScript* script);
     static int OpPauseAnim(CDSScript* script);
@@ -68,15 +68,15 @@ public:
     static int OpDefineDangerZone(CDSScript* script);
     static int OpIsServer(CDSScript* script);
     static int OpStrmSend(CDSScript* script);
-    static int OpSetCommStream(CDSScript* script);
-    static int OpNetworkMode(CDSScript* script);
+    static int OpSetCommStrm(CDSScript* script);
+    static int OpIsNet(CDSScript* script);
     static int OpSetOpacity(CDSScript* script);
-    static int OpSetViewImage(CDSScript* script);
+    static int OpSetImageMask(CDSScript* script);
     static int OpPlayAnim(CDSScript* script);
     static int OpSetTimerData(CDSScript* script);
     static int OpGetTimerData(CDSScript* script);
     static int OpDefineTraceArea(CDSScript* script);
-    static int OpKillObject(CDSScript* script);
+    static int OpTeleportPlayer(CDSScript* script);
     static int OpTeleportPlayerTo(CDSScript* script);
     static int OpRemoveView(CDSScript* script);
     static int OpIsAnimationPlaying(CDSScript* script);
@@ -85,7 +85,7 @@ public:
     static int OpCollectionCount(CDSScript* script);
     static int OpCollectionResize(CDSScript* script);
     static int OpCollectionGet(CDSScript* script);
-    static int OpArraySet(CDSScript* script);
+    static int OpCollectionSet(CDSScript* script);
     static int OpCollectionRemove(CDSScript* script);
     static int OpCollectionInsert(CDSScript* script);
     static int OpFreeObject(CDSScript* script);

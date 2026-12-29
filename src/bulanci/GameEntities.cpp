@@ -185,7 +185,7 @@ void CBulanek::OnTimer(uint index) {
     case TeleportTimer: {
         CWeapon* current = weapon;
         if (current->IsIdle())
-            TeleportTo(-1, -1, false);
+            Teleport();
         break;
     }
     case WanderTimer: {
@@ -380,7 +380,7 @@ void CBitmap::OnFrameMarker(CDSImage::Raster*, ushort marker) {
     CGaming* arena = gaming;
     if (slot == GameSlot::None || !arena || arena->MissingFlags(Modal))
         return;
-    arena->FireBitmapEvent(this, marker);
+    arena->OnScriptImageNotify(this, marker);
 }
 
 CObstacle::CObstacle() {
@@ -431,7 +431,7 @@ void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
         gaming->AddEntity(new CMina(owner), GameLayer::ByDepth);
         owner->DecrementWeaponAmmo();
         if (owner->GetSlot() > GameSlot::LastPlayer) {
-            owner->TeleportTo(-1, -1, false);
+            owner->Teleport();
             teleported = true;
         }
     }
@@ -466,7 +466,7 @@ void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
             if (special)
                 bot->TryBotRandomAction();
             else if (CGaming::RandomRange(0, 99) < TeleportChance)
-                owner->TeleportTo(-1, -1, false);
+                owner->Teleport();
         }
     }
 }

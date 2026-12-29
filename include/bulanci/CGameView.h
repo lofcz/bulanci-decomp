@@ -51,7 +51,7 @@ public:
     void SetDepthOffset(int offset);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual RECT* GetWorldCollisionRect(RECT* result) const;
-    virtual int GetSpatialBucketKey() const;
+    virtual int GetDrawDepth() const;
     virtual void Render() {}
     virtual void QueuePlayback(CDynPtrArray*) {}
     static void* __cdecl CreateObject();

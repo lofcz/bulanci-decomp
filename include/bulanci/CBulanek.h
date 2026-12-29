@@ -67,7 +67,7 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     bool CheckSlotCollision(uchar targetSlot, int direction);
     bool CheckSlotMaskCollisions(uint mask, int direction);
-    virtual int GetSpatialBucketKey() const;
+    virtual int GetDrawDepth() const;
     virtual RECT* GetWorldCollisionRect(RECT* rect) const;
     void ClampMoveRectByCollision(const CDSRect& previous, CDSRect& proposed,
         CDSRect& hitbox, const CDSRect& previousHitbox);
@@ -76,7 +76,9 @@ public:
     virtual void QueuePlayback(CDynPtrArray* entries);
     bool StepMovementAndCollision();
     virtual void OnDirty(CDSImage::Raster* image, const RECT* areas, uint count);
+    enum { RandomDestination = -1 };
     bool TeleportTo(int x, int y, bool force);
+    bool Teleport() { return TeleportTo(RandomDestination, RandomDestination, false); }
     void EquipWeapon(uchar kind);
     void ApplyPickup(uchar kind, uchar itemSlot);
     void CycleWeaponPickup();

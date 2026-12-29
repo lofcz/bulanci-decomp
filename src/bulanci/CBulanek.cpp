@@ -374,7 +374,7 @@ bool CBulanek::CheckSlotMaskCollisions(uint mask, int direction) {
     return false;
 }
 
-int CBulanek::GetSpatialBucketKey() const {
+int CBulanek::GetDrawDepth() const {
     RECT rect = collision;
     TranslateRect(&rect, collisionOffset);
     OffsetCollisionRectByFacing(&bounds, &rect, GetFacing());

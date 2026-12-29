@@ -103,9 +103,9 @@ public:
     void FreeDangerZones();
     void DispatchZoneTransition(uint slot, DangerZoneNode* zone, bool entered);
     void UpdateZoneState(uint slot, bool inside, DangerZoneNode* zone, bool invisible);
-    void FireBitmapEvent(CGameView* view, ushort eventId);
-    int FireSlotPlacedEvent(uchar slot, uchar owner, uchar direction);
-    void FireSlotDisplacedEvent(uchar slot, uchar victim);
+    void OnScriptImageNotify(CGameView* view, ushort marker);
+    int OnScriptHit(uchar victim, uchar attacker, uchar flags);
+    void OnScriptHitSuccess(uchar attacker, uchar victim);
     void CheckTraceAreasForEntity(DangerZoneNode* zone, uint slot, CDSRect* area, bool invisible);
     void CheckTraceAreasForSlot(uint slot, DangerZoneNode* zone);
     void UpdateTraceAreas(DangerZoneNode* zone);

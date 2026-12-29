@@ -11,7 +11,6 @@
 #include "CGameView.h"
 #include "CBulanek.h"
 #include "CObstacle.h"
-#include "CDeath.h"
 #include "CMina.h"
 #include "CWeapon.h"
 #include "CPanel.h"
@@ -229,19 +228,19 @@ void CGaming::UpdateZoneState(uint slot, bool inside, DangerZoneNode* zone, bool
     }
 }
 
-void CGaming::FireBitmapEvent(CGameView* view, ushort eventId) {
-    int args[] = {view->slot, eventId};
-    script->CallExport(LevelEvent::Bitmap, _countof(args), args);
+void CGaming::OnScriptImageNotify(CGameView* view, ushort marker) {
+    int args[] = {view->slot, marker};
+    script->CallExport(LevelEvent::ImageNotify, _countof(args), args);
 }
 
-int CGaming::FireSlotPlacedEvent(uchar slot, uchar owner, uchar direction) {
-    int args[] = {slot, owner, direction & CDeath::DirectionMask};
+int CGaming::OnScriptHit(uchar victim, uchar attacker, uchar flags) {
+    int args[] = {victim, attacker, flags & GameDirection::Mask};
     return script->CallExport(LevelEvent::Hit, _countof(args), args);
 }
 
-void CGaming::FireSlotDisplacedEvent(uchar slot, uchar victim) {
-    int args[] = {slot, victim};
-    script->CallExport(LevelEvent::Kill, _countof(args), args);
+void CGaming::OnScriptHitSuccess(uchar attacker, uchar victim) {
+    int args[] = {attacker, victim};
+    script->CallExport(LevelEvent::HitSuccess, _countof(args), args);
 }
 
 void CGaming::CheckTraceAreasForEntity(DangerZoneNode* zone, uint slot, CDSRect* area, bool invisible) {
@@ -491,7 +490,7 @@ void CGaming::EquipPlayerWeapon(uchar slot, uchar kind) {
 
 void CGaming::ReceiveCustomScriptPayload(IDSStream* stream) {
     int args[] = {reinterpret_cast<int>(stream)};
-    script->CallExport(LevelEvent::NetworkMessage, _countof(args), args);
+    script->CallExport(LevelEvent::Receive, _countof(args), args);
 }
 
 bool CGaming::DispatchPlayerAction(uchar slot, uchar action, bool pressed) {
@@ -864,12 +863,12 @@ int CGaming::CollectEntitiesInRect(const RECT* area, CGameView** hits, char excl
 }
 
 void CGaming::InsertEntityByDepth(CGameView* entity) {
-    int depth = entity->GetSpatialBucketKey();
+    int depth = entity->GetDrawDepth();
     CGameView* anchor = 0;
     CGameView* current = entity;
     while (current != firstSortedEntity) {
         current = static_cast<CGameView*>(current->previousSibling());
-        if (current->GetSpatialBucketKey() <= depth)
+        if (current->GetDrawDepth() <= depth)
             break;
         anchor = current;
     }
@@ -880,7 +879,7 @@ void CGaming::InsertEntityByDepth(CGameView* entity) {
         return;
     }
     current = static_cast<CGameView*>(entity->nextSibling());
-    while (current != firstForegroundEntity && current->GetSpatialBucketKey() < depth) {
+    while (current != firstForegroundEntity && current->GetDrawDepth() < depth) {
         anchor = current;
         current = static_cast<CGameView*>(current->nextSibling());
     }
@@ -954,7 +953,7 @@ void CGaming::CreateAnimation(CAnim** result, uint resourceId, bool registerEnti
 
 bool CGaming::CreateTeleportPair(CBulanek* actor, int x, int y, bool force) {
     CDSRect previous(0, 0, 0, 0), proposed(0, 0, 0, 0), overlap(0, 0, 0, 0);
-    if (x != -1) {
+    if (x != CBulanek::RandomDestination) {
         actor->GetWorldCollisionRect(&previous);
         int height = previous.bottom - previous.top;
         CDSImage::Point pos(x, y);
@@ -973,7 +972,7 @@ bool CGaming::CreateTeleportPair(CBulanek* actor, int x, int y, bool force) {
     CTeleportPoint* destination = new CTeleportPoint(actor, this, false);
     teleportPoints.Insert(destination, 0, true);
     AddEntity(destination, GameLayer::Current);
-    if (x == -1) {
+    if (x == CBulanek::RandomDestination) {
         PlaceAtSafeLocation(destination);
     } else {
         destination->GetWorldCollisionRect(&previous);

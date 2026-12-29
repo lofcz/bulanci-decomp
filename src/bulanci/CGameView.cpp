@@ -33,7 +33,7 @@ ClassRegEntry* CGameView::GetObjectClassTable() {
     return &classInfo;
 }
 
-int CGameView::GetSpatialBucketKey() const {
+int CGameView::GetDrawDepth() const {
     return depthOffset + bounds.bottom;
 }
 
@@ -52,9 +52,9 @@ RECT* CGameView::GetWorldCollisionRect(RECT* result) const {
 
 void CGameView::SetBounds(CDSRect* rect) {
     if (depthSorted && gaming) {
-        int previousDepth = GetSpatialBucketKey();
+        int previousDepth = GetDrawDepth();
         CDSView::SetBounds(rect);
-        if (previousDepth != GetSpatialBucketKey())
+        if (previousDepth != GetDrawDepth())
             gaming->InsertEntityByDepth(this);
     } else {
         CDSView::SetBounds(rect);
@@ -66,13 +66,13 @@ void CGameView::OnEvent(ushort message, uint first, uint second) {
     case GameEvent::Hit: {
         uchar victim = slot;
         uchar attacker = GameEvent::HitAttacker(first);
-        uchar direction = GameEvent::HitFlags(first);
+        uchar flags = GameEvent::HitFlags(first);
         int& credit = *reinterpret_cast<int*>(second);
-        credit = gaming->FireSlotPlacedEvent(victim, attacker, direction);
+        credit = gaming->OnScriptHit(victim, attacker, flags);
         break;
     }
     case GameEvent::Kill:
-        gaming->FireSlotDisplacedEvent(slot, static_cast<uchar>(first));
+        gaming->OnScriptHitSuccess(slot, static_cast<uchar>(first));
         break;
     case GameEvent::Detach:
         gaming->DestroyEntity(this);

@@ -49,7 +49,7 @@ CDeath::CDeath() {}
 
 CDeath::CDeath(CBulanek* owner, CGaming*, uint flags) {
     actor = owner;
-    hitDirection = flags & DirectionMask;
+    hitDirection = flags & GameDirection::Mask;
     blastDeath = (flags & Blast) != 0;
 }
 
@@ -95,7 +95,7 @@ void CDeath::BindAnimation() {
     CDSImage::Point anchor;
     actor->GetAnimationAnchor(&anchor);
     bounds.MoveTo(CDSImage::Point(anchor.x - origin.x, anchor.y - origin.y));
-    SetDepthOffset(actor->GetSpatialBucketKey() - bounds.bottom);
+    SetDepthOffset(actor->GetDrawDepth() - bounds.bottom);
     CDSRect area(0, 0, 0, 0);
     actor->GetWorldCollisionRect(&area);
     area.Offset(-bounds.left, -bounds.top);

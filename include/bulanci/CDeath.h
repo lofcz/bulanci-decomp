@@ -11,7 +11,7 @@ class CDeath : public CAnim {
 public:
     enum { ClassId = 0x7f3 };
     static ClassRegEntry classInfo;
-    enum { DirectionMask = 3, Blast = 0x80 };
+    enum { Blast = 0x80 };
 
     virtual void QueuePlayback(CDynPtrArray* entries);
     virtual void OnDirty(CDSImage::Raster* image, const RECT* areas, uint count);

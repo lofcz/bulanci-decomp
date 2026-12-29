@@ -1,6 +1,10 @@
 #pragma once
 
+#include <globals.h>
+
 namespace GameResource {
+    const uint None = 0xffffffff;
+
     enum Sound {
         EffectsBank = 0x10003, DefaultSoundBank,
         DayMusic = 0x10149, NightMusic, PauseMusic

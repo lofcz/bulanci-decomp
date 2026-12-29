@@ -19,36 +19,36 @@
 #include <stdlib.h>
 
 static const uint pickupAnimationIds[CWeapon::KindCount] = {
-    0xffffffff, GameResource::ShotgunPickup, GameResource::MinePickup,
-    0xffffffff, GameResource::MachineGunPickup, GameResource::RocketLauncherPickup
+    GameResource::None, GameResource::ShotgunPickup, GameResource::MinePickup,
+    GameResource::None, GameResource::MachineGunPickup, GameResource::RocketLauncherPickup
 };
 
 static CDSScript::Opcode levelOpcodes[] = {
-    CLevelScript::OpCreateAnim, CLevelScript::OpCreateBitmap,
+    CLevelScript::OpCreateAnim, CLevelScript::OpCreateImage,
     CLevelScript::OpCreateObstacle, CLevelScript::OpSetObstacleBounds,
-    CLevelScript::OpSetDepthOffset, CLevelScript::OpInsertPlayers,
+    CLevelScript::OpSetOrderAxis, CLevelScript::OpInsertBulanci,
     CLevelScript::OpInsertView, CLevelScript::OpSetInsertMode,
     CLevelScript::OpLoadPreface, CLevelScript::OpSetMusic,
     CLevelScript::OpSetActive, CLevelScript::OpBindToSlot,
-    CLevelScript::OpResortDepth, CLevelScript::OpTranslateTo,
+    CLevelScript::OpResortDepth, CLevelScript::OpSetPosition,
     CLevelScript::OpShowView, CLevelScript::OpHideView,
-    CLevelScript::OpEvalSeq3, CLevelScript::OpGetSlot,
+    CLevelScript::OpEvaluateAndReturnFirst, CLevelScript::OpGetSlot,
     CLevelScript::OpSetAnim, CLevelScript::OpPauseAnim,
     CLevelScript::OpPlaySlotSound, CLevelScript::OpSetAnimStopFrame,
     CLevelScript::OpFireShot, CLevelScript::OpRegisterTimer,
     CLevelScript::OpResumeTimer, CLevelScript::OpSuspendTimer,
     CLevelScript::OpReleaseTimer, CLevelScript::OpSetTimerDelay,
     CLevelScript::OpDefineDangerZone, CLevelScript::OpIsServer,
-    CLevelScript::OpStrmSend, CLevelScript::OpSetCommStream,
-    CLevelScript::OpNetworkMode, CLevelScript::OpSetOpacity,
-    CLevelScript::OpSetViewImage, CLevelScript::OpPlayAnim,
+    CLevelScript::OpStrmSend, CLevelScript::OpSetCommStrm,
+    CLevelScript::OpIsNet, CLevelScript::OpSetOpacity,
+    CLevelScript::OpSetImageMask, CLevelScript::OpPlayAnim,
     CLevelScript::OpSetTimerData, CLevelScript::OpGetTimerData,
-    CLevelScript::OpDefineTraceArea, CLevelScript::OpKillObject,
+    CLevelScript::OpDefineTraceArea, CLevelScript::OpTeleportPlayer,
     CLevelScript::OpTeleportPlayerTo, CLevelScript::OpRemoveView,
     CLevelScript::OpIsAnimationPlaying, CLevelScript::OpSeekAnim,
     CLevelScript::OpNewCollection, CLevelScript::OpCollectionCount,
     CLevelScript::OpCollectionResize, CLevelScript::OpCollectionGet,
-    CLevelScript::OpArraySet, CLevelScript::OpCollectionRemove,
+    CLevelScript::OpCollectionSet, CLevelScript::OpCollectionRemove,
     CLevelScript::OpCollectionInsert, CLevelScript::OpFreeObject,
     CLevelScript::OpGetResource, CLevelScript::OpFireShotEx,
     CLevelScript::OpEnableFireThrough, CLevelScript::OpInsertVampires,
@@ -226,13 +226,13 @@ int CLevelScript::OpStrmSend(CDSScript* script) {
     return ScriptValue(stream);
 }
 
-int CLevelScript::OpSetCommStream(CDSScript* script) {
+int CLevelScript::OpSetCommStrm(CDSScript* script) {
     IDSStream* stream = script->ReadPointer<IDSStream>();
     AsLevel(script)->game->SetCommStream(stream);
     return ScriptValue(stream);
 }
 
-int CLevelScript::OpNetworkMode(CDSScript* script) {
+int CLevelScript::OpIsNet(CDSScript* script) {
     enum { Offline, Host, Client };
     const CGame* game = AsLevel(script)->game;
     if (game->HasNetwork())
@@ -328,7 +328,7 @@ int CLevelScript::OpResortDepth(CDSScript* script) {
     return ScriptValue(view);
 }
 
-int CLevelScript::OpTranslateTo(CDSScript* script) {
+int CLevelScript::OpSetPosition(CDSScript* script) {
     CDSView* view = script->ReadPointer<CDSView>();
     int x = script->ReadSubExpr();
     int y = script->ReadSubExpr();
@@ -337,7 +337,7 @@ int CLevelScript::OpTranslateTo(CDSScript* script) {
     return ScriptValue(view);
 }
 
-int CLevelScript::OpEvalSeq3(CDSScript* script) {
+int CLevelScript::OpEvaluateAndReturnFirst(CDSScript* script) {
     int first = script->ReadSubExpr();
     script->ReadSubExpr();
     script->ReadSubExpr();
@@ -397,7 +397,7 @@ int CLevelScript::OpCollectionGet(CDSScript* script) {
     return ScriptValue((*collection)[index]);
 }
 
-int CLevelScript::OpArraySet(CDSScript* script) {
+int CLevelScript::OpCollectionSet(CDSScript* script) {
     CDSCollection* collection = script->ReadPointer<CDSCollection>();
     int index = script->ReadSubExpr();
     void* item = script->ReadPointer<void>();
@@ -428,7 +428,7 @@ int CLevelScript::OpGetResource(CDSScript* script) {
     }
 }
 
-int CLevelScript::OpSetDepthOffset(CDSScript* script) {
+int CLevelScript::OpSetOrderAxis(CDSScript* script) {
     CGameView* view = script->ReadPointer<CGameView>();
     view->SetDepthOffset(script->ReadSubExpr());
     return ScriptValue(view);
@@ -472,7 +472,7 @@ int CLevelScript::OpDefineTraceArea(CDSScript* script) {
     return 0;
 }
 
-int CLevelScript::OpCreateBitmap(CDSScript* script) {
+int CLevelScript::OpCreateImage(CDSScript* script) {
     CLevelScript* level = AsLevel(script);
     int x = level->ReadSubExpr();
     int y = level->ReadSubExpr();
@@ -491,7 +491,7 @@ int CLevelScript::OpLoadPreface(CDSScript* script) {
     return 0;
 }
 
-int CLevelScript::OpSetViewImage(CDSScript* script) {
+int CLevelScript::OpSetImageMask(CDSScript* script) {
     CLevelScript* level = AsLevel(script);
     CBitmap* view = level->ReadPointer<CBitmap>();
     uint resourceId = level->ReadI32();
@@ -519,10 +519,10 @@ inline CBulanek* CLevelScript::FindPlayer(uchar slot) {
     return NULL;
 }
 
-int CLevelScript::OpKillObject(CDSScript* script) {
+int CLevelScript::OpTeleportPlayer(CDSScript* script) {
     uchar slot = script->ReadByteExpr();
     CBulanek* player = AsLevel(script)->FindPlayer(slot);
-    return player ? player->TeleportTo(-1, -1, false) : 0;
+    return player ? player->Teleport() : 0;
 }
 
 int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
@@ -576,7 +576,7 @@ int CLevelScript::OpInsertOpponent(CDSScript* script) {
     return 0;
 }
 
-int CLevelScript::OpInsertPlayers(CDSScript* script) {
+int CLevelScript::OpInsertBulanci(CDSScript* script) {
     AsLevel(script)->gaming->InsertPlayers();
     return 0;
 }

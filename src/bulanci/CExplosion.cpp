@@ -109,7 +109,7 @@ void CExplosion::ApplyAreaDamage() {
         int remaining = Steps;
         while (remaining--) {
             point.Offset(dx, dy);
-            if (DamageAtPoint(point, entities, count, remaining > LastOuterStep, direction & CDeath::DirectionMask))
+            if (DamageAtPoint(point, entities, count, remaining > LastOuterStep, direction & GameDirection::Mask))
                 break;
         }
     }

@@ -46,5 +46,5 @@ void CDeath2::BindAnimation() {
     CDSImage::Point anchor;
     actor->GetAnimationAnchor(&anchor);
     bounds.MoveTo(CDSImage::Point(anchor.x - origin.x, anchor.y - origin.y));
-    SetDepthOffset(actor->GetSpatialBucketKey() - bounds.bottom);
+    SetDepthOffset(actor->GetDrawDepth() - bounds.bottom);
 }
