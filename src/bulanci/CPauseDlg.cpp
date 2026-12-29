@@ -5,7 +5,7 @@
 #include "CStaticText.h"
 #include "ViewRect.h"
 
-static const wchar_t* PauseLabel(int index) {
+static inline const wchar_t* PauseLabel(int index) {
     return PTR_PTR_004afbbc[index];
 }
 
