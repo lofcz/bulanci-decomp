@@ -156,6 +156,10 @@ int Runtime::MSVCRT::_wcslwr_s_l_stat(wchar_t* param_1, uint param_2, localeinfo
 wchar_t* Runtime::MSVCRT::_wcslwr(wchar_t* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00448a04 END
 
+// !FUNC 0x00448a6d BEGIN
+/* 448A6D-448A97 0002A */ // VC8 libcmt.lib, purevirt.obj, __purecall.
+// !FUNC 0x00448a6d END
+
 // !FUNC 0x00448a98 BEGIN
 /* 448A98-448AF8 00060 */
 uchar Runtime::MSVCRT::_cfltcvt_init() { STUB_BODY(); return 0; }
@@ -175,6 +179,12 @@ uint Runtime::MSVCRT::_alloca_probe_16() { STUB_BODY(); return 0; }
 /* 448B36-448B4C 00016 */
 uint Runtime::MSVCRT::_alloca_probe_8() { STUB_BODY(); return 0; }
 // !FUNC 0x00448b36 END
+
+// !FUNC 0x00448b50 BEGIN
+/* 448B50-448BFB 000AB */
+// VC8 libcmt.lib(ftol2.obj) supplies __ftol2_sse, __ftol2_pentium4,
+// __ftol2_sse_excpt and __ftol2 in one code section.
+// !FUNC 0x00448b50 END
 
 // !FUNC 0x00448c60 BEGIN
 /* 448C60-448E40 001E0 */
@@ -624,6 +634,10 @@ size_t Runtime::MSVCRT::_wcsnlen(wchar_t* param_1, size_t param_2) { STUB_BODY()
 /* 44D2AA-44D39D 000F3 */
 void Runtime::MSVCRT::_abort() { STUB_BODY(); }
 // !FUNC 0x0044d2aa END
+
+// !FUNC 0x0044d39d BEGIN
+/* 44D39D-44D3BB 0001E */ // VC8 libcmt.lib, abort.obj, __set_abort_behavior.
+// !FUNC 0x0044d39d END
 
 // !FUNC 0x0044d3bb BEGIN
 /* 44D3BB-44D55B 001A0 */

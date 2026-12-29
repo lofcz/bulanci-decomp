@@ -41,9 +41,18 @@ typedef int (*_PHNDLR)(int);
 // !DECL 0x0044877d BEGIN
 /* 44877D */ extern "C" const wchar_t* __cdecl wcsrchr(const wchar_t* text, wchar_t ch);
 // !DECL 0x0044877d END
+// !DECL 0x00448a6d BEGIN
+/* 448A6D */ // Compiler-generated pure virtual calls use __purecall in purevirt.obj.
+// !DECL 0x00448a6d END
+// !DECL 0x00448b50 BEGIN
+/* 448B50 */ // Compiler conversion helpers in libcmt.lib(ftol2.obj).
+// !DECL 0x00448b50 END
 // !DECL 0x00448ed6 BEGIN
 /* 448ED6 */ extern "C" long __cdecl _wtol(const wchar_t* text);
 // !DECL 0x00448ed6 END
+// !DECL 0x0044d39d BEGIN
+/* 44D39D */ extern "C" uint __cdecl _set_abort_behavior(uint flags, uint mask);
+// !DECL 0x0044d39d END
 // !DECL 0x0044eb1e BEGIN
 /* 44EB1E */ // VC8 libcmt.lib, wcstol.obj, wcstoxl.
 // !DECL 0x0044eb1e END
