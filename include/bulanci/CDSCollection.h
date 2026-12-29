@@ -7,8 +7,8 @@ extern ClassRegEntry collectionClass;
 
 class CDSCollection : public CDSObject, public IDSStreamable {
 public:
-    virtual void ReleaseObject();
-    virtual CDSObject* GetOwner();
+    virtual void ReleaseObject() { delete this; }
+    virtual CDSObject* GetOwner() { return this; }
 
     CDSCollection() : items(0), count(0), capacity(0), growth(32) {}
     static void* CreateObject();

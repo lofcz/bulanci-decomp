@@ -11,19 +11,15 @@ protected:
 	CDSChained* previous;
 	CDSChained* next;
 
-	void SetStreamableVtable(const void* const* table) {
-		*reinterpret_cast<const void* const**>(static_cast<IDSStreamable*>(this)) = table;
-	}
-
 public:
 	// !DECL 0x0042fca0 BEGIN
 	/* 42FCA0 */ static void* CreateObject();
 	// !DECL 0x0042fca0 END
 	CDSChained() : previous(0), next(0) {}
-	virtual void ReleaseObject();
-	virtual CDSObject* GetOwner();
-	virtual void Deserialize(IDSStream* stream);
-	virtual void Serialize(IDSStream* stream);
+	virtual void ReleaseObject() { delete this; }
+	virtual CDSObject* GetOwner() { return this; }
+	virtual void Deserialize(IDSStream*) {}
+	virtual void Serialize(IDSStream*) {}
 	// !DECL 0x004032c0 BEGIN
 	/* 4032C0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x004032c0 END

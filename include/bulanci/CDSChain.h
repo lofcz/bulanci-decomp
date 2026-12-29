@@ -14,7 +14,7 @@ public:
 	// !DECL 0x0042fa80 END
 	CDSChain() : last(0), index(0), count(0) {}
 	int Count() const { return count; }
-	virtual void ReleaseObject();
+	virtual void ReleaseObject() { delete this; }
 	// !DECL 0x0042f7c0 BEGIN
 	/* 42F7C0 */ CDSChained* GetFirst();
 	// !DECL 0x0042f7c0 END
