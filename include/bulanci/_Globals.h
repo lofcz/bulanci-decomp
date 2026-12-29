@@ -21,9 +21,6 @@ public:
 	// !DECL 0x00401020 BEGIN
 	/* 401020 */ static void ThrowWin32ErrorAsHRESULT();
 	// !DECL 0x00401020 END
-	// !DECL 0x004011d0 BEGIN
-	/* 4011D0 */ void eh_CDSStreamStorage_DeleteCriticalSection(void* param_1);
-	// !DECL 0x004011d0 END
 	// !DECL 0x00401450 BEGIN
 	/* 401450 */ uchar CBulanci_DirEnumCtx_dtor(int* param_1);
 	// !DECL 0x00401450 END
@@ -51,9 +48,6 @@ public:
 	// !DECL 0x004031b0 BEGIN
 	/* 4031B0 */ static uchar CDsString_EnsureCapacityAnsi(int* param_1, size_t param_2, void* param_3, int param_4);
 	// !DECL 0x004031b0 END
-	// !DECL 0x00404390 BEGIN
-	/* 404390 */ uchar CListViewer_UpdateContentSize(int* param_1);
-	// !DECL 0x00404390 END
 	// !DECL 0x004045f0 BEGIN
 	/* 4045F0 */ uchar CDsString_AssignFromWideCapped80(int param_1, int param_2);
 	// !DECL 0x004045f0 END
@@ -69,12 +63,6 @@ public:
 	// !DECL 0x00406a20 BEGIN
 	/* 406A20 */ uchar CRadio_OnMouseMove(int* param_1);
 	// !DECL 0x00406a20 END
-	// !DECL 0x00407020 BEGIN
-	/* 407020 */ uchar CEdit_LayoutToCaretNoAnchor(CEdit* param_1);
-	// !DECL 0x00407020 END
-	// !DECL 0x004070c0 BEGIN
-	/* 4070C0 */ uint CEdit_SubmitText(int param_1, char param_2);
-	// !DECL 0x004070c0 END
 	// !DECL 0x00407710 BEGIN
 	/* 407710 */ uchar CListViewer_InsertItemAt(uint param_1, int param_2);
 	// !DECL 0x00407710 END
@@ -87,9 +75,6 @@ public:
 	// !DECL 0x004082c0 BEGIN
 	/* 4082C0 */ uint* CreateObject_004082c0();
 	// !DECL 0x004082c0 END
-	// !DECL 0x00408ea0 BEGIN
-	/* 408EA0 */ CLevelScript* CreateObject_00408ea0();
-	// !DECL 0x00408ea0 END
 	// !DECL 0x004090c0 BEGIN
 	/* 4090C0 */ uchar CBulanci_ClearProfileKeyList(int param_1);
 	// !DECL 0x004090c0 END
@@ -108,15 +93,9 @@ public:
 	// !DECL 0x0040ad10 BEGIN
 	/* 40AD10 */ uchar Unwind_CDSVideoPlayer_TM(int param_1);
 	// !DECL 0x0040ad10 END
-	// !DECL 0x0040e810 BEGIN
-	/* 40E810 */ uint CreateObject_0040e810();
-	// !DECL 0x0040e810 END
 	// !DECL 0x0040ed20 BEGIN
 	/* 40ED20 */ uint CreateObject_0040ed20();
 	// !DECL 0x0040ed20 END
-	// !DECL 0x0040f1e0 BEGIN
-	/* 40F1E0 */ CSetupDlg* CSetupDlg_CreateObject();
-	// !DECL 0x0040f1e0 END
 	// !DECL 0x0040f2c0 BEGIN
 	/* 40F2C0 */ static uint CMsgDialog_ShowModalFromStringHandle(int param_1);
 	// !DECL 0x0040f2c0 END
@@ -135,9 +114,6 @@ public:
 	// !DECL 0x00412460 BEGIN
 	/* 412460 */ uchar CGame_TeardownNetworkSession(int param_1);
 	// !DECL 0x00412460 END
-	// !DECL 0x00412490 BEGIN
-	/* 412490 */ uchar GetMaxAmmoForKind(uchar param_1);
-	// !DECL 0x00412490 END
 	// !DECL 0x004124a0 BEGIN
 	/* 4124A0 */ uchar CGame_NetSendKick_t0a(uint param_1);
 	// !DECL 0x004124a0 END
@@ -156,9 +132,6 @@ public:
 	// !DECL 0x00412910 BEGIN
 	/* 412910 */ wchar_t** CGameGetPlayerNamePtr(uchar param_1);
 	// !DECL 0x00412910 END
-	// !DECL 0x00412930 BEGIN
-	/* 412930 */ uchar CGameGetPlayerColorByte(uchar param_1);
-	// !DECL 0x00412930 END
 	// !DECL 0x00412950 BEGIN
 	/* 412950 */ uchar CGame_NetSendWorldEvent_t13(ushort* param_1);
 	// !DECL 0x00412950 END
@@ -189,12 +162,6 @@ public:
 	// !DECL 0x004130e0 BEGIN
 	/* 4130E0 */ uchar CGame_ClearSchedulerChildren(int param_1);
 	// !DECL 0x004130e0 END
-	// !DECL 0x00413200 BEGIN
-	/* 413200 */ static uchar CGame_CopyDefaultPaletteSeed(uint* param_1, int param_2);
-	// !DECL 0x00413200 END
-	// !DECL 0x00413220 BEGIN
-	/* 413220 */ static uchar CGame_BuildPaletteLut(uint* param_1, uint param_2);
-	// !DECL 0x00413220 END
 	// !DECL 0x00413410 BEGIN
 	/* 413410 */ static uchar CLevelNameList_ZeroNewElements(uint* param_1, int param_2);
 	// !DECL 0x00413410 END
@@ -213,9 +180,6 @@ public:
 	// !DECL 0x004137b0 BEGIN
 	/* 4137B0 */ uchar CMenu_ShowConnectingDialog(uchar param_1);
 	// !DECL 0x004137b0 END
-	// !DECL 0x00413c50 BEGIN
-	/* 413C50 */ static uchar CGame_BuildTeamPaletteLut(uint* param_1, int param_2);
-	// !DECL 0x00413c50 END
 	// !DECL 0x00413c70 BEGIN
 	/* 413C70 */ int CLevelNameList_FindIndexWithKey(int param_1, uchar* param_2);
 	// !DECL 0x00413c70 END
@@ -252,21 +216,9 @@ public:
 	// !DECL 0x00415ef0 BEGIN
 	/* 415EF0 */ CGame* CreateObject_00415ef0();
 	// !DECL 0x00415ef0 END
-	// !DECL 0x004165d0 BEGIN
-	/* 4165D0 */ uchar CTeleportPoint_TryActivateFromOverlap(uint param_1);
-	// !DECL 0x004165d0 END
-	// !DECL 0x00416610 BEGIN
-	/* 416610 */ uchar CBulanek_NetSendTeamScoreOnCollect(uint param_1);
-	// !DECL 0x00416610 END
 	// !DECL 0x00416780 BEGIN
 	/* 416780 */ uchar CWeapon_PlayFireAnim(int param_1);
 	// !DECL 0x00416780 END
-	// !DECL 0x00416ce0 BEGIN
-	/* 416CE0 */ static uint CDSScript_ReadKindAndRect4(uint* param_1, CDSScript* param_2);
-	// !DECL 0x00416ce0 END
-	// !DECL 0x00417260 BEGIN
-	/* 417260 */ uchar CBulanek_ArmFireDelayScheduler(int param_1);
-	// !DECL 0x00417260 END
 	// !DECL 0x004174a0 BEGIN
 	/* 4174A0 */ uint CBulanek_CanDispatchPlayerAction(int param_1, char param_2);
 	// !DECL 0x004174a0 END
@@ -279,18 +231,12 @@ public:
 	// !DECL 0x00417a20 BEGIN
 	/* 417A20 */ uchar CWeapon_FireMachineGunBurstStart(int param_1);
 	// !DECL 0x00417a20 END
-	// !DECL 0x00417fb0 BEGIN
-	/* 417FB0 */ uchar CGaming_RegisterObjectAtSlot(int param_1, uchar param_2);
-	// !DECL 0x00417fb0 END
 	// !DECL 0x00418000 BEGIN
 	/* 418000 */ uchar TriggerLevelScriptSound(uchar param_1, int param_2);
 	// !DECL 0x00418000 END
 	// !DECL 0x00418bbc BEGIN
 	/* 418BBC */ uchar* Catch_00418bbc();
 	// !DECL 0x00418bbc END
-	// !DECL 0x00419530 BEGIN
-	/* 419530 */ uint CBulanek_TestRectOverlapWithEntity(uint param_1);
-	// !DECL 0x00419530 END
 	// !DECL 0x00419d60 BEGIN
 	/* 419D60 */ uchar CGaming_OnTimerCountdown(short param_1, uint param_2, int param_3);
 	// !DECL 0x00419d60 END
@@ -300,15 +246,9 @@ public:
 	// !DECL 0x0041a710 BEGIN
 	/* 41A710 */ uint* CreateObject_0041a710();
 	// !DECL 0x0041a710 END
-	// !DECL 0x0041a7f0 BEGIN
-	/* 41A7F0 */ uint CreateObject_0041a7f0();
-	// !DECL 0x0041a7f0 END
 	// !DECL 0x0041ad80 BEGIN
 	/* 41AD80 */ static uchar Scheduler_EnqueueEvent(void* param_1, uint param_2, uint param_3);
 	// !DECL 0x0041ad80 END
-	// !DECL 0x0041bd90 BEGIN
-	/* 41BD90 */ uint CreateObject_0041bd90();
-	// !DECL 0x0041bd90 END
 	// !DECL 0x0041be70 BEGIN
 	/* 41BE70 */ uint CGaming_CreateObject();
 	// !DECL 0x0041be70 END
@@ -324,9 +264,6 @@ public:
 	// !DECL 0x0041ed60 BEGIN
 	/* 41ED60 */ uchar DetonatePlayerMines(int param_1);
 	// !DECL 0x0041ed60 END
-	// !DECL 0x0041f0c0 BEGIN
-	/* 41F0C0 */ uchar CGaming_TickPlayerCollisions(int* param_1);
-	// !DECL 0x0041f0c0 END
 	// !DECL 0x0041f1d0 BEGIN
 	/* 41F1D0 */ uchar CGaming_SpawnSpecialPickupIfAllowed(char param_1);
 	// !DECL 0x0041f1d0 END
@@ -357,12 +294,6 @@ public:
 	// !DECL 0x00420650 BEGIN
 	/* 420650 */ uchar CBulanek_DispatchCurrentWeaponAction(CWeapon* param_1);
 	// !DECL 0x00420650 END
-	// !DECL 0x00421ba0 BEGIN
-	/* 421BA0 */ CHelpView* CreateObject_00421ba0();
-	// !DECL 0x00421ba0 END
-	// !DECL 0x00422280 BEGIN
-	/* 422280 */ CHelpDlg* CreateObject_00422280();
-	// !DECL 0x00422280 END
 	// !DECL 0x00422310 BEGIN
 	/* 422310 */ static void* CDSAudioPlayer_Create(uchar* param_1, IDSAudioSource* param_2, int param_3, void* param_4, char param_5);
 	// !DECL 0x00422310 END
@@ -376,7 +307,7 @@ public:
 	/* 422430 */ static CDSAudioPlayer* TriggerBankSample(uint group, CDSAudioBank* bank, int index, uint flags, void* owner, bool enabled);
 	// !DECL 0x00422430 END
 	// !DECL 0x00422500 BEGIN
-	/* 422500 */ static int ComputeSpatialAttenuationDb100(int* param_1);
+	/* 422500 */ static int ComputeSpatialPan(const RECT* bounds);
 	// !DECL 0x00422500 END
 	// !DECL 0x004229b0 BEGIN
 	/* 4229B0 */ CHistoryScript* CHistoryScript_CreateObject();
@@ -384,48 +315,24 @@ public:
 	// !DECL 0x00424010 BEGIN
 	/* 424010 */ void CMenu_EnableBackgroundState(char param_1);
 	// !DECL 0x00424010 END
-	// !DECL 0x00424400 BEGIN
-	/* 424400 */ static uchar CDSVec_ZeroNewIntPairs(uint* param_1, int param_2);
-	// !DECL 0x00424400 END
-	// !DECL 0x00424430 BEGIN
-	/* 424430 */ CRuch* CreateObject_00424430();
-	// !DECL 0x00424430 END
-	// !DECL 0x00425060 BEGIN
-	/* 425060 */ uchar CPoemScroller_ReleaseOwnedResources(int param_1);
-	// !DECL 0x00425060 END
-	// !DECL 0x004250c0 BEGIN
-	/* 4250C0 */ uchar CDSVec_ResizeIntPair(int param_1);
-	// !DECL 0x004250c0 END
 	// !DECL 0x004251d0 BEGIN
 	/* 4251D0 */ uchar CMenu_CreateObject();
 	// !DECL 0x004251d0 END
-	// !DECL 0x00425450 BEGIN
-	/* 425450 */ uchar CDSVec_ResizeIntPair_ToZero(void* param_1);
-	// !DECL 0x00425450 END
 	// !DECL 0x00426500 BEGIN
 	/* 426500 */ CGunMouse* CGunMouse_CreateObject();
 	// !DECL 0x00426500 END
-	// !DECL 0x00426570 BEGIN
-	/* 426570 */ CPoemScroller* CPoemScroller_CreateObject();
-	// !DECL 0x00426570 END
 	// !DECL 0x004276c0 BEGIN
 	/* 4276C0 */ uchar CGameCounter_UpdatePlayerScore(uchar param_1, char param_2);
 	// !DECL 0x004276c0 END
 	// !DECL 0x00427710 BEGIN
 	/* 427710 */ uchar CGaming_SetRoundTimerLabelFromString(uint* param_1);
 	// !DECL 0x00427710 END
-	// !DECL 0x004279f0 BEGIN
-	/* 4279F0 */ CShotCounter* CreateObject_004279f0();
-	// !DECL 0x004279f0 END
 	// !DECL 0x00427a80 BEGIN
 	/* 427A80 */ uint CreateObject_00427a80();
 	// !DECL 0x00427a80 END
 	// !DECL 0x00427ba0 BEGIN
 	/* 427BA0 */ CPanel* CreateObject_00427ba0();
 	// !DECL 0x00427ba0 END
-	// !DECL 0x00427c30 BEGIN
-	/* 427C30 */ uchar CGamingHud_SetAmmoStripState(int* param_1, uchar param_2, uchar param_3);
-	// !DECL 0x00427c30 END
 	// !DECL 0x00428c15 BEGIN
 	/* 428C15 */ uchar Catch_00428c15();
 	// !DECL 0x00428c15 END
@@ -495,9 +402,6 @@ public:
 	// !DECL 0x0042ae50 BEGIN
 	/* 42AE50 */ int CDSApp_DirtyRectList_UpsertRect(int* param_1, uchar* param_2, int param_3);
 	// !DECL 0x0042ae50 END
-	// !DECL 0x0042b910 BEGIN
-	/* 42B910 */ uint* CreateObject_0042b910();
-	// !DECL 0x0042b910 END
 	// !DECL 0x0042bbe0 BEGIN
 	/* 42BBE0 */ uchar CDSApp_FlushDirtyRectsIfFlagged(uchar param_1);
 	// !DECL 0x0042bbe0 END
@@ -600,9 +504,6 @@ public:
 	// !DECL 0x004331e0 BEGIN
 	/* 4331E0 */ uchar CBulanci_CloseFindHandle(int param_1);
 	// !DECL 0x004331e0 END
-	// !DECL 0x004339e0 BEGIN
-	/* 4339E0 */ uchar Eh_LeaveCriticalSection(uint* param_1);
-	// !DECL 0x004339e0 END
 	// !DECL 0x004344c0 BEGIN
 	/* 4344C0 */ void eh_dtor_CDSObject_ptr(int** param_1);
 	// !DECL 0x004344c0 END
@@ -645,21 +546,12 @@ public:
 	// !DECL 0x004391e0 BEGIN
 	/* 4391E0 */ uchar TM_SetTrack(int param_1, int param_2, uint* param_3);
 	// !DECL 0x004391e0 END
-	// !DECL 0x00439350 BEGIN
-	/* 439350 */ void* AnimInner_InitParam(int* param_1, int param_2);
-	// !DECL 0x00439350 END
 	// !DECL 0x00439610 BEGIN
 	/* 439610 */ uint* CreateObject_00439610();
 	// !DECL 0x00439610 END
 	// !DECL 0x004397e0 BEGIN
 	/* 4397E0 */ static void TM_ShiftTrackEntries(uint* param_1, uint* param_2, int param_3);
 	// !DECL 0x004397e0 END
-	// !DECL 0x004398b0 BEGIN
-	/* 4398B0 */ uchar TM_ClearTracks(int param_1);
-	// !DECL 0x004398b0 END
-	// !DECL 0x00439900 BEGIN
-	/* 439900 */ uchar CDSVideoPlayer_EnsureCapacity(uint param_1);
-	// !DECL 0x00439900 END
 	// !DECL 0x00439a30 BEGIN
 	/* 439A30 */ uchar TM_SeekToFrame(int param_1);
 	// !DECL 0x00439a30 END
