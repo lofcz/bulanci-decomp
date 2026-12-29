@@ -31,7 +31,6 @@ class CMenu : public CDSView, public IDSUpdated {
     bool night;
     bool backgroundEnabled;
 public:
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     // !DECL 0x00424010 BEGIN

@@ -151,3 +151,11 @@ CDSInterfaceLink directPlaySenderRunnableLink(&DAT_004b83dc, &DAT_004b8588,
 // !FUNC 0x0047ecd0 BEGIN
 // Compiler-generated cleanup for directPlaySenderRunnableLink.
 // !FUNC 0x0047ecd0 END
+
+CDSObject* CDSDirectPlaySender::GetOwner() {
+    return this;
+}
+
+void CDSDirectPlaySender::ReleaseObject() {
+    delete this;
+}

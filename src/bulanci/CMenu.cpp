@@ -357,3 +357,11 @@ ClassRegEntry DAT_004b3984(0x7d4, &DAT_004b3bac, CMenu::CreateObject);
 // !FUNC 0x0047e430 BEGIN
 // Compiler-generated cleanup for DAT_004b3984.
 // !FUNC 0x0047e430 END
+
+CDSObject* CMenu::GetOwner() {
+    return this;
+}
+
+void CMenu::ReleaseObject() {
+    delete this;
+}

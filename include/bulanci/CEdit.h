@@ -8,7 +8,6 @@
 
 class CEdit : public CDSView, public IDSUpdated {
 public:
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
 protected:

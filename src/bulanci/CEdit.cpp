@@ -335,3 +335,11 @@ CDSInterfaceLink editUpdatedLink(&DAT_004b33f4, &DAT_004b7c40,
 // !FUNC 0x0047df20 BEGIN
 // Compiler-generated cleanup for editUpdatedLink.
 // !FUNC 0x0047df20 END
+
+CDSObject* CEdit::GetOwner() {
+    return this;
+}
+
+void CEdit::ReleaseObject() {
+    delete this;
+}

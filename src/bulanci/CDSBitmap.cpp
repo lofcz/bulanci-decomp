@@ -184,3 +184,11 @@ CDSInterfaceLink dsBitmapInterfaceLink(&DAT_004b830c, &DAT_004b82fc,
 // !FUNC 0x0047ebd0 BEGIN
 // Compiler-generated cleanup for dsBitmapInterfaceLink.
 // !FUNC 0x0047ebd0 END
+
+CDSObject* CDSBitmap::GetOwner() {
+    return this;
+}
+
+void CDSBitmap::ReleaseObject() {
+    delete this;
+}
