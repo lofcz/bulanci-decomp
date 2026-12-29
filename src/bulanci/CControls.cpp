@@ -1005,8 +1005,8 @@ ClassRegEntry* CListBoxItem::GetObjectClassTable() { return &listBoxItemClass; }
 CListBoxItem::CListBoxItem(CDsString label)
     : CItemInfo(), text(label) {}
 
-CListBoxItem::CListBoxItem(CDsString label, uint data)
-    : CItemInfo(data), text(label) {}
+CListBoxItem::CListBoxItem(CDsString label, CBulanciConfigStore::Level* level)
+    : CItemInfo(level), text(label) {}
 
 CDsString CListBoxItem::GetItemText() const {
     return text;

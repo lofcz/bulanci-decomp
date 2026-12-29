@@ -27,12 +27,12 @@ void CLevelList::RenderItem(const RECT& bounds, const CItemInfo* entry) {
 }
 
 void CLevelList::AddLevel(Level* level) {
-    InsertItemAt(new CListBoxItem(level->title, reinterpret_cast<uint>(level)));
+    InsertItemAt(new CListBoxItem(level->title, level));
 }
 
 void CLevelList::SelectLevel(CDsString name) {
     for (int i = Count(); i; ) {
-        Level* level = ItemLevel(ItemAt(--i));
+        Level* level = ItemAt(--i)->GetLevel();
         if (level->name.Compare(name) == 0) {
             SetItemSelected(i, true);
             break;

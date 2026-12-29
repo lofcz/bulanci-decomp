@@ -16,7 +16,7 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     CListBoxItem(CDsString label);
 
-    CListBoxItem(CDsString label, uint data);
+    CListBoxItem(CDsString label, CBulanciConfigStore::Level* level);
 };
 
 STATIC_ASSERT(sizeof(CListBoxItem) == 0x14);

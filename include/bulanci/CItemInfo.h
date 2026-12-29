@@ -1,21 +1,21 @@
 #pragma once
 
 #include "CDSObject.h"
+#include "CBulanciConfigStore.h"
 
 class CItemInfo : public CDSObject {
     friend class CListViewer;
     int index;
-    uint itemData;
+    CBulanciConfigStore::Level* level;
     uint flags;
 public:
     enum { ClassId = 0x7dd, Selected = 1 };
 
     virtual void ReleaseObject() { delete this; }
-    uint Flags() const { return flags; }
-    uint Associated() const { return itemData; }
+    CBulanciConfigStore::Level* GetLevel() const { return level; }
     bool IsSelected() const { return (flags & Selected) != 0; }
 
-    CItemInfo(uint data = 0) : itemData(data), flags(0) {}
+    CItemInfo(CBulanciConfigStore::Level* itemLevel = NULL) : level(itemLevel), flags(0) {}
 
     virtual ClassRegEntry* GetObjectClassTable();
     virtual CDSObject* GetOwner();

@@ -7,14 +7,11 @@ class CLevelList : public CListBox {
     typedef CBulanciConfigStore::Level Level;
     enum { LevelTextInset = 5 };
 
-    static Level* ItemLevel(const CItemInfo* item) {
-        return reinterpret_cast<Level*>(item->Associated());
-    }
 public:
     enum { ClassId = 0x80c };
 
     int SelectionCount() const { return SelectedCount(); }
-    Level* SelectedLevel() const { return ItemLevel(SelectedItemAt(0)); }
+    Level* SelectedLevel() const { return SelectedItemAt(0)->GetLevel(); }
 
     CLevelList();
     virtual ClassRegEntry* GetObjectClassTable();
