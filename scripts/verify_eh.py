@@ -1,0 +1,462 @@
+"""VC8 verifier. No opcode decoding or target extraction from PE code."""
+
+import argparse
+import json
+import re
+import struct
+import subprocess
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+
+import match_leaf as leaf
+from eh.coff import parse
+from eh.funcinfo import PEReader, iter_func_infos
+from eh.runtime import verified_bindings
+from eh.throw_map import locate_throw
+
+
+def need(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def number(v):
+    n = int(v, 0) if isinstance(v, str) else v
+    need(type(n) is int and 0 < n <= 0xFFFFFFFF, "invalid address")
+    return n
+
+
+@lru_cache(maxsize=1)
+def image():
+    reader = PEReader(leaf.reference_image())
+    return reader, list(iter_func_infos(reader))
+
+
+@lru_cache(maxsize=2)
+def parsed(obj):
+    return parse(obj)
+
+
+def owner_symbol(c, name):
+    # VC8 emits an undefined scalar dtor as a weak external's fallback
+    # as well as a single definition. The definition alone owns a section.
+    symbols = c.find(name)
+    if len(symbols) == 1:
+        return symbols[0]
+    definitions = [s for s in symbols if s.section > 0]
+    need(len(symbols) == 2 and len(definitions) == 1 and name.startswith("??_G"), "ambiguous owner")
+    decl = next(s for s in symbols if s.section <= 0)
+    weak = c.symbol("??_E" + name[4:])
+    need(
+        decl.storage == 2
+        and decl.section == 0
+        and decl.type == 32
+        and not decl.value
+        and weak.section == 0
+        and weak.storage == 105
+        and len(weak.aux) == 1
+        and struct.unpack_from("<II", weak.aux[0]) == (decl.index, 2),
+        "invalid weak fallback",
+    )
+    return definitions[0]
+
+
+def sites(sec):
+    need(sec.size == len(sec.data) and sec.size > 0 and sec.comdat, "not a complete COMDAT")
+    decl = [a for a in sec.symbols if a.name == sec.name and a.storage == 3 and a.aux]
+    need(
+        len(decl) == 1
+        and len(decl[0].aux) == 1
+        and struct.unpack_from("<IH", decl[0].aux[0]) == (sec.size, len(sec.relocations)),
+        "invalid section aux",
+    )
+    prev = -4
+    for r in sorted(sec.relocations, key=lambda r: r.offset):
+        need(
+            r.offset >= prev + 4 and r.offset + 4 <= sec.size, "overlapping or truncated relocation"
+        )
+        need(r.type in (6, 20), "unsupported relocation")
+        prev = r.offset
+        yield r
+
+
+def exact(sec, base, bases, trusted):
+    out = bytearray(sec.data)
+    externals = {}
+    for rel in sites(sec):
+        s = rel.symbol
+        if s.section in bases:
+            target = bases[s.section] + s.value
+            if s.name in trusted:
+                need(trusted[s.name] == target, "conflicting local " + s.name)
+        else:
+            need(s.storage == 2 and s.name in trusted, "untrusted " + s.name)
+            target = externals[s.name] = number(trusted[s.name])
+        leaf.relocate(out, base, rel.offset, rel.type, target)
+    return bytes(out), externals
+
+
+def table_edges(fi):
+    """Pointer-bearing fields only. An xdata reloc must describe each non-null pointer."""
+    v = fi["va"]
+    need(not fi["ipMap"] and not fi["esTypeList"], "unsupported IP or ES table")
+    fields = {}
+    spans = [(v, 36)]
+
+    def edge(site, name, target):
+        if target:
+            fields[site] = (name, target)
+
+    edge(v + 8, "__unwindtable$", fi["pUnwindMap"])
+    edge(v + 16, "__tryblocktable$", fi["pTryBlockMap"])
+    for u in fi["unwindMap"]:
+        spans.append((u["va"], 8))
+        edge(u["va"] + 4, "__unwindfunclet$", u["action"])
+    for t in fi["tryMap"]:
+        spans.append((t["va"], 20))
+        edge(t["va"] + 16, "__catchsym$", t["pHandlerArray"])
+        for h in t["handlers"]:
+            spans.append((h["va"], 16))
+            edge(h["va"] + 4, "??_R0", h["pType"])
+            edge(h["va"] + 12, "__catch$", h["addressOfHandler"])
+    return fields, spans
+
+
+def prove_tables(fi, off, sec, owner, bases, trusted):
+    base = fi["va"] - off
+    fields, spans = table_edges(fi)
+    cursor = base
+    for start, length in sorted(set(spans)):
+        need(start == cursor, "non-contiguous or foreign FuncInfo fields")
+        cursor += length
+    need(cursor == base + sec.size, "partial FuncInfo section")
+    for r in sites(sec):
+        need(r.type == 6 and not r.addend, "invalid xdata relocation")
+        kind, ptr = fields.pop(base + r.offset, ("", 0))
+        need(kind and r.symbol.name.startswith(kind), "invalid xdata pointer role")
+        if kind != "??_R0":
+            tag = kind + owner
+            suffix = r.symbol.name[len(tag) :]
+            indexed = kind in ("__unwindfunclet$", "__catchsym$", "__catch$")
+            need(
+                r.symbol.name.startswith(tag)
+                and (re.fullmatch(r"\$[0-9]+", suffix) if indexed else not suffix),
+                "foreign EH child",
+            )
+            need(
+                r.symbol.section in bases and bases[r.symbol.section] + r.symbol.value == ptr,
+                "unmatched structural link",
+            )
+        else:
+            need(trusted.get(r.symbol.name) == ptr, "untrusted " + r.symbol.name)
+    need(not fields, "missing xdata relocation")
+
+
+def verify_owner(obj, row, trusted):
+    """Use one normalized, previously verified row. Only caller-approved external VAs."""
+    ans = {"status": "blocked", "sections": [], "reason": "", "owner": row["symbol"], "va": row["va"]}
+    try:
+        _verify(obj, row, trusted, ans)
+    except (ValueError, KeyError, IndexError, struct.error, OverflowError, TypeError) as e:
+        ans["reason"] = str(e)
+    return ans
+
+
+def _verify(obj, row, trusted, ans):
+    va = number(row["va"])
+    name = row["symbol"]
+    bind = {k: number(v) for k, v in row["bindings"].items()}
+    _, expected = leaf.function(obj, va, name, bind)
+    need(
+        len(expected) == row["size"] and expected == leaf.original(va, row["size"]),
+        "parent mismatch",
+    )
+    c = parsed(obj)
+    owner = owner_symbol(c, name)
+    primary = c.sections[owner.section]
+    need(trusted.get(name, va) == va, "owner conflict")
+    for k, v in bind.items():
+        need(trusted.get(k, v) == v, "binding conflict " + k)
+    handler_name = "__ehhandler$" + name
+    info_name = "__ehfuncinfo$" + name
+    children = [
+        s
+        for s in c.sections.values()
+        if s.associative == owner.section and not s.name.startswith(".debug")
+    ]
+    refs = [r for r in sites(primary) if r.symbol.name.startswith("__ehhandler$")]
+    if not refs and not children and handler_name not in bind:
+        ans["status"] = "none"
+        return
+    need(
+        len(refs) == 1
+        and refs[0].symbol.name == handler_name
+        and refs[0].type == 6
+        and not refs[0].addend
+        and handler_name in bind,
+        "missing or invalid handler anchor",
+    )
+    h = c.symbol(handler_name)
+    x = c.symbol(info_name)
+    h_va = bind[handler_name]
+    ans["handler"] = h_va
+    need(
+        len(children) == 2 and {s.index for s in children} == {h.section, x.section},
+        "foreign association",
+    )
+    code = c.sections[h.section]
+    data = c.sections[x.section]
+    need(
+        code.name == ".text$x"
+        and data.name == ".xdata$x"
+        and code.flags & 0xE0000020 == 0x60000020
+        and data.flags & 0xE0000040 == 0x40000040,
+        "invalid section roles",
+    )
+    need(
+        h.type == 32
+        and h.storage == 3
+        and h.value < code.size
+        and x.type == 0
+        and x.storage == 3
+        and x.value + 36 <= data.size,
+        "invalid EH anchor offset",
+    )
+    for s in (code, data):
+        for a in s.symbols:
+            if a.name.startswith("__"):
+                need(
+                    c.symbol(a.name) == a
+                    and a.value < s.size
+                    and a.storage == 3
+                    and a.type == (32 if s is code else 0),
+                    "invalid or duplicate local symbol",
+                )
+        for r in sites(s):
+            if r.symbol.storage == 2:
+                need(c.symbol(r.symbol.name) == r.symbol, "ambiguous external")
+    start = h_va - h.value
+    need(start + code.size <= va or va + primary.size <= start, "parent/child overlap")
+    reader, infos = image()
+    fi = route_handler(code, h, x, h_va, reader, infos, trusted)
+    ans.update(funcinfo=fi["va"], actions=fi["unwindMap"], tries=fi["tryMap"])
+    pos = fi["va"] - x.value
+    bases = {owner.section: va, h.section: start, x.section: pos}
+    prove_tables(fi, x.value, data, name, bases, trusted)
+    packed, drefs = exact(data, pos, bases, trusted)
+    need(reader.read(pos, data.size) == packed, "xdata mismatch")
+    text, crefs = exact(code, start, bases, trusted)
+    need(reader.read(start, code.size, True) == text, "code mismatch")
+    ans.update(
+        status="exact",
+        sections=[
+            {"section": s.index, "kind": s.name, "va": base, "size": s.size, "verified": True, "externals": refs}
+            for s, base, refs in [(code, start, crefs), (data, pos, drefs)]
+        ],
+    )
+
+
+def route_handler(code, h, x, va, reader, infos, trusted):
+    """Try independently parsed FuncInfo addresses at the COFF relocation.
+    A matching suffix identifies a candidate, never a partial coverage credit.
+    """
+    suffix = bytearray(code.data[h.value :])
+    refs = []
+    for r in sites(code):
+        need(not r.offset < h.value < r.offset + 4, "handler splits relocation")
+        if r.offset >= h.value:
+            need(not r.addend, "handler addend")
+            refs.append(r)
+    cookie = ("@__security_check_cookie@4", 20)
+    tail = [(x.name, 6), ("___CxxFrameHandler3", 20)]
+    need(
+        [(r.symbol.name, r.type) for r in refs] in ([cookie] + tail, [cookie, cookie] + tail),
+        "unsupported handler relocation sequence",
+    )
+    for r in refs:
+        if r.symbol != x:
+            need(r.symbol.name in trusted, "untrusted " + r.symbol.name)
+            leaf.relocate(suffix, va, r.offset - h.value, r.type, number(trusted[r.symbol.name]))
+    original = reader.read(va, len(suffix), True)
+    matches = []
+    for info in infos:
+        candidate = suffix.copy()
+        leaf.relocate(candidate, va, refs[-2].offset - h.value, 6, info["va"])
+        if candidate == original:
+            matches.append(info)
+    need(len(matches) == 1, "no unique handler and FuncInfo match")
+    return matches[0]
+
+
+def verified_parent(obj, r):
+    va = number(r["va"])
+    _, code = leaf.function(obj, va, r["symbol"], r["bindings"])
+    need(code == leaf.original(va, r["size"]), "parent mismatch")
+    c = parsed(obj)
+    owner = owner_symbol(c, r["symbol"])
+    return list(sites(c.sections[owner.section]))
+
+
+def check_throws(obj, r, refs, trusted):
+    out = []
+    roots = [a for a in refs if a.symbol.name.startswith("__TI")]
+    if not roots:
+        return out
+    calls = [a for a in refs if a.symbol.name == "__CxxThrowException@8"]
+    for rel in roots:
+        sym = rel.symbol.name
+        try:
+            need(
+                calls and all(a.type == 20 and not a.addend for a in calls),
+                "no throw call relocation",
+            )
+            need(
+                trusted.get("__CxxThrowException@8") == r["bindings"].get("__CxxThrowException@8")
+                and "__CxxThrowException@8" in trusted,
+                "untrusted throw helper",
+            )
+            need(
+                rel.type == 6 and not rel.addend and parsed(obj).symbol(sym) == rel.symbol,
+                "bad throw relocation",
+            )
+            graph = locate_throw(obj, sym, trusted)
+            need(
+                graph[0]["va"] == r["bindings"][sym] and graph[0]["section"] == rel.symbol.section,
+                "throw root conflicts with parent",
+            )
+            out.append({"status": "exact", "symbol": sym, "sections": graph})
+        except (ValueError, KeyError, struct.error, IndexError) as e:
+            out.append({"status": "blocked", "symbol": sym, "reason": str(e), "sections": []})
+    return out
+
+
+def unique_sections(rows, results, throws):
+    """Deduplicate shared throw metadata. Reject overlapping graphs as a whole."""
+    spans = defaultdict(set)
+    proofs = {}
+    for va, res in results.items():
+        if res["status"] == "parent_failed":
+            continue
+        spans[va, va + rows[va]["size"], "parent", va] = set()
+        for i, proof in enumerate([res, *throws.get(va, ())]):
+            if proof["status"] != "exact":
+                continue
+            key = (va, i)
+            proofs[key] = proof
+            for node in proof["sections"]:
+                start = node["va"]
+                identity = node["symbol"] if i else va
+                spans[start, start + node["size"], node["kind"], identity].add(key)
+    active = []
+    rejected = set()
+    for (start, end, _, _), groups in sorted(spans.items()):
+        active = [(stop, owners) for stop, owners in active if stop > start]
+        for _, owners in active:
+            need(owners or groups, "checker supplied overlapping parents")
+            rejected.update(owners)
+            rejected.update(groups)
+        active.append((end, groups))
+    for key in rejected:
+        proofs[key].update(status="blocked", sections=[], reason="overlapping interval")
+    return [
+        {"va": start, "size": end - start, "kind": kind}
+        for (start, end, kind, _), groups in sorted(spans.items())
+        if groups - rejected
+    ]
+
+
+def verify_all(rows, objects, trusted=None):
+    """Pass checker-approved rows keyed by int VA and full object bytes by source
+    (mapping or callback). Only independently approved external VAs may be supplied.
+    The returned sections exclude parents and contain unique, exact COMDATs only.
+    """
+    trust = verified_bindings()
+    for k, v in (trusted or {}).items():
+        need(trust.setdefault(k, number(v)) == number(v), "trusted conflict " + k)
+    by_tu = defaultdict(list)
+    for va, r in rows.items():
+        need(va == number(r["va"]), "wrong row key")
+        by_tu[r["source"]].append(r)
+    results = {}
+    valid = {}
+    for src, group in by_tu.items():
+        try:
+            obj = objects(src) if callable(objects) else objects[src]
+        except (OSError, KeyError):
+            obj = None
+        for r in group:
+            key = number(r["va"])
+            try:
+                need(obj, "missing compiled unit")
+                refs = verified_parent(obj, r)
+                need(trust.setdefault(r["symbol"], key) == key, "trusted owner conflict")
+                valid[key] = (obj, r, refs)
+            except (ValueError, KeyError, IndexError, struct.error) as e:
+                results[key] = {
+                    "owner": r["symbol"],
+                    "va": key,
+                    "status": "parent_failed",
+                    "sections": [],
+                    "reason": str(e)[:140],
+                }
+    throws = {}
+    for key, (obj, r, refs) in valid.items():
+        results[key] = verify_owner(obj, r, trust)
+        graphs = check_throws(obj, r, refs, trust)
+        if graphs:
+            throws[key] = graphs
+    sections = unique_sections(rows, results, throws)
+    code = sum(s["size"] for s in sections if s["kind"] == ".text$x")
+    data = sum(s["size"] for s in sections) - code
+    summary = {
+        "rows": len(rows),
+        "statuses": Counter(x["status"] for x in results.values()),
+        "structurally_mapped": sum("funcinfo" in x for x in results.values()),
+        "blocked": Counter(x["reason"] for x in results.values() if x["status"] == "blocked"),
+        "throw_graphs": Counter(t["status"] for v in throws.values() for t in v),
+    }
+    return {
+        "summary": summary,
+        "rows": results,
+        "throws": throws,
+        "sections": sections,
+        "code_bytes": code,
+        "data_bytes": data,
+    }
+
+
+def main():
+    import check_matches
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live", action="store_true", help="include local ledgers")
+    parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--json", action="store_true", help="print full details")
+    args = parser.parse_args()
+    rows = check_matches.submissions(args.live)
+    errors = check_matches.verify(rows, args.jobs)
+    passed = {k: r for k, r in rows.items() if k not in errors}
+
+    def compile_source(src):
+        return src, leaf.compile_unit(leaf.ROOT / src, log=subprocess.DEVNULL)
+
+    with ThreadPoolExecutor(args.jobs) as pool:
+        objects = dict(pool.map(compile_source, sorted({r["source"] for r in passed.values()})))
+    result = verify_all(passed, objects)
+    summary = result["summary"]
+    if args.json:
+        print(json.dumps(result))
+    else:
+        print(
+            f"{len(passed)}/{len(rows)} parents passed, {summary['structurally_mapped']} mapped, "
+            f"{summary['statuses']['exact']} exact EH pairs, {summary['throw_graphs']['exact']} exact throw graphs"
+        )
+        print(
+            f"{len(result['sections'])} unique sections, {result['code_bytes']} code bytes, {result['data_bytes']} data bytes"
+        )
+    return int(bool(errors or summary["statuses"]["parent_failed"]))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

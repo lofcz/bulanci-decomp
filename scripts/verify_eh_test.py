@@ -1,0 +1,141 @@
+"""Integration tests with the tracked manifest and VC8. Run python scripts/verify_eh_test.py."""
+
+import struct
+import unittest
+
+import check_matches
+import match_leaf as leaf
+from eh import coff, runtime
+from verify_eh import unique_sections, verify_all, verify_owner
+
+
+class CoverageTest(unittest.TestCase):
+    def test_shared_metadata_and_overlap(self):
+        rows = {va: {"size": 8} for va in (100, 200)}
+        owners = {va: {"status": "none"} for va in rows}
+        node = {"va": 400, "size": 20, "kind": "TypeDescriptor", "symbol": "type"}
+        graphs = {va: [{"status": "exact", "sections": [{**node, "section": i}]}]
+                  for i, va in enumerate(rows, 1)}
+        self.assertEqual(unique_sections(rows, owners, graphs),
+                         [{"va": 400, "size": 20, "kind": "TypeDescriptor"}])
+        graphs[200][0]["sections"][0]["va"] += 4
+        self.assertEqual(unique_sections(rows, owners, graphs), [])
+        self.assertTrue(all(g[0]["status"] == "blocked" for g in graphs.values()))
+
+    def test_parent_overlap_removes_whole_pair(self):
+        rows = {100: {"size": 16}}
+        owners = {100: {"status": "exact", "sections": [
+            {"va": 115, "size": 30, "kind": ".text$x"},
+            {"va": 400, "size": 36, "kind": ".xdata$x"}]}}
+        self.assertEqual(unique_sections(rows, owners, {}), [])
+        self.assertEqual(owners[100]["sections"], [])
+
+
+class VerifyOwnerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        source = "src/bulanci/CWindow.cpp"
+        rows = {r["symbol"]: r for r in check_matches.submissions().values()
+                if r["source"] == source}
+        cls.row = rows["?Create@CWindow@@SAPAV1@XZ"]
+        cls.handler = "__ehhandler$" + cls.row["symbol"]
+        cls.info = "__ehfuncinfo$" + cls.row["symbol"]
+        cls.other = "__ehhandler$??1CWindow@@UAE@XZ"
+        cls.scalar = rows["??_GCWindow@@UAEPAXI@Z"]
+        cls.obj = leaf.compile_unit(leaf.ROOT / source)
+        cls.coff = coff.parse(cls.obj)
+        cls.trusted = runtime.verified_bindings()
+        # The deleting destructor independently calls the same allocator helper.
+        for row in (cls.row, cls.scalar):
+            va = check_matches.number(row["va"])
+            _, code = leaf.function(cls.obj, va, row["symbol"], row["bindings"])
+            if code != leaf.original(va, row["size"]):
+                raise AssertionError("stale manifest entry " + row["symbol"])
+        cls.trusted["??3@YAXPAX@Z"] = cls.scalar["bindings"]["??3@YAXPAX@Z"]
+
+    def reject(self, obj, row, trusted):
+        result = verify_owner(obj, row, trusted)
+        self.assertEqual(result["status"], "blocked", result)
+        self.assertTrue(result["reason"])
+        self.assertEqual(result["sections"], [])
+
+    def header(self, name):
+        return 20 + 40 * (self.coff.symbol(name).section - 1)
+
+    def flip(self, name, offset):
+        data, = struct.unpack_from("<I", self.obj, self.header(name) + 20)
+        copy = bytearray(self.obj)
+        copy[data + offset] ^= 1
+        return bytes(copy)
+
+    def test_exact_owner_and_sibling(self):
+        result = verify_owner(self.obj, self.row, self.trusted)
+        self.assertEqual(result["status"], "exact", result)
+        sections = result["sections"]
+        self.assertEqual(len(sections), 2)
+        self.assertEqual({s["kind"] for s in sections}, {".text$x", ".xdata$x"})
+        for name, anchor in [(self.handler, self.row["bindings"][self.handler]),
+                             (self.info, result["funcinfo"])]:
+            sym = self.coff.symbol(name)
+            section, = [s for s in sections if s["section"] == sym.section]
+            self.assertEqual(section["size"], self.coff.sections[sym.section].size)
+            self.assertEqual(section["va"] + sym.value, anchor)
+        self.assertEqual(verify_owner(self.flip(self.other, 0), self.row, self.trusted), result)
+        self.assertEqual(verify_owner(self.obj, self.scalar, self.trusted)["status"], "none")
+
+    def test_missing_and_conflicting_bindings(self):
+        for name in ("??3@YAXPAX@Z", "___CxxFrameHandler3", "@__security_check_cookie@4"):
+            trusted = self.trusted.copy()
+            va = trusted.pop(name)
+            with self.subTest(missing=name):
+                self.reject(self.obj, self.row, trusted)
+            with self.subTest(conflict=name):
+                self.reject(self.obj, self.row, {**trusted, name: va + 1})
+
+    def test_batch_requires_approved_external_and_verified_object(self):
+        rows = {int(r["va"], 0): r for r in (self.row, self.scalar)}
+        objects = {self.row["source"]: self.obj}
+        self.assertEqual(verify_all(rows, objects)["sections"], [])
+        self.assertEqual(verify_all(rows, {}, self.trusted)["sections"], [])
+        result = verify_all(rows, objects, self.trusted)
+        self.assertEqual(len(result["sections"]), 2)
+        self.assertEqual(result["code_bytes"] + result["data_bytes"],
+                         sum(s["size"] for s in result["sections"]))
+
+    def test_full_section_fidelity(self):
+        for name in (self.row["symbol"], self.handler, self.info):
+            sym = self.coff.symbol(name)
+            for offset in (0, self.coff.sections[sym.section].size - 1):
+                with self.subTest(name=name, offset=offset):
+                    self.reject(self.flip(name, offset), self.row, self.trusted)
+        self.reject(self.obj, dict(self.row, size=self.row["size"] - 1), self.trusted)
+
+    def test_truncated_eh_sections(self):
+        for name in (self.handler, self.info):
+            with self.subTest(name=name):
+                copy = bytearray(self.obj)
+                # Leave the parent intact, but only one byte of the child file-backed.
+                struct.pack_into("<I", copy, self.header(name) + 20, len(copy) - 1)
+                self.reject(bytes(copy), self.row, self.trusted)
+
+    def test_ambiguous_and_foreign_handler(self):
+        table, = struct.unpack_from("<I", self.obj, 8)
+        first = table + 18 * self.coff.symbol(self.handler).index
+        other = table + 18 * self.coff.symbol(self.other).index
+        copy = bytearray(self.obj)
+        copy[other:other+8] = self.obj[first:first+8]
+        self.reject(bytes(copy), self.row, self.trusted)
+
+        # Redirect the owner's handler relocation to the sibling's COFF symbol.
+        parent = self.coff.sections[self.coff.symbol(self.row["symbol"]).section]
+        reloc, = struct.unpack_from("<I", self.obj, self.header(self.row["symbol"]) + 24)
+        index, = [i for i, r in enumerate(parent.relocations) if r.symbol.name == self.handler]
+        copy = bytearray(self.obj)
+        struct.pack_into("<I", copy, reloc + 10 * index + 4, self.coff.symbol(self.other).index)
+        bindings = dict(self.row["bindings"])
+        bindings[self.other] = bindings.pop(self.handler)
+        self.reject(bytes(copy), dict(self.row, bindings=bindings), self.trusted)
+
+
+if __name__ == "__main__":
+    unittest.main()
