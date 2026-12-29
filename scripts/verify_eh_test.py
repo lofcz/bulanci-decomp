@@ -159,7 +159,7 @@ class VerifyOwnerTest(unittest.TestCase):
         source = "src/bulanci/CWindow.cpp"
         rows = {r["symbol"]: r for r in check_matches.submissions().values()
                 if r["source"] == source}
-        cls.row = rows["?Create@CWindow@@SAPAXXZ"]
+        cls.row = rows["?CreateObject@CWindow@@SAPAXXZ"]
         cls.handler = "__ehhandler$" + cls.row["symbol"]
         cls.info = "__ehfuncinfo$" + cls.row["symbol"]
         cls.other = "__ehhandler$??1CWindow@@UAE@XZ"
