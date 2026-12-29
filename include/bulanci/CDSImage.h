@@ -4,6 +4,7 @@
 #include "CDSResInfo.h"
 #include "CDSClassRegistry.h"
 #include "CDynPtrArray.h"
+#include "CDSRect.h"
 
 struct DrawSurfaceDesc;
 
@@ -64,14 +65,14 @@ public:
 	int transparent;
 	uchar opacity;
 	Plane pixels, mask;
-	Point origin, limit;
+	CDSRect clip;
 	int paletteEntries;
 	CDynPtrArray subscribers;
 
 	IDSImage() {}
 	void SetClip(int width, int height) {
-		origin.Set(0, 0);
-		limit.Set(width, height);
+		clip.SetOrigin(0, 0);
+		clip.SetCorner(width, height);
 	}
 	void ResetClip() {
 		SetClip(dimensions.x, dimensions.y);

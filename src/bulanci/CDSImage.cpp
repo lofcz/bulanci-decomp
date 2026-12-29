@@ -6,6 +6,7 @@
 #include "Runtime.h"
 #include "CDSBlit.h"
 #include "CDSBackBuffer.h"
+#include "CDSRect.h"
 #include <math.h>
 
 struct PixelOps {
@@ -319,15 +320,15 @@ uint IDSImage::ComputeAllocationSize() {
 // !FUNC 0x00436310 BEGIN
 /* 436310-436418 00108 */
 void IDSImage::DrawHorizontalLine(int x, int y, int endX, uint color, int alpha) {
-    if (y < origin.y || y >= limit.y)
+    if (y < clip.top || y >= clip.bottom)
         return;
     if (x > endX) {
         int temp = x;
         x = endX;
         endX = temp;
     }
-    x = x > origin.x ? x : origin.x;
-    endX = endX > limit.x ? limit.x : endX;
+    x = x > clip.left ? x : clip.left;
+    endX = endX > clip.right ? clip.right : endX;
     if (x >= endX)
         return;
 
@@ -351,15 +352,15 @@ void IDSImage::DrawHorizontalLine(int x, int y, int endX, uint color, int alpha)
 // !FUNC 0x00436420 BEGIN
 /* 436420-436528 00108 */
 void IDSImage::DrawVerticalLine(int x, int y, int endY, uint color, int alpha) {
-    if (x < origin.x || x >= limit.x)
+    if (x < clip.left || x >= clip.right)
         return;
     if (y > endY) {
         int temp = y;
         y = endY;
         endY = temp;
     }
-    y = y > origin.y ? y : origin.y;
-    endY = endY > limit.y ? limit.y : endY;
+    y = y > clip.top ? y : clip.top;
+    endY = endY > clip.bottom ? clip.bottom : endY;
     if (y >= endY)
         return;
 
@@ -405,8 +406,28 @@ void IDSImage::DrawRectOutline(const RECT* area, uint color, int alpha) {
 // !FUNC 0x00436530 END
 
 // !FUNC 0x004365f0 BEGIN
-/* 4365F0-436745 00155 */
-void IDSImage::FillRect(const RECT* area, uint color, int alpha) { STUB_BODY(); }
+/* 4365F0-436748 00158 */
+void IDSImage::FillRect(const RECT* area, uint color, int alpha) {
+    CDSRect rect(area, dimensions);
+    rect.Intersect(clip);
+    if (rect.IsEmpty())
+        return;
+    switch (format) {
+    case 4:
+        CDSBlit::FillRect16(&rect, GetColorPlane(), stride, color, alpha);
+        break;
+    case 5:
+        CDSBlit::FillRect24(&rect, GetColorPlane(), stride, color, alpha);
+        break;
+    case 6:
+        CDSBlit::FillRect32(&rect, GetColorPlane(), stride, color, alpha);
+        break;
+    default:
+        for (int y = rect.top; y < rect.bottom; ++y)
+            for (int x = rect.left; x < rect.right; ++x)
+                pixelOps_004b0070[format].write(x, y, color, stride, GetColorPlane());
+    }
+}
 // !FUNC 0x004365f0 END
 
 // !FUNC 0x00436750 BEGIN

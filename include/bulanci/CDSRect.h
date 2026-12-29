@@ -2,7 +2,6 @@
 #define BULANCI_CDS_RECT_H
 
 #include <globals.h>
-#include "CDSImage.h"
 
 class CDSRect : public RECT {
 public:
@@ -23,7 +22,26 @@ public:
 		bottom = rect.bottom;
 		return *this;
 	}
-	void SetOrigin(const IDSImage::Point& origin) {
+	template<class Point>
+	CDSRect(const RECT* rect, const Point& size) {
+		if (rect) {
+			left = rect->left;
+			top = rect->top;
+			right = rect->right;
+			bottom = rect->bottom;
+		} else {
+			left = 0;
+			top = 0;
+			right = size.x;
+			bottom = size.y;
+		}
+	}
+	void SetOrigin(int x, int y) {
+		left = x;
+		top = y;
+	}
+	template<class Point>
+	void SetOrigin(const Point& origin) {
 		left = origin.x;
 		top = origin.y;
 	}
@@ -31,7 +49,8 @@ public:
 		right = x;
 		bottom = y;
 	}
-	void SetSize(const IDSImage::Point& size) {
+	template<class Point>
+	void SetSize(const Point& size) {
 		SetCorner(left + size.x, top + size.y);
 	}
 	// !DECL 0x00404730 BEGIN
