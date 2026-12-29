@@ -4,10 +4,14 @@
 #include "CStaticText.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
+#include "CDSAudioBank.h"
+#include "CDirectKeyb.h"
+#include "GameEvent.h"
+#include <limits.h>
 #include <string.h>
 
 extern "C" {
-const wchar_t* scanCodeNames[256] = {
+const wchar_t* scanCodeNames[UCHAR_MAX + 1] = {
     L"", L"Esc", L"1", L"2", L"3", L"4", L"5", L"6",
     L"7", L"8", L"9", L"0", L"-", L"=", L"Back", L"Tab",
     L"Q", L"W", L"E", L"R", L"T", L"Y", L"U", L"I",
@@ -42,28 +46,36 @@ const wchar_t* scanCodeNames[256] = {
     L"", L"", L"", L"", L"", L"", L"", L"",
 };
 
-// Parallel Win32 and DirectInput keys for gameTexts 66 through 76.
-// BindingLabel only translates the first six, ending at Num 1.
-uchar localizedVirtualKeys[] = { 0x25, 0x27, 0x26, 0x28, 0x20, 0x61, 0x60, 0x64, 0x65, 0x66, 0x68 };
-uchar localizedScanCodes[] = { 0xcb, 0xcd, 0xc8, 0xd0, 0x39, 0x4f, 0x52, 0x4b, 0x4c, 0x4d, 0x48 };
-uint bindingLabelIndices[] = { 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76 };
+uchar localizedVirtualKeys[] = {
+    VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_SPACE,
+    VK_NUMPAD1, VK_NUMPAD0, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD8
+};
+uchar localizedScanCodes[] = {
+    DIK_LEFT, DIK_RIGHT, DIK_UP, DIK_DOWN, DIK_SPACE,
+    DIK_NUMPAD1, DIK_NUMPAD0, DIK_NUMPAD4, DIK_NUMPAD5, DIK_NUMPAD6, DIK_NUMPAD8
+};
+uint bindingLabelIndices[] = {
+    GameText::LeftArrow, GameText::RightArrow, GameText::UpArrow, GameText::DownArrow,
+    GameText::Spacebar, GameText::NumPad1, GameText::NumPad0, GameText::NumPad4,
+    GameText::NumPad5, GameText::NumPad6, GameText::NumPad8
+};
 }
 
 // !FUNC 0x0047b740 BEGIN
-ClassRegEntry keybShowClass(0x7e9, &windowClass, CKeybShow::CreateObject);
+ClassRegEntry keybShowClass(CKeybShow::ClassId, &windowClass, CKeybShow::CreateObject);
 // !FUNC 0x0047b740 END
 
 // !FUNC 0x0047e0b0 BEGIN
-// VC8 generates the cleanup for keybShowClass.
 // !FUNC 0x0047e0b0 END
 
 // !FUNC 0x004224a0 BEGIN
-CDsString CKeybShow::BindingLabel(uchar code) {
-    for (int i = 0; i < 6; ++i) {
-        if (localizedScanCodes[i] == code)
+CDsString CKeybShow::BindingLabel(uchar scanCode) {
+    const int localizedCount = GameText::NumPad1 - GameText::LeftArrow + 1;
+    for (int i = 0; i < localizedCount; ++i) {
+        if (localizedScanCodes[i] == scanCode)
             return gameTexts[bindingLabelIndices[i]];
     }
-    return scanCodeNames[code];
+    return scanCodeNames[scanCode];
 }
 // !FUNC 0x004224a0 END
 
@@ -82,30 +94,32 @@ static inline void AppendBinding(CDsString& text, const wchar_t* separator) {
 
 // !FUNC 0x0040f7d0 BEGIN
 CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) {
-    CDSView_AddChild(new CStaticText(CDSImage::Point(20, 20), gameTexts[58], 2, 0x100ae), 0);
+    CDSView_AddChild(new CStaticText(IDSImage::Point(20, 20), gameTexts[GameText::ControlLabels],
+                                    2, CStaticText::ButtonFont), NULL);
+
     CDsString text;
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < GameAction::Count; ++i) {
         AppendBinding(text, BindingLabel(bindings[i]));
-        if (i < 5)
+        if (i < GameAction::Count - 1)
             AppendBinding(text, L"\n");
     }
-    CStaticText* keys = new CStaticText(CDSImage::Point(155, 21), text, 2, 0x100af);
+
+    CStaticText* keys = new CStaticText(IDSImage::Point(155, 21), text, 2, CStaticText::DefaultFont);
     keys->SetLayout(2, 3);
-    CDSView_AddChild(keys, 0);
-    CDSView_AddChild(new CButton(CDSImage::Point(100, 140), gameTexts[29], 0x8002, true, 20, 0), 0);
-    EnableOptions(0xc);
+    CDSView_AddChild(keys, NULL);
+    CDSView_AddChild(new CButton(IDSImage::Point(100, 140), gameTexts[GameText::Ok], CDSEventRecord::Accept,
+                                true, CDSAudioBank::IconClickSample, NULL), NULL);
+    EnableOptions(CenterHorizontally | CenterVertically);
 }
 // !FUNC 0x0040f7d0 END
 
 // !FUNC 0x0040bbf0 BEGIN
-/* 40BBF0-40BBF6 00006 */
 ClassRegEntry* CKeybShow::GetObjectClassTable() {
     return &keybShowClass;
 }
 // !FUNC 0x0040bbf0 END
 
 // !FUNC 0x0040edb0 BEGIN
-/* 40EDB0-40EE3D 0008D */
 void* CKeybShow::CreateObject() {
     return new CKeybShow;
 }
