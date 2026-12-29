@@ -27,6 +27,21 @@ struct VirtualArray {
     JDIMENSION width;
     boolean clear;
     Control* next;
+
+    void Prepend(Control*& head) {
+        next = head;
+        head = static_cast<Control*>(this);
+    }
+
+    typedef T** (*Allocate)(j_common_ptr, int, JDIMENSION, JDIMENSION);
+
+    void Realize(j_common_ptr context, Allocate allocate) {
+        if (!rows) {
+            rows = allocate(context, JPOOL_IMAGE, width, height);
+            if (clear)
+                memset(rows[0], 0, height * width * sizeof(T));
+        }
+    }
 };
 
 struct jvirt_sarray_control : VirtualArray<JSAMPLE, jvirt_sarray_control> {};
@@ -37,6 +52,10 @@ struct CDSJpegImage::JpegMemory : jpeg_memory_mgr {
     jvirt_sarray_ptr sampleArrays;
     jvirt_barray_ptr blockArrays;
     size_t bytesUsed;
+
+    static JpegMemory* From(j_common_ptr context) {
+        return static_cast<JpegMemory*>(context->mem);
+    }
 };
 
 struct CDSJpegImage::JpegSource : jpeg_source_mgr {
@@ -45,11 +64,24 @@ struct CDSJpegImage::JpegSource : jpeg_source_mgr {
     longlong streamStart;
     int length;
     int bytesRead;
+
+    static JpegSource* From(j_decompress_ptr context) {
+        return static_cast<JpegSource*>(context->src);
+    }
 };
 
 struct CDSJpegImage::JpegDestination : jpeg_destination_mgr {
     IDSStream* stream;
     JOCTET* buffer;
+
+    void ResetBuffer() {
+        next_output_byte = buffer;
+        free_in_buffer = BufferSize;
+    }
+
+    static JpegDestination* From(j_compress_ptr context) {
+        return static_cast<JpegDestination*>(context->dest);
+    }
 };
 
 STATIC_ASSERT(sizeof(jpeg_error_mgr) == 0x3c);
@@ -70,6 +102,15 @@ static inline T* AllocateSmall(Codec* context, int pool, size_t count = 1) {
 template<class T>
 static inline T* AllocateItems(j_common_ptr context, int pool, size_t count) {
     return static_cast<T*>(CDSJpegImage::AllocatePool(context, pool, count * sizeof(T)));
+}
+
+template<class T>
+static inline T** InitializeRows(T** rows, T* data, JDIMENSION width, JDIMENSION height) {
+    for (JDIMENSION i = 0; i < height; ++i) {
+        rows[i] = data;
+        data += width;
+    }
+    return rows;
 }
 
 template<class Control>
@@ -139,32 +180,30 @@ void CDSJpegImage::ReleaseObject() {
 }
 
 void CDSJpegImage::InitSource(j_decompress_ptr context) {
-    JpegSource* source = static_cast<JpegSource*>(context->src);
+    JpegSource* source = JpegSource::From(context);
     source->stream->Seek(source->streamStart, IDSStream::SeekFromStart);
     source->bytesRead = 0;
 }
 
 void CDSJpegImage::FinishSource(j_decompress_ptr context) {
-    static_cast<JpegSource*>(context->src)->stream = NULL;
+    JpegSource::From(context)->stream = NULL;
 }
 
 void CDSJpegImage::InitDestination(j_compress_ptr context) {
-    JpegDestination* dest = static_cast<JpegDestination*>(context->dest);
+    JpegDestination* dest = JpegDestination::From(context);
     dest->buffer = AllocateSmall<JOCTET>(context, JPOOL_IMAGE, BufferSize);
-    dest->next_output_byte = dest->buffer;
-    dest->free_in_buffer = BufferSize;
+    dest->ResetBuffer();
 }
 
 boolean CDSJpegImage::FlushDestination(j_compress_ptr context) {
-    JpegDestination* dest = static_cast<JpegDestination*>(context->dest);
+    JpegDestination* dest = JpegDestination::From(context);
     dest->stream->WriteBytes(dest->buffer, BufferSize);
-    dest->next_output_byte = dest->buffer;
-    dest->free_in_buffer = BufferSize;
+    dest->ResetBuffer();
     return TRUE;
 }
 
 void CDSJpegImage::FinishDestination(j_compress_ptr context) {
-    JpegDestination* dest = static_cast<JpegDestination*>(context->dest);
+    JpegDestination* dest = JpegDestination::From(context);
     const size_t count = BufferSize - dest->free_in_buffer;
     if (count)
         dest->stream->WriteBytes(dest->buffer, count);
@@ -173,7 +212,7 @@ void CDSJpegImage::FinishDestination(j_compress_ptr context) {
 void CDSJpegImage::BindDestination(j_compress_ptr context, IDSStream* stream) {
     if (!context->dest)
         context->dest = AllocateSmall<JpegDestination>(context, JPOOL_PERMANENT);
-    JpegDestination* dest = static_cast<JpegDestination*>(context->dest);
+    JpegDestination* dest = JpegDestination::From(context);
     dest->init_destination = InitDestination;
     dest->empty_output_buffer = FlushDestination;
     dest->term_destination = FinishDestination;
@@ -208,7 +247,7 @@ T** CDSJpegImage::AccessArray(j_common_ptr, Control* array, JDIMENSION startRow,
 }
 
 void CDSJpegImage::FreePool(j_common_ptr context, int pool) {
-    JpegMemory* memory = static_cast<JpegMemory*>(context->mem);
+    JpegMemory* memory = JpegMemory::From(context);
     PoolBlock* block = memory->pools[pool];
     while (block) {
         PoolBlock* next = block->next;
@@ -231,7 +270,7 @@ void CDSJpegImage::DestroyMemory(j_common_ptr context) {
 }
 
 boolean CDSJpegImage::FillSource(j_decompress_ptr context) {
-    JpegSource* source = static_cast<JpegSource*>(context->src);
+    JpegSource* source = JpegSource::From(context);
     const int remaining = source->length - source->bytesRead;
     const int count = remaining > BufferSize ? BufferSize : remaining;
     if (count) {
@@ -244,7 +283,7 @@ boolean CDSJpegImage::FillSource(j_decompress_ptr context) {
 }
 
 void CDSJpegImage::SkipSource(j_decompress_ptr context, long count) {
-    JpegSource* source = static_cast<JpegSource*>(context->src);
+    JpegSource* source = JpegSource::From(context);
     if (count > 0) {
         while (count > static_cast<long>(source->bytes_in_buffer)) {
             count -= source->bytes_in_buffer;
@@ -261,7 +300,7 @@ void CDSJpegImage::BindSource(j_decompress_ptr context, IDSStream* stream, int s
         context->src = source;
         source->buffer = AllocateSmall<JOCTET>(context, JPOOL_PERMANENT, BufferSize);
     }
-    JpegSource* source = static_cast<JpegSource*>(context->src);
+    JpegSource* source = JpegSource::From(context);
     source->init_source = InitSource;
     source->fill_input_buffer = FillSource;
     source->skip_input_data = SkipSource;
@@ -275,7 +314,7 @@ void CDSJpegImage::BindSource(j_decompress_ptr context, IDSStream* stream, int s
 }
 
 void* CDSJpegImage::AllocatePool(j_common_ptr context, int pool, size_t bytes) {
-    JpegMemory* memory = static_cast<JpegMemory*>(context->mem);
+    JpegMemory* memory = JpegMemory::From(context);
     PoolBlock* block = memory->pools[pool];
     bytes = (bytes + PoolBlock::Alignment - 1) & ~(PoolBlock::Alignment - 1);
     if (!block || block->available < bytes) {
@@ -308,58 +347,38 @@ JSAMPARRAY CDSJpegImage::AllocateSamples(
     j_common_ptr context, int pool, JDIMENSION width, JDIMENSION height) {
     JSAMPARRAY rows = AllocateItems<JSAMPROW>(context, pool, height);
     JSAMPROW data = AllocateItems<JSAMPLE>(context, pool, width * height);
-    for (JDIMENSION i = 0; i < height; ++i) {
-        rows[i] = data;
-        data += width;
-    }
-    return rows;
+    return InitializeRows(rows, data, width, height);
 }
 
 JBLOCKARRAY CDSJpegImage::AllocateBlocks(
     j_common_ptr context, int pool, JDIMENSION width, JDIMENSION height) {
     JBLOCKARRAY rows = AllocateItems<JBLOCKROW>(context, pool, height);
     JBLOCKROW data = AllocateItems<JBLOCK>(context, pool, width * height);
-    for (JDIMENSION i = 0; i < height; ++i) {
-        rows[i] = data;
-        data += width;
-    }
-    return rows;
+    return InitializeRows(rows, data, width, height);
 }
 
 jvirt_sarray_ptr CDSJpegImage::RequestSamples(
     j_common_ptr context, int, boolean clear, JDIMENSION width, JDIMENSION height, JDIMENSION) {
-    JpegMemory* memory = static_cast<JpegMemory*>(context->mem);
+    JpegMemory* memory = JpegMemory::From(context);
     jvirt_sarray_ptr array = RequestArray<jvirt_sarray_control>(context, JPOOL_IMAGE, clear, width, height);
-    array->next = memory->sampleArrays;
-    memory->sampleArrays = array;
+    array->Prepend(memory->sampleArrays);
     return array;
 }
 
 jvirt_barray_ptr CDSJpegImage::RequestBlocks(
     j_common_ptr context, int pool, boolean clear, JDIMENSION width, JDIMENSION height, JDIMENSION) {
-    JpegMemory* memory = static_cast<JpegMemory*>(context->mem);
+    JpegMemory* memory = JpegMemory::From(context);
     jvirt_barray_ptr array = RequestArray<jvirt_barray_control>(context, pool, clear, width, height);
-    array->next = memory->blockArrays;
-    memory->blockArrays = array;
+    array->Prepend(memory->blockArrays);
     return array;
 }
 
 void CDSJpegImage::RealizeArrays(j_common_ptr context) {
-    JpegMemory* memory = static_cast<JpegMemory*>(context->mem);
-    for (jvirt_sarray_ptr array = memory->sampleArrays; array; array = array->next) {
-        if (!array->rows) {
-            array->rows = AllocateSamples(context, JPOOL_IMAGE, array->width, array->height);
-            if (array->clear)
-                memset(array->rows[0], 0, array->height * array->width * sizeof(JSAMPLE));
-        }
-    }
-    for (jvirt_barray_ptr array = memory->blockArrays; array; array = array->next) {
-        if (!array->rows) {
-            array->rows = AllocateBlocks(context, JPOOL_IMAGE, array->width, array->height);
-            if (array->clear)
-                memset(array->rows[0], 0, array->height * array->width * sizeof(JBLOCK));
-        }
-    }
+    JpegMemory* memory = JpegMemory::From(context);
+    for (jvirt_sarray_ptr array = memory->sampleArrays; array; array = array->next)
+        array->Realize(context, AllocateSamples);
+    for (jvirt_barray_ptr array = memory->blockArrays; array; array = array->next)
+        array->Realize(context, AllocateBlocks);
 }
 
 extern "C" void jinit_memory_mgr(j_common_ptr context) {
@@ -405,7 +424,7 @@ void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* imag
             CDSSimpleException::Throw(
                 CDSSimpleException::CorruptJpeg, GameText::InvalidJpeg);
         image->Allocate(context.output_width, context.output_height,
-                                 CDSRasterBlit::BGR24, false, DefaultColorCount);
+                        CDSRasterBlit::BGR24, false, DefaultColorCount);
         scan.row = static_cast<JSAMPROW>(image->GetColorPlane());
         while (context.output_scanline < context.output_height) {
             jpeg_read_scanlines(&context, &scan.row, 1);
