@@ -60,10 +60,6 @@ void CBulanek::SyncWeaponFrame() {
         StepMovementAndCollision();
 }
 
-bool CBulanek::IsSpecialSlot() const {
-    return IsVampireSlot() || IsScriptOpponentSlot();
-}
-
 void CBulanek::FinishTeleport() {
     if (teleporting) {
         if (gaming)
@@ -768,6 +764,183 @@ void CBulanek::TryBotRandomAction() {
     int direction = CGaming::RandomBelow(GameDirection::Count);
     if (CanDispatchPlayerAction(direction, true))
         ApplyAction(direction, true);
+}
+
+void CBulanek::OnTimer(uint index) {
+    enum { FadeStep = 10 };
+    switch (index) {
+    case ReloadTimer:
+        if (++reloadProgress == ReloadSteps) {
+            SuspendSlot(ReloadTimer);
+            if (IsLocalPlayer()) {
+                ReloadPistol();
+                game->SendReload(slot);
+            }
+        } else if (weapon->GetKind() == CWeapon::Pistol) {
+            RefreshHudWeaponStrip();
+        }
+        break;
+    case FireTimer:
+        TriggerPrimaryActionAndBroadcast();
+        break;
+    case TeleportTimer: {
+        CWeapon* current = weapon;
+        if (current->IsIdle())
+            Teleport();
+        break;
+    }
+    case WanderTimer: {
+        CWeapon* current = weapon;
+        if (current->IsIdle() && IsSpecialSlot()) {
+            TryBotRandomAction();
+            ArmSpecialSlotTimers();
+        }
+        break;
+    }
+    case AimTimer:
+        if (HasAimZones()) {
+            for (int i = 0; i < GameDirection::Count; ++i) {
+                if ((zones[i]->state & PlayerMask) &&
+                        CheckSlotMaskCollisions(zones[i]->state & PlayerMask, zones[i]->id)) {
+                    if (SetFacingTrack(zones[i]->id, false))
+                        RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(ReactionDelayMs)), EventSlot::TrackTime);
+                    break;
+                }
+            }
+        }
+        break;
+    case FadeTimer:
+        opacity += FadeStep;
+        if (opacity > FullOpacityPercent) {
+            opacity = FullOpacityPercent;
+            SuspendSlot(FadeTimer);
+        }
+        Invalidate(NULL, false);
+        break;
+    }
+}
+
+void CBulanek::OnEvent(ushort message, uint first, uint second) {
+    switch (message) {
+    case GameEvent::Hit: {
+        int& killCredit = GameEvent::HitCredit(second);
+        if (IsVisible() && !invulnerable) {
+            bool killed = !IsSpecialSlot() || --hitsRemaining == 0;
+            if (killed)
+                OnDeath(GameEvent::HitAttacker(first), GameEvent::HitFlags(first));
+            else
+                killCredit = 0;
+        } else {
+            killCredit = 0;
+        }
+        return;
+    }
+    case GameEvent::Kill: {
+        uchar victim = static_cast<uchar>(first);
+        if (gaming->IsPlayerSlotOccupied(victim)) {
+            ++score;
+            if (victim < GameSlot::PlayerCount)
+                ++scoreBySlot[victim];
+            gaming->UpdateScoreHud(this);
+        }
+        return;
+    }
+    case GameEvent::SyncWeapon:
+        SyncWeaponFromSpawner();
+        return;
+    case GameEvent::SoundEnded: {
+        CDSAudioPlayer* sound = CDSEventRecord::Sender<CDSAudioPlayer>(first);
+        if (deathSound == sound) {
+            deathSound = NULL;
+            delayedQuip = CDSAudioBank::TriggerBankSample(
+                CDSAudioPlayer::EffectsChannel, NULL, GetDelayedQuipSlot(), GameSound::GetPan(&bounds), this);
+            CDSAudioPlayer::PlayAndRelease(delayedQuip);
+        } else if (hitQuip == sound) {
+            hitQuip = NULL;
+        } else if (delayedQuip == sound) {
+            delayedQuip = NULL;
+            if (lastAttacker != GameSlot::None) {
+                gaming->SendScriptEvent(lastAttacker, GameEvent::HitQuip, 0, 0);
+                lastAttacker = GameSlot::None;
+            }
+        }
+        return;
+    }
+    case GameEvent::HitQuip:
+        if (IsVisible() && !hitQuip) {
+            hitQuip = CDSAudioBank::TriggerBankSample(
+                CDSAudioPlayer::EffectsChannel, NULL, GetHitQuipSlot(), GameSound::GetPan(&bounds), this);
+            CDSAudioPlayer::PlayAndRelease(hitQuip);
+        }
+        return;
+    case GameEvent::StartBonus:
+        switch (static_cast<uchar>(GameEvent::BonusKind(first))) {
+        case GameBonus::Invisibility:
+            if (GameEvent::BonusPlayer(first) == slot) {
+                invisible = true;
+                gaming->RetestTraceAreasForEntity(this);
+                Invalidate(NULL, false);
+            }
+            break;
+        case GameBonus::Invulnerability:
+            if (GameEvent::BonusPlayer(first) == slot)
+                invulnerable = true;
+            break;
+        case GameBonus::UnlimitedAmmo:
+            if (GameEvent::BonusPlayer(first) == slot)
+                unlimitedAmmo = true;
+            break;
+        }
+        return;
+    case GameEvent::EndBonus:
+        switch (static_cast<uchar>(GameEvent::BonusKind(first))) {
+        case GameBonus::Invisibility:
+            if (GameEvent::BonusPlayer(first) == slot) {
+                invisible = false;
+                gaming->RetestTraceAreasForEntity(this);
+                Invalidate(NULL, false);
+            }
+            break;
+        case GameBonus::Invulnerability:
+            if (GameEvent::BonusPlayer(first) == slot)
+                invulnerable = false;
+            break;
+        case GameBonus::UnlimitedAmmo:
+            if (GameEvent::BonusPlayer(first) == slot)
+                unlimitedAmmo = false;
+            break;
+        }
+        return;
+    case GameEvent::EnterZone: {
+        enum { MaxReactionSteps = 3, ReactionStepMs = 500 };
+        if (!HasAimZones())
+            return;
+        ushort flags = viewFlags;
+        if ((flags & Visible) && !trackedZone && (flags & Attached)) {
+            trackedZone = GameEvent::Zone(first);
+            if (CheckSlotMaskCollisions(trackedZone->state & PlayerMask, trackedZone->id) &&
+                    SetFacingTrack(trackedZone->id, false)) {
+                if (IsSpecialSlot())
+                    RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(ReactionDelayMs)), EventSlot::TrackTime);
+                else
+                    RegisterEventSlot(FireTimer, CGaming::RandomRange(0, MaxReactionSteps) * ReactionStepMs,
+                                      EventSlot::TrackTime);
+            }
+        }
+        return;
+    }
+    case GameEvent::LeaveZone:
+        if (trackedZone) {
+            FreeSlotIfLive(FireTimer);
+            trackedZone = NULL;
+        }
+        return;
+    case GameEvent::BotBlocked:
+        TryBotRandomAction();
+        return;
+    default:
+        CGameView::OnEvent(message, first, second);
+    }
 }
 
 void CBulanek::ReleaseAudioPlayerRef(CDSAudioPlayer*& sound) {
