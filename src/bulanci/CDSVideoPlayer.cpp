@@ -1,6 +1,31 @@
 #include "CDSVideoPlayer.h"
 #include "CDSFlxFile.h"
 #include "CDSException.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047d750 BEGIN
+ClassRegEntry videoPlayerClass(49, &DAT_004b7bfc, CDSVideoPlayer::CreateObject);
+// !FUNC 0x0047d750 END
+
+// !FUNC 0x0047ec00 BEGIN
+// VC8 generates the exit callback for videoPlayerClass.
+// !FUNC 0x0047ec00 END
+
+// !FUNC 0x0047d780 BEGIN
+CDSInterfaceLink videoPlayerUpdated(&videoPlayerClass, &DAT_004b7c40,
+    CastClassInterface<CDSVideoPlayer, IDSUpdated>);
+// !FUNC 0x0047d780 END
+
+// !FUNC 0x0047ec10 BEGIN
+// VC8 generates the exit callback for videoPlayerUpdated.
+// !FUNC 0x0047ec10 END
+
+// !FUNC 0x00439f50 BEGIN
+/* 439F50-439FB4 00064 */
+void* __cdecl CDSVideoPlayer::CreateObject() {
+    return new CDSVideoPlayer;
+}
+// !FUNC 0x00439f50 END
 
 // !FUNC 0x00439bc0 BEGIN
 // VC8 emits the track vector destructor for constructor cleanup.
@@ -31,8 +56,8 @@ void CDSVideoPlayer::OnTimer(uint) {
 
 // !FUNC 0x00439d10 BEGIN
 /* 439D10-439D16 00006 */
-uchar* CDSVideoPlayer::CDSVideoPlayer_GetTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b834c);
+char** CDSVideoPlayer::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&videoPlayerClass);
 }
 // !FUNC 0x00439d10 END
 

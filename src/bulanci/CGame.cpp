@@ -19,6 +19,32 @@ extern "C" __declspec(dllimport) BOOL __stdcall GetComputerNameW(wchar_t*, DWORD
 #include "_Globals.h"
 #include <string.h>
 
+// !FUNC 0x0047ba70 BEGIN
+ClassRegEntry gameClass(0x7e0, &DAT_004b7bfc, CGame::CreateObject);
+// !FUNC 0x0047ba70 END
+
+// !FUNC 0x0047e1c0 BEGIN
+// VC8 generates the exit callback for gameClass.
+// !FUNC 0x0047e1c0 END
+
+// !FUNC 0x0047baa0 BEGIN
+CDSInterfaceLink gameUpdated(&gameClass, &DAT_004b7c40,
+    CastClassInterface<CGame, IDSUpdated>);
+// !FUNC 0x0047baa0 END
+
+// !FUNC 0x0047e1d0 BEGIN
+// VC8 generates the exit callback for gameUpdated.
+// !FUNC 0x0047e1d0 END
+
+// !FUNC 0x0047bad0 BEGIN
+CDSInterfaceLink gameSubject(&gameClass, &subjectInterface,
+    CastClassInterface<CGame, IDSSubject>);
+// !FUNC 0x0047bad0 END
+
+// !FUNC 0x0047e1e0 BEGIN
+// VC8 generates the exit callback for gameSubject.
+// !FUNC 0x0047e1e0 END
+
 // !FUNC 0x00412490 BEGIN
 /* 412490-41249E 0000E */
 uchar CGame::GetMaxAmmoForKind(uchar kind) const {
@@ -510,7 +536,7 @@ CGame::CGame() {
 
 // !FUNC 0x00415ef0 BEGIN
 /* 415EF0-415F57 00067 */
-CGame* CGame::CreateObject() {
+void* CGame::CreateObject() {
     return new CGame;
 }
 // !FUNC 0x00415ef0 END
@@ -866,8 +892,8 @@ void CGame::SendTeamScoreEvent(uchar team, uchar player, bool remote) {
 
 // !FUNC 0x00414c60 BEGIN
 /* 414C60-414C66 00006 */
-uchar* CGame::CGame_GetTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b3700);
+char** CGame::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&gameClass);
 }
 // !FUNC 0x00414c60 END
 

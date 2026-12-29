@@ -174,7 +174,6 @@ public:
     // !DECL 0x00415f80 BEGIN
     /* 415F80 */ void DrainRecordedNetMessages();
     // !DECL 0x00415f80 END
-    virtual char** GetObjectClassTable();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     virtual void OnTimer(uint index);
@@ -191,7 +190,7 @@ public:
 	/* 414A80 */ CGame();
 	// !DECL 0x00414a80 END
 	// !DECL 0x00415ef0 BEGIN
-	/* 415EF0 */ static CGame* CreateObject();
+	/* 415EF0 */ static void* __cdecl CreateObject();
 	// !DECL 0x00415ef0 END
 	// !DECL 0x00412df0 BEGIN
 	/* 412DF0 */ void SendCustomScriptPayload(IDSStream* stream);
@@ -381,7 +380,7 @@ public:
 	/* 414550 */ void SendTeamScoreEvent(uchar team, uchar player, bool remote);
 	// !DECL 0x00414550 END
 	// !DECL 0x00414c60 BEGIN
-	/* 414C60 */ uchar* CGame_GetTypeInfo();
+	/* 414C60 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00414c60 END
 	// !DECL 0x00414ca0 BEGIN
 	/* 414CA0 */ virtual ~CGame();

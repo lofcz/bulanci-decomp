@@ -54,7 +54,7 @@ public:
 	// !DECL 0x00416f50 END
     virtual void QueuePlayback(void* queue);
 	// !DECL 0x00418c60 BEGIN
-	/* 418C60 */ void* CGameView_CreateObject();
+	/* 418C60 */ static void* __cdecl CreateObject();
 	// !DECL 0x00418c60 END
 	// !DECL 0x00419010 BEGIN
 	/* 419010 */ virtual void CDSView_SetRect(CDSRect* rect);

@@ -1,6 +1,15 @@
 #include "CGameView.h"
 #include "CGaming.h"
 #include "CDSAllocator.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047bd50 BEGIN
+ClassRegEntry DAT_004b3804(0x801, &DAT_004b3bac, CGameView::CreateObject);
+// !FUNC 0x0047bd50 END
+
+// !FUNC 0x0047e2b0 BEGIN
+// VC8 generates the exit callback for the game view class.
+// !FUNC 0x0047e2b0 END
 
 // !FUNC 0x0041ad80 BEGIN
 /* 41AD80-41ADA8 00028 */
@@ -68,11 +77,6 @@ RECT* CGameView::GetWorldCollisionRect(RECT* result) const {
     return result;
 }
 // !FUNC 0x00417210 END
-
-// !FUNC 0x00418c60 BEGIN
-/* 418C60-418D00 000A0 */
-void* CGameView::CGameView_CreateObject() { STUB_BODY(); return 0; }
-// !FUNC 0x00418c60 END
 
 
 // !FUNC 0x00419010 BEGIN

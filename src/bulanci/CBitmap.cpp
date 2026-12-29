@@ -17,6 +17,13 @@ void CGameView::CGameView_InitGamingFields() {
 }
 // !FUNC 0x00416590 END
 
+// !FUNC 0x00418c60 BEGIN
+/* 418C60-418D00 000A0 */
+void* CGameView::CreateObject() {
+    return new CGameView;
+}
+// !FUNC 0x00418c60 END
+
 // !FUNC 0x00419070 BEGIN
 CBitmap::CBitmap() { SetOwner(this); }
 // !FUNC 0x00419070 END

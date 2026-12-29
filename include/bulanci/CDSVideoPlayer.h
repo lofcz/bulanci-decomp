@@ -25,7 +25,9 @@ class CDSVideoPlayer : public CDSObject, public IDSUpdated {
     int pauseTime;
     int frameDelayOverride;
 public:
-    virtual char** GetObjectClassTable();
+    // !DECL 0x00439f50 BEGIN
+    /* 439F50 */ static void* __cdecl CreateObject();
+    // !DECL 0x00439f50 END
     virtual void ReleaseObject();
 	// !DECL 0x00439e00 BEGIN
 	/* 439E00 */ void AddTrackSource(IDSVideoSource* source);
@@ -67,7 +69,7 @@ public:
 	/* 439B90 */ virtual void OnTimer(uint index);
 	// !DECL 0x00439b90 END
 	// !DECL 0x00439d10 BEGIN
-	/* 439D10 */ uchar* CDSVideoPlayer_GetTypeInfo();
+	/* 439D10 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00439d10 END
 	// !DECL 0x00439d30 BEGIN
 	/* 439D30 */ virtual ~CDSVideoPlayer();
