@@ -276,6 +276,28 @@ def extra_checks(passed, objects):
     return extra
 
 
+def hourly_changes(history, now, hours=6):
+    """Net verified gains from the last reading before each hour boundary."""
+    if not history:
+        return []
+    start = max(history[0]["time"], (now // 3600 - hours + 1) * 3600)
+    index = 0
+    result = []
+    while start < now:
+        while index + 1 < len(history) and history[index + 1]["time"] < start:
+            index += 1
+        before = history[index]
+        boundary = (start // 3600 + 1) * 3600
+        while index + 1 < len(history) and history[index + 1]["time"] < min(boundary, now + 1):
+            index += 1
+        after = history[index]
+        result.append(dict(start=start, end=min(boundary, now),
+                           matched=after["matched"] - before["matched"],
+                           bytes=after["bytes"] - before["bytes"]))
+        start = boundary
+    return result[::-1]
+
+
 def snapshot(entries, errors, checked, history, extra=None):
     extra = dict(extra or {})
     rows = catalog()
@@ -323,7 +345,8 @@ def snapshot(entries, errors, checked, history, extra=None):
         history.append(point)
         with HISTORY.open("a") as stream:
             print(json.dumps(point), file=stream)
-    return dict(updated=int(time.time()), verified_at=checked, head=log[0]["hash"],
+    now = int(time.time())
+    return dict(updated=now, verified_at=checked, head=log[0]["hash"],
                 total=len(rows), bytes=sum(coverage.values()), byte_counts=coverage, sources=sources,
                 matched=len(verified), matched_bytes=matched_bytes,
                 leaves=sum(row["leaf"] for row in functions),
@@ -331,7 +354,7 @@ def snapshot(entries, errors, checked, history, extra=None):
                 pending=sum(row["status"] == "pending" for row in functions),
                 failed=sum(row["status"] == "failed" for row in functions),
                 teams=teams, commits=log, functions=functions,
-                history=history[-100:], **(extra or {}))
+                history=history[-100:], hourly=hourly_changes(history, now), **(extra or {}))
 
 
 def revision(entries):

@@ -10,6 +10,19 @@ from progress_server import byte_counts, covered_ranges, display_name, executabl
 
 
 class CoverageTest(unittest.TestCase):
+    def test_hourly_net_includes_rechecks_and_idle_hours(self):
+        readings = [dict(time=t, matched=n, bytes=b) for t, n, b in (
+            (100, 8, 24), (240, 2, 6), (3599, 10, 28), (3600, 9, 23),
+            (10802, 12, 42))]
+        self.assertEqual(progress_server.hourly_changes(readings, 10802), [
+            dict(start=10800, end=10802, matched=3, bytes=19),
+            dict(start=7200, end=10800, matched=0, bytes=0),
+            dict(start=3600, end=7200, matched=-1, bytes=-5),
+            dict(start=100, end=3600, matched=2, bytes=4)])
+        self.assertEqual(progress_server.hourly_changes(readings, 10812, 3)[-1],
+                         dict(start=3600, end=7200, matched=-1, bytes=-5))
+        self.assertEqual(progress_server.hourly_changes([], 2000), [])
+
     def test_image_catalog_includes_packed_writers_and_groups_local_handlers(self):
         with tempfile.TemporaryDirectory() as directory:
             queue = Path(directory) / "functions.csv"
