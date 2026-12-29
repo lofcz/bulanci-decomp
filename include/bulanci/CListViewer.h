@@ -30,10 +30,24 @@ class CListViewer : public CDSView {
 public:
     struct ContentSize {
         int width, height;
+        ContentSize() : width(0), height(0) {}
+    };
+    struct ItemRect : public RECT {
+        ItemRect() {
+            left = 0;
+            top = 0;
+            right = 0;
+            bottom = 0;
+        }
+        void Offset(int x, int y) {
+            left += x;
+            top += y;
+            right += x;
+            bottom += y;
+        }
     };
 	// !DECL 0x00404100 BEGIN
-	// 404205 calls this method directly.
-	/* 404100 */ __declspec(noinline) int CListViewer_GetScrollbarThickness();
+	/* 404100 */ int CListViewer_GetScrollbarThickness();
 	// !DECL 0x00404100 END
 	// !DECL 0x004041e0 BEGIN
 	/* 4041E0 */ void CListViewer_GetContentAreaSize(ContentSize* size);
@@ -41,9 +55,15 @@ public:
 	// !DECL 0x00404290 BEGIN
 	/* 404290 */ void CListViewer_IndexToItemRect(int index, RECT* rect);
 	// !DECL 0x00404290 END
+	// !DECL 0x004058f0 BEGIN
+	/* 4058F0 */ void SetScrollbarValues(int x, int y);
+	// !DECL 0x004058f0 END
 	// !DECL 0x00405b30 BEGIN
 	/* 405B30 */ void* CListViewer_HitTestItem(int x, int y);
 	// !DECL 0x00405b30 END
+	// !DECL 0x00405ca0 BEGIN
+	/* 405CA0 */ bool ScrollToItem(int index);
+	// !DECL 0x00405ca0 END
 	// !DECL 0x00405dd0 BEGIN
 	/* 405DD0 */ uchar CListViewer_OnMouseClick(int* param_1);
 	// !DECL 0x00405dd0 END

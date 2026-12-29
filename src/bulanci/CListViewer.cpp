@@ -50,6 +50,15 @@ void CListViewer::CListViewer_IndexToItemRect(int index, RECT* rect) {
 }
 // !FUNC 0x00404290 END
 
+// !FUNC 0x004058f0 BEGIN
+/* 4058F0-405923 00033 */
+void CListViewer::SetScrollbarValues(int x, int y) {
+    if (horizontal->viewFlags & Visible)
+        horizontal->CScrollBar_SetValue(x);
+    if (vertical->viewFlags & Visible)
+        vertical->CScrollBar_SetValue(y);
+}
+// !FUNC 0x004058f0 END
 
 // !FUNC 0x00405b30 BEGIN
 /* 405B30-405BB5 00085 */
@@ -71,6 +80,37 @@ void* CListViewer::CListViewer_HitTestItem(int x, int y) {
     return index >= 0 && index < count ? items[index] : 0;
 }
 // !FUNC 0x00405b30 END
+
+// !FUNC 0x00405ca0 BEGIN
+/* 405CA0-405DC9 00129 */
+bool CListViewer::ScrollToItem(int index) {
+    ItemRect rect;
+    ContentSize client;
+    CListViewer_IndexToItemRect(index, &rect);
+    rect.Offset(-scrollX, -scrollY);
+    CListViewer_GetContentAreaSize(&client);
+    if (layoutFlags & 1) {
+        if (rect.left < 0) {
+            SetScrollbarValues(rect.left + scrollX, scrollY);
+            return true;
+        }
+        if (rect.right > client.width) {
+            SetScrollbarValues(rect.right + (scrollX - client.width), scrollY);
+            return true;
+        }
+    } else {
+        if (rect.top < 0) {
+            SetScrollbarValues(scrollX, rect.top + scrollY);
+            return true;
+        }
+        if (rect.bottom > client.height) {
+            SetScrollbarValues(scrollX, rect.bottom + (scrollY - client.height));
+            return true;
+        }
+    }
+    return false;
+}
+// !FUNC 0x00405ca0 END
 
 // !FUNC 0x00405dd0 BEGIN
 /* 405DD0-405DEB 0001B */
