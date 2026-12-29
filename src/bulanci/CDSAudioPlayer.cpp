@@ -260,48 +260,71 @@ bool CDSAudioPlayer::UpdatePlaybackPosition() {
 /* 43A1F0-43A34B 0015B */
 bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() {
     enum { Playing = 1, BufferLost = 2, Looping = 4 };
-    if (!active || filling)
-        return false;
-
-    bool running;
-    bool canRefill = true;
-    if (soundBuffer) {
-        DWORD status;
-        running = soundBuffer->GetStatus(&status) >= 0 && !(status & BufferLost) && (status & Playing);
-        if (running)
-            canRefill = (status & Looping) != 0;
-    } else {
-        if (playing && !looping && DAT_004b3bd8 - startTime > input.source->DurationMs())
-            playing = false;
-        running = playing != 0;
-    }
-    if (!running) {
-        active = false;
-        currentSound->PostEvent(0x200, 1, reinterpret_cast<uint>(this), 0);
-        return false;
-    }
-
     bool requestFill = false;
-    bool checkBuffer = canRefill && !refillPending && streaming;
-    if (checkBuffer || video) {
-        if (UpdatePlaybackPosition())
+    if (active) {
+        if (filling)
             return false;
-        if (checkBuffer) {
-            uint boundary = playCursor / chunkBytes * chunkBytes;
-            if (boundary < writeCursor)
-                boundary += bufferBytes;
-            if (boundary > writeCursor + chunkBytes) {
-                refillPending = true;
-                requestFill = true;
+
+        bool positionUpdated = false;
+        bool ended;
+        bool complete = false;
+        if (soundBuffer) {
+            DWORD status;
+            if (soundBuffer->GetStatus(&status) < 0) {
+                active = false;
+                currentSound->PostEvent(0x200, 1, reinterpret_cast<uint>(this), 0);
+                return false;
+            }
+            if ((status & BufferLost) || !(status & Playing)) {
+                complete = true;
+            } else if ((status & Looping) && !refillPending && streaming) {
+                ended = UpdatePlaybackPosition();
+                positionUpdated = true;
+                if (!ended) {
+                    uint boundary = playCursor / chunkBytes * chunkBytes;
+                    if (boundary < writeCursor)
+                        boundary += bufferBytes;
+                    if (boundary > writeCursor + chunkBytes) {
+                        refillPending = true;
+                        requestFill = true;
+                    }
+                }
+            }
+        } else {
+            if (playing && !looping && DAT_004b3bd8 - startTime > input.source->DurationMs())
+                playing = false;
+            if (!playing) {
+                complete = true;
+            } else if (!refillPending && streaming) {
+                ended = UpdatePlaybackPosition();
+                positionUpdated = true;
+                if (!ended) {
+                    uint boundary = playCursor / chunkBytes * chunkBytes;
+                    if (boundary < writeCursor)
+                        boundary += bufferBytes;
+                    if (boundary > writeCursor + chunkBytes) {
+                        refillPending = true;
+                        requestFill = true;
+                    }
+                }
             }
         }
+        if (complete) {
+            active = false;
+            currentSound->PostEvent(0x200, 1, reinterpret_cast<uint>(this), 0);
+            return false;
+        }
         if (video) {
-            int frames = video->FrameCount();
-            uint length = input.source->format.length;
-            uint position = playBase + playCursor;
-            if (position > length)
-                position = length;
-            video->SeekToFrame(static_cast<int>(static_cast<longlong>(frames) * position / length));
+            if (!positionUpdated)
+                ended = UpdatePlaybackPosition();
+            if (!ended) {
+                int frames = video->FrameCount();
+                const IDSAudioSource::Format& format = input.source->format;
+                uint position = playBase + playCursor;
+                if (position > format.length)
+                    position = format.length;
+                video->SeekToFrame(static_cast<int>(static_cast<longlong>(frames) * position / format.length));
+            }
         }
     }
     return requestFill;
