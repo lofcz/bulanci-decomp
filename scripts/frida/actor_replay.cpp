@@ -137,9 +137,9 @@ RecordedShot::RecordedShot(const POINT& origin, CGaming* arena, uchar direction,
     Emit(reinterpret_cast<uint>(frames));
 }
 
-void CGaming::AddEntity(CGameView* entity, uchar slot) {
+void CGaming::AddEntity(CGameView* entity, GameLayer::Type layer) {
     Emit(Insert);
-    Emit(slot);
+    Emit(layer);
     ::operator delete(entity);
 }
 

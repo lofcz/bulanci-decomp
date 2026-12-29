@@ -161,7 +161,7 @@ namespace PlayerState {
 }
 
 namespace GameLayer {
-    enum { Background, ByDepth, Foreground, Current = 0xff };
+    enum Type : uchar { Background, ByDepth, Foreground, Current = 0xff };
 }
 
 namespace GameArea {

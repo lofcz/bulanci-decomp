@@ -66,9 +66,9 @@ class CGaming : public CDSView, public IDSUpdated {
     CAnim* bonuses[GameBonus::Count];
     CPauseDlg* pauseDialog;
     int pendingEndSounds;
-    int bonusState;
+    BonusState bonusState;
     uchar : 8;
-    uchar insertLayer;
+    GameLayer::Type insertLayer;
     CDSReference<CLevelScript> script;
     CGameView* firstSortedEntity;
     CDSView* firstForegroundEntity;
@@ -104,7 +104,7 @@ public:
     void UpdateRoundState(CBulanek* actor);
     void SpawnPlayer(uchar slot, int color, int hits, int speedPercent, int weapon);
     void SpawnPlayerAtSlot(uchar slot);
-    void SetBonusState(int mode);
+    void SetBonusState(BonusState mode);
     void SendZoneEvent(DangerZoneNode* zone, bool entered);
     void FreeDangerZones();
     void DispatchZoneTransition(uint slot, DangerZoneNode* zone, bool entered);
@@ -182,7 +182,7 @@ public:
     void RespawnPlayer(CBulanek* actor);
     virtual void OnEvent(ushort message, uint first, uint second);
 
-    void SetInsertLayer(uchar mode);
+    void SetInsertLayer(GameLayer::Type layer);
     void UpdateScoreHud(CBulanek* actor);
     int CollectEntitiesInRect(const RECT* area, CGameView** hits, bool excludeFireThrough);
     void InsertEntityByDepth(CGameView* entity);
@@ -192,7 +192,7 @@ public:
     void CreateAnimation(CAnim** result, uint resourceId, bool registerEntity);
     bool CreateTeleportPair(CBulanek* actor, int x, int y, bool force);
     int CollectMinesInRect(const RECT* area, CGameView** hits);
-    void AddEntity(CGameView* entity, uchar layer);
+    void AddEntity(CGameView* entity, GameLayer::Type layer);
     DangerZoneNode* AppendDangerZoneNode(uint id, const CDSRect* area, uint flags, CGameView* owner);
     void LoadBackgroundMusic(const CDsString& path);
     void SetMusicAndSoundBank(uint music, uint bank);

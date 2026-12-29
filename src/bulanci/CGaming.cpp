@@ -170,7 +170,7 @@ void CGaming::SendZoneEvent(DangerZoneNode* zone, bool entered) {
                                GameEvent::ZoneData(zone), 0);
 }
 
-void CGaming::SetBonusState(int mode) {
+void CGaming::SetBonusState(BonusState mode) {
     bonusState = mode;
     switch (mode) {
     case WaitingForBonus:
@@ -995,7 +995,7 @@ int CGaming::CollectMinesInRect(const RECT* area, CGameView** hits) {
     return count;
 }
 
-void CGaming::AddEntity(CGameView* entity, uchar layer) {
+void CGaming::AddEntity(CGameView* entity, GameLayer::Type layer) {
     if (layer != GameLayer::Current)
         SetInsertLayer(layer);
     entity->gaming = this;

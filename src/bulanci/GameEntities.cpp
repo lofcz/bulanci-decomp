@@ -53,8 +53,8 @@ void CGaming::DestroyObjectAtSlot(uchar slot) {
     }
 }
 
-void CGaming::SetInsertLayer(uchar mode) {
-    insertLayer = mode;
+void CGaming::SetInsertLayer(GameLayer::Type layer) {
+    insertLayer = layer;
 }
 
 void CGaming::InsertOpponent(int color, int hits, int speedPercent, int weapon) {
@@ -122,9 +122,9 @@ void CGaming::SpawnRandomPickup() {
 }
 
 int CLevelScript::OpSetInsertMode(CDSScript* script) {
-    uchar mode = script->ReadByteExpr();
-    AsLevel(script)->gaming->SetInsertLayer(mode);
-    return mode;
+    GameLayer::Type layer = static_cast<GameLayer::Type>(script->ReadByteExpr());
+    AsLevel(script)->gaming->SetInsertLayer(layer);
+    return layer;
 }
 
 inline void CLevelScript::ReadShot(POINT& position, uchar& direction, uchar& slot, uchar& flags) {
