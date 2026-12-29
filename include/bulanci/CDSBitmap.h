@@ -5,11 +5,6 @@
 #include "CDSView.h"
 
 class __declspec(novtable) IDSBitmap : public IDSInterface, public ODSImage {
-    friend class IDSAnim;
-    friend class CLevelScript;
-    friend class CMenu;
-    friend class CSpells;
-protected:
     CDSView* imageOwner;
     CDSImage::RasterRef image;
 public:
@@ -51,8 +46,6 @@ public:
 STATIC_ASSERT(sizeof(IDSBitmap) == 0x10);
 
 class CDSBitmap : public CDSView, public IDSBitmap {
-    friend class CMenu;
-    friend class CSpells;
 protected:
     // !DECL 0x004228f0 BEGIN
     CDSBitmap();
