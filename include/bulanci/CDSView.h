@@ -4,19 +4,8 @@
 #include "CDSChain.h"
 #include "CDSImage.h"
 #include "CDSRect.h"
-#include "IDSInterface.h"
+#include "IDSUserData.h"
 #include "IDSEventHandler.h"
-
-class __declspec(novtable) IDSUserData : public IDSInterface {
-public:
-    enum { InterfaceId = 17 };
-    static CDSClassRegistry interfaceInfo;
-
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
-protected:
-    IDSUserData() : userData(0) {}
-    uint userData;
-};
 
 class CDSView : public CDSChained, public IDSEventHandler, public IDSUserData {
     static CDSInterfaceLink eventHandlerLink;
@@ -77,14 +66,14 @@ public:
 
     CDSView* GetFirstChild() { return static_cast<CDSView*>(children.GetFirst()); }
     CDSView* GetLastChild() { return static_cast<CDSView*>(children.GetLast()); }
-    CDSView* nextSibling() {
+    CDSView* GetNextSibling() {
         if (parent) {
             CDSChain& siblings = parent->children;
             return static_cast<CDSView*>(siblings.GetNext(this));
         }
         return NULL;
     }
-    CDSView* previousSibling() {
+    CDSView* GetPreviousSibling() {
         if (parent) {
             CDSChain& siblings = parent->children;
             return static_cast<CDSView*>(siblings.GetPrevious(this));

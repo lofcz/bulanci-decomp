@@ -460,9 +460,9 @@ void CGaming::OnRemotePrimaryAction(uchar slot) {
 void CGaming::DetachEntity(CGameView* entity) {
     if (entity && entity->parent) {
         if (entity == firstSortedEntity)
-            firstSortedEntity = static_cast<CGameView*>(entity->nextSibling());
+            firstSortedEntity = static_cast<CGameView*>(entity->GetNextSibling());
         if (entity == firstForegroundEntity)
-            firstForegroundEntity = entity->nextSibling();
+            firstForegroundEntity = entity->GetNextSibling();
         RegisterObjectAtSlot(entity, GameSlot::None);
         entityRoot->DetachChild(entity);
         entity->gaming = 0;
@@ -660,7 +660,7 @@ void CGaming::RunPauseDialog() {
     CGameView* view = FirstEntity();
     while (view) {
         view->QueuePlayback(&entries);
-        view = static_cast<CGameView*>(view->nextSibling());
+        view = static_cast<CGameView*>(view->GetNextSibling());
     }
     game->CollectPauseTimers(&entries);
     script->QueueActiveTimers(&entries);
@@ -857,7 +857,7 @@ int CGaming::CollectEntitiesInRect(const RECT* area, CGameView** hits, bool excl
                     hits[count++] = view;
             }
         }
-        view = static_cast<CGameView*>(view->nextSibling());
+        view = static_cast<CGameView*>(view->GetNextSibling());
     }
     return count;
 }
@@ -867,7 +867,7 @@ void CGaming::InsertEntityByDepth(CGameView* entity) {
     CGameView* anchor = 0;
     CGameView* current = entity;
     while (current != firstSortedEntity) {
-        current = static_cast<CGameView*>(current->previousSibling());
+        current = static_cast<CGameView*>(current->GetPreviousSibling());
         if (current->GetDrawDepth() <= depth)
             break;
         anchor = current;
@@ -878,14 +878,14 @@ void CGaming::InsertEntityByDepth(CGameView* entity) {
         entity->MoveBefore(anchor);
         return;
     }
-    current = static_cast<CGameView*>(entity->nextSibling());
+    current = static_cast<CGameView*>(entity->GetNextSibling());
     while (current != firstForegroundEntity && current->GetDrawDepth() < depth) {
         anchor = current;
-        current = static_cast<CGameView*>(current->nextSibling());
+        current = static_cast<CGameView*>(current->GetNextSibling());
     }
     if (anchor) {
         if (entity == firstSortedEntity)
-            firstSortedEntity = static_cast<CGameView*>(entity->nextSibling());
+            firstSortedEntity = static_cast<CGameView*>(entity->GetNextSibling());
         entity->MoveAfter(anchor);
     }
 }
@@ -990,7 +990,7 @@ int CGaming::CollectMinesInRect(const RECT* area, CGameView** hits) {
             if (!clipped.Intersect(*area).IsEmpty())
                 hits[count++] = view;
         }
-        view = static_cast<CGameView*>(view->nextSibling());
+        view = static_cast<CGameView*>(view->GetNextSibling());
     }
     return count;
 }

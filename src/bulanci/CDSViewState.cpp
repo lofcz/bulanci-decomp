@@ -21,7 +21,7 @@ void CDSView::SetAttached(bool attached) {
             OnShow(false);
         viewFlags &= ~Attached;
     }
-    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling())
+    for (CDSView* child = GetFirstChild(); child; child = child->GetNextSibling())
         child->SetAttached(attached);
 }
 
@@ -35,7 +35,7 @@ void CDSView::SetActive(bool active) {
     while (child) {
         if (child->viewFlags & Visible)
             child->SetActive(active);
-        child = child->nextSibling();
+        child = child->GetNextSibling();
     }
 }
 

@@ -130,7 +130,7 @@ CWeapon::CWeapon(CBulanek* actor, Kind weaponKind, uchar direction) {
 void CWeapon::DetonatePlayerMines() {
     int total = 0;
     int detonated = 0;
-    for (CDSView* view = gaming->GetEntityRoot()->GetFirstChild(); view; view = view->nextSibling()) {
+    for (CDSView* view = gaming->GetEntityRoot()->GetFirstChild(); view; view = view->GetNextSibling()) {
         if (view->GetObjectClassTable()->id == CMina::ClassId) {
             CMina* mine = static_cast<CMina*>(view);
             if (mine->WasPlacedBy(owner)) {

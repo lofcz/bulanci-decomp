@@ -94,7 +94,7 @@ void CDSView::UpdateScreenCoordinates(bool recursive) {
     if (parent)
         screenBounds.OffsetByOrigin(parent->screenBounds);
     if (recursive) {
-        for (CDSView* child = GetFirstChild(); child; child = child->nextSibling())
+        for (CDSView* child = GetFirstChild(); child; child = child->GetNextSibling())
             child->UpdateScreenCoordinates(true);
     }
 }
@@ -258,7 +258,7 @@ void CDSView::LeaveInputChain(const IDSImage::Point* point) {
 CDSView* CDSView::ResolveInputChainFromHitTest(const IDSImage::Point* point) {
     if (mouseCapture)
         return mouseCapture;
-    for (CDSView* child = GetLastChild(); child; child = child->previousSibling()) {
+    for (CDSView* child = GetLastChild(); child; child = child->GetPreviousSibling()) {
         if ((child->viewFlags & (Active | Disabled)) == Active && child->HitTest(point))
             return child->ResolveInputChainFromHitTest(point);
     }
@@ -316,7 +316,7 @@ void CDSView::SetBounds(CDSRect* rect) {
         do {
             child->ComputeAnchoredRect(&area, delta);
             child->AdaptDisplayRect(&area);
-            child = child->nextSibling();
+            child = child->GetNextSibling();
         } while (child);
     }
 }
@@ -350,7 +350,7 @@ void CDSView::OnBroadcast(ushort message, uint first, uint second) {
     event.message = message;
     event.first = first;
     event.second = second;
-    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling())
+    for (CDSView* child = GetFirstChild(); child; child = child->GetNextSibling())
         child->DispatchEvent(&event);
 }
 
@@ -397,7 +397,7 @@ void CDSView::Render() {
                 }
                 renderClip = savedArea;
             }
-            child = child->nextSibling();
+            child = child->GetNextSibling();
         } while (child);
         image->ResetClip();
         clip.Intersect(savedClip);
@@ -418,7 +418,7 @@ void CDSView::ReleaseChildCapture() {
         ReleaseMouseCapture();
         return;
     }
-    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling()) {
+    for (CDSView* child = GetFirstChild(); child; child = child->GetNextSibling()) {
         if (child->viewFlags & MouseOver) {
             child->ReleaseChildCapture();
             return;
@@ -512,14 +512,14 @@ bool CDSView::HitTest(const IDSImage::Point* point) {
 
 uint CDSView::GetViewDataSize() {
     uint bytes = 0;
-    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling())
+    for (CDSView* child = GetFirstChild(); child; child = child->GetNextSibling())
         bytes += child->GetViewDataSize();
     return bytes;
 }
 
 void CDSView::SaveViewData(void* data) {
     uchar* cursor = static_cast<uchar*>(data);
-    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling()) {
+    for (CDSView* child = GetFirstChild(); child; child = child->GetNextSibling()) {
         child->SaveViewData(cursor);
         cursor += child->GetViewDataSize();
     }
@@ -527,14 +527,14 @@ void CDSView::SaveViewData(void* data) {
 
 void CDSView::LoadViewData(const void* data) {
     const uchar* cursor = static_cast<const uchar*>(data);
-    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling()) {
+    for (CDSView* child = GetFirstChild(); child; child = child->GetNextSibling()) {
         child->LoadViewData(cursor);
         cursor += child->GetViewDataSize();
     }
 }
 
 bool CDSView::CanLoseFocus(int reason) {
-    for (CDSView* child = GetFirstChild(); child; child = child->nextSibling()) {
+    for (CDSView* child = GetFirstChild(); child; child = child->GetNextSibling()) {
         if (!child->CanLoseFocus(reason))
             return false;
     }

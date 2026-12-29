@@ -391,7 +391,7 @@ CGameView* CGaming::SpatialQuery(const CDSRect& proposed, const CDSRect& previou
                 (!ignoreFireThrough || !view->fireThrough))
                 return view;
         }
-        view = static_cast<CGameView*>(view->nextSibling());
+        view = static_cast<CGameView*>(view->GetNextSibling());
     }
     return NULL;
 }
