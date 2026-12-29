@@ -47,29 +47,3 @@ uchar CDSObject::CDSDirectPlaySender_ctor(uchar param_1) { STUB_BODY(); return 0
 /* 43C7C0-43C89D 000DD */
 uint* CDSObject::CDSDirectSound_ctor(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0043c7c0 END
-
-// !FUNC 0x00447170 BEGIN
-/* 447170-447181 00011 */
-void* CDSObject::CDSWorkingThread_InitState() {
-    // Both derived constructors supply the thread subobject and install its vtable.
-    struct ThreadState {
-        const void* vtable;
-        HANDLE handle;
-        uint threadId;
-        uint field0c;
-        bool started;
-    };
-    ThreadState* thread = reinterpret_cast<ThreadState*>(this);
-    thread->handle = 0;
-    thread->threadId = 0;
-    thread->field0c = 0;
-    thread->started = false;
-    return thread;
-}
-// !FUNC 0x00447170 END
-
-// !FUNC 0x004471d0 BEGIN
-/* 4471D0-44720E 0003E */
-uchar CDSObject::CDSWorkingThread_Start(char param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004471d0 END
-

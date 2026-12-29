@@ -44,12 +44,6 @@ public:
 	// !DECL 0x0043c7c0 BEGIN
 	/* 43C7C0 */ uint* CDSDirectSound_ctor(uchar param_1);
 	// !DECL 0x0043c7c0 END
-	// !DECL 0x00447170 BEGIN
-	/* 447170 */ void* CDSWorkingThread_InitState();
-	// !DECL 0x00447170 END
-	// !DECL 0x004471d0 BEGIN
-	/* 4471D0 */ uchar CDSWorkingThread_Start(char param_1);
-	// !DECL 0x004471d0 END
 };
 
 extern "C" const CDSObject::Vtable CDSObject_vftable;
