@@ -22,10 +22,13 @@ public:
 	static void EnsureCapacity(Character** text, int length, Character* buffer, int capacity);
 
 	// !DECL 0x00428886 BEGIN
-	/* 428886 */ uint _AtlGetThreadACPFake();
+	static uint __stdcall _AtlGetThreadACPFake();
 	// !DECL 0x00428886 END
+	// !DECL 0x004288eb BEGIN
+	static uint __stdcall _AtlGetThreadACP();
+	// !DECL 0x004288eb END
 	// !DECL 0x004288ef BEGIN
-	/* 4288EF */ uint _AtlGetThreadACPThunk();
+	static uint __stdcall _AtlGetThreadACPThunk();
 	// !DECL 0x004288ef END
 };
 
