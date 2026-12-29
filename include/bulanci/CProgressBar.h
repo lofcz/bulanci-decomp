@@ -2,6 +2,7 @@
 #define _C_PROGRESS_BAR
 
 #include "CDSView.h"
+#include "ViewRect.h"
 
 class CProgressBar : public CDSView {
     int total;
@@ -22,7 +23,7 @@ public:
 	/* 40BD50 */ static CProgressBar* CProgressBar_Allocate();
 	// !DECL 0x0040bd50 END
 	// !DECL 0x0040df70 BEGIN
-	/* 40DF70 */ CProgressBar(RECT area);
+	/* 40DF70 */ CProgressBar(ViewRect area);
 	// !DECL 0x0040df70 END
 };
 

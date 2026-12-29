@@ -30,7 +30,8 @@ CProgressBar* CProgressBar::CProgressBar_Allocate() {
 
 // !FUNC 0x0040df70 BEGIN
 /* 40DF70-40DFA6 00036 */
-CProgressBar::CProgressBar(RECT area) : CDSView(area) {
+CProgressBar::CProgressBar(ViewRect area)
+    : CDSView(reinterpret_cast<const RECT&>(area)) {
     current = 0;
     total = 0;
 }
