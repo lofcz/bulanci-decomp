@@ -9,6 +9,7 @@ class CMovieView : public CDSBitmap {
         CDSObject::VirtualBase* resource;
 
         MovieRef() : resource(0) {}
+        void Clear();
         ~MovieRef() {
             if (resource)
                 resource->ReleaseObject();
@@ -60,13 +61,13 @@ public:
 	/* 4231A0 */ uchar TogglePlayback(void* param_1);
 	// !DECL 0x004231a0 END
 	// !DECL 0x004236a0 BEGIN
-	/* 4236A0 */ void CMovieView_Constructor(int param_1, int param_2, uint param_3, uint param_4, uint param_5);
+	/* 4236A0 */ CMovieView(int x, int y, uint fallbackImageId, uint imageId, uint movieId);
 	// !DECL 0x004236a0 END
 	// !DECL 0x00423787 BEGIN
-	/* 423787 */ uchar* Catch_00423787();
+	/* 423787 */ // Part of the constructor.
 	// !DECL 0x00423787 END
 	// !DECL 0x004237b0 BEGIN
-	/* 4237B0 */ void CMovieView_InitTrackSequence();
+	/* 4237B0 */ // Part of the constructor.
 	// !DECL 0x004237b0 END
 };
 

@@ -1,3 +1,5 @@
+#include "CDSApp.h"
+#include "CDSException.h"
 #include "CMovieView.h"
 
 // !FUNC 0x00422630 BEGIN
@@ -69,17 +71,51 @@ uchar CMovieView::TogglePlayback(void* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004231a0 END
 
 // !FUNC 0x004236a0 BEGIN
-/* 4236A0-423787 000E7 */
-void CMovieView::CMovieView_Constructor(int param_1, int param_2, uint param_3, uint param_4, uint param_5) { STUB_BODY(); }
+/* 4236A0-423811 00171 */
+CMovieView::CMovieView(int x, int y, uint fallbackImageId, uint imageId, uint movieId)
+    : CDSBitmap(x, y, 0) {
+    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    player = 0;
+    try {
+        CDSRegisteredObject* imageResource = resources->GetResource(imageId, 0);
+        if (poster.image)
+            poster.image->Release();
+        if (imageResource)
+            poster.image = static_cast<CDSImage::Raster*>(imageResource->CheckedCast(*reinterpret_cast<const uint*>(&DAT_004b826c)));
+        CDSRegisteredObject* movieResource = resources->GetResource(movieId, 0);
+        if (movie.resource)
+            movie.resource->ReleaseObject();
+        movie.resource = reinterpret_cast<CDSObject::VirtualBase*>(movieResource);
+    } catch (CDSException* error) {
+        error->objectVtable->release(error);
+        poster.Clear();
+        movie.Clear();
+    }
+    if (!poster.image) {
+        CDSRegisteredObject* fallback = resources->GetResource(fallbackImageId, 0);
+        if (poster.image)
+            poster.image->Release();
+        if (fallback)
+            poster.image = static_cast<CDSImage::Raster*>(fallback->CheckedCast(*reinterpret_cast<const uint*>(&DAT_004b826c)));
+    }
+    SetImage(poster.image);
+    EnableEvents(0x278);
+}
 // !FUNC 0x004236a0 END
 
 // !FUNC 0x00423787 BEGIN
 /* 423787-4237AA 00023 */
-uchar* CMovieView::Catch_00423787() { STUB_BODY(); return 0; }
+// Part of the constructor.
 // !FUNC 0x00423787 END
 
 // !FUNC 0x004237b0 BEGIN
 /* 4237B0-423811 00061 */
-void CMovieView::CMovieView_InitTrackSequence() { STUB_BODY(); }
+// Part of the constructor.
 // !FUNC 0x004237b0 END
 
+
+void CMovieView::MovieRef::Clear() {
+    if (resource)
+        resource->ReleaseObject();
+    resource = 0;
+}
