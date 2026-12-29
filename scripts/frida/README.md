@@ -1,150 +1,88 @@
-# `bulanci_audio_logger.js` — Frida tracer for Bulanci hit / kill sounds
+# Bulánci audio trace
 
-This script verifies the reverse-engineering findings about how
-Bulanci plays hit / kill samples from a soundbank. It hooks every entry
-point of the audio pipeline and prints a JSONL record per event with
-enough context (player state, slot index, bank id, wav filename) to
-reproduce the entire chain from a recorded run.
-
-## What it proves
-
-| RE finding (from `unpacked/overlay` + Ghidra decomp) | What the script shows |
-|---|---|
-| Default in-game bank is `res_0000065874_43_AudioBank.bin` (resource 0x10152) | `SetMusicAndSound { bankIndexRes: 65874, bankFile: "res_0000065874_43_AudioBank.bin" }` followed by `Bank_Deserialize { bankPtr, slotCount: 41 }` |
-| Bullet hit always plays slot **0x24** (the thud, `sample_36.wav`) | `Shot_ResolveHit` → `OnTakeDamage { conditionsMet: true }` → `TriggerBankSample { slot: 36, slotName: "HIT_THUD", slotWav: ".../sample_36.wav" }` |
-| Hit quip slot is `0x27` for special player slots `[0x20..0x23]`, else `table[killCount]` from `0x004aef88` | `GetHitQuipSlot { reason: "special_slot" \| "table_lookup", slot, tableMatch: true/false }` |
-| Five guards gate the thud (`pCorpseAnim==NULL`, `bHitStun==0`, `pGamingHost!=NULL`, host not paused, player live flag) | `OnTakeDamage.guards: { alive, notInStun, hasGamingHost, matchNotPaused, playerLiveFlag }` and `conditionsMet: bool` |
-| Quip is fired later from `CBulanek_OnEvent` case `0xdb` | Look for `TriggerBankSample { triggerKind: "quip_table" \| "quip_special", evtTgt: non-null }` after a prior `OnTakeDamage` event for the same victim |
-
-The script does **not** modify game state — it's a passive observer.
-You can chain it with the existing `menu_hover_audio_trace.js` or
-`patch_window.js` for full coverage.
+`bulanci_audio_logger.js` records sample-player creation, bank loads,
+teleport attempts, projectile contacts and attacker quip selection in
+Bulánci v1.80. It uses the original executable’s 32-bit layout and adjusts
+addresses for the loaded module base. A player creation record alone
+cannot establish whether a sound was played or heard.
 
 ## Running
 
-### One-liner, PowerShell
+From the repository root with Frida installed, use the PowerShell launcher
 
 ```powershell
-# orig build, no output file (Frida CLI prints to stdout)
-.\scripts\frida\run_audio_logger.ps1
-
-# instrumented build, redirected JSONL
-.\scripts\frida\run_audio_logger.ps1 -Target instrumented -OutputFile hit.jsonl
-
-# chain with menu hover trace
-.\scripts\frida\run_audio_logger.ps1 `
-    -Target orig `
-    -OutputFile hit.jsonl `
-    -l .\scripts\frida\menu_hover_audio_trace.js
+.\scripts\frida\run_audio_logger.ps1 -Target orig -OutputFile audio.log
 ```
 
-### One-liner, cmd
+or its cmd equivalent
 
 ```bat
-scripts\frida\run_audio_logger.cmd
-scripts\frida\run_audio_logger.cmd instrumented hit.jsonl
-scripts\frida\run_audio_logger.cmd orig hit.jsonl -l scripts\frida\menu_hover_audio_trace.js
+scripts\frida\run_audio_logger.cmd orig audio.log
 ```
 
-### Manual `frida` invocation
-
-If you'd rather wire it yourself:
+Both launchers also accept `instrumented` for a matching instrumented
+binary. To add the menu trace, load both scripts in Frida.
 
 ```powershell
 frida -l scripts\frida\bulanci_audio_logger.js `
-      -f orig\bulanci.exe `
-      -o hit_audio.jsonl
+      -l scripts\frida\menu_hover_audio_trace.js `
+      -f orig\bulanci.exe -o audio.log
 ```
 
-If Frida doesn't auto-resume, type `%resume` at the prompt. To detach
-cleanly mid-session, send `%` and the JSONL stream will flush.
+## Reading records
 
-### RPC exports (interactive)
+The log mixes terminal messages and JSON records. Each record has an
+event name `ev`, a sequence number `n` and the engine clock `t` in
+milliseconds. The logger keeps the original event names for existing
+readers. Two names describe earlier guesses about the hooked methods.
 
-At the Frida REPL, type:
-
-```
-rpc.exports.dumpLive()    # show bank registry + game clock
-rpc.exports.banks()       # the bank catalog the script knows
-rpc.exports.quipTable()   # the killCount → quipSlot table
-rpc.exports.die()         # detach + exit the game
-```
-
-## Output schema
-
-Every line is a self-contained JSON object. Common fields:
-
-- `n`  — monotonic sequence
-- `t`  — game-clock millisecond (from `g_dwElapsedMs` at `0x004b3bd8`); `null` if the global isn't readable yet
-- `ev` — event name
-
-Per-event payload (most relevant fields):
-
-| Event | Key fields |
+| Event | Actual call and fields |
 |---|---|
-| `ready` | `module`, `base`, `slide`, `bankCatalog` |
-| `SetMusicAndSound` | `mp3Res`, `bankIndexRes`, `bankId`, `bankName`, `bankFile`, `bankPtr`, `prevBankPtr` |
-| `Bank_Deserialize` | `bankPtr`, `parentRef`, `slotVec`, `slotCount` |
-| `Shot_ResolveHit` | `shot { weaponStrength, ownerSlot, direction, hitStun, owner }`, `victim { ptr, slot, lives, kills, deaths, hitStun, alive }` |
-| `OnTakeDamage` | `arg1..arg3`, `retval`, `pre`, `post`, `guards { alive, notInStun, hasGamingHost, matchNotPaused, playerLiveFlag }`, `conditionsMet` |
-| `GetHitQuipSlot` | `bulanek`, `slot`, `slotName`, `reason: "special_slot"\|"table_lookup"`, `expectedByKills`, `tableMatch` |
-| `TriggerBankSample` | `category`, `bankPtr`, `bankId`, `bankName`, `slot`, `slotName`, `slotWav`, `attenDb`, `evtTgt`, `loopArm`, `triggerKind: "thud"\|"quip_special"\|"quip_table"\|"menu"\|"pickup_or_other"\|"unknown"` |
-| `exception` | `type`, `address`, `context { eip, esp, eax, ecx, edx }` |
+| `OnTakeDamage` | `CBulanek::TeleportTo(x, y, force)` at `0x0041db00`. `conditionsMet` checks entry guards. `started` is the boolean return value. A successful teleport requests default slot 36 before this event is emitted. |
+| `GetHitQuipSlot` | `CBulanek::GetAttackerQuipSlot` at `0x004166b0`. `bulanek.slot` is the actor slot, `quipIndex` selects an entry, and `slot` is the resulting sample number. |
+| `Shot_ResolveHit` | `CShot::ResolveHit` at `0x0041dd70`. `target` identifies the contacted view. Only a `CBulanek` has a `victim` snapshot. `shot.shotType` is the projectile kind. |
+| `TriggerBankSample` | `GameSound::CreateSamplePlayer` at `0x00422430`. The inputs are `channel`, `bankPtr`, `slot`, `pan`, `receiver` and `useStaticBuffer`. Looping is set separately when playback starts. |
+| `Bank_Deserialize` | `CDSAudioBank::Deserialize` at `0x00429600`. `bankPtr` is the owning bank, `facetPtr` the streamable interface, `pSlots` the sample array and `slotCount` its size. |
+| `SetMusicAndSound` | `CGaming::SetMusicAndSoundBank` at `0x0041ba60`. `mp3Res` and `bankIndexRes` are the requested resources. A zero bank index leaves the level bank unchanged. `activeBankId` identifies the resulting bank when known. |
 
-## Verification checklist
+For a sample request, `bankId` is the index and `sourceId` is the WAV
+resource. A null bank pointer selects the application default (65540 →
+65874). Weapons use a separate bank (65539 → 65873). The three scripted
+banks occupy 65536–65538. Interpret `slot` within its bank. `slotWav` is
+the corresponding unpacker path and may refer to a file that has never
+been extracted.
 
-Run through a few rounds in single-player (or with a friend), then
-`grep` the JSONL to confirm each finding:
+The attacker table at `0x004aef88` contains four entries, 2, 5, 8 and
+11. Actor slots `0x20`–`0x23` select sample 39 directly. The adjacent
+tables hold spawn and victim samples. See the [complete bank map](../../ghidra_analysis/formats/audio_banks.md)
+for the death and response sequence.
+
+To inspect an existing log, filter the JSON lines before using `jq`.
 
 ```bash
-# 1. The bank loads exactly once on match start.
-grep -c '"ev":"SetMusicAndSound"' hit.jsonl
-grep -c '"ev":"Bank_Deserialize"' hit.jsonl
-
-# 2. Every OnTakeDamage that's expected to fire a thud has conditionsMet=true.
-grep '"ev":"OnTakeDamage"' hit.jsonl | jq 'select(.conditionsMet==false)'
-
-# 3. Every OnTakeDamage is followed by a HIT_THUD TriggerBankSample with
-#    slot=36 and slotWav=.../sample_36.wav.
-grep '"ev":"TriggerBankSample"' hit.jsonl | jq 'select(.slotName=="HIT_THUD")'
-
-# 4. The quip slot matches the killCount table.
-grep '"ev":"GetHitQuipSlot"' hit.jsonl | jq 'select(.tableMatch==false)'
-
-# 5. Special-slot players (0x20..0x23) always get HIT_QUIP_SPECIAL.
-grep '"ev":"GetHitQuipSlot"' hit.jsonl | jq 'select(.reason=="special_slot")'
+grep '^{' audio.log | jq 'select(.ev == "GetHitQuipSlot" and .tableMatch == false)'
+grep '^{' audio.log | jq 'select(.ev == "OnTakeDamage") | {x, y, force, started}'
+grep '^{' audio.log | jq 'select(.ev == "TriggerBankSample") | {bankId, sourceId, slot, slotName, pan}'
 ```
 
-## Notes
+### Compatibility and RPC
 
-- Function addresses are image-relative to `0x00400000` and
-  `SLIDE = MOD.base - 0x00400000` is applied at attach time. The same
-  script works on both `bulanci.exe` and `bulanci_insturmented.exe`
-  because the instrumented build is a recompile of the same source.
+Existing consumers can still read `category`, `attenDb`, `evtTgt` and
+`loopArm` for the channel, pan, receiver and raw static-buffer argument.
+In actor snapshots, `bSlotKind` holds the quip index, `bHitStun` the
+teleport flag and `nLivesRemaining` the remaining hits. The `score` event
+reports the logger’s difference between credited kills and deaths.
 
-- All struct reads are wrapped in `safe(fn, fb)` so a hook never
-  crashes the process because of a stale pointer. If a hook *does*
-  crash, `Process.setExceptionHandler` emits a structured `exception`
-  record instead of a bare "Process terminated".
+`dumpLive()`, `banks()`, `quipTable()` and `scoreboard()` return JSON
+strings. The existing `setNLives(n, slot)` RPC changes the initial hit
+count for newly constructed actors. It is disabled by default.
+`nLivesStatus()` reports its state. `die()` exits the process.
 
-- The script doesn't need any extra Windows setup beyond
-  `python -m pip install --user frida-tools` (see the parent
-  `README.md`). Frida injects via the standard `CreateRemoteThread`
-  path, so admin isn't required.
+`gameModes()` reads the three Czech labels, prompts and rules from the
+running executable. Its default limits come from `CBulanciConfigStore`.
 
-- The bank catalog in the script is a static seed. As new bank ids
-  appear in `SetMusicAndSound` (e.g. if a level script overrides the
-  default bank via `SetMusic mp3, bankIndex`), the catalog grows
-  automatically — the script just learns the new `bankPtr → id`
-  mapping and prints the resource id and file name in every subsequent
-  `TriggerBankSample` event.
-
-## Layout
-
-```
-scripts/frida/
-  README.md                    ← this file
-  bulanci_audio_logger.js      ← the tracer
-  run_audio_logger.cmd         ← cmd launcher
-  run_audio_logger.ps1         ← PowerShell launcher
-```
+The `seed` records follow the same value from `CGame::OpenNetworkSession`
+through `CGame::StartGame` to the arena constructor and `srand`. The host
+uses the game clock when opening a session. A joining player receives the
+host’s seed. The session record retains its old `CMenu_OpenNetworkSession`
+label in `where` and identifies the owning class in `method`.
