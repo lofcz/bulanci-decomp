@@ -51,6 +51,19 @@ class ArchiveTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             crt.verify_all(records=rows)
 
+    def test_import_identity_is_independent_of_call_bytes(self):
+        image = crt.PEReader(crt.leaf.reference_image()).data
+        self.assertIn(b"RaiseException\0", image)
+        changed = image.replace(b"RaiseException\0", b"RaiseExceptioX\0")
+        with patch.object(crt.leaf, "reference_image", return_value=changed):
+            with self.assertRaisesRegex(ValueError, "wrong import slot"):
+                crt.verify_all()
+
+    def test_malformed_records(self):
+        for row in (None, {}, dict(self.rows[0], bindings=[]), dict(self.rows[0], size=True)):
+            with self.assertRaisesRegex(ValueError, "invalid CRT record"):
+                crt.verify_all(records=[row])
+
     def test_moved_exception_table_breaks_local_relocation(self):
         rows = copy.deepcopy(self.rows)
         table = next(r for r in rows if crt.address(r["va"]) == 0x4ac5f0)

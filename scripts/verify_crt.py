@@ -7,6 +7,7 @@ give symbol addresses before addends, never bytes extracted from the PE.
 import argparse
 import hashlib
 import json
+import struct
 
 import match_leaf as leaf
 from eh.coff import parse
@@ -66,17 +67,51 @@ def load_records():
     return [json.loads(line) for line in MANIFEST.read_text().splitlines() if line.strip()]
 
 
+def import_names(pe):
+    """Map named PE32 import slots independently of the COFF calls using them."""
+    header, = struct.unpack_from("<I", pe.data, 60)
+    optional = header + 24
+    base, = struct.unpack_from("<I", pe.data, optional + 28)
+    directory, size = struct.unpack_from("<II", pe.data, optional + 104)
+    names = {}
+    for offset in range(0, size - 19, 20):
+        desc = pe.read(base + directory + offset, 20)
+        if not any(desc):
+            return names
+        lookup, iat = struct.unpack("<I12xI", desc)
+        index = 0
+        while True:
+            entry, = struct.unpack("<I", pe.read(base + (lookup or iat) + index, 4))
+            if not entry:
+                break
+            if not entry & 0x80000000:
+                start = base + entry + 2
+                end = start
+                while pe.read(end, 1) != b"\0":
+                    end += 1
+                names[base + iat + index] = pe.read(start, end - start).decode("ascii")
+            index += 4
+    raise ValueError("unterminated PE import directory")
+
+
 def verify_all(reserved=(), *, records=None):
     """Return unique archived sections. Exclude whole sections touching prior credit."""
     raw = LIBRARY.read_bytes()
     require(hashlib.sha256(raw).hexdigest() == LIBRARY_SHA256, "unexpected libcmt.lib")
     members = archive_members(raw)
     pe = PEReader(leaf.reference_image())
+    imports = import_names(pe)
     parsed = {}
     bases = {}
     externals = {}
+    referenced = {}
     pending = []
     for row in load_records() if records is None else records:
+        require(isinstance(row, dict) and
+                {"member", "section", "symbol", "va", "name", "size", "bindings"} <= row.keys()
+                and isinstance(row["bindings"], dict) and type(row["size"]) is int
+                and isinstance(row["symbol"], str) and isinstance(row["member"], str),
+                "invalid CRT record")
         member = row["member"]
         require(member in members, "missing member " + member)
         if member not in parsed:
@@ -128,6 +163,13 @@ def verify_all(reserved=(), *, records=None):
                 require(sym.name in row["bindings"], "missing binding " + sym.name)
                 target = address(row["bindings"][sym.name])
                 used.add(sym.name)
+                if sym.name.startswith("__imp__"):
+                    name = sym.name[len("__imp__"):].split("@")[0]
+                    require(imports.get(target) == name, "wrong import slot " + sym.name)
+                if sym.section > 0:
+                    base = target - sym.value
+                    require(referenced.setdefault((member, sym.section), base) == base,
+                            "inconsistent section base " + sym.name)
             if sym.storage == 2:
                 require(externals.setdefault(sym.name, target) == target,
                         "inconsistent external " + sym.name)
