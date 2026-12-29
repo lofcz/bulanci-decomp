@@ -1,18 +1,30 @@
 #include "CScrollBar.h"
 
+// !PROLOGUE BEGIN
+#include "CPoemScroller.h"
+// !PROLOGUE END
+
 // !FUNC 0x00402e80 BEGIN
 /* 402E80-402ED5 00055 */
-uchar CScrollBar::CScrollBar_BlitVerticalTrack(CPoemScroller* param_1, int param_2, int param_3, int param_4, int param_5) { STUB_BODY(); return 0; }
+void CScrollBar::DrawHorizontalTrack(CPoemScroller* image, int x, int y, int endX, int alpha) {
+    image->CDSImage_DrawHorizontalLine(x, y, endX, 0xb7b7b7, alpha);
+    image->CDSImage_DrawHorizontalLine(x, y + 1, endX, 0x575757, alpha);
+    image->CDSImage_DrawHorizontalLine(x, y + 2, endX, 0xb7b7b7, alpha);
+}
 // !FUNC 0x00402e80 END
 
 // !FUNC 0x00402ee0 BEGIN
 /* 402EE0-402F35 00055 */
-uchar CScrollBar::CScrollBar_BlitHorizontalTrack(CPoemScroller* param_1, int param_2, int param_3, int param_4, int param_5) { STUB_BODY(); return 0; }
+void CScrollBar::DrawVerticalTrack(CPoemScroller* image, int x, int y, int endY, int alpha) {
+    image->CDSImage_DrawVerticalLine(x, y, endY, 0xb7b7b7, alpha);
+    image->CDSImage_DrawVerticalLine(x + 1, y, endY, 0x575757, alpha);
+    image->CDSImage_DrawVerticalLine(x + 2, y, endY, 0xb7b7b7, alpha);
+}
 // !FUNC 0x00402ee0 END
 
 // !FUNC 0x00402f60 BEGIN
 /* 402F60-402FA9 00049 */
-void CScrollBar::ClearHover() {
+__declspec(noinline) void CScrollBar::ClearHover() {
     // Each part has two state bits. Only state 1 is transient hover.
     if ((partStates & 0x03) == 0x01)
         partStates &= ~0x03;
@@ -40,7 +52,13 @@ uchar CScrollBar::CScrollBar_OnKeyDown(int* param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00403a80 BEGIN
 /* 403A80-403AB3 00033 */
-void CScrollBar::CScrollBar_OnTimerTick() { STUB_BODY(); }
+void CScrollBar::OnMouseLeave(const int*) {
+    if ((partStates & 0x03) == 0x01 || (partStates & 0x0c) == 0x04 ||
+        (partStates & 0x30) == 0x10) {
+        ClearHover();
+        methods->invalidate(this, 0, 0);
+    }
+}
 // !FUNC 0x00403a80 END
 
 // !FUNC 0x00404790 BEGIN

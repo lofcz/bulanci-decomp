@@ -1,5 +1,17 @@
 #include "CDirectKeyb.h"
 
+// !PROLOGUE BEGIN
+#include "CDSSimpleException.h"
+#include <string.h>
+
+struct KeyboardDevice {
+    struct Methods {
+        void* preceding[9];
+        HRESULT (__stdcall *GetDeviceState)(KeyboardDevice*, DWORD, void*);
+    } *methods;
+};
+// !PROLOGUE END
+
 
 // !FUNC 0x00412302 BEGIN
 /* 412302-41233A 00038 */
@@ -25,7 +37,11 @@ void* CDirectKeyb::CDirectKeyb_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); 
 
 // !FUNC 0x00412160 BEGIN
 /* 412160-4121A0 00040 */
-void CDirectKeyb::CDirectKeyb_PollKeyboard() { STUB_BODY(); }
+void CDirectKeyb::CDirectKeyb_PollKeyboard() {
+    memcpy(previous, current, sizeof(current));
+    if (device->methods->GetDeviceState(device, sizeof(current), current) < 0)
+        CDSSimpleException::CDSSimpleException_Throw(2003, 99);
+}
 // !FUNC 0x00412160 END
 
 // !FUNC 0x004121a0 BEGIN

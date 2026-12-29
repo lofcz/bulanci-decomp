@@ -3,12 +3,14 @@
 
 #include <globals.h>
 
+struct KeyboardDevice;
+
 class CDirectKeyb {
 	void* vtable;
 	uchar current[256];
 	uchar previous[256];
 	void* directInput;
-	void* device;
+	KeyboardDevice* device;
 
 public:
 	enum KeyEdge { Unchanged, Pressed, Released };

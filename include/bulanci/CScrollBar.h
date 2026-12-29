@@ -4,7 +4,11 @@
 #include <globals.h>
 
 class CScrollBar {
-	uchar prefix[0xa4];
+	struct ViewMethods {
+		void* preceding[9];
+		void (__thiscall *invalidate)(CScrollBar*, const RECT*, int);
+	} *methods;
+	uchar prefix[0xa0];
 	uchar partStates;
 	int minimum, maximum, value;
 	int lineStep, pageStep;
@@ -12,10 +16,10 @@ class CScrollBar {
 
 public:
 	// !DECL 0x00402e80 BEGIN
-	/* 402E80 */ static uchar CScrollBar_BlitVerticalTrack(CPoemScroller* param_1, int param_2, int param_3, int param_4, int param_5);
+	/* 402E80 */ static void DrawHorizontalTrack(CPoemScroller* image, int x, int y, int endX, int alpha);
 	// !DECL 0x00402e80 END
 	// !DECL 0x00402ee0 BEGIN
-	/* 402EE0 */ static uchar CScrollBar_BlitHorizontalTrack(CPoemScroller* param_1, int param_2, int param_3, int param_4, int param_5);
+	/* 402EE0 */ static void DrawVerticalTrack(CPoemScroller* image, int x, int y, int endY, int alpha);
 	// !DECL 0x00402ee0 END
 	// !DECL 0x00402f60 BEGIN
 	/* 402F60 */ void ClearHover();
@@ -30,7 +34,7 @@ public:
 	/* 403980 */ uchar CScrollBar_OnKeyDown(int* param_1);
 	// !DECL 0x00403980 END
 	// !DECL 0x00403a80 BEGIN
-	/* 403A80 */ void CScrollBar_OnTimerTick();
+	/* 403A80 */ void OnMouseLeave(const int* point);
 	// !DECL 0x00403a80 END
 	// !DECL 0x00404790 BEGIN
 	/* 404790 */ uchar CScrollBar_ctor(uchar param_1);
