@@ -7,6 +7,19 @@ const plan = [[123, 0], [-123, 0], [999, 0], [1000, 1], [999, 1], [0, 0]];
 let menu = false, training = false, counter = null;
 let phase = -1, advance = true, painted = false, previous = '';
 
+// A late frame can run several 100 ms digit updates before one presentation.
+// Give the scheduler identical inputs for every frame of the score sequence.
+const clock = at(0x4b3bd8);
+let tick;
+Interceptor.attach(at(0x42e790), {
+    onEnter() {
+        if (phase >= 0 && tick === undefined) tick = clock.readU32();
+    },
+    onLeave() {
+        if (tick !== undefined) clock.writeU32(tick += 20);
+    }
+});
+
 Interceptor.attach(at(0x424610), {onEnter() {
     if (!menu) {
         menu = true;
