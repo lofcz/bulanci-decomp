@@ -30,12 +30,11 @@ def address(value):
     return n
 
 
-def archive_members(raw):
-    """VC8 uses a NUL-delimited long-name table. Member names are opaque keys."""
+def iter_members(raw):
+    """Keep repeated DLL names in VC8 import archives as separate members."""
     require(raw.startswith(b"!<arch>\n"), "invalid VC8 library")
     pos = 8
     names = b""
-    objects = {}
     while pos < len(raw):
         header = raw[pos:pos + 60]
         require(header[58:] == b"\x60\n", "invalid library header")
@@ -57,9 +56,16 @@ def archive_members(raw):
                     "invalid long-name offset")
             key = names[start:names.index(b"\0", start)]
         name = key.rstrip(b"/").decode("ascii")
+        require(name, "empty library member name")
+        yield name, body
+    require(pos == len(raw), "truncated library padding")
+
+
+def archive_members(raw):
+    objects = {}
+    for name, body in iter_members(raw):
         require(name and name not in objects, "ambiguous library member " + name)
         objects[name] = body
-    require(pos == len(raw), "truncated library padding")
     return objects
 
 
@@ -67,8 +73,14 @@ def load_records():
     return [json.loads(line) for line in MANIFEST.read_text().splitlines() if line.strip()]
 
 
-def import_names(pe):
-    """Map named PE32 import slots independently of the COFF calls using them."""
+def named_imports(pe):
+    """Map named PE32 import slots to their DLL and exported name."""
+    def string(start):
+        end = start
+        while pe.read(end, 1) != b"\0":
+            end += 1
+        return pe.read(start, end - start).decode("ascii")
+
     header, = struct.unpack_from("<I", pe.data, 60)
     optional = header + 24
     base, = struct.unpack_from("<I", pe.data, optional + 28)
@@ -78,20 +90,23 @@ def import_names(pe):
         desc = pe.read(base + directory + offset, 20)
         if not any(desc):
             return names
-        lookup, iat = struct.unpack("<I12xI", desc)
+        lookup, library, iat = struct.unpack("<I8xII", desc)
+        dll = string(base + library)
         index = 0
         while True:
             entry, = struct.unpack("<I", pe.read(base + (lookup or iat) + index, 4))
             if not entry:
                 break
             if not entry & 0x80000000:
-                start = base + entry + 2
-                end = start
-                while pe.read(end, 1) != b"\0":
-                    end += 1
-                names[base + iat + index] = pe.read(start, end - start).decode("ascii")
+                slot = base + iat + index
+                require(slot not in names, "duplicate PE import slot")
+                names[slot] = (dll, string(base + entry + 2))
             index += 4
     raise ValueError("unterminated PE import directory")
+
+
+def import_names(pe):
+    return {slot: name for slot, (_, name) in named_imports(pe).items()}
 
 
 def verify_all(reserved=(), *, records=None):
