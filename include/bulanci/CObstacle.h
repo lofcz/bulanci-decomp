@@ -9,7 +9,7 @@ public:
 	/* 416F60 */ CObstacle();
 	// !DECL 0x00416f60 END
 	// !DECL 0x00416fb0 BEGIN
-	/* 416FB0 */ uchar* CObstacle_GetClassTable();
+	/* 416FB0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00416fb0 END
 	// !DECL 0x00416fc0 BEGIN
 	/* 416FC0 */ explicit CObstacle(const RECT& rect);

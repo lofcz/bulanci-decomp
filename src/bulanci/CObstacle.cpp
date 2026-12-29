@@ -2,8 +2,8 @@
 
 // !FUNC 0x00416fb0 BEGIN
 /* 416FB0-416FB6 00006 */
-uchar* CObstacle::CObstacle_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b37a8);
+char** CObstacle::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b37a8);
 }
 // !FUNC 0x00416fb0 END
 

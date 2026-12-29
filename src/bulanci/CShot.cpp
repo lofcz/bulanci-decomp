@@ -31,7 +31,7 @@ void CShot::CShot_ComputePelletRect(RECT* base, RECT* pellet, int index) {
 
 // !FUNC 0x00417bd0 BEGIN
 /* 417BD0-417C71 000A1 */
-void CShot::CShot_Draw() {
+void CShot::Render() {
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
     CDSImage::Raster* target = app->GetBackBuffer();
     if (shotType != 0 && shotType != 2) {
@@ -117,7 +117,7 @@ void CShot::OnTimer(uint) {
 
 // !FUNC 0x0041b1d0 BEGIN
 /* 41B1D0-41B203 00033 */
-void CShot::CShot_SchedulerTick(void* queue) {
+void CShot::QueuePlayback(void* queue) {
     if (!(Scheduler_GetEventSlot(0)->flags & IDSUpdated::EventSlot::Suspended)) {
         _Globals::Scheduler_EnqueueEvent(queue, 1, reinterpret_cast<uint>(Scheduler_GetEventSlot(0)));
     }
@@ -154,9 +154,10 @@ uchar CShot::TraceCollision(RECT* destination, CDSRect* previous, uchar* result)
 
 // !FUNC 0x0041df60 BEGIN
 /* 41DF60-41E065 00105 */
-void CShot::CShot_Update(RECT* destination) {
+void CShot::CDSView_SetRect(int* rect) {
+    RECT* destination = reinterpret_cast<RECT*>(rect);
     CDSRect previousBounds = bounds;
-    CGameView_Update(reinterpret_cast<int*>(destination));
+    CGameView_Update(rect);
     uchar result;
     if (shotType != 0 && shotType < 2) {
         CDSRect oldPellet(0, 0, 0, 0);

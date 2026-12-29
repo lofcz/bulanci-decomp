@@ -9,7 +9,7 @@ public:
 	/* 4218A0 */ CHelpView();
 	// !DECL 0x004218a0 END
 	// !DECL 0x00421900 BEGIN
-	/* 421900 */ uchar* CHelpView_GetClassTable();
+	/* 421900 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00421900 END
 	// !DECL 0x00421ba0 BEGIN
 	/* 421BA0 */ static void* __cdecl CreateObject();
