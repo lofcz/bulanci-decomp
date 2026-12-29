@@ -271,7 +271,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     image = frame;
     image->Subscribe(this);
     CGame::BuildPlayerPalette(image->GetPaletteEntries(), color);
-    player.BeginCurrentTrackPlayback();
+    player.ResetTrack();
     EnableEvents(CDSEventRecord::Notify);
 
     const uint flags = EventSlot::PausedPeriodic;

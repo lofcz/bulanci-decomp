@@ -486,7 +486,7 @@ bool CBulanek::SetFacingTrack(int direction, bool play) {
         return false;
     if (!player.IsSuspended()) {
         SnapPositionToFacingAxis();
-        player.BeginCurrentTrackPlayback();
+        player.ResetTrack();
     }
     if (GetFacing() != direction) {
         updatingWeapon = true;
@@ -748,7 +748,7 @@ void CBulanek::ApplyAction(int action, bool pressed) {
         }
     } else {
         SnapPositionToFacingAxis();
-        player.BeginCurrentTrackPlayback();
+        player.ResetTrack();
         if (IsLocalPlayer())
             game->SendPlayerState(slot, action + PlayerState::Stop, &bounds);
     }

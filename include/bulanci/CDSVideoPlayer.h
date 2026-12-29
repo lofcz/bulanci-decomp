@@ -17,7 +17,7 @@ class CDSVideoPlayer : public CDSObject, public IDSUpdated {
     CDSTrackVector tracks;
     int currentTrack;
     CDSImage::RasterRef frame;
-    uchar loop;
+    bool loop;
     bool manualPlayback;
     uint nextFrame;
     uint stopFrame;
@@ -45,14 +45,14 @@ public:
     void SuspendClock();
     void ResumeClock();
     void AdvanceFrame();
-    void BeginCurrentTrackPlayback();
-    void SetCurrentTrack(int track, char play);
+    void ResetTrack();
+    void SetCurrentTrack(int track, bool reset);
     virtual void OnTimer(uint index);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSVideoPlayer();
 
     void SetStopFrame(uint index);
-    void Play(uchar repeat);
+    void Play(bool repeat);
     CDSVideoPlayer();
 };
 C_ASSERT(sizeof(CDSVideoPlayer) == 0x48);

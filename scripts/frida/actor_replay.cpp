@@ -52,9 +52,9 @@ CGameView* CGaming::FindEntity(uchar slot) {
     return Original<Read>(0x416810)(this, slot);
 }
 
-int CGaming::CollectEntitiesInRect(const RECT* area, CGameView** hits, char excludeFlagged) {
-    typedef int (__thiscall *Query)(CGaming*, const RECT*, CGameView**, char);
-    int found = Original<Query>(0x4183d0)(this, area, hits, excludeFlagged);
+int CGaming::CollectEntitiesInRect(const RECT* area, CGameView** hits, bool excludeFireThrough) {
+    typedef int (__thiscall *Query)(CGaming*, const RECT*, CGameView**, bool);
+    int found = Original<Query>(0x4183d0)(this, area, hits, excludeFireThrough);
     EmitRect(*area);
     Emit(found);
     return found;
@@ -108,7 +108,7 @@ void CWeapon::PlaySound(Sound id) {
     Emit(id);
 }
 
-void CDSVideoPlayer::Play(uchar repeat) {
+void CDSVideoPlayer::Play(bool repeat) {
     Emit(AnimationPlayed);
     Emit(repeat);
 }

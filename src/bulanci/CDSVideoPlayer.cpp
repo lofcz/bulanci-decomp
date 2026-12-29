@@ -68,7 +68,7 @@ void CDSVideoPlayer::SuspendClock() {
     }
 }
 
-void CDSVideoPlayer::Play(uchar repeat) {
+void CDSVideoPlayer::Play(bool repeat) {
     if (!manualPlayback) {
         Pause();
         loop = repeat;
@@ -106,7 +106,7 @@ void CDSVideoPlayer::SeekToFrame(int index) {
         AdvanceFrame();
 }
 
-void CDSVideoPlayer::BeginCurrentTrackPlayback() {
+void CDSVideoPlayer::ResetTrack() {
     TrackEntry& entry = tracks[currentTrack];
     entry.track->ResetCursor(entry.cursor, frame);
     nextFrame = 0;
@@ -133,7 +133,7 @@ void CDSVideoPlayer::AddTrackSource(IDSVideoSource* source) {
     }
 }
 
-void CDSVideoPlayer::SetCurrentTrack(int track, char play) {
+void CDSVideoPlayer::SetCurrentTrack(int track, bool reset) {
     Pause();
     IDSVideoSource* previous = currentTrack >= 0 ? tracks[currentTrack].track : 0;
     IDSVideoSource* selected = tracks[track].track;
@@ -146,8 +146,8 @@ void CDSVideoPlayer::SetCurrentTrack(int track, char play) {
         frame = replacement;
     }
     currentTrack = track;
-    if (play)
-        BeginCurrentTrackPlayback();
+    if (reset)
+        ResetTrack();
 }
 
 CDSVideoPlayer::CDSVideoPlayer() {

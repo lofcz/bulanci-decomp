@@ -841,7 +841,7 @@ void CGaming::UpdateScoreHud(CBulanek* actor) {
     }
 }
 
-int CGaming::CollectEntitiesInRect(const RECT* area, CGameView** hits, char excludeFireThrough) {
+int CGaming::CollectEntitiesInRect(const RECT* area, CGameView** hits, bool excludeFireThrough) {
     CDSRect collision(0, 0, 0, 0);
     int count = 0;
     CGameView* view = FirstEntity();

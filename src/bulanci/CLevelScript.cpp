@@ -183,7 +183,7 @@ int CLevelScript::OpPlayAnim(CDSScript* script) {
     CAnim* animation = script->ReadPointer<CAnim>();
     int repeat = script->ReadSubExpr();
     if (animation)
-        animation->SetTimelineActive(repeat != 0);
+        animation->Play(repeat != 0);
     return ScriptValue(animation);
 }
 

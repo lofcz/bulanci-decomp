@@ -41,7 +41,7 @@ def candidate(leaf):
     })
     damage = {
         '__chkstk': 0x447cb0,
-        '?CollectEntitiesInRect@CGaming@@QAEHPBUtagRECT@@PAPAVCGameView@@D@Z': 0x4183d0,
+        '?CollectEntitiesInRect@CGaming@@QAEHPBUtagRECT@@PAPAVCGameView@@_N@Z': 0x4183d0,
         '?DamageAtPoint@CExplosion@@QAE_NABVCDSRect@@QAPAVCGameView@@H_NH@Z': 0x41b250,
         '?directions@?2??ApplyAreaDamage@CExplosion@@QAEXXZ@4QBUStep@?1??12@QAEXXZ@B': 0x4828c8,
         '?CollectMinesInRect@CGaming@@QAEHPBUtagRECT@@PAPAVCGameView@@@Z': 0x41a2f0,

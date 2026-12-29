@@ -15,7 +15,7 @@ ClassRegEntry CExitDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 void CExitDlg::OnCommand(ushort message, uint first, uint second) {
     if (message == CDSEventRecord::Quit) {
         if (animation)
-            animation->SetTimelineActive(false);
+            animation->Play(false);
         parent->PostEvent(CDSEventRecord::Command, message, 0, 0);
     } else {
         CDSView::OnCommand(message, first, second);

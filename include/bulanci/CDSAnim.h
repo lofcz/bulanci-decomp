@@ -31,7 +31,7 @@ public:
         EventSlot* slot = player.GetEventSlot(CDSVideoPlayer::FrameTimer);
         return (slot->flags & EventSlot::Suspended) != EventSlot::Suspended;
     }
-    void SetTimelineActive(uchar repeat);
+    void Play(bool repeat);
 };
 
 C_ASSERT(sizeof(IDSAnim) == 0x58);

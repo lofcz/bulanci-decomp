@@ -135,7 +135,7 @@ public:
                                             const RECT* area, const CDSCollection* frames);
     IDSImage* LookupBulletFrameStrip(uchar direction, const CDSCollection* frames, uchar kind);
     CGameView* SpatialQuery(const CDSRect& proposed, const CDSRect& previous, CDSRect* overlap,
-                                         bool includePrevious, bool excludeFlagged);
+                                         bool includePrevious, bool excludeFireThrough);
     void ShowBonus(uchar bonus, uchar player, bool remote);
     void HideBonus(uchar bonus, uchar player, bool remote);
     CGameView* FindEntity(uchar slot);
@@ -186,7 +186,7 @@ public:
 
     void SetInsertLayer(uchar mode);
     void UpdateScoreHud(CBulanek* actor);
-    int CollectEntitiesInRect(const RECT* area, CGameView** hits, char excludeFireThrough);
+    int CollectEntitiesInRect(const RECT* area, CGameView** hits, bool excludeFireThrough);
     void InsertEntityByDepth(CGameView* entity);
     void OnPlayerCollectItem(CBulanek* actor, CGameView* item, uint kind);
     void PlaceAtSafeLocation(CGameView* actor);

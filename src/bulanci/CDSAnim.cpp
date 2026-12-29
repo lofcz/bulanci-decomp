@@ -17,7 +17,7 @@ void IDSAnim::BindSequence(IDSVideoSource* source) {
     player.AddTrackSource(source);
 }
 
-void IDSAnim::SetTimelineActive(uchar repeat) {
+void IDSAnim::Play(bool repeat) {
     PauseIfPlaying();
     playbackFlags &= Repeat;
     if (repeat)
@@ -34,7 +34,7 @@ void IDSAnim::SetTrack(int track, int flags, uint* palette) {
         bitmap->SetImage(player.GetFrame());
         if (palette)
             bitmap->SetPalette(palette);
-        player.BeginCurrentTrackPlayback();
+        player.ResetTrack();
     } else {
         player.SetCurrentTrack(track, true);
     }

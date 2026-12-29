@@ -123,7 +123,7 @@ CWeapon::CWeapon(CBulanek* actor, Kind weaponKind, uchar direction) {
         ammoIcon.AssignResource(resources->GetResource(weapon.ammoIcon, NULL));
     player.SetCurrentTrack(direction, false);
     SetImage(player.GetFrame());
-    player.BeginCurrentTrackPlayback();
+    player.ResetTrack();
     owner = actor;
 }
 
