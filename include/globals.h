@@ -103,6 +103,8 @@ typedef void *HINSTANCE;
  */
 #define STUB_BODY(...) ((void)0)
 
+#include "bulanci/bulanci_fwd.h"
+
 /*
  * Externs for every data symbol the ExportDelinker'd target objects
  * reference (DAT_xxx, LAB_xxx, PTR_xxx_xxxxxxxx, s_xxx_xxxxxxxx, ...).

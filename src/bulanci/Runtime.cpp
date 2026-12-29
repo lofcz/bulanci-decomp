@@ -392,7 +392,7 @@ int Runtime::MSVCRT::_getptd_noexit() { STUB_BODY(); return 0; }
 
 // !FUNC 0x0044ad16 BEGIN
 /* 44AD16-44AD2E 00018 */
-int Runtime::MSVCRT::_getptd() { STUB_BODY(); return 0; }
+_tiddata* Runtime::MSVCRT::_getptd() { STUB_BODY(); return 0; }
 // !FUNC 0x0044ad16 END
 
 // !FUNC 0x0044ad2e BEGIN

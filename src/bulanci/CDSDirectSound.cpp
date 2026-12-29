@@ -15,7 +15,7 @@ uchar* CDSDirectSound::CDSDirectSound_GetTypeInfo() {
 
 // !FUNC 0x0043c8b0 BEGIN
 /* 43C8B0-43C973 000C3 */
-uchar CDSDirectSound::~CDSDirectSound(uint* param_1) { STUB_BODY(); return 0; }
+CDSDirectSound::~CDSDirectSound() { STUB_BODY(); }
 // !FUNC 0x0043c8b0 END
 
 // !FUNC 0x0043ca50 BEGIN

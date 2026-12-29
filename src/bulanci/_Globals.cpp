@@ -7,6 +7,8 @@
 // !PROLOGUE END
 
 #include "Runtime.h"
+#include "CBulanci.h"
+#include <stddef.h>
 
 // !FUNC 0x00401000 BEGIN
 /* 401000-401017 00017 */
@@ -297,7 +299,7 @@ uchar _Globals::CDsString_WriteHandleToStream(int param_1) { STUB_BODY(); return
 
 // !FUNC 0x00409510 BEGIN
 /* 409510-4095A7 00097 */
-void* _Globals::CDSRegKey_ctor(int param_1, int param_2, uchar* param_3) { STUB_BODY(); return 0; }
+void* _Globals::CDSRegKey_ctor(uint root, CBulanci path, uint access) { STUB_BODY(); return 0; }
 // !FUNC 0x00409510 END
 
 // !FUNC 0x004095b0 BEGIN
@@ -1377,7 +1379,7 @@ uint* _Globals::CreateObject_0042ce30() { STUB_BODY(); return 0; }
 
 // !FUNC 0x0042d2d0 BEGIN
 /* 42D2D0-42D2E2 00012 */
-uchar _Globals::CDsStringReleaseHeader(void* param_1) { STUB_BODY(); return 0; }
+void _Globals::CDsStringReleaseHeader() { STUB_BODY(); }
 // !FUNC 0x0042d2d0 END
 
 // !FUNC 0x0042d350 BEGIN
@@ -2044,7 +2046,7 @@ uchar _Globals::TextShaper_LayOutAndRender(int param_1, tagRECT* param_2, CPoemS
 
 // !FUNC 0x00437b00 BEGIN
 /* 437B00-437B14 00014 */
-uchar _Globals::CDSRegKey_CloseKey(uint* param_1) { STUB_BODY(); return 0; }
+void _Globals::CDSRegKey_CloseKey() { STUB_BODY(); }
 // !FUNC 0x00437b00 END
 
 // !FUNC 0x00437cd0 BEGIN
@@ -2992,7 +2994,7 @@ uint _Globals::FID_conflict_CxxFrameHandler3(EHExceptionRecord* param_1, EHRegis
 
 // !FUNC 0x00447c42 BEGIN
 /* 447C42-447CAB 00069 */
-uchar _Globals::OperatorNewWithBadAlloc(size_t param_1) { STUB_BODY(); return 0; }
+void* _Globals::OperatorNewWithBadAlloc(size_t param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00447c42 END
 
 // !FUNC 0x00447e6c BEGIN
@@ -3181,14 +3183,13 @@ void _Globals::_unlock_8_doexit_epilog() { STUB_BODY(); }
 
 // !FUNC 0x0044c482 BEGIN
 /* 44C482-44C503 00081 */
-uchar _Globals::_VEC_memcpy_movdqa_tail(uint* param_1, uint* param_2, uint param_3) {
+void _Globals::_VEC_memcpy_movdqa_tail(uint* param_1, uint* param_2, uint param_3) {
 	for (uint blocks = param_3 >> 7; blocks != 0; --blocks) {
 		for (uint i = 0; i < 32; ++i)
 			param_1[i] = param_2[i];
 		param_1 += 32;
 		param_2 += 32;
 	}
-	return 0;
 }
 // !FUNC 0x0044c482 END
 
@@ -3389,14 +3390,7 @@ uchar _Globals::dctIV(int* param_1) { STUB_BODY(); return 0; }
 /* libmad III_imdct_l imdct36 split: EDI=z[36] from III_imdct_l@0x45b538, stack arg X. */
 __declspec(noinline) void _Globals::imdct36_post_dctIV_scatter(int* param_1) {
     int* z;
-    int local_48;
-    int local_44[6];
-    int local_2c[9];
-    int local_8[2];
-    int* puVar1;
-    int* piVar2;
-    int* piVar3;
-    int iVar4;
+    int scratch[18];
 
     __asm {
         mov z, edi
@@ -3404,44 +3398,13 @@ __declspec(noinline) void _Globals::imdct36_post_dctIV_scatter(int* param_1) {
     __asm {
         mov eax, param_1
     }
-    dctIV(&local_48);
-    puVar1 = reinterpret_cast<int*>(reinterpret_cast<char*>(z) + 8);
-    iVar4 = 3;
-    do {
-        puVar1[-2] = *reinterpret_cast<int*>(
-            reinterpret_cast<char*>(local_2c) - reinterpret_cast<char*>(z) +
-            reinterpret_cast<char*>(puVar1));
-        puVar1[-1] = *reinterpret_cast<int*>(
-            reinterpret_cast<char*>(local_2c) + (4 - reinterpret_cast<char*>(z)) +
-            reinterpret_cast<char*>(puVar1));
-        *puVar1 = *reinterpret_cast<int*>(
-            reinterpret_cast<char*>(local_2c) + (8 - reinterpret_cast<char*>(z)) +
-            reinterpret_cast<char*>(puVar1));
-        puVar1 = puVar1 + 3;
-        iVar4 = iVar4 - 1;
-    } while (iVar4 != 0);
-    piVar3 = reinterpret_cast<int*>(reinterpret_cast<char*>(z) + 0x2c);
-    piVar2 = local_8;
-    iVar4 = 6;
-    do {
-        piVar3[-2] = -piVar2[1];
-        piVar3[-1] = -*piVar2;
-        *piVar3 = -piVar2[-1];
-        piVar2 = piVar2 - 3;
-        piVar3 = piVar3 + 3;
-        iVar4 = iVar4 - 1;
-    } while (iVar4 != 0);
-    piVar3 = reinterpret_cast<int*>(reinterpret_cast<char*>(z) + 0x74);
-    piVar2 = local_44;
-    iVar4 = 3;
-    do {
-        piVar3[-2] = -piVar2[-1];
-        piVar3[-1] = -*piVar2;
-        *piVar3 = -piVar2[1];
-        piVar2 = piVar2 + 3;
-        piVar3 = piVar3 + 3;
-        iVar4 = iVar4 - 1;
-    } while (iVar4 != 0);
+    dctIV(scratch);
+    for (int i = 0; i < 9; ++i)
+        z[i] = scratch[9 + i];
+    for (int i = 0; i < 18; ++i)
+        z[9 + i] = -scratch[17 - i];
+    for (int i = 0; i < 9; ++i)
+        z[27 + i] = -scratch[i];
 }
 // !FUNC 0x0045b480 END
 
@@ -3842,9 +3805,9 @@ void _Globals::create_context_buffer_edge_replicate(int param_1) {
     int* comp_pi;
     int* prep_row_base;
     int samples_per_row;
-    uint** real_rows;
-    int row_base;
-    uint** fake_rows;
+    uint* real_rows;
+    uint* row_base;
+    uint* fake_rows;
     int loop1_count;
     uint* pu_loop;
     uint sample;
@@ -3853,7 +3816,7 @@ void _Globals::create_context_buffer_edge_replicate(int param_1) {
     uint* pu_row;
     int loop2_rem;
     int loop3_count;
-    uint** pu_left;
+    uint* pu_left;
 
     max_v_samp_factor = *reinterpret_cast<int*>(param_1 + 0x118);
     prep = *reinterpret_cast<int*>(param_1 + 0x184);
@@ -3865,28 +3828,26 @@ void _Globals::create_context_buffer_edge_replicate(int param_1) {
     prep_row_base = reinterpret_cast<int*>(prep + 8);
     do {
         samples_per_row = (comp_pi[6] * *comp_pi) / *reinterpret_cast<int*>(param_1 + 0x118);
-        real_rows = *reinterpret_cast<uint***>(*reinterpret_cast<int*>(prep + 0x38) + comp_idx * 4);
-        row_base = *prep_row_base;
-        fake_rows = *reinterpret_cast<uint***>(*reinterpret_cast<int*>(prep + 0x3c) + comp_idx * 4);
+        real_rows = *reinterpret_cast<uint**>(*reinterpret_cast<int*>(prep + 0x38) + comp_idx * 4);
+        row_base = reinterpret_cast<uint*>(*prep_row_base);
+        fake_rows = *reinterpret_cast<uint**>(*reinterpret_cast<int*>(prep + 0x3c) + comp_idx * 4);
         loop1_count = (max_v_samp_factor + 2) * samples_per_row;
         if (loop1_count > 0) {
             pu_loop = fake_rows;
             do {
-                sample = *reinterpret_cast<uint*>(reinterpret_cast<char*>(pu_loop) + (row_base - reinterpret_cast<int>(fake_rows)));
+                sample = row_base[pu_loop - fake_rows];
                 *pu_loop = sample;
-                *reinterpret_cast<uint*>(reinterpret_cast<char*>(real_rows) - reinterpret_cast<char*>(fake_rows) +
-                                          reinterpret_cast<char*>(pu_loop)) = sample;
+                real_rows[pu_loop - fake_rows] = sample;
                 pu_loop = pu_loop + 1;
                 loop1_count = loop1_count - 1;
             } while (loop1_count != 0);
         }
         if (samples_per_row * 2 > 0) {
             pu_fake_mid = fake_rows + samples_per_row * max_v_samp_factor;
-            pu_row = reinterpret_cast<uint*>(row_base + (max_v_samp_factor - 2) * samples_per_row * 4);
+            pu_row = row_base + (max_v_samp_factor - 2) * samples_per_row;
             loop2_rem = samples_per_row * 2;
             do {
-                *reinterpret_cast<uint*>(reinterpret_cast<char*>(fake_rows) - row_base + reinterpret_cast<char*>(pu_row)) =
-                    *reinterpret_cast<uint*>(reinterpret_cast<char*>(pu_fake_mid) + (row_base - reinterpret_cast<int>(fake_rows)));
+                fake_rows[pu_row - row_base] = row_base[pu_fake_mid - fake_rows];
                 *pu_fake_mid = *pu_row;
                 pu_row = pu_row + 1;
                 pu_fake_mid = pu_fake_mid + 1;
@@ -3978,7 +3939,7 @@ __declspec(noinline) void _Globals::jinit_d_prep_controller_sample_bufs(int* cin
         (reinterpret_cast<uint*(__cdecl*)(int*, int, int)>(*reinterpret_cast<uint*>(cinfo[1])))(
             cinfo, 1, 0x50));
     cinfo[0x61] = reinterpret_cast<int>(prep);
-    *prep = reinterpret_cast<uint>(reinterpret_cast<uintptr_t>(&LAB_004613e0));
+    *prep = reinterpret_cast<uint>(&LAB_004613e0);
     if (buffer_mode != '\0') {
         *reinterpret_cast<uint*>(reinterpret_cast<char*>(*cinfo) + 8) = 4;
         reinterpret_cast<void(__cdecl*)(int*)>(*reinterpret_cast<uint*>(*cinfo))(cinfo);
@@ -3998,7 +3959,7 @@ __declspec(noinline) void _Globals::jinit_d_prep_controller_sample_bufs(int* cin
         comp = reinterpret_cast<int*>(cinfo[0x31] + 0x24);
         prep = prep + 2;
         do {
-            buffer = (reinterpret_cast<uint*(__cdecl*)(int*, int, int, int)>(
+            buffer = (reinterpret_cast<uint(__cdecl*)(int*, int, int, int)>(
                           *reinterpret_cast<uint*>(reinterpret_cast<char*>(cinfo[1]) + 8)))(
                 cinfo, 1, comp[-2] * *comp, ((comp[-6] * *comp) / cinfo[0x46]) * row_height);
             *prep = buffer;
@@ -4335,8 +4296,8 @@ __declspec(noinline) void _Globals::start_pass_merged_upsampler(int* cinfo) {
         }
         *reinterpret_cast<int*>(upsample + 0x30) = 0;
         if (*reinterpret_cast<char*>(upsample + 0x1c) == '\0') {
-            using ZlibGenCodesFn = uchar(__cdecl*)(int);
-            reinterpret_cast<ZlibGenCodesFn>(0x00466b70)(reinterpret_cast<int>(cinfo));
+            typedef void (__cdecl *BuildColorIndex)(int*);
+            reinterpret_cast<BuildColorIndex>(0x00466b70)(cinfo);
         }
         if (*reinterpret_cast<int*>(upsample + 0x34) == 0) {
             init_scaled_quant_tables_dedup();
@@ -4638,6 +4599,7 @@ void _Globals::h2v1_merged_upsample_ycbcr_colormap(int param_1, int param_2, int
     int blend_y2[7];
     int blend_cb_row2;
     int* blend_out = blend_y + 1;
+    bool continue_blend;
 
     do {
         if (loop_idx != 4 && loop_idx != 2 && loop_idx != 0) {
@@ -4701,7 +4663,7 @@ void _Globals::h2v1_merged_upsample_ycbcr_colormap(int param_1, int param_2, int
             }
         }
         int loop_tail = loop_idx + -2;
-        bool continue_blend = (loop_idx != 2) && (-1 < loop_tail);
+        continue_blend = (loop_idx != 2) && (-1 < loop_tail);
         sample_ptr = sample_ptr + 4;
         quant_row = quant_row + 4;
         blend_out = blend_out + 4;
@@ -4837,7 +4799,7 @@ uchar _Globals::gen_bitlen_tail(int* param_1) {
                 unsigned freq = *reinterpret_cast<unsigned short*>(tree + n * 4);
                 *reinterpret_cast<int*>(s + 0x16a0) =
                     *reinterpret_cast<int*>(s + 0x16a0) + (bits + xbits) * freq;
-                if (stree != nullptr) {
+                if (stree != 0) {
                     *reinterpret_cast<int*>(s + 0x16a4) =
                         *reinterpret_cast<int*>(s + 0x16a4) +
                         (static_cast<unsigned>(*reinterpret_cast<unsigned short*>(stree + 2 + n * 4)) +
@@ -4939,7 +4901,7 @@ uchar _Globals::bi_windup() { STUB_BODY(); return 0; }
    __fastcall stored_len/buf; stack emit_len_nlen (always 1 from send_bits). */
 __declspec(noinline) void _Globals::copy_block(uint stored_len, uchar* buf, int emit_len_nlen) {
     int s;
-    byte bVar2;
+    uchar bVar2;
 
     __asm mov s, eax
     bi_windup();
@@ -4948,7 +4910,7 @@ __declspec(noinline) void _Globals::copy_block(uint stored_len, uchar* buf, int 
         *reinterpret_cast<uchar*>(*reinterpret_cast<int*>(s + 0x14) + *reinterpret_cast<int*>(s + 8)) =
             static_cast<uchar>(stored_len);
         *reinterpret_cast<int*>(s + 0x14) = *reinterpret_cast<int*>(s + 0x14) + 1;
-        bVar2 = static_cast<byte>(stored_len >> 8);
+        bVar2 = static_cast<uchar>(stored_len >> 8);
         *reinterpret_cast<uchar*>(*reinterpret_cast<int*>(s + 0x14) + *reinterpret_cast<int*>(s + 8)) = bVar2;
         *reinterpret_cast<int*>(s + 0x14) = *reinterpret_cast<int*>(s + 0x14) + 1;
         *reinterpret_cast<uchar*>(*reinterpret_cast<int*>(s + 8) + *reinterpret_cast<int*>(s + 0x14)) =

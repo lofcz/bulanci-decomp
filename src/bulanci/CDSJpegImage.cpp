@@ -1,6 +1,8 @@
 #include "CDSJpegImage.h"
 
 // !PROLOGUE BEGIN
+#include "Runtime.h"
+#include "_Globals.h"
 // ----------------------------------------------------------------------------
 // libjpeg-6b structure layouts inlined for this translation unit.
 //
@@ -74,12 +76,6 @@ struct JpegCompInfo_layout {
     unsigned char rest[0x54 - 0x1c];
 };
 
-// libjpeg-6b allocators (mapped under _Globals in mapping.csv).
-class _Globals {
-public:
-    static void* jpeg_alloc_quant_table(void* param_1);
-    static uchar alloc_small(int param_1);
-};
 // !PROLOGUE END
 
 // !FUNC 0x00431510 BEGIN
@@ -231,8 +227,7 @@ uchar CDSJpegImage::jpeg_add_quant_table(int* param_1, int param_2, int param_3,
 
     if (cinfo->quant_tbl_ptrs[param_2] == 0) {
         cinfo->quant_tbl_ptrs[param_2] =
-            reinterpret_cast<JpegQuantTbl_layout*>(
-                static_cast<int>(_Globals::jpeg_alloc_quant_table(reinterpret_cast<int>(cinfo))));
+            static_cast<JpegQuantTbl_layout*>(_Globals::jpeg_alloc_quant_table(cinfo));
     }
     JpegQuantTbl_layout* qtbl = cinfo->quant_tbl_ptrs[param_2];
     const unsigned int* basic = reinterpret_cast<const unsigned int*>(param_3);
@@ -529,26 +524,27 @@ uchar CDSJpegImage::jpeg_jinit_inverse_dct(int* param_1) { STUB_BODY(); return 0
 void CDSJpegImage::create_context_buffer(int* cinfo) {
     int prep = cinfo[0x51];
     int rgroup = cinfo[0x37];
-    auto alloc_small = reinterpret_cast<int(__cdecl*)(int*, int, int)>(*(int*)cinfo[1]);
-    auto alloc_sarray =
-        reinterpret_cast<int*(__cdecl*)(int*, int, int)>(*(int*)(cinfo[1] + 8));
+    typedef int (__cdecl *AllocSmall)(int*, int, int);
+    typedef int* (__cdecl *AllocRows)(int*, int, int, int);
+    AllocSmall alloc_small = reinterpret_cast<AllocSmall>(*(int*)cinfo[1]);
     int fake_base = alloc_small(cinfo, 1, cinfo[0xf] * rgroup * 5 * (int)sizeof(int*));
     if (cinfo[0xf] <= 0) {
         return;
     }
     int* dst = reinterpret_cast<int*>(fake_base + rgroup * 4);
     int* color_buf = reinterpret_cast<int*>(prep + 8);
-    int* comp = reinterpret_cast<int*>(cinfo[0x11]);
+    int* comp = reinterpret_cast<int*>(cinfo[0x11]) + 2;
     int fake_comp = fake_base;
     for (int ci = 0; ci < cinfo[0xf]; ++ci) {
-        int width = (comp[5] * comp[0]) / cinfo[0x36];
-        int* true_buffer = alloc_sarray(cinfo, 1, width * 3 * rgroup * (int)sizeof(int*));
+        int width = (comp[5] * cinfo[0x36] * 8) / comp[0];
+        AllocRows alloc_sarray = reinterpret_cast<AllocRows>(*(int*)(cinfo[1] + 8));
+        int* true_buffer = alloc_sarray(cinfo, 1, width, 3 * rgroup);
         Runtime::MSVCRT::_memcpy(dst, true_buffer, (size_t)(rgroup * 0xc));
         if (rgroup > 0) {
             int* fake_rows = reinterpret_cast<int*>(fake_comp);
             for (int row = 0; row < rgroup; ++row) {
-                fake_rows[4 * rgroup + row] = true_buffer[2 * rgroup + row];
-                fake_rows[row] = true_buffer[row];
+                fake_rows[row] = true_buffer[2 * rgroup + row];
+                fake_rows[4 * rgroup + row] = true_buffer[row];
             }
         }
         *color_buf++ = reinterpret_cast<int>(dst);
@@ -591,7 +587,7 @@ void CDSJpegImage::jinit_c_master_control(int* param_1, char param_2) { STUB_BOD
 
 // !FUNC 0x00431b70 BEGIN
 /* 431B70-431CA9 00139 */
-uchar _Globals::CDSJpegImage::DecompressToImage(int* param_1, uint param_2, void* param_3) { STUB_BODY(); return 0; }
+uchar CDSJpegImage::DecompressToImage(int* param_1, uint param_2, void* param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x00431b70 END
 
 // !FUNC 0x00431cf0 BEGIN

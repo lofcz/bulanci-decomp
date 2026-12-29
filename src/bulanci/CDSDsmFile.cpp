@@ -22,15 +22,15 @@ uchar CDSDsmFile::Catch_00428d10() { STUB_BODY(); return 0; }
 
 // !FUNC 0x00428da0 BEGIN
 /* 428DA0-428DA6 00006 */
-uchar* CDSDsmFile::GetClassMetaA() {
-    return reinterpret_cast<uchar*>(&DAT_004b836c);
+void** CDSDsmFile::GetClassMetaA() {
+    return reinterpret_cast<void**>(&DAT_004b836c);
 }
 // !FUNC 0x00428da0 END
 
 // !FUNC 0x00428db0 BEGIN
 /* 428DB0-428DB6 00006 */
-uchar* CDSDsmFile::GetClassRegistry() {
-    return reinterpret_cast<uchar*>(&DAT_004b3a64);
+void** CDSDsmFile::GetClassRegistry() {
+    return reinterpret_cast<void**>(&DAT_004b3a64);
 }
 // !FUNC 0x00428db0 END
 

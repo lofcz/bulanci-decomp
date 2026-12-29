@@ -29,9 +29,8 @@ void* CDSVideoPlayer::CDSVideoPlayer_ScalarDeletingDtor(uchar param_1) { STUB_BO
 
 // !FUNC 0x00439710 BEGIN
 /* 439710-43971A 0000A */
-uchar CDSVideoPlayer::CDSVideoPlayer_SetNotifyCookie(uint param_1) {
+void CDSVideoPlayer::CDSVideoPlayer_SetNotifyCookie(uint param_1) {
     *reinterpret_cast<uint*>(reinterpret_cast<char*>(this) + 0x3c) = param_1;
-    return static_cast<uchar>(param_1);
 }
 // !FUNC 0x00439710 END
 

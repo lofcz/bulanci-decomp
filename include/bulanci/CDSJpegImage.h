@@ -105,7 +105,7 @@ public:
 	/* 46A750 */ static uchar jpeg_jinit_inverse_dct(int* param_1);
 	// !DECL 0x0046a750 END
 	// !DECL 0x0046abd0 BEGIN
-	/* 46ABD0 */ void create_context_buffer();
+	/* 46ABD0 */ static void create_context_buffer(int* cinfo);
 	// !DECL 0x0046abd0 END
 	// !DECL 0x0046acf0 BEGIN
 	/* 46ACF0 */ static void jinit_c_prep_controller(int* param_1, char param_2);

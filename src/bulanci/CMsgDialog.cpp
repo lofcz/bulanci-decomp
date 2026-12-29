@@ -2,8 +2,8 @@
 
 // !FUNC 0x0040b760 BEGIN
 /* 40B760-40B766 00006 */
-uchar* CMsgDialog::CMsgDialog_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b3524);
+ClassRegEntry* CMsgDialog::CMsgDialog_GetClassTable() {
+    return reinterpret_cast<ClassRegEntry*>(&DAT_004b3524);
 }
 // !FUNC 0x0040b760 END
 

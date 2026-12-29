@@ -1,4 +1,4 @@
-/* Auto-generated class forward declarations for _Globals TU compile */
+/* Shared forward declarations for pointer types in the recovered signatures. */
 class ATL;
 class CAdvertising;
 class CAnim;
@@ -94,7 +94,6 @@ class CKeybShow;
 class CLevelList;
 class CLevelScore;
 class CLevelScript;
-class CListBox;
 class CListBoxItem;
 class CListViewer;
 class CLoadingLevel;
@@ -144,6 +143,17 @@ class CDSChain_full;
 class DPEnumSessionInfo;
 class IDSAudioSource;
 class CDSImage_BackBufferEmbed;
+struct CBulanciConfigStore;
+struct CDSEventRecord;
+struct CDSFlxDecodeConsumer_t;
+struct CGunMouseCoordQueue;
+struct CLevelScriptCtx;
+struct ClassRegEntry;
+struct MpegAudioFrameInfo;
+struct mad_header_t;
+struct _PtFuncCompare;
+struct tagBITMAPINFOHEADER;
+typedef struct tagBITMAPINFOHEADER BITMAPINFOHEADER;
 struct tagRECT;
 struct HINSTANCE__;
 struct HKEY__;

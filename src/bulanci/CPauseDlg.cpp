@@ -18,8 +18,8 @@ void CPauseDlg::CPauseDlg_OnCommand(ushort param_1) { STUB_BODY(); }
 
 // !FUNC 0x0040be10 BEGIN
 /* 40BE10-40BE16 00006 */
-uchar* CPauseDlg::CPauseDlg_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b367c);
+ClassRegEntry* CPauseDlg::CPauseDlg_GetClassTable() {
+    return reinterpret_cast<ClassRegEntry*>(&DAT_004b367c);
 }
 // !FUNC 0x0040be10 END
 

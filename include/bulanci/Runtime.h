@@ -266,7 +266,7 @@ public:
 	/* 44AC93 */ static int _getptd_noexit();
 	// !DECL 0x0044ac93 END
 	// !DECL 0x0044ad16 BEGIN
-	/* 44AD16 */ static int _getptd();
+	/* 44AD16 */ static _tiddata* _getptd();
 	// !DECL 0x0044ad16 END
 	// !DECL 0x0044ad2e BEGIN
 	/* 44AD2E */ uchar _freefls_4(void* param_1);

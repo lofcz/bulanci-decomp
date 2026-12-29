@@ -15,8 +15,6 @@ struct _LDBL12;
 struct FILE;
 struct localeinfo_struct;
 
-#include "bulanci_fwd.h"
-
 class _Globals {
 public:
 	// !DECL 0x00401000 BEGIN
@@ -188,7 +186,7 @@ public:
 	/* 409110 */ uchar CDsString_WriteHandleToStream(int param_1);
 	// !DECL 0x00409110 END
 	// !DECL 0x00409510 BEGIN
-	/* 409510 */ void* CDSRegKey_ctor(int param_1, int param_2, uchar* param_3);
+	/* 409510 */ void* CDSRegKey_ctor(uint root, CBulanci path, uint access);
 	// !DECL 0x00409510 END
 	// !DECL 0x004095b0 BEGIN
 	/* 4095B0 */ uchar CDSRegKeyQueryScope_dtor(int* param_1);
@@ -797,7 +795,7 @@ public:
 	/* 42CE30 */ uint* CreateObject_0042ce30();
 	// !DECL 0x0042ce30 END
 	// !DECL 0x0042d2d0 BEGIN
-	/* 42D2D0 */ uchar CDsStringReleaseHeader(void* param_1);
+	/* 42D2D0 */ void CDsStringReleaseHeader();
 	// !DECL 0x0042d2d0 END
 	// !DECL 0x0042d350 BEGIN
 	/* 42D350 */ static int* CDsString_AllocWide(int param_1, int param_2);
@@ -1130,7 +1128,7 @@ public:
 	/* 4375E0 */ uchar TextShaper_LayOutAndRender(int param_1, tagRECT* param_2, CPoemScroller* param_3, uint* param_4);
 	// !DECL 0x004375e0 END
 	// !DECL 0x00437b00 BEGIN
-	/* 437B00 */ uchar CDSRegKey_CloseKey(uint* param_1);
+	/* 437B00 */ void CDSRegKey_CloseKey();
 	// !DECL 0x00437b00 END
 	// !DECL 0x00437cd0 BEGIN
 	/* 437CD0 */ uchar CDSRegKeyException_ThrowFromWin32(uint param_1);
@@ -1688,7 +1686,7 @@ public:
 	/* 447897 */ static uint FID_conflict_CxxFrameHandler3(EHExceptionRecord* param_1, EHRegistrationNode* param_2, void* param_3, void* param_4);
 	// !DECL 0x00447897 END
 	// !DECL 0x00447c42 BEGIN
-	/* 447C42 */ static uchar OperatorNewWithBadAlloc(size_t param_1);
+	/* 447C42 */ static void* OperatorNewWithBadAlloc(size_t param_1);
 	// !DECL 0x00447c42 END
 	// !DECL 0x00447e6c BEGIN
 	/* 447E6C */ uchar _onexit_unlock8_epilog();
@@ -2093,7 +2091,7 @@ public:
 	/* 460CD0 */ static uchar write_tables_only(int* param_1);
 	// !DECL 0x00460cd0 END
 	// !DECL 0x00460e80 BEGIN
-	/* 460E80 */ void create_context_buffer();
+	/* 460E80 */ static void create_context_buffer();
 	// !DECL 0x00460e80 END
 	// !DECL 0x00460f30 BEGIN
 	/* 460F30 */ static void create_context_buffer_edge_replicate(int param_1);
@@ -2264,7 +2262,7 @@ public:
 	/* 466CC0 */ int* alloc_scaled_quant_table_from_rdata(int param_1);
 	// !DECL 0x00466cc0 END
 	// !DECL 0x00466d40 BEGIN
-	/* 466D40 */ uchar init_scaled_quant_tables_dedup();
+	/* 466D40 */ static uchar init_scaled_quant_tables_dedup();
 	// !DECL 0x00466d40 END
 	// !DECL 0x00466e40 BEGIN
 	/* 466E40 */ static uchar color_quantize(int param_1, int param_2, int* param_3, int param_4);
@@ -2279,7 +2277,7 @@ public:
 	/* 467150 */ static void h2v2_fancy_upsample_row(int* param_1, int param_2, uint** param_3, int param_4);
 	// !DECL 0x00467150 END
 	// !DECL 0x00467300 BEGIN
-	/* 467300 */ void alloc_fancy_upsample_row_bufs(int* param_1);
+	/* 467300 */ static void alloc_fancy_upsample_row_bufs(int* param_1);
 	// !DECL 0x00467300 END
 	// !DECL 0x00467340 BEGIN
 	/* 467340 */ static void start_pass_merged_upsampler(int* param_1);

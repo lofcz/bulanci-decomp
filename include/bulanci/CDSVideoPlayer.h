@@ -22,7 +22,7 @@ public:
 	// !DECL 0x00439fc0 END
 
 	// !DECL 0x00439710 BEGIN
-	/* 439710 */ void CDSVideoPlayer_SetNotifyCookie();
+	/* 439710 */ void CDSVideoPlayer_SetNotifyCookie(uint param_1);
 	// !DECL 0x00439710 END
 	// !DECL 0x00439940 BEGIN
 	/* 439940 */ void TM_Play(uchar param_1);

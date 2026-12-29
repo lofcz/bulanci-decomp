@@ -64,9 +64,8 @@ void* CHelpScript::HhAddChildToParentView(void* param_1) { STUB_BODY(); return 0
 
 // !FUNC 0x00422620 BEGIN
 /* 422620-42262D 0000D */
-uchar CHelpScript::CDSScript_SetBoundParentView(uint param_1) {
-    *reinterpret_cast<uint*>(reinterpret_cast<char*>(this) + 0x440) = param_1;
-    return static_cast<uchar>(param_1);
+void CHelpScript::CDSScript_SetBoundParentView(void* param_1) {
+    *reinterpret_cast<void**>(reinterpret_cast<char*>(this) + 0x440) = param_1;
 }
 // !FUNC 0x00422620 END
 

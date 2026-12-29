@@ -12,7 +12,7 @@ public:
 	/* 43C8A0 */ uchar* CDSDirectSound_GetTypeInfo();
 	// !DECL 0x0043c8a0 END
 	// !DECL 0x0043c8b0 BEGIN
-	/* 43C8B0 */ uchar ~CDSDirectSound(uint* param_1);
+	/* 43C8B0 */ ~CDSDirectSound();
 	// !DECL 0x0043c8b0 END
 	// !DECL 0x0043ca50 BEGIN
 	/* 43CA50 */ uchar CDSDirectSound_DtorScalar_minus04(uchar param_1);
