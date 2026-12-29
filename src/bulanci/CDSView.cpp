@@ -16,14 +16,6 @@ CDSInterfaceLink CDSView::eventHandlerLink(&classInfo, &IDSEventHandler::interfa
 CDSInterfaceLink CDSView::userDataLink(&classInfo, &IDSUserData::interfaceInfo,
     CastClassInterface<CDSView, IDSUserData>);
 
-CDSView::CDSView() : bounds(0, 0, 0, 0), screenBounds(0, 0, 0, 0) {
-    ResetViewState();
-}
-
-CDSView::CDSView(const RECT& area) : bounds(area), screenBounds(0, 0, 0, 0) {
-    ResetViewState();
-}
-
 CDSObject* CDSView::GetOwner() { return this; }
 void CDSView::ReleaseObject() { delete this; }
 uint CDSView::GetCursor(const IDSImage::Point*) { return NoCursor; }
