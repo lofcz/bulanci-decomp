@@ -33,6 +33,8 @@
 {"source":"src/bulanci/CWeapon.cpp","symbol":"_DAT_00482948","size":32}
 {"source":"src/bulanci/CGaming.cpp","symbol":"_bulletFrameKeys","size":64}
 {"source":"src/bulanci/CLevelScript.cpp","symbol":"__real@4069000000000000","size":8}
+{"source":"src/bulanci/CWeapon.cpp","symbol":"_DAT_004829b0","size":32,"caller":"0x004212b0","offsets":[0,4]}
+{"source":"src/bulanci/CWeapon.cpp","symbol":"_DAT_004829d0","size":32,"caller":"0x004212b0","offsets":[0,4]}
 {"source":"src/bulanci/CHelpDlg.cpp","symbol":"_lastPageImages","size":12}
 {"source":"src/bulanci/CHelpDlg.cpp","symbol":"_nextPageImages","size":12}
 {"source":"src/bulanci/CHelpDlg.cpp","symbol":"_previousPageImages","size":12}

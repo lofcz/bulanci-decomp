@@ -31,6 +31,29 @@ def sources():
     return {row["source"] for row in load_records()}
 
 
+def external_anchor(row, passed, objects, units):
+    """Prove a public data definition from a matched caller in another unit."""
+    va = address(row["caller"])
+    owner = passed.get(va)
+    src, name = row["source"], row["symbol"]
+    if not owner or src not in units or owner["source"] not in units:
+        return set()
+    caller = owner["source"]
+    definition = units[src].symbol(name)
+    reference = units[caller].symbol(name)
+    require(src != caller and "anchor" not in row and definition.storage == reference.storage == 2
+            and definition.type == reference.type == 0 and definition.section > 0
+            and not reference.section and not reference.value, "invalid external data linkage " + name)
+    proc = units[caller].symbol(owner["symbol"])
+    section = units[caller].sections[proc.section]
+    refs = [r for r in section.relocations if r.symbol == reference]
+    require(refs and all(r.type == 6 and 0 <= r.addend < row["size"] for r in refs)
+            and sorted(r.addend for r in refs) == row["offsets"], "invalid external data loads " + name)
+    _, code = leaf.function(objects[caller], va, owner["symbol"], owner["bindings"])
+    require(code == leaf.original(va, owner["size"]), "unverified external caller")
+    return {address(owner["bindings"][name])}
+
+
 def literal_address(unit, sym, readonly, previous=None):
     section = unit.sections[sym.section]
     require(section.name == ".rdata" and section.comdat and not section.relocations
@@ -59,6 +82,8 @@ def verify_all(passed, objects, reserved=(), *, records=None):
                     if flags & 0xe0000000 == 0x40000000)
     rows = load_records() if records is None else records
     sources = {r["source"] for r in rows}
+    sources.update(passed[address(r["caller"])]["source"] for r in rows
+                   if "caller" in r and address(r["caller"]) in passed)
     units = {s: parse(objects[s]) for s in sources if s in objects}
     grids = {}
     if raster.SOURCE in units and raster.DISPATCH in passed and raster.CALLER in objects:
@@ -121,7 +146,8 @@ def verify_all(passed, objects, reserved=(), *, records=None):
                 relocations += count
             continue
         anchor = row.get("anchor", name)
-        refs = references[src, anchor]
+        refs = (external_anchor(row, passed, objects, units) if "caller" in row
+                else references[src, anchor])
         if not refs:
             missing += 1
             excluded += 1

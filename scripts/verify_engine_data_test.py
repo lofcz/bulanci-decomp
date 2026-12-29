@@ -16,7 +16,8 @@ class EngineDataTest(unittest.TestCase):
         cls.keyboard = "src/bulanci/CKeybShow.cpp"
         sources = {cls.texts, cls.errors, "src/bulanci/CDSStaticTexts.cpp", cls.keyboard,
                    "src/bulanci/CHelpScript.cpp", "src/bulanci/CHistoryScript.cpp",
-                   "src/bulanci/CHelpHistoryScript.cpp", "src/bulanci/CDSImage.cpp"}
+                   "src/bulanci/CHelpHistoryScript.cpp", "src/bulanci/CDSImage.cpp",
+                   "src/bulanci/CBitmap.cpp", "src/bulanci/CWeapon.cpp"}
         cls.rows = [r for r in load_records() if r["source"] in sources]
         cls.entries = {va: r for va, r in check_matches.submissions().items()
                        if r["source"] in sources}
@@ -26,6 +27,23 @@ class EngineDataTest(unittest.TestCase):
             raise AssertionError(failures)
         cls.grids = [r for r in load_records() if r["source"] == raster.SOURCE]
         check_matches.check_unit((raster.SOURCE, {}), objects=cls.objects)
+
+    def test_projectile_origins_require_both_units_and_both_coordinates(self):
+        rows = [r for r in self.rows if r.get("caller") == "0x004212b0"]
+        result = verify_all(self.entries, self.objects, records=rows)
+        self.assertEqual([(r["va"], r["size"]) for r in result["sections"]],
+                         [(0x4829b0, 32), (0x4829d0, 32)])
+        for src in ("src/bulanci/CBitmap.cpp", "src/bulanci/CWeapon.cpp"):
+            objects = self.objects.copy()
+            del objects[src]
+            self.assertEqual(verify_all(self.entries, objects, records=rows)["summary"]["missing"], 2)
+        with self.assertRaisesRegex(ValueError, "invalid external data loads"):
+            verify_all(self.entries, self.objects, records=[dict(rows[0], offsets=[0])])
+        entries = self.entries.copy()
+        owner = entries[0x4212b0]
+        entries[0x4212b0] = dict(owner, bindings=dict(owner["bindings"], _DAT_004829b0=0x4829d0))
+        with self.assertRaisesRegex(ValueError, "unverified external caller"):
+            verify_all(entries, self.objects, records=rows)
 
     def test_raster_grids_use_verified_dispatcher_loads(self):
         self.assertIn(raster.SOURCE, sources())
