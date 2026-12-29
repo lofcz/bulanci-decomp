@@ -1,4 +1,5 @@
 #include "CGame.h"
+#include "CDSApp.h"
 #include "CDSDirectPlay.h"
 #include "CDSClassRegistry.h"
 #include "CGaming.h"
@@ -102,9 +103,153 @@ void CGame::SendCustomScriptPayload(IDSStream* stream) {
 }
 // !FUNC 0x00412df0 END
 
+// !FUNC 0x00412c70 BEGIN
+/* 412C70-412CCF 0005F */
+void CGame::NotifyPlayerColor(uchar player, IDSEventHandler* except, bool send) {
+    BroadcastEvent(222, player, 0, except);
+    if (network && send) {
+        ColorMessage message;
+        message.type = 3;
+        message.player = player;
+        message.color = players[player].color;
+        network->Send(0, &message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412c70 END
+
+// !FUNC 0x00412cd0 BEGIN
+/* 412CD0-412D31 00061 */
+void CGame::NotifyGameType(IDSEventHandler* except, bool send) {
+    BroadcastEvent(224, 0, 0, except);
+    if (network && send) {
+        GameTypeMessage message;
+        message.type = 4;
+        message.value = round.scoreLimits[round.gameType];
+        message.gameType = round.gameType;
+        network->Send(0, &message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412cd0 END
+
+// !FUNC 0x00412d40 BEGIN
+/* 412D40-412D96 00056 */
+void CGame::NotifyGameOption(IDSEventHandler* except, bool send) {
+    BroadcastEvent(248, 0, 0, except);
+    if (network && send && config.committed) {
+        OptionMessage message;
+        message.type = 100;
+        message.option = round.field19D;
+        network->Send(0, &message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412d40 END
+
+// !FUNC 0x00412e90 BEGIN
+/* 412E90-412EC2 00032 */
+void CGame::SetPlayerColor(uchar player, uchar color, IDSEventHandler* except) {
+    if (players[player].color != color) {
+        players[player].color = color;
+        NotifyPlayerColor(player, except, true);
+    }
+}
+// !FUNC 0x00412e90 END
+
+// !FUNC 0x00412ed0 BEGIN
+/* 412ED0-412F0D 0003D */
+void CGame::SetGameType(uchar gameType, uint value, IDSEventHandler* except) {
+    if (round.gameType != gameType || round.scoreLimits[gameType] != value) {
+        round.gameType = gameType;
+        round.scoreLimits[gameType] = value;
+        NotifyGameType(except, true);
+    }
+}
+// !FUNC 0x00412ed0 END
+
+// !FUNC 0x00412f10 BEGIN
+/* 412F10-412F31 00021 */
+void CGame::SetGameOption(uchar option, IDSEventHandler* except) {
+    if (round.field19D != option) {
+        round.field19D = option;
+        NotifyGameOption(except, true);
+    }
+}
+// !FUNC 0x00412f10 END
+
+// !FUNC 0x004139b0 BEGIN
+/* 4139B0-413A74 000C4 */
+void CGame::NotifyPlayerName(uchar player, IDSEventHandler* except, bool send) {
+    BroadcastEvent(221, player, 0, except);
+    if (network && send) {
+        RenameMessage message;
+        message.type = 2;
+        message.player = player;
+        const CDsString& name = players[player].name;
+        int length = name.Length();
+        const wchar_t* text = name.c_str();
+        uint bytes = (length + 1) * sizeof(wchar_t);
+        memcpy(message.name, text, bytes);
+        network->Send(0, &message, 2 + bytes, 1);
+    }
+}
+// !FUNC 0x004139b0 END
+
+// !FUNC 0x00413a80 BEGIN
+/* 413A80-413B16 00096 */
+void CGame::SetPlayerName(uchar player, CDsString name, IDSEventHandler* except) {
+    if (players[player].name.Compare(name)) {
+        players[player].name = name;
+        NotifyPlayerName(player, except, true);
+    }
+}
+// !FUNC 0x00413a80 END
+
+// !FUNC 0x00414340 BEGIN
+/* 414340-41441F 000DF */
+void CGame::NotifySelectedLevel(IDSEventHandler* except, bool send) {
+    BroadcastEvent(223, 0, 0, except);
+    if (network && send) {
+        LevelMessage message;
+        message.type = 5;
+        message.SetLevel(CDsShortNarrowConversion(level.c_str()).text);
+        network->Send(0, &message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00414340 END
+
+// !FUNC 0x00414420 BEGIN
+/* 414420-4144B2 00092 */
+void CGame::SetSelectedLevel(CDsString name, IDSEventHandler* except) {
+    if (level.Compare(name)) {
+        level = name;
+        selectedLevel = 0;
+        NotifySelectedLevel(except, true);
+    }
+}
+// !FUNC 0x00414420 END
+
+// !FUNC 0x00413560 BEGIN
+/* 413560-413611 000B1 */
+CBulanciConfigStore::Level* CGame::FindResourceByName(CDsString name) {
+    for (int i = config.levels.size; i; ) {
+        CBulanciConfigStore::Level* entry =
+            static_cast<CBulanciConfigStore::Level*>(config.levels.entries[--i]);
+        if (!entry->name.Compare(name))
+            return entry;
+    }
+    return 0;
+}
+// !FUNC 0x00413560 END
+
 // !FUNC 0x00413b20 BEGIN
 /* 413B20-413B8F 0006F */
-CDSRegisteredObject* CGame::GetResource(uint) { STUB_BODY(); return 0; }
+CDSRegisteredObject* CGame::GetResource(uint id) {
+    if (id >= 100000) {
+        if (!selectedLevel)
+            selectedLevel = FindResourceByName(level);
+        return selectedLevel->storage->GetResource(id, 0);
+    }
+    return static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(id, 0);
+}
 // !FUNC 0x00413b20 END
 
 // !FUNC 0x00413200 BEGIN

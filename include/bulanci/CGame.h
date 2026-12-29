@@ -51,6 +51,28 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubjec
         uchar field19D;
         uint scoreLimits[3];
     };
+    struct ColorMessage {
+        uchar type, player, color;
+    };
+    struct GameTypeMessage {
+        uchar type, gameType;
+        uint value;
+    };
+    struct OptionMessage {
+        uchar type, option;
+    };
+    struct RenameMessage {
+        uchar type, player;
+        wchar_t name[2047];
+    };
+    struct LevelMessage {
+        uchar type;
+        char level[37];
+        void SetLevel(const char* source) {
+            char* destination = level;
+            while ((*destination++ = *source++) != 0) {}
+        }
+    };
     struct PlayerStateMessage {
         uchar type, slot, state;
         short x, y;
@@ -70,6 +92,9 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubjec
     };
     STATIC_ASSERT(sizeof(Player) == 0x23);
     STATIC_ASSERT(sizeof(Slot) == 0x0d);
+    STATIC_ASSERT(sizeof(GameTypeMessage) == 6);
+    STATIC_ASSERT(sizeof(LevelMessage) == 38);
+    STATIC_ASSERT(sizeof(RenameMessage) == 4096);
     STATIC_ASSERT(sizeof(PlayerStateMessage) == 7);
     STATIC_ASSERT(sizeof(ColorSeed) == 4);
     STATIC_ASSERT(sizeof(ScriptMessage) == 4096);
@@ -104,7 +129,6 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubjec
     uint keyCount;
 public:
     virtual char** GetObjectClassTable();
-    virtual uchar* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     virtual void OnTimer(uint index);
@@ -117,6 +141,39 @@ public:
 	// !DECL 0x00412df0 BEGIN
 	/* 412DF0 */ void SendCustomScriptPayload(IDSStream* stream);
 	// !DECL 0x00412df0 END
+	// !DECL 0x00412c70 BEGIN
+	/* 412C70 */ void NotifyPlayerColor(uchar player, IDSEventHandler* except, bool send);
+	// !DECL 0x00412c70 END
+	// !DECL 0x00412cd0 BEGIN
+	/* 412CD0 */ void NotifyGameType(IDSEventHandler* except, bool send);
+	// !DECL 0x00412cd0 END
+	// !DECL 0x00412d40 BEGIN
+	/* 412D40 */ void NotifyGameOption(IDSEventHandler* except, bool send);
+	// !DECL 0x00412d40 END
+	// !DECL 0x00412e90 BEGIN
+	/* 412E90 */ void SetPlayerColor(uchar player, uchar color, IDSEventHandler* except);
+	// !DECL 0x00412e90 END
+	// !DECL 0x00412ed0 BEGIN
+	/* 412ED0 */ void SetGameType(uchar gameType, uint value, IDSEventHandler* except);
+	// !DECL 0x00412ed0 END
+	// !DECL 0x00412f10 BEGIN
+	/* 412F10 */ void SetGameOption(uchar option, IDSEventHandler* except);
+	// !DECL 0x00412f10 END
+	// !DECL 0x004139b0 BEGIN
+	/* 4139B0 */ void NotifyPlayerName(uchar player, IDSEventHandler* except, bool send);
+	// !DECL 0x004139b0 END
+	// !DECL 0x00413a80 BEGIN
+	/* 413A80 */ void SetPlayerName(uchar player, CDsString name, IDSEventHandler* except);
+	// !DECL 0x00413a80 END
+	// !DECL 0x00414340 BEGIN
+	/* 414340 */ void NotifySelectedLevel(IDSEventHandler* except, bool send);
+	// !DECL 0x00414340 END
+	// !DECL 0x00414420 BEGIN
+	/* 414420 */ void SetSelectedLevel(CDsString name, IDSEventHandler* except);
+	// !DECL 0x00414420 END
+    // !DECL 0x00413560 BEGIN
+    /* 413560 */ CBulanciConfigStore::Level* FindResourceByName(CDsString name);
+    // !DECL 0x00413560 END
 	// !DECL 0x00413b20 BEGIN
 	/* 413B20 */ CDSRegisteredObject* GetResource(uint id);
 	// !DECL 0x00413b20 END
