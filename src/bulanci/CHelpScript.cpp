@@ -5,6 +5,32 @@
 #include "CButton.h"
 #include "CDSView.h"
 
+// !FUNC 0x0047bed0 BEGIN
+ClassRegEntry helpScriptClass(0x81c, &DAT_004b82dc, CHelpScript::CreateObject);
+// !FUNC 0x0047bed0 END
+
+// !FUNC 0x0047e350 BEGIN
+// Generated cleanup for helpScriptClass.
+// !FUNC 0x0047e350 END
+
+// !FUNC 0x0047bf00 BEGIN
+CDSInterfaceLink helpScriptReferenced(&helpScriptClass, &DAT_004b7c20,
+    CastClassInterface<CHelpScript, IDSReferenced>);
+// !FUNC 0x0047bf00 END
+
+// !FUNC 0x0047e360 BEGIN
+// Generated cleanup for helpScriptReferenced.
+// !FUNC 0x0047e360 END
+
+// !FUNC 0x0047bf30 BEGIN
+CDSInterfaceLink helpScriptResource(&helpScriptClass, &DAT_004b7f04,
+    CastClassInterface<CHelpScript, IDSResource>);
+// !FUNC 0x0047bf30 END
+
+// !FUNC 0x0047e370 BEGIN
+// Generated cleanup for helpScriptResource.
+// !FUNC 0x0047e370 END
+
 extern "C" int (__cdecl *helpOpcodes[8])(CDSScript*);
 
 // !FUNC 0x004215e0 BEGIN
@@ -17,7 +43,7 @@ CHelpScript::CHelpScript() : boundParentView(0) {
 // !FUNC 0x00421680 BEGIN
 /* 421680-421686 00006 */
 char** CHelpScript::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3894);
+    return reinterpret_cast<char**>(&helpScriptClass);
 }
 // !FUNC 0x00421680 END
 
@@ -113,7 +139,7 @@ void CHelpScript::SetBoundParentView(CDSView* parent) {
 // !FUNC 0x00422620 END
 
 // !FUNC 0x00421830 BEGIN
-CHelpScript* CHelpScript::CreateObject() {
+void* __cdecl CHelpScript::CreateObject() {
     return new CHelpScript;
 }
 // !FUNC 0x00421830 END

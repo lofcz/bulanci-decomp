@@ -4,6 +4,32 @@
 #include "CStaticText.h"
 #include "CMovieView.h"
 
+// !FUNC 0x0047bfc0 BEGIN
+ClassRegEntry historyScriptClass(0x802, &DAT_004b82dc, CHistoryScript::CreateObject);
+// !FUNC 0x0047bfc0 END
+
+// !FUNC 0x0047e3a0 BEGIN
+// Generated cleanup for historyScriptClass.
+// !FUNC 0x0047e3a0 END
+
+// !FUNC 0x0047bff0 BEGIN
+CDSInterfaceLink historyScriptReferenced(&historyScriptClass, &DAT_004b7c20,
+    CastClassInterface<CHistoryScript, IDSReferenced>);
+// !FUNC 0x0047bff0 END
+
+// !FUNC 0x0047e3b0 BEGIN
+// Generated cleanup for historyScriptReferenced.
+// !FUNC 0x0047e3b0 END
+
+// !FUNC 0x0047c020 BEGIN
+CDSInterfaceLink historyScriptResource(&historyScriptClass, &DAT_004b7f04,
+    CastClassInterface<CHistoryScript, IDSResource>);
+// !FUNC 0x0047c020 END
+
+// !FUNC 0x0047e3c0 BEGIN
+// Generated cleanup for historyScriptResource.
+// !FUNC 0x0047e3c0 END
+
 extern "C" int (__cdecl *historyOpcodes[8])(CDSScript*);
 
 // !FUNC 0x004226c0 BEGIN
@@ -16,7 +42,7 @@ CHistoryScript::CHistoryScript() : boundParentView(0) {
 // !FUNC 0x00422760 BEGIN
 /* 422760-422766 00006 */
 char** CHistoryScript::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b38e8);
+    return reinterpret_cast<char**>(&historyScriptClass);
 }
 // !FUNC 0x00422760 END
 
@@ -38,7 +64,7 @@ char** CHistoryScript::GetObjectClassTable() {
 
 // !FUNC 0x004229b0 BEGIN
 /* 4229B0-422A17 00067 */
-CHistoryScript* CHistoryScript::CreateObject() {
+void* __cdecl CHistoryScript::CreateObject() {
     return new CHistoryScript;
 }
 // !FUNC 0x004229b0 END

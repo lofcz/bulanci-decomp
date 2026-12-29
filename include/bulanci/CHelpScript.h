@@ -4,12 +4,14 @@
 #include "CDSScript.h"
 #include "CDSResInfo.h"
 
+extern ClassRegEntry helpScriptClass;
+
 class CHelpScript : public CDSScript, public IDSReferenced, public IDSResource {
 	CDSView* boundParentView;
 
 public:
 	// !DECL 0x00421830 BEGIN
-	static CHelpScript* CreateObject();
+	static void* __cdecl CreateObject();
 	// !DECL 0x00421830 END
 	virtual void ReleaseObject();
 	virtual uchar* GetInterfaceTypeInfo();
