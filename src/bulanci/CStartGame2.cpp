@@ -253,7 +253,6 @@ void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
 
 // !FUNC 0x004104f0 BEGIN
 /* 4104F0-410E1C 0092C */
-// Unmatched. The caller at 4147CF passes its CGame pointer to the lobby.
 CStartGame2::CStartGame2(CGame* owner)
     : CWindow(ViewRect(230, 50, 760, 560), false), game(owner), caption(0) {
     uchar count = owner->PlayerCount();
@@ -267,7 +266,8 @@ CStartGame2::CStartGame2(CGame* owner)
 
     typedef CDSImage::Point Point;
     for (uchar slot = 0; slot < count; ++slot) {
-        int x = 34 + slot * 130;
+        int avatarX = 44 + slot * 130;
+        int x = avatarX - 10;
         bool local = slot >= firstLocal && slot < firstLocal + localCount;
         colors[slot] = new CColorSet(x - 3, 10, slot);
         if (!local)
@@ -277,7 +277,7 @@ CStartGame2::CStartGame2(CGame* owner)
         CDSImage::RasterRef background(resources->GetResource(0x1001b, 0));
         background->opacity = 128;
         AddChild(new CBitmap(x, 53, background.image));
-        CBulAnim* anim = new CBulAnim(x + 10, 68, slot);
+        CBulAnim* anim = new CBulAnim(avatarX, 68, slot);
         AddChild(anim);
         for (int i = 0; i < 4; ++i) {
             SequenceRef sequence(resources->GetResource(playerSequences[i], 0));
