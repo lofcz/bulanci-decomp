@@ -16,6 +16,7 @@
 extern "C" __declspec(dllimport) wchar_t* __stdcall GetCommandLineW();
 
 extern "C" __declspec(dllimport) HANDLE __stdcall FindFirstFileW(const wchar_t*, WIN32_FIND_DATAW*);
+extern "C" __declspec(dllimport) BOOL __stdcall FindClose(HANDLE handle);
 const HANDLE INVALID_HANDLE_VALUE = reinterpret_cast<HANDLE>(-1);
 
 extern "C" __declspec(dllimport) long __stdcall RegOpenKeyExW(uint root, const wchar_t* subkey, DWORD options, uint access, uint* handle);
@@ -181,7 +182,8 @@ uchar* CBulanci::GetUserDataTypeInfo() {
 
 // !FUNC 0x004028d0 BEGIN
 /* 4028D0-40298C 000BC */
-
+CBulanci::~CBulanci() {
+}
 // !FUNC 0x004028d0 END
 
 // !FUNC 0x00402990 BEGIN
@@ -367,11 +369,6 @@ uchar CBulanci::Catch_00420455() { STUB_BODY(); return 0; }
 /* 422550-4225FC 000AC */
 void* CBulanci::CDSAudioPlayer_CreateFromResource(uchar* param_1, uint param_2, int param_3, void* param_4, char param_5) { STUB_BODY(); return 0; }
 // !FUNC 0x00422550 END
-
-// !FUNC 0x00423ea0 BEGIN
-/* 423EA0-423EEF 0004F */
-uchar CBulanci::CRuch_EnableDisable(char param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00423ea0 END
 
 // !FUNC 0x00423f70 BEGIN
 /* 423F70-423F9C 0002C */
@@ -628,3 +625,18 @@ void BulanciRegistry::Key::ThrowRegKeyException(long error, const wchar_t* name)
     CDSRegKeyException::ThrowFromWin32(error, fullPath);
 }
 // !FUNC 0x00437ed0 END
+
+// !FUNC 0x00401450 BEGIN
+/* 401450-4014AC 0005C */
+CDSFileFind::~CDSFileFind() {
+    Close();
+}
+// !FUNC 0x00401450 END
+
+// !FUNC 0x004331e0 BEGIN
+/* 4331E0-4331F3 00013 */
+void CDSFileFind::Close() {
+    if (handle != INVALID_HANDLE_VALUE)
+        FindClose(handle);
+}
+// !FUNC 0x004331e0 END

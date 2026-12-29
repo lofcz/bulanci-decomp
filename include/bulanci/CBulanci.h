@@ -173,9 +173,6 @@ public:
 	// !DECL 0x00422550 BEGIN
 	/* 422550 */ static void* CDSAudioPlayer_CreateFromResource(uchar* param_1, uint param_2, int param_3, void* param_4, char param_5);
 	// !DECL 0x00422550 END
-	// !DECL 0x00423ea0 BEGIN
-	/* 423EA0 */ uchar CRuch_EnableDisable(char param_1);
-	// !DECL 0x00423ea0 END
 	// !DECL 0x00423f70 BEGIN
 	/* 423F70 */ uchar CMenu_EnableAllRuch(char param_1);
 	// !DECL 0x00423f70 END
@@ -287,8 +284,12 @@ class CDSFileFind {
     HANDLE handle;
     bool found;
 public:
+    // !DECL 0x004331e0 BEGIN
     void Close();
+    // !DECL 0x004331e0 END
+    // !DECL 0x00401450 BEGIN
     ~CDSFileFind();
+    // !DECL 0x00401450 END
     // !DECL 0x004013b0 BEGIN
     explicit CDSFileFind(CDsString pattern);
     // !DECL 0x004013b0 END
