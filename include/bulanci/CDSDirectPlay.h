@@ -4,54 +4,86 @@
 #include "CDSDirectPlaySender.h"
 #include <Guiddef.h>
 
-// Only the interface entries used by the session manager are named here.
-struct DirectPlayConnection {
+// The IIDs passed to CoCreateInstance at 0x43ae70 identify IDirectPlay4A
+// (0x486d60) and IDirectPlayLobby3A (0x486d20). Declare each interface
+// through the last method used by the game.
+struct DirectPlayObject {
+    virtual HRESULT __stdcall QueryInterface(const GUID& type, void** object) = 0;
+    virtual ulong __stdcall AddRef() = 0;
+    virtual ulong __stdcall Release() = 0;
+};
+
+struct DirectPlayConnection : DirectPlayObject {
+    typedef BOOL (__stdcall *PlayerCallback)(uint, uint, const void*, uint, void*);
     typedef BOOL (__stdcall *SessionCallback)(const void* session, uint* timeout,
                                               uint flags, void* context);
     typedef BOOL (__stdcall *ProviderCallback)(const GUID* provider, const void* address,
                                                uint length, const void* name, uint flags, void* context);
-    struct Methods {
-        const void* unknown00[2];
-        ulong (__stdcall *release)(DirectPlayConnection*);
-        const void* addPlayerToGroup;
-        HRESULT (__stdcall *close)(DirectPlayConnection*);
-        const void* createGroup;
-        HRESULT (__stdcall *createPlayer)(DirectPlayConnection*, uint* playerId, void* name,
-                                         HANDLE event, void* data, uint length, uint flags);
-        const void* unknown1C[2];
-        HRESULT (__stdcall *destroyPlayer)(DirectPlayConnection*, uint playerId);
-        const void* unknown28[3];
-        HRESULT (__stdcall *enumSessions)(DirectPlayConnection*, const void* filter, uint timeout,
-                                          SessionCallback callback, void* context, uint flags);
-        const void* unknown38[10];
-        HRESULT (__stdcall *open)(DirectPlayConnection*, void* session, uint flags);
-        HRESULT (__stdcall *receive)(DirectPlayConnection*, uint* from, uint* to, uint flags,
-                                    void* data, uint* length);
-        HRESULT (__stdcall *send)(DirectPlayConnection*, uint from, uint to, uint flags,
-                                  const void* data, uint length);
-        const void* unknown6C[8];
-        HRESULT (__stdcall *enumConnections)(DirectPlayConnection*, const GUID* application,
-                                             ProviderCallback callback, void* context, uint flags);
-        const void* unknown90[2];
-        HRESULT (__stdcall *initializeConnection)(DirectPlayConnection*, void* address, uint flags);
-    };
-    const Methods* methods;
+
+    virtual HRESULT __stdcall AddPlayerToGroup(uint, uint) = 0;
+    virtual HRESULT __stdcall Close() = 0;
+    virtual HRESULT __stdcall CreateGroup(uint*, void*, void*, uint, uint) = 0;
+    virtual HRESULT __stdcall CreatePlayer(uint* playerId, void* name, HANDLE event,
+                                           void* data, uint length, uint flags) = 0;
+    virtual HRESULT __stdcall DeletePlayerFromGroup(uint, uint) = 0;
+    virtual HRESULT __stdcall DestroyGroup(uint) = 0;
+    virtual HRESULT __stdcall DestroyPlayer(uint playerId) = 0;
+    virtual HRESULT __stdcall EnumGroupPlayers(uint, GUID*, PlayerCallback, void*, uint) = 0;
+    virtual HRESULT __stdcall EnumGroups(GUID*, PlayerCallback, void*, uint) = 0;
+    virtual HRESULT __stdcall EnumPlayers(GUID*, PlayerCallback, void*, uint) = 0;
+    virtual HRESULT __stdcall EnumSessions(void* filter, uint timeout, SessionCallback callback,
+                                           void* context, uint flags) = 0;
+    virtual HRESULT __stdcall GetCaps(void*, uint) = 0;
+    virtual HRESULT __stdcall GetGroupData(uint, void*, uint*, uint) = 0;
+    virtual HRESULT __stdcall GetGroupName(uint, void*, uint*) = 0;
+    virtual HRESULT __stdcall GetMessageCount(uint, uint*) = 0;
+    virtual HRESULT __stdcall GetPlayerAddress(uint, void*, uint*) = 0;
+    virtual HRESULT __stdcall GetPlayerCaps(uint, void*, uint) = 0;
+    virtual HRESULT __stdcall GetPlayerData(uint, void*, uint*, uint) = 0;
+    virtual HRESULT __stdcall GetPlayerName(uint, void*, uint*) = 0;
+    virtual HRESULT __stdcall GetSessionDesc(void*, uint*) = 0;
+    virtual HRESULT __stdcall Initialize(GUID*) = 0;
+    virtual HRESULT __stdcall Open(void* session, uint flags) = 0;
+    virtual HRESULT __stdcall Receive(uint* from, uint* to, uint flags, void* data, uint* length) = 0;
+    virtual HRESULT __stdcall Send(uint from, uint to, uint flags, void* data, uint length) = 0;
+    virtual HRESULT __stdcall SetGroupData(uint, void*, uint, uint) = 0;
+    virtual HRESULT __stdcall SetGroupName(uint, void*, uint) = 0;
+    virtual HRESULT __stdcall SetPlayerData(uint, void*, uint, uint) = 0;
+    virtual HRESULT __stdcall SetPlayerName(uint, void*, uint) = 0;
+    virtual HRESULT __stdcall SetSessionDesc(void*, uint) = 0;
+    virtual HRESULT __stdcall AddGroupToGroup(uint, uint) = 0;
+    virtual HRESULT __stdcall CreateGroupInGroup(uint, uint*, void*, void*, uint, uint) = 0;
+    virtual HRESULT __stdcall DeleteGroupFromGroup(uint, uint) = 0;
+    virtual HRESULT __stdcall EnumConnections(const GUID* application, ProviderCallback callback,
+                                              void* context, uint flags) = 0;
+    virtual HRESULT __stdcall EnumGroupsInGroup(uint, GUID*, PlayerCallback, void*, uint) = 0;
+    virtual HRESULT __stdcall GetGroupConnectionSettings(uint, uint, void*, uint*) = 0;
+    virtual HRESULT __stdcall InitializeConnection(void* address, uint flags) = 0;
 };
 
-struct DirectPlayLobby {
+struct DirectPlayLobby : DirectPlayObject {
     struct AddressPart {
         GUID type;
         uint size;
         const void* data;
     };
-    struct Methods {
-        const void* unknown00[2];
-        ulong (__stdcall *release)(DirectPlayLobby*);
-        const void* unknown0C[11];
-        HRESULT (__stdcall *createCompoundAddress)(DirectPlayLobby*, const AddressPart* parts,
-                                                    uint count, void* address, uint* size);
-    };
-    const Methods* methods;
+    typedef BOOL (__stdcall *AddressCallback)(const GUID&, uint, const void*, void*);
+    typedef BOOL (__stdcall *AddressTypeCallback)(const GUID&, void*, uint);
+    typedef BOOL (__stdcall *ApplicationCallback)(const void*, void*, uint);
+
+    virtual HRESULT __stdcall Connect(uint, void**, DirectPlayObject*) = 0;
+    virtual HRESULT __stdcall CreateAddress(const GUID&, const GUID&, const void*, uint, void*, uint*) = 0;
+    virtual HRESULT __stdcall EnumAddress(AddressCallback, const void*, uint, void*) = 0;
+    virtual HRESULT __stdcall EnumAddressTypes(AddressTypeCallback, const GUID&, void*, uint) = 0;
+    virtual HRESULT __stdcall EnumLocalApplications(ApplicationCallback, void*, uint) = 0;
+    virtual HRESULT __stdcall GetConnectionSettings(uint, void*, uint*) = 0;
+    virtual HRESULT __stdcall ReceiveLobbyMessage(uint, uint, uint*, void*, uint*) = 0;
+    virtual HRESULT __stdcall RunApplication(uint, uint*, void*, HANDLE) = 0;
+    virtual HRESULT __stdcall SendLobbyMessage(uint, uint, void*, uint) = 0;
+    virtual HRESULT __stdcall SetConnectionSettings(uint, uint, void*) = 0;
+    virtual HRESULT __stdcall SetLobbyMessageEvent(uint, uint, HANDLE) = 0;
+    virtual HRESULT __stdcall CreateCompoundAddress(const AddressPart* parts, uint count,
+                                                    void* address, uint* size) = 0;
 };
 
 class CDSDirectPlay : public CDSObject {
@@ -73,6 +105,7 @@ public:
     typedef void (__cdecl *SessionVisitor)(const Session*, void*);
 private:
     struct SessionQuery {
+        SessionQuery(SessionVisitor visitor, void* data) : visit(visitor), context(data) {}
         SessionVisitor visit;
         void* context;
     };
