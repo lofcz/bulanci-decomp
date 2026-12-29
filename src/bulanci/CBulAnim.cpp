@@ -1,10 +1,5 @@
 #include "CBulAnim.h"
 
-// !FUNC 0x0040ad20 BEGIN
-/* 40AD20-40AD7D 0005D */
-void CBulAnim::CleanupBody(uchar param_1) { STUB_BODY(); }
-// !FUNC 0x0040ad20 END
-
 // !FUNC 0x0040afd0 BEGIN
 /* 40AFD0-40B015 00045 */
 uchar CBulAnim::CBulAnim_ApplyTeamPalette(uchar param_1) { STUB_BODY(); return 0; }
@@ -46,16 +41,6 @@ uchar* CBulAnim::PrimaryDtor_thunk() {
 uchar CBulAnim::Sub78_CDSObjectAdjust_thunk(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0040b880 END
 
-// !FUNC 0x0040b890 BEGIN
-/* 40B890-40B898 00008 */
-uchar CBulAnim::Sub78Dtor_thunk(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0040b890 END
-
-// !FUNC 0x0040b8a0 BEGIN
-/* 40B8A0-40B8A8 00008 */
-uchar CBulAnim::Sub68Dtor_thunk(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0040b8a0 END
-
 // !FUNC 0x0040eaa0 BEGIN
 /* 40EAA0-40EB29 00089 */
 CDSAnim* CBulAnim::CreateCBulAnim() { STUB_BODY(); return 0; }
@@ -81,29 +66,9 @@ void CBulAnim::SetPalette(uint* param_1) { STUB_BODY(); }
 uchar CBulAnim::IDSAnim_SetSequence_thunk(uint param_1, CDSImage* param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x004391d0 END
 
-// !FUNC 0x004392a0 BEGIN
-/* 4392A0-4392DD 0003D */
-uchar CBulAnim::IDSAnim_SelectRandomTrack(uint param_1, short param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x004392a0 END
-
-
-// !FUNC 0x00439530 BEGIN
-/* 439530-439538 00008 */
-uchar CBulAnim::CBulAnim_Sub10Dtor_thunk(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00439530 END
-
-// !FUNC 0x00439540 BEGIN
-/* 439540-439548 00008 */
-uchar CBulAnim::Sub18Dtor_thunk(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00439540 END
 
 // !FUNC 0x00439550 BEGIN
 /* 439550-439558 00008 */
 uchar CBulAnim::Sub78ChainOp_thunk(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00439550 END
-
-// !FUNC 0x004396f0 BEGIN
-/* 4396F0-43970E 0001E */
-void* CBulAnim::ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004396f0 END
 
