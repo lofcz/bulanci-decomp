@@ -20,5 +20,5 @@ public:
     virtual void RenderItem(const RECT& bounds, const CItemInfo* entry);
 
     void AddLevel(Level* level);
-    void SelectLevel(CDsString name);
+    void SelectLevel(CDsString guid);
 };

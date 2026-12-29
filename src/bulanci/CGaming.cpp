@@ -642,7 +642,7 @@ void CGaming::OnShow(uchar shown) {
             RegisterEventSlot(WeaponTimer, delay, EventSlot::TrackTime | EventSlot::Repeat);
         }
         CGame* current = game;
-        if (current->IsHost() && current->FindLevelByName(current->level)->key == GameResource::VampireLevel)
+        if (current->IsHost() && current->FindLevelByGuid(current->levelGuid)->key == GameResource::VampireLevel)
             RegisterEventSlot(VampireTimer, VampireDelayMs, EventSlot::TrackTime | EventSlot::Repeat);
     } else if (musicPlayer) {
         musicPlayer->Stop(true);
@@ -1055,7 +1055,7 @@ void CGaming::LoadLevelMusic() {
         return;
 
     CDsString path;
-    path.Format(L"%s%s.tmp", CDsString::TempDirectory(), CBulanci::GetApp()->GetGame()->level);
+    path.Format(L"%s%s.tmp", CDsString::TempDirectory(), CBulanci::GetApp()->GetGame()->levelGuid);
     if (CDsString::IsFile(path.c_str())) {
         try {
             LoadBackgroundMusic(path);
@@ -1148,7 +1148,7 @@ CGaming::CGaming(CGame* owner) {
     entityRoot->EnableEvents(CDSEventRecord::Broadcast);
     scorePanel = 0;
     CGame* current = game;
-    uint levelKey = current->FindLevelByName(current->level)->key;
+    uint levelKey = current->FindLevelByGuid(current->levelGuid)->key;
     script.Reset(static_cast<CLevelScript*>(CBulanci::GetApp()->GetGame()->GetResource(levelKey)));
     script->Detach();
     script->Bind(this, game);

@@ -37,12 +37,13 @@ struct CBulanciConfigStore : GamePeer {
     };
 
     struct Level {
-        enum Global { Title, SortOrder, Name };
+        enum Global { Title, SortOrder, Guid };
+        enum { CzechLanguage = 1 };
         uint key;
         int sortOrder;
         CDsString title;
         CDSReference<IDSStorage> storage;
-        CDsString name;
+        CDsString guid;
 
         ~Level();
     };
@@ -58,7 +59,7 @@ struct CBulanciConfigStore : GamePeer {
     Binding bindings[BindingCount];
     uchar lobby[LobbyOptionCount];
     CDynPtrArray levels;
-    CDsString levelName;
+    CDsString levelGuid;
     int audioBalance;
     int legacyAudioSetting;
     int historyPage;

@@ -18,7 +18,7 @@ int CLevelScore::CompareScores(const void* first, const void* second) {
 }
 
 void CLevelScore::Deserialize(IDSStream* stream) {
-    levelName.Read(stream);
+    levelGuid.Read(stream);
     scores.Deserialize(stream);
 }
 
@@ -27,7 +27,7 @@ ClassRegEntry* CLevelScore::GetObjectClassTable() {
 }
 
 void CLevelScore::Serialize(IDSStream* stream) {
-    stream->WriteString(levelName);
+    stream->WriteString(levelGuid);
     scores.Serialize(stream);
 }
 

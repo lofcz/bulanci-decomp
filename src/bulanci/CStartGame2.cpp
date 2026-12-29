@@ -80,7 +80,7 @@ void CStartGame2::OnEvent(ushort message, uint first, uint second) {
         UpdateGamemodeCaption();
         return;
     case GameEvent::Level:
-        levels->SelectLevel(game->level);
+        levels->SelectLevel(game->levelGuid);
         return;
     case GameEvent::Progress:
         if (first == GamePeer::LoadingLevel) {
@@ -100,7 +100,7 @@ void CStartGame2::OnBroadcast(ushort message, uint first, uint second) {
     case GameEvent::SelectionChanged:
         if (EventSender(first) == levels && levels->SelectionCount() == 1) {
             CBulanciConfigStore::Level* level = levels->SelectedLevel();
-            game->SetSelectedLevel(level->name, this);
+            game->SetSelectedLevel(level->guid, this);
         }
         break;
     case GameEvent::ColorSelected:
@@ -236,7 +236,7 @@ CStartGame2::CStartGame2(CGame* owner)
     AddChild(new CStaticText(Point(20, 244), gameTexts[GameText::Levels], 2, GameResource::ButtonFont));
 
     levels = new CLevelList;
-    int levelCount = game->levelNames.count;
+    int levelCount = game->levelGuids.count;
     for (int i = 0; i < levelCount; ++i)
         levels->AddLevel(game->GetLevel(i));
     AddChild(levels);

@@ -3,9 +3,9 @@
 #include "CDsString.h"
 #include "CDSArray.h"
 
-class CLevelNameList : public CDSArray<CDsString> {
-    CLevelNameList(const CLevelNameList&);
-    CLevelNameList& operator=(const CLevelNameList&);
+class CLevelGuidList : public CDSArray<CDsString> {
+    CLevelGuidList(const CLevelGuidList&);
+    CLevelGuidList& operator=(const CLevelGuidList&);
 public:
     enum { DefaultGrowth = 8, NotFound = -1, AllSlots = -1 };
 
@@ -14,7 +14,7 @@ public:
     int count;
     uint growth;
 
-    CLevelNameList() : count(0), growth(DefaultGrowth) {}
+    CLevelGuidList() : count(0), growth(DefaultGrowth) {}
 
     void Clear() { count = 0; }
 
@@ -22,9 +22,9 @@ public:
     int Find(const CDsString* key, Compare compare, int length) const;
     int IndexOf(CDsString key, Compare compare) const;
     void EnsureCapacity(int requested);
-    int InsertAt(CDsString name, int index);
-    ~CLevelNameList() { Clear(); Resize(0); }
-    int Add(CDsString name, Compare compare, bool allowDuplicates);
+    int InsertAt(CDsString guid, int index);
+    ~CLevelGuidList() { Clear(); Resize(0); }
+    int Add(CDsString guid, Compare compare, bool allowDuplicates);
 };
 
-STATIC_ASSERT(sizeof(CLevelNameList) == 16);
+STATIC_ASSERT(sizeof(CLevelGuidList) == 16);

@@ -10,7 +10,7 @@
 #include "CDSStreams.h"
 #include "IDSSubject.h"
 #include "CBulanciConfigStore.h"
-#include "CLevelNameList.h"
+#include "CLevelGuidList.h"
 #include "CDSHeapBuffer.h"
 
 class CDSApp;
@@ -54,8 +54,8 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
 
     uchar sessionState;
     CBulanciConfigStore config;
-    CLevelNameList levelNames;
-    CDsString level;
+    CLevelGuidList levelGuids;
+    CDsString levelGuid;
     CBulanciConfigStore::Level* selectedLevel;
     uint seed;
     uchar playerCount;
@@ -111,8 +111,8 @@ public:
     void NotifyPlayerName(uchar player, IDSEventHandler* except, bool send);
     void SetPlayerName(uchar player, CDsString name, IDSEventHandler* except);
     void NotifySelectedLevel(IDSEventHandler* except, bool send);
-    void SetSelectedLevel(CDsString name, IDSEventHandler* except);
-    CBulanciConfigStore::Level* FindLevelByName(CDsString name);
+    void SetSelectedLevel(CDsString guid, IDSEventHandler* except);
+    CBulanciConfigStore::Level* FindLevelByGuid(CDsString guid);
     CDSObject* GetResource(uint id);
     enum { PlayerColorCount = 8, VampireColor = 7, VampireTint = 0x5f5f5f };
     static void ClearTeamPalette(uint* palette) {
@@ -138,7 +138,7 @@ public:
     bool SupportsWeaponMode() const { return config.supportsWeaponMode; }
     CBulanciConfigStore& Settings() { return config; }
     CBulanciConfigStore::Level* GetLevel(int index) {
-        return FindLevelByName(levelNames.entries[index]);
+        return FindLevelByGuid(levelGuids.entries[index]);
     }
     uchar* LobbySettings() { return config.lobby; }
     uchar GetModeAndScoreLimit(uint& limit) const;
@@ -185,7 +185,7 @@ public:
     void StartBonus(uchar bonus, uchar player, bool remote);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CGame();
-    void RebuildLevelList(const CDsString* names, int count);
+    void RebuildLevelList(const CDsString* guids, int count);
     void ProcessNetworkMessage(DPID sender, const void* message, DWORD length);
     void EndRound(bool notify, ushort command);
     void SendCountdown(ushort seconds);

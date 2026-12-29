@@ -28,7 +28,7 @@ namespace {
     enum { TrainingSeconds = 150, TimeBonusSeconds = 15, BonusDurationMs = 20000, BonusKeyDelayMs = 400 };
     enum JoinError { SessionStarted, SessionFull, NoSharedLevel };
     enum {
-        ComputerNameCapacity = 35, LevelIdLength = 36, SharedLevelCapacity = 512,
+        ComputerNameCapacity = 35, LevelGuidLength = 36, SharedLevelCapacity = 512,
         LobbyPacketSize = 16384, PacketSize = 4096,
         TextCapacity = (PacketSize - 2) / sizeof(wchar_t)
     };
@@ -67,7 +67,7 @@ namespace {
         uchar type, version, playerCount;
         int levelCount;
         char computerName[ComputerNameCapacity];
-        char levels[LobbyPacketSize - 3 - sizeof(int) - ComputerNameCapacity];
+        char levelGuids[LobbyPacketSize - 3 - sizeof(int) - ComputerNameCapacity];
     };
     struct RosterHeader {
         uchar type;
@@ -86,7 +86,7 @@ namespace {
     };
     struct RosterMessage {
         RosterHeader header;
-        char levels[LobbyPacketSize - sizeof(RosterHeader)];
+        char levelGuids[LobbyPacketSize - sizeof(RosterHeader)];
     };
     struct PlayerMessage {
         uchar type, slot;
@@ -137,9 +137,9 @@ namespace {
     };
     struct LevelMessage {
         uchar type;
-        char level[LevelIdLength + 1];
+        char guid[LevelGuidLength + 1];
         void SetLevel(const char* source) {
-            char* destination = level;
+            char* destination = guid;
             while ((*destination++ = *source++) != 0) {}
         }
     };
@@ -323,8 +323,8 @@ void CGame::LoadLocalPlayerBindings() {
         round = config.round;
     }
     selectedLevel = 0;
-    if (!level.Length() && levelNames.count > 0)
-        level = levelNames.entries[0];
+    if (!levelGuid.Length() && levelGuids.count > 0)
+        levelGuid = levelGuids.entries[0];
     for (int i = 0; i < slotCount; ++i)
         slots[i].state = GamePeer::InLobby;
 }
@@ -382,11 +382,11 @@ void CGame::OpenNetworkSession() {
         if (!config.lobby[CBulanciConfigStore::JoinGame]) {
             playerCount = config.lobby[CBulanciConfigStore::PlayerCountIndex] + 1;
             config.firstLocalPlayer = 0;
-            levelNames.Clear();
+            levelGuids.Clear();
             int count = config.levels.size;
             for (int i = 0; i < count; ++i) {
                 CBulanciConfigStore::Level* entry = config.LevelAt(i);
-                levelNames.Add(entry->name, 0, true);
+                levelGuids.Add(entry->guid, 0, true);
             }
             InitPeerFromConfig(0);
             ++slotCount;
@@ -432,13 +432,13 @@ void CGame::OpenNetworkSession() {
             message.playerCount = config.localPlayerCount;
             message.version = config.version;
             message.levelCount = config.levels.size;
-            char* destination = message.levels;
+            char* destination = message.levelGuids;
             for (int i = config.levels.size; i--; ) {
                 CBulanciConfigStore::Level* entry = config.LevelAt(i);
-                memcpy(destination, CDsShortNarrowConversion(entry->name.c_str()).text, LevelIdLength);
-                destination += LevelIdLength;
+                memcpy(destination, CDsShortNarrowConversion(entry->guid.c_str()).text, LevelGuidLength);
+                destination += LevelGuidLength;
             }
-            network->Send(DPID_ALLPLAYERS, &message, offsetof(JoinMessage, levels) + message.levelCount * LevelIdLength, DPSEND_GUARANTEED);
+            network->Send(DPID_ALLPLAYERS, &message, offsetof(JoinMessage, levelGuids) + message.levelCount * LevelGuidLength, DPSEND_GUARANTEED);
             ShowConnectingDialog();
         }
         if (network)
@@ -582,23 +582,23 @@ void CGame::NotifySelectedLevel(IDSEventHandler* except, bool send) {
     if (network && send) {
         LevelMessage message;
         message.type = NetLevel;
-        message.SetLevel(CDsShortNarrowConversion(level.c_str()).text);
+        message.SetLevel(CDsShortNarrowConversion(levelGuid.c_str()).text);
         network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
     }
 }
 
-void CGame::SetSelectedLevel(CDsString name, IDSEventHandler* except) {
-    if (level.Compare(name)) {
-        level = name;
+void CGame::SetSelectedLevel(CDsString guid, IDSEventHandler* except) {
+    if (levelGuid.Compare(guid)) {
+        levelGuid = guid;
         selectedLevel = 0;
         NotifySelectedLevel(except, true);
     }
 }
 
-CBulanciConfigStore::Level* CGame::FindLevelByName(CDsString name) {
+CBulanciConfigStore::Level* CGame::FindLevelByGuid(CDsString guid) {
     for (int i = config.levels.size; i; ) {
         CBulanciConfigStore::Level* entry = config.LevelAt(--i);
-        if (!entry->name.Compare(name))
+        if (!entry->guid.Compare(guid))
             return entry;
     }
     return 0;
@@ -607,7 +607,7 @@ CBulanciConfigStore::Level* CGame::FindLevelByName(CDsString name) {
 CDSObject* CGame::GetResource(uint id) {
     if (id >= FirstLevelResource) {
         if (!selectedLevel)
-            selectedLevel = FindLevelByName(level);
+            selectedLevel = FindLevelByGuid(levelGuid);
         return selectedLevel->storage->GetResource(id, 0);
     }
     return dsApp->resources->GetResource(id, 0);
@@ -947,10 +947,10 @@ CGame::~CGame() {
     TeardownNetworkSession();
 }
 
-void CGame::RebuildLevelList(const CDsString* names, int count) {
-    levelNames.Clear();
+void CGame::RebuildLevelList(const CDsString* guids, int count) {
+    levelGuids.Clear();
     for (int i = 0; i < count; ++i)
-        levelNames.Add(names[i], 0, true);
+        levelGuids.Add(guids[i], 0, true);
     selectedLevel = 0;
 }
 
@@ -1020,27 +1020,27 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         reply.type = NetRoster;
         reply.recipient = sender;
         if (joinedPlayers + requested <= playerCount) {
-            CDsString shared[SharedLevelCapacity];
+            CDsString sharedGuids[SharedLevelCapacity];
             int count = 0;
             int remaining = request.levelCount;
-            const char* source = request.levels;
+            const char* source = request.levelGuids;
             while (remaining--) {
-                char path[LevelIdLength + 1];
-                path[LevelIdLength] = 0;
-                memcpy(path, source, LevelIdLength);
-                CDsString name((CDsShortWideConversion(path)));
-                const int available = levelNames.count;
+                char guidText[LevelGuidLength + 1];
+                guidText[LevelGuidLength] = 0;
+                memcpy(guidText, source, LevelGuidLength);
+                CDsString guid((CDsShortWideConversion(guidText)));
+                const int available = levelGuids.count;
                 for (int i = 0; i < available; ++i) {
-                    const CDsString& candidate = levelNames.entries[i];
-                    if (!candidate.Compare(name)) {
-                        shared[count++] = name;
+                    const CDsString& candidate = levelGuids.entries[i];
+                    if (!candidate.Compare(guid)) {
+                        sharedGuids[count++] = guid;
                         break;
                     }
                 }
-                source += LevelIdLength;
+                source += LevelGuidLength;
             }
             if (count) {
-                RebuildLevelList(shared, count);
+                RebuildLevelList(sharedGuids, count);
                 Slot* slot = &slots[slotCount++];
                 slot->firstLocalPlayer = joinedPlayers;
                 slot->localPlayerCount = requested;
@@ -1052,10 +1052,10 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
                     reply.versions[i] = players[i].slot->version;
                     reply.playerIds[i] = players[i].slot->playerId;
                 }
-                char* destination = roster.levels;
+                char* destination = roster.levelGuids;
                 for (int i = count; i--; ) {
-                    memcpy(destination, CDsShortNarrowConversion(shared[i].c_str()).text, LevelIdLength);
-                    destination += LevelIdLength;
+                    memcpy(destination, CDsShortNarrowConversion(sharedGuids[i].c_str()).text, LevelGuidLength);
+                    destination += LevelGuidLength;
                 }
                 reply.levelCount = count;
             } else {
@@ -1067,7 +1067,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         reply.count = joinedPlayers;
         reply.limit = playerCount;
         reply.seed = seed;
-        network->Send(DPID_ALLPLAYERS, packet, sizeof(reply) + reply.levelCount * LevelIdLength, DPSEND_GUARANTEED);
+        network->Send(DPID_ALLPLAYERS, packet, sizeof(reply) + reply.levelCount * LevelGuidLength, DPSEND_GUARANTEED);
         if (joinedPlayers == playerCount && sessionState == WaitingForPlayers)
             IDSEventHandler::PostEventIfPresent(modalChild, CDSEventRecord::Command, CDSEventRecord::Accept, 0, 0);
         break;
@@ -1113,16 +1113,16 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
             players[i].slot = slot;
             ++slot->localPlayerCount;
         }
-        CDsString shared[SharedLevelCapacity];
-        const char* source = incoming.roster.levels;
+        CDsString sharedGuids[SharedLevelCapacity];
+        const char* source = incoming.roster.levelGuids;
         for (int i = 0; i < reply.levelCount; ++i) {
-            char path[LevelIdLength + 1];
-            path[LevelIdLength] = 0;
-            memcpy(path, source, LevelIdLength);
-            shared[i].Assign(CDsShortWideConversion(path));
-            source += LevelIdLength;
+            char guidText[LevelGuidLength + 1];
+            guidText[LevelGuidLength] = 0;
+            memcpy(guidText, source, LevelGuidLength);
+            sharedGuids[i].Assign(CDsShortWideConversion(guidText));
+            source += LevelGuidLength;
         }
-        RebuildLevelList(shared, reply.levelCount);
+        RebuildLevelList(sharedGuids, reply.levelCount);
         if (joinedPlayers == playerCount) {
             IDSEventHandler::PostEventIfPresent(modalChild, CDSEventRecord::Command, CDSEventRecord::Accept, 0, 0);
             if (!GetEventSlot(NetworkTimer)->IsSuspended())
@@ -1155,7 +1155,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         break;
     case NetLevel: {
         const LevelMessage& selected = incoming.level;
-        level.Assign(CDsShortWideConversion(selected.level));
+        levelGuid.Assign(CDsShortWideConversion(selected.guid));
         selectedLevel = 0;
         NotifySelectedLevel(0, false);
         break;
@@ -1440,7 +1440,7 @@ void CGame::StartGame() {
             config.round.weaponMode = round.weaponMode;
         config.round.scoreLimits[round.gameType] = round.scoreLimits[round.gameType];
         config.round.gameType = round.gameType;
-        config.levelName = level;
+        config.levelGuid = levelGuid;
         for (int i = slotCount; i--; )
             slots[i].roundProgress = 0;
         for (int i = playerCount; i--; ) {
@@ -1556,11 +1556,11 @@ void CGame::PickSession(GUID& session) {
 }
 
 CScoreItem* CGame::RecordLevelScore() {
-    CBulanciConfigStore::Level* entry = FindLevelByName(level);
+    CBulanciConfigStore::Level* entry = FindLevelByGuid(levelGuid);
     CLevelScore* scores = FindLevelScore();
     if (!scores) {
         scores = new CLevelScore;
-        scores->levelName = entry->name;
+        scores->levelGuid = entry->guid;
         config.levelScores.Append(scores);
     }
     int deaths = players[0].deathCount;
@@ -1569,9 +1569,9 @@ CScoreItem* CGame::RecordLevelScore() {
 }
 
 CLevelScore* CGame::FindLevelScore() {
-    CBulanciConfigStore::Level* entry = FindLevelByName(level);
+    CBulanciConfigStore::Level* entry = FindLevelByGuid(levelGuid);
     CLevelScore* score = static_cast<CLevelScore*>(config.levelScores.GetFirst());
-    while (score && entry->name.Compare(score->levelName))
+    while (score && entry->guid.Compare(score->levelGuid))
         score = static_cast<CLevelScore*>(config.levelScores.GetNext(score));
     return score;
 }

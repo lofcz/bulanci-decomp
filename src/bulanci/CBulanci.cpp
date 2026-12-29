@@ -97,7 +97,7 @@ const wchar_t* defaultPlayerNames[CBulanciConfigStore::BindingCount] = {
     L"Bul\u00edk", L"Bul\u00edk", L"Uzl\u00edk", L"Bul\u00edk", L"Uzl\u00edk", L"Mazl\u00edk"
 };
 const wchar_t* configEmptyString = L"";
-extern const wchar_t defaultLevel[] = L"0DDB62C1-2E2E-430c-A914-73AD2669796A";
+extern const wchar_t defaultLevelGuid[] = L"0DDB62C1-2E2E-430c-A914-73AD2669796A";
 
 inline const wchar_t* FilePathOrEmpty(const CDsString& path) {
     return path.Buffer() ? path.Buffer() : emptyFilePath;
@@ -397,7 +397,7 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
         gzip.WriteBytes(&audioBalance, sizeof(audioBalance));
         gzip.WriteBytes(&legacyAudioSetting, sizeof(legacyAudioSetting));
         gzip.WriteBytes(&historyPage, sizeof(historyPage));
-        CDsString(levelName).WriteNarrow(&gzip);
+        CDsString(levelGuid).WriteNarrow(&gzip);
         levelScores.Serialize(&gzip);
         gzip.FinishStream();
         gzip.flags = IDSStream::Closed;
@@ -415,13 +415,13 @@ void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
         if (info->GetType() == CLevelScript::ClassId) {
             uint key = info->GetKey();
             CDSReference<CDSScript> script(storage->GetResourceAs<CDSScript>(key));
-            int descriptionRequest = 1;
-            script->CallExport(LevelEvent::Describe, 1, &descriptionRequest);
+            int language = Level::CzechLanguage;
+            script->CallExport(LevelEvent::Describe, 1, &language);
             Level* level = new Level;
             level->key = info->GetKey();
             level->title.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(Level::Title)));
             level->sortOrder = script->GetGlobalVar(Level::SortOrder);
-            level->name.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(Level::Name)));
+            level->guid.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(Level::Guid)));
             level->storage.Reset(storage);
             storage->AddRef();
             levels.Insert(level, NULL, true);
@@ -476,7 +476,7 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
     round.scoreLimits[ScoreLimit] = 30;
     round.scoreLimits[TimeLimit] = 180;
     round.scoreLimits[DeathLimit] = 30;
-    levelName.Assign(defaultLevel);
+    levelGuid.Assign(defaultLevelGuid);
     audioBalance = 0;
     legacyAudioSetting = 0;
     historyPage = 0;
@@ -520,7 +520,7 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
         gzip.ReadBytes(&audioBalance, sizeof(audioBalance));
         gzip.ReadBytes(&legacyAudioSetting, sizeof(legacyAudioSetting));
         gzip.ReadBytes(&historyPage, sizeof(historyPage));
-        levelName.ReadNarrow(&gzip);
+        levelGuid.ReadNarrow(&gzip);
         loaded = true;
         levelScores.Deserialize(&gzip);
         version = CurrentVersion;

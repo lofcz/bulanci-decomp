@@ -103,7 +103,7 @@ CHistoryView,CHistoryView
 CIcon,CIcon
 CKeybShow,CKeybShow
 CLevelList,CLevelList
-CLevelNameList,CLevelNameList
+CLevelGuidList,CLevelGuidList
 CLevelScore,CLevelScore
 CLevelScript,CLevelScript
 CLoadingLevel,CLoadingLevel

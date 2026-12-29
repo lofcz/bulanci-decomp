@@ -5,7 +5,7 @@
 {"source":"src/bulanci/CLevelScore.cpp","symbol":"_defaultDeaths","size":24}
 {"source":"src/bulanci/CLevelScore.cpp","symbol":"_defaultKills","size":24}
 {"source":"src/bulanci/CBulanci.cpp","symbol":"??_C@_1BC@EJAGGGHI@?$AA?$CF?$AAs?$AA?2?$AA?$CK?$AA?4?$AAe?$AAa?$AAp?$AA?$AA@","size":18}
-{"source":"src/bulanci/CBulanci.cpp","symbol":"?defaultLevel@@3QB_WB","size":74}
+{"source":"src/bulanci/CBulanci.cpp","symbol":"?defaultLevelGuid@@3QB_WB","size":74}
 {"source":"src/bulanci/CChatEdit.cpp","symbol":"??_C@_1BE@PCFKGBD@?$AAc?$AAl?$AAe?$AAa?$AAr?$AAc?$AAh?$AAa?$AAt?$AA?$AA@","size":20}
 {"source":"src/bulanci/CChatList.cpp","symbol":"??_C@_1CC@HGKIMKEM@?$AA?5?$AA?5?$AA?5?$AAR?$AAa?$AAd?$AAe?$AAk?$AA?5?$AAM?$AAa?$AAt?$AB?$BL?$AAj?$AAk?$AAa?$AA?$AA@","size":34}
 {"source":"src/bulanci/CChatList.cpp","symbol":"??_C@_1CC@FGFICINJ@?$AA?5?$AA?5?$AA?5?$AAL?$AAu?$AAb?$AAo?$AAr?$AA?5?$AAK?$AAo?$AAp?$AAe?$AAc?$AAk?$AA?$PN?$AA?$AA@","size":34}

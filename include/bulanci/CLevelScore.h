@@ -7,7 +7,7 @@ class CLevelScore : public CDSChained {
     friend class CGame;
     friend class CScore;
 
-    CDsString levelName;
+    CDsString levelGuid;
     CDSChain scores;
 
     static int CompareScores(const void* first, const void* second);
