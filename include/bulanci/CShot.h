@@ -16,7 +16,7 @@ class CShot : public CGameView, public IDSUpdated {
 public:
 	virtual uchar* GetInterfaceTypeInfo();
 	virtual CDSObject* GetOwner();
-	virtual void Release();
+	virtual void ReleaseObject();
 	virtual void OnTimer(uint index);
 	// !DECL 0x004170e0 BEGIN
 	/* 4170E0 */ uchar* CShot_GetClassTable();
