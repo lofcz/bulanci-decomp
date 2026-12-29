@@ -4,12 +4,13 @@
 #include <globals.h>
 #include "CDSChained.h"
 
-class CDSChain : public CDSObject {
-	const void* const* streamableVtable;
+class CDSChain : public CDSObject::VirtualBase, public IDSStreamable {
 	CDSChained* last;
 	CDSChained** index;
 	int count;
 public:
+	CDSChain() : last(0), index(0), count(0) {}
+	virtual void ReleaseObject();
 	// !DECL 0x0042f7c0 BEGIN
 	/* 42F7C0 */ CDSChained* GetFirst();
 	// !DECL 0x0042f7c0 END
@@ -23,28 +24,31 @@ public:
 	/* 42F920 */ CDSChained* GetNext(CDSChained* current);
 	// !DECL 0x0042f920 END
 	// !DECL 0x00401200 BEGIN
-	/* 401200 */ uchar* CDSChain_Referenced_GetClassTable();
+	/* 401200 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00401200 END
 	// !DECL 0x00401210 BEGIN
-	/* 401210 */ void* CDSChain_Referenced_DtorScalar(uchar param_1);
+	// Generated from the virtual destructor.
 	// !DECL 0x00401210 END
 	// !DECL 0x00401260 BEGIN
-	/* 401260 */ uchar CDSChain_OnChainEvent(uchar param_1);
+	// Generated from the virtual destructor.
 	// !DECL 0x00401260 END
 	// !DECL 0x0040a680 BEGIN
 	/* 40A680 */ CDSChain_full* CDSChain_ctor(CDSChain_full* param_1);
 	// !DECL 0x0040a680 END
 	// !DECL 0x0041aa40 BEGIN
-	/* 41AA40 */ uchar CDSChain_ReleaseChild(int param_1);
+	// Generated from the virtual ReleaseObject override.
 	// !DECL 0x0041aa40 END
 	// !DECL 0x0042ac90 BEGIN
-	/* 42AC90 */ int CDSChain_AdjustThisOffset();
+	/* 42AC90 */ virtual CDSObject* GetOwner();
 	// !DECL 0x0042ac90 END
+	// !DECL 0x0042fb70 BEGIN
+	/* 42FB70 */ virtual void Deserialize(IDSStream* stream);
+	// !DECL 0x0042fb70 END
 	// !DECL 0x0042fc30 BEGIN
-	/* 42FC30 */ uchar CDSChain_Remove(int* param_1);
+	/* 42FC30 */ virtual void Serialize(IDSStream* stream);
 	// !DECL 0x0042fc30 END
 	// !DECL 0x0042fcd0 BEGIN
-	/* 42FCD0 */ void CDSChain_dtor(void* param_1);
+	/* 42FCD0 */ virtual ~CDSChain();
 	// !DECL 0x0042fcd0 END
 
 	// !DECL 0x0042f800 BEGIN

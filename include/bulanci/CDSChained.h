@@ -16,23 +16,23 @@ protected:
 	}
 
 public:
+	CDSChained() : previous(0), next(0) {}
 	virtual void ReleaseObject();
 	virtual CDSObject* GetOwner();
 	virtual void Deserialize(IDSStream* stream);
 	virtual void Serialize(IDSStream* stream);
 	// !DECL 0x004032c0 BEGIN
-	/* 4032C0 */ uchar* CDSChained_GetTypeInfo();
+	/* 4032C0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x004032c0 END
-
 
 	// !DECL 0x0042f8a0 BEGIN
 	/* 42F8A0 */ virtual ~CDSChained();
 	// !DECL 0x0042f8a0 END
 	// !DECL 0x00433dc0 BEGIN
-	/* 433DC0 */ uchar CDSChained_ScalarDeletingDtor_thunk(uchar param_1);
+	// Generated from the virtual destructor.
 	// !DECL 0x00433dc0 END
 	// !DECL 0x00433dd0 BEGIN
-	/* 433DD0 */ void* CDSChained_ScalarDeletingDtor(uchar param_1);
+	// Generated from the virtual destructor.
 	// !DECL 0x00433dd0 END
 
 	// !DECL 0x0042f820 BEGIN

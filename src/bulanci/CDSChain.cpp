@@ -4,6 +4,9 @@
 #include "_Globals.h"
 #include "CDSSimpleException.h"
 #include "IDSStreamable.h"
+#include "IDSStream.h"
+#include "CDSClassRegistry.h"
+#include "CDSException.h"
 extern "C" void __cdecl qsort(void* data, size_t count, size_t size,
                              int (__cdecl *compare)(const void*, const void*));
 STATIC_ASSERT(sizeof(CDSChain) == 0x14);
@@ -18,22 +21,18 @@ uchar* IDSStreamable::GetInterfaceTypeInfo() {
 
 // !FUNC 0x00401200 BEGIN
 /* 401200-401206 00006 */
-uchar* CDSChain::CDSChain_Referenced_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b7c98);
+char** CDSChain::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b7c98);
 }
 // !FUNC 0x00401200 END
 
 // !FUNC 0x00401210 BEGIN
-/* 401210-40122E 0001E */
-void* CDSChain::CDSChain_Referenced_DtorScalar(uchar param_1) { STUB_BODY(); return 0; }
+// Generated from the virtual destructor.
 // !FUNC 0x00401210 END
 
 // !FUNC 0x00401260 BEGIN
-/* 401260-401268 00008 */
-uchar CDSChain::CDSChain_OnChainEvent(uchar param_1) { STUB_BODY(); return 0; }
+// Generated from the virtual destructor.
 // !FUNC 0x00401260 END
-
-
 
 // !FUNC 0x0040a680 BEGIN
 /* 40A680-40A724 000A4 */
@@ -41,28 +40,55 @@ CDSChain_full* CDSChain::CDSChain_ctor(CDSChain_full* param_1) { STUB_BODY(); re
 // !FUNC 0x0040a680 END
 
 // !FUNC 0x0041aa40 BEGIN
-/* 41AA40-41AA48 00008 */
-uchar CDSChain::CDSChain_ReleaseChild(int param_1) { STUB_BODY(); return 0; }
+// Generated from the virtual ReleaseObject override.
 // !FUNC 0x0041aa40 END
 
 // !FUNC 0x0042ac90 BEGIN
 /* 42AC90-42AC94 00004 */
-int CDSChain::CDSChain_AdjustThisOffset() {
-    return reinterpret_cast<int>(this) - 4;
+CDSObject* CDSChain::GetOwner() {
+    return reinterpret_cast<CDSObject*>(this);
 }
 // !FUNC 0x0042ac90 END
 
+// !FUNC 0x0042fb70 BEGIN
+/* 42FB70-42FC2F 000BF */
+void CDSChain::Deserialize(IDSStream* stream) {
+    ClearChildren(true);
+    uint remaining;
+    stream->ReadBytes(&remaining, sizeof(remaining));
+    try {
+        while (remaining--) {
+            uint id;
+            stream->ReadBytes(&id, sizeof(id));
+            CDSChained* child = static_cast<CDSChained*>(ClassRegEntry::InitializeByClassId(id));
+            child->Deserialize(stream);
+            Append(child);
+        }
+    } catch (CDSException*) {
+        ClearChildren(true);
+        throw;
+    }
+}
+// !FUNC 0x0042fb70 END
 
 // !FUNC 0x0042fc30 BEGIN
 /* 42FC30-42FC97 00067 */
-uchar CDSChain::CDSChain_Remove(int* param_1) { STUB_BODY(); return 0; }
+void CDSChain::Serialize(IDSStream* stream) {
+    stream->WriteBytes(&count, sizeof(count));
+    for (CDSChained* child = GetFirst(); child; child = GetNext(child)) {
+        int id = reinterpret_cast<ClassRegEntry*>(child->GetObjectClassTable())->id;
+        stream->WriteBytes(&id, sizeof(id));
+        child->Serialize(stream);
+    }
+}
 // !FUNC 0x0042fc30 END
 
 // !FUNC 0x0042fcd0 BEGIN
 /* 42FCD0-42FD2B 0005B */
-void CDSChain::CDSChain_dtor(void* param_1) { STUB_BODY(); }
+CDSChain::~CDSChain() {
+    ClearChildren(true);
+}
 // !FUNC 0x0042fcd0 END
-
 
 // !FUNC 0x0042f780 BEGIN
 /* 42F780-42F79B 0001B */
