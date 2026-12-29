@@ -4,10 +4,24 @@
 #include "CDSEasyMemStream.h"
 #include "ODSImage.h"
 #include "image_probe.h"
+#include <stdio.h>
 
 namespace {
     struct Stats {
         uint decoded, dirty, moves, regions, hints, seeks, current;
+    };
+
+    // Both executables are checked against the same DLL in process. Retain the
+    // game side of every frame for a separate, direct comparison between PEs.
+    struct Recording {
+        FILE* file;
+        Recording() : file(fopen("playback.bin", "ab")) {
+            if (!file) throw 3;
+        }
+        ~Recording() { fclose(file); }
+        void Write(const void* bytes, uint size) {
+            if (fwrite(bytes, 1, size, file) != size) throw 4;
+        }
     };
 
     struct SwitchTrace {
@@ -167,7 +181,20 @@ namespace {
         }
     };
 
-    int Compare(const uchar* bytes, uint size, uint frames, int mode, uchar* sample, uint pitch, Stats* stats) {
+    bool BordersUntouched(CDSImage& image, const RECT& area) {
+        const uchar* row = image.pixels.get();
+        for (int y = 0; y < image.dimensions.y; ++y, row += image.stride) {
+            const int end = y >= area.top && y < area.bottom ? area.left * 2 : image.stride;
+            for (int i = 0; i < end; ++i)
+                if (row[i] != 0x39) return false;
+            for (int i = area.right * 2; i < image.stride; ++i)
+                if (row[i] != 0x39) return false;
+        }
+        return true;
+    }
+
+    int Compare(const uchar* bytes, uint size, uint frames, int mode, uchar* sample, uint pitch,
+                Stats* stats, Recording& trace) {
         Playback game(bytes, size, true, 0), test(bytes, size, false, stats);
         IDSImage* a = game.image;
         IDSImage* b = test.image;
@@ -182,6 +209,8 @@ namespace {
         CDSImage expected(dimensions, CDSRasterBlit::RGB565, 0);
         CDSImage rebuilt(dimensions, CDSRasterBlit::RGB565, 0);
         CDSRect bounds(2, 2, 2 + width, 2 + height);
+        const int shape[] = {width, height, a->format, a->stride, a->paletteEntries, a->transparent};
+        trace.Write(shape, sizeof(shape));
         typedef void (__thiscall *Blit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const uint*);
         uint second = 0;
         for (uint i = 0; i < frames + 2; ++i) {
@@ -194,7 +223,8 @@ namespace {
                 second = game.cursor;
             game.Decode(i, frames, second);
             test.Decode(i, frames, second);
-            if (game.cursor != test.cursor || game.stream->TellPosition() != test.stream->TellPosition())
+            const longlong position = game.stream->TellPosition();
+            if (game.cursor != test.cursor || position != test.stream->TellPosition())
                 return -2;
             if (!game.observer.Same(test.observer)) return -3;
             if (a->opacity != b->opacity || memcmp(a->pixels.get(), b->pixels.get(), a->ComputeBufferSize(0)))
@@ -208,10 +238,19 @@ namespace {
             Original<Blit>(0x4368d0)(&expected, &bounds, a, 0, 0);
             rebuilt.BlitDispatch(&bounds, b, 0, 0);
             if (memcmp(expected.pixels.get(), rebuilt.pixels.get(), length)) return -6;
+            if (!BordersUntouched(expected, bounds)) return -10;
+            const uint state[] = {game.source->durationMs, game.source->frameCount, game.cursor,
+                a->opacity, game.observer.used, a->mask.get() ? a->GetMaskSize() : 0};
+            trace.Write(state, sizeof(state));
+            trace.Write(&position, sizeof(position));
+            trace.Write(game.observer.values, game.observer.used * sizeof(int));
+            trace.Write(a->pixels.get(), a->ComputeBufferSize(0));
+            if (a->mask.get()) trace.Write(a->mask.get(), a->GetMaskSize());
+            trace.Write(expected.pixels.get(), length);
             ++stats->decoded;
             if (!mode && i == frames / 2) {
                 for (int y = 0; y < height; ++y)
-                    memcpy(sample + y * pitch, rebuilt.pixels.get() + (y + 2) * rebuilt.stride + 4, width * 2);
+                    memcpy(sample + y * pitch, expected.pixels.get() + (y + 2) * expected.stride + 4, width * 2);
             }
         }
         return 0;
@@ -236,11 +275,12 @@ extern "C" __declspec(dllexport) int __cdecl Replay(uchar* base, const uchar* by
         uint frames, uchar* sample, uint pitch, Stats* stats) {
     BindGame(base);
     try {
+        Recording trace;
         for (int mode = 0; mode < 3; ++mode) {
-            int status = Compare(bytes, size, frames, mode, sample, pitch, stats);
+            int status = Compare(bytes, size, frames, mode, sample, pitch, stats, trace);
             if (status) return status;
         }
-        return 0;
+        return fflush(trace.file) ? -9 : 0;
     } catch (CDSException* error) {
         error->ReleaseObject();
         return -7;
