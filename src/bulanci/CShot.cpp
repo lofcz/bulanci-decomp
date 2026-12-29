@@ -88,6 +88,13 @@ void CShot::CShot_Draw() {
 uchar CShot::CShot_ReleaseViaVtable_thunk_Sub88(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00418ed0 END
 
+// !FUNC 0x00418f70 BEGIN
+/* 418F70-418FD7 00067 */
+CShot* CShot::CreateObject() {
+    return new CShot;
+}
+// !FUNC 0x00418f70 END
+
 // !FUNC 0x00419b40 BEGIN
 /* 419B40-419C87 00147 */
 uchar CShot::CShot_OnTrackTick_AdvanceFacingRect(void* param_1) { STUB_BODY(); return 0; }

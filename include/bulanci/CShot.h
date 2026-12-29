@@ -14,6 +14,9 @@ class CShot : public CGameView, public IDSUpdated {
 	bool expired;
 	int spread;
 public:
+	// !DECL 0x00417030 BEGIN
+	/* 417030 */ CShot();
+	// !DECL 0x00417030 END
 	virtual uchar* GetInterfaceTypeInfo();
 	virtual CDSObject* GetOwner();
 	virtual void ReleaseObject();
@@ -45,6 +48,9 @@ public:
 	// !DECL 0x00417bd0 BEGIN
 	/* 417BD0 */ void CShot_Draw();
 	// !DECL 0x00417bd0 END
+	// !DECL 0x00418f70 BEGIN
+	/* 418F70 */ static CShot* CreateObject();
+	// !DECL 0x00418f70 END
 	// !DECL 0x00418ed0 BEGIN
 	/* 418ED0 */ uchar CShot_ReleaseViaVtable_thunk_Sub88(int param_1);
 	// !DECL 0x00418ed0 END
@@ -71,5 +77,7 @@ public:
 	/* 41DD70 */ uchar CShot_ResolveHit(int param_1, void* param_2);
 	// !DECL 0x0041dd70 END
 };
+
+STATIC_ASSERT(sizeof(CShot) == 0xb0);
 
 #endif
