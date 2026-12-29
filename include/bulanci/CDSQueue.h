@@ -36,6 +36,12 @@ public:
     // !DECL 0x0042ee20 BEGIN
     /* 42EE20 */ CDSEventRecord* Peek(int offset);
     // !DECL 0x0042ee20 END
+    // !DECL 0x0042f410 BEGIN
+    /* 42F410 */ static bool HasPendingEvent();
+    // !DECL 0x0042f410 END
+    // !DECL 0x0042f460 BEGIN
+    /* 42F460 */ static void DispatchOneEvent();
+    // !DECL 0x0042f460 END
 };
 STATIC_ASSERT(sizeof(CDSQueue) == 0x10);
 

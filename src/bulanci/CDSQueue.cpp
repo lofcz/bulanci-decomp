@@ -9,10 +9,8 @@ static inline void CopyEvent(CDSEventRecord& destination, const CDSEventRecord& 
     destination.message = source.message;
     destination.first = source.first;
     destination.second = source.second;
-    uchar* bytes = reinterpret_cast<uchar*>(&destination.message);
-    const uchar* sourceBytes = reinterpret_cast<const uchar*>(&source.message);
-    bytes[0] = sourceBytes[0];
-    bytes[1] = sourceBytes[1];
+    destination.keyboard.key = source.keyboard.key;
+    destination.keyboard.systemKey = source.keyboard.systemKey;
     destination.message = source.message;
     destination.first = source.first;
     destination.second = source.second;
@@ -110,3 +108,34 @@ bool CDSQueue::Init(int newCapacity) {
     return false;
 }
 // !FUNC 0x0042f5c0 END
+
+// !FUNC 0x0042f410 BEGIN
+/* 42F410-42F45A 0004A */
+bool CDSQueue::HasPendingEvent() {
+    if (!DAT_004b7bf0)
+        return false;
+    int remaining = DAT_004b7bf0->count;
+    while (remaining) {
+        CDSQueue* queue = DAT_004b7bf0;
+        if (queue->Peek(0)->target)
+            break;
+        queue->PopDiscard();
+        --remaining;
+    }
+    return remaining > 0;
+}
+// !FUNC 0x0042f410 END
+
+// !FUNC 0x0042f460 BEGIN
+/* 42F460-42F4A2 00042 */
+void CDSQueue::DispatchOneEvent() {
+    if (DAT_004b7bf0 && DAT_004b7bf0->count) {
+        CDSEventRecord event;
+        event.first = 0;
+        event.second = 0;
+        DAT_004b7bf0->Pop(&event);
+        if (event.target)
+            event.target->CDSView_DispatchEvent(&event);
+    }
+}
+// !FUNC 0x0042f460 END
