@@ -12,7 +12,7 @@
 #include "CAnim.h"
 #include "CDSAnim.h"
 #include "CDSBitmap.h"
-#include "CDSAudioBank.h"
+#include "GameSound.h"
 #include "CDSStaticTexts.h"
 #include <Win32.h>
 #include "DSRandom.h"
@@ -211,6 +211,6 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         resources->GetResource(GameResource::ScoreOverlay, NULL), IDSVideoSource::interfaceInfo);
     AddChild(new CAnim(120, 50, overlay, IDSAnim::PlayOnShow));
     scoreMusic.Reset(
-        CDSAudioBank::TriggerBankSample(CDSAudioPlayer::MusicChannel, NULL, GameSample::Score));
+        GameSound::TriggerBankSample(CDSAudioPlayer::MusicChannel, NULL, GameSample::Score));
     scoreMusic->Play(false);
 }

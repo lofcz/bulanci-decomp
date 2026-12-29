@@ -31,8 +31,6 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
 
     static void* __cdecl CreateObject();
-    static CDSAudioPlayer* Create(uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver,
-                                  bool preload);
 
     void Init(IDSAudioSource* source, uint bufferCaps, IDSEventHandler* listener, uint channelId);
     void Play(bool loop);

@@ -7,10 +7,15 @@
 namespace GameSound {
     extern CDSReference<CDSAudioBank> effectsBank;
 
+    CDSAudioPlayer* CreatePlayer(uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver,
+                                 bool preload);
+    CDSAudioPlayer* TriggerBankSample(
+        uint channel, CDSAudioBank* bank, int sampleIndex, int pan = DSBPAN_CENTER,
+        IDSEventHandler* receiver = NULL, bool preload = true);
     int GetPan(const RECT* bounds);
     void PlayWeaponSound(CWeapon::Sound sampleIndex, CWeapon::Kind weaponKind, const RECT* bounds);
 
     inline CDSAudioPlayer* CreateCue(int sampleIndex) {
-        return CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, sampleIndex);
+        return TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, sampleIndex);
     }
 }

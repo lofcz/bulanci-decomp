@@ -4,9 +4,6 @@
 #include "CDSDirectSound.h"
 #include "CDSResInfo.h"
 #include "IDSAudioSource.h"
-#include "IDSStream.h"
-
-class CDSAudioPlayer;
 
 class CDSAudioBank
     : public CDSObject,
@@ -26,8 +23,6 @@ class CDSAudioBank
         return source.sampleRate * bankBytes / BankSampleRate;
     }
 
-    IDSAudioSource* GetSample(uint index) const { return samples.Get<IDSAudioSource>(index); }
-
 public:
     enum { ClassId = 0x43 };
     static ClassRegEntry classInfo;
@@ -36,9 +31,7 @@ public:
     virtual CDSObject* GetOwner() { return this; }
     virtual void Serialize(IDSStream*) {}
 
-    static CDSAudioPlayer* TriggerBankSample(
-        uint channel, CDSAudioBank* bank, int sampleIndex, int pan = DSBPAN_CENTER,
-        IDSEventHandler* receiver = NULL, bool preload = true);
+    IDSAudioSource* GetSample(uint index) const { return samples.Get<IDSAudioSource>(index); }
     void ReleaseSampleSlots();
     virtual ClassRegEntry* GetObjectClassTable();
     ~CDSAudioBank();

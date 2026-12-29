@@ -146,7 +146,7 @@ void CMenu::CloseAfterSound(ushort command, int sample) {
     exitCommand = command;
     if (!exitSound) {
         EnableBackgroundState(false);
-        exitSound.Reset(CDSAudioBank::TriggerBankSample(
+        exitSound.Reset(GameSound::TriggerBankSample(
             CDSAudioPlayer::EffectsChannel, NULL, sample, DSBPAN_CENTER, this));
         exitSound->AddRef();
         CDSAudioPlayer::PlayAndRelease(exitSound);

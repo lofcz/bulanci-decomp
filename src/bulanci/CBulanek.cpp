@@ -193,7 +193,7 @@ void CBulanek::ReloadPistol() {
     if (!GetEventSlot(ReloadTimer)->IsSuspended())
         SuspendSlot(ReloadTimer);
     ammo[CWeapon::Pistol] = game->GetMaxAmmoForKind(CWeapon::Pistol);
-    CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+    CDSAudioPlayer::PlayAndRelease(GameSound::TriggerBankSample(
         CDSAudioPlayer::EffectsChannel, NULL, GameSample::Reload, GameSound::GetPan(&bounds)));
     if (weapon->GetKind() == CWeapon::Pistol)
         RefreshHudWeaponStrip();
@@ -567,7 +567,7 @@ bool CBulanek::TeleportTo(int x, int y, bool force) {
         return false;
     bool started = gaming->CreateTeleportPair(this, x, y, force);
     if (started) {
-        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+        CDSAudioPlayer::PlayAndRelease(GameSound::TriggerBankSample(
             CDSAudioPlayer::EffectsChannel, NULL, GameSample::Teleport, GameSound::GetPan(&bounds)));
         if (IsSpecialSlot())
             SetFacingTrack(GetFacing(), false);
@@ -637,7 +637,7 @@ void CBulanek::Respawn(bool remote, uchar direction, const CDSImage::Point* posi
         game->SendRespawn(slot, direction, &spawn);
         ArmTeleportTimer();
     }
-    CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+    CDSAudioPlayer::PlayAndRelease(GameSound::TriggerBankSample(
         CDSAudioPlayer::EffectsChannel, NULL, GetSpawnQuipSlot(), GameSound::GetPan(&bounds)));
     if (IsVampireSlot()) {
         opacity = 0;
@@ -667,7 +667,7 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
         arena->SendScriptEvent(lastAttacker, GameEvent::HitQuip, 0, 0);
         lastAttacker = GameSlot::None;
     } else {
-        deathSound = CDSAudioBank::TriggerBankSample(
+        deathSound = GameSound::TriggerBankSample(
             CDSAudioPlayer::EffectsChannel, NULL, sample, GameSound::GetPan(&bounds), this);
         CDSAudioPlayer::PlayAndRelease(deathSound);
     }
@@ -856,7 +856,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         CDSAudioPlayer* sound = CDSEventRecord::Sender<CDSAudioPlayer>(first);
         if (deathSound == sound) {
             deathSound = NULL;
-            delayedQuip = CDSAudioBank::TriggerBankSample(
+            delayedQuip = GameSound::TriggerBankSample(
                 CDSAudioPlayer::EffectsChannel, NULL, GetDelayedQuipSlot(), GameSound::GetPan(&bounds), this);
             CDSAudioPlayer::PlayAndRelease(delayedQuip);
         } else if (hitQuip == sound) {
@@ -872,7 +872,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
     }
     case GameEvent::HitQuip:
         if (IsVisible() && !hitQuip) {
-            hitQuip = CDSAudioBank::TriggerBankSample(
+            hitQuip = GameSound::TriggerBankSample(
                 CDSAudioPlayer::EffectsChannel, NULL, GetHitQuipSlot(), GameSound::GetPan(&bounds), this);
             CDSAudioPlayer::PlayAndRelease(hitQuip);
         }

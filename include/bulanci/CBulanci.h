@@ -24,7 +24,6 @@ private:
     enum { SplashDurationMs = 4000 };
     static const wchar_t* registryKey;
     static uint startupResources[];
-    friend class CDSAudioBank;
     friend class CGaming;
     CMenu* menu;
     CGame game;
@@ -43,6 +42,7 @@ public:
     static const wchar_t* RegistryKey() { return registryKey; }
     static CGame* __stdcall GetCurrentGame();
     CGame* GetGame() { return &game; }
+    CDSAudioBank* GetDefaultSoundBank() const { return defaultSoundBank; }
     void OpenNetworkSession();
     void ShowSetupDialog(CDSView* parent);
     CBulanciConfigStore::LobbyOptions* GetLobbySettings();

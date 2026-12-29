@@ -55,11 +55,11 @@ void CGaming::TriggerLevelScriptSound(uchar slot, int sound) {
             entity->GetWorldCollisionRect(&area);
         else
             area = entity->bounds;
-        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+        CDSAudioPlayer::PlayAndRelease(GameSound::TriggerBankSample(
             CDSAudioPlayer::EffectsChannel, soundBank, sound, GameSound::GetPan(&area)));
     } else {
         CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, soundBank, sound));
+            GameSound::TriggerBankSample(CDSAudioPlayer::EffectsChannel, soundBank, sound));
     }
 }
 
@@ -86,7 +86,7 @@ void CGaming::SpawnBulletAndPlaySound(const POINT& origin, uchar direction, ucha
     default:
         return;
     }
-    CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+    CDSAudioPlayer::PlayAndRelease(GameSound::TriggerBankSample(
         CDSAudioPlayer::EffectsChannel, NULL, sound, GameSound::GetPan(area)));
 }
 
@@ -743,7 +743,7 @@ void CGaming::OnCommand(ushort message, uint first, uint second) {
             pendingCloseCommand = message;
             game->EndRound(message == CDSEventRecord::Quit || first != 0, message);
             ++pendingEndSounds;
-            CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+            CDSAudioPlayer::PlayAndRelease(GameSound::TriggerBankSample(
                 CDSAudioPlayer::EffectsChannel, NULL, GameSample::StartStop, DSBPAN_CENTER, this));
             while (!EndSoundsFinished())
                 dsApp->PumpTick();
@@ -920,7 +920,7 @@ void CGaming::CollectBonus(CBulanek* actor, CGameView* item, uint bonusIndex) {
             break;
         }
     }
-    CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+    CDSAudioPlayer::PlayAndRelease(GameSound::TriggerBankSample(
         CDSAudioPlayer::EffectsChannel, NULL, sound, GameSound::GetPan(&actor->bounds)));
     SetBonusState(WaitingForBonus);
 }

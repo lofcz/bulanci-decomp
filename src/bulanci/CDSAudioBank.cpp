@@ -1,6 +1,5 @@
-#include "CBulanci.h"
+#include "CDSStreams.h"
 #include "CDSAudioBank.h"
-#include "CDSAudioPlayer.h"
 #include "CDSAudioBankSample.h"
 #include "CDSException.h"
 #include "CDSHeapBuffer.h"
@@ -16,13 +15,6 @@ CDSInterfaceLink CDSAudioBank::resourceLink(&classInfo, &IDSResource::interfaceI
 
 CDSInterfaceLink CDSAudioBank::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSAudioBank, IDSStreamable>);
-
-CDSAudioPlayer* CDSAudioBank::TriggerBankSample(
-    uint channel, CDSAudioBank* bank, int sampleIndex, int pan, IDSEventHandler* receiver, bool preload) {
-    if (!bank)
-        bank = CBulanci::GetApp()->defaultSoundBank;
-    return CDSAudioPlayer::Create(channel, bank->GetSample(sampleIndex), pan, receiver, preload);
-}
 
 void CDSAudioBank::ReleaseSampleSlots() {
     uint i = samples.count;
@@ -99,18 +91,4 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
 
 void* __cdecl CDSAudioBank::CreateObject() {
     return new CDSAudioBank;
-}
-
-CDSAudioPlayer* CDSAudioPlayer::Create(
-    uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool preload) {
-    uint bufferCaps = 0;
-    if (pan != DSBPAN_CENTER || channel == EffectsChannel)
-        bufferCaps |= DSBCAPS_CTRLPAN;
-    if (preload)
-        bufferCaps |= DSBCAPS_STATIC;
-    CDSAudioPlayer* player = new CDSAudioPlayer;
-    player->Init(source, bufferCaps, receiver, channel);
-    if (pan != DSBPAN_CENTER)
-        player->SetPan(pan);
-    return player;
 }

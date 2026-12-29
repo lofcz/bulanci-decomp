@@ -1,7 +1,29 @@
 #include "GameSound.h"
+#include "CBulanci.h"
 #include "GameEvent.h"
 
 CDSReference<CDSAudioBank> GameSound::effectsBank;
+
+CDSAudioPlayer* GameSound::CreatePlayer(
+    uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool preload) {
+    uint bufferCaps = 0;
+    if (pan != DSBPAN_CENTER || channel == CDSAudioPlayer::EffectsChannel)
+        bufferCaps |= DSBCAPS_CTRLPAN;
+    if (preload)
+        bufferCaps |= DSBCAPS_STATIC;
+    CDSAudioPlayer* player = new CDSAudioPlayer;
+    player->Init(source, bufferCaps, receiver, channel);
+    if (pan != DSBPAN_CENTER)
+        player->SetPan(pan);
+    return player;
+}
+
+CDSAudioPlayer* GameSound::TriggerBankSample(
+    uint channel, CDSAudioBank* bank, int sampleIndex, int pan, IDSEventHandler* receiver, bool preload) {
+    if (!bank)
+        bank = CBulanci::GetApp()->GetDefaultSoundBank();
+    return CreatePlayer(channel, bank->GetSample(sampleIndex), pan, receiver, preload);
+}
 
 void GameSound::PlayWeaponSound(CWeapon::Sound sampleIndex, CWeapon::Kind weaponKind, const RECT* bounds) {
     if (sampleIndex == CWeapon::Silent)
@@ -10,7 +32,7 @@ void GameSound::PlayWeaponSound(CWeapon::Sound sampleIndex, CWeapon::Kind weapon
     if (weaponKind > CWeapon::Shotgun)
         bank = effectsBank;
     CDSAudioPlayer::PlayAndRelease(
-        CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, bank, sampleIndex, GetPan(bounds)));
+        TriggerBankSample(CDSAudioPlayer::EffectsChannel, bank, sampleIndex, GetPan(bounds)));
 }
 
 int GameSound::GetPan(const RECT* bounds) {
