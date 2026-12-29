@@ -1,4 +1,5 @@
 #include "CNumCounter.h"
+#include "GameResource.h"
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include <math.h>
@@ -97,7 +98,7 @@ void* CNumCounter::CreateObject() {
     return new CNumCounter;
 }
 
-static uint counterImages[] = {CNumCounter::DigitStripResource, CNumCounter::DigitFrameResource};
+static uint counterImages[] = {GameResource::DigitStrip, GameResource::DigitFrame};
 
 CNumCounter::CNumCounter(int x, int y, int initialValue) {
     IDSStorage* resources = dsApp->resources;

@@ -14,7 +14,7 @@ class CNumCounter : public CDSView, public IDSUpdated {
     int offsets[DigitCount];
     int targetOffsets[DigitCount];
 public:
-    enum { ClassId = 0x7f5, DigitStripResource = 0x10076, DigitFrameResource = 0x10021 };
+    enum { ClassId = 0x7f5 };
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }

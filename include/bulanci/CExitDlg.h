@@ -5,8 +5,6 @@
 class CAnim;
 
 class CExitDlg : public CWindow {
-    enum { UpperAnimation = 0x10131, LowerAnimation = 0x10132 };
-
     CAnim* animation;
     uint reserved[2];
 public:

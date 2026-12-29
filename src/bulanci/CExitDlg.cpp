@@ -1,4 +1,5 @@
 #include "CExitDlg.h"
+#include "GameResource.h"
 #include "CAnim.h"
 #include "IDSStream.h"
 #include "CDSFlxFile.h"
@@ -30,10 +31,10 @@ CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
     const int flags = IDSAnim::PlayOnShow | IDSAnim::Repeat;
     CDSReference<IDSVideoSource> sequence;
     AddChild(new CAnim(194, 22,
-        sequence.Attach(resources->GetResource(UpperAnimation, NULL), videoSourceInterface), flags));
+        sequence.Attach(resources->GetResource(GameResource::ExitUpperAnimation, NULL), videoSourceInterface), flags));
     sequence.Clear();
     AddChild(new CAnim(313, 282,
-        sequence.Attach(resources->GetResource(LowerAnimation, NULL), videoSourceInterface), flags));
+        sequence.Attach(resources->GetResource(GameResource::ExitLowerAnimation, NULL), videoSourceInterface), flags));
 
     AddChild(new CStaticText(IDSImage::Point(40, 72), gameTexts[GameText::AboutGame],
                             2, CStaticText::DefaultFont));
