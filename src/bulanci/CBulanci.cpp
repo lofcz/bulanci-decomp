@@ -512,10 +512,6 @@ uchar CBulanci::BuildLocalDateTime(uchar param_1) { STUB_BODY(); return 0; }
 uchar CBulanci::InitializeClassIdLookup(void* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042ea20 END
 
-// !FUNC 0x0042f3e0 BEGIN
-/* 42F3E0-42F404 00024 */
-uint CBulanci::CDSEventHandler_EnqueueEvent(uint* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042f3e0 END
 
 // !FUNC 0x0042f4b0 BEGIN
 /* 42F4B0-42F522 00072 */

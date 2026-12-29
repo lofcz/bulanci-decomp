@@ -286,9 +286,6 @@ public:
 	// !DECL 0x0042ea20 BEGIN
 	/* 42EA20 */ static uchar InitializeClassIdLookup(void* param_1);
 	// !DECL 0x0042ea20 END
-	// !DECL 0x0042f3e0 BEGIN
-	/* 42F3E0 */ uint CDSEventHandler_EnqueueEvent(uint* param_1);
-	// !DECL 0x0042f3e0 END
 	// !DECL 0x0042f4b0 BEGIN
 	/* 42F4B0 */ static uchar CBulanci_AssignResourceIndexSlot(int param_1, uint param_2, uint param_3, uint param_4);
 	// !DECL 0x0042f4b0 END
