@@ -11,9 +11,12 @@ public:
 	// !DECL 0x00417a40 BEGIN
 	/* 417A40 */ void CDeath_IDSAnim_NotifyEvents(uint param_1, int param_2, int param_3);
 	// !DECL 0x00417a40 END
-	// !DECL 0x00417a70 BEGIN
-	/* 417A70 */ void CDeath_UpdateStateFromParams(uint param_1, uint param_2, int param_3);
-	// !DECL 0x00417a70 END
+	struct AnimationListener {
+		void** vtable;
+		// !DECL 0x00417a70 BEGIN
+		/* 417A70 */ void UpdateStateFromParams(uint, uint, const int* params);
+		// !DECL 0x00417a70 END
+	};
 	// !DECL 0x00417a90 BEGIN
 	/* 417A90 */ void CDeath_OnCorpseHideRequestRespawn(int param_1);
 	// !DECL 0x00417a90 END
@@ -27,6 +30,12 @@ public:
 	// !DECL 0x00419a00 BEGIN
 	/* 419A00 */ void* CDeath_ctor(CBulanek* param_1, void* param_2, uint param_3);
 	// !DECL 0x00419a00 END
+
+	// Partial layout from the vtable installation and state reset in 419A00.
+	uchar unknown_00[0x8c];
+	AnimationListener animation;
+	uchar unknown_90[0x70];
+	int state[2];
 };
 
 #endif

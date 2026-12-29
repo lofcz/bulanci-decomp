@@ -5,9 +5,12 @@
 
 class CDeath2 {
 public:
-	// !DECL 0x00417af0 BEGIN
-	/* 417AF0 */ uchar CDeath2_UpdateStateFromParams(uint param_1, uint param_2, int param_3);
-	// !DECL 0x00417af0 END
+	struct AnimationListener {
+		void** vtable;
+		// !DECL 0x00417af0 BEGIN
+		/* 417AF0 */ void UpdateStateFromParams(uint, uint, const int* params);
+		// !DECL 0x00417af0 END
+	};
 	// !DECL 0x00417b10 BEGIN
 	/* 417B10 */ void CDeath2_HideViewIfParentShown(CDSUpdatedItem* param_1);
 	// !DECL 0x00417b10 END
@@ -21,6 +24,12 @@ public:
 	// !DECL 0x00419aa0 BEGIN
 	/* 419AA0 */ void* CDeath2_ctor(CBulanek* param_1);
 	// !DECL 0x00419aa0 END
+
+	// Partial layout from the vtable installation and state reset in 419AA0.
+	uchar unknown_00[0x8c];
+	AnimationListener animation;
+	uchar unknown_90[0x64];
+	int state[2];
 };
 
 #endif

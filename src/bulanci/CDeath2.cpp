@@ -1,8 +1,13 @@
 #include "CDeath2.h"
+#include <stddef.h>
 
 // !FUNC 0x00417af0 BEGIN
 /* 417AF0-417B03 00013 */
-uchar CDeath2::CDeath2_UpdateStateFromParams(uint param_1, uint param_2, int param_3) { STUB_BODY(); return 0; }
+void CDeath2::AnimationListener::UpdateStateFromParams(uint, uint, const int* params) {
+    CDeath2* owner = reinterpret_cast<CDeath2*>(reinterpret_cast<uchar*>(this) - offsetof(CDeath2, animation));
+    owner->state[0] = params[1];
+    owner->state[1] = params[2];
+}
 // !FUNC 0x00417af0 END
 
 // !FUNC 0x00417b10 BEGIN

@@ -1,4 +1,5 @@
 #include "CDeath.h"
+#include <stddef.h>
 
 // !FUNC 0x00416650 BEGIN
 /* 416650-416668 00018 */
@@ -12,7 +13,11 @@ void CDeath::CDeath_IDSAnim_NotifyEvents(uint param_1, int param_2, int param_3)
 
 // !FUNC 0x00417a70 BEGIN
 /* 417A70-417A83 00013 */
-void CDeath::CDeath_UpdateStateFromParams(uint param_1, uint param_2, int param_3) { STUB_BODY(); }
+void CDeath::AnimationListener::UpdateStateFromParams(uint, uint, const int* params) {
+    CDeath* owner = reinterpret_cast<CDeath*>(reinterpret_cast<uchar*>(this) - offsetof(CDeath, animation));
+    owner->state[0] = params[1];
+    owner->state[1] = params[2];
+}
 // !FUNC 0x00417a70 END
 
 // !FUNC 0x00417a90 BEGIN
