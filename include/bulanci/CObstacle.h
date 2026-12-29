@@ -1,5 +1,5 @@
-#ifndef _C_OBSTACLE
-#define _C_OBSTACLE
+#ifndef BULANCI_COBSTACLE_H
+#define BULANCI_COBSTACLE_H
 
 #include "CGameView.h"
 

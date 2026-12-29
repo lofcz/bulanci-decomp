@@ -1,5 +1,5 @@
-#ifndef _C_RUCH
-#define _C_RUCH
+#ifndef BULANCI_CRUCH_H
+#define BULANCI_CRUCH_H
 
 #include "CControls.h"
 

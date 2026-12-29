@@ -3,7 +3,7 @@
 #include "CDSApp.h"
 #include <stdlib.h>
 
-enum { MaxPauseMs = 4000, ShowTimeMs = 100, ScratchColor = 0x3f3f3f, Opaque = 0xffffff };
+enum { MaxPauseMs = 4000, ShowTimeMs = 100, ScratchColor = 0x3f3f3f };
 
 static inline int RandomBelow(int limit) {
     return rand() * limit / (RAND_MAX + 1);
@@ -26,9 +26,8 @@ CDSInterfaceLink ruchUpdated(&ruchClass, &updatedInterface,
 
 // !FUNC 0x00423c20 BEGIN
 CRuch::CRuch() {
-    const RECT& viewport = dsApp->GetBounds();
-    int width = viewport.right - viewport.left;
-    int height = viewport.bottom - viewport.top;
+    int width = dsApp->Width();
+    int height = dsApp->Height();
     int x = RandomBelow(width);
     bounds.left = x;
     bounds.top = 0;
@@ -81,7 +80,7 @@ void CRuch::OnTimer(uint) {
 // !FUNC 0x00423e60 BEGIN
 void CRuch::Render() {
     dsApp->GetBackBuffer()->DrawVerticalLine(
-        screenBounds.left, screenBounds.top, screenBounds.bottom, ScratchColor, Opaque);
+        screenBounds.left, screenBounds.top, screenBounds.bottom, ScratchColor, CDSRasterBlit::FullOpacity);
 }
 // !FUNC 0x00423e60 END
 

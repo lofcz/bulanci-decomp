@@ -50,11 +50,11 @@ void CShot::Render() {
         for (int index = 0, bit = 1; index < PelletCount; ++index, bit <<= 1) {
             if (activePellets & bit) {
                 CShot_ComputePelletRect(&bounds, &pellet, index);
-                target->BlitDispatch(&pellet, sprite, 0, 0);
+                target->BlitDispatch(&pellet, sprite, NULL, NULL);
             }
         }
     } else {
-        target->BlitDispatch(&screenBounds, sprite, 0, 0);
+        target->BlitDispatch(&screenBounds, sprite, NULL, NULL);
     }
 }
 // !FUNC 0x00417bd0 END
@@ -148,10 +148,8 @@ uchar CShot::TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot
             return 1;
         }
     }
-    if (destination->left < 0 || destination->top < 0 ||
-            destination->right > GameArea::Right || destination->bottom > GameArea::Bottom)
-        return 1;
-    return 0;
+    return destination->left < 0 || destination->top < 0 ||
+           destination->right > GameArea::Right || destination->bottom > GameArea::Bottom;
 }
 // !FUNC 0x0041de60 END
 

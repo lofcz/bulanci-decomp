@@ -1,5 +1,5 @@
-#ifndef _C_SHOT
-#define _C_SHOT
+#ifndef BULANCI_CSHOT_H
+#define BULANCI_CSHOT_H
 
 #include "CGameView.h"
 #include "CDSImage.h"
@@ -69,7 +69,8 @@ public:
     virtual void CDSView_SetRect(CDSRect* destination);
     // !DECL 0x0041df60 END
     // !DECL 0x0041edf0 BEGIN
-    CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction, uchar owner, uchar kind, const CGaming::BulletFrameSet* custom);
+    CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction, uchar owner,
+        uchar kind, const CGaming::BulletFrameSet* custom);
     // !DECL 0x0041edf0 END
 
     // !DECL 0x0041dd70 BEGIN

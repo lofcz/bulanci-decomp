@@ -1,14 +1,16 @@
-#ifndef _C_GUN_MOUSE
-#define _C_GUN_MOUSE
+#ifndef BULANCI_CGUNMOUSE_H
+#define BULANCI_CGUNMOUSE_H
 
 #include "CDSMouse.h"
 #include "CDSVideoPlayer.h"
 #include "ODSImage.h"
 
 struct CDSPointArray {
+protected:
     CDSImage::Point* points;
     int capacity;
 
+public:
     CDSPointArray() : points(NULL), capacity(0) {}
     // !DECL 0x00424400 BEGIN
     static void Construct(CDSImage::Point* first, int size);
@@ -24,8 +26,12 @@ private:
 };
 
 struct CGunMouseCoordQueue : CDSPointArray {
+private:
     int count;
     int head;
+
+public:
+    int GetCount() const { return count; }
 
     CGunMouseCoordQueue() : count(0), head(0) {}
     // !DECL 0x00425450 BEGIN
@@ -46,6 +52,7 @@ struct CGunMouseCoordQueue : CDSPointArray {
 
 class CGunMouse : public CDSMouse, public ODSImage {
     enum { TrailLength = 30, SamplePeriodMs = 10, OriginX = 2, OriginY = 3 };
+    enum { TrackFractionBits = 4, TrackScale = 1 << TrackFractionBits };
     enum { SightColor = 0xff0000, SightOpacity = 0x808080, CrosshairImage = 0x100ad };
     CDSImage savedRow;
     CDSImage savedColumn;
@@ -64,6 +71,10 @@ class CGunMouse : public CDSMouse, public ODSImage {
     bool dotReady;
     CGunMouseCoordQueue trail;
 
+    void SetCrosshairBounds(CDSRect& area, const IDSImage::Point& size) const {
+        area.SetOrigin(cursor.x - size.x / 2, cursor.y - size.y / 2);
+        area.SetSize(size);
+    }
     void SetDotOrigin(CDSRect& area, const IDSImage::Point& frame) const {
         area.left = dotPosition.x - frame.x / 2 + dotOffset.x;
         area.top = dotPosition.y - frame.y / 2 + dotOffset.y;

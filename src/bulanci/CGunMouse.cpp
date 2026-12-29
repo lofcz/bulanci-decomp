@@ -55,7 +55,7 @@ void CGunMouse::Activate() {
 // !FUNC 0x00423bd0 BEGIN
 void CGunMouse::OnFrameTime(CDSImage::Raster*, ushort time) {
     if (time == ODSImage::EndOfTrack) {
-        player.SetCurrentTrack((rand() * DotTrackCount * 16 / (RAND_MAX + 1)) >> 4, true);
+        player.SetCurrentTrack((rand() * DotTrackCount * TrackScale / (RAND_MAX + 1)) >> TrackFractionBits, true);
         if (active)
             player.TM_Play(false);
     }
@@ -109,23 +109,22 @@ void CGunMouse::Draw() {
     CDSRect crosshairArea;
     CDSRect row(0, cursor.y, screen.x, cursor.y + 1);
     CDSRect column(cursor.x, 0, cursor.x + 1, screen.y);
-    crosshairArea.SetOrigin(cursor.x - size.x / 2, cursor.y - size.y / 2);
-    crosshairArea.SetSize(size);
+    SetCrosshairBounds(crosshairArea, size);
 
     if (!savedRow.GetColorPlane()) {
-        savedRow.CDSImage_Allocate(screen.x, 1, app->GetDisplayFormat(), 0, -1);
-        savedColumn.CDSImage_Allocate(1, screen.y, app->GetDisplayFormat(), 0, -1);
-        savedCrosshair.CDSImage_Allocate(size.x, size.y, app->GetDisplayFormat(), 0, -1);
+        savedRow.CDSImage_Allocate(screen.x, 1, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
+        savedColumn.CDSImage_Allocate(1, screen.y, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
+        savedCrosshair.CDSImage_Allocate(size.x, size.y, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
     }
 
     if (lastSampleMs + SamplePeriodMs <= elapsedMilliseconds) {
         lastSampleMs += SamplePeriodMs;
         trail.Push(cursor);
     }
-    if (trail.count == TrailLength) {
+    if (trail.GetCount() == TrailLength) {
         if (!savedDot.GetColorPlane()) {
             const IDSImage::Point& frame = dotAnimation->dimensions;
-            savedDot.CDSImage_Allocate(frame.x, frame.y, app->GetDisplayFormat(), 0, -1);
+            savedDot.CDSImage_Allocate(frame.x, frame.y, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
         }
         trail.Pop(dotPosition);
         dotReady = true;
@@ -163,8 +162,7 @@ void CGunMouse::Erase() {
     CDSRect crosshairArea;
     CDSRect row(0, cursor.y, screen.x, cursor.y + 1);
     CDSRect column(cursor.x, 0, cursor.x + 1, screen.y);
-    crosshairArea.SetOrigin(cursor.x - size.x / 2, cursor.y - size.y / 2);
-    crosshairArea.SetSize(size);
+    SetCrosshairBounds(crosshairArea, size);
 
     app->GetBackBuffer()->BlitDispatch(&row, &savedRow, NULL, NULL);
     app->GetBackBuffer()->BlitDispatch(&column, &savedColumn, NULL, NULL);
