@@ -2,14 +2,14 @@
 
 // !FUNC 0x00403500 BEGIN
 /* 403500-403506 00006 */
-uchar* CItemInfo::CItemInfo_GetTypeInfo() {
-    return &DAT_004b33b8;
+char** CItemInfo::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b33b8);
 }
 // !FUNC 0x00403500 END
 
 // !FUNC 0x00434b10 BEGIN
 /* 434B10-434B13 00003 */
-CItemInfo* CItemInfo::CDSObject_GetThis() {
+CItemInfo* CItemInfo::GetItem() {
     return this;
 }
 // !FUNC 0x00434b10 END
