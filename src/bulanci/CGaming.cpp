@@ -876,10 +876,8 @@ void CGaming::RunPreMatchModal() {
     CLevelScript* level = static_cast<CLevelScript*>(script);
     level->QueueActiveTimers(&entries);
     for (int i = activePlayers.size; i; ) {
-        CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(activePlayers.entries[i - 1]);
-        uchar playing = player->active;
-        --i;
-        if (playing)
+        CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(activePlayers.entries[--i]);
+        if (player->IsActive())
             PauseEntry::Append(&entries, PauseEntry::Audio, player);
     }
 
