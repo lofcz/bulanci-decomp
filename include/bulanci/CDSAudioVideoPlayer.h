@@ -53,7 +53,7 @@ public:
     static void* __cdecl CreateObject();
     // !DECL 0x0043bd60 END
 
-    CDSImage::Raster* GetFrame() const { return video.frame; }
+    CDSImage::Raster* GetFrame() const { return video.GetFrame(); }
     virtual void ReleaseObject() { delete this; }
 };
 
