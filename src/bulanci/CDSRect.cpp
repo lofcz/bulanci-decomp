@@ -24,15 +24,6 @@ static inline int ClampExtent(int value, int minimum, int maximum) {
 // Inline constructor in CDSRect.h, also used to initialize CDSView::bounds.
 // !FUNC 0x00404700 END
 
-// !FUNC 0x00404730 BEGIN
-/* 404730-40478F 0005F */
-// src: reasoned from the spatial query in 418300.
-bool CDSRect::Overlaps(const RECT& other) const {
-    CDSRect overlap = *this;
-    return !overlap.Intersect(other).IsEmpty();
-}
-// !FUNC 0x00404730 END
-
 // !FUNC 0x00433200 BEGIN
 /* 433200-43327A 0007A */
 // src: reasoned from the combined body and weapon rectangle in 41AF70.

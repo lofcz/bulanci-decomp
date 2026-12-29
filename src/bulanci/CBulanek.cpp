@@ -526,6 +526,37 @@ RECT* CBulanek::GetWorldCollisionRect(RECT* rect) const {
 }
 // !FUNC 0x004195c0 END
 
+// Q14: Keep the collision queries together so VC8 can see that neither
+// hitbox reference escapes through SpatialQuery or Overlaps.
+// !FUNC 0x00404730 BEGIN
+/* 404730-40478F 0005F */
+// src: reasoned from the spatial query in 418300.
+bool CDSRect::Overlaps(const RECT& other) const {
+    CDSRect overlap = *this;
+    return !overlap.Intersect(other).IsEmpty();
+}
+// !FUNC 0x00404730 END
+
+// !FUNC 0x00418300 BEGIN
+/* 418300-4183C1 000C1 */
+CGameView* CGaming::SpatialQuery(const CDSRect& proposed, const CDSRect& previous, CDSRect* overlap,
+                                 bool includePrevious, bool excludeFlagged) {
+    CGameView* view = static_cast<CGameView*>(entityRoot->children.GetFirst());
+    while (view) {
+        if (view->active) {
+            view->GetWorldCollisionRect(overlap);
+            CDSRect clipped = proposed;
+            if (!clipped.Intersect(*overlap).IsEmpty() &&
+                (includePrevious || !previous.Overlaps(*overlap)) &&
+                (!excludeFlagged || !view->state6A))
+                return view;
+        }
+        view = static_cast<CGameView*>(view->nextSibling());
+    }
+    return 0;
+}
+// !FUNC 0x00418300 END
+
 // !FUNC 0x004195f0 BEGIN
 /* 4195F0-4197AC 001BC */
 // src: reasoned from the movement update at 41AF70. A collision stops travel
@@ -669,16 +700,26 @@ void CBulanek::QueuePlayback(void* scheduler) {
 /* 41AF70-41B173 00203 */
 // src: reasoned from image and weapon adjustments at 41B180 and 41BF00.
 bool CBulanek::StepMovementAndCollision() {
-    CDSRect weaponRect(NULL, weapon->currentImage->dimensions);
-    CDSRect bodyRect(NULL, image->dimensions);
-    CDSRect composite(0, 0, 0, 0), previousCollision(0, 0, 0, 0);
+    const CDSImage::Point& weaponSize = weapon->currentImage->dimensions;
+    const CDSImage::Point& bodySize = image->dimensions;
+    CDSRect weaponRect(0, 0, weaponSize.x, weaponSize.y);
+    CDSRect bodyRect(0, 0, bodySize.x, bodySize.y);
+    CDSRect composite(0, 0, 0, 0);
+    CDSRect previousCollision(0, 0, 0, 0);
     bodyRect.Offset(weapon->origin.x - origin.x, weapon->origin.y - origin.y);
     composite = weaponRect;
     composite.Union(bodyRect);
-    weaponOffset.Set(-composite.left, -composite.top);
+
     CDSImage::Point nextOffset(bodyRect.left - composite.left, bodyRect.top - composite.top);
-    composite.Offset(bounds.left - composite.left + collisionOffset.x + movement.x - nextOffset.x,
-                        bounds.top - composite.top + collisionOffset.y + movement.y - nextOffset.y);
+    weaponOffset.Set(-composite.left, -composite.top);
+    CDSImage::Point position;
+    position.y = bounds.top + collisionOffset.y + movement.y - nextOffset.y;
+    position.x = bounds.left + collisionOffset.x + movement.x - nextOffset.x;
+    const int bottom = composite.bottom - composite.top + position.y;
+    const int right = composite.right - composite.left + position.x;
+    composite.BottomRight().Set(right, bottom);
+    composite.SetOrigin(position);
+
     CopyCollisionRectLocal(&previousCollision);
     collisionOffset = nextOffset;
     movement.Set(0, 0);

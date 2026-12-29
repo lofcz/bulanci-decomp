@@ -540,26 +540,6 @@ void CGaming::OnRemoteReload(uchar slot) {
 }
 // !FUNC 0x004180c0 END
 
-// !FUNC 0x00418300 BEGIN
-/* 418300-4183C1 000C1 */
-CGameView* CGaming::SpatialQuery(const CDSRect& proposed, const CDSRect& previous, CDSRect* overlap,
-                                 bool includePrevious, bool excludeFlagged) {
-    CGameView* view = static_cast<CGameView*>(entityRoot->children.GetFirst());
-    while (view) {
-        if (view->active) {
-            view->GetWorldCollisionRect(overlap);
-            CDSRect clipped = proposed;
-            if (!clipped.Intersect(*overlap).IsEmpty() &&
-                (includePrevious || !previous.Overlaps(*overlap)) &&
-                (!excludeFlagged || !view->state6A))
-                return view;
-        }
-        view = static_cast<CGameView*>(view->nextSibling());
-    }
-    return 0;
-}
-// !FUNC 0x00418300 END
-
 // !FUNC 0x0041f010 BEGIN
 /* 41F010-41F02E 0001E */
 void CGaming::OnRemotePickup(uchar slot, uchar kind, uchar itemSlot) {
