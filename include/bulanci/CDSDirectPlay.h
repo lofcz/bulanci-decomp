@@ -25,12 +25,20 @@ struct DirectPlayConnection {
     const Methods* methods;
 };
 
+struct DirectPlayLobby {
+    struct Methods {
+        const void* unknown00[2];
+        ulong (__stdcall *release)(DirectPlayLobby*);
+    };
+    const Methods* methods;
+};
+
 class CDSDirectPlay : public CDSObject {
     struct Guid {
         uint words[4];
     };
     DirectPlayConnection* connection;
-    void* lobby;
+    DirectPlayLobby* lobby;
     Guid providerId;
     Guid applicationId;
     void* address;
@@ -40,6 +48,18 @@ class CDSDirectPlay : public CDSObject {
     uint localPlayerId;
     CDSDirectPlaySender sender;
 public:
+	// !DECL 0x0043aae0 BEGIN
+	/* 43AAE0 */ void ResetMembers();
+	// !DECL 0x0043aae0 END
+	// !DECL 0x0043ace0 BEGIN
+	/* 43ACE0 */ void CloseSession();
+	// !DECL 0x0043ace0 END
+	// !DECL 0x0043ae20 BEGIN
+	/* 43AE20 */ void Shutdown();
+	// !DECL 0x0043ae20 END
+	// !DECL 0x0043b6d0 BEGIN
+	/* 43B6D0 */ void Send(uint recipient, const void* data, uint length, uint flags);
+	// !DECL 0x0043b6d0 END
 	// !DECL 0x0043ab70 BEGIN
 	/* 43AB70 */ HRESULT Receive(uint* from, void* data, uint* size);
 	// !DECL 0x0043ab70 END

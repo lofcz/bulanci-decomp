@@ -1,13 +1,13 @@
 #ifndef _C_D_S_DIRECT_PLAY_SENDER
 #define _C_D_S_DIRECT_PLAY_SENDER
 
-#include "CDSObject.h"
+#include "CDSMemQueue.h"
 
 struct DirectPlayConnection;
 
 class CDSDirectPlaySender : public CDSObject {
     uchar thread[0x14];
-    uchar queue[0x20];
+    CDSMemQueue queue;
     void* scratch;
     uint scratchCapacity;
     HANDLE wakeEvent;
@@ -15,6 +15,15 @@ class CDSDirectPlaySender : public CDSObject {
     DirectPlayConnection* connection;
     uint playerId;
 public:
+	// !DECL 0x0043abc0 BEGIN
+	/* 43ABC0 */ void Unbind();
+	// !DECL 0x0043abc0 END
+	// !DECL 0x0043b550 BEGIN
+	/* 43B550 */ void EnsureScratchBuffer(uint length);
+	// !DECL 0x0043b550 END
+	// !DECL 0x0043b680 BEGIN
+	/* 43B680 */ void EnqueueSend(const void* data, uint length);
+	// !DECL 0x0043b680 END
 	// !DECL 0x0043aba0 BEGIN
 	/* 43ABA0 */ void Bind(DirectPlayConnection* peer, uint player);
 	// !DECL 0x0043aba0 END
