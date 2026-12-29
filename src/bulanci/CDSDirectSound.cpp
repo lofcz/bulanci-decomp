@@ -58,7 +58,7 @@ void CDSDirectSound::Run() {
 void CDSDirectSound::HandleEvent(CDSEventRecord* event) {
     if (event->category != CDSEventRecord::Notify || event->message != GameEvent::SoundEnded)
         return;
-    CDSAudioPlayer* player = reinterpret_cast<CDSAudioPlayer*>(event->first);
+    CDSAudioPlayer* player = CDSEventRecord::Sender<CDSAudioPlayer>(event->first);
     if (player->notifyOnCompletion) {
         IDSEventHandler* listener = player->receiver;
         if (listener && listener != this)

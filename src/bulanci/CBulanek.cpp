@@ -60,7 +60,7 @@ bool CBulanek::IsSpecialSlot() const {
 void CBulanek::FinishTeleport() {
     if (teleporting) {
         if (gaming)
-            gaming->PostEvent(CDSEventRecord::Notify, GameEvent::RemoveTeleportPoints, reinterpret_cast<uint>(this), 0);
+            gaming->PostEvent(CDSEventRecord::Notify, GameEvent::RemoveTeleportPoints, CDSEventRecord::SenderData(this), 0);
         teleporting = false;
     }
 }

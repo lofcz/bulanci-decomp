@@ -19,17 +19,25 @@ void* __cdecl CDSAudioPlayer::CreateObject() {
     return new CDSAudioPlayer;
 }
 
+inline void CDSAudioPlayer::StartBuffer() {
+    playing = true;
+    if (soundBuffer)
+        CDSDirectSound::CheckResult(soundBuffer->Play(0, 0, (streaming | looping) ? DSBPLAY_LOOPING : 0));
+}
+
+inline void CDSAudioPlayer::RegisterPlayback() {
+    activePlayers.Insert(this, 0, true);
+    AddRef();
+    notifyOnCompletion = true;
+}
+
 void CDSAudioPlayer::ResumePlayback() {
     Stop(true);
     ApplyEffectiveVolume(false);
     active = true;
     startTimeMs += elapsedMilliseconds - stopTimeMs;
-    playing = true;
-    if (soundBuffer)
-        CDSDirectSound::CheckResult(soundBuffer->Play(0, 0, (streaming | looping) ? DSBPLAY_LOOPING : 0));
-    activePlayers.Insert(this, 0, true);
-    AddRef();
-    notifyOnCompletion = true;
+    StartBuffer();
+    RegisterPlayback();
 }
 
 void CDSAudioPlayer::PlayAndRelease(CDSAudioPlayer* player, bool loop) {
@@ -156,6 +164,10 @@ bool CDSAudioPlayer::UpdatePlaybackPosition() {
     return ended;
 }
 
+inline void CDSAudioPlayer::PostCompletion() {
+    directSound->PostEvent(CDSEventRecord::Notify, GameEvent::SoundEnded, CDSEventRecord::SenderData(this), 0);
+}
+
 bool CDSAudioPlayer::OnPlaybackTick() {
     bool requestFill = false;
     if (active) {
@@ -170,7 +182,7 @@ bool CDSAudioPlayer::OnPlaybackTick() {
             DWORD status;
             if (FAILED(soundBuffer->GetStatus(&status))) {
                 active = false;
-                directSound->PostEvent(CDSEventRecord::Notify, GameEvent::SoundEnded, reinterpret_cast<uint>(this), 0);
+                PostCompletion();
                 return false;
             }
             if ((status & DSBSTATUS_BUFFERLOST) || !(status & DSBSTATUS_PLAYING)) {
@@ -189,7 +201,7 @@ bool CDSAudioPlayer::OnPlaybackTick() {
         }
         if (complete) {
             active = false;
-            directSound->PostEvent(CDSEventRecord::Notify, GameEvent::SoundEnded, reinterpret_cast<uint>(this), 0);
+            PostCompletion();
             return false;
         }
 
@@ -338,10 +350,6 @@ void CDSAudioPlayer::Play(bool loop) {
     ApplyEffectiveVolume(false);
     active = true;
     startTimeMs = elapsedMilliseconds;
-    playing = true;
-    if (soundBuffer)
-        CDSDirectSound::CheckResult(soundBuffer->Play(0, 0, (streaming | looping) ? DSBPLAY_LOOPING : 0));
-    activePlayers.Insert(this, 0, true);
-    AddRef();
-    notifyOnCompletion = true;
+    StartBuffer();
+    RegisterPlayback();
 }

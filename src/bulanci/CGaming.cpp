@@ -801,7 +801,7 @@ void CGaming::OnEvent(ushort message, uint first, uint second) {
         RemoveExpiredShots();
         break;
     case GameEvent::RemoveTeleportPoints:
-        RemoveTeleportPoints(reinterpret_cast<CBulanek*>(first));
+        RemoveTeleportPoints(CDSEventRecord::Sender<CBulanek>(first));
         break;
     case GameEvent::Respawn:
         RespawnPlayer(reinterpret_cast<CBulanek*>(first));

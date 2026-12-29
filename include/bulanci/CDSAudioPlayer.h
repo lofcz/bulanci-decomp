@@ -48,6 +48,9 @@ public:
     static CDSAudioPlayer* ActivePlayer(int index) { return activePlayers.Get<CDSAudioPlayer>(index); }
 
 private:
+    void StartBuffer();
+    void RegisterPlayback();
+    void PostCompletion();
     bool OnPlaybackTick();
     bool UpdatePlaybackPosition();
     void FillDirectSoundBuffer();

@@ -162,7 +162,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         SyncWeaponFromSpawner();
         return;
     case GameEvent::SoundEnded: {
-        CDSAudioPlayer* sound = reinterpret_cast<CDSAudioPlayer*>(first);
+        CDSAudioPlayer* sound = CDSEventRecord::Sender<CDSAudioPlayer>(first);
         if (deathSound == sound) {
             deathSound = NULL;
             delayedQuip = CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, GetDelayedQuipSlot(),

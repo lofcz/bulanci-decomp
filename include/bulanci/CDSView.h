@@ -43,6 +43,9 @@ struct CDSEventRecord {
     };
 
     static uint SenderData(const void* sender) { return reinterpret_cast<uint>(sender); }
+
+    template<class T>
+    static T* Sender(uint data) { return reinterpret_cast<T*>(data); }
 };
 STATIC_ASSERT(sizeof(CDSEventRecord) == 0x14);
 
@@ -221,7 +224,7 @@ public:
         return SendEventIfPresent(parent, category, message, CDSEventRecord::SenderData(this), 0);
     }
     static CDSView* EventSender(uint address) {
-        return reinterpret_cast<CDSView*>(address);
+        return CDSEventRecord::Sender<CDSView>(address);
     }
 
     void AddChildInternal(CDSView* child, CDSView* anchor);
