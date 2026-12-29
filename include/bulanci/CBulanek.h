@@ -15,7 +15,7 @@ public:
     enum { ClassId = 0x7ec };
     static ClassRegEntry classInfo;
     enum Timer { ReloadTimer, FireTimer, TeleportTimer, WanderTimer, AimTimer, FadeTimer, TimerCount };
-    enum { ReloadSteps = 16, FullOpacityPercent = 100, NormalSpeedPercent = 100 };
+    enum { RandomColor = -1, ReloadSteps = 16, FullOpacityPercent = 100, NormalSpeedPercent = 100 };
     enum { PlayerMask = (1 << GameSlot::PlayerCount) - 1 };
 
     uchar GetColor() const { return color; }
@@ -130,14 +130,14 @@ private:
     DangerZoneNode* trackedZone;
     int hitsRemaining;
     int maxHits;
-    int speed;
+    int speedPercent;
     bool invisible;
     bool unlimitedAmmo;
     bool invulnerable;
 
-    enum { ReactionDelayMs = 200 };
+    enum { ReactionDelayMs = 200, AimIntervalMs = 2000 };
     double ScaledDelayMs(double delayMs) const {
-        return 1.0 / (speed / 100.0) * delayMs;
+        return 1.0 / (speedPercent / static_cast<double>(NormalSpeedPercent)) * delayMs;
     }
 
     bool IsBotSlot() const {

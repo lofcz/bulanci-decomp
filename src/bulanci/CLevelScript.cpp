@@ -67,11 +67,11 @@ CDSInterfaceLink CLevelScript::resourceLink(&classInfo, &IDSResource::interfaceI
 CDSInterfaceLink CLevelScript::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CLevelScript, IDSUpdated>);
 
-void CGaming::InsertOpponent(int color, int hits, int speed, int weapon) {
+void CGaming::InsertOpponent(int color, int hits, int speedPercent, int weapon) {
     int count = CountScriptOpponents();
     if (count < GameSlot::PlayerCount) {
         SetInsertLayer(GameLayer::ByDepth);
-        SpawnPlayer(static_cast<uchar>(GameSlot::Opponent + count), color, hits, speed, weapon);
+        SpawnPlayer(static_cast<uchar>(GameSlot::Opponent + count), color, hits, speedPercent, weapon);
     }
 }
 
@@ -109,7 +109,7 @@ void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) {
 }
 
 void CGaming::SetInsertLayer(uchar mode) {
-    registerMode = mode;
+    insertLayer = mode;
 }
 
 CDSObject* CLevelScript::GetOwner() {
@@ -570,9 +570,9 @@ int CLevelScript::OpFireShotEx(CDSScript* script) {
 int CLevelScript::OpInsertOpponent(CDSScript* script) {
     int color = script->ReadSubExpr();
     int hits = script->ReadSubExpr();
-    int speed = script->ReadSubExpr();
+    int speedPercent = script->ReadSubExpr();
     int weapon = script->ReadSubExpr();
-    AsLevel(script)->gaming->InsertOpponent(color, hits, speed, weapon);
+    AsLevel(script)->gaming->InsertOpponent(color, hits, speedPercent, weapon);
     return 0;
 }
 
@@ -670,11 +670,11 @@ available:
 }
 
 void CGaming::SpawnRandomPickup() {
-    if (!game->FirstLocalPlayer()) {
+    if (game->IsHost()) {
         enum { PickupWeight = 25 };
         int count = weaponCount;
-        uchar kind = static_cast<uchar>(rand() * (count * PickupWeight - PickupWeight)
-            / (RAND_MAX + 1) / PickupWeight + CWeapon::Shotgun);
+        uchar kind = static_cast<uchar>(RandomBelow(count * PickupWeight - PickupWeight)
+            / PickupWeight + CWeapon::Shotgun);
         if (kind >= CWeapon::Detonator)
             ++kind;
         if (kind == CWeapon::Shotgun && FindEntity(GameSlot::Pickup))

@@ -117,11 +117,11 @@ void CBulanek::RefreshHudWeaponStrip() {
 bool CBulanek::IsLocalPlayer() const {
     if (slot < GameSlot::PlayerCount)
         return game->IsLocalPlayerSlot(GetSlot());
-    return game->FirstLocalPlayer() == 0;
+    return game->IsHost();
 }
 
 static inline uint RandomDelayMs(int minSeconds, int maxSeconds) {
-    return (rand() * (maxSeconds - minSeconds + 1) / (RAND_MAX + 1) + minSeconds) * 1000;
+    return (CGaming::RandomBelow(maxSeconds - minSeconds + 1) + minSeconds) * 1000;
 }
 
 static inline void RestartTimer(IDSUpdated* scheduler, CBulanek::Timer timer, uint delayMs) {
@@ -139,7 +139,7 @@ void CBulanek::ArmTeleportTimer() {
 void CBulanek::ArmSpecialSlotTimers() {
     if (IsVampireSlot() || IsScriptOpponentSlot()) {
         RestartTimer(this, WanderTimer, RandomDelayMs(1, 10));
-        RestartTimer(this, AimTimer, 2000);
+        RestartTimer(this, AimTimer, AimIntervalMs);
     }
 }
 
@@ -214,7 +214,7 @@ bool CBulanek::AdaptDisplayRect(CDSRect* rect) {
 }
 
 void CBulanek::Render() {
-    enum { InvisibleOpacity = 0x303030 };
+    enum { InvisibleOpacity = 0x303030, LeftWeaponSplit = -7, RightWeaponSplit = 5 };
     IDSImage::BlitOptions options;
     options.flags = 0;
     if (invisible) {
@@ -224,7 +224,8 @@ void CBulanek::Render() {
         options.flags |= IDSImage::BlitOptions::OverrideOpacity;
     }
     if (!invisible && opacity != FullOpacityPercent) {
-        options.opacity = (opacity * UCHAR_MAX / FullOpacityPercent) * 0x10101;
+        options.opacity = (opacity * UCHAR_MAX / FullOpacityPercent)
+            * (CDSRasterBlit::FullOpacity / UCHAR_MAX);
         options.flags |= IDSImage::BlitOptions::OverrideOpacity;
     }
 
@@ -236,9 +237,9 @@ void CBulanek::Render() {
     case GameDirection::Left:
     case GameDirection::Right:
         if (GetFacing() == GameDirection::Left)
-            destination.SetSize(size.x, size.y / 2 - 7);
+            destination.SetSize(size.x, size.y / 2 + LeftWeaponSplit);
         else
-            destination.SetSize(size.x, size.y / 2 + 5);
+            destination.SetSize(size.x, size.y / 2 + RightWeaponSplit);
         source.topLeft.Set(0, 0);
         source.bottomRight.y = destination.bottomRight.y - destination.topLeft.y;
         source.bottomRight.x = destination.bottomRight.x - destination.topLeft.x;
@@ -299,7 +300,7 @@ ClassRegEntry* CBulanek::GetObjectClassTable() {
 }
 
 bool CBulanek::CheckSlotCollision(uchar targetSlot, int direction) {
-    if (game->FirstLocalPlayer())
+    if (!game->IsHost())
         return false;
     CGameView* target = gaming->FindEntity(targetSlot);
     if (!target)
@@ -638,8 +639,9 @@ void CBulanek::Respawn(bool remote, uchar direction, const CDSImage::Point* posi
         SetPosition(position->x, position->y);
         SetFacingTrack(direction, false);
     } else {
+        enum { ShotgunThreshold = 10 };
         if (slot > GameSlot::LastPlayer)
-            EquipWeapon(rand() * 101 / (RAND_MAX + 1) < 10 ? CWeapon::Shotgun : CWeapon::Pistol);
+            EquipWeapon(CGaming::RandomBelow(101) < ShotgunThreshold ? CWeapon::Shotgun : CWeapon::Pistol);
         gaming->PlaceAtSafeLocation(this);
         CDSImage::Point spawn(bounds.left, bounds.top);
         SetFacingTrack(direction, false);
@@ -762,16 +764,17 @@ void CBulanek::ApplyAction(int action, bool pressed) {
 }
 
 void CBulanek::TryBotRandomAction() {
+    enum { StopDenominator = 13 };
     if (!IsLocalPlayer())
         return;
     CWeapon* current = weapon;
     if (!current->IsIdle())
         return;
-    if (rand() * 13 / (RAND_MAX + 1) == 0 && !player.IsSuspended()) {
+    if (CGaming::RandomBelow(StopDenominator) == 0 && !player.IsSuspended()) {
         ApplyAction(GetFacing(), false);
         return;
     }
-    int direction = rand() * GameDirection::Count / (RAND_MAX + 1);
+    int direction = CGaming::RandomBelow(GameDirection::Count);
     if (CanDispatchPlayerAction(direction, true))
         ApplyAction(direction, true);
 }

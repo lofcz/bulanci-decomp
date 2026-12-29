@@ -11,6 +11,7 @@
 #include "CGameView.h"
 #include "CBulanek.h"
 #include "CObstacle.h"
+#include "CDeath.h"
 #include "CMina.h"
 #include "CWeapon.h"
 #include "CPanel.h"
@@ -19,6 +20,7 @@
 #include "CLevelScript.h"
 #include "GameSound.h"
 #include "CShot.h"
+#include <limits.h>
 #include <stdlib.h>
 #include "CBulanci.h"
 #include "CPauseDlg.h"
@@ -117,6 +119,7 @@ void CGaming::InsertPlayers() {
 }
 
 void CGaming::UpdateRoundState(CBulanek* actor) {
+    enum { NoLeaderDeaths = 99999 };
     TickPlayerCollisions(actor);
     uchar slot = actor->slot;
     int playerDeaths = actor->deathCount;
@@ -129,7 +132,7 @@ void CGaming::UpdateRoundState(CBulanek* actor) {
         return;
 
     CBulanek* leader = 0;
-    int fewestDeaths = 99999;
+    int fewestDeaths = NoLeaderDeaths;
     uchar eliminated = 0;
     for (uchar i = game->PlayerCount(); i; ) {
         --i;
@@ -151,16 +154,16 @@ void CGaming::UpdateRoundState(CBulanek* actor) {
         PostEvent(CDSEventRecord::Command, GameEvent::RoundComplete, 1, 0);
 }
 
-void CGaming::SpawnPlayer(uchar slot, int color, int hits, int speed, int weapon) {
-    CBulanek* actor = new CBulanek(game, slot, this, 0, color, hits, speed, weapon);
+void CGaming::SpawnPlayer(uchar slot, int color, int hits, int speedPercent, int weapon) {
+    CBulanek* actor = new CBulanek(game, slot, this, GameDirection::Left, color, hits, speedPercent, weapon);
     AddEntity(actor, GameLayer::Current);
     RegisterObjectAtSlot(actor, slot);
     PlaceAtSafeLocation(actor);
-    actor->SetFacingTrack(rand() * GameDirection::Count / (RAND_MAX + 1), false);
+    actor->SetFacingTrack(RandomBelow(GameDirection::Count), false);
 }
 
 void CGaming::SpawnPlayerAtSlot(uchar slot) {
-    SpawnPlayer(slot, -1, 1, 100, CWeapon::Pistol);
+    SpawnPlayer(slot, CBulanek::RandomColor, 1, CBulanek::NormalSpeedPercent, CWeapon::Pistol);
 }
 
 void CGaming::SendZoneEvent(DangerZoneNode* zone, bool entered) {
@@ -185,7 +188,7 @@ void CGaming::SetBonusState(int mode) {
 
 void CGaming::FreeDangerZones() {
     for (int count = dangerZones.size; count; )
-        delete static_cast<DangerZoneNode*>(dangerZones[--count]);
+        delete dangerZones.Get<DangerZoneNode>(--count);
     dangerZones.Clear();
 }
 
@@ -197,7 +200,7 @@ void CGaming::DispatchZoneTransition(uint slot, DangerZoneNode* zone, bool enter
         zone->state |= 1u << slot;
         if (zone->flags & DangerZoneNode::Script) {
             int args[] = {zone->id, actor};
-            script->CallExport(LevelEvent::EnterZone, 2, args);
+            script->CallExport(LevelEvent::EnterZone, _countof(args), args);
         } else {
             SendZoneEvent(zone, true);
         }
@@ -205,7 +208,7 @@ void CGaming::DispatchZoneTransition(uint slot, DangerZoneNode* zone, bool enter
         zone->state &= ~(1u << slot);
         if (zone->flags & DangerZoneNode::Script) {
             int args[] = {zone->id, actor};
-            script->CallExport(LevelEvent::LeaveZone, 2, args);
+            script->CallExport(LevelEvent::LeaveZone, _countof(args), args);
         } else {
             SendZoneEvent(zone, false);
         }
@@ -228,17 +231,17 @@ void CGaming::UpdateZoneState(uint slot, bool inside, DangerZoneNode* zone, bool
 
 void CGaming::FireBitmapEvent(CGameView* view, ushort eventId) {
     int args[] = {view->slot, eventId};
-    script->CallExport(LevelEvent::Bitmap, 2, args);
+    script->CallExport(LevelEvent::Bitmap, _countof(args), args);
 }
 
 int CGaming::FireSlotPlacedEvent(uchar slot, uchar owner, uchar direction) {
-    int args[] = {slot, owner, direction & 3};
-    return script->CallExport(LevelEvent::Hit, 3, args);
+    int args[] = {slot, owner, direction & CDeath::DirectionMask};
+    return script->CallExport(LevelEvent::Hit, _countof(args), args);
 }
 
 void CGaming::FireSlotDisplacedEvent(uchar slot, uchar victim) {
     int args[] = {slot, victim};
-    script->CallExport(LevelEvent::Kill, 2, args);
+    script->CallExport(LevelEvent::Kill, _countof(args), args);
 }
 
 void CGaming::CheckTraceAreasForEntity(DangerZoneNode* zone, uint slot, CDSRect* area, bool invisible) {
@@ -467,7 +470,8 @@ void CGaming::DetachEntity(CGameView* entity) {
 }
 
 void CGaming::ShowCountdown(ushort seconds) {
-    if (seconds >= 1 && seconds <= 5)
+    enum { CountdownBeepSeconds = 5 };
+    if (seconds >= 1 && seconds <= CountdownBeepSeconds)
         CDSAudioPlayer::PlayAndRelease(
             CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::CountdownSample, 0, 0, true), false);
     CDsString text;
@@ -487,7 +491,7 @@ void CGaming::EquipPlayerWeapon(uchar slot, uchar kind) {
 
 void CGaming::ReceiveCustomScriptPayload(IDSStream* stream) {
     int args[] = {reinterpret_cast<int>(stream)};
-    script->CallExport(LevelEvent::NetworkMessage, 1, args);
+    script->CallExport(LevelEvent::NetworkMessage, _countof(args), args);
 }
 
 bool CGaming::DispatchPlayerAction(uchar slot, uchar action, bool pressed) {
@@ -532,7 +536,7 @@ void CGaming::ReleasePickup(CAnim*& pickup) {
 
 void CGaming::RemoveExpiredShots() {
     for (int count = shots.size; count; ) {
-        CShot* shot = static_cast<CShot*>(shots[--count]);
+        CShot* shot = shots.Get<CShot>(--count);
         if (shot->IsExpired()) {
             shots.RemoveRange(count, 1);
             DestroyEntity(shot);
@@ -549,7 +553,7 @@ ClassRegEntry* CGaming::GetObjectClassTable() {
 void CGaming::RemoveTeleportPoints(CBulanek* actor) {
     int removed = 0;
     for (int i = teleportPoints.size; i; ) {
-        CTeleportPoint* point = static_cast<CTeleportPoint*>(teleportPoints[--i]);
+        CTeleportPoint* point = teleportPoints.Get<CTeleportPoint>(--i);
         if (point->Targets(actor)) {
             teleportPoints.RemoveRange(i, 1);
             DestroyEntity(point);
@@ -560,8 +564,9 @@ void CGaming::RemoveTeleportPoints(CBulanek* actor) {
 }
 
 void CGaming::ShowRandomPickup() {
-    int roll = rand() * 256 / (RAND_MAX + 1);
-    switch (roll / 64) {
+    enum { RollCount = UCHAR_MAX + 1, BonusWeight = RollCount / GameBonus::Count };
+    int roll = RandomBelow(RollCount);
+    switch (roll / BonusWeight) {
     case GameBonus::Invisibility:
         RegisterEntity(bonuses[GameBonus::Invisibility]);
         break;
@@ -585,7 +590,7 @@ void CGaming::RetestTraceAreasForEntity(CBulanek* actor) {
         bool invisible = actor->invisible;
         uint slot = actor->slot;
         for (int count = dangerZones.size; count; ) {
-            DangerZoneNode* zone = static_cast<DangerZoneNode*>(dangerZones[--count]);
+            DangerZoneNode* zone = dangerZones.Get<DangerZoneNode>(--count);
             CheckTraceAreasForEntity(zone, slot, &area, invisible);
         }
     }
@@ -667,7 +672,7 @@ void CGaming::RunPauseDialog() {
     }
 
     for (int i = entries.size; i; ) {
-        PauseEntry* entry = static_cast<PauseEntry*>(entries[i - 1]);
+        PauseEntry* entry = entries.Get<PauseEntry>(i - 1);
         PauseEntry::Kind kind = entry->kind;
         --i;
         switch (kind) {
@@ -698,7 +703,7 @@ void CGaming::RunPauseDialog() {
     RefreshInputChainCursor();
 
     for (int i = entries.size; i; ) {
-        PauseEntry* entry = static_cast<PauseEntry*>(entries[--i]);
+        PauseEntry* entry = entries.Get<PauseEntry>(--i);
         switch (entry->kind) {
         case PauseEntry::Video:
             entry->VideoPlayer()->ResumeClock();
@@ -754,7 +759,8 @@ void CGaming::OnTimer(uint index) {
             break;
         }
     } else if (index == WeaponTimer) {
-        if (rand() * 101 / (RAND_MAX + 1) < 80)
+        enum { WeaponSpawnThreshold = 80 };
+        if (RandomBelow(101) < WeaponSpawnThreshold)
             SpawnRandomPickup();
     } else if (index == VampireTimer) {
         PostRespawnForDeadPlayer();
@@ -762,11 +768,12 @@ void CGaming::OnTimer(uint index) {
 }
 
 void CGaming::RespawnPlayer(CBulanek* actor) {
+    enum { VampireSpawnDenominator = 3 };
     static bool respawningExtraPlayer;
-    actor->Respawn(false, rand() * GameDirection::Count / (RAND_MAX + 1), 0);
+    actor->Respawn(false, RandomBelow(GameDirection::Count), 0);
     RetestTraceAreasForEntity(actor);
-    if (!respawningExtraPlayer && actor->slot >= GameSlot::Vampire && actor->slot < GameSlot::Opponent &&
-        rand() * 3 / (RAND_MAX + 1) == 0) {
+    if (!respawningExtraPlayer && actor->IsVampireSlot() &&
+        RandomBelow(VampireSpawnDenominator) == 0) {
         respawningExtraPlayer = true;
         int count = CountActiveEntities();
         if (count < GameSlot::PlayerCount)
@@ -914,8 +921,8 @@ void CGaming::PlaceAtSafeLocation(CGameView* actor) {
         height = actor->bounds.bottom - actor->bounds.top;
     }
     for (;;) {
-        int y = rand() * (GameArea::Height + 1 - height) / (RAND_MAX + 1);
-        int x = rand() * (GameArea::Width + 1 - width) / (RAND_MAX + 1);
+        int y = RandomBelow(GameArea::Height + 1 - height);
+        int x = RandomBelow(GameArea::Width + 1 - width);
         RECT column = {0, y, width, y + height};
         CDSRect proposed(column.left + x, column.top, column.right + x, column.bottom);
         if (SpatialQuery(proposed, proposed, &overlap, true, false))
@@ -993,7 +1000,7 @@ void CGaming::AddEntity(CGameView* entity, uchar layer) {
     if (layer != GameLayer::Current)
         SetInsertLayer(layer);
     entity->gaming = this;
-    switch (registerMode) {
+    switch (insertLayer) {
     case GameLayer::Foreground:
         entityRoot->AddChild(entity);
         if (!firstForegroundEntity)
@@ -1075,7 +1082,8 @@ void CGaming::LoadLevelMusic() {
             uint remaining = source->format.byteLength;
             handle = source->Open();
             opened = true;
-            uchar buffer[0x4000];
+            enum { MusicBufferSize = 16 * 1024 };
+            uchar buffer[MusicBufferSize];
             while (remaining) {
                 uint size = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
                 source->Read(handle, buffer, size);
@@ -1114,8 +1122,8 @@ CGaming::CGaming(CGame* owner) {
     bounds.SetCorner(CBulanci::ScreenWidth, CBulanci::ScreenHeight);
     memset(objects, 0, sizeof(objects));
     game = owner;
-    playbackPosition = 0;
-    musicEnabled = true;
+    reservedValue = 0;
+    reservedFlag = true;
     firstForegroundEntity = 0;
     firstSortedEntity = 0;
     pendingCloseCommand = NoCloseCommand;
@@ -1189,5 +1197,5 @@ CDSInterfaceLink CGaming::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CGaming, IDSUpdated>);
 
 int CGaming::RandomRange(int lower, int upper) {
-    return lower + rand() * (upper - lower + 1) / (RAND_MAX + 1);
+    return lower + RandomBelow(upper - lower + 1);
 }

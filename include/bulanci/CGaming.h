@@ -5,6 +5,7 @@
 #include "CDSImage.h"
 #include "CDSUpdatedItem.h"
 #include "IDSStream.h"
+#include <stdlib.h>
 class CDSAudioBank;
 class CDSCollection;
 class IDSAudioSource;
@@ -47,21 +48,21 @@ class CGaming : public CDSView, public IDSUpdated {
     CGameView* objects[GameSlot::Count];
     CDynPtrArray shots;
     CDynPtrArray dangerZones;
-    CDynPtrArray activeAreas;
+    CDynPtrArray reservedItems;
     CDynPtrArray teleportPoints;
-    uint reservedPlaybackData;
-    int playbackPosition;
-    CDsString musicName;
-    bool musicEnabled;
-    uint reservedPlaybackFlags;
+    uint : 32;
+    int reservedValue;
+    CDsString reservedText;
+    bool reservedFlag;
+    uint : 32;
     CDSView* entityRoot;
     CPanel* scorePanel;
     CAnim* bonuses[GameBonus::Count];
     CPauseDlg* pauseDialog;
     int pendingEndSounds;
     int bonusState;
-    uchar reservedBonusState;
-    uchar registerMode;
+    uchar : 8;
+    uchar insertLayer;
     CDSReference<CLevelScript> script;
     CGameView* firstSortedEntity;
     CDSView* firstForegroundEntity;
@@ -93,9 +94,9 @@ public:
     void RegisterObjectAtSlot(CGameView* entity, uchar slot);
     void InsertVampires();
     void InsertPlayers();
-    void InsertOpponent(int color, int hits, int speed, int weapon);
+    void InsertOpponent(int color, int hits, int speedPercent, int weapon);
     void UpdateRoundState(CBulanek* actor);
-    void SpawnPlayer(uchar slot, int color, int hits, int speed, int weapon);
+    void SpawnPlayer(uchar slot, int color, int hits, int speedPercent, int weapon);
     void SpawnPlayerAtSlot(uchar slot);
     void SetBonusState(int mode);
     void SendZoneEvent(DangerZoneNode* zone, bool entered);
@@ -120,6 +121,7 @@ public:
     void OnRemoteSpecialPickup(uchar slot);
     void OnRemoteRespawn(uchar slot, uchar direction, const CDSImage::Point* position);
     void OnRemotePrimaryAction(uchar slot);
+    static int RandomBelow(int count) { return rand() * count / (RAND_MAX + 1); }
     static int RandomRange(int lower, int upper);
     void TriggerLevelScriptSound(uchar slot, int sound);
     void SpawnBulletAndPlaySound(const POINT& origin, uchar direction, uchar slot, uchar flags,

@@ -59,14 +59,14 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     const bool opponent = playerSlot >= GameSlot::Opponent &&
         playerSlot < GameSlot::Opponent + GameSlot::PlayerCount;
     if (weaponKind < 0)
-        weaponKind = startingWeapons[rand() * StartingWeaponCount / (RAND_MAX + 1)];
+        weaponKind = startingWeapons[CGaming::RandomBelow(StartingWeaponCount)];
     if (vampire) {
         speedPercent = MinSpeedPercent;
         hits = 1;
         weaponKind = CWeapon::MachineGun;
     }
 
-    speed = speedPercent;
+    this->speedPercent = speedPercent;
     unlimitedAmmo = playerSlot > GameSlot::LastPlayer;
     invisible = false;
     invulnerable = false;
@@ -117,7 +117,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     score = 0;
     deathCount = 0;
     color = playerSlot > GameSlot::LastPlayer
-        ? static_cast<uchar>(rand() * CGame::PlayerColorCount / (RAND_MAX + 1))
+        ? static_cast<uchar>(CGaming::RandomBelow(CGame::PlayerColorCount))
         : game->GetPlayerColor(playerSlot);
     if (vampire)
         color = CGame::VampireColor;
@@ -137,8 +137,9 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     weapon = new CWeapon(this, static_cast<uchar>(weaponKind), static_cast<uchar>(direction));
     gaming = NULL;
     player.SetCurrentTrack(direction, false);
+    const double baseFrameDelayMs = 47.25;
     if (speedPercent != NormalSpeedPercent)
-        player.SetFrameDelayMs(static_cast<uint>(ScaledDelayMs(47.25)));
+        player.SetFrameDelayMs(static_cast<uint>(ScaledDelayMs(baseFrameDelayMs)));
     IDSImage* frame = player.GetFrame();
     collision = ViewRect(CollisionInset, CollisionTop, frame->dimensions.x - CollisionInset, frame->dimensions.y);
     active = true;
@@ -310,6 +311,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         }
         return;
     case GameEvent::EnterZone: {
+        enum { MaxReactionSteps = 3, ReactionStepMs = 500 };
         if (!zones[GameDirection::Left])
             return;
         ushort flags = viewFlags;
@@ -320,7 +322,8 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
                 if (IsSpecialSlot())
                     RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(ReactionDelayMs)), EventSlot::TrackTime);
                 else
-                    RegisterEventSlot(FireTimer, CGaming::RandomRange(0, 3) * 500, EventSlot::TrackTime);
+                    RegisterEventSlot(FireTimer, CGaming::RandomRange(0, MaxReactionSteps) * ReactionStepMs,
+                                      EventSlot::TrackTime);
             }
         }
         return;
@@ -417,7 +420,7 @@ CShot::CShot(const POINT& origin, CGaming* world, uchar direction,
         SuspendSlot(FlightTimer);
     }
     if (shotType >= Burst)
-        spread = rand() * (2 * MaxSpread + 1) / (RAND_MAX + 1) - MaxSpread;
+        spread = CGaming::RandomBelow(2 * MaxSpread + 1) - MaxSpread;
 }
 
 void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
