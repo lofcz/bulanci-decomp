@@ -100,8 +100,6 @@ DECLARATIONS = {
     "DAT_004b33e0": "ClassRegEntry DAT_004b33e0",
     "DAT_004b33f4": "ClassRegEntry DAT_004b33f4",
     "DAT_004b3414": "ClassRegEntry DAT_004b3414",
-    "DAT_004b343c": "ClassRegEntry DAT_004b343c",
-    "DAT_004b34e8": "ClassRegEntry DAT_004b34e8",
     "DAT_004b34fc": "ClassRegEntry DAT_004b34fc",
     "DAT_004b35c8": "ClassRegEntry DAT_004b35c8",
     "DAT_004b35f0": "ClassRegEntry DAT_004b35f0",
@@ -111,42 +109,20 @@ DECLARATIONS = {
     "DAT_004b36b8": "ClassRegEntry DAT_004b36b8",
     "DAT_004b36ec": "ClassRegEntry DAT_004b36ec",
     "DAT_004b3788": "ClassRegEntry DAT_004b3788",
-    "DAT_004b3880": "ClassRegEntry DAT_004b3880",
     "DAT_004b38d4": "ClassRegEntry DAT_004b38d4",
-    "DAT_004b3928": "ClassRegEntry DAT_004b3928",
     "DAT_004b393c": "ClassRegEntry DAT_004b393c",
     "DAT_004b3984": "ClassRegEntry DAT_004b3984",
-    "DAT_004b3ab4": "ClassRegEntry DAT_004b3ab4",
     "DAT_004b3b20": "ClassRegEntry DAT_004b3b20",
-    "DAT_004b3b34": "ClassRegEntry DAT_004b3b34",
     "DAT_004b3b54": "ClassRegEntry DAT_004b3b54",
     "DAT_004b3b74": "ClassRegEntry DAT_004b3b74",
-    "DAT_004b7c58": "CDSClassRegistry DAT_004b7c58",
-    "DAT_004b7c60": "ClassRegEntry DAT_004b7c60",
-    "DAT_004b7c80": "ClassRegEntry DAT_004b7c80",
-    "DAT_004b7c98": "ClassRegEntry DAT_004b7c98",
-    "DAT_004b7ce8": "ClassRegEntry DAT_004b7ce8",
-    "DAT_004b7d60": "ClassRegEntry DAT_004b7d60",
     "DAT_004b82fc": "CDSClassRegistry DAT_004b82fc",
     "DAT_004b83c8": "ClassRegEntry DAT_004b83c8",
     "DAT_004b83dc": "ClassRegEntry DAT_004b83dc",
     "DAT_004b84a8": "ClassRegEntry DAT_004b84a8",
     "DAT_004b84c0": "ClassRegEntry DAT_004b84c0",
-    "DAT_004b853c": "ClassRegEntry DAT_004b853c",
-    "DAT_004b8574": "ClassRegEntry DAT_004b8574",
     "DAT_004b8588": "CDSClassRegistry DAT_004b8588",
-    "DAT_004b8590": "ClassRegEntry DAT_004b8590",
-    # Application, provider, connection and interface GUIDs used by DirectPlay.
+    # Application GUID used by DirectPlay.
     "DAT_00481a50": "const struct _GUID DAT_00481a50",
-    "DAT_00486cf0": "const struct _GUID DAT_00486cf0",
-    "DAT_00486d00": "const struct _GUID DAT_00486d00",
-    "DAT_00486d10": "const struct _GUID DAT_00486d10",
-    "DAT_00486d20": "const struct _GUID DAT_00486d20",
-    "DAT_00486d30": "const struct _GUID DAT_00486d30",
-    "DAT_00486d40": "const struct _GUID DAT_00486d40",
-    "DAT_00486d50": "const struct _GUID DAT_00486d50",
-    "DAT_00486d60": "const struct _GUID DAT_00486d60",
-    "DAT_0049efd8": "const struct _GUID DAT_0049efd8",
     # ClassRegEntry constructors at 47B0EF, 47B1DF, 47C69C, 47D69C, 47D95C.
     "DAT_004b335c": "ClassRegEntry DAT_004b335c",
     "DAT_004b33b8": "ClassRegEntry DAT_004b33b8",
@@ -169,21 +145,15 @@ DECLARATIONS = {
     "DAT_004b7f14": "ClassRegEntry DAT_004b7f14",
     "DAT_004b7f28": "ClassRegEntry DAT_004b7f28",
     "DAT_004b81c0": "ClassRegEntry DAT_004b81c0",
-    # Resource IDs for the six pickup kinds selected by 41D240.
-    "DAT_004827f4": "const unsigned int DAT_004827f4[6]",
     # Muzzle offsets indexed by direction. Each row is an x,y displacement.
     "DAT_00482928": "const int DAT_00482928[4][2]",
     "DAT_00482948": "const int DAT_00482948[4][2]",
     "DAT_004829b0": "const int DAT_004829b0[4][2]",
     "DAT_004829d0": "const int DAT_004829d0[4][2]",
-    # GUID_SysKeyboard and c_dfDIKeyboard selected by CDirectKeyb.
-    "DAT_00486d70": "const struct _GUID DAT_00486d70",
-    "DAT_0048af54": "const struct _DIDATAFORMAT DAT_0048af54",
     # Default resource tables selected by 40843C and 408446.
     "DAT_004ae5a0": "unsigned int DAT_004ae5a0[9]",
     "DAT_004ae5c4": "unsigned int DAT_004ae5c4[9]",
-    # Player colors, palette lookup data and team colors.
-    "DAT_00481a60": "unsigned char DAT_00481a60[]",
+    # Palette lookup data and team colors.
     "DAT_004aeb20": "unsigned int DAT_004aeb20[]",
     "DAT_004aef24": "unsigned int DAT_004aef24[]",
     # Sound indices selected by CBulanek at 4166B0, 416670 and 416690.
@@ -196,8 +166,7 @@ DECLARATIONS = {
     "DAT_004af90c": "unsigned int DAT_004af90c[6]",
     # Left edges of the four player panels.
     "DAT_004af924": "int DAT_004af924[4]",
-    # Level-script and script class descriptors.
-    "DAT_004b3488": "ClassRegEntry DAT_004b3488",
+    # Script class descriptor.
     "DAT_004b82dc": "ClassRegEntry DAT_004b82dc",
     # Class ID 1 at 47C726 and interface registries constructed by 42E8F0.
     "DAT_004b7bfc": "ClassRegEntry DAT_004b7bfc",
@@ -212,8 +181,6 @@ DECLARATIONS = {
     "DAT_004b3768": "ClassRegEntry DAT_004b3768",
     "DAT_004b3804": "ClassRegEntry DAT_004b3804",
     "DAT_004b7c40": "CDSClassRegistry DAT_004b7c40",
-    # Localized UI strings used by CSetupDlg, CTcpIpConfig and CSessionList.
-    "PTR_PTR_004afbbc": "const wchar_t** PTR_PTR_004afbbc",
     # Application instance and main window passed to DirectInput.
     "DAT_004b3b18": "HINSTANCE DAT_004b3b18",
     "DAT_004b3b1c": "HWND DAT_004b3b1c",
@@ -221,7 +188,6 @@ DECLARATIONS = {
     "DAT_004b3b88": "CDSView* DAT_004b3b88",
     "DAT_004b3b8c": "CDSView* DAT_004b3b8c",
     "DAT_004b3b90": "CDSView* DAT_004b3b90",
-    "DAT_004b3b94": "CDSView* DAT_004b3b94",
     # Display bounds and the windowed-mode configuration key.
     "DAT_004b3b9c": "CDSRect DAT_004b3b9c",
     "PTR_u_Windowed_004afc9c": "const wchar_t* PTR_u_Windowed_004afc9c",
@@ -316,13 +282,20 @@ def main():
 
     obj_dir = Path(args.dir)
     out_path = Path(args.out)
-    # Older exports treated ATL::_AtlGetThreadACP as a data label.
-    # volumeImages replaces DAT_004aea34.
-    # CAdvertising owns registration, CGaming.cpp supplies effectsBank and
-    # IDSSubject.cpp supplies subjectInterface.
-    # Image and video source IDs live inside their registries at offset 4.
-    defined = {"LAB_004288eb", "DAT_004aea34", "DAT_004b36cc", "DAT_004b3730", "DAT_004b7c30",
-               "DAT_004b826c", "DAT_004b8370"}
+    # Labels in older delinker exports that now have native owners or SDK names.
+    defined = {
+        "DAT_00481a60", "DAT_004827f4", "DAT_00486cf0", "DAT_00486d00",
+        "DAT_00486d10", "DAT_00486d20", "DAT_00486d30", "DAT_00486d40",
+        "DAT_00486d50", "DAT_00486d60", "DAT_00486d70", "DAT_0048af54",
+        "DAT_0049efd8", "DAT_004aea34", "DAT_004b343c", "DAT_004b3488",
+        "DAT_004b34e8", "DAT_004b36cc", "DAT_004b372c", "DAT_004b3730",
+        "DAT_004b3880", "DAT_004b3928", "DAT_004b3ab4", "DAT_004b3b34",
+        "DAT_004b3b94", "DAT_004b7c30", "DAT_004b7c58", "DAT_004b7c60",
+        "DAT_004b7c80", "DAT_004b7c98", "DAT_004b7ce8", "DAT_004b7d60",
+        "DAT_004b826c", "DAT_004b8370", "DAT_004b853c", "DAT_004b8574",
+        "DAT_004b8590", "LAB_004288eb", "PTR_DAT_004ae7a8", "PTR_DAT_004af840",
+        "PTR_DAT_004aff3c", "PTR_PTR_004afbbc",
+    }
     referenced = defaultdict(set)
     for p in sorted(obj_dir.glob("*.obj")):
         for name, sec, sc, _ in parse_obj(p):
