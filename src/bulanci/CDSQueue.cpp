@@ -140,6 +140,7 @@ void CDSQueue::DispatchOneEvent() {
 }
 // !FUNC 0x0042f460 END
 
+CDSQueue* DAT_004b7bf0;
 int IDSEventHandler::handlerCount;
 
 // !FUNC 0x0042f640 BEGIN

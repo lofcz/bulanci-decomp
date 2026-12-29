@@ -9,6 +9,17 @@ CDSClassRegistry* CDSClassRegistry::head;
 ClassRegEntry* ClassRegEntry::head;
 ClassRegEntry* ClassRegEntry::byId[LookupSize];
 
+// !FUNC 0x0047c810 BEGIN
+/* 47C810-47C828 00018 */
+// Registered in the interface list without a corresponding class link.
+static CDSClassRegistry unlinkedInterface(11);
+// !FUNC 0x0047c810 END
+
+// !FUNC 0x0047e690 BEGIN
+/* 47E690-47E691 00001 */
+// Generated exit callback for unlinkedInterface.
+// !FUNC 0x0047e690 END
+
 // !FUNC 0x0042e8f0 BEGIN
 /* 42E8F0-42E909 00019 */
 CDSClassRegistry::CDSClassRegistry(uint interfaceId) {
@@ -100,8 +111,7 @@ void* ClassRegEntry::InitializeByClassId(uint classId) {
 
     CDsString text;
     text.Assign(static_cast<long>(classId));
-    const wchar_t* message = text.Data() ? text.Data() : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afd18);
-    MessageBoxW(0, message, L"Text", 0);
+    MessageBoxW(0, text.c_str(), L"Text", 0);
     CDSSimpleException::CDSSimpleException_Throw(2, 4);
     return 0;
 }
