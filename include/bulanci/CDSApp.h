@@ -20,6 +20,8 @@ struct tWAVEFORMATEX {
 class CDSApp : public CDSView {
     friend class IDSBitmap;
     friend class CIcon;
+    friend class CBulPicture;
+    friend class CSpells;
     struct DirtyRectList {
         RECT* entries;
         int capacity;

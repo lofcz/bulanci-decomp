@@ -34,8 +34,3 @@ void CDSObject::CDSObject_ReleaseViaVtable() {
 /* 43B060-43B117 000B7 */
 uchar CDSObject::CDSDirectPlaySender_ctor(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0043b060 END
-
-// !FUNC 0x0043c7c0 BEGIN
-/* 43C7C0-43C89D 000DD */
-uint* CDSObject::CDSDirectSound_ctor(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0043c7c0 END
