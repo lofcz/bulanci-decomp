@@ -1,6 +1,16 @@
 #include "CExplosion.h"
+#include "CDSClassRegistry.h"
 #include "CGaming.h"
 #include "CMina.h"
+
+// !FUNC 0x0047be70 BEGIN
+ClassRegEntry explosionClass(0x817, &DAT_004b3768,
+    CExplosion::CreateObject);
+// !FUNC 0x0047be70 END
+
+// !FUNC 0x0047e310 BEGIN
+// Compiler-generated cleanup for explosionClass.
+// !FUNC 0x0047e310 END
 
 // !FUNC 0x0041aad0 BEGIN
 /* 41AAD0-41AB15 00045 */
@@ -10,7 +20,7 @@ CExplosion::CExplosion() {}
 // !FUNC 0x0041ab20 BEGIN
 /* 41AB20-41AB26 00006 */
 char** CExplosion::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b386c);
+    return reinterpret_cast<char**>(&explosionClass);
 }
 // !FUNC 0x0041ab20 END
 
@@ -50,7 +60,7 @@ bool CExplosion::DamageAtPoint(const CDSRect& area, CGameView* entities[], int c
 
 // !FUNC 0x0041be00 BEGIN
 /* 41BE00-41BE67 00067 */
-CExplosion* CExplosion::CreateObject() {
+void* CExplosion::CreateObject() {
     return new CExplosion;
 }
 // !FUNC 0x0041be00 END

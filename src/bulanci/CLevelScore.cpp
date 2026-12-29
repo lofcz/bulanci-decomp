@@ -1,9 +1,19 @@
 #include "CLevelScore.h"
+#include "CDSClassRegistry.h"
 #include "CScoreItem.h"
 #include "IDSStream.h"
 
 extern const wchar_t* defaultPlayerNames[];
 extern const int defaultKills[], defaultDeaths[];
+
+// !FUNC 0x0047b500 BEGIN
+ClassRegEntry levelScoreClass(0x813, &DAT_004b7cb8,
+    CLevelScore::CreateObject);
+// !FUNC 0x0047b500 END
+
+// !FUNC 0x0047dff0 BEGIN
+// Compiler-generated cleanup for levelScoreClass.
+// !FUNC 0x0047dff0 END
 
 // !FUNC 0x00408fd0 BEGIN
 /* 408FD0-408FE9 00019 */
@@ -25,7 +35,7 @@ void CLevelScore::Deserialize(IDSStream* stream) {
 // !FUNC 0x00409310 BEGIN
 /* 409310-409316 00006 */
 char** CLevelScore::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b34d4);
+    return reinterpret_cast<char**>(&levelScoreClass);
 }
 // !FUNC 0x00409310 END
 
@@ -47,7 +57,7 @@ void CLevelScore::Serialize(IDSStream* stream) {
 
 // !FUNC 0x004099f0 BEGIN
 /* 4099F0-409A31 00041 */
-CLevelScore* CLevelScore::Create() {
+void* CLevelScore::CreateObject() {
     return new CLevelScore;
 }
 // !FUNC 0x004099f0 END

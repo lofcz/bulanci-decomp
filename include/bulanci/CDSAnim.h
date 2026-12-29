@@ -60,7 +60,7 @@ public:
     virtual void OnFrameTime(CDSImage::Raster* image, uint time);
     // !DECL 0x004392a0 END
     // !DECL 0x00439680 BEGIN
-    static CDSAnim* CreateObject();
+    static void* CreateObject();
     // !DECL 0x00439680 END
 	// !DECL 0x00439470 BEGIN
 	/* 439470 */ CDSAnim();

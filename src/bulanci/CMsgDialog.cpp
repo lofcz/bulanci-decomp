@@ -1,11 +1,21 @@
 #include "CMsgDialog.h"
+#include "CDSClassRegistry.h"
 #include "CButton.h"
 #include "CStaticText.h"
+
+// !FUNC 0x0047b5c0 BEGIN
+ClassRegEntry messageDialogClass(0x7e5, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c),
+    CMsgDialog::CreateObject);
+// !FUNC 0x0047b5c0 END
+
+// !FUNC 0x0047e030 BEGIN
+// Compiler-generated cleanup for messageDialogClass.
+// !FUNC 0x0047e030 END
 
 // !FUNC 0x0040b760 BEGIN
 /* 40B760-40B766 00006 */
 char** CMsgDialog::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3524);
+    return reinterpret_cast<char**>(&messageDialogClass);
 }
 // !FUNC 0x0040b760 END
 
@@ -40,7 +50,7 @@ CMsgDialog::CMsgDialog(CDsString message, uint choice)
 
 // !FUNC 0x0040e780 BEGIN
 /* 40E780-40E80D 0008D */
-CMsgDialog* CMsgDialog::CMsgDialog_Allocate() {
+void* CMsgDialog::CreateObject() {
     return new CMsgDialog;
 }
 // !FUNC 0x0040e780 END

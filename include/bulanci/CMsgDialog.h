@@ -18,7 +18,7 @@ public:
 	/* 40BE80 */ CMsgDialog(CDsString message, uint choice);
 	// !DECL 0x0040be80 END
 	// !DECL 0x0040e780 BEGIN
-	/* 40E780 */ static CMsgDialog* CMsgDialog_Allocate();
+	/* 40E780 */ static void* CreateObject();
 	// !DECL 0x0040e780 END
 };
 

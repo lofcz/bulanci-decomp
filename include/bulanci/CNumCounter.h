@@ -45,7 +45,7 @@ public:
     /* 427740 */ void CNumCounter_Render(uchar param_1);
     // !DECL 0x00427740 END
     // !DECL 0x00427a80 BEGIN
-    static CNumCounter* CreateObject();
+    static void* CreateObject();
     // !DECL 0x00427a80 END
     // !DECL 0x00427af0 BEGIN
     // !DECL 0x00427af0 END

@@ -1,6 +1,25 @@
 #include "CNumCounter.h"
+#include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include <math.h>
+
+// !FUNC 0x0047c290 BEGIN
+ClassRegEntry numCounterClass(0x7f5, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac),
+    CNumCounter::CreateObject);
+// !FUNC 0x0047c290 END
+
+// !FUNC 0x0047e490 BEGIN
+// Compiler-generated cleanup for numCounterClass.
+// !FUNC 0x0047e490 END
+
+// !FUNC 0x0047c2c0 BEGIN
+CDSInterfaceLink numCounterUpdated(&numCounterClass, &DAT_004b7c40,
+    CastClassInterface<CNumCounter, IDSUpdated>);
+// !FUNC 0x0047c2c0 END
+
+// !FUNC 0x0047e4a0 BEGIN
+// Compiler-generated cleanup for numCounterUpdated.
+// !FUNC 0x0047e4a0 END
 
 // !FUNC 0x00427020 BEGIN
 /* 427020-427092 00072 */
@@ -68,7 +87,7 @@ CNumCounter::CNumCounter() {}
 // !FUNC 0x004273e0 BEGIN
 /* 4273E0-4273E6 00006 */
 char** CNumCounter::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3a44);
+    return reinterpret_cast<char**>(&numCounterClass);
 }
 // !FUNC 0x004273e0 END
 
@@ -93,7 +112,7 @@ void CNumCounter::CNumCounter_Render(uchar param_1) { STUB_BODY(); }
 // !FUNC 0x00427740 END
 
 // !FUNC 0x00427a80 BEGIN
-CNumCounter* CNumCounter::CreateObject() {
+void* CNumCounter::CreateObject() {
     return new CNumCounter;
 }
 // !FUNC 0x00427a80 END

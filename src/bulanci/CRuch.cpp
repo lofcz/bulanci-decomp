@@ -1,6 +1,25 @@
 #include "CRuch.h"
+#include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "Runtime.h"
+
+// !FUNC 0x0047c0e0 BEGIN
+ClassRegEntry ruchClass(0x7d2, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac),
+    CRuch::CreateObject);
+// !FUNC 0x0047c0e0 END
+
+// !FUNC 0x0047e400 BEGIN
+// Compiler-generated cleanup for ruchClass.
+// !FUNC 0x0047e400 END
+
+// !FUNC 0x0047c110 BEGIN
+CDSInterfaceLink ruchUpdated(&ruchClass, &DAT_004b7c40,
+    CastClassInterface<CRuch, IDSUpdated>);
+// !FUNC 0x0047c110 END
+
+// !FUNC 0x0047e410 BEGIN
+// Compiler-generated cleanup for ruchUpdated.
+// !FUNC 0x0047e410 END
 
 // !FUNC 0x00423c20 BEGIN
 /* 423C20-423D00 000E0 */
@@ -22,7 +41,7 @@ CRuch::CRuch() {
 // !FUNC 0x00423d00 BEGIN
 /* 423D00-423D06 00006 */
 char** CRuch::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3950);
+    return reinterpret_cast<char**>(&ruchClass);
 }
 // !FUNC 0x00423d00 END
 
@@ -83,7 +102,7 @@ void CRuch::SetEnabled(bool enabled) {
 
 // !FUNC 0x00424430 BEGIN
 /* 424430-424497 00067 */
-CRuch* CRuch::CreateObject() {
+void* CRuch::CreateObject() {
     return new CRuch;
 }
 // !FUNC 0x00424430 END

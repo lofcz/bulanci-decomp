@@ -16,7 +16,7 @@ public:
 	/* 41B250 */ bool DamageAtPoint(const CDSRect& area, CGameView* entities[], int count, bool closeRange, int direction);
 	// !DECL 0x0041b250 END
 	// !DECL 0x0041be00 BEGIN
-	/* 41BE00 */ static CExplosion* CreateObject();
+	/* 41BE00 */ static void* CreateObject();
 	// !DECL 0x0041be00 END
 	// !DECL 0x0041ce30 BEGIN
 	/* 41CE30 */ CExplosion(const RECT* source, uchar owner);

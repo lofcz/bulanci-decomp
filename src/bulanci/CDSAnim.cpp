@@ -1,6 +1,37 @@
 #include "CDSAnim.h"
+#include "CDSClassRegistry.h"
 #include "Runtime.h"
 #include "CDSFlxFile.h"
+
+// !FUNC 0x0047d670 BEGIN
+CDSClassRegistry DAT_004b8304(0x13);
+// !FUNC 0x0047d670 END
+
+// !FUNC 0x0047ebb0 BEGIN
+// Compiler-generated cleanup for DAT_004b8304.
+// !FUNC 0x0047ebb0 END
+
+// !FUNC 0x0047d6f0 BEGIN
+ClassRegEntry dsAnimClass(0x33, reinterpret_cast<ClassRegEntry*>(&DAT_004b830c),
+    CDSAnim::CreateObject);
+// !FUNC 0x0047d6f0 END
+
+// !FUNC 0x0047ebe0 BEGIN
+// Compiler-generated cleanup for dsAnimClass.
+// !FUNC 0x0047ebe0 END
+
+// !FUNC 0x0047d720 BEGIN
+CDSInterfaceLink dsAnimInterface(&dsAnimClass, &DAT_004b8304,
+    CastClassInterface<CDSAnim, IDSAnim>);
+// !FUNC 0x0047d720 END
+
+// !FUNC 0x0047ebf0 BEGIN
+// Compiler-generated cleanup for dsAnimInterface.
+// !FUNC 0x0047ebf0 END
+
+// !FUNC 0x00438f10 BEGIN
+// CastClassInterface adjusts a non-null CDSAnim to its IDSAnim base.
+// !FUNC 0x00438f10 END
 
 // !FUNC 0x0040b830 BEGIN
 uchar* IDSAnim::GetInterfaceTypeInfo() {
@@ -74,7 +105,7 @@ CDSAnim::CDSAnim() {
 // !FUNC 0x00439510 BEGIN
 /* 439510-439516 00006 */
 char** CDSAnim::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b832c);
+    return reinterpret_cast<char**>(&dsAnimClass);
 }
 // !FUNC 0x00439510 END
 
@@ -90,7 +121,7 @@ CDSAnim::CDSAnim(int x, int y, IDSVideoSource* source, int flags)
 // !FUNC 0x00439560 END
 
 // !FUNC 0x00439680 BEGIN
-CDSAnim* CDSAnim::CreateObject() {
+void* CDSAnim::CreateObject() {
     return new CDSAnim;
 }
 // !FUNC 0x00439680 END

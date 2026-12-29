@@ -37,7 +37,7 @@ public:
 	void SetEnabled(bool enabled);
 	// !DECL 0x00423ea0 END
 	// !DECL 0x00424430 BEGIN
-	/* 424430 */ static CRuch* CreateObject();
+	/* 424430 */ static void* CreateObject();
 	// !DECL 0x00424430 END
 };
 
