@@ -86,7 +86,8 @@ void CDSEasyMemStream::CDSEasyMemStream_EnsureCapacity(int required) {
     if (required <= capacity)
         return;
     if (!growth)
-        CDSSimpleException::CDSSimpleException_Throw(22, 25);
+        CDSSimpleException::CDSSimpleException_Throw(
+            CDSSimpleException::QueueOverflow, CDSSimpleException::Overflow);
     int newCapacity = (required + growth - 1) / growth * growth;
     if (!start) {
         buffer.resize(newCapacity);

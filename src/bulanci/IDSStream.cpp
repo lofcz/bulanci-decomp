@@ -63,7 +63,8 @@ void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback pr
         state.total = size;
         state.copied = 0;
         if (!progress(&state, context))
-            CDSSimpleException::CDSSimpleException_Throw(4, 6);
+            CDSSimpleException::CDSSimpleException_Throw(
+                CDSSimpleException::Cancelled, CDSSimpleException::OperationCancelled);
     }
     while (size) {
         uint count = size > sizeof(buffer) ? sizeof(buffer) : static_cast<uint>(size);
@@ -73,7 +74,8 @@ void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback pr
         if (progress) {
             state.copied += count;
             if (!progress(&state, context))
-                CDSSimpleException::CDSSimpleException_Throw(4, 6);
+                CDSSimpleException::CDSSimpleException_Throw(
+                    CDSSimpleException::Cancelled, CDSSimpleException::OperationCancelled);
         }
     }
 }
