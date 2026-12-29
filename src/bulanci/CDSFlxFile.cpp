@@ -8,7 +8,7 @@ CDSObject* CDSFlxFile::GetOwner() {
 }
 
 struct FlxHeader {
-    uint totalSize, maxFrameSize, firstFrameOffset;
+    uint totalSize, maxFrameSize, loopOffset;
     int colorKey;
     CDSImage::Point dimensions;
     int format;
@@ -17,9 +17,13 @@ struct FlxHeader {
 STATIC_ASSERT(sizeof(FlxHeader) == 0x24);
 
 #pragma pack(push, 1)
+struct FlxChunk;
+
 struct FlxFrame {
     uint size;
     uchar chunkCount;
+
+    FlxChunk* FirstChunk() { return reinterpret_cast<FlxChunk*>(this + 1); }
 };
 
 struct FlxChunk {
@@ -30,6 +34,7 @@ struct FlxChunk {
     uint size;
     uchar type;
 
+    uint DataSize() const { return size - sizeof(FlxChunk); }
     uchar* Data() { return reinterpret_cast<uchar*>(this + 1); }
     FlxChunk* Next() {
         return reinterpret_cast<FlxChunk*>(reinterpret_cast<uchar*>(this) + size);
@@ -47,29 +52,32 @@ struct FlxRegion {
 #pragma pack(pop)
 STATIC_ASSERT(sizeof(FlxFrame) == 5);
 STATIC_ASSERT(sizeof(FlxChunk) == 5);
+STATIC_ASSERT(sizeof(FlxMove) == 4);
 STATIC_ASSERT(sizeof(FlxRegion) == 5);
 
 static inline ushort ReadFlxWord(const uchar*& source) {
-    ushort value = static_cast<ushort>(source[0] | (source[1] << 8));
-    source += 2;
+    const ushort value = static_cast<ushort>(source[0] | (source[1] << 8));
+    source += sizeof(value);
     return value;
 }
 
 static inline void DecodeRun(int length, const uchar*& source, uchar*& dest) {
     if (length < 0) {
-        memcpy(dest, source, -length);
-        source -= length;
-        dest -= length;
+        const int literals = -length;
+        memcpy(dest, source, literals);
+        source += literals;
+        dest += literals;
     } else {
-        memset(dest, *source++, length + 1);
-        dest += length + 1;
+        const int copies = length + 1;
+        memset(dest, *source++, copies);
+        dest += copies;
     }
 }
 
 // !PROLOGUE END
 
 // !FUNC 0x0047cdd0 BEGIN
-ClassRegEntry flxFileClass(0x34, &objectClass, CDSFlxFile::CreateObject);
+ClassRegEntry flxFileClass(CDSFlxFile::ClassId, &objectClass, CDSFlxFile::CreateObject);
 // !FUNC 0x0047cdd0 END
 
 // !FUNC 0x0047e8b0 BEGIN
@@ -218,17 +226,18 @@ void CDSFlxFile::DecodeDeltaColor(size_t bytes, const uchar* source, void* desti
     done:
     }
 #else
+    enum { ExtendedSkip = 0xff, ExtendedLength = -128 };
     const uchar* end = source + bytes;
     uchar* dest = static_cast<uchar*>(destination);
     while (source < end) {
         uint skip = *source++;
-        if (skip == 0xff)
+        if (skip == ExtendedSkip)
             skip = ReadFlxWord(source);
         dest += skip;
         int length = static_cast<signed char>(*source++);
         if (!length)
             continue;
-        if (length == -128)
+        if (length == ExtendedLength)
             length = static_cast<short>(ReadFlxWord(source));
         DecodeRun(length, source, dest);
     }
@@ -375,14 +384,14 @@ void CDSFlxFile::Deserialize(IDSStream* source) {
 
     FlxHeader header;
     stream->ReadBytes(&header, sizeof(header));
-    bodyPosition = stream->TellPosition();
+    frameDataStart = stream->TellPosition();
     dimensions.x = header.dimensions.x;
     dimensions.y = header.dimensions.y;
     format = header.format;
     SetTiming(header.durationMs, header.frameCount);
-    dataSize = header.totalSize - sizeof(header);
-    firstFrameOffset = header.firstFrameOffset;
-    frameSize = header.maxFrameSize;
+    frameDataSize = header.totalSize - sizeof(header);
+    loopOffset = header.loopOffset;
+    maxFrameSize = header.maxFrameSize;
     colorKey = header.colorKey;
 }
 // !FUNC 0x00432ac0 END
@@ -390,9 +399,9 @@ void CDSFlxFile::Deserialize(IDSStream* source) {
 // !FUNC 0x00432b60 BEGIN
 void CDSFlxFile::CloseStream() {
     if (stream) {
-        buffer.allocate(dataSize);
-        stream->Seek(bodyPosition, IDSStream::SeekFromStart);
-        stream->ReadBytes(buffer.get(), dataSize);
+        frameData.allocate(frameDataSize);
+        stream->Seek(frameDataStart, IDSStream::SeekFromStart);
+        stream->ReadBytes(frameData.get(), frameDataSize);
         stream.Clear();
     }
 }
@@ -410,26 +419,26 @@ IDSImage* CDSFlxFile::CreateBoundClone() {
 void CDSFlxFile::DecodeFrame(uint* cursor, IDSImage* image) {
     FlxFrame* frame;
     if (stream) {
-        stream->Seek(bodyPosition + *cursor, IDSStream::SeekFromStart);
+        stream->Seek(frameDataStart + *cursor, IDSStream::SeekFromStart);
         uint size;
         stream->ReadBytes(&size, sizeof(size));
-        if (!buffer.get())
-            buffer.allocate(frameSize);
-        frame = reinterpret_cast<FlxFrame*>(buffer.get());
+        if (!frameData.get())
+            frameData.allocate(maxFrameSize);
+        frame = reinterpret_cast<FlxFrame*>(frameData.get());
         frame->size = size;
         stream->ReadBytes(&frame->chunkCount, size - sizeof(size));
     } else {
-        frame = reinterpret_cast<FlxFrame*>(buffer.get() + *cursor);
+        frame = reinterpret_cast<FlxFrame*>(frameData.get() + *cursor);
     }
 
     const uint frameOffset = *cursor;
     bool dirty = false;
     IDSImage::Point delta;
     uchar chunksLeft = frame->chunkCount;
-    FlxChunk* chunk = reinterpret_cast<FlxChunk*>(frame + 1);
+    FlxChunk* chunk = frame->FirstChunk();
     while (chunksLeft--) {
         uchar* data = chunk->Data();
-        const uint bytes = chunk->size - sizeof(FlxChunk);
+        const uint bytes = chunk->DataSize();
         switch (chunk->type) {
         case FlxChunk::RleColor:
             DecodeRleColor(bytes, data, image->GetColorPlane());
@@ -482,8 +491,8 @@ void CDSFlxFile::DecodeFrame(uint* cursor, IDSImage* image) {
 
     if (frameOffset == *cursor) {
         *cursor += frame->size;
-        if (*cursor >= dataSize)
-            *cursor = firstFrameOffset;
+        if (*cursor >= frameDataSize)
+            *cursor = loopOffset;
     }
 }
 // !FUNC 0x00432c60 END

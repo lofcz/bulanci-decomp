@@ -36,6 +36,8 @@ class CDSDsmFile : public CDSObject, public IDSVideoSource,
     CDynPtrArray cursors;
 
 public:
+    enum { ClassId = 0x4c };
+
     virtual CDSObject* GetOwner() { return this; }
     virtual void CloseStream() {}
     virtual void GetSourceInfo() {}

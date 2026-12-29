@@ -7,7 +7,7 @@
 // !PROLOGUE END
 
 // !FUNC 0x0047c300 BEGIN
-ClassRegEntry dsmClass(0x4c, &objectClass, CDSDsmFile::CreateObject);
+ClassRegEntry dsmClass(CDSDsmFile::ClassId, &objectClass, CDSDsmFile::CreateObject);
 // !FUNC 0x0047c300 END
 
 // !FUNC 0x0047e4c0 BEGIN
