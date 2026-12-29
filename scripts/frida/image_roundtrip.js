@@ -4,7 +4,7 @@
 // image references, palette conversions and rendering belong to that game.
 if (Process.arch !== "ia32") throw Error("expected the x86 game");
 const base = Process.mainModule.base;
-const address = key => base.add(sites[key] - 0x400000);
+const address = key => base.add(sites[key]);
 const factory = key => new NativeFunction(address(key), "pointer", [], {traps: "none"});
 const method = (site, result, ...types) =>
     new NativeFunction(site, result, ["pointer", ...types], {abi: "thiscall", traps: "none"});
@@ -14,6 +14,11 @@ function invoke(object, slot, result, types, ...args) {
 }
 const checkedCast = method(address("cast"), "pointer", "uint");
 const createImage = factory("image"), createFont = factory("font"), createStream = factory("stream");
+const createFlx = factory("flx"), createPlayer = factory("player"), createJpeg = factory("jpeg");
+const addTrack = method(address("addTrack"), "void", "pointer");
+const selectTrack = method(address("selectTrack"), "void", "int", "char");
+const begin = method(address("begin"), "void");
+const advance = method(address("advance"), "void");
 const init = method(address("init"), "void", "int", "int");
 const buffer = method(address("buffer"), "pointer");
 const allocate = method(address("allocate"), "void", "int", "int", "int", "int", "int");
@@ -45,30 +50,100 @@ function sampleText(font, target, width, top) {
     return [0, 4, 8, 12].map(offset => bounds.add(offset).readS32());
 }
 
-function roundTrip(id, isFont, source, size, captures) {
-    const owner = isFont ? createFont() : createImage();
-    const image = checkedCast(owner, 13);
-    const serial = checkedCast(owner, 6);
-    const target = checkedCast(createImage(), 13);
-    const input = createStream(), output = createStream();
+function deserialize(owner, source, size) {
+    const input = createStream();
     init(input, size, 0);
-    init(output, size, 0);
-    const reader = checkedCast(input, 7), writer = checkedCast(output, 7);
+    const reader = checkedCast(input, 7);
     try {
         invoke(reader, 5, "void", ["pointer", "uint"], source, size);
         invoke(reader, 10, "void", ["int64", "int"], int64(0), 0);
-        invoke(serial, 4, "void", ["pointer"], reader);
-        if (invoke(reader, 8, "int64", []).toNumber() !== size)
+        invoke(checkedCast(owner, 6), 4, "void", ["pointer"], reader);
+        return invoke(reader, 8, "int64", []).toNumber();
+    } finally {
+        // The FLX source retains its own reference until CloseStream.
+        invoke(reader, 2, "void", []);
+    }
+}
+
+function play(id, source, size, captures) {
+    const file = createFlx(), player = createPlayer();
+    const video = checkedCast(file, 14), target = checkedCast(createImage(), 13);
+    try {
+        const header = deserialize(file, source, size);
+        if (header !== 36 || source.readU32() !== size)
+            throw Error("invalid FLX header");
+        addTrack(player, video);
+        selectTrack(player, 0, 0);
+        const entry = player.add(0x1c).readPointer();
+        const image = player.add(0x30).readPointer();
+        const width = image.add(4).readS32(), height = image.add(8).readS32();
+        const format = image.add(12).readS32(), stride = image.add(16).readS32();
+        const last = video.add(20).readU32(), loop = source.add(8).readU32();
+        if (!entry.add(4).readPointer().equals(video) || !last || format !== 3 ||
+                image.add(52).readS32() !== 256 || stride !== width)
+            throw Error("unexpected video track or pixel format");
+        // CBulanek::OnShow installs the team palette. Embedded palette chunks
+        // update it in place, while other tracks retain the supplied colors.
+        const palette = image.add(28).readPointer();
+        teamColors(palette, 0);
+        fill(palette.add(1024), 0x31, stride * height);
+        const rows = height + 4, bounds = box(2, 2, width + 2, height + 2);
+        allocate(target, width + 4, rows, 4, 0, -1);
+        const pitch = target.add(16).readS32(), pixels = target.add(28).readPointer();
+        const frames = [];
+        let next = 0;
+        // Play the full stream, then the frame at the loop point and a restart.
+        for (let i = 0; i <= last + 2; ++i) {
+            if (i === last + 2) next = 0;
+            const length = source.add(header + next).readU32();
+            if (length < 5 || next + header + length > size)
+                throw Error("invalid frame " + i);
+            next += length;
+            if (i === last && header + next !== size)
+                throw Error("unexpected last frame");
+            if (header + next === size) next = loop;
+            // Hand the open stream off to the player's cache during playback.
+            if (i === (last >> 1) + 1) invoke(video, 4, "void", []);
+            if (i === 0 || i === last + 2) begin(player);
+            else advance(player);
+            if (entry.readU32() !== next)
+                throw Error("cursor differs at frame " + i);
+            fill(pixels, 0x31, pitch * rows);
+            blit(target, bounds, image, NULL, NULL);
+            captures.write(pixels.readByteArray(pitch * rows));
+            frames.push([player.add(0x38).readU32(), next, image.add(24).readU8(),
+                         !image.add(32).readPointer().isNull()]);
+        }
+        return {id, width, height, rows, pitch, format, size, frames};
+    } finally {
+        for (const object of [target, video, player])
+            invoke(object, 2, "void", []);
+    }
+}
+
+function roundTrip(id, type, source, size, captures, encoded) {
+    const isFont = type === 54, isJpeg = type === 21;
+    const owner = isFont ? createFont() : isJpeg ? createJpeg() : createImage();
+    const image = checkedCast(owner, 13);
+    const serial = checkedCast(owner, 6);
+    const target = checkedCast(createImage(), 13);
+    const output = createStream();
+    init(output, size, isJpeg ? 4096 : 0);
+    const writer = checkedCast(output, 7);
+    try {
+        if (deserialize(owner, source, size) !== size)
             throw Error(id + " did not consume the full resource");
         const width = image.add(4).readS32(), height = image.add(8).readS32();
         const format = image.add(12).readS32(), stride = image.add(16).readS32();
         const colors = image.add(52).readS32();
         const bytes = stride * height + (format < 4 ? colors * 4 : 0);
         const mask = image.add(32).readPointer();
-        if (width <= 0 || height <= 0 || bytes <= 0 || bytes > size - 26 ||
+        if (width <= 0 || height <= 0 || bytes <= 0 || (isJpeg && format !== 5))
+            throw Error("invalid image dimensions or format");
+        if (!isJpeg && (bytes > size - 26 ||
                 compare(image.add(28).readPointer(), source.add(26), bytes) ||
                 mask.isNull() !== !source.add(25).readU8() ||
-                (!mask.isNull() && compare(mask, source.add(26 + bytes), width * height)))
+                (!mask.isNull() && compare(mask, source.add(26 + bytes), width * height))))
             throw Error(id + " palette, pixel or mask bytes differ after loading");
 
         // CBulPicture supplies its team's palette for indexed images stored
@@ -92,11 +167,20 @@ function roundTrip(id, isFont, source, size, captures) {
         captures.write(pixels.readByteArray(pitch * rows));
 
         invoke(serial, 5, "void", ["pointer"], writer);
-        if (invoke(writer, 7, "int64", []).toNumber() !== size || compare(buffer(output), source, size))
+        const written = invoke(writer, 7, "int64", []).toNumber();
+        if (isJpeg) {
+            // JPEG serialization is lossy. Compare the compressed outputs of the two games.
+            const data = buffer(output);
+            if (written < 4 || data.readU16() !== 0xd8ff || data.add(written - 2).readU16() !== 0xd9ff)
+                throw Error("incomplete JPEG");
+            encoded.write(data.readByteArray(written));
+        } else if (written !== size || compare(buffer(output), source, size)) {
             throw Error(id + " differs after rendering and serialization");
-        return {id, isFont, width, height, rows, pitch, format, size, mask: !mask.isNull(), text, variants};
+        }
+        return {id, isFont, isJpeg, width, height, rows, pitch, format, size, written,
+                mask: !mask.isNull(), text, variants};
     } finally {
-        for (const object of [reader, writer, target, image])
+        for (const object of [writer, target, image])
             invoke(object, 2, "void", []);
     }
 }
@@ -110,13 +194,15 @@ const hook = Interceptor.attach(address("render"), {
         const input = Memory.alloc(records.byteLength);
         input.writeByteArray(records);
         const captures = new File("renders.raw", "wb");
+        const encoded = new File("encoded.bin", "wb");
         const results = [];
         try {
             for (let i = 0; i < records.byteLength; ) {
                 const header = input.add(i);
                 const id = header.readU32(), type = header.add(4).readU32(), size = header.add(8).readU32();
                 try {
-                    results.push(roundTrip(id, type === 54, header.add(12), size, captures));
+                    results.push(type === 52 ? play(id, header.add(12), size, captures) :
+                        roundTrip(id, type, header.add(12), size, captures, encoded));
                 } catch (error) {
                     throw Error("resource " + id + " failed: " + error.stack);
                 }
@@ -124,6 +210,7 @@ const hook = Interceptor.attach(address("render"), {
             }
         } finally {
             captures.close();
+            encoded.close();
         }
         send(results);
     }

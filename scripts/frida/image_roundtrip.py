@@ -1,7 +1,7 @@
-"""Replay all embedded CDSImage and CDSFont resources in both game executables.
+"""Replay embedded images, JPEGs, fonts and FLX animations in both executables.
 
 Run python scripts/frida/image_roundtrip.py after python scripts/build_game.py.
-The metadata and concatenated RGB565 surfaces go under build/verify/images.
+The metadata, RGB565 frames and re-encoded JPEGs go under build/verify/images.
 """
 
 import argparse
@@ -10,7 +10,6 @@ import json
 import os
 from pathlib import Path
 import queue
-import re
 import shutil
 import struct
 import subprocess
@@ -23,27 +22,18 @@ SITES = {
     "cast": 0x42e9f0, "stream": 0x430c50, "init": 0x430d60, "buffer": 0x430a70,
     "image": 0x437290, "font": 0x437560, "allocate": 0x436f40, "blit": 0x4368d0,
     "layout": 0x4375e0, "render": 0x42bc00, "teamColors": 0x413c50,
+    "jpeg": 0x432070, "flx": 0x432a50, "player": 0x439f50, "addTrack": 0x439e00,
+    "selectTrack": 0x439eb0, "begin": 0x439b40, "advance": 0x4399b0,
 }
 
 
 def addresses(image, linker_map):
-    table = linker_map.read_text(encoding="latin1")
-    header, = struct.unpack_from("<I", image, 60)
-    timestamp, = struct.unpack_from("<I", image, header + 8)
-    stamp = re.search(r"Timestamp is ([0-9a-fA-F]+)", table)
-    if not stamp or int(stamp[1], 16) != timestamp:
-        raise ValueError("the linker map and executable have different timestamps")
+    import native_registration
+
+    locations = native_registration.symbols(image, linker_map)
     manifest = ROOT / "config/bulanci/matches.jsonl"
     symbols = {int(row["va"], 16): row["symbol"] for row in map(json.loads, manifest.read_text().splitlines())}
-    sites = {symbols[va]: key for key, va in SITES.items()}
-    result = {}
-    for line in table.splitlines():
-        fields = line.split()
-        if len(fields) >= 4 and fields[1] in sites:
-            result[sites[fields[1]]] = int(fields[2], 16)
-    if result.keys() != SITES.keys():
-        raise ValueError(f"unresolved methods {SITES.keys() - result.keys()}")
-    return result
+    return {key: locations[symbols[va]] for key, va in SITES.items()}
 
 
 def extract(image):
@@ -55,7 +45,8 @@ def extract(image):
     records = bytearray()
     ids = []
     for header in headers:
-        if header.class_id not in (pack.CLASS_BITMAP_SPECIAL, pack.CLASS_FONT):
+        if header.class_id not in (pack.CLASS_BITMAP_SPECIAL, pack.CLASS_FONT,
+                                   pack.CLASS_BITMAP_JPEG, pack.CLASS_BITMAP_SPRITE):
             continue
         blob = pack._slice_resource(header, data)
         records.extend(struct.pack("<III", header.id, header.class_id, len(blob)))
@@ -97,18 +88,39 @@ def probe(work):
 def compare(output, ids):
     original, built = output / "reference", output / "native"
     rows = json.loads((original / "results.json").read_text())
-    if rows != json.loads((built / "results.json").read_text()) or [x["id"] for x in rows] != ids:
-        raise ValueError("resource metadata or text bounds differ")
+    native = json.loads((built / "results.json").read_text())
+    if any([row["id"] for row in records] != ids for records in (rows, native)):
+        raise ValueError("resource identifiers differ")
+    for row, rebuilt in zip(rows, native):
+        if row != rebuilt:
+            raise ValueError(f"resource {row['id']} metadata or playback state differs")
+    animations = [row for row in rows if "frames" in row]
+    images = [row for row in rows if "frames" not in row and not row["isJpeg"]]
+    jpegs = [row for row in rows if row.get("isJpeg")]
+    if not (images and jpegs and animations):
+        raise ValueError("missing image, JPEG or animation resources")
+    encoded = (original / "encoded.bin").read_bytes()
+    if len(encoded) != sum(x["written"] for x in jpegs) or encoded != (built / "encoded.bin").read_bytes():
+        raise ValueError("JPEG bitstreams differ")
     with (original / "renders.raw").open("rb") as a, (built / "renders.raw").open("rb") as b:
         for row in rows:
             size = row["rows"] * row["pitch"]
-            expected, actual = a.read(size), b.read(size)
-            if len(expected) != size or len(actual) != size:
-                raise ValueError(f"truncated output for {row['id']}")
-            if expected != actual:
-                offset = next(i for i, pair in enumerate(zip(expected, actual)) if pair[0] != pair[1])
-                y, x = divmod(offset, row["pitch"])
-                raise ValueError(f"resource {row['id']} differs at ({x // 2}, {y})")
+            visible = False
+            for frame in range(len(row["frames"]) if "frames" in row else 1):
+                expected, actual = a.read(size), b.read(size)
+                if len(expected) != size or len(actual) != size:
+                    raise ValueError(f"truncated output for {row['id']}")
+                if expected != actual:
+                    offset = next(i for i, pair in enumerate(zip(expected, actual)) if pair[0] != pair[1])
+                    y, x = divmod(offset, row["pitch"])
+                    raise ValueError(f"resource {row['id']} frame {frame} differs at ({x // 2}, {y})")
+                if not frame:
+                    first = expected
+                visible = visible or bool(actual.strip(b"\x31"))
+            if "frames" in row:
+                if not visible or first != actual:
+                    raise ValueError(f"empty track or restart mismatch in {row['id']}")
+                continue
             span = (row["height"] + 4) * row["pitch"]
             pictures = {actual[i * span:(i + 1) * span] for i in range(row["variants"])}
             if len(pictures) != row["variants"] or any(not picture.strip(b"\x31") for picture in pictures):
@@ -119,11 +131,14 @@ def compare(output, ids):
                     raise ValueError(f"font {row['id']} produced no text")
         if a.read(1) or b.read(1):
             raise ValueError("extra rendered bytes")
-    fonts = sum(row["isFont"] for row in rows)
-    masks = sum(row["mask"] for row in rows)
-    print(f"{len(rows) - fonts} images, {masks} masks and {fonts} fonts round-tripped "
-          f"{sum(x['size'] for x in rows):,} bytes. "
-          f"All {sum(x['variants'] for x in rows)} RGB565 renders agree.")
+    fonts = sum(row["isFont"] for row in images)
+    masks = sum(row["mask"] for row in images)
+    print(f"{len(images) - fonts} images, {masks} masks and {fonts} fonts round-tripped "
+          f"{sum(x['size'] for x in images):,} bytes. "
+          f"All {sum(x['variants'] for x in images)} RGB565 renders agree.")
+    print(f"{len(jpegs)} JPEGs rendered and re-encoded to {len(encoded):,} identical bytes.")
+    frames = sum(len(row["frames"]) - 2 for row in animations)
+    print(f"{len(animations)} FLX tracks matched on {frames:,} frames, loops and restarts.")
 
 
 def main():
@@ -145,7 +160,8 @@ def main():
     records, ids = extract(reference)
     if extract(native)[0] != records:
         raise ValueError("the embedded image resources differ between executables")
-    for label, game, sites in (("reference", reference, SITES), ("native", native, mapped)):
+    original = {key: va - 0x400000 for key, va in SITES.items()}
+    for label, game, sites in (("reference", reference, original), ("native", native, mapped)):
         print(f"Starting {label}", flush=True)
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -158,7 +174,7 @@ def main():
                             leaf.winpath(Path(__file__)), "--probe"], cwd=work, check=True, env=env)
             destination = args.output / label
             destination.mkdir(parents=True, exist_ok=True)
-            for name in ("results.json", "options.json", "renders.raw"):
+            for name in ("results.json", "options.json", "renders.raw", "encoded.bin"):
                 shutil.copyfile(work / name, destination / name)
     compare(args.output, ids)
 
