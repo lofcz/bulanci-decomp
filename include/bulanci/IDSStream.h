@@ -79,6 +79,7 @@ public:
 
     T* operator->() const { return stream; }
     operator T*() const { return stream; }
+    bool operator!() const { return stream == 0; }
     void operator=(T* value) { stream = value; }
     void Reset(T* value) {
         if (stream)

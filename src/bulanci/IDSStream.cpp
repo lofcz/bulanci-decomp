@@ -44,8 +44,8 @@ void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback pr
 
 // !FUNC 0x004302e0 BEGIN
 /* 4302E0-430353 00073 */
-void _Globals::ThrowStreamErrorNoReturn(uint error, void* context, uint code) {
-    throw new CDSStreamException(error, static_cast<IDSStream*>(context), code);
+void _Globals::ThrowStreamErrorNoReturn(uint error, IDSStream* stream, uint code) {
+    throw new CDSStreamException(error, stream, code);
 }
 // !FUNC 0x004302e0 END
 
