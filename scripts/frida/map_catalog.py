@@ -97,10 +97,17 @@ def inspect(data, start=0):
         elif header.class_id == pack.CLASS_SCRIPT:
             levels.append(dict(key=header.id, **describe(read(offset, header.size))))
     eligible = bool(start or (sign and sign["encoding"] == "utf-16-le" and sign["date"] >= "2006-01-16"))
+    bitmaps = (pack.CLASS_BITMAP_JPEG, pack.CLASS_BITMAP_BMP, pack.CLASS_BITMAP_SPECIAL)
     return dict(sha256=hashlib.sha256(data).hexdigest(), bytes=len(data),
                 decoded=sum(len(block) for block in blocks if block is not None),
                 blocks=info.n_chunks, resources=len(headers), tag=tag, sign=sign,
+                graphics=[h.id for h in headers if h.class_id in bitmaps],
+                music=[h.id for h in headers if h.class_id == pack.CLASS_MP3],
                 errors=list(errors.values()), eligible=eligible, levels=levels)
+
+
+def map_files(directory):
+    return sorted(p for p in directory.iterdir() if p.suffix.lower() == ".eap" and p.is_file())
 
 
 def catalog(files):
@@ -177,7 +184,7 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "build/verify/map-catalog")
     parser.add_argument("--static", action="store_true", help="check the packs without running the game")
     args = parser.parse_args()
-    files = sorted(p for p in args.directory.iterdir() if p.suffix.lower() == ".eap" and p.is_file())
+    files = map_files(args.directory)
     if not files:
         parser.error("no EAP files found")
     packs = catalog(files)

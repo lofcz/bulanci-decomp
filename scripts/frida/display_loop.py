@@ -119,7 +119,7 @@ def run_process(work):
         js = (HERE / "display_loop.js").read_text()
         if options.get("network"):
             js += "\n" + (HERE / "display_network.js").read_text()
-        elif options["training"]:
+        elif options["training"] and not options.get("previews"):
             js += "\n" + (HERE / "display_training.js").read_text()
             if options.get("weapons"):
                 js += "\n" + (HERE / "display_weapons.js").read_text()
@@ -160,7 +160,10 @@ def run_process(work):
                 time.sleep(options.get("presentInterval", options["interval"]) / 1000)
                 script.post({"type": "captured"})
             data.append(state)
-            if not pixels or state["frame"] % 24 == 0:
+            checkpoint = not pixels or state["frame"] % 24 == 0
+            if options.get("previews"):
+                checkpoint = state.get("event") == "finished" or (pixels and state["frame"] % 24 == 0)
+            if checkpoint:
                 (work / "trace.json").write_text(json.dumps(data, indent=2))
     finally:
         try:
@@ -209,6 +212,9 @@ def compare(reference, candidate, options):
     if options.get("network"):
         from network_replay import verify_packets
         verify_packets(a, reference)
+    elif options.get("previews"):
+        from map_previews import verify_previews
+        verify_previews(a, options["previews"])
     elif options["training"]:
         stats = frames[-1]["gameplay"]
         if (not all(stats[key] for key in ("pressed", "held", "released")) or

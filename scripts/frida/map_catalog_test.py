@@ -44,11 +44,20 @@ class MapCatalogTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "chunk 1"):
             pack.decompress_container(raw, 0)
         result = catalog.inspect(raw)
+        self.assertEqual(result["graphics"], [2])
+        self.assertEqual(result["music"], [])
         self.assertEqual(result["decoded"], info.uncompressed_size - pack.CHUNK_SIZE)
         error, = result["errors"]
         self.assertEqual(error["block"], 1)
         self.assertEqual(error["resources"], [dict(key=2, classId=pack.CLASS_BITMAP_SPECIAL)])
         self.assertEqual(result["levels"], [dict(key=3, title="Dvě věže", version=7, guid="same")])
+
+    def test_music_and_images_keep_their_own_keys(self):
+        raw = bundle((12, pack.CLASS_BITMAP_JPEG, b""), (13, pack.CLASS_MP3, b""),
+                     (17, pack.CLASS_BITMAP_BMP, b""), (26, pack.CLASS_BITMAP_SPECIAL, b""))
+        result = catalog.inspect(raw)
+        self.assertEqual(result["music"], [13])
+        self.assertEqual(result["graphics"], [12, 17, 26])
 
     def test_invalid_boundaries(self):
         record = (1, pack.CLASS_SIGN, sign(16))

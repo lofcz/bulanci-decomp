@@ -80,6 +80,21 @@ if (config.training) {
     });
 }
 
+function selectTraining(window, start, lobby) {
+    function click(elapsed, x, y) {
+        const point = (y << 16) | x;
+        if (elapsed === 0) deliver(window, 0x200, 0, point);
+        if (elapsed === 10) deliver(window, 0x201, 1, point);
+        if (elapsed === 20) deliver(window, 0x202, 0, point);
+    }
+    if (!lobby) {
+        click(body - start - 75, 287, 198);
+        click(body - start - 142, 304, 529);
+    } else {
+        click(body - lobby - 80, 304, 529);
+    }
+}
+
 const training = config.training ? trainingSession() : null;
 if (config.clicks) {
     const actions = new Map(config.clicks);

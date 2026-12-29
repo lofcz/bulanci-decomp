@@ -106,22 +106,10 @@ function trainingSession() {
         }
     });
 
-    function click(window, elapsed, x, y) {
-        const point = (y << 16) | x;
-        if (elapsed === 0) deliver(window, 0x200, 0, point);
-        if (elapsed === 10) deliver(window, 0x201, 1, point);
-        if (elapsed === 20) deliver(window, 0x202, 0, point);
-    }
-
     function advance() {
         if (!start) return;
         const window = at("window").readPointer();
-        if (!lobby) {
-            click(window, body - start - 75, 287, 198); // one-player training
-            click(window, body - start - 142, 304, 529); // Next
-        } else if (!world) {
-            click(window, body - lobby - 80, 304, 529); // Start
-        }
+        if (!world) selectTraining(window, start, lobby);
         if (frames === config.frames && !closed) {
             closed = true;
             deliver(window, 0x10, 0, 0);

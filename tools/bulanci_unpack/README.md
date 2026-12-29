@@ -64,6 +64,16 @@ status even when the game can read the level description. The report lists
 the affected resource IDs. If several rows share a GUID, the lobby resolves
 each one to the last matching entry in its version-sorted table.
 
+To test the images in each editor map, run
+`python scripts/frida/map_previews.py path/to/maps`. The probe starts offline
+training with the original files and separates duplicate GUIDs into different
+sessions. It checks the selected file, the script key and every requested
+image, then compares the displayed loading screen and first arena frame in
+both builds. The probe records the script's music ID and passes zero to the
+game's music setter to skip loading the track. The captures and per-file
+hashes are under `build/verify/map-previews`. Use the catalog check above
+to test the integrity of all resources, including audio.
+
 ## Output layout
 
 ```
