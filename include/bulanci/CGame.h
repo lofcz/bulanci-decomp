@@ -8,6 +8,8 @@
 #include "CDsString.h"
 #include "IDSStream.h"
 #include "IDSSubject.h"
+#include "CBulanciConfigStore.h"
+#include "CLevelNameList.h"
 
 class IDSStream;
 class CDSRegisteredObject;
@@ -44,15 +46,6 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubjec
         uchar unknown08[4];
         uchar midGameStatus;
     };
-    struct Configuration {
-        SlotProfile defaults;
-        uchar unknown38[0x62 - 0x38];
-        uchar lobbySettings[0x86 - 0x62];
-        uchar field86;
-        uchar unknown87[0xaa - 0x87];
-        uchar** controlBindings;
-        uchar unknownAE[0xd8 - 0xae];
-    };
     struct RoundSettings {
         uchar gameType;
         uchar field19D;
@@ -82,7 +75,12 @@ class CGame : public CDSObject::VirtualBase, public IDSUpdated, public IDSSubjec
     STATIC_ASSERT(sizeof(ScriptMessage) == 4096);
 
     uchar gameType;
-    Configuration config;
+    CBulanciConfigStore config;
+    uchar unknownBA[2];
+    CLevelNameList levelNames;
+    CDsString level;
+    CBulanciConfigStore::Level* selectedLevel;
+    uchar unknownD4[4];
     uchar mode;
     uchar unknownD9;
     uchar slotCount;
@@ -144,11 +142,12 @@ public:
 	/* 412B60 */ void SendPlayerFire(uchar slot);
 	// !DECL 0x00412b60 END
     bool HasNetwork() const { return network != 0; }
-    uchar FirstLocalPlayer() const { return config.defaults.field5; }
-    uchar LocalPlayerCount() const { return config.defaults.field6; }
+    uchar FirstLocalPlayer() const { return config.firstLocalPlayer; }
+    uchar LocalPlayerCount() const { return config.localPlayerCount; }
     uchar PlayerCount() const { return mode; }
-    bool IsCommitted() const { return config.field86 != 0; }
-    uchar* LobbySettings() { return config.lobbySettings; }
+    bool IsCommitted() const { return config.committed != 0; }
+    CBulanciConfigStore& Settings() { return config; }
+    uchar* LobbySettings() { return config.options; }
     // !DECL 0x00412660 BEGIN
     /* 412660 */ uchar GetModeAndScoreLimit(uint& limit) const;
     // !DECL 0x00412660 END
@@ -164,8 +163,8 @@ public:
 	// !DECL 0x00414250 BEGIN
 	/* 414250 */ void SetCommStream(IDSStream* stream);
 	// !DECL 0x00414250 END
-    uchar ColorCount() const { return config.defaults.field6; }
-    uchar ChatColor() const { return config.defaults.field5; }
+    uchar ColorCount() const { return config.localPlayerCount; }
+    uchar ChatColor() const { return config.firstLocalPlayer; }
 	// !DECL 0x00412590 BEGIN
 	/* 412590 */ uchar GetPlayerMidGameStatus(uchar slot) const;
 	// !DECL 0x00412590 END
@@ -182,7 +181,7 @@ public:
 	/* 412B90 */ void SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSImage::Point* position);
 	// !DECL 0x00412b90 END
 	// !DECL 0x004125b0 BEGIN
-	/* 4125B0 */ bool IsPlayerAliveForLastMan(uchar slot) const;
+	/* 4125B0 */ bool HasReachedDeathLimit(uchar slot) const;
 	// !DECL 0x004125b0 END
 	// !DECL 0x004128f0 BEGIN
 	/* 4128F0 */ bool IsLocalPlayerSlot(uchar slot) const;

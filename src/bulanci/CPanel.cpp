@@ -8,7 +8,7 @@
 void CPanel::UpdatePlayerScore(uchar slot, bool animate) {
     if (slot < 4) {
         scores[slot]->SetValue(game->GetPlayerScoreForMode(slot), animate);
-        if (game->IsPlayerAliveForLastMan(slot) && eliminatedIndicators[slot])
+        if (game->HasReachedDeathLimit(slot) && eliminatedIndicators[slot])
             eliminatedIndicators[slot]->Show();
     }
 }

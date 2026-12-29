@@ -225,7 +225,7 @@ uchar CGame::CGame_FocusLobbyScroller(int param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x004125b0 BEGIN
 /* 4125B0-4125E1 00031 */
-bool CGame::IsPlayerAliveForLastMan(uchar slot) const {
+bool CGame::HasReachedDeathLimit(uchar slot) const {
     if (round.gameType == 2 && slot < 4)
         return players[slot].deathCount == static_cast<int>(round.scoreLimits[2]);
     return false;
@@ -235,17 +235,17 @@ bool CGame::IsPlayerAliveForLastMan(uchar slot) const {
 // !FUNC 0x004128f0 BEGIN
 /* 4128F0-41290E 0001E */
 bool CGame::IsLocalPlayerSlot(uchar slot) const {
-    return *players[slot].slotKey == config.defaults.key;
+    return *players[slot].slotKey == config.localPlayerId;
 }
 // !FUNC 0x004128f0 END
 
 // !FUNC 0x00412720 BEGIN
 /* 412720-41275A 0003A */
 void CGame::CGame_InitPlayerSlotFromDefaults(int index) {
-    slots[index].settings.field5 = config.defaults.field5;
-    slots[index].settings.field6 = config.defaults.field6;
-    slots[index].settings.profile = config.defaults.profile;
-    slots[index].settings.key = config.defaults.key;
+    slots[index].settings.field5 = config.firstLocalPlayer;
+    slots[index].settings.field6 = config.localPlayerCount;
+    slots[index].settings.profile = config.signature;
+    slots[index].settings.key = config.localPlayerId;
 }
 // !FUNC 0x00412720 END
 
@@ -263,7 +263,7 @@ void CGame::PrepareLobbySlots() {
         round.field19D = 1;
     for (uchar i = slotCount; i != 0; ) {
         if (CGame_GetSlotProfileByte(--i) < 11) {
-            config.field86 = 0;
+            config.committed = 0;
             return;
         }
     }
@@ -310,7 +310,7 @@ int CGame::CGame_FindScheduledEventIndexByKey(uchar high, uchar low) {
 // !FUNC 0x00413160 BEGIN
 /* 413160-41317C 0001C */
 uchar* CGame::CGame_GetControlBindingTable(uchar player) {
-    return config.controlBindings[players[player].profile];
+    return config.ProfileAt(players[player].profile)->keys;
 }
 // !FUNC 0x00413160 END
 
