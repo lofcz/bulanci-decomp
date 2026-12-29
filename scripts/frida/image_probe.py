@@ -1,11 +1,14 @@
 """Shared VC8 and Frida launcher for image codec tests."""
 
+import argparse
 import concurrent.futures
+import filecmp
 import hashlib
 import json
 import os
 from pathlib import Path
 import queue
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -67,25 +70,49 @@ def build(leaf, work, name, unit, methods, *, adapter=None, jobs=3):
                     *objects, f"{name}.obj", "kernel32.lib"], cwd=work, check=True)
 
 
+def linked_sites(image, linker_map, sites):
+    import check_matches
+    import native_registration
+
+    locations = native_registration.symbols(image, linker_map)
+    entries = check_matches.submissions()
+    # Imports of image_probe.h are shared by all codec adapters.
+    calls = {0x4b84f8: "_DAT_004b84f8", 0x434c20: None, 0x42bd70: None, 0x429930: None,
+             0x42bc00: None, 0x42a550: None, 0x42bae0: None, **sites}
+    return {va: locations[symbol or entries[va]["symbol"]] for va, symbol in calls.items()}
+
+
 def probe(name, pixel_size):
     import frida
     game = Path.cwd() / "bulanci.exe"
-    if hashlib.sha256(game.read_bytes()).hexdigest() != "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39":
-        raise ValueError("wrong reference build")
+    expected = "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39"
+    if Path("native.sha256").exists():
+        expected = Path("native.sha256").read_text()
+    if hashlib.sha256(game.read_bytes()).hexdigest() != expected:
+        raise ValueError("wrong game build")
     events = queue.Queue()
     pid = frida.spawn([str(game)], cwd=str(game.parent))
     try:
         session = frida.attach(pid)
         session.on("detached", lambda reason, *_: events.put(({"type": reason}, None)))
         js = (HERE / f"{name}.js").read_text()
+        if Path("sites.json").exists():
+            js = (HERE / "image_probe.js").read_text() + "\n" + js
         script = session.create_script("const dllPath = " + json.dumps(str(game.with_name(f"{name}.dll"))) + ";\n" + js)
         script.on("message", lambda event, data: events.put((event, data)))
         script.load()
         frida.resume(pid)
-        event, frame = events.get(timeout=90)
-        if event["type"] != "send" or not frame:
-            raise RuntimeError(event.get("stack", event))
-        info = event["payload"]
+        with Path("desktop.raw").open("wb") as screens:
+            while True:
+                event, frame = events.get(timeout=90)
+                if event["type"] != "send" or not frame:
+                    raise RuntimeError(event.get("stack", event))
+                info = event["payload"]
+                if not info.get("presented"):
+                    break
+                from dirty_rects import presented_frame
+                screens.write(presented_frame(Path("Xvfb_screen0"), info, frame))
+                script.post({"type": "captured"})
         if len(frame) != info["width"] * info["height"] * pixel_size:
             raise RuntimeError("incomplete image")
         (game.parent / "frame.raw").write_bytes(frame)
@@ -98,7 +125,7 @@ def probe(name, pixel_size):
             pass
 
 
-def run(script, unit, pixel_size, methods=None, prepare=None):
+def run(script, unit, pixel_size, methods=None, prepare=None, *, sites=None, extra_files=(), validate=None):
     entry = Path(script).resolve()
     name = entry.stem
     if os.name == "nt" and sys.argv[1:] == ["--probe"]:
@@ -106,20 +133,46 @@ def run(script, unit, pixel_size, methods=None, prepare=None):
         return
     sys.path.insert(0, str(ROOT / "scripts"))
     import match_leaf as leaf
+    parser = argparse.ArgumentParser(description="Compare an isolated VC8 codec with both games.")
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--native", type=Path, default=ROOT / "build/native/bulanci.exe")
+    options.add_argument("--isolated", action="store_true", help="run the original PE and probe DLL only")
+    parser.add_argument("--output", type=Path, default=ROOT / "build/verify")
+    args = parser.parse_args()
     os.environ.setdefault("WINEDEBUG", "-all")
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))
+    env = dict(os.environ, WINEPREFIX=str(runtime / "wine"), LIBGL_ALWAYS_SOFTWARE="1")
+    games = [("reference", leaf.reference_image(), None)]
+    if sites is not None and not args.isolated:
+        native = args.native.read_bytes()
+        games.append(("native", native, linked_sites(native, args.native.with_suffix(".map"), sites)))
     with tempfile.TemporaryDirectory() as tmp:
-        work = Path(tmp)
-        build(leaf, work, name, unit, methods or (), jobs=2)
-        original = leaf.reference_image()
-        (work / "bulanci.exe").write_bytes(original)
-        if prepare:
-            prepare(original, work)
-        env = dict(os.environ, WINEPREFIX=str(runtime / "wine"), LIBGL_ALWAYS_SOFTWARE="1")
-        subprocess.run(["flock", "-o", str(runtime / "trace.lock"), "xvfb-run", "-a", "-s",
-                        "-screen 0 1024x768x16", "wine", str(runtime / "python.exe"), "-B",
-                        leaf.winpath(entry), "--probe"], cwd=work, check=True, env=env)
-        output = ROOT / "build/verify"
-        output.mkdir(parents=True, exist_ok=True)
-        for suffix in ("raw", "json"):
-            (output / f"{name.removesuffix('_codec')}-frame.{suffix}").write_bytes((work / f"frame.{suffix}").read_bytes())
+        root = Path(tmp)
+        build(leaf, root, name, unit, methods or (), jobs=2)
+        reference = root / "reference"
+        for label, game, mapped in games:
+            work = root / label
+            work.mkdir()
+            digest = hashlib.sha256(game).hexdigest()
+            print(f"{label} SHA-256 {digest}", flush=True)
+            (work / "bulanci.exe").write_bytes(game)
+            if sites is not None:
+                (work / "sites.json").write_text(json.dumps(mapped))
+            if mapped:
+                (work / "native.sha256").write_text(digest)
+            shutil.copyfile(root / f"{name}.dll", work / f"{name}.dll")
+            if prepare:
+                prepare(game, work)
+            subprocess.run(["flock", "-o", runtime / "trace.lock", "xvfb-run", "-a", "-s",
+                            "-screen 0 1280x1024x16 -nocursor -fbdir .", "wine", runtime / "python.exe",
+                            "-B", leaf.winpath(entry), "--probe"], cwd=work, check=True, env=env)
+            if validate:
+                validate(work)
+            if work != reference:
+                for path in ("frame.json", "frame.raw", "desktop.raw", *extra_files):
+                    if not filecmp.cmp(reference / path, work / path, shallow=False):
+                        raise ValueError(f"{name} {path} differs between games")
+        args.output.mkdir(parents=True, exist_ok=True)
+        for path in ("frame.raw", "frame.json", "desktop.raw"):
+            if (reference / path).stat().st_size:
+                shutil.copyfile(reference / path, args.output / f"{name.removesuffix('_codec')}-{path}")

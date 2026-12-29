@@ -16,18 +16,33 @@ extern "C" {
 
 namespace {
     uchar* imageBase;
+    struct ImageSite {
+        uint originalVA;
+        void* address;
+    };
+    const ImageSite* imageSites;
 
     template<class T>
     T Original(uint address) {
+        if (imageSites) {
+            for (const ImageSite* site = imageSites; site->originalVA; ++site)
+                if (site->originalVA == address)
+                    return reinterpret_cast<T>(site->address);
+            throw address;
+        }
         return reinterpret_cast<T>(imageBase + (address - 0x400000));
     }
 
     void BindGame(uchar* base) {
-        if (imageBase == base)
-            return;
+        // The game installs the raster table during startup, after DLL load.
         imageBase = base;
         DAT_004b84f8 = *Original<void**>(0x4b84f8);
     }
+}
+
+extern "C" __declspec(dllexport) void __cdecl MapGameSites(uchar* base, const ImageSite* sites) {
+    imageBase = base;
+    imageSites = sites;
 }
 
 void CDSMemoryException::ThrowBadAlloc(uint bytes) {
