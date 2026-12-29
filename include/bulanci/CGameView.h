@@ -39,7 +39,8 @@ public:
     CGameView() { InitEntity(); }
     uchar GetSlot() const { return slot; }
     CGaming* GetGaming() const { return gaming; }
-    uchar GetPickupKind() const { return static_cast<uchar>(reinterpret_cast<uint>(userData)); }
+    uchar GetPickupKind() const { return static_cast<uchar>(userData); }
+    void SetPickupKind(uchar kind) { userData = kind; }
     bool OverlapsEntity(const CGameView* other) const;
     void PostDetach();
     void SetDepthOffset(int offset);

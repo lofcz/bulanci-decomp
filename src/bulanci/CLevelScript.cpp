@@ -819,7 +819,7 @@ CGameView* CGaming::CreatePickup(uchar kind, uchar slot) {
     CAnim* animation;
     CreateAnimation(&animation, pickupAnimationIds[kind], false);
     CGameView* pickup = animation;
-    pickup->userData = reinterpret_cast<void*>(kind);
+    pickup->SetPickupKind(kind);
     RegisterObjectAtSlot(pickup, slot);
     return pickup;
 }

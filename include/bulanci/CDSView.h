@@ -82,7 +82,7 @@ public:
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
 protected:
     IDSUserData() : userData(0) {}
-    void* userData;
+    uint userData;
 };
 
 class CDSView : public CDSChained, public IDSEventHandler, public IDSUserData {
