@@ -14,6 +14,34 @@ import match_leaf as leaf
 import library_build as lib
 
 
+def roundtrip(directory, vc, env):
+    """Link the staged codec with the engine callbacks and a memory stream."""
+    src = leaf.ROOT / "src/bulanci"
+    image = (src / "CDSJpegImage.cpp").read_text()
+    # Keep the actual managers, omitting image registration and rendering.
+    prologue = image.split("// !PROLOGUE END")[0]
+    managers = image[image.index("// !FUNC 0x00431440 BEGIN"):image.index("// !FUNC 0x00431cc0 BEGIN")]
+    (directory / "callbacks.cpp").write_text(prologue + "\n" + managers)
+    runner = [] if os.name == "nt" else ["wine"]
+    includes = [directory, leaf.ROOT / "include", leaf.ROOT / "include/bulanci",
+                vc / "Include", vc / "PlatformSDK/Include", vc.parent]
+    cl = runner + [str(vc / "Bin/cl.exe"), "/nologo", "/c", "/MT"]
+    cl += ["/I" + leaf.winpath(path) for path in includes]
+
+    def run(args):
+        subprocess.run(args, cwd=directory, env=env, check=True, timeout=120)
+
+    run(cl + leaf.compiler_flags("CDSJpegImage") +
+        ["callbacks.cpp", leaf.winpath(src / "CDSAllocator.cpp")])
+    # The test catches an engine exception propagated through IJG's C API.
+    run(cl + ["/O2", "/W3", "/EHs", leaf.winpath(Path(__file__).with_name("roundtrip.cpp"))])
+    run(runner + [str(vc / "Bin/link.exe"), "/nologo", "/OPT:REF", "/OUT:roundtrip.exe",
+                  "/LIBPATH:" + leaf.winpath(vc / "Lib"),
+                  "/LIBPATH:" + leaf.winpath(vc / "PlatformSDK/Lib"),
+                  *sorted(p.name for p in directory.glob("*.obj")), "kernel32.lib"])
+    run(runner + [str(directory / "roundtrip.exe")])
+
+
 def build(units):
     """Stage the checksummed sources once and compile each language separately."""
     groups = defaultdict(list)
@@ -21,7 +49,8 @@ def build(units):
         filename = Path(source).name
         groups[tuple(lib.flags(lib.JPEG, filename))].append(filename)
     vc = leaf.MAIN_REPO_ROOT / "tools/msvc8"
-    env = {k: v for k, v in os.environ.items() if k not in ("CL", "_CL_", "INCLUDE")}
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("CL", "_CL_", "INCLUDE", "LIB", "LINK", "_LINK_")}
     env.setdefault("WINEDEBUG", "-all")
     with tempfile.TemporaryDirectory() as work:
         directory = lib.prepare(lib.JPEG, Path(work))
@@ -31,11 +60,13 @@ def build(units):
             cmd += [str(vc / "Bin/cl.exe"), "/nologo", "/c", *flags]
             cmd += ["/I" + leaf.winpath(path) for path in includes]
             subprocess.run(cmd + sorted(files), cwd=directory, env=env, check=True)
-        return {f.stem: f.read_bytes() for f in directory.glob("*.obj")}
+        objects = {f.stem: f.read_bytes() for f in directory.glob("*.obj")}
+        roundtrip(directory, vc, env)
+        return objects
 
 
 def constant_bytes(obj, names):
-    """Split COFF data by symbol, since the linker reordered jcparam tables."""
+    """Check individual COFF symbols independently of table and object order."""
     sections, table = struct.unpack_from("<H4xI", obj, 2)
     symbols = defaultdict(list)
     for index, name in names.items():

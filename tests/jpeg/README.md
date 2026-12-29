@@ -11,5 +11,13 @@ binding and compares the complete constant with the bytes at that address.
 The 90 references resolve to 31 distinct constants totaling 2,236 bytes.
 Huffman alignment gaps and two unused gamma literals receive no credit.
 
-This is a local binary comparison. It does not exercise the engine's image
-decoder or encoder at runtime.
+The native test links those same objects with the allocator and the stream,
+memory and error callbacks from `CDSJpegImage.cpp`. It encodes an embedded
+image with restart markers and compares every decoded pixel across standard
+and optimized Huffman coding. It checks the stream prefix, multi-buffer reads,
+abort, invalid decoder state and repeated destruction.
+
+The fixture catches the error code and message index at the engine throw
+boundary. Game exception allocation, rendering and file I/O are outside this
+test. The separate `scripts/frida/jpeg_codec.py` compares engine output with
+the original game.
