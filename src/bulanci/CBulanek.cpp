@@ -8,8 +8,9 @@
 #include "CDSClassRegistry.h"
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
-#include <stdlib.h>
 #include "GameSound.h"
+#include <limits.h>
+#include <stdlib.h>
 
 enum {
     ShotgunDeathSample = 22, DeathSample = 23,
@@ -214,7 +215,7 @@ void CBulanek::Render() {
         options.flags |= IDSImage::BlitOptions::OverrideOpacity;
     }
     if (!invisible && opacity != FullOpacityPercent) {
-        options.opacity = (opacity * 255 / FullOpacityPercent) * 0x10101;
+        options.opacity = (opacity * UCHAR_MAX / FullOpacityPercent) * 0x10101;
         options.flags |= IDSImage::BlitOptions::OverrideOpacity;
     }
 

@@ -3,12 +3,12 @@
 #include "CDSAnim.h"
 
 class CBulAnim : public CDSAnim {
-    uchar team;
+    uchar playerSlot;
 public:
     enum { ClassId = 0x815 };
 
     CBulAnim() {}
-    CBulAnim(int x, int y, uchar slot) : CDSAnim(x, y, NULL, 0), team(slot) {
+    CBulAnim(int x, int y, uchar slot) : CDSAnim(x, y, NULL, 0), playerSlot(slot) {
         EnableEvents(CDSEventRecord::Notify);
     }
 

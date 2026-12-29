@@ -16,7 +16,7 @@ void CBulAnim::ApplyTeamPalette(uchar color) {
 
 void CBulAnim::OnEvent(ushort message, uint first, uint second) {
     if (message == GameEvent::ColorSelected) {
-        if (team == GameEvent::SelectedPlayer(first))
+        if (playerSlot == GameEvent::SelectedPlayer(first))
             ApplyTeamPalette(GameEvent::SelectedColor(first));
     } else {
         CDSView::OnEvent(message, first, second);

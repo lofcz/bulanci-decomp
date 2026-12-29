@@ -7,7 +7,7 @@
 class CBulPicture : public CDSView {
     CDSImage::RasterRef surface;
     uint palette[CDSRasterBlit::MaxPaletteEntries];
-    uchar team;
+    uchar playerSlot;
     uchar opacity;
 
 public:
@@ -20,6 +20,6 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     static void* CreateObject();
 
-    CBulPicture(int x, int y, uchar teamIndex, uint resourceId);
+    CBulPicture(int x, int y, uchar slot, uint resourceId);
 };
 STATIC_ASSERT(sizeof(CBulPicture) == 0x470);

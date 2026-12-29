@@ -1,6 +1,7 @@
 #include "CBulPicture.h"
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
+#include <limits.h>
 
 ClassRegEntry bulPictureClass(CBulPicture::ClassId, &viewClass, CBulPicture::CreateObject);
 
@@ -11,7 +12,7 @@ void CBulPicture::ApplyPlayerPalette(uchar color) {
 
 void CBulPicture::OnEvent(ushort message, uint first, uint second) {
     if (message == GameEvent::ColorSelected) {
-        if (team == GameEvent::SelectedPlayer(first))
+        if (playerSlot == GameEvent::SelectedPlayer(first))
             ApplyPlayerPalette(GameEvent::SelectedColor(first));
     } else {
         CDSView::OnEvent(message, first, second);
@@ -22,7 +23,7 @@ void CBulPicture::Render() {
     IDSImage::BlitOptions options;
     options.palette = palette;
     options.flags = IDSImage::BlitOptions::OverridePalette;
-    if (opacity != 255) {
+    if (opacity != UCHAR_MAX) {
         options.opacity = opacity + (opacity << 8) + (opacity << 16);
         options.flags |= IDSImage::BlitOptions::OverrideOpacity;
     }
@@ -37,14 +38,14 @@ void* CBulPicture::CreateObject() {
     return new CBulPicture;
 }
 
-CBulPicture::CBulPicture(int x, int y, uchar teamIndex, uint resourceId) {
+CBulPicture::CBulPicture(int x, int y, uchar slot, uint resourceId) {
     CGame::ClearTeamPalette(palette);
     CDSRect& rect = bounds;
     rect.SetOrigin(x, y);
     CDSObject* resource = dsApp->resources->GetResource(resourceId, NULL);
     surface.AssignResource(resource);
     rect.SetSize(surface->dimensions);
-    team = teamIndex;
-    opacity = 255;
+    playerSlot = slot;
+    opacity = UCHAR_MAX;
     EnableEvents(CDSEventRecord::Notify);
 }
