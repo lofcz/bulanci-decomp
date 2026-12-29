@@ -32,8 +32,22 @@ void CLevelList::RenderItem(const RECT& bounds, const CListBoxItem* item) {
 }
 // !FUNC 0x0040d490 END
 
-// !FUNC 0x0040d3f0 BEGIN
-/* 40D3F0-40D48D 0009D */
-void CLevelList::CStartGame2_SelectPlayerByName(wchar_t* param_1) { STUB_BODY(); }
-// !FUNC 0x0040d3f0 END
+// !FUNC 0x0040d360 BEGIN
+void CLevelList::AddLevel(CBulanciConfigStore::Level* level) {
+    InsertItemAt(new CListBoxItem(level->title, reinterpret_cast<uint>(level)));
+}
+// !FUNC 0x0040d360 END
 
+// !FUNC 0x0040d3f0 BEGIN
+void CLevelList::SelectLevel(CDsString name) {
+    for (int i = items.size; i; ) {
+        CItemInfo* item = static_cast<CItemInfo*>(items.entries[--i]);
+        CBulanciConfigStore::Level* level =
+            reinterpret_cast<CBulanciConfigStore::Level*>(item->Associated());
+        if (level->name.Compare(name) == 0) {
+            SetItemSelected(i, 1);
+            break;
+        }
+    }
+}
+// !FUNC 0x0040d3f0 END

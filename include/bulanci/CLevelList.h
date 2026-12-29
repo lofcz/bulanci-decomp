@@ -2,6 +2,7 @@
 #define _C_LEVEL_LIST
 
 #include "CListBox.h"
+#include "CBulanci.h"
 
 class CLevelList : public CListBox::CListBox {
 public:
@@ -15,8 +16,11 @@ public:
 	/* 40D490 */ void RenderItem(const RECT& bounds, const CListBoxItem* item);
 	// !DECL 0x0040d490 END
 
+    // !DECL 0x0040d360 BEGIN
+    void AddLevel(CBulanciConfigStore::Level* level);
+    // !DECL 0x0040d360 END
 	// !DECL 0x0040d3f0 BEGIN
-	/* 40D3F0 */ void CStartGame2_SelectPlayerByName(wchar_t* param_1);
+	/* 40D3F0 */ void SelectLevel(CDsString name);
 	// !DECL 0x0040d3f0 END
 };
 
