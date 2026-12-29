@@ -3,8 +3,12 @@
 const config = OPTIONS;
 if (Process.arch !== "ia32") throw Error("expected the x86 game");
 const base = Process.mainModule.base;
-const render = new NativeFunction(Module.load(config.dll).getExportByName("RenderText"),
+const library = Module.load(config.dll);
+const render = new NativeFunction(library.getExportByName("RenderText"),
     "int", ["pointer", "pointer", "pointer", "pointer", "pointer", "pointer", "int"],
+    {traps: "none"});
+const blit = new NativeFunction(library.getExportByName("Blit"),
+    "void", ["pointer", "pointer", "pointer", "pointer", "pointer", "pointer", "int"],
     {traps: "none"});
 const compare = new NativeFunction(Process.getModuleByName("msvcrt.dll").getExportByName("memcmp"),
     "int", ["pointer", "pointer", "uint"], {traps: "none"});
@@ -54,8 +58,8 @@ let retained = false;
 
 function run(name, state, sample, expected, isProbe) {
     const {font, style, text, dimensions, original} = state;
-    const blits = render(base, font, text, sample.bounds, sample.surface, style, 0);
-    check(blits >= 0, name + " renderer raised an exception");
+    check(render(base, font, text, sample.bounds, sample.surface, style, 0) >= 0,
+          name + " renderer raised an exception");
     const bounds = rect(sample.bounds);
     check(compare(sample.bounds, expected.bounds, 16) === 0, name + " bounds differ");
     let changed = false;
@@ -73,7 +77,95 @@ function run(name, state, sample, expected, isProbe) {
             if (!isProbe) retained = true;
         }
     }
-    send({name, blits, bounds, clip, changed, flags: style.readU32(), ...dimensions});
+    send({name, bounds, clip, changed, flags: style.readU32(), ...dimensions});
+}
+
+// Exercise the 7 x 7 supported format pairs, including entries without an
+// optimized pixel kernel. Each buffer contains guards outside the image.
+function rasterCases(surface) {
+    const width = 24, height = 12, guard = 32;
+    const bits = [1, 2, 4, 8, 16, 24, 32];
+    function seed(length, salt) {
+        const values = new Uint8Array(length);
+        for (let i = 0; i < length; ++i)
+            values[i] = (i * 181 + (i >> 4) * 29 + salt) & 255;
+        const bytes = Memory.alloc(length);
+        bytes.writeByteArray(values.buffer);
+        return bytes;
+    }
+    function box(left, top, right, bottom) {
+        const bounds = Memory.alloc(16);
+        [left, top, right, bottom].forEach((value, i) => bounds.add(4 * i).writeS32(value));
+        return bounds;
+    }
+    function image(format, salt) {
+        const copy = clone(surface, 0x48);
+        const stride = Math.ceil(width * bits[format] / 32) * 4;
+        const entries = 2 ** Math.min(bits[format], 24);
+        const palette = entries <= 256 ? entries * 4 : 0;
+        const size = guard + palette + stride * height + guard;
+        const pixels = seed(size, salt);
+        copy.add(4).writeS32(width);
+        copy.add(8).writeS32(height);
+        copy.add(12).writeS32(format);
+        copy.add(16).writeS32(stride);
+        copy.add(20).writeS32(-1);
+        copy.add(24).writeU8(255);
+        copy.add(28).writePointer(pixels.add(guard));
+        copy.add(32).writePointer(NULL);
+        Memory.copy(copy.add(36), box(1, 1, width - 1, height - 1), 16);
+        copy.add(52).writeS32(entries);
+        return {copy, size, pixels, begin: guard + palette, end: size - guard};
+    }
+    const dest = box(5, 2, 18, 10);
+    const area = box(1, 1, 14, 9);
+    const empty = box(2, 1, 2, 9);
+    const mismatch = box(1, 1, 15, 9);
+    const clipped = box(-3, -2, 10, 6);
+    const mask = seed(width * height, 91);
+    const palette = seed(256 * 4, 17);
+    const options = Memory.alloc(20);
+    options.add(4).writeU32(0x8090a0);
+    options.add(8).writeU32(0);
+    options.add(12).writePointer(mask);
+    options.add(16).writePointer(palette);
+    const modes = [
+        {to: NULL, from: NULL}, {to: clipped}, {flags: 1}, {flags: 4},
+        {flags: 0x20}, {flags: 0x24}, {flags: 0x10}, {flags: 8},
+        {key: 1}, {alpha: 123}, {plane: mask}, {alpha: 204, plane: mask},
+        {alpha: 0, skip: true}, {from: empty, skip: true}, {to: empty, skip: true},
+        {from: mismatch, skip: true}
+    ];
+    let pairs = 0, changed = 0;
+    for (let src = 0; src < bits.length; ++src) {
+        const input = image(src, 139);
+        for (let dst = 0; dst < bits.length; ++dst) {
+            const game = image(dst, 23);
+            const test = image(dst, 23);
+            const before = clone(game.pixels, game.size);
+            for (const {flags = 0, to = dest, from = area, key = -1, alpha = 255,
+                        plane = NULL, skip = false} of modes) {
+                input.copy.add(20).writeS32(key);
+                input.copy.add(24).writeU8(alpha);
+                input.copy.add(32).writePointer(plane);
+                options.writeU32(flags);
+                Memory.copy(game.pixels, before, game.size);
+                Memory.copy(test.pixels, before, test.size);
+                blit(base, game.copy, to, input.copy, from, flags ? options : NULL, 1);
+                blit(base, test.copy, to, input.copy, from, flags ? options : NULL, 0);
+                const context = "blit " + src + " to " + dst + " case " + (pairs % modes.length);
+                check(compare(game.pixels, test.pixels, game.size) === 0, context + " pixels differ");
+                check(compare(game.pixels, before, game.begin) === 0 &&
+                      compare(game.pixels.add(game.end), before.add(game.end), guard) === 0,
+                      context + " destination guard or palette changed");
+                const wrote = compare(game.pixels, before, game.size) !== 0;
+                check(wrote !== skip, context + " unexpected write status");
+                if (wrote) ++changed;
+                ++pairs;
+            }
+        }
+    }
+    send({pairs, changed});
 }
 
 function probes(state) {
@@ -119,6 +211,7 @@ function probes(state) {
     probe("null", 0x10, null, full, true);
     style.add(16).writeU32(0x909090);
     probe("color", 0, "Žlutý", full);
+    rasterCases(original.surface);
     tested = true;
 }
 

@@ -2,7 +2,7 @@
 
 Run python scripts/frida/font_render.py with the environment in trace_leaf.sh.
 Use --frames DIR to retain raw frames and the recorded dimensions and stride.
-Both renderers use the game's original blit dispatch and font assets.
+The rebuilt path uses the VC8 image dispatcher and the game's pixel kernels.
 """
 
 import argparse
@@ -25,6 +25,19 @@ METHODS = {
         "004375e0": "?LayOutAndRender@CDSFont@@",
     },
     "CDsString": {"00437440": "?Convert@?$CDsNarrowConverter@$0EAA@@@"},
+    "CDSImage": {
+        "00435c20": "?ColorDistanceL1@CDSColor@@",
+        "004360d0": "?GetPaletteBuffer@IDSImage@@",
+        "004360f0": "?GetColorPlane@IDSImage@@",
+        "00436110": "?GetPaletteEntry@IDSImage@@",
+        "00436130": "?ReadPixel@IDSImage@@",
+        "00436160": "?WritePixel@IDSImage@@",
+        "004361a0": "?ReadColor@IDSImage@@",
+        "00436210": "?FindNearestPaletteIndex@IDSImage@@",
+        "00436270": "?WriteColor@IDSImage@@",
+        "00436770": "?BlitOpaqueFallback@IDSImage@@",
+        "004368d0": "?BlitDispatch@IDSImage@@",
+    },
 }
 
 
@@ -103,6 +116,7 @@ def run_game(work, output):
     done = threading.Event()
     errors = []
     frames = []
+    dispatch = []
 
     def observe(event, data):
         if event["type"] != "send":
@@ -114,6 +128,8 @@ def run_game(work, output):
             (output / (record["name"] + ".raw")).write_bytes(data)
         elif record.get("done"):
             done.set()
+        elif "pairs" in record:
+            dispatch.append(record)
         else:
             frames.append(record)
 
@@ -146,7 +162,10 @@ def run_game(work, output):
     if any(f["bytes"] and not f["changed"] for f in probes):
         raise RuntimeError("an additional draw case did not change any pixels")
     print(f"{len(live)} game calls, {len(changed)} changed surfaces, {len(probes)} additional cases")
-    print(f"{sum(f['blits'] for f in frames)} glyph blits, all bounds, clips and pixel buffers agree")
+    if len(dispatch) != 1 or dispatch[0]["pairs"] != 784 or not dispatch[0]["changed"]:
+        raise RuntimeError(f"incomplete blit verification {dispatch}")
+    print(f"784 raster comparisons, {dispatch[0]['changed']} changed buffers across 49 format pairs")
+    print("All bounds, clips and pixel buffers agree.")
 
 
 def main():
