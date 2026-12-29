@@ -9,10 +9,10 @@
 namespace PageNavigation {
     template<class Script>
     class PageList {
-        CDynPtrArray keys;
+        CDynPtrArray pageIds;
 
     public:
-        int Count() const { return keys.size; }
+        int Count() const { return pageIds.size; }
 
         int ClampIndex(int index) const {
             if (index < 0)
@@ -23,12 +23,12 @@ namespace PageNavigation {
         }
 
         void AddIfPage(const CDSResInfo* info) {
-            if (info->GetType() == Script::ClassId)
-                keys.Insert(reinterpret_cast<void*>(info->GetKey()), NULL, true);
+            if (info->GetClassId() == Script::ClassId)
+                pageIds.Insert(reinterpret_cast<void*>(info->GetResourceId()), NULL, true);
         }
 
         Script* Load(IDSStorage* storage, int index) const {
-            return static_cast<Script*>(storage->GetResource(reinterpret_cast<uint>(keys[index]), NULL));
+            return static_cast<Script*>(storage->GetResource(reinterpret_cast<uint>(pageIds[index]), NULL));
         }
     };
 

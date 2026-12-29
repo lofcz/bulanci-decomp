@@ -204,10 +204,10 @@ IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnEr
         int remaining = storage->GetCount();
         while (remaining--) {
             CDSStrmResInfo* entry = storage->GetEntry(remaining);
-            uint classId = entry->GetType();
+            uint classId = entry->GetClassId();
             if (classId != CDSResourceSign::ClassId)
                 continue;
-            uint key = entry->GetKey();
+            uint key = entry->GetResourceId();
             CDSResourceSign* sign = storage->GetResourceAs<CDSResourceSign>(key);
             CDate minimum;
             minimum.SetDate(2006, 1, 16);
@@ -412,13 +412,13 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
 void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
     for (int count = storage->GetCount(); count; ) {
         CDSStrmResInfo* info = storage->GetEntry(--count);
-        if (info->GetType() == CLevelScript::ClassId) {
-            uint key = info->GetKey();
+        if (info->GetClassId() == CLevelScript::ClassId) {
+            uint key = info->GetResourceId();
             CDSReference<CDSScript> script(storage->GetResourceAs<CDSScript>(key));
             int language = Level::CzechLanguage;
             script->CallExport(LevelEvent::Describe, 1, &language);
             Level* level = new Level;
-            level->key = info->GetKey();
+            level->key = info->GetResourceId();
             level->title.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(Level::Title)));
             level->sortOrder = script->GetGlobalVar(Level::SortOrder);
             level->guid.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(Level::Guid)));

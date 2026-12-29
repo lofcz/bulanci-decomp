@@ -4,7 +4,7 @@
 #include "CDsString.h"
 
 class CDSResourceException : public CDSException {
-    uint resourceKey;
+    uint resourceId;
     CDsString message;
 public:
     enum { ClassId = 0xa };

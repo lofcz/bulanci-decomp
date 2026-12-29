@@ -199,7 +199,7 @@ namespace {
         IDSImage* a = game.image;
         IDSImage* b = test.image;
         if (a->dimensions != b->dimensions || a->format != b->format || a->stride != b->stride ||
-                a->paletteEntries != b->paletteEntries || a->colorKey != b->colorKey ||
+                a->colorCount != b->colorCount || a->colorKey != b->colorKey ||
                 game.source->durationMs != test.source->durationMs ||
                 game.source->frameCount != test.source->frameCount ||
                 test.source->frameCount + 1 != frames)
@@ -209,7 +209,7 @@ namespace {
         CDSImage expected(dimensions, CDSRasterBlit::RGB565, 0);
         CDSImage rebuilt(dimensions, CDSRasterBlit::RGB565, 0);
         CDSRect bounds(2, 2, 2 + width, 2 + height);
-        const int shape[] = {width, height, a->format, a->stride, a->paletteEntries, a->colorKey};
+        const int shape[] = {width, height, a->format, a->stride, a->colorCount, a->colorKey};
         trace.Write(shape, sizeof(shape));
         typedef void (__thiscall *Blit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const IDSImage::BlitOptions*);
         IDSVideoSource::CursorHandle second = 0;

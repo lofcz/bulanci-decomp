@@ -24,19 +24,19 @@ static void checkLevels(CDSGZipStream* source) {
     longlong start = source->TellPosition();
     for (int i = 0; i < storage.GetCount(); ++i) {
         CDSStrmResInfo* info = storage.GetEntry(i);
-        if (info->GetType() != 0x7ea)
+        if (info->GetClassId() != 0x7ea)
             continue;
         // The metadata export uses only CDSScript opcodes. Read its stream
         // without linking gameplay into the standalone fixture.
         longlong offset = start + info->GetStreamOffset() + sizeof(uint);
-        CDSFilterStream slice(source, offset, offset + info->GetStoredSize());
+        CDSFilterStream slice(source, offset, offset + info->GetPayloadSize());
         CDSScript script;
         script.Deserialize(&slice);
-        if (slice.TellPosition() != info->GetStoredSize())
+        if (slice.TellPosition() != info->GetPayloadSize())
             abort();
         for (int language = 0; language <= 1; ++language) {
             int result = script.CallExport(0, 1, &language);
-            printf("%u %d %d %d", info->GetKey(), language, result, script.GetGlobalVar(1));
+            printf("%u %d %d %d", info->GetResourceId(), language, result, script.GetGlobalVar(1));
             printText(script.GetGlobalVar(0));
             printText(script.GetGlobalVar(2));
             printf("\n");
@@ -64,10 +64,10 @@ static void checkArchive(int archiveOffset) {
             CDSStreamStorage storage(&gzip);
             int count = storage.GetCount();
             printf(" %d %d %d %u %u", gzip.GetReferenceCount(), count, int(gzip.TellPosition()),
-                   storage.GetEntry(0)->GetKey(), storage.GetEntry(count - 1)->GetKey());
+                   storage.GetEntry(0)->GetResourceId(), storage.GetEntry(count - 1)->GetResourceId());
             for (int i = 0; i < count; ++i) {
                 CDSStrmResInfo* entry = storage.GetEntry(i);
-                if (storage.GetInfo(entry->GetKey()) != entry)
+                if (storage.GetInfo(entry->GetResourceId()) != entry)
                     abort();
             }
         }

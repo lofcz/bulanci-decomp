@@ -68,7 +68,7 @@ public:
     uchar opacity;
     CDSHeapBuffer pixels, mask;
     CDSRect clip;
-    int paletteEntries;
+    int colorCount;
     CDynPtrArray subscribers;
 
     IDSImage() : clip(0, 0, 0, 0) {}
@@ -84,7 +84,7 @@ public:
         SetClip(dimensions.x, dimensions.y);
     }
     bool HasPalette() const {
-        return paletteEntries > 0 && paletteEntries <= CDSRasterBlit::MaxPaletteEntries;
+        return colorCount > 0 && colorCount <= CDSRasterBlit::MaxPaletteEntries;
     }
     int GetMaskSize() const { return dimensions.y * dimensions.x; }
     IDSImage(const Point& size, int type, char packed);

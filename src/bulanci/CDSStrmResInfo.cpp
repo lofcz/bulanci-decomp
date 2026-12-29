@@ -7,13 +7,13 @@ ClassRegEntry CDSStrmResInfo::classInfo(ClassId, &CDSResInfo::classInfo,
 void CDSStrmResInfo::Deserialize(IDSStream* stream) {
     CDSResInfo::Deserialize(stream);
     stream->ReadBytes(&streamOffset, sizeof(streamOffset));
-    stream->ReadBytes(&storedSize, sizeof(storedSize));
+    stream->ReadBytes(&payloadSize, sizeof(payloadSize));
 }
 
 void CDSStrmResInfo::Serialize(IDSStream* stream) {
     CDSResInfo::Serialize(stream);
     stream->WriteBytes(&streamOffset, sizeof(streamOffset));
-    stream->WriteBytes(&storedSize, sizeof(storedSize));
+    stream->WriteBytes(&payloadSize, sizeof(payloadSize));
 }
 
 ClassRegEntry* CDSStrmResInfo::GetObjectClassTable() {

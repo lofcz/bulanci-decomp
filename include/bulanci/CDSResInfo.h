@@ -24,7 +24,7 @@ class IDSStorage;
 class CDSResInfo : public CDSObject, public IDSStreamable {
     static CDSInterfaceLink streamableLink;
 
-    uint resourceKey;
+    uint resourceId;
     uint classId;
 
 public:
@@ -35,11 +35,11 @@ public:
     CDSObject* resource;
 
     CDSResInfo() : owner(0), resource(0) {}
-    explicit CDSResInfo(uint key) : resourceKey(key), classId(0), owner(0), resource(0) {}
+    explicit CDSResInfo(uint key) : resourceId(key), classId(0), owner(0), resource(0) {}
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
-    uint GetKey() const { return resourceKey; }
-    uint GetType() const { return classId; }
+    uint GetResourceId() const { return resourceId; }
+    uint GetClassId() const { return classId; }
     CDSObject* RetainResource();
     CDSObject* LoadResource(IDSStream* stream, longlong offset, longlong length, IDSStorage* storage);
 

@@ -140,8 +140,8 @@ CPoemScroller::CPoemScroller() {
         int index = resources->GetCount();
         while (index--) {
             CDSStrmResInfo* entry = resources->GetEntry(index);
-            if (entry->GetType() == CPoem::ClassId) {
-                uint key = entry->GetKey();
+            if (entry->GetClassId() == CPoem::ClassId) {
+                uint key = entry->GetResourceId();
                 poems.Insert(resources->GetResourceAs<CPoem>(key), NULL, true);
             }
         }

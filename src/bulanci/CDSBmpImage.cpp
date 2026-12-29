@@ -117,7 +117,7 @@ void CDSBmpImage::Serialize(IDSStream* stream) {
     if (!ValidateStride(false)) {
         CDSBmpImage aligned(dimensions, format, false);
         if (HasPalette()) {
-            const int count = paletteEntries;
+            const int count = colorCount;
             memcpy(aligned.GetPaletteEntries(), GetPaletteEntries(),
                    count * sizeof(RGBQUAD));
         }
@@ -143,7 +143,7 @@ void CDSBmpImage::Serialize(IDSStream* stream) {
     FillBitmapInfoHeader(&info);
     int colors = 0;
     if (HasPalette())
-        colors = paletteEntries;
+        colors = colorCount;
     const uint dibSize = stride * dimensions.y + colors * sizeof(RGBQUAD) + info.biSize;
     BITMAPFILEHEADER file;
     file.bfType = BitmapSignature;

@@ -28,12 +28,12 @@ void CDSResInfo::DetachResource() {
 }
 
 void CDSResInfo::Deserialize(IDSStream* stream) {
-    stream->ReadBytes(&resourceKey, sizeof(resourceKey));
+    stream->ReadBytes(&resourceId, sizeof(resourceId));
     stream->ReadBytes(&classId, sizeof(classId));
 }
 
 void CDSResInfo::Serialize(IDSStream* stream) {
-    stream->WriteBytes(&resourceKey, sizeof(resourceKey));
+    stream->WriteBytes(&resourceId, sizeof(resourceId));
     stream->WriteBytes(&classId, sizeof(classId));
 }
 

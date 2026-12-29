@@ -259,8 +259,8 @@ int IDSImage::MapBitCountToFormat(int bitCount) {
 }
 
 int IDSImage::ComputeBufferSize(char omitPalette) {
-    if (paletteEntries && format <= CDSRasterBlit::Indexed8)
-        return stride * dimensions.y + (omitPalette ? 0 : paletteEntries * sizeof(CDSColor));
+    if (colorCount && format <= CDSRasterBlit::Indexed8)
+        return stride * dimensions.y + (omitPalette ? 0 : colorCount * sizeof(CDSColor));
     return stride * dimensions.y;
 }
 
@@ -281,11 +281,11 @@ bool IDSImage::ValidateStride(char packed) {
 void IDSImage::FillBitmapInfoHeader(BITMAPINFOHEADER* out) {
     int colors = 0;
     if (HasPalette())
-        colors = paletteEntries;
+        colors = colorCount;
     out->biSize = sizeof(*out);
     out->biBitCount = static_cast<WORD>(CDSRasterBlit::bitsPerPixel[format]);
     out->biClrImportant = 0;
-    out->biClrUsed = paletteEntries == colors ? 0 : colors;
+    out->biClrUsed = colorCount == colors ? 0 : colors;
     out->biCompression = BI_RGB;
     out->biHeight = dimensions.y;
     out->biWidth = dimensions.x;
@@ -305,7 +305,7 @@ uchar* IDSImage::GetColorPlane() {
     if (!pixels.get())
         return NULL;
     if (HasPalette())
-        return pixels.get() + paletteEntries * sizeof(CDSColor);
+        return pixels.get() + colorCount * sizeof(CDSColor);
     return pixels.get();
 }
 
@@ -328,7 +328,7 @@ CDSColor IDSImage::ReadColor(int x, int y) {
 }
 
 int IDSImage::FindNearestPaletteIndex(CDSColor color) {
-    int index = paletteEntries;
+    int index = colorCount;
     int bestDistance = 1000;
     int bestIndex = -1;
     const uint* palette = GetPaletteEntries();
@@ -467,7 +467,7 @@ void IDSImage::BlitOpaqueFallback(const RECT& dst, IDSImage* source, const RECT&
     const int width = src.right - src.left;
     if (source->HasPalette() && HasPalette()) {
         uchar indices[CDSRasterBlit::MaxPaletteEntries];
-        int count = source->paletteEntries;
+        int count = source->colorCount;
         for (int i = 0; i < count; ++i)
             indices[i] = static_cast<uchar>(FindNearestPaletteIndex(source->GetPaletteEntry(i)));
         for (int y = 0; y < height; ++y)
@@ -560,7 +560,7 @@ void CDSImage::Serialize(IDSStream* stream) {
     stream->WriteBytes(&stride, sizeof(stride));
     stream->WriteBytes(&colorKey, sizeof(colorKey));
     stream->WriteBytes(&opacity, sizeof(opacity));
-    stream->WriteBytes(&paletteEntries, sizeof(paletteEntries));
+    stream->WriteBytes(&colorCount, sizeof(colorCount));
     stream->WriteBytes(&hasMask, sizeof(hasMask));
     stream->WriteBytes(pixels.get(), ComputeBufferSize(false));
     if (hasMask)
@@ -577,7 +577,7 @@ void IDSImage::BindFromSurfaceDesc(const DDSURFACEDESC& desc) {
     dimensions.x = desc.dwWidth;
     dimensions.y = desc.dwHeight;
     format = MapBitCountToFormat(desc.ddpfPixelFormat.dwRGBBitCount);
-    paletteEntries = CDSRasterBlit::colorCounts[format];
+    colorCount = CDSRasterBlit::colorCounts[format];
     stride = desc.lPitch;
     colorKey = NoColorKey;
     opacity = 255;
@@ -612,7 +612,7 @@ void IDSImage::BroadcastFrameMarker(ushort marker) {
 
 void IDSImage::Allocate(int width, int height, int type, char packed, int colors) {
     FreeBuffers();
-    paletteEntries = colors == DefaultColorCount ? CDSRasterBlit::colorCounts[type] : colors;
+    colorCount = colors == DefaultColorCount ? CDSRasterBlit::colorCounts[type] : colors;
     dimensions.Set(width, height);
     format = type;
     stride = PackedStride(width, type);
@@ -659,7 +659,7 @@ void CDSImage::Deserialize(IDSStream* stream) {
     stream->ReadBytes(&stride, sizeof(stride));
     stream->ReadBytes(&colorKey, sizeof(colorKey));
     stream->ReadBytes(&opacity, sizeof(opacity));
-    stream->ReadBytes(&paletteEntries, sizeof(paletteEntries));
+    stream->ReadBytes(&colorCount, sizeof(colorCount));
     stream->ReadBytes(&hasMask, sizeof(hasMask));
 
     ResetClip();

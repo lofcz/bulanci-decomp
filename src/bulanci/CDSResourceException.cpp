@@ -5,7 +5,7 @@ ClassRegEntry CDSResourceException::classInfo(ClassId, &CDSException::classInfo,
     CreateObject);
 
 const wchar_t* CDSResourceException::FormatMessage(const wchar_t* format) {
-    message.Format(format, resourceKey);
+    message.Format(format, resourceId);
     return message.c_str();
 }
 
@@ -23,7 +23,7 @@ void* CDSResourceException::CreateObject() {
 
 CDSResourceException::CDSResourceException(uint key)
     : CDSException(ResourceNotFound, GameText::ResourceNotFound, true) {
-    resourceKey = key;
+    resourceId = key;
 }
 
 void CDSResourceException::ThrowMissingResource(uint key) {
