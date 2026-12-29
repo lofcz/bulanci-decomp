@@ -42,7 +42,7 @@ public:
     void SyncWeaponFrame();
     bool IsSpecialSlot() const;
     void FinishTeleport();
-    void CollectBonus(uint kind);
+    void CollectBonus(GameBonus::Kind kind);
     CWeapon::Kind GetActiveWeaponKind() const;
     uchar GetAmmoForKind(uchar kind) const;
     bool HasReachedDeathLimit() const;

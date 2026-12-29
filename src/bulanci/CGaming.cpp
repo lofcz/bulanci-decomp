@@ -301,13 +301,13 @@ void CGaming::TickPlayerCollisions(CBulanek* actor) {
         }
         if (game->PlayerCount() == 1) {
             if (actor->OverlapsEntity(bonuses[GameBonus::Invisibility]))
-                OnPlayerCollectItem(actor, bonuses[GameBonus::Invisibility], GameBonus::Invisibility);
+                CollectBonus(actor, bonuses[GameBonus::Invisibility], GameBonus::Invisibility);
             if (actor->OverlapsEntity(bonuses[GameBonus::Time]))
-                OnPlayerCollectItem(actor, bonuses[GameBonus::Time], GameBonus::Time);
+                CollectBonus(actor, bonuses[GameBonus::Time], GameBonus::Time);
             if (actor->OverlapsEntity(bonuses[GameBonus::Invulnerability]))
-                OnPlayerCollectItem(actor, bonuses[GameBonus::Invulnerability], GameBonus::Invulnerability);
+                CollectBonus(actor, bonuses[GameBonus::Invulnerability], GameBonus::Invulnerability);
             if (actor->OverlapsEntity(bonuses[GameBonus::UnlimitedAmmo]))
-                OnPlayerCollectItem(actor, bonuses[GameBonus::UnlimitedAmmo], GameBonus::UnlimitedAmmo);
+                CollectBonus(actor, bonuses[GameBonus::UnlimitedAmmo], GameBonus::UnlimitedAmmo);
         }
     }
     RetestTraceAreasForEntity(actor);
@@ -417,14 +417,14 @@ int CGaming::CountScriptOpponents() {
     return count;
 }
 
-void CGaming::ShowBonus(uchar bonus, uchar player, bool remote) {
+void CGaming::ShowBonus(GameBonus::Kind bonus, uchar player, bool remote) {
     if (bonus < GameBonus::Time && scorePanel) {
         entityRoot->SendEvent(CDSEventRecord::Broadcast, GameEvent::StartBonus, GameEvent::BonusData(bonus, player), remote);
         scorePanel->SendEvent(CDSEventRecord::Broadcast, GameEvent::StartBonus, GameEvent::BonusData(bonus, player), remote);
     }
 }
 
-void CGaming::HideBonus(uchar bonus, uchar player, bool remote) {
+void CGaming::HideBonus(GameBonus::Kind bonus, uchar player, bool remote) {
     if (scorePanel) {
         scorePanel->SendEvent(CDSEventRecord::Broadcast, GameEvent::EndBonus, GameEvent::BonusData(bonus, player), remote);
         entityRoot->SendEvent(CDSEventRecord::Broadcast, GameEvent::EndBonus, GameEvent::BonusData(bonus, player), remote);
@@ -890,12 +890,12 @@ void CGaming::InsertEntityByDepth(CGameView* entity) {
     }
 }
 
-void CGaming::OnPlayerCollectItem(CBulanek* actor, CGameView* item, uint kind) {
+void CGaming::CollectBonus(CBulanek* actor, CGameView* item, uint bonusIndex) {
     DetachEntity(item);
-    actor->CollectBonus(kind);
+    actor->CollectBonus(static_cast<GameBonus::Kind>(bonusIndex));
     int sound = OpponentBonusSound;
     if (!actor->slot) {
-        switch (kind) {
+        switch (bonusIndex) {
         case GameBonus::Invisibility: sound = InvisibilitySound; break;
         case GameBonus::Time: sound = TimeSound; break;
         case GameBonus::Invulnerability: sound = ShieldSound; break;

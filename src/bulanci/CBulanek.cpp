@@ -68,7 +68,7 @@ void CBulanek::FinishTeleport() {
     }
 }
 
-void CBulanek::CollectBonus(uint kind) {
+void CBulanek::CollectBonus(GameBonus::Kind kind) {
     game->StartBonus(kind, slot, false);
 }
 
@@ -874,7 +874,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         }
         return;
     case GameEvent::StartBonus:
-        switch (static_cast<uchar>(GameEvent::BonusKind(first))) {
+        switch (GameEvent::BonusKind(first)) {
         case GameBonus::Invisibility:
             if (GameEvent::BonusPlayer(first) == slot) {
                 invisible = true;
@@ -893,7 +893,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         }
         return;
     case GameEvent::EndBonus:
-        switch (static_cast<uchar>(GameEvent::BonusKind(first))) {
+        switch (GameEvent::BonusKind(first)) {
         case GameBonus::Invisibility:
             if (GameEvent::BonusPlayer(first) == slot) {
                 invisible = false;

@@ -119,7 +119,8 @@ namespace {
     };
     struct BonusMessage {
         NetCommand type;
-        uchar kind, player;
+        GameBonus::Kind kind;
+        uchar player;
     };
     struct CountdownStepMessage {
         NetCommand type;
@@ -918,7 +919,7 @@ uchar CGame::FindPeerForPlayer(uchar player) {
     return 0;
 }
 
-int CGame::FindBonusTimerIndex(uchar bonus, uchar player) {
+int CGame::FindBonusTimerIndex(GameBonus::Kind bonus, uchar player) {
     uint key = GameEvent::BonusData(bonus, player);
     for (int i = bonusTimers.size; i != 0; ) {
         --i;
@@ -932,7 +933,7 @@ uchar* CGame::GetPlayerKeys(uchar player) {
     return config.ProfileAt(players[player].profile)->keys;
 }
 
-bool CGame::RemoveBonusTimer(uchar bonus, uchar player, bool remote) {
+bool CGame::RemoveBonusTimer(GameBonus::Kind bonus, uchar player, bool remote) {
     if (!remote) {
         int index = FindBonusTimerIndex(bonus, player);
         if (index >= 0)
@@ -943,12 +944,12 @@ bool CGame::RemoveBonusTimer(uchar bonus, uchar player, bool remote) {
     return true;
 }
 
-CGame::ScheduledEvent* CGame::FindBonusTimer(uchar bonus, uchar player) {
+CGame::ScheduledEvent* CGame::FindBonusTimer(GameBonus::Kind bonus, uchar player) {
     int index = FindBonusTimerIndex(bonus, player);
     return index >= 0 ? BonusTimerAt(index) : 0;
 }
 
-void CGame::EndBonus(uchar bonus, uchar player, bool remote) {
+void CGame::EndBonus(GameBonus::Kind bonus, uchar player, bool remote) {
     if (bonus <= GameBonus::UnlimitedAmmo && !RemoveBonusTimer(bonus, player, remote))
         return;
     if (sessionState != Playing)
@@ -971,7 +972,7 @@ void CGame::SendChat(uchar player, const CDsString& text, IDSEventHandler* exclu
     }
 }
 
-void CGame::ScheduleBonusExpiration(uchar bonus, uchar player, uint delayMs, bool remote) {
+void CGame::ScheduleBonusExpiration(GameBonus::Kind bonus, uchar player, uint delayMs, bool remote) {
     if (!remote) {
         ScheduledEvent* event = RegisterEventSlot(EventSlot::Append, delayMs, EventSlot::TrackTime);
         uint index = event->index;
@@ -980,7 +981,7 @@ void CGame::ScheduleBonusExpiration(uchar bonus, uchar player, uint delayMs, boo
     }
 }
 
-void CGame::StartBonus(uchar bonus, uchar player, bool remote) {
+void CGame::StartBonus(GameBonus::Kind bonus, uchar player, bool remote) {
     if (sessionState != Playing)
         return;
     if (bonus > GameBonus::UnlimitedAmmo) {
@@ -1442,7 +1443,7 @@ void CGame::OnTimer(uint index) {
             bonusKeys[bonusKeyCount] = 0;
             for (uchar bonus = 0; bonus < GameBonus::Time; ++bonus) {
                 if (!strcmp(bonusKeys + 1, bonusKeySequences[bonus])) {
-                    StartBonus(bonus, bonusKeys[0] - '1', false);
+                    StartBonus(static_cast<GameBonus::Kind>(bonus), bonusKeys[0] - '1', false);
                     break;
                 }
             }
@@ -1451,7 +1452,7 @@ void CGame::OnTimer(uint index) {
             break;
         default: {
             uint data = GetEventSlot(index)->userData;
-            uchar bonus = static_cast<uchar>(GameEvent::BonusKind(data));
+            GameBonus::Kind bonus = GameEvent::BonusKind(data);
             EndBonus(bonus, GameEvent::BonusPlayer(data), false);
             break;
         }

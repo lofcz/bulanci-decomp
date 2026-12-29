@@ -7,6 +7,10 @@ class CBulanek;
 class CDsString;
 struct DangerZoneNode;
 
+namespace GameBonus {
+    enum Kind : uchar { Invisibility, Invulnerability, UnlimitedAmmo, Time, Count };
+}
+
 namespace GameEvent {
     enum { FirstGameMessage = 200 };
     enum Message {
@@ -79,12 +83,12 @@ namespace GameEvent {
     inline uchar SelectedPlayer(uint data) { return LOBYTE(data); }
     inline uchar SelectedColor(uint data) { return HIBYTE(data); }
 
-    inline uint BonusData(uchar bonus, uchar player) {
+    inline uint BonusData(GameBonus::Kind bonus, uchar player) {
         return PackBytes(player, bonus);
     }
 
     inline uchar BonusPlayer(uint data) { return LOBYTE(data); }
-    inline uint BonusKind(uint data) { return data >> CHAR_BIT; }
+    inline GameBonus::Kind BonusKind(uint data) { return static_cast<GameBonus::Kind>(HIBYTE(data)); }
 
     inline uint HitData(uchar attacker, uchar flags) {
         return PackBytes(flags, attacker);
@@ -166,8 +170,4 @@ namespace GameLayer {
 
 namespace GameArea {
     enum { Width = 800, Height = 515, Right = Width - 1, Bottom = Height };
-}
-
-namespace GameBonus {
-    enum { Invisibility, Invulnerability, UnlimitedAmmo, Time, Count };
 }
