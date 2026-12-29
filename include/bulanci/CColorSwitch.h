@@ -27,7 +27,7 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void Render();
     virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
-    static void* __cdecl Create();
+    static void* __cdecl CreateObject();
     CColorSwitch(int x, int y, CGame* owner);
 };
 STATIC_ASSERT(sizeof(CColorSwitch) == 0x74);

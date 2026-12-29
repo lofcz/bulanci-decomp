@@ -5,7 +5,7 @@
 #include "CDSClassRegistry.h"
 #include "GameResource.h"
 
-ClassRegEntry CColorSwitch::classInfo(ClassId, &CDSView::classInfo, Create);
+ClassRegEntry CColorSwitch::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 inline CColorSwitch::CColorSwitch() {}
 
@@ -74,7 +74,7 @@ void CColorSwitch::OnMouseDown(const IDSImage::Point* point, ushort) {
     SetSelected(static_cast<uchar>(MaxValue(clipped, 0)));
 }
 
-void* __cdecl CColorSwitch::Create() {
+void* __cdecl CColorSwitch::CreateObject() {
     return new CColorSwitch;
 }
 

@@ -52,7 +52,7 @@ public:
     ~CDSAudioBank();
     virtual void Deserialize(IDSStream* stream);
 
-    static void* __cdecl Create();
+    static void* __cdecl CreateObject();
 };
 
 STATIC_ASSERT(sizeof(CDSAudioBank) == 0x20);

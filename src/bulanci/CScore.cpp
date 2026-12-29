@@ -48,7 +48,7 @@ static inline ViewRect StandLabelBounds(int column, int width, int y, int height
     return ViewRect(scoreLeft[column], y, scoreLeft[column] + width, y + height);
 }
 
-ClassRegEntry CScore::classInfo(ClassId, &CWindow::classInfo, Create);
+ClassRegEntry CScore::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
 int __cdecl CScore::ComparePlayers(const void* left, const void* right) {
     return static_cast<const RankedPlayer*>(right)->score - static_cast<const RankedPlayer*>(left)->score;
@@ -70,7 +70,7 @@ CScore::~CScore() {
     scoreMusic->Stop(true);
 }
 
-void* __cdecl CScore::Create() {
+void* __cdecl CScore::CreateObject() {
     return new CScore;
 }
 

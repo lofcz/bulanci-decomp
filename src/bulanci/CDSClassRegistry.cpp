@@ -15,7 +15,7 @@ CDSClassRegistry::CDSClassRegistry(uint interfaceId) {
     id = interfaceId;
 }
 
-ClassRegEntry::ClassRegEntry(int classId, ClassRegEntry* baseClass, Factory create) {
+ClassRegEntry::ClassRegEntry(uint classId, ClassRegEntry* baseClass, Factory create) {
     if (!head)
         memset(byId, 0, sizeof(byId));
     next = head;
@@ -26,7 +26,7 @@ ClassRegEntry::ClassRegEntry(int classId, ClassRegEntry* baseClass, Factory crea
     interfaces = 0;
 }
 
-bool ClassRegEntry::Contains(const ClassRegEntry* target) const {
+bool ClassRegEntry::IsKindOf(const ClassRegEntry* target) const {
     for (const ClassRegEntry* entry = this; entry; entry = entry->base) {
         if (entry == target)
             return true;
@@ -41,28 +41,9 @@ CDSInterfaceLink::CDSInterfaceLink(ClassRegEntry* owner, CDSClassRegistry* inter
     cast = adjust;
 }
 
-IDSInterface* CDSObject::TryCast(uint interfaceId) {
-    for (ClassRegEntry* entry = GetObjectClassTable(); entry; entry = entry->base) {
-        for (CDSInterfaceLink* link = entry->interfaces; link; link = link->next) {
-            if (link->type->id == interfaceId)
-                return link->cast(this);
-        }
-    }
-    return 0;
-}
-
-IDSInterface* CDSObject::CheckedCast(uint interfaceId) {
-    IDSInterface* result = TryCast(interfaceId);
-    if (!result)
-        CDSSimpleException::Throw(
-            CDSSimpleException::NoInterface, GameText::InterfaceNotFound);
-    return result;
-}
-
-void ClassRegEntry::InitializeClassIdLookup(ClassRegEntry* entry) {
-    uint classId = static_cast<uint>(entry->id);
-    if (classId < LookupSize)
-        byId[classId] = entry;
+void ClassRegEntry::CacheById(ClassRegEntry* entry) {
+    if (entry->id < LookupSize)
+        byId[entry->id] = entry;
 }
 
 void* ClassRegEntry::InitializeByClassId(uint classId) {
@@ -70,7 +51,7 @@ void* ClassRegEntry::InitializeByClassId(uint classId) {
         return byId[classId]->factory();
 
     for (ClassRegEntry* entry = head; entry; entry = entry->next) {
-        if (static_cast<uint>(entry->id) == classId)
+        if (entry->id == classId)
             return entry->factory();
     }
 

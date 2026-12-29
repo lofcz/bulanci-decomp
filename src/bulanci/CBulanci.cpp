@@ -258,16 +258,16 @@ CBulanci::CBulanci()
     cursor = HiddenCursor;
     bounds = CDSRect(0, 0, ScreenWidth, ScreenHeight);
     reopenLocalSession = false;
-    ClassRegEntry::InitializeClassIdLookup(&CDSJpegImage::classInfo);
-    ClassRegEntry::InitializeClassIdLookup(&CDSFlxFile::classInfo);
-    ClassRegEntry::InitializeClassIdLookup(&CDSBmpImage::classInfo);
-    ClassRegEntry::InitializeClassIdLookup(&CDSMpxStream::classInfo);
-    ClassRegEntry::InitializeClassIdLookup(&CDSAudioBank::classInfo);
-    ClassRegEntry::InitializeClassIdLookup(&CDSDsmFile::classInfo);
-    ClassRegEntry::InitializeClassIdLookup(&CLevelScript::classInfo);
-    ClassRegEntry::InitializeClassIdLookup(&CPoem::classInfo);
-    ClassRegEntry::InitializeClassIdLookup(&CHistoryScript::classInfo);
-    ClassRegEntry::InitializeClassIdLookup(&CHelpScript::classInfo);
+    ClassRegEntry::CacheById(&CDSJpegImage::classInfo);
+    ClassRegEntry::CacheById(&CDSFlxFile::classInfo);
+    ClassRegEntry::CacheById(&CDSBmpImage::classInfo);
+    ClassRegEntry::CacheById(&CDSMpxStream::classInfo);
+    ClassRegEntry::CacheById(&CDSAudioBank::classInfo);
+    ClassRegEntry::CacheById(&CDSDsmFile::classInfo);
+    ClassRegEntry::CacheById(&CLevelScript::classInfo);
+    ClassRegEntry::CacheById(&CPoem::classInfo);
+    ClassRegEntry::CacheById(&CHistoryScript::classInfo);
+    ClassRegEntry::CacheById(&CHelpScript::classInfo);
 }
 
 ClassRegEntry* CBulanci::GetObjectClassTable() {

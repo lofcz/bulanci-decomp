@@ -17,7 +17,7 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     CChatEdit(const RECT& rect, CColorSwitch* selector, CChatList* list, CGame* session);
     virtual bool OnKeyDown(uchar key, bool systemKey);
-    static void* __cdecl Allocate();
+    static void* __cdecl CreateObject();
 };
 
 STATIC_ASSERT(sizeof(CChatEdit) == 0xc4);

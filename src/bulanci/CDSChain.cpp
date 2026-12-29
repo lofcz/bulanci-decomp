@@ -45,7 +45,7 @@ void CDSChain::Deserialize(IDSStream* stream) {
 void CDSChain::Serialize(IDSStream* stream) {
     stream->WriteBytes(&count, sizeof(count));
     for (CDSChained* child = GetFirst(); child; child = GetNext(child)) {
-        int classId = child->GetObjectClassTable()->id;
+        uint classId = child->GetObjectClassTable()->id;
         stream->WriteBytes(&classId, sizeof(classId));
         child->Serialize(stream);
     }

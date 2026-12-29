@@ -17,7 +17,7 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     CWindow(ViewRect rect, bool paintBackground);
     virtual void Render();
-    static void* __cdecl Create();
+    static void* __cdecl CreateObject();
     bool FocusSibling(bool forward);
 };
 

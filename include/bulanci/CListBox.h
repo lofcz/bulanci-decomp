@@ -21,7 +21,7 @@ public:
     virtual void RenderItem(const RECT& bounds, const CItemInfo* entry);
     virtual ~CListBox();
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* __cdecl Create();
+    static void* __cdecl CreateObject();
 };
 
 STATIC_ASSERT(sizeof(CListBox) == 0xe4);

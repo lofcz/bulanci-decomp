@@ -25,14 +25,14 @@ struct ClassRegEntry {
 
     ClassRegEntry* next;
     ClassRegEntry* base;
-    int id;
+    uint id;
     Factory factory;
     CDSInterfaceLink* interfaces;
 
-    ClassRegEntry(int classId, ClassRegEntry* baseClass, Factory create);
+    ClassRegEntry(uint classId, ClassRegEntry* baseClass, Factory create);
     ~ClassRegEntry() {}
-    bool Contains(const ClassRegEntry* target) const;
-    static void InitializeClassIdLookup(ClassRegEntry* entry);
+    bool IsKindOf(const ClassRegEntry* target) const;
+    static void CacheById(ClassRegEntry* entry);
     static void* InitializeByClassId(uint classId);
 };
 

@@ -34,7 +34,7 @@ CWindow::CWindow(ViewRect rect, bool paintBackground) {
     EnableOptions(Focusable);
 }
 
-void* __cdecl CWindow::Create() {
+void* __cdecl CWindow::CreateObject() {
     return new CWindow;
 }
 
@@ -45,4 +45,4 @@ bool CWindow::FocusSibling(bool forward) {
     return true;
 }
 
-ClassRegEntry CWindow::classInfo(ClassId, &CDSView::classInfo, Create);
+ClassRegEntry CWindow::classInfo(ClassId, &CDSView::classInfo, CreateObject);

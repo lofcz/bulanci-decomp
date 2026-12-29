@@ -5,7 +5,7 @@
 #include "CDSClassRegistry.h"
 #include "GameResource.h"
 
-ClassRegEntry CChatEdit::classInfo(ClassId, &CEdit::classInfo, Allocate);
+ClassRegEntry CChatEdit::classInfo(ClassId, &CEdit::classInfo, CreateObject);
 
 ClassRegEntry* CChatEdit::GetObjectClassTable() {
     return &classInfo;
@@ -37,6 +37,6 @@ bool CChatEdit::OnKeyDown(uchar key, bool systemKey) {
 
 inline CChatEdit::CChatEdit() {}
 
-void* __cdecl CChatEdit::Allocate() {
+void* __cdecl CChatEdit::CreateObject() {
     return new CChatEdit;
 }

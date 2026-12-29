@@ -11,7 +11,7 @@ ClassRegEntry* CListBox::GetObjectClassTable() {
     return &classInfo;
 }
 
-void* __cdecl CListBox::Create() {
+void* __cdecl CListBox::CreateObject() {
     return new CListBox;
 }
 
@@ -24,4 +24,4 @@ CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     style.colors = CStaticText::defaultColors;
 }
 
-ClassRegEntry CListBox::classInfo(ClassId, &CListViewer::classInfo, Create);
+ClassRegEntry CListBox::classInfo(ClassId, &CListViewer::classInfo, CreateObject);

@@ -24,7 +24,7 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     void SetColorIndex(uchar index);
     virtual void LoadViewData(const void* data);
-    static void* __cdecl Create();
+    static void* __cdecl CreateObject();
     virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
 
     CColorSet(int x, int y, uchar playerIndex);

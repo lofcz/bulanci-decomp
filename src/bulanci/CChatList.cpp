@@ -55,8 +55,8 @@ void CChatList::OnEvent(ushort message, uint sender, uint data) {
     }
 }
 
-void* __cdecl CChatList::Allocate() {
+void* __cdecl CChatList::CreateObject() {
     return new CChatList;
 }
 
-ClassRegEntry CChatList::classInfo(ClassId, &CListBox::classInfo, Allocate);
+ClassRegEntry CChatList::classInfo(ClassId, &CListBox::classInfo, CreateObject);

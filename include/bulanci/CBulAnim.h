@@ -16,6 +16,6 @@ public:
     void ApplyTeamPalette(uchar color);
     virtual void OnEvent(ushort message, uint first, uint second);
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* __cdecl Create();
+    static void* __cdecl CreateObject();
 };
 STATIC_ASSERT(sizeof(CBulAnim) == 0xd4);

@@ -74,7 +74,7 @@ void IDSStream::WriteObject(CDSObject* object) {
         return;
     }
     IDSStreamable* streamable = object->CheckedCast<IDSStreamable>();
-    int classId = object->GetObjectClassTable()->id;
+    uint classId = object->GetObjectClassTable()->id;
     WriteBytes(&classId, sizeof(classId));
     streamable->Serialize(this);
 }

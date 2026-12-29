@@ -20,7 +20,7 @@ public:
     virtual bool OnKeyDown(uchar key, bool systemKey);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CScore();
-    static void* __cdecl Create();
+    static void* __cdecl CreateObject();
 
     explicit CScore(CGame* game);
 };

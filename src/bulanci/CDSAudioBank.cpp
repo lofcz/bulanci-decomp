@@ -6,7 +6,7 @@
 #include "CDSHeapBuffer.h"
 #include "IDSStorage.h"
 
-ClassRegEntry CDSAudioBank::classInfo(ClassId, &CDSObject::classInfo, Create);
+ClassRegEntry CDSAudioBank::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
 CDSInterfaceLink CDSAudioBank::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSAudioBank, IDSReferenced>);
@@ -97,7 +97,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
     }
 }
 
-void* __cdecl CDSAudioBank::Create() {
+void* __cdecl CDSAudioBank::CreateObject() {
     return new CDSAudioBank;
 }
 

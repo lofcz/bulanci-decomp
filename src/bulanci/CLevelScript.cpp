@@ -190,7 +190,7 @@ int CLevelScript::OpPlayAnim(CDSScript* script) {
 int CLevelScript::OpSeekAnim(CDSScript* script) {
     CAnim* anim = script->ReadPointer<CAnim>();
     int frame = script->ReadSubExpr();
-    if (anim && anim->GetObjectClassTable()->Contains(&CAnim::classInfo)) {
+    if (anim && anim->GetObjectClassTable()->IsKindOf(&CAnim::classInfo)) {
         anim->SeekToFrame(frame);
         return ScriptValue(anim);
     }
@@ -312,7 +312,7 @@ int CLevelScript::OpGetTimerData(CDSScript* script) {
 
 int CLevelScript::OpIsAnimationPlaying(CDSScript* script) {
     CGameView* view = script->ReadPointer<CGameView>();
-    if (!view || !view->GetObjectClassTable()->Contains(&CAnim::classInfo))
+    if (!view || !view->GetObjectClassTable()->IsKindOf(&CAnim::classInfo))
         return 0;
     return static_cast<CAnim*>(view)->IsPlaying();
 }
