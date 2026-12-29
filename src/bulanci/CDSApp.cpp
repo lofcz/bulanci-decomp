@@ -656,12 +656,7 @@ void CDSApp::RenderFrame() {
         backBuffer.UnlockSurface();
     }
     DAT_004b3b9c = bounds;
-    int height = backBuffer.dimensions.y;
-    int width = backBuffer.dimensions.x;
-    CDSRect& clip = backBuffer.clip;
-    clip.SetOrigin(0, 0);
-    clip.SetCorner(width, height);
-    clip.Intersect(DAT_004b3b9c);
+    backBuffer.SetClip(DAT_004b3b9c);
     FlushDirtyRectsIfFlagged();
 }
 // !FUNC 0x0042bc00 END

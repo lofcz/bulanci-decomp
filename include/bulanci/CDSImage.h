@@ -72,6 +72,10 @@ public:
 		clip.SetOrigin(0, 0);
 		clip.SetCorner(width, height);
 	}
+	void SetClip(const CDSRect& limit) {
+		ResetClip();
+		clip.Intersect(limit);
+	}
 	void ResetClip() {
 		SetClip(dimensions.x, dimensions.y);
 	}
