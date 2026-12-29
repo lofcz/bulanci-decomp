@@ -264,7 +264,7 @@ CGunMouse::CGunMouse() {
 
     IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
     for (int i = 0; i < 3; ++i) {
-        TrackRef track = { reinterpret_cast<CDSFlxFile*>(resources->GetResource(DAT_004af900[i], 0)) };
+        TrackRef track = { static_cast<CDSFlxFile*>(resources->GetResource(DAT_004af900[i], 0)) };
         track.file->CloseStream();
         player.AddTrackSource(static_cast<IDSVideoSource*>(track.file));
     }

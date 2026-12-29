@@ -2,7 +2,7 @@
 
 // !PROLOGUE BEGIN
 CDSObject* CDSMouse::GetOwner() {
-    return reinterpret_cast<CDSObject*>(this);
+    return this;
 }
 
 void CDSMouse::ReleaseObject() {
