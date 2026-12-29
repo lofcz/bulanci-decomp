@@ -9,6 +9,8 @@
 #include "CBulanci.h"
 #include <stddef.h>
 
+#include "CDSJpegImage.h"
+
 // !FUNC 0x00401d70 BEGIN
 /* 401D70-401D78 00008 */
 void _Globals::eh_CDSPtrSlotVec_ResizeZero(CDSPtrSlotVec* param_1) { STUB_BODY(); }
@@ -19,10 +21,6 @@ void _Globals::eh_CDSPtrSlotVec_ResizeZero(CDSPtrSlotVec* param_1) { STUB_BODY()
 uchar* _Globals::Catch_00401fc3() { STUB_BODY(); return 0; }
 // !FUNC 0x00401fc3 END
 
-// !FUNC 0x00402290 BEGIN
-/* 402290-4023B6 00126 */
-uchar _Globals::CDSApp_ShowSetupDialog(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00402290 END
 
 // !FUNC 0x00402680 BEGIN
 /* 402680-4026E4 00064 */
@@ -46,10 +44,6 @@ uchar _Globals::Unwind_CDSVideoPlayer_TM(int param_1) { STUB_BODY(); return 0; }
 
 
 
-// !FUNC 0x0040f380 BEGIN
-/* 40F380-40F3F2 00072 */
-void _Globals::CSessionList_AppendEnumSession(DPEnumSessionInfo* param_1, uchar param_2) { STUB_BODY(); }
-// !FUNC 0x0040f380 END
 
 
 // !FUNC 0x00412460 BEGIN
@@ -212,25 +206,13 @@ uchar _Globals::CGaming_SpawnPickupAndBroadcast(uint param_1) { STUB_BODY(); ret
 uchar _Globals::CGaming_SpawnSpecialPickupIfAllowed(char param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0041f1d0 END
 
-// !FUNC 0x00422310 BEGIN
-/* 422310-4223B4 000A4 */
-void* _Globals::CDSAudioPlayer_Create(uchar* param_1, IDSAudioSource* param_2, int param_3, void* param_4, char param_5) { STUB_BODY(); return 0; }
-// !FUNC 0x00422310 END
 
-// !FUNC 0x004223c0 BEGIN
-/* 4223C0-4223DB 0001B */
-void _Globals::CDSAudioPlayer_PlayAndRelease(CDSAudioPlayer* player, bool loop) { STUB_BODY(); }
-// !FUNC 0x004223c0 END
 
 // !FUNC 0x004223e0 BEGIN
 /* 4223E0-422427 00047 */
 void _Globals::CDSAudio_SetPanPreview(int param_1) { STUB_BODY(); }
 // !FUNC 0x004223e0 END
 
-// !FUNC 0x00422430 BEGIN
-/* 422430-42246B 0003B */
-CDSAudioPlayer* _Globals::TriggerBankSample(uint group, CDSAudioBank* bank, int index, uint flags, void* owner, bool enabled) { STUB_BODY(); return 0; }
-// !FUNC 0x00422430 END
 
 // !FUNC 0x00422500 BEGIN
 /* 422500-422541 00041 */
@@ -245,20 +227,8 @@ int _Globals::ComputeSpatialPan(const RECT* bounds) {
 // !FUNC 0x00422500 END
 
 
-// !FUNC 0x00424010 BEGIN
-/* 424010-424078 00068 */
-void _Globals::CMenu_EnableBackgroundState(char param_1) { STUB_BODY(); }
-// !FUNC 0x00424010 END
 
-// !FUNC 0x004251d0 BEGIN
-/* 4251D0-425237 00067 */
-uchar _Globals::CMenu_CreateObject() { STUB_BODY(); return 0; }
-// !FUNC 0x004251d0 END
 
-// !FUNC 0x00426500 BEGIN
-/* 426500-426567 00067 */
-CGunMouse* _Globals::CGunMouse_CreateObject() { STUB_BODY(); return 0; }
-// !FUNC 0x00426500 END
 
 
 
@@ -272,10 +242,6 @@ CPanel* _Globals::CreateObject_00427ba0() { STUB_BODY(); return 0; }
 uchar _Globals::CDSJpegImage_JpegSetupScope_dtor(int* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00429280 END
 
-// !FUNC 0x00429c8d BEGIN
-/* 429C8D-429C9D 00010 */
-uint _Globals::Catch_00429c8d() { STUB_BODY(); return 0; }
-// !FUNC 0x00429c8d END
 
 // !FUNC 0x0042a9c0 BEGIN
 /* 42A9C0-42AA21 00061 */
@@ -317,10 +283,6 @@ uint* _Globals::CreateObject_0042ce30() { STUB_BODY(); return 0; }
 void _Globals::CDsString_WriteTwoWideStringsToStream(int* param_1, wchar_t* param_2) { STUB_BODY(); }
 // !FUNC 0x0042e4e0 END
 
-// !FUNC 0x0042ea80 BEGIN
-/* 42EA80-42EA95 00015 */
-void __fastcall _Globals::CDSObject_AddRef(void* object) { STUB_BODY(); }
-// !FUNC 0x0042ea80 END
 
 
 
@@ -1578,7 +1540,7 @@ uchar _Globals::jpeg_CreateDecompress(int* param_1, int param_2, int param_3) {
     Runtime::MSVCRT::_memset(param_1, 0, 0x1b0);
     *param_1 = iVar1;
     *reinterpret_cast<uchar*>(reinterpret_cast<char*>(param_1) + 0x10) = 1;
-    _Globals::jinit_memory_mgr((int)param_1);
+    CDSJpegImage::InitMemory(reinterpret_cast<CDSJpegImage::JpegContext*>(param_1));
     param_1[6] = 0;
     param_1[0x24] = 0;
     param_1[0x25] = 0;

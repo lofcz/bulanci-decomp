@@ -24,9 +24,6 @@ public:
 	// !DECL 0x00401fc3 BEGIN
 	/* 401FC3 */ uchar* Catch_00401fc3();
 	// !DECL 0x00401fc3 END
-	// !DECL 0x00402290 BEGIN
-	/* 402290 */ uchar CDSApp_ShowSetupDialog(int param_1);
-	// !DECL 0x00402290 END
 	// !DECL 0x00402680 BEGIN
 	/* 402680 */ int WinMain(HINSTANCE param_1, HINSTANCE param_2, int param_3, int param_4);
 	// !DECL 0x00402680 END
@@ -42,9 +39,6 @@ public:
 	// !DECL 0x0040ad10 BEGIN
 	/* 40AD10 */ uchar Unwind_CDSVideoPlayer_TM(int param_1);
 	// !DECL 0x0040ad10 END
-	// !DECL 0x0040f380 BEGIN
-	/* 40F380 */ static void CSessionList_AppendEnumSession(DPEnumSessionInfo* param_1, uchar param_2);
-	// !DECL 0x0040f380 END
 	// !DECL 0x00412460 BEGIN
 	/* 412460 */ uchar CGame_TeardownNetworkSession(int param_1);
 	// !DECL 0x00412460 END
@@ -135,39 +129,18 @@ public:
 	// !DECL 0x0041f1d0 BEGIN
 	/* 41F1D0 */ uchar CGaming_SpawnSpecialPickupIfAllowed(char param_1);
 	// !DECL 0x0041f1d0 END
-	// !DECL 0x00422310 BEGIN
-	/* 422310 */ static void* CDSAudioPlayer_Create(uchar* param_1, IDSAudioSource* param_2, int param_3, void* param_4, char param_5);
-	// !DECL 0x00422310 END
-	// !DECL 0x004223c0 BEGIN
-	/* 4223C0 */ static void CDSAudioPlayer_PlayAndRelease(CDSAudioPlayer* player, bool loop);
-	// !DECL 0x004223c0 END
 	// !DECL 0x004223e0 BEGIN
 	/* 4223E0 */ static void CDSAudio_SetPanPreview(int param_1);
 	// !DECL 0x004223e0 END
-	// !DECL 0x00422430 BEGIN
-	/* 422430 */ static CDSAudioPlayer* TriggerBankSample(uint group, CDSAudioBank* bank, int index, uint flags, void* owner, bool enabled);
-	// !DECL 0x00422430 END
 	// !DECL 0x00422500 BEGIN
 	/* 422500 */ static int ComputeSpatialPan(const RECT* bounds);
 	// !DECL 0x00422500 END
-	// !DECL 0x00424010 BEGIN
-	/* 424010 */ void CMenu_EnableBackgroundState(char param_1);
-	// !DECL 0x00424010 END
-	// !DECL 0x004251d0 BEGIN
-	/* 4251D0 */ uchar CMenu_CreateObject();
-	// !DECL 0x004251d0 END
-	// !DECL 0x00426500 BEGIN
-	/* 426500 */ CGunMouse* CGunMouse_CreateObject();
-	// !DECL 0x00426500 END
 	// !DECL 0x00427ba0 BEGIN
 	/* 427BA0 */ CPanel* CreateObject_00427ba0();
 	// !DECL 0x00427ba0 END
 	// !DECL 0x00429280 BEGIN
 	/* 429280 */ uchar CDSJpegImage_JpegSetupScope_dtor(int* param_1);
 	// !DECL 0x00429280 END
-	// !DECL 0x00429c8d BEGIN
-	/* 429C8D */ uint Catch_00429c8d();
-	// !DECL 0x00429c8d END
 	// !DECL 0x0042a9c0 BEGIN
 	/* 42A9C0 */ void Catch_0042ab28_WriteExceptionLog(void* param_1, int* param_2, wchar_t* param_3);
 	// !DECL 0x0042a9c0 END
@@ -192,9 +165,6 @@ public:
 	// !DECL 0x0042e4e0 BEGIN
 	/* 42E4E0 */ void CDsString_WriteTwoWideStringsToStream(int* param_1, wchar_t* param_2);
 	// !DECL 0x0042e4e0 END
-	// !DECL 0x0042ea80 BEGIN
-	/* 42EA80 */ static void __fastcall CDSObject_AddRef(void* object);
-	// !DECL 0x0042ea80 END
 	// !DECL 0x00430270 BEGIN
 	/* 430270 */ static void RaiseStreamException(uint error, IDSStream* stream);
 	// !DECL 0x00430270 END
