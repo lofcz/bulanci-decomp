@@ -16,7 +16,6 @@ class CColorSwitch;
 class CDSAnim;
 class CDSApiException;
 class CDSApp;
-class CDSAudioBank;
 class CDSAudioBankSample;
 class CDSAudioPlayer;
 class CDSAudioVideoPlayer;

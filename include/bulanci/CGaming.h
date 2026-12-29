@@ -5,6 +5,7 @@
 #include "CDSImage.h"
 #include "CDSUpdatedItem.h"
 #include "IDSStream.h"
+class CDSAudioBank;
 class IDSAudioSource;
 class CPauseDlg;
 
