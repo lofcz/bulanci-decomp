@@ -1,6 +1,7 @@
 // Isolated x86 JPEG test adapter. Both codecs use the same stream contract.
 #include "CDSJpegImage.h"
 #include "image_probe.h"
+#include <jerror.h>
 
 namespace {
     struct Stream : IDSStream {
@@ -59,11 +60,49 @@ namespace {
         uint count, encodedBytes, reads, writes, maxReads, maxWrites;
     };
 
+    typedef void (__cdecl *Encode)(IDSStream*, IDSImage*, int);
+    typedef void (__cdecl *Decode)(IDSStream*, int, IDSImage*);
+    typedef void (__thiscall *Blit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const uint*);
+
+    // Keep the executable's actual bytes and blit its decoded output while
+    // the owning GameImage is alive. The DLL is only the independent oracle.
+    struct Capture {
+        uchar* bytes;
+        uint capacity, used;
+        IDSImage** pages;
+        int count, page, x, y, band;
+
+        void append(const void* src, uint size) {
+            if (size > capacity - used) throw 8;
+            memcpy(bytes + used, src, size);
+            used += size;
+        }
+
+        void add(const Stream& encoded, IDSImage& image, int format, int stride, int quality) {
+            int width = image.dimensions.x, height = image.dimensions.y;
+            if (image.format != CDSRasterBlit::BGR24 || !image.pixels.get() ||
+                    width <= 0 || height <= 0 || width > 796 || height > 596 ||
+                    image.stride != ((3 * width + 3) & ~3)) throw 9;
+            if (x + width + 4 > 800) { x = 0; y += band; band = 0; }
+            if (y + height + 4 > 600) { ++page; x = y = band = 0; }
+            if (page >= count) throw 10;
+            RECT area = {x + 2, y + 2, x + width + 2, y + height + 2};
+            Original<Blit>(0x4368d0)(pages[page], &area, &image, 0, 0);
+            const int header[] = {width, height, format, stride, quality, page, x, y,
+                                  static_cast<int>(encoded.position)};
+            append(header, sizeof(header));
+            append(encoded.bytes, encoded.position);
+            for (int row = 0; row < height; ++row)
+                append(image.pixels.get() + row * image.stride, width * 3);
+            x += width + 4;
+            if (height + 4 > band) band = height + 4;
+        }
+    };
+    STATIC_ASSERT(sizeof(Capture) == 9 * sizeof(uint));
+
     // Compare the byte stream and then decode it with both implementations.
     int RoundTrip(IDSImage* source, int quality, CDSJpegImage* object, uchar* a, uchar* b,
-                  uint capacity, Stats* stats) {
-        typedef void (__cdecl *Encode)(IDSStream*, IDSImage*, int);
-        typedef void (__cdecl *Decode)(IDSStream*, int, IDSImage*);
+                  uint capacity, Stats* stats, Capture* capture) {
         Stream game(a, capacity), test(b, capacity);
         Original<Encode>(0x431e50)(&game, source, quality);
         if (object)
@@ -84,6 +123,7 @@ namespace {
         if (!EqualPixels(reference, decoded) || expected.reads != rebuilt.reads || rebuilt.reads != buffers ||
                 expected.position != rebuilt.position || decoded.dimensions != source->dimensions)
             return -7;
+        capture->add(game, reference, source->format, source->stride, quality);
         ++stats->count;
         stats->encodedBytes += game.position;
         stats->reads += rebuilt.reads;
@@ -104,7 +144,7 @@ extern "C" __declspec(dllexport) int __cdecl Replay(uchar* base, uchar* bytes, u
         if (!EqualPixels(*game, image)) return -1;
         for (int y = 0; y < image.dimensions.y; ++y) {
             int width = image.dimensions.x * 3;
-            uchar* row = image.pixels.get() + y * image.stride;
+            uchar* row = game->pixels.get() + y * game->stride;
             memcpy(output + y * width, row, width);
         }
         return input.reads;
@@ -117,14 +157,14 @@ extern "C" __declspec(dllexport) int __cdecl Replay(uchar* base, uchar* bytes, u
 }
 
 extern "C" __declspec(dllexport) int __cdecl TestEncoders(uchar* base, uchar* bytes, uint size,
-        uchar* a, uchar* b, uint capacity, Stats* stats) {
+        uchar* a, uchar* b, uint capacity, Stats* stats, Capture* capture) {
     BindGame(base);
     memset(stats, 0, sizeof(*stats));
     try {
         Stream input(bytes, size);
         CDSJpegImage image;
         image.Deserialize(&input);
-        int length = RoundTrip(&image, 75, &image, a, b, capacity, stats);
+        int length = RoundTrip(&image, 75, &image, a, b, capacity, stats, capture);
         if (length <= 0) return length;
         const int quality[] = {1, 37, 75, 96, 100};
         const int extents[][2] = {{1,1}, {1,17}, {17,1}, {8,8}, {15,16}, {16,15},
@@ -138,7 +178,7 @@ extern "C" __declspec(dllexport) int __cdecl TestEncoders(uchar* base, uchar* by
                     for (int j = 0; j < n; ++j)
                         source.pixels.get()[j] = static_cast<uchar>(j * 179 + (j >> 2) * 55 + format * 13);
                     for (uint k = 0; k < sizeof(quality) / sizeof(quality[0]); ++k) {
-                        length = RoundTrip(&source, quality[k], 0, a, b, capacity, stats);
+                        length = RoundTrip(&source, quality[k], 0, a, b, capacity, stats, capture);
                         if (length <= 0) return length;
                         for (int j = 0; j < n; ++j)
                             if (source.pixels.get()[j] != static_cast<uchar>(j * 179 + (j >> 2) * 55 + format * 13))
@@ -153,5 +193,132 @@ extern "C" __declspec(dllexport) int __cdecl TestEncoders(uchar* base, uchar* by
         return -9;
     } catch (...) {
         return -10;
+    }
+}
+
+namespace {
+    // Take the calling convention and parameter types from the IJG declarations.
+    template<class T> T Game(uint va, T) { return Original<T>(va); }
+
+    bool CodecError(CDSException* error) {
+        // CDSException keeps its message index immediately after errorCode.
+        uint index;
+        memcpy(&index, reinterpret_cast<uchar*>(error) + 0x10, sizeof(index));
+        bool expected = error->GetErrorCode() == 13 && index == 15;
+        error->ReleaseObject();
+        return expected;
+    }
+
+    // Exercise restart markers and the virtual coefficient arrays with the
+    // same input as tests/jpeg/roundtrip.cpp. A one-channel stream also reaches
+    // the engine's explicit component check after a successful IJG header.
+    void Compress(Stream& output, bool optimize, bool gray) {
+        jpeg_error_mgr errors;
+        jpeg_compress_struct c = {};
+        c.err = Game(0x431590, CDSJpegImage::InitErrors)(&errors);
+        Game(0x45ecc0, jpeg_CreateCompress)(&c, JPEG_LIB_VERSION, sizeof(c));
+        Game(0x431510, CDSJpegImage::BindDestination)(&c, &output);
+        const int width = 257, height = 193;
+        c.image_width = width;
+        c.image_height = height;
+        c.input_components = gray ? 1 : 3;
+        c.in_color_space = gray ? JCS_GRAYSCALE : JCS_RGB;
+        Game(0x45f6e0, jpeg_set_defaults)(&c);
+        Game(0x45f230, jpeg_set_quality)(&c, 90, TRUE);
+        c.optimize_coding = optimize;
+        c.restart_interval = 7;
+        Game(0x45eee0, jpeg_start_compress)(&c, TRUE);
+        for (int y = 0; y < height; ++y) {
+            uchar pixels[width * 3];
+            for (int x = 0; x < width; ++x) {
+                int light = ((x * 3 + y * 5) & 31) + (((x / 8 + y / 8) & 1) * 22);
+                pixels[x * 3] = static_cast<uchar>(20 + x * 175 / width + light);
+                pixels[x * 3 + 1] = static_cast<uchar>(10 + y * 175 / height + light);
+                pixels[x * 3 + 2] = static_cast<uchar>(190 - x * 130 / width + light);
+            }
+            JSAMPROW row = pixels;
+            if (Game(0x45ef60, jpeg_write_scanlines)(&c, &row, 1) != 1) throw 11;
+        }
+        Game(0x45edf0, jpeg_finish_compress)(&c);
+        Game(0x45d1a0, jpeg_destroy)(reinterpret_cast<j_common_ptr>(&c));
+        if (c.mem || output.writes < 2) throw 12;
+    }
+}
+
+extern "C" __declspec(dllexport) int __cdecl TestCallbacks(uchar* a, uint capacity, Capture* capture) {
+    try {
+        GameImage decoded[2];
+        uint firstSize = 0;
+        for (int i = 0; i < 3; ++i) {
+            Stream output(a, capacity);
+            Compress(output, i == 1, i == 2);
+            const uint prefix = 9;
+            if (output.position > capacity - prefix) return -1;
+            memmove(a + prefix, a, output.position);
+            memset(a, 0x7d, prefix);
+            Stream input(a, output.position + prefix);
+            input.position = prefix;
+            if (i == 2) {
+                GameImage gray;
+                try {
+                    Original<Decode>(0x431b70)(&input, output.position, &gray);
+                    return -2;
+                } catch (CDSException* e) {
+                    if (!CodecError(e) || gray.pixels.get()) return -3;
+                }
+                continue;
+            }
+            Original<Decode>(0x431b70)(&input, output.position, &decoded[i]);
+            if (input.position != input.size || input.reads != output.writes) return -4;
+            for (uint j = 0; j < prefix; ++j) if (a[j] != 0x7d) return -5;
+            if (!i) firstSize = output.position;
+            else if (output.position >= firstSize || !EqualPixels(decoded[0], decoded[1])) return -6;
+            output.bytes += prefix;
+            capture->add(output, decoded[i], CDSRasterBlit::BGR24, 257 * 3, 90);
+        }
+        // A missing start marker fails in IJG itself. A zero width fails in
+        // the encoder before it can touch a scanline.
+        uchar badHeader[] = {0, 0, 0, 0};
+        Stream invalid(badHeader, sizeof(badHeader));
+        GameImage target;
+        try {
+            Original<Decode>(0x431b70)(&invalid, sizeof(badHeader), &target);
+            return -7;
+        } catch (CDSException* e) {
+            if (!CodecError(e) || target.pixels.get()) return -8;
+        }
+        CDSImage empty(IDSImage::Point(1, 1), CDSRasterBlit::BGR24, 0);
+        empty.dimensions.x = 0;
+        Stream output(a, capacity);
+        try {
+            Original<Encode>(0x431e50)(&output, &empty, 75);
+            return -9;
+        } catch (CDSException* e) {
+            if (!CodecError(e) || output.position) return -10;
+        }
+        jpeg_error_mgr errors;
+        jpeg_decompress_struct d = {};
+        d.err = Game(0x431590, CDSJpegImage::InitErrors)(&errors);
+        Game(0x45e6a0, jpeg_CreateDecompress)(&d, JPEG_LIB_VERSION, sizeof(d));
+        j_common_ptr common = reinterpret_cast<j_common_ptr>(&d);
+        jpeg_memory_mgr* memory = d.mem;
+        uchar* marker = static_cast<uchar*>(memory->alloc_small(common, JPOOL_PERMANENT, 1));
+        *marker = 42;
+        memory->alloc_large(common, JPOOL_IMAGE, 65537);
+        Game(0x45d160, jpeg_abort)(common);
+        if (d.mem != memory || *marker != 42) return -11;
+        try {
+            Game(0x45ec10, jpeg_start_decompress)(&d);
+            return -12;
+        } catch (CDSException* e) {
+            if (!CodecError(e) || errors.msg_code != JERR_BAD_STATE || d.mem || d.global_state) return -13;
+        }
+        Game(0x45e790, jpeg_destroy_decompress)(&d);
+        return 4;
+    } catch (CDSException* e) {
+        e->ReleaseObject();
+        return -14;
+    } catch (...) {
+        return -15;
     }
 }
