@@ -129,18 +129,16 @@ void IDSBitmap::SetImage(CDSImage::Raster* source) {
         if (source && source->dimensions.x == image->dimensions.x && source->dimensions.y == image->dimensions.y)
             sameSize = true;
         image->Unsubscribe(this);
-        if (image.image)
-            image->Release();
-        image.image = 0;
+        image = 0;
     }
     if (source) {
         source->AddRef();
-        if (image.image)
-            image->Release();
-        image.image = source;
+        image = source;
         image->Subscribe(this);
-        if (imageOwner)
-            imageOwner->SetSize(image->dimensions.x, image->dimensions.y);
+        if (imageOwner) {
+            const IDSImage::Point& size = image->dimensions;
+            imageOwner->SetSize(size.x, size.y);
+        }
     }
     if (imageOwner && sameSize)
         imageOwner->Invalidate(0, false);
