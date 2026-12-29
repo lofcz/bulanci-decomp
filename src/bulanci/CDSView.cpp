@@ -720,7 +720,8 @@ void CDSView::GrowBy(int dx, int dy) {
 // !FUNC 0x0042cbf0 BEGIN
 /* 42CBF0-42CC29 00039 */
 void CDSView::SetSize(int width, int height) {
-    CDSRect rect(bounds.left, bounds.top, bounds.left + width, bounds.top + height);
+    CDSRect rect(bounds.left, bounds.top, 0, 0);
+    rect.BottomRight().Set(rect.left + width, rect.top + height);
     AdaptDisplayRect(&rect);
 }
 // !FUNC 0x0042cbf0 END
@@ -740,7 +741,9 @@ void CDSView::OffsetRectAndAdapt(int dx, int dy) {
 // !FUNC 0x0042cc80 BEGIN
 /* 42CC80-42CCCB 0004B */
 void CDSView::SetPosition(int x, int y) {
-    CDSRect rect(x, y, x + (bounds.right - bounds.left), y + (bounds.bottom - bounds.top));
+    CDSRect rect = bounds;
+    rect.BottomRight().Set(rect.right + (x - rect.left), rect.bottom + (y - rect.top));
+    rect.TopLeft().Set(x, y);
     AdaptDisplayRect(&rect);
 }
 // !FUNC 0x0042cc80 END
