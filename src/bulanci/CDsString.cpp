@@ -497,7 +497,7 @@ int CDsString::ToInt() const {
 // !FUNC 0x00406390 BEGIN
 CDsString& CDsString::Replace(int start, int removed, const CDsString& value) {
     int length = value.Length();
-    const wchar_t* text = value.data ? value.data : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004ae414);
+    const wchar_t* text = value.data ? value.data : PTR_DAT_004ae414;
     return Replace(start, removed, text, length);
 }
 // !FUNC 0x00406390 END
