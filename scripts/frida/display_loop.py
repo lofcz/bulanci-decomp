@@ -121,6 +121,8 @@ def run_process(work):
             js += "\n" + (HERE / "display_network.js").read_text()
         elif options["training"]:
             js += "\n" + (HERE / "display_training.js").read_text()
+            if options.get("weapons"):
+                js += "\n" + (HERE / "display_weapons.js").read_text()
         script = session.create_script(f"const config = {json.dumps(options)};\n" + js)
         script.on("message", lambda event, pixels: events.put((event, pixels)))
         script.load()
