@@ -6,12 +6,11 @@
 class CDSCollection : public CDSObject::VirtualBase, public IDSStreamable {
 public:
     virtual void ReleaseObject();
-    virtual uchar* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
-    virtual void Release();
     virtual void Deserialize(IDSStream* stream);
     virtual void Serialize(IDSStream* stream);
 
+    CDSCollection() : items(0), count(0), capacity(0), growth(32) {}
     void** items;
     int count, capacity, growth;
     typedef int (__cdecl *Compare)(const void*, const void*);
