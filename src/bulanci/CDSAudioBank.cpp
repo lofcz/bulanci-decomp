@@ -7,7 +7,6 @@
 #include "IDSStorage.h"
 
 extern CDSDirectSound* currentSound;
-extern CDSClassRegistry audioSourceInterface;
 
 // !FUNC 0x0047c4b0 BEGIN
 ClassRegEntry audioBankClass(67, &DAT_004b7bfc, CDSAudioBank::Create);
@@ -119,7 +118,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
         IDSStorage* storage = info ? info->owner : 0;
         CDSObject* object = storage->GetResource(key, 0);
         if (object)
-            source = static_cast<IDSAudioSource*>(object->CheckedCast(audioSourceInterface.id));
+            source = static_cast<IDSAudioSource*>(object->CheckedCast(DAT_004b83c0.id));
 
         uint skip;
         int count;

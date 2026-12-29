@@ -24,9 +24,8 @@ public:
     IDSAudioSource* source;
     CDSAudioSourceRef() : source(0) {}
     explicit CDSAudioSourceRef(CDSObject* resource) : source(0) {
-        extern CDSClassRegistry audioSourceInterface;
         if (resource)
-            source = static_cast<IDSAudioSource*>(resource->CheckedCast(audioSourceInterface.id));
+            source = static_cast<IDSAudioSource*>(resource->CheckedCast(DAT_004b83c0.id));
     }
     ~CDSAudioSourceRef() {
         IDSAudioSource* current = source;

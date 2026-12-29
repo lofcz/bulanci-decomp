@@ -11,8 +11,6 @@ ClassRegEntry colorSetClass(0x7e6, reinterpret_cast<ClassRegEntry*>(&DAT_004b3ba
 // Compiler-generated exit callback for colorSetClass.
 // !FUNC 0x0047e060 END
 
-extern CDSClassRegistry imageInterface;
-
 // The linker folded these view data methods with CRadio.
 uint CColorSet::GetViewDataSize() {
     return 1;
@@ -119,7 +117,7 @@ CColorSet::CColorSet(int x, int y, uchar teamIndex) {
     if (palette.image)
         palette.image->Release();
     if (resource)
-        palette.image = static_cast<CDSImage::Raster*>(resource->CheckedCast(imageInterface.id));
+        palette.image = static_cast<CDSImage::Raster*>(resource->CheckedCast(DAT_004b8268.id));
     const CDSImage::Point& size = palette->dimensions;
     const RECT& base = bounds;
     const long right = size.x + base.left + 2;
