@@ -16,9 +16,12 @@ extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE previous, char* c
 
 class CBulanci : public CDSApp {
 public:
-    enum { ScreenWidth = 800, ScreenHeight = 600 };
+    enum { ScreenWidth = 800, ScreenHeight = 600, ModulePathCapacity = 4096 };
 private:
     enum { HiddenCursor = NoCursor, GunCursor };
+    enum { SplashDurationMs = 4000 };
+    static const wchar_t* registryKey;
+    static uint startupResources[];
     friend class CDSAudioBank;
     friend class CGaming;
     CMenu* menu;
@@ -34,6 +37,7 @@ public:
     virtual void HandleEvent(CDSEventRecord* event);
     virtual void Render();
     static CBulanci* GetApp() { return static_cast<CBulanci*>(dsApp); }
+    static const wchar_t* RegistryKey() { return registryKey; }
     static CGame* __stdcall GetCurrentGame();
     CGame* GetGame() { return &game; }
     void OpenNetworkSession();

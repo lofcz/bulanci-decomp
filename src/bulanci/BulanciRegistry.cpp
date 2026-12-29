@@ -4,6 +4,10 @@
 
 const wchar_t* emptyRegistryText = L"";
 
+BulanciRegistry::Key::Key(HKEY root, CDsString subkey, REGSAM access) : handle(0) {
+    Create(root, subkey, access);
+}
+
 void BulanciRegistry::Key::Close() {
     RegCloseKey(handle);
     handle = 0;

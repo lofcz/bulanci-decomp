@@ -8,6 +8,7 @@ CBlackView,CBlackView
 CBulAnim,CBulAnim
 CBulPicture,CBulPicture
 CBulanci,CBulanci,CBulanci::CDSView
+CBulanciConfigStore,CBulanciConfigStore
 CBulanek,CBulanek,CBulanek::CDSView
 CChatEdit,CChatEdit
 CChatList,CChatList
