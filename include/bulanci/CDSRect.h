@@ -58,6 +58,12 @@ public:
 			bottom = size.y;
 		}
 	}
+	template<class Point>
+	void MoveTo(const Point& position) {
+		CDSRect next(position.x, position.y, right - left + position.x, bottom - top + position.y);
+		BottomRight().Set(next.BottomRight());
+		TopLeft().Set(next.TopLeft());
+	}
 	void SetOrigin(int x, int y) {
 		left = x;
 		top = y;

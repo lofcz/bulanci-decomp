@@ -1,7 +1,20 @@
 #include "CDeath.h"
+#include "CGame.h"
+#include "CDSApp.h"
+#include "SequenceRef.h"
 #include "CBulanek.h"
 #include "CGaming.h"
 #include "CDSClassRegistry.h"
+
+// Rows select player tracks and columns select the incoming direction.
+uint DAT_004aefb8[16] = {
+    0x10129, 0x1012a, 0, 0,
+    0x1012b, 0x1012c, 0, 0,
+    0, 0, 0x1012e, 0x1012d,
+    0, 0, 0x10128, 0x10127
+};
+uint DAT_004aeff8[4] = { 0x100ce, 0x100d0, 0x100d2, 0x100cc };
+uint DAT_004af008[4] = { 0x100cf, 0x100d1, 0x100d3, 0x100cd };
 
 // !FUNC 0x0047bcf0 BEGIN
 /* 47BCF0-47BD15 00025 */
@@ -86,6 +99,44 @@ void CDeath::QueuePlayback(void* entries) {
 
 // !FUNC 0x0041c610 BEGIN
 /* 41C610-41C857 00247 */
-void CDeath::BindAnimation() { STUB_BODY(); }
+// src: reasoned from the directional animation tables used by 41C610.
+void CDeath::BindAnimation() {
+    uint resource;
+    uint facing;
+    if (alternate) {
+        resource = DAT_004aeff8[direction];
+        facing = direction;
+        if (actor->IsVampireSlot())
+            resource = DAT_004af008[direction];
+    } else {
+        uint index = direction + actor->player.CurrentTrack() * 4;
+        if (direction < 2) {
+            while (!DAT_004aefb8[index])
+                index -= 4;
+        } else {
+            while (!DAT_004aefb8[index])
+                index += 4;
+        }
+        facing = index / 4;
+        resource = DAT_004aefb8[index];
+    }
+    actor->SetFacingTrack(facing, false);
+    SequenceRef sequence(static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(resource, NULL));
+    if (alternate)
+        deactivationFrame = 3;
+    else
+        deactivationFrame = static_cast<int>(sequence.source->frameCount) * 3 / 4;
+    BindSequence(sequence.source);
+    SetTrack(0, 1, NULL);
+    CGame::BuildTeamPaletteLut(static_cast<uint*>(image->GetPaletteBuffer()), actor->GetColor());
+    CDSImage::Point anchor;
+    actor->GetAnimationAnchor(&anchor);
+    bounds.MoveTo(CDSImage::Point(anchor.x - origin.x, anchor.y - origin.y));
+    SetDepthOffset(actor->GetSpatialBucketKey() - bounds.bottom);
+    CDSRect area(0, 0, 0, 0);
+    actor->GetWorldCollisionRect(&area);
+    area.Offset(-bounds.left, -bounds.top);
+    collision = area;
+    active = true;
+}
 // !FUNC 0x0041c610 END
-

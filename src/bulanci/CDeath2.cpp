@@ -1,4 +1,8 @@
 #include "CDeath2.h"
+#include "CBulanek.h"
+#include "CGame.h"
+#include "CDSApp.h"
+#include "SequenceRef.h"
 #include "CGaming.h"
 #include "CDSClassRegistry.h"
 
@@ -68,6 +72,16 @@ void CDeath2::QueuePlayback(void* entries) {
 
 // !FUNC 0x0041c860 BEGIN
 /* 41C860-41C993 00133 */
-void CDeath2::BindAnimation() { STUB_BODY(); }
+// src: reasoned from the tombstone resource and the animation anchor at 4166D0.
+void CDeath2::BindAnimation() {
+    SequenceRef sequence(static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x100da, NULL));
+    BindSequence(sequence.source);
+    SetTrack(0, 1, NULL);
+    CGame::BuildTeamPaletteLut(static_cast<uint*>(image->GetPaletteBuffer()), actor->GetColor());
+    CDSImage::Point anchor;
+    actor->GetAnimationAnchor(&anchor);
+    bounds.MoveTo(CDSImage::Point(anchor.x - origin.x, anchor.y - origin.y));
+    SetDepthOffset(actor->GetSpatialBucketKey() - bounds.bottom);
+}
 // !FUNC 0x0041c860 END
 
