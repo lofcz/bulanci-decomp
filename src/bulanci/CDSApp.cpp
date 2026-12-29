@@ -291,8 +291,8 @@ CDSApp::CDSApp(const wchar_t* name, const wchar_t* registryKey)
     primarySurface = NULL;
     dsApp = this;
     mouseOverView = this;
-    active = true;
-    flushDirtyRects = true;
+    appActive = true;
+    canPresent = true;
     windowed = false;
     reserved = 0;
     mouseIndex = 0;
@@ -318,63 +318,62 @@ void CDSApp::CDSApp_AddDirtyRectCoalesced(DirtyRectList* list, const RECT* area)
     if (clipped.IsEmpty())
         return;
 
-    int closest = -1;
-    int empty = -1;
-    uint leastWaste = ~0u;
-    uint pixels = clipped.Area();
+    int bestMatch = -1;
+    int freeSlot = -1;
+    uint leastExtraArea = UINT_MAX;
+    const uint clippedArea = clipped.Area();
     for (int i = list->count; i; ) {
-        CDSRect& item = list->entries[--i];
-        if (!item.IsEmpty()) {
-            if (item == clipped)
+        CDSRect& rect = (*list)[--i];
+        if (!rect.IsEmpty()) {
+            if (rect == clipped || rect.Contains(clipped))
                 return;
-            if (item.Contains(clipped))
-                return;
-            if (clipped.Contains(item)) {
-                item.right = item.left;
+            if (clipped.Contains(rect)) {
+                rect.SetEmpty();
                 continue;
             }
 
             CDSRect overlap(0, 0, 0, 0);
-            overlap = item;
+            overlap = rect;
             overlap.Intersect(clipped);
             if (!overlap.IsEmpty()) {
                 CDSRect combined(0, 0, 0, 0);
-                combined = item;
+                combined = rect;
                 combined.Union(clipped);
-                uint waste = combined.Area() + overlap.Area() - item.Area() - pixels;
-                if (waste < leastWaste) {
-                    leastWaste = waste;
-                    closest = i;
+                uint extraArea = combined.Area() + overlap.Area() - rect.Area() - clippedArea;
+                if (extraArea < leastExtraArea) {
+                    leastExtraArea = extraArea;
+                    bestMatch = i;
                 }
             }
         } else {
-            empty = i;
+            freeSlot = i;
         }
     }
 
-    if (closest >= 0) {
-        CDSRect& item = list->entries[closest];
-        bool merge = leastWaste <= 5000;
+    if (bestMatch >= 0) {
+        CDSRect& rect = (*list)[bestMatch];
+        bool merge = leastExtraArea <= DirtyRectList::MaxExtraPixels;
         if (!merge) {
-            CDSRect combined(static_cast<const RECT&>(item));
+            CDSRect combined(static_cast<const RECT&>(rect));
             combined.Union(clipped);
-            merge = leastWaste * 100 / combined.Area() < 40;
+            merge = leastExtraArea * 100 / combined.Area() < DirtyRectList::MaxExtraPercent;
         }
         if (merge) {
-            clipped.Union(item);
-            item.right = item.left;
+            clipped.Union(rect);
+            rect.SetEmpty();
             CDSApp_AddDirtyRectCoalesced(list, &clipped);
             return;
         }
     }
-    if (empty >= 0)
-        list->entries[empty] = clipped;
+
+    if (freeSlot >= 0)
+        (*list)[freeSlot] = clipped;
     else
-        list->Insert(clipped, 0, true);
+        list->Insert(clipped, NULL, true);
 }
 
 void CDSApp::CDSApp_AddDirtyRect(const RECT* area) {
-    CDSApp_AddDirtyRectCoalesced(&dirtyRects, area);
+    CDSApp_AddDirtyRectCoalesced(&surfaceChanges, area);
 }
 
 void CDSApp::ReleaseSurfaces() {
@@ -387,10 +386,10 @@ void CDSApp::ReleaseSurfaces() {
 }
 
 void CDSApp::OnActivateApp(bool activate) {
-    if (activate == active)
+    if (activate == appActive)
         return;
-    active = activate;
-    if (active) {
+    appActive = activate;
+    if (appActive) {
         Invalidate(&bounds, true);
         PostEvent(CDSEventRecord::Broadcast, CDSEventRecord::AppActivated, 0, 0);
     } else {
@@ -463,57 +462,57 @@ void CDSApp::SetMouseIndex(uint index) {
 }
 
 void CDSApp::QueueDirtyRect(const RECT* area) {
-    CDSApp_AddDirtyRectCoalesced(&pendingRects, area);
+    CDSApp_AddDirtyRectCoalesced(&pendingRedraws, area);
 }
 
 void CDSApp::FlushDirtyRects() {
-    if (pendingRects.count || dirtyRects.count) {
-        for (int i = dirtyRects.count; i; )
-            QueueDirtyRect(&dirtyRects.entries[--i]);
-        dirtyRects.count = 0;
+    if (pendingRedraws.count || surfaceChanges.count) {
+        for (int i = surfaceChanges.count; i; )
+            QueueDirtyRect(&surfaceChanges[--i]);
+        surfaceChanges.Clear();
         if (windowed) {
             HRESULT result = primarySurface->Blt(
                 &displayBounds, backBuffer.GetSurface(), NULL, DDBLT_WAIT, NULL);
             if (HandleBlitResult(result))
                 return;
-            pendingRects.count = 0;
+            pendingRedraws.Clear();
         } else {
-            int i = pendingRects.count;
+            int i = pendingRedraws.count;
             if (!i)
                 return;
             do {
-                CDSRect& area = pendingRects.entries[--i];
+                CDSRect& area = pendingRedraws[--i];
                 if (!area.IsEmpty()) {
                     HRESULT result = primarySurface->Blt(
                         &area, backBuffer.GetSurface(), &area, DDBLT_WAIT, NULL);
                     if (HandleBlitResult(result))
                         return;
-                    area.right = area.left;
+                    area.SetEmpty();
                 }
             } while (i);
-            pendingRects.count = 0;
+            pendingRedraws.Clear();
         }
     }
 }
 
 void CDSApp::FlushDirtyRectsIfFlagged() {
-    if (primarySurface && flushDirtyRects)
+    if (primarySurface && canPresent)
         FlushDirtyRects();
 }
 
 void CDSApp::RenderFrame() {
-    if (!active) {
-        pendingRects.count = 0;
+    if (!appActive) {
+        pendingRedraws.Clear();
         return;
     }
-    flushDirtyRects = false;
+    canPresent = false;
     if (TryLockBackBuffer()) {
-        flushDirtyRects = true;
+        canPresent = true;
         if (currentMouse)
             currentMouse->Erase();
-        int count = pendingRects.count;
+        int count = pendingRedraws.count;
         for (int i = 0; i < count; ++i) {
-            renderClip = pendingRects.entries[i];
+            renderClip = pendingRedraws[i];
             if (!renderClip.IsEmpty())
                 Render();
         }
@@ -538,7 +537,7 @@ void CDSApp::RenderFrame() {
 }
 
 void CDSApp::Invalidate(const RECT* rect, bool erase) {
-    if (active && (erase || (viewFlags & Active)))
+    if (appActive && (erase || (viewFlags & Active)))
         QueueDirtyRect(rect ? rect : &bounds);
 }
 
@@ -572,7 +571,7 @@ void CDSApp::PollEventsAndRunFrame() {
 }
 
 void CDSApp::AssignResourceIndexSlot(int index, CDSObject* resource) {
-    int count = registeredResources.count;
+    int count = registeredResources.Capacity();
     if (count <= index) {
         registeredResources.CDSPtrSlotVec_Resize(index + 1);
         for (int i = count; i <= index; ++i)
@@ -597,8 +596,7 @@ int CDSApp::DirtyRectList::Find(const CDSRect& area, Compare compare, int length
     if (!compare) {
         for (int i = 0; i < length; ++i) {
             const CDSRect& item = entries[i];
-            if (item.left == area.left && item.top == area.top &&
-                item.right == area.right && item.bottom == area.bottom)
+            if (item == area)
                 return i;
         }
         return -1;
@@ -675,12 +673,13 @@ int CDSApp::DirtyRectList::Insert(const CDSRect& area, Compare compare, bool all
 }
 
 void CDSApp::InitAlphaBlendLut() {
-    alphaBlendTable = dsAllocator.Allocate(
-        511 * 256 * sizeof(short));
+    const int channelLevels = UCHAR_MAX + 1;
+    const int deltaCount = UCHAR_MAX * 2 + 1;
+    alphaBlendTable = dsAllocator.Allocate(deltaCount * channelLevels * sizeof(short));
     short* table = static_cast<short*>(alphaBlendTable);
-    for (int delta = -255; delta < 256; ++delta)
-        for (int alpha = 0; alpha < 256; ++alpha)
-            *table++ = static_cast<short>(alpha * delta / 255);
+    for (int delta = -UCHAR_MAX; delta < channelLevels; ++delta)
+        for (int alpha = 0; alpha < channelLevels; ++alpha)
+            *table++ = static_cast<short>(alpha * delta / UCHAR_MAX);
 }
 
 void CDSApp::InitDirectDraw() {
@@ -871,13 +870,13 @@ void CDSApp::SetWindowed(bool enabled) {
 }
 
 void CDSApp::QueueMouseEvent(ushort category, ushort buttons, LPARAM coordinates) {
-    if (!active)
+    if (!appActive)
         return;
     int x = GET_X_LPARAM(coordinates);
     int y = GET_Y_LPARAM(coordinates);
     if (windowed) {
-        x = x * Width() / (displayBounds.right - displayBounds.left);
-        y = y * Height() / (displayBounds.bottom - displayBounds.top);
+        x = x * Width() / displayBounds.Width();
+        y = y * Height() / displayBounds.Height();
     }
     CDSEventRecord event;
     queuedMousePosition.Set(x, y);
@@ -903,7 +902,7 @@ int CDSApp::WndProcDispatch(uint message, WPARAM wParam, LPARAM lParam) {
         OnActivateApp(static_cast<ushort>(wParam) != 0);
         break;
     case WM_PAINT:
-        if (active)
+        if (appActive)
             Invalidate(&bounds, true);
         break;
     case WM_SETCURSOR:

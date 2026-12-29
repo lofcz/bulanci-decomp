@@ -35,20 +35,24 @@ class CDSApp : public CDSView {
         operator int*() { return coordinates; }
     };
     struct DirtyRectList {
+        enum { GrowthStep = 8, MaxExtraPixels = 5000, MaxExtraPercent = 40 };
+        typedef int (__cdecl *Compare)(const CDSRect*, const CDSRect*);
+
         CDSRect* entries;
         int capacity;
         int count;
         int growth;
 
-        DirtyRectList() : entries(0), capacity(0), count(0), growth(8) {}
-        typedef int (__cdecl *Compare)(const CDSRect*, const CDSRect*);
+        DirtyRectList() : entries(NULL), capacity(0), count(0), growth(GrowthStep) {}
+        ~DirtyRectList() { Clear(); Resize(0); }
+        void Clear() { count = 0; }
+        CDSRect& operator[](int index) { return entries[index]; }
         static void Construct(CDSRect* first, int length);
         int Find(const CDSRect& area, Compare compare, int length) const;
         static void Move(CDSRect* destination, const CDSRect* source, int length);
         void Resize(int length);
         void EnsureCapacity(int length);
         int InsertAt(const CDSRect& area, int index);
-        ~DirtyRectList() { count = 0; Resize(0); }
         int Insert(const CDSRect& area, Compare compare, bool allowDuplicates);
     };
     CDsString applicationName;
@@ -89,10 +93,10 @@ private:
     enum { SurfaceDefault = -1 };
 
     CDSDirectSound sound;
-    DirtyRectList pendingRects;
-    DirtyRectList dirtyRects;
-    bool active;
-    bool flushDirtyRects;
+    DirtyRectList pendingRedraws;
+    DirtyRectList surfaceChanges;
+    bool appActive;
+    bool canPresent;
     uint reserved;
     uint mouseIndex;
 public:

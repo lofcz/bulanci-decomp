@@ -8,6 +8,8 @@ public:
         int width, height;
     };
 
+    int Width() const { return right - left; }
+    int Height() const { return bottom - top; }
     Size GetSize() const {
         Size size = {right - left, bottom - top};
         return size;
@@ -115,6 +117,7 @@ public:
     CDSRect& Intersect(const RECT& other);
     CDSRect& ClampSize(const Size& minimum, const Size& maximum);
 
+    void SetEmpty() { right = left; }
     bool IsEmpty() const { return left >= right || top >= bottom; }
     uint Area() const {
         return IsEmpty() ? 0 : (right - left) * (bottom - top);
