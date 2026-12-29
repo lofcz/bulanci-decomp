@@ -7,6 +7,7 @@
 #include "ViewRect.h"
 
 class CStaticText : public CDSView {
+    friend class CPanel;
     friend class CScore;
     friend class CScoreItem;
 public:
