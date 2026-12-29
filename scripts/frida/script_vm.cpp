@@ -74,6 +74,7 @@ uchar* IDSReferenced::GetInterfaceTypeInfo() { abort(); }
 uchar* IDSStream::GetInterfaceTypeInfo() { abort(); }
 void CDsString::Header::Release() { abort(); }
 void CDsString::Write(IDSStream*) const { abort(); }
+void CDsString::WriteLine(IDSStream*, const wchar_t*) const { abort(); }
 CDsString& CDsString::Assign(const wchar_t*) { abort(); }
 CDsString& CDsString::Assign(long) { abort(); }
 void CDSSimpleException::CDSSimpleException_Throw(uint, uint) { abort(); }
