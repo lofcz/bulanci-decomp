@@ -4,9 +4,44 @@
 #include <string.h>
 #include "CDSClassRegistry.h"
 
-extern "C" const uchar localizedScanCodes[6];
-extern "C" const uint bindingLabelIndices[6];
-extern "C" const wchar_t* const scanCodeNames[256];
+#include "CDSStaticTexts.h"
+
+extern "C" const uchar localizedScanCodes[6] = { 0xcb, 0xcd, 0xc8, 0xd0, 0x39, 0x4f };
+extern "C" const uint bindingLabelIndices[6] = { 66, 67, 68, 69, 70, 71 };
+extern "C" const wchar_t* const scanCodeNames[256] = {
+    L"", L"Esc", L"1", L"2", L"3", L"4", L"5", L"6",
+    L"7", L"8", L"9", L"0", L"-", L"=", L"Back", L"Tab",
+    L"Q", L"W", L"E", L"R", L"T", L"Y", L"U", L"I",
+    L"O", L"P", L"[", L"]", L"Enter", L"Left Ctrl", L"A", L"S",
+    L"D", L"F", L"G", L"H", L"J", L"K", L"L", L";",
+    L"'", L"`", L"Left Shift", L"BackSlash", L"Z", L"X", L"C", L"V",
+    L"B", L"N", L"M", L"),", L".", L"/", L"Right Shift", L"*",
+    L"Left Alt", L"Space", L"Capital", L"F1", L"F2", L"F3", L"F4", L"F5",
+    L"F6", L"F7", L"F8", L"F9", L"F10", L"NumLock", L"Scroll", L"Num7",
+    L"Num8", L"Num9", L"Num -", L"Num4", L"Num5", L"Num6", L"Num +", L"Num1",
+    L"Num2", L"Num3", L"Num0", L"Num .", L"", L"", L"", L"F11",
+    L"F12", L"", L"", L"", L"", L"", L"", L"",
+    L"", L"", L"", L"", L"F13", L"F14", L"F15", L"",
+    L"", L"", L"", L"", L"", L"", L"", L"",
+    L"Kana", L"", L"", L"", L"", L"", L"", L"",
+    L"", L"Convert", L"", L"NoConvert", L"", L"Yen", L"", L"",
+    L"", L"", L"", L"", L"", L"", L"", L"",
+    L"", L"", L"", L"", L"", L"Num =", L"", L"",
+    L"CircumFlex", L"At", L"Color", L"Underline", L"Kanji", L"Stop", L"Ax", L"Unlabeled",
+    L"", L"", L"", L"", L"Num Enter", L"Right Ctrl", L"", L"",
+    L"", L"", L"", L"", L"", L"", L"", L"",
+    L"", L"", L"", L"", L"", L"", L"", L"",
+    L"", L"", L"", L"Num ,", L"", L"Num /", L"", L"SysRq",
+    L"Right Alt", L"", L"", L"", L"", L"", L"", L"",
+    L"", L"", L"", L"", L"", L"Pause", L"", L"Home",
+    L"Up", L"PgUp", L"", L"Left", L"", L"Right", L"", L"End",
+    L"Down", L"PgDn", L"Insert", L"Delete", L"", L"", L"", L"",
+    L"", L"", L"", L"Left Win", L"Right Win", L"Apps", L"Power", L"Sleep",
+    L"", L"", L"", L"", L"", L"", L"", L"",
+    L"", L"", L"", L"", L"", L"", L"", L"",
+    L"", L"", L"", L"", L"", L"", L"", L"",
+    L"", L"", L"", L"", L"", L"", L"", L"",
+};
 
 // !FUNC 0x0047b740 BEGIN
 ClassRegEntry keybShowClass(0x7e9, &DAT_004b335c, CKeybShow::CreateObject);
@@ -20,7 +55,7 @@ ClassRegEntry keybShowClass(0x7e9, &DAT_004b335c, CKeybShow::CreateObject);
 CDsString CKeybShow::BindingLabel(uchar code) {
     for (int i = 0; i < 6; ++i) {
         if (localizedScanCodes[i] == code)
-            return PTR_PTR_004afbbc[bindingLabelIndices[i]];
+            return gameTexts[bindingLabelIndices[i]];
     }
     return scanCodeNames[code];
 }
@@ -29,19 +64,19 @@ CDsString CKeybShow::BindingLabel(uchar code) {
 static inline void AppendBinding(CDsString& text, const CDsString& label) {
     int start = text.Length();
     int length = label.Length();
-    const wchar_t* value = label.Data() ? label.Data() : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004ae7a8);
+    const wchar_t* value = label.c_str();
     text.Replace(start, 0, value, length);
 }
 
 static inline void AppendBinding(CDsString& text, const wchar_t* separator) {
     int start = text.Length();
-    const wchar_t* value = separator ? separator : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004ae7a8);
+    const wchar_t* value = separator ? separator : cdsEmptyString;
     text.Replace(start, 0, value, wcslen(value));
 }
 
 // !FUNC 0x0040f7d0 BEGIN
 CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) {
-    CDSView_AddChild(new CStaticText(CDSImage::Point(20, 20), PTR_PTR_004afbbc[58], 2, 0x100ae), 0);
+    CDSView_AddChild(new CStaticText(CDSImage::Point(20, 20), gameTexts[58], 2, 0x100ae), 0);
     CDsString text;
     for (int i = 0; i < 6; ++i) {
         AppendBinding(text, BindingLabel(bindings[i]));
@@ -51,7 +86,7 @@ CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) 
     CStaticText* keys = new CStaticText(CDSImage::Point(155, 21), text, 2, 0x100af);
     keys->SetLayout(2, 3);
     CDSView_AddChild(keys, 0);
-    CDSView_AddChild(new CButton(CDSImage::Point(100, 140), PTR_PTR_004afbbc[29], 0x8002, true, 20, 0), 0);
+    CDSView_AddChild(new CButton(CDSImage::Point(100, 140), gameTexts[29], 0x8002, true, 20, 0), 0);
     EnableOptions(0xc);
 }
 // !FUNC 0x0040f7d0 END

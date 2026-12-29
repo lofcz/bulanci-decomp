@@ -1,3 +1,4 @@
+#include "CDSStaticTexts.h"
 #include "CDSDirectXException.h"
 #include "CDSClassRegistry.h"
 
@@ -5,7 +6,61 @@ struct DirectDrawError {
     int code;
     const wchar_t* name;
 };
-extern const DirectDrawError directDrawErrors[53];
+extern const DirectDrawError directDrawErrors[] = {
+    {0x00000000, L"DD_OK"},
+    {0x88760005, L"DDERR_ALREADYINITIALIZED"},
+    {0x8876023e, L"DDERR_BLTFASTCANTCLIP"},
+    {0x8876000a, L"DDERR_CANNOTATTACHSURFACE"},
+    {0x88760014, L"DDERR_CANNOTDETACHSURFACE"},
+    {0x88760249, L"DDERR_CANTCREATEDC"},
+    {0x88760247, L"DDERR_CANTDUPLICATE"},
+    {0x887601b3, L"DDERR_CANTLOCKSURFACE"},
+    {0x88760280, L"DDERR_CANTPAGELOCK"},
+    {0x88760294, L"DDERR_CANTPAGEUNLOCK"},
+    {0x88760237, L"DDERR_CLIPPERISUSINGHWND"},
+    {0x88760190, L"DDERR_COLORKEYNOTSET"},
+    {0x88760028, L"DDERR_CURRENTLYNOTAVAIL"},
+    {0x8876026c, L"DDERR_DCALREADYCREATED"},
+    {0x887602bb, L"DDERR_DEVICEDOESNTOWNSURFACE"},
+    {0x88760232, L"DDERR_DIRECTDRAWALREADYCREATED"},
+    {0x88760037, L"DDERR_EXCEPTION"},
+    {0x88760245, L"DDERR_EXCLUSIVEMODEALREADYSET"},
+    {0x80004005, L"DDERR_GENERIC"},
+    {0x8876005a, L"DDERR_HEIGHTALIGN"},
+    {0x8876023b, L"DDERR_HWNDALREADYSET"},
+    {0x8876023a, L"DDERR_HWNDSUBCLASSED"},
+    {0x8876024c, L"DDERR_IMPLICITLYCREATED"},
+    {0x8876005f, L"DDERR_INCOMPATIBLEPRIMARY"},
+    {0x88760064, L"DDERR_INVALIDCAPS"},
+    {0x8876006e, L"DDERR_INVALIDCLIPLIST"},
+    {0x88760231, L"DDERR_INVALIDDIRECTDRAWGUID"},
+    {0x88760078, L"DDERR_INVALIDMODE"},
+    {0x88760082, L"DDERR_INVALIDOBJECT"},
+    {0x80070057, L"DDERR_INVALIDPARAMS"},
+    {0x88760091, L"DDERR_INVALIDPIXELFORMAT"},
+    {0x88760243, L"DDERR_INVALIDPOSITION"},
+    {0x88760096, L"DDERR_INVALIDRECT"},
+    {0x88760250, L"DDERR_INVALIDSURFACETYPE"},
+    {0x887600a0, L"DDERR_LOCKEDSURFACES"},
+    {0x887602b2, L"DDERR_MOREDATA"},
+    {0x887600aa, L"DDERR_NO3D"},
+    {0x887600b4, L"DDERR_NOALPHAHW"},
+    {0x8876023f, L"DDERR_NOBLTHW"},
+    {0x887600cd, L"DDERR_NOCLIPLIST"},
+    {0x88760238, L"DDERR_NOCLIPPERATTACHED"},
+    {0x887600d2, L"DDERR_NOCOLORCONVHW"},
+    {0x887600d7, L"DDERR_NOCOLORKEY"},
+    {0x887600dc, L"DDERR_NOCOLORKEYHW"},
+    {0x887600d4, L"DDERR_NOCOOPERATIVELEVELSET"},
+    {0x8876024a, L"DDERR_NODC"},
+    {0x88760240, L"DDERR_NODDROPSHW"},
+    {0x88760233, L"DDERR_NODIRECTDRAWHW"},
+    {0x887600de, L"DDERR_NODIRECTDRAWSUPPORT"},
+    {0x88760235, L"DDERR_NOEMULATION"},
+    {0x887600e1, L"DDERR_NOEXCLUSIVEMODE"},
+    {0x887600e6, L"DDERR_NOFLIPHW"},
+    {0x8876025a, L"DDERR_NOFOCUSWINDOW"},
+};
 
 // !FUNC 0x0047d920 BEGIN
 ClassRegEntry directXExceptionClass(0x1b, &DAT_004b81c0, CDSDirectXException::CreateObject);
@@ -44,7 +99,7 @@ const wchar_t* CDSDirectXException::ResolveMessage(uint context, uint result) {
     if (description)
         return description;
 unknown:
-    return PTR_PTR_004afbbc[20];
+    return gameTexts[20];
 }
 // !FUNC 0x0043b720 END
 
@@ -63,12 +118,12 @@ ClassRegEntry* CDSDirectXException::GetObjectClassTable() {
 const wchar_t* CDSDirectXException::FormatMessage(const wchar_t* format) {
     const wchar_t* name = 0;
     switch (context) {
-    case DirectDraw: name = PTR_PTR_004afbbc[21]; break;
-    case DirectSound: name = PTR_PTR_004afbbc[22]; break;
-    case DirectPlay: name = PTR_PTR_004afbbc[23]; break;
+    case DirectDraw: name = gameTexts[21]; break;
+    case DirectSound: name = gameTexts[22]; break;
+    case DirectPlay: name = gameTexts[23]; break;
     }
     message.Format(format, name, ResolveMessage(context, result));
-    return message.Data() ? message.Data() : *reinterpret_cast<wchar_t**>(&PTR_DAT_004b0818);
+    return message.c_str();
 }
 // !FUNC 0x0043b7c0 END
 
