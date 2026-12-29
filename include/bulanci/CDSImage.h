@@ -5,8 +5,47 @@
 
 class CDSImage {
 public:
+	// RTTI identifies IDSImage at +4. The stream host at +0x54 also
+	// subtracts 0x50 before passing this subobject to the raster methods.
+	struct Raster {
+		const void* vtable;
+		int width, height, format, stride;
+		int transparent;
+		uint fill;
+		uchar* pixels;
+		int bounds[4];
+		int reserved;
+		int paletteEntries;
+		void** subscribers;
+		int capacity, count, growth;
+
+		// !DECL 0x00435fe0 BEGIN
+		/* 435FE0 */ int ComputeBufferSize(char omitPalette);
+		// !DECL 0x00435fe0 END
+		// !DECL 0x00436020 BEGIN
+		/* 436020 */ bool CDSBmpImage_ValidateStride(char packed);
+		// !DECL 0x00436020 END
+		// !DECL 0x00436060 BEGIN
+		/* 436060 */ void CDSBmpImage_FillBitmapInfoHeader(BITMAPINFOHEADER* out);
+		// !DECL 0x00436060 END
+		// !DECL 0x004360d0 BEGIN
+		/* 4360D0 */ void* GetPaletteBuffer();
+		// !DECL 0x004360d0 END
+		// !DECL 0x004360f0 BEGIN
+		/* 4360F0 */ void* GetColorPlane();
+		// !DECL 0x004360f0 END
+	};
+
+	const void* vtable;
+	Raster raster;
+	const void* referencedVtable;
+	int refs;
+	const void* streamVtable;
+	const void* resourceVtable;
+	void* chain;
+
 	// !DECL 0x00425580 BEGIN
-	/* 425580 */ void CDSImage_InitDefaults(void* param_1);
+	/* 425580 */ CDSImage* CDSImage_InitDefaults();
 	// !DECL 0x00425580 END
 	// !DECL 0x004255e0 BEGIN
 	/* 4255E0 */ uchar* CDSImage_GetTypeInfo();
@@ -54,9 +93,6 @@ public:
 	/* 4375C0 */ void* CDSImage_ScalarDeletingDtor(uchar param_1);
 	// !DECL 0x004375c0 END
 
-	// !DECL 0x00435fe0 BEGIN
-	/* 435FE0 */ int ComputeBufferSize(char param_1);
-	// !DECL 0x00435fe0 END
 	// !DECL 0x004362f0 BEGIN
 	/* 4362F0 */ int ComputeAllocationSize(void* param_1);
 	// !DECL 0x004362f0 END
@@ -71,18 +107,6 @@ public:
 	// !DECL 0x004254f0 BEGIN
 	/* 4254F0 */ void CDSImage_dtor(void* param_1);
 	// !DECL 0x004254f0 END
-	// !DECL 0x00436020 BEGIN
-	/* 436020 */ bool CDSBmpImage_ValidateStride(char param_1);
-	// !DECL 0x00436020 END
-	// !DECL 0x00436060 BEGIN
-	/* 436060 */ void CDSBmpImage_FillBitmapInfoHeader(BITMAPINFOHEADER* param_1);
-	// !DECL 0x00436060 END
-	// !DECL 0x004360d0 BEGIN
-	/* 4360D0 */ void* GetPaletteBuffer();
-	// !DECL 0x004360d0 END
-	// !DECL 0x004360f0 BEGIN
-	/* 4360F0 */ void* GetColorPlane();
-	// !DECL 0x004360f0 END
 	// !DECL 0x00436e40 BEGIN
 	/* 436E40 */ uchar NotifyDirtyRect(uint param_1, uint param_2);
 	// !DECL 0x00436e40 END
@@ -93,5 +117,8 @@ public:
 	/* 4370B0 */ void CDSImage_NotifySubscribersOnTrackSwitch(void* param_1);
 	// !DECL 0x004370b0 END
 };
+
+STATIC_ASSERT(sizeof(CDSImage::Raster) == 0x48);
+STATIC_ASSERT(sizeof(CDSImage) == 0x60);
 
 #endif

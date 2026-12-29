@@ -1,8 +1,48 @@
 #include "CDSImage.h"
 
+// !PROLOGUE BEGIN
+extern const void* const imageVtable_00483784[];
+extern const void* const rasterVtable_00483770[];
+extern const void* const referencedVtable_0048375c[];
+extern const void* const streamVtable_00483740[];
+extern const void* const resourceVtable_00483728[];
+extern const uint bitsPerPixel_004b0050[];
+
+struct tagBITMAPINFOHEADER {
+    DWORD biSize;
+    long biWidth, biHeight;
+    WORD biPlanes, biBitCount;
+    DWORD biCompression, biSizeImage;
+    long biXPelsPerMeter, biYPelsPerMeter;
+    DWORD biClrUsed, biClrImportant;
+};
+STATIC_ASSERT(sizeof(BITMAPINFOHEADER) == 40);
+// !PROLOGUE END
+
 // !FUNC 0x00425580 BEGIN
 /* 425580-4255D9 00059 */
-void CDSImage::CDSImage_InitDefaults(void* param_1) { STUB_BODY(); }
+CDSImage* CDSImage::CDSImage_InitDefaults() {
+    raster.width = 0;
+    raster.height = 0;
+    raster.pixels = 0;
+    raster.bounds[0] = 0;
+    raster.bounds[1] = 0;
+    raster.bounds[2] = 0;
+    raster.bounds[3] = 0;
+    raster.reserved = 0;
+    raster.subscribers = 0;
+    raster.capacity = 0;
+    raster.count = 0;
+    raster.growth = 8;
+    refs = 1;
+    chain = 0;
+    vtable = imageVtable_00483784;
+    raster.vtable = rasterVtable_00483770;
+    referencedVtable = referencedVtable_0048375c;
+    streamVtable = streamVtable_00483740;
+    resourceVtable = resourceVtable_00483728;
+    return this;
+}
 // !FUNC 0x00425580 END
 
 // !FUNC 0x004255e0 BEGIN
@@ -90,7 +130,11 @@ void* CDSImage::CDSImage_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return
 
 // !FUNC 0x00435fe0 BEGIN
 /* 435FE0-43601F 0003F */
-int CDSImage::ComputeBufferSize(char param_1) { STUB_BODY(); return 0; }
+int CDSImage::Raster::ComputeBufferSize(char omitPalette) {
+    if (paletteEntries && format <= 3)
+        return stride * height + (omitPalette ? 0 : paletteEntries * 4);
+    return stride * height;
+}
 // !FUNC 0x00435fe0 END
 
 // !FUNC 0x004362f0 BEGIN
@@ -116,22 +160,51 @@ void CDSImage::CDSImage_dtor(void* param_1) { STUB_BODY(); }
 
 // !FUNC 0x00436020 BEGIN
 /* 436020-436055 00035 */
-bool CDSImage::CDSBmpImage_ValidateStride(char param_1) { STUB_BODY(); return 0; }
+bool CDSImage::Raster::CDSBmpImage_ValidateStride(char packed) {
+    if (packed)
+        return (bitsPerPixel_004b0050[format] * width + 7) / 8 == stride;
+    return (stride & 3) == 0;
+}
 // !FUNC 0x00436020 END
 
 // !FUNC 0x00436060 BEGIN
 /* 436060-4360CA 0006A */
-void CDSImage::CDSBmpImage_FillBitmapInfoHeader(BITMAPINFOHEADER* param_1) { STUB_BODY(); }
+void CDSImage::Raster::CDSBmpImage_FillBitmapInfoHeader(BITMAPINFOHEADER* out) {
+    int colors = 0;
+    if (paletteEntries > 0 && paletteEntries <= 256)
+        colors = paletteEntries;
+    out->biSize = sizeof(*out);
+    out->biBitCount = static_cast<WORD>(bitsPerPixel_004b0050[format]);
+    out->biClrImportant = 0;
+    out->biClrUsed = paletteEntries == colors ? 0 : colors;
+    out->biCompression = 0;
+    out->biHeight = height;
+    out->biWidth = width;
+    out->biPlanes = 1;
+    out->biSizeImage = stride * height;
+    out->biXPelsPerMeter = 0;
+    out->biYPelsPerMeter = 0;
+}
 // !FUNC 0x00436060 END
 
 // !FUNC 0x004360d0 BEGIN
 /* 4360D0-4360E9 00019 */
-void* CDSImage::GetPaletteBuffer() { STUB_BODY(); return 0; }
+void* CDSImage::Raster::GetPaletteBuffer() {
+    if (pixels && paletteEntries > 0 && paletteEntries <= 256)
+        return pixels;
+    return 0;
+}
 // !FUNC 0x004360d0 END
 
 // !FUNC 0x004360f0 BEGIN
 /* 4360F0-43610B 0001B */
-void* CDSImage::GetColorPlane() { STUB_BODY(); return 0; }
+void* CDSImage::Raster::GetColorPlane() {
+    if (!pixels)
+        return 0;
+    if (paletteEntries > 0 && paletteEntries <= 256)
+        return pixels + paletteEntries * 4;
+    return pixels;
+}
 // !FUNC 0x004360f0 END
 
 // !FUNC 0x00436e40 BEGIN

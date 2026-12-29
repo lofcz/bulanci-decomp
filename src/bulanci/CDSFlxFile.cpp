@@ -22,7 +22,9 @@ uchar CDSFlxFile::DecodePaletteRgb(int param_1, uchar* param_2, ushort* param_3)
 
 // !FUNC 0x00432840 BEGIN
 /* 432840-43284D 0000D */
-uchar CDSFlxFile::ResetCursor(uint* param_1) { STUB_BODY(); return 0; }
+void CDSFlxFile::ResetCursor(uint* cursor, uint) {
+    *cursor = 0;
+}
 // !FUNC 0x00432840 END
 
 // !FUNC 0x00432850 BEGIN

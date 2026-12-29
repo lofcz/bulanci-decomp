@@ -1,10 +1,19 @@
 #ifndef _C_D_S_FONT
 #define _C_D_S_FONT
 
-#include <globals.h>
+#include "CDSImage.h"
 
-class CDSFont {
+class CDSFont : public CDSImage {
 public:
+#pragma pack(push, 1)
+	struct Glyph {
+		ushort x;
+		uchar width, top, bottom;
+	};
+#pragma pack(pop)
+	Glyph glyphs[256];
+	int defaultWidth, lineHeight;
+
 	// !DECL 0x00437510 BEGIN
 	/* 437510 */ uchar* CDSFont_GetTypeInfo();
 	// !DECL 0x00437510 END
@@ -16,11 +25,14 @@ public:
 	/* 4372F0 */ uchar ReadNoAlloc(int* param_1);
 	// !DECL 0x004372f0 END
 	// !DECL 0x00437330 BEGIN
-	/* 437330 */ uint GetCharWidth(uchar param_1, uchar* param_2);
+	/* 437330 */ uint GetCharWidth(uchar ch, uchar* style);
 	// !DECL 0x00437330 END
 	// !DECL 0x00437370 BEGIN
 	/* 437370 */ uchar DrawChar(uchar param_1, CPoemScroller* param_2, int* param_3, int param_4, uchar* param_5, uint* param_6);
 	// !DECL 0x00437370 END
 };
+
+STATIC_ASSERT(sizeof(CDSFont::Glyph) == 5);
+STATIC_ASSERT(sizeof(CDSFont) == 0x568);
 
 #endif

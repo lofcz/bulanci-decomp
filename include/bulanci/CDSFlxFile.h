@@ -18,7 +18,7 @@ public:
 	/* 432800 */ static uchar DecodePaletteRgb(int param_1, uchar* param_2, ushort* param_3);
 	// !DECL 0x00432800 END
 	// !DECL 0x00432840 BEGIN
-	/* 432840 */ uchar ResetCursor(uint* param_1);
+	/* 432840 */ void ResetCursor(uint* cursor, uint trackTime);
 	// !DECL 0x00432840 END
 	// !DECL 0x00432850 BEGIN
 	/* 432850 */ static uchar DecodeRegionList(int param_1, uchar* param_2, void* param_3);
