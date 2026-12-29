@@ -77,7 +77,7 @@ CDSInterfaceLink bmpImageResource(&bmpImageClass, &DAT_004b7f04,
 // !FUNC 0x00431430 END
 
 CDSObject* CDSBmpImage::GetOwner() {
-    return reinterpret_cast<CDSObject*>(this);
+    return this;
 }
 
 void CDSBmpImage::ReleaseObject() {
@@ -120,9 +120,9 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
         stream->ReadBytes(row, stride);
     }
 
-    // Expand the 5-bit green channel to the internal RGB565 layout.
+    // The word loop at 4321FB converts RGB555 to RGB565 in place.
     if (format == CDSRasterBlit::RGB565) {
-        int width = dimensions.x;
+        const int width = dimensions.x;
         rows = dimensions.y;
         row = static_cast<uchar*>(GetColorPlane());
         while (rows--) {
@@ -179,6 +179,8 @@ CDSBmpImage::CDSBmpImage(const IDSImage::Point& size, int type, char packed)
 // !FUNC 0x00432440 BEGIN
 /* 432440-4326D7 00297 */
 void CDSBmpImage::Serialize(IDSStream* stream) {
+    // The original leaves unused bits and row padding uninitialized in its
+    // temporary images. Clear them before the entire scanline is written.
     if (!CDSBmpImage_ValidateStride(0)) {
         CDSBmpImage aligned(dimensions, format, 0);
         if (HasPalette())
@@ -226,10 +228,12 @@ void CDSBmpImage::Serialize(IDSStream* stream) {
     while (rows--) {
         row -= stride;
         if (format == CDSRasterBlit::RGB565) {
-            // BI_RGB stores 16-bit pixels as RGB555.
+            // The word loop at 43265F takes a fresh width for each scanline
+            // and drops the low green bit to store BI_RGB pixels as RGB555.
+            const int width = dimensions.x;
             const ushort* src = reinterpret_cast<const ushort*>(row);
             ushort* dst = reinterpret_cast<ushort*>(output);
-            for (int x = 0; x < dimensions.x; ++x) {
+            for (int x = 0; x < width; ++x) {
                 ushort color = *src++;
                 *dst++ = static_cast<ushort>(((color & 0xffc0) >> 1) | (color & 0x1f));
             }
