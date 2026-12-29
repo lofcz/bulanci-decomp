@@ -28,6 +28,13 @@ uint* CProgressBar::CProgressBar_Allocate() { STUB_BODY(); return 0; }
 
 // !FUNC 0x0040df70 BEGIN
 /* 40DF70-40DFA6 00036 */
-void* CProgressBar::CProgressBar_ctor(void* param_1) { STUB_BODY(); return 0; }
+CProgressBar::CProgressBar(RECT area) : CDSView(area) {
+    current = 0;
+    total = 0;
+    objectVtable = &progressObject;
+    streamableVtable = progressStream;
+    eventVtable = &progressEvent;
+    userDataVtable = progressUserData;
+}
 // !FUNC 0x0040df70 END
 
