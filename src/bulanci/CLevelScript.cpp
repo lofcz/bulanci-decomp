@@ -274,7 +274,15 @@ int CLevelScript::OpPlayAnim(CDSScript* script) {
 
 // !FUNC 0x00416df0 BEGIN
 /* 416DF0-416E3A 0004A */
-uint* CLevelScript::CLevelScriptOpExt_SeekAnim(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSeekAnim(CDSScript* script) {
+    CAnim* anim = reinterpret_cast<CAnim*>(script->ReadSubExpr());
+    int frame = script->ReadSubExpr();
+    if (anim && reinterpret_cast<ClassRegEntry*>(anim->GetObjectClassTable())->Contains(reinterpret_cast<ClassRegEntry*>(&DAT_004b3768))) {
+        anim->player.SeekToFrame(frame);
+        return reinterpret_cast<int>(anim);
+    }
+    return 0;
+}
 // !FUNC 0x00416df0 END
 
 // !FUNC 0x00416e40 BEGIN

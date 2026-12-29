@@ -121,7 +121,7 @@ public:
 	/* 416DC0 */ static int OpPlayAnim(CDSScript* script);
 	// !DECL 0x00416dc0 END
 	// !DECL 0x00416df0 BEGIN
-	/* 416DF0 */ static uint* CLevelScriptOpExt_SeekAnim(CDSScript* param_1);
+	/* 416DF0 */ static int OpSeekAnim(CDSScript* script);
 	// !DECL 0x00416df0 END
 	// !DECL 0x00416e40 BEGIN
 	/* 416E40 */ static int OpCollectionResize(CDSScript* script);
