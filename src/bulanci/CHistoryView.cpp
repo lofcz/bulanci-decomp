@@ -15,17 +15,8 @@ void CHistoryView::OnEvent(ushort message, uint first, uint second) {
 
 // !FUNC 0x00422a70 BEGIN
 /* 422A70-422AC2 00052 */
-struct HistoryBounds : RECT {
-    HistoryBounds() {
-        left = 0;
-        top = 0;
-        right = 530;
-        bottom = 510;
-    }
-};
-
-CHistoryView::CHistoryView() : CDSView(HistoryBounds()) {
-    EnableEvents(eventMask, 0x67f);
+CHistoryView::CHistoryView() : CDSView(CDSRect(0, 0, 530, 510)) {
+    EnableEvents(0x67f);
 }
 // !FUNC 0x00422a70 END
 

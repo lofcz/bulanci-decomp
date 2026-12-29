@@ -4,8 +4,6 @@
 #include "CDSView.h"
 
 class CHistoryView : public CDSView {
-    static void EnableEvents(ushort& flags, ushort mask) { flags |= mask; }
-
 public:
 	// !DECL 0x00422f00 BEGIN
 	static CHistoryView* CreateObject();
