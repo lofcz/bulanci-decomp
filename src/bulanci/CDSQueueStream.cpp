@@ -4,6 +4,40 @@
 #include "_Globals.h"
 #include <string.h>
 
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047daa0 BEGIN
+ClassRegEntry queueStreamClass(0x4b, &DAT_004b7bfc, CDSQueueStream::CreateObject);
+// !FUNC 0x0047daa0 END
+
+// !FUNC 0x0047ed60 BEGIN
+// VC8 generates the exit callback for queueStreamClass.
+// !FUNC 0x0047ed60 END
+
+// !FUNC 0x0047dad0 BEGIN
+CDSInterfaceLink queueStreamLink(&queueStreamClass, &DAT_004b7ce0,
+    CastClassInterface<CDSQueueStream, IDSStream>);
+// !FUNC 0x0047dad0 END
+
+// !FUNC 0x0047ed70 BEGIN
+// VC8 generates the exit callback for queueStreamLink.
+// !FUNC 0x0047ed70 END
+
+// !FUNC 0x0047db00 BEGIN
+CDSInterfaceLink queueReferencedLink(&queueStreamClass, &DAT_004b7c20,
+    CastClassInterface<CDSQueueStream, IDSReferenced>);
+// !FUNC 0x0047db00 END
+
+// !FUNC 0x0047ed80 BEGIN
+// VC8 generates the exit callback for queueReferencedLink.
+// !FUNC 0x0047ed80 END
+
+// !FUNC 0x0043c160 BEGIN
+void* CDSQueueStream::CreateObject() {
+    return new CDSQueueStream;
+}
+// !FUNC 0x0043c160 END
+
 // !FUNC 0x004289a0 BEGIN
 CDSQueueStream::CDSQueueStream(CDSMemQueue* source, int size, int offset) : queue(0) {
     AttachQueue(source, size, offset);
@@ -40,7 +74,7 @@ void CDSQueueStream::AttachQueue(CDSMemQueue* source, int size, int offset) {
 // !FUNC 0x00428a20 BEGIN
 /* 428A20-428A26 00006 */
 char** CDSQueueStream::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b847c);
+    return reinterpret_cast<char**>(&queueStreamClass);
 }
 // !FUNC 0x00428a20 END
 

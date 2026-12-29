@@ -6,6 +6,7 @@
 class CDSMemQueue;
 
 class CDSQueueStream : public CDSObject, public IDSStream, public IDSReferenced {
+    CDSQueueStream() : queue(0) {}
     CDSMemQueue* queue;
     int origin;
     int length;
@@ -16,6 +17,9 @@ class CDSQueueStream : public CDSObject, public IDSStream, public IDSReferenced 
     // !DECL 0x0043be90 END
 
 public:
+    // !DECL 0x0043c160 BEGIN
+    static void* CreateObject();
+    // !DECL 0x0043c160 END
     virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
     virtual void Flush() {}
     virtual void LockRegion(longlong, longlong) { RaiseUnsupportedOperation(5); }
