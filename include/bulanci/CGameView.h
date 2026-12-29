@@ -54,6 +54,9 @@ public:
 	// !DECL 0x00416f50 END
     virtual void Render() {}
     virtual void QueuePlayback(void*) {}
+    // !DECL 0x00416480 BEGIN
+    /* 416480 */ // Implicit virtual destructor.
+    // !DECL 0x00416480 END
 	// !DECL 0x00418c60 BEGIN
 	/* 418C60 */ static void* __cdecl CreateObject();
 	// !DECL 0x00418c60 END

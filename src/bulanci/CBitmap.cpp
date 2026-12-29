@@ -152,6 +152,11 @@ void CGameView::CGameView_InitGamingFields() {
 }
 // !FUNC 0x00416590 END
 
+// !FUNC 0x00416480 BEGIN
+/* 416480-416485 00005 */
+// VC8 emits CGameView::~CGameView as a tail call to CDSView::~CDSView.
+// !FUNC 0x00416480 END
+
 // !FUNC 0x00418c60 BEGIN
 /* 418C60-418D00 000A0 */
 void* CGameView::CreateObject() {
