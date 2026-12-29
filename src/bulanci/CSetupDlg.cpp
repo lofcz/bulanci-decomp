@@ -1,7 +1,7 @@
 #include "CSetupDlg.h"
 #include "CButton.h"
 #include "CVolume.h"
-#include "_Globals.h"
+#include "CDSAudioPlayer.h"
 #include "CStaticText.h"
 #include "CDsString.h"
 
@@ -40,7 +40,7 @@ void CSetupDlg::UpdateVolumeLabel(int volume) {
 void CSetupDlg::OnEvent(ushort message, uint first, uint) {
     if (message == 7 && reinterpret_cast<CScrollBar*>(first) == volumeBar) {
         int position = volumeBar->Value();
-        _Globals::CDSAudio_SetPanPreview(position);
+        CDSAudioPlayer::SetPanPreview(position);
         UpdateVolumeLabel(position);
     }
 }

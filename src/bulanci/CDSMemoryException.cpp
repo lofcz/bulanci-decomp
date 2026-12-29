@@ -3,7 +3,14 @@
 extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
 extern "C" const CDSObject::Vtable CDSMemoryException_vftable;
 
+// !FUNC 0x0047d290 BEGIN
+// VC8 initializes the preallocated exception and registers its cleanup.
 CDSMemoryException CDSMemoryException::instance;
+// !FUNC 0x0047d290 END
+
+// !FUNC 0x0047ea50 BEGIN
+// VC8 emits the atexit callback for instance.
+// !FUNC 0x0047ea50 END
 
 // !FUNC 0x004349c0 BEGIN
 /* 4349C0-4349DC 0001C */

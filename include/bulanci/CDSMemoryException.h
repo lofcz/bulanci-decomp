@@ -4,7 +4,12 @@
 #include "CDSException.h"
 
 class CDSMemoryException : public CDSException {
+    // !DECL 0x0047d290 BEGIN
     static CDSMemoryException instance;
+    // !DECL 0x0047d290 END
+    // !DECL 0x0047ea50 BEGIN
+    // VC8 registers the destructor of instance at startup.
+    // !DECL 0x0047ea50 END
     uint requestedBytes;
     wchar_t message[256];
 
