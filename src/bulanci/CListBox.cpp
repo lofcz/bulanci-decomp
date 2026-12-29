@@ -31,7 +31,9 @@ void* CListBox::CListBox::CListBox_vDtor(uint flags) {
 
 // !FUNC 0x00408df0 BEGIN
 /* 408DF0-408E93 000A3 */
-uint* CListBox::CListBox::CListBox_Allocate() { STUB_BODY(); return 0; }
+CListBox::CListBox* CListBox::CListBox::Create() {
+    return new CListBox;
+}
 // !FUNC 0x00408df0 END
 
 

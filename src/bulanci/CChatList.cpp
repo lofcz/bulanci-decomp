@@ -32,6 +32,8 @@ uchar CChatList::CChatList_OnEvent(short param_1, int param_2, uint* param_3) { 
 
 // !FUNC 0x0040ff20 BEGIN
 /* 40FF20-40FFC3 000A3 */
-uint* CChatList::CChatList_Allocate() { STUB_BODY(); return 0; }
+CChatList* CChatList::Allocate() {
+    return new CChatList;
+}
 // !FUNC 0x0040ff20 END
 

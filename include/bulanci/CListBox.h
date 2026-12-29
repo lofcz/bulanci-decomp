@@ -27,7 +27,7 @@ public:
 	/* 408350 */ void* CListBox_vDtor(uint flags);
 	// !DECL 0x00408350 END
 	// !DECL 0x00408df0 BEGIN
-	/* 408DF0 */ uint* CListBox_Allocate();
+	/* 408DF0 */ static CListBox* Create();
 	// !DECL 0x00408df0 END
 };
 

@@ -23,7 +23,7 @@ public:
 	/* 40D0B0 */ uchar CChatList_OnEvent(short param_1, int param_2, uint* param_3);
 	// !DECL 0x0040d0b0 END
 	// !DECL 0x0040ff20 BEGIN
-	/* 40FF20 */ uint* CChatList_Allocate();
+	/* 40FF20 */ static CChatList* Allocate();
 	// !DECL 0x0040ff20 END
 };
 STATIC_ASSERT(sizeof(CChatList) == 0xe8);
