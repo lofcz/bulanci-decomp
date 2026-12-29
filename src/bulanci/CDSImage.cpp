@@ -882,7 +882,18 @@ void IDSImage::NotifyDirtyAll() {
 
 // !FUNC 0x004370b0 BEGIN
 /* 4370B0-437152 000A2 */
-void IDSImage::NotifySubscribersOnTrackSwitch(IDSImage* replacement) { STUB_BODY(); }
+void IDSImage::NotifySubscribersOnTrackSwitch(IDSImage* replacement) {
+    // SetImage detaches the observer from this image during the callback.
+    CDynPtrArray snapshot;
+    snapshot.AssignFromDesc(subscribers);
+    int count = snapshot.size;
+    if (count) {
+        void* const* entries = snapshot.entries;
+        do {
+            static_cast<ODSImage*>(entries[--count])->OnTrackSwitch(this, replacement);
+        } while (count);
+    }
+}
 // !FUNC 0x004370b0 END
 
 // !FUNC 0x00437160 BEGIN

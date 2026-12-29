@@ -10,6 +10,61 @@ namespace {
         uint decoded, dirty, moves, regions, hints, seeks, current;
     };
 
+    struct SwitchTrace {
+        IDSImage* from;
+        IDSImage* to;
+        int used;
+        int calls[32];
+    };
+
+    struct SwitchObserver : ODSImage {
+        SwitchTrace* trace;
+        SwitchObserver* first;
+        void OnDirty(IDSImage*, const RECT*, uint) { throw 1; }
+        void OnTrackSwitch(IDSImage* image, IDSImage* replacement) {
+            if (trace->from != image || trace->to != replacement || trace->used >= 32)
+                throw 2;
+            trace->calls[trace->used++] = this - first;
+            if (trace->used == 1) {
+                // Move this observer to the replacement. Remove another pending
+                // observer and grow the old list past its original capacity.
+                image->Unsubscribe(this);
+                replacement->Subscribe(this);
+                image->Unsubscribe(first);
+                for (int i = 8; i < 18; ++i)
+                    image->Subscribe(first + i);
+            }
+        }
+    };
+
+    void Switch(bool original, IDSImage* from, IDSImage* to, SwitchTrace& trace) {
+        trace.from = from;
+        trace.to = to;
+        if (original) {
+            typedef void (__thiscall *Notify)(IDSImage*, IDSImage*);
+            Original<Notify>(0x4370b0)(from, to);
+        } else {
+            from->NotifySubscribersOnTrackSwitch(to);
+        }
+    }
+
+    void TrackSwitches(bool original, SwitchTrace& trace) {
+        SwitchObserver listeners[18];
+        CDSImage from(IDSImage::Point(1, 1), CDSRasterBlit::RGB565, 0);
+        CDSImage to(IDSImage::Point(2, 1), CDSRasterBlit::RGB565, 0);
+        trace.used = 0;
+        Switch(original, &from, &to, trace);
+        for (int i = 0; i < 18; ++i) {
+            listeners[i].first = listeners;
+            listeners[i].trace = &trace;
+            if (i < 8)
+                from.Subscribe(listeners + i);
+        }
+        Switch(original, &from, &to, trace);
+        Switch(original, &from, &to, trace);
+        Switch(original, &to, &from, trace);
+    }
+
     // Compare the order and complete arguments of every subscriber call.
     struct Observer : ODSImage {
         Stats* stats;
@@ -160,6 +215,20 @@ namespace {
             }
         }
         return 0;
+    }
+}
+
+extern "C" __declspec(dllexport) int __cdecl CompareSwitches(uchar* base) {
+    BindGame(base);
+    try {
+        SwitchTrace expected, actual;
+        TrackSwitches(true, expected);
+        TrackSwitches(false, actual);
+        if (expected.used != actual.used || memcmp(expected.calls, actual.calls, expected.used * sizeof(int)))
+            return -1;
+        return actual.used;
+    } catch (...) {
+        return -2;
     }
 }
 
