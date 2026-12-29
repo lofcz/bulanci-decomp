@@ -3,6 +3,7 @@
 
 #include <globals.h>
 #include "CDSObject.h"
+#include "CDSImage.h"
 
 struct DrawSurface {
 	struct Vtable {
@@ -13,7 +14,9 @@ struct DrawSurface {
 };
 
 class CDSBackBuffer : public CDSObject {
-	uchar unknown04[0x4c - 4];
+public:
+	CDSImage::Raster raster;
+private:
 	DrawSurface* surface;
 public:
 	// !DECL 0x004298b0 BEGIN

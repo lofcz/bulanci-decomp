@@ -18,6 +18,7 @@ struct tWAVEFORMATEX {
 #pragma pack(pop)
 
 class CDSApp : public CDSView {
+    friend class IDSBitmap;
     struct DirtyRectList {
         RECT* entries;
         int capacity;
