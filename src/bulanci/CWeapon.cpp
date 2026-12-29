@@ -36,6 +36,10 @@ static inline void SetRaster(CDSImage::RasterRef& current, CDSImage::Raster* nex
         next->AddRef();
     current = next;
 }
+
+// Projectile origin offsets for the remaining two ranged weapon kinds.
+const int DAT_004829b0[4][2] = { {-25, 40}, {77, 27}, {16, -17}, {26, 84} };
+const int DAT_004829d0[4][2] = { {-19, 44}, {77, 33}, {19, -13}, {28, 88} };
 // !PROLOGUE END
 
 // !FUNC 0x0047bb70 BEGIN
@@ -165,7 +169,49 @@ void CWeapon::OnTrackSwitch(IDSImage*, IDSImage* replacement) {
 
 // !FUNC 0x004212b0 BEGIN
 /* 4212B0-4215AD 002FD */
-void CWeapon::OnFrameTime(CDSImage::Raster* image, uint time) { STUB_BODY(); }
+// src: reasoned from the animation frame notifications and the mine and projectile constructors.
+void CWeapon::OnFrameTime(CDSImage::Raster*, uint time) {
+    bool teleported = false;
+    CGaming::ShotOrigin muzzle;
+    if (kind == 2 && ushort(time) == 0) {
+        gaming->CGaming_AddEntity(new CMina(owner), 1);
+        owner->DecrementWeaponAmmo();
+        if (owner->GetSlot() > 3) {
+            owner->TeleportTo(-1, -1, false);
+            teleported = true;
+        }
+    }
+    if (kind == 4 && ushort(time) < 0xffff) {
+        uchar direction = owner->player.CurrentTrack();
+        muzzle.x = owner->bounds.left + DAT_004829d0[direction][0];
+        muzzle.y = owner->bounds.top + DAT_004829d0[direction][1];
+        gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), uchar(ushort(time) + 3), NULL), 1);
+        PlaySound(ushort(time) < 3 ? 3 : 4);
+    }
+    if (kind == 5 && ushort(time) == 0) {
+        owner->DecrementWeaponAmmo();
+        uchar direction = owner->player.CurrentTrack();
+        muzzle.x = owner->bounds.left + DAT_004829b0[direction][0];
+        muzzle.y = owner->bounds.top + DAT_004829b0[direction][1];
+        gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), 2, NULL), 1);
+        PlaySound(7);
+    } else if (ushort(time) == 0xffff) {
+        if (kind > 0 && !owner->GetAmmoForKind(kind) && !gaming->MissingFlags(0x10)) {
+            if (owner->IsLocalPlayer())
+                owner->PostEvent(0x200, 0xd9, kind, 0);
+            if (owner->holdsSpecialPickup) {
+                gaming->SpawnSpecialPickupIfAllowed(false);
+                owner->holdsSpecialPickup = false;
+            }
+        }
+        if (owner->GetSlot() > 3 && !teleported) {
+            if (owner->IsVampireSlot() || owner->IsScriptOpponentSlot())
+                owner->TryBotRandomAction();
+            else if (_Globals::RandomRange(0, 99) < 40)
+                owner->TeleportTo(-1, -1, false);
+        }
+    }
+}
 // !FUNC 0x004212b0 END
 
 // !FUNC 0x0041bf80 BEGIN

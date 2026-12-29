@@ -2,6 +2,7 @@
 
 // !PROLOGUE BEGIN
 #include "CGame.h"
+#include "CDSApp.h"
 #include "CDeath.h"
 #include "CDeath2.h"
 #include "CGaming.h"
@@ -322,7 +323,63 @@ bool CBulanek::AdaptDisplayRect(CDSRect* rect) {
 
 // !FUNC 0x00417640 BEGIN
 /* 417640-4178C4 00284 */
-void CBulanek::Render() { STUB_BODY(); }
+// src: reasoned from 4177CB and 4178B7, which draw the split weapon around the body at 417812.
+void CBulanek::Render() {
+    enum { OverrideOpacity = 4 };
+    uint options[5];
+    options[0] = 0;
+    if (invisible) {
+        if (!IsLocalPlayer() || (game->PlayerCount() == 1 && slot))
+            return;
+        options[1] = 0x303030;
+        options[0] |= OverrideOpacity;
+    }
+    if (!invisible && opacity != 100) {
+        options[1] = (opacity * 255 / 100) * 0x10101;
+        options[0] |= OverrideOpacity;
+    }
+
+    ViewRect body(0, 0, 0, 0), destination(0, 0, 0, 0), source(0, 0, 0, 0);
+    const CDSImage::Point& size = weapon->currentImage->dimensions;
+    destination.topLeft.Set(screenBounds.left + weaponOffset.x, screenBounds.top + weaponOffset.y);
+    IDSImage* canvas = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    switch (player.CurrentTrack()) {
+    case 0:
+    case 1:
+        if (player.CurrentTrack() == 0)
+            destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y + size.y / 2 - 7);
+        else
+            destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y + size.y / 2 + 5);
+        source.topLeft.Set(0, 0);
+        source.bottomRight.y = destination.bottomRight.y - destination.topLeft.y;
+        source.bottomRight.x = destination.bottomRight.x - destination.topLeft.x;
+        canvas->BlitDispatch(reinterpret_cast<const RECT*>(&destination), weapon->currentImage, reinterpret_cast<const RECT*>(&source), options);
+        break;
+    case 2:
+        destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y + size.y);
+        canvas->BlitDispatch(reinterpret_cast<const RECT*>(&destination), weapon->currentImage, 0, options);
+        break;
+    }
+
+    body.topLeft.Set(screenBounds.left + collisionOffset.x, screenBounds.top + collisionOffset.y);
+    body.bottomRight.Set(body.topLeft.x + image->dimensions.x, body.topLeft.y + image->dimensions.y);
+    canvas->BlitDispatch(reinterpret_cast<const RECT*>(&body), image, 0, options);
+
+    switch (player.CurrentTrack()) {
+    case 0:
+    case 1:
+        destination.topLeft.y += source.bottomRight.y;
+        destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y - source.bottomRight.y + size.y);
+        source.topLeft.y = source.bottomRight.y;
+        source.bottomRight.y = size.y;
+        canvas->BlitDispatch(reinterpret_cast<const RECT*>(&destination), weapon->currentImage, reinterpret_cast<const RECT*>(&source), options);
+        break;
+    case 3:
+        destination.bottomRight.Set(destination.topLeft.x + size.x, destination.topLeft.y + size.y);
+        canvas->BlitDispatch(reinterpret_cast<const RECT*>(&destination), weapon->currentImage, 0, options);
+        break;
+    }
+}
 // !FUNC 0x00417640 END
 
 // !FUNC 0x004178d0 BEGIN
