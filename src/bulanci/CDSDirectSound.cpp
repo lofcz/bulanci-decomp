@@ -8,12 +8,15 @@
 extern "C" __declspec(dllimport) HRESULT __stdcall CoCreateInstance(const void* classId, void* outer, DWORD context, const void* iid, void** object);
 
 extern "C" {
+    __declspec(dllimport) DWORD __stdcall WaitForSingleObject(HANDLE handle, DWORD timeout);
     __declspec(dllimport) HANDLE __stdcall CreateEventW(void*, BOOL, BOOL, const wchar_t*);
     __declspec(dllimport) BOOL __stdcall SetEvent(HANDLE event);
     __declspec(dllimport) BOOL __stdcall CloseHandle(HANDLE handle);
 }
 
 extern CDynPtrArray activePlayers;
+extern CDynPtrArray activeAudioPlayers;
+extern CRITICAL_SECTION audioPlayerLock;
 extern CDSDirectSound* currentSound;
 
 // !FUNC 0x0043c8a0 BEGIN
@@ -68,7 +71,21 @@ void CDSDirectSound::OnTimer(uint) {
 
 // !FUNC 0x0043cd00 BEGIN
 /* 43CD00-43CDB5 000B5 */
-void CDSDirectSound::Run() { STUB_BODY(); }
+void CDSDirectSound::Run() {
+    for (;;) {
+        if (WaitForSingleObject(wakeEvent, DWORD(-1)) == DWORD(-1))
+            CDSApiException::CDSApiException_ThrowFromGetLastError();
+        if (stopping)
+            return;
+
+        AudioPlayerLock guard(&audioPlayerLock);
+        for (int i = activeAudioPlayers.size; i; ) {
+            CDSAudioPlayer* player = static_cast<CDSAudioPlayer*>(activeAudioPlayers.entries[--i]);
+            if (player->refillPending)
+                player->FillDirectSoundBuffer();
+        }
+    }
+}
 // !FUNC 0x0043cd00 END
 
 // !FUNC 0x0043cdc0 BEGIN
