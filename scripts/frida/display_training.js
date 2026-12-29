@@ -1,7 +1,11 @@
 // Loaded by display_loop.py alongside display_loop.js for offline training.
 function trainingSession() {
     let start, lobby, world, firstPoll, closed;
-    const stats = {polls: 0, player: 0, action: 0, primary: 0, bullet: 0, bounds: []};
+    const stats = {
+        polls: 0, queries: 0, pressed: 0, held: 0, released: 0, dispatched: 0,
+        player: 0, action: 0, primary: 0, bullet: 0, bounds: []
+    };
+    let previous = -1, current = -1, pending;
     for (const stage of ["start", "lobby", "world"]) {
         Interceptor.attach(at(stage), {
             onEnter(args) {
@@ -48,10 +52,42 @@ function trainingSession() {
                     stats.polls++;
                     const elapsed = body - firstPoll;
                     const scan = keys[Math.floor(elapsed / 31) % keys.length];
-                    if (elapsed % 31 < 15) this.scanCodes.add(scan).writeU8(0x80);
+                    previous = current;
+                    current = elapsed % 31 < 15 ? scan : -1;
+                    if (current !== -1) this.scanCodes.add(current).writeU8(0x80);
                 }
             });
             Interceptor.flush();
+        }
+    });
+
+    // The local player checks six bindings in action order. Holding a key
+    // must not dispatch another action until the sample changes.
+    Interceptor.attach(at("edge"), {
+        onEnter(args) {
+            if (pending) throw Error("missing player action after keyboard edge");
+            const key = args[0].toInt32() & 255;
+            const wasDown = key === previous, down = key === current;
+            this.expected = down === wasDown ? 0 : down ? 1 : 2;
+            this.action = stats.queries++ % 6;
+            if (wasDown && down) stats.held++;
+        },
+        onLeave(result) {
+            if (result.toInt32() !== this.expected) throw Error("incorrect keyboard edge");
+            if (!this.expected) return;
+            const pressed = this.expected === 1;
+            stats[pressed ? "pressed" : "released"]++;
+            pending = {action: this.action, pressed};
+        }
+    });
+    Interceptor.attach(at("dispatch"), {
+        onEnter(args) {
+            if (!pending || (args[0].toInt32() & 255) !== 0 ||
+                (args[1].toInt32() & 255) !== pending.action ||
+                !!(args[2].toInt32() & 255) !== pending.pressed)
+                throw Error("player action does not match the sampled key");
+            stats.dispatched++;
+            pending = null;
         }
     });
 

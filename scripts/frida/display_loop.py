@@ -40,7 +40,7 @@ DATA = {
 TRAINING_SITES = {
     "start": 0x40c650, "world": 0x41ff90, "player": 0x417640, "action": 0x420910,
     "bullet": 0x417bd0, "primary": 0x4208c0, "keyboard": 0x4121d0, "poll": 0x412160,
-    "connect": 0x43b620,
+    "connect": 0x43b620, "edge": 0x4121a0, "dispatch": 0x4209b0,
 }
 
 
@@ -186,6 +186,10 @@ def compare(reference, candidate, options):
         raise ValueError("incomplete or static frame replay")
     if options["training"]:
         stats = frames[-1]["gameplay"]
+        if (not all(stats[key] for key in ("pressed", "held", "released")) or
+                stats["queries"] != 6 * stats["polls"] or
+                stats["dispatched"] != stats["pressed"] + stats["released"]):
+            raise ValueError(f"incomplete keyboard transition coverage {stats}")
         if not all(stats[key] for key in ("polls", "action", "primary", "player", "bullet")):
             raise ValueError(f"missing player input or visible projectile coverage {stats}")
         if len({tuple(f["gameplay"]["bounds"]) for f in frames}) < 2:
