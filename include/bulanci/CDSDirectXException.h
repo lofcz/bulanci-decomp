@@ -21,7 +21,7 @@ public:
 	/* 43B7C0 */ uchar* CDSDirectXException_What(wchar_t* param_1);
 	// !DECL 0x0043b7c0 END
 	// !DECL 0x0043b820 BEGIN
-	/* 43B820 */ void CDSDirectXException_ThrowFromHresult(uint param_1, uint param_2);
+	/* 43B820 */ static void CDSDirectXException_ThrowFromHresult(uint context, uint result);
 	// !DECL 0x0043b820 END
 	// !DECL 0x0043b8b0 BEGIN
 	/* 43B8B0 */ static uchar CDSDirectXException_AllocEmpty();
