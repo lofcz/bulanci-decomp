@@ -63,9 +63,9 @@ void CBitmap::Render() {
 
 
 // !FUNC 0x004191a0 BEGIN
-CBitmap::CBitmap(CDSImage::Point position, CDSImage::Raster* source)
+CBitmap::CBitmap(int x, int y, CDSImage::Raster* source)
     : IDSBitmap(source) {
-    bounds.SetOrigin(position);
+    bounds.SetOrigin(CDSImage::Point(x, y));
     SetOwner(this);
 }
 // !FUNC 0x004191a0 END
