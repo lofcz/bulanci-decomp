@@ -1,7 +1,6 @@
 #include "CEdit.h"
 #include "CDSApp.h"
 #include "CDSFont.h"
-#include "_Globals.h"
 
 // !FUNC 0x00403150 BEGIN
 /* 403150-40316C 0001C */
@@ -106,7 +105,7 @@ void CEdit::CEdit_OnFocusEvent(short param_1, void* param_2) { STUB_BODY(); }
 bool CEdit::SetText(CDsString value, bool refresh) {
     if (text.Compare(value)) {
         CDSRect extent(0, 0, 0, 0);
-        reinterpret_cast<_Globals*>(font.value)->TextShaper_LayOutAndRender(
+        static_cast<CDSFont*>(font.value)->LayOutAndRender(
             CStaticText::DisplayText(value), &extent, 0, &style.flags);
         if (extent.right - extent.left + 15 > bounds.right - bounds.left)
             return false;
