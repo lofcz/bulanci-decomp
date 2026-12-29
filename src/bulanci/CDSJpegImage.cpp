@@ -57,17 +57,24 @@ STATIC_ASSERT(sizeof(JBLOCK) == 0x80);
 STATIC_ASSERT(sizeof(jpeg_compress_struct) == 0x168);
 STATIC_ASSERT(sizeof(jpeg_decompress_struct) == 0x1b0);
 
-// IJG reads and writes RGB. The image plane stores BGR with a separate
-// stride, so swap only the pixels on this scanline and leave padding alone.
-// The PE uses the same AL/AH loop at 431C57, 431F41 and 431F69.
-static inline void SwapRedBlue(JSAMPROW row, JDIMENSION width) {
-    do {
-        JSAMPLE blue = row[0];
-        row[0] = row[2];
-        row[2] = blue;
-        row += 3;
-    } while (--width);
-}
+// IJG borrows both addresses for the scan. Both VC8 frames place the row
+// immediately after the error manager, outside the converted image's storage.
+struct JpegScan {
+    jpeg_error_mgr errors;
+    JSAMPROW row;
+
+    // The PE uses an AL/AH loop at 431C57, 431F41 and 431F69. Convert only
+    // the pixels, leaving the BGR plane's row padding and cursor intact.
+    void SwapRedBlue(JDIMENSION width) const {
+        JSAMPROW pixel = row;
+        do {
+            JSAMPLE blue = pixel[0];
+            pixel[0] = pixel[2];
+            pixel[2] = blue;
+            pixel += 3;
+        } while (--width);
+    }
+};
 
 // !PROLOGUE END
 
@@ -474,10 +481,10 @@ extern "C" void jinit_memory_mgr(j_common_ptr context) {
 // !FUNC 0x00431b70 BEGIN
 /* 431B70-431CBF 0014F, including the catch at 431CA9 and its terminal INT3 */
 void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* image) {
-    jpeg_error_mgr errors;
+    JpegScan scan;
     jpeg_decompress_struct context;
     try {
-        context.err = InitErrors(&errors);
+        context.err = InitErrors(&scan.errors);
         jpeg_create_decompress(&context);
         BindSource(&context, stream, size);
         jpeg_read_header(&context, TRUE);
@@ -486,11 +493,11 @@ void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* imag
             CDSSimpleException::CDSSimpleException_Throw(13, 15);
         image->CDSImage_Allocate(context.output_width, context.output_height,
                                  CDSRasterBlit::BGR24, 0, -1);
-        JSAMPROW row = static_cast<JSAMPROW>(image->GetColorPlane());
+        scan.row = static_cast<JSAMPROW>(image->GetColorPlane());
         while (context.output_scanline < context.output_height) {
-            jpeg_read_scanlines(&context, &row, 1);
-            SwapRedBlue(row, context.output_width);
-            row += image->stride;
+            jpeg_read_scanlines(&context, &scan.row, 1);
+            scan.SwapRedBlue(context.output_width);
+            scan.row += image->stride;
         }
         jpeg_finish_decompress(&context);
         jpeg_destroy_decompress(&context);
@@ -556,10 +563,10 @@ bool CDSJpegImage::DefaultResourceFlag() {
 /* 431E50-432027 001D7, including the catch at 431F98 */
 void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int quality) {
     if (image->format == CDSRasterBlit::BGR24) {
-        jpeg_error_mgr errors;
+        JpegScan scan;
         jpeg_compress_struct context;
         try {
-            context.err = InitErrors(&errors);
+            context.err = InitErrors(&scan.errors);
             jpeg_create_compress(&context);
             BindDestination(&context, stream);
             context.image_width = image->dimensions.x;
@@ -570,12 +577,12 @@ void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int qua
             jpeg_set_quality(&context, quality, TRUE);
             context.write_JFIF_header = FALSE;
             jpeg_start_compress(&context, TRUE);
-            JSAMPROW row = static_cast<JSAMPROW>(image->GetColorPlane());
+            scan.row = static_cast<JSAMPROW>(image->GetColorPlane());
             while (context.next_scanline < context.image_height) {
-                SwapRedBlue(row, context.image_width);
-                jpeg_write_scanlines(&context, &row, 1);
-                SwapRedBlue(row, context.image_width);
-                row += image->stride;
+                scan.SwapRedBlue(context.image_width);
+                jpeg_write_scanlines(&context, &scan.row, 1);
+                scan.SwapRedBlue(context.image_width);
+                scan.row += image->stride;
             }
             jpeg_finish_compress(&context);
             jpeg_destroy_compress(&context);
