@@ -381,7 +381,7 @@ int CLevelScript::OpBindToSlot(CDSScript* script) {
 /* 4187A0-4187F9 00059 */
 int CLevelScript::OpSetObstacleBounds(CDSScript* script) {
     CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
-    CGameView::ViewRect bounds;
+    ViewRect bounds;
     bounds.topLeft.x = script->ReadSubExpr();
     bounds.topLeft.y = script->ReadSubExpr();
     bounds.bottomRight.x = script->ReadSubExpr();
@@ -698,12 +698,35 @@ int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
 
 // !FUNC 0x0041f610 BEGIN
 /* 41F610-41F694 00084 */
-uint CLevelScript::CLevelScriptOpExt_SpawnEnemyAt(void* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpFireShot(CDSScript* script) {
+    CLevelScript* level = static_cast<CLevelScript*>(script);
+    CGaming::ShotOrigin position;
+    position.x = script->ReadSubExpr();
+    position.y = script->ReadSubExpr();
+    uchar direction = static_cast<uchar>(script->ReadSubExpr());
+    uchar slot = static_cast<uchar>(script->ReadSubExpr());
+    uchar flags = static_cast<uchar>(script->ReadSubExpr());
+    const RECT* area = slot < 0xff ? &level->gaming->CGaming_GetObjectAtSlotSafe(slot)->GetBounds() : 0;
+    level->gaming->SpawnBulletAndPlaySound(position, direction, slot, flags, area, 0);
+    return 0;
+}
 // !FUNC 0x0041f610 END
 
 // !FUNC 0x0041f6a0 BEGIN
 /* 41F6A0-41F72E 0008E */
-uint CLevelScript::CLevelScriptOpExt_SpawnOpponentEx(void* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpFireShotEx(CDSScript* script) {
+    CLevelScript* level = static_cast<CLevelScript*>(script);
+    CGaming::ShotOrigin position;
+    position.x = script->ReadSubExpr();
+    position.y = script->ReadSubExpr();
+    uchar direction = static_cast<uchar>(script->ReadSubExpr());
+    uchar slot = static_cast<uchar>(script->ReadSubExpr());
+    uchar flags = static_cast<uchar>(script->ReadSubExpr());
+    const CGaming::BulletFrameSet* frames = reinterpret_cast<const CGaming::BulletFrameSet*>(script->ReadSubExpr());
+    const RECT* area = slot < 0xff ? &level->gaming->CGaming_GetObjectAtSlotSafe(slot)->GetBounds() : 0;
+    level->gaming->SpawnBulletAndPlaySound(position, direction, slot, flags, area, frames);
+    return 0;
+}
 // !FUNC 0x0041f6a0 END
 
 // !FUNC 0x0041f730 BEGIN

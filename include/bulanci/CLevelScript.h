@@ -223,10 +223,10 @@ public:
 	/* 41E430 */ static int OpTeleportPlayerTo(CDSScript* script);
 	// !DECL 0x0041e430 END
 	// !DECL 0x0041f610 BEGIN
-	/* 41F610 */ static uint CLevelScriptOpExt_SpawnEnemyAt(void* param_1);
+	/* 41F610 */ static int OpFireShot(CDSScript* script);
 	// !DECL 0x0041f610 END
 	// !DECL 0x0041f6a0 BEGIN
-	/* 41F6A0 */ static uint CLevelScriptOpExt_SpawnOpponentEx(void* param_1);
+	/* 41F6A0 */ static int OpFireShotEx(CDSScript* script);
 	// !DECL 0x0041f6a0 END
 	// !DECL 0x0041f730 BEGIN
 	/* 41F730 */ static int OpInsertOpponent(CDSScript* script);
