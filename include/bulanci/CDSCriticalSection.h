@@ -16,26 +16,25 @@ class CDSCriticalSection : public CRITICAL_SECTION {
 
 public:
     CDSCriticalSection() { InitializeCriticalSection(this); }
+    void Enter() { EnterCriticalSection(this); }
+    void Leave() { LeaveCriticalSection(this); }
 
     // !FUNC 0x004011d0 BEGIN
-    /* 4011D0-4011D8 00008 */
     ~CDSCriticalSection() { DeleteCriticalSection(this); }
     // !FUNC 0x004011d0 END
 };
 
 class CDSLockGuard {
-    CRITICAL_SECTION* section;
+    CDSCriticalSection* section;
+
     CDSLockGuard(const CDSLockGuard&);
     CDSLockGuard& operator=(const CDSLockGuard&);
 
 public:
-    explicit CDSLockGuard(CRITICAL_SECTION* lock) : section(lock) {
-        EnterCriticalSection(section);
-    }
+    explicit CDSLockGuard(CDSCriticalSection* lock) : section(lock) { section->Enter(); }
 
     // !FUNC 0x004339e0 BEGIN
-    /* 4339E0-4339EA 0000A */
-    ~CDSLockGuard() { LeaveCriticalSection(section); }
+    ~CDSLockGuard() { section->Leave(); }
     // !FUNC 0x004339e0 END
 };
 

@@ -22,14 +22,14 @@ void CDSMemQueue::Init(int increment) {
 // !FUNC 0x0043c1f0 BEGIN
 void CDSMemQueue::Lock() {
     if (criticalSection)
-        EnterCriticalSection(criticalSection);
+        criticalSection->Enter();
 }
 // !FUNC 0x0043c1f0 END
 
 // !FUNC 0x0043c200 BEGIN
 void CDSMemQueue::Unlock() {
     if (criticalSection)
-        LeaveCriticalSection(criticalSection);
+        criticalSection->Leave();
 }
 // !FUNC 0x0043c200 END
 
