@@ -84,11 +84,6 @@ static inline void AllocatePlane(uchar*& plane, size_t size) {
     plane = static_cast<uchar*>(DAT_004b7c94.Allocate(size));
 }
 
-inline IDSImage::Plane::~Plane() {
-    if (data)
-        DAT_004b7c94.Free(data);
-}
-
 static inline CDSRect BlitBounds(const RECT* area, const IDSImage::Point& size) {
     if (!area)
         return CDSRect(0, 0, size.x, size.y);

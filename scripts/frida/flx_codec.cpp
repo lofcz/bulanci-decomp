@@ -145,7 +145,7 @@ namespace {
             resource->Deserialize(stream);
             image = source->CreateBoundClone();
             cursor = source->CreateCursor();
-            memset(image->pixels.data, 0x31, image->ComputeBufferSize(0));
+            memset(image->pixels.get(), 0x31, image->ComputeBufferSize(0));
             if (original) {
                 typedef int (__thiscall *Insert)(CDynPtrArray*, void*, CDynPtrArray::Compare, bool);
                 Original<Insert>(0x407e20)(&image->subscribers, &observer, 0, true);
@@ -197,21 +197,21 @@ namespace {
             if (game.cursor != test.cursor || game.stream->TellPosition() != test.stream->TellPosition())
                 return -2;
             if (!game.observer.Same(test.observer)) return -3;
-            if (a->opacity != b->opacity || memcmp(a->pixels.data, b->pixels.data, a->ComputeBufferSize(0)))
+            if (a->opacity != b->opacity || memcmp(a->pixels.get(), b->pixels.get(), a->ComputeBufferSize(0)))
                 return -4;
-            if (!!a->mask.data != !!b->mask.data ||
-                    (a->mask.data && memcmp(a->mask.data, b->mask.data, a->GetMaskSize())))
+            if (!!a->mask.get() != !!b->mask.get() ||
+                    (a->mask.get() && memcmp(a->mask.get(), b->mask.get(), a->GetMaskSize())))
                 return -5;
             int length = expected.ComputeBufferSize(0);
-            memset(expected.pixels.data, 0x39, length);
-            memset(rebuilt.pixels.data, 0x39, length);
+            memset(expected.pixels.get(), 0x39, length);
+            memset(rebuilt.pixels.get(), 0x39, length);
             Original<Blit>(0x4368d0)(&expected, &bounds, a, 0, 0);
             rebuilt.BlitDispatch(&bounds, b, 0, 0);
-            if (memcmp(expected.pixels.data, rebuilt.pixels.data, length)) return -6;
+            if (memcmp(expected.pixels.get(), rebuilt.pixels.get(), length)) return -6;
             ++stats->decoded;
             if (!mode && i == frames / 2) {
                 for (int y = 0; y < height; ++y)
-                    memcpy(sample + y * pitch, rebuilt.pixels.data + (y + 2) * rebuilt.stride + 4, width * 2);
+                    memcpy(sample + y * pitch, rebuilt.pixels.get() + (y + 2) * rebuilt.stride + 4, width * 2);
             }
         }
         return 0;

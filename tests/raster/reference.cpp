@@ -20,7 +20,7 @@ typedef void (__thiscall *RetailBlit)(IDSImage*, const RECT*, IDSImage*, const R
 
 static void seed(CDSImage& image) {
     for (uint i = 0; i < image.ComputeAllocationSize(); ++i)
-        image.pixels.data[i] = static_cast<uchar>(i * 43 + i / 3);
+        image.pixels.get()[i] = static_cast<uchar>(i * 43 + i / 3);
 }
 
 // A positive case must change the reference image before we compare outputs.
@@ -30,12 +30,12 @@ static bool compareBlit(RetailBlit retail, CDSImage& target, const RECT* dst,
     CDSImage expected(target.dimensions, target.format, false);
     expected.SetClip(target.clip);
     const uint bytes = target.ComputeAllocationSize();
-    memcpy(expected.pixels.data, target.pixels.data, bytes);
+    memcpy(expected.pixels.get(), target.pixels.get(), bytes);
     retail(&expected, dst, &source, src, options);
-    if ((memcmp(expected.pixels.data, target.pixels.data, bytes) != 0) != changes)
+    if ((memcmp(expected.pixels.get(), target.pixels.get(), bytes) != 0) != changes)
         return false;
     target.BlitDispatch(dst, &source, src, options);
-    return !memcmp(expected.pixels.data, target.pixels.data, bytes);
+    return !memcmp(expected.pixels.get(), target.pixels.get(), bytes);
 }
 
 // Use the engine's constructor, allocator, palette layout, mask and destructor.
@@ -54,8 +54,8 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
                 if (d < RGB565 && mode != 0 && mode != 5)
                     continue;
                 for (uint i = 0; i < bytes; ++i)
-                    expected.pixels.data[i] = static_cast<uchar>(i * 31 + i / 7);
-                memcpy(actual.pixels.data, expected.pixels.data, bytes);
+                    expected.pixels.get()[i] = static_cast<uchar>(i * 31 + i / 7);
+                memcpy(actual.pixels.get(), expected.pixels.get(), bytes);
                 const RECT clip = {4, 0, 27, 7};
                 actual.SetClip(clip);
                 expected.SetClip(clip);
@@ -69,7 +69,7 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
                 const uint* opt = mode ? options : 0;
                 retail(&expected, &dst, &source, &src, opt);
                 actual.BlitDispatch(&dst, &source, &src, opt);
-                if (memcmp(expected.pixels.data, actual.pixels.data, bytes))
+                if (memcmp(expected.pixels.get(), actual.pixels.get(), bytes))
                     return -1 - (mode * TableSize + s * FormatCount + d);
                 ++cases;
             }
@@ -108,12 +108,12 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     CDSImage canvas(IDSImage::Point(31, 44), RGB565, false);
     seed(page);
     seed(canvas);
-    memset(strip.pixels.data, 255, strip.ComputeAllocationSize());
+    memset(strip.pixels.get(), 255, strip.ComputeAllocationSize());
     const RECT text = {0, -2, 31, 38}, scroll = {-3, 2, 28, 42};
     if (!compareBlit(retail, strip, 0, page, &text)) return -406;
     strip.AllocMaskPlane();
     for (int j = 0; j < strip.GetMaskSize(); ++j)
-        strip.mask.data[j] = static_cast<uchar>(j * 17);
+        strip.mask.get()[j] = static_cast<uchar>(j * 17);
     const RECT stripClip = {2, 1, 30, 39}, canvasClip = {1, 0, 27, 42};
     strip.SetClip(stripClip);
     canvas.SetClip(canvasClip);
@@ -123,11 +123,11 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     CDSImage row(IDSImage::Point(31, 1), RGB565, false);
     CDSImage column(IDSImage::Point(1, 9), RGB565, false);
     const RECT bottom = {0, 8, 31, 9}, right = {30, 0, 31, 9};
-    memset(row.pixels.data, 0, row.ComputeAllocationSize());
-    memset(column.pixels.data, 0, column.ComputeAllocationSize());
+    memset(row.pixels.get(), 0, row.ComputeAllocationSize());
+    memset(column.pixels.get(), 0, column.ComputeAllocationSize());
     if (!compareBlit(retail, row, 0, screen, &bottom)) return -408;
     if (!compareBlit(retail, column, 0, screen, &right)) return -409;
-    memset(screen.pixels.data, 0, screen.ComputeAllocationSize());
+    memset(screen.pixels.get(), 0, screen.ComputeAllocationSize());
     if (!compareBlit(retail, screen, &bottom, row, 0)) return -410;
     if (!compareBlit(retail, screen, &right, column, 0)) return -411;
 

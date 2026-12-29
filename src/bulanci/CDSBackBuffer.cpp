@@ -59,7 +59,7 @@ uchar CDSBackBuffer::UnlockSurface() {
 // !FUNC 0x00429960 BEGIN
 /* 429960-42998D 0002D */
 void CDSBackBuffer::ReleaseSurface() {
-    if (pixels.data)
+    if (pixels.get())
         UnlockSurface();
     if (surface) {
         surface->vtable->Release(surface);

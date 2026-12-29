@@ -50,7 +50,7 @@ namespace {
                 b.format != CDSRasterBlit::BGR24)
             return false;
         for (int y = 0; y < a.dimensions.y; ++y)
-            if (memcmp(a.pixels.data + y * a.stride, b.pixels.data + y * b.stride, a.dimensions.x * 3))
+            if (memcmp(a.pixels.get() + y * a.stride, b.pixels.get() + y * b.stride, a.dimensions.x * 3))
                 return false;
         return true;
     }
@@ -104,7 +104,7 @@ extern "C" __declspec(dllexport) int __cdecl Replay(uchar* base, uchar* bytes, u
         if (!EqualPixels(*game, image)) return -1;
         for (int y = 0; y < image.dimensions.y; ++y) {
             int width = image.dimensions.x * 3;
-            uchar* row = image.pixels.data + y * image.stride;
+            uchar* row = image.pixels.get() + y * image.stride;
             memcpy(output + y * width, row, width);
         }
         return input.reads;
@@ -136,12 +136,12 @@ extern "C" __declspec(dllexport) int __cdecl TestEncoders(uchar* base, uchar* by
                     CDSImage source(dimensions, format, packed);
                     int n = source.ComputeBufferSize(0);
                     for (int j = 0; j < n; ++j)
-                        source.pixels.data[j] = static_cast<uchar>(j * 179 + (j >> 2) * 55 + format * 13);
+                        source.pixels.get()[j] = static_cast<uchar>(j * 179 + (j >> 2) * 55 + format * 13);
                     for (uint k = 0; k < sizeof(quality) / sizeof(quality[0]); ++k) {
                         length = RoundTrip(&source, quality[k], 0, a, b, capacity, stats);
                         if (length <= 0) return length;
                         for (int j = 0; j < n; ++j)
-                            if (source.pixels.data[j] != static_cast<uchar>(j * 179 + (j >> 2) * 55 + format * 13))
+                            if (source.pixels.get()[j] != static_cast<uchar>(j * 179 + (j >> 2) * 55 + format * 13))
                                 return -8;
                     }
                 }

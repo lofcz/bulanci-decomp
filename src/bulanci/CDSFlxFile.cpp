@@ -398,13 +398,13 @@ void CDSFlxFile::DecodeFrame(uint* cursor, IDSImage* image) {
             dirty = true;
             break;
         case FlxChunk::RleMask:
-            if (!image->mask.data)
+            if (!image->mask.get())
                 image->AllocMaskPlane();
-            DecodeRleColor(bytes, data, image->mask.data);
+            DecodeRleColor(bytes, data, image->mask.get());
             dirty = true;
             break;
         case FlxChunk::DeltaMask:
-            DecodeDeltaColor(bytes, data, image->mask.data);
+            DecodeDeltaColor(bytes, data, image->mask.get());
             dirty = true;
             break;
         }

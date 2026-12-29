@@ -5,6 +5,7 @@
 #include "CDSClassRegistry.h"
 #include "CDynPtrArray.h"
 #include "CDSRect.h"
+#include "CDSHeapBuffer.h"
 
 extern ClassRegEntry imageClass;
 
@@ -53,17 +54,11 @@ public:
 		Point position;
 	};
 
-	struct Plane {
-		uchar* data;
-		Plane() : data(0) {}
-		~Plane();
-	};
-
 	Point dimensions;
 	int format, stride;
 	int transparent;
 	uchar opacity;
-	Plane pixels, mask;
+	CDSHeapBuffer pixels, mask;
 	CDSRect clip;
 	int paletteEntries;
 	CDynPtrArray subscribers;

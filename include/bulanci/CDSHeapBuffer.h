@@ -6,6 +6,8 @@
 // The unwind action at 0x4798e0 frees the temporary allocation through
 // the same one-pointer owner used for a stream's backing buffer.
 class CDSHeapBuffer {
+    friend class IDSImage;
+    friend class CDSImage;
     friend class CDSMemQueue;
     friend class CDSEasyMemStream;
     uchar* data;
