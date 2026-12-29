@@ -64,11 +64,8 @@ public:
 	// !DECL 0x004383e0 BEGIN
 	/* 4383E0 */ uchar* CDSScript_GetTypeInfo();
 	// !DECL 0x004383e0 END
-	// !DECL 0x004383f0 BEGIN
-	/* 4383F0 */ void* CDSScript_AdjustOffsetDtor(uchar flags);
-	// !DECL 0x004383f0 END
 	// !DECL 0x00438400 BEGIN
-	/* 438400 */ void CDSScript_dtor();
+	/* 438400 */ virtual ~CDSScript();
 	// !DECL 0x00438400 END
 	// !DECL 0x00438490 BEGIN
 	/* 438490 */ static int OpIntConst(CDSScript* script);
@@ -205,9 +202,6 @@ public:
 	// !DECL 0x00438c40 BEGIN
 	/* 438C40 */ int CallExport(int index, int argumentCount, int* args);
 	// !DECL 0x00438c40 END
-	// !DECL 0x00438c90 BEGIN
-	/* 438C90 */ void* CDSScript_ScalarDeletingDtor(uchar flags);
-	// !DECL 0x00438c90 END
 };
 
 STATIC_ASSERT(sizeof(CDSScript) == 0x430);

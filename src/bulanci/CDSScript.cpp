@@ -118,14 +118,16 @@ uchar* CDSScript::CDSScript_GetTypeInfo() {
 }
 // !FUNC 0x004383e0 END
 
-// !FUNC 0x004383f0 BEGIN
-/* 4383F0-4383F8 00008 */
-void* CDSScript::CDSScript_AdjustOffsetDtor(uchar flags) { STUB_BODY(); return 0; }
-// !FUNC 0x004383f0 END
 
 // !FUNC 0x00438400 BEGIN
 /* 438400-43848F 0008F */
-void CDSScript::CDSScript_dtor() { STUB_BODY(); }
+CDSScript::~CDSScript() {
+    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
+    if (exports)
+        allocator->Runtime_Free(exports);
+    if (globals)
+        allocator->Runtime_Free(globals);
+}
 // !FUNC 0x00438400 END
 
 // !FUNC 0x00438490 BEGIN
@@ -591,9 +593,3 @@ int CDSScript::CallExport(int index, int argumentCount, int* args) {
     return Run(exports[index], argumentCount, args);
 }
 // !FUNC 0x00438c40 END
-
-// !FUNC 0x00438c90 BEGIN
-/* 438C90-438CAE 0001E */
-void* CDSScript::CDSScript_ScalarDeletingDtor(uchar flags) { STUB_BODY(); return 0; }
-// !FUNC 0x00438c90 END
-
