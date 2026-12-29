@@ -177,9 +177,11 @@ public:
     wchar_t* text;
     wchar_t buffer[Capacity];
 
+// !DECL 0x00401d00 BEGIN
     explicit CDsWideConverter(const char* source) : text(buffer) {
         Convert(source, CDsThreadCodePage());
     }
+// !DECL 0x00401d00 END
     ~CDsWideConverter() throw() {
         if (text != buffer)
             free(text);

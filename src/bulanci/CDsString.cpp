@@ -398,6 +398,10 @@ void CDsWideConverter<Capacity>::Convert(const char* source, uint codePage) {
 template void CDsWideConverter<128>::Convert(const char*, uint);
 // !FUNC 0x00401290 END
 
+// !FUNC 0x00401d00 BEGIN
+template CDsWideConverter<128>::CDsWideConverter(const char*);
+// !FUNC 0x00401d00 END
+
 // !FUNC 0x0042dab0 BEGIN
 template void CDsWideConverter<0x4000>::Convert(const char*, uint);
 // !FUNC 0x0042dab0 END
