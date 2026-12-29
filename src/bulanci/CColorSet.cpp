@@ -1,4 +1,8 @@
 #include "CColorSet.h"
+#include "CDSApp.h"
+#include "CDSClassRegistry.h"
+
+extern CDSClassRegistry imageInterface;
 
 // !FUNC 0x0040aed0 BEGIN
 /* 40AED0-40AFCB 000FB */
@@ -67,6 +71,25 @@ uchar CColorSet::CColorSet_OnMouseDown(int* param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0040ffd0 BEGIN
 /* 40FFD0-4100C3 000F3 */
-void* CColorSet::CColorSet_ctor_slotPillar(int param_1, int param_2, uchar param_3) { STUB_BODY(); return 0; }
+CColorSet::CColorSet(int x, int y, uchar teamIndex) {
+    CDSRect& rect = bounds;
+    rect.left = x;
+    rect.top = y;
+    colorIndex = 0xff;
+    team = teamIndex;
+    options |= Focusable;
+    CDSRegisteredObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x10013, 0);
+    if (palette.image)
+        palette.image->Release();
+    if (resource)
+        palette.image = static_cast<CDSImage::Raster*>(resource->CheckedCast(imageInterface.id));
+    const CDSImage::Point& size = palette->dimensions;
+    const RECT& base = bounds;
+    const long right = size.x + base.left + 2;
+    const long bottom = size.y + base.top + 2;
+    rect.right = right;
+    rect.bottom = bottom;
+    EnableEvents(0x10);
+}
 // !FUNC 0x0040ffd0 END
 

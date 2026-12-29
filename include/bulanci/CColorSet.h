@@ -45,7 +45,7 @@ public:
 	// !DECL 0x0040f580 END
 
 	// !DECL 0x0040ffd0 BEGIN
-	/* 40FFD0 */ void* CColorSet_ctor_slotPillar(int param_1, int param_2, uchar param_3);
+	/* 40FFD0 */ CColorSet(int x, int y, uchar teamIndex);
 	// !DECL 0x0040ffd0 END
 };
 
