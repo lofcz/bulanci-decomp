@@ -13,9 +13,8 @@ class CBulanek : public CGameView, public IDSUpdated, public ODSImage {
 	friend class CDeath;
 public:
 	uchar GetColor() const { return color; }
-	virtual CDSClassRegistry* GetInterfaceTypeInfo();
-	virtual CDSObject* GetOwner();
-	virtual void ReleaseObject();
+	virtual CDSObject* GetOwner() { return this; }
+	virtual void ReleaseObject() { delete this; }
 	virtual void OnTrackSwitch(CDSImage::Raster*, void*) {}
 	// !DECL 0x0041bf00 BEGIN
 	/* 41BF00 */ void CBulanek_SyncWeaponWalkFromTrack();

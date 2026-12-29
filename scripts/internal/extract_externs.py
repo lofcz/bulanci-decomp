@@ -83,6 +83,8 @@ FOOTER = """\
 
 
 DECLARATIONS = {
+    # Three numeric string presets selected by the action loop at 416030.
+    "PTR_DAT_004aef78": "const char* PTR_DAT_004aef78[3]",
     # Direction-dependent animation resources at 41C654, 41C663 and 41C6BC.
     "DAT_004aefb8": "unsigned int DAT_004aefb8[16]",
     "DAT_004aeff8": "unsigned int DAT_004aeff8[4]",
@@ -103,7 +105,6 @@ DECLARATIONS = {
     "DAT_004b3668": "ClassRegEntry DAT_004b3668",
     "DAT_004b36a4": "ClassRegEntry DAT_004b36a4",
     "DAT_004b36b8": "ClassRegEntry DAT_004b36b8",
-    "DAT_004b36cc": "ClassRegEntry DAT_004b36cc",
     "DAT_004b36ec": "ClassRegEntry DAT_004b36ec",
     "DAT_004b3788": "ClassRegEntry DAT_004b3788",
     "DAT_004b3880": "ClassRegEntry DAT_004b3880",
@@ -314,8 +315,9 @@ def main():
     obj_dir = Path(args.dir)
     out_path = Path(args.out)
     # Older exports treated ATL::_AtlGetThreadACP as a data label.
-    # CGaming.cpp supplies effectsBank and IDSSubject.cpp supplies subjectInterface.
-    defined = {"LAB_004288eb", "DAT_004b3730", "DAT_004b7c30"}
+    # CAdvertising owns registration, CGaming.cpp supplies effectsBank and
+    # IDSSubject.cpp supplies subjectInterface.
+    defined = {"LAB_004288eb", "DAT_004b36cc", "DAT_004b3730", "DAT_004b7c30"}
     referenced = defaultdict(set)
     for p in sorted(obj_dir.glob("*.obj")):
         for name, sec, sc, _ in parse_obj(p):
