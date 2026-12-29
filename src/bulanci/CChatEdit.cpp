@@ -19,6 +19,8 @@ char CChatEdit::CChatEdit_OnChar(uchar* param_1, uchar* param_2) { STUB_BODY(); 
 
 // !FUNC 0x0040eca0 BEGIN
 /* 40ECA0-40ED1B 0007B */
-uint* CChatEdit::CChatEdit_Allocate() { STUB_BODY(); return 0; }
+CChatEdit* CChatEdit::Allocate() {
+    return new CChatEdit;
+}
 // !FUNC 0x0040eca0 END
 

@@ -3,7 +3,11 @@
 
 #include <globals.h>
 
-class CChatEdit {
+#include "CEdit.h"
+class CChatEdit : public CEdit {
+    CColorSwitch* colorSwitch;
+    CChatList* transcript;
+    CGame* game;
 public:
 	// !DECL 0x0040b9f0 BEGIN
 	/* 40B9F0 */ uchar* CChatEdit_GetTypeDescriptor();
@@ -15,8 +19,9 @@ public:
 	/* 40CEE0 */ char CChatEdit_OnChar(uchar* param_1, uchar* param_2);
 	// !DECL 0x0040cee0 END
 	// !DECL 0x0040eca0 BEGIN
-	/* 40ECA0 */ uint* CChatEdit_Allocate();
+	/* 40ECA0 */ static CChatEdit* Allocate();
 	// !DECL 0x0040eca0 END
 };
 
+STATIC_ASSERT(sizeof(CChatEdit) == 0xc4);
 #endif
