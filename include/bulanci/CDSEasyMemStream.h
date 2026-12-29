@@ -9,11 +9,11 @@ class CDSEasyMemStream : public CDSObject, public IDSReferenced, public IDSStrea
     int size;
     int capacity;
     int growth;
-    int start;
+    int bufferStart;
     CDSHeapBuffer buffer;
 
 public:
-    enum { ClassId = 0x27 };
+    enum { ClassId = 0x27, FixedCapacity = 0 };
 
     CDSEasyMemStream() {}
     virtual CDSObject* GetOwner() { return this; }
@@ -42,7 +42,7 @@ public:
     virtual void WriteBytes(const void* data, uint count);
     // !DECL 0x004308c0 END
     // !DECL 0x00430980 BEGIN
-    virtual void Seek(longlong offset, int mode);
+    virtual void Seek(longlong offset, int origin);
     // !DECL 0x00430980 END
     // !DECL 0x004309f0 BEGIN
     virtual void SetSize(longlong length);

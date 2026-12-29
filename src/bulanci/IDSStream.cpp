@@ -44,7 +44,8 @@ CDSObject* IDSStream::ReadObject() {
         return 0;
     CDSObject* object = static_cast<CDSObject*>(ClassRegEntry::InitializeByClassId(classId));
     try {
-        IDSStreamable* streamable = static_cast<IDSStreamable*>(object->CheckedCast(IDSStreamable::InterfaceId));
+        IDSStreamable* streamable = static_cast<IDSStreamable*>(
+            object->CheckedCast(IDSStreamable::InterfaceId));
         streamable->Deserialize(this);
     } catch (CDSException*) {
         object->ReleaseObject();
@@ -55,7 +56,8 @@ CDSObject* IDSStream::ReadObject() {
 // !FUNC 0x0042fd40 END
 
 // !FUNC 0x0042fdf0 BEGIN
-void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback progress, void* context) {
+void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback progress,
+                           void* context) {
     uchar buffer[64 * 1024];
     CopyProgress state;
     if (progress) {
@@ -88,7 +90,8 @@ void IDSStream::WriteObject(CDSObject* object) {
         WriteBytes(&classId, sizeof(classId));
         return;
     }
-    IDSStreamable* streamable = static_cast<IDSStreamable*>(object->CheckedCast(IDSStreamable::InterfaceId));
+    IDSStreamable* streamable = static_cast<IDSStreamable*>(
+        object->CheckedCast(IDSStreamable::InterfaceId));
     int classId = object->GetObjectClassTable()->id;
     WriteBytes(&classId, sizeof(classId));
     streamable->Serialize(this);
@@ -104,10 +107,10 @@ void _Globals::ThrowStreamErrorNoReturn(uint operation, IDSStream* stream, uint 
 // !FUNC 0x00430420 BEGIN
 void CDSFilterStream::ReadBytes(void* buffer, uint size) {
     if (size) {
-        if (limit >= 0 && position + size > limit)
+        if (endOffset >= 0 && sourcePosition + size > endOffset)
             _Globals::ThrowStreamErrorNoReturn(ReadError, this, ERROR_HANDLE_EOF);
         source->ReadBytes(buffer, size);
-        position += size;
+        sourcePosition += size;
     }
 }
 // !FUNC 0x00430420 END
@@ -115,40 +118,40 @@ void CDSFilterStream::ReadBytes(void* buffer, uint size) {
 // !FUNC 0x00430490 BEGIN
 void CDSFilterStream::WriteBytes(const void* buffer, uint size) {
     if (size) {
-        if (limit >= 0 && position + size > limit)
+        if (endOffset >= 0 && sourcePosition + size > endOffset)
             _Globals::ThrowStreamErrorNoReturn(WriteError, this, ERROR_HANDLE_EOF);
         source->WriteBytes(buffer, size);
-        position += size;
+        sourcePosition += size;
     }
 }
 // !FUNC 0x00430490 END
 
 // !FUNC 0x00430500 BEGIN
-void CDSFilterStream::Seek(longlong offset, int mode) {
+void CDSFilterStream::Seek(longlong offset, int origin) {
     longlong target;
-    switch (mode) {
+    switch (origin) {
     case SeekFromStart:
-        target = origin + offset;
+        target = startOffset + offset;
         break;
     case SeekFromCurrent:
-        target = position + offset;
+        target = sourcePosition + offset;
         break;
     case SeekFromEnd:
         target = GetSize() - offset;
         break;
     }
-    if (target < origin)
+    if (target < startOffset)
         _Globals::ThrowStreamErrorNoReturn(SeekError, this, ERROR_NEGATIVE_SEEK);
-    if (limit >= 0 && target > limit)
+    if (endOffset >= 0 && target > endOffset)
         _Globals::ThrowStreamErrorNoReturn(SeekError, this, ERROR_HANDLE_EOF);
     source->Seek(target, SeekFromStart);
-    position = target;
+    sourcePosition = target;
 }
 // !FUNC 0x00430500 END
 
 // !FUNC 0x004305c0 BEGIN
 void CDSFilterStream::LockRegion(longlong offset, longlong size) {
-    if (offset < origin || (limit >= 0 && offset + size > limit))
+    if (offset < startOffset || (endOffset >= 0 && offset + size > endOffset))
         _Globals::ThrowStreamErrorNoReturn(LockError, this, ERROR_LOCK_FAILED);
     source->LockRegion(offset, size);
 }
@@ -156,7 +159,7 @@ void CDSFilterStream::LockRegion(longlong offset, longlong size) {
 
 // !FUNC 0x00430640 BEGIN
 void CDSFilterStream::UnlockRegion(longlong offset, longlong size) {
-    if (offset < origin || (limit >= 0 && offset + size > limit))
+    if (offset < startOffset || (endOffset >= 0 && offset + size > endOffset))
         _Globals::ThrowStreamErrorNoReturn(UnlockError, this, ERROR_NOT_LOCKED);
     source->UnlockRegion(offset, size);
 }
@@ -171,22 +174,22 @@ void CDSEasyMemStream::ReadBytes(void* data, uint count) {
     int bytes = static_cast<int>(count);
     if (position + bytes > size)
         _Globals::ThrowStreamErrorNoReturn(ReadError, this, 0);
-    if (!start) {
-        memcpy(data, buffer.get() + position, bytes);
+    if (!bufferStart) {
+        memcpy(data, &buffer[position], bytes);
         position += bytes;
         return;
     }
-    int index = start + position;
+    int index = bufferStart + position;
     if (index >= capacity) {
-        memcpy(data, buffer.get() + (index - capacity), bytes);
+        memcpy(data, &buffer[index - capacity], bytes);
         position += bytes;
         return;
     }
-    uchar* out = static_cast<uchar*>(data);
-    int wrapped = index + bytes - capacity;
-    if (wrapped > 0)
-        memcpy(out + (bytes - wrapped), buffer.get(), wrapped);
-    memcpy(out, buffer.get() + index, capacity - index);
+    uchar* destination = static_cast<uchar*>(data);
+    int wrappedBytes = index + bytes - capacity;
+    if (wrappedBytes > 0)
+        memcpy(destination + (bytes - wrappedBytes), buffer.get(), wrappedBytes);
+    memcpy(destination, &buffer[index], capacity - index);
     position += bytes;
 }
 // !FUNC 0x004307f0 END
@@ -199,19 +202,19 @@ void CDSEasyMemStream::WriteBytes(const void* data, uint count) {
         _Globals::ThrowStreamErrorNoReturn(ClosedError, this, 0);
     int bytes = static_cast<int>(count);
     CDSEasyMemStream_EnsureCapacity(position + bytes);
-    const uchar* in = static_cast<const uchar*>(data);
-    if (start) {
-        int index = start + position;
+    const uchar* source = static_cast<const uchar*>(data);
+    if (bufferStart) {
+        int index = bufferStart + position;
         if (index < capacity) {
-            int wrapped = index + bytes - capacity;
-            if (wrapped > 0)
-                memcpy(buffer.get(), in + (bytes - wrapped), wrapped);
-            memcpy(buffer.get() + index, in, capacity - index);
+            int wrappedBytes = index + bytes - capacity;
+            if (wrappedBytes > 0)
+                memcpy(buffer.get(), source + (bytes - wrappedBytes), wrappedBytes);
+            memcpy(&buffer[index], source, capacity - index);
         } else {
-            memcpy(buffer.get() + (index - capacity), in, bytes);
+            memcpy(&buffer[index - capacity], source, bytes);
         }
     } else {
-        memcpy(buffer.get() + position, in, bytes);
+        memcpy(&buffer[position], source, bytes);
     }
     position += bytes;
     if (position > size)
@@ -220,19 +223,20 @@ void CDSEasyMemStream::WriteBytes(const void* data, uint count) {
 // !FUNC 0x004308c0 END
 
 // !FUNC 0x00430980 BEGIN
-void CDSEasyMemStream::Seek(longlong offset, int mode) {
+void CDSEasyMemStream::Seek(longlong offset, int origin) {
     if (!buffer.get())
         _Globals::ThrowStreamErrorNoReturn(ClosedError, this, 0);
+    int distance = static_cast<int>(offset);
     int target;
-    switch (mode) {
+    switch (origin) {
     case SeekFromStart:
-        target = static_cast<int>(offset);
+        target = distance;
         break;
     case SeekFromCurrent:
-        target = position + static_cast<int>(offset);
+        target = position + distance;
         break;
     case SeekFromEnd:
-        target = size - static_cast<int>(offset);
+        target = size - distance;
         break;
     }
     if (target < 0 || target > size)
@@ -247,8 +251,9 @@ void CDSEasyMemStream::SetSize(longlong length) {
         _Globals::ThrowStreamErrorNoReturn(ClosedError, this, 0);
     if (length == UseCurrentPosition)
         length = position;
-    CDSEasyMemStream_EnsureCapacity(static_cast<int>(length));
-    size = static_cast<int>(length);
+    int newSize = static_cast<int>(length);
+    CDSEasyMemStream_EnsureCapacity(newSize);
+    size = newSize;
     if (position > size)
         position = size;
 }
@@ -270,11 +275,11 @@ void IDSStream::RaiseUnsupportedOperation(uint error) {
 
 // !FUNC 0x00430d00 BEGIN
 void CDSFilterStream::SetSize(longlong size) {
-    if (limit >= 0)
+    if (endOffset >= 0)
         RaiseUnsupportedOperation(SizeError);
     if (size == UseCurrentPosition)
-        size = position - origin;
-    source->SetSize(origin + size);
+        size = sourcePosition - startOffset;
+    source->SetSize(startOffset + size);
 }
 // !FUNC 0x00430d00 END
 
@@ -294,9 +299,10 @@ void CDSEasyMemStream::UnlockRegion(longlong offset, longlong length) {
 CDSEasyMemStream* IDSStream::CreateFromSlice(longlong offset, int length) {
     Seek(offset, SeekFromStart);
     longlong available = GetSize() - offset;
-    if (length == -1 || length > available)
+    if (length == ToEnd || length > available)
         length = static_cast<int>(available);
-    CDSStreamReference<CDSEasyMemStream> copy(new CDSEasyMemStream(length, 0));
+    CDSStreamReference<CDSEasyMemStream> copy(
+        new CDSEasyMemStream(length, CDSEasyMemStream::FixedCapacity));
     copy->SetSize(length);
     ReadBytes(copy->GetBuffer(), length);
     return copy.Detach();

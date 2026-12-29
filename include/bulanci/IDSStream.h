@@ -23,7 +23,7 @@ public:
         LockError, UnlockError, FlushError, ClosedError
     };
     enum SeekOrigin { SeekFromStart, SeekFromCurrent, SeekFromEnd };
-    enum { UseCurrentPosition = -1 };
+    enum { UseCurrentPosition = -1, ToEnd = -1 };
 
     uint flags;
 
@@ -75,7 +75,7 @@ public:
     // !DECL 0x00430c90 END
 
     // !DECL 0x00430e70 BEGIN
-    CDSEasyMemStream* CreateFromSlice(longlong offset, int length);
+    CDSEasyMemStream* CreateFromSlice(longlong offset, int length = ToEnd);
     // !DECL 0x00430e70 END
 };
 
@@ -83,39 +83,40 @@ STATIC_ASSERT(sizeof(IDSStream) == 8);
 
 template<class T>
 class CDSStreamReference {
-    T* stream;
+    T* object;
+
     CDSStreamReference(const CDSStreamReference&);
     CDSStreamReference& operator=(const CDSStreamReference&);
 
 public:
-    explicit CDSStreamReference(T* value = 0) : stream(value) {}
-    CDSStreamReference(CDSObject* owner, const CDSClassRegistry& type) : stream(0) {
+    explicit CDSStreamReference(T* value = 0) : object(value) {}
+    CDSStreamReference(CDSObject* owner, const CDSClassRegistry& type) : object(0) {
         if (owner)
-            stream = static_cast<T*>(owner->CheckedCast(type.id));
+            object = static_cast<T*>(owner->CheckedCast(type.id));
     }
     // !FUNC 0x004344c0 BEGIN
     ~CDSStreamReference() {
-        if (stream)
-            stream->ReleaseObject();
+        if (object)
+            object->ReleaseObject();
     }
     // !FUNC 0x004344c0 END
 
-    T* operator->() const { return stream; }
-    operator T*() const { return stream; }
-    bool operator!() const { return stream == 0; }
-    void operator=(T* value) { stream = value; }
+    T* operator->() const { return object; }
+    operator T*() const { return object; }
+    bool operator!() const { return object == 0; }
+    void operator=(T* value) { object = value; }
     void Reset(T* value) {
-        if (stream)
-            stream->ReleaseObject();
-        stream = value;
+        if (object)
+            object->ReleaseObject();
+        object = value;
     }
 
     // !FUNC 0x0040b540 BEGIN
     void Clear() { Reset(0); }
     // !FUNC 0x0040b540 END
     T* Detach() {
-        T* value = stream;
-        stream = 0;
+        T* value = object;
+        object = 0;
         return value;
     }
 };

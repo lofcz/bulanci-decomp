@@ -15,9 +15,9 @@ public:
 
 class CDSFilterStream : public CDSObject, public IDSReferenced,
                         public IDSStream, public IDSClonable {
-    longlong position;
-    longlong origin;
-    longlong limit;
+    longlong sourcePosition;
+    longlong startOffset;
+    longlong endOffset;
     CDSStreamRef source;
 
 public:
@@ -57,7 +57,7 @@ public:
     virtual void WriteBytes(const void* buffer, uint size);
     // !DECL 0x00430490 END
     // !DECL 0x00430500 BEGIN
-    virtual void Seek(longlong offset, int mode);
+    virtual void Seek(longlong offset, int origin);
     // !DECL 0x00430500 END
     // !DECL 0x004305c0 BEGIN
     virtual void LockRegion(longlong offset, longlong size);

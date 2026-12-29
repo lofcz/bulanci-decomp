@@ -267,9 +267,10 @@ void CDSFileStream::Open(CDsString path, uint mode) {
         access |= GENERIC_WRITE;
 
     DWORD disposition;
-    if ((mode & (Write | Truncate)) == (Write | Truncate))
+    uint creationMode = mode & (Write | Truncate);
+    if (creationMode == (Write | Truncate))
         disposition = CREATE_ALWAYS;
-    else if ((mode & (Write | Truncate)) == Write)
+    else if (creationMode == Write)
         disposition = OPEN_ALWAYS;
     else
         disposition = OPEN_EXISTING;

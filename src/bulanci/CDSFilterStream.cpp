@@ -45,9 +45,9 @@ void CDSFilterStream::Flush() {
 // !FUNC 0x0042ffa0 BEGIN
 longlong CDSFilterStream::GetSize() {
     longlong size = source->GetSize();
-    if (limit >= 0 && size > limit)
-        size = limit;
-    return size - origin;
+    if (endOffset >= 0 && size > endOffset)
+        size = endOffset;
+    return size - startOffset;
 }
 // !FUNC 0x0042ffa0 END
 
@@ -59,7 +59,7 @@ ClassRegEntry* CDSFilterStream::GetObjectClassTable() {
 
 // !FUNC 0x00430090 BEGIN
 longlong CDSFilterStream::TellPosition() {
-    return position - origin;
+    return sourcePosition - startOffset;
 }
 // !FUNC 0x00430090 END
 
@@ -110,11 +110,11 @@ void CDSFilterStream::Close() {
 void CDSFilterStream::BindSource(IDSStream* stream, longlong start, longlong end) {
     stream->AddRef();
     source.Reset(stream);
-    origin = start;
-    position = start;
-    limit = end;
+    startOffset = start;
+    sourcePosition = start;
+    endOffset = end;
     flags = source->flags;
-    source->Seek(origin, SeekFromStart);
+    source->Seek(startOffset, SeekFromStart);
 }
 // !FUNC 0x00430ca0 END
 
@@ -126,10 +126,11 @@ CDSFilterStream::CDSFilterStream(IDSStream* stream, longlong start, longlong end
 
 // !FUNC 0x00430f40 BEGIN
 CDSObject* CDSFilterStream::Clone() {
-    IDSClonable* clonable = static_cast<IDSClonable*>(source->GetOwner()->CheckedCast(IDSClonable::InterfaceId));
+    IDSClonable* clonable = static_cast<IDSClonable*>(
+        source->GetOwner()->CheckedCast(IDSClonable::InterfaceId));
     CDSObject* clone = clonable->Clone();
     CDSStreamRef copy(clone, streamInterface);
-    CDSFilterStream* filter = new CDSFilterStream(copy, origin, limit);
+    CDSFilterStream* filter = new CDSFilterStream(copy, startOffset, endOffset);
     copy.Detach();
     return filter;
 }
