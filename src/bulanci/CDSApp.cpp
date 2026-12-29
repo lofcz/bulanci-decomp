@@ -107,7 +107,7 @@ unsigned int registeredResourceCount;
 void* alphaBlendTable;
 
 // !FUNC 0x0047c570 BEGIN
-ClassRegEntry dsAppClass(0x18, &viewClass, CDSApp::CreateObject);
+ClassRegEntry dsAppClass(CDSApp::ClassId, &viewClass, CDSApp::CreateObject);
 // !FUNC 0x0047c570 END
 
 // !FUNC 0x0047e590 BEGIN
@@ -158,60 +158,60 @@ uint CDSApp::GetCursor(const int*) {
 // !FUNC 0x00429db0 BEGIN
 /* 429DB0-429F6D 001BD */
 void CDSApp::CDSView_DispatchEvent(CDSEventRecord* event) {
-    if (event->category & 0x78) {
+    if (event->category & CDSEventRecord::MouseEvents) {
         memcpy(mousePosition.coordinates, event->mouse, sizeof(event->mouse));
-        if (event->category & 8) {
+        if (event->category & CDSEventRecord::MouseMove) {
             if (modalView)
                 modalView->UpdateInputChainOnMouseMove();
             if (!mouseOverView)
                 return;
-            if (mouseOverView->GetEventMask() & 8)
+            if (mouseOverView->GetEventMask() & CDSEventRecord::MouseMove)
                 mouseOverView->OnMouseMove(event->mouse);
         }
         if (!mouseOverView)
             return;
-        if (event->category & 0x10) {
+        if (event->category & CDSEventRecord::MouseDown) {
             for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
-                if (target->GetEventMask() & 0x10) {
-                    target->OnMouseDown(event->mouse, event->message);
+                if (target->GetEventMask() & CDSEventRecord::MouseDown) {
+                    target->OnMouseDown(event->mouse, event->buttons);
                     break;
                 }
             }
         }
-        if (event->category & 0x20) {
+        if (event->category & CDSEventRecord::MouseUp) {
             for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
-                if (target->GetEventMask() & 0x20) {
-                    target->OnMouseUp(event->mouse, event->message);
+                if (target->GetEventMask() & CDSEventRecord::MouseUp) {
+                    target->OnMouseUp(event->mouse, event->buttons);
                     break;
                 }
             }
         }
-        if (event->category & 0x40) {
+        if (event->category & CDSEventRecord::DoubleClick) {
             for (CDSView* target = mouseOverView; target; target = target->GetParent()) {
-                if (target->GetEventMask() & 0x40) {
-                    target->OnDoubleClick(event->mouse, event->message);
+                if (target->GetEventMask() & CDSEventRecord::DoubleClick) {
+                    target->OnDoubleClick(event->mouse, event->buttons);
                     break;
                 }
             }
         }
-    } else if ((event->category & 7) && modalView &&
+    } else if ((event->category & CDSEventRecord::KeyboardEvents) && modalView &&
                (modalView->GetEventMask() & event->category)) {
         switch (event->category) {
-        case 1:
-            if (!(keyState[event->keyboard.key] & 4)) {
-                keyState[event->keyboard.key] |= event->keyboard.systemKey + 1;
+        case CDSEventRecord::KeyDown:
+            if (!(keyState[event->keyboard.key] & SuppressKeyDown)) {
+                keyState[event->keyboard.key] |= KeyMask(event->keyboard.systemKey);
                 modalView->CDSView_OnKeyDown(event->keyboard.key, event->keyboard.systemKey);
             }
             break;
-        case 2: {
-            uchar mask = event->keyboard.systemKey + 1;
+        case CDSEventRecord::KeyUp: {
+            uchar mask = KeyMask(event->keyboard.systemKey);
             if (keyState[event->keyboard.key] & mask) {
                 keyState[event->keyboard.key] &= ~mask;
                 modalView->CDSView_OnKeyUp(event->keyboard.key, event->keyboard.systemKey);
             }
             break;
         }
-        case 4:
+        case CDSEventRecord::Character:
             modalView->CDSView_OnChar(event->keyboard.key);
             break;
         }
@@ -497,9 +497,9 @@ void CDSApp::OnActivateApp(bool activate) {
     active = activate;
     if (active) {
         Invalidate(&bounds, true);
-        PostEvent(0x400, 8, 0, 0);
+        PostEvent(CDSEventRecord::Broadcast, CDSEventRecord::AppActivated, 0, 0);
     } else {
-        PostEvent(0x400, 9, 0, 0);
+        PostEvent(CDSEventRecord::Broadcast, CDSEventRecord::AppDeactivated, 0, 0);
     }
 }
 // !FUNC 0x00429d00 END
@@ -507,7 +507,7 @@ void CDSApp::OnActivateApp(bool activate) {
 // !FUNC 0x00429d60 BEGIN
 /* 429D60-429D86 00026 */
 ushort CDSApp::Run() {
-    ushort result = CDSView_DoModal(0);
+    ushort result = CDSView_DoModal(NULL);
     SetActive(false);
     SetAttached(false);
     return result;
@@ -517,12 +517,14 @@ ushort CDSApp::Run() {
 // !FUNC 0x00429f70 BEGIN
 /* 429F70-429FFB 0008B */
 void CDSApp::SyncKeyLatchAfterModal(const uchar* saved) {
-    for (int i = 256; i; ) {
+    for (int i = KeyCount; i; ) {
         --i;
-        if ((saved[i] & 1) != (keyState[i] & 1))
-            QueueKeyEvent(saved[i] & 1 ? 2 : 1, static_cast<uchar>(i), false);
-        if ((saved[i] & 2) != (keyState[i] & 2))
-            QueueKeyEvent(saved[i] & 2 ? 2 : 1, static_cast<uchar>(i), true);
+        if ((saved[i] & KeyDown) != (keyState[i] & KeyDown))
+            QueueKeyEvent(saved[i] & KeyDown ? CDSEventRecord::KeyUp : CDSEventRecord::KeyDown,
+                          static_cast<uchar>(i), false);
+        if ((saved[i] & SystemKeyDown) != (keyState[i] & SystemKeyDown))
+            QueueKeyEvent(saved[i] & SystemKeyDown ? CDSEventRecord::KeyUp : CDSEventRecord::KeyDown,
+                          static_cast<uchar>(i), true);
     }
     memcpy(keyState, saved, sizeof(keyState));
 }
@@ -531,8 +533,8 @@ void CDSApp::SyncKeyLatchAfterModal(const uchar* saved) {
 // !FUNC 0x00429d90 BEGIN
 /* 429D90-429DAD 0001D */
 void CDSApp::ClearKeyBlocks() {
-    for (int i = 256; i; )
-        keyState[--i] &= ~4;
+    for (int i = KeyCount; i; )
+        keyState[--i] &= ~SuppressKeyDown;
 }
 // !FUNC 0x00429d90 END
 
@@ -542,7 +544,7 @@ bool CDSApp::CDSView_OnKeyDown(uchar key, bool systemKey) {
     if (CDSView::CDSView_OnKeyDown(key, systemKey))
         return true;
     if (key == 'X' && systemKey) {
-        EndModal(0x8004);
+        EndModal(CDSEventRecord::Quit);
         return true;
     }
     return false;
@@ -692,11 +694,10 @@ void CDSApp::FrameBody() {
     IDSUpdated::Scheduler_PulseTasks();
     if (!CDSQueue::HasPendingEvent()) {
         WindowMessage message;
-        while (PeekMessageW(&message, 0, 0, 0, 1)) {
+        while (PeekMessageW(&message, NULL, 0, 0, PM_REMOVE)) {
             TranslateMessage(&message);
-            if (message.message == 0x12) {
-                IDSEventHandler::PostEventIfPresent(
-                    static_cast<IDSEventHandler*>(modalView), 0x100, 0x8004, 0, 0);
+            if (message.message == WM_QUIT) {
+                PostEventIfPresent(modalView, CDSEventRecord::Command, CDSEventRecord::Quit, 0, 0);
                 break;
             }
             DispatchMessageW(&message);
@@ -734,7 +735,7 @@ void CDSApp::AssignResourceIndexSlot(int index, CDSObject* resource) {
             registeredResources.entries[i] = 0;
     }
     if (registeredResources.entries[index])
-        CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::RegistrationFailed, CDSSimpleException::CannotRegister);
+        CDSSimpleException::CDSSimpleException_Throw(CDSException::RegistrationFailed, GameText::RegistrationFailed);
     registeredResources.entries[index] = resource;
     ++registeredResourceCount;
 }
@@ -814,7 +815,7 @@ void CDSApp::DirtyRectList::Resize(int length) {
 void CDSApp::DirtyRectList::EnsureCapacity(int length) {
     if (capacity < length) {
         if (!growth)
-            CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::CollectionError, CDSSimpleException::CannotGrow);
+            CDSSimpleException::CDSSimpleException_Throw(CDSException::CollectionError, GameText::CannotAddItem);
         Resize((static_cast<uint>(length) / growth + 1) * growth);
     }
 }
@@ -976,13 +977,11 @@ LRESULT __stdcall CDSApp::WindowProc(HWND window, UINT message, WPARAM key, LPAR
 
 // !FUNC 0x00429cc0 BEGIN
 /* 429CC0-429CF9 00039 */
-void CDSApp::QueueKeyEvent(ushort category, uchar key, bool system) {
+void CDSApp::QueueKeyEvent(ushort category, uchar key, bool systemKey) {
     CDSEventRecord event;
-    event.first = 0;
-    event.second = 0;
     event.keyboard.key = key;
     event.category = category;
-    event.keyboard.systemKey = system;
+    event.keyboard.systemKey = systemKey;
     PostEvent(&event);
 }
 // !FUNC 0x00429cc0 END
@@ -1091,7 +1090,7 @@ void CDSApp::SetWindowed(bool enabled) {
 
 // !FUNC 0x0042a5c0 BEGIN
 /* 42A5C0-42A65D 0009D */
-void CDSApp::QueueMouseEvent(ushort category, ushort message, LPARAM coordinates) {
+void CDSApp::QueueMouseEvent(ushort category, ushort buttons, LPARAM coordinates) {
     if (!active)
         return;
     int x = static_cast<short>(coordinates);
@@ -1105,7 +1104,7 @@ void CDSApp::QueueMouseEvent(ushort category, ushort message, LPARAM coordinates
     queuedMousePosition[1] = y;
     memcpy(event.mouse, queuedMousePosition.coordinates, sizeof(event.mouse));
     event.category = category;
-    event.message = message;
+    event.buttons = buttons;
     PostEvent(&event);
 }
 // !FUNC 0x0042a5c0 END

@@ -25,9 +25,6 @@ struct tWAVEFORMATEX {
 struct IDirectDraw;
 
 class CDSApp : public CDSView {
-    friend class IDSBitmap;
-    friend class CBulPicture;
-    friend class CSpells;
     struct MousePosition {
         int coordinates[2];
         MousePosition() { coordinates[0] = 0; coordinates[1] = 0; }
@@ -73,6 +70,7 @@ class CDSApp : public CDSView {
         return applicationName.Data() ? applicationName.Data() : emptyAppText;
     }
 public:
+    enum { ClassId = 0x18 };
     typedef IDSStorage ResourceProvider;
     CDSStreamReference<IDSStorage> resources;
 private:
@@ -92,7 +90,13 @@ public:
 private:
     MousePosition queuedMousePosition;
 public:
-    uchar keyState[256];
+    enum KeyState {
+        KeyDown = 1, SystemKeyDown = 2, SuppressKeyDown = 4,
+        AnyKeyDown = KeyDown | SystemKeyDown
+    };
+    enum { KeyCount = 256 };
+    static uchar KeyMask(bool systemKey) { return KeyDown + systemKey; }
+    uchar keyState[KeyCount];
 private:
     CDSDirectSound sound;
     DirtyRectList pendingRects;
@@ -147,13 +151,13 @@ public:
 	/* 429C00 */ static LRESULT __stdcall WindowProc(HWND window, UINT message, WPARAM key, LPARAM coordinates);
 	// !DECL 0x00429c00 END
 	// !DECL 0x00429cc0 BEGIN
-	/* 429CC0 */ void QueueKeyEvent(ushort category, uchar key, bool system);
+	/* 429CC0 */ void QueueKeyEvent(ushort category, uchar key, bool systemKey);
 	// !DECL 0x00429cc0 END
 	// !DECL 0x0042a500 BEGIN
 	/* 42A500 */ void SetWindowed(bool enabled);
 	// !DECL 0x0042a500 END
 	// !DECL 0x0042a5c0 BEGIN
-	/* 42A5C0 */ void QueueMouseEvent(ushort category, ushort message, LPARAM coordinates);
+	/* 42A5C0 */ void QueueMouseEvent(ushort category, ushort buttons, LPARAM coordinates);
 	// !DECL 0x0042a5c0 END
 	// !DECL 0x0042a330 BEGIN
 	/* 42A330 */ void ResizeClientAndDisplayMode(int width, int height, int format, bool allowFallback, bool force);
