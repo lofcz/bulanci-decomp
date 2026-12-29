@@ -12,10 +12,8 @@ class CHelpScript : public CDSScript, public IDSReferenced, public IDSResource {
     CDSView* pageView;
 
 public:
-    enum { ClassId = 0x81c };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x81c);
 
-    static void* __cdecl CreateObject();
     virtual void ReleaseObject();
     virtual CDSObject* GetOwner();
     CHelpScript();

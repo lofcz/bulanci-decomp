@@ -7,8 +7,7 @@ class CDSResInfo;
 
 class __declspec(novtable) IDSResource : public IDSInterface {
 public:
-    enum { InterfaceId = 9 };
-    static CDSClassRegistry interfaceInfo;
+    DS_DECLARE_INTERFACE(9);
 
     CDSResInfo* info;
 
@@ -30,8 +29,7 @@ class CDSResInfo : public CDSObject, public IDSStreamable {
     uint classId;
 
 public:
-    enum { ClassId = 0x58 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x58);
 
     IDSStorage* owner;
     CDSObject* resource;
@@ -50,7 +48,6 @@ public:
     void DetachResource();
     virtual void Deserialize(IDSStream* stream);
     virtual void Serialize(IDSStream* stream);
-    static void* CreateObject();
 };
 
 C_ASSERT(sizeof(CDSResInfo) == 0x18);

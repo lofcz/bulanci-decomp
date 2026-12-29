@@ -7,8 +7,7 @@ class CDSStrmResInfo : public CDSResInfo {
     uint payloadSize;
 
 public:
-    enum { ClassId = 0x5a };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x5a);
 
     CDSStrmResInfo() {}
     explicit CDSStrmResInfo(uint key) : CDSResInfo(key) {}
@@ -18,7 +17,6 @@ public:
     virtual void Deserialize(IDSStream* stream);
     virtual void Serialize(IDSStream* stream);
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* CreateObject();
 };
 
 C_ASSERT(sizeof(CDSStrmResInfo) == 0x28);

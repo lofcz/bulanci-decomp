@@ -4,8 +4,7 @@
 
 class __declspec(novtable) IDSUserData : public IDSInterface {
 public:
-    enum { InterfaceId = 17 };
-    static CDSClassRegistry interfaceInfo;
+    DS_DECLARE_INTERFACE(17);
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
 

@@ -11,12 +11,10 @@ class CKeybShow : public CWindow {
     static CDsString BindingLabel(uchar scanCode);
 
 public:
-    enum { ClassId = 0x7e9 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7e9);
 
     CKeybShow() {}
     explicit CKeybShow(uchar* bindings);
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* CreateObject();
 };
 C_ASSERT(sizeof(CKeybShow) == 0x70);

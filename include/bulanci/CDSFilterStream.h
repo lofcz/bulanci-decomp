@@ -13,8 +13,7 @@ class CDSFilterStream : public CDSObject, public IDSReferenced, public IDSStream
     CDSStreamRef source;
 
 public:
-    enum { ClassId = 9 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(9);
 
     CDSFilterStream() {}
     virtual CDSObject* GetOwner() { return this; }
@@ -30,7 +29,6 @@ public:
     virtual void Seek(LONGLONG offset, int origin);
     virtual void LockRegion(LONGLONG offset, LONGLONG size);
     virtual void UnlockRegion(LONGLONG offset, LONGLONG size);
-    static void* CreateObject();
     virtual ~CDSFilterStream();
     virtual void Close();
     void BindSource(IDSStream* stream, LONGLONG start, LONGLONG end);

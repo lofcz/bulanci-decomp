@@ -17,8 +17,7 @@ class CDSResourceSign : public CDSObject, public IDSStreamable, public IDSResour
     uchar signatureFlags;
 
 public:
-    enum { ClassId = 0x5e };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x5e);
 
     const CDate& GetDate() const { return date; }
     virtual CDSObject* GetOwner() { return this; }
@@ -27,7 +26,6 @@ public:
     CDSResourceSign();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void ReleaseObject();
-    static void* CreateObject();
 };
 
 C_ASSERT(sizeof(CDSResourceSign) == 0x28);

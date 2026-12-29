@@ -25,10 +25,9 @@ class CDSVideoPlayer : public CDSObject, public IDSUpdated {
     int frameDelayOverrideMs;
 
 public:
-    enum { ClassId = 0x31, FrameTimer = 0, UseTrackTiming = -1 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x31);
+    enum { FrameTimer = 0, UseTrackTiming = -1 };
 
-    static void* __cdecl CreateObject();
     virtual void ReleaseObject() { delete this; }
     void AddTrackSource(IDSVideoSource* source);
     int CurrentTrack() const { return currentTrack; }

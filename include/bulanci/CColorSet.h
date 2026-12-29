@@ -17,8 +17,7 @@ class CColorSet : public CDSView {
     CColorSet() {}
 
 public:
-    enum { ClassId = 0x7e6 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7e6);
 
     virtual uint GetViewDataSize();
     virtual void SaveViewData(void* data);
@@ -27,7 +26,6 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     void SetColorIndex(uchar index);
     virtual void LoadViewData(const void* data);
-    static void* __cdecl CreateObject();
     virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
 
     CColorSet(int x, int y, uchar playerIndex);

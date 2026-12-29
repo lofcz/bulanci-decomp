@@ -4,8 +4,7 @@
 
 class CDSDirectPlay : public CDSObject {
 public:
-    enum { ClassId = 0x38 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x38);
     typedef void (__cdecl *SessionVisitor)(const DPSESSIONDESC2*, void*);
 
 private:
@@ -39,7 +38,6 @@ public:
     virtual ~CDSDirectPlay();
     virtual CDSObject* GetOwner() { return this; }
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* __cdecl CreateObject();
 
     DPID LocalPlayerId() const { return localPlayerId; }
     void ConnectTCP(const GUID& provider, const GUID& application, const char* host, ...);

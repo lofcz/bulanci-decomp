@@ -19,8 +19,7 @@ class CBulanek : public CGameView, public IDSUpdated, public ODSImage {
     friend class CGaming;
 
 public:
-    enum { ClassId = 0x7ec };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7ec);
     enum Timer { ReloadTimer, FireTimer, TeleportTimer, WanderTimer, AimTimer, FadeTimer, TimerCount };
     enum { RandomColor = PlayerColor::Random, ReloadSteps = 16, FullOpacityPercent = 100, NormalSpeedPercent = 100 };
 
@@ -69,7 +68,6 @@ public:
     void SnapPositionToFacingAxis();
     static void PlayPickupSound(CWeapon::Kind kind, const RECT* bounds);
     CBulanek();
-    static void* __cdecl CreateObject();
     virtual ClassRegEntry* GetObjectClassTable();
     bool CheckSlotCollision(uchar targetSlot, int direction);
     bool CheckSlotMaskCollisions(uint mask, int direction);

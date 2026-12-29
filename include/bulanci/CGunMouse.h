@@ -66,8 +66,7 @@ class CGunMouse : public CDSMouse, public ODSImage {
     }
 
 public:
-    enum { ClassId = 0x7d1 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7d1);
 
     virtual void OnDirty(IDSImage*, const RECT*, uint) {}
     virtual void OnTrackSwitch(IDSImage*, IDSImage*) {}
@@ -80,6 +79,5 @@ public:
     virtual ~CGunMouse();
     virtual ClassRegEntry* GetObjectClassTable();
     CGunMouse();
-    static void* __cdecl CreateObject();
 };
 C_ASSERT(sizeof(CGunMouse) == 0x218);

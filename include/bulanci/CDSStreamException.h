@@ -11,8 +11,7 @@ class CDSStreamException : public CDSException {
     DWORD lastError;
 
 public:
-    enum { ClassId = 7 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(7);
 
     CDSStreamException() : CDSException(), operation(IDSStream::OpenError), lastError(ERROR_SUCCESS) {}
     CDSStreamException(IDSStream::OperationError operation, IDSStream* stream);
@@ -24,7 +23,6 @@ public:
     virtual CDSObject* GetOwner() { return this; }
     virtual ClassRegEntry* GetObjectClassTable();
     virtual const wchar_t* FormatMessage(const wchar_t* format);
-    static void* CreateObject();
 };
 
 C_ASSERT(sizeof(CDSStreamException) == 0x50);

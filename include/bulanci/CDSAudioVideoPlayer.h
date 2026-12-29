@@ -11,8 +11,7 @@ class CDSAudioVideoPlayer : public CDSObject {
     CDSVideoPlayer video;
 
 public:
-    enum { ClassId = 0x4a };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x4a);
 
     virtual CDSObject* GetOwner() { return this; }
     void SetupTrack(IDSAudioSource* source, IDSVideoSource* track, IDSEventHandler* receiver, uint channel);
@@ -21,7 +20,6 @@ public:
     virtual ~CDSAudioVideoPlayer();
     virtual ClassRegEntry* GetObjectClassTable();
     CDSAudioVideoPlayer();
-    static void* __cdecl CreateObject();
 
     CDSImage::Raster* GetFrame() const { return video.GetFrame(); }
     virtual void ReleaseObject() { delete this; }

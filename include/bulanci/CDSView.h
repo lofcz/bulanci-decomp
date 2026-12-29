@@ -15,14 +15,12 @@ class CDSView : public CDSChained, public IDSEventHandler, public IDSUserData {
     friend class IDSBitmap;
 
 public:
-    enum { ClassId = 0x17 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x17);
 
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSView();
     static CDSView* GetModalView() { return modalView; }
     static void RefreshInputChainCursor();
-    static void* __cdecl CreateObject();
     virtual void ReleaseObject();
     virtual CDSObject* GetOwner();
     virtual uint GetViewDataSize();

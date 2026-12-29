@@ -16,8 +16,7 @@ class CMina : public CAnim, public IDSUpdated {
     bool armed;
 
 public:
-    enum { ClassId = 0x816 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x816);
 
     bool WasPlacedBy(const CBulanek* actor) const { return placedBy == actor; }
     virtual CDSObject* GetOwner() { return this; }
@@ -27,7 +26,6 @@ public:
     CMina();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void QueuePlayback(CDynPtrArray* entries);
-    static void* CreateObject();
     virtual ~CMina();
     virtual void OnTimer(uint index);
     explicit CMina(CBulanek* owner);

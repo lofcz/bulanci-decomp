@@ -5,13 +5,11 @@
 
 class CSessionItem : public CListBoxItem {
 public:
-    enum { ClassId = 0x7e4 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7e4);
     GUID sessionGuid;
 
     CSessionItem() {}
 
-    static void* CreateObject();
     virtual ClassRegEntry* GetObjectClassTable();
     explicit CSessionItem(const DPSESSIONDESC2* session);
 };

@@ -12,8 +12,7 @@ class CSwitch : public CDSBitmap {
     ushort command;
 
 public:
-    enum { ClassId = 0x7d3 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7d3);
 
     virtual ~CSwitch();
     virtual ClassRegEntry* GetObjectClassTable();
@@ -26,7 +25,6 @@ public:
     void Click();
     virtual void OnEvent(ushort message, uint first, uint second);
     virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
-    static void* __cdecl CreateObject();
     virtual void OnMouseUp(const IDSImage::Point* point, ushort buttons);
 
     CSwitch(int x, int y, uchar groupId, ushort commandId);

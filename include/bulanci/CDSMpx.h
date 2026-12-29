@@ -14,8 +14,7 @@ protected:
     uint encodedBytes;
 
 public:
-    enum { ClassId = 0x2e };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x2e);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }
@@ -24,7 +23,6 @@ public:
     static int QuantizeSample(int sample);
     virtual void Close(Handle handle);
     virtual void Read(Handle& handle, void* buffer, uint size);
-    static void* __cdecl CreateObject();
     virtual Handle Open();
     virtual void Preload();
 };

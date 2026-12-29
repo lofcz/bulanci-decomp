@@ -4,8 +4,7 @@
 
 class CDSStrmStgLoadingInfo : public CDSChained {
 public:
-    enum { ClassId = 0x52 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x52);
 
     DWORD threadId;
     uint depth;
@@ -14,7 +13,6 @@ public:
     explicit CDSStrmStgLoadingInfo(DWORD id) : threadId(id), depth(0) {}
 
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* CreateObject();
 };
 
 C_ASSERT(sizeof(CDSStrmStgLoadingInfo) == 0x18);

@@ -8,8 +8,7 @@
 
 class __declspec(novtable) IDSUpdated : public IDSInterface {
 public:
-    enum { InterfaceId = 5 };
-    static CDSClassRegistry interfaceInfo;
+    DS_DECLARE_INTERFACE(5);
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual void OnTimer(uint index) = 0;

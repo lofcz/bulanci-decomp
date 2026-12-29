@@ -15,8 +15,8 @@ class CDSEasyMemStream : public CDSObject, public IDSReferenced, public IDSStrea
     CDSHeapBuffer buffer;
 
 public:
-    enum { ClassId = 0x27, FixedCapacity = 0 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x27);
+    enum { FixedCapacity = 0 };
 
     CDSEasyMemStream() {}
     virtual CDSObject* GetOwner() { return this; }
@@ -37,7 +37,6 @@ public:
     void EnsureCapacity(int required);
     virtual CDsString GetStreamName();
     uchar* GetBuffer();
-    static void* CreateObject();
     void InitBackingBuffer(int initialCapacity, int growthStep);
     virtual void LockRegion(LONGLONG offset, LONGLONG length);
     virtual void UnlockRegion(LONGLONG offset, LONGLONG length);

@@ -16,8 +16,7 @@ class CPauseDlg : public CWindow {
     void ShowSetup();
 
 public:
-    enum { ClassId = 0x808 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x808);
 
     CPauseDlg() {}
 
@@ -25,7 +24,6 @@ public:
     virtual void OnEvent(ushort message, uint peer, uint paused);
     virtual void OnCommand(ushort command, uint first, uint second);
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* CreateObject();
 
     explicit CPauseDlg(CGame* currentGame);
 };

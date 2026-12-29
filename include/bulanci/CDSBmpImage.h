@@ -14,8 +14,7 @@ class CDSBmpImage
     static CDSInterfaceLink resourceLink;
 
 public:
-    enum { ClassId = 0x16 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x16);
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
@@ -25,7 +24,6 @@ public:
     CDSBmpImage();
     virtual ClassRegEntry* GetObjectClassTable();
     CDSBmpImage(const IDSImage::Point& size, CDSRasterBlit::Format type, bool packed);
-    static void* __cdecl CreateObject();
 };
 
 C_ASSERT(sizeof(CDSBmpImage) == 0x60);

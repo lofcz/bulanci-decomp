@@ -18,13 +18,11 @@ class CGameTypeDlg : public CWindow {
     CButton* accept;
 
 public:
-    enum { ClassId = 0x7f7 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7f7);
     CGameTypeDlg() {}
     void UpdateAcceptButton();
     virtual void OnBroadcast(ushort message, uint sender, uint data);
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* __cdecl CreateObject();
 
     explicit CGameTypeDlg(const CGame* game);
 };

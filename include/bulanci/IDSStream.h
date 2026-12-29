@@ -9,8 +9,7 @@ class CDSEasyMemStream;
 
 class __declspec(novtable) IDSStream : public IDSInterface {
 public:
-    enum { InterfaceId = 7 };
-    static CDSClassRegistry interfaceInfo;
+    DS_DECLARE_INTERFACE(7);
     enum OpenMode {
         Read = 0x01,
         Write = 0x02,

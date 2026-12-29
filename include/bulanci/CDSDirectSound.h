@@ -33,8 +33,7 @@ class CDSDirectSound
     HANDLE wakeEvent;
 
 public:
-    enum { ClassId = 0x49 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x49);
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
@@ -43,7 +42,6 @@ public:
     IDirectSoundBuffer* DuplicateSoundBuffer(IDirectSoundBuffer* original);
     IDirectSoundBuffer* CreateSoundBuffer(
         ushort channels, uint sampleRate, ushort bitsPerSample, uint bufferCaps, uint bufferBytes);
-    static void* __cdecl CreateObject();
     bool HasAudioDevice() const { return device != 0; }
 
     static void CheckResult(HRESULT result) {

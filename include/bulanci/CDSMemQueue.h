@@ -32,8 +32,7 @@ class CDSMemQueue : public CDSObject {
     }
 
 public:
-    enum { ClassId = 0x46 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x46);
 
     virtual CDSObject* GetOwner() { return this; }
     int GetUsed() const { return used; }
@@ -57,7 +56,6 @@ public:
     CDSMemQueue();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSMemQueue();
-    static void* __cdecl CreateObject();
 };
 
 C_ASSERT(sizeof(CDSMemQueue) == 0x20);

@@ -34,8 +34,8 @@ class CDSGZipStream : public CDSObject, public IDSReferenced, public IDSStream, 
     static int Compress(void* output, const void* input, uint* outputSize, uint inputSize);
 
 public:
-    enum { ClassId = 0x23, Signature = MAKEFOURCC('G', 'Z', 'I', 'P') };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x23);
+    enum { Signature = MAKEFOURCC('G', 'Z', 'I', 'P') };
 
     CDSGZipStream() {}
     virtual void ReleaseObject();
@@ -53,7 +53,6 @@ public:
     virtual LONGLONG TellPosition();
     virtual void Seek(LONGLONG offset, int origin);
     void FinishStream();
-    static void* CreateObject();
     void AllocateBuffers();
     void Open(IDSStream* source, bool writing);
     CDSGZipStream(IDSStream* source, bool writing);

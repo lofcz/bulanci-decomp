@@ -39,8 +39,7 @@ protected:
     CGaming* gaming;
 
 public:
-    enum { ClassId = 0x801 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x801);
     CGameView() { InitEntity(); }
     uchar GetSlot() const { return slot; }
     void SetActive(bool enabled) { active = enabled; }
@@ -60,7 +59,6 @@ public:
     virtual int GetDrawDepth() const;
     virtual void Render() {}
     virtual void QueuePlayback(CDynPtrArray*) {}
-    static void* __cdecl CreateObject();
     virtual void SetBounds(CDSRect* rect);
     virtual void OnEvent(ushort message, uint first, uint second);
 

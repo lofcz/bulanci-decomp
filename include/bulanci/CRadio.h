@@ -6,7 +6,7 @@
 
 class CRadio : public CDSView {
     enum ImageState { Unchecked, UncheckedHover, Checked, CheckedHover, PressedImage, ImageCount };
-    enum { NoOption = 0xff, RowGap = 2 };
+    enum { NoOption = 0xff, RowGap = 2, LabelGap = 11 };
 
     static uint imageKeys[ImageCount];
     static uint fontKey;
@@ -27,16 +27,28 @@ class CRadio : public CDSView {
 
     Option* OptionAt(int index) const { return choices.Get<Option>(index); }
 
+    static void SetIconRect(RECT& area, const RECT& bounds, int side) {
+        area.left = bounds.left;
+        area.top = bounds.top;
+        area.right = area.left + side;
+        area.bottom = area.top + side;
+    }
+
+    static void SetLabelRect(RECT& area, int width, int side, const RECT& bounds) {
+        area.top = bounds.top;
+        area.left = bounds.left + LabelGap + side;
+        area.right = area.left + width - side - LabelGap;
+        area.bottom = bounds.top + side;
+    }
+
     static bool Contains(const RECT& bounds, int x, int y) {
         return bounds.left <= x && bounds.top <= y && bounds.right > x && bounds.bottom > y;
     }
 
 public:
-    enum { ClassId = 0x7d6, LabelGap = 11 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7d6);
 
     uchar GetSelected() const { return selected; }
-    static void* CreateObject();
 
     void SetItemEnabled(int index, bool enabled);
     virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);

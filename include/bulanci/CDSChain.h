@@ -12,11 +12,9 @@ class CDSChain : public CDSObject, public IDSStreamable {
     void ReleaseIndex();
 
 public:
-    enum { ClassId = 0x4f };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x4f);
     typedef int (__cdecl *Compare)(const void*, const void*);
 
-    static void* CreateObject();
     CDSChain() : tail(0), childIndex(0), count(0) {}
     int Count() const { return count; }
     virtual void ReleaseObject() { delete this; }

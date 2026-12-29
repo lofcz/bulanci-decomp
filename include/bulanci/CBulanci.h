@@ -33,8 +33,7 @@ private:
     bool reopenLocalSession;
 
 public:
-    enum { ClassId = 2000 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(2000);
     virtual void HandleEvent(CDSEventRecord* event);
     virtual void Render();
     static CBulanci* GetApp() { return static_cast<CBulanci*>(dsApp); }
@@ -46,8 +45,6 @@ public:
     void ShowSetupDialog(CDSView* parent);
     CBulanciConfigStore::LobbyOptions* GetLobbySettings();
     CDSException::Error HandleException(CDSException* error);
-
-    static void* __cdecl CreateObject();
 
     virtual void SetCommandLine(const wchar_t*);
     bool StartGameAndShowPostMatchScore();

@@ -12,10 +12,8 @@ class CExitDlg : public CWindow {
     CStaticText* startsLeftLabel;
 
 public:
-    enum { ClassId = 0x806 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x806);
 
-    static void* CreateObject();
     virtual void OnCommand(ushort message, uint first, uint second);
     CExitDlg();
     virtual ClassRegEntry* GetObjectClassTable();

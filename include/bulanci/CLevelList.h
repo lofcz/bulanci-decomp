@@ -8,15 +8,13 @@ class CLevelList : public CListBox {
     enum { LevelTextInset = 5 };
 
 public:
-    enum { ClassId = 0x80c };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x80c);
 
     int SelectionCount() const { return SelectedCount(); }
     Level* SelectedLevel() const { return SelectedItemAt(0)->GetLevel(); }
 
     CLevelList();
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* __cdecl CreateObject();
     virtual void RenderItem(const RECT& bounds, const CItemInfo* entry);
 
     void AddLevel(Level* level);

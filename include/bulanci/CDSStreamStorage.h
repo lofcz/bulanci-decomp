@@ -22,8 +22,7 @@ class CDSStreamStorage : public CDSObject, public IDSStorage, public IDSReferenc
     CDSStrmResInfo* EntryAt(int index) const { return entries.Get<CDSStrmResInfo>(index); }
 
 public:
-    enum { ClassId = 0xb };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0xb);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual ClassRegEntry* GetObjectClassTable();
@@ -36,7 +35,6 @@ public:
     virtual ~CDSStreamStorage();
     CDSStrmStgLoadingInfo* GetThreadLoader();
     CDSObject* LoadEntry(CDSStrmResInfo* info, IDSStorage* storage);
-    static void* CreateObject();
     virtual CDSObject* GetResource(uint key, IDSStorage* storage);
     virtual CDSObject* GetResourceByIndex(int index, IDSStorage* storage);
     static int CompareKey(const void* first, const void* second);

@@ -12,13 +12,11 @@ class CDSGZipStreamData : public CDSObject, public IDSReferenced {
     LONGLONG* offsets;
 
 public:
-    enum { ClassId = 0x24 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x24);
 
     CDSGZipStreamData() : offsets(0) {}
     virtual void ReleaseObject();
     virtual CDSObject* GetOwner();
-    static void* CreateObject();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSGZipStreamData();
 };

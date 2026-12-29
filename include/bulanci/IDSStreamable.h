@@ -6,8 +6,7 @@ class IDSStream;
 
 class __declspec(novtable) IDSStreamable : public IDSInterface {
 public:
-    enum { InterfaceId = 6 };
-    static CDSClassRegistry interfaceInfo;
+    DS_DECLARE_INTERFACE(6);
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
 

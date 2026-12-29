@@ -10,12 +10,10 @@ class CDSImageMouse : public CDSMouse {
     CDSRect cursorBounds;
 
 public:
-    enum { ClassId = 0x35 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x35);
 
     CDSImageMouse() : cursorBounds(0, 0, 0, 0) {}
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* __cdecl CreateObject();
 
     virtual void Draw();
     virtual void Erase();

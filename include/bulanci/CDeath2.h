@@ -10,8 +10,7 @@ class CDeath2 : public CAnim {
     CDSImage::Point frameAnchor;
 
 public:
-    enum { ClassId = 0x81e };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x81e);
 
     virtual void QueuePlayback(CDynPtrArray* entries);
     virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
@@ -20,7 +19,6 @@ public:
     CDeath2();
 
     CDeath2(CBulanek* actor, CGaming* arena);
-    static void* __cdecl CreateObject();
     void BindAnimation();
 };
 C_ASSERT(sizeof(CDeath2) == 0xfc);

@@ -27,8 +27,7 @@ C_ASSERT(sizeof(CDSColor) == sizeof(RGBQUAD));
 
 class __declspec(novtable) IDSImage : public IDSInterface {
 public:
-    enum { InterfaceId = 13 };
-    static CDSClassRegistry interfaceInfo;
+    DS_DECLARE_INTERFACE(13);
     enum { NoColorKey = -1, DefaultColorCount = -1 };
 
     typedef IDSImage Raster;
@@ -149,8 +148,7 @@ class CDSImage
     static CDSInterfaceLink resourceLink;
 
 public:
-    enum { ClassId = 0x1c };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x1c);
 
     struct RasterRef {
         RasterRef() : image(NULL) {}
@@ -187,7 +185,6 @@ public:
         RasterRef& operator=(const RasterRef&);
     };
 
-    static void* CreateObject();
     virtual CDSObject* GetOwner();
     CDSImage() throw() {}
     CDSImage(const Point& size, CDSRasterBlit::Format type, bool packed);

@@ -8,13 +8,11 @@ class CSpells : public CDSBitmap {
     CSpells() {}
 
 public:
-    enum { ClassId = 0x80d };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x80d);
 
     virtual void OnEvent(ushort message, uint value, uint extra);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void Render();
-    static void* CreateObject();
 
     CSpells(int x, int y, uchar playerIndex);
 };

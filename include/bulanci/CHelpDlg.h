@@ -14,10 +14,8 @@ class CHelpDlg : public CWindow {
     PageNavigation::Buttons navigation;
 
 public:
-    enum { ClassId = 0x818 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x818);
 
-    static void* __cdecl CreateObject();
     void LoadHelpPage(int index);
     virtual void OnCommand(ushort message, uint first, uint second);
     CHelpDlg();

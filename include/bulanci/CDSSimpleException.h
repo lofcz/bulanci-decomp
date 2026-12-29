@@ -7,11 +7,9 @@ class CDSSimpleException : public CDSException {
     CDSSimpleException(Error code, GameText::Id textId) throw() : CDSException(code, textId, true) {}
 
 public:
-    enum { ClassId = 6 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(6);
 
     virtual CDSObject* GetOwner() { return this; }
-    static void* CreateObject();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual const wchar_t* FormatMessage(const wchar_t* message);
     static void Throw(Error code, GameText::Id textId);

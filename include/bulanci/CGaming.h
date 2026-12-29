@@ -94,9 +94,7 @@ class CGaming : public CDSView, public IDSUpdated {
     CGameView* FirstEntity() const;
 
 public:
-    enum { ClassId = 0x7ed };
-    static ClassRegEntry classInfo;
-    static void* CreateObject();
+    DS_DECLARE_CLASS(0x7ed);
     void SpawnSpecialPickupIfAllowed(bool force);
     CDSView* GetEntityRoot() const { return entityRoot; }
     CDSImage::Raster* GetPreface() const { return preface; }

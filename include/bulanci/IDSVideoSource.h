@@ -4,8 +4,7 @@
 
 class __declspec(novtable) IDSVideoSource : public IDSInterface {
 public:
-    enum { InterfaceId = 14 };
-    static CDSClassRegistry interfaceInfo;
+    DS_DECLARE_INTERFACE(14);
     typedef UINT_PTR CursorHandle;
 
     struct Format {

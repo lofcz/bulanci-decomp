@@ -9,11 +9,9 @@ class CDSMemoryException : public CDSException {
     wchar_t message[256];
 
 public:
-    enum { ClassId = 5 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(5);
 
     virtual CDSObject* GetOwner() { return this; }
-    static void* __cdecl CreateObject();
     virtual const wchar_t* FormatMessage(const wchar_t* format);
     static void ThrowBadAlloc(uint bytes);
     CDSMemoryException() throw();

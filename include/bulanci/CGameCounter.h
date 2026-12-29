@@ -10,13 +10,11 @@ class CGameCounter : public CDSView {
     CDSBitmap* lights[LightCount];
 
 public:
-    enum { ClassId = 0x7f9 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7f9);
     enum { BeforeFirstStep = 0xff, StepCount = LightCount + 1 };
     explicit CGameCounter(CDSImage::Raster* background);
     virtual void OnEvent(ushort message, uint index, uint data);
     CGameCounter();
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* __cdecl CreateObject();
 };
 C_ASSERT(sizeof(CGameCounter) == 0x80);

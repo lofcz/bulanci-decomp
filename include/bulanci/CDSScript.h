@@ -8,8 +8,8 @@ class CDSScript : public CDSObject, public IDSStreamable {
 
 public:
     typedef int (__cdecl *Opcode)(CDSScript*);
-    enum { ClassId = 0x3b, FirstCustomOpcode = 45, MaxOpcodes = 256, MaxArguments = 256 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x3b);
+    enum { FirstCustomOpcode = 45, MaxOpcodes = 256, MaxArguments = 256 };
 
 private:
     struct Frame {
@@ -41,7 +41,6 @@ private:
 
 public:
     CDSScript();
-    static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
     virtual void Serialize(IDSStream* stream);

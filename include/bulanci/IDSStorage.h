@@ -6,8 +6,7 @@ class CDSStrmResInfo;
 
 class __declspec(novtable) IDSStorage : public IDSInterface {
 public:
-    enum { InterfaceId = 10 };
-    static CDSClassRegistry interfaceInfo;
+    DS_DECLARE_INTERFACE(10);
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual CDSObject* GetResource(uint key, IDSStorage* storage) = 0;

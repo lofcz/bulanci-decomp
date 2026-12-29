@@ -7,11 +7,9 @@ class CListBoxItem : public CItemInfo {
     CDsString text;
 
 public:
-    enum { ClassId = 0x7de };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7de);
     CListBoxItem() {}
 
-    static void* CreateObject();
     const wchar_t* Text() const { return text.Data(); }
 
     CDsString GetItemText() const;

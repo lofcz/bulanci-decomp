@@ -6,8 +6,7 @@ class CDSMouse : public CDSObject, public IDSReferenced {
     static CDSInterfaceLink referencedLink;
 
 public:
-    enum { ClassId = 0x1d };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x1d);
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
@@ -17,7 +16,5 @@ public:
     virtual void Deactivate() {}
     virtual void Draw() {}
     virtual void Erase() {}
-
-    static void* __cdecl CreateObject();
 };
 C_ASSERT(sizeof(CDSMouse) == 0x0c);

@@ -13,10 +13,8 @@ protected:
     LONGLONG dataOffset;
 
 public:
-    enum { ClassId = 0x29 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x29);
 
-    static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }
     virtual void Preload();
     virtual void Close(Handle) {}

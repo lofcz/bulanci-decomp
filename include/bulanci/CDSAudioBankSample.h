@@ -12,8 +12,7 @@ class CDSAudioBankSample : public CDSObject, public IDSAudioSource, public IDSRe
     CDSAudioBankSample() {}
 
 public:
-    enum { ClassId = 0x44 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x44);
 
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual CDSObject* GetOwner() { return this; }
@@ -23,7 +22,6 @@ public:
     virtual void Read(Handle& offset, void* output, uint size);
     virtual void Close(Handle) {}
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* CreateObject();
 
     CDSAudioBankSample(IDSAudioSource* source, Handle& cursor, uint bytes);
 };

@@ -41,8 +41,7 @@ private:
     }
 
 public:
-    enum { ClassId = 0x7eb };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7eb);
     enum Sound {
         Silent = -1, MinePickup = 0, Explosion = 1, MachineGunPickup = 2,
         MachineGunFire = 3, MachineGunEnd = 4, RocketPickup = 5, RocketFire = 7,
@@ -64,7 +63,6 @@ public:
     virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);
     void StartBurst();
     CWeapon();
-    static void* __cdecl CreateObject();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void OnDirty(CDSImage::Raster* image, const RECT* areas, uint count);
     virtual ~CWeapon();

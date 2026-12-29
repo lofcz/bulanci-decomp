@@ -6,8 +6,8 @@ class CDSCollection : public CDSObject, public IDSStreamable {
     static CDSInterfaceLink streamableLink;
 
 public:
-    enum { ClassId = 0x57, DefaultGrowth = 32, NotFound = -1 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x57);
+    enum { DefaultGrowth = 32, NotFound = -1 };
     typedef int (__cdecl *Compare)(const void*, const void*);
 
     void** items;
@@ -16,7 +16,6 @@ public:
     int growth;
 
     CDSCollection() : items(0), count(0), capacity(0), growth(DefaultGrowth) {}
-    static void* CreateObject();
     void*& operator[](int index) { return items[index]; }
     void* const& operator[](int index) const { return items[index]; }
     template<class T>

@@ -57,8 +57,7 @@ class __declspec(novtable) IDSEventHandler : public IDSInterface {
     static int handlerCount;
 
 public:
-    enum { InterfaceId = 4 };
-    static CDSClassRegistry interfaceInfo;
+    DS_DECLARE_INTERFACE(4);
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     IDSEventHandler();

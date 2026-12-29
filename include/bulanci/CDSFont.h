@@ -4,8 +4,8 @@
 
 class CDSFont : public CDSImage {
 public:
-    enum { ClassId = 0x36, GlyphCount = 256, TabSize = 4, MaxLines = 4096 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x36);
+    enum { GlyphCount = 256, TabSize = 4, MaxLines = 4096 };
 
 #pragma pack(push, 1)
     struct Glyph {
@@ -46,7 +46,6 @@ private:
     Metrics metrics;
 
 public:
-    static void* CreateObject();
 
     virtual ClassRegEntry* GetObjectClassTable();
 

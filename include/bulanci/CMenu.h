@@ -50,14 +50,12 @@ class CMenu : public CDSView, public IDSUpdated {
     bool backgroundEnabled;
 
 public:
-    enum { ClassId = 0x7d4 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7d4);
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     void EnableBackgroundState(bool enabled);
     void EnableAnimations(bool enabled);
-    static void* __cdecl CreateObject();
     void LoadBackgroundMusic(uint resource);
     void SetDayNightBackground(bool isNight);
     void UpdateDayNight(bool force);

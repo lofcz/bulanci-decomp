@@ -8,8 +8,7 @@ class CDSResourceException : public CDSException {
     CDsString message;
 
 public:
-    enum { ClassId = 0xa };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0xa);
 
     CDSResourceException();
     explicit CDSResourceException(uint key);
@@ -18,7 +17,6 @@ public:
     static void ThrowMissingResource(uint key);
     virtual const wchar_t* FormatMessage(const wchar_t* format);
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* CreateObject();
 };
 
 C_ASSERT(sizeof(CDSResourceException) == 0x44);

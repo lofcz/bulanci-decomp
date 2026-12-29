@@ -8,8 +8,8 @@
 
 class CStaticText : public CDSView {
 public:
-    enum { ClassId = 0x7d7, StyleColorCount = 4 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7d7);
+    enum { StyleColorCount = 4 };
 
     static uint defaultColors[StyleColorCount];
 
@@ -31,7 +31,6 @@ public:
     void UseGlyphColors() { useGlyphColors = true; }
     void SetLabel(CDsString text);
     void SetLayout(int charSpacing, int lineSpacing);
-    static void* __cdecl CreateObject();
     void SetColors(uint* colors, int count);
     CStaticText();
     virtual ClassRegEntry* GetObjectClassTable();

@@ -11,8 +11,8 @@
 
 class CDSApp : public CDSView {
 public:
-    enum { ClassId = 0x18, KeyCount = 256 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x18);
+    enum { KeyCount = 256 };
     enum KeyState {
         KeyDown = 1, SystemKeyDown = 2, SuppressKeyDown = 4,
         AnyKeyDown = KeyDown | SystemKeyDown
@@ -129,7 +129,6 @@ public:
     virtual uint GetCursor(const IDSImage::Point* point);
     virtual void HandleEvent(CDSEventRecord* event);
     CDSApp();
-    static void* __cdecl CreateObject();
     void ReleaseSurfaces();
     virtual bool OnKeyDown(uchar key, bool systemKey);
     bool HandleBlitResult(HRESULT result);

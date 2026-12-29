@@ -43,8 +43,7 @@ class CDSDsmFile
     CDynPtrArray cursors;
 
 public:
-    enum { ClassId = 0x4c };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x4c);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void CloseStream() {}
@@ -59,7 +58,6 @@ public:
     virtual ~CDSDsmFile();
     virtual void Deserialize(IDSStream* stream);
     void ReleaseHandle(Cursor* cursor, uchar user);
-    static void* CreateObject();
     virtual void Close(Handle handle);
     virtual void ReleaseCursor(CursorHandle cursor);
     Cursor* AcquireHandle(uchar user);

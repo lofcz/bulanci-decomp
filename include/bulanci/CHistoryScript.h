@@ -12,15 +12,13 @@ class CHistoryScript : public CDSScript, public IDSReferenced, public IDSResourc
     CDSView* pageView;
 
 public:
-    enum { ClassId = 0x802 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x802);
 
     void SetPageView(CDSView* parent);
     virtual void ReleaseObject();
     virtual CDSObject* GetOwner();
     CHistoryScript();
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* __cdecl CreateObject();
 
 private:
     static Opcode historyOpcodes[];

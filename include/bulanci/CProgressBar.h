@@ -9,14 +9,12 @@ class CProgressBar : public CDSView {
     int current;
 
 public:
-    enum { ClassId = 0x7fd };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7fd);
 
     CProgressBar() {}
     void StoreAndInvalidate(uint value, uint maximum);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void Render();
-    static void* CreateObject();
     CProgressBar(ViewRect area);
 };
 C_ASSERT(sizeof(CProgressBar) == 0x70);

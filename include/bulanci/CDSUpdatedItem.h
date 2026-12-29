@@ -6,13 +6,11 @@ class IDSUpdated;
 
 class CDSUpdatedItem : public CDSObject {
 public:
-    enum { ClassId = 0x53 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x53);
     IDSUpdated* owner;
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() {}
-    static void* CreateObject();
 
     virtual ClassRegEntry* GetObjectClassTable();
 };

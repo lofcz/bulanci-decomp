@@ -16,8 +16,7 @@ class CSetupDlg : public CWindow {
     CStaticText* balanceLabel;
 
 public:
-    enum { ClassId = 0x80a };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x80a);
     int GetBalance() const { return balanceBar->Value(); }
     static void PreviewBalance(int balance) { GameSound::SetBalance(balance); }
 
@@ -27,6 +26,5 @@ public:
     virtual void OnEvent(ushort message, uint first, uint second);
 
     void SetBalance(int balance);
-    static void* __cdecl CreateObject();
 };
 C_ASSERT(sizeof(CSetupDlg) == 0x78);

@@ -28,9 +28,7 @@ class CStartGame2 : public CWindow, public IDSUpdated {
     bool duplicateSerialBroadcastPending;
 
 public:
-    enum { ClassId = 0x7e7 };
-    static ClassRegEntry classInfo;
-    static void* CreateObject();
+    DS_DECLARE_CLASS(0x7e7);
     static void BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y);
     CStartGame2();
     virtual CDSObject* GetOwner() { return this; }

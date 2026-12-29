@@ -29,10 +29,8 @@ class CPanel : public CDSView {
     CBlackView* pauseCovers[GameSlot::PlayerCount];
 
 public:
-    enum { ClassId = 0x7ee };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7ee);
 
-    static void* __cdecl CreateObject();
     explicit CPanel(CGame* owner);
     void UpdatePlayerScore(uchar slot, bool animate);
     void SetRoundTimerText(const CDsString& text);

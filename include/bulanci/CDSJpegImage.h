@@ -25,8 +25,7 @@ class CDSJpegImage
     int quality;
 
 public:
-    enum { ClassId = 0x15 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x15);
     enum { BufferSize = 4096, DefaultQuality = 75 };
 
     virtual CDSObject* GetOwner();
@@ -67,7 +66,6 @@ public:
     virtual bool RequiresSeparateStream();
     static void CompressFromImage(IDSStream* stream, IDSImage* image, int quality);
     virtual void Serialize(IDSStream* stream);
-    static void* CreateObject();
     static void DecompressToImage(IDSStream* stream, int size, IDSImage* image);
 
     CDSJpegImage();

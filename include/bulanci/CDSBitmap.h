@@ -10,14 +10,12 @@ protected:
     CDSBitmap();
 
 public:
-    enum { ClassId = 0x32 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x32);
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     virtual void Render();
     virtual ClassRegEntry* GetObjectClassTable();
     CDSBitmap(int x, int y, CDSImage::Raster* source);
-    static void* __cdecl CreateObject();
 };
 C_ASSERT(sizeof(CDSBitmap) == 0x78);

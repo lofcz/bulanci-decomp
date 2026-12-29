@@ -11,8 +11,7 @@ class CDSFileStream : public CDSObject, public IDSReferenced, public IDSStream, 
     HANDLE handle;
 
 public:
-    enum { ClassId = 3 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(3);
 
     CDSFileStream() : handle(INVALID_HANDLE_VALUE) {}
     virtual CDSObject* GetOwner();
@@ -33,7 +32,6 @@ public:
     virtual LONGLONG TellPosition();
     virtual void Flush();
     void Open(CDsString path, uint mode);
-    static void* CreateObject();
     virtual CDSObject* Clone();
 };
 

@@ -14,8 +14,7 @@ class CEdit : public CDSView, public IDSUpdated {
     void ResetBlink();
 
 public:
-    enum { ClassId = 0x7e1 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7e1);
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
 
@@ -50,6 +49,5 @@ public:
     virtual bool OnKeyDown(uchar key, bool systemKey);
     virtual bool OnChar(uchar character);
     virtual void LoadViewData(const void* data);
-    static void* __cdecl CreateObject();
 };
 C_ASSERT(sizeof(CEdit) == 0xb8);

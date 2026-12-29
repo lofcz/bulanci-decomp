@@ -8,8 +8,7 @@ class CDSWavStream : public CDSWav, public IDSStreamable, public IDSResource {
     static CDSInterfaceLink resourceLink;
 
 public:
-    enum { ClassId = 0x2b };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x2b);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }
@@ -17,8 +16,6 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
 
     virtual void Serialize(IDSStream* stream);
-
-    static void* CreateObject();
 
     virtual void Deserialize(IDSStream* stream);
 };

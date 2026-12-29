@@ -24,8 +24,7 @@ class CDSAudioBank
     }
 
 public:
-    enum { ClassId = 0x43 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x43);
 
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual CDSObject* GetOwner() { return this; }
@@ -36,8 +35,6 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     ~CDSAudioBank();
     virtual void Deserialize(IDSStream* stream);
-
-    static void* __cdecl CreateObject();
 };
 
 C_ASSERT(sizeof(CDSAudioBank) == 0x20);

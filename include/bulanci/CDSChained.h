@@ -12,10 +12,8 @@ protected:
     CDSChained* next;
 
 public:
-    enum { ClassId = 0x50 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x50);
 
-    static void* CreateObject();
     CDSChained() : previous(0), next(0) {}
     CDSChained* NextLink() const { return next; }
     CDSChained* PreviousLink() const { return previous; }

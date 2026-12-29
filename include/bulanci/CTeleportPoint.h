@@ -10,13 +10,11 @@ class CTeleportPoint : public CAnim {
     bool centerOnTarget;
 
 public:
-    enum { ClassId = 0x811 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x811);
 
     bool Targets(const CBulanek* actor) const { return target == actor; }
     CTeleportPoint();
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* __cdecl CreateObject();
     CTeleportPoint(CBulanek* actor, CGaming* gaming, bool center);
     virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
 };

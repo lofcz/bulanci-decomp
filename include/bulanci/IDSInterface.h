@@ -2,10 +2,13 @@
 
 #include "CDSObject.h"
 
+#define DS_DECLARE_INTERFACE(Id) \
+    enum { InterfaceId = Id }; \
+    static CDSClassRegistry interfaceInfo
+
 class __declspec(novtable) IDSInterface {
 public:
-    enum { InterfaceId = 0 };
-    static CDSClassRegistry interfaceInfo;
+    DS_DECLARE_INTERFACE(0);
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo() = 0;
     virtual CDSObject* GetOwner() = 0;
@@ -25,8 +28,7 @@ class __declspec(novtable) IDSReferenced : public IDSInterface {
     int referenceCount;
 
 public:
-    enum { InterfaceId = 1 };
-    static CDSClassRegistry interfaceInfo;
+    DS_DECLARE_INTERFACE(1);
 
     IDSReferenced() : referenceCount(1) {}
     int GetReferenceCount() const { return referenceCount; }
@@ -44,8 +46,7 @@ public:
 
 class __declspec(novtable) IDSClonable : public IDSInterface {
 public:
-    enum { InterfaceId = 2 };
-    static CDSClassRegistry interfaceInfo;
+    DS_DECLARE_INTERFACE(2);
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual CDSObject* Clone() = 0;

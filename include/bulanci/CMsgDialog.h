@@ -5,8 +5,7 @@
 
 class CMsgDialog : public CWindow {
 public:
-    enum { ClassId = 0x7e5 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7e5);
     enum ButtonChoice { OkButton, CancelButton, ButtonCount };
 
     CMsgDialog() {}
@@ -14,7 +13,6 @@ public:
 
     virtual ClassRegEntry* GetObjectClassTable();
     CMsgDialog(CDsString message, uint choice);
-    static void* CreateObject();
 };
 
 C_ASSERT(sizeof(CMsgDialog) == 0x70);

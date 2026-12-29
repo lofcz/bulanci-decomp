@@ -23,8 +23,7 @@ private:
     int spread;
 
 public:
-    enum { ClassId = 0x7f2 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7f2);
     enum { PelletCount = 5 };
 
     CShot();
@@ -34,7 +33,6 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     void ComputePelletRect(RECT* base, RECT* pellet, int index);
     virtual void Render();
-    static void* __cdecl CreateObject();
     virtual void OnTimer(uint index);
     virtual void QueuePlayback(CDynPtrArray* entries);
     bool TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot);

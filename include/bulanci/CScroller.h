@@ -16,8 +16,7 @@ protected:
     int pendingScrolls;
 
 public:
-    enum { ClassId = 0x7db };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7db);
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
@@ -28,7 +27,6 @@ public:
     int GetScrollbarThickness();
     void GetContentRect(CDSRect* rect);
     virtual void OnEvent(ushort eventId, uint sender, uint data);
-    static void* __cdecl CreateObject();
     virtual void Render();
     virtual void RenderContent(const RECT&) {}
     virtual bool OnKeyDown(uchar key, bool systemKey);

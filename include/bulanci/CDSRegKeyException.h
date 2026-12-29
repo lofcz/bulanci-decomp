@@ -11,8 +11,7 @@ class CDSRegKeyException : public CDSException {
     CDSRegKeyException() : CDSException(), status(ERROR_SUCCESS) {}
 
 public:
-    enum { ClassId = 0xd };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0xd);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual ClassRegEntry* GetObjectClassTable();
@@ -20,7 +19,6 @@ public:
     CDSRegKeyException(LONG error, CDsString path);
     virtual const wchar_t* FormatMessage(const wchar_t* format);
     static __declspec(noreturn) void __stdcall ThrowFromWin32(LONG status, CDsString path);
-    static void* __cdecl CreateObject();
 };
 
 C_ASSERT(sizeof(CDSRegKeyException) == 0x48);

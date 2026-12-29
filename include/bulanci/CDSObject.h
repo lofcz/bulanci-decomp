@@ -7,6 +7,11 @@ struct CDSInterfaceLink;
 struct ClassRegEntry;
 class IDSInterface;
 
+#define DS_DECLARE_CLASS(Id) \
+    enum { ClassId = Id }; \
+    static ClassRegEntry classInfo; \
+    static void* __cdecl CreateObject()
+
 class CDSObject {
 public:
     enum { ClassId = 1 };

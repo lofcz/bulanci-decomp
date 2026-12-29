@@ -22,8 +22,7 @@ class CDSFlxFile
     int colorKey;
 
 public:
-    enum { ClassId = 0x34 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x34);
 
     virtual CDSObject* GetOwner();
     virtual CursorHandle CreateCursor() { return 0; }
@@ -40,7 +39,6 @@ public:
     static void DecodeRegionList(size_t bytes, const uchar* source, CDSImage::Raster* image);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void ReleaseObject();
-    static void* CreateObject();
     virtual IDSImage* CreateBoundClone();
     virtual void DecodeFrame(CursorHandle& cursor, IDSImage* image);
 };

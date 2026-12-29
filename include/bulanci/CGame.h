@@ -100,8 +100,7 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     ScheduledEvent* BonusTimerAt(int index) const { return bonusTimers.Get<ScheduledEvent>(index); }
 
 public:
-    enum { ClassId = 0x7e0 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7e0);
     void BeginMessageBuffering();
     void StartCountdown();
     void CollectPauseTimers(CDynPtrArray* entries);
@@ -113,7 +112,6 @@ public:
     void ClearSchedulerChildren();
     void TeardownNetworkSession();
     CGame();
-    static void* __cdecl CreateObject();
     void SendCustomScriptPayload(IDSStream* stream);
     void NotifyPlayerColor(uchar player, IDSEventHandler* except, bool send);
     void NotifyGameType(IDSEventHandler* except, bool send);

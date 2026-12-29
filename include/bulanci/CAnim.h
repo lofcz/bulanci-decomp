@@ -7,10 +7,8 @@ class CAnim : public CBitmap, public IDSAnim {
     static CDSInterfaceLink animLink;
 
 public:
-    enum { ClassId = 0x7ef };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7ef);
 
-    static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
 

@@ -20,8 +20,7 @@ class CDSDirectPlaySender : public CDSObject, public IDSRunnable {
     void EnsureScratchBuffer(uint length);
 
 public:
-    enum { ClassId = 0x47 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x47);
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     CDSDirectPlaySender();
@@ -31,6 +30,5 @@ public:
     virtual void Run();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSDirectPlaySender();
-    static void* __cdecl CreateObject();
 };
 C_ASSERT(sizeof(CDSDirectPlaySender) == 0x50);

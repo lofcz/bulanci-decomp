@@ -9,8 +9,7 @@ class CScrollBar : public CDSView, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
 
 public:
-    enum { ClassId = 0x7d5 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7d5);
 
     enum Part { NoPart, FirstArrow, PageBack, Thumb, PageForward, LastArrow };
 
@@ -63,7 +62,6 @@ public:
     CScrollBar() {}
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void OnMouseMove(const IDSImage::Point* point);
-    static void* __cdecl CreateObject();
     bool HandlePageKeys(uchar key, uchar systemKey);
     virtual void OnTimer(uint index);
     void NudgeOnArrowHold(bool backwards);

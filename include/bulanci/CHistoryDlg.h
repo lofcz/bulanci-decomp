@@ -14,8 +14,7 @@ class CHistoryDlg : public CWindow {
     PageNavigation::Buttons navigation;
 
 public:
-    enum { ClassId = 0x803 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x803);
 
     int PageIndex() const { return pageIndex; }
 
@@ -24,6 +23,5 @@ public:
     CHistoryDlg();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CHistoryDlg();
-    static void* __cdecl CreateObject();
 };
 C_ASSERT(sizeof(CHistoryDlg) == 0x9c);

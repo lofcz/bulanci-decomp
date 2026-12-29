@@ -11,8 +11,7 @@ class CAdvertising : public CWindow, public IDSUpdated {
     bool dismissBlocked;
 
 public:
-    enum { ClassId = 0x814 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x814);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
@@ -24,7 +23,5 @@ public:
     CAdvertising();
     virtual ClassRegEntry* GetObjectClassTable();
     void LoadSplashImage(uint imageId, uint delayMs);
-
-    static void* __cdecl CreateObject();
 };
 C_ASSERT(sizeof(CAdvertising) == 0x90);

@@ -13,8 +13,8 @@ class CScoreItem : public CDSChained {
     int deaths;
 
 public:
-    enum { ClassId = 0x812, BoardLeft = 330 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x812);
+    enum { BoardLeft = 330 };
     enum Column { Rank, Name, Kills, Deaths, Difference, ColumnCount };
 
     struct ColumnBounds {
@@ -24,7 +24,6 @@ public:
     int NetScore() const { return kills - deaths; }
     bool TiedWith(const CScoreItem& other) const { return deaths - kills == other.deaths - other.kills; }
 
-    static void* CreateObject();
     virtual void Deserialize(IDSStream* stream);
     virtual void Serialize(IDSStream* stream);
     virtual ClassRegEntry* GetObjectClassTable();

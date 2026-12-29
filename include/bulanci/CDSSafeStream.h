@@ -15,10 +15,8 @@ class CDSSafeStream : public CDSObject, public IDSStream, public IDSReferenced, 
     CDsString name;
 
 public:
-    enum { ClassId = 0x48 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x48);
 
-    static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual void LockRegion(LONGLONG, LONGLONG) { RaiseUnsupportedOperation(LockError); }

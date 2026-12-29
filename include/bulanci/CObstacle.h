@@ -4,13 +4,11 @@
 
 class CObstacle : public CGameView {
 public:
-    enum { ClassId = 0x7f0 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7f0);
 
     CObstacle();
     virtual ClassRegEntry* GetObjectClassTable();
     explicit CObstacle(const RECT& rect);
-    static void* __cdecl CreateObject();
 };
 
 C_ASSERT(sizeof(CObstacle) == 0x88);

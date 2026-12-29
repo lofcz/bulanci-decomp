@@ -16,8 +16,7 @@ class CSessionList : public CWindow {
     CButton* connectButton;
 
 public:
-    enum { ClassId = 0x7e3 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7e3);
 
     CListViewer* GetListBox() const { return listBox; }
     void ClearSessions();
@@ -28,7 +27,6 @@ public:
     CSessionItem* SelectedSession();
     void SelectSession(const GUID& guid);
     void SetStatus(CDsString text);
-    static void* __cdecl CreateObject();
     static void __cdecl AppendEnumSession(const DPSESSIONDESC2* session, void* context);
 };
 C_ASSERT(sizeof(CSessionList) == 0x7c);

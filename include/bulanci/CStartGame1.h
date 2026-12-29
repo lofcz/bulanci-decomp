@@ -23,9 +23,7 @@ class CStartGame1 : public CWindow, public IDSUpdated {
     bool IsTraining() const;
 
 public:
-    enum { ClassId = 0x7d9 };
-    static ClassRegEntry classInfo;
-    static void* CreateObject();
+    DS_DECLARE_CLASS(0x7d9);
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
     void UpdateConnectionVisibility();

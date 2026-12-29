@@ -6,8 +6,7 @@ class CRuch : public CDSView, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
 
 public:
-    enum { ClassId = 0x7d2 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7d2);
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
@@ -16,7 +15,6 @@ public:
     virtual void OnTimer(uint index);
     virtual void Render();
     void SetEnabled(bool enabled);
-    static void* CreateObject();
 };
 
 C_ASSERT(sizeof(CRuch) == 0x80);

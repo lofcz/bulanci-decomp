@@ -17,10 +17,8 @@ class CDSQueueStream : public CDSObject, public IDSStream, public IDSReferenced 
     void DetachQueue();
 
 public:
-    enum { ClassId = 0x4b };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x4b);
 
-    static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }
     virtual void Flush() {}
     virtual void LockRegion(LONGLONG, LONGLONG) { RaiseUnsupportedOperation(LockError); }

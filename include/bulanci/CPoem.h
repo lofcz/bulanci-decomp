@@ -11,8 +11,7 @@ class CPoem : public CDSObject, public IDSReferenced, public IDSResource, public
     CDsString text;
 
 public:
-    enum { ClassId = 2043 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(2043);
     const wchar_t* GetText() const { return text.c_str(); }
 
     virtual CDSObject* GetOwner();
@@ -21,7 +20,6 @@ public:
     virtual void Serialize(IDSStream* stream);
 
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* CreateObject();
 };
 
 C_ASSERT(sizeof(CPoem) == 0x1c);

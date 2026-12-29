@@ -25,25 +25,11 @@ void DrawFrame(IDSImage* buffer, const RECT& bounds, int alpha, uint fill) {
     }
 }
 
-static inline void SetRadioIconRect(RECT& area, const RECT& bounds, int side) {
-    area.left = bounds.left;
-    area.top = bounds.top;
-    area.right = area.left + side;
-    area.bottom = area.top + side;
-}
-
-static inline void SetRadioLabelRect(RECT& area, int width, int side, const RECT& bounds) {
-    area.top = bounds.top;
-    area.left = bounds.left + CRadio::LabelGap + side;
-    area.right = area.left + width - side - CRadio::LabelGap;
-    area.bottom = bounds.top + side;
-}
-
 void CRadio::Render() {
     int side = images[Unchecked]->dimensions.y;
     RECT icon, label;
-    SetRadioIconRect(icon, screenBounds, side);
-    SetRadioLabelRect(label, screenBounds.right - screenBounds.left, side, screenBounds);
+    SetIconRect(icon, screenBounds, side);
+    SetLabelRect(label, screenBounds.right - screenBounds.left, side, screenBounds);
     uint tint = ControlColor::GetTint(viewFlags & ControlColor::StateMask);
     if (tint != ControlColor::FocusTint) {
         for (int i = 0; i < ImageCount; ++i)

@@ -21,8 +21,7 @@ class CMovieView : public CDSBitmap {
     }
 
 public:
-    enum { ClassId = 0x80e };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x80e);
 
     void StopPlayback();
     virtual void OnShow(bool shown);
@@ -30,7 +29,6 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CMovieView();
     void StartPlayback(bool loop);
-    static void* CreateObject();
     virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
     CMovieView(int x, int y, uint fallbackImageId, uint posterId, uint movieId);
 };

@@ -5,8 +5,7 @@
 
 class CDSDirectXException : public CDSException {
 public:
-    enum { ClassId = 0x1b };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x1b);
     enum Context { DirectDraw, DirectSound, DirectPlay };
 
 private:
@@ -38,7 +37,6 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     virtual const wchar_t* FormatMessage(const wchar_t* format);
     static void ThrowFromHResult(Context context, HRESULT result);
-    static void* __cdecl CreateObject();
 };
 
 C_ASSERT(sizeof(CDSDirectXException) == 0x48);

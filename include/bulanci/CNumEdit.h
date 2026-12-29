@@ -8,8 +8,7 @@ class CNumEdit : public CEdit {
     int value;
 
 public:
-    enum { ClassId = 0x7f6 };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x7f6);
     CNumEdit() {}
     CNumEdit(ViewRect rect, int maxLength, int minimum, int maximum, uint charSpacing);
     virtual void SaveViewData(void* data);
@@ -17,7 +16,6 @@ public:
     virtual bool AcceptText(CDsString text);
     virtual ClassRegEntry* GetObjectClassTable();
     void SetValue(int number);
-    static void* __cdecl CreateObject();
     virtual bool OnChar(uchar character);
     virtual void LoadViewData(const void* data);
 };

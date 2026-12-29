@@ -4,12 +4,10 @@
 
 class CHelpView : public CDSView {
 public:
-    enum { ClassId = 0x81d };
-    static ClassRegEntry classInfo;
+    DS_DECLARE_CLASS(0x81d);
 
     virtual void OnCommand(ushort message, uint first, uint second);
     CHelpView();
     virtual ClassRegEntry* GetObjectClassTable();
-    static void* __cdecl CreateObject();
 };
 C_ASSERT(sizeof(CHelpView) == 0x68);
