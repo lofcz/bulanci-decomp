@@ -18,7 +18,7 @@ class CStartGame1 : public CWindow, public IDSUpdated {
     CStaticText* connectionHeader;
     CStaticText* totalPlayersHeader;
     CStaticText* localPlayersHeader;
-    CStaticText* startPrompt;
+    CStaticText* continuePrompt;
 
     bool IsTraining() const;
 

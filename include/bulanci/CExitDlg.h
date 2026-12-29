@@ -7,7 +7,7 @@ class CStaticText;
 
 class CExitDlg : public CWindow {
     enum { PanelLeft = 221, PanelTop = 24 };
-    CAnim* animation;
+    CAnim* centrumLogo;
     uint reserved;
     CStaticText* startsLeftLabel;
 

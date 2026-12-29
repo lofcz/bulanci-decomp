@@ -15,8 +15,8 @@ DS_IMPLEMENT_CLASS(CExitDlg, CWindow);
 
 void CExitDlg::OnCommand(ushort message, uint first, uint second) {
     if (message == CDSEventRecord::Quit) {
-        if (animation)
-            animation->Play(false);
+        if (centrumLogo)
+            centrumLogo->Play(false);
         parent->PostEvent(CDSEventRecord::Command, message, 0, 0);
     } else {
         CDSView::OnCommand(message, first, second);
@@ -27,7 +27,7 @@ CExitDlg::CExitDlg()
     : CWindow(ViewRect(PanelLeft, PanelTop, DialogLayout::PanelRight, DialogLayout::PanelBottom), false) {
     using namespace DialogLayout;
     IDSStorage* resources = dsApp->resources;
-    animation = NULL;
+    centrumLogo = NULL;
     reserved = 0;
     startsLeftLabel = NULL;
 

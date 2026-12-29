@@ -26,7 +26,7 @@ ROOT = display_loop.ROOT
 CASES = {
     "registry": {"CDSClassRegistry": ("IDSImage.id", "IDSAudioSource.id")},
     "app": {"CDSApp": ("mouseIndex",)},
-    "menu": {"CAdvertising": ("dismissBlocked",), "CExitDlg": ("animation",)},
+    "menu": {"CAdvertising": ("dismissBlocked",), "CExitDlg": ("centrumLogo",)},
     "actor": {"CListViewer": ("items.size",), "CBulanek": ("previousWeaponAnchor.x",)},
     "arena": {"CStartGame2": ("levels",), "CGaming": ("insertLayer",)},
     "array": {"CGaming.reservedItems": ("capacity", "size")},

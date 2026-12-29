@@ -44,11 +44,11 @@ void CStartGame1::UpdateSessionMode(uchar mode) {
 }
 
 void CStartGame1::OnTimer(uint) {
-    if (startPrompt) {
-        if (startPrompt->IsVisible())
-            startPrompt->Hide();
+    if (continuePrompt) {
+        if (continuePrompt->IsVisible())
+            continuePrompt->Hide();
         else if (modalView == parent)
-            startPrompt->Show();
+            continuePrompt->Show();
     }
 }
 
@@ -118,7 +118,7 @@ void CStartGame1::CreateControls(bool redraw) {
     AddChild(new CButton(Point(MenuButtonX - PanelLeft, MenuButtonY - PanelTop), gameTexts[GameText::Next],
                          GameEvent::OpenSession, true, GameSample::IconClick, NULL));
 
-    startPrompt = NULL;
+    continuePrompt = NULL;
     CGame* game = CBulanci::GetCurrentGame();
     LoadViewData(game->LobbySettings());
     if (redraw)

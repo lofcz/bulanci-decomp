@@ -8,8 +8,8 @@ class CRuch;
 class CSwitch;
 
 class CMenu : public CDSView, public IDSUpdated {
-    enum TabIndex { NoTab = -1, StartTab, HistoryTab, ExitTab, TabCount };
-    enum { TabCapacity = 4, TabImageCount = TabCount * 2, AnimationCount = 4 };
+    enum TabIndex { NoTab = -1, StartTab, HistoryTab, ExitTab, HelpTab, TabCapacity };
+    enum { TabCount = ExitTab + 1, TabImageCount = TabCount * 2, AnimationCount = 4 };
     enum { DayStartHour = 6, NightStartHour = 22, DimmedOpacity = 80 };
     enum { FadeTimer = 0, FadeIntervalMs = 120, FadedVolume = 70, FullVolume = 100 };
     enum { MenuOptions = Focusable | Menu, SwitchGroup = 1 };

@@ -81,9 +81,9 @@ case "app":
     break;
 case "menu": {
     lifetime("CAdvertising", 0x40e5f0, 0x401a10,
-        [view, ["reserved", 0x88], ["dismissBlocked", 0x8c, 1]]);
+        [view, ["splashAnimation", 0x88], ["dismissBlocked", 0x8c, 1]]);
     lifetime("CExitDlg", 0x411b50, 0x401910,
-        [view, ["animation", 0x70], ["reserved", 0x74], ["startsLeftLabel", 0x78]]);
+        [view, ["centrumLogo", 0x70], ["reserved", 0x74], ["startsLeftLabel", 0x78]]);
     let start, exit;
     Interceptor.attach(site(0x40c650), {onEnter() { start = body; }});
     Interceptor.attach(site(0x411b50), {onEnter() { exit = body; }});

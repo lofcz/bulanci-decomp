@@ -1,6 +1,7 @@
 # Windows Registry Integration in Bulanci
 
-This document provides a comprehensive, reverse-engineered analysis of the Windows Registry usage in the original `bulanci.exe` (v1.0). Every path, key, value, and behavior documented below has been verified directly from the binary's import cross-references and decompiled logic.
+These notes describe Windows registry access in Bulánci 1.80. Section 4
+also identifies the configuration changes in version 1.82.
 
 ---
 
@@ -74,24 +75,23 @@ When a registry operation fails (e.g., if a subkey or value does not exist or ac
 
 ### B. Value: `Config`
 
-*   **Subkey:** `HKEY_LOCAL_MACHINE\Software\SleepTeam\Bulanci`
-*   **Type:** `REG_BINARY`
-*   **Startup Lifecycle:**  
-    During initialization, the function `CBulanci::LoadConfig` (`0x0040a440`) is called:
-    1. It opens the subkey `HKLM\Software\SleepTeam\Bulanci`.
-    2. It queries the `"Config"` value using `RegQueryBinary`.
-    3. The retrieved payload is standard Gzip-compressed binary data.
-    4. The game instantiates a `CDSGZipStream` to decompress the binary data.
-    5. It parses the decompressed buffer sequentially to recover:
-        *   Player names and keyboard control bindings.
-        *   Audio volumes (SFX and Music).
-        *   Custom gameplay options and settings.
-*   **Shutdown/Save Lifecycle:**  
-    When settings are modified or when the game exits, the function `CBulanci::SaveConfig` (`0x00409cd0`) is called:
-    1. It instantiates an in-memory stream wrapper `CDSEasyMemStream`.
-    2. It initializes a `CDSGZipStream` over the memory stream to enable compression.
-    3. It serializes player profiles, keyboard configurations, volume indices, and game settings into the compressed stream.
-    4. It writes the compressed buffer to `HKLM\Software\SleepTeam\Bulanci\Config` as `REG_BINARY` using `RegSetValue`.
+`CBulanciConfigStore` reads `HKLM\Software\SleepTeam\Bulanci\Config` at
+construction (`0x0040a440`) and saves it at destruction (`0x00409cd0`).
+The `REG_BINARY` value holds a gzip stream. In order, the payload contains
+the format version byte (180), a byte count and six scan codes per keyboard
+profile, six player bindings (color, profile index and name), four lobby
+bytes and 14 round settings bytes. Three 32-bit integers follow for audio
+balance, a value preserved across saves and the history page. A narrow
+level GUID and the level score list complete the stream.
+
+**Version differences.** In 1.80 the writer stores each binding name as
+a character count followed by UTF-16 data (`0x00409dc4` calls
+`CDsString::Write`). The reader consumes only that many bytes
+(`0x0040a575` calls `ReadNarrow`), so a nonempty name misaligns the next
+field. Version 1.82 calls the wide `Read` at `0x0040a505` while keeping
+format version 180 and the narrow GUID. It also copies the saved GUID
+into `CGame::levelGuid` at `0x0041372a` and selects that level in the
+populated lobby list at `0x00410bd0`. Version 1.80 omits both steps.
 
 ---
 

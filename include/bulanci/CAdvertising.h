@@ -3,11 +3,13 @@
 #include "CWindow.h"
 #include "IDSUpdated.h"
 
+class CAnim;
+
 class CAdvertising : public CWindow, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
 
     enum { DismissTimer = 0 };
-    uint reserved;
+    CAnim* splashAnimation;
     bool dismissBlocked;
 
 public:
