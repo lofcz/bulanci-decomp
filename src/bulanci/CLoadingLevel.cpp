@@ -21,6 +21,10 @@ ClassRegEntry* CLoadingLevel::GetObjectClassTable() {
 }
 // !FUNC 0x0040e100 END
 
+// !FUNC 0x0040e110 BEGIN
+// Implicit CLoadingLevel destructor delegates to CWindow.
+// !FUNC 0x0040e110 END
+
 // !FUNC 0x0040ef60 BEGIN
 void* __cdecl CLoadingLevel::CreateObject() {
     return new CLoadingLevel;

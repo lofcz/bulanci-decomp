@@ -15,6 +15,9 @@ public:
 	// !DECL 0x0040e100 BEGIN
 	/* 40E100 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0040e100 END
+	// !DECL 0x0040e110 BEGIN
+	// Implicit destructor.
+	// !DECL 0x0040e110 END
 	// !DECL 0x0040ef60 BEGIN
 	static void* __cdecl CreateObject();
 	// !DECL 0x0040ef60 END
