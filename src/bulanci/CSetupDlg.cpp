@@ -1,11 +1,22 @@
 #include "CSetupDlg.h"
-#include "CScrollBar.h"
+#include "CButton.h"
+#include "CVolume.h"
+#include "_Globals.h"
 #include "CStaticText.h"
 #include "CDsString.h"
 
 // !FUNC 0x0040e290 BEGIN
 /* 40E290-40E4C8 00238 */
-void* CSetupDlg::CSetupDlgCtor(void* param_1) { STUB_BODY(); return 0; }
+CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
+    const wchar_t**& strings = *reinterpret_cast<const wchar_t***>(&PTR_PTR_004afbbc);
+    volumeLabel = new CStaticText(CDSImage::Point(25, 20), strings[92], 1, 0x100ae);
+    CDSView_AddChild(volumeLabel, 0);
+    volumeBar = new CVolume(ViewRect(25, 42, 270, 80), reinterpret_cast<const uint*>(&DAT_004aea34));
+    CDSView_AddChild(volumeBar, 0);
+    volumeBar->CScrollBar_SetScrollRange(-50, 50);
+    CDSView_AddChild(new CButton(CDSImage::Point(55, bounds.bottom - 50), strings[29], 0x8002, true, 20, 0), 0);
+    CDSView_AddChild(new CButton(CDSImage::Point(155, bounds.bottom - 50), strings[30], 0x8003, false, 20, 0), 0);
+}
 // !FUNC 0x0040e290 END
 
 // !FUNC 0x0040e4d0 BEGIN
@@ -28,7 +39,13 @@ void CSetupDlg::UpdateVolumeLabel(int volume) {
 
 // !FUNC 0x0040e5b0 BEGIN
 /* 40E5B0-40E5E1 00031 */
-void CSetupDlg::CSetupDlg_OnVolumeFocus(short param_1, int param_2) { STUB_BODY(); }
+void CSetupDlg::OnEvent(ushort message, uint first, uint) {
+    if (message == 7 && reinterpret_cast<CScrollBar*>(first) == volumeBar) {
+        int position = volumeBar->Value();
+        _Globals::CDSAudio_SetPanPreview(position);
+        UpdateVolumeLabel(position);
+    }
+}
 // !FUNC 0x0040e5b0 END
 
 // !FUNC 0x0040e590 BEGIN
@@ -38,4 +55,11 @@ void CSetupDlg::SetVolumeBinding(int volume) {
     UpdateVolumeLabel(volume);
 }
 // !FUNC 0x0040e590 END
+
+// !FUNC 0x0040f1e0 BEGIN
+/* 40F1E0-40F244 00064 */
+void* __cdecl CSetupDlg::CreateObject() {
+    return new CSetupDlg;
+}
+// !FUNC 0x0040f1e0 END
 

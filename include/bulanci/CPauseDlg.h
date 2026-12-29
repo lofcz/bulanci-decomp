@@ -13,6 +13,8 @@ class CPauseDlg : public CWindow {
     // !DECL 0x0040ac50 END
 
 public:
+    CPauseDlg() {}
+
 	// !DECL 0x0040ac20 BEGIN
 	/* 40AC20 */ virtual bool CDSView_OnKeyDown(uchar key, bool repeat);
 	// !DECL 0x0040ac20 END
@@ -30,7 +32,7 @@ public:
 	// !DECL 0x0040f090 END
 
 	// !DECL 0x00411df0 BEGIN
-	/* 411DF0 */ void* CPauseDlg_Build(CGame* param_1);
+	/* 411DF0 */ explicit CPauseDlg(CGame* currentGame);
 	// !DECL 0x00411df0 END
 };
 
