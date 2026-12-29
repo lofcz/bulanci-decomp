@@ -6,6 +6,10 @@
 class CDSRect : public RECT {
 public:
 	struct Size { int width, height; };
+	Size GetSize() const {
+		Size size = {right - left, bottom - top};
+		return size;
+	}
 	CDSRect() : RECT() {}
 	CDSRect(long x1, long y1, long x2, long y2) {
 		left = x1;
