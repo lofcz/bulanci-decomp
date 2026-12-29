@@ -4,6 +4,10 @@
 #include "CDSView.h"
 #include "ViewRect.h"
 
+// !DECL 0x00404e80 BEGIN
+void DrawFrame(IDSImage* buffer, const RECT& bounds, int alpha, uint fill);
+// !DECL 0x00404e80 END
+
 class CWindow : public CDSView {
 protected:
 	bool fillBackground;

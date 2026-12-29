@@ -1,6 +1,5 @@
 #include "CWindow.h"
 #include "CDSApp.h"
-#include "CPoemScroller.h"
 #include "_Globals.h"
 
 static inline uchar WindowKeyState(int key) {
@@ -39,6 +38,32 @@ char** CWindow::GetObjectClassTable() {
 }
 // !FUNC 0x004049b0 END
 
+static inline void Inset(RECT& area, int border) {
+    // Move the origin, then reduce the dimensions by both borders.
+    area.left += border;
+    area.top += border;
+    area.right += border;
+    area.bottom += border;
+    area.right -= 2 * border;
+    area.bottom -= 2 * border;
+}
+
+// !FUNC 0x00404e80 BEGIN
+/* 404E80-404F6C 000EC */
+void DrawFrame(IDSImage* buffer, const RECT& bounds, int alpha, uint fill) {
+    RECT area = bounds;
+    buffer->DrawRectOutline(&area, 0xb7b7b7, alpha);
+    Inset(area, 1);
+    buffer->DrawRectOutline(&area, 0x575757, alpha);
+    Inset(area, 1);
+    buffer->DrawRectOutline(&area, 0xb7b7b7, alpha);
+    if (fill != 0xffffffff) {
+        Inset(area, 1);
+        buffer->FillRect(&area, fill, alpha);
+    }
+}
+// !FUNC 0x00404e80 END
+
 static inline void CopyWindowBounds(RECT& bounds, const ViewRect& rect) {
     bounds.left = rect.topLeft.x;
     bounds.top = rect.topLeft.y;
@@ -61,7 +86,7 @@ CWindow::CWindow(ViewRect rect, bool paintBackground) {
 void CWindow::Render() {
     CDSImage::Raster* buffer = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
     if (fillBackground)
-        CPoemScroller::BlitStatic(buffer, reinterpret_cast<int*>(&screenBounds), 0xbfbfbf, 0);
+        DrawFrame(buffer, screenBounds, 0xbfbfbf, 0);
     CDSView::Render();
 }
 // !FUNC 0x004055c0 END
