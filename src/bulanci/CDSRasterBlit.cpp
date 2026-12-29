@@ -7,45 +7,6 @@ namespace CDSRasterBlit {
     using namespace BlitColor;
 
     template<Format F>
-    struct Pixel {
-        typedef char CheckPackedFormat[(F >= Indexed1 && F <= Indexed4) ? 1 : -1];
-        enum { Bits = 1 << F, PerByte = CHAR_BIT / Bits, Mask = (1 << Bits) - 1 };
-
-        static uint Read(const uchar* row, int x) {
-            const int shift = CHAR_BIT - Bits - (x % PerByte) * Bits;
-            return (row[x / PerByte] >> shift) & Mask;
-        }
-    };
-
-    template<int Width>
-    struct DirectPixel {
-        enum { Bytes = Width, Bits = Bytes * CHAR_BIT };
-
-        static uint Read(const uchar* row, int x) {
-            const uchar* pixel = row + static_cast<ptrdiff_t>(x) * Bytes;
-            uint value = 0;
-            for (int i = 0; i < Bytes; ++i)
-                value |= static_cast<uint>(pixel[i]) << (CHAR_BIT * i);
-            return value;
-        }
-
-        static void Write(uchar* row, int x, uint value) {
-            uchar* pixel = row + static_cast<ptrdiff_t>(x) * Bytes;
-            for (int i = 0; i < Bytes; ++i)
-                pixel[i] = static_cast<uchar>(value >> (CHAR_BIT * i));
-        }
-    };
-
-    template<>
-    struct Pixel<Indexed8> : DirectPixel<1> {};
-    template<>
-    struct Pixel<RGB565> : DirectPixel<2> {};
-    template<>
-    struct Pixel<BGR24> : DirectPixel<3> {};
-    template<>
-    struct Pixel<BGRA32> : DirectPixel<4> {};
-
-    template<Format F>
     inline uint Decode(uint raw, const uint* palette) {
         if (F <= Indexed8)
             return palette[raw];

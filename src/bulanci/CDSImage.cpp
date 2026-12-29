@@ -124,36 +124,26 @@ struct PixelOps {
 #else
     template<uint Bits>
     static uint ReadPacked(int x, int y, int stride, const void* plane) {
-        const uint perByte = CHAR_BIT / Bits;
-        const uint shift = (perByte - 1 - x % perByte) * Bits;
         const uchar* row = static_cast<const uchar*>(plane) + y * stride;
-        return (row[x / perByte] >> shift) & ((1u << Bits) - 1);
+        return CDSRasterBlit::PackedPixel<Bits>::Read(row, x);
     }
 
     template<uint Bits>
     static void WritePacked(int x, int y, uint color, int stride, void* plane) {
-        const uint perByte = CHAR_BIT / Bits;
-        const uint shift = (perByte - 1 - x % perByte) * Bits;
-        const uint mask = (1u << Bits) - 1;
         uchar* row = static_cast<uchar*>(plane) + y * stride;
-        uchar& pixel = row[x / perByte];
-        pixel = static_cast<uchar>((pixel & ~(mask << shift)) | ((color & mask) << shift));
+        CDSRasterBlit::PackedPixel<Bits>::Write(row, x, color);
     }
 
     template<uint Bytes>
     static uint ReadBytes(int x, int y, int stride, const void* plane) {
-        const uchar* pixel = static_cast<const uchar*>(plane) + y * stride + x * Bytes;
-        uint value = 0;
-        for (uint i = 0; i < Bytes; ++i)
-            value |= static_cast<uint>(pixel[i]) << (CHAR_BIT * i);
-        return value;
+        const uchar* row = static_cast<const uchar*>(plane) + y * stride;
+        return CDSRasterBlit::DirectPixel<Bytes>::Read(row, x);
     }
 
     template<uint Bytes>
     static void WriteBytes(int x, int y, uint color, int stride, void* plane) {
-        uchar* pixel = static_cast<uchar*>(plane) + y * stride + x * Bytes;
-        for (uint i = 0; i < Bytes; ++i)
-            pixel[i] = static_cast<uchar>(color >> (CHAR_BIT * i));
+        uchar* row = static_cast<uchar*>(plane) + y * stride;
+        CDSRasterBlit::DirectPixel<Bytes>::Write(row, x, color);
     }
 #endif
 };

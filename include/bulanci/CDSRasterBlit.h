@@ -2,6 +2,7 @@
 
 #include <globals.h>
 #include <limits.h>
+#include <stddef.h>
 
 namespace CDSRasterBlit {
     enum Format {
@@ -39,6 +40,60 @@ namespace CDSRasterBlit {
         return ((color >> RedShift565) & RedMask565) | ((color >> GreenShift565) & GreenMask565) |
                ((color >> BlueShift565) & BlueMask565);
     }
+
+    template<int Bits>
+    struct PackedPixel {
+        enum { PerByte = CHAR_BIT / Bits, Mask = (1 << Bits) - 1 };
+
+        static int Shift(int x) { return (PerByte - 1 - x % PerByte) * Bits; }
+
+        static uint Read(const uchar* row, int x) {
+            return (row[x / PerByte] >> Shift(x)) & Mask;
+        }
+
+        static void Write(uchar* row, int x, uint index) {
+            const int shift = Shift(x);
+            uchar& packed = row[x / PerByte];
+            packed = static_cast<uchar>((packed & ~(Mask << shift)) | ((index & Mask) << shift));
+        }
+    };
+
+    template<int Width>
+    struct DirectPixel {
+        enum { Bytes = Width };
+
+        static uint Read(const uchar* row, int x) {
+            const uchar* pixel = row + static_cast<ptrdiff_t>(x) * Bytes;
+            uint value = 0;
+            for (int i = 0; i < Bytes; ++i)
+                value |= static_cast<uint>(pixel[i]) << (CHAR_BIT * i);
+            return value;
+        }
+
+        static void Write(uchar* row, int x, uint value) {
+            uchar* pixel = row + static_cast<ptrdiff_t>(x) * Bytes;
+            for (int i = 0; i < Bytes; ++i)
+                pixel[i] = static_cast<uchar>(value >> (CHAR_BIT * i));
+        }
+    };
+
+    template<Format F>
+    struct Pixel;
+
+    template<>
+    struct Pixel<Indexed1> : PackedPixel<1> {};
+    template<>
+    struct Pixel<Indexed2> : PackedPixel<2> {};
+    template<>
+    struct Pixel<Indexed4> : PackedPixel<4> {};
+    template<>
+    struct Pixel<Indexed8> : DirectPixel<1> {};
+    template<>
+    struct Pixel<RGB565> : DirectPixel<2> {};
+    template<>
+    struct Pixel<BGR24> : DirectPixel<3> {};
+    template<>
+    struct Pixel<BGRA32> : DirectPixel<4> {};
 
     typedef void __cdecl Opaque(
         const RECT* destination, const RECT* source, void* destinationPlane, const void* sourcePlane,

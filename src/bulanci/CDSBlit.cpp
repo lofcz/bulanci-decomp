@@ -246,16 +246,6 @@ using namespace BlitColor;
 
 namespace {
 
-inline uint Read565(const uchar* pixel) {
-    return UnpackRGB565(pixel[0] | (pixel[1] << CHAR_BIT));
-}
-
-inline void Write565(uchar* pixel, uint color) {
-    const uint packed = PackRGB565(color);
-    pixel[0] = static_cast<uchar>(packed);
-    pixel[1] = static_cast<uchar>(packed >> CHAR_BIT);
-}
-
 inline uchar BlendComponent(const short* table, int background, int foreground, int opacity) {
     const int difference = background - foreground;
     const int weight = UCHAR_MAX - opacity;
@@ -265,8 +255,9 @@ inline uchar BlendComponent(const short* table, int background, int foreground, 
 template<int Bytes>
 inline void Paint(uchar* pixel, uint color, int alpha) {
     if (alpha != FullOpacity) {
-        const uint background = Bytes == 2 ? Read565(pixel) :
-            (pixel[Blue] | (pixel[Green] << GreenShift) | (pixel[Red] << RedShift));
+        const uint background = Bytes == Pixel<RGB565>::Bytes
+                              ? UnpackRGB565(Pixel<RGB565>::Read(pixel, 0))
+                              : Pixel<BGR24>::Read(pixel, 0);
         uint result = 0;
         for (int shift = 0; shift < AlphaShift; shift += CHAR_BIT) {
             const uint component = BlendComponent(alphaBlendTable, (background >> shift) & UCHAR_MAX,
@@ -275,15 +266,12 @@ inline void Paint(uchar* pixel, uint color, int alpha) {
         }
         color = result;
     }
-    if (Bytes == 2) {
-        Write565(pixel, color);
-    } else {
-        pixel[Blue] = static_cast<uchar>(color);
-        pixel[Green] = static_cast<uchar>(color >> GreenShift);
-        pixel[Red] = static_cast<uchar>(color >> RedShift);
-        if (Bytes == 4 && alpha == FullOpacity)
-            pixel[Alpha] = static_cast<uchar>(color >> AlphaShift);
-    }
+    if (Bytes == Pixel<RGB565>::Bytes)
+        Pixel<RGB565>::Write(pixel, 0, PackRGB565(color));
+    else if (Bytes == Pixel<BGRA32>::Bytes && alpha == FullOpacity)
+        Pixel<BGRA32>::Write(pixel, 0, color);
+    else
+        Pixel<BGR24>::Write(pixel, 0, color);
 }
 
 template<int Bytes>
@@ -306,9 +294,9 @@ inline void Fill(const RECT* area, void* plane, int stride, uint color, int alph
 
 }
 
-#define FILL_COLUMN(bits) Fill<bits / 8>(x, y, x + 1, endY, plane, stride, color, alpha)
-#define FILL_SPAN(bits)   Fill<bits / 8>(x, y, endX, y + 1, plane, stride, color, alpha)
-#define FILL_RECT(bits)   Fill<bits / 8>(area, plane, stride, color, alpha)
+#define FILL_COLUMN(bits) Fill<bits / CHAR_BIT>(x, y, x + 1, endY, plane, stride, color, alpha)
+#define FILL_SPAN(bits)   Fill<bits / CHAR_BIT>(x, y, endX, y + 1, plane, stride, color, alpha)
+#define FILL_RECT(bits)   Fill<bits / CHAR_BIT>(area, plane, stride, color, alpha)
 
 #endif
 
