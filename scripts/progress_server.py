@@ -17,6 +17,7 @@ import library_build
 import verify_codec_data
 import verify_crt
 import verify_eh
+import verify_engine_data
 import verify_rtti
 import verify_sdk
 
@@ -123,7 +124,7 @@ def byte_counts(functions):
         start = number(row["va"])
         events[start][row["status"]] += 1
         events[start + row["size"]][row["status"]] -= 1
-    counts = dict.fromkeys(("matched", "failed", "pending", "open"), 0)
+    counts = dict.fromkeys(("matched", "failed", "pending", "covered", "open"), 0)
     active = counts.copy()
     previous = 0
     for position, changes in sorted(events.items()):
@@ -163,6 +164,21 @@ def executable_coverage(sections, intervals):
     return dict(verified=covered, total=total)
 
 
+def covered_ranges(rows, proofs):
+    """Only retire a queue range if a separate proof covers every byte."""
+    end = 0
+    spans = iter(sorted(proofs))
+    for va, row in sorted(rows.items()):
+        if row["status"] != "open" or row["size"] <= 0:
+            continue
+        while end <= va:
+            start, end, owner = next(spans, (0, 0, None))
+            if owner is None:
+                return
+        if start <= va and va + row["size"] <= end:
+            row.update(status="covered", reason=owner)
+
+
 def extra_checks(passed, objects):
     engine = {va: r for va, r in passed.items() if r["source"].startswith("src/")}
     extra = {}
@@ -170,7 +186,10 @@ def extra_checks(passed, objects):
     # A shared header can change between builds of two units. Never retain a
     # previous successful graph when the current snapshot has conflicting types.
     tables = {}
-    for key in ("rtti", "eh", "crt", "sdk", "codec"):
+    proofs = []
+    kinds = {"eh": (".text$x", "VC8 exception handler"),
+             "crt": ("code", "VC8 runtime archive"), "sdk": ("thunk", "SDK import thunk")}
+    for key in ("rtti", "eh", "crt", "sdk", "codec", "engine"):
         try:
             if key == "eh":
                 report = verify_eh.verify_all(engine, objects, trusted=tables)
@@ -192,9 +211,16 @@ def extra_checks(passed, objects):
                 report = verify_sdk.verify_all(reserved)
                 extra[key] = dict(data_bytes=report["data_bytes"], thunk_bytes=report["thunk_bytes"],
                                   import_bytes=report["import_bytes"], imports=len(report["imports"]))
-            else:
+            elif key == "codec":
                 report = verify_codec_data.verify_all(objects, reserved)
                 extra[key] = dict(data_bytes=report["data_bytes"], **report["summary"])
+            else:
+                report = verify_engine_data.verify_all(engine, objects, reserved)
+                extra[key] = dict(data_bytes=report["data_bytes"], **report["summary"])
+            if key in kinds:
+                kind, label = kinds[key]
+                proofs.extend((s["va"], s["va"] + s["size"], label)
+                              for s in report["sections"] if s["kind"] == kind)
             reserved.extend(report["sections"])
         except (ValueError, KeyError, OSError) as exc:
             extra[key + "_error"] = str(exc)[:160]
@@ -202,10 +228,12 @@ def extra_checks(passed, objects):
     reader, _ = verify_eh.image()
     extra["executable"] = executable_coverage(
         reader.sections, [(r["va"], r["va"] + r["size"]) for r in reserved])
+    extra["proofs"] = proofs
     return extra
 
 
 def snapshot(entries, errors, checked, history, extra=None):
+    extra = dict(extra or {})
     rows = catalog()
     proposals = {}
     verified = entries.keys() - errors.keys() if checked else set()
@@ -235,6 +263,7 @@ def snapshot(entries, errors, checked, history, extra=None):
             del rows[va]
         elif va in verified:
             end = va + rows[va]["size"]
+    covered_ranges(rows, extra.pop("proofs", ()))
     functions = [rows[va] for va in sorted(rows)]
     log = commits()
     coverage = byte_counts(functions)
@@ -260,7 +289,7 @@ def revision(entries):
     paths.extend((ROOT / "include").rglob("*.h"))
     paths.extend(ledgers())
     paths.extend((ROOT / "orig/bulanci.exe", verify_crt.MANIFEST, verify_crt.LIBRARY, QUEUE,
-                  verify_codec_data.MANIFEST, verify_sdk.IMPORTS))
+                  verify_codec_data.MANIFEST, verify_engine_data.MANIFEST, verify_sdk.IMPORTS))
     paths.extend(directory / name for name in verify_sdk.HASHES
                  for directory in (verify_sdk.SDK, verify_sdk.PLATFORM))
     paths.extend(p for p in library_build.VENDOR.rglob("*") if p.is_file())

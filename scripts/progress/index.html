@@ -5,6 +5,8 @@
 <title>Bulanci · Matching progress</title>
 <style>
 *{box-sizing:border-box}
+:root{--covered:#248579}
+.covered{--color:var(--covered);color:var(--covered)}
 :root{--ink:#172038;--muted:#606d83;--line:#dfe4ec;--blue:#314fff;--open:#e7ebf2;--pending:#f2a825;--failed:#e14762;--matched:var(--blue)}
 body{margin:0;background:#f5f7fb;color:var(--ink);font:14px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 header,section{background:white;border-bottom:1px solid var(--line)}
@@ -100,7 +102,7 @@ aside .muted{margin-top:10px}
 <footer><span id="range"></span><button id="prev">Previous</button><button id="next">Next</button></footer>
 </section>
 <aside>
-<section class="pad"><div class="row"><h2>Byte distribution</h2><small id="size"></small></div><div class="track" id="distribution"></div><div id="legend"></div><p class="muted">Coverage counts each byte in known function ranges once.</p></section>
+<section class="pad"><div class="row"><h2>Byte distribution</h2><small id="size"></small></div><div class="track" id="distribution"></div><div id="legend"></div><p class="muted">Each byte counts once. Covered ranges have separate proofs for exception handlers, runtime code or import thunks. Only source matches count toward the headline percentages.</p></section>
 <section class="pad" id="sourceBox" hidden><h2>Rebuilt from source</h2><div id="sources"></div></section>
 <section class="pad" id="textBox" hidden><div class="row"><h2>Verified in .text</h2><small id="textPct"></small></div><div class="track" id="textBar"></div><p class="muted" id="textBytes"></p></section>
 <section class="pad" id="ehBox" hidden><div class="row"><h2>Exception handlers</h2><small id="ehCount"></small></div><div class="track" id="ehBar"></div><p id="ehBytes" class="muted"></p></section>
@@ -117,7 +119,7 @@ const pct = (n,total) => total ? (100*n/total).toFixed(2)+'%' : '—'
 const esc = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const stamp = t => t ? new Date(t*1000).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}) : '—'
 const segment = (n,total,status='matched') => '<i style="width:'+(total ? Math.min(100,n*100/total) : 0)+'%;background:var(--'+status+')"></i>'
-const statuses = ['matched','pending','failed','open']
+const statuses = ['matched','covered','pending','failed','open']
 const title = s => s[0].toUpperCase()+s.slice(1)
 const fields = {va:'VA',name:'Function',unit:'Unit',size:'Bytes',status:'Status'}
 let functions = [], filter='all', page=0, sort='va', order=1, units=''
@@ -231,7 +233,11 @@ function update(d){
     extra.push(['Codec tables',fmt(d.codec.data_bytes)+' B'])
     if(d.codec.missing) extra.push(['Codec sections pending',fmt(d.codec.missing)])
   }
-  for(const key of ['eh','rtti','crt','sdk','codec']){
+  if(d.engine){
+    extra.push(['Engine data',fmt(d.engine.data_bytes)+' B'])
+    if(d.engine.missing) extra.push(['Engine anchors pending',fmt(d.engine.missing)])
+  }
+  for(const key of ['eh','rtti','crt','sdk','codec','engine']){
     if(d[key+'_error']) extra.push([key.toUpperCase(), 'Check failed',d[key+'_error']])
   }
   $('extraBox').hidden=!extra.length

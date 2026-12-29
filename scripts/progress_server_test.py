@@ -2,10 +2,20 @@
 
 import unittest
 
-from progress_server import byte_counts, display_name, executable_coverage, source_counts
+from progress_server import byte_counts, covered_ranges, display_name, executable_coverage, source_counts
 
 
 class CoverageTest(unittest.TestCase):
+    def test_separate_proofs_require_complete_containment(self):
+        rows = {va: dict(va=va, size=size, status=status) for va, size, status in (
+            (9, 2, "open"), (10, 4, "open"), (14, 2, "failed"), (16, 5, "open"),
+            (20, 1, "open"), (21, 1, "matched"), (32, 1, "pending"), (40, 4, "open"))}
+        covered_ranges(rows, [(20, 33, "SDK"), (10, 20, "EH")])
+        self.assertEqual([(va, r["reason"]) for va, r in rows.items() if r["status"] == "covered"],
+                         [(10, "EH"), (20, "SDK")])
+        self.assertEqual(byte_counts(rows.values()), dict(matched=1, covered=5, failed=2,
+                                                         pending=1, open=9))
+
     def test_intersecting_functions(self):
         counts = byte_counts([
             dict(va="0x10", size=16, status="open"),
@@ -14,7 +24,7 @@ class CoverageTest(unittest.TestCase):
             dict(va="0x16", size=8, status="matched"),
             dict(va="0x17", size=2, status="matched"),
         ])
-        self.assertEqual(counts, {"open": 2, "failed": 4, "pending": 2, "matched": 8})
+        self.assertEqual(counts, {"open": 2, "failed": 4, "pending": 2, "matched": 8, "covered": 0})
 
     def test_executable_intervals_clip_and_deduplicate(self):
         sections = [(16, 32, 0, 0x60000020), (32, 96, 0, 0x40000040),
