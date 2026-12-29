@@ -2,27 +2,45 @@
 
 // !FUNC 0x0040aca0 BEGIN
 /* 40ACA0-40ACB4 00014 */
-uchar CAdvertising::ArmDismissTimer(uint param_1) { STUB_BODY(); return 0; }
+void CAdvertising::ArmDismissTimer(uint delayMs) {
+    Scheduler_RegisterEventSlot(0, delayMs, EventSlot::TrackTime | EventSlot::Repeat);
+}
 // !FUNC 0x0040aca0 END
 
 // !FUNC 0x0040acc0 BEGIN
 /* 40ACC0-40ACD9 00019 */
-uint CAdvertising::CAdvertising_Dismiss(int param_1) { STUB_BODY(); return 0; }
+bool CAdvertising::CAdvertising_Dismiss() {
+    PostEvent(0x100, 0x8003, 0, 0);
+    return true;
+}
 // !FUNC 0x0040acc0 END
 
 // !FUNC 0x0040b4b0 BEGIN
 /* 40B4B0-40B4C8 00018 */
-uchar CAdvertising::OnTimerTick(void* param_1) { STUB_BODY(); return 0; }
+void CAdvertising::OnTimer(uint) {
+    CAdvertising_Dismiss();
+    Scheduler_SuspendSlot(0);
+}
 // !FUNC 0x0040b4b0 END
 
 // !FUNC 0x0040b4d0 BEGIN
 /* 40B4D0-40B4F8 00028 */
-void CAdvertising::OnLButtonDown(int param_1, int param_2, uint param_3) { STUB_BODY(); }
+void CAdvertising::CDSView_OnLButtonDownAcquireFocus(int x, int y) {
+    CDSView::CDSView_OnLButtonDownAcquireFocus(x, y);
+    if (!dismissBlocked)
+        CAdvertising_Dismiss();
+}
 // !FUNC 0x0040b4d0 END
 
 // !FUNC 0x0040b500 BEGIN
 /* 40B500-40B538 00038 */
-uint CAdvertising::OnKeyDown(char param_1, char param_2) { STUB_BODY(); return 0; }
+bool CAdvertising::CDSView_OnKeyDown(uchar key, bool repeat) {
+    if (CWindow::CDSView_OnKeyDown(key, repeat))
+        return true;
+    if (dismissBlocked)
+        return false;
+    return CAdvertising_Dismiss();
+}
 // !FUNC 0x0040b500 END
 
 // !FUNC 0x0040e5f0 BEGIN

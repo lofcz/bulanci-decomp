@@ -1,24 +1,30 @@
 #ifndef _C_ADVERTISING
 #define _C_ADVERTISING
 
-#include <globals.h>
+#include "CWindow.h"
+#include "CDSUpdatedItem.h"
 
-class CAdvertising {
+class CAdvertising : public CWindow, public IDSUpdated {
+	uint unknown88;
+	bool dismissBlocked;
 public:
+	virtual uchar* GetInterfaceTypeInfo();
+	virtual CDSObject* GetOwner();
+	virtual void Release();
 	// !DECL 0x0040aca0 BEGIN
-	/* 40ACA0 */ uchar ArmDismissTimer(uint param_1);
+	/* 40ACA0 */ void ArmDismissTimer(uint delayMs);
 	// !DECL 0x0040aca0 END
 	// !DECL 0x0040acc0 BEGIN
-	/* 40ACC0 */ uint CAdvertising_Dismiss(int param_1);
+	/* 40ACC0 */ bool CAdvertising_Dismiss();
 	// !DECL 0x0040acc0 END
 	// !DECL 0x0040b4b0 BEGIN
-	/* 40B4B0 */ uchar OnTimerTick(void* param_1);
+	/* 40B4B0 */ virtual void OnTimer(uint index);
 	// !DECL 0x0040b4b0 END
 	// !DECL 0x0040b4d0 BEGIN
-	/* 40B4D0 */ void OnLButtonDown(int param_1, int param_2, uint param_3);
+	/* 40B4D0 */ virtual void CDSView_OnLButtonDownAcquireFocus(int x, int y);
 	// !DECL 0x0040b4d0 END
 	// !DECL 0x0040b500 BEGIN
-	/* 40B500 */ uint OnKeyDown(char param_1, char param_2);
+	/* 40B500 */ virtual bool CDSView_OnKeyDown(uchar key, bool repeat);
 	// !DECL 0x0040b500 END
 	// !DECL 0x0040e5f0 BEGIN
 	/* 40E5F0 */ void* CAdvertising_ctor();

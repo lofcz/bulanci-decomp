@@ -1,8 +1,34 @@
 #include "CWindow.h"
+#include "CDSApp.h"
+#include "_Globals.h"
+
+static inline uchar WindowKeyState(int key) {
+    return static_cast<CDSApp*>(DAT_004b3b88)->keyState[key];
+}
 
 // !FUNC 0x00403d60 BEGIN
 /* 403D60-403E31 000D1 */
-uint CWindow::CWindow_OnKeyDownTabEscEnter(char param_1, char param_2) { STUB_BODY(); return 0; }
+bool CWindow::CDSView_OnKeyDown(uchar key, bool repeat) {
+    enum { Tab = 9, Enter = 13, Escape = 27, Shift = 16, Control = 17 };
+    switch (key) {
+    case Tab:
+        if (!repeat && FocusSibling(!(WindowKeyState(Shift) & 1)))
+            return true;
+        break;
+    case Escape:
+        if (!repeat) {
+            _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(this), 0x100, 0x8003, 0, 0);
+            return true;
+        }
+        break;
+    }
+    bool handled = CDSView::CDSView_OnKeyDown(key, repeat);
+    if (!handled && key == Enter && !repeat && !(WindowKeyState(Control) & 3)) {
+        _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(this), 0x400, 6, 0, 0);
+        return true;
+    }
+    return handled;
+}
 // !FUNC 0x00403d60 END
 
 // !FUNC 0x004049b0 BEGIN
@@ -36,12 +62,12 @@ uchar CWindow::CWindow_ctor(uchar param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0040bc10 BEGIN
 /* 40BC10-40BC18 00008 */
-uchar CWindow::CWindow_ScalarDeletingDtor_thunk_Sub18(uchar param_1) { STUB_BODY(); return 0; }
+// Deleting destructor for the user data interface.
 // !FUNC 0x0040bc10 END
 
 // !FUNC 0x0040be20 BEGIN
 /* 40BE20-40BE28 00008 */
-uchar CWindow::CWindow_ScalarDeletingDtor_thunk(uchar param_1) { STUB_BODY(); return 0; }
+// Deleting destructor for the event handler interface.
 // !FUNC 0x0040be20 END
 
 // !FUNC 0x0040c540 BEGIN
@@ -51,12 +77,7 @@ uchar CWindow::CWindow_ScalarDeletingDtor_thunk_0040c540(uchar param_1) { STUB_B
 
 // !FUNC 0x0040f120 BEGIN
 /* 40F120-40F13E 0001E */
-void* CWindow::ScalarDeletingDtor(uint flags) {
-    this->~CWindow();
-    if (flags & 1)
-        ::operator delete(this);
-    return this;
-}
+// Scalar deleting destructor generated for CWindow.
 // !FUNC 0x0040f120 END
 
 // !FUNC 0x0042c660 BEGIN
@@ -66,6 +87,5 @@ uint CWindow::CWindow_FindNextFocusable(char param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0042ccd0 BEGIN
 /* 42CCD0-42CCED 0001D */
-uchar CWindow::CWindow_FocusSibling(char param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042ccd0 END
 
