@@ -12,8 +12,8 @@ CHelpScript::CHelpScript() : boundParentView(0) {
 
 // !FUNC 0x00421680 BEGIN
 /* 421680-421686 00006 */
-uchar* CHelpScript::CHelpScript_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b3894);
+char** CHelpScript::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3894);
 }
 // !FUNC 0x00421680 END
 

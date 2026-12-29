@@ -11,8 +11,8 @@ CHistoryScript::CHistoryScript() : boundParentView(0) {
 
 // !FUNC 0x00422760 BEGIN
 /* 422760-422766 00006 */
-uchar* CHistoryScript::CHistoryScript_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b38e8);
+char** CHistoryScript::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b38e8);
 }
 // !FUNC 0x00422760 END
 

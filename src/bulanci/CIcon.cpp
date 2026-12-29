@@ -67,8 +67,8 @@ CIcon::CIcon() {}
 
 // !FUNC 0x00404a60 BEGIN
 /* 404A60-404A66 00006 */
-uchar* CIcon::CIcon_GetTypeDescriptor() {
-    return reinterpret_cast<uchar*>(&DAT_004b343c);
+char** CIcon::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b343c);
 }
 // !FUNC 0x00404a60 END
 

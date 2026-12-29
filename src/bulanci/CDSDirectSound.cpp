@@ -21,8 +21,8 @@ extern CDSDirectSound* currentSound;
 
 // !FUNC 0x0043c8a0 BEGIN
 /* 43C8A0-43C8A6 00006 */
-uchar* CDSDirectSound::CDSDirectSound_GetTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b84c0);
+char** CDSDirectSound::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b84c0);
 }
 // !FUNC 0x0043c8a0 END
 

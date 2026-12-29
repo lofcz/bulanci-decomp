@@ -67,7 +67,6 @@ class CDSDirectSound : public CDSObject::VirtualBase, public IDSUpdated,
     HANDLE wakeEvent;
 
 public:
-    virtual char** GetObjectClassTable();
     virtual uchar* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
@@ -86,7 +85,7 @@ public:
     // !DECL 0x0043ca90 END
     bool HasAudioDevice() const { return device != 0; }
 	// !DECL 0x0043c8a0 BEGIN
-	/* 43C8A0 */ uchar* CDSDirectSound_GetTypeInfo();
+	/* 43C8A0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0043c8a0 END
 	// !DECL 0x0043c8b0 BEGIN
 	/* 43C8B0 */ ~CDSDirectSound();
