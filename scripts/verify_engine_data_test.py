@@ -6,6 +6,7 @@ import check_matches
 import verify_engine_data_raster as raster
 from eh.coff import parse
 from verify_engine_data import load_records, sources, verify_all
+from verify_engine_data_atl_test import AtlRegistrarTest
 
 
 class EngineDataTest(unittest.TestCase):

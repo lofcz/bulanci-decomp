@@ -9,6 +9,7 @@ from collections import defaultdict
 import json
 
 import check_matches
+import verify_engine_data_atl as atl
 import verify_engine_data_raster as raster
 from eh.coff import parse
 from eh.funcinfo import PEReader
@@ -24,7 +25,9 @@ POOL = {"??_C@_11LOCGONAA@?$AA?$AA@": 0x47f668}
 
 
 def load_records():
-    return [json.loads(line) for line in MANIFEST.read_text().splitlines() if line.strip()]
+    rows = [json.loads(line) for line in MANIFEST.read_text().splitlines() if line.strip()]
+    rows.extend(dict(source=atl.SOURCE, symbol=name, size=4) for name in atl.SYMBOLS)
+    return rows
 
 
 def sources():
@@ -110,6 +113,8 @@ def verify_all(passed, objects, reserved=(), *, records=None):
     prior = [(address(r["va"]), address(r["va"]) + r["size"]) for r in reserved]
     spans = {}
     seen = set()
+    registrar = []
+    scan = None
     missing = excluded = relocations = 0
 
     def claim(va, source, sym, data, writable):
@@ -134,6 +139,10 @@ def verify_all(passed, objects, reserved=(), *, records=None):
         require(type(size) is int and size > 0, "invalid engine symbol size " + name)
         require(key not in seen, "duplicate engine symbol " + name)
         seen.add(key)
+        if src == atl.SOURCE:
+            require(name in atl.SYMBOLS and size == 4, "invalid ATL registrar member")
+            registrar.append(name)
+            continue
         if src == raster.SOURCE:
             if not grids:
                 missing += 1
@@ -236,6 +245,21 @@ def verify_all(passed, objects, reserved=(), *, records=None):
             if claim(va, src, name, data, bool(sec.flags & 0x80000000)):
                 relocations += count
                 for literal in literals:
+                    claim(*literal)
+            if src == atl.KEYBOARD and name == atl.SCAN_CODES:
+                scan = va, {sym: (pos, text) for pos, _, sym, text, _ in literals}
+
+    if registrar:
+        tokens = atl.verify_tokens(units, objects, passed, scan, readonly, literal_address)
+        for name in registrar:
+            if not tokens:
+                missing += 1
+                excluded += 1
+                continue
+            va, data, literal = tokens[name]
+            if claim(va, atl.SOURCE, name, data, False):
+                relocations += 1
+                if literal:
                     claim(*literal)
     sections = sorted(spans.values(), key=lambda s: s["va"])
     for a, b in zip(sections, sections[1:]):
