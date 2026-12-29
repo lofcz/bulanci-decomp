@@ -41,6 +41,13 @@ inline CDsString::StringBytes::~StringBytes() {
         DAT_004b7c94.Free(data);
 }
 
+inline void CDsString::Insert(int start, wchar_t character) {
+    wchar_t text[2];
+    text[0] = character;
+    text[1] = 0;
+    Replace(start, 0, text, 1);
+}
+
 // !PROLOGUE END
 
 // !FUNC 0x0042d2d0 BEGIN
@@ -321,8 +328,7 @@ CDsString& CDsString::UpdatePath(const wchar_t* directory, const wchar_t* name) 
 
     int length = folder.Length();
     if (length && folder.data[length - 1] != L'\\') {
-        wchar_t separator[] = L"\\";
-        folder.Replace(length, 0, separator, 1);
+        folder.Insert(length, L'\\');
     }
 
     return Format(L"%s%s", folder.c_str(), file.c_str());
@@ -410,7 +416,7 @@ bool CDsString::IsDirectory(const wchar_t* path) {
     DWORD attributes = GetFileAttributesW(path);
     if (attributes == 0xffffffff)
         return false;
-    return (attributes & directory) != 0;
+    return (attributes & directory) ? true : false;
 }
 // !FUNC 0x0042d310 END
 
@@ -420,7 +426,7 @@ bool CDsString::IsFile(const wchar_t* path) {
     DWORD attributes = GetFileAttributesW(path);
     if (attributes == 0xffffffff)
         return false;
-    return (attributes & directory) == 0;
+    return (attributes & directory) ? false : true;
 }
 // !FUNC 0x0042d330 END
 
@@ -444,8 +450,7 @@ CDsString CDsString::TempDirectory() {
     if (!result.Length())
         CDSApiException::CDSApiException_ThrowFromWin32(badEnvironment);
     if (result.c_str()[result.Length() - 1] != L'\\') {
-        wchar_t separator[] = L"\\";
-        result.Replace(result.Length(), 0, separator, 1);
+        result.Insert(result.Length(), L'\\');
     }
     if (!IsDirectory(result.c_str()))
         CDSApiException::CDSApiException_ThrowFromWin32(badEnvironment);

@@ -49,6 +49,7 @@ class CDsString {
 // !DECL 0x0042d710 END
     CDsString(int capacity, int length);
     CDsString(const wchar_t* text, int capacity, int length);
+    void Insert(int start, wchar_t character);
     void release() { if (data) header()->Release(); }
 public:
     CDsString() : data(0) {}
