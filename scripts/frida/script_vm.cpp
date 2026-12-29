@@ -10,6 +10,7 @@
 
 extern "C" int __cdecl printf(const char*, ...);
 void checkGZipStreams(int archiveOffset, const uint* lengths, uint count);
+void checkExternalLevels(const wchar_t* path);
 
 // Count live stream allocations. The empty string is owned by CControls.
 extern "C" {
@@ -166,5 +167,7 @@ int main() {
     checkObjects();
     checkStorage();
     checkGZipStreams(archiveOffset, writeLengths, sizeof(writeLengths) / sizeof(*writeLengths));
+    for (uint i = 0; levelPacks[i]; ++i)
+        checkExternalLevels(levelPacks[i]);
     return allocations ? 2 : 0;
 }

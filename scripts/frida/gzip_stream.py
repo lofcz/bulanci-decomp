@@ -106,14 +106,28 @@ def level_metadata(payload, language):
     raise ValueError("level metadata has no return")
 
 
-def expected(exe):
+def level_checks(data, label):
+    count, = struct.unpack_from("<I", data)
+    position = 8 + count * 24
+    for _, key, class_id, offset, length in struct.iter_unpack("<IIIQI", data[8:position]):
+        if class_id != 0x7ea:
+            continue
+        start = position + offset
+        if struct.unpack_from("<I", data, start)[0] != class_id:
+            raise ValueError(f"{label} level {key:#x} has the wrong resource type")
+        payload = data[start + 4:start + 4 + length]
+        for language in (0, 1):
+            values = level_metadata(payload, language)
+            yield f"{label} level {key:#x} language {language}", None, [key, language, *values]
+
+
+def expected(exe, packs=()):
     origin = archive_offset(exe)
     blocks, index = decode(exe[origin:])
     data = b"".join(blocks)
     count = struct.unpack_from("<I", data)[0]
     position = 8 + count * 24
-    entries = list(struct.iter_unpack("<IIIQI", data[8:position]))
-    keys = [key for _, key, _, _, _ in entries]
+    keys = [key for _, key, _, _, _ in struct.iter_unpack("<IIIQI", data[8:position])]
     size = len(data)
     read = [2, size, 0, 2, count, position, keys[0], keys[-1], 1, zlib.adler32(data[32752:32816]),
             32816, position, zlib.adler32(data[-64:]), size, zlib.adler32(data), size, index, 1]
@@ -122,23 +136,21 @@ def expected(exe):
     checks = [("embedded GZIP archive", None, read),
               ("embedded GZIP blocks", None, list(map(zlib.adler32, blocks))),
               ("GZIP clone after parent release", None, clone)]
-    for _, key, class_id, offset, length in entries:
-        if class_id == 0x7ea:
-            start = position + offset + 4
-            for language in (0, 1):
-                values = level_metadata(data[start:start + length], language)
-                checks.append((f"level {key:#x} language {language}", None, [key, language, *values]))
+    checks.extend(level_checks(data, "embedded"))
     data = sample()
     for length in write_lengths():
         payload = data[:length]
         encoded = encode(payload)
         write = [2, length, length, 1, len(encoded), zlib.adler32(encoded), zlib.adler32(payload), length, 1]
         checks.append((f"GZIP writer {length}", None, write))
+    for pack in packs:
+        blocks, _ = decode(pack.read_bytes())
+        checks.extend(level_checks(b"".join(blocks), pack.name))
     return checks
 
 
 AGENT = """
-function gzipChecks(archiveOffset, writeLengths) {
+function gzipChecks(archiveOffset, writeLengths, packs) {
     const adler = new NativeFunction(at(0x471120), 'uint', ['uint', 'pointer', 'uint']);
     const assign = method(0x42d510, 'pointer', 'pointer');
     const fileOpen = method(0x433750, 'void', 'pointer', 'uint');
@@ -160,21 +172,20 @@ function gzipChecks(archiveOffset, writeLengths) {
     const memorySize = method(0x409220, 'int64');
     const memorySeek = method(0x430980, 'void', 'int64', 'int');
     const buffer = method(0x430a70, 'pointer');
-    function source(path) {
-        const file = factory(3);
+    function fileName(path) {
         const name = Memory.alloc(4).writePointer(NULL);
         assign(name, Memory.allocUtf16String(path));
-        fileOpen(file, name.readPointer(), 0x11);
+        return name.readPointer();
+    }
+    function source(path) {
+        const file = factory(3);
+        fileOpen(file, fileName(path), 0x11);
         return file;
     }
-    function checkLevels(reader) {
+    function checkLevels(provider) {
         const releaseLevel = method(0x4216c0, 'void');
-        const storage = Memory.alloc(0x60);
-        const provider = storage.add(4);
         const argument = Memory.alloc(4);
         const levels = [];
-        seek(reader, int64(0), 0);
-        openStorage(storage, reader);
         for (let i = 0; i < getCount(provider); ++i) {
             const info = getEntry(provider, i);
             if (info.add(12).readU32() !== 0x7ea) continue;
@@ -194,8 +205,18 @@ function gzipChecks(archiveOffset, writeLengths) {
             releaseLevel(script);
             if (!info.add(20).readPointer().isNull()) throw Error('retained level script ' + key);
         }
-        closeStorage(storage);
         return levels;
+    }
+    function externalLevels(path) {
+        const openPack = method(0x401d80, 'pointer', 'pointer', 'int', 'int');
+        const releasePack = method(0x4018f0, 'void');
+        const provider = openPack(at(0x4b3b88).readPointer(), fileName(path), 0, 0);
+        if (provider.isNull()) throw Error('rejected level pack ' + path);
+        try {
+            return checkLevels(provider);
+        } finally {
+            releasePack(provider);
+        }
     }
     function readArchive() {
         const file = source('bulanci.exe');
@@ -246,7 +267,10 @@ function gzipChecks(archiveOffset, writeLengths) {
         seek(last, int64(-128), 1);
         read(last, sample, 64);
         independent.push(adler(1, sample, 64), tell(last).toNumber());
-        const levels = checkLevels(last);
+        seek(last, int64(0), 0);
+        openStorage(storage, last);
+        const levels = checkLevels(provider);
+        closeStorage(storage);
         release(survivor);
         return [trace, blocks, independent, ...levels];
     }
@@ -286,6 +310,8 @@ function gzipChecks(archiveOffset, writeLengths) {
     fileRead(stream, data, length);
     release(file);
     if (Math.max(...writeLengths) > length) throw Error('short GZIP sample file');
-    return [...readArchive(), ...writeLengths.map(size => writeArchive(data, size))];
+    const checks = [...readArchive(), ...writeLengths.map(size => writeArchive(data, size))];
+    for (const path of packs) checks.push(...externalLevels(path));
+    return checks;
 }
 """

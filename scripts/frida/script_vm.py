@@ -212,7 +212,7 @@ def storage_case():
     return "resource storage and retention", list(data), trace
 
 
-def fixture(work, cases):
+def fixture(work, cases, packs):
     import match_leaf as leaf
     lines = [f"const uint seed = {SEED};", "int arguments[] = {" + ",".join(map(str, ARGS)) + "};",
              "const TestCase cases[] = {"]
@@ -226,6 +226,9 @@ def fixture(work, cases):
                   "const uchar storageBytes[] = {" + ",".join(map(str, storage_case()[1])) + "};"])
     lines.append(f"const int archiveOffset = {gzip_stream.archive_offset(leaf.reference_image())};")
     lines.append("const uint writeLengths[] = {" + ",".join(map(str, gzip_stream.write_lengths())) + "};")
+    lines.append("const wchar_t* const levelPacks[] = {")
+    lines.extend("L" + json.dumps(path) + "," for path in packs)
+    lines.append("0};")
     (work / "vm_cases.h").write_text("\n".join(lines))
     source = work / "script_vm.cpp"
     shutil.copyfile(Path(__file__).with_suffix(".cpp"), source)
@@ -260,7 +263,7 @@ def fixture(work, cases):
 
 AGENT = """
 const {inputs, args, seed, streamBytes, streamCases, objectBytes, storageBytes,
-       archiveOffset, writeLengths, locations} = OPTIONS;
+       archiveOffset, writeLengths, packs, locations} = OPTIONS;
 if (Process.arch !== 'ia32') throw Error('expected x86');
 const at = va => Process.mainModule.base.add((locations ? locations[va] : va) - 0x400000);
 function method(va, ret, ...parameters) {
@@ -446,7 +449,7 @@ Interceptor.attach(at(0x438b30), {onEnter() {
     if (started) return;
     started = true;
     send(inputs.map(run).concat(streamCases.map(checkStream), [checkObjects(), checkStorage()],
-                                gzipChecks(archiveOffset, writeLengths)));
+                                gzipChecks(archiveOffset, writeLengths, packs)));
 }});
 Interceptor.flush();
 """
@@ -467,12 +470,14 @@ def linked_addresses(image, linker_map):
     # through its decorated symbol, including the VC8 runtime's srand.
     symbols = {va: row["symbol"] for va, row in check_matches.submissions().items()}
     symbols[0x4477df] = "_srand"
+    symbols[0x4b3b88] = "_DAT_004b3b88"
     sites = {int(va, 16) for va in re.findall(r"(?:method|at)\((0x[0-9a-f]+)", AGENT + gzip_stream.AGENT)}
     mapped = {name: int(va, 16) for name, va in re.findall(
         r"^\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+", text, re.M | re.I)}
     locations = {va: mapped[symbols[va]] for va in sites}
-    for location in locations.values():
-        pe.read(location, 1, code=True)
+    for va, location in locations.items():
+        if va != 0x4b3b88:  # Application pointer in zero-initialized data.
+            pe.read(location, 1, code=True)
     return locations
 
 
@@ -485,7 +490,7 @@ def capture(exe):
     options = dict(inputs=[list(data) for _, data, _ in packets()], args=ARGS, seed=SEED,
                    streamBytes=STREAM_BYTES, streamCases=STREAM_CASES, objectBytes=OBJECT_BYTES,
                    storageBytes=storage_case()[1], archiveOffset=gzip_stream.archive_offset(image),
-                   writeLengths=gzip_stream.write_lengths(), locations=config["locations"])
+                   writeLengths=gzip_stream.write_lengths(), packs=config["packs"], locations=config["locations"])
     done = threading.Event()
     events = []
 
@@ -513,14 +518,14 @@ def capture(exe):
             pass
 
 
-def probe(work, image, locations=None):
+def probe(work, image, packs, locations=None):
     import match_leaf as leaf
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))
     env = dict(os.environ, WINEPREFIX=str(runtime / "wine"), LIBGL_ALWAYS_SOFTWARE="1")
     exe = work / "bulanci.exe"
     exe.write_bytes(image)
     (work / "sample.bin").write_bytes(gzip_stream.sample())
-    config = dict(sha256=hashlib.sha256(image).hexdigest(), locations=locations)
+    config = dict(sha256=hashlib.sha256(image).hexdigest(), packs=packs, locations=locations)
     (work / "capture.json").write_text(json.dumps(config))
     command = ["flock", "-o", str(runtime / "trace.lock"), "xvfb-run", "-a", "-s",
                "-screen 0 1024x768x16", "wine", str(runtime / "python.exe"),
@@ -541,19 +546,22 @@ def main():
     os.environ.setdefault("WINEDEBUG", "-all")
     cases = list(packets())
     reference = leaf.reference_image()
+    paths = sorted((ROOT / "orig").glob("*.eap"))
+    packs = [leaf.winpath(path) for path in paths]
+    archive_checks = gzip_stream.expected(reference, paths)
     traces = {}
     with tempfile.TemporaryDirectory() as tmp:
-        traces["reference PE"] = probe(Path(tmp), reference)
-        traces["VC8 fixture"] = fixture(Path(tmp), cases)
+        traces["reference PE"] = probe(Path(tmp), reference, packs)
+        traces["VC8 fixture"] = fixture(Path(tmp), cases, packs)
     if args.native:
         image = args.native.read_bytes()
         locations = linked_addresses(image, args.native.with_suffix(".map"))
         with tempfile.TemporaryDirectory() as tmp:
-            traces["linked game"] = probe(Path(tmp), image, locations)
+            traces["linked game"] = probe(Path(tmp), image, packs, locations)
     checks = cases + list(stream_cases())
     checks.append(("object round trip", None, [len(OBJECT_BYTES), *OBJECT_BYTES]))
     checks.append(storage_case())
-    checks.extend(gzip_stream.expected(reference))
+    checks.extend(archive_checks)
     for label, results in traces.items():
         for (name, _, expected), actual in zip(checks, results, strict=True):
             if len(expected) != len(actual):

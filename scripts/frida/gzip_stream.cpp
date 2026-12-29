@@ -44,6 +44,12 @@ static void checkLevels(CDSGZipStream* source) {
     }
 }
 
+void checkExternalLevels(const wchar_t* path) {
+    CDSFileStream file(path, 0x11);
+    CDSGZipStream gzip(&file, false);
+    checkLevels(&gzip);
+}
+
 static void checkArchive(int archiveOffset) {
     CDSFileStream file(L"bulanci.exe", 0x11);
     file.Seek(archiveOffset, 0);
