@@ -24,11 +24,6 @@ void* __cdecl CTeleportPoint::CreateObject() {
 void* CTeleportPoint::CTeleportPoint_Ctor(void* param_1, uchar param_2, uchar param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x0041c9a0 END
 
-// !FUNC 0x0041fca0 BEGIN
-/* 41FCA0-41FCD1 00031 */
-void CTeleportPoint::TriggerTeleportFX(void* param_1) { STUB_BODY(); }
-// !FUNC 0x0041fca0 END
-
 // !FUNC 0x0041fed0 BEGIN
 /* 41FED0-41FF8E 000BE */
 uchar CTeleportPoint::CTeleportPoint_OnEvent(uint param_1, short param_2) { STUB_BODY(); return 0; }
