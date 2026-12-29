@@ -1,5 +1,9 @@
 #include "CDSBitmap.h"
 
+// !PROLOGUE BEGIN
+#include "CDSApp.h"
+// !PROLOGUE END
+
 // !FUNC 0x0040b840 BEGIN
 /* 40B840-40B848 00008 */
 void CDSBitmap::Draw() {
@@ -43,4 +47,14 @@ void* CDSBitmap::CDSBitmap_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); retu
 /* 4393D0-43946E 0009E */
 void* CDSBitmap::CDSBitmap_ctor(int param_1, int param_2, int* param_3) { STUB_BODY(); return 0; }
 // !FUNC 0x004393d0 END
+
+// !FUNC 0x00439080 BEGIN
+/* 439080-4390C3 00043 */
+void IDSBitmap::DrawImage() {
+    if (image && imageOwner) {
+        CDSImage::Raster* destination = &static_cast<CDSApp*>(DAT_004b3b88)->backBuffer;
+        destination->BlitDispatch(&imageOwner->screenBounds, image, 0, 0);
+    }
+}
+// !FUNC 0x00439080 END
 
