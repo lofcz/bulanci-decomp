@@ -8,6 +8,14 @@
 #include "CStaticText.h"
 // !PROLOGUE END
 
+// !FUNC 0x0040a840 BEGIN
+/* 40A840-40A854 00014 */
+void CSessionList::ClearSessions() {
+    listBox->ClearContent();
+    defaultButton->CDSView_DisableWidget();
+}
+// !FUNC 0x0040a840 END
+
 // !FUNC 0x0040adc0 BEGIN
 /* 40ADC0-40ADF2 00032 */
 void CSessionList::CDSApp_BroadcastSyntheticEventToChildren(ushort event, uint sender, uint data) {

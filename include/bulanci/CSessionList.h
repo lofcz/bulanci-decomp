@@ -12,6 +12,9 @@ class CSessionList : public CWindow {
 	CDSView* defaultButton;
 
 public:
+	// !DECL 0x0040a840 BEGIN
+	/* 40A840 */ void ClearSessions();
+	// !DECL 0x0040a840 END
 	// !DECL 0x0040adc0 BEGIN
 	/* 40ADC0 */ virtual void CDSApp_BroadcastSyntheticEventToChildren(ushort event, uint sender, uint data);
 	// !DECL 0x0040adc0 END
