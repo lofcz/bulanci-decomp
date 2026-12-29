@@ -79,7 +79,8 @@ def build_adapter(work):
     (work / "adapter.obj").write_bytes(leaf.compile_unit(Path(__file__).with_suffix(".cpp")))
     vc = leaf.MAIN_REPO_ROOT / "tools/msvc8"
     subprocess.run(["wine", str(vc / "Bin/link.exe"), "/nologo", "/dll", "/opt:ref",
-                    "/libpath:" + leaf.winpath(vc / "Lib"), "/out:cursor_render.dll",
+                    "/libpath:" + leaf.winpath(vc / "Lib"),
+                    "/libpath:" + leaf.winpath(vc / "PlatformSDK/Lib"), "/out:cursor_render.dll",
                     *objects, "adapter.obj", "kernel32.lib",
                     leaf.winpath(vc / "PlatformSDK/Lib/User32.Lib")], cwd=work, check=True)
 

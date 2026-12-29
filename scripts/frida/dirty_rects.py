@@ -62,7 +62,8 @@ def build(leaf, work):
         exports.append(f"/export:{name}={symbol}")
     vc = leaf.MAIN_REPO_ROOT / "tools/msvc8"
     subprocess.run(["wine", str(vc / "Bin/link.exe"), "/nologo", "/dll", "/opt:ref",
-                    "/libpath:" + leaf.winpath(vc / "Lib"), "/out:dirty_rects.dll",
+                    "/libpath:" + leaf.winpath(vc / "Lib"),
+                    "/libpath:" + leaf.winpath(vc / "PlatformSDK/Lib"), "/out:dirty_rects.dll",
                     "app.obj", "rect.obj", "adapter.obj", "kernel32.lib", *exports],
                    cwd=work, check=True)
 

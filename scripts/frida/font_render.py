@@ -24,7 +24,7 @@ from verify_engine_data_pixels import PIXEL_CALLBACKS
 
 METHODS = {
     "CDSFont": {
-        "00437330": "?GetCharWidth@CDSFont@@",
+        "00437330": "?GetCharWidth@CDSFont@@QAEIEPBUTextStyle@1@@Z",
         "00437370": "?DrawChar@CDSFont@@",
         "004375e0": "?LayOutAndRender@CDSFont@@",
     },
@@ -111,7 +111,8 @@ def subset_object(work, name):
         subset.write_text(source_index.prefix(unit) + source[start:end] +
                           "template void CDsNarrowConverter<1024>::Convert(const wchar_t*, uint);\n")
     else:
-        subset.write_text(source_index.subset(unit, METHODS[name]))
+        methods_in_source = (va for va in METHODS[name] if va not in PIXEL_CALLBACKS)
+        subset.write_text(source_index.subset(unit, methods_in_source))
     complete = dict(methods(leaf.compile_unit(unit), name))
     obj = leaf.compile_unit(subset, inline_level=1)
     for symbol, data in methods(obj, name):
@@ -136,7 +137,8 @@ def build_adapter(work):
         objects.append(path.name)
     vc = leaf.MAIN_REPO_ROOT / "tools/msvc8"
     subprocess.run(["wine", str(vc / "Bin/link.exe"), "/nologo", "/dll", "/opt:ref",
-                    "/libpath:" + leaf.winpath(vc / "Lib"), "/out:font_render.dll",
+                    "/libpath:" + leaf.winpath(vc / "Lib"),
+                    "/libpath:" + leaf.winpath(vc / "PlatformSDK/Lib"), "/out:font_render.dll",
                     *objects, "kernel32.lib"], cwd=work, check=True)
 
 
