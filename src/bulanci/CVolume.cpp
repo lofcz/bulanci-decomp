@@ -49,7 +49,10 @@ void CVolume::CVolume_StopAudioPreview() {
 
 // !FUNC 0x0040e270 BEGIN
 /* 40E270-40E28D 0001D */
-uchar CVolume::CVolume_OnMouseUp(uint param_1, uchar param_2) { STUB_BODY(); return 0; }
+void CVolume::OnMouseUp(const int* point, ushort buttons) {
+    CVolume_StopAudioPreview();
+    CScrollBar::OnMouseUp(point, buttons);
+}
 // !FUNC 0x0040e270 END
 
 // !FUNC 0x0040f140 BEGIN

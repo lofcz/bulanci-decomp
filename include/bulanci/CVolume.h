@@ -28,7 +28,7 @@ public:
 	/* 40E230 */ void CVolume_StopAudioPreview();
 	// !DECL 0x0040e230 END
 	// !DECL 0x0040e270 BEGIN
-	/* 40E270 */ uchar CVolume_OnMouseUp(uint param_1, uchar param_2);
+	/* 40E270 */ virtual void OnMouseUp(const int* point, ushort buttons);
 	// !DECL 0x0040e270 END
 	// !DECL 0x0040f140 BEGIN
 	/* 40F140 */ uint* CVolume_Allocate();
