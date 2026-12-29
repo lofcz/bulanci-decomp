@@ -136,6 +136,39 @@ CDSClassRegistry* IDSVideoSource::GetInterfaceTypeInfo() {
 // !FUNC 0x00432740 BEGIN
 /* 432740-432778 00038 */
 void CDSFlxFile::DecodeRleColor(size_t bytes, const uchar* source, void* destination) {
+#if defined(_MSC_VER) && defined(_M_IX86)
+    // Each REP leaves ECX zero for the next byte or word count.
+    __asm {
+        mov esi, source
+        mov edi, destination
+        mov edx, esi
+        add edx, bytes
+        xor ecx, ecx
+
+    readRun:
+        mov cl, [esi]
+        inc esi
+        cmp cl, 0
+        jl copyLiterals
+        jg fillRun
+        mov cx, [esi]
+        add esi, 2
+    fillRun:
+        inc ecx
+        lodsb
+        rep stosb
+        cmp esi, edx
+        jne readRun
+        jmp done
+
+    copyLiterals:
+        neg cl
+        rep movsb
+        cmp esi, edx
+        jne readRun
+    done:
+    }
+#else
     const uchar* end = source + bytes;
     uchar* dest = static_cast<uchar*>(destination);
     while (source < end) {
@@ -144,12 +177,63 @@ void CDSFlxFile::DecodeRleColor(size_t bytes, const uchar* source, void* destina
             length = ReadFlxWord(source);
         DecodeRun(length, source, dest);
     }
+#endif
 }
 // !FUNC 0x00432740 END
 
 // !FUNC 0x00432780 BEGIN
 /* 432780-4327D5 00055 */
 void CDSFlxFile::DecodeDeltaColor(size_t bytes, const uchar* source, void* destination) {
+#if defined(_MSC_VER) && defined(_M_IX86)
+    __asm {
+        mov esi, source
+        mov edi, destination
+        mov edx, esi
+        add edx, bytes
+        xor ecx, ecx
+
+    readSkip:
+        xor eax, eax
+        lodsb
+        cmp al, 0ffh
+        jne skipPixels
+        lodsw
+    skipPixels:
+        add edi, eax
+        mov cl, [esi]
+        inc esi
+        cmp cl, 0
+        jg fillRun
+        je readSkip
+        cmp cl, 80h
+        jne shortLiterals
+
+        // The extended count is signed. Zero fills one pixel.
+        mov cx, [esi]
+        add esi, 2
+        cmp cx, 0
+        jl longLiterals
+        jg fillRun
+    fillRun:
+        inc ecx
+        lodsb
+        rep stosb
+        cmp esi, edx
+        jne readSkip
+        jmp done
+
+    longLiterals:
+        neg cx
+        jmp copyLiterals
+    shortLiterals:
+        neg cl
+    copyLiterals:
+        rep movsb
+        cmp esi, edx
+        jne readSkip
+    done:
+    }
+#else
     const uchar* end = source + bytes;
     uchar* dest = static_cast<uchar*>(destination);
     while (source < end) {
@@ -164,6 +248,7 @@ void CDSFlxFile::DecodeDeltaColor(size_t bytes, const uchar* source, void* desti
             length = static_cast<short>(ReadFlxWord(source));
         DecodeRun(length, source, dest);
     }
+#endif
 }
 // !FUNC 0x00432780 END
 
@@ -177,6 +262,35 @@ void CDSFlxFile::DecodeCopyColor(size_t bytes, void* source, void* destination) 
 // !FUNC 0x00432800 BEGIN
 /* 432800-432839 00039 */
 void CDSFlxFile::DecodePaletteRgb(size_t bytes, const uchar* source, void* destination) {
+#if defined(_MSC_VER) && defined(_M_IX86)
+    // Each packed BGR triple leaves the fourth palette byte untouched.
+    __asm {
+        mov esi, source
+        mov edi, destination
+        mov edx, esi
+        add edx, bytes
+
+    readRange:
+        xor eax, eax
+        lodsb
+        shl eax, 2
+        add edi, eax
+        xor eax, eax
+        lodsb
+        inc eax
+    copyEntry:
+        mov cx, [esi]
+        mov [edi], cx
+        mov cl, [esi + 2]
+        mov [edi + 2], cl
+        add esi, 3
+        add edi, 4
+        dec eax
+        jne copyEntry
+        cmp esi, edx
+        jne readRange
+    }
+#else
     const uchar* end = source + bytes;
     CDSColor* palette = static_cast<CDSColor*>(destination);
     while (source < end) {
@@ -189,6 +303,7 @@ void CDSFlxFile::DecodePaletteRgb(size_t bytes, const uchar* source, void* desti
             ++palette;
         }
     }
+#endif
 }
 // !FUNC 0x00432800 END
 
