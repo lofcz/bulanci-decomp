@@ -1,10 +1,16 @@
 #ifndef _C_D_S_BMP_IMAGE
 #define _C_D_S_BMP_IMAGE
 
-#include <globals.h>
+#include "CDSImage.h"
 
-class CDSBmpImage {
+class CDSBmpImage : public CDSObject::VirtualBase, public IDSImage, public IDSReferenced,
+                    public IDSStreamable, public IDSResource {
 public:
+	virtual CDSObject* GetOwner();
+	virtual void ReleaseObject();
+	virtual void Deserialize(IDSStream* stream);
+	virtual void Serialize(IDSStream* stream);
+
 	struct RowScratch {
 		uchar* data;
 		// !DECL 0x00425130 BEGIN
@@ -14,26 +20,27 @@ public:
 
 	~CDSBmpImage();
 	// !DECL 0x00432290 BEGIN
-	/* 432290 */ uchar* CDSBmpImage_GetClassData();
+	/* 432290 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00432290 END
 	// !DECL 0x004322a0 BEGIN
-	/* 4322A0 */ uchar CDSBmpImage_scalar_deleting_dtor_thunk_n0x4c(uchar param_1);
+	// VC8 generates the IDSReferenced deleting destructor adjustment.
 	// !DECL 0x004322a0 END
 	// !DECL 0x004322b0 BEGIN
-	/* 4322B0 */ uchar CDSBmpImage_scalar_deleting_dtor_thunk_n0x54(uchar param_1);
+	// VC8 generates the IDSStreamable deleting destructor adjustment.
 	// !DECL 0x004322b0 END
 	// !DECL 0x004322c0 BEGIN
-	/* 4322C0 */ uchar CDSBmpImage_scalar_deleting_dtor_thunk_n0x58(uchar param_1);
+	// VC8 generates the IDSResource deleting destructor adjustment.
 	// !DECL 0x004322c0 END
 	// !DECL 0x004322e0 BEGIN
-	/* 4322E0 */ uchar CDSBmpImage_scalar_deleting_dtor_thunk_n0x4(uchar param_1);
+	// VC8 generates the IDSImage deleting destructor adjustment.
 	// !DECL 0x004322e0 END
 	// !DECL 0x00432330 BEGIN
-	/* 432330 */ void* CDSBmpImage_ctor(int* param_1, int param_2, char param_3);
+	/* 432330 */ CDSBmpImage(const IDSImage::Point& size, int type, char packed);
 	// !DECL 0x00432330 END
 	// !DECL 0x00432700 BEGIN
-	/* 432700 */ CDSBmpImage* Destroy(uint flags);
+	// VC8 generates the primary deleting destructor.
 	// !DECL 0x00432700 END
 };
 
+STATIC_ASSERT(sizeof(CDSBmpImage) == 0x60);
 #endif
