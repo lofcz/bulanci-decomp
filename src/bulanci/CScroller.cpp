@@ -110,6 +110,35 @@ bool CScroller::CDSView_OnKeyUp(uchar key, bool repeat) {
 
 // !FUNC 0x004089c0 BEGIN
 /* 4089C0-408BF2 00232 */
+CScroller::CScroller(ViewRect area) : width(0), height(0)
+{
+    bounds.SetOrigin(area.topLeft);
+    bounds.SetCorner(area.bottomRight.x, area.bottomRight.y);
+    area.bottomRight.x = area.topLeft.x + 10;
+    vertical = new CScrollBar(area, 0);
+    const CDSRect& frame = GetBounds();
+    area.topLeft = CDSImage::Point(frame.left, frame.top);
+    area.bottomRight = CDSImage::Point(frame.right, frame.bottom);
+    area.bottomRight.y = area.topLeft.y + 10;
+    horizontal = new CScrollBar(area, 0);
+
+    int barHeight = CScrollBar::Height(horizontal->GetBounds());
+    int barWidth = CScrollBar::Width(vertical->GetBounds());
+    vertical->SetPosition(CScrollBar::Width(GetBounds()) - barWidth - 3, 3);
+    vertical->GrowBy(0, -6 - barHeight);
+    vertical->anchors = 13;
+    horizontal->SetPosition(3, CScrollBar::Height(GetBounds()) - barHeight - 3);
+    horizontal->GrowBy(-6 - barWidth, 0);
+    horizontal->anchors = 14;
+    CDSView_AddChild(vertical, 0);
+    CDSView_AddChild(horizontal, 0);
+
+    scroll = CDSImage::Point(0, 0);
+    EnableEvents(0x23b);
+    EnableOptions(Focusable);
+    Scheduler_RegisterEventSlot(0, 200, EventSlot::Suspended | EventSlot::Repeat);
+    scrollCount = 0;
+}
 // !FUNC 0x004089c0 END
 
 // !FUNC 0x004229a0 BEGIN
