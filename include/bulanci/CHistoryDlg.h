@@ -1,9 +1,28 @@
 #ifndef _C_HISTORY_DLG
 #define _C_HISTORY_DLG
 
-#include <globals.h>
+#include "CWindow.h"
+#include "CDynPtrArray.h"
 
-class CHistoryDlg {
+class CHistoryDlg : public CWindow {
+    struct Pages : CDynPtrArray {
+        ~Pages() {
+            size = 0;
+            CDSPtrSlotVec_Resize(0);
+        }
+    };
+    struct PageRef {
+        CDSObject* page;
+        void Release() {
+            if (page)
+                page->objectVtable->release(page);
+        }
+        ~PageRef() { Release(); }
+    };
+    Pages pages;
+    int pageIndex;
+    CDSView* pageView;
+    PageRef currentPage;
 public:
 	// !DECL 0x00422f70 BEGIN
 	/* 422F70 */ void CHistoryDlg_LoadHistoryPage(int param_1);
@@ -18,19 +37,15 @@ public:
 	/* 423430 */ uchar* CHistoryDlg_GetClassTable();
 	// !DECL 0x00423430 END
 	// !DECL 0x00423440 BEGIN
-	/* 423440 */ uchar CHistoryDlg_ScalarDeletingDtor_thunk_Sub18(uchar param_1);
 	// !DECL 0x00423440 END
 	// !DECL 0x00423450 BEGIN
-	/* 423450 */ uchar CHistoryDlg_AdjustorThunk04_Dtor(uchar param_1);
 	// !DECL 0x00423450 END
 	// !DECL 0x00423460 BEGIN
-	/* 423460 */ uchar CHistoryDlg_ScalarDeletingDtor_thunk_Sub10(uchar param_1);
 	// !DECL 0x00423460 END
 	// !DECL 0x00423470 BEGIN
-	/* 423470 */ ~CHistoryDlg();
+	/* 423470 */ virtual ~CHistoryDlg();
 	// !DECL 0x00423470 END
 	// !DECL 0x00423680 BEGIN
-	/* 423680 */ void* CHistoryDlg_ScalarDeletingDtor(uint flags);
 	// !DECL 0x00423680 END
 };
 
