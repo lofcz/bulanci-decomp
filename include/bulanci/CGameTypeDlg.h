@@ -15,7 +15,6 @@ class CGameTypeDlg : public CWindow {
     CNumEdit* limits[CBulanciConfigStore::GameTypeCount];
     CButton* accept;
 
-    void Attach(CDSView* child) { CDSView_AddChild(child, NULL); }
 public:
     enum { ClassId = 0x7f7 };
     CGameTypeDlg() {}

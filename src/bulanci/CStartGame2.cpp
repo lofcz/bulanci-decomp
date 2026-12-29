@@ -272,16 +272,16 @@ void CStartGame2::BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y
     CColorSwitch* selector = NULL;
     if (game->LocalPlayerCount() > 1) {
         selector = new CColorSwitch(0, 0, game);
-        parent->CDSView_AddChild(selector, 0);
+        parent->AddChild(selector);
         int width = selector->GetBounds().GetSize().width;
         selector->SetPosition(right - width, y + 178);
         right -= width + 3;
     }
-    parent->CDSView_AddChild(new CStaticText(CDSImage::Point(x, y), gameTexts[GameText::Chat],
-                                             2, CStaticText::ButtonFont), NULL);
+    parent->AddChild(new CStaticText(CDSImage::Point(x, y), gameTexts[GameText::Chat],
+                                     2, CStaticText::ButtonFont));
     RECT area;
     CChatList* list = new CChatList(CDSRect::Set(area, x + 10, y + 26, x + 270, y + 166), 290, game);
-    parent->CDSView_AddChild(list, 0);
-    parent->CDSView_AddChild(new CChatEdit(CDSRect::Set(area, x + 10, y + 174, right, y + 206),
-                                          selector, list, game), NULL);
+    parent->AddChild(list);
+    parent->AddChild(new CChatEdit(CDSRect::Set(area, x + 10, y + 174, right, y + 206),
+                                  selector, list, game));
 }

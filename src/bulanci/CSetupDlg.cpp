@@ -18,14 +18,14 @@ ClassRegEntry setupDlgClass(CSetupDlg::ClassId, &windowClass, CSetupDlg::CreateO
 CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
     balanceLabel = new CStaticText(CDSImage::Point(25, 20), gameTexts[GameText::VolumeBalance],
                                    1, CStaticText::ButtonFont);
-    CDSView_AddChild(balanceLabel, 0);
+    AddChild(balanceLabel);
     balanceBar = new CVolume(ViewRect(25, 42, 270, 80), volumeImages);
-    CDSView_AddChild(balanceBar, 0);
+    AddChild(balanceBar);
     balanceBar->CScrollBar_SetScrollRange(-Midpoint, Midpoint);
-    CDSView_AddChild(new CButton(CDSImage::Point(55, bounds.bottom - 50), gameTexts[GameText::Ok],
-                                CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL), 0);
-    CDSView_AddChild(new CButton(CDSImage::Point(155, bounds.bottom - 50), gameTexts[GameText::Cancel],
-                                CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL), 0);
+    AddChild(new CButton(CDSImage::Point(55, bounds.bottom - 50), gameTexts[GameText::Ok],
+                         CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL));
+    AddChild(new CButton(CDSImage::Point(155, bounds.bottom - 50), gameTexts[GameText::Cancel],
+                         CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));
 }
 
 ClassRegEntry* CSetupDlg::GetObjectClassTable() {
@@ -42,7 +42,7 @@ void CSetupDlg::UpdateVolumeLabel(int balance) {
 void CSetupDlg::OnEvent(ushort message, uint first, uint) {
     if (message == CDSEventRecord::ScrollChanged && reinterpret_cast<CVolume*>(first) == balanceBar) {
         int balance = balanceBar->Value();
-        CDSAudioPlayer::SetPanPreview(balance);
+        PreviewBalance(balance);
         UpdateVolumeLabel(balance);
     }
 }

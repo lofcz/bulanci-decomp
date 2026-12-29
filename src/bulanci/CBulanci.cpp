@@ -40,6 +40,8 @@ extern "C" void __cdecl qsort(void*, size_t, size_t, int (__cdecl *)(const void*
 
 extern "C" __declspec(dllimport) DWORD __stdcall GetModuleFileNameW(HMODULE, wchar_t*, DWORD);
 
+enum { ModulePathCapacity = 4096, SplashDurationMs = 4000 };
+
 const wchar_t* bulanciRegistryPath = L"Software\\SleepTeam\\Bulanci";
 const wchar_t* emptyFilePath = L"";
 uint startupResources[] = {
@@ -79,14 +81,10 @@ inline const wchar_t* FilePathOrEmpty(const CDsString& path) {
     return path.Buffer() ? path.Buffer() : emptyFilePath;
 }
 
-static inline void RestoreBalance(int value) {
-    CDSAudioPlayer::SetPanPreview(value);
-}
-
 static inline void CenterWindow(CDSView& dialog, CDSView* parent) {
     const CDSRect& area = parent->GetBounds();
-    dialog.SetPosition((area.right - area.left - dialog.Width()) / 2,
-                       (area.bottom - area.top - dialog.Height()) / 2);
+    dialog.SetPosition((parent->Width() - dialog.Width()) / 2,
+                       (parent->Height() - dialog.Height()) / 2);
     const int top = area.top;
     dialog.OffsetRectAndAdapt(area.left, top);
 }
@@ -104,10 +102,7 @@ CDSFileFind::CDSFileFind(CDsString pattern)
 
 CDsString CDSFileFind::GetPath() const {
     CDsString path;
-    const wchar_t* base = directory.Data();
-    if (!base)
-        base = emptyFilePath;
-    path.SetPath(base, data.cFileName);
+    path.SetPath(FilePathOrEmpty(directory), data.cFileName);
     return path;
 }
 
@@ -191,7 +186,7 @@ IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnEr
             if (classId != CDSResourceSign::ClassId)
                 continue;
             uint key = entry->resourceKey;
-            CDSResourceSign* sign = static_cast<CDSResourceSign*>(storage->GetResource(key, 0));
+            CDSResourceSign* sign = static_cast<CDSResourceSign*>(storage->GetResource(key, NULL));
             CDate minimum;
             minimum.SetDate(2006, 1, 16);
             if (sign->GetDate().Packed() >= minimum.Packed()) {
@@ -211,8 +206,8 @@ IDSStorage* CBulanci::OpenPackStream(CDsString path, int embedded, int throwOnEr
 
 void CBulanci::CDSApp_PreCreateHook() {
     CBulanciConfigStore& settings = game.Settings();
-    wchar_t path[4096];
-    if (!GetModuleFileNameW(0, path, 4096))
+    wchar_t path[ModulePathCapacity];
+    if (!GetModuleFileNameW(NULL, path, ModulePathCapacity))
         CDSApiException::CDSApiException_ThrowFromGetLastError();
     IDSStorage* pack = OpenPackStream(path, true, true);
     resources.Reset(pack);
@@ -236,7 +231,7 @@ void CBulanci::ShowSetupDialog(CDSView* parent) {
         parent->PostEvent(CDSEventRecord::Command, result, 0, 0);
         break;
     default:
-        RestoreBalance(settings.audioBalance);
+        CSetupDlg::PreviewBalance(settings.audioBalance);
     }
 }
 
@@ -247,7 +242,7 @@ void CBulanci::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint 
         reopenLocalSession = false;
         ushort result = menu->CDSView_DoModal(this);
         delete menu;
-        menu = 0;
+        menu = NULL;
         cursor = HiddenCursor;
         switch (result) {
         case CDSEventRecord::Quit:
@@ -264,10 +259,10 @@ void CBulanci::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint 
     } else if (message == GameEvent::ShowSplash) {
         {
             CAdvertising splash;
-            splash.LoadSplashImage(SplashImage, 4000);
+            splash.LoadSplashImage(SplashImage, SplashDurationMs);
             splash.CDSView_DoModal(this);
         }
-        PostEvent(CDSEventRecord::Command, GameEvent::ShowMenu, 0, 1);
+        PostEvent(CDSEventRecord::Command, GameEvent::ShowMenu, 0, true);
     } else {
         CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
     }
@@ -276,7 +271,7 @@ void CBulanci::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint 
 CBulanci::CBulanci()
     : CDSApp(L"Bulanci", bulanciRegistryPath) {
     EnableOptions(CustomCursor);
-    menu = 0;
+    menu = NULL;
     cursor = HiddenCursor;
     bounds = CDSRect(0, 0, ScreenWidth, ScreenHeight);
     reopenLocalSession = false;
@@ -415,9 +410,9 @@ void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
 void CBulanciConfigStore::BuildLevelResourceTable() {
     ClearLevels();
     EnumerateLevelScripts(dsApp->resources);
-    wchar_t filename[4096];
+    wchar_t filename[ModulePathCapacity];
     filename[0] = 0;
-    if (!GetModuleFileNameW(0, filename, 4096))
+    if (!GetModuleFileNameW(NULL, filename, ModulePathCapacity))
         CDSApiException::CDSApiException_ThrowFromGetLastError();
     wchar_t* separator = wcsrchr(filename, L'\\');
     if (!separator)
@@ -513,7 +508,7 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
         InstallFactoryDefaults();
         loaded = true;
     }
-    RestoreBalance(audioBalance);
+    CSetupDlg::PreviewBalance(audioBalance);
 }
 
 CDSFileFind::~CDSFileFind() {

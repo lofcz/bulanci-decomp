@@ -24,7 +24,6 @@ class CStartGame2 : public CWindow, public IDSUpdated {
     bool duplicateSerialPending;
     bool reservedSerialFlag;
 
-    void AddChild(CDSView* child) { CDSView_AddChild(child, NULL); }
 public:
     enum { ClassId = 0x7e7 };
     static void* CreateObject();

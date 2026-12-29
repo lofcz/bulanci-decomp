@@ -5,10 +5,10 @@
 #include "CProgressBar.h"
 
 CLoadingLevel::CLoadingLevel() : CWindow(ViewRect(0, 0, 250, 75), true) {
-    CDSView_AddChild(new CStaticText(CDSImage::Point(20, 20), gameTexts[GameText::LoadingLevel],
-                                 2, CStaticText::ButtonFont), 0);
+    AddChild(new CStaticText(CDSImage::Point(20, 20), gameTexts[GameText::LoadingLevel],
+                             2, CStaticText::ButtonFont));
     progress = new CProgressBar(ViewRect(20, 50, bounds.right - 20, 55));
-    CDSView_AddChild(progress, 0);
+    AddChild(progress);
     EnableOptions(CenterHorizontally | CenterVertically);
 }
 

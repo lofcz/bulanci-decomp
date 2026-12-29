@@ -17,7 +17,6 @@ class CStartGame1 : public CWindow, public IDSUpdated {
     CStaticText* localPlayersHeader;
     CStaticText* startPrompt;
 
-    void AddChild(CDSView* child) { CDSView_AddChild(child, NULL); }
 public:
     enum { ClassId = 0x7d9 };
     static void* CreateObject();

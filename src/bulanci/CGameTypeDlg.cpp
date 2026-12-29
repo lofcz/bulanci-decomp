@@ -51,40 +51,40 @@ void* __cdecl CGameTypeDlg::CreateObject() {
 CGameTypeDlg::CGameTypeDlg(const CGame* game)
     : CWindow(ViewRect(0, 0, 320, 218), true) {
     EnableOptions(CenterHorizontally | CenterVertically | ValidateOnExit);
-    Attach(new CStaticText(CDSImage::Point(20, 20), gameTexts[GameText::GameTypeLabel], 2, CStaticText::ButtonFont));
+    AddChild(new CStaticText(CDSImage::Point(20, 20), gameTexts[GameText::GameTypeLabel], 2, CStaticText::ButtonFont));
     gameType = new CRadio(CDSImage::Point(40, 45));
     gameType->AddOption(gameTexts[GameText::HitMode], 0);
     gameType->AddOption(gameTexts[GameText::TimeMode], 0);
     gameType->AddOption(gameTexts[GameText::LivesMode], 0);
-    Attach(gameType);
+    AddChild(gameType);
     CStaticText* weaponLabel =
         new CStaticText(CDSImage::Point(155, 20), gameTexts[GameText::WeaponMode], 2, CStaticText::ButtonFont);
-    Attach(weaponLabel);
+    AddChild(weaponLabel);
     weaponMode = new CRadio(CDSImage::Point(175, 45));
     weaponMode->AddOption(gameTexts[GameText::ShotgunOnly], 0);
     weaponMode->AddOption(gameTexts[GameText::AllWeapons], 0);
-    Attach(weaponMode);
+    AddChild(weaponMode);
     if (!game->SupportsWeaponMode()) {
         weaponLabel->CDSView_DisableWidget();
         weaponMode->CDSView_DisableWidget();
     }
     weaponMode->Hide();
     weaponLabel->Hide();
-    Attach(limitLabels[CBulanciConfigStore::ScoreLimit] =
+    AddChild(limitLabels[CBulanciConfigStore::ScoreLimit] =
         new CStaticText(CDSImage::Point(20, 118), gameTexts[GameText::HitLimit], 1, CStaticText::ButtonFont));
-    Attach(limits[CBulanciConfigStore::ScoreLimit] =
+    AddChild(limits[CBulanciConfigStore::ScoreLimit] =
         new CNumEdit(ViewRect(230, 115, 288, 168), 3, 5, 999, 1));
-    Attach(limitLabels[CBulanciConfigStore::TimeLimit] =
+    AddChild(limitLabels[CBulanciConfigStore::TimeLimit] =
         new CStaticText(CDSImage::Point(20, 118), gameTexts[GameText::TimeLimit], 1, CStaticText::ButtonFont));
-    Attach(limits[CBulanciConfigStore::TimeLimit] =
+    AddChild(limits[CBulanciConfigStore::TimeLimit] =
         new CNumEdit(ViewRect(230, 115, 288, 168), 4, 10, 9999, 1));
-    Attach(limitLabels[CBulanciConfigStore::DeathLimit] =
+    AddChild(limitLabels[CBulanciConfigStore::DeathLimit] =
         new CStaticText(CDSImage::Point(20, 118), gameTexts[GameText::LifeLimit], 1, CStaticText::ButtonFont));
-    Attach(limits[CBulanciConfigStore::DeathLimit] =
+    AddChild(limits[CBulanciConfigStore::DeathLimit] =
         new CNumEdit(ViewRect(230, 115, 288, 168), 3, 5, 999, 1));
-    Attach(accept = new CButton(CDSImage::Point(55, 168), gameTexts[GameText::Ok],
+    AddChild(accept = new CButton(CDSImage::Point(55, 168), gameTexts[GameText::Ok],
                                 CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL));
-    Attach(new CButton(CDSImage::Point(180, 168), gameTexts[GameText::Cancel],
+    AddChild(new CButton(CDSImage::Point(180, 168), gameTexts[GameText::Cancel],
                        CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));
 }
 
