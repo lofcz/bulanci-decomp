@@ -1,5 +1,9 @@
 #pragma once
 
+#include <globals.h>
+
+class CDsString;
+
 namespace GameEvent {
     enum Message {
         SoundEnded = 1,
@@ -59,6 +63,35 @@ namespace GameEvent {
         AbortRound = 0x80cd,
         SessionReady = 0x80ce
     };
+
+    inline uint ColorData(uchar player, uchar color) {
+        return (color << 8) + player;
+    }
+
+    inline uchar SelectedPlayer(uint data) { return static_cast<uchar>(data); }
+    inline uchar SelectedColor(uint data) { return static_cast<uchar>(data >> 8); }
+
+    inline uint BonusData(uchar bonus, uchar player) {
+        return (bonus << 8) + player;
+    }
+
+    inline uchar BonusPlayer(uint data) { return static_cast<uchar>(data); }
+    inline uint BonusKind(uint data) { return data >> 8; }
+
+    inline uint HitData(uchar attacker, uchar flags) {
+        return (attacker << 8) + flags;
+    }
+
+    inline uchar HitAttacker(uint data) { return static_cast<uchar>(data >> 8); }
+    inline uchar HitFlags(uint data) { return static_cast<uchar>(data); }
+
+    inline uint ChatData(const CDsString& text) {
+        return reinterpret_cast<uint>(&text);
+    }
+
+    inline const CDsString& ChatText(uint data) {
+        return *reinterpret_cast<const CDsString*>(data);
+    }
 }
 
 namespace LevelEvent {

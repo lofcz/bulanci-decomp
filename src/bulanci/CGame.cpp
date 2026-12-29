@@ -125,7 +125,7 @@ namespace {
         ushort seconds;
     };
     struct ChatMessage {
-        uchar type, color;
+        uchar type, player;
         wchar_t text[TextCapacity];
     };
     struct LevelMessage {
@@ -836,7 +836,7 @@ uchar CGame::FindPeerForPlayer(uchar player) {
 }
 
 int CGame::FindBonusTimerIndex(uchar bonus, uchar player) {
-    uint key = (bonus << 8) + player;
+    uint key = GameEvent::BonusData(bonus, player);
     for (int i = bonusTimers.size; i != 0; ) {
         --i;
         if (BonusTimerAt(i)->userData == key)
@@ -879,12 +879,12 @@ void CGame::EndBonus(uchar bonus, uchar player, bool remote) {
         CurrentArena()->HideBonus(bonus, player, remote);
 }
 
-void CGame::SendChat(uchar color, const CDsString& text, IDSEventHandler* exclude) {
-    BroadcastEvent(GameEvent::Chat, color, reinterpret_cast<uint>(&text), exclude);
+void CGame::SendChat(uchar player, const CDsString& text, IDSEventHandler* exclude) {
+    BroadcastEvent(GameEvent::Chat, player, GameEvent::ChatData(text), exclude);
     if (network) {
         ChatMessage message;
         message.type = NetChat;
-        message.color = color;
+        message.player = player;
         int length = text.Length();
         const wchar_t* data = text.c_str();
         uint bytes = (length + 1) * sizeof(wchar_t);
@@ -897,7 +897,7 @@ void CGame::ScheduleBonusExpiration(uchar bonus, uchar player, uint delayMs, boo
     if (!remote) {
         ScheduledEvent* event = RegisterEventSlot(EventSlot::Append, delayMs, EventSlot::TrackTime);
         uint index = event->index;
-        GetEventSlot(index)->userData = (bonus << 8) + player;
+        GetEventSlot(index)->userData = GameEvent::BonusData(bonus, player);
         bonusTimers.Insert(event, NULL, true);
     }
 }
@@ -1158,7 +1158,7 @@ void CGame::ProcessNetworkMessage(uint sender, uchar* message, uint) {
     case NetChat: {
         const ChatMessage& chat = incoming.chat;
         CDsString text(chat.text);
-        BroadcastEvent(GameEvent::Chat, chat.color, reinterpret_cast<uint>(&text), 0);
+        BroadcastEvent(GameEvent::Chat, chat.player, GameEvent::ChatData(text), 0);
         break;
     }
     case NetCountdown:
@@ -1381,8 +1381,8 @@ void CGame::OnTimer(uint index) {
             break;
         default: {
             uint data = GetEventSlot(index)->userData;
-            uchar bonus = static_cast<uchar>(data >> 8);
-            EndBonus(bonus, static_cast<uchar>(data), false);
+            uchar bonus = static_cast<uchar>(GameEvent::BonusKind(data));
+            EndBonus(bonus, GameEvent::BonusPlayer(data), false);
             break;
         }
         }

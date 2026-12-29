@@ -101,7 +101,7 @@ void CStartGame2::OnBroadcast(ushort message, uint first, uint second) {
         }
         break;
     case GameEvent::ColorSelected:
-        game->SetPlayerColor(static_cast<uchar>(first), static_cast<uchar>(first >> 8), this);
+        game->SetPlayerColor(GameEvent::SelectedPlayer(first), GameEvent::SelectedColor(first), this);
         break;
     case GameEvent::TextChanged: {
         CEdit* editor = static_cast<CEdit*>(EventSender(first));

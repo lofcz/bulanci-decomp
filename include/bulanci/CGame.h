@@ -175,7 +175,7 @@ public:
     bool RemoveBonusTimer(uchar bonus, uchar player, uchar skipRemoval);
     ScheduledEvent* FindBonusTimer(uchar bonus, uchar player);
     void EndBonus(uchar bonus, uchar player, bool remote);
-    void SendChat(uchar color, const CDsString& text, IDSEventHandler* exclude);
+    void SendChat(uchar player, const CDsString& text, IDSEventHandler* exclude);
     void ScheduleBonusExpiration(uchar bonus, uchar player, uint delayMs, bool remote);
     void StartBonus(uchar bonus, uchar player, bool remote);
     virtual ClassRegEntry* GetObjectClassTable();

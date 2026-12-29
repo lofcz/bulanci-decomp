@@ -326,11 +326,11 @@ bool CGaming::IsPlayerSlotOccupied(uchar slot) {
 void CGaming::ResolvePlayerHit(uchar slot, uchar owner, uchar direction, CDSImage::Point* coords, bool notify) {
     if (notify && IsPlayerSlotOccupied(slot))
         game->SendPlayerHit(slot, owner, direction, coords);
-    uint credit = 1;
+    int credit = 1;
     if (slot != GameSlot::None) {
         if (IsPlayerSlotOccupied(slot) && !notify)
             EntityAt(slot)->SetPosition(coords->x, coords->y);
-        SendScriptEvent(slot, GameEvent::Hit, (owner << 8) + direction, reinterpret_cast<uint>(&credit));
+        SendScriptEvent(slot, GameEvent::Hit, GameEvent::HitData(owner, direction), reinterpret_cast<uint>(&credit));
     }
     if (owner != GameSlot::None && credit)
         SendScriptEvent(owner, GameEvent::Kill, slot, 0);
@@ -414,15 +414,15 @@ int CGaming::CountScriptOpponents() {
 
 void CGaming::ShowBonus(uchar bonus, uchar player, uchar remote) {
     if (bonus < GameBonus::Time && scorePanel) {
-        entityRoot->SendEvent(CDSEventRecord::Broadcast, GameEvent::StartBonus, (bonus << 8) + player, remote);
-        scorePanel->SendEvent(CDSEventRecord::Broadcast, GameEvent::StartBonus, (bonus << 8) + player, remote);
+        entityRoot->SendEvent(CDSEventRecord::Broadcast, GameEvent::StartBonus, GameEvent::BonusData(bonus, player), remote);
+        scorePanel->SendEvent(CDSEventRecord::Broadcast, GameEvent::StartBonus, GameEvent::BonusData(bonus, player), remote);
     }
 }
 
 void CGaming::HideBonus(uchar bonus, uchar player, uchar remote) {
     if (scorePanel) {
-        scorePanel->SendEvent(CDSEventRecord::Broadcast, GameEvent::EndBonus, (bonus << 8) + player, remote);
-        entityRoot->SendEvent(CDSEventRecord::Broadcast, GameEvent::EndBonus, (bonus << 8) + player, remote);
+        scorePanel->SendEvent(CDSEventRecord::Broadcast, GameEvent::EndBonus, GameEvent::BonusData(bonus, player), remote);
+        entityRoot->SendEvent(CDSEventRecord::Broadcast, GameEvent::EndBonus, GameEvent::BonusData(bonus, player), remote);
     }
 }
 

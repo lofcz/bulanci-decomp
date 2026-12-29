@@ -65,8 +65,8 @@ void CGameView::OnEvent(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::Hit: {
         uchar victim = slot;
-        uchar attacker = static_cast<uchar>(first >> 8);
-        uchar direction = static_cast<uchar>(first);
+        uchar attacker = GameEvent::HitAttacker(first);
+        uchar direction = GameEvent::HitFlags(first);
         int& credit = *reinterpret_cast<int*>(second);
         credit = gaming->FireSlotPlacedEvent(victim, attacker, direction);
         break;
