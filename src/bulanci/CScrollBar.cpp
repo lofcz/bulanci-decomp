@@ -68,11 +68,12 @@ void CScrollBar::Render() {
     area.SetSize(arrow);
     surface->BlitDispatch(&area, FirstArrowBitmap(), 0, 0);
 
-    const int dx = screenBounds.right - arrow.x - area.left;
-    const int dy = screenBounds.bottom - arrow.y - area.top;
-    area.right += dx;
-    area.bottom += dy;
-    area.SetOrigin(screenBounds.right - arrow.x, screenBounds.bottom - arrow.y);
+    // Q14: The far arrow's vertical position is calculated before its horizontal one.
+    IDSImage::Point lastArrow;
+    lastArrow.y = screenBounds.bottom - arrow.y;
+    lastArrow.x = screenBounds.right - arrow.x;
+    area.BottomRight().Set(lastArrow.x + Width(area), lastArrow.y + Height(area));
+    area.SetOrigin(lastArrow);
     surface->BlitDispatch(&area, LastArrowBitmap(), 0, 0);
 
     const IDSImage::Point& thumb = parts[ThumbImage]->dimensions;
