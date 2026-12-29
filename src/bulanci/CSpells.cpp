@@ -1,4 +1,5 @@
 #include "CSpells.h"
+#include "CDSApp.h"
 
 // !FUNC 0x00426da0 BEGIN
 /* 426DA0-426E0F 0006F */
@@ -44,6 +45,13 @@ CSpells* CSpells::Allocate() {
 
 // !FUNC 0x00427d40 BEGIN
 /* 427D40-427E30 000F0 */
-void* CSpells::CSpells_ctor(int param_1, int param_2) { STUB_BODY(); return 0; }
+CSpells::CSpells(int x, int y, uchar playerIndex) : CDSBitmap(x, y, 0) {
+    CDSRegisteredObject* loaded = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x1004e, 0);
+    CDSImage::RasterRef icons(loaded);
+    SetImage(icons.image);
+    EnableEvents(0x200);
+    spellMask = 0;
+    player = playerIndex;
+}
 // !FUNC 0x00427d40 END
 

@@ -6,6 +6,7 @@
 class CSpells : public CDSBitmap {
     uint spellMask;
     uchar player;
+    CSpells() {}
 
 public:
 	// !DECL 0x00426da0 BEGIN
@@ -22,7 +23,7 @@ public:
 	// !DECL 0x00427b10 END
 
 	// !DECL 0x00427d40 BEGIN
-	/* 427D40 */ void* CSpells_ctor(int param_1, int param_2);
+	/* 427D40 */ CSpells(int x, int y, uchar playerIndex);
 	// !DECL 0x00427d40 END
 };
 
