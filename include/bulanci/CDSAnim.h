@@ -55,7 +55,7 @@ public:
 	/* 439470 */ CDSAnim();
 	// !DECL 0x00439470 END
 	// !DECL 0x00439510 BEGIN
-	/* 439510 */ uchar* GetTypeInfo();
+	/* 439510 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00439510 END
 	// !DECL 0x00439560 BEGIN
 	/* 439560 */ CDSAnim(int x, int y, IDSVideoSource* source, int flags);

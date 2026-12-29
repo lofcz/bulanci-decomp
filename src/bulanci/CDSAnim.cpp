@@ -41,8 +41,8 @@ CDSAnim::CDSAnim() {
 
 // !FUNC 0x00439510 BEGIN
 /* 439510-439516 00006 */
-uchar* CDSAnim::GetTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b832c);
+char** CDSAnim::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b832c);
 }
 // !FUNC 0x00439510 END
 
