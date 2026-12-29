@@ -1,9 +1,11 @@
 """Compare the waiting dialog before and after a simulated peer becomes ready.
 
 Run python scripts/frida/connecting_dialog.py with the Wine and Frida runtime
-from trace_leaf.sh, xdotool and ImageMagick. No external peer is needed.
+from trace_leaf.sh, xdotool and ImageMagick. Add --native after running
+scripts/build_game.py to compare the linked game too. No external peer is needed.
 """
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -14,23 +16,64 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[2]
-ENTRY = 0x4125F0
-SYMBOL = "?AllSlotsHaveState@CGame@@QBE_NE@Z"
+METHODS = {
+    "ready": (0x4125F0, "?AllSlotsHaveState@CGame@@QBE_NE@Z"),
+    "cursor": (0x424610, "?Draw@CGunMouse@@UAEXXZ"),
+    "setup": (0x402290, "?ShowSetupDialog@CBulanci@@QAEXPAVCDSView@@@Z"),
+    "show": (0x4137B0, "?ShowConnectingDialog@CGame@@QAEXXZ"),
+    "poll": (0x416030, "?OnTimer@CGame@@UAEXI@Z"),
+    "dispatch": (0x415290, "?CGame_ProcessNetMessage@CGame@@QAEXIPAEI@Z"),
+    "receive": (0x43AB70, "?Receive@CDSDirectPlay@@QAEJPAIPAX0@Z"),
+    "post": (0x42F390, "?PostEvent@IDSEventHandler@@QAE_NGGII@Z"),
+    "free": (0x42F720, "?Free@CDSAllocator@@QAEXPAX@Z"),
+    "allocator": (0x4B7C94, "_DAT_004b7c94"),
+}
 
 AGENT = """
-const at = va => Process.mainModule.base.add(va - 0x400000);
-const method = (va, result, ...args) =>
-    new NativeFunction(at(va), result, ['pointer', ...args], {abi: 'thiscall', traps: 'all'});
-const ready = method(0x4125f0, 'bool', 'uchar');
-const show = method(0x4137b0, 'void');
-const deliver = method(0x415290, 'void', 'uint', 'pointer', 'uint');
-const packet = Memory.alloc(3);
+const addresses = ADDRESSES;
+const at = name => Process.mainModule.base.add(addresses[name] - 0x400000);
+const method = (name, result, ...args) =>
+    new NativeFunction(at(name), result, ['pointer', ...args], {abi: 'thiscall', traps: 'all'});
+const ready = method('ready', 'bool', 'uchar');
+const show = method('show', 'void');
+const poll = method('poll', 'void', 'uint');
+const release = method('free', 'void', 'pointer');
+const peer = Memory.alloc(4);
 let game = null;
 let step = 0;
+let dispatching = false;
+let pending = null;
+
+// Keep the game offline. Only DirectPlay's receive boundary is simulated.
+// The timer owns receive-buffer growth and invokes the game's packet handler.
+Interceptor.replace(at('receive'), new NativeCallback((self, from, data, size) => {
+    if (!self.equals(peer) || pending === null)
+        return 0x887700be | 0;
+    if (size.readU32() < pending.length) {
+        size.writeU32(pending.length);
+        send({resize: pending.length});
+        return 0x8877001e | 0;
+    }
+    from.writeU32(1);
+    data.writeByteArray(pending);
+    size.writeU32(pending.length);
+    pending = null;
+    return 0;
+}, 'int', ['pointer', 'pointer', 'pointer', 'pointer'], 'thiscall'));
+
+const cursorDraw = Interceptor.attach(at('cursor'), {
+    onEnter() {
+        cursorDraw.detach();
+        send('menu');
+    }
+});
 
 // Run the real modal loop on the UI thread after leaving local setup.
-Interceptor.attach(at(0x402290), {
-    onEnter() { this.game = this.context.ecx.add(0x284); },
+Interceptor.attach(at('setup'), {
+    onEnter() {
+        this.game = this.context.ecx.add(0x284);
+        send('setup');
+    },
     onLeave() {
         game = this.game;
         const fields = [0xda, 0x16f, 0x17c].map(offset => game.add(offset));
@@ -47,9 +90,17 @@ Interceptor.attach(at(0x402290), {
         }
     }
 });
-Interceptor.attach(at(0x42f390), {
+Interceptor.attach(at('dispatch'), {
     onEnter(args) {
-        if (game && this.returnAddress.equals(at(0x415af7)))
+        dispatching = game !== null && this.context.ecx.equals(game);
+        if (dispatching)
+            send({packet: [args[0].toInt32(), ...new Uint8Array(args[1].readByteArray(args[2].toInt32()))]});
+    },
+    onLeave() { dispatching = false; }
+});
+Interceptor.attach(at('post'), {
+    onEnter(args) {
+        if (dispatching)
             send({posted: [step, args[0].toInt32(), args[1].toInt32()]});
     }
 });
@@ -57,8 +108,30 @@ rpc.exports = {
     update() {
         if (!game || game.add(0x1f4).readPointer().isNull())
             throw Error('No active modal child');
-        packet.writeByteArray([8, 1, ++step]);
-        deliver(game, 1, packet, 3);
+        const owner = game;
+        const provider = owner.add(0x1dc);
+        const buffer = owner.add(0x1e0);
+        const capacity = owner.add(0x1e4);
+        if (!provider.readPointer().isNull())
+            throw Error('Expected local play');
+        const oldBuffer = buffer.readPointer();
+        const oldCapacity = capacity.readU32();
+        try {
+            provider.writePointer(peer);
+            buffer.writePointer(ptr(0));
+            capacity.writeU32(0);
+            pending = [8, 1, ++step];
+            poll(owner.add(4), 0);
+            if (pending !== null || capacity.readU32() !== 3)
+                throw Error('Message was not consumed');
+            poll(owner.add(4), 0); // An empty poll must leave the dialog alone.
+        } finally {
+            provider.writePointer(ptr(0));
+            const allocated = buffer.readPointer();
+            buffer.writePointer(oldBuffer);
+            capacity.writeU32(oldCapacity);
+            if (!allocated.isNull()) release(at('allocator'), allocated);
+        }
     }
 };
 """
@@ -80,6 +153,9 @@ def observe():
             print(message, file=sys.stderr)
             return
         event = message["payload"]
+        if event in ("menu", "setup"):
+            Path(event).touch()
+            return
         print(json.dumps(event), flush=True)
         if "waiting" in event:
             Path("waiting").touch()
@@ -90,7 +166,7 @@ def observe():
     pid = frida.spawn([str(work / "bulanci.exe")], cwd=str(work))
     try:
         session = frida.attach(pid)
-        script = session.create_script(AGENT)
+        script = session.create_script(AGENT.replace("ADDRESSES", (work / "addresses.json").read_text()))
         script.on("message", receive)
         script.load()
         frida.resume(pid)
@@ -129,15 +205,20 @@ def replay(work, runtime):
         window = subprocess.check_output(
             ["xdotool", "search", "--sync", "--onlyvisible", "--name", "^Bulanci$"],
             text=True, timeout=100).splitlines()[0]
-        time.sleep(6)
+        await_file(work / "menu")
+        time.sleep(1)
         # Enter local play, choose one player, open setup and cancel.
-        for x, y in [(286, 112), (288, 196), (288, 316), (308, 528), (674, 272), (546, 338)]:
+        def click(x, y):
             mouse("mousemove", "--window", window, x, y)
             time.sleep(0.21)
             mouse("mousedown", 1)
             time.sleep(0.16)
             mouse("mouseup", 1)
-            time.sleep(0.36)
+            time.sleep(0.55)
+        for x, y in [(286, 112), (288, 196), (288, 316), (308, 528), (674, 272)]:
+            click(x, y)
+        await_file(work / "setup")
+        click(546, 338)
         mouse("mousemove", "--window", window, 164, 160)
         await_file(work / "waiting")
         time.sleep(2.3)
@@ -153,26 +234,71 @@ def replay(work, runtime):
             raise RuntimeError("Frida observer failed")
 
 
+def rebuild(leaf, reference):
+    """Relocate the current CGame methods used by the receive and readiness paths."""
+    obj = leaf.compile_unit(ROOT / "src/bulanci/CGame.cpp")
+    manifest = ROOT / "config/bulanci/matches.jsonl"
+    records = [json.loads(line) for line in manifest.read_text().splitlines()]
+    bindings = {r["symbol"]: int(r["va"], 16) for r in records}
+    for record in records:
+        if record["source"] == "src/bulanci/CGame.cpp":
+            bindings.update(record["bindings"])
+    # Retail targets outside the set of byte-matched CGame dependencies.
+    bindings.update({
+        "__ehhandler$" + METHODS["dispatch"][1]: 0x476A59,
+        "__ehhandler$" + METHODS["poll"][1]: 0x476AC0,
+        "??0CDsString@@QAE@XZ": 0x409010,
+        "?ReceivePlayerState@CGaming@@QAEXEEABUPoint@IDSImage@@@Z": 0x4209F0,
+        "_DAT_004b3b8c": 0x4B3B8C,
+        "_PTR_DAT_004aef78": 0x4AEF78,
+        "?gameTexts@@3VCDSStaticTexts@@A": 0x4AFBB4,
+        METHODS["dispatch"][1]: METHODS["dispatch"][0],
+    })
+    rebuilt = reference
+    for name, next_entry in (("ready", 0x412640), ("dispatch", 0x415EF0), ("poll", 0x416480)):
+        entry, symbol = METHODS[name]
+        _, code = leaf.function(obj, entry, symbol, bindings)
+        if entry + len(code) > next_entry:
+            raise ValueError(f"{name} exceeds the original code and padding")
+        original = leaf.original(entry, len(code))
+        if rebuilt.count(original) != 1 or (name == "ready" and len(code) != 65):
+            raise ValueError("Unexpected extent for " + name)
+        rebuilt = rebuilt.replace(original, code, 1)
+    return rebuilt
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--native", action="store_true", help="Also test build/native/bulanci.exe")
+    args = parser.parse_args()
     sys.path.insert(0, str(ROOT / "scripts"))
     import match_leaf as leaf
 
     runtime = Path(os.getenv("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida")).resolve()
     reference = leaf.reference_image()
-    original = leaf.original(ENTRY, 65)
-    obj = leaf.compile_unit(ROOT / "src/bulanci/CGame.cpp")
-    _, code = leaf.function(obj, ENTRY, SYMBOL, {})
-    if len(code) != len(original) or reference.count(original) != 1:
-        raise ValueError("Unexpected AllSlotsHaveState extent")
     env = dict(os.environ, WINEPREFIX=str(runtime / "wine"), WINEDEBUG="-all",
                LIBGL_ALWAYS_SOFTWARE="1")
-    expected = [{"waiting": True}, {"posted": [2, 0x100, 0x8002]}, {"ready": True, "cleared": True}]
+    expected = [{"waiting": True}, {"resize": 3}, {"packet": [1, 8, 1, 1]},
+                {"resize": 3}, {"packet": [1, 8, 1, 2]},
+                {"posted": [2, 0x100, 0x8002]}, {"ready": True, "cleared": True}]
+    addresses = {name: va for name, (va, _) in METHODS.items()}
+    cases = [("reference", reference, addresses), ("rebuilt", rebuild(leaf, reference), addresses)]
+    if args.native:
+        output = ROOT / "build/native"
+        symbols = {}
+        for line in (output / "bulanci.map").read_text(encoding="latin1").splitlines():
+            fields = line.split()
+            if len(fields) > 2 and ":" in fields[0] and fields[1].startswith(("?", "_")):
+                symbols[fields[1]] = int(fields[2], 16)
+        linked = {name: symbols[symbol] for name, (_, symbol) in METHODS.items()}
+        cases.append(("native", (output / "bulanci.exe").read_bytes(), linked))
     with tempfile.TemporaryDirectory() as temp:
         baseline = None
-        for name, image in [("reference", reference), ("rebuilt", reference.replace(original, code))]:
+        for name, image, locations in cases:
             work = Path(temp) / name
             work.mkdir()
             (work / "bulanci.exe").write_bytes(image)
+            (work / "addresses.json").write_text(json.dumps(locations))
             subprocess.run(["flock", "-o", runtime / "trace.lock", "xvfb-run", "-a",
                             "-s", "-screen 0 1024x768x16", sys.executable, __file__,
                             str(work), str(runtime)], check=True, env=env)
@@ -185,7 +311,7 @@ def main():
             if baseline is not None and frames != baseline:
                 raise AssertionError("Connecting dialog pixels differ")
             baseline = frames
-    print("Connecting dialog traces and three settled frames agree")
+    print("Connecting dialog traces and three settled frames agree for", ", ".join(case[0] for case in cases))
 
 
 if __name__ == "__main__":
