@@ -6,6 +6,7 @@
 #include "CDSUpdatedItem.h"
 
 class CDSRect;
+extern ClassRegEntry levelScriptClass;
 
 class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource, public IDSUpdated {
     CGaming* gaming;
@@ -248,6 +249,27 @@ public:
 	// !DECL 0x0041d6e0 BEGIN
 	/* 41D6E0 */ static int OpCreateAnim(CDSScript* script);
 	// !DECL 0x0041d6e0 END
+	// !DECL 0x0047dfa0 BEGIN
+	// Compiler-generated cleanup for levelScriptClass.
+	// !DECL 0x0047dfa0 END
+	// !DECL 0x0047dfb0 BEGIN
+	// Compiler-generated cleanup for levelScriptReferenced.
+	// !DECL 0x0047dfb0 END
+	// !DECL 0x00408f10 BEGIN
+	// Null-preserving CDSObject to IDSReferenced cast.
+	// !DECL 0x00408f10 END
+	// !DECL 0x0047dfc0 BEGIN
+	// Compiler-generated cleanup for levelScriptResource.
+	// !DECL 0x0047dfc0 END
+	// !DECL 0x00422600 BEGIN
+	// Null-preserving CDSObject to IDSResource cast.
+	// !DECL 0x00422600 END
+	// !DECL 0x0047dfd0 BEGIN
+	// Compiler-generated cleanup for levelScriptUpdated.
+	// !DECL 0x0047dfd0 END
+	// !DECL 0x00408f30 BEGIN
+	// Null-preserving CDSObject to IDSUpdated cast.
+	// !DECL 0x00408f30 END
 };
 STATIC_ASSERT(sizeof(CLevelScript) == 0x460);
 

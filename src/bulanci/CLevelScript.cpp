@@ -56,7 +56,27 @@ static int (__cdecl *levelOpcodes[])(CDSScript*) = {
     CLevelScript::OpInsertOpponent, CLevelScript::OpCreateMine,
 };
 STATIC_ASSERT(sizeof(levelOpcodes) / sizeof(levelOpcodes[0]) == 58);
+
 // !PROLOGUE END
+
+// !FUNC 0x0047b410 BEGIN
+ClassRegEntry levelScriptClass(0x7ea, &DAT_004b82dc, CLevelScript::CreateObject);
+// !FUNC 0x0047b410 END
+
+// !FUNC 0x0047b440 BEGIN
+CDSInterfaceLink levelScriptReferenced(&levelScriptClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7c20),
+    CastClassInterface<CLevelScript, IDSReferenced>);
+// !FUNC 0x0047b440 END
+
+// !FUNC 0x0047b470 BEGIN
+CDSInterfaceLink levelScriptResource(&levelScriptClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7f04),
+    CastClassInterface<CLevelScript, IDSResource>);
+// !FUNC 0x0047b470 END
+
+// !FUNC 0x0047b4a0 BEGIN
+CDSInterfaceLink levelScriptUpdated(&levelScriptClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7c40),
+    CastClassInterface<CLevelScript, IDSUpdated>);
+// !FUNC 0x0047b4a0 END
 
 // !FUNC 0x0041f5d0 BEGIN
 /* 41F5D0-41F60B 0003B */
@@ -104,7 +124,7 @@ CLevelScript::CLevelScript() : gaming(0), game(0) {
 // !FUNC 0x00418680 BEGIN
 /* 418680-418686 00006 */
 char** CLevelScript::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3488);
+    return reinterpret_cast<char**>(&levelScriptClass);
 }
 // !FUNC 0x00418680 END
 
@@ -836,3 +856,31 @@ int CLevelScript::OpCreateAnim(CDSScript* script) {
     return reinterpret_cast<int>(anim);
 }
 // !FUNC 0x0041d6e0 END
+
+// !FUNC 0x0047dfa0 BEGIN
+// Compiler-generated cleanup for levelScriptClass.
+// !FUNC 0x0047dfa0 END
+
+// !FUNC 0x0047dfb0 BEGIN
+// Compiler-generated cleanup for levelScriptReferenced.
+// !FUNC 0x0047dfb0 END
+
+// !FUNC 0x00408f10 BEGIN
+// Null-preserving CDSObject to IDSReferenced cast.
+// !FUNC 0x00408f10 END
+
+// !FUNC 0x0047dfc0 BEGIN
+// Compiler-generated cleanup for levelScriptResource.
+// !FUNC 0x0047dfc0 END
+
+// !FUNC 0x00422600 BEGIN
+// Null-preserving CDSObject to IDSResource cast.
+// !FUNC 0x00422600 END
+
+// !FUNC 0x0047dfd0 BEGIN
+// Compiler-generated cleanup for levelScriptUpdated.
+// !FUNC 0x0047dfd0 END
+
+// !FUNC 0x00408f30 BEGIN
+// Null-preserving CDSObject to IDSUpdated cast.
+// !FUNC 0x00408f30 END
