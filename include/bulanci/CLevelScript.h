@@ -6,6 +6,7 @@
 #include "CDSUpdatedItem.h"
 
 class CDSRect;
+class CDynPtrArray;
 extern ClassRegEntry levelScriptClass;
 
 class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource, public IDSUpdated {
@@ -270,6 +271,9 @@ public:
 	// !DECL 0x00408f30 BEGIN
 	// Null-preserving CDSObject to IDSUpdated cast.
 	// !DECL 0x00408f30 END
+	// !DECL 0x0041bab0 BEGIN
+	/* 41BAB0 */ void QueueActiveTimers(CDynPtrArray* queue);
+	// !DECL 0x0041bab0 END
 };
 STATIC_ASSERT(sizeof(CLevelScript) == 0x460);
 

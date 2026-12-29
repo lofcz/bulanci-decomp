@@ -2,6 +2,7 @@
 
 // !PROLOGUE BEGIN
 #include "CGame.h"
+#include "CGameView.h"
 #include "CGaming.h"
 #include "CAnim.h"
 #include "CBulanek.h"
@@ -922,3 +923,15 @@ void CGaming::SpawnRandomPickup() {
     }
 }
 // !FUNC 0x0041e350 END
+
+// !FUNC 0x0041bab0 BEGIN
+/* 41BAB0-41BAFB 0004B */
+void CLevelScript::QueueActiveTimers(CDynPtrArray* queue) {
+    uint count = BeginTimerScan();
+    while (count) {
+        EventSlot* slot = Scheduler_GetEventSlot(--count);
+        if (slot && !(slot->flags & EventSlot::Suspended))
+            PauseEntry::Append(queue, PauseEntry::Timer, slot);
+    }
+}
+// !FUNC 0x0041bab0 END
