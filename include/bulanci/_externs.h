@@ -1297,7 +1297,7 @@ extern unsigned char PTR_DAT_004af100;
 extern unsigned char PTR_DAT_004af368;
 extern unsigned char PTR_DAT_004af840;
 extern const wchar_t* PTR_DAT_004afca0;
-extern unsigned char PTR_DAT_004afca4;
+extern const wchar_t* PTR_DAT_004afca4;
 extern unsigned char PTR_DAT_004afce0;
 extern unsigned char PTR_DAT_004afd18;
 extern unsigned char PTR_DAT_004afd3c;

@@ -150,6 +150,7 @@ DECLARATIONS = {
     "PTR_u_Windowed_004afc9c": "const wchar_t* PTR_u_Windowed_004afc9c",
     # Default window class name, palette lengths and display bit depths.
     "PTR_DAT_004afca0": "const wchar_t* PTR_DAT_004afca0",
+    "PTR_DAT_004afca4": "const wchar_t* PTR_DAT_004afca4",
     "DAT_004b0030": "int DAT_004b0030[]",
     "DAT_004b0050": "unsigned int DAT_004b0050[]",
     # Elapsed and starting ticks initialized in CDSApp at 42E770.
