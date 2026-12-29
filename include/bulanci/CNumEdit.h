@@ -33,9 +33,6 @@ public:
 	// !DECL 0x00407e00 BEGIN
 	/* 407E00 */ void CNumEdit_LoadValue(const int* source);
 	// !DECL 0x00407e00 END
-	// !DECL 0x0042d2f0 BEGIN
-	/* 42D2F0 */ int CNumEdit_ParseDecimalValue();
-	// !DECL 0x0042d2f0 END
 	// !DECL 0x00448ed6 BEGIN
 	/* 448ED6 */ static int CNumEdit_ParseWideDigits(wchar_t* text);
 	// !DECL 0x00448ed6 END

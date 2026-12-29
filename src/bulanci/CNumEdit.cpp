@@ -59,11 +59,6 @@ void CNumEdit::CNumEdit_LoadValue(const int* source) {
 }
 // !FUNC 0x00407e00 END
 
-// !FUNC 0x0042d2f0 BEGIN
-/* 42D2F0-42D303 00013 */
-int CNumEdit::CNumEdit_ParseDecimalValue() { STUB_BODY(); return 0; }
-// !FUNC 0x0042d2f0 END
-
 // !FUNC 0x00448ed6 BEGIN
 /* 448ED6-448EE7 00011 */
 int CNumEdit::CNumEdit_ParseWideDigits(wchar_t* text) { STUB_BODY(); return 0; }
