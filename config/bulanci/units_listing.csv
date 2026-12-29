@@ -18,7 +18,8 @@ CRadio,CRadio
 CStaticText,CStaticText
 CWindow,CWindow
 CButton,CButton
-CScroller,CScroller,CListViewer
+CScroller,CScroller
+CListViewer,CListViewer
 CItemInfo,CItemInfo
 CListBoxItem,CListBoxItem
 CListBox,CListBox

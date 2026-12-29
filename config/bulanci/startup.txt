@@ -5,6 +5,7 @@ CStaticText.obj
 CWindow.obj
 CButton.obj
 CScroller.obj
+CListViewer.obj
 CItemInfo.obj
 CListBoxItem.obj
 CListBox.obj
