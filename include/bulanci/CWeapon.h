@@ -19,6 +19,8 @@ class CWeapon : public CDSObject, public ODSImage {
 	CDSImage::RasterRef secondaryImage;
 
 public:
+	// 481EF8 points to the shared return-this method at 434B10.
+	virtual CDSObject* GetOwner() { return this; }
 	// !DECL 0x00416750 BEGIN
 	/* 416750 */ virtual void ReleaseObject();
 	// !DECL 0x00416750 END
