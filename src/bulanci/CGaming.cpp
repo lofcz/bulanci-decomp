@@ -614,8 +614,29 @@ void CGaming::UnregisterAndRemoveObject(CGameView* entity) {
 // !FUNC 0x00419ca0 END
 
 // !FUNC 0x00419d60 BEGIN
-void CGaming::ShowCountdown(ushort) { STUB_BODY(); }
+/* 419D60-419E3A 000DA */
+void CGaming::ShowCountdown(ushort seconds) {
+    if (seconds >= 1 && seconds <= 5)
+        CDSAudioPlayer::PlayAndRelease(
+            CDSAudioBank::TriggerBankSample(1, 0, 18, 0, 0, true), false);
+    CDsString text;
+    text.Assign(seconds);
+    if (scorePanel)
+        scorePanel->SetRoundTimerText(text);
+    if (!game->config.firstLocalPlayer) {
+        game->SendCountdown(seconds);
+        if (!seconds)
+            PostEvent(0x100, 0x80cc, 1, 0);
+    }
+}
 // !FUNC 0x00419d60 END
+
+// !FUNC 0x0041f210 BEGIN
+/* 41F210-41F229 00019 */
+void CGaming::EquipPlayerWeapon(uchar slot, uchar kind) {
+    static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(slot))->EquipWeapon(kind);
+}
+// !FUNC 0x0041f210 END
 
 // !FUNC 0x00419d20 BEGIN
 /* 419D20-419D60 00040 */

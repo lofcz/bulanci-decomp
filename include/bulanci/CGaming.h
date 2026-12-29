@@ -62,6 +62,9 @@ public:
     // !DECL 0x00419d60 BEGIN
     /* 419D60 */ void ShowCountdown(ushort seconds);
     // !DECL 0x00419d60 END
+    // !DECL 0x0041f210 BEGIN
+    /* 41F210 */ void EquipPlayerWeapon(uchar slot, uchar kind);
+    // !DECL 0x0041f210 END
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
 	// !DECL 0x00417fb0 BEGIN
