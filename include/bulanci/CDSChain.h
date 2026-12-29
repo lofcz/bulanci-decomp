@@ -22,9 +22,6 @@ public:
 	// !DECL 0x0042f920 BEGIN
 	/* 42F920 */ CDSChained* GetNext(CDSChained* current);
 	// !DECL 0x0042f920 END
-	// !DECL 0x004011f0 BEGIN
-	/* 4011F0 */ uchar* CDSChain_GetClassTable();
-	// !DECL 0x004011f0 END
 	// !DECL 0x00401200 BEGIN
 	/* 401200 */ uchar* CDSChain_Referenced_GetClassTable();
 	// !DECL 0x00401200 END
@@ -59,6 +56,15 @@ public:
 	// !DECL 0x0042f940 BEGIN
 	/* 42F940 */ void RemoveListNode(CDSChained* node, bool release);
 	// !DECL 0x0042f940 END
+	// !DECL 0x0042f980 BEGIN
+	/* 42F980 */ void Prepend(CDSChained* node);
+	// !DECL 0x0042f980 END
+	// !DECL 0x0042f9b0 BEGIN
+	/* 42F9B0 */ void Append(CDSChained* node);
+	// !DECL 0x0042f9b0 END
+	// !DECL 0x0042f9d0 BEGIN
+	/* 42F9D0 */ void InsertBefore(CDSChained* node, CDSChained* anchor);
+	// !DECL 0x0042f9d0 END
 	// !DECL 0x0042fa20 BEGIN
 	/* 42FA20 */ void MoveAfter(CDSChained* node, CDSChained* anchor);
 	// !DECL 0x0042fa20 END
@@ -68,6 +74,9 @@ public:
 	// !DECL 0x0042fab0 BEGIN
 	/* 42FAB0 */ void ClearChildren(bool release);
 	// !DECL 0x0042fab0 END
+	// !DECL 0x0042fae0 BEGIN
+	/* 42FAE0 */ void Sort(int (__cdecl *compare)(const void*, const void*));
+	// !DECL 0x0042fae0 END
 };
 
 #endif

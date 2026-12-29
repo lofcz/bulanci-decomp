@@ -3,12 +3,15 @@
 // !PROLOGUE BEGIN
 #include "_Globals.h"
 #include "CDSSimpleException.h"
+#include "IDSStreamable.h"
+extern "C" void __cdecl qsort(void* data, size_t count, size_t size,
+                             int (__cdecl *compare)(const void*, const void*));
 STATIC_ASSERT(sizeof(CDSChain) == 0x14);
 // !PROLOGUE END
 
 // !FUNC 0x004011f0 BEGIN
 /* 4011F0-4011F6 00006 */
-uchar* CDSChain::CDSChain_GetClassTable() {
+uchar* IDSStreamable::GetInterfaceTypeInfo() {
     return reinterpret_cast<uchar*>(&DAT_004b7cd8);
 }
 // !FUNC 0x004011f0 END
@@ -199,6 +202,42 @@ void CDSChain::RemoveListNode(CDSChained* node, bool release) {
 }
 // !FUNC 0x0042f940 END
 
+// !FUNC 0x0042f980 BEGIN
+/* 42F980-42F9A6 00026 */
+void CDSChain::Prepend(CDSChained* node) {
+    ReleaseIndex();
+    ++count;
+    node->InsertAfter(last);
+    if (!last)
+        last = node;
+}
+// !FUNC 0x0042f980 END
+
+// !FUNC 0x0042f9b0 BEGIN
+/* 42F9B0-42F9D0 00020 */
+void CDSChain::Append(CDSChained* node) {
+    ReleaseIndex();
+    ++count;
+    node->InsertAfter(last);
+    last = node;
+}
+// !FUNC 0x0042f9b0 END
+
+// !FUNC 0x0042f9d0 BEGIN
+/* 42F9D0-42FA1D 0004D */
+void CDSChain::InsertBefore(CDSChained* node, CDSChained* anchor) {
+    if (!anchor) {
+        Append(node);
+    } else if (anchor == GetFirst()) {
+        Prepend(node);
+    } else {
+        ReleaseIndex();
+        ++count;
+        node->InsertBefore(anchor);
+    }
+}
+// !FUNC 0x0042f9d0 END
+
 // !FUNC 0x0042fa20 BEGIN
 /* 42FA20-42FA44 00024 */
 void CDSChain::MoveAfter(CDSChained* node, CDSChained* anchor) {
@@ -226,4 +265,24 @@ void CDSChain::ClearChildren(bool release) {
         RemoveListNode(last, release);
 }
 // !FUNC 0x0042fab0 END
+
+// !FUNC 0x0042fae0 BEGIN
+/* 42FAE0-42FB67 00087 */
+void CDSChain::Sort(int (__cdecl *compare)(const void*, const void*)) {
+    if (count > 1) {
+        _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
+        CDSChained** nodes = static_cast<CDSChained**>(
+            allocator->Runtime_MallocOrThrow(count * sizeof(CDSChained*)));
+        CDSChained* node = GetFirst();
+        int length = 0;
+        for (; node; node = GetNext(node))
+            nodes[length++] = node;
+        qsort(nodes, count, sizeof(CDSChained*), compare);
+        ClearChildren(false);
+        while (length)
+            Prepend(nodes[--length]);
+        allocator->Runtime_Free(nodes);
+    }
+}
+// !FUNC 0x0042fae0 END
 

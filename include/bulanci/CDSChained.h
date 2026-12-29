@@ -16,6 +16,8 @@ protected:
 	}
 
 public:
+	virtual void ReleaseObject();
+	virtual CDSObject* GetOwner();
 	virtual void Deserialize(IDSStream* stream);
 	virtual void Serialize(IDSStream* stream);
 	// !DECL 0x004032c0 BEGIN
