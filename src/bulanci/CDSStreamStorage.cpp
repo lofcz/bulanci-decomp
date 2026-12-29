@@ -1,4 +1,5 @@
 #include "CDSStreamStorage.h"
+#include "GameText.h"
 
 // !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
@@ -144,7 +145,7 @@ CDSObject* CDSStreamStorage::LoadEntry(CDSStrmResInfo* info, IDSStorage* storage
     source->ReadBytes(&classId, sizeof(classId));
     if (classId != info->classId)
         CDSSimpleException::CDSSimpleException_Throw(
-            CDSSimpleException::InvalidFormat, CDSSimpleException::BadFileFormat);
+            CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
     CDSObject* resource = info->LoadResource(source,
         info->GetStreamOffset() + dataOffset + sizeof(classId), info->GetStoredSize(), storage);
     if (--loader->depth)

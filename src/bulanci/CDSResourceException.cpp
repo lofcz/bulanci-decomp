@@ -1,4 +1,5 @@
 #include "CDSResourceException.h"
+#include "GameText.h"
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047d140 BEGIN
@@ -26,7 +27,7 @@ ClassRegEntry* CDSResourceException::GetObjectClassTable() {
 // !FUNC 0x00434440 END
 
 // !FUNC 0x004344a0 BEGIN
-CDSResourceException::CDSResourceException() : CDSException(ErrorCode, MessageIndex, true) {
+CDSResourceException::CDSResourceException() : CDSException(ErrorCode, GameText::ResourceNotFound, true) {
 }
 // !FUNC 0x004344a0 END
 
@@ -41,7 +42,7 @@ void* CDSResourceException::CreateObject() {
 
 // !FUNC 0x00434400 BEGIN
 CDSResourceException::CDSResourceException(uint key)
-    : CDSException(ErrorCode, MessageIndex, true) {
+    : CDSException(ErrorCode, GameText::ResourceNotFound, true) {
     resourceKey = key;
 }
 // !FUNC 0x00434400 END

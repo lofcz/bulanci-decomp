@@ -1,4 +1,5 @@
 #include "CDSMemQueue.h"
+#include "GameText.h"
 
 // !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
@@ -38,7 +39,7 @@ void CDSMemQueue::Read(void* destination, int length) {
     try {
         if (used < length)
             CDSSimpleException::CDSSimpleException_Throw(
-                CDSSimpleException::QueueUnderflow, CDSSimpleException::Underflow);
+                CDSSimpleException::QueueUnderflow, GameText::QueueUnderflow);
         uchar* output = static_cast<uchar*>(destination);
         while (length) {
             int contiguous = capacity - readIndex;
@@ -67,7 +68,7 @@ void CDSMemQueue::Skip(int length) {
     try {
         if (used < length)
             CDSSimpleException::CDSSimpleException_Throw(
-                CDSSimpleException::QueueUnderflow, CDSSimpleException::Underflow);
+                CDSSimpleException::QueueUnderflow, GameText::QueueUnderflow);
         readIndex += length;
         used -= length;
         if (readIndex >= capacity)
@@ -96,7 +97,7 @@ void CDSMemQueue::Resize(int minimum) {
         return;
     if (!growth)
         CDSSimpleException::CDSSimpleException_Throw(
-            CDSSimpleException::QueueOverflow, CDSSimpleException::Overflow);
+            CDSSimpleException::QueueOverflow, GameText::QueueOverflow);
     int nextCapacity = (minimum + growth - 1) / growth * growth;
     if (used && writeIndex <= readIndex) {
         CDSHeapBuffer replacement(nextCapacity);

@@ -1,4 +1,5 @@
 #include "CDSStreams.h"
+#include "GameText.h"
 
 // !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
@@ -66,7 +67,7 @@ void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback pr
         state.copied = 0;
         if (!progress(&state, context))
             CDSSimpleException::CDSSimpleException_Throw(
-                CDSSimpleException::Cancelled, CDSSimpleException::OperationCancelled);
+                CDSSimpleException::Cancelled, GameText::OperationCancelled);
     }
     while (size) {
         uint count = size > sizeof(buffer) ? sizeof(buffer) : static_cast<uint>(size);
@@ -77,7 +78,7 @@ void IDSStream::CopyBulk64(IDSStream* source, longlong size, ProgressCallback pr
             state.copied += count;
             if (!progress(&state, context))
                 CDSSimpleException::CDSSimpleException_Throw(
-                    CDSSimpleException::Cancelled, CDSSimpleException::OperationCancelled);
+                    CDSSimpleException::Cancelled, GameText::OperationCancelled);
         }
     }
 }

@@ -5,7 +5,7 @@
 #include "CDsString.h"
 
 class CDSStreamException : public CDSException {
-    enum { ErrorCode = 5, MessageIndex = 7 };
+    enum { ErrorCode = 5 };
 
     CDsString formattedMessage;
     CDsString systemMessage;

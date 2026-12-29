@@ -1,4 +1,5 @@
 #include "CDSStreamException.h"
+#include "GameText.h"
 #include "CDSClassRegistry.h"
 #include "IDSStream.h"
 
@@ -23,7 +24,7 @@ ClassRegEntry* CDSStreamException::GetObjectClassTable() {
 
 // !FUNC 0x004300f0 BEGIN
 CDSStreamException::CDSStreamException(uint operation, IDSStream* stream)
-    : CDSException(ErrorCode, MessageIndex, true) {
+    : CDSException(ErrorCode, GameText::FileError, true) {
     this->operation = operation;
     lastError = GetLastError();
     streamName = stream->GetStreamName();
@@ -32,7 +33,7 @@ CDSStreamException::CDSStreamException(uint operation, IDSStream* stream)
 
 // !FUNC 0x004301b0 BEGIN
 CDSStreamException::CDSStreamException(uint operation, IDSStream* stream, DWORD error)
-    : CDSException(ErrorCode, MessageIndex, true) {
+    : CDSException(ErrorCode, GameText::FileError, true) {
     this->operation = operation;
     lastError = error;
     streamName = stream->GetStreamName();

@@ -1,4 +1,5 @@
 #include "CDSStreams.h"
+#include "GameText.h"
 
 // !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
@@ -88,7 +89,7 @@ void CDSEasyMemStream::CDSEasyMemStream_EnsureCapacity(int required) {
         return;
     if (growth == FixedCapacity)
         CDSSimpleException::CDSSimpleException_Throw(
-            CDSSimpleException::QueueOverflow, CDSSimpleException::Overflow);
+            CDSSimpleException::QueueOverflow, GameText::QueueOverflow);
     int newCapacity = (required + growth - 1) / growth * growth;
     if (!bufferStart) {
         buffer.resize(newCapacity);

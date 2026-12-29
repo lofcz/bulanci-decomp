@@ -5,7 +5,7 @@
 #include "CDsString.h"
 
 class CDSResourceException : public CDSException {
-    enum { ErrorCode = 6, MessageIndex = 8 };
+    enum { ErrorCode = 6 };
 
     uint resourceKey;
     CDsString message;
