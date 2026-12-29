@@ -17,7 +17,7 @@ protected:
     int maxLength;
     bool showCaret;
     bool insertMode;
-    ViewRect caretBounds;
+    CDSRect caretBounds;
     int caretPosition;
 public:
     const CDsString& Text() const { return text; }
