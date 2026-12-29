@@ -26,7 +26,7 @@ extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE previous, char* c
 class CBulanci : public CDSApp {
 	friend class CLevelScript;
 	friend class CDSAudioBank;
-	friend class CHistoryDlg;
+	friend class CGaming;
 	CMenu* menu;
 	CGame game;
 	uint cursor;
