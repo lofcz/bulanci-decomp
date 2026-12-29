@@ -2,9 +2,61 @@
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
+#include "CDSEasyMemStream.h"
+#include "CDSGZipStream.h"
+#include "CDSSimpleException.h"
+#include "CDSException.h"
+#include "IDSStream.h"
+
+CBulanci::CBulanci(const CBulanci& other) : m_ptr(0) {
+	*this = other;
+}
+
+CBulanci& CBulanci::operator=(const CBulanci& other) {
+	if (this != &other)
+		reinterpret_cast<_Globals*>(this)->CDsStringAssignFromHandle(
+		    reinterpret_cast<uint*>(const_cast<CBulanci*>(&other)));
+	return *this;
+}
 
 CBulanci::~CBulanci() {
-	reinterpret_cast<_Globals*>(this)->CDsStringReleaseHeader(this);
+	if (m_ptr)
+		reinterpret_cast<_Globals*>(reinterpret_cast<StringHeader*>(m_ptr) - 1)->CDsStringReleaseHeader();
+}
+
+namespace BulanciRegistry {
+Key::Key() {
+	const uint localMachine = 0x80000002;
+	const uint allAccess = 0xf003f;
+	short* subkey = *reinterpret_cast<short**>(&PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000);
+	reinterpret_cast<_Globals*>(this)->CDSRegKey_ctor(localMachine, subkey, allAccess);
+}
+
+Key::~Key() {
+	if (handle)
+		reinterpret_cast<_Globals*>(this)->CDSRegKey_CloseKey();
+}
+
+MemoryStream::MemoryStream() {
+	reinterpret_cast<CDSEasyMemStream*>(this)->CDSEasyMemStream_ctor(
+	    reinterpret_cast<uchar*>(0x1000), 0x800);
+}
+
+MemoryStream::~MemoryStream() {
+	reinterpret_cast<CDSEasyMemStream*>(this)->CDSEasyMemStream_dtor();
+}
+
+GZipStream::GZipStream(IDSStream* source) {
+	reinterpret_cast<CBulanci*>(this)->CDSGZipStream_Ctor(source, 0);
+}
+
+GZipStream::~GZipStream() {
+	reinterpret_cast<CDSGZipStream*>(this)->CDSGZipStream_dtor();
+}
+
+void GZipStream::read(void* data, uint size) {
+	reinterpret_cast<CDSGZipStream*>(stream())->ReadBytes(data, size);
+}
 }
 // !PROLOGUE END
 
@@ -207,7 +259,7 @@ void CBulanci::CBulanci_BuildLevelResourceTable(CDSChain_full* param_1) { STUB_B
 
 // !FUNC 0x0040a290 BEGIN
 /* 40A290-40A374 000E4 */
-void CBulanci::CBulanci_InstallFactoryDefaults(uchar* param_1) { STUB_BODY(); }
+void CBulanci::CBulanci_InstallFactoryDefaults() { STUB_BODY(); }
 // !FUNC 0x0040a290 END
 
 
@@ -562,7 +614,7 @@ void* CBulanci::CBulanci_FormatPathPair(short* param_1, short* param_2) { STUB_B
 
 // !FUNC 0x0042e2f0 BEGIN
 /* 42E2F0-42E3FE 0010E */
-uchar CBulanci::CDsString_ReadNarrowLengthPrefixedFromStream(int* param_1) { STUB_BODY(); return 0; }
+uchar CBulanci::CDsString_ReadNarrowLengthPrefixedFromStream(IDSStream* stream) { STUB_BODY(); return 0; }
 // !FUNC 0x0042e2f0 END
 
 // !FUNC 0x0042e400 BEGIN
@@ -637,7 +689,7 @@ void CBulanci::CDSGZipStream_Open(int* param_1, int param_2) { STUB_BODY(); }
 
 // !FUNC 0x00435960 BEGIN
 /* 435960-4359F3 00093 */
-CDSGZipStream* CBulanci::CDSGZipStream_Ctor(int* param_1, uint param_2) { STUB_BODY(); return 0; }
+CDSGZipStream* CBulanci::CDSGZipStream_Ctor(IDSStream* stream, uint mode) { STUB_BODY(); return 0; }
 // !FUNC 0x00435960 END
 
 // !FUNC 0x004359f3 BEGIN
@@ -662,13 +714,9 @@ uchar CBulanci::RegWriteBinaryStream(uint param_1, int* param_2) { STUB_BODY(); 
 
 // !FUNC 0x00438160 BEGIN
 /* 438160-4382BA 0015A */
-uchar CBulanci::RegQueryBinaryStream(int param_1, int* param_2) { STUB_BODY(); return 0; }
+uchar CBulanci::RegQueryBinaryStream(short* name, IDSStream* stream) { STUB_BODY(); return 0; }
 // !FUNC 0x00438160 END
 
-// !FUNC 0x00438340 BEGIN
-/* 438340-438343 00003 */
-uchar CBulanci::CDSView_NoOpStub() { STUB_BODY(); return 0; }
-// !FUNC 0x00438340 END
 
 // !FUNC 0x00438f80 BEGIN
 /* 438F80-438F83 00003 */
@@ -702,37 +750,56 @@ void CBulanci::_qsort(void* param_1, size_t param_2, size_t param_3, _PtFuncComp
 wchar_t* CBulanci::_wcsrchr(wchar_t* param_1, wchar_t param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x0044877d END
 
-// !FUNC 0x0042bf40 BEGIN
-/* 42BF40-42BFB9 00079 */
-uchar CBulanci::CDSView::UpdateScreenCoordinates(char param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042bf40 END
 
 
 // !FUNC 0x0040a440 BEGIN
-/* 40A440-40A62E — CDSChain_LoadConfigFromRegistry(CDSChain_full *this).
-   Spec: ghidra_analysis/engine/struct_recovery/CDSChain_LoadConfigFromRegistry.md */
 void CBulanci::CDSChain_LoadConfigFromRegistry() {
-	auto* chain = reinterpret_cast<uchar*>(this);
+	CDSChain_full& config = *reinterpret_cast<CDSChain_full*>(this);
+	const uchar signature = 0xb4;
 	try {
-		LoadConfigFromRegistryBody(chain);
-	} catch (...) {
-		/* @0x0040a62f — original: virtual release on stack CDSGZipStream* @ [EBP+0x48] */
-		CBulanci::CBulanci_InstallFactoryDefaults(chain);
-		chain[kOffField78] = 1;
-		_Globals::CDSAudio_SetPanPreview(*reinterpret_cast<int*>(chain + kOffPanBinding));
+		BulanciRegistry::Key key;
+		BulanciRegistry::MemoryStream memory;
+		reinterpret_cast<CBulanci*>(&key)->RegQueryBinaryStream(
+		    *reinterpret_cast<short**>(&PTR_u_Config_004ae5e8), memory.stream());
+		BulanciRegistry::GZipStream gzip(memory.stream());
+		gzip.read(&config.signature, 1);
+		if (config.signature != signature)
+			CDSSimpleException::CDSSimpleException_Throw(9, 0xb);
+
+		uchar count;
+		gzip.read(&count, 1);
+		while (count--) {
+			uchar* profile = static_cast<uchar*>(_Globals::OperatorNewWithBadAlloc(6));
+			gzip.read(profile, 6);
+			reinterpret_cast<_Globals*>(&config.profiles)->CIntListInsertSortedOrAppend(
+			    reinterpret_cast<int>(profile), 0, 1);
+		}
+
+		for (uint i = 0; i < 6; ++i) {
+			CDSChain_full::Binding& binding = config.bindings[i];
+			gzip.read(&binding.primary, 1);
+			gzip.read(&binding.secondary, 1);
+			binding.label.CDsString_ReadNarrowLengthPrefixedFromStream(gzip.stream());
+		}
+
+		gzip.read(&config.options, sizeof(config.options));
+		gzip.read(config.optionBlock, sizeof(config.optionBlock));
+		gzip.read(&config.panBinding, sizeof(config.panBinding));
+		gzip.read(&config.reservedAudio[0], sizeof(int));
+		gzip.read(&config.reservedAudio[1], sizeof(int));
+		config.configTail.CDsString_ReadNarrowLengthPrefixedFromStream(gzip.stream());
+		config.hydrated = 1;
+		config.chain.vtable->load(&config.chain, gzip.stream());
+		config.signature = signature;
+		config.committed = 1;
+	} catch (CDSException* error) {
+		reinterpret_cast<CDSObject::VirtualBase*>(error)->ReleaseObject();
+		CBulanci_InstallFactoryDefaults();
+		config.hydrated = 1;
 	}
+	_Globals::CDSAudio_SetPanPreview(config.panBinding);
 }
 // !FUNC 0x0040a440 END
-
-// !FUNC 0x0040a62f BEGIN
-/* 40A62F-40A64D 0001E */
-uchar* CBulanci::Catch_0040a62f() { STUB_BODY(); return 0; }
-// !FUNC 0x0040a62f END
-
-// !FUNC 0x0040a650 BEGIN
-/* 40A650-40A671 00021 */
-void CBulanci::CDSChain_LoadConfigFromRegistry_finally() { STUB_BODY(); }
-// !FUNC 0x0040a650 END
 
 // !FUNC 0x0042a210 BEGIN
 /* 42A210-42A324 00114 */

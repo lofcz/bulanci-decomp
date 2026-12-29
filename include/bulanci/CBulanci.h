@@ -3,19 +3,22 @@
 
 #include <globals.h>
 
-/* Forward declarations of types referenced by parameter / return
- * positions but not (yet) defined in this project. Stubs only use
- * pointers so a struct forward-decl is enough. */
-struct _PtFuncCompare;
+class IDSStream;
 
 class CBulanci {
 public:
+	struct StringHeader {
+		int length;
+		int capacity;
+		int references;
+	};
 	uint* m_ptr;
 
 	CBulanci() : m_ptr(0) {}
-	CBulanci(short* param_1) {
-		m_ptr = 0;
-		CDsStringAssignFromLiteral(param_1);
+	CBulanci(const CBulanci& other);
+	CBulanci& operator=(const CBulanci& other);
+	CBulanci(short* literal) : m_ptr(0) {
+		CDsStringAssignFromLiteral(literal);
 	}
 	~CBulanci();
 
@@ -131,7 +134,7 @@ public:
 	/* 40A0B0 */ void CBulanci_BuildLevelResourceTable(CDSChain_full* param_1);
 	// !DECL 0x0040a0b0 END
 	// !DECL 0x0040a290 BEGIN
-	/* 40A290 */ void CBulanci_InstallFactoryDefaults(uchar* param_1);
+	/* 40A290 */ void CBulanci_InstallFactoryDefaults();
 	// !DECL 0x0040a290 END
 	// !DECL 0x0040abc0 BEGIN
 	/* 40ABC0 */ uchar CLoadingLevel_SetProgress(uint param_1, uint param_2);
@@ -332,7 +335,7 @@ public:
 	/* 42E230 */ void* CBulanci_FormatPathPair(short* param_1, short* param_2);
 	// !DECL 0x0042e230 END
 	// !DECL 0x0042e2f0 BEGIN
-	/* 42E2F0 */ uchar CDsString_ReadNarrowLengthPrefixedFromStream(int* param_1);
+	/* 42E2F0 */ uchar CDsString_ReadNarrowLengthPrefixedFromStream(IDSStream* stream);
 	// !DECL 0x0042e2f0 END
 	// !DECL 0x0042e400 BEGIN
 	/* 42E400 */ uchar CDsString_WriteNarrowLengthPrefixedToStream(int* param_1);
@@ -374,7 +377,7 @@ public:
 	/* 4356E0 */ void CDSGZipStream_Open(int* param_1, int param_2);
 	// !DECL 0x004356e0 END
 	// !DECL 0x00435960 BEGIN
-	/* 435960 */ CDSGZipStream* CDSGZipStream_Ctor(int* param_1, uint param_2);
+	/* 435960 */ CDSGZipStream* CDSGZipStream_Ctor(IDSStream* stream, uint mode);
 	// !DECL 0x00435960 END
 	// !DECL 0x004359f3 BEGIN
 	/* 4359F3 */ uchar Catch_004359f3();
@@ -389,11 +392,8 @@ public:
 	/* 437FE0 */ uchar RegWriteBinaryStream(uint param_1, int* param_2);
 	// !DECL 0x00437fe0 END
 	// !DECL 0x00438160 BEGIN
-	/* 438160 */ uchar RegQueryBinaryStream(int param_1, int* param_2);
+	/* 438160 */ uchar RegQueryBinaryStream(short* name, IDSStream* stream);
 	// !DECL 0x00438160 END
-	// !DECL 0x00438340 BEGIN
-	/* 438340 */ uchar CDSView_NoOpStub();
-	// !DECL 0x00438340 END
 	// !DECL 0x00438f80 BEGIN
 	/* 438F80 */ uchar CDSView_EmptyHook27();
 	// !DECL 0x00438f80 END
@@ -414,14 +414,8 @@ public:
 	// !DECL 0x0044877d END
 
 	// !DECL 0x0040a440 BEGIN
-	/* 40A440 */ void CDSChain_LoadConfigFromRegistry(CDSChain_full* param_1);
+	/* 40A440 */ void CDSChain_LoadConfigFromRegistry();
 	// !DECL 0x0040a440 END
-	// !DECL 0x0040a62f BEGIN
-	/* 40A62F */ uchar* Catch_0040a62f();
-	// !DECL 0x0040a62f END
-	// !DECL 0x0040a650 BEGIN
-	/* 40A650 */ static void CDSChain_LoadConfigFromRegistry_finally();
-	// !DECL 0x0040a650 END
 	// !DECL 0x0042a210 BEGIN
 	/* 42A210 */ void CDSApp_OnCreate();
 	// !DECL 0x0042a210 END
@@ -430,12 +424,110 @@ public:
 	// !DECL 0x0042a550 END
 };
 
+STATIC_ASSERT(sizeof(CBulanci) == 4);
+STATIC_ASSERT(sizeof(CBulanci::StringHeader) == 12);
 
-class CDSView {
+namespace BulanciRegistry {
+	struct Key {
+		uint handle;
+		CBulanci path;
+
+		Key();
+		~Key();
+	private:
+		Key(const Key&);
+		Key& operator=(const Key&);
+	};
+
+	struct StreamBase {
+		const void* objectVtable;
+		const void* referencedVtable;
+		int references;
+		const void* streamVtable;
+		uint flags;
+
+		IDSStream* stream() { return reinterpret_cast<IDSStream*>(&streamVtable); }
+	protected:
+		StreamBase() {}
+	private:
+		StreamBase(const StreamBase&);
+		StreamBase& operator=(const StreamBase&);
+	};
+
+	struct MemoryStream : StreamBase {
+		uint cursor;
+		uint size;
+		uint capacity;
+		uint growth;
+		uint ringOffset;
+		uchar* buffer;
+
+		MemoryStream();
+		~MemoryStream();
+	};
+
+	struct GZipStream : StreamBase {
+		const void* filterVtable;
+		uint state[12];
+
+		explicit GZipStream(IDSStream* source);
+		~GZipStream();
+		void read(void* data, uint size);
+	};
+
+	STATIC_ASSERT(sizeof(Key) == 8);
+	STATIC_ASSERT(sizeof(MemoryStream) == 0x2c);
+	STATIC_ASSERT(sizeof(GZipStream) == 0x48);
+}
+
+#pragma pack(push, 1)
+class CDSChain_full {
 public:
-	// !DECL 0x0042bf40 BEGIN
-	/* 42BF40 */ uchar UpdateScreenCoordinates(char param_1);
-	// !DECL 0x0042bf40 END
+	struct Binding {
+		uchar primary;
+		uchar secondary;
+		CBulanci label;
+	};
+
+	struct List {
+		void** data;
+		uint capacity;
+		uint count;
+	};
+
+	struct Chain {
+		struct Vtable {
+			void* interfaceMethods[4];
+			void (__thiscall *load)(Chain*, IDSStream*);
+		};
+		const Vtable* vtable;
+		void* firstChild;
+		void* heap;
+		uint childCount;
+	};
+
+	uint localPlayerId;
+	uchar signature;
+	uchar reserved[8];
+	Binding bindings[6];
+	uint options;
+	List levels;
+	uint profileCapacity;
+	CBulanci configTail;
+	int panBinding;
+	int reservedAudio[2];
+	uchar committed;
+	uchar optionBlock[14];
+	const void* referencedVtable;
+	Chain chain;
+	uchar hydrated;
+	List profiles;
+	uint profileGrowth;
+	uchar padding[27];
 };
+#pragma pack(pop)
+
+STATIC_ASSERT(sizeof(CDSChain_full::Binding) == 6);
+STATIC_ASSERT(sizeof(CDSChain_full) == 0xa4);
 
 #endif
