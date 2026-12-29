@@ -29,7 +29,7 @@ public:
 	/* 4014B0 */ short** CBulanci_DirEnumCtx_FormatCurrentPath(short** param_1);
 	// !DECL 0x004014b0 END
 	// !DECL 0x00401970 BEGIN
-	/* 401970 */ void CBulanci_SetCmdLine(uchar param_1, void* param_2);
+	/* 401970 */ void SetCommandLine(const wchar_t*);
 	// !DECL 0x00401970 END
 	// !DECL 0x00401be0 BEGIN
 	/* 401BE0 */ void CBulanci_StartGameAndShowPostMatchScore(uchar param_1);
@@ -89,7 +89,7 @@ public:
 	/* 402B20 */ uchar CBulanci_OnCreate(uint param_1);
 	// !DECL 0x00402b20 END
 	// !DECL 0x00402bc0 BEGIN
-	/* 402BC0 */ uchar CBulanci_ReleaseAudioBank(CDSPtrSlotVec* param_1);
+	/* 402BC0 */ void ReleaseResourceBank(CDSPtrSlotVec* bank);
 	// !DECL 0x00402bc0 END
 	// !DECL 0x00402c30 BEGIN
 	/* 402C30 */ uchar CBulanci_dtor(uchar param_1);

@@ -8,6 +8,8 @@
 #include "CDSException.h"
 #include "IDSStream.h"
 
+extern "C" __declspec(dllimport) wchar_t* __stdcall GetCommandLineW();
+
 namespace BulanciRegistry {
 Key::Key() {
 	const uint localMachine = 0x80000002;
@@ -47,7 +49,12 @@ short** CBulanci::CBulanci_DirEnumCtx_FormatCurrentPath(short** param_1) { STUB_
 
 // !FUNC 0x00401970 BEGIN
 /* 401970-401A02 00092 */
-void CBulanci::CBulanci_SetCmdLine(uchar param_1, void* param_2) { STUB_BODY(); }
+void CBulanci::SetCommandLine(const wchar_t*) {
+    commandLine.Assign(GetCommandLineW());
+    int quote = commandLine.FindLast(L'"', -1);
+    if (quote > 0)
+        commandLine = commandLine.Substring(quote + 2, -1);
+}
 // !FUNC 0x00401970 END
 
 // !FUNC 0x00401be0 BEGIN
@@ -162,7 +169,17 @@ uchar CBulanci::CBulanci_OnCreate(uint param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00402bc0 BEGIN
 /* 402BC0-402C2D 0006D */
-uchar CBulanci::CBulanci_ReleaseAudioBank(CDSPtrSlotVec* param_1) { STUB_BODY(); return 0; }
+void CBulanci::ReleaseResourceBank(CDSPtrSlotVec* bank) {
+    for (uint remaining = bank->count; remaining; ) {
+        CDSObject::VirtualBase* resource = static_cast<CDSObject::VirtualBase*>(bank->entries[--remaining]);
+        if (resource)
+            resource->ReleaseObject();
+    }
+    int index = resourceBanks.IndexOf(bank);
+    if (index >= 0)
+        resourceBanks.RemoveRange(index, 1);
+    delete bank;
+}
 // !FUNC 0x00402bc0 END
 
 // !FUNC 0x00402c30 BEGIN
