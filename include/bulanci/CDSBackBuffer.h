@@ -1,89 +1,137 @@
-#ifndef _C_D_S_BACK_BUFFER
-#define _C_D_S_BACK_BUFFER
+#ifndef BULANCI_CDSBACKBUFFER_H
+#define BULANCI_CDSBACKBUFFER_H
 
 #include <globals.h>
+#include <Guiddef.h>
 #include "CDSObject.h"
 #include "CDSImage.h"
 
-// DDSURFACEDESC and IDirectDrawSurface layout from the bundled DirectX SDK.
+struct DrawColorKey {
+    DWORD low, high;
+};
+
 struct DrawSurfaceDesc {
-	DWORD size;
-	DWORD flags;
-	DWORD height;
-	DWORD width;
-	long pitch;
-	DWORD backBufferCount;
-	DWORD mipMapCount;
-	DWORD alphaBitDepth;
-	DWORD reserved;
-	uchar* pixels;
-	DWORD colorKeys[8];
-	DWORD pixelFormatSize;
-	DWORD pixelFormatFlags;
-	DWORD fourCC;
-	DWORD bitCount;
-	DWORD masks[4];
-	DWORD caps;
+    DWORD size;
+    DWORD flags;
+    DWORD height;
+    DWORD width;
+    union {
+        long pitch;
+        DWORD linearSize;
+    };
+    DWORD backBufferCount;
+    union {
+        DWORD mipMapCount;
+        DWORD zBufferBitDepth;
+        DWORD refreshRate;
+    };
+    DWORD alphaBitDepth;
+    DWORD reserved;
+    uchar* pixels;
+    DrawColorKey destOverlayKey, destBlitKey, sourceOverlayKey, sourceBlitKey;
+    DWORD pixelFormatSize;
+    DWORD pixelFormatFlags;
+    DWORD fourCC;
+    DWORD bitCount;
+    DWORD redMask, greenMask, blueMask, alphaMask;
+    DWORD caps;
 };
 STATIC_ASSERT(sizeof(DrawSurfaceDesc) == 0x6c);
 
 struct DrawClipper;
-struct DrawSurface {
-	struct Vtable {
-		const void* methods00[2];
-		ulong (__stdcall *Release)(DrawSurface*);
-		const void* methods0C[2];
-		HRESULT (__stdcall *Blt)(DrawSurface*, const RECT*, DrawSurface*, const RECT*, DWORD, void*);
-		const void* methods18[19];
-		HRESULT (__stdcall *Lock)(DrawSurface*, const RECT*, DrawSurfaceDesc*, DWORD, HANDLE);
-		const void* method68;
-		HRESULT (__stdcall *Restore)(DrawSurface*);
-		HRESULT (__stdcall *SetClipper)(DrawSurface*, DrawClipper*);
-		const void* methods74[3];
-		HRESULT (__stdcall *Unlock)(DrawSurface*, void*);
-	};
-	const Vtable* vtable;
+struct IDirectDraw;
+struct IDirectDrawPalette;
+struct _DDBLTFX;
+struct _DDBLTBATCH;
+struct _DDOVERLAYFX;
+struct _DDSCAPS;
+struct _DDPIXELFORMAT;
+
+struct DirectDrawObject {
+    virtual HRESULT __stdcall QueryInterface(const GUID& iid, void** object) = 0;
+    virtual ulong __stdcall AddRef() = 0;
+    virtual ulong __stdcall Release() = 0;
 };
 
-class CDSBackBuffer : public CDSObject, public CDSImage::Raster {
-private:
-	DrawSurface* surface;
+struct DrawSurface : DirectDrawObject {
+    typedef HRESULT (__stdcall *EnumCallback)(DrawSurface*, DrawSurfaceDesc*, void*);
+
+    virtual HRESULT __stdcall AddAttachedSurface(DrawSurface*) = 0;
+    virtual HRESULT __stdcall AddOverlayDirtyRect(RECT*) = 0;
+    virtual HRESULT __stdcall Blt(RECT* destination, DrawSurface* source, RECT* sourceRect,
+                                  DWORD flags, _DDBLTFX* effects) = 0;
+    virtual HRESULT __stdcall BltBatch(_DDBLTBATCH*, DWORD, DWORD) = 0;
+    virtual HRESULT __stdcall BltFast(DWORD, DWORD, DrawSurface*, RECT*, DWORD) = 0;
+    virtual HRESULT __stdcall DeleteAttachedSurface(DWORD, DrawSurface*) = 0;
+    virtual HRESULT __stdcall EnumAttachedSurfaces(void*, EnumCallback) = 0;
+    virtual HRESULT __stdcall EnumOverlayZOrders(DWORD, void*, EnumCallback) = 0;
+    virtual HRESULT __stdcall Flip(DrawSurface*, DWORD) = 0;
+    virtual HRESULT __stdcall GetAttachedSurface(_DDSCAPS*, DrawSurface**) = 0;
+    virtual HRESULT __stdcall GetBltStatus(DWORD) = 0;
+    virtual HRESULT __stdcall GetCaps(_DDSCAPS*) = 0;
+    virtual HRESULT __stdcall GetClipper(DrawClipper**) = 0;
+    virtual HRESULT __stdcall GetColorKey(DWORD, DrawColorKey*) = 0;
+    virtual HRESULT __stdcall GetDC(HANDLE*) = 0;
+    virtual HRESULT __stdcall GetFlipStatus(DWORD) = 0;
+    virtual HRESULT __stdcall GetOverlayPosition(long*, long*) = 0;
+    virtual HRESULT __stdcall GetPalette(IDirectDrawPalette**) = 0;
+    virtual HRESULT __stdcall GetPixelFormat(_DDPIXELFORMAT*) = 0;
+    virtual HRESULT __stdcall GetSurfaceDesc(DrawSurfaceDesc*) = 0;
+    virtual HRESULT __stdcall Initialize(IDirectDraw*, DrawSurfaceDesc*) = 0;
+    virtual HRESULT __stdcall IsLost() = 0;
+    virtual HRESULT __stdcall Lock(RECT* area, DrawSurfaceDesc* desc, DWORD flags, HANDLE event) = 0;
+    virtual HRESULT __stdcall ReleaseDC(HANDLE) = 0;
+    virtual HRESULT __stdcall Restore() = 0;
+    virtual HRESULT __stdcall SetClipper(DrawClipper*) = 0;
+    virtual HRESULT __stdcall SetColorKey(DWORD, DrawColorKey*) = 0;
+    virtual HRESULT __stdcall SetOverlayPosition(long, long) = 0;
+    virtual HRESULT __stdcall SetPalette(IDirectDrawPalette*) = 0;
+    virtual HRESULT __stdcall Unlock(void* pixels) = 0;
+    virtual HRESULT __stdcall UpdateOverlay(RECT*, DrawSurface*, RECT*, DWORD, _DDOVERLAYFX*) = 0;
+    virtual HRESULT __stdcall UpdateOverlayDisplay(DWORD) = 0;
+    virtual HRESULT __stdcall UpdateOverlayZOrder(DWORD, DrawSurface*) = 0;
+};
+
+class CDSBackBuffer : public CDSObject, public IDSImage {
+    DrawSurface* surface;
+
 public:
-	// !DECL 0x0042af80 BEGIN
-	/* 42AF80 */ static void* CreateObject();
-	// !DECL 0x0042af80 END
-	CDSBackBuffer() : surface(0) {}
-	DrawSurface* GetSurface() const { return surface; }
-	virtual CDSObject* GetOwner() { return this; }
-	virtual void ReleaseObject() { delete this; }
-	// !DECL 0x004298b0 BEGIN
-	/* 4298B0 */ uchar RestoreSurface();
-	// !DECL 0x004298b0 END
-	// !DECL 0x004298d0 BEGIN
-	/* 4298D0 */ uchar LockSurface();
-	// !DECL 0x004298d0 END
-	// !DECL 0x00429930 BEGIN
-	/* 429930 */ uchar UnlockSurface();
-	// !DECL 0x00429930 END
-	// !DECL 0x00429960 BEGIN
-	/* 429960 */ void ReleaseSurface();
-	// !DECL 0x00429960 END
-	// !DECL 0x0042a1c0 BEGIN
-	/* 42A1C0 */ void RebuildSurface();
-	// !DECL 0x0042a1c0 END
-	// !DECL 0x0042ad20 BEGIN
-	/* 42AD20 */ virtual ClassRegEntry* GetObjectClassTable();
-	// !DECL 0x0042ad20 END
-	// !DECL 0x0042ad30 BEGIN
-	// Generated by VC8 from the virtual destructor.
-	// !DECL 0x0042ad30 END
-	// !DECL 0x0042adb0 BEGIN
-	// Generated by VC8 from the virtual destructor.
-	// !DECL 0x0042adb0 END
+    enum { ClassId = 0x19 };
 
-	// !DECL 0x0042ad40 BEGIN
-	/* 42AD40 */ virtual ~CDSBackBuffer();
-	// !DECL 0x0042ad40 END
+    // !DECL 0x0042af80 BEGIN
+    static void* CreateObject();
+    // !DECL 0x0042af80 END
+    CDSBackBuffer() : surface(0) {}
+    DrawSurface* GetSurface() const { return surface; }
+    virtual CDSObject* GetOwner() { return this; }
+    virtual void ReleaseObject() { delete this; }
+    // !DECL 0x004298b0 BEGIN
+    uchar RestoreSurface();
+    // !DECL 0x004298b0 END
+    // !DECL 0x004298d0 BEGIN
+    uchar LockSurface();
+    // !DECL 0x004298d0 END
+    // !DECL 0x00429930 BEGIN
+    uchar UnlockSurface();
+    // !DECL 0x00429930 END
+    // !DECL 0x00429960 BEGIN
+    void ReleaseSurface();
+    // !DECL 0x00429960 END
+    // !DECL 0x0042a1c0 BEGIN
+    void RebuildSurface();
+    // !DECL 0x0042a1c0 END
+    // !DECL 0x0042ad20 BEGIN
+    virtual ClassRegEntry* GetObjectClassTable();
+    // !DECL 0x0042ad20 END
+    // !DECL 0x0042ad30 BEGIN
+    // !DECL 0x0042ad30 END
+    // !DECL 0x0042adb0 BEGIN
+    // !DECL 0x0042adb0 END
+
+    // !DECL 0x0042ad40 BEGIN
+    virtual ~CDSBackBuffer();
+    // !DECL 0x0042ad40 END
 };
+STATIC_ASSERT(sizeof(CDSBackBuffer) == 0x50);
 
 #endif
