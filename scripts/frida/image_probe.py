@@ -48,7 +48,7 @@ def build(leaf, work, name, unit, methods, *, adapter=None, jobs=3):
             bodies[va].extend(markers[va])
     registry = (ROOT / "src/bulanci/CDSClassRegistry.cpp").read_text()
     support = [registry[:registry.index("void* ClassRegEntry::InitializeByClassId(")],
-               '#include "IDSStream.h"', '#include "CDSResInfo.h"']
+               '#include "IDSStream.h"', '#include "CDSResInfo.h"', '#include "IDSVideoSource.h"']
     for va, matches in bodies.items():
         if len(matches) != 1:
             raise ValueError(f"expected one definition of {va:#x}, found {len(matches)}")
@@ -67,7 +67,8 @@ def build(leaf, work, name, unit, methods, *, adapter=None, jobs=3):
         env = {k: v for k, v in os.environ.items() if k not in ("INCLUDE", "CL", "_CL_")}
         subprocess.run(command, cwd=work, env=env, check=True)
     subprocess.run(["wine", str(vc / "Bin/link.exe"), "/nologo", "/dll", "/opt:ref",
-                    "/libpath:" + leaf.winpath(vc / "Lib"), f"/out:{name}.dll",
+                    "/libpath:" + leaf.winpath(vc / "Lib"),
+                    "/libpath:" + leaf.winpath(vc / "PlatformSDK/Lib"), f"/out:{name}.dll",
                     *objects, f"{name}.obj", "kernel32.lib"], cwd=work, check=True)
 
 
