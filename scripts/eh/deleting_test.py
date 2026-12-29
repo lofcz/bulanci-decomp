@@ -20,13 +20,13 @@ THUNK = "??_ECChatList@@W3AEPAXI@Z"
 class DeletingTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        base = "src/bulanci/CListBox.cpp"
         cls.rows = {
             va: row
             for va, row in check_matches.submissions().items()
-            if row["source"] == base and row["symbol"].startswith(("??1", "??_G", "??_E"))
+            if row["symbol"].startswith(("??1CListBox@@", "??_GCListBox@@", "??_ECListBox@@"))
         }
-        cls.owner = match_leaf.compile_unit(match_leaf.ROOT / base)
+        (cls.base,) = {row["source"] for row in cls.rows.values()}
+        cls.owner = match_leaf.compile_unit(match_leaf.ROOT / cls.base)
         cls.derived = match_leaf.compile_unit(match_leaf.ROOT / "src/bulanci/CChatList.cpp")
         for row in cls.rows.values():
             verified_parent(cls.owner, row)
@@ -63,7 +63,7 @@ class DeletingTest(unittest.TestCase):
 
     def test_slot_comparisons_and_override(self):
         source = "src/bulanci/CChatList.cpp"
-        objects = {"src/bulanci/CListBox.cpp": self.owner, source: self.derived}
+        objects = {self.base: self.owner, source: self.derived}
         rows = dict(self.rows)
         rows.update(
             {
