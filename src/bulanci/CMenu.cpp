@@ -86,7 +86,7 @@ void CMenu::CMenu_SetButtonsBright(bool bright) {
     for (int i = 0; i < 4; ++i) {
         CDSBitmap* button = buttons[i];
         button->image->opacity = bright ? 255 : 80;
-        button->viewVtable()->invalidate(button, 0, false);
+        button->Invalidate(0, false);
     }
 }
 // !FUNC 0x00423fa0 END

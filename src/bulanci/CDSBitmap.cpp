@@ -1,5 +1,12 @@
 #include "CDSBitmap.h"
 
+// !FUNC 0x0040b840 BEGIN
+/* 40B840-40B848 00008 */
+void CDSBitmap::Draw() {
+    DrawImage();
+}
+// !FUNC 0x0040b840 END
+
 // !FUNC 0x00422980 BEGIN
 /* 422980-422986 00006 */
 uchar* CDSBitmap::CDSBitmap_GetClassTable() {

@@ -4,13 +4,26 @@
 #include "CDSImage.h"
 #include "CDSView.h"
 
-class CDSBitmap : public CDSView {
+class IDSBitmap {
     friend class CMenu;
+protected:
     const void* imageVtable;
     const void* subscriberVtable;
     CDSView* imageOwner;
     CDSImage::Raster* image;
 public:
+	// !DECL 0x00439080 BEGIN
+	/* 439080 */ void DrawImage();
+	// !DECL 0x00439080 END
+};
+STATIC_ASSERT(sizeof(IDSBitmap) == 0x10);
+
+class CDSBitmap : public CDSView, public IDSBitmap {
+    friend class CMenu;
+public:
+	// !DECL 0x0040b840 BEGIN
+	/* 40B840 */ void Draw();
+	// !DECL 0x0040b840 END
 	// !DECL 0x00422980 BEGIN
 	/* 422980 */ uchar* CDSBitmap_GetClassTable();
 	// !DECL 0x00422980 END
