@@ -47,7 +47,7 @@ void CColorSet::SetColorIndex(uchar index) {
         colorIndex = index;
         Invalidate(0, false);
         SendEventIfPresent(parent, CDSEventRecord::Broadcast, GameEvent::ColorSelected,
-                           (colorIndex << 8) + player, 0);
+                           GameEvent::ColorData(player, colorIndex), 0);
     }
 }
 

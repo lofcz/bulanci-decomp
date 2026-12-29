@@ -38,8 +38,8 @@ ClassRegEntry* CChatList::GetObjectClassTable() {
 void CChatList::OnEvent(ushort message, uint sender, uint data) {
     if (message == GameEvent::Chat) {
         const uchar player = static_cast<uchar>(sender);
-        const CDsString* text = reinterpret_cast<const CDsString*>(data);
-        const wchar_t* body = text->Data() ? text->Data() : emptyListText;
+        const CDsString& text = GameEvent::ChatText(data);
+        const wchar_t* body = text.Data() ? text.Data() : emptyListText;
         CDsString line;
         line.Format(L"%s: %s", game->GetPlayerName(player).Buffer(), body);
         InsertItemAt(new CListBoxItem(line));
