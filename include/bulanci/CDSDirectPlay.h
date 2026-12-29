@@ -1,14 +1,8 @@
 #pragma once
 
 #include "CDSDirectPlaySender.h"
+#include "DirectPlayErrors.h"
 #include <Guiddef.h>
-
-#define DP_OK ((HRESULT)0)
-#define MAKE_DPHRESULT(code) ((HRESULT)(0x88770000L | (code)))
-#define DPERR_BUFFERTOOSMALL MAKE_DPHRESULT(30)
-#define DPERR_NOMESSAGES MAKE_DPHRESULT(190)
-#define DPERR_SESSIONLOST MAKE_DPHRESULT(310)
-#define DPERR_CONNECTING MAKE_DPHRESULT(350)
 
 #define DPID_SYSMSG 0
 #define DPID_ALLPLAYERS 0
@@ -29,7 +23,6 @@
 #define DPOPEN_CREATE 0x0002
 
 #define CLSCTX_INPROC_SERVER 0x0001
-#define E_INVALIDARG ((HRESULT)0x80070057L)
 
 extern "C" {
     extern const GUID DPSPGUID_TCPIP;
