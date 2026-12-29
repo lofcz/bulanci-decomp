@@ -1,6 +1,12 @@
 #include "CDSAnim.h"
 #include "Runtime.h"
 
+// !FUNC 0x0040b830 BEGIN
+uchar* IDSAnim::GetInterfaceTypeInfo() {
+    return reinterpret_cast<uchar*>(&DAT_004b8304);
+}
+// !FUNC 0x0040b830 END
+
 // !FUNC 0x004390d0 BEGIN
 void IDSAnim::SetTimelineActive(uchar repeat) {
     PauseIfPlaying();
@@ -83,4 +89,18 @@ CDSAnim* CDSAnim::CreateObject() {
 
 // !FUNC 0x00439540 BEGIN
 // !FUNC 0x00439540 END
+
+CDSObject* CDSAnim::GetOwner() {
+    return reinterpret_cast<CDSObject*>(this);
+}
+
+void CDSAnim::ReleaseObject() {
+    delete this;
+}
+
+// !FUNC 0x00439550 BEGIN
+// !FUNC 0x00439550 END
+
+// !FUNC 0x0040b880 BEGIN
+// !FUNC 0x0040b880 END
 

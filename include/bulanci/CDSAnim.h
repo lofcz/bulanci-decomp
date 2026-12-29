@@ -15,6 +15,9 @@ protected:
     CDSVideoPlayer player;
 
 public:
+    // !DECL 0x0040b830 BEGIN
+    virtual uchar* GetInterfaceTypeInfo();
+    // !DECL 0x0040b830 END
     IDSAnim() : bitmap(0), owner(0), playbackFlags(0) {}
     // !DECL 0x00439350 BEGIN
     IDSAnim(IDSVideoSource* source, int flags);
@@ -42,9 +45,12 @@ STATIC_ASSERT(sizeof(IDSAnim) == 0x58);
 
 class CDSAnim : public CDSBitmap, public IDSAnim {
 public:
-    virtual uchar* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
+    // !DECL 0x00439550 BEGIN
+    // !DECL 0x00439550 END
+    // !DECL 0x0040b880 BEGIN
+    // !DECL 0x0040b880 END
     // !DECL 0x004392a0 BEGIN
     virtual void OnFrameTime(CDSImage::Raster* image, uint time);
     // !DECL 0x004392a0 END
