@@ -1,11 +1,11 @@
 #include "CStartGame1.h"
 #include "_Globals.h"
+#include "CBulanci.h"
 
 // !FUNC 0x00401280 BEGIN
 /* 401280-40128B 0000B */
 CGame* __stdcall CStartGame1::CStartGame1_GetEmbeddedCGamePtr() {
-    // The application destructor destroys its embedded game at 0x40295c.
-    return reinterpret_cast<CGame*>(reinterpret_cast<uchar*>(DAT_004b3b88) + 0x284);
+    return static_cast<CBulanci*>(DAT_004b3b88)->GetGame();
 }
 // !FUNC 0x00401280 END
 
@@ -135,16 +135,16 @@ void* CStartGame1::CStartGame1_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); 
 void CStartGame1::ApplyLocalPlayersConstraints()
 {
     if (!totalPlayers->GetSelected() && !gameType->GetSelected()) {
-        localPlayers->CRadio_SetSelected(0);
+        localPlayers->SetSelected(0);
         localPlayers->Hide();
         localPlayersHeader->Hide();
     } else {
         localPlayers->Show();
         localPlayersHeader->Show();
         bool restricted = totalPlayers->GetSelected() == 1 && !gameType->GetSelected();
-        localPlayers->SetItemDisabled(2, !restricted);
+        localPlayers->SetItemEnabled(2, !restricted);
         if (localPlayers->GetSelected() == 2 && restricted)
-            localPlayers->CRadio_SetSelected(1);
+            localPlayers->SetSelected(1);
     }
 }
 // !FUNC 0x0040a8c0 END
