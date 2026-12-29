@@ -12,11 +12,6 @@
 extern "C" __declspec(dllimport) HRESULT __stdcall CoCreateInstance(
     const void* classId, void* outer, uint context, const void* interfaceId, void** result);
 
-template <class Interface>
-static inline void ReleaseInterface(Interface*& peer) {
-    if (peer)
-        peer->methods->release(peer);
-}
 
 // !PROLOGUE END
 
@@ -135,8 +130,10 @@ void CDSDirectPlay::CloseSession() {
 /* 43AE20-43AE6B 0004B */
 void CDSDirectPlay::Shutdown() {
     CloseSession();
-    ReleaseInterface(lobby);
-    ReleaseInterface(connection);
+    if (lobby)
+        lobby->methods->release(lobby);
+    if (connection)
+        connection->methods->release(connection);
     address.clear();
     ResetMembers();
 }
