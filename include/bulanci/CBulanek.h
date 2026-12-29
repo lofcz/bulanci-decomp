@@ -14,6 +14,7 @@ public:
     enum { ClassId = 0x7ec };
     enum Timer { ReloadTimer, FireTimer, TeleportTimer, WanderTimer, AimTimer, FadeTimer, TimerCount };
     enum { ReloadSteps = 16, FullOpacityPercent = 100, NormalSpeedPercent = 100 };
+    enum { PlayerMask = (1 << GameSlot::PlayerCount) - 1 };
 
     uchar GetColor() const { return color; }
     int GetFacing() const { return player.CurrentTrack(); }
@@ -127,8 +128,8 @@ private:
     bool unlimitedAmmo;
     bool invulnerable;
 
-    uint ScaledDelayMs(double delayMs) const {
-        return static_cast<uint>(1.0 / (speed / 100.0) * delayMs);
+    double ScaledDelayMs(double delayMs) const {
+        return 1.0 / (speed / 100.0) * delayMs;
     }
 
     bool IsBotSlot() const {

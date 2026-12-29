@@ -37,9 +37,10 @@ public:
         MachineGunFire = 3, MachineGunEnd = 4, RocketPickup = 5, RocketFire = 7,
         ShotgunFire = 13, ShotgunPickup = 15, PistolEmpty = 19, PistolFire = 21
     };
-    enum Kind { Pistol, Shotgun, Mine, Detonator, MachineGun, RocketLauncher, KindCount };
+    enum Kind { Pistol, Shotgun, Mine, Detonator, MachineGun, RocketLauncher, KindCount, FromPickup = 0xff };
 
     uchar GetKind() const { return kind; }
+    bool IsIdle() { return player.IsSuspended(); }
     CDSImage::Raster* GetWeaponIcon() const { return weaponIcon; }
     CDSImage::Raster* GetAmmoIcon() const { return ammoIcon; }
 

@@ -68,179 +68,183 @@ CDSInterfaceLink levelScriptUpdated(&levelScriptClass, &updatedInterface,
 void CGaming::InsertOpponent(int color, int hits, int speed, int weapon) {
     int count = CountScriptOpponents();
     if (count < GameSlot::PlayerCount) {
-        CGaming_SetEntityRegisterMode(1);
+        CGaming_SetEntityRegisterMode(GameLayer::ByDepth);
         SpawnPlayer(static_cast<uchar>(GameSlot::Opponent + count), color, hits, speed, weapon);
     }
 }
 
 CGameView* CGaming::CGaming_GetObjectAtSlotSafe(uchar slot) {
-    return slot < GameSlot::Count ? objects[slot] : 0;
+    return slot < GameSlot::Count ? objects[slot] : NULL;
 }
 
 void CBulanek::OnTimer(uint index) {
+    enum { FadeStep = 10 };
     switch (index) {
-    case 0:
-        if (++reloadProgress == 16) {
-            Scheduler_SuspendSlot(0);
+    case ReloadTimer:
+        if (++reloadProgress == ReloadSteps) {
+            Scheduler_SuspendSlot(ReloadTimer);
             if (IsLocalPlayer()) {
                 CBulanek_ResetAmmoAndPlayReload();
                 game->SendReload(slot);
             }
-        } else if (weapon->kind == 0) {
+        } else if (weapon->GetKind() == CWeapon::Pistol) {
             RefreshHudWeaponStrip();
         }
         break;
-    case 1:
+    case FireTimer:
         TriggerPrimaryActionAndBroadcast();
         break;
-    case 2: {
+    case TeleportTimer: {
         CWeapon* current = weapon;
-        if (current->player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended)
+        if (current->IsIdle())
             TeleportTo(-1, -1, false);
         break;
     }
-    case 3: {
+    case WanderTimer: {
         CWeapon* current = weapon;
-        if ((current->player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended) && IsSpecialSlot()) {
+        if (current->IsIdle() && IsSpecialSlot()) {
             TryBotRandomAction();
             ArmSpecialSlotTimers();
         }
         break;
     }
-    case 4:
-        if (zones[0]) {
-            for (int i = 0; i < 4; ++i) {
-                if ((zones[i]->state & 15) && CheckSlotMaskCollisions(zones[i]->state & 15, zones[i]->id)) {
+    case AimTimer:
+        if (zones[GameDirection::Left]) {
+            for (int i = 0; i < GameDirection::Count; ++i) {
+                if ((zones[i]->state & PlayerMask) &&
+                        CheckSlotMaskCollisions(zones[i]->state & PlayerMask, zones[i]->id)) {
                     if (SetFacingTrack(zones[i]->id, false))
-                        Scheduler_RegisterEventSlot(1, static_cast<uint>(1.0 / (speed / 100.0) * 200.0), EventSlot::TrackTime);
+                        Scheduler_RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(200)), EventSlot::TrackTime);
                     break;
                 }
             }
         }
         break;
-    case 5:
-        opacity += 10;
-        if (opacity > 100) {
-            opacity = 100;
-            Scheduler_SuspendSlot(5);
+    case FadeTimer:
+        opacity += FadeStep;
+        if (opacity > FullOpacityPercent) {
+            opacity = FullOpacityPercent;
+            Scheduler_SuspendSlot(FadeTimer);
         }
-        Invalidate(0, false);
+        Invalidate(NULL, false);
         break;
     }
 }
 
 void CBulanek::OnEvent(ushort message, uint first, uint second) {
     switch (message) {
-    case 0xd7:
+    case GameEvent::Hit: {
+        uint* killCredit = reinterpret_cast<uint*>(second);
         if (IsVisible() && !invulnerable) {
             bool killed = !IsSpecialSlot() || --hitsRemaining == 0;
             if (killed)
                 OnDeath(static_cast<uchar>(first >> 8), static_cast<uchar>(first));
             else
-                *reinterpret_cast<uint*>(second) = 0;
+                *killCredit = 0;
         } else {
-            *reinterpret_cast<uint*>(second) = 0;
+            *killCredit = 0;
         }
         return;
-    case 0xd8: {
+    }
+    case GameEvent::Kill: {
         uchar victim = static_cast<uchar>(first);
         if (gaming->IsPlayerSlotOccupied(victim)) {
             ++score;
-            if (victim < 4)
+            if (victim < GameSlot::PlayerCount)
                 ++scoreBySlot[victim];
             gaming->UpdateScoreHud(this);
         }
         return;
     }
-    case 0xd9:
+    case GameEvent::SyncWeapon:
         SyncWeaponFromSpawner();
         return;
-    case 1: {
+    case GameEvent::SoundEnded: {
         CDSAudioPlayer* sound = reinterpret_cast<CDSAudioPlayer*>(first);
         if (deathSound == sound) {
             deathSound = NULL;
-            delayedQuip = CDSAudioBank::TriggerBankSample(1, NULL, GetDelayedQuipSlot(),
+            delayedQuip = CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, GetDelayedQuipSlot(),
                 _Globals::ComputeSpatialPan(&bounds), this, true);
             CDSAudioPlayer::PlayAndRelease(delayedQuip, false);
         } else if (hitQuip == sound) {
             hitQuip = NULL;
         } else if (delayedQuip == sound) {
             delayedQuip = NULL;
-            if (lastAttacker != 0xff) {
-                gaming->SendScriptEvent(lastAttacker, 0xdb, 0, 0);
-                lastAttacker = 0xff;
+            if (lastAttacker != GameSlot::None) {
+                gaming->SendScriptEvent(lastAttacker, GameEvent::HitQuip, 0, 0);
+                lastAttacker = GameSlot::None;
             }
         }
         return;
     }
-    case 0xdb:
+    case GameEvent::HitQuip:
         if (IsVisible() && !hitQuip) {
-            hitQuip = CDSAudioBank::TriggerBankSample(1, NULL, GetHitQuipSlot(),
+            hitQuip = CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, GetHitQuipSlot(),
                 _Globals::ComputeSpatialPan(&bounds), this, true);
             CDSAudioPlayer::PlayAndRelease(hitQuip, false);
         }
         return;
-    case 0xee:
+    case GameEvent::StartBonus:
         switch (static_cast<uchar>(first >> 8)) {
-        case 0:
+        case GameBonus::Invisibility:
             if (static_cast<uchar>(first) == slot) {
                 invisible = true;
                 gaming->RetestTraceAreasForEntity(this);
                 Invalidate(NULL, false);
             }
             break;
-        case 1:
+        case GameBonus::Invulnerability:
             if (static_cast<uchar>(first) == slot)
                 invulnerable = true;
             break;
-        case 2:
+        case GameBonus::UnlimitedAmmo:
             if (static_cast<uchar>(first) == slot)
                 unlimitedAmmo = true;
             break;
         }
         return;
-    case 0xef:
+    case GameEvent::EndBonus:
         switch (static_cast<uchar>(first >> 8)) {
-        case 0:
+        case GameBonus::Invisibility:
             if (static_cast<uchar>(first) == slot) {
                 invisible = false;
                 gaming->RetestTraceAreasForEntity(this);
                 Invalidate(NULL, false);
             }
             break;
-        case 1:
+        case GameBonus::Invulnerability:
             if (static_cast<uchar>(first) == slot)
                 invulnerable = false;
             break;
-        case 2:
+        case GameBonus::UnlimitedAmmo:
             if (static_cast<uchar>(first) == slot)
                 unlimitedAmmo = false;
             break;
         }
         return;
-    case 0xf2: {
-        if (!zones[0])
+    case GameEvent::EnterZone: {
+        if (!zones[GameDirection::Left])
             return;
         ushort flags = viewFlags;
         if ((flags & Visible) && !trackedZone && (flags & Attached)) {
             trackedZone = reinterpret_cast<DangerZoneNode*>(first);
-            if (CheckSlotMaskCollisions(trackedZone->state & 15, trackedZone->id) &&
+            if (CheckSlotMaskCollisions(trackedZone->state & PlayerMask, trackedZone->id) &&
                     SetFacingTrack(trackedZone->id, false)) {
                 if (IsSpecialSlot())
-                    Scheduler_RegisterEventSlot(1, static_cast<uint>(1.0 / (speed / 100.0) * 200.0), EventSlot::TrackTime);
+                    Scheduler_RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(200)), EventSlot::TrackTime);
                 else
-                    Scheduler_RegisterEventSlot(1, _Globals::RandomRange(0, 3) * 500, EventSlot::TrackTime);
+                    Scheduler_RegisterEventSlot(FireTimer, _Globals::RandomRange(0, 3) * 500, EventSlot::TrackTime);
             }
         }
         return;
     }
-    case 0xf3:
+    case GameEvent::LeaveZone:
         if (trackedZone) {
-            Scheduler_FreeSlotIfLive(1);
+            Scheduler_FreeSlotIfLive(FireTimer);
             trackedZone = NULL;
         }
         return;
-    case 0x102:
+    case GameEvent::BotBlocked:
         TryBotRandomAction();
         return;
     default:
@@ -249,31 +253,31 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
 }
 
 void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) {
-    if (itemSlot != 0xff) {
+    if (itemSlot != GameSlot::None) {
         CGameView* item = gaming->CGaming_GetObjectAtSlotSafe(itemSlot);
         if (item) {
-            if (kind == 0xff)
+            if (kind == CWeapon::FromPickup)
                 kind = item->GetPickupKind();
             gaming->UnregisterAndRemoveObject(item);
             item->ReleaseObject();
         }
     }
     if (IsLocalPlayer()) {
-        if (kind == 1)
+        if (kind == CWeapon::Shotgun)
             game->SendSpecialPickup(slot);
         else
             game->SendPickup(slot, kind, itemSlot);
     }
-    if (kind == 2) {
-        uchar limit = game->GetMaxAmmoForKind(2);
-        uchar count = ammo[2] + 1;
-        ammo[2] = count > limit ? limit : count;
+    if (kind == CWeapon::Mine) {
+        uchar limit = game->GetMaxAmmoForKind(CWeapon::Mine);
+        uchar count = ammo[CWeapon::Mine] + 1;
+        ammo[CWeapon::Mine] = count > limit ? limit : count;
     } else {
         ammo[kind] = game->GetMaxAmmoForKind(kind);
     }
     if (IsLocalPlayer())
         EquipWeapon(kind);
-    if (kind == 1 && gaming->weaponCount == 2)
+    if (kind == CWeapon::Shotgun && gaming->weaponCount == CGaming::BasicWeaponCount)
         holdsSpecialPickup = true;
     PlayPickupSound(kind, &bounds);
 }

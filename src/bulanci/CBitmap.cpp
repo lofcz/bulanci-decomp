@@ -130,7 +130,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     gaming = NULL;
     player.SetCurrentTrack(direction, false);
     if (speedPercent != NormalSpeedPercent)
-        player.TM_SetFrameDelayOverrideMs(ScaledDelayMs(47.25));
+        player.TM_SetFrameDelayOverrideMs(static_cast<uint>(ScaledDelayMs(47.25)));
     IDSImage* frame = player.GetFrame();
     collision = ViewRect(CollisionInset, CollisionTop, frame->dimensions.x - CollisionInset, frame->dimensions.y);
     active = true;

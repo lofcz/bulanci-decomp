@@ -165,7 +165,7 @@ bool CBulanek::CanDispatchPlayerAction(int action, bool pressed) const {
     if (!IsVisible())
         return false;
     if (action == GameAction::NextWeapon || action == GameAction::Fire)
-        return pressed && weapon && weapon->player.IsSuspended();
+        return pressed && weapon && weapon->IsIdle();
     return pressed || (action >= 0 && action == GetFacing());
 }
 
@@ -524,7 +524,7 @@ void CBulanek::QueuePlayback(void* scheduler) {
             PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(i));
     }
     CWeapon* current = weapon;
-    if (!current->player.IsSuspended())
+    if (!current->IsIdle())
         PauseEntry::Append(entries, PauseEntry::Video, &weapon->player);
 }
 
@@ -752,7 +752,7 @@ void CBulanek::TriggerPrimaryActionAndBroadcast() {
     if (!IsVisible())
         return;
     CWeapon* current = weapon;
-    if (current->player.IsSuspended()) {
+    if (current->IsIdle()) {
         weapon->DispatchAction();
         if (IsLocalPlayer())
             game->SendPlayerFire(slot);
@@ -782,7 +782,7 @@ void CBulanek::TryBotRandomAction() {
     if (!IsLocalPlayer())
         return;
     CWeapon* current = weapon;
-    if (!current->player.IsSuspended())
+    if (!current->IsIdle())
         return;
     if (rand() * 13 / (RAND_MAX + 1) == 0 && !player.IsSuspended()) {
         ApplyAction(GetFacing(), false);
