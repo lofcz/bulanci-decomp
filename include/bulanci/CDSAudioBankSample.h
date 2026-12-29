@@ -26,7 +26,7 @@ public:
     void ReleaseObject();
     uchar* GetInterfaceTypeInfo();
     CDSObject* GetOwner();
-    uint GetSourceInfo();
+    void GetSourceInfo();
     void* Open();
     void Read(void** handle, void* buffer, uint size);
     void Close(void* handle);
