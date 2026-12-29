@@ -5,6 +5,8 @@
 #include "CDynPtrArray.h"
 #include "CDSDirectSound.h"
 
+class IDSEventHandler;
+
 class CDSAudioSourceRef {
 public:
     IDSAudioSource* source;
@@ -53,7 +55,7 @@ public:
 	/* 43A4A0 */ uchar CDSAudioPlayer_Stop(uchar param_1);
 	// !DECL 0x0043a4a0 END
 	// !DECL 0x0043a760 BEGIN
-	/* 43A760 */ void CDSAudioPlayer_Init(IDSAudioSource* param_1, uint param_2, void* param_3, uchar* param_4);
+	/* 43A760 */ void CDSAudioPlayer_Init(IDSAudioSource* source, uint flags, IDSEventHandler* receiver, uint channel);
 	// !DECL 0x0043a760 END
 	// !DECL 0x0043a9d0 BEGIN
 	/* 43A9D0 */ uchar CDSAudioPlayer_Play(uchar param_1);

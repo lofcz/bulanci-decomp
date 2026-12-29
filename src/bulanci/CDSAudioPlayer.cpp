@@ -94,7 +94,7 @@ uchar CDSAudioPlayer::CDSAudioPlayer_Stop(uchar param_1) { STUB_BODY(); return 0
 
 // !FUNC 0x0043a760 BEGIN
 /* 43A760-43A9D0 00270 */
-void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* param_1, uint param_2, void* param_3, uchar* param_4) { STUB_BODY(); }
+void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint flags, IDSEventHandler* receiver, uint channel) { STUB_BODY(); }
 // !FUNC 0x0043a760 END
 
 // !FUNC 0x0043a9d0 BEGIN
