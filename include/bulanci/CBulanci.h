@@ -215,36 +215,15 @@ public:
 	// !DECL 0x0042a500 BEGIN
 	/* 42A500 */ uchar CDSApp_SetWindowed(uchar param_1);
 	// !DECL 0x0042a500 END
-	// !DECL 0x0042a5c0 BEGIN
-	/* 42A5C0 */ uchar CDSApp_MouseQueue(ushort param_1, ushort param_2, uint param_3);
-	// !DECL 0x0042a5c0 END
-	// !DECL 0x0042a660 BEGIN
-	/* 42A660 */ uint CDSApp_WndProcDispatch(uint param_1, ushort param_2, uint param_3);
-	// !DECL 0x0042a660 END
 	// !DECL 0x0042c540 BEGIN
 	/* 42C540 */ uchar CDSView_AdjustAnchoredEdge(int* param_1, int param_2, int param_3);
 	// !DECL 0x0042c540 END
 	// !DECL 0x004332d0 BEGIN
 	/* 4332D0 */ void CDSRect_ClampToBounds(int* param_1, int* param_2);
 	// !DECL 0x004332d0 END
-	// !DECL 0x004356e0 BEGIN
-	/* 4356E0 */ void CDSGZipStream_Open(int* param_1, int param_2);
-	// !DECL 0x004356e0 END
-	// !DECL 0x00435960 BEGIN
-	/* 435960 */ CDSGZipStream* CDSGZipStream_Ctor(IDSStream* stream, uint mode);
-	// !DECL 0x00435960 END
-	// !DECL 0x004359f3 BEGIN
-	/* 4359F3 */ uchar Catch_004359f3();
-	// !DECL 0x004359f3 END
-	// !DECL 0x00437f40 BEGIN
-	/* 437F40 */ uint RegQueryDword(int param_1);
-	// !DECL 0x00437f40 END
 	// !DECL 0x00438160 BEGIN
 	/* 438160 */ uchar RegQueryBinaryStream(short* name, IDSStream* stream);
 	// !DECL 0x00438160 END
-	// !DECL 0x00446550 BEGIN
-	/* 446550 */ uchar InitAlphaBlendLut();
-	// !DECL 0x00446550 END
 	// !DECL 0x004482f0 BEGIN
 	/* 4482F0 */ static uchar swap();
 	// !DECL 0x004482f0 END
@@ -306,8 +285,25 @@ namespace BulanciRegistry {
 		uint handle;
 		CDsString path;
 
-		Key();
-		~Key();
+		Key() : handle(0) {}
+		// !DECL 0x00409510 BEGIN
+		/* 409510 */ Key(uint root, CDsString subkey, uint access);
+		// !DECL 0x00409510 END
+		// !DECL 0x004095b0 BEGIN
+		/* 4095B0 */ ~Key();
+		// !DECL 0x004095b0 END
+		// !DECL 0x00437b00 BEGIN
+		/* 437B00 */ void Close();
+		// !DECL 0x00437b00 END
+		// !DECL 0x00437d60 BEGIN
+		/* 437D60 */ void Create(uint root, CDsString subkey, uint access);
+		// !DECL 0x00437d60 END
+		// !DECL 0x00437fb0 BEGIN
+		/* 437FB0 */ void WriteDword(const wchar_t* name, uint value);
+		// !DECL 0x00437fb0 END
+		// !DECL 0x00437f40 BEGIN
+		/* 437F40 */ uint ReadDword(const wchar_t* name);
+		// !DECL 0x00437f40 END
 		// !DECL 0x00437e20 BEGIN
 		/* 437E20 */ void Open(uint root, CDsString subkey, uint access);
 		// !DECL 0x00437e20 END
@@ -322,32 +318,7 @@ namespace BulanciRegistry {
 		Key& operator=(const Key&);
 	};
 
-	struct StreamBase {
-		const void* objectVtable;
-		const void* referencedVtable;
-		int references;
-		const void* streamVtable;
-		uint flags;
-
-		IDSStream* stream() { return reinterpret_cast<IDSStream*>(&streamVtable); }
-	protected:
-		StreamBase() {}
-	private:
-		StreamBase(const StreamBase&);
-		StreamBase& operator=(const StreamBase&);
-	};
-
-	struct GZipStream : StreamBase {
-		const void* filterVtable;
-		uint state[12];
-
-		explicit GZipStream(IDSStream* source);
-		~GZipStream();
-		void read(void* data, uint size);
-	};
-
 	STATIC_ASSERT(sizeof(Key) == 8);
-	STATIC_ASSERT(sizeof(GZipStream) == 0x48);
 }
 
 #pragma pack(push, 1)

@@ -22,31 +22,10 @@ const HANDLE INVALID_HANDLE_VALUE = reinterpret_cast<HANDLE>(-1);
 extern "C" __declspec(dllimport) long __stdcall RegOpenKeyExW(uint root, const wchar_t* subkey, DWORD options, uint access, uint* handle);
 extern "C" __declspec(dllimport) long __stdcall RegSetValueExW(uint handle, const wchar_t* name, DWORD reserved, DWORD type, const BYTE* data, DWORD size);
 
-namespace BulanciRegistry {
-Key::Key() {
-	const uint localMachine = 0x80000002;
-	const uint allAccess = 0xf003f;
-	const wchar_t* subkey = *reinterpret_cast<const wchar_t**>(&PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000);
-	reinterpret_cast<_Globals*>(this)->CDSRegKey_ctor(localMachine, subkey, allAccess);
-}
+extern "C" __declspec(dllimport) long __stdcall RegQueryValueExW(uint, const wchar_t*, DWORD*, DWORD*, BYTE*, DWORD*);
+extern "C" __declspec(dllimport) long __stdcall RegCreateKeyExW(uint, const wchar_t*, DWORD, wchar_t*, DWORD, uint, void*, uint*, DWORD*);
+extern "C" __declspec(dllimport) long __stdcall RegCloseKey(uint handle);
 
-Key::~Key() {
-	if (handle)
-		reinterpret_cast<_Globals*>(this)->CDSRegKey_CloseKey();
-}
-
-GZipStream::GZipStream(IDSStream* source) {
-	reinterpret_cast<CBulanci*>(this)->CDSGZipStream_Ctor(source, 0);
-}
-
-GZipStream::~GZipStream() {
-	reinterpret_cast<CDSGZipStream*>(this)->CDSGZipStream::~CDSGZipStream();
-}
-
-void GZipStream::read(void* data, uint size) {
-	stream()->ReadBytes(data, size);
-}
-}
 // !PROLOGUE END
 
 // !FUNC 0x004013b0 BEGIN
@@ -440,16 +419,6 @@ uchar CBulanci::CBulanci_ResizeClientAndDisplayMode(int* param_1, int param_2, i
 uchar CBulanci::CDSApp_SetWindowed(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042a500 END
 
-// !FUNC 0x0042a5c0 BEGIN
-/* 42A5C0-42A65D 0009D */
-uchar CBulanci::CDSApp_MouseQueue(ushort param_1, ushort param_2, uint param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x0042a5c0 END
-
-// !FUNC 0x0042a660 BEGIN
-/* 42A660-42A89E 0023E */
-uint CBulanci::CDSApp_WndProcDispatch(uint param_1, ushort param_2, uint param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x0042a660 END
-
 
 
 
@@ -482,21 +451,6 @@ void CDSFileFind::FindFirst(CDsString pattern) {
 }
 // !FUNC 0x00433320 END
 
-// !FUNC 0x004356e0 BEGIN
-/* 4356E0-43595E 0027E */
-void CBulanci::CDSGZipStream_Open(int* param_1, int param_2) { STUB_BODY(); }
-// !FUNC 0x004356e0 END
-
-// !FUNC 0x00435960 BEGIN
-/* 435960-4359F3 00093 */
-CDSGZipStream* CBulanci::CDSGZipStream_Ctor(IDSStream* stream, uint mode) { STUB_BODY(); return 0; }
-// !FUNC 0x00435960 END
-
-// !FUNC 0x004359f3 BEGIN
-/* 4359F3-435A1F 0002C */
-uchar CBulanci::Catch_004359f3() { STUB_BODY(); return 0; }
-// !FUNC 0x004359f3 END
-
 // !FUNC 0x00437e20 BEGIN
 /* 437E20-437ECF 000AF */
 void BulanciRegistry::Key::Open(uint root, CDsString subkey, uint access) {
@@ -514,7 +468,16 @@ void BulanciRegistry::Key::Open(uint root, CDsString subkey, uint access) {
 
 // !FUNC 0x00437f40 BEGIN
 /* 437F40-437FA2 00062 */
-uint CBulanci::RegQueryDword(int param_1) { STUB_BODY(); return 0; }
+uint BulanciRegistry::Key::ReadDword(const wchar_t* name) {
+    DWORD value, type;
+    DWORD size = sizeof(value);
+    long result = RegQueryValueExW(handle, name, 0, &type, reinterpret_cast<BYTE*>(&value), &size);
+    if (result)
+        ThrowRegKeyException(result, name);
+    if (type != 4 && type != 5)
+        ThrowRegKeyException(1012, name);
+    return value;
+}
 // !FUNC 0x00437f40 END
 
 // !FUNC 0x00437fe0 BEGIN
@@ -538,11 +501,6 @@ void BulanciRegistry::Key::WriteBinary(const wchar_t* name, IDSStream* stream) {
 uchar CBulanci::RegQueryBinaryStream(short* name, IDSStream* stream) { STUB_BODY(); return 0; }
 // !FUNC 0x00438160 END
 
-
-// !FUNC 0x00446550 BEGIN
-/* 446550-4465A6 00056 */
-uchar CBulanci::InitAlphaBlendLut() { STUB_BODY(); return 0; }
-// !FUNC 0x00446550 END
 
 // !FUNC 0x004482f0 BEGIN
 /* 4482F0-448318 00028 */
@@ -569,38 +527,38 @@ void CBulanci::CDSChain_LoadConfigFromRegistry() {
 	CDSChain_full& config = *reinterpret_cast<CDSChain_full*>(this);
 	const uchar signature = 0xb4;
 	try {
-		BulanciRegistry::Key key;
+		BulanciRegistry::Key key(0x80000002, *reinterpret_cast<const wchar_t**>(&PTR_u_Software_SleepTeam_Bulanci_0047f66c_004ae000), 0xf003f);
 		CDSEasyMemStream memory(0x1000, 0x800);
 		reinterpret_cast<CBulanci*>(&key)->RegQueryBinaryStream(
 		    *reinterpret_cast<short**>(&PTR_u_Config_004ae5e8), &memory);
-		BulanciRegistry::GZipStream gzip(&memory);
-		gzip.read(&config.signature, 1);
+		CDSGZipStream gzip(&memory, false);
+		gzip.ReadBytes(&config.signature, 1);
 		if (config.signature != signature)
 			CDSSimpleException::CDSSimpleException_Throw(9, 0xb);
 
 		uchar count;
-		gzip.read(&count, 1);
+		gzip.ReadBytes(&count, 1);
 		while (count--) {
 			uchar* profile = static_cast<uchar*>(_Globals::OperatorNewWithBadAlloc(6));
-			gzip.read(profile, 6);
+			gzip.ReadBytes(profile, 6);
 			config.profiles.Insert(profile, 0, true);
 		}
 
 		for (uint i = 0; i < 6; ++i) {
 			CDSChain_full::Binding& binding = config.bindings[i];
-			gzip.read(&binding.primary, 1);
-			gzip.read(&binding.secondary, 1);
-			binding.label.ReadNarrow(gzip.stream());
+			gzip.ReadBytes(&binding.primary, 1);
+			gzip.ReadBytes(&binding.secondary, 1);
+			binding.label.ReadNarrow(&gzip);
 		}
 
-		gzip.read(&config.options, sizeof(config.options));
-		gzip.read(config.optionBlock, sizeof(config.optionBlock));
-		gzip.read(&config.panBinding, sizeof(config.panBinding));
-		gzip.read(&config.reservedAudio[0], sizeof(int));
-		gzip.read(&config.reservedAudio[1], sizeof(int));
-		config.configTail.ReadNarrow(gzip.stream());
+		gzip.ReadBytes(&config.options, sizeof(config.options));
+		gzip.ReadBytes(config.optionBlock, sizeof(config.optionBlock));
+		gzip.ReadBytes(&config.panBinding, sizeof(config.panBinding));
+		gzip.ReadBytes(&config.reservedAudio[0], sizeof(int));
+		gzip.ReadBytes(&config.reservedAudio[1], sizeof(int));
+		config.configTail.ReadNarrow(&gzip);
 		config.hydrated = 1;
-		config.chain.vtable->load(&config.chain, gzip.stream());
+		config.chain.vtable->load(&config.chain, &gzip);
 		config.signature = signature;
 		config.committed = 1;
 	} catch (CDSException* error) {
@@ -640,3 +598,52 @@ void CDSFileFind::Close() {
         FindClose(handle);
 }
 // !FUNC 0x004331e0 END
+
+// !FUNC 0x00437fb0 BEGIN
+/* 437FB0-437FDF 0002F */
+void BulanciRegistry::Key::WriteDword(const wchar_t* name, uint value) {
+    const DWORD dword = 4;
+    long error = RegSetValueExW(handle, name, 0, dword, reinterpret_cast<const BYTE*>(&value), sizeof(value));
+    if (error)
+        ThrowRegKeyException(error, name);
+}
+// !FUNC 0x00437fb0 END
+
+// !FUNC 0x00437d60 BEGIN
+/* 437D60-437E1A 000BA */
+void BulanciRegistry::Key::Create(uint root, CDsString subkey, uint access) {
+    const wchar_t* name = subkey.Data();
+    if (!name)
+        name = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004b00c8);
+    DWORD disposition;
+    long result = RegCreateKeyExW(root, name, 0, 0, 0, access, 0, &handle, &disposition);
+    if (result) {
+        handle = 0;
+        CDSRegKeyException::ThrowFromWin32(result, subkey);
+    }
+    path = subkey;
+}
+// !FUNC 0x00437d60 END
+
+// !FUNC 0x00437b00 BEGIN
+/* 437B00-437B14 00014 */
+void BulanciRegistry::Key::Close() {
+    RegCloseKey(handle);
+    handle = 0;
+}
+// !FUNC 0x00437b00 END
+
+// !FUNC 0x004095b0 BEGIN
+/* 4095B0-409612 00062 */
+BulanciRegistry::Key::~Key() {
+    if (handle)
+        Close();
+}
+// !FUNC 0x004095b0 END
+
+// !FUNC 0x00409510 BEGIN
+/* 409510-4095A7 00097 */
+BulanciRegistry::Key::Key(uint root, CDsString subkey, uint access) : handle(0) {
+    Create(root, subkey, access);
+}
+// !FUNC 0x00409510 END
