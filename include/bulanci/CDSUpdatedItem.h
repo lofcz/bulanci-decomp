@@ -4,26 +4,19 @@
 #include <globals.h>
 #include "CDSPtrSlotVec.h"
 #include "IDSInterface.h"
+#include "CDSCollection.h"
 
 class IDSUpdated;
 
 // The scheduler registry stores a CDSUpdatedItem for each IDSUpdated interface.
-class CDSUpdatedItem : public CDSObject {
+class CDSUpdatedItem : public CDSObject::VirtualBase {
 public:
 	IDSUpdated* owner;
+	virtual void ReleaseObject() {}
 
 	// !DECL 0x0042ea70 BEGIN
-	/* 42EA70 */ uchar* CDSUpdatedItem_GetTypeInfo();
+	/* 42EA70 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0042ea70 END
-};
-
-class CDSUpdatedItemRegistry : public CDSObject {
-public:
-	const void* const* streamableVtable;
-	CDSUpdatedItem** items;
-	uint count;
-	uint capacity;
-	uint growth;
 };
 
 // Type descriptor 4AE440 appears only in derived class hierarchies.

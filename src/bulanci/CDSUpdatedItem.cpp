@@ -4,7 +4,7 @@
 #include "_Globals.h"
 STATIC_ASSERT(sizeof(IDSUpdated::EventSlot) == 0x1c);
 STATIC_ASSERT(sizeof(CDSUpdatedItem) == 8);
-STATIC_ASSERT(sizeof(CDSUpdatedItemRegistry) == 0x18);
+STATIC_ASSERT(sizeof(CDSCollection) == 0x18);
 STATIC_ASSERT(sizeof(IDSUpdated) == 0x18);
 
 static inline uint SchedulerTimeMs() {
@@ -21,19 +21,42 @@ bool IDSUpdated::Scheduler_IsSlotSuspended(uint index) {
 
 // !FUNC 0x0042ea70 BEGIN
 /* 42EA70-42EA76 00006 */
-uchar* CDSUpdatedItem::CDSUpdatedItem_GetTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b7c80);
+char** CDSUpdatedItem::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b7c80);
 }
 // !FUNC 0x0042ea70 END
 
 // !FUNC 0x0042f060 BEGIN
 /* 42F060-42F13C 000DC */
-IDSUpdated::IDSUpdated() { STUB_BODY(); }
+IDSUpdated::IDSUpdated() {
+    if (!DAT_004b7be8)
+        DAT_004b7be8 = new CDSCollection;
+    registration.owner = this;
+    int i = DAT_004b7be8->count;
+    while (i--) {
+        if (!DAT_004b7be8->items[i])
+            break;
+    }
+    if (i == -1)
+        DAT_004b7be8->CDSCollection_InsertKeyed(&registration, 0, true);
+    else
+        DAT_004b7be8->items[i] = &registration;
+    ++DAT_004b7bec;
+    dispatching = false;
+}
 // !FUNC 0x0042f060 END
 
 // !FUNC 0x0042f140 BEGIN
 /* 42F140-42F1DE 0009E */
-IDSUpdated::~IDSUpdated() { STUB_BODY(); }
+IDSUpdated::~IDSUpdated() {
+    Scheduler_ClearSlots();
+    int i = DAT_004b7be8->CDSCollection_FindKeyIndex(&registration, 0);
+    DAT_004b7be8->items[i] = 0;
+    if (--DAT_004b7bec == 0) {
+        DAT_004b7be8->ReleaseObject();
+        DAT_004b7be8 = 0;
+    }
+}
 // !FUNC 0x0042f140 END
 
 // !FUNC 0x0042eaa0 BEGIN
@@ -106,7 +129,7 @@ void IDSUpdated::Scheduler_PulseTasks() {
         --i;
         if (!DAT_004b7be8)
             break;
-        CDSUpdatedItem* item = DAT_004b7be8->items[i];
+        CDSUpdatedItem* item = static_cast<CDSUpdatedItem*>(DAT_004b7be8->items[i]);
         if (item) {
             item->owner->dispatching = true;
             item->owner->Scheduler_DispatchDueEvents();

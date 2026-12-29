@@ -8,6 +8,9 @@ public:
 	void** entries;
 	uint count;
 
+	CDSPtrSlotVec() : entries(0), count(0) {}
+	~CDSPtrSlotVec() { CDSPtrSlotVec_Resize(0); }
+
 	// !DECL 0x00403240 BEGIN
 	/* 403240 */ static void MemMoveDword(void** destination, void* const* source, int length);
 	// !DECL 0x00403240 END
