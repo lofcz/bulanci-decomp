@@ -1,7 +1,28 @@
 #ifndef _C_D_S_ANIM
 #define _C_D_S_ANIM
 
-#include <globals.h>
+#include "CDSVideoPlayer.h"
+
+class IDSBitmap;
+
+class IDSAnim : public IDSInterface {
+protected:
+    IDSBitmap* bitmap;
+    CDSObject::VirtualBase* owner;
+    uint playbackFlags;
+    CDSVideoPlayer player;
+
+public:
+    IDSAnim() : bitmap(0), owner(0), playbackFlags(0) {}
+    IDSAnim(CDSImage* image, int track);
+    void BindOwner(CDSObject::VirtualBase* object);
+    void SetTrack(int track, int flags, uint* palette);
+    void OnShow(uchar shown);
+    void PauseIfPlaying();
+    void SetStopFrame(uint index);
+};
+
+STATIC_ASSERT(sizeof(IDSAnim) == 0x58);
 
 class CDSAnim {
 public:
