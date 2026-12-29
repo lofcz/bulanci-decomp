@@ -8,6 +8,9 @@
 
 class CDSAudioBank : public CDSObject::VirtualBase, public IDSReferenced, public IDSResource,
                      public IDSStreamable, public CDSDSPtr {
+    // !DECL 0x00429280 BEGIN
+    struct SampleReader;
+    // !DECL 0x00429280 END
     CDSPtrSlotVec samples;
 public:
     void ReleaseObject();

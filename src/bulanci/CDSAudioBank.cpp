@@ -59,20 +59,20 @@ CDSAudioBank::~CDSAudioBank() {
 }
 // !FUNC 0x004293e0 END
 
-namespace {
-    struct SampleReader {
-        CDSStreamReference<IDSAudioSource> source;
-        void* cursor;
+struct CDSAudioBank::SampleReader {
+    CDSStreamReference<IDSAudioSource> source;
+    void* cursor;
 
-        explicit SampleReader(IDSAudioSource* audio) {
-            source = audio;
-            audio->AddRef();
-            cursor = source->Open();
-        }
+    explicit SampleReader(IDSAudioSource* audio) {
+        source = audio;
+        audio->AddRef();
+        cursor = source->Open();
+    }
 
-        ~SampleReader() { source->Close(cursor); }
-    };
-}
+    // !FUNC 0x00429280 BEGIN
+    ~SampleReader() { source->Close(cursor); }
+    // !FUNC 0x00429280 END
+};
 
 // !FUNC 0x00429600 BEGIN
 /* 429600-429875 00275 */
