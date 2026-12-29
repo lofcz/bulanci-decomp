@@ -329,7 +329,7 @@ public:
 	/* 42D080 */ bool CDSView_DisableWidget();
 	// !DECL 0x0042d080 END
 	// !DECL 0x0042d1a0 BEGIN
-	/* 42D1A0 */ ushort CDSView_DoModal(void* param_1);
+	/* 42D1A0 */ ushort CDSView_DoModal(void* owner);
 	// !DECL 0x0042d1a0 END
 };
 STATIC_ASSERT(sizeof(CDSView) == 0x68);

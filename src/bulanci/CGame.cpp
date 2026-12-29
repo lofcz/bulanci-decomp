@@ -1022,6 +1022,11 @@ void CGame::TeardownNetworkSession() {
 // The implicit IDSSubject destructor releases the observer array.
 // !FUNC 0x00414770 END
 
+// !FUNC 0x00407e10 BEGIN
+/* 407E10-407E1F 0000F */
+// Generated here from the inline CDynPtrArray destructor.
+// !FUNC 0x00407e10 END
+
 // !FUNC 0x00413180 BEGIN
 /* 413180-4131FA 0007A */
 void CGame::EndRound(bool notify, ushort command) {

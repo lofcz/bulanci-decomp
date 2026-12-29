@@ -692,7 +692,46 @@ bool CDSView::CDSView_DisableWidget() {
 
 // !FUNC 0x0042d1a0 BEGIN
 /* 42D1A0-42D2CA 0012A */
-ushort CDSView::CDSView_DoModal(void* param_1) { STUB_BODY(); return 0; }
+ushort CDSView::CDSView_DoModal(void* owner) {
+    if (!DAT_004b3b88)
+        return 0x8003;
+
+    CDSView* host = static_cast<CDSView*>(owner);
+    bool added = false;
+    if (host && !parent) {
+        if (!(host->viewFlags & Active))
+            return 0x8003;
+        host->CDSView_AddChild(this, 0);
+        added = true;
+    } else if (parent && !(parent->viewFlags & Active)) {
+        return 0x8003;
+    }
+
+    CDSView* previous = DAT_004b3b8c;
+    CDSView* focus = parent ? parent->focusedChild : 0;
+    bool visible = IsVisible();
+    DAT_004b3b8c = this;
+    AcquireKeyboardFocus();
+    viewFlags |= Modal;
+    if (!visible)
+        Show();
+    Invalidate(0, false);
+    do {
+        modalResult = 0;
+        while (!modalResult)
+            static_cast<CDSApp*>(DAT_004b3b88)->PumpTick();
+    } while ((options & 0x40) && !CanLoseFocus(modalResult));
+    Invalidate(0, false);
+    if (!visible)
+        Hide();
+    viewFlags &= ~Modal;
+    DAT_004b3b8c = previous;
+    if (focus)
+        focus->AcquireKeyboardFocus();
+    if (added)
+        host->DetachChild(this);
+    return modalResult;
+}
 // !FUNC 0x0042d1a0 END
 
 // !FUNC 0x0042ec40 BEGIN
