@@ -4,9 +4,6 @@
 #include "CDSAllocator.h"
 
 class CDSHeapBuffer {
-    friend class IDSImage;
-    friend class CDSMemQueue;
-    friend class CDSEasyMemStream;
     uchar* data;
 
     CDSHeapBuffer(const CDSHeapBuffer&);
@@ -26,13 +23,10 @@ public:
 
     uchar front() const { return *data; }
     uchar* get() const { return data; }
+    uchar& operator[](int index) const { return data[index]; }
 
     // !FUNC 0x004134f0 BEGIN
-    void clear() {
-        if (data)
-            dsAllocator.Free(data);
-        data = 0;
-    }
+    void clear() { reset(0); }
     // !FUNC 0x004134f0 END
 
     void allocate(uint bytes) {

@@ -103,7 +103,7 @@ void CDSMemQueue::Resize(int minimum) {
         int nextRead = readIndex + (nextCapacity - capacity);
         if (writeIndex)
             memcpy(replacement.get(), buffer.get(), writeIndex);
-        memcpy(replacement.data + nextRead, buffer.data + readIndex, capacity - readIndex);
+        memcpy(&replacement[nextRead], &buffer[readIndex], capacity - readIndex);
         buffer.take(replacement);
         readIndex = nextRead;
         capacity = nextCapacity;
@@ -162,7 +162,7 @@ void CDSMemQueue::AppendStream(IDSStream* stream, int length) {
             int contiguous = capacity - writeIndex;
             int chunk = contiguous > length ? length : contiguous;
             if (chunk) {
-                stream->ReadBytes(buffer.data + writeIndex, chunk);
+                stream->ReadBytes(&buffer[writeIndex], chunk);
                 writeIndex += chunk;
                 used += chunk;
                 length -= chunk;
@@ -186,7 +186,7 @@ CDSMemQueue::CDSMemQueue() {
 
 // !FUNC 0x0043c3c0 BEGIN
 ClassRegEntry* CDSMemQueue::GetObjectClassTable() {
-    return &DAT_004b84a8;
+    return &memoryQueueClass;
 }
 // !FUNC 0x0043c3c0 END
 
@@ -206,7 +206,7 @@ void* __cdecl CDSMemQueue::CreateObject() {
 // !FUNC 0x0043c570 END
 
 // !FUNC 0x0047db30 BEGIN
-ClassRegEntry DAT_004b84a8(0x46, &DAT_004b7bfc, CDSMemQueue::CreateObject);
+ClassRegEntry memoryQueueClass(0x46, &objectClass, CDSMemQueue::CreateObject);
 // !FUNC 0x0047db30 END
 
 // !FUNC 0x0047ed90 BEGIN

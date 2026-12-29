@@ -7,14 +7,14 @@
 // !PROLOGUE END
 
 // !FUNC 0x0047cb00 BEGIN
-ClassRegEntry memoryStreamClass(CDSEasyMemStream::ClassId, &DAT_004b7bfc, CDSEasyMemStream::CreateObject);
+ClassRegEntry memoryStreamClass(CDSEasyMemStream::ClassId, &objectClass, CDSEasyMemStream::CreateObject);
 // !FUNC 0x0047cb00 END
 
 // !FUNC 0x0047e7c0 BEGIN
 // !FUNC 0x0047e7c0 END
 
 // !FUNC 0x0047cb30 BEGIN
-CDSInterfaceLink memoryStreamReferenced(&memoryStreamClass, &DAT_004b7c20,
+CDSInterfaceLink memoryStreamReferenced(&memoryStreamClass, &referencedInterface,
     CastClassInterface<CDSEasyMemStream, IDSReferenced>);
 // !FUNC 0x0047cb30 END
 
@@ -22,7 +22,7 @@ CDSInterfaceLink memoryStreamReferenced(&memoryStreamClass, &DAT_004b7c20,
 // !FUNC 0x0047e7d0 END
 
 // !FUNC 0x0047cb60 BEGIN
-CDSInterfaceLink memoryStreamInterface(&memoryStreamClass, &DAT_004b7ce0,
+CDSInterfaceLink memoryStreamInterface(&memoryStreamClass, &streamInterface,
     CastClassInterface<CDSEasyMemStream, IDSStream>);
 // !FUNC 0x0047cb60 END
 
@@ -102,7 +102,7 @@ void CDSEasyMemStream::CDSEasyMemStream_EnsureCapacity(int required) {
                 memcpy(replacement.get(), buffer.get(), wrapped);
                 remaining -= wrapped;
             }
-            memcpy(replacement.data + newStart, buffer.data + start, remaining);
+            memcpy(&replacement[newStart], &buffer[start], remaining);
         }
         start = newStart;
         capacity = newCapacity;
