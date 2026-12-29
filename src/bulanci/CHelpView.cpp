@@ -3,7 +3,7 @@
 
 // !FUNC 0x0047bf60 BEGIN
 /* 47BF60-47BF85 00025 */
-ClassRegEntry helpViewClass(0x81d, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CHelpView::CreateObject);
+ClassRegEntry helpViewClass(0x81d, &DAT_004b3bac, CHelpView::CreateObject);
 // !FUNC 0x0047bf60 END
 
 // !FUNC 0x0047e380 BEGIN

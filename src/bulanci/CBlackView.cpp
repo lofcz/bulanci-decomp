@@ -9,7 +9,7 @@ STATIC_ASSERT(sizeof(CBlackView) == 0x6c);
 
 // !FUNC 0x0047b2f0 BEGIN
 /* 47B2F0-47B315 00025 */
-ClassRegEntry blackViewClass(0x7fa, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CBlackView::CreateObject);
+ClassRegEntry blackViewClass(0x7fa, &DAT_004b3bac, CBlackView::CreateObject);
 // !FUNC 0x0047b2f0 END
 
 // !FUNC 0x0047df40 BEGIN
