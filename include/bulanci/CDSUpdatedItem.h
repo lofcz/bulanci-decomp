@@ -26,6 +26,11 @@ public:
 	/* 4034D0 */ virtual uchar* GetInterfaceTypeInfo();
 	// !DECL 0x004034d0 END
 	virtual void OnTimer(uint index) = 0;
+	void BeforeTimerScan();
+	uint BeginTimerScan() {
+		BeforeTimerScan();
+		return slots.count;
+	}
 
 	struct EventSlot {
 		enum { Suspended = 1, TrackTime = 2, Repeat = 4 };

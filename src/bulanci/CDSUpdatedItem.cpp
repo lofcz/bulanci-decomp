@@ -20,6 +20,10 @@ uchar* IDSUpdated::GetInterfaceTypeInfo() {
 }
 // !FUNC 0x004034d0 END
 
+// 41BAB0 calls the shared empty hook at 467430 on its IDSUpdated base
+// immediately before reading the number of registered timer slots.
+void IDSUpdated::BeforeTimerScan() {}
+
 // !FUNC 0x004033b0 BEGIN
 /* 4033B0-4033CB 0001B */
 bool IDSUpdated::Scheduler_IsSlotSuspended(uint index) {
