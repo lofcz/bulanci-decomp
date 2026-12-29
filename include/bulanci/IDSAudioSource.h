@@ -7,6 +7,7 @@ struct IDirectSoundBuffer;
 class __declspec(novtable) IDSAudioSource : public IDSInterface {
 public:
     enum { InterfaceId = 15 };
+    static CDSClassRegistry interfaceInfo;
 
     typedef UINT_PTR Handle;
 

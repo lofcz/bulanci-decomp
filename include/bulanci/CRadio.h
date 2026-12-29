@@ -33,6 +33,7 @@ class CRadio : public CDSView {
     }
 public:
     enum { ClassId = 0x7d6, LabelGap = 11 };
+    static ClassRegEntry classInfo;
 
     uchar GetSelected() const { return selected; }
     static void* CreateObject();

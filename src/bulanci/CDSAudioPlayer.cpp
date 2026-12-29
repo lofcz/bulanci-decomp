@@ -10,9 +10,9 @@ CDynPtrArray CDSAudioPlayer::activePlayers;
 CDSCriticalSection CDSAudioPlayer::refillLock;
 CDynPtrArray CDSAudioPlayer::streamingPlayers;
 
-ClassRegEntry audioPlayerClass(CDSAudioPlayer::ClassId, &objectClass, CDSAudioPlayer::CreateObject);
+ClassRegEntry CDSAudioPlayer::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink audioPlayerReferenced(&audioPlayerClass, &referencedInterface,
+CDSInterfaceLink audioPlayerReferenced(&CDSAudioPlayer::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSAudioPlayer, IDSReferenced>);
 
 void* __cdecl CDSAudioPlayer::CreateObject() {
@@ -94,7 +94,7 @@ CDSAudioPlayer::CDSAudioPlayer() {
 }
 
 ClassRegEntry* CDSAudioPlayer::GetObjectClassTable() {
-    return &audioPlayerClass;
+    return &classInfo;
 }
 
 CDSAudioPlayer::~CDSAudioPlayer() {

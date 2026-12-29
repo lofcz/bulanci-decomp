@@ -9,7 +9,7 @@ static inline uint SchedulerTimeMs() {
 CDSCollection* updatedItems;
 uint updateClientCount;
 
-ClassRegEntry updatedItemClass(CDSUpdatedItem::ClassId, &objectClass, CDSUpdatedItem::CreateObject);
+ClassRegEntry CDSUpdatedItem::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
 void* CDSUpdatedItem::CreateObject() {
     return new CDSUpdatedItem;
@@ -22,7 +22,7 @@ bool IDSUpdated::IsSlotSuspended(uint index) {
 }
 
 ClassRegEntry* CDSUpdatedItem::GetObjectClassTable() {
-    return &updatedItemClass;
+    return &classInfo;
 }
 
 IDSUpdated::IDSUpdated() {

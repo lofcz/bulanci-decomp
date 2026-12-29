@@ -12,6 +12,7 @@ class CHelpDlg : public CWindow {
     CIcon* navigation[PageNavigation::ButtonCount];
 public:
     enum { ClassId = 0x818 };
+    static ClassRegEntry classInfo;
 
     static void* __cdecl CreateObject();
     void LoadHelpPage(int index);

@@ -7,18 +7,18 @@
 
 static const WORD BitmapSignature = 'B' | ('M' << 8);
 
-ClassRegEntry bmpImageClass(CDSBmpImage::ClassId, &objectClass, CDSBmpImage::CreateObject);
+ClassRegEntry CDSBmpImage::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink bmpImageInterface(&bmpImageClass, &imageInterfaceType,
+CDSInterfaceLink bmpImageInterface(&CDSBmpImage::classInfo, &IDSImage::interfaceInfo,
     CastClassInterface<CDSBmpImage, IDSImage>);
 
-CDSInterfaceLink bmpImageReferenced(&bmpImageClass, &referencedInterface,
+CDSInterfaceLink bmpImageReferenced(&CDSBmpImage::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSBmpImage, IDSReferenced>);
 
-CDSInterfaceLink bmpImageStreamable(&bmpImageClass, &streamableInterface,
+CDSInterfaceLink bmpImageStreamable(&CDSBmpImage::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSBmpImage, IDSStreamable>);
 
-CDSInterfaceLink bmpImageResource(&bmpImageClass, &resourceInterface,
+CDSInterfaceLink bmpImageResource(&CDSBmpImage::classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSBmpImage, IDSResource>);
 
 CDSObject* CDSBmpImage::GetOwner() {
@@ -97,7 +97,7 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
 CDSBmpImage::CDSBmpImage() {}
 
 ClassRegEntry* CDSBmpImage::GetObjectClassTable() {
-    return &bmpImageClass;
+    return &classInfo;
 }
 
 CDSBmpImage::CDSBmpImage(const IDSImage::Point& size, int type, char packed)

@@ -19,6 +19,7 @@ class CButton : public CDSView {
     int clickSound;
 public:
     enum { ClassId = 0x7da, Silent = -1 };
+    static ClassRegEntry classInfo;
 
     virtual void OnMouseEnter(const IDSImage::Point* point);
     virtual void OnMouseLeave(const IDSImage::Point* point);

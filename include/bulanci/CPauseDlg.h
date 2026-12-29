@@ -13,6 +13,7 @@ class CPauseDlg : public CWindow {
     void ShowSetup();
 public:
     enum { ClassId = 0x808 };
+    static ClassRegEntry classInfo;
 
     CPauseDlg() {}
 

@@ -34,9 +34,9 @@ static inline void TranslateRect(RECT* rect, const CDSImage::Point& offset) {
     rect->bottom += offset.y;
 }
 
-ClassRegEntry bulanekClass(CBulanek::ClassId, &gameViewClass, CBulanek::CreateObject);
+ClassRegEntry CBulanek::classInfo(ClassId, &CGameView::classInfo, CreateObject);
 
-CDSInterfaceLink bulanekUpdated(&bulanekClass, &updatedInterface,
+CDSInterfaceLink bulanekUpdated(&CBulanek::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CBulanek, IDSUpdated>);
 
 void CBulanek::SyncWeaponFrame() {
@@ -286,7 +286,7 @@ void CBulanek::PlayPickupSound(uchar kind, const RECT* bounds) {
 }
 
 ClassRegEntry* CBulanek::GetObjectClassTable() {
-    return &bulanekClass;
+    return &classInfo;
 }
 
 bool CBulanek::CheckSlotCollision(uchar targetSlot, int direction) {

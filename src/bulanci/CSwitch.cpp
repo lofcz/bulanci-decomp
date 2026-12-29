@@ -7,14 +7,14 @@
 #include "GameEvent.h"
 #include "GameResource.h"
 
-ClassRegEntry switchClass(CSwitch::ClassId, &dsBitmapClass, CSwitch::CreateObject);
+ClassRegEntry CSwitch::classInfo(ClassId, &CDSBitmap::classInfo, CreateObject);
 
 CSwitch::~CSwitch() {
     SetImage(0);
 }
 
 ClassRegEntry* CSwitch::GetObjectClassTable() {
-    return &switchClass;
+    return &classInfo;
 }
 
 void CSwitch::OnMouseDown(const IDSImage::Point*, ushort buttons) {

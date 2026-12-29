@@ -8,6 +8,7 @@ class CDSResourceException : public CDSException {
     CDsString message;
 public:
     enum { ClassId = 0xa };
+    static ClassRegEntry classInfo;
 
     CDSResourceException();
     explicit CDSResourceException(uint key);

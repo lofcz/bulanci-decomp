@@ -1,13 +1,13 @@
 #include "CDSResInfo.h"
 #include "IDSStream.h"
 
-ClassRegEntry resourceInfoClass(CDSResInfo::ClassId, &objectClass, CDSResInfo::CreateObject);
+ClassRegEntry CDSResInfo::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink resourceInfoStreamable(&resourceInfoClass, &streamableInterface,
+CDSInterfaceLink resourceInfoStreamable(&CDSResInfo::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSResInfo, IDSStreamable>);
 
 CDSClassRegistry* IDSResource::GetInterfaceTypeInfo() {
-    return &resourceInterface;
+    return &interfaceInfo;
 }
 
 bool IDSResource::RequiresSeparateStream() {
@@ -15,7 +15,7 @@ bool IDSResource::RequiresSeparateStream() {
 }
 
 ClassRegEntry* CDSResInfo::GetObjectClassTable() {
-    return &resourceInfoClass;
+    return &classInfo;
 }
 
 CDSResInfo::~CDSResInfo() {

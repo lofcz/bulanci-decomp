@@ -3,7 +3,7 @@
 #include "CDSAllocator.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry gameViewClass(CGameView::ClassId, &viewClass, CGameView::CreateObject);
+ClassRegEntry CGameView::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 void PauseEntry::Append(CDynPtrArray* entries, Kind kind, void* target) {
     PauseEntry* entry = static_cast<PauseEntry*>(dsAllocator.Allocate(sizeof(PauseEntry)));
@@ -30,7 +30,7 @@ void CGameView::SetDepthOffset(int offset) {
 }
 
 ClassRegEntry* CGameView::GetObjectClassTable() {
-    return &gameViewClass;
+    return &classInfo;
 }
 
 int CGameView::GetSpatialBucketKey() const {

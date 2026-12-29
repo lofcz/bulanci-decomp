@@ -3,7 +3,7 @@
 #include "CDSMpx.h"
 #include <string.h>
 
-ClassRegEntry mpxDecoderClass(CDSMpxDecoder::ClassId, &objectClass, 0);
+ClassRegEntry CDSMpxDecoder::classInfo(ClassId, &CDSObject::classInfo, 0);
 
 void CDSMpxDecoder::ResetDecoderState() {
     mad_stream_init(&stream);
@@ -75,7 +75,7 @@ CDSMpxDecoder::~CDSMpxDecoder() {
 }
 
 ClassRegEntry* CDSMpxDecoder::GetObjectClassTable() {
-    return &mpxDecoderClass;
+    return &classInfo;
 }
 
 void CDSMpxDecoder::ReadPCM(void* destination, uint size) {

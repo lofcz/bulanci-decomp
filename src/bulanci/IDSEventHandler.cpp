@@ -2,10 +2,10 @@
 #include "CDSQueue.h"
 #include "CDSClassRegistry.h"
 
-CDSClassRegistry eventHandlerInterface(IDSEventHandler::InterfaceId);
+CDSClassRegistry IDSEventHandler::interfaceInfo(InterfaceId);
 
 CDSClassRegistry* IDSEventHandler::GetInterfaceTypeInfo() {
-    return &eventHandlerInterface;
+    return &interfaceInfo;
 }
 
 bool IDSEventHandler::SendEvent(ushort category, ushort message, uint first, uint second) {

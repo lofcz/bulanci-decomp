@@ -40,6 +40,7 @@ class CMenu : public CDSView, public IDSUpdated {
     bool backgroundEnabled;
 public:
     enum { ClassId = 0x7d4 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();

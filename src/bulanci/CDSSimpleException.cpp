@@ -1,10 +1,10 @@
 #include "CDSSimpleException.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry simpleExceptionClass(CDSSimpleException::ClassId, &exceptionClass, CDSSimpleException::CreateObject);
+ClassRegEntry CDSSimpleException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
 
 ClassRegEntry* CDSSimpleException::GetObjectClassTable() {
-    return &simpleExceptionClass;
+    return &classInfo;
 }
 
 const wchar_t* CDSSimpleException::FormatMessage(const wchar_t* message) {

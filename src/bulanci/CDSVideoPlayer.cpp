@@ -4,12 +4,12 @@
 #include "CDSException.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry videoPlayerClass(CDSVideoPlayer::ClassId, &objectClass, CDSVideoPlayer::CreateObject);
+ClassRegEntry CDSVideoPlayer::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink videoPlayerUpdated(&videoPlayerClass, &updatedInterface,
+CDSInterfaceLink videoPlayerUpdated(&CDSVideoPlayer::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CDSVideoPlayer, IDSUpdated>);
 
-CDSClassRegistry videoSourceInterface(IDSVideoSource::InterfaceId);
+CDSClassRegistry IDSVideoSource::interfaceInfo(InterfaceId);
 
 void* __cdecl CDSVideoPlayer::CreateObject() {
     return new CDSVideoPlayer;
@@ -32,7 +32,7 @@ void CDSVideoPlayer::OnTimer(uint) {
 }
 
 ClassRegEntry* CDSVideoPlayer::GetObjectClassTable() {
-    return &videoPlayerClass;
+    return &classInfo;
 }
 
 CDSVideoPlayer::~CDSVideoPlayer() {

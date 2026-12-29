@@ -5,6 +5,7 @@
 class __declspec(novtable) IDSVideoSource : public IDSInterface {
 public:
     enum { InterfaceId = 14 };
+    static CDSClassRegistry interfaceInfo;
     typedef UINT_PTR CursorHandle;
 
     IDSImage::Point dimensions;

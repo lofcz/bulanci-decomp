@@ -7,7 +7,7 @@
 #include "CButton.h"
 #include "GameResource.h"
 
-ClassRegEntry tcpIpConfigClass(CTcpIpConfig::ClassId, &windowClass, CTcpIpConfig::CreateObject);
+ClassRegEntry CTcpIpConfig::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
 CTcpIpConfig::CTcpIpConfig() : CWindow(ViewRect(0, 0, 312, 160), true) {
     const int centered = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle;
@@ -25,7 +25,7 @@ CTcpIpConfig::CTcpIpConfig() : CWindow(ViewRect(0, 0, 312, 160), true) {
 }
 
 ClassRegEntry* CTcpIpConfig::GetObjectClassTable() {
-    return &tcpIpConfigClass;
+    return &classInfo;
 }
 
 void* CTcpIpConfig::CreateObject() {

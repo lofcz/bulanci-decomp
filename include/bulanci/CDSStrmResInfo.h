@@ -7,6 +7,7 @@ class CDSStrmResInfo : public CDSResInfo {
     uint storedSize;
 public:
     enum { ClassId = 0x5a };
+    static ClassRegEntry classInfo;
 
     CDSStrmResInfo() {}
     explicit CDSStrmResInfo(uint key) : CDSResInfo(key) {}

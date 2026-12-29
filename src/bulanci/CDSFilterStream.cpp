@@ -1,16 +1,16 @@
 #include "CDSStreams.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry filterStreamClass(CDSFilterStream::ClassId, &objectClass,
-    CDSFilterStream::CreateObject);
+ClassRegEntry CDSFilterStream::classInfo(ClassId, &CDSObject::classInfo,
+    CreateObject);
 
-CDSInterfaceLink filterStreamReferenced(&filterStreamClass, &referencedInterface,
+CDSInterfaceLink filterStreamReferenced(&CDSFilterStream::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSFilterStream, IDSReferenced>);
 
-CDSInterfaceLink filterStreamInterface(&filterStreamClass, &streamInterface,
+CDSInterfaceLink filterStreamInterface(&CDSFilterStream::classInfo, &IDSStream::interfaceInfo,
     CastClassInterface<CDSFilterStream, IDSStream>);
 
-CDSInterfaceLink filterStreamClonable(&filterStreamClass, &clonableInterface,
+CDSInterfaceLink filterStreamClonable(&CDSFilterStream::classInfo, &IDSClonable::interfaceInfo,
     CastClassInterface<CDSFilterStream, IDSClonable>);
 
 void CDSFilterStream::Flush() {
@@ -25,7 +25,7 @@ longlong CDSFilterStream::GetSize() {
 }
 
 ClassRegEntry* CDSFilterStream::GetObjectClassTable() {
-    return &filterStreamClass;
+    return &classInfo;
 }
 
 longlong CDSFilterStream::TellPosition() {
@@ -70,7 +70,7 @@ CDSFilterStream::CDSFilterStream(IDSStream* stream, longlong start, longlong end
 CDSObject* CDSFilterStream::Clone() {
     IDSClonable* clonable = source->GetOwnerAs<IDSClonable>();
     CDSObject* clone = clonable->Clone();
-    CDSStreamRef copy(clone, streamInterface);
+    CDSStreamRef copy(clone, IDSStream::interfaceInfo);
     CDSFilterStream* filter = new CDSFilterStream(copy, startOffset, endOffset);
     copy.Detach();
     return filter;

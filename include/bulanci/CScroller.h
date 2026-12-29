@@ -14,6 +14,7 @@ protected:
     int pendingScrolls;
 public:
     enum { ClassId = 0x7db };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();

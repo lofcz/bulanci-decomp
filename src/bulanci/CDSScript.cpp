@@ -28,9 +28,9 @@ static CDSScript::Opcode baseOpcodes[] = {
 
 STATIC_ASSERT(sizeof(baseOpcodes) / sizeof(*baseOpcodes) == CDSScript::FirstCustomOpcode);
 
-ClassRegEntry scriptClass(CDSScript::ClassId, &objectClass, CDSScript::CreateObject);
+ClassRegEntry CDSScript::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink scriptStreamable(&scriptClass, &streamableInterface,
+CDSInterfaceLink scriptStreamable(&CDSScript::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSScript, IDSStreamable>);
 
 int CDSScript::OpArgCount(CDSScript* script) {
@@ -104,7 +104,7 @@ CDSScript::CDSScript() {
 }
 
 ClassRegEntry* CDSScript::GetObjectClassTable() {
-    return &scriptClass;
+    return &classInfo;
 }
 
 CDSScript::~CDSScript() {

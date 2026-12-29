@@ -10,9 +10,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-ClassRegEntry poemScrollerClass(CPoemScroller::ClassId, &viewClass, CPoemScroller::CreateObject);
+ClassRegEntry CPoemScroller::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink poemScrollerUpdated(&poemScrollerClass, &updatedInterface,
+CDSInterfaceLink poemScrollerUpdated(&CPoemScroller::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CPoemScroller, IDSUpdated>);
 
 CDSObject* CPoemScroller::GetOwner() {
@@ -75,7 +75,7 @@ CPoemScroller::~CPoemScroller() {
 }
 
 ClassRegEntry* CPoemScroller::GetObjectClassTable() {
-    return &poemScrollerClass;
+    return &classInfo;
 }
 
 static inline int ScreenFormat() {

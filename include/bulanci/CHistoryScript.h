@@ -3,12 +3,11 @@
 #include "CDSScript.h"
 #include "CDSResInfo.h"
 
-extern ClassRegEntry historyScriptClass;
-
 class CHistoryScript : public CDSScript, public IDSReferenced, public IDSResource {
     CDSView* pageView;
 public:
     enum { ClassId = 0x802 };
+    static ClassRegEntry classInfo;
 
     static int AddChild(CDSScript* script);
     void SetPageView(CDSView* parent);

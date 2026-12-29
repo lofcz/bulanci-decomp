@@ -5,6 +5,7 @@
 class __declspec(novtable) IDSInterface {
 public:
     enum { InterfaceId = 0 };
+    static CDSClassRegistry interfaceInfo;
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo() = 0;
     virtual CDSObject* GetOwner() = 0;
@@ -25,6 +26,7 @@ class __declspec(novtable) IDSReferenced : public IDSInterface {
 
 public:
     enum { InterfaceId = 1 };
+    static CDSClassRegistry interfaceInfo;
 
     IDSReferenced() : referenceCount(1) {}
     void AddRef() { ++referenceCount; }
@@ -42,6 +44,7 @@ public:
 class __declspec(novtable) IDSClonable : public IDSInterface {
 public:
     enum { InterfaceId = 2 };
+    static CDSClassRegistry interfaceInfo;
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual CDSObject* Clone() = 0;

@@ -6,6 +6,7 @@
 class __declspec(novtable) IDSResource : public IDSInterface {
 public:
     enum { InterfaceId = 9 };
+    static CDSClassRegistry interfaceInfo;
 
     CDSResInfo* info;
 
@@ -26,6 +27,7 @@ class CDSResInfo : public CDSObject, public IDSStreamable {
 
 public:
     enum { ClassId = 0x58 };
+    static ClassRegEntry classInfo;
 
     IDSStorage* owner;
     CDSObject* resource;

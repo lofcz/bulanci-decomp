@@ -549,7 +549,7 @@ void CGaming::RemoveExpiredShots() {
 CGaming::CGaming() {}
 
 ClassRegEntry* CGaming::GetObjectClassTable() {
-    return &gamingClass;
+    return &classInfo;
 }
 
 void CGaming::RemoveTeleportPoints(CBulanek* actor) {
@@ -945,7 +945,7 @@ void CGaming::RegisterEntity(CGameView* entity) {
 
 void CGaming::CreateAnimation(CAnim** result, uint resourceId, bool registerEntity) {
     CDSObject* resource = CBulanci::GetApp()->GetGame()->GetResource(resourceId);
-    CDSReference<IDSVideoSource> sequence(resource, videoSourceInterface);
+    CDSReference<IDSVideoSource> sequence(resource, IDSVideoSource::interfaceInfo);
     *result = new CAnim(0, 0, sequence, IDSAnim::PlayOnShow | IDSAnim::Repeat);
     (*result)->SetDepthOffset(0);
     if (registerEntity)
@@ -1073,7 +1073,7 @@ void CGaming::LoadLevelMusic() {
         attached = true;
         dsApp->FrameBody();
         CDSObject* object = CBulanci::GetApp()->GetGame()->GetResource(musicId);
-        CDSReference<IDSAudioSource> source(object, audioSourceInterface);
+        CDSReference<IDSAudioSource> source(object, IDSAudioSource::interfaceInfo);
         bool opened = false;
         IDSAudioSource::Handle handle;
         try {
@@ -1190,9 +1190,9 @@ void CGaming::SpawnSpecialPickupIfAllowed(bool force) {
     SpawnPickupAndBroadcast(CWeapon::Shotgun);
 }
 
-ClassRegEntry gamingClass(CGaming::ClassId, &viewClass, CGaming::CreateObject);
+ClassRegEntry CGaming::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink gamingUpdatedLink(&gamingClass, &updatedInterface,
+CDSInterfaceLink gamingUpdatedLink(&CGaming::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CGaming, IDSUpdated>);
 
 int CGaming::RandomRange(int lower, int upper) {

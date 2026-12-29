@@ -54,7 +54,7 @@ CDSDirectPlaySender::CDSDirectPlaySender() {
 }
 
 ClassRegEntry* CDSDirectPlaySender::GetObjectClassTable() {
-    return &directPlaySenderClass;
+    return &classInfo;
 }
 
 CDSDirectPlaySender::~CDSDirectPlaySender() {
@@ -88,9 +88,9 @@ void* __cdecl CDSDirectPlaySender::CreateObject() {
     return new CDSDirectPlaySender;
 }
 
-ClassRegEntry directPlaySenderClass(CDSDirectPlaySender::ClassId, &objectClass, CDSDirectPlaySender::CreateObject);
+ClassRegEntry CDSDirectPlaySender::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink directPlaySenderRunnableLink(&directPlaySenderClass, &runnableInterface,
+CDSInterfaceLink directPlaySenderRunnableLink(&CDSDirectPlaySender::classInfo, &IDSRunnable::interfaceInfo,
     CastClassInterface<CDSDirectPlaySender, IDSRunnable>);
 
 CDSObject* CDSDirectPlaySender::GetOwner() {

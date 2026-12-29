@@ -12,6 +12,7 @@ protected:
     CDSReference<CDSObject> resource;
 public:
     enum { ClassId = 0x7d8 };
+    static ClassRegEntry classInfo;
     CWindow() {}
 
     virtual bool OnKeyDown(uchar key, bool systemKey);

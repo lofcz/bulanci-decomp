@@ -8,9 +8,9 @@
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
 
-ClassRegEntry startGame1Class(CStartGame1::ClassId, &windowClass, CStartGame1::CreateObject);
+ClassRegEntry CStartGame1::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
-CDSInterfaceLink startGame1Updated(&startGame1Class, &updatedInterface,
+CDSInterfaceLink startGame1Updated(&CStartGame1::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CStartGame1, IDSUpdated>);
 
 void CStartGame1::UpdateConnectionVisibility() {
@@ -112,7 +112,7 @@ void CStartGame1::CreateControls(bool redraw) {
 }
 
 ClassRegEntry* CStartGame1::GetObjectClassTable() {
-    return &startGame1Class;
+    return &classInfo;
 }
 
 void CStartGame1::ApplyLocalPlayersConstraints() {

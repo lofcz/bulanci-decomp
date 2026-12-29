@@ -62,7 +62,7 @@ uint bindingLabelIndices[] = {
 };
 }
 
-ClassRegEntry keybShowClass(CKeybShow::ClassId, &windowClass, CKeybShow::CreateObject);
+ClassRegEntry CKeybShow::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
 CDsString CKeybShow::BindingLabel(uchar scanCode) {
     const int localizedCount = GameText::NumPad1 - GameText::LeftArrow + 1;
@@ -106,7 +106,7 @@ CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) 
 }
 
 ClassRegEntry* CKeybShow::GetObjectClassTable() {
-    return &keybShowClass;
+    return &classInfo;
 }
 
 void* CKeybShow::CreateObject() {

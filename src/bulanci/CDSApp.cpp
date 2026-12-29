@@ -36,7 +36,7 @@ unsigned int startMilliseconds;
 unsigned int registeredResourceCount;
 void* alphaBlendTable;
 
-ClassRegEntry dsAppClass(CDSApp::ClassId, &viewClass, CDSApp::CreateObject);
+ClassRegEntry CDSApp::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 int CDSApp::AppMain(HINSTANCE instance, const wchar_t* commandLine, ClassRegEntry* appClass) {
     CoInitialize(NULL);
@@ -144,7 +144,7 @@ void* __cdecl CDSApp::CreateObject() {
 }
 
 ClassRegEntry* CDSApp::GetObjectClassTable() {
-    return &dsAppClass;
+    return &classInfo;
 }
 
 CDSApp::~CDSApp() {

@@ -32,7 +32,7 @@ CChatList::CChatList(const RECT& area, int itemWidth, CGame* session)
 }
 
 ClassRegEntry* CChatList::GetObjectClassTable() {
-    return &chatListClass;
+    return &classInfo;
 }
 
 void CChatList::OnEvent(ushort message, uint sender, uint data) {
@@ -61,4 +61,4 @@ void* __cdecl CChatList::Allocate() {
     return new CChatList;
 }
 
-ClassRegEntry chatListClass(CChatList::ClassId, &listBoxClass, CChatList::Allocate);
+ClassRegEntry CChatList::classInfo(ClassId, &CListBox::classInfo, Allocate);

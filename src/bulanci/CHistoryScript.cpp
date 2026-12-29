@@ -5,12 +5,12 @@
 #include "CStaticText.h"
 #include "CMovieView.h"
 
-ClassRegEntry historyScriptClass(CHistoryScript::ClassId, &scriptClass, CHistoryScript::CreateObject);
+ClassRegEntry CHistoryScript::classInfo(ClassId, &CDSScript::classInfo, CreateObject);
 
-CDSInterfaceLink historyScriptReferenced(&historyScriptClass, &referencedInterface,
+CDSInterfaceLink historyScriptReferenced(&CHistoryScript::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CHistoryScript, IDSReferenced>);
 
-CDSInterfaceLink historyScriptResource(&historyScriptClass, &resourceInterface,
+CDSInterfaceLink historyScriptResource(&CHistoryScript::classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CHistoryScript, IDSResource>);
 
 extern "C" {
@@ -32,7 +32,7 @@ CHistoryScript::CHistoryScript() : pageView(0) {
 }
 
 ClassRegEntry* CHistoryScript::GetObjectClassTable() {
-    return &historyScriptClass;
+    return &classInfo;
 }
 
 void* __cdecl CHistoryScript::CreateObject() {

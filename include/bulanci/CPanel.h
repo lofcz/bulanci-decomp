@@ -23,6 +23,7 @@ class CPanel : public CDSView {
     CBlackView* pauseCovers[GameSlot::PlayerCount];
 public:
     enum { ClassId = 0x7ee };
+    static ClassRegEntry classInfo;
 
     static void* __cdecl CreateObject();
     explicit CPanel(CGame* owner);

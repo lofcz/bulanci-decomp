@@ -1,4 +1,5 @@
 #include "CBulanci.h"
+#include "CDSJpegImage.h"
 #include "GameResource.h"
 #include "CDirectKeyb.h"
 #include "CDSEasyMemStream.h"
@@ -33,7 +34,6 @@
 #include "CMenu.h"
 #include "CGunMouse.h"
 #include "CDate.h"
-extern ClassRegEntry jpegImageClass;
 
 extern "C" void __cdecl srand(uint seed);
 extern "C" void __cdecl qsort(void*, size_t, size_t, int (__cdecl *)(const void*, const void*));
@@ -111,10 +111,10 @@ static inline void CenterWindow(CDSView& dialog, CDSView* parent) {
     dialog.OffsetRectAndAdapt(area.left, top);
 }
 
-ClassRegEntry bulanciClass(CBulanci::ClassId, &dsAppClass, CBulanci::CreateObject);
+ClassRegEntry CBulanci::classInfo(ClassId, &CDSApp::classInfo, CreateObject);
 
 extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE, char* commandLine, int) {
-    return CDSApp::AppMain(instance, CDsShortWideConversion(commandLine).text, &bulanciClass);
+    return CDSApp::AppMain(instance, CDsShortWideConversion(commandLine).text, &CBulanci::classInfo);
 }
 
 CDSFileFind::CDSFileFind(CDsString pattern)
@@ -297,20 +297,20 @@ CBulanci::CBulanci()
     cursor = HiddenCursor;
     bounds = CDSRect(0, 0, ScreenWidth, ScreenHeight);
     reopenLocalSession = false;
-    ClassRegEntry::InitializeClassIdLookup(&jpegImageClass);
-    ClassRegEntry::InitializeClassIdLookup(&flxFileClass);
-    ClassRegEntry::InitializeClassIdLookup(&bmpImageClass);
-    ClassRegEntry::InitializeClassIdLookup(&mpxStreamClass);
-    ClassRegEntry::InitializeClassIdLookup(&audioBankClass);
-    ClassRegEntry::InitializeClassIdLookup(&dsmClass);
-    ClassRegEntry::InitializeClassIdLookup(&levelScriptClass);
-    ClassRegEntry::InitializeClassIdLookup(&poemClass);
-    ClassRegEntry::InitializeClassIdLookup(&historyScriptClass);
-    ClassRegEntry::InitializeClassIdLookup(&helpScriptClass);
+    ClassRegEntry::InitializeClassIdLookup(&CDSJpegImage::classInfo);
+    ClassRegEntry::InitializeClassIdLookup(&CDSFlxFile::classInfo);
+    ClassRegEntry::InitializeClassIdLookup(&CDSBmpImage::classInfo);
+    ClassRegEntry::InitializeClassIdLookup(&CDSMpxStream::classInfo);
+    ClassRegEntry::InitializeClassIdLookup(&CDSAudioBank::classInfo);
+    ClassRegEntry::InitializeClassIdLookup(&CDSDsmFile::classInfo);
+    ClassRegEntry::InitializeClassIdLookup(&CLevelScript::classInfo);
+    ClassRegEntry::InitializeClassIdLookup(&CPoem::classInfo);
+    ClassRegEntry::InitializeClassIdLookup(&CHistoryScript::classInfo);
+    ClassRegEntry::InitializeClassIdLookup(&CHelpScript::classInfo);
 }
 
 ClassRegEntry* CBulanci::GetObjectClassTable() {
-    return &bulanciClass;
+    return &classInfo;
 }
 
 uint CBulanci::GetCursor(const IDSImage::Point*) {
@@ -486,7 +486,7 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
 CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, uint pan,
                                                        IDSEventHandler* receiver, bool preload) {
     CDSObject* resource = CBulanci::GetApp()->game.GetResource(key);
-    CDSReference<IDSAudioSource> audio(resource, audioSourceInterface);
+    CDSReference<IDSAudioSource> audio(resource, IDSAudioSource::interfaceInfo);
     audio->Preload();
     return CDSAudioPlayer::Create(channel, audio, pan, receiver, preload);
 }

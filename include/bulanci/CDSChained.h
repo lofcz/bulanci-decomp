@@ -8,6 +8,7 @@ protected:
     CDSChained* next;
 public:
     enum { ClassId = 0x50 };
+    static ClassRegEntry classInfo;
 
     static void* CreateObject();
     CDSChained() : previous(0), next(0) {}

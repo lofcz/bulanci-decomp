@@ -5,7 +5,7 @@
 #include "CDSClassRegistry.h"
 #include "GameResource.h"
 
-ClassRegEntry colorSwitchClass(CColorSwitch::ClassId, &viewClass, CColorSwitch::Create);
+ClassRegEntry CColorSwitch::classInfo(ClassId, &CDSView::classInfo, Create);
 
 inline CColorSwitch::CColorSwitch() {}
 
@@ -36,7 +36,7 @@ void CColorSwitch::LoadViewData(const void* data) {
 }
 
 ClassRegEntry* CColorSwitch::GetObjectClassTable() {
-    return &colorSwitchClass;
+    return &classInfo;
 }
 
 void CColorSwitch::Render() {

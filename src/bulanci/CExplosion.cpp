@@ -12,12 +12,12 @@
 #include "CDSAudioPlayer.h"
 #include "GameSound.h"
 
-ClassRegEntry explosionClass(CExplosion::ClassId, &animClass, CExplosion::CreateObject);
+ClassRegEntry CExplosion::classInfo(ClassId, &CAnim::classInfo, CreateObject);
 
 CExplosion::CExplosion() {}
 
 ClassRegEntry* CExplosion::GetObjectClassTable() {
-    return &explosionClass;
+    return &classInfo;
 }
 
 bool CExplosion::DamageAtPoint(const CDSRect& area, CGameView* entities[], int count,
@@ -61,7 +61,7 @@ CExplosion::CExplosion(const RECT* source, uchar owner) {
     EnableEvents(CDSEventRecord::Notify);
     ownerSlot = owner;
     CDSReference<IDSVideoSource> sequence(
-        dsApp->resources->GetResource(GameResource::ExplosionSequence, NULL), videoSourceInterface);
+        dsApp->resources->GetResource(GameResource::ExplosionSequence, NULL), IDSVideoSource::interfaceInfo);
     BindSequence(sequence);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
 

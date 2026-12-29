@@ -19,6 +19,7 @@ class CStartGame1 : public CWindow, public IDSUpdated {
 
 public:
     enum { ClassId = 0x7d9 };
+    static ClassRegEntry classInfo;
     static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }

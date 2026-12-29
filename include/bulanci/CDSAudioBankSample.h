@@ -9,6 +9,7 @@ class CDSAudioBankSample : public CDSObject, public IDSAudioSource, public IDSRe
     CDSAudioBankSample() {}
 public:
     enum { ClassId = 0x44 };
+    static ClassRegEntry classInfo;
 
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual CDSObject* GetOwner() { return this; }

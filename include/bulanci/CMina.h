@@ -12,6 +12,7 @@ class CMina : public CAnim, public IDSUpdated {
     bool armed;
 public:
     enum { ClassId = 0x816 };
+    static ClassRegEntry classInfo;
 
     CBulanek* GetSource() const { return source; }
     virtual CDSObject* GetOwner() { return this; }

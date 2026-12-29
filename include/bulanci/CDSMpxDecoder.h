@@ -29,6 +29,7 @@ class CDSMpxDecoder : public CDSObject {
     bool DecodeFrame();
 public:
     enum { ClassId = 0x2c };
+    static ClassRegEntry classInfo;
     typedef short PcmSample;
 
     CDSMpxDecoder(IDSStream* source, uint length);

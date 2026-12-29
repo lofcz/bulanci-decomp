@@ -200,7 +200,7 @@ DirectXError directPlayErrors[] = {
 
 #include "CDSDirectXException.h"
 
-ClassRegEntry directXExceptionClass(CDSDirectXException::ClassId, &exceptionClass, CDSDirectXException::CreateObject);
+ClassRegEntry CDSDirectXException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
 
 const wchar_t* CDSDirectXException::LookupHresultName(int result) {
     int count = sizeof(directPlayErrors) / sizeof(*directPlayErrors);
@@ -222,7 +222,7 @@ const wchar_t* CDSDirectXException::ResolveMessage(uint context, uint result) {
 }
 
 ClassRegEntry* CDSDirectXException::GetObjectClassTable() {
-    return &directXExceptionClass;
+    return &classInfo;
 }
 
 const wchar_t* CDSDirectXException::FormatMessage(const wchar_t* format) {

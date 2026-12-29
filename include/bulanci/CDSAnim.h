@@ -14,6 +14,7 @@ protected:
     CDSVideoPlayer player;
 public:
     enum { InterfaceId = 0x13 };
+    static CDSClassRegistry interfaceInfo;
     enum PlaybackFlags { KeepFlags = -1, PlayOnShow = 1, Repeat = 2 };
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
@@ -33,6 +34,7 @@ STATIC_ASSERT(sizeof(IDSAnim) == 0x58);
 class CDSAnim : public CDSBitmap, public IDSAnim {
 public:
     enum { ClassId = 0x33 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();

@@ -8,6 +8,7 @@ class CDSFileStream : public CDSObject, public IDSReferenced,
     HANDLE handle;
 public:
     enum { ClassId = 3 };
+    static ClassRegEntry classInfo;
 
     CDSFileStream() : handle(INVALID_HANDLE_VALUE) {}
     virtual CDSObject* GetOwner();

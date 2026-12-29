@@ -140,7 +140,10 @@ def commits():
 def display_name(symbol):
     if symbol.startswith(("??__E", "??__F")):
         action = "Initialize" if symbol[4] == "E" else "Destroy"
-        return action + " " + symbol[5:].split("@", 1)[0]
+        name = symbol[5:]
+        if name.startswith("?"):
+            return action + " " + display_name(name)
+        return action + " " + name.split("@", 1)[0]
     if symbol.startswith("??$"):
         cast = re.match(r"\?\?\$CastClassInterface@V(\w+)@@V(\w+)@@", symbol)
         if cast:

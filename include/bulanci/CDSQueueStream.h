@@ -14,6 +14,7 @@ class CDSQueueStream : public CDSObject, public IDSStream, public IDSReferenced 
     void DetachQueue();
 public:
     enum { ClassId = 0x4b };
+    static ClassRegEntry classInfo;
 
     static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }

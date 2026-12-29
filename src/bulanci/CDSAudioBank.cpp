@@ -6,15 +6,15 @@
 #include "CDSHeapBuffer.h"
 #include "IDSStorage.h"
 
-ClassRegEntry audioBankClass(CDSAudioBank::ClassId, &objectClass, CDSAudioBank::Create);
+ClassRegEntry CDSAudioBank::classInfo(ClassId, &CDSObject::classInfo, Create);
 
-CDSInterfaceLink audioBankReferenced(&audioBankClass, &referencedInterface,
+CDSInterfaceLink audioBankReferenced(&CDSAudioBank::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSAudioBank, IDSReferenced>);
 
-CDSInterfaceLink audioBankResource(&audioBankClass, &resourceInterface,
+CDSInterfaceLink audioBankResource(&CDSAudioBank::classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSAudioBank, IDSResource>);
 
-CDSInterfaceLink audioBankStreamable(&audioBankClass, &streamableInterface,
+CDSInterfaceLink audioBankStreamable(&CDSAudioBank::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSAudioBank, IDSStreamable>);
 
 CDSAudioPlayer* CDSAudioBank::TriggerBankSample(uint channel, CDSAudioBank* bank, int index, int pan,
@@ -35,7 +35,7 @@ void CDSAudioBank::ReleaseSampleSlots() {
 }
 
 ClassRegEntry* CDSAudioBank::GetObjectClassTable() {
-    return &audioBankClass;
+    return &classInfo;
 }
 
 CDSAudioBank::~CDSAudioBank() {
@@ -63,7 +63,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
         stream->ReadBytes(&sourceKey, sizeof(sourceKey));
         IDSStorage* storage = info ? info->owner : 0;
         CDSObject* resource = storage->GetResource(sourceKey, 0);
-        source.Attach(resource, audioSourceInterface);
+        source.Attach(resource, IDSAudioSource::interfaceInfo);
 
         uint skipBytes;
         int sampleCount;

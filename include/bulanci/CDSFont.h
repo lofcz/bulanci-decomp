@@ -2,11 +2,10 @@
 
 #include "CDSImage.h"
 
-extern ClassRegEntry fontClass;
-
 class CDSFont : public CDSImage {
 public:
     enum { ClassId = 0x36, GlyphCount = 256, TabSize = 4, MaxLines = 4096 };
+    static ClassRegEntry classInfo;
 
 #pragma pack(push, 1)
     struct Glyph {

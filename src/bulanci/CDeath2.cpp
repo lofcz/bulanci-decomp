@@ -7,7 +7,7 @@
 #include "CGaming.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry death2Class(CDeath2::ClassId, &animClass, CDeath2::CreateObject);
+ClassRegEntry CDeath2::classInfo(ClassId, &CAnim::classInfo, CreateObject);
 
 void CDeath2::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions) {
     origin = regions->position;
@@ -20,7 +20,7 @@ void CDeath2::OnFrameTime(CDSImage::Raster*, ushort) {
 }
 
 ClassRegEntry* CDeath2::GetObjectClassTable() {
-    return &death2Class;
+    return &classInfo;
 }
 
 CDeath2::CDeath2() {}
@@ -39,7 +39,7 @@ void CDeath2::QueuePlayback(CDynPtrArray* entries) {
 
 void CDeath2::BindAnimation() {
     CDSReference<IDSVideoSource> sequence(
-        dsApp->resources->GetResource(GameResource::GhostSequence, NULL), videoSourceInterface);
+        dsApp->resources->GetResource(GameResource::GhostSequence, NULL), IDSVideoSource::interfaceInfo);
     BindSequence(sequence);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
     CGame::BuildPlayerPalette(GetImage()->GetPaletteEntries(), actor->GetColor());

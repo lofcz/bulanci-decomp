@@ -6,7 +6,6 @@
 
 class CDSRect;
 class CDynPtrArray;
-extern ClassRegEntry levelScriptClass;
 
 class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource, public IDSUpdated {
     CGaming* gaming;
@@ -18,6 +17,7 @@ class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource,
 
 public:
     enum { ClassId = 0x7ea, LevelOpcodeCount = 58 };
+    static ClassRegEntry classInfo;
     CLevelScript();
     static void* __cdecl CreateObject();
     virtual CDSObject* GetOwner();

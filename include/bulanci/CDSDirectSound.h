@@ -23,6 +23,7 @@ class CDSDirectSound : public CDSObject, public IDSUpdated,
     HANDLE wakeEvent;
 public:
     enum { ClassId = 0x49 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();

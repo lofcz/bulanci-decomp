@@ -11,6 +11,7 @@ class CShotCounter : public CDSView {
     bool reloading;
 public:
     enum { ClassId = 0x7f4 };
+    static ClassRegEntry classInfo;
 
     CShotCounter(int x, int y);
     void SetAmmo(CDSImage::Raster* icon, uchar count, uchar capacity);

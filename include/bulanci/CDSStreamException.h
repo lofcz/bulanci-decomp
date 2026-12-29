@@ -11,6 +11,7 @@ class CDSStreamException : public CDSException {
     DWORD lastError;
 public:
     enum { ClassId = 7 };
+    static ClassRegEntry classInfo;
 
     CDSStreamException()
         : CDSException(), operation(IDSStream::OpenError), lastError(ERROR_SUCCESS) {}

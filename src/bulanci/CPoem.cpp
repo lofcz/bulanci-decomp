@@ -2,15 +2,15 @@
 #include "CDSClassRegistry.h"
 #include "CDSGZipStream.h"
 
-ClassRegEntry poemClass(CPoem::ClassId, &objectClass, CPoem::CreateObject);
+ClassRegEntry CPoem::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink poemReferenced(&poemClass, &referencedInterface,
+CDSInterfaceLink poemReferenced(&CPoem::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CPoem, IDSReferenced>);
 
-CDSInterfaceLink poemResource(&poemClass, &resourceInterface,
+CDSInterfaceLink poemResource(&CPoem::classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CPoem, IDSResource>);
 
-CDSInterfaceLink poemStreamable(&poemClass, &streamableInterface,
+CDSInterfaceLink poemStreamable(&CPoem::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CPoem, IDSStreamable>);
 
 CDSObject* CPoem::GetOwner() {
@@ -26,7 +26,7 @@ void CPoem::Deserialize(IDSStream* stream) {
 }
 
 ClassRegEntry* CPoem::GetObjectClassTable() {
-    return &poemClass;
+    return &classInfo;
 }
 
 void CPoem::Serialize(IDSStream* stream) {

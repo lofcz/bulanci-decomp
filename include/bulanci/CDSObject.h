@@ -7,6 +7,7 @@ class IDSInterface;
 class CDSObject {
 public:
     enum { ClassId = 1 };
+    static ClassRegEntry classInfo;
 
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSObject() {}

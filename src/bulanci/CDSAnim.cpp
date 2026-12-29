@@ -3,13 +3,13 @@
 #include "IDSVideoSource.h"
 #include <stdlib.h>
 
-ClassRegEntry dsAnimClass(CDSAnim::ClassId, &dsBitmapClass, CDSAnim::CreateObject);
+ClassRegEntry CDSAnim::classInfo(ClassId, &CDSBitmap::classInfo, CreateObject);
 
-CDSInterfaceLink dsAnimInterface(&dsAnimClass, &animInterfaceType,
+CDSInterfaceLink dsAnimInterface(&CDSAnim::classInfo, &IDSAnim::interfaceInfo,
     CastClassInterface<CDSAnim, IDSAnim>);
 
 CDSClassRegistry* IDSAnim::GetInterfaceTypeInfo() {
-    return &animInterfaceType;
+    return &interfaceInfo;
 }
 
 void IDSAnim::BindSequence(IDSVideoSource* source) {
@@ -63,7 +63,7 @@ CDSAnim::CDSAnim() {
 }
 
 ClassRegEntry* CDSAnim::GetObjectClassTable() {
-    return &dsAnimClass;
+    return &classInfo;
 }
 
 CDSAnim::CDSAnim(int x, int y, IDSVideoSource* source, int flags)

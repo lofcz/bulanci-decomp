@@ -47,7 +47,7 @@ static inline ViewRect StandLabelBounds(int column, int width, int y, int height
     return ViewRect(scoreLeft[column], y, scoreLeft[column] + width, y + height);
 }
 
-ClassRegEntry scoreClass(CScore::ClassId, &windowClass, CScore::Create);
+ClassRegEntry CScore::classInfo(ClassId, &CWindow::classInfo, Create);
 
 int __cdecl CScore::ComparePlayers(const void* left, const void* right) {
     return static_cast<const RankedPlayer*>(right)->score - static_cast<const RankedPlayer*>(left)->score;
@@ -62,7 +62,7 @@ bool CScore::OnKeyDown(uchar key, bool systemKey) {
 }
 
 ClassRegEntry* CScore::GetObjectClassTable() {
-    return &scoreClass;
+    return &classInfo;
 }
 
 CScore::~CScore() {
@@ -107,7 +107,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
             place = NoRecordPlace;
         for (int track = 0; track < GameResource::TracksPerPlace; ++track) {
             CDSReference<IDSVideoSource> sequence(
-                resources->GetResource(scoreSequences[place][track], NULL), videoSourceInterface);
+                resources->GetResource(scoreSequences[place][track], NULL), IDSVideoSource::interfaceInfo);
             animation->BindSequence(sequence);
         }
         if (game->PlayerCount() == 1)
@@ -196,7 +196,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         }
     }
     CDSReference<IDSVideoSource> overlay(
-        resources->GetResource(GameResource::ScoreOverlay, NULL), videoSourceInterface);
+        resources->GetResource(GameResource::ScoreOverlay, NULL), IDSVideoSource::interfaceInfo);
     AddChild(new CAnim(120, 50, overlay, IDSAnim::PlayOnShow));
     scoreMusic.Reset(CDSAudioBank::TriggerBankSample(CDSAudioPlayer::MusicChannel, NULL,
         CDSAudioBank::ScoreSample, 0, NULL, true));

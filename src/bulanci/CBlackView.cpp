@@ -2,10 +2,10 @@
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
 
-ClassRegEntry blackViewClass(CBlackView::ClassId, &viewClass, CBlackView::CreateObject);
+ClassRegEntry CBlackView::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 ClassRegEntry* CBlackView::GetObjectClassTable() {
-    return &blackViewClass;
+    return &classInfo;
 }
 
 void CBlackView::Render() {

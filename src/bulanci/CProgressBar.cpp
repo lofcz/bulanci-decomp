@@ -3,7 +3,7 @@
 #include "CDSClassRegistry.h"
 #include "CDSRasterBlit.h"
 
-ClassRegEntry progressBarClass(CProgressBar::ClassId, &viewClass, CProgressBar::CreateObject);
+ClassRegEntry CProgressBar::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 void CProgressBar::StoreAndInvalidate(uint value, uint maximum) {
     total = maximum;
@@ -12,7 +12,7 @@ void CProgressBar::StoreAndInvalidate(uint value, uint maximum) {
 }
 
 ClassRegEntry* CProgressBar::GetObjectClassTable() {
-    return &progressBarClass;
+    return &classInfo;
 }
 
 void CProgressBar::Render() {

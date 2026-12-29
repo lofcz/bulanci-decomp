@@ -63,6 +63,7 @@ class CGunMouse : public CDSMouse, public ODSImage {
     }
 public:
     enum { ClassId = 0x7d1 };
+    static ClassRegEntry classInfo;
 
     virtual void OnDirty(IDSImage*, const RECT*, uint) {}
     virtual void OnTrackSwitch(IDSImage*, IDSImage*) {}

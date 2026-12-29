@@ -23,7 +23,7 @@ uint CButton::defaultImageKeys[ImageCount] = {
 };
 uint CStaticText::defaultColors[StyleColorCount] = { 0, ControlColor::Text, 0xadadad, 0x949494 };
 
-ClassRegEntry radioClass(CRadio::ClassId, &viewClass, CRadio::CreateObject);
+ClassRegEntry CRadio::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 int ControlColor::GetTint(ushort flags) {
     if (flags & CDSView::Disabled)
@@ -151,7 +151,7 @@ void CRadio::OnMouseUp(const IDSImage::Point*, ushort buttons) {
 CRadio::CRadio() {}
 
 ClassRegEntry* CRadio::GetObjectClassTable() {
-    return &radioClass;
+    return &classInfo;
 }
 
 CRadio::~CRadio() {
@@ -228,7 +228,7 @@ void CRadio::OnMouseEnter(const IDSImage::Point* point) {
     UpdateHover(point);
 }
 
-ClassRegEntry staticTextClass(CStaticText::ClassId, &viewClass, CStaticText::CreateObject);
+ClassRegEntry CStaticText::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 void CStaticText::SetColors(uint* colors, int count) {
     memcpy(styleColors, colors, count * sizeof(*colors));
@@ -240,7 +240,7 @@ CStaticText::CStaticText() {
 }
 
 ClassRegEntry* CStaticText::GetObjectClassTable() {
-    return &staticTextClass;
+    return &classInfo;
 }
 
 CStaticText::~CStaticText() {}
@@ -338,7 +338,7 @@ bool CWindow::OnKeyDown(uchar key, bool systemKey) {
 }
 
 ClassRegEntry* CWindow::GetObjectClassTable() {
-    return &windowClass;
+    return &classInfo;
 }
 
 static inline void Inset(CDSRect& area, int border) {
@@ -384,9 +384,9 @@ bool CWindow::FocusSibling(bool forward) {
     return true;
 }
 
-ClassRegEntry windowClass(CWindow::ClassId, &viewClass, CWindow::Create);
+ClassRegEntry CWindow::classInfo(ClassId, &CDSView::classInfo, Create);
 
-ClassRegEntry buttonClass(CButton::ClassId, &viewClass, CButton::CreateObject);
+ClassRegEntry CButton::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 void CButton::OnMouseEnter(const IDSImage::Point*) {
     Invalidate(0, false);
@@ -453,7 +453,7 @@ void CButton::OnEvent(ushort message, uint, uint) {
 CButton::CButton() {}
 
 ClassRegEntry* CButton::GetObjectClassTable() {
-    return &buttonClass;
+    return &classInfo;
 }
 
 CButton::~CButton() {}
@@ -530,7 +530,7 @@ CScroller::CScroller()
     : horizontal(0), vertical(0) {}
 
 ClassRegEntry* CScroller::GetObjectClassTable() {
-    return &scrollerClass;
+    return &classInfo;
 }
 
 void CScroller::ResetScrollSchedulerSlot() {
@@ -648,9 +648,9 @@ void CScroller::UpdateScrollbars(const RECT& area) {
     scroll.Set(horizontal->Value(), vertical->Value());
 }
 
-ClassRegEntry scrollerClass(CScroller::ClassId, &viewClass, CScroller::CreateObject);
+ClassRegEntry CScroller::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink scrollerUpdatedLink(&scrollerClass, &updatedInterface,
+CDSInterfaceLink scrollerUpdatedLink(&CScroller::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CScroller, IDSUpdated>);
 
 CDSObject* CScroller::GetOwner() {
@@ -927,7 +927,7 @@ void CListViewer::InsertItemAt(CItemInfo* item, int index) {
 CListViewer::CListViewer() {}
 
 ClassRegEntry* CListViewer::GetObjectClassTable() {
-    return &listViewerClass;
+    return &classInfo;
 }
 
 CListViewer::~CListViewer() {
@@ -975,12 +975,12 @@ void* __cdecl CListViewer::CreateObject() {
     return new CListViewer;
 }
 
-ClassRegEntry listViewerClass(CListViewer::ClassId, &scrollerClass, CListViewer::CreateObject);
+ClassRegEntry CListViewer::classInfo(ClassId, &CScroller::classInfo, CreateObject);
 
-ClassRegEntry itemInfoClass(CItemInfo::ClassId, &objectClass, CItemInfo::CreateObject);
+ClassRegEntry CItemInfo::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
 ClassRegEntry* CItemInfo::GetObjectClassTable() {
-    return &itemInfoClass;
+    return &classInfo;
 }
 
 CDSObject* CItemInfo::GetOwner() {
@@ -991,9 +991,9 @@ void* CItemInfo::CreateObject() {
     return new CItemInfo;
 }
 
-ClassRegEntry listBoxItemClass(CListBoxItem::ClassId, &itemInfoClass, CListBoxItem::CreateObject);
+ClassRegEntry CListBoxItem::classInfo(ClassId, &CItemInfo::classInfo, CreateObject);
 
-ClassRegEntry* CListBoxItem::GetObjectClassTable() { return &listBoxItemClass; }
+ClassRegEntry* CListBoxItem::GetObjectClassTable() { return &CListBoxItem::classInfo; }
 
 CListBoxItem::CListBoxItem(CDsString label)
     : CItemInfo(), text(label) {}
@@ -1025,7 +1025,7 @@ void CListBox::RenderItem(const RECT& bounds, const CItemInfo* entry) {
 CListBox::~CListBox() {}
 
 ClassRegEntry* CListBox::GetObjectClassTable() {
-    return &listBoxClass;
+    return &classInfo;
 }
 
 void* __cdecl CListBox::Create() {
@@ -1041,7 +1041,7 @@ CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     style.colors = CStaticText::defaultColors;
 }
 
-ClassRegEntry listBoxClass(CListBox::ClassId, &listViewerClass, CListBox::Create);
+ClassRegEntry CListBox::classInfo(ClassId, &CListViewer::classInfo, Create);
 
 void CEdit::OnTimer(uint) {
     showCaret = !showCaret;
@@ -1061,7 +1061,7 @@ uint CEdit::MeasureCharWidth(uchar character) {
 CEdit::CEdit() : caretBounds(0, 0, 0, 0) {}
 
 ClassRegEntry* CEdit::GetObjectClassTable() {
-    return &editClass;
+    return &classInfo;
 }
 
 CEdit::~CEdit() {}
@@ -1273,9 +1273,9 @@ void* __cdecl CEdit::CreateObject() {
     return new CEdit;
 }
 
-ClassRegEntry editClass(CEdit::ClassId, &viewClass, CEdit::CreateObject);
+ClassRegEntry CEdit::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink editUpdatedLink(&editClass, &updatedInterface,
+CDSInterfaceLink editUpdatedLink(&CEdit::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CEdit, IDSUpdated>);
 
 CDSObject* CEdit::GetOwner() {
@@ -1302,7 +1302,7 @@ bool CNumEdit::AcceptText(CDsString proposed) {
 }
 
 ClassRegEntry* CNumEdit::GetObjectClassTable() {
-    return &numEditClass;
+    return &classInfo;
 }
 
 void CNumEdit::SetValue(int number) {
@@ -1332,4 +1332,4 @@ void CNumEdit::LoadViewData(const void* data) {
     SetValue(*static_cast<const int*>(data));
 }
 
-ClassRegEntry numEditClass(CNumEdit::ClassId, &editClass, CNumEdit::CreateObject);
+ClassRegEntry CNumEdit::classInfo(ClassId, &CEdit::classInfo, CreateObject);

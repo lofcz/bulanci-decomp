@@ -14,7 +14,7 @@ static uint volumeImages[] = {
     GameResource::VolumeRight, GameResource::VolumeRightHover, GameResource::VolumeRightPressed
 };
 
-ClassRegEntry setupDlgClass(CSetupDlg::ClassId, &windowClass, CSetupDlg::CreateObject);
+ClassRegEntry CSetupDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
 CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
     balanceLabel = new CStaticText(CDSImage::Point(25, 20), gameTexts[GameText::VolumeBalance],
@@ -30,7 +30,7 @@ CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
 }
 
 ClassRegEntry* CSetupDlg::GetObjectClassTable() {
-    return &setupDlgClass;
+    return &classInfo;
 }
 
 void CSetupDlg::UpdateVolumeLabel(int balance) {

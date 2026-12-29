@@ -3,7 +3,7 @@
 #include "CDSAudioBank.h"
 
 ClassRegEntry* CVolume::GetObjectClassTable() {
-    return &volumeClass;
+    return &classInfo;
 }
 
 CVolume::CVolume(const ViewRect& bounds, const uint* resources)
@@ -40,4 +40,4 @@ void CVolume::OnMouseDown(const IDSImage::Point* point, ushort buttons) {
     CDSAudioPlayer::PlayAndRelease(preview, mouseCapture == this);
 }
 
-ClassRegEntry volumeClass(CVolume::ClassId, &scrollBarClass, CVolume::CreateObject);
+ClassRegEntry CVolume::classInfo(ClassId, &CScrollBar::classInfo, CreateObject);

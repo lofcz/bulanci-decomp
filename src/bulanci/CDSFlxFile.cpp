@@ -86,22 +86,22 @@ static inline void DecodeRun(int length, const uchar*& source, uchar*& dest) {
     }
 }
 
-ClassRegEntry flxFileClass(CDSFlxFile::ClassId, &objectClass, CDSFlxFile::CreateObject);
+ClassRegEntry CDSFlxFile::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink flxFileVideoSource(&flxFileClass, &videoSourceInterface,
+CDSInterfaceLink flxFileVideoSource(&CDSFlxFile::classInfo, &IDSVideoSource::interfaceInfo,
     CastClassInterface<CDSFlxFile, IDSVideoSource>);
 
-CDSInterfaceLink flxFileReferenced(&flxFileClass, &referencedInterface,
+CDSInterfaceLink flxFileReferenced(&CDSFlxFile::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSFlxFile, IDSReferenced>);
 
-CDSInterfaceLink flxFileStreamable(&flxFileClass, &streamableInterface,
+CDSInterfaceLink flxFileStreamable(&CDSFlxFile::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSFlxFile, IDSStreamable>);
 
-CDSInterfaceLink flxFileResource(&flxFileClass, &resourceInterface,
+CDSInterfaceLink flxFileResource(&CDSFlxFile::classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSFlxFile, IDSResource>);
 
 CDSClassRegistry* IDSVideoSource::GetInterfaceTypeInfo() {
-    return &videoSourceInterface;
+    return &interfaceInfo;
 }
 
 void CDSFlxFile::DecodeRleColor(size_t bytes, const uchar* source, void* destination) {
@@ -286,7 +286,7 @@ void CDSFlxFile::DecodeRegionList(size_t bytes, const uchar* source, CDSImage::R
 }
 
 ClassRegEntry* CDSFlxFile::GetObjectClassTable() {
-    return &flxFileClass;
+    return &classInfo;
 }
 
 void CDSFlxFile::ReleaseObject() {

@@ -9,6 +9,7 @@ class CProgressBar : public CDSView {
     int current;
 public:
     enum { ClassId = 0x7fd };
+    static ClassRegEntry classInfo;
 
     CProgressBar() {}
     void StoreAndInvalidate(uint value, uint maximum);

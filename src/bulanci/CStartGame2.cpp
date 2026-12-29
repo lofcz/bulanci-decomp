@@ -30,15 +30,15 @@ static ushort localCommands[] = {
     GameEvent::FirstPlayerKeys, GameEvent::SecondPlayerKeys, GameEvent::ThirdPlayerKeys
 };
 
-ClassRegEntry startGame2Class(CStartGame2::ClassId, &windowClass, CStartGame2::CreateObject);
+ClassRegEntry CStartGame2::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
-CDSInterfaceLink startGame2Updated(&startGame2Class, &updatedInterface,
+CDSInterfaceLink startGame2Updated(&CStartGame2::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CStartGame2, IDSUpdated>);
 
 CStartGame2::CStartGame2() {}
 
 ClassRegEntry* CStartGame2::GetObjectClassTable() {
-    return &startGame2Class;
+    return &classInfo;
 }
 
 void CStartGame2::OnTimer(uint) {
@@ -211,7 +211,7 @@ CStartGame2::CStartGame2(CGame* owner)
         AddChild(anim);
         for (int i = 0; i < GameResource::TracksPerPlace; ++i) {
             CDSReference<IDSVideoSource> sequence(
-                resources->GetResource(playerSequences[i], NULL), videoSourceInterface);
+                resources->GetResource(playerSequences[i], NULL), IDSVideoSource::interfaceInfo);
             anim->BindSequence(sequence);
         }
         CGame::BuildPlayerPalette(palette, owner->GetPlayerColor(slot));

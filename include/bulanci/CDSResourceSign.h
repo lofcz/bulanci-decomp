@@ -14,6 +14,7 @@ class CDSResourceSign : public CDSObject, public IDSStreamable,
     uchar signatureFlags;
 public:
     enum { ClassId = 0x5e };
+    static ClassRegEntry classInfo;
 
     const CDate& GetDate() const { return date; }
     virtual CDSObject* GetOwner() { return this; }

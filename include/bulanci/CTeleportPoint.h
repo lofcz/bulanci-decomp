@@ -8,6 +8,7 @@ class CTeleportPoint : public CAnim {
     bool centerOnTarget;
 public:
     enum { ClassId = 0x811 };
+    static ClassRegEntry classInfo;
 
     CTeleportPoint();
     virtual ClassRegEntry* GetObjectClassTable();

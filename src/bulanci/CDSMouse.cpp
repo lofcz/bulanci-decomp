@@ -10,14 +10,14 @@ void CDSMouse::ReleaseObject() {
 }
 
 ClassRegEntry* CDSMouse::GetObjectClassTable() {
-    return &mouseClass;
+    return &classInfo;
 }
 
 void* __cdecl CDSMouse::CreateObject() {
     return new CDSMouse;
 }
 
-ClassRegEntry mouseClass(CDSMouse::ClassId, &objectClass, CDSMouse::CreateObject);
+ClassRegEntry CDSMouse::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink mouseReferencedLink(&mouseClass, &referencedInterface,
+CDSInterfaceLink mouseReferencedLink(&CDSMouse::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSMouse, IDSReferenced>);

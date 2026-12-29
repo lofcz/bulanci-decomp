@@ -1,8 +1,8 @@
 #include "CDSUpdatedItem.h"
 #include "CDSClassRegistry.h"
 
-CDSClassRegistry updatedInterface(IDSUpdated::InterfaceId);
+CDSClassRegistry IDSUpdated::interfaceInfo(InterfaceId);
 
 CDSClassRegistry* IDSUpdated::GetInterfaceTypeInfo() {
-    return &updatedInterface;
+    return &interfaceInfo;
 }

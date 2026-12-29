@@ -1,7 +1,7 @@
 #include "IDSSubject.h"
 #include "CDSClassRegistry.h"
 
-CDSClassRegistry subjectInterface(IDSSubject::InterfaceId);
+CDSClassRegistry IDSSubject::interfaceInfo(InterfaceId);
 
 void IDSSubject::RemoveObserver(IDSEventHandler* observer) {
     int index = observers.IndexOf(observer);
@@ -30,5 +30,5 @@ void IDSSubject::BroadcastEvent(ushort message, uint first, uint second, IDSEven
 }
 
 CDSClassRegistry* IDSSubject::GetInterfaceTypeInfo() {
-    return &subjectInterface;
+    return &interfaceInfo;
 }

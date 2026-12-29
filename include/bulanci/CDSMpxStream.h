@@ -3,11 +3,10 @@
 #include "CDSMpx.h"
 #include "CDSResInfo.h"
 
-extern ClassRegEntry mpxStreamClass;
-
 class CDSMpxStream : public CDSMpx, public IDSStreamable, public IDSResource {
 public:
     enum { ClassId = 0x30 };
+    static ClassRegEntry classInfo;
 
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual CDSObject* GetOwner() { return this; }

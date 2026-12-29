@@ -15,6 +15,7 @@ class CColorSet : public CDSView {
     CColorSet() {}
 public:
     enum { ClassId = 0x7e6 };
+    static ClassRegEntry classInfo;
 
     virtual uint GetViewDataSize();
     virtual void SaveViewData(void* data);

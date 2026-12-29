@@ -189,7 +189,7 @@ CGunMouse::~CGunMouse() {
 }
 
 ClassRegEntry* CGunMouse::GetObjectClassTable() {
-    return &gunMouseClass;
+    return &classInfo;
 }
 
 CGunMouse::CGunMouse() {
@@ -221,4 +221,4 @@ void* __cdecl CGunMouse::CreateObject() {
     return new CGunMouse;
 }
 
-ClassRegEntry gunMouseClass(CGunMouse::ClassId, &mouseClass, CGunMouse::CreateObject);
+ClassRegEntry CGunMouse::classInfo(ClassId, &CDSMouse::classInfo, CreateObject);

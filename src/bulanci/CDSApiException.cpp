@@ -1,10 +1,10 @@
 #include "CDSApiException.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry apiExceptionClass(CDSApiException::ClassId, &exceptionClass, CDSApiException::CreateObject);
+ClassRegEntry CDSApiException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
 
 ClassRegEntry* CDSApiException::GetObjectClassTable() {
-    return &apiExceptionClass;
+    return &classInfo;
 }
 
 const wchar_t* CDSApiException::FormatMessage(const wchar_t* format) {

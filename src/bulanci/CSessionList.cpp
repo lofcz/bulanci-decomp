@@ -43,7 +43,7 @@ CSessionList::CSessionList() : CWindow(ViewRect(0, 0, 335, 244), true) {
 }
 
 ClassRegEntry* CSessionList::GetObjectClassTable() {
-    return &sessionListClass;
+    return &classInfo;
 }
 
 CSessionItem* CSessionList::SelectedSession() {
@@ -73,4 +73,4 @@ void __cdecl CSessionList::AppendEnumSession(const DPSESSIONDESC2* session, void
     dialog->listBox->InsertItemAt(new CSessionItem(session));
 }
 
-ClassRegEntry sessionListClass(CSessionList::ClassId, &windowClass, CSessionList::CreateObject);
+ClassRegEntry CSessionList::classInfo(ClassId, &CWindow::classInfo, CreateObject);

@@ -3,13 +3,13 @@
 #include "CDSApp.h"
 #include "CExplosion.h"
 
-ClassRegEntry shotClass(CShot::ClassId, &gameViewClass, CShot::CreateObject);
+ClassRegEntry CShot::classInfo(ClassId, &CGameView::classInfo, CreateObject);
 
-CDSInterfaceLink shotUpdated(&shotClass, &updatedInterface,
+CDSInterfaceLink shotUpdated(&CShot::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CShot, IDSUpdated>);
 
 ClassRegEntry* CShot::GetObjectClassTable() {
-    return &shotClass;
+    return &classInfo;
 }
 
 void CShot::ComputePelletRect(RECT* base, RECT* pellet, int index) {

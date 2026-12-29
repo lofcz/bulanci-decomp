@@ -10,6 +10,7 @@ protected:
     IDSTexts(const wchar_t** table, int size) : texts(table), count(size) {}
 public:
     enum { InterfaceId = 8 };
+    static CDSClassRegistry interfaceInfo;
     const wchar_t* operator[](uint index) const { return texts[index]; }
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
 };
@@ -17,6 +18,7 @@ public:
 class CDSStaticTexts : public CDSObject, public IDSTexts {
 public:
     enum { ClassId = 8 };
+    static ClassRegEntry classInfo;
     CDSStaticTexts(const wchar_t** table = 0, int size = 0) : IDSTexts(table, size) {}
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }

@@ -5,10 +5,10 @@
 #include "CDSClassRegistry.h"
 #include "GameResource.h"
 
-ClassRegEntry chatEditClass(CChatEdit::ClassId, &editClass, CChatEdit::Allocate);
+ClassRegEntry CChatEdit::classInfo(ClassId, &CEdit::classInfo, Allocate);
 
 ClassRegEntry* CChatEdit::GetObjectClassTable() {
-    return &chatEditClass;
+    return &classInfo;
 }
 
 CChatEdit::CChatEdit(const RECT& rect, CColorSwitch* selector, CChatList* list, CGame* session)

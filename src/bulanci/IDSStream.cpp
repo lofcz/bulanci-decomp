@@ -7,9 +7,9 @@
 #include "CDSStreamException.h"
 #include <string.h>
 
-CDSClassRegistry streamableInterface(IDSStreamable::InterfaceId);
+CDSClassRegistry IDSStreamable::interfaceInfo(InterfaceId);
 
-CDSClassRegistry streamInterface(IDSStream::InterfaceId);
+CDSClassRegistry IDSStream::interfaceInfo(InterfaceId);
 
 void IDSStream::WriteString(CDsString text) {
     text.Write(this);

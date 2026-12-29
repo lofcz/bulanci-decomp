@@ -1,9 +1,9 @@
 #include "CDSChained.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry chainedClass(CDSChained::ClassId, &objectClass, CDSChained::CreateObject);
+ClassRegEntry CDSChained::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink chainedStreamable(&chainedClass, &streamableInterface,
+CDSInterfaceLink chainedStreamable(&CDSChained::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSChained, IDSStreamable>);
 
 void* CDSChained::CreateObject() {
@@ -11,7 +11,7 @@ void* CDSChained::CreateObject() {
 }
 
 ClassRegEntry* CDSChained::GetObjectClassTable() {
-    return &chainedClass;
+    return &classInfo;
 }
 
 CDSChained::~CDSChained() {}

@@ -14,6 +14,7 @@ class CScore : public CWindow {
     CScore() {}
 public:
     enum { ClassId = 0x7ff };
+    static ClassRegEntry classInfo;
 
     static int __cdecl ComparePlayers(const void* left, const void* right);
     virtual bool OnKeyDown(uchar key, bool systemKey);

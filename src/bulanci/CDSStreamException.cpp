@@ -1,11 +1,11 @@
 #include "CDSStreamException.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry streamExceptionClass(CDSStreamException::ClassId, &exceptionClass,
-    CDSStreamException::CreateObject);
+ClassRegEntry CDSStreamException::classInfo(ClassId, &CDSException::classInfo,
+    CreateObject);
 
 ClassRegEntry* CDSStreamException::GetObjectClassTable() {
-    return &streamExceptionClass;
+    return &classInfo;
 }
 
 CDSStreamException::CDSStreamException(uint operation, IDSStream* stream)

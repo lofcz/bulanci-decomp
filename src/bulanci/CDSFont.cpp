@@ -10,10 +10,10 @@ struct TextLine {
     int alignment;
 };
 
-ClassRegEntry fontClass(CDSFont::ClassId, &imageClass, CDSFont::CreateObject);
+ClassRegEntry CDSFont::classInfo(ClassId, &CDSImage::classInfo, CreateObject);
 
 ClassRegEntry* CDSFont::GetObjectClassTable() {
-    return &fontClass;
+    return &classInfo;
 }
 
 void* CDSFont::CreateObject() {

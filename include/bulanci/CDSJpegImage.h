@@ -9,8 +9,6 @@ extern "C" {
 }
 #undef XMD_H
 
-extern ClassRegEntry jpegImageClass;
-
 extern "C" void jinit_memory_mgr(j_common_ptr context);
 
 class CDSJpegImage : public CDSObject, public IDSImage, public IDSReferenced,
@@ -18,6 +16,7 @@ class CDSJpegImage : public CDSObject, public IDSImage, public IDSReferenced,
     int quality;
 public:
     enum { ClassId = 0x15 };
+    static ClassRegEntry classInfo;
     enum { BufferSize = 4096, DefaultQuality = 75 };
 
     virtual CDSObject* GetOwner();

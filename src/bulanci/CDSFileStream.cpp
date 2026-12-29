@@ -14,15 +14,15 @@ CDSObject* CDSFileStream::GetOwner() {
     return this;
 }
 
-ClassRegEntry fileStreamClass(CDSFileStream::ClassId, &objectClass, CDSFileStream::CreateObject);
+ClassRegEntry CDSFileStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink fileStreamReferenced(&fileStreamClass, &referencedInterface,
+CDSInterfaceLink fileStreamReferenced(&CDSFileStream::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSFileStream, IDSReferenced>);
 
-CDSInterfaceLink fileStreamStream(&fileStreamClass, &streamInterface,
+CDSInterfaceLink fileStreamStream(&CDSFileStream::classInfo, &IDSStream::interfaceInfo,
     CastClassInterface<CDSFileStream, IDSStream>);
 
-CDSInterfaceLink fileStreamClonable(&fileStreamClass, &clonableInterface,
+CDSInterfaceLink fileStreamClonable(&CDSFileStream::classInfo, &IDSClonable::interfaceInfo,
     CastClassInterface<CDSFileStream, IDSClonable>);
 
 CDSFileStream::CDSFileStream(CDsString path, uint mode) : handle(INVALID_HANDLE_VALUE) {
@@ -30,19 +30,19 @@ CDSFileStream::CDSFileStream(CDsString path, uint mode) : handle(INVALID_HANDLE_
 }
 
 CDSClassRegistry* IDSReferenced::GetInterfaceTypeInfo() {
-    return &referencedInterface;
+    return &interfaceInfo;
 }
 
 CDSClassRegistry* IDSClonable::GetInterfaceTypeInfo() {
-    return &clonableInterface;
+    return &interfaceInfo;
 }
 
 CDSClassRegistry* IDSStream::GetInterfaceTypeInfo() {
-    return &streamInterface;
+    return &interfaceInfo;
 }
 
 ClassRegEntry* CDSFileStream::GetObjectClassTable() {
-    return &fileStreamClass;
+    return &classInfo;
 }
 
 void CDSFileStream::Close() {

@@ -6,6 +6,7 @@
 class CMsgDialog : public CWindow {
 public:
     enum { ClassId = 0x7e5 };
+    static ClassRegEntry classInfo;
     enum ButtonChoice { OkButton, CancelButton, ButtonCount };
 
     CMsgDialog() {}

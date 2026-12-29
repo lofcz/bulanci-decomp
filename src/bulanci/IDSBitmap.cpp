@@ -1,4 +1,4 @@
 #include "CDSBitmap.h"
 #include "CDSClassRegistry.h"
 
-CDSClassRegistry bitmapInterface(IDSBitmap::InterfaceId);
+CDSClassRegistry IDSBitmap::interfaceInfo(InterfaceId);

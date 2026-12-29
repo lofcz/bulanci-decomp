@@ -8,6 +8,7 @@ class CVolume : public CScrollBar {
     CDSReference<CDSAudioPlayer> preview;
 public:
     enum { ClassId = 0x80b };
+    static ClassRegEntry classInfo;
 
     CVolume() {}
     virtual ClassRegEntry* GetObjectClassTable();

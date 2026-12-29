@@ -199,20 +199,20 @@ namespace {
     }
 }
 
-CDSClassRegistry imageInterfaceType(IDSImage::InterfaceId);
+CDSClassRegistry IDSImage::interfaceInfo(InterfaceId);
 
-ClassRegEntry imageClass(CDSImage::ClassId, &objectClass, CDSImage::CreateObject);
+ClassRegEntry CDSImage::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink imageInterface(&imageClass, &imageInterfaceType,
+CDSInterfaceLink imageInterface(&CDSImage::classInfo, &IDSImage::interfaceInfo,
     CastClassInterface<CDSImage, IDSImage>);
 
-CDSInterfaceLink imageReferenced(&imageClass, &referencedInterface,
+CDSInterfaceLink imageReferenced(&CDSImage::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSImage, IDSReferenced>);
 
-CDSInterfaceLink imageStreamable(&imageClass, &streamableInterface,
+CDSInterfaceLink imageStreamable(&CDSImage::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSImage, IDSStreamable>);
 
-CDSInterfaceLink imageResource(&imageClass, &resourceInterface,
+CDSInterfaceLink imageResource(&CDSImage::classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSImage, IDSResource>);
 
 void* CDSImage::CreateObject() {
@@ -230,11 +230,11 @@ CDSObject* CDSImage::GetOwner() {
 }
 
 CDSClassRegistry* IDSImage::GetInterfaceTypeInfo() {
-    return &imageInterfaceType;
+    return &interfaceInfo;
 }
 
 ClassRegEntry* CDSImage::GetObjectClassTable() {
-    return &imageClass;
+    return &classInfo;
 }
 
 void CDSImage::ReleaseObject() {

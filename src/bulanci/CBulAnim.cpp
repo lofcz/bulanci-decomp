@@ -3,9 +3,7 @@
 #include "GameEvent.h"
 #include "CDSClassRegistry.h"
 
-extern ClassRegEntry dsAnimClass;
-
-ClassRegEntry bulAnimClass(CBulAnim::ClassId, &dsAnimClass, CBulAnim::Create);
+ClassRegEntry CBulAnim::classInfo(ClassId, &CDSAnim::classInfo, Create);
 
 void CBulAnim::ApplyTeamPalette(uchar color) {
     uint palette[CDSRasterBlit::MaxPaletteEntries];
@@ -24,7 +22,7 @@ void CBulAnim::OnEvent(ushort message, uint first, uint second) {
 }
 
 ClassRegEntry* CBulAnim::GetObjectClassTable() {
-    return &bulAnimClass;
+    return &classInfo;
 }
 
 void* __cdecl CBulAnim::Create() {

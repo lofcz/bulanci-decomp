@@ -10,6 +10,7 @@ class CDSFilterStream : public CDSObject, public IDSReferenced,
     CDSStreamRef source;
 public:
     enum { ClassId = 9 };
+    static ClassRegEntry classInfo;
 
     CDSFilterStream() {}
     virtual CDSObject* GetOwner() { return this; }

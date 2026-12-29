@@ -2,12 +2,11 @@
 
 #include "CDSImage.h"
 
-extern ClassRegEntry bmpImageClass;
-
 class CDSBmpImage : public CDSObject, public IDSImage, public IDSReferenced,
                     public IDSStreamable, public IDSResource {
 public:
     enum { ClassId = 0x16 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();

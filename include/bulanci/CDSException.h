@@ -11,6 +11,7 @@ class CDSException : public CDSObject {
     wchar_t fallbackMessage[20];
 public:
     enum { ClassId = 4 };
+    static ClassRegEntry classInfo;
 
     enum Error {
         NoError = 0,

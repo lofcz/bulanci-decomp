@@ -9,6 +9,7 @@ class CLevelList : public CListBox {
 
 public:
     enum { ClassId = 0x80c };
+    static ClassRegEntry classInfo;
 
     int SelectionCount() const { return SelectedCount(); }
     Level* SelectedLevel() const { return SelectedItemAt(0)->GetLevel(); }

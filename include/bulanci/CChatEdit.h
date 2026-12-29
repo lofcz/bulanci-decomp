@@ -12,6 +12,7 @@ class CChatEdit : public CEdit {
     CChatEdit();
 public:
     enum { ClassId = 0x7f8 };
+    static ClassRegEntry classInfo;
 
     virtual ClassRegEntry* GetObjectClassTable();
     CChatEdit(const RECT& rect, CColorSwitch* selector, CChatList* list, CGame* session);

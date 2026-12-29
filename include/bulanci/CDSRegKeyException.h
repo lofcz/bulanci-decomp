@@ -11,6 +11,7 @@ class CDSRegKeyException : public CDSException {
     CDSRegKeyException() : CDSException(), status(ERROR_SUCCESS) {}
 public:
     enum { ClassId = 0xd };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     virtual ClassRegEntry* GetObjectClassTable();

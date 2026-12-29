@@ -23,7 +23,7 @@ enum {
 
 static int playerPanelLeft[GameSlot::PlayerCount] = { 12, 149, 556, 693 };
 
-ClassRegEntry panelClass(CPanel::ClassId, &viewClass, CPanel::CreateObject);
+ClassRegEntry CPanel::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 CPanel::CPanel(CGame* owner) {
     game = owner;
@@ -126,7 +126,7 @@ void CPanel::OnEvent(ushort message, uint first, uint second) {
 CPanel::CPanel() {}
 
 ClassRegEntry* CPanel::GetObjectClassTable() {
-    return &panelClass;
+    return &classInfo;
 }
 
 void CPanel::OnShow(uchar shown) {

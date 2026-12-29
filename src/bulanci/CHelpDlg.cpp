@@ -8,7 +8,7 @@
 
 using namespace PageNavigation;
 
-ClassRegEntry helpDlgClass(CHelpDlg::ClassId, &windowClass, CHelpDlg::CreateObject);
+ClassRegEntry CHelpDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
 void CHelpDlg::LoadHelpPage(int index) {
     if (index < 0)
@@ -95,7 +95,7 @@ CHelpDlg::CHelpDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
 }
 
 ClassRegEntry* CHelpDlg::GetObjectClassTable() {
-    return &helpDlgClass;
+    return &classInfo;
 }
 
 CHelpDlg::~CHelpDlg() {

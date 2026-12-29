@@ -1,19 +1,19 @@
 #include "CDSStaticTexts.h"
 #include "CDSClassRegistry.h"
 
-CDSClassRegistry textsInterface(IDSTexts::InterfaceId);
+CDSClassRegistry IDSTexts::interfaceInfo(InterfaceId);
 
-ClassRegEntry staticTextsClass(CDSStaticTexts::ClassId, &objectClass, CDSStaticTexts::CreateObject);
+ClassRegEntry CDSStaticTexts::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink staticTextsLink(&staticTextsClass, &textsInterface,
+CDSInterfaceLink staticTextsLink(&CDSStaticTexts::classInfo, &IDSTexts::interfaceInfo,
     CastClassInterface<CDSStaticTexts, IDSTexts>);
 
 CDSClassRegistry* IDSTexts::GetInterfaceTypeInfo() {
-    return &textsInterface;
+    return &interfaceInfo;
 }
 
 ClassRegEntry* CDSStaticTexts::GetObjectClassTable() {
-    return &staticTextsClass;
+    return &classInfo;
 }
 
 void* CDSStaticTexts::CreateObject() {

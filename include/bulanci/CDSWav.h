@@ -10,6 +10,7 @@ protected:
     longlong dataOffset;
 public:
     enum { ClassId = 0x29 };
+    static ClassRegEntry classInfo;
 
     static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }

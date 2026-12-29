@@ -31,7 +31,7 @@ CDirectKeyb::CDirectKeyb() {
 }
 
 ClassRegEntry* CDirectKeyb::GetObjectClassTable() {
-    return &directKeyboardClass;
+    return &classInfo;
 }
 
 CDirectKeyb::~CDirectKeyb() {
@@ -55,4 +55,4 @@ CDirectKeyb::KeyEdge CDirectKeyb::GetKeyEdge(uchar scanCode) {
     return (current[scanCode] & KeyDown) == KeyDown ? Pressed : Released;
 }
 
-ClassRegEntry directKeyboardClass(CDirectKeyb::ClassId, &objectClass, CDirectKeyb::CreateObject);
+ClassRegEntry CDirectKeyb::classInfo(ClassId, &CDSObject::classInfo, CreateObject);

@@ -8,19 +8,17 @@
 #include "CDSSimpleException.h"
 #include "CDSSafeStream.h"
 
-extern CDSClassRegistry storageInterface;
+ClassRegEntry CDSStreamStorage::classInfo(ClassId, &CDSObject::classInfo,
+    CreateObject);
 
-ClassRegEntry streamStorageClass(CDSStreamStorage::ClassId, &objectClass,
-    CDSStreamStorage::CreateObject);
-
-CDSInterfaceLink streamStorageInterface(&streamStorageClass, &storageInterface,
+CDSInterfaceLink streamStorageInterface(&CDSStreamStorage::classInfo, &IDSStorage::interfaceInfo,
     CastClassInterface<CDSStreamStorage, IDSStorage>);
 
-CDSInterfaceLink streamStorageReferenced(&streamStorageClass, &referencedInterface,
+CDSInterfaceLink streamStorageReferenced(&CDSStreamStorage::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSStreamStorage, IDSReferenced>);
 
 ClassRegEntry* CDSStreamStorage::GetObjectClassTable() {
-    return &streamStorageClass;
+    return &classInfo;
 }
 
 CDSStrmResInfo* CDSStreamStorage::GetInfo(uint key) {
@@ -28,7 +26,7 @@ CDSStrmResInfo* CDSStreamStorage::GetInfo(uint key) {
 }
 
 CDSClassRegistry* IDSStorage::GetInterfaceTypeInfo() {
-    return &storageInterface;
+    return &interfaceInfo;
 }
 
 void CDSStreamStorage::ReleaseObject() {
@@ -144,7 +142,7 @@ void CDSResourceSign::Deserialize(IDSStream* stream) {
 CDSResourceSign::CDSResourceSign() {}
 
 ClassRegEntry* CDSResourceSign::GetObjectClassTable() {
-    return &resourceSignClass;
+    return &classInfo;
 }
 
 void CDSResourceSign::ReleaseObject() {

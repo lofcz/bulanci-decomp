@@ -17,6 +17,7 @@ class CShot : public CGameView, public IDSUpdated {
     int spread;
 public:
     enum { ClassId = 0x7f2 };
+    static ClassRegEntry classInfo;
     enum Type { Bullet, Buckshot, Rocket, Burst };
     enum { PelletCount = 5 };
 

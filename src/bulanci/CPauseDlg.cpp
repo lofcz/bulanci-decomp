@@ -11,7 +11,7 @@
 #include "CDSAudioBank.h"
 #include "GameEvent.h"
 
-ClassRegEntry pauseDlgClass(CPauseDlg::ClassId, &windowClass, CPauseDlg::CreateObject);
+ClassRegEntry CPauseDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
 bool CPauseDlg::OnKeyDown(uchar key, bool systemKey) {
     if (!systemKey && key == VK_ESCAPE) {
@@ -95,7 +95,7 @@ void CPauseDlg::OnCommand(ushort command, uint first, uint second) {
 }
 
 ClassRegEntry* CPauseDlg::GetObjectClassTable() {
-    return &pauseDlgClass;
+    return &classInfo;
 }
 
 void* CPauseDlg::CreateObject() {

@@ -12,6 +12,7 @@ class CBulanek : public CGameView, public IDSUpdated, public ODSImage {
     friend class CGaming;
 public:
     enum { ClassId = 0x7ec };
+    static ClassRegEntry classInfo;
     enum Timer { ReloadTimer, FireTimer, TeleportTimer, WanderTimer, AimTimer, FadeTimer, TimerCount };
     enum { ReloadSteps = 16, FullOpacityPercent = 100, NormalSpeedPercent = 100 };
     enum { PlayerMask = (1 << GameSlot::PlayerCount) - 1 };

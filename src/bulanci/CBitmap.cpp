@@ -176,7 +176,7 @@ CBitmap::CBitmap() {
 }
 
 ClassRegEntry* CBitmap::GetObjectClassTable() {
-    return &bitmapClass;
+    return &classInfo;
 }
 
 void* __cdecl CBitmap::CreateObject() {
@@ -288,7 +288,7 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
     }
 }
 
-ClassRegEntry bitmapClass(CBitmap::ClassId, &gameViewClass, CBitmap::CreateObject);
+ClassRegEntry CBitmap::classInfo(ClassId, &CGameView::classInfo, CreateObject);
 
-CDSInterfaceLink bitmapInterfaceLink(&bitmapClass, &bitmapInterface,
+CDSInterfaceLink bitmapInterfaceLink(&CBitmap::classInfo, &IDSBitmap::interfaceInfo,
     CastClassInterface<CBitmap, IDSBitmap>);

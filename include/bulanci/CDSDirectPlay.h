@@ -5,6 +5,7 @@
 class CDSDirectPlay : public CDSObject {
 public:
     enum { ClassId = 0x38 };
+    static ClassRegEntry classInfo;
     typedef void (__cdecl *SessionVisitor)(const DPSESSIONDESC2*, void*);
 
 private:

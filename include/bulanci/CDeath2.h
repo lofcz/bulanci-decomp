@@ -7,6 +7,7 @@ class CDeath2 : public CAnim {
     CDSImage::Point origin;
 public:
     enum { ClassId = 0x81e };
+    static ClassRegEntry classInfo;
 
     virtual void QueuePlayback(CDynPtrArray* entries);
     virtual void OnRegions(CDSImage::Raster* image, int count, const CDSImage::Region* regions);

@@ -9,15 +9,15 @@
 
 CDSDirectSound* CDSDSPtr::directSound;
 
-ClassRegEntry directSoundClass(CDSDirectSound::ClassId, &objectClass, CDSDirectSound::CreateObject);
+ClassRegEntry CDSDirectSound::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink directSoundUpdated(&directSoundClass, &updatedInterface,
+CDSInterfaceLink directSoundUpdated(&CDSDirectSound::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CDSDirectSound, IDSUpdated>);
 
-CDSInterfaceLink directSoundEventHandler(&directSoundClass, &eventHandlerInterface,
+CDSInterfaceLink directSoundEventHandler(&CDSDirectSound::classInfo, &IDSEventHandler::interfaceInfo,
     CastClassInterface<CDSDirectSound, IDSEventHandler>);
 
-CDSInterfaceLink directSoundRunnable(&directSoundClass, &runnableInterface,
+CDSInterfaceLink directSoundRunnable(&CDSDirectSound::classInfo, &IDSRunnable::interfaceInfo,
     CastClassInterface<CDSDirectSound, IDSRunnable>);
 
 CDSObject* CDSDirectSound::GetOwner() {
@@ -25,7 +25,7 @@ CDSObject* CDSDirectSound::GetOwner() {
 }
 
 ClassRegEntry* CDSDirectSound::GetObjectClassTable() {
-    return &directSoundClass;
+    return &classInfo;
 }
 
 void CDSDirectSound::OnTimer(uint) {

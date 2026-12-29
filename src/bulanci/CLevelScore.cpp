@@ -9,7 +9,7 @@ static const wchar_t* defaultPlayerNames[CLevelScore::ScoreLimit] = {
 static const int defaultKills[CLevelScore::ScoreLimit] = { 30, 25, 20, 15, 10, 5 };
 static const int defaultDeaths[CLevelScore::ScoreLimit] = { 10, 10, 10, 10, 10, 10 };
 
-ClassRegEntry levelScoreClass(CLevelScore::ClassId, &chainedClass, CLevelScore::CreateObject);
+ClassRegEntry CLevelScore::classInfo(ClassId, &CDSChained::classInfo, CreateObject);
 
 int CLevelScore::CompareScores(const void* first, const void* second) {
     const CScoreItem* left = *static_cast<const CScoreItem* const*>(first);
@@ -23,7 +23,7 @@ void CLevelScore::Deserialize(IDSStream* stream) {
 }
 
 ClassRegEntry* CLevelScore::GetObjectClassTable() {
-    return &levelScoreClass;
+    return &classInfo;
 }
 
 void CLevelScore::Serialize(IDSStream* stream) {

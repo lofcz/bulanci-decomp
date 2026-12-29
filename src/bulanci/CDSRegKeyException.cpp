@@ -3,10 +3,10 @@
 
 extern const wchar_t* emptyRegistryText;
 
-ClassRegEntry regKeyExceptionClass(CDSRegKeyException::ClassId, &exceptionClass, CDSRegKeyException::CreateObject);
+ClassRegEntry CDSRegKeyException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
 
 ClassRegEntry* CDSRegKeyException::GetObjectClassTable() {
-    return &regKeyExceptionClass;
+    return &classInfo;
 }
 
 CDSRegKeyException::CDSRegKeyException(uint error, CDsString path)

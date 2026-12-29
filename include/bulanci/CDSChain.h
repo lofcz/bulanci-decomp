@@ -8,6 +8,7 @@ class CDSChain : public CDSObject, public IDSStreamable {
     int count;
 public:
     enum { ClassId = 0x4f };
+    static ClassRegEntry classInfo;
     typedef int (__cdecl *Compare)(const void*, const void*);
 
     static void* CreateObject();

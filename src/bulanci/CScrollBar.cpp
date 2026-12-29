@@ -169,7 +169,7 @@ void CScrollBar::OnMouseLeave(const IDSImage::Point*) {
 }
 
 ClassRegEntry* CScrollBar::GetObjectClassTable() {
-    return &scrollBarClass;
+    return &classInfo;
 }
 
 void CScrollBar::OnMouseMove(const IDSImage::Point* point) {
@@ -376,7 +376,7 @@ void CScrollBar::SetRange(int low, int high) {
     }
 }
 
-ClassRegEntry scrollBarClass(CScrollBar::ClassId, &viewClass, CScrollBar::CreateObject);
+ClassRegEntry CScrollBar::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink scrollBarUpdatedLink(&scrollBarClass, &updatedInterface,
+CDSInterfaceLink scrollBarUpdatedLink(&CScrollBar::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CScrollBar, IDSUpdated>);

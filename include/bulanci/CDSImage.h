@@ -8,8 +8,6 @@
 #include "CDSRasterBlit.h"
 #include <dxsdk_feb2007/Include/ddraw.h>
 
-extern ClassRegEntry imageClass;
-
 struct CDSColor {
     union {
         uint value;
@@ -28,6 +26,7 @@ STATIC_ASSERT(sizeof(CDSColor) == 4);
 class __declspec(novtable) IDSImage : public IDSInterface {
 public:
     enum { InterfaceId = 13 };
+    static CDSClassRegistry interfaceInfo;
     enum { NoColorKey = -1, DefaultColorCount = -1 };
 
     typedef IDSImage Raster;
@@ -144,18 +143,19 @@ class CDSImage : public CDSObject, public IDSImage, public IDSReferenced,
                  public IDSStreamable, public IDSResource {
 public:
     enum { ClassId = 0x1c };
+    static ClassRegEntry classInfo;
 
     struct RasterRef {
         RasterRef() : image(NULL) {}
         explicit RasterRef(CDSObject* resource) : image(NULL) {
             if (resource)
-                image = resource->CheckedCast<Raster>(imageInterfaceType);
+                image = resource->CheckedCast<Raster>(IDSImage::interfaceInfo);
         }
         Raster* AssignResource(CDSObject* next) {
             if (image)
                 image->Release();
             if (next)
-                image = next->CheckedCast<Raster>(imageInterfaceType);
+                image = next->CheckedCast<Raster>(IDSImage::interfaceInfo);
             return image;
         }
         void Clear();

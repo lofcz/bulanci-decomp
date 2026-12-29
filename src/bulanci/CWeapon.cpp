@@ -37,7 +37,7 @@ const POINT CWeapon::shotgunMuzzleOffsets[GameDirection::Count] = { {-19, 47}, {
 const POINT CWeapon::rocketMuzzleOffsets[GameDirection::Count] = { {-25, 40}, {77, 27}, {16, -17}, {26, 84} };
 const POINT CWeapon::machineGunMuzzleOffsets[GameDirection::Count] = { {-19, 44}, {77, 33}, {19, -13}, {28, 88} };
 
-ClassRegEntry weaponClass(CWeapon::ClassId, &objectClass, CWeapon::CreateObject);
+ClassRegEntry CWeapon::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
 void CWeapon::ReleaseObject() {
     player.Pause();
@@ -73,7 +73,7 @@ void CWeapon::StartBurst() {
 CWeapon::CWeapon() {}
 
 ClassRegEntry* CWeapon::GetObjectClassTable() {
-    return &weaponClass;
+    return &classInfo;
 }
 
 void* __cdecl CWeapon::CreateObject() {

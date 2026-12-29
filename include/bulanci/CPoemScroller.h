@@ -21,6 +21,7 @@ class CPoemScroller : public CDSView, public IDSUpdated {
     CPoem* PoemAt(int index) const { return poems.Get<CPoem>(index); }
 public:
     enum { ClassId = 0x7fc };
+    static ClassRegEntry classInfo;
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     virtual void Render();

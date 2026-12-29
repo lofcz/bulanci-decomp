@@ -4,8 +4,6 @@
 #include "CDSDSPtr.h"
 #include "IDSStream.h"
 
-extern ClassRegEntry mpxClass;
-
 class CDSMpx : public CDSObject, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
 protected:
     CDSStreamRef source;
@@ -13,6 +11,7 @@ protected:
     uint encodedBytes;
 public:
     enum { ClassId = 0x2e };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }

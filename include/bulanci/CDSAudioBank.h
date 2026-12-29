@@ -17,6 +17,7 @@ class CDSAudioBank : public CDSObject, public IDSReferenced, public IDSResource,
     }
 public:
     enum { ClassId = 0x43 };
+    static ClassRegEntry classInfo;
 
     enum SampleIndex {
         SwitchSample = 0,
@@ -50,5 +51,3 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CDSAudioBank) == 0x20);
-
-extern ClassRegEntry audioBankClass;

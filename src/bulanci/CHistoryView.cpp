@@ -3,7 +3,7 @@
 #include "CMenu.h"
 #include "GameEvent.h"
 
-ClassRegEntry historyViewClass(CHistoryView::ClassId, &viewClass, CHistoryView::CreateObject);
+ClassRegEntry CHistoryView::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 void CHistoryView::OnBroadcast(ushort message, uint first, uint second) {
     CDSView::OnBroadcast(message, first, second);
@@ -19,7 +19,7 @@ CHistoryView::CHistoryView() : CDSView(CDSRect(0, 0, 530, 510)) {
 }
 
 ClassRegEntry* CHistoryView::GetObjectClassTable() {
-    return &historyViewClass;
+    return &classInfo;
 }
 
 void* CHistoryView::CreateObject() {

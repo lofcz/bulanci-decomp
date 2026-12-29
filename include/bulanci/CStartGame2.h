@@ -26,6 +26,7 @@ class CStartGame2 : public CWindow, public IDSUpdated {
 
 public:
     enum { ClassId = 0x7e7 };
+    static ClassRegEntry classInfo;
     static void* CreateObject();
     static void BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y);
     CStartGame2();

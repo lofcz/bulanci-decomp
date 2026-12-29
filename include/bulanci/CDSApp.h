@@ -12,6 +12,7 @@
 class CDSApp : public CDSView {
 public:
     enum { ClassId = 0x18, KeyCount = 256 };
+    static ClassRegEntry classInfo;
     enum KeyState {
         KeyDown = 1, SystemKeyDown = 2, SuppressKeyDown = 4,
         AnyKeyDown = KeyDown | SystemKeyDown

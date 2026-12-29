@@ -15,6 +15,7 @@ class CNumCounter : public CDSView, public IDSUpdated {
     int targetOffsets[DigitCount];
 public:
     enum { ClassId = 0x7f5 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }

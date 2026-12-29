@@ -8,6 +8,7 @@ class CNumEdit : public CEdit {
     int value;
 public:
     enum { ClassId = 0x7f6 };
+    static ClassRegEntry classInfo;
     CNumEdit() {}
     CNumEdit(ViewRect rect, int maxLength, int minimum, int maximum, uint charSpacing);
     virtual void SaveViewData(void* data);

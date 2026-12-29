@@ -3,12 +3,11 @@
 #include "CDSView.h"
 #include "CDynPtrArray.h"
 
-extern CDSClassRegistry subjectInterface;
-
 class __declspec(novtable) IDSSubject : public IDSInterface {
     CDynPtrArray observers;
 public:
     enum { InterfaceId = 3 };
+    static CDSClassRegistry interfaceInfo;
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     void RemoveObserver(IDSEventHandler* observer);

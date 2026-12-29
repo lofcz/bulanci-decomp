@@ -6,9 +6,9 @@
 #include "CDSSimpleException.h"
 #include <string.h>
 
-ClassRegEntry collectionClass(CDSCollection::ClassId, &objectClass, CDSCollection::CreateObject);
+ClassRegEntry CDSCollection::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink collectionStreamable(&collectionClass, &streamableInterface,
+CDSInterfaceLink collectionStreamable(&CDSCollection::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSCollection, IDSStreamable>);
 
 void* CDSCollection::CreateObject() {
@@ -16,7 +16,7 @@ void* CDSCollection::CreateObject() {
 }
 
 ClassRegEntry* CDSCollection::GetObjectClassTable() {
-    return &collectionClass;
+    return &classInfo;
 }
 
 void CDSCollection::Resize(int size, bool release) {

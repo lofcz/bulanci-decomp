@@ -1,3 +1,3 @@
 #include "CDSResInfo.h"
 
-CDSClassRegistry resourceInterface(IDSResource::InterfaceId);
+CDSClassRegistry IDSResource::interfaceInfo(InterfaceId);

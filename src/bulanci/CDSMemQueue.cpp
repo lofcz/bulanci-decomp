@@ -161,7 +161,7 @@ CDSMemQueue::CDSMemQueue() {
 }
 
 ClassRegEntry* CDSMemQueue::GetObjectClassTable() {
-    return &memoryQueueClass;
+    return &classInfo;
 }
 
 CDSMemQueue::~CDSMemQueue() {
@@ -172,4 +172,4 @@ void* __cdecl CDSMemQueue::CreateObject() {
     return new CDSMemQueue;
 }
 
-ClassRegEntry memoryQueueClass(CDSMemQueue::ClassId, &objectClass, CDSMemQueue::CreateObject);
+ClassRegEntry CDSMemQueue::classInfo(ClassId, &CDSObject::classInfo, CreateObject);

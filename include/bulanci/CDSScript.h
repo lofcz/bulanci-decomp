@@ -7,6 +7,7 @@ class CDSScript : public CDSObject, public IDSStreamable {
 public:
     typedef int (__cdecl *Opcode)(CDSScript*);
     enum { ClassId = 0x3b, FirstCustomOpcode = 45, MaxOpcodes = 256, MaxArguments = 256 };
+    static ClassRegEntry classInfo;
 
 private:
     struct Frame {

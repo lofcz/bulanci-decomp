@@ -14,6 +14,7 @@ class CColorSwitch : public CDSView {
     CDSImage::RasterRef colorStrip;
 public:
     enum { ClassId = 0x805 };
+    static ClassRegEntry classInfo;
 
     CColorSwitch();
     uchar Selected() const { return selected; }

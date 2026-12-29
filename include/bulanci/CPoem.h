@@ -3,13 +3,12 @@
 #include "CDSResInfo.h"
 #include "CDsString.h"
 
-extern ClassRegEntry poemClass;
-
 class CPoem : public CDSObject, public IDSReferenced,
               public IDSResource, public IDSStreamable {
     CDsString text;
 public:
     enum { ClassId = 2043 };
+    static ClassRegEntry classInfo;
     const wchar_t* GetText() const { return text.c_str(); }
 
     virtual CDSObject* GetOwner();

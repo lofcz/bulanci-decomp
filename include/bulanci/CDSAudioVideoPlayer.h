@@ -11,6 +11,7 @@ class CDSAudioVideoPlayer : public CDSObject {
     CDSVideoPlayer video;
 public:
     enum { ClassId = 0x4a };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     void SetupTrack(IDSAudioSource* source, IDSVideoSource* track,

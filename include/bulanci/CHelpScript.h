@@ -3,12 +3,11 @@
 #include "CDSScript.h"
 #include "CDSResInfo.h"
 
-extern ClassRegEntry helpScriptClass;
-
 class CHelpScript : public CDSScript, public IDSReferenced, public IDSResource {
     CDSView* pageView;
 public:
     enum { ClassId = 0x81c };
+    static ClassRegEntry classInfo;
 
     static void* __cdecl CreateObject();
     virtual void ReleaseObject();

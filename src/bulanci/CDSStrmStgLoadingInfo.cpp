@@ -1,11 +1,11 @@
 #include "CDSStrmStgLoadingInfo.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry streamStorageLoadingInfoClass(CDSStrmStgLoadingInfo::ClassId, &chainedClass,
-    CDSStrmStgLoadingInfo::CreateObject);
+ClassRegEntry CDSStrmStgLoadingInfo::classInfo(ClassId, &CDSChained::classInfo,
+    CreateObject);
 
 ClassRegEntry* CDSStrmStgLoadingInfo::GetObjectClassTable() {
-    return &streamStorageLoadingInfoClass;
+    return &classInfo;
 }
 
 void* CDSStrmStgLoadingInfo::CreateObject() {

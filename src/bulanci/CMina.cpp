@@ -14,9 +14,9 @@ static const CDSRect::Corner mineOffsets[GameDirection::Count] = {
     {-3, 44}, {27, 33}, {4, 19}, {23, 49}
 };
 
-ClassRegEntry mineClass(CMina::ClassId, &animClass, CMina::CreateObject);
+ClassRegEntry CMina::classInfo(ClassId, &CAnim::classInfo, CreateObject);
 
-CDSInterfaceLink mineUpdated(&mineClass, &updatedInterface,
+CDSInterfaceLink mineUpdated(&CMina::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CMina, IDSUpdated>);
 
 void CMina::OnShow(uchar shown) {
@@ -29,7 +29,7 @@ void CMina::OnShow(uchar shown) {
 CMina::CMina() {}
 
 ClassRegEntry* CMina::GetObjectClassTable() {
-    return &mineClass;
+    return &classInfo;
 }
 
 void CMina::QueuePlayback(CDynPtrArray* entries) {
@@ -71,7 +71,7 @@ CMina::CMina(CBulanek* owner) {
     point.y += owner->GetBounds().top;
     bounds.SetOrigin(point);
     CDSReference<IDSVideoSource> sequence(
-        dsApp->resources->GetResource(GameResource::MineSequence, NULL), videoSourceInterface);
+        dsApp->resources->GetResource(GameResource::MineSequence, NULL), IDSVideoSource::interfaceInfo);
     BindSequence(sequence);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
     SetDepthOffset(MineDepth);
@@ -85,7 +85,7 @@ CMina::CMina(CGaming* gaming, int x, int y) {
     armed = false;
 
     CDSObject* resource = dsApp->resources->GetResource(GameResource::MineSequence, NULL);
-    CDSReference<IDSVideoSource> sequence(resource, videoSourceInterface);
+    CDSReference<IDSVideoSource> sequence(resource, IDSVideoSource::interfaceInfo);
     const IDSImage::Point& dimensions = sequence->dimensions;
     CDSImage::Point origin(x - dimensions.x / 2, y - dimensions.y - 2);
     bounds.SetOrigin(origin);

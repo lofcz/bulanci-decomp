@@ -1,10 +1,10 @@
 #include "CDSObject.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry objectClass(CDSObject::ClassId, 0, 0);
+ClassRegEntry CDSObject::classInfo(ClassId, 0, 0);
 
 ClassRegEntry* CDSObject::GetObjectClassTable() {
-    return &objectClass;
+    return &classInfo;
 }
 
 void CDSObject::ReleaseObject() {

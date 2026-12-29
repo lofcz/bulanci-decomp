@@ -5,12 +5,12 @@
 #include "CDSWavStream.h"
 #include "IDSStream.h"
 
-ClassRegEntry wavClass(CDSWav::ClassId, &objectClass, CDSWav::CreateObject);
+ClassRegEntry CDSWav::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink wavAudioSource(&wavClass, &audioSourceInterface,
+CDSInterfaceLink wavAudioSource(&CDSWav::classInfo, &IDSAudioSource::interfaceInfo,
     CastClassInterface<CDSWav, IDSAudioSource>);
 
-CDSInterfaceLink wavReferenced(&wavClass, &referencedInterface,
+CDSInterfaceLink wavReferenced(&CDSWav::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSWav, IDSReferenced>);
 
 void* CDSWav::CreateObject() {
@@ -18,7 +18,7 @@ void* CDSWav::CreateObject() {
 }
 
 ClassRegEntry* CDSWav::GetObjectClassTable() {
-    return &wavClass;
+    return &classInfo;
 }
 
 void CDSWav::ReleaseObject() {
@@ -60,16 +60,16 @@ void CDSWav::Preload() {
     dataOffset = 0;
 }
 
-ClassRegEntry wavStreamClass(CDSWavStream::ClassId, &wavClass, CDSWavStream::CreateObject);
+ClassRegEntry CDSWavStream::classInfo(ClassId, &CDSWav::classInfo, CreateObject);
 
-CDSInterfaceLink wavStreamableLink(&wavStreamClass, &streamableInterface,
+CDSInterfaceLink wavStreamableLink(&CDSWavStream::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSWavStream, IDSStreamable>);
 
-CDSInterfaceLink wavResourceLink(&wavStreamClass, &resourceInterface,
+CDSInterfaceLink wavResourceLink(&CDSWavStream::classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSWavStream, IDSResource>);
 
 ClassRegEntry* CDSWavStream::GetObjectClassTable() {
-    return &wavStreamClass;
+    return &classInfo;
 }
 
 void CDSWavStream::Serialize(IDSStream* stream) {

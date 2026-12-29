@@ -9,9 +9,9 @@ static inline int RandomBelow(int limit) {
     return rand() * limit / (RAND_MAX + 1);
 }
 
-ClassRegEntry ruchClass(CRuch::ClassId, &viewClass, CRuch::CreateObject);
+ClassRegEntry CRuch::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink ruchUpdated(&ruchClass, &updatedInterface,
+CDSInterfaceLink ruchUpdated(&CRuch::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CRuch, IDSUpdated>);
 
 CRuch::CRuch() {
@@ -28,7 +28,7 @@ CRuch::CRuch() {
 }
 
 ClassRegEntry* CRuch::GetObjectClassTable() {
-    return &ruchClass;
+    return &classInfo;
 }
 
 void CRuch::OnTimer(uint) {

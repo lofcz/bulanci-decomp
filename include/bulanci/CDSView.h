@@ -46,12 +46,10 @@ struct CDSEventRecord {
 };
 STATIC_ASSERT(sizeof(CDSEventRecord) == 0x14);
 
-extern CDSClassRegistry eventHandlerInterface;
-extern CDSClassRegistry userDataInterface;
-
 class __declspec(novtable) IDSEventHandler : public IDSInterface {
 public:
     enum { InterfaceId = 4 };
+    static CDSClassRegistry interfaceInfo;
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     static int handlerCount;
@@ -78,6 +76,7 @@ public:
 class __declspec(novtable) IDSUserData : public IDSInterface {
 public:
     enum { InterfaceId = 17 };
+    static CDSClassRegistry interfaceInfo;
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
 protected:
@@ -90,6 +89,7 @@ class CDSView : public CDSChained, public IDSEventHandler, public IDSUserData {
     friend class IDSBitmap;
 public:
     enum { ClassId = 0x17 };
+    static ClassRegEntry classInfo;
 
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSView();

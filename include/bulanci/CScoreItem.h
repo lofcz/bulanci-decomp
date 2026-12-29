@@ -11,6 +11,7 @@ class CScoreItem : public CDSChained {
     int deaths;
 public:
     enum { ClassId = 0x812, BoardLeft = 330 };
+    static ClassRegEntry classInfo;
     enum Column { Rank, Name, Kills, Deaths, Difference, ColumnCount };
 
     struct ColumnBounds { int left, right; };

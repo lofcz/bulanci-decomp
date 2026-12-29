@@ -5,6 +5,7 @@
 class CRuch : public CDSView, public IDSUpdated {
 public:
     enum { ClassId = 0x7d2 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }

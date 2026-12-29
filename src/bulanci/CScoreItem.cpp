@@ -4,7 +4,7 @@
 #include "IDSStream.h"
 #include "CStaticText.h"
 
-ClassRegEntry scoreItemClass(CScoreItem::ClassId, &chainedClass, CScoreItem::CreateObject);
+ClassRegEntry CScoreItem::classInfo(ClassId, &CDSChained::classInfo, CreateObject);
 
 void CScoreItem::Deserialize(IDSStream* stream) {
     name.Read(stream);
@@ -19,7 +19,7 @@ void CScoreItem::Serialize(IDSStream* stream) {
 }
 
 ClassRegEntry* CScoreItem::GetObjectClassTable() {
-    return &scoreItemClass;
+    return &classInfo;
 }
 
 bool CScoreItem::Matches(const CScoreItem& other) const {

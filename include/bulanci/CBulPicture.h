@@ -12,6 +12,7 @@ class CBulPicture : public CDSView {
 
 public:
     enum { ClassId = 0x7e8 };
+    static ClassRegEntry classInfo;
 
     CBulPicture() { CGame::ClearTeamPalette(palette); }
     void ApplyPlayerPalette(uchar color);

@@ -10,6 +10,7 @@ class CDSImageMouse : public CDSMouse {
     CDSRect cursorBounds;
 public:
     enum { ClassId = 0x35 };
+    static ClassRegEntry classInfo;
 
     CDSImageMouse() : cursorBounds(0, 0, 0, 0) {}
     virtual ClassRegEntry* GetObjectClassTable();

@@ -14,15 +14,15 @@ void CDSGZipStream::ReleaseObject() {
     ReleaseRef();
 }
 
-ClassRegEntry gzipStreamClass(CDSGZipStream::ClassId, &objectClass, CDSGZipStream::CreateObject);
+ClassRegEntry CDSGZipStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink gzipStreamReferenced(&gzipStreamClass, &referencedInterface,
+CDSInterfaceLink gzipStreamReferenced(&CDSGZipStream::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSGZipStream, IDSReferenced>);
 
-CDSInterfaceLink gzipStreamStream(&gzipStreamClass, &streamInterface,
+CDSInterfaceLink gzipStreamStream(&CDSGZipStream::classInfo, &IDSStream::interfaceInfo,
     CastClassInterface<CDSGZipStream, IDSStream>);
 
-CDSInterfaceLink gzipStreamClonable(&gzipStreamClass, &clonableInterface,
+CDSInterfaceLink gzipStreamClonable(&CDSGZipStream::classInfo, &IDSClonable::interfaceInfo,
     CastClassInterface<CDSGZipStream, IDSClonable>);
 
 void CDSGZipStream::Close() {
@@ -35,7 +35,7 @@ CDSGZipStream::~CDSGZipStream() {
 }
 
 ClassRegEntry* CDSGZipStream::GetObjectClassTable() {
-    return &gzipStreamClass;
+    return &classInfo;
 }
 
 CDsString CDSGZipStream::GetStreamName() {
@@ -310,7 +310,7 @@ void CDSGZipStream::InitClone(CDSGZipStream* other) {
     CDSObject* copy = other->backingStream->GetOwnerAs<IDSClonable>()->Clone();
     if (backingStream)
         backingStream->Release();
-    backingStream.Attach(copy, streamInterface);
+    backingStream.Attach(copy, IDSStream::interfaceInfo);
     baseOffset = other->baseOffset;
     flags = Read;
     AllocateBuffers();

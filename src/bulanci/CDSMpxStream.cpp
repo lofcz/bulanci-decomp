@@ -1,15 +1,15 @@
 #include "CDSMpxStream.h"
 
-ClassRegEntry mpxStreamClass(CDSMpxStream::ClassId, &mpxClass, CDSMpxStream::CreateObject);
+ClassRegEntry CDSMpxStream::classInfo(ClassId, &CDSMpx::classInfo, CreateObject);
 
-CDSInterfaceLink mpxStreamStreamable(&mpxStreamClass, &streamableInterface,
+CDSInterfaceLink mpxStreamStreamable(&CDSMpxStream::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSMpxStream, IDSStreamable>);
 
-CDSInterfaceLink mpxStreamResource(&mpxStreamClass, &resourceInterface,
+CDSInterfaceLink mpxStreamResource(&CDSMpxStream::classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSMpxStream, IDSResource>);
 
 ClassRegEntry* CDSMpxStream::GetObjectClassTable() {
-    return &mpxStreamClass;
+    return &classInfo;
 }
 
 void* __cdecl CDSMpxStream::CreateObject() {

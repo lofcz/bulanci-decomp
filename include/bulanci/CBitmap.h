@@ -8,6 +8,7 @@ protected:
     CBitmap();
 public:
     enum { ClassId = 0x800 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }

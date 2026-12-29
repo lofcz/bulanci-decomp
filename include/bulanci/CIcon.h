@@ -12,6 +12,7 @@ class CIcon : public CDSView {
     ushort command;
 public:
     enum { ClassId = 0x809 };
+    static ClassRegEntry classInfo;
 
     static void* __cdecl CreateObject();
     virtual void OnMouseDown(const IDSImage::Point*, ushort buttons);

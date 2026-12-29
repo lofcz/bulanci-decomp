@@ -9,6 +9,7 @@ class CDSMemoryException : public CDSException {
     wchar_t message[256];
 public:
     enum { ClassId = 5 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     static void* __cdecl CreateObject();

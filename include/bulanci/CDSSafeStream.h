@@ -12,6 +12,7 @@ class CDSSafeStream : public CDSObject, public IDSStream,
     CDsString name;
 public:
     enum { ClassId = 0x48 };
+    static ClassRegEntry classInfo;
 
     static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }

@@ -2,10 +2,10 @@
 #include "CDSClassRegistry.h"
 #include "CDSDirectSound.h"
 
-CDSClassRegistry audioSourceInterface(IDSAudioSource::InterfaceId);
+CDSClassRegistry IDSAudioSource::interfaceInfo(InterfaceId);
 
 CDSClassRegistry* IDSAudioSource::GetInterfaceTypeInfo() {
-    return &audioSourceInterface;
+    return &interfaceInfo;
 }
 
 IDSAudioSource::~IDSAudioSource() {

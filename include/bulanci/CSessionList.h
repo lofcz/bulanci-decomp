@@ -14,6 +14,7 @@ class CSessionList : public CWindow {
     CButton* connectButton;
 public:
     enum { ClassId = 0x7e3 };
+    static ClassRegEntry classInfo;
 
     CListViewer* GetListBox() const { return listBox; }
     void ClearSessions();

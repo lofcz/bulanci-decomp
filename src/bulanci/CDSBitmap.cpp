@@ -4,7 +4,7 @@
 #include <string.h>
 
 CDSClassRegistry* IDSBitmap::GetInterfaceTypeInfo() {
-    return &bitmapInterface;
+    return &interfaceInfo;
 }
 
 void CDSBitmap::Render() {
@@ -20,7 +20,7 @@ CDSBitmap::CDSBitmap() {
 }
 
 ClassRegEntry* CDSBitmap::GetObjectClassTable() {
-    return &dsBitmapClass;
+    return &classInfo;
 }
 
 CDSBitmap::CDSBitmap(int x, int y, CDSImage::Raster* source) : IDSBitmap(source) {
@@ -96,9 +96,9 @@ void* __cdecl CDSBitmap::CreateObject() {
     return new CDSBitmap;
 }
 
-ClassRegEntry dsBitmapClass(CDSBitmap::ClassId, &viewClass, CDSBitmap::CreateObject);
+ClassRegEntry CDSBitmap::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink dsBitmapInterfaceLink(&dsBitmapClass, &bitmapInterface,
+CDSInterfaceLink dsBitmapInterfaceLink(&CDSBitmap::classInfo, &IDSBitmap::interfaceInfo,
     CastClassInterface<CDSBitmap, IDSBitmap>);
 
 CDSObject* CDSBitmap::GetOwner() {

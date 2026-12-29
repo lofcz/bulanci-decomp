@@ -12,6 +12,7 @@ class CSwitch : public CDSBitmap {
     ushort command;
 public:
     enum { ClassId = 0x7d3 };
+    static ClassRegEntry classInfo;
 
     virtual ~CSwitch();
     virtual ClassRegEntry* GetObjectClassTable();

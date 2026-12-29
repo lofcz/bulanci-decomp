@@ -1,7 +1,7 @@
 #include "CHelpView.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry helpViewClass(CHelpView::ClassId, &viewClass, CHelpView::CreateObject);
+ClassRegEntry CHelpView::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 void CHelpView::OnCommand(ushort message, uint first, uint second) {
     CDSView::OnCommand(message, first, second);
@@ -13,7 +13,7 @@ CHelpView::CHelpView() : CDSView(CDSRect(0, 0, 530, 490)) {
 }
 
 ClassRegEntry* CHelpView::GetObjectClassTable() {
-    return &helpViewClass;
+    return &classInfo;
 }
 
 void* __cdecl CHelpView::CreateObject() {

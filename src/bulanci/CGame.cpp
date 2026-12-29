@@ -248,12 +248,12 @@ uint playerTints[] = {
 };
 const char* bonusKeySequences[GameBonus::Time] = { "442", "232", "324" };
 
-ClassRegEntry gameClass(CGame::ClassId, &objectClass, CGame::CreateObject);
+ClassRegEntry CGame::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink gameUpdated(&gameClass, &updatedInterface,
+CDSInterfaceLink gameUpdated(&CGame::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CGame, IDSUpdated>);
 
-CDSInterfaceLink gameSubject(&gameClass, &subjectInterface,
+CDSInterfaceLink gameSubject(&CGame::classInfo, &IDSSubject::interfaceInfo,
     CastClassInterface<CGame, IDSSubject>);
 
 uchar CGame::GetMaxAmmoForKind(uchar kind) const {
@@ -938,7 +938,7 @@ void CGame::StartBonus(uchar bonus, uchar player, bool remote) {
 }
 
 ClassRegEntry* CGame::GetObjectClassTable() {
-    return &gameClass;
+    return &classInfo;
 }
 
 CGame::~CGame() {

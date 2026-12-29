@@ -12,6 +12,7 @@ class CHistoryDlg : public CWindow {
     CIcon* navigation[PageNavigation::ButtonCount];
 public:
     enum { ClassId = 0x803 };
+    static ClassRegEntry classInfo;
 
     int PageIndex() const { return pageIndex; }
 

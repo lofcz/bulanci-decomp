@@ -10,6 +10,7 @@ class IDSUpdated;
 class CDSUpdatedItem : public CDSObject {
 public:
     enum { ClassId = 0x53 };
+    static ClassRegEntry classInfo;
     IDSUpdated* owner;
 
     virtual CDSObject* GetOwner() { return this; }
@@ -22,6 +23,7 @@ public:
 class __declspec(novtable) IDSUpdated : public IDSInterface {
 public:
     enum { InterfaceId = 5 };
+    static CDSClassRegistry interfaceInfo;
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual void OnTimer(uint index) = 0;

@@ -3,21 +3,21 @@
 #include "CDSJpegImage.h"
 #include "CDSException.h"
 
-ClassRegEntry dsmClass(CDSDsmFile::ClassId, &objectClass, CDSDsmFile::CreateObject);
+ClassRegEntry CDSDsmFile::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink dsmVideoSource(&dsmClass, &videoSourceInterface,
+CDSInterfaceLink dsmVideoSource(&CDSDsmFile::classInfo, &IDSVideoSource::interfaceInfo,
     CastClassInterface<CDSDsmFile, IDSVideoSource>);
 
-CDSInterfaceLink dsmAudioSource(&dsmClass, &audioSourceInterface,
+CDSInterfaceLink dsmAudioSource(&CDSDsmFile::classInfo, &IDSAudioSource::interfaceInfo,
     CastClassInterface<CDSDsmFile, IDSAudioSource>);
 
-CDSInterfaceLink dsmReferenced(&dsmClass, &referencedInterface,
+CDSInterfaceLink dsmReferenced(&CDSDsmFile::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSDsmFile, IDSReferenced>);
 
-CDSInterfaceLink dsmStreamable(&dsmClass, &streamableInterface,
+CDSInterfaceLink dsmStreamable(&CDSDsmFile::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSDsmFile, IDSStreamable>);
 
-CDSInterfaceLink dsmResource(&dsmClass, &resourceInterface,
+CDSInterfaceLink dsmResource(&CDSDsmFile::classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSDsmFile, IDSResource>);
 
 void CDSDsmFile::Read(Handle& handle, void* buffer, uint size) {
@@ -84,7 +84,7 @@ void CDSDsmFile::DecodeFrame(CursorHandle& handle, IDSImage* image) {
 CDSDsmFile::CDSDsmFile() {}
 
 ClassRegEntry* CDSDsmFile::GetObjectClassTable() {
-    return &dsmClass;
+    return &classInfo;
 }
 
 void CDSDsmFile::ReleaseObject() {

@@ -4,13 +4,13 @@
 #include "CDSSimpleException.h"
 #include <string.h>
 
-ClassRegEntry memoryStreamClass(CDSEasyMemStream::ClassId, &objectClass,
-    CDSEasyMemStream::CreateObject);
+ClassRegEntry CDSEasyMemStream::classInfo(ClassId, &CDSObject::classInfo,
+    CreateObject);
 
-CDSInterfaceLink memoryStreamReferenced(&memoryStreamClass, &referencedInterface,
+CDSInterfaceLink memoryStreamReferenced(&CDSEasyMemStream::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSEasyMemStream, IDSReferenced>);
 
-CDSInterfaceLink memoryStreamInterface(&memoryStreamClass, &streamInterface,
+CDSInterfaceLink memoryStreamInterface(&CDSEasyMemStream::classInfo, &IDSStream::interfaceInfo,
     CastClassInterface<CDSEasyMemStream, IDSStream>);
 
 CDSEasyMemStream::CDSEasyMemStream(int initialCapacity, int growthStep) {
@@ -18,7 +18,7 @@ CDSEasyMemStream::CDSEasyMemStream(int initialCapacity, int growthStep) {
 }
 
 ClassRegEntry* CDSEasyMemStream::GetObjectClassTable() {
-    return &memoryStreamClass;
+    return &classInfo;
 }
 
 void CDSEasyMemStream::Close() {

@@ -5,7 +5,7 @@
 #include "CDSClassRegistry.h"
 #include "GameResource.h"
 
-ClassRegEntry colorSetClass(CColorSet::ClassId, &viewClass, CColorSet::Create);
+ClassRegEntry CColorSet::classInfo(ClassId, &CDSView::classInfo, Create);
 
 uint CColorSet::GetViewDataSize() {
     return sizeof(colorIndex);
@@ -37,7 +37,7 @@ void CColorSet::Render() {
 }
 
 ClassRegEntry* CColorSet::GetObjectClassTable() {
-    return &colorSetClass;
+    return &classInfo;
 }
 
 void CColorSet::SetColorIndex(uchar index) {

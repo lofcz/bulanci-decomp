@@ -5,12 +5,12 @@
 
 CDSView* CDSView::mouseCapture;
 
-ClassRegEntry viewClass(CDSView::ClassId, &objectClass, CDSView::CreateObject);
+ClassRegEntry CDSView::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink viewEventHandler(&viewClass, &eventHandlerInterface,
+CDSInterfaceLink viewEventHandler(&CDSView::classInfo, &IDSEventHandler::interfaceInfo,
     CastClassInterface<CDSView, IDSEventHandler>);
 
-CDSInterfaceLink viewUserData(&viewClass, &userDataInterface,
+CDSInterfaceLink viewUserData(&CDSView::classInfo, &IDSUserData::interfaceInfo,
     CastClassInterface<CDSView, IDSUserData>);
 
 CDSObject* CDSView::GetOwner() { return this; }
@@ -34,7 +34,7 @@ void CDSView::ResetViewState() {
 }
 
 ClassRegEntry* CDSView::GetObjectClassTable() {
-    return &viewClass;
+    return &classInfo;
 }
 
 void CDSView::HandleEvent(CDSEventRecord* event) {

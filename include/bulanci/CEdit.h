@@ -12,6 +12,7 @@ class CEdit : public CDSView, public IDSUpdated {
     void ResetBlink();
 public:
     enum { ClassId = 0x7e1 };
+    static ClassRegEntry classInfo;
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
 protected:

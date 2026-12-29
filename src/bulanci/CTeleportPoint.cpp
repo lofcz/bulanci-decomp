@@ -6,12 +6,12 @@
 #include "CDSApp.h"
 #include "IDSVideoSource.h"
 
-ClassRegEntry teleportPointClass(CTeleportPoint::ClassId, &animClass, CTeleportPoint::CreateObject);
+ClassRegEntry CTeleportPoint::classInfo(ClassId, &CAnim::classInfo, CreateObject);
 
 CTeleportPoint::CTeleportPoint() {}
 
 ClassRegEntry* CTeleportPoint::GetObjectClassTable() {
-    return &teleportPointClass;
+    return &classInfo;
 }
 
 void* __cdecl CTeleportPoint::CreateObject() {
@@ -22,7 +22,7 @@ CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
     : target(actor), centerOnTarget(center) {
     enum { PortalDepth = -11 };
     CDSReference<IDSVideoSource> animation(
-        dsApp->resources->GetResource(GameResource::TeleportSequence, NULL), videoSourceInterface);
+        dsApp->resources->GetResource(GameResource::TeleportSequence, NULL), IDSVideoSource::interfaceInfo);
     BindSequence(animation);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
     CDSRect area(0, 0, 0, 0);

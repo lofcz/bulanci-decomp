@@ -8,6 +8,7 @@ class CDSSimpleException : public CDSException {
         : CDSException(code, textId, true) {}
 public:
     enum { ClassId = 6 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     static void* CreateObject();

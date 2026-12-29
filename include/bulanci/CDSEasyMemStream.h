@@ -12,6 +12,7 @@ class CDSEasyMemStream : public CDSObject, public IDSReferenced, public IDSStrea
     CDSHeapBuffer buffer;
 public:
     enum { ClassId = 0x27, FixedCapacity = 0 };
+    static ClassRegEntry classInfo;
 
     CDSEasyMemStream() {}
     virtual CDSObject* GetOwner() { return this; }

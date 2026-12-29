@@ -7,12 +7,12 @@
 #include "CDSView.h"
 #include "CDSAudioBank.h"
 
-ClassRegEntry helpScriptClass(CHelpScript::ClassId, &scriptClass, CHelpScript::CreateObject);
+ClassRegEntry CHelpScript::classInfo(ClassId, &CDSScript::classInfo, CreateObject);
 
-CDSInterfaceLink helpScriptReferenced(&helpScriptClass, &referencedInterface,
+CDSInterfaceLink helpScriptReferenced(&CHelpScript::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CHelpScript, IDSReferenced>);
 
-CDSInterfaceLink helpScriptResource(&helpScriptClass, &resourceInterface,
+CDSInterfaceLink helpScriptResource(&CHelpScript::classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CHelpScript, IDSResource>);
 
 extern "C" {
@@ -34,7 +34,7 @@ CHelpScript::CHelpScript() : pageView(0) {
 }
 
 ClassRegEntry* CHelpScript::GetObjectClassTable() {
-    return &helpScriptClass;
+    return &classInfo;
 }
 
 int CHelpScript::CreateLabel(CDSScript* script) {

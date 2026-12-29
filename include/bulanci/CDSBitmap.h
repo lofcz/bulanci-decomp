@@ -8,6 +8,7 @@ class __declspec(novtable) IDSBitmap : public IDSInterface, public ODSImage {
     CDSImage::RasterRef image;
 public:
     enum { InterfaceId = 0x12 };
+    static CDSClassRegistry interfaceInfo;
 
     IDSBitmap() : imageOwner(NULL) {}
     IDSImage* GetImage() const { return image; }
@@ -29,6 +30,7 @@ protected:
     CDSBitmap();
 public:
     enum { ClassId = 0x32 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();

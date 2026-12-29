@@ -19,7 +19,7 @@ def roundtrip(directory, vc, env):
     src = leaf.ROOT / "src/bulanci"
     image = src / "CDSJpegImage.cpp"
     source = image.read_text()
-    header = source[:source.index("ClassRegEntry jpegImageClass")]
+    header = source[:source.index("ClassRegEntry CDSJpegImage::classInfo")]
     start = source.index("void CDSJpegImage::InitSource(")
     end = source.index("void CDSJpegImage::DecompressToImage(")
     (directory / "callbacks.cpp").write_text(header + source[start:end])

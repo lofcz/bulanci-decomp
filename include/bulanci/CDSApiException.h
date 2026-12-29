@@ -13,6 +13,7 @@ class CDSApiException : public CDSException {
         : CDSException(ApiError, GameText::ApiError, true), error(GetLastError()) {}
 public:
     enum { ClassId = 0x1a };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     static void* __cdecl CreateObject();

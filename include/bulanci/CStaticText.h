@@ -9,6 +9,7 @@
 class CStaticText : public CDSView {
 public:
     enum { ClassId = 0x7d7, StyleColorCount = 4 };
+    static ClassRegEntry classInfo;
 
     static uint defaultColors[StyleColorCount];
 

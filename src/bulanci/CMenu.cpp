@@ -97,7 +97,7 @@ void CMenu::OnTimer(uint) {
 CMenu::CMenu() {}
 
 ClassRegEntry* CMenu::GetObjectClassTable() {
-    return &menuClass;
+    return &classInfo;
 }
 
 CMenu::~CMenu() {
@@ -299,7 +299,7 @@ void CMenu::UpdateDayNight(bool force) {
         SetDayNightBackground(isNight);
 }
 
-ClassRegEntry menuClass(CMenu::ClassId, &viewClass, CMenu::CreateObject);
+ClassRegEntry CMenu::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 CDSObject* CMenu::GetOwner() {
     return this;

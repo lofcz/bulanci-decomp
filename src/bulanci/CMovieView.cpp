@@ -4,7 +4,7 @@
 #include "CDSClassRegistry.h"
 #include "GameEvent.h"
 
-ClassRegEntry movieViewClass(CMovieView::ClassId, &dsBitmapClass, CMovieView::CreateObject);
+ClassRegEntry CMovieView::classInfo(ClassId, &CDSBitmap::classInfo, CreateObject);
 
 void CMovieView::StopPlayback() {
     if (player) {
@@ -36,7 +36,7 @@ void CMovieView::OnEvent(ushort message, uint first, uint second) {
 }
 
 ClassRegEntry* CMovieView::GetObjectClassTable() {
-    return &movieViewClass;
+    return &classInfo;
 }
 
 CMovieView::~CMovieView() {}

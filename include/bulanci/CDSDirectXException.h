@@ -6,6 +6,7 @@
 class CDSDirectXException : public CDSException {
 public:
     enum { ClassId = 0x1b };
+    static ClassRegEntry classInfo;
     enum Context { DirectDraw, DirectSound, DirectPlay };
 private:
     CDsString message;

@@ -36,6 +36,7 @@ protected:
 
 public:
     enum { ClassId = 0x801 };
+    static ClassRegEntry classInfo;
     CGameView() { InitEntity(); }
     uchar GetSlot() const { return slot; }
     CGaming* GetGaming() const { return gaming; }

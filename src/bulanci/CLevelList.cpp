@@ -7,7 +7,7 @@
 CLevelList::CLevelList() : CListBox(ViewRect(30, 270, 230, 440), 190, ByRow) {}
 
 ClassRegEntry* CLevelList::GetObjectClassTable() {
-    return &levelListClass;
+    return &classInfo;
 }
 
 void* __cdecl CLevelList::CreateObject() {
@@ -40,4 +40,4 @@ void CLevelList::SelectLevel(CDsString name) {
     }
 }
 
-ClassRegEntry levelListClass(CLevelList::ClassId, &listBoxClass, CLevelList::CreateObject);
+ClassRegEntry CLevelList::classInfo(ClassId, &CListBox::classInfo, CreateObject);

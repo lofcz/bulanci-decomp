@@ -29,7 +29,7 @@ def candidate(leaf):
         '__ehhandler$' + ctor: 0x4775a0,
         '___security_cookie': 0x4b0e44,
         '_dsApp': 0x4b3b88,
-        '_videoSourceInterface': 0x4b836c,
+        '?interfaceInfo@IDSVideoSource@@2UCDSClassRegistry@@A': 0x4b836c,
         '?CheckedCast@CDSObject@@QAEPAVIDSInterface@@I@Z': 0x42e9f0,
         '?BindSequence@IDSAnim@@QAEXPAVIDSVideoSource@@@Z': 0x438f90,
         '?SetTrack@IDSAnim@@QAEXHHPAI@Z': 0x4391e0,

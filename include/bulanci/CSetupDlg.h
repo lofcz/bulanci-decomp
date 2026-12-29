@@ -9,6 +9,7 @@ class CSetupDlg : public CWindow {
     CStaticText* balanceLabel;
 public:
     enum { ClassId = 0x80a };
+    static ClassRegEntry classInfo;
     int GetVolumeBinding() const { return balanceBar->Value(); }
     static void PreviewBalance(int balance) { CDSAudioPlayer::SetChannelBalance(balance); }
 

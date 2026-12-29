@@ -2,10 +2,10 @@
 #include "CDSAllocator.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry gzipDataClass(CDSGZipStreamData::ClassId, &objectClass,
-    CDSGZipStreamData::CreateObject);
+ClassRegEntry CDSGZipStreamData::classInfo(ClassId, &CDSObject::classInfo,
+    CreateObject);
 
-CDSInterfaceLink gzipDataReferenced(&gzipDataClass, &referencedInterface,
+CDSInterfaceLink gzipDataReferenced(&CDSGZipStreamData::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSGZipStreamData, IDSReferenced>);
 
 CDSObject* CDSGZipStreamData::GetOwner() {
@@ -17,7 +17,7 @@ void CDSGZipStreamData::ReleaseObject() {
 }
 
 ClassRegEntry* CDSGZipStreamData::GetObjectClassTable() {
-    return &gzipDataClass;
+    return &classInfo;
 }
 
 CDSGZipStreamData::~CDSGZipStreamData() {

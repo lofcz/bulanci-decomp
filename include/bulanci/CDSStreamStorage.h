@@ -18,6 +18,7 @@ class CDSStreamStorage : public CDSObject, public IDSStorage, public IDSReferenc
     }
 public:
     enum { ClassId = 0xb };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     virtual ClassRegEntry* GetObjectClassTable();

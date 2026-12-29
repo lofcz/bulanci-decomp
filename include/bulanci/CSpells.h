@@ -8,6 +8,7 @@ class CSpells : public CDSBitmap {
     CSpells() {}
 public:
     enum { ClassId = 0x80d };
+    static ClassRegEntry classInfo;
 
     virtual void OnEvent(ushort message, uint value, uint extra);
     virtual ClassRegEntry* GetObjectClassTable();

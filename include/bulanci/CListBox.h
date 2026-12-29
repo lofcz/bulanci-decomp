@@ -14,6 +14,7 @@ protected:
     CListBox() {}
 public:
     enum { ClassId = 0x7df };
+    static ClassRegEntry classInfo;
     static const wchar_t* emptyText;
 
     CListBox(ViewRect bounds, int itemWidth, uint layoutFlags);

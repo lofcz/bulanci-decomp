@@ -1,7 +1,7 @@
 #include "CDSAudioVideoPlayer.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry audioVideoPlayerClass(CDSAudioVideoPlayer::ClassId, &objectClass, CDSAudioVideoPlayer::CreateObject);
+ClassRegEntry CDSAudioVideoPlayer::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
 void CDSAudioVideoPlayer::SetupTrack(IDSAudioSource* source, IDSVideoSource* track,
                                     IDSEventHandler* receiver, uint channel) {
@@ -26,7 +26,7 @@ CDSAudioVideoPlayer::~CDSAudioVideoPlayer() {
 }
 
 ClassRegEntry* CDSAudioVideoPlayer::GetObjectClassTable() {
-    return &audioVideoPlayerClass;
+    return &classInfo;
 }
 
 CDSAudioVideoPlayer::CDSAudioVideoPlayer() {

@@ -21,7 +21,7 @@ static uint vampireDeathTracks[GameDirection::Count] = {
     GameResource::VampireBlastLeft, GameResource::VampireBlastRight, GameResource::VampireBlastUp, GameResource::VampireBlastDown
 };
 
-ClassRegEntry deathClass(CDeath::ClassId, &animClass, CDeath::CreateObject);
+ClassRegEntry CDeath::classInfo(ClassId, &CAnim::classInfo, CreateObject);
 
 void CDeath::OnDirty(CDSImage::Raster* image, const RECT* areas, uint count) {
     IDSBitmap::OnDirty(image, areas, count);
@@ -42,7 +42,7 @@ void CDeath::OnFrameTime(CDSImage::Raster*, ushort) {
 }
 
 ClassRegEntry* CDeath::GetObjectClassTable() {
-    return &deathClass;
+    return &classInfo;
 }
 
 CDeath::CDeath() {}
@@ -84,7 +84,7 @@ void CDeath::BindAnimation() {
     }
     actor->SetFacingTrack(facing, false);
     CDSReference<IDSVideoSource> sequence(
-        dsApp->resources->GetResource(resourceId, NULL), videoSourceInterface);
+        dsApp->resources->GetResource(resourceId, NULL), IDSVideoSource::interfaceInfo);
     if (blastDeath)
         collisionEndFrame = BlastCollisionFrames;
     else

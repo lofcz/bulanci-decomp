@@ -1,12 +1,10 @@
 #include "CSessionItem.h"
 #include "CDSClassRegistry.h"
 
-extern ClassRegEntry listBoxItemClass;
-
-ClassRegEntry sessionItemClass(CSessionItem::ClassId, &listBoxItemClass, CSessionItem::CreateObject);
+ClassRegEntry CSessionItem::classInfo(ClassId, &CListBoxItem::classInfo, CreateObject);
 
 ClassRegEntry* CSessionItem::GetObjectClassTable() {
-    return &sessionItemClass;
+    return &classInfo;
 }
 
 CSessionItem::CSessionItem(const DPSESSIONDESC2* session)

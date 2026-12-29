@@ -6,7 +6,6 @@
 struct CDSInterfaceLink;
 
 class CAdvertising : public CWindow, public IDSUpdated {
-    static ClassRegEntry registration;
     static CDSInterfaceLink updatedLink;
 
     enum { DismissTimer = 0 };
@@ -14,6 +13,7 @@ class CAdvertising : public CWindow, public IDSUpdated {
     bool dismissBlocked;
 public:
     enum { ClassId = 0x814 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }

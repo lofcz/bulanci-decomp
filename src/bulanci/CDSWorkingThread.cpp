@@ -6,16 +6,16 @@
 #include <errno.h>
 #include <stdlib.h>
 
-CDSClassRegistry runnableInterface(IDSRunnable::InterfaceId);
+CDSClassRegistry IDSRunnable::interfaceInfo(InterfaceId);
 
-ClassRegEntry workingThreadClass(CDSWorkingThread::ClassId, &objectClass,
-    CDSWorkingThread::CreateObject);
+ClassRegEntry CDSWorkingThread::classInfo(ClassId, &CDSObject::classInfo,
+    CreateObject);
 
-CDSInterfaceLink workingThreadRunnable(&workingThreadClass, &runnableInterface,
+CDSInterfaceLink workingThreadRunnable(&CDSWorkingThread::classInfo, &IDSRunnable::interfaceInfo,
     CastClassInterface<CDSWorkingThread, IDSRunnable>);
 
 CDSClassRegistry* IDSRunnable::GetInterfaceTypeInfo() {
-    return &runnableInterface;
+    return &interfaceInfo;
 }
 
 bool IDSRunnable::HasExited() {
@@ -60,7 +60,7 @@ void IDSRunnable::Start(bool suspended) {
 }
 
 ClassRegEntry* CDSWorkingThread::GetObjectClassTable() {
-    return &workingThreadClass;
+    return &classInfo;
 }
 
 void CDSWorkingThread::Run() {

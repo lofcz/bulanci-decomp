@@ -3,15 +3,15 @@
 #include "CDSClassRegistry.h"
 #include "CDSStreamException.h"
 
-ClassRegEntry safeStreamClass(CDSSafeStream::ClassId, &objectClass, CDSSafeStream::CreateObject);
+ClassRegEntry CDSSafeStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink safeStreamInterface(&safeStreamClass, &streamInterface,
+CDSInterfaceLink safeStreamInterface(&CDSSafeStream::classInfo, &IDSStream::interfaceInfo,
     CastClassInterface<CDSSafeStream, IDSStream>);
 
-CDSInterfaceLink safeStreamReferenced(&safeStreamClass, &referencedInterface,
+CDSInterfaceLink safeStreamReferenced(&CDSSafeStream::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSSafeStream, IDSReferenced>);
 
-CDSInterfaceLink safeStreamClonable(&safeStreamClass, &clonableInterface,
+CDSInterfaceLink safeStreamClonable(&CDSSafeStream::classInfo, &IDSClonable::interfaceInfo,
     CastClassInterface<CDSSafeStream, IDSClonable>);
 
 void* CDSSafeStream::CreateObject() {
@@ -23,7 +23,7 @@ CDSSafeStream::CDSSafeStream(IDSStream* stream) {
 }
 
 ClassRegEntry* CDSSafeStream::GetObjectClassTable() {
-    return &safeStreamClass;
+    return &classInfo;
 }
 
 void CDSSafeStream::Close() {

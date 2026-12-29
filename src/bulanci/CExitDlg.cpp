@@ -10,7 +10,7 @@
 #include "CButton.h"
 #include "CStaticText.h"
 
-ClassRegEntry exitDlgClass(CExitDlg::ClassId, &windowClass, CExitDlg::CreateObject);
+ClassRegEntry CExitDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
 void CExitDlg::OnCommand(ushort message, uint first, uint second) {
     if (message == CDSEventRecord::Quit) {
@@ -31,10 +31,10 @@ CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
     const int flags = IDSAnim::PlayOnShow | IDSAnim::Repeat;
     CDSReference<IDSVideoSource> sequence;
     AddChild(new CAnim(194, 22,
-        sequence.Attach(resources->GetResource(GameResource::ExitUpperAnimation, NULL), videoSourceInterface), flags));
+        sequence.Attach(resources->GetResource(GameResource::ExitUpperAnimation, NULL), IDSVideoSource::interfaceInfo), flags));
     sequence.Clear();
     AddChild(new CAnim(313, 282,
-        sequence.Attach(resources->GetResource(GameResource::ExitLowerAnimation, NULL), videoSourceInterface), flags));
+        sequence.Attach(resources->GetResource(GameResource::ExitLowerAnimation, NULL), IDSVideoSource::interfaceInfo), flags));
 
     AddChild(new CStaticText(IDSImage::Point(40, 72), gameTexts[GameText::AboutGame],
                             2, GameResource::DefaultFont));
@@ -43,7 +43,7 @@ CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
 }
 
 ClassRegEntry* CExitDlg::GetObjectClassTable() {
-    return &exitDlgClass;
+    return &classInfo;
 }
 
 void* CExitDlg::CreateObject() {

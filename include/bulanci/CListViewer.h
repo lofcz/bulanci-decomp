@@ -13,6 +13,7 @@ class CListViewer : public CScroller {
     CDynPtrArray selected;
 public:
     enum { ClassId = 0x7dc };
+    static ClassRegEntry classInfo;
     int GetItemWidth() const { return itemSize.x; }
     int Count() const { return items.size; }
     typedef CItemInfo Item;

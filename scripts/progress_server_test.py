@@ -120,6 +120,10 @@ class CoverageTest(unittest.TestCase):
     def test_vc8_names(self):
         self.assertEqual(display_name("??__EradioClass@@YAXXZ"), "Initialize radioClass")
         self.assertEqual(display_name("??__FradioClass@@YAXXZ"), "Destroy radioClass")
+        self.assertEqual(display_name("??__E?classInfo@CRadio@@2UClassRegEntry@@A@@YAXXZ"),
+                         "Initialize CRadio::classInfo")
+        self.assertEqual(display_name("??__F?interfaceInfo@IDSStream@@2UCDSClassRegistry@@A@@YAXXZ"),
+                         "Destroy IDSStream::interfaceInfo")
         self.assertEqual(display_name("??4CDsString@@QAEAAV0@ABV0@@Z"), "CDsString::operator=")
         self.assertEqual(display_name("??$EnsureCapacity@_W@ATL@@SAXPAPA_WHPA_WH@Z"),
                          "ATL::EnsureCapacity")

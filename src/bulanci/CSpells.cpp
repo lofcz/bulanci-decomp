@@ -5,7 +5,7 @@
 #include "ViewRect.h"
 #include "GameEvent.h"
 
-ClassRegEntry spellsClass(CSpells::ClassId, &dsBitmapClass, CSpells::CreateObject);
+ClassRegEntry CSpells::classInfo(ClassId, &CDSBitmap::classInfo, CreateObject);
 
 void CSpells::OnEvent(ushort message, uint value, uint extra) {
     switch (message) {
@@ -27,7 +27,7 @@ void CSpells::OnEvent(ushort message, uint value, uint extra) {
 }
 
 ClassRegEntry* CSpells::GetObjectClassTable() {
-    return &spellsClass;
+    return &classInfo;
 }
 
 void CSpells::Render() {

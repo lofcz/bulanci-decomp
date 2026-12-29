@@ -1,13 +1,13 @@
 #include "CDSResourceSign.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry resourceSignClass(CDSResourceSign::ClassId, &objectClass, CDSResourceSign::CreateObject);
+ClassRegEntry CDSResourceSign::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink signatureStreamable(&resourceSignClass, &streamableInterface,
+CDSInterfaceLink signatureStreamable(&CDSResourceSign::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSResourceSign, IDSStreamable>);
 
-CDSInterfaceLink signatureResource(&resourceSignClass, &resourceInterface,
+CDSInterfaceLink signatureResource(&CDSResourceSign::classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSResourceSign, IDSResource>);
 
-CDSInterfaceLink signatureReferenced(&resourceSignClass, &referencedInterface,
+CDSInterfaceLink signatureReferenced(&CDSResourceSign::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSResourceSign, IDSReferenced>);

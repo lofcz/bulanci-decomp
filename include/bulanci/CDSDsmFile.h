@@ -7,8 +7,6 @@
 #include "CDynPtrArray.h"
 #include "CDSClassRegistry.h"
 
-extern ClassRegEntry dsmClass;
-
 class CDSDsmFile : public CDSObject, public IDSVideoSource,
                    public IDSAudioSource, public IDSReferenced,
                    public IDSStreamable, public IDSResource {
@@ -36,6 +34,7 @@ class CDSDsmFile : public CDSObject, public IDSVideoSource,
     CDynPtrArray cursors;
 public:
     enum { ClassId = 0x4c };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void CloseStream() {}

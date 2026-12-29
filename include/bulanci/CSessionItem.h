@@ -6,6 +6,7 @@
 class CSessionItem : public CListBoxItem {
 public:
     enum { ClassId = 0x7e4 };
+    static ClassRegEntry classInfo;
     GUID sessionGuid;
 
     CSessionItem() {}

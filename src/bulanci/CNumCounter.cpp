@@ -4,9 +4,9 @@
 #include "CDSApp.h"
 #include <math.h>
 
-ClassRegEntry numCounterClass(CNumCounter::ClassId, &viewClass, CNumCounter::CreateObject);
+ClassRegEntry CNumCounter::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink numCounterUpdated(&numCounterClass, &updatedInterface,
+CDSInterfaceLink numCounterUpdated(&CNumCounter::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CNumCounter, IDSUpdated>);
 
 void CNumCounter::UpdateDigit(int digit, bool* changed) {
@@ -65,7 +65,7 @@ void CNumCounter::SetValue(int number, bool animate) {
 CNumCounter::CNumCounter() {}
 
 ClassRegEntry* CNumCounter::GetObjectClassTable() {
-    return &numCounterClass;
+    return &classInfo;
 }
 
 void CNumCounter::Render() {

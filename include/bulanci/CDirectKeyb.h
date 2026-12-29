@@ -13,6 +13,7 @@ class CDirectKeyb : public CDSObject {
     IDirectInputDeviceW* device;
 public:
     enum { ClassId = 0x810 };
+    static ClassRegEntry classInfo;
     virtual CDSObject* GetOwner() { return this; }
     enum KeyEdge { Unchanged, Pressed, Released };
 

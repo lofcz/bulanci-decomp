@@ -3,7 +3,7 @@
 #include "CDSApp.h"
 #include <limits.h>
 
-ClassRegEntry bulPictureClass(CBulPicture::ClassId, &viewClass, CBulPicture::CreateObject);
+ClassRegEntry CBulPicture::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 void CBulPicture::ApplyPlayerPalette(uchar color) {
     CGame::BuildPlayerPalette(palette, color);
@@ -31,7 +31,7 @@ void CBulPicture::Render() {
 }
 
 ClassRegEntry* CBulPicture::GetObjectClassTable() {
-    return &bulPictureClass;
+    return &classInfo;
 }
 
 void* CBulPicture::CreateObject() {

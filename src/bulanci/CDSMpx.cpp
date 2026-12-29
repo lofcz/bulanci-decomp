@@ -5,16 +5,16 @@
 #include "CDSEasyMemStream.h"
 #include <limits.h>
 
-ClassRegEntry mpxClass(CDSMpx::ClassId, &objectClass, CDSMpx::CreateObject);
+ClassRegEntry CDSMpx::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink mpxAudioSource(&mpxClass, &audioSourceInterface,
+CDSInterfaceLink mpxAudioSource(&CDSMpx::classInfo, &IDSAudioSource::interfaceInfo,
     CastClassInterface<CDSMpx, IDSAudioSource>);
 
-CDSInterfaceLink mpxReferenced(&mpxClass, &referencedInterface,
+CDSInterfaceLink mpxReferenced(&CDSMpx::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSMpx, IDSReferenced>);
 
 ClassRegEntry* CDSMpx::GetObjectClassTable() {
-    return &mpxClass;
+    return &classInfo;
 }
 
 CDSMpx::~CDSMpx() {}

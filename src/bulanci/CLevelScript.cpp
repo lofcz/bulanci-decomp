@@ -56,15 +56,15 @@ static CDSScript::Opcode levelOpcodes[] = {
 };
 STATIC_ASSERT(sizeof(levelOpcodes) / sizeof(*levelOpcodes) == CLevelScript::LevelOpcodeCount);
 
-ClassRegEntry levelScriptClass(CLevelScript::ClassId, &scriptClass, CLevelScript::CreateObject);
+ClassRegEntry CLevelScript::classInfo(ClassId, &CDSScript::classInfo, CreateObject);
 
-CDSInterfaceLink levelScriptReferenced(&levelScriptClass, &referencedInterface,
+CDSInterfaceLink levelScriptReferenced(&CLevelScript::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CLevelScript, IDSReferenced>);
 
-CDSInterfaceLink levelScriptResource(&levelScriptClass, &resourceInterface,
+CDSInterfaceLink levelScriptResource(&CLevelScript::classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CLevelScript, IDSResource>);
 
-CDSInterfaceLink levelScriptUpdated(&levelScriptClass, &updatedInterface,
+CDSInterfaceLink levelScriptUpdated(&CLevelScript::classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CLevelScript, IDSUpdated>);
 
 void CGaming::InsertOpponent(int color, int hits, int speed, int weapon) {
@@ -301,7 +301,7 @@ CLevelScript::CLevelScript() : gaming(NULL), game(NULL) {
 }
 
 ClassRegEntry* CLevelScript::GetObjectClassTable() {
-    return &levelScriptClass;
+    return &classInfo;
 }
 
 void CLevelScript::ReleaseObject() {
@@ -427,7 +427,7 @@ int CLevelScript::OpPlayAnim(CDSScript* script) {
 int CLevelScript::OpSeekAnim(CDSScript* script) {
     CAnim* anim = script->ReadPointer<CAnim>();
     int frame = script->ReadSubExpr();
-    if (anim && anim->GetObjectClassTable()->Contains(&animClass)) {
+    if (anim && anim->GetObjectClassTable()->Contains(&CAnim::classInfo)) {
         anim->player.SeekToFrame(frame);
         return ScriptValue(anim);
     }
@@ -550,7 +550,7 @@ int CLevelScript::OpGetTimerData(CDSScript* script) {
 
 int CLevelScript::OpIsAnimationPlaying(CDSScript* script) {
     CGameView* view = script->ReadPointer<CGameView>();
-    if (!view || !view->GetObjectClassTable()->Contains(&animClass))
+    if (!view || !view->GetObjectClassTable()->Contains(&CAnim::classInfo))
         return 0;
     CDSVideoPlayer& player = static_cast<CAnim*>(view)->player;
     EventSlot* slot = player.GetEventSlot(CDSVideoPlayer::FrameTimer);
@@ -787,7 +787,7 @@ int CLevelScript::OpCreateAnim(CDSScript* script) {
         --count;
         CBulanci* app = CBulanci::GetApp();
         CDSObject* resource = app->GetGame()->GetResource(level->ReadI32());
-        CDSReference<IDSVideoSource> sequence(resource, videoSourceInterface);
+        CDSReference<IDSVideoSource> sequence(resource, IDSVideoSource::interfaceInfo);
         anim->BindSequence(sequence);
     }
     anim->SetTrack(0, flags, NULL);

@@ -21,6 +21,7 @@ class CMovieView : public CDSBitmap {
     }
 public:
     enum { ClassId = 0x80e };
+    static ClassRegEntry classInfo;
 
     void StopPlayback();
     virtual void OnShow(uchar shown);

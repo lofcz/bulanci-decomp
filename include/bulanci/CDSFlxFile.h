@@ -4,8 +4,6 @@
 #include "CDSHeapBuffer.h"
 #include "IDSStream.h"
 
-extern ClassRegEntry flxFileClass;
-
 class CDSFlxFile : public CDSObject, public IDSVideoSource, public IDSReferenced,
                    public IDSStreamable, public IDSResource {
     longlong frameDataStart;
@@ -15,6 +13,7 @@ class CDSFlxFile : public CDSObject, public IDSVideoSource, public IDSReferenced
     int colorKey;
 public:
     enum { ClassId = 0x34 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner();
     virtual CursorHandle CreateCursor() { return 0; }

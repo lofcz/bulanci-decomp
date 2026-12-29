@@ -8,6 +8,7 @@
 class CScrollBar : public CDSView, public IDSUpdated {
 public:
     enum { ClassId = 0x7d5 };
+    static ClassRegEntry classInfo;
 
     enum Part { NoPart, FirstArrow, PageBack, Thumb, PageForward, LastArrow };
 private:

@@ -3,12 +3,12 @@
 #include "CDSDirectSound.h"
 #include <string.h>
 
-ClassRegEntry audioBankSampleClass(CDSAudioBankSample::ClassId, &objectClass, CDSAudioBankSample::CreateObject);
+ClassRegEntry CDSAudioBankSample::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink audioBankSampleSource(&audioBankSampleClass, &audioSourceInterface,
+CDSInterfaceLink audioBankSampleSource(&CDSAudioBankSample::classInfo, &IDSAudioSource::interfaceInfo,
     CastClassInterface<CDSAudioBankSample, IDSAudioSource>);
 
-CDSInterfaceLink audioBankSampleReferenced(&audioBankSampleClass, &referencedInterface,
+CDSInterfaceLink audioBankSampleReferenced(&CDSAudioBankSample::classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSAudioBankSample, IDSReferenced>);
 
 void CDSAudioBankSample::Read(Handle& offset, void* output, uint size) {
@@ -31,7 +31,7 @@ void CDSAudioBankSample::Read(Handle& offset, void* output, uint size) {
 }
 
 ClassRegEntry* CDSAudioBankSample::GetObjectClassTable() {
-    return &audioBankSampleClass;
+    return &classInfo;
 }
 
 void* CDSAudioBankSample::CreateObject() {

@@ -7,10 +7,10 @@
 #include "GameResource.h"
 #include "CDSAudioBank.h"
 
-ClassRegEntry messageDialogClass(CMsgDialog::ClassId, &windowClass, CMsgDialog::CreateObject);
+ClassRegEntry CMsgDialog::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
 ClassRegEntry* CMsgDialog::GetObjectClassTable() {
-    return &messageDialogClass;
+    return &classInfo;
 }
 
 CMsgDialog::CMsgDialog(CDsString message, uint choice)

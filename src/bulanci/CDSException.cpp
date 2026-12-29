@@ -6,7 +6,7 @@
 
 extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
 
-ClassRegEntry exceptionClass(CDSException::ClassId, &objectClass, 0);
+ClassRegEntry CDSException::classInfo(ClassId, &CDSObject::classInfo, 0);
 
 void CDSException::ReleaseObject() {
     if (autoDelete)
@@ -21,7 +21,7 @@ CDSException::CDSException() {
 }
 
 ClassRegEntry* CDSException::GetObjectClassTable() {
-    return &exceptionClass;
+    return &classInfo;
 }
 
 CDSException::CDSException(uint code, uint textId, uchar deleteOnRelease) {

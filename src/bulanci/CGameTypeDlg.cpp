@@ -42,7 +42,7 @@ void CGameTypeDlg::OnBroadcast(ushort message, uint sender, uint data) {
 }
 
 ClassRegEntry* CGameTypeDlg::GetObjectClassTable() {
-    return &gameTypeDialogClass;
+    return &classInfo;
 }
 
 void* __cdecl CGameTypeDlg::CreateObject() {
@@ -89,4 +89,4 @@ CGameTypeDlg::CGameTypeDlg(const CGame* game)
                        CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));
 }
 
-ClassRegEntry gameTypeDialogClass(CGameTypeDlg::ClassId, &windowClass, CGameTypeDlg::CreateObject);
+ClassRegEntry CGameTypeDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);

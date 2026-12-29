@@ -1,8 +1,8 @@
 #include "CDSStrmResInfo.h"
 #include "IDSStream.h"
 
-ClassRegEntry streamResourceInfoClass(CDSStrmResInfo::ClassId, &resourceInfoClass,
-    CDSStrmResInfo::CreateObject);
+ClassRegEntry CDSStrmResInfo::classInfo(ClassId, &CDSResInfo::classInfo,
+    CreateObject);
 
 void CDSStrmResInfo::Deserialize(IDSStream* stream) {
     CDSResInfo::Deserialize(stream);
@@ -17,7 +17,7 @@ void CDSStrmResInfo::Serialize(IDSStream* stream) {
 }
 
 ClassRegEntry* CDSStrmResInfo::GetObjectClassTable() {
-    return &streamResourceInfoClass;
+    return &classInfo;
 }
 
 void* CDSStrmResInfo::CreateObject() {

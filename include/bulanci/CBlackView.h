@@ -8,6 +8,7 @@ class CBlackView : public CDSView {
     CBlackView() : opacity(CDSRasterBlit::FullOpacity) {}
 public:
     enum { ClassId = 0x7fa };
+    static ClassRegEntry classInfo;
 
     explicit CBlackView(const RECT& rectangle)
         : CDSView(rectangle), opacity(CDSRasterBlit::FullOpacity) {}

@@ -3,7 +3,7 @@
 #include "CDSApp.h"
 
 ClassRegEntry* CDSImageMouse::GetObjectClassTable() {
-    return &imageMouseClass;
+    return &classInfo;
 }
 
 void* __cdecl CDSImageMouse::CreateObject() {
@@ -35,4 +35,4 @@ void CDSImageMouse::Erase() {
     app->AddDirtyRect(&cursorBounds);
 }
 
-ClassRegEntry imageMouseClass(CDSImageMouse::ClassId, &mouseClass, CDSImageMouse::CreateObject);
+ClassRegEntry CDSImageMouse::classInfo(ClassId, &CDSMouse::classInfo, CreateObject);

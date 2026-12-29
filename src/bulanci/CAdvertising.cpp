@@ -40,7 +40,7 @@ CAdvertising::CAdvertising()
 }
 
 ClassRegEntry* CAdvertising::GetObjectClassTable() {
-    return &registration;
+    return &classInfo;
 }
 
 void CAdvertising::LoadSplashImage(uint imageId, uint delayMs) {
@@ -55,7 +55,7 @@ void* __cdecl CAdvertising::CreateObject() {
     return new CAdvertising;
 }
 
-ClassRegEntry CAdvertising::registration(CAdvertising::ClassId, &windowClass, CAdvertising::CreateObject);
+ClassRegEntry CAdvertising::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
-CDSInterfaceLink CAdvertising::updatedLink(&registration, &updatedInterface,
+CDSInterfaceLink CAdvertising::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CAdvertising, IDSUpdated>);

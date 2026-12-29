@@ -7,6 +7,7 @@ class CChatList : public CListBox {
     CChatList() {}
 public:
     enum { ClassId = 0x807 };
+    static ClassRegEntry classInfo;
 
     void RecalculateHorizontalExtent();
     CChatList(const RECT& area, int itemWidth, CGame* session);

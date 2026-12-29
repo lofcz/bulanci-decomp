@@ -87,6 +87,7 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     ScheduledEvent* BonusTimerAt(int index) const { return static_cast<ScheduledEvent*>(bonusTimers[index]); }
 public:
     enum { ClassId = 0x7e0 };
+    static ClassRegEntry classInfo;
     void BeginMessageBuffering();
     void StartCountdown();
     void CollectPauseTimers(CDynPtrArray* entries);

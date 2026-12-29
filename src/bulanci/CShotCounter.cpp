@@ -7,7 +7,7 @@ static uint shotImages[] = {
     GameResource::AmmoBackgroundImage, GameResource::ReloadBarImage, GameResource::PistolRound
 };
 
-ClassRegEntry shotCounterClass(CShotCounter::ClassId, &viewClass, CShotCounter::CreateObject);
+ClassRegEntry CShotCounter::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 void CShotCounter::Render() {
     CDSImage::Raster* target = dsApp->GetBackBuffer();
@@ -45,7 +45,7 @@ void CShotCounter::Render() {
 CShotCounter::CShotCounter() {}
 
 ClassRegEntry* CShotCounter::GetObjectClassTable() {
-    return &shotCounterClass;
+    return &classInfo;
 }
 
 void CShotCounter::SetEmptyAmmo(uchar count, uchar capacity) {

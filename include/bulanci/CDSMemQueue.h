@@ -20,6 +20,7 @@ class CDSMemQueue : public CDSObject {
     CDSHeapBuffer buffer;
 public:
     enum { ClassId = 0x46 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     int GetUsed() const { return used; }

@@ -4,9 +4,9 @@
 #include "CDSDirectXException.h"
 #include <string.h>
 
-ClassRegEntry backBufferClass(CDSBackBuffer::ClassId, &objectClass, CDSBackBuffer::CreateObject);
+ClassRegEntry CDSBackBuffer::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink backBufferImage(&backBufferClass, &imageInterfaceType,
+CDSInterfaceLink backBufferImage(&CDSBackBuffer::classInfo, &IDSImage::interfaceInfo,
     CastClassInterface<CDSBackBuffer, IDSImage>);
 
 void* CDSBackBuffer::CreateObject() {
@@ -53,7 +53,7 @@ void CDSBackBuffer::RebuildSurface() {
 }
 
 ClassRegEntry* CDSBackBuffer::GetObjectClassTable() {
-    return &backBufferClass;
+    return &classInfo;
 }
 
 CDSBackBuffer::~CDSBackBuffer() {

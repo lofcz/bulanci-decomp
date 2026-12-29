@@ -6,6 +6,7 @@ class CExplosion : public CAnim {
     uchar ownerSlot;
 public:
     enum { ClassId = 0x817 };
+    static ClassRegEntry classInfo;
 
     CExplosion();
     virtual ClassRegEntry* GetObjectClassTable();

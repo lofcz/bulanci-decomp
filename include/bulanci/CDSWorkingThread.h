@@ -9,6 +9,7 @@ class __declspec(novtable) IDSRunnable : public IDSInterface {
     volatile bool finished;
 public:
     enum { InterfaceId = 12 };
+    static CDSClassRegistry interfaceInfo;
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual void Run() = 0;
@@ -28,6 +29,7 @@ class CDSWorkingThread : public CDSObject, public IDSRunnable {
     void* context;
 public:
     enum { ClassId = 0x12 };
+    static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }

@@ -30,7 +30,7 @@ void CGameCounter::OnEvent(ushort message, uint index, uint data) {
 CGameCounter::CGameCounter() {}
 
 ClassRegEntry* CGameCounter::GetObjectClassTable() {
-    return &gameCounterClass;
+    return &classInfo;
 }
 
 void* __cdecl CGameCounter::CreateObject() {
@@ -54,4 +54,4 @@ CGameCounter::CGameCounter(CDSImage::Raster* background) {
     EnableEvents(CDSEventRecord::MouseEvents | CDSEventRecord::Command | CDSEventRecord::Notify);
 }
 
-ClassRegEntry gameCounterClass(CGameCounter::ClassId, &viewClass, CGameCounter::CreateObject);
+ClassRegEntry CGameCounter::classInfo(ClassId, &CDSView::classInfo, CreateObject);

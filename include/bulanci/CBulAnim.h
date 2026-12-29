@@ -6,6 +6,7 @@ class CBulAnim : public CDSAnim {
     uchar playerSlot;
 public:
     enum { ClassId = 0x815 };
+    static ClassRegEntry classInfo;
 
     CBulAnim() {}
     CBulAnim(int x, int y, uchar slot) : CDSAnim(x, y, NULL, 0), playerSlot(slot) {

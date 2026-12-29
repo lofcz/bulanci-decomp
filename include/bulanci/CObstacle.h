@@ -5,6 +5,7 @@
 class CObstacle : public CGameView {
 public:
     enum { ClassId = 0x7f0 };
+    static ClassRegEntry classInfo;
 
     CObstacle();
     virtual ClassRegEntry* GetObjectClassTable();

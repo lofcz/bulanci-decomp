@@ -17,6 +17,7 @@ class CGameTypeDlg : public CWindow {
 
 public:
     enum { ClassId = 0x7f7 };
+    static ClassRegEntry classInfo;
     CGameTypeDlg() {}
     void UpdateAcceptButton();
     virtual void OnBroadcast(ushort message, uint sender, uint data);

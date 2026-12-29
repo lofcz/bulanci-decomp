@@ -7,9 +7,9 @@
 #include "CDSException.h"
 #include <stdlib.h>
 
-ClassRegEntry chainClass(CDSChain::ClassId, &objectClass, CDSChain::CreateObject);
+ClassRegEntry CDSChain::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink chainStreamable(&chainClass, &streamableInterface,
+CDSInterfaceLink chainStreamable(&CDSChain::classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSChain, IDSStreamable>);
 
 void* CDSChain::CreateObject() {
@@ -17,11 +17,11 @@ void* CDSChain::CreateObject() {
 }
 
 CDSClassRegistry* IDSStreamable::GetInterfaceTypeInfo() {
-    return &streamableInterface;
+    return &interfaceInfo;
 }
 
 ClassRegEntry* CDSChain::GetObjectClassTable() {
-    return &chainClass;
+    return &classInfo;
 }
 
 CDSObject* CDSChain::GetOwner() {

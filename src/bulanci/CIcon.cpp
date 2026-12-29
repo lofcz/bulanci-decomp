@@ -4,7 +4,7 @@
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
 
-ClassRegEntry iconClass(CIcon::ClassId, &viewClass, CIcon::CreateObject);
+ClassRegEntry CIcon::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
 void CIcon::OnMouseDown(const IDSImage::Point*, ushort buttons) {
     if (buttons == MK_LBUTTON) {
@@ -54,7 +54,7 @@ void CIcon::OnMouseUp(const IDSImage::Point* point, ushort buttons) {
 CIcon::CIcon() {}
 
 ClassRegEntry* CIcon::GetObjectClassTable() {
-    return &iconClass;
+    return &classInfo;
 }
 
 CIcon::CIcon(IDSImage::Point origin, ushort message, const uint* imageIds) {

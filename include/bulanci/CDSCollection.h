@@ -2,11 +2,10 @@
 
 #include "IDSStreamable.h"
 
-extern ClassRegEntry collectionClass;
-
 class CDSCollection : public CDSObject, public IDSStreamable {
 public:
     enum { ClassId = 0x57, DefaultGrowth = 32, NotFound = -1 };
+    static ClassRegEntry classInfo;
     typedef int (__cdecl *Compare)(const void*, const void*);
 
     void** items;

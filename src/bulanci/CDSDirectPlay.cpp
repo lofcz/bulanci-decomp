@@ -48,7 +48,7 @@ CDSDirectPlay::CDSDirectPlay() {
 }
 
 ClassRegEntry* CDSDirectPlay::GetObjectClassTable() {
-    return &directPlayClass;
+    return &classInfo;
 }
 
 CDSDirectPlay::~CDSDirectPlay() {
@@ -178,4 +178,4 @@ void* __cdecl CDSDirectPlay::CreateObject() {
     return new CDSDirectPlay;
 }
 
-ClassRegEntry directPlayClass(CDSDirectPlay::ClassId, &objectClass, CDSDirectPlay::CreateObject);
+ClassRegEntry CDSDirectPlay::classInfo(ClassId, &CDSObject::classInfo, CreateObject);

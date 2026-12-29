@@ -9,6 +9,7 @@ class CExitDlg : public CWindow {
     uint reserved[2];
 public:
     enum { ClassId = 0x806 };
+    static ClassRegEntry classInfo;
 
     static void* CreateObject();
     virtual void OnCommand(ushort message, uint first, uint second);

@@ -14,7 +14,7 @@ CLoadingLevel::CLoadingLevel() : CWindow(ViewRect(0, 0, 250, 75), true) {
 }
 
 ClassRegEntry* CLoadingLevel::GetObjectClassTable() {
-    return &loadingLevelClass;
+    return &classInfo;
 }
 
 void* __cdecl CLoadingLevel::CreateObject() {
@@ -25,4 +25,4 @@ void CLoadingLevel::SetProgress(uint bytesLoaded, uint totalBytes) {
     progress->StoreAndInvalidate(bytesLoaded, totalBytes);
 }
 
-ClassRegEntry loadingLevelClass(CLoadingLevel::ClassId, &windowClass, CLoadingLevel::CreateObject);
+ClassRegEntry CLoadingLevel::classInfo(ClassId, &CWindow::classInfo, CreateObject);

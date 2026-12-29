@@ -3,7 +3,7 @@
 
 extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
 
-ClassRegEntry memoryExceptionClass(CDSMemoryException::ClassId, &exceptionClass, CDSMemoryException::CreateObject);
+ClassRegEntry CDSMemoryException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
 
 const wchar_t* CDSMemoryException::FormatMessage(const wchar_t* format) {
     _swprintf(message, format, requestedBytes);
@@ -20,7 +20,7 @@ CDSMemoryException::CDSMemoryException() throw()
 }
 
 ClassRegEntry* CDSMemoryException::GetObjectClassTable() {
-    return &memoryExceptionClass;
+    return &classInfo;
 }
 
 void* __cdecl CDSMemoryException::CreateObject() {

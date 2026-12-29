@@ -12,7 +12,6 @@
 
 class CMenu;
 
-extern ClassRegEntry bulanciClass;
 extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE previous, char* commandLine, int show);
 
 class CBulanci : public CDSApp {
@@ -32,6 +31,7 @@ private:
     bool reopenLocalSession;
 public:
     enum { ClassId = 2000 };
+    static ClassRegEntry classInfo;
     virtual void HandleEvent(CDSEventRecord* event);
     virtual void Render();
     static CBulanci* GetApp() { return static_cast<CBulanci*>(dsApp); }

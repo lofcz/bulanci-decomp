@@ -74,6 +74,7 @@ class CGaming : public CDSView, public IDSUpdated {
     CGameView* FirstEntity() const;
 public:
     enum { ClassId = 0x7ed };
+    static ClassRegEntry classInfo;
     static void* CreateObject();
     void SpawnSpecialPickupIfAllowed(bool force);
     CDSView* GetEntityRoot() const { return entityRoot; }

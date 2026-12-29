@@ -2,9 +2,9 @@
 #include "CDSClassRegistry.h"
 #include "CGameView.h"
 
-ClassRegEntry animClass(CAnim::ClassId, &bitmapClass, CAnim::CreateObject);
+ClassRegEntry CAnim::classInfo(ClassId, &CBitmap::classInfo, CreateObject);
 
-CDSInterfaceLink animInterface(&animClass, &animInterfaceType,
+CDSInterfaceLink animInterface(&CAnim::classInfo, &IDSAnim::interfaceInfo,
     CastClassInterface<CAnim, IDSAnim>);
 
 void CAnim::OnShow(uchar shown) {
@@ -17,7 +17,7 @@ CAnim::CAnim() {
 }
 
 ClassRegEntry* CAnim::GetObjectClassTable() {
-    return &animClass;
+    return &classInfo;
 }
 
 CAnim::CAnim(int x, int y, IDSVideoSource* source, int flags) : IDSAnim(source, flags) {

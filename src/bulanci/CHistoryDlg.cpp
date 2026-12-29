@@ -91,7 +91,7 @@ CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
 }
 
 ClassRegEntry* CHistoryDlg::GetObjectClassTable() {
-    return &historyDialogClass;
+    return &classInfo;
 }
 
 CHistoryDlg::~CHistoryDlg() {
@@ -102,4 +102,4 @@ void* __cdecl CHistoryDlg::CreateObject() {
     return new CHistoryDlg;
 }
 
-ClassRegEntry historyDialogClass(CHistoryDlg::ClassId, &windowClass, CHistoryDlg::CreateObject);
+ClassRegEntry CHistoryDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
