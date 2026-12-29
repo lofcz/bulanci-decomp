@@ -9,6 +9,7 @@ from collections import defaultdict
 import json
 
 import check_matches
+import verify_engine_data_raster as raster
 from eh.coff import parse
 from eh.funcinfo import PEReader
 from verify_crt import address, leaf, require
@@ -24,6 +25,10 @@ POOL = {"??_C@_11LOCGONAA@?$AA?$AA@": 0x47f668}
 
 def load_records():
     return [json.loads(line) for line in MANIFEST.read_text().splitlines() if line.strip()]
+
+
+def sources():
+    return {row["source"] for row in load_records()}
 
 
 def literal_address(unit, sym, readonly, previous=None):
@@ -55,6 +60,10 @@ def verify_all(passed, objects, reserved=(), *, records=None):
     rows = load_records() if records is None else records
     sources = {r["source"] for r in rows}
     units = {s: parse(objects[s]) for s in sources if s in objects}
+    grids = {}
+    if raster.SOURCE in units and raster.DISPATCH in passed and raster.CALLER in objects:
+        anchors = raster.dispatcher_anchors(objects[raster.CALLER], passed[raster.DISPATCH])
+        _, grids = raster.verify_tables(units[raster.SOURCE], anchors)
     definitions = {(src, sym.name): unit.sections[sym.section]
                    for src, unit in units.items() for sym in unit.symbols.values()
                    if sym.section > 0 and sym.type == 0x20 and sym.storage in (2, 3)}
@@ -100,6 +109,17 @@ def verify_all(passed, objects, reserved=(), *, records=None):
         require(type(size) is int and size > 0, "invalid engine symbol size " + name)
         require(key not in seen, "duplicate engine symbol " + name)
         seen.add(key)
+        if src == raster.SOURCE:
+            if not grids:
+                missing += 1
+                excluded += 1
+                continue
+            require(name in grids, "unknown raster grid " + name)
+            va, data, count = grids[name]
+            require(size == len(data), "invalid raster grid extent")
+            if claim(va, src, name, data, True):
+                relocations += count
+            continue
         anchor = row.get("anchor", name)
         refs = references[src, anchor]
         if not refs:
@@ -210,6 +230,8 @@ if __name__ == "__main__":
                if r["source"].startswith("src/")}
     objects = {}
     errors = check_matches.verify(entries, args.j, objects=objects)
+    for source in sorted({r["source"] for r in records} - objects.keys()):
+        check_matches.check_unit((source, {}), objects=objects)
     result = verify_all({va: r for va, r in entries.items() if va not in errors}, objects,
                         records=records)
     if args.json:

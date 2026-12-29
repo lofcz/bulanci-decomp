@@ -130,3 +130,8 @@
 {"source":"src/bulanci/CDSDirectXException.cpp","symbol":"?directSoundErrors@@3PAUDirectXError@@A","size":136,"anchor":"?directDrawErrors@@3PAUDirectXError@@A"}
 {"source":"src/bulanci/CDSDirectXException.cpp","symbol":"?directPlayErrors@@3PAUDirectXError@@A","size":424,"anchor":"?directDrawErrors@@3PAUDirectXError@@A"}
 {"source":"src/bulanci/CDSDirectXException.cpp","symbol":"_cdsEmptyString","size":4}
+{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?opaque@CDSRasterBlit@@3PAP6AXPBURECT@@0PAXPBXHH22@ZA","size":256}
+{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?keyed@CDSRasterBlit@@3PAP6AXPBURECT@@0PAXPBXHH2I@ZA","size":256}
+{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?opacity@CDSRasterBlit@@3PAP6AXPBURECT@@0PAXPBXHH2II@ZA","size":256}
+{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?mask@CDSRasterBlit@@3PAP6AXPBURECT@@0PAXPBXHH2IPBEH@ZA","size":256}
+{"source":"src/bulanci/CDSRasterBlit.cpp","symbol":"?maskOpacity@CDSRasterBlit@@3PAP6AXPBURECT@@0PAXPBXHH2IPBEHI@ZA","size":256}

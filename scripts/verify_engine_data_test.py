@@ -3,8 +3,9 @@ import struct
 import unittest
 
 import check_matches
+import verify_engine_data_raster as raster
 from eh.coff import parse
-from verify_engine_data import load_records, verify_all
+from verify_engine_data import load_records, sources, verify_all
 
 
 class EngineDataTest(unittest.TestCase):
@@ -23,6 +24,43 @@ class EngineDataTest(unittest.TestCase):
         failures = check_matches.verify(cls.entries, jobs=2, objects=cls.objects)
         if failures:
             raise AssertionError(failures)
+        cls.grids = [r for r in load_records() if r["source"] == raster.SOURCE]
+        check_matches.check_unit((raster.SOURCE, {}), objects=cls.objects)
+
+    def test_raster_grids_use_verified_dispatcher_loads(self):
+        self.assertIn(raster.SOURCE, sources())
+        result = verify_all(self.entries, self.objects, records=self.grids)
+        self.assertEqual(result["data_bytes"], 1280)
+        self.assertEqual(result["summary"]["relocations"], 112)
+        self.assertEqual([s["va"] for s in result["sections"]],
+                         [0x4b08c8 + 256 * i for i in range(5)])
+        partial = verify_all(self.entries, self.objects, [dict(va=0x4b08c9, size=1)],
+                             records=self.grids)
+        self.assertEqual(partial["data_bytes"], 1024)
+        self.assertEqual(partial["summary"]["relocations"], 84)
+        entries = self.entries.copy()
+        del entries[raster.DISPATCH]
+        objects = self.objects.copy()
+        del objects[raster.SOURCE]
+        for passed, units in ((entries, self.objects), (self.entries, objects)):
+            result = verify_all(passed, units, records=self.grids)
+            self.assertEqual(result["summary"]["missing"], 5)
+            self.assertEqual(result["data_bytes"], 0)
+
+    def test_raster_rejects_misbound_caller_or_duplicate_callback(self):
+        entries = self.entries.copy()
+        row = entries[raster.DISPATCH]
+        bindings = dict(row["bindings"])
+        bindings[self.grids[0]["symbol"]] += 4
+        entries[raster.DISPATCH] = dict(row, bindings=bindings)
+        with self.assertRaisesRegex(ValueError, "unverified raster dispatcher"):
+            verify_all(entries, self.objects, records=self.grids)
+        data = bytearray(self.objects[raster.SOURCE])
+        sec = parse(data).symbol(self.grids[0]["symbol"]).section
+        start, = struct.unpack_from("<I", data, 20 + 40 * (sec - 1) + 24)
+        data[start + 14:start + 18] = data[start + 4:start + 8]
+        with self.assertRaisesRegex(ValueError, "repeated raster callback"):
+            verify_all(self.entries, self.objects | {raster.SOURCE: bytes(data)}, records=self.grids)
 
     def test_adjacent_globals_and_shared_literals(self):
         result = verify_all(self.entries, self.objects, records=self.rows)
