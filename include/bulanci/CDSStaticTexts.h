@@ -6,9 +6,9 @@
 // RTTI lists IDSTexts only as a base of CDSStaticTexts.
 class __declspec(novtable) IDSTexts : public IDSInterface {
 protected:
-    int count;
     const wchar_t** texts;
-    IDSTexts() : count(0), texts(0) {}
+    int count;
+    IDSTexts(const wchar_t** table, int size) : texts(table), count(size) {}
 public:
     // !DECL 0x00428870 BEGIN
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
@@ -17,15 +17,18 @@ public:
 
 class CDSStaticTexts : public CDSObject, public IDSTexts {
 public:
+    CDSStaticTexts(const wchar_t** table = 0, int size = 0) : IDSTexts(table, size) {}
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     // !DECL 0x00428880 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x00428880 END
     // !DECL 0x0042eeb0 BEGIN
-    static CDSStaticTexts* CreateObject();
+    static void* CreateObject();
     // !DECL 0x0042eeb0 END
 };
+
+extern CDSStaticTexts gameTexts;
 
 STATIC_ASSERT(sizeof(CDSStaticTexts) == 0x10);
 #endif
