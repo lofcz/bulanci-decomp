@@ -5,9 +5,9 @@
 
 class CBulanek {
 public:
-	// !DECL 0x00412850 BEGIN
-	/* 412850 */ uchar CBulanek_CopyScoreBlockToSlot(uchar param_1, uint param_2, uint* param_3);
-	// !DECL 0x00412850 END
+	// !DECL 0x0041bf00 BEGIN
+	/* 41BF00 */ void CBulanek_SyncWeaponWalkFromTrack();
+	// !DECL 0x0041bf00 END
 	// !DECL 0x00412a40 BEGIN
 	/* 412A40 */ uchar CGame_NetSendDamage_t0c(uchar param_1, uchar param_2);
 	// !DECL 0x00412a40 END
@@ -18,16 +18,16 @@ public:
 	/* 412C40 */ uchar CGame_NetSendPlayerDie_t11(uchar param_1);
 	// !DECL 0x00412c40 END
 	// !DECL 0x00416490 BEGIN
-	/* 416490 */ uint CBulanek_IsInKnockdownAnimBand(int param_1);
+	/* 416490 */ uint IsSpecialSlot() const;
 	// !DECL 0x00416490 END
 	// !DECL 0x00416630 BEGIN
-	/* 416630 */ uint CBulanek_GetActiveWeaponKind(int param_1);
+	/* 416630 */ uchar GetActiveWeaponKind() const;
 	// !DECL 0x00416630 END
 	// !DECL 0x00416690 BEGIN
-	/* 416690 */ uint CBulanek_GetDelayedQuipSlot(int param_1);
+	/* 416690 */ uint GetDelayedQuipSlot() const;
 	// !DECL 0x00416690 END
 	// !DECL 0x004166b0 BEGIN
-	/* 4166B0 */ uint CBulanek_GetHitQuipSlot(int param_1);
+	/* 4166B0 */ uint GetHitQuipSlot() const;
 	// !DECL 0x004166b0 END
 	// !DECL 0x00416700 BEGIN
 	/* 416700 */ uchar CBulanek_RefreshHudWeaponStrip(void* param_1);
@@ -42,10 +42,10 @@ public:
 	/* 417380 */ uchar CBulanek_OnShow(char param_1);
 	// !DECL 0x00417380 END
 	// !DECL 0x00417410 BEGIN
-	/* 417410 */ void CBulanek_CopyCollisionRectLocal(int* param_1);
+	/* 417410 */ void CopyCollisionRectLocal(RECT* rect) const;
 	// !DECL 0x00417410 END
 	// !DECL 0x00417460 BEGIN
-	/* 417460 */ uchar CBulanek_OffsetCollisionRectByFacing(int* param_1, int* param_2, int param_3);
+	/* 417460 */ void OffsetCollisionRectByFacing(const int* origin, RECT* rect, int facing) const;
 	// !DECL 0x00417460 END
 	// !DECL 0x00417570 BEGIN
 	/* 417570 */ void CBulanek_ResetAmmoAndPlayReload(uchar param_1);
@@ -56,12 +56,15 @@ public:
 	// !DECL 0x00417640 BEGIN
 	/* 417640 */ void CBulanek_Draw();
 	// !DECL 0x00417640 END
-	// !DECL 0x004178d0 BEGIN
-	/* 4178D0 */ uchar CBulanek_SetAnimStateAndNotify(uint param_1, uint* param_2);
-	// !DECL 0x004178d0 END
-	// !DECL 0x004178f0 BEGIN
-	/* 4178F0 */ uchar CBulanek_UpdateStateFromParams(uint param_1, uint param_2, int param_3);
-	// !DECL 0x004178f0 END
+	struct AnimationListener {
+		void** vtable;
+		// !DECL 0x004178d0 BEGIN
+		/* 4178D0 */ void SetAnimationState(uint, const int* params);
+		// !DECL 0x004178d0 END
+		// !DECL 0x004178f0 BEGIN
+		/* 4178F0 */ void UpdateStateFromParams(uint, uint, const int* params);
+		// !DECL 0x004178f0 END
+	};
 	// !DECL 0x00417910 BEGIN
 	/* 417910 */ void CBulanek_SnapPositionToFacingAxis();
 	// !DECL 0x00417910 END
@@ -165,11 +168,23 @@ public:
 	// !DECL 0x0041e4b0 BEGIN
 	/* 41E4B0 */ uchar CBulanekCtor(CGame* param_1, uchar param_2, void* param_3, int param_4, void* param_5, int param_6, int param_7, int param_8);
 	// !DECL 0x0041e4b0 END
+
+	// Partial layout. The listener at +0xa0 receives its own ECX, see 41E4B0.
+	uchar unknown_00[0x70];
+	uchar slot;
+	uchar unknown_71[3];
+	RECT collision;
+	uchar unknown_84[0x1c];
+	AnimationListener animation;
+	int facingAxis;
+	uchar unknown_a8[0x50];
+	CWeapon* weapon;
+	uchar unknown_fc[8];
+	int state[2];
+	int collisionOffset[2];
+	uchar unknown_114[0x10];
+	uchar quipIndex;
+	uchar unknown_125[0x37];
+	int animationState[2];
 };
-
-
-class CDSView {
-public:
-};
-
 #endif

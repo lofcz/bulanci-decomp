@@ -1,9 +1,10 @@
 #include "CBulanek.h"
+#include <stddef.h>
 
-// !FUNC 0x00412850 BEGIN
-/* 412850-412894 00044 */
-uchar CBulanek::CBulanek_CopyScoreBlockToSlot(uchar param_1, uint param_2, uint* param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x00412850 END
+// !FUNC 0x0041bf00 BEGIN
+/* 41BF00-41BF66 00066 */
+void CBulanek::CBulanek_SyncWeaponWalkFromTrack() { STUB_BODY(); }
+// !FUNC 0x0041bf00 END
 
 // !FUNC 0x00412a40 BEGIN
 /* 412A40-412A74 00034 */
@@ -22,22 +23,32 @@ uchar CBulanek::CGame_NetSendPlayerDie_t11(uchar param_1) { STUB_BODY(); return 
 
 // !FUNC 0x00416490 BEGIN
 /* 416490-4164AC 0001C */
-uint CBulanek::CBulanek_IsInKnockdownAnimBand(int param_1) { STUB_BODY(); return 0; }
+uint CBulanek::IsSpecialSlot() const { STUB_BODY(); return 0; }
 // !FUNC 0x00416490 END
 
 // !FUNC 0x00416630 BEGIN
 /* 416630-41663A 0000A */
-uint CBulanek::CBulanek_GetActiveWeaponKind(int param_1) { STUB_BODY(); return 0; }
+uchar CBulanek::GetActiveWeaponKind() const {
+    return reinterpret_cast<const uchar*>(weapon)[0x64];
+}
 // !FUNC 0x00416630 END
 
 // !FUNC 0x00416690 BEGIN
 /* 416690-4166B0 00020 */
-uint CBulanek::CBulanek_GetDelayedQuipSlot(int param_1) { STUB_BODY(); return 0; }
+uint CBulanek::GetDelayedQuipSlot() const {
+    if (slot >= 0x20 && slot < 0x24)
+        return 40;
+    return reinterpret_cast<const uint*>(&DAT_004aefa8)[quipIndex];
+}
 // !FUNC 0x00416690 END
 
 // !FUNC 0x004166b0 BEGIN
 /* 4166B0-4166D0 00020 */
-uint CBulanek::CBulanek_GetHitQuipSlot(int param_1) { STUB_BODY(); return 0; }
+uint CBulanek::GetHitQuipSlot() const {
+    if (slot >= 0x20 && slot < 0x24)
+        return 39;
+    return reinterpret_cast<const uint*>(&DAT_004aef88)[quipIndex];
+}
 // !FUNC 0x004166b0 END
 
 
@@ -64,12 +75,18 @@ uchar CBulanek::CBulanek_OnShow(char param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00417410 BEGIN
 /* 417410-417454 00044 */
-void CBulanek::CBulanek_CopyCollisionRectLocal(int* param_1) { STUB_BODY(); }
+void CBulanek::CopyCollisionRectLocal(RECT* rect) const {
+    *rect = collision;
+    rect->left += collisionOffset[0];
+    rect->top += collisionOffset[1];
+    rect->right += collisionOffset[0];
+    rect->bottom += collisionOffset[1];
+}
 // !FUNC 0x00417410 END
 
 // !FUNC 0x00417460 BEGIN
 /* 417460-41749E 0003E */
-uchar CBulanek::CBulanek_OffsetCollisionRectByFacing(int* param_1, int* param_2, int param_3) { STUB_BODY(); return 0; }
+void CBulanek::OffsetCollisionRectByFacing(const int* origin, RECT* rect, int facing) const { STUB_BODY(); }
 // !FUNC 0x00417460 END
 
 // !FUNC 0x00417570 BEGIN
@@ -89,12 +106,20 @@ void CBulanek::CBulanek_Draw() { STUB_BODY(); }
 
 // !FUNC 0x004178d0 BEGIN
 /* 4178D0-4178E8 00018 */
-uchar CBulanek::CBulanek_SetAnimStateAndNotify(uint param_1, uint* param_2) { STUB_BODY(); return 0; }
+void CBulanek::AnimationListener::SetAnimationState(uint, const int* params) {
+    CBulanek* owner = reinterpret_cast<CBulanek*>(reinterpret_cast<uchar*>(this) - offsetof(CBulanek, animation));
+    owner->animationState[0] = params[0];
+    owner->animationState[1] = params[1];
+}
 // !FUNC 0x004178d0 END
 
 // !FUNC 0x004178f0 BEGIN
 /* 4178F0-417903 00013 */
-uchar CBulanek::CBulanek_UpdateStateFromParams(uint param_1, uint param_2, int param_3) { STUB_BODY(); return 0; }
+void CBulanek::AnimationListener::UpdateStateFromParams(uint, uint, const int* params) {
+    CBulanek* owner = reinterpret_cast<CBulanek*>(reinterpret_cast<uchar*>(this) - offsetof(CBulanek, animation));
+    owner->state[0] = params[1];
+    owner->state[1] = params[2];
+}
 // !FUNC 0x004178f0 END
 
 // !FUNC 0x00417910 BEGIN
