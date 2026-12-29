@@ -88,7 +88,7 @@ void CDeath::BindAnimation() {
     if (blastDeath)
         collisionEndFrame = BlastCollisionFrames;
     else
-        collisionEndFrame = static_cast<int>(sequence->frameCount) * 3 / 4;
+        collisionEndFrame = static_cast<int>(sequence->format.frameCount) * 3 / 4;
     BindSequence(sequence);
     SetTrack(0, IDSAnim::PlayOnShow, NULL);
     CGame::BuildPlayerPalette(GetImage()->GetPaletteEntries(), actor->GetColor());

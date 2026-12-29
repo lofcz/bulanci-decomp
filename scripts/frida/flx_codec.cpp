@@ -200,9 +200,9 @@ namespace {
         IDSImage* b = test.image;
         if (a->dimensions != b->dimensions || a->format != b->format || a->stride != b->stride ||
                 a->colorCount != b->colorCount || a->colorKey != b->colorKey ||
-                game.source->durationMs != test.source->durationMs ||
-                game.source->frameCount != test.source->frameCount ||
-                test.source->frameCount + 1 != frames)
+                game.source->format.durationMs != test.source->format.durationMs ||
+                game.source->format.frameCount != test.source->format.frameCount ||
+                test.source->format.frameCount + 1 != frames)
             return -1;
         int width = a->dimensions.x, height = a->dimensions.y;
         IDSImage::Point dimensions(width + 4, height + 4);
@@ -239,7 +239,7 @@ namespace {
             rebuilt.BlitDispatch(&bounds, b, 0, 0);
             if (memcmp(expected.pixels.get(), rebuilt.pixels.get(), length)) return -6;
             if (!BordersUntouched(expected, bounds)) return -10;
-            const uint state[] = {game.source->durationMs, game.source->frameCount, game.cursor,
+            const uint state[] = {game.source->format.durationMs, game.source->format.frameCount, game.cursor,
                 a->opacity, game.observer.used, a->mask.get() ? a->GetMaskSize() : 0};
             trace.Write(state, sizeof(state));
             trace.Write(&position, sizeof(position));

@@ -86,7 +86,7 @@ CMina::CMina(CGaming* gaming, int x, int y) {
 
     CDSObject* resource = dsApp->resources->GetResource(GameResource::MineSequence, NULL);
     CDSReference<IDSVideoSource> sequence(resource, IDSVideoSource::interfaceInfo);
-    const IDSImage::Point& dimensions = sequence->dimensions;
+    const IDSImage::Point& dimensions = sequence->format.dimensions;
     CDSImage::Point origin(x - dimensions.x / 2, y - dimensions.y - 2);
     bounds.SetOrigin(origin);
     BindSequence(sequence);

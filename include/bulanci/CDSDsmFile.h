@@ -22,8 +22,7 @@ class CDSDsmFile
 
     enum { Audio = 1, Video = 2 };
     enum {
-        VideoHeaderSize = sizeof(IDSImage::Point) + sizeof(CDSRasterBlit::Format) + 2 * sizeof(uint),
-        HeaderSize = sizeof(uint) + VideoHeaderSize + sizeof(IDSAudioSource::Format),
+        HeaderSize = sizeof(uint) + sizeof(IDSVideoSource::Format) + sizeof(IDSAudioSource::Format),
         InitialQueueSize = 1024 * 1024,
         QueueGrowth = 512 * 1024
     };

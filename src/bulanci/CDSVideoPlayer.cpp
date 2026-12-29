@@ -22,7 +22,7 @@ int CDSVideoPlayer::TrackCount() const {
 
 int CDSVideoPlayer::FrameCount() const {
     if (currentTrack >= 0)
-        return tracks[currentTrack].track->frameCount;
+        return tracks[currentTrack].track->format.frameCount;
     return -1;
 }
 
@@ -94,13 +94,13 @@ void CDSVideoPlayer::AdvanceFrame() {
         }
     }
     entry.track->DecodeFrame(entry.cursor, frame);
-    if (++nextFrame == entry.track->frameCount)
+    if (++nextFrame == entry.track->format.frameCount)
         nextFrame = 0;
 }
 
 void CDSVideoPlayer::SeekToFrame(int index) {
     int next = index + 1;
-    if (next >= static_cast<int>(tracks[currentTrack].track->frameCount))
+    if (next >= static_cast<int>(tracks[currentTrack].track->format.frameCount))
         next = 0;
     while (next != CurrentFrame())
         AdvanceFrame();
@@ -137,7 +137,7 @@ void CDSVideoPlayer::SetCurrentTrack(int track, bool reset) {
     Pause();
     IDSVideoSource* previous = currentTrack >= 0 ? tracks[currentTrack].track : 0;
     IDSVideoSource* selected = tracks[track].track;
-    if (!previous || selected->dimensions != previous->dimensions || selected->format != previous->format) {
+    if (!previous || selected->format.NeedsNewFrame(previous->format)) {
         IDSImage* replacement = selected->CreateBoundClone();
         if (frame) {
             frame->NotifySubscribersOnTrackSwitch(replacement);

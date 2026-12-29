@@ -98,7 +98,7 @@ void CDSDsmFile::Deserialize(IDSStream* stream) {
     source.Reset(stream);
     streamStart = source->TellPosition();
     source->ReadValue(streamSize);
-    source->ReadBytes(&dimensions, VideoHeaderSize);
+    source->ReadValue(IDSVideoSource::format);
     source->ReadValue(IDSAudioSource::format);
 }
 
@@ -152,5 +152,5 @@ IDSVideoSource::CursorHandle CDSDsmFile::CreateCursor() {
 }
 
 IDSImage* CDSDsmFile::CreateBoundClone() {
-    return new CDSImage(dimensions, IDSVideoSource::format, true);
+    return new CDSImage(IDSVideoSource::format.dimensions, IDSVideoSource::format.pixelFormat, true);
 }

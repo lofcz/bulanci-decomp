@@ -8,16 +8,20 @@ public:
     static CDSClassRegistry interfaceInfo;
     typedef UINT_PTR CursorHandle;
 
-    IDSImage::Point dimensions;
-    CDSRasterBlit::Format format;
-    uint durationMs, frameCount;
+    struct Format {
+        IDSImage::Point dimensions;
+        CDSRasterBlit::Format pixelFormat;
+        uint durationMs;
+        uint frameCount;
 
-    void SetTiming(uint milliseconds, uint count) {
-        durationMs = milliseconds;
-        frameCount = count;
-    }
+        bool NeedsNewFrame(const Format& other) const {
+            return dimensions != other.dimensions || pixelFormat != other.pixelFormat;
+        }
+    };
 
-    uint FrameTime(uint index) const { return index * durationMs / frameCount; }
+    Format format;
+
+    uint FrameTime(uint index) const { return index * format.durationMs / format.frameCount; }
 
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
     virtual void CloseStream() = 0;
@@ -29,4 +33,5 @@ public:
 };
 
 C_ASSERT(sizeof(IDSVideoSource::CursorHandle) == 4);
+C_ASSERT(sizeof(IDSVideoSource::Format) == 20);
 C_ASSERT(sizeof(IDSVideoSource) == 0x18);

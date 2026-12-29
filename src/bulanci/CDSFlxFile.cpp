@@ -8,9 +8,7 @@ CDSObject* CDSFlxFile::GetOwner() {
 struct FlxHeader {
     uint totalSize, maxFrameSize, loopOffset;
     int colorKey;
-    CDSImage::Point dimensions;
-    CDSRasterBlit::Format format;
-    uint durationMs, frameCount;
+    IDSVideoSource::Format video;
 };
 C_ASSERT(sizeof(FlxHeader) == 0x24);
 
@@ -302,10 +300,7 @@ void CDSFlxFile::Deserialize(IDSStream* source) {
     FlxHeader header;
     stream->ReadValue(header);
     frameDataStart = stream->TellPosition();
-    dimensions.x = header.dimensions.x;
-    dimensions.y = header.dimensions.y;
-    format = header.format;
-    SetTiming(header.durationMs, header.frameCount);
+    format = header.video;
     frameDataSize = header.totalSize - sizeof(header);
     loopOffset = header.loopOffset;
     maxFrameSize = header.maxFrameSize;
@@ -322,7 +317,7 @@ void CDSFlxFile::CloseStream() {
 }
 
 IDSImage* CDSFlxFile::CreateBoundClone() {
-    IDSImage* image = new CDSImage(dimensions, format, true);
+    IDSImage* image = new CDSImage(format.dimensions, format.pixelFormat, true);
     image->colorKey = colorKey;
     return image;
 }
