@@ -18,7 +18,7 @@ void CDSGZipStream::ReleaseObject() {
 
 // !FUNC 0x0047d360 BEGIN
 /* 47D360-47D382 00022 */
-ClassRegEntry gzipStreamClass(0x23, reinterpret_cast<ClassRegEntry*>(&DAT_004b7bfc), CDSGZipStream::CreateObject);
+ClassRegEntry gzipStreamClass(0x23, &DAT_004b7bfc, CDSGZipStream::CreateObject);
 // !FUNC 0x0047d360 END
 
 // !FUNC 0x0047eaa0 BEGIN
@@ -28,7 +28,7 @@ ClassRegEntry gzipStreamClass(0x23, reinterpret_cast<ClassRegEntry*>(&DAT_004b7b
 
 // !FUNC 0x0047d390 BEGIN
 /* 47D390-47D3B5 00025 */
-CDSInterfaceLink gzipStreamReferenced(&gzipStreamClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7c20),
+CDSInterfaceLink gzipStreamReferenced(&gzipStreamClass, &DAT_004b7c20,
     CastClassInterface<CDSGZipStream, IDSReferenced>);
 // !FUNC 0x0047d390 END
 
@@ -39,7 +39,7 @@ CDSInterfaceLink gzipStreamReferenced(&gzipStreamClass, reinterpret_cast<CDSClas
 
 // !FUNC 0x0047d3c0 BEGIN
 /* 47D3C0-47D3E5 00025 */
-CDSInterfaceLink gzipStreamStream(&gzipStreamClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7ce0),
+CDSInterfaceLink gzipStreamStream(&gzipStreamClass, &DAT_004b7ce0,
     CastClassInterface<CDSGZipStream, IDSStream>);
 // !FUNC 0x0047d3c0 END
 
@@ -50,7 +50,7 @@ CDSInterfaceLink gzipStreamStream(&gzipStreamClass, reinterpret_cast<CDSClassReg
 
 // !FUNC 0x0047d3f0 BEGIN
 /* 47D3F0-47D415 00025 */
-CDSInterfaceLink gzipStreamClonable(&gzipStreamClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7c28),
+CDSInterfaceLink gzipStreamClonable(&gzipStreamClass, &DAT_004b7c28,
     CastClassInterface<CDSGZipStream, IDSClonable>);
 // !FUNC 0x0047d3f0 END
 
@@ -368,7 +368,7 @@ void CDSGZipStream::InitClone(CDSGZipStream* other) {
         stream->Release();
     if (copy)
         stream = static_cast<IDSStream*>(static_cast<CDSRegisteredObject*>(copy)->CheckedCast(
-            reinterpret_cast<const CDSClassRegistry*>(&DAT_004b7ce0)->id));
+            DAT_004b7ce0.id));
     baseOffset = other->baseOffset;
     flags = 1;
     AllocateBuffers();

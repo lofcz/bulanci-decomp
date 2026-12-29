@@ -5,7 +5,7 @@
 
 // !FUNC 0x0047d420 BEGIN
 /* 47D420-47D442 00022 */
-ClassRegEntry gzipDataClass(0x24, reinterpret_cast<ClassRegEntry*>(&DAT_004b7bfc), CDSGZipStreamData::CreateObject);
+ClassRegEntry gzipDataClass(0x24, &DAT_004b7bfc, CDSGZipStreamData::CreateObject);
 // !FUNC 0x0047d420 END
 
 // !FUNC 0x0047eae0 BEGIN
@@ -15,7 +15,7 @@ ClassRegEntry gzipDataClass(0x24, reinterpret_cast<ClassRegEntry*>(&DAT_004b7bfc
 
 // !FUNC 0x0047d450 BEGIN
 /* 47D450-47D475 00025 */
-CDSInterfaceLink gzipDataReferenced(&gzipDataClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7c20),
+CDSInterfaceLink gzipDataReferenced(&gzipDataClass, &DAT_004b7c20,
     CastClassInterface<CDSGZipStreamData, IDSReferenced>);
 // !FUNC 0x0047d450 END
 

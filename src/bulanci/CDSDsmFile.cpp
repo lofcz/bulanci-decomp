@@ -16,7 +16,7 @@ inline void CDSDsmFile::SetSource(IDSStream* stream) {
 
 // !FUNC 0x0047c300 BEGIN
 /* 47C300-47C322 00022 */
-ClassRegEntry dsmClass(0x4c, reinterpret_cast<ClassRegEntry*>(&DAT_004b7bfc), CDSDsmFile::CreateObject);
+ClassRegEntry dsmClass(0x4c, &DAT_004b7bfc, CDSDsmFile::CreateObject);
 // !FUNC 0x0047c300 END
 
 // !FUNC 0x0047e4c0 BEGIN
@@ -26,7 +26,7 @@ ClassRegEntry dsmClass(0x4c, reinterpret_cast<ClassRegEntry*>(&DAT_004b7bfc), CD
 
 // !FUNC 0x0047c330 BEGIN
 /* 47C330-47C355 00025 */
-CDSInterfaceLink dsmVideoSource(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b836c),
+CDSInterfaceLink dsmVideoSource(&dsmClass, &DAT_004b836c,
     CastClassInterface<CDSDsmFile, IDSVideoSource>);
 // !FUNC 0x0047c330 END
 
@@ -42,7 +42,7 @@ CDSInterfaceLink dsmVideoSource(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&
 
 // !FUNC 0x0047c360 BEGIN
 /* 47C360-47C385 00025 */
-CDSInterfaceLink dsmAudioSource(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b83c0),
+CDSInterfaceLink dsmAudioSource(&dsmClass, &DAT_004b83c0,
     CastClassInterface<CDSDsmFile, IDSAudioSource>);
 // !FUNC 0x0047c360 END
 
@@ -58,7 +58,7 @@ CDSInterfaceLink dsmAudioSource(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&
 
 // !FUNC 0x0047c390 BEGIN
 /* 47C390-47C3B5 00025 */
-CDSInterfaceLink dsmReferenced(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7c20),
+CDSInterfaceLink dsmReferenced(&dsmClass, &DAT_004b7c20,
     CastClassInterface<CDSDsmFile, IDSReferenced>);
 // !FUNC 0x0047c390 END
 
@@ -74,7 +74,7 @@ CDSInterfaceLink dsmReferenced(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&D
 
 // !FUNC 0x0047c3c0 BEGIN
 /* 47C3C0-47C3E5 00025 */
-CDSInterfaceLink dsmStreamable(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7cd8),
+CDSInterfaceLink dsmStreamable(&dsmClass, &DAT_004b7cd8,
     CastClassInterface<CDSDsmFile, IDSStreamable>);
 // !FUNC 0x0047c3c0 END
 
@@ -90,7 +90,7 @@ CDSInterfaceLink dsmStreamable(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&D
 
 // !FUNC 0x0047c3f0 BEGIN
 /* 47C3F0-47C415 00025 */
-CDSInterfaceLink dsmResource(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7f04),
+CDSInterfaceLink dsmResource(&dsmClass, &DAT_004b7f04,
     CastClassInterface<CDSDsmFile, IDSResource>);
 // !FUNC 0x0047c3f0 END
 
