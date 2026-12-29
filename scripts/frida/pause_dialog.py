@@ -1,8 +1,9 @@
 """Replay the training pause dialog against 41C290 rebuilt from CGaming.cpp.
 
 Run python scripts/frida/pause_dialog.py on Linux with the Wine and Frida
-runtime described in trace_leaf.sh, xdotool and ImageMagick. Two disposable
-game copies use the same level seed. Escape resumes the first pause and the
+runtime described in trace_leaf.sh, xdotool and ImageMagick. Use --native to
+also check the linked game in build/native. Disposable copies use the same
+level seed. Escape resumes the first pause and the
 Continue button resumes the second. This checks behavior separately from
 the compiler byte-match ledger.
 """
@@ -22,6 +23,8 @@ ROOT = Path(__file__).resolve().parents[2]
 ENTRY = 0x41C290
 SIZE = 0x295
 SYMBOL = "?RunPreMatchModal@CGaming@@QAEXXZ"
+CURSOR_DRAW = "?Draw@CGunMouse@@UAEXXZ"
+ARENA_CTOR = "??0CGaming@@QAE@PAVCGame@@@Z"
 TARGETS = {
     "__ehhandler$?RunPreMatchModal@CGaming@@QAEXXZ": 0x4773FB,
     "___security_cookie": 0x4B0E44,
@@ -54,14 +57,14 @@ TARGETS = {
 
 
 AGENT = """
-const at = va => Process.mainModule.base.add(va - 0x400000);
+const at = rva => Process.mainModule.base.add(rva);
 const first = at(ENTRY);
 const end = first.add(SIZE);
 let ready = false;
 let trace = null;
 let sounds = [];
 let pauses = 0;
-Interceptor.attach(at(0x424610), {
+Interceptor.attach(at(CURSOR_DRAW), {
     onEnter() {
         if (!ready) {
             ready = true;
@@ -69,8 +72,8 @@ Interceptor.attach(at(0x424610), {
         }
     }
 });
-Interceptor.attach(at(0x41ff90), {
-    // Set the same CGame::seed on both sides before level initialization.
+Interceptor.attach(at(ARENA_CTOR), {
+    // Set the same CGame::seed before level initialization.
     onEnter(args) { args[0].add(0xd4).writeU32(24591); },
     onLeave() { send("gameplay"); }
 });
@@ -92,8 +95,8 @@ Interceptor.attach(first, {
         trace = null;
     }
 });
-for (const [name, va] of Object.entries(HOOKS)) {
-    Interceptor.attach(at(va), {
+for (const [name, rva] of Object.entries(HOOKS)) {
+    Interceptor.attach(at(rva), {
         onEnter(args) {
             if (!trace || this.returnAddress.compare(first) < 0 ||
                     this.returnAddress.compare(end) >= 0)
@@ -132,6 +135,7 @@ for (const [name, va] of Object.entries(HOOKS)) {
 def observe(work):
     import frida
 
+    offsets = json.loads((work / "offsets.json").read_text())
     hooks = {}
     for symbol, address in TARGETS.items():
         if not symbol.startswith("?") or not 0x401000 <= address <= 0x447100:
@@ -141,9 +145,11 @@ def observe(work):
             continue
         if name == "CollectPauseTimers":
             name = owner + "." + name
-        hooks[name] = address
-    agent = AGENT.replace("ENTRY", str(ENTRY)).replace("SIZE", str(SIZE))
-    agent = agent.replace("ACTIVE_PLAYERS", str(TARGETS["?activePlayers@@3VCDynPtrArray@@A"]))
+        hooks[name] = offsets[symbol]
+    agent = AGENT.replace("ENTRY", str(offsets[SYMBOL])).replace("SIZE", str(SIZE))
+    agent = agent.replace("CURSOR_DRAW", str(offsets[CURSOR_DRAW]))
+    agent = agent.replace("ARENA_CTOR", str(offsets[ARENA_CTOR]))
+    agent = agent.replace("ACTIVE_PLAYERS", str(offsets["?activePlayers@@3VCDynPtrArray@@A"]))
     agent = agent.replace("HOOKS", json.dumps(hooks))
     traces, errors = [], []
     done = threading.Event()
@@ -288,11 +294,12 @@ def verify(ref, test):
             for work in (ref, test):
                 if expected in (crop(work / "playing"), crop(work / f"playing{number}")):
                     raise AssertionError("pause controls did not appear and clear")
-        print(f"Pause {number} matched {len(calls)} calls and the rendered title and buttons")
+        print(f"{test.name} pause {number} matched {len(calls)} calls and the rendered title and buttons")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--native", action="store_true", help="also test build/native/bulanci.exe")
     parser.add_argument("--observe", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--display", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -315,14 +322,26 @@ def main():
     env = dict(os.environ, WINEPREFIX=str(runtime / "wine"), WINEDEBUG="-all",
                LIBGL_ALWAYS_SOFTWARE="1")
     with tempfile.TemporaryDirectory() as temp:
-        ref, test = Path(temp) / "reference", Path(temp) / "rebuilt"
-        for work, image in ((ref, reference), (test, reference.replace(original, code, 1))):
+        ref = Path(temp) / "reference"
+        addresses = {**TARGETS, SYMBOL: ENTRY, CURSOR_DRAW: 0x424610, ARENA_CTOR: 0x41FF90}
+        offsets = {name: va - 0x400000 for name, va in addresses.items()}
+        cases = [(ref, reference, offsets),
+                 (Path(temp) / "rebuilt", reference.replace(original, code, 1), offsets)]
+        if args.native:
+            from native_registration import symbols
+            game = ROOT / "build/native/bulanci.exe"
+            image = game.read_bytes()
+            linked = symbols(image, game.with_suffix(".map"))
+            cases.append((Path(temp) / "native", image, {name: linked[name] for name in offsets}))
+        for work, image, locations in cases:
             work.mkdir()
             (work / "bulanci.exe").write_bytes(image)
+            (work / "offsets.json").write_text(json.dumps(locations))
             subprocess.run(["flock", "-o", runtime / "trace.lock", "xvfb-run", "-a", "-s",
                             "-screen 0 1280x1024x16", sys.executable, __file__,
                             "--display", str(work)], check=True, env=env)
-        verify(ref, test)
+            if work != ref:
+                verify(ref, work)
 
 
 if __name__ == "__main__":
