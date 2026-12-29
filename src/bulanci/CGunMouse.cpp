@@ -1,4 +1,5 @@
 #include "CGunMouse.h"
+#include "GameResource.h"
 #include "CDSClassRegistry.h"
 #include "CDSAllocator.h"
 #include "CDSApp.h"
@@ -6,7 +7,7 @@
 #include <stdlib.h>
 #include <new>
 
-uint gunMouseTracks[3] = { 0x1010b, 0x1010a, 0x10109 };
+uint gunMouseTracks[3] = { GameResource::CursorDotA, GameResource::CursorDotB, GameResource::CursorDotC };
 enum { DotTrackCount = sizeof(gunMouseTracks) / sizeof(gunMouseTracks[0]) };
 
 void CGunMouse::Deactivate() {
@@ -213,7 +214,7 @@ CGunMouse::CGunMouse() {
     hasPendingMove = false;
     active = false;
 
-    crosshair.AssignResource(resources->GetResource(CrosshairImage, NULL));
+    crosshair.AssignResource(resources->GetResource(GameResource::CrosshairImage, NULL));
 }
 
 void* __cdecl CGunMouse::CreateObject() {

@@ -1,4 +1,5 @@
 #include "CWeapon.h"
+#include "GameResource.h"
 #include "CBulanek.h"
 #include "CGaming.h"
 #include "CShot.h"
@@ -16,12 +17,18 @@ namespace {
     };
 
     const WeaponResources weaponResources[CWeapon::KindCount] = {
-        {{0x1010e, 0x1010f, 0x10110, 0x1010d}, CWeapon::PistolIcon, CWeapon::PistolRound, CWeapon::Silent},
-        {{0x10112, 0x10113, 0x10114, 0x10111}, CWeapon::ShotgunIcon, CWeapon::ShotgunShell, CWeapon::ShotgunPickup},
-        {{0x10116, 0x10117, 0x10118, 0x10115}, CWeapon::MineIcon, CWeapon::MineRound, CWeapon::MinePickup},
-        {{0x1011a, 0x1011b, 0x1011c, 0x10119}, CWeapon::DetonatorIcon, 0, CWeapon::Silent},
-        {{0x1011e, 0x1011f, 0x10120, 0x1011d}, CWeapon::MachineGunIcon, CWeapon::MachineGunRound, CWeapon::MachineGunPickup},
-        {{0x10122, 0x10123, 0x10124, 0x10121}, CWeapon::RocketLauncherIcon, CWeapon::RocketRound, CWeapon::RocketPickup}
+        {{GameResource::PistolLeft, GameResource::PistolRight, GameResource::PistolUp, GameResource::PistolDown},
+         GameResource::PistolIcon, GameResource::PistolRound, CWeapon::Silent},
+        {{GameResource::ShotgunLeft, GameResource::ShotgunRight, GameResource::ShotgunUp, GameResource::ShotgunDown},
+         GameResource::ShotgunIcon, GameResource::ShotgunShell, CWeapon::ShotgunPickup},
+        {{GameResource::MineLeft, GameResource::MineRight, GameResource::MineUp, GameResource::MineDown},
+         GameResource::MineIcon, GameResource::MineRound, CWeapon::MinePickup},
+        {{GameResource::DetonatorLeft, GameResource::DetonatorRight, GameResource::DetonatorUp, GameResource::DetonatorDown},
+         GameResource::DetonatorIcon, 0, CWeapon::Silent},
+        {{GameResource::MachineGunLeft, GameResource::MachineGunRight, GameResource::MachineGunUp, GameResource::MachineGunDown},
+         GameResource::MachineGunIcon, GameResource::MachineGunRound, CWeapon::MachineGunPickup},
+        {{GameResource::RocketLauncherLeft, GameResource::RocketLauncherRight, GameResource::RocketLauncherUp, GameResource::RocketLauncherDown},
+         GameResource::RocketLauncherIcon, GameResource::RocketRound, CWeapon::RocketPickup}
     };
 }
 

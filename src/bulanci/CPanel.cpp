@@ -43,7 +43,7 @@ CPanel::CPanel(CGame* owner) {
     for (uchar i = 0; i < playerCount; ++i) {
         int left = playerPanelLeft[i] + 4;
         AddChild(names[i] = new CStaticText(ViewRect(left, 9, left + NameWidth, 22),
-            game->GetPlayerName(i), 1, CenterText, CStaticText::DefaultFont));
+            game->GetPlayerName(i), 1, CenterText, GameResource::DefaultFont));
         AddChild(new CDSBitmap(playerPanelLeft[i] + FrameLeft, FrameTop, frame));
         portraits[i] = new CBulPicture(playerPanelLeft[i] + FrameLeft + PortraitInset,
             FrameTop + PortraitInset, i, GameResource::PortraitImage);
@@ -61,7 +61,7 @@ CPanel::CPanel(CGame* owner) {
         pauseCovers[i]->SetOpacity(PauseOpacity);
         pauseCovers[i]->Hide();
         AddChild(pauseLabels[i] = new CStaticText(area, gameTexts[GameText::PauseLabel],
-            1, CenterText, CStaticText::DefaultFont));
+            1, CenterText, GameResource::DefaultFont));
         pauseLabels[i]->SetColors(&statusColors[0].value, 2);
         pauseLabels[i]->UseGlyphColors();
         pauseLabels[i]->Hide();
@@ -74,7 +74,7 @@ CPanel::CPanel(CGame* owner) {
     static CDSColor timerColors[CStaticText::StyleColorCount] = { 0, 0, 0x606060, 0x909090 };
     CDsString text;
     AddChild(timerLabel = new CStaticText(ViewRect(358, 45, 444, 95), text,
-        1, CenterText, CStaticText::ButtonFont));
+        1, CenterText, GameResource::ButtonFont));
     timerLabel->SetColors(&timerColors[0].value, CStaticText::StyleColorCount);
     EnableEvents(CDSEventRecord::Notify | CDSEventRecord::Broadcast);
 }

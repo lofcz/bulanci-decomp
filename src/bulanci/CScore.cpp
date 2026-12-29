@@ -117,7 +117,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
             ++place;
 
         CStaticText* name = new CStaticText(StandLabelBounds(i, standWidth, y),
-            game->GetPlayerName(slot), 1, CenterText, CStaticText::DefaultFont);
+            game->GetPlayerName(slot), 1, CenterText, GameResource::DefaultFont);
         name->UseGlyphColors();
         AddChild(name);
         CDsString label;
@@ -125,14 +125,14 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         const wchar_t* deathText = gameTexts[GameText::DeathsFormat];
         label.Format(deathText, deathCount);
         CStaticText* deaths = new CStaticText(StandLabelBounds(i, standWidth, 485, 15),
-            label, 1, CenterText, CStaticText::DefaultFont);
+            label, 1, CenterText, GameResource::DefaultFont);
         deaths->UseGlyphColors();
         AddChild(deaths);
         const uint score = game->players[slot].score;
         const wchar_t* scoreText = gameTexts[GameText::KillsFormat];
         label.Format(scoreText, score);
         CStaticText* kills = new CStaticText(StandLabelBounds(i, standWidth, 471, 15),
-            label, 1, CenterText, CStaticText::DefaultFont);
+            label, 1, CenterText, GameResource::DefaultFont);
         kills->UseGlyphColors();
         AddChild(kills);
         uint colors[2] = {0, 0};
@@ -146,13 +146,13 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
                 amount.Assign(static_cast<long>(game->players[slot].scoreBySlot[other]));
                 CStaticText* marker = new CStaticText(ViewRect(scoreLeft[i] + MarkerOffset, y,
                     scoreLeft[i] + standWidth + MarkerOffset, y + LabelHeight),
-                    L"\x1f", 1, CenterText, CStaticText::DefaultFont);
+                    L"\x1f", 1, CenterText, GameResource::DefaultFont);
                 marker->SetColors(colors, 2);
                 marker->UseGlyphColors();
                 AddChild(marker);
                 CStaticText* number = new CStaticText(ViewRect(scoreLeft[i] + CountOffset, y,
                     scoreLeft[i] + standWidth + CountOffset, y + LabelHeight),
-                    amount, 1, CenterText, CStaticText::DefaultFont);
+                    amount, 1, CenterText, GameResource::DefaultFont);
                 number->UseGlyphColors();
                 AddChild(number);
                 y -= VictimRowHeight;
@@ -169,7 +169,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         for (int col = 0; col < CScoreItem::ColumnCount; ++col) {
             rect.topLeft.x = scoreColumns[col * 2] + CScoreItem::BoardLeft;
             rect.bottomRight.x = scoreColumns[col * 2 + 1] + CScoreItem::BoardLeft;
-            CStaticText* text = new CStaticText(rect, gameTexts[scoreCaptions[col]], 1, CenterText, CStaticText::DefaultFont);
+            CStaticText* text = new CStaticText(rect, gameTexts[scoreCaptions[col]], 1, CenterText, GameResource::DefaultFont);
             text->UseGlyphColors();
             AddChild(text);
         }

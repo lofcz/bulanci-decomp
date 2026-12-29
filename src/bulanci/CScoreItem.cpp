@@ -1,4 +1,5 @@
 #include "CScoreItem.h"
+#include "GameResource.h"
 #include "CDSClassRegistry.h"
 #include "IDSStream.h"
 #include "CStaticText.h"
@@ -36,7 +37,7 @@ void CScoreItem::AddScoreLabel(CDSView* parent, const int* column, ViewRect& rec
         options |= CDSFont::TextStyle::Center;
     rect.topLeft.x = BoardLeft + column[0];
     rect.bottomRight.x = BoardLeft + column[1];
-    CStaticText* label = new CStaticText(rect, text, 1, options, CStaticText::DefaultFont);
+    CStaticText* label = new CStaticText(rect, text, 1, options, GameResource::DefaultFont);
     if (highlighted)
         label->UseGlyphColors();
     parent->AddChild(label);

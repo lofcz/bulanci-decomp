@@ -35,7 +35,7 @@ public:
 class CGunMouse : public CDSMouse, public ODSImage {
     enum { TrailLength = 30, SamplePeriodMs = 10, OriginX = 2, OriginY = 3 };
     enum { TrackFractionBits = 4, TrackScale = 1 << TrackFractionBits };
-    enum { SightColor = 0xff0000, SightOpacity = 0x808080, CrosshairImage = 0x100ad };
+    enum { SightColor = 0xff0000, SightOpacity = 0x808080 };
     CDSImage savedRow;
     CDSImage savedColumn;
     CDSImage savedDot;
