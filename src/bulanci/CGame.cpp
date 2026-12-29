@@ -417,7 +417,7 @@ void CGame::OpenNetworkSession() {
                 switch (config.lobby[CBulanciConfigStore::Provider]) {
                 case CBulanciConfigStore::TcpIp: network->ConnectLobby(DPSPGUID_TCPIP, bulanciApplicationGuid); break;
                 case CBulanciConfigStore::Ipx: network->ConnectLobby(DPSPGUID_IPX, bulanciApplicationGuid); break;
-                default: CDSSimpleException::CDSSimpleException_Throw(4, 6);
+                default: CDSSimpleException::CDSSimpleException_Throw(4, GameText::OperationCancelled);
                 }
                 network->HostSession(reinterpret_cast<const char*>(computer));
                 sessionState = WaitingForPlayers;
@@ -440,7 +440,7 @@ void CGame::OpenNetworkSession() {
                 break;
             }
             case CBulanciConfigStore::Ipx: network->ConnectLobby(DPSPGUID_IPX, bulanciApplicationGuid); break;
-            default: CDSSimpleException::CDSSimpleException_Throw(4, 6);
+            default: CDSSimpleException::CDSSimpleException_Throw(4, GameText::OperationCancelled);
             }
             GUID instance;
             PickSession(instance);
@@ -906,7 +906,7 @@ void CGame::OnPlayerDestroyed(uint playerId) {
         return;
     for (uchar slot = 0; slot < slotCount; ++slot) {
         if (slots[slot].playerId == playerId)
-            CDSSimpleException::CDSSimpleException_Throw(2000, 27);
+            CDSSimpleException::CDSSimpleException_Throw(2000, GameText::PlayerLeft);
     }
 }
 // !FUNC 0x00412800 END
@@ -1144,7 +1144,7 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint) {
             CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, DPERR_SESSIONLOST);
             break;
         case DPSYS_HOST:
-            CDSSimpleException::CDSSimpleException_Throw(2000, 27);
+            CDSSimpleException::CDSSimpleException_Throw(2000, GameText::PlayerLeft);
             break;
         }
         return;
@@ -1223,9 +1223,9 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint) {
                 break;
             if (!reply.playerIds[0]) {
                 switch (reply.playerIds[1]) {
-                case SessionStarted: CDSSimpleException::CDSSimpleException_Throw(2001, 28); break;
-                case SessionFull: CDSSimpleException::CDSSimpleException_Throw(2001, 88); break;
-                case NoSharedLevel: CDSSimpleException::CDSSimpleException_Throw(2001, 89); break;
+                case SessionStarted: CDSSimpleException::CDSSimpleException_Throw(2001, GameText::GameAlreadyRunning); break;
+                case SessionFull: CDSSimpleException::CDSSimpleException_Throw(2001, GameText::TooManyLocalPlayers); break;
+                case NoSharedLevel: CDSSimpleException::CDSSimpleException_Throw(2001, GameText::NoCommonLevels); break;
                 }
             }
             sessionState = WaitingForPlayers;
@@ -1490,10 +1490,10 @@ void CGame::OnTimer(uint index) {
             HRESULT result = network->EnumSessions(CSessionList::AppendEnumSession, sessions);
             switch (result) {
             case DPERR_CONNECTING:
-                sessions->SetStatus(gameTexts[65]);
+                sessions->SetStatus(gameTexts[GameText::Connecting]);
                 break;
             case DP_OK:
-                sessions->SetStatus(gameTexts[64]);
+                sessions->SetStatus(gameTexts[GameText::SearchingForGames]);
                 break;
             default:
                 CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, result);
@@ -1549,7 +1549,7 @@ void CGame::OnTimer(uint index) {
 
 // !FUNC 0x004137b0 BEGIN
 void CGame::ShowConnectingDialog() {
-    CMsgDialog dialog(gameTexts[63], 1);
+    CMsgDialog dialog(gameTexts[GameText::WaitingForPlayers], 1);
     DoModalChild(&dialog, true);
 }
 // !FUNC 0x004137b0 END
@@ -1565,10 +1565,10 @@ ushort CGame::DoModalChild(CDSView* child, bool processNetwork) {
         Scheduler_SuspendSlot(NetworkTimer);
     switch (result) {
     case CDSEventRecord::Quit:
-        CDSSimpleException::CDSSimpleException_Throw(20, 0);
+        CDSSimpleException::CDSSimpleException_Throw(20, GameText::Empty);
         break;
     case CDSEventRecord::Cancel:
-        CDSSimpleException::CDSSimpleException_Throw(4, 6);
+        CDSSimpleException::CDSSimpleException_Throw(4, GameText::OperationCancelled);
     case GameEvent::PendingException:
         ThrowPendingException();
     }

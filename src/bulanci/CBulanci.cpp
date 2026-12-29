@@ -6,6 +6,7 @@
 #include "CDSEasyMemStream.h"
 #include "CDSGZipStream.h"
 #include "CDSSimpleException.h"
+#include "GameText.h"
 #include "CDSException.h"
 #include "IDSStream.h"
 #include "CDSFlxFile.h"
@@ -507,7 +508,7 @@ void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
             uint key = info->resourceKey;
             CDSStreamReference<CDSScript> script(static_cast<CDSScript*>(storage->GetResource(key, 0)));
             int argument = 1;
-            script->CallExport(0, 1, &argument);
+            script->CallExport(LevelEvent::Describe, 1, &argument);
             Level* level = new Level;
             level->key = info->resourceKey;
             level->title.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(0)));
@@ -602,7 +603,7 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
         CDSGZipStream gzip(&memory, false);
         gzip.ReadBytes(&version, sizeof(version));
         if (version != CurrentVersion)
-            CDSSimpleException::CDSSimpleException_Throw(9, 0xb);
+            CDSSimpleException::CDSSimpleException_Throw(9, GameText::InvalidFileFormat);
 
         uchar count;
         gzip.ReadBytes(&count, 1);

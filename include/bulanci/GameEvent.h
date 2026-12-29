@@ -26,6 +26,10 @@ namespace GameEvent {
         Chat = 0xe1,
         Countdown = 0xe2,
         Progress = 0xe3,
+        FirstPage = 0xe5,
+        PreviousPage = 0xe6,
+        NextPage = 0xe7,
+        LastPage = 0xe8,
         PauseState = 0xe9,
         Pause = 0xea,
         Resume = 0xeb,
@@ -33,6 +37,8 @@ namespace GameEvent {
         ShowPauseDialog = 0xed,
         StartBonus = 0xee,
         EndBonus = 0xef,
+        MovieStarted = 0xf0,
+        MovieStopped = 0xf1,
         EnterZone = 0xf2,
         LeaveZone = 0xf3,
         RemoveExpiredShots = 0xf4,
@@ -44,10 +50,18 @@ namespace GameEvent {
         BotBlocked = 0x102,
         Play = 0x80c8,
         PendingException = 0x80c9,
+        ResumeGame = 0x80ca,
         Exit = 0x80cb,
         RoundComplete = 0x80cc,
         AbortRound = 0x80cd,
         SessionReady = 0x80ce
+    };
+}
+
+namespace LevelEvent {
+    enum {
+        Describe, Initialize, Shutdown, Bitmap, Hit, Kill,
+        Timer, EnterZone, LeaveZone, NetworkMessage, Start
     };
 }
 
@@ -61,6 +75,7 @@ namespace GameSlot {
         PickupCount = 8,
         Bot = 125,
         Count = 128,
+        BotCount = Count - Bot,
         None = 0xff
     };
 }

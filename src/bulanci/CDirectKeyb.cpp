@@ -3,6 +3,7 @@
 // !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
 #include "CDSSimpleException.h"
+#include "GameText.h"
 #include <string.h>
 #include <Guiddef.h>
 
@@ -53,17 +54,17 @@ CDirectKeyb::CDirectKeyb() {
     int created = 0;
     try {
         if (FAILED(DirectInputCreateW(appInstance, DIRECTINPUT_VERSION, &directInput, 0)))
-            CDSSimpleException::CDSSimpleException_Throw(2003, 99);
+            CDSSimpleException::CDSSimpleException_Throw(2003, GameText::DirectInputError);
         created |= InputCreated;
         if (FAILED(directInput->CreateDevice(GUID_SysKeyboard, &device, 0)))
-            CDSSimpleException::CDSSimpleException_Throw(2003, 99);
+            CDSSimpleException::CDSSimpleException_Throw(2003, GameText::DirectInputError);
         created |= DeviceCreated;
         if (FAILED(device->SetCooperativeLevel(mainWindow, DISCL_NONEXCLUSIVE | DISCL_BACKGROUND)))
-            CDSSimpleException::CDSSimpleException_Throw(2003, 99);
+            CDSSimpleException::CDSSimpleException_Throw(2003, GameText::DirectInputError);
         if (FAILED(device->SetDataFormat(&c_dfDIKeyboard)))
-            CDSSimpleException::CDSSimpleException_Throw(2003, 99);
+            CDSSimpleException::CDSSimpleException_Throw(2003, GameText::DirectInputError);
         if (FAILED(device->Acquire()))
-            CDSSimpleException::CDSSimpleException_Throw(2003, 99);
+            CDSSimpleException::CDSSimpleException_Throw(2003, GameText::DirectInputError);
         memset(current, 0, sizeof(current));
     } catch (CDSException*) {
         if (created & DeviceCreated)
@@ -111,7 +112,7 @@ void* __cdecl CDirectKeyb::CreateObject() {
 void CDirectKeyb::CDirectKeyb_PollKeyboard() {
     memcpy(previous, current, sizeof(current));
     if (FAILED(device->GetDeviceState(sizeof(current), current)))
-        CDSSimpleException::CDSSimpleException_Throw(2003, 99);
+        CDSSimpleException::CDSSimpleException_Throw(2003, GameText::DirectInputError);
 }
 // !FUNC 0x00412160 END
 
