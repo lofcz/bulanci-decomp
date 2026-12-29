@@ -2,82 +2,54 @@
 
 // !PROLOGUE BEGIN
 #include "CDSBitmap.h"
+#include "CDSAudioPlayer.h"
+#include "CDSAudioBank.h"
+#include "CBulanci.h"
+#include "CSwitch.h"
+#include "CRuch.h"
+#include "CDate.h"
+#include "CHistoryDlg.h"
+#include "CExitDlg.h"
+#include "CStartGame1.h"
 // !PROLOGUE END
-
-// !FUNC 0x00401050 BEGIN
-/* 401050-401057 00007 */
-int CMenu::CMenu_GetAppSubstruct() {
-    return reinterpret_cast<int>(this) + 0x2e6;
-}
-// !FUNC 0x00401050 END
-
-// !FUNC 0x00401af0 BEGIN
-/* 401AF0-401B70 00080 */
-void CMenu::CMenu_OnSubScreenBack(uchar param_1) { STUB_BODY(); }
-// !FUNC 0x00401af0 END
-
-// !FUNC 0x00401b70 BEGIN
-/* 401B70-401BB1 00041 */
-uchar* CMenu::Catch_00401b70() { STUB_BODY(); return 0; }
-// !FUNC 0x00401b70 END
-
-// !FUNC 0x00401bb4 BEGIN
-/* 401BB4-401BD3 0001F */
-uchar CMenu::CMenu_HideAllButtons() { STUB_BODY(); return 0; }
-// !FUNC 0x00401bb4 END
-
-
-
-
-
-
-// !FUNC 0x004127d0 BEGIN
-/* 4127D0-4127F3 00023 */
-uchar CMenu::CMenu_ThrowModalDone(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004127d0 END
-
-
-// !FUNC 0x00413620 BEGIN
-/* 413620-4137AA 0018A */
-uchar CMenu::CGame_CopyPlayerBindingsFromProfile(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00413620 END
-
-
-// !FUNC 0x00414232 BEGIN
-/* 414232-414248 00016 */
-uchar CMenu::Catch_00414232() { STUB_BODY(); return 0; }
-// !FUNC 0x00414232 END
-
-// !FUNC 0x00414640 BEGIN
-/* 414640-4146AC 0006C */
-uchar CMenu::CMenu_NetSendLobbySyncAll(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00414640 END
-
-
-// !FUNC 0x00414847 BEGIN
-/* 414847-414868 00021 */
-uchar CMenu::Catch_00414847() { STUB_BODY(); return 0; }
-// !FUNC 0x00414847 END
-
-// !FUNC 0x00414dd0 BEGIN
-/* 414DD0-41520D 0043D */
-void CMenu::CMenu_OpenNetworkSession(CGame* param_1) { STUB_BODY(); }
-// !FUNC 0x00414dd0 END
-
-// !FUNC 0x0041520d BEGIN
-/* 41520D-41521E 00011 */
-uchar CMenu::Catch_0041520d() { STUB_BODY(); return 0; }
-// !FUNC 0x0041520d END
 
 // !FUNC 0x00423a00 BEGIN
 /* 423A00-423AB9 000B9 */
-uchar CMenu::CMenu_CloseCurrentSubScreen(char param_1) { STUB_BODY(); return 0; }
+void CMenu::CloseCurrentSubScreen(bool restoreTab) {
+    if (restoreTab && activeTab >= 0 && activeTab < 6) {
+        tabs[activeTab].normal->Show();
+        tabs[activeTab].selected->Hide();
+    }
+    if (currentScreen) {
+        switch (activeTab) {
+        case 0:
+            currentScreen->SaveViewData(static_cast<CBulanci*>(DAT_004b3b88)->GetLobbySettings());
+            break;
+        case 1:
+            static_cast<CBulanci*>(DAT_004b3b88)->GetGame()->Settings().historyPage =
+                static_cast<CHistoryDlg*>(currentScreen)->PageIndex();
+            break;
+        }
+        DetachChild(currentScreen);
+        delete currentScreen;
+        currentScreen = 0;
+        activeTab = -1;
+    }
+}
 // !FUNC 0x00423a00 END
+
+// !FUNC 0x00423f70 BEGIN
+void CMenu::EnableAnimations(bool enabled) {
+    for (int i = 0; i < 4; ++i)
+        if (animations[i])
+            animations[i]->SetEnabled(enabled);
+}
+// !FUNC 0x00423f70 END
 
 // !FUNC 0x00423fa0 BEGIN
 /* 423FA0-424005 00065 */
 void CMenu::CMenu_SetButtonsBright(bool bright) {
-    CDSBitmap* buttons[] = {switches[0], switches[1], tabs[1].normal, tabs[2].normal};
+    CDSBitmap* buttons[] = {switches[1], switches[2], tabs[1].normal, tabs[2].normal};
     for (int i = 0; i < 4; ++i) {
         CDSBitmap* button = buttons[i];
         button->image->opacity = bright ? 255 : 80;
@@ -86,80 +58,241 @@ void CMenu::CMenu_SetButtonsBright(bool bright) {
 }
 // !FUNC 0x00423fa0 END
 
+// !FUNC 0x00424010 BEGIN
+void CMenu::EnableBackgroundState(bool enabled) {
+    if (backgroundEnabled != enabled) {
+        backgroundEnabled = enabled;
+        if (backgroundEnabled && !music->IsActive())
+            music->CDSAudioPlayer_Play(1);
+        if (Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended)
+            Scheduler_ResumeSlot(0, -1);
+        if (!backgroundEnabled)
+            EnableAnimations(false);
+    }
+}
+// !FUNC 0x00424010 END
+
 // !FUNC 0x00424080 BEGIN
 /* 424080-4240F0 00070 */
-void CMenu::CMenu_OnMusicFadeTick(uchar param_1) { STUB_BODY(); }
+void CMenu::OnTimer(uint) {
+    int volume = music->GetVolumePercent();
+    if (backgroundEnabled) {
+        if (++volume > 100)
+            volume = 100;
+        music->SetVolumePercent(volume);
+        if (volume == 100) {
+            Scheduler_SuspendSlot(0);
+            EnableAnimations(true);
+        }
+    } else {
+        if (--volume < 70)
+            volume = 70;
+        music->SetVolumePercent(volume);
+        if (volume == 70) {
+            Scheduler_SuspendSlot(0);
+            music->CDSAudioPlayer_Stop(1);
+        }
+    }
+}
 // !FUNC 0x00424080 END
 
 // !FUNC 0x00424520 BEGIN
 /* 424520-4245A9 00089 */
-uchar CMenu::CMenu_ctor(uchar param_1) { STUB_BODY(); return 0; }
+CMenu::CMenu() {}
 // !FUNC 0x00424520 END
 
 // !FUNC 0x004245b0 BEGIN
 /* 4245B0-4245B6 00006 */
-uchar* CMenu::CMenu_GetSingleton() {
-    return reinterpret_cast<uchar*>(&DAT_004b3984);
+char** CMenu::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3984);
 }
 // !FUNC 0x004245b0 END
 
 // !FUNC 0x004245d0 BEGIN
-/* 4245D0-4245D8 00008 */
-uchar CMenu::CMenu_VectorDtorWrapper_thunk_Sub4(uchar param_1) { STUB_BODY(); return 0; }
+// Generated by VC8 for the virtual destructor.
 // !FUNC 0x004245d0 END
 
 // !FUNC 0x004245e0 BEGIN
-/* 4245E0-4245E8 00008 */
-uchar CMenu::CMenu_VectorDtorWrapper_thunk_Sub68(uchar param_1) { STUB_BODY(); return 0; }
+// Generated by VC8 for the virtual destructor.
 // !FUNC 0x004245e0 END
 
 // !FUNC 0x004245f0 BEGIN
-/* 4245F0-4245F8 00008 */
-uchar CMenu::CMenu_VectorDtorWrapper_thunk_Sub10(uchar param_1) { STUB_BODY(); return 0; }
+// Generated by VC8 for the virtual destructor.
 // !FUNC 0x004245f0 END
 
 // !FUNC 0x00424600 BEGIN
-/* 424600-424608 00008 */
-uchar CMenu::CMenu_VectorDtorWrapper_thunk_Sub18(uchar param_1) { STUB_BODY(); return 0; }
+// Generated by VC8 for the virtual destructor.
 // !FUNC 0x00424600 END
 
 // !FUNC 0x00424e70 BEGIN
 /* 424E70-424F4B 000DB */
-uchar CMenu::CMenu_dtor(uchar param_1) { STUB_BODY(); return 0; }
+CMenu::~CMenu() {
+    if (exitSound)
+        exitSound->ClearReceiver();
+    CloseCurrentSubScreen(false);
+    if (music)
+        music->CDSAudioPlayer_Stop(1);
+}
 // !FUNC 0x00424e70 END
 
 // !FUNC 0x00424f50 BEGIN
 /* 424F50-424F9F 0004F */
-uchar CMenu::CMenu_OnEvent(ushort param_1) { STUB_BODY(); return 0; }
+void CMenu::OnEvent(ushort message, uint first, uint second) {
+    if (message == 1) {
+        EndModal(exitCommand);
+        exitSound.Reset(0);
+    } else {
+        CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
+    }
+}
 // !FUNC 0x00424f50 END
 
 // !FUNC 0x00424fa0 BEGIN
-/* 424FA0-425032 00092 */
-char CMenu::CMenu_OnKeyDown(uchar param_1, char param_2) { STUB_BODY(); return 0; }
+/* 424FA0-425059 including the key dispatch tables */
+bool CMenu::CDSView_OnKeyDown(uchar key, bool repeat) {
+    if (CDSView::CDSView_OnKeyDown(key, repeat))
+        return true;
+    switch (key) {
+    case 'X':
+        if (repeat)
+            PostEvent(0x100, 0x8004, 0, 0);
+        return repeat;
+    case 'S': switches[0]->Click(); return true;
+    case 'H': switches[1]->Click(); return true;
+    case 'K': switches[2]->Click(); return true;
+    }
+    return false;
+}
 // !FUNC 0x00424fa0 END
 
+// !FUNC 0x004251d0 BEGIN
+void* __cdecl CMenu::CreateObject() {
+    return new CMenu;
+}
+// !FUNC 0x004251d0 END
+
 // !FUNC 0x00425240 BEGIN
-/* 425240-42525E 0001E */
-uchar CMenu::CMenu_VectorDtorWrapper(uchar param_1) { STUB_BODY(); return 0; }
+// Generated by VC8 for the virtual destructor.
 // !FUNC 0x00425240 END
 
 // !FUNC 0x00425340 BEGIN
 /* 425340-4253CB 0008B */
-void CMenu::CMenu_DispatchHotkey(ushort param_1, int param_2) { STUB_BODY(); }
+void CMenu::DispatchHotkey(ushort command, int sample) {
+    exitCommand = command;
+    if (!exitSound) {
+        EnableBackgroundState(false);
+        exitSound.Reset(CDSAudioBank::TriggerBankSample(1, 0, sample, 0, this, true));
+        exitSound->AddRef();
+        CDSAudioPlayer::PlayAndRelease(exitSound, false);
+        for (int i = 0; i < 3; ++i)
+            switches[i]->CDSView_DisableWidget();
+    }
+}
 // !FUNC 0x00425340 END
 
 // !FUNC 0x00425870 BEGIN
 /* 425870-42596B 000FB */
-uchar CMenu::CMenu_LoadBackgroundResource(uint param_1) { STUB_BODY(); return 0; }
+void CMenu::LoadBackgroundResource(uint resource) {
+    CDSRegisteredObject* object = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(resource, 0);
+    CDSImage::RasterRef image(object);
+    if (background) {
+        DetachChild(background);
+        background->ReleaseObject();
+    }
+    background = new CDSBitmap(800 - image->dimensions.x, 600 - image->dimensions.y, image.image);
+    CDSView* anchor = static_cast<CDSView*>(foreground->next);
+    CDSView_AddChild(background, anchor);
+}
 // !FUNC 0x00425870 END
 
 // !FUNC 0x00425970 BEGIN
 /* 425970-425C97 00327 */
-uchar CMenu::CMenu_CmdDispatch(ushort param_1) { STUB_BODY(); return 0; }
+void CMenu::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
+    switch (message) {
+    case 0xc9:
+        CloseCurrentSubScreen(true);
+        tabs[0].normal->Hide();
+        tabs[0].selected->Show();
+        LoadBackgroundResource(0x1013c);
+        currentScreen = new CStartGame1;
+        CDSView_AddChild(currentScreen, animations[0]);
+        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(1, 0, 27, 0, 0, true), false);
+        activeTab = 0;
+        if (showScore) {
+            currentScreen->PostEvent(0x100, 0xcf, 0, 0);
+            showScore = false;
+        }
+        break;
+    case 0xca:
+        CloseCurrentSubScreen(true);
+        tabs[1].normal->Hide();
+        tabs[1].selected->Show();
+        LoadBackgroundResource(0x1013e);
+        currentScreen = new CHistoryDlg;
+        static_cast<CHistoryDlg*>(currentScreen)->LoadHistoryPage(
+            static_cast<CBulanci*>(DAT_004b3b88)->GetGame()->Settings().historyPage);
+        CDSView_AddChild(currentScreen, animations[0]);
+        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(1, 0, 24, 0, 0, true), false);
+        activeTab = 1;
+        break;
+    case 0xcb:
+        CloseCurrentSubScreen(true);
+        tabs[2].normal->Hide();
+        tabs[2].selected->Show();
+        LoadBackgroundResource(0x1013d);
+        currentScreen = new CExitDlg;
+        CDSView_AddChild(currentScreen, animations[0]);
+        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(1, 0, 25, 0, 0, true), false);
+        activeTab = 2;
+        break;
+    case 0xcf:
+        CloseCurrentSubScreen(false);
+        static_cast<CBulanci*>(DAT_004b3b88)->OpenNetworkSession();
+        break;
+    case 0x80ce:
+        DispatchHotkey(0x80c8, 28);
+        break;
+    case 0x8004:
+        DispatchHotkey(0x80cb, 26);
+        break;
+    default:
+        CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
+    }
+}
 // !FUNC 0x00425970 END
 
 // !FUNC 0x004265e0 BEGIN
 /* 4265E0-426CD9 006F9 */
-uchar CMenu::CMenu_ctor_with_ui(uint param_1, uchar param_2) { STUB_BODY(); return 0; }
+CMenu::CMenu(uint, bool, bool) { STUB_BODY(); }
 // !FUNC 0x004265e0 END
+
+// !FUNC 0x004252a0 BEGIN
+void CMenu::LoadBackgroundMusic(uint resource) {
+    music.Reset(CBulanci::CreateAudioPlayerFromResource(2, resource, 0, 0, true));
+    music->SetVolumePercent(70);
+    EnableBackgroundState(true);
+}
+// !FUNC 0x004252a0 END
+
+// !FUNC 0x004252f0 BEGIN
+void CMenu::SetDayNightBackground(bool isNight) {
+    night = isNight;
+    if (night) {
+        LoadBackgroundMusic(0x1014a);
+        nightOverlay->Show();
+    } else {
+        LoadBackgroundMusic(0x10149);
+        nightOverlay->Hide();
+    }
+}
+// !FUNC 0x004252f0 END
+
+// !FUNC 0x00425400 BEGIN
+void CMenu::UpdateDayNight(bool force) {
+    int hour = CDateTime::LocalTime().time.Hour();
+    bool isNight = hour < 6 || hour >= 22;
+    if (isNight != night || force)
+        SetDayNightBackground(isNight);
+}
+// !FUNC 0x00425400 END
 
