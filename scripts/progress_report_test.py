@@ -57,6 +57,19 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(next(progress.split(table, {})).section, ".rdata")
         self.assertEqual(next(progress.split(jump, {})).section, ".text")
 
+    def test_data_only_units_have_comparable_symbols(self):
+        image = PEReader(match_leaf.reference_image())
+        spans = [progress.Span(va, size, name, section, va) for va, size, name, section in (
+            (0x4af9b0, 4, "empty", ".data"),
+            (0x4af9b4, 4, "lineBreak", ".data"),
+            (0x483bfc, 6, "crlf", ".rdata"))]
+        obj = parse(progress.coff(spans, image))
+        for span in spans:
+            sym = obj.symbol(span.symbol)
+            sec = obj.sections[sym.section]
+            self.assertEqual((sec.name, sym.type), (span.section, 0))
+            self.assertEqual(sec.data[sym.value:sym.value + span.size], image(span.va, span.size))
+
     def test_coff_prefix_and_entry_are_distinct(self):
         block = pe_link.Contribution(0x44ea50, bytes(206), "crt", "strchr.obj _strchr")
         span, = progress.split(block, {block.va: [(16, "_strchr")]})

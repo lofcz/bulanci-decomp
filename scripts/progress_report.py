@@ -137,24 +137,27 @@ def collect(objects, rebuilt):
 
 def coff(spans, image):
     """Pack independent linked ranges into i386 COFF sections for Objdiff."""
-    sections = defaultdict(bytearray)
+    selected = {span.section for span in spans}
+    sections = {name: bytearray() for name in FLAGS if name in selected}
+    numbers = {name: i for i, name in enumerate(sections, 1)}
     symbols = bytearray()
     strings = bytearray(4)
     for span in spans:
         section = sections[span.section]
-        if span.section == ".text":
-            symbols.extend(struct.pack("<IIIhHBB", 0, len(strings), len(section), 1, 0x20, 2, 0))
-            strings.extend(span.symbol.encode("ascii") + b"\0")
+        # Objdiff also needs data symbols to compare the contents of .rdata
+        # and .data. Without them an empty comparison can inherit completion.
+        kind = 0x20 if span.section == ".text" else 0
+        symbols.extend(struct.pack("<IIIhHBB", 0, len(strings), len(section),
+                                   numbers[span.section], kind, 2, 0))
+        strings.extend(span.symbol.encode("ascii") + b"\0")
         code = span.va < pe_header.IMAGE_BASE + pe_header.RDATA.rva
         section.extend(image.read(span.va, span.size, code))
     headers, contents = bytearray(), bytearray()
     start = 20 + 40 * len(sections)
-    for name, flags in FLAGS.items():
-        if name in sections:
-            data = sections[name]
-            headers.extend(struct.pack("<8s8xII12xI", name.encode(), len(data),
-                                       start + len(contents), flags))
-            contents.extend(data)
+    for name, data in sections.items():
+        headers.extend(struct.pack("<8s8xII12xI", name.encode(), len(data),
+                                   start + len(contents), FLAGS[name]))
+        contents.extend(data)
     struct.pack_into("<I", strings, 0, len(strings))
     header = struct.pack("<HHIIIHH", 0x14c, len(sections), 0, start + len(contents),
                          len(symbols) // 18, 0, 0x101)
@@ -166,7 +169,7 @@ def project(units, info, reference, rebuilt):
                   progress_categories=[dict(id=k, name=v) for k, v in CATEGORIES.items()])
     for unit, spans in sorted(units.items()):
         category, src = info[unit]
-        metadata = dict(complete=True, progress_categories=[category])
+        metadata = dict(progress_categories=[category])
         if src:
             metadata["source_path"] = src
         if category == "generated":
@@ -178,7 +181,15 @@ def project(units, info, reference, rebuilt):
             path.write_bytes(coff(spans, image))
             record[side + "_path"] = path.relative_to(PROJECT).as_posix()
         config["units"].append(record)
+    return config
+
+
+def compare(cli, config):
     (PROJECT / "objdiff.json").write_text(json.dumps(config, indent=2) + "\n")
+    command = ["wine"] if os.name != "nt" and cli.suffix.lower() == ".exe" else []
+    subprocess.run([*command, str(cli), "report", "generate", "-o", "report.json",
+                    "-f", "json-pretty"], cwd=PROJECT, check=True, env=build_game.build_environment())
+    return json.loads((PROJECT / "report.json").read_text(encoding="utf-8"))
 
 
 def add_addresses(report, units):
@@ -281,11 +292,18 @@ def generate(cli):
                for src in build_game.sources()}
     rebuilt = PEReader(binary)
     units, info = collect(objects, rebuilt)
-    project(units, info, PEReader(original), rebuilt)
-    command = ["wine"] if os.name != "nt" and cli.suffix.lower() == ".exe" else []
-    subprocess.run([*command, str(cli), "report", "generate", "-o", "report.json",
-                    "-f", "json-pretty"], cwd=PROJECT, check=True, env=build_game.build_environment())
-    report = json.loads((PROJECT / "report.json").read_text(encoding="utf-8"))
+    config = project(units, info, PEReader(original), rebuilt)
+    # Objdiff can assume a match for unpaired items in a completed unit.
+    # Require explicit comparisons first, then let it compute linked totals.
+    compared = compare(cli, config)
+    add_addresses(compared, units)
+    for unit in compared["units"]:
+        for item in unit["sections"] + unit.get("functions", []):
+            require(item.get("fuzzy_match_percent") == 100,
+                    f"unmatched {item['name']} in {unit['name']}")
+    for record in config["units"]:
+        record["metadata"]["complete"] = True
+    report = compare(cli, config)
     add_addresses(report, units)
     validate(report)
     return report
