@@ -38,7 +38,20 @@ bool CDSRect::Overlaps(const RECT& other) const {
 
 // !FUNC 0x00433200 BEGIN
 /* 433200-43327A 0007A */
-CDSRect& CDSRect::Union(const CDSRect& other) { STUB_BODY(); return *this; }
+// src: reasoned from the combined body and weapon rectangle in 41AF70.
+CDSRect& CDSRect::Union(const CDSRect& other) {
+    if (other.IsEmpty())
+        return *this;
+    if (IsEmpty()) {
+        *this = other;
+    } else {
+        left = LowerBound(left, other.left);
+        top = LowerBound(top, other.top);
+        right = UpperBound(right, other.right);
+        bottom = UpperBound(bottom, other.bottom);
+    }
+    return *this;
+}
 // !FUNC 0x00433200 END
 
 // !FUNC 0x00433280 BEGIN

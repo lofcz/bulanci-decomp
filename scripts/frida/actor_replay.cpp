@@ -49,6 +49,38 @@ void CGaming::UpdateTraceAreas(DangerZoneNode* area) {
     EmitRect(area->bounds);
 }
 
+// These queries read current arena and timer state without advancing it.
+CGameView* CGaming::SpatialQuery(const CDSRect& proposed, const CDSRect& previous,
+                               CDSRect* overlap, bool includePrevious, bool excludeFlagged) {
+    typedef CGameView* (__thiscall *Query)(CGaming*, const CDSRect&, const CDSRect&,
+                                           CDSRect*, bool, bool);
+    return Original<Query>(0x418300)(this, proposed, previous, overlap, includePrevious, excludeFlagged);
+}
+
+IDSUpdated::EventSlot* IDSUpdated::Scheduler_GetEventSlot(uint index) {
+    typedef EventSlot* (__thiscall *Read)(IDSUpdated*, uint);
+    return Original<Read>(0x42f1e0)(this, index);
+}
+
+bool IDSEventHandler::PostEvent(ushort, ushort, uint, uint) {
+    // The test only runs movement on local player slots. A special-slot
+    // notification here would be an unexpected side effect.
+    Emit(0);
+    return false;
+}
+
+extern "C" __declspec(dllexport) uint __cdecl TraceMovement(uchar* base, CBulanek* actor, uint* trace) {
+    imageBase = base;
+    words = trace;
+    count = 0;
+    actor->StepMovementAndCollision();
+    return count;
+}
+
+extern "C" __declspec(dllexport) void __cdecl UnionRectangles(CDSRect* bounds, const CDSRect* other) {
+    bounds->Union(*other);
+}
+
 uchar CBulanek::GetCurrentWeaponAmmo() const {
     typedef uchar (__thiscall *Read)(const CBulanek*);
     uchar result = Original<Read>(0x4173f0)(this);

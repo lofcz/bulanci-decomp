@@ -72,6 +72,9 @@ public:
 	// !DECL 0x00417460 BEGIN
 	/* 417460 */ RECT* OffsetCollisionRectByFacing(const RECT* origin, RECT* rect, int direction) const;
 	// !DECL 0x00417460 END
+	// !DECL 0x004174a0 BEGIN
+	/* 4174A0 */ bool CanDispatchPlayerAction(int action, bool pressed) const;
+	// !DECL 0x004174a0 END
 	// !DECL 0x00417500 BEGIN
 	/* 417500 */ void DecrementWeaponAmmo();
 	// !DECL 0x00417500 END
@@ -133,7 +136,7 @@ public:
 	/* 4195C0 */ virtual RECT* GetWorldCollisionRect(RECT* rect) const;
 	// !DECL 0x004195c0 END
 	// !DECL 0x004195f0 BEGIN
-	/* 4195F0 */ void ClampMoveRectByCollision(const RECT& previous, RECT& proposed, RECT& collision, const RECT& previousCollision);
+	/* 4195F0 */ void ClampMoveRectByCollision(const CDSRect& previous, CDSRect& proposed, CDSRect& hitbox, const CDSRect& previousHitbox);
 	// !DECL 0x004195f0 END
 	// !DECL 0x004197b0 BEGIN
 	/* 4197B0 */ bool SetFacingTrack(int direction, bool play);
@@ -184,10 +187,10 @@ public:
 	/* 4208C0 */ void TriggerPrimaryActionAndBroadcast();
 	// !DECL 0x004208c0 END
 	// !DECL 0x00420910 BEGIN
-	/* 420910 */ uchar CBulanek_ApplyAction(int param_1, char param_2);
+	/* 420910 */ void ApplyAction(int action, bool pressed);
 	// !DECL 0x00420910 END
 	// !DECL 0x00420a90 BEGIN
-	/* 420A90 */ uchar CBulanek_TryBotRandomAction(void* param_1);
+	/* 420A90 */ void TryBotRandomAction();
 	// !DECL 0x00420a90 END
 	// !DECL 0x00420b30 BEGIN
 	/* 420B30 */ virtual void OnTimer(uint index);

@@ -8,12 +8,14 @@ const adapt = (name, result, args) =>
     new NativeFunction(dll.getExportByName(name), result, args, {traps: "none"});
 const traceShot = adapt("TraceShot", "uint", ["pointer", "pointer", "int", "pointer"]);
 const traceActor = adapt("TraceActor", "uint", ["pointer", "pointer", "pointer"]);
+const traceMovement = adapt("TraceMovement", "uint", ["pointer", "pointer", "pointer"]);
+const union = adapt("UnionRectangles", "void", ["pointer", "pointer"]);
 const renderShot = adapt("RenderShot", "void", ["pointer", "pointer", "pointer"]);
 const visiblePixels = adapt("VisiblePixels", "uint", ["pointer", "pointer", "pointer", "uint"]);
 const compare = new NativeFunction(Process.getModuleByName("msvcrt.dll").getExportByName("memcmp"),
     "int", ["pointer", "pointer", "uint"], {traps: "none"});
-const results = {zones: 0, trackedZones: 0, pistol: 0, shotgun: 0, rendered: 0,
-                 visiblePistol: 0, visibleShotgun: 0};
+const results = {unions: 0, movement: 0, zones: 0, trackedZones: 0, pistol: 0,
+                 shotgun: 0, rendered: 0, visiblePistol: 0, visibleShotgun: 0};
 const traces = {};
 const shots = {};
 const words = Memory.alloc(256);
@@ -25,6 +27,58 @@ function check(name, actual, candidate) {
         throw Error(name + " differs, game [" + actual + "] candidate [" + candidate + "]");
     results[name]++;
 }
+
+function checkUnions() {
+    const original = new NativeFunction(at(0x433200), "pointer", ["pointer", "pointer"],
+        {abi: "thiscall", traps: "none"});
+    const cases = [[0, 0, 0, 0], [1, 4, 1, 5], [2, 4, 8, 3], [0, 0, 60, 41],
+                   [-12, 4, 36, 24], [7, 45, 28, 73]];
+    const a = Memory.alloc(16), b = Memory.alloc(16), other = Memory.alloc(16);
+    for (const first of cases) {
+        for (const second of cases) {
+            first.forEach((v, i) => a.add(i * 4).writeS32(v));
+            second.forEach((v, i) => other.add(i * 4).writeS32(v));
+            Memory.copy(b, a, 16);
+            original(a, other);
+            union(b, other);
+            check("unions", rect(a), rect(b));
+        }
+    }
+}
+
+// Stop the candidate at AdaptDisplayRect on a detached copy. Compare with
+// the original at that same boundary, before any nested scene update.
+const moving = Memory.alloc(0x19c);
+const viewMethods = Memory.alloc(0x80);
+const movement = {};
+const state = (actor, proposed) => [
+    ...rect(proposed), actor.add(0xa4).readS32(), ...read(actor.add(0x10c), 4),
+    actor.add(0x148).readS32(), ...read(actor.add(0x15c), 2)
+];
+const captureMove = new NativeCallback((actor, proposed) => {
+    movement[Process.getCurrentThreadId()] = state(actor, proposed);
+    return 1;
+}, "uint8", ["pointer", "pointer"], "thiscall");
+Interceptor.attach(at(0x41af70), {
+    onEnter() {
+        const actor = this.context.ecx;
+        if (actor.add(0x70).readU8() >= 4 || actor.add(0x84).readPointer().isNull()) return;
+        Memory.copy(moving, actor, 0x19c);
+        Memory.copy(viewMethods, actor.readPointer(), 0x80);
+        viewMethods.add(0x20).writePointer(captureMove);
+        moving.writePointer(viewMethods);
+        if (traceMovement(base, moving, words) || !movement[this.threadId])
+            throw Error("unexpected movement callbacks");
+    }
+});
+Interceptor.attach(at(0x4175f0), {
+    onEnter() {
+        if (!this.returnAddress.equals(at(0x41b15a)) || !movement[this.threadId]) return;
+        const actual = state(this.context.ecx, this.context.esp.add(4).readPointer());
+        check("movement", actual, movement[this.threadId]);
+        delete movement[this.threadId];
+    }
+});
 
 // Capture only direct calls made by the observed method. The actor and weapon
 // can also call these functions indirectly during a nested game update.
@@ -191,6 +245,7 @@ Interceptor.attach(at(0x424610), {
     onEnter() {
         if (!ready) {
             ready = true;
+            checkUnions();
             send("ready");
         }
     }

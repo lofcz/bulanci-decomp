@@ -23,7 +23,14 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 METHODS = {
-    "CBulanek": {"0041fb90": "?CDSView_SetRect@CBulanek@@"},
+    "CBulanek": {
+        "00417410": "?CopyCollisionRectLocal@CBulanek@@",
+        "00417460": "?OffsetCollisionRectByFacing@CBulanek@@",
+        "004195f0": "?ClampMoveRectByCollision@CBulanek@@",
+        "0041af70": "?StepMovementAndCollision@CBulanek@@",
+        "0041fb90": "?CDSView_SetRect@CBulanek@@",
+    },
+    "CDSRect": {"00433200": "?Union@CDSRect@@"},
     "CWeapon": {"0041fce0": "?FirePistol@CWeapon@@", "0041fdf0": "?FireShotgun@CWeapon@@"},
     "CShot": {"00417b30": "?CShot_ComputePelletRect@CShot@@", "00417bd0": "?Render@CShot@@"},
 }
@@ -38,7 +45,11 @@ def methods(data, names):
         sec = obj.sections[sym.section]
         if not sec.comdat or sym.value or not sec.data:
             raise ValueError(f"expected a complete method for {prefix}")
-        yield sym.name, (sec.data, [(r.offset, r.type, r.symbol.name) for r in sec.relocations])
+        # Switch labels are local to the method. VC8 numbers them separately
+        # per source unit, so compare their actual offsets in its COMDAT.
+        refs = [(r.offset, r.type, r.symbol.value if r.symbol.section == sym.section
+                 else r.symbol.name) for r in sec.relocations]
+        yield sym.name, (sec.data, refs)
 
 
 def muzzle_tables(pe):
@@ -60,13 +71,12 @@ def muzzle_tables(pe):
 def build(work):
     import match_leaf as leaf
 
-    # Isolate the five methods to link without the rest of the unfinished
+    # Isolate the methods to link without the rest of the unfinished
     # game. Require their code and every relocation to match the real units.
     for name, targets in METHODS.items():
         unit = ROOT / "src/bulanci" / (name + ".cpp")
         source = unit.read_text()
-        parts = ['#include "CBulanek.h"', '#include "CGaming.h"', '#include "CWeapon.h"',
-                 '#include "CShot.h"', '#include "CDSApp.h"']
+        parts = [source.partition("// !FUNC")[0]]
         for va in targets:
             marker = "// !FUNC 0x" + va
             part, = re.findall(marker + r" BEGIN(.*?)" + marker + r" END", source, re.S)
@@ -89,7 +99,7 @@ def build(work):
     recorder = ctor.replace("CShot", "RecordedShot")
     subprocess.run(["wine", str(vc / "Bin/link.exe"), "/nologo", "/dll", "/opt:ref",
                     "/libpath:" + leaf.winpath(vc / "Lib"), "/out:actor.dll",
-                    "CWeapon.obj", "CBulanek.obj", "CShot.obj", "adapter.obj",
+                    "CWeapon.obj", "CBulanek.obj", "CShot.obj", "CDSRect.obj", "adapter.obj",
                     "kernel32.lib", f"/alternatename:{ctor}={recorder}"], cwd=work, check=True)
 
 
