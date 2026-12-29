@@ -1,5 +1,10 @@
 #include "CDSStaticTexts.h"
 
+// !PROLOGUE BEGIN
+extern "C" const CDSObject::Vtable CDSStaticTexts_vftable;
+extern "C" const void* const CDSStaticTexts_textsVftable[];
+// !PROLOGUE END
+
 // !FUNC 0x00428870 BEGIN
 /* 428870-428876 00006 */
 uchar* CDSStaticTexts::IDSTexts_GetTypeInfo() {
@@ -16,6 +21,16 @@ uchar* CDSStaticTexts::CDSStaticTexts_GetClassTable() {
 
 // !FUNC 0x0042eeb0 BEGIN
 /* 42EEB0-42EED7 00027 */
-uint* CDSStaticTexts::factory() { STUB_BODY(); return 0; }
+CDSStaticTexts* CDSStaticTexts::factory() {
+    CDSStaticTexts* result = new CDSStaticTexts;
+    if (result) {
+        result->count = 0;
+        result->texts = 0;
+        result->objectVtable = &CDSStaticTexts_vftable;
+        result->textsVtable = CDSStaticTexts_textsVftable;
+        return result;
+    }
+    return 0;
+}
 // !FUNC 0x0042eeb0 END
 
