@@ -231,7 +231,7 @@ bool CGunMouseCoordQueue::Reserve(int size) {
 
 // !FUNC 0x00425450 BEGIN
 /* 425450-425458 00008 */
-// Inline point storage destructor.
+// Both CGunMouse unwind paths destroy CGunMouseCoordQueue here.
 // !FUNC 0x00425450 END
 
 // !FUNC 0x00425730 BEGIN

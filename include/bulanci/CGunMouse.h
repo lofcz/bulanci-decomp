@@ -16,9 +16,7 @@ struct CDSPointArray {
 	// !DECL 0x004250c0 BEGIN
 	/* 4250C0 */ void Resize(int size);
 	// !DECL 0x004250c0 END
-	// !DECL 0x00425450 BEGIN
-	/* 425450 */ ~CDSPointArray() { Resize(0); }
-	// !DECL 0x00425450 END
+	~CDSPointArray() { Resize(0); }
 
 private:
 	CDSPointArray(const CDSPointArray&);
@@ -30,6 +28,9 @@ struct CGunMouseCoordQueue : CDSPointArray {
 	int head;
 
 	CGunMouseCoordQueue() : count(0), head(0) {}
+	// !DECL 0x00425450 BEGIN
+	/* 425450 */ // Implicit queue destructor inlines the base destructor.
+	// !DECL 0x00425450 END
 	// !DECL 0x00423ac0 BEGIN
 	/* 423AC0 */ void Clear();
 	// !DECL 0x00423ac0 END
