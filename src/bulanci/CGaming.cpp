@@ -28,6 +28,8 @@
 
 extern CDynPtrArray activePlayers;
 
+uchar DAT_004b372c;
+
 static inline CBulanci* App() { return static_cast<CBulanci*>(DAT_004b3b88); }
 
 const int bulletFrameKeys[16] = {

@@ -17,10 +17,55 @@ extern "C" __declspec(dllimport) BOOL __stdcall GetComputerNameW(wchar_t*, DWORD
 #include "CDSDirectPlay.h"
 #include "CDSDirectXException.h"
 #include "CDSClassRegistry.h"
+#include "CDSStaticTexts.h"
 #include "CGaming.h"
 #include "IDSStream.h"
 #include "_Globals.h"
 #include <string.h>
+
+const GUID DAT_00481a50 = {0x739ecd1d, 0x7ddc, 0x4116, {0x84, 0x44, 0x38, 0xf6, 0x77, 0xcb, 0x32, 0x9f}};
+static const uchar maxAmmoForKind[6] = {5, 4, 4, 1, 4, 2};
+
+unsigned int DAT_004aeb20[256] = {
+    0x00000000, 0x000000ab, 0x0000ab00, 0x0000abab, 0x00ab0000, 0x00ab00ab, 0x00ab5700, 0x00ababab,
+    0x00575757, 0x005757ff, 0x0057ff57, 0x0057ffff, 0x00ff5757, 0x00ff57ff, 0x00ffff57, 0x00ffffff,
+    0x00efefef, 0x00dfdfdf, 0x00d3d3d3, 0x00c3c3c3, 0x00b7b7b7, 0x00ababab, 0x009b9b9b, 0x008f8f8f,
+    0x007f7f7f, 0x00737373, 0x00676767, 0x00575757, 0x004b4b4b, 0x003b3b3b, 0x002f2f2f, 0x00232323,
+    0x00ff0000, 0x00ef0000, 0x00e30000, 0x00d70000, 0x00cb0000, 0x00bf0000, 0x00b30000, 0x00a70000,
+    0x009b0000, 0x008b0000, 0x007f0000, 0x00730000, 0x00670000, 0x005b0000, 0x004f0000, 0x00430000,
+    0x00ffdbdb, 0x00ffbbbb, 0x00ff9f9f, 0x00ff7f7f, 0x00ff5f5f, 0x00ff4343, 0x00ff2323, 0x00ff0000,
+    0x00ffab5f, 0x00ff9b43, 0x00ff8b23, 0x00ff7b00, 0x00e76f00, 0x00cf6300, 0x00b75700, 0x009f4f00,
+    0x00ffffdb, 0x00fbfbb3, 0x00fbf787, 0x00f7f363, 0x00f7ef3b, 0x00efe733, 0x00ebdf2b, 0x00e3d727,
+    0x00dbcb1f, 0x00d3c31b, 0x00cbb713, 0x00c3af0f, 0x00bba70b, 0x00b39b07, 0x00ab9300, 0x00a38b00,
+    0x00d3ff5f, 0x00c7ff43, 0x00b7ff23, 0x00a3ff00, 0x0093e700, 0x0083cf00, 0x0077b700, 0x00639f00,
+    0x00dbffdb, 0x00bfffbb, 0x009fff9f, 0x0083ff7f, 0x0063ff5f, 0x0043ff43, 0x0023ff23, 0x0000ff00,
+    0x0000ff00, 0x0000ef00, 0x0000e300, 0x0000d700, 0x0007cb00, 0x0007bf00, 0x0007b300, 0x0007a700,
+    0x00079b00, 0x00078b00, 0x00077f00, 0x00077300, 0x00076700, 0x00075b00, 0x00074f00, 0x00074300,
+    0x00f3f3fb, 0x00e7e7f7, 0x00dfdff3, 0x00d7d7ef, 0x00cfcfeb, 0x00c7c7e7, 0x00bfbfe3, 0x00b7b7df,
+    0x00afafdb, 0x00a7a7d7, 0x009f9fd3, 0x009797cf, 0x009393cb, 0x008b8bc7, 0x008383c3, 0x007b7bbf,
+    0x007777bb, 0x006f6fb7, 0x006b6bb3, 0x006363af, 0x005f5fab, 0x005757a7, 0x005353a3, 0x004f4f9f,
+    0x0047479b, 0x00434397, 0x003f3f93, 0x003b3b8f, 0x0033338b, 0x002f2f87, 0x002b2b83, 0x0027277f,
+    0x0023237b, 0x00232377, 0x001f1f73, 0x001b1b6f, 0x0017176b, 0x00131367, 0x000f0f63, 0x000f0f5f,
+    0x000b0b5b, 0x00070757, 0x00070757, 0x00070753, 0x0000004f, 0x0000004b, 0x00000047, 0x00000043,
+    0x00ffdbc3, 0x00ffd3b3, 0x00ffcba7, 0x00ffc39b, 0x00ffbb8f, 0x00ffb37f, 0x00ffab73, 0x00ffa367,
+    0x00ff9b57, 0x00ff934b, 0x00ff8b3f, 0x00ff8333, 0x00ff7b23, 0x00ff7317, 0x00ff6b0b, 0x00ff6300,
+    0x00ffebe7, 0x00f7dfd7, 0x00efd3cb, 0x00e7c7bf, 0x00e3bbaf, 0x00dbb3a3, 0x00d3a797, 0x00cb9f8b,
+    0x00c79783, 0x00bf8f77, 0x00b7876f, 0x00b37f63, 0x00ab775b, 0x00a36f53, 0x009b674b, 0x00976343,
+    0x008f5f3f, 0x00875b3b, 0x00835737, 0x007b5333, 0x00734f2f, 0x006b4b2b, 0x00674b27, 0x005f4727,
+    0x00574323, 0x00533b1f, 0x004b3b1b, 0x00433317, 0x003f2f17, 0x00372b13, 0x002f270f, 0x002b230f,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00ffffff,
+};
+
+uint DAT_004aef24[9] = {
+    0x00088d00, 0x00cf5757, 0x009c7157, 0x00d73308, 0x00b3a900,
+    0x00bb64bb, 0x007b7bc0, 0x005f5f5f, 0x00888888
+};
+const char* PTR_DAT_004aef78[3] = { "442", "232", "324" };
 
 // !FUNC 0x0047ba70 BEGIN
 ClassRegEntry gameClass(0x7e0, &DAT_004b7bfc, CGame::CreateObject);
@@ -51,7 +96,7 @@ CDSInterfaceLink gameSubject(&gameClass, &subjectInterface,
 // !FUNC 0x00412490 BEGIN
 /* 412490-41249E 0000E */
 uchar CGame::GetMaxAmmoForKind(uchar kind) const {
-    return DAT_00481a60[kind];
+    return maxAmmoForKind[kind];
 }
 // !FUNC 0x00412490 END
 
@@ -205,8 +250,8 @@ void CGame::OpenNetworkSession() {
             if (config.localPlayerCount < mode) {
                 network = new CDSDirectPlay;
                 switch (config.options[3]) {
-                case 0: network->ConnectLobby(DAT_00486d30, DAT_00481a50); break;
-                case 1: network->ConnectLobby(DAT_00486d40, DAT_00481a50); break;
+                case 0: network->ConnectLobby(DPSPGUID_TCPIP, DAT_00481a50); break;
+                case 1: network->ConnectLobby(DPSPGUID_IPX, DAT_00481a50); break;
                 default: CDSSimpleException::CDSSimpleException_Throw(4, 6);
                 }
                 // The original uses the ANSI DirectPlay interface with the wide name buffer.
@@ -227,10 +272,10 @@ void CGame::OpenNetworkSession() {
                 CTcpIpConfig dialog;
                 DoModalChild(&dialog, false);
                 dialog.CDSView::SaveViewData(&host);
-                network->ConnectTCP(DAT_00486d30, DAT_00481a50, reinterpret_cast<const char*>(host.c_str()), 0);
+                network->ConnectTCP(DPSPGUID_TCPIP, DAT_00481a50, reinterpret_cast<const char*>(host.c_str()), 0);
                 break;
             }
-            case 1: network->ConnectLobby(DAT_00486d40, DAT_00481a50); break;
+            case 1: network->ConnectLobby(DPSPGUID_IPX, DAT_00481a50); break;
             default: CDSSimpleException::CDSSimpleException_Throw(4, 6);
             }
             GUID instance;
@@ -987,8 +1032,279 @@ void CGame::DrainRecordedNetMessages() {
 // !FUNC 0x00415f80 END
 
 // !FUNC 0x00415290 BEGIN
-/* 415290-415E11 00B81 */
-// Network dispatcher at 415290 is declared in CGame.h.
+/* 415290-415EE9 00C59 */
+void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint /* length */) {
+    if (!sender) {
+        struct SystemMessage {
+            uint type, objectType, playerId;
+        };
+        const SystemMessage& event = *reinterpret_cast<const SystemMessage*>(message);
+        switch (event.type) {
+        case 5:
+            OnPlayerDestroyed(event.playerId);
+            break;
+        case 0x31:
+            CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, 0x88770136);
+            break;
+        case 0x101:
+            CDSSimpleException::CDSSimpleException_Throw(2000, 27);
+            break;
+        }
+        return;
+    }
+
+    switch (message[0]) {
+    case 0: {
+        if (config.firstLocalPlayer)
+            break;
+        const JoinMessage& request = *reinterpret_cast<const JoinMessage*>(message);
+        uchar packet[0x4000];
+        RosterHeader& reply = *reinterpret_cast<RosterHeader*>(packet);
+        memset(&reply, 0, sizeof(reply));
+        reply.type = 1;
+        reply.recipient = sender;
+        if (joinedPlayers + request.playerCount <= mode) {
+            CDsString shared[512];
+            int count = 0;
+            const char* source = request.levels;
+            for (int remaining = request.levelCount; remaining--; ) {
+                char path[37];
+                path[36] = 0;
+                memcpy(path, source, 36);
+                CDsString name(CDsShortWideConversion(path).text);
+                for (int i = 0; i < levelNames.count; ++i) {
+                    if (!levelNames.entries[i].Compare(name)) {
+                        shared[count++] = name;
+                        break;
+                    }
+                }
+                source += 36;
+            }
+            if (count) {
+                RebuildLevelList(shared, count);
+                SlotProfile* slot = &slots[slotCount++].settings;
+                slot->firstPlayer = joinedPlayers;
+                slot->playerCount = request.playerCount;
+                slot->profile = request.signature;
+                slot->key = sender;
+                for (uchar i = 0; i < request.playerCount; ++i)
+                    players[joinedPlayers++].slot = slot;
+                for (uchar i = 0; i < joinedPlayers; ++i) {
+                    reply.profiles[i] = players[i].slot->profile;
+                    reply.keys[i] = players[i].slot->key;
+                }
+                uchar* destination = packet + sizeof(reply);
+                for (int i = count; i--; ) {
+                    memcpy(destination, CDsShortNarrowConversion(shared[i].c_str()).text, 36);
+                    destination += 36;
+                }
+                reply.levelCount = count;
+            } else {
+                reply.keys[1] = 2;
+            }
+        } else if (gameType == 2) {
+            reply.keys[1] = 1;
+        }
+        reply.seed = seed;
+        reply.count = joinedPlayers;
+        reply.limit = mode;
+        network->Send(0, packet, sizeof(reply) + reply.levelCount * 36, 1);
+        if (joinedPlayers == mode && gameType == 2)
+            IDSEventHandler::PostEventIfPresent(modalChild, 0x100, 0x8002, 0, 0);
+        break;
+    }
+    case 1: {
+        const RosterHeader& reply = *reinterpret_cast<const RosterHeader*>(message);
+        if (gameType == 1) {
+            if (reply.recipient != config.localPlayerId)
+                break;
+            if (!reply.keys[0]) {
+                switch (reply.keys[1]) {
+                case 0: CDSSimpleException::CDSSimpleException_Throw(2001, 28); break;
+                case 1: CDSSimpleException::CDSSimpleException_Throw(2001, 88); break;
+                case 2: CDSSimpleException::CDSSimpleException_Throw(2001, 89); break;
+                }
+            }
+            gameType = 2;
+        } else if (!reply.keys[0]) {
+            break;
+        }
+        seed = reply.seed;
+        mode = reply.limit;
+        joinedPlayers = reply.count;
+        slotCount = 0;
+        uint lastKey = 0;
+        SlotProfile* slot = 0;
+        for (uchar i = 0; i < joinedPlayers; ++i) {
+            if (lastKey != reply.keys[i]) {
+                slot = &slots[slotCount++].settings;
+                slot->firstPlayer = i;
+                slot->playerCount = 0;
+                slot->key = lastKey = reply.keys[i];
+                slot->profile = reply.profiles[i];
+                if (lastKey == config.localPlayerId)
+                    config.firstLocalPlayer = i;
+            }
+            players[i].slot = slot;
+            ++slot->playerCount;
+        }
+        CDsString shared[512];
+        const uchar* source = message + sizeof(reply);
+        for (int i = 0; i < reply.levelCount; ++i) {
+            char path[37];
+            path[36] = 0;
+            memcpy(path, source, 36);
+            shared[i].Assign(CDsShortWideConversion(path).text);
+            source += 36;
+        }
+        RebuildLevelList(shared, reply.levelCount);
+        if (joinedPlayers == mode) {
+            IDSEventHandler::PostEventIfPresent(modalChild, 0x100, 0x8002, 0, 0);
+            if (!(Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
+                Scheduler_SuspendSlot(0);
+        }
+        break;
+    }
+    case 3: {
+        const ColorMessage& color = *reinterpret_cast<const ColorMessage*>(message);
+        players[color.player].color = color.color;
+        NotifyPlayerColor(color.player, 0, false);
+        break;
+    }
+    case 2: {
+        const RenameMessage& rename = *reinterpret_cast<const RenameMessage*>(message);
+        players[rename.player].name.Assign(rename.name);
+        NotifyPlayerName(rename.player, 0, false);
+        break;
+    }
+    case 4: {
+        const GameTypeMessage& settings = *reinterpret_cast<const GameTypeMessage*>(message);
+        round.gameType = settings.gameType;
+        round.scoreLimits[round.gameType] = settings.value;
+        NotifyGameType(0, false);
+        break;
+    }
+    case 100:
+        round.field19D = message[1];
+        NotifyGameOption(0, false);
+        break;
+    case 5: {
+        const LevelMessage& selected = *reinterpret_cast<const LevelMessage*>(message);
+        level.Assign(CDsShortWideConversion(selected.level).text);
+        selectedLevel = 0;
+        NotifySelectedLevel(0, false);
+        break;
+    }
+    case 6: {
+        const ChatMessage& chat = *reinterpret_cast<const ChatMessage*>(message);
+        CDsString text(chat.text);
+        BroadcastEvent(225, chat.color, reinterpret_cast<uint>(&text), 0);
+        break;
+    }
+    case 7:
+        countdownStep = message[1];
+        NotifyCountdown(false);
+        break;
+    case 8: {
+        slots[message[1]].state = message[2];
+        CDSView* child = modalChild;
+        if (child && AllSlotsHaveState(message[2]))
+            child->PostEvent(0x100, 0x8002, 0, 0);
+        break;
+    }
+    case 9: {
+        const RoundMessage& progress = *reinterpret_cast<const RoundMessage*>(message);
+        BroadcastEvent(227, progress.state, progress.value, 0);
+        break;
+    }
+    case 12:
+        if (gameType == 6)
+            static_cast<CGaming*>(modalChild)->EquipPlayerWeapon(message[1], message[2]);
+        break;
+    case 13:
+        if (gameType == 6) {
+            const PlayerStateMessage& input = *reinterpret_cast<const PlayerStateMessage*>(message);
+            CDSImage::Point position(input.x, input.y);
+            static_cast<CGaming*>(modalChild)->ReceivePlayerState(input.slot, input.state, position);
+        }
+        break;
+    case 14:
+        if (gameType == 6)
+            static_cast<CGaming*>(modalChild)->OnRemotePrimaryAction(message[1]);
+        break;
+    case 15:
+        if (gameType == 6) {
+            const HitMessage& hit = *reinterpret_cast<const HitMessage*>(message);
+            CDSImage::Point position(hit.x, hit.y);
+            static_cast<CGaming*>(modalChild)->ResolvePlayerHit(hit.slot, hit.owner, hit.direction, &position, false);
+        }
+        break;
+    case 16:
+        if (gameType == 6) {
+            const PlayerStateMessage& spawn = *reinterpret_cast<const PlayerStateMessage*>(message);
+            int position[2] = {spawn.x, spawn.y};
+            static_cast<CGaming*>(modalChild)->OnRemoteRespawn(spawn.slot, spawn.state, position);
+        }
+        break;
+    case 17:
+        if (gameType == 6)
+            static_cast<CGaming*>(modalChild)->OnRemoteReload(message[1]);
+        break;
+    case 11:
+        if (gameType == 6)
+            DAT_004b3b8c->PostEvent(0x100, message[1] ? 0x80cc : 0x80cd, 0, 0);
+        break;
+    case 18:
+        if (gameType == 6) {
+            countdown = reinterpret_cast<const CountdownMessage*>(message)->seconds;
+            static_cast<CGaming*>(modalChild)->ShowCountdown(countdown);
+        }
+        break;
+    case 19:
+        if (gameType == 6) {
+            const SpecialPickupSpawnMessage& spawn = *reinterpret_cast<const SpecialPickupSpawnMessage*>(message);
+            CDSImage::Point position(spawn.x, spawn.y);
+            static_cast<CGaming*>(modalChild)->PlaceSpecialPickup(position);
+        }
+        break;
+    case 20:
+        if (gameType == 6)
+            static_cast<CGaming*>(modalChild)->OnRemoteSpecialPickup(message[1]);
+        break;
+    case 24:
+        if (gameType == 6) {
+            const PickupSpawnMessage& spawn = *reinterpret_cast<const PickupSpawnMessage*>(message);
+            CDSImage::Point position(spawn.x, spawn.y);
+            static_cast<CGaming*>(modalChild)->PlaceWorldPickup(spawn.kind, spawn.slot, position);
+        }
+        break;
+    case 25:
+        if (gameType == 6)
+            static_cast<CGaming*>(modalChild)->OnRemotePickup(message[3], message[2], message[1]);
+        break;
+    case 21:
+        if (gameType == 6 && commStream) {
+            const ScriptMessage& script = *reinterpret_cast<const ScriptMessage*>(message);
+            commStream->SetSize(0);
+            commStream->WriteBytes(script.payload, script.size);
+            commStream->Seek(0, 0);
+            static_cast<CGaming*>(modalChild)->ReceiveCustomScriptPayload(commStream);
+        }
+        break;
+    case 10:
+        if (gameType == 6) {
+            slots[message[1]].midGameStatus = message[2];
+            BroadcastEvent(233, message[1], message[2], 0);
+        }
+        break;
+    case 22:
+        SendTeamScoreEvent(message[1], message[2], true);
+        break;
+    case 23:
+        SendOpposingEvent(message[1], message[2], true);
+        break;
+    }
+}
 // !FUNC 0x00415290 END
 
 // !FUNC 0x00415f60 BEGIN
@@ -1073,10 +1389,10 @@ void CGame::OnTimer(uint index) {
             HRESULT result = network->EnumSessions(CSessionList::AppendEnumSession, sessions);
             switch (result) {
             case 0x8877015e: // DPERR_CONNECTING
-                sessions->SetStatus(PTR_PTR_004afbbc[65]);
+                sessions->SetStatus(gameTexts[65]);
                 break;
             case 0:
-                sessions->SetStatus(PTR_PTR_004afbbc[64]);
+                sessions->SetStatus(gameTexts[64]);
                 break;
             default:
                 CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
@@ -1139,7 +1455,7 @@ void CGame::OnTimer(uint index) {
 // !FUNC 0x004137b0 BEGIN
 /* 4137B0-413840 00090 */
 void CGame::ShowConnectingDialog() {
-    CMsgDialog dialog(PTR_PTR_004afbbc[63], 1);
+    CMsgDialog dialog(gameTexts[63], 1);
     DoModalChild(&dialog, true);
 }
 // !FUNC 0x004137b0 END

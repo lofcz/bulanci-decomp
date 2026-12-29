@@ -3,6 +3,8 @@
 #include "CDSApp.h"
 #include "CDSClassRegistry.h"
 
+CDSView* DAT_004b3b94;
+
 // !FUNC 0x0047c690 BEGIN
 ClassRegEntry DAT_004b3bac(23, &DAT_004b7bfc, CDSView::CreateObject);
 // !FUNC 0x0047c690 END

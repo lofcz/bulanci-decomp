@@ -12,6 +12,9 @@
 #include "CStaticText.h"
 #include "CDSBitmap.h"
 #include "CDSClassRegistry.h"
+#include "CDSStaticTexts.h"
+
+int DAT_004af924[4] = { 12, 149, 556, 693 };
 
 // !FUNC 0x0047c200 BEGIN
 ClassRegEntry panelClass(0x7ee, &DAT_004b3bac, CPanel::CreateObject);
@@ -56,7 +59,7 @@ CPanel::CPanel(CGame* owner) {
         CDSView_AddChild(covers[i] = new CBlackView(area), 0);
         covers[i]->SetColor(0x9f9f9f);
         covers[i]->Hide();
-        CDSView_AddChild(statusLabels[i] = new CStaticText(area, PTR_PTR_004afbbc[90], 1, 5, 0x100af), 0);
+        CDSView_AddChild(statusLabels[i] = new CStaticText(area, gameTexts[90], 1, 5, 0x100af), 0);
         statusLabels[i]->CStaticText_SetStyle(&statusColors[0].value, 2);
         statusLabels[i]->customColor = true;
         statusLabels[i]->Hide();
