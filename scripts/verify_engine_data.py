@@ -25,12 +25,16 @@ def load_records():
     return [json.loads(line) for line in MANIFEST.read_text().splitlines() if line.strip()]
 
 
-def literal_address(unit, sym, readonly):
+def literal_address(unit, sym, readonly, previous=None):
     section = unit.sections[sym.section]
     require(section.name == ".rdata" and section.comdat and not section.relocations
             and section.size and not sym.value, "invalid pooled literal")
     if sym.name in POOL:
         return POOL[sym.name]
+    if previous is not None:
+        # VC8 lays out the nonempty scan-code names backwards. "Esc" is
+        # unique, so later one-character names need no guessed bindings.
+        return previous - ((section.size + 3) & ~3)
     base, data = readonly
     first = data.find(section.data)
     while first >= 0 and first % 4:
@@ -114,6 +118,7 @@ def verify_all(passed, objects, reserved=(), *, records=None):
                 "invalid engine symbol range " + name)
         data = bytearray(sec.data[sym.value:end])
         literals = []
+        cursor = None
         count = previous = 0
         for rel in sorted(sec.relocations, key=lambda x: x.offset):
             pos = rel.offset - sym.value
@@ -124,7 +129,9 @@ def verify_all(passed, objects, reserved=(), *, records=None):
             previous = pos + 4
             target = rel.symbol
             if target.name.startswith("??_C@"):
-                value = literal_address(unit, target, readonly)
+                value = literal_address(unit, target, readonly, cursor)
+                if row.get("reverse_pool") and target.name not in POOL:
+                    cursor = value
                 literals.append((value, src, target.name, unit.sections[target.section].data, False))
             elif target.section == sec.index:
                 value = va - sym.value + target.value

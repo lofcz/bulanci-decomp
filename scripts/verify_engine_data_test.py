@@ -12,7 +12,8 @@ class EngineDataTest(unittest.TestCase):
     def setUpClass(cls):
         cls.texts = "src/bulanci/GameTexts.cpp"
         cls.errors = "src/bulanci/CDSDirectXException.cpp"
-        sources = {cls.texts, cls.errors, "src/bulanci/CDSStaticTexts.cpp"}
+        cls.keyboard = "src/bulanci/CKeybShow.cpp"
+        sources = {cls.texts, cls.errors, "src/bulanci/CDSStaticTexts.cpp", cls.keyboard}
         cls.rows = [r for r in load_records() if r["source"] in sources]
         cls.entries = {va: r for va, r in check_matches.submissions().items()
                        if r["source"] in sources}
@@ -31,11 +32,24 @@ class EngineDataTest(unittest.TestCase):
         self.assertEqual(spans[0x4b0670], 53 * 8)
         self.assertEqual(spans[0x47f668], 2)
         self.assertEqual(len(spans), len(result["sections"]))
-        self.assertEqual(result["summary"]["relocations"], 130 + 179)
+        self.assertEqual(result["summary"]["relocations"], 130 + 179 + 256)
         self.assertEqual(result["summary"]["excluded"], 0)
         replay = verify_all(self.entries, self.objects, result["sections"], records=self.rows)
         self.assertEqual(replay["data_bytes"], 0)
         self.assertEqual(replay["summary"]["relocations"], 0)
+
+    def test_scan_codes_use_the_contiguous_literal_pool(self):
+        rows = [r for r in self.rows if r["source"] == self.keyboard]
+        result = verify_all(self.entries, self.objects, records=rows)
+        spans = {r["va"]: r["size"] for r in result["sections"]}
+        self.assertEqual(spans[0x4af368], 1024)
+        self.assertEqual(spans[0x4af768], 12)
+        self.assertEqual(spans[0x4af774], 12)
+        self.assertEqual(spans[0x4af780], 44)
+        self.assertEqual(result["summary"]["relocations"], 256)
+        table = next(r for r in rows if r["symbol"] == "_scanCodeNames")
+        with self.assertRaisesRegex(ValueError, "ambiguous pooled literal"):
+            verify_all(self.entries, self.objects, records=[dict(table, reverse_pool=False)])
 
     def test_anchor_must_be_used_by_passing_code(self):
         entries = self.entries.copy()
