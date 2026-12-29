@@ -5,6 +5,9 @@
 
 class CDSView {
 public:
+	// !DECL 0x0042bf40 BEGIN
+	/* 42BF40 */ uchar UpdateScreenCoordinates(char param_1);
+	// !DECL 0x0042bf40 END
 	// !DECL 0x00403390 BEGIN
 	/* 403390 */ uchar* CDSView_GetClassTable();
 	// !DECL 0x00403390 END
@@ -43,16 +46,16 @@ public:
 	// !DECL 0x0042cf50 END
 
 	// !DECL 0x0042bfc0 BEGIN
-	/* 42BFC0 */ uchar AddChildInternal(uchar param_1, void* param_2);
+	/* 42BFC0 */ void AddChildInternal(CDSView* child, void* param_2);
 	// !DECL 0x0042bfc0 END
 	// !DECL 0x0042c3c0 BEGIN
 	/* 42C3C0 */ uchar EndModal(ushort param_1);
 	// !DECL 0x0042c3c0 END
 	// !DECL 0x0042c990 BEGIN
-	/* 42C990 */ uchar Show(int* param_1);
+	/* 42C990 */ void Show();
 	// !DECL 0x0042c990 END
 	// !DECL 0x0042d0b0 BEGIN
-	/* 42D0B0 */ uchar CDSView_AddChild(uchar param_1, void* param_2);
+	/* 42D0B0 */ void CDSView_AddChild(CDSView* child, void* param_2);
 	// !DECL 0x0042d0b0 END
 
 	// !DECL 0x0042c120 BEGIN

@@ -54,6 +54,6 @@ void* CStaticText::CStaticText_BuildAtAuto(int param_1, uint param_2, uint param
 
 // !FUNC 0x00406ba0 BEGIN
 /* 406BA0-406CBD 0011D */
-void* CStaticText::CStaticText_BuildAt(uint param_1, uint param_2, int param_3, uint param_4, uint param_5, uint param_6, uint param_7, uint param_8) { STUB_BODY(); return 0; }
+void* CStaticText::CStaticText_BuildAt(uint param_1, uint param_2, int param_3, uint param_4, CBulanci param_5, uint param_6, uint param_7, uint param_8) { STUB_BODY(); return 0; }
 // !FUNC 0x00406ba0 END
 

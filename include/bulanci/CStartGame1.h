@@ -61,13 +61,4 @@ public:
 	/* 40A9F0 */ uchar OnLocalPlayersChange(void* param_1);
 	// !DECL 0x0040a9f0 END
 };
-
-
-class CRadio {
-public:
-	// !DECL 0x00403d20 BEGIN
-	/* 403D20 */ uchar SetItemDisabled(int param_1, char param_2);
-	// !DECL 0x00403d20 END
-};
-
 #endif

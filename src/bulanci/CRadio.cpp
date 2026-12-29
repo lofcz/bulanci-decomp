@@ -1,5 +1,10 @@
 #include "CRadio.h"
 
+// !FUNC 0x00403d20 BEGIN
+/* 403D20-403D52 00032 */
+uchar CRadio::SetItemDisabled(int param_1, char param_2) { STUB_BODY(); return 0; }
+// !FUNC 0x00403d20 END
+
 // !FUNC 0x00402fb0 BEGIN
 /* 402FB0-403009 00059 */
 void CRadio::CRadio_OnMouseDown(uint param_1, short param_2) { STUB_BODY(); }

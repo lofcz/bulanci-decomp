@@ -62,25 +62,30 @@ void CDSView::CDSView_dtor(uchar param_1, uint param_2) { STUB_BODY(); }
 void CDSView::CDSView_OnLButtonDownAcquireFocus() { STUB_BODY(); }
 // !FUNC 0x0042cf50 END
 
+// !FUNC 0x0042bf40 BEGIN
+/* 42BF40-42BFB9 00079 */
+uchar CDSView::UpdateScreenCoordinates(char param_1) { STUB_BODY(); return 0; }
+// !FUNC 0x0042bf40 END
+
 // !FUNC 0x0042bfc0 BEGIN
 /* 42BFC0-42BFF6 00036 */
-uchar _Globals::CDSView::AddChildInternal(uchar param_1, void* param_2) { STUB_BODY(); return 0; }
+void CDSView::AddChildInternal(CDSView* child, void* param_2) { STUB_BODY(); }
 // !FUNC 0x0042bfc0 END
 
 // !FUNC 0x0042c3c0 BEGIN
 /* 42C3C0-42C3D2 00012 */
-uchar _Globals::CDSView::EndModal(ushort param_1) { STUB_BODY(); return 0; }
+uchar CDSView::EndModal(ushort param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042c3c0 END
 
 // !FUNC 0x0042c990 BEGIN
 /* 42C990-42C9E2 00052 */
-uchar _Globals::CDSView::Show(int* param_1) { STUB_BODY(); return 0; }
+void CDSView::Show() { STUB_BODY(); }
 // !FUNC 0x0042c990 END
 
 
 // !FUNC 0x0042d0b0 BEGIN
 /* 42D0B0-42D156 000A6 */
-uchar CDSView::CDSView_AddChild(uchar param_1, void* param_2) { STUB_BODY(); return 0; }
+void CDSView::CDSView_AddChild(CDSView* child, void* param_2) { STUB_BODY(); }
 // !FUNC 0x0042d0b0 END
 
 // !FUNC 0x0042c120 BEGIN

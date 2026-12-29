@@ -5,6 +5,9 @@
 
 class CRadio {
 public:
+	// !DECL 0x00403d20 BEGIN
+	/* 403D20 */ uchar SetItemDisabled(int param_1, char param_2);
+	// !DECL 0x00403d20 END
 	// !DECL 0x00402fb0 BEGIN
 	/* 402FB0 */ void CRadio_OnMouseDown(uint param_1, short param_2);
 	// !DECL 0x00402fb0 END

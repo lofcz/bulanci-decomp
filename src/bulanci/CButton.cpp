@@ -69,6 +69,6 @@ void* CButton::CButton_vDtor(uchar param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x004087f0 BEGIN
 /* 4087F0-4089BC 001CC */
-uint* CButton::CButton_BuildAt(int param_1, ushort param_2, uchar param_3, uint param_4, uint param_5, uint param_6, uint* param_7) { STUB_BODY(); return 0; }
+uint* CButton::CButton_BuildAt(int param_1, ushort param_2, CBulanci param_3, uint param_4, uint param_5, uint param_6, uint* param_7) { STUB_BODY(); return 0; }
 // !FUNC 0x004087f0 END
 

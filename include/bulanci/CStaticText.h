@@ -38,7 +38,7 @@ public:
 	/* 406A50 */ void* CStaticText_BuildAtAuto(int param_1, uint param_2, uint param_3, uint param_4, uint param_5);
 	// !DECL 0x00406a50 END
 	// !DECL 0x00406ba0 BEGIN
-	/* 406BA0 */ void* CStaticText_BuildAt(uint param_1, uint param_2, int param_3, uint param_4, uint param_5, uint param_6, uint param_7, uint param_8);
+	/* 406BA0 */ void* CStaticText_BuildAt(uint param_1, uint param_2, int param_3, uint param_4, CBulanci param_5, uint param_6, uint param_7, uint param_8);
 	// !DECL 0x00406ba0 END
 
 	CStaticText(RECT rect, CBulanci text, uint param_6, uint param_7, uint param_8, uint param_9) {
