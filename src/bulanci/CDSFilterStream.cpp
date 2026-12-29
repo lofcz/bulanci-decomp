@@ -59,7 +59,7 @@ CDsString CDSFilterStream::GetStreamName() {
 
 // !FUNC 0x00430400 BEGIN
 /* 430400-43041A 0001A */
-__declspec(noinline) void CDSFilterStream::CDSFilterStream_ReleaseInnerStream() {
+void CDSFilterStream::CDSFilterStream_ReleaseInnerStream() {
     if (source)
         source->Release();
     source = 0;

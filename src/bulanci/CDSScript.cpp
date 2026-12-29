@@ -18,36 +18,64 @@ int CDSScript::OpArgCount(CDSScript* script) {
 
 // !FUNC 0x004382d0 BEGIN
 /* 4382D0-4382DA 0000A */
-__declspec(noinline) int CDSScript::SetBytecodeIP(int offset) {
+int CDSScript::SetBytecodeIP(int offset) {
     return pc = offset;
 }
 // !FUNC 0x004382d0 END
 
 // !FUNC 0x004382e0 BEGIN
 /* 4382E0-4382ED 0000D */
-__declspec(noinline) int CDSScript::GetGlobalVar(int index) {
+int CDSScript::GetGlobalVar(int index) {
     return globals[index];
 }
 // !FUNC 0x004382e0 END
 
 // !FUNC 0x004382f0 BEGIN
 /* 4382F0-438301 00011 */
-__declspec(noinline) void CDSScript::SetGlobalVar(int index, int value) {
+void CDSScript::SetGlobalVar(int index, int value) {
     globals[index] = value;
 }
 // !FUNC 0x004382f0 END
 
 // !FUNC 0x00438310 BEGIN
 /* 438310-43833E 0002E */
-__declspec(noinline) void CDSScript::CDSScript_InstallOpcodeTable(int first, Opcode* table, int count) {
-    Runtime::MSVCRT::_memcpy(opcodes + first, table, count * sizeof(Opcode));
+void CDSScript::CDSScript_InstallOpcodeTable(int first, Opcode* table, int count) {
+    memcpy(opcodes + first, table, count * sizeof(Opcode));
     opcodeCount += count;
 }
 // !FUNC 0x00438310 END
 
+// !FUNC 0x00438340 BEGIN
+/* 438340-438343 00003 */
+// Shared with other empty one-argument callbacks in the executable.
+void CDSScript::Serialize(IDSStream*) {}
+// !FUNC 0x00438340 END
+
+// !FUNC 0x00438e40 BEGIN
+/* 438E40-438F10 000D0 */
+void CDSScript::Deserialize(IDSStream* stream) {
+    stream->ReadBytes(&bytecodeSize, sizeof(bytecodeSize));
+    stream->ReadBytes(&exportCount, sizeof(exportCount));
+    stream->ReadBytes(&globalCount, sizeof(globalCount));
+    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
+    uint size = bytecodeSize;
+    if (bytecode)
+        allocator->Runtime_Free(bytecode);
+    bytecode = 0;
+    bytecode = static_cast<uchar*>(allocator->Runtime_MallocOrThrow(size));
+    if (exportCount)
+        exports = static_cast<uint*>(allocator->Runtime_MallocOrThrow(exportCount * sizeof(uint)));
+    if (globalCount)
+        globals = static_cast<int*>(allocator->Runtime_MallocOrThrow(globalCount * sizeof(int)));
+    stream->ReadBytes(bytecode, bytecodeSize);
+    if (exportCount)
+        stream->ReadBytes(exports, exportCount * sizeof(uint));
+}
+// !FUNC 0x00438e40 END
+
 // !FUNC 0x00438350 BEGIN
 /* 438350-438360 00010 */
-__declspec(noinline) int CDSScript::ReadI32() {
+int CDSScript::ReadI32() {
     int value = *reinterpret_cast<const int*>(bytecode + pc);
     pc += sizeof(int);
     return value;
@@ -56,7 +84,7 @@ __declspec(noinline) int CDSScript::ReadI32() {
 
 // !FUNC 0x00438360 BEGIN
 /* 438360-438371 00011 */
-__declspec(noinline) ushort CDSScript::ReadU16() {
+ushort CDSScript::ReadU16() {
     ushort value = *reinterpret_cast<const ushort*>(bytecode + pc);
     pc += sizeof(ushort);
     return value;
@@ -65,7 +93,7 @@ __declspec(noinline) ushort CDSScript::ReadU16() {
 
 // !FUNC 0x00438380 BEGIN
 /* 438380-438390 00010 */
-__declspec(noinline) uchar CDSScript::ReadU8() {
+uchar CDSScript::ReadU8() {
     uint offset = pc++;
     return bytecode[offset];
 }
@@ -73,7 +101,7 @@ __declspec(noinline) uchar CDSScript::ReadU8() {
 
 // !FUNC 0x00438390 BEGIN
 /* 438390-4383D5 00045 */
-void* CDSScript::ctor(void* param_1) { STUB_BODY(); return 0; }
+CDSScript::CDSScript() { STUB_BODY(); }
 // !FUNC 0x00438390 END
 
 // !FUNC 0x004383e0 BEGIN
@@ -85,12 +113,12 @@ uchar* CDSScript::CDSScript_GetTypeInfo() {
 
 // !FUNC 0x004383f0 BEGIN
 /* 4383F0-4383F8 00008 */
-uchar CDSScript::CDSScript_AdjustOffsetDtor(uchar param_1) { STUB_BODY(); return 0; }
+void* CDSScript::CDSScript_AdjustOffsetDtor(uchar flags) { STUB_BODY(); return 0; }
 // !FUNC 0x004383f0 END
 
 // !FUNC 0x00438400 BEGIN
 /* 438400-43848F 0008F */
-void CDSScript::CDSScript_dtor(void* param_1) { STUB_BODY(); }
+void CDSScript::CDSScript_dtor() { STUB_BODY(); }
 // !FUNC 0x00438400 END
 
 // !FUNC 0x00438490 BEGIN
@@ -102,7 +130,7 @@ int CDSScript::OpIntConst(CDSScript* script) {
 
 // !FUNC 0x004384c0 BEGIN
 /* 4384C0-4384D7 00017 */
-__declspec(noinline) int CDSScript::ReadSubExpr() {
+int CDSScript::ReadSubExpr() {
     uint opcode = ReadU8();
     return opcodes[opcode](this);
 }
@@ -348,7 +376,7 @@ int CDSScript::OpStrDup(CDSScript* script) {
     if (value) {
         size_t bytes = (wcslen(value) + 1) * sizeof(wchar_t);
         void* copy = reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_MallocOrThrow(bytes);
-        Runtime::MSVCRT::_memcpy(copy, value, bytes);
+        memcpy(copy, value, bytes);
         return reinterpret_cast<int>(copy);
     }
     return 0;
@@ -523,7 +551,7 @@ int CDSScript::Run(uint target, int argumentCount, int* args) {
     if (total)
         current.slots = static_cast<int*>(_alloca(total * sizeof(int)));
     if (argumentCount)
-        Runtime::MSVCRT::_memcpy(current.slots + current.localCount, args, argumentCount * sizeof(int));
+        memcpy(current.slots + current.localCount, args, argumentCount * sizeof(int));
     current.previous = frame;
     frame = &current;
     try {
@@ -559,6 +587,6 @@ int CDSScript::CallExport(int index, int argumentCount, int* args) {
 
 // !FUNC 0x00438c90 BEGIN
 /* 438C90-438CAE 0001E */
-void* CDSScript::CDSScript_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
+void* CDSScript::CDSScript_ScalarDeletingDtor(uchar flags) { STUB_BODY(); return 0; }
 // !FUNC 0x00438c90 END
 

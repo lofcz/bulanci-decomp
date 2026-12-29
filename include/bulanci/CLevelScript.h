@@ -56,9 +56,6 @@ public:
 	// !DECL 0x00422770 BEGIN
 	/* 422770 */ uchar CDSChain_AdjustThisOffset_ThisMinus434(int param_1);
 	// !DECL 0x00422770 END
-	// !DECL 0x00438e40 BEGIN
-	/* 438E40 */ uchar CLevelScript_Serialize(int* param_1);
-	// !DECL 0x00438e40 END
 
 	// !DECL 0x00416ab0 BEGIN
 	/* 416AB0 */ static int CLevelScriptOpExt_SetActive(CDSScript* param_1);

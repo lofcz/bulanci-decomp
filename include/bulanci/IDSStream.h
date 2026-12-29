@@ -6,7 +6,8 @@
 
 // The same stream slots are present on the memory, compression and filter
 // streams at 0x4803dc, 0x480594 and 0x4870fc respectively.
-class IDSStream : public IDSInterface {
+// The type descriptor at 0x4ae29c belongs only to derived class hierarchies.
+class __declspec(novtable) IDSStream : public IDSInterface {
 public:
     enum { Closed = 0x20 };
     uint flags;

@@ -104,10 +104,6 @@ uchar CLevelScript::CLevelScript_ReleaseChild(int param_1) { STUB_BODY(); return
 uchar CLevelScript::CDSChain_AdjustThisOffset_ThisMinus434(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00422770 END
 
-// !FUNC 0x00438e40 BEGIN
-/* 438E40-438F10 000D0 */
-uchar CLevelScript::CLevelScript_Serialize(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00438e40 END
 
 // !FUNC 0x00416ab0 BEGIN
 /* 416AB0-416AD3 00023 */

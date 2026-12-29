@@ -3,8 +3,8 @@
 
 #include "CDSObject.h"
 
-// The common interface slots return the owning object before releasing it.
-class IDSInterface {
+// Type descriptors 0x4ae22c and 0x4ae280 have no standalone vtables.
+class __declspec(novtable) IDSInterface {
 public:
     virtual uchar* GetInterfaceTypeInfo() = 0;
     virtual CDSObject* GetOwner() = 0;
@@ -12,7 +12,7 @@ public:
     virtual ~IDSInterface() = 0;
 };
 
-class IDSReferenced : public IDSInterface {
+class __declspec(novtable) IDSReferenced : public IDSInterface {
 public:
     int refCount;
 

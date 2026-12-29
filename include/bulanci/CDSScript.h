@@ -1,9 +1,9 @@
 #ifndef _C_D_S_SCRIPT
 #define _C_D_S_SCRIPT
 
-#include <globals.h>
+#include "IDSStreamable.h"
 
-class CDSScript {
+class CDSScript : public CDSObject::VirtualBase, public IDSStreamable {
 	struct Frame {
 		uint savedPc;
 		int localCount;
@@ -14,12 +14,10 @@ class CDSScript {
 	};
 	typedef int (__cdecl *Opcode)(CDSScript*);
 
-	void* vftable;
-	void* chainedVftable;
 	uint pc;
-	uint reserved0c;
-	const uchar* bytecode;
-	uint reserved14;
+	uint bytecodeSize;
+	uchar* bytecode;
+	uint globalCount;
 	int* globals;
 	int exportCount;
 	uint* exports;
@@ -44,6 +42,12 @@ public:
 	// !DECL 0x00438310 BEGIN
 	/* 438310 */ void CDSScript_InstallOpcodeTable(int first, Opcode* table, int count);
 	// !DECL 0x00438310 END
+	// !DECL 0x00438340 BEGIN
+	/* 438340 */ virtual void Serialize(IDSStream* stream);
+	// !DECL 0x00438340 END
+	// !DECL 0x00438e40 BEGIN
+	/* 438E40 */ virtual void Deserialize(IDSStream* stream);
+	// !DECL 0x00438e40 END
 	// !DECL 0x00438350 BEGIN
 	/* 438350 */ int ReadI32();
 	// !DECL 0x00438350 END
@@ -54,16 +58,16 @@ public:
 	/* 438380 */ uchar ReadU8();
 	// !DECL 0x00438380 END
 	// !DECL 0x00438390 BEGIN
-	/* 438390 */ void* ctor(void* param_1);
+	/* 438390 */ CDSScript();
 	// !DECL 0x00438390 END
 	// !DECL 0x004383e0 BEGIN
 	/* 4383E0 */ uchar* CDSScript_GetTypeInfo();
 	// !DECL 0x004383e0 END
 	// !DECL 0x004383f0 BEGIN
-	/* 4383F0 */ uchar CDSScript_AdjustOffsetDtor(uchar param_1);
+	/* 4383F0 */ void* CDSScript_AdjustOffsetDtor(uchar flags);
 	// !DECL 0x004383f0 END
 	// !DECL 0x00438400 BEGIN
-	/* 438400 */ void CDSScript_dtor(void* param_1);
+	/* 438400 */ void CDSScript_dtor();
 	// !DECL 0x00438400 END
 	// !DECL 0x00438490 BEGIN
 	/* 438490 */ static int OpIntConst(CDSScript* script);
@@ -201,7 +205,7 @@ public:
 	/* 438C40 */ int CallExport(int index, int argumentCount, int* args);
 	// !DECL 0x00438c40 END
 	// !DECL 0x00438c90 BEGIN
-	/* 438C90 */ void* CDSScript_ScalarDeletingDtor(uchar param_1);
+	/* 438C90 */ void* CDSScript_ScalarDeletingDtor(uchar flags);
 	// !DECL 0x00438c90 END
 };
 
