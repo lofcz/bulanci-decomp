@@ -11,6 +11,7 @@ from this directory to check the sources and the separate build patches.
 | [libmad 0.15.1b](https://deb.debian.org/debian/pool/main/libm/libmad/libmad_0.15.1b.orig.tar.gz) | `bbfac3ed6bfbc2823d3775ebb931087371e142bb0e9bb1bee51a76a6e0078690` | Portable 64-bit multiplication, full Q28 window, byte-sized Huffman fields and a size argument on the unused timer formatter |
 
 This software is based in part on the work of the Independent JPEG Group.
-The patches in `patches/` apply only to build copies. The executable verifies
-the listed sections. The exact upstream revisions and unused APIs cannot be
-determined from those sections alone.
+The JPEG defaults in `jcparam.c` declare chroma tables before luma and AC
+before DC, preserving the original values and the game's linked table order.
+The patches in `patches/` apply only to temporary build copies. The matched
+sections alone cannot identify exact upstream revisions or unused APIs.
