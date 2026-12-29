@@ -48,7 +48,6 @@ struct _tiddata;
 struct threadlocaleinfostruct;
 struct threadmbcinfostruct;
 struct _IMAGE_SECTION_HEADER;
-typedef void (*_onexit_t)(void);
 typedef int (*_PHNDLR)(int);
 
 struct RECT {

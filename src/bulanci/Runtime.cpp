@@ -282,10 +282,6 @@ int Runtime::MSVCRT::_get_errno_from_oserr(ulong param_1) { STUB_BODY(); return 
 int* Runtime::MSVCRT::_errno() { STUB_BODY(); return 0; }
 // !FUNC 0x004497db END
 
-// !FUNC 0x004497ee BEGIN
-/* 4497EE-449801 00013 */
-ulong* Runtime::MSVCRT::_doserrno() { STUB_BODY(); return 0; }
-// !FUNC 0x004497ee END
 
 // !FUNC 0x00449801 BEGIN
 /* 449801-44981F 0001E */

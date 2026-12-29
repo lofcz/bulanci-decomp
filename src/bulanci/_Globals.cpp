@@ -8,16 +8,18 @@
 #include "CDSStreamException.h"
 #include "CBulanci.h"
 #include <stddef.h>
+#include <stdlib.h>
+
+// !FUNC 0x0040ace0 BEGIN
+int _Globals::RandomRange(int lower, int upper) {
+    return lower + rand() * (upper - lower + 1) / (RAND_MAX + 1);
+}
+// !FUNC 0x0040ace0 END
 
 // !FUNC 0x0040ad10 BEGIN
 /* 40AD10-40AD18 00008 */
 uchar _Globals::Unwind_CDSVideoPlayer_TM(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0040ad10 END
-
-// !FUNC 0x004125f0 BEGIN
-/* 4125F0-412631 00041 */
-bool _Globals::CGame_AllSlotsHaveState(char param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004125f0 END
 
 
 // !FUNC 0x004140fa BEGIN
@@ -29,16 +31,6 @@ uchar _Globals::Catch_004140fa() { STUB_BODY(); return 0; }
 /* 41415E-41416F 00011 */
 uchar _Globals::Catch_0041415e() { STUB_BODY(); return 0; }
 // !FUNC 0x0041415e END
-
-// !FUNC 0x004174a0 BEGIN
-/* 4174A0-4174FA 0005A */
-uint _Globals::CBulanek_CanDispatchPlayerAction(int param_1, char param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x004174a0 END
-
-// !FUNC 0x00417950 BEGIN
-/* 417950-417995 00045 */
-void _Globals::TriggerSoundEffect(int sound, uchar kind, const RECT* bounds) { STUB_BODY(); }
-// !FUNC 0x00417950 END
 
 // !FUNC 0x00418bbc BEGIN
 /* 418BBC-418BC2 00006 */
@@ -61,8 +53,6 @@ int _Globals::ComputeSpatialPan(const RECT* bounds) {
     return center * 3000 / 800 - 1500;
 }
 // !FUNC 0x00422500 END
-
-
 
 // !FUNC 0x00430270 BEGIN
 /* 430270-4302DE 0006E */
@@ -141,9 +131,6 @@ uint _Globals::CDSGZipStream_Compress_static(void* output, const void* input,
     return result;
 }
 // !FUNC 0x00434ee0 END
-
-
-
 
 // !FUNC 0x0043ce50 BEGIN
 /* 43CE50-43CF01 000B1 */
@@ -729,8 +716,6 @@ void* _Globals::OperatorNewWithBadAlloc(size_t param_1) { STUB_BODY(); return 0;
 /* 447E6C-447E72 00006 */
 uchar _Globals::_onexit_unlock8_epilog() { STUB_BODY(); return 0; }
 // !FUNC 0x00447e6c END
-
-
 
 // !FUNC 0x004489d1 BEGIN
 /* 4489D1-448A04 00033 */
@@ -6137,10 +6122,6 @@ uchar _Globals::Unwind_0047af68() { STUB_BODY(); return 0; }
 uchar _Globals::Unwind_0047afb0() { STUB_BODY(); return 0; }
 // !FUNC 0x0047afb0 END
 
-// !FUNC 0x0042f590 BEGIN
-/* 42F590-42F5B5 00025 */
-uint _Globals::CDSView_PostMessage_NullSafe(void* param_1, ushort param_2, ushort param_3, uint param_4, uint param_5) { STUB_BODY(); return 0; }
-// !FUNC 0x0042f590 END
 
 // !FUNC 0x0043df90 BEGIN
 /* 43DF90-43E032 000A2 */

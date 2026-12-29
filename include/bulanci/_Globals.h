@@ -2,6 +2,7 @@
 #define __GLOBALS
 
 #include <globals.h>
+#include <stdlib.h>
 #include "CDsString.h"
 
 /* Forward declarations of types referenced by parameter / return
@@ -10,9 +11,6 @@
 struct EHExceptionRecord;
 struct EHRegistrationNode;
 struct _CONTEXT;
-struct _CRT_DOUBLE;
-struct _CRT_FLOAT;
-struct _LDBL12;
 struct FILE;
 struct localeinfo_struct;
 
@@ -21,21 +19,18 @@ public:
 	// !DECL 0x00402f40 BEGIN
 	/* 402F40 */ static int WidgetStateFlags_ToTintColor(ushort flags);
 	// !DECL 0x00402f40 END
+	// !DECL 0x0040ace0 BEGIN
+	static int RandomRange(int lower, int upper);
+	// !DECL 0x0040ace0 END
 	// !DECL 0x0040ad10 BEGIN
 	/* 40AD10 */ uchar Unwind_CDSVideoPlayer_TM(int param_1);
 	// !DECL 0x0040ad10 END
-	// !DECL 0x004125f0 BEGIN
-	/* 4125F0 */ bool CGame_AllSlotsHaveState(char param_1);
-	// !DECL 0x004125f0 END
 	// !DECL 0x004140fa BEGIN
 	/* 4140FA */ uchar Catch_004140fa();
 	// !DECL 0x004140fa END
 	// !DECL 0x0041415e BEGIN
 	/* 41415E */ uchar Catch_0041415e();
 	// !DECL 0x0041415e END
-	// !DECL 0x004174a0 BEGIN
-	/* 4174A0 */ uint CBulanek_CanDispatchPlayerAction(int param_1, char param_2);
-	// !DECL 0x004174a0 END
 	// !DECL 0x00417950 BEGIN
 	/* 417950 */ static void TriggerSoundEffect(int sound, uchar kind, const RECT* bounds);
 	// !DECL 0x00417950 END
@@ -3640,9 +3635,6 @@ public:
 	/* 47AFB0 */ uchar Unwind_0047afb0();
 	// !DECL 0x0047afb0 END
 
-	// !DECL 0x0042f590 BEGIN
-	/* 42F590 */ static uint CDSView_PostMessage_NullSafe(void* param_1, ushort param_2, ushort param_3, uint param_4, uint param_5);
-	// !DECL 0x0042f590 END
 	// !DECL 0x0043df90 BEGIN
 	/* 43DF90 */ static uchar BlitOpaque_BGR24_to_BGR24(int* param_1, int* param_2, int param_3, int param_4, int param_5, int param_6);
 	// !DECL 0x0043df90 END

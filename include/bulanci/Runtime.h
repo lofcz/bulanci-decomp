@@ -2,6 +2,7 @@
 #define _RUNTIME
 
 #include <globals.h>
+#include <stdlib.h>
 
 /* Forward declarations of types referenced by parameter / return
  * positions but not (yet) defined in this project. Stubs only use
@@ -12,7 +13,6 @@ struct FILE;
 struct LONG;
 struct _CONTEXT;
 struct _EXCEPTION_POINTERS;
-struct _LDBL12;
 struct _StartAddress;
 struct _func_3814;
 struct _func_void_void_ptr;
@@ -24,7 +24,6 @@ struct _tiddata;
 struct threadlocaleinfostruct;
 struct threadmbcinfostruct;
 struct _IMAGE_SECTION_HEADER;
-typedef void (*_onexit_t)(void);
 typedef int (*_PHNDLR)(int);
 
 // VC8 links the two private sorting helpers with the public C entry point.
@@ -226,9 +225,6 @@ public:
 	// !DECL 0x004497db BEGIN
 	/* 4497DB */ static int* _errno();
 	// !DECL 0x004497db END
-	// !DECL 0x004497ee BEGIN
-	/* 4497EE */ static ulong* _doserrno();
-	// !DECL 0x004497ee END
 	// !DECL 0x00449801 BEGIN
 	/* 449801 */ static void _dosmaperr(ulong param_1);
 	// !DECL 0x00449801 END
