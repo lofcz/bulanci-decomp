@@ -3,6 +3,7 @@
 
 #include "CDSChained.h"
 #include "CDsString.h"
+#include "ViewRect.h"
 
 class CScoreItem : public CDSChained {
     friend class CLevelScore;
@@ -36,6 +37,12 @@ public:
 	// !DECL 0x00409080 BEGIN
 	/* 409080 */ int Matches(const CScoreItem& other) const;
 	// !DECL 0x00409080 END
+    // !DECL 0x004096d0 BEGIN
+    void AddScoreLabel(CDSView* parent, const int* columns, ViewRect& rect, const CDsString& text, bool highlighted, bool alternateFont);
+    // !DECL 0x004096d0 END
+    // !DECL 0x00409bc0 BEGIN
+    void RenderHighScoreRow(CDSView* parent, const int* columns, ViewRect& rect, int rank, bool highlighted);
+    // !DECL 0x00409bc0 END
 };
 
 #endif

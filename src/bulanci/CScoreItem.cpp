@@ -1,5 +1,6 @@
 #include "CScoreItem.h"
 #include "IDSStream.h"
+#include "CStaticText.h"
 
 // !FUNC 0x00408f50 BEGIN
 /* 408F50-408F84 00034 */
@@ -54,3 +55,28 @@ CScoreItem* CScoreItem::CreateObject() {
     return new CScoreItem;
 }
 // !FUNC 0x00409a60 END
+
+// !FUNC 0x004096d0 BEGIN
+void CScoreItem::AddScoreLabel(CDSView* parent, const int* columns, ViewRect& rect, const CDsString& text, bool highlighted, bool alternateFont) {
+    int options = 4;
+    if (alternateFont)
+        options = 5;
+    rect.topLeft.x = 330 + columns[0];
+    rect.bottomRight.x = 330 + columns[1];
+    CStaticText* label = new CStaticText(rect, text, 1, options, 0x100af);
+    if (highlighted)
+        label->customColor = true;
+    parent->CDSView_AddChild(label, 0);
+}
+// !FUNC 0x004096d0 END
+
+// !FUNC 0x00409bc0 BEGIN
+void CScoreItem::RenderHighScoreRow(CDSView* parent, const int* columns, ViewRect& rect, int rank, bool highlighted) {
+    CDsString text;
+    AddScoreLabel(parent, columns, rect, text.Assign(rank), highlighted, true);
+    AddScoreLabel(parent, columns + 2, rect, name, highlighted, false);
+    AddScoreLabel(parent, columns + 4, rect, text.Assign(kills), highlighted, true);
+    AddScoreLabel(parent, columns + 6, rect, text.Assign(deaths), highlighted, true);
+    AddScoreLabel(parent, columns + 8, rect, text.Assign(kills - deaths), highlighted, true);
+}
+// !FUNC 0x00409bc0 END
