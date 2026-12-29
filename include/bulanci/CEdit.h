@@ -21,6 +21,7 @@ protected:
     ViewRect caretBounds;
     int caretPosition;
 public:
+    const CDsString& Text() const { return text; }
 	// !DECL 0x00403150 BEGIN
 	/* 403150 */ virtual void OnTimer(uint index);
 	// !DECL 0x00403150 END
