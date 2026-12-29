@@ -1,6 +1,6 @@
 """Compile a unit with VC8 and compare a contiguous function to the original PE.
 
-python scripts/match_leaf.py 0x401050 7 src/bulanci/CMenu.cpp --symbol '?CMenu_GetAppSubstruct@CMenu@@QAEHXZ'
+python scripts/match_leaf.py 0x422500 65 src/bulanci/_Globals.cpp --symbol '?ComputeSpatialPan@_Globals@@SAHPBURECT@@@Z'
 
 Use the reviewed VA and byte count. Omit --symbol for single-function units.
 Pass --bind _name=0xVA for each referenced symbol, including import slots.
@@ -50,6 +50,27 @@ def winpath(path):
     return str(path) if os.name == "nt" else "Z:" + str(path).replace("/", "\\")
 
 
+def compiler_flags(unit, inline_level=None):
+    # /EHsc drops a string unwind state across a C call in the file
+    # stream destructor. /EHs retains the original handler.
+    exceptions = "/EHs" if unit == "CDSFileStream" else "/EHsc"
+    flags = ["/O2", "/GR", exceptions, "/Gy", "/Z7", "/W3"]
+    # Automatic inlining erases calls retained in the PE. Recheck both
+    # modes on complete units with inline_audit.py when ownership changes.
+    if unit and inline_level is None:
+        inline_level = 1
+    if inline_level is not None:
+        if inline_level not in (0, 1, 2):
+            raise ValueError("invalid inline level")
+        flags.append(f"/Ob{inline_level}")
+    # CMOVE at 0x42f290 and CMOVG at 0x407689 require an SSE target.
+    # The memory queue uses longer branch sequences in five operations.
+    if unit in {"CBulanek", "CColorSwitch", "CDSChain", "CDSImage", "CDSUpdatedItem",
+                "CDSVideoPlayer", "CDSView", "CDSWorkingThread", "CGame", "CGaming", "CRadio"}:
+        flags.append("/arch:SSE")
+    return flags
+
+
 def compile_unit(source, *, log=None, inline_level=None, dependencies=False):
     # /Gy gives each function a section. /Z7 avoids shared PDB writes.
     tools = MAIN_REPO_ROOT / "tools"
@@ -63,35 +84,8 @@ def compile_unit(source, *, log=None, inline_level=None, dependencies=False):
         obj = Path(work) / "unit.obj"
         cmd = [] if os.name == "nt" else ["wine"]
         engine = source.resolve().parent == ROOT / "src/bulanci"
-        # The file stream destructor preserves a string unwind state across
-        # a C call. /EHsc removes it, shortening the function by five bytes.
-        exceptions = "/EHs" if engine and source.stem == "CDSFileStream" else "/EHsc"
-        cmd += [str(tools / "msvc8/Bin/cl.exe"), "/nologo", "/c", "/O2",
-                "/GR", exceptions, "/Gy", "/Z7", "/W3", "/Fo" + winpath(obj)]
-        if engine:
-            # /Ob1 retains direct calls in the scheduler, actor (0x419560),
-            # scrollbar (0x403a80), view (0x42d040) and memory queue.
-            if inline_level is None and source.stem in {
-                "CAdvertising", "CAnim", "CBulPicture", "CBulanek", "CColorSwitch",
-                "CDSBitmap", "CDSChain", "CDSDirectPlay", "CDSDirectPlaySender",
-                "CDSEasyMemStream", "CDSFileStream", "CDSFilterStream", "CDSGZipStream", "CDSImage",
-                "CDSMemQueue", "CDSQueue", "CDSQueueStream", "CDSRect", "CDSResInfo", "CDSSafeStream", "CDSScript",
-                "CDSUpdatedItem", "CDSVideoPlayer", "CDSView", "CDSWorkingThread",
-                "CDynPtrArray", "CGame", "CGaming", "CGunMouse", "CListViewer",
-                "CRadio", "CScrollBar", "CStartGame1", "CSwitch", "IDSStream",
-                "CSessionList", "CDSCollection", "CGameTypeDlg", "CVolume", "CScroller", "CDsString",
-                "CButton", "CDSAudioVideoPlayer", "CDSChained", "CWindow", "CDSMpxDecoder"
-            }:
-                inline_level = 1
-            # CMOVE at 0x42f290 is one example. The memory queue instead
-            # requires the longer branch sequence in five operations.
-            if source.stem in {"CDSUpdatedItem", "CBulanek", "CDSChain", "CGame",
-                                "CGaming", "CDSView", "CDSVideoPlayer", "CDSWorkingThread", "CColorSwitch"}:
-                cmd.append("/arch:SSE")
-        if inline_level is not None:
-            if inline_level not in (0, 1, 2):
-                raise ValueError("invalid inline level")
-            cmd.append(f"/Ob{inline_level}")
+        cmd += [str(tools / "msvc8/Bin/cl.exe"), "/nologo", "/c",
+                *compiler_flags(source.stem if engine else None, inline_level), "/Fo" + winpath(obj)]
         if dependencies:
             cmd.append("/showIncludes")
         cmd += ["/I" + winpath(directory) for directory in includes]
@@ -133,7 +127,7 @@ def coff_symbols(obj):
     return names, candidates, local
 
 
-def function(obj, va, symbol, bindings):
+def function(obj, va, symbol, bindings, *, calls=None):
     names, candidates, local = coff_symbols(obj)
     selected = [c for c in candidates if symbol is None or c[0] == symbol]
     if len(selected) != 1:
@@ -166,6 +160,9 @@ def function(obj, va, symbol, bindings):
         if target is None:
             raise ValueError(f"missing --bind {ref}=VA at +{site:#x}")
         relocate(code, va, site, kind, target)
+        if calls is not None and kind == 0x14 and site and code[site - 1] in (0xE8, 0xE9):
+            displacement, = struct.unpack_from("<i", code, site)
+            calls[va + site - 1] = (va + site + 4 + displacement) & 0xFFFFFFFF
     return name, bytes(code)
 
 

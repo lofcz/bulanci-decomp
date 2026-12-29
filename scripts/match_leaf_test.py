@@ -8,14 +8,14 @@ import match_leaf as leaf
 
 
 class LeafTest(unittest.TestCase):
-    def test_existing_menu_accessor(self):
-        obj = leaf.compile_unit(leaf.ROOT / "src/bulanci/CMenu.cpp")
-        symbol = "?CMenu_GetAppSubstruct@CMenu@@QAEHXZ"
+    def test_spatial_pan(self):
+        obj = leaf.compile_unit(leaf.ROOT / "src/bulanci/_Globals.cpp")
+        symbol = "?ComputeSpatialPan@_Globals@@SAHPBURECT@@@Z"
         with self.assertRaisesRegex(ValueError, "select one"):
-            leaf.function(obj, 0x401050, None, {})
-        _, code = leaf.function(obj, 0x401050, symbol, {})
-        self.assertEqual(code, leaf.original(0x401050, 7))
-        self.assertNotEqual(code, leaf.original(0x401050, 8))
+            leaf.function(obj, 0x422500, None, {})
+        _, code = leaf.function(obj, 0x422500, symbol, {})
+        self.assertEqual(code, leaf.original(0x422500, 65))
+        self.assertNotEqual(code, leaf.original(0x422500, 66))
         with self.assertRaises(ValueError):
             leaf.original(0x400000, 7)
 

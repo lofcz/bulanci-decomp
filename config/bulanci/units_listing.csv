@@ -1,4 +1,5 @@
 ATL,ATL
+BulanciRegistry,BulanciRegistry
 CAdvertising,CAdvertising
 CAnim,CAnim
 CBitmap,CBitmap
@@ -12,6 +13,7 @@ CChatEdit,CChatEdit
 CChatList,CChatList
 CColorSet,CColorSet
 CColorSwitch,CColorSwitch
+CDSAllocator,CDSAllocator
 CDSAnim,CDSAnim
 CDSApiException,CDSApiException
 CDSApp,CDSApp
@@ -34,6 +36,7 @@ CDSDirectXException,CDSDirectXException
 CDSDsmFile,CDSDsmFile
 CDSEasyMemStream,CDSEasyMemStream
 CDSException,CDSException
+CDSFileFind,CDSFileFind
 CDSFileStream,CDSFileStream
 CDSFilterStream,CDSFilterStream
 CDSFlxFile,CDSFlxFile
@@ -53,6 +56,7 @@ CDSObject,CDSObject
 CDSPtrSlotVec,CDSPtrSlotVec
 CDSQueue,CDSQueue
 CDSQueueStream,CDSQueueStream
+CDSRasterBlit,CDSRasterBlit
 CDSRect,CDSRect
 CDSRegKeyException,CDSRegKeyException
 CDSResInfo,CDSResInfo
@@ -99,6 +103,7 @@ CIcon,CIcon
 CItemInfo,CItemInfo
 CKeybShow,CKeybShow
 CLevelList,CLevelList
+CLevelNameList,CLevelNameList
 CLevelScore,CLevelScore
 CLevelScript,CLevelScript
 CListBox,CListBox::CListBox
@@ -138,6 +143,7 @@ CTeleportPoint,CTeleportPoint
 CVolume,CVolume
 CWeapon,CWeapon
 CWindow,CWindow
+IDSSubject,IDSSubject
 ODSImage,ODSImage,_Globals::ODSImage
 IDSStream,IDSStream
 Runtime,Runtime::MSVCRT

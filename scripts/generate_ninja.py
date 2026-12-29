@@ -1,7 +1,7 @@
 from ninja_syntax import Writer
 from pathlib import Path
 import os
-from helpers import has_functions
+from match_leaf import compiler_flags
 from project import DecompUnit
 
 WORKSPACE_PATH = Path(__file__).parent.parent
@@ -10,13 +10,6 @@ WORKSPACE_PATH = Path(__file__).parent.parent
 # We vendor that toolchain under tools/msvc8/. Override with BULANCI_CL if you
 # keep it elsewhere - the rest of the install must still be siblings of cl.exe.
 DEFAULT_CL = os.environ.get("BULANCI_CL", r"tools\msvc8\Bin\cl.exe")
-
-# Mirrors the original game's optimisation flags as far as Rich Header analysis
-# allows us to infer them. /EHsc is the post-VS2005 spelling of /GX; we use it
-# to avoid the D9035 deprecation warning. /GR keeps RTTI on (the binary uses
-# it heavily). Refine per-unit later when we start hitting real matches.
-DEFAULT_CL_FLAGS = "/Zi /O2 /GR /EHsc"
-
 
 def generateNinja(decompUnits: list[DecompUnit], output_path: Path):
     with (output_path / "build.ninja").open("w") as f:
@@ -41,7 +34,7 @@ def generateNinja(decompUnits: list[DecompUnit], output_path: Path):
             include_flags += f" /I {psdk_include}"
         writer.variable(
             "cl_flags",
-            f"{DEFAULT_CL_FLAGS} {include_flags} /I tools/",
+            f"{include_flags} /I tools/",
         )
         # Compile + immediately demangle the COFF symbol table so the
         # resulting .obj's symbols match what ExportDelinker writes into
@@ -54,15 +47,13 @@ def generateNinja(decompUnits: list[DecompUnit], output_path: Path):
         writer.rule(
             "cc",
             "python scripts\\internal\\compile_unit.py --out $out "
-            "-- $cl /nologo $cl_flags /c $in /Fd$out.pdb /Fo$out",
+            "-- $cl /nologo $unit_flags $cl_flags /showIncludes /c $in /Fo$out",
             deps="msvc",
         )
 
         any_build = False
         for decompUnit in decompUnits:
-            for unit, namespaces in decompUnit.units.items():
-                if not has_functions(namespaces, decompUnit.mappings):
-                    continue
+            for unit in decompUnit.units:
                 src = decompUnit.srcPath / (unit + ".cpp")
                 hdr = decompUnit.includePath / (unit + ".h")
                 # Only emit a build edge for units whose stub source already exists -
@@ -74,6 +65,7 @@ def generateNinja(decompUnits: list[DecompUnit], output_path: Path):
                     f"$builddir_{decompUnit.directory_name}/" + unit + ".obj",
                     "cc",
                     [str(src)],
+                    variables={"unit_flags": " ".join(compiler_flags(unit))},
                     implicit=[str(hdr)] if hdr.exists() else None,
                 )
                 any_build = True
