@@ -1,5 +1,17 @@
 #include "CDeath2.h"
 #include "CGaming.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047bd20 BEGIN
+/* 47BD20-47BD45 00025 */
+// src: reasoned from the class ID and factory registered at 47BD20.
+ClassRegEntry death2Class(0x81e, &DAT_004b3768, CDeath2::CreateObject);
+// !FUNC 0x0047bd20 END
+
+// !FUNC 0x0047e2a0 BEGIN
+/* 47E2A0-47E2A1 00001 */
+// Compiler-generated cleanup for death2Class.
+// !FUNC 0x0047e2a0 END
 
 // !FUNC 0x00417af0 BEGIN
 /* 417AF0-417B03 00013 */
@@ -23,7 +35,7 @@ void CDeath2::OnFrameTime(CDSImage::Raster*, uint) {
 /* 419B00-419B06 00006 */
 // src: RTTI CDeath2, vtable 48228C.
 char** CDeath2::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b37f0);
+    return reinterpret_cast<char**>(&death2Class);
 }
 // !FUNC 0x00419b00 END
 
@@ -44,7 +56,7 @@ CDeath2::CDeath2(CBulanek* owner, CGaming*) {
 // !FUNC 0x0041bcb0 BEGIN
 /* 41BCB0-41BD17 00067 */
 // src: RTTI CDeath2, allocation size FCh.
-CDeath2* CDeath2::CreateObject() {
+void* __cdecl CDeath2::CreateObject() {
     return new CDeath2;
 }
 // !FUNC 0x0041bcb0 END

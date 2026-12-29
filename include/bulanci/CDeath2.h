@@ -25,7 +25,7 @@ public:
 	/* 419AA0 */ CDeath2(CBulanek* actor, CGaming* arena);
 	// !DECL 0x00419aa0 END
 	// !DECL 0x0041bcb0 BEGIN
-	/* 41BCB0 */ static CDeath2* CreateObject();
+	/* 41BCB0 */ static void* __cdecl CreateObject();
 	// !DECL 0x0041bcb0 END
 	// !DECL 0x0041c860 BEGIN
 	/* 41C860 */ void BindAnimation();

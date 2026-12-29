@@ -5,6 +5,9 @@
 #include "CGaming.h"
 #include "CPanel.h"
 #include "CWeapon.h"
+#include "CDSClassRegistry.h"
+#include "CDSAudioBank.h"
+#include "CDSAudioPlayer.h"
 #include "Runtime.h"
 #include "_Globals.h"
 
@@ -21,6 +24,34 @@ static inline void TranslateRect(RECT* rect, const CDSImage::Point& offset) {
     rect->bottom += offset.y;
 }
 // !PROLOGUE END
+
+// !FUNC 0x0047bb10 BEGIN
+/* 47BB10-47BB35 00025 */
+// src: reasoned from the class ID and factory registered at 47BB10.
+ClassRegEntry bulanekClass(0x7ec, &DAT_004b3804, CBulanek::CreateObject);
+// !FUNC 0x0047bb10 END
+
+// !FUNC 0x0047e1f0 BEGIN
+/* 47E1F0-47E1F1 00001 */
+// Compiler-generated cleanup for bulanekClass.
+// !FUNC 0x0047e1f0 END
+
+// !FUNC 0x0047bb40 BEGIN
+/* 47BB40-47BB65 00025 */
+// src: reasoned from the cast to IDSUpdated at 4164B0.
+CDSInterfaceLink bulanekUpdated(&bulanekClass, &DAT_004b7c40,
+    CastClassInterface<CBulanek, IDSUpdated>);
+// !FUNC 0x0047bb40 END
+
+// !FUNC 0x004164b0 BEGIN
+/* 4164B0-4164C1 00011 */
+// CastClassInterface adjusts a non-null CBulanek to its IDSUpdated base.
+// !FUNC 0x004164b0 END
+
+// !FUNC 0x0047e200 BEGIN
+/* 47E200-47E201 00001 */
+// Compiler-generated cleanup for bulanekUpdated.
+// !FUNC 0x0047e200 END
 
 // !FUNC 0x0041bf00 BEGIN
 /* 41BF00-41BF66 00066 */
@@ -74,10 +105,8 @@ uchar CBulanek::GetAmmoForKind(uchar kind) const {
 // !FUNC 0x00416650 BEGIN
 /* 416650-416668 00018 */
 // src: reasoned from the corpse callback at 417A90.
-bool CBulanek::IsAliveForLastMan() const {
-    // Q14: Both player queries pass a local byte to CGame.
-    uchar player = slot;
-    return game->IsPlayerAliveForLastMan(player);
+bool CBulanek::HasReachedDeathLimit() const {
+    return game->HasReachedDeathLimit(GetSlot());
 }
 // !FUNC 0x00416650 END
 
@@ -133,12 +162,9 @@ void CBulanek::RefreshHudWeaponStrip() {
 /* 416720-416746 00026 */
 // src: reasoned from the check before broadcasting actions in 4208C0.
 bool CBulanek::IsLocalPlayer() const {
-    if (slot < 4) {
-        // Q14: As in 416650, the local byte is passed by value.
-        uchar player = slot;
-        return game->IsLocalPlayerSlot(player);
-    }
-    return game->config.defaults.field5 == 0;
+    if (slot < 4)
+        return game->IsLocalPlayerSlot(GetSlot());
+    return game->ChatColor() == 0;
 }
 // !FUNC 0x00416720 END
 
@@ -179,9 +205,7 @@ void CBulanek::OnShow(uchar shown) {
     CDSView::OnShow(shown);
     if (shown) {
         if (slot < 4) {
-            // Q14: Pass a local byte by value, as in the other player queries.
-            uchar playerSlot = slot;
-            color = game->GetPlayerColor(playerSlot);
+            color = game->GetPlayerColor(GetSlot());
         }
         CGame::BuildTeamPaletteLut(static_cast<uint*>(image->GetPaletteBuffer()), color);
         ArmTeleportTimer();
@@ -243,8 +267,8 @@ void CBulanek::CBulanek_ResetAmmoAndPlayReload() {
     if (!(Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
         Scheduler_SuspendSlot(0);
     ammo[0] = game->GetMaxAmmoForKind(0);
-    _Globals::CDSAudioPlayer_PlayAndRelease(
-        _Globals::TriggerBankSample(1, NULL, 0x10, _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
+    CDSAudioPlayer::PlayAndRelease(
+        CDSAudioBank::TriggerBankSample(1, NULL, 0x10, _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
     if (weapon->kind == 0)
         RefreshHudWeaponStrip();
 }
@@ -253,7 +277,7 @@ void CBulanek::CBulanek_ResetAmmoAndPlayReload() {
 // !FUNC 0x004175f0 BEGIN
 /* 4175F0-41763C 0004C */
 // src: RTTI CBulanek, CDSView::AdaptDisplayRect override at 481E74.
-bool CBulanek::AdaptDisplayRect(RECT* rect) {
+bool CBulanek::AdaptDisplayRect(CDSRect* rect) {
     if (player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended) {
         if (player.CurrentTrack() >= 2)
             facingAxis = rect->left;
@@ -266,7 +290,7 @@ bool CBulanek::AdaptDisplayRect(RECT* rect) {
 
 // !FUNC 0x00417640 BEGIN
 /* 417640-4178C4 00284 */
-void CBulanek::CBulanek_Draw() { STUB_BODY(); }
+void CBulanek::Render() { STUB_BODY(); }
 // !FUNC 0x00417640 END
 
 // !FUNC 0x004178d0 BEGIN
@@ -297,32 +321,47 @@ void CBulanek::SnapPositionToFacingAxis() {
 }
 // !FUNC 0x00417910 END
 
+// !FUNC 0x004179c0 BEGIN
+/* 4179C0-4179DE 0001E */
+// src: reasoned from the pickup table at 481D38 and caller 41EC53.
+void CBulanek::PlayPickupSound(uchar kind, const RECT* bounds) {
+    static const int sounds[] = {-1, 15, 0, -1, 2, 5};
+    _Globals::TriggerSoundEffect(sounds[kind], kind, bounds);
+}
+// !FUNC 0x004179c0 END
+
+// !FUNC 0x00418d70 BEGIN
+/* 418D70-418E8B 0011B */
+// src: RTTI CBulanek, factory 41A6A0.
+CBulanek::CBulanek() {}
+// !FUNC 0x00418d70 END
+
 // !FUNC 0x00418e90 BEGIN
 /* 418E90-418E96 00006 */
 // src: RTTI CBulanek, vtable 481E54.
 char** CBulanek::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3734);
+    return reinterpret_cast<char**>(&bulanekClass);
 }
 // !FUNC 0x00418e90 END
 
 // !FUNC 0x00418ea0 BEGIN
 /* 418EA0-418EAB 0000B */
-uchar CBulanek::CBulanek_DtorScalar_thunk_Sub88(uchar param_1) { STUB_BODY(); return 0; }
+// Generated by the virtual destructor.
 // !FUNC 0x00418ea0 END
 
 // !FUNC 0x00418eb0 BEGIN
 /* 418EB0-418EB8 00008 */
-uchar CBulanek::CBulanek_DtorScalar_thunk_Sub10(uchar param_1) { STUB_BODY(); return 0; }
+// Generated by the virtual destructor.
 // !FUNC 0x00418eb0 END
 
 // !FUNC 0x00418ec0 BEGIN
 /* 418EC0-418EC8 00008 */
-uchar CBulanek::CBulanek_DtorScalar_thunk_Sub18(uchar param_1) { STUB_BODY(); return 0; }
+// Generated by the virtual destructor.
 // !FUNC 0x00418ec0 END
 
 // !FUNC 0x00418ee0 BEGIN
 /* 418EE0-418EE8 00008 */
-uchar CBulanek::CBulanek_DtorScalar_thunk_Sub4(uchar param_1) { STUB_BODY(); return 0; }
+// Generated by the virtual destructor.
 // !FUNC 0x00418ee0 END
 
 // !FUNC 0x004192b0 BEGIN
@@ -392,17 +431,42 @@ bool CBulanek::SetFacingTrack(int direction, bool play) {
 }
 // !FUNC 0x004197b0 END
 
-
-
+// !FUNC 0x0041a6a0 BEGIN
+/* 41A6A0-41A707 00067 */
+// src: reasoned from the class registration at 47BB10 and allocation of 19Ch.
+void* __cdecl CBulanek::CreateObject() {
+    return new CBulanek;
+}
+// !FUNC 0x0041a6a0 END
 
 // !FUNC 0x0041adb0 BEGIN
 /* 41ADB0-41AECF 0011F */
-uchar CBulanek::CBulanek_dtor(uint* param_1) { STUB_BODY(); return 0; }
+// src: RTTI CBulanek, destructor reached through four secondary interface thunks.
+CBulanek::~CBulanek() {
+    ReleaseAudioPlayerRef(deathSound);
+    ReleaseAudioPlayerRef(voice);
+    ReleaseAudioPlayerRef(extraSound);
+    image->Unsubscribe(this);
+    weapon->ReleaseObject();
+}
 // !FUNC 0x0041adb0 END
 
 // !FUNC 0x0041aed0 BEGIN
 /* 41AED0-41AF6F 0009F */
-uchar CBulanek::CBulanek_SchedulerTick(void* param_1) { STUB_BODY(); return 0; }
+// src: RTTI CBulanek, slot 481ECC. The queue holds video players and timer slots.
+void CBulanek::QueuePlayback(void* scheduler) {
+    CDynPtrArray* entries = static_cast<CDynPtrArray*>(scheduler);
+    if (!(player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
+        PauseEntry::Append(entries, PauseEntry::Video, &player);
+    for (int i = 0; i < 6; ++i) {
+        if (Scheduler_GetEventSlot(i) && !(Scheduler_GetEventSlot(i)->flags & EventSlot::Suspended))
+            PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(i));
+    }
+    // Q14: The slot is queried on the current weapon, then the owner supplies the player to queue.
+    CWeapon* current = weapon;
+    if (!(current->player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
+        PauseEntry::Append(entries, PauseEntry::Video, &weapon->player);
+}
 // !FUNC 0x0041aed0 END
 
 // !FUNC 0x0041af70 BEGIN
@@ -417,22 +481,31 @@ void CBulanek::OnDirty(CDSImage::Raster* image, const RECT* areas, uint count) {
 
 // !FUNC 0x0041bc20 BEGIN
 /* 41BC20-41BC3E 0001E */
-void* CBulanek::CBulanek_DtorScalar(uchar param_1) { STUB_BODY(); return 0; }
+// Generated by the virtual destructor.
 // !FUNC 0x0041bc20 END
-
-// !FUNC 0x0041d090 BEGIN
-/* 41D090-41D240 001B0 */
-uint CBulanek::CBulanek_CreateRespawnTeleportPair(int* param_1, int param_2, int param_3, char param_4) { STUB_BODY(); return 0; }
-// !FUNC 0x0041d090 END
 
 // !FUNC 0x0041db00 BEGIN
 /* 41DB00-41DBB9 000B9 */
-uint CBulanek::CBulanek_OnTakeDamage(int param_1, int param_2, char param_3) { STUB_BODY(); return 0; }
+// src: reasoned from the source and destination effects created at 41D090.
+bool CBulanek::TeleportTo(int x, int y, bool force) {
+    if (death || teleporting || !gaming || gaming->MissingFlags(Modal) || !(viewFlags & Visible))
+        return false;
+    bool started = gaming->CreateTeleportPair(this, x, y, force);
+    if (started) {
+        CDSAudioPlayer::PlayAndRelease(
+            CDSAudioBank::TriggerBankSample(1, NULL, 0x24, _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
+        if (IsSpecialSlot())
+            SetFacingTrack(player.CurrentTrack(), false);
+        teleporting = true;
+        ArmTeleportTimer();
+    }
+    return started;
+}
 // !FUNC 0x0041db00 END
 
 // !FUNC 0x0041ea90 BEGIN
 /* 41EA90-41EB9D 0010D */
-uchar CBulanek::CBulanek_ApplyPickupEffect(uchar param_1) { STUB_BODY(); return 0; }
+void CBulanek::EquipWeapon(uchar kind) { STUB_BODY(); }
 // !FUNC 0x0041ea90 END
 
 // !FUNC 0x0041eba0 BEGIN
@@ -442,12 +515,34 @@ void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) { STUB_BODY(); }
 
 // !FUNC 0x0041eca0 BEGIN
 /* 41ECA0-41ED01 00061 */
-uchar CBulanek::CBulanek_CycleWeaponPickup(void* param_1) { STUB_BODY(); return 0; }
+// src: reasoned from the weapon selection action in 420910.
+void CBulanek::CycleWeaponPickup() {
+    uchar current = weapon->kind;
+    uchar next = current + 1;
+    while (current != next) {
+        if (next == gaming->weaponCount)
+            next = 0;
+        if (ammo[next] || !next)
+            break;
+        ++next;
+    }
+    if (current != next)
+        EquipWeapon(next);
+}
 // !FUNC 0x0041eca0 END
 
 // !FUNC 0x0041ed10 BEGIN
 /* 41ED10-41ED51 00041 */
-uchar CBulanek::CBulanek_OnEvent_tD9_SyncWeaponFromSpawner(void* param_1) { STUB_BODY(); return 0; }
+// src: reasoned from the empty-weapon notification 0xD9 at 42150A.
+void CBulanek::SyncWeaponFromSpawner() {
+    uchar kind = static_cast<uchar>(gaming->weaponCount);
+    while (kind--) {
+        if (ammo[kind] || !kind)
+            break;
+    }
+    if (kind != weapon->kind)
+        EquipWeapon(kind);
+}
 // !FUNC 0x0041ed10 END
 
 // !FUNC 0x0041f770 BEGIN
@@ -462,7 +557,24 @@ uchar CBulanek::CBulanek_OnDeath(uchar param_1, uchar param_2) { STUB_BODY(); re
 
 // !FUNC 0x0041fb90 BEGIN
 /* 41FB90-41FCA0 00110 */
-void CBulanek::CBulanek_Update(int* param_1) { STUB_BODY(); }
+// src: RTTI CBulanek, vtable 481E80. Four danger zones extend to the playfield edges.
+void CBulanek::CDSView_SetRect(CDSRect* rect) {
+    CDSView::CDSView_SetRect(rect);
+    if (gaming)
+        gaming->TickPlayerCollisions(this);
+    if (zones[0]) {
+        CDSRect area(0, 0, 0, 0);
+        GetWorldCollisionRect(&area);
+        zones[2]->bounds = CDSRect(area.left, 0, area.right, area.top);
+        zones[3]->bounds = CDSRect(area.left, area.bottom, area.right, 515);
+        zones[0]->bounds = CDSRect(0, area.top, area.left, area.bottom);
+        zones[1]->bounds = CDSRect(area.right, area.top, 799, area.bottom);
+        if (gaming) {
+            for (int i = 0; i < 4; ++i)
+                gaming->UpdateTraceAreas(zones[i]);
+        }
+    }
+}
 // !FUNC 0x0041fb90 END
 
 // !FUNC 0x0041fca0 BEGIN
@@ -482,7 +594,17 @@ void CBulanek::UpdateFacingAxisAfterTeleport() {
 
 // !FUNC 0x004208c0 BEGIN
 /* 4208C0-420907 00047 */
-void CBulanek::TriggerPrimaryActionAndBroadcast() { STUB_BODY(); }
+// src: reasoned from 420910 and the 0x0E player action packet.
+void CBulanek::TriggerPrimaryActionAndBroadcast() {
+    if (!(viewFlags & Visible))
+        return;
+    CWeapon* current = weapon;
+    if (current->player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended) {
+        weapon->DispatchAction();
+        if (IsLocalPlayer())
+            game->SendPlayerFire(slot);
+    }
+}
 // !FUNC 0x004208c0 END
 
 // !FUNC 0x00420910 BEGIN
@@ -497,17 +619,24 @@ uchar CBulanek::CBulanek_TryBotRandomAction(void* param_1) { STUB_BODY(); return
 
 // !FUNC 0x00420b30 BEGIN
 /* 420B30-420D21 001F1 */
-void CBulanek::CBulanek_WeaponSchedulerCallback(uint param_1) { STUB_BODY(); }
+void CBulanek::OnTimer(uint index) { STUB_BODY(); }
 // !FUNC 0x00420b30 END
 
 // !FUNC 0x00420d40 BEGIN
 /* 420D40-421185 00445 */
-void CBulanek::CBulanek_OnEvent(ushort param_1, uint* param_2, uint* param_3) { STUB_BODY(); }
+void CBulanek::OnEvent(ushort message, uint first, uint second) { STUB_BODY(); }
 // !FUNC 0x00420d40 END
 
 // !FUNC 0x00422470 BEGIN
 /* 422470-422493 00023 */
-void CBulanek::CBulanek_ReleaseAudioPlayerRef(int* param_1) { STUB_BODY(); }
+// src: reasoned from the three receiver references released in 41ADB0.
+void CBulanek::ReleaseAudioPlayerRef(CDSAudioPlayer*& sound) {
+    if (sound) {
+        sound->ClearReceiver();
+        sound->CDSAudioPlayer_Stop(1);
+        sound = NULL;
+    }
+}
 // !FUNC 0x00422470 END
 
 
@@ -521,6 +650,6 @@ void CBulanek::CBulanek_ReleaseAudioPlayerRef(int* param_1) { STUB_BODY(); }
 
 // !FUNC 0x0041e4b0 BEGIN
 /* 41E4B0-41EA87 005D7 */
-uchar CBulanek::CBulanekCtor(CGame* param_1, uchar param_2, void* param_3, int param_4, void* param_5, int param_6, int param_7, int param_8) { STUB_BODY(); return 0; }
+CBulanek::CBulanek(CGame* game, uchar slot, CGaming* arena, int, int, int, int, int) { STUB_BODY(); }
 // !FUNC 0x0041e4b0 END
 

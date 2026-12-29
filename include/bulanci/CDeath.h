@@ -31,7 +31,7 @@ public:
 	/* 419A00 */ CDeath(CBulanek* actor, CGaming* arena, uint flags);
 	// !DECL 0x00419a00 END
 	// !DECL 0x0041bc40 BEGIN
-	/* 41BC40 */ static CDeath* CreateObject();
+	/* 41BC40 */ static void* __cdecl CreateObject();
 	// !DECL 0x0041bc40 END
 	// !DECL 0x0041c610 BEGIN
 	/* 41C610 */ void BindAnimation();
