@@ -6,7 +6,7 @@
 class CStartGame1 : public CWindow {
 public:
 	// !DECL 0x00401280 BEGIN
-	/* 401280 */ int CStartGame1_GetEmbeddedCGamePtr();
+	/* 401280 */ static CGame* __stdcall CStartGame1_GetEmbeddedCGamePtr();
 	// !DECL 0x00401280 END
 	// !DECL 0x0040a860 BEGIN
 	/* 40A860 */ void CStartGame1_ApplyHostJoinVisibility(void* param_1);

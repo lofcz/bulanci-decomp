@@ -3,7 +3,10 @@
 
 // !FUNC 0x00401280 BEGIN
 /* 401280-40128B 0000B */
-int CStartGame1::CStartGame1_GetEmbeddedCGamePtr() { STUB_BODY(); return 0; }
+CGame* __stdcall CStartGame1::CStartGame1_GetEmbeddedCGamePtr() {
+    // The application destructor destroys its embedded game at 0x40295c.
+    return reinterpret_cast<CGame*>(reinterpret_cast<uchar*>(DAT_004b3b88) + 0x284);
+}
 // !FUNC 0x00401280 END
 
 
