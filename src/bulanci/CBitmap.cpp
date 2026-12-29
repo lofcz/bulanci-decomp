@@ -104,7 +104,7 @@ CShot::CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction,
     facing = direction;
     shotType = kind;
     shooter = owner;
-    sprite = reinterpret_cast<CDSImage::Raster*>(world->LookupBulletFrameStrip(direction, custom, kind > 3 ? 3 : kind));
+    sprite = world->LookupBulletFrameStrip(direction, custom, kind > 3 ? 3 : kind);
     bounds.SetOrigin(origin);
     bounds.SetSize(sprite->dimensions);
     expired = false;
