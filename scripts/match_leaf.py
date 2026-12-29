@@ -50,7 +50,7 @@ def winpath(path):
     return str(path) if os.name == "nt" else "Z:" + str(path).replace("/", "\\")
 
 
-def compile_unit(source, *, log=None):
+def compile_unit(source, *, log=None, inline_level=None):
     # /Gy gives each function a section. /Z7 avoids shared PDB writes.
     tools = MAIN_REPO_ROOT / "tools"
     includes = [ROOT / "include", ROOT / "include/bulanci", tools / "msvc8/Include",
@@ -67,15 +67,25 @@ def compile_unit(source, *, log=None):
         if source.resolve().parent == ROOT / "src/bulanci":
             # /Ob1 retains direct calls in the scheduler, actor (0x419560),
             # scrollbar (0x403a80), view (0x42d040) and memory queue.
-            if source.stem in {"CDSUpdatedItem", "CBulanek", "CDSChain", "CDSMemQueue",
-                                "CScrollBar", "CGunMouse", "CGame", "CGaming",
-                                "CDSView", "CDSVideoPlayer", "CDSScript", "CDSFilterStream"}:
-                cmd.append("/Ob1")
+            if inline_level is None and source.stem in {
+                "CAdvertising", "CAnim", "CBulPicture", "CBulanek", "CColorSwitch",
+                "CDSBitmap", "CDSChain", "CDSDirectPlay", "CDSDirectPlaySender",
+                "CDSEasyMemStream", "CDSFileStream", "CDSFilterStream", "CDSImage",
+                "CDSMemQueue", "CDSQueue", "CDSRect", "CDSResInfo", "CDSSafeStream", "CDSScript",
+                "CDSUpdatedItem", "CDSVideoPlayer", "CDSView", "CDSWorkingThread",
+                "CDynPtrArray", "CGame", "CGaming", "CGunMouse", "CListViewer",
+                "CRadio", "CScrollBar", "CStartGame1", "CSwitch", "IDSStream"
+            }:
+                inline_level = 1
             # CMOVE at 0x42f290 is one example. The memory queue instead
             # requires the longer branch sequence in five operations.
             if source.stem in {"CDSUpdatedItem", "CBulanek", "CDSChain", "CGame",
-                                "CGaming", "CDSView", "CDSVideoPlayer"}:
+                                "CGaming", "CDSView", "CDSVideoPlayer", "CDSWorkingThread", "CColorSwitch"}:
                 cmd.append("/arch:SSE")
+        if inline_level is not None:
+            if inline_level not in (0, 1, 2):
+                raise ValueError("invalid inline level")
+            cmd.append(f"/Ob{inline_level}")
         cmd += ["/I" + winpath(directory) for directory in includes]
         subprocess.run(cmd + [winpath(source)], cwd=work, env=env, check=True,
                        stdout=log, stderr=subprocess.STDOUT if log is not None else None)
@@ -91,12 +101,14 @@ def relocate(code, va, site, kind, target):
     struct.pack_into("<I", code, site, (target + addend) & 0xFFFFFFFF)
 
 
-def function(obj, va, symbol, bindings):
+@lru_cache(maxsize=8)
+def coff_symbols(obj):
     machine, sections, table, count, optional = struct.unpack_from("<HH4xIIH", obj)
     if machine != 0x14C or optional:
         raise ValueError("expected an i386 COFF object")
     strings = table + 18 * count
     names = {}
+    local = {}
     candidates = []
     i = 0
     while i < count:
@@ -107,7 +119,14 @@ def function(obj, va, symbol, bindings):
         name = names[i] = raw.rstrip(b"\0").decode("latin1")
         if 0 < section <= sections and typ == 0x20 and storage in (2, 3):
             candidates.append((name, section, value))
+        if 0 < section <= sections and typ == 0 and storage in (3, 6):
+            local[i] = section, value
         i += 1 + aux
+    return names, candidates, local
+
+
+def function(obj, va, symbol, bindings):
+    names, candidates, local = coff_symbols(obj)
     selected = [c for c in candidates if symbol is None or c[0] == symbol]
     if len(selected) != 1:
         raise ValueError("select one --symbol from " + ", ".join(c[0] for c in candidates))
@@ -126,9 +145,19 @@ def function(obj, va, symbol, bindings):
     for i in range(nrel):
         site, index, kind = struct.unpack_from("<IIH", obj, rel + 10*i)
         ref = names[index]
-        if ref != name and ref not in bindings:
+        target = bindings.get(ref)
+        if ref == name:
+            target = va
+        elif index in local and local[index][0] == section:
+            offset = local[index][1]
+            if offset >= size:
+                raise ValueError("local label outside code section")
+            if target is not None and target != va + offset:
+                raise ValueError(f"binding conflicts with local label {ref}")
+            target = va + offset
+        if target is None:
             raise ValueError(f"missing --bind {ref}=VA at +{site:#x}")
-        relocate(code, va, site, kind, va if ref == name else bindings[ref])
+        relocate(code, va, site, kind, target)
     return name, bytes(code)
 
 
