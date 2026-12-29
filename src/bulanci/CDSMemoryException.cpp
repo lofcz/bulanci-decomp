@@ -3,46 +3,27 @@
 
 extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
 
-// !FUNC 0x0047d2d0 BEGIN
-ClassRegEntry memoryExceptionClass(0x5, &exceptionClass, CDSMemoryException::CreateObject);
-// !FUNC 0x0047d2d0 END
+ClassRegEntry memoryExceptionClass(CDSMemoryException::ClassId, &exceptionClass, CDSMemoryException::CreateObject);
 
-// !FUNC 0x0047ea70 BEGIN
-// VC8 generates the cleanup for memoryExceptionClass.
-// !FUNC 0x0047ea70 END
-
-// !FUNC 0x004349c0 BEGIN
-/* 4349C0-4349DC 0001C */
 const wchar_t* CDSMemoryException::FormatMessage(const wchar_t* format) {
     _swprintf(message, format, requestedBytes);
     return message;
 }
-// !FUNC 0x004349c0 END
 
-// !FUNC 0x004349e0 BEGIN
 void CDSMemoryException::ThrowBadAlloc(uint bytes) {
     instance.requestedBytes = bytes;
     throw &instance;
 }
-// !FUNC 0x004349e0 END
 
-// !FUNC 0x00434a70 BEGIN
-/* 434A70-434A8F 0001F */
-CDSMemoryException::CDSMemoryException() throw() : CDSException(1, 1, 0) {
-    requestedBytes = 0;
+CDSMemoryException::CDSMemoryException() throw()
+    : CDSException(OutOfMemory, GameText::OutOfMemory, false), requestedBytes(0) {
 }
-// !FUNC 0x00434a70 END
 
-// !FUNC 0x00434a90 BEGIN
-/* 434A90-434A96 00006 */
 ClassRegEntry* CDSMemoryException::GetObjectClassTable() {
     return &memoryExceptionClass;
 }
-// !FUNC 0x00434a90 END
 
-// !FUNC 0x00434aa0 BEGIN
 void* __cdecl CDSMemoryException::CreateObject() {
     return new CDSMemoryException;
 }
-// !FUNC 0x00434aa0 END
 
