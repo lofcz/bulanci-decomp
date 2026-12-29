@@ -28,7 +28,7 @@ void CMovieView::OnEvent(ushort message, uint first, uint second) {
         player = NULL;
         BroadcastPlayback(GameEvent::MovieStopped);
     } else if (message == GameEvent::MovieStarted) {
-        if (first != reinterpret_cast<uint>(this))
+        if (EventSender(first) != this)
             StopPlayback();
     } else {
         CDSView::OnEvent(message, first, second);
@@ -69,7 +69,7 @@ CMovieView::CMovieView(int x, int y, uint fallbackImageId, uint posterId, uint m
     player = NULL;
     try {
         poster.AssignResource(resources->GetResource(posterId, NULL));
-        movie.Reset(static_cast<CDSDsmFile*>(resources->GetResource(movieId, NULL)));
+        movie.Reset(resources->GetResourceAs<CDSDsmFile>(movieId));
     } catch (CDSException* error) {
         error->ReleaseObject();
         poster.Clear();
