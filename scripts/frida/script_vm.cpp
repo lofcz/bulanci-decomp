@@ -15,7 +15,6 @@ extern "C" __declspec(noreturn) void __cdecl abort();
 // Supply the allocator and data symbols normally provided by the game.
 extern "C" {
     CDSAllocator DAT_004b7c94;
-    ClassRegEntry DAT_004b7bfc(1, 0, 0);
     uchar PTR_DAT_004afd18;
 }
 
