@@ -86,8 +86,8 @@ uchar CShot::CDSChain_AdjustThisOffset_ThisMinus84(int param_1) { STUB_BODY(); r
 // !FUNC 0x0041b1d0 BEGIN
 /* 41B1D0-41B203 00033 */
 void CShot::CShot_SchedulerTick(void* queue) {
-    if (!(timer.Scheduler_GetEventSlot(0)->flags & IDSUpdated::EventSlot::Suspended)) {
-        _Globals::Scheduler_EnqueueEvent(queue, 1, reinterpret_cast<uint>(timer.Scheduler_GetEventSlot(0)));
+    if (!(Scheduler_GetEventSlot(0)->flags & IDSUpdated::EventSlot::Suspended)) {
+        _Globals::Scheduler_EnqueueEvent(queue, 1, reinterpret_cast<uint>(Scheduler_GetEventSlot(0)));
     }
 }
 // !FUNC 0x0041b1d0 END

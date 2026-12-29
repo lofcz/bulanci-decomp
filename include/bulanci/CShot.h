@@ -5,15 +5,7 @@
 #include "CDSImage.h"
 #include "CDSUpdatedItem.h"
 
-class CShot : public CGameView {
-	class Timer : public IDSUpdated {
-	public:
-		virtual uchar* GetInterfaceTypeInfo();
-		virtual CDSObject* GetOwner();
-		virtual void Release();
-		virtual void OnTimer(uint index);
-	};
-	Timer timer;
+class CShot : public CGameView, public IDSUpdated {
 	CDSImage::Raster* sprite;
 	uchar facing;
 	uchar shooter;
@@ -22,6 +14,10 @@ class CShot : public CGameView {
 	bool expired;
 	int spread;
 public:
+	virtual uchar* GetInterfaceTypeInfo();
+	virtual CDSObject* GetOwner();
+	virtual void Release();
+	virtual void OnTimer(uint index);
 	~CShot();
 	// !DECL 0x004170e0 BEGIN
 	/* 4170E0 */ uchar* CShot_GetClassTable();
