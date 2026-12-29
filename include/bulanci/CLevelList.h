@@ -18,6 +18,9 @@ public:
 	// !DECL 0x0040b120 BEGIN
 	/* 40B120 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040b120 END
+    // !DECL 0x0040ba30 BEGIN
+    static CLevelList* CreateObject();
+    // !DECL 0x0040ba30 END
 	// !DECL 0x0040d490 BEGIN
 	/* 40D490 */ virtual void RenderItem(const RECT& bounds, const CItemInfo* entry);
 	// !DECL 0x0040d490 END

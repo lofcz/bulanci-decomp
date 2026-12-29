@@ -15,6 +15,12 @@ char** CLevelList::GetObjectClassTable() {
 }
 // !FUNC 0x0040b120 END
 
+// !FUNC 0x0040ba30 BEGIN
+CLevelList* CLevelList::CreateObject() {
+    return new CLevelList;
+}
+// !FUNC 0x0040ba30 END
+
 // !FUNC 0x0040d490 BEGIN
 /* 40D490-40D51E 0008E */
 void CLevelList::RenderItem(const RECT& bounds, const CItemInfo* entry) {
