@@ -40,6 +40,9 @@ class CDSAudioPlayer : public CDSObject, public IDSReferenced, public CDSDSPtr {
     friend class CDSDirectSound;
     friend class CDSAudioVideoPlayer;
 public:
+	// !DECL 0x0043a630 BEGIN
+	/* 43A630 */ static void* __cdecl CreateObject();
+	// !DECL 0x0043a630 END
 	// !DECL 0x0043aa70 BEGIN
 	/* 43AA70 */ void ResumePlayback();
 	// !DECL 0x0043aa70 END

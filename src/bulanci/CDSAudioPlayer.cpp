@@ -10,6 +10,30 @@ extern CDynPtrArray activeAudioPlayers;
 extern CRITICAL_SECTION audioPlayerLock;
 extern CDSDirectSound* currentSound;
 
+// !FUNC 0x0047d810 BEGIN
+ClassRegEntry audioPlayerClass(40, &DAT_004b7bfc, CDSAudioPlayer::CreateObject);
+// !FUNC 0x0047d810 END
+
+// !FUNC 0x0047ec40 BEGIN
+// Compiler-generated exit callback for audioPlayerClass.
+// !FUNC 0x0047ec40 END
+
+// !FUNC 0x0047d840 BEGIN
+CDSInterfaceLink audioPlayerReferenced(&audioPlayerClass, &DAT_004b7c20,
+    CastClassInterface<CDSAudioPlayer, IDSReferenced>);
+// !FUNC 0x0047d840 END
+
+// !FUNC 0x0047ec50 BEGIN
+// Compiler-generated exit callback for audioPlayerReferenced.
+// !FUNC 0x0047ec50 END
+
+// !FUNC 0x0043a630 BEGIN
+/* 43A630-43A648 00018 */
+void* __cdecl CDSAudioPlayer::CreateObject() {
+    return new CDSAudioPlayer;
+}
+// !FUNC 0x0043a630 END
+
 // !FUNC 0x0043aa70 BEGIN
 /* 43AA70-43AADE 0006E */
 void CDSAudioPlayer::ResumePlayback() {
@@ -120,7 +144,7 @@ CDSAudioPlayer::CDSAudioPlayer() {
 // !FUNC 0x0043a570 BEGIN
 /* 43A570-43A576 00006 */
 char** CDSAudioPlayer::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b83a0);
+    return reinterpret_cast<char**>(&audioPlayerClass);
 }
 // !FUNC 0x0043a570 END
 
