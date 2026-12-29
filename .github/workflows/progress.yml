@@ -16,15 +16,12 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v5
 
-      - name: Verify report.json is committed
-        run: |
-          if [ ! -f report.json ]; then
-            echo "report.json is missing from the repo - run progress_update.bat locally and commit it." >&2
-            exit 1
-          fi
+      - name: Check report totals and source function addresses
+        run: python3 scripts/progress_report.py --check
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v5
         with:
           name: bulanci_report
           path: ./report.json
+          if-no-files-found: error

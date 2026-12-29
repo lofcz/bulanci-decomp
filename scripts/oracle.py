@@ -2,7 +2,7 @@
 
 The harness's generic adapter calls three commands per unit:
 
-* `--build`           regenerate `report.json` via `tools/objdiff-cli.exe`.
+* `--build`           rebuild the exact PE and regenerate its Objdiff report.
 * `--score --unit U`  read `report.json`, locate unit `U` (matches against
                       both `bulanci/U` and `U`), and print the JSON shape
                       the harness expects:
@@ -13,9 +13,6 @@ The harness's generic adapter calls three commands per unit:
                       yet (e.g. base objs missing), fall back to a small
                       human-readable summary of the unit's measures.
 
-For our first decomp.dev report there are no base `.obj` files, so
-`matched`/`score` collapse to 0/0 and the harness records us at 0%.
-That's the legitimate starting point.
 """
 from __future__ import annotations
 
@@ -29,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_REPORT = ROOT / "report.json"
 DEFAULT_OBJDIFF = ROOT / "tools" / "objdiff-cli.exe"
-DEFAULT_OBJDIFF_JSON = ROOT / "objdiff.json"
+REPORT_PROJECT = ROOT / "build/report"
 
 
 def _find_objdiff() -> Path:
@@ -47,7 +44,8 @@ def _report_generate(objdiff_cli: Path, output: Path) -> None:
             "binary into tools/ (or set OBJDIFF_CLI)."
         )
     subprocess.run(
-        [str(objdiff_cli), "report", "generate", "-o", str(output), "-f", "json-pretty"],
+        [sys.executable, str(ROOT / "scripts/progress_report.py"),
+         "--objdiff", str(objdiff_cli.resolve()), "--output", str(output.resolve())],
         check=True,
         cwd=str(ROOT),
     )
@@ -75,16 +73,19 @@ def _find_unit(report: dict, unit: str) -> dict | None:
 
 def _score_from_unit(unit_record: dict) -> dict:
     measures = unit_record.get("measures", {}) or {}
-    total = int(measures.get("total_code", 0))
-    matched_code = int(measures.get("matched_code", 0))
+    # A data-only unit (for example libmad's Huffman tables) is still linkable.
+    kind = "code" if int(measures.get("total_code", 0)) else "data"
+    total = int(measures.get("total_" + kind, 0))
+    matched_bytes = int(measures.get("matched_" + kind, 0))
     fuzzy_pct = float(measures.get("fuzzy_match_percent", 0.0))
-    matched = bool(measures.get("complete_code_percent", 0.0) >= 100.0) if total else False
+    matched = bool(total and matched_bytes == total and measures.get("complete_units")
+                   and measures["complete_units"] == measures.get("total_units"))
     score = fuzzy_pct / 100.0 if fuzzy_pct else 0.0
-    # objdiff reports prefix info per function, not per unit. Sum the
-    # per-function prefix bytes when present, otherwise leave 0 / None.
-    prefix_bytes = 0
+    # Objdiff v2 omits per-instruction prefix lengths. A complete exact
+    # comparison demonstrates the entire prefix, including the last byte.
+    prefix_bytes = total if matched else 0
     first_mismatch: int | None = None
-    for fn in unit_record.get("functions", []) or []:
+    for fn in ([] if matched else unit_record.get("functions", [])):
         m = fn.get("measures", {}) or {}
         prefix_bytes += int(m.get("matching_prefix_bytes", 0) or 0)
         fmo = m.get("first_mismatch_offset")
@@ -94,7 +95,7 @@ def _score_from_unit(unit_record: dict) -> dict:
     return {
         "matched": matched,
         "score": round(score, 6),
-        "exact_bytes": matched_code,
+        "exact_bytes": matched_bytes,
         "total_bytes": total,
         "matching_prefix_bytes": prefix_bytes,
         "matching_prefix_percent": round(prefix_pct, 6),
@@ -131,17 +132,16 @@ def cmd_score(args: argparse.Namespace) -> int:
 
 def cmd_diff(args: argparse.Namespace) -> int:
     objdiff_cli = _find_objdiff()
-    if objdiff_cli.exists():
+    if objdiff_cli.exists() and (REPORT_PROJECT / "objdiff.json").is_file():
         try:
             unit_name = args.unit
             if "/" not in unit_name:
                 unit_name = f"bulanci/{unit_name}"
-            subprocess.run(
-                [str(objdiff_cli), "diff", "--config", str(DEFAULT_OBJDIFF_JSON), "--unit", unit_name],
-                check=False,
-                cwd=str(ROOT),
-            )
-            return 0
+            command = ["wine"] if os.name != "nt" and objdiff_cli.suffix.lower() == ".exe" else []
+            return subprocess.run(
+                [*command, str(objdiff_cli.resolve()), "diff", "--unit", unit_name, "--output", "-"],
+                check=False, cwd=REPORT_PROJECT,
+            ).returncode
         except FileNotFoundError:
             pass
     # Fallback: summarise from report.json so the harness still gets *something*.

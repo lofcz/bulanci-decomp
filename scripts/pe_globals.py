@@ -66,8 +66,8 @@ def _pools(rows, units, pieces, literals):
             va += section.size
 
 
-def contributions(objects: dict[str, bytes]):
-    """Yield (VA, relocated bytes, symbol) from fresh COFF and the link ledgers."""
+def definitions(objects: dict[str, bytes]):
+    """Keep the owning translation unit for each selected global and pooled literal."""
     rows = list(_records())
     units = {src: parse(objects[src]) for src in {row["source"] for row in rows}}
     # A private name such as _lastPageImages may recur in another translation
@@ -145,4 +145,9 @@ def contributions(objects: dict[str, bytes]):
                 return folded[src, sym.name]
             return address(src, sym)
 
-        yield va, relocate(section, va, resolve), name
+        yield va, relocate(section, va, resolve), name, src
+
+
+def contributions(objects: dict[str, bytes]):
+    for va, data, name, _ in definitions(objects):
+        yield va, data, name
