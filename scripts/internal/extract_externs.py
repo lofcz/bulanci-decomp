@@ -78,6 +78,9 @@ DECLARATIONS = {
     # GUID_SysKeyboard and c_dfDIKeyboard selected by CDirectKeyb.
     "DAT_00486d70": "const struct _GUID DAT_00486d70",
     "DAT_0048af54": "const struct _DIDATAFORMAT DAT_0048af54",
+    # Default resource tables selected by 40843C and 408446.
+    "DAT_004ae5a0": "unsigned int DAT_004ae5a0[9]",
+    "DAT_004ae5c4": "unsigned int DAT_004ae5c4[9]",
     # Player colors, palette lookup data and team colors.
     "DAT_00481a60": "unsigned char DAT_00481a60[]",
     "DAT_004aeb20": "unsigned int DAT_004aeb20[]",
