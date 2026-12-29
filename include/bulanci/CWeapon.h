@@ -3,6 +3,7 @@
 
 #include "CDSVideoPlayer.h"
 #include "ODSImage.h"
+#include "CGaming.h"
 
 // src: RTTI 481EEC and 481ED4 identify CDSObject and ODSImage.
 class CWeapon : public CDSObject, public ODSImage {
@@ -17,6 +18,16 @@ class CWeapon : public CDSObject, public ODSImage {
 	uchar unknown65[3];
 	CDSImage::RasterRef primaryImage;
 	CDSImage::RasterRef secondaryImage;
+
+	// Q14: all four shots read the vertical offset before computing the muzzle's x coordinate.
+	static void SetMuzzlePosition(CGaming::ShotOrigin& muzzle, const CDSView* shooter,
+	                              const int (&offsets)[4][2], uchar direction) {
+		const int offsetY = offsets[direction][1];
+		const int x = shooter->GetBounds().left + offsets[direction][0];
+		const CDSRect& area = shooter->GetBounds();
+		muzzle.x = x;
+		muzzle.y = area.top + offsetY;
+	}
 
 public:
 	// 481EF8 points to the shared return-this method at 434B10.

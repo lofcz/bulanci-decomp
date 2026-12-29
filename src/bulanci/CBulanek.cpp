@@ -115,14 +115,6 @@ uchar CBulanek::GetActiveWeaponKind() const {
 }
 // !FUNC 0x00416630 END
 
-// !FUNC 0x00416640 BEGIN
-/* 416640-41664F 0000F */
-// src: reasoned from the six ammunition counts initialized at 41EB60.
-uchar CBulanek::GetAmmoForKind(uchar kind) const {
-    return ammo[kind];
-}
-// !FUNC 0x00416640 END
-
 // !FUNC 0x00416650 BEGIN
 /* 416650-416668 00018 */
 // src: reasoned from the corpse callback at 417A90.
