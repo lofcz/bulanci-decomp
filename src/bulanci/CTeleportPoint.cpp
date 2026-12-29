@@ -2,6 +2,8 @@
 #include "CBulanek.h"
 #include "CGaming.h"
 #include "CDSClassRegistry.h"
+#include "CDSApp.h"
+#include "SequenceRef.h"
 
 // !FUNC 0x0047bde0 BEGIN
 ClassRegEntry teleportPointClass(0x811, &DAT_004b3768, CTeleportPoint::CreateObject);
@@ -30,9 +32,34 @@ void* __cdecl CTeleportPoint::CreateObject() {
 }
 // !FUNC 0x0041bd20 END
 
+static inline void MoveRectTo(CDSRect& rect, int x, int y) {
+    int dx = x - rect.left;
+    int dy = y - rect.top;
+    rect.right += dx;
+    rect.bottom += dy;
+    rect.SetOrigin(x, y);
+}
+
 // !FUNC 0x0041c9a0 BEGIN
 /* 41C9A0-41CB62 001C2 */
-CTeleportPoint::CTeleportPoint(CBulanek*, CGaming*, bool) { STUB_BODY(); }
+CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
+    : target(actor), centerOnTarget(center) {
+    SequenceRef animation(static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x10130, 0));
+    BindSequence(animation.source);
+    SetTrack(0, 1, 0);
+    CDSRect area(0, 0, 0, 0);
+    target->GetWorldCollisionRect(&area);
+    SetDepthOffset(-11);
+    int dx = (bounds.right - bounds.left - (area.right - area.left)) / 2;
+    int dy = (bounds.bottom - bounds.top - (area.bottom - area.top)) / 2;
+    if (centerOnTarget) {
+        MoveRectTo(bounds, area.left - dx, area.top - dy);
+    } else {
+        MoveRectTo(area, bounds.left + dx, bounds.top + dy);
+        collision = area;
+        active = 1;
+    }
+}
 // !FUNC 0x0041c9a0 END
 
 // !FUNC 0x0041fed0 BEGIN
