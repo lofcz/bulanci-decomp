@@ -234,7 +234,7 @@ void CDSAudioPlayer::FillDirectSoundBuffer() {
         if (soundBuffer)
             CDSDirectSound::CheckResult(soundBuffer->Lock(writeCursor, chunkBytes, &data, &lockedBytes, 0, 0, 0));
         if (audioBytes)
-            input->Read(&sourceHandle, data, audioBytes);
+            input->Read(sourceHandle, data, audioBytes);
         bytesRead += audioBytes;
         if (bytesRead >= sourceLength && looping)
             bytesRead -= sourceLength;
@@ -311,7 +311,7 @@ void CDSAudioPlayer::Init(IDSAudioSource* source, uint options, IDSEventHandler*
             CDSDirectSound::CheckResult(soundBuffer->Lock(0, capacity, &data, &lockedBytes,
                                                           &wrappedData, &wrappedBytes, 0));
         }
-        source->Read(&sourceHandle, data, initialBytes);
+        source->Read(sourceHandle, data, initialBytes);
         bytesRead += initialBytes;
         if (directSound->HasAudioDevice())
             CDSDirectSound::CheckResult(soundBuffer->Unlock(data, initialBytes, wrappedData, wrappedBytes));

@@ -25,14 +25,13 @@ void CDSWav::ReleaseObject() {
     ReleaseRef();
 }
 
-void* CDSWav::Open() {
+IDSAudioSource::Handle CDSWav::Open() {
     return 0;
 }
 
-void CDSWav::Read(void** handle, void* buffer, uint size) {
+void CDSWav::Read(Handle& offset, void* buffer, uint size) {
     if (!buffer)
         return;
-    uint& offset = ByteOffset(handle);
     uchar* destination = static_cast<uchar*>(buffer);
     while (size) {
         uint chunkBytes = format.byteLength - offset;

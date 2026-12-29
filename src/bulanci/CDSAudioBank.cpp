@@ -44,7 +44,7 @@ CDSAudioBank::~CDSAudioBank() {
 
 struct CDSAudioBank::SampleReader {
     CDSReference<IDSAudioSource> source;
-    void* cursor;
+    IDSAudioSource::Handle cursor;
 
     explicit SampleReader(IDSAudioSource* audio) {
         source = audio;
@@ -78,7 +78,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
         if (skipBytes && directSound->HasAudioDevice()) {
             skipBytes = source->format.sampleRate * skipBytes / BankSampleRate;
             CDSHeapBuffer discard(skipBytes);
-            source->Read(&reader.cursor, discard.get(), skipBytes);
+            source->Read(reader.cursor, discard.get(), skipBytes);
         }
         stream->Seek(sampleTable, IDSStream::SeekFromStart);
         for (int i = 0; i < sampleCount; ++i) {
@@ -86,7 +86,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
             stream->ReadBytes(&sampleBytes, sizeof(sampleBytes));
             sampleBytes = source->format.sampleRate * sampleBytes / BankSampleRate;
             longlong nextEntry = stream->TellPosition();
-            IDSAudioSource* sample = new CDSAudioBankSample(source, &reader.cursor, sampleBytes);
+            IDSAudioSource* sample = new CDSAudioBankSample(source, reader.cursor, sampleBytes);
             samples[i] = sample;
             stream->Seek(nextEntry, IDSStream::SeekFromStart);
         }

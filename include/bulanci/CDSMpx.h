@@ -19,10 +19,10 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSMpx();
     static int QuantizeSample(int sample);
-    virtual void Close(void* handle);
-    virtual void Read(void** handle, void* buffer, uint size);
+    virtual void Close(Handle handle);
+    virtual void Read(Handle& handle, void* buffer, uint size);
     static void* __cdecl CreateObject();
-    virtual void* Open();
+    virtual Handle Open();
     virtual void Preload();
 };
 

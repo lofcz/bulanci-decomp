@@ -20,8 +20,8 @@ CDSInterfaceLink dsmStreamable(&dsmClass, &streamableInterface,
 CDSInterfaceLink dsmResource(&dsmClass, &resourceInterface,
     CastClassInterface<CDSDsmFile, IDSResource>);
 
-void CDSDsmFile::Read(void** handle, void* buffer, uint size) {
-    Cursor* cursor = static_cast<Cursor*>(*handle);
+void CDSDsmFile::Read(Handle& handle, void* buffer, uint size) {
+    Cursor* cursor = reinterpret_cast<Cursor*>(handle);
     source->Seek(streamStart + cursor->offset, IDSStream::SeekFromStart);
     uint audioRead = 0;
     uchar* output = static_cast<uchar*>(buffer);
@@ -116,8 +116,8 @@ void* CDSDsmFile::CreateObject() {
     return new CDSDsmFile;
 }
 
-void CDSDsmFile::Close(void* handle) {
-    ReleaseHandle(static_cast<Cursor*>(handle), Audio);
+void CDSDsmFile::Close(Handle handle) {
+    ReleaseHandle(reinterpret_cast<Cursor*>(handle), Audio);
 }
 
 void CDSDsmFile::ReleaseCursor(uint cursor) {
@@ -141,10 +141,10 @@ CDSDsmFile::Cursor* CDSDsmFile::AcquireHandle(uchar user) {
     return cursor;
 }
 
-void* CDSDsmFile::Open() {
+IDSAudioSource::Handle CDSDsmFile::Open() {
     Cursor* cursor = AcquireHandle(Audio);
     cursor->audioRemaining = 0;
-    return cursor;
+    return reinterpret_cast<Handle>(cursor);
 }
 
 uint CDSDsmFile::CreateCursor() {

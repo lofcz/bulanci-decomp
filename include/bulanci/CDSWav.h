@@ -14,11 +14,11 @@ public:
     static void* CreateObject();
     virtual CDSObject* GetOwner() { return this; }
     virtual void Preload();
-    virtual void Close(void*) {}
+    virtual void Close(Handle) {}
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void ReleaseObject();
-    virtual void* Open();
-    virtual void Read(void** handle, void* buffer, uint size);
+    virtual Handle Open();
+    virtual void Read(Handle& offset, void* buffer, uint size);
 };
 
 STATIC_ASSERT(sizeof(CDSWav) == 0x30);

@@ -11,10 +11,9 @@ CDSInterfaceLink audioBankSampleSource(&audioBankSampleClass, &audioSourceInterf
 CDSInterfaceLink audioBankSampleReferenced(&audioBankSampleClass, &referencedInterface,
     CastClassInterface<CDSAudioBankSample, IDSReferenced>);
 
-void CDSAudioBankSample::Read(void** handle, void* output, uint size) {
+void CDSAudioBankSample::Read(Handle& offset, void* output, uint size) {
     if (!output)
         return;
-    uint& offset = ByteOffset(handle);
     uchar* destination = static_cast<uchar*>(output);
     while (size) {
         uint chunkBytes = format.byteLength - offset;
@@ -39,7 +38,7 @@ void* CDSAudioBankSample::CreateObject() {
     return new CDSAudioBankSample;
 }
 
-CDSAudioBankSample::CDSAudioBankSample(IDSAudioSource* source, void** cursor, uint bytes) {
+CDSAudioBankSample::CDSAudioBankSample(IDSAudioSource* source, Handle& cursor, uint bytes) {
     format = source->format;
     format.byteLength = bytes;
     if (directSound->HasAudioDevice())

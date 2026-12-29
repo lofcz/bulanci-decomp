@@ -14,13 +14,13 @@ public:
     virtual CDSObject* GetOwner() { return this; }
 
     virtual void Preload() {}
-    virtual void* Open() { return 0; }
-    virtual void Read(void** handle, void* output, uint size);
-    virtual void Close(void*) {}
+    virtual Handle Open() { return 0; }
+    virtual void Read(Handle& offset, void* output, uint size);
+    virtual void Close(Handle) {}
     virtual ClassRegEntry* GetObjectClassTable();
     static void* CreateObject();
 
-    CDSAudioBankSample(IDSAudioSource* source, void** cursor, uint bytes);
+    CDSAudioBankSample(IDSAudioSource* source, Handle& cursor, uint bytes);
 };
 
 STATIC_ASSERT(sizeof(CDSAudioBankSample) == 0x24);

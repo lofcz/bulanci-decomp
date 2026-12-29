@@ -30,21 +30,21 @@ int CDSMpx::QuantizeSample(int sample) {
     return sample >> shift;
 }
 
-void CDSMpx::Close(void* handle) {
-    delete static_cast<CDSMpxDecoder*>(handle);
+void CDSMpx::Close(Handle handle) {
+    delete reinterpret_cast<CDSMpxDecoder*>(handle);
 }
 
-void CDSMpx::Read(void** handle, void* buffer, uint size) {
-    static_cast<CDSMpxDecoder*>(*handle)->ReadPCM(buffer, size);
+void CDSMpx::Read(Handle& handle, void* buffer, uint size) {
+    reinterpret_cast<CDSMpxDecoder*>(handle)->ReadPCM(buffer, size);
 }
 
 void* __cdecl CDSMpx::CreateObject() {
     return new CDSMpx;
 }
 
-void* CDSMpx::Open() {
+IDSAudioSource::Handle CDSMpx::Open() {
     source->Seek(dataOffset, IDSStream::SeekFromStart);
-    return new CDSMpxDecoder(source, encodedBytes);
+    return reinterpret_cast<Handle>(new CDSMpxDecoder(source, encodedBytes));
 }
 
 void CDSMpx::Preload() {

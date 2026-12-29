@@ -41,7 +41,7 @@ public:
     virtual void Preload() {}
     virtual void Serialize(IDSStream*) {}
     virtual void ResetCursor(uint*, IDSImage*) {}
-    virtual void Read(void** handle, void* buffer, uint size);
+    virtual void Read(Handle& handle, void* buffer, uint size);
     virtual void DecodeFrame(uint* handle, IDSImage* image);
     CDSDsmFile();
     virtual ClassRegEntry* GetObjectClassTable();
@@ -50,10 +50,10 @@ public:
     virtual void Deserialize(IDSStream* stream);
     void ReleaseHandle(Cursor* cursor, uchar user);
     static void* CreateObject();
-    virtual void Close(void* handle);
+    virtual void Close(Handle handle);
     virtual void ReleaseCursor(uint cursor);
     Cursor* AcquireHandle(uchar user);
-    virtual void* Open();
+    virtual Handle Open();
     virtual uint CreateCursor();
     virtual IDSImage* CreateBoundClone();
 };

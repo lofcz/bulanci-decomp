@@ -72,7 +72,7 @@ private:
     volatile uchar refillPending;
     volatile uchar refilling;
     uint bytesRead;
-    void* sourceHandle;
+    IDSAudioSource::Handle sourceHandle;
     uint bufferBytes;
     uint chunkBytes;
     uint writeCursor;

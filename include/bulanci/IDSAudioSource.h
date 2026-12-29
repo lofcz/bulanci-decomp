@@ -5,10 +5,10 @@
 struct IDirectSoundBuffer;
 
 class __declspec(novtable) IDSAudioSource : public IDSInterface {
-protected:
-    static uint& ByteOffset(void** handle) { return reinterpret_cast<uint&>(*handle); }
 public:
     enum { InterfaceId = 15 };
+
+    typedef UINT_PTR Handle;
 
     struct Format {
         uint byteLength;
@@ -29,10 +29,11 @@ public:
     virtual ~IDSAudioSource();
     uint DurationMs() const;
     virtual void Preload() = 0;
-    virtual void* Open() = 0;
-    virtual void Read(void** handle, void* buffer, uint size) = 0;
-    virtual void Close(void* handle) = 0;
+    virtual Handle Open() = 0;
+    virtual void Read(Handle& handle, void* buffer, uint size) = 0;
+    virtual void Close(Handle handle) = 0;
 };
 
+STATIC_ASSERT(sizeof(IDSAudioSource::Handle) == 4);
 STATIC_ASSERT(sizeof(IDSAudioSource::Format) == 12);
 STATIC_ASSERT(sizeof(IDSAudioSource) == 0x14);

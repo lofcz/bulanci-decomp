@@ -1075,7 +1075,7 @@ void CGaming::LoadLevelMusic() {
         CDSObject* object = CBulanci::GetApp()->GetGame()->GetResource(musicId);
         CDSReference<IDSAudioSource> source(object, audioSourceInterface);
         bool opened = false;
-        void* handle;
+        IDSAudioSource::Handle handle;
         try {
             CDSStreamRef file(path.OpenFile(IDSStream::Write | IDSStream::Truncate));
             file->WriteBytes(&source->format, sizeof(source->format));
@@ -1085,7 +1085,7 @@ void CGaming::LoadLevelMusic() {
             uchar buffer[0x4000];
             while (remaining) {
                 uint size = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
-                source->Read(&handle, buffer, size);
+                source->Read(handle, buffer, size);
                 file->WriteBytes(buffer, size);
                 remaining -= size;
                 loading.SetProgress(source->format.byteLength - remaining, source->format.byteLength);
