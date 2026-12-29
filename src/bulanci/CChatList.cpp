@@ -1,9 +1,5 @@
 #include "CChatList.h"
 
-// !FUNC 0x00405b10 BEGIN
-/* 405B10-405B30 00020 */
-uchar CChatList::CChatList_SetHorizontalExtent(uint param_1, uint param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x00405b10 END
 
 // !FUNC 0x00405ea0 BEGIN
 /* 405EA0-405FB2 00112 */

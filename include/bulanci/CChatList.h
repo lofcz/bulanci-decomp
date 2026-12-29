@@ -7,9 +7,6 @@ class CChatList : public CListBox::CListBox {
     CGame* game;
     CChatList() {}
 public:
-	// !DECL 0x00405b10 BEGIN
-	/* 405B10 */ uchar CChatList_SetHorizontalExtent(uint param_1, uint param_2);
-	// !DECL 0x00405b10 END
 	// !DECL 0x00405ea0 BEGIN
 	/* 405EA0 */ uchar RecalculateHorizontalExtent(CScroller* param_1);
 	// !DECL 0x00405ea0 END
