@@ -43,4 +43,13 @@ public:
 
 STATIC_ASSERT(sizeof(CDSException) == 0x3c);
 
+// Install the derived dispatch table before constructing exception payloads.
+class CDSTypedException : public CDSException {
+protected:
+    CDSTypedException(const Vtable& type, uint code, uint index, uchar release)
+        : CDSException(code, index, release) {
+        objectVtable = &type;
+    }
+};
+
 #endif
