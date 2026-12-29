@@ -14,24 +14,19 @@ recreating the byte-identical executable from source.
 
 ## Quick start
 
-For the leaf-first matching pass, start with [the worker guide](docs/LEAVES.md).
-It uses the original PE and a read-only block export. The commands below
-regenerate the older project-wide scaffolding.
+Follow [the worker guide](docs/LEAVES.md) to verify functions against
+the supplied PE. These checks use the bundled VC8 compiler on Windows or
+Linux with Wine.
 
-```shell
-:: One-time: extract the function table from a running Ghidra MCP session.
-python scripts\internal\export_mapping_via_mcp.py
-python scripts\internal\seed_units_listing.py
-
-:: Regenerate stub sources, objdiff.json, build.ninja.
-python scripts\configure.py --skip-ghidra
-
-:: Regenerate report.json (committed; CI uploads it as bulanci_report).
-progress_update.bat
+```sh
+python scripts/check_matches.py
+python scripts/progress_server.py
 ```
 
-See [`docs/DECOMP.md`](docs/DECOMP.md) for the full pipeline and
-[`docs/MODULES.md`](docs/MODULES.md) for the per-subsystem module map.
+[Live progress](http://127.0.0.1:8765/) requires a local block export and
+function queue. See [the coordinator instructions](docs/LEAVES.md#coordinator)
+for setup. The legacy [pipeline](docs/DECOMP.md) and [module map](docs/MODULES.md)
+describe the earlier scaffold.
 
 ## Asset unpacker
 

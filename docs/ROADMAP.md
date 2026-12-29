@@ -1,4 +1,8 @@
-# Bulanci decomp roadmap
+# Historical decompilation roadmap
+
+Use [the current matching workflow](LEAVES.md). This earlier proposal
+predates the shared checkout and live VC8 verifier. Its counts and
+parallel editing assumptions describe the previous pipeline.
 
 This document lays out the path from the current state (auto-analysis +
 namespace promotion) to a production decomp harness running 100-1000

@@ -1,11 +1,8 @@
 # Bulanci decomp pipeline
 
-Reference for agents working `orig/bulanci.exe`. Two tracks:
-
-| Track | Goal | Where | Status |
-|---|---|---|---|
-| **Logic** | Understand subsystems (script VM, net, formats) before matching them | `tools/bulanci_unpack/ghidra_analysis/` (see `STATUS.md` there) | per-subsystem |
-| **Match** | Byte-exact COFF symbols, scored by `objdiff` | `src/bulanci/` + `include/bulanci/` | `report.json` → [decomp.dev/lofcz/bulanci](https://decomp.dev/lofcz/bulanci) |
+Use [Leaf-first matching](LEAVES.md) for active development. This reference
+describes the older scaffolding and reporting tools. Historical analysis
+and reports need independent verification against the PE.
 
 ## Toolchain (pinned by PE Rich Header)
 
@@ -13,7 +10,7 @@ Reference for agents working `orig/bulanci.exe`. Two tracks:
 |---|---|
 | Compiler | MSVC 8 / VS2005 RTM (`cl 14.00.50727`) — `tools/msvc8/` |
 | DirectX | DX SDK Feb 2007 — `tools/dxsdk_feb2007/` |
-| Decompiler | Ghidra 12.0.x + delinker + ghidra-mcp (`http://localhost:8089`) |
+| Decompiler | Ghidra 12.2 with Ghidra MCP 7.3.0 on loopback port 8098 |
 | Diff | `tools/objdiff-cli.exe` driven by `tools/ninja/ninja.exe` |
 | Harness | `decomp-goal-harness` via `uv` |
 
@@ -108,104 +105,12 @@ After renaming/promoting/annotating in the GUI:
 (works with the GUI open; ~1.5 min). `--skip-ghidra` skips the COFF
 refresh.
 
-## Concurrent agent workflow
+## Concurrent editing
 
-Multiple agents on the same dev box would previously trample each
-other: parallel `ninja` runs saw each other's WIP source, `git
-checkout` to recover destroyed siblings' work, and two
-`export_mapping_via_mcp.py` runs raced to be the last writer of
-`mapping.csv` — the loser silently rolled back the winner's Ghidra
-edits. The pipeline now isolates by per-agent **worktree** and
-serialises mapping refreshes through a single **refresher** role
-running on `main`.
-
-### Topology
-
-```
-bulanci/                                main checkout (clean; only refresher writes here)
-├── config/bulanci/mapping.csv          committed; refreshed by scripts/refresh_mapping.py
-├── state/                              shared coordinator state (see below)
-│   ├── claims.json                     agent_coord.py — per-class claims
-│   └── mapping.lock                    serialises Ghidra exports
-└── worktrees/
-    ├── agent-A/                        git worktree on branch agent/agent-A
-    ├── agent-B/                        git worktree on branch agent/agent-B
-    └── …
-```
-
-`scripts/_state_root.py` resolves `state/` to the **main** checkout
-regardless of which worktree the caller is running in, so all worktrees
-see the same `claims.json` and `mapping.lock`.
-
-### Agent loop (inside a worktree)
-
-```bash
-# Once, on the main checkout:
-python scripts/worktree.py create --agent agent-A --unit CGame
-cd worktrees/agent-A
-source .envrc                            # exports BULANCI_AGENT=agent-A
-
-# Tight loop:
-# … edit src/bulanci/CGame.cpp …
-tools\ninja\ninja.exe                    # build only this worktree's tree
-python scripts/oracle.py --score --unit CGame
-
-# Pick up the latest committed mapping.csv from main:
-python scripts/worktree.py reset --agent agent-A
-
-# When the unit is matched (or just at a clean stopping point):
-git commit -am "CGame: match Update() (matched 3 fns)"
-# From main: fast-forward merge if linear, otherwise open a PR:
-python scripts/worktree.py merge --agent agent-A
-
-# Tear down when done:
-python scripts/worktree.py destroy --agent agent-A
-```
-
-`BULANCI_AGENT` gates the write-side scripts (`sync_units.py`,
-`generate_sources.py`, `rename_matched_bodies.py`): they refuse to
-modify a unit unless the env-var agent currently holds the claim in
-`state/claims.json`. Inside a worktree this means an over-broad
-rerun of `sync_units.py` can never overwrite a sibling agent's
-in-flight unit, even after `git rebase` brings their committed state
-into your tree.
-
-### Refresher role
-
-`config/bulanci/mapping.csv` is canonical state on `main`. The
-**only** sanctioned writer is `scripts/refresh_mapping.py`, run from
-the main checkout (it refuses to run from a worktree). It holds
-`state/mapping.lock` for the entire export and commits the result:
-
-```bash
-# Must be run from the main checkout.
-python scripts/refresh_mapping.py
-# - acquires state/mapping.lock
-# - exports Ghidra → config/bulanci/mapping.csv
-# - configure.py --skip-ghidra (regenerate headers/stubs)
-# - rename_matched_bodies.py (re-align signatures/call sites)
-# - git commit -m "ghidra: refresh mapping (NN rows)"
-```
-
-Worktrees consume the refresh by rebasing
-(`scripts/worktree.py reset --agent <id>`), never by running their own
-export. Ghidra GUI edits remain concurrent — multiple agents can
-rename / promote / re-prototype simultaneously — but the
-`mapping.csv` capture is single-writer.
-
-`rename_matched_bodies.py` only touches `// !FUNC` blocks whose body is
-*not* a `STUB_BODY()` stub: it rewrites the function name on the
-definition line and every `FUN_HHHHHHHH` call site within the body to
-the new leaf name (applying the same sanitization
-`generate_sources.py` uses for the header). Stubs are regenerated by
-`sync_units` so they don't need to be touched. Safe to run repeatedly;
-it's a no-op when names already match.
-
-If you're a solo committer with no need for isolation, leave
-`BULANCI_AGENT` unset and run the scripts directly — the guards are
-no-ops in that mode and the legacy `export_mapping_via_mcp.py` +
-`configure.py --skip-ghidra` flow still works (just without
-`mapping.lock`'s protection from a second concurrent exporter).
+The current [worker guide](LEAVES.md) covers the shared checkout.
+Use private scratch files for experiments and one source owner for each
+translation unit. Coordinate mapping and database changes centrally.
+Keep generated files out of the index and commit only named paths.
 
 ## Logic workspace
 

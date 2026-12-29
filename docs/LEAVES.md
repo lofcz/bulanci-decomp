@@ -7,8 +7,9 @@ object layout before adopting any of them.
 
 ## One worker
 
-Use one worker number per isolated worktree. The reader finds the main
-checkout's frozen queue. Each assigned entry has a decimal size in bytes.
+Use the shared checkout. Assign one editor per source and header pair.
+Workers can explore separate addresses in private directories under
+`build/teams/`. Keep commits small and name only the files you own.
 
 ```sh
 python scripts/leaf_work.py --worker 7
@@ -17,23 +18,27 @@ python scripts/zword_view.py 446ca0
 tools/kuna/kuna decompile orig/bulanci.exe 0x446ca0 --json
 ```
 
-Run optional tools from the main checkout if missing in a worktree.
 Check the full block ranges and incoming references, including vtable
 references in Ghidra. The packet's incoming list covers known code edges.
 Zero direct callers is common for callbacks. Keep annotations local until
 review. Zword's citations outside the body and Kuna's extra starts merit
 inspection. Neither tool establishes function boundaries.
 
-Use a private source under `build/<VA>/` for fast experiments. Multiple
-workers can own different functions in the same translation unit, especially
-`_Globals.cpp`. Integrate by address between the existing !FUNC markers in
-separate worktrees. Coordinate shared declarations with the integrator.
-Rerun the comparison on the final unit and recheck all affected functions
-after merging header or layout changes.
+Follow the [Fallout 4 source standards](https://f4decomp.com/standards)
+Q1–Q14. Use ordinary C++ and the shared types. No assembly, emitted bytes,
+fake calls, local volatile barriers, optimizer pragmas, artificial padding,
+or per-function compiler settings. Keep handwritten assembly originals
+open if clean C++ cannot reproduce them. Check old notes against the PE
+and correct false claims when working in that area.
+
+Integrate one definition per VA under its real owner. Preserve the
+`!FUNC` markers. Recompile the entire unit and recheck its neighbors.
+Use the full emitted section, including local switch tables and inline
+catch handlers. The matcher resolves local labels from COFF itself.
 
 ```sh
-# Existing seven-byte smoke check on Windows or Linux with Wine
-python scripts/match_leaf.py 0x401050 7 src/bulanci/CMenu.cpp --symbol '?CMenu_GetAppSubstruct@CMenu@@QAEHXZ'
+# Rebuild and compare all submitted functions in the tracked manifest
+python scripts/check_matches.py
 # Runtime example on the prepared Linux host
 sh scripts/frida/trace_leaf.sh 0x4010f0 --stack 3 --hits 2
 ```
@@ -50,6 +55,20 @@ Linux launcher serializes captures in a shared Wine prefix. Windows users
 can run `python scripts/frida/trace_leaf.py` with Frida installed.
 
 ## Coordinator
+
+The [local dashboard](http://127.0.0.1:8765/) polls every three seconds.
+Start it with `python scripts/progress_server.py` when needed. It reports
+byte coverage of known function ranges. Unclassified gaps, data sections
+and padding outside those ranges are excluded. Results reflect the
+working tree and can fall when a shared header changes. Proposal files
+alone never earn credit.
+
+Use the same JSONL format as `config/bulanci/matches.jsonl` for each
+team's `build/<name>.matches` file. Use letters and digits for the name.
+Run `python scripts/check_matches.py --live` to test the combined set.
+Add `--record` to update the tracked manifest with confirmed results.
+Review failures, especially stale symbols after type changes, before
+committing. A byte match still requires source and ownership review.
 
 Keep the queue fixed during a batch. To change the worker count or refresh
 after integration, run in the main checkout with the current block export.
