@@ -5,6 +5,7 @@
 
 class CGameView : public CDSView {
     friend class CGaming;
+    friend class CShot;
 protected:
     uchar state68;
     uchar active;
@@ -16,6 +17,12 @@ protected:
     RECT collision;
     CGaming* gaming;
 public:
+	// !DECL 0x004165b0 BEGIN
+	/* 4165B0 */ void PostDetach();
+	// !DECL 0x004165b0 END
+	// !DECL 0x00418fe0 BEGIN
+	/* 418FE0 */ void SetDepthOffset(int offset);
+	// !DECL 0x00418fe0 END
 	// !DECL 0x00416f30 BEGIN
 	/* 416F30 */ uchar* CGameView_GetClassTable();
 	// !DECL 0x00416f30 END
@@ -56,12 +63,6 @@ public:
 	// !DECL 0x00419280 BEGIN
 	/* 419280 */ void CBitmap_FireOnBitmapEvtFromView(uint param_1, ushort param_2);
 	// !DECL 0x00419280 END
-	// !DECL 0x0042c160 BEGIN
-	/* 42C160 */ uchar CGameView_InsertBeforeSiblingAnchor(void* param_1);
-	// !DECL 0x0042c160 END
-	// !DECL 0x0042c190 BEGIN
-	/* 42C190 */ uchar CGameView_RemoveFromSiblingAnchor(int param_1);
-	// !DECL 0x0042c190 END
 };
 STATIC_ASSERT(sizeof(CGameView) == 0x88);
 

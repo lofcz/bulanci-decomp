@@ -1,9 +1,69 @@
 #include "CGaming.h"
+#include "CGame.h"
 #include "CGameView.h"
 #include "CBulanek.h"
 #include "CPanel.h"
 #include "CDSClassRegistry.h"
 #include "CDSRect.h"
+
+// !FUNC 0x00416830 BEGIN
+/* 416830-416859 00029 */
+void CGaming::SendScriptEvent(uchar slot, ushort message, uint first, uint second) {
+    if (slot < SlotCount && objects[slot])
+        objects[slot]->SendEvent(0x200, message, first, second);
+}
+// !FUNC 0x00416830 END
+
+// !FUNC 0x00417e40 BEGIN
+/* 417E40-417E76 00036 */
+bool CGaming::IsPlayerSlotOccupied(uchar slot) {
+    if (slot != 0xff && slot < SlotCount) {
+        CGameView* entity = objects[slot];
+        if (entity)
+            return reinterpret_cast<ClassRegEntry*>(entity->GetObjectClassTable())->id == 0x7ec;
+    }
+    return false;
+}
+// !FUNC 0x00417e40 END
+
+// !FUNC 0x00417e80 BEGIN
+/* 417E80-417F35 000B5 */
+void CGaming::ResolvePlayerHit(uchar slot, uchar owner, uchar direction, CDSImage::Point* coords, bool notify) {
+    if (notify && IsPlayerSlotOccupied(slot))
+        game->SendPlayerHit(slot, owner, direction, coords);
+    uint credit = 1;
+    if (slot != 0xff) {
+        if (IsPlayerSlotOccupied(slot) && !notify)
+            CGaming_GetObjectAtSlotUnchecked(slot)->SetPosition(coords->x, coords->y);
+        SendScriptEvent(slot, 0xd7, (owner << 8) + direction, reinterpret_cast<uint>(&credit));
+    }
+    if (owner != 0xff && credit)
+        SendScriptEvent(owner, 0xd8, slot, 0);
+}
+// !FUNC 0x00417e80 END
+
+// !FUNC 0x00417f80 BEGIN
+/* 417F80-417FAD 0002D */
+uchar CGaming::GetWeaponKindAtSlot(uchar slot) {
+    if (IsPlayerSlotOccupied(slot))
+        return static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(slot))->GetActiveWeaponKind();
+    return 0;
+}
+// !FUNC 0x00417f80 END
+
+// !FUNC 0x0041a0f0 BEGIN
+/* 41A0F0-41A13B 0004B */
+bool CGaming::TryGetPlayerCoords(uchar slot, CDSImage::Point* coords) {
+    if (IsPlayerSlotOccupied(slot)) {
+        if (!static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(slot))->IsLocalPlayer())
+            return false;
+        const RECT& rect = CGaming_GetObjectAtSlotUnchecked(slot)->bounds;
+        coords->x = rect.left;
+        coords->y = rect.top;
+    }
+    return true;
+}
+// !FUNC 0x0041a0f0 END
 
 // !FUNC 0x00412520 BEGIN
 /* 412520-41254A 0002A */
@@ -357,7 +417,7 @@ int CGaming::CExplosion_CollectEntitiesInBlastRect(int* param_1, int* param_2, c
 
 // !FUNC 0x004184a0 BEGIN
 /* 4184A0-418595 000F5 */
-uchar CGaming::CGaming_InsertEntityByDepth(void* param_1) { STUB_BODY(); return 0; }
+void CGaming::InsertEntityByDepth(CGameView*) { STUB_BODY(); }
 // !FUNC 0x004184a0 END
 
 // !FUNC 0x0041a020 BEGIN

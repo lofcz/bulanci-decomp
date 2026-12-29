@@ -1,4 +1,22 @@
 #include "CGameView.h"
+#include "CGaming.h"
+
+// !FUNC 0x004165b0 BEGIN
+/* 4165B0-4165C7 00017 */
+void CGameView::PostDetach() {
+    PostEvent(0x200, 0xf9, 0, 0);
+}
+// !FUNC 0x004165b0 END
+
+// !FUNC 0x00418fe0 BEGIN
+/* 418FE0-419009 00029 */
+void CGameView::SetDepthOffset(int offset) {
+    depthOffset = offset;
+    state68 = 1;
+    if (gaming && parent)
+        gaming->InsertEntityByDepth(this);
+}
+// !FUNC 0x00418fe0 END
 
 // !FUNC 0x00416f30 BEGIN
 /* 416F30-416F36 00006 */
@@ -88,14 +106,4 @@ void CGameView::CBitmap_OnDraw() { STUB_BODY(); }
 /* 419280-4192AD 0002D */
 void CGameView::CBitmap_FireOnBitmapEvtFromView(uint param_1, ushort param_2) { STUB_BODY(); }
 // !FUNC 0x00419280 END
-
-// !FUNC 0x0042c160 BEGIN
-/* 42C160-42C185 00025 */
-uchar CGameView::CGameView_InsertBeforeSiblingAnchor(void* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042c160 END
-
-// !FUNC 0x0042c190 BEGIN
-/* 42C190-42C1B5 00025 */
-uchar CGameView::CGameView_RemoveFromSiblingAnchor(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042c190 END
 

@@ -2,13 +2,15 @@
 #define _C_GAMING
 
 #include "CDSView.h"
+#include "CDSImage.h"
 class CDSRegisteredObject;
 class CDSRect;
 
 class CGaming : public CDSView {
     friend class CBulanek;
     enum { PlayerSlot = 32, OpponentSlot = 36, PlayerCount = 4, SlotCount = 128 };
-    uchar unknown68[0x88 - 0x68];
+    uchar unknown68[0x84 - 0x68];
+    CGame* game;
     ODSImage* bulletFrames[16];
     CGameView* objects[SlotCount];
     uchar unknown2C8[0x31c - 0x2c8];
@@ -19,6 +21,21 @@ class CGaming : public CDSView {
     uchar unknown33C[0x341 - 0x33c];
     uchar registerMode;
 public:
+	// !DECL 0x00416830 BEGIN
+	/* 416830 */ void SendScriptEvent(uchar slot, ushort message, uint first, uint second);
+	// !DECL 0x00416830 END
+	// !DECL 0x00417e40 BEGIN
+	/* 417E40 */ bool IsPlayerSlotOccupied(uchar slot);
+	// !DECL 0x00417e40 END
+	// !DECL 0x00417e80 BEGIN
+	/* 417E80 */ void ResolvePlayerHit(uchar slot, uchar owner, uchar direction, CDSImage::Point* coords, bool notify);
+	// !DECL 0x00417e80 END
+	// !DECL 0x00417f80 BEGIN
+	/* 417F80 */ uchar GetWeaponKindAtSlot(uchar slot);
+	// !DECL 0x00417f80 END
+	// !DECL 0x0041a0f0 BEGIN
+	/* 41A0F0 */ bool TryGetPlayerCoords(uchar slot, CDSImage::Point* coords);
+	// !DECL 0x0041a0f0 END
 	// !DECL 0x004180c0 BEGIN
 	/* 4180C0 */ void OnRemoteReload(uchar slot);
 	// !DECL 0x004180c0 END
@@ -188,7 +205,7 @@ public:
 	/* 4183D0 */ int CExplosion_CollectEntitiesInBlastRect(int* param_1, int* param_2, char param_3);
 	// !DECL 0x004183d0 END
 	// !DECL 0x004184a0 BEGIN
-	/* 4184A0 */ uchar CGaming_InsertEntityByDepth(void* param_1);
+	/* 4184A0 */ void InsertEntityByDepth(CGameView* entity);
 	// !DECL 0x004184a0 END
 	// !DECL 0x0041a020 BEGIN
 	/* 41A020 */ void CGaming_OnPlayerCollectItem(void* param_1, void* param_2, uint param_3);

@@ -3,9 +3,15 @@
 
 #include <globals.h>
 #include "CDynPtrArray.h"
+#include "CDSImage.h"
+
+class CDsString;
 
 class CGame {
     friend class CBulanek;
+    friend class CGaming;
+    friend class CChatEdit;
+    friend class CPauseDlg;
     // The configuration and network records use 35-byte players and 13-byte slots.
 #pragma pack(push, 1)
     struct Player {
@@ -27,7 +33,8 @@ class CGame {
     struct Slot {
         SlotProfile settings;
         uchar state;
-        uchar unknown08[5];
+        uchar unknown08[4];
+        uchar midGameStatus;
     };
     struct Configuration {
         SlotProfile defaults;
@@ -56,15 +63,24 @@ class CGame {
     uchar mode;
     uchar unknownD9;
     uchar slotCount;
-    uchar unknownDB;
+    uchar localSlot;
     Player players[4];
     Slot slots[4];
     RoundSettings round;
-    uchar unknown1AA[0x1f4 - 0x1aa];
+    uchar unknown1AA[0x1dc - 0x1aa];
+    CDSDirectPlay* network;
+    uchar unknown1E0[0x1f4 - 0x1e0];
     CGaming* gaming;
     CDynPtrArray events;
 public:
     uchar ColorCount() const { return config.defaults.field6; }
+    uchar ChatColor() const { return config.defaults.field5; }
+	// !DECL 0x00412590 BEGIN
+	/* 412590 */ uchar GetPlayerMidGameStatus(uchar slot) const;
+	// !DECL 0x00412590 END
+	// !DECL 0x00412b90 BEGIN
+	/* 412B90 */ void SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSImage::Point* position);
+	// !DECL 0x00412b90 END
 	// !DECL 0x004125b0 BEGIN
 	/* 4125B0 */ bool IsPlayerAliveForLastMan(uchar slot) const;
 	// !DECL 0x004125b0 END
@@ -111,7 +127,7 @@ public:
 	/* 4138B0 */ uchar CGame_NetSendOpposingEvent_t17(uint param_1, uint param_2, uint param_3);
 	// !DECL 0x004138b0 END
 	// !DECL 0x00413b90 BEGIN
-	/* 413B90 */ uchar CGame_NetSendChat_t06(uchar param_1, int* param_2, void* param_3);
+	/* 413B90 */ void SendChat(uchar color, const CDsString& text, bool local);
 	// !DECL 0x00413b90 END
 	// !DECL 0x004144f0 BEGIN
 	/* 4144F0 */ uchar CGame_DeferTeamScoreSchedulerEvent(uchar param_1, uchar param_2, uint param_3, char param_4);

@@ -1,4 +1,32 @@
 #include "CGame.h"
+#include "CDSDirectPlay.h"
+
+// !FUNC 0x00412590 BEGIN
+/* 412590-4125A2 00012 */
+uchar CGame::GetPlayerMidGameStatus(uchar slot) const {
+    return slots[slot].midGameStatus;
+}
+// !FUNC 0x00412590 END
+
+// !FUNC 0x00412b90 BEGIN
+/* 412B90-412BE5 00055 */
+void CGame::SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSImage::Point* position) {
+    if (network) {
+        struct HitMessage {
+            uchar type, slot, owner, direction;
+            short x, y;
+        } message;
+        message.type = 0x0f;
+        // Q14: the original packs the two hit attributes before the target slot.
+        message.owner = owner;
+        message.direction = direction;
+        message.slot = slot;
+        message.x = static_cast<short>(position->x);
+        message.y = static_cast<short>(position->y);
+        network->Send(0, &message, sizeof(message), 1);
+    }
+}
+// !FUNC 0x00412b90 END
 
 // !FUNC 0x00401d00 BEGIN
 /* 401D00-401D21 00021 */
@@ -130,7 +158,7 @@ uchar CGame::CGame_NetSendOpposingEvent_t17(uint param_1, uint param_2, uint par
 
 // !FUNC 0x00413b90 BEGIN
 /* 413B90-413C41 000B1 */
-uchar CGame::CGame_NetSendChat_t06(uchar param_1, int* param_2, void* param_3) { STUB_BODY(); return 0; }
+void CGame::SendChat(uchar, const CDsString&, bool) { STUB_BODY(); }
 // !FUNC 0x00413b90 END
 
 // !FUNC 0x004144f0 BEGIN
