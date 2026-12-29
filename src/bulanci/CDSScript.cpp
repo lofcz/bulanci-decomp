@@ -211,6 +211,107 @@ int CDSScript::OpMax(CDSScript* script) {
 }
 // !FUNC 0x00438dc0 END
 
+// !FUNC 0x004385b0 BEGIN
+/* 4385B0-4385E9 00039 */
+int CDSScript::OpIfEqual(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    int rhs = script->ReadSubExpr();
+    int target = script->ReadI32();
+    if (lhs == rhs) {
+        script->SetBytecodeIP(target);
+        return 1;
+    }
+    return 0;
+}
+// !FUNC 0x004385b0 END
+
+// !FUNC 0x004385f0 BEGIN
+/* 4385F0-438629 00039 */
+int CDSScript::OpIfLess(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    int rhs = script->ReadSubExpr();
+    int target = script->ReadI32();
+    if (lhs < rhs) {
+        script->SetBytecodeIP(target);
+        return 1;
+    }
+    return 0;
+}
+// !FUNC 0x004385f0 END
+
+// !FUNC 0x00438630 BEGIN
+/* 438630-438669 00039 */
+int CDSScript::OpIfGreater(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    int rhs = script->ReadSubExpr();
+    int target = script->ReadI32();
+    if (lhs > rhs) {
+        script->SetBytecodeIP(target);
+        return 1;
+    }
+    return 0;
+}
+// !FUNC 0x00438630 END
+
+// !FUNC 0x00438670 BEGIN
+/* 438670-4386A9 00039 */
+int CDSScript::OpIfLessEqual(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    int rhs = script->ReadSubExpr();
+    int target = script->ReadI32();
+    if (lhs <= rhs) {
+        script->SetBytecodeIP(target);
+        return 1;
+    }
+    return 0;
+}
+// !FUNC 0x00438670 END
+
+// !FUNC 0x004386b0 BEGIN
+/* 4386B0-4386E9 00039 */
+int CDSScript::OpIfGreaterEqual(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    int rhs = script->ReadSubExpr();
+    int target = script->ReadI32();
+    if (lhs >= rhs) {
+        script->SetBytecodeIP(target);
+        return 1;
+    }
+    return 0;
+}
+// !FUNC 0x004386b0 END
+
+// !FUNC 0x004386f0 BEGIN
+/* 4386F0-438729 00039 */
+int CDSScript::OpIfNotEqual(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    int rhs = script->ReadSubExpr();
+    int target = script->ReadI32();
+    if (lhs != rhs) {
+        script->SetBytecodeIP(target);
+        return 1;
+    }
+    return 0;
+}
+// !FUNC 0x004386f0 END
+
+// !FUNC 0x00438730 BEGIN
+/* 438730-438786 00056 */
+int CDSScript::OpSwitch(CDSScript* script) {
+    int key = script->ReadSubExpr();
+    int count = script->ReadU8();
+    for (int i = 0; i < count; ++i) {
+        int candidate = script->ReadI32();
+        int target = script->ReadI32();
+        if (candidate == key) {
+            script->SetBytecodeIP(target);
+            return i;
+        }
+    }
+    return -1;
+}
+// !FUNC 0x00438730 END
+
 // !FUNC 0x00438c40 BEGIN
 /* 438C40-438C61 00021 */
 uint CDSScript::CallExport(int param_1, int param_2, void* param_3) { STUB_BODY(); return 0; }

@@ -107,6 +107,27 @@ public:
 	// !DECL 0x00438dc0 BEGIN
 	/* 438DC0 */ static int OpMax(CDSScript* script);
 	// !DECL 0x00438dc0 END
+	// !DECL 0x004385b0 BEGIN
+	/* 4385B0 */ static int OpIfEqual(CDSScript* script);
+	// !DECL 0x004385b0 END
+	// !DECL 0x004385f0 BEGIN
+	/* 4385F0 */ static int OpIfLess(CDSScript* script);
+	// !DECL 0x004385f0 END
+	// !DECL 0x00438630 BEGIN
+	/* 438630 */ static int OpIfGreater(CDSScript* script);
+	// !DECL 0x00438630 END
+	// !DECL 0x00438670 BEGIN
+	/* 438670 */ static int OpIfLessEqual(CDSScript* script);
+	// !DECL 0x00438670 END
+	// !DECL 0x004386b0 BEGIN
+	/* 4386B0 */ static int OpIfGreaterEqual(CDSScript* script);
+	// !DECL 0x004386b0 END
+	// !DECL 0x004386f0 BEGIN
+	/* 4386F0 */ static int OpIfNotEqual(CDSScript* script);
+	// !DECL 0x004386f0 END
+	// !DECL 0x00438730 BEGIN
+	/* 438730 */ static int OpSwitch(CDSScript* script);
+	// !DECL 0x00438730 END
 	// !DECL 0x00438c40 BEGIN
 	/* 438C40 */ uint CallExport(int param_1, int param_2, void* param_3);
 	// !DECL 0x00438c40 END
