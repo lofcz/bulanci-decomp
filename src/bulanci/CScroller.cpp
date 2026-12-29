@@ -94,7 +94,7 @@ bool CScroller::CScroller_OnKeyDown(uchar key, uchar flags) {
 // !FUNC 0x00405af0 BEGIN
 /* 405AF0-405B0C 0001C */
 void CScroller::CScroller_SetRect(int* rect) {
-    CDSView_SetRect(rect);
+    CDSView::CDSView_SetRect(rect);
     UpdateScrollbars(bounds);
 }
 // !FUNC 0x00405af0 END
