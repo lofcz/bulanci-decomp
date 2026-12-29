@@ -38,12 +38,20 @@ uses the object from that build. A disposable game copy runs every input
 through the original and rebuilt slots. Both results must agree with the
 portable build over the entire record.
 
-A further 198 comparisons use engine-owned images and the full
+To test the linked game as well, run
+`RASTER_NATIVE_DIR="$PWD/build/native" bash tests/raster/test.sh --live`.
+The directory must contain a matching `bulanci.exe` and `bulanci.map`.
+The probe checks each slot against the linked symbol, launches a private
+copy and compares its callback outputs with the retail records. It also
+compares the linked image dispatcher with the DLL on the same image cases.
+
+A further 202 comparisons use engine-owned images and the full
 `IDSImage::BlitDispatch` path. The probe checks clipped copies and forced
 fallbacks for all 49 format pairs, then keyed, opacity, mask and combined
-blits for each of the 21 direct-color pairs. Sixteen cases cover picture and
+blits for each of the 21 direct-color pairs. Twenty cases cover picture and
 font palettes, a masked poem strip, cursor row and column saves and restores,
-bitmap conversion, and empty or mismatched bounds. These cases also require
+bitmap conversion, inherited opacity for disabled controls, actor opacity
+overrides with and without a mask, and empty or mismatched bounds. These cases require
 the expected change or no-op in retail. The test compares all allocated
 destination bytes, including palettes, padding and untouched pixels.
 
@@ -56,8 +64,8 @@ must retain changed RGB565 pixels from a button and the main actor sprite
 respectively through the end of the same frame.
 The test captures the composed backbuffer before unlock and requires
 successful DirectDraw presentation. Independent menu launches can capture
-different phases of the animated Start button, so whole-frame hashes are
-reported separately.
+different crosshair positions or phases of the animated Start button, so
+whole-frame hashes are reported separately.
 
 ## Pixel conventions
 

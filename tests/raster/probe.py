@@ -9,11 +9,12 @@ import sys
 import frida
 
 work = Path.cwd()
-game = work / "game" / "bulanci.exe"
-if (
-    hashlib.sha256(game.read_bytes()).hexdigest()
-    != "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39"
-):
+linked = sys.argv[1] == "linked"
+layout = json.loads((work / "linked.json").read_text()) if linked else dict(
+    sha256="2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39",
+    init=0x46550, lut=0xb84f8, dispatch=0x368d0, grids=[0xb08c8 + 256*i for i in range(5)])
+game = work / ("linked" if linked else "game") / "bulanci.exe"
+if hashlib.sha256(game.read_bytes()).hexdigest() != layout["sha256"]:
     raise ValueError("Unexpected game version")
 
 events = queue.Queue()
@@ -25,7 +26,7 @@ function next() {
         if (result) send({type:'result'}, result);
     }));
 }
-const init = Interceptor.attach(Process.mainModule.base.add(0x46550), {
+const init = Interceptor.attach(Process.mainModule.base.add(layout.init), {
     onLeave() {
         init.detach();
         next();
@@ -62,6 +63,7 @@ def run(mode):
         session.on("detached", lambda reason, *_: events.put(({"type": reason}, None)))
         settings = "const dllPath = " + json.dumps(str(work / "reference.dll")) + ";\n"
         settings += "const scenario = " + json.dumps(mode) + ";\n"
+        settings += "const layout = " + json.dumps(layout) + ";\n"
         script = session.create_script(
             settings + Path(__file__).with_name(source).read_text() + "\n;" + ("" if mode == "training" else bootstrap)
         )
@@ -71,7 +73,8 @@ def run(mode):
         if mode != "training":
             receive("ready")
         if mode == "audit":
-            with open("input.bin", "rb") as inputs, open("original.bin", "wb") as outputs:
+            output = "linked.bin" if linked else "original.bin"
+            with open("input.bin", "rb") as inputs, open(output, "wb") as outputs:
                 while data := inputs.read(128 * 4352):
                     script.post({"type": "input"}, data)
                     result = receive("result")
@@ -93,4 +96,4 @@ def run(mode):
             pass
 
 
-run(sys.argv[1])
+run("audit" if linked else sys.argv[1])

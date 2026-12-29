@@ -1,7 +1,6 @@
 'use strict';
 
 const base = Process.mainModule.base;
-const grids = base.add(0xb08c8);
 const callbacks = new Map();
 const dll = Module.load(dllPath);
 const getTable = new NativeFunction(dll.getExportByName('GetTable'), 'pointer', ['uint'], 'mscdecl');
@@ -15,15 +14,15 @@ const tails = [
 function run(data) {
     if (Process.arch !== 'ia32' || data.byteLength % recordSize)
         throw Error('Expected whole records and the original x86 build');
-    const lut = base.add(0xb84f8).readPointer();
+    const lut = base.add(layout.lut).readPointer();
     if (lut.isNull() || lut.add(510 * 256 * 2 + 510).readS16() !== 255 ||
         lut.add(510).readS16() !== -255)
         throw Error('The game blend table is not initialized');
     if (!callbacks.size) {
         const check = new NativeFunction(dll.getExportByName('CompareImages'), 'int',
             ['pointer'], 'mscdecl');
-        const cases = check(base.add(0x368d0));
-        if (cases !== 198)
+        const cases = check(base.add(layout.dispatch));
+        if (cases !== 202)
             throw Error('Image dispatch mismatch at case ' + (-cases));
         send({type:'progress', step:cases + ' image dispatch cases passed'});
     }
@@ -35,9 +34,9 @@ function run(data) {
         const slot = r.add(32).readU32();
         const mode = Math.floor(slot / 64);
         if (!callbacks.has(slot)) {
-            const address = grids.add(slot * 4).readPointer();
+            const address = base.add(layout.grids[mode] + (slot % 64) * 4).readPointer();
             const rva = address.sub(base).toUInt32();
-            if (rva < 0x3ce50 || rva >= 0x45740)
+            if (layout.targets ? rva !== layout.targets[slot] : rva < 0x3ce50 || rva >= 0x45740)
                 throw Error('Unexpected raster slot ' + slot);
             const rebuilt = getTable(mode).add((slot % 64) * 4).readPointer();
             const signature = types.concat(tails[mode]);

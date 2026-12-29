@@ -111,6 +111,7 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     memset(strip.pixels.get(), 255, strip.ComputeAllocationSize());
     const RECT text = {0, -2, 31, 38}, scroll = {-3, 2, 28, 42};
     if (!compareBlit(retail, strip, 0, page, &text)) return -406;
+    strip.transparent = 0;
     strip.AllocMaskPlane();
     for (int j = 0; j < strip.GetMaskSize(); ++j)
         strip.mask.get()[j] = static_cast<uchar>(j * 17);
@@ -118,6 +119,21 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     strip.SetClip(stripClip);
     canvas.SetClip(canvasClip);
     if (!compareBlit(retail, canvas, &scroll, strip, 0)) return -407;
+
+    // Disabled controls inherit opacity. Actors can supply their own instead.
+    picture.opacity = 0x30;
+    seed(screen);
+    if (!compareBlit(retail, screen, &offset, picture, 0)) return -417;
+    picture.opacity = 0;
+    if (!compareBlit(retail, screen, &offset, picture, 0, 0, false)) return -418;
+    const uint actor[] = {4, 0x303030, 0, 0, 0};
+    seed(screen);
+    if (!compareBlit(retail, screen, &offset, picture, 0, actor)) return -419;
+    picture.AllocMaskPlane();
+    for (int j = 0; j < picture.GetMaskSize(); ++j)
+        picture.mask.get()[j] = static_cast<uchar>(j * 17);
+    seed(screen);
+    if (!compareBlit(retail, screen, &offset, picture, 0, actor)) return -420;
 
     // Save and restore one-pixel cursor strips at the edges of the screen.
     CDSImage row(IDSImage::Point(31, 1), RGB565, false);
@@ -143,7 +159,7 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     bitmap.SetClip(leftClip);
     screen.SetClip(rightClip);
     if (!compareBlit(retail, screen, 0, bitmap, 0, 0, false)) return -416;
-    return cases + 16;
+    return cases + 20;
 }
 
 extern "C" __declspec(dllexport) void __cdecl BlitImage(
