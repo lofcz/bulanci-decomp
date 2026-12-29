@@ -8,14 +8,8 @@
 
 class CDSAudioBank : public CDSObject::VirtualBase, public IDSReferenced, public IDSResource,
                      public IDSStreamable, public CDSDSPtr {
-    struct SampleSlots : CDSPtrSlotVec {
-        ~SampleSlots() { CDSPtrSlotVec_Resize(0); }
-    } samples;
+    CDSPtrSlotVec samples;
 public:
-    CDSAudioBank() {
-        samples.entries = 0;
-        samples.count = 0;
-    }
     char** GetObjectClassTable();
     void ReleaseObject();
     uchar* GetInterfaceTypeInfo();
