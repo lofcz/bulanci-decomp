@@ -24,6 +24,7 @@
 #include <string.h>
 
 namespace {
+    enum { TrainingSeconds = 150, TimeBonusSeconds = 15, BonusDurationMs = 20000, BonusKeyDelayMs = 400 };
     enum JoinError { SessionStarted, SessionFull, NoSharedLevel };
     enum {
         ComputerNameCapacity = 35, LevelIdLength = 36, SharedLevelCapacity = 512,
@@ -199,7 +200,7 @@ namespace {
 const GUID bulanciApplicationGuid = {0x739ecd1d, 0x7ddc, 0x4116, {0x84, 0x44, 0x38, 0xf6, 0x77, 0xcb, 0x32, 0x9f}};
 static const uchar maxAmmoForKind[6] = {5, 4, 4, 1, 4, 2};
 
-unsigned int basePlayerPalette[256] = {
+uint basePlayerPalette[CDSRasterBlit::MaxPaletteEntries] = {
     0x00000000, 0x000000ab, 0x0000ab00, 0x0000abab, 0x00ab0000, 0x00ab00ab, 0x00ab5700, 0x00ababab,
     0x00575757, 0x005757ff, 0x0057ff57, 0x0057ffff, 0x00ff5757, 0x00ff57ff, 0x00ffff57, 0x00ffffff,
     0x00efefef, 0x00dfdfdf, 0x00d3d3d3, 0x00c3c3c3, 0x00b7b7b7, 0x00ababab, 0x009b9b9b, 0x008f8f8f,
@@ -234,11 +235,11 @@ unsigned int basePlayerPalette[256] = {
     0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00ffffff,
 };
 
-uint playerTints[9] = {
+uint playerTints[] = {
     0x00088d00, 0x00cf5757, 0x009c7157, 0x00d73308, 0x00b3a900,
-    0x00bb64bb, 0x007b7bc0, 0x005f5f5f, 0x00888888
+    0x00bb64bb, 0x007b7bc0, CGame::VampireTint, 0x00888888
 };
-const char* bonusKeySequences[3] = { "442", "232", "324" };
+const char* bonusKeySequences[GameBonus::Time] = { "442", "232", "324" };
 
 ClassRegEntry gameClass(CGame::ClassId, &objectClass, CGame::CreateObject);
 
@@ -272,11 +273,15 @@ void CGame::ThrowPendingException() {
     throw exception;
 }
 
+inline CGaming* CGame::CurrentArena() const {
+    return static_cast<CGaming*>(modalChild);
+}
+
 uchar CGame::FirstBindingIndex() const {
     switch (config.localPlayerCount) {
-    case 2: return 1;
-    case 3: return 3;
-    default: return 0;
+    case 2: return CBulanciConfigStore::Pair;
+    case 3: return CBulanciConfigStore::Trio;
+    default: return CBulanciConfigStore::Solo;
     }
 }
 
@@ -303,7 +308,7 @@ void CGame::LoadLocalPlayerBindings() {
     }
     if (playerCount == 1) {
         round.gameType = CBulanciConfigStore::TimeLimit;
-        round.scoreLimits[CBulanciConfigStore::TimeLimit] = 150;
+        round.scoreLimits[CBulanciConfigStore::TimeLimit] = TrainingSeconds;
         round.weaponMode = CBulanciConfigStore::AllWeapons;
     } else {
         round = config.round;
@@ -337,7 +342,7 @@ void CGame::SyncLobbySettings() {
         NotifyPlayerColor(player, 0, true);
         NotifyPlayerName(player, 0, true);
     }
-    if (!FirstLocalPlayer()) {
+    if (IsHost()) {
         NotifyGameType(0, true);
         NotifySelectedLevel(0, true);
         NotifyGameOption(0, true);
@@ -359,7 +364,7 @@ void CGame::OpenNetworkSession() {
         joinedPlayers = 0;
         slotCount = 0;
         for (int i = 0; i < GameSlot::PlayerCount; ++i) {
-            slots[i].pauseState = 0;
+            slots[i].pauseState = false;
             players[i].scoreBySlot[0] = 0;
             players[i].scoreBySlot[1] = 0;
             players[i].scoreBySlot[2] = 0;
@@ -640,7 +645,7 @@ CGame::CGame() {
     ResetForLobby();
     const uint flags = EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat;
     Scheduler_RegisterEventSlot(KeyboardTimer, 1, flags);
-    Scheduler_RegisterEventSlot(BonusKeyTimer, 400, flags);
+    Scheduler_RegisterEventSlot(BonusKeyTimer, BonusKeyDelayMs, flags);
     Scheduler_RegisterEventSlot(MinuteTimer, 60000, flags);
     Scheduler_RegisterEventSlot(NetworkTimer, 1, flags);
     Scheduler_RegisterEventSlot(SessionListTimer, 1000, flags);
@@ -834,7 +839,7 @@ int CGame::CGame_FindScheduledEventIndexByKey(uchar bonus, uchar player) {
     uint key = (bonus << 8) + player;
     for (int i = bonusTimers.size; i != 0; ) {
         --i;
-        if (static_cast<ScheduledEvent*>(bonusTimers.entries[i])->userData == key)
+        if (BonusTimerAt(i)->userData == key)
             return i;
     }
     return -1;
@@ -857,7 +862,7 @@ bool CGame::CGame_RemoveScheduledEventByKey(uchar bonus, uchar player, uchar ski
 
 CGame::ScheduledEvent* CGame::CGame_FindScheduledEventByKey(uchar bonus, uchar player) {
     int index = CGame_FindScheduledEventIndexByKey(bonus, player);
-    return index >= 0 ? static_cast<ScheduledEvent*>(bonusTimers.entries[index]) : 0;
+    return index >= 0 ? BonusTimerAt(index) : 0;
 }
 
 void CGame::SendOpposingEvent(uchar bonus, uchar player, bool remote) {
@@ -871,7 +876,7 @@ void CGame::SendOpposingEvent(uchar bonus, uchar player, bool remote) {
     }
     CDSView* view = modalChild;
     if (view && view->GetObjectClassTable()->id == CGaming::ClassId)
-        static_cast<CGaming*>(modalChild)->PostOpposingHudEvent(bonus, player, remote);
+        CurrentArena()->PostOpposingHudEvent(bonus, player, remote);
 }
 
 void CGame::SendChat(uchar color, const CDsString& text, IDSEventHandler* exclude) {
@@ -893,7 +898,7 @@ void CGame::DeferTeamScoreEvent(uchar bonus, uchar player, uint delayMs, bool re
         ScheduledEvent* event = Scheduler_RegisterEventSlot(EventSlot::Append, delayMs, EventSlot::TrackTime);
         uint index = event->index;
         Scheduler_GetEventSlot(index)->userData = (bonus << 8) + player;
-        bonusTimers.Insert(event, 0, true);
+        bonusTimers.Insert(event, NULL, true);
     }
 }
 
@@ -903,9 +908,9 @@ void CGame::SendTeamScoreEvent(uchar bonus, uchar player, bool remote) {
     if (bonus > GameBonus::UnlimitedAmmo) {
         if (bonus == GameBonus::Time) {
             if (player < 3)
-                countdown += 15;
+                countdown += TimeBonusSeconds;
             else {
-                int remaining = countdown - 15;
+                int remaining = countdown - TimeBonusSeconds;
                 countdown = static_cast<ushort>(remaining > 1 ? remaining : 1);
             }
         }
@@ -915,14 +920,14 @@ void CGame::SendTeamScoreEvent(uchar bonus, uchar player, bool remote) {
             Scheduler_SetEventLastFireMs(event->index, EventSlot::Now);
             return;
         }
-        DeferTeamScoreEvent(bonus, player, 20000, remote);
+        DeferTeamScoreEvent(bonus, player, BonusDurationMs, remote);
     }
     if (!remote && network) {
         BonusMessage message = {NetStartBonus, bonus, player};
         network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
     }
     if (modalChild && modalChild->GetObjectClassTable()->id == CGaming::ClassId)
-        static_cast<CGaming*>(modalChild)->PostTeamScoreHudEvent(bonus, player, remote);
+        CurrentArena()->PostTeamScoreHudEvent(bonus, player, remote);
 }
 
 ClassRegEntry* CGame::GetObjectClassTable() {
@@ -949,7 +954,7 @@ void CGame::BeginMessageBuffering() {
 void CGame::StartCountdown() {
     countdown = static_cast<ushort>(config.round.scoreLimits[CBulanciConfigStore::TimeLimit]);
     Scheduler_ResumeSlot(RoundTimer, EventSlot::Now);
-    static_cast<CGaming*>(modalChild)->ShowCountdown(countdown);
+    CurrentArena()->ShowCountdown(countdown);
 }
 
 void CGame::CollectPauseTimers(CDynPtrArray* entries) {
@@ -958,7 +963,7 @@ void CGame::CollectPauseTimers(CDynPtrArray* entries) {
     if (!Scheduler_GetEventSlot(KeyboardTimer)->IsSuspended())
         PauseEntry::Append(entries, PauseEntry::Timer, Scheduler_GetEventSlot(KeyboardTimer));
     for (int i = bonusTimers.size; i; )
-        PauseEntry::Append(entries, PauseEntry::Timer, bonusTimers.entries[--i]);
+        PauseEntry::Append(entries, PauseEntry::Timer, BonusTimerAt(--i));
 }
 
 void CGame::DrainRecordedNetMessages() {
@@ -1174,36 +1179,36 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint) {
     }
     case NetEquipWeapon:
         if (sessionState == Playing)
-            static_cast<CGaming*>(modalChild)->EquipPlayerWeapon(incoming.weapon.slot, incoming.weapon.kind);
+            CurrentArena()->EquipPlayerWeapon(incoming.weapon.slot, incoming.weapon.kind);
         break;
     case NetInput:
         if (sessionState == Playing) {
             const PlayerStateMessage& input = incoming.playerState;
             CDSImage::Point position(input.x, input.y);
-            static_cast<CGaming*>(modalChild)->ReceivePlayerState(input.slot, input.state, position);
+            CurrentArena()->ReceivePlayerState(input.slot, input.state, position);
         }
         break;
     case NetFire:
         if (sessionState == Playing)
-            static_cast<CGaming*>(modalChild)->OnRemotePrimaryAction(incoming.player.slot);
+            CurrentArena()->OnRemotePrimaryAction(incoming.player.slot);
         break;
     case NetHit:
         if (sessionState == Playing) {
             const HitMessage& hit = incoming.hit;
             CDSImage::Point position(hit.x, hit.y);
-            static_cast<CGaming*>(modalChild)->ResolvePlayerHit(hit.slot, hit.owner, hit.direction, &position, false);
+            CurrentArena()->ResolvePlayerHit(hit.slot, hit.owner, hit.direction, &position, false);
         }
         break;
     case NetRespawn:
         if (sessionState == Playing) {
             const PlayerStateMessage& spawn = incoming.playerState;
             int position[2] = {spawn.x, spawn.y};
-            static_cast<CGaming*>(modalChild)->OnRemoteRespawn(spawn.slot, spawn.state, position);
+            CurrentArena()->OnRemoteRespawn(spawn.slot, spawn.state, position);
         }
         break;
     case NetReload:
         if (sessionState == Playing)
-            static_cast<CGaming*>(modalChild)->OnRemoteReload(incoming.player.slot);
+            CurrentArena()->OnRemoteReload(incoming.player.slot);
         break;
     case NetEndRound:
         if (sessionState == Playing)
@@ -1213,30 +1218,30 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint) {
     case NetTime:
         if (sessionState == Playing) {
             countdown = incoming.time.seconds;
-            static_cast<CGaming*>(modalChild)->ShowCountdown(countdown);
+            CurrentArena()->ShowCountdown(countdown);
         }
         break;
     case NetSpecialPickupSpawn:
         if (sessionState == Playing) {
             const SpecialPickupSpawnMessage& spawn = incoming.specialPickup;
             CDSImage::Point position(spawn.x, spawn.y);
-            static_cast<CGaming*>(modalChild)->PlaceSpecialPickup(position);
+            CurrentArena()->PlaceSpecialPickup(position);
         }
         break;
     case NetSpecialPickup:
         if (sessionState == Playing)
-            static_cast<CGaming*>(modalChild)->OnRemoteSpecialPickup(incoming.player.slot);
+            CurrentArena()->OnRemoteSpecialPickup(incoming.player.slot);
         break;
     case NetPickupSpawn:
         if (sessionState == Playing) {
             const PickupSpawnMessage& spawn = incoming.spawn;
             CDSImage::Point position(spawn.x, spawn.y);
-            static_cast<CGaming*>(modalChild)->PlaceWorldPickup(spawn.kind, spawn.slot, position);
+            CurrentArena()->PlaceWorldPickup(spawn.kind, spawn.slot, position);
         }
         break;
     case NetPickup:
         if (sessionState == Playing)
-            static_cast<CGaming*>(modalChild)->OnRemotePickup(
+            CurrentArena()->OnRemotePickup(
                 incoming.pickup.slot, incoming.pickup.kind, incoming.pickup.itemSlot);
         break;
     case NetScript:
@@ -1245,7 +1250,7 @@ void CGame::CGame_ProcessNetMessage(uint sender, uchar* message, uint) {
             commStream->SetSize(0);
             commStream->WriteBytes(script.payload, script.size);
             commStream->Seek(0, IDSStream::SeekFromStart);
-            static_cast<CGaming*>(modalChild)->ReceiveCustomScriptPayload(commStream);
+            CurrentArena()->ReceiveCustomScriptPayload(commStream);
         }
         break;
     case NetPauseState:
@@ -1269,7 +1274,7 @@ void CGame::OnTimer(uint index) {
             Scheduler_SetEventLastFireMs(index, EventSlot::Now);
             if (!roundActive)
                 return;
-            CGaming* arena = static_cast<CGaming*>(modalChild);
+            CGaming* arena = CurrentArena();
             if (!arena)
                 return;
             keyboard->CDirectKeyb_PollKeyboard();
@@ -1605,7 +1610,7 @@ void CGame::ResetForLobby() {
 
 void CGame::ClearSchedulerChildren() {
     for (int i = bonusTimers.size; i; ) {
-        ScheduledEvent* event = static_cast<ScheduledEvent*>(bonusTimers.entries[--i]);
+        ScheduledEvent* event = BonusTimerAt(--i);
         Scheduler_FreeSlotIfLive(event->index);
     }
     bonusTimers.Clear();

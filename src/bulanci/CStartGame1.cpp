@@ -49,7 +49,7 @@ void CStartGame1::OnTimer(uint) {
 
 void CStartGame1::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second) {
     if (message == GameEvent::RadioChanged) {
-        CRadio* sender = reinterpret_cast<CRadio*>(first);
+        CRadio* sender = static_cast<CRadio*>(EventSender(first));
         if (sender == sessionMode)
             CStartGame1_ApplyJoinModeVisibility(sessionMode->GetSelected());
         else if (sender == totalPlayers)

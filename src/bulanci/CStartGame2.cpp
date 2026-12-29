@@ -68,10 +68,10 @@ void CStartGame2::UpdateGamemodeCaption() {
 void CStartGame2::OnEvent(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::PlayerColor:
-        colors[first]->SetColorIndex(game->GetPlayerColor(uchar(first)));
+        colors[first]->SetColorIndex(game->GetPlayerColor(static_cast<uchar>(first)));
         return;
     case GameEvent::PlayerName:
-        playerNames[first]->SetText(game->GetPlayerName(uchar(first)), true);
+        playerNames[first]->SetText(game->GetPlayerName(static_cast<uchar>(first)), true);
         return;
     case GameEvent::GameType:
         UpdateGamemodeCaption();
@@ -95,16 +95,16 @@ void CStartGame2::OnEvent(ushort message, uint first, uint second) {
 void CStartGame2::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::SelectionChanged:
-        if (reinterpret_cast<CLevelList*>(first) == levels && levels->SelectionCount() == 1) {
+        if (EventSender(first) == levels && levels->SelectionCount() == 1) {
             CBulanciConfigStore::Level* level = levels->SelectedLevel();
             game->SetSelectedLevel(level->name, this);
         }
         break;
     case GameEvent::ColorSelected:
-        game->SetPlayerColor(uchar(first), uchar(first >> 8), this);
+        game->SetPlayerColor(static_cast<uchar>(first), static_cast<uchar>(first >> 8), this);
         break;
     case GameEvent::TextChanged: {
-        CEdit* editor = reinterpret_cast<CEdit*>(first);
+        CEdit* editor = static_cast<CEdit*>(EventSender(first));
         uchar count = game->PlayerCount();
         for (uchar i = 0; i < count; ++i) {
             if (playerNames[i] == editor) {
@@ -119,7 +119,7 @@ void CStartGame2::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint 
 }
 
 bool CStartGame2::CanLoseFocus(int reason) {
-    if (ushort(reason) == CDSEventRecord::Accept) {
+    if (static_cast<ushort>(reason) == CDSEventRecord::Accept) {
         uchar slot = game->FirstLocalPlayer();
         uchar end = slot + game->LocalPlayerCount();
         while (slot < end) {
@@ -188,9 +188,8 @@ CStartGame2::CStartGame2(CGame* owner)
     const uchar localCount = owner->LocalPlayerCount();
     EnableOptions(ValidateOnExit);
     IDSStorage* resources = dsApp->resources;
-    uint palette[PaletteSize];
-    for (int i = 0; i < PaletteSize; ++i)
-        palette[i] = 0xffffffff;
+    uint palette[CDSRasterBlit::MaxPaletteEntries];
+    CGame::ClearTeamPalette(palette);
 
     typedef CDSImage::Point Point;
     for (uchar slot = 0; slot < count; ++slot) {

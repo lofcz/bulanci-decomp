@@ -40,7 +40,7 @@ void CSetupDlg::UpdateVolumeLabel(int balance) {
 }
 
 void CSetupDlg::OnEvent(ushort message, uint first, uint) {
-    if (message == CDSEventRecord::ScrollChanged && reinterpret_cast<CVolume*>(first) == balanceBar) {
+    if (message == CDSEventRecord::ScrollChanged && EventSender(first) == balanceBar) {
         int balance = balanceBar->Value();
         PreviewBalance(balance);
         UpdateVolumeLabel(balance);

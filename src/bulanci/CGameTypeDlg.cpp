@@ -20,7 +20,7 @@ void CGameTypeDlg::UpdateAcceptButton() {
 void CGameTypeDlg::CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint sender, uint data) {
     switch (message) {
     case GameEvent::RadioChanged: {
-        CRadio* changed = reinterpret_cast<CRadio*>(sender);
+        CRadio* changed = static_cast<CRadio*>(EventSender(sender));
         if (gameType == changed) {
             for (int i = 0; i < CBulanciConfigStore::GameTypeCount; ++i) {
                 limitLabels[i]->Hide();

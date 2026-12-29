@@ -14,6 +14,7 @@
 #include "CDSHeapBuffer.h"
 
 class CDSApp;
+class CGaming;
 class IDSStream;
 
 class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
@@ -65,7 +66,6 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     RoundSettings round;
     CDSStreamRef commStream;
     CDSEasyMemStream bufferedMessages;
-    bool HasBufferedMessages() { return bufferedMessages.TellPosition() != bufferedMessages.GetSize(); }
     CDSDirectPlay* network;
     CDSHeapBuffer receiveBuffer;
     uint receiveCapacity;
@@ -81,6 +81,10 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     ushort countdown;
     char bonusKeys[20];
     uint bonusKeyCount;
+
+    CGaming* CurrentArena() const;
+    bool HasBufferedMessages() { return bufferedMessages.TellPosition() != bufferedMessages.GetSize(); }
+    ScheduledEvent* BonusTimerAt(int index) const { return static_cast<ScheduledEvent*>(bonusTimers[index]); }
 public:
     enum { ClassId = 0x7e0 };
     void BeginMessageBuffering();
@@ -108,6 +112,11 @@ public:
     void SetSelectedLevel(CDsString name, IDSEventHandler* except);
     CBulanciConfigStore::Level* FindResourceByName(CDsString name);
     CDSObject* GetResource(uint id);
+    enum { PlayerColorCount = 8, VampireColor = 7, VampireTint = 0x5f5f5f };
+    static void ClearTeamPalette(uint* palette) {
+        for (int i = 0; i < CDSRasterBlit::MaxPaletteEntries; ++i)
+            palette[i] = 0xffffffff;
+    }
     static CDSColor GetPlayerTint(int team);
     static void BuildPaletteLut(uint* palette, CDSColor tint);
     static void BuildTeamPaletteLut(uint* palette, int team);
