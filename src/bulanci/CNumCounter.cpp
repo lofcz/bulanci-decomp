@@ -2,7 +2,19 @@
 
 // !FUNC 0x00427020 BEGIN
 /* 427020-427092 00072 */
-uchar CNumCounter::CNumCounter_UpdateDigit(int param_1, uchar* param_2) { STUB_BODY(); return 0; }
+void CNumCounter::CNumCounter_UpdateDigit(int digit, bool* changed) {
+    if (target[digit] == current[digit])
+        return;
+    if (increasing) {
+        if (++current[digit] >= sets[0]->count)
+            current[digit] = 0;
+    } else {
+        if (--current[digit] < 0)
+            current[digit] = sets[0]->count - 1;
+    }
+    // OnTimerTick passes the same flag to all three digits.
+    *changed = true;
+}
 // !FUNC 0x00427020 END
 
 // !FUNC 0x004270a0 BEGIN

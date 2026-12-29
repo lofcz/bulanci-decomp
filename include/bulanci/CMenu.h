@@ -3,8 +3,6 @@
 
 #include <globals.h>
 
-class CGame;
-
 class CMenu {
 public:
 	// !DECL 0x00401050 BEGIN
@@ -20,10 +18,10 @@ public:
 	/* 401BB4 */ uchar CMenu_HideAllButtons();
 	// !DECL 0x00401bb4 END
 	// !DECL 0x00412720 BEGIN
-	/* 412720 */ uchar CMenu_InitPlayerSlotFromDefaults(int param_1);
+	/* 412720 */ void CGame_InitPlayerSlotFromDefaults(int index);
 	// !DECL 0x00412720 END
 	// !DECL 0x00412760 BEGIN
-	/* 412760 */ uint CMenu_GetDigitFromVirtualKey(uchar param_1);
+	/* 412760 */ uchar CGame_GetSlotProfileByte(uchar index);
 	// !DECL 0x00412760 END
 	// !DECL 0x00412780 BEGIN
 	/* 412780 */ uchar CMenu_CleanupSlots(uchar param_1);
@@ -107,7 +105,7 @@ public:
 	/* 42D160 */ uchar CMenu_DetachChildWithVisibility(int* param_1);
 	// !DECL 0x0042d160 END
 	// !DECL 0x0043aba0 BEGIN
-	/* 43ABA0 */ uchar CDSDirectPlaySender_Bind(uint param_1, uint param_2);
+	/* 43ABA0 */ void CDSDirectPlaySender_Bind(void* directPlay, uint playerId);
 	// !DECL 0x0043aba0 END
 	// !DECL 0x0043abd0 BEGIN
 	/* 43ABD0 */ uchar CDSDirectPlay_InitializeConnection(int param_1);

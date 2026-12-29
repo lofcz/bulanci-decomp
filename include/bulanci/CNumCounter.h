@@ -4,9 +4,20 @@
 #include <globals.h>
 
 class CNumCounter {
+    struct DigitSet {
+        uchar unknown[8];
+        int count;
+    };
+    uchar view[0x80];
+    DigitSet* sets[2];
+    bool increasing;
+    uchar unknown[7];
+    int current[3];
+    int target[3];
+
 public:
 	// !DECL 0x00427020 BEGIN
-	/* 427020 */ uchar CNumCounter_UpdateDigit(int param_1, uchar* param_2);
+	/* 427020 */ void CNumCounter_UpdateDigit(int digit, bool* changed);
 	// !DECL 0x00427020 END
 	// !DECL 0x004270a0 BEGIN
 	/* 4270A0 */ uchar CNumCounter_OnTimerTick(void* param_1);

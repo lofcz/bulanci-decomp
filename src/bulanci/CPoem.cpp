@@ -28,7 +28,7 @@ uchar* CPoem::GetResourceName() {
 
 // !FUNC 0x00409480 BEGIN
 /* 409480-409483 00003 */
-uchar CPoem::AlwaysReturnsZero() { STUB_BODY(); return 0; }
+uchar CPoem::AlwaysReturnsZero() { return 0; }
 // !FUNC 0x00409480 END
 
 // !FUNC 0x004094a0 BEGIN
