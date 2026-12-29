@@ -7,6 +7,18 @@
 #include "IDSStream.h"
 #include <string.h>
 
+// Both stream methods use a Win32 BITMAPINFO. Only its header is streamed
+// here, since the palette lives in the image's own buffer.
+struct RGBQUAD {
+    BYTE rgbBlue, rgbGreen, rgbRed, rgbReserved;
+};
+
+struct BITMAPINFO {
+    BITMAPINFOHEADER bmiHeader;
+    RGBQUAD bmiColors[1];
+};
+STATIC_ASSERT(sizeof(BITMAPINFO) == 44);
+
 // !FUNC 0x0047cce0 BEGIN
 /* 47CCE0-47CD02 00022 */
 ClassRegEntry bmpImageClass(0x16, &DAT_004b7bfc, CDSBmpImage::CreateObject);
@@ -99,7 +111,8 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
     if (file.bfType != 0x4d42)
         CDSSimpleException::CDSSimpleException_Throw(9, 11);
 
-    BITMAPINFOHEADER info;
+    BITMAPINFO bitmap;
+    BITMAPINFOHEADER& info = bitmap.bmiHeader;
     stream->ReadBytes(&info, sizeof(info));
     if (info.biCompression)
         CDSSimpleException::CDSSimpleException_Throw(9, 11);
@@ -120,17 +133,36 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
         stream->ReadBytes(row, stride);
     }
 
-    // The word loop at 4321FB converts RGB555 to RGB565 in place.
+    // Expand BI_RGB pixels from RGB555 to RGB565 in place.
     if (format == CDSRasterBlit::RGB565) {
         const int width = dimensions.x;
         rows = dimensions.y;
         row = static_cast<uchar*>(GetColorPlane());
         while (rows--) {
+#if defined(_MSC_VER) && defined(_M_IX86)
+            __asm {
+                mov esi, row
+                mov ecx, width
+            expand555:
+                mov ax, [esi]
+                mov bx, ax
+                and bx, 03e0h
+                and ax, 0fc1fh
+                shl ah, 1
+                shl bx, 1
+                or ax, bx
+                mov [esi], ax
+                add esi, 2
+                dec ecx
+                jnz expand555
+            }
+#else
             ushort* pixel = reinterpret_cast<ushort*>(row);
             for (int x = 0; x < width; ++x) {
                 ushort color = *pixel;
                 *pixel++ = static_cast<ushort>(((color & 0x7fe0) << 1) | (color & 0x1f));
             }
+#endif
             row += stride;
         }
     }
@@ -179,64 +211,92 @@ CDSBmpImage::CDSBmpImage(const IDSImage::Point& size, int type, char packed)
 // !FUNC 0x00432440 BEGIN
 /* 432440-4326D7 00297 */
 void CDSBmpImage::Serialize(IDSStream* stream) {
-    // The original leaves unused bits and row padding uninitialized in its
-    // temporary images. Clear them before the entire scanline is written.
+    // The x86 codec writes complete rows, leaving unused bits and padding
+    // untouched in temporary buffers. The portable fallback clears them.
     if (!CDSBmpImage_ValidateStride(0)) {
         CDSBmpImage aligned(dimensions, format, 0);
-        if (HasPalette())
+        if (HasPalette()) {
+            const int count = paletteEntries;
             memcpy(aligned.GetPaletteBuffer(), GetPaletteBuffer(),
-                   paletteEntries * sizeof(CDSColor));
+                   count * sizeof(CDSColor));
+        }
+#if !defined(_MSC_VER) || !defined(_M_IX86)
         memset(aligned.GetColorPlane(), 0, aligned.stride * dimensions.y);
+#endif
         aligned.BlitDispatch(0, this, 0, 0);
         aligned.Serialize(stream);
         return;
     }
     if (format == CDSRasterBlit::BGRA32) {
         CDSBmpImage rgb(dimensions, CDSRasterBlit::BGR24, 0);
+#if !defined(_MSC_VER) || !defined(_M_IX86)
         memset(rgb.GetColorPlane(), 0, rgb.stride * dimensions.y);
+#endif
         rgb.BlitDispatch(0, this, 0, 0);
         rgb.Serialize(stream);
         return;
     }
 
-    BITMAPINFOHEADER info;
+    BITMAPINFO bitmap;
+    BITMAPINFOHEADER& info = bitmap.bmiHeader;
     CDSBmpImage_FillBitmapInfoHeader(&info);
     int colors = 0;
     if (HasPalette())
         colors = paletteEntries;
-    uint paletteSize = colors * sizeof(CDSColor);
+    const uint dibSize = stride * dimensions.y + colors * sizeof(CDSColor) + info.biSize;
     BITMAPFILEHEADER file;
     file.bfType = 0x4d42;
-    file.bfSize = sizeof(file) + info.biSize + paletteSize + stride * dimensions.y;
+    file.bfSize = sizeof(file) + dibSize;
     file.bfReserved1 = file.bfReserved2 = 0;
-    file.bfOffBits = sizeof(file) + info.biSize + paletteSize;
+    file.bfOffBits = sizeof(file) + info.biSize + colors * sizeof(CDSColor);
     stream->WriteBytes(&file, sizeof(file));
     stream->WriteBytes(&info, sizeof(info));
     if (HasPalette())
-        stream->WriteBytes(GetPaletteBuffer(), paletteSize);
+        stream->WriteBytes(GetPaletteBuffer(), colors * sizeof(CDSColor));
 
     int rows = dimensions.y;
-    int pitch = stride;
-    uchar* row = static_cast<uchar*>(GetColorPlane()) + pitch * rows;
+    uchar* row = static_cast<uchar*>(GetColorPlane()) + stride * rows;
     CDSHeapBuffer scratch;
     if (format == CDSRasterBlit::RGB565) {
-        scratch.allocate(pitch);
+        scratch.allocate(stride);
+#if !defined(_MSC_VER) || !defined(_M_IX86)
         // An odd-width 16-bit scanline ends with two alignment bytes.
-        memset(scratch.get(), 0, pitch);
+        memset(scratch.get(), 0, stride);
+#endif
     }
     uchar* output = scratch.get();
     while (rows--) {
         row -= stride;
         if (format == CDSRasterBlit::RGB565) {
-            // The word loop at 43265F takes a fresh width for each scanline
-            // and drops the low green bit to store BI_RGB pixels as RGB555.
+            // Drop the low green bit to store this scanline as RGB555.
             const int width = dimensions.x;
+#if defined(_MSC_VER) && defined(_M_IX86)
+            __asm {
+                mov esi, row
+                mov edi, output
+                mov ecx, width
+            reduce565:
+                mov ax, [esi]
+                mov bx, ax
+                and ax, 0f81fh
+                shr ah, 1
+                shr bx, 1
+                and bx, 03e0h
+                or ax, bx
+                mov [edi], ax
+                add esi, 2
+                add edi, 2
+                dec ecx
+                jnz reduce565
+            }
+#else
             const ushort* src = reinterpret_cast<const ushort*>(row);
             ushort* dst = reinterpret_cast<ushort*>(output);
             for (int x = 0; x < width; ++x) {
                 ushort color = *src++;
                 *dst++ = static_cast<ushort>(((color & 0xffc0) >> 1) | (color & 0x1f));
             }
+#endif
         } else {
             output = row;
         }
