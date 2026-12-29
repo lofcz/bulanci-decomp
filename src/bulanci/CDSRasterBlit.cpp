@@ -73,26 +73,26 @@ namespace CDSRasterBlit {
         return result;
     }
 
-    inline void CopyRow(uchar* out, const uchar* in, ptrdiff_t bytes) {
+    inline void CopyRow(uchar* destinationPixels, const uchar* sourcePixels, ptrdiff_t bytes) {
         const ptrdiff_t wordBytes = sizeof(uint);
         ptrdiff_t offset = 0;
         for (; offset <= bytes - wordBytes; offset += wordBytes) {
             uint word;
-            memcpy(&word, in + offset, sizeof(word));
-            memcpy(out + offset, &word, sizeof(word));
+            memcpy(&word, sourcePixels + offset, sizeof(word));
+            memcpy(destinationPixels + offset, &word, sizeof(word));
         }
         for (; offset < bytes; ++offset)
-            out[offset] = in[offset];
+            destinationPixels[offset] = sourcePixels[offset];
     }
 
     enum Operation { Plain, WithKey, WithOpacity, WithMask, WithMaskOpacity };
 
-    template<Format S, Format D, Operation M>
+    template<Format Source, Format Destination, Operation Mode>
     void Transfer(const RECT& dst, const RECT& src, void* destination, const void* source,
-                  int sourceStride, int destinationStride, const void* palette, uint key,
+                  int sourceStride, int destinationStride, const void* palette, uint colorKey,
                   const void* outputPalette, const uchar* maskPlane, int maskStride, uint opacity) {
-        const uchar* in = static_cast<const uchar*>(source);
-        uchar* out = static_cast<uchar*>(destination);
+        const uchar* sourcePixels = static_cast<const uchar*>(source);
+        uchar* destinationPixels = static_cast<uchar*>(destination);
         const uint* sourcePalette = static_cast<const uint*>(palette);
         const uint* destinationPalette = static_cast<const uint*>(outputPalette);
         const int width = dst.right - dst.left;
@@ -100,80 +100,87 @@ namespace CDSRasterBlit {
         if (width <= 0 || height <= 0)
             return;
 
-        const int fade = M == WithOpacity || M == WithMaskOpacity
-            ? 255 - static_cast<int>(opacity & 255) : 0;
+        const bool useMask = Mode == WithMask || Mode == WithMaskOpacity;
+        const bool useOpacity = Mode == WithOpacity || Mode == WithMaskOpacity;
+        const int fade = useOpacity ? 255 - static_cast<int>(opacity & 255) : 0;
         for (int y = 0; y < height; ++y) {
-            const ptrdiff_t sy = src.top + y;
-            const uchar* input = in + sy * sourceStride;
-            uchar* output = out + ptrdiff_t(dst.top + y) * destinationStride;
-            if (M == Plain && S == D) {
-                const ptrdiff_t bytes = Pixel<D>::Bytes;
-                CopyRow(output + dst.left * bytes, input + src.left * bytes, width * bytes);
+            const ptrdiff_t sourceY = src.top + y;
+            const ptrdiff_t destinationY = dst.top + y;
+            const uchar* sourceRow = sourcePixels + sourceY * sourceStride;
+            uchar* destinationRow = destinationPixels + destinationY * destinationStride;
+            if (Mode == Plain && Source == Destination) {
+                const ptrdiff_t bytes = Pixel<Destination>::Bytes;
+                CopyRow(destinationRow + dst.left * bytes, sourceRow + src.left * bytes,
+                        width * bytes);
                 continue;
             }
 
             for (int x = 0; x < width; ++x) {
-                const int sx = src.left + x;
-                const int dx = dst.left + x;
-                const uint raw = Pixel<S>::Read(input, sx);
-                if (M != Plain && raw == key)
+                const int sourceX = src.left + x;
+                const int destinationX = dst.left + x;
+                const uint raw = Pixel<Source>::Read(sourceRow, sourceX);
+                if (Mode != Plain && raw == colorKey)
                     continue;
-                if (D == Indexed8) {
-                    output[dx] = S <= Indexed8 ? static_cast<uchar>(raw)
-                        : ExactIndex(Decode<S>(raw, 0), destinationPalette);
+                if (Destination == Indexed8) {
+                    destinationRow[destinationX] = Source <= Indexed8
+                        ? static_cast<uchar>(raw)
+                        : ExactIndex(Decode<Source>(raw, NULL), destinationPalette);
                     continue;
                 }
 
-                uint color = Decode<S>(raw, sourcePalette);
-                if (M == WithOpacity || M == WithMask || M == WithMaskOpacity) {
-                    const int mask = M == WithOpacity ? 255 : maskPlane[sy * maskStride + sx];
-                    const uint background = Decode<D>(Pixel<D>::Read(output, dx), 0);
-                    color = BlendColor(background, color, mask > fade ? mask - fade : 0);
+                uint color = Decode<Source>(raw, sourcePalette);
+                if (useMask || useOpacity) {
+                    const int mask = useMask ? maskPlane[sourceY * maskStride + sourceX] : 255;
+                    const uint background = Pixel<Destination>::Read(destinationRow, destinationX);
+                    const int coverage = mask > fade ? mask - fade : 0;
+                    color = BlendColor(Decode<Destination>(background, NULL), color, coverage);
                 }
-                if (M == Plain && S == Indexed4 && D == BGR24) {
-                    Pixel<BGRA32>::Write(output + ptrdiff_t(dx) * 3, 0, color);
+                if (Mode == Plain && Source == Indexed4 && Destination == BGR24) {
+                    const ptrdiff_t offset = static_cast<ptrdiff_t>(destinationX) * Pixel<BGR24>::Bytes;
+                    Pixel<BGRA32>::Write(destinationRow + offset, 0, color);
                 } else {
-                    Pixel<D>::Write(output, dx, Encode<D>(color));
+                    Pixel<Destination>::Write(destinationRow, destinationX,
+                                              Encode<Destination>(color));
                 }
             }
         }
     }
 
-    template<Format S, Format D>
+    template<Format Source, Format Destination>
     struct Blit {
         static void __cdecl Copy(const RECT* dst, const RECT* src, void* out, const void* in,
             int sourceStride, int destinationStride, const void* palette,
             const void* outputPalette) {
-            Transfer<S, D, Plain>(*dst, *src, out, in, sourceStride, destinationStride,
-                palette, 0, outputPalette, 0, 0, 255);
+            Transfer<Source, Destination, Plain>(*dst, *src, out, in,
+                sourceStride, destinationStride, palette, 0, outputPalette, NULL, 0, 255);
         }
 
         static void __cdecl CopyKeyed(const RECT* dst, const RECT* src, void* out, const void* in,
             int sourceStride, int destinationStride, const void* palette,
-            uint key) {
-            Transfer<S, D, WithKey>(*dst, *src, out, in, sourceStride, destinationStride,
-                palette, key, 0, 0, 0, 255);
+            uint colorKey) {
+            Transfer<Source, Destination, WithKey>(*dst, *src, out, in,
+                sourceStride, destinationStride, palette, colorKey, NULL, NULL, 0, 255);
         }
 
         static void __cdecl Blend(const RECT* dst, const RECT* src, void* out, const void* in,
             int sourceStride, int destinationStride, const void* palette,
-            uint key, uint opacity) {
-            Transfer<S, D, WithOpacity>(*dst, *src, out, in, sourceStride, destinationStride,
-                palette, key, 0, 0, 0, opacity);
+            uint colorKey, uint opacity) {
+            Transfer<Source, Destination, WithOpacity>(*dst, *src, out, in,
+                sourceStride, destinationStride, palette, colorKey, NULL, NULL, 0, opacity);
         }
 
         static void __cdecl BlendMask(const RECT* dst, const RECT* src, void* out, const void* in,
             int sourceStride, int destinationStride, const void* palette,
-            uint key, const uchar* mask, int maskStride) {
-            Transfer<S, D, WithMask>(*dst, *src, out, in, sourceStride, destinationStride,
-                palette, key, 0, mask, maskStride, 255);
+            uint colorKey, const uchar* mask, int maskStride) {
+            Transfer<Source, Destination, WithMask>(*dst, *src, out, in,
+                sourceStride, destinationStride, palette, colorKey, NULL, mask, maskStride, 255);
         }
 
         static void __cdecl BlendMaskOpacity(const RECT* dst, const RECT* src, void* out, const void* in,
             int sourceStride, int destinationStride, const void* palette,
-            uint key, const uchar* mask, int maskStride, uint opacity) {
-            Transfer<S, D, WithMaskOpacity>(*dst, *src, out, in, sourceStride, destinationStride,
-                palette, key, 0, mask, maskStride, opacity);
+            uint colorKey, const uchar* mask, int maskStride, uint opacity) {
+            Transfer<Source, Destination, WithMaskOpacity>(*dst, *src, out, in,
+                sourceStride, destinationStride, palette, colorKey, NULL, mask, maskStride, opacity);
         }
     };
 
