@@ -18,6 +18,8 @@
 #include "CScore.h"
 #include "CSetupDlg.h"
 #include "CPoem.h"
+#include "CHistoryScript.h"
+#include "CHelpScript.h"
 #include "CDSAudioPlayer.h"
 #include "CDSStrmResInfo.h"
 #include "CDSHeapBuffer.h"
@@ -296,12 +298,12 @@ CBulanci::CBulanci()
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7e08));
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7dc4));
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b7e4c));
-    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3ae0));
+    ClassRegEntry::InitializeClassIdLookup(&audioBankClass);
     ClassRegEntry::InitializeClassIdLookup(&dsmClass);
     ClassRegEntry::InitializeClassIdLookup(&levelScriptClass);
     ClassRegEntry::InitializeClassIdLookup(&poemClass);
-    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b38e8));
-    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3894));
+    ClassRegEntry::InitializeClassIdLookup(&historyScriptClass);
+    ClassRegEntry::InitializeClassIdLookup(&helpScriptClass);
 }
 // !FUNC 0x004026f0 END
 
