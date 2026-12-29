@@ -76,7 +76,7 @@ IDSUpdated::EventSlot* IDSUpdated::GetEventSlot(uint index) {
     return Original<Read>(0x42f1e0)(this, index);
 }
 
-bool IDSEventHandler::PostEvent(ushort, ushort, uint, uint) {
+bool IDSEventHandler::PostEvent(CDSEventRecord::Category, ushort, uint, uint) {
     // The test only runs movement on local player slots. A special-slot
     // notification here would be an unexpected side effect.
     Emit(0);
