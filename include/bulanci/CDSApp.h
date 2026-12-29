@@ -6,6 +6,9 @@
 #include "CDSBackBuffer.h"
 #include "CDSClassRegistry.h"
 #include "IDSStorage.h"
+#include "CDSDirectSound.h"
+#include "CDSMouse.h"
+#include "IDSStream.h"
 
 #pragma pack(push, 1)
 struct tWAVEFORMATEX {
@@ -19,87 +22,229 @@ struct tWAVEFORMATEX {
 };
 #pragma pack(pop)
 
+struct IDirectDraw;
+
 class CDSApp : public CDSView {
     friend class IDSBitmap;
     friend class CIcon;
     friend class CBulPicture;
     friend class CSpells;
+    struct MousePosition {
+        int coordinates[2];
+        MousePosition() { coordinates[0] = 0; coordinates[1] = 0; }
+        operator const int*() const { return coordinates; }
+        operator int*() { return coordinates; }
+    };
     struct DirtyRectList {
-        RECT* entries;
+        CDSRect* entries;
         int capacity;
         int count;
         int growth;
+
+        DirtyRectList() : entries(0), capacity(0), count(0), growth(8) {}
+        typedef int (__cdecl *Compare)(const CDSRect*, const CDSRect*);
+        // !DECL 0x0042a040 BEGIN
+        /* 42A040 */ static void Construct(CDSRect* first, int length);
+        // !DECL 0x0042a040 END
+        // !DECL 0x0042a070 BEGIN
+        /* 42A070 */ int Find(const CDSRect& area, Compare compare, int length) const;
+        // !DECL 0x0042a070 END
+        // !DECL 0x0042a130 BEGIN
+        /* 42A130 */ static void Move(CDSRect* destination, const CDSRect* source, int length);
+        // !DECL 0x0042a130 END
+        // !DECL 0x0042a910 BEGIN
+        /* 42A910 */ void Resize(int length);
+        // !DECL 0x0042a910 END
+        // !DECL 0x0042a980 BEGIN
+        /* 42A980 */ void EnsureCapacity(int length);
+        // !DECL 0x0042a980 END
+        // !DECL 0x0042ac20 BEGIN
+        /* 42AC20 */ int InsertAt(const CDSRect& area, int index);
+        // !DECL 0x0042ac20 END
+        // !DECL 0x0042ae40 BEGIN
+        /* 42AE40 */ ~DirtyRectList() { count = 0; Resize(0); }
+        // !DECL 0x0042ae40 END
+        // !DECL 0x0042ae50 BEGIN
+        /* 42AE50 */ int Insert(const CDSRect& area, Compare compare, bool allowDuplicates);
+        // !DECL 0x0042ae50 END
     };
-    uchar unknown68[0x70 - 0x68];
+    CDsString applicationName;
+    CDsString registryPath;
+    const wchar_t* WindowClassName() const {
+        return applicationName.Data() ? applicationName.Data() : PTR_DAT_004afca0;
+    }
 public:
     typedef IDSStorage ResourceProvider;
-    ResourceProvider* resources;
+    CDSStreamReference<IDSStorage> resources;
 private:
-    uchar unknown74[0x78 - 0x74];
+    IDirectDraw* directDraw;
     DrawSurface* primarySurface;
     CDSBackBuffer backBuffer;
-    uchar unknownCC[0xf0 - 0xcc];
+    CDSRect displayBounds;
+    int displayFormat;
+    int requestedFormat;
+    bool windowed;
+    CDSStreamReference<CDSMouse> currentMouse;
+    CDSStreamReference<CDSMouse> pendingMouse;
 public:
     CDSImage::Raster* GetBackBuffer() { return &backBuffer; }
-    int mousePosition[2];
+    int GetDisplayFormat() const { return displayFormat; }
+    MousePosition mousePosition;
 private:
-    uchar unknownF8[0x100 - 0xf8];
+    MousePosition queuedMousePosition;
 public:
     uchar keyState[256];
 private:
-    uchar unknown200[0x254 - 0x200];
+    CDSDirectSound sound;
     DirtyRectList pendingRects;
     DirtyRectList dirtyRects;
     bool active;
     bool flushDirtyRects;
     uint unknown278;
-    CDSView* pendingChild;
+    uint mouseIndex;
 
 public:
+	// !DECL 0x0042a210 BEGIN
+	/* 42A210 */ virtual void OnCreate();
+	// !DECL 0x0042a210 END
+	// !DECL 0x0042aa60 BEGIN
+	/* 42AA60 */ static int AppMain(HINSTANCE instance, const wchar_t* commandLine, ClassRegEntry* appClass);
+	// !DECL 0x0042aa60 END
+	// !DECL 0x00429d60 BEGIN
+	/* 429D60 */ virtual ushort Run();
+	// !DECL 0x00429d60 END
+	// !DECL 0x00429f70 BEGIN
+	/* 429F70 */ void SyncKeyLatchAfterModal(const uchar* saved);
+	// !DECL 0x00429f70 END
+	// !DECL 0x00429d90 BEGIN
+	/* 429D90 */ void ClearKeyBlocks();
+	// !DECL 0x00429d90 END
+	// !DECL 0x00467430 BEGIN
+	/* 467430 */ virtual void CDSApp_PreCreateHook();
+	// !DECL 0x00467430 END
+	virtual void SetCommandLine(const wchar_t*) {}
+	// !DECL 0x0042a660 BEGIN
+	/* 42A660 */ virtual int WndProcDispatch(uint message, WPARAM key, LPARAM coordinates);
+	// !DECL 0x0042a660 END
+	// !DECL 0x00429d00 BEGIN
+	/* 429D00 */ virtual void OnActivateApp(bool activate);
+	// !DECL 0x00429d00 END
+	// !DECL 0x00429990 BEGIN
+	/* 429990 */ void InitDirectDraw();
+	// !DECL 0x00429990 END
+	// !DECL 0x00429a80 BEGIN
+	/* 429A80 */ void UpdateDisplayBounds();
+	// !DECL 0x00429a80 END
+	// !DECL 0x00429af0 BEGIN
+	/* 429AF0 */ DrawSurface* CreateSurface(int width, int height, int caps);
+	// !DECL 0x00429af0 END
+	// !DECL 0x00429b90 BEGIN
+	/* 429B90 */ void ReleaseDirectDraw();
+	// !DECL 0x00429b90 END
+	// !DECL 0x00429bb0 BEGIN
+	/* 429BB0 */ void OnDestroy();
+	// !DECL 0x00429bb0 END
+	// !DECL 0x00429c00 BEGIN
+	/* 429C00 */ static LRESULT __stdcall WindowProc(HWND window, UINT message, WPARAM key, LPARAM coordinates);
+	// !DECL 0x00429c00 END
+	// !DECL 0x00429cc0 BEGIN
+	/* 429CC0 */ void QueueKeyEvent(ushort category, uchar key, bool system);
+	// !DECL 0x00429cc0 END
+	// !DECL 0x0042a500 BEGIN
+	/* 42A500 */ void SetWindowed(bool enabled);
+	// !DECL 0x0042a500 END
+	// !DECL 0x0042a5c0 BEGIN
+	/* 42A5C0 */ void QueueMouseEvent(ushort category, ushort message, LPARAM coordinates);
+	// !DECL 0x0042a5c0 END
+	// !DECL 0x0042a330 BEGIN
+	/* 42A330 */ void ResizeClientAndDisplayMode(int width, int height, int format, bool allowFallback, bool force);
+	// !DECL 0x0042a330 END
+	// !DECL 0x00446550 BEGIN
+	/* 446550 */ static void InitAlphaBlendLut();
+	// !DECL 0x00446550 END
 	// !DECL 0x004033a0 BEGIN
-	/* 4033A0 */ uint CDSView_GetDataKindStubZero(int kind);
+	/* 4033A0 */ virtual uint GetCursor(const int* point);
 	// !DECL 0x004033a0 END
 	// !DECL 0x00429db0 BEGIN
-	/* 429DB0 */ uchar CDSApp_DispatchInputEvent(CDSEventRecord* param_1);
+	/* 429DB0 */ virtual void CDSView_DispatchEvent(CDSEventRecord* event);
 	// !DECL 0x00429db0 END
 	// !DECL 0x0042afd0 BEGIN
-	/* 42AFD0 */ void* CDSApp_InitCreateObjectShell();
+	/* 42AFD0 */ CDSApp();
 	// !DECL 0x0042afd0 END
+	// !DECL 0x0042b910 BEGIN
+	/* 42B910 */ static void* __cdecl CreateObject();
+	// !DECL 0x0042b910 END
+	// !DECL 0x00429a40 BEGIN
+	/* 429A40 */ void ReleaseSurfaces();
+	// !DECL 0x00429a40 END
+	// !DECL 0x0042a000 BEGIN
+	/* 42A000 */ virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
+	// !DECL 0x0042a000 END
+	// !DECL 0x0042a550 BEGIN
+	/* 42A550 */ bool HandleBlitResult(HRESULT result);
+	// !DECL 0x0042a550 END
+	// !DECL 0x0042a590 BEGIN
+	/* 42A590 */ uchar TryLockBackBuffer();
+	// !DECL 0x0042a590 END
+	// !DECL 0x0042add0 BEGIN
+	/* 42ADD0 */ void SetMouseIndex(uint index);
+	// !DECL 0x0042add0 END
+	// !DECL 0x0042b8c0 BEGIN
+	/* 42B8C0 */ void QueueDirtyRect(const RECT* area);
+	// !DECL 0x0042b8c0 END
+	// !DECL 0x0042bae0 BEGIN
+	/* 42BAE0 */ void FlushDirtyRects();
+	// !DECL 0x0042bae0 END
+	// !DECL 0x0042bbe0 BEGIN
+	/* 42BBE0 */ void FlushDirtyRectsIfFlagged();
+	// !DECL 0x0042bbe0 END
+	// !DECL 0x0042bc00 BEGIN
+	/* 42BC00 */ void RenderFrame();
+	// !DECL 0x0042bc00 END
+	// !DECL 0x0042bd70 BEGIN
+	/* 42BD70 */ virtual void Invalidate(const RECT* rect, bool erase);
+	// !DECL 0x0042bd70 END
+	// !DECL 0x0042bda0 BEGIN
+	/* 42BDA0 */ void FrameBody();
+	// !DECL 0x0042bda0 END
+	// !DECL 0x0042be90 BEGIN
+	/* 42BE90 */ void PollEventsAndRunFrame();
+	// !DECL 0x0042be90 END
+	// !DECL 0x0042f4b0 BEGIN
+	/* 42F4B0 */ static void AssignResourceIndexSlot(int index, CDSObject* resource);
+	// !DECL 0x0042f4b0 END
+	// !DECL 0x0042be60 BEGIN
+	/* 42BE60 */ void PumpTick();
+	// !DECL 0x0042be60 END
 	// !DECL 0x0042b130 BEGIN
-	/* 42B130 */ uchar* CDSApp_GetClassTable();
+	/* 42B130 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0042b130 END
 	// !DECL 0x0042b140 BEGIN
-	/* 42B140 */ uchar CDSApp_Referenced_GetTypeInfo(uchar param_1);
+	// Generated by VC8 from the virtual destructor.
 	// !DECL 0x0042b140 END
 	// !DECL 0x0042b150 BEGIN
-	/* 42B150 */ uchar CDSApp_EventHandler_GetTypeInfo(uchar param_1);
+	// Generated by VC8 from the virtual destructor.
 	// !DECL 0x0042b150 END
 	// !DECL 0x0042b160 BEGIN
-	/* 42B160 */ uchar CDSApp_Chain_GetTypeInfo(uchar param_1);
+	// Generated by VC8 from the virtual destructor.
 	// !DECL 0x0042b160 END
 	// !DECL 0x0042b3d0 BEGIN
-	/* 42B3D0 */ uchar CDSApp_ShutdownFromScalarDtor(uint* param_1);
+	/* 42B3D0 */ virtual ~CDSApp();
 	// !DECL 0x0042b3d0 END
-	// !DECL 0x0042b477 BEGIN
-	/* 42B477 */ uchar* Catch_0042b477();
-	// !DECL 0x0042b477 END
-	// !DECL 0x0042b48c BEGIN
-	/* 42B48C */ void CDSApp_ReleaseMembers();
-	// !DECL 0x0042b48c END
 	// !DECL 0x0042b560 BEGIN
-	/* 42B560 */ void CDSApp_dtor(uchar param_1);
+	/* 42B560 */ virtual void ReleaseObject();
 	// !DECL 0x0042b560 END
 	// !DECL 0x0042b8e0 BEGIN
-	/* 42B8E0 */ uchar CDSApp_ChainDtorBody(int param_1);
+	// Generated by VC8 from ReleaseObject.
 	// !DECL 0x0042b8e0 END
 	// !DECL 0x0042b8f0 BEGIN
-	/* 42B8F0 */ uchar CDSApp_ReferencedDtorBody(int param_1);
+	// Generated by VC8 from ReleaseObject.
 	// !DECL 0x0042b8f0 END
 	// !DECL 0x0042b900 BEGIN
-	/* 42B900 */ uchar CDSApp_EventHandlerDtorBody(int param_1);
+	// Generated by VC8 from ReleaseObject.
 	// !DECL 0x0042b900 END
 	// !DECL 0x0042b980 BEGIN
-	/* 42B980 */ void* CDSApp_DtorScalar(uchar param_1);
+	// Generated by VC8 from the virtual destructor.
 	// !DECL 0x0042b980 END
 	// !DECL 0x0042e770 BEGIN
 	/* 42E770 */ static void CDSApp_InitClock();
@@ -110,24 +255,18 @@ public:
 	// !DECL 0x0042f530 BEGIN
 	/* 42F530 */ static void ReleaseResourceIndexSlots();
 	// !DECL 0x0042f530 END
-	// !DECL 0x00437fb0 BEGIN
-	/* 437FB0 */ uchar RegWriteDword(int param_1);
-	// !DECL 0x00437fb0 END
 	// !DECL 0x0043c9f0 BEGIN
 	/* 43C9F0 */ static void CDSApp_FillPCMWaveFormat(tWAVEFORMATEX* format, ushort channels, uint rate, ushort bits);
 	// !DECL 0x0043c9f0 END
 	// !DECL 0x004465b0 BEGIN
 	/* 4465B0 */ static void CDSApp_FreeAlphaBlendLut();
 	// !DECL 0x004465b0 END
-	// !DECL 0x00467430 BEGIN
-	/* 467430 */ void CDSApp_PreCreateHook();
-	// !DECL 0x00467430 END
 
 	// !DECL 0x00429bd0 BEGIN
 	/* 429BD0 */ uchar CDSApp_RestoreLostSurfaces();
 	// !DECL 0x00429bd0 END
 	// !DECL 0x0042b170 BEGIN
-	/* 42B170 */ void CDSApp_ctor(short* param_1, short* param_2);
+	/* 42B170 */ CDSApp(const wchar_t* name, const wchar_t* registryKey);
 	// !DECL 0x0042b170 END
 	// !DECL 0x0042b5a0 BEGIN
 	/* 42B5A0 */ void CDSApp_AddDirtyRectCoalesced(DirtyRectList* list, const RECT* area);
