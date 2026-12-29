@@ -169,6 +169,18 @@ def graph(trace):
         for node, _, cast in items:
             callbacks["link", links[node]] = cast
     matrix = {classes[c]: dict(row) for c, row in t["matrix"]}
+    inheritance = {cid: (parent, ids) for cid, parent, ids in chain}
+    for cid, hits in matrix.items():
+        ancestor = cid
+        seen, expected = set(), set()
+        while ancestor is not None:
+            require(ancestor not in seen, f"base class cycle at {ancestor} for class {cid}")
+            seen.add(ancestor)
+            ancestor, ids = inheritance[ancestor]
+            expected.update(ids)
+        actual = set(hits)
+        require(actual == expected, f"class {cid} TryCast missing IDs {sorted(expected - actual)}, "
+                f"unexpected IDs {sorted(actual - expected)}")
     require(len(matrix) == 130 and sum(map(len, matrix.values())) == 272, "cast hit count")
     require(t["returns"] == [16, 272], "live primary and interface owner returns")
     require(t["refPairs"] == sum(len(row) for row in matrix.values() if 1 in row) == 81,
@@ -214,6 +226,8 @@ def compare(original, rebuilt, entries, locations):
         require(trace["created"]["dispatched"] == registered[::-1], "CRT cleanup order")
     print("259 game cleanups registered and dispatched in reverse order")
     print("130 classes, 19 interfaces, 102 links, 127 mapped factories and 3 null factories")
+    linked = {iid for _, _, ids in reference["chain"] for iid in ids}
+    print("Interface IDs without class links", sorted(set(reference["interfaces"]) - linked))
     print("2470 TryCast results matched, including 272 offsets. Class indices", reference["indices"])
     print("16 primary and 272 interface owner calls returned the original receiver")
     print("272 checked casts and descriptors, 81 AddRef and ReleaseObject pairs matched")
