@@ -8,19 +8,24 @@ class CDSException : public CDSObject {
 	wchar_t* cachedMessage;
 	uint errorCode;
 	uint messageIndex;
+	wchar_t fallbackMessage[20];
+	struct ExceptionVtable : CDSObject::Vtable {
+		wchar_t* (__thiscall *formatMessage)(CDSException*, const wchar_t*);
+	};
 
 public:
+	~CDSException() { objectVtable = &CDSObject_vftable; }
 	// !DECL 0x0042fff0 BEGIN
 	/* 42FFF0 */ void CDSException_ReleaseViaFlag();
 	// !DECL 0x0042fff0 END
 	// !DECL 0x00434a10 BEGIN
-	/* 434A10 */ CDSException* CDSException_InitBaseFields();
+	/* 434A10 */ CDSException();
 	// !DECL 0x00434a10 END
 	// !DECL 0x00434a30 BEGIN
 	/* 434A30 */ uchar* CDSException_GetTypeInfo();
 	// !DECL 0x00434a30 END
 	// !DECL 0x00434a40 BEGIN
-	/* 434A40 */ CDSException* CDSException_InitFields(uint code, uint index, uchar release);
+	/* 434A40 */ CDSException(uint code, uint index, uchar release);
 	// !DECL 0x00434a40 END
 	// !DECL 0x00434ae0 BEGIN
 	/* 434AE0 */ void* CDSException_DtorScalar(uchar flags);
@@ -36,6 +41,6 @@ public:
 	// !DECL 0x0044d39d END
 };
 
-STATIC_ASSERT(sizeof(CDSException) == 0x14);
+STATIC_ASSERT(sizeof(CDSException) == 0x3c);
 
 #endif
