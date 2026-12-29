@@ -9,6 +9,7 @@ class CDSFileStream : public CDSObject::VirtualBase, public IDSReferenced,
     HANDLE handle;
 
 public:
+    CDSFileStream() : handle(reinterpret_cast<HANDLE>(-1)) {}
     virtual CDSObject* GetOwner();
     // !DECL 0x00401540 BEGIN
     /* 401540 */ CDSFileStream(CDsString path, uint mode);
