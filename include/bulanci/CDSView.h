@@ -231,8 +231,8 @@ public:
     void Hide();
     void UpdateScreenCoordinates(bool recursive);
     virtual void CDSView_DispatchEvent(CDSEventRecord* event);
-    void SendControlEvent(ushort category, ushort message) {
-        SendEventIfPresent(parent, category, message, reinterpret_cast<uint>(this), 0);
+    bool SendControlEvent(ushort category, ushort message) {
+        return SendEventIfPresent(parent, category, message, reinterpret_cast<uint>(this), 0);
     }
     static CDSView* EventSender(uint address) {
         return reinterpret_cast<CDSView*>(address);
