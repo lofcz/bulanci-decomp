@@ -208,13 +208,13 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     hitQuip = NULL;
     delayedQuip = NULL;
     trackedZone = NULL;
-    updatingWeapon = false;
-    reserved = 0;
+    changingWeaponFacing = false;
+    reservedByte = 0;
     teleporting = false;
     game = session;
     bounds.SetOrigin(0, 0);
     bodyOffset.Set(0, 0);
-    movement.Set(0, 0);
+    pendingMovement.Set(0, 0);
     opacity = FullOpacityPercent;
 
     const uint* tracks = playerTracks;

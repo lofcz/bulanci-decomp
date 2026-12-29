@@ -51,15 +51,14 @@ CDSInterfaceLink CBulanek::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
 void CBulanek::SyncWeaponFrame() {
     if (!weapon)
         return;
-    if (previousWeaponAnchor.x == weapon->frameAnchor.x && previousWeaponAnchor.y == weapon->frameAnchor.y &&
-        previousWeaponImage == weapon->currentImage) {
+    if (previousWeaponAnchor != weapon->frameAnchor || previousWeaponImage != weapon->currentImage) {
+        previousWeaponAnchor = weapon->frameAnchor;
+        previousWeaponImage = weapon->currentImage;
+        if (!changingWeaponFacing)
+            StepMovementAndCollision();
+    } else {
         Invalidate(NULL, false);
-        return;
     }
-    previousWeaponAnchor = weapon->frameAnchor;
-    previousWeaponImage = weapon->currentImage;
-    if (!updatingWeapon)
-        StepMovementAndCollision();
 }
 
 void CBulanek::FinishTeleport() {
@@ -268,7 +267,7 @@ void CBulanek::Render() {
 }
 
 void CBulanek::OnMove(CDSImage::Raster*, const CDSImage::Point* delta) {
-    movement = *delta;
+    pendingMovement = *delta;
 }
 
 void CBulanek::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions) {
@@ -487,9 +486,9 @@ bool CBulanek::SetFacingTrack(int direction, bool play) {
         player.ResetTrack();
     }
     if (GetFacing() != direction) {
-        updatingWeapon = true;
+        changingWeaponFacing = true;
         weapon->SetFacing(direction);
-        updatingWeapon = false;
+        changingWeaponFacing = false;
         player.SetCurrentTrack(direction, true);
         FreeSlotIfLive(FireTimer);
     }
@@ -532,8 +531,8 @@ bool CBulanek::StepMovementAndCollision() {
     CDSImage::Point nextBodyOffset(bodyRect.left - composite.left, bodyRect.top - composite.top);
     weaponOffset.Set(-composite.left, -composite.top);
     CDSImage::Point position;
-    position.y = bounds.top + bodyOffset.y + movement.y - nextBodyOffset.y;
-    position.x = bounds.left + bodyOffset.x + movement.x - nextBodyOffset.x;
+    position.y = bounds.top + bodyOffset.y + pendingMovement.y - nextBodyOffset.y;
+    position.x = bounds.left + bodyOffset.x + pendingMovement.x - nextBodyOffset.x;
     const int bottom = composite.bottom - composite.top + position.y;
     const int right = composite.right - composite.left + position.x;
     composite.BottomRight().Set(right, bottom);
@@ -541,7 +540,7 @@ bool CBulanek::StepMovementAndCollision() {
 
     CopyCollisionRectLocal(&previousCollision);
     bodyOffset = nextBodyOffset;
-    movement.Set(0, 0);
+    pendingMovement.Set(0, 0);
     CopyCollisionRectLocal(&frameBounds);
     OffsetCollisionRectByFacing(&bounds, &previousCollision, previousFacing);
     previousFacing = GetFacing();

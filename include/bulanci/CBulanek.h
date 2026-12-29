@@ -124,10 +124,10 @@ private:
     int previousFacing;
     CDSImage::Point reservedPoint;
     CDSImage::Point previousWeaponAnchor;
-    CDSImage::Point movement;
+    CDSImage::Point pendingMovement;
     CDSImage::Raster* previousWeaponImage;
-    bool updatingWeapon;
-    uchar reserved;
+    bool changingWeaponFacing;
+    uchar reservedByte;
     bool teleporting;
     bool holdsSpecialPickup;
     CDSAudioPlayer* deathSound;
