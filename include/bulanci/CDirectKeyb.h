@@ -13,6 +13,7 @@ class CDirectKeyb : public CDSObject {
 	IDirectInputDeviceW* device;
 
 public:
+    virtual CDSObject* GetOwner() { return this; }
 	enum KeyEdge { Unchanged, Pressed, Released };
 
 	// !DECL 0x004121d0 BEGIN
