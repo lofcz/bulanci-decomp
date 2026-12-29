@@ -45,7 +45,10 @@ CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
     int dx = (Width() - (area.right - area.left)) / 2;
     int dy = (Height() - (area.bottom - area.top)) / 2;
     if (centerOnTarget) {
-        bounds.MoveTo(CDSImage::Point(area.left - dx, area.top - dy));
+        CDSImage::Point origin(area.left - dx, area.top - dy);
+        const CDSRect& rect = GetBounds();
+        bounds.SetCorner(rect.right - rect.left + origin.x, rect.bottom - rect.top + origin.y);
+        bounds.SetOrigin(origin);
         return;
     }
     area.MoveTo(CDSImage::Point(bounds.left + dx, bounds.top + dy));
