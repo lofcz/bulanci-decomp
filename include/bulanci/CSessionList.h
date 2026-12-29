@@ -3,6 +3,7 @@
 
 #include "CWindow.h"
 #include "CDsString.h"
+#include "CDSDirectPlay.h"
 #include <Guiddef.h>
 
 class CSessionList : public CWindow {
@@ -33,6 +34,9 @@ public:
 	// !DECL 0x0040e980 BEGIN
 	/* 40E980 */ static CSessionList* CreateObject();
 	// !DECL 0x0040e980 END
+	// !DECL 0x0040f380 BEGIN
+	/* 40F380 */ static void __cdecl AppendEnumSession(const CDSDirectPlay::Session* session, void* context);
+	// !DECL 0x0040f380 END
 };
 STATIC_ASSERT(sizeof(CSessionList) == 0x7c);
 

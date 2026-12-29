@@ -86,3 +86,11 @@ CSessionList* CSessionList::CreateObject() {
 }
 // !FUNC 0x0040e980 END
 
+// !FUNC 0x0040f380 BEGIN
+/* 40F380-40F3F2 00072 */
+void __cdecl CSessionList::AppendEnumSession(const CDSDirectPlay::Session* session, void* context) {
+    CSessionList* dialog = static_cast<CSessionList*>(context);
+    dialog->listBox->InsertItemAt(new CSessionItem(session));
+}
+// !FUNC 0x0040f380 END
+
