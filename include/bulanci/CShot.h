@@ -19,9 +19,8 @@ public:
 	/* 417030 */ CShot();
 	// !DECL 0x00417030 END
 	bool IsExpired() const { return expired; }
-	virtual CDSClassRegistry* GetInterfaceTypeInfo();
-	virtual CDSObject* GetOwner();
-	virtual void ReleaseObject();
+	virtual CDSObject* GetOwner() { return this; }
+	virtual void ReleaseObject() { delete this; }
 	// !DECL 0x004170e0 BEGIN
 	/* 4170E0 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x004170e0 END

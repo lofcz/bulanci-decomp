@@ -6,7 +6,7 @@
 #include "CGaming.h"
 #include "CObstacle.h"
 #include "CShot.h"
-#include "Runtime.h"
+#include <stdlib.h>
 
 // !FUNC 0x00416510 BEGIN
 // Implicit destructor and interface adjustments.
@@ -141,7 +141,7 @@ CShot::CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction,
         Scheduler_SuspendSlot(0);
     }
     if (shotType >= 3)
-        spread = Runtime::MSVCRT::_rand() * 9 / 32768 - 4;
+        spread = rand() * 9 / 32768 - 4;
 }
 // !FUNC 0x0041edf0 END
 
