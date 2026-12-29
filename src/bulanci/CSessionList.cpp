@@ -19,7 +19,9 @@ uchar* CSessionList::CSessionList_GetTypeDescriptor() {
 
 // !FUNC 0x0040c550 BEGIN
 /* 40C550-40C568 00018 */
-CSessionItem* CSessionList::CSessionList_GetPick(void* param_1) { STUB_BODY(); return 0; }
+CSessionItem* CSessionList::CSessionList_GetPick() {
+    return listBox->count ? listBox->selected[0] : 0;
+}
 // !FUNC 0x0040c550 END
 
 // !FUNC 0x0040c570 BEGIN

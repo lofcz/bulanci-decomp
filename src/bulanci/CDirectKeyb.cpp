@@ -30,6 +30,10 @@ void CDirectKeyb::CDirectKeyb_PollKeyboard() { STUB_BODY(); }
 
 // !FUNC 0x004121a0 BEGIN
 /* 4121A0-4121C8 00028 */
-char CDirectKeyb::CDirectKeyb_GetKeyEdge(uchar param_1) { STUB_BODY(); return 0; }
+CDirectKeyb::KeyEdge CDirectKeyb::CDirectKeyb_GetKeyEdge(uchar scanCode) {
+    if (current[scanCode] == previous[scanCode])
+        return Unchanged;
+    return (current[scanCode] & 0x80) == 0x80 ? Pressed : Released;
+}
 // !FUNC 0x004121a0 END
 

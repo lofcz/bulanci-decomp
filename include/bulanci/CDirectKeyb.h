@@ -4,7 +4,15 @@
 #include <globals.h>
 
 class CDirectKeyb {
+	void* vtable;
+	uchar current[256];
+	uchar previous[256];
+	void* directInput;
+	void* device;
+
 public:
+	enum KeyEdge { Unchanged, Pressed, Released };
+
 	// !DECL 0x00412302 BEGIN
 	/* 412302 */ uchar Catch_00412302();
 	// !DECL 0x00412302 END
@@ -22,8 +30,9 @@ public:
 	/* 412160 */ void CDirectKeyb_PollKeyboard();
 	// !DECL 0x00412160 END
 	// !DECL 0x004121a0 BEGIN
-	/* 4121A0 */ char CDirectKeyb_GetKeyEdge(uchar param_1);
+	/* 4121A0 */ KeyEdge CDirectKeyb_GetKeyEdge(uchar scanCode);
 	// !DECL 0x004121a0 END
 };
+STATIC_ASSERT(sizeof(CDirectKeyb) == 0x20c);
 
 #endif

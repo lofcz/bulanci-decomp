@@ -4,6 +4,12 @@
 #include <globals.h>
 
 class CScrollBar {
+	uchar prefix[0xa4];
+	uchar partStates;
+	int minimum, maximum, value;
+	int lineStep, pageStep;
+	uchar remaining[0x10];
+
 public:
 	// !DECL 0x00402e80 BEGIN
 	/* 402E80 */ static uchar CScrollBar_BlitVerticalTrack(CPoemScroller* param_1, int param_2, int param_3, int param_4, int param_5);
@@ -12,7 +18,7 @@ public:
 	/* 402EE0 */ static uchar CScrollBar_BlitHorizontalTrack(CPoemScroller* param_1, int param_2, int param_3, int param_4, int param_5);
 	// !DECL 0x00402ee0 END
 	// !DECL 0x00402f60 BEGIN
-	/* 402F60 */ void CScrollBar_OnMouseMove();
+	/* 402F60 */ void ClearHover();
 	// !DECL 0x00402f60 END
 	// !DECL 0x00403530 BEGIN
 	/* 403530 */ void CScrollBar_Render();
@@ -70,5 +76,6 @@ public:
 	/* 4051D0 */ void CScrollBar_SetScrollRange(int param_1, int param_2);
 	// !DECL 0x004051d0 END
 };
+STATIC_ASSERT(sizeof(CScrollBar) == 0xcc);
 
 #endif

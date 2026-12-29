@@ -12,7 +12,15 @@ uchar CScrollBar::CScrollBar_BlitHorizontalTrack(CPoemScroller* param_1, int par
 
 // !FUNC 0x00402f60 BEGIN
 /* 402F60-402FA9 00049 */
-void CScrollBar::CScrollBar_OnMouseMove() { STUB_BODY(); }
+void CScrollBar::ClearHover() {
+    // Each part has two state bits. Only state 1 is transient hover.
+    if ((partStates & 0x03) == 0x01)
+        partStates &= ~0x03;
+    if ((partStates & 0x0c) == 0x04)
+        partStates &= ~0x0c;
+    if ((partStates & 0x30) == 0x10)
+        partStates &= ~0x30;
+}
 // !FUNC 0x00402f60 END
 
 // !FUNC 0x00403530 BEGIN
