@@ -311,10 +311,10 @@ CDSPtrSlotVec* CBulanci::BuildResourceBank(const uint* keys, int count, IDSStora
     resourceBanks.Insert(bank, 0, true);
     while (count) {
         CDSObject* resource = storage->GetResource(keys[--count], 0);
-        IDSAudioSource* audio = static_cast<IDSAudioSource*>(resource->TryCast(IDSAudioSource::InterfaceId));
+        IDSAudioSource* audio = resource->TryCast<IDSAudioSource>();
         if (audio)
             audio->GetSourceInfo();
-        IDSVideoSource* video = static_cast<IDSVideoSource*>(resource->TryCast(IDSVideoSource::InterfaceId));
+        IDSVideoSource* video = resource->TryCast<IDSVideoSource>();
         if (video)
             video->CloseStream();
         bank->entries[count] = resource;
@@ -363,16 +363,16 @@ void CBulanci::ReleaseObject() {
 
 void CBulanciConfigStore::SaveConfigToRegistry() {
     try {
-        CDSEasyMemStream memory(0x1000, 0x800);
+        CDSEasyMemStream memory(ConfigBufferSize, ConfigBufferGrowth);
         CDSGZipStream gzip(&memory, true);
         gzip.WriteBytes(&version, sizeof(version));
         uchar count = static_cast<uchar>(ProfileCount());
-        gzip.WriteBytes(&count, 1);
+        gzip.WriteBytes(&count, sizeof(count));
         for (uchar i = 0; i < count; ++i)
             gzip.WriteBytes(ProfileAt(i), sizeof(ControlProfile));
         for (uint i = 0; i < BindingCount; ++i) {
-            gzip.WriteBytes(&bindings[i].color, 1);
-            gzip.WriteBytes(&bindings[i].profile, 1);
+            gzip.WriteBytes(&bindings[i].color, sizeof(bindings[i].color));
+            gzip.WriteBytes(&bindings[i].profile, sizeof(bindings[i].profile));
             CDsString(bindings[i].name).Write(&gzip);
         }
         gzip.WriteBytes(lobby, sizeof(lobby));
@@ -398,16 +398,16 @@ void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
         if (info->classId == CLevelScript::ClassId) {
             uint key = info->resourceKey;
             CDSStreamReference<CDSScript> script(static_cast<CDSScript*>(storage->GetResource(key, 0)));
-            int argument = 1;
-            script->CallExport(LevelEvent::Describe, 1, &argument);
+            int descriptionRequest = 1;
+            script->CallExport(LevelEvent::Describe, 1, &descriptionRequest);
             Level* level = new Level;
             level->key = info->resourceKey;
-            level->title.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(0)));
-            level->sortOrder = script->GetGlobalVar(1);
-            level->name.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(2)));
+            level->title.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(Level::Title)));
+            level->sortOrder = script->GetGlobalVar(Level::SortOrder);
+            level->name.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(Level::Name)));
             level->storage.Reset(storage);
             storage->AddRef();
-            levels.Insert(level, 0, true);
+            levels.Insert(level, NULL, true);
         }
     }
 }
@@ -443,7 +443,7 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
         ControlProfile* profile = new ControlProfile;
         for (int key = 0; key < ActionCount; ++key)
             profile->keys[key] = defaultProfiles[i][key];
-        profiles.Insert(profile, 0, true);
+        profiles.Insert(profile, NULL, true);
     }
     for (int i = 0; i < BindingCount; ++i) {
         bindings[i].color = defaultPrimary[i];
@@ -477,7 +477,7 @@ CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, 
 void CBulanciConfigStore::LoadConfigFromRegistry() {
     try {
         BulanciRegistry::Key key(HKEY_LOCAL_MACHINE, bulanciRegistryPath, KEY_ALL_ACCESS);
-        CDSEasyMemStream memory(0x1000, 0x800);
+        CDSEasyMemStream memory(ConfigBufferSize, ConfigBufferGrowth);
         key.ReadBinary(configValueName, &memory);
         CDSGZipStream gzip(&memory, false);
         gzip.ReadBytes(&version, sizeof(version));
@@ -485,24 +485,24 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
             CDSSimpleException::CDSSimpleException_Throw(CDSException::InvalidFormat, GameText::InvalidFileFormat);
 
         uchar count;
-        gzip.ReadBytes(&count, 1);
+        gzip.ReadBytes(&count, sizeof(count));
         while (count--) {
             ControlProfile* profile = new ControlProfile;
             gzip.ReadBytes(profile, sizeof(ControlProfile));
-            profiles.Insert(profile, 0, true);
+            profiles.Insert(profile, NULL, true);
         }
 
         for (uint i = 0; i < BindingCount; ++i) {
-            gzip.ReadBytes(&bindings[i].color, 1);
-            gzip.ReadBytes(&bindings[i].profile, 1);
+            gzip.ReadBytes(&bindings[i].color, sizeof(bindings[i].color));
+            gzip.ReadBytes(&bindings[i].profile, sizeof(bindings[i].profile));
             bindings[i].name.ReadNarrow(&gzip);
         }
 
         gzip.ReadBytes(lobby, sizeof(lobby));
         gzip.ReadBytes(&round, sizeof(round));
         gzip.ReadBytes(&audioBalance, sizeof(audioBalance));
-        gzip.ReadBytes(&legacyAudioSetting, sizeof(int));
-        gzip.ReadBytes(&historyPage, sizeof(int));
+        gzip.ReadBytes(&legacyAudioSetting, sizeof(legacyAudioSetting));
+        gzip.ReadBytes(&historyPage, sizeof(historyPage));
         levelName.ReadNarrow(&gzip);
         loaded = true;
         levelScores.Deserialize(&gzip);

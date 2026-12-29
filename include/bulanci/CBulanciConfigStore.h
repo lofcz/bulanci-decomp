@@ -20,11 +20,14 @@ struct GamePeer {
 };
 
 struct CBulanciConfigStore : GamePeer {
-    enum { CurrentVersion = 0xb4, BindingCount = 6, ActionCount = GameAction::Count, DefaultProfileCount = 4 };
+    enum { CurrentVersion = 0xb4, ActionCount = GameAction::Count, DefaultProfileCount = 4 };
+    enum BindingOffset { Solo = 0, Pair = Solo + 1, Trio = Pair + 2, BindingCount = Trio + 3 };
+    enum { ConfigBufferSize = 4096, ConfigBufferGrowth = 2048 };
     enum LobbyOption { JoinGame, PlayerCountIndex, LocalCountIndex, Provider, LobbyOptionCount };
     enum Protocol { TcpIp, Ipx };
     enum GameType { ScoreLimit, TimeLimit, DeathLimit, GameTypeCount };
     enum WeaponMode { BasicWeapons, AllWeapons };
+
     struct RoundSettings {
         uchar gameType;
         uchar weaponMode;
@@ -32,6 +35,7 @@ struct CBulanciConfigStore : GamePeer {
     };
 
     struct Level {
+        enum Global { Title, SortOrder, Name };
         uint key;
         int sortOrder;
         CDsString title;
@@ -41,17 +45,8 @@ struct CBulanciConfigStore : GamePeer {
         ~Level();
     };
 
-    CBulanciConfigStore();
     struct ControlProfile { uchar keys[ActionCount]; };
-    void BuildLevelResourceTable();
-    static int __cdecl CompareLevels(const void* first, const void* second);
-    void ClearProfiles();
-    void SaveConfigToRegistry();
-    void ClearLevels();
-    void EnumerateLevelScripts(IDSStorage* storage);
-    void InstallFactoryDefaults();
-    ~CBulanciConfigStore();
-    void LoadConfigFromRegistry();
+
     struct Binding {
         uchar color;
         uchar profile;
@@ -70,9 +65,20 @@ struct CBulanciConfigStore : GamePeer {
     CDSChain levelScores;
     bool loaded;
     CDynPtrArray profiles;
-    Level* LevelAt(uint index) const { return static_cast<Level*>(levels.entries[index]); }
+
+    CBulanciConfigStore();
+    ~CBulanciConfigStore();
+    void InstallFactoryDefaults();
+    void LoadConfigFromRegistry();
+    void SaveConfigToRegistry();
+    void ClearProfiles();
+    void ClearLevels();
+    void BuildLevelResourceTable();
+    void EnumerateLevelScripts(IDSStorage* storage);
+    static int __cdecl CompareLevels(const void* first, const void* second);
+    Level* LevelAt(uint index) const { return static_cast<Level*>(levels[index]); }
     int ProfileCount() const { return profiles.size; }
-    ControlProfile* ProfileAt(uint index) const { return static_cast<ControlProfile*>(profiles.entries[index]); }
+    ControlProfile* ProfileAt(uint index) const { return static_cast<ControlProfile*>(profiles[index]); }
 };
 #pragma pack(pop)
 
