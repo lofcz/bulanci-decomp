@@ -240,6 +240,7 @@ public:
     void EndModal(ushort result);
     void Show();
     void CDSView_AddChild(CDSView* child, CDSView* anchor);
+    void AddChild(CDSView* child) { CDSView_AddChild(child, NULL); }
 
     void EnterInputChain(const int* point);
     void LeaveInputChain(const int* point);
