@@ -4,6 +4,7 @@
 #include "CStartGame2.h"
 #include "CButton.h"
 #include "CStaticText.h"
+#include "GameResource.h"
 #include "ViewRect.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
@@ -105,7 +106,7 @@ CPauseDlg::CPauseDlg(CGame* currentGame)
     : CWindow(ViewRect(0, 0, DialogWidth, DialogHeight), true), game(currentGame) {
     AddChild(new CStaticText(ViewRect(0, 12, DialogWidth, 35), gameTexts[GameText::GamePaused], 2,
                             CStaticText::TextStyle::Center | CStaticText::TextStyle::Middle,
-                            CStaticText::ButtonFont));
+                            GameResource::ButtonFont));
     if (game->HasNetwork()) {
         bounds.bottom += ChatHeight;
         CStartGame2::BuildLobbyChatPanel(this, game, 15, 40);

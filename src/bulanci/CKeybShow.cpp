@@ -2,6 +2,7 @@
 #include "CListBox.h"
 #include "CButton.h"
 #include "CStaticText.h"
+#include "GameResource.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
 #include "CDSAudioBank.h"
@@ -87,7 +88,7 @@ static inline void AppendBinding(CDsString& text, const wchar_t* separator) {
 
 CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) {
     AddChild(new CStaticText(IDSImage::Point(20, 20), gameTexts[GameText::ControlLabels],
-                            2, CStaticText::ButtonFont));
+                            2, GameResource::ButtonFont));
 
     CDsString text;
     for (int i = 0; i < GameAction::Count; ++i) {
@@ -96,7 +97,7 @@ CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) 
             AppendBinding(text, L"\n");
     }
 
-    CStaticText* keys = new CStaticText(IDSImage::Point(155, 21), text, 2, CStaticText::DefaultFont);
+    CStaticText* keys = new CStaticText(IDSImage::Point(155, 21), text, 2, GameResource::DefaultFont);
     keys->SetLayout(2, 3);
     AddChild(keys);
     AddChild(new CButton(IDSImage::Point(100, 140), gameTexts[GameText::Ok], CDSEventRecord::Accept,

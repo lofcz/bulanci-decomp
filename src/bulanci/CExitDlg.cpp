@@ -37,7 +37,7 @@ CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
         sequence.Attach(resources->GetResource(GameResource::ExitLowerAnimation, NULL), videoSourceInterface), flags));
 
     AddChild(new CStaticText(IDSImage::Point(40, 72), gameTexts[GameText::AboutGame],
-                            2, CStaticText::DefaultFont));
+                            2, GameResource::DefaultFont));
     AddChild(new CButton(IDSImage::Point(49, 492), gameTexts[GameText::EndGame],
                         CDSEventRecord::Quit, true, CButton::Silent, NULL));
 }

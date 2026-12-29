@@ -3,6 +3,7 @@
 #include "CDSClassRegistry.h"
 #include "CButton.h"
 #include "CStaticText.h"
+#include "GameResource.h"
 #include "CDSAudioBank.h"
 
 ClassRegEntry messageDialogClass(CMsgDialog::ClassId, &windowClass, CMsgDialog::CreateObject);
@@ -18,7 +19,7 @@ CMsgDialog::CMsgDialog(CDsString message, uint choice)
     const int buttonRowHeight = 40;
 
     choice &= ButtonCount - 1;
-    CStaticText* label = new CStaticText(IDSImage::Point(), message, 2, CStaticText::ButtonFont);
+    CStaticText* label = new CStaticText(IDSImage::Point(), message, 2, GameResource::ButtonFont);
     int height = label->Height();
     int width = label->Width();
     IDSImage::Point extent(width + 2 * horizontalMargin, height + 2 * verticalMargin + buttonRowHeight);
