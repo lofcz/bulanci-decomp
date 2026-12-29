@@ -214,7 +214,8 @@ def native(work, cases):
                  engine / "CDsString.cpp", engine / "CDSCollection.cpp", engine / "CDSChain.cpp",
                  engine / "CDSChained.cpp", engine / "CDSSafeStream.cpp",
                  engine / "CDSSafeStreamInfo.cpp", engine / "CDSStrmStgLoadingInfo.cpp",
-                 engine / "CDSFileStream.cpp", engine / "ATL.cpp"):
+                 engine / "CDSFileStream.cpp", engine / "ATL.cpp",
+                 engine / "IDSInterface.cpp", engine / "IDSResource.cpp", engine / "IDSStorage.cpp"):
         output = work / (unit.stem + ".obj")
         output.write_bytes(leaf.compile_unit(unit))
         objects.append(leaf.winpath(output))

@@ -9,14 +9,12 @@
 #include "CDSApiException.h"
 #include "CDSSimpleException.h"
 #include "CDSStreamException.h"
-#include "Runtime.h"
 #include "_Globals.h"
 #include <malloc.h>
+#include <stdlib.h>
 #include <string.h>
 
 extern "C" int __cdecl printf(const char*, ...);
-extern "C" int __cdecl rand();
-extern "C" __declspec(noreturn) void __cdecl abort();
 
 // Supply the allocator and data symbols normally provided by the game.
 extern "C" {
@@ -24,7 +22,6 @@ extern "C" {
     uint (__stdcall *PTR_AtlGetThreadACPThunk_004afbfc)();
     uchar PTR_DAT_004ae414;
     uchar PTR_DAT_004afce0;
-    uchar PTR_DAT_004afd18;
 }
 
 static int allocations;
@@ -55,26 +52,19 @@ void* CDSAllocator::Reallocate(void* memory, size_t bytes) {
     return resized;
 }
 
-int Runtime::MSVCRT::_rand() { return rand(); }
-
 // Reaching an unrelated subsystem or throwing a stream error is a test
 // failure. These definitions let the linker resolve the complete units.
-int Runtime::MSVCRT::_vswprintf(wchar_t*, wchar_t*, int) { abort(); }
-wchar_t* Runtime::MSVCRT::_wcslwr(wchar_t*) { abort(); }
-wchar_t* Runtime::MSVCRT::_wcsncpy(wchar_t*, wchar_t*, size_t) { abort(); }
-void* Runtime::MSVCRT::_calloc(size_t, size_t) { abort(); }
-void* Runtime::MSVCRT::_recalloc(void*, size_t, size_t) { abort(); }
 void CDSApiException::CDSApiException_ThrowFromGetLastError() { abort(); }
 void CDSApiException::CDSApiException_ThrowFromWin32(uint) { abort(); }
 void _Globals::RaiseStreamException(uint, IDSStream*) { abort(); }
 void CDSResourceException::ThrowMissingResource(uint) { abort(); }
 void CDSSimpleException::CDSSimpleException_Throw(uint, uint) { abort(); }
 CDSException::CDSException() { abort(); }
-ClassRegEntry* CDSException::GetObjectClassTable() { abort(); }
+ClassRegEntry* CDSException::GetObjectClassTable() { exit(3); }
 void CDSException::ReleaseObject() { abort(); }
 CDSStreamException::CDSStreamException(uint, IDSStream*, DWORD) { abort(); }
-ClassRegEntry* CDSStreamException::GetObjectClassTable() { abort(); }
-const wchar_t* CDSStreamException::FormatMessage(const wchar_t*) { abort(); }
+ClassRegEntry* CDSStreamException::GetObjectClassTable() { exit(3); }
+const wchar_t* CDSStreamException::FormatMessage(const wchar_t*) { exit(3); }
 
 struct TestCase {
     uint size;
