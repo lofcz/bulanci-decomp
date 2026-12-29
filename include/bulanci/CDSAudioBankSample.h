@@ -25,15 +25,15 @@ class CDSAudioBankSample : public CDSObject, public IDSAudioSource, public IDSRe
     SampleBuffer buffer;
     CDSAudioBankSample() {}
 public:
-    void ReleaseObject();
-    CDSClassRegistry* GetInterfaceTypeInfo();
-    CDSObject* GetOwner();
-    void GetSourceInfo();
-    void* Open();
+    void ReleaseObject() { ReleaseRef(); }
+    CDSObject* GetOwner() { return this; }
+    // Samples already have a format and use the handle as a byte offset.
+    void GetSourceInfo() {}
+    void* Open() { return 0; }
     // !DECL 0x004291d0 BEGIN
     void Read(void** handle, void* output, uint size);
     // !DECL 0x004291d0 END
-    void Close(void* handle);
+    void Close(void*) {}
 	// !DECL 0x00429340 BEGIN
 	/* 429340 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00429340 END

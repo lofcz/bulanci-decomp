@@ -2,7 +2,7 @@
 #include "CDSClassRegistry.h"
 
 #include "CDSDirectSound.h"
-#include "Runtime.h"
+#include <string.h>
 STATIC_ASSERT(sizeof(CDSAudioBankSample) == 0x24);
 
 // !FUNC 0x0047c420 BEGIN
@@ -42,7 +42,7 @@ void CDSAudioBankSample::Read(void** handle, void* output, uint size) {
         if (chunk > size)
             chunk = size;
         if (chunk) {
-            Runtime::MSVCRT::_memcpy(destination, buffer.samples + offset, chunk);
+            memcpy(destination, buffer.samples + offset, chunk);
             destination += chunk;
             offset += chunk;
             size -= chunk;
