@@ -272,8 +272,10 @@ def run_pair(native, sites, runtime, output, options):
             (work / "bulanci.exe").write_bytes(image)
             settings = dict(options, sites=mapping, sha256=hashlib.sha256(image).hexdigest())
             (work / "options.json").write_text(json.dumps(settings))
+            # The probe pauses the game at Blt return. Run Wine's graphics
+            # commands on that thread so a queued blit cannot lag the capture.
             env = dict(os.environ, WINEPREFIX=str(work / "wine"), WINEDEBUG="-all",
-                       LIBGL_ALWAYS_SOFTWARE="1")
+                       LIBGL_ALWAYS_SOFTWARE="1", WINE_D3D_CONFIG="csmt=0")
             env.setdefault("LP_NUM_THREADS", "2")
             try:
                 subprocess.run(["xvfb-run", "-a", "-s",
