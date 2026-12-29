@@ -61,7 +61,7 @@ ClassRegEntry bulanciClass(2000, reinterpret_cast<ClassRegEntry*>(&DAT_004b3b20)
 // !FUNC 0x00402680 BEGIN
 /* 402680-4026E4 00064 */
 extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE, char* commandLine, int) {
-    return _Globals::CDSApp_AppMain(instance, CDsShortWideConversion(commandLine).text, &bulanciClass);
+    return CDSApp::AppMain(instance, CDsShortWideConversion(commandLine).text, &bulanciClass);
 }
 // !FUNC 0x00402680 END
 
