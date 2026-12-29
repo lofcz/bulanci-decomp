@@ -1,13 +1,22 @@
 #include "CDSStrmResInfo.h"
+#include "IDSStream.h"
 
 // !FUNC 0x00433940 BEGIN
 /* 433940-433971 00031 */
-uchar CDSStrmResInfo::CDSStrmResInfo_Serialize(int* param_1) { STUB_BODY(); return 0; }
+void CDSStrmResInfo::Deserialize(IDSStream* stream) {
+    CDSResInfo::Deserialize(stream);
+    stream->ReadBytes(&streamOffset, sizeof(streamOffset));
+    stream->ReadBytes(&storedSize, sizeof(storedSize));
+}
 // !FUNC 0x00433940 END
 
 // !FUNC 0x00433980 BEGIN
 /* 433980-4339B1 00031 */
-void CDSStrmResInfo::CDSStrmResInfo_Deserialize(uchar param_1) { STUB_BODY(); }
+void CDSStrmResInfo::Serialize(IDSStream* stream) {
+    CDSResInfo::Serialize(stream);
+    stream->WriteBytes(&streamOffset, sizeof(streamOffset));
+    stream->WriteBytes(&storedSize, sizeof(storedSize));
+}
 // !FUNC 0x00433980 END
 
 // !FUNC 0x00433a90 BEGIN

@@ -1,15 +1,17 @@
 #ifndef _C_D_S_STRM_RES_INFO
 #define _C_D_S_STRM_RES_INFO
 
-#include <globals.h>
+#include "CDSResInfo.h"
 
-class CDSStrmResInfo {
+class CDSStrmResInfo : public CDSResInfo {
+    longlong streamOffset;
+    uint storedSize;
 public:
 	// !DECL 0x00433940 BEGIN
-	/* 433940 */ uchar CDSStrmResInfo_Serialize(int* param_1);
+	/* 433940 */ virtual void Deserialize(IDSStream* stream);
 	// !DECL 0x00433940 END
 	// !DECL 0x00433980 BEGIN
-	/* 433980 */ void CDSStrmResInfo_Deserialize(uchar param_1);
+	/* 433980 */ virtual void Serialize(IDSStream* stream);
 	// !DECL 0x00433980 END
 	// !DECL 0x00433a90 BEGIN
 	/* 433A90 */ uchar* CDSStrmResInfo_GetTypeInfo();

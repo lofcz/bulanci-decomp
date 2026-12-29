@@ -36,10 +36,10 @@ public:
 	/* 434270 */ void CDSResInfo_ReleaseEmbeddedResource(void* param_1);
 	// !DECL 0x00434270 END
 	// !DECL 0x00434290 BEGIN
-	/* 434290 */ void CDSResInfo_Load(int* param_1);
+	/* 434290 */ virtual void Deserialize(IDSStream* stream);
 	// !DECL 0x00434290 END
 	// !DECL 0x004342c0 BEGIN
-	/* 4342C0 */ void CDSResInfo_Save(int* param_1);
+	/* 4342C0 */ virtual void Serialize(IDSStream* stream);
 	// !DECL 0x004342c0 END
 
 };

@@ -1,4 +1,5 @@
 #include "CDSResInfo.h"
+#include "IDSStream.h"
 
 // !FUNC 0x00434250 BEGIN
 /* 434250-434263 00013 */
@@ -41,12 +42,18 @@ void CDSResInfo::CDSResInfo_ReleaseEmbeddedResource(void* param_1) { STUB_BODY()
 
 // !FUNC 0x00434290 BEGIN
 /* 434290-4342BB 0002B */
-void CDSResInfo::CDSResInfo_Load(int* param_1) { STUB_BODY(); }
+void CDSResInfo::Deserialize(IDSStream* stream) {
+    stream->ReadBytes(&resourceKey, sizeof(resourceKey));
+    stream->ReadBytes(&resourceSize, sizeof(resourceSize));
+}
 // !FUNC 0x00434290 END
 
 // !FUNC 0x004342c0 BEGIN
 /* 4342C0-4342EB 0002B */
-void CDSResInfo::CDSResInfo_Save(int* param_1) { STUB_BODY(); }
+void CDSResInfo::Serialize(IDSStream* stream) {
+    stream->WriteBytes(&resourceKey, sizeof(resourceKey));
+    stream->WriteBytes(&resourceSize, sizeof(resourceSize));
+}
 // !FUNC 0x004342c0 END
 
 
