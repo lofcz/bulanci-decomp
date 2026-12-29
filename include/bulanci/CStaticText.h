@@ -7,6 +7,7 @@
 #include "ViewRect.h"
 
 class CStaticText : public CDSView {
+    friend class CScore;
     friend class CScoreItem;
 public:
     static const wchar_t* DisplayText(const CDsString& text) {
