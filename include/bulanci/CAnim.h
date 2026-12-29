@@ -7,7 +7,7 @@
 class CAnim : public CBitmap, public IDSAnim {
 public:
     // !DECL 0x0041a7f0 BEGIN
-    static CAnim* CreateObject();
+    static void* CreateObject();
     // !DECL 0x0041a7f0 END
     virtual uchar* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();

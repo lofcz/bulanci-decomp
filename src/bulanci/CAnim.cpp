@@ -2,6 +2,27 @@
 #include "CDSClassRegistry.h"
 #include "CGameView.h"
 
+// !FUNC 0x0047bba0 BEGIN
+ClassRegEntry DAT_004b3768(0x7ef, &DAT_004b3818, CAnim::CreateObject);
+// !FUNC 0x0047bba0 END
+
+// !FUNC 0x0047e220 BEGIN
+// VC8 generates the exit callback for the animation class.
+// !FUNC 0x0047e220 END
+
+// !FUNC 0x0047bbd0 BEGIN
+CDSInterfaceLink animInterface(&DAT_004b3768, &DAT_004b8304,
+    CastClassInterface<CAnim, IDSAnim>);
+// !FUNC 0x0047bbd0 END
+
+// !FUNC 0x0047e230 BEGIN
+// VC8 generates the exit callback for animInterface.
+// !FUNC 0x0047e230 END
+
+// !FUNC 0x004164d0 BEGIN
+// Instantiated by the animation interface registration.
+// !FUNC 0x004164d0 END
+
 // !FUNC 0x004164f0 BEGIN
 /* 4164F0-41650F 0001F */
 void CAnim::OnShow(uchar shown) {
@@ -87,7 +108,7 @@ void CAnim::QueuePlayback(void* scheduler) {
 // !FUNC 0x0041b190 END
 
 // !FUNC 0x0041a7f0 BEGIN
-CAnim* CAnim::CreateObject() {
+void* CAnim::CreateObject() {
     return new CAnim;
 }
 // !FUNC 0x0041a7f0 END
