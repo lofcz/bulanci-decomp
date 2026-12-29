@@ -2,8 +2,13 @@
 #define _C_D_S_WAV
 
 #include <globals.h>
+#include "IDSInterface.h"
 
-class CDSWav {
+class IDSAudioSource : public IDSInterface {
+	uchar unknown04[0x10];
+};
+
+class CDSWav : public CDSObject::VirtualBase, public IDSAudioSource, public IDSReferenced {
 public:
 	// !DECL 0x0041a510 BEGIN
 	/* 41A510 */ uchar* CDSWav_GetClassMeta();
