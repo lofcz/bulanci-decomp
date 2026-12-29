@@ -6,7 +6,137 @@
 #include "CGaming.h"
 #include "CObstacle.h"
 #include "CShot.h"
+#include "CBulanek.h"
+#include "CGame.h"
+#include "CWeapon.h"
+#include "CDSApp.h"
+#include "CDSFlxFile.h"
 #include <stdlib.h>
+#include <string.h>
+
+static const int startingWeapons[4] = { 0, 1, 4, 5 };
+static uint vampireTracks[4] = { 0x100c7, 0x100c9, 0x100cb, 0x100c5 };
+static uint playerTracks[4] = { 0x100c6, 0x100c8, 0x100ca, 0x100c4 };
+
+static inline int ClampSpeed(int value) {
+    const int capped = value > 200 ? 200 : value;
+    return 40 > capped ? 40 : capped;
+}
+
+// !FUNC 0x0041e4b0 BEGIN
+/* 41E4B0-41EA87 005D7 */
+// Q14: as for CBitmap and CShot, the original constructor inlines the CGameView base here.
+// src: reasoned from the arguments to CGaming::SpawnPlayer and the track tables at 4AF2DC.
+CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int direction,
+                   int teamColor, int hits, int speedPercent, int weaponKind) {
+    speedPercent = ClampSpeed(speedPercent);
+    bool vampire = playerSlot >= 0x20 && playerSlot < 0x24;
+    bool opponent = playerSlot >= 0x24 && playerSlot < 0x28;
+    if (weaponKind < 0)
+        weaponKind = startingWeapons[rand() * 4 / 32768];
+    if (vampire) {
+        speedPercent = 40;
+        hits = 1;
+        weaponKind = 4;
+    }
+
+    speed = speedPercent;
+    unlimitedAmmo = playerSlot > 3;
+    invisible = false;
+    invulnerable = false;
+    memset(zones, 0, sizeof(zones));
+    if (playerSlot > 3) {
+        CDSRect area(0, 0, 0, 0);
+        for (int i = 0; i < 4; ++i)
+            zones[i] = arena->AppendDangerZoneNode(i, &area, 0, this);
+    }
+    holdsSpecialPickup = false;
+    deathSound = NULL;
+    voice = NULL;
+    extraSound = NULL;
+    trackedZone = NULL;
+    updatingWeapon = false;
+    unknown_169 = 0;
+    teleporting = false;
+    game = session;
+    bounds.SetOrigin(0, 0);
+    collisionOffset.Set(0, 0);
+    movement.Set(0, 0);
+    opacity = 100;
+
+    const uint* tracks = playerTracks;
+    if (vampire)
+        tracks = vampireTracks;
+    CDSStreamReference<CDSFlxFile> track;
+    previousWeaponImage = NULL;
+    death = NULL;
+    tombstone = NULL;
+    previousWeaponOrigin.Set(0, 0);
+    unknown_14c.Set(0, 0);
+    previousFacing = direction;
+    lastAttacker = 0xff;
+    facingAxis = 0;
+    quipIndex = playerSlot;
+    hitsRemaining = hits;
+    maxHits = hits;
+    if (playerSlot > 3) {
+        quipIndex &= 3;
+        if (!quipIndex)
+            quipIndex = 3;
+    }
+    memset(ammo, 0, sizeof(ammo));
+    ammo[0] = game->GetMaxAmmoForKind(0);
+    if (playerSlot > 4)
+        ammo[1] = game->GetMaxAmmoForKind(1);
+    score = 0;
+    deathCount = 0;
+    color = playerSlot > 3 ? static_cast<uchar>(rand() * 8 / 32768) : game->GetPlayerColor(playerSlot);
+    if (vampire)
+        color = 7;
+    else if (opponent && teamColor >= 0 && teamColor <= 7)
+        color = static_cast<uchar>(teamColor);
+
+    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    for (int i = 0; i < 4; ++i) {
+        track = static_cast<CDSFlxFile*>(resources->GetResource(tracks[i], NULL));
+        track->CloseStream();
+        player.AddTrackSource(track);
+        track.Clear();
+        scoreBySlot[i] = 0;
+    }
+
+    // The weapon retains the arena before the actor is attached to its scene.
+    gaming = arena;
+    weapon = new CWeapon(this, static_cast<uchar>(weaponKind), static_cast<uchar>(direction));
+    gaming = NULL;
+    player.SetCurrentTrack(direction, 0);
+    if (speedPercent != 100)
+        player.TM_SetFrameDelayOverrideMs(static_cast<uint>(1.0 / (speed / 100.0) * 47.25));
+    IDSImage* frame = player.GetFrame();
+    collision = ViewRect(2, 25, frame->dimensions.x - 2, frame->dimensions.y);
+    active = true;
+    SetDepthOffset(0);
+    frame->AddRef();
+    image = frame;
+    image->Subscribe(this);
+    CGame::BuildTeamPaletteLut(static_cast<uint*>(image->GetPaletteBuffer()), color);
+    player.BeginCurrentTrackPlayback();
+    EnableEvents(0x200);
+
+    const uint flags = EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat;
+    Scheduler_RegisterEventSlot(0, game->PlayerCount() == 1 ? 150 : 500, flags);
+    if (vampire) {
+        Scheduler_RegisterEventSlot(3, 0, flags);
+        Scheduler_RegisterEventSlot(4, 0, flags);
+        Scheduler_RegisterEventSlot(5, 100, flags);
+    } else if (opponent) {
+        Scheduler_RegisterEventSlot(3, 0, flags);
+        Scheduler_RegisterEventSlot(4, 0, flags);
+    } else if (playerSlot > 3) {
+        Scheduler_RegisterEventSlot(2, 0, flags);
+    }
+}
+// !FUNC 0x0041e4b0 END
 
 // !FUNC 0x00416510 BEGIN
 // Implicit destructor and interface adjustments.

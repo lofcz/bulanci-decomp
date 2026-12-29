@@ -201,7 +201,8 @@ public:
 	// !DECL 0x00422470 END
 
 	// !DECL 0x0041e4b0 BEGIN
-	/* 41E4B0 */ CBulanek(CGame* game, uchar slot, CGaming* arena, int, int, int, int, int);
+	/* 41E4B0 */ CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int direction,
+		int teamColor, int hits, int speedPercent, int weaponKind);
 	// !DECL 0x0041e4b0 END
 
 	int facingAxis;

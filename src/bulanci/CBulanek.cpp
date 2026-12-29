@@ -970,17 +970,3 @@ void CBulanek::ReleaseAudioPlayerRef(CDSAudioPlayer*& sound) {
 }
 // !FUNC 0x00422470 END
 
-
-
-
-
-
-
-
-
-
-// !FUNC 0x0041e4b0 BEGIN
-/* 41E4B0-41EA87 005D7 */
-CBulanek::CBulanek(CGame* game, uchar slot, CGaming* arena, int, int, int, int, int) { STUB_BODY(); }
-// !FUNC 0x0041e4b0 END
-
