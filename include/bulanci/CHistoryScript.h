@@ -10,8 +10,9 @@ class CHistoryScript : public CDSScript, public IDSReferenced, public IDSResourc
 	CDSView* boundParentView;
 
 public:
+	static int HhAddChildToParentView(CDSScript* script);
+	void SetBoundParentView(CDSView* parent);
 	virtual void ReleaseObject();
-	virtual CDSClassRegistry* GetInterfaceTypeInfo();
 	virtual CDSObject* GetOwner();
 	// !DECL 0x004226c0 BEGIN
 	/* 4226C0 */ CHistoryScript();

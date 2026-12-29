@@ -1,4 +1,5 @@
 #include "CHistoryScript.h"
+#include "CHelpHistoryScript.h"
 #include "CDSApp.h"
 #include "CDSBitmap.h"
 #include "CStaticText.h"
@@ -30,7 +31,18 @@ CDSInterfaceLink historyScriptResource(&historyScriptClass, &DAT_004b7f04,
 // Generated cleanup for historyScriptResource.
 // !FUNC 0x0047e3c0 END
 
-extern "C" int (__cdecl *historyOpcodes[8])(CDSScript*);
+extern "C" {
+int (__cdecl *historyOpcodes[8])(CDSScript*) = {
+    &CHistoryScript::HhBuildStaticTextAuto,
+    &CHistoryScript::HhBuildStaticTextSized,
+    &CHistoryScript::HhBuildHistoryBitmapWidget,
+    &CHelpHistoryScript::HhSetStaticTextStyleAttrs,
+    &CHelpHistoryScript::HhPassFirstSubExpr,
+    &CHelpHistoryScript::HhSetByteFieldAt0x18,
+    &CHistoryScript::HhAddChildToParentView,
+    &CHistoryScript::HBuildHistoryMovieWidget
+};
+}
 
 // !FUNC 0x004226c0 BEGIN
 /* 4226C0-422752 00092 */
@@ -128,3 +140,22 @@ int CHistoryScript::HBuildHistoryMovieWidget(CDSScript* script) {
 }
 // !FUNC 0x00423820 END
 
+
+int CHistoryScript::HhAddChildToParentView(CDSScript* script) {
+    CHistoryScript* history = static_cast<CHistoryScript*>(script);
+    int child = history->ReadSubExpr();
+    history->boundParentView->CDSView_AddChild(reinterpret_cast<CDSView*>(child), 0);
+    return child;
+}
+
+void CHistoryScript::SetBoundParentView(CDSView* parent) {
+    boundParentView = parent;
+}
+
+CDSObject* CHistoryScript::GetOwner() {
+    return this;
+}
+
+void CHistoryScript::ReleaseObject() {
+    ReleaseRef();
+}

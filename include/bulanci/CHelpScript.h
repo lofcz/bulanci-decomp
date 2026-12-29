@@ -14,7 +14,6 @@ public:
 	static void* __cdecl CreateObject();
 	// !DECL 0x00421830 END
 	virtual void ReleaseObject();
-	virtual CDSClassRegistry* GetInterfaceTypeInfo();
 	virtual CDSObject* GetOwner();
 	// !DECL 0x004215e0 BEGIN
 	/* 4215E0 */ CHelpScript();

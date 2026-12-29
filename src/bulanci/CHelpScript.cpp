@@ -1,4 +1,5 @@
 #include "CHelpScript.h"
+#include "CHelpHistoryScript.h"
 #include "CDSApp.h"
 #include "CDSBitmap.h"
 #include "CStaticText.h"
@@ -31,7 +32,18 @@ CDSInterfaceLink helpScriptResource(&helpScriptClass, &DAT_004b7f04,
 // Generated cleanup for helpScriptResource.
 // !FUNC 0x0047e370 END
 
-extern "C" int (__cdecl *helpOpcodes[8])(CDSScript*);
+extern "C" {
+int (__cdecl *helpOpcodes[8])(CDSScript*) = {
+    &CHelpScript::HelpBuildStaticTextAuto,
+    &CHelpScript::HelpBuildStaticTextSized,
+    &CHelpScript::HelpBuildHelpBitmapWidget,
+    &CHelpHistoryScript::HhSetStaticTextStyleAttrs,
+    &CHelpHistoryScript::HhPassFirstSubExpr,
+    &CHelpHistoryScript::HhSetByteFieldAt0x18,
+    &CHelpScript::HhAddChildToParentView,
+    &CHelpScript::HelpBuildHelpButtonWidget
+};
+}
 
 // !FUNC 0x004215e0 BEGIN
 /* 4215E0-421672 00092 */
@@ -143,4 +155,12 @@ void* __cdecl CHelpScript::CreateObject() {
     return new CHelpScript;
 }
 // !FUNC 0x00421830 END
+
+CDSObject* CHelpScript::GetOwner() {
+    return this;
+}
+
+void CHelpScript::ReleaseObject() {
+    ReleaseRef();
+}
 
