@@ -3,7 +3,18 @@
 
 #include "CWindow.h"
 
-class CStartGame1 : public CWindow {
+#include "CDSUpdatedItem.h"
+#include "CRadio.h"
+
+class CStartGame1 : public CWindow, public IDSUpdated {
+    CRadio* gameType;
+    CRadio* totalPlayers;
+    CRadio* localPlayers;
+    CDSView* hostJoin;
+    CDSView* hostHeader;
+    CDSView* totalPlayersHeader;
+    CDSView* localPlayersHeader;
+    CDSView* modalChild;
 public:
 	// !DECL 0x00401280 BEGIN
 	/* 401280 */ static CGame* __stdcall CStartGame1_GetEmbeddedCGamePtr();
@@ -15,7 +26,7 @@ public:
 	/* 40A970 */ uchar CStartGame1_ApplyJoinModeVisibility(char param_1);
 	// !DECL 0x0040a970 END
 	// !DECL 0x0040ae00 BEGIN
-	/* 40AE00 */ uchar CStartGame1_UpdateModalChildVisibility(int param_1);
+	/* 40AE00 */ virtual void OnTimer(uint index);
 	// !DECL 0x0040ae00 END
 	// !DECL 0x0040ae30 BEGIN
 	/* 40AE30 */ uchar CStartGame1_OnRadioChange(short param_1, void* param_2, uint param_3);
@@ -61,4 +72,5 @@ public:
 	/* 40A9F0 */ uchar OnLocalPlayersChange(void* param_1);
 	// !DECL 0x0040a9f0 END
 };
+STATIC_ASSERT(sizeof(CStartGame1) == 0xa8);
 #endif

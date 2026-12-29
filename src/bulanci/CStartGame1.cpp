@@ -25,7 +25,14 @@ uchar CStartGame1::CStartGame1_ApplyJoinModeVisibility(char param_1) { STUB_BODY
 
 // !FUNC 0x0040ae00 BEGIN
 /* 40AE00-40AE2A 0002A */
-uchar CStartGame1::CStartGame1_UpdateModalChildVisibility(int param_1) { STUB_BODY(); return 0; }
+void CStartGame1::OnTimer(uint) {
+    if (modalChild) {
+        if (modalChild->IsVisible())
+            modalChild->Hide();
+        else if (DAT_004b3b8c == parent)
+            modalChild->Show();
+    }
+}
 // !FUNC 0x0040ae00 END
 
 // !FUNC 0x0040ae30 BEGIN
