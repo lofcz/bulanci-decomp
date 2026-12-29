@@ -118,13 +118,14 @@ void CDSMemQueue::Resize(int minimum) {
         int nextRead = readIndex - capacity + nextCapacity;
         if (writeIndex)
             memcpy(replacement.get(), buffer.get(), writeIndex);
-        memcpy(replacement.get() + nextRead, buffer.get() + readIndex, capacity - readIndex);
+        memcpy(replacement.data + nextRead, buffer.data + readIndex, capacity - readIndex);
         buffer.take(replacement);
         readIndex = nextRead;
+        capacity = nextCapacity;
     } else {
         buffer.resize(nextCapacity);
+        capacity = nextCapacity;
     }
-    capacity = nextCapacity;
 }
 // !FUNC 0x0043c450 END
 
