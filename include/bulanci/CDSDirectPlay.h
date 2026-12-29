@@ -2,7 +2,7 @@
 
 #include "CDSDirectPlaySender.h"
 #include "DirectPlayErrors.h"
-#include <Guiddef.h>
+#include <Unknwn.h>
 
 #define DPID_SYSMSG 0
 #define DPID_ALLPLAYERS 0
@@ -27,13 +27,7 @@ extern "C" {
     extern const GUID DPSPGUID_IPX;
 }
 
-struct DirectPlayObject {
-    virtual HRESULT __stdcall QueryInterface(const GUID& type, void** object) = 0;
-    virtual ulong __stdcall AddRef() = 0;
-    virtual ulong __stdcall Release() = 0;
-};
-
-struct DirectPlayConnection : DirectPlayObject {
+struct DirectPlayConnection : IUnknown {
     typedef BOOL (__stdcall *PlayerCallback)(uint, uint, const void*, uint, void*);
     typedef BOOL (__stdcall *SessionCallback)(const void* session, uint* timeout,
                                               uint flags, void* context);
@@ -81,7 +75,7 @@ struct DirectPlayConnection : DirectPlayObject {
     virtual HRESULT __stdcall InitializeConnection(void* address, uint flags) = 0;
 };
 
-struct DirectPlayLobby : DirectPlayObject {
+struct DirectPlayLobby : IUnknown {
     struct AddressPart {
         GUID type;
         uint size;
@@ -91,7 +85,7 @@ struct DirectPlayLobby : DirectPlayObject {
     typedef BOOL (__stdcall *AddressTypeCallback)(const GUID&, void*, uint);
     typedef BOOL (__stdcall *ApplicationCallback)(const void*, void*, uint);
 
-    virtual HRESULT __stdcall Connect(uint, void**, DirectPlayObject*) = 0;
+    virtual HRESULT __stdcall Connect(uint, void**, IUnknown*) = 0;
     virtual HRESULT __stdcall CreateAddress(const GUID&, const GUID&, const void*, uint, void*, uint*) = 0;
     virtual HRESULT __stdcall EnumAddress(AddressCallback, const void*, uint, void*) = 0;
     virtual HRESULT __stdcall EnumAddressTypes(AddressTypeCallback, const GUID&, void*, uint) = 0;
