@@ -51,7 +51,7 @@ private:
     bool dispatching;
 
     EventSlot* SlotAt(uint index) const {
-        return static_cast<EventSlot*>(slots.entries[index]);
+        return slots.Get<EventSlot>(index);
     }
     void FreeSlot(uint index);
 public:

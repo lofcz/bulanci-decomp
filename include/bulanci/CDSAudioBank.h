@@ -13,7 +13,7 @@ class CDSAudioBank : public CDSObject, public IDSReferenced, public IDSResource,
     CDSPtrSlotVec samples;
 
     IDSAudioSource* GetSample(uint index) const {
-        return static_cast<IDSAudioSource*>(samples.entries[index]);
+        return samples.Get<IDSAudioSource>(index);
     }
 public:
     enum { ClassId = 0x43 };

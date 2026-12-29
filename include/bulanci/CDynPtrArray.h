@@ -15,8 +15,6 @@ public:
     ~CDynPtrArray() { Clear(); }
 
     void Clear() { size = 0; }
-    void*& operator[](int index) { return entries[index]; }
-    void* const& operator[](int index) const { return entries[index]; }
 
     int Find(void* const* key, Compare compare, int length) const;
     int IndexOf(void* entry, Compare compare = NULL) const {

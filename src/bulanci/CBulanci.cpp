@@ -302,7 +302,7 @@ CDSPtrSlotVec* CBulanci::BuildResourceBank(const uint* keys, int count, IDSStora
     if (!storage)
         storage = resources;
     CDSPtrSlotVec* bank = new CDSPtrSlotVec(count);
-    memset(bank->entries, 0, count * sizeof(void*));
+    memset(bank->Data(), 0, count * sizeof(void*));
     resourceBanks.Insert(bank, 0, true);
     while (count) {
         CDSObject* resource = storage->GetResource(keys[--count], 0);
@@ -312,7 +312,7 @@ CDSPtrSlotVec* CBulanci::BuildResourceBank(const uint* keys, int count, IDSStora
         IDSVideoSource* video = resource->TryCast<IDSVideoSource>();
         if (video)
             video->CloseStream();
-        bank->entries[count] = resource;
+        (*bank)[count] = resource;
     }
     return bank;
 }
@@ -332,7 +332,7 @@ void CBulanci::OnCreate() {
 
 void CBulanci::ReleaseResourceBank(CDSPtrSlotVec* bank) {
     for (uint remaining = bank->count; remaining; ) {
-        CDSObject* resource = static_cast<CDSObject*>(bank->entries[--remaining]);
+        CDSObject* resource = bank->Get<CDSObject>(--remaining);
         if (resource)
             resource->ReleaseObject();
     }

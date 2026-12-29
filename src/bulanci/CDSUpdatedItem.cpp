@@ -32,13 +32,13 @@ IDSUpdated::IDSUpdated() {
     registration.owner = this;
     int vacancy = updatedItems->count;
     while (vacancy--) {
-        if (!updatedItems->items[vacancy])
+        if (!(*updatedItems)[vacancy])
             break;
     }
-    if (vacancy == -1)
+    if (vacancy == CDSCollection::NotFound)
         updatedItems->CDSCollection_InsertKeyed(&registration, 0, true);
     else
-        updatedItems->items[vacancy] = &registration;
+        (*updatedItems)[vacancy] = &registration;
     ++updateClientCount;
     dispatching = false;
 }
@@ -46,7 +46,7 @@ IDSUpdated::IDSUpdated() {
 IDSUpdated::~IDSUpdated() {
     Scheduler_ClearSlots();
     int index = updatedItems->CDSCollection_FindKeyIndex(&registration, 0);
-    updatedItems->items[index] = 0;
+    (*updatedItems)[index] = 0;
     if (--updateClientCount == 0) {
         updatedItems->ReleaseObject();
         updatedItems = 0;
@@ -56,12 +56,12 @@ IDSUpdated::~IDSUpdated() {
 bool IDSUpdated::Scheduler_IsSlotLive(uint index) {
     if (index >= slots.count)
         return false;
-    return slots.entries[index] != 0;
+    return slots[index] != 0;
 }
 
 inline void IDSUpdated::FreeSlot(uint index) {
-    dsAllocator.Free(slots.entries[index]);
-    slots.entries[index] = 0;
+    dsAllocator.Free(slots[index]);
+    slots[index] = 0;
 }
 
 void IDSUpdated::Scheduler_FreeSlotIfLive(uint index) {
@@ -96,7 +96,7 @@ void IDSUpdated::Scheduler_EnsureCapacity(uint count) {
     if (count > slots.count) {
         slots.CDSPtrSlotVec_Resize(count);
         for (; firstNewSlot < static_cast<int>(count); ++firstNewSlot)
-            slots.entries[firstNewSlot] = 0;
+            slots[firstNewSlot] = 0;
     }
 }
 
@@ -107,7 +107,7 @@ void IDSUpdated::Scheduler_PulseTasks() {
         --i;
         if (!updatedItems)
             break;
-        CDSUpdatedItem* item = static_cast<CDSUpdatedItem*>(updatedItems->items[i]);
+        CDSUpdatedItem* item = updatedItems->Get<CDSUpdatedItem>(i);
         if (item) {
             item->owner->dispatching = true;
             item->owner->Scheduler_DispatchDueEvents();
@@ -127,7 +127,7 @@ IDSUpdated::EventSlot* IDSUpdated::Scheduler_RegisterEventSlot(uint index, uint 
         index = slots.count;
     Scheduler_EnsureCapacity(index + 1);
     Scheduler_FreeSlotIfLive(index);
-    void*& entry = slots.entries[index];
+    void*& entry = slots[index];
     EventSlot* slot = static_cast<EventSlot*>(dsAllocator.Allocate(sizeof(EventSlot)));
     entry = slot;
     slot->lastFireMs = (flags & EventSlot::TrackTime) ? SchedulerTimeMs() : 0;

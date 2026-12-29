@@ -72,7 +72,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
         longlong sampleTable = stream->TellPosition();
         samples.CDSPtrSlotVec_Resize(sampleCount);
         for (int i = 0; i < sampleCount; ++i)
-            samples.entries[i] = 0;
+            samples[i] = 0;
 
         SampleReader reader(source);
         if (skipBytes && currentSound->HasAudioDevice()) {
@@ -87,7 +87,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
             sampleBytes = source->format.sampleRate * sampleBytes / BankSampleRate;
             longlong nextEntry = stream->TellPosition();
             IDSAudioSource* sample = new CDSAudioBankSample(source, &reader.cursor, sampleBytes);
-            samples.entries[i] = sample;
+            samples[i] = sample;
             stream->Seek(nextEntry, IDSStream::SeekFromStart);
         }
     } catch (CDSException*) {

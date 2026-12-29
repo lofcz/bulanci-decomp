@@ -17,6 +17,13 @@ public:
 
     int Capacity() const { return static_cast<int>(count); }
 
+    void** Data() { return entries; }
+    void*& operator[](int index) { return entries[index]; }
+    void* const& operator[](int index) const { return entries[index]; }
+
+    template<class T>
+    T* Get(int index) const { return static_cast<T*>(entries[index]); }
+
     static void MemMoveDword(void** destination, void* const* source, int length);
     void CDSPtrSlotVec_Resize(int newCount);
     void AssignFromDesc(const CDSPtrSlotVec& source);

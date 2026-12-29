@@ -249,10 +249,10 @@ void CDSApp::ReleaseResourceIndexSlots() {
     if (registeredResourceCount) {
         for (uint i = registeredResources.count; i != 0; ) {
             --i;
-            if (registeredResources.entries[i]) {
-                CDSObject* resource = static_cast<CDSObject*>(registeredResources.entries[i]);
+            if (registeredResources[i]) {
+                CDSObject* resource = registeredResources.Get<CDSObject>(i);
                 resource->ReleaseObject();
-                registeredResources.entries[i] = NULL;
+                registeredResources[i] = NULL;
             }
         }
         registeredResources.CDSPtrSlotVec_Resize(0);
@@ -455,7 +455,7 @@ void CDSApp::SetMouseIndex(uint index) {
         return;
     pendingMouse.Clear();
     if (index) {
-        pendingMouse.Reset(static_cast<CDSMouse*>(registeredResources.entries[index]));
+        pendingMouse.Reset(registeredResources.Get<CDSMouse>(index));
         pendingMouse->AddRef();
     }
     mouseIndex = index;
@@ -575,11 +575,11 @@ void CDSApp::AssignResourceIndexSlot(int index, CDSObject* resource) {
     if (count <= index) {
         registeredResources.CDSPtrSlotVec_Resize(index + 1);
         for (int i = count; i <= index; ++i)
-            registeredResources.entries[i] = NULL;
+            registeredResources[i] = NULL;
     }
-    if (registeredResources.entries[index])
+    if (registeredResources[index])
         CDSSimpleException::CDSSimpleException_Throw(CDSException::RegistrationFailed, GameText::RegistrationFailed);
-    registeredResources.entries[index] = resource;
+    registeredResources[index] = resource;
     ++registeredResourceCount;
 }
 
