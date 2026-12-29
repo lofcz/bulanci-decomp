@@ -74,43 +74,81 @@ def _virtual_class(name):
     return ""
 
 
-def _virtual_address(coff, source, name):
+def _virtual_address(coff, source, name, rows, units):
     """Confirm the override against its interface entirely within COFF."""
-    owner = coff.symbol(name)
-    prefix = "??_7" + _virtual_class(name) + "@@6B"
+    cls = _virtual_class(name)
+    prefix = "??_7" + cls + "@@6B"
+    host = coff
     tables = {table.name: table for table in extract(coff)}
+    groups = [tables]
+    if not any(key.startswith(prefix) for key in tables):
+        # A separately compiled override needs a unique constructor unit
+        # that installs the table and declares this exact external method.
+        ctors = [r for r in rows.values() if r["symbol"].startswith("??0" + cls + "@@")]
+        unit, = {r["source"] for r in ctors}
+        host = eh.parsed(units[unit])
+        tables = {table.name: table for table in extract(host)}
+        groups.append(tables)
+    owner = host.symbol(name)
     (table, slot), = [
         (table, slot) for table in tables.values() if table.name.startswith(prefix)
         for slot in table.slots if slot.symbol_index == owner.index and not slot.fallback
     ]
+    if host is not coff:
+        eh.need(
+            not owner.section and not owner.value and not owner.aux
+            and owner.storage == 2 and owner.type == 32
+            and any(ref.type == 6 and not ref.addend and ref.symbol == host.symbol(table.name)
+                    for row in ctors for ref in eh.verified_parent(units[unit], row)),
+            "missing constructor installation of external override",
+        )
     interface = table.name[len(prefix):-1]
     eh.need(table.object_offset and interface.endswith("@@"), "expected secondary interface")
-    base = tables["??_7" + interface + "6B@"]
-    inherited, = [s for s in base.slots if s.offset == slot.offset]
     expected = name.partition("@")[0] + "@" + interface + name.partition("@@")[2]
-    eh.need(
-        not base.object_offset and not inherited.fallback and inherited.target == expected,
-        "interface method mismatch",
-    )
-    return marker_address(coff, source, name)
+    for group in groups:
+        base = group["??_7" + interface + "6B@"]
+        inherited, = [s for s in base.slots if s.offset == slot.offset]
+        eh.need(
+            not base.object_offset and not inherited.fallback and inherited.target == expected,
+            "interface method mismatch",
+        )
+    return marker_address(coff, source, name), host
 
 
-def _calls(coff, source, refs, rows, trusted, virtual):
+def _calls(coff, source, refs, rows, trusted, host):
     """A marker alone needs corroboration through allocation and the following calls."""
+    virtual = host is not None
     if virtual:
         eh.need(refs[0].symbol.name == "??2@YAPAXI@Z", "expected operator new")
     callees = set()
     calls = []
-    for ref in refs:
+    for index, ref in enumerate(refs):
         if ref.type != 20:
             # A corrupted call must not silently shorten the compared prefix.
             target = ref.symbol
-            section = coff.sections.get(target.section)
             eh.need(
-                ref.type == 6 and not ref.addend and target.storage == 2 and not target.type
-                and not target.aux and coff.symbol(target.name) == target
-                and section and section.flags & 0xE0000040 == 0x40000040
-                and target.value < len(section.data),
+                ref.type == 6 and target.storage == 2 and not target.type
+                and not target.aux and coff.symbol(target.name) == target,
+                "invalid data reference after calls",
+            )
+            section = coff.sections.get(target.section)
+            if not target.section and virtual and host is not coff:
+                # VC8 loads the second word of a point before its first.
+                # Require the direct base reference as well as that interior
+                # reference and resolve both in the constructor unit only.
+                base = refs[index + 1]
+                eh.need(not target.value and ref.addend == 4 and base.type == 6
+                        and not base.addend and base.symbol == target,
+                        "missing paired external data reference")
+                target = host.symbol(target.name)
+                eh.need(target.storage == 2 and not target.type and not target.aux,
+                        "invalid external data definition")
+                section = host.sections.get(target.section)
+            else:
+                eh.need(not ref.addend, "indirect data reference")
+            eh.need(
+                section and section.flags & 0xE0000040 == 0x40000040
+                and target.value + ref.addend + 4 <= len(section.data),
                 "expected direct read-only data after calls",
             )
             break
@@ -150,7 +188,7 @@ def _calls(coff, source, refs, rows, trusted, virtual):
     return calls
 
 
-def _anchor(coff, source, name, va, rows, trusted, reader, infos, registered, virtual):
+def _anchor(coff, source, name, va, rows, trusted, reader, infos, registered, host):
     owner = coff.symbol(name)
     primary = coff.sections[owner.section]
     eh.need(
@@ -183,7 +221,7 @@ def _anchor(coff, source, name, va, rows, trusted, reader, infos, registered, vi
         eh.need(refs[index].type == 6 and not refs[index].addend, "invalid cookie reference")
         index += 1
     eh.need(index in (2, 3) and index < len(refs), "incomplete prologue")
-    calls = _calls(coff, source, refs[index:], rows, trusted, virtual)
+    calls = _calls(coff, source, refs[index:], rows, trusted, host)
     header = bytearray(primary.data[:calls[-1].offset + 4])
     for ref in refs[1:index] + calls:
         leaf.relocate(header, va, ref.offset, ref.type, eh.number(trusted[ref.symbol.name]))
@@ -238,14 +276,15 @@ def candidates(rows, objects, trusted):
         source = definitions[name][0]
         try:
             coff = eh.parsed(units[source])
+            host = None
             if virtual:
-                va = _virtual_address(coff, source, name)
+                va, host = _virtual_address(coff, source, name, rows, units)
             else:
                 va = _caller_address(name, source, callers[name], units)
             bodies = check_matches.markers(leaf.ROOT / source).get(va, ())
             if len(bodies) != 1 or check_matches.FORBIDDEN.search(bodies[0]):
                 continue
-            address = _anchor(coff, source, name, va, rows, trusted, reader, infos, registered, virtual)
+            address = _anchor(coff, source, name, va, rows, trusted, reader, infos, registered, host)
         except (ValueError, KeyError, IndexError, struct.error):
             continue
         yield source, name, va, address

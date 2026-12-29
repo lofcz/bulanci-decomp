@@ -9,9 +9,9 @@ from eh.lines import _records, _subsections, marker_address
 
 
 class MarkerTest(unittest.TestCase):
-    source = "src/bulanci/CWeapon.cpp"
+    source = "src/bulanci/CBitmap.cpp"
     name = "?OnFrameTime@CWeapon@@UAEXPAVIDSImage@@G@Z"
-    other = "?FirePistol@CWeapon@@QAEXXZ"
+    other = "?CreateObject@CBitmap@@SAPAXXZ"
 
     @classmethod
     def setUpClass(cls):
@@ -51,9 +51,9 @@ class MarkerTest(unittest.TestCase):
 
     def test_distinct_owners_and_wrong_source(self):
         self.assertEqual(marker_address(self.coff, self.source, self.name), 0x4212B0)
-        self.assertEqual(marker_address(self.coff, self.source, self.other), 0x41FCE0)
+        self.assertEqual(marker_address(self.coff, self.source, self.other), 0x41A780)
         with self.assertRaises(ValueError):
-            marker_address(self.coff, "src/bulanci/CBulanek.cpp", self.name)
+            marker_address(self.coff, "src/bulanci/CWeapon.cpp", self.name)
         self.local.associative = self.coff.symbol(self.other).section
         with self.assertRaises(ValueError):
             marker_address(self.coff, self.source, self.name)

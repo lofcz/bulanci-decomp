@@ -17,8 +17,11 @@ CTOR = "??0CStartGame2@@QAE@PAVCGame@@@Z"
 LOCAL = (GAMING, MODAL, 0x41C290, 0x4773FB)
 EXTERNAL = (LOBBY, CTOR, 0x4104F0, 0x4762C5)
 WEAPON = "src/bulanci/CWeapon.cpp"
+BITMAP = "src/bulanci/CBitmap.cpp"
 FRAME = "?OnFrameTime@CWeapon@@UAEXPAVIDSImage@@G@Z"
-VIRTUAL = (WEAPON, FRAME, 0x4212B0, 0x477B71)
+INTERFACE = "?OnFrameTime@ODSImage@@UAEXPAVIDSImage@@G@Z"
+VIRTUAL = (BITMAP, FRAME, 0x4212B0, 0x477B71)
+CALLEES = (0x41CB70, 0x41A390, 0x417500, 0x41DB00)
 
 
 class FuncletTest(unittest.TestCase):
@@ -26,7 +29,9 @@ class FuncletTest(unittest.TestCase):
     def setUpClass(cls):
         manifest = check_matches.submissions()
         direct = (0x405560, 0x40FC20, 0x412520, 0x414790, 0x41D5F0)
-        virtual = (0x418EF0, 0x41CB70, 0x41A390, 0x417500, 0x41DB00)
+        # The constructor installs the table in CWeapon. GetAmmoForKind and
+        # the frame method share the separately compiled CBitmap unit.
+        virtual = (0x418EF0, 0x416640, *CALLEES)
         sources = {manifest[k]["source"] for k in direct + virtual}
         rows = {k: r for k, r in manifest.items() if r["source"] in sources}
         cls.objects = {}
@@ -39,6 +44,7 @@ class FuncletTest(unittest.TestCase):
         cls.trusted = verified_bindings() | {r["symbol"]: k for k, r in cls.rows.items()}
         cls.coff = parse(cls.objects[GAMING])
         cls.virtual = {k: rows[k] for k in virtual}
+        cls.frame = rows[VIRTUAL[2]]
         cls.external = verified_bindings() | archive_helpers(cls.virtual.values())
         cls.external.update({r["symbol"]: k for k, r in cls.virtual.items()})
 
@@ -103,11 +109,17 @@ class FuncletTest(unittest.TestCase):
         self.assertEqual([(n["va"], n["size"]) for n in proof["sections"]],
                          [(0x477B50, 60), (0x4A8F1C, 60)])
         self.assertEqual(self.check(rows=self.virtual, trusted=self.external), {VIRTUAL})
-        for name in ("??2@YAPAXI@Z", *(r["symbol"] for k, r in self.virtual.items() if k != 0x418EF0)):
+        for name in ("??2@YAPAXI@Z", *(self.virtual[k]["symbol"] for k in CALLEES)):
             trusted = dict(self.external)
             del trusted[name]
             with self.subTest(name=name):
                 self.assertFalse(self.check(rows=self.virtual, trusted=trusted))
+
+    def test_submitted_override_supersedes_independent_proof(self):
+        va = VIRTUAL[2]
+        result = verify_all(self.virtual | {va: self.frame}, self.objects)
+        self.assertEqual(result["rows"][va]["status"], "exact")
+        self.assertNotIn(va, result["associated"])
 
     def test_marker_cannot_replace_inconsistent_call_evidence(self):
         rows = dict(self.virtual)
@@ -115,15 +127,36 @@ class FuncletTest(unittest.TestCase):
         rows[0x418EF0] = dict(row, bindings=row["bindings"] | {FRAME: VIRTUAL[2] + 1})
         self.assertFalse(self.check(rows=rows, trusted=self.external))
 
-    def test_virtual_rejects_wrong_interface_invalid_callee_and_shortened_prefix(self):
+    def test_external_override_needs_the_constructor_and_its_read_only_data(self):
         obj = self.objects[WEAPON]
+        coff = parse(obj)
+        row = self.virtual[0x418EF0]
+        ctor = coff.symbol(row["symbol"])
+        start, = struct.unpack_from("<I", obj, 20 + 40 * (ctor.section - 1) + 20)
+        data = coff.symbol("_DAT_004829d0")
+        flags = 20 + 40 * (data.section - 1) + 36
+        mutations = {"interface": obj.replace(INTERFACE.encode(), INTERFACE.replace("G@Z", "H@Z").encode())}
+        for label, offset, mask in (("constructor", start, 1), ("writable", flags + 3, 0x80)):
+            raw = bytearray(obj)
+            raw[offset] ^= mask
+            mutations[label] = bytes(raw)
+        for label, altered in mutations.items():
+            with self.subTest(mutation=label):
+                self.assertNotEqual(altered, obj)
+                self.assertFalse(self.check(rows=self.virtual, objects=self.objects | {WEAPON: altered},
+                                            trusted=self.external))
+
+    def test_virtual_rejects_wrong_interface_invalid_callee_and_shortened_prefix(self):
+        obj = self.objects[BITMAP]
         coff = parse(obj)
         primary = coff.sections[coff.symbol(FRAME).section]
         last = next(r for r in primary.relocations if r.symbol.name == self.virtual[0x41DB00]["symbol"])
         table, = struct.unpack_from("<I", obj, 8)
         data, relocs = struct.unpack_from("<II", obj, 20 + 40 * (primary.index - 1) + 20)
         xdata = coff.symbol("__ehfuncinfo$" + FRAME).section
-        mutations = {"signature": obj.replace(FRAME.encode(), FRAME.replace("G@Z", "H@Z").encode())}
+        mutations = {name: obj.replace(name.encode(), name.replace("G@Z", "H@Z").encode())
+                     for name in (FRAME, INTERFACE)}
+        interior, base = [r for r in primary.relocations if r.symbol.name == "_DAT_004829d0"]
         # Preserve consistent section metadata while hiding the final call.
         decl, = [s for s in primary.symbols if s.name == primary.name and s.aux]
         count = primary.relocations.index(last)
@@ -135,6 +168,8 @@ class FuncletTest(unittest.TestCase):
             ("foreign section", table + 18 * last.symbol.index + 12, xdata),
             ("DIR32", relocs + 10 * primary.relocations.index(last) + 8, 6),
             ("prologue", data + last.offset - 2, 0),
+            ("interior addend", data + interior.offset, 8),
+            ("base addend", data + base.offset, 4),
         ):
             raw = bytearray(obj)
             struct.pack_into("<H", raw, offset, value)
@@ -142,7 +177,7 @@ class FuncletTest(unittest.TestCase):
         for label, altered in mutations.items():
             with self.subTest(mutation=label):
                 self.assertNotEqual(altered, obj)
-                self.assertFalse(self.check(rows=self.virtual, objects=self.objects | {WEAPON: altered},
+                self.assertFalse(self.check(rows=self.virtual, objects=self.objects | {BITMAP: altered},
                                             trusted=self.external))
 
 
