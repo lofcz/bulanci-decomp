@@ -3,24 +3,128 @@
 
 #include "CDSView.h"
 #include "CDSImage.h"
+#include "CDSUpdatedItem.h"
+#include "IDSStream.h"
+class IDSAudioSource;
+class CPauseDlg;
 class CDSRegisteredObject;
-class CDSRect;
 
-class CGaming : public CDSView {
+struct DangerZoneNode {
+    enum { Script = 1, IncludeInvisible = 2, RequireContainment = 4, IncludeOpponents = 8 };
+    uint id;
+    uint state;
+    CDSRect bounds;
+    uint flags;
+    CGameView* owner;
+};
+STATIC_ASSERT(sizeof(DangerZoneNode) == 0x20);
+
+class CGaming : public CDSView, public IDSUpdated {
     friend class CBulanek;
+    friend class CLevelScript;
     enum { PlayerSlot = 32, OpponentSlot = 36, PlayerCount = 4, SlotCount = 128 };
-    uchar unknown68[0x84 - 0x68];
+    CDSStreamReference<CDSAudioBank> soundBank;
     CGame* game;
-    ODSImage* bulletFrames[16];
+    CDSImage::RasterRef bulletFrames[16];
     CGameView* objects[SlotCount];
-    uchar unknown2C8[0x31c - 0x2c8];
+    CDynPtrArray shots;
+    CDynPtrArray dangerZones;
+    CDynPtrArray activeAreas;
+    CDynPtrArray teleportPoints;
+    int unknown308, unknown30C;
+    CDsString musicName;
+    bool musicEnabled;
+    uchar unknown315[7];
     CDSView* entityRoot;
     CPanel* scorePanel;
-    uchar unknown324[0x338 - 0x324];
+    CAnim* pickups[4];
+    CPauseDlg* pauseDialog;
     int roundEndWait;
-    uchar unknown33C[0x341 - 0x33c];
+    int ambientMode;
+    uchar unknown340;
     uchar registerMode;
+    CDSStreamReference<CLevelScript> script;
+    CGameView* firstEntity;
+    CDSView* entityEnd;
+    uint musicId;
+    CDSStreamReference<CDSAudioPlayer> musicPlayer, pauseAudio;
+    CDSStreamReference<IDSAudioSource> musicSource;
+    CDSImage::RasterRef preface;
+    ushort pendingCloseCommand;
+    int weaponCount;
 public:
+	// !DECL 0x0041be70 BEGIN
+	/* 41BE70 */ static void* CreateObject();
+	// !DECL 0x0041be70 END
+    // !DECL 0x0041f1d0 BEGIN
+    /* 41F1D0 */ void SpawnSpecialPickupIfAllowed(bool force);
+    // !DECL 0x0041f1d0 END
+    CDSView* GetEntityRoot() const { return entityRoot; }
+    // !DECL 0x00419d60 BEGIN
+    /* 419D60 */ void ShowCountdown(ushort seconds);
+    // !DECL 0x00419d60 END
+    virtual CDSObject* GetOwner();
+    virtual void ReleaseObject();
+	// !DECL 0x00417fb0 BEGIN
+	/* 417FB0 */ void RegisterObjectAtSlot(CGameView* entity, uchar slot);
+	// !DECL 0x00417fb0 END
+	// !DECL 0x00420550 BEGIN
+	/* 420550 */ void InsertVampires();
+	// !DECL 0x00420550 END
+	// !DECL 0x004205a0 BEGIN
+	/* 4205A0 */ void InsertPlayers();
+	// !DECL 0x004205a0 END
+	// !DECL 0x0041f5d0 BEGIN
+	/* 41F5D0 */ void InsertOpponent(int color, int hits, int speed, int weapon);
+	// !DECL 0x0041f5d0 END
+	// !DECL 0x0041f350 BEGIN
+	/* 41F350 */ void UpdateRoundState(CBulanek* actor);
+	// !DECL 0x0041f350 END
+	// !DECL 0x0041f500 BEGIN
+	/* 41F500 */ void SpawnPlayer(uchar slot, int color, int hits, int speed, int weapon);
+	// !DECL 0x0041f500 END
+	// !DECL 0x00420530 BEGIN
+	/* 420530 */ void SpawnPlayerAtSlot(uchar slot);
+	// !DECL 0x00420530 END
+	// !DECL 0x00417c80 BEGIN
+	/* 417C80 */ void SetAmbientMode(int mode);
+	// !DECL 0x00417c80 END
+	// !DECL 0x004167e0 BEGIN
+	/* 4167E0 */ void SendZoneEvent(DangerZoneNode* zone, bool entered);
+	// !DECL 0x004167e0 END
+	// !DECL 0x00417ce0 BEGIN
+	/* 417CE0 */ void FreeDangerZones();
+	// !DECL 0x00417ce0 END
+	// !DECL 0x00417d20 BEGIN
+	/* 417D20 */ void DispatchZoneTransition(uint slot, DangerZoneNode* zone, bool entered);
+	// !DECL 0x00417d20 END
+	// !DECL 0x00417dd0 BEGIN
+	/* 417DD0 */ void UpdateZoneState(uint slot, bool inside, DangerZoneNode* zone, bool invisible);
+	// !DECL 0x00417dd0 END
+	// !DECL 0x00418260 BEGIN
+	/* 418260 */ void FireBitmapEvent(CGameView* view, ushort eventId);
+	// !DECL 0x00418260 END
+	// !DECL 0x00418290 BEGIN
+	/* 418290 */ int FireSlotPlacedEvent(uchar slot, uchar owner, uchar direction);
+	// !DECL 0x00418290 END
+	// !DECL 0x004182d0 BEGIN
+	/* 4182D0 */ void FireSlotDisplacedEvent(uchar slot, uchar owner);
+	// !DECL 0x004182d0 END
+	// !DECL 0x00419e90 BEGIN
+	/* 419E90 */ void CheckTraceAreasForEntity(DangerZoneNode* zone, uint slot, CDSRect* area, bool invisible);
+	// !DECL 0x00419e90 END
+	// !DECL 0x00419f70 BEGIN
+	/* 419F70 */ void CheckTraceAreasForSlot(uint slot, DangerZoneNode* zone);
+	// !DECL 0x00419f70 END
+	// !DECL 0x00419fd0 BEGIN
+	/* 419FD0 */ void UpdateTraceAreas(DangerZoneNode* zone);
+	// !DECL 0x00419fd0 END
+	// !DECL 0x0041b4a0 BEGIN
+	/* 41B4A0 */ void ReleaseDangerZoneNode(DangerZoneNode* zone);
+	// !DECL 0x0041b4a0 END
+	// !DECL 0x0041f0c0 BEGIN
+	/* 41F0C0 */ void TickPlayerCollisions(CBulanek* actor);
+	// !DECL 0x0041f0c0 END
 	// !DECL 0x00416830 BEGIN
 	/* 416830 */ void SendScriptEvent(uchar slot, ushort message, uint first, uint second);
 	// !DECL 0x00416830 END
@@ -51,12 +155,20 @@ public:
 	// !DECL 0x00420a70 BEGIN
 	/* 420A70 */ void OnRemotePrimaryAction(uchar slot);
 	// !DECL 0x00420a70 END
+    struct ShotOrigin { int x, y; };
     struct BulletFrameSet {
         uchar unknown00[8];
         CDSRegisteredObject** images;
     };
+	// !DECL 0x00418000 BEGIN
+	/* 418000 */ void TriggerLevelScriptSound(uchar slot, int sound);
+	// !DECL 0x00418000 END
+	// !DECL 0x0041f230 BEGIN
+	/* 41F230 */ void SpawnBulletAndPlaySound(const ShotOrigin& origin, uchar direction, uchar slot, uchar flags,
+                                            const RECT* area, const BulletFrameSet* custom);
+	// !DECL 0x0041f230 END
 	// !DECL 0x00417f40 BEGIN
-	/* 417F40 */ ODSImage* LookupBulletFrameStrip(uchar direction, const BulletFrameSet* custom, uchar kind);
+	/* 417F40 */ IDSImage* LookupBulletFrameStrip(uchar direction, const BulletFrameSet* custom, uchar kind);
 	// !DECL 0x00417f40 END
 	// !DECL 0x00418300 BEGIN
 	/* 418300 */ CGameView* SpatialQuery(const CDSRect& proposed, const CDSRect& previous, CDSRect* overlap,
@@ -68,32 +180,14 @@ public:
 	// !DECL 0x00416a10 BEGIN
 	/* 416A10 */ void PostOpposingHudEvent(uchar team, uchar player, uchar value);
 	// !DECL 0x00416a10 END
-	// !DECL 0x00412520 BEGIN
-	/* 412520 */ uchar CGaming_BeginDemoRecording(int param_1);
-	// !DECL 0x00412520 END
-	// !DECL 0x004129c0 BEGIN
-	/* 4129C0 */ uchar CGaming_OnResumeSyncRoundTimer(int param_1);
-	// !DECL 0x004129c0 END
-	// !DECL 0x00412fa0 BEGIN
-	/* 412FA0 */ uchar CGaming_RegisterPreMatchSchedulerHooks(void* param_1);
-	// !DECL 0x00412fa0 END
-	// !DECL 0x00413180 BEGIN
-	/* 413180 */ uchar CGame_NetSendRoundResult_t0b(char param_1, short param_2);
-	// !DECL 0x00413180 END
-	// !DECL 0x00413390 BEGIN
-	/* 413390 */ uchar CGaming_AppendKeyToInputBuffer(char param_1, char param_2);
-	// !DECL 0x00413390 END
-	// !DECL 0x00415f80 BEGIN
-	/* 415F80 */ void CGaming_DrainRecordedNetMessages(uchar param_1);
-	// !DECL 0x00415f80 END
 	// !DECL 0x00416810 BEGIN
 	/* 416810 */ CGameView* CGaming_GetObjectAtSlotSafe(uchar slot);
 	// !DECL 0x00416810 END
 	// !DECL 0x00416860 BEGIN
-	/* 416860 */ uchar CGaming_OnKeyDown(char param_1);
+	/* 416860 */ virtual bool CDSView_OnKeyDown(uchar key, bool systemKey);
 	// !DECL 0x00416860 END
 	// !DECL 0x004168a0 BEGIN
-	/* 4168A0 */ uchar CGaming_OnKeyUp(char param_1);
+	/* 4168A0 */ virtual bool CDSView_OnKeyUp(uchar key, bool systemKey);
 	// !DECL 0x004168a0 END
 	// !DECL 0x004168d0 BEGIN
 	/* 4168D0 */ CGameView* CGaming_GetObjectAtSlotUnchecked(uchar slot);
@@ -111,89 +205,83 @@ public:
 	/* 416970 */ int CountScriptOpponents();
 	// !DECL 0x00416970 END
 	// !DECL 0x00419ca0 BEGIN
-	/* 419CA0 */ void CGaming_UnregisterAndRemoveObject(uchar param_1);
+	/* 419CA0 */ void UnregisterAndRemoveObject(CGameView* entity);
 	// !DECL 0x00419ca0 END
 	// !DECL 0x00419d20 BEGIN
-	/* 419D20 */ uchar CGaming_ClearAllEntities(void* param_1);
+	/* 419D20 */ void ClearAllEntities();
 	// !DECL 0x00419d20 END
 	// !DECL 0x00419e40 BEGIN
-	/* 419E40 */ uchar CGaming_UnregisterRoundHudObjects(uchar param_1);
+	/* 419E40 */ void RemovePickups();
 	// !DECL 0x00419e40 END
 	// !DECL 0x0041a270 BEGIN
-	/* 41A270 */ uchar CGaming_ReleaseAndClearSlotRef(int* param_1);
+	/* 41A270 */ void ReleasePickup(CAnim*& pickup);
 	// !DECL 0x0041a270 END
 	// !DECL 0x0041a2a0 BEGIN
-	/* 41A2A0 */ uchar CGaming_CleanupInactiveBullets(void* param_1);
+	/* 41A2A0 */ void RemoveExpiredShots();
 	// !DECL 0x0041a2a0 END
 	// !DECL 0x0041ab70 BEGIN
-	/* 41AB70 */ uchar CGaming_Ctor(uchar param_1);
+	/* 41AB70 */ CGaming();
 	// !DECL 0x0041ab70 END
 	// !DECL 0x0041aca0 BEGIN
-	/* 41ACA0 */ uchar* CGaming_GetClassTable();
+	/* 41ACA0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0041aca0 END
 	// !DECL 0x0041acb0 BEGIN
-	/* 41ACB0 */ uchar CGaming_ScalarDeletingDtor_thunk_Sub4(uchar param_1);
+	// Generated by VC8 for the IDSStreamable destructor adjustment.
 	// !DECL 0x0041acb0 END
 	// !DECL 0x0041acc0 BEGIN
-	/* 41ACC0 */ uchar CGaming_ScalarDeletingDtor_thunk_Sub68(uchar param_1);
+	// Generated by VC8 for the IDSUpdated destructor adjustment.
 	// !DECL 0x0041acc0 END
 	// !DECL 0x0041acd0 BEGIN
-	/* 41ACD0 */ uchar CGaming_ScalarDeletingDtor_thunk_Sub10(uchar param_1);
+	// Generated by VC8 for the IDSEventHandler destructor adjustment.
 	// !DECL 0x0041acd0 END
 	// !DECL 0x0041ace0 BEGIN
-	/* 41ACE0 */ uchar CGaming_ScalarDeletingDtor_thunk_Sub18(uchar param_1);
+	// Generated by VC8 for the IDSUserData destructor adjustment.
 	// !DECL 0x0041ace0 END
 	// !DECL 0x0041b3b0 BEGIN
-	/* 41B3B0 */ uchar CGaming_OnCustomEvent_0xF5_RemoveEntitiesBySlotId(int param_1);
+	/* 41B3B0 */ void RemoveTeleportPoints(CBulanek* actor);
 	// !DECL 0x0041b3b0 END
 	// !DECL 0x0041b500 BEGIN
-	/* 41B500 */ void CGaming_TickAmbientAnimations(uchar param_1);
+	/* 41B500 */ void ShowRandomPickup();
 	// !DECL 0x0041b500 END
 	// !DECL 0x0041b5a0 BEGIN
-	/* 41B5A0 */ uchar CGaming_RetestTraceAreasForEntity(int* param_1);
+	/* 41B5A0 */ void RetestTraceAreasForEntity(CBulanek* actor);
 	// !DECL 0x0041b5a0 END
 	// !DECL 0x0041b620 BEGIN
-	/* 41B620 */ uchar CGaming_SeedMatchSchedulerEvents(void* param_1);
+	/* 41B620 */ void CollectPauseTimers(CDynPtrArray* entries);
 	// !DECL 0x0041b620 END
 	// !DECL 0x0041b850 BEGIN
-	/* 41B850 */ uchar CGaming_dtor(void* param_1);
+	/* 41B850 */ virtual ~CGaming();
 	// !DECL 0x0041b850 END
-	// !DECL 0x0041bab0 BEGIN
-	/* 41BAB0 */ uchar CGaming_EnqueuePreMatchSchedulerSlots(void* param_1);
-	// !DECL 0x0041bab0 END
 	// !DECL 0x0041bee0 BEGIN
-	/* 41BEE0 */ void* CGaming_ScalarDeletingDtor(uchar param_1);
+	// Generated by VC8 for the scalar deleting destructor.
 	// !DECL 0x0041bee0 END
 	// !DECL 0x0041c140 BEGIN
-	/* 41C140 */ uchar CGaming_OnResumeOrStartGame(char param_1);
+	/* 41C140 */ virtual void OnShow(uchar shown);
 	// !DECL 0x0041c140 END
 	// !DECL 0x0041c290 BEGIN
-	/* 41C290 */ uchar CGaming_RunPreMatchModal(void* param_1);
+	/* 41C290 */ void RunPreMatchModal();
 	// !DECL 0x0041c290 END
 	// !DECL 0x0041d5f0 BEGIN
-	/* 41D5F0 */ uchar CGaming_OnCmd(ushort param_1, int param_2);
+	/* 41D5F0 */ virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
 	// !DECL 0x0041d5f0 END
 	// !DECL 0x0041e350 BEGIN
-	/* 41E350 */ int CGaming_RandomPickupSpawner_Tick(void* param_1);
+	/* 41E350 */ void SpawnRandomPickup();
 	// !DECL 0x0041e350 END
+    // !DECL 0x0041d240 BEGIN
+    /* 41D240 */ CGameView* CreatePickup(uchar kind, uchar slot);
+    // !DECL 0x0041d240 END
+    // !DECL 0x0041e2c0 BEGIN
+    /* 41E2C0 */ void SpawnPickupAndBroadcast(uchar kind);
+    // !DECL 0x0041e2c0 END
 	// !DECL 0x0041f050 BEGIN
-	/* 41F050 */ uchar CGaming_OnSchedulerTimer(int param_1);
+	/* 41F050 */ virtual void OnTimer(uint index);
 	// !DECL 0x0041f050 END
 	// !DECL 0x00420480 BEGIN
-	/* 420480 */ uchar CGaming_OnCustomEvent_0xF6_RespawnPlayer(int* param_1);
+	/* 420480 */ void RespawnPlayer(CBulanek* actor);
 	// !DECL 0x00420480 END
 	// !DECL 0x004206a0 BEGIN
-	/* 4206A0 */ uchar CGaming_OnCustomEvent(ushort param_1, int* param_2, uint param_3);
+	/* 4206A0 */ virtual void OnEvent(ushort message, uint first, uint second);
 	// !DECL 0x004206a0 END
-	// !DECL 0x00429d90 BEGIN
-	/* 429D90 */ uchar CGaming_ClearSchedulerSlotFlags(int param_1);
-	// !DECL 0x00429d90 END
-	// !DECL 0x00429f70 BEGIN
-	/* 429F70 */ uchar CGaming_SyncKeyLatchAfterModal(uint* param_1);
-	// !DECL 0x00429f70 END
-	// !DECL 0x0043aa70 BEGIN
-	/* 43AA70 */ uchar CGaming_PreMatchModal_RestartDeferredAudio(void* param_1);
-	// !DECL 0x0043aa70 END
 
 	// !DECL 0x004168c0 BEGIN
 	/* 4168C0 */ void CGaming_SetEntityRegisterMode(uchar mode);
@@ -202,35 +290,45 @@ public:
 	/* 4180E0 */ void CGaming_OnKillCredit_UpdateScoreHud(CBulanek* param_1);
 	// !DECL 0x004180e0 END
 	// !DECL 0x004183d0 BEGIN
-	/* 4183D0 */ int CExplosion_CollectEntitiesInBlastRect(int* param_1, int* param_2, char param_3);
+	/* 4183D0 */ int CExplosion_CollectEntitiesInBlastRect(const RECT* area, CGameView** hits, char excludeFlagged);
 	// !DECL 0x004183d0 END
 	// !DECL 0x004184a0 BEGIN
 	/* 4184A0 */ void InsertEntityByDepth(CGameView* entity);
 	// !DECL 0x004184a0 END
 	// !DECL 0x0041a020 BEGIN
-	/* 41A020 */ void CGaming_OnPlayerCollectItem(void* param_1, void* param_2, uint param_3);
+	/* 41A020 */ void OnPlayerCollectItem(CBulanek* actor, CGameView* item, uint kind);
 	// !DECL 0x0041a020 END
 	// !DECL 0x0041a140 BEGIN
-	/* 41A140 */ uchar CGaming_RespawnPlayerAtSafeLocation(CBulanek* param_1);
+	/* 41A140 */ void PlaceAtSafeLocation(CGameView* actor);
 	// !DECL 0x0041a140 END
+    // !DECL 0x0041b390 BEGIN
+    /* 41B390 */ void RegisterEntity(CGameView* entity);
+    // !DECL 0x0041b390 END
+    // !DECL 0x0041cfb0 BEGIN
+    /* 41CFB0 */ void CreateAnimation(CAnim** result, uint resourceId, bool registerEntity);
+    // !DECL 0x0041cfb0 END
+    // !DECL 0x0041d090 BEGIN
+    /* 41D090 */ bool CreateTeleportPair(CBulanek* actor, int x, int y, bool force);
+    // !DECL 0x0041d090 END
 	// !DECL 0x0041a2f0 BEGIN
-	/* 41A2F0 */ int CExplosion_CollectLandminesInBlastRect(int* param_1, int* param_2);
+	/* 41A2F0 */ int CExplosion_CollectLandminesInBlastRect(const RECT* area, CGameView** hits);
 	// !DECL 0x0041a2f0 END
 	// !DECL 0x0041a390 BEGIN
-	/* 41A390 */ void CGaming_AddEntity(void* param_1, char param_2);
+	/* 41A390 */ void CGaming_AddEntity(CGameView* entity, uchar slot);
 	// !DECL 0x0041a390 END
 	// !DECL 0x0041b420 BEGIN
-	/* 41B420 */ uint* CGaming_AppendDangerZoneNode(uint param_1, uint* param_2, uint param_3, int param_4);
+	/* 41B420 */ DangerZoneNode* AppendDangerZoneNode(uint id, const CDSRect* area, uint flags, CGameView* owner);
 	// !DECL 0x0041b420 END
 	// !DECL 0x0041b6d0 BEGIN
-	/* 41B6D0 */ uchar CGaming_LoadBackgroundMusic(uchar param_1);
+	/* 41B6D0 */ void LoadBackgroundMusic(const CDsString& path);
 	// !DECL 0x0041b6d0 END
 	// !DECL 0x0041ba60 BEGIN
-	/* 41BA60 */ uchar CGaming_SetMusicAndSoundBank(uint param_1, uint param_2);
+	/* 41BA60 */ void SetMusicAndSoundBank(uint music, uint bank);
 	// !DECL 0x0041ba60 END
 	// !DECL 0x0041ff90 BEGIN
-	/* 41FF90 */ void* CGaming_ctor(CGame* param_1);
+	/* 41FF90 */ explicit CGaming(CGame* owner);
 	// !DECL 0x0041ff90 END
 };
 
+STATIC_ASSERT(sizeof(CGaming) == 0x36c);
 #endif
