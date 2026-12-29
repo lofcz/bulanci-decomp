@@ -82,6 +82,18 @@ class ArchiveTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "invalid CRT record"):
                 crt.verify_all(records=[row])
 
+    def test_initializer_boundaries_and_load_config(self):
+        rows = copy.deepcopy(self.rows)
+        first = next(r for r in rows if r["symbol"] == "___xc_a")
+        last = next(r for r in rows if r["symbol"] == "___xc_z")
+        first["va"], last["va"] = last["va"], first["va"]
+        with self.assertRaisesRegex(ValueError, "inconsistent external"):
+            crt.verify_all(records=rows)
+        config = next(r for r in rows if r["symbol"] == "__load_config_used")
+        config["bindings"]["___safe_se_handler_count"] = 1
+        with self.assertRaisesRegex(ValueError, "CRT mismatch"):
+            crt.verify_all(records=[config])
+
     def test_moved_exception_table_breaks_local_relocation(self):
         rows = copy.deepcopy(self.rows)
         table = next(r for r in rows if crt.address(r["va"]) == 0x4ac5f0)

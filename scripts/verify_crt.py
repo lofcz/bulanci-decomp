@@ -142,7 +142,8 @@ def verify_all(reserved=(), *, records=None):
         require((member, index) not in bases, "duplicate archive section")
         bases[member, index] = va
         require(sec.data and sec.size == row["size"] == len(sec.data), "incomplete section")
-        require(sec.name == row["name"] and sec.name.startswith((".text", ".xdata", ".rdata", ".data")),
+        require(sec.name == row["name"] and
+                sec.name.startswith((".text", ".xdata", ".rdata", ".data", ".CRT$X")),
                 "unexpected section name")
         # A vtable can follow a COL pointer. Some CRT entries follow alignment
         # bytes within the same section. Always verify the entire section.
