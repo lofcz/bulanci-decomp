@@ -65,14 +65,12 @@ void CMenu::CMenu_SetButtonsBright(bool bright) {
 // !FUNC 0x00423fa0 END
 
 // !FUNC 0x00424010 BEGIN
+/* 424010-424078 00068 */
 void CMenu::EnableBackgroundState(bool enabled) {
     if (backgroundEnabled != enabled) {
         backgroundEnabled = enabled;
-        if (enabled) {
-            bool playing = music->IsActive();
-            if (!playing)
-                music->CDSAudioPlayer_Play(1);
-        }
+        if (enabled && !music->IsActive())
+            music->CDSAudioPlayer_Play(1);
         if (Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended)
             Scheduler_ResumeSlot(0, -1);
         if (!backgroundEnabled)
