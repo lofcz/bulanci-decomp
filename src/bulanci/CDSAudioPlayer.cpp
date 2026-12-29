@@ -1,5 +1,6 @@
 #include "CDSAudioPlayer.h"
 #include "CDSApp.h"
+#include "CDSVideoPlayer.h"
 #include "_Globals.h"
 #include "CDSDirectXException.h"
 #include <string.h>
@@ -256,7 +257,54 @@ bool CDSAudioPlayer::UpdatePlaybackPosition() {
 
 // !FUNC 0x0043a1f0 BEGIN
 /* 43A1F0-43A34B 0015B */
-bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() { STUB_BODY(); return 0; }
+bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() {
+    enum { Playing = 1, BufferLost = 2, Looping = 4 };
+    if (!active || filling)
+        return false;
+
+    bool running;
+    bool canRefill = true;
+    if (soundBuffer) {
+        DWORD status;
+        running = soundBuffer->GetStatus(&status) >= 0 && !(status & BufferLost) && (status & Playing);
+        if (running)
+            canRefill = (status & Looping) != 0;
+    } else {
+        if (playing && !looping && DAT_004b3bd8 - startTime > input.source->DurationMs())
+            playing = false;
+        running = playing != 0;
+    }
+    if (!running) {
+        active = false;
+        currentSound->PostEvent(0x200, 1, reinterpret_cast<uint>(this), 0);
+        return false;
+    }
+
+    bool requestFill = false;
+    bool checkBuffer = canRefill && !refillPending && streaming;
+    if (checkBuffer || video) {
+        if (UpdatePlaybackPosition())
+            return false;
+        if (checkBuffer) {
+            uint boundary = playCursor / chunkBytes * chunkBytes;
+            if (boundary < writeCursor)
+                boundary += bufferBytes;
+            if (boundary > writeCursor + chunkBytes) {
+                refillPending = true;
+                requestFill = true;
+            }
+        }
+        if (video) {
+            int frames = video->FrameCount();
+            uint length = input.source->format.length;
+            uint position = playBase + playCursor;
+            if (position > length)
+                position = length;
+            video->SeekToFrame(static_cast<int>(static_cast<longlong>(frames) * position / length));
+        }
+    }
+    return requestFill;
+}
 // !FUNC 0x0043a1f0 END
 
 // !FUNC 0x0043a350 BEGIN
@@ -301,7 +349,19 @@ void CDSAudioPlayer::FillDirectSoundBuffer() {
 
 // !FUNC 0x0043a4a0 BEGIN
 /* 43A4A0-43A4EA 0004A */
-// Playback stop remains unresolved.
+void CDSAudioPlayer::CDSAudioPlayer_Stop(uchar notify) {
+    if (active) {
+        IDirectSoundBuffer* buffer = soundBuffer;
+        notifyOnCompletion = notify;
+        if (buffer)
+            buffer->Stop();
+        playing = 0;
+        while (active) {
+            CDSAudioPlayer_OnPlaybackTick();
+        }
+        stopTime = DAT_004b3bd8;
+    }
+}
 // !FUNC 0x0043a4a0 END
 
 // !FUNC 0x0043a760 BEGIN
