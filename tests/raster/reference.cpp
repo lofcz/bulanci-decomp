@@ -18,6 +18,26 @@ void CDSSimpleException::CDSSimpleException_Throw(uint code, uint) { throw code;
 
 typedef void (__thiscall *RetailBlit)(IDSImage*, const RECT*, IDSImage*, const RECT*, const uint*);
 
+static void seed(CDSImage& image) {
+    for (uint i = 0; i < image.ComputeAllocationSize(); ++i)
+        image.pixels.data[i] = static_cast<uchar>(i * 43 + i / 3);
+}
+
+// A positive case must change the reference image before we compare outputs.
+static bool compareBlit(RetailBlit retail, CDSImage& target, const RECT* dst,
+                        CDSImage& source, const RECT* src, const uint* options = 0,
+                        bool changes = true) {
+    CDSImage expected(target.dimensions, target.format, false);
+    expected.SetClip(target.clip);
+    const uint bytes = target.ComputeAllocationSize();
+    memcpy(expected.pixels.data, target.pixels.data, bytes);
+    retail(&expected, dst, &source, src, options);
+    if ((memcmp(expected.pixels.data, target.pixels.data, bytes) != 0) != changes)
+        return false;
+    target.BlitDispatch(dst, &source, src, options);
+    return !memcmp(expected.pixels.data, target.pixels.data, bytes);
+}
+
 // Use the engine's constructor, allocator, palette layout, mask and destructor.
 // Keep the last destination pixel outside the run for the 4-bit to BGR24 spill.
 extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
@@ -26,8 +46,7 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     int cases = 0;
     for (int s = Indexed1; s < Unknown; ++s) {
         CDSImage source(size, s, false);
-        for (uint i = 0; i < source.ComputeAllocationSize(); ++i)
-            source.pixels.data[i] = static_cast<uchar>(i * 43 + i / 3);
+        seed(source);
         for (int d = Indexed1; d < Unknown; ++d) {
             CDSImage expected(size, d, false), actual(size, d, false);
             const uint bytes = expected.ComputeAllocationSize();
@@ -56,7 +75,75 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
             }
         }
     }
-    return cases;
+
+    // CBulPicture and CDSFont both supply their own palette.
+    CDSImage screen(size, RGB565, false), picture(size, Indexed8, false), glyph(size, Indexed2, false);
+    seed(screen);
+    seed(picture);
+    seed(glyph);
+    uint colors[256];
+    for (int i = 0; i < 256; ++i)
+        colors[i] = (255 - i) * 0x10001 + i * 0x100;
+    picture.transparent = 0;
+    glyph.transparent = 3;
+    const RECT offset = {-3, -2, 28, 7};
+    const RECT character = {3, 1, 14, 7}, label = {-2, 0, 9, 6};
+    uint options[] = {8, 0x757575, 0, 0, reinterpret_cast<uint>(colors)};
+    if (!compareBlit(retail, screen, &offset, picture, 0, options)) return -401;
+    options[0] = 12;
+    seed(screen);
+    if (!compareBlit(retail, screen, &offset, picture, 0, options)) return -402;
+    options[1] = 0;
+    if (!compareBlit(retail, screen, &offset, picture, 0, options, false)) return -403;
+    options[0] = 9;
+    if (!compareBlit(retail, screen, &label, glyph, &character, options)) return -404;
+    options[0] = 13;
+    options[1] = 0x204080;
+    seed(screen);
+    if (!compareBlit(retail, screen, &label, glyph, &character, options)) return -405;
+
+    // The poem strip clips in both coordinate systems and inherits its mask.
+    CDSImage page(IDSImage::Point(31, 60), RGB565, false);
+    CDSImage strip(IDSImage::Point(31, 40), RGB565, false);
+    CDSImage canvas(IDSImage::Point(31, 44), RGB565, false);
+    seed(page);
+    seed(canvas);
+    memset(strip.pixels.data, 255, strip.ComputeAllocationSize());
+    const RECT text = {0, -2, 31, 38}, scroll = {-3, 2, 28, 42};
+    if (!compareBlit(retail, strip, 0, page, &text)) return -406;
+    strip.AllocMaskPlane();
+    for (int j = 0; j < strip.GetMaskSize(); ++j)
+        strip.mask.data[j] = static_cast<uchar>(j * 17);
+    const RECT stripClip = {2, 1, 30, 39}, canvasClip = {1, 0, 27, 42};
+    strip.SetClip(stripClip);
+    canvas.SetClip(canvasClip);
+    if (!compareBlit(retail, canvas, &scroll, strip, 0)) return -407;
+
+    // Save and restore one-pixel cursor strips at the edges of the screen.
+    CDSImage row(IDSImage::Point(31, 1), RGB565, false);
+    CDSImage column(IDSImage::Point(1, 9), RGB565, false);
+    const RECT bottom = {0, 8, 31, 9}, right = {30, 0, 31, 9};
+    memset(row.pixels.data, 0, row.ComputeAllocationSize());
+    memset(column.pixels.data, 0, column.ComputeAllocationSize());
+    if (!compareBlit(retail, row, 0, screen, &bottom)) return -408;
+    if (!compareBlit(retail, column, 0, screen, &right)) return -409;
+    memset(screen.pixels.data, 0, screen.ComputeAllocationSize());
+    if (!compareBlit(retail, screen, &bottom, row, 0)) return -410;
+    if (!compareBlit(retail, screen, &right, column, 0)) return -411;
+
+    CDSImage bitmap(size, BGRA32, false), converted(size, BGR24, false);
+    seed(bitmap);
+    seed(converted);
+    if (!compareBlit(retail, converted, 0, bitmap, 0)) return -412;
+    const RECT wide = {0, 0, 32, 9}, tall = {0, 0, 31, 10}, empty = {2, 1, 2, 7};
+    if (!compareBlit(retail, screen, &wide, bitmap, 0, 0, false)) return -413;
+    if (!compareBlit(retail, screen, &tall, bitmap, 0, 0, false)) return -414;
+    if (!compareBlit(retail, screen, &empty, bitmap, &empty, 0, false)) return -415;
+    const RECT leftClip = {0, 0, 10, 9}, rightClip = {10, 0, 31, 9};
+    bitmap.SetClip(leftClip);
+    screen.SetClip(rightClip);
+    if (!compareBlit(retail, screen, 0, bitmap, 0, 0, false)) return -416;
+    return cases + 16;
 }
 
 extern "C" __declspec(dllexport) void __cdecl BlitImage(

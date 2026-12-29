@@ -2,8 +2,8 @@
 // The game keeps ownership of both images and their clipped rectangles.
 function run(actors) {
     const base = Process.mainModule.base;
-    const counts = {}, changed = {};
-    let buttons = 0, capture = null, thread = null, rendered = false;
+    let counts = {}, changed = {};
+    let buttons = 0, capture = null, thread = null, sample = null;
     const training = scenario === 'training';
     const dll = scenario === 'original' ? null : Module.load(dllPath);
     let active = false;
@@ -35,8 +35,12 @@ function run(actors) {
                 if (!this.params) return;
                 const expected = Memory.alloc(this.size);
                 Memory.copy(expected, this.start, this.size);
-                if (compare(expected, this.before, this.size))
+                if (compare(expected, this.before, this.size)) {
                     changed[this.caller] = (changed[this.caller] || 0) + 1;
+                    // Main actor sprite or menu button, before subsequent draws.
+                    if (this.caller === (training ? '0x17817' : '0x5732'))
+                        sample = {before:this.before, expected, start:this.start, size:this.size};
+                }
                 Memory.copy(this.start, this.before, this.size);
                 try {
                     dispatch(...this.params);
@@ -52,31 +56,34 @@ function run(actors) {
         Interceptor.attach(base.add(0x2bc00), {
             onEnter() {
                 if (!capture) {
+                    counts = {};
+                    changed = {};
+                    buttons = 0;
+                    sample = null;
                     thread = this.threadId;
                     active = true;
                 }
             }
         });
-        if (training) {
-            Interceptor.attach(base.add(0x17640), {
-                onEnter() { if (active) rendered = true; }
-            });
-        }
     }
 
     if (!training) Interceptor.attach(base.add(0x56b0), { onLeave() { ++buttons; } });
     Interceptor.attach(base.add(0x29930), {
         onEnter() {
             if (capture || !this.returnAddress.equals(base.add(0x2bd0a))) return;
-            if (training ? !rendered : !buttons) return;
+            if (dll && (!active || thread !== this.threadId)) return;
+            active = false;
+            if (dll && !sample || !training && !buttons) return;
             const buffer = this.context.ecx;
             const menu = buffer.sub(0x7c).add(0x280).readPointer();
             if (!training && (menu.isNull() || !menu.readPointer().equals(base.add(0x836b4)))) return;
             if (buffer.add(8).readS32() !== 800 || buffer.add(12).readS32() !== 600 ||
                 buffer.add(16).readS32() !== 4 || buffer.add(20).readS32() !== 1600)
                 throw Error('Expected 800 by 600 RGB565');
-            active = false;
-            capture = buffer.add(32).readPointer().readByteArray(960000);
+            const pixels = buffer.add(32).readPointer();
+            if (dll && (sample.size !== 960000 || !sample.start.equals(pixels)))
+                throw Error('Draw did not target the presented backbuffer');
+            capture = pixels.readByteArray(960000);
             thread = this.threadId;
         }
     });
@@ -85,11 +92,17 @@ function run(actors) {
         onEnter() {
             if (!capture || thread !== this.threadId) return;
             const hr = this.context.eax.toInt32();
-            // Return offsets in CBulanek::Render and CButton::Render.
-            const calls = training ? ['0x177d0', '0x17817', '0x17866', '0x178bc'] : ['0x5732'];
-            if (hr < 0 || (dll && !calls.some(site => changed[site])))
-                throw Error('Frame comparison or presentation failed');
-            send({type:'result', buttons, actors, counts, changed, hr}, capture);
+            if (hr < 0) throw Error('Presentation failed');
+            let visible = 0;
+            if (dll) {
+                const before = new Uint16Array(sample.before.readByteArray(sample.size));
+                const after = new Uint16Array(sample.expected.readByteArray(sample.size));
+                const frame = new Uint16Array(capture);
+                for (let i = 0; i < frame.length; ++i)
+                    if (before[i] !== after[i] && frame[i] === after[i]) ++visible;
+                if (!visible) throw Error('Draw fully obscured at presentation');
+            }
+            send({type:'result', buttons, actors, counts, changed, visible, hr}, capture);
             capture = null;
             thread = null;
         }

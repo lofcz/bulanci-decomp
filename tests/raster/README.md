@@ -38,10 +38,13 @@ uses the object from that build. A disposable game copy runs every input
 through the original and rebuilt slots. Both results must agree with the
 portable build over the entire record.
 
-A further 182 comparisons use engine-owned images and the full
+A further 198 comparisons use engine-owned images and the full
 `IDSImage::BlitDispatch` path. The probe checks clipped copies and forced
 fallbacks for all 49 format pairs, then keyed, opacity, mask and combined
-blits for each of the 21 direct-color pairs. It compares all allocated
+blits for each of the 21 direct-color pairs. Sixteen cases cover picture and
+font palettes, a masked poem strip, cursor row and column saves and restores,
+bitmap conversion, and empty or mismatched bounds. These cases also require
+the expected change or no-op in retail. The test compares all allocated
 destination bytes, including palettes, padding and untouched pixels.
 
 Separate launches capture the original menu, the menu with native image
@@ -49,7 +52,8 @@ dispatch and a local training frame. During rendering, each original
 dispatcher call runs first. The probe restores the destination, calls the
 DLL with the same borrowed images and options, compares the complete
 destination plane and leaves the DLL result on screen. Menu and training
-must show a pixel change from a button and an actor call respectively.
+must retain changed RGB565 pixels from a button and the main actor sprite
+respectively through the end of the same frame.
 The test captures the composed backbuffer before unlock and requires
 successful DirectDraw presentation. Independent menu launches can capture
 different phases of the animated Start button, so whole-frame hashes are

@@ -23,8 +23,8 @@ function run(data) {
         const check = new NativeFunction(dll.getExportByName('CompareImages'), 'int',
             ['pointer'], 'mscdecl');
         const cases = check(base.add(0x368d0));
-        if (cases !== 182)
-            throw Error('Image dispatch mismatch at mode/slot index ' + (-1 - cases));
+        if (cases !== 198)
+            throw Error('Image dispatch mismatch at case ' + (-cases));
         send({type:'progress', step:cases + ' image dispatch cases passed'});
     }
     const buffer = Memory.alloc(data.byteLength * 2);
