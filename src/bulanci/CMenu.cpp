@@ -67,7 +67,7 @@ void CMenu::CMenu_SetButtonsBright(bool bright) {
     CDSBitmap* buttons[] = {switches[HistoryTab], switches[ExitTab], tabs[HistoryTab].normal, tabs[ExitTab].normal};
     for (int i = 0; i < int(sizeof(buttons) / sizeof(*buttons)); ++i) {
         CDSBitmap* button = buttons[i];
-        button->image->opacity = bright ? 255 : 80;
+        button->GetImage()->opacity = bright ? 255 : 80;
         button->Invalidate(0, false);
     }
 }
@@ -311,7 +311,7 @@ CMenu::CMenu(uint screen, bool score, bool) {
     CDSView_AddChild(nightOverlay = new CDSBitmap(610, 0,
         image.AssignResource(resources->GetResource(NightOverlay, 0))), 0);
     CDSView_AddChild(new CPoemScroller, 0);
-    CDSView_AddChild(new CStaticText(CDSImage::Point(230, 575), gameTexts[VersionText], 1, CStaticText::MenuFont), 0);
+    CDSView_AddChild(new CStaticText(CDSImage::Point(230, 575), gameTexts[GameText::Version], 1, CStaticText::MenuFont), 0);
     memset(animations, 0, sizeof(animations));
     for (int i = 0; i < AnimationCount; ++i)
         CDSView_AddChild(animations[i] = new CRuch, 0);
