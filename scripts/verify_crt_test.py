@@ -1,0 +1,70 @@
+"""Run python scripts/verify_crt_test.py with the bundled VC8 tools installed."""
+import copy
+import unittest
+from unittest.mock import patch
+
+import verify_crt as crt
+
+
+class ArchiveTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = crt.load_records()
+        cls.report = crt.verify_all()
+
+    def test_complete_replay_and_accounting(self):
+        sections = self.report["sections"]
+        self.assertEqual(len(sections), len(self.rows))
+        for kind in ("code", "data"):
+            group = [s for s in sections if s["kind"] == kind]
+            self.assertTrue(group)
+            self.assertEqual(len(group), self.report["summary"][kind + "_sections"])
+            self.assertEqual(sum(s["size"] for s in group), self.report[kind + "_bytes"])
+        by_va = {s["va"]: s for s in sections}
+        self.assertEqual(by_va[0x4483b0]["symbol"], "_qsort")
+        self.assertEqual(by_va[0x448657]["size"], 101)
+        self.assertNotIn(0x4486a4, by_va)
+        self.assertEqual(by_va[0x4ac5f0]["kind"], "data")
+
+    def test_existing_credit_excludes_entire_sections(self):
+        prior = [{"va": "0x004486a4", "size": 1}, {"va": 0x4ac5f0, "size": 28}]
+        result = crt.verify_all(prior)
+        self.assertEqual(result["summary"]["excluded"], 2)
+        self.assertEqual(result["code_bytes"], self.report["code_bytes"] - 101)
+        self.assertEqual(result["data_bytes"], self.report["data_bytes"] - 28)
+
+    def test_incomplete_or_duplicate_sections(self):
+        row = next(r for r in self.rows if r["symbol"] == "_swap")
+        for records in ([row, row], [dict(row, size=row["size"] - 1)],
+                        [dict(row, symbol="_shortsort")], [dict(row, section=9999)],
+                        [dict(row, bindings={"unused": 123})]):
+            with self.assertRaises(ValueError):
+                crt.verify_all(records=records)
+
+    def test_external_relocations(self):
+        rows = copy.deepcopy(self.rows)
+        bindings = next(r["bindings"] for r in rows if r["symbol"] == "_qsort")
+        del bindings["__errno"]
+        with self.assertRaisesRegex(ValueError, "missing binding"):
+            crt.verify_all(records=rows)
+        bindings["__errno"] = 0x401000
+        with self.assertRaises(ValueError):
+            crt.verify_all(records=rows)
+
+    def test_moved_exception_table_breaks_local_relocation(self):
+        rows = copy.deepcopy(self.rows)
+        table = next(r for r in rows if crt.address(r["va"]) == 0x4ac5f0)
+        table["va"] = 0x4ac5f1
+        with self.assertRaisesRegex(ValueError, "CRT mismatch at 0x448657"):
+            crt.verify_all(records=rows)
+
+    def test_archive_identity_and_member_bounds(self):
+        with patch.object(crt, "LIBRARY_SHA256", "0" * 64):
+            with self.assertRaisesRegex(ValueError, "unexpected libcmt"):
+                crt.verify_all()
+        with self.assertRaisesRegex(ValueError, "truncated library member"):
+            crt.archive_members(crt.LIBRARY.read_bytes()[:128])
+
+
+if __name__ == "__main__":
+    unittest.main()
