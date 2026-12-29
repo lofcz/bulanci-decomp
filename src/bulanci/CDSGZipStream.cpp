@@ -3,6 +3,7 @@
 // !PROLOGUE BEGIN
 #include "_Globals.h"
 #include "CDSClassRegistry.h"
+#include "CDSException.h"
 #include <string.h>
 
 inline CDSGZipStream::Buffer::~Buffer() {
@@ -314,7 +315,7 @@ void CDSGZipStream::InitClone(CDSGZipStream* other) {
 CDSGZipStream::CDSGZipStream(CDSGZipStream* other) {
     try {
         InitClone(other);
-    } catch (...) {
+    } catch (CDSException*) {
         buffer.Reset();
         compressed.Reset();
         stream.Reset();
