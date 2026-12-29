@@ -12,7 +12,9 @@ public:
 
 	// src: reasoned from 407F50 / 408020 and 425460 / 4254F0.
 	CDynPtrArray() : size(0), growth(8) {}
-	~CDynPtrArray() { Clear(); }
+	// !DECL 0x00407e10 BEGIN
+	/* 407E10 */ ~CDynPtrArray() { Clear(); }
+	// !DECL 0x00407e10 END
 	void Clear() { size = 0; }
 
 	typedef int (__cdecl *Compare)(void* const* left, void* const* right);

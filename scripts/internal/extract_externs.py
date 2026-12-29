@@ -83,6 +83,11 @@ FOOTER = """\
 
 
 DECLARATIONS = {
+    # CDSResourceSign registration at 47D1D0.
+    "DAT_004b7f48": "ClassRegEntry DAT_004b7f48",
+    # CBitmap base and IDSAnim interface used by CAnim registration.
+    "DAT_004b3818": "ClassRegEntry DAT_004b3818",
+    "DAT_004b8304": "CDSClassRegistry DAT_004b8304",
     # Thread code-page lookup used by the ATL string conversion paths.
     "PTR_AtlGetThreadACPThunk_004afbfc": "unsigned int (__stdcall *PTR_AtlGetThreadACPThunk_004afbfc)()",
     # Storage and resource class descriptors initialized by 42E910.
