@@ -3,6 +3,7 @@
 #include "CDynPtrArray.h"
 #include "CDSResInfo.h"
 #include "IDSStorage.h"
+#include "GameResource.h"
 
 namespace PageNavigation {
     template<class Script>
@@ -24,24 +25,17 @@ namespace PageNavigation {
 
     enum Button { First, Previous, Next, Last, ButtonCount };
     enum { NoPage = -1, ButtonY = 480, BuildPage = 0 };
-
-    enum Image {
-        FirstHover = 0x10037, FirstNormal, FirstPressed,
-        PreviousHover, PreviousNormal, PreviousPressed,
-        NextHover, NextNormal, NextPressed,
-        LastHover, LastNormal, LastPressed
-    };
 }
 
 static const uint firstPageImages[] = {
-    PageNavigation::FirstNormal, PageNavigation::FirstHover, PageNavigation::FirstPressed
+    GameResource::FirstNormal, GameResource::FirstHover, GameResource::FirstPressed
 };
 static const uint previousPageImages[] = {
-    PageNavigation::PreviousNormal, PageNavigation::PreviousHover, PageNavigation::PreviousPressed
+    GameResource::PreviousNormal, GameResource::PreviousHover, GameResource::PreviousPressed
 };
 static const uint nextPageImages[] = {
-    PageNavigation::NextNormal, PageNavigation::NextHover, PageNavigation::NextPressed
+    GameResource::NextNormal, GameResource::NextHover, GameResource::NextPressed
 };
 static const uint lastPageImages[] = {
-    PageNavigation::LastNormal, PageNavigation::LastHover, PageNavigation::LastPressed
+    GameResource::LastNormal, GameResource::LastHover, GameResource::LastPressed
 };
