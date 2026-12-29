@@ -4,7 +4,8 @@
 
 // !FUNC 0x00405fc0 BEGIN
 /* 405FC0-40604D 0008D */
-void CListBox::CListBox::RenderItem(const RECT& bounds, const CListBoxItem* item) {
+void CListBox::CListBox::RenderItem(const RECT& bounds, const CItemInfo* entry) {
+    const CListBoxItem* item = static_cast<const CListBoxItem*>(entry);
     if (!(item->Flags() & 1))
         style.color = 0x858585;
     RECT area = bounds;

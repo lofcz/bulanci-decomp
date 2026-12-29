@@ -2,15 +2,32 @@
 
 // !PROLOGUE BEGIN
 #include "CScrollBar.h"
+#include "CDSApp.h"
+#include "_Globals.h"
 // !PROLOGUE END
 
 // !FUNC 0x00404100 BEGIN
 /* 404100-404110 00010 */
-int CListViewer::CListViewer_GetScrollbarThickness() {
+int CScroller::GetScrollbarThickness() {
     const RECT& track = horizontal->bounds;
     return track.bottom - track.top;
 }
 // !FUNC 0x00404100 END
+
+// !FUNC 0x00404180 BEGIN
+/* 404180-4041D5 00055 */
+void CScroller::GetContentRect(CDSRect* rect) {
+    CDSImage::Point origin(screenBounds.left + 3, screenBounds.top + 3);
+    rect->SetOrigin(origin);
+    CDSImage::Point corner(screenBounds.right - 3, screenBounds.bottom - 3);
+    rect->SetCorner(corner.x, corner.y);
+    int thickness = GetScrollbarThickness();
+    if (horizontal->viewFlags & Visible)
+        rect->bottom -= thickness;
+    if (vertical->viewFlags & Visible)
+        rect->right -= thickness;
+}
+// !FUNC 0x00404180 END
 
 // !FUNC 0x004041e0 BEGIN
 /* 4041E0-404232 00052 */
@@ -20,7 +37,7 @@ void CListViewer::CListViewer_GetContentAreaSize(ContentSize* size) {
     size->height = clientHeight;
     size->width -= 6;
     size->height -= 6;
-    int thickness = CListViewer_GetScrollbarThickness();
+    int thickness = GetScrollbarThickness();
     if (horizontal->viewFlags & Visible)
         size->height -= thickness;
     if (vertical->viewFlags & Visible)
@@ -34,7 +51,7 @@ void CListViewer::GetVisibleRect(CDSRect* rect) {
     ContentSize client;
     CListViewer_GetContentAreaSize(&client);
     rect->SetOrigin(scroll);
-    rect->SetCorner(rect->left + client.width, rect->top + client.height);
+    rect->SetSize(CDSImage::Point(client.width, client.height));
 }
 // !FUNC 0x00404240 END
 
@@ -81,7 +98,7 @@ void CListViewer::UpdateContentSize(const RECT& area) {
 
     int availableWidth = area.right - area.left;
     int availableHeight = area.bottom - area.top;
-    int thickness = CListViewer_GetScrollbarThickness();
+    int thickness = GetScrollbarThickness();
     bool clipped = false;
     uint byColumn = layoutFlags & ByColumn;
     int withBar, perLine;
@@ -101,10 +118,16 @@ void CListViewer::UpdateContentSize(const RECT& area) {
     if (withBar != perLine) {
         int lines = (items.size + perLine - 1) / perLine;
         if (byColumn) {
-            if (itemSize.x * lines > availableWidth - 2 - (clipped ? thickness : 0))
+            availableWidth -= 2;
+            if (clipped)
+                availableWidth -= thickness;
+            if (itemSize.x * lines > availableWidth)
                 perLine = withBar;
         } else {
-            if (itemSize.y * lines > availableHeight - 2 - (clipped ? thickness : 0))
+            availableHeight -= 2;
+            if (clipped)
+                availableHeight -= thickness;
+            if (itemSize.y * lines > availableHeight)
                 perLine = withBar;
         }
     }
@@ -153,7 +176,7 @@ void CListViewer::SetItemSize(int width, int height) {
 
 // !FUNC 0x00405b30 BEGIN
 /* 405B30-405BB5 00085 */
-void* CListViewer::CListViewer_HitTestItem(int x, int y) {
+CListViewer::Item* CListViewer::HitTestItem(int x, int y) {
     int index;
     if (layoutFlags & ByColumn) {
         int row = y / itemSize.y;
@@ -168,7 +191,7 @@ void* CListViewer::CListViewer_HitTestItem(int x, int y) {
             return 0;
         index = (y / itemSize.y) * columns + column;
     }
-    return index >= 0 && index < items.size ? items.entries[index] : 0;
+    return index >= 0 && index < items.size ? static_cast<Item*>(items.entries[index]) : 0;
 }
 // !FUNC 0x00405b30 END
 
@@ -245,16 +268,16 @@ bool CListViewer::ScrollToItem(int index) {
 
 // !FUNC 0x00405dd0 BEGIN
 /* 405DD0-405DEB 0001B */
-void CListViewer::CDSView_SetRect(int* rect) {
-    UpdateContentSize(*reinterpret_cast<const RECT*>(rect));
+void CListViewer::CDSView_SetRect(CDSRect* rect) {
+    UpdateContentSize(*rect);
     CScroller::CDSView_SetRect(rect);
 }
 // !FUNC 0x00405dd0 END
 
 // !FUNC 0x00405df0 BEGIN
 /* 405DF0-405E04 00014 */
-void* CListViewer::CListViewer_RefreshHitTestAtScroll() {
-    return CListViewer_HitTestItem(scroll.x, scroll.y);
+CListViewer::Item* CListViewer::FirstVisibleItem() {
+    return HitTestItem(scroll.x, scroll.y);
 }
 // !FUNC 0x00405df0 END
 
@@ -275,7 +298,33 @@ CListViewer::Item* CListViewer::NextVisibleItem(const Item* current) {
 
 // !FUNC 0x00406d00 BEGIN
 /* 406D00-406EB0 001B0 */
-uchar CListViewer::CListViewer_RenderItems(int* param_1) { STUB_BODY(); return 0; }
+void CListViewer::RenderContent(const RECT& area) {
+    int tint = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
+    ItemRect rect, visible;
+    CDSRect previous(0, 0, 0, 0);
+    IDSImage* surface = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    GetContentRect(&rect);
+    if (tint == 0xffffff)
+        tint = 0xa0a0a0;
+    surface->FillRect(&rect, 0, tint);
+
+    Item* item = FirstVisibleItem();
+    previous = surface->clip;
+    while (item) {
+        CListViewer_IndexToItemRect(item->index, &rect);
+        rect.Offset(area.left - scroll.x, area.top - scroll.y);
+        visible = rect;
+        visible.Intersect(previous);
+        if (!visible.IsEmpty()) {
+            surface->ResetClip();
+            surface->clip.Intersect(visible);
+            RenderItem(rect, item);
+        }
+        item = NextVisibleItem(item);
+    }
+    surface->ResetClip();
+    surface->clip.Intersect(previous);
+}
 // !FUNC 0x00406d00 END
 
 // !FUNC 0x00407710 BEGIN
@@ -355,7 +404,7 @@ void CListViewer::OnMouseDown(const int* point, ushort) {
     if (AcquireKeyboardFocus() && !(layoutFlags & NoSelection)) {
         CDSImage::Point location;
         MapPointToContent(&location, point);
-        Item* item = static_cast<Item*>(CListViewer_HitTestItem(location.x, location.y));
+        Item* item = HitTestItem(location.x, location.y);
         if (item)
             SetItemSelected(item->index, true);
     }

@@ -1,5 +1,8 @@
 #include "CScroller.h"
 #include "CScrollBar.h"
+#include "CDSApp.h"
+#include "CWindow.h"
+#include "_Globals.h"
 
 // !FUNC 0x00403120 BEGIN
 /* 403120-403146 00026 */
@@ -73,7 +76,26 @@ void CScroller::OnEvent(ushort eventId, uint sender, uint data) {
 
 // !FUNC 0x004057c0 BEGIN
 /* 4057C0-4058E3 00123 */
-uchar CScroller::CScroller_Render(CListViewer* param_1) { STUB_BODY(); return 0; }
+void CScroller::Render() {
+    CDSView::Render();
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    IDSImage* surface = app->GetBackBuffer();
+    DrawFrame(surface, screenBounds, _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled)), -1);
+
+    CDSRect area(0, 0, 0, 0);
+    GetContentRect(&area);
+    CDSRect visible = area;
+    CDSRect previous(0, 0, 0, 0);
+    previous = surface->clip;
+    visible.Intersect(previous);
+    if (!visible.IsEmpty()) {
+        surface->ResetClip();
+        surface->clip.Intersect(visible);
+        RenderContent(area);
+        surface->ResetClip();
+        surface->clip.Intersect(previous);
+    }
+}
 // !FUNC 0x004057c0 END
 
 // !FUNC 0x00405930 BEGIN
@@ -90,7 +112,7 @@ bool CScroller::CDSView_OnKeyDown(uchar key, bool repeat) {
 
 // !FUNC 0x00405af0 BEGIN
 /* 405AF0-405B0C 0001C */
-void CScroller::CDSView_SetRect(int* rect) {
+void CScroller::CDSView_SetRect(CDSRect* rect) {
     CDSView::CDSView_SetRect(rect);
     UpdateScrollbars(bounds);
 }

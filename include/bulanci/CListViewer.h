@@ -35,9 +35,6 @@ public:
             bottom += y;
         }
     };
-	// !DECL 0x00404100 BEGIN
-	/* 404100 */ int CListViewer_GetScrollbarThickness();
-	// !DECL 0x00404100 END
 	// !DECL 0x004041e0 BEGIN
 	/* 4041E0 */ void CListViewer_GetContentAreaSize(ContentSize* size);
 	// !DECL 0x004041e0 END
@@ -63,7 +60,7 @@ public:
 	/* 405B10 */ void SetItemSize(int width, int height);
 	// !DECL 0x00405b10 END
 	// !DECL 0x00405b30 BEGIN
-	/* 405B30 */ void* CListViewer_HitTestItem(int x, int y);
+	/* 405B30 */ Item* HitTestItem(int x, int y);
 	// !DECL 0x00405b30 END
 	// !DECL 0x00405bc0 BEGIN
 	/* 405BC0 */ void ReindexItemsFrom(int index);
@@ -78,17 +75,18 @@ public:
 	/* 405CA0 */ bool ScrollToItem(int index);
 	// !DECL 0x00405ca0 END
 	// !DECL 0x00405dd0 BEGIN
-	/* 405DD0 */ virtual void CDSView_SetRect(int* rect);
+	/* 405DD0 */ virtual void CDSView_SetRect(CDSRect* rect);
 	// !DECL 0x00405dd0 END
 	// !DECL 0x00405df0 BEGIN
-	/* 405DF0 */ void* CListViewer_RefreshHitTestAtScroll();
+	/* 405DF0 */ Item* FirstVisibleItem();
 	// !DECL 0x00405df0 END
 	// !DECL 0x00405e10 BEGIN
 	/* 405E10 */ Item* NextVisibleItem(const Item* current);
 	// !DECL 0x00405e10 END
 	// !DECL 0x00406d00 BEGIN
-	/* 406D00 */ uchar CListViewer_RenderItems(int* param_1);
+	/* 406D00 */ virtual void RenderContent(const RECT& area);
 	// !DECL 0x00406d00 END
+    virtual void RenderItem(const RECT&, const CItemInfo*) {}
 	// !DECL 0x00407710 BEGIN
 	/* 407710 */ void InsertItemAt(CItemInfo* item, int index = -1);
 	// !DECL 0x00407710 END
