@@ -161,7 +161,7 @@ uchar CBulanek::GetAmmoForKind(uchar kind) const {
     return ammo[kind];
 }
 
-bool CBulanek::IsSpecialSlot() const {
+bool CBulanek::IsRoamingOpponent() const {
     return IsVampireSlot() || IsScriptOpponentSlot();
 }
 
@@ -169,8 +169,8 @@ CBulanek::CBulanek() {}
 
 CBulanek::~CBulanek() {
     GameSound::StopAndDetach(deathSound);
-    GameSound::StopAndDetach(hitQuip);
-    GameSound::StopAndDetach(delayedQuip);
+    GameSound::StopAndDetach(attackerQuip);
+    GameSound::StopAndDetach(victimQuip);
     image->Unsubscribe(this);
     weapon->ReleaseObject();
 }
@@ -201,8 +201,8 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     }
     holdsShotgunPickup = false;
     deathSound = NULL;
-    hitQuip = NULL;
-    delayedQuip = NULL;
+    attackerQuip = NULL;
+    victimQuip = NULL;
     activeAimZone = NULL;
     changingWeaponFacing = false;
     reservedByte = 0;
@@ -423,7 +423,7 @@ void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
     } else if (marker == EndOfTrack) {
         if (kind > Pistol && !owner->GetAmmoForKind(kind) && !gaming->MissingFlags(CDSView::Modal)) {
             if (owner->IsLocalPlayer())
-                owner->PostEvent(CDSEventRecord::Notify, GameEvent::SyncWeapon, kind, 0);
+                owner->PostEvent(CDSEventRecord::Notify, GameEvent::WeaponEmpty, kind, 0);
             if (owner->HoldsShotgunPickup()) {
                 gaming->SpawnShotgunPickupIfAllowed(false);
                 owner->DropShotgunPickup();
@@ -431,8 +431,8 @@ void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
         }
         if (owner->GetSlot() > GameSlot::LastPlayer && !teleported) {
             CBulanek* bot = owner;
-            const bool special = bot->IsVampireSlot() || bot->IsScriptOpponentSlot();
-            if (special)
+            const bool roaming = bot->IsVampireSlot() || bot->IsScriptOpponentSlot();
+            if (roaming)
                 bot->Wander();
             else if (CGaming::RandomRange(0, 99) < TeleportChance)
                 owner->Teleport();

@@ -87,9 +87,9 @@
 {"source":"src/bulanci/CGame.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CGame.cpp","symbol":"_playerTints","size":36}
 {"source":"src/bulanci/CGame.cpp","symbol":"_bonusKeySequences","size":12}
-{"source":"src/bulanci/CBulanek.cpp","symbol":"_hitQuipSamples","size":16}
+{"source":"src/bulanci/CBulanek.cpp","symbol":"_attackerQuipSamples","size":16}
 {"source":"src/bulanci/CBulanek.cpp","symbol":"_spawnQuipSamples","size":16}
-{"source":"src/bulanci/CBulanek.cpp","symbol":"_delayedQuipSamples","size":16}
+{"source":"src/bulanci/CBulanek.cpp","symbol":"_victimQuipSamples","size":16}
 {"source":"src/bulanci/CDeath.cpp","symbol":"_directionalDeathTracks","size":64}
 {"source":"src/bulanci/CDeath.cpp","symbol":"_blastDeathTracks","size":16}
 {"source":"src/bulanci/CDeath.cpp","symbol":"_vampireDeathTracks","size":16}

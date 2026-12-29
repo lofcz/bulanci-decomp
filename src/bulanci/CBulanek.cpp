@@ -11,14 +11,14 @@
 #include <limits.h>
 #include "DSRandom.h"
 
-static uint hitQuipSamples[GameSlot::PlayerCount] = {
-    GameSample::Player1Hit, GameSample::Player2Hit, GameSample::Player3Hit, GameSample::Player4Hit
+static uint attackerQuipSamples[GameSlot::PlayerCount] = {
+    GameSample::Player1Attacker, GameSample::Player2Attacker, GameSample::Player3Attacker, GameSample::Player4Attacker
 };
 static uint spawnQuipSamples[GameSlot::PlayerCount] = {
     GameSample::Player1Spawn, GameSample::Player2Spawn, GameSample::Player3Spawn, GameSample::Player4Spawn
 };
-static uint delayedQuipSamples[GameSlot::PlayerCount] = {
-    GameSample::Player1Delayed, GameSample::Player2Delayed, GameSample::Player3Delayed, GameSample::Player4Delayed
+static uint victimQuipSamples[GameSlot::PlayerCount] = {
+    GameSample::Player1Victim, GameSample::Player2Victim, GameSample::Player3Victim, GameSample::Player4Victim
 };
 
 static inline void TranslateRect(RECT* rect, int x, int y) {
@@ -86,16 +86,16 @@ uint CBulanek::GetSpawnQuipSlot() const {
     return spawnQuipSamples[quipIndex];
 }
 
-uint CBulanek::GetDelayedQuipSlot() const {
+uint CBulanek::GetVictimQuipSlot() const {
     if (IsVampireSlot())
-        return GameSample::VampireDelayed;
-    return delayedQuipSamples[quipIndex];
+        return GameSample::VampireVictim;
+    return victimQuipSamples[quipIndex];
 }
 
-uint CBulanek::GetHitQuipSlot() const {
+uint CBulanek::GetAttackerQuipSlot() const {
     if (IsVampireSlot())
-        return GameSample::VampireHit;
-    return hitQuipSamples[quipIndex];
+        return GameSample::VampireAttacker;
+    return attackerQuipSamples[quipIndex];
 }
 
 void CBulanek::GetAnimationAnchor(CDSImage::Point* result) const {
@@ -126,11 +126,11 @@ static inline void RestartTimer(IDSUpdated* scheduler, CBulanek::Timer timer, ui
 }
 
 void CBulanek::ArmTeleportTimer() {
-    if (IsBotSlot())
+    if (IsTrainingBot())
         RestartTimer(this, TeleportTimer, RandomDelayMs(5, 15));
 }
 
-void CBulanek::ArmSpecialSlotTimers() {
+void CBulanek::ArmRoamingTimers() {
     if (IsVampireSlot() || IsScriptOpponentSlot()) {
         RestartTimer(this, WanderTimer, RandomDelayMs(1, 10));
         RestartTimer(this, AimTimer, AimIntervalMs);
@@ -144,7 +144,7 @@ void CBulanek::OnShow(bool shown) {
             color = game->GetPlayerColor(GetSlot());
         CGame::BuildPlayerPalette(image->GetPaletteEntries(), color);
         ArmTeleportTimer();
-        ArmSpecialSlotTimers();
+        ArmRoamingTimers();
     }
 }
 
@@ -558,7 +558,7 @@ bool CBulanek::TeleportTo(int x, int y, bool force) {
     if (started) {
         GameSound::PlayAndRelease(GameSound::CreateSamplePlayer(
             GameSound::EffectsChannel, NULL, GameSample::Teleport, GameSound::GetPan(&bounds)));
-        if (IsSpecialSlot())
+        if (IsRoamingOpponent())
             SetFacingTrack(GetFacing(), false);
         teleporting = true;
         ArmTeleportTimer();
@@ -584,7 +584,7 @@ void CBulanek::EquipWeapon(CWeapon::Kind kind) {
     RefreshHudWeaponStrip();
 }
 
-void CBulanek::CycleWeaponPickup() {
+void CBulanek::CycleWeapon() {
     CWeapon::Kind current = weapon->GetKind();
     uchar next = current + 1;
     while (current != next) {
@@ -598,7 +598,7 @@ void CBulanek::CycleWeaponPickup() {
         EquipWeapon(static_cast<CWeapon::Kind>(next));
 }
 
-void CBulanek::SyncWeaponFromSpawner() {
+void CBulanek::EquipBestAvailableWeapon() {
     uchar kind = static_cast<uchar>(gaming->weaponCount);
     while (kind--) {
         if (ammo[kind] || kind == CWeapon::Pistol)
@@ -651,9 +651,9 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
     if (arena->GetWeaponKindAtSlot(attacker) == CWeapon::Shotgun)
         sample = GameSample::ShotgunDeath;
     ++deathCount;
-    GameSound::StopAndDetach(hitQuip);
+    GameSound::StopAndDetach(attackerQuip);
     if (flags & CDeath::Blast) {
-        arena->SendScriptEvent(lastAttacker, GameEvent::HitQuip, 0, 0);
+        arena->SendScriptEvent(lastAttacker, GameEvent::AttackerQuip, 0, 0);
         lastAttacker = GameSlot::None;
     } else {
         deathSound = GameSound::CreateSamplePlayer(
@@ -669,7 +669,7 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
         arena->AddEntity(risingGhost, GameLayer::ByDepth);
     }
     FinishTeleport();
-    if (IsBotSlot() && !GetEventSlot(TeleportTimer)->IsSuspended())
+    if (IsTrainingBot() && !GetEventSlot(TeleportTimer)->IsSuspended())
         SuspendSlot(TeleportTimer);
     if (!HasAimZones() && IsLocalPlayer() && weapon->GetKind() != CWeapon::Pistol)
         EquipWeapon(CWeapon::Pistol);
@@ -726,7 +726,7 @@ void CBulanek::TriggerPrimaryActionAndBroadcast() {
 void CBulanek::ApplyAction(int action, bool pressed) {
     if (pressed) {
         if (action == GameAction::NextWeapon)
-            CycleWeaponPickup();
+            CycleWeapon();
         else if (action == GameAction::Fire)
             TriggerPrimaryActionAndBroadcast();
         else {
@@ -783,9 +783,9 @@ void CBulanek::OnTimer(uint index) {
     }
     case WanderTimer: {
         CWeapon* current = weapon;
-        if (current->IsIdle() && IsSpecialSlot()) {
+        if (current->IsIdle() && IsRoamingOpponent()) {
             Wander();
-            ArmSpecialSlotTimers();
+            ArmRoamingTimers();
         }
         break;
     }
@@ -819,7 +819,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
     case GameEvent::Hit: {
         int& killCredit = GameEvent::HitCredit(second);
         if (IsVisible() && !invulnerable) {
-            bool killed = !IsSpecialSlot() || --hitsRemaining == 0;
+            bool killed = !IsRoamingOpponent() || --hitsRemaining == 0;
             if (killed)
                 OnDeath(GameEvent::HitAttacker(first), GameEvent::HitFlags(first));
             else
@@ -839,32 +839,32 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         }
         return;
     }
-    case GameEvent::SyncWeapon:
-        SyncWeaponFromSpawner();
+    case GameEvent::WeaponEmpty:
+        EquipBestAvailableWeapon();
         return;
     case CDSEventRecord::SoundEnded: {
         CDSAudioPlayer* sound = CDSEventRecord::Sender<CDSAudioPlayer>(first);
         if (deathSound == sound) {
             deathSound = NULL;
-            delayedQuip = GameSound::CreateSamplePlayer(
-                GameSound::EffectsChannel, NULL, GetDelayedQuipSlot(), GameSound::GetPan(&bounds), this);
-            GameSound::PlayAndRelease(delayedQuip);
-        } else if (hitQuip == sound) {
-            hitQuip = NULL;
-        } else if (delayedQuip == sound) {
-            delayedQuip = NULL;
+            victimQuip = GameSound::CreateSamplePlayer(
+                GameSound::EffectsChannel, NULL, GetVictimQuipSlot(), GameSound::GetPan(&bounds), this);
+            GameSound::PlayAndRelease(victimQuip);
+        } else if (attackerQuip == sound) {
+            attackerQuip = NULL;
+        } else if (victimQuip == sound) {
+            victimQuip = NULL;
             if (lastAttacker != GameSlot::None) {
-                gaming->SendScriptEvent(lastAttacker, GameEvent::HitQuip, 0, 0);
+                gaming->SendScriptEvent(lastAttacker, GameEvent::AttackerQuip, 0, 0);
                 lastAttacker = GameSlot::None;
             }
         }
         return;
     }
-    case GameEvent::HitQuip:
-        if (IsVisible() && !hitQuip) {
-            hitQuip = GameSound::CreateSamplePlayer(
-                GameSound::EffectsChannel, NULL, GetHitQuipSlot(), GameSound::GetPan(&bounds), this);
-            GameSound::PlayAndRelease(hitQuip);
+    case GameEvent::AttackerQuip:
+        if (IsVisible() && !attackerQuip) {
+            attackerQuip = GameSound::CreateSamplePlayer(
+                GameSound::EffectsChannel, NULL, GetAttackerQuipSlot(), GameSound::GetPan(&bounds), this);
+            GameSound::PlayAndRelease(attackerQuip);
         }
         return;
     case GameEvent::StartBonus:
@@ -915,7 +915,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
             if (HasTargetInLineOfFire(activeAimZone->occupantMask & TraceArea::PlayerMask,
                                       activeAimZone->id) &&
                 SetFacingTrack(activeAimZone->id, false)) {
-                if (IsSpecialSlot())
+                if (IsRoamingOpponent())
                     RegisterEventSlot(
                         FireTimer, static_cast<uint>(ScaledDelayMs(ReactionDelayMs)), EventSlot::TrackTime);
                 else

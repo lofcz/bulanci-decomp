@@ -1636,21 +1636,21 @@
           "address": "224"
         },
         {
-          "name": "?GetDelayedQuipSlot@CBulanek@@QBEIXZ",
+          "name": "?GetVictimQuipSlot@CBulanek@@QBEIXZ",
           "size": "32",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: unsigned int __thiscall CBulanek::GetDelayedQuipSlot(void) const",
+            "demangled_name": "public: unsigned int __thiscall CBulanek::GetVictimQuipSlot(void) const",
             "virtual_address": "4286096"
           },
           "address": "256"
         },
         {
-          "name": "?GetHitQuipSlot@CBulanek@@QBEIXZ",
+          "name": "?GetAttackerQuipSlot@CBulanek@@QBEIXZ",
           "size": "32",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: unsigned int __thiscall CBulanek::GetHitQuipSlot(void) const",
+            "demangled_name": "public: unsigned int __thiscall CBulanek::GetAttackerQuipSlot(void) const",
             "virtual_address": "4286128"
           },
           "address": "288"
@@ -1696,11 +1696,11 @@
           "address": "423"
         },
         {
-          "name": "?ArmSpecialSlotTimers@CBulanek@@QAEXXZ",
+          "name": "?ArmRoamingTimers@CBulanek@@QAEXXZ",
           "size": "165",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CBulanek::ArmSpecialSlotTimers(void)",
+            "demangled_name": "public: void __thiscall CBulanek::ArmRoamingTimers(void)",
             "virtual_address": "4289232"
           },
           "address": "531"
@@ -1986,21 +1986,21 @@
           "address": "4766"
         },
         {
-          "name": "?CycleWeaponPickup@CBulanek@@QAEXXZ",
+          "name": "?CycleWeapon@CBulanek@@QAEXXZ",
           "size": "97",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CBulanek::CycleWeaponPickup(void)",
+            "demangled_name": "public: void __thiscall CBulanek::CycleWeapon(void)",
             "virtual_address": "4320416"
           },
           "address": "5035"
         },
         {
-          "name": "?SyncWeaponFromSpawner@CBulanek@@QAEXXZ",
+          "name": "?EquipBestAvailableWeapon@CBulanek@@QAEXXZ",
           "size": "65",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CBulanek::SyncWeaponFromSpawner(void)",
+            "demangled_name": "public: void __thiscall CBulanek::EquipBestAvailableWeapon(void)",
             "virtual_address": "4320528"
           },
           "address": "5132"
@@ -33165,11 +33165,11 @@
           "address": "0"
         },
         {
-          "name": "?IsSpecialSlot@CBulanek@@QBE_NXZ",
+          "name": "?IsRoamingOpponent@CBulanek@@QBE_NXZ",
           "size": "28",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: bool __thiscall CBulanek::IsSpecialSlot(void) const",
+            "demangled_name": "public: bool __thiscall CBulanek::IsRoamingOpponent(void) const",
             "virtual_address": "4285584"
           },
           "address": "5"

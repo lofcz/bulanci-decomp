@@ -40,20 +40,20 @@ public:
     virtual void ReleaseObject() { delete this; }
     virtual void OnTrackSwitch(IDSImage*, IDSImage*) {}
     void SyncWeaponFrame();
-    bool IsSpecialSlot() const;
+    bool IsRoamingOpponent() const;
     void FinishTeleport();
     void CollectBonus(GameBonus::Kind kind);
     CWeapon::Kind GetActiveWeaponKind() const;
     uchar GetAmmoForKind(uchar kind) const;
     bool HasReachedDeathLimit() const;
     uint GetSpawnQuipSlot() const;
-    uint GetDelayedQuipSlot() const;
-    uint GetHitQuipSlot() const;
+    uint GetVictimQuipSlot() const;
+    uint GetAttackerQuipSlot() const;
     void GetAnimationAnchor(CDSImage::Point* result) const;
     void RefreshHudWeaponStrip();
     bool IsLocalPlayer() const;
     void ArmTeleportTimer();
-    void ArmSpecialSlotTimers();
+    void ArmRoamingTimers();
     virtual void OnShow(bool shown);
     uchar GetCurrentWeaponAmmo() const;
     void CopyCollisionRectLocal(RECT* rect) const;
@@ -84,8 +84,8 @@ public:
     bool Teleport() { return TeleportTo(RandomDestination, RandomDestination, false); }
     void EquipWeapon(CWeapon::Kind kind);
     void ApplyPickup(uchar kind, uchar itemSlot);
-    void CycleWeaponPickup();
-    void SyncWeaponFromSpawner();
+    void CycleWeapon();
+    void EquipBestAvailableWeapon();
     void Respawn(bool remote, uchar direction, const CDSImage::Point* position);
     void OnDeath(uchar attacker, uchar flags);
     virtual void SetBounds(CDSRect* rect);
@@ -129,8 +129,8 @@ private:
     bool teleporting;
     bool holdsShotgunPickup;
     CDSAudioPlayer* deathSound;
-    CDSAudioPlayer* hitQuip;
-    CDSAudioPlayer* delayedQuip;
+    CDSAudioPlayer* attackerQuip;
+    CDSAudioPlayer* victimQuip;
     TraceArea* aimZones[GameDirection::Count];
     TraceArea* activeAimZone;
     int hitsRemaining;
@@ -147,7 +147,7 @@ private:
 
     bool HasAimZones() const { return aimZones[GameDirection::Left] != NULL; }
 
-    bool IsBotSlot() const {
+    bool IsTrainingBot() const {
         return slot > GameSlot::LastPlayer && !IsVampireSlot() && !IsScriptOpponentSlot();
     }
 };

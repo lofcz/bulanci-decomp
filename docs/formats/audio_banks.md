@@ -1,10 +1,10 @@
 # Audio Banks
 
-This document describes the structure, loading, and comprehensive sample mapping of the audio banks used in `bulanci.exe`.
+Addresses and resource IDs refer to Bulánci v1.80 unless a different release is named.
 
 ## 1. CDSAudioBank and CDSWavStream resources
 
-The application uses two distinct resource types to manage its short-lived sound effects:
+Each sound bank pairs an index with an audio source.
 
 1. **`CDSAudioBank` (class 67, `res_0000065540_67_AudioBankIndex.bank.json`)**
 
@@ -22,7 +22,7 @@ The application uses two distinct resource types to manage its short-lived sound
 
    The unpacker reports the index's original 22,050 Hz byte counts.
    The first `offsetInBank` equals `skipBytes`, and `totalBankBytes`
-   includes that prefix. All five shipped banks have a zero skip and
+   includes that prefix. All five v1.80 banks have a zero skip and
    their 62 sample lengths account for all the source PCM.
 
 2. **`CDSWavStream` (class 43, `res_0000065874_43_AudioBank.wav`)**
@@ -35,199 +35,186 @@ The application uses two distinct resource types to manage its short-lived sound
      [44 + samples[N].offsetInBank, 44 + samples[N].offsetInBank + samples[N].byteLen)
      ```
 
-## 2. Triggering Audio Playback (`TriggerBankSample`)
+### Earlier banks and MPX metadata
 
-The core engine helper to play an audio slot is `_Globals::TriggerBankSample` (located at `0x00422430` in `bulanci.exe` and mapped in `_Globals.cpp` / `_Globals.h`).
+The class 67 layout also applies to Bulánci v1.00, v1.20 and Combat Pillows
+1.4. Across those releases and their external EAPs, all 15 indexes backed by
+class 48 have a 1,200-byte skip. The two backed by class 43 have zero skip.
+The v1.20 loader passes the skip directly to the audio source at `0x00427b8d`.
 
-### Function Prototype
-```cpp
-void __cdecl _Globals::TriggerBankSample(
-    undefined* flags, 
-    int bankResourcePtr, 
-    int slot, 
-    int preDelay, 
-    uint eventTarget, 
-    char looping
-);
-```
+Class 48 headers changed between releases. Offsets below start just after
+the class marker. The encoded data follows the header.
 
-### Parameter Breakdown:
-- **`flags`**: Player parameters (usually passed as `1` / `0x1` to indicate a normal short-lived SFX).
-- A null `bankResourcePtr` selects the default `CDSAudioBank` at `g_pApp + 0x4c0` (resource `0x10004`).
-- **`slot`**: The index mapping to the sample within the sound bank.
-- **`preDelay`**: Delay before playing (always `0` at call sites).
-- **`eventTarget`**: `IDSEventHandler*` stored on `CDSAudioPlayer` at `+0x18`. On playback end, `CDSAudioPlayer_OnPlaybackTick` posts WM `0x200`/1 to `CDSDirectSound`’s view facet; `CDSDirectSound_OnPlaybackCompleteMessage@0x0043cdc0` reads `+0x18` and enqueues to the handler (e.g. `CMenu_OnEvent(1)` after `DispatchHotkey` X/F12). If `0`, no completion callback.
-- **`looping`**: A boolean flag determining whether the sample loops or is standard (usually passed as `1` / `'\x01'` to enable proper buffer arming).
+| Release | Header fields in order | Data offset |
+|---|---|---|
+| v1.00, v1.20, Combat Pillows 1.4 | `u32 encodedBytes, u32 mpegHeader, u32 frameCount` | 12 |
+| v1.80, v1.82 | `u32 encodedBytes, u32 pcmBytes, u16 channels, u16 bitsPerSample, u32 sampleRate` | 16 |
 
----
+In v1.20 the reader at `0x00430ba0` checks the MPEG sync bits and derives
+the output format from the frame header and count. The 15 indexed MPX
+sources are mono MPEG-1 Layer III at 44,100 Hz. At the bank rate of
+22,050 Hz, each 1,152-sample frame yields 576 mono 16-bit samples, or
+1,152 bytes. Subtracting the skip and all indexed lengths from
+`frameCount * 1152` leaves 4 to 964 bytes in each bank, less than one frame.
 
-## 3. `CDSAudioPlayer` Volume Percent Mapping
+In v1.80 `CDSMpxStream::Deserialize` at `0x00433180` reads the PCM format
+directly. The nine MPX sources are stereo at 44,100 Hz and 16 bits.
+Each of the five sound banks uses a separate WAV source.
 
-Menu instrumentation (`scripts/frida/menu_audio_mixer_trace.js`) verified
-the original player volume model:
+## 2. Playback
 
-* `CDSAudioPlayer_SetVolumePercent @ 0x0043a0d0` stores an integer
-  percent on the player (`player+0x54`).
-* `CDSAudioPlayer_ApplyEffectiveVolume @ 0x0043a060` converts that
-  percent into DirectSound attenuation in hundredths of a decibel:
+`GameSound::CreateSamplePlayer` at `0x00422430` returns a player for a
+zero-based sample index. A null bank selects the application’s default
+bank, `0x10004`. The usual short cue uses the effects channel (1), center
+pan, no receiver and a static buffer. The music channel is 2.
+
+- `GameSound::CreatePlayer` at `0x00422310` requests `DSBCAPS_STATIC` when
+  `useStaticBuffer` is true. Short sources can also fit in a static buffer
+  automatically. `CreateResourcePlayer` calls `Preload` regardless of this flag.
+- `GameSound::PlayAndRelease` at `0x004223c0` starts playback and releases
+  the caller’s reference. Its separate `loop` argument defaults to false.
+- On completion, `CDSAudioPlayer::OnPlaybackTick` posts a `SoundEnded`
+  notification. `CDSDirectSound::HandleEvent` at `0x0043cdc0` forwards
+  the player to its receiver when requested. `CMenu::CloseAfterSound`
+  uses this event to finish entering or exiting the game.
+
+## 3. Balance and player volume
+
+The setup slider runs from −50 to +50. `CSetupDlg` displays
+`50 - balance` percent music and `50 + balance` percent effects.
+`GameSound::SetBalance` at `0x004223e0` attenuates only the quieter
+channel by 0.5 dB per step. At the midpoint both channels are at 0 dB.
+At either endpoint the quieter channel is at −25 dB.
+
+`CDSAudioPlayer::SetVolumePercent` at `0x0043a0d0` stores a separate
+player percentage. `ApplyEffectiveVolume` at `0x0043a060` combines it
+with the channel attenuation in hundredths of a decibel.
 
 ```c
-attenuationDb100 = ((busDb100 + 10000) * percent) / 100 - 10000;
+effective = ((channelAttenuation + 10000) * volumePercent) / 100 - 10000;
 ```
 
-For the main-menu ambient music bus, `busDb100 == 0`, so:
+At the midpoint, the menu music fade has these values.
 
-| Percent | DirectSound attenuation | Linear gain |
-|---------|-------------------------|-------------|
-| `100` | `0` | `1.0` |
-| `90` | `-1000` | `~0.3162` |
-| `70` | `-3000` | `~0.03162` |
+| Player percent | DirectSound attenuation | Linear gain |
+|---|---|---|
+| 100 | 0 | 1.0 |
+| 90 | −1000 | 0.3162 |
+| 70 | −3000 | 0.03162 |
 
-The main menu's fade is **linear in percent**, not linear in amplitude:
-`CMenu_OnMusicFadeTick @ 0x00424080` changes the percent by exactly `1`
-every `120 ms`. The non-linear audible ramp comes from the DirectSound
-dB conversion above.
+`CMenu::OnTimer` at `0x00424080` changes the percentage by one point
+every 120 ms between 70 and 100. The menu trace is in
+`scripts/frida/menu_audio_mixer_trace.js`.
 
----
+## 4. Default bank (index 65540, source 65874)
 
-## 4. Comprehensive Sample Mapping (bank_65874 / Resource 0x10152)
+The first 37 byte lengths match the v1.00 default bank. Combat Pillows
+1.4 and v1.20 both have 38 matching lengths. In Combat Pillows, menu
+command `0xfa` enters the fourth tab at `0x0041730c`, constructs the Help
+dialog at `0x00417359` and passes slot `0x25` at `0x0041738a`. The v1.80
+menu has three active tabs but retains the 79,360-byte Help slot. The
+last three lengths match the separate vampire bank in v1.00
+`level6.eap` (index `0x17500`) and v1.20 (index `0x10003`).
 
-Through a thorough analysis of `TriggerBankSample` call sites, player quip tables, and event dispatchers, the exact purpose and triggering context of every single sample in the main audio bank have been identified:
+`CBulanek` selects a quip set from the actor’s slot. Vampire slots
+`0x20` through `0x23` use the last three entries. On a non-blast death,
+`OnDeath` at `0x0041f900` plays slot 22 or 23. `OnEvent` at `0x00420d40`
+plays the victim’s quip when that sound ends, then notifies the attacker
+when the victim’s quip ends. A blast sends the attacker notification
+immediately. A visible attacker responds if its previous quip has finished.
 
-| Slot (Hex) | Slot (Dec) | Unpacked File | Duration (s) | Playing/Triggering Function | Role / In-Game Event Description |
-|:---|:---|:---|:---|:---|:---|
-| `0x00` | 0 | `sample_00.wav` | 0.361s | `_Globals::CSwitch_PlayHoverTrack` | Short button hover tick / whoosh sound (CSwitch widgets). |
-| `0x01` | 1 | `sample_01.wav` | 0.304s | `_Globals::CGaming_RespawnPlayer` via `CBulanek_GetSpawnQuipSlot` | **Red Player** Spawn/re-entry quip (plays when player spawns on map). |
-| `0x02` | 2 | `sample_02.wav` | 0.666s | `CBulanek::CBulanek_OnEvent` via `CBulanek_GetHitQuipSlot` | **Red Player** Delayed event `0xdb` quip (plays when player gets hit/scared). |
-| `0x03` | 3 | `sample_03.wav` | 1.054s | `CBulanek::CBulanek_OnEvent` via `CBulanek_GetDelayedQuipSlot` | **Red Player** Delayed event `0x01` quip (general player quip). |
-| `0x04` | 4 | `sample_04.wav` | 0.394s | `_Globals::CGaming_RespawnPlayer` via `CBulanek_GetSpawnQuipSlot` | **Green Player** Spawn/re-entry quip. |
-| `0x05` | 5 | `sample_05.wav` | 1.010s | `CBulanek::CBulanek_OnEvent` via `CBulanek_GetHitQuipSlot` | **Green Player** Delayed event `0xdb` quip. |
-| `0x06` | 6 | `sample_06.wav` | 0.482s | `CBulanek::CBulanek_OnEvent` via `CBulanek_GetDelayedQuipSlot` | **Green Player** Delayed event `0x01` quip. |
-| `0x07` | 7 | `sample_07.wav` | 0.482s | `_Globals::CGaming_RespawnPlayer` via `CBulanek_GetSpawnQuipSlot` | **Blue Player** Spawn/re-entry quip. |
-| `0x08` | 8 | `sample_08.wav` | 0.505s | `CBulanek::CBulanek_OnEvent` via `CBulanek_GetHitQuipSlot` | **Blue Player** Delayed event `0xdb` quip. |
-| `0x09` | 9 | `sample_09.wav` | 0.447s | `CBulanek::CBulanek_OnEvent` via `CBulanek_GetDelayedQuipSlot` | **Blue Player** Delayed event `0x01` quip. |
-| `0x0a` | 10 | `sample_10.wav` | 0.807s | `_Globals::CGaming_RespawnPlayer` via `CBulanek_GetSpawnQuipSlot` | **Brown Player** Spawn/re-entry quip. |
-| `0x0b` | 11 | `sample_11.wav` | 0.308s | `CBulanek::CBulanek_OnEvent` via `CBulanek_GetHitQuipSlot` | **Brown Player** Delayed event `0xdb` quip. |
-| `0x0c` | 12 | `sample_12.wav` | 0.392s | `CBulanek::CBulanek_OnEvent` via `CBulanek_GetDelayedQuipSlot` | **Brown Player** Delayed event `0x01` quip. |
-| `0x0d` | 13 | `sample_13.wav` | 0.887s | `_Globals::CGaming_SpawnBulletAndPlaySound`, `_Globals::FUN_0041fdf0` | **Shotgun Fire** SFX / Weapon fire shot sound. |
-| `0x0e` | 14 | `sample_14.wav` | 0.209s | `CRadio::CRadio_OnMouseDown` | Radio Button checkmark tick / click sound. |
-| `0x0f` | 15 | `sample_15.wav` | 0.570s | `_Globals::CBulanek_PlayItemPickupSound` | **Item Pickup** confirmation SFX (plays when picking up weapon/ammo/shield). |
-| `0x10` | 16 | `sample_16.wav` | 0.583s | `CBulanek::CBulanek_ResetAmmoAndPlayReload` | **Weapon Reload / Max Ammo** SFX (plays on pistol ammo reset or reload). |
-| `0x11` | 17 | `sample_11.wav` | 1.001s | `CGameCounter::OnEvent` | Match start voice cue (**"Vpřed!"**). |
-| `0x12` | 18 | `sample_12.wav` | 0.276s | `_Globals::CGaming_OnTimerCountdown`, `CGameCounter::OnEvent` | Delayed round match **countdown tick** beep SFX. |
-| `0x13` | 19 | `sample_13.wav` | 0.081s | `_Globals::CGaming_SpawnBulletAndPlaySound`, `_Globals::FUN_0041fce0` | **Dry-Fire (Out of Ammo)** click SFX (empty weapon click sound). |
-| `0x14` | 20 | `sample_14.wav` | 0.353s | `CIcon::CIcon_OnMouseUp`, dialog confirmation buttons | Standard menu button / **option select** confirmation SFX. |
-| `0x15` | 21 | `sample_15.wav` | 0.200s | `_Globals::CGaming_SpawnBulletAndPlaySound`, `_Globals::FUN_0041fce0` | **Pistol/Standard Gun Shot** SFX. |
-| `0x16` | 22 | `sample_16.wav` | 0.159s | `CBulanek::CBulanek_OnDeath` | **Female Bulanek** death squeak / high-pitch pain squeal SFX. |
-| `0x17` | 23 | `sample_17.wav` | 0.203s | `CBulanek::CBulanek_OnDeath` | **Male Bulanek** death squeak / standard pain groan SFX. |
-| `0x18` | 24 | `sample_18.wav` | 1.714s | `CMenu::Cmd_Dispatch` (case `0xca`) | Main menu selection voice cue: **"Historie"**. |
-| `0x19` | 25 | `sample_19.wav` | 1.645s | `CMenu::Cmd_Dispatch` (case `0xcb`) | Main menu selection voice cue: **"Konec"**. |
-| `0x1a` | 26 | `sample_20.wav` | 2.083s | `CMenu::DispatchHotkey` (cmd `0x8004`) | Main menu exit-confirm voice cue: **"Konec hry"**. |
-| `0x1b` | 27 | `sample_21.wav` | 1.944s | `CMenu::Cmd_Dispatch` (case `0xc9`) | Main menu selection voice cue: **"Start hry"** (startup bark). |
-| `0x1c` | 28 | `sample_22.wav` | 1.660s | `CMenu::DispatchHotkey` (cmd `0x80ce`) | Main menu exit alternate voice cue. |
-| `0x1d` | 29 | `sample_23.wav` | 2.990s | `CScore::CScore_ctor` (or `CBulanci::FUN_00411010`) | **Lobby Scoreboard Background Loop** (general ambient sound). |
-| `0x1e` | 30 | `sample_30.wav` | 1.469s | `CVolume::CVolume_OnMouseDown` | Volume slider adjust tick / click preview SFX. |
-| `0x1f` | 31 | `sample_31.wav` | 1.001s | `_Globals::CGaming_OnPlayerCollectItem` (case 3) | Player response quip 3 upon weapon collection. |
-| `0x20` | 32 | `sample_32.wav` | 0.440s | `_Globals::CGaming_OnPlayerCollectItem` (case 0) | Player response quip 0 upon weapon collection. |
-| `0x21` | 33 | `sample_33.wav` | 1.036s | `_Globals::CGaming_OnPlayerCollectItem` (case 2) | Player response quip 2 upon weapon collection. |
-| `0x22` | 34 | `sample_34.wav` | 0.781s | `_Globals::CGaming_OnPlayerCollectItem` (default/special) | Player response quip default/special upon weapon collection. |
-| `0x23` | 35 | `sample_35.wav` | 0.951s | `_Globals::CGaming_OnPlayerCollectItem` (case 1) | Player response quip 1 upon weapon collection. |
-| `0x24` | 36 | `sample_36.wav` | 0.087s | `CBulanek::CBulanek_OnTakeDamage` | **Bullet Hit / Pain Grunt** SFX (short "oof"). |
-| `0x25` | 37 | `sample_37.wav` | 1.800s | *(Unused / level-loaded / alternative quip)* | Unused / general alternative quip. |
-| `0x26` | 38 | `sample_38.wav` | 1.495s | `_Globals::CGaming_RespawnPlayer` via `CBulanek_GetSpawnQuipSlot` | **Special/Spell Character** spawn/re-entry response quip. |
-| `0x27` | 39 | `sample_39.wav` | 1.329s | `CBulanek::CBulanek_OnEvent` via `CBulanek_GetHitQuipSlot` | **Special/Spell Character** event `0xdb` response quip. |
-| `0x28` | 40 | `sample_40.wav` | 1.294s | `CBulanek::CBulanek_OnEvent` via `CBulanek_GetDelayedQuipSlot` | **Special/Spell Character** event `0x01` response quip. |
+The table uses `GameSample` names. Durations are the indexed byte lengths
+divided by 44,100 bytes per second, rounded to milliseconds.
 
-*(Note: Durations rounded to milliseconds. Character quips play on spawning, taking damage, picking up items, and on random delayed ticks.)*
+| Slot | GameSample | Unpacked file | Seconds | Trigger |
+|---:|---|---|---:|---|
+| 0 | `Switch` | `sample_00.wav` | 0.361 | `CSwitch::PlayHoverTrack` starts the hover animation. |
+| 1 | `Player1Spawn` | `sample_01.wav` | 0.304 | Player 1 respawns. |
+| 2 | `Player1Attacker` | `sample_02.wav` | 0.666 | Player 1 responds as the attacker. |
+| 3 | `Player1Victim` | `sample_03.wav` | 1.054 | Player 1 responds as the victim. |
+| 4 | `Player2Spawn` | `sample_04.wav` | 0.394 | Player 2 respawns. |
+| 5 | `Player2Attacker` | `sample_05.wav` | 1.010 | Player 2 responds as the attacker. |
+| 6 | `Player2Victim` | `sample_06.wav` | 0.482 | Player 2 responds as the victim. |
+| 7 | `Player3Spawn` | `sample_07.wav` | 0.482 | Player 3 respawns. |
+| 8 | `Player3Attacker` | `sample_08.wav` | 0.505 | Player 3 responds as the attacker. |
+| 9 | `Player3Victim` | `sample_09.wav` | 0.447 | Player 3 responds as the victim. |
+| 10 | `Player4Spawn` | `sample_10.wav` | 0.807 | Player 4 respawns. |
+| 11 | `Player4Attacker` | `sample_11.wav` | 0.308 | Player 4 responds as the attacker. |
+| 12 | `Player4Victim` | `sample_12.wav` | 0.392 | Player 4 responds as the victim. |
+| 13 | `ShotgunFire` | `sample_13.wav` | 0.887 | Shotgun fires. |
+| 14 | `RadioPress` | `sample_14.wav` | 0.209 | Radio button press. |
+| 15 | `ShotgunPickup` | `sample_15.wav` | 0.570 | Shotgun pickup. |
+| 16 | `Reload` | `sample_16.wav` | 0.583 | Pistol reload. |
+| 17 | `StartStop` | `sample_17.wav` | 0.721 | Start light in `CGameCounter` and end of round in `CGaming::OnCommand`. |
+| 18 | `Countdown` | `sample_18.wav` | 0.276 | Countdown light before the start. |
+| 19 | `PistolEmpty` | `sample_19.wav` | 0.081 | Empty pistol trigger. |
+| 20 | `IconClick` | `sample_20.wav` | 0.353 | Icon or dialog button click. |
+| 21 | `PistolFire` | `sample_21.wav` | 0.200 | Pistol fires. |
+| 22 | `ShotgunDeath` | `sample_22.wav` | 0.159 | Non-blast death with a shotgun attacker. |
+| 23 | `Death` | `sample_23.wav` | 0.203 | Other non-blast death. |
+| 24 | `History` | `sample_24.wav` | 1.714 | History tab opens. |
+| 25 | `Exit` | `sample_25.wav` | 1.645 | Exit tab opens. |
+| 26 | `Quit` | `sample_26.wav` | 2.083 | Quit the application after the cue ends. |
+| 27 | `StartGame` | `sample_27.wav` | 1.944 | Start tab opens. |
+| 28 | `Play` | `sample_28.wav` | 1.660 | Enter the game after the cue ends. |
+| 29 | `Score` | `sample_29.wav` | 2.990 | `CScore` plays this once on the music channel. |
+| 30 | `VolumePreview` | `sample_30.wav` | 1.469 | `CVolume` previews the mix, looping while it holds mouse capture. |
+| 31 | `TimeBonus` | `sample_31.wav` | 1.001 | Player slot 0 collects extra time. |
+| 32 | `Invisibility` | `sample_32.wav` | 0.440 | Player slot 0 collects invisibility. |
+| 33 | `Ammo` | `sample_33.wav` | 1.036 | Player slot 0 collects unlimited ammunition. |
+| 34 | `OpponentBonus` | `sample_34.wav` | 0.781 | Another player collects a bonus. |
+| 35 | `Shield` | `sample_35.wav` | 0.951 | Player slot 0 collects invulnerability. |
+| 36 | `Teleport` | `sample_36.wav` | 0.087 | `CBulanek::TeleportTo` successfully creates a teleport pair. |
+| 37 | `Help` | `sample_37.wav` | 1.800 | Combat Pillows opens Help. The slot remains in v1.80. |
+| 38 | `VampireSpawn` | `sample_38.wav` | 1.495 | Vampire respawns. |
+| 39 | `VampireAttacker` | `sample_39.wav` | 1.329 | Vampire responds as the attacker. |
+| 40 | `VampireVictim` | `sample_40.wav` | 1.294 | Vampire responds as the victim. |
 
----
+## 5. Weapon and level banks
 
-## 5. Level-Specific Soundbanks and Scripting Integration
+`CGaming` loads `GameSound::effectsBank` (index `0x10003`) independently
+of the level script. `CExplosion` and the mine, machine gun and rocket
+launcher use this bank. The pistol and shotgun use the default bank.
 
-While the global soundbank (`0x10152` / `65874`) contains the core game mechanics audio (UI, player voice lines, standard weapon fire), specific levels override or extend this using custom level soundbanks. 
+### Weapon effects (index 65539, source 65873)
 
-### 5.1 Architecture & Lifecycle of Level Soundbanks
+All eight lengths match the v1.00 `weapons.eap` index `0x17000`.
+The slot assignments follow `CWeapon::Sound`, `CBulanek::PlayPickupSound`
+and `CWeapon::OnFrameMarker`.
 
-During initialization, the gameplay system loads a `CDSAudioBank` for the current level's sound effects.
+| Slot | Unpacked file | Seconds | Trigger |
+|---:|---|---:|---|
+| 0 | `sample_00.wav` | 0.198 | Mine pickup |
+| 1 | `sample_01.wav` | 1.083 | Explosion |
+| 2 | `sample_02.wav` | 0.468 | Machine gun pickup |
+| 3 | `sample_03.wav` | 0.101 | Machine gun burst |
+| 4 | `sample_04.wav` | 0.348 | Final shot of a burst |
+| 5 | `sample_05.wav` | 0.231 | Rocket launcher pickup |
+| 6 | `sample_06.wav` | 0.382 | No identified v1.80 weapon call site |
+| 7 | `sample_07.wav` | 1.425 | Rocket launch |
 
-1. **Fallback/Default Gameplay Soundbank**:
-   The engine preloads `CDSAudioBank` resource `0x10003` (65539), which indexes eight samples in `CDSWavStream` resource 65873.
-   ```assembly
-   00420180  PUSH  0x10003  ; Load the default gameplay soundbank
-   00420185  CALL  CDSAudioLoader::LoadAudioBankIndex
-   ...
-   004201a6  MOV   dword ptr [DAT_004b3730], ECX  ; Save default soundbank index pointer
-   ```
-   This means that any level starting without an explicit custom audio bank automatically falls back to Bank `65539` for standard level and item-pickup effects.
+### Level scripts
 
-2. **Custom Audio Bank Bindings via Level Scripts**:
-   The level's `.lua` scripts can dynamically load and bind custom level-specific audio banks via the script dispatch command `engine.setMusic(musicTrackId, soundBankIndexId)`.
-   - The handler `CLevelScript_SetMusic` is located at `0x0041bb00` in `bulanci.exe` and delegates to `_Globals::CGaming_SetMusicAndSoundBank(this, musicTrackId, soundBankIndexId)` (at `0x0041ba60`).
-   - A nonzero `soundBankIndexId` selects a custom `CDSAudioBank` for level effects.
+`CLevelScript::OpSetMusic` (opcode `0x36`, `0x0041bb00`) reads the music ID and bank
+index. `CGaming::SetMusicAndSoundBank` at `0x0041ba60` replaces the level’s
+`soundBank` only for a nonzero index. A missing bank selects the application
+default through `CreateSamplePlayer`.
 
-The following four level-specific soundbanks are loaded and mapped based on this infrastructure:
+`CLevelScript::OpPlaySlotSound` (opcode `0x41`, `0x00418950`) reads a sample index
+followed by an entity slot. `CGaming::TriggerLevelScriptSound` at
+`0x00418000` pans the sample using the horizontal center of the entity,
+or the world collision rectangle for an obstacle. A missing entity
+leaves the pan centered. Older script listings call this operation
+`engine.spawnAtView(sample, slot)`.
 
-| AudioBankIndex ID | AudioBank ID | Level Name (CZ) | Level Name (EN) | Music/Ambient MP3 ID | Level Script File |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **`65539`** *(Default)* | `65873` | *(Fallback default)* | *(Fallback default)* | `100003` / `65861` etc. | (Used by all fallback levels) |
-| **`65536`** | `65870` | V zajetí 8-bitu | 8-bit | `65864` | `res_0000065859_2026_Script.lua` |
-| **`65537`** | `65871` | Na dobrou noc | Bedtime story | `65868` | `res_0000065856_2026_Script.lua` |
-| **`65538`** | `65872` | Noční směna | Steel works | `65863` | `res_0000065857_2026_Script.lua` |
+| Bank index | Source | Level | Music ID | Script ID | Sample durations in slot order (seconds) |
+|---:|---:|---|---:|---:|---|
+| 65536 | 65870 | V zajetí 8-bitu / 8-bit | 65864 | 65859 | 0.285, 0.156, 0.419, 0.244, 0.666 |
+| 65537 | 65871 | Na dobrou noc / Bedtime Story | 65868 | 65856 | 0.514, 0.332, 0.202, 0.235, 0.466 |
+| 65538 | 65872 | Noční směna / Steel Works | 65863 | 65857 | 4.090, 0.429, 0.380 |
 
-### 5.2 Script-Triggered Audio (`PlaySoundAtView` / `SpawnAtView`)
-
-In Lua scripts, sounds are triggered through a specific script dispatch command that was historically mislabeled as `spawnAtView` due to overlapping argument types.
-- **Real Name / Purpose**: `PlaySoundAtView(sampleId, slotId)`
-- **Opcode Address**: `0x00418950` (formerly listed as `SpawnAtView` in the dispatch table)
-- **Implementation**: Delegates to `_Globals::TriggerLevelScriptSound(this, slotId, sampleId)` (located at `0x00418000`).
-  - If `slotId` is valid, the engine computes 3D panning/attenuation based on the object's spatial coordinates and triggers the sample with panning.
-  - If `slotId` is `255` (0xFF), the sound is played as a global stereo track with no spatialization.
-
----
-
-### 5.3 Level Soundbank Sample Mappings
-
-#### A. Bank `65873` (Default Gameplay Soundbank - Fallback)
-This bank provides the standard combat and environmental audio triggers for generic levels:
-
-| Slot | Unpacked File | Duration (s) | Event / Trigger Description |
-| :--- | :--- | :--- | :--- |
-| **`0`** | `sample_00.wav` | 0.198s | Default item pickup slot `0` (used for standard ammo/weapon pickup). |
-| **`1`** | `sample_01.wav` | 1.083s | **Hardcoded Level Explosion** sound (triggered via `CExplosion_Ctor` when a mine, rocket, or grenade detonates). |
-| **`2`** | `sample_02.wav` | 0.468s | Default item pickup slot `2` (weapon pickup confirmation). |
-| **`3`** | `sample_03.wav` | 0.101s | Bullet ricochet/wall impact secondary sound effect. |
-| **`4`** | `sample_04.wav` | 0.348s | Default item pickup slot `4`. |
-| **`5`** | `sample_05.wav` | 0.231s | Default item pickup slot `5`. |
-| **`6`** | `sample_06.wav` | 0.382s | General water puddle splash effect (puddle step alternative). |
-| **`7`** | `sample_07.wav` | 1.425s | Match start level-specific horn / countdown siren. |
-
-#### B. Bank `65870` (V zajetí 8-bitu / 8-bit Level Soundbank)
-Provides chip-tune style retro sound effects for the 8-bit themed map:
-
-| Slot | Unpacked File | Duration (s) | Event / Trigger Description |
-| :--- | :--- | :--- | :--- |
-| **`0`** | `sample_00.wav` | 0.285s | Retro opponent spawn effect (triggered globally on 8-bit map via `engine.spawnAtView(0, 9)`). |
-| **`1`** | `sample_01.wav` | 0.156s | **Retro 8-bit Explosion** sound (triggered via `CExplosion_Ctor` on detonation, or script event `engine.spawnAtView(1, 9)`). |
-| **`2`** | `sample_02.wav` | 0.419s | Retro level event completion tick (triggered via script event `engine.spawnAtView(2, 9)`). |
-| **`3`** | `sample_03.wav` | 0.244s | Retro low-beeping tick for arcade cabinet animations (triggered via `engine.spawnAtView(3, slot)`). |
-| **`4`** | `sample_04.wav` | 0.666s | Retro high-beeping sweep for arcade cabinet animation triggers (triggered via `engine.spawnAtView(4, slot)`). |
-
-#### C. Bank `65871` (Na dobrou noc / Bedtime Story Level Soundbank)
-Provides whimsical and toy-like sounds for the kids' bedroom themed map:
-
-| Slot | Unpacked File | Duration (s) | Event / Trigger Description |
-| :--- | :--- | :--- | :--- |
-| **`0`** | `sample_00.wav` | 0.514s | Whimsical lamp turn on/off click (triggered via bedroom script event `engine.spawnAtView(0, 4)`). |
-| **`1`** | `sample_01.wav` | 0.332s | **Whimsical Pillow Pop / Explosion** sound (triggered via `CExplosion_Ctor` or bedroom script event `engine.spawnAtView(1, 6)`). |
-| **`2`** | `sample_02.wav` | 0.202s | Toy box squeak / bedside clock wind-up sound (triggered via bedroom script event `engine.spawnAtView(2, 4)`). |
-| **`3`** | `sample_03.wav` | 0.235s | Bed creaking sound or toy squeak effect (triggered via bedroom script event `engine.spawnAtView(3, 9)`). |
-| **`4`** | `sample_04.wav` | 0.466s | Monster/alien sleep snort or bed monster roar (triggered via bedroom script event `engine.spawnAtView(4, 9)`). |
-
-#### D. Bank `65872` (Noční směna / Steel Works Level Soundbank)
-Heavy machinery and industrial sounds for the steel mills themed map:
-
-| Slot | Unpacked File | Duration (s) | Event / Trigger Description |
-| :--- | :--- | :--- | :--- |
-| **`0`** | `sample_00.wav` | 4.090s | **Hydraulic Press Heavy Ambient Loop** (triggered globally on Steel Works map via `engine.spawnAtView(0, 255)`). |
-| **`1`** | `sample_01.wav` | 0.429s | **Heavy Industrial Detonation / Crush** sound (triggered via `CExplosion_Ctor` or script event `engine.spawnAtView(1, slot)`). |
-| **`2`** | `sample_02.wav` | 0.380s | **Molten Metal Spark Clang / Metal Plate Hit** (triggered on spark/projectile spawn via script event `engine.spawnAtView(2, slot)`). |
+The 8-bit script plays samples 0, 1 and 2 at entity slot 9 and takes the
+slot for samples 3 and 4 from a local variable. Bedtime Story plays samples
+0 and 2 at slot 4, sample 1 at slot 6, and samples 3 and 4 at slot 9.
+Steel Works plays sample 0 with slot 255 and calculates the entity slots
+for samples 1 and 2 at runtime.

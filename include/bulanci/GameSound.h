@@ -9,12 +9,12 @@ namespace GameSound {
     extern CDSReference<CDSAudioBank> effectsBank;
 
     CDSAudioPlayer* CreatePlayer(uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver,
-                                 bool preload);
+                                 bool useStaticBuffer);
     CDSAudioPlayer* CreateSamplePlayer(
         uint channel, CDSAudioBank* bank, int sampleIndex, int pan = DSBPAN_CENTER,
-        IDSEventHandler* receiver = NULL, bool preload = true);
+        IDSEventHandler* receiver = NULL, bool useStaticBuffer = true);
     CDSAudioPlayer* CreateResourcePlayer(
-        uint channel, uint key, int pan, IDSEventHandler* receiver, bool preload);
+        uint channel, uint key, int pan, IDSEventHandler* receiver, bool useStaticBuffer);
     void PlayAndRelease(CDSAudioPlayer* player, bool loop = false);
     void StopAndDetach(CDSAudioPlayer*& player);
     void SetBalance(int balance);

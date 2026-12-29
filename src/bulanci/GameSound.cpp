@@ -5,11 +5,11 @@
 CDSReference<CDSAudioBank> GameSound::effectsBank;
 
 CDSAudioPlayer* GameSound::CreatePlayer(
-    uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool preload) {
+    uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool useStaticBuffer) {
     uint bufferCaps = 0;
     if (pan != DSBPAN_CENTER || channel == EffectsChannel)
         bufferCaps |= DSBCAPS_CTRLPAN;
-    if (preload)
+    if (useStaticBuffer)
         bufferCaps |= DSBCAPS_STATIC;
     CDSAudioPlayer* player = new CDSAudioPlayer;
     player->Init(source, bufferCaps, receiver, channel);
@@ -32,18 +32,18 @@ void GameSound::SetBalance(int balance) {
 }
 
 CDSAudioPlayer* GameSound::CreateSamplePlayer(
-    uint channel, CDSAudioBank* bank, int sampleIndex, int pan, IDSEventHandler* receiver, bool preload) {
+    uint channel, CDSAudioBank* bank, int sampleIndex, int pan, IDSEventHandler* receiver, bool useStaticBuffer) {
     if (!bank)
         bank = CBulanci::GetApp()->GetDefaultSoundBank();
-    return CreatePlayer(channel, bank->GetSample(sampleIndex), pan, receiver, preload);
+    return CreatePlayer(channel, bank->GetSample(sampleIndex), pan, receiver, useStaticBuffer);
 }
 
 CDSAudioPlayer* GameSound::CreateResourcePlayer(
-    uint channel, uint key, int pan, IDSEventHandler* receiver, bool preload) {
+    uint channel, uint key, int pan, IDSEventHandler* receiver, bool useStaticBuffer) {
     CDSObject* resource = CBulanci::GetApp()->GetGame()->GetResource(key);
     CDSReference<IDSAudioSource> audio(resource, IDSAudioSource::interfaceInfo);
     audio->Preload();
-    return CreatePlayer(channel, audio, pan, receiver, preload);
+    return CreatePlayer(channel, audio, pan, receiver, useStaticBuffer);
 }
 
 void GameSound::StopAndDetach(CDSAudioPlayer*& player) {
