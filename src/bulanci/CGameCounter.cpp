@@ -34,6 +34,11 @@ uchar CGameCounter::CGameCounter_ScalarDeletingDtor_thunk_n0x4(uchar param_1) { 
 
 // !FUNC 0x0040ef40 BEGIN
 /* 40EF40-40EF5E 0001E */
-void* CGameCounter::CGameCounter_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
+void* CGameCounter::ScalarDeletingDtor(uint flags) {
+    this->~CGameCounter();
+    if (flags & 1)
+        ::operator delete(this);
+    return this;
+}
 // !FUNC 0x0040ef40 END
 

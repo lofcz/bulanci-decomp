@@ -5,6 +5,9 @@
 
 class CGameCounter {
 public:
+	// !DECL 0x0040bce0 BEGIN
+	~CGameCounter();
+	// !DECL 0x0040bce0 END
 	// !DECL 0x0040b140 BEGIN
 	/* 40B140 */ void CGameCounter_OnEvent(short param_1, uint param_2);
 	// !DECL 0x0040b140 END
@@ -24,7 +27,7 @@ public:
 	/* 40BCD0 */ uchar CGameCounter_ScalarDeletingDtor_thunk_n0x4(uchar param_1);
 	// !DECL 0x0040bcd0 END
 	// !DECL 0x0040ef40 BEGIN
-	/* 40EF40 */ void* CGameCounter_ScalarDeletingDtor(uchar param_1);
+	/* 40EF40 */ void* ScalarDeletingDtor(uint flags);
 	// !DECL 0x0040ef40 END
 };
 

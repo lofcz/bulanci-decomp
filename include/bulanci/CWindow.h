@@ -1,11 +1,17 @@
 #ifndef _C_WINDOW
 #define _C_WINDOW
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CWindow {
+class CWindow : public CDSView {
+protected:
+	bool fillBackground;
+	CDSObject* resource;
 public:
 	CWindow() {}
+	// !DECL 0x00401910 BEGIN
+	~CWindow();
+	// !DECL 0x00401910 END
 	CWindow(uint param_1, uint param_2, uint param_3, uint param_4, uchar param_5) {
 		CWindow_BuildAt(param_1, param_2, param_3, param_4, param_5);
 	}
@@ -38,7 +44,7 @@ public:
 	/* 40C540 */ uchar CWindow_ScalarDeletingDtor_thunk_0040c540(uchar param_1);
 	// !DECL 0x0040c540 END
 	// !DECL 0x0040f120 BEGIN
-	/* 40F120 */ void* CWindow_vDtor(uchar param_1);
+	/* 40F120 */ void* ScalarDeletingDtor(uint flags);
 	// !DECL 0x0040f120 END
 	// !DECL 0x0042c660 BEGIN
 	/* 42C660 */ uint CWindow_FindNextFocusable(char param_1);

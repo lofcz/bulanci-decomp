@@ -49,7 +49,12 @@ uchar CWindow::CWindow_ScalarDeletingDtor_thunk_0040c540(uchar param_1) { STUB_B
 
 // !FUNC 0x0040f120 BEGIN
 /* 40F120-40F13E 0001E */
-void* CWindow::CWindow_vDtor(uchar param_1) { STUB_BODY(); return 0; }
+void* CWindow::ScalarDeletingDtor(uint flags) {
+    this->~CWindow();
+    if (flags & 1)
+        ::operator delete(this);
+    return this;
+}
 // !FUNC 0x0040f120 END
 
 // !FUNC 0x0042c660 BEGIN
