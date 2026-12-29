@@ -1,9 +1,11 @@
 #ifndef _C_BLACK_VIEW
 #define _C_BLACK_VIEW
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CBlackView {
+class CBlackView : public CDSView {
+	uint color;
+	CBlackView();
 public:
 	// !DECL 0x00403520 BEGIN
 	/* 403520 */ uchar* CBlackView_GetClassTable();
@@ -12,7 +14,7 @@ public:
 	/* 404590 */ void OnDraw(void* param_1);
 	// !DECL 0x00404590 END
 	// !DECL 0x00404e00 BEGIN
-	/* 404E00 */ uint* CreateObject();
+	/* 404E00 */ static CBlackView* CreateObject();
 	// !DECL 0x00404e00 END
 };
 
