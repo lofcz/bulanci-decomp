@@ -6,9 +6,8 @@
 
 class CRuch : public CDSView, public IDSUpdated {
 public:
-	virtual CDSClassRegistry* GetInterfaceTypeInfo();
-	virtual CDSObject* GetOwner();
-	virtual void ReleaseObject();
+	virtual CDSObject* GetOwner() { return this; }
+	virtual void ReleaseObject() { delete this; }
 	// !DECL 0x00423c20 BEGIN
 	/* 423C20 */ CRuch();
 	// !DECL 0x00423c20 END

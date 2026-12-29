@@ -13,9 +13,8 @@ class CNumCounter : public CDSView, public IDSUpdated {
     int target[3];
 
 public:
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
-    virtual CDSObject* GetOwner();
-    virtual void ReleaseObject();
+    virtual CDSObject* GetOwner() { return this; }
+    virtual void ReleaseObject() { delete this; }
     // !DECL 0x00427020 BEGIN
     /* 427020 */ void UpdateDigit(int digit, bool* changed);
     // !DECL 0x00427020 END

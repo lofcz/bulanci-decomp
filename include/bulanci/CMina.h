@@ -14,9 +14,8 @@ class CMina : public CAnim, public IDSUpdated {
 
 public:
     CBulanek* GetSource() const { return source; }
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
-    virtual CDSObject* GetOwner();
-    virtual void ReleaseObject();
+    virtual CDSObject* GetOwner() { return this; }
+    virtual void ReleaseObject() { delete this; }
 
     // !DECL 0x00416790 BEGIN
     virtual void OnShow(uchar shown);
