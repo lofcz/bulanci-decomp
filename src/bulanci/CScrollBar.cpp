@@ -370,8 +370,7 @@ int CScrollBar::CScrollBar_SetValue(int requested) {
     if (next != value) {
         value = next;
         Invalidate(0, false);
-        SendEventIfPresent(parent, CDSEventRecord::Notify, CDSEventRecord::ScrollChanged,
-                           reinterpret_cast<uint>(this), 0);
+        SendControlEvent(CDSEventRecord::Notify, CDSEventRecord::ScrollChanged);
     }
     return value;
 }

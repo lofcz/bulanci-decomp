@@ -56,14 +56,13 @@ void CSwitch::Click() {
         player.CurrentTrack() == IdleTrack)
         PlayHoverTrack();
     selected = true;
-    SendEventIfPresent(parent, CDSEventRecord::Broadcast, GameEvent::SwitchPressed,
-                       reinterpret_cast<uint>(this), 0);
+    SendControlEvent(CDSEventRecord::Broadcast, GameEvent::SwitchPressed);
     SendEventIfPresent(parent, CDSEventRecord::Command, command, 0, 0);
 }
 
 void CSwitch::OnEvent(ushort message, uint first, uint second) {
     CDSView::OnEvent(message, first, second);
-    CSwitch* sender = reinterpret_cast<CSwitch*>(first);
+    CSwitch* sender = static_cast<CSwitch*>(EventSender(first));
     if (message == GameEvent::SwitchPressed && sender != this && sender->group == group && selected) {
         selected = false;
         CSwitch_PlayIdleTrack();

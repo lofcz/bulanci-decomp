@@ -129,8 +129,7 @@ void CRadio::Render() {
 void CRadio::SetSelected(uchar index) {
     if (index != selected) {
         selected = index;
-        SendEventIfPresent(parent, CDSEventRecord::Broadcast, GameEvent::RadioChanged,
-                           reinterpret_cast<uint>(this), 0);
+        SendControlEvent(CDSEventRecord::Broadcast, GameEvent::RadioChanged);
         Invalidate(0, false);
     }
 }
@@ -318,14 +317,10 @@ CStaticText::CStaticText(ViewRect area, CDsString text, int charSpacing, int opt
     CStaticText_SetStyle(defaultTextColors, StyleColorCount);
 }
 
-static inline uchar WindowKeyState(int key) {
-    return dsApp->GetKeyState(key);
-}
-
 bool CWindow::CDSView_OnKeyDown(uchar key, bool systemKey) {
     switch (key) {
     case VK_TAB:
-        if (!systemKey && FocusSibling(!(WindowKeyState(VK_SHIFT) & CDSApp::KeyDown)))
+        if (!systemKey && FocusSibling(!(dsApp->GetKeyState(VK_SHIFT) & CDSApp::KeyDown)))
             return true;
         break;
     case VK_ESCAPE:
@@ -336,7 +331,7 @@ bool CWindow::CDSView_OnKeyDown(uchar key, bool systemKey) {
         break;
     }
     bool handled = CDSView::CDSView_OnKeyDown(key, systemKey);
-    if (!handled && key == VK_RETURN && !systemKey && !(WindowKeyState(VK_CONTROL) & CDSApp::AnyKeyDown)) {
+    if (!handled && key == VK_RETURN && !systemKey && !(dsApp->GetKeyState(VK_CONTROL) & CDSApp::AnyKeyDown)) {
         PostEventIfPresent(this, CDSEventRecord::Broadcast, CDSEventRecord::DefaultAction, 0, 0);
         return true;
     }
@@ -549,10 +544,10 @@ void CScroller::ResetScrollSchedulerSlot() {
 void CScroller::OnEvent(ushort eventId, uint sender, uint data) {
     CDSView::OnEvent(eventId, sender, data);
     if (eventId == CDSEventRecord::ScrollChanged) {
-        if (sender == reinterpret_cast<uint>(horizontal)) {
+        if (EventSender(sender) == horizontal) {
             scroll.x = horizontal->Value();
             ResetScrollSchedulerSlot();
-        } else if (sender == reinterpret_cast<uint>(vertical)) {
+        } else if (EventSender(sender) == vertical) {
             scroll.y = vertical->Value();
             ResetScrollSchedulerSlot();
         }
@@ -1132,12 +1127,12 @@ void CEdit::RepositionCaret() {
 
 void CEdit::OnEvent(ushort message, uint first, uint second) {
     CDSView::OnEvent(message, first, second);
-    if (message == CDSEventRecord::FocusGained && first == reinterpret_cast<uint>(this)) {
+    if (message == CDSEventRecord::FocusGained && EventSender(first) == this) {
         showCaret = true;
         insertMode = true;
         MoveCaret(text.Length());
         Scheduler_ResumeSlot(BlinkTimer, EventSlot::Now);
-    } else if (message == CDSEventRecord::FocusLost && first == reinterpret_cast<uint>(this)) {
+    } else if (message == CDSEventRecord::FocusLost && EventSender(first) == this) {
         showCaret = false;
         Scheduler_SuspendSlot(BlinkTimer);
     }
@@ -1155,8 +1150,7 @@ bool CEdit::SetText(CDsString value, bool updateCaret) {
         if (updateCaret)
             RepositionCaret();
         Invalidate(0, false);
-        SendEventIfPresent(parent, CDSEventRecord::Broadcast, GameEvent::TextChanged,
-                           reinterpret_cast<uint>(this), 0);
+        SendControlEvent(CDSEventRecord::Broadcast, GameEvent::TextChanged);
     }
     return true;
 }
