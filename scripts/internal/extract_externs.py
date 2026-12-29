@@ -50,15 +50,15 @@ HEADER = """\
 #define BULANCI_EXTERNS_H
 
 #ifdef __cplusplus
+class CDSCollection;
 class CDSPtrSlotVec;
 class CDSQueue;
-class CDSUpdatedItemRegistry;
 class CDSView;
 extern "C" {
 #else
+typedef struct CDSCollection CDSCollection;
 typedef struct CDSPtrSlotVec CDSPtrSlotVec;
 typedef struct CDSQueue CDSQueue;
-typedef struct CDSUpdatedItemRegistry CDSUpdatedItemRegistry;
 typedef struct CDSView CDSView;
 #endif
 
@@ -88,7 +88,7 @@ DECLARATIONS = {
     "DAT_004b3bd8": "unsigned int DAT_004b3bd8",
     "DAT_004b3bdc": "unsigned int DAT_004b3bdc",
     # Scheduler registry and task count.
-    "DAT_004b7be8": "CDSUpdatedItemRegistry* DAT_004b7be8",
+    "DAT_004b7be8": "CDSCollection* DAT_004b7be8",
     "DAT_004b7bec": "unsigned int DAT_004b7bec",
     # The event queue receives posted records at 42F390.
     "DAT_004b7bf0": "CDSQueue* DAT_004b7bf0",

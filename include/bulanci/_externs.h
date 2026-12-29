@@ -11,15 +11,15 @@
 #define BULANCI_EXTERNS_H
 
 #ifdef __cplusplus
+class CDSCollection;
 class CDSPtrSlotVec;
 class CDSQueue;
-class CDSUpdatedItemRegistry;
 class CDSView;
 extern "C" {
 #else
+typedef struct CDSCollection CDSCollection;
 typedef struct CDSPtrSlotVec CDSPtrSlotVec;
 typedef struct CDSQueue CDSQueue;
-typedef struct CDSUpdatedItemRegistry CDSUpdatedItemRegistry;
 typedef struct CDSView CDSView;
 #endif
 
@@ -491,7 +491,7 @@ extern unsigned int DAT_004b3bdc;
 extern unsigned char DAT_004b3be0;
 extern unsigned char DAT_004b7be0;
 extern unsigned char DAT_004b7be4;
-extern CDSUpdatedItemRegistry* DAT_004b7be8;
+extern CDSCollection* DAT_004b7be8;
 extern unsigned int DAT_004b7bec;
 extern CDSQueue* DAT_004b7bf0;
 extern unsigned char DAT_004b7bf4;
