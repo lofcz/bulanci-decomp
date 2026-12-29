@@ -1,0 +1,253 @@
+"""Compare trusted, synthetic VM programs in VC8 and the supplied PE.
+
+Run python scripts/frida/script_vm.py under Linux with the Wine / Frida
+runtime described in trace_leaf.sh. The input programs live in this file.
+"""
+
+import json
+import os
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+
+
+ROOT = Path(__file__).resolve().parents[2]
+ARGS = [17, -5, 9]
+MARKER = 0x12481632
+ENTRY = 4
+
+
+def word(number):
+    return struct.pack("<i", number)
+
+
+def op(number, *fields):
+    return bytes([number]) + b"".join(fields)
+
+
+def integer(number):
+    return op(0, word(number))
+
+
+def ret(expression):
+    return op(17, expression)
+
+
+def programs():
+    """Yield named cases with an independent result and expected global."""
+    for name, opcode, left, right, expected in [
+        ("constant random interval", 1, -3, -3, -3),
+        ("add", 4, 17, -5, 12),
+        ("subtract", 5, 2, 9, -7),
+        ("multiply", 6, 12, -3, -36),
+        ("truncate signed division", 7, -13, 3, -4),
+        ("minimum", 9, 0, -4, -4),
+        ("maximum", 10, 0, -4, 0),
+        ("logical right shift", 31, -8, 2, 1073741822),
+        ("left shift", 32, 7, 4, 112),
+        ("bitwise and", 33, 13, 6, 4),
+        ("bitwise or", 34, 13, 6, 15),
+    ]:
+        yield name, op(0, ret(op(opcode, integer(left), integer(right)))), expected, -777
+    for upper, lower, value, expected in [(7, 2, 8, 7), (7, 2, -3, 2), (7, 2, 5, 5), (2, 7, 3, 7)]:
+        expression = op(8, integer(upper), integer(lower), integer(value))
+        yield f"clamp {upper} {lower} {value}", op(0, ret(expression)), expected, -777
+    yield "complement", op(0, ret(op(35, integer(7)))), -8, -777
+    yield "negate", op(0, ret(op(36, integer(7)))), -7, -777
+    local = op(3, bytes([0]))
+    store = op(12, bytes([0]), op(16, integer(1)))
+    save = op(11, bytes([0]), op(4, local, op(15)))
+    yield "locals args globals", op(1, store, save, ret(op(2, bytes([0])))), -2, -2
+    # A nested call returns to the outer expression and restores its frame.
+    inner = op(0, ret(op(5, op(16, integer(0)), op(16, integer(1)))))
+    def invoke(address):
+        return op(14, word(address), bytes([2]), integer(19), integer(6))
+
+    def outer(address):
+        save_result = op(12, bytes([1]), invoke(address))
+        return op(2, store, save_result, ret(op(4, op(3, bytes([1])), local)))
+
+    yield "nested call", outer(ENTRY + len(outer(0))) + inner, 8, -777
+    # A nested Run clears the return flag even when the caller set it
+    # immediately before evaluating a return expression.
+    fallback = ret(integer(91))
+    address = ENTRY + 1 + len(ret(invoke(0))) + len(fallback)
+    yield "nested return flag", op(0, ret(invoke(address)), fallback, inner), 91, -777
+    literal = op(27, "Ž🙂Z\0".encode("utf-16le"))
+    yield "UTF-16 length", op(0, ret(op(29, literal))), 4, -777
+    yield "null string", op(0, ret(op(29, integer(0)))), 0, -777
+    yield "character", op(0, ret(op(30, literal, integer(3)))), ord("Z"), -777
+    duplicate = op(12, bytes([0]), op(26, literal))
+    length = op(11, bytes([0]), op(29, local))
+    yield "duplicate and free", op(1, duplicate, length, ret(op(28, local))), 0, 4
+    miss, hit = ret(integer(-1)), ret(integer(1))
+    for code, comparison in enumerate([lambda x, y: x == y, lambda x, y: x < y,
+                                       lambda x, y: x > y, lambda x, y: x <= y,
+                                       lambda x, y: x >= y, lambda x, y: x != y], 18):
+        for a, b in [(-1, -1), (-2, -1), (2, -1)]:
+            branch = op(code, integer(a), integer(b))
+            target = ENTRY + 1 + len(branch) + 4 + len(miss)
+            body = op(0, branch, word(target), miss, hit)
+            yield f"branch {code} {a} {b}", body, 1 if comparison(a, b) else -1, -777
+    jump = op(13, word(ENTRY + 1 + 5 + len(miss)))
+    yield "jump", op(0, jump, miss, hit), 1, -777
+    for key in [5, 17, -1]:
+        switch = op(24, integer(key), bytes([2]))
+        first = ENTRY + 1 + len(switch) + 16 + len(miss)
+        table = word(5) + word(first) + word(17) + word(first + len(hit))
+        body = op(0, switch, table, miss, hit, ret(integer(2)))
+        yield f"switch {key}", body, {5: 1, 17: 2}.get(key, -1), -777
+
+
+def packets():
+    for name, body, result, state in programs():
+        code = word(MARKER) + body
+        data = struct.pack("<III", len(code), 1, 1) + code + word(ENTRY)
+        if len(data) > 512:
+            raise ValueError(f"{name} exceeds test packet size")
+        yield name, data, [0, 0, result, state, MARKER]
+
+
+def native(work, cases):
+    import match_leaf as leaf
+    lines = ["int arguments[] = {" + ",".join(map(str, ARGS)) + "};", "const TestCase cases[] = {"]
+    for _, data, _ in cases:
+        lines.append("{%d, {%s}}," % (len(data), ",".join(map(str, data))))
+    (work / "vm_cases.h").write_text("\n".join(lines + ["};"]))
+    source = work / "script_vm.cpp"
+    shutil.copyfile(Path(__file__).with_suffix(".cpp"), source)
+    objects = []
+    engine = ROOT / "src/bulanci"
+    for unit in (source, engine / "CDSScript.cpp", engine / "CDSEasyMemStream.cpp",
+                 engine / "IDSStream.cpp", engine / "CDSClassRegistry.cpp"):
+        output = work / (unit.stem + ".obj")
+        output.write_bytes(leaf.compile_unit(unit))
+        objects.append(leaf.winpath(output))
+    vc = leaf.MAIN_REPO_ROOT / "tools/msvc8"
+    exe = work / "script_vm.exe"
+    subprocess.run(["wine", str(vc / "Bin/link.exe"), "/nologo", "/opt:ref",
+                    "/subsystem:console", "/libpath:" + leaf.winpath(vc / "Lib"),
+                    "/out:" + leaf.winpath(exe), *objects,
+                    "kernel32.lib", leaf.winpath(vc / "PlatformSDK/Lib/User32.Lib")], cwd=work, check=True)
+    result = subprocess.check_output(["wine", str(exe)], cwd=work, timeout=30)
+    return [list(map(int, row.split())) for row in result.splitlines()]
+
+
+AGENT = """
+const {inputs, args} = OPTIONS;
+if (Process.arch !== 'ia32') throw Error('expected x86');
+const at = va => Process.mainModule.base.add(va - 0x400000);
+function method(va, ret, ...parameters) {
+    return new NativeFunction(at(va), ret, ['pointer', ...parameters],
+                              {abi: 'thiscall', traps: 'none'});
+}
+const init = method(0x438390, 'void');
+const dispose = method(0x438400, 'void');
+const deserialize = method(0x438e40, 'void', 'pointer');
+const setGlobal = method(0x4382f0, 'void', 'int', 'int');
+const getGlobal = method(0x4382e0, 'int', 'int');
+const read = method(0x438350, 'int');
+const invoke = method(0x438c40, 'int', 'int', 'int', 'pointer');
+const open = method(0x409170, 'void', 'int', 'int');
+const buffer = method(0x430a70, 'pointer');
+const resize = method(0x4309f0, 'void', 'int64');
+const tell = method(0x409230, 'int64');
+const close = method(0x409270, 'void');
+function run(input) {
+    const stream = Memory.alloc(0x2c);
+    const script = Memory.alloc(0x430);
+    const values = Memory.alloc(args.length * 4);
+    args.forEach((value, i) => values.add(i * 4).writeS32(value));
+    open(stream, input.length, 0);
+    try {
+        buffer(stream).writeByteArray(input);
+        const idsStream = stream.add(12);
+        resize(idsStream, int64(input.length));
+        init(script);
+        try {
+            deserialize(script.add(4), idsStream);
+            if (tell(idsStream).toNumber() !== input.length) throw Error('stream cursor mismatch');
+            setGlobal(script, 0, -777);
+            return [invoke(script, -1, 0, NULL), invoke(script, 1, 0, NULL),
+                    invoke(script, 0, args.length, values), getGlobal(script, 0), read(script)];
+        } finally { dispose(script); }
+    } finally { close(stream); }
+}
+// Wait for normal game startup to initialize its heap and type registry.
+let started = false;
+Interceptor.attach(at(0x438b30), {onEnter() {
+    if (started) return;
+    started = true;
+    send(inputs.map(run));
+}});
+Interceptor.flush();
+"""
+
+
+def original(exe):
+    import frida
+    import hashlib
+    if hashlib.sha256(exe.read_bytes()).hexdigest() != "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39":
+        raise ValueError("unexpected executable")
+    options = dict(inputs=[list(data) for _, data, _ in packets()], args=ARGS)
+    done = threading.Event()
+    events = []
+
+    def observe(event, data):
+        events.append(event)
+        done.set()
+
+    pid = frida.spawn([str(exe)], cwd=str(exe.parent))
+    try:
+        session = frida.attach(pid)
+        session.on("detached", lambda *_: done.set())
+        agent = session.create_script(AGENT.replace("OPTIONS", json.dumps(options)))
+        agent.on("message", observe)
+        agent.load()
+        if not done.is_set():
+            frida.resume(pid)
+            done.wait(30)
+        if not events or events[0]["type"] != "send":
+            raise RuntimeError(events or "no VM call observed")
+        print(json.dumps(events[0]["payload"]))
+    finally:
+        try:
+            frida.kill(pid)
+        except frida.ProcessNotFoundError:
+            pass
+
+
+def reference(work):
+    import match_leaf as leaf
+    runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))
+    env = dict(os.environ, WINEPREFIX=str(runtime / "wine"), LIBGL_ALWAYS_SOFTWARE="1")
+    exe = work / "bulanci.exe"
+    exe.write_bytes(leaf.reference_image())
+    command = ["flock", "-o", str(runtime / "trace.lock"), "xvfb-run", "-a", "-s",
+               "-screen 0 1024x768x16", "wine", str(runtime / "python.exe"),
+               leaf.winpath(Path(__file__)), "--original", leaf.winpath(exe)]
+    return json.loads(subprocess.check_output(command, env=env))
+
+
+def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--original":
+        original(Path(sys.argv[2]))
+        return
+    sys.path.insert(0, str(ROOT / "scripts"))
+    os.environ.setdefault("WINEDEBUG", "-all")
+    cases = list(packets())
+    with tempfile.TemporaryDirectory() as tmp:
+        rebuilt = native(Path(tmp), cases)
+        observed = reference(Path(tmp))
+    for (name, _, expected), actual, retail in zip(cases, rebuilt, observed, strict=True):
+        if actual != retail or retail != expected:
+            raise RuntimeError(f"{name} expected {expected}, retail {retail}, rebuilt {actual}")
+    print(f"{len(cases)} programs agree in VC8 and the reference PE")
+
+
+if __name__ == "__main__":
+    main()
