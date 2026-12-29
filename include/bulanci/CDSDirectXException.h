@@ -13,7 +13,7 @@ private:
     Context context;
     HRESULT result;
 
-    static bool IsKnownContext(uint subsystem) {
+    static bool IsKnownContext(Context subsystem) {
         switch (subsystem) {
         case DirectDraw: return true;
         case DirectSound: return true;
@@ -27,11 +27,11 @@ private:
         : CDSException(DirectXError, GameText::DirectXError, true), context(subsystem), result(hr) {}
 public:
     virtual CDSObject* GetOwner() { return this; }
-    static const wchar_t* LookupHresultName(int result);
-    static const wchar_t* ResolveMessage(uint context, uint result);
+    static const wchar_t* LookupHResultName(HRESULT result);
+    static const wchar_t* ResolveMessage(Context context, HRESULT result);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual const wchar_t* FormatMessage(const wchar_t* format);
-    static void ThrowFromHResult(uint context, uint result);
+    static void ThrowFromHResult(Context context, HRESULT result);
     static void* __cdecl CreateObject();
 };
 

@@ -1,3 +1,4 @@
+#include "CDSDirectXException.h"
 #include "CDSStaticTexts.h"
 #include "CDSClassRegistry.h"
 #include "DirectPlayErrors.h"
@@ -198,11 +199,9 @@ DirectXError directPlayErrors[] = {
     {DPERR_USERCANCEL, L"DPERR_USERCANCEL"},
 };
 
-#include "CDSDirectXException.h"
-
 ClassRegEntry CDSDirectXException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
 
-const wchar_t* CDSDirectXException::LookupHresultName(int result) {
+const wchar_t* CDSDirectXException::LookupHResultName(HRESULT result) {
     int count = _countof(directPlayErrors);
     while (count) {
         --count;
@@ -212,13 +211,13 @@ const wchar_t* CDSDirectXException::LookupHresultName(int result) {
     return 0;
 }
 
-const wchar_t* CDSDirectXException::ResolveMessage(uint context, uint result) {
+const wchar_t* CDSDirectXException::ResolveMessage(Context context, HRESULT result) {
     if (IsKnownContext(context)) {
-        const wchar_t* name = LookupHresultName(result);
+        const wchar_t* name = LookupHResultName(result);
         if (name)
             return name;
     }
-    return gameTexts[GameText::UnknownError];
+    return gameTexts[GameText::CatastrophicFailure];
 }
 
 ClassRegEntry* CDSDirectXException::GetObjectClassTable() {
@@ -242,8 +241,8 @@ const wchar_t* CDSDirectXException::FormatMessage(const wchar_t* format) {
     return message.c_str();
 }
 
-void CDSDirectXException::ThrowFromHResult(uint context, uint result) {
-    CDSDirectXException* error = new CDSDirectXException(static_cast<Context>(context), result);
+void CDSDirectXException::ThrowFromHResult(Context context, HRESULT result) {
+    CDSDirectXException* error = new CDSDirectXException(context, result);
     throw error;
 }
 

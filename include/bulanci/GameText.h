@@ -22,7 +22,7 @@ namespace GameText {
         ResourceFileNotFound = 17,
         RegistrationFailed = 18,
         UnregistrationFailed = 19,
-        UnknownError = 20,
+        CatastrophicFailure = 20,
         DirectDraw = 21,
         DirectSound = 22,
         DirectPlay = 23,

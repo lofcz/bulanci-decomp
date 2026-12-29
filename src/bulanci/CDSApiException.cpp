@@ -17,7 +17,7 @@ void CDSApiException::ThrowLastError() {
     throw exception;
 }
 
-void CDSApiException::ThrowFromWin32(uint code) {
+void CDSApiException::ThrowFromWin32(DWORD code) {
     CDSApiException* exception = new CDSApiException(code);
     throw exception;
 }

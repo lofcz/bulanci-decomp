@@ -21,7 +21,7 @@ public:
 
     virtual const wchar_t* FormatMessage(const wchar_t* format);
     static void ThrowLastError();
-    static void ThrowFromWin32(uint code);
+    static void ThrowFromWin32(DWORD code);
 };
 
 STATIC_ASSERT(sizeof(CDSApiException) == 0x44);
