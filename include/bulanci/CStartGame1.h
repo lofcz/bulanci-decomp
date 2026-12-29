@@ -21,7 +21,7 @@ public:
 	/* 40AE30 */ uchar CStartGame1_OnRadioChange(short param_1, void* param_2, uint param_3);
 	// !DECL 0x0040ae30 END
 	// !DECL 0x0040ae90 BEGIN
-	/* 40AE90 */ void CStartGame1_OnEvent(ushort message, uint first, uint second);
+	/* 40AE90 */ virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
 	// !DECL 0x0040ae90 END
 	// !DECL 0x0040c650 BEGIN
 	/* 40C650 */ uchar CStartGame1_BuildUi(uchar param_1);
@@ -30,7 +30,7 @@ public:
 	/* 40F400 */ void* CStartGame1_ctor(void* param_1);
 	// !DECL 0x0040f400 END
 	// !DECL 0x0040f4b0 BEGIN
-	/* 40F4B0 */ uchar* CStartGame1_GetSingleton();
+	/* 40F4B0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040f4b0 END
 	// !DECL 0x0040f4c0 BEGIN
 	/* 40F4C0 */ uchar CStartGame1_ScalarDeletingDtor_thunk_Sub10(uchar param_1);

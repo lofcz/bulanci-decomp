@@ -12,8 +12,8 @@ void* CExitDlg::CExitDlg_ctor(void* param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00411de0 BEGIN
 /* 411DE0-411DE6 00006 */
-uchar* CExitDlg::CExitDlg_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b3654);
+char** CExitDlg::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3654);
 }
 // !FUNC 0x00411de0 END
 

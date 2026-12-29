@@ -35,11 +35,11 @@ uchar CStartGame1::CStartGame1_OnRadioChange(short param_1, void* param_2, uint 
 
 // !FUNC 0x0040ae90 BEGIN
 /* 40AE90-40AECB 0003B */
-void CStartGame1::CStartGame1_OnEvent(ushort message, uint first, uint second) {
+void CStartGame1::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
     if (message == 0xcf)
         _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(parent), 0x100, 0xcf, 0, 0);
     else
-        CDSApp_RouteSyntheticCloseEvent(message, first, second);
+        CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
 }
 // !FUNC 0x0040ae90 END
 
@@ -55,8 +55,8 @@ void* CStartGame1::CStartGame1_ctor(void* param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0040f4b0 BEGIN
 /* 40F4B0-40F4B6 00006 */
-uchar* CStartGame1::CStartGame1_GetSingleton() {
-    return reinterpret_cast<uchar*>(&DAT_004b3538);
+char** CStartGame1::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3538);
 }
 // !FUNC 0x0040f4b0 END
 
