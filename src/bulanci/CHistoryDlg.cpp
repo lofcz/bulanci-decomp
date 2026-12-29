@@ -2,17 +2,13 @@
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "CDSStrmResInfo.h"
-#include "CIcon.h"
 #include "CHistoryView.h"
 #include "GameEvent.h"
 
 using namespace PageNavigation;
 
 void CHistoryDlg::LoadHistoryPage(int index) {
-    if (index < 0)
-        index = 0;
-    if (index >= pages.Count())
-        index = pages.Count() - 1;
+    index = pages.ClampIndex(index);
     if (index == pageIndex)
         return;
 
@@ -34,16 +30,11 @@ void CHistoryDlg::LoadHistoryPage(int index) {
         AddChild(pageView, navigation[First]);
     }
 
-    for (int i = ButtonCount; i; )
-        navigation[--i]->Disable();
-    if (pageIndex > 0) {
-        navigation[First]->Enable();
-        navigation[Previous]->Enable();
-    }
-    if (pageIndex >= 0 && pageIndex + 1 < pages.Count()) {
-        navigation[Next]->Enable();
-        navigation[Last]->Enable();
-    }
+    navigation.DisableAll();
+    if (pageIndex > 0)
+        navigation.EnableBack();
+    if (pageIndex >= 0 && pageIndex + 1 < pages.Count())
+        navigation.EnableForward();
 }
 
 void CHistoryDlg::OnCommand(ushort message, uint first, uint second) {
@@ -76,18 +67,14 @@ CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
         pages.AddIfPage(info);
     }
 
-    navigation[First] = new CIcon(
-        CDSImage::Point(39, ButtonY), GameEvent::FirstPage, firstPageImages);
-    AddChild(navigation[First]);
-    navigation[Previous] = new CIcon(
-        CDSImage::Point(56, ButtonY), GameEvent::PreviousPage, previousPageImages);
-    AddChild(navigation[Previous]);
-    navigation[Next] = new CIcon(
-        CDSImage::Point(72, ButtonY), GameEvent::NextPage, nextPageImages);
-    AddChild(navigation[Next]);
-    navigation[Last] = new CIcon(
-        CDSImage::Point(91, ButtonY), GameEvent::LastPage, lastPageImages);
-    AddChild(navigation[Last]);
+    navigation.Add(this, First, new CIcon(
+        CDSImage::Point(FirstX, ButtonY), GameEvent::FirstPage, firstPageImages));
+    navigation.Add(this, Previous, new CIcon(
+        CDSImage::Point(PreviousX, ButtonY), GameEvent::PreviousPage, previousPageImages));
+    navigation.Add(this, Next, new CIcon(
+        CDSImage::Point(NextX, ButtonY), GameEvent::NextPage, nextPageImages));
+    navigation.Add(this, Last, new CIcon(
+        CDSImage::Point(LastX, ButtonY), GameEvent::LastPage, lastPageImages));
 }
 
 ClassRegEntry* CHistoryDlg::GetObjectClassTable() {

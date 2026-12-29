@@ -9,7 +9,7 @@ class CHelpDlg : public CWindow {
     int pageIndex;
     CHelpView* pageView;
     CDSReference<CHelpScript> script;
-    CIcon* navigation[PageNavigation::ButtonCount];
+    PageNavigation::Buttons navigation;
 public:
     enum { ClassId = 0x818 };
     static ClassRegEntry classInfo;

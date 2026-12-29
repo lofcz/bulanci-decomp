@@ -4,6 +4,7 @@
 #include "CDSResInfo.h"
 #include "IDSStorage.h"
 #include "GameResource.h"
+#include "CIcon.h"
 
 namespace PageNavigation {
     template<class Script>
@@ -12,6 +13,14 @@ namespace PageNavigation {
 
     public:
         int Count() const { return keys.size; }
+
+        int ClampIndex(int index) const {
+            if (index < 0)
+                index = 0;
+            if (index >= Count())
+                index = Count() - 1;
+            return index;
+        }
 
         void AddIfPage(const CDSResInfo* info) {
             if (info->GetType() == Script::ClassId)
@@ -24,7 +33,35 @@ namespace PageNavigation {
     };
 
     enum Button { First, Previous, Next, Last, ButtonCount };
-    enum { NoPage = -1, ButtonY = 480, BuildPage = 0 };
+    enum { NoPage = -1, BuildPage = 0 };
+    enum { FirstX = 39, PreviousX = 56, NextX = 72, LastX = 91, ButtonY = 480 };
+
+    class Buttons {
+        CIcon* icons[ButtonCount];
+
+    public:
+        CIcon* operator[](Button button) const { return icons[button]; }
+
+        void Add(CDSView* parent, Button button, CIcon* icon) {
+            icons[button] = icon;
+            parent->AddChild(icon);
+        }
+
+        void DisableAll() {
+            for (int i = ButtonCount; i; )
+                icons[--i]->Disable();
+        }
+
+        void EnableBack() {
+            icons[First]->Enable();
+            icons[Previous]->Enable();
+        }
+
+        void EnableForward() {
+            icons[Next]->Enable();
+            icons[Last]->Enable();
+        }
+    };
 }
 
 static const uint firstPageImages[] = {

@@ -9,7 +9,7 @@ class CHistoryDlg : public CWindow {
     int pageIndex;
     CHistoryView* pageView;
     CDSReference<CHistoryScript> script;
-    CIcon* navigation[PageNavigation::ButtonCount];
+    PageNavigation::Buttons navigation;
 public:
     enum { ClassId = 0x803 };
     static ClassRegEntry classInfo;
