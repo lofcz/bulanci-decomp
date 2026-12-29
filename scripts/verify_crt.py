@@ -128,13 +128,11 @@ def verify_contribution_order(ordered):
             last[sec.name] = position
 
 
-def verify_all(reserved=(), *, records=None):
-    """Return unique archived sections. Exclude whole sections touching prior credit."""
+def linked_sections(*, records=None, imports=None):
+    """Resolve the selected archive members without requiring a reference image."""
     raw = LIBRARY.read_bytes()
     require(hashlib.sha256(raw).hexdigest() == LIBRARY_SHA256, "unexpected libcmt.lib")
     members = archive_members(raw)
-    pe = PEReader(leaf.reference_image())
-    imports = import_names(pe)
     parsed = {}
     bases = {}
     externals = {}
@@ -177,9 +175,7 @@ def verify_all(reserved=(), *, records=None):
                         "conflicting definition " + sym.name)
         pending.append((va, sec, row))
 
-    prior = sorted((address(r["va"]), r["size"]) for r in reserved)
-    cursor = end = excluded = relocations = 0
-    sections = []
+    end = 0
     pending.sort(key=lambda p: p[0])
     for va, sec, row in pending:
         member = row["member"]
@@ -189,9 +185,6 @@ def verify_all(reserved=(), *, records=None):
             require((member, sec.associative) in bases, "missing associative parent")
         code = bool(sec.flags & 0x20)
         require(code == sec.name.startswith(".text"), "invalid code flags")
-        # A writable initializer can also occur verbatim in read-only tables.
-        require(any(lo <= va and end <= hi and (flags ^ sec.flags) & 0xe0000000 == 0
-                    for lo, hi, _, flags in pe.sections), "wrong CRT section permissions")
         data = bytearray(sec.data)
         used = set()
         previous = 0
@@ -206,7 +199,7 @@ def verify_all(reserved=(), *, records=None):
                 require(sym.name in row["bindings"], "missing binding " + sym.name)
                 target = address(row["bindings"][sym.name])
                 used.add(sym.name)
-                if sym.name.startswith("__imp__"):
+                if imports is not None and sym.name.startswith("__imp__"):
                     name = sym.name[len("__imp__"):].split("@")[0]
                     require(imports.get(target) == name, "wrong import slot " + sym.name)
             if sym.section > 0:
@@ -218,6 +211,27 @@ def verify_all(reserved=(), *, records=None):
                         "inconsistent external " + sym.name)
             leaf.relocate(data, va, rel.offset, rel.type, target)
         require(used == set(row["bindings"]), "unused CRT binding")
+        yield va, bytes(data), sec, row
+    verify_contribution_order(pending)
+    # Each zero sentinel is placed by a DIR32 in its own initsect.obj caller.
+    for _, sec, row in pending:
+        if sec.name in RTC_BOUNDARIES:
+            require((row["member"], sec.index) in referenced, "unreferenced RTC boundary")
+
+
+def verify_all(reserved=(), *, records=None):
+    """Return unique archived sections. Exclude whole sections touching prior credit."""
+    pe = PEReader(leaf.reference_image())
+    prior = sorted((address(r["va"]), r["size"]) for r in reserved)
+    cursor = excluded = relocations = 0
+    sections = []
+    for va, data, sec, row in linked_sections(records=records, imports=import_names(pe)):
+        member = row["member"]
+        end = va + sec.size
+        code = bool(sec.flags & 0x20)
+        # A writable initializer can also occur verbatim in read-only tables.
+        require(any(lo <= va and end <= hi and (flags ^ sec.flags) & 0xe0000000 == 0
+                    for lo, hi, _, flags in pe.sections), "wrong CRT section permissions")
         require(data == pe.read(va, sec.size, code), f"CRT mismatch at {va:#x} in {member}")
         while cursor < len(prior) and prior[cursor][0] + prior[cursor][1] <= va:
             cursor += 1
@@ -227,11 +241,6 @@ def verify_all(reserved=(), *, records=None):
         relocations += len(sec.relocations)
         sections.append(dict(va=va, size=sec.size, symbol=row["symbol"], member=member,
                              symbol_offset=row.get("symbol_offset", 0), kind="code" if code else "data"))
-    verify_contribution_order(pending)
-    # Each zero sentinel is placed by a DIR32 in its own initsect.obj caller.
-    for _, sec, row in pending:
-        if sec.name in RTC_BOUNDARIES:
-            require((row["member"], sec.index) in referenced, "unreferenced RTC boundary")
     counts = {kind: [s["size"] for s in sections if s["kind"] == kind]
               for kind in ("code", "data")}
     return {
