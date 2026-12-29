@@ -139,3 +139,31 @@ void CDSQueue::DispatchOneEvent() {
     }
 }
 // !FUNC 0x0042f460 END
+
+int IDSEventHandler::handlerCount;
+
+// !FUNC 0x0042f640 BEGIN
+/* 42F640-42F690 00050 */
+IDSEventHandler::IDSEventHandler() : eventMask(0) {
+    if (!handlerCount++) {
+        DAT_004b7bf0 = new CDSQueue;
+        DAT_004b7bf0->Init(256);
+    }
+}
+// !FUNC 0x0042f640 END
+
+// !FUNC 0x0042f690 BEGIN
+/* 42F690-42F6F0 00060 */
+IDSEventHandler::~IDSEventHandler() {
+    int remaining = DAT_004b7bf0->GetCount();
+    while (remaining) {
+        CDSEventRecord* event = DAT_004b7bf0->Peek(--remaining);
+        if (event->target == this)
+            event->target = 0;
+    }
+    if (--handlerCount == 0) {
+        delete DAT_004b7bf0;
+        DAT_004b7bf0 = 0;
+    }
+}
+// !FUNC 0x0042f690 END
