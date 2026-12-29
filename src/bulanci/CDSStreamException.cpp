@@ -1,12 +1,22 @@
 #include "CDSStreamException.h"
+#include "CDSClassRegistry.h"
 #include "IDSStream.h"
 
 extern "C" __declspec(dllimport) DWORD __stdcall GetLastError();
 
+// !FUNC 0x0047ca10 BEGIN
+ClassRegEntry streamExceptionClass(0x7, &DAT_004b81c0,
+    CDSStreamException::CreateObject);
+// !FUNC 0x0047ca10 END
+
+// !FUNC 0x0047e770 BEGIN
+// Compiler-generated cleanup for streamExceptionClass.
+// !FUNC 0x0047e770 END
+
 // !FUNC 0x0042ffe0 BEGIN
 /* 42FFE0-42FFE6 00006 */
 char** CDSStreamException::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7ce8);
+    return reinterpret_cast<char**>(&streamExceptionClass);
 }
 // !FUNC 0x0042ffe0 END
 
@@ -44,7 +54,7 @@ const wchar_t* CDSStreamException::FormatMessage(const wchar_t* format) {
 // !FUNC 0x00430360 END
 
 // !FUNC 0x00430a90 BEGIN
-CDSStreamException* CDSStreamException::CDSStreamException_AllocateDefault() {
+void* CDSStreamException::CreateObject() {
     return new CDSStreamException;
 }
 // !FUNC 0x00430a90 END
