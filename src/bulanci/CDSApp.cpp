@@ -8,6 +8,8 @@
 #include "CDSDirectXException.h"
 #include "CDSClassRegistry.h"
 #include "CDSFileStream.h"
+#include "CDSRasterBlit.h"
+#include <limits.h>
 #include <string.h>
 #include <new>
 
@@ -106,7 +108,7 @@ void* alphaBlendTable;
 ClassRegEntry dsAppClass(CDSApp::ClassId, &viewClass, CDSApp::CreateObject);
 
 int CDSApp::AppMain(HINSTANCE instance, const wchar_t* commandLine, ClassRegEntry* appClass) {
-    CoInitialize(0);
+    CoInitialize(NULL);
     CDsString appName;
     try {
         appClass->factory();
@@ -121,13 +123,14 @@ int CDSApp::AppMain(HINSTANCE instance, const wchar_t* commandLine, ClassRegEntr
         try {
             CDsString path;
             path.Format(L"%s.txt", appName.Data());
-            CDSFileStream stream(path, 10);
+            CDSFileStream stream(path, IDSStream::Write | IDSStream::Truncate);
             stream.WriteLine(message, appLineBreak);
         } catch (CDSException* nested) {
             nested->ReleaseObject();
         }
         if (dsApp) {
-            MessageBoxW(mainWindow, message, appName.Data() ? appName.Data() : emptyAppText, 0x2010);
+            MessageBoxW(mainWindow, message, appName.Data() ? appName.Data() : emptyAppText,
+                        MB_TASKMODAL | MB_ICONERROR);
             dsApp->ReleaseObject();
         }
         error->ReleaseObject();
@@ -215,14 +218,14 @@ ClassRegEntry* CDSApp::GetObjectClassTable() {
 
 CDSApp::~CDSApp() {
     try {
-        BulanciRegistry::Key key(0x80000002, registryPath, 0xf003f);
+        BulanciRegistry::Key key(HKEY_LOCAL_MACHINE, registryPath, KEY_ALL_ACCESS);
         key.WriteDword(windowedValueName, windowed);
     } catch (CDSException* error) {
         error->ReleaseObject();
     }
     CDSApp_FreeAlphaBlendLut();
-    mouseOverView = 0;
-    dsApp = 0;
+    mouseOverView = NULL;
+    dsApp = NULL;
 }
 
 void CDSApp::ReleaseObject() {
@@ -249,7 +252,7 @@ void CDSApp::ReleaseResourceIndexSlots() {
             if (registeredResources.entries[i]) {
                 CDSObject* resource = static_cast<CDSObject*>(registeredResources.entries[i]);
                 resource->ReleaseObject();
-                registeredResources.entries[i] = 0;
+                registeredResources.entries[i] = NULL;
             }
         }
         registeredResources.CDSPtrSlotVec_Resize(0);
@@ -262,7 +265,7 @@ void CDSApp::CDSApp_FillPCMWaveFormat(tWAVEFORMATEX* format, ushort channels, ui
     format->nChannels = channels;
     format->nSamplesPerSec = rate;
     format->wBitsPerSample = bits;
-    format->nBlockAlign = static_cast<WORD>(channels * bits / 8);
+    format->nBlockAlign = static_cast<WORD>(channels * bits / CHAR_BIT);
     format->nAvgBytesPerSec = rate * format->nBlockAlign;
     format->cbSize = 0;
 }
@@ -270,7 +273,7 @@ void CDSApp::CDSApp_FillPCMWaveFormat(tWAVEFORMATEX* format, ushort channels, ui
 void CDSApp::CDSApp_FreeAlphaBlendLut() {
     if (alphaBlendTable) {
         dsAllocator.Free(alphaBlendTable);
-        alphaBlendTable = 0;
+        alphaBlendTable = NULL;
     }
 }
 
@@ -282,27 +285,27 @@ uchar CDSApp::CDSApp_RestoreLostSurfaces() {
 
 CDSApp::CDSApp(const wchar_t* name, const wchar_t* registryKey)
     : applicationName(name), registryPath(registryKey), displayBounds(0, 0, 0, 0) {
-    appInstance = 0;
-    mainWindow = 0;
-    directDraw = 0;
-    primarySurface = 0;
+    appInstance = NULL;
+    mainWindow = NULL;
+    directDraw = NULL;
+    primarySurface = NULL;
     dsApp = this;
     mouseOverView = this;
     active = true;
     flushDirtyRects = true;
     windowed = false;
-    unknown278 = 0;
+    reserved = 0;
     mouseIndex = 0;
     memset(keyState, 0, sizeof(keyState));
     viewFlags |= MouseOver;
-    options |= 0x43;
-    displayFormat = 7;
-    requestedFormat = 7;
-    EnableEvents(0x77f);
+    EnableOptions(AppOptions);
+    displayFormat = CDSRasterBlit::InvalidFormat;
+    requestedFormat = CDSRasterBlit::InvalidFormat;
+    EnableEvents(CDSEventRecord::AllEvents);
     InitAlphaBlendLut();
     try {
         BulanciRegistry::Key key;
-        key.Open(0x80000002, registryPath, 0x20019);
+        key.Open(HKEY_LOCAL_MACHINE, registryPath, KEY_READ);
         windowed = key.ReadDword(windowedValueName) != 0;
     } catch (CDSException* error) {
         error->ReleaseObject();
@@ -378,9 +381,9 @@ void CDSApp::ReleaseSurfaces() {
     backBuffer.ReleaseSurface();
     if (primarySurface)
         primarySurface->Release();
-    primarySurface = 0;
-    displayFormat = 7;
-    requestedFormat = 7;
+    primarySurface = NULL;
+    displayFormat = CDSRasterBlit::InvalidFormat;
+    requestedFormat = CDSRasterBlit::InvalidFormat;
 }
 
 void CDSApp::OnActivateApp(bool activate) {
@@ -431,11 +434,9 @@ bool CDSApp::CDSView_OnKeyDown(uchar key, bool systemKey) {
 }
 
 bool CDSApp::HandleBlitResult(HRESULT result) {
-    if (result >= 0)
+    if (SUCCEEDED(result))
         return false;
-    const HRESULT stillDrawing = 0x8876021c;
-    const HRESULT surfaceLost = 0x887601c2;
-    if (result != stillDrawing && result == surfaceLost && !CDSApp_RestoreLostSurfaces())
+    if (result != DDERR_WASSTILLDRAWING && result == DDERR_SURFACELOST && !CDSApp_RestoreLostSurfaces())
         Invalidate(&bounds, true);
     return true;
 }
@@ -470,10 +471,9 @@ void CDSApp::FlushDirtyRects() {
         for (int i = dirtyRects.count; i; )
             QueueDirtyRect(&dirtyRects.entries[--i]);
         dirtyRects.count = 0;
-        const DWORD wait = 0x1000000;
         if (windowed) {
             HRESULT result = primarySurface->Blt(
-                &displayBounds, backBuffer.GetSurface(), 0, wait, 0);
+                &displayBounds, backBuffer.GetSurface(), NULL, DDBLT_WAIT, NULL);
             if (HandleBlitResult(result))
                 return;
             pendingRects.count = 0;
@@ -485,7 +485,7 @@ void CDSApp::FlushDirtyRects() {
                 CDSRect& area = pendingRects.entries[--i];
                 if (!area.IsEmpty()) {
                     HRESULT result = primarySurface->Blt(
-                        &area, backBuffer.GetSurface(), &area, wait, 0);
+                        &area, backBuffer.GetSurface(), &area, DDBLT_WAIT, NULL);
                     if (HandleBlitResult(result))
                         return;
                     area.right = area.left;
@@ -576,7 +576,7 @@ void CDSApp::AssignResourceIndexSlot(int index, CDSObject* resource) {
     if (count <= index) {
         registeredResources.CDSPtrSlotVec_Resize(index + 1);
         for (int i = count; i <= index; ++i)
-            registeredResources.entries[i] = 0;
+            registeredResources.entries[i] = NULL;
     }
     if (registeredResources.entries[index])
         CDSSimpleException::CDSSimpleException_Throw(CDSException::RegistrationFailed, GameText::RegistrationFailed);
@@ -685,24 +685,26 @@ void CDSApp::InitAlphaBlendLut() {
 
 void CDSApp::InitDirectDraw() {
     if (windowed) {
-        uint desktopWidth = GetSystemMetrics(0);
-        uint desktopHeight = GetSystemMetrics(1);
-        uint width = bounds.right - bounds.left;
-        uint height = bounds.bottom - bounds.top;
+        uint desktopWidth = GetSystemMetrics(SM_CXSCREEN);
+        uint desktopHeight = GetSystemMetrics(SM_CYSCREEN);
+        uint width = Width();
+        uint height = Height();
         if (desktopWidth < width || desktopHeight < height)
-            CDSDirectXException::CDSDirectXException_ThrowFromHresult(0, 0x88760078);
-        SetWindowPos(mainWindow, reinterpret_cast<HWND>(-2),
-            (desktopWidth - width) / 2, (desktopHeight - height) / 2, width, height, 0x40);
+            CDSDirectXException::CDSDirectXException_ThrowFromHresult(
+                CDSDirectXException::DirectDraw, DDERR_INVALIDMODE);
+        SetWindowPos(mainWindow, HWND_NOTOPMOST,
+            (desktopWidth - width) / 2, (desktopHeight - height) / 2, width, height, SWP_SHOWWINDOW);
     }
-    HRESULT result = DirectDrawCreate(0, &directDraw, 0);
-    if (result >= 0) {
+    HRESULT result = DirectDrawCreate(NULL, &directDraw, NULL);
+    if (SUCCEEDED(result)) {
         if (windowed)
-            result = directDraw->vtable->SetCooperativeLevel(directDraw, mainWindow, 8);
+            result = directDraw->vtable->SetCooperativeLevel(directDraw, mainWindow, DDSCL_NORMAL);
         else
-            result = directDraw->vtable->SetCooperativeLevel(directDraw, mainWindow, 0x11);
+            result = directDraw->vtable->SetCooperativeLevel(
+                directDraw, mainWindow, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN);
     }
-    if (result < 0)
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(0, result);
+    if (FAILED(result))
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectDraw, result);
 }
 
 void CDSApp::UpdateDisplayBounds() {
@@ -719,22 +721,22 @@ DrawSurface* CDSApp::CreateSurface(int width, int height, int caps) {
     DrawSurfaceDesc desc;
     memset(&desc, 0, sizeof(desc));
     desc.size = sizeof(desc);
-    if (width != -1) {
+    if (width != SurfaceDefault) {
         desc.flags |= DDSD_WIDTH;
         desc.width = width;
     }
-    if (height != -1) {
+    if (height != SurfaceDefault) {
         desc.flags |= DDSD_HEIGHT;
         desc.height = height;
     }
-    if (caps != -1) {
+    if (caps != SurfaceDefault) {
         desc.flags |= DDSD_CAPS;
         desc.caps = caps;
     }
-    DrawSurface* surface = 0;
-    HRESULT result = directDraw->vtable->CreateSurface(directDraw, &desc, &surface, 0);
-    if (result < 0)
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(0, result);
+    DrawSurface* surface = NULL;
+    HRESULT result = directDraw->vtable->CreateSurface(directDraw, &desc, &surface, NULL);
+    if (FAILED(result))
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectDraw, result);
     return surface;
 }
 
@@ -742,7 +744,7 @@ void CDSApp::ReleaseDirectDraw() {
     ReleaseSurfaces();
     if (directDraw) {
         directDraw->vtable->Release(directDraw);
-        directDraw = 0;
+        directDraw = NULL;
     }
 }
 
@@ -783,27 +785,27 @@ void CDSApp::OnCreate() {
     windowClass.cbClsExtra = 0;
     windowClass.cbWndExtra = 0;
     windowClass.hInstance = appInstance;
-    windowClass.hIcon = 0;
-    windowClass.hCursor = 0;
-    windowClass.hbrBackground = GetStockObject(4);
-    windowClass.lpszMenuName = 0;
+    windowClass.hIcon = NULL;
+    windowClass.hCursor = NULL;
+    windowClass.hbrBackground = GetStockObject(BLACK_BRUSH);
+    windowClass.lpszMenuName = NULL;
     if (applicationName.Data())
         windowClass.lpszClassName = applicationName.Data();
     else
         windowClass.lpszClassName = emptyAppText;
-    windowClass.hIconSm = 0;
+    windowClass.hIconSm = NULL;
     if (!RegisterClassExW(&windowClass))
         CDSApiException::CDSApiException_ThrowFromGetLastError();
 
-    int height = bounds.bottom - bounds.top;
-    int width = bounds.right - bounds.left;
-    mainWindow = CreateWindowExW(0, WindowClassName(), WindowClassName(), 0x80000000,
-                                  0, 0, width, height, 0, 0, appInstance, 0);
+    int height = Height();
+    int width = Width();
+    mainWindow = CreateWindowExW(0, WindowClassName(), WindowClassName(), WS_POPUP,
+                                 0, 0, width, height, NULL, NULL, appInstance, NULL);
     if (!mainWindow)
         CDSApiException::CDSApiException_ThrowFromGetLastError();
     SetFocus(mainWindow);
     InitDirectDraw();
-    sound.InitPrimary(mainWindow, 2, 22050, 16);
+    sound.InitPrimary(mainWindow, Stereo, SampleRate, BitsPerSample);
     CDSApp_InitClock();
     SetAttached(true);
     SetActive(true);
@@ -817,12 +819,13 @@ void CDSApp::ResizeClientAndDisplayMode(int width, int height, int format, bool 
     HRESULT result;
     if (!windowed) {
         if (allowFallback) {
-            int formats[] = {6, 5, 4};
+            const int formats[] = {CDSRasterBlit::BGRA32, CDSRasterBlit::BGR24, CDSRasterBlit::RGB565};
+            const int formatCount = sizeof(formats) / sizeof(formats[0]);
             int i = 0;
             while (formats[i] != format)
                 ++i;
-            result = 0x88760078;
-            while (result < 0 && i < 3) {
+            result = DDERR_INVALIDMODE;
+            while (FAILED(result) && i < formatCount) {
                 result = directDraw->vtable->SetDisplayMode(directDraw, width, height,
                                                            imageBitsPerPixel[formats[i++]]);
             }
@@ -832,22 +835,22 @@ void CDSApp::ResizeClientAndDisplayMode(int width, int height, int format, bool 
             result = directDraw->vtable->SetDisplayMode(directDraw, width, height, bitsPerPixel);
             displayFormat = format;
         }
-        if (result >= 0)
-            primarySurface = CreateSurface(-1, -1, 0x200);
+        if (SUCCEEDED(result))
+            primarySurface = CreateSurface(SurfaceDefault, SurfaceDefault, DDSCAPS_PRIMARYSURFACE);
     } else {
         displayFormat = format;
-        primarySurface = CreateSurface(-1, -1, 0x200);
-        DrawClipper* clipper = 0;
-        result = directDraw->vtable->CreateClipper(directDraw, 0, &clipper, 0);
-        if (result >= 0) {
+        primarySurface = CreateSurface(SurfaceDefault, SurfaceDefault, DDSCAPS_PRIMARYSURFACE);
+        DrawClipper* clipper = NULL;
+        result = directDraw->vtable->CreateClipper(directDraw, 0, &clipper, NULL);
+        if (SUCCEEDED(result)) {
             result = clipper->vtable->SetHWnd(clipper, 0, mainWindow);
-            if (result >= 0)
+            if (SUCCEEDED(result))
                 result = primarySurface->SetClipper(clipper);
             clipper->vtable->Release(clipper);
         }
     }
-    if (result < 0)
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(0, result);
+    if (FAILED(result))
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectDraw, result);
     backBuffer.RebuildSurface();
     renderClip = bounds;
     screenBounds = bounds;
@@ -860,8 +863,8 @@ void CDSApp::SetWindowed(bool enabled) {
         ReleaseDirectDraw();
         windowed = enabled;
         InitDirectDraw();
-        if (format != 7) {
-            CDSImage::Point size(bounds.right - bounds.left, bounds.bottom - bounds.top);
+        if (format != CDSRasterBlit::InvalidFormat) {
+            IDSImage::Point size(Width(), Height());
             ResizeClientAndDisplayMode(size.x, size.y, format, true, true);
         }
     }

@@ -58,7 +58,6 @@ class CDSApp : public CDSView {
     }
 public:
     enum { ClassId = 0x18 };
-    typedef IDSStorage ResourceProvider;
     CDSStreamReference<IDSStorage> resources;
 private:
     IDirectDraw* directDraw;
@@ -71,7 +70,7 @@ private:
     CDSStreamReference<CDSMouse> currentMouse;
     CDSStreamReference<CDSMouse> pendingMouse;
 public:
-    CDSImage::Raster* GetBackBuffer() { return &backBuffer; }
+    IDSImage* GetBackBuffer() { return &backBuffer; }
     int GetDisplayFormat() const { return displayFormat; }
     MousePosition mousePosition;
 private:
@@ -85,12 +84,16 @@ public:
     static uchar KeyMask(bool systemKey) { return KeyDown + systemKey; }
     uchar keyState[KeyCount];
 private:
+    enum { AppOptions = Focusable | 0x02 | ValidateOnExit };
+    enum { Stereo = 2, SampleRate = 22050, BitsPerSample = 16 };
+    enum { SurfaceDefault = -1 };
+
     CDSDirectSound sound;
     DirtyRectList pendingRects;
     DirtyRectList dirtyRects;
     bool active;
     bool flushDirtyRects;
-    uint unknown278;
+    uint reserved;
     uint mouseIndex;
 public:
     virtual void OnCreate();
