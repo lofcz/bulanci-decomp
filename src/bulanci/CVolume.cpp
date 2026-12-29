@@ -1,5 +1,12 @@
 #include "CVolume.h"
+#include "_Globals.h"
 #include "CDSAudioPlayer.h"
+
+// !PROLOGUE BEGIN
+static inline void AddRef(IDSReferenced* reference) {
+    ++reference->refCount;
+}
+// !PROLOGUE END
 
 // !FUNC 0x0040be30 BEGIN
 /* 40BE30-40BE36 00006 */
@@ -36,13 +43,10 @@ uchar CVolume::CVolume_BuildAt(int* param_1, uint* param_2) { STUB_BODY(); retur
 // !FUNC 0x0040e230 BEGIN
 /* 40E230-40E261 00031 */
 void CVolume::CVolume_StopAudioPreview() {
-    if (preview) {
-        preview->CDSAudioPlayer_Stop(1);
-        if (preview) {
-            CDSObject* object = reinterpret_cast<CDSObject*>(preview);
-            object->objectVtable->release(object);
-        }
-        preview = 0;
+    if (preview.player) {
+        preview.player->CDSAudioPlayer_Stop(1);
+        preview.Release();
+        preview.player = 0;
     }
 }
 // !FUNC 0x0040e230 END
@@ -67,7 +71,14 @@ uchar CVolume::CVolume_dtor(uint* param_1, uint param_2) { STUB_BODY(); return 0
 
 // !FUNC 0x0040fb00 BEGIN
 /* 40FB00-40FB6E 0006E */
-void CVolume::CVolume_OnMouseDown(int* param_1, short param_2) { STUB_BODY(); }
+void CVolume::OnMouseDown(const int* point, ushort buttons) {
+    AcquireKeyboardFocus();
+    CScrollBar::OnMouseDown(point, buttons);
+    preview = _Globals::TriggerBankSample(1, 0, 30, 0, 0, true);
+    // The player exposes IDSReferenced immediately after its primary CDSObject.
+    AddRef(reinterpret_cast<IDSReferenced*>(reinterpret_cast<CDSObject*>(preview.player) + 1));
+    _Globals::CDSAudioPlayer_PlayAndRelease(preview.player, DAT_004b3b94 == this);
+}
 // !FUNC 0x0040fb00 END
 
 // !FUNC 0x0040fc00 BEGIN

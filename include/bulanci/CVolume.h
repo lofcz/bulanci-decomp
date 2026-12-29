@@ -4,7 +4,21 @@
 #include "CScrollBar.h"
 
 class CVolume : public CScrollBar {
-    CDSAudioPlayer* preview;
+    struct AudioPreview {
+        CDSAudioPlayer* player;
+        AudioPreview() : player(0) {}
+        ~AudioPreview() { Release(); }
+        CDSAudioPlayer* operator=(CDSAudioPlayer* next) {
+            Release();
+            return player = next;
+        }
+        void Release() {
+            if (player) {
+                CDSObject* object = reinterpret_cast<CDSObject*>(player);
+                object->objectVtable->release(object);
+            }
+        }
+    } preview;
 public:
 	// !DECL 0x0040be30 BEGIN
 	/* 40BE30 */ uchar* CVolume_GetTypeDescriptor();
@@ -37,7 +51,7 @@ public:
 	/* 40FA70 */ uchar CVolume_dtor(uint* param_1, uint param_2);
 	// !DECL 0x0040fa70 END
 	// !DECL 0x0040fb00 BEGIN
-	/* 40FB00 */ void CVolume_OnMouseDown(int* param_1, short param_2);
+	/* 40FB00 */ virtual void OnMouseDown(const int* point, ushort buttons);
 	// !DECL 0x0040fb00 END
 	// !DECL 0x0040fc00 BEGIN
 	/* 40FC00 */ uchar CVolume_vDtor(uchar param_1);
