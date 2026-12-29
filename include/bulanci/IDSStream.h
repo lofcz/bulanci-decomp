@@ -2,6 +2,7 @@
 #define BULANCI_IDS_STREAM_H
 
 #include "IDSInterface.h"
+#include "CDSClassRegistry.h"
 #include "CDsString.h"
 
 class CDSEasyMemStream;
@@ -67,6 +68,10 @@ class CDSStreamReference {
 
 public:
     explicit CDSStreamReference(T* value = 0) : stream(value) {}
+    CDSStreamReference(CDSRegisteredObject* owner, const CDSClassRegistry& type) : stream(0) {
+        if (owner)
+            stream = static_cast<T*>(owner->CheckedCast(type.id));
+    }
     ~CDSStreamReference() {
         if (stream)
             stream->ReleaseObject();
@@ -75,6 +80,16 @@ public:
     T* operator->() const { return stream; }
     operator T*() const { return stream; }
     void operator=(T* value) { stream = value; }
+    void Reset(T* value) {
+        if (stream)
+            stream->ReleaseObject();
+        stream = value;
+    }
+
+    // !FUNC 0x0040b540 BEGIN
+    /* 40B540-40B558 00018 */
+    void Clear() { Reset(0); }
+    // !FUNC 0x0040b540 END
     T* Detach() {
         T* value = stream;
         stream = 0;

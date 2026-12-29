@@ -2,6 +2,7 @@
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
+#include "CDSClassRegistry.h"
 // !PROLOGUE END
 
 // !FUNC 0x0042ff90 BEGIN
@@ -23,8 +24,8 @@ longlong CDSFilterStream::GetSize() {
 
 // !FUNC 0x00430080 BEGIN
 /* 430080-430086 00006 */
-uchar* CDSFilterStream::CDSFilterStream_GetTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b7cfc);
+char** CDSFilterStream::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b7cfc);
 }
 // !FUNC 0x00430080 END
 
@@ -35,21 +36,6 @@ longlong CDSFilterStream::TellPosition() {
 }
 // !FUNC 0x00430090 END
 
-// !FUNC 0x004300a0 BEGIN
-/* 4300A0-4300A8 00008 */
-uchar CDSFilterStream::CDSFilterStream_ScalarDeletingDtor_thunk_Sub14(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004300a0 END
-
-// !FUNC 0x004300b0 BEGIN
-/* 4300B0-4300B8 00008 */
-uchar CDSFilterStream::CDSFilterStream_ScalarDeletingDtor_thunk(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004300b0 END
-
-// !FUNC 0x004300c0 BEGIN
-/* 4300C0-4300C8 00008 */
-uchar CDSFilterStream::CDSFilterStream_ScalarDeletingDtor_thunk_004300c0(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004300c0 END
-
 // !FUNC 0x004300d0 BEGIN
 /* 4300D0-4300F0 00020 */
 CDsString CDSFilterStream::GetStreamName() {
@@ -59,43 +45,56 @@ CDsString CDSFilterStream::GetStreamName() {
 
 // !FUNC 0x00430400 BEGIN
 /* 430400-43041A 0001A */
-void CDSFilterStream::CDSFilterStream_ReleaseInnerStream() {
-    if (source)
-        source->Release();
-    source = 0;
+void CDSFilterStream::ReleaseInnerStream() {
+    source.Clear();
 }
 // !FUNC 0x00430400 END
 
 // !FUNC 0x00430b90 BEGIN
 /* 430B90-430C0A 0007A */
-uchar CDSFilterStream::CDSFilterStream_dtor(uint* param_1) { STUB_BODY(); return 0; }
+CDSFilterStream::~CDSFilterStream() {
+    ReleaseInnerStream();
+}
 // !FUNC 0x00430b90 END
 
 // !FUNC 0x00430c10 BEGIN
 /* 430C10-430C24 00014 */
 void CDSFilterStream::Close() {
-    CDSFilterStream_ReleaseInnerStream();
+    ReleaseInnerStream();
     flags = Closed;
 }
 // !FUNC 0x00430c10 END
 
-// !FUNC 0x00430c30 BEGIN
-/* 430C30-430C4E 0001E */
-void* CDSFilterStream::CDSFilterStream_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00430c30 END
-
 // !FUNC 0x00430ca0 BEGIN
 /* 430CA0-430CFB 0005B */
-void CDSFilterStream::CDSFilterStream_BindSource(IDSStream* stream, longlong start, longlong end) { STUB_BODY(); }
+void CDSFilterStream::BindSource(IDSStream* stream, longlong start, longlong end) {
+    _Globals::CDSObject_AddRef(stream);
+    source.Reset(stream);
+    origin = start;
+    position = start;
+    limit = end;
+    flags = source->flags;
+    source->Seek(origin, 0);
+}
 // !FUNC 0x00430ca0 END
 
 // !FUNC 0x00430dd0 BEGIN
 /* 430DD0-430E64 00094 */
-void* CDSFilterStream::CDSFilterStream_Ctor(int* param_1, uint param_2, uint param_3, uint param_4, uint param_5) { STUB_BODY(); return 0; }
+CDSFilterStream::CDSFilterStream(IDSStream* stream, longlong start, longlong end) {
+    BindSource(stream, start, end);
+}
 // !FUNC 0x00430dd0 END
 
 // !FUNC 0x00430f40 BEGIN
 /* 430F40-430FFE 000BE */
-void* CDSFilterStream::CDSFilterStream_ChainedNewInstance(int param_1) { STUB_BODY(); return 0; }
+CDSObject* CDSFilterStream::Clone() {
+    IDSClonable* clonable = static_cast<IDSClonable*>(
+        static_cast<CDSRegisteredObject*>(source->GetOwner())->CheckedCast(2));
+    CDSRegisteredObject* clone = static_cast<CDSRegisteredObject*>(clonable->Clone());
+    CDSStreamRef copy(clone, *reinterpret_cast<const CDSClassRegistry*>(&DAT_004b7ce0));
+    CDSFilterStream* filter = new CDSFilterStream(copy, origin, limit);
+    copy.Detach();
+    return reinterpret_cast<CDSObject*>(filter);
+}
 // !FUNC 0x00430f40 END
 
