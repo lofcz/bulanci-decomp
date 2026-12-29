@@ -30,7 +30,7 @@ extern "C" __declspec(dllimport) HRESULT __stdcall CoCreateInstance(
 /* 43AB40-43AB6C 0002C */
 BOOL __stdcall CDSDirectPlay::OnSession(const void* session, uint* timeout, uint flags, void* context) {
     SessionQuery* query = static_cast<SessionQuery*>(context);
-    if ((flags & 1) || !query->visit)
+    if ((flags & DPESC_TIMEDOUT) || !query->visit)
         return FALSE;
     query->visit(static_cast<const Session*>(session), query->context);
     return TRUE;
@@ -50,8 +50,8 @@ HRESULT CDSDirectPlay::Receive(uint* from, void* data, uint* size) {
 void CDSDirectPlay::InitializeConnection() {
     void* compoundAddress = address.get();
     HRESULT result = connection->InitializeConnection(compoundAddress, 0);
-    if (result < 0)
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
+    if (FAILED(result))
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, result);
     initialized = true;
 }
 // !FUNC 0x0043abd0 END
@@ -64,8 +64,8 @@ HRESULT CDSDirectPlay::EnumSessions(SessionVisitor visit, void* context) {
     memset(&filter, 0, sizeof(filter));
     filter.size = sizeof(filter);
     filter.application = applicationId;
-    enum { Available = 1, Async = 0x10, StopAsync = 0x20, ReturnStatus = 0x80 };
-    uint flags = Available | ReturnStatus | (visit ? Async : StopAsync);
+    uint flags = DPENUMSESSIONS_AVAILABLE | DPENUMSESSIONS_RETURNSTATUS |
+                 (visit ? DPENUMSESSIONS_ASYNC : DPENUMSESSIONS_STOPASYNC);
     return connection->EnumSessions(&filter, 0, OnSession, &query, flags);
 }
 // !FUNC 0x0043ac00 END
@@ -74,8 +74,8 @@ HRESULT CDSDirectPlay::EnumSessions(SessionVisitor visit, void* context) {
 /* 43ACA0-43ACDE 0003E */
 void CDSDirectPlay::CreateLocalPlayer() {
     HRESULT result = connection->CreatePlayer(&localPlayerId, 0, 0, 0, 0, 0);
-    if (result < 0)
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
+    if (FAILED(result))
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, result);
     sender.Bind(connection, localPlayerId);
 }
 // !FUNC 0x0043aca0 END
@@ -160,14 +160,14 @@ void CDSDirectPlay::SetGuids(const Guid& provider, const Guid& application) {
     Shutdown();
     providerId = provider;
     applicationId = application;
-    HRESULT result = CoCreateInstance(&CLSID_DirectPlay, 0, 1, &IID_IDirectPlay4A,
+    HRESULT result = CoCreateInstance(&CLSID_DirectPlay, 0, CLSCTX_INPROC_SERVER, &IID_IDirectPlay4A,
                                       reinterpret_cast<void**>(&connection));
-    if (result < 0)
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
-    result = CoCreateInstance(&CLSID_DirectPlayLobby, 0, 1, &IID_IDirectPlayLobby3A,
+    if (FAILED(result))
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, result);
+    result = CoCreateInstance(&CLSID_DirectPlayLobby, 0, CLSCTX_INPROC_SERVER, &IID_IDirectPlayLobby3A,
                               reinterpret_cast<void**>(&lobby));
-    if (result < 0)
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
+    if (FAILED(result))
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, result);
 }
 // !FUNC 0x0043ae70 END
 
@@ -179,11 +179,11 @@ void CDSDirectPlay::HostSession(const char* name) {
     memset(&session, 0, sizeof(session));
     session.size = sizeof(session);
     session.application = applicationId;
-    session.flags = Session::Protocol | Session::KeepAlive | Session::MigrateHost;
+    session.flags = DPSESSION_DIRECTPLAYPROTOCOL | DPSESSION_KEEPALIVE | DPSESSION_MIGRATEHOST;
     session.name = name;
-    HRESULT result = connection->Open(&session, Session::Create);
-    if (result < 0)
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
+    HRESULT result = connection->Open(&session, DPOPEN_CREATE);
+    if (FAILED(result))
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, result);
     sessionOpen = true;
     CreateLocalPlayer();
 }
@@ -197,11 +197,11 @@ void CDSDirectPlay::JoinSession(const Guid& instance) {
     memset(&session, 0, sizeof(session));
     session.size = sizeof(session);
     session.application = applicationId;
-    session.flags = Session::Protocol;
+    session.flags = DPSESSION_DIRECTPLAYPROTOCOL;
     session.instance = instance;
-    HRESULT result = connection->Open(&session, Session::Join);
-    if (result < 0)
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
+    HRESULT result = connection->Open(&session, DPOPEN_JOIN);
+    if (FAILED(result))
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, result);
     sessionOpen = true;
     CreateLocalPlayer();
 }
@@ -224,13 +224,12 @@ void CDSDirectPlay::ConnectTCP(const Guid& provider, const Guid& application, co
     }
 
     HRESULT result = lobby->CreateCompoundAddress(parts, count, 0, &addressSize);
-    const HRESULT bufferTooSmall = 0x8877001e;
-    if (result != bufferTooSmall)
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
+    if (result != DPERR_BUFFERTOOSMALL)
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, result);
     address.allocate(addressSize);
     result = lobby->CreateCompoundAddress(parts, count, address.get(), &addressSize);
-    if (result < 0)
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
+    if (FAILED(result))
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, result);
     InitializeConnection();
 }
 // !FUNC 0x0043b360 END
@@ -254,11 +253,11 @@ BOOL __stdcall CDSDirectPlay::OnProvider(const GUID* provider, const void* data,
 /* 43B620-43B67D 0005D */
 void CDSDirectPlay::ConnectLobby(const Guid& provider, const Guid& application) {
     SetGuids(provider, application);
-    HRESULT result = connection->EnumConnections(&applicationId, OnProvider, this, 1);
-    if (result < 0)
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
+    HRESULT result = connection->EnumConnections(&applicationId, OnProvider, this, DPCONNECTION_DIRECTPLAY);
+    if (FAILED(result))
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, result);
     if (!address.get())
-        CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, 0x80070057);
+        CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectPlay, E_INVALIDARG);
     InitializeConnection();
 }
 // !FUNC 0x0043b620 END

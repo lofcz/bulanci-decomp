@@ -4,14 +4,39 @@
 #include "CDSDirectPlaySender.h"
 #include <Guiddef.h>
 
+#define DP_OK ((HRESULT)0)
+#define MAKE_DPHRESULT(code) ((HRESULT)(0x88770000L | (code)))
+#define DPERR_BUFFERTOOSMALL MAKE_DPHRESULT(30)
+#define DPERR_NOMESSAGES MAKE_DPHRESULT(190)
+#define DPERR_SESSIONLOST MAKE_DPHRESULT(310)
+#define DPERR_CONNECTING MAKE_DPHRESULT(350)
+
+#define DPID_SYSMSG 0
+#define DPID_ALLPLAYERS 0
+#define DPSEND_GUARANTEED 0x0001
+#define DPSYS_DESTROYPLAYERORGROUP 0x0005
+#define DPSYS_SESSIONLOST 0x0031
+#define DPSYS_HOST 0x0101
+#define DPCONNECTION_DIRECTPLAY 0x0001
+#define DPESC_TIMEDOUT 0x0001
+#define DPENUMSESSIONS_AVAILABLE 0x0001
+#define DPENUMSESSIONS_ASYNC 0x0010
+#define DPENUMSESSIONS_STOPASYNC 0x0020
+#define DPENUMSESSIONS_RETURNSTATUS 0x0080
+#define DPSESSION_MIGRATEHOST 0x0004
+#define DPSESSION_KEEPALIVE 0x0040
+#define DPSESSION_DIRECTPLAYPROTOCOL 0x2000
+#define DPOPEN_JOIN 0x0001
+#define DPOPEN_CREATE 0x0002
+
+#define CLSCTX_INPROC_SERVER 0x0001
+#define E_INVALIDARG ((HRESULT)0x80070057L)
+
 extern "C" {
     extern const GUID DPSPGUID_TCPIP;
     extern const GUID DPSPGUID_IPX;
 }
 
-// The IIDs passed to CoCreateInstance at 0x43ae70 identify IDirectPlay4A
-// (0x486d60) and IDirectPlayLobby3A (0x486d20). Declare each interface
-// through the last method used by the game.
 struct DirectPlayObject {
     virtual HRESULT __stdcall QueryInterface(const GUID& type, void** object) = 0;
     virtual ulong __stdcall AddRef() = 0;
@@ -97,8 +122,6 @@ public:
     typedef GUID Guid;
     STATIC_ASSERT(sizeof(Guid) == 16);
     struct Session {
-        enum { Join = 1, Create = 2 };
-        enum { MigrateHost = 4, KeepAlive = 0x40, Protocol = 0x2000 };
         uint size, flags;
         Guid instance, application;
         uint maxPlayers, currentPlayers;
