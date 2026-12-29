@@ -3,10 +3,11 @@
 #include "CWindow.h"
 #include "CBulanciConfigStore.h"
 
-class CRadio;
-class CNumEdit;
-class CStaticText;
 class CButton;
+class CGame;
+class CNumEdit;
+class CRadio;
+class CStaticText;
 
 class CGameTypeDlg : public CWindow {
     enum { DialogHeight = 218 };

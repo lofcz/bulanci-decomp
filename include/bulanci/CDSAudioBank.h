@@ -6,6 +6,8 @@
 #include "IDSAudioSource.h"
 #include "IDSStream.h"
 
+class CDSAudioPlayer;
+
 class CDSAudioBank : public CDSObject, public IDSReferenced, public IDSResource,
                      public IDSStreamable, public CDSDSPtr {
     static CDSInterfaceLink referencedLink;

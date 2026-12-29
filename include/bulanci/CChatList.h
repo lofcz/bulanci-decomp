@@ -2,6 +2,8 @@
 
 #include "CListBox.h"
 
+class CGame;
+
 class CChatList : public CListBox {
     CGame* game;
     CChatList() {}

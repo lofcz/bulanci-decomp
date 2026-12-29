@@ -3,6 +3,8 @@
 #include "CEdit.h"
 
 class CChatList;
+class CColorSwitch;
+class CGame;
 
 class CChatEdit : public CEdit {
     enum { MaxMessageLength = 120 };

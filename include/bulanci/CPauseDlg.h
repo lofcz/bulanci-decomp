@@ -2,6 +2,9 @@
 
 #include "CWindow.h"
 
+class CButton;
+class CGame;
+
 class CPauseDlg : public CWindow {
     enum { DialogWidth = 306, DialogHeight = 90, ChatHeight = 200 };
     enum { PauseOptions = CenterHorizontally | CenterVertically | Menu };

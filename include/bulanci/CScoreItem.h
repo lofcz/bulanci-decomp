@@ -4,6 +4,8 @@
 #include "CDsString.h"
 #include "ViewRect.h"
 
+class CDSView;
+
 class CScoreItem : public CDSChained {
     friend class CLevelScore;
     CDsString name;

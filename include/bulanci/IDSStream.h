@@ -4,6 +4,7 @@
 #include "CDSReference.h"
 #include "CDsString.h"
 
+class CDSFilterStream;
 class CDSEasyMemStream;
 
 class __declspec(novtable) IDSStream : public IDSInterface {

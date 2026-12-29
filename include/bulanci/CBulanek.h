@@ -5,6 +5,11 @@
 #include "ODSImage.h"
 #include "CWeapon.h"
 
+class CDSAudioPlayer;
+class CDeath2;
+class CDeath;
+class CGame;
+class CGaming;
 struct DangerZoneNode;
 
 class CBulanek : public CGameView, public IDSUpdated, public ODSImage {

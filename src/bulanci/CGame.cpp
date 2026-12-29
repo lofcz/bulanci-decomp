@@ -1,3 +1,4 @@
+#include "CDSApp.h"
 #include "CSessionList.h"
 #include "CSessionItem.h"
 #include "CListViewer.h"
@@ -8,7 +9,6 @@
 #include "CGameView.h"
 #include "CGameCounter.h"
 #include "CDirectKeyb.h"
-#include "CDSApp.h"
 #include "CDSException.h"
 #include "CMsgDialog.h"
 #include "CDSSimpleException.h"

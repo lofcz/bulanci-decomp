@@ -1,7 +1,7 @@
+#include "CDSView.h"
 #include "CDSWav.h"
 #include "CDSClassRegistry.h"
 #include "CDSDirectSound.h"
-#include "CDSView.h"
 #include "CDSEasyMemStream.h"
 #include "CDSWavStream.h"
 #include "IDSStream.h"

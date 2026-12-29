@@ -4,6 +4,8 @@
 #include "CHistoryScript.h"
 #include "PageNavigation.h"
 
+class CHistoryView;
+
 class CHistoryDlg : public CWindow {
     PageNavigation::PageList<CHistoryScript> pages;
     int pageIndex;

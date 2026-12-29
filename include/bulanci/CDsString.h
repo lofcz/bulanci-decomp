@@ -4,6 +4,7 @@
 #include <stdarg.h>
 #include <malloc.h>
 
+class CDSFileStream;
 class IDSStream;
 
 static inline const wchar_t* EmptyDsString() {

@@ -3,6 +3,8 @@
 #include "CAnim.h"
 #include "CDSUpdatedItem.h"
 
+class CBulanek;
+class CGaming;
 struct DangerZoneNode;
 
 class CMina : public CAnim, public IDSUpdated {

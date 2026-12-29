@@ -4,8 +4,11 @@
 #include "CDSResInfo.h"
 #include "CDSUpdatedItem.h"
 
+class CBulanek;
 class CDSRect;
 class CDynPtrArray;
+class CGame;
+class CGaming;
 
 class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource, public IDSUpdated {
     static CDSInterfaceLink referencedLink;

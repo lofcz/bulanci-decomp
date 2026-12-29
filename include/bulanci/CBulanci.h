@@ -10,6 +10,7 @@
 #include "CGame.h"
 #include "CDSAudioBank.h"
 
+class CDSAudioPlayer;
 class CMenu;
 
 extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE previous, char* commandLine, int show);

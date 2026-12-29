@@ -14,7 +14,13 @@
 #include "CDSHeapBuffer.h"
 
 class CDSApp;
+class CDSDirectPlay;
+class CDSException;
+class CDSView;
+class CDirectKeyb;
 class CGaming;
+class CLevelScore;
+class CScoreItem;
 class IDSStream;
 
 class CGame : public CDSObject, public IDSUpdated, public IDSSubject {

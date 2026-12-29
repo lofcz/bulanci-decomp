@@ -4,9 +4,15 @@
 #include "CDSImage.h"
 #include "GameEvent.h"
 
+class CBlackView;
+class CBulPicture;
+class CBulanek;
 class CDSBitmap;
 class CDsString;
+class CGame;
 class CNumCounter;
+class CShotCounter;
+class CStaticText;
 
 class CPanel : public CDSView {
     CGame* game;

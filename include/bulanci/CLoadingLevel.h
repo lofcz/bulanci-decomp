@@ -2,6 +2,8 @@
 
 #include "CWindow.h"
 
+class CProgressBar;
+
 class CLoadingLevel : public CWindow {
     CProgressBar* progress;
 public:

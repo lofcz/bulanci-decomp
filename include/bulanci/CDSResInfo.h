@@ -3,6 +3,8 @@
 #include "IDSStreamable.h"
 #include "CDSClassRegistry.h"
 
+class CDSResInfo;
+
 class __declspec(novtable) IDSResource : public IDSInterface {
 public:
     enum { InterfaceId = 9 };

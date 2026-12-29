@@ -2,6 +2,8 @@
 
 #include <globals.h>
 
+class CDSScript;
+
 class CHelpHistoryScript {
 public:
     static int KeepFirst(CDSScript* script);

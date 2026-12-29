@@ -3,6 +3,8 @@
 #include "CWindow.h"
 #include "CVolume.h"
 
+class CStaticText;
+
 class CSetupDlg : public CWindow {
     enum { Midpoint = 50 };
     CVolume* balanceBar;

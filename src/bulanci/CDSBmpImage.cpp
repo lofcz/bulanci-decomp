@@ -1,7 +1,7 @@
-#include "CDSRasterBlit.h"
-#include "CDSBmpImage.h"
-#include "CDSHeapBuffer.h"
 #include "CDSBitmapHeaders.h"
+#include "CDSBmpImage.h"
+#include "CDSRasterBlit.h"
+#include "CDSHeapBuffer.h"
 #include "CDSSimpleException.h"
 #include "IDSStream.h"
 #include <string.h>

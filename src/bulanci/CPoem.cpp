@@ -1,6 +1,6 @@
+#include "CDSGZipStream.h"
 #include "CPoem.h"
 #include "CDSClassRegistry.h"
-#include "CDSGZipStream.h"
 
 ClassRegEntry CPoem::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 

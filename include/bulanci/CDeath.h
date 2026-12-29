@@ -2,6 +2,9 @@
 
 #include "CAnim.h"
 
+class CBulanek;
+class CGaming;
+
 class CDeath : public CAnim {
     CBulanek* actor;
     int hitDirection;

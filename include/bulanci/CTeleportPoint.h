@@ -2,6 +2,9 @@
 
 #include "CAnim.h"
 
+class CBulanek;
+class CGaming;
+
 class CTeleportPoint : public CAnim {
     CBulanek* target;
     bool centerOnTarget;

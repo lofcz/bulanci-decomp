@@ -8,6 +8,8 @@
 #include "CDSRasterBlit.h"
 #include <dxsdk_feb2007/Include/ddraw.h>
 
+class ODSImage;
+
 struct CDSColor {
     union {
         uint value;

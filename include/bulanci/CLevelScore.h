@@ -3,6 +3,8 @@
 #include "CDSChain.h"
 #include "CDsString.h"
 
+class CScoreItem;
+
 class CLevelScore : public CDSChained {
     friend class CGame;
     friend class CScore;

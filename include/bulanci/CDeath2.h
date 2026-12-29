@@ -2,6 +2,9 @@
 
 #include "CAnim.h"
 
+class CBulanek;
+class CGaming;
+
 class CDeath2 : public CAnim {
     const CBulanek* actor;
     CDSImage::Point origin;

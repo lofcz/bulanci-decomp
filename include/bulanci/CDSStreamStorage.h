@@ -6,6 +6,9 @@
 #include "IDSStream.h"
 #include "IDSStorage.h"
 
+class CDSStrmResInfo;
+class CDSStrmStgLoadingInfo;
+
 class CDSStreamStorage : public CDSObject, public IDSStorage, public IDSReferenced {
     static CDSInterfaceLink storageLink;
     static CDSInterfaceLink referencedLink;

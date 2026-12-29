@@ -2,6 +2,8 @@
 
 #include "IDSInterface.h"
 
+class CDSStrmResInfo;
+
 class __declspec(novtable) IDSStorage : public IDSInterface {
 public:
     enum { InterfaceId = 10 };

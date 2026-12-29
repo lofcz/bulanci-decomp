@@ -7,6 +7,7 @@
 #include <Guiddef.h>
 
 class CButton;
+class CSessionItem;
 
 class CSessionList : public CWindow {
     enum { DialogWidth = 335 };

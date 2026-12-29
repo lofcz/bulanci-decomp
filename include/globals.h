@@ -14,5 +14,3 @@ typedef unsigned __int64 ulonglong;
 #include "Win32.h"
 
 STATIC_ASSERT(sizeof(CRITICAL_SECTION) == 0x18);
-
-#include "bulanci/bulanci_fwd.h"

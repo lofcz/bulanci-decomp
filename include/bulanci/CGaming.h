@@ -12,6 +12,14 @@ class CDSCollection;
 class IDSAudioSource;
 class CPauseDlg;
 
+class CAnim;
+class CBulanek;
+class CDSAudioPlayer;
+class CGame;
+class CGameView;
+class CLevelScript;
+class CPanel;
+
 struct DangerZoneNode {
     enum { OpponentBitBase = 0x88 };
     enum { Script = 1, IncludeInvisible = 2, RequireContainment = 4, IncludeOpponents = 8 };

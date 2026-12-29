@@ -1,13 +1,13 @@
 #pragma once
 
 #include "CDSView.h"
-#include "GameEvent.h"
 #include "ViewRect.h"
 #include "CDynPtrArray.h"
 #include "CDSUpdatedItem.h"
 
-class CDSVideoPlayer;
 class CDSAudioPlayer;
+class CDSVideoPlayer;
+class CGaming;
 
 struct PauseEntry {
     enum Kind { Video, Timer, Audio };

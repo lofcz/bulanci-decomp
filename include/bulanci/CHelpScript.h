@@ -3,6 +3,8 @@
 #include "CDSScript.h"
 #include "CDSResInfo.h"
 
+class CDSView;
+
 class CHelpScript : public CDSScript, public IDSReferenced, public IDSResource {
     static CDSInterfaceLink referencedLink;
     static CDSInterfaceLink resourceLink;

@@ -4,6 +4,8 @@
 #include "CHelpScript.h"
 #include "PageNavigation.h"
 
+class CHelpView;
+
 class CHelpDlg : public CWindow {
     PageNavigation::PageList<CHelpScript> pages;
     int pageIndex;

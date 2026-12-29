@@ -7,6 +7,7 @@
 #include "CDSDirectSound.h"
 #include "CDSCriticalSection.h"
 
+class CDSVideoPlayer;
 class IDSEventHandler;
 
 class CDSAudioPlayer : public CDSObject, public IDSReferenced, public CDSDSPtr {

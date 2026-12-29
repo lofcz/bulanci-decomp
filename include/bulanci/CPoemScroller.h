@@ -4,6 +4,8 @@
 #include "CDSHeapBuffer.h"
 #include "CDSRasterBlit.h"
 
+class CPoem;
+
 class CPoemScroller : public CDSView, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
 

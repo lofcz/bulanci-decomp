@@ -5,6 +5,9 @@
 #include "CDSView.h"
 #include "GameEvent.h"
 
+class CBulanek;
+class CGaming;
+
 class CWeapon : public CDSObject, public ODSImage {
 public:
     enum Kind : uchar {

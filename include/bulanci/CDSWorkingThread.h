@@ -2,6 +2,8 @@
 
 #include "IDSInterface.h"
 
+class CDSException;
+
 class __declspec(novtable) IDSRunnable : public IDSInterface {
     HANDLE handle;
     uint threadId;

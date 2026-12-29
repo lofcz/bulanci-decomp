@@ -2,8 +2,10 @@
 
 #include <globals.h>
 
-class IDSInterface;
+struct CDSClassRegistry;
 struct CDSInterfaceLink;
+struct ClassRegEntry;
+class IDSInterface;
 
 class CDSObject {
 public:

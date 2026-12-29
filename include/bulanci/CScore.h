@@ -4,6 +4,8 @@
 #include "CDSAudioPlayer.h"
 #include "IDSStream.h"
 
+class CGame;
+
 class CScore : public CWindow {
     CDSReference<CDSAudioPlayer> scoreMusic;
     struct RankedPlayer {

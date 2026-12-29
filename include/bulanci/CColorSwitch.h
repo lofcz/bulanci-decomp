@@ -3,6 +3,8 @@
 #include "CDSView.h"
 #include "CDSImage.h"
 
+class CGame;
+
 class CColorSwitch : public CDSView {
     enum {
         SwatchWidth = 6, Gap = 1, Border = 1,
