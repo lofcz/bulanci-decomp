@@ -199,6 +199,9 @@ public:
 	// !DECL 0x004384a0 BEGIN
 	/* 4384A0 */ static int OpGetGlobalVar(CDSScript* script);
 	// !DECL 0x004384a0 END
+	// !DECL 0x00438960 BEGIN
+	/* 438960 */ static int OpStrmCreateMem(CDSScript* script);
+	// !DECL 0x00438960 END
 	// !DECL 0x00438c40 BEGIN
 	/* 438C40 */ int CallExport(int index, int argumentCount, int* args);
 	// !DECL 0x00438c40 END

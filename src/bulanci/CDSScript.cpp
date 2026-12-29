@@ -2,6 +2,7 @@
 
 // !PROLOGUE BEGIN
 #include "IDSStream.h"
+#include "CDSEasyMemStream.h"
 #include "Runtime.h"
 #include "_Globals.h"
 #include <malloc.h>
@@ -584,6 +585,15 @@ int CDSScript::OpGetGlobalVar(CDSScript* script) {
     return script->GetGlobalVar(script->ReadU8());
 }
 // !FUNC 0x004384a0 END
+
+// !FUNC 0x00438960 BEGIN
+/* 438960-4389EC 0008C */
+int CDSScript::OpStrmCreateMem(CDSScript* script) {
+    int capacity = script->ReadSubExpr();
+    IDSStream* stream = new CDSEasyMemStream(capacity, script->ReadSubExpr());
+    return reinterpret_cast<int>(stream);
+}
+// !FUNC 0x00438960 END
 
 // !FUNC 0x00438c40 BEGIN
 /* 438C40-438C61 00021 */

@@ -14,11 +14,15 @@ class CDSEasyMemStream : public CDSObject::VirtualBase, public IDSReferenced, pu
     CDSHeapBuffer buffer;
 
 public:
+    virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
+    virtual void ReleaseObject() { ReleaseRef(); }
+    virtual void Flush() {}
+
 	// !DECL 0x00409170 BEGIN
-	/* 409170 */ void* CDSEasyMemStream_ctor(int initialCapacity, int growthStep);
+	/* 409170 */ CDSEasyMemStream(int initialCapacity, int growthStep);
 	// !DECL 0x00409170 END
 	// !DECL 0x004091f0 BEGIN
-	/* 4091F0 */ uchar* CDSEasyMemStream_GetTypeInfo();
+	/* 4091F0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x004091f0 END
 	// !DECL 0x00409200 BEGIN
 	/* 409200 */ virtual void Close();
@@ -41,18 +45,9 @@ public:
 	// !DECL 0x004309f0 BEGIN
 	/* 4309F0 */ virtual void SetSize(longlong length);
 	// !DECL 0x004309f0 END
-	// !DECL 0x00409240 BEGIN
-	/* 409240 */ uchar CDSEasyMemStream_ScalarDeletingDtor_thunk_Sub4(uchar param_1);
-	// !DECL 0x00409240 END
-	// !DECL 0x00409250 BEGIN
-	/* 409250 */ uchar CDSEasyMemStream_ScalarDeletingDtor_thunk(uchar param_1);
-	// !DECL 0x00409250 END
 	// !DECL 0x00409270 BEGIN
-	/* 409270 */ void CDSEasyMemStream_dtor();
+	/* 409270 */ virtual ~CDSEasyMemStream();
 	// !DECL 0x00409270 END
-	// !DECL 0x004092f0 BEGIN
-	/* 4092F0 */ void* CDSEasyMemStream_ScalarDeletingDtor(uchar param_1);
-	// !DECL 0x004092f0 END
 	// !DECL 0x004306c0 BEGIN
 	/* 4306C0 */ void ReleaseBackingBuffer();
 	// !DECL 0x004306c0 END

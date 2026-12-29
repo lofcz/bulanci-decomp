@@ -1,20 +1,16 @@
 #include "CDSEasyMemStream.h"
 
-// !PROLOGUE BEGIN
-#include "_Globals.h"
-#include "CDSSimpleException.h"
-#include <string.h>
-// !PROLOGUE END
-
 // !FUNC 0x00409170 BEGIN
 /* 409170-4091EE 0007E */
-void* CDSEasyMemStream::CDSEasyMemStream_ctor(int initialCapacity, int growthStep) { STUB_BODY(); return 0; }
+CDSEasyMemStream::CDSEasyMemStream(int initialCapacity, int growthStep) {
+    CDSEasyMemStream_InitBackingBuffer(initialCapacity, growthStep);
+}
 // !FUNC 0x00409170 END
 
 // !FUNC 0x004091f0 BEGIN
 /* 4091F0-4091F6 00006 */
-uchar* CDSEasyMemStream::CDSEasyMemStream_GetTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b7d34);
+char** CDSEasyMemStream::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b7d34);
 }
 // !FUNC 0x004091f0 END
 
@@ -40,25 +36,12 @@ longlong CDSEasyMemStream::TellPosition() {
 }
 // !FUNC 0x00409230 END
 
-// !FUNC 0x00409240 BEGIN
-/* 409240-409248 00008 */
-uchar CDSEasyMemStream::CDSEasyMemStream_ScalarDeletingDtor_thunk_Sub4(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00409240 END
-
-// !FUNC 0x00409250 BEGIN
-/* 409250-409258 00008 */
-uchar CDSEasyMemStream::CDSEasyMemStream_ScalarDeletingDtor_thunk(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00409250 END
-
 // !FUNC 0x00409270 BEGIN
 /* 409270-4092E7 00077 */
-void CDSEasyMemStream::CDSEasyMemStream_dtor() { STUB_BODY(); }
+CDSEasyMemStream::~CDSEasyMemStream() {
+    ReleaseBackingBuffer();
+}
 // !FUNC 0x00409270 END
-
-// !FUNC 0x004092f0 BEGIN
-/* 4092F0-40930E 0001E */
-void* CDSEasyMemStream::CDSEasyMemStream_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004092f0 END
 
 // !FUNC 0x004306c0 BEGIN
 /* 4306C0-4306DE 0001E */
