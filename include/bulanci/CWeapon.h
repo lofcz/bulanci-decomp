@@ -8,7 +8,7 @@
 class CWeapon : public CDSObject::VirtualBase, public ODSImage {
 	friend class CBulanek;
 	CDSVideoPlayer player;
-	CDSImage::Raster* image;
+	CDSImage::RasterRef currentImage;
 	CBulanek* owner;
 	CGaming* gaming;
 	CDSImage::Point origin;

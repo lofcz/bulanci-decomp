@@ -4,12 +4,12 @@
 #include "CBulanek.h"
 #include "_Globals.h"
 
-static inline void SetRaster(CDSImage::Raster*& current, CDSImage::Raster* next) {
+static inline void SetRaster(CDSImage::RasterRef& current, CDSImage::Raster* next) {
     if (next)
         _Globals::CDSObject_AddRef(next);
-    if (current)
+    if (current.image)
         current->Release();
-    current = next;
+    current.image = next;
 }
 // !PROLOGUE END
 
@@ -91,13 +91,13 @@ void CWeapon::OnFrameTime(CDSImage::Raster* image, uint time) { STUB_BODY(); }
 /* 41BF80-41C003 00083 */
 // src: reasoned from 41DD42 and the ODSImage subscription at 41BFF8.
 void CWeapon::SetImage(CDSImage::Raster* newImage) {
-    if (image) {
-        image->Unsubscribe(this);
-        SetRaster(image, NULL);
+    if (currentImage.image) {
+        currentImage->Unsubscribe(this);
+        SetRaster(currentImage, NULL);
     }
     if (newImage) {
-        SetRaster(image, newImage);
-        image->Subscribe(this);
+        SetRaster(currentImage, newImage);
+        currentImage->Subscribe(this);
     }
 }
 // !FUNC 0x0041bf80 END
