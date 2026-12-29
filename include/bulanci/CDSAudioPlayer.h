@@ -117,7 +117,8 @@ private:
     uchar notifyOnCompletion;
     uchar registered;
     uchar playing;
-    uchar active;
+    // The timer clears this when playback ends. Stop waits for that transition.
+    volatile uchar active;
     // The timer requests a refill, and the sound worker clears it after writing.
     volatile uchar refillPending;
     // The worker sets this while holding the buffer so the timer can skip the tick.
