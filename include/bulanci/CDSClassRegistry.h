@@ -29,6 +29,7 @@ struct ClassRegEntry {
     // !DECL 0x0042e910 BEGIN
     /* 42E910 */ ClassRegEntry(int classId, ClassRegEntry* baseClass, Factory create);
     // !DECL 0x0042e910 END
+    ~ClassRegEntry() {}
     // !DECL 0x0042e960 BEGIN
     /* 42E960 */ bool Contains(const ClassRegEntry* target) const;
     // !DECL 0x0042e960 END
@@ -49,6 +50,7 @@ struct CDSInterfaceLink {
     // !DECL 0x0042e980 BEGIN
     /* 42E980 */ CDSInterfaceLink(ClassRegEntry* owner, CDSClassRegistry* interfaceType, Cast adjust);
     // !DECL 0x0042e980 END
+    ~CDSInterfaceLink() {}
 };
 
 class CDSRegisteredObject : public CDSObject {

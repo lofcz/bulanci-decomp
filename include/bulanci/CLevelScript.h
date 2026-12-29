@@ -12,7 +12,6 @@ class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource,
     CGame* game;
 
 public:
-    virtual uchar* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
 	// !DECL 0x00416a90 BEGIN
 	/* 416A90 */ virtual void OnTimer(uint index);
