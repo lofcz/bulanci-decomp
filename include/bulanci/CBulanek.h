@@ -108,7 +108,7 @@ private:
     int opacity;
     uchar lastAttacker;
     int previousFacing;
-    CDSImage::Point reservedPoint;
+    CDSImage::Point previousBodyOrigin;
     CDSImage::Point previousWeaponOrigin;
     CDSImage::Point movement;
     CDSImage::Raster* previousWeaponImage;

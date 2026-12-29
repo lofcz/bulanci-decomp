@@ -90,7 +90,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     death = NULL;
     risingGhost = NULL;
     previousWeaponOrigin.Set(0, 0);
-    reservedPoint.Set(0, 0);
+    previousBodyOrigin.Set(0, 0);
     previousFacing = direction;
     lastAttacker = GameSlot::None;
     facingAxis = 0;
