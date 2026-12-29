@@ -73,7 +73,7 @@ void CVolume::OnMouseDown(const int* point, ushort buttons) {
 // !FUNC 0x0040fc00 END
 
 // !FUNC 0x0047b980 BEGIN
-ClassRegEntry volumeClass(0x80b, &scrollBarClass, CVolume::CreateObject);
+ClassRegEntry volumeClass(CVolume::ClassId, &scrollBarClass, CVolume::CreateObject);
 // !FUNC 0x0047b980 END
 
 // !FUNC 0x0047e170 BEGIN

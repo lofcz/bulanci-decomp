@@ -5,7 +5,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047b7a0 BEGIN
-ClassRegEntry chatEditClass(0x7f8, &editClass, CChatEdit::Allocate);
+ClassRegEntry chatEditClass(CChatEdit::ClassId, &editClass, CChatEdit::Allocate);
 // !FUNC 0x0047b7a0 END
 
 // !FUNC 0x0047e0d0 BEGIN
@@ -19,7 +19,7 @@ ClassRegEntry* CChatEdit::GetObjectClassTable() {
 
 // !FUNC 0x0040ce50 BEGIN
 CChatEdit::CChatEdit(const RECT& rect, CColorSwitch* selector, CChatList* list, CGame* session)
-    : CEdit(rect, MaxMessageLength, 1, 0, CStaticText::DefaultFont),
+    : CEdit(rect, MaxMessageLength, 1, CDSFont::TextStyle::Left, CStaticText::DefaultFont),
       colorSwitch(selector), transcript(list), game(session) {}
 // !FUNC 0x0040ce50 END
 

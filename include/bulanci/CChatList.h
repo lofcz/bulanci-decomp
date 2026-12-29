@@ -8,6 +8,8 @@ class CChatList : public CListBox {
     CChatList() {}
 
 public:
+    enum { ClassId = 0x807 };
+
     // !DECL 0x00405ea0 BEGIN
     void RecalculateHorizontalExtent();
     // !DECL 0x00405ea0 END

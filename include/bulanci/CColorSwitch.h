@@ -6,7 +6,7 @@
 
 class CColorSwitch : public CDSView {
     enum {
-        ColorStripImage = 0x10014, SwatchWidth = 6, Gap = 1,
+        ColorStripImage = 0x10014, SwatchWidth = 6, Gap = 1, Border = 1,
         SwatchStep = SwatchWidth + Gap, NoSelection = 0xff
     };
 
@@ -15,6 +15,8 @@ class CColorSwitch : public CDSView {
     CDSImage::RasterRef colorStrip;
 
 public:
+    enum { ClassId = 0x805 };
+
     CColorSwitch();
     uchar Selected() const { return selected; }
     virtual uint GetViewDataSize();

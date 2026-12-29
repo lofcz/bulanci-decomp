@@ -14,7 +14,7 @@ void CChatList::RecalculateHorizontalExtent() {
     while (i) {
         --i;
         RECT area = {0, 0, 0, 0};
-        CListBoxItem* item = static_cast<CListBoxItem*>(items.entries[i]);
+        const CListBoxItem* item = static_cast<const CListBoxItem*>(ItemAt(i));
         Font()->LayOutAndRender(CStaticText::DisplayText(item->GetItemText()), &area, 0, style);
         if (area.right - area.left > width)
             width = area.right - area.left;
@@ -72,7 +72,7 @@ void* __cdecl CChatList::Allocate() {
 // !FUNC 0x0040ff20 END
 
 // !FUNC 0x0047b8f0 BEGIN
-ClassRegEntry chatListClass(0x807, &listBoxClass, CChatList::Allocate);
+ClassRegEntry chatListClass(CChatList::ClassId, &listBoxClass, CChatList::Allocate);
 // !FUNC 0x0047b8f0 END
 
 // !FUNC 0x0047e140 BEGIN

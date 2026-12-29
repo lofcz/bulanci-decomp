@@ -13,6 +13,8 @@ class CChatEdit : public CEdit {
     CChatEdit();
 
 public:
+    enum { ClassId = 0x7f8 };
+
     // !DECL 0x0040b9f0 BEGIN
     virtual ClassRegEntry* GetObjectClassTable();
     // !DECL 0x0040b9f0 END

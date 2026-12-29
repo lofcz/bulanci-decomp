@@ -8,6 +8,8 @@
 
 class CScrollBar : public CDSView, public IDSUpdated {
 public:
+    enum { ClassId = 0x7d5 };
+
     enum Part { NoPart, FirstArrow, PageBack, Thumb, PageForward, LastArrow };
 private:
     friend class CListViewer;
@@ -17,7 +19,7 @@ private:
         FirstArrowImage = 0, ThumbImage = StateCount,
         LastArrowImage = 2 * StateCount, ImageCount = 3 * StateCount
     };
-    enum { InitialDelayMs = 300, MinimumDelayMs = 40, AccelerationMs = 30 };
+    enum { RepeatTimer = 0, InitialDelayMs = 300, MinimumDelayMs = 40, AccelerationMs = 30 };
     enum { TrackEdge = 0xb7b7b7, TrackGroove = 0x575757 };
     enum { TrackWidth = 9, HorizontalTrackGap = 6, VerticalTrackGap = 9 };
 

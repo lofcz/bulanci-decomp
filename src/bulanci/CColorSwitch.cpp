@@ -4,7 +4,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047b890 BEGIN
-ClassRegEntry colorSwitchClass(0x805, &viewClass, CColorSwitch::Create);
+ClassRegEntry colorSwitchClass(CColorSwitch::ClassId, &viewClass, CColorSwitch::Create);
 // !FUNC 0x0047b890 END
 
 // !FUNC 0x0047e120 BEGIN
@@ -68,7 +68,7 @@ void CColorSwitch::Render() {
     uchar i = 0;
     const uchar firstPlayer = game->FirstLocalPlayer();
     CDSRect area(0, 0, 0, 0);
-    area.SetOrigin(screenBounds.left + 1, screenBounds.top + 1);
+    area.SetOrigin(screenBounds.left + Border, screenBounds.top + Border);
     area.SetCorner(area.left + SwatchWidth, area.top + colorStrip->dimensions.y);
     IDSImage* canvas = dsApp->GetBackBuffer();
     for (; i < playerCount; ++i) {
@@ -82,7 +82,7 @@ void CColorSwitch::Render() {
     }
     if (selected != NoSelection) {
         area.SetOrigin(screenBounds.left + selected * SwatchStep, screenBounds.top);
-        area.SetCorner(area.left + SwatchWidth + 2, area.top + colorStrip->dimensions.y + 2);
+        area.SetCorner(area.left + SwatchWidth + 2 * Border, area.top + colorStrip->dimensions.y + 2 * Border);
         canvas->DrawRectOutline(&area, 0xffffff, 0x909090);
     }
 }
@@ -116,8 +116,8 @@ CColorSwitch::CColorSwitch(int x, int y, CGame* owner) {
     IDSStorage* resources = dsApp->resources;
     colorStrip.AssignResource(resources->GetResource(ColorStripImage, 0));
     bounds.SetOrigin(x, y);
-    bounds.right = bounds.left + game->LocalPlayerCount() * SwatchStep + 1;
-    bounds.bottom = bounds.top + colorStrip->dimensions.y + 2;
+    bounds.right = bounds.left + game->LocalPlayerCount() * SwatchStep + Border;
+    bounds.bottom = bounds.top + colorStrip->dimensions.y + 2 * Border;
     selected = 0;
     EnableEvents(CDSEventRecord::MouseDown | CDSEventRecord::Notify);
 }

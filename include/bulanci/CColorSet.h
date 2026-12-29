@@ -12,11 +12,13 @@ class CColorSet : public CDSView {
     };
 
     uchar colorIndex;
-    uchar team;
+    uchar player;
     CDSImage::RasterRef palette;
     CColorSet() {}
 
 public:
+    enum { ClassId = 0x7e6 };
+
     virtual uint GetViewDataSize();
     virtual void SaveViewData(void* data);
 
@@ -50,8 +52,10 @@ public:
     // !DECL 0x0040f580 END
 
     // !DECL 0x0040ffd0 BEGIN
-    CColorSet(int x, int y, uchar teamIndex);
+    CColorSet(int x, int y, uchar playerIndex);
     // !DECL 0x0040ffd0 END
 };
+
+STATIC_ASSERT(sizeof(CColorSet) == 0x70);
 
 #endif

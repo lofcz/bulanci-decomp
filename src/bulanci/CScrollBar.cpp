@@ -282,10 +282,10 @@ bool CScrollBar::HandlePageKeys(uchar key, uchar) {
 
 // !FUNC 0x00406770 BEGIN
 void CScrollBar::OnTimer(uint) {
-    uint interval = Scheduler_GetEventSlot(0)->delayMs - AccelerationMs;
+    uint interval = Scheduler_GetEventSlot(RepeatTimer)->delayMs - AccelerationMs;
     if (interval < MinimumDelayMs)
         interval = MinimumDelayMs;
-    Scheduler_SetEventDelayMs(0, interval);
+    Scheduler_SetEventDelayMs(RepeatTimer, interval);
     CScrollBar_SetValue(pressedPart == FirstArrow ? value - lineStep : value + lineStep);
 }
 // !FUNC 0x00406770 END
@@ -293,8 +293,8 @@ void CScrollBar::OnTimer(uint) {
 // !FUNC 0x004067c0 BEGIN
 void CScrollBar::NudgeOnArrowHold(bool backwards) {
     CScrollBar_SetValue(value + (backwards ? -lineStep : lineStep));
-    Scheduler_ResumeSlot(0, -1);
-    Scheduler_SetEventDelayMs(0, InitialDelayMs);
+    Scheduler_ResumeSlot(RepeatTimer, EventSlot::Now);
+    Scheduler_SetEventDelayMs(RepeatTimer, InitialDelayMs);
 }
 // !FUNC 0x004067c0 END
 
@@ -305,14 +305,14 @@ void CScrollBar::SetDragMode(Part part, const int* point) {
         switch (pressedPart) {
         case FirstArrow:
             firstArrowState = Normal;
-            Scheduler_SuspendSlot(0);
+            Scheduler_SuspendSlot(RepeatTimer);
             break;
         case Thumb:
             thumbState = Normal;
             break;
         case LastArrow:
             lastArrowState = Normal;
-            Scheduler_SuspendSlot(0);
+            Scheduler_SuspendSlot(RepeatTimer);
             break;
         }
         const int* cursor = dsApp->mousePosition;
@@ -417,7 +417,7 @@ CScrollBar::CScrollBar(ViewRect area, const uint* resources) {
     pressedPart = NoPart;
     Hide();
     EnableEvents(CDSEventRecord::MouseMove | CDSEventRecord::MouseDown | CDSEventRecord::MouseUp);
-    Scheduler_RegisterEventSlot(0, 0, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+    Scheduler_RegisterEventSlot(RepeatTimer, 0, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
 }
 // !FUNC 0x00408370 END
 
@@ -450,7 +450,7 @@ void CScrollBar::CScrollBar_SetScrollRange(int low, int high) {
 // !FUNC 0x004051d0 END
 
 // !FUNC 0x0047b020 BEGIN
-ClassRegEntry scrollBarClass(0x7d5, &viewClass, CScrollBar::CreateObject);
+ClassRegEntry scrollBarClass(CScrollBar::ClassId, &viewClass, CScrollBar::CreateObject);
 // !FUNC 0x0047b020 END
 
 // !FUNC 0x0047de50 BEGIN

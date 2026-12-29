@@ -5,7 +5,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047b650 BEGIN
-ClassRegEntry colorSetClass(0x7e6, &viewClass, CColorSet::Create);
+ClassRegEntry colorSetClass(CColorSet::ClassId, &viewClass, CColorSet::Create);
 // !FUNC 0x0047b650 END
 
 // !FUNC 0x0047e060 BEGIN
@@ -69,7 +69,7 @@ void CColorSet::SetColorIndex(uchar index) {
         colorIndex = index;
         Invalidate(0, false);
         SendEventIfPresent(parent, CDSEventRecord::Broadcast, GameEvent::ColorSelected,
-                           (colorIndex << 8) + team, 0);
+                           (colorIndex << 8) + player, 0);
     }
 }
 // !FUNC 0x0040cc60 END
@@ -105,12 +105,12 @@ void CColorSet::OnMouseDown(const int* point, ushort) {
 // !FUNC 0x0040f580 END
 
 // !FUNC 0x0040ffd0 BEGIN
-CColorSet::CColorSet(int x, int y, uchar teamIndex) {
+CColorSet::CColorSet(int x, int y, uchar playerIndex) {
     CDSRect& rect = bounds;
     rect.SetOrigin(x, y);
     colorIndex = NoColor;
-    team = teamIndex;
-    options |= Focusable;
+    player = playerIndex;
+    EnableOptions(Focusable);
     IDSStorage* resources = dsApp->resources;
     palette.AssignResource(resources->GetResource(PaletteImage, 0));
     const IDSImage::Point& size = palette->dimensions;
