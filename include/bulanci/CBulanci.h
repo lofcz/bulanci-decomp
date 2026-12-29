@@ -23,12 +23,6 @@ public:
 	static void* __cdecl CreateObject();
 	// !DECL 0x00402a90 END
 
-	// !DECL 0x004013b0 BEGIN
-	/* 4013B0 */ uchar CBulanci_DirEnumCtx_ctor(int param_1);
-	// !DECL 0x004013b0 END
-	// !DECL 0x004014b0 BEGIN
-	/* 4014B0 */ short** CBulanci_DirEnumCtx_FormatCurrentPath(short** param_1);
-	// !DECL 0x004014b0 END
 	// !DECL 0x00401970 BEGIN
 	/* 401970 */ void SetCommandLine(const wchar_t*);
 	// !DECL 0x00401970 END
@@ -245,9 +239,6 @@ public:
 	// !DECL 0x004332d0 BEGIN
 	/* 4332D0 */ void CDSRect_ClampToBounds(int* param_1, int* param_2);
 	// !DECL 0x004332d0 END
-	// !DECL 0x00433320 BEGIN
-	/* 433320 */ uchar CBulanci_OpenFindFirst(int param_1);
-	// !DECL 0x00433320 END
 	// !DECL 0x004356e0 BEGIN
 	/* 4356E0 */ void CDSGZipStream_Open(int* param_1, int param_2);
 	// !DECL 0x004356e0 END
@@ -295,6 +286,34 @@ public:
 
 STATIC_ASSERT(sizeof(CDSApp) == 0x280);
 STATIC_ASSERT(sizeof(CBulanci) == 0x4cc);
+
+struct WIN32_FIND_DATAW {
+    DWORD attributes;
+    struct FileTime { DWORD low, high; } creation, access, write;
+    DWORD sizeHigh, sizeLow, reserved0, reserved1;
+    wchar_t cFileName[260];
+    wchar_t alternateFileName[14];
+};
+STATIC_ASSERT(sizeof(WIN32_FIND_DATAW) == 0x250);
+
+class CDSFileFind {
+    CDsString directory;
+    WIN32_FIND_DATAW data;
+    HANDLE handle;
+    bool found;
+public:
+    void Close();
+    ~CDSFileFind();
+    // !DECL 0x004013b0 BEGIN
+    explicit CDSFileFind(CDsString pattern);
+    // !DECL 0x004013b0 END
+    // !DECL 0x004014b0 BEGIN
+    CDsString GetPath() const;
+    // !DECL 0x004014b0 END
+    // !DECL 0x00433320 BEGIN
+    void FindFirst(CDsString pattern);
+    // !DECL 0x00433320 END
+};
 
 namespace BulanciRegistry {
 	struct Key {

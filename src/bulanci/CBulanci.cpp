@@ -10,6 +10,9 @@
 
 extern "C" __declspec(dllimport) wchar_t* __stdcall GetCommandLineW();
 
+extern "C" __declspec(dllimport) HANDLE __stdcall FindFirstFileW(const wchar_t*, WIN32_FIND_DATAW*);
+const HANDLE INVALID_HANDLE_VALUE = reinterpret_cast<HANDLE>(-1);
+
 namespace BulanciRegistry {
 Key::Key() {
 	const uint localMachine = 0x80000002;
@@ -39,12 +42,22 @@ void GZipStream::read(void* data, uint size) {
 
 // !FUNC 0x004013b0 BEGIN
 /* 4013B0-401442 00092 */
-uchar CBulanci::CBulanci_DirEnumCtx_ctor(int param_1) { STUB_BODY(); return 0; }
+CDSFileFind::CDSFileFind(CDsString pattern)
+    : handle(INVALID_HANDLE_VALUE) {
+    FindFirst(pattern);
+}
 // !FUNC 0x004013b0 END
 
 // !FUNC 0x004014b0 BEGIN
 /* 4014B0-401516 00066 */
-short** CBulanci::CBulanci_DirEnumCtx_FormatCurrentPath(short** param_1) { STUB_BODY(); return 0; }
+CDsString CDSFileFind::GetPath() const {
+    CDsString path;
+    const wchar_t* base = directory.Data();
+    if (!base)
+        base = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004ae004);
+    path.SetPath(base, data.cFileName);
+    return path;
+}
 // !FUNC 0x004014b0 END
 
 // !FUNC 0x00401970 BEGIN
@@ -447,7 +460,16 @@ void CBulanci::CDSRect_ClampToBounds(int* param_1, int* param_2) { STUB_BODY(); 
 
 // !FUNC 0x00433320 BEGIN
 /* 433320-4333DA 000BA */
-uchar CBulanci::CBulanci_OpenFindFirst(int param_1) { STUB_BODY(); return 0; }
+void CDSFileFind::FindFirst(CDsString pattern) {
+    Close();
+    const wchar_t* name = pattern.Data();
+    if (!name)
+        name = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afe4c);
+    handle = FindFirstFileW(name, &data);
+    found = handle != INVALID_HANDLE_VALUE;
+    if (found)
+        directory = pattern.GetDirectory();
+}
 // !FUNC 0x00433320 END
 
 // !FUNC 0x004356e0 BEGIN
