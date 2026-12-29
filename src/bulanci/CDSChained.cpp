@@ -18,7 +18,7 @@ uchar* CDSChained::CDSChained_GetTypeInfo() {
 /* 42F8A0-42F8AE 0000E */
 void CDSChained::ResetBaseVtables() {
     streamableVtable = CDSChained_secondary_vftable;
-    objectVtable = &CDSObject_vftable;
+    reinterpret_cast<CDSObject*>(this)->objectVtable = &CDSObject_vftable;
 }
 // !FUNC 0x0042f8a0 END
 

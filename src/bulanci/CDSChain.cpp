@@ -195,7 +195,7 @@ void CDSChain::RemoveListNode(CDSChained* node, bool release) {
     node->Unlink();
     --count;
     if (release)
-        node->objectVtable->release(node);
+        node->ReleaseObject();
 }
 // !FUNC 0x0042f940 END
 

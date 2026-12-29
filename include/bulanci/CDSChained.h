@@ -4,7 +4,7 @@
 #include <globals.h>
 #include "CDSObject.h"
 
-class CDSChained : public CDSObject {
+class CDSChained : public CDSObject::VirtualBase {
 	friend class CDSChain;
 protected:
 	const void* const* streamableVtable;
