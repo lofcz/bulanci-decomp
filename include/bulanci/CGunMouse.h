@@ -46,21 +46,22 @@ struct CGunMouseCoordQueue : CDSPointArray {
 
 // src: RTTI The image observer at 0x483794 is the second base of CGunMouse.
 class CGunMouse : public CDSMouse, public ODSImage {
+	enum { TrailLength = 30, SamplePeriodMs = 10 };
 	CDSImage savedRow;
 	CDSImage savedColumn;
-	CDSImage savedAnimation;
 	CDSImage savedDot;
+	CDSImage savedCrosshair;
 	CDSImage::Point cursor;
 	CDSImage::Point delayed;
 	CDSImage::Point offset;
 	CDSImage::Point pendingOffset;
 	CDSVideoPlayer player;
 	uint lastTick;
-	CDSImage::RasterRef animation;
-	CDSImage::RasterRef dotImage;
+	CDSImage::RasterRef dotAnimation;
+	CDSImage::RasterRef crosshair;
 	bool hasPendingMove;
 	bool active;
-	bool animationReady;
+	bool dotReady;
 	CGunMouseCoordQueue queue;
 
 public:

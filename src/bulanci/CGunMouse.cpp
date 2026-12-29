@@ -55,7 +55,7 @@ void CGunMouse::Activate() {
     player.SetCurrentTrack(0, 1);
     player.TM_Play(0);
     active = true;
-    animationReady = false;
+    dotReady = false;
     queue.Clear();
 }
 // !FUNC 0x00423b50 END
@@ -114,12 +114,94 @@ void CDSPointArray::Construct(CDSImage::Point* first, int size) {
 
 // !FUNC 0x00424610 BEGIN
 /* 424610-4249A7 00397 */
-void CGunMouse::Draw() { STUB_BODY(); }
+void CGunMouse::Draw() {
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    cursor.x = app->mousePosition[0];
+    cursor.y = app->mousePosition[1];
+    const IDSImage::Point screen(app->GetBounds().right, app->GetBounds().bottom);
+    const IDSImage::Point& size = crosshair->dimensions;
+    IDSImage* surface = app->GetBackBuffer();
+    CDSRect crosshairArea;
+    CDSRect row(0, cursor.y, screen.x, cursor.y + 1);
+    CDSRect column(cursor.x, 0, cursor.x + 1, screen.y);
+    crosshairArea.SetOrigin(cursor.x - size.x / 2, cursor.y - size.y / 2);
+    crosshairArea.SetSize(size);
+
+    if (!savedRow.GetColorPlane()) {
+        savedRow.CDSImage_Allocate(screen.x, 1, app->GetDisplayFormat(), 0, -1);
+        savedColumn.CDSImage_Allocate(1, screen.y, app->GetDisplayFormat(), 0, -1);
+        savedCrosshair.CDSImage_Allocate(size.x, size.y, app->GetDisplayFormat(), 0, -1);
+    }
+
+    // At most one sample per draw. The red dot follows the oldest sample.
+    if (lastTick + SamplePeriodMs <= DAT_004b3bd8) {
+        lastTick += SamplePeriodMs;
+        queue.Push(cursor);
+    }
+    if (queue.count == TrailLength) {
+        if (!savedDot.GetColorPlane()) {
+            const IDSImage::Point& frame = dotAnimation->dimensions;
+            savedDot.CDSImage_Allocate(frame.x, frame.y, app->GetDisplayFormat(), 0, -1);
+        }
+        queue.Pop(delayed);
+        dotReady = true;
+    }
+    if (dotReady) {
+        const IDSImage::Point& frame = dotAnimation->dimensions;
+        CDSRect area(0, 0, 0, 0);
+        area.left = delayed.x - frame.x / 2 + offset.x;
+        area.top = delayed.y - frame.y / 2 + offset.y;
+        area.SetSize(savedDot.dimensions);
+        savedDot.BlitDispatch(0, app->GetBackBuffer(), &area, 0);
+        app->GetBackBuffer()->BlitDispatch(&area, dotAnimation, 0, 0);
+        app->CDSApp_AddDirtyRect(&area);
+    }
+
+    savedRow.BlitDispatch(0, app->GetBackBuffer(), &row, 0);
+    savedColumn.BlitDispatch(0, app->GetBackBuffer(), &column, 0);
+    savedCrosshair.BlitDispatch(0, app->GetBackBuffer(), &crosshairArea, 0);
+    surface->DrawHorizontalLine(row.left, row.top, crosshairArea.left, 0xff0000, 0x808080);
+    surface->DrawHorizontalLine(crosshairArea.right, row.top, row.right, 0xff0000, 0x808080);
+    surface->DrawVerticalLine(column.left, column.top, crosshairArea.top, 0xff0000, 0x808080);
+    surface->DrawVerticalLine(column.left, crosshairArea.bottom, column.bottom, 0xff0000, 0x808080);
+    surface->BlitDispatch(&crosshairArea, crosshair, 0, 0);
+    app->CDSApp_AddDirtyRect(&row);
+    app->CDSApp_AddDirtyRect(&column);
+    app->CDSApp_AddDirtyRect(&crosshairArea);
+}
 // !FUNC 0x00424610 END
 
 // !FUNC 0x004249b0 BEGIN
 /* 4249B0-424BC0 00210 */
-void CGunMouse::Erase() { STUB_BODY(); }
+void CGunMouse::Erase() {
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    const IDSImage::Point screen(app->GetBounds().right, app->GetBounds().bottom);
+    const IDSImage::Point& size = crosshair->dimensions;
+    CDSRect crosshairArea;
+    CDSRect row(0, cursor.y, screen.x, cursor.y + 1);
+    CDSRect column(cursor.x, 0, cursor.x + 1, screen.y);
+    crosshairArea.SetOrigin(cursor.x - size.x / 2, cursor.y - size.y / 2);
+    crosshairArea.SetSize(size);
+
+    app->GetBackBuffer()->BlitDispatch(&row, &savedRow, 0, 0);
+    app->GetBackBuffer()->BlitDispatch(&column, &savedColumn, 0, 0);
+    app->GetBackBuffer()->BlitDispatch(&crosshairArea, &savedCrosshair, 0, 0);
+    app->CDSApp_AddDirtyRect(&row);
+    app->CDSApp_AddDirtyRect(&column);
+    app->CDSApp_AddDirtyRect(&crosshairArea);
+
+    if (dotReady) {
+        const IDSImage::Point& frame = dotAnimation->dimensions;
+        CDSRect area(0, 0, 0, 0);
+        area.left = delayed.x - frame.x / 2 + offset.x;
+        area.top = delayed.y - frame.y / 2 + offset.y;
+        area.SetSize(savedDot.dimensions);
+        app->GetBackBuffer()->BlitDispatch(&area, &savedDot, 0, 0);
+        app->CDSApp_AddDirtyRect(&area);
+        offset = pendingOffset;
+        hasPendingMove = false;
+    }
+}
 // !FUNC 0x004249b0 END
 
 // !FUNC 0x004250c0 BEGIN
@@ -156,7 +238,7 @@ bool CGunMouseCoordQueue::Reserve(int size) {
 // !FUNC 0x00425730 BEGIN
 /* 425730-425846 00116 */
 CGunMouse::~CGunMouse() {
-    animation->Unsubscribe(this);
+    dotAnimation->Unsubscribe(this);
 }
 // !FUNC 0x00425730 END
 
@@ -175,7 +257,7 @@ char** CGunMouse::GetObjectClassTable() {
 // !FUNC 0x00426060 BEGIN
 /* 426060-426297 00237 */
 CGunMouse::CGunMouse() {
-    queue.Reserve(30);
+    queue.Reserve(TrailLength);
     lastTick = DAT_004b3bd8;
     offset.Set(2, 3);
     pendingOffset = offset;
@@ -189,17 +271,17 @@ CGunMouse::CGunMouse() {
 
     player.SetStopFrame(1);
     player.SetCurrentTrack(0, 1);
-    animation = player.frame.image;
-    animation.image->AddRef();
-    animation->Subscribe(this);
+    dotAnimation = player.frame.image;
+    dotAnimation.image->AddRef();
+    dotAnimation->Subscribe(this);
     hasPendingMove = false;
     active = false;
 
-    CDSRegisteredObject* dot = resources->GetResource(0x100ad, 0);
-    if (dotImage.image)
-        dotImage->Release();
-    if (dot)
-        dotImage.image = static_cast<IDSImage*>(dot->CheckedCast(DAT_004b826c));
+    CDSRegisteredObject* crosshairResource = resources->GetResource(0x100ad, 0);
+    if (crosshair.image)
+        crosshair->Release();
+    if (crosshairResource)
+        crosshair.image = static_cast<IDSImage*>(crosshairResource->CheckedCast(DAT_004b826c));
 }
 // !FUNC 0x00426060 END
 
