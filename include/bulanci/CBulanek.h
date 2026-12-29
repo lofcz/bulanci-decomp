@@ -1,5 +1,5 @@
-#ifndef _C_BULANEK
-#define _C_BULANEK
+#ifndef BULANCI_CBULANEK_H
+#define BULANCI_CBULANEK_H
 
 #include "CGameView.h"
 #include "CDSVideoPlayer.h"
@@ -10,9 +10,6 @@ struct DangerZoneNode;
 
 class CBulanek : public CGameView, public IDSUpdated, public ODSImage {
     friend class CWeapon;
-    friend class CDeath;
-    friend class CMina;
-    friend class CPanel;
     friend class CGaming;
 
 public:
@@ -21,6 +18,13 @@ public:
     enum { ReloadSteps = 16 };
 
     uchar GetColor() const { return color; }
+    int GetFacing() const { return player.CurrentTrack(); }
+    const CWeapon* GetWeapon() const { return weapon; }
+    uchar GetReloadProgress() const { return reloadProgress; }
+    bool IsVampireSlot() const {
+        return slot >= GameSlot::Vampire && slot < GameSlot::Vampire + GameSlot::PlayerCount;
+    }
+
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
     virtual void OnTrackSwitch(IDSImage*, IDSImage*) {}
@@ -253,12 +257,10 @@ private:
     bool IsBotSlot() const {
         return slot > GameSlot::LastPlayer && !IsVampireSlot() && !IsScriptOpponentSlot();
     }
-    bool IsVampireSlot() const {
-        return slot >= GameSlot::Vampire && slot < GameSlot::Vampire + GameSlot::PlayerCount;
-    }
     bool IsScriptOpponentSlot() const {
         return slot >= GameSlot::Opponent && slot < GameSlot::Opponent + GameSlot::PlayerCount;
     }
 };
 STATIC_ASSERT(sizeof(CBulanek) == 0x19c);
+
 #endif

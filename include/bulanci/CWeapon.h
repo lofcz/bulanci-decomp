@@ -8,7 +8,6 @@
 
 class CWeapon : public CDSObject, public ODSImage {
     friend class CBulanek;
-    friend class CPanel;
     CDSVideoPlayer player;
     CDSImage::RasterRef currentImage;
     CBulanek* owner;
@@ -41,6 +40,10 @@ public:
         ShotgunFire = 13, ShotgunPickup = 15, PistolEmpty = 19, PistolFire = 21
     };
     enum Kind { Pistol, Shotgun, Mine, Detonator, MachineGun, RocketLauncher, KindCount };
+
+    uchar GetKind() const { return kind; }
+    CDSImage::Raster* GetWeaponIcon() const { return weaponIcon; }
+    CDSImage::Raster* GetAmmoIcon() const { return ammoIcon; }
 
     virtual CDSObject* GetOwner() { return this; }
     // !DECL 0x00416750 BEGIN

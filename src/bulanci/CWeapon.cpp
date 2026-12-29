@@ -62,7 +62,7 @@ void CWeapon::BeginProjectileLaunch() {
 
 // !FUNC 0x004179a0 BEGIN
 void CWeapon::PlaySound(int sound) {
-    _Globals::TriggerSoundEffect(sound, kind, &owner->bounds);
+    _Globals::TriggerSoundEffect(sound, kind, &owner->GetBounds());
 }
 // !FUNC 0x004179a0 END
 
@@ -147,14 +147,14 @@ CWeapon::CWeapon(CBulanek* actor, uchar weaponKind, uchar direction) {
     const WeaponResources& weapon = weaponResources[kind];
     CDSStreamReference<CDSFlxFile> track;
     for (int i = 0; i < GameDirection::Count; ++i) {
-        track = static_cast<CDSFlxFile*>(resources->GetResource(weapon.tracks[i], 0));
+        track = static_cast<CDSFlxFile*>(resources->GetResource(weapon.tracks[i], NULL));
         track->CloseStream();
         player.AddTrackSource(track);
         track.Clear();
     }
-    weaponIcon.AssignResource(resources->GetResource(weapon.weaponIcon, 0));
+    weaponIcon.AssignResource(resources->GetResource(weapon.weaponIcon, NULL));
     if (weapon.ammoIcon)
-        ammoIcon.AssignResource(resources->GetResource(weapon.ammoIcon, 0));
+        ammoIcon.AssignResource(resources->GetResource(weapon.ammoIcon, NULL));
     player.SetCurrentTrack(direction, false);
     SetImage(player.GetFrame());
     player.BeginCurrentTrackPlayback();
@@ -190,7 +190,7 @@ void CWeapon::FirePistol() {
         PlaySound(PistolFire);
         player.TM_Play(false);
         owner->DecrementWeaponAmmo();
-        uchar direction = owner->player.CurrentTrack();
+        uchar direction = owner->GetFacing();
         CGaming::ShotOrigin muzzle;
         SetMuzzlePosition(muzzle, owner, pistolMuzzleOffsets, direction);
         gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Bullet, NULL), GameLayer::ByDepth);
@@ -205,7 +205,7 @@ void CWeapon::FireShotgun() {
     PlaySound(ShotgunFire);
     player.TM_Play(false);
     owner->DecrementWeaponAmmo();
-    uchar direction = owner->player.CurrentTrack();
+    uchar direction = owner->GetFacing();
     CGaming::ShotOrigin muzzle;
     SetMuzzlePosition(muzzle, owner, shotgunMuzzleOffsets, direction);
     gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Buckshot, NULL), GameLayer::ByDepth);

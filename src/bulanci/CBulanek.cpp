@@ -218,7 +218,7 @@ bool CBulanek::CanDispatchPlayerAction(int action, bool pressed) const {
         return false;
     if (action == GameAction::NextWeapon || action == GameAction::Fire)
         return pressed && weapon && weapon->player.IsSuspended();
-    return pressed || (action >= 0 && action == player.CurrentTrack());
+    return pressed || (action >= 0 && action == GetFacing());
 }
 // !FUNC 0x004174a0 END
 
@@ -253,7 +253,7 @@ void CBulanek::CBulanek_ResetAmmoAndPlayReload() {
 // !FUNC 0x004175f0 BEGIN
 bool CBulanek::AdaptDisplayRect(CDSRect* rect) {
     if (player.IsSuspended()) {
-        if (player.CurrentTrack() >= GameDirection::Up)
+        if (GetFacing() >= GameDirection::Up)
             facingAxis = rect->left;
         else
             facingAxis = rect->top;
@@ -282,10 +282,10 @@ void CBulanek::Render() {
     const CDSImage::Point& size = weapon->currentImage->dimensions;
     destination.topLeft.Set(screenBounds.left + weaponOffset.x, screenBounds.top + weaponOffset.y);
     IDSImage* canvas = dsApp->GetBackBuffer();
-    switch (player.CurrentTrack()) {
+    switch (GetFacing()) {
     case GameDirection::Left:
     case GameDirection::Right:
-        if (player.CurrentTrack() == GameDirection::Left)
+        if (GetFacing() == GameDirection::Left)
             destination.SetSize(size.x, size.y / 2 - 7);
         else
             destination.SetSize(size.x, size.y / 2 + 5);
@@ -304,7 +304,7 @@ void CBulanek::Render() {
     body.SetSize(image->dimensions.x, image->dimensions.y);
     canvas->BlitDispatch(body.AsRect(), image, NULL, options);
 
-    switch (player.CurrentTrack()) {
+    switch (GetFacing()) {
     case GameDirection::Left:
     case GameDirection::Right:
         destination.topLeft.y += source.bottomRight.y;
@@ -336,7 +336,7 @@ void CBulanek::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions
 // !FUNC 0x00417910 BEGIN
 void CBulanek::SnapPositionToFacingAxis() {
     player.TM_PauseAndStampClock();
-    if (player.CurrentTrack() >= GameDirection::Up)
+    if (GetFacing() >= GameDirection::Up)
         SetPosition(facingAxis, bounds.top);
     else
         SetPosition(bounds.left, facingAxis);
@@ -454,7 +454,7 @@ bool CBulanek::CheckSlotMaskCollisions(uint mask, int direction) {
 int CBulanek::GetSpatialBucketKey() const {
     RECT rect = collision;
     TranslateRect(&rect, collisionOffset);
-    OffsetCollisionRectByFacing(&bounds, &rect, player.CurrentTrack());
+    OffsetCollisionRectByFacing(&bounds, &rect, GetFacing());
     return rect.bottom;
 }
 // !FUNC 0x00419560 END
@@ -503,7 +503,7 @@ void CBulanek::ClampMoveRectByCollision(const CDSRect&, CDSRect& proposed,
     CGameView* obstacle = gaming->SpatialQuery(hitbox, previousHitbox, &overlap, false, false);
     int height = parent->Height();
     int width = parent->Width();
-    switch (player.CurrentTrack()) {
+    switch (GetFacing()) {
     case GameDirection::Up: {
         int top = hitbox.top;
         if (top < 0) {
@@ -583,7 +583,7 @@ bool CBulanek::SetFacingTrack(int direction, bool play) {
         SnapPositionToFacingAxis();
         player.BeginCurrentTrackPlayback();
     }
-    if (player.CurrentTrack() != direction) {
+    if (GetFacing() != direction) {
         updatingWeapon = true;
         weapon->SetFacing(direction);
         updatingWeapon = false;
@@ -648,7 +648,7 @@ bool CBulanek::StepMovementAndCollision() {
     movement.Set(0, 0);
     CopyCollisionRectLocal(&frameBounds);
     OffsetCollisionRectByFacing(&bounds, &previousCollision, previousFacing);
-    previousFacing = player.CurrentTrack();
+    previousFacing = GetFacing();
     if (player.IsSuspended()) {
         if (previousFacing >= GameDirection::Up)
             facingAxis = composite.left;
@@ -679,7 +679,7 @@ bool CBulanek::TeleportTo(int x, int y, bool force) {
             CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::TeleportSample,
                 _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
         if (IsSpecialSlot())
-            SetFacingTrack(player.CurrentTrack(), false);
+            SetFacingTrack(GetFacing(), false);
         teleporting = true;
         ArmTeleportTimer();
     }
@@ -695,7 +695,7 @@ void CBulanek::EquipWeapon(uchar kind) {
         weapon->ReleaseObject();
         weapon = NULL;
     }
-    weapon = new CWeapon(this, kind, static_cast<uchar>(player.CurrentTrack()));
+    weapon = new CWeapon(this, kind, static_cast<uchar>(GetFacing()));
     StepMovementAndCollision();
     if (IsLocalPlayer())
         game->SendPickup(slot, kind);
@@ -850,7 +850,7 @@ void CBulanek::CDSView_SetRect(CDSRect* rect) {
 
 // !FUNC 0x0041fca0 BEGIN
 void CBulanek::UpdateFacingAxisAfterTeleport() {
-    if (player.CurrentTrack() >= GameDirection::Up) {
+    if (GetFacing() >= GameDirection::Up) {
         facingAxis = bounds.left;
         return;
     }
@@ -903,7 +903,7 @@ void CBulanek::TryBotRandomAction() {
     if (!current->player.IsSuspended())
         return;
     if (rand() * 13 / (RAND_MAX + 1) == 0 && !player.IsSuspended()) {
-        ApplyAction(player.CurrentTrack(), false);
+        ApplyAction(GetFacing(), false);
         return;
     }
     int direction = rand() * GameDirection::Count / (RAND_MAX + 1);

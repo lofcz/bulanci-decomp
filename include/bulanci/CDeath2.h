@@ -1,5 +1,5 @@
-#ifndef _C_DEATH2
-#define _C_DEATH2
+#ifndef BULANCI_CDEATH2_H
+#define BULANCI_CDEATH2_H
 
 #include "CAnim.h"
 

@@ -119,7 +119,7 @@ CMina::CMina(CBulanek* owner) {
     zone = NULL;
     armed = false;
     zoneManager = owner->GetGaming();
-    const uchar facing = static_cast<uchar>(owner->player.CurrentTrack());
+    const uchar facing = static_cast<uchar>(owner->GetFacing());
     CDSImage::Point point(mineOffsets[facing].x, mineOffsets[facing].y);
     point.x += owner->GetBounds().left;
     point.y += owner->GetBounds().top;

@@ -88,7 +88,7 @@ void CDeath::BindAnimation() {
         if (actor->IsVampireSlot())
             resourceId = vampireDeathTracks[hitDirection];
     } else {
-        uint index = hitDirection + actor->player.CurrentTrack() * GameDirection::Count;
+        uint index = hitDirection + actor->GetFacing() * GameDirection::Count;
         if (hitDirection < GameDirection::Up) {
             while (!directionalDeathTracks[index])
                 index -= GameDirection::Count;
