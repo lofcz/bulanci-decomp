@@ -1,4 +1,5 @@
 #include "CDSAudioVideoPlayer.h"
+#include "CDSAudioPlayer.h"
 
 // !FUNC 0x0043bba0 BEGIN
 /* 43BBA0-43BBED 0004D */
@@ -7,7 +8,9 @@ void CDSAudioVideoPlayer::CDSAudioVideoPlayer_SetupTrack(void* param_1, int* par
 
 // !FUNC 0x0043bbf0 BEGIN
 /* 43BBF0-43BBF8 00008 */
-void CDSAudioVideoPlayer::CDSAudioVideoPlayer_Play(uchar param_1) { STUB_BODY(); }
+void CDSAudioVideoPlayer::CDSAudioVideoPlayer_Play(uchar loop) {
+    audio->CDSAudioPlayer_Play(loop);
+}
 // !FUNC 0x0043bbf0 END
 
 // !FUNC 0x0043bc10 BEGIN
@@ -34,6 +37,8 @@ void* CDSAudioVideoPlayer::CDSAudioVideoPlayer_ScalarDeletingDtor(uchar param_1)
 
 // !FUNC 0x0043bc00 BEGIN
 /* 43BC00-43BC0B 0000B */
-void CDSAudioVideoPlayer::CDSAudioVideoPlayer_Stop(void* param_1) { STUB_BODY(); }
+void CDSAudioVideoPlayer::CDSAudioVideoPlayer_Stop() {
+    audio->CDSAudioPlayer_Stop(1);
+}
 // !FUNC 0x0043bc00 END
 
