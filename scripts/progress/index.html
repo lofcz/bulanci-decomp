@@ -142,8 +142,8 @@ for(const [key,name] of Object.entries(fields)){
 function reset(){page=0; render()}
 function uniqueBytes(rows){
   let end=0, bytes=0
-  for(const row of rows.slice().sort((a,b)=>Number(a.va)-Number(b.va))){
-    const start=Number(row.va), next=start+row.size
+  const spans=rows.flatMap(row=>row.ranges??[[Number(row.va),Number(row.va)+row.size]])
+  for(const [start,next] of spans.sort((a,b)=>a[0]-b[0])){
     bytes+=Math.max(0,next-Math.max(start,end))
     end=Math.max(end,next)
   }

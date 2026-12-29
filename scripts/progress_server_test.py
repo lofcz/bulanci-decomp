@@ -8,6 +8,18 @@ from progress_server import byte_counts, covered_ranges, display_name, executabl
 
 
 class CoverageTest(unittest.TestCase):
+    def test_split_body_can_start_before_entry_or_extend_past_summed_size(self):
+        rows = {
+            19: dict(va=19, size=6, status="open", ranges=[(15, 21)]),
+            24: dict(va=24, size=6, status="open", ranges=[(24, 27), (32, 35)]),
+            28: dict(va=28, size=3, status="matched"),
+        }
+        covered_ranges(rows, [(10, 21, "CRT"), (24, 30, "CRT")])
+        self.assertEqual(rows[19]["status"], "covered")
+        self.assertEqual(rows[24]["status"], "open")
+        self.assertEqual(byte_counts(rows.values()), dict(matched=3, covered=6,
+                                                         pending=0, failed=0, open=6))
+
     def test_old_proposal_cannot_replace_verified_archive_code(self):
         catalog = {16: dict(va=16, size=6, status="open", leaf=False, name="runtime")}
         def proposals(verified, rows):

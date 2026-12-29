@@ -1,8 +1,10 @@
 """Loopback-only matching dashboard. Run python scripts/progress_server.py."""
 
 import argparse
+from bisect import bisect_right
 from collections import defaultdict
 import csv
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -27,12 +29,29 @@ HISTORY = BUILD / "progress.jsonl"
 LAST = BUILD / "progress-last.json"
 
 
+@lru_cache(maxsize=1)
+def split_ranges(path, mtime):
+    """Keep the original noncontiguous ranges from this queue's block export."""
+    ranges = {}
+    with path.open() as stream:
+        for packet in map(json.loads, stream):
+            if "split" in packet["flags"].split():
+                ranges[number(packet["entry"])] = [
+                    (start, last + 1) for start, last in packet["ghidra"]["ranges"]]
+    return ranges
+
+
 def catalog():
     with QUEUE.open() as stream:
         rows = {number(row["entry"]): dict(va=row["entry"], name=row["name_hint"],
                     size=int(row["size"]), leaf=row["status"] == "leaf",
                     unit=Path(row["source"]).stem, status="open")
                 for row in csv.DictReader(stream)}
+    packets = QUEUE.with_name("packets.jsonl")
+    if packets.exists():
+        for va, ranges in split_ranges(packets, packets.stat().st_mtime_ns).items():
+            if va in rows and sum(end - start for start, end in ranges) == rows[va]["size"]:
+                rows[va]["ranges"] = ranges
     # These two old entries were padding and a factory missing its first push.
     rows.pop(0x437558, None)
     rows.pop(0x437561, None)
@@ -117,13 +136,20 @@ def display_name(symbol):
     return owner + "::" + name if owner else name
 
 
+def intervals(row):
+    if "ranges" in row:
+        return row["ranges"]
+    start = number(row["va"])
+    return [(start, start + row["size"])]
+
+
 def byte_counts(functions):
     """Count each byte in known code intervals once, preferring proven ranges."""
     events = defaultdict(lambda: defaultdict(int))
     for row in functions:
-        start = number(row["va"])
-        events[start][row["status"]] += 1
-        events[start + row["size"]][row["status"]] -= 1
+        for start, end in intervals(row):
+            events[start][row["status"]] += 1
+            events[end][row["status"]] -= 1
     counts = dict.fromkeys(("matched", "failed", "pending", "covered", "open"), 0)
     active = counts.copy()
     previous = 0
@@ -166,16 +192,17 @@ def executable_coverage(sections, intervals):
 
 def covered_ranges(rows, proofs):
     """Only retire a queue range if a separate proof covers every byte."""
-    end = 0
-    spans = iter(sorted(proofs))
-    for va, row in sorted(rows.items()):
+    spans = sorted(proofs)
+    starts = [s[0] for s in spans]
+    for row in rows.values():
         if row["status"] != "open" or row["size"] <= 0:
             continue
-        while end <= va:
-            start, end, owner = next(spans, (0, 0, None))
-            if owner is None:
-                return
-        if start <= va and va + row["size"] <= end:
+        ranges = intervals(row)
+        i = bisect_right(starts, min(a for a, _ in ranges)) - 1
+        if i < 0:
+            continue
+        _, end, owner = spans[i]
+        if all(b <= end for _, b in ranges):
             row.update(status="covered", reason=owner)
 
 
@@ -252,6 +279,8 @@ def snapshot(entries, errors, checked, history, extra=None):
         row["unit"] = source.stem
         if source.parts[0] == "third_party":
             row["unit"] = source.parent.name + "/" + source.stem
+        # A submitted COMDAT replaces the old Ghidra ranges in their entirety.
+        row.pop("ranges", None)
         row["size"] = number(item["size"])
         if va in entries:
             row["name"] = display_name(item["symbol"])
