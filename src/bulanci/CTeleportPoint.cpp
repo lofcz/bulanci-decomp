@@ -32,12 +32,6 @@ void* __cdecl CTeleportPoint::CreateObject() {
 }
 // !FUNC 0x0041bd20 END
 
-static inline void MoveRectTo(CDSRect& rect, int x, int y) {
-    CDSRect::Size size = rect.GetSize();
-    rect.SetCorner(x + size.width, y + size.height);
-    rect.SetOrigin(x, y);
-}
-
 // !FUNC 0x0041c9a0 BEGIN
 /* 41C9A0-41CB62 001C2 */
 CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
@@ -48,15 +42,13 @@ CTeleportPoint::CTeleportPoint(CBulanek* actor, CGaming*, bool center)
     CDSRect area(0, 0, 0, 0);
     target->GetWorldCollisionRect(&area);
     SetDepthOffset(-11);
-    CDSRect::Size outer = bounds.GetSize();
-    CDSRect::Size inner = area.GetSize();
-    int dx = (outer.width - inner.width) / 2;
-    int dy = (outer.height - inner.height) / 2;
+    int dx = (Width() - (area.right - area.left)) / 2;
+    int dy = (Height() - (area.bottom - area.top)) / 2;
     if (centerOnTarget) {
-        MoveRectTo(bounds, area.left - dx, area.top - dy);
+        bounds.MoveTo(CDSImage::Point(area.left - dx, area.top - dy));
         return;
     }
-    MoveRectTo(area, bounds.left + dx, bounds.top + dy);
+    area.MoveTo(CDSImage::Point(bounds.left + dx, bounds.top + dy));
     collision = area;
     active = 1;
 }
