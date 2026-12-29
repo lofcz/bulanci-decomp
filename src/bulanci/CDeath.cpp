@@ -1,4 +1,6 @@
 #include "CDeath.h"
+#include "CBulanek.h"
+#include "CGaming.h"
 
 // !FUNC 0x00417a40 BEGIN
 /* 417A40-417A6F 0002F */
@@ -20,7 +22,14 @@ void CDeath::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions) 
 
 // !FUNC 0x00417a90 BEGIN
 /* 417A90-417AE5 00055 */
-void CDeath::OnFrameTime(CDSImage::Raster*, uint) { STUB_BODY(); }
+// src: RTTI CDeath, ODSImage vtable 482110.
+void CDeath::OnFrameTime(CDSImage::Raster*, uint) {
+    if (gaming->MissingFlags(Modal))
+        return;
+    Hide();
+    if (actor->IsLocalPlayer() && !actor->IsAliveForLastMan())
+        gaming->PostEvent(0x200, 0xf6, reinterpret_cast<uint>(actor), 0);
+}
 // !FUNC 0x00417a90 END
 
 // !FUNC 0x00419a80 BEGIN

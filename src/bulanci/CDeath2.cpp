@@ -1,4 +1,5 @@
 #include "CDeath2.h"
+#include "CGaming.h"
 
 // !FUNC 0x00417af0 BEGIN
 /* 417AF0-417B03 00013 */
@@ -10,7 +11,12 @@ void CDeath2::OnRegions(CDSImage::Raster*, int, const CDSImage::Region* regions)
 
 // !FUNC 0x00417b10 BEGIN
 /* 417B10-417B2E 0001E */
-void CDeath2::OnFrameTime(CDSImage::Raster*, uint) { STUB_BODY(); }
+// src: RTTI CDeath2, ODSImage vtable 482218.
+void CDeath2::OnFrameTime(CDSImage::Raster*, uint) {
+    if (gaming->MissingFlags(Modal))
+        return;
+    Hide();
+}
 // !FUNC 0x00417b10 END
 
 // !FUNC 0x00419b00 BEGIN
