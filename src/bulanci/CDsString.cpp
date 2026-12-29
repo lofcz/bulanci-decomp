@@ -1,3 +1,7 @@
+// The original VC8 string code uses the legacy _wcslwr and wcsncpy entry points.
+#ifndef _CRT_SECURE_NO_DEPRECATE
+#define _CRT_SECURE_NO_DEPRECATE
+#endif
 #include "CDsString.h"
 #include "CDSAllocator.h"
 
@@ -191,8 +195,8 @@ CDsString CDsString::GetPathExtension() const {
 
 // !FUNC 0x0042d3f0 BEGIN
 int CDsString::Compare(const wchar_t* text) const {
-    return wcscmp(data ? data : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0),
-                  text ? text : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0));
+    return wcscmp(c_str(),
+                  text ? text : cdsEmptyString);
 }
 // !FUNC 0x0042d3f0 END
 
@@ -215,7 +219,7 @@ CDsString& CDsString::operator=(const CDsString& other) {
 
 // !FUNC 0x0042d510 BEGIN
 CDsString& CDsString::Assign(const wchar_t* text) {
-    int length = static_cast<int>(wcslen(text ? text : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0)));
+    int length = static_cast<int>(wcslen(text ? text : cdsEmptyString));
     if (data && length <= header()->capacity && header()->references == 1) {
         if (length)
             memcpy(data, text, length * sizeof(wchar_t));
@@ -325,8 +329,7 @@ CDsString& CDsString::UpdatePath(const wchar_t* directory, const wchar_t* name) 
         folder.Replace(length, 0, separator, 1);
     }
 
-    const wchar_t* empty = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0);
-    return Format(L"%s%s", folder.data ? folder.data : empty, file.data ? file.data : empty);
+    return Format(L"%s%s", folder.c_str(), file.c_str());
 }
 // !FUNC 0x0042dfc0 END
 
@@ -342,8 +345,7 @@ CDsString CDsString::GetDirectory() const {
 CDsString& CDsString::SetPath(const wchar_t* directory, const wchar_t* name) {
     CDsString folder(directory);
     CDsString file(name);
-    const wchar_t* empty = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0);
-    return UpdatePath(folder.data ? folder.data : empty, file.data ? file.data : empty);
+    return UpdatePath(folder.c_str(), file.c_str());
 }
 // !FUNC 0x0042e230 END
 
@@ -366,7 +368,7 @@ void CDsString::WriteNarrow(IDSStream* stream) const {
     uint length = Length();
     stream->WriteBytes(&length, sizeof(length));
     if (length) {
-        const wchar_t* source = data ? data : *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0);
+        const wchar_t* source = c_str();
         stream->WriteBytes(CDsNarrowConversion(source).text, length);
     }
 }
@@ -445,12 +447,11 @@ CDsString CDsString::TempDirectory() {
     CDsString result(path);
     if (!result.Length())
         CDSApiException::CDSApiException_ThrowFromWin32(badEnvironment);
-    const wchar_t* empty = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afce0);
-    if ((result.data ? result.data : empty)[result.Length() - 1] != L'\\') {
+    if (result.c_str()[result.Length() - 1] != L'\\') {
         wchar_t separator[] = L"\\";
         result.Replace(result.Length(), 0, separator, 1);
     }
-    if (!IsDirectory(result.data ? result.data : empty))
+    if (!IsDirectory(result.c_str()))
         CDSApiException::CDSApiException_ThrowFromWin32(badEnvironment);
     return result;
 }
