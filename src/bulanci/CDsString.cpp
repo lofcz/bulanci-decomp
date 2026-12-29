@@ -266,28 +266,43 @@ CDsString& CDsString::Lower() {
 
 // !FUNC 0x0042dc70 BEGIN
 void CDsString::SplitPath(CDsString* directory, CDsString* name, CDsString* extension) const {
-    int slash = directory || name ? FindLast(L'\\', -1) : -1;
-    int dot = name || extension ? FindLast(L'.', -1) : -1;
-    if (directory) {
-        if (slash >= 0)
+    int slash = -1;
+    int dot = -1;
+    if (directory || name)
+        slash = FindLast(L'\\', -1);
+    if (name || extension)
+        dot = FindLast(L'.', -1);
+
+    if (slash >= 0) {
+        if (directory)
             *directory = Substring(0, slash);
-        else
-            directory->Clear();
-    }
-    if (name) {
-        if (dot >= 0)
-            *name = Substring(slash + 1, dot - slash - 1);
-        else if (slash >= 0)
+        if (dot >= 0) {
+            if (name)
+                *name = Substring(slash + 1, dot - slash - 1);
+            if (extension)
+                *extension = Substring(dot + 1, -1);
+            return;
+        }
+        if (name)
             *name = Substring(slash + 1, -1);
-        else
-            *name = *this;
-    }
-    if (extension) {
-        if (dot >= 0)
-            *extension = Substring(dot + 1, -1);
-        else
+        if (extension)
             extension->Clear();
+        return;
     }
+
+    if (directory)
+        directory->Clear();
+    if (dot >= 0) {
+        if (name)
+            *name = Substring(0, dot);
+        if (extension)
+            *extension = Substring(dot + 1, -1);
+        return;
+    }
+    if (name)
+        *name = *this;
+    if (extension)
+        extension->Clear();
 }
 // !FUNC 0x0042dc70 END
 
