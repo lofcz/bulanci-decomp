@@ -10,8 +10,8 @@ void* CSetupDlg::CSetupDlgCtor(void* param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x0040e4d0 BEGIN
 /* 40E4D0-40E4D6 00006 */
-uchar* CSetupDlg::CSetupDlg_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b3690);
+char** CSetupDlg::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3690);
 }
 // !FUNC 0x0040e4d0 END
 

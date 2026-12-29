@@ -47,7 +47,7 @@ public:
     // VC8 generates the scalar deleting destructor.
     // !DECL 0x0043bd40 END
     // !DECL 0x0043bd60 BEGIN
-    static CDSAudioVideoPlayer* CreateObject();
+    static void* __cdecl CreateObject();
     // !DECL 0x0043bd60 END
 
     virtual void ReleaseObject() { delete this; }

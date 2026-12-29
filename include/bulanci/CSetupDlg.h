@@ -12,7 +12,7 @@ public:
 	/* 40E290 */ void* CSetupDlgCtor(void* param_1);
 	// !DECL 0x0040e290 END
 	// !DECL 0x0040e4d0 BEGIN
-	/* 40E4D0 */ uchar* CSetupDlg_GetClassTable();
+	/* 40E4D0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040e4d0 END
 	// !DECL 0x0040e4e0 BEGIN
 	/* 40E4E0 */ void UpdateVolumeLabel(int volume);

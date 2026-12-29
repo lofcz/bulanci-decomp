@@ -46,7 +46,7 @@ CDSAudioVideoPlayer::CDSAudioVideoPlayer() {
 // !FUNC 0x0043bd40 END
 
 // !FUNC 0x0043bd60 BEGIN
-CDSAudioVideoPlayer* CDSAudioVideoPlayer::CreateObject() {
+void* __cdecl CDSAudioVideoPlayer::CreateObject() {
     return new CDSAudioVideoPlayer;
 }
 // !FUNC 0x0043bd60 END

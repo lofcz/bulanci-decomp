@@ -42,7 +42,7 @@ public:
     void SetLabel(CDsString text);
     // !DECL 0x00405370 END
     // !DECL 0x00406450 BEGIN
-    static CStaticText* CreateObject();
+    static void* __cdecl CreateObject();
     // !DECL 0x00406450 END
 	// !DECL 0x00403040 BEGIN
 	/* 403040 */ void CStaticText_SetStyle(uint* colors, int count);

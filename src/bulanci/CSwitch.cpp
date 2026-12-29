@@ -1,49 +1,41 @@
 #include "CSwitch.h"
+#include "CDSApp.h"
 #include "_Globals.h"
 
 // !FUNC 0x00423950 BEGIN
-/* 423950-4239DF 0008F */
-void CSwitch::CSwitch_dtor(uchar param_1) { STUB_BODY(); }
+CSwitch::~CSwitch() {
+    SetImage(0);
+}
 // !FUNC 0x00423950 END
 
 // !FUNC 0x004239e0 BEGIN
 /* 4239E0-4239E6 00006 */
-uchar* CSwitch::CSwitch_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b3970);
+char** CSwitch::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3970);
 }
 // !FUNC 0x004239e0 END
 
 // !FUNC 0x004239f0 BEGIN
 /* 4239F0-423A00 00010 */
-void CSwitch::CSwitch_OnFocusChange(uint, ushort action) {
-    if (action == 1)
+void CSwitch::OnMouseDown(const int*, ushort buttons) {
+    if (buttons == 1)
         ClaimModalFocusOnPress();
 }
 // !FUNC 0x004239f0 END
 
 // !FUNC 0x00423ad0 BEGIN
-/* 423AD0-423AD8 00008 */
-uchar CSwitch::CSwitch_ScalarDeletingDtor_thunk_Sub68(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00423ad0 END
 
 // !FUNC 0x00423ae0 BEGIN
-/* 423AE0-423AE8 00008 */
-uchar CSwitch::CSwitch_ScalarDeletingDtor_thunk_Sub10(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00423ae0 END
 
 // !FUNC 0x00423af0 BEGIN
-/* 423AF0-423AF8 00008 */
-uchar CSwitch::CSwitch_ScalarDeletingDtor_thunk_Sub18(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00423af0 END
 
 // !FUNC 0x00423b00 BEGIN
-/* 423B00-423B08 00008 */
-uchar CSwitch::CSwitch_ScalarDeletingDtor_thunk_Sub4(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00423b00 END
 
 // !FUNC 0x00423b30 BEGIN
-/* 423B30-423B4E 0001E */
-void* CSwitch::CSwitch_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00423b30 END
 
 // !FUNC 0x00423ef0 BEGIN
@@ -69,8 +61,7 @@ void CSwitch::PlayHoverTrack() {
 // !FUNC 0x00423f20 END
 
 // !FUNC 0x004244a0 BEGIN
-/* 4244A0-424519 00079 */
-uchar CSwitch::CSwitch_DefaultCtor(uchar param_1, uint param_2) { STUB_BODY(); return 0; }
+CSwitch::CSwitch() {}
 // !FUNC 0x004244a0 END
 
 // !FUNC 0x00424cf0 BEGIN
@@ -89,6 +80,18 @@ void CSwitch::OnMouseLeave(const int*) {
 }
 // !FUNC 0x00424d10 END
 
+// !FUNC 0x00424d30 BEGIN
+void CSwitch::Click() {
+    if (pressed || (viewFlags & (Visible | Disabled)) != Visible)
+        return;
+    if ((player.CurrentFrame() == 1 && player.CurrentTrack() == 0) || player.CurrentTrack() == 1)
+        PlayHoverTrack();
+    pressed = 1;
+    SendEventIfPresent(parent, 0x400, 0xc8, reinterpret_cast<uint>(this), 0);
+    SendEventIfPresent(parent, 0x100, command, 0, 0);
+}
+// !FUNC 0x00424d30 END
+
 // !FUNC 0x00424dc0 BEGIN
 /* 424DC0-424E09 00049 */
 void CSwitch::OnEvent(ushort message, uint first, uint second) {
@@ -102,13 +105,34 @@ void CSwitch::OnEvent(ushort message, uint first, uint second) {
 // !FUNC 0x00424dc0 END
 
 // !FUNC 0x00424e10 BEGIN
-/* 424E10-424E67 00057 */
-void CSwitch::CSwitch_OnAnimEnd(uint param_1, short param_2) { STUB_BODY(); }
+void CSwitch::OnFrameTime(CDSImage::Raster*, uint time) {
+    if (ushort(time) == 0xffff) {
+        CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+        if (player.CurrentTrack() == 0) {
+            if (!HitTest(app->mousePosition) && !pressed)
+                CSwitch_PlayIdleTrack();
+        } else if (HitTest(app->mousePosition) || pressed) {
+            PlayHoverTrack();
+        }
+    }
+}
 // !FUNC 0x00424e10 END
 
+// !FUNC 0x00425160 BEGIN
+void* __cdecl CSwitch::CreateObject() {
+    return new CSwitch;
+}
+// !FUNC 0x00425160 END
+
 // !FUNC 0x00425260 BEGIN
-/* 425260-425292 00032 */
-uchar CSwitch::CSwitch_OnMouseClick(uint param_1, uchar param_2) { STUB_BODY(); return 0; }
+void CSwitch::OnMouseUp(const int*, ushort buttons) {
+    if (buttons & 1) {
+        CDSView_OnMouseUpModalInputRefresh();
+        const int* cursor = static_cast<CDSApp*>(DAT_004b3b88)->mousePosition;
+        if (HitTest(cursor))
+            Click();
+    }
+}
 // !FUNC 0x00425260 END
 
 // !FUNC 0x00424bc0 BEGIN

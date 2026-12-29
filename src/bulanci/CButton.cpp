@@ -140,7 +140,7 @@ void CButton::Render() {
 // !FUNC 0x004056b0 END
 
 // !FUNC 0x00406600 BEGIN
-CButton* CButton::CreateObject() {
+void* __cdecl CButton::CreateObject() {
     return new CButton;
 }
 // !FUNC 0x00406600 END

@@ -70,7 +70,7 @@ void CStaticText::Render() {
 // !FUNC 0x004054d0 END
 
 // !FUNC 0x00406450 BEGIN
-CStaticText* CStaticText::CreateObject() {
+void* __cdecl CStaticText::CreateObject() {
     return new CStaticText;
 }
 // !FUNC 0x00406450 END

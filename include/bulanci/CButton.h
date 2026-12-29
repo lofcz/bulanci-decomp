@@ -52,7 +52,7 @@ public:
 	virtual void Render();
 	// !DECL 0x004056b0 END
     // !DECL 0x00406600 BEGIN
-    static CButton* CreateObject();
+    static void* __cdecl CreateObject();
     // !DECL 0x00406600 END
 	// !DECL 0x00406670 BEGIN
 	// !DECL 0x00406670 END
