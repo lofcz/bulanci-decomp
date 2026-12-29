@@ -1,5 +1,9 @@
 #include "CDSDirectPlay.h"
 
+// !FUNC 0x0040a730 BEGIN
+// VC8 emits IsEqualGUID from Guiddef.h for provider and session comparisons.
+// !FUNC 0x0040a730 END
+
 // !PROLOGUE BEGIN
 #include "CDSDirectXException.h"
 #include "_Globals.h"
