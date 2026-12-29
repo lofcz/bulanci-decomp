@@ -113,6 +113,18 @@ def programs():
         table = word(5) + word(first) + word(17) + word(first + len(hit))
         body = op(0, switch, table, miss, hit, ret(integer(2)))
         yield f"switch {key}", body, {5: 1, 17: 2}.get(key, -1), -777
+    for key, entries, expected in [
+        (3, [], -1),
+        (8, [(7, 32), (-2, 6)], -1),
+        (7, [(7, 32), (-2, 6)], 32),
+        (-2, [(7, 32), (-2, 6)], 6),
+        (7, [(7, 32), (-2, 6), (7, -17)], -17),
+    ]:
+        table = b"".join(word(k) + word(v) for k, v in entries)
+        select = op(25, integer(key), bytes([len(entries)]), table)
+        # A match still consumes the table before the next expression.
+        body = op(0, ret(op(4, select, integer(3))))
+        yield f"select {key} {entries}", body, expected + 3, -777
 
 
 def packets():

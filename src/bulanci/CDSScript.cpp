@@ -10,7 +10,23 @@
 #include <malloc.h>
 #include <string.h>
 
-extern "C" int (__cdecl *baseOpcodes[45])(CDSScript*);
+static int (__cdecl *baseOpcodes[])(CDSScript*) = {
+    CDSScript::OpIntConst, CDSScript::OpRand, CDSScript::OpGetGlobalVar,
+    CDSScript::OpGetLocalVar, CDSScript::OpAdd, CDSScript::OpSub,
+    CDSScript::OpMul, CDSScript::OpDiv, CDSScript::OpClamp, CDSScript::OpMin,
+    CDSScript::OpMax, CDSScript::OpSetGlobalVar, CDSScript::OpSetLocalVar,
+    CDSScript::OpGoto, CDSScript::OpCall, CDSScript::OpArgCount,
+    CDSScript::OpGetArg, CDSScript::OpReturn, CDSScript::OpIfEqual,
+    CDSScript::OpIfLess, CDSScript::OpIfGreater, CDSScript::OpIfLessEqual,
+    CDSScript::OpIfGreaterEqual, CDSScript::OpIfNotEqual, CDSScript::OpSwitch,
+    CDSScript::OpSelect, CDSScript::OpStrDup, CDSScript::OpStrConst, CDSScript::OpStrFree,
+    CDSScript::OpStrLen, CDSScript::OpStrCharAt, CDSScript::OpShiftRight,
+    CDSScript::OpShiftLeft, CDSScript::OpAnd, CDSScript::OpOr,
+    CDSScript::OpNot, CDSScript::OpNegate, CDSScript::OpStrmCreateMem,
+    CDSScript::OpStrmDestroy, CDSScript::OpStrmWrite, CDSScript::OpStrmRead,
+    CDSScript::OpStrmSeek, CDSScript::OpStrmSetSize, CDSScript::OpStrmGetPos,
+    CDSScript::OpStrmGetSize
+};
 
 // !PROLOGUE END
 
@@ -132,7 +148,7 @@ CDSScript::CDSScript() {
     exportCount = 0;
     exports = 0;
     globals = 0;
-    CDSScript_InstallOpcodeTable(0, baseOpcodes, 45);
+    CDSScript_InstallOpcodeTable(0, baseOpcodes, sizeof(baseOpcodes) / sizeof(*baseOpcodes));
 }
 // !FUNC 0x00438390 END
 
@@ -269,11 +285,8 @@ int CDSScript::OpClamp(CDSScript* script) {
     int upper = script->ReadSubExpr();
     int lower = script->ReadSubExpr();
     int value = script->ReadSubExpr();
-    if (upper <= value)
-        value = upper;
-    if (lower > value)
-        value = lower;
-    return value;
+    const int capped = upper <= value ? upper : value;
+    return lower > capped ? lower : capped;
 }
 // !FUNC 0x00438d70 END
 
@@ -395,6 +408,22 @@ int CDSScript::OpSwitch(CDSScript* script) {
     return -1;
 }
 // !FUNC 0x00438730 END
+
+// !FUNC 0x00438790 BEGIN
+/* 438790-4387D9 00049 */
+int CDSScript::OpSelect(CDSScript* script) {
+    int key = script->ReadSubExpr();
+    int count = script->ReadU8();
+    int result = -1;
+    for (int i = 0; i < count; ++i) {
+        int candidate = script->ReadI32();
+        int value = script->ReadI32();
+        if (candidate == key)
+            result = value;
+    }
+    return result;
+}
+// !FUNC 0x00438790 END
 
 // !FUNC 0x004384e0 BEGIN
 /* 4384E0-43850B 0002B */

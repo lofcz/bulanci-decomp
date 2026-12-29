@@ -17,24 +17,6 @@ extern "C" {
     ClassRegEntry DAT_004b7bfc(1, 0, 0);
     uchar PTR_DAT_004afd18;
     extern const CDSObject::Vtable CDSObject_vftable = {};
-
-    int (__cdecl *baseOpcodes[45])(CDSScript*) = {
-        CDSScript::OpIntConst, CDSScript::OpRand, CDSScript::OpGetGlobalVar,
-        CDSScript::OpGetLocalVar, CDSScript::OpAdd, CDSScript::OpSub,
-        CDSScript::OpMul, CDSScript::OpDiv, CDSScript::OpClamp, CDSScript::OpMin,
-        CDSScript::OpMax, CDSScript::OpSetGlobalVar, CDSScript::OpSetLocalVar,
-        CDSScript::OpGoto, CDSScript::OpCall, CDSScript::OpArgCount,
-        CDSScript::OpGetArg, CDSScript::OpReturn, CDSScript::OpIfEqual,
-        CDSScript::OpIfLess, CDSScript::OpIfGreater, CDSScript::OpIfLessEqual,
-        CDSScript::OpIfGreaterEqual, CDSScript::OpIfNotEqual, CDSScript::OpSwitch,
-        0, CDSScript::OpStrDup, CDSScript::OpStrConst, CDSScript::OpStrFree,
-        CDSScript::OpStrLen, CDSScript::OpStrCharAt, CDSScript::OpShiftRight,
-        CDSScript::OpShiftLeft, CDSScript::OpAnd, CDSScript::OpOr,
-        CDSScript::OpNot, CDSScript::OpNegate, CDSScript::OpStrmCreateMem,
-        CDSScript::OpStrmDestroy, CDSScript::OpStrmWrite, CDSScript::OpStrmRead,
-        CDSScript::OpStrmSeek, CDSScript::OpStrmSetSize, CDSScript::OpStrmGetPos,
-        CDSScript::OpStrmGetSize
-    };
 }
 
 static int allocations;

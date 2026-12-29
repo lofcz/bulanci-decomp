@@ -142,6 +142,9 @@ public:
 	// !DECL 0x00438730 BEGIN
 	/* 438730 */ static int OpSwitch(CDSScript* script);
 	// !DECL 0x00438730 END
+	// !DECL 0x00438790 BEGIN
+	/* 438790 */ static int OpSelect(CDSScript* script);
+	// !DECL 0x00438790 END
 	// !DECL 0x004384e0 BEGIN
 	/* 4384E0 */ static int OpSetGlobalVar(CDSScript* script);
 	// !DECL 0x004384e0 END
