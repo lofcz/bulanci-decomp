@@ -13,7 +13,9 @@ class EngineDataTest(unittest.TestCase):
         cls.texts = "src/bulanci/GameTexts.cpp"
         cls.errors = "src/bulanci/CDSDirectXException.cpp"
         cls.keyboard = "src/bulanci/CKeybShow.cpp"
-        sources = {cls.texts, cls.errors, "src/bulanci/CDSStaticTexts.cpp", cls.keyboard}
+        sources = {cls.texts, cls.errors, "src/bulanci/CDSStaticTexts.cpp", cls.keyboard,
+                   "src/bulanci/CHelpScript.cpp", "src/bulanci/CHistoryScript.cpp",
+                   "src/bulanci/CHelpHistoryScript.cpp"}
         cls.rows = [r for r in load_records() if r["source"] in sources]
         cls.entries = {va: r for va, r in check_matches.submissions().items()
                        if r["source"] in sources}
@@ -32,7 +34,7 @@ class EngineDataTest(unittest.TestCase):
         self.assertEqual(spans[0x4b0670], 53 * 8)
         self.assertEqual(spans[0x47f668], 2)
         self.assertEqual(len(spans), len(result["sections"]))
-        self.assertEqual(result["summary"]["relocations"], 130 + 179 + 256)
+        self.assertEqual(result["summary"]["relocations"], 130 + 179 + 256 + 16)
         self.assertEqual(result["summary"]["excluded"], 0)
         replay = verify_all(self.entries, self.objects, result["sections"], records=self.rows)
         self.assertEqual(replay["data_bytes"], 0)
@@ -50,6 +52,22 @@ class EngineDataTest(unittest.TestCase):
         table = next(r for r in rows if r["symbol"] == "_scanCodeNames")
         with self.assertRaisesRegex(ValueError, "ambiguous pooled literal"):
             verify_all(self.entries, self.objects, records=[dict(table, reverse_pool=False)])
+
+    def test_folded_callback_requires_both_bodies(self):
+        row = next(r for r in self.rows if r["symbol"] == "_historyOpcodes")
+        src = row["source"]
+        alias, = row["folded"]
+        entries = self.entries.copy()
+        del entries[0x4217e0]
+        result = verify_all(entries, self.objects, records=[row])
+        self.assertEqual(result["summary"]["missing"], 1)
+        self.assertEqual(result["data_bytes"], 0)
+        data = bytearray(self.objects[src])
+        section = parse(data).symbol(alias).section
+        start, = struct.unpack_from("<I", data, 20 + 40 * (section - 1) + 20)
+        data[start] ^= 1
+        with self.assertRaisesRegex(ValueError, "different folded callback"):
+            verify_all(self.entries, self.objects | {src: bytes(data)}, records=[row])
 
     def test_anchor_must_be_used_by_passing_code(self):
         entries = self.entries.copy()

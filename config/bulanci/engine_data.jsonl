@@ -91,10 +91,12 @@
 {"source":"src/bulanci/CGaming.cpp","symbol":"_cdsEmptyString","size":4}
 {"source":"src/bulanci/CBitmap.cpp","symbol":"_vampireTracks","size":16}
 {"source":"src/bulanci/CBitmap.cpp","symbol":"_playerTracks","size":16}
+{"source":"src/bulanci/CHelpScript.cpp","symbol":"_helpOpcodes","size":32}
 {"source":"src/bulanci/CKeybShow.cpp","symbol":"_scanCodeNames","size":1024,"reverse_pool":true}
 {"source":"src/bulanci/CKeybShow.cpp","symbol":"_localizedVirtualKeys","size":12,"anchor":"_scanCodeNames"}
 {"source":"src/bulanci/CKeybShow.cpp","symbol":"_localizedScanCodes","size":12}
 {"source":"src/bulanci/CKeybShow.cpp","symbol":"_bindingLabelIndices","size":44}
+{"source":"src/bulanci/CHistoryScript.cpp","symbol":"_historyOpcodes","size":32,"folded":{"?HhAddChildToParentView@CHistoryScript@@SAHPAVCDSScript@@@Z":"?HhAddChildToParentView@CHelpScript@@SAHPAVCDSScript@@@Z"}}
 {"source":"src/bulanci/CPoemScroller.cpp","symbol":"_cdsEmptyString","size":4}
 {"source":"src/bulanci/CGunMouse.cpp","symbol":"_DAT_004af900","size":12}
 {"source":"src/bulanci/CMenu.cpp","symbol":"_DAT_004af90c","size":24}

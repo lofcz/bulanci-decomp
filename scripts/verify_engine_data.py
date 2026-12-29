@@ -118,6 +118,7 @@ def verify_all(passed, objects, reserved=(), *, records=None):
                 "invalid engine symbol range " + name)
         data = bytearray(sec.data[sym.value:end])
         literals = []
+        aliases = dict(row.get("folded", {}))
         cursor = None
         count = previous = 0
         for rel in sorted(sec.relocations, key=lambda x: x.offset):
@@ -136,14 +137,29 @@ def verify_all(passed, objects, reserved=(), *, records=None):
             elif target.section == sec.index:
                 value = va - sym.value + target.value
             else:
-                require(len(targets[target.name]) == 1, "unresolved engine target " + target.name)
-                value = next(iter(targets[target.name]))
+                canonical = aliases.pop(target.name, target.name)
+                if not targets[canonical]:
+                    # The target can temporarily drop out during a live rebuild.
+                    missing += 1
+                    excluded += 1
+                    break
+                require(len(targets[canonical]) == 1, "conflicting engine target " + canonical)
+                value = next(iter(targets[canonical]))
+                if canonical != target.name:
+                    # A second callback may fold into an already matched body.
+                    # Rebuild its entire COMDAT with the canonical bindings.
+                    owner = passed[value]
+                    _, code = leaf.function(objects[src], value, target.name, owner["bindings"])
+                    require(code == leaf.original(value, owner["size"]),
+                            "different folded callback " + target.name)
             leaf.relocate(data, va, pos, rel.type, value)
             count += 1
-        if claim(va, src, name, data, bool(sec.flags & 0x80000000)):
-            relocations += count
-            for literal in literals:
-                claim(*literal)
+        else:
+            require(not aliases, "unused folded engine callback")
+            if claim(va, src, name, data, bool(sec.flags & 0x80000000)):
+                relocations += count
+                for literal in literals:
+                    claim(*literal)
     sections = sorted(spans.values(), key=lambda s: s["va"])
     for a, b in zip(sections, sections[1:]):
         require(a["va"] + a["size"] <= b["va"], "overlapping engine data")
@@ -158,11 +174,13 @@ if __name__ == "__main__":
     parser.add_argument("--live", action="store_true")
     parser.add_argument("-j", type=int, default=3)
     args = parser.parse_args()
+    records = load_records()
     entries = {va: r for va, r in check_matches.submissions(args.live).items()
                if r["source"].startswith("src/")}
     objects = {}
     errors = check_matches.verify(entries, args.j, objects=objects)
-    result = verify_all({va: r for va, r in entries.items() if va not in errors}, objects)
+    result = verify_all({va: r for va, r in entries.items() if va not in errors}, objects,
+                        records=records)
     if args.json:
         print(json.dumps(result))
     else:
