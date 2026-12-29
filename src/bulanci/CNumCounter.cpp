@@ -4,12 +4,10 @@
 #include <math.h>
 
 // !FUNC 0x0047c290 BEGIN
-ClassRegEntry numCounterClass(0x7f5, &viewClass,
-    CNumCounter::CreateObject);
+ClassRegEntry numCounterClass(CNumCounter::ClassId, &viewClass, CNumCounter::CreateObject);
 // !FUNC 0x0047c290 END
 
 // !FUNC 0x0047e490 BEGIN
-// Compiler-generated cleanup for numCounterClass.
 // !FUNC 0x0047e490 END
 
 // !FUNC 0x0047c2c0 BEGIN
@@ -18,35 +16,31 @@ CDSInterfaceLink numCounterUpdated(&numCounterClass, &updatedInterface,
 // !FUNC 0x0047c2c0 END
 
 // !FUNC 0x0047e4a0 BEGIN
-// Compiler-generated cleanup for numCounterUpdated.
 // !FUNC 0x0047e4a0 END
 
 // !FUNC 0x00427020 BEGIN
-/* 427020-427092 00072 */
 void CNumCounter::UpdateDigit(int digit, bool* changed) {
-    if (target[digit] == current[digit])
+    if (targetOffsets[digit] == offsets[digit])
         return;
     if (increasing) {
-        if (++current[digit] >= images[0]->dimensions.y)
-            current[digit] = 0;
+        if (++offsets[digit] >= images[DigitStrip]->dimensions.y)
+            offsets[digit] = 0;
     } else {
-        if (--current[digit] < 0)
-            current[digit] = images[0]->dimensions.y - 1;
+        if (--offsets[digit] < 0)
+            offsets[digit] = images[DigitStrip]->dimensions.y - 1;
     }
-    // OnTimer passes the same flag to all three digits.
     *changed = true;
 }
 // !FUNC 0x00427020 END
 
 // !FUNC 0x004270a0 BEGIN
-/* 4270A0-4270F3 00053 */
 void CNumCounter::OnTimer(uint) {
     bool changed = false;
-    UpdateDigit(0, &changed);
-    UpdateDigit(1, &changed);
-    UpdateDigit(2, &changed);
+    UpdateDigit(Hundreds, &changed);
+    UpdateDigit(Tens, &changed);
+    UpdateDigit(Ones, &changed);
     if (!changed)
-        Scheduler_SuspendSlot(0);
+        Scheduler_SuspendSlot(ScrollTimer);
     else
         Invalidate(0, false);
 }
@@ -56,36 +50,38 @@ void CNumCounter::OnTimer(uint) {
 void CNumCounter::SetValue(int number, bool animate) {
     increasing = abs(number) > abs(value);
     value = number;
-    if (number > 999 || number < -999)
-        number %= 1000;
+    if (number > Maximum || number < -Maximum)
+        number %= Modulus;
     if (number < 0)
         number = -number;
-    int height = images[1]->dimensions.y;
-    target[0] = number / 100;
-    number -= target[0] * 100;
-    target[1] = number / 10;
-    number -= target[1] * 10;
-    target[2] = number;
-    target[0] *= height;
-    target[1] *= height;
-    target[2] *= height;
+
+    const int height = images[DigitFrame]->dimensions.y;
+    targetOffsets[Hundreds] = number / 100;
+    number -= targetOffsets[Hundreds] * 100;
+    targetOffsets[Tens] = number / 10;
+    number -= targetOffsets[Tens] * 10;
+    targetOffsets[Ones] = number;
+    targetOffsets[Hundreds] *= height;
+    targetOffsets[Tens] *= height;
+    targetOffsets[Ones] *= height;
+
     if (!animate) {
-        current[0] = target[0];
-        current[1] = target[1];
-        current[2] = target[2];
-    } else if (target[0] != current[0] || target[1] != current[1] || target[2] != current[2]) {
-        Scheduler_ResumeSlot(0, -1);
+        offsets[Hundreds] = targetOffsets[Hundreds];
+        offsets[Tens] = targetOffsets[Tens];
+        offsets[Ones] = targetOffsets[Ones];
+    } else if (targetOffsets[Hundreds] != offsets[Hundreds] ||
+               targetOffsets[Tens] != offsets[Tens] ||
+               targetOffsets[Ones] != offsets[Ones]) {
+        Scheduler_ResumeSlot(ScrollTimer, EventSlot::Now);
     }
 }
 // !FUNC 0x00427100 END
 
 // !FUNC 0x00427340 BEGIN
-/* 427340-4273D4 00094 */
 CNumCounter::CNumCounter() {}
 // !FUNC 0x00427340 END
 
 // !FUNC 0x004273e0 BEGIN
-/* 4273E0-4273E6 00006 */
 ClassRegEntry* CNumCounter::GetObjectClassTable() {
     return &numCounterClass;
 }
@@ -107,30 +103,29 @@ ClassRegEntry* CNumCounter::GetObjectClassTable() {
 // !FUNC 0x00427430 END
 
 // !FUNC 0x00427740 BEGIN
-/* 427740-4278BD 0017D */
 void CNumCounter::Render() {
-    const IDSImage::Point& size = images[1]->dimensions;
+    const IDSImage::Point& size = images[DigitFrame]->dimensions;
     CDSRect dest(screenBounds.left, screenBounds.top, 0, 0);
     dest.SetSize(size);
     IDSImage* buffer = dsApp->GetBackBuffer();
-    for (int i = 0; i < 3; ++i) {
-        int offset = current[i];
-        // Move the digit-sized window to its row on the scrolling strip.
+    for (int i = 0; i < DigitCount; ++i) {
+        int offset = offsets[i];
         CDSRect source(dest.left, dest.top, dest.right, dest.bottom);
-        source.BottomRight().Set(source.right - source.left, source.bottom - source.top + offset);
-        source.TopLeft().Set(0, offset);
-        buffer->BlitDispatch(&dest, images[0], &source, 0);
-        int overflow = source.bottom - images[0]->dimensions.y;
+        source.MoveTo(0, offset);
+        buffer->BlitDispatch(&dest, images[DigitStrip], &source, NULL);
+
+        int overflow = source.bottom - images[DigitStrip]->dimensions.y;
         if (overflow > 0) {
             CDSRect tail(dest.left, dest.top, dest.right, dest.bottom);
             tail.top += size.y - overflow;
             CDSRect head(0, 0, tail.right - tail.left, tail.bottom - tail.top);
-            buffer->BlitDispatch(&tail, images[0], &head, 0);
+            buffer->BlitDispatch(&tail, images[DigitStrip], &head, NULL);
         }
+
         if (value < 0)
-            buffer->FillRect(&dest, 0xff0000, 0xaf0000);
-        buffer->BlitDispatch(&dest, images[1], 0, 0);
-        dest.Offset(size.x + 2, 0);
+            buffer->FillRect(&dest, NegativeColor, NegativeOpacity);
+        buffer->BlitDispatch(&dest, images[DigitFrame], NULL, NULL);
+        dest.Offset(size.x + DigitGap, 0);
     }
 }
 // !FUNC 0x00427740 END
@@ -144,24 +139,23 @@ void* CNumCounter::CreateObject() {
 // !FUNC 0x00427af0 BEGIN
 // !FUNC 0x00427af0 END
 
-static uint counterImages[] = {0x10076, 0x10021};
+static uint counterImages[] = {CNumCounter::DigitStripResource, CNumCounter::DigitFrameResource};
 
 // !FUNC 0x00427f70 BEGIN
 CNumCounter::CNumCounter(int x, int y, int initialValue) {
-    CDSApp::ResourceProvider* catalog = dsApp->resources;
-    for (int i = 0; i < 2; ++i) {
-        CDSObject* object = catalog->GetResource(counterImages[i], 0);
-        if (images[i].image)
-            images[i].image->Release();
-        if (object)
-            images[i].image = static_cast<IDSImage*>(object->CheckedCast(imageInterfaceType.id));
-    }
+    IDSStorage* resources = dsApp->resources;
+    for (int i = 0; i < ImageCount; ++i)
+        images[i].AssignResource(resources->GetResource(counterImages[i], NULL));
+
     value = 0;
-    current[0] = current[1] = current[2] = 0;
-    target[0] = target[1] = target[2] = 0;
+    offsets[Hundreds] = offsets[Tens] = offsets[Ones] = 0;
+    targetOffsets[Hundreds] = targetOffsets[Tens] = targetOffsets[Ones] = 0;
+
     bounds.SetOrigin(x, y);
-    bounds.SetCorner(bounds.left + images[0]->dimensions.x * 3 + 4, bounds.top + images[1]->dimensions.y);
-    Scheduler_RegisterEventSlot(0, 100, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+    bounds.SetCorner(bounds.left + images[DigitStrip]->dimensions.x * DigitCount + DigitGap * (DigitCount - 1),
+                     bounds.top + images[DigitFrame]->dimensions.y);
+    Scheduler_RegisterEventSlot(ScrollTimer, ScrollIntervalMs,
+                                EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
     increasing = true;
     SetValue(initialValue, false);
 }
