@@ -158,39 +158,3 @@ uchar CDSDsmFile::InitializeSourceRegion(int param_1, uchar* param_2, int param_
 /* 43BE78-43BE8F 00017 */
 uchar CDSDsmFile::Catch_0043be78() { STUB_BODY(); return 0; }
 // !FUNC 0x0043be78 END
-
-// !FUNC 0x0043c2e0 BEGIN
-/* 43C2E0-43C360 00080 */
-uchar CDSDsmFile::HandleQueueSkip(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0043c2e0 END
-
-// !FUNC 0x0043c360 BEGIN
-/* 43C360-43C371 00011 */
-uchar CDSDsmFile::Catch_0043c360() { STUB_BODY(); return 0; }
-// !FUNC 0x0043c360 END
-
-// !FUNC 0x0043c450 BEGIN
-/* 43C450-43C54C 000FC */
-void CDSDsmFile::HandleQueueResize(int param_1) { STUB_BODY(); }
-// !FUNC 0x0043c450 END
-
-// !FUNC 0x0043c620 BEGIN
-/* 43C620-43C6D2 000B2 */
-void CDSDsmFile::HandleQueueWrite(void* param_1, uint param_2) { STUB_BODY(); }
-// !FUNC 0x0043c620 END
-
-// !FUNC 0x0043c6d2 BEGIN
-/* 43C6D2-43C6E3 00011 */
-uchar CDSDsmFile::Catch_0043c6d2() { STUB_BODY(); return 0; }
-// !FUNC 0x0043c6d2 END
-
-// !FUNC 0x0043c6f0 BEGIN
-/* 43C6F0-43C79A 000AA */
-void CDSDsmFile::HandleQueueAppendStream(int* param_1, int param_2) { STUB_BODY(); }
-// !FUNC 0x0043c6f0 END
-
-// !FUNC 0x0043c79a BEGIN
-/* 43C79A-43C7AB 00011 */
-uchar CDSDsmFile::Catch_0043c79a() { STUB_BODY(); return 0; }
-// !FUNC 0x0043c79a END
-

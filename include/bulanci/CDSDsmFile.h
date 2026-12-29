@@ -98,27 +98,6 @@ public:
 	// !DECL 0x0043be78 BEGIN
 	/* 43BE78 */ uchar Catch_0043be78();
 	// !DECL 0x0043be78 END
-	// !DECL 0x0043c2e0 BEGIN
-	/* 43C2E0 */ uchar HandleQueueSkip(int param_1);
-	// !DECL 0x0043c2e0 END
-	// !DECL 0x0043c360 BEGIN
-	/* 43C360 */ uchar Catch_0043c360();
-	// !DECL 0x0043c360 END
-	// !DECL 0x0043c450 BEGIN
-	/* 43C450 */ void HandleQueueResize(int param_1);
-	// !DECL 0x0043c450 END
-	// !DECL 0x0043c620 BEGIN
-	/* 43C620 */ void HandleQueueWrite(void* param_1, uint param_2);
-	// !DECL 0x0043c620 END
-	// !DECL 0x0043c6d2 BEGIN
-	/* 43C6D2 */ uchar Catch_0043c6d2();
-	// !DECL 0x0043c6d2 END
-	// !DECL 0x0043c6f0 BEGIN
-	/* 43C6F0 */ void HandleQueueAppendStream(int* param_1, int param_2);
-	// !DECL 0x0043c6f0 END
-	// !DECL 0x0043c79a BEGIN
-	/* 43C79A */ uchar Catch_0043c79a();
-	// !DECL 0x0043c79a END
 };
 
 #endif

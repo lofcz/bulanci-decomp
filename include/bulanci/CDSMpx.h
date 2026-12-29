@@ -20,12 +20,6 @@ public:
 	// !DECL 0x00432fc0 BEGIN
 	/* 432FC0 */ void* CDSMpx_vDtor(uchar param_1);
 	// !DECL 0x00432fc0 END
-	// !DECL 0x0043c380 BEGIN
-	/* 43C380 */ uchar CDSMpx_ResetStreamState(int param_1);
-	// !DECL 0x0043c380 END
-	// !DECL 0x0043c590 BEGIN
-	/* 43C590 */ uchar CDSMemQueue_Configure(uchar* param_1, uint param_2, char param_3);
-	// !DECL 0x0043c590 END
 	// !DECL 0x004465e0 BEGIN
 	/* 4465E0 */ void ResetDecoderState(uchar param_1);
 	// !DECL 0x004465e0 END

@@ -27,15 +27,7 @@ uchar CDSMpx::CDSMpx_dtor(uint* param_1) { STUB_BODY(); return 0; }
 void* CDSMpx::CDSMpx_vDtor(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00432fc0 END
 
-// !FUNC 0x0043c380 BEGIN
-/* 43C380-43C39B 0001B */
-uchar CDSMpx::CDSMpx_ResetStreamState(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0043c380 END
 
-// !FUNC 0x0043c590 BEGIN
-/* 43C590-43C619 00089 */
-uchar CDSMpx::CDSMemQueue_Configure(uchar* param_1, uint param_2, char param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x0043c590 END
 
 // !FUNC 0x004465e0 BEGIN
 /* 4465E0-446617 00037 */
