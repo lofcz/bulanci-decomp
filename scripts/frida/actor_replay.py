@@ -13,7 +13,6 @@ import json
 import os
 from pathlib import Path
 import re
-import struct
 import subprocess
 import sys
 import tempfile
@@ -54,22 +53,6 @@ def methods(data, names):
         yield sym.name, (sec.data, refs)
 
 
-def muzzle_tables(pe):
-    header, = struct.unpack_from("<I", pe, 0x3c)
-    count, size = struct.unpack_from("<H12xH", pe, header + 6)
-    for va in (0x482928, 0x482948):
-        for i in range(count):
-            length, rva, raw, off = struct.unpack_from("<4I", pe, header + 24 + size + 40*i + 8)
-            pos = va - 0x400000 - rva
-            if 0 <= pos <= min(length, raw) - 32:
-                data = struct.unpack_from("<8i", pe, off + pos)
-                rows = ", ".join("{%d, %d}" % pair for pair in zip(data[::2], data[1::2]))
-                yield 'extern "C" const int DAT_%08x[4][2] = {%s};' % (va, rows)
-                break
-        else:
-            raise ValueError(f"missing muzzle table {va:#x}")
-
-
 def build(work):
     import match_leaf as leaf
 
@@ -90,7 +73,6 @@ def build(work):
         if complete != dict(methods(obj, targets.values())):
             raise ValueError(f"test object differs from the game unit for {name}")
         (work / (name + ".obj")).write_bytes(obj)
-    (work / "tables.h").write_text("\n".join(muzzle_tables(leaf.reference_image())) + "\n")
     adapter = work / "adapter.cpp"
     adapter.write_text(Path(__file__).with_suffix(".cpp").read_text())
     (work / "adapter.obj").write_bytes(leaf.compile_unit(adapter))

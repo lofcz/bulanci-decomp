@@ -13,6 +13,11 @@
 #include <stdlib.h>
 #include "_Globals.h"
 
+// Hit, spawn and delayed quips use consecutive slots for each voice.
+uint DAT_004aef88[4] = { 2, 5, 8, 11 };
+uint DAT_004aef98[4] = { 1, 4, 7, 10 };
+uint DAT_004aefa8[4] = { 3, 6, 9, 12 };
+
 static inline void TranslateRect(RECT* rect, int x, int y) {
     rect->left += x;
     rect->top += y;

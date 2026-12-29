@@ -4,7 +4,6 @@
 #include "CWeapon.h"
 #include "CShot.h"
 #include "CDSApp.h"
-#include "tables.h"
 
 extern "C" {
     CDSView* DAT_004b3b88;
