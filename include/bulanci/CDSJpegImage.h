@@ -2,6 +2,7 @@
 #define _C_D_S_JPEG_IMAGE
 
 #include "CDSImage.h"
+#include <stdio.h>
 extern "C" {
 #include <jpeglib.h>
 }
