@@ -1,4 +1,5 @@
 #include "CPauseDlg.h"
+#include "CBulanci.h"
 #include "_Globals.h"
 #include "CGame.h"
 #include "CStartGame2.h"
@@ -28,7 +29,7 @@ void CPauseDlg::ShowSetup() {
     uchar paused = game->GetPlayerMidGameStatus(slot);
     if (!paused)
         reinterpret_cast<_Globals*>(game)->CGame_NetSendKick_t0a(1);
-    reinterpret_cast<_Globals*>(DAT_004b3b88)->CDSApp_ShowSetupDialog(reinterpret_cast<int>(this));
+    static_cast<CBulanci*>(DAT_004b3b88)->ShowSetupDialog(this);
     if (!paused)
         reinterpret_cast<_Globals*>(game)->CGame_NetSendKick_t0a(0);
 }

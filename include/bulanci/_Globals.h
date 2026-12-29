@@ -21,12 +21,6 @@ public:
 	// !DECL 0x00401d70 BEGIN
 	/* 401D70 */ void eh_CDSPtrSlotVec_ResizeZero(CDSPtrSlotVec* param_1);
 	// !DECL 0x00401d70 END
-	// !DECL 0x00401fc3 BEGIN
-	/* 401FC3 */ uchar* Catch_00401fc3();
-	// !DECL 0x00401fc3 END
-	// !DECL 0x00402680 BEGIN
-	/* 402680 */ int WinMain(HINSTANCE param_1, HINSTANCE param_2, int param_3, int param_4);
-	// !DECL 0x00402680 END
 	// !DECL 0x00402f40 BEGIN
 	/* 402F40 */ static int WidgetStateFlags_ToTintColor(ushort flags);
 	// !DECL 0x00402f40 END
@@ -48,9 +42,6 @@ public:
 	// !DECL 0x004125f0 BEGIN
 	/* 4125F0 */ bool CGame_AllSlotsHaveState(char param_1);
 	// !DECL 0x004125f0 END
-	// !DECL 0x00412640 BEGIN
-	/* 412640 */ uint CMenu_GetProfileBindIndex(int param_1);
-	// !DECL 0x00412640 END
 	// !DECL 0x00412950 BEGIN
 	/* 412950 */ uchar CGame_NetSendWorldEvent_t13(ushort* param_1);
 	// !DECL 0x00412950 END
@@ -105,12 +96,6 @@ public:
 	// !DECL 0x00419d60 BEGIN
 	/* 419D60 */ uchar CGaming_OnTimerCountdown(short param_1, uint param_2, int param_3);
 	// !DECL 0x00419d60 END
-	// !DECL 0x0041a6a0 BEGIN
-	/* 41A6A0 */ CGameView* CreateObject_0041a6a0();
-	// !DECL 0x0041a6a0 END
-	// !DECL 0x0041a710 BEGIN
-	/* 41A710 */ uint* CreateObject_0041a710();
-	// !DECL 0x0041a710 END
 	// !DECL 0x0041ad80 BEGIN
 	/* 41AD80 */ static uchar Scheduler_EnqueueEvent(void* param_1, uint param_2, uint param_3);
 	// !DECL 0x0041ad80 END
@@ -129,9 +114,6 @@ public:
 	// !DECL 0x0041f1d0 BEGIN
 	/* 41F1D0 */ uchar CGaming_SpawnSpecialPickupIfAllowed(char param_1);
 	// !DECL 0x0041f1d0 END
-	// !DECL 0x004223e0 BEGIN
-	/* 4223E0 */ static void CDSAudio_SetPanPreview(int param_1);
-	// !DECL 0x004223e0 END
 	// !DECL 0x00422500 BEGIN
 	/* 422500 */ static int ComputeSpatialPan(const RECT* bounds);
 	// !DECL 0x00422500 END
@@ -145,7 +127,7 @@ public:
 	/* 42A9C0 */ void Catch_0042ab28_WriteExceptionLog(void* param_1, int* param_2, wchar_t* param_3);
 	// !DECL 0x0042a9c0 END
 	// !DECL 0x0042aa60 BEGIN
-	/* 42AA60 */ static uint CDSApp_AppMain(HINSTANCE* param_1, uint param_2, int param_3);
+	/* 42AA60 */ static int CDSApp_AppMain(HINSTANCE instance, const wchar_t* commandLine, ClassRegEntry* appClass);
 	// !DECL 0x0042aa60 END
 	// !DECL 0x0042ab28 BEGIN
 	/* 42AB28 */ uchar Catch_0042ab28();
@@ -4434,9 +4416,6 @@ public:
 	// !DECL 0x0047afb0 BEGIN
 	/* 47AFB0 */ uchar Unwind_0047afb0();
 	// !DECL 0x0047afb0 END
-	// !DECL 0x0047aff0 BEGIN
-	/* 47AFF0 */ uchar CBulanci_RegisterAppDescriptor();
-	// !DECL 0x0047aff0 END
 
 	// !DECL 0x0042f590 BEGIN
 	/* 42F590 */ static uint CDSView_PostMessage_NullSafe(void* param_1, ushort param_2, ushort param_3, uint param_4, uint param_5);
