@@ -80,16 +80,16 @@ CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
 
     navigation[First] = new CIcon(
         CDSImage::Point(39, ButtonY), GameEvent::FirstPage, firstPageImages);
-    CDSView_AddChild(navigation[First], 0);
+    AddChild(navigation[First]);
     navigation[Previous] = new CIcon(
         CDSImage::Point(56, ButtonY), GameEvent::PreviousPage, previousPageImages);
-    CDSView_AddChild(navigation[Previous], 0);
+    AddChild(navigation[Previous]);
     navigation[Next] = new CIcon(
         CDSImage::Point(72, ButtonY), GameEvent::NextPage, nextPageImages);
-    CDSView_AddChild(navigation[Next], 0);
+    AddChild(navigation[Next]);
     navigation[Last] = new CIcon(
         CDSImage::Point(91, ButtonY), GameEvent::LastPage, lastPageImages);
-    CDSView_AddChild(navigation[Last], 0);
+    AddChild(navigation[Last]);
 }
 
 ClassRegEntry* CHistoryDlg::GetObjectClassTable() {

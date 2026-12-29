@@ -84,7 +84,7 @@ int CHelpScript::HelpBuildHelpBitmapWidget(CDSScript* script) {
 int CHelpScript::HhAddChildToParentView(CDSScript* script) {
     CHelpScript* help = static_cast<CHelpScript*>(script);
     CDSView* child = help->ReadPointer<CDSView>();
-    help->pageView->CDSView_AddChild(child, 0);
+    help->pageView->AddChild(child);
     return ScriptValue(child);
 }
 

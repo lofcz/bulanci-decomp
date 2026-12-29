@@ -85,7 +85,7 @@ int CHistoryScript::HBuildHistoryMovieWidget(CDSScript* script) {
 int CHistoryScript::HhAddChildToParentView(CDSScript* script) {
     CHistoryScript* history = static_cast<CHistoryScript*>(script);
     CDSView* child = history->ReadPointer<CDSView>();
-    history->pageView->CDSView_AddChild(child, 0);
+    history->pageView->AddChild(child);
     return ScriptValue(child);
 }
 
