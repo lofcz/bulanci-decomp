@@ -8,8 +8,8 @@ uchar CDSQueueStream::CloseStream(int param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00428a20 BEGIN
 /* 428A20-428A26 00006 */
-uchar* CDSQueueStream::CDSQueueStream_GetTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b847c);
+char** CDSQueueStream::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b847c);
 }
 // !FUNC 0x00428a20 END
 
@@ -41,7 +41,9 @@ uchar CDSQueueStream::CDSQueueStream_ReleaseRefThunk(int param_1) { STUB_BODY();
 
 // !FUNC 0x00433c60 BEGIN
 /* 433C60-433C89 00029 */
-uchar CDSQueueStream::CDSQueueStream_ReleaseRefcount(int param_1) { STUB_BODY(); return 0; }
+void CDSQueueStream::ReleaseObject() {
+    ReleaseRef();
+}
 // !FUNC 0x00433c60 END
 
 // !FUNC 0x00433d60 BEGIN
