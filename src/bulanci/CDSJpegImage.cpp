@@ -9,11 +9,17 @@
 #include "CDSSimpleException.h"
 
 struct CDSJpegImage::PoolBlock {
-    PoolBlock* next;
     enum { Alignment = 8, DefaultSize = 32 * 1024 };
 
+    PoolBlock* next;
     size_t available;
     size_t capacity;
+
+    uchar* Allocate(size_t bytes) {
+        uchar* result = reinterpret_cast<uchar*>(this) + capacity - available;
+        available -= bytes;
+        return result;
+    }
 };
 
 template<class T, class Control>
@@ -61,6 +67,22 @@ template<class T, class Codec>
 static inline T* AllocateSmall(Codec* context, int pool, size_t count = 1) {
     return static_cast<T*>(context->mem->alloc_small(
         reinterpret_cast<j_common_ptr>(context), pool, count * sizeof(T)));
+}
+
+template<class T>
+static inline T* AllocateItems(j_common_ptr context, int pool, size_t count) {
+    return static_cast<T*>(CDSJpegImage::AllocatePool(context, pool, count * sizeof(T)));
+}
+
+template<class Control>
+static inline Control* RequestArray(j_common_ptr context, int pool, boolean clear,
+                                    JDIMENSION width, JDIMENSION height) {
+    Control* array = AllocateItems<Control>(context, pool, 1);
+    array->rows = NULL;
+    array->height = height;
+    array->width = width;
+    array->clear = clear;
+    return array;
 }
 
 struct JpegScan {
@@ -202,7 +224,8 @@ void CDSJpegImage::BindDestination(j_compress_ptr context, IDSStream* stream) {
 // !FUNC 0x00431550 BEGIN
 void CDSJpegImage::ErrorExit(j_common_ptr context) {
     jpeg_destroy(context);
-    CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::CorruptJpeg, CDSSimpleException::DamagedJpeg);
+    CDSSimpleException::CDSSimpleException_Throw(
+        CDSSimpleException::CorruptJpeg, CDSSimpleException::DamagedJpeg);
 }
 // !FUNC 0x00431550 END
 
@@ -332,8 +355,7 @@ void* CDSJpegImage::AllocatePool(j_common_ptr context, int pool, size_t bytes) {
         memory->pools[pool] = block = next;
     }
 
-    uchar* result = reinterpret_cast<uchar*>(block) + block->capacity - block->available;
-    block->available -= bytes;
+    uchar* result = block->Allocate(bytes);
     memory->bytesUsed += bytes;
     return result;
 }
@@ -346,9 +368,10 @@ void* CDSJpegImage::AllocateBuffer(j_common_ptr context, int pool, size_t bytes)
 // !FUNC 0x00431880 END
 
 // !FUNC 0x00431890 BEGIN
-JSAMPARRAY CDSJpegImage::AllocateSamples(j_common_ptr context, int pool, JDIMENSION width, JDIMENSION height) {
-    JSAMPARRAY rows = static_cast<JSAMPARRAY>(AllocatePool(context, pool, height * sizeof(JSAMPROW)));
-    JSAMPROW data = static_cast<JSAMPROW>(AllocatePool(context, pool, width * height * sizeof(JSAMPLE)));
+JSAMPARRAY CDSJpegImage::AllocateSamples(
+    j_common_ptr context, int pool, JDIMENSION width, JDIMENSION height) {
+    JSAMPARRAY rows = AllocateItems<JSAMPROW>(context, pool, height);
+    JSAMPROW data = AllocateItems<JSAMPLE>(context, pool, width * height);
     for (JDIMENSION i = 0; i < height; ++i) {
         rows[i] = data;
         data += width;
@@ -358,9 +381,10 @@ JSAMPARRAY CDSJpegImage::AllocateSamples(j_common_ptr context, int pool, JDIMENS
 // !FUNC 0x00431890 END
 
 // !FUNC 0x004318f0 BEGIN
-JBLOCKARRAY CDSJpegImage::AllocateBlocks(j_common_ptr context, int pool, JDIMENSION width, JDIMENSION height) {
-    JBLOCKARRAY rows = static_cast<JBLOCKARRAY>(AllocatePool(context, pool, height * sizeof(JBLOCKROW)));
-    JBLOCKROW data = static_cast<JBLOCKROW>(AllocatePool(context, pool, width * height * sizeof(JBLOCK)));
+JBLOCKARRAY CDSJpegImage::AllocateBlocks(
+    j_common_ptr context, int pool, JDIMENSION width, JDIMENSION height) {
+    JBLOCKARRAY rows = AllocateItems<JBLOCKROW>(context, pool, height);
+    JBLOCKROW data = AllocateItems<JBLOCK>(context, pool, width * height);
     for (JDIMENSION i = 0; i < height; ++i) {
         rows[i] = data;
         data += width;
@@ -373,12 +397,7 @@ JBLOCKARRAY CDSJpegImage::AllocateBlocks(j_common_ptr context, int pool, JDIMENS
 jvirt_sarray_ptr CDSJpegImage::RequestSamples(
     j_common_ptr context, int, boolean clear, JDIMENSION width, JDIMENSION height, JDIMENSION) {
     JpegMemory* memory = static_cast<JpegMemory*>(context->mem);
-    jvirt_sarray_ptr array = static_cast<jvirt_sarray_ptr>(
-        AllocatePool(context, JPOOL_IMAGE, sizeof(jvirt_sarray_control)));
-    array->rows = NULL;
-    array->height = height;
-    array->width = width;
-    array->clear = clear;
+    jvirt_sarray_ptr array = RequestArray<jvirt_sarray_control>(context, JPOOL_IMAGE, clear, width, height);
     array->next = memory->sampleArrays;
     memory->sampleArrays = array;
     return array;
@@ -389,12 +408,7 @@ jvirt_sarray_ptr CDSJpegImage::RequestSamples(
 jvirt_barray_ptr CDSJpegImage::RequestBlocks(
     j_common_ptr context, int pool, boolean clear, JDIMENSION width, JDIMENSION height, JDIMENSION) {
     JpegMemory* memory = static_cast<JpegMemory*>(context->mem);
-    jvirt_barray_ptr array = static_cast<jvirt_barray_ptr>(
-        AllocatePool(context, pool, sizeof(jvirt_barray_control)));
-    array->rows = NULL;
-    array->height = height;
-    array->width = width;
-    array->clear = clear;
+    jvirt_barray_ptr array = RequestArray<jvirt_barray_control>(context, pool, clear, width, height);
     array->next = memory->blockArrays;
     memory->blockArrays = array;
     return array;
@@ -465,7 +479,8 @@ void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* imag
         jpeg_read_header(&context, TRUE);
         jpeg_start_decompress(&context);
         if (context.output_components != RGB_PIXELSIZE)
-            CDSSimpleException::CDSSimpleException_Throw(CDSSimpleException::CorruptJpeg, CDSSimpleException::DamagedJpeg);
+            CDSSimpleException::CDSSimpleException_Throw(
+                CDSSimpleException::CorruptJpeg, CDSSimpleException::DamagedJpeg);
         image->CDSImage_Allocate(context.output_width, context.output_height,
                                  CDSRasterBlit::BGR24, false, DefaultColorCount);
         scan.row = static_cast<JSAMPROW>(image->GetColorPlane());
