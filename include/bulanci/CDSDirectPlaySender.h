@@ -3,25 +3,27 @@
 #include "CDSMemQueue.h"
 #include "CDSHeapBuffer.h"
 #include "CDSWorkingThread.h"
-
-struct DirectPlayConnection;
+#include "DirectPlay.h"
 
 class CDSDirectPlaySender : public CDSObject, public IDSRunnable {
+    enum { InitialQueueSize = 8192, QueueGrowth = 2048 };
     CDSMemQueue queue;
     CDSHeapBuffer scratch;
     uint scratchCapacity;
     HANDLE wakeEvent;
     bool stopping;
-    DirectPlayConnection* connection;
-    uint playerId;
+    IDirectPlay4A* connection;
+    DPID playerId;
+
+    void EnsureScratchBuffer(uint length);
 public:
+    enum { ClassId = 0x47 };
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
     CDSDirectPlaySender();
     void Unbind();
-    void EnsureScratchBuffer(uint length);
     void EnqueueSend(const void* data, uint length);
-    void Bind(DirectPlayConnection* peer, uint player);
+    void Bind(IDirectPlay4A* peer, DPID player);
     virtual void Run();
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CDSDirectPlaySender();

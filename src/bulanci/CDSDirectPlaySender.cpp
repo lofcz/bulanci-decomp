@@ -1,10 +1,9 @@
 #include "CDSDirectPlaySender.h"
 #include "CDSClassRegistry.h"
 #include "CDSApiException.h"
-#include "CDSDirectPlay.h"
 #include "CDSDirectXException.h"
 
-void CDSDirectPlaySender::Bind(DirectPlayConnection* peer, uint player) {
+void CDSDirectPlaySender::Bind(IDirectPlay4A* peer, DPID player) {
     connection = peer;
     playerId = player;
 }
@@ -43,12 +42,12 @@ void CDSDirectPlaySender::Run() {
 }
 
 CDSDirectPlaySender::CDSDirectPlaySender() {
-    wakeEvent = CreateEventW(0, FALSE, FALSE, 0);
+    wakeEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (!wakeEvent)
         CDSApiException::ThrowLastError();
     scratchCapacity = 0;
     stopping = false;
-    queue.Configure(8192, 2048, true);
+    queue.Configure(InitialQueueSize, QueueGrowth, true);
     connection = 0;
     playerId = 0;
     Start(false);
@@ -89,7 +88,7 @@ void* __cdecl CDSDirectPlaySender::CreateObject() {
     return new CDSDirectPlaySender;
 }
 
-ClassRegEntry directPlaySenderClass(0x47, &objectClass, CDSDirectPlaySender::CreateObject);
+ClassRegEntry directPlaySenderClass(CDSDirectPlaySender::ClassId, &objectClass, CDSDirectPlaySender::CreateObject);
 
 CDSInterfaceLink directPlaySenderRunnableLink(&directPlaySenderClass, &runnableInterface,
     CastClassInterface<CDSDirectPlaySender, IDSRunnable>);

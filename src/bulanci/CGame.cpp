@@ -69,10 +69,16 @@ namespace {
     };
     struct RosterHeader {
         uchar type;
-        uint recipient;
+        DPID recipient;
         uchar limit, count;
         uchar versions[GameSlot::PlayerCount];
-        uint playerIds[GameSlot::PlayerCount];
+        union {
+            DPID playerIds[GameSlot::PlayerCount];
+            struct {
+                DPID host;
+                JoinError reason;
+            } rejection;
+        };
         uint seed;
         int levelCount;
     };
@@ -158,6 +164,8 @@ namespace {
     };
     union NetworkMessage {
         uchar type;
+        DPMSG_GENERIC system;
+        DPMSG_DESTROYPLAYERORGROUP destroyed;
         JoinMessage join;
         RosterMessage roster;
         ColorMessage color;
@@ -388,7 +396,7 @@ void CGame::OpenNetworkSession() {
                 case CBulanciConfigStore::Ipx: network->ConnectLobby(DPSPGUID_IPX, bulanciApplicationGuid); break;
                 default: CDSSimpleException::Throw(CDSException::Cancelled, GameText::OperationCancelled);
                 }
-                network->HostSession(reinterpret_cast<const char*>(computer));
+                network->HostSession(reinterpret_cast<LPSTR>(computer));
                 sessionState = WaitingForPlayers;
                 config.playerId = slots[0].playerId = network->LocalPlayerId();
                 for (uchar i = 0; i < config.localPlayerCount; ++i)
@@ -405,7 +413,7 @@ void CGame::OpenNetworkSession() {
                 CTcpIpConfig dialog;
                 DoModalChild(&dialog, false);
                 dialog.CDSView::SaveViewData(&host);
-                network->ConnectTCP(DPSPGUID_TCPIP, bulanciApplicationGuid, reinterpret_cast<const char*>(host.c_str()), 0);
+                network->ConnectTCP(DPSPGUID_TCPIP, bulanciApplicationGuid, reinterpret_cast<LPCSTR>(host.c_str()), 0);
                 break;
             }
             case CBulanciConfigStore::Ipx: network->ConnectLobby(DPSPGUID_IPX, bulanciApplicationGuid); break;
@@ -795,7 +803,7 @@ void CGame::PrepareLobbySlots() {
     }
 }
 
-void CGame::OnPlayerDestroyed(uint playerId) {
+void CGame::OnPlayerDestroyed(DPID playerId) {
     if (sessionState == Joining)
         return;
     for (uchar slot = 0; slot < slotCount; ++slot) {
@@ -825,7 +833,7 @@ bool CGame::AllSlotsHaveState(uchar state) const {
 
 uchar CGame::FindPeerForPlayer(uchar player) {
     uchar slot = slotCount;
-    uint playerId = players[player].slot->playerId;
+    DPID playerId = players[player].slot->playerId;
     while (slot != 0) {
         --slot;
         if (slots[slot].playerId == playerId)
@@ -969,8 +977,8 @@ void CGame::DrainRecordedNetMessages() {
     bufferingMessages = false;
     if (network) {
         while (HasBufferedMessages()) {
-            uint sender;
-            uint length;
+            DPID sender;
+            DWORD length;
             bufferedMessages.ReadBytes(&sender, sizeof(sender));
             bufferedMessages.ReadBytes(&length, sizeof(length));
             bufferedMessages.ReadBytes(receiveBuffer.get(), length);
@@ -980,15 +988,12 @@ void CGame::DrainRecordedNetMessages() {
     }
 }
 
-void CGame::ProcessNetworkMessage(uint sender, uchar* message, uint) {
+void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
+    const NetworkMessage& incoming = *static_cast<const NetworkMessage*>(message);
     if (sender == DPID_SYSMSG) {
-        struct SystemMessage {
-            uint type, objectType, playerId;
-        };
-        const SystemMessage& event = *reinterpret_cast<const SystemMessage*>(message);
-        switch (event.type) {
+        switch (incoming.system.dwType) {
         case DPSYS_DESTROYPLAYERORGROUP:
-            OnPlayerDestroyed(event.playerId);
+            OnPlayerDestroyed(incoming.destroyed.dpId);
             break;
         case DPSYS_SESSIONLOST:
             CDSDirectXException::ThrowFromHResult(CDSDirectXException::DirectPlay, DPERR_SESSIONLOST);
@@ -1000,7 +1005,6 @@ void CGame::ProcessNetworkMessage(uint sender, uchar* message, uint) {
         return;
     }
 
-    const NetworkMessage& incoming = *reinterpret_cast<const NetworkMessage*>(message);
     switch (incoming.type) {
     case NetJoin: {
         if (config.firstLocalPlayer)
@@ -1053,10 +1057,10 @@ void CGame::ProcessNetworkMessage(uint sender, uchar* message, uint) {
                 }
                 reply.levelCount = count;
             } else {
-                reply.playerIds[1] = NoSharedLevel;
+                reply.rejection.reason = NoSharedLevel;
             }
         } else if (sessionState == WaitingForPlayers) {
-            reply.playerIds[1] = SessionFull;
+            reply.rejection.reason = SessionFull;
         }
         reply.count = joinedPlayers;
         reply.limit = playerCount;
@@ -1071,8 +1075,8 @@ void CGame::ProcessNetworkMessage(uint sender, uchar* message, uint) {
         if (sessionState == Joining) {
             if (reply.recipient != config.playerId)
                 break;
-            if (!reply.playerIds[0]) {
-                switch (reply.playerIds[1]) {
+            if (!reply.rejection.host) {
+                switch (reply.rejection.reason) {
                 case SessionStarted:
                     CDSSimpleException::Throw(CDSException::JoinRejected, GameText::GameAlreadyRunning);
                     break;
@@ -1085,14 +1089,14 @@ void CGame::ProcessNetworkMessage(uint sender, uchar* message, uint) {
                 }
             }
             sessionState = WaitingForPlayers;
-        } else if (!reply.playerIds[0]) {
+        } else if (!reply.rejection.host) {
             break;
         }
         seed = reply.seed;
         playerCount = reply.limit;
         joinedPlayers = reply.count;
         slotCount = 0;
-        uint lastPlayerId = 0;
+        DPID lastPlayerId = 0;
         Slot* slot;
         for (uchar i = 0; i < joinedPlayers; ++i) {
             if (lastPlayerId != reply.playerIds[i]) {
@@ -1297,10 +1301,10 @@ void CGame::OnTimer(uint index) {
         switch (index) {
         case NetworkTimer: {
             SetEventLastFireMs(NetworkTimer, EventSlot::Now);
-            uint sender = 0;
+            DPID sender = 0;
             bool retry = true;
             while (retry) {
-                uint length = receiveCapacity;
+                DWORD length = receiveCapacity;
                 HRESULT result = network->Receive(&sender, receiveBuffer.get(), &length);
                 switch (result) {
                 case DPERR_BUFFERTOOSMALL:

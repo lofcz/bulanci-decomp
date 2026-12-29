@@ -68,7 +68,7 @@ void* __cdecl CSessionList::CreateObject() {
     return new CSessionList;
 }
 
-void __cdecl CSessionList::AppendEnumSession(const CDSDirectPlay::Session* session, void* context) {
+void __cdecl CSessionList::AppendEnumSession(const DPSESSIONDESC2* session, void* context) {
     CSessionList* dialog = static_cast<CSessionList*>(context);
     dialog->listBox->InsertItemAt(new CSessionItem(session));
 }

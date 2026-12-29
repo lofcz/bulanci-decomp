@@ -68,7 +68,7 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     CDSEasyMemStream bufferedMessages;
     CDSDirectPlay* network;
     CDSHeapBuffer receiveBuffer;
-    uint receiveCapacity;
+    DWORD receiveCapacity;
     uchar countdownStep;
     uchar nextEliminationOrder;
     CDSApp* app;
@@ -168,7 +168,7 @@ public:
     bool AllSlotsHaveState(uchar state) const;
 
     uchar FindPeerForPlayer(uchar player);
-    void OnPlayerDestroyed(uint playerId);
+    void OnPlayerDestroyed(DPID playerId);
     void NotifyCountdown(bool send);
     int FindBonusTimerIndex(uchar bonus, uchar player);
     uchar* GetPlayerKeys(uchar player);
@@ -181,7 +181,7 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CGame();
     void RebuildLevelList(const CDsString* names, int count);
-    void ProcessNetworkMessage(uint sender, uchar* message, uint length);
+    void ProcessNetworkMessage(DPID sender, const void* message, DWORD length);
     void EndRound(bool notify, ushort command);
     void SendCountdown(ushort seconds);
 

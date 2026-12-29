@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CListBoxItem.h"
-#include "CDSDirectPlay.h"
+#include "DirectPlay.h"
 
 class CSessionItem : public CListBoxItem {
 public:
@@ -12,6 +12,6 @@ public:
 
     static void* CreateObject();
     virtual ClassRegEntry* GetObjectClassTable();
-    explicit CSessionItem(const CDSDirectPlay::Session* session);
+    explicit CSessionItem(const DPSESSIONDESC2* session);
 };
 STATIC_ASSERT(sizeof(CSessionItem) == 0x24);

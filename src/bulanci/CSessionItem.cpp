@@ -9,8 +9,8 @@ ClassRegEntry* CSessionItem::GetObjectClassTable() {
     return &sessionItemClass;
 }
 
-CSessionItem::CSessionItem(const CDSDirectPlay::Session* session)
-    : CListBoxItem(CDsShortWideConversion(session->name).text), sessionGuid(session->instance) {
+CSessionItem::CSessionItem(const DPSESSIONDESC2* session)
+    : CListBoxItem(CDsShortWideConversion(session->lpszSessionNameA).text), sessionGuid(session->guidInstance) {
 }
 
 void* CSessionItem::CreateObject() {

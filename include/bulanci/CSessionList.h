@@ -3,7 +3,7 @@
 #include "CWindow.h"
 #include "CListBox.h"
 #include "CDsString.h"
-#include "CDSDirectPlay.h"
+#include "DirectPlay.h"
 #include <Guiddef.h>
 
 class CButton;
@@ -25,6 +25,6 @@ public:
     void SelectSession(const GUID& guid);
     void SetStatus(CDsString text);
     static void* __cdecl CreateObject();
-    static void __cdecl AppendEnumSession(const CDSDirectPlay::Session* session, void* context);
+    static void __cdecl AppendEnumSession(const DPSESSIONDESC2* session, void* context);
 };
 STATIC_ASSERT(sizeof(CSessionList) == 0x7c);

@@ -6,11 +6,12 @@
 #include "IDSStream.h"
 #include "IDSStorage.h"
 #include "GameEvent.h"
+#include "DirectPlay.h"
 
 #pragma pack(push, 1)
 struct GamePeer {
     enum State { InLobby, LoadingLevel, LevelReady };
-    uint playerId;
+    DPID playerId;
     uchar version;
     uchar firstLocalPlayer;
     uchar localPlayerCount;
