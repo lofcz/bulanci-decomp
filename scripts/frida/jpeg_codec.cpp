@@ -200,14 +200,29 @@ namespace {
     // Take the calling convention and parameter types from the IJG declarations.
     template<class T> T Game(uint va, T) { return Original<T>(va); }
 
-    bool CodecError(CDSException* error) {
+    bool CodecError(CDSException* error, uint code = 13, uint message = 15) {
         // CDSException keeps its message index immediately after errorCode.
         uint index;
         memcpy(&index, reinterpret_cast<uchar*>(error) + 0x10, sizeof(index));
-        bool expected = error->GetErrorCode() == 13 && index == 15;
+        bool expected = error->GetErrorCode() == code && index == message;
         error->ReleaseObject();
         return expected;
     }
+
+    // Fail on the second full buffer, using CDSEasyMemStream's fixed-capacity
+    // error. Record the source plane before unwinding through jpeg_write_scanlines.
+    struct FullStream : Stream {
+        IDSImage& image;
+        FullStream(uchar* output, IDSImage& source) : Stream(output, CDSJpegImage::BufferSize), image(source) {}
+        void WriteBytes(const void* buffer, uint count) {
+            if (count != size) throw 13;
+            if (!writes) return Stream::WriteBytes(buffer, count);
+            memcpy(bytes + size, image.pixels.get(), image.stride * image.dimensions.y);
+            CDSSimpleException::CDSSimpleException_Throw(22, 25);
+        }
+    };
+
+    uchar Sample(int index) { return static_cast<uchar>(index * 179 + (index >> 2) * 55); }
 
     // Exercise restart markers and the virtual coefficient arrays with the
     // same input as tests/jpeg/roundtrip.cpp. A one-channel stream also reaches
@@ -243,6 +258,40 @@ namespace {
         Game(0x45d1a0, jpeg_destroy)(reinterpret_cast<j_common_ptr>(&c));
         if (c.mem || output.writes < 2) throw 12;
     }
+}
+
+extern "C" __declspec(dllexport) void* __cdecl DllDestroy() {
+    return reinterpret_cast<void*>(jpeg_destroy);
+}
+
+extern "C" __declspec(dllexport) int __cdecl TestFullStream(int dll, uchar* output, uint capacity) {
+    CDSImage image(IDSImage::Point(257, 193), CDSRasterBlit::BGR24, 0);
+    FullStream stream(output, image);
+    const int size = image.stride * image.dimensions.y;
+    if (stream.size + size > capacity) return -1;
+    uchar* pixels = image.pixels.get();
+    for (int i = 0; i < size; ++i) pixels[i] = Sample(i);
+    try {
+        Encode encode = dll ? CDSJpegImage::CompressFromImage : Original<Encode>(0x431e50);
+        encode(&stream, &image, 100);
+        return -2;
+    } catch (CDSException* e) {
+        if (!CodecError(e, 22, 25) || stream.writes != 1 || stream.position != stream.size)
+            return -3;
+    } catch (...) {
+        return -4;
+    }
+    // The failed scan stays RGB. All other rows and all alignment bytes must
+    // remain untouched. Compare both the callback snapshot and the final plane.
+    if (memcmp(pixels, output + stream.size, size)) return -5;
+    int scan = -1;
+    for (int i = 0; i < size; ++i) {
+        int row = i / image.stride, col = i % image.stride;
+        if (scan < 0 && pixels[i] != Sample(i)) scan = row;
+        bool active = row == scan && col < 3 * image.dimensions.x;
+        if (pixels[i] != Sample(active ? i + 2 - 2 * (col % 3) : i)) return -6;
+    }
+    return scan + 1;
 }
 
 extern "C" __declspec(dllexport) int __cdecl TestCallbacks(uchar* a, uint capacity, Capture* capture) {

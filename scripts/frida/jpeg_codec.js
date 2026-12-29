@@ -26,6 +26,47 @@ function guarded(size) {
     return allocation.add(32);
 }
 
+function abortWrite() {
+    const length = 4096 + 772 * 193;
+    const a = guarded(length), b = guarded(length);
+    const abort = new NativeFunction(library.getExportByName("TestFullStream"), "int",
+        ["int", "pointer", "uint"], {traps: "all", exceptions: "propagate"});
+    const localDestroy = new NativeFunction(library.getExportByName("DllDestroy"), "pointer", []);
+    const thread = Process.getCurrentThreadId();
+    const scans = [];
+    for (const [dll, destroy] of [[0, at(0x45d1a0)], [1, localDestroy()]]) {
+        let cleaned = 0;
+        const hook = Interceptor.attach(destroy, {
+            onEnter(args) {
+                if (this.threadId !== thread) return;
+                this.contextPtr = args[0];
+                if (args[0].add(4).readPointer().isNull()) throw Error("missing JPEG pool");
+            },
+            onLeave() {
+                if (!this.contextPtr) return;
+                // jpeg_destroy must release the pools and clear global_state
+                // before the stream exception reaches the surrounding caller.
+                if (!this.contextPtr.add(4).readPointer().isNull() || this.contextPtr.add(20).readS32())
+                    throw Error("JPEG state retained after write failure");
+                ++cleaned;
+            }
+        });
+        Interceptor.flush();
+        try {
+            const scan = abort(dll, dll ? b : a, length);
+            if (scan <= 0 || cleaned !== 1)
+                throw Error("JPEG write abort " + dll + " at " + scan + ", cleanups " + cleaned);
+            scans.push(scan);
+        } finally { hook.detach(); }
+    }
+    const compare = new NativeFunction(Process.getModuleByName("msvcrt.dll").getExportByName("memcmp"),
+        "int", ["pointer", "pointer", "uint"]);
+    if (scans[0] !== scans[1] || compare(a, b, length))
+        throw Error("JPEG partial stream or interrupted scanline differs");
+    File.writeAllBytes("jpeg-write.bin", a.readByteArray(length));
+    return scans[0];
+}
+
 // Capture the original source refills. Reading the stream a second time could
 // change the resource loader's position or trigger more decompression.
 Interceptor.attach(at(0x431670), {
@@ -91,22 +132,26 @@ Interceptor.attach(at(0x431b70), {
         const inputBuffers = results.add(8).readU32(), outputBuffers = results.add(12).readU32();
         const maxReads = results.add(16).readU32(), maxWrites = results.add(20).readU32();
         if (maxReads < 2 || maxWrites < 2) throw Error("no multi-buffer stream");
-        const errors = testCallbacks(a, capacity, capture);
-        if (errors !== 4) throw Error("JPEG callback status " + errors);
-        for (const [pointer, size] of guards) {
-            for (const offset of [0, size + 32])
-                if (new Uint8Array(pointer.add(offset).readByteArray(32)).some(b => b !== 0x7d))
-                    throw Error("JPEG guard overwritten");
-        }
+        const callbacks = testCallbacks(a, capacity, capture);
+        if (callbacks !== 4) throw Error("JPEG callback status " + callbacks);
         const length = capture.add(8).readU32(), screens = capture.add(20).readU32() + 1;
         if (!length || length > limit || screens > pages.length) throw Error("invalid JPEG capture");
         File.writeAllBytes("jpeg.bin", data.readByteArray(length));
         const info = {width, height, reads, used, count, encodedBytes, inputBuffers, outputBuffers,
-                      maxReads, maxWrites, errors, screens};
+                      maxReads, maxWrites, errors: callbacks + 1, screens};
         const frame = output.readByteArray(bytes);
-        presentPages(pages.slice(0, screens), () => {
-            for (const page of pages) method(page.readPointer().add(8).readPointer(), "void")(page);
-            send(info, frame);
+        // Run outside the decode hook so Frida observes nested destruction.
+        setImmediate(() => {
+            info.interruptedScan = abortWrite();
+            for (const [pointer, size] of guards) {
+                for (const offset of [0, size + 32])
+                    if (new Uint8Array(pointer.add(offset).readByteArray(32)).some(b => b !== 0x7d))
+                        throw Error("JPEG guard overwritten");
+            }
+            presentPages(pages.slice(0, screens), () => {
+                for (const page of pages) method(page.readPointer().add(8).readPointer(), "void")(page);
+                send(info, frame);
+            });
         });
     }
 });

@@ -97,4 +97,5 @@ def validate(work):
 
 
 if __name__ == "__main__":
-    image_probe.run(__file__, "CDSJpegImage", 3, sites=SITES, extra_files=("jpeg.bin",), validate=validate)
+    image_probe.run(__file__, "CDSJpegImage", 3, sites=SITES,
+                    extra_files=("jpeg.bin", "jpeg-write.bin"), validate=validate)
