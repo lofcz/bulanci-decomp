@@ -83,7 +83,7 @@ def flags(package, filename):
         language = "/TP" if filename == "jquant2.c" else "/TC"
         return result + [language, "/arch:SSE", "/DJDCT_DEFAULT=JDCT_IFAST"]
     if package == ZLIB:
-        language = "/TP" if filename in ("deflate.c", "trees.c") else "/TC"
+        language = "/TP" if filename in ("deflate.c", "inftrees.c", "trees.c") else "/TC"
         return result + [language, "/arch:SSE", "/GR", "/EHsc"]
     if package == MAD:
         return result + ["/TC", "/DNDEBUG", "/DWIN32", "/D_MBCS", "/D_LIB",
