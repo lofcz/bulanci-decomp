@@ -108,9 +108,9 @@ void CScrollBar::Render() {
     area.SetSize(thumb);
     surface->BlitDispatch(&area, ThumbBitmap(), 0, 0);
 
-    FirstArrowBitmap()->opacity = 255;
-    ThumbBitmap()->opacity = 255;
-    LastArrowBitmap()->opacity = 255;
+    FirstArrowBitmap()->opacity = ControlColor::Opaque;
+    ThumbBitmap()->opacity = ControlColor::Opaque;
+    LastArrowBitmap()->opacity = ControlColor::Opaque;
 }
 
 CScrollBar::Part CScrollBar::HitPart(const int* point) {
@@ -215,7 +215,7 @@ bool CScrollBar::HandlePageKeys(uchar key, uchar) {
     if (IsVisible() && pressedPart == NoPart) {
         const uchar backward = BackwardKey();
         const uchar forward = ForwardKey();
-        if (dsApp->keyState[VK_CONTROL] & 1) {
+        if (dsApp->keyState[VK_CONTROL] & CDSApp::KeyDown) {
             if (key == backward) {
                 CScrollBar_SetValue(value - pageStep);
                 return true;

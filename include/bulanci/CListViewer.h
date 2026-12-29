@@ -17,8 +17,8 @@ public:
     int GetItemWidth() const { return itemSize.x; }
     int Count() const { return items.size; }
     typedef CItemInfo Item;
-    Item* ItemAt(int index) const { return static_cast<Item*>(items.entries[index]); }
-    Item* SelectedItemAt(int index) const { return static_cast<Item*>(selected.entries[index]); }
+    Item* ItemAt(int index) const { return static_cast<Item*>(items[index]); }
+    Item* SelectedItemAt(int index) const { return static_cast<Item*>(selected[index]); }
     int SelectedCount() const { return selected.size; }
 
     enum LayoutFlags { ByRow = 0, ByColumn = 1, MultipleSelection = 4, NoSelection = 8 };

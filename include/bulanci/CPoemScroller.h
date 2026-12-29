@@ -18,7 +18,7 @@ class CPoemScroller : public CDSView, public IDSUpdated {
     CDSHeapBuffer masks[FadeCount];
     uint colors[2];
 
-    CPoem* PoemAt(int index) const { return static_cast<CPoem*>(poems.entries[index]); }
+    CPoem* PoemAt(int index) const { return static_cast<CPoem*>(poems[index]); }
 public:
     enum { ClassId = 0x7fc };
     virtual CDSObject* GetOwner();

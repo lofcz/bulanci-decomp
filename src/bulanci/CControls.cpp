@@ -170,8 +170,7 @@ CRadio::CRadio(CDSImage::Point location) {
     bounds.TopLeft().Set(end);
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Middle;
-    style.charSpacing = 2;
-    style.lineSpacing = 0;
+    style.SetSpacing(2, 0);
     font.Reset(static_cast<CDSFont*>(catalog->GetResource(defaultFontId, 0)));
     for (int i = 0; i < ImageCount; ++i)
         images[i].AssignResource(catalog->GetResource(radioImageKeys[i], 0));
@@ -189,9 +188,7 @@ void CRadio::SaveViewData(void* data) {
 void CRadio::AddOption(CDsString label, uint flags) {
     style.flags |= CDSFont::TextStyle::Fit;
     CDSRect text(0, 0, 0, 0);
-    const wchar_t* str = CStaticText::DisplayText(label);
-    CDSFont* face = font;
-    face->LayOutAndRender(str, &text, 0, style);
+    font->LayOutAndRender(CStaticText::DisplayText(label), &text, 0, style);
     style.flags &= ~CDSFont::TextStyle::Fit;
     int height = Height() + images[Unchecked]->dimensions.y;
     if (choices.size)
@@ -654,10 +651,7 @@ void CScroller::UpdateScrollbars(const RECT& area) {
     horizontal->SetSize(needVertical ? viewWidth - thickness - FrameInset : viewWidth - FrameInset, thickness);
     vertical->CScrollBar_SetScrollRange(0, needVertical ? extent.y - availableHeight : 0);
     vertical->SetSize(thickness, needHorizontal ? viewHeight - thickness - FrameInset : viewHeight - FrameInset);
-    CDSImage::Point offset;
-    offset.y = vertical->Value();
-    offset.x = horizontal->Value();
-    scroll = offset;
+    scroll.Set(horizontal->Value(), vertical->Value());
 }
 
 ClassRegEntry scrollerClass(CScroller::ClassId, &viewClass, CScroller::CreateObject);
