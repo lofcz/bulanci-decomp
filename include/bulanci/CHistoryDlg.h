@@ -23,6 +23,7 @@ class CHistoryDlg : public CWindow {
     int pageIndex;
     CDSView* pageView;
     PageRef currentPage;
+    CIcon* icons[4];
 public:
 	// !DECL 0x00422f70 BEGIN
 	/* 422F70 */ void CHistoryDlg_LoadHistoryPage(int param_1);
@@ -31,7 +32,7 @@ public:
 	/* 423130 */ uchar CHistoryDlg_OnEvent(ushort param_1);
 	// !DECL 0x00423130 END
 	// !DECL 0x004231d0 BEGIN
-	/* 4231D0 */ void* CHistoryDlg_ctor(void* param_1);
+	/* 4231D0 */ CHistoryDlg();
 	// !DECL 0x004231d0 END
 	// !DECL 0x00423430 BEGIN
 	/* 423430 */ uchar* CHistoryDlg_GetClassTable();
@@ -47,6 +48,10 @@ public:
 	// !DECL 0x00423470 END
 	// !DECL 0x00423680 BEGIN
 	// !DECL 0x00423680 END
+	// !DECL 0x00423610 BEGIN
+	static CHistoryDlg* CreateObject();
+	// !DECL 0x00423610 END
 };
+STATIC_ASSERT(sizeof(CHistoryDlg) == 0x9c);
 
 #endif

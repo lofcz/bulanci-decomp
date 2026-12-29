@@ -21,7 +21,7 @@ uchar* CListBox::CListBox::CListBox_GetTypeDescriptor() {
 // !FUNC 0x00408350 BEGIN
 /* 408350-40836E 0001E */
 void* CListBox::CListBox::CListBox_vDtor(uint flags) {
-    this->~CListBox();
+    this->CListBox::~CListBox();
     if (flags & 1)
         ::operator delete(this);
     return this;

@@ -1,13 +1,10 @@
 #ifndef _C_CHAT_LIST
 #define _C_CHAT_LIST
 
-#include <globals.h>
+#include "CListBox.h"
 
-class CChatList {
+class CChatList : public CListBox::CListBox {
 public:
-	// !DECL 0x00404c80 BEGIN
-	/* 404C80 */ uint* CChatList_GetItemText(uint* param_1);
-	// !DECL 0x00404c80 END
 	// !DECL 0x00405b10 BEGIN
 	/* 405B10 */ uchar CChatList_SetHorizontalExtent(uint param_1, uint param_2);
 	// !DECL 0x00405b10 END

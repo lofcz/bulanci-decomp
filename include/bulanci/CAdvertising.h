@@ -10,7 +10,7 @@ class CAdvertising : public CWindow, public IDSUpdated {
 public:
 	virtual uchar* GetInterfaceTypeInfo();
 	virtual CDSObject* GetOwner();
-	virtual void Release();
+	virtual void ReleaseObject();
 	// !DECL 0x0040aca0 BEGIN
 	/* 40ACA0 */ void ArmDismissTimer(uint delayMs);
 	// !DECL 0x0040aca0 END
@@ -21,13 +21,13 @@ public:
 	/* 40B4B0 */ virtual void OnTimer(uint index);
 	// !DECL 0x0040b4b0 END
 	// !DECL 0x0040b4d0 BEGIN
-	/* 40B4D0 */ virtual void CDSView_OnLButtonDownAcquireFocus(int x, int y);
+	/* 40B4D0 */ virtual void OnMouseDown(const int* point, ushort buttons);
 	// !DECL 0x0040b4d0 END
 	// !DECL 0x0040b500 BEGIN
 	/* 40B500 */ virtual bool CDSView_OnKeyDown(uchar key, bool repeat);
 	// !DECL 0x0040b500 END
 	// !DECL 0x0040e5f0 BEGIN
-	/* 40E5F0 */ void* CAdvertising_ctor();
+	/* 40E5F0 */ CAdvertising();
 	// !DECL 0x0040e5f0 END
 	// !DECL 0x0040e710 BEGIN
 	/* 40E710 */ uchar* GetClassId();
@@ -51,6 +51,10 @@ public:
 	// !DECL 0x00401a10 BEGIN
 	/* 401A10 */ void CAdvertising_dtor();
 	// !DECL 0x00401a10 END
+	// !DECL 0x0040f250 BEGIN
+	static CAdvertising* CreateObject();
+	// !DECL 0x0040f250 END
 };
+STATIC_ASSERT(sizeof(CAdvertising) == 0x90);
 
 #endif

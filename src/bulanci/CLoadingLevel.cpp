@@ -2,7 +2,6 @@
 
 // !FUNC 0x0040dfb0 BEGIN
 /* 40DFB0-40E0FD 0014D */
-CWindow* CLoadingLevel::CLoadingLevel_ctor(CWindow* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0040dfb0 END
 
 // !FUNC 0x0040e100 BEGIN
@@ -12,3 +11,8 @@ uchar* CLoadingLevel::CLoadingLevel_GetClassTable() {
 }
 // !FUNC 0x0040e100 END
 
+// !FUNC 0x0040ef60 BEGIN
+CLoadingLevel* CLoadingLevel::CreateObject() {
+    return new CLoadingLevel;
+}
+// !FUNC 0x0040ef60 END

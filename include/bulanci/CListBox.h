@@ -1,11 +1,11 @@
 #ifndef _C_LIST_BOX
 #define _C_LIST_BOX
 
-#include <globals.h>
+#include "CListViewer.h"
 
 namespace CListBox {
 
-class CListBox {
+class CListBox : public CListViewer {
 public:
 	// !DECL 0x00405fc0 BEGIN
 	/* 405FC0 */ uchar CListBox_RenderItem(int* param_1, int param_2);

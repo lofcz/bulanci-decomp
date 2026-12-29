@@ -41,7 +41,12 @@ uchar* CWindow::CWindow_GetTypeDescriptor() {
 
 // !FUNC 0x00405560 BEGIN
 /* 405560-4055BE 0005E */
-uchar CWindow::CWindow_BuildAt(int param_1, int param_2, int param_3, int param_4, uchar param_5) { STUB_BODY(); return 0; }
+CWindow::CWindow(CDSRect rect, bool paintBackground) : resource(0) {
+    bounds = rect;
+    fillBackground = paintBackground;
+    EnableEvents(0x77f);
+    EnableOptions(1);
+}
 // !FUNC 0x00405560 END
 
 // !FUNC 0x004055c0 BEGIN
@@ -60,11 +65,6 @@ CWindow* CWindow::Create() {
     return new CWindow;
 }
 // !FUNC 0x004064e0 END
-
-// !FUNC 0x0040baa0 BEGIN
-/* 40BAA0-40BB31 00091 */
-uchar CWindow::CWindow_ctor(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0040baa0 END
 
 // !FUNC 0x0040bc10 BEGIN
 /* 40BC10-40BC18 00008 */
@@ -85,11 +85,6 @@ uchar CWindow::CWindow_ctor(uchar param_1) { STUB_BODY(); return 0; }
 /* 40F120-40F13E 0001E */
 // Scalar deleting destructor generated for CWindow.
 // !FUNC 0x0040f120 END
-
-// !FUNC 0x0042c660 BEGIN
-/* 42C660-42C6C0 00060 */
-uint CWindow::CWindow_FindNextFocusable(char param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042c660 END
 
 // !FUNC 0x0042ccd0 BEGIN
 /* 42CCD0-42CCED 0001D */

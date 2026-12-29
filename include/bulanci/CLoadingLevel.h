@@ -1,16 +1,21 @@
 #ifndef _C_LOADING_LEVEL
 #define _C_LOADING_LEVEL
 
-#include <globals.h>
+#include "CWindow.h"
 
-class CLoadingLevel {
+class CLoadingLevel : public CWindow {
+    CProgressBar* progress;
 public:
 	// !DECL 0x0040dfb0 BEGIN
-	/* 40DFB0 */ CWindow* CLoadingLevel_ctor(CWindow* param_1);
+	/* 40DFB0 */ CLoadingLevel();
 	// !DECL 0x0040dfb0 END
 	// !DECL 0x0040e100 BEGIN
 	/* 40E100 */ uchar* CLoadingLevel_GetClassTable();
 	// !DECL 0x0040e100 END
+	// !DECL 0x0040ef60 BEGIN
+	static CLoadingLevel* CreateObject();
+	// !DECL 0x0040ef60 END
 };
+STATIC_ASSERT(sizeof(CLoadingLevel) == 0x74);
 
 #endif

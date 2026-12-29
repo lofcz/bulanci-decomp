@@ -32,8 +32,8 @@ void CAdvertising::OnTimer(uint) {
 
 // !FUNC 0x0040b4d0 BEGIN
 /* 40B4D0-40B4F8 00028 */
-void CAdvertising::CDSView_OnLButtonDownAcquireFocus(int x, int y) {
-    CDSView::CDSView_OnLButtonDownAcquireFocus(x, y);
+void CAdvertising::OnMouseDown(const int* point, ushort buttons) {
+    CDSView::OnMouseDown(point, buttons);
     if (!dismissBlocked)
         CAdvertising_Dismiss();
 }
@@ -52,7 +52,6 @@ bool CAdvertising::CDSView_OnKeyDown(uchar key, bool repeat) {
 
 // !FUNC 0x0040e5f0 BEGIN
 /* 40E5F0-40E706 00116 */
-void* CAdvertising::CAdvertising_ctor() { STUB_BODY(); return 0; }
 // !FUNC 0x0040e5f0 END
 
 // !FUNC 0x0040e710 BEGIN
@@ -101,3 +100,8 @@ void CAdvertising::CAdvertising_dtor() {
 }
 // !FUNC 0x00401a10 END
 
+// !FUNC 0x0040f250 BEGIN
+CAdvertising* CAdvertising::CreateObject() {
+    return new CAdvertising;
+}
+// !FUNC 0x0040f250 END

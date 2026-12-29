@@ -1,10 +1,5 @@
 #include "CChatList.h"
 
-// !FUNC 0x00404c80 BEGIN
-/* 404C80-404CA6 00026 */
-uint* CChatList::CChatList_GetItemText(uint* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00404c80 END
-
 // !FUNC 0x00405b10 BEGIN
 /* 405B10-405B30 00020 */
 uchar CChatList::CChatList_SetHorizontalExtent(uint param_1, uint param_2) { STUB_BODY(); return 0; }

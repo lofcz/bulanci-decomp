@@ -10,6 +10,7 @@ class CGameCounter : public CDSView {
         ~ObjectRef();
     };
     ObjectRef counters[2];
+    CDSView* children[4];
 public:
 	// !DECL 0x0040bce0 BEGIN
 	virtual ~CGameCounter();
@@ -31,6 +32,10 @@ public:
 	// !DECL 0x0040bcd0 END
 	// !DECL 0x0040ef40 BEGIN
 	// !DECL 0x0040ef40 END
+	// !DECL 0x0040eed0 BEGIN
+	static CGameCounter* CreateObject();
+	// !DECL 0x0040eed0 END
 };
+STATIC_ASSERT(sizeof(CGameCounter) == 0x80);
 
 #endif
