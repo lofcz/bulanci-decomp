@@ -2,10 +2,25 @@
 #define _C_D_S_RESOURCE_SIGN
 
 #include "CDSResInfo.h"
+#include "CDate.h"
+#include "CDsString.h"
 
 class CDSResourceSign : public CDSObject::VirtualBase, public IDSStreamable,
                         public IDSResource, public IDSReferenced {
+    struct SignatureDate : public CDate {
+        SignatureDate() { SetDate(0, 1, 1); }
+    } date;
+    CDsString author;
+    CDsString description;
+    uchar flags;
+
 public:
+    virtual char** GetObjectClassTable();
+    virtual uchar* GetInterfaceTypeInfo();
+    virtual CDSObject* GetOwner();
+    virtual void Release();
+    virtual void Deserialize(IDSStream* stream);
+    virtual void Serialize(IDSStream* stream);
 	// !DECL 0x0042e680 BEGIN
 	/* 42E680 */ uchar CDSResourceSign_ReadDateField(int* param_1);
 	// !DECL 0x0042e680 END
@@ -19,19 +34,16 @@ public:
 	/* 4343A0 */ void CDSResourceSign_ReadFromStream(int* stream);
 	// !DECL 0x004343a0 END
 	// !DECL 0x00434540 BEGIN
-	/* 434540 */ void* CDSResourceSign_ctor(void* param_1);
+	/* 434540 */ CDSResourceSign();
 	// !DECL 0x00434540 END
 	// !DECL 0x004345c0 BEGIN
 	/* 4345C0 */ uchar* CDSResourceSign_GetClassData();
 	// !DECL 0x004345c0 END
 	// !DECL 0x004345d0 BEGIN
-	/* 4345D0 */ uchar CDSResourceSign_scalar_deleting_dtor_thunk_n0x4(uchar param_1);
 	// !DECL 0x004345d0 END
 	// !DECL 0x004345e0 BEGIN
-	/* 4345E0 */ uchar CDSResourceSign_scalar_deleting_dtor_thunk_n0x8(uchar param_1);
 	// !DECL 0x004345e0 END
 	// !DECL 0x004345f0 BEGIN
-	/* 4345F0 */ uchar CDSResourceSign_scalar_deleting_dtor_thunk_n0x10(uchar param_1);
 	// !DECL 0x004345f0 END
 	// !DECL 0x00434610 BEGIN
 	/* 434610 */ virtual void ReleaseObject();
@@ -46,10 +58,8 @@ public:
 	/* 434660 */ uchar CDSResourceSign_Release_thunk_n0x10(int param_1);
 	// !DECL 0x00434660 END
 	// !DECL 0x00434670 BEGIN
-	/* 434670 */ uchar CDSResourceSign_dtor(uint* param_1);
 	// !DECL 0x00434670 END
 	// !DECL 0x004349a0 BEGIN
-	/* 4349A0 */ void* CDSResourceSign_scalar_deleting_dtor(uchar param_1);
 	// !DECL 0x004349a0 END
 
 	// !DECL 0x0047d1d0 BEGIN

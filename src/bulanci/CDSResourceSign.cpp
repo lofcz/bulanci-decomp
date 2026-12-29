@@ -54,7 +54,7 @@ void CDSResourceSign::CDSResourceSign_ReadFromStream(int* stream) {
 
 // !FUNC 0x00434540 BEGIN
 /* 434540-4345BE 0007E */
-void* CDSResourceSign::CDSResourceSign_ctor(void* param_1) { STUB_BODY(); return 0; }
+CDSResourceSign::CDSResourceSign() {}
 // !FUNC 0x00434540 END
 
 // !FUNC 0x004345c0 BEGIN
@@ -65,18 +65,12 @@ uchar* CDSResourceSign::CDSResourceSign_GetClassData() {
 // !FUNC 0x004345c0 END
 
 // !FUNC 0x004345d0 BEGIN
-/* 4345D0-4345D8 00008 */
-uchar CDSResourceSign::CDSResourceSign_scalar_deleting_dtor_thunk_n0x4(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004345d0 END
 
 // !FUNC 0x004345e0 BEGIN
-/* 4345E0-4345E8 00008 */
-uchar CDSResourceSign::CDSResourceSign_scalar_deleting_dtor_thunk_n0x8(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004345e0 END
 
 // !FUNC 0x004345f0 BEGIN
-/* 4345F0-4345F8 00008 */
-uchar CDSResourceSign::CDSResourceSign_scalar_deleting_dtor_thunk_n0x10(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004345f0 END
 
 // !FUNC 0x00434610 BEGIN
@@ -102,13 +96,9 @@ uchar CDSResourceSign::CDSResourceSign_Release_thunk_n0x10(int param_1) { STUB_B
 // !FUNC 0x00434660 END
 
 // !FUNC 0x00434670 BEGIN
-/* 434670-4346EC 0007C */
-uchar CDSResourceSign::CDSResourceSign_dtor(uint* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00434670 END
 
 // !FUNC 0x004349a0 BEGIN
-/* 4349A0-4349BE 0001E */
-void* CDSResourceSign::CDSResourceSign_scalar_deleting_dtor(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x004349a0 END
 
 // !FUNC 0x0047d1d0 BEGIN
