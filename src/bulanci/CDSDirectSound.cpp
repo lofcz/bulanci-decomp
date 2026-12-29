@@ -78,7 +78,21 @@ void CDSDirectSound::Run() { STUB_BODY(); }
 // !FUNC 0x0043cd00 END
 
 // !FUNC 0x0043cdc0 BEGIN
-void CDSDirectSound::CDSView_DispatchEvent(CDSEventRecord*) { STUB_BODY(); }
+void CDSDirectSound::CDSView_DispatchEvent(CDSEventRecord* event) {
+    if (event->category != 0x200 || event->message != 1)
+        return;
+    CDSAudioPlayer* player = reinterpret_cast<CDSAudioPlayer*>(event->first);
+    if (player->flags[1]) {
+        IDSEventHandler* listener = static_cast<IDSEventHandler*>(player->context);
+        if (listener && listener != this)
+            listener->SendEvent(0x200, 1, reinterpret_cast<uint>(player), 0);
+    }
+    int index = activePlayers.IndexOf(player);
+    if (index >= 0)
+        activePlayers.RemoveRange(index, 1);
+    player->ReleaseObject();
+    ConsumeEvent(event);
+}
 // !FUNC 0x0043cdc0 END
 
 // !FUNC 0x0043cbc0 BEGIN
