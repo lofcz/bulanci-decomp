@@ -2,6 +2,8 @@
 
 // !PROLOGUE BEGIN
 #include "Runtime.h"
+#include "_Globals.h"
+#include <string.h>
 // !PROLOGUE END
 
 // !FUNC 0x004382c0 BEGIN
@@ -312,9 +314,67 @@ int CDSScript::OpSwitch(CDSScript* script) {
 }
 // !FUNC 0x00438730 END
 
+// !FUNC 0x004384e0 BEGIN
+/* 4384E0-43850B 0002B */
+int CDSScript::OpSetGlobalVar(CDSScript* script) {
+    uchar index = script->ReadU8();
+    int value = script->ReadSubExpr();
+    reinterpret_cast<_Globals*>(script)->CDSScript_SetGlobalVar(index, value);
+    return value;
+}
+// !FUNC 0x004384e0 END
+
+// !FUNC 0x004387e0 BEGIN
+/* 4387E0-43882A 0004A */
+int CDSScript::OpStrDup(CDSScript* script) {
+    wchar_t* value = reinterpret_cast<wchar_t*>(script->ReadSubExpr());
+    if (value) {
+        size_t bytes = (wcslen(value) + 1) * sizeof(wchar_t);
+        void* copy = reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_MallocOrThrow(bytes);
+        Runtime::MSVCRT::_memcpy(copy, value, bytes);
+        return reinterpret_cast<int>(copy);
+    }
+    return 0;
+}
+// !FUNC 0x004387e0 END
+
+// !FUNC 0x00438850 BEGIN
+/* 438850-43886B 0001B */
+int CDSScript::OpStrFree(CDSScript* script) {
+    void* value = reinterpret_cast<void*>(script->ReadSubExpr());
+    if (value)
+        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(value);
+    return 0;
+}
+// !FUNC 0x00438850 END
+
+// !FUNC 0x00438870 BEGIN
+/* 438870-438893 00023 */
+int CDSScript::OpStrLen(CDSScript* script) {
+    const wchar_t* value = reinterpret_cast<const wchar_t*>(script->ReadSubExpr());
+    return value ? wcslen(value) : 0;
+}
+// !FUNC 0x00438870 END
+
+// !FUNC 0x00438de0 BEGIN
+/* 438DE0-438E33 00053 */
+int CDSScript::OpCall(CDSScript* script) {
+    int args[256];
+    int target = script->ReadI32();
+    int count = script->ReadU8();
+    for (int i = 0; i < count; ++i)
+        args[i] = script->ReadSubExpr();
+    return reinterpret_cast<_Globals*>(script)->CDSScript_Run(target, count, args);
+}
+// !FUNC 0x00438de0 END
+
 // !FUNC 0x00438c40 BEGIN
 /* 438C40-438C61 00021 */
-uint CDSScript::CallExport(int param_1, int param_2, void* param_3) { STUB_BODY(); return 0; }
+uint CDSScript::CallExport(int index, int argumentCount, void* args) {
+    if (index < 0 || index >= exportCount)
+        return 0;
+    return reinterpret_cast<_Globals*>(this)->CDSScript_Run(exports[index], argumentCount, args);
+}
 // !FUNC 0x00438c40 END
 
 // !FUNC 0x00438c90 BEGIN

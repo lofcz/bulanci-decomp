@@ -128,8 +128,23 @@ public:
 	// !DECL 0x00438730 BEGIN
 	/* 438730 */ static int OpSwitch(CDSScript* script);
 	// !DECL 0x00438730 END
+	// !DECL 0x004384e0 BEGIN
+	/* 4384E0 */ static int OpSetGlobalVar(CDSScript* script);
+	// !DECL 0x004384e0 END
+	// !DECL 0x004387e0 BEGIN
+	/* 4387E0 */ static int OpStrDup(CDSScript* script);
+	// !DECL 0x004387e0 END
+	// !DECL 0x00438850 BEGIN
+	/* 438850 */ static int OpStrFree(CDSScript* script);
+	// !DECL 0x00438850 END
+	// !DECL 0x00438870 BEGIN
+	/* 438870 */ static int OpStrLen(CDSScript* script);
+	// !DECL 0x00438870 END
+	// !DECL 0x00438de0 BEGIN
+	/* 438DE0 */ static int OpCall(CDSScript* script);
+	// !DECL 0x00438de0 END
 	// !DECL 0x00438c40 BEGIN
-	/* 438C40 */ uint CallExport(int param_1, int param_2, void* param_3);
+	/* 438C40 */ uint CallExport(int index, int argumentCount, void* args);
 	// !DECL 0x00438c40 END
 	// !DECL 0x00438c90 BEGIN
 	/* 438C90 */ void* CDSScript_ScalarDeletingDtor(uchar param_1);
