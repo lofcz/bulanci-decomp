@@ -5,9 +5,9 @@
 
 class CDSCollection : public CDSObject {
     const void* const* streamableVtable;
+public:
     void** items;
     int count, capacity, growth;
-public:
     typedef int (__cdecl *Compare)(const void*, const void*);
 	// !DECL 0x00401230 BEGIN
 	/* 401230 */ uchar* CDSCollection_GetTypeInfo();
@@ -30,6 +30,12 @@ public:
 	// !DECL 0x00431000 BEGIN
 	/* 431000 */ void CDSCollection_Resize(int size, bool release);
 	// !DECL 0x00431000 END
+	// !DECL 0x00431070 BEGIN
+	/* 431070 */ void EnsureCapacity(int size);
+	// !DECL 0x00431070 END
+	// !DECL 0x004310b0 BEGIN
+	/* 4310B0 */ int Insert(void* item, int index);
+	// !DECL 0x004310b0 END
 	// !DECL 0x00431210 BEGIN
 	/* 431210 */ void CDSCollection_Save(int* param_1);
 	// !DECL 0x00431210 END
@@ -44,7 +50,7 @@ public:
 	/* 431170 */ int CDSCollection_FindKeyIndex(void* key, Compare compare);
 	// !DECL 0x00431170 END
 	// !DECL 0x004312c0 BEGIN
-	/* 4312C0 */ int CDSCollection_InsertKeyed(int param_1, void* param_2, char param_3);
+	/* 4312C0 */ int CDSCollection_InsertKeyed(void* key, Compare compare, bool allowDuplicate);
 	// !DECL 0x004312c0 END
 };
 

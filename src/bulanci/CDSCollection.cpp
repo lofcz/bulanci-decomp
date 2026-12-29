@@ -1,5 +1,7 @@
 #include "CDSCollection.h"
 #include "_Globals.h"
+#include "CDSSimpleException.h"
+#include <string.h>
 
 // !FUNC 0x00401230 BEGIN
 /* 401230-401236 00006 */
@@ -53,6 +55,27 @@ void CDSCollection::CDSCollection_Resize(int size, bool release) {
 }
 // !FUNC 0x00431000 END
 
+// !FUNC 0x00431070 BEGIN
+void CDSCollection::EnsureCapacity(int size) {
+    if (size > capacity) {
+        if (growth <= 0)
+            CDSSimpleException::CDSSimpleException_Throw(11, 13);
+        CDSCollection_Resize((size / growth + 1) * growth, true);
+    }
+}
+// !FUNC 0x00431070 END
+
+// !FUNC 0x004310b0 BEGIN
+int CDSCollection::Insert(void* item, int index) {
+    EnsureCapacity(count + 1);
+    if (count == index)
+        memmove(items + index + 1, items + index, (count - index) * sizeof(*items));
+    items[index] = item;
+    ++count;
+    return index;
+}
+// !FUNC 0x004310b0 END
+
 // !FUNC 0x00431210 BEGIN
 /* 431210-43125D 0004D */
 void CDSCollection::CDSCollection_Save(int* param_1) { STUB_BODY(); }
@@ -97,6 +120,20 @@ int CDSCollection::CDSCollection_FindKeyIndex(void* key, Compare compare) {
 
 // !FUNC 0x004312c0 BEGIN
 /* 4312C0-431351 00091 */
-int CDSCollection::CDSCollection_InsertKeyed(int param_1, void* param_2, char param_3) { STUB_BODY(); return 0; }
+int CDSCollection::CDSCollection_InsertKeyed(void* key, Compare compare, bool allowDuplicate) {
+    int index;
+    if (!allowDuplicate || compare)
+        index = CDSCollection_FindKeyIndex(key, compare);
+    if (!compare) {
+        if (!allowDuplicate && index >= 0)
+            return -1;
+        EnsureCapacity(count + 1);
+        items[count] = key;
+        return count++;
+    }
+    if (index >= 0 && !allowDuplicate)
+        return -1;
+    return Insert(key, index < 0 ? -1 - index : index);
+}
 // !FUNC 0x004312c0 END
 
