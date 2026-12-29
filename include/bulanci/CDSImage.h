@@ -215,13 +215,13 @@ public:
         RasterRef() : image(NULL) {}
         explicit RasterRef(CDSObject* resource) : image(NULL) {
             if (resource)
-                image = static_cast<Raster*>(resource->CheckedCast(DAT_004b8268.id));
+                image = static_cast<Raster*>(resource->CheckedCast(imageInterfaceType.id));
         }
         Raster* AssignResource(CDSObject* next) {
             if (image)
                 image->Release();
             if (next)
-                image = static_cast<Raster*>(next->CheckedCast(DAT_004b8268.id));
+                image = static_cast<Raster*>(next->CheckedCast(imageInterfaceType.id));
             return image;
         }
         void Clear();

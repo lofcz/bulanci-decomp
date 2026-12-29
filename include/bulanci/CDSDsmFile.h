@@ -2,7 +2,7 @@
 #define BULANCI_CDS_DSM_FILE_H
 
 #include "CDSFlxFile.h"
-#include "CDSWav.h"
+#include "IDSAudioSource.h"
 #include "CDSMemQueue.h"
 #include "CDynPtrArray.h"
 #include "CDSClassRegistry.h"

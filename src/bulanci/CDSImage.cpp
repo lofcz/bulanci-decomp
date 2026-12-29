@@ -11,10 +11,10 @@
 #include "CDSRect.h"
 #include <stdlib.h>
 
-int DAT_004b0030[CDSRasterBlit::FormatCount] = {
+int imageColorCounts[CDSRasterBlit::FormatCount] = {
     2, 4, 16, 256, 65536, 16777216, 16777216, -1
 };
-uint DAT_004b0050[CDSRasterBlit::FormatCount] = {
+uint imageBitsPerPixel[CDSRasterBlit::FormatCount] = {
     1, 2, 4, 8, 16, 24, 32, 0
 };
 
@@ -161,7 +161,7 @@ struct PixelOps {
 #endif
 };
 
-PixelOps pixelOps_004b0070[CDSRasterBlit::FormatCount] = {
+PixelOps pixelFormatOps[CDSRasterBlit::FormatCount] = {
     {PixelOps::ReadPacked<1>, PixelOps::WritePacked<1>},
     {PixelOps::ReadPacked<2>, PixelOps::WritePacked<2>},
     {PixelOps::ReadPacked<4>, PixelOps::WritePacked<4>},
@@ -182,7 +182,7 @@ static inline int RectWidth(const RECT& area) { return area.right - area.left; }
 static inline int RectHeight(const RECT& area) { return area.bottom - area.top; }
 
 static inline uint PackedStride(int width, int format) {
-    return (DAT_004b0050[format] * width + 7) / 8;
+    return (imageBitsPerPixel[format] * width + 7) / 8;
 }
 
 namespace {
@@ -276,21 +276,21 @@ template void PixelOps::WriteBytes<4>(int, int, uint, int, void*);
 // !FUNC 0x00435fb0 END
 
 // !FUNC 0x0047d480 BEGIN
-CDSClassRegistry DAT_004b8268(IDSImage::InterfaceId);
+CDSClassRegistry imageInterfaceType(IDSImage::InterfaceId);
 // !FUNC 0x0047d480 END
 
 // !FUNC 0x0047eb00 BEGIN
 // !FUNC 0x0047eb00 END
 
 // !FUNC 0x0047d4a0 BEGIN
-ClassRegEntry imageClass(CDSImage::ClassId, &DAT_004b7bfc, CDSImage::CreateObject);
+ClassRegEntry imageClass(CDSImage::ClassId, &objectClass, CDSImage::CreateObject);
 // !FUNC 0x0047d4a0 END
 
 // !FUNC 0x0047eb10 BEGIN
 // !FUNC 0x0047eb10 END
 
 // !FUNC 0x0047d4d0 BEGIN
-CDSInterfaceLink imageInterface(&imageClass, &DAT_004b8268,
+CDSInterfaceLink imageInterface(&imageClass, &imageInterfaceType,
     CastClassInterface<CDSImage, IDSImage>);
 // !FUNC 0x0047d4d0 END
 
@@ -298,7 +298,7 @@ CDSInterfaceLink imageInterface(&imageClass, &DAT_004b8268,
 // !FUNC 0x0047eb20 END
 
 // !FUNC 0x0047d500 BEGIN
-CDSInterfaceLink imageReferenced(&imageClass, &DAT_004b7c20,
+CDSInterfaceLink imageReferenced(&imageClass, &referencedInterface,
     CastClassInterface<CDSImage, IDSReferenced>);
 // !FUNC 0x0047d500 END
 
@@ -306,7 +306,7 @@ CDSInterfaceLink imageReferenced(&imageClass, &DAT_004b7c20,
 // !FUNC 0x0047eb30 END
 
 // !FUNC 0x0047d530 BEGIN
-CDSInterfaceLink imageStreamable(&imageClass, &DAT_004b7cd8,
+CDSInterfaceLink imageStreamable(&imageClass, &streamableInterface,
     CastClassInterface<CDSImage, IDSStreamable>);
 // !FUNC 0x0047d530 END
 
@@ -314,7 +314,7 @@ CDSInterfaceLink imageStreamable(&imageClass, &DAT_004b7cd8,
 // !FUNC 0x0047eb40 END
 
 // !FUNC 0x0047d560 BEGIN
-CDSInterfaceLink imageResource(&imageClass, &DAT_004b7f04,
+CDSInterfaceLink imageResource(&imageClass, &resourceInterface,
     CastClassInterface<CDSImage, IDSResource>);
 // !FUNC 0x0047d560 END
 
@@ -344,7 +344,7 @@ CDSObject* CDSImage::GetOwner() {
 
 // !FUNC 0x004255e0 BEGIN
 CDSClassRegistry* IDSImage::GetInterfaceTypeInfo() {
-    return &DAT_004b8268;
+    return &imageInterfaceType;
 }
 // !FUNC 0x004255e0 END
 
@@ -451,7 +451,7 @@ void IDSImage::CDSBmpImage_FillBitmapInfoHeader(BITMAPINFOHEADER* out) {
     if (HasPalette())
         colors = paletteEntries;
     out->biSize = sizeof(*out);
-    out->biBitCount = static_cast<WORD>(DAT_004b0050[format]);
+    out->biBitCount = static_cast<WORD>(imageBitsPerPixel[format]);
     out->biClrImportant = 0;
     out->biClrUsed = paletteEntries == colors ? 0 : colors;
     out->biCompression = BI_RGB;
@@ -490,20 +490,20 @@ CDSColor IDSImage::GetPaletteEntry(int index) {
 
 // !FUNC 0x00436130 BEGIN
 uint IDSImage::ReadPixel(int x, int y) {
-    return pixelOps_004b0070[format].read(x, y, stride, GetColorPlane());
+    return pixelFormatOps[format].read(x, y, stride, GetColorPlane());
 }
 // !FUNC 0x00436130 END
 
 // !FUNC 0x00436160 BEGIN
 bool IDSImage::WritePixel(int x, int y, uint pixel) {
-    pixelOps_004b0070[format].write(x, y, pixel, stride, GetColorPlane());
+    pixelFormatOps[format].write(x, y, pixel, stride, GetColorPlane());
     return true;
 }
 // !FUNC 0x00436160 END
 
 // !FUNC 0x004361a0 BEGIN
 CDSColor IDSImage::ReadColor(int x, int y) {
-    uint pixel = pixelOps_004b0070[format].read(x, y, stride, GetColorPlane());
+    uint pixel = pixelFormatOps[format].read(x, y, stride, GetColorPlane());
     return HasPalette() ? GetPaletteEntry(pixel) : CDSColor(pixel);
 }
 // !FUNC 0x004361a0 END
@@ -532,9 +532,9 @@ int IDSImage::FindNearestPaletteIndex(CDSColor color) {
 bool IDSImage::WriteColor(int x, int y, CDSColor color) {
     if (HasPalette()) {
         int index = FindNearestPaletteIndex(color);
-        pixelOps_004b0070[format].write(x, y, index, stride, GetColorPlane());
+        pixelFormatOps[format].write(x, y, index, stride, GetColorPlane());
     } else {
-        pixelOps_004b0070[format].write(x, y, color.value, stride, GetColorPlane());
+        pixelFormatOps[format].write(x, y, color.value, stride, GetColorPlane());
     }
     return true;
 }
@@ -573,7 +573,7 @@ void IDSImage::DrawHorizontalLine(int x, int y, int endX, uint color, int alpha)
         break;
     default:
         for (; x < endX; ++x)
-            pixelOps_004b0070[format].write(x, y, color, stride, GetColorPlane());
+            pixelFormatOps[format].write(x, y, color, stride, GetColorPlane());
     }
 }
 // !FUNC 0x00436310 END
@@ -604,7 +604,7 @@ void IDSImage::DrawVerticalLine(int x, int y, int endY, uint color, int alpha) {
         break;
     default:
         for (; y < endY; ++y)
-            pixelOps_004b0070[format].write(x, y, color, stride, GetColorPlane());
+            pixelFormatOps[format].write(x, y, color, stride, GetColorPlane());
     }
 }
 // !FUNC 0x00436420 END
@@ -643,21 +643,21 @@ void IDSImage::FillRect(const RECT* area, uint color, int alpha) {
     default:
         for (int y = rect.top; y < rect.bottom; ++y)
             for (int x = rect.left; x < rect.right; ++x)
-                pixelOps_004b0070[format].write(x, y, color, stride, GetColorPlane());
+                pixelFormatOps[format].write(x, y, color, stride, GetColorPlane());
     }
 }
 // !FUNC 0x004365f0 END
 
 // !FUNC 0x00436750 BEGIN
 void IDSImage::ClearBufferPointers() {
-    pixels.data = NULL;
-    mask.data = NULL;
+    pixels.detach();
+    mask.detach();
 }
 // !FUNC 0x00436750 END
 
 // !FUNC 0x00436760 BEGIN
 void IDSImage::ClearMaskPointer() {
-    mask.data = NULL;
+    mask.detach();
 }
 // !FUNC 0x00436760 END
 
@@ -787,24 +787,19 @@ void IDSImage::BindFromSurfaceDesc(const DrawSurfaceDesc& desc) {
     dimensions.x = desc.width;
     dimensions.y = desc.height;
     format = MapBitCountToFormat(desc.bitCount);
-    paletteEntries = DAT_004b0030[format];
+    paletteEntries = imageColorCounts[format];
     stride = desc.pitch;
     transparent = NoColorKey;
     opacity = 255;
     ResetClip();
 
-    uchar* surface = desc.pixels;
-    if (pixels.get())
-        DAT_004b7c94.Free(pixels.get());
-    pixels.data = surface;
+    pixels.reset(desc.pixels);
 }
 // !FUNC 0x00436d90 END
 
 // !FUNC 0x00436e10 BEGIN
 void IDSImage::SetBlitMask(uchar* plane) {
-    if (mask.get())
-        DAT_004b7c94.Free(mask.get());
-    mask.data = plane;
+    mask.reset(plane);
 }
 // !FUNC 0x00436e10 END
 
@@ -839,7 +834,7 @@ void IDSImage::BroadcastFrameTimeHint(ushort time) {
 // !FUNC 0x00436f40 BEGIN
 void IDSImage::CDSImage_Allocate(int width, int height, int type, char packed, int colors) {
     FreeBuffers();
-    paletteEntries = colors == DefaultColorCount ? DAT_004b0030[type] : colors;
+    paletteEntries = colors == DefaultColorCount ? imageColorCounts[type] : colors;
     dimensions.Set(width, height);
     format = type;
     stride = PackedStride(width, type);

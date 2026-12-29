@@ -7,14 +7,14 @@
 // !PROLOGUE END
 
 // !FUNC 0x0047c300 BEGIN
-ClassRegEntry dsmClass(0x4c, &DAT_004b7bfc, CDSDsmFile::CreateObject);
+ClassRegEntry dsmClass(0x4c, &objectClass, CDSDsmFile::CreateObject);
 // !FUNC 0x0047c300 END
 
 // !FUNC 0x0047e4c0 BEGIN
 // !FUNC 0x0047e4c0 END
 
 // !FUNC 0x0047c330 BEGIN
-CDSInterfaceLink dsmVideoSource(&dsmClass, &DAT_004b836c,
+CDSInterfaceLink dsmVideoSource(&dsmClass, &videoSourceInterface,
     CastClassInterface<CDSDsmFile, IDSVideoSource>);
 // !FUNC 0x0047c330 END
 
@@ -25,7 +25,7 @@ CDSInterfaceLink dsmVideoSource(&dsmClass, &DAT_004b836c,
 // !FUNC 0x0042fd30 END
 
 // !FUNC 0x0047c360 BEGIN
-CDSInterfaceLink dsmAudioSource(&dsmClass, &DAT_004b83c0,
+CDSInterfaceLink dsmAudioSource(&dsmClass, &audioSourceInterface,
     CastClassInterface<CDSDsmFile, IDSAudioSource>);
 // !FUNC 0x0047c360 END
 
@@ -36,7 +36,7 @@ CDSInterfaceLink dsmAudioSource(&dsmClass, &DAT_004b83c0,
 // !FUNC 0x00432720 END
 
 // !FUNC 0x0047c390 BEGIN
-CDSInterfaceLink dsmReferenced(&dsmClass, &DAT_004b7c20,
+CDSInterfaceLink dsmReferenced(&dsmClass, &referencedInterface,
     CastClassInterface<CDSDsmFile, IDSReferenced>);
 // !FUNC 0x0047c390 END
 
@@ -47,7 +47,7 @@ CDSInterfaceLink dsmReferenced(&dsmClass, &DAT_004b7c20,
 // !FUNC 0x00428980 END
 
 // !FUNC 0x0047c3c0 BEGIN
-CDSInterfaceLink dsmStreamable(&dsmClass, &DAT_004b7cd8,
+CDSInterfaceLink dsmStreamable(&dsmClass, &streamableInterface,
     CastClassInterface<CDSDsmFile, IDSStreamable>);
 // !FUNC 0x0047c3c0 END
 
@@ -58,7 +58,7 @@ CDSInterfaceLink dsmStreamable(&dsmClass, &DAT_004b7cd8,
 // !FUNC 0x00428990 END
 
 // !FUNC 0x0047c3f0 BEGIN
-CDSInterfaceLink dsmResource(&dsmClass, &DAT_004b7f04,
+CDSInterfaceLink dsmResource(&dsmClass, &resourceInterface,
     CastClassInterface<CDSDsmFile, IDSResource>);
 // !FUNC 0x0047c3f0 END
 
