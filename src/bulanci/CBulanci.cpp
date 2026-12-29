@@ -517,11 +517,6 @@ void CBulanci::CDSRect_ClampToBounds(int* param_1, int* param_2) { STUB_BODY(); 
 uchar CBulanci::CBulanci_OpenFindFirst(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00433320 END
 
-// !FUNC 0x0043420c BEGIN
-/* 43420C-434220 00014 */
-uchar CBulanci::Catch_0043420c() { STUB_BODY(); return 0; }
-// !FUNC 0x0043420c END
-
 // !FUNC 0x004356e0 BEGIN
 /* 4356E0-43595E 0027E */
 void CBulanci::CDSGZipStream_Open(int* param_1, int param_2) { STUB_BODY(); }

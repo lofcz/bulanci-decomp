@@ -291,9 +291,6 @@ public:
 	// !DECL 0x00433320 BEGIN
 	/* 433320 */ uchar CBulanci_OpenFindFirst(int param_1);
 	// !DECL 0x00433320 END
-	// !DECL 0x0043420c BEGIN
-	/* 43420C */ uchar Catch_0043420c();
-	// !DECL 0x0043420c END
 	// !DECL 0x004356e0 BEGIN
 	/* 4356E0 */ void CDSGZipStream_Open(int* param_1, int param_2);
 	// !DECL 0x004356e0 END
