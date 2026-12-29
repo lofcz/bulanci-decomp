@@ -35,6 +35,12 @@ public:
 	// !DECL 0x004382d0 BEGIN
 	/* 4382D0 */ int SetBytecodeIP(int offset);
 	// !DECL 0x004382d0 END
+	// !DECL 0x004382e0 BEGIN
+	/* 4382E0 */ int GetGlobalVar(int index);
+	// !DECL 0x004382e0 END
+	// !DECL 0x004382f0 BEGIN
+	/* 4382F0 */ void SetGlobalVar(int index, int value);
+	// !DECL 0x004382f0 END
 	// !DECL 0x00438310 BEGIN
 	/* 438310 */ void CDSScript_InstallOpcodeTable(int first, Opcode* table, int count);
 	// !DECL 0x00438310 END
@@ -164,8 +170,35 @@ public:
 	// !DECL 0x00438b10 BEGIN
 	/* 438B10 */ static int OpStrmGetSize(CDSScript* script);
 	// !DECL 0x00438b10 END
+	// !DECL 0x004388a0 BEGIN
+	/* 4388A0 */ static int OpStrCharAt(CDSScript* script);
+	// !DECL 0x004388a0 END
+	// !DECL 0x00438900 BEGIN
+	/* 438900 */ static int OpAnd(CDSScript* script);
+	// !DECL 0x00438900 END
+	// !DECL 0x00438920 BEGIN
+	/* 438920 */ static int OpOr(CDSScript* script);
+	// !DECL 0x00438920 END
+	// !DECL 0x00438cb0 BEGIN
+	/* 438CB0 */ static int OpRand(CDSScript* script);
+	// !DECL 0x00438cb0 END
+	// !DECL 0x00438cf0 BEGIN
+	/* 438CF0 */ static int OpAdd(CDSScript* script);
+	// !DECL 0x00438cf0 END
+	// !DECL 0x00438d30 BEGIN
+	/* 438D30 */ static int OpMul(CDSScript* script);
+	// !DECL 0x00438d30 END
+	// !DECL 0x00438d50 BEGIN
+	/* 438D50 */ static int OpDiv(CDSScript* script);
+	// !DECL 0x00438d50 END
+	// !DECL 0x00438b30 BEGIN
+	/* 438B30 */ int Run(uint target, int argumentCount, int* args);
+	// !DECL 0x00438b30 END
+	// !DECL 0x004384a0 BEGIN
+	/* 4384A0 */ static int OpGetGlobalVar(CDSScript* script);
+	// !DECL 0x004384a0 END
 	// !DECL 0x00438c40 BEGIN
-	/* 438C40 */ uint CallExport(int index, int argumentCount, void* args);
+	/* 438C40 */ int CallExport(int index, int argumentCount, int* args);
 	// !DECL 0x00438c40 END
 	// !DECL 0x00438c90 BEGIN
 	/* 438C90 */ void* CDSScript_ScalarDeletingDtor(uchar param_1);

@@ -3,6 +3,7 @@
 // !PROLOGUE BEGIN
 #include "Runtime.h"
 #include "_Globals.h"
+#include <malloc.h>
 #include <string.h>
 
 namespace {
@@ -36,6 +37,20 @@ __declspec(noinline) int CDSScript::SetBytecodeIP(int offset) {
     return pc = offset;
 }
 // !FUNC 0x004382d0 END
+
+// !FUNC 0x004382e0 BEGIN
+/* 4382E0-4382ED 0000D */
+__declspec(noinline) int CDSScript::GetGlobalVar(int index) {
+    return globals[index];
+}
+// !FUNC 0x004382e0 END
+
+// !FUNC 0x004382f0 BEGIN
+/* 4382F0-438301 00011 */
+__declspec(noinline) void CDSScript::SetGlobalVar(int index, int value) {
+    globals[index] = value;
+}
+// !FUNC 0x004382f0 END
 
 // !FUNC 0x00438310 BEGIN
 /* 438310-43833E 0002E */
@@ -336,7 +351,7 @@ int CDSScript::OpSwitch(CDSScript* script) {
 int CDSScript::OpSetGlobalVar(CDSScript* script) {
     uchar index = script->ReadU8();
     int value = script->ReadSubExpr();
-    reinterpret_cast<_Globals*>(script)->CDSScript_SetGlobalVar(index, value);
+    script->SetGlobalVar(index, value);
     return value;
 }
 // !FUNC 0x004384e0 END
@@ -381,7 +396,7 @@ int CDSScript::OpCall(CDSScript* script) {
     int count = script->ReadU8();
     for (int i = 0; i < count; ++i)
         args[i] = script->ReadSubExpr();
-    return reinterpret_cast<_Globals*>(script)->CDSScript_Run(target, count, args);
+    return script->Run(target, count, args);
 }
 // !FUNC 0x00438de0 END
 
@@ -452,12 +467,108 @@ int CDSScript::OpStrmGetSize(CDSScript* script) {
 }
 // !FUNC 0x00438b10 END
 
+// !FUNC 0x004388a0 BEGIN
+/* 4388A0-4388BD 0001D */
+int CDSScript::OpStrCharAt(CDSScript* script) {
+    const wchar_t* text = reinterpret_cast<const wchar_t*>(script->ReadSubExpr());
+    return text[script->ReadSubExpr()];
+}
+// !FUNC 0x004388a0 END
+
+// !FUNC 0x00438900 BEGIN
+/* 438900-43891B 0001B */
+int CDSScript::OpAnd(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    return lhs & script->ReadSubExpr();
+}
+// !FUNC 0x00438900 END
+
+// !FUNC 0x00438920 BEGIN
+/* 438920-43893B 0001B */
+int CDSScript::OpOr(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    return lhs | script->ReadSubExpr();
+}
+// !FUNC 0x00438920 END
+
+// !FUNC 0x00438cb0 BEGIN
+/* 438CB0-438CE6 00036 */
+int CDSScript::OpRand(CDSScript* script) {
+    int lower = script->ReadSubExpr();
+    int upper = script->ReadSubExpr();
+    return lower + Runtime::MSVCRT::_rand() * (upper - lower + 1) / 32768;
+}
+// !FUNC 0x00438cb0 END
+
+// !FUNC 0x00438cf0 BEGIN
+/* 438CF0-438D0B 0001B */
+int CDSScript::OpAdd(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    return lhs + script->ReadSubExpr();
+}
+// !FUNC 0x00438cf0 END
+
+// !FUNC 0x00438d30 BEGIN
+/* 438D30-438D4C 0001C */
+int CDSScript::OpMul(CDSScript* script) {
+    int lhs = script->ReadSubExpr();
+    return lhs * script->ReadSubExpr();
+}
+// !FUNC 0x00438d30 END
+
+// !FUNC 0x00438d50 BEGIN
+/* 438D50-438D70 00020 */
+int CDSScript::OpDiv(CDSScript* script) {
+    int dividend = script->ReadSubExpr();
+    return dividend / script->ReadSubExpr();
+}
+// !FUNC 0x00438d50 END
+
+// !FUNC 0x00438b30 BEGIN
+/* 438B30-438C3B 0010B */
+int CDSScript::Run(uint target, int argumentCount, int* args) {
+    Frame current;
+    current.savedPc = pc;
+    pc = target;
+    current.localCount = ReadU8();
+    current.argumentCount = argumentCount;
+    current.slots = 0;
+    current.result = 0;
+    int total = current.localCount + argumentCount;
+    if (total)
+        current.slots = static_cast<int*>(_alloca(total * sizeof(int)));
+    if (argumentCount)
+        Runtime::MSVCRT::_memcpy(current.slots + current.localCount, args, argumentCount * sizeof(int));
+    current.previous = frame;
+    frame = &current;
+    try {
+        returning = false;
+        while (!returning)
+            ReadSubExpr();
+    } catch (...) {
+        frame = current.previous;
+        throw;
+    }
+    frame = current.previous;
+    pc = current.savedPc;
+    returning = false;
+    return current.result;
+}
+// !FUNC 0x00438b30 END
+
+// !FUNC 0x004384a0 BEGIN
+/* 4384A0-4384B9 00019 */
+int CDSScript::OpGetGlobalVar(CDSScript* script) {
+    return script->GetGlobalVar(script->ReadU8());
+}
+// !FUNC 0x004384a0 END
+
 // !FUNC 0x00438c40 BEGIN
 /* 438C40-438C61 00021 */
-uint CDSScript::CallExport(int index, int argumentCount, void* args) {
+int CDSScript::CallExport(int index, int argumentCount, int* args) {
     if (index < 0 || index >= exportCount)
         return 0;
-    return reinterpret_cast<_Globals*>(this)->CDSScript_Run(exports[index], argumentCount, args);
+    return Run(exports[index], argumentCount, args);
 }
 // !FUNC 0x00438c40 END
 
