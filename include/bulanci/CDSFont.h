@@ -36,6 +36,9 @@ public:
 	// !DECL 0x00437370 BEGIN
 	/* 437370 */ uchar DrawChar(uchar param_1, CPoemScroller* param_2, int* param_3, int param_4, uchar* param_5, uint* param_6);
 	// !DECL 0x00437370 END
+	// !DECL 0x004375e0 BEGIN
+	/* 4375E0 */ void LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surface, uint* flags);
+	// !DECL 0x004375e0 END
 };
 
 STATIC_ASSERT(sizeof(CDSFont::Glyph) == 5);

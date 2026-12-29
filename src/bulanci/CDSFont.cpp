@@ -54,3 +54,8 @@ uint CDSFont::GetCharWidth(uchar ch, uchar* style) {
 /* 437370-43743F 000CF */
 uchar CDSFont::DrawChar(uchar param_1, CPoemScroller* param_2, int* param_3, int param_4, uchar* param_5, uint* param_6) { STUB_BODY(); return 0; }
 // !FUNC 0x00437370 END
+
+// !FUNC 0x004375e0 BEGIN
+/* 4375E0-437ABA 004DA */
+void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surface, uint* flags) { STUB_BODY(); }
+// !FUNC 0x004375e0 END
