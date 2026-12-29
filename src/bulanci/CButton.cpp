@@ -4,6 +4,15 @@
 #include "CDSAudioPlayer.h"
 #include "CWindow.h"
 #include "_Globals.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047b110 BEGIN
+ClassRegEntry buttonClass(0x7da, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CButton::CreateObject);
+// !FUNC 0x0047b110 END
+
+// !FUNC 0x0047dea0 BEGIN
+// VC8 generates the cleanup for buttonClass.
+// !FUNC 0x0047dea0 END
 
 // !FUNC 0x004030b0 BEGIN
 /* 4030B0-4030DA 0002A */
@@ -84,7 +93,7 @@ CButton::CButton() {}
 // !FUNC 0x00404ba0 BEGIN
 /* 404BA0-404BA6 00006 */
 char** CButton::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3370);
+    return reinterpret_cast<char**>(&buttonClass);
 }
 
 // !FUNC 0x00404ba0 END

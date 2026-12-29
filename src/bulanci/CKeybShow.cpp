@@ -2,10 +2,19 @@
 #include "CButton.h"
 #include "CStaticText.h"
 #include <string.h>
+#include "CDSClassRegistry.h"
 
 extern "C" const uchar localizedScanCodes[6];
 extern "C" const uint bindingLabelIndices[6];
 extern "C" const wchar_t* const scanCodeNames[256];
+
+// !FUNC 0x0047b740 BEGIN
+ClassRegEntry keybShowClass(0x7e9, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CKeybShow::CreateObject);
+// !FUNC 0x0047b740 END
+
+// !FUNC 0x0047e0b0 BEGIN
+// VC8 generates the cleanup for keybShowClass.
+// !FUNC 0x0047e0b0 END
 
 // !FUNC 0x004224a0 BEGIN
 CDsString CKeybShow::BindingLabel(uchar code) {
@@ -50,13 +59,13 @@ CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) 
 // !FUNC 0x0040bbf0 BEGIN
 /* 40BBF0-40BBF6 00006 */
 char** CKeybShow::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b35b4);
+    return reinterpret_cast<char**>(&keybShowClass);
 }
 // !FUNC 0x0040bbf0 END
 
 // !FUNC 0x0040edb0 BEGIN
 /* 40EDB0-40EE3D 0008D */
-CKeybShow* CKeybShow::Allocate() {
+void* CKeybShow::CreateObject() {
     return new CKeybShow;
 }
 // !FUNC 0x0040edb0 END

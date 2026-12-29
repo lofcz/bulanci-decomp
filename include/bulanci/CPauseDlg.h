@@ -28,7 +28,7 @@ public:
 	/* 40BE10 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040be10 END
 	// !DECL 0x0040f090 BEGIN
-	/* 40F090 */ static CPauseDlg* Allocate();
+	/* 40F090 */ static void* CreateObject();
 	// !DECL 0x0040f090 END
 
 	// !DECL 0x00411df0 BEGIN

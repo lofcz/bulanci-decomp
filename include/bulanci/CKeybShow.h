@@ -17,7 +17,7 @@ public:
 	/* 40BBF0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040bbf0 END
 	// !DECL 0x0040edb0 BEGIN
-	/* 40EDB0 */ static CKeybShow* Allocate();
+	/* 40EDB0 */ static void* CreateObject();
 	// !DECL 0x0040edb0 END
 };
 STATIC_ASSERT(sizeof(CKeybShow) == 0x70);

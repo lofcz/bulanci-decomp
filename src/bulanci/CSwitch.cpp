@@ -3,6 +3,7 @@
 #include "CDSFlxFile.h"
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
+#include "CDSClassRegistry.h"
 
 namespace {
     struct AnimationRef {
@@ -10,6 +11,14 @@ namespace {
         ~AnimationRef() { value->ReleaseObject(); }
     };
 }
+
+// !FUNC 0x0047c140 BEGIN
+ClassRegEntry switchClass(0x7d3, reinterpret_cast<ClassRegEntry*>(&DAT_004b830c), CSwitch::CreateObject);
+// !FUNC 0x0047c140 END
+
+// !FUNC 0x0047e420 BEGIN
+// VC8 generates the cleanup for switchClass.
+// !FUNC 0x0047e420 END
 
 // !FUNC 0x00423950 BEGIN
 CSwitch::~CSwitch() {
@@ -20,7 +29,7 @@ CSwitch::~CSwitch() {
 // !FUNC 0x004239e0 BEGIN
 /* 4239E0-4239E6 00006 */
 char** CSwitch::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3970);
+    return reinterpret_cast<char**>(&switchClass);
 }
 // !FUNC 0x004239e0 END
 

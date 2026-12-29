@@ -5,10 +5,19 @@
 #include "CButton.h"
 #include "CStaticText.h"
 #include "ViewRect.h"
+#include "CDSClassRegistry.h"
 
 static inline const wchar_t* PauseLabel(int index) {
     return PTR_PTR_004afbbc[index];
 }
+
+// !FUNC 0x0047b920 BEGIN
+ClassRegEntry pauseDlgClass(0x808, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CPauseDlg::CreateObject);
+// !FUNC 0x0047b920 END
+
+// !FUNC 0x0047e150 BEGIN
+// VC8 generates the cleanup for pauseDlgClass.
+// !FUNC 0x0047e150 END
 
 // !FUNC 0x0040ac20 BEGIN
 /* 40AC20-40AC4D 0002D */
@@ -94,13 +103,13 @@ void CPauseDlg::CDSApp_RouteSyntheticCloseEvent(ushort command, uint first, uint
 // !FUNC 0x0040be10 BEGIN
 /* 40BE10-40BE16 00006 */
 char** CPauseDlg::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b367c);
+    return reinterpret_cast<char**>(&pauseDlgClass);
 }
 // !FUNC 0x0040be10 END
 
 // !FUNC 0x0040f090 BEGIN
 /* 40F090-40F11D 0008D */
-CPauseDlg* CPauseDlg::Allocate() {
+void* CPauseDlg::CreateObject() {
     return new CPauseDlg;
 }
 // !FUNC 0x0040f090 END

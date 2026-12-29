@@ -4,6 +4,15 @@
 #include "CDSAudioPlayer.h"
 #include "CStaticText.h"
 #include "CDsString.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047b950 BEGIN
+ClassRegEntry setupDlgClass(0x80a, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CSetupDlg::CreateObject);
+// !FUNC 0x0047b950 END
+
+// !FUNC 0x0047e160 BEGIN
+// VC8 generates the cleanup for setupDlgClass.
+// !FUNC 0x0047e160 END
 
 // !FUNC 0x0040e290 BEGIN
 /* 40E290-40E4C8 00238 */
@@ -21,7 +30,7 @@ CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
 // !FUNC 0x0040e4d0 BEGIN
 /* 40E4D0-40E4D6 00006 */
 char** CSetupDlg::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3690);
+    return reinterpret_cast<char**>(&setupDlgClass);
 }
 // !FUNC 0x0040e4d0 END
 

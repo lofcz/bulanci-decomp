@@ -1,6 +1,15 @@
 #include "CTeleportPoint.h"
 #include "CBulanek.h"
 #include "CGaming.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047bde0 BEGIN
+ClassRegEntry teleportPointClass(0x811, &DAT_004b3768, CTeleportPoint::CreateObject);
+// !FUNC 0x0047bde0 END
+
+// !FUNC 0x0047e2e0 BEGIN
+// VC8 generates the cleanup for teleportPointClass.
+// !FUNC 0x0047e2e0 END
 
 // !FUNC 0x0041a920 BEGIN
 /* 41A920-41A965 00045 */
@@ -10,7 +19,7 @@ CTeleportPoint::CTeleportPoint() {}
 // !FUNC 0x0041a970 BEGIN
 /* 41A970-41A976 00006 */
 char** CTeleportPoint::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3838);
+    return reinterpret_cast<char**>(&teleportPointClass);
 }
 // !FUNC 0x0041a970 END
 

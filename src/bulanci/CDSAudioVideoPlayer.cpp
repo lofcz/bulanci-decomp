@@ -1,4 +1,13 @@
 #include "CDSAudioVideoPlayer.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047da70 BEGIN
+ClassRegEntry audioVideoPlayerClass(0x4a, &DAT_004b7bfc, CDSAudioVideoPlayer::CreateObject);
+// !FUNC 0x0047da70 END
+
+// !FUNC 0x0047ed50 BEGIN
+// VC8 generates the cleanup for audioVideoPlayerClass.
+// !FUNC 0x0047ed50 END
 
 // !FUNC 0x0043bba0 BEGIN
 void CDSAudioVideoPlayer::CDSAudioVideoPlayer_SetupTrack(IDSAudioSource* source, IDSVideoSource* track,
@@ -32,7 +41,7 @@ CDSAudioVideoPlayer::~CDSAudioVideoPlayer() {
 
 // !FUNC 0x0043bc90 BEGIN
 char** CDSAudioVideoPlayer::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b8468);
+    return reinterpret_cast<char**>(&audioVideoPlayerClass);
 }
 // !FUNC 0x0043bc90 END
 

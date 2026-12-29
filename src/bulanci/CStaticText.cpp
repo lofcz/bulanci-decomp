@@ -1,6 +1,15 @@
 #include "CStaticText.h"
 #include "Runtime.h"
 #include "CDSApp.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047b0b0 BEGIN
+ClassRegEntry staticTextClass(0x7d7, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CStaticText::CreateObject);
+// !FUNC 0x0047b0b0 END
+
+// !FUNC 0x0047de80 BEGIN
+// VC8 generates the cleanup for staticTextClass.
+// !FUNC 0x0047de80 END
 
 // !FUNC 0x00403040 BEGIN
 /* 403040-403063 00023 */
@@ -19,7 +28,7 @@ CStaticText::CStaticText() {
 // !FUNC 0x00404970 BEGIN
 /* 404970-404976 00006 */
 char** CStaticText::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3348);
+    return reinterpret_cast<char**>(&staticTextClass);
 }
 // !FUNC 0x00404970 END
 
