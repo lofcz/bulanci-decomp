@@ -1,15 +1,6 @@
 #include "CBlackView.h"
 
-extern "C" const CDSObject::Vtable CBlackView_vftable;
-extern "C" const void* const CBlackView_streamableVtable[];
-extern "C" const void* const CBlackView_userDataVtable[];
-
 inline CBlackView::CBlackView() {
-    extern const EventVtable CBlackView_eventVtable;
-    objectVtable = &CBlackView_vftable;
-    streamableVtable = CBlackView_streamableVtable;
-    eventVtable = &CBlackView_eventVtable;
-    userDataVtable = CBlackView_userDataVtable;
     color = 0xffffff;
 }
 STATIC_ASSERT(sizeof(CBlackView) == 0x6c);
