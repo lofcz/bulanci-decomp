@@ -11,6 +11,15 @@
 #include "CNumCounter.h"
 #include "CStaticText.h"
 #include "CDSBitmap.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047c200 BEGIN
+ClassRegEntry panelClass(0x7ee, &DAT_004b3bac, CPanel::CreateObject);
+// !FUNC 0x0047c200 END
+
+// !FUNC 0x0047e460 BEGIN
+// VC8 generates the cleanup for panelClass.
+// !FUNC 0x0047e460 END
 
 // !FUNC 0x004280f0 BEGIN
 CPanel::CPanel(CGame* owner) {
@@ -127,7 +136,7 @@ CPanel::CPanel() {}
 
 // !FUNC 0x00427590 BEGIN
 char** CPanel::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3a08);
+    return reinterpret_cast<char**>(&panelClass);
 }
 // !FUNC 0x00427590 END
 
