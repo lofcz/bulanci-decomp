@@ -30,7 +30,16 @@ CDSMpx::~CDSMpx() {}
 
 // !FUNC 0x00446670 BEGIN
 /* 446670-446699 00029 */
-int CDSMpx::QuantizeSample(int sample) { STUB_BODY(); return 0; }
+// Convert the decoder's Q28 output to signed 16-bit PCM. The standalone
+// minimad example uses the same rounding and saturation rules.
+int CDSMpx::QuantizeSample(int sample) {
+    const int fullScale = 1 << 28;
+    const int shift = 28 - 15;
+    const int rounded = static_cast<int>(static_cast<uint>(sample) + (1u << (shift - 1)));
+    const int clipped = rounded >= fullScale ? fullScale - 1 :
+                        rounded < -fullScale ? -fullScale : rounded;
+    return clipped >> shift;
+}
 // !FUNC 0x00446670 END
 
 // !FUNC 0x004466a0 BEGIN
