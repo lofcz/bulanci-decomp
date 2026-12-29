@@ -1,9 +1,10 @@
 #ifndef _C_RUCH
 #define _C_RUCH
 
-#include <globals.h>
+#include "CDSView.h"
+#include "CDSUpdatedItem.h"
 
-class CRuch {
+class CRuch : public CDSView {
 public:
 	// !DECL 0x00423c20 BEGIN
 	/* 423C20 */ void* CRuch_ctor(void* param_1);
@@ -30,7 +31,14 @@ public:
 	/* 423DC0 */ void* CRuch_ScalarDeletingDtor(uchar param_1);
 	// !DECL 0x00423dc0 END
 	// !DECL 0x00423de0 BEGIN
-	/* 423DE0 */ uchar CRuch_OnScheduledTick(void* param_1);
+	// The scheduler calls the secondary interface directly after the view.
+	class Timer : public IDSUpdated {
+		CRuch* Owner() {
+			return reinterpret_cast<CRuch*>(reinterpret_cast<char*>(this) - sizeof(CDSView));
+		}
+	public:
+		virtual void OnTimer(uint index);
+	};
 	// !DECL 0x00423de0 END
 	// !DECL 0x00423e60 BEGIN
 	/* 423E60 */ void CRuch_Render_DrawVerticalLine(uchar param_1);

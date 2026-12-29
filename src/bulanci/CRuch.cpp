@@ -1,4 +1,5 @@
 #include "CRuch.h"
+#include "Runtime.h"
 
 // !FUNC 0x00423c20 BEGIN
 /* 423C20-423D00 000E0 */
@@ -44,7 +45,18 @@ void* CRuch::CRuch_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00423de0 BEGIN
 /* 423DE0-423E5E 0007E */
-uchar CRuch::CRuch_OnScheduledTick(void* param_1) { STUB_BODY(); return 0; }
+void CRuch::Timer::OnTimer(uint) {
+    if (Owner()->viewFlags & Visible) {
+        Scheduler_SetEventDelayMs(0, Runtime::MSVCRT::_rand() * 4001 / 32768);
+        Owner()->Hide();
+        const RECT& viewport = DAT_004b3b88->*(&CRuch::bounds);
+        int lastColumn = viewport.right - viewport.left - 1;
+        Owner()->SetPosition(Runtime::MSVCRT::_rand() * (lastColumn + 1) / 32768, 0);
+    } else {
+        Scheduler_SetEventDelayMs(0, 100);
+        Owner()->Show();
+    }
+}
 // !FUNC 0x00423de0 END
 
 // !FUNC 0x00423e60 BEGIN
