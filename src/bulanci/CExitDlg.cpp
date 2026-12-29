@@ -1,31 +1,12 @@
 #include "CExitDlg.h"
 #include "CAnim.h"
-#include "CDSFlxFile.h"
+#include "SequenceRef.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
 #include "CDsString.h"
 #include "CDSApp.h"
 #include "CButton.h"
 #include "CStaticText.h"
-
-namespace {
-    struct SequenceRef {
-        IDSInterface* value;
-        SequenceRef() : value(0) {}
-        ~SequenceRef() { if (value) value->Release(); }
-        IDSVideoSource* Lookup(IDSStorage* resources, uint id) {
-            CDSObject* object = resources->GetResource(id, 0);
-            if (object)
-                value = object->CheckedCast(DAT_004b836c.id);
-            return static_cast<IDSVideoSource*>(value);
-        }
-        void Clear() {
-            if (value)
-                value->Release();
-            value = 0;
-        }
-    };
-}
 
 // !FUNC 0x0047b8c0 BEGIN
 ClassRegEntry exitDlgClass(0x806, &DAT_004b335c, CExitDlg::CreateObject);
@@ -56,9 +37,9 @@ CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
     field74 = 0;
     field78 = 0;
     SequenceRef sequence;
-    CDSView_AddChild(new CAnim(194, 22, sequence.Lookup(resources, 0x10131), 3), 0);
+    CDSView_AddChild(new CAnim(194, 22, sequence.Attach(resources->GetResource(0x10131, 0)), 3), 0);
     sequence.Clear();
-    CDSView_AddChild(new CAnim(313, 282, sequence.Lookup(resources, 0x10132), 3), 0);
+    CDSView_AddChild(new CAnim(313, 282, sequence.Attach(resources->GetResource(0x10132, 0)), 3), 0);
     CDSView_AddChild(new CStaticText(CDSImage::Point(40, 72), gameTexts[78], 2, 0x100af), 0);
     CDSView_AddChild(new CButton(CDSImage::Point(49, 492), gameTexts[83], 0x8004, true, -1, 0), 0);
 }
