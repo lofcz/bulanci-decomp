@@ -13,7 +13,7 @@ public:
 	/* 423C20 */ CRuch();
 	// !DECL 0x00423c20 END
 	// !DECL 0x00423d00 BEGIN
-	/* 423D00 */ uchar* CRuch_GetClassTable();
+	/* 423D00 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00423d00 END
 	// !DECL 0x00423d10 BEGIN
 	// !DECL 0x00423d10 END

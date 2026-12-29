@@ -21,8 +21,8 @@ CRuch::CRuch() {
 
 // !FUNC 0x00423d00 BEGIN
 /* 423D00-423D06 00006 */
-uchar* CRuch::CRuch_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b3950);
+char** CRuch::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3950);
 }
 // !FUNC 0x00423d00 END
 
