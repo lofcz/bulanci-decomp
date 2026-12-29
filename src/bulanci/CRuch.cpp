@@ -19,7 +19,7 @@ CRuch::CRuch() {
     bounds.right = x + 1;
     bounds.bottom = height;
     Hide();
-    RegisterEventSlot(ScratchTimer, DSRandom::Below(MaxPauseMs + 1), EventSlot::Periodic);
+    RegisterEventSlot(ScratchTimer, DSRandom::Between(0, MaxPauseMs), EventSlot::Periodic);
 }
 
 ClassRegEntry* CRuch::GetObjectClassTable() {
@@ -28,10 +28,10 @@ ClassRegEntry* CRuch::GetObjectClassTable() {
 
 void CRuch::OnTimer(uint) {
     if (viewFlags & Visible) {
-        SetEventDelayMs(ScratchTimer, DSRandom::Below(MaxPauseMs + 1));
+        SetEventDelayMs(ScratchTimer, DSRandom::Between(0, MaxPauseMs));
         Hide();
         int lastColumn = dsApp->Width() - 1;
-        SetPosition(DSRandom::Below(lastColumn + 1), 0);
+        SetPosition(DSRandom::Between(0, lastColumn), 0);
     } else {
         SetEventDelayMs(ScratchTimer, ShowTimeMs);
         Show();

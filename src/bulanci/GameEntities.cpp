@@ -400,7 +400,7 @@ CShot::CShot(const POINT& origin, CGaming* world, uchar direction, uchar owner, 
         SuspendSlot(FlightTimer);
     }
     if (shotType >= FirstBurstShot)
-        spread = DSRandom::Below(2 * MaxSpread + 1) - MaxSpread;
+        spread = DSRandom::Between(-MaxSpread, MaxSpread);
 }
 
 void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {

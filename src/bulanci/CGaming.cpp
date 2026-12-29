@@ -771,7 +771,7 @@ void CGaming::OnTimer(uint index) {
         }
     } else if (index == WeaponTimer) {
         enum { WeaponSpawnThreshold = 80 };
-        if (DSRandom::Below(101) < WeaponSpawnThreshold)
+        if (DSRandom::Between(0, 100) < WeaponSpawnThreshold)
             SpawnRandomPickup();
     } else if (index == VampireTimer) {
         PostRespawnForDeadPlayer();
@@ -939,8 +939,8 @@ void CGaming::PlaceAtSafeLocation(CGameView* actor) {
         height = actor->bounds.bottom - actor->bounds.top;
     }
     for (;;) {
-        int y = DSRandom::Below(GameArea::Height + 1 - height);
-        int x = DSRandom::Below(GameArea::Width + 1 - width);
+        int y = DSRandom::Between(0, GameArea::Height - height);
+        int x = DSRandom::Between(0, GameArea::Width - width);
         RECT column = { 0, y, width, y + height };
         CDSRect proposed(column.left + x, column.top, column.right + x, column.bottom);
         if (SpatialQuery(proposed, proposed, &overlap, true, false))

@@ -628,7 +628,7 @@ void CBulanek::Respawn(bool remote, uchar direction, const CDSImage::Point* posi
     } else {
         enum { ShotgunThreshold = 10 };
         if (slot > GameSlot::LastPlayer)
-            EquipWeapon(DSRandom::Below(101) < ShotgunThreshold ? CWeapon::Shotgun : CWeapon::Pistol);
+            EquipWeapon(DSRandom::Between(0, 100) < ShotgunThreshold ? CWeapon::Shotgun : CWeapon::Pistol);
         gaming->PlaceAtSafeLocation(this);
         CDSImage::Point spawn(bounds.left, bounds.top);
         SetFacingTrack(direction, false);
