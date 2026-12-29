@@ -6,16 +6,16 @@
 class CDSFlxFile {
 public:
 	// !DECL 0x00432740 BEGIN
-	/* 432740 */ static uchar DecodeRleColor(int param_1, ushort* param_2, uchar* param_3);
+	/* 432740 */ static void DecodeRleColor(size_t bytes, const uchar* source, uchar* destination);
 	// !DECL 0x00432740 END
 	// !DECL 0x00432780 BEGIN
-	/* 432780 */ static uchar DecodeDeltaColor(int param_1, ushort* param_2, uchar* param_3);
+	/* 432780 */ static void DecodeDeltaColor(size_t bytes, const uchar* source, uchar* destination);
 	// !DECL 0x00432780 END
 	// !DECL 0x004327e0 BEGIN
 	/* 4327E0 */ static uchar DecodeCopyColor(size_t param_1, void* param_2, void* param_3);
 	// !DECL 0x004327e0 END
 	// !DECL 0x00432800 BEGIN
-	/* 432800 */ static uchar DecodePaletteRgb(int param_1, uchar* param_2, ushort* param_3);
+	/* 432800 */ static void DecodePaletteRgb(size_t bytes, const uchar* source, uchar* destination);
 	// !DECL 0x00432800 END
 	// !DECL 0x00432840 BEGIN
 	/* 432840 */ void ResetCursor(uint* cursor, uint trackTime);
