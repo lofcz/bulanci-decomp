@@ -485,9 +485,9 @@
 {"source":"src/bulanci/CDSSimpleException.cpp","symbol":"__TI4PAVCDSSimpleException@@","va":"0x004ab468"}
 {"source":"src/bulanci/CDSSimpleException.cpp","symbol":"__CTA4PAVCDSSimpleException@@","va":"0x004ab478"}
 {"source":"src/bulanci/CDSSimpleException.cpp","symbol":"__CT??_R0PAVCDSSimpleException@@@84","va":"0x004ab48c"}
-{"source":"src/bulanci/CDSException.cpp","symbol":"__TI4PAVCDSApiException@@","va":"0x004ab4d4"}
-{"source":"src/bulanci/CDSException.cpp","symbol":"__CTA4PAVCDSApiException@@","va":"0x004ab4e4"}
-{"source":"src/bulanci/CDSException.cpp","symbol":"__CT??_R0PAVCDSApiException@@@84","va":"0x004ab4f8"}
+{"source":"src/bulanci/CDSApiException.cpp","symbol":"__TI4PAVCDSApiException@@","va":"0x004ab4d4"}
+{"source":"src/bulanci/CDSApiException.cpp","symbol":"__CTA4PAVCDSApiException@@","va":"0x004ab4e4"}
+{"source":"src/bulanci/CDSApiException.cpp","symbol":"__CT??_R0PAVCDSApiException@@@84","va":"0x004ab4f8"}
 {"source":"src/bulanci/CDSRegKeyException.cpp","symbol":"__TI4PAVCDSRegKeyException@@","va":"0x004ab7c0"}
 {"source":"src/bulanci/CDSRegKeyException.cpp","symbol":"__CTA4PAVCDSRegKeyException@@","va":"0x004ab804"}
 {"source":"src/bulanci/CDSRegKeyException.cpp","symbol":"__CT??_R0PAVCDSRegKeyException@@@84","va":"0x004ab818"}
@@ -502,7 +502,7 @@
 {"source":"src/bulanci/CDSResourceException.cpp","symbol":"??_R0PAVCDSResourceException@@@8","va":"0x004aff18"}
 {"source":"src/bulanci/CDSMemoryException.cpp","symbol":"??_R0PAVCDSMemoryException@@@8","va":"0x004aff40"}
 {"source":"src/bulanci/CDSSimpleException.cpp","symbol":"??_R0PAVCDSSimpleException@@@8","va":"0x004affcc"}
-{"source":"src/bulanci/CDSException.cpp","symbol":"??_R0PAVCDSApiException@@@8","va":"0x004afff0"}
+{"source":"src/bulanci/CDSApiException.cpp","symbol":"??_R0PAVCDSApiException@@@8","va":"0x004afff0"}
 {"source":"src/bulanci/CDSRegKeyException.cpp","symbol":"??_R0PAVCDSRegKeyException@@@8","va":"0x004b00f0"}
 {"source":"src/bulanci/CDSDirectXException.cpp","symbol":"??_R0PAVCDSDirectXException@@@8","va":"0x004b0840"}
 {"symbol":"??1?$CDSReference@VCDSAudioBank@@@@QAE@XZ","va":"0x004344c0"}

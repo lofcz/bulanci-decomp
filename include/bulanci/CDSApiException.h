@@ -7,9 +7,9 @@ class CDSApiException : public CDSException {
     CDsString message;
     DWORD error;
 
-    explicit CDSApiException(DWORD code)
+    explicit CDSApiException(DWORD code) throw()
         : CDSException(ApiError, GameText::ApiError, true), error(code) {}
-    CDSApiException()
+    CDSApiException() throw()
         : CDSException(ApiError, GameText::ApiError, true), error(GetLastError()) {}
 public:
     enum { ClassId = 0x1a };

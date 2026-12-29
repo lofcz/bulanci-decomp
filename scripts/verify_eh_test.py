@@ -66,7 +66,7 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(result["sections"], [])
 
     def test_two_throws_share_one_complete_graph(self):
-        source = "src/bulanci/CDSException.cpp"
+        source = "src/bulanci/CDSApiException.cpp"
         root = "__TI4PAVCDSApiException@@"
         helper = "__CxxThrowException@8"
         rows = {va: r for va, r in check_matches.submissions().items()

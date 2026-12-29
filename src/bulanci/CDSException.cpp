@@ -1,7 +1,6 @@
 #include "CDSException.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
-#include "CDSApiException.h"
 #include "CDSSimpleException.h"
 #include <wchar.h>
 
@@ -43,18 +42,6 @@ const wchar_t* CDSException::GetMessageText() {
     return cachedMessage;
 }
 
-void CDSApiException::ThrowLastError() {
-    throw new CDSApiException();
-}
-
-void CDSApiException::ThrowFromWin32(uint code) {
-    throw new CDSApiException(code);
-}
-
 void* CDSSimpleException::CreateObject() {
     return new CDSSimpleException;
-}
-
-void* __cdecl CDSApiException::CreateObject() {
-    return new CDSApiException;
 }

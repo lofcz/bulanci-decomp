@@ -77,29 +77,6 @@ bool CDSQueue::Init(int newCapacity) {
 CDSQueue* IDSEventHandler::eventQueue;
 int IDSEventHandler::handlerCount;
 
-bool IDSEventHandler::HasPendingEvent() {
-    if (!eventQueue)
-        return false;
-    int remaining = eventQueue->GetCount();
-    while (remaining) {
-        CDSQueue* queue = eventQueue;
-        if (queue->Peek(0)->target)
-            break;
-        queue->PopDiscard();
-        --remaining;
-    }
-    return remaining > 0;
-}
-
-void IDSEventHandler::DispatchOneEvent() {
-    if (eventQueue && eventQueue->GetCount()) {
-        CDSEventRecord event;
-        eventQueue->Pop(&event);
-        if (event.target)
-            event.target->HandleEvent(&event);
-    }
-}
-
 IDSEventHandler::IDSEventHandler() : eventMask(CDSEventRecord::Nothing) {
     if (!handlerCount++) {
         eventQueue = new CDSQueue;
