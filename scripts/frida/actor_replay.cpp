@@ -122,11 +122,11 @@ void CBulanek::DecrementWeaponAmmo() {
 class RecordedShot {
 public:
     RecordedShot(const POINT& origin, CGaming* arena, uchar direction,
-                 uchar owner, uchar kind, const CDSCollection* frames);
+                 uchar owner, CShot::Type kind, const CDSCollection* frames);
 };
 
 RecordedShot::RecordedShot(const POINT& origin, CGaming* arena, uchar direction,
-                           uchar owner, uchar kind, const CDSCollection* frames) {
+                           uchar owner, CShot::Type kind, const CDSCollection* frames) {
     Emit(Shot);
     Emit(origin.x);
     Emit(origin.y);

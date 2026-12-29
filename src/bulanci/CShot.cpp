@@ -109,7 +109,7 @@ void CShot::QueuePlayback(CDynPtrArray* entries) {
         PauseEntry::Append(entries, GetEventSlot(FlightTimer));
 }
 
-uchar CShot::TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot) {
+bool CShot::TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot) {
     CDSRect overlap;
     for (int step = 0; step < TraceSteps; ++step) {
         int dx = (destination->left - previous->left) * (step + 1) / TraceSteps;
@@ -122,11 +122,13 @@ uchar CShot::TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot
         *hitSlot = GameSlot::None;
         if (hit) {
             ResolveHit(hit, gaming);
-            return 1;
+            return true;
         }
     }
-    return destination->left < 0 || destination->top < 0 ||
-           destination->right > GameArea::Right || destination->bottom > GameArea::Bottom;
+    if (destination->left < 0 || destination->top < 0 ||
+        destination->right > GameArea::Right || destination->bottom > GameArea::Bottom)
+        return true;
+    return false;
 }
 
 void CShot::SetBounds(CDSRect* destination) {

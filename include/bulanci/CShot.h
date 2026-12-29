@@ -7,20 +7,23 @@
 #include "GameEvent.h"
 
 class CShot : public CGameView, public IDSUpdated {
+public:
+    enum Type : uchar { Bullet, Buckshot, Rocket, FirstBurstShot };
+
+private:
     static CDSInterfaceLink updatedLink;
 
     enum { FlightTimer = 0, TravelStep = 40, SpreadStep = 5, TraceSteps = 4 };
     CDSImage::Raster* sprite;
     uchar facing;
     uchar shooter;
-    uchar shotType;
+    Type shotType;
     uchar activePellets;
     bool expired;
     int spread;
 public:
     enum { ClassId = 0x7f2 };
     static ClassRegEntry classInfo;
-    enum Type { Bullet, Buckshot, Rocket, Burst };
     enum { PelletCount = 5 };
 
     CShot();
@@ -33,10 +36,10 @@ public:
     static void* __cdecl CreateObject();
     virtual void OnTimer(uint index);
     virtual void QueuePlayback(CDynPtrArray* entries);
-    uchar TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot);
+    bool TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot);
     virtual void SetBounds(CDSRect* destination);
     CShot(const POINT& origin, CGaming* world, uchar direction, uchar owner,
-        uchar kind, const CDSCollection* frames);
+        Type kind, const CDSCollection* frames);
 
     void ResolveHit(CGameView* target, CGaming* world);
 };

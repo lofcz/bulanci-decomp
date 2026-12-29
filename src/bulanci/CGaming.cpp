@@ -66,7 +66,7 @@ void CGaming::SpawnBulletAndPlaySound(const POINT& origin, uchar direction, ucha
     PostEvent(CDSEventRecord::Notify, GameEvent::RemoveExpiredShots, 0, 0);
     uchar kind = flags & ShotMask;
     if (kind) {
-        CShot* shot = new CShot(origin, this, direction, slot, kind - 1, frames);
+        CShot* shot = new CShot(origin, this, direction, slot, static_cast<CShot::Type>(kind - 1), frames);
         shots.Insert(shot, 0, true);
         AddEntity(shot, GameLayer::ByDepth);
     }

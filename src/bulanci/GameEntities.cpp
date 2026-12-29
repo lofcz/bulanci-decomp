@@ -550,13 +550,14 @@ CObstacle::CObstacle(const RECT& rect) {
 CShot::CShot() {}
 
 CShot::CShot(const POINT& origin, CGaming* world, uchar direction,
-             uchar owner, uchar kind, const CDSCollection* frames) {
+             uchar owner, Type kind, const CDSCollection* frames) {
     enum { FlightStepMs = 50, ShotDepth = 15, MaxSpread = 4 };
     spread = 0;
     facing = direction;
     shotType = kind;
     shooter = owner;
-    sprite = world->LookupBulletFrameStrip(direction, frames, kind > Burst ? Burst : kind);
+    sprite = world->LookupBulletFrameStrip(direction, frames,
+                                            kind > FirstBurstShot ? FirstBurstShot : static_cast<int>(kind));
     bounds.SetOrigin(origin);
     bounds.SetSize(sprite->dimensions);
     expired = false;
@@ -571,7 +572,7 @@ CShot::CShot(const POINT& origin, CGaming* world, uchar direction,
         Hide();
         SuspendSlot(FlightTimer);
     }
-    if (shotType >= Burst)
+    if (shotType >= FirstBurstShot)
         spread = CGaming::RandomBelow(2 * MaxSpread + 1) - MaxSpread;
 }
 
@@ -592,7 +593,7 @@ void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
         SetMuzzlePosition(muzzle, owner, machineGunMuzzleOffsets, direction);
         gaming->AddEntity(
             new CShot(muzzle, gaming, direction, owner->GetSlot(),
-                      static_cast<uchar>(marker + CShot::Burst), NULL), GameLayer::ByDepth);
+                      static_cast<CShot::Type>(marker + CShot::FirstBurstShot), NULL), GameLayer::ByDepth);
         PlaySound(marker < LastBurstMarker ? MachineGunFire : MachineGunEnd);
     }
     if (kind == RocketLauncher && marker == FirstMarker) {
