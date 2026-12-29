@@ -41,7 +41,7 @@ class CHelpDlg : public CWindow {
     CDSView* navigation[4];
 public:
     // !DECL 0x00422280 BEGIN
-    static CHelpDlg* CreateObject();
+    static void* __cdecl CreateObject();
     // !DECL 0x00422280 END
 	// !DECL 0x00421c10 BEGIN
 	/* 421C10 */ void LoadHelpPage(int requested);

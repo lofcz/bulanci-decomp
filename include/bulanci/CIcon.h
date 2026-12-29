@@ -11,7 +11,7 @@ class CIcon : public CDSView {
 
 public:
 	// !DECL 0x00406570 BEGIN
-	static CIcon* CreateObject();
+	static void* __cdecl CreateObject();
 	// !DECL 0x00406570 END
 	// !DECL 0x00403070 BEGIN
     virtual void OnMouseDown(const int*, ushort buttons);

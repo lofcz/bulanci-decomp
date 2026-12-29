@@ -1,10 +1,17 @@
 #include "CIcon.h"
+#include "CDSClassRegistry.h"
 #include "_Globals.h"
 #include "CDSApp.h"
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
 
-extern CDSClassRegistry imageInterface;
+// !FUNC 0x0047b320 BEGIN
+ClassRegEntry iconClass(0x809, &DAT_004b3bac, CIcon::CreateObject);
+// !FUNC 0x0047b320 END
+
+// !FUNC 0x0047df50 BEGIN
+// Generated cleanup for iconClass.
+// !FUNC 0x0047df50 END
 
 // !FUNC 0x00403070 BEGIN
 void CIcon::OnMouseDown(const int*, ushort buttons) {
@@ -68,7 +75,7 @@ CIcon::CIcon() {}
 // !FUNC 0x00404a60 BEGIN
 /* 404A60-404A66 00006 */
 ClassRegEntry* CIcon::GetObjectClassTable() {
-    return &DAT_004b343c;
+    return &iconClass;
 }
 // !FUNC 0x00404a60 END
 
@@ -104,7 +111,7 @@ CIcon::CIcon(CDSImage::Point origin, ushort message, const uint* resources) {
         if (states[i].image)
             states[i].image->Release();
         if (object)
-            states[i].image = static_cast<IDSImage*>(object->CheckedCast(imageInterface.id));
+            states[i].image = static_cast<IDSImage*>(object->CheckedCast(DAT_004b8268.id));
         if (i == 0) {
             const CDSImage::Point& size = states[0]->dimensions;
             int bottom = bounds.top + size.y;
@@ -123,7 +130,7 @@ CIcon::CIcon(CDSImage::Point origin, ushort message, const uint* resources) {
 // !FUNC 0x00409010 END
 
 // !FUNC 0x00406570 BEGIN
-CIcon* CIcon::CreateObject() {
+void* CIcon::CreateObject() {
     return new CIcon;
 }
 // !FUNC 0x00406570 END

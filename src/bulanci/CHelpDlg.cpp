@@ -1,8 +1,17 @@
 #include "CHelpDlg.h"
+#include "CDSClassRegistry.h"
 #include "CHelpView.h"
 #include "CDSApp.h"
 #include "CDSStrmResInfo.h"
 #include "CIcon.h"
+
+// !FUNC 0x0047bea0 BEGIN
+ClassRegEntry helpDlgClass(0x818, &DAT_004b335c, CHelpDlg::CreateObject);
+// !FUNC 0x0047bea0 END
+
+// !FUNC 0x0047e340 BEGIN
+// Generated cleanup for helpDlgClass.
+// !FUNC 0x0047e340 END
 
 // !FUNC 0x00421c10 BEGIN
 /* 421C10-421DC5 001B5 */
@@ -95,7 +104,7 @@ CHelpDlg::CHelpDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
 // !FUNC 0x004220a0 BEGIN
 /* 4220A0-4220A6 00006 */
 ClassRegEntry* CHelpDlg::GetObjectClassTable() {
-    return &DAT_004b3880;
+    return &helpDlgClass;
 }
 // !FUNC 0x004220a0 END
 
@@ -124,7 +133,7 @@ CHelpDlg::~CHelpDlg() {
 
 
 // !FUNC 0x00422280 BEGIN
-CHelpDlg* CHelpDlg::CreateObject() {
+void* CHelpDlg::CreateObject() {
     return new CHelpDlg;
 }
 // !FUNC 0x00422280 END

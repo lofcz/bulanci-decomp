@@ -6,7 +6,7 @@
 class CHistoryView : public CDSView {
 public:
 	// !DECL 0x00422f00 BEGIN
-	static CHistoryView* CreateObject();
+	static void* __cdecl CreateObject();
 	// !DECL 0x00422f00 END
 	// !DECL 0x00422670 BEGIN
 	/* 422670 */ virtual void CDSApp_BroadcastSyntheticEventToChildren(ushort message, uint first, uint second);

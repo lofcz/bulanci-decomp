@@ -1,4 +1,5 @@
 #include "CTcpIpConfig.h"
+#include "CDSClassRegistry.h"
 
 // !PROLOGUE BEGIN
 #include "CBulanci.h"
@@ -18,6 +19,14 @@ static inline void SetArea(CDSRect& area, int x, int y, int width, int height) {
 }
 // !PROLOGUE END
 
+// !FUNC 0x0047b530 BEGIN
+ClassRegEntry tcpIpConfigClass(0x7e2, &DAT_004b335c, CTcpIpConfig::CreateObject);
+// !FUNC 0x0047b530 END
+
+// !FUNC 0x0047e000 BEGIN
+// Generated cleanup for tcpIpConfigClass.
+// !FUNC 0x0047e000 END
+
 // !FUNC 0x0040c060 BEGIN
 /* 40C060-40C2BB 0025B */
 CTcpIpConfig::CTcpIpConfig() : CWindow(ViewRect(0, 0, 312, 160), true) {
@@ -34,12 +43,12 @@ CTcpIpConfig::CTcpIpConfig() : CWindow(ViewRect(0, 0, 312, 160), true) {
 // !FUNC 0x0040c2c0 BEGIN
 /* 40C2C0-40C2C6 00006 */
 ClassRegEntry* CTcpIpConfig::GetObjectClassTable() {
-    return &DAT_004b34e8;
+    return &tcpIpConfigClass;
 }
 // !FUNC 0x0040c2c0 END
 
 // !FUNC 0x0040e810 BEGIN
-CTcpIpConfig* CTcpIpConfig::CreateObject() {
+void* CTcpIpConfig::CreateObject() {
     return new CTcpIpConfig;
 }
 // !FUNC 0x0040e810 END
