@@ -18,7 +18,6 @@ class CPoemScroller : public CDSView, public IDSUpdated {
 public:
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
-    virtual uchar* GetInterfaceTypeInfo();
 	// !DECL 0x004240f0 BEGIN
 	virtual void Render();
 	// !DECL 0x004240f0 END
