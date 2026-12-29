@@ -13,6 +13,8 @@ public:
     typedef UINT_PTR Handle;
 
     struct Format {
+        enum { MillisecondsPerSecond = 1000 };
+
         uint byteLength;
         ushort channels;
         ushort bitsPerSample;
@@ -20,6 +22,9 @@ public:
 
         uint BytesPerSample() const { return bitsPerSample / CHAR_BIT; }
         uint BytesPerSecond() const { return BytesPerSample() * channels * sampleRate; }
+        uint BufferBytes(uint durationMs) const {
+            return BytesPerSecond() * durationMs / MillisecondsPerSecond;
+        }
     };
 
     Format format;

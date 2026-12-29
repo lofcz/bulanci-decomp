@@ -22,6 +22,10 @@ class CDSAudioBank
     enum { BankSampleRate = 22050 };
     CDSPtrSlotVec samples;
 
+    static uint BytesAtSourceRate(const IDSAudioSource::Format& source, uint bankBytes) {
+        return source.sampleRate * bankBytes / BankSampleRate;
+    }
+
     IDSAudioSource* GetSample(uint index) const { return samples.Get<IDSAudioSource>(index); }
 
 public:

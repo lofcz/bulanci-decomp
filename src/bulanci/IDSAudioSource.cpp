@@ -14,5 +14,6 @@ IDSAudioSource::~IDSAudioSource() {
 }
 
 uint IDSAudioSource::DurationMs() const {
-    return static_cast<uint>(format.byteLength * 1000ULL / format.BytesPerSecond());
+    const ULONGLONG length = format.byteLength;
+    return static_cast<uint>(length * Format::MillisecondsPerSecond / format.BytesPerSecond());
 }

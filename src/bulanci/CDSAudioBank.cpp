@@ -76,7 +76,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
 
         SampleReader reader(source);
         if (skipBytes && directSound->HasAudioDevice()) {
-            skipBytes = source->format.sampleRate * skipBytes / BankSampleRate;
+            skipBytes = BytesAtSourceRate(source->format, skipBytes);
             CDSHeapBuffer discard(skipBytes);
             source->Read(reader.cursor, discard.get(), skipBytes);
         }
@@ -84,7 +84,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
         for (int i = 0; i < sampleCount; ++i) {
             uint sampleBytes;
             stream->ReadValue(sampleBytes);
-            sampleBytes = source->format.sampleRate * sampleBytes / BankSampleRate;
+            sampleBytes = BytesAtSourceRate(source->format, sampleBytes);
             LONGLONG nextEntry = stream->TellPosition();
             IDSAudioSource* sample = new CDSAudioBankSample(source, reader.cursor, sampleBytes);
             samples[i] = sample;
@@ -103,14 +103,14 @@ void* __cdecl CDSAudioBank::CreateObject() {
 
 CDSAudioPlayer* CDSAudioPlayer::Create(
     uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool preload) {
-    uint flags = 0;
-    if (pan || channel == EffectsChannel)
-        flags |= DSBCAPS_CTRLPAN;
+    uint bufferCaps = 0;
+    if (pan != DSBPAN_CENTER || channel == EffectsChannel)
+        bufferCaps |= DSBCAPS_CTRLPAN;
     if (preload)
-        flags |= DSBCAPS_STATIC;
+        bufferCaps |= DSBCAPS_STATIC;
     CDSAudioPlayer* player = new CDSAudioPlayer;
-    player->Init(source, flags, receiver, channel);
-    if (pan)
+    player->Init(source, bufferCaps, receiver, channel);
+    if (pan != DSBPAN_CENTER)
         player->SetPan(pan);
     return player;
 }
