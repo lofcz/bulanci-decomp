@@ -63,10 +63,10 @@ public:
 	/* 41B1D0 */ void CShot_SchedulerTick(void* queue);
 	// !DECL 0x0041b1d0 END
 	// !DECL 0x0041de60 BEGIN
-	/* 41DE60 */ uint TraceCollision(int* param_1, int* param_2, uchar* param_3);
+	/* 41DE60 */ uchar TraceCollision(RECT* destination, CDSRect* previous, uchar* result);
 	// !DECL 0x0041de60 END
 	// !DECL 0x0041df60 BEGIN
-	/* 41DF60 */ uchar CShot_Update(int* param_1);
+	/* 41DF60 */ void CShot_Update(RECT* destination);
 	// !DECL 0x0041df60 END
 	// !DECL 0x0041edf0 BEGIN
 	/* 41EDF0 */ uchar CShot_Ctor(int* param_1, CGameView* param_2, uchar param_3, uchar param_4, uchar param_5, int param_6);

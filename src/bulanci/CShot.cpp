@@ -173,12 +173,55 @@ void CShot::CShot_SchedulerTick(void* queue) {
 
 // !FUNC 0x0041de60 BEGIN
 /* 41DE60-41DF60 00100 */
-uint CShot::TraceCollision(int* param_1, int* param_2, uchar* param_3) { STUB_BODY(); return 0; }
+uchar CShot::TraceCollision(RECT* destination, CDSRect* previous, uchar* result) {
+    CDSRect overlap;
+    for (int step = 0; step < 4; ++step) {
+        int dx = (destination->left - previous->left) * (step + 1) / 4;
+        int dy = (destination->top - previous->top) * (step + 1) / 4;
+        CDSRect bounds(previous->left, previous->top, previous->right, previous->bottom);
+        bounds.left += dx;
+        bounds.top += dy;
+        bounds.right += dx;
+        bounds.bottom += dy;
+        bounds.Union(*previous);
+        CGaming* world = gaming;
+        CGameView* hit = world->SpatialQuery(bounds, *previous, &overlap, true, true);
+        *result = 255;
+        if (hit) {
+            ResolveHit(hit, gaming);
+            return 1;
+        }
+    }
+    if (destination->left < 0 || destination->top < 0 ||
+            destination->right > 799 || destination->bottom > 515)
+        return 1;
+    return 0;
+}
 // !FUNC 0x0041de60 END
 
 // !FUNC 0x0041df60 BEGIN
 /* 41DF60-41E065 00105 */
-uchar CShot::CShot_Update(int* param_1) { STUB_BODY(); return 0; }
+void CShot::CShot_Update(RECT* destination) {
+    CDSRect previousBounds = bounds;
+    CGameView_Update(reinterpret_cast<int*>(destination));
+    uchar result;
+    if (shotType != 0 && shotType < 2) {
+        CDSRect oldPellet(0, 0, 0, 0);
+        CDSRect newPellet(0, 0, 0, 0);
+        for (int index = 0, bit = 1; index < 5; ++index, bit <<= 1) {
+            if (activePellets & bit) {
+                CShot_ComputePelletRect(&previousBounds, &oldPellet, index);
+                CShot_ComputePelletRect(destination, &newPellet, index);
+                if (TraceCollision(&newPellet, &oldPellet, &result))
+                    activePellets &= ~bit;
+            }
+        }
+        if (!activePellets)
+            expired = true;
+    } else if (TraceCollision(destination, &previousBounds, &result)) {
+        expired = true;
+    }
+}
 // !FUNC 0x0041df60 END
 
 // !FUNC 0x0041edf0 BEGIN
