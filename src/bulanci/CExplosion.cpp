@@ -18,9 +18,9 @@ ClassRegEntry* CExplosion::GetObjectClassTable() {
     return &classInfo;
 }
 
-bool CExplosion::DamageAtPoint(const CDSRect& area, CGameView* entities[], int count, bool closeRange,
-                               int direction) {
-    enum { MaxHits = 4 };
+bool CExplosion::DamageAtPoint(const CDSRect& probe, CGameView* entities[], int count, bool closeRange,
+                               int hitFlags) {
+    enum { MaxHitsPerProbe = 4 };
     CDSRect hitbox(0, 0, 0, 0);
     while (count--) {
         CGameView* entity = entities[count];
@@ -30,17 +30,17 @@ bool CExplosion::DamageAtPoint(const CDSRect& area, CGameView* entities[], int c
         if (slot == GameSlot::None)
             continue;
         entity->GetWorldCollisionRect(&hitbox);
-        if (!CDSRect(area).Intersect(hitbox).IsEmpty()) {
+        if (!CDSRect(probe).Intersect(hitbox).IsEmpty()) {
             CGaming* arena = gaming;
             CDSImage::Point coords;
             if (arena->TryGetPlayerCoords(slot, &coords)) {
                 if (closeRange)
-                    direction |= CDeath::Blast;
+                    hitFlags |= CDeath::Blast;
                 int hits = 0;
                 while (entities[count]) {
-                    arena->ResolvePlayerHit(slot, ownerSlot, static_cast<uchar>(direction), &coords, true);
+                    arena->ResolvePlayerHit(slot, ownerSlot, static_cast<uchar>(hitFlags), &coords, true);
                     entities[count] = arena->FindEntity(slot);
-                    if (++hits == MaxHits)
+                    if (++hits == MaxHitsPerProbe)
                         return true;
                 }
                 return false;
@@ -73,20 +73,24 @@ CExplosion::CExplosion(const RECT* source, uchar owner) {
 }
 
 void CExplosion::ApplyAreaDamage() {
-    enum { BlastMargin = 60, ProbeSize = 4, Steps = 15, LastOuterStep = 3 };
+    enum {
+        BlastMargin = 60, ProbeSize = 4, CandidateCapacity = 1024,
+        StepsPerRay = 15, OuterSteps = 4, AxialStep = 6, DiagonalStep = 4
+    };
     struct Step {
         int x, y;
     };
     static const Step directions[] = {
-        { -6, 0 }, { 6, 0 }, { 0, -6 }, { 0, 6 },
-        { -4, -4 }, { 4, 4 }, { 4, -4 }, { -4, 4 }
+        { -AxialStep, 0 }, { AxialStep, 0 }, { 0, -AxialStep }, { 0, AxialStep },
+        { -DiagonalStep, -DiagonalStep }, { DiagonalStep, DiagonalStep },
+        { DiagonalStep, -DiagonalStep }, { -DiagonalStep, DiagonalStep }
     };
     RECT area = bounds;
     area.right += BlastMargin;
     area.bottom += BlastMargin;
     area.left -= BlastMargin;
     area.top -= BlastMargin;
-    CGameView* entities[1024];
+    CGameView* entities[CandidateCapacity];
     CGaming* game = gaming;
     int count = game->CollectEntitiesInRect(&area, entities, true);
     if (!count)
@@ -98,19 +102,20 @@ void CExplosion::ApplyAreaDamage() {
     bottomRight.y = topLeft.y + ProbeSize;
     bottomRight.x = topLeft.x + ProbeSize;
     CDSRect center(0, 0, 0, 0);
-    center.BottomRight().Set(bottomRight);
-    center.TopLeft().Set(topLeft);
+    center.SetCorner(bottomRight.x, bottomRight.y);
+    center.SetOrigin(topLeft);
     DamageAtPoint(center, entities, count, true, GameDirection::Left);
-    int direction = _countof(directions);
-    while (direction--) {
-        CDSRect point = center;
-        const int dx = directions[direction].x;
-        const int dy = directions[direction].y;
-        int remaining = Steps;
+    int ray = _countof(directions);
+    while (ray--) {
+        CDSRect probe = center;
+        const int dx = directions[ray].x;
+        const int dy = directions[ray].y;
+        int remaining = StepsPerRay;
         while (remaining--) {
-            point.Offset(dx, dy);
-            if (DamageAtPoint(
-                    point, entities, count, remaining > LastOuterStep, direction & GameDirection::Mask))
+            probe.Offset(dx, dy);
+            const bool closeRange = remaining > OuterSteps - 1;
+            const int hitDirection = ray & GameDirection::Mask;
+            if (DamageAtPoint(probe, entities, count, closeRange, hitDirection))
                 break;
         }
     }

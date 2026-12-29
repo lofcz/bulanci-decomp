@@ -51,10 +51,8 @@ void CMina::OnTimer(uint) {
     armed = true;
     const CDSRect& mineBounds = bounds;
     CDSRect area = mineBounds;
-    area.left -= TriggerMargin;
-    area.top -= TriggerMargin;
-    area.right += TriggerMargin;
-    area.bottom += TriggerMargin;
+    area.TopLeft().Offset(-TriggerMargin, -TriggerMargin);
+    area.BottomRight().Offset(TriggerMargin, TriggerMargin);
     zone = zoneManager->AddTraceArea(
         0, &area, TraceArea::IncludeInvisible | TraceArea::IncludeOpponents, this);
 }

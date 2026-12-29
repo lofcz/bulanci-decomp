@@ -11,7 +11,7 @@ public:
 
     CExplosion();
     virtual ClassRegEntry* GetObjectClassTable();
-    bool DamageAtPoint(const CDSRect& area, CGameView* entities[], int count, bool closeRange, int direction);
+    bool DamageAtPoint(const CDSRect& probe, CGameView* entities[], int count, bool closeRange, int hitFlags);
     static void* CreateObject();
     CExplosion(const RECT* source, uchar owner);
     void ApplyAreaDamage();
