@@ -102,7 +102,7 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint 
     maxLength = lengthLimit;
     caretPosition = NoCaret;
     showCaret = false;
-    int height = font->lineHeight + 2 * CaretPadding;
+    int height = font->GetLineHeight() + 2 * CaretPadding;
     caretBounds.top = 0;
     caretBounds.bottom = height;
     MoveCaret(0);

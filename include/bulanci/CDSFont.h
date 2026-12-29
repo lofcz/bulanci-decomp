@@ -13,6 +13,14 @@ public:
         uchar width, top, bottom;
     };
 #pragma pack(pop)
+
+    struct Metrics {
+        int maxGlyphWidth;
+        int lineHeight;
+
+        Metrics() : maxGlyphWidth(0), lineHeight(0) {}
+    };
+
     struct TextStyle {
         enum {
             Left = 0, Center = 1, Right = 2, Horizontal = 3,
@@ -32,17 +40,19 @@ public:
             lineSpacing = lines;
         }
     };
+
+private:
     Glyph glyphs[GlyphCount];
-    int defaultWidth, lineHeight;
+    Metrics metrics;
 
-    CDSFont() : defaultWidth(0), lineHeight(0) {}
-
+public:
     static void* CreateObject();
 
     virtual ClassRegEntry* GetObjectClassTable();
 
     virtual void Deserialize(IDSStream* stream);
     virtual void Serialize(IDSStream* stream);
+    int GetLineHeight() const { return metrics.lineHeight; }
     uint GetCharWidth(uchar ch, const TextStyle* style);
     void DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* style, const BlitOptions* options);
     void LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surface, TextStyle& style);
@@ -50,5 +60,6 @@ public:
 };
 
 C_ASSERT(sizeof(CDSFont::Glyph) == 5);
+C_ASSERT(sizeof(CDSFont::Metrics) == 8);
 C_ASSERT(sizeof(CDSFont::TextStyle) == 20);
 C_ASSERT(sizeof(CDSFont) == 0x568);

@@ -22,13 +22,13 @@ void* CDSFont::CreateObject() {
 
 void CDSFont::Deserialize(IDSStream* stream) {
     CDSImage::Deserialize(stream);
-    stream->ReadBytes(&defaultWidth, sizeof(defaultWidth) + sizeof(lineHeight));
+    stream->ReadValue(metrics);
     stream->ReadBytes(glyphs, sizeof(glyphs));
 }
 
 void CDSFont::Serialize(IDSStream* stream) {
     CDSImage::Serialize(stream);
-    stream->WriteBytes(&defaultWidth, sizeof(defaultWidth) + sizeof(lineHeight));
+    stream->WriteValue(metrics);
     stream->WriteBytes(glyphs, sizeof(glyphs));
 }
 
@@ -38,7 +38,7 @@ uint CDSFont::GetCharWidth(uchar ch, const TextStyle* style) {
     uchar width = glyphs[ch].width;
     if (width)
         return width;
-    return defaultWidth / 4;
+    return metrics.maxGlyphWidth / 4;
 }
 
 void CDSFont::DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* style,
@@ -111,7 +111,7 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
             ++index;
         } while (ch);
 
-        int height = (lineHeight + style.lineSpacing) * lineCount - style.lineSpacing;
+        int height = (GetLineHeight() + style.lineSpacing) * lineCount - style.lineSpacing;
         if (style.flags & TextStyle::Fit) {
             switch (style.flags & TextStyle::Vertical) {
             case TextStyle::Top:
@@ -209,7 +209,7 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
                         DrawChar(c, surface, &x, y, &style, &options);
                     }
                 }
-                y += lineHeight + style.lineSpacing;
+                y += GetLineHeight() + style.lineSpacing;
             }
             surface->SetClip(saved);
         }
