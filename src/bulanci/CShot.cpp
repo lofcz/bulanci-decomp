@@ -51,13 +51,13 @@ void* CShot::CShot_DtorScalar(uint flags) {
 /* 417B30-417BC6 00096 */
 void CShot::CShot_ComputePelletRect(RECT* base, RECT* pellet, int index) {
     if (facing != 0 && facing != 1) {
-        int width = sprite->width;
+        int width = sprite->dimensions.x;
         pellet->left = base->left + (base->right - base->left - width) * index / 4;
         pellet->right = pellet->left + width;
         pellet->top = base->top;
         pellet->bottom = base->bottom;
     } else {
-        int height = sprite->height;
+        int height = sprite->dimensions.y;
         pellet->top = base->top + (base->bottom - base->top - height) * index / 4;
         pellet->bottom = pellet->top + height;
         pellet->left = base->left;
