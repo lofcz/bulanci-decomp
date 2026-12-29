@@ -730,23 +730,28 @@ CDSColor CGame::GetPlayerTint(int team) {
     return CDSColor(playerTints[team]);
 }
 
+static inline uchar Highlight(uchar channel, int step, int count) {
+    return channel + step * (UCHAR_MAX - channel) / count;
+}
+
+static inline uchar Shadow(uchar channel, int step, int count) {
+    return channel - step * channel / count;
+}
+
 void CGame::ApplyPlayerTint(uint* palette, CDSColor tint) {
     enum { TintIndex = 127, Highlights = 15, Shadows = 24 };
     memcpy(palette, basePlayerPalette, sizeof(basePlayerPalette));
     CDSColor* colors = reinterpret_cast<CDSColor*>(palette);
     colors[TintIndex].value = tint.value;
-    for (int i = 0; i < Highlights; ++i) {
-        colors[TintIndex - Highlights + i].red =
-            tint.red + (Highlights - i) * (UCHAR_MAX - tint.red) / Highlights;
-        colors[TintIndex - Highlights + i].green =
-            tint.green + (Highlights - i) * (UCHAR_MAX - tint.green) / Highlights;
-        colors[TintIndex - Highlights + i].blue =
-            tint.blue + (Highlights - i) * (UCHAR_MAX - tint.blue) / Highlights;
+    for (int i = TintIndex - Highlights; i < TintIndex; ++i) {
+        colors[i].red = Highlight(tint.red, TintIndex - i, Highlights);
+        colors[i].green = Highlight(tint.green, TintIndex - i, Highlights);
+        colors[i].blue = Highlight(tint.blue, TintIndex - i, Highlights);
     }
-    for (int i = 0; i < Shadows; ++i) {
-        colors[TintIndex + 1 + i].red = tint.red - (i + 1) * tint.red / Shadows;
-        colors[TintIndex + 1 + i].green = tint.green - (i + 1) * tint.green / Shadows;
-        colors[TintIndex + 1 + i].blue = tint.blue - (i + 1) * tint.blue / Shadows;
+    for (int i = TintIndex + 1; i <= TintIndex + Shadows; ++i) {
+        colors[i].red = Shadow(tint.red, i - TintIndex, Shadows);
+        colors[i].green = Shadow(tint.green, i - TintIndex, Shadows);
+        colors[i].blue = Shadow(tint.blue, i - TintIndex, Shadows);
     }
 }
 

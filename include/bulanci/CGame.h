@@ -129,7 +129,7 @@ public:
     enum { PlayerColorCount = 8, VampireColor = 7, VampireTint = 0x5f5f5f };
     static void ClearTeamPalette(uint* palette) {
         for (int i = 0; i < CDSRasterBlit::MaxPaletteEntries; ++i)
-            palette[i] = 0xffffffff;
+            palette[i] = ~0u;
     }
     static CDSColor GetPlayerTint(int team);
     static void ApplyPlayerTint(uint* palette, CDSColor tint);

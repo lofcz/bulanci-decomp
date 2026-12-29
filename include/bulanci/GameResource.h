@@ -3,7 +3,7 @@
 #include <globals.h>
 
 namespace GameResource {
-    const uint None = 0xffffffff;
+    const uint None = ~0u;
 
     enum Sound {
         EffectsBank = 0x10003, DefaultSoundBank,
