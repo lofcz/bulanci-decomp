@@ -30,6 +30,7 @@ class CDSApp : public CDSView {
     CDSBackBuffer backBuffer;
     uchar unknownCC[0xf0 - 0xcc];
 public:
+    CDSImage::Raster* GetBackBuffer() { return &backBuffer; }
     int mousePosition[2];
 private:
     uchar unknownF8[0x100 - 0xf8];

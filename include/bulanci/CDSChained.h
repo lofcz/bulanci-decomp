@@ -3,22 +3,28 @@
 
 #include <globals.h>
 #include "CDSObject.h"
+#include "IDSStreamable.h"
 
-class CDSChained : public CDSObject::VirtualBase {
+class CDSChained : public CDSObject::VirtualBase, public IDSStreamable {
 	friend class CDSChain;
 protected:
-	const void* const* streamableVtable;
 	CDSChained* previous;
 	CDSChained* next;
 
+	void SetStreamableVtable(const void* const* table) {
+		*reinterpret_cast<const void* const**>(static_cast<IDSStreamable*>(this)) = table;
+	}
+
 public:
+	virtual void Deserialize(IDSStream* stream);
+	virtual void Serialize(IDSStream* stream);
 	// !DECL 0x004032c0 BEGIN
 	/* 4032C0 */ uchar* CDSChained_GetTypeInfo();
 	// !DECL 0x004032c0 END
 
 
 	// !DECL 0x0042f8a0 BEGIN
-	/* 42F8A0 */ void ResetBaseVtables();
+	/* 42F8A0 */ virtual ~CDSChained();
 	// !DECL 0x0042f8a0 END
 	// !DECL 0x00433dc0 BEGIN
 	/* 433DC0 */ uchar CDSChained_ScalarDeletingDtor_thunk(uchar param_1);

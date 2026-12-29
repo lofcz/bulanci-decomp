@@ -52,10 +52,10 @@ public:
 	// !DECL 0x004033b0 END
 
 	// !DECL 0x0042f060 BEGIN
-	/* 42F060 */ void IDSUpdated_ctor();
+	/* 42F060 */ IDSUpdated();
 	// !DECL 0x0042f060 END
 	// !DECL 0x0042f140 BEGIN
-	/* 42F140 */ void IDSUpdated_dtor();
+	/* 42F140 */ virtual ~IDSUpdated();
 	// !DECL 0x0042f140 END
 
 	// !DECL 0x0042eaa0 BEGIN

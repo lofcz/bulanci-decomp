@@ -9,7 +9,7 @@ public:
 	class VirtualBase {
 	public:
 		virtual char** GetObjectClassTable() = 0;
-		virtual ~VirtualBase() = 0;
+		virtual ~VirtualBase() {}
 		virtual void ReleaseObject() = 0;
 	};
 

@@ -2,7 +2,6 @@
 
 // !PROLOGUE BEGIN
 STATIC_ASSERT(sizeof(CDSChained) == 0x10);
-extern "C" const void* const CDSChained_secondary_vftable[];
 // !PROLOGUE END
 
 // !FUNC 0x004032c0 BEGIN
@@ -16,10 +15,7 @@ uchar* CDSChained::CDSChained_GetTypeInfo() {
 
 // !FUNC 0x0042f8a0 BEGIN
 /* 42F8A0-42F8AE 0000E */
-void CDSChained::ResetBaseVtables() {
-    streamableVtable = CDSChained_secondary_vftable;
-    reinterpret_cast<CDSObject*>(this)->objectVtable = &CDSObject_vftable;
-}
+CDSChained::~CDSChained() {}
 // !FUNC 0x0042f8a0 END
 
 // !FUNC 0x00433dc0 BEGIN

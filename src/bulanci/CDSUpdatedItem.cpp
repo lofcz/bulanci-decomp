@@ -28,12 +28,12 @@ uchar* CDSUpdatedItem::CDSUpdatedItem_GetTypeInfo() {
 
 // !FUNC 0x0042f060 BEGIN
 /* 42F060-42F13C 000DC */
-void IDSUpdated::IDSUpdated_ctor() { STUB_BODY(); }
+IDSUpdated::IDSUpdated() { STUB_BODY(); }
 // !FUNC 0x0042f060 END
 
 // !FUNC 0x0042f140 BEGIN
 /* 42F140-42F1DE 0009E */
-void IDSUpdated::IDSUpdated_dtor() { STUB_BODY(); }
+IDSUpdated::~IDSUpdated() { STUB_BODY(); }
 // !FUNC 0x0042f140 END
 
 // !FUNC 0x0042eaa0 BEGIN
