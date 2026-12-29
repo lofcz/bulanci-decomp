@@ -2,6 +2,7 @@
 #include "CStartDialogs.h"
 #include "DialogLayout.h"
 #include "GameResource.h"
+#include "GameSample.h"
 #include "CColorSwitch.h"
 #include "CChatList.h"
 #include "CChatEdit.h"
@@ -237,16 +238,16 @@ CStartGame2::CStartGame2(CGame* owner)
         if (local)
             AddChild(new CButton(
                 Point(backdropX - ControlOutset, 170), gameTexts[GameText::Controls],
-                localCommands[slot - firstLocal], false, CDSAudioBank::IconClickSample, NULL));
+                localCommands[slot - firstLocal], false, GameSample::IconClick, NULL));
     }
     if (game->IsHost() && count > 1)
         AddChild(new CButton(Point(firstControlX, 208), gameTexts[GameText::GameType],
-                             GameEvent::EditGameType, false, CDSAudioBank::IconClickSample, NULL));
+                             GameEvent::EditGameType, false, GameSample::IconClick, NULL));
     else
         AddChild(new CStaticText(
             Point(Margin, 210), gameTexts[GameText::GameTypeLabel], 2, GameResource::ButtonFont));
     AddChild(new CButton(Point(400, 210), gameTexts[GameText::Settings], GameEvent::Setup, false,
-                         CDSAudioBank::IconClickSample, NULL));
+                         GameSample::IconClick, NULL));
 
     const int levelTop = 244;
     AddChild(
@@ -275,7 +276,7 @@ CStartGame2::CStartGame2(CGame* owner)
         RegisterEventSlot(PromptTimer, PromptBlinkMs, EventSlot::PausedPeriodic);
     }
     AddChild(new CButton(Point(startPosition.x + ButtonSpacing, startPosition.y), gameTexts[GameText::Cancel],
-                         CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));
+                         CDSEventRecord::Cancel, false, GameSample::IconClick, NULL));
     reservedSerialFlag = false;
     duplicateSerialPending = false;
 }

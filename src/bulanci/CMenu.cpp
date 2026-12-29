@@ -4,6 +4,7 @@
 #include "CDSStaticTexts.h"
 #include "CDSBitmap.h"
 #include "GameSound.h"
+#include "GameSample.h"
 #include "CBulanci.h"
 #include "CSwitch.h"
 #include "CRuch.h"
@@ -175,7 +176,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         LoadBackgroundResource(GameResource::StartBackground);
         currentScreen = new CStartGame1;
         AddChild(currentScreen, animations[0]);
-        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::StartGameSample));
+        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::StartGame));
         activeTab = StartTab;
         if (reopenLocalSession) {
             currentScreen->PostEvent(CDSEventRecord::Command, GameEvent::OpenSession, 0, 0);
@@ -190,7 +191,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         currentScreen = history;
         history->LoadHistoryPage(CBulanci::GetApp()->GetGame()->Settings().historyPage);
         AddChild(currentScreen, animations[0]);
-        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::HistorySample));
+        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::History));
         activeTab = HistoryTab;
         break;
     }
@@ -200,7 +201,7 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         LoadBackgroundResource(GameResource::ExitBackground);
         currentScreen = new CExitDlg;
         AddChild(currentScreen, animations[0]);
-        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::ExitSample));
+        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::Exit));
         activeTab = ExitTab;
         break;
     case GameEvent::OpenSession:
@@ -208,10 +209,10 @@ void CMenu::OnCommand(ushort message, uint first, uint second) {
         CBulanci::GetApp()->OpenNetworkSession();
         break;
     case GameEvent::SessionReady:
-        CloseAfterSound(GameEvent::Play, CDSAudioBank::PlaySample);
+        CloseAfterSound(GameEvent::Play, GameSample::Play);
         break;
     case CDSEventRecord::Quit:
-        CloseAfterSound(GameEvent::Exit, CDSAudioBank::QuitSample);
+        CloseAfterSound(GameEvent::Exit, GameSample::Quit);
         break;
     default:
         CDSView::OnCommand(message, first, second);

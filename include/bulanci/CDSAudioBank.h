@@ -32,23 +32,6 @@ public:
     enum { ClassId = 0x43 };
     static ClassRegEntry classInfo;
 
-    enum SampleIndex {
-        SwitchSample = 0,
-        RadioPressSample = 14,
-        ReloadSample = 16,
-        StartStopSample = 17,
-        CountdownSample = 18,
-        IconClickSample = 20,
-        HistorySample = 24,
-        ExitSample = 25,
-        QuitSample = 26,
-        StartGameSample = 27,
-        PlaySample = 28,
-        ScoreSample = 29,
-        VolumePreviewSample = 30,
-        TeleportSample = 36
-    };
-
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual CDSObject* GetOwner() { return this; }
     virtual void Serialize(IDSStream*) {}

@@ -2,7 +2,7 @@
 #include "DialogLayout.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
-#include "CDSAudioBank.h"
+#include "GameSample.h"
 #include "CStaticText.h"
 #include "CEdit.h"
 #include "CButton.h"
@@ -20,10 +20,10 @@ CTcpIpConfig::CTcpIpConfig() : CWindow(ViewRect(0, 0, DialogWidth, 160), true) {
     AddChild(new CEdit(ViewRect(Margin, 70, DialogWidth - Margin, 60), MaxAddressLength, 2,
                        CDSFont::TextStyle::Left, GameResource::DefaultFont));
     AddChild(new CButton(acceptPosition, gameTexts[GameText::Ok], CDSEventRecord::Accept, true,
-                         CDSAudioBank::IconClickSample, NULL));
+                         GameSample::IconClick, NULL));
     AddChild(new CButton(
         Point(acceptPosition.x + NetworkButtonSpacing, acceptPosition.y), gameTexts[GameText::Cancel],
-        CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));
+        CDSEventRecord::Cancel, false, GameSample::IconClick, NULL));
 
     bounds.MoveTo(NetworkDialogX, 0);
     EnableOptions(CenterVertically);

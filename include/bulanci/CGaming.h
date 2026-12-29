@@ -50,9 +50,6 @@ class CGaming : public CDSView, public IDSUpdated {
     enum ShotFlags {
         ShotMask = 3, PistolSound = 0x10, ShotgunSound = 0x20, EmptySound = 0x40, SoundMask = 0xf0
     };
-    enum BonusSound {
-        TimeSound = 31, InvisibilitySound, AmmoSound, OpponentBonusSound, ShieldSound
-    };
     enum {
         NoCloseCommand = 0xffff,
         BasicWeaponCount = 2,

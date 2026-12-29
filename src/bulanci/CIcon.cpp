@@ -2,6 +2,7 @@
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "GameSound.h"
+#include "GameSample.h"
 
 ClassRegEntry CIcon::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
@@ -43,7 +44,7 @@ void CIcon::OnMouseUp(const IDSImage::Point* point, ushort buttons) {
         ReleaseMouseCapture();
         Invalidate(0, false);
         if (HitTest(point)) {
-            CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::IconClickSample));
+            CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::IconClick));
             PostEventIfPresent(parent, CDSEventRecord::Command, command, 0, 0);
         }
     }

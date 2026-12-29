@@ -8,7 +8,7 @@
 #include "ViewRect.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
-#include "CDSAudioBank.h"
+#include "GameSample.h"
 #include "GameEvent.h"
 
 ClassRegEntry CPauseDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);
@@ -113,7 +113,7 @@ CPauseDlg::CPauseDlg(CGame* currentGame)
     }
 
     const int top = bounds.bottom - 40;
-    const int sound = CDSAudioBank::IconClickSample;
+    const int sound = GameSample::IconClick;
     pauseButton = new CButton(
         IDSImage::Point(15, top), gameTexts[GameText::Pause], GameEvent::Pause, true, sound, NULL);
     AddChild(pauseButton);

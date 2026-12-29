@@ -5,7 +5,7 @@
 #include "CButton.h"
 #include "CStaticText.h"
 #include "GameResource.h"
-#include "CDSAudioBank.h"
+#include "GameSample.h"
 
 ClassRegEntry CMsgDialog::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
@@ -32,7 +32,7 @@ CMsgDialog::CMsgDialog(CDsString message, uint choice) : CWindow(ViewRect(0, 0, 
     static ushort commands[ButtonCount] = { CDSEventRecord::Accept, CDSEventRecord::Cancel };
     CButton* button = new CButton(
         IDSImage::Point(), gameTexts[captionIds[choice]], commands[choice], true,
-        CDSAudioBank::IconClickSample, NULL);
+        GameSample::IconClick, NULL);
     int buttonWidth = button->Width();
     button->SetPosition((width - buttonWidth + 2 * horizontalMargin) / 2, height + 2 * verticalMargin);
     AddChild(button);

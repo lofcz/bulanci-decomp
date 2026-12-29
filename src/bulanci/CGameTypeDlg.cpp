@@ -2,7 +2,7 @@
 #include "DialogLayout.h"
 #include "GameResource.h"
 #include "CDSClassRegistry.h"
-#include "CDSAudioBank.h"
+#include "GameSample.h"
 #include "GameEvent.h"
 #include "CDsString.h"
 #include "CGame.h"
@@ -97,9 +97,9 @@ CGameTypeDlg::CGameTypeDlg(const CGame* game) : CWindow(ViewRect(0, 0, 320, Dial
                  new CNumEdit(limitArea, CountDigits, MinCount, MaxCount, 1));
 
     AddChild(accept = new CButton(Point(55, buttonTop), gameTexts[GameText::Ok], CDSEventRecord::Accept, true,
-                                  CDSAudioBank::IconClickSample, NULL));
+                                  GameSample::IconClick, NULL));
     AddChild(new CButton(Point(180, buttonTop), gameTexts[GameText::Cancel], CDSEventRecord::Cancel, false,
-                         CDSAudioBank::IconClickSample, NULL));
+                         GameSample::IconClick, NULL));
 }
 
 ClassRegEntry CGameTypeDlg::classInfo(ClassId, &CWindow::classInfo, CreateObject);

@@ -2,7 +2,7 @@
 #include "GameEvent.h"
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
-#include "CDSAudioBank.h"
+#include "GameSample.h"
 #include "CDSAudioPlayer.h"
 #include "GameResource.h"
 #include "GameSound.h"
@@ -35,7 +35,7 @@ void CRadio::OnMouseDown(const IDSImage::Point*, ushort buttons) {
         CaptureMouse();
         Invalidate(0, false);
         tracking = true;
-        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::RadioPressSample));
+        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::RadioPress));
     }
 }
 

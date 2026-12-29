@@ -4,6 +4,7 @@
 #include "ODSImage.h"
 #include "CDSView.h"
 #include "GameEvent.h"
+#include "GameSample.h"
 
 class CBulanek;
 class CGaming;
@@ -45,7 +46,8 @@ public:
     enum Sound {
         Silent = -1, MinePickup = 0, Explosion = 1, MachineGunPickup = 2,
         MachineGunFire = 3, MachineGunEnd = 4, RocketPickup = 5, RocketFire = 7,
-        ShotgunFire = 13, ShotgunPickup = 15, PistolEmpty = 19, PistolFire = 21
+        ShotgunFire = GameSample::ShotgunFire, ShotgunPickup = GameSample::ShotgunPickup,
+        PistolEmpty = GameSample::PistolEmpty, PistolFire = GameSample::PistolFire
     };
 
     Kind GetKind() const { return kind; }

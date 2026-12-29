@@ -7,17 +7,19 @@
 #include "CPanel.h"
 #include "CDSClassRegistry.h"
 #include "GameSound.h"
+#include "GameSample.h"
 #include <limits.h>
 #include "DSRandom.h"
 
-enum {
-    ShotgunDeathSample = 22, DeathSample = 23,
-    VampireSpawnSample = 38, VampireHitSample = 39, VampireDelayedSample = 40
+static uint hitQuipSamples[GameSlot::PlayerCount] = {
+    GameSample::Player1Hit, GameSample::Player2Hit, GameSample::Player3Hit, GameSample::Player4Hit
 };
-
-static uint hitQuipSamples[GameSlot::PlayerCount] = { 2, 5, 8, 11 };
-static uint spawnQuipSamples[GameSlot::PlayerCount] = { 1, 4, 7, 10 };
-static uint delayedQuipSamples[GameSlot::PlayerCount] = { 3, 6, 9, 12 };
+static uint spawnQuipSamples[GameSlot::PlayerCount] = {
+    GameSample::Player1Spawn, GameSample::Player2Spawn, GameSample::Player3Spawn, GameSample::Player4Spawn
+};
+static uint delayedQuipSamples[GameSlot::PlayerCount] = {
+    GameSample::Player1Delayed, GameSample::Player2Delayed, GameSample::Player3Delayed, GameSample::Player4Delayed
+};
 
 static inline void TranslateRect(RECT* rect, int x, int y) {
     rect->left += x;
@@ -83,19 +85,19 @@ bool CBulanek::HasReachedDeathLimit() const {
 
 uint CBulanek::GetSpawnQuipSlot() const {
     if (IsVampireSlot())
-        return VampireSpawnSample;
+        return GameSample::VampireSpawn;
     return spawnQuipSamples[quipIndex];
 }
 
 uint CBulanek::GetDelayedQuipSlot() const {
     if (IsVampireSlot())
-        return VampireDelayedSample;
+        return GameSample::VampireDelayed;
     return delayedQuipSamples[quipIndex];
 }
 
 uint CBulanek::GetHitQuipSlot() const {
     if (IsVampireSlot())
-        return VampireHitSample;
+        return GameSample::VampireHit;
     return hitQuipSamples[quipIndex];
 }
 
@@ -192,7 +194,7 @@ void CBulanek::ReloadPistol() {
         SuspendSlot(ReloadTimer);
     ammo[CWeapon::Pistol] = game->GetMaxAmmoForKind(CWeapon::Pistol);
     CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-        CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::ReloadSample, GameSound::GetPan(&bounds)));
+        CDSAudioPlayer::EffectsChannel, NULL, GameSample::Reload, GameSound::GetPan(&bounds)));
     if (weapon->GetKind() == CWeapon::Pistol)
         RefreshHudWeaponStrip();
 }
@@ -566,7 +568,7 @@ bool CBulanek::TeleportTo(int x, int y, bool force) {
     bool started = gaming->CreateTeleportPair(this, x, y, force);
     if (started) {
         CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-            CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::TeleportSample, GameSound::GetPan(&bounds)));
+            CDSAudioPlayer::EffectsChannel, NULL, GameSample::Teleport, GameSound::GetPan(&bounds)));
         if (IsSpecialSlot())
             SetFacingTrack(GetFacing(), false);
         teleporting = true;
@@ -656,9 +658,9 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
     CGaming* arena = gaming;
     active = false;
     lastAttacker = attacker;
-    int sample = DeathSample;
+    int sample = GameSample::Death;
     if (arena->GetWeaponKindAtSlot(attacker) == CWeapon::Shotgun)
-        sample = ShotgunDeathSample;
+        sample = GameSample::ShotgunDeath;
     ++deathCount;
     ReleaseAudioPlayerRef(hitQuip);
     if (flags & CDeath::Blast) {

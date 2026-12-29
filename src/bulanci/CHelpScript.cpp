@@ -5,7 +5,7 @@
 #include "CStaticText.h"
 #include "CButton.h"
 #include "CDSView.h"
-#include "CDSAudioBank.h"
+#include "GameSample.h"
 
 ClassRegEntry CHelpScript::classInfo(ClassId, &CDSScript::classInfo, CreateObject);
 
@@ -65,7 +65,7 @@ int CHelpScript::CreateButton(CDSScript* script) {
     const wchar_t* caption = stream.ReadPointer<const wchar_t>();
     ushort command = static_cast<ushort>(stream.ReadSubExpr());
     CButton* button =
-        new CButton(CDSImage::Point(x, y), caption, command, false, CDSAudioBank::IconClickSample, 0);
+        new CButton(CDSImage::Point(x, y), caption, command, false, GameSample::IconClick, 0);
     return ScriptValue(button);
 }
 

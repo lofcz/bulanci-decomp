@@ -2,7 +2,7 @@
 #include "DialogLayout.h"
 #include "CDSClassRegistry.h"
 #include "CButton.h"
-#include "CDSAudioBank.h"
+#include "GameSample.h"
 #include "GameEvent.h"
 #include "CDSStaticTexts.h"
 #include "CSessionItem.h"
@@ -37,11 +37,11 @@ CSessionList::CSessionList() : CWindow(ViewRect(0, 0, DialogWidth, 244), true) {
 
     connectButton = new CButton(
         acceptPosition, gameTexts[GameText::Connect], CDSEventRecord::Accept, true,
-        CDSAudioBank::IconClickSample, NULL);
+        GameSample::IconClick, NULL);
     AddChild(connectButton);
     AddChild(new CButton(
         Point(acceptPosition.x + NetworkButtonSpacing, acceptPosition.y), gameTexts[GameText::Cancel],
-        CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));
+        CDSEventRecord::Cancel, false, GameSample::IconClick, NULL));
     connectButton->Disable();
 
     bounds.MoveTo(NetworkDialogX, 0);

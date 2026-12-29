@@ -1,6 +1,7 @@
 #include "CVolume.h"
 #include "CDSClassRegistry.h"
 #include "GameSound.h"
+#include "GameSample.h"
 
 ClassRegEntry* CVolume::GetObjectClassTable() {
     return &classInfo;
@@ -33,7 +34,7 @@ CVolume::~CVolume() {
 void CVolume::OnMouseDown(const IDSImage::Point* point, ushort buttons) {
     AcquireKeyboardFocus();
     CScrollBar::OnMouseDown(point, buttons);
-    preview.Reset(GameSound::CreateCue(CDSAudioBank::VolumePreviewSample));
+    preview.Reset(GameSound::CreateCue(GameSample::VolumePreview));
     preview->AddRef();
     CDSAudioPlayer::PlayAndRelease(preview, mouseCapture == this);
 }

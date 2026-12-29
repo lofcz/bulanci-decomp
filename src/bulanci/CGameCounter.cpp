@@ -3,6 +3,7 @@
 #include "GameEvent.h"
 #include "CDSClassRegistry.h"
 #include "GameSound.h"
+#include "GameSample.h"
 #include "CDSApp.h"
 
 void CGameCounter::OnEvent(ushort message, uint index, uint data) {
@@ -13,10 +14,10 @@ void CGameCounter::OnEvent(ushort message, uint index, uint data) {
         }
         if (index < StartLight) {
             lights[index]->SetImage(lightImages[Ready]);
-            CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::CountdownSample));
+            CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::Countdown));
         } else {
             lights[StartLight]->SetImage(lightImages[Start]);
-            CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::StartStopSample));
+            CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::StartStop));
         }
         lights[index]->Invalidate(0, false);
     } else {

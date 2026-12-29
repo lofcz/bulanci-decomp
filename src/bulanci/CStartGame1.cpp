@@ -1,5 +1,6 @@
 #include "CStartGame1.h"
 #include "GameResource.h"
+#include "GameSample.h"
 #include "CGame.h"
 #include "CButton.h"
 #include "CStaticText.h"
@@ -117,7 +118,7 @@ void CStartGame1::CreateControls(bool redraw) {
     connectionType->AddOption(gameTexts[GameText::Ipx], 0);
     AddChild(connectionType);
     AddChild(new CButton(Point(MenuButtonX - PanelLeft, MenuButtonY - PanelTop), gameTexts[GameText::Next],
-                         GameEvent::OpenSession, true, CDSAudioBank::IconClickSample, NULL));
+                         GameEvent::OpenSession, true, GameSample::IconClick, NULL));
 
     startPrompt = NULL;
     CGame* game = CBulanci::GetCurrentGame();

@@ -5,7 +5,7 @@
 #include "GameResource.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
-#include "CDSAudioBank.h"
+#include "GameSample.h"
 #include "CDirectKeyb.h"
 #include "GameEvent.h"
 #include <limits.h>
@@ -103,7 +103,7 @@ CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) 
     keys->SetLayout(charSpacing, 3);
     AddChild(keys);
     AddChild(new CButton(IDSImage::Point(100, 140), gameTexts[GameText::Ok], CDSEventRecord::Accept, true,
-                         CDSAudioBank::IconClickSample, NULL));
+                         GameSample::IconClick, NULL));
     EnableOptions(CenterHorizontally | CenterVertically);
 }
 

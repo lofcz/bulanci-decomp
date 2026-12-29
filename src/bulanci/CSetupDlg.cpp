@@ -2,7 +2,7 @@
 #include "DialogLayout.h"
 #include "GameResource.h"
 #include "CButton.h"
-#include "CDSAudioBank.h"
+#include "GameSample.h"
 #include "CDSAudioPlayer.h"
 #include "CStaticText.h"
 #include "CDsString.h"
@@ -28,10 +28,10 @@ CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
     AddChild(balanceBar);
     balanceBar->SetRange(-EqualMixPercent, EqualMixPercent);
     AddChild(new CButton(Point(buttonLeft, bounds.bottom - ButtonRowHeight), gameTexts[GameText::Ok],
-                         CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL));
+                         CDSEventRecord::Accept, true, GameSample::IconClick, NULL));
     AddChild(new CButton(
         Point(buttonLeft + ButtonSpacing, bounds.bottom - ButtonRowHeight), gameTexts[GameText::Cancel],
-        CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));
+        CDSEventRecord::Cancel, false, GameSample::IconClick, NULL));
 }
 
 ClassRegEntry* CSetupDlg::GetObjectClassTable() {

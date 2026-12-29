@@ -16,6 +16,7 @@
 #include "CDSRect.h"
 #include "CLevelScript.h"
 #include "GameSound.h"
+#include "GameSample.h"
 #include "CShot.h"
 #include <limits.h>
 #include "DSRandom.h"
@@ -482,7 +483,7 @@ void CGaming::DetachEntity(CGameView* entity) {
 void CGaming::ShowCountdown(ushort seconds) {
     enum { CountdownBeepSeconds = 5 };
     if (seconds >= 1 && seconds <= CountdownBeepSeconds)
-        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(CDSAudioBank::CountdownSample));
+        CDSAudioPlayer::PlayAndRelease(GameSound::CreateCue(GameSample::Countdown));
     CDsString text;
     text.Assign(seconds);
     if (scorePanel)
@@ -743,7 +744,7 @@ void CGaming::OnCommand(ushort message, uint first, uint second) {
             game->EndRound(message == CDSEventRecord::Quit || first != 0, message);
             ++pendingEndSounds;
             CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-                CDSAudioPlayer::EffectsChannel, NULL, CDSAudioBank::StartStopSample, DSBPAN_CENTER, this));
+                CDSAudioPlayer::EffectsChannel, NULL, GameSample::StartStop, DSBPAN_CENTER, this));
             while (!EndSoundsFinished())
                 dsApp->PumpTick();
             EndModal(pendingCloseCommand);
@@ -902,20 +903,20 @@ void CGaming::InsertEntityByDepth(CGameView* entity) {
 void CGaming::CollectBonus(CBulanek* actor, CGameView* item, uint bonusIndex) {
     DetachEntity(item);
     actor->CollectBonus(static_cast<GameBonus::Kind>(bonusIndex));
-    int sound = OpponentBonusSound;
+    int sound = GameSample::OpponentBonus;
     if (!actor->slot) {
         switch (bonusIndex) {
         case GameBonus::Invisibility:
-            sound = InvisibilitySound;
+            sound = GameSample::Invisibility;
             break;
         case GameBonus::Time:
-            sound = TimeSound;
+            sound = GameSample::TimeBonus;
             break;
         case GameBonus::Invulnerability:
-            sound = ShieldSound;
+            sound = GameSample::Shield;
             break;
         case GameBonus::UnlimitedAmmo:
-            sound = AmmoSound;
+            sound = GameSample::Ammo;
             break;
         }
     }
