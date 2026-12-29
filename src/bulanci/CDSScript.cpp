@@ -10,7 +10,7 @@
 #include <malloc.h>
 #include <string.h>
 
-static int (__cdecl *baseOpcodes[])(CDSScript*) = {
+static CDSScript::Opcode baseOpcodes[] = {
     CDSScript::OpIntConst, CDSScript::OpRand, CDSScript::OpGetGlobalVar,
     CDSScript::OpGetLocalVar, CDSScript::OpAdd, CDSScript::OpSub,
     CDSScript::OpMul, CDSScript::OpDiv, CDSScript::OpClamp, CDSScript::OpMin,

@@ -14,7 +14,8 @@
 #include "CMina.h"
 #include "CBulanci.h"
 #include "CDSException.h"
-#include "SequenceRef.h"
+#include "CDSFlxFile.h"
+#include "CDSClassRegistry.h"
 #include "CDSRect.h"
 #include <stdlib.h>
 
@@ -719,7 +720,7 @@ int CLevelScript::OpSetOpacity(CDSScript* script) {
     CBitmap* bitmap = reinterpret_cast<CBitmap*>(script->ReadSubExpr());
     int opacity = script->ReadSubExpr();
     if (bitmap)
-        bitmap->image->opacity = static_cast<uchar>(opacity);
+        bitmap->GetImage()->opacity = static_cast<uchar>(opacity);
     return reinterpret_cast<int>(bitmap);
 }
 // !FUNC 0x00418980 END
@@ -905,7 +906,7 @@ int CLevelScript::OpLoadPreface(CDSScript* script) {
     CDSImage::RasterRef image(resource);
     CGaming* gaming = static_cast<CLevelScript*>(script)->gaming;
     gaming->preface = image.image;
-    image.image = 0;
+    image.Detach();
     return 0;
 }
 // !FUNC 0x0041d8f0 END
@@ -917,7 +918,7 @@ int CLevelScript::OpSetViewImage(CDSScript* script) {
     CBitmap* view = reinterpret_cast<CBitmap*>(level->ReadSubExpr());
     uint resourceId = level->ReadI32();
     if (view) {
-        CDSImage::Raster* destination = view->image;
+        CDSImage::Raster* destination = view->GetImage();
         CBulanci* app = static_cast<CBulanci*>(dsApp);
         CDSObject* resource = app->game.GetResource(resourceId);
         CDSImage::RasterRef source(resource);
@@ -1064,8 +1065,8 @@ int CLevelScript::OpCreateAnim(CDSScript* script) {
         --count;
         CBulanci* app = static_cast<CBulanci*>(dsApp);
         CDSObject* resource = app->game.GetResource(level->ReadI32());
-        SequenceRef sequence(resource);
-        anim->BindSequence(sequence.source);
+        CDSStreamReference<IDSVideoSource> sequence(resource, videoSourceInterface);
+        anim->BindSequence(sequence);
     }
     anim->SetTrack(0, flags, 0);
     return reinterpret_cast<int>(anim);
