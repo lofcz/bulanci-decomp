@@ -1,4 +1,10 @@
 #include "CTeleportPoint.h"
+#include "CBulanek.h"
+#include "CGaming.h"
+
+static inline bool MissingFlags(ushort flags, ushort mask) {
+    return (ushort(~flags) & mask) != 0;
+}
 
 // !FUNC 0x0041a920 BEGIN
 /* 41A920-41A965 00045 */
@@ -26,6 +32,21 @@ void* CTeleportPoint::CTeleportPoint_Ctor(void* param_1, uchar param_2, uchar pa
 
 // !FUNC 0x0041fed0 BEGIN
 /* 41FED0-41FF8E 000BE */
-uchar CTeleportPoint::CTeleportPoint_OnEvent(uint param_1, short param_2) { STUB_BODY(); return 0; }
+void CTeleportPoint::OnFrameTime(CDSImage::Raster*, uint time) {
+    if (centerOnTarget) {
+        if (ushort(time) != 0xffff || MissingFlags(gaming->GetFlags(), Modal))
+            return;
+        target->FinishTeleport();
+    } else if (ushort(time) == 0) {
+        CDSRect destination(0, 0, 0, 0), actor(0, 0, 0, 0);
+        GetWorldCollisionRect(&destination);
+        target->GetWorldCollisionRect(&actor);
+        int x = target->GetBounds().left - actor.left + destination.left;
+        int y = target->GetBounds().top - actor.top + destination.top;
+        active = 0;
+        target->SetPosition(x, y);
+        target->UpdateFacingAxisAfterTeleport();
+    }
+}
 // !FUNC 0x0041fed0 END
 

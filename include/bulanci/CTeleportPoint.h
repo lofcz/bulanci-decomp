@@ -21,7 +21,7 @@ public:
 	/* 41C9A0 */ void* CTeleportPoint_Ctor(void* param_1, uchar param_2, uchar param_3);
 	// !DECL 0x0041c9a0 END
 	// !DECL 0x0041fed0 BEGIN
-	/* 41FED0 */ uchar CTeleportPoint_OnEvent(uint param_1, short param_2);
+	/* 41FED0 */ virtual void OnFrameTime(CDSImage::Raster* image, uint time);
 	// !DECL 0x0041fed0 END
 };
 STATIC_ASSERT(sizeof(CTeleportPoint) == 0xf8);
