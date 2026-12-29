@@ -15,6 +15,7 @@ const buffer = method(at('buffer'), 'pointer');
 const palette = method(at('palette'), 'pointer');
 const color = method(at('color'), 'pointer');
 const allocate = method(at('allocate'), 'void', 'int', 'int', 'int', 'int', 'int');
+const save = new NativeFunction(at('save'), 'void', ['pointer', 'pointer'], {abi: 'thiscall', traps: 'all'});
 const blit = method(at('blit'), 'void', 'pointer', 'pointer', 'pointer', 'pointer');
 const fill = new NativeFunction(Process.getModuleByName('msvcrt.dll').getExportByName('memset'),
     'pointer', ['pointer', 'int', 'uint']);
@@ -64,7 +65,8 @@ function snapshot(image, c) {
     } finally { release(target); }
 }
 
-function exercise(c) {
+let heapFill, allocations;
+function exercise(c, fills) {
     const object = newBmp(), image = cast(object, 13), serial = cast(object, 6);
     if (!image.equals(object.add(4)) || !serial.equals(object.add(0x54)) ||
         !serial.readPointer().add(16).readPointer().equals(at('load')) ||
@@ -87,10 +89,21 @@ function exercise(c) {
         const states = [snapshot(image, c)];
         const output = streamWith([10, 12, 14, 16, 18], c.length + 16);
         try {
-            call(serial, 5, 'void', ['pointer'], output.io);
-            if (tell(output.io) !== c.length || call(output.io, 7, 'int64', []).toNumber() !== c.length)
-                throw Error('output position or length');
-            capture(buffer(output.obj), c.length + 16);
+            const align = image.add(16).readU32() % 4 !== 0;
+            const convert = c.format === 4 || c.format === 6;
+            for (const pattern of fills) {
+                seek(output.io, 5);
+                fill(buffer(output.obj).add(5), 0x7d, c.length - 5);
+                heapFill = pattern;
+                allocations = 0;
+                save(serial, output.io);
+                heapFill = undefined;
+                if (allocations !== Number(align) + Number(convert))
+                    throw Error('unexpected number of temporary BMP buffers: ' + allocations);
+                if (tell(output.io) !== c.length || call(output.io, 7, 'int64', []).toNumber() !== c.length)
+                    throw Error('output position or length');
+                capture(buffer(output.obj), c.length + 16);
+            }
             // A reduced palette is serialized with biClrUsed=0. Loading it
             // again would request the full default palette from the stream.
             if (!c.custom) {
@@ -119,12 +132,31 @@ const start = Interceptor.attach(at('unlock'), {
         backBuffer = buffer.add(4);
         fill(color(backBuffer), 0x31, 960000);
         const results = [];
-        try {
-            for (const c of JSON.parse(File.readAllText('inputs.json'))) {
-                try { results.push(exercise(c)); }
-                catch (error) { throw Error('case ' + results.length + ': ' + error.stack); }
-            }
-        } finally { binary.close(); }
+        // Run outside the unlock hook so Frida observes nested allocations.
+        // Keep the game thread paused with its real backbuffer locked.
+        setImmediate(() => {
+            const tid = Process.getCurrentThreadId();
+            const watcher = Interceptor.attach(at('heap'), {
+                onEnter(args) {
+                    if (this.threadId === tid && heapFill !== undefined) this.bytes = args[0].toUInt32();
+                },
+                onLeave(result) {
+                    if (!this.bytes) return;
+                    fill(result, heapFill, this.bytes);
+                    ++allocations;
+                }
+            });
+            Interceptor.flush();
+            try {
+                const {cases, fills} = JSON.parse(File.readAllText('inputs.json'));
+                for (const c of cases) {
+                    try { results.push(exercise(c, fills)); }
+                    catch (error) { throw Error('case ' + results.length + ': ' + error.stack); }
+                }
+            } finally { watcher.detach(); binary.close(); }
+            send('rendered');
+        });
+        recv('present', () => {}).wait();
         presented = {app, results, pixels: color(backBuffer).readByteArray(960000)};
     }
 });

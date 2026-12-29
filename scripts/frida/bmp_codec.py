@@ -25,10 +25,11 @@ BITS = (1, 2, 4, 8, 16, 24, 32)
 PREFIX = bytes((10, 12, 14, 16, 18))
 FRAME_GUARD = b"\x31"
 STREAM_GUARD = b"\x7d" * 16
+FILLS = (0x55, 0xaa)
 SITES = dict(cast=0x42e9f0, stream=0x430c50, init=0x430d60, buffer=0x430a70,
              image=0x437290, allocate=0x436f40, blit=0x4368d0, render=0x42bc00,
              bmp=0x4326e0, load=0x4320c0, save=0x432440, palette=0x4360d0, color=0x4360f0,
-             unlock=0x429930, flush=0x42bae0, blitResult=0x42a550)
+             heap=0x42f6f0, unlock=0x429930, flush=0x42bae0, blitResult=0x42a550)
 
 
 def pitch(width, bits):
@@ -105,12 +106,22 @@ def convert16(row, width, load):
     return bytes(result)
 
 
-def clear_unused(row, width, bits):
+def encoded_row(row, width, bits, fill):
+    if bits == 16:
+        row = convert16(row, width, False)
+    elif bits == 32:
+        row = b"".join(row[j:j + 3] for j in range(0, 4 * width, 4))
+        bits = 24
+    elif len(row) % 4 == 0:
+        return row  # Direct writes preserve the source's unused bits and padding.
+
+    # Conversion writes only pixels into a temporary row or image.
     count, remainder = divmod(width * bits, 8)
     visible = row[:count]
     if remainder:
-        visible += bytes([row[count] & (0xff << (8 - remainder))])
-    return visible.ljust(pitch(width, bits), b"\0")
+        unused = (1 << (8 - remainder)) - 1
+        visible += bytes([(row[count] & ~unused) | (fill & unused)])
+    return visible.ljust(pitch(width, bits), bytes([fill]))
 
 
 def frame565(rows, width, bits, palette):
@@ -137,7 +148,6 @@ def frame565(rows, width, bits, palette):
 def validate(cases, results, raw, displayed, native):
     capture = io.BytesIO(raw)
     canvas = bytearray(FRAME_GUARD * (800 * 600 * 2))
-    nonzero_tails = 0
     for i, ((c, source), states) in enumerate(zip(cases, results, strict=True)):
         w, h, f = c["width"], c["height"], c["format"]
         palette = bytes(c["palette"])
@@ -172,23 +182,13 @@ def validate(cases, results, raw, displayed, native):
         snapshot(0, f, source)
         out_bits = min(bits, 24)
         prefix = PREFIX + header(w, h, out_bits, palette)
-        check("stream prefix, BMP headers and palette", capture.read(len(prefix)), prefix)
-        encoded = [capture.read(pitch(w, out_bits)) for _ in range(h)][::-1]
-        check("stream end guard", capture.read(len(STREAM_GUARD)), STREAM_GUARD)
-        for y, (row, actual) in enumerate(zip(source, encoded)):
-            if bits == 16:
-                row = convert16(row, w, False)
-            elif bits == 32:
-                row = b"".join(row[j:j + 3] for j in range(0, 4 * w, 4))
-            # Direct writes preserve the input's unused bits and padding. Only
-            # temporary scanlines can contain unspecified bytes in the original.
-            if bits in (16, 32) or len(row) % 4:
-                row = clear_unused(row, w, out_bits)
-                if not native:
-                    logical = clear_unused(actual, w, out_bits)
-                    nonzero_tails += logical != actual
-                    actual = logical
-            check(f"encoded row {y} including unused bits and padding", actual, row)
+        for fill in FILLS:
+            check("stream prefix, BMP headers and palette", capture.read(len(prefix)), prefix)
+            encoded = [capture.read(pitch(w, out_bits)) for _ in range(h)][::-1]
+            check("stream end guard", capture.read(len(STREAM_GUARD)), STREAM_GUARD)
+            for y, (row, actual) in enumerate(zip(source, encoded)):
+                expected = encoded_row(row, w, bits, 0 if native else fill)
+                check(f"encoded row {y} with heap fill {fill:#04x}", actual, expected)
         if not c["custom"]:
             if bits == 16:
                 encoded = [convert16(row, w, True) for row in encoded]
@@ -197,7 +197,6 @@ def validate(cases, results, raw, displayed, native):
         raise ValueError("unexpected trailing capture bytes")
     if displayed != canvas:
         raise ValueError("displayed frame differs from the guarded BMP renders")
-    return nonzero_tails
 
 
 def observe():
@@ -216,6 +215,9 @@ def observe():
         script.load()
         frida.resume(pid)
         event, pixels = events.get(timeout=130)
+        if event.get("payload") == "rendered":
+            script.post({"type": "present"})
+            event, pixels = events.get(timeout=130)
         if event["type"] != "send":
             raise RuntimeError(event.get("stack", event))
         state = event["payload"]
@@ -237,7 +239,7 @@ def probe(work, cases, image, sites):
     env = dict(os.environ, WINEDEBUG="-all", WINEPREFIX=str(runtime / "wine"), LIBGL_ALWAYS_SOFTWARE="1")
     work.mkdir()
     (work / "bulanci.exe").write_bytes(image)
-    (work / "inputs.json").write_text(json.dumps([c for c, _ in cases]))
+    (work / "inputs.json").write_text(json.dumps(dict(fills=FILLS, cases=[c for c, _ in cases])))
     (work / "sites.json").write_text(json.dumps(sites))
     subprocess.run(["flock", "-o", runtime / "trace.lock", "xvfb-run", "-a", "-s",
                     "-screen 0 1280x1024x16 -nocursor -fbdir .",
@@ -271,7 +273,7 @@ def main():
     cases = list(fixtures())
     with tempfile.TemporaryDirectory() as tmp:
         original = probe(Path(tmp) / "original", cases, leaf.reference_image(), original_sites)
-        tails = validate(cases, *original, native=False)
+        validate(cases, *original, native=False)
         candidate = probe(Path(tmp) / "linked", cases, native, linked_sites)
         validate(cases, *candidate, native=True)
     if candidate[2] != original[2]:
@@ -280,7 +282,7 @@ def main():
         args.frame.write_bytes(candidate[2])
     print("Native SHA-256", hashlib.sha256(native).hexdigest())
     print(f"{len(cases)} BMP cases and {sum(map(len, candidate[0]))} displayed RGB565 tiles agree. "
-          f"Native clears temporary padding and unused bits ({tails} original rows had nonzero tails).")
+          "Original temporary padding and unused bits track both heap fills. Native clears them.")
     print("RGB565 SHA-256", hashlib.sha256(candidate[2]).hexdigest())
 
 
