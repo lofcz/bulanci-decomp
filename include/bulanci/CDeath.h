@@ -1,13 +1,10 @@
 #ifndef _C_DEATH
 #define _C_DEATH
 
-#include <globals.h>
+#include "CGameView.h"
 
-class CDeath {
+class CDeath : public CGameView {
 public:
-	// !DECL 0x00416650 BEGIN
-	/* 416650 */ void CDeath_UpdateLastManStandingState();
-	// !DECL 0x00416650 END
 	// !DECL 0x00417a40 BEGIN
 	/* 417A40 */ void CDeath_IDSAnim_NotifyEvents(uint param_1, int param_2, int param_3);
 	// !DECL 0x00417a40 END
@@ -32,7 +29,7 @@ public:
 	// !DECL 0x00419a00 END
 
 	// Partial layout from the vtable installation and state reset in 419A00.
-	uchar unknown_00[0x8c];
+	uchar unknown_88[4];
 	AnimationListener animation;
 	uchar unknown_90[0x70];
 	int state[2];

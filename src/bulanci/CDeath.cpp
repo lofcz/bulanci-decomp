@@ -1,11 +1,6 @@
 #include "CDeath.h"
 #include <stddef.h>
 
-// !FUNC 0x00416650 BEGIN
-/* 416650-416668 00018 */
-void CDeath::CDeath_UpdateLastManStandingState() { STUB_BODY(); }
-// !FUNC 0x00416650 END
-
 // !FUNC 0x00417a40 BEGIN
 /* 417A40-417A6F 0002F */
 void CDeath::CDeath_IDSAnim_NotifyEvents(uint param_1, int param_2, int param_3) { STUB_BODY(); }

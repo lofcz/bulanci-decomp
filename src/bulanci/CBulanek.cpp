@@ -2,12 +2,19 @@
 
 // !PROLOGUE BEGIN
 #include <stddef.h>
+#include "CGame.h"
 
 static inline void TranslateRect(RECT* rect, int x, int y) {
     rect->left += x;
     rect->top += y;
     rect->right += x;
     rect->bottom += y;
+}
+static inline void TranslateRect(RECT* rect, const CDSImage::Point& offset) {
+    rect->left += offset.x;
+    rect->top += offset.y;
+    rect->right += offset.x;
+    rect->bottom += offset.y;
 }
 // !PROLOGUE END
 
@@ -33,6 +40,7 @@ uchar CBulanek::CGame_NetSendPlayerDie_t11(uchar param_1) { STUB_BODY(); return 
 
 // !FUNC 0x00416490 BEGIN
 /* 416490-4164AC 0001C */
+// src: reasoned from the slot ranges assigned in 420550 and 41F5D0.
 bool CBulanek::IsSpecialSlot() const {
     return IsVampireSlot() || IsScriptOpponentSlot();
 }
@@ -40,26 +48,39 @@ bool CBulanek::IsSpecialSlot() const {
 
 // !FUNC 0x00416630 BEGIN
 /* 416630-41663A 0000A */
+// src: reasoned from CWeapon construction at 41DC2E.
 uchar CBulanek::GetActiveWeaponKind() const {
     return reinterpret_cast<const uchar*>(weapon)[0x64];
 }
 // !FUNC 0x00416630 END
 
+// !FUNC 0x00416650 BEGIN
+/* 416650-416668 00018 */
+// src: reasoned from the corpse callback at 417A90.
+bool CBulanek::IsAliveForLastMan() const {
+    // Q14: Both player queries pass a local byte to CGame.
+    uchar player = slot;
+    return game->IsPlayerAliveForLastMan(player);
+}
+// !FUNC 0x00416650 END
+
 // !FUNC 0x00416690 BEGIN
 /* 416690-4166B0 00020 */
+// src: reasoned from the scheduled sound and the slot table at 4AEFA8.
 uint CBulanek::GetDelayedQuipSlot() const {
     if (IsVampireSlot())
         return 40;
-    return reinterpret_cast<const uint*>(&DAT_004aefa8)[quipIndex];
+    return DAT_004aefa8[quipIndex];
 }
 // !FUNC 0x00416690 END
 
 // !FUNC 0x004166b0 BEGIN
 /* 4166B0-4166D0 00020 */
+// src: reasoned from the damage sound and the slot table at 4AEF88.
 uint CBulanek::GetHitQuipSlot() const {
     if (IsVampireSlot())
         return 39;
-    return reinterpret_cast<const uint*>(&DAT_004aef88)[quipIndex];
+    return DAT_004aef88[quipIndex];
 }
 // !FUNC 0x004166b0 END
 
@@ -68,6 +89,19 @@ uint CBulanek::GetHitQuipSlot() const {
 /* 416700-416717 00017 */
 uchar CBulanek::CBulanek_RefreshHudWeaponStrip(void* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00416700 END
+
+// !FUNC 0x00416720 BEGIN
+/* 416720-416746 00026 */
+// src: reasoned from the check before broadcasting actions in 4208C0.
+bool CBulanek::IsLocalPlayer() const {
+    if (slot < 4) {
+        // Q14: As in 416650, the local byte is passed by value.
+        uchar player = slot;
+        return game->IsLocalPlayerSlot(player);
+    }
+    return game->config.defaults.field5 == 0;
+}
+// !FUNC 0x00416720 END
 
 // !FUNC 0x00416830 BEGIN
 /* 416830-416859 00029 */
@@ -87,28 +121,28 @@ uchar CBulanek::CBulanek_OnShow(char param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x00417410 BEGIN
 /* 417410-417454 00044 */
+// src: reasoned from the local and world rectangles in 41AF70.
 void CBulanek::CopyCollisionRectLocal(RECT* rect) const {
     *rect = collision;
-    rect->left += collisionOffset[0];
-    rect->top += collisionOffset[1];
-    rect->right += collisionOffset[0];
-    rect->bottom += collisionOffset[1];
+    TranslateRect(rect, collisionOffset);
 }
 // !FUNC 0x00417410 END
 
 // !FUNC 0x00417460 BEGIN
 /* 417460-41749E 0003E */
-void CBulanek::OffsetCollisionRectByFacing(const int* origin, RECT* rect, int facing) const {
-    if (facing >= 2)
-        TranslateRect(rect, facingAxis, origin[1]);
+// src: reasoned from the same axis selection in 417910.
+RECT* CBulanek::OffsetCollisionRectByFacing(const RECT* origin, RECT* rect, int direction) const {
+    if (direction >= 2)
+        TranslateRect(rect, facingAxis, origin->top);
     else
-        TranslateRect(rect, origin[0], facingAxis);
+        TranslateRect(rect, origin->left, facingAxis);
+    return rect;
 }
 // !FUNC 0x00417460 END
 
 // !FUNC 0x00417570 BEGIN
 /* 417570-4175E6 00076 */
-void CBulanek::CBulanek_ResetAmmoAndPlayReload(uchar param_1) { STUB_BODY(); }
+void CBulanek::CBulanek_ResetAmmoAndPlayReload() { STUB_BODY(); }
 // !FUNC 0x00417570 END
 
 // !FUNC 0x004175f0 BEGIN
@@ -205,12 +239,22 @@ uint CBulanek::CBulanek_CheckSlotMaskCollisions(uint param_1, uint param_2, uint
 
 // !FUNC 0x00419560 BEGIN
 /* 419560-4195B9 00059 */
-int CBulanek::CBulanek_GetSpatialBucketKey(uchar param_1) { STUB_BODY(); return 0; }
+// src: RTTI CBulanek, vtable 481EC8. The lower edge determines depth.
+int CBulanek::GetSpatialBucketKey() const {
+    RECT rect = collision;
+    TranslateRect(&rect, collisionOffset);
+    OffsetCollisionRectByFacing(&bounds, &rect, facing);
+    return rect.bottom;
+}
 // !FUNC 0x00419560 END
 
 // !FUNC 0x004195c0 BEGIN
 /* 4195C0-4195E6 00026 */
-uchar CBulanek::CBulanek_GetWorldCollisionRect(int* param_1) { STUB_BODY(); return 0; }
+// src: RTTI CBulanek, vtable 481EC4, corresponding to CGameView at 417210.
+RECT* CBulanek::GetWorldCollisionRect(RECT* rect) const {
+    CopyCollisionRectLocal(rect);
+    return OffsetCollisionRectByFacing(&bounds, rect, facing);
+}
 // !FUNC 0x004195c0 END
 
 // !FUNC 0x004197b0 BEGIN
@@ -230,6 +274,11 @@ uchar CBulanek::CBulanek_dtor(uint* param_1) { STUB_BODY(); return 0; }
 /* 41AED0-41AF6F 0009F */
 uchar CBulanek::CBulanek_SchedulerTick(void* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0041aed0 END
+
+// !FUNC 0x0041af70 BEGIN
+/* 41AF70-41B173 00203 */
+bool CBulanek::StepMovementAndCollision() { STUB_BODY(); return false; }
+// !FUNC 0x0041af70 END
 
 // !FUNC 0x0041b180 BEGIN
 /* 41B180-41B18E 0000E */
@@ -266,6 +315,11 @@ uint CBulanek::CBulanek_OnTakeDamage(int param_1, int param_2, char param_3) { S
 uchar CBulanek::CBulanek_ApplyPickupEffect(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0041ea90 END
 
+// !FUNC 0x0041eba0 BEGIN
+/* 41EBA0-41ECA0 00100 */
+void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) { STUB_BODY(); }
+// !FUNC 0x0041eba0 END
+
 // !FUNC 0x0041eca0 BEGIN
 /* 41ECA0-41ED01 00061 */
 uchar CBulanek::CBulanek_CycleWeaponPickup(void* param_1) { STUB_BODY(); return 0; }
@@ -276,6 +330,11 @@ uchar CBulanek::CBulanek_CycleWeaponPickup(void* param_1) { STUB_BODY(); return 
 uchar CBulanek::CBulanek_OnEvent_tD9_SyncWeaponFromSpawner(void* param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0041ed10 END
 
+// !FUNC 0x0041f770 BEGIN
+/* 41F770-41F8F2 00182 */
+void CBulanek::Respawn(bool remote, uchar direction, const int* position) { STUB_BODY(); }
+// !FUNC 0x0041f770 END
+
 // !FUNC 0x0041f900 BEGIN
 /* 41F900-41FB8E 0028E */
 uchar CBulanek::CBulanek_OnDeath(uchar param_1, uchar param_2) { STUB_BODY(); return 0; }
@@ -285,6 +344,11 @@ uchar CBulanek::CBulanek_OnDeath(uchar param_1, uchar param_2) { STUB_BODY(); re
 /* 41FB90-41FCA0 00110 */
 void CBulanek::CBulanek_Update(int* param_1) { STUB_BODY(); }
 // !FUNC 0x0041fb90 END
+
+// !FUNC 0x004208c0 BEGIN
+/* 4208C0-420907 00047 */
+void CBulanek::TriggerPrimaryActionAndBroadcast() { STUB_BODY(); }
+// !FUNC 0x004208c0 END
 
 // !FUNC 0x00420910 BEGIN
 /* 420910-4209A5 00095 */

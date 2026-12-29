@@ -1,9 +1,9 @@
 #ifndef _C_DEATH2
 #define _C_DEATH2
 
-#include <globals.h>
+#include "CGameView.h"
 
-class CDeath2 {
+class CDeath2 : public CGameView {
 public:
 	struct AnimationListener {
 		void** vtable;
@@ -26,7 +26,7 @@ public:
 	// !DECL 0x00419aa0 END
 
 	// Partial layout from the vtable installation and state reset in 419AA0.
-	uchar unknown_00[0x8c];
+	uchar unknown_88[4];
 	AnimationListener animation;
 	uchar unknown_90[0x64];
 	int state[2];
