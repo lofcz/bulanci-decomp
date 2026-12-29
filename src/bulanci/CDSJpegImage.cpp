@@ -4,6 +4,7 @@
 // !PROLOGUE BEGIN
 #include "Runtime.h"
 #include "IDSStream.h"
+#include "CDSRasterBlit.h"
 #include <jerror.h>
 #include "CDSSimpleException.h"
 
@@ -53,6 +54,19 @@ STATIC_ASSERT(sizeof(CDSJpegImage::JpegSource) == 0x38);
 STATIC_ASSERT(sizeof(CDSJpegImage::JpegDestination) == 0x1c);
 STATIC_ASSERT(sizeof(jvirt_sarray_control) == 0x14);
 STATIC_ASSERT(sizeof(JBLOCK) == 0x80);
+STATIC_ASSERT(sizeof(jpeg_compress_struct) == 0x168);
+STATIC_ASSERT(sizeof(jpeg_decompress_struct) == 0x1b0);
+
+// IJG reads and writes RGB. The image plane stores BGR with a separate
+// stride, so swap only the pixels on this scanline and leave padding alone.
+static inline void SwapRedBlue(JSAMPROW row, JDIMENSION width) {
+    do {
+        JSAMPLE blue = row[0];
+        row[0] = row[2];
+        row[2] = blue;
+        row += 3;
+    } while (--width);
+}
 
 // !PROLOGUE END
 
@@ -458,7 +472,9 @@ extern "C" void jinit_memory_mgr(j_common_ptr context) {
 
 // !FUNC 0x00431cc0 BEGIN
 /* 431CC0-431CEB 0002B */
-void CDSJpegImage::Deserialize(IDSStream* stream) { STUB_BODY(); }
+void CDSJpegImage::Deserialize(IDSStream* stream) {
+    DecompressToImage(stream, static_cast<int>(stream->GetSize()), this);
+}
 // !FUNC 0x00431cc0 END
 
 // !FUNC 0x00431d50 BEGIN
@@ -502,12 +518,48 @@ bool CDSJpegImage::DefaultResourceFlag() {
 
 // !FUNC 0x00431e50 BEGIN
 /* 431E50-432027 001D7 */
-void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int quality) { STUB_BODY(); }
+void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int quality) {
+    if (image->format == CDSRasterBlit::BGR24) {
+        jpeg_error_mgr errors;
+        jpeg_compress_struct context;
+        try {
+            context.err = InitErrors(&errors);
+            jpeg_create_compress(&context);
+            BindDestination(&context, stream);
+            context.image_width = image->dimensions.x;
+            context.image_height = image->dimensions.y;
+            context.input_components = 3;
+            context.in_color_space = JCS_RGB;
+            jpeg_set_defaults(&context);
+            jpeg_set_quality(&context, quality, TRUE);
+            context.write_JFIF_header = FALSE;
+            jpeg_start_compress(&context, TRUE);
+            JSAMPROW row = static_cast<JSAMPROW>(image->GetColorPlane());
+            while (context.next_scanline < context.image_height) {
+                SwapRedBlue(row, context.image_width);
+                jpeg_write_scanlines(&context, &row, 1);
+                SwapRedBlue(row, context.image_width);
+                row += image->stride;
+            }
+            jpeg_finish_compress(&context);
+            jpeg_destroy_compress(&context);
+        } catch (CDSException*) {
+            jpeg_destroy_compress(&context);
+            throw;
+        }
+    } else {
+        CDSImage converted(image->dimensions, CDSRasterBlit::BGR24, 0);
+        converted.BlitDispatch(0, image, 0, 0);
+        CompressFromImage(stream, &converted, quality);
+    }
+}
 // !FUNC 0x00431e50 END
 
 // !FUNC 0x00432030 BEGIN
 /* 432030-432066 00036 */
-void CDSJpegImage::Serialize(IDSStream* stream) { STUB_BODY(); }
+void CDSJpegImage::Serialize(IDSStream* stream) {
+    CompressFromImage(stream, this, quality);
+}
 // !FUNC 0x00432030 END
 
 // !FUNC 0x00432070 BEGIN
@@ -524,7 +576,32 @@ void* CDSJpegImage::CreateObject() {
 
 // !FUNC 0x00431b70 BEGIN
 /* 431B70-431CA9 00139 */
-void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* image) { STUB_BODY(); }
+void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* image) {
+    jpeg_error_mgr errors;
+    jpeg_decompress_struct context;
+    try {
+        context.err = InitErrors(&errors);
+        jpeg_create_decompress(&context);
+        BindSource(&context, stream, size);
+        jpeg_read_header(&context, TRUE);
+        jpeg_start_decompress(&context);
+        if (context.output_components != 3)
+            CDSSimpleException::CDSSimpleException_Throw(13, 15);
+        image->CDSImage_Allocate(context.output_width, context.output_height,
+                                 CDSRasterBlit::BGR24, 0, -1);
+        JSAMPROW row = static_cast<JSAMPROW>(image->GetColorPlane());
+        while (context.output_scanline < context.output_height) {
+            jpeg_read_scanlines(&context, &row, 1);
+            SwapRedBlue(row, context.output_width);
+            row += image->stride;
+        }
+        jpeg_finish_decompress(&context);
+        jpeg_destroy_decompress(&context);
+    } catch (CDSException*) {
+        jpeg_destroy_decompress(&context);
+        throw;
+    }
+}
 // !FUNC 0x00431b70 END
 
 // !FUNC 0x00431cf0 BEGIN
