@@ -1316,7 +1316,7 @@ void CGaming::LoadLevelMusic() {
         try {
             CDSStreamRef file(path.OpenFile(10));
             file->WriteBytes(&source->format, sizeof(source->format));
-            uint remaining = source->format.length;
+            uint remaining = source->format.byteLength;
             handle = source->Open();
             opened = true;
             uchar buffer[0x4000];
@@ -1325,7 +1325,7 @@ void CGaming::LoadLevelMusic() {
                 source->Read(&handle, buffer, size);
                 file->WriteBytes(buffer, size);
                 remaining -= size;
-                loading.SetProgress(source->format.length - remaining, source->format.length);
+                loading.SetProgress(source->format.byteLength - remaining, source->format.byteLength);
                 dsApp->PollEventsAndRunFrame();
             }
             opened = false;

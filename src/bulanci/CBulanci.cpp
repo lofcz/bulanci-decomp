@@ -9,7 +9,7 @@
 #include "CDSException.h"
 #include "IDSStream.h"
 #include "CDSFlxFile.h"
-#include "CDSWav.h"
+#include "IDSAudioSource.h"
 #include <string.h>
 #include "CDSScript.h"
 #include "CDSDsmFile.h"
