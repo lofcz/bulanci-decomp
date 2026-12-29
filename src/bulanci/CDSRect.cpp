@@ -1,0 +1,45 @@
+#include "CDSRect.h"
+
+// !PROLOGUE BEGIN
+static inline long LowerBound(long a, long b) {
+    return a > b ? b : a;
+}
+
+static inline long UpperBound(long a, long b) {
+    return a > b ? a : b;
+}
+// !PROLOGUE END
+
+// !FUNC 0x00404700 BEGIN
+/* 404700-40472C 0002C */
+// src: reasoned from the rectangle initialization in 42B5A0.
+CDSRect::CDSRect(const RECT& rect) : RECT() {
+    RECT::operator=(rect);
+}
+// !FUNC 0x00404700 END
+
+// !FUNC 0x00404730 BEGIN
+/* 404730-40478F 0005F */
+// src: reasoned from the spatial query in 418300.
+bool CDSRect::Overlaps(const RECT& other) const {
+    CDSRect overlap = *this;
+    return !overlap.Intersect(other).IsEmpty();
+}
+// !FUNC 0x00404730 END
+
+// !FUNC 0x00433200 BEGIN
+/* 433200-43327A 0007A */
+CDSRect& CDSRect::Union(const CDSRect& other) { STUB_BODY(); return *this; }
+// !FUNC 0x00433200 END
+
+// !FUNC 0x00433280 BEGIN
+/* 433280-4332C8 00048 */
+// src: reasoned from the overlap check at 404756.
+CDSRect& CDSRect::Intersect(const RECT& other) {
+    left = UpperBound(left, other.left);
+    top = UpperBound(top, other.top);
+    right = LowerBound(right, other.right);
+    bottom = LowerBound(bottom, other.bottom);
+    return *this;
+}
+// !FUNC 0x00433280 END

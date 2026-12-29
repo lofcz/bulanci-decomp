@@ -1,0 +1,34 @@
+#ifndef BULANCI_CDS_RECT_H
+#define BULANCI_CDS_RECT_H
+
+#include <globals.h>
+
+class CDSRect : public RECT {
+public:
+	CDSRect() : RECT() {}
+	// !DECL 0x00404700 BEGIN
+	/* 404700 */ CDSRect(const RECT& rect);
+	// !DECL 0x00404700 END
+	CDSRect& operator=(const CDSRect& rect) {
+		left = rect.left;
+		top = rect.top;
+		right = rect.right;
+		bottom = rect.bottom;
+		return *this;
+	}
+	// !DECL 0x00404730 BEGIN
+	/* 404730 */ bool Overlaps(const RECT& other) const;
+	// !DECL 0x00404730 END
+	// !DECL 0x00433200 BEGIN
+	/* 433200 */ CDSRect& Union(const CDSRect& other);
+	// !DECL 0x00433200 END
+	// !DECL 0x00433280 BEGIN
+	/* 433280 */ CDSRect& Intersect(const RECT& other);
+	// !DECL 0x00433280 END
+
+	bool IsEmpty() const { return left >= right || top >= bottom; }
+};
+
+STATIC_ASSERT(sizeof(CDSRect) == sizeof(RECT));
+
+#endif
