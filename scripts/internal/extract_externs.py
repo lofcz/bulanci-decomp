@@ -83,6 +83,10 @@ FOOTER = """\
 
 
 DECLARATIONS = {
+    # Default font resource, empty string and four control colors.
+    "DAT_004ae404": "unsigned int DAT_004ae404",
+    "PTR_DAT_004ae414": "const wchar_t* PTR_DAT_004ae414",
+    "DAT_004ae418": "unsigned int DAT_004ae418[4]",
     # Three numeric string presets selected by the action loop at 416030.
     "PTR_DAT_004aef78": "const char* PTR_DAT_004aef78[3]",
     # Direction-dependent animation resources at 41C654, 41C663 and 41C6BC.
@@ -192,11 +196,9 @@ DECLARATIONS = {
     "DAT_004af90c": "unsigned int DAT_004af90c[6]",
     # Left edges of the four player panels.
     "DAT_004af924": "int DAT_004af924[4]",
-    "DAT_004b826c": "unsigned int DAT_004b826c",
-    # Level-script and script class descriptors, plus the video-source interface ID.
+    # Level-script and script class descriptors.
     "DAT_004b3488": "ClassRegEntry DAT_004b3488",
     "DAT_004b82dc": "ClassRegEntry DAT_004b82dc",
-    "DAT_004b8370": "unsigned int DAT_004b8370",
     # Class ID 1 at 47C726 and interface registries constructed by 42E8F0.
     "DAT_004b7bfc": "ClassRegEntry DAT_004b7bfc",
     "DAT_004b7c20": "CDSClassRegistry DAT_004b7c20",
@@ -315,9 +317,12 @@ def main():
     obj_dir = Path(args.dir)
     out_path = Path(args.out)
     # Older exports treated ATL::_AtlGetThreadACP as a data label.
+    # volumeImages replaces DAT_004aea34.
     # CAdvertising owns registration, CGaming.cpp supplies effectsBank and
     # IDSSubject.cpp supplies subjectInterface.
-    defined = {"LAB_004288eb", "DAT_004b36cc", "DAT_004b3730", "DAT_004b7c30"}
+    # Image and video source IDs live inside their registries at offset 4.
+    defined = {"LAB_004288eb", "DAT_004aea34", "DAT_004b36cc", "DAT_004b3730", "DAT_004b7c30",
+               "DAT_004b826c", "DAT_004b8370"}
     referenced = defaultdict(set)
     for p in sorted(obj_dir.glob("*.obj")):
         for name, sec, sc, _ in parse_obj(p):
