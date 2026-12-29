@@ -129,6 +129,40 @@ class ArchiveTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "CRT mismatch"):
                 crt.verify_all(records=[row])
 
+    def test_writable_initializer_cannot_match_read_only_bytes(self):
+        # This unlinked initializer also occurs in the PE's read-only data.
+        row = dict(va=0x49e2a8, member=r"build\intel\mt_obj\rmtmp.obj",
+                   symbol="__tmpoff", name=".data", section=4, size=8, bindings={})
+        with self.assertRaisesRegex(ValueError, "wrong CRT section permissions"):
+            crt.verify_all(records=[row])
+
+    def test_identical_private_pointers_follow_member_order(self):
+        rows = copy.deepcopy(self.rows)
+        pointers = [r for r in rows if r["symbol"] == "__bad_alloc_Message" and r["size"] == 4]
+        self.assertEqual(len(pointers), 4)
+        # new.obj's copy is already constrained by operator new. These two
+        # private copies are retained even though no code reads them.
+        first = next(r for r in pointers if r["member"].endswith("\\typinfo.obj"))
+        second = next(r for r in pointers if r["member"].endswith("\\typname.obj"))
+        first["va"], second["va"] = second["va"], first["va"]
+        with self.assertRaisesRegex(ValueError, "out of order CRT contribution"):
+            crt.verify_all(records=rows)
+
+    def test_initialized_data_gaps_are_alignment_only(self):
+        pe = crt.PEReader(crt.leaf.reference_image())
+        cursor = 0x4b0e24
+        # Some VC8 assembler members contribute empty 16-aligned .data.
+        for row in sorted(self.rows, key=lambda r: crt.address(r["va"])):
+            if row["name"] != ".data":
+                continue
+            va = crt.address(row["va"])
+            if cursor < va:
+                self.assertLess(va - cursor, 16)
+                self.assertIn(va, ((cursor + 7) & -8, (cursor + 15) & -16))
+                self.assertEqual(pe.read(cursor, va - cursor), bytes(va - cursor))
+            cursor = va + row["size"]
+        self.assertEqual(cursor, 0x4b2134)
+
     def test_alignment_and_associative_parent(self):
         table = next(r for r in self.rows if crt.address(r["va"]) == 0x4ac5f0)
         with self.assertRaisesRegex(ValueError, "misaligned CRT section"):

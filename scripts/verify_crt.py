@@ -110,6 +110,24 @@ def import_names(pe):
     return {slot: name for slot, (_, name) in named_imports(pe).items()}
 
 
+def verify_contribution_order(ordered):
+    """VC8 keeps input order within each named section in this image."""
+    # Use the first ordinary code contribution as an independent ordering
+    # for members that also emit data. Some members contribute only data.
+    code = {}
+    for va, sec, row in ordered:
+        if sec.name == ".text":
+            code.setdefault(row["member"], va)
+    last = {}
+    for _, sec, row in ordered:
+        member = row["member"]
+        if member in code:
+            position = (code[member], sec.index)
+            require(sec.name not in last or last[sec.name] < position,
+                    "out of order CRT contribution " + member)
+            last[sec.name] = position
+
+
 def verify_all(reserved=(), *, records=None):
     """Return unique archived sections. Exclude whole sections touching prior credit."""
     raw = LIBRARY.read_bytes()
@@ -162,7 +180,8 @@ def verify_all(reserved=(), *, records=None):
     prior = sorted((address(r["va"]), r["size"]) for r in reserved)
     cursor = end = excluded = relocations = 0
     sections = []
-    for va, sec, row in sorted(pending, key=lambda p: p[0]):
+    pending.sort(key=lambda p: p[0])
+    for va, sec, row in pending:
         member = row["member"]
         require(va >= end, "overlapping CRT sections")
         end = va + sec.size
@@ -170,6 +189,9 @@ def verify_all(reserved=(), *, records=None):
             require((member, sec.associative) in bases, "missing associative parent")
         code = bool(sec.flags & 0x20)
         require(code == sec.name.startswith(".text"), "invalid code flags")
+        # A writable initializer can also occur verbatim in read-only tables.
+        require(any(lo <= va and end <= hi and (flags ^ sec.flags) & 0xe0000000 == 0
+                    for lo, hi, _, flags in pe.sections), "wrong CRT section permissions")
         data = bytearray(sec.data)
         used = set()
         previous = 0
@@ -205,6 +227,7 @@ def verify_all(reserved=(), *, records=None):
         relocations += len(sec.relocations)
         sections.append(dict(va=va, size=sec.size, symbol=row["symbol"], member=member,
                              symbol_offset=row.get("symbol_offset", 0), kind="code" if code else "data"))
+    verify_contribution_order(pending)
     # Each zero sentinel is placed by a DIR32 in its own initsect.obj caller.
     for _, sec, row in pending:
         if sec.name in RTC_BOUNDARIES:
