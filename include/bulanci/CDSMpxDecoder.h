@@ -3,49 +3,14 @@
 
 #include "CDSMemQueue.h"
 
-class CDSMpxDecoder : public CDSObject {
-public:
-    struct BitCursor {
-        const uchar* byte;
-        ushort cache, remaining;
-    };
-    struct MadStream {
-        const uchar* buffer;
-        const uchar* end;
-        uint skip;
-        int sync;
-        uint freeRate;
-        const uchar* currentFrame;
-        const uchar* nextFrame;
-        BitCursor cursor, ancillary;
-        uint ancillaryBits;
-        uchar* mainData;
-        uint mainDataLength;
-        int options, error;
-    };
-    struct MadFrame {
-        int layer, mode, modeExtension, emphasis;
-        uint bitRate, sampleRate;
-        ushort crcCheck, crcTarget;
-        int flags, privateBits;
-        long durationSeconds;
-        ulong durationFraction;
-        int options;
-        int samples[2][36][32];
-        int (*overlap)[32][18];
-    };
-    struct MadSynth {
-        int filter[2][2][2][16][8];
-        uint phase;
-        uint sampleRate;
-        ushort channels, length;
-        int samples[2][1152];
-    };
+extern "C" {
+#include <synth.h>
+}
 
-private:
-    MadStream stream;
-    MadFrame frame;
-    MadSynth synth;
+class CDSMpxDecoder : public CDSObject {
+    mad_stream stream;
+    mad_frame frame;
+    mad_synth synth;
     longlong startPosition;
     uint bytesRead, dataSize;
     CDSStreamRef input;

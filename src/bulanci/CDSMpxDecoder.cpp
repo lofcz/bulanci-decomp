@@ -4,17 +4,6 @@
 #include "_Globals.h"
 #include <string.h>
 
-extern "C" {
-    void mad_stream_finish(CDSMpxDecoder::MadStream*);
-    void mad_frame_finish(CDSMpxDecoder::MadFrame*);
-    void mad_stream_init(CDSMpxDecoder::MadStream*);
-    void mad_frame_init(CDSMpxDecoder::MadFrame*);
-    void mad_synth_init(CDSMpxDecoder::MadSynth*);
-    void mad_stream_buffer(CDSMpxDecoder::MadStream*, const uchar*, uint);
-    int mad_frame_decode(CDSMpxDecoder::MadFrame*, CDSMpxDecoder::MadStream*);
-    void mad_synth_frame(CDSMpxDecoder::MadSynth*, const CDSMpxDecoder::MadFrame*);
-}
-
 static inline void AssignStream(CDSStreamRef& stream, IDSStream* source) {
     if (stream)
         stream->ReleaseObject();
@@ -61,7 +50,7 @@ void CDSMpxDecoder::ReinitDecoder() {
 // !FUNC 0x004466c0 BEGIN
 /* 4466C0-446770 000B0 */
 bool CDSMpxDecoder::RefillInputBuffer() {
-    int remaining = stream.end - stream.nextFrame;
+    int remaining = stream.bufend - stream.next_frame;
     if (remaining > 0)
         memmove(buffer, buffer + sizeof(buffer) - remaining, remaining);
     uint available = dataSize - bytesRead;
@@ -81,18 +70,18 @@ bool CDSMpxDecoder::RefillInputBuffer() {
 /* 446770-4468A2 00132 */
 bool CDSMpxDecoder::DecodeFrame() {
     while (mad_frame_decode(&frame, &stream) == -1) {
-        if (stream.error == 1 && !RefillInputBuffer())
+        if (stream.error == MAD_ERROR_BUFLEN && !RefillInputBuffer())
             return false;
     }
     if (!channels) {
-        channels = frame.mode ? 2 : 1;
-        sampleRate = frame.sampleRate;
+        channels = MAD_NCHANNELS(&frame.header);
+        sampleRate = frame.header.samplerate;
     }
     mad_synth_frame(&synth, &frame);
-    int count = synth.length;
-    const int* left = synth.samples[0];
-    const int* right = synth.samples[1];
-    if (synth.channels == 2) {
+    int count = synth.pcm.length;
+    const mad_fixed_t* left = synth.pcm.samples[0];
+    const mad_fixed_t* right = synth.pcm.samples[1];
+    if (synth.pcm.channels == 2) {
         while (count--) {
             int sample = CDSMpx::QuantizeSample(*left++);
             output.Write(&sample, sizeof(short));
