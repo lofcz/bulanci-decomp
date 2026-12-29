@@ -10,11 +10,21 @@ class CDSBmpImage : public CDSObject, public IDSImage, public IDSReferenced,
 public:
 	virtual CDSObject* GetOwner();
 	virtual void ReleaseObject();
-	virtual void Deserialize(IDSStream* stream);
-	virtual void Serialize(IDSStream* stream);
+	// !DECL 0x004320c0 BEGIN
+	/* 4320C0 */ virtual void Deserialize(IDSStream* stream);
+	// !DECL 0x004320c0 END
+	// !DECL 0x00432440 BEGIN
+	/* 432440 */ virtual void Serialize(IDSStream* stream);
+	// !DECL 0x00432440 END
 
 	struct RowScratch {
 		uchar* data;
+		RowScratch() : data(0) {}
+		~RowScratch();
+	private:
+		RowScratch(const RowScratch&);
+		RowScratch& operator=(const RowScratch&);
+	public:
 		// !DECL 0x00425130 BEGIN
 		/* 425130 */ void Allocate(size_t size);
 		// !DECL 0x00425130 END
