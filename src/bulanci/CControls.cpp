@@ -170,7 +170,7 @@ CRadio::CRadio(CDSImage::Point location) {
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Middle;
     style.SetSpacing(2, 0);
-    font.Reset(static_cast<CDSFont*>(catalog->GetResource(defaultFontId, 0)));
+    font.Reset(catalog->GetResourceAs<CDSFont>(defaultFontId));
     for (int i = 0; i < ImageCount; ++i)
         images[i].AssignResource(catalog->GetResource(radioImageKeys[i], 0));
     hovered = pressed = selected = NoOption;
@@ -295,7 +295,7 @@ CStaticText::CStaticText(CDSImage::Point origin, CDsString text, uint charSpacin
     style.charSpacing = charSpacing;
     style.lineSpacing = 0;
     label = text;
-    font.Reset(static_cast<CDSFont*>(dsApp->resources->GetResource(fontId, 0)));
+    font.Reset(dsApp->resources->GetResourceAs<CDSFont>(fontId));
     bounds.SetOrigin(origin);
     font->LayOutAndRender(DisplayText(label), &bounds, 0, layout);
     useGlyphColors = false;
@@ -311,7 +311,7 @@ CStaticText::CStaticText(ViewRect area, CDsString text, int charSpacing, int opt
     style.colors = colors;
     style.SetSpacing(charSpacing, 0);
     label = text;
-    font.Reset(static_cast<CDSFont*>(dsApp->resources->GetResource(fontId, 0)));
+    font.Reset(dsApp->resources->GetResourceAs<CDSFont>(fontId));
     area.CopyTo(bounds);
     useGlyphColors = false;
     SetColors(defaultTextColors, StyleColorCount);
@@ -503,7 +503,7 @@ CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId,
         ids = buttonImageKeys;
     for (int i = 0; i < ImageCount; ++i)
         images[i].AssignResource(catalog->GetResource(ids[i], 0));
-    font.Reset(static_cast<CDSFont*>(catalog->GetResource(CStaticText::ButtonFont, 0)));
+    font.Reset(catalog->GetResourceAs<CDSFont>(CStaticText::ButtonFont));
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle;
     style.SetSpacing(1, 0);
@@ -1036,7 +1036,7 @@ void* __cdecl CListBox::Create() {
 
 CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     : CListViewer(bounds, CDSImage::Point(itemWidth, RowHeight), layoutFlags) {
-    font.Reset(static_cast<CDSFont*>(dsApp->resources->GetResource(CStaticText::DefaultFont, 0)));
+    font.Reset(dsApp->resources->GetResourceAs<CDSFont>(CStaticText::DefaultFont));
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Middle;
     style.SetSpacing(1, 0);
@@ -1159,7 +1159,7 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint 
     : caretBounds(0, 0, 0, 0) {
     typedef CDSFont::TextStyle TextStyle;
     flags &= TextStyle::Horizontal | TextStyle::Monospace;
-    font.Reset(static_cast<CDSFont*>(dsApp->resources->GetResource(fontId, 0)));
+    font.Reset(dsApp->resources->GetResourceAs<CDSFont>(fontId));
     style.SetSpacing(charSpacing, 0);
     style.flags = flags | TextStyle::Fit | TextStyle::Middle;
     style.color = CDSFont::TextStyle::UseGlyphColors;
