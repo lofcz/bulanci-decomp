@@ -10,6 +10,8 @@
 extern "C" __declspec(dllimport) HRESULT __stdcall CoCreateInstance(const void* classId, void* outer, DWORD context, const void* iid, void** object);
 
 extern "C" {
+    extern const struct _GUID CLSID_DirectSound;
+    extern const struct _GUID IID_IDirectSound;
     __declspec(dllimport) DWORD __stdcall WaitForSingleObject(HANDLE handle, DWORD timeout);
     __declspec(dllimport) HANDLE __stdcall CreateEventW(void*, BOOL, BOOL, const wchar_t*);
     __declspec(dllimport) BOOL __stdcall SetEvent(HANDLE event);
@@ -151,7 +153,7 @@ void CDSDirectSound::InitPrimary(HWND window, ushort channelCount, uint rate, us
     bitsPerSample = bits;
     channels = channelCount;
     bufferSize = 0;
-    if (CoCreateInstance(&DAT_00486ce0, 0, 23, &DAT_00486cd0, reinterpret_cast<void**>(&device)) < 0 ||
+    if (CoCreateInstance(&CLSID_DirectSound, 0, 23, &IID_IDirectSound, reinterpret_cast<void**>(&device)) < 0 ||
         device->Initialize(0) < 0) {
         if (device)
             device->Release();

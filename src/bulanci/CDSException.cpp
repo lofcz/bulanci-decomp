@@ -1,10 +1,10 @@
 #include "CDSException.h"
 #include "CDSClassRegistry.h"
+#include "CDSStaticTexts.h"
 #include "CDSApiException.h"
 #include "CDSSimpleException.h"
 
 extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
-extern "C" const wchar_t* const* exceptionMessages;
 
 // !FUNC 0x0047d2b0 BEGIN
 ClassRegEntry DAT_004b81c0(0x4, &DAT_004b7bfc, 0);
@@ -58,7 +58,7 @@ CDSException::CDSException(uint code, uint index, uchar release) {
 /* 434B80-434BC9 00049 */
 const wchar_t* CDSException::CDSException_GetMessageW() {
     if (!cachedMessage) {
-        const wchar_t* format = exceptionMessages[messageIndex];
+        const wchar_t* format = gameTexts[messageIndex];
         if (format) {
             cachedMessage = FormatMessage(format);
         } else {
