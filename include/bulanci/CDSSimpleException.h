@@ -11,11 +11,6 @@ class CDSSimpleException : public CDSException {
 public:
     enum { ClassId = 6 };
 
-    enum Message {
-        CannotGrow = GameText::CannotAddItem,
-        CannotRegister = GameText::RegistrationFailed
-    };
-
     virtual CDSObject* GetOwner() { return this; }
     static void* CreateObject();
     virtual ClassRegEntry* GetObjectClassTable();
