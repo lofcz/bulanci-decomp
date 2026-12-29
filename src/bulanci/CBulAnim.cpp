@@ -29,11 +29,6 @@ uchar* CBulAnim::GetTypeInfo_Sub78() {
 }
 // !FUNC 0x0040b830 END
 
-// !FUNC 0x0040b840 BEGIN
-/* 40B840-40B848 00008 */
-uchar CBulAnim::CBulAnim_PrimaryTick_thunk(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0040b840 END
-
 // !FUNC 0x0040b850 BEGIN
 /* 40B850-40B86C 0001C */
 uchar CBulAnim::PrimaryRender_thunk(char param_1) { STUB_BODY(); return 0; }

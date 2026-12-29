@@ -20,9 +20,6 @@ public:
 	// !DECL 0x0040b830 BEGIN
 	/* 40B830 */ uchar* GetTypeInfo_Sub78();
 	// !DECL 0x0040b830 END
-	// !DECL 0x0040b840 BEGIN
-	/* 40B840 */ uchar CBulAnim_PrimaryTick_thunk(int param_1);
-	// !DECL 0x0040b840 END
 	// !DECL 0x0040b850 BEGIN
 	/* 40B850 */ uchar PrimaryRender_thunk(char param_1);
 	// !DECL 0x0040b850 END
