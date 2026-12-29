@@ -98,8 +98,7 @@ CIcon::CIcon(CDSImage::Point origin, ushort message, const uint* resources) {
     command = message;
     CDSApp::ResourceProvider* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
     for (int i = 0; i < 3; ++i) {
-        CDSRegisteredObject* object = reinterpret_cast<CDSRegisteredObject*>(
-            catalog->Load(reinterpret_cast<void*>(resources[i]), 0));
+        CDSRegisteredObject* object = catalog->GetResource(resources[i], 0);
         if (states[i].image)
             states[i].image->Release();
         if (object)

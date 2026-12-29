@@ -20,7 +20,7 @@ void CHelpDlg::LoadHelpPage(int requested) {
     if (requested != -1) {
         page = requested;
         CDSApp::ResourceProvider* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
-        script = static_cast<CHelpScript*>(resources->Load(pages[page], 0));
+        script = reinterpret_cast<CHelpScript*>(resources->GetResource(reinterpret_cast<uint>(pages[page]), 0));
         script->Detach();
 
         pageView = new CHelpView;
