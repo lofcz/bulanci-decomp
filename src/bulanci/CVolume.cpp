@@ -25,6 +25,10 @@ char** CVolume::GetObjectClassTable() {
 // !FUNC 0x0040be70 END
 
 // !FUNC 0x0040e1b0 BEGIN
+CVolume::CVolume(const ViewRect& bounds, const uint* resources)
+    : CScrollBar(bounds, resources) {
+    options |= 1;
+}
 // !FUNC 0x0040e1b0 END
 
 // !FUNC 0x0040e230 BEGIN
