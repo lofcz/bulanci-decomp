@@ -19,11 +19,26 @@ inline void CDSDsmFile::SetSource(IDSStream* stream) {
 ClassRegEntry dsmClass(0x4c, reinterpret_cast<ClassRegEntry*>(&DAT_004b7bfc), CDSDsmFile::CreateObject);
 // !FUNC 0x0047c300 END
 
+// !FUNC 0x0047e4c0 BEGIN
+/* 47E4C0-47E4C1 00001 */
+// Compiler-generated exit callback for dsmClass.
+// !FUNC 0x0047e4c0 END
+
 // !FUNC 0x0047c330 BEGIN
 /* 47C330-47C355 00025 */
 CDSInterfaceLink dsmVideoSource(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b836c),
     CastClassInterface<CDSDsmFile, IDSVideoSource>);
 // !FUNC 0x0047c330 END
+
+// !FUNC 0x0047e4d0 BEGIN
+/* 47E4D0-47E4D1 00001 */
+// Compiler-generated exit callback for dsmVideoSource.
+// !FUNC 0x0047e4d0 END
+
+// !FUNC 0x0042fd30 BEGIN
+/* 42FD30-42FD3F 0000F */
+// CastClassInterface specialization for IDSVideoSource.
+// !FUNC 0x0042fd30 END
 
 // !FUNC 0x0047c360 BEGIN
 /* 47C360-47C385 00025 */
@@ -31,11 +46,31 @@ CDSInterfaceLink dsmAudioSource(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&
     CastClassInterface<CDSDsmFile, IDSAudioSource>);
 // !FUNC 0x0047c360 END
 
+// !FUNC 0x0047e4e0 BEGIN
+/* 47E4E0-47E4E1 00001 */
+// Compiler-generated exit callback for dsmAudioSource.
+// !FUNC 0x0047e4e0 END
+
+// !FUNC 0x00432720 BEGIN
+/* 432720-43272F 0000F */
+// CastClassInterface specialization for IDSAudioSource.
+// !FUNC 0x00432720 END
+
 // !FUNC 0x0047c390 BEGIN
 /* 47C390-47C3B5 00025 */
 CDSInterfaceLink dsmReferenced(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7c20),
     CastClassInterface<CDSDsmFile, IDSReferenced>);
 // !FUNC 0x0047c390 END
+
+// !FUNC 0x0047e4f0 BEGIN
+/* 47E4F0-47E4F1 00001 */
+// Compiler-generated exit callback for dsmReferenced.
+// !FUNC 0x0047e4f0 END
+
+// !FUNC 0x00428980 BEGIN
+/* 428980-42898F 0000F */
+// CastClassInterface specialization for IDSReferenced.
+// !FUNC 0x00428980 END
 
 // !FUNC 0x0047c3c0 BEGIN
 /* 47C3C0-47C3E5 00025 */
@@ -43,11 +78,31 @@ CDSInterfaceLink dsmStreamable(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&D
     CastClassInterface<CDSDsmFile, IDSStreamable>);
 // !FUNC 0x0047c3c0 END
 
+// !FUNC 0x0047e500 BEGIN
+/* 47E500-47E501 00001 */
+// Compiler-generated exit callback for dsmStreamable.
+// !FUNC 0x0047e500 END
+
+// !FUNC 0x00428990 BEGIN
+/* 428990-42899F 0000F */
+// CastClassInterface specialization for IDSStreamable.
+// !FUNC 0x00428990 END
+
 // !FUNC 0x0047c3f0 BEGIN
 /* 47C3F0-47C415 00025 */
 CDSInterfaceLink dsmResource(&dsmClass, reinterpret_cast<CDSClassRegistry*>(&DAT_004b7f04),
     CastClassInterface<CDSDsmFile, IDSResource>);
 // !FUNC 0x0047c3f0 END
+
+// !FUNC 0x0047e510 BEGIN
+/* 47E510-47E511 00001 */
+// Compiler-generated exit callback for dsmResource.
+// !FUNC 0x0047e510 END
+
+// !FUNC 0x00432ea0 BEGIN
+/* 432EA0-432EAF 0000F */
+// CastClassInterface specialization for IDSResource.
+// !FUNC 0x00432ea0 END
 
 // !FUNC 0x00428ad0 BEGIN
 /* 428AD0-428C3D 0016D */

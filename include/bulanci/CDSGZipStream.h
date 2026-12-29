@@ -3,35 +3,22 @@
 
 #include "CDSFilterStream.h"
 #include "CDSGZipStreamData.h"
+#include "CDSHeapBuffer.h"
 
 class CDSGZipStream : public CDSObject::VirtualBase, public IDSReferenced, public IDSStream, public IDSClonable {
-    template<class T> struct Ref {
-        T* ptr;
-        Ref(): ptr(0) {}
-        static void Release(IDSStream* stream) { stream->Release(); }
-        static void Release(CDSGZipStreamData* data) { data->ReleaseObject(); }
-        ~Ref() { if (ptr) Release(ptr); }
-        void Reset();
-    };
-    struct Buffer {
-        uchar* ptr;
-        Buffer(): ptr(0) {}
-        ~Buffer();
-        void Reset();
-    };
-
     enum { BlockSize = 32768, CompressedCapacity = BlockSize * 5 / 4 + 12 };
     longlong baseOffset;
-    Ref<IDSStream> stream;
-    Ref<CDSGZipStreamData> data;
-    Buffer buffer;
-    Buffer compressed;
+    CDSStreamRef stream;
+    CDSStreamReference<CDSGZipStreamData> data;
+    CDSHeapBuffer buffer;
+    CDSHeapBuffer compressed;
     uint blockIndex;
     uint position;
     uint length;
     longlong blockOffset;
 
 public:
+    CDSGZipStream() {}
     virtual void ReleaseObject();
     virtual CDSObject* GetOwner();
     // !DECL 0x00409030 BEGIN
@@ -73,9 +60,18 @@ public:
     // !DECL 0x004354a0 BEGIN
     /* 4354A0 */ void CloseInt();
     // !DECL 0x004354a0 END
+    // !DECL 0x00435620 BEGIN
+    /* 435620 */ static void* CreateObject();
+    // !DECL 0x00435620 END
     // !DECL 0x00435670 BEGIN
     /* 435670 */ void AllocateBuffers();
     // !DECL 0x00435670 END
+    // !DECL 0x004356e0 BEGIN
+    /* 4356E0 */ void Open(IDSStream* source, bool writing);
+    // !DECL 0x004356e0 END
+    // !DECL 0x00435960 BEGIN
+    /* 435960 */ CDSGZipStream(IDSStream* source, bool writing);
+    // !DECL 0x00435960 END
     // !DECL 0x00435a20 BEGIN
     /* 435A20 */ void InitClone(CDSGZipStream* other);
     // !DECL 0x00435a20 END
