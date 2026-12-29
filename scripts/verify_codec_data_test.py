@@ -17,7 +17,7 @@ class CodecDataTest(unittest.TestCase):
         self.assertEqual(self.report["summary"]["excluded"], 0)
         self.assertEqual(len(self.rows), len(self.report["sections"]))
         self.assertEqual(sum(r["size"] for r in self.rows), self.report["data_bytes"])
-        self.assertEqual(self.report["summary"]["relocations"], 72)
+        self.assertEqual(self.report["summary"]["relocations"], 88)
 
     def test_missing_data_only_units(self):
         absent = {"third_party/libmad-0.15.1b/huffman.c", "third_party/libmad-0.15.1b/layer12.c"}
@@ -33,6 +33,19 @@ class CodecDataTest(unittest.TestCase):
         self.assertEqual(self.report["data_bytes"] - result["data_bytes"], 67288)
         self.assertEqual(self.report["summary"]["relocations"] -
                          result["summary"]["relocations"], 27)
+
+    def test_reserved_codec_sections_do_not_get_second_credit(self):
+        result = codec.verify_all(self.objects, reserved=self.report["sections"])
+        self.assertEqual(result["summary"]["excluded"], len(self.rows))
+        self.assertEqual(result["summary"]["relocations"], 0)
+        self.assertEqual(result["data_bytes"], 0)
+
+    def test_relocated_string_pool_reference(self):
+        row = copy.deepcopy(next(r for r in self.rows if r["symbol"] == "_z_errmsg"))
+        symbol = next(iter(row["bindings"]))
+        row["bindings"][symbol] = "0x0048971a"
+        with self.assertRaisesRegex(ValueError, "invalid codec data target"):
+            codec.verify_all(self.objects, records=[row])
 
     def test_repeated_literals_need_correct_callers(self):
         rows = copy.deepcopy(self.rows)

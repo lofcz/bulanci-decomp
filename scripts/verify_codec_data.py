@@ -1,4 +1,4 @@
-"""Verify complete read-only VC8 codec sections from freshly compiled objects.
+"""Verify complete initialized VC8 codec data sections from compiled objects.
 
 The caller supplies objects keyed by repository-relative vendor source path.
 Existing function bindings distinguish identical tables in different units.
@@ -66,9 +66,9 @@ def verify_all(objects, reserved=(), *, records=None):
         if source not in units:
             units[source] = parse(objects[source])
         sec = units[source].sections.get(index)
-        require(sec and sec.name == ".rdata" and sec.size == len(sec.data) == size
-                and not (sec.flags & 0xa0000000), "invalid codec read-only section")
-        require(any(a <= va and end <= b and not flags & 0xa0000000
+        require(sec and sec.name in (".rdata", ".data") and sec.size == len(sec.data) == size
+                and sec.flags & 0x40 and not sec.flags & 0x20000000, "invalid codec data section")
+        require(any(a <= va and end <= b and (flags & 0xa0000000) == (sec.flags & 0xa0000000)
                     for a, b, _, flags in pe.sections), "invalid codec PE range")
         require(any(t.name == row["symbol"] and t.name != sec.name and not t.value
                     for t in sec.symbols), "missing codec symbol")
@@ -97,7 +97,15 @@ def verify_all(objects, reserved=(), *, records=None):
                 require(sym.name in bindings, "missing codec binding " + sym.name)
                 used.add(sym.name)
                 target = address(bindings[sym.name])
-                pe.read(target, 1, True)
+                target_section = units[source].sections.get(sym.section)
+                code = target_section is None or bool(target_section.flags & 0x20)
+                pe.read(target, 1, code)
+                if not code:
+                    # Several zlib tables reference a distinct section in the
+                    # same object, including strings pooled by the linker.
+                    require(not target_section.relocations and target_section.data and
+                            pe.read(target - sym.value, target_section.size) == target_section.data,
+                            "invalid codec data target " + sym.name)
             leaf.relocate(data, va, rel.offset, rel.type, target)
         require(used == set(bindings), "unused codec binding")
         require(data == pe.read(va, size), f"codec mismatch at {va:#x} in {source}")
