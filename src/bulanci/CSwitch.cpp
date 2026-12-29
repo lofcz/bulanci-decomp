@@ -4,20 +4,13 @@
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
 #include "CDSClassRegistry.h"
-
-namespace {
-    struct AnimationRef {
-        CDSFlxFile* value;
-        ~AnimationRef() { if (value) value->ReleaseObject(); }
-    };
-}
+#include "GameEvent.h"
 
 // !FUNC 0x0047c140 BEGIN
-ClassRegEntry switchClass(0x7d3, &DAT_004b830c, CSwitch::CreateObject);
+ClassRegEntry switchClass(CSwitch::ClassId, &DAT_004b830c, CSwitch::CreateObject);
 // !FUNC 0x0047c140 END
 
 // !FUNC 0x0047e420 BEGIN
-// VC8 generates the cleanup for switchClass.
 // !FUNC 0x0047e420 END
 
 // !FUNC 0x00423950 BEGIN
@@ -27,16 +20,14 @@ CSwitch::~CSwitch() {
 // !FUNC 0x00423950 END
 
 // !FUNC 0x004239e0 BEGIN
-/* 4239E0-4239E6 00006 */
 ClassRegEntry* CSwitch::GetObjectClassTable() {
     return &switchClass;
 }
 // !FUNC 0x004239e0 END
 
 // !FUNC 0x004239f0 BEGIN
-/* 4239F0-423A00 00010 */
 void CSwitch::OnMouseDown(const int*, ushort buttons) {
-    if (buttons == 1)
+    if (buttons == MK_LBUTTON)
         ClaimModalFocusOnPress();
 }
 // !FUNC 0x004239f0 END
@@ -57,23 +48,21 @@ void CSwitch::OnMouseDown(const int*, ushort buttons) {
 // !FUNC 0x00423b30 END
 
 // !FUNC 0x00423ef0 BEGIN
-/* 423EF0-423F1F 0002F */
 void CSwitch::CSwitch_PlayIdleTrack() {
-    if (player.Scheduler_GetEventSlot(0)->flags & IDSUpdated::EventSlot::Suspended) {
-        player.SetCurrentTrack(1, 1);
-        player.TM_Play(0);
+    if (player.IsSuspended()) {
+        player.SetCurrentTrack(IdleTrack, true);
+        player.TM_Play(false);
     }
 }
 // !FUNC 0x00423ef0 END
 
 // !FUNC 0x00423f20 BEGIN
-/* 423F20-423F6E 0004E */
 void CSwitch::PlayHoverTrack() {
-    if (player.Scheduler_GetEventSlot(0)->flags & IDSUpdated::EventSlot::Suspended) {
-        player.SetCurrentTrack(0, 1);
-        player.TM_Play(0);
-        CDSAudioPlayer::PlayAndRelease(
-            CDSAudioBank::TriggerBankSample(1, 0, 0, 0, 0, true), false);
+    if (player.IsSuspended()) {
+        player.SetCurrentTrack(HoverTrack, true);
+        player.TM_Play(false);
+        CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
+            CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::SwitchSample, 0, 0, true), false);
     }
 }
 // !FUNC 0x00423f20 END
@@ -83,40 +72,39 @@ CSwitch::CSwitch() {}
 // !FUNC 0x004244a0 END
 
 // !FUNC 0x00424cf0 BEGIN
-/* 424CF0-424D01 00011 */
 void CSwitch::OnMouseEnter(const int*) {
-    if (!pressed)
+    if (!selected)
         PlayHoverTrack();
 }
 // !FUNC 0x00424cf0 END
 
 // !FUNC 0x00424d10 BEGIN
-/* 424D10-424D21 00011 */
 void CSwitch::OnMouseLeave(const int*) {
-    if (!pressed)
+    if (!selected)
         CSwitch_PlayIdleTrack();
 }
 // !FUNC 0x00424d10 END
 
 // !FUNC 0x00424d30 BEGIN
 void CSwitch::Click() {
-    if (pressed || (viewFlags & (Visible | Disabled)) != Visible)
+    if (selected || (viewFlags & (Visible | Disabled)) != Visible)
         return;
-    if ((player.CurrentFrame() == 1 && player.CurrentTrack() == 0) || player.CurrentTrack() == 1)
+    if ((player.CurrentFrame() == 1 && player.CurrentTrack() == HoverTrack) ||
+        player.CurrentTrack() == IdleTrack)
         PlayHoverTrack();
-    pressed = 1;
-    SendEventIfPresent(parent, 0x400, 0xc8, reinterpret_cast<uint>(this), 0);
-    SendEventIfPresent(parent, 0x100, command, 0, 0);
+    selected = true;
+    SendEventIfPresent(parent, CDSEventRecord::Broadcast, GameEvent::SwitchPressed,
+                       reinterpret_cast<uint>(this), 0);
+    SendEventIfPresent(parent, CDSEventRecord::Command, command, 0, 0);
 }
 // !FUNC 0x00424d30 END
 
 // !FUNC 0x00424dc0 BEGIN
-/* 424DC0-424E09 00049 */
 void CSwitch::OnEvent(ushort message, uint first, uint second) {
     CDSView::OnEvent(message, first, second);
     CSwitch* sender = reinterpret_cast<CSwitch*>(first);
-    if (message == 0xc8 && sender != this && sender->group == group && pressed) {
-        pressed = 0;
+    if (message == GameEvent::SwitchPressed && sender != this && sender->group == group && selected) {
+        selected = false;
         CSwitch_PlayIdleTrack();
     }
 }
@@ -124,12 +112,12 @@ void CSwitch::OnEvent(ushort message, uint first, uint second) {
 
 // !FUNC 0x00424e10 BEGIN
 void CSwitch::OnFrameTime(CDSImage::Raster*, ushort time) {
-    if (time == 0xffff) {
+    if (time == ODSImage::EndOfTrack) {
         CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
-        if (player.CurrentTrack() == 0) {
-            if (!HitTest(app->mousePosition) && !pressed)
+        if (player.CurrentTrack() == HoverTrack) {
+            if (!HitTest(app->mousePosition) && !selected)
                 CSwitch_PlayIdleTrack();
-        } else if (HitTest(app->mousePosition) || pressed) {
+        } else if (HitTest(app->mousePosition) || selected) {
             PlayHoverTrack();
         }
     }
@@ -144,7 +132,7 @@ void* __cdecl CSwitch::CreateObject() {
 
 // !FUNC 0x00425260 BEGIN
 void CSwitch::OnMouseUp(const int*, ushort buttons) {
-    if (buttons & 1) {
+    if (buttons & MK_LBUTTON) {
         CDSView_OnMouseUpModalInputRefresh();
         const int* cursor = static_cast<CDSApp*>(DAT_004b3b88)->mousePosition;
         if (HitTest(cursor))
@@ -154,21 +142,21 @@ void CSwitch::OnMouseUp(const int*, ushort buttons) {
 // !FUNC 0x00425260 END
 
 // !FUNC 0x00424bc0 BEGIN
-/* 424BC0-424CED 0012D */
 CSwitch::CSwitch(int x, int y, uchar groupId, ushort commandId) {
-    bounds.left = x;
-    bounds.top = y;
-    uint tracks[] = {0x100d4, 0x100d5};
-    for (int i = 0; i < 2; ++i) {
-        AnimationRef animation = {reinterpret_cast<CDSFlxFile*>(
-            static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(tracks[i], 0))};
-        animation.value->CloseStream();
-        player.AddTrackSource(static_cast<IDSVideoSource*>(animation.value));
+    bounds.SetOrigin(x, y);
+    const uint tracks[TrackCount] = {HoverAnimation, IdleAnimation};
+    for (int i = 0; i < TrackCount; ++i) {
+        IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+        CDSStreamReference<CDSFlxFile> animation(
+            static_cast<CDSFlxFile*>(resources->GetResource(tracks[i], 0)));
+        animation->CloseStream();
+        player.AddTrackSource(animation);
     }
-    player.SetCurrentTrack(0, 1);
+    player.SetCurrentTrack(HoverTrack, true);
     SetImage(player.GetFrame());
-    EnableEvents(0x238);
-    pressed = 0;
+    EnableEvents(CDSEventRecord::MouseMove | CDSEventRecord::MouseDown |
+                 CDSEventRecord::MouseUp | CDSEventRecord::Notify);
+    selected = false;
     command = commandId;
     group = groupId;
 }
