@@ -28,4 +28,4 @@ public:
     virtual void Preload();
 };
 
-STATIC_ASSERT(sizeof(CDSMpx) == 0x38);
+C_ASSERT(sizeof(CDSMpx) == 0x38);

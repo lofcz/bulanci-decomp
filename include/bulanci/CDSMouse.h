@@ -20,4 +20,4 @@ public:
 
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CDSMouse) == 0x0c);
+C_ASSERT(sizeof(CDSMouse) == 0x0c);

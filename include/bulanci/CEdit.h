@@ -49,4 +49,4 @@ public:
     virtual void LoadViewData(const void* data);
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CEdit) == 0xb8);
+C_ASSERT(sizeof(CEdit) == 0xb8);

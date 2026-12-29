@@ -43,4 +43,4 @@ public:
     virtual CDsString GetStreamName();
 };
 
-STATIC_ASSERT(sizeof(CDSQueueStream) == 0x24);
+C_ASSERT(sizeof(CDSQueueStream) == 0x24);

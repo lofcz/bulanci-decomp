@@ -19,7 +19,7 @@ public:
     void Detach();
 };
 
-STATIC_ASSERT(sizeof(IDSResource) == 8);
+C_ASSERT(sizeof(IDSResource) == 8);
 
 class IDSStorage;
 
@@ -53,4 +53,4 @@ public:
     static void* CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CDSResInfo) == 0x18);
+C_ASSERT(sizeof(CDSResInfo) == 0x18);

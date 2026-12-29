@@ -29,4 +29,4 @@ public:
     void Assign(const CDSPtrSlotVec& source);
 };
 
-STATIC_ASSERT(sizeof(CDSPtrSlotVec) == 8);
+C_ASSERT(sizeof(CDSPtrSlotVec) == 8);

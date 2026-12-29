@@ -27,4 +27,4 @@ public:
     int Add(CDsString guid, Compare compare, bool allowDuplicates);
 };
 
-STATIC_ASSERT(sizeof(CLevelGuidList) == 16);
+C_ASSERT(sizeof(CLevelGuidList) == 16);

@@ -24,4 +24,4 @@ public:
     static void* __cdecl CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CListBox) == 0xe4);
+C_ASSERT(sizeof(CListBox) == 0xe4);

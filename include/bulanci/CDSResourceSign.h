@@ -30,4 +30,4 @@ public:
     static void* CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CDSResourceSign) == 0x28);
+C_ASSERT(sizeof(CDSResourceSign) == 0x28);

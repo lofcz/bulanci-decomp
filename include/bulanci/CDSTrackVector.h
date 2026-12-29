@@ -38,4 +38,4 @@ public:
 
     int Add(const TrackEntry& entry, Compare compare, bool allowDuplicates);
 };
-STATIC_ASSERT(sizeof(CDSTrackVector) == 16);
+C_ASSERT(sizeof(CDSTrackVector) == 16);

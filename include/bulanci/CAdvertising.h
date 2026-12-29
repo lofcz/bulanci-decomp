@@ -26,4 +26,4 @@ public:
 
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CAdvertising) == 0x90);
+C_ASSERT(sizeof(CAdvertising) == 0x90);

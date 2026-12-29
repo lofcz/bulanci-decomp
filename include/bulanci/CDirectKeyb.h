@@ -25,4 +25,4 @@ public:
     void Poll();
     KeyEdge GetKeyEdge(uchar scanCode);
 };
-STATIC_ASSERT(sizeof(CDirectKeyb) == 0x20c);
+C_ASSERT(sizeof(CDirectKeyb) == 0x20c);

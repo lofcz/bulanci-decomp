@@ -22,4 +22,4 @@ public:
     static void* __cdecl CreateObject();
     void BindAnimation();
 };
-STATIC_ASSERT(sizeof(CDeath2) == 0xfc);
+C_ASSERT(sizeof(CDeath2) == 0xfc);

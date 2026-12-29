@@ -57,4 +57,4 @@ public:
         Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
     }
 };
-STATIC_ASSERT(sizeof(CDSDirectPlay) == 0x8c);
+C_ASSERT(sizeof(CDSDirectPlay) == 0x8c);

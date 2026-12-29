@@ -26,4 +26,4 @@ public:
 
     explicit CScore(CGame* game);
 };
-STATIC_ASSERT(sizeof(CScore) == 0x74);
+C_ASSERT(sizeof(CScore) == 0x74);

@@ -63,4 +63,4 @@ public:
     virtual void SetSize(longlong);
 };
 
-STATIC_ASSERT(sizeof(CDSGZipStream) == 0x48);
+C_ASSERT(sizeof(CDSGZipStream) == 0x48);

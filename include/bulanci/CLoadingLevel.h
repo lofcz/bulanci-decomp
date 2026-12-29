@@ -14,4 +14,4 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CLoadingLevel) == 0x74);
+C_ASSERT(sizeof(CLoadingLevel) == 0x74);

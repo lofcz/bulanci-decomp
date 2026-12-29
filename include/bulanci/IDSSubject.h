@@ -15,4 +15,4 @@ public:
     void BroadcastEvent(ushort message, uint first, uint second, IDSEventHandler* exclude);
 };
 
-STATIC_ASSERT(sizeof(IDSSubject) == 0x14);
+C_ASSERT(sizeof(IDSSubject) == 0x14);

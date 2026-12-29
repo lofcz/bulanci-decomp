@@ -67,4 +67,4 @@ public:
 
     CMenu(uint initialTab, bool reopenSession, bool afterSplash);
 };
-STATIC_ASSERT(sizeof(CMenu) == 0xe4);
+C_ASSERT(sizeof(CMenu) == 0xe4);

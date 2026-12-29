@@ -104,4 +104,4 @@ private:
     int volumePercent;
 };
 
-STATIC_ASSERT(sizeof(CDSAudioPlayer) == 0x58);
+C_ASSERT(sizeof(CDSAudioPlayer) == 0x58);

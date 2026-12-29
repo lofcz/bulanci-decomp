@@ -40,4 +40,4 @@ public:
     static void* __cdecl CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CDSMemQueue) == 0x20);
+C_ASSERT(sizeof(CDSMemQueue) == 0x20);

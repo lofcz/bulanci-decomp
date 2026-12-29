@@ -42,4 +42,4 @@ public:
     virtual void OnShow(bool shown);
 };
 
-STATIC_ASSERT(sizeof(CPanel) == 0xfc);
+C_ASSERT(sizeof(CPanel) == 0xfc);

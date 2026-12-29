@@ -4,7 +4,7 @@
 #include "CDSObject.h"
 #include "CDSImage.h"
 
-STATIC_ASSERT(sizeof(DDSURFACEDESC) == 0x6c);
+C_ASSERT(sizeof(DDSURFACEDESC) == 0x6c);
 
 class CDSBackBuffer : public CDSObject, public IDSImage {
     static CDSInterfaceLink imageLink;
@@ -28,4 +28,4 @@ public:
 
     virtual ~CDSBackBuffer();
 };
-STATIC_ASSERT(sizeof(CDSBackBuffer) == 0x50);
+C_ASSERT(sizeof(CDSBackBuffer) == 0x50);

@@ -42,4 +42,4 @@ public:
     virtual CDsString GetStreamName();
 };
 
-STATIC_ASSERT(sizeof(CDSSafeStream) == 0x48);
+C_ASSERT(sizeof(CDSSafeStream) == 0x48);

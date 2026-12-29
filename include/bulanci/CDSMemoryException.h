@@ -18,4 +18,4 @@ public:
     CDSMemoryException() throw();
     virtual ClassRegEntry* GetObjectClassTable();
 };
-STATIC_ASSERT(sizeof(CDSMemoryException) == 0x240);
+C_ASSERT(sizeof(CDSMemoryException) == 0x240);

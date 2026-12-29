@@ -63,6 +63,6 @@ public:
     void StopAllAndReleaseCom();
 };
 
-STATIC_ASSERT(sizeof(WAVEFORMATEX) == 18);
-STATIC_ASSERT(sizeof(DSBUFFERDESC) == 20);
-STATIC_ASSERT(sizeof(CDSDirectSound) == 0x54);
+C_ASSERT(sizeof(WAVEFORMATEX) == 18);
+C_ASSERT(sizeof(DSBUFFERDESC) == 20);
+C_ASSERT(sizeof(CDSDirectSound) == 0x54);

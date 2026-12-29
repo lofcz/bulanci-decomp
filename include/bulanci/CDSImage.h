@@ -23,7 +23,7 @@ struct CDSColor {
 
     int ColorDistanceL1(CDSColor color) const;
 };
-STATIC_ASSERT(sizeof(CDSColor) == 4);
+C_ASSERT(sizeof(CDSColor) == 4);
 
 class __declspec(novtable) IDSImage : public IDSInterface {
 public:
@@ -200,9 +200,9 @@ public:
     virtual void Deserialize(IDSStream* stream);
 };
 
-STATIC_ASSERT(sizeof(CDSRasterBlit::Format) == 4);
-STATIC_ASSERT(sizeof(CDSImage::Raster) == 0x48);
-STATIC_ASSERT(sizeof(CDSImage::RasterRef) == 4);
-STATIC_ASSERT(sizeof(CDSImage::Region) == 12);
-STATIC_ASSERT(sizeof(CDSImage::BlitOptions) == 20);
-STATIC_ASSERT(sizeof(CDSImage) == 0x60);
+C_ASSERT(sizeof(CDSRasterBlit::Format) == 4);
+C_ASSERT(sizeof(CDSImage::Raster) == 0x48);
+C_ASSERT(sizeof(CDSImage::RasterRef) == 4);
+C_ASSERT(sizeof(CDSImage::Region) == 12);
+C_ASSERT(sizeof(CDSImage::BlitOptions) == 20);
+C_ASSERT(sizeof(CDSImage) == 0x60);

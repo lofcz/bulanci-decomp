@@ -27,4 +27,4 @@ public:
     static void* CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CDSStreamException) == 0x50);
+C_ASSERT(sizeof(CDSStreamException) == 0x50);

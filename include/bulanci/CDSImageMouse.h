@@ -20,4 +20,4 @@ public:
     virtual void Erase();
 };
 
-STATIC_ASSERT(sizeof(CDSImageMouse) == 0x88);
+C_ASSERT(sizeof(CDSImageMouse) == 0x88);

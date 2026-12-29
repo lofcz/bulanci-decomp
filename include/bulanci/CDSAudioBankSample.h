@@ -27,4 +27,4 @@ public:
     CDSAudioBankSample(IDSAudioSource* source, Handle& cursor, uint bytes);
 };
 
-STATIC_ASSERT(sizeof(CDSAudioBankSample) == 0x24);
+C_ASSERT(sizeof(CDSAudioBankSample) == 0x24);

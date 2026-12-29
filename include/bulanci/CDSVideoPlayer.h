@@ -55,4 +55,4 @@ public:
     void Play(uchar repeat);
     CDSVideoPlayer();
 };
-STATIC_ASSERT(sizeof(CDSVideoPlayer) == 0x48);
+C_ASSERT(sizeof(CDSVideoPlayer) == 0x48);

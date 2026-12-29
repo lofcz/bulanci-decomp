@@ -23,7 +23,7 @@ class CDSDsmFile : public CDSObject, public IDSVideoSource,
         InitialQueueSize = 1024 * 1024,
         QueueGrowth = 512 * 1024
     };
-    STATIC_ASSERT(HeaderSize == 36);
+    C_ASSERT(HeaderSize == 36);
 
     struct Cursor {
         uchar users;
@@ -32,7 +32,7 @@ class CDSDsmFile : public CDSObject, public IDSVideoSource,
         CDSMemQueue videoFrames;
         volatile int pendingFrames;
     };
-    STATIC_ASSERT(sizeof(Cursor) == 0x30);
+    C_ASSERT(sizeof(Cursor) == 0x30);
 
     CDSStreamRef source;
     longlong streamStart;
@@ -64,4 +64,4 @@ public:
     virtual IDSImage* CreateBoundClone();
 };
 
-STATIC_ASSERT(sizeof(CDSDsmFile) == 0x68);
+C_ASSERT(sizeof(CDSDsmFile) == 0x68);

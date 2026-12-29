@@ -19,4 +19,4 @@ public:
     CTeleportPoint(CBulanek* actor, CGaming* gaming, bool center);
     virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
 };
-STATIC_ASSERT(sizeof(CTeleportPoint) == 0xf8);
+C_ASSERT(sizeof(CTeleportPoint) == 0xf8);

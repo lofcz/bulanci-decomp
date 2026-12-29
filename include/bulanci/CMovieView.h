@@ -34,4 +34,4 @@ public:
     CMovieView(int x, int y, uint fallbackImageId, uint posterId, uint movieId);
 };
 
-STATIC_ASSERT(sizeof(CMovieView) == 0x84);
+C_ASSERT(sizeof(CMovieView) == 0x84);

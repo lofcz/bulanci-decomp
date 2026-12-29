@@ -29,4 +29,4 @@ public:
     void Assign(const CDynPtrArray& source);
 };
 
-STATIC_ASSERT(sizeof(CDynPtrArray) == 16);
+C_ASSERT(sizeof(CDynPtrArray) == 16);

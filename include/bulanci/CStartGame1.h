@@ -42,4 +42,4 @@ public:
     void OnTotalPlayersChange(uchar selection);
     void OnLocalPlayersChange(uchar selection);
 };
-STATIC_ASSERT(sizeof(CStartGame1) == 0xa8);
+C_ASSERT(sizeof(CStartGame1) == 0xa8);

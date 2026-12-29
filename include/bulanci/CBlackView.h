@@ -21,4 +21,4 @@ public:
     virtual void Render();
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CBlackView) == 0x6c);
+C_ASSERT(sizeof(CBlackView) == 0x6c);

@@ -25,4 +25,4 @@ public:
     virtual void Read(Handle& offset, void* buffer, uint size);
 };
 
-STATIC_ASSERT(sizeof(CDSWav) == 0x30);
+C_ASSERT(sizeof(CDSWav) == 0x30);

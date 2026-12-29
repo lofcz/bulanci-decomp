@@ -109,8 +109,8 @@ public:
 };
 #pragma pack(pop)
 
-STATIC_ASSERT(sizeof(GamePeer) == 13);
-STATIC_ASSERT(sizeof(CBulanciConfigStore::LobbyOptions) == 4);
-STATIC_ASSERT(sizeof(CBulanciConfigStore::RoundSettings) == 14);
-STATIC_ASSERT(sizeof(CBulanciConfigStore::Binding) == 6);
-STATIC_ASSERT(sizeof(CBulanciConfigStore) == 0x89);
+C_ASSERT(sizeof(GamePeer) == 13);
+C_ASSERT(sizeof(CBulanciConfigStore::LobbyOptions) == 4);
+C_ASSERT(sizeof(CBulanciConfigStore::RoundSettings) == 14);
+C_ASSERT(sizeof(CBulanciConfigStore::Binding) == 6);
+C_ASSERT(sizeof(CBulanciConfigStore) == 0x89);

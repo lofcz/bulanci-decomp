@@ -49,4 +49,4 @@ public:
     }
 };
 
-STATIC_ASSERT(sizeof(CDSHeapBuffer) == 4);
+C_ASSERT(sizeof(CDSHeapBuffer) == 4);

@@ -29,4 +29,4 @@ public:
     explicit CPauseDlg(CGame* currentGame);
 };
 
-STATIC_ASSERT(sizeof(CPauseDlg) == 0x7c);
+C_ASSERT(sizeof(CPauseDlg) == 0x7c);

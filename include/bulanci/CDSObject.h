@@ -33,4 +33,4 @@ public:
     }
 };
 
-STATIC_ASSERT(sizeof(CDSObject) == 4);
+C_ASSERT(sizeof(CDSObject) == 4);

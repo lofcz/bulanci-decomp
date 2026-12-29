@@ -30,4 +30,4 @@ public:
     static void* __cdecl CreateObject();
     static void __cdecl AppendEnumSession(const DPSESSIONDESC2* session, void* context);
 };
-STATIC_ASSERT(sizeof(CSessionList) == 0x7c);
+C_ASSERT(sizeof(CSessionList) == 0x7c);

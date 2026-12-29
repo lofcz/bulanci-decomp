@@ -32,4 +32,4 @@ public:
     virtual ~CDSDirectPlaySender();
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CDSDirectPlaySender) == 0x50);
+C_ASSERT(sizeof(CDSDirectPlaySender) == 0x50);

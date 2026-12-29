@@ -24,4 +24,4 @@ public:
     static void* CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CPoem) == 0x1c);
+C_ASSERT(sizeof(CPoem) == 0x1c);

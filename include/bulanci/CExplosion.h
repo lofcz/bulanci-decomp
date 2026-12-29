@@ -17,4 +17,4 @@ public:
     virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
 };
 
-STATIC_ASSERT(sizeof(CExplosion) == 0xf4);
+C_ASSERT(sizeof(CExplosion) == 0xf4);

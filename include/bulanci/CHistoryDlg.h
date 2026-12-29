@@ -25,4 +25,4 @@ public:
     virtual ~CHistoryDlg();
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CHistoryDlg) == 0x9c);
+C_ASSERT(sizeof(CHistoryDlg) == 0x9c);

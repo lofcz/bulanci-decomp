@@ -37,4 +37,4 @@ public:
 protected:
     void UpdateScrollbars(const RECT& area);
 };
-STATIC_ASSERT(sizeof(CScroller) == 0x9c);
+C_ASSERT(sizeof(CScroller) == 0x9c);

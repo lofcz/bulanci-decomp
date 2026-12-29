@@ -18,4 +18,4 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CGameCounter) == 0x80);
+C_ASSERT(sizeof(CGameCounter) == 0x80);

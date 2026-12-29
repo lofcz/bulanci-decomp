@@ -17,4 +17,4 @@ public:
     static void* CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CDSStrmStgLoadingInfo) == 0x18);
+C_ASSERT(sizeof(CDSStrmStgLoadingInfo) == 0x18);

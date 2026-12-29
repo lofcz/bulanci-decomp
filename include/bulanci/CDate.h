@@ -23,7 +23,7 @@ public:
     static bool IsLeapYear(int year);
     void SetDate(int year, int month, int day);
 };
-STATIC_ASSERT(sizeof(CDate) == 4);
+C_ASSERT(sizeof(CDate) == 4);
 
 class CTime {
     enum { HoursPerDay = 24, MinutesPerHour = 60, SecondsPerMinute = 60, MillisecondsPerSecond = 1000 };
@@ -37,7 +37,7 @@ public:
     int ToMilliseconds() const;
     explicit CTime(const SYSTEMTIME& time);
 };
-STATIC_ASSERT(sizeof(CTime) == 4);
+C_ASSERT(sizeof(CTime) == 4);
 
 class CDateTime {
 public:
@@ -47,4 +47,4 @@ public:
     explicit CDateTime(const SYSTEMTIME& now) : time(now), date(now) {}
     static CDateTime LocalTime();
 };
-STATIC_ASSERT(sizeof(CDateTime) == 8);
+C_ASSERT(sizeof(CDateTime) == 8);

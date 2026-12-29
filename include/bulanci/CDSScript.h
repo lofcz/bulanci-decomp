@@ -118,4 +118,4 @@ private:
     static int OpStrmGetSize(CDSScript* script);
 };
 
-STATIC_ASSERT(sizeof(CDSScript) == 0x430);
+C_ASSERT(sizeof(CDSScript) == 0x430);

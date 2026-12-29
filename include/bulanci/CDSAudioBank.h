@@ -57,4 +57,4 @@ public:
     static void* __cdecl CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CDSAudioBank) == 0x20);
+C_ASSERT(sizeof(CDSAudioBank) == 0x20);

@@ -18,4 +18,4 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     static void* CreateObject();
 };
-STATIC_ASSERT(sizeof(CKeybShow) == 0x70);
+C_ASSERT(sizeof(CKeybShow) == 0x70);

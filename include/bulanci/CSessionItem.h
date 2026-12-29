@@ -15,4 +15,4 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     explicit CSessionItem(const DPSESSIONDESC2* session);
 };
-STATIC_ASSERT(sizeof(CSessionItem) == 0x24);
+C_ASSERT(sizeof(CSessionItem) == 0x24);

@@ -32,4 +32,4 @@ public:
     void MoveBefore(CDSChained* anchor);
 };
 
-STATIC_ASSERT(sizeof(CDSChained) == 0x10);
+C_ASSERT(sizeof(CDSChained) == 0x10);

@@ -30,4 +30,4 @@ public:
 
 extern CDSStaticTexts gameTexts;
 
-STATIC_ASSERT(sizeof(CDSStaticTexts) == 0x10);
+C_ASSERT(sizeof(CDSStaticTexts) == 0x10);

@@ -12,4 +12,4 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CHelpView) == 0x68);
+C_ASSERT(sizeof(CHelpView) == 0x68);

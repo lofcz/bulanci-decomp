@@ -8,7 +8,7 @@ inline const wchar_t* FilePathOrEmpty(const CDsString& path) {
     return path.Buffer() ? path.Buffer() : emptyFilePath;
 }
 
-STATIC_ASSERT(sizeof(WIN32_FIND_DATAW) == 0x250);
+C_ASSERT(sizeof(WIN32_FIND_DATAW) == 0x250);
 
 class CDSFileFind {
     CDsString directory;

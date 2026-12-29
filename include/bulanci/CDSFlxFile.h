@@ -40,4 +40,4 @@ public:
     virtual void DecodeFrame(CursorHandle& cursor, IDSImage* image);
 };
 
-STATIC_ASSERT(sizeof(CDSFlxFile) == 0x50);
+C_ASSERT(sizeof(CDSFlxFile) == 0x50);

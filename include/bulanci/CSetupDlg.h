@@ -23,4 +23,4 @@ public:
     void SetVolumeBinding(int balance);
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CSetupDlg) == 0x78);
+C_ASSERT(sizeof(CSetupDlg) == 0x78);

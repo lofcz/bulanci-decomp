@@ -13,4 +13,4 @@ public:
     static void* __cdecl CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CObstacle) == 0x88);
+C_ASSERT(sizeof(CObstacle) == 0x88);

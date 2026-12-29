@@ -46,4 +46,4 @@ public:
     void InitRootSafeStream(IDSStream* stream);
 };
 
-STATIC_ASSERT(sizeof(CDSStreamStorage) == 0x60);
+C_ASSERT(sizeof(CDSStreamStorage) == 0x60);

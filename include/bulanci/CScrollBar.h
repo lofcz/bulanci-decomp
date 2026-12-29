@@ -74,4 +74,4 @@ public:
     int SetValue(int requested);
     void SetRange(int low, int high);
 };
-STATIC_ASSERT(sizeof(CScrollBar) == 0xcc);
+C_ASSERT(sizeof(CScrollBar) == 0xcc);

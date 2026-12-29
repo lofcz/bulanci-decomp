@@ -22,4 +22,4 @@ public:
     virtual ~CDSGZipStreamData();
 };
 
-STATIC_ASSERT(sizeof(CDSGZipStreamData) == 0x20);
+C_ASSERT(sizeof(CDSGZipStreamData) == 0x20);

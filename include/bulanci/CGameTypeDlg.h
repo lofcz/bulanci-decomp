@@ -28,4 +28,4 @@ public:
 
     explicit CGameTypeDlg(const CGame* game);
 };
-STATIC_ASSERT(sizeof(CGameTypeDlg) == 0x94);
+C_ASSERT(sizeof(CGameTypeDlg) == 0x94);

@@ -55,4 +55,4 @@ struct ViewRect {
     }
 };
 
-STATIC_ASSERT(sizeof(ViewRect) == sizeof(RECT));
+C_ASSERT(sizeof(ViewRect) == sizeof(RECT));

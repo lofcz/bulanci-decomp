@@ -51,6 +51,6 @@ public:
     }
 };
 
-STATIC_ASSERT(sizeof(CDSFont::Glyph) == 5);
-STATIC_ASSERT(sizeof(CDSFont::TextStyle) == 20);
-STATIC_ASSERT(sizeof(CDSFont) == 0x568);
+C_ASSERT(sizeof(CDSFont::Glyph) == 5);
+C_ASSERT(sizeof(CDSFont::TextStyle) == 20);
+C_ASSERT(sizeof(CDSFont) == 0x568);

@@ -60,4 +60,4 @@ public:
     virtual void OnMouseEnter(const IDSImage::Point* point);
 };
 
-STATIC_ASSERT(sizeof(CRadio) == 0xa8);
+C_ASSERT(sizeof(CRadio) == 0xa8);

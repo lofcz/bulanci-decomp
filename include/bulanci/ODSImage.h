@@ -12,4 +12,4 @@ public:
     virtual void OnRegions(CDSImage::Raster*, int, const CDSImage::Region*) {}
     virtual void OnFrameMarker(CDSImage::Raster*, ushort) {}
 };
-STATIC_ASSERT(sizeof(ODSImage) == 4);
+C_ASSERT(sizeof(ODSImage) == 4);

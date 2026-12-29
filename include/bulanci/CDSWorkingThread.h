@@ -22,7 +22,7 @@ public:
     void Start(bool suspended);
 };
 
-STATIC_ASSERT(sizeof(IDSRunnable) == 0x14);
+C_ASSERT(sizeof(IDSRunnable) == 0x14);
 
 class CDSWorkingThread : public CDSObject, public IDSRunnable {
     static CDSInterfaceLink runnableLink;
@@ -42,4 +42,4 @@ public:
     static void* CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CDSWorkingThread) == 0x20);
+C_ASSERT(sizeof(CDSWorkingThread) == 0x20);

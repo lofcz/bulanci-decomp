@@ -67,5 +67,5 @@ public:
                                                          IDSEventHandler* receiver, bool preload);
 };
 
-STATIC_ASSERT(sizeof(CDSApp) == 0x280);
-STATIC_ASSERT(sizeof(CBulanci) == 0x4cc);
+C_ASSERT(sizeof(CDSApp) == 0x280);
+C_ASSERT(sizeof(CBulanci) == 0x4cc);

@@ -37,4 +37,4 @@ public:
     virtual CDSObject* Clone();
 };
 
-STATIC_ASSERT(sizeof(CDSFileStream) == 0x20);
+C_ASSERT(sizeof(CDSFileStream) == 0x20);

@@ -18,4 +18,4 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CBulAnim) == 0xd4);
+C_ASSERT(sizeof(CBulAnim) == 0xd4);

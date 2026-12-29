@@ -123,5 +123,5 @@ public:
     }
 };
 
-STATIC_ASSERT(sizeof(CDSRect::Corner) == 2 * sizeof(long));
-STATIC_ASSERT(sizeof(CDSRect) == sizeof(RECT));
+C_ASSERT(sizeof(CDSRect::Corner) == 2 * sizeof(long));
+C_ASSERT(sizeof(CDSRect) == sizeof(RECT));

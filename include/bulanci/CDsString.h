@@ -99,7 +99,7 @@ public:
     void WriteNarrow(IDSStream* stream) const;
 };
 
-STATIC_ASSERT(sizeof(CDsString) == 4);
+C_ASSERT(sizeof(CDsString) == 4);
 
 template<int Capacity>
 class CDsWideConverter {
@@ -123,7 +123,7 @@ private:
 
 typedef CDsWideConverter<128> CDsShortWideConversion;
 typedef CDsWideConverter<CDsString::BufferLength> CDsWideConversion;
-STATIC_ASSERT(sizeof(CDsShortWideConversion) == 0x104);
+C_ASSERT(sizeof(CDsShortWideConversion) == 0x104);
 
 template<int Capacity>
 class CDsNarrowConverter {
@@ -147,4 +147,4 @@ private:
 typedef CDsNarrowConverter<128> CDsShortNarrowConversion;
 typedef CDsNarrowConverter<1024> CDsFontNarrowConversion;
 typedef CDsNarrowConverter<CDsString::BufferLength> CDsNarrowConversion;
-STATIC_ASSERT(sizeof(CDsShortNarrowConversion) == 0x84);
+C_ASSERT(sizeof(CDsShortNarrowConversion) == 0x84);

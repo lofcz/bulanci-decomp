@@ -64,7 +64,7 @@ public:
     CDSEasyMemStream* CreateFromSlice(longlong offset, int length = ToEnd);
 };
 
-STATIC_ASSERT(sizeof(IDSStream) == 8);
+C_ASSERT(sizeof(IDSStream) == 8);
 
 typedef CDSReference<IDSStream> CDSStreamRef;
-STATIC_ASSERT(sizeof(CDSStreamRef) == 4);
+C_ASSERT(sizeof(CDSStreamRef) == 4);

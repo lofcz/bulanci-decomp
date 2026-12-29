@@ -19,4 +19,4 @@ public:
     virtual ~CVolume();
     virtual void OnMouseDown(const IDSImage::Point* point, ushort buttons);
 };
-STATIC_ASSERT(sizeof(CVolume) == 0xd0);
+C_ASSERT(sizeof(CVolume) == 0xd0);

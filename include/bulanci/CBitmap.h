@@ -20,4 +20,4 @@ public:
     CBitmap(int x, int y, CDSImage::Raster* source);
     virtual void OnFrameMarker(CDSImage::Raster* image, ushort marker);
 };
-STATIC_ASSERT(sizeof(CBitmap) == 0x98);
+C_ASSERT(sizeof(CBitmap) == 0x98);

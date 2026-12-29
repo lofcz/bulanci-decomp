@@ -13,11 +13,11 @@
 #include <new>
 #include <WindowsX.h>
 
-STATIC_ASSERT(sizeof(WNDCLASSEXW) == 0x30);
-STATIC_ASSERT(sizeof(MSG) == 0x1c);
-STATIC_ASSERT(sizeof(CDSView) == 0x68);
-STATIC_ASSERT(sizeof(CDSBackBuffer) == 0x50);
-STATIC_ASSERT(sizeof(CDSApp) == 0x280);
+C_ASSERT(sizeof(WNDCLASSEXW) == 0x30);
+C_ASSERT(sizeof(MSG) == 0x1c);
+C_ASSERT(sizeof(CDSView) == 0x68);
+C_ASSERT(sizeof(CDSBackBuffer) == 0x50);
+C_ASSERT(sizeof(CDSApp) == 0x280);
 
 const wchar_t* CDSApp::windowedValueName = L"Windowed";
 const wchar_t* CDSApp::emptyAppText = L"";

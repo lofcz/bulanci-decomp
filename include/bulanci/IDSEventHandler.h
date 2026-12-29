@@ -45,7 +45,7 @@ struct CDSEventRecord {
     template<class T>
     static T* Sender(uint data) { return reinterpret_cast<T*>(data); }
 };
-STATIC_ASSERT(sizeof(CDSEventRecord) == 0x14);
+C_ASSERT(sizeof(CDSEventRecord) == 0x14);
 
 class __declspec(novtable) IDSEventHandler : public IDSInterface {
     static CDSQueue* eventQueue;

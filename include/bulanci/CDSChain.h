@@ -39,4 +39,4 @@ public:
     void Sort(Compare compare);
 };
 
-STATIC_ASSERT(sizeof(CDSChain) == 0x14);
+C_ASSERT(sizeof(CDSChain) == 0x14);

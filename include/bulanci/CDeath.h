@@ -27,4 +27,4 @@ public:
     static void* __cdecl CreateObject();
     void BindAnimation();
 };
-STATIC_ASSERT(sizeof(CDeath) == 0x108);
+C_ASSERT(sizeof(CDeath) == 0x108);

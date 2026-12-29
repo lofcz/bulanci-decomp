@@ -65,7 +65,7 @@ void CLevelScript::OnTimer(uint index) {
 }
 
 CLevelScript::CLevelScript() : gaming(NULL), game(NULL) {
-    STATIC_ASSERT(_countof(levelOpcodes) == LevelOpcodeCount);
+    C_ASSERT(_countof(levelOpcodes) == LevelOpcodeCount);
     InstallOpcodeTable(FirstCustomOpcode, levelOpcodes, LevelOpcodeCount);
 }
 

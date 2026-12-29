@@ -31,4 +31,4 @@ public:
     CSwitch(int x, int y, uchar groupId, ushort commandId);
 };
 
-STATIC_ASSERT(sizeof(CSwitch) == 0xc8);
+C_ASSERT(sizeof(CSwitch) == 0xc8);

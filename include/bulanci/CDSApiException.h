@@ -24,4 +24,4 @@ public:
     static void ThrowFromWin32(DWORD code);
 };
 
-STATIC_ASSERT(sizeof(CDSApiException) == 0x44);
+C_ASSERT(sizeof(CDSApiException) == 0x44);

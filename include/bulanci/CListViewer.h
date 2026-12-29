@@ -59,4 +59,4 @@ public:
     CListViewer(ViewRect bounds, CDSImage::Point size, uint flags);
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CListViewer) == 0xcc);
+C_ASSERT(sizeof(CListViewer) == 0xcc);

@@ -52,6 +52,6 @@ struct CDSInterfaceLink {
     ~CDSInterfaceLink() {}
 };
 
-STATIC_ASSERT(sizeof(CDSClassRegistry) == 8);
-STATIC_ASSERT(sizeof(ClassRegEntry) == 0x14);
-STATIC_ASSERT(sizeof(CDSInterfaceLink) == 12);
+C_ASSERT(sizeof(CDSClassRegistry) == 8);
+C_ASSERT(sizeof(ClassRegEntry) == 0x14);
+C_ASSERT(sizeof(CDSInterfaceLink) == 12);

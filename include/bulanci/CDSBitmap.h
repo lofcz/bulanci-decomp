@@ -23,7 +23,7 @@ public:
     virtual void OnTrackSwitch(IDSImage*, IDSImage* replacement);
     void DrawImage();
 };
-STATIC_ASSERT(sizeof(IDSBitmap) == 0x10);
+C_ASSERT(sizeof(IDSBitmap) == 0x10);
 
 class CDSBitmap : public CDSView, public IDSBitmap {
     static CDSInterfaceLink bitmapLink;
@@ -41,4 +41,4 @@ public:
     CDSBitmap(int x, int y, CDSImage::Raster* source);
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CDSBitmap) == 0x78);
+C_ASSERT(sizeof(CDSBitmap) == 0x78);

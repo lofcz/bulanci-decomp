@@ -63,8 +63,8 @@ uint CKeybShow::bindingLabelIndices[] = {
 ClassRegEntry CKeybShow::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
 CDsString CKeybShow::BindingLabel(uchar scanCode) {
-    STATIC_ASSERT(_countof(localizedVirtualKeys) == _countof(localizedScanCodes));
-    STATIC_ASSERT(_countof(localizedScanCodes) == _countof(bindingLabelIndices));
+    C_ASSERT(_countof(localizedVirtualKeys) == _countof(localizedScanCodes));
+    C_ASSERT(_countof(localizedScanCodes) == _countof(bindingLabelIndices));
     const int localizedCount = GameText::NumPad1 - GameText::LeftArrow + 1;
     for (int i = 0; i < localizedCount; ++i) {
         if (localizedScanCodes[i] == scanCode)

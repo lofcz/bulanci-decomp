@@ -20,4 +20,4 @@ public:
     static void* CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CDSResourceException) == 0x44);
+C_ASSERT(sizeof(CDSResourceException) == 0x44);

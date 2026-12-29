@@ -17,4 +17,4 @@ public:
     static void* CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CMsgDialog) == 0x70);
+C_ASSERT(sizeof(CMsgDialog) == 0x70);

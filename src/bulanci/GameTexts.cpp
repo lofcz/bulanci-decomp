@@ -172,6 +172,6 @@ static const wchar_t* textTable[] = {
     L"Download",
 };
 
-STATIC_ASSERT(_countof(textTable) == GameText::Count);
+C_ASSERT(_countof(textTable) == GameText::Count);
 
 CDSStaticTexts gameTexts(textTable, GameText::Count);

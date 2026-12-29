@@ -20,4 +20,4 @@ public:
     virtual bool OnChar(uchar character);
     virtual void LoadViewData(const void* data);
 };
-STATIC_ASSERT(sizeof(CNumEdit) == 0xc4);
+C_ASSERT(sizeof(CNumEdit) == 0xc4);

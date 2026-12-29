@@ -52,4 +52,4 @@ public:
     const wchar_t* GetMessageText();
 };
 
-STATIC_ASSERT(sizeof(CDSException) == 0x3c);
+C_ASSERT(sizeof(CDSException) == 0x3c);

@@ -30,4 +30,4 @@ public:
     CColorSet(int x, int y, uchar playerIndex);
 };
 
-STATIC_ASSERT(sizeof(CColorSet) == 0x70);
+C_ASSERT(sizeof(CColorSet) == 0x70);

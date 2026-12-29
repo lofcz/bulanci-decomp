@@ -22,4 +22,4 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
 };
 
-STATIC_ASSERT(sizeof(CShotCounter) == 0x7c);
+C_ASSERT(sizeof(CShotCounter) == 0x7c);

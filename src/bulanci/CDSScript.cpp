@@ -99,7 +99,7 @@ CDSScript::CDSScript() {
     exportCount = 0;
     exports = NULL;
     globals = NULL;
-    STATIC_ASSERT(_countof(baseOpcodes) == FirstCustomOpcode);
+    C_ASSERT(_countof(baseOpcodes) == FirstCustomOpcode);
     InstallOpcodeTable(0, baseOpcodes, FirstCustomOpcode);
 }
 

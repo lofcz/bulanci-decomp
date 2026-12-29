@@ -31,4 +31,4 @@ public:
         const CDsString& text, bool highlighted, bool centered);
     void RenderHighScoreRow(CDSView* parent, const ColumnBounds* columns, ViewRect& rect, int rank, bool highlighted);
 };
-STATIC_ASSERT(sizeof(CScoreItem) == 0x1c);
+C_ASSERT(sizeof(CScoreItem) == 0x1c);

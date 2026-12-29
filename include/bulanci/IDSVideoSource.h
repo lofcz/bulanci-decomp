@@ -28,5 +28,5 @@ public:
     virtual IDSImage* CreateBoundClone() = 0;
 };
 
-STATIC_ASSERT(sizeof(IDSVideoSource::CursorHandle) == 4);
-STATIC_ASSERT(sizeof(IDSVideoSource) == 0x18);
+C_ASSERT(sizeof(IDSVideoSource::CursorHandle) == 4);
+C_ASSERT(sizeof(IDSVideoSource) == 0x18);

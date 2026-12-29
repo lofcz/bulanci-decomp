@@ -39,4 +39,4 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
 };
 
-STATIC_ASSERT(sizeof(CDSMpxDecoder) == 0x98c8);
+C_ASSERT(sizeof(CDSMpxDecoder) == 0x98c8);

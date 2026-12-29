@@ -38,4 +38,4 @@ public:
             int clickSound, const uint* imageResources);
 };
 
-STATIC_ASSERT(sizeof(CButton) == 0x98);
+C_ASSERT(sizeof(CButton) == 0x98);

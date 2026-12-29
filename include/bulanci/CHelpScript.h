@@ -30,4 +30,4 @@ private:
     static int CreateBitmapView(CDSScript* script);
     static int AddChild(CDSScript* script);
 };
-STATIC_ASSERT(sizeof(CHelpScript) == 0x444);
+C_ASSERT(sizeof(CHelpScript) == 0x444);

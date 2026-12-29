@@ -29,7 +29,7 @@ struct DangerZoneNode {
     uint flags;
     CGameView* owner;
 };
-STATIC_ASSERT(sizeof(DangerZoneNode) == 0x20);
+C_ASSERT(sizeof(DangerZoneNode) == 0x20);
 
 class CGaming : public CDSView, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
@@ -201,4 +201,4 @@ public:
     explicit CGaming(CGame* owner);
 };
 
-STATIC_ASSERT(sizeof(CGaming) == 0x36c);
+C_ASSERT(sizeof(CGaming) == 0x36c);

@@ -42,4 +42,4 @@ public:
     virtual void UnlockRegion(longlong offset, longlong length);
 };
 
-STATIC_ASSERT(sizeof(CDSEasyMemStream) == 0x2c);
+C_ASSERT(sizeof(CDSEasyMemStream) == 0x2c);

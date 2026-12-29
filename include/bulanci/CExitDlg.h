@@ -16,4 +16,4 @@ public:
     CExitDlg();
     virtual ClassRegEntry* GetObjectClassTable();
 };
-STATIC_ASSERT(sizeof(CExitDlg) == 0x7c);
+C_ASSERT(sizeof(CExitDlg) == 0x7c);

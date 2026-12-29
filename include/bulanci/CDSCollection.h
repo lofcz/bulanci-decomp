@@ -38,4 +38,4 @@ public:
     int InsertKeyed(void* key, Compare compare, bool allowDuplicate);
 };
 
-STATIC_ASSERT(sizeof(CDSCollection) == 0x18);
+C_ASSERT(sizeof(CDSCollection) == 0x18);

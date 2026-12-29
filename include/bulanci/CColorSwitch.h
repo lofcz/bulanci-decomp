@@ -32,4 +32,4 @@ public:
     static void* __cdecl CreateObject();
     CColorSwitch(int x, int y, CGame* owner);
 };
-STATIC_ASSERT(sizeof(CColorSwitch) == 0x74);
+C_ASSERT(sizeof(CColorSwitch) == 0x74);

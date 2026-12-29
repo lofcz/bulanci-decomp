@@ -34,7 +34,7 @@ public:
     void SetTimelineActive(uchar repeat);
 };
 
-STATIC_ASSERT(sizeof(IDSAnim) == 0x58);
+C_ASSERT(sizeof(IDSAnim) == 0x58);
 
 class CDSAnim : public CDSBitmap, public IDSAnim {
     static CDSInterfaceLink animLink;
@@ -53,4 +53,4 @@ public:
     CDSAnim(int x, int y, IDSVideoSource* source, int flags);
 };
 
-STATIC_ASSERT(sizeof(CDSAnim) == 0xd0);
+C_ASSERT(sizeof(CDSAnim) == 0xd0);

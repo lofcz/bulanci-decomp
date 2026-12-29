@@ -19,4 +19,4 @@ public:
     static void* CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CRuch) == 0x80);
+C_ASSERT(sizeof(CRuch) == 0x80);

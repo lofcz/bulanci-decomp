@@ -23,4 +23,4 @@ public:
     bool Pop(CDSEventRecord* event);
     CDSEventRecord* Peek(int offset);
 };
-STATIC_ASSERT(sizeof(CDSQueue) == 0x10);
+C_ASSERT(sizeof(CDSQueue) == 0x10);

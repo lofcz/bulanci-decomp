@@ -44,4 +44,4 @@ public:
     void ResolveHit(CGameView* target, CGaming* world);
 };
 
-STATIC_ASSERT(sizeof(CShot) == 0xb0);
+C_ASSERT(sizeof(CShot) == 0xb0);

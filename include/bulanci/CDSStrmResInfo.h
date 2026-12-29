@@ -20,4 +20,4 @@ public:
     static void* CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CDSStrmResInfo) == 0x28);
+C_ASSERT(sizeof(CDSStrmResInfo) == 0x28);

@@ -20,4 +20,4 @@ public:
     static void* __cdecl CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CDSMpxStream) == 0x48);
+C_ASSERT(sizeof(CDSMpxStream) == 0x48);

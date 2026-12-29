@@ -38,4 +38,4 @@ public:
     CStaticText(CDSImage::Point origin, CDsString text, uint charSpacing, uint fontId);
     CStaticText(ViewRect area, CDsString text, int charSpacing, int options, uint fontId);
 };
-STATIC_ASSERT(sizeof(CStaticText) == 0x98);
+C_ASSERT(sizeof(CStaticText) == 0x98);

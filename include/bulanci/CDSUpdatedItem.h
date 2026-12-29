@@ -88,6 +88,6 @@ public:
     void ResumeSlot(uint index, int pausedAtMs);
 };
 
-STATIC_ASSERT(sizeof(CDSUpdatedItem) == 8);
-STATIC_ASSERT(sizeof(IDSUpdated::EventSlot) == 0x1c);
-STATIC_ASSERT(sizeof(IDSUpdated) == 0x18);
+C_ASSERT(sizeof(CDSUpdatedItem) == 8);
+C_ASSERT(sizeof(IDSUpdated::EventSlot) == 0x1c);
+C_ASSERT(sizeof(IDSUpdated) == 0x18);

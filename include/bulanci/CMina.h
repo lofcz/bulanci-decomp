@@ -34,4 +34,4 @@ public:
     bool ExplodeMine();
     virtual void OnEvent(ushort message, uint first, uint second);
 };
-STATIC_ASSERT(sizeof(CMina) == 0x118);
+C_ASSERT(sizeof(CMina) == 0x118);

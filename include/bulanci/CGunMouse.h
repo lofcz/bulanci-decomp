@@ -78,4 +78,4 @@ public:
     CGunMouse();
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CGunMouse) == 0x218);
+C_ASSERT(sizeof(CGunMouse) == 0x218);

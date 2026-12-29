@@ -12,7 +12,7 @@ struct FlxHeader {
     CDSRasterBlit::Format format;
     uint durationMs, frameCount;
 };
-STATIC_ASSERT(sizeof(FlxHeader) == 0x24);
+C_ASSERT(sizeof(FlxHeader) == 0x24);
 
 #pragma pack(push, 1)
 struct FlxPoint {
@@ -61,11 +61,11 @@ struct FlxChunk {
     }
 };
 #pragma pack(pop)
-STATIC_ASSERT(sizeof(FlxFrame) == 5);
-STATIC_ASSERT(sizeof(FlxChunk) == 5);
-STATIC_ASSERT(sizeof(FlxPoint) == 4);
-STATIC_ASSERT(sizeof(FlxRegion) == 5);
-STATIC_ASSERT(sizeof(FlxMarker) == 2);
+C_ASSERT(sizeof(FlxFrame) == 5);
+C_ASSERT(sizeof(FlxChunk) == 5);
+C_ASSERT(sizeof(FlxPoint) == 4);
+C_ASSERT(sizeof(FlxRegion) == 5);
+C_ASSERT(sizeof(FlxMarker) == 2);
 
 static inline ushort ReadFlxWord(const uchar*& source) {
     const ushort value = static_cast<ushort>(source[0] | (source[1] << 8));

@@ -23,4 +23,4 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     virtual ~CHelpDlg();
 };
-STATIC_ASSERT(sizeof(CHelpDlg) == 0x9c);
+C_ASSERT(sizeof(CHelpDlg) == 0x9c);

@@ -26,4 +26,4 @@ public:
     CScoreItem* AddPlayerScore(const CDsString& name, int kills, int deaths);
 };
 
-STATIC_ASSERT(sizeof(CLevelScore) == 0x28);
+C_ASSERT(sizeof(CLevelScore) == 0x28);

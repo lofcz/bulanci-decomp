@@ -45,4 +45,4 @@ public:
     explicit CStartGame2(CGame* owner);
 };
 
-STATIC_ASSERT(sizeof(CStartGame2) == 0xc0);
+C_ASSERT(sizeof(CStartGame2) == 0xc0);

@@ -24,5 +24,5 @@ public:
     ~CDSLockGuard() { section->Leave(); }
 };
 
-STATIC_ASSERT(sizeof(CDSCriticalSection) == 0x18);
-STATIC_ASSERT(sizeof(CDSLockGuard) == 4);
+C_ASSERT(sizeof(CDSCriticalSection) == 0x18);
+C_ASSERT(sizeof(CDSLockGuard) == 4);

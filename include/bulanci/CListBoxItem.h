@@ -20,4 +20,4 @@ public:
     CListBoxItem(CDsString label, CBulanciConfigStore::Level* level);
 };
 
-STATIC_ASSERT(sizeof(CListBoxItem) == 0x14);
+C_ASSERT(sizeof(CListBoxItem) == 0x14);

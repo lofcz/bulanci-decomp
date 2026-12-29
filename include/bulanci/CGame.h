@@ -49,7 +49,7 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     };
 #pragma pack(pop)
     typedef IDSUpdated::EventSlot ScheduledEvent;
-    STATIC_ASSERT(sizeof(Player) == 0x23);
+    C_ASSERT(sizeof(Player) == 0x23);
 
     SessionState sessionState;
     CBulanciConfigStore config;
@@ -201,4 +201,4 @@ public:
     void ShowLobby();
     void CopyScoreBlockToSlot(uchar slot, uint score, const uint* scoreBySlot);
 };
-STATIC_ASSERT(sizeof(CGame) == 0x228);
+C_ASSERT(sizeof(CGame) == 0x228);

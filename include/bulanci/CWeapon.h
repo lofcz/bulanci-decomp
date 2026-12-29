@@ -75,4 +75,4 @@ public:
     void FireShotgun();
     void DispatchAction();
 };
-STATIC_ASSERT(sizeof(CWeapon) == 0x70);
+C_ASSERT(sizeof(CWeapon) == 0x70);

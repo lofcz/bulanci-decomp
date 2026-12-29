@@ -24,4 +24,4 @@ public:
     static void* __cdecl CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CDSBmpImage) == 0x60);
+C_ASSERT(sizeof(CDSBmpImage) == 0x60);

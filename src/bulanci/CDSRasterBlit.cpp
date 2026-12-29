@@ -188,8 +188,8 @@ namespace CDSRasterBlit {
     };
 
 #if defined(_MSC_VER) && defined(_M_IX86)
-    STATIC_ASSERT((1 << BlendEntryShift) == sizeof(*alphaBlendTable));
-    STATIC_ASSERT((1 << BlendRowShift) == ChannelLevels * sizeof(*alphaBlendTable));
+    C_ASSERT((1 << BlendEntryShift) == sizeof(*alphaBlendTable));
+    C_ASSERT((1 << BlendRowShift) == ChannelLevels * sizeof(*alphaBlendTable));
 
     struct RowState {
         int sourceSkip;

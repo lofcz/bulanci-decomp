@@ -27,4 +27,4 @@ public:
     virtual void ReleaseObject() { delete this; }
 };
 
-STATIC_ASSERT(sizeof(CDSAudioVideoPlayer) == 0x50);
+C_ASSERT(sizeof(CDSAudioVideoPlayer) == 0x50);

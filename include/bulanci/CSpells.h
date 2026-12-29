@@ -17,4 +17,4 @@ public:
 
     CSpells(int x, int y, uchar playerIndex);
 };
-STATIC_ASSERT(sizeof(CSpells) == 0x80);
+C_ASSERT(sizeof(CSpells) == 0x80);

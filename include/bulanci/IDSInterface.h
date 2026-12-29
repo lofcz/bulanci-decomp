@@ -56,6 +56,6 @@ public:
     }
 };
 
-STATIC_ASSERT(sizeof(IDSInterface) == 4);
-STATIC_ASSERT(sizeof(IDSReferenced) == 8);
-STATIC_ASSERT(sizeof(IDSClonable) == 4);
+C_ASSERT(sizeof(IDSInterface) == 4);
+C_ASSERT(sizeof(IDSReferenced) == 8);
+C_ASSERT(sizeof(IDSClonable) == 4);

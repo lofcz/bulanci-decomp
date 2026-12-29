@@ -185,4 +185,4 @@ public:
     bool Disable();
     ushort DoModal(CDSView* host);
 };
-STATIC_ASSERT(sizeof(CDSView) == 0x68);
+C_ASSERT(sizeof(CDSView) == 0x68);

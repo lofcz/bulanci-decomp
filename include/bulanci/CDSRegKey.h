@@ -35,4 +35,4 @@ public:
     }
 };
 
-STATIC_ASSERT(sizeof(CDSRegKey) == 8);
+C_ASSERT(sizeof(CDSRegKey) == 8);

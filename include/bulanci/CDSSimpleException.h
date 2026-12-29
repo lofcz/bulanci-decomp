@@ -16,4 +16,4 @@ public:
     virtual const wchar_t* FormatMessage(const wchar_t* message);
     static void Throw(Error code, GameText::Id textId);
 };
-STATIC_ASSERT(sizeof(CDSSimpleException) == 0x3c);
+C_ASSERT(sizeof(CDSSimpleException) == 0x3c);

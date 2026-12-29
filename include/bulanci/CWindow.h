@@ -21,4 +21,4 @@ public:
     bool FocusSibling(bool forward);
 };
 
-STATIC_ASSERT(sizeof(CWindow) == 0x70);
+C_ASSERT(sizeof(CWindow) == 0x70);

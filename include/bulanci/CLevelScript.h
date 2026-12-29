@@ -103,4 +103,4 @@ private:
     static int OpCreateMine(CDSScript* script);
 };
 
-STATIC_ASSERT(sizeof(CLevelScript) == 0x460);
+C_ASSERT(sizeof(CLevelScript) == 0x460);

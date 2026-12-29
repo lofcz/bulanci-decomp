@@ -12,4 +12,4 @@ public:
     CHistoryView();
     virtual ClassRegEntry* GetObjectClassTable();
 };
-STATIC_ASSERT(sizeof(CHistoryView) == 0x68);
+C_ASSERT(sizeof(CHistoryView) == 0x68);

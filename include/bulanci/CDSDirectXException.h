@@ -35,4 +35,4 @@ public:
     static void* __cdecl CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CDSDirectXException) == 0x48);
+C_ASSERT(sizeof(CDSDirectXException) == 0x48);

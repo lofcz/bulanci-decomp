@@ -22,4 +22,4 @@ public:
     virtual void QueuePlayback(CDynPtrArray* entries);
 };
 
-STATIC_ASSERT(sizeof(CAnim) == 0xf0);
+C_ASSERT(sizeof(CAnim) == 0xf0);

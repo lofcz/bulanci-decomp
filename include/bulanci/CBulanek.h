@@ -153,4 +153,4 @@ private:
         return slot > GameSlot::LastPlayer && !IsVampireSlot() && !IsScriptOpponentSlot();
     }
 };
-STATIC_ASSERT(sizeof(CBulanek) == 0x19c);
+C_ASSERT(sizeof(CBulanek) == 0x19c);

@@ -24,7 +24,7 @@ struct PauseEntry {
 private:
     static void Append(CDynPtrArray* entries, Kind kind, void* target);
 };
-STATIC_ASSERT(sizeof(PauseEntry) == 8);
+C_ASSERT(sizeof(PauseEntry) == 8);
 
 class CGameView : public CDSView {
     friend class CGaming;
@@ -65,4 +65,4 @@ public:
 
     void InitEntity();
 };
-STATIC_ASSERT(sizeof(CGameView) == 0x88);
+C_ASSERT(sizeof(CGameView) == 0x88);

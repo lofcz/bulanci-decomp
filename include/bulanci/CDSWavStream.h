@@ -23,4 +23,4 @@ public:
     virtual void Deserialize(IDSStream* stream);
 };
 
-STATIC_ASSERT(sizeof(CDSWavStream) == 0x40);
+C_ASSERT(sizeof(CDSWavStream) == 0x40);

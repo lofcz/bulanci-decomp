@@ -18,4 +18,4 @@ public:
     static void* CreateObject();
     CProgressBar(ViewRect area);
 };
-STATIC_ASSERT(sizeof(CProgressBar) == 0x70);
+C_ASSERT(sizeof(CProgressBar) == 0x70);

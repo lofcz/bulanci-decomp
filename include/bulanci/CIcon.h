@@ -24,4 +24,4 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
     CIcon(IDSImage::Point origin, ushort message, const uint* imageIds);
 };
-STATIC_ASSERT(sizeof(CIcon) == 0x78);
+C_ASSERT(sizeof(CIcon) == 0x78);

@@ -98,7 +98,7 @@ namespace {
             if (height + 4 > band) band = height + 4;
         }
     };
-    STATIC_ASSERT(sizeof(Capture) == 9 * sizeof(uint));
+    C_ASSERT(sizeof(Capture) == 9 * sizeof(uint));
 
     // Compare the byte stream and then decode it with both implementations.
     int RoundTrip(IDSImage* source, int quality, CDSJpegImage* object, uchar* a, uchar* b,

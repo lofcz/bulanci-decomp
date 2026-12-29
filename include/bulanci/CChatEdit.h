@@ -22,4 +22,4 @@ public:
     static void* __cdecl CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CChatEdit) == 0xc4);
+C_ASSERT(sizeof(CChatEdit) == 0xc4);

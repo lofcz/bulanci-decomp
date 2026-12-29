@@ -18,4 +18,4 @@ public:
     virtual ClassRegEntry* GetObjectClassTable();
 };
 
-STATIC_ASSERT(sizeof(CDSSafeStreamInfo) == 0x18);
+C_ASSERT(sizeof(CDSSafeStreamInfo) == 0x18);

@@ -37,6 +37,6 @@ public:
     virtual void Close(Handle handle) = 0;
 };
 
-STATIC_ASSERT(sizeof(IDSAudioSource::Handle) == 4);
-STATIC_ASSERT(sizeof(IDSAudioSource::Format) == 12);
-STATIC_ASSERT(sizeof(IDSAudioSource) == 0x14);
+C_ASSERT(sizeof(IDSAudioSource::Handle) == 4);
+C_ASSERT(sizeof(IDSAudioSource::Format) == 12);
+C_ASSERT(sizeof(IDSAudioSource) == 0x14);

@@ -17,4 +17,4 @@ public:
     virtual void OnEvent(ushort message, uint sender, uint data);
     static void* __cdecl CreateObject();
 };
-STATIC_ASSERT(sizeof(CChatList) == 0xe8);
+C_ASSERT(sizeof(CChatList) == 0xe8);

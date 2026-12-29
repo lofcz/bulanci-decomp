@@ -41,4 +41,4 @@ public:
     static void* CreateObject();
 };
 
-STATIC_ASSERT(sizeof(CPoemScroller) == 0x128);
+C_ASSERT(sizeof(CPoemScroller) == 0x128);

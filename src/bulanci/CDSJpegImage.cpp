@@ -84,14 +84,14 @@ struct CDSJpegImage::JpegDestination : jpeg_destination_mgr {
     }
 };
 
-STATIC_ASSERT(sizeof(jpeg_error_mgr) == 0x3c);
-STATIC_ASSERT(sizeof(CDSJpegImage::JpegMemory) == 0x48);
-STATIC_ASSERT(sizeof(CDSJpegImage::JpegSource) == 0x38);
-STATIC_ASSERT(sizeof(CDSJpegImage::JpegDestination) == 0x1c);
-STATIC_ASSERT(sizeof(jvirt_sarray_control) == 0x14);
-STATIC_ASSERT(sizeof(JBLOCK) == 0x80);
-STATIC_ASSERT(sizeof(jpeg_compress_struct) == 0x168);
-STATIC_ASSERT(sizeof(jpeg_decompress_struct) == 0x1b0);
+C_ASSERT(sizeof(jpeg_error_mgr) == 0x3c);
+C_ASSERT(sizeof(CDSJpegImage::JpegMemory) == 0x48);
+C_ASSERT(sizeof(CDSJpegImage::JpegSource) == 0x38);
+C_ASSERT(sizeof(CDSJpegImage::JpegDestination) == 0x1c);
+C_ASSERT(sizeof(jvirt_sarray_control) == 0x14);
+C_ASSERT(sizeof(JBLOCK) == 0x80);
+C_ASSERT(sizeof(jpeg_compress_struct) == 0x168);
+C_ASSERT(sizeof(jpeg_decompress_struct) == 0x1b0);
 
 template<class T, class Codec>
 static inline T* AllocateSmall(Codec* context, int pool, size_t count = 1) {

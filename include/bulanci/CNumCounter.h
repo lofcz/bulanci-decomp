@@ -31,4 +31,4 @@ public:
     CNumCounter(int x, int y, int initialValue);
 };
 
-STATIC_ASSERT(sizeof(CNumCounter) == 0xa8);
+C_ASSERT(sizeof(CNumCounter) == 0xa8);

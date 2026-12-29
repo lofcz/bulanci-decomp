@@ -23,4 +23,4 @@ public:
 
     CBulPicture(int x, int y, uchar slot, uint resourceId);
 };
-STATIC_ASSERT(sizeof(CBulPicture) == 0x470);
+C_ASSERT(sizeof(CBulPicture) == 0x470);

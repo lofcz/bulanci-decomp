@@ -22,4 +22,4 @@ public:
     }
 };
 
-STATIC_ASSERT(sizeof(IDSStorage) == 4);
+C_ASSERT(sizeof(IDSStorage) == 4);
