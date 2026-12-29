@@ -13,6 +13,8 @@ protected:
     CDSView* imageOwner;
     CDSImage::RasterRef image;
 public:
+    enum { InterfaceId = 0x12 };
+
     IDSBitmap() : imageOwner(NULL) {}
     // !DECL 0x0040b820 BEGIN
     virtual CDSClassRegistry* GetInterfaceTypeInfo();

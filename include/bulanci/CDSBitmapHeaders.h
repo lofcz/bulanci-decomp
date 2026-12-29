@@ -2,7 +2,8 @@
 #define BULANCI_CDS_BITMAP_HEADERS_H
 #include <globals.h>
 
-// The BMP file header uses the two-byte packing of the Win32 SDK.
+#define BI_RGB 0L
+
 #include <PshPack2.h>
 struct BITMAPFILEHEADER {
     WORD bfType;
