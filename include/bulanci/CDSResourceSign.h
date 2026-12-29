@@ -13,8 +13,8 @@ class CDSResourceSign : public CDSObject, public IDSStreamable,
     struct SignatureDate : public CDate {
         SignatureDate() { SetDate(0, 1, 1); }
     } date;
-    CDsString author;
-    CDsString description;
+    CDsString content;
+    CDsString copyright;
     uchar signatureFlags;
 public:
     enum { ClassId = 0x5e };

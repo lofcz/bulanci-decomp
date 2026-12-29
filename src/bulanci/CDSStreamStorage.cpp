@@ -119,8 +119,8 @@ int CDSStreamStorage::CompareKey(const void* first, const void* second) {
 
 void CDSResourceSign::Serialize(IDSStream* stream) {
     date.Write(stream);
-    author.Write(stream);
-    description.Write(stream);
+    content.Write(stream);
+    copyright.Write(stream);
     stream->WriteBytes(&signatureFlags, sizeof(signatureFlags));
 }
 
@@ -131,8 +131,8 @@ CDSObject* CDSResInfo::RetainResource() {
 
 void CDSResourceSign::Deserialize(IDSStream* stream) {
     date.Read(stream);
-    author.Read(stream);
-    description.Read(stream);
+    content.Read(stream);
+    copyright.Read(stream);
     CDate flagsIntroduced;
     flagsIntroduced.SetDate(2002, 3, 13);
     if (date.Packed() >= flagsIntroduced.Packed())
