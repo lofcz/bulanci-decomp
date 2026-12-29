@@ -40,7 +40,8 @@ int Random::Below(int limit) {
 class ReviewTest(unittest.TestCase):
     def test_game_sources_have_no_comments_or_decompiler_placeholders(self):
         root = source_index.ROOT
-        files = [*(root / "src/bulanci").glob("*.cpp"), *(root / "include").rglob("*.h")]
+        files = [path for folder in ("src/bulanci", "include") for path in (root / folder).rglob("*")
+                 if path.suffix.lower() in {".c", ".cpp", ".h", ".hpp", ".inl"}]
         self.assertTrue(files)
         for path in files:
             relative = path.relative_to(root).as_posix()
@@ -57,6 +58,15 @@ class ReviewTest(unittest.TestCase):
                            "dword_4B7310", "field_0x14", "unknown_18", "local_1c"):
             with self.subTest(identifier=identifier), self.assertRaisesRegex(ValueError, "source review"):
                 review_source(path, f"int {identifier};")
+
+    def test_generic_placeholders_do_not_mask_unidentified_data(self):
+        path = "include/bulanci/DirectPlay.h"
+        review_source(path, 'IUnknown* owner; HRESULT result = DPERR_UNKNOWNAPPLICATION;')
+        review_source(path, 'const char* reason = "unknown";')
+        for name in ("unknown", "Unknown", "UNKNOWN", "unk12", "unknown0x1C",
+                     "field14", "param2", "local_0x40", "unk_4B7310"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "source review"):
+                review_source(path, f"int {name};")
 
     def test_entire_source_is_checked_including_helpers_and_headers(self):
         for path in ("src/bulanci/CGame.cpp", "include/bulanci/CGame.h"):
