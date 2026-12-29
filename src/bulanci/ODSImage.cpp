@@ -8,11 +8,6 @@ uint* ODSImage::ODSImage_FactoryCtor(uint* param_1, int param_2) { STUB_BODY(); 
 
 
 
-// !FUNC 0x004228f0 BEGIN
-/* 4228F0-422979 00089 */
-uint* ODSImage::CDSBitmap_SubobjectCtor(uint* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004228f0 END
-
 // !FUNC 0x004253d0 BEGIN
 /* 4253D0-4253F6 00026 */
 int ODSImage::CGunMouse_CoordRing_Reserve(int param_1) { STUB_BODY(); return 0; }
@@ -34,9 +29,4 @@ void* ODSImage::ODSImage_ctor(CDSImage* param_1) { STUB_BODY(); return 0; }
 /* 439050-439074 00024 */
 void ODSImage::SetOwner(uchar param_1) { STUB_BODY(); }
 // !FUNC 0x00439050 END
-
-// !FUNC 0x00439100 BEGIN
-/* 439100-4391CE 000CE */
-void ODSImage::ODSImage_SetImage(CDSImage* param_1) { STUB_BODY(); }
-// !FUNC 0x00439100 END
 
