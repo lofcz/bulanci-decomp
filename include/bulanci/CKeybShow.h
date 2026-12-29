@@ -4,6 +4,10 @@
 #include "CDsString.h"
 
 class CKeybShow : public CWindow {
+    static const wchar_t* scanCodeNames[];
+    static uchar localizedVirtualKeys[];
+    static uchar localizedScanCodes[];
+    static uint bindingLabelIndices[];
     static CDsString BindingLabel(uchar scanCode);
 public:
     enum { ClassId = 0x7e9 };

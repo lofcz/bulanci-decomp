@@ -110,7 +110,7 @@ class EngineDataTest(unittest.TestCase):
         self.assertEqual(spans[0x4af774], 12)
         self.assertEqual(spans[0x4af780], 44)
         self.assertEqual(result["summary"]["relocations"], 256)
-        table = next(r for r in rows if r["symbol"] == "_scanCodeNames")
+        table = next(r for r in rows if r["symbol"] == "?scanCodeNames@CKeybShow@@0PAPB_WA")
         with self.assertRaisesRegex(ValueError, "ambiguous pooled literal"):
             verify_all(self.entries, self.objects, records=[dict(table, reverse_pool=False)])
 

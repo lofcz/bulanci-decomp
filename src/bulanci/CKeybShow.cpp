@@ -11,8 +11,7 @@
 #include <limits.h>
 #include <string.h>
 
-extern "C" {
-const wchar_t* scanCodeNames[UCHAR_MAX + 1] = {
+const wchar_t* CKeybShow::scanCodeNames[UCHAR_MAX + 1] = {
     L"", L"Esc", L"1", L"2", L"3", L"4", L"5", L"6",
     L"7", L"8", L"9", L"0", L"-", L"=", L"Back", L"Tab",
     L"Q", L"W", L"E", L"R", L"T", L"Y", L"U", L"I",
@@ -47,24 +46,25 @@ const wchar_t* scanCodeNames[UCHAR_MAX + 1] = {
     L"", L"", L"", L"", L"", L"", L"", L"",
 };
 
-uchar localizedVirtualKeys[] = {
+uchar CKeybShow::localizedVirtualKeys[] = {
     VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_SPACE,
     VK_NUMPAD1, VK_NUMPAD0, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6, VK_NUMPAD8
 };
-uchar localizedScanCodes[] = {
+uchar CKeybShow::localizedScanCodes[] = {
     DIK_LEFT, DIK_RIGHT, DIK_UP, DIK_DOWN, DIK_SPACE,
     DIK_NUMPAD1, DIK_NUMPAD0, DIK_NUMPAD4, DIK_NUMPAD5, DIK_NUMPAD6, DIK_NUMPAD8
 };
-uint bindingLabelIndices[] = {
+uint CKeybShow::bindingLabelIndices[] = {
     GameText::LeftArrow, GameText::RightArrow, GameText::UpArrow, GameText::DownArrow,
     GameText::Spacebar, GameText::NumPad1, GameText::NumPad0, GameText::NumPad4,
     GameText::NumPad5, GameText::NumPad6, GameText::NumPad8
 };
-}
 
 ClassRegEntry CKeybShow::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
 CDsString CKeybShow::BindingLabel(uchar scanCode) {
+    STATIC_ASSERT(_countof(localizedVirtualKeys) == _countof(localizedScanCodes));
+    STATIC_ASSERT(_countof(localizedScanCodes) == _countof(bindingLabelIndices));
     const int localizedCount = GameText::NumPad1 - GameText::LeftArrow + 1;
     for (int i = 0; i < localizedCount; ++i) {
         if (localizedScanCodes[i] == scanCode)

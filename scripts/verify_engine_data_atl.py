@@ -10,7 +10,7 @@ from verify_crt import address, leaf, require
 SOURCE = "src/bulanci/ATL.cpp"
 KEYBOARD = "src/bulanci/CKeybShow.cpp"
 LABEL = 0x4224a0
-SCAN_CODES = "_scanCodeNames"
+SCAN_CODES = "?scanCodeNames@CKeybShow@@0PAPB_WA"
 SYMBOLS = tuple(f"?sz{name}@ATL@@2QB_WB" for name in (
     "StringVal", "MultiStringVal", "DwordVal", "BinaryVal",
     "ValToken", "ForceRemove", "NoRemove", "Delete"))

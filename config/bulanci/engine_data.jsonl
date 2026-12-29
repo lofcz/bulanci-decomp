@@ -98,10 +98,10 @@
 {"source":"src/bulanci/GameEntities.cpp","symbol":"_vampireTracks","size":16}
 {"source":"src/bulanci/GameEntities.cpp","symbol":"_playerTracks","size":16}
 {"source":"src/bulanci/CHelpScript.cpp","symbol":"?helpOpcodes@CHelpScript@@0PAP6AHPAVCDSScript@@@ZA","size":32}
-{"source":"src/bulanci/CKeybShow.cpp","symbol":"_scanCodeNames","size":1024,"reverse_pool":true}
-{"source":"src/bulanci/CKeybShow.cpp","symbol":"_localizedVirtualKeys","size":12,"anchor":"_scanCodeNames"}
-{"source":"src/bulanci/CKeybShow.cpp","symbol":"_localizedScanCodes","size":12}
-{"source":"src/bulanci/CKeybShow.cpp","symbol":"_bindingLabelIndices","size":44}
+{"source":"src/bulanci/CKeybShow.cpp","symbol":"?scanCodeNames@CKeybShow@@0PAPB_WA","size":1024,"reverse_pool":true}
+{"source":"src/bulanci/CKeybShow.cpp","symbol":"?localizedVirtualKeys@CKeybShow@@0PAEA","size":12,"anchor":"?scanCodeNames@CKeybShow@@0PAPB_WA"}
+{"source":"src/bulanci/CKeybShow.cpp","symbol":"?localizedScanCodes@CKeybShow@@0PAEA","size":12}
+{"source":"src/bulanci/CKeybShow.cpp","symbol":"?bindingLabelIndices@CKeybShow@@0PAIA","size":44}
 {"source":"src/bulanci/CHistoryScript.cpp","symbol":"?historyOpcodes@CHistoryScript@@0PAP6AHPAVCDSScript@@@ZA","size":32,"folded":{"?AddChild@CHistoryScript@@CAHPAVCDSScript@@@Z":"?AddChild@CHelpScript@@CAHPAVCDSScript@@@Z"}}
 {"source":"src/bulanci/CPoemScroller.cpp","symbol":"?empty@?1??EmptyDsString@@YAPB_WXZ@4PB_WB","size":4}
 {"source":"src/bulanci/CGunMouse.cpp","symbol":"_gunMouseTracks","size":12}
