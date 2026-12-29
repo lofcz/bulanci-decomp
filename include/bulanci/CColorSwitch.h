@@ -1,15 +1,19 @@
 #ifndef _C_COLOR_SWITCH
 #define _C_COLOR_SWITCH
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CColorSwitch {
+class CColorSwitch : public CDSView {
+	uchar selected;
+	void* palette;
+	CDSObject* image;
+
 public:
 	// !DECL 0x0040aa10 BEGIN
 	/* 40AA10 */ uchar CColorSwitch_OnEvent(short param_1);
 	// !DECL 0x0040aa10 END
 	// !DECL 0x0040aa40 BEGIN
-	/* 40AA40 */ uchar CColorSwitch_SetSelected(uchar param_1);
+	/* 40AA40 */ void CColorSwitch_SetSelected(uchar index);
 	// !DECL 0x0040aa40 END
 	// !DECL 0x0040aa60 BEGIN
 	/* 40AA60 */ uchar CColorSwitch_SetSelectedFromPtr(uchar* param_1);
@@ -45,5 +49,6 @@ public:
 	/* 4100D0 */ void* CColorSwitch_BuildAt(uint param_1, uint param_2, void* param_3);
 	// !DECL 0x004100d0 END
 };
+STATIC_ASSERT(sizeof(CColorSwitch) == 0x74);
 
 #endif

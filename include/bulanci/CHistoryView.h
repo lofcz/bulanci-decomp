@@ -1,12 +1,12 @@
 #ifndef _C_HISTORY_VIEW
 #define _C_HISTORY_VIEW
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CHistoryView {
+class CHistoryView : public CDSView {
 public:
 	// !DECL 0x00422670 BEGIN
-	/* 422670 */ uchar CHistoryView_OnEvent(short param_1, uint param_2, uint param_3);
+	/* 422670 */ void CHistoryView_OnEvent(ushort message, uint first, uint second);
 	// !DECL 0x00422670 END
 	// !DECL 0x00422a70 BEGIN
 	/* 422A70 */ void* CHistoryView_ctor(void* param_1);

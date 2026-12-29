@@ -7,7 +7,12 @@ uchar CColorSwitch::CColorSwitch_OnEvent(short param_1) { STUB_BODY(); return 0;
 
 // !FUNC 0x0040aa40 BEGIN
 /* 40AA40-40AA5A 0001A */
-uchar CColorSwitch::CColorSwitch_SetSelected(uchar param_1) { STUB_BODY(); return 0; }
+void CColorSwitch::CColorSwitch_SetSelected(uchar index) {
+    if (selected != index) {
+        selected = index;
+        viewVtable()->invalidate(this, 0, false);
+    }
+}
 // !FUNC 0x0040aa40 END
 
 // !FUNC 0x0040aa60 BEGIN
