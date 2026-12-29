@@ -45,7 +45,7 @@ extern "C" const _DIDATAFORMAT c_dfDIKeyboard;
 // !PROLOGUE END
 
 // !FUNC 0x004121d0 BEGIN
-/* 4121D0-412302 00132 */
+/* 4121D0-41233B 0016B, including the catch at 412302 and its terminal INT3 */
 CDirectKeyb::CDirectKeyb() {
     enum { InputCreated = 1, DeviceCreated = 2 };
     enum { NonExclusive = 2, Background = 8 };
@@ -75,8 +75,8 @@ CDirectKeyb::CDirectKeyb() {
 // !FUNC 0x004121d0 END
 
 // !FUNC 0x00412302 BEGIN
-/* 412302-41233A 00038 */
-// Compiler-generated cleanup block in CDirectKeyb::CDirectKeyb.
+/* 412302-41233B 00039 */
+// The cleanup and rethrow belong to the constructor's code section.
 // !FUNC 0x00412302 END
 
 // !FUNC 0x00412340 BEGIN
