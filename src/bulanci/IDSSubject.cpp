@@ -34,3 +34,10 @@ void IDSSubject::BroadcastEvent(ushort message, uint first, uint second, IDSEven
     }
 }
 // !FUNC 0x0042eff0 END
+
+// !FUNC 0x00414c90 BEGIN
+/* 414C90-414C96 00006 */
+uchar* IDSSubject::GetInterfaceTypeInfo() {
+    return &DAT_004b7c30;
+}
+// !FUNC 0x00414c90 END
