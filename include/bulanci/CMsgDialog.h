@@ -2,6 +2,7 @@
 #define _C_MSG_DIALOG
 
 #include "CWindow.h"
+#include "CDsString.h"
 
 class CMsgDialog : public CWindow {
 public:
@@ -11,7 +12,7 @@ public:
 	/* 40B760 */ ClassRegEntry* CMsgDialog_GetClassTable();
 	// !DECL 0x0040b760 END
 	// !DECL 0x0040be80 BEGIN
-	/* 40BE80 */ void* CMsgDialog_ctor(int param_1, uint* param_2);
+	/* 40BE80 */ CMsgDialog(CDsString message, uint choice);
 	// !DECL 0x0040be80 END
 	// !DECL 0x0040e780 BEGIN
 	/* 40E780 */ static CMsgDialog* CMsgDialog_Allocate();
