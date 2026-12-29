@@ -5,6 +5,25 @@
 #include "CDSClassRegistry.h"
 #include "CDynPtrArray.h"
 
+struct DrawSurfaceDesc;
+
+struct CDSColor {
+	union {
+		uint value;
+		struct {
+			uchar blue, green, red, alpha;
+		};
+	};
+
+	CDSColor(uint pixel) : value(pixel) {}
+	CDSColor(const CDSColor& other) : value(other.value) {}
+
+	// !DECL 0x00435c20 BEGIN
+	/* 435C20 */ int ColorDistanceL1(CDSColor color) const;
+	// !DECL 0x00435c20 END
+};
+STATIC_ASSERT(sizeof(CDSColor) == 4);
+
 // 0x4af8b4 is the abstract IDSImage base at offset 4 of both CDSImage and
 // CDSJpegImage. Each concrete class supplies its own interface table.
 class __declspec(novtable) IDSImage : public IDSInterface {
@@ -57,6 +76,7 @@ public:
 	void ResetClip() {
 		SetClip(dimensions.x, dimensions.y);
 	}
+	bool HasPalette() const { return paletteEntries > 0 && paletteEntries <= 256; }
 	int GetMaskSize() const { return dimensions.y * dimensions.x; }
 	// !DECL 0x00425460 BEGIN
 	/* 425460 */ IDSImage(const Point& size, int type, char packed);
@@ -80,6 +100,9 @@ public:
 			subscribers.RemoveRange(index, 1);
 	}
 
+	// !DECL 0x00435c70 BEGIN
+	/* 435C70 */ static int MapBitCountToFormat(int bitCount);
+	// !DECL 0x00435c70 END
 	// !DECL 0x00435fe0 BEGIN
 	/* 435FE0 */ int ComputeBufferSize(char omitPalette);
 	// !DECL 0x00435fe0 END
@@ -96,8 +119,23 @@ public:
 	/* 4360F0 */ void* GetColorPlane();
 	// !DECL 0x004360f0 END
 	// !DECL 0x00436110 BEGIN
-	/* 436110 */ uint* GetPaletteEntry(uint* out, int index);
+	/* 436110 */ CDSColor GetPaletteEntry(int index);
 	// !DECL 0x00436110 END
+	// !DECL 0x00436130 BEGIN
+	/* 436130 */ uint ReadPixel(int x, int y);
+	// !DECL 0x00436130 END
+	// !DECL 0x00436160 BEGIN
+	/* 436160 */ bool WritePixel(int x, int y, uint pixel);
+	// !DECL 0x00436160 END
+	// !DECL 0x004361a0 BEGIN
+	/* 4361A0 */ CDSColor ReadColor(int x, int y);
+	// !DECL 0x004361a0 END
+	// !DECL 0x00436210 BEGIN
+	/* 436210 */ int FindNearestPaletteIndex(CDSColor color);
+	// !DECL 0x00436210 END
+	// !DECL 0x00436270 BEGIN
+	/* 436270 */ bool WriteColor(int x, int y, CDSColor color);
+	// !DECL 0x00436270 END
 	// !DECL 0x004362f0 BEGIN
 	/* 4362F0 */ uint ComputeAllocationSize();
 	// !DECL 0x004362f0 END
@@ -119,12 +157,18 @@ public:
 	// !DECL 0x00436760 BEGIN
 	/* 436760 */ void ClearMaskPointer();
 	// !DECL 0x00436760 END
+	// !DECL 0x00436770 BEGIN
+	/* 436770 */ void BlitOpaqueFallback(const RECT& dst, IDSImage* source, const RECT& src);
+	// !DECL 0x00436770 END
 	// !DECL 0x004368d0 BEGIN
 	/* 4368D0 */ void BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds, const uint* options);
 	// !DECL 0x004368d0 END
 	// !DECL 0x00436d50 BEGIN
 	/* 436D50 */ void FreeBuffers();
 	// !DECL 0x00436d50 END
+	// !DECL 0x00436d90 BEGIN
+	/* 436D90 */ void BindFromSurfaceDesc(const DrawSurfaceDesc& desc);
+	// !DECL 0x00436d90 END
 	// !DECL 0x00436e10 BEGIN
 	/* 436E10 */ void SetBlitMask(uchar* plane);
 	// !DECL 0x00436e10 END
