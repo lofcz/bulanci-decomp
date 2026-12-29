@@ -2,12 +2,12 @@
 
 // !FUNC 0x0040abe0 BEGIN
 /* 40ABE0-40AC12 00032 */
-bool CScore::OnKeyDown(uchar key, bool repeat) {
+bool CScore::CDSView_OnKeyDown(uchar key, bool repeat) {
     if (!repeat && (key == 27 || key == 13)) {
         EndModal(0x8003);
         return true;
     }
-    return CWindow::OnKeyDown(key, repeat);
+    return CWindow::CDSView_OnKeyDown(key, repeat);
 }
 // !FUNC 0x0040abe0 END
 
@@ -18,35 +18,19 @@ uchar* CScore::GetClassIdentifier() {
 }
 // !FUNC 0x0040bdd0 END
 
-// !FUNC 0x0040bde0 BEGIN
-/* 40BDE0-40BDE8 00008 */
-uchar CScore::CScore_ScalarDeletingDtor_thunk_n0x18(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0040bde0 END
-
-// !FUNC 0x0040bdf0 BEGIN
-/* 40BDF0-40BDF8 00008 */
-uchar CScore::CScore_ScalarDeletingDtor_thunk_n0x4(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0040bdf0 END
-
-// !FUNC 0x0040be00 BEGIN
-/* 40BE00-40BE08 00008 */
-uchar CScore::CScore_ScalarDeletingDtor_thunk_n0x10(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0040be00 END
-
 // !FUNC 0x0040e120 BEGIN
 /* 40E120-40E1A8 00088 */
-void CScore::CScore_dtor() { STUB_BODY(); }
+CScore::~CScore() {
+    audio.player->CDSAudioPlayer_Stop(1);
+}
 // !FUNC 0x0040e120 END
 
 // !FUNC 0x0040efd0 BEGIN
 /* 40EFD0-40F064 00094 */
-uint* CScore::Create() { STUB_BODY(); return 0; }
+CScore* CScore::Create() {
+    return new CScore;
+}
 // !FUNC 0x0040efd0 END
-
-// !FUNC 0x0040f070 BEGIN
-/* 40F070-40F08E 0001E */
-void* CScore::CScore_ScalarDeletingDtor(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0040f070 END
 
 // !FUNC 0x00411010 BEGIN
 /* 411010-411B4B 00B3B */
