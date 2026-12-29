@@ -87,12 +87,14 @@ def verify_owners(rows, objects, approved=None):
     end = 0
     for va, row in sorted(rows.items()):
         need(va == number(row["va"]) and va >= end, "inconsistent owner range")
-        need(row["symbol"] not in seen, "duplicate owner symbol")
+        key = row["source"], row["symbol"]
+        need(key not in seen, "duplicate owner symbol in unit")
         end = va + number(row["size"])
-        seen.add(row["symbol"])
+        seen.add(key)
         units[row["source"]].append((va, row))
 
     owners = {}
+    storage = {}
     references = defaultdict(set)
     defaults = defaultdict(set)
     definitions = defaultdict(set)
@@ -114,6 +116,9 @@ def verify_owners(rows, objects, approved=None):
             refs = verified_parent(obj, row)
             owner = owner_symbol(coff, name)
             need(owner.type == 32 and owner.section > 0 and not owner.value, "invalid owner")
+            # Only IMAGE_SYM_CLASS_STATIC definitions are private to each unit.
+            need(name not in storage or storage[name] == owner.storage == 3, "duplicate owner symbol")
+            storage[name] = owner.storage
             if owner.storage == 2:  # IMAGE_SYM_CLASS_EXTERNAL
                 owners[name] = va
             for rel in refs:

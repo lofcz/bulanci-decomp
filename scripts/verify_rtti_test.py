@@ -6,6 +6,7 @@ import unittest
 import check_matches
 import match_leaf as leaf
 from eh.coff import parse
+from eh.owners import verify_owners
 from eh.pe_rtti import build_index
 from eh.rtti import verify_hierarchy, verify_rtti
 from eh.vtables import extract
@@ -39,6 +40,27 @@ class MetadataTest(unittest.TestCase):
         struct.pack_into("<" + fmt, copy, offset, value)
         self.assertNotEqual(copy, self.raw)
         return bytes(copy)
+
+    def test_static_callback_scope(self):
+        # Model two units emitting the same private cleanup name at separate
+        # verified one-byte callback addresses. Neither is a public binding.
+        callbacks = [(va, r) for va, r in check_matches.submissions().items()
+                     if r["source"].endswith("/CDSGZipStreamData.cpp")
+                     and r["symbol"].startswith("??__F") and r["size"] == 1]
+        (va, first), (vb, second) = callbacks[:2]
+        name = first["symbol"]
+        private = self.obj.symbol(name)
+        self.assertEqual(private.storage, 3)
+        rows = {va: first, vb: {**second, "symbol": name, "source": "other.cpp"}}
+        objects = {first["source"]: self.raw, "other.cpp": self.raw}
+        self.assertNotIn(name, verify_owners(rows, objects)[0])
+        with self.assertRaisesRegex(ValueError, "duplicate owner symbol"):
+            verify_owners({va: first, vb: {**second, "symbol": name}}, objects)
+        (symbols,) = struct.unpack_from("<I", self.raw, 8)
+        external = self.change(symbols + 18 * private.index + 16, 2, "B")
+        for pair in [(external, external), (external, self.raw), (self.raw, external)]:
+            with self.assertRaisesRegex(ValueError, "duplicate owner symbol"):
+                verify_owners(rows, dict(zip(objects, pair)))
 
     def test_batch_deduplicates_shared_graphs_and_excludes_prior_credit(self):
         source = "src/bulanci/CDSGZipStreamData.cpp"
