@@ -1,8 +1,12 @@
 #include "CBulPicture.h"
+#include "_Globals.h"
 
 // !FUNC 0x0040aa70 BEGIN
 /* 40AA70-40AA96 00026 */
-uchar CBulPicture::CBulPicture_ApplyTeamPalette(uchar param_1) { STUB_BODY(); return 0; }
+void CBulPicture::CBulPicture_ApplyTeamPalette(uchar color) {
+    _Globals::CGame_BuildTeamPaletteLut(palette, color);
+    viewVtable()->invalidate(this, 0, false);
+}
 // !FUNC 0x0040aa70 END
 
 // !FUNC 0x0040aaa0 BEGIN

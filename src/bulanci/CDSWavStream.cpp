@@ -3,7 +3,7 @@
 // !FUNC 0x0041a5c0 BEGIN
 /* 41A5C0-41A5C6 00006 */
 uchar* CDSWavStream::CDSWavStream_GetTypeInfo() {
-    return reinterpret_cast<uchar*>(&DAT_004b843c);
+    return &DAT_004b843c;
 }
 // !FUNC 0x0041a5c0 END
 

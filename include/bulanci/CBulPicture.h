@@ -1,12 +1,17 @@
 #ifndef _C_BUL_PICTURE
 #define _C_BUL_PICTURE
 
-#include <globals.h>
+#include "CDSView.h"
 
-class CBulPicture {
+class CBulPicture : public CDSView {
+    void* surface;
+    uint palette[256];
+    uchar team;
+    uchar opacity;
+
 public:
 	// !DECL 0x0040aa70 BEGIN
-	/* 40AA70 */ uchar CBulPicture_ApplyTeamPalette(uchar param_1);
+	/* 40AA70 */ void CBulPicture_ApplyTeamPalette(uchar color);
 	// !DECL 0x0040aa70 END
 	// !DECL 0x0040aaa0 BEGIN
 	/* 40AAA0 */ uchar CBulPicture_OnRecolorEvent(short param_1, uint param_2);
