@@ -1,9 +1,9 @@
 #ifndef _O_D_S_IMAGE
 #define _O_D_S_IMAGE
 
-#include <globals.h>
+#include "CDSImage.h"
 
-class ODSImage {
+class ODSImage : public CDSImage::Subscriber {
 public:
 	// !DECL 0x00418ef0 BEGIN
 	/* 418EF0 */ uint* ODSImage_FactoryCtor(uint* param_1, int param_2);
@@ -30,5 +30,6 @@ public:
 	/* 439100 */ void ODSImage_SetImage(CDSImage* param_1);
 	// !DECL 0x00439100 END
 };
+STATIC_ASSERT(sizeof(ODSImage) == 4);
 
 #endif
