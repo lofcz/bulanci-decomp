@@ -23,7 +23,7 @@ public:
 	/* 403500 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x00403500 END
 	// !DECL 0x00434b10 BEGIN
-	/* 434B10 */ virtual CItemInfo* GetItem();
+	/* 434B10 */ virtual CDSObject* GetOwner();
 	// !DECL 0x00434b10 END
 
 	// !DECL 0x00404c50 BEGIN

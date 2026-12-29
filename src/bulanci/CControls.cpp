@@ -1439,7 +1439,7 @@ ClassRegEntry* CItemInfo::GetObjectClassTable() {
 
 // !FUNC 0x00434b10 BEGIN
 /* 434B10-434B13 00003 */
-CItemInfo* CItemInfo::GetItem() {
+CDSObject* CItemInfo::GetOwner() {
     return this;
 }
 // !FUNC 0x00434b10 END
