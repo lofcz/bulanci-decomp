@@ -601,24 +601,31 @@ void CDSView::CDSApp_RouteSyntheticCloseEvent(ushort message, uint, uint) {
 // !FUNC 0x0042cae0 BEGIN
 /* 42CAE0-42CBA8 000C8 */
 bool CDSView::AdaptDisplayRect(CDSRect* rect) {
-    CDSRect::Size minimum = {}, maximum = {};
-    CDSView_GetParentBounds(minimum, maximum);
-    rect->ClampSize(minimum, maximum);
-    if (*rect == bounds)
-        return false;
-    bool active = (viewFlags & Active) != 0;
-    if (active) {
-        Invalidate(0, false);
-        SetActive(false);
+    struct {
+        CDSRect::Size minimum, maximum;
+    } limits;
+    limits.minimum.width = 0;
+    limits.minimum.height = 0;
+    limits.maximum.width = 0;
+    limits.maximum.height = 0;
+    CDSView_GetParentBounds(limits.minimum, limits.maximum);
+    rect->ClampSize(limits.minimum, limits.maximum);
+    if (!(*rect == bounds)) {
+        bool active = (viewFlags & Active) != 0;
+        if (active) {
+            Invalidate(0, false);
+            SetActive(false);
+        }
+        CDSView_SetRect(rect);
+        if (active) {
+            SetActive(true);
+            Invalidate(0, false);
+            if (DAT_004b3b8c)
+                DAT_004b3b8c->UpdateInputChainOnMouseMove();
+        }
+        return true;
     }
-    CDSView_SetRect(rect);
-    if (active) {
-        SetActive(true);
-        Invalidate(0, false);
-        if (DAT_004b3b8c)
-            DAT_004b3b8c->UpdateInputChainOnMouseMove();
-    }
-    return true;
+    return false;
 }
 // !FUNC 0x0042cae0 END
 

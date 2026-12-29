@@ -1434,3 +1434,20 @@ void CGaming::SpawnSpecialPickupIfAllowed(bool force) {
 }
 // !FUNC 0x0041f1d0 END
 
+// !FUNC 0x0047bc00 BEGIN
+ClassRegEntry DAT_004b3788(0x7ed, &DAT_004b3bac, CGaming::CreateObject);
+// !FUNC 0x0047bc00 END
+
+// !FUNC 0x0047e240 BEGIN
+// Compiler-generated cleanup for DAT_004b3788.
+// !FUNC 0x0047e240 END
+
+// !FUNC 0x0047bc30 BEGIN
+CDSInterfaceLink gamingUpdatedLink(&DAT_004b3788, &DAT_004b7c40,
+    CastClassInterface<CGaming, IDSUpdated>);
+// !FUNC 0x0047bc30 END
+
+// !FUNC 0x0047e250 BEGIN
+// Compiler-generated cleanup for gamingUpdatedLink.
+// !FUNC 0x0047e250 END
+
