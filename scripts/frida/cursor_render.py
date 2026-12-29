@@ -4,9 +4,10 @@ Run python scripts/frida/cursor_render.py using the runtime in trace_leaf.sh.
 The test uses a disposable executable and a private Xvfb display. Use
 --frames DIR to retain selected RGB565 buffers and the cursor positions.
 
-This tests behavior for Draw (0x424610), Erase (0x4249b0) and scrollbar
-Render (0x403530). None count as byte matches. All use the game's images and blitters.
-The original draw performs first-use allocations before each replay.
+This tests behavior for gun cursor Draw (0x424610), Erase (0x4249b0), scrollbar
+Render (0x403530) and the image cursor (0x42b9a0 and 0x42ba90). It grants no
+byte-match credit. The gun cursor reuses images allocated by the original.
+The image cursor uses separate objects to cover allocation and resizing.
 """
 
 import argparse
@@ -33,6 +34,10 @@ METHODS = {
         "00402e80": "?DrawHorizontalTrack@CScrollBar@@",
         "00402ee0": "?DrawVerticalTrack@CScrollBar@@",
         "00403530": "?Render@CScrollBar@@",
+    },
+    "CDSImageMouse": {
+        "0042b9a0": "?Draw@CDSImageMouse@@",
+        "0042ba90": "?Erase@CDSImageMouse@@",
     },
 }
 
@@ -138,10 +143,13 @@ def run_game(work, output):
     bars = [name for f in frames for name in f["bars"]]
     if len(set(bars)) != 16:
         raise RuntimeError(f"incomplete scrollbar coverage: {bars}")
+    sprites = [name for f in frames for name in f["sprites"]]
+    if len(set(sprites)) != 5:
+        raise RuntimeError(f"incomplete image cursor coverage: {sprites}")
     if output:
         (output / "frames.json").write_text(json.dumps(frames, indent=2))
     print(f"{len(frames)} pairs, {len(positions)} positions, {len(delayed)} delayed frames, "
-          f"{len(bars)} scrollbar renders")
+          f"{len(bars)} scrollbar renders, {len(sprites)} image cursor pairs")
     print("All draw and erase buffers, dirty rectangles and cursor state agree.")
 
 

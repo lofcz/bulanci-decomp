@@ -1,5 +1,6 @@
 // Test adapter for the cursor and scrollbar methods checked by cursor_render.py.
 #include "CGunMouse.h"
+#include "CDSImageMouse.h"
 #include "CDSApp.h"
 #include "CScrollBar.h"
 #include "_Globals.h"
@@ -26,6 +27,11 @@ namespace {
 void* IDSImage::GetColorPlane() {
     typedef void* (__thiscall *Method)(IDSImage*);
     return Original<Method>(0x4360f0)(this);
+}
+
+void IDSImage::FreeBuffers() {
+    typedef void (__thiscall *Method)(IDSImage*);
+    Original<Method>(0x436d50)(this);
 }
 
 void IDSImage::CDSImage_Allocate(int width, int height, int type, char packed, int colors) {
@@ -65,6 +71,33 @@ extern "C" __declspec(dllexport) uint __cdecl RenderCursor(
         mouse->CGunMouse::Erase();
     else
         mouse->CGunMouse::Draw();
+    return dirtyCount;
+}
+
+extern "C" __declspec(dllexport) CDSImageMouse* __cdecl OpenImageCursor() {
+    typedef CDSImageMouse* (__cdecl *Factory)();
+    return Original<Factory>(0x42af00)();
+}
+
+extern "C" __declspec(dllexport) void __cdecl CloseImageCursor(CDSImageMouse* mouse) {
+    mouse->ReleaseObject();
+}
+
+extern "C" __declspec(dllexport) uint __cdecl RenderImageCursor(
+        CDSImageMouse* mouse, int native, int erase, RECT* dirty) {
+    recordedRects = dirty;
+    dirtyCount = 0;
+    if (native) {
+        if (erase)
+            mouse->CDSImageMouse::Erase();
+        else
+            mouse->CDSImageMouse::Draw();
+    } else {
+        if (erase)
+            mouse->Erase();
+        else
+            mouse->Draw();
+    }
     return dirtyCount;
 }
 

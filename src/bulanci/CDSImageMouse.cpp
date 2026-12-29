@@ -28,11 +28,27 @@ CDSImageMouse* CDSImageMouse::CreateObject() {
 
 // !FUNC 0x0042b9a0 BEGIN
 /* 42B9A0-42BA81 000E1 */
-void CDSImageMouse::CDSImageMouse_Draw(void* param_1) { STUB_BODY(); }
+void CDSImageMouse::Draw() {
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    const int* position = app->mousePosition;
+    area.SetOrigin(position);
+    area.SetSize(cursor->dimensions);
+    const IDSImage::Point& origin = hotspot;
+    area.Offset(-origin.x, -origin.y);
+
+    if (!savedBackground.GetColorPlane() || savedBackground.dimensions != cursor->dimensions) {
+        savedBackground.FreeBuffers();
+        const IDSImage::Point& size = cursor->dimensions;
+        savedBackground.CDSImage_Allocate(size.x, size.y, app->GetDisplayFormat(), 0, -1);
+    }
+    savedBackground.BlitDispatch(0, app->GetBackBuffer(), &area, 0);
+    app->GetBackBuffer()->BlitDispatch(&area, cursor, 0, 0);
+    app->CDSApp_AddDirtyRect(&area);
+}
 // !FUNC 0x0042b9a0 END
 
 // !FUNC 0x0042ba90 BEGIN
-void CDSImageMouse::CDSImageMouse_Erase() {
+void CDSImageMouse::Erase() {
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
     CDSImage::Raster* source = &savedBackground;
     app->GetBackBuffer()->BlitDispatch(&area, source, 0, 0);

@@ -10,6 +10,9 @@ const adapter = Module.load(config.dll);
 const method = (name, type, args) =>
     new NativeFunction(adapter.getExportByName(name), type, args, {traps: "none"});
 const render = method("RenderCursor", "uint", ["pointer", "pointer", "pointer", "uint", "int", "pointer"]);
+const openCursor = method("OpenImageCursor", "pointer", []);
+const closeCursor = method("CloseImageCursor", "void", ["pointer"]);
+const imageCursor = method("RenderImageCursor", "uint", ["pointer", "int", "int", "pointer"]);
 const openBar = method("OpenBar", "pointer", ["int"]);
 const setBar = method("SetBar", "int", ["pointer", "int", "int", "int"]);
 const renderBar = method("RenderBar", "void", ["pointer", "int"]);
@@ -32,6 +35,11 @@ function pair(p) {
 
 function rect(p) {
     return [...pair(p), ...pair(p.add(8))];
+}
+
+function writePair(p, x, y) {
+    p.writeS32(x);
+    p.add(4).writeS32(y);
 }
 
 function capture(stage) {
@@ -112,6 +120,60 @@ function testBars() {
         } finally {
             flags.writeU16(original);
             closeBar(bar);
+        }
+    }
+    return complete;
+}
+
+// Two independently allocated cursors save their own backgrounds. Borrow
+// the active gun cursor's images only while testing these detached cursors.
+function testImageCursor() {
+    const position = current.app.add(0xf0);
+    const previous = pair(position);
+    const crosshair = current.mouse.add(0x200).readPointer();
+    const dot = current.mouse.add(0x1fc).readPointer();
+    const [width, height] = pair(crosshair.add(4));
+    requireEqual(compare(crosshair.add(4), dot.add(4), 8) !== 0, "need different cursor sizes");
+    const cases = [
+        ["first", crosshair, 350, 260, 0, 0],
+        ["offset", crosshair, 285, 290, 3, 5],
+        ["upper-left", crosshair, 0, 0, 7, 9],
+        ["lower-right", crosshair, current.width - 1, current.height - 1, width >> 1, height >> 1],
+        ["resize", dot, 255, 180, 0, 0]
+    ];
+    const reference = openCursor(), native = openCursor();
+    const complete = [];
+    try {
+        for (const [label, image, x, y, dx, dy] of cases) {
+            writePair(position, x, y);
+            for (const mouse of [reference, native]) {
+                mouse.add(0xc).writePointer(image);
+                writePair(mouse.add(0x10), dx, dy);
+            }
+            for (const erase of [0, 1]) {
+                const stage = "image-" + label + (erase ? "-erase" : "-draw");
+                Memory.copy(buffers.draw.pixels, current.pixels, current.bytes);
+                imageCursor(reference, 0, erase, nativeRects);
+                Memory.copy(buffers.eraseInput.pixels, current.pixels, current.bytes);
+                Memory.copy(current.pixels, buffers.draw.pixels, current.bytes);
+                const count = imageCursor(native, 1, erase, nativeRects);
+                requireEqual(compare(native.add(0x78), reference.add(0x78), 16) === 0,
+                    stage + " area");
+                requireEqual(count === 1 && compare(nativeRects, reference.add(0x78), 16) === 0,
+                    stage + " dirty rect");
+                requireEqual(compare(current.pixels, buffers.eraseInput.pixels, current.bytes) === 0,
+                    stage + " pixels");
+                requireEqual((compare(current.pixels, buffers.erase.pixels, current.bytes) === 0) === !!erase,
+                    stage + " visibility");
+                if (!erase) retain(stage);
+            }
+            complete.push(label);
+        }
+    } finally {
+        writePair(position, ...previous);
+        for (const mouse of [reference, native]) {
+            mouse.add(0xc).writePointer(NULL);
+            closeCursor(mouse);
         }
     }
     return complete;
@@ -205,6 +267,7 @@ Interceptor.attach(at(0x4249b0), {
             const mouse = current.mouse;
             send({frame, width: current.width, height: current.height,
                 bars: frame === 2 ? testBars() : [],
+                sprites: frame === 35 ? testImageCursor() : [],
                 cursor: pair(mouse.add(0x190)), target: pair(mouse.add(0x198)),
                 ready: mouse.add(0x206).readU8(), tick: current.tick,
                 moved: buffers.eraseInput.flags.readU8(),
