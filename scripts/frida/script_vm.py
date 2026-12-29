@@ -84,6 +84,18 @@ def programs():
     duplicate = op(12, bytes([0]), op(26, literal))
     length = op(11, bytes([0]), op(29, local))
     yield "duplicate and free", op(1, duplicate, length, ret(op(28, local))), 0, 4
+    create = op(12, bytes([0]), op(37, integer(2), integer(4)))
+    write = op(39, local, integer(0x1234ABCD), integer(4))
+    seek = op(41, local, integer(1))
+    for name, expression, expected in [
+        ("grow and read", op(40, seek, integer(2)), 0x34AB),
+        ("truncate position", op(43, op(42, local, integer(2))), 2),
+        ("truncate at cursor", op(44, op(42, seek, integer(-1))), 1),
+        ("length after write", op(44, local), 4),
+    ]:
+        save_result = op(11, bytes([0]), expression)
+        code = op(1, create, write, save_result, op(38, local), ret(op(2, bytes([0]))))
+        yield name, code, expected, expected
     miss, hit = ret(integer(-1)), ret(integer(1))
     for code, comparison in enumerate([lambda x, y: x == y, lambda x, y: x < y,
                                        lambda x, y: x > y, lambda x, y: x <= y,

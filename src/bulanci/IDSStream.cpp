@@ -75,7 +75,26 @@ void CDSFilterStream::WriteBytes(const void* buffer, uint size) {
 
 // !FUNC 0x00430500 BEGIN
 /* 430500-4305BE 000BE */
-void CDSFilterStream::Seek(longlong offset, int mode) { STUB_BODY(); }
+void CDSFilterStream::Seek(longlong offset, int mode) {
+    longlong target;
+    switch (mode) {
+    case SeekFromStart:
+        target = origin + offset;
+        break;
+    case SeekFromCurrent:
+        target = position + offset;
+        break;
+    case SeekFromEnd:
+        target = GetSize() - offset;
+        break;
+    }
+    if (target < origin)
+        _Globals::ThrowStreamErrorNoReturn(3, static_cast<IDSStream*>(this), 131);
+    if (limit >= 0 && target > limit)
+        _Globals::ThrowStreamErrorNoReturn(3, static_cast<IDSStream*>(this), 38);
+    source->Seek(target, 0);
+    position = target;
+}
 // !FUNC 0x00430500 END
 
 // !FUNC 0x004305c0 BEGIN
@@ -157,7 +176,25 @@ void CDSEasyMemStream::WriteBytes(const void* data, uint count) {
 
 // !FUNC 0x00430980 BEGIN
 /* 430980-4309EB 0006B */
-void CDSEasyMemStream::Seek(longlong offset, int mode) { STUB_BODY(); }
+void CDSEasyMemStream::Seek(longlong offset, int mode) {
+    if (!buffer.get())
+        _Globals::ThrowStreamErrorNoReturn(8, static_cast<IDSStream*>(this), 0);
+    int target;
+    switch (mode) {
+    case SeekFromStart:
+        target = static_cast<int>(offset);
+        break;
+    case SeekFromCurrent:
+        target = position + static_cast<int>(offset);
+        break;
+    case SeekFromEnd:
+        target = size - static_cast<int>(offset);
+        break;
+    }
+    if (target < 0 || target > size)
+        _Globals::ThrowStreamErrorNoReturn(3, static_cast<IDSStream*>(this), 0);
+    position = target;
+}
 // !FUNC 0x00430980 END
 
 // !FUNC 0x004309f0 BEGIN

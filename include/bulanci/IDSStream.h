@@ -13,6 +13,9 @@ class CDSEasyMemStream;
 class __declspec(novtable) IDSStream : public IDSInterface {
 public:
     enum { Closed = 0x20 };
+    // Callers supply one of the three origins. The memory, filter and
+    // compression stream implementations have no fallback for other values.
+    enum SeekOrigin { SeekFromStart, SeekFromCurrent, SeekFromEnd };
     uint flags;
 
     IDSStream() : flags(Closed) {}
