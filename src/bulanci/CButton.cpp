@@ -1,5 +1,7 @@
 #include "CButton.h"
 #include "CDSApp.h"
+#include "CDSAudioBank.h"
+#include "CDSAudioPlayer.h"
 #include "CWindow.h"
 #include "_Globals.h"
 
@@ -7,8 +9,8 @@
 /* 4030B0-4030DA 0002A */
 void CButton::PlayClickSound() {
     if (clickSound != -1) {
-        _Globals::CDSAudioPlayer_PlayAndRelease(
-            _Globals::TriggerBankSample(1, 0, clickSound, 0, 0, true), false);
+        CDSAudioPlayer::PlayAndRelease(
+            CDSAudioBank::TriggerBankSample(1, 0, clickSound, 0, 0, true), false);
     }
 }
 // !FUNC 0x004030b0 END

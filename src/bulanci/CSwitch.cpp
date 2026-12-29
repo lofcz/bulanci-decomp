@@ -1,7 +1,8 @@
 #include "CSwitch.h"
 #include "CDSApp.h"
 #include "CDSFlxFile.h"
-#include "_Globals.h"
+#include "CDSAudioBank.h"
+#include "CDSAudioPlayer.h"
 
 namespace {
     struct AnimationRef {
@@ -62,8 +63,8 @@ void CSwitch::PlayHoverTrack() {
     if (player.Scheduler_GetEventSlot(0)->flags & IDSUpdated::EventSlot::Suspended) {
         player.SetCurrentTrack(0, 1);
         player.TM_Play(0);
-        _Globals::CDSAudioPlayer_PlayAndRelease(
-            _Globals::TriggerBankSample(1, 0, 0, 0, 0, true), false);
+        CDSAudioPlayer::PlayAndRelease(
+            CDSAudioBank::TriggerBankSample(1, 0, 0, 0, 0, true), false);
     }
 }
 // !FUNC 0x00423f20 END
