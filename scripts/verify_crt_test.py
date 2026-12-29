@@ -101,6 +101,34 @@ class ArchiveTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "CRT mismatch at 0x448657"):
             crt.verify_all(records=rows)
 
+    def test_rtc_boundaries_need_their_callers(self):
+        rows = [r for r in self.rows if r["member"].endswith("\\initsect.obj")]
+        self.assertEqual(crt.verify_all(records=rows)["data_bytes"], 16)
+        for start, stop in (("___rtc_iaa", "___rtc_izz"), ("___rtc_taa", "___rtc_tzz")):
+            changed = copy.deepcopy(rows)
+            first = next(r for r in changed if r["symbol"] == start)
+            last = next(r for r in changed if r["symbol"] == stop)
+            with self.assertRaisesRegex(ValueError, "unreferenced RTC boundary"):
+                crt.verify_all(records=[first])
+            first["va"], last["va"] = last["va"], first["va"]
+            with self.assertRaisesRegex(ValueError, "CRT mismatch"):
+                crt.verify_all(records=changed)
+
+    def test_timezone_names_are_local_pointers(self):
+        row = next(r for r in self.rows if r["symbol"] == "__timezone")
+        self.assertEqual(row["bindings"], {})
+        report = crt.verify_all(records=[row])
+        self.assertEqual(report["data_bytes"], 152)
+        self.assertEqual(report["summary"]["relocations"], 2)
+        pe = crt.PEReader(crt.leaf.reference_image())
+        va = crt.address(row["va"])
+        # Swapping the pointers leaves both timezone strings intact.
+        original = pe.read(va, row["size"])
+        changed = original[:-8] + original[-4:] + original[-8:-4]
+        with patch.object(crt.leaf, "reference_image", return_value=pe.data.replace(original, changed)):
+            with self.assertRaisesRegex(ValueError, "CRT mismatch"):
+                crt.verify_all(records=[row])
+
     def test_alignment_and_associative_parent(self):
         table = next(r for r in self.rows if crt.address(r["va"]) == 0x4ac5f0)
         with self.assertRaisesRegex(ValueError, "misaligned CRT section"):

@@ -17,6 +17,7 @@ from eh.funcinfo import PEReader
 MANIFEST = leaf.ROOT / "config/bulanci/crt.jsonl"
 LIBRARY = leaf.MAIN_REPO_ROOT / "tools/msvc8/Lib/libcmt.lib"
 LIBRARY_SHA256 = "b20711704d94d164b53000be4be4819b42c6025609adc1429c6949d2fd62714a"
+RTC_BOUNDARIES = (".rtc$IAA", ".rtc$IZZ", ".rtc$TAA", ".rtc$TZZ")
 
 
 def require(condition, reason):
@@ -143,7 +144,8 @@ def verify_all(reserved=(), *, records=None):
         bases[member, index] = va
         require(sec.data and sec.size == row["size"] == len(sec.data), "incomplete section")
         require(sec.name == row["name"] and
-                sec.name.startswith((".text", ".xdata", ".rdata", ".data", ".CRT$X")),
+                (sec.name.startswith((".text", ".xdata", ".rdata", ".data", ".CRT$X"))
+                 or sec.name in RTC_BOUNDARIES),
                 "unexpected section name")
         # A vtable can follow a COL pointer. Some CRT entries follow alignment
         # bytes within the same section. Always verify the entire section.
@@ -185,10 +187,10 @@ def verify_all(reserved=(), *, records=None):
                 if sym.name.startswith("__imp__"):
                     name = sym.name[len("__imp__"):].split("@")[0]
                     require(imports.get(target) == name, "wrong import slot " + sym.name)
-                if sym.section > 0:
-                    base = target - sym.value
-                    require(referenced.setdefault((member, sym.section), base) == base,
-                            "inconsistent section base " + sym.name)
+            if sym.section > 0:
+                base = target - sym.value
+                require(referenced.setdefault((member, sym.section), base) == base,
+                        "inconsistent section base " + sym.name)
             if sym.storage == 2:
                 require(externals.setdefault(sym.name, target) == target,
                         "inconsistent external " + sym.name)
@@ -203,6 +205,10 @@ def verify_all(reserved=(), *, records=None):
         relocations += len(sec.relocations)
         sections.append(dict(va=va, size=sec.size, symbol=row["symbol"], member=member,
                              symbol_offset=row.get("symbol_offset", 0), kind="code" if code else "data"))
+    # Each zero sentinel is placed by a DIR32 in its own initsect.obj caller.
+    for _, sec, row in pending:
+        if sec.name in RTC_BOUNDARIES:
+            require((row["member"], sec.index) in referenced, "unreferenced RTC boundary")
     counts = {kind: [s["size"] for s in sections if s["kind"] == kind]
               for kind in ("code", "data")}
     return {
