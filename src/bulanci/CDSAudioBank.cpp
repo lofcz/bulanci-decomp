@@ -1,5 +1,11 @@
 #include "CDSAudioBank.h"
-#include "CDSObject.h"
+#include "CDSAudioBankSample.h"
+#include "CDSException.h"
+#include "CDSHeapBuffer.h"
+#include "IDSStorage.h"
+
+extern CDSDirectSound* currentSound;
+extern CDSClassRegistry audioSourceInterface;
 
 
 // !FUNC 0x00429240 BEGIN
@@ -7,7 +13,7 @@
 void CDSAudioBank::ReleaseSampleSlots() {
     uint i = samples.count;
     while (i) {
-        CDSObject::VirtualBase* sample = static_cast<CDSObject::VirtualBase*>(samples.entries[--i]);
+        IDSAudioSource* sample = static_cast<IDSAudioSource*>(samples.entries[--i]);
         if (sample)
             sample->ReleaseObject();
     }
@@ -41,10 +47,64 @@ CDSAudioBank::~CDSAudioBank() {
 }
 // !FUNC 0x004293e0 END
 
-// !FUNC 0x0042985a BEGIN
-/* 42985A-429874 0001A */
-uchar CDSAudioBank::Catch_0042985a() { STUB_BODY(); return 0; }
-// !FUNC 0x0042985a END
+// !FUNC 0x00429600 BEGIN
+/* 429600-429875 00275 */
+void CDSAudioBank::Deserialize(IDSStream* stream) {
+    struct Reader {
+        CDSStreamReference<IDSAudioSource> source;
+        void* cursor;
+
+        Reader(IDSAudioSource* audio) {
+            source = audio;
+            _Globals::CDSObject_AddRef(audio);
+            cursor = source->Open();
+        }
+
+        ~Reader() { source->Close(cursor); }
+    };
+
+    ReleaseSampleSlots();
+    CDSStreamReference<IDSAudioSource> source;
+    try {
+        uint key;
+        stream->ReadBytes(&key, sizeof(key));
+        IDSStorage* storage = info ? info->owner : 0;
+        CDSRegisteredObject* object = storage->GetResource(key, 0);
+        if (object)
+            source = static_cast<IDSAudioSource*>(object->CheckedCast(audioSourceInterface.id));
+
+        uint skip;
+        int count;
+        stream->ReadBytes(&skip, sizeof(skip));
+        stream->ReadBytes(&count, sizeof(count));
+        longlong start = stream->TellPosition();
+        samples.CDSPtrSlotVec_Resize(count);
+        for (int i = 0; i < count; ++i)
+            samples.entries[i] = 0;
+
+        Reader reader(source);
+        if (skip && currentSound->HasAudioDevice()) {
+            skip = source->format.rate * skip / 22050;
+            CDSHeapBuffer discard(skip);
+            source->Read(&reader.cursor, discard.get(), skip);
+        }
+        stream->Seek(start, 0);
+        for (int i = 0; i < count; ++i) {
+            uint bytes;
+            stream->ReadBytes(&bytes, sizeof(bytes));
+            bytes = source->format.rate * bytes / 22050;
+            longlong resume = stream->TellPosition();
+            IDSAudioSource* sample = new CDSAudioBankSample(source, &reader.cursor, bytes);
+            samples.entries[i] = sample;
+            stream->Seek(resume, 0);
+        }
+    } catch (CDSException*) {
+        if (source)
+            ReleaseSampleSlots();
+        throw;
+    }
+}
+// !FUNC 0x00429600 END
 
 // !FUNC 0x00429470 BEGIN
 /* 429470-4294AF 0003F */

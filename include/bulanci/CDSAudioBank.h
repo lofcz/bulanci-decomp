@@ -14,7 +14,6 @@ public:
     uchar* GetInterfaceTypeInfo();
     CDSObject* GetOwner();
     void Release();
-    void Deserialize(IDSStream*);
     void Serialize(IDSStream*);
 
 	// !DECL 0x00429240 BEGIN
@@ -35,9 +34,9 @@ public:
 	// !DECL 0x004293e0 BEGIN
 	/* 4293E0 */ ~CDSAudioBank();
 	// !DECL 0x004293e0 END
-	// !DECL 0x0042985a BEGIN
-	/* 42985A */ uchar Catch_0042985a();
-	// !DECL 0x0042985a END
+	// !DECL 0x00429600 BEGIN
+	/* 429600 */ void Deserialize(IDSStream* stream);
+	// !DECL 0x00429600 END
 
 	// !DECL 0x00429470 BEGIN
 	/* 429470 */ static CDSAudioBank* Create();
