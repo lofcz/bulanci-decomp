@@ -27,10 +27,10 @@ class CHistoryDlg : public CWindow {
     CIcon* icons[4];
 public:
 	// !DECL 0x00422f70 BEGIN
-	/* 422F70 */ void CHistoryDlg_LoadHistoryPage(int param_1);
+	/* 422F70 */ void LoadHistoryPage(int index);
 	// !DECL 0x00422f70 END
 	// !DECL 0x00423130 BEGIN
-	/* 423130 */ uchar CHistoryDlg_OnEvent(ushort param_1);
+	/* 423130 */ virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
 	// !DECL 0x00423130 END
 	// !DECL 0x004231d0 BEGIN
 	/* 4231D0 */ CHistoryDlg();

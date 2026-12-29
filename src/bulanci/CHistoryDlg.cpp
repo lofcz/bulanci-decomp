@@ -5,12 +5,19 @@
 
 // !FUNC 0x00422f70 BEGIN
 /* 422F70-423125 001B5 */
-void CHistoryDlg::CHistoryDlg_LoadHistoryPage(int param_1) { STUB_BODY(); }
 // !FUNC 0x00422f70 END
 
 // !FUNC 0x00423130 BEGIN
-/* 423130-42318E 0005E */
-uchar CHistoryDlg::CHistoryDlg_OnEvent(ushort param_1) { STUB_BODY(); return 0; }
+/* 423130-4231A0 00070 */
+void CHistoryDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
+    switch (message) {
+    case 0xe5: LoadHistoryPage(0); break;
+    case 0xe6: LoadHistoryPage(pageIndex - 1); break;
+    case 0xe7: LoadHistoryPage(pageIndex + 1); break;
+    case 0xe8: LoadHistoryPage(pages.size - 1); break;
+    default: CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
+    }
+}
 // !FUNC 0x00423130 END
 
 // !FUNC 0x004231d0 BEGIN
