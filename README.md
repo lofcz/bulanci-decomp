@@ -5,8 +5,9 @@
 WIP matching decompilation of Bulánci — a Czech
 freeware game originally distributed for Windows.
 
-The repository contains tooling, configuration, and stub C++ source for
-recreating the byte-identical executable from source.
+The C++ reconstruction builds a standalone game. Byte matching is still in
+progress. The match ledger records verified code ranges separately from
+runtime comparisons.
 
 | __File__       | __Progress__ | __Size__      | __SHA1 hash__                              |
 |----------------|------------|----------------|--------------------------------------------|
@@ -14,14 +15,20 @@ recreating the byte-identical executable from source.
 
 ## Quick start
 
-Follow [the worker guide](docs/LEAVES.md) to verify functions against
-the supplied PE. These checks use the bundled VC8 compiler on Windows or
-Linux with Wine.
+Place the reference executable at `orig/bulanci.exe`. Use Python 3.10+,
+Ninja, the Python `ninja_syntax` module, Git and the bundled VC8 tools.
+Linux builds also need Wine with 32-bit support.
 
 ```sh
+python scripts/build_game.py
 python scripts/check_matches.py
 python scripts/progress_server.py
 ```
+
+Run `build/native/bulanci.exe` on Windows or with Wine. Its game code is
+compiled from source. The build reuses the supplied icons, manifest and
+embedded data pack, then checks the linked startup order against retail.
+See [the worker guide](docs/LEAVES.md) for per-function comparisons.
 
 [Live progress](http://127.0.0.1:8765/) requires a local block export and
 function queue. See [the coordinator instructions](docs/LEAVES.md#coordinator)
@@ -48,5 +55,6 @@ uv run decomp-goal run --repo C:\path\to\bulanci --unit _Globals
 
 ## License
 
-The repository's own tooling, scripts, and stub C++ source are
-distributed under the MIT license (see `LICENSE`).
+The repository's own tooling and C++ source are distributed under the MIT
+license (see `LICENSE`). Bundled [library sources](third_party/README.md)
+retain their respective notices and licenses.
