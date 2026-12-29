@@ -45,11 +45,13 @@ public:
 	// !DECL 0x00429600 END
 
 	// !DECL 0x00429470 BEGIN
-	/* 429470 */ static CDSAudioBank* Create();
+	/* 429470 */ static void* __cdecl Create();
 	// !DECL 0x00429470 END
 	// !DECL 0x004294b0 BEGIN
 	// Generated from the virtual destructor.
 	// !DECL 0x004294b0 END
 };
+
+extern ClassRegEntry audioBankClass;
 
 #endif

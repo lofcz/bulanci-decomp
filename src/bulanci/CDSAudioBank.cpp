@@ -9,6 +9,40 @@
 extern CDSDirectSound* currentSound;
 extern CDSClassRegistry audioSourceInterface;
 
+// !FUNC 0x0047c4b0 BEGIN
+ClassRegEntry audioBankClass(67, &DAT_004b7bfc, CDSAudioBank::Create);
+// !FUNC 0x0047c4b0 END
+
+// !FUNC 0x0047e550 BEGIN
+// Compiler-generated exit callback for audioBankClass.
+// !FUNC 0x0047e550 END
+
+// !FUNC 0x0047c4e0 BEGIN
+CDSInterfaceLink audioBankReferenced(&audioBankClass, &DAT_004b7c20,
+    CastClassInterface<CDSAudioBank, IDSReferenced>);
+// !FUNC 0x0047c4e0 END
+
+// !FUNC 0x0047e560 BEGIN
+// Compiler-generated exit callback for audioBankReferenced.
+// !FUNC 0x0047e560 END
+
+// !FUNC 0x0047c510 BEGIN
+CDSInterfaceLink audioBankResource(&audioBankClass, &DAT_004b7f04,
+    CastClassInterface<CDSAudioBank, IDSResource>);
+// !FUNC 0x0047c510 END
+
+// !FUNC 0x0047e570 BEGIN
+// Compiler-generated exit callback for audioBankResource.
+// !FUNC 0x0047e570 END
+
+// !FUNC 0x0047c540 BEGIN
+CDSInterfaceLink audioBankStreamable(&audioBankClass, &DAT_004b7cd8,
+    CastClassInterface<CDSAudioBank, IDSStreamable>);
+// !FUNC 0x0047c540 END
+
+// !FUNC 0x0047e580 BEGIN
+// Compiler-generated exit callback for audioBankStreamable.
+// !FUNC 0x0047e580 END
 
 // !FUNC 0x00422430 BEGIN
 /* 422430-42246B 0003B */
@@ -36,7 +70,7 @@ void CDSAudioBank::ReleaseSampleSlots() {
 // !FUNC 0x004292f0 BEGIN
 /* 4292F0-4292F6 00006 */
 char** CDSAudioBank::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3ae0);
+    return reinterpret_cast<char**>(&audioBankClass);
 }
 // !FUNC 0x004292f0 END
 
@@ -122,7 +156,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
 
 // !FUNC 0x00429470 BEGIN
 /* 429470-4294AF 0003F */
-CDSAudioBank* CDSAudioBank::Create() {
+void* __cdecl CDSAudioBank::Create() {
     return new CDSAudioBank;
 }
 // !FUNC 0x00429470 END
