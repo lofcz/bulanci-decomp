@@ -108,7 +108,28 @@ ClassRegEntry* CNumCounter::GetObjectClassTable() {
 
 // !FUNC 0x00427740 BEGIN
 /* 427740-4278BD 0017D */
-void CNumCounter::CNumCounter_Render(uchar param_1) { STUB_BODY(); }
+void CNumCounter::Render() {
+    const IDSImage::Point& size = images[1]->dimensions;
+    CDSRect dest(screenBounds.left, screenBounds.top, 0, 0);
+    dest.SetSize(size);
+    IDSImage* buffer = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    for (int i = 0; i < 3; ++i) {
+        int offset = current[i];
+        CDSRect source(0, offset, dest.right - dest.left, dest.bottom - dest.top + offset);
+        buffer->BlitDispatch(&dest, images[0], &source, 0);
+        int overflow = source.bottom - images[0]->dimensions.y;
+        if (overflow > 0) {
+            CDSRect tail(dest.left, dest.top, dest.right, dest.bottom);
+            tail.top += size.y - overflow;
+            CDSRect head(0, 0, tail.right - tail.left, tail.bottom - tail.top);
+            buffer->BlitDispatch(&tail, images[0], &head, 0);
+        }
+        if (value < 0)
+            buffer->FillRect(&dest, 0xff0000, 0xaf0000);
+        buffer->BlitDispatch(&dest, images[1], 0, 0);
+        dest.Offset(size.x + 2, 0);
+    }
+}
 // !FUNC 0x00427740 END
 
 // !FUNC 0x00427a80 BEGIN
