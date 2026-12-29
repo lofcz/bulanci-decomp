@@ -40,6 +40,10 @@ class CGaming : public CDSView, public IDSUpdated {
         TimeSound = 31, InvisibilitySound, AmmoSound, OpponentBonusSound, ShieldSound
     };
     enum { NoCloseCommand = 0xffff, BasicWeaponCount = 2, ShotFrameCount = 16 };
+    enum {
+        BonusDelayMs = 25000, BonusLifetimeMs = 10000, WeaponDelayMs = 5000,
+        TrainingWeaponDelayMs = 10000, VampireDelayMs = 7000
+    };
     CDSStreamReference<CDSAudioBank> soundBank;
     CGame* game;
     CDSImage::RasterRef bulletFrames[ShotFrameCount];
@@ -72,6 +76,7 @@ class CGaming : public CDSView, public IDSUpdated {
     int weaponCount;
 
     CBulanek* PlayerAt(uchar slot);
+    CGameView* FirstEntity() const;
 public:
     enum { ClassId = 0x7ed };
     static void* CreateObject();

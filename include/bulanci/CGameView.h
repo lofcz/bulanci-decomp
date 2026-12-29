@@ -34,8 +34,6 @@ protected:
     ViewRect collision;
     CGaming* gaming;
 
-    CGameView* NextEntity() { return static_cast<CGameView*>(nextSibling()); }
-    CGameView* PreviousEntity() { return static_cast<CGameView*>(previousSibling()); }
 public:
     enum { ClassId = 0x801 };
     CGameView() { CGameView_InitGamingFields(); }
