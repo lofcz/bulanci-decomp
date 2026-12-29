@@ -4,6 +4,7 @@
 #include "CDSStrmResInfo.h"
 #include "CPoem.h"
 #include "Runtime.h"
+#include "ViewRect.h"
 #include <string.h>
 
 CDSObject* CPoemScroller::GetOwner() {
@@ -26,8 +27,61 @@ static inline void SetPoemStyle(CStaticText::TextStyle& style, int alignment, in
     style.spacing = spacing;
 }
 
+static const int fadeHeight = 40;
+
+// Q14: Separate dimension accessors preserve the reload order after the center blit.
+static inline int RectWidth(const RECT& area) { return area.right - area.left; }
+static inline int RectHeight(const RECT& area) { return area.bottom - area.top; }
+static inline int LimitLower(int value, int low) { return value > low ? value : low; }
+static inline int LimitUpper(int value, int high) { return value <= high ? value : high; }
+
+static inline void PositionStrip(ViewRect& area, int x, int y) {
+    area.bottomRight.Set(area.bottomRight.x + (x - area.topLeft.x),
+                         area.bottomRight.y - area.topLeft.y + y);
+    area.topLeft.Set(x, y);
+}
+
+static inline void SetExtent(ViewRect& area, int width, int height) {
+    area.bottomRight.Set(area.topLeft.x + width, area.topLeft.y + height);
+}
+
 // !FUNC 0x004240f0 BEGIN
-void CPoemScroller::Render() { STUB_BODY(); }
+void CPoemScroller::Render() {
+    IDSImage* screen = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    const IDSImage::Point& size = textImage->dimensions;
+    int height = RectHeight(screenBounds);
+    int x = (RectWidth(screenBounds) - size.x) / 2;
+
+    if (scrollY < fadeHeight) {
+        ViewRect area(0, -scrollY, size.x, fadeHeight - scrollY);
+        canvas.FillRect(0, 0, 0xffffff);
+        canvas.BlitDispatch(0, textImage, reinterpret_cast<const RECT*>(&area), 0);
+        PositionStrip(area, screenBounds.left + x, screenBounds.top);
+        canvas.SetBlitMask(masks[0].get());
+        screen->BlitDispatch(reinterpret_cast<const RECT*>(&area), &canvas, 0, 0);
+        canvas.ClearMaskPointer();
+    }
+
+    if (LimitLower(scrollY, fadeHeight) < LimitUpper(size.y + scrollY, height - fadeHeight)) {
+        ViewRect dst;
+        dst.topLeft.Set(screenBounds.left + x, screenBounds.top + fadeHeight);
+        SetExtent(dst, size.x, height - 2 * fadeHeight);
+        ViewRect src(dst);
+        PositionStrip(src, 0, fadeHeight - scrollY);
+        screen->BlitDispatch(reinterpret_cast<const RECT*>(&dst), textImage,
+                             reinterpret_cast<const RECT*>(&src), 0);
+    }
+
+    if (size.y + scrollY > height - fadeHeight) {
+        ViewRect area(0, height - scrollY - fadeHeight, size.x, height - scrollY);
+        canvas.FillRect(0, 0, 0xffffff);
+        canvas.BlitDispatch(0, textImage, reinterpret_cast<const RECT*>(&area), 0);
+        PositionStrip(area, screenBounds.left + x, screenBounds.bottom - fadeHeight);
+        canvas.SetBlitMask(masks[1].get());
+        screen->BlitDispatch(reinterpret_cast<const RECT*>(&area), &canvas, 0, 0);
+        canvas.ClearMaskPointer();
+    }
+}
 // !FUNC 0x004240f0 END
 
 // !FUNC 0x00425060 BEGIN
@@ -92,23 +146,22 @@ void CPoemScroller::PickNextPoem() {
     font.value->LayOutAndRender(
         poem->GetText(), &area, textImage, &style.flags);
 
-    const int height = 40;
     int width = textImage->dimensions.x;
-    int size = width * height;
+    int size = width * fadeHeight;
     masks[0].allocate(size);
     masks[1].allocate(size);
-    canvas.CDSImage_Allocate(width, height, textImage->format, false, -1);
+    canvas.CDSImage_Allocate(width, fadeHeight, textImage->format, false, -1);
     canvas.transparent = 0;
     // Q14: Initialize the fade counters before fetching the two mask buffers.
-    uchar opacity = 256 / height;
-    int rows = height;
+    uchar opacity = 256 / fadeHeight;
+    int rows = fadeHeight;
     uchar* fadeIn = masks[0].get();
     uchar* fadeOut = masks[1].get();
     while (rows--) {
         memset(fadeIn, opacity, width);
         memset(fadeOut, 256 - opacity, width);
 
-        opacity += 256 / height;
+        opacity += 256 / fadeHeight;
         fadeOut += width;
         fadeIn += width;
     }
