@@ -5,6 +5,8 @@
 #include "CGaming.h"
 #include "CPanel.h"
 #include "CWeapon.h"
+#include "Runtime.h"
+#include "_Globals.h"
 
 static inline void TranslateRect(RECT* rect, int x, int y) {
     rect->left += x;
@@ -32,6 +34,26 @@ bool CBulanek::IsSpecialSlot() const {
     return IsVampireSlot() || IsScriptOpponentSlot();
 }
 // !FUNC 0x00416490 END
+
+// !FUNC 0x004165d0 BEGIN
+/* 4165D0-416604 00034 */
+// src: reasoned from the final teleport callback at 41FF02 and actor death at 41FAD7.
+void CBulanek::FinishTeleport() {
+    if (teleporting) {
+        if (gaming)
+            gaming->PostEvent(0x200, 0xf5, reinterpret_cast<uint>(this), 0);
+        teleporting = false;
+    }
+}
+// !FUNC 0x004165d0 END
+
+// !FUNC 0x00416610 BEGIN
+/* 416610-41662A 0001A */
+// src: reasoned from the collect callback at 41A03B.
+void CBulanek::SendTeamScoreOnCollect(uint kind) {
+    game->SendTeamScoreEvent(kind, slot, false);
+}
+// !FUNC 0x00416610 END
 
 // !FUNC 0x00416630 BEGIN
 /* 416630-41663A 0000A */
@@ -89,6 +111,14 @@ uint CBulanek::GetHitQuipSlot() const {
 }
 // !FUNC 0x004166b0 END
 
+// !FUNC 0x004166d0 BEGIN
+/* 4166D0-4166FA 0002A */
+// src: reasoned from placement of CDeath and CDeath2 at 41C610 and 41C860.
+void CBulanek::GetAnimationAnchor(CDSImage::Point* result) const {
+    result->x = collisionOffset.x + origin.x + bounds.left;
+    result->y = collisionOffset.y + origin.y + bounds.top;
+}
+// !FUNC 0x004166d0 END
 
 // !FUNC 0x00416700 BEGIN
 /* 416700-416717 00017 */
@@ -112,14 +142,52 @@ bool CBulanek::IsLocalPlayer() const {
 }
 // !FUNC 0x00416720 END
 
+// !FUNC 0x00417260 BEGIN
+/* 417260-4172CC 0006C */
+// src: reasoned from the timer set after creating a teleport at 41DBA7.
+void CBulanek::ArmTeleportTimer() {
+    if (slot > 3 && !IsVampireSlot() && !IsScriptOpponentSlot()) {
+        Scheduler_SetEventDelayMs(2, (Runtime::MSVCRT::_rand() * 11 / 32768 + 5) * 1000);
+        Scheduler_SetEventLastFireMs(2, -1);
+        if (Scheduler_GetEventSlot(2)->flags & EventSlot::Suspended)
+            Scheduler_ResumeSlot(2, -1);
+    }
+}
+// !FUNC 0x00417260 END
+
 // !FUNC 0x004172d0 BEGIN
 /* 4172D0-417375 000A5 */
-uchar CBulanek::CBulanek_ArmTournamentSchedulerDelays(int param_1) { STUB_BODY(); return 0; }
+// src: reasoned from the special slot ranges and timer dispatch in 420B30.
+void CBulanek::ArmSpecialSlotTimers() {
+    if (IsVampireSlot() || IsScriptOpponentSlot()) {
+        Scheduler_SetEventDelayMs(3, (Runtime::MSVCRT::_rand() * 10 / 32768 + 1) * 1000);
+        Scheduler_SetEventLastFireMs(3, -1);
+        if (Scheduler_GetEventSlot(3)->flags & EventSlot::Suspended)
+            Scheduler_ResumeSlot(3, -1);
+        Scheduler_SetEventDelayMs(4, 2000);
+        Scheduler_SetEventLastFireMs(4, -1);
+        if (Scheduler_GetEventSlot(4)->flags & EventSlot::Suspended)
+            Scheduler_ResumeSlot(4, -1);
+    }
+}
 // !FUNC 0x004172d0 END
 
 // !FUNC 0x00417380 BEGIN
 /* 417380-4173E2 00062 */
-uchar CBulanek::CBulanek_OnShow(char param_1) { STUB_BODY(); return 0; }
+// src: RTTI CBulanek, CDSView::OnShow override.
+void CBulanek::OnShow(uchar shown) {
+    CDSView::OnShow(shown);
+    if (shown) {
+        if (slot < 4) {
+            // Q14: Pass a local byte by value, as in the other player queries.
+            uchar playerSlot = slot;
+            color = game->GetPlayerColor(playerSlot);
+        }
+        CGame::BuildTeamPaletteLut(static_cast<uint*>(image->GetPaletteBuffer()), color);
+        ArmTeleportTimer();
+        ArmSpecialSlotTimers();
+    }
+}
 // !FUNC 0x00417380 END
 
 // !FUNC 0x004173f0 BEGIN
@@ -134,7 +202,7 @@ uchar CBulanek::GetCurrentWeaponAmmo() const {
 /* 417410-417454 00044 */
 // src: reasoned from the local and world rectangles in 41AF70.
 void CBulanek::CopyCollisionRectLocal(RECT* rect) const {
-    *rect = collision;
+    collision.CopyTo(*rect);
     TranslateRect(rect, collisionOffset);
 }
 // !FUNC 0x00417410 END
@@ -170,12 +238,30 @@ void CBulanek::DecrementWeaponAmmo() {
 
 // !FUNC 0x00417570 BEGIN
 /* 417570-4175E6 00076 */
-void CBulanek::CBulanek_ResetAmmoAndPlayReload() { STUB_BODY(); }
+// src: reasoned from local timer 420B30 and remote message 4180C0.
+void CBulanek::CBulanek_ResetAmmoAndPlayReload() {
+    if (!(Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended))
+        Scheduler_SuspendSlot(0);
+    ammo[0] = game->GetMaxAmmoForKind(0);
+    _Globals::CDSAudioPlayer_PlayAndRelease(
+        _Globals::TriggerBankSample(1, NULL, 0x10, _Globals::ComputeSpatialPan(&bounds), NULL, true), false);
+    if (weapon->kind == 0)
+        RefreshHudWeaponStrip();
+}
 // !FUNC 0x00417570 END
 
 // !FUNC 0x004175f0 BEGIN
 /* 4175F0-41763C 0004C */
-uchar CBulanek::CBulanek_AdaptDisplaySize(uint* param_1) { STUB_BODY(); return 0; }
+// src: RTTI CBulanek, CDSView::AdaptDisplayRect override at 481E74.
+bool CBulanek::AdaptDisplayRect(RECT* rect) {
+    if (player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended) {
+        if (player.CurrentTrack() >= 2)
+            facingAxis = rect->left;
+        else
+            facingAxis = rect->top;
+    }
+    return CDSView::AdaptDisplayRect(rect);
+}
 // !FUNC 0x004175f0 END
 
 // !FUNC 0x00417640 BEGIN
@@ -281,7 +367,29 @@ void CBulanek::ClampMoveRectByCollision(const RECT& previous, RECT& proposed, RE
 
 // !FUNC 0x004197b0 BEGIN
 /* 4197B0-41986E 000BE */
-uint CBulanek::CBulanek_SetFacingTrack(int param_1, char param_2) { STUB_BODY(); return 0; }
+// src: reasoned from the direction updates at 420910 and 41DB99.
+bool CBulanek::SetFacingTrack(int direction, bool play) {
+    if (teleporting)
+        return false;
+    if (!(player.Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended)) {
+        SnapPositionToFacingAxis();
+        player.BeginCurrentTrackPlayback();
+    }
+    if (player.CurrentTrack() != direction) {
+        updatingWeapon = true;
+        weapon->SetFacing(direction);
+        updatingWeapon = false;
+        player.SetCurrentTrack(direction, 1);
+        Scheduler_FreeSlotIfLive(1);
+    }
+    if (!play) {
+        if (IsLocalPlayer())
+            game->SendPlayerState(slot, direction | 8, &bounds);
+    } else {
+        player.TM_Play(1);
+    }
+    return true;
+}
 // !FUNC 0x004197b0 END
 
 
@@ -356,6 +464,21 @@ uchar CBulanek::CBulanek_OnDeath(uchar param_1, uchar param_2) { STUB_BODY(); re
 /* 41FB90-41FCA0 00110 */
 void CBulanek::CBulanek_Update(int* param_1) { STUB_BODY(); }
 // !FUNC 0x0041fb90 END
+
+// !FUNC 0x0041fca0 BEGIN
+/* 41FCA0-41FCD1 00031 */
+// src: reasoned from the teleport callback at 41FF81 and facing axis at 417910.
+void CBulanek::UpdateFacingAxisAfterTeleport() {
+    if (player.CurrentTrack() >= 2) {
+        facingAxis = bounds.left;
+        return;
+    }
+    if (facingAxis != bounds.top) {
+        facingAxis = bounds.top;
+        gaming->TickPlayerCollisions(this);
+    }
+}
+// !FUNC 0x0041fca0 END
 
 // !FUNC 0x004208c0 BEGIN
 /* 4208C0-420907 00047 */

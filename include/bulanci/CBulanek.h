@@ -15,6 +15,12 @@ public:
 	// !DECL 0x00416490 BEGIN
 	/* 416490 */ bool IsSpecialSlot() const;
 	// !DECL 0x00416490 END
+	// !DECL 0x004165d0 BEGIN
+	/* 4165D0 */ void FinishTeleport();
+	// !DECL 0x004165d0 END
+	// !DECL 0x00416610 BEGIN
+	/* 416610 */ void SendTeamScoreOnCollect(uint kind);
+	// !DECL 0x00416610 END
 	// !DECL 0x00416630 BEGIN
 	/* 416630 */ uchar GetActiveWeaponKind() const;
 	// !DECL 0x00416630 END
@@ -33,17 +39,23 @@ public:
 	// !DECL 0x004166b0 BEGIN
 	/* 4166B0 */ uint GetHitQuipSlot() const;
 	// !DECL 0x004166b0 END
+	// !DECL 0x004166d0 BEGIN
+	/* 4166D0 */ void GetAnimationAnchor(CDSImage::Point* result) const;
+	// !DECL 0x004166d0 END
 	// !DECL 0x00416700 BEGIN
 	/* 416700 */ void RefreshHudWeaponStrip();
 	// !DECL 0x00416700 END
 	// !DECL 0x00416720 BEGIN
 	/* 416720 */ bool IsLocalPlayer() const;
 	// !DECL 0x00416720 END
+	// !DECL 0x00417260 BEGIN
+	/* 417260 */ void ArmTeleportTimer();
+	// !DECL 0x00417260 END
 	// !DECL 0x004172d0 BEGIN
-	/* 4172D0 */ uchar CBulanek_ArmTournamentSchedulerDelays(int param_1);
+	/* 4172D0 */ void ArmSpecialSlotTimers();
 	// !DECL 0x004172d0 END
 	// !DECL 0x00417380 BEGIN
-	/* 417380 */ uchar CBulanek_OnShow(char param_1);
+	/* 417380 */ virtual void OnShow(uchar shown);
 	// !DECL 0x00417380 END
 	// !DECL 0x004173f0 BEGIN
 	/* 4173F0 */ uchar GetCurrentWeaponAmmo() const;
@@ -61,7 +73,7 @@ public:
 	/* 417570 */ void CBulanek_ResetAmmoAndPlayReload();
 	// !DECL 0x00417570 END
 	// !DECL 0x004175f0 BEGIN
-	/* 4175F0 */ uchar CBulanek_AdaptDisplaySize(uint* param_1);
+	/* 4175F0 */ virtual bool AdaptDisplayRect(RECT* rect);
 	// !DECL 0x004175f0 END
 	// !DECL 0x00417640 BEGIN
 	/* 417640 */ void CBulanek_Draw();
@@ -109,7 +121,7 @@ public:
 	/* 4195F0 */ void ClampMoveRectByCollision(const RECT& previous, RECT& proposed, RECT& collision, const RECT& previousCollision);
 	// !DECL 0x004195f0 END
 	// !DECL 0x004197b0 BEGIN
-	/* 4197B0 */ uint CBulanek_SetFacingTrack(int param_1, char param_2);
+	/* 4197B0 */ bool SetFacingTrack(int direction, bool play);
 	// !DECL 0x004197b0 END
 	// !DECL 0x0041adb0 BEGIN
 	/* 41ADB0 */ uchar CBulanek_dtor(uint* param_1);
@@ -153,6 +165,9 @@ public:
 	// !DECL 0x0041fb90 BEGIN
 	/* 41FB90 */ void CBulanek_Update(int* param_1);
 	// !DECL 0x0041fb90 END
+	// !DECL 0x0041fca0 BEGIN
+	/* 41FCA0 */ void UpdateFacingAxisAfterTeleport();
+	// !DECL 0x0041fca0 END
 	// !DECL 0x004208c0 BEGIN
 	/* 4208C0 */ void TriggerPrimaryActionAndBroadcast();
 	// !DECL 0x004208c0 END
@@ -178,7 +193,7 @@ public:
 
 	int facingAxis;
 	CDSVideoPlayer player;
-	CDSImage::Raster* image;
+	CDSImage::RasterRef image;
 	CGame* game;
 	CWeapon* weapon;
 	CDeath* death;
@@ -188,7 +203,7 @@ public:
 	CDSImage::Point weaponOffset;
 	uchar ammo[6];
 	uchar reloadProgress;
-	uchar unknown_123;
+	uchar color;
 	uchar quipIndex;
 	uchar unknown_125[0x23];
 	int previousFacing;
@@ -197,7 +212,9 @@ public:
 	CDSImage::Point movement;
 	CDSImage::Raster* previousWeaponImage;
 	bool updatingWeapon;
-	uchar unknown_169[0x2f];
+	uchar unknown_169;
+	bool teleporting;
+	uchar unknown_16b[0x2d];
 	// 420F8E / 421027 toggle visibility, 41764A suppresses remote rendering.
 	bool invisible;
 	bool unlimitedAmmo;
