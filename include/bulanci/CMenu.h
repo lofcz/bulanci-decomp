@@ -34,9 +34,6 @@ public:
 	// !DECL 0x00413620 BEGIN
 	/* 413620 */ uchar CGame_CopyPlayerBindingsFromProfile(int param_1);
 	// !DECL 0x00413620 END
-	// !DECL 0x00413b20 BEGIN
-	/* 413B20 */ uchar CMenuGetResourceById(uint param_1);
-	// !DECL 0x00413b20 END
 	// !DECL 0x00414232 BEGIN
 	/* 414232 */ uchar Catch_00414232();
 	// !DECL 0x00414232 END

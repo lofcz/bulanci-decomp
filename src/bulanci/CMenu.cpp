@@ -42,11 +42,6 @@ uchar CMenu::CMenu_ThrowModalDone(int param_1) { STUB_BODY(); return 0; }
 uchar CMenu::CGame_CopyPlayerBindingsFromProfile(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00413620 END
 
-// !FUNC 0x00413b20 BEGIN
-/* 413B20-413B8F 0006F */
-uchar CMenu::CMenuGetResourceById(uint param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00413b20 END
-
 
 // !FUNC 0x00414232 BEGIN
 /* 414232-414248 00016 */
