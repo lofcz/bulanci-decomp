@@ -17,6 +17,7 @@
 #include "CMsgDialog.h"
 #include "CScore.h"
 #include "CSetupDlg.h"
+#include "CPoem.h"
 #include "CDSAudioPlayer.h"
 #include "CDSStrmResInfo.h"
 #include "CDSHeapBuffer.h"
@@ -298,7 +299,7 @@ CBulanci::CBulanci()
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3ae0));
     ClassRegEntry::InitializeClassIdLookup(&dsmClass);
     ClassRegEntry::InitializeClassIdLookup(&levelScriptClass);
-    ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3450));
+    ClassRegEntry::InitializeClassIdLookup(&poemClass);
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b38e8));
     ClassRegEntry::InitializeClassIdLookup(reinterpret_cast<ClassRegEntry*>(&DAT_004b3894));
 }
