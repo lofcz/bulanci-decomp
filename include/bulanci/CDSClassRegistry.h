@@ -41,6 +41,11 @@ struct ClassRegEntry {
     // !DECL 0x0042ef00 END
 };
 
+template<class Owner, class Interface>
+IDSInterface* CastClassInterface(CDSObject* object) {
+    return static_cast<Interface*>(reinterpret_cast<Owner*>(object));
+}
+
 struct CDSInterfaceLink {
     typedef IDSInterface* (*Cast)(CDSObject*);
     CDSClassRegistry* type;
