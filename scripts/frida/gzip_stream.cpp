@@ -1,0 +1,84 @@
+#include "CDSGZipStream.h"
+#include "CDSFileStream.h"
+#include "CDSEasyMemStream.h"
+#include "CDSStreamStorage.h"
+#include "CDSStrmResInfo.h"
+#include <stdlib.h>
+#include <string.h>
+
+// Check complete reads, independently positioned clones and the block writer.
+extern "C" int __cdecl printf(const char*, ...);
+extern "C" unsigned long __cdecl adler32(unsigned long, const uchar*, uint);
+
+static void checkArchive(int archiveOffset) {
+    CDSFileStream file(L"bulanci.exe", 0x11);
+    file.Seek(archiveOffset, 0);
+    CDSHeapBuffer decoded;
+    int size;
+    {
+        CDSGZipStream gzip(&file, false);
+        size = int(gzip.GetSize());
+        printf("%d %d %d", file.refCount, size, int(gzip.TellPosition()));
+        {
+            CDSStreamStorage storage(&gzip);
+            int count = storage.GetCount();
+            printf(" %d %d %d %u %u", gzip.refCount, count, int(gzip.TellPosition()),
+                   storage.GetEntry(0)->resourceKey, storage.GetEntry(count - 1)->resourceKey);
+            for (int i = 0; i < count; ++i) {
+                CDSStrmResInfo* entry = storage.GetEntry(i);
+                if (storage.GetInfo(entry->resourceKey) != entry)
+                    abort();
+            }
+        }
+        CDSStreamReference<CDSGZipStream> copy(static_cast<CDSGZipStream*>(gzip.Clone()));
+        uchar sample[64];
+        copy->Seek(32752, IDSStream::SeekFromStart);
+        copy->ReadBytes(sample, sizeof(sample));
+        printf(" %d %u %d %d", gzip.refCount, adler32(1, sample, sizeof(sample)),
+               int(copy->TellPosition()), int(gzip.TellPosition()));
+        copy->Seek(sizeof(sample), IDSStream::SeekFromEnd);
+        copy->ReadBytes(sample, sizeof(sample));
+        printf(" %u %d", adler32(1, sample, sizeof(sample)), int(copy->TellPosition()));
+        gzip.Seek(0, IDSStream::SeekFromStart);
+        decoded.allocate(size);
+        gzip.ReadBytes(decoded.get(), size);
+        printf(" %u %d %d", adler32(1, decoded.get(), size), int(gzip.TellPosition()),
+               int(file.TellPosition()));
+    }
+    printf(" %d\n", file.refCount);
+    for (int i = 0; i < size; i += 32768)
+        printf("%u ", adler32(1, decoded.get() + i, size - i < 32768 ? size - i : 32768));
+    printf("\n");
+}
+
+static void checkWrite() {
+    CDSFileStream sample(L"sample.bin", 0x11);
+    uint length = uint(sample.GetSize());
+    CDSHeapBuffer data(length);
+    sample.ReadBytes(data.get(), length);
+    CDSEasyMemStream memory(0x1000, 0x800);
+    {
+        CDSGZipStream gzip(&memory, true);
+        gzip.WriteBytes(data.get(), 17);
+        gzip.WriteBytes(data.get() + 17, length - 17);
+        printf("%d %d %d", memory.refCount, int(gzip.TellPosition()), int(gzip.GetSize()));
+        gzip.Close();
+        int size = int(memory.GetSize());
+        printf(" %d %d %u", memory.refCount, size, adler32(1, memory.GetBuffer(), size));
+    }
+    memory.Seek(0, 0);
+    {
+        CDSGZipStream gzip(&memory, false);
+        CDSHeapBuffer decoded(length);
+        gzip.ReadBytes(decoded.get(), length);
+        if (memcmp(data.get(), decoded.get(), length))
+            abort();
+        printf(" %u %d", adler32(1, decoded.get(), length), int(gzip.TellPosition()));
+    }
+    printf(" %d\n", memory.refCount);
+}
+
+void checkGZipStreams(int archiveOffset) {
+    checkArchive(archiveOffset);
+    checkWrite();
+}

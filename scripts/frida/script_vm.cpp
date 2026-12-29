@@ -5,23 +5,17 @@
 #include "CDSStreamStorage.h"
 #include "CDSStrmResInfo.h"
 #include "CDSResourceSign.h"
-#include "CDSResourceException.h"
-#include "CDSApiException.h"
-#include "CDSSimpleException.h"
-#include "CDSStreamException.h"
-#include "_Globals.h"
 #include <malloc.h>
 #include <stdlib.h>
 #include <string.h>
 
 extern "C" int __cdecl printf(const char*, ...);
+void checkGZipStreams(int archiveOffset);
 
-// Supply the allocator and data symbols normally provided by the game.
+// Count live stream allocations. The empty string is owned by CControls.
 extern "C" {
     CDSAllocator DAT_004b7c94;
-    uint (__stdcall *PTR_AtlGetThreadACPThunk_004afbfc)();
-    uchar PTR_DAT_004ae414;
-    uchar PTR_DAT_004afce0;
+    const wchar_t* PTR_DAT_004ae414 = L"";
 }
 
 static int allocations;
@@ -51,20 +45,6 @@ void* CDSAllocator::Reallocate(void* memory, size_t bytes) {
         abort();
     return resized;
 }
-
-// Reaching an unrelated subsystem or throwing a stream error is a test
-// failure. These definitions let the linker resolve the complete units.
-void CDSApiException::CDSApiException_ThrowFromGetLastError() { abort(); }
-void CDSApiException::CDSApiException_ThrowFromWin32(uint) { abort(); }
-void _Globals::RaiseStreamException(uint, IDSStream*) { abort(); }
-void CDSResourceException::ThrowMissingResource(uint) { abort(); }
-void CDSSimpleException::CDSSimpleException_Throw(uint, uint) { abort(); }
-CDSException::CDSException() { abort(); }
-ClassRegEntry* CDSException::GetObjectClassTable() { exit(3); }
-void CDSException::ReleaseObject() { abort(); }
-CDSStreamException::CDSStreamException(uint, IDSStream*, DWORD) { abort(); }
-ClassRegEntry* CDSStreamException::GetObjectClassTable() { exit(3); }
-const wchar_t* CDSStreamException::FormatMessage(const wchar_t*) { exit(3); }
 
 struct TestCase {
     uint size;
@@ -185,5 +165,6 @@ int main() {
         checkStream(streamCases[i]);
     checkObjects();
     checkStorage();
+    checkGZipStreams(archiveOffset);
     return allocations ? 2 : 0;
 }

@@ -1,9 +1,10 @@
-"""Compare trusted, synthetic VM programs in VC8 and the supplied PE.
+"""Compare VM programs and the embedded resource pack in VC8 and the supplied PE.
 
 Run python scripts/frida/script_vm.py under Linux with the Wine / Frida
 runtime described in trace_leaf.sh. The input programs live in this file.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,9 @@ import subprocess
 import sys
 import tempfile
 import threading
+
+sys.path.insert(0, str(Path(__file__).parent))
+import gzip_stream
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -201,24 +205,29 @@ def native(work, cases):
         lines.append("{" + ",".join(map(str, test)) + "},")
     lines.extend(["};", "const uchar objectBytes[] = {" + ",".join(map(str, OBJECT_BYTES)) + "};",
                   "const uchar storageBytes[] = {" + ",".join(map(str, storage_case()[1])) + "};"])
+    lines.append(f"const int archiveOffset = {gzip_stream.archive_offset(leaf.reference_image())};")
     (work / "vm_cases.h").write_text("\n".join(lines))
     source = work / "script_vm.cpp"
     shutil.copyfile(Path(__file__).with_suffix(".cpp"), source)
-    objects = []
     engine = ROOT / "src/bulanci"
-    for unit in (source, engine / "CDSScript.cpp", engine / "CDSEasyMemStream.cpp",
-                 engine / "IDSStream.cpp", engine / "CDSClassRegistry.cpp",
-                 engine / "CDSObject.cpp", engine / "CDSFilterStream.cpp",
-                 engine / "CDSResInfo.cpp", engine / "CDSStrmResInfo.cpp",
-                 engine / "CDSResourceSign.cpp", engine / "CDate.cpp", engine / "CDSStreamStorage.cpp",
-                 engine / "CDsString.cpp", engine / "CDSCollection.cpp", engine / "CDSChain.cpp",
-                 engine / "CDSChained.cpp", engine / "CDSSafeStream.cpp",
-                 engine / "CDSSafeStreamInfo.cpp", engine / "CDSStrmStgLoadingInfo.cpp",
-                 engine / "CDSFileStream.cpp", engine / "ATL.cpp",
-                 engine / "IDSInterface.cpp", engine / "IDSResource.cpp", engine / "IDSStorage.cpp"):
+    units = [source, Path(__file__).with_name("gzip_stream.cpp")]
+    units.extend(engine / (unit + ".cpp") for unit in (
+        "CDSScript", "CDSEasyMemStream", "IDSStream", "CDSClassRegistry", "CDSObject", "CDSFilterStream",
+        "CDSResInfo", "CDSStrmResInfo", "CDSResourceSign", "CDate", "CDSStreamStorage", "CDsString",
+        "CDSCollection", "CDSChain", "CDSChained", "CDSSafeStream", "CDSSafeStreamInfo", "CDSStrmStgLoadingInfo",
+        "CDSFileStream", "ATL", "ATLThreadACP", "IDSInterface", "IDSResource", "IDSStorage",
+        "CDSException", "CDSStreamException", "CDSSimpleException", "CDSResourceException", "CDSApiException",
+        "CDSStaticTexts", "GameTexts", "CDSGZipStream", "CDSGZipStreamData", "_Globals",
+    ))
+    units.extend(sorted((ROOT / "third_party/zlib-1.1.3").glob("*.c")))
+
+    def compile_unit(unit):
         output = work / (unit.stem + ".obj")
         output.write_bytes(leaf.compile_unit(unit))
-        objects.append(leaf.winpath(output))
+        return leaf.winpath(output)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        objects = list(pool.map(compile_unit, units))
     vc = leaf.MAIN_REPO_ROOT / "tools/msvc8"
     exe = work / "script_vm.exe"
     subprocess.run(["wine", str(vc / "Bin/link.exe"), "/nologo", "/opt:ref",
@@ -230,7 +239,7 @@ def native(work, cases):
 
 
 AGENT = """
-const {inputs, args, streamBytes, streamCases, objectBytes, storageBytes} = OPTIONS;
+const {inputs, args, streamBytes, streamCases, objectBytes, storageBytes, archiveOffset} = OPTIONS;
 if (Process.arch !== 'ia32') throw Error('expected x86');
 const at = va => Process.mainModule.base.add(va - 0x400000);
 function method(va, ret, ...parameters) {
@@ -413,7 +422,8 @@ let started = false;
 Interceptor.attach(at(0x438b30), {onEnter() {
     if (started) return;
     started = true;
-    send(inputs.map(run).concat(streamCases.map(checkStream), [checkObjects(), checkStorage()]));
+    send(inputs.map(run).concat(streamCases.map(checkStream), [checkObjects(), checkStorage()],
+                                gzipChecks(archiveOffset)));
 }});
 Interceptor.flush();
 """
@@ -422,11 +432,12 @@ Interceptor.flush();
 def original(exe):
     import frida
     import hashlib
-    if hashlib.sha256(exe.read_bytes()).hexdigest() != "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39":
+    image = exe.read_bytes()
+    if hashlib.sha256(image).hexdigest() != "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39":
         raise ValueError("unexpected executable")
     options = dict(inputs=[list(data) for _, data, _ in packets()], args=ARGS,
                    streamBytes=STREAM_BYTES, streamCases=STREAM_CASES, objectBytes=OBJECT_BYTES,
-                   storageBytes=storage_case()[1])
+                   storageBytes=storage_case()[1], archiveOffset=gzip_stream.archive_offset(image))
     done = threading.Event()
     events = []
 
@@ -438,7 +449,7 @@ def original(exe):
     try:
         session = frida.attach(pid)
         session.on("detached", lambda *_: done.set())
-        agent = session.create_script(AGENT.replace("OPTIONS", json.dumps(options)))
+        agent = session.create_script(AGENT.replace("OPTIONS", json.dumps(options)) + gzip_stream.AGENT)
         agent.on("message", observe)
         agent.load()
         if not done.is_set():
@@ -459,7 +470,6 @@ def reference(work):
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))
     env = dict(os.environ, WINEPREFIX=str(runtime / "wine"), LIBGL_ALWAYS_SOFTWARE="1")
     exe = work / "bulanci.exe"
-    exe.write_bytes(leaf.reference_image())
     command = ["flock", "-o", str(runtime / "trace.lock"), "xvfb-run", "-a", "-s",
                "-screen 0 1024x768x16", "wine", str(runtime / "python.exe"),
                leaf.winpath(Path(__file__)), "--original", leaf.winpath(exe)]
@@ -471,17 +481,24 @@ def main():
         original(Path(sys.argv[2]))
         return
     sys.path.insert(0, str(ROOT / "scripts"))
+    import match_leaf as leaf
     os.environ.setdefault("WINEDEBUG", "-all")
     cases = list(packets())
     with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "bulanci.exe").write_bytes(leaf.reference_image())
+        (Path(tmp) / "sample.bin").write_bytes(gzip_stream.sample())
         rebuilt = native(Path(tmp), cases)
         observed = reference(Path(tmp))
     checks = cases + list(stream_cases())
     checks.append(("object round trip", None, [len(OBJECT_BYTES), *OBJECT_BYTES]))
     checks.append(storage_case())
+    checks.extend(gzip_stream.expected(leaf.reference_image()))
     for (name, _, expected), actual, retail in zip(checks, rebuilt, observed, strict=True):
-        if actual != retail or retail != expected:
-            raise RuntimeError(f"{name} expected {expected}, retail {retail}, rebuilt {actual}")
+        if len(expected) != len(retail) or len(expected) != len(actual):
+            raise RuntimeError(f"{name} length expected {len(expected)}, retail {len(retail)}, rebuilt {len(actual)}")
+        for index, (want, original_value, value) in enumerate(zip(expected, retail, actual)):
+            if value != original_value or original_value != want:
+                raise RuntimeError(f"{name}[{index}] expected {want}, retail {original_value}, rebuilt {value}")
     print(f"{len(cases)} programs and {len(checks) - len(cases)} stream tests agree in VC8 and the reference PE")
 
 
