@@ -14,6 +14,14 @@
 #include "CMsgDialog.h"
 #include "CDSClassRegistry.h"
 
+#include "CBulAnim.h"
+#include "SequenceRef.h"
+#include "CBitmap.h"
+#include "Runtime.h"
+
+static const uint playerSequences[] = { 0x100b4, 0x100b5, 0x100b6, 0x100b7 };
+static ushort localCommands[] = { 210, 211, 212 };
+
 // !FUNC 0x0047b680 BEGIN
 ClassRegEntry startGame2Class(0x7e7, reinterpret_cast<ClassRegEntry*>(&DAT_004b335c), CStartGame2::CreateObject);
 // !FUNC 0x0047b680 END
@@ -245,6 +253,76 @@ void CStartGame2::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, ui
 // !FUNC 0x004104f0 BEGIN
 /* 4104F0-410E1C 0092C */
 // Unmatched. The caller at 4147CF passes its CGame pointer to the lobby.
+CStartGame2::CStartGame2(CGame* owner)
+    : CWindow(ViewRect(230, 50, 760, 560), false), game(owner), caption(0) {
+    uchar count = owner->PlayerCount();
+    uchar firstLocal = owner->FirstLocalPlayer();
+    uchar localCount = owner->LocalPlayerCount();
+    EnableOptions(0x40);
+    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    uint palette[256];
+    for (int i = 0; i < 256; ++i)
+        palette[i] = 0xffffffff;
+
+    typedef CDSImage::Point Point;
+    for (uchar slot = 0; slot < count; ++slot) {
+        int x = 34 + slot * 130;
+        bool local = slot >= firstLocal && slot < firstLocal + localCount;
+        colors[slot] = new CColorSet(x - 3, 10, slot);
+        if (!local)
+            colors[slot]->CDSView_DisableWidget();
+        AddChild(colors[slot]);
+
+        CDSImage::RasterRef background(resources->GetResource(0x1001b, 0));
+        background->opacity = 128;
+        AddChild(new CBitmap(x, 53, background.image));
+        CBulAnim* anim = new CBulAnim(x + 10, 68, slot);
+        AddChild(anim);
+        for (int i = 0; i < 4; ++i) {
+            SequenceRef sequence(resources->GetResource(playerSequences[i], 0));
+            anim->BindSequence(sequence.source);
+        }
+        CGame::BuildTeamPaletteLut(palette, owner->GetPlayerColor(slot));
+        anim->SetTrack(Runtime::MSVCRT::_rand() * 4 / 32768, 1, palette);
+
+        playerNames[slot] = new CEdit(ViewRect(x - 12, 138, x + 88, 150), 40, 1, 1, 0x100af);
+        if (!local)
+            playerNames[slot]->CDSView_DisableWidget();
+        AddChild(playerNames[slot]);
+        if (local)
+            AddChild(new CButton(Point(x - 3, 170), PTR_PTR_004afbbc[49],
+                                  localCommands[slot - firstLocal], false, 20, 0));
+    }
+    if (!game->config.firstLocalPlayer && count > 1)
+        AddChild(new CButton(Point(31, 208), PTR_PTR_004afbbc[51], 0xda, false, 20, 0));
+    else
+        AddChild(new CStaticText(Point(20, 210), PTR_PTR_004afbbc[50], 2, 0x100ae));
+    AddChild(new CButton(Point(400, 210), PTR_PTR_004afbbc[87], 0xec, false, 20, 0));
+    AddChild(new CStaticText(Point(20, 244), PTR_PTR_004afbbc[52], 2, 0x100ae));
+
+    levels = new CLevelList;
+    int levelCount = game->levelNames.count;
+    for (int i = 0; i < levelCount; ++i)
+        levels->AddLevel(game->GetLevel(i));
+    AddChild(levels);
+    if (game->config.firstLocalPlayer)
+        levels->CDSView_DisableWidget();
+    BuildLobbyChatPanel(this, game, 240, 244);
+
+    startButton = new CButton(Point(40, 466), PTR_PTR_004afbbc[54], 0x8002, true, -1, 0);
+    AddChild(startButton);
+    duplicateWarning = 0;
+    if (game->config.firstLocalPlayer) {
+        startButton->CDSView_DisableWidget();
+        duplicateWarning = new CStaticText(Point(40, 495), PTR_PTR_004afbbc[106], 2, 0x100af);
+        AddChild(duplicateWarning);
+        duplicateWarning->Hide();
+        Scheduler_RegisterEventSlot(0, 500, 7);
+    }
+    AddChild(new CButton(Point(140, 466), PTR_PTR_004afbbc[30], 0x8003, false, 20, 0));
+    fieldBD = false;
+    warningPending = false;
+}
 // !FUNC 0x004104f0 END
 
 // !FUNC 0x0040ed20 BEGIN

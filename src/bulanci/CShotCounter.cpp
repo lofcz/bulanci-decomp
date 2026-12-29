@@ -2,6 +2,10 @@
 #include "_Globals.h"
 #include "CDSClassRegistry.h"
 
+#include "CDSApp.h"
+
+static uint shotImages[] = {0x100a6, 0x1007c, 0x1006c};
+
 // !FUNC 0x0047c230 BEGIN
 ClassRegEntry shotCounterClass(0x7f4, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CShotCounter::CreateObject);
 // !FUNC 0x0047c230 END
@@ -88,4 +92,15 @@ void CShotCounter::SetAmmo(CDSImage::Raster* icon, uchar count, uchar capacity) 
 // !FUNC 0x00427e30 BEGIN
 /* 427E30-427F6D 0013D */
 // Unmatched. The panel passes the counter's x and y coordinates at 428663.
+CShotCounter::CShotCounter(int x, int y) {
+    CDSApp::ResourceProvider* catalog = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    for (int i = 0; i < 3; ++i)
+        images[i].AssignResource(catalog->GetResource(shotImages[i], 0));
+    amount = 0;
+    limit = 0;
+    bounds.SetOrigin(x, y);
+    const CDSImage::Point& size = images[0]->dimensions;
+    bounds.SetCorner(bounds.left + size.x, bounds.top + size.y);
+    images[3].AssignResource(catalog->GetResource(0x100a5, 0));
+}
 // !FUNC 0x00427e30 END

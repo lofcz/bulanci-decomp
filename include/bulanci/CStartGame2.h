@@ -21,6 +21,7 @@ class CStartGame2 : public CWindow, public IDSUpdated {
     CButton* startButton;
     bool warningPending;
     bool fieldBD;
+    void AddChild(CDSView* child) { CDSView_AddChild(child, 0); }
 public:
     // !DECL 0x0040ed20 BEGIN
     /* 40ED20 */ static void* CreateObject();
