@@ -14,7 +14,7 @@ public:
     virtual CDSStrmResInfo* GetInfo(uint key) = 0;
 
     template<class T>
-    T* GetResourceAs(uint key, IDSStorage* storage = NULL) {
+    T* GetResourceAs(const uint& key, IDSStorage* storage = NULL) {
         return static_cast<T*>(GetResource(key, storage));
     }
 };

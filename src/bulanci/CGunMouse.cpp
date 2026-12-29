@@ -200,7 +200,7 @@ CGunMouse::CGunMouse() {
     IDSStorage* resources = dsApp->resources;
     for (int i = 0; i < DotTrackCount; ++i) {
         CDSReference<CDSFlxFile> track(
-            static_cast<CDSFlxFile*>(resources->GetResource(gunMouseTracks[i], 0)));
+            resources->GetResourceAs<CDSFlxFile>(gunMouseTracks[i]));
         track->CloseStream();
         player.AddTrackSource(track);
     }

@@ -106,7 +106,7 @@ CWeapon::CWeapon(CBulanek* actor, uchar weaponKind, uchar direction) {
     const WeaponResources& weapon = weaponResources[kind];
     CDSReference<CDSFlxFile> track;
     for (int i = 0; i < GameDirection::Count; ++i) {
-        track = static_cast<CDSFlxFile*>(resources->GetResource(weapon.tracks[i], NULL));
+        track = resources->GetResourceAs<CDSFlxFile>(weapon.tracks[i]);
         track->CloseStream();
         player.AddTrackSource(track);
         track.Clear();

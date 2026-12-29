@@ -1134,7 +1134,7 @@ CGaming::CGaming(CGame* owner) {
     IDSStorage* resources = dsApp->resources;
     pendingEndSounds = 0;
     pauseAudio.Reset(CBulanci::CreateAudioPlayerFromResource(CDSAudioPlayer::MusicChannel, PauseMusic, 0, 0, false));
-    effectsBank.Reset(static_cast<CDSAudioBank*>(resources->GetResource(EffectsBank, 0)));
+    effectsBank.Reset(resources->GetResourceAs<CDSAudioBank>(EffectsBank));
     for (int i = 0; i < ShotFrameCount; ++i)
         bulletFrames[i].AssignResource(resources->GetResource(bulletFrameKeys[i], 0));
     musicId = 0;
