@@ -9,6 +9,7 @@ extern ClassRegEntry flxFileClass;
 
 class __declspec(novtable) IDSVideoSource : public IDSInterface {
 public:
+	enum { InterfaceId = 14 };
 	IDSImage::Point dimensions;
 	int format;
 	uint durationMs, frameCount;

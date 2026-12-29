@@ -291,7 +291,7 @@ template void PixelOps::WriteBytes<4>(int, int, uint, int, void*);
 
 // !FUNC 0x0047d480 BEGIN
 /* 47D480-47D498 00018 */
-CDSClassRegistry DAT_004b8268(13); // IDSImage
+CDSClassRegistry DAT_004b8268(IDSImage::InterfaceId);
 // !FUNC 0x0047d480 END
 
 // !FUNC 0x0047eb00 BEGIN

@@ -32,6 +32,7 @@ STATIC_ASSERT(sizeof(CDSColor) == 4);
 // CDSJpegImage. Each concrete class supplies its own interface table.
 class __declspec(novtable) IDSImage : public IDSInterface {
 public:
+	enum { InterfaceId = 13 };
 	typedef IDSImage Raster;
 	struct Point {
 		int x, y;
