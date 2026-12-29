@@ -83,7 +83,7 @@ void CNumCounter::Render() {
         if (overflow > 0) {
             CDSRect tail(dest.left, dest.top, dest.right, dest.bottom);
             tail.top += size.y - overflow;
-            CDSRect head(0, 0, tail.right - tail.left, tail.bottom - tail.top);
+            CDSRect head(0, 0, tail.Width(), tail.Height());
             buffer->BlitDispatch(&tail, images[DigitStrip], &head, NULL);
         }
 
@@ -113,7 +113,7 @@ CNumCounter::CNumCounter(int x, int y, int initialValue) {
     bounds.SetCorner(bounds.left + images[DigitStrip]->dimensions.x * DigitCount + DigitGap * (DigitCount - 1),
                      bounds.top + images[DigitFrame]->dimensions.y);
     RegisterEventSlot(ScrollTimer, ScrollIntervalMs,
-                                EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+                      EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
     increasing = true;
     SetValue(initialValue, false);
 }
