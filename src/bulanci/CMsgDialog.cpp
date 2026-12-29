@@ -45,3 +45,10 @@ CMsgDialog* CMsgDialog::CMsgDialog_Allocate() {
 }
 // !FUNC 0x0040e780 END
 
+// !FUNC 0x0040f2c0 BEGIN
+ushort CMsgDialog::ShowModal(CDsString text) {
+    CMsgDialog dialog(text, 0);
+    return dialog.CDSView_DoModal(DAT_004b3b88);
+}
+// !FUNC 0x0040f2c0 END
+

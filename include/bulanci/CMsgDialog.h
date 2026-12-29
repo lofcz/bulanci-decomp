@@ -7,6 +7,9 @@
 class CMsgDialog : public CWindow {
 public:
 	CMsgDialog() {}
+    // !DECL 0x0040f2c0 BEGIN
+    static ushort ShowModal(CDsString text);
+    // !DECL 0x0040f2c0 END
 
 	// !DECL 0x0040b760 BEGIN
 	/* 40B760 */ virtual char** GetObjectClassTable();
