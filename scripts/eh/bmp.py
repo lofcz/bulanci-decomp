@@ -4,7 +4,6 @@ The original contains handwritten RGB555 loops. The two method *addresses*
 are independently identifiable by calls to already matched functions. This
 is evidence for the data pointers only, never for a match of the methods.
 """
-import csv
 import struct
 
 from eh.throw_map import regions, require
@@ -28,15 +27,13 @@ EDGES = {
 def candidates():
     # Ignore all namespace, class, label and calling convention guesses.
     base, text = regions()[b".text"]
-    with (leaf.ROOT / "config/bulanci/ghidra_functions_dump.csv").open() as stream:
-        for row in csv.DictReader(stream, delimiter=";"):
-            start, size = int(row["address"], 16), int(row["size"], 16)
-            offset = start - base
-            if not (0 <= offset < offset + size <= len(text)):
-                continue
-            code = text[offset:offset + size]
-            if code.endswith(b"\xc2\x04\x00"):
-                yield start, code
+    for start, size in leaf.mapped_ranges():
+        offset = start - base
+        if not (0 <= offset < offset + size <= len(text)):
+            continue
+        code = text[offset:offset + size]
+        if code.endswith(b"\xc2\x04\x00"):
+            yield start, code
 
 
 def identify(coff, rows, owners):

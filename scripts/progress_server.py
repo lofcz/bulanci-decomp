@@ -22,6 +22,7 @@ import check_image_handlers
 import check_startup
 import image_ranges
 import library_build
+import match_leaf
 import verify_codec_data
 import verify_crt
 import verify_eh
@@ -440,7 +441,7 @@ def revision(entries):
     paths.extend(ledgers())
     paths.extend((ROOT / "orig/bulanci.exe", verify_crt.MANIFEST, verify_crt.LIBRARY, QUEUE,
                   verify_codec_data.MANIFEST, verify_engine_data.MANIFEST, verify_sdk.IMPORTS,
-                  ROOT / "config/bulanci/ghidra_functions_dump.csv", check_startup.ORDER))
+                  match_leaf.MAPPING, check_startup.ORDER))
     paths.extend(directory / name for name in verify_sdk.HASHES
                  for directory in (verify_sdk.SDK, verify_sdk.PLATFORM))
     paths.extend(p for p in library_build.VENDOR.rglob("*") if p.is_file())

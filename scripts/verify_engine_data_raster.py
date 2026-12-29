@@ -1,5 +1,4 @@
 """Replay the source raster grids using retail function ranges and VC8 names."""
-import csv
 import re
 import struct
 
@@ -25,18 +24,16 @@ def kernel_ranges():
     # The original emits each family in format order. Check that the independent
     # function ranges account for the entire region, including alignment bytes.
     cursor = 0x43CE50
-    with (leaf.ROOT / "config/bulanci/ghidra_functions_dump.csv").open() as source:
-        for row in csv.DictReader(source, delimiter=";"):
-            address = int(row["address"], 16)
-            if not 0x43CE50 <= address < 0x445740:
-                continue
-            end = address + int(row["size"], 16)
-            if address != cursor or leaf.original(end - 1, 1) != b"\xc3":
-                raise ValueError(f"Invalid kernel extent at {address:x}")
-            cursor = (end + 15) & ~15
-            if cursor > end and leaf.original(end, cursor - end) != b"\xcc" * (cursor - end):
-                raise ValueError(f"Unexpected padding after {address:x}")
-            yield address, end
+    for address, size in leaf.mapped_ranges():
+        if not 0x43CE50 <= address < 0x445740:
+            continue
+        end = address + size
+        if address != cursor or leaf.original(end - 1, 1) != b"\xc3":
+            raise ValueError(f"Invalid kernel extent at {address:x}")
+        cursor = (end + 15) & ~15
+        if cursor > end and leaf.original(end, cursor - end) != b"\xcc" * (cursor - end):
+            raise ValueError(f"Unexpected padding after {address:x}")
+        yield address, end
     if cursor != 0x445740:
         raise ValueError("Incomplete raster code ranges")
 

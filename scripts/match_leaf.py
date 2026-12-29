@@ -8,6 +8,7 @@ This only verifies the selected code range, not data, EH tables or callees.
 """
 
 import argparse
+import csv
 from functools import lru_cache
 import hashlib
 import os
@@ -26,7 +27,15 @@ TOOLS = ROOT / "tools"
 if not (TOOLS / "msvc8/Bin/cl.exe").is_file():
     TOOLS = MAIN_REPO_ROOT / "tools"
 IMAGE = ROOT / "orig/bulanci.exe"
+MAPPING = ROOT / "config/bulanci/mapping.csv"
 SHA1 = "cab343aabc006a7ac8aef60901becb8bfd70d875"
+
+
+def mapped_ranges():
+    with MAPPING.open(encoding="utf-8-sig", newline="") as stream:
+        for row in csv.reader(stream, delimiter=";"):
+            if row:
+                yield int(row[2], 16), int(row[3], 16)
 
 
 @lru_cache(maxsize=1)
