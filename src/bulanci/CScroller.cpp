@@ -83,10 +83,10 @@ uchar CScroller::CScroller_Render(CListViewer* param_1) { STUB_BODY(); return 0;
 
 // !FUNC 0x00405930 BEGIN
 /* 405930-40596E 0003E */
-bool CScroller::CScroller_OnKeyDown(uchar key, uchar flags) {
-    if (horizontal->HandlePageKeys(key, flags))
+bool CScroller::CDSView_OnKeyDown(uchar key, bool repeat) {
+    if (horizontal->HandlePageKeys(key, repeat))
         return true;
-    if (vertical->HandlePageKeys(key, flags))
+    if (vertical->HandlePageKeys(key, repeat))
         return true;
     return false;
 }
@@ -95,7 +95,7 @@ bool CScroller::CScroller_OnKeyDown(uchar key, uchar flags) {
 
 // !FUNC 0x00405af0 BEGIN
 /* 405AF0-405B0C 0001C */
-void CScroller::CScroller_SetRect(int* rect) {
+void CScroller::CDSView_SetRect(int* rect) {
     CDSView::CDSView_SetRect(rect);
     UpdateScrollbars(bounds);
 }
@@ -104,10 +104,10 @@ void CScroller::CScroller_SetRect(int* rect) {
 
 // !FUNC 0x00406cc0 BEGIN
 /* 406CC0-406CFE 0003E */
-bool CScroller::OnKeyUp(uchar key, uchar flags) {
-    if (horizontal->ReleasePageKeys(key, flags))
+bool CScroller::CDSView_OnKeyUp(uchar key, bool repeat) {
+    if (horizontal->ReleasePageKeys(key, repeat))
         return true;
-    if (vertical->ReleasePageKeys(key, flags))
+    if (vertical->ReleasePageKeys(key, repeat))
         return true;
     return false;
 }
@@ -120,7 +120,7 @@ void* CScroller::CScroller_BuildAt(int param_1, int param_2, uint param_3, int p
 
 // !FUNC 0x004229a0 BEGIN
 /* 4229A0-4229A8 00008 */
-uchar CScroller::CDSObject_ReleaseViaVtable(int param_1) { STUB_BODY(); return 0; }
+    // ReleaseObject adjustment for IDSUpdated.
 // !FUNC 0x004229a0 END
 
 // !FUNC 0x00402e20 BEGIN
