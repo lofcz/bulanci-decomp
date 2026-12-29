@@ -2,7 +2,8 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047d140 BEGIN
-ClassRegEntry DAT_004b7f14(10, &DAT_004b81c0, CDSResourceException::CreateObject);
+ClassRegEntry resourceExceptionClass(CDSResourceException::ClassId, &exceptionClass,
+    CDSResourceException::CreateObject);
 // !FUNC 0x0047d140 END
 
 // !FUNC 0x0047e9e0 BEGIN
@@ -17,7 +18,7 @@ const wchar_t* CDSResourceException::FormatMessage(const wchar_t* format) {
 
 // !FUNC 0x00434430 BEGIN
 ClassRegEntry* CDSResourceException::GetObjectClassTable() {
-    return &DAT_004b7f14;
+    return &resourceExceptionClass;
 }
 // !FUNC 0x00434430 END
 

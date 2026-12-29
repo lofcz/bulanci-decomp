@@ -33,14 +33,14 @@ CDSObject* CDSFileStream::GetOwner() {
 // !PROLOGUE END
 
 // !FUNC 0x0047cf50 BEGIN
-ClassRegEntry fileStreamClass(0x3, &DAT_004b7bfc, CDSFileStream::CreateObject);
+ClassRegEntry fileStreamClass(CDSFileStream::ClassId, &objectClass, CDSFileStream::CreateObject);
 // !FUNC 0x0047cf50 END
 
 // !FUNC 0x0047e930 BEGIN
 // !FUNC 0x0047e930 END
 
 // !FUNC 0x0047cf80 BEGIN
-CDSInterfaceLink fileStreamReferenced(&fileStreamClass, &DAT_004b7c20,
+CDSInterfaceLink fileStreamReferenced(&fileStreamClass, &referencedInterface,
     CastClassInterface<CDSFileStream, IDSReferenced>);
 // !FUNC 0x0047cf80 END
 
@@ -48,7 +48,7 @@ CDSInterfaceLink fileStreamReferenced(&fileStreamClass, &DAT_004b7c20,
 // !FUNC 0x0047e940 END
 
 // !FUNC 0x0047cfb0 BEGIN
-CDSInterfaceLink fileStreamStream(&fileStreamClass, &DAT_004b7ce0,
+CDSInterfaceLink fileStreamStream(&fileStreamClass, &streamInterface,
     CastClassInterface<CDSFileStream, IDSStream>);
 // !FUNC 0x0047cfb0 END
 
@@ -59,7 +59,7 @@ CDSInterfaceLink fileStreamStream(&fileStreamClass, &DAT_004b7ce0,
 // !FUNC 0x0043bdd0 END
 
 // !FUNC 0x0047cfe0 BEGIN
-CDSInterfaceLink fileStreamClonable(&fileStreamClass, &DAT_004b7c28,
+CDSInterfaceLink fileStreamClonable(&fileStreamClass, &clonableInterface,
     CastClassInterface<CDSFileStream, IDSClonable>);
 // !FUNC 0x0047cfe0 END
 
@@ -77,19 +77,19 @@ CDSFileStream::CDSFileStream(CDsString path, uint mode) : handle(INVALID_HANDLE_
 
 // !FUNC 0x00401600 BEGIN
 CDSClassRegistry* IDSReferenced::GetInterfaceTypeInfo() {
-    return &DAT_004b7c20;
+    return &referencedInterface;
 }
 // !FUNC 0x00401600 END
 
 // !FUNC 0x00401610 BEGIN
 CDSClassRegistry* IDSClonable::GetInterfaceTypeInfo() {
-    return &DAT_004b7c28;
+    return &clonableInterface;
 }
 // !FUNC 0x00401610 END
 
 // !FUNC 0x00401620 BEGIN
 CDSClassRegistry* IDSStream::GetInterfaceTypeInfo() {
-    return &DAT_004b7ce0;
+    return &streamInterface;
 }
 // !FUNC 0x00401620 END
 

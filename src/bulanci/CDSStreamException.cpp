@@ -5,7 +5,7 @@
 extern "C" __declspec(dllimport) DWORD __stdcall GetLastError();
 
 // !FUNC 0x0047ca10 BEGIN
-ClassRegEntry streamExceptionClass(0x7, &DAT_004b81c0,
+ClassRegEntry streamExceptionClass(CDSStreamException::ClassId, &exceptionClass,
     CDSStreamException::CreateObject);
 // !FUNC 0x0047ca10 END
 

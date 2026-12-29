@@ -2,14 +2,14 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047d1d0 BEGIN
-ClassRegEntry DAT_004b7f48(CDSResourceSign::ClassId, &DAT_004b7bfc, CDSResourceSign::CreateObject);
+ClassRegEntry resourceSignClass(CDSResourceSign::ClassId, &objectClass, CDSResourceSign::CreateObject);
 // !FUNC 0x0047d1d0 END
 
 // !FUNC 0x0047ea10 BEGIN
 // !FUNC 0x0047ea10 END
 
 // !FUNC 0x0047d200 BEGIN
-CDSInterfaceLink signatureStreamable(&DAT_004b7f48, &DAT_004b7cd8,
+CDSInterfaceLink signatureStreamable(&resourceSignClass, &streamableInterface,
     CastClassInterface<CDSResourceSign, IDSStreamable>);
 // !FUNC 0x0047d200 END
 
@@ -17,7 +17,7 @@ CDSInterfaceLink signatureStreamable(&DAT_004b7f48, &DAT_004b7cd8,
 // !FUNC 0x0047ea20 END
 
 // !FUNC 0x0047d230 BEGIN
-CDSInterfaceLink signatureResource(&DAT_004b7f48, &DAT_004b7f04,
+CDSInterfaceLink signatureResource(&resourceSignClass, &resourceInterface,
     CastClassInterface<CDSResourceSign, IDSResource>);
 // !FUNC 0x0047d230 END
 
@@ -25,7 +25,7 @@ CDSInterfaceLink signatureResource(&DAT_004b7f48, &DAT_004b7f04,
 // !FUNC 0x0047ea30 END
 
 // !FUNC 0x0047d260 BEGIN
-CDSInterfaceLink signatureReferenced(&DAT_004b7f48, &DAT_004b7c20,
+CDSInterfaceLink signatureReferenced(&resourceSignClass, &referencedInterface,
     CastClassInterface<CDSResourceSign, IDSReferenced>);
 // !FUNC 0x0047d260 END
 

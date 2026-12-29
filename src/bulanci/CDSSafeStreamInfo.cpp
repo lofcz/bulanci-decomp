@@ -2,7 +2,8 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047dd90 BEGIN
-ClassRegEntry safeStreamInfoClass(0x51, &DAT_004b7cb8, CDSSafeStreamInfo::CreateObject);
+ClassRegEntry safeStreamInfoClass(CDSSafeStreamInfo::ClassId, &chainedClass,
+    CDSSafeStreamInfo::CreateObject);
 // !FUNC 0x0047dd90 END
 
 // !FUNC 0x0047ee60 BEGIN

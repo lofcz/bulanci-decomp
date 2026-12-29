@@ -1,5 +1,5 @@
-#ifndef BULANCI_CDS_FILTER_STREAM
-#define BULANCI_CDS_FILTER_STREAM
+#ifndef BULANCI_CDS_FILTER_STREAM_H
+#define BULANCI_CDS_FILTER_STREAM_H
 
 #include "IDSStream.h"
 
@@ -21,6 +21,8 @@ class CDSFilterStream : public CDSObject, public IDSReferenced,
     CDSStreamRef source;
 
 public:
+    enum { ClassId = 9 };
+
     CDSFilterStream() {}
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }

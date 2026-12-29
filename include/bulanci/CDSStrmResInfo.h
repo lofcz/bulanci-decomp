@@ -8,6 +8,8 @@ class CDSStrmResInfo : public CDSResInfo {
     uint storedSize;
 
 public:
+    enum { ClassId = 0x5a };
+
     CDSStrmResInfo() {}
     explicit CDSStrmResInfo(uint key) : CDSResInfo(key) {}
     longlong GetStreamOffset() const { return streamOffset; }

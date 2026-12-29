@@ -14,7 +14,8 @@ extern CDSClassRegistry storageInterface;
 // !PROLOGUE END
 
 // !FUNC 0x0047d010 BEGIN
-ClassRegEntry streamStorageClass(11, &DAT_004b7bfc, CDSStreamStorage::CreateObject);
+ClassRegEntry streamStorageClass(CDSStreamStorage::ClassId, &objectClass,
+    CDSStreamStorage::CreateObject);
 // !FUNC 0x0047d010 END
 
 // !FUNC 0x0047e970 BEGIN
@@ -29,7 +30,7 @@ CDSInterfaceLink streamStorageInterface(&streamStorageClass, &storageInterface,
 // !FUNC 0x0047e980 END
 
 // !FUNC 0x0047d070 BEGIN
-CDSInterfaceLink streamStorageReferenced(&streamStorageClass, &DAT_004b7c20,
+CDSInterfaceLink streamStorageReferenced(&streamStorageClass, &referencedInterface,
     CastClassInterface<CDSStreamStorage, IDSReferenced>);
 // !FUNC 0x0047d070 END
 
@@ -224,7 +225,7 @@ CDSResourceSign::CDSResourceSign() {}
 
 // !FUNC 0x004345c0 BEGIN
 ClassRegEntry* CDSResourceSign::GetObjectClassTable() {
-    return &DAT_004b7f48;
+    return &resourceSignClass;
 }
 // !FUNC 0x004345c0 END
 

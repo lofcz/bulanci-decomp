@@ -1,5 +1,5 @@
-#ifndef BULANCI_CDS_SAFE_STREAM
-#define BULANCI_CDS_SAFE_STREAM
+#ifndef BULANCI_CDS_SAFE_STREAM_H
+#define BULANCI_CDS_SAFE_STREAM_H
 
 #include <globals.h>
 #include "CDSFilterStream.h"
@@ -13,6 +13,8 @@ class CDSSafeStream : public CDSObject, public IDSStream,
     CDsString name;
 
 public:
+    enum { ClassId = 0x48 };
+
     // !DECL 0x004470a0 BEGIN
     static void* CreateObject();
     // !DECL 0x004470a0 END

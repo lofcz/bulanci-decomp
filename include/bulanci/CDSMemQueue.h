@@ -1,5 +1,5 @@
-#ifndef BULANCI_CDS_MEM_QUEUE
-#define BULANCI_CDS_MEM_QUEUE
+#ifndef BULANCI_CDS_MEM_QUEUE_H
+#define BULANCI_CDS_MEM_QUEUE_H
 
 #include "CDSObject.h"
 #include "CDSHeapBuffer.h"
@@ -21,6 +21,8 @@ class CDSMemQueue : public CDSObject {
     CDSHeapBuffer buffer;
 
 public:
+    enum { ClassId = 0x46 };
+
     virtual CDSObject* GetOwner() { return this; }
     int GetUsed() const { return used; }
     // !DECL 0x0043c1d0 BEGIN

@@ -11,6 +11,8 @@ class CDSResourceException : public CDSException {
     CDsString message;
 
 public:
+    enum { ClassId = 0xa };
+
     virtual CDSObject* GetOwner() { return this; }
     // !DECL 0x004346f0 BEGIN
     static void ThrowMissingResource(uint key);

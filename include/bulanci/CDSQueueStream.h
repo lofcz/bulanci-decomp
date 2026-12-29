@@ -1,5 +1,5 @@
-#ifndef BULANCI_CDS_QUEUE_STREAM
-#define BULANCI_CDS_QUEUE_STREAM
+#ifndef BULANCI_CDS_QUEUE_STREAM_H
+#define BULANCI_CDS_QUEUE_STREAM_H
 
 #include "IDSStream.h"
 
@@ -17,6 +17,8 @@ class CDSQueueStream : public CDSObject, public IDSStream, public IDSReferenced 
     // !DECL 0x0043be90 END
 
 public:
+    enum { ClassId = 0x4b };
+
     // !DECL 0x0043c160 BEGIN
     static void* CreateObject();
     // !DECL 0x0043c160 END

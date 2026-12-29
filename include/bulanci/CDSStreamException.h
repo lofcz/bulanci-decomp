@@ -1,5 +1,5 @@
-#ifndef BULANCI_CDS_STREAM_EXCEPTION
-#define BULANCI_CDS_STREAM_EXCEPTION
+#ifndef BULANCI_CDS_STREAM_EXCEPTION_H
+#define BULANCI_CDS_STREAM_EXCEPTION_H
 
 #include "CDSException.h"
 #include "CDsString.h"
@@ -14,6 +14,8 @@ class CDSStreamException : public CDSException {
     DWORD lastError;
 
 public:
+    enum { ClassId = 7 };
+
     virtual CDSObject* GetOwner() { return this; }
     CDSStreamException()
         : CDSException(), operation(0), lastError(0) {}

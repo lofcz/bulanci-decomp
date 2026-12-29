@@ -5,6 +5,8 @@
 
 class CDSStrmStgLoadingInfo : public CDSChained {
 public:
+    enum { ClassId = 0x52 };
+
     DWORD threadId;
     uint depth;
 

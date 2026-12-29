@@ -1,5 +1,5 @@
-#ifndef BULANCI_CDS_SAFE_STREAM_INFO
-#define BULANCI_CDS_SAFE_STREAM_INFO
+#ifndef BULANCI_CDS_SAFE_STREAM_INFO_H
+#define BULANCI_CDS_SAFE_STREAM_INFO_H
 
 #include "CDSChained.h"
 #include "IDSStream.h"
@@ -11,6 +11,8 @@ class CDSSafeStreamInfo : public CDSChained {
     CDSStreamRef source;
 
 public:
+    enum { ClassId = 0x51 };
+
     CDSSafeStreamInfo() {}
     CDSSafeStreamInfo(DWORD id, IDSStream* stream) : threadId(id), source(stream) {}
     // !DECL 0x00447050 BEGIN

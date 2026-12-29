@@ -9,6 +9,8 @@ class CDSFileStream : public CDSObject, public IDSReferenced,
     HANDLE handle;
 
 public:
+    enum { ClassId = 3 };
+
     CDSFileStream() : handle(INVALID_HANDLE_VALUE) {}
     virtual CDSObject* GetOwner();
     // !DECL 0x00401540 BEGIN

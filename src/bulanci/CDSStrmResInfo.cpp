@@ -2,7 +2,8 @@
 #include "IDSStream.h"
 
 // !FUNC 0x0047d0d0 BEGIN
-ClassRegEntry DAT_004b7ef0(0x5a, &DAT_004b7f28, CDSStrmResInfo::CreateObject);
+ClassRegEntry streamResourceInfoClass(CDSStrmResInfo::ClassId, &resourceInfoClass,
+    CDSStrmResInfo::CreateObject);
 // !FUNC 0x0047d0d0 END
 
 // !FUNC 0x0047e9b0 BEGIN
@@ -26,7 +27,7 @@ void CDSStrmResInfo::Serialize(IDSStream* stream) {
 
 // !FUNC 0x00433a90 BEGIN
 ClassRegEntry* CDSStrmResInfo::GetObjectClassTable() {
-    return &DAT_004b7ef0;
+    return &streamResourceInfoClass;
 }
 // !FUNC 0x00433a90 END
 

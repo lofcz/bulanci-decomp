@@ -206,7 +206,7 @@ void* __cdecl CDSMemQueue::CreateObject() {
 // !FUNC 0x0043c570 END
 
 // !FUNC 0x0047db30 BEGIN
-ClassRegEntry memoryQueueClass(0x46, &objectClass, CDSMemQueue::CreateObject);
+ClassRegEntry memoryQueueClass(CDSMemQueue::ClassId, &objectClass, CDSMemQueue::CreateObject);
 // !FUNC 0x0047db30 END
 
 // !FUNC 0x0047ed90 BEGIN

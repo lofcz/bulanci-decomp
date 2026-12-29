@@ -2,7 +2,8 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047d0a0 BEGIN
-ClassRegEntry DAT_004b7edc(0x52, &DAT_004b7cb8, CDSStrmStgLoadingInfo::CreateObject);
+ClassRegEntry streamStorageLoadingInfoClass(CDSStrmStgLoadingInfo::ClassId, &chainedClass,
+    CDSStrmStgLoadingInfo::CreateObject);
 // !FUNC 0x0047d0a0 END
 
 // !FUNC 0x0047e9a0 BEGIN
@@ -10,7 +11,7 @@ ClassRegEntry DAT_004b7edc(0x52, &DAT_004b7cb8, CDSStrmStgLoadingInfo::CreateObj
 
 // !FUNC 0x00433db0 BEGIN
 ClassRegEntry* CDSStrmStgLoadingInfo::GetObjectClassTable() {
-    return &DAT_004b7edc;
+    return &streamStorageLoadingInfoClass;
 }
 // !FUNC 0x00433db0 END
 

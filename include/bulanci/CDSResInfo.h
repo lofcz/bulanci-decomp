@@ -29,6 +29,8 @@ class IDSStorage;
 
 class CDSResInfo : public CDSObject, public IDSStreamable {
 public:
+    enum { ClassId = 0x58 };
+
     uint resourceKey;
     uint classId;
     IDSStorage* owner;

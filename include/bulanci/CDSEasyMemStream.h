@@ -1,5 +1,5 @@
-#ifndef BULANCI_CDS_EASY_MEM_STREAM
-#define BULANCI_CDS_EASY_MEM_STREAM
+#ifndef BULANCI_CDS_EASY_MEM_STREAM_H
+#define BULANCI_CDS_EASY_MEM_STREAM_H
 
 #include "IDSStream.h"
 #include "CDSHeapBuffer.h"

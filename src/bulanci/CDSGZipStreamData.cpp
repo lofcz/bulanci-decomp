@@ -3,14 +3,15 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047d420 BEGIN
-ClassRegEntry gzipDataClass(0x24, &DAT_004b7bfc, CDSGZipStreamData::CreateObject);
+ClassRegEntry gzipDataClass(CDSGZipStreamData::ClassId, &objectClass,
+    CDSGZipStreamData::CreateObject);
 // !FUNC 0x0047d420 END
 
 // !FUNC 0x0047eae0 BEGIN
 // !FUNC 0x0047eae0 END
 
 // !FUNC 0x0047d450 BEGIN
-CDSInterfaceLink gzipDataReferenced(&gzipDataClass, &DAT_004b7c20,
+CDSInterfaceLink gzipDataReferenced(&gzipDataClass, &referencedInterface,
     CastClassInterface<CDSGZipStreamData, IDSReferenced>);
 // !FUNC 0x0047d450 END
 
@@ -37,7 +38,7 @@ ClassRegEntry* CDSGZipStreamData::GetObjectClassTable() {
 // !FUNC 0x00434fc0 BEGIN
 CDSGZipStreamData::~CDSGZipStreamData() {
     if (offsets)
-        DAT_004b7c94.Free(offsets);
+        dsAllocator.Free(offsets);
 }
 // !FUNC 0x00434fc0 END
 

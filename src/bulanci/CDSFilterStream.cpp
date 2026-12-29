@@ -5,14 +5,15 @@
 // !PROLOGUE END
 
 // !FUNC 0x0047ca40 BEGIN
-ClassRegEntry filterStreamClass(9, &DAT_004b7bfc, CDSFilterStream::CreateObject);
+ClassRegEntry filterStreamClass(CDSFilterStream::ClassId, &objectClass,
+    CDSFilterStream::CreateObject);
 // !FUNC 0x0047ca40 END
 
 // !FUNC 0x0047e780 BEGIN
 // !FUNC 0x0047e780 END
 
 // !FUNC 0x0047ca70 BEGIN
-CDSInterfaceLink filterStreamReferenced(&filterStreamClass, &DAT_004b7c20,
+CDSInterfaceLink filterStreamReferenced(&filterStreamClass, &referencedInterface,
     CastClassInterface<CDSFilterStream, IDSReferenced>);
 // !FUNC 0x0047ca70 END
 
@@ -20,7 +21,7 @@ CDSInterfaceLink filterStreamReferenced(&filterStreamClass, &DAT_004b7c20,
 // !FUNC 0x0047e790 END
 
 // !FUNC 0x0047caa0 BEGIN
-CDSInterfaceLink filterStreamInterface(&filterStreamClass, &DAT_004b7ce0,
+CDSInterfaceLink filterStreamInterface(&filterStreamClass, &streamInterface,
     CastClassInterface<CDSFilterStream, IDSStream>);
 // !FUNC 0x0047caa0 END
 
@@ -28,7 +29,7 @@ CDSInterfaceLink filterStreamInterface(&filterStreamClass, &DAT_004b7ce0,
 // !FUNC 0x0047e7a0 END
 
 // !FUNC 0x0047cad0 BEGIN
-CDSInterfaceLink filterStreamClonable(&filterStreamClass, &DAT_004b7c28,
+CDSInterfaceLink filterStreamClonable(&filterStreamClass, &clonableInterface,
     CastClassInterface<CDSFilterStream, IDSClonable>);
 // !FUNC 0x0047cad0 END
 
@@ -127,7 +128,7 @@ CDSFilterStream::CDSFilterStream(IDSStream* stream, longlong start, longlong end
 CDSObject* CDSFilterStream::Clone() {
     IDSClonable* clonable = static_cast<IDSClonable*>(source->GetOwner()->CheckedCast(IDSClonable::InterfaceId));
     CDSObject* clone = clonable->Clone();
-    CDSStreamRef copy(clone, DAT_004b7ce0);
+    CDSStreamRef copy(clone, streamInterface);
     CDSFilterStream* filter = new CDSFilterStream(copy, origin, limit);
     copy.Detach();
     return filter;

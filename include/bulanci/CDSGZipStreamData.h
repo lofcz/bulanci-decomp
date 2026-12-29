@@ -11,6 +11,8 @@ class CDSGZipStreamData : public CDSObject, public IDSReferenced {
     longlong* offsets;
 
 public:
+    enum { ClassId = 0x24 };
+
     CDSGZipStreamData() : offsets(0) {}
     virtual void ReleaseObject();
     virtual CDSObject* GetOwner();

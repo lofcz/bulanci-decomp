@@ -2,14 +2,14 @@
 #include "IDSStream.h"
 
 // !FUNC 0x0047d170 BEGIN
-ClassRegEntry DAT_004b7f28(0x58, &DAT_004b7bfc, CDSResInfo::CreateObject);
+ClassRegEntry resourceInfoClass(CDSResInfo::ClassId, &objectClass, CDSResInfo::CreateObject);
 // !FUNC 0x0047d170 END
 
 // !FUNC 0x0047e9f0 BEGIN
 // !FUNC 0x0047e9f0 END
 
 // !FUNC 0x0047d1a0 BEGIN
-CDSInterfaceLink resourceInfoStreamable(&DAT_004b7f28, &DAT_004b7cd8,
+CDSInterfaceLink resourceInfoStreamable(&resourceInfoClass, &streamableInterface,
     CastClassInterface<CDSResInfo, IDSStreamable>);
 // !FUNC 0x0047d1a0 END
 
@@ -18,7 +18,7 @@ CDSInterfaceLink resourceInfoStreamable(&DAT_004b7f28, &DAT_004b7cd8,
 
 // !FUNC 0x00409470 BEGIN
 CDSClassRegistry* IDSResource::GetInterfaceTypeInfo() {
-    return &DAT_004b7f04;
+    return &resourceInterface;
 }
 // !FUNC 0x00409470 END
 
@@ -30,7 +30,7 @@ bool IDSResource::DefaultResourceFlag() {
 
 // !FUNC 0x004339f0 BEGIN
 ClassRegEntry* CDSResInfo::GetObjectClassTable() {
-    return &DAT_004b7f28;
+    return &resourceInfoClass;
 }
 // !FUNC 0x004339f0 END
 

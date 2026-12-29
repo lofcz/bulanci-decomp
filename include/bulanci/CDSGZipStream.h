@@ -34,7 +34,7 @@ class CDSGZipStream : public CDSObject, public IDSReferenced, public IDSStream, 
     // !DECL 0x00434ee0 END
 
 public:
-    enum { Signature = 0x50495a47 };
+    enum { ClassId = 0x23, Signature = 0x50495a47 };
 
     CDSGZipStream() {}
     virtual void ReleaseObject();

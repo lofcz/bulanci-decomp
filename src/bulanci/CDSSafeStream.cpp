@@ -9,14 +9,14 @@ extern "C" __declspec(dllimport) DWORD __stdcall GetCurrentThreadId();
 // !PROLOGUE END
 
 // !FUNC 0x0047dcd0 BEGIN
-ClassRegEntry safeStreamClass(0x48, &DAT_004b7bfc, CDSSafeStream::CreateObject);
+ClassRegEntry safeStreamClass(CDSSafeStream::ClassId, &objectClass, CDSSafeStream::CreateObject);
 // !FUNC 0x0047dcd0 END
 
 // !FUNC 0x0047ee20 BEGIN
 // !FUNC 0x0047ee20 END
 
 // !FUNC 0x0047dd00 BEGIN
-CDSInterfaceLink safeStreamInterface(&safeStreamClass, &DAT_004b7ce0,
+CDSInterfaceLink safeStreamInterface(&safeStreamClass, &streamInterface,
     CastClassInterface<CDSSafeStream, IDSStream>);
 // !FUNC 0x0047dd00 END
 
@@ -24,7 +24,7 @@ CDSInterfaceLink safeStreamInterface(&safeStreamClass, &DAT_004b7ce0,
 // !FUNC 0x0047ee30 END
 
 // !FUNC 0x0047dd30 BEGIN
-CDSInterfaceLink safeStreamReferenced(&safeStreamClass, &DAT_004b7c20,
+CDSInterfaceLink safeStreamReferenced(&safeStreamClass, &referencedInterface,
     CastClassInterface<CDSSafeStream, IDSReferenced>);
 // !FUNC 0x0047dd30 END
 
@@ -32,7 +32,7 @@ CDSInterfaceLink safeStreamReferenced(&safeStreamClass, &DAT_004b7c20,
 // !FUNC 0x0047ee40 END
 
 // !FUNC 0x0047dd60 BEGIN
-CDSInterfaceLink safeStreamClonable(&safeStreamClass, &DAT_004b7c28,
+CDSInterfaceLink safeStreamClonable(&safeStreamClass, &clonableInterface,
     CastClassInterface<CDSSafeStream, IDSClonable>);
 // !FUNC 0x0047dd60 END
 

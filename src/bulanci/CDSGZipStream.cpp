@@ -18,14 +18,14 @@ void CDSGZipStream::ReleaseObject() {
 // !PROLOGUE END
 
 // !FUNC 0x0047d360 BEGIN
-ClassRegEntry gzipStreamClass(0x23, &DAT_004b7bfc, CDSGZipStream::CreateObject);
+ClassRegEntry gzipStreamClass(CDSGZipStream::ClassId, &objectClass, CDSGZipStream::CreateObject);
 // !FUNC 0x0047d360 END
 
 // !FUNC 0x0047eaa0 BEGIN
 // !FUNC 0x0047eaa0 END
 
 // !FUNC 0x0047d390 BEGIN
-CDSInterfaceLink gzipStreamReferenced(&gzipStreamClass, &DAT_004b7c20,
+CDSInterfaceLink gzipStreamReferenced(&gzipStreamClass, &referencedInterface,
     CastClassInterface<CDSGZipStream, IDSReferenced>);
 // !FUNC 0x0047d390 END
 
@@ -33,7 +33,7 @@ CDSInterfaceLink gzipStreamReferenced(&gzipStreamClass, &DAT_004b7c20,
 // !FUNC 0x0047eab0 END
 
 // !FUNC 0x0047d3c0 BEGIN
-CDSInterfaceLink gzipStreamStream(&gzipStreamClass, &DAT_004b7ce0,
+CDSInterfaceLink gzipStreamStream(&gzipStreamClass, &streamInterface,
     CastClassInterface<CDSGZipStream, IDSStream>);
 // !FUNC 0x0047d3c0 END
 
@@ -41,7 +41,7 @@ CDSInterfaceLink gzipStreamStream(&gzipStreamClass, &DAT_004b7ce0,
 // !FUNC 0x0047eac0 END
 
 // !FUNC 0x0047d3f0 BEGIN
-CDSInterfaceLink gzipStreamClonable(&gzipStreamClass, &DAT_004b7c28,
+CDSInterfaceLink gzipStreamClonable(&gzipStreamClass, &clonableInterface,
     CastClassInterface<CDSGZipStream, IDSClonable>);
 // !FUNC 0x0047d3f0 END
 
@@ -331,7 +331,7 @@ void CDSGZipStream::Open(IDSStream* source, bool writing) {
         longlong indexOffset = 0;
         source->WriteBytes(&indexOffset, sizeof(indexOffset));
         blockTable->offsets = static_cast<longlong*>(
-            DAT_004b7c94.Allocate(OffsetCapacity * sizeof(longlong)));
+            dsAllocator.Allocate(OffsetCapacity * sizeof(longlong)));
         blockTable->offsets[0] = sizeof(magic) + sizeof(indexOffset);
         blockTable->offsetCount = 1;
         blockTable->uncompressedSize = 0;
@@ -350,7 +350,7 @@ void CDSGZipStream::Open(IDSStream* source, bool writing) {
         CDSHeapBuffer index(compressedSize + BufferPadding);
         backingStream->ReadBytes(index.get(), compressedSize);
         indexSize = blockTable->offsetCount * sizeof(longlong);
-        blockTable->offsets = static_cast<longlong*>(DAT_004b7c94.Allocate(indexSize));
+        blockTable->offsets = static_cast<longlong*>(dsAllocator.Allocate(indexSize));
         if (Decompress(blockTable->offsets, index.get(), &indexSize, compressedSize) != Z_OK)
             _Globals::ThrowStreamErrorNoReturn(ReadError, this, 0);
         blockTable->offsets[blockTable->offsetCount - 1] = blockTable->offsets[blockTable->offsetCount - 2];
@@ -386,7 +386,7 @@ void CDSGZipStream::InitClone(CDSGZipStream* other) {
     if (backingStream)
         backingStream->Release();
     if (copy)
-        backingStream = static_cast<IDSStream*>(copy->CheckedCast(DAT_004b7ce0.id));
+        backingStream = static_cast<IDSStream*>(copy->CheckedCast(streamInterface.id));
     baseOffset = other->baseOffset;
     flags = Read;
     AllocateBuffers();

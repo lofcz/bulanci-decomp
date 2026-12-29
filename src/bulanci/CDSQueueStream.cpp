@@ -6,14 +6,15 @@
 #include <string.h>
 
 // !FUNC 0x0047daa0 BEGIN
-ClassRegEntry queueStreamClass(0x4b, &DAT_004b7bfc, CDSQueueStream::CreateObject);
+ClassRegEntry queueStreamClass(CDSQueueStream::ClassId, &objectClass,
+    CDSQueueStream::CreateObject);
 // !FUNC 0x0047daa0 END
 
 // !FUNC 0x0047ed60 BEGIN
 // !FUNC 0x0047ed60 END
 
 // !FUNC 0x0047dad0 BEGIN
-CDSInterfaceLink queueStreamLink(&queueStreamClass, &DAT_004b7ce0,
+CDSInterfaceLink queueStreamLink(&queueStreamClass, &streamInterface,
     CastClassInterface<CDSQueueStream, IDSStream>);
 // !FUNC 0x0047dad0 END
 
@@ -21,7 +22,7 @@ CDSInterfaceLink queueStreamLink(&queueStreamClass, &DAT_004b7ce0,
 // !FUNC 0x0047ed70 END
 
 // !FUNC 0x0047db00 BEGIN
-CDSInterfaceLink queueReferencedLink(&queueStreamClass, &DAT_004b7c20,
+CDSInterfaceLink queueReferencedLink(&queueStreamClass, &referencedInterface,
     CastClassInterface<CDSQueueStream, IDSReferenced>);
 // !FUNC 0x0047db00 END
 
