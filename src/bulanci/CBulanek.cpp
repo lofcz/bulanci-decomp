@@ -1,5 +1,15 @@
 #include "CBulanek.h"
+
+// !PROLOGUE BEGIN
 #include <stddef.h>
+
+static inline void TranslateRect(RECT* rect, int x, int y) {
+    rect->left += x;
+    rect->top += y;
+    rect->right += x;
+    rect->bottom += y;
+}
+// !PROLOGUE END
 
 // !FUNC 0x0041bf00 BEGIN
 /* 41BF00-41BF66 00066 */
@@ -23,7 +33,9 @@ uchar CBulanek::CGame_NetSendPlayerDie_t11(uchar param_1) { STUB_BODY(); return 
 
 // !FUNC 0x00416490 BEGIN
 /* 416490-4164AC 0001C */
-uint CBulanek::IsSpecialSlot() const { STUB_BODY(); return 0; }
+bool CBulanek::IsSpecialSlot() const {
+    return IsVampireSlot() || IsScriptOpponentSlot();
+}
 // !FUNC 0x00416490 END
 
 // !FUNC 0x00416630 BEGIN
@@ -36,7 +48,7 @@ uchar CBulanek::GetActiveWeaponKind() const {
 // !FUNC 0x00416690 BEGIN
 /* 416690-4166B0 00020 */
 uint CBulanek::GetDelayedQuipSlot() const {
-    if (slot >= 0x20 && slot < 0x24)
+    if (IsVampireSlot())
         return 40;
     return reinterpret_cast<const uint*>(&DAT_004aefa8)[quipIndex];
 }
@@ -45,7 +57,7 @@ uint CBulanek::GetDelayedQuipSlot() const {
 // !FUNC 0x004166b0 BEGIN
 /* 4166B0-4166D0 00020 */
 uint CBulanek::GetHitQuipSlot() const {
-    if (slot >= 0x20 && slot < 0x24)
+    if (IsVampireSlot())
         return 39;
     return reinterpret_cast<const uint*>(&DAT_004aef88)[quipIndex];
 }
@@ -86,7 +98,12 @@ void CBulanek::CopyCollisionRectLocal(RECT* rect) const {
 
 // !FUNC 0x00417460 BEGIN
 /* 417460-41749E 0003E */
-void CBulanek::OffsetCollisionRectByFacing(const int* origin, RECT* rect, int facing) const { STUB_BODY(); }
+void CBulanek::OffsetCollisionRectByFacing(const int* origin, RECT* rect, int facing) const {
+    if (facing >= 2)
+        TranslateRect(rect, facingAxis, origin[1]);
+    else
+        TranslateRect(rect, origin[0], facingAxis);
+}
 // !FUNC 0x00417460 END
 
 // !FUNC 0x00417570 BEGIN

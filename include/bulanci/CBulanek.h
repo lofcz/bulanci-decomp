@@ -18,7 +18,7 @@ public:
 	/* 412C40 */ uchar CGame_NetSendPlayerDie_t11(uchar param_1);
 	// !DECL 0x00412c40 END
 	// !DECL 0x00416490 BEGIN
-	/* 416490 */ uint IsSpecialSlot() const;
+	/* 416490 */ bool IsSpecialSlot() const;
 	// !DECL 0x00416490 END
 	// !DECL 0x00416630 BEGIN
 	/* 416630 */ uchar GetActiveWeaponKind() const;
@@ -186,5 +186,10 @@ public:
 	uchar quipIndex;
 	uchar unknown_125[0x37];
 	int animationState[2];
+
+private:
+	// InsertVampires (420550) and InsertOpponent (41F5D0) allocate four slots each.
+	bool IsVampireSlot() const { return slot >= 0x20 && slot < 0x24; }
+	bool IsScriptOpponentSlot() const { return slot >= 0x24 && slot < 0x28; }
 };
 #endif
