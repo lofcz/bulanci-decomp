@@ -82,7 +82,7 @@ static inline void ReportCopyProgress(IDSStream::ProgressCallback progress, IDSS
         CDSSimpleException::Throw(CDSSimpleException::Cancelled, GameText::OperationCancelled);
 }
 
-void IDSStream::CopyBulk64(IDSStream* source, LONGLONG size, ProgressCallback progress, void* context) {
+void IDSStream::CopyFrom(IDSStream* source, LONGLONG size, ProgressCallback progress, void* context) {
     uchar buffer[64 * 1024];
     CopyProgress state;
     if (progress) {

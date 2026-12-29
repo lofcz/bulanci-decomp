@@ -20,7 +20,7 @@ void CDSMpxStream::Serialize(IDSStream* stream) {
     stream->WriteValue(encodedBytes);
     stream->WriteValue(format);
     source->Seek(dataOffset, IDSStream::SeekFromStart);
-    stream->CopyBulk64(source, encodedBytes);
+    stream->CopyFrom(source, encodedBytes);
 }
 
 void CDSMpxStream::Deserialize(IDSStream* stream) {

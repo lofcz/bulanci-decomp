@@ -62,7 +62,7 @@ public:
     };
     typedef bool (__cdecl *ProgressCallback)(CopyProgress*, void*);
 
-    void CopyBulk64(IDSStream* source, LONGLONG size, ProgressCallback progress = 0, void* context = 0);
+    void CopyFrom(IDSStream* source, LONGLONG size, ProgressCallback progress = 0, void* context = 0);
 
     void RaiseUnsupportedOperation(OperationError error);
 

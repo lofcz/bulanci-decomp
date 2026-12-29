@@ -76,7 +76,7 @@ ClassRegEntry* CDSWavStream::GetObjectClassTable() {
 void CDSWavStream::Serialize(IDSStream* stream) {
     stream->WriteValue(format);
     source->Seek(dataOffset, IDSStream::SeekFromStart);
-    stream->CopyBulk64(source, format.byteLength);
+    stream->CopyFrom(source, format.byteLength);
 }
 
 void* CDSWavStream::CreateObject() {
