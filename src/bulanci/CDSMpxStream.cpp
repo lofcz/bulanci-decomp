@@ -41,7 +41,7 @@ char** CDSMpxStream::GetObjectClassTable() {
 
 // !FUNC 0x00433110 BEGIN
 /* 433110-433156 00046 */
-CDSMpxStream* CDSMpxStream::Create() {
+void* __cdecl CDSMpxStream::CreateObject() {
     return new CDSMpxStream;
 }
 // !FUNC 0x00433110 END
