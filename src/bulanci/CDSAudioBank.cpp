@@ -7,7 +7,7 @@
 #include "IDSStorage.h"
 
 // !FUNC 0x0047c4b0 BEGIN
-ClassRegEntry audioBankClass(67, &objectClass, CDSAudioBank::Create);
+ClassRegEntry audioBankClass(CDSAudioBank::ClassId, &objectClass, CDSAudioBank::Create);
 // !FUNC 0x0047c4b0 END
 
 // !FUNC 0x0047e550 BEGIN

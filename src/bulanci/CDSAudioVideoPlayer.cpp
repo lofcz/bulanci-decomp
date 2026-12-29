@@ -2,7 +2,7 @@
 #include "CDSClassRegistry.h"
 
 // !FUNC 0x0047da70 BEGIN
-ClassRegEntry audioVideoPlayerClass(0x4a, &DAT_004b7bfc, CDSAudioVideoPlayer::CreateObject);
+ClassRegEntry audioVideoPlayerClass(CDSAudioVideoPlayer::ClassId, &objectClass, CDSAudioVideoPlayer::CreateObject);
 // !FUNC 0x0047da70 END
 
 // !FUNC 0x0047ed50 BEGIN

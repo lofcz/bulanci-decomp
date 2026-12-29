@@ -20,6 +20,8 @@ class CDSAudioBank : public CDSObject, public IDSReferenced, public IDSResource,
     }
 
 public:
+    enum { ClassId = 0x43 };
+
     enum SampleIndex {
         SwitchSample = 0,
         RadioPressSample = 14,
@@ -70,6 +72,8 @@ public:
     // !DECL 0x004294b0 BEGIN
     // !DECL 0x004294b0 END
 };
+
+STATIC_ASSERT(sizeof(CDSAudioBank) == 0x20);
 
 extern ClassRegEntry audioBankClass;
 

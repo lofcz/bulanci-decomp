@@ -6,11 +6,10 @@
 #include "CDSEasyMemStream.h"
 #include "CDSWavStream.h"
 #include "IDSStream.h"
-STATIC_ASSERT(sizeof(CDSWav) == 0x30);
 // !PROLOGUE END
 
 // !FUNC 0x0047d950 BEGIN
-ClassRegEntry wavClass(0x29, &objectClass, CDSWav::CreateObject);
+ClassRegEntry wavClass(CDSWav::ClassId, &objectClass, CDSWav::CreateObject);
 // !FUNC 0x0047d950 END
 
 // !FUNC 0x0047ecf0 BEGIN
@@ -93,7 +92,7 @@ void CDSWav::GetSourceInfo() {
 // !FUNC 0x0043ba30 END
 
 // !FUNC 0x0047d9e0 BEGIN
-ClassRegEntry wavStreamClass(0x2b, &wavClass, CDSWavStream::CreateObject);
+ClassRegEntry wavStreamClass(CDSWavStream::ClassId, &wavClass, CDSWavStream::CreateObject);
 // !FUNC 0x0047d9e0 END
 
 // !FUNC 0x0047ed20 BEGIN

@@ -29,7 +29,7 @@ CDynPtrArray activeAudioPlayers;
 // !FUNC 0x0047ec90 END
 
 // !FUNC 0x0047d810 BEGIN
-ClassRegEntry audioPlayerClass(40, &objectClass, CDSAudioPlayer::CreateObject);
+ClassRegEntry audioPlayerClass(CDSAudioPlayer::ClassId, &objectClass, CDSAudioPlayer::CreateObject);
 // !FUNC 0x0047d810 END
 
 // !FUNC 0x0047ec40 BEGIN

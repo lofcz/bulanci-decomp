@@ -91,14 +91,14 @@ int CDSTrackVector::Add(const TrackEntry& entry, Compare compare, bool allowDupl
 template<>
 void CDSArray<TrackEntry>::Resize(int requested) {
     if (requested > capacity) {
-        entries = static_cast<TrackEntry*>(DAT_004b7c94.Reallocate(entries, requested * sizeof(*entries)));
+        entries = static_cast<TrackEntry*>(dsAllocator.Reallocate(entries, requested * sizeof(*entries)));
         for (int i = capacity; i < requested; ++i)
             new (entries + i) TrackEntry;
         capacity = requested;
     } else if (requested < capacity) {
         for (int i = requested; i < capacity; ++i)
             entries[i].~TrackEntry();
-        entries = static_cast<TrackEntry*>(DAT_004b7c94.Reallocate(entries, requested * sizeof(*entries)));
+        entries = static_cast<TrackEntry*>(dsAllocator.Reallocate(entries, requested * sizeof(*entries)));
         capacity = requested;
     }
 }

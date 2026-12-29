@@ -19,6 +19,8 @@ class CDSAudioPlayer : public CDSObject, public IDSReferenced, public CDSDSPtr {
     friend class CDSAudioVideoPlayer;
 
 public:
+    enum { ClassId = 0x28 };
+
     enum Channel { EffectsChannel = 1, MusicChannel = 2 };
     enum { ChannelCount = 4 };
 
@@ -123,5 +125,7 @@ private:
     int appliedVolume;
     int volumePercent;
 };
+
+STATIC_ASSERT(sizeof(CDSAudioPlayer) == 0x58);
 
 #endif

@@ -19,14 +19,14 @@ extern "C" {
 CDSDirectSound* currentSound;
 
 // !FUNC 0x0047db60 BEGIN
-ClassRegEntry DAT_004b84c0(0x49, &DAT_004b7bfc, CDSDirectSound::CreateObject);
+ClassRegEntry directSoundClass(CDSDirectSound::ClassId, &objectClass, CDSDirectSound::CreateObject);
 // !FUNC 0x0047db60 END
 
 // !FUNC 0x0047eda0 BEGIN
 // !FUNC 0x0047eda0 END
 
 // !FUNC 0x0047db90 BEGIN
-CDSInterfaceLink directSoundUpdated(&DAT_004b84c0, &DAT_004b7c40,
+CDSInterfaceLink directSoundUpdated(&directSoundClass, &updatedInterface,
     CastClassInterface<CDSDirectSound, IDSUpdated>);
 // !FUNC 0x0047db90 END
 
@@ -34,7 +34,7 @@ CDSInterfaceLink directSoundUpdated(&DAT_004b84c0, &DAT_004b7c40,
 // !FUNC 0x0047edb0 END
 
 // !FUNC 0x0047dbc0 BEGIN
-CDSInterfaceLink directSoundEventHandler(&DAT_004b84c0, &eventHandlerInterface,
+CDSInterfaceLink directSoundEventHandler(&directSoundClass, &eventHandlerInterface,
     CastClassInterface<CDSDirectSound, IDSEventHandler>);
 // !FUNC 0x0047dbc0 END
 
@@ -42,7 +42,7 @@ CDSInterfaceLink directSoundEventHandler(&DAT_004b84c0, &eventHandlerInterface,
 // !FUNC 0x0047edc0 END
 
 // !FUNC 0x0047dbf0 BEGIN
-CDSInterfaceLink directSoundRunnable(&DAT_004b84c0, &DAT_004b8588,
+CDSInterfaceLink directSoundRunnable(&directSoundClass, &runnableInterface,
     CastClassInterface<CDSDirectSound, IDSRunnable>);
 // !FUNC 0x0047dbf0 END
 
@@ -55,7 +55,7 @@ CDSObject* CDSDirectSound::GetOwner() {
 
 // !FUNC 0x0043c8a0 BEGIN
 ClassRegEntry* CDSDirectSound::GetObjectClassTable() {
-    return &DAT_004b84c0;
+    return &directSoundClass;
 }
 // !FUNC 0x0043c8a0 END
 

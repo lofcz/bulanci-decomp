@@ -40,6 +40,8 @@ class CDSMpxDecoder : public CDSObject {
     // !DECL 0x00446770 END
 
 public:
+    enum { ClassId = 0x2c };
+
     // !DECL 0x00446a00 BEGIN
     CDSMpxDecoder(IDSStream* source, uint length);
     // !DECL 0x00446a00 END
@@ -58,4 +60,5 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CDSMpxDecoder) == 0x98c8);
+
 #endif

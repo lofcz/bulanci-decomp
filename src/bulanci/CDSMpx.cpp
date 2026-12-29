@@ -5,14 +5,14 @@
 #include "CDSEasyMemStream.h"
 
 // !FUNC 0x0047dc40 BEGIN
-ClassRegEntry mpxClass(0x2e, &DAT_004b7bfc, CDSMpx::CreateObject);
+ClassRegEntry mpxClass(CDSMpx::ClassId, &objectClass, CDSMpx::CreateObject);
 // !FUNC 0x0047dc40 END
 
 // !FUNC 0x0047edf0 BEGIN
 // !FUNC 0x0047edf0 END
 
 // !FUNC 0x0047dc70 BEGIN
-CDSInterfaceLink mpxAudioSource(&mpxClass, &DAT_004b83c0,
+CDSInterfaceLink mpxAudioSource(&mpxClass, &audioSourceInterface,
     CastClassInterface<CDSMpx, IDSAudioSource>);
 // !FUNC 0x0047dc70 END
 
@@ -20,7 +20,7 @@ CDSInterfaceLink mpxAudioSource(&mpxClass, &DAT_004b83c0,
 // !FUNC 0x0047ee00 END
 
 // !FUNC 0x0047dca0 BEGIN
-CDSInterfaceLink mpxReferenced(&mpxClass, &DAT_004b7c20,
+CDSInterfaceLink mpxReferenced(&mpxClass, &referencedInterface,
     CastClassInterface<CDSMpx, IDSReferenced>);
 // !FUNC 0x0047dca0 END
 

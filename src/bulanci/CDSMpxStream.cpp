@@ -1,14 +1,14 @@
 #include "CDSMpxStream.h"
 
 // !FUNC 0x0047cec0 BEGIN
-ClassRegEntry mpxStreamClass(0x30, &mpxClass, CDSMpxStream::CreateObject);
+ClassRegEntry mpxStreamClass(CDSMpxStream::ClassId, &mpxClass, CDSMpxStream::CreateObject);
 // !FUNC 0x0047cec0 END
 
 // !FUNC 0x0047e900 BEGIN
 // !FUNC 0x0047e900 END
 
 // !FUNC 0x0047cef0 BEGIN
-CDSInterfaceLink mpxStreamStreamable(&mpxStreamClass, &DAT_004b7cd8,
+CDSInterfaceLink mpxStreamStreamable(&mpxStreamClass, &streamableInterface,
     CastClassInterface<CDSMpxStream, IDSStreamable>);
 // !FUNC 0x0047cef0 END
 
@@ -16,7 +16,7 @@ CDSInterfaceLink mpxStreamStreamable(&mpxStreamClass, &DAT_004b7cd8,
 // !FUNC 0x0047e910 END
 
 // !FUNC 0x0047cf20 BEGIN
-CDSInterfaceLink mpxStreamResource(&mpxStreamClass, &DAT_004b7f04,
+CDSInterfaceLink mpxStreamResource(&mpxStreamClass, &resourceInterface,
     CastClassInterface<CDSMpxStream, IDSResource>);
 // !FUNC 0x0047cf20 END
 

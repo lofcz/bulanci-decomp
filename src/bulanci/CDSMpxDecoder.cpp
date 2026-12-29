@@ -4,7 +4,7 @@
 #include <string.h>
 
 // !FUNC 0x0047dc20 BEGIN
-ClassRegEntry mpxDecoderClass(0x2c, &DAT_004b7bfc, 0);
+ClassRegEntry mpxDecoderClass(CDSMpxDecoder::ClassId, &objectClass, 0);
 // !FUNC 0x0047dc20 END
 
 // !FUNC 0x0047ede0 BEGIN

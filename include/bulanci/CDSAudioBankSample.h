@@ -10,6 +10,8 @@ class CDSAudioBankSample : public CDSObject, public IDSAudioSource, public IDSRe
     CDSAudioBankSample() {}
 
 public:
+    enum { ClassId = 0x44 };
+
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual CDSObject* GetOwner() { return this; }
 
@@ -38,5 +40,7 @@ public:
     CDSAudioBankSample(IDSAudioSource* source, void** cursor, uint bytes);
     // !DECL 0x00429530 END
 };
+
+STATIC_ASSERT(sizeof(CDSAudioBankSample) == 0x24);
 
 #endif

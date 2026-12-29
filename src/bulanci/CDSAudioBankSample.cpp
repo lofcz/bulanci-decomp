@@ -3,10 +3,8 @@
 #include "CDSDirectSound.h"
 #include <string.h>
 
-STATIC_ASSERT(sizeof(CDSAudioBankSample) == 0x24);
-
 // !FUNC 0x0047c420 BEGIN
-ClassRegEntry audioBankSampleClass(0x44, &objectClass, CDSAudioBankSample::CreateObject);
+ClassRegEntry audioBankSampleClass(CDSAudioBankSample::ClassId, &objectClass, CDSAudioBankSample::CreateObject);
 // !FUNC 0x0047c420 END
 
 // !FUNC 0x0047e520 BEGIN

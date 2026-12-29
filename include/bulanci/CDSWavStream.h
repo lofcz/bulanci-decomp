@@ -6,6 +6,8 @@
 
 class CDSWavStream : public CDSWav, public IDSStreamable, public IDSResource {
 public:
+    enum { ClassId = 0x2b };
+
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }
 

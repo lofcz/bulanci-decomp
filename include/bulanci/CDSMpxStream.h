@@ -8,6 +8,8 @@ extern ClassRegEntry mpxStreamClass;
 
 class CDSMpxStream : public CDSMpx, public IDSStreamable, public IDSResource {
 public:
+    enum { ClassId = 0x30 };
+
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual CDSObject* GetOwner() { return this; }
     // !DECL 0x00433180 BEGIN
@@ -40,5 +42,7 @@ public:
     static void* __cdecl CreateObject();
     // !DECL 0x00433110 END
 };
+
 STATIC_ASSERT(sizeof(CDSMpxStream) == 0x48);
+
 #endif

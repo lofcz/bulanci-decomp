@@ -11,6 +11,8 @@ protected:
     longlong dataOffset;
 
 public:
+    enum { ClassId = 0x29 };
+
     // !DECL 0x0043b9f0 BEGIN
     static void* CreateObject();
     // !DECL 0x0043b9f0 END
@@ -44,5 +46,7 @@ public:
     virtual void Read(void** handle, void* buffer, uint size);
     // !DECL 0x0043b960 END
 };
+
+STATIC_ASSERT(sizeof(CDSWav) == 0x30);
 
 #endif

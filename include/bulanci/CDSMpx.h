@@ -14,6 +14,8 @@ protected:
     uint encodedBytes;
 
 public:
+    enum { ClassId = 0x2e };
+
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { ReleaseRef(); }
     // !DECL 0x00432f10 BEGIN
@@ -49,4 +51,5 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CDSMpx) == 0x38);
+
 #endif
