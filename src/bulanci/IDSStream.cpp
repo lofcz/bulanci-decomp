@@ -74,8 +74,8 @@ void IDSStream::WriteObject(CDSObject* object) {
     streamable->Serialize(this);
 }
 
-void _Globals::ThrowStreamErrorNoReturn(uint operation, IDSStream* stream, uint error) {
-    throw new CDSStreamException(operation, stream, error);
+void _Globals::ThrowStreamErrorNoReturn(uint operation, IDSStream* stream, uint systemError) {
+    throw new CDSStreamException(operation, stream, systemError);
 }
 
 void CDSFilterStream::ReadBytes(void* buffer, uint size) {
@@ -133,10 +133,10 @@ void CDSEasyMemStream::ReadBytes(void* data, uint count) {
     if (!count)
         return;
     if (!buffer.get())
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this, 0);
+        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
     int bytes = static_cast<int>(count);
     if (position + bytes > size)
-        _Globals::ThrowStreamErrorNoReturn(ReadError, this, 0);
+        _Globals::ThrowStreamErrorNoReturn(ReadError, this);
     if (!bufferStart) {
         memcpy(data, &buffer[position], bytes);
         position += bytes;
@@ -160,7 +160,7 @@ void CDSEasyMemStream::WriteBytes(const void* data, uint count) {
     if (!count)
         return;
     if (!buffer.get())
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this, 0);
+        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
     int bytes = static_cast<int>(count);
     CDSEasyMemStream_EnsureCapacity(position + bytes);
     const uchar* source = static_cast<const uchar*>(data);
@@ -184,7 +184,7 @@ void CDSEasyMemStream::WriteBytes(const void* data, uint count) {
 
 void CDSEasyMemStream::Seek(longlong offset, int origin) {
     if (!buffer.get())
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this, 0);
+        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
     int distance = static_cast<int>(offset);
     int target;
     switch (origin) {
@@ -199,13 +199,13 @@ void CDSEasyMemStream::Seek(longlong offset, int origin) {
         break;
     }
     if (target < 0 || target > size)
-        _Globals::ThrowStreamErrorNoReturn(SeekError, this, 0);
+        _Globals::ThrowStreamErrorNoReturn(SeekError, this);
     position = target;
 }
 
 void CDSEasyMemStream::SetSize(longlong length) {
     if (!buffer.get())
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this, 0);
+        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
     if (length == UseCurrentPosition)
         length = position;
     int newSize = static_cast<int>(length);
@@ -217,7 +217,7 @@ void CDSEasyMemStream::SetSize(longlong length) {
 
 uchar* CDSEasyMemStream::GetBuffer() {
     if (!buffer.get())
-        _Globals::ThrowStreamErrorNoReturn(ClosedError, this, 0);
+        _Globals::ThrowStreamErrorNoReturn(ClosedError, this);
     return buffer.get();
 }
 
