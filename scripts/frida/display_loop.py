@@ -1,9 +1,10 @@
 """Compare the retail and standalone VC8 frame loops on a private Xvfb desktop.
 
 Run python scripts/frida/display_loop.py after python scripts/build_game.py.
-Both programs run unmodified game code with a common clock, input and desktop.
-The comparison covers each displayed pixel, the two rectangle lists, surface
-locking and teardown. Captures are saved under build/verify/display.
+The default test follows the menu and cursor. Add --training to start a local
+training round and play through movement and shooting with DirectInput.
+Both programs run with a common clock, input sequence and desktop. Captures
+are saved under build/verify/display or build/verify/training.
 """
 
 import argparse
@@ -36,17 +37,26 @@ DATA = {
     "timers": "_DAT_004b7be8", "timerCount": "_DAT_004b7bec", "resources": "_DAT_004b7bf8",
     "clockApi": "__imp__timeGetTime@0", "dateApi": "__imp__GetLocalTime@4",
 }
+TRAINING_SITES = {
+    "start": 0x40c650, "world": 0x41ff90, "player": 0x417640, "action": 0x420910,
+    "bullet": 0x417bd0, "primary": 0x4208c0, "keyboard": 0x4121d0, "poll": 0x412160,
+    "connect": 0x43b620,
+}
 
 
-def addresses(native, linker_map):
+def addresses(native, linker_map, training=False):
     from eh.funcinfo import PEReader
     import match_leaf as leaf
 
     manifest = ROOT / "config/bulanci/matches.jsonl"
     rows = {int(row["va"], 16): row for row in map(json.loads, manifest.read_text().splitlines())}
     original = {key: value for row in rows.values() for key, value in row["bindings"].items()}
-    reference = dict(SITES, **{key: original[symbol] for key, symbol in DATA.items()})
-    symbols = dict(DATA, **{key: rows[va]["symbol"] for key, va in SITES.items()})
+    sites, data = SITES.copy(), DATA.copy()
+    if training:
+        sites.update(TRAINING_SITES)
+        data["lobby"] = "??0CStartGame2@@QAE@PAVCGame@@@Z"
+    reference = dict(sites, **{key: original[symbol] for key, symbol in data.items()})
+    symbols = dict(data, **{key: rows[va]["symbol"] for key, va in sites.items()})
     table = linker_map.read_text(encoding="latin1")
     pe_header, = struct.unpack_from("<I", native, 60)
     timestamp, = struct.unpack_from("<I", native, pe_header + 8)
@@ -67,6 +77,11 @@ def addresses(native, linker_map):
         if pe.read(candidate[key] + offset, length, code=True) != leaf.original(reference[key] + offset, length):
             raise ValueError(f"executable and linker map disagree at {key} + {offset:#x}")
     return reference, candidate
+
+
+def frame_name(state):
+    scene = "training" if "gameplay" in state else "menu"
+    return f"{scene}-{state['frame']:02}.raw"
 
 
 def run_process(work):
@@ -93,6 +108,8 @@ def run_process(work):
         session = frida.attach(pid)
         session.on("detached", lambda reason, *_: events.put(({"type": reason}, None)))
         js = (HERE / "display_loop.js").read_text()
+        if options["training"]:
+            js += "\n" + (HERE / "display_training.js").read_text()
         script = session.create_script(f"const config = {json.dumps(options)};\n" + js)
         script.on("message", lambda event, pixels: events.put((event, pixels)))
         script.load()
@@ -104,6 +121,8 @@ def run_process(work):
             if event["type"] != "send":
                 raise RuntimeError(event.get("stack", event))
             state = event["payload"]
+            if "failure" in state:
+                raise RuntimeError(state["failure"])
             if pixels:
                 try:
                     displayed = presented_frame(work / "Xvfb_screen0", state, pixels)
@@ -113,13 +132,14 @@ def run_process(work):
                     (work / "mismatch.json").write_text(json.dumps(state, indent=2))
                     raise
                 state["sha256"] = hashlib.sha256(displayed).hexdigest()
-                (work / f"menu-{state['frame']:02}.raw").write_bytes(displayed)
+                (work / frame_name(state)).write_bytes(displayed)
                 # DirectDraw may suppress a second present within the same
                 # refresh interval. Pace the desktop as well as the game clock.
                 time.sleep(options["interval"] / 1000)
                 script.post({"type": "captured"})
             data.append(state)
-            (work / "trace.json").write_text(json.dumps(data, indent=2))
+            if not pixels or state["frame"] % 24 == 0:
+                (work / "trace.json").write_text(json.dumps(data, indent=2))
     finally:
         try:
             frida.kill(pid)
@@ -127,12 +147,26 @@ def run_process(work):
             pass
 
 
+def timeline(work):
+    # Leaving the lobby waits for the audio device. Keep absolute timestamps in
+    # the trace, and compare the entire round relative to the world constructor.
+    clock = None
+    rows = json.loads((work / "trace.json").read_text())
+    for row in rows:
+        if row.get("event") == "world":
+            clock = {key: row[key] for key in ("tick", "body", "renders", "locks")}
+        if clock:
+            for key, origin in clock.items():
+                if key in row:
+                    row[key] -= origin
+    return rows
+
+
 def compare(reference, candidate, options):
-    a = json.loads((reference / "trace.json").read_text())
-    b = json.loads((candidate / "trace.json").read_text())
+    a, b = timeline(reference), timeline(candidate)
     for index, (expected, actual) in enumerate(zip(a, b)):
         if "sha256" in expected and "sha256" in actual:
-            name = f"menu-{expected['frame']:02}.raw"
+            name = frame_name(expected)
             original = (reference / name).read_bytes()
             rebuilt = (candidate / name).read_bytes()
             if len(original) != 960000 or len(rebuilt) != 960000:
@@ -149,12 +183,21 @@ def compare(reference, candidate, options):
     frames = [state for state in a if "sha256" in state]
     count = options["frames"]
     if len(frames) != count or len({f["sha256"] for f in frames}) < 2:
-        raise ValueError("incomplete or static menu replay")
-    if [frame["cursor"] for frame in frames[1:]] != options["positions"]:
+        raise ValueError("incomplete or static frame replay")
+    if options["training"]:
+        stats = frames[-1]["gameplay"]
+        if not all(stats[key] for key in ("polls", "action", "primary", "player", "bullet")):
+            raise ValueError(f"missing player input or visible projectile coverage {stats}")
+        if len({tuple(f["gameplay"]["bounds"]) for f in frames}) < 2:
+            raise ValueError("the player did not move")
+        print(f"Training round ended with {stats}")
+    elif [frame["cursor"] for frame in frames[1:]] != options["positions"]:
         raise ValueError("a scripted mouse move did not reach the next frame")
-    if any(right["tick"] - left["tick"] != options["interval"]
-           for left, right in zip(frames, frames[1:])):
-        raise ValueError("the clock did not advance one step per frame")
+    for left, right in zip(frames, frames[1:]):
+        # A static game frame can skip presentation entirely.
+        steps = right["body"] - left["body"]
+        if steps < 1 or right["tick"] - left["tick"] != options["interval"] * steps:
+            raise ValueError("the clock did not advance one step per frame body")
     events = {state.get("event") for state in a}
     if not {"started", "menuDtor", "destroy", "release", "gameDtor", "appDtor"} <= events:
         raise ValueError("missing startup or teardown events")
@@ -171,16 +214,22 @@ def main():
         return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native", type=Path, default=ROOT / "build/native/bulanci.exe")
-    parser.add_argument("--output", type=Path, default=ROOT / "build/verify/display")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--training", action="store_true", help="play an offline training round")
     args = parser.parse_args()
     sys.path.insert(0, str(ROOT / "scripts"))
     import match_leaf as leaf
 
     native = args.native.read_bytes()
-    sites = addresses(native, args.native.with_suffix(".map"))
+    sites = addresses(native, args.native.with_suffix(".map"), args.training)
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))
-    positions = [[step * 25, step * 13] for step in range(1, 24)]
-    options = {"frames": len(positions) + 1, "interval": 16, "positions": positions}
+    output = args.output or ROOT / "build/verify" / ("training" if args.training else "display")
+    options = {"training": args.training, "interval": 16}
+    if args.training:
+        options["frames"] = 144
+    else:
+        positions = [[step * 25, step * 13] for step in range(1, 24)]
+        options.update(frames=len(positions) + 1, positions=positions)
     with tempfile.TemporaryDirectory() as tmp:
         for label, image, mapping in zip(("reference", "native"), (leaf.reference_image(), native), sites):
             print(f"Starting {label}", flush=True)
@@ -197,7 +246,7 @@ def main():
                                 "-B", leaf.winpath(Path(__file__)), "--probe"], cwd=work, check=True, env=env)
             finally:
                 subprocess.run(["wineserver", "-w"], env=env, check=True, timeout=30)
-                destination = args.output / label
+                destination = output / label
                 destination.mkdir(parents=True, exist_ok=True)
                 for path in [*work.glob("*.json"), *work.glob("*.raw")]:
                     shutil.copyfile(path, destination / path.name)

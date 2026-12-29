@@ -54,7 +54,11 @@ Interceptor.attach(at("main"), {
         send({event: "finished", result: result.toInt32(), retained, released: !retained.length});
     }
 });
-Interceptor.attach(at("body"), {onEnter() { body++; }});
+const training = config.training ? trainingSession() : null;
+Interceptor.attach(at("body"), {
+    onEnter() { body++; },
+    onLeave() { if (training) training.advance(); }
+});
 Interceptor.attach(at("render"), {onEnter() { renders++; }});
 Interceptor.attach(at("lock"), {
     onEnter() { this.surface = this.context.ecx; },
@@ -79,8 +83,12 @@ Interceptor.attach(at("unlock"), {
         if (!buffer || !buffer.equals(this.context.ecx)) throw Error("unlock of a different backbuffer");
         if (!this.returnAddress.equals(at("render").add(0x10a)) || frames >= config.frames) return;
         const app = buffer.sub(0x7c);
-        const menu = app.add(0x280).readPointer();
-        if (menu.isNull() || !menu.readPointer().equals(at("menu"))) return;
+        if (training) {
+            if (!training.ready()) return;
+        } else {
+            const menu = app.add(0x280).readPointer();
+            if (menu.isNull() || !menu.readPointer().equals(at("menu"))) return;
+        }
         if (!app.add(0xe4).readU8()) throw Error("enable Windowed as described in trace_leaf.sh");
         if ([800, 600, 4, 1600].some((v, i) => buffer.add(8 + i * 4).readS32() !== v))
             throw Error("unexpected backbuffer format");
@@ -107,9 +115,11 @@ Interceptor.attach(at("blitResult"), {
         if (args[0].toInt32() < 0 || buffer) throw Error("windowed Blt failed");
         frames++;
         capture.state.presented = rects(this.context.ecx.add(0x254));
+        if (training) capture.state.gameplay = training.stats;
         send(capture.state, capture.pixels);
         recv("captured", () => {}).wait();
         capture = null;
+        if (training) return;
         const window = at("window").readPointer();
         // Send from the window thread while both engines are at the same
         // frame boundary. Posting mouse moves lets Windows coalesce them.
