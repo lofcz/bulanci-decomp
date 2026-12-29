@@ -2,6 +2,7 @@
 #define _C_LIST_VIEWER
 
 #include "CDSView.h"
+#include "CDynPtrArray.h"
 
 class CScrollBar;
 
@@ -19,15 +20,16 @@ class CListViewer : public CDSView {
     int itemWidth;
     int itemHeight;
     int unknownA8;
-    void** items;
-    int capacity;
-    int count;
-    int itemGrowth;
-    void** selected;
-    int selectedCapacity;
-    int selectedCount;
+    CDynPtrArray items;
+    CDynPtrArray selected;
 
 public:
+    struct Item : public CDSObject {
+        int index;
+        void* associated;
+        uint flags;
+    };
+    enum LayoutFlags { ByColumn = 1, MultipleSelection = 4, NoSelection = 8 };
     struct ContentSize {
         int width, height;
         ContentSize() : width(0), height(0) {}
@@ -55,12 +57,18 @@ public:
 	// !DECL 0x00404290 BEGIN
 	/* 404290 */ void CListViewer_IndexToItemRect(int index, RECT* rect);
 	// !DECL 0x00404290 END
+	// !DECL 0x00404320 BEGIN
+	/* 404320 */ void InvalidateItem(Item* item);
+	// !DECL 0x00404320 END
 	// !DECL 0x004058f0 BEGIN
 	/* 4058F0 */ void SetScrollbarValues(int x, int y);
 	// !DECL 0x004058f0 END
 	// !DECL 0x00405b30 BEGIN
 	/* 405B30 */ void* CListViewer_HitTestItem(int x, int y);
 	// !DECL 0x00405b30 END
+	// !DECL 0x00405bf0 BEGIN
+	/* 405BF0 */ void ClearSelectedItems();
+	// !DECL 0x00405bf0 END
 	// !DECL 0x00405ca0 BEGIN
 	/* 405CA0 */ bool ScrollToItem(int index);
 	// !DECL 0x00405ca0 END
@@ -97,6 +105,9 @@ public:
 	// !DECL 0x00408020 BEGIN
 	/* 408020 */ void CListViewer_dtor(uchar param_1);
 	// !DECL 0x00408020 END
+	// !DECL 0x004080d0 BEGIN
+	/* 4080D0 */ void SetItemSelected(int index, uchar select);
+	// !DECL 0x004080d0 END
 	// !DECL 0x004081a0 BEGIN
 	/* 4081A0 */ uchar CListViewer_OnFocusSelectItem(int* param_1);
 	// !DECL 0x004081a0 END
@@ -107,5 +118,6 @@ public:
 	/* 408C00 */ void* CListViewer_BuildAt(int param_1, int param_2, uint param_3, int param_4, int param_5, int param_6, uint param_7);
 	// !DECL 0x00408c00 END
 };
+STATIC_ASSERT(sizeof(CListViewer) == 0xcc);
 
 #endif

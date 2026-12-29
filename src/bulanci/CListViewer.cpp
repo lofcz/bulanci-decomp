@@ -32,7 +32,7 @@ void CListViewer::CListViewer_GetContentAreaSize(ContentSize* size) {
 // !FUNC 0x00404290 BEGIN
 /* 404290-404318 00088 */
 void CListViewer::CListViewer_IndexToItemRect(int index, RECT* rect) {
-    if (layoutFlags & 1) {
+    if (layoutFlags & ByColumn) {
         int rows = height / itemHeight;
         rect->left = index / rows;
         rect->top = index - rect->left * rows;
@@ -50,6 +50,16 @@ void CListViewer::CListViewer_IndexToItemRect(int index, RECT* rect) {
 }
 // !FUNC 0x00404290 END
 
+// !FUNC 0x00404320 BEGIN
+/* 404320-40438A 0006A */
+void CListViewer::InvalidateItem(Item* item) {
+    ItemRect rect;
+    CListViewer_IndexToItemRect(item->index, &rect);
+    rect.Offset(3 - scrollX, 3 - scrollY);
+    Invalidate(&rect, false);
+}
+// !FUNC 0x00404320 END
+
 // !FUNC 0x004058f0 BEGIN
 /* 4058F0-405923 00033 */
 void CListViewer::SetScrollbarValues(int x, int y) {
@@ -64,7 +74,7 @@ void CListViewer::SetScrollbarValues(int x, int y) {
 /* 405B30-405BB5 00085 */
 void* CListViewer::CListViewer_HitTestItem(int x, int y) {
     int index;
-    if (layoutFlags & 1) {
+    if (layoutFlags & ByColumn) {
         int row = y / itemHeight;
         int rows = height / itemHeight;
         if (row == rows)
@@ -77,9 +87,24 @@ void* CListViewer::CListViewer_HitTestItem(int x, int y) {
             return 0;
         index = (y / itemHeight) * columns + column;
     }
-    return index >= 0 && index < count ? items[index] : 0;
+    return index >= 0 && index < items.size ? items.entries[index] : 0;
 }
 // !FUNC 0x00405b30 END
+
+// !FUNC 0x00405bf0 BEGIN
+/* 405BF0-405C3A 0004A */
+void CListViewer::ClearSelectedItems() {
+    if (layoutFlags & NoSelection)
+        return;
+    int remaining = selected.size;
+    while (remaining) {
+        Item* item = static_cast<Item*>(selected.entries[--remaining]);
+        item->flags &= ~1;
+        InvalidateItem(item);
+    }
+    selected.size = 0;
+}
+// !FUNC 0x00405bf0 END
 
 // !FUNC 0x00405ca0 BEGIN
 /* 405CA0-405DC9 00129 */
@@ -89,7 +114,7 @@ bool CListViewer::ScrollToItem(int index) {
     CListViewer_IndexToItemRect(index, &rect);
     rect.Offset(-scrollX, -scrollY);
     CListViewer_GetContentAreaSize(&client);
-    if (layoutFlags & 1) {
+    if (layoutFlags & ByColumn) {
         if (rect.left < 0) {
             SetScrollbarValues(rect.left + scrollX, scrollY);
             return true;
@@ -170,6 +195,29 @@ uchar CListViewer::CListViewer_ScalarDeletingDtor_thunk_00408010(uchar param_1) 
 /* 408020-4080C9 000A9 */
 void CListViewer::CListViewer_dtor(uchar param_1) { STUB_BODY(); }
 // !FUNC 0x00408020 END
+
+// !FUNC 0x004080d0 BEGIN
+/* 4080D0-408198 000C8 */
+void CListViewer::SetItemSelected(int index, uchar select) {
+    if ((layoutFlags & NoSelection) || index < 0 || index >= items.size)
+        return;
+    Item* item = static_cast<Item*>(items.entries[index]);
+    if ((item->flags & 1) == static_cast<uint>(select != 0))
+        return;
+    if (select) {
+        if (!(layoutFlags & MultipleSelection))
+            ClearSelectedItems();
+        item->flags |= 1;
+        selected.Insert(item, 0, true);
+    } else {
+        item->flags &= ~1;
+        selected.Remove(item, 0);
+    }
+    SendEventIfPresent(parent, 0x400, 0xd0, reinterpret_cast<uint>(this), 0);
+    if (!ScrollToItem(index))
+        InvalidateItem(item);
+}
+// !FUNC 0x004080d0 END
 
 // !FUNC 0x004081a0 BEGIN
 /* 4081A0-408200 00060 */
