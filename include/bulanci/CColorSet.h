@@ -7,14 +7,7 @@
 class CColorSet : public CDSView {
     uchar colorIndex;
     uchar team;
-    struct ImageRef {
-        CDSImage::Raster* image;
-        ImageRef() : image(0) {}
-        ~ImageRef() {
-            if (image)
-                image->Release();
-        }
-    } palette;
+    CDSImage::RasterRef palette;
     CColorSet();
 public:
 	// !DECL 0x0040aed0 BEGIN
