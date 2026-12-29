@@ -57,6 +57,7 @@ public:
     uchar* GetInterfaceTypeInfo();
     CDSObject* GetOwner();
     void Release();
+    int GetVolumePercent() const { return volume; }
     void ClearReceiver() { receiver = 0; }
 
 	// !DECL 0x0043a570 BEGIN

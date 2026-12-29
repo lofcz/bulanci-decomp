@@ -3,6 +3,13 @@
 #include "_Globals.h"
 #include "CDSDirectXException.h"
 #include <string.h>
+
+extern int channelAttenuation[4];
+extern CDynPtrArray activePlayers;
+extern CDynPtrArray activeAudioPlayers;
+extern CRITICAL_SECTION audioPlayerLock;
+extern CDSDirectSound* currentSound;
+
 extern "C" {
     __declspec(dllimport) void __stdcall EnterCriticalSection(CRITICAL_SECTION* section);
     __declspec(dllimport) void __stdcall LeaveCriticalSection(CRITICAL_SECTION* section);
@@ -54,9 +61,7 @@ void CDSAudioPlayer::SetPan(long pan) {
 // !FUNC 0x0043a5e0 BEGIN
 /* 43A5E0-43A629 00049 */
 void CDSAudioPlayer::ApplyPanTable(const int* levels, int count) {
-    extern uint audioPlayerSharedState[4];
-    extern CDynPtrArray activePlayers;
-    memcpy(audioPlayerSharedState, levels, count * sizeof(*levels));
+    memcpy(channelAttenuation, levels, count * sizeof(*levels));
     DAT_004b8384 = 1;
     int i = activePlayers.size;
     while (i)
@@ -67,7 +72,6 @@ void CDSAudioPlayer::ApplyPanTable(const int* levels, int count) {
 // !FUNC 0x0043a590 BEGIN
 /* 43A590-43A5D6 00046 */
 void CDSAudioPlayer::StopAll() {
-    extern CDynPtrArray activePlayers;
     int i = activePlayers.size;
     while (i)
         static_cast<CDSAudioPlayer*>(activePlayers.entries[--i])->CDSAudioPlayer_Stop(1);
@@ -79,7 +83,6 @@ void CDSAudioPlayer::StopAll() {
 // !FUNC 0x0043a4f0 BEGIN
 /* 43A4F0-43A567 00077 */
 CDSAudioPlayer::CDSAudioPlayer() {
-    extern uint audioPlayerSharedState[4];
     video = 0;
     soundBuffer = 0;
     receiver = 0;
@@ -96,10 +99,10 @@ CDSAudioPlayer::CDSAudioPlayer() {
     startTime = 0;
     stopTime = 0;
     if (!DAT_004b8384) {
-        audioPlayerSharedState[0] = 0;
-        audioPlayerSharedState[1] = 0;
-        audioPlayerSharedState[2] = 0;
-        audioPlayerSharedState[3] = 0;
+        channelAttenuation[0] = 0;
+        channelAttenuation[1] = 0;
+        channelAttenuation[2] = 0;
+        channelAttenuation[3] = 0;
         DAT_004b8384 = 1;
     }
     volume = 100;
@@ -120,8 +123,6 @@ char** CDSAudioPlayer::GetObjectClassTable() {
 // !FUNC 0x0043a650 BEGIN
 /* 43A650-43A73A 000EA */
 CDSAudioPlayer::~CDSAudioPlayer() {
-    extern CDynPtrArray activeAudioPlayers;
-    extern CRITICAL_SECTION audioPlayerLock;
     if (registered) {
         AudioPlayerLock guard(&audioPlayerLock);
         int index = activeAudioPlayers.IndexOf(this);
@@ -143,8 +144,7 @@ CDSAudioPlayer::~CDSAudioPlayer() {
 // !FUNC 0x0043a060 BEGIN
 /* 43A060-43A0C9 00069 */
 void CDSAudioPlayer::ApplyEffectiveVolume(bool force) {
-    extern uint audioPlayerSharedState[4];
-    int attenuation = channel ? static_cast<int>(audioPlayerSharedState[channel - 1]) : 0;
+    int attenuation = channel ? channelAttenuation[channel - 1] : 0;
     int effective = (attenuation + 10000) * volume / 100 - 10000;
     if (effective != appliedVolume || force) {
         if (soundBuffer) {
@@ -249,9 +249,6 @@ void CDSAudioPlayer::FillDirectSoundBuffer() {
 // !FUNC 0x0043a760 BEGIN
 /* 43A760-43A9D0 00270 */
 void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, IDSEventHandler* target, uint channelId) {
-    extern CDSDirectSound* currentSound;
-    extern CDynPtrArray activeAudioPlayers;
-    extern CRITICAL_SECTION audioPlayerLock;
     options &= 0x100c2;
     if (channelId)
         options |= 0x80;
@@ -325,7 +322,6 @@ void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, I
 // !FUNC 0x0043a9d0 BEGIN
 /* 43A9D0-43AA63 00093 */
 void CDSAudioPlayer::CDSAudioPlayer_Play(uchar loop) {
-    extern CDynPtrArray activePlayers;
     CDSAudioPlayer_Stop(1);
     looping = loop;
     if (soundBuffer) {
