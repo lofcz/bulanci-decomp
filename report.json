@@ -14,8 +14,8 @@
     "complete_code_percent": 100.0,
     "complete_data": "213498",
     "complete_data_percent": 100.0,
-    "total_units": 214,
-    "complete_units": 214
+    "total_units": 224,
+    "complete_units": 224
   },
   "units": [
     {
@@ -564,11 +564,11 @@
           "address": "0"
         },
         {
-          "name": "?OnShow@CAnim@@UAEXE@Z",
+          "name": "?OnShow@CAnim@@UAEX_N@Z",
           "size": "31",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: virtual void __thiscall CAnim::OnShow(unsigned char)",
+            "demangled_name": "public: virtual void __thiscall CAnim::OnShow(bool)",
             "virtual_address": "4285680"
           },
           "address": "17"
@@ -734,11 +734,11 @@
           "address": "769"
         },
         {
-          "name": "?OnShow@IDSAnim@@QAEXE@Z",
+          "name": "?OnShow@IDSAnim@@QAEX_N@Z",
           "size": "41",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall IDSAnim::OnShow(unsigned char)",
+            "demangled_name": "public: void __thiscall IDSAnim::OnShow(bool)",
             "virtual_address": "4427744"
           },
           "address": "777"
@@ -1189,11 +1189,11 @@
           "address": "0"
         },
         {
-          "name": "?GetLobbySettings@CBulanci@@QAEPAEXZ",
+          "name": "?GetLobbySettings@CBulanci@@QAEPAULobbyOptions@CBulanciConfigStore@@XZ",
           "size": "7",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: unsigned char * __thiscall CBulanci::GetLobbySettings(void)",
+            "demangled_name": "public: struct CBulanciConfigStore::LobbyOptions * __thiscall CBulanci::GetLobbySettings(void)",
             "virtual_address": "4198480"
           },
           "address": "5"
@@ -1906,11 +1906,11 @@
           "address": "559"
         },
         {
-          "name": "?OnShow@CBulanek@@UAEXE@Z",
+          "name": "?OnShow@CBulanek@@UAEX_N@Z",
           "size": "98",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: virtual void __thiscall CBulanek::OnShow(unsigned char)",
+            "demangled_name": "public: virtual void __thiscall CBulanek::OnShow(bool)",
             "virtual_address": "4289408"
           },
           "address": "724"
@@ -2076,11 +2076,11 @@
           "address": "2838"
         },
         {
-          "name": "?GetSpatialBucketKey@CBulanek@@UBEHXZ",
+          "name": "?GetDrawDepth@CBulanek@@UBEHXZ",
           "size": "89",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: virtual int __thiscall CBulanek::GetSpatialBucketKey(void) const",
+            "demangled_name": "public: virtual int __thiscall CBulanek::GetDrawDepth(void) const",
             "virtual_address": "4298080"
           },
           "address": "2955"
@@ -2331,6 +2331,208 @@
       }
     },
     {
+      "name": "bulanci/CButton",
+      "measures": {
+        "fuzzy_match_percent": 100.0,
+        "total_code": "1463",
+        "matched_code": "1463",
+        "matched_code_percent": 100.0,
+        "total_data": "12",
+        "matched_data": "12",
+        "matched_data_percent": 100.0,
+        "total_functions": 16,
+        "matched_functions": 16,
+        "matched_functions_percent": 100.0,
+        "complete_code": "1463",
+        "complete_code_percent": 100.0,
+        "complete_data": "12",
+        "complete_data_percent": 100.0,
+        "total_units": 1,
+        "complete_units": 1
+      },
+      "sections": [
+        {
+          "name": ".data",
+          "size": "12",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        },
+        {
+          "name": ".text",
+          "size": "1463",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        }
+      ],
+      "functions": [
+        {
+          "name": "?PlayClickSound@CButton@@QAEXXZ",
+          "size": "42",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CButton::PlayClickSound(void)",
+            "virtual_address": "4206768"
+          },
+          "address": "0"
+        },
+        {
+          "name": "?OnMouseDown@CButton@@UAEXPBUPoint@IDSImage@@G@Z",
+          "size": "58",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CButton::OnMouseDown(struct IDSImage::Point const *, unsigned short)",
+            "virtual_address": "4206816"
+          },
+          "address": "42"
+        },
+        {
+          "name": "?OnMouseUp@CButton@@UAEXPBUPoint@IDSImage@@G@Z",
+          "size": "106",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CButton::OnMouseUp(struct IDSImage::Point const *, unsigned short)",
+            "virtual_address": "4210464"
+          },
+          "address": "100"
+        },
+        {
+          "name": "?OnKeyDown@CButton@@UAE_NE_N@Z",
+          "size": "200",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual bool __thiscall CButton::OnKeyDown(unsigned char, bool)",
+            "virtual_address": "4210576"
+          },
+          "address": "206"
+        },
+        {
+          "name": "?OnEvent@CButton@@UAEXGII@Z",
+          "size": "89",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CButton::OnEvent(unsigned short, unsigned int, unsigned int)",
+            "virtual_address": "4210784"
+          },
+          "address": "406"
+        },
+        {
+          "name": "??0CButton@@QAE@XZ",
+          "size": "140",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CButton::CButton(void)",
+            "virtual_address": "4213520"
+          },
+          "address": "495"
+        },
+        {
+          "name": "?GetObjectClassTable@CButton@@UAEPAUClassRegEntry@@XZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CButton::GetObjectClassTable(void)",
+            "virtual_address": "4213664"
+          },
+          "address": "635"
+        },
+        {
+          "name": "??_ECButton@@W3AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CButton::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4213680"
+          },
+          "address": "641"
+        },
+        {
+          "name": "??_ECButton@@WBA@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CButton::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4213696"
+          },
+          "address": "649"
+        },
+        {
+          "name": "??_ECButton@@WBI@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CButton::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4213712"
+          },
+          "address": "657"
+        },
+        {
+          "name": "??1CButton@@UAE@XZ",
+          "size": "167",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual __thiscall CButton::~CButton(void)",
+            "virtual_address": "4216320"
+          },
+          "address": "665"
+        },
+        {
+          "name": "?CreateObject@CButton@@SAPAXXZ",
+          "size": "103",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void * __cdecl CButton::CreateObject(void)",
+            "virtual_address": "4220416"
+          },
+          "address": "832"
+        },
+        {
+          "name": "??_GCButton@@UAEPAXI@Z",
+          "size": "30",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void * __thiscall CButton::`scalar deleting destructor'(unsigned int)",
+            "virtual_address": "4220528"
+          },
+          "address": "935"
+        },
+        {
+          "name": "??0CButton@@QAE@UPoint@IDSImage@@VCDsString@@G_NHPBI@Z",
+          "size": "460",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CButton::CButton(struct IDSImage::Point, class CDsString, unsigned short, bool, int, unsigned int const *)",
+            "virtual_address": "4229104"
+          },
+          "address": "965"
+        },
+        {
+          "name": "??__E?classInfo@CButton@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4698384"
+          },
+          "address": "1425"
+        },
+        {
+          "name": "??__F?classInfo@CButton@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "1",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4710048"
+          },
+          "address": "1462"
+        }
+      ],
+      "metadata": {
+        "complete": true,
+        "source_path": "src/bulanci/CButton.cpp",
+        "progress_categories": [
+          "Game code"
+        ]
+      }
+    },
+    {
       "name": "bulanci/CChatEdit",
       "measures": {
         "fuzzy_match_percent": 100.0,
@@ -2439,26 +2641,20 @@
         "total_code": "1285",
         "matched_code": "1285",
         "matched_code_percent": 100.0,
-        "total_data": "254",
-        "matched_data": "254",
+        "total_data": "250",
+        "matched_data": "250",
         "matched_data_percent": 100.0,
         "total_functions": 7,
         "matched_functions": 7,
         "matched_functions_percent": 100.0,
         "complete_code": "1285",
         "complete_code_percent": 100.0,
-        "complete_data": "254",
+        "complete_data": "250",
         "complete_data_percent": 100.0,
         "total_units": 1,
         "complete_units": 1
       },
       "sections": [
-        {
-          "name": ".data",
-          "size": "4",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {}
-        },
         {
           "name": ".rdata",
           "size": "250",
@@ -2910,57 +3106,28 @@
       "name": "bulanci/CControls",
       "measures": {
         "fuzzy_match_percent": 100.0,
-        "total_code": "17292",
-        "matched_code": "17292",
+        "total_code": "2375",
+        "matched_code": "2375",
         "matched_code_percent": 100.0,
-        "total_data": "52",
-        "matched_data": "52",
         "matched_data_percent": 100.0,
-        "total_functions": 195,
-        "matched_functions": 195,
+        "total_functions": 10,
+        "matched_functions": 10,
         "matched_functions_percent": 100.0,
-        "complete_code": "17292",
+        "complete_code": "2375",
         "complete_code_percent": 100.0,
-        "complete_data": "52",
         "complete_data_percent": 100.0,
         "total_units": 1,
         "complete_units": 1
       },
       "sections": [
         {
-          "name": ".data",
-          "size": "52",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {}
-        },
-        {
           "name": ".text",
-          "size": "17292",
+          "size": "2375",
           "fuzzy_match_percent": 100.0,
           "metadata": {}
         }
       ],
       "functions": [
-        {
-          "name": "??1CWindow@@UAE@XZ",
-          "size": "94",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual __thiscall CWindow::~CWindow(void)",
-            "virtual_address": "4200720"
-          },
-          "address": "0"
-        },
-        {
-          "name": "??1CScroller@@UAE@XZ",
-          "size": "90",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual __thiscall CScroller::~CScroller(void)",
-            "virtual_address": "4206112"
-          },
-          "address": "94"
-        },
         {
           "name": "?GetTint@ControlColor@@YAHG@Z",
           "size": "32",
@@ -2969,197 +3136,7 @@
             "demangled_name": "int __cdecl ControlColor::GetTint(unsigned short)",
             "virtual_address": "4206400"
           },
-          "address": "184"
-        },
-        {
-          "name": "?OnMouseDown@CRadio@@UAEXPBUPoint@IDSImage@@G@Z",
-          "size": "89",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CRadio::OnMouseDown(struct IDSImage::Point const *, unsigned short)",
-            "virtual_address": "4206512"
-          },
-          "address": "216"
-        },
-        {
-          "name": "?GetViewDataSize@CRadio@@UAEIXZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual unsigned int __thiscall CRadio::GetViewDataSize(void)",
-            "virtual_address": "4206608"
-          },
-          "address": "305"
-        },
-        {
-          "name": "?OnMouseLeave@CRadio@@UAEXPBUPoint@IDSImage@@@Z",
-          "size": "18",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CRadio::OnMouseLeave(struct IDSImage::Point const *)",
-            "virtual_address": "4206624"
-          },
-          "address": "311"
-        },
-        {
-          "name": "?SetColors@CStaticText@@QAEXPAIH@Z",
-          "size": "35",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CStaticText::SetColors(unsigned int *, int)",
-            "virtual_address": "4206656"
-          },
-          "address": "329"
-        },
-        {
-          "name": "?PlayClickSound@CButton@@QAEXXZ",
-          "size": "42",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CButton::PlayClickSound(void)",
-            "virtual_address": "4206768"
-          },
-          "address": "364"
-        },
-        {
-          "name": "?OnMouseDown@CButton@@UAEXPBUPoint@IDSImage@@G@Z",
-          "size": "58",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CButton::OnMouseDown(struct IDSImage::Point const *, unsigned short)",
-            "virtual_address": "4206816"
-          },
-          "address": "406"
-        },
-        {
-          "name": "?OnTimer@CScroller@@UAEXI@Z",
-          "size": "38",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CScroller::OnTimer(unsigned int)",
-            "virtual_address": "4206880"
-          },
-          "address": "464"
-        },
-        {
-          "name": "?OnTimer@CEdit@@UAEXI@Z",
-          "size": "28",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CEdit::OnTimer(unsigned int)",
-            "virtual_address": "4206928"
-          },
-          "address": "502"
-        },
-        {
-          "name": "?SaveViewData@CEdit@@UAEXPAX@Z",
-          "size": "19",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CEdit::SaveViewData(void *)",
-            "virtual_address": "4206960"
-          },
-          "address": "530"
-        },
-        {
-          "name": "?GetViewDataSize@CEdit@@UAEIXZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual unsigned int __thiscall CEdit::GetViewDataSize(void)",
-            "virtual_address": "4206992"
-          },
-          "address": "549"
-        },
-        {
-          "name": "?SaveViewData@CNumEdit@@UAEXPAX@Z",
-          "size": "15",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CNumEdit::SaveViewData(void *)",
-            "virtual_address": "4207008"
-          },
-          "address": "555"
-        },
-        {
-          "name": "??0CScroller@@QAE@XZ",
-          "size": "153",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CScroller::CScroller(void)",
-            "virtual_address": "4207568"
-          },
-          "address": "570"
-        },
-        {
-          "name": "?GetObjectClassTable@CScroller@@UAEPAUClassRegEntry@@XZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CScroller::GetObjectClassTable(void)",
-            "virtual_address": "4207728"
-          },
-          "address": "723"
-        },
-        {
-          "name": "??_ECScroller@@W3AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CScroller::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4207744"
-          },
-          "address": "729"
-        },
-        {
-          "name": "??_ECScroller@@WGI@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CScroller::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4207760"
-          },
-          "address": "737"
-        },
-        {
-          "name": "??_ECScroller@@WBA@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CScroller::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4207792"
-          },
-          "address": "745"
-        },
-        {
-          "name": "??_ECScroller@@WBI@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CScroller::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4207808"
-          },
-          "address": "753"
-        },
-        {
-          "name": "??_GCScroller@@UAEPAXI@Z",
-          "size": "30",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void * __thiscall CScroller::`scalar deleting destructor'(unsigned int)",
-            "virtual_address": "4207840"
-          },
-          "address": "761"
-        },
-        {
-          "name": "?GetObjectClassTable@CItemInfo@@UAEPAUClassRegEntry@@XZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CItemInfo::GetObjectClassTable(void)",
-            "virtual_address": "4207872"
-          },
-          "address": "791"
+          "address": "0"
         },
         {
           "name": "?Render@CRadio@@UAEXXZ",
@@ -3169,407 +3146,7 @@
             "demangled_name": "public: virtual void __thiscall CRadio::Render(void)",
             "virtual_address": "4209344"
           },
-          "address": "797"
-        },
-        {
-          "name": "?SetSelected@CRadio@@QAEXE@Z",
-          "size": "68",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CRadio::SetSelected(unsigned char)",
-            "virtual_address": "4209856"
-          },
-          "address": "1299"
-        },
-        {
-          "name": "?LoadViewData@CRadio@@UAEXPBX@Z",
-          "size": "16",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CRadio::LoadViewData(void const *)",
-            "virtual_address": "4209936"
-          },
-          "address": "1367"
-        },
-        {
-          "name": "?SetItemEnabled@CRadio@@QAEXH_N@Z",
-          "size": "50",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CRadio::SetItemEnabled(int, bool)",
-            "virtual_address": "4209952"
-          },
-          "address": "1383"
-        },
-        {
-          "name": "?OnKeyDown@CWindow@@UAE_NE_N@Z",
-          "size": "209",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual bool __thiscall CWindow::OnKeyDown(unsigned char, bool)",
-            "virtual_address": "4210016"
-          },
-          "address": "1433"
-        },
-        {
-          "name": "?OnMouseUp@CButton@@UAEXPBUPoint@IDSImage@@G@Z",
-          "size": "106",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CButton::OnMouseUp(struct IDSImage::Point const *, unsigned short)",
-            "virtual_address": "4210464"
-          },
-          "address": "1642"
-        },
-        {
-          "name": "?OnKeyDown@CButton@@UAE_NE_N@Z",
-          "size": "200",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual bool __thiscall CButton::OnKeyDown(unsigned char, bool)",
-            "virtual_address": "4210576"
-          },
-          "address": "1748"
-        },
-        {
-          "name": "?OnEvent@CButton@@UAEXGII@Z",
-          "size": "89",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CButton::OnEvent(unsigned short, unsigned int, unsigned int)",
-            "virtual_address": "4210784"
-          },
-          "address": "1948"
-        },
-        {
-          "name": "?ResetScrollSchedulerSlot@CScroller@@QAEXXZ",
-          "size": "54",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CScroller::ResetScrollSchedulerSlot(void)",
-            "virtual_address": "4210880"
-          },
-          "address": "2037"
-        },
-        {
-          "name": "?GetScrollbarThickness@CScroller@@QAEHXZ",
-          "size": "16",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: int __thiscall CScroller::GetScrollbarThickness(void)",
-            "virtual_address": "4210944"
-          },
-          "address": "2091"
-        },
-        {
-          "name": "?OnEvent@CScroller@@UAEXGII@Z",
-          "size": "101",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CScroller::OnEvent(unsigned short, unsigned int, unsigned int)",
-            "virtual_address": "4210960"
-          },
-          "address": "2107"
-        },
-        {
-          "name": "?GetContentRect@CScroller@@QAEXPAVCDSRect@@@Z",
-          "size": "85",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CScroller::GetContentRect(class CDSRect *)",
-            "virtual_address": "4211072"
-          },
-          "address": "2208"
-        },
-        {
-          "name": "?GetContentAreaSize@CListViewer@@QAEXPAUContentSize@1@@Z",
-          "size": "82",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CListViewer::GetContentAreaSize(struct CListViewer::ContentSize *)",
-            "virtual_address": "4211168"
-          },
-          "address": "2293"
-        },
-        {
-          "name": "?GetVisibleRect@CListViewer@@QAEXPAVCDSRect@@@Z",
-          "size": "73",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CListViewer::GetVisibleRect(class CDSRect *)",
-            "virtual_address": "4211264"
-          },
-          "address": "2375"
-        },
-        {
-          "name": "?GetItemRect@CListViewer@@QAEXHPAUtagRECT@@@Z",
-          "size": "136",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CListViewer::GetItemRect(int, struct tagRECT *)",
-            "virtual_address": "4211344"
-          },
-          "address": "2448"
-        },
-        {
-          "name": "?InvalidateItem@CListViewer@@QAEXPAVCItemInfo@@@Z",
-          "size": "106",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CListViewer::InvalidateItem(class CItemInfo *)",
-            "virtual_address": "4211488"
-          },
-          "address": "2584"
-        },
-        {
-          "name": "?UpdateContentSize@CListViewer@@QAEXABUtagRECT@@@Z",
-          "size": "339",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CListViewer::UpdateContentSize(struct tagRECT const &)",
-            "virtual_address": "4211600"
-          },
-          "address": "2690"
-        },
-        {
-          "name": "?MapPointToContent@CListViewer@@QAEXPAUPoint@IDSImage@@PBU23@@Z",
-          "size": "52",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CListViewer::MapPointToContent(struct IDSImage::Point *, struct IDSImage::Point const *)",
-            "virtual_address": "4211952"
-          },
-          "address": "3029"
-        },
-        {
-          "name": "?MeasureCharWidth@CEdit@@QAEIE@Z",
-          "size": "27",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: unsigned int __thiscall CEdit::MeasureCharWidth(unsigned char)",
-            "virtual_address": "4212016"
-          },
-          "address": "3081"
-        },
-        {
-          "name": "?CanLoseFocus@CNumEdit@@UAE_NH@Z",
-          "size": "55",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual bool __thiscall CNumEdit::CanLoseFocus(int)",
-            "virtual_address": "4212048"
-          },
-          "address": "3108"
-        },
-        {
-          "name": "??0CStaticText@@QAE@XZ",
-          "size": "83",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CStaticText::CStaticText(void)",
-            "virtual_address": "4213008"
-          },
-          "address": "3163"
-        },
-        {
-          "name": "?GetObjectClassTable@CStaticText@@UAEPAUClassRegEntry@@XZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CStaticText::GetObjectClassTable(void)",
-            "virtual_address": "4213104"
-          },
-          "address": "3246"
-        },
-        {
-          "name": "??_ECStaticText@@W3AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CStaticText::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4213120"
-          },
-          "address": "3252"
-        },
-        {
-          "name": "??_ECStaticText@@WBA@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CStaticText::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4213136"
-          },
-          "address": "3260"
-        },
-        {
-          "name": "??_ECStaticText@@WBI@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CStaticText::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4213152"
-          },
-          "address": "3268"
-        },
-        {
-          "name": "?GetObjectClassTable@CWindow@@UAEPAUClassRegEntry@@XZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CWindow::GetObjectClassTable(void)",
-            "virtual_address": "4213168"
-          },
-          "address": "3276"
-        },
-        {
-          "name": "??0CButton@@QAE@XZ",
-          "size": "140",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CButton::CButton(void)",
-            "virtual_address": "4213520"
-          },
-          "address": "3282"
-        },
-        {
-          "name": "?GetObjectClassTable@CButton@@UAEPAUClassRegEntry@@XZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CButton::GetObjectClassTable(void)",
-            "virtual_address": "4213664"
-          },
-          "address": "3422"
-        },
-        {
-          "name": "??_ECButton@@W3AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CButton::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4213680"
-          },
-          "address": "3428"
-        },
-        {
-          "name": "??_ECButton@@WBA@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CButton::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4213696"
-          },
-          "address": "3436"
-        },
-        {
-          "name": "??_ECButton@@WBI@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CButton::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4213712"
-          },
-          "address": "3444"
-        },
-        {
-          "name": "?CreateObject@CScroller@@SAPAXXZ",
-          "size": "103",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void * __cdecl CScroller::CreateObject(void)",
-            "virtual_address": "4213728"
-          },
-          "address": "3452"
-        },
-        {
-          "name": "?CreateObject@CItemInfo@@SAPAXXZ",
-          "size": "32",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void * __cdecl CItemInfo::CreateObject(void)",
-            "virtual_address": "4213840"
-          },
-          "address": "3555"
-        },
-        {
-          "name": "?GetObjectClassTable@CListBoxItem@@UAEPAUClassRegEntry@@XZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CListBoxItem::GetObjectClassTable(void)",
-            "virtual_address": "4213872"
-          },
-          "address": "3587"
-        },
-        {
-          "name": "?GetItemText@CListBoxItem@@QBE?AVCDsString@@XZ",
-          "size": "38",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: class CDsString __thiscall CListBoxItem::GetItemText(void) const",
-            "virtual_address": "4213888"
-          },
-          "address": "3593"
-        },
-        {
-          "name": "??1CListBoxItem@@UAE@XZ",
-          "size": "86",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual __thiscall CListBoxItem::~CListBoxItem(void)",
-            "virtual_address": "4213936"
-          },
-          "address": "3631"
-        },
-        {
-          "name": "??0CEdit@@QAE@XZ",
-          "size": "165",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CEdit::CEdit(void)",
-            "virtual_address": "4214032"
-          },
-          "address": "3717"
-        },
-        {
-          "name": "?GetObjectClassTable@CEdit@@UAEPAUClassRegEntry@@XZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CEdit::GetObjectClassTable(void)",
-            "virtual_address": "4214208"
-          },
-          "address": "3882"
-        },
-        {
-          "name": "??_ECEdit@@WGI@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CEdit::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4214224"
-          },
-          "address": "3888"
-        },
-        {
-          "name": "?GetOwner@CScroller@@WGE@AEPAVCDSObject@@XZ",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual class CDSObject * __thiscall CScroller::GetOwner(void)",
-            "virtual_address": "4214240"
-          },
-          "address": "3896"
-        },
-        {
-          "name": "??_ECEdit@@W3AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CEdit::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4214256"
-          },
-          "address": "3904"
+          "address": "32"
         },
         {
           "name": "?DrawFrame@@YAXPAVIDSImage@@ABUtagRECT@@HI@Z",
@@ -3579,57 +3156,7 @@
             "demangled_name": "void __cdecl DrawFrame(class IDSImage *, struct tagRECT const &, int, unsigned int)",
             "virtual_address": "4214400"
           },
-          "address": "3912"
-        },
-        {
-          "name": "?OnMouseUp@CRadio@@UAEXPBUPoint@IDSImage@@G@Z",
-          "size": "63",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CRadio::OnMouseUp(struct IDSImage::Point const *, unsigned short)",
-            "virtual_address": "4215360"
-          },
-          "address": "4148"
-        },
-        {
-          "name": "?HitTestRowAtPoint@CRadio@@QAEEPBUPoint@IDSImage@@@Z",
-          "size": "83",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: unsigned char __thiscall CRadio::HitTestRowAtPoint(struct IDSImage::Point const *)",
-            "virtual_address": "4215424"
-          },
-          "address": "4211"
-        },
-        {
-          "name": "??1CStaticText@@UAE@XZ",
-          "size": "144",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual __thiscall CStaticText::~CStaticText(void)",
-            "virtual_address": "4215520"
-          },
-          "address": "4294"
-        },
-        {
-          "name": "?SetLabel@CStaticText@@QAEXVCDsString@@@Z",
-          "size": "202",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CStaticText::SetLabel(class CDsString)",
-            "virtual_address": "4215664"
-          },
-          "address": "4438"
-        },
-        {
-          "name": "?SetLayout@CStaticText@@QAEXHH@Z",
-          "size": "129",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CStaticText::SetLayout(int, int)",
-            "virtual_address": "4215872"
-          },
-          "address": "4640"
+          "address": "534"
         },
         {
           "name": "?Render@CStaticText@@UAEXXZ",
@@ -3639,17 +3166,7 @@
             "demangled_name": "public: virtual void __thiscall CStaticText::Render(void)",
             "virtual_address": "4216016"
           },
-          "address": "4769"
-        },
-        {
-          "name": "??0CWindow@@QAE@UViewRect@@_N@Z",
-          "size": "94",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CWindow::CWindow(struct ViewRect, bool)",
-            "virtual_address": "4216160"
-          },
-          "address": "4900"
+          "address": "770"
         },
         {
           "name": "?Render@CWindow@@UAEXXZ",
@@ -3659,17 +3176,7 @@
             "demangled_name": "public: virtual void __thiscall CWindow::Render(void)",
             "virtual_address": "4216256"
           },
-          "address": "4994"
-        },
-        {
-          "name": "??1CButton@@UAE@XZ",
-          "size": "167",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual __thiscall CButton::~CButton(void)",
-            "virtual_address": "4216320"
-          },
-          "address": "5052"
+          "address": "901"
         },
         {
           "name": "?Render@CButton@@UAEXXZ",
@@ -3679,7 +3186,7 @@
             "demangled_name": "public: virtual void __thiscall CButton::Render(void)",
             "virtual_address": "4216496"
           },
-          "address": "5219"
+          "address": "959"
         },
         {
           "name": "?Render@CScroller@@UAEXXZ",
@@ -3689,137 +3196,7 @@
             "demangled_name": "public: virtual void __thiscall CScroller::Render(void)",
             "virtual_address": "4216768"
           },
-          "address": "5478"
-        },
-        {
-          "name": "?SetScrollbarValues@CListViewer@@QAEXHH@Z",
-          "size": "51",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CListViewer::SetScrollbarValues(int, int)",
-            "virtual_address": "4217072"
-          },
-          "address": "5769"
-        },
-        {
-          "name": "?OnKeyDown@CScroller@@UAE_NE_N@Z",
-          "size": "62",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual bool __thiscall CScroller::OnKeyDown(unsigned char, bool)",
-            "virtual_address": "4217136"
-          },
-          "address": "5820"
-        },
-        {
-          "name": "?UpdateScrollbars@CScroller@@IAEXABUtagRECT@@@Z",
-          "size": "377",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "protected: void __thiscall CScroller::UpdateScrollbars(struct tagRECT const &)",
-            "virtual_address": "4217200"
-          },
-          "address": "5882"
-        },
-        {
-          "name": "?SetBounds@CScroller@@UAEXPAVCDSRect@@@Z",
-          "size": "28",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CScroller::SetBounds(class CDSRect *)",
-            "virtual_address": "4217584"
-          },
-          "address": "6259"
-        },
-        {
-          "name": "?SetItemSize@CListViewer@@QAEXHH@Z",
-          "size": "32",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CListViewer::SetItemSize(int, int)",
-            "virtual_address": "4217616"
-          },
-          "address": "6287"
-        },
-        {
-          "name": "?HitTestItem@CListViewer@@QAEPAVCItemInfo@@HH@Z",
-          "size": "133",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: class CItemInfo * __thiscall CListViewer::HitTestItem(int, int)",
-            "virtual_address": "4217648"
-          },
-          "address": "6319"
-        },
-        {
-          "name": "?ReindexItemsFrom@CListViewer@@QAEXH@Z",
-          "size": "39",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CListViewer::ReindexItemsFrom(int)",
-            "virtual_address": "4217792"
-          },
-          "address": "6452"
-        },
-        {
-          "name": "?ClearSelectedItems@CListViewer@@QAEXXZ",
-          "size": "74",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CListViewer::ClearSelectedItems(void)",
-            "virtual_address": "4217840"
-          },
-          "address": "6491"
-        },
-        {
-          "name": "?ClearContent@CListViewer@@QAEXXZ",
-          "size": "87",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CListViewer::ClearContent(void)",
-            "virtual_address": "4217920"
-          },
-          "address": "6565"
-        },
-        {
-          "name": "?ScrollToItem@CListViewer@@QAE_NH@Z",
-          "size": "297",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: bool __thiscall CListViewer::ScrollToItem(int)",
-            "virtual_address": "4218016"
-          },
-          "address": "6652"
-        },
-        {
-          "name": "?SetBounds@CListViewer@@UAEXPAVCDSRect@@@Z",
-          "size": "27",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CListViewer::SetBounds(class CDSRect *)",
-            "virtual_address": "4218320"
-          },
-          "address": "6949"
-        },
-        {
-          "name": "?FirstVisibleItem@CListViewer@@QAEPAVCItemInfo@@XZ",
-          "size": "20",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: class CItemInfo * __thiscall CListViewer::FirstVisibleItem(void)",
-            "virtual_address": "4218352"
-          },
-          "address": "6976"
-        },
-        {
-          "name": "?NextVisibleItem@CListViewer@@QAEPAVCItemInfo@@PBV2@@Z",
-          "size": "142",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: class CItemInfo * __thiscall CListViewer::NextVisibleItem(class CItemInfo const *)",
-            "virtual_address": "4218384"
-          },
-          "address": "6996"
+          "address": "1218"
         },
         {
           "name": "?RenderItem@CListBox@@UAEXABUtagRECT@@PBVCItemInfo@@@Z",
@@ -3829,17 +3206,7 @@
             "demangled_name": "public: virtual void __thiscall CListBox::RenderItem(struct tagRECT const &, class CItemInfo const *)",
             "virtual_address": "4218816"
           },
-          "address": "7138"
-        },
-        {
-          "name": "??1CEdit@@UAE@XZ",
-          "size": "172",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual __thiscall CEdit::~CEdit(void)",
-            "virtual_address": "4218960"
-          },
-          "address": "7279"
+          "address": "1509"
         },
         {
           "name": "?Render@CEdit@@UAEXXZ",
@@ -3849,177 +3216,7 @@
             "demangled_name": "public: virtual void __thiscall CEdit::Render(void)",
             "virtual_address": "4219136"
           },
-          "address": "7451"
-        },
-        {
-          "name": "?CharacterText@CEdit@@UAE?AVCDsString@@E@Z",
-          "size": "49",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual class CDsString __thiscall CEdit::CharacterText(unsigned char)",
-            "virtual_address": "4219440"
-          },
-          "address": "7744"
-        },
-        {
-          "name": "?AcceptText@CEdit@@UAE_NVCDsString@@@Z",
-          "size": "21",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual bool __thiscall CEdit::AcceptText(class CDsString)",
-            "virtual_address": "4219504"
-          },
-          "address": "7793"
-        },
-        {
-          "name": "?AcceptText@CNumEdit@@UAE_NVCDsString@@@Z",
-          "size": "103",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual bool __thiscall CNumEdit::AcceptText(class CDsString)",
-            "virtual_address": "4219536"
-          },
-          "address": "7814"
-        },
-        {
-          "name": "?CreateObject@CStaticText@@SAPAXXZ",
-          "size": "103",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void * __cdecl CStaticText::CreateObject(void)",
-            "virtual_address": "4219984"
-          },
-          "address": "7917"
-        },
-        {
-          "name": "??_GCStaticText@@UAEPAXI@Z",
-          "size": "30",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void * __thiscall CStaticText::`scalar deleting destructor'(unsigned int)",
-            "virtual_address": "4220096"
-          },
-          "address": "8020"
-        },
-        {
-          "name": "?Create@CWindow@@SAPAXXZ",
-          "size": "141",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void * __cdecl CWindow::Create(void)",
-            "virtual_address": "4220128"
-          },
-          "address": "8050"
-        },
-        {
-          "name": "?CreateObject@CButton@@SAPAXXZ",
-          "size": "103",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void * __cdecl CButton::CreateObject(void)",
-            "virtual_address": "4220416"
-          },
-          "address": "8191"
-        },
-        {
-          "name": "??_GCButton@@UAEPAXI@Z",
-          "size": "30",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void * __thiscall CButton::`scalar deleting destructor'(unsigned int)",
-            "virtual_address": "4220528"
-          },
-          "address": "8294"
-        },
-        {
-          "name": "?CreateObject@CListBoxItem@@SAPAXXZ",
-          "size": "35",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void * __cdecl CListBoxItem::CreateObject(void)",
-            "virtual_address": "4220560"
-          },
-          "address": "8324"
-        },
-        {
-          "name": "??_GCListBoxItem@@UAEPAXI@Z",
-          "size": "30",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void * __thiscall CListBoxItem::`scalar deleting destructor'(unsigned int)",
-            "virtual_address": "4220608"
-          },
-          "address": "8359"
-        },
-        {
-          "name": "?CreateObject@CEdit@@SAPAXXZ",
-          "size": "103",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void * __cdecl CEdit::CreateObject(void)",
-            "virtual_address": "4220640"
-          },
-          "address": "8389"
-        },
-        {
-          "name": "?GetObjectClassTable@CNumEdit@@UAEPAUClassRegEntry@@XZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CNumEdit::GetObjectClassTable(void)",
-            "virtual_address": "4220752"
-          },
-          "address": "8492"
-        },
-        {
-          "name": "??_ECEdit@@WBI@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CEdit::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4220768"
-          },
-          "address": "8498"
-        },
-        {
-          "name": "?UpdateHover@CRadio@@QAEXPBUPoint@IDSImage@@@Z",
-          "size": "38",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CRadio::UpdateHover(struct IDSImage::Point const *)",
-            "virtual_address": "4221472"
-          },
-          "address": "8506"
-        },
-        {
-          "name": "??0CStaticText@@QAE@UPoint@IDSImage@@VCDsString@@II@Z",
-          "size": "330",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CStaticText::CStaticText(struct IDSImage::Point, class CDsString, unsigned int, unsigned int)",
-            "virtual_address": "4221520"
-          },
-          "address": "8544"
-        },
-        {
-          "name": "??0CStaticText@@QAE@UViewRect@@VCDsString@@HHI@Z",
-          "size": "285",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CStaticText::CStaticText(struct ViewRect, class CDsString, int, int, unsigned int)",
-            "virtual_address": "4221856"
-          },
-          "address": "8874"
-        },
-        {
-          "name": "?OnKeyUp@CScroller@@UAE_NE_N@Z",
-          "size": "62",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual bool __thiscall CScroller::OnKeyUp(unsigned char, bool)",
-            "virtual_address": "4222144"
-          },
-          "address": "9159"
+          "address": "1650"
         },
         {
           "name": "?RenderContent@CListViewer@@UAEXABUtagRECT@@@Z",
@@ -4029,841 +3226,7 @@
             "demangled_name": "public: virtual void __thiscall CListViewer::RenderContent(struct tagRECT const &)",
             "virtual_address": "4222208"
           },
-          "address": "9221"
-        },
-        {
-          "name": "?MoveCaret@CEdit@@QAE_NH@Z",
-          "size": "368",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: bool __thiscall CEdit::MoveCaret(int)",
-            "virtual_address": "4222640"
-          },
-          "address": "9653"
-        },
-        {
-          "name": "?RepositionCaret@CEdit@@QAEXXZ",
-          "size": "23",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CEdit::RepositionCaret(void)",
-            "virtual_address": "4223008"
-          },
-          "address": "10021"
-        },
-        {
-          "name": "?OnEvent@CEdit@@UAEXGII@Z",
-          "size": "125",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CEdit::OnEvent(unsigned short, unsigned int, unsigned int)",
-            "virtual_address": "4223040"
-          },
-          "address": "10044"
-        },
-        {
-          "name": "?SetText@CEdit@@QAE_NVCDsString@@_N@Z",
-          "size": "344",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: bool __thiscall CEdit::SetText(class CDsString, bool)",
-            "virtual_address": "4223168"
-          },
-          "address": "10169"
-        },
-        {
-          "name": "?SetValue@CNumEdit@@QAEXH@Z",
-          "size": "141",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CNumEdit::SetValue(int)",
-            "virtual_address": "4223520"
-          },
-          "address": "10513"
-        },
-        {
-          "name": "??0CRadio@@QAE@XZ",
-          "size": "159",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CRadio::CRadio(void)",
-            "virtual_address": "4223744"
-          },
-          "address": "10654"
-        },
-        {
-          "name": "?GetObjectClassTable@CRadio@@UAEPAUClassRegEntry@@XZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CRadio::GetObjectClassTable(void)",
-            "virtual_address": "4223904"
-          },
-          "address": "10813"
-        },
-        {
-          "name": "??_ECRadio@@WBI@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CRadio::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4223920"
-          },
-          "address": "10819"
-        },
-        {
-          "name": "??_ECRadio@@W3AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CRadio::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4223936"
-          },
-          "address": "10827"
-        },
-        {
-          "name": "??_ECRadio@@WBA@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CRadio::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4223952"
-          },
-          "address": "10835"
-        },
-        {
-          "name": "?CreateObject@CNumEdit@@SAPAXXZ",
-          "size": "123",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void * __cdecl CNumEdit::CreateObject(void)",
-            "virtual_address": "4223968"
-          },
-          "address": "10843"
-        },
-        {
-          "name": "??1CRadio@@UAE@XZ",
-          "size": "234",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual __thiscall CRadio::~CRadio(void)",
-            "virtual_address": "4224256"
-          },
-          "address": "10966"
-        },
-        {
-          "name": "?AddOption@CRadio@@QAEXVCDsString@@I@Z",
-          "size": "263",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CRadio::AddOption(class CDsString, unsigned int)",
-            "virtual_address": "4224496"
-          },
-          "address": "11200"
-        },
-        {
-          "name": "?OnMouseMove@CRadio@@UAEXPBUPoint@IDSImage@@@Z",
-          "size": "5",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CRadio::OnMouseMove(struct IDSImage::Point const *)",
-            "virtual_address": "4224768"
-          },
-          "address": "11463"
-        },
-        {
-          "name": "?InsertItemAt@CListViewer@@QAEXPAVCItemInfo@@H@Z",
-          "size": "79",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CListViewer::InsertItemAt(class CItemInfo *, int)",
-            "virtual_address": "4224784"
-          },
-          "address": "11468"
-        },
-        {
-          "name": "??0CEdit@@QAE@UViewRect@@HIII@Z",
-          "size": "397",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CEdit::CEdit(struct ViewRect, int, unsigned int, unsigned int, unsigned int)",
-            "virtual_address": "4224864"
-          },
-          "address": "11547"
-        },
-        {
-          "name": "?OnKeyDown@CEdit@@UAE_NE_N@Z",
-          "size": "591",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual bool __thiscall CEdit::OnKeyDown(unsigned char, bool)",
-            "virtual_address": "4225264"
-          },
-          "address": "11944"
-        },
-        {
-          "name": "?OnChar@CEdit@@UAE_NE@Z",
-          "size": "474",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual bool __thiscall CEdit::OnChar(unsigned char)",
-            "virtual_address": "4225856"
-          },
-          "address": "12535"
-        },
-        {
-          "name": "?LoadViewData@CEdit@@UAEXPBX@Z",
-          "size": "41",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CEdit::LoadViewData(void const *)",
-            "virtual_address": "4226336"
-          },
-          "address": "13009"
-        },
-        {
-          "name": "??0CNumEdit@@QAE@UViewRect@@HHHI@Z",
-          "size": "135",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CNumEdit::CNumEdit(struct ViewRect, int, int, int, unsigned int)",
-            "virtual_address": "4226384"
-          },
-          "address": "13050"
-        },
-        {
-          "name": "?OnChar@CNumEdit@@UAE_NE@Z",
-          "size": "28",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual bool __thiscall CNumEdit::OnChar(unsigned char)",
-            "virtual_address": "4226528"
-          },
-          "address": "13185"
-        },
-        {
-          "name": "?LoadViewData@CNumEdit@@UAEXPBX@Z",
-          "size": "15",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CNumEdit::LoadViewData(void const *)",
-            "virtual_address": "4226560"
-          },
-          "address": "13213"
-        },
-        {
-          "name": "?CreateObject@CRadio@@SAPAXXZ",
-          "size": "103",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void * __cdecl CRadio::CreateObject(void)",
-            "virtual_address": "4226752"
-          },
-          "address": "13228"
-        },
-        {
-          "name": "??_GCRadio@@UAEPAXI@Z",
-          "size": "30",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void * __thiscall CRadio::`scalar deleting destructor'(unsigned int)",
-            "virtual_address": "4226864"
-          },
-          "address": "13331"
-        },
-        {
-          "name": "??0CListViewer@@QAE@XZ",
-          "size": "113",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CListViewer::CListViewer(void)",
-            "virtual_address": "4226896"
-          },
-          "address": "13361"
-        },
-        {
-          "name": "?GetObjectClassTable@CListViewer@@UAEPAUClassRegEntry@@XZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CListViewer::GetObjectClassTable(void)",
-            "virtual_address": "4227024"
-          },
-          "address": "13474"
-        },
-        {
-          "name": "??_ECListViewer@@WGI@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CListViewer::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4227040"
-          },
-          "address": "13480"
-        },
-        {
-          "name": "??_ECListViewer@@WBA@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CListViewer::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4227056"
-          },
-          "address": "13488"
-        },
-        {
-          "name": "??_ECListViewer@@WBI@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CListViewer::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4227072"
-          },
-          "address": "13496"
-        },
-        {
-          "name": "??_ECListViewer@@W3AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CListViewer::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4227088"
-          },
-          "address": "13504"
-        },
-        {
-          "name": "??1CListViewer@@UAE@XZ",
-          "size": "169",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual __thiscall CListViewer::~CListViewer(void)",
-            "virtual_address": "4227104"
-          },
-          "address": "13512"
-        },
-        {
-          "name": "?SetItemSelected@CListViewer@@QAEXHE@Z",
-          "size": "200",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CListViewer::SetItemSelected(int, unsigned char)",
-            "virtual_address": "4227280"
-          },
-          "address": "13681"
-        },
-        {
-          "name": "?OnMouseDown@CListViewer@@UAEXPBUPoint@IDSImage@@G@Z",
-          "size": "96",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CListViewer::OnMouseDown(struct IDSImage::Point const *, unsigned short)",
-            "virtual_address": "4227488"
-          },
-          "address": "13881"
-        },
-        {
-          "name": "??1CListBox@@UAE@XZ",
-          "size": "131",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual __thiscall CListBox::~CListBox(void)",
-            "virtual_address": "4227584"
-          },
-          "address": "13977"
-        },
-        {
-          "name": "?GetObjectClassTable@CListBox@@UAEPAUClassRegEntry@@XZ",
-          "size": "6",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CListBox::GetObjectClassTable(void)",
-            "virtual_address": "4227728"
-          },
-          "address": "14108"
-        },
-        {
-          "name": "??_ECListBox@@WBA@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CListBox::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4227744"
-          },
-          "address": "14114"
-        },
-        {
-          "name": "??_ECListBox@@WBI@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CListBox::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4227760"
-          },
-          "address": "14122"
-        },
-        {
-          "name": "?CreateObject@CListViewer@@SAPAXXZ",
-          "size": "103",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void * __cdecl CListViewer::CreateObject(void)",
-            "virtual_address": "4227776"
-          },
-          "address": "14130"
-        },
-        {
-          "name": "??_GCListViewer@@UAEPAXI@Z",
-          "size": "30",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void * __thiscall CListViewer::`scalar deleting destructor'(unsigned int)",
-            "virtual_address": "4227888"
-          },
-          "address": "14233"
-        },
-        {
-          "name": "??_GCListBox@@UAEPAXI@Z",
-          "size": "30",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void * __thiscall CListBox::`scalar deleting destructor'(unsigned int)",
-            "virtual_address": "4227920"
-          },
-          "address": "14263"
-        },
-        {
-          "name": "??0CRadio@@QAE@UPoint@IDSImage@@@Z",
-          "size": "409",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CRadio::CRadio(struct IDSImage::Point)",
-            "virtual_address": "4228416"
-          },
-          "address": "14293"
-        },
-        {
-          "name": "??0CButton@@QAE@UPoint@IDSImage@@VCDsString@@G_NHPBI@Z",
-          "size": "460",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CButton::CButton(struct IDSImage::Point, class CDsString, unsigned short, bool, int, unsigned int const *)",
-            "virtual_address": "4229104"
-          },
-          "address": "14702"
-        },
-        {
-          "name": "??0CScroller@@QAE@UViewRect@@@Z",
-          "size": "562",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CScroller::CScroller(struct ViewRect)",
-            "virtual_address": "4229568"
-          },
-          "address": "15162"
-        },
-        {
-          "name": "??0CListViewer@@QAE@UViewRect@@UPoint@IDSImage@@I@Z",
-          "size": "186",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CListViewer::CListViewer(struct ViewRect, struct IDSImage::Point, unsigned int)",
-            "virtual_address": "4230144"
-          },
-          "address": "15724"
-        },
-        {
-          "name": "??0CListBox@@QAE@UViewRect@@HI@Z",
-          "size": "291",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CListBox::CListBox(struct ViewRect, int, unsigned int)",
-            "virtual_address": "4230336"
-          },
-          "address": "15910"
-        },
-        {
-          "name": "?Create@CListBox@@SAPAXXZ",
-          "size": "163",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void * __cdecl CListBox::Create(void)",
-            "virtual_address": "4230640"
-          },
-          "address": "16201"
-        },
-        {
-          "name": "?SaveViewData@CRadio@@UAEXPAX@Z",
-          "size": "12",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void __thiscall CRadio::SaveViewData(void *)",
-            "virtual_address": "4237824"
-          },
-          "address": "16364"
-        },
-        {
-          "name": "??_ECListBox@@WGI@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CListBox::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4239664"
-          },
-          "address": "16376"
-        },
-        {
-          "name": "??0CListBoxItem@@QAE@VCDsString@@@Z",
-          "size": "137",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CListBoxItem::CListBoxItem(class CDsString)",
-            "virtual_address": "4240960"
-          },
-          "address": "16384"
-        },
-        {
-          "name": "??0CListBoxItem@@QAE@VCDsString@@PAULevel@CBulanciConfigStore@@@Z",
-          "size": "137",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: __thiscall CListBoxItem::CListBoxItem(class CDsString, struct CBulanciConfigStore::Level *)",
-            "virtual_address": "4241104"
-          },
-          "address": "16521"
-        },
-        {
-          "name": "??_ECEdit@@WBA@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CEdit::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4241920"
-          },
-          "address": "16658"
-        },
-        {
-          "name": "??_GCEdit@@UAEPAXI@Z",
-          "size": "30",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void * __thiscall CEdit::`scalar deleting destructor'(unsigned int)",
-            "virtual_address": "4241936"
-          },
-          "address": "16666"
-        },
-        {
-          "name": "??_ECWindow@@WBI@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CWindow::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4242448"
-          },
-          "address": "16696"
-        },
-        {
-          "name": "??_ECWindow@@WBA@AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CWindow::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4242976"
-          },
-          "address": "16704"
-        },
-        {
-          "name": "??_ECWindow@@W3AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CWindow::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4244800"
-          },
-          "address": "16712"
-        },
-        {
-          "name": "??_ECListBox@@W3AEPAXI@Z",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void * __thiscall CListBox::`vector deleting destructor'(unsigned int)",
-            "virtual_address": "4247712"
-          },
-          "address": "16720"
-        },
-        {
-          "name": "??_GCWindow@@UAEPAXI@Z",
-          "size": "30",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual void * __thiscall CWindow::`scalar deleting destructor'(unsigned int)",
-            "virtual_address": "4256032"
-          },
-          "address": "16728"
-        },
-        {
-          "name": "?ReleaseObject@CScroller@@WGI@AEXXZ",
-          "size": "8",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "[thunk]: public: virtual void __thiscall CScroller::ReleaseObject(void)",
-            "virtual_address": "4336032"
-          },
-          "address": "16758"
-        },
-        {
-          "name": "?FocusSibling@CWindow@@QAE_N_N@Z",
-          "size": "29",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: bool __thiscall CWindow::FocusSibling(bool)",
-            "virtual_address": "4377808"
-          },
-          "address": "16766"
-        },
-        {
-          "name": "?GetOwner@CItemInfo@@UAEPAVCDSObject@@XZ",
-          "size": "3",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: virtual class CDSObject * __thiscall CItemInfo::GetOwner(void)",
-            "virtual_address": "4410128"
-          },
-          "address": "16795"
-        },
-        {
-          "name": "??__E?classInfo@CRadio@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4698240"
-          },
-          "address": "16798"
-        },
-        {
-          "name": "??__E?classInfo@CStaticText@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4698288"
-          },
-          "address": "16835"
-        },
-        {
-          "name": "??__E?classInfo@CWindow@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4698336"
-          },
-          "address": "16872"
-        },
-        {
-          "name": "??__E?classInfo@CButton@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4698384"
-          },
-          "address": "16909"
-        },
-        {
-          "name": "??__E?classInfo@CScroller@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4698432"
-          },
-          "address": "16946"
-        },
-        {
-          "name": "??__E?updatedLink@CScroller@@0UCDSInterfaceLink@@A@@YAXXZ",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4698480"
-          },
-          "address": "16983"
-        },
-        {
-          "name": "??__E?classInfo@CListViewer@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4698528"
-          },
-          "address": "17020"
-        },
-        {
-          "name": "??__E?classInfo@CItemInfo@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4698576"
-          },
-          "address": "17057"
-        },
-        {
-          "name": "??__E?classInfo@CListBoxItem@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4698624"
-          },
-          "address": "17094"
-        },
-        {
-          "name": "??__E?classInfo@CListBox@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4698672"
-          },
-          "address": "17131"
-        },
-        {
-          "name": "??__E?classInfo@CEdit@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4698720"
-          },
-          "address": "17168"
-        },
-        {
-          "name": "??__E?updatedLink@CEdit@@0UCDSInterfaceLink@@A@@YAXXZ",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4698768"
-          },
-          "address": "17205"
-        },
-        {
-          "name": "??__E?classInfo@CNumEdit@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4698816"
-          },
-          "address": "17242"
-        },
-        {
-          "name": "??__F?classInfo@CRadio@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "1",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4710000"
-          },
-          "address": "17279"
-        },
-        {
-          "name": "??__F?classInfo@CStaticText@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "1",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4710016"
-          },
-          "address": "17280"
-        },
-        {
-          "name": "??__F?classInfo@CWindow@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "1",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4710032"
-          },
-          "address": "17281"
-        },
-        {
-          "name": "??__F?classInfo@CButton@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "1",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4710048"
-          },
-          "address": "17282"
-        },
-        {
-          "name": "??__F?classInfo@CScroller@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "1",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4710064"
-          },
-          "address": "17283"
-        },
-        {
-          "name": "??__F?updatedLink@CScroller@@0UCDSInterfaceLink@@A@@YAXXZ",
-          "size": "1",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4710080"
-          },
-          "address": "17284"
-        },
-        {
-          "name": "??__F?classInfo@CListViewer@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "1",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4710096"
-          },
-          "address": "17285"
-        },
-        {
-          "name": "??__F?classInfo@CItemInfo@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "1",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4710112"
-          },
-          "address": "17286"
-        },
-        {
-          "name": "??__F?classInfo@CListBoxItem@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "1",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4710128"
-          },
-          "address": "17287"
-        },
-        {
-          "name": "??__F?classInfo@CListBox@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "1",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4710144"
-          },
-          "address": "17288"
-        },
-        {
-          "name": "??__F?classInfo@CEdit@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "1",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4710160"
-          },
-          "address": "17289"
-        },
-        {
-          "name": "??__F?updatedLink@CEdit@@0UCDSInterfaceLink@@A@@YAXXZ",
-          "size": "1",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4710176"
-          },
-          "address": "17290"
-        },
-        {
-          "name": "??__F?classInfo@CNumEdit@@2UClassRegEntry@@A@@YAXXZ",
-          "size": "1",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "virtual_address": "4710192"
-          },
-          "address": "17291"
+          "address": "1943"
         }
       ],
       "metadata": {
@@ -5016,11 +3379,11 @@
           "address": "101"
         },
         {
-          "name": "?OnShow@CDSAnim@@UAEXE@Z",
+          "name": "?OnShow@CDSAnim@@UAEX_N@Z",
           "size": "28",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: virtual void __thiscall CDSAnim::OnShow(unsigned char)",
+            "demangled_name": "public: virtual void __thiscall CDSAnim::OnShow(bool)",
             "virtual_address": "4241488"
           },
           "address": "107"
@@ -5336,16 +3699,16 @@
       "name": "bulanci/CDSApp",
       "measures": {
         "fuzzy_match_percent": 100.0,
-        "total_code": "8491",
-        "matched_code": "8491",
+        "total_code": "8417",
+        "matched_code": "8417",
         "matched_code_percent": 100.0,
         "total_data": "50",
         "matched_data": "50",
         "matched_data_percent": 100.0,
-        "total_functions": 68,
-        "matched_functions": 68,
+        "total_functions": 67,
+        "matched_functions": 67,
         "matched_functions_percent": 100.0,
-        "complete_code": "8491",
+        "complete_code": "8417",
         "complete_code_percent": 100.0,
         "complete_data": "50",
         "complete_data_percent": 100.0,
@@ -5367,7 +3730,7 @@
         },
         {
           "name": ".text",
-          "size": "8491",
+          "size": "8417",
           "fuzzy_match_percent": 100.0,
           "metadata": {}
         }
@@ -5484,11 +3847,11 @@
           "address": "620"
         },
         {
-          "name": "?QueueKeyEvent@CDSApp@@QAEXGE_N@Z",
+          "name": "?QueueKeyEvent@CDSApp@@QAEXW4Category@CDSEventRecord@@E_N@Z",
           "size": "57",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CDSApp::QueueKeyEvent(unsigned short, unsigned char, bool)",
+            "demangled_name": "public: void __thiscall CDSApp::QueueKeyEvent(enum CDSEventRecord::Category, unsigned char, bool)",
             "virtual_address": "4365504"
           },
           "address": "802"
@@ -5634,11 +3997,11 @@
           "address": "2892"
         },
         {
-          "name": "?QueueMouseEvent@CDSApp@@QAEXGGJ@Z",
+          "name": "?QueueMouseEvent@CDSApp@@QAEXW4Category@CDSEventRecord@@GJ@Z",
           "size": "157",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CDSApp::QueueMouseEvent(unsigned short, unsigned short, long)",
+            "demangled_name": "public: void __thiscall CDSApp::QueueMouseEvent(enum CDSEventRecord::Category, unsigned short, long)",
             "virtual_address": "4367808"
           },
           "address": "2933"
@@ -5994,16 +4357,6 @@
           "address": "8168"
         },
         {
-          "name": "?InitWaveFormat@CDSApp@@SAXPAUtWAVEFORMATEX@@GIG@Z",
-          "size": "74",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void __cdecl CDSApp::InitWaveFormat(struct tWAVEFORMATEX *, unsigned short, unsigned int, unsigned short)",
-            "virtual_address": "4442608"
-          },
-          "address": "8264"
-        },
-        {
           "name": "?InitAlphaBlendLut@CDSApp@@SAXXZ",
           "size": "86",
           "fuzzy_match_percent": 100.0,
@@ -6011,7 +4364,7 @@
             "demangled_name": "public: static void __cdecl CDSApp::InitAlphaBlendLut(void)",
             "virtual_address": "4482384"
           },
-          "address": "8338"
+          "address": "8264"
         },
         {
           "name": "?FreeAlphaBlendLut@CDSApp@@SAXXZ",
@@ -6021,7 +4374,7 @@
             "demangled_name": "public: static void __cdecl CDSApp::FreeAlphaBlendLut(void)",
             "virtual_address": "4482480"
           },
-          "address": "8424"
+          "address": "8350"
         },
         {
           "name": "?BeforeCreate@CDSApp@@UAEXXZ",
@@ -6031,7 +4384,7 @@
             "demangled_name": "public: virtual void __thiscall CDSApp::BeforeCreate(void)",
             "virtual_address": "4617264"
           },
-          "address": "8455"
+          "address": "8381"
         },
         {
           "name": "??__E?classInfo@CDSApp@@2UClassRegEntry@@A@@YAXXZ",
@@ -6040,7 +4393,7 @@
           "metadata": {
             "virtual_address": "4703600"
           },
-          "address": "8456"
+          "address": "8382"
         },
         {
           "name": "??__F?classInfo@CDSApp@@2UClassRegEntry@@A@@YAXXZ",
@@ -6049,7 +4402,7 @@
           "metadata": {
             "virtual_address": "4711824"
           },
-          "address": "8490"
+          "address": "8416"
         }
       ],
       "metadata": {
@@ -9065,14 +7418,14 @@
       "name": "bulanci/CDSDirectSound",
       "measures": {
         "fuzzy_match_percent": 100.0,
-        "total_code": "1606",
-        "matched_code": "1606",
+        "total_code": "1680",
+        "matched_code": "1680",
         "matched_code_percent": 100.0,
         "matched_data_percent": 100.0,
-        "total_functions": 24,
-        "matched_functions": 24,
+        "total_functions": 25,
+        "matched_functions": 25,
         "matched_functions_percent": 100.0,
-        "complete_code": "1606",
+        "complete_code": "1680",
         "complete_code_percent": 100.0,
         "complete_data_percent": 100.0,
         "total_units": 1,
@@ -9081,7 +7434,7 @@
       "sections": [
         {
           "name": ".text",
-          "size": "1606",
+          "size": "1680",
           "fuzzy_match_percent": 100.0,
           "metadata": {}
         }
@@ -9138,6 +7491,16 @@
           "address": "465"
         },
         {
+          "name": "?InitWaveFormat@CDSDirectSound@@CAXAAUtWAVEFORMATEX@@GIG@Z",
+          "size": "74",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "private: static void __cdecl CDSDirectSound::InitWaveFormat(struct tWAVEFORMATEX &, unsigned short, unsigned int, unsigned short)",
+            "virtual_address": "4442608"
+          },
+          "address": "521"
+        },
+        {
           "name": "??_ECDSDirectSound@@W3AEPAXI@Z",
           "size": "8",
           "fuzzy_match_percent": 100.0,
@@ -9145,7 +7508,7 @@
             "demangled_name": "[thunk]: public: virtual void * __thiscall CDSDirectSound::`vector deleting destructor'(unsigned int)",
             "virtual_address": "4442704"
           },
-          "address": "521"
+          "address": "595"
         },
         {
           "name": "??_ECDSDirectSound@@WCE@AEPAXI@Z",
@@ -9155,7 +7518,7 @@
             "demangled_name": "[thunk]: public: virtual void * __thiscall CDSDirectSound::`vector deleting destructor'(unsigned int)",
             "virtual_address": "4442720"
           },
-          "address": "529"
+          "address": "603"
         },
         {
           "name": "?ReleaseObject@CDSDirectSound@@WCE@AEXXZ",
@@ -9165,7 +7528,7 @@
             "demangled_name": "[thunk]: public: virtual void __thiscall CDSDirectSound::ReleaseObject(void)",
             "virtual_address": "4442736"
           },
-          "address": "537"
+          "address": "611"
         },
         {
           "name": "??_ECDSDirectSound@@WBM@AEPAXI@Z",
@@ -9175,7 +7538,7 @@
             "demangled_name": "[thunk]: public: virtual void * __thiscall CDSDirectSound::`vector deleting destructor'(unsigned int)",
             "virtual_address": "4442752"
           },
-          "address": "545"
+          "address": "619"
         },
         {
           "name": "?CreateObject@CDSDirectSound@@SAPAXXZ",
@@ -9185,7 +7548,7 @@
             "demangled_name": "public: static void * __cdecl CDSDirectSound::CreateObject(void)",
             "virtual_address": "4442768"
           },
-          "address": "553"
+          "address": "627"
         },
         {
           "name": "??_GCDSDirectSound@@UAEPAXI@Z",
@@ -9195,7 +7558,7 @@
             "demangled_name": "public: virtual void * __thiscall CDSDirectSound::`scalar deleting destructor'(unsigned int)",
             "virtual_address": "4442880"
           },
-          "address": "653"
+          "address": "727"
         },
         {
           "name": "?CreateSoundBuffer@CDSDirectSound@@QAEPAUIDirectSoundBuffer@@GIGII@Z",
@@ -9205,7 +7568,7 @@
             "demangled_name": "public: struct IDirectSoundBuffer * __thiscall CDSDirectSound::CreateSoundBuffer(unsigned short, unsigned int, unsigned short, unsigned int, unsigned int)",
             "virtual_address": "4442912"
           },
-          "address": "683"
+          "address": "757"
         },
         {
           "name": "?InitPrimary@CDSDirectSound@@QAEXPAUHWND__@@GIG@Z",
@@ -9215,7 +7578,7 @@
             "demangled_name": "public: void __thiscall CDSDirectSound::InitPrimary(struct HWND__*, unsigned short, unsigned int, unsigned short)",
             "virtual_address": "4443072"
           },
-          "address": "829"
+          "address": "903"
         },
         {
           "name": "?OnTimer@CDSDirectSound@@UAEXI@Z",
@@ -9225,7 +7588,7 @@
             "demangled_name": "public: virtual void __thiscall CDSDirectSound::OnTimer(unsigned int)",
             "virtual_address": "4443312"
           },
-          "address": "1069"
+          "address": "1143"
         },
         {
           "name": "?Run@CDSDirectSound@@UAEXXZ",
@@ -9235,7 +7598,7 @@
             "demangled_name": "public: virtual void __thiscall CDSDirectSound::Run(void)",
             "virtual_address": "4443392"
           },
-          "address": "1140"
+          "address": "1214"
         },
         {
           "name": "?HandleEvent@CDSDirectSound@@UAEXPAUCDSEventRecord@@@Z",
@@ -9245,7 +7608,7 @@
             "demangled_name": "public: virtual void __thiscall CDSDirectSound::HandleEvent(struct CDSEventRecord *)",
             "virtual_address": "4443584"
           },
-          "address": "1321"
+          "address": "1395"
         },
         {
           "name": "??__E?classInfo@CDSDirectSound@@2UClassRegEntry@@A@@YAXXZ",
@@ -9254,7 +7617,7 @@
           "metadata": {
             "virtual_address": "4709216"
           },
-          "address": "1457"
+          "address": "1531"
         },
         {
           "name": "??__E?updatedLink@CDSDirectSound@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -9263,7 +7626,7 @@
           "metadata": {
             "virtual_address": "4709264"
           },
-          "address": "1491"
+          "address": "1565"
         },
         {
           "name": "??__E?eventHandlerLink@CDSDirectSound@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -9272,7 +7635,7 @@
           "metadata": {
             "virtual_address": "4709312"
           },
-          "address": "1528"
+          "address": "1602"
         },
         {
           "name": "??__E?runnableLink@CDSDirectSound@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -9281,7 +7644,7 @@
           "metadata": {
             "virtual_address": "4709360"
           },
-          "address": "1565"
+          "address": "1639"
         },
         {
           "name": "??__F?classInfo@CDSDirectSound@@2UClassRegEntry@@A@@YAXXZ",
@@ -9290,7 +7653,7 @@
           "metadata": {
             "virtual_address": "4713888"
           },
-          "address": "1602"
+          "address": "1676"
         },
         {
           "name": "??__F?updatedLink@CDSDirectSound@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -9299,7 +7662,7 @@
           "metadata": {
             "virtual_address": "4713904"
           },
-          "address": "1603"
+          "address": "1677"
         },
         {
           "name": "??__F?eventHandlerLink@CDSDirectSound@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -9308,7 +7671,7 @@
           "metadata": {
             "virtual_address": "4713920"
           },
-          "address": "1604"
+          "address": "1678"
         },
         {
           "name": "??__F?runnableLink@CDSDirectSound@@0UCDSInterfaceLink@@A@@YAXXZ",
@@ -9317,7 +7680,7 @@
           "metadata": {
             "virtual_address": "4713936"
           },
-          "address": "1605"
+          "address": "1679"
         }
       ],
       "metadata": {
@@ -22427,6 +20790,307 @@
       }
     },
     {
+      "name": "bulanci/CEdit",
+      "measures": {
+        "fuzzy_match_percent": 100.0,
+        "total_code": "3097",
+        "matched_code": "3097",
+        "matched_code_percent": 100.0,
+        "matched_data_percent": 100.0,
+        "total_functions": 27,
+        "matched_functions": 27,
+        "matched_functions_percent": 100.0,
+        "complete_code": "3097",
+        "complete_code_percent": 100.0,
+        "complete_data_percent": 100.0,
+        "total_units": 1,
+        "complete_units": 1
+      },
+      "sections": [
+        {
+          "name": ".text",
+          "size": "3097",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        }
+      ],
+      "functions": [
+        {
+          "name": "?OnTimer@CEdit@@UAEXI@Z",
+          "size": "28",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CEdit::OnTimer(unsigned int)",
+            "virtual_address": "4206928"
+          },
+          "address": "0"
+        },
+        {
+          "name": "?SaveViewData@CEdit@@UAEXPAX@Z",
+          "size": "19",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CEdit::SaveViewData(void *)",
+            "virtual_address": "4206960"
+          },
+          "address": "28"
+        },
+        {
+          "name": "?GetViewDataSize@CEdit@@UAEIXZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual unsigned int __thiscall CEdit::GetViewDataSize(void)",
+            "virtual_address": "4206992"
+          },
+          "address": "47"
+        },
+        {
+          "name": "?MeasureCharWidth@CEdit@@QAEIE@Z",
+          "size": "27",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: unsigned int __thiscall CEdit::MeasureCharWidth(unsigned char)",
+            "virtual_address": "4212016"
+          },
+          "address": "53"
+        },
+        {
+          "name": "??0CEdit@@QAE@XZ",
+          "size": "165",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CEdit::CEdit(void)",
+            "virtual_address": "4214032"
+          },
+          "address": "80"
+        },
+        {
+          "name": "?GetObjectClassTable@CEdit@@UAEPAUClassRegEntry@@XZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CEdit::GetObjectClassTable(void)",
+            "virtual_address": "4214208"
+          },
+          "address": "245"
+        },
+        {
+          "name": "??_ECEdit@@WGI@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CEdit::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4214224"
+          },
+          "address": "251"
+        },
+        {
+          "name": "??_ECEdit@@W3AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CEdit::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4214256"
+          },
+          "address": "259"
+        },
+        {
+          "name": "??1CEdit@@UAE@XZ",
+          "size": "172",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual __thiscall CEdit::~CEdit(void)",
+            "virtual_address": "4218960"
+          },
+          "address": "267"
+        },
+        {
+          "name": "?CharacterText@CEdit@@UAE?AVCDsString@@E@Z",
+          "size": "49",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual class CDsString __thiscall CEdit::CharacterText(unsigned char)",
+            "virtual_address": "4219440"
+          },
+          "address": "439"
+        },
+        {
+          "name": "?AcceptText@CEdit@@UAE_NVCDsString@@@Z",
+          "size": "21",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual bool __thiscall CEdit::AcceptText(class CDsString)",
+            "virtual_address": "4219504"
+          },
+          "address": "488"
+        },
+        {
+          "name": "?CreateObject@CEdit@@SAPAXXZ",
+          "size": "103",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void * __cdecl CEdit::CreateObject(void)",
+            "virtual_address": "4220640"
+          },
+          "address": "509"
+        },
+        {
+          "name": "??_ECEdit@@WBI@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CEdit::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4220768"
+          },
+          "address": "612"
+        },
+        {
+          "name": "?MoveCaret@CEdit@@QAE_NH@Z",
+          "size": "368",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: bool __thiscall CEdit::MoveCaret(int)",
+            "virtual_address": "4222640"
+          },
+          "address": "620"
+        },
+        {
+          "name": "?RepositionCaret@CEdit@@QAEXXZ",
+          "size": "23",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CEdit::RepositionCaret(void)",
+            "virtual_address": "4223008"
+          },
+          "address": "988"
+        },
+        {
+          "name": "?OnEvent@CEdit@@UAEXGII@Z",
+          "size": "125",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CEdit::OnEvent(unsigned short, unsigned int, unsigned int)",
+            "virtual_address": "4223040"
+          },
+          "address": "1011"
+        },
+        {
+          "name": "?SetText@CEdit@@QAE_NVCDsString@@_N@Z",
+          "size": "344",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: bool __thiscall CEdit::SetText(class CDsString, bool)",
+            "virtual_address": "4223168"
+          },
+          "address": "1136"
+        },
+        {
+          "name": "??0CEdit@@QAE@UViewRect@@HIII@Z",
+          "size": "397",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CEdit::CEdit(struct ViewRect, int, unsigned int, unsigned int, unsigned int)",
+            "virtual_address": "4224864"
+          },
+          "address": "1480"
+        },
+        {
+          "name": "?OnKeyDown@CEdit@@UAE_NE_N@Z",
+          "size": "591",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual bool __thiscall CEdit::OnKeyDown(unsigned char, bool)",
+            "virtual_address": "4225264"
+          },
+          "address": "1877"
+        },
+        {
+          "name": "?OnChar@CEdit@@UAE_NE@Z",
+          "size": "474",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual bool __thiscall CEdit::OnChar(unsigned char)",
+            "virtual_address": "4225856"
+          },
+          "address": "2468"
+        },
+        {
+          "name": "?LoadViewData@CEdit@@UAEXPBX@Z",
+          "size": "41",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CEdit::LoadViewData(void const *)",
+            "virtual_address": "4226336"
+          },
+          "address": "2942"
+        },
+        {
+          "name": "??_ECEdit@@WBA@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CEdit::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4241920"
+          },
+          "address": "2983"
+        },
+        {
+          "name": "??_GCEdit@@UAEPAXI@Z",
+          "size": "30",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void * __thiscall CEdit::`scalar deleting destructor'(unsigned int)",
+            "virtual_address": "4241936"
+          },
+          "address": "2991"
+        },
+        {
+          "name": "??__E?classInfo@CEdit@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4698720"
+          },
+          "address": "3021"
+        },
+        {
+          "name": "??__E?updatedLink@CEdit@@0UCDSInterfaceLink@@A@@YAXXZ",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4698768"
+          },
+          "address": "3058"
+        },
+        {
+          "name": "??__F?classInfo@CEdit@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "1",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4710160"
+          },
+          "address": "3095"
+        },
+        {
+          "name": "??__F?updatedLink@CEdit@@0UCDSInterfaceLink@@A@@YAXXZ",
+          "size": "1",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4710176"
+          },
+          "address": "3096"
+        }
+      ],
+      "metadata": {
+        "complete": true,
+        "source_path": "src/bulanci/CEdit.cpp",
+        "progress_categories": [
+          "Game code"
+        ]
+      }
+    },
+    {
       "name": "bulanci/CExitDlg",
       "measures": {
         "fuzzy_match_percent": 100.0,
@@ -22723,11 +21387,11 @@
           "address": "63"
         },
         {
-          "name": "?SetLocalPauseState@CGame@@QAEXE@Z",
+          "name": "?SetLocalPauseState@CGame@@QAEX_N@Z",
           "size": "113",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGame::SetLocalPauseState(unsigned char)",
+            "demangled_name": "public: void __thiscall CGame::SetLocalPauseState(bool)",
             "virtual_address": "4269216"
           },
           "address": "77"
@@ -22753,11 +21417,11 @@
           "address": "232"
         },
         {
-          "name": "?GetPeerPauseState@CGame@@QBEEE@Z",
+          "name": "?IsPeerPaused@CGame@@QBE_NE@Z",
           "size": "18",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: unsigned char __thiscall CGame::GetPeerPauseState(unsigned char) const",
+            "demangled_name": "public: bool __thiscall CGame::IsPeerPaused(unsigned char) const",
             "virtual_address": "4269456"
           },
           "address": "291"
@@ -22793,11 +21457,11 @@
           "address": "423"
         },
         {
-          "name": "?GetModeAndScoreLimit@CGame@@QBEEAAI@Z",
+          "name": "?GetModeAndScoreLimit@CGame@@QBE?AW4GameType@CBulanciConfigStore@@AAI@Z",
           "size": "29",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: unsigned char __thiscall CGame::GetModeAndScoreLimit(unsigned int &) const",
+            "demangled_name": "public: enum CBulanciConfigStore::GameType __thiscall CGame::GetModeAndScoreLimit(unsigned int &) const",
             "virtual_address": "4269664"
           },
           "address": "446"
@@ -22963,11 +21627,11 @@
           "address": "1218"
         },
         {
-          "name": "?SendPickup@CGame@@QAEXEE@Z",
+          "name": "?SendWeaponSelection@CGame@@QAEXEE@Z",
           "size": "52",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGame::SendPickup(unsigned char, unsigned char)",
+            "demangled_name": "public: void __thiscall CGame::SendWeaponSelection(unsigned char, unsigned char)",
             "virtual_address": "4270656"
           },
           "address": "1269"
@@ -23063,11 +21727,11 @@
           "address": "1880"
         },
         {
-          "name": "?NotifyGameOption@CGame@@QAEXPAVIDSEventHandler@@_N@Z",
+          "name": "?NotifyWeaponMode@CGame@@QAEXPAVIDSEventHandler@@_N@Z",
           "size": "86",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGame::NotifyGameOption(class IDSEventHandler *, bool)",
+            "demangled_name": "public: void __thiscall CGame::NotifyWeaponMode(class IDSEventHandler *, bool)",
             "virtual_address": "4271424"
           },
           "address": "1977"
@@ -23103,21 +21767,21 @@
           "address": "2295"
         },
         {
-          "name": "?SetGameType@CGame@@QAEXEIPAVIDSEventHandler@@@Z",
+          "name": "?SetGameType@CGame@@QAEXW4GameType@CBulanciConfigStore@@IPAVIDSEventHandler@@@Z",
           "size": "61",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGame::SetGameType(unsigned char, unsigned int, class IDSEventHandler *)",
+            "demangled_name": "public: void __thiscall CGame::SetGameType(enum CBulanciConfigStore::GameType, unsigned int, class IDSEventHandler *)",
             "virtual_address": "4271824"
           },
           "address": "2345"
         },
         {
-          "name": "?SetGameOption@CGame@@QAEXEPAVIDSEventHandler@@@Z",
+          "name": "?SetWeaponMode@CGame@@QAEXW4WeaponMode@CBulanciConfigStore@@PAVIDSEventHandler@@@Z",
           "size": "33",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGame::SetGameOption(unsigned char, class IDSEventHandler *)",
+            "demangled_name": "public: void __thiscall CGame::SetWeaponMode(enum CBulanciConfigStore::WeaponMode, class IDSEventHandler *)",
             "virtual_address": "4271888"
           },
           "address": "2406"
@@ -23223,11 +21887,11 @@
           "address": "3518"
         },
         {
-          "name": "?FindLevelByName@CGame@@QAEPAULevel@CBulanciConfigStore@@VCDsString@@@Z",
+          "name": "?FindLevelByGuid@CGame@@QAEPAULevel@CBulanciConfigStore@@VCDsString@@@Z",
           "size": "177",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: struct CBulanciConfigStore::Level * __thiscall CGame::FindLevelByName(class CDsString)",
+            "demangled_name": "public: struct CBulanciConfigStore::Level * __thiscall CGame::FindLevelByGuid(class CDsString)",
             "virtual_address": "4273504"
           },
           "address": "3595"
@@ -23253,11 +21917,11 @@
           "address": "4166"
         },
         {
-          "name": "?RemoveBonusTimer@CGame@@QAE_NEEE@Z",
+          "name": "?RemoveBonusTimer@CGame@@QAE_NEE_N@Z",
           "size": "57",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: bool __thiscall CGame::RemoveBonusTimer(unsigned char, unsigned char, unsigned char)",
+            "demangled_name": "public: bool __thiscall CGame::RemoveBonusTimer(unsigned char, unsigned char, bool)",
             "virtual_address": "4274240"
           },
           "address": "4310"
@@ -23453,11 +22117,11 @@
           "address": "7736"
         },
         {
-          "name": "??1CLevelNameList@@QAE@XZ",
+          "name": "??1CLevelGuidList@@QAE@XZ",
           "size": "15",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: __thiscall CLevelNameList::~CLevelNameList(void)",
+            "demangled_name": "public: __thiscall CLevelGuidList::~CLevelGuidList(void)",
             "virtual_address": "4278544"
           },
           "address": "7953"
@@ -23958,11 +22622,11 @@
           "address": "23"
         },
         {
-          "name": "?GetSpatialBucketKey@CGameView@@UBEHXZ",
+          "name": "?GetDrawDepth@CGameView@@UBEHXZ",
           "size": "7",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: virtual int __thiscall CGameView::GetSpatialBucketKey(void) const",
+            "demangled_name": "public: virtual int __thiscall CGameView::GetDrawDepth(void) const",
             "virtual_address": "4288336"
           },
           "address": "29"
@@ -24018,11 +22682,11 @@
           "address": "267"
         },
         {
-          "name": "?Append@PauseEntry@@SAXPAVCDynPtrArray@@W4Kind@1@PAX@Z",
+          "name": "?Append@PauseEntry@@CAXPAVCDynPtrArray@@W4Kind@1@PAX@Z",
           "size": "40",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static void __cdecl PauseEntry::Append(class CDynPtrArray *, enum PauseEntry::Kind, void *)",
+            "demangled_name": "private: static void __cdecl PauseEntry::Append(class CDynPtrArray *, enum PauseEntry::Kind, void *)",
             "virtual_address": "4304256"
           },
           "address": "408"
@@ -24196,21 +22860,21 @@
           "address": "333"
         },
         {
-          "name": "?ShowBonus@CGaming@@QAEXEEE@Z",
+          "name": "?ShowBonus@CGaming@@QAEXEE_N@Z",
           "size": "99",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::ShowBonus(unsigned char, unsigned char, unsigned char)",
+            "demangled_name": "public: void __thiscall CGaming::ShowBonus(unsigned char, unsigned char, bool)",
             "virtual_address": "4286880"
           },
           "address": "366"
         },
         {
-          "name": "?HideBonus@CGaming@@QAEXEEE@Z",
+          "name": "?HideBonus@CGaming@@QAEXEE_N@Z",
           "size": "88",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::HideBonus(unsigned char, unsigned char, unsigned char)",
+            "demangled_name": "public: void __thiscall CGaming::HideBonus(unsigned char, unsigned char, bool)",
             "virtual_address": "4286992"
           },
           "address": "465"
@@ -24336,31 +23000,31 @@
           "address": "1577"
         },
         {
-          "name": "?FireBitmapEvent@CGaming@@QAEXPAVCGameView@@G@Z",
+          "name": "?OnScriptImageNotify@CGaming@@QAEXPAVCGameView@@G@Z",
           "size": "48",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::FireBitmapEvent(class CGameView *, unsigned short)",
+            "demangled_name": "public: void __thiscall CGaming::OnScriptImageNotify(class CGameView *, unsigned short)",
             "virtual_address": "4293216"
           },
           "address": "1950"
         },
         {
-          "name": "?FireSlotPlacedEvent@CGaming@@QAEHEEE@Z",
+          "name": "?OnScriptHit@CGaming@@QAEHEEE@Z",
           "size": "57",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: int __thiscall CGaming::FireSlotPlacedEvent(unsigned char, unsigned char, unsigned char)",
+            "demangled_name": "public: int __thiscall CGaming::OnScriptHit(unsigned char, unsigned char, unsigned char)",
             "virtual_address": "4293264"
           },
           "address": "1998"
         },
         {
-          "name": "?FireSlotDisplacedEvent@CGaming@@QAEXEE@Z",
+          "name": "?OnScriptHitSuccess@CGaming@@QAEXEE@Z",
           "size": "45",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CGaming::FireSlotDisplacedEvent(unsigned char, unsigned char)",
+            "demangled_name": "public: void __thiscall CGaming::OnScriptHitSuccess(unsigned char, unsigned char)",
             "virtual_address": "4293328"
           },
           "address": "2055"
@@ -24716,11 +23380,11 @@
           "address": "6603"
         },
         {
-          "name": "?OnShow@CGaming@@UAEXE@Z",
+          "name": "?OnShow@CGaming@@UAEX_N@Z",
           "size": "324",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: virtual void __thiscall CGaming::OnShow(unsigned char)",
+            "demangled_name": "public: virtual void __thiscall CGaming::OnShow(bool)",
             "virtual_address": "4309312"
           },
           "address": "6633"
@@ -26497,6 +25161,89 @@
       }
     },
     {
+      "name": "bulanci/CItemInfo",
+      "measures": {
+        "fuzzy_match_percent": 100.0,
+        "total_code": "79",
+        "matched_code": "79",
+        "matched_code_percent": 100.0,
+        "matched_data_percent": 100.0,
+        "total_functions": 5,
+        "matched_functions": 5,
+        "matched_functions_percent": 100.0,
+        "complete_code": "79",
+        "complete_code_percent": 100.0,
+        "complete_data_percent": 100.0,
+        "total_units": 1,
+        "complete_units": 1
+      },
+      "sections": [
+        {
+          "name": ".text",
+          "size": "79",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        }
+      ],
+      "functions": [
+        {
+          "name": "?GetObjectClassTable@CItemInfo@@UAEPAUClassRegEntry@@XZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CItemInfo::GetObjectClassTable(void)",
+            "virtual_address": "4207872"
+          },
+          "address": "0"
+        },
+        {
+          "name": "?CreateObject@CItemInfo@@SAPAXXZ",
+          "size": "32",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void * __cdecl CItemInfo::CreateObject(void)",
+            "virtual_address": "4213840"
+          },
+          "address": "6"
+        },
+        {
+          "name": "?GetOwner@CItemInfo@@UAEPAVCDSObject@@XZ",
+          "size": "3",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual class CDSObject * __thiscall CItemInfo::GetOwner(void)",
+            "virtual_address": "4410128"
+          },
+          "address": "38"
+        },
+        {
+          "name": "??__E?classInfo@CItemInfo@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4698576"
+          },
+          "address": "41"
+        },
+        {
+          "name": "??__F?classInfo@CItemInfo@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "1",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4710112"
+          },
+          "address": "78"
+        }
+      ],
+      "metadata": {
+        "complete": true,
+        "source_path": "src/bulanci/CItemInfo.cpp",
+        "progress_categories": [
+          "Game code"
+        ]
+      }
+    },
+    {
       "name": "bulanci/CKeybShow",
       "measures": {
         "fuzzy_match_percent": 100.0,
@@ -26599,6 +25346,131 @@
       "metadata": {
         "complete": true,
         "source_path": "src/bulanci/CKeybShow.cpp",
+        "progress_categories": [
+          "Game code"
+        ]
+      }
+    },
+    {
+      "name": "bulanci/CLevelGuidList",
+      "measures": {
+        "fuzzy_match_percent": 100.0,
+        "total_code": "1133",
+        "matched_code": "1133",
+        "matched_code_percent": 100.0,
+        "matched_data_percent": 100.0,
+        "total_functions": 9,
+        "matched_functions": 9,
+        "matched_functions_percent": 100.0,
+        "complete_code": "1133",
+        "complete_code_percent": 100.0,
+        "complete_data_percent": 100.0,
+        "total_units": 1,
+        "complete_units": 1
+      },
+      "sections": [
+        {
+          "name": ".text",
+          "size": "1133",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        }
+      ],
+      "functions": [
+        {
+          "name": "?MoveTail@CLevelGuidList@@SAXPAVCDsString@@PBV2@H@Z",
+          "size": "96",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void __cdecl CLevelGuidList::MoveTail(class CDsString *, class CDsString const *, int)",
+            "virtual_address": "4271936"
+          },
+          "address": "0"
+        },
+        {
+          "name": "?ConstructElements@?$CDSArray@VCDsString@@@@SAXPAVCDsString@@H@Z",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void __cdecl CDSArray<class CDsString>::ConstructElements(class CDsString *, int)",
+            "virtual_address": "4273168"
+          },
+          "address": "96"
+        },
+        {
+          "name": "?Find@CLevelGuidList@@QBEHPBVCDsString@@P6AH00@ZH@Z",
+          "size": "174",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: int __thiscall CLevelGuidList::Find(class CDsString const *, int (__cdecl *)(class CDsString const *, class CDsString const *), int) const",
+            "virtual_address": "4273216"
+          },
+          "address": "133"
+        },
+        {
+          "name": "?IndexOf@CLevelGuidList@@QBEHVCDsString@@P6AHPBV2@1@Z@Z",
+          "size": "107",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: int __thiscall CLevelGuidList::IndexOf(class CDsString, int (__cdecl *)(class CDsString const *, class CDsString const *)) const",
+            "virtual_address": "4275312"
+          },
+          "address": "307"
+        },
+        {
+          "name": "?ReleaseRange@?$CDSArray@VCDsString@@@@SAXPAVCDsString@@H@Z",
+          "size": "43",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void __cdecl CDSArray<class CDsString>::ReleaseRange(class CDsString *, int)",
+            "virtual_address": "4277440"
+          },
+          "address": "414"
+        },
+        {
+          "name": "?Resize@?$CDSArray@VCDsString@@@@QAEXH@Z",
+          "size": "117",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CDSArray<class CDsString>::Resize(int)",
+            "virtual_address": "4277936"
+          },
+          "address": "457"
+        },
+        {
+          "name": "?EnsureCapacity@CLevelGuidList@@QAEXH@Z",
+          "size": "59",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CLevelGuidList::EnsureCapacity(int)",
+            "virtual_address": "4278064"
+          },
+          "address": "574"
+        },
+        {
+          "name": "?InsertAt@CLevelGuidList@@QAEHVCDsString@@H@Z",
+          "size": "151",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: int __thiscall CLevelGuidList::InsertAt(class CDsString, int)",
+            "virtual_address": "4278384"
+          },
+          "address": "633"
+        },
+        {
+          "name": "?Add@CLevelGuidList@@QAEHVCDsString@@P6AHPBV2@1@Z_N@Z",
+          "size": "349",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: int __thiscall CLevelGuidList::Add(class CDsString, int (__cdecl *)(class CDsString const *, class CDsString const *), bool)",
+            "virtual_address": "4278560"
+          },
+          "address": "784"
+        }
+      ],
+      "metadata": {
+        "complete": true,
+        "source_path": "src/bulanci/CLevelGuidList.cpp",
         "progress_categories": [
           "Game code"
         ]
@@ -26712,131 +25584,6 @@
       "metadata": {
         "complete": true,
         "source_path": "src/bulanci/CLevelList.cpp",
-        "progress_categories": [
-          "Game code"
-        ]
-      }
-    },
-    {
-      "name": "bulanci/CLevelNameList",
-      "measures": {
-        "fuzzy_match_percent": 100.0,
-        "total_code": "1133",
-        "matched_code": "1133",
-        "matched_code_percent": 100.0,
-        "matched_data_percent": 100.0,
-        "total_functions": 9,
-        "matched_functions": 9,
-        "matched_functions_percent": 100.0,
-        "complete_code": "1133",
-        "complete_code_percent": 100.0,
-        "complete_data_percent": 100.0,
-        "total_units": 1,
-        "complete_units": 1
-      },
-      "sections": [
-        {
-          "name": ".text",
-          "size": "1133",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {}
-        }
-      ],
-      "functions": [
-        {
-          "name": "?MoveTail@CLevelNameList@@SAXPAVCDsString@@PBV2@H@Z",
-          "size": "96",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void __cdecl CLevelNameList::MoveTail(class CDsString *, class CDsString const *, int)",
-            "virtual_address": "4271936"
-          },
-          "address": "0"
-        },
-        {
-          "name": "?ConstructElements@?$CDSArray@VCDsString@@@@SAXPAVCDsString@@H@Z",
-          "size": "37",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void __cdecl CDSArray<class CDsString>::ConstructElements(class CDsString *, int)",
-            "virtual_address": "4273168"
-          },
-          "address": "96"
-        },
-        {
-          "name": "?Find@CLevelNameList@@QBEHPBVCDsString@@P6AH00@ZH@Z",
-          "size": "174",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: int __thiscall CLevelNameList::Find(class CDsString const *, int (__cdecl *)(class CDsString const *, class CDsString const *), int) const",
-            "virtual_address": "4273216"
-          },
-          "address": "133"
-        },
-        {
-          "name": "?IndexOf@CLevelNameList@@QBEHVCDsString@@P6AHPBV2@1@Z@Z",
-          "size": "107",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: int __thiscall CLevelNameList::IndexOf(class CDsString, int (__cdecl *)(class CDsString const *, class CDsString const *)) const",
-            "virtual_address": "4275312"
-          },
-          "address": "307"
-        },
-        {
-          "name": "?ReleaseRange@?$CDSArray@VCDsString@@@@SAXPAVCDsString@@H@Z",
-          "size": "43",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: static void __cdecl CDSArray<class CDsString>::ReleaseRange(class CDsString *, int)",
-            "virtual_address": "4277440"
-          },
-          "address": "414"
-        },
-        {
-          "name": "?Resize@?$CDSArray@VCDsString@@@@QAEXH@Z",
-          "size": "117",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CDSArray<class CDsString>::Resize(int)",
-            "virtual_address": "4277936"
-          },
-          "address": "457"
-        },
-        {
-          "name": "?EnsureCapacity@CLevelNameList@@QAEXH@Z",
-          "size": "59",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: void __thiscall CLevelNameList::EnsureCapacity(int)",
-            "virtual_address": "4278064"
-          },
-          "address": "574"
-        },
-        {
-          "name": "?InsertAt@CLevelNameList@@QAEHVCDsString@@H@Z",
-          "size": "151",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: int __thiscall CLevelNameList::InsertAt(class CDsString, int)",
-            "virtual_address": "4278384"
-          },
-          "address": "633"
-        },
-        {
-          "name": "?Add@CLevelNameList@@QAEHVCDsString@@P6AHPBV2@1@Z_N@Z",
-          "size": "349",
-          "fuzzy_match_percent": 100.0,
-          "metadata": {
-            "demangled_name": "public: int __thiscall CLevelNameList::Add(class CDsString, int (__cdecl *)(class CDsString const *, class CDsString const *), bool)",
-            "virtual_address": "4278560"
-          },
-          "address": "784"
-        }
-      ],
-      "metadata": {
-        "complete": true,
-        "source_path": "src/bulanci/CLevelNameList.cpp",
         "progress_categories": [
           "Game code"
         ]
@@ -27282,21 +26029,21 @@
           "address": "766"
         },
         {
-          "name": "?OpSetCommStream@CLevelScript@@SAHPAVCDSScript@@@Z",
+          "name": "?OpSetCommStrm@CLevelScript@@SAHPAVCDSScript@@@Z",
           "size": "32",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static int __cdecl CLevelScript::OpSetCommStream(class CDSScript *)",
+            "demangled_name": "public: static int __cdecl CLevelScript::OpSetCommStrm(class CDSScript *)",
             "virtual_address": "4287856"
           },
           "address": "798"
         },
         {
-          "name": "?OpNetworkMode@CLevelScript@@SAHPAVCDSScript@@@Z",
+          "name": "?OpIsNet@CLevelScript@@SAHPAVCDSScript@@@Z",
           "size": "36",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static int __cdecl CLevelScript::OpNetworkMode(class CDSScript *)",
+            "demangled_name": "public: static int __cdecl CLevelScript::OpIsNet(class CDSScript *)",
             "virtual_address": "4287888"
           },
           "address": "830"
@@ -27492,21 +26239,21 @@
           "address": "1859"
         },
         {
-          "name": "?OpTranslateTo@CLevelScript@@SAHPAVCDSScript@@@Z",
+          "name": "?OpSetPosition@CLevelScript@@SAHPAVCDSScript@@@Z",
           "size": "51",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static int __cdecl CLevelScript::OpTranslateTo(class CDSScript *)",
+            "demangled_name": "public: static int __cdecl CLevelScript::OpSetPosition(class CDSScript *)",
             "virtual_address": "4294880"
           },
           "address": "1895"
         },
         {
-          "name": "?OpEvalSeq3@CLevelScript@@SAHPAVCDSScript@@@Z",
+          "name": "?OpEvaluateAndReturnFirst@CLevelScript@@SAHPAVCDSScript@@@Z",
           "size": "34",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static int __cdecl CLevelScript::OpEvalSeq3(class CDSScript *)",
+            "demangled_name": "public: static int __cdecl CLevelScript::OpEvaluateAndReturnFirst(class CDSScript *)",
             "virtual_address": "4294944"
           },
           "address": "1946"
@@ -27592,11 +26339,11 @@
           "address": "2282"
         },
         {
-          "name": "?OpArraySet@CLevelScript@@SAHPAVCDSScript@@@Z",
+          "name": "?OpCollectionSet@CLevelScript@@SAHPAVCDSScript@@@Z",
           "size": "54",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static int __cdecl CLevelScript::OpArraySet(class CDSScript *)",
+            "demangled_name": "public: static int __cdecl CLevelScript::OpCollectionSet(class CDSScript *)",
             "virtual_address": "4295392"
           },
           "address": "2322"
@@ -27662,11 +26409,11 @@
           "address": "2620"
         },
         {
-          "name": "?OpSetDepthOffset@CLevelScript@@SAHPAVCDSScript@@@Z",
+          "name": "?OpSetOrderAxis@CLevelScript@@SAHPAVCDSScript@@@Z",
           "size": "35",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static int __cdecl CLevelScript::OpSetDepthOffset(class CDSScript *)",
+            "demangled_name": "public: static int __cdecl CLevelScript::OpSetOrderAxis(class CDSScript *)",
             "virtual_address": "4301936"
           },
           "address": "2650"
@@ -27772,11 +26519,11 @@
           "address": "3188"
         },
         {
-          "name": "?OpCreateBitmap@CLevelScript@@SAHPAVCDSScript@@@Z",
+          "name": "?OpCreateImage@CLevelScript@@SAHPAVCDSScript@@@Z",
           "size": "201",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static int __cdecl CLevelScript::OpCreateBitmap(class CDSScript *)",
+            "demangled_name": "public: static int __cdecl CLevelScript::OpCreateImage(class CDSScript *)",
             "virtual_address": "4315168"
           },
           "address": "3494"
@@ -27792,11 +26539,11 @@
           "address": "3695"
         },
         {
-          "name": "?OpSetViewImage@CLevelScript@@SAHPAVCDSScript@@@Z",
+          "name": "?OpSetImageMask@CLevelScript@@SAHPAVCDSScript@@@Z",
           "size": "178",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static int __cdecl CLevelScript::OpSetViewImage(class CDSScript *)",
+            "demangled_name": "public: static int __cdecl CLevelScript::OpSetImageMask(class CDSScript *)",
             "virtual_address": "4315536"
           },
           "address": "3847"
@@ -27832,11 +26579,11 @@
           "address": "4301"
         },
         {
-          "name": "?OpKillObject@CLevelScript@@SAHPAVCDSScript@@@Z",
+          "name": "?OpTeleportPlayer@CLevelScript@@SAHPAVCDSScript@@@Z",
           "size": "77",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static int __cdecl CLevelScript::OpKillObject(class CDSScript *)",
+            "demangled_name": "public: static int __cdecl CLevelScript::OpTeleportPlayer(class CDSScript *)",
             "virtual_address": "4318176"
           },
           "address": "4439"
@@ -27902,11 +26649,11 @@
           "address": "5226"
         },
         {
-          "name": "?OpInsertPlayers@CLevelScript@@SAHPAVCDSScript@@@Z",
+          "name": "?OpInsertBulanci@CLevelScript@@SAHPAVCDSScript@@@Z",
           "size": "18",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static int __cdecl CLevelScript::OpInsertPlayers(class CDSScript *)",
+            "demangled_name": "public: static int __cdecl CLevelScript::OpInsertBulanci(class CDSScript *)",
             "virtual_address": "4326928"
           },
           "address": "5290"
@@ -28047,6 +26794,281 @@
       "metadata": {
         "complete": true,
         "source_path": "src/bulanci/CLevelScript.cpp",
+        "progress_categories": [
+          "Game code"
+        ]
+      }
+    },
+    {
+      "name": "bulanci/CListBox",
+      "measures": {
+        "fuzzy_match_percent": 100.0,
+        "total_code": "691",
+        "matched_code": "691",
+        "matched_code_percent": 100.0,
+        "total_data": "4",
+        "matched_data": "4",
+        "matched_data_percent": 100.0,
+        "total_functions": 11,
+        "matched_functions": 11,
+        "matched_functions_percent": 100.0,
+        "complete_code": "691",
+        "complete_code_percent": 100.0,
+        "complete_data": "4",
+        "complete_data_percent": 100.0,
+        "total_units": 1,
+        "complete_units": 1
+      },
+      "sections": [
+        {
+          "name": ".data",
+          "size": "4",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        },
+        {
+          "name": ".text",
+          "size": "691",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        }
+      ],
+      "functions": [
+        {
+          "name": "??1CListBox@@UAE@XZ",
+          "size": "131",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual __thiscall CListBox::~CListBox(void)",
+            "virtual_address": "4227584"
+          },
+          "address": "0"
+        },
+        {
+          "name": "?GetObjectClassTable@CListBox@@UAEPAUClassRegEntry@@XZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CListBox::GetObjectClassTable(void)",
+            "virtual_address": "4227728"
+          },
+          "address": "131"
+        },
+        {
+          "name": "??_ECListBox@@WBA@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CListBox::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4227744"
+          },
+          "address": "137"
+        },
+        {
+          "name": "??_ECListBox@@WBI@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CListBox::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4227760"
+          },
+          "address": "145"
+        },
+        {
+          "name": "??_GCListBox@@UAEPAXI@Z",
+          "size": "30",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void * __thiscall CListBox::`scalar deleting destructor'(unsigned int)",
+            "virtual_address": "4227920"
+          },
+          "address": "153"
+        },
+        {
+          "name": "??0CListBox@@QAE@UViewRect@@HI@Z",
+          "size": "291",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CListBox::CListBox(struct ViewRect, int, unsigned int)",
+            "virtual_address": "4230336"
+          },
+          "address": "183"
+        },
+        {
+          "name": "?Create@CListBox@@SAPAXXZ",
+          "size": "163",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void * __cdecl CListBox::Create(void)",
+            "virtual_address": "4230640"
+          },
+          "address": "474"
+        },
+        {
+          "name": "??_ECListBox@@WGI@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CListBox::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4239664"
+          },
+          "address": "637"
+        },
+        {
+          "name": "??_ECListBox@@W3AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CListBox::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4247712"
+          },
+          "address": "645"
+        },
+        {
+          "name": "??__E?classInfo@CListBox@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4698672"
+          },
+          "address": "653"
+        },
+        {
+          "name": "??__F?classInfo@CListBox@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "1",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4710144"
+          },
+          "address": "690"
+        }
+      ],
+      "metadata": {
+        "complete": true,
+        "source_path": "src/bulanci/CListBox.cpp",
+        "progress_categories": [
+          "Game code"
+        ]
+      }
+    },
+    {
+      "name": "bulanci/CListBoxItem",
+      "measures": {
+        "fuzzy_match_percent": 100.0,
+        "total_code": "507",
+        "matched_code": "507",
+        "matched_code_percent": 100.0,
+        "matched_data_percent": 100.0,
+        "total_functions": 9,
+        "matched_functions": 9,
+        "matched_functions_percent": 100.0,
+        "complete_code": "507",
+        "complete_code_percent": 100.0,
+        "complete_data_percent": 100.0,
+        "total_units": 1,
+        "complete_units": 1
+      },
+      "sections": [
+        {
+          "name": ".text",
+          "size": "507",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        }
+      ],
+      "functions": [
+        {
+          "name": "?GetObjectClassTable@CListBoxItem@@UAEPAUClassRegEntry@@XZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CListBoxItem::GetObjectClassTable(void)",
+            "virtual_address": "4213872"
+          },
+          "address": "0"
+        },
+        {
+          "name": "?GetItemText@CListBoxItem@@QBE?AVCDsString@@XZ",
+          "size": "38",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: class CDsString __thiscall CListBoxItem::GetItemText(void) const",
+            "virtual_address": "4213888"
+          },
+          "address": "6"
+        },
+        {
+          "name": "??1CListBoxItem@@UAE@XZ",
+          "size": "86",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual __thiscall CListBoxItem::~CListBoxItem(void)",
+            "virtual_address": "4213936"
+          },
+          "address": "44"
+        },
+        {
+          "name": "?CreateObject@CListBoxItem@@SAPAXXZ",
+          "size": "35",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void * __cdecl CListBoxItem::CreateObject(void)",
+            "virtual_address": "4220560"
+          },
+          "address": "130"
+        },
+        {
+          "name": "??_GCListBoxItem@@UAEPAXI@Z",
+          "size": "30",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void * __thiscall CListBoxItem::`scalar deleting destructor'(unsigned int)",
+            "virtual_address": "4220608"
+          },
+          "address": "165"
+        },
+        {
+          "name": "??0CListBoxItem@@QAE@VCDsString@@@Z",
+          "size": "137",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CListBoxItem::CListBoxItem(class CDsString)",
+            "virtual_address": "4240960"
+          },
+          "address": "195"
+        },
+        {
+          "name": "??0CListBoxItem@@QAE@VCDsString@@PAULevel@CBulanciConfigStore@@@Z",
+          "size": "137",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CListBoxItem::CListBoxItem(class CDsString, struct CBulanciConfigStore::Level *)",
+            "virtual_address": "4241104"
+          },
+          "address": "332"
+        },
+        {
+          "name": "??__E?classInfo@CListBoxItem@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4698624"
+          },
+          "address": "469"
+        },
+        {
+          "name": "??__F?classInfo@CListBoxItem@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "1",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4710128"
+          },
+          "address": "506"
+        }
+      ],
+      "metadata": {
+        "complete": true,
+        "source_path": "src/bulanci/CListBoxItem.cpp",
         "progress_categories": [
           "Game code"
         ]
@@ -28493,11 +27515,11 @@
           "address": "0"
         },
         {
-          "name": "?OnShow@CMina@@UAEXE@Z",
+          "name": "?OnShow@CMina@@UAEX_N@Z",
           "size": "55",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: virtual void __thiscall CMina::OnShow(unsigned char)",
+            "demangled_name": "public: virtual void __thiscall CMina::OnShow(bool)",
             "virtual_address": "4286352"
           },
           "address": "17"
@@ -28774,11 +27796,11 @@
           "address": "0"
         },
         {
-          "name": "?OnShow@CMovieView@@UAEXE@Z",
+          "name": "?OnShow@CMovieView@@UAEX_N@Z",
           "size": "30",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: virtual void __thiscall CMovieView::OnShow(unsigned char)",
+            "demangled_name": "public: virtual void __thiscall CMovieView::OnShow(bool)",
             "virtual_address": "4335680"
           },
           "address": "54"
@@ -29253,6 +28275,149 @@
       }
     },
     {
+      "name": "bulanci/CNumEdit",
+      "measures": {
+        "fuzzy_match_percent": 100.0,
+        "total_code": "659",
+        "matched_code": "659",
+        "matched_code_percent": 100.0,
+        "matched_data_percent": 100.0,
+        "total_functions": 11,
+        "matched_functions": 11,
+        "matched_functions_percent": 100.0,
+        "complete_code": "659",
+        "complete_code_percent": 100.0,
+        "complete_data_percent": 100.0,
+        "total_units": 1,
+        "complete_units": 1
+      },
+      "sections": [
+        {
+          "name": ".text",
+          "size": "659",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        }
+      ],
+      "functions": [
+        {
+          "name": "?SaveViewData@CNumEdit@@UAEXPAX@Z",
+          "size": "15",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CNumEdit::SaveViewData(void *)",
+            "virtual_address": "4207008"
+          },
+          "address": "0"
+        },
+        {
+          "name": "?CanLoseFocus@CNumEdit@@UAE_NH@Z",
+          "size": "55",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual bool __thiscall CNumEdit::CanLoseFocus(int)",
+            "virtual_address": "4212048"
+          },
+          "address": "15"
+        },
+        {
+          "name": "?AcceptText@CNumEdit@@UAE_NVCDsString@@@Z",
+          "size": "103",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual bool __thiscall CNumEdit::AcceptText(class CDsString)",
+            "virtual_address": "4219536"
+          },
+          "address": "70"
+        },
+        {
+          "name": "?GetObjectClassTable@CNumEdit@@UAEPAUClassRegEntry@@XZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CNumEdit::GetObjectClassTable(void)",
+            "virtual_address": "4220752"
+          },
+          "address": "173"
+        },
+        {
+          "name": "?SetValue@CNumEdit@@QAEXH@Z",
+          "size": "141",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CNumEdit::SetValue(int)",
+            "virtual_address": "4223520"
+          },
+          "address": "179"
+        },
+        {
+          "name": "?CreateObject@CNumEdit@@SAPAXXZ",
+          "size": "123",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void * __cdecl CNumEdit::CreateObject(void)",
+            "virtual_address": "4223968"
+          },
+          "address": "320"
+        },
+        {
+          "name": "??0CNumEdit@@QAE@UViewRect@@HHHI@Z",
+          "size": "135",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CNumEdit::CNumEdit(struct ViewRect, int, int, int, unsigned int)",
+            "virtual_address": "4226384"
+          },
+          "address": "443"
+        },
+        {
+          "name": "?OnChar@CNumEdit@@UAE_NE@Z",
+          "size": "28",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual bool __thiscall CNumEdit::OnChar(unsigned char)",
+            "virtual_address": "4226528"
+          },
+          "address": "578"
+        },
+        {
+          "name": "?LoadViewData@CNumEdit@@UAEXPBX@Z",
+          "size": "15",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CNumEdit::LoadViewData(void const *)",
+            "virtual_address": "4226560"
+          },
+          "address": "606"
+        },
+        {
+          "name": "??__E?classInfo@CNumEdit@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4698816"
+          },
+          "address": "621"
+        },
+        {
+          "name": "??__F?classInfo@CNumEdit@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "1",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4710192"
+          },
+          "address": "658"
+        }
+      ],
+      "metadata": {
+        "complete": true,
+        "source_path": "src/bulanci/CNumEdit.cpp",
+        "progress_categories": [
+          "Game code"
+        ]
+      }
+    },
+    {
       "name": "bulanci/CObstacle",
       "measures": {
         "fuzzy_match_percent": 100.0,
@@ -29461,11 +28626,11 @@
           "address": "741"
         },
         {
-          "name": "?OnShow@CPanel@@UAEXE@Z",
+          "name": "?OnShow@CPanel@@UAEX_N@Z",
           "size": "121",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: virtual void __thiscall CPanel::OnShow(unsigned char)",
+            "demangled_name": "public: virtual void __thiscall CPanel::OnShow(bool)",
             "virtual_address": "4355648"
           },
           "address": "839"
@@ -30205,6 +29370,278 @@
       "metadata": {
         "complete": true,
         "source_path": "src/bulanci/CProgressBar.cpp",
+        "progress_categories": [
+          "Game code"
+        ]
+      }
+    },
+    {
+      "name": "bulanci/CRadio",
+      "measures": {
+        "fuzzy_match_percent": 100.0,
+        "total_code": "1714",
+        "matched_code": "1714",
+        "matched_code_percent": 100.0,
+        "total_data": "24",
+        "matched_data": "24",
+        "matched_data_percent": 100.0,
+        "total_functions": 23,
+        "matched_functions": 23,
+        "matched_functions_percent": 100.0,
+        "complete_code": "1714",
+        "complete_code_percent": 100.0,
+        "complete_data": "24",
+        "complete_data_percent": 100.0,
+        "total_units": 1,
+        "complete_units": 1
+      },
+      "sections": [
+        {
+          "name": ".data",
+          "size": "24",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        },
+        {
+          "name": ".text",
+          "size": "1714",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        }
+      ],
+      "functions": [
+        {
+          "name": "?OnMouseDown@CRadio@@UAEXPBUPoint@IDSImage@@G@Z",
+          "size": "89",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CRadio::OnMouseDown(struct IDSImage::Point const *, unsigned short)",
+            "virtual_address": "4206512"
+          },
+          "address": "0"
+        },
+        {
+          "name": "?GetViewDataSize@CRadio@@UAEIXZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual unsigned int __thiscall CRadio::GetViewDataSize(void)",
+            "virtual_address": "4206608"
+          },
+          "address": "89"
+        },
+        {
+          "name": "?OnMouseLeave@CRadio@@UAEXPBUPoint@IDSImage@@@Z",
+          "size": "18",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CRadio::OnMouseLeave(struct IDSImage::Point const *)",
+            "virtual_address": "4206624"
+          },
+          "address": "95"
+        },
+        {
+          "name": "?SetSelected@CRadio@@QAEXE@Z",
+          "size": "68",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CRadio::SetSelected(unsigned char)",
+            "virtual_address": "4209856"
+          },
+          "address": "113"
+        },
+        {
+          "name": "?LoadViewData@CRadio@@UAEXPBX@Z",
+          "size": "16",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CRadio::LoadViewData(void const *)",
+            "virtual_address": "4209936"
+          },
+          "address": "181"
+        },
+        {
+          "name": "?SetItemEnabled@CRadio@@QAEXH_N@Z",
+          "size": "50",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CRadio::SetItemEnabled(int, bool)",
+            "virtual_address": "4209952"
+          },
+          "address": "197"
+        },
+        {
+          "name": "?OnMouseUp@CRadio@@UAEXPBUPoint@IDSImage@@G@Z",
+          "size": "63",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CRadio::OnMouseUp(struct IDSImage::Point const *, unsigned short)",
+            "virtual_address": "4215360"
+          },
+          "address": "247"
+        },
+        {
+          "name": "?HitTestRowAtPoint@CRadio@@QAEEPBUPoint@IDSImage@@@Z",
+          "size": "83",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: unsigned char __thiscall CRadio::HitTestRowAtPoint(struct IDSImage::Point const *)",
+            "virtual_address": "4215424"
+          },
+          "address": "310"
+        },
+        {
+          "name": "?UpdateHover@CRadio@@QAEXPBUPoint@IDSImage@@@Z",
+          "size": "38",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CRadio::UpdateHover(struct IDSImage::Point const *)",
+            "virtual_address": "4221472"
+          },
+          "address": "393"
+        },
+        {
+          "name": "??0CRadio@@QAE@XZ",
+          "size": "159",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CRadio::CRadio(void)",
+            "virtual_address": "4223744"
+          },
+          "address": "431"
+        },
+        {
+          "name": "?GetObjectClassTable@CRadio@@UAEPAUClassRegEntry@@XZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CRadio::GetObjectClassTable(void)",
+            "virtual_address": "4223904"
+          },
+          "address": "590"
+        },
+        {
+          "name": "??_ECRadio@@WBI@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CRadio::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4223920"
+          },
+          "address": "596"
+        },
+        {
+          "name": "??_ECRadio@@W3AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CRadio::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4223936"
+          },
+          "address": "604"
+        },
+        {
+          "name": "??_ECRadio@@WBA@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CRadio::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4223952"
+          },
+          "address": "612"
+        },
+        {
+          "name": "??1CRadio@@UAE@XZ",
+          "size": "234",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual __thiscall CRadio::~CRadio(void)",
+            "virtual_address": "4224256"
+          },
+          "address": "620"
+        },
+        {
+          "name": "?AddOption@CRadio@@QAEXVCDsString@@I@Z",
+          "size": "263",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CRadio::AddOption(class CDsString, unsigned int)",
+            "virtual_address": "4224496"
+          },
+          "address": "854"
+        },
+        {
+          "name": "?OnMouseMove@CRadio@@UAEXPBUPoint@IDSImage@@@Z",
+          "size": "5",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CRadio::OnMouseMove(struct IDSImage::Point const *)",
+            "virtual_address": "4224768"
+          },
+          "address": "1117"
+        },
+        {
+          "name": "?CreateObject@CRadio@@SAPAXXZ",
+          "size": "103",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void * __cdecl CRadio::CreateObject(void)",
+            "virtual_address": "4226752"
+          },
+          "address": "1122"
+        },
+        {
+          "name": "??_GCRadio@@UAEPAXI@Z",
+          "size": "30",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void * __thiscall CRadio::`scalar deleting destructor'(unsigned int)",
+            "virtual_address": "4226864"
+          },
+          "address": "1225"
+        },
+        {
+          "name": "??0CRadio@@QAE@UPoint@IDSImage@@@Z",
+          "size": "409",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CRadio::CRadio(struct IDSImage::Point)",
+            "virtual_address": "4228416"
+          },
+          "address": "1255"
+        },
+        {
+          "name": "?SaveViewData@CRadio@@UAEXPAX@Z",
+          "size": "12",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CRadio::SaveViewData(void *)",
+            "virtual_address": "4237824"
+          },
+          "address": "1664"
+        },
+        {
+          "name": "??__E?classInfo@CRadio@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4698240"
+          },
+          "address": "1676"
+        },
+        {
+          "name": "??__F?classInfo@CRadio@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "1",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4710000"
+          },
+          "address": "1713"
+        }
+      ],
+      "metadata": {
+        "complete": true,
+        "source_path": "src/bulanci/CRadio.cpp",
         "progress_categories": [
           "Game code"
         ]
@@ -31067,6 +30504,595 @@
       "metadata": {
         "complete": true,
         "source_path": "src/bulanci/CScrollBar.cpp",
+        "progress_categories": [
+          "Game code"
+        ]
+      }
+    },
+    {
+      "name": "bulanci/CScroller",
+      "measures": {
+        "fuzzy_match_percent": 100.0,
+        "total_code": "4633",
+        "matched_code": "4633",
+        "matched_code_percent": 100.0,
+        "matched_data_percent": 100.0,
+        "total_functions": 56,
+        "matched_functions": 56,
+        "matched_functions_percent": 100.0,
+        "complete_code": "4633",
+        "complete_code_percent": 100.0,
+        "complete_data_percent": 100.0,
+        "total_units": 1,
+        "complete_units": 1
+      },
+      "sections": [
+        {
+          "name": ".text",
+          "size": "4633",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        }
+      ],
+      "functions": [
+        {
+          "name": "??1CScroller@@UAE@XZ",
+          "size": "90",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual __thiscall CScroller::~CScroller(void)",
+            "virtual_address": "4206112"
+          },
+          "address": "0"
+        },
+        {
+          "name": "?OnTimer@CScroller@@UAEXI@Z",
+          "size": "38",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CScroller::OnTimer(unsigned int)",
+            "virtual_address": "4206880"
+          },
+          "address": "90"
+        },
+        {
+          "name": "??0CScroller@@QAE@XZ",
+          "size": "153",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CScroller::CScroller(void)",
+            "virtual_address": "4207568"
+          },
+          "address": "128"
+        },
+        {
+          "name": "?GetObjectClassTable@CScroller@@UAEPAUClassRegEntry@@XZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CScroller::GetObjectClassTable(void)",
+            "virtual_address": "4207728"
+          },
+          "address": "281"
+        },
+        {
+          "name": "??_ECScroller@@W3AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CScroller::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4207744"
+          },
+          "address": "287"
+        },
+        {
+          "name": "??_ECScroller@@WGI@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CScroller::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4207760"
+          },
+          "address": "295"
+        },
+        {
+          "name": "??_ECScroller@@WBA@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CScroller::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4207792"
+          },
+          "address": "303"
+        },
+        {
+          "name": "??_ECScroller@@WBI@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CScroller::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4207808"
+          },
+          "address": "311"
+        },
+        {
+          "name": "??_GCScroller@@UAEPAXI@Z",
+          "size": "30",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void * __thiscall CScroller::`scalar deleting destructor'(unsigned int)",
+            "virtual_address": "4207840"
+          },
+          "address": "319"
+        },
+        {
+          "name": "?ResetScrollSchedulerSlot@CScroller@@QAEXXZ",
+          "size": "54",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CScroller::ResetScrollSchedulerSlot(void)",
+            "virtual_address": "4210880"
+          },
+          "address": "349"
+        },
+        {
+          "name": "?GetScrollbarThickness@CScroller@@QAEHXZ",
+          "size": "16",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: int __thiscall CScroller::GetScrollbarThickness(void)",
+            "virtual_address": "4210944"
+          },
+          "address": "403"
+        },
+        {
+          "name": "?OnEvent@CScroller@@UAEXGII@Z",
+          "size": "101",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CScroller::OnEvent(unsigned short, unsigned int, unsigned int)",
+            "virtual_address": "4210960"
+          },
+          "address": "419"
+        },
+        {
+          "name": "?GetContentRect@CScroller@@QAEXPAVCDSRect@@@Z",
+          "size": "85",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CScroller::GetContentRect(class CDSRect *)",
+            "virtual_address": "4211072"
+          },
+          "address": "520"
+        },
+        {
+          "name": "?GetContentAreaSize@CListViewer@@QAEXPAUContentSize@1@@Z",
+          "size": "82",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CListViewer::GetContentAreaSize(struct CListViewer::ContentSize *)",
+            "virtual_address": "4211168"
+          },
+          "address": "605"
+        },
+        {
+          "name": "?GetVisibleRect@CListViewer@@QAEXPAVCDSRect@@@Z",
+          "size": "73",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CListViewer::GetVisibleRect(class CDSRect *)",
+            "virtual_address": "4211264"
+          },
+          "address": "687"
+        },
+        {
+          "name": "?GetItemRect@CListViewer@@QAEXHPAUtagRECT@@@Z",
+          "size": "136",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CListViewer::GetItemRect(int, struct tagRECT *)",
+            "virtual_address": "4211344"
+          },
+          "address": "760"
+        },
+        {
+          "name": "?InvalidateItem@CListViewer@@QAEXPAVCItemInfo@@@Z",
+          "size": "106",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CListViewer::InvalidateItem(class CItemInfo *)",
+            "virtual_address": "4211488"
+          },
+          "address": "896"
+        },
+        {
+          "name": "?UpdateContentSize@CListViewer@@QAEXABUtagRECT@@@Z",
+          "size": "339",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CListViewer::UpdateContentSize(struct tagRECT const &)",
+            "virtual_address": "4211600"
+          },
+          "address": "1002"
+        },
+        {
+          "name": "?MapPointToContent@CListViewer@@QAEXPAUPoint@IDSImage@@PBU23@@Z",
+          "size": "52",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CListViewer::MapPointToContent(struct IDSImage::Point *, struct IDSImage::Point const *)",
+            "virtual_address": "4211952"
+          },
+          "address": "1341"
+        },
+        {
+          "name": "?CreateObject@CScroller@@SAPAXXZ",
+          "size": "103",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void * __cdecl CScroller::CreateObject(void)",
+            "virtual_address": "4213728"
+          },
+          "address": "1393"
+        },
+        {
+          "name": "?GetOwner@CScroller@@WGE@AEPAVCDSObject@@XZ",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual class CDSObject * __thiscall CScroller::GetOwner(void)",
+            "virtual_address": "4214240"
+          },
+          "address": "1496"
+        },
+        {
+          "name": "?SetScrollbarValues@CListViewer@@QAEXHH@Z",
+          "size": "51",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CListViewer::SetScrollbarValues(int, int)",
+            "virtual_address": "4217072"
+          },
+          "address": "1504"
+        },
+        {
+          "name": "?OnKeyDown@CScroller@@UAE_NE_N@Z",
+          "size": "62",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual bool __thiscall CScroller::OnKeyDown(unsigned char, bool)",
+            "virtual_address": "4217136"
+          },
+          "address": "1555"
+        },
+        {
+          "name": "?UpdateScrollbars@CScroller@@IAEXABUtagRECT@@@Z",
+          "size": "377",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "protected: void __thiscall CScroller::UpdateScrollbars(struct tagRECT const &)",
+            "virtual_address": "4217200"
+          },
+          "address": "1617"
+        },
+        {
+          "name": "?SetBounds@CScroller@@UAEXPAVCDSRect@@@Z",
+          "size": "28",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CScroller::SetBounds(class CDSRect *)",
+            "virtual_address": "4217584"
+          },
+          "address": "1994"
+        },
+        {
+          "name": "?SetItemSize@CListViewer@@QAEXHH@Z",
+          "size": "32",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CListViewer::SetItemSize(int, int)",
+            "virtual_address": "4217616"
+          },
+          "address": "2022"
+        },
+        {
+          "name": "?HitTestItem@CListViewer@@QAEPAVCItemInfo@@HH@Z",
+          "size": "133",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: class CItemInfo * __thiscall CListViewer::HitTestItem(int, int)",
+            "virtual_address": "4217648"
+          },
+          "address": "2054"
+        },
+        {
+          "name": "?ReindexItemsFrom@CListViewer@@QAEXH@Z",
+          "size": "39",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CListViewer::ReindexItemsFrom(int)",
+            "virtual_address": "4217792"
+          },
+          "address": "2187"
+        },
+        {
+          "name": "?ClearSelectedItems@CListViewer@@QAEXXZ",
+          "size": "74",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CListViewer::ClearSelectedItems(void)",
+            "virtual_address": "4217840"
+          },
+          "address": "2226"
+        },
+        {
+          "name": "?ClearContent@CListViewer@@QAEXXZ",
+          "size": "87",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CListViewer::ClearContent(void)",
+            "virtual_address": "4217920"
+          },
+          "address": "2300"
+        },
+        {
+          "name": "?ScrollToItem@CListViewer@@QAE_NH@Z",
+          "size": "297",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: bool __thiscall CListViewer::ScrollToItem(int)",
+            "virtual_address": "4218016"
+          },
+          "address": "2387"
+        },
+        {
+          "name": "?SetBounds@CListViewer@@UAEXPAVCDSRect@@@Z",
+          "size": "27",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CListViewer::SetBounds(class CDSRect *)",
+            "virtual_address": "4218320"
+          },
+          "address": "2684"
+        },
+        {
+          "name": "?FirstVisibleItem@CListViewer@@QAEPAVCItemInfo@@XZ",
+          "size": "20",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: class CItemInfo * __thiscall CListViewer::FirstVisibleItem(void)",
+            "virtual_address": "4218352"
+          },
+          "address": "2711"
+        },
+        {
+          "name": "?NextVisibleItem@CListViewer@@QAEPAVCItemInfo@@PBV2@@Z",
+          "size": "142",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: class CItemInfo * __thiscall CListViewer::NextVisibleItem(class CItemInfo const *)",
+            "virtual_address": "4218384"
+          },
+          "address": "2731"
+        },
+        {
+          "name": "?OnKeyUp@CScroller@@UAE_NE_N@Z",
+          "size": "62",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual bool __thiscall CScroller::OnKeyUp(unsigned char, bool)",
+            "virtual_address": "4222144"
+          },
+          "address": "2873"
+        },
+        {
+          "name": "?InsertItemAt@CListViewer@@QAEXPAVCItemInfo@@H@Z",
+          "size": "79",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CListViewer::InsertItemAt(class CItemInfo *, int)",
+            "virtual_address": "4224784"
+          },
+          "address": "2935"
+        },
+        {
+          "name": "??0CListViewer@@QAE@XZ",
+          "size": "113",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CListViewer::CListViewer(void)",
+            "virtual_address": "4226896"
+          },
+          "address": "3014"
+        },
+        {
+          "name": "?GetObjectClassTable@CListViewer@@UAEPAUClassRegEntry@@XZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CListViewer::GetObjectClassTable(void)",
+            "virtual_address": "4227024"
+          },
+          "address": "3127"
+        },
+        {
+          "name": "??_ECListViewer@@WGI@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CListViewer::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4227040"
+          },
+          "address": "3133"
+        },
+        {
+          "name": "??_ECListViewer@@WBA@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CListViewer::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4227056"
+          },
+          "address": "3141"
+        },
+        {
+          "name": "??_ECListViewer@@WBI@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CListViewer::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4227072"
+          },
+          "address": "3149"
+        },
+        {
+          "name": "??_ECListViewer@@W3AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CListViewer::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4227088"
+          },
+          "address": "3157"
+        },
+        {
+          "name": "??1CListViewer@@UAE@XZ",
+          "size": "169",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual __thiscall CListViewer::~CListViewer(void)",
+            "virtual_address": "4227104"
+          },
+          "address": "3165"
+        },
+        {
+          "name": "?SetItemSelected@CListViewer@@QAEXHE@Z",
+          "size": "200",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CListViewer::SetItemSelected(int, unsigned char)",
+            "virtual_address": "4227280"
+          },
+          "address": "3334"
+        },
+        {
+          "name": "?OnMouseDown@CListViewer@@UAEXPBUPoint@IDSImage@@G@Z",
+          "size": "96",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void __thiscall CListViewer::OnMouseDown(struct IDSImage::Point const *, unsigned short)",
+            "virtual_address": "4227488"
+          },
+          "address": "3534"
+        },
+        {
+          "name": "?CreateObject@CListViewer@@SAPAXXZ",
+          "size": "103",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void * __cdecl CListViewer::CreateObject(void)",
+            "virtual_address": "4227776"
+          },
+          "address": "3630"
+        },
+        {
+          "name": "??_GCListViewer@@UAEPAXI@Z",
+          "size": "30",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void * __thiscall CListViewer::`scalar deleting destructor'(unsigned int)",
+            "virtual_address": "4227888"
+          },
+          "address": "3733"
+        },
+        {
+          "name": "??0CScroller@@QAE@UViewRect@@@Z",
+          "size": "562",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CScroller::CScroller(struct ViewRect)",
+            "virtual_address": "4229568"
+          },
+          "address": "3763"
+        },
+        {
+          "name": "??0CListViewer@@QAE@UViewRect@@UPoint@IDSImage@@I@Z",
+          "size": "186",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CListViewer::CListViewer(struct ViewRect, struct IDSImage::Point, unsigned int)",
+            "virtual_address": "4230144"
+          },
+          "address": "4325"
+        },
+        {
+          "name": "?ReleaseObject@CScroller@@WGI@AEXXZ",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void __thiscall CScroller::ReleaseObject(void)",
+            "virtual_address": "4336032"
+          },
+          "address": "4511"
+        },
+        {
+          "name": "??__E?classInfo@CScroller@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4698432"
+          },
+          "address": "4519"
+        },
+        {
+          "name": "??__E?updatedLink@CScroller@@0UCDSInterfaceLink@@A@@YAXXZ",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4698480"
+          },
+          "address": "4556"
+        },
+        {
+          "name": "??__E?classInfo@CListViewer@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4698528"
+          },
+          "address": "4593"
+        },
+        {
+          "name": "??__F?classInfo@CScroller@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "1",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4710064"
+          },
+          "address": "4630"
+        },
+        {
+          "name": "??__F?updatedLink@CScroller@@0UCDSInterfaceLink@@A@@YAXXZ",
+          "size": "1",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4710080"
+          },
+          "address": "4631"
+        },
+        {
+          "name": "??__F?classInfo@CListViewer@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "1",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4710096"
+          },
+          "address": "4632"
+        }
+      ],
+      "metadata": {
+        "complete": true,
+        "source_path": "src/bulanci/CScroller.cpp",
         "progress_categories": [
           "Game code"
         ]
@@ -32410,6 +32436,198 @@
       }
     },
     {
+      "name": "bulanci/CStaticText",
+      "measures": {
+        "fuzzy_match_percent": 100.0,
+        "total_code": "1409",
+        "matched_code": "1409",
+        "matched_code_percent": 100.0,
+        "total_data": "16",
+        "matched_data": "16",
+        "matched_data_percent": 100.0,
+        "total_functions": 15,
+        "matched_functions": 15,
+        "matched_functions_percent": 100.0,
+        "complete_code": "1409",
+        "complete_code_percent": 100.0,
+        "complete_data": "16",
+        "complete_data_percent": 100.0,
+        "total_units": 1,
+        "complete_units": 1
+      },
+      "sections": [
+        {
+          "name": ".data",
+          "size": "16",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        },
+        {
+          "name": ".text",
+          "size": "1409",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        }
+      ],
+      "functions": [
+        {
+          "name": "?SetColors@CStaticText@@QAEXPAIH@Z",
+          "size": "35",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CStaticText::SetColors(unsigned int *, int)",
+            "virtual_address": "4206656"
+          },
+          "address": "0"
+        },
+        {
+          "name": "??0CStaticText@@QAE@XZ",
+          "size": "83",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CStaticText::CStaticText(void)",
+            "virtual_address": "4213008"
+          },
+          "address": "35"
+        },
+        {
+          "name": "?GetObjectClassTable@CStaticText@@UAEPAUClassRegEntry@@XZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CStaticText::GetObjectClassTable(void)",
+            "virtual_address": "4213104"
+          },
+          "address": "118"
+        },
+        {
+          "name": "??_ECStaticText@@W3AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CStaticText::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4213120"
+          },
+          "address": "124"
+        },
+        {
+          "name": "??_ECStaticText@@WBA@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CStaticText::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4213136"
+          },
+          "address": "132"
+        },
+        {
+          "name": "??_ECStaticText@@WBI@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CStaticText::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4213152"
+          },
+          "address": "140"
+        },
+        {
+          "name": "??1CStaticText@@UAE@XZ",
+          "size": "144",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual __thiscall CStaticText::~CStaticText(void)",
+            "virtual_address": "4215520"
+          },
+          "address": "148"
+        },
+        {
+          "name": "?SetLabel@CStaticText@@QAEXVCDsString@@@Z",
+          "size": "202",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CStaticText::SetLabel(class CDsString)",
+            "virtual_address": "4215664"
+          },
+          "address": "292"
+        },
+        {
+          "name": "?SetLayout@CStaticText@@QAEXHH@Z",
+          "size": "129",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: void __thiscall CStaticText::SetLayout(int, int)",
+            "virtual_address": "4215872"
+          },
+          "address": "494"
+        },
+        {
+          "name": "?CreateObject@CStaticText@@SAPAXXZ",
+          "size": "103",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void * __cdecl CStaticText::CreateObject(void)",
+            "virtual_address": "4219984"
+          },
+          "address": "623"
+        },
+        {
+          "name": "??_GCStaticText@@UAEPAXI@Z",
+          "size": "30",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void * __thiscall CStaticText::`scalar deleting destructor'(unsigned int)",
+            "virtual_address": "4220096"
+          },
+          "address": "726"
+        },
+        {
+          "name": "??0CStaticText@@QAE@UPoint@IDSImage@@VCDsString@@II@Z",
+          "size": "330",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CStaticText::CStaticText(struct IDSImage::Point, class CDsString, unsigned int, unsigned int)",
+            "virtual_address": "4221520"
+          },
+          "address": "756"
+        },
+        {
+          "name": "??0CStaticText@@QAE@UViewRect@@VCDsString@@HHI@Z",
+          "size": "285",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CStaticText::CStaticText(struct ViewRect, class CDsString, int, int, unsigned int)",
+            "virtual_address": "4221856"
+          },
+          "address": "1086"
+        },
+        {
+          "name": "??__E?classInfo@CStaticText@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4698288"
+          },
+          "address": "1371"
+        },
+        {
+          "name": "??__F?classInfo@CStaticText@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "1",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4710016"
+          },
+          "address": "1408"
+        }
+      ],
+      "metadata": {
+        "complete": true,
+        "source_path": "src/bulanci/CStaticText.cpp",
+        "progress_categories": [
+          "Game code"
+        ]
+      }
+    },
+    {
       "name": "bulanci/CSwitch",
       "measures": {
         "fuzzy_match_percent": 100.0,
@@ -33268,6 +33486,159 @@
       "metadata": {
         "complete": true,
         "source_path": "src/bulanci/CWeapon.cpp",
+        "progress_categories": [
+          "Game code"
+        ]
+      }
+    },
+    {
+      "name": "bulanci/CWindow",
+      "measures": {
+        "fuzzy_match_percent": 100.0,
+        "total_code": "665",
+        "matched_code": "665",
+        "matched_code_percent": 100.0,
+        "matched_data_percent": 100.0,
+        "total_functions": 12,
+        "matched_functions": 12,
+        "matched_functions_percent": 100.0,
+        "complete_code": "665",
+        "complete_code_percent": 100.0,
+        "complete_data_percent": 100.0,
+        "total_units": 1,
+        "complete_units": 1
+      },
+      "sections": [
+        {
+          "name": ".text",
+          "size": "665",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {}
+        }
+      ],
+      "functions": [
+        {
+          "name": "??1CWindow@@UAE@XZ",
+          "size": "94",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual __thiscall CWindow::~CWindow(void)",
+            "virtual_address": "4200720"
+          },
+          "address": "0"
+        },
+        {
+          "name": "?OnKeyDown@CWindow@@UAE_NE_N@Z",
+          "size": "209",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual bool __thiscall CWindow::OnKeyDown(unsigned char, bool)",
+            "virtual_address": "4210016"
+          },
+          "address": "94"
+        },
+        {
+          "name": "?GetObjectClassTable@CWindow@@UAEPAUClassRegEntry@@XZ",
+          "size": "6",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual struct ClassRegEntry * __thiscall CWindow::GetObjectClassTable(void)",
+            "virtual_address": "4213168"
+          },
+          "address": "303"
+        },
+        {
+          "name": "??0CWindow@@QAE@UViewRect@@_N@Z",
+          "size": "94",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: __thiscall CWindow::CWindow(struct ViewRect, bool)",
+            "virtual_address": "4216160"
+          },
+          "address": "309"
+        },
+        {
+          "name": "?Create@CWindow@@SAPAXXZ",
+          "size": "141",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: static void * __cdecl CWindow::Create(void)",
+            "virtual_address": "4220128"
+          },
+          "address": "403"
+        },
+        {
+          "name": "??_ECWindow@@WBI@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CWindow::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4242448"
+          },
+          "address": "544"
+        },
+        {
+          "name": "??_ECWindow@@WBA@AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CWindow::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4242976"
+          },
+          "address": "552"
+        },
+        {
+          "name": "??_ECWindow@@W3AEPAXI@Z",
+          "size": "8",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "[thunk]: public: virtual void * __thiscall CWindow::`vector deleting destructor'(unsigned int)",
+            "virtual_address": "4244800"
+          },
+          "address": "560"
+        },
+        {
+          "name": "??_GCWindow@@UAEPAXI@Z",
+          "size": "30",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: virtual void * __thiscall CWindow::`scalar deleting destructor'(unsigned int)",
+            "virtual_address": "4256032"
+          },
+          "address": "568"
+        },
+        {
+          "name": "?FocusSibling@CWindow@@QAE_N_N@Z",
+          "size": "29",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "demangled_name": "public: bool __thiscall CWindow::FocusSibling(bool)",
+            "virtual_address": "4377808"
+          },
+          "address": "598"
+        },
+        {
+          "name": "??__E?classInfo@CWindow@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "37",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4698336"
+          },
+          "address": "627"
+        },
+        {
+          "name": "??__F?classInfo@CWindow@@2UClassRegEntry@@A@@YAXXZ",
+          "size": "1",
+          "fuzzy_match_percent": 100.0,
+          "metadata": {
+            "virtual_address": "4710032"
+          },
+          "address": "664"
+        }
+      ],
+      "metadata": {
+        "complete": true,
+        "source_path": "src/bulanci/CWindow.cpp",
         "progress_categories": [
           "Game code"
         ]
@@ -34155,11 +34526,11 @@
           "address": "0"
         },
         {
-          "name": "?SendEvent@IDSEventHandler@@QAE_NGGII@Z",
+          "name": "?SendEvent@IDSEventHandler@@QAE_NW4Category@CDSEventRecord@@GII@Z",
           "size": "76",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: bool __thiscall IDSEventHandler::SendEvent(unsigned short, unsigned short, unsigned int, unsigned int)",
+            "demangled_name": "public: bool __thiscall IDSEventHandler::SendEvent(enum CDSEventRecord::Category, unsigned short, unsigned int, unsigned int)",
             "virtual_address": "4385856"
           },
           "address": "6"
@@ -34175,21 +34546,21 @@
           "address": "82"
         },
         {
-          "name": "?SendEventIfPresent@IDSEventHandler@@SA_NPAV1@GGII@Z",
+          "name": "?SendEventIfPresent@IDSEventHandler@@SA_NPAV1@W4Category@CDSEventRecord@@GII@Z",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static bool __cdecl IDSEventHandler::SendEventIfPresent(class IDSEventHandler *, unsigned short, unsigned short, unsigned int, unsigned int)",
+            "demangled_name": "public: static bool __cdecl IDSEventHandler::SendEventIfPresent(class IDSEventHandler *, enum CDSEventRecord::Category, unsigned short, unsigned int, unsigned int)",
             "virtual_address": "4385984"
           },
           "address": "116"
         },
         {
-          "name": "?PostEvent@IDSEventHandler@@QAE_NGGII@Z",
+          "name": "?PostEvent@IDSEventHandler@@QAE_NW4Category@CDSEventRecord@@GII@Z",
           "size": "77",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: bool __thiscall IDSEventHandler::PostEvent(unsigned short, unsigned short, unsigned int, unsigned int)",
+            "demangled_name": "public: bool __thiscall IDSEventHandler::PostEvent(enum CDSEventRecord::Category, unsigned short, unsigned int, unsigned int)",
             "virtual_address": "4387728"
           },
           "address": "153"
@@ -34205,11 +34576,11 @@
           "address": "230"
         },
         {
-          "name": "?PostEventIfPresent@IDSEventHandler@@SA_NPAV1@GGII@Z",
+          "name": "?PostEventIfPresent@IDSEventHandler@@SA_NPAV1@W4Category@CDSEventRecord@@GII@Z",
           "size": "37",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static bool __cdecl IDSEventHandler::PostEventIfPresent(class IDSEventHandler *, unsigned short, unsigned short, unsigned int, unsigned int)",
+            "demangled_name": "public: static bool __cdecl IDSEventHandler::PostEventIfPresent(class IDSEventHandler *, enum CDSEventRecord::Category, unsigned short, unsigned int, unsigned int)",
             "virtual_address": "4388240"
           },
           "address": "266"
@@ -36418,7 +36789,7 @@
           "address": "8450"
         },
         {
-          "name": "__ehhandler$?FindLevelByName@CGame@@QAEPAULevel@CBulanciConfigStore@@VCDsString@@@Z",
+          "name": "__ehhandler$?FindLevelByGuid@CGame@@QAEPAULevel@CBulanciConfigStore@@VCDsString@@@Z",
           "size": "27",
           "fuzzy_match_percent": 100.0,
           "metadata": {
@@ -36445,7 +36816,7 @@
           "address": "8555"
         },
         {
-          "name": "__ehhandler$?IndexOf@CLevelNameList@@QBEHVCDsString@@P6AHPBV2@1@Z@Z",
+          "name": "__ehhandler$?IndexOf@CLevelGuidList@@QBEHVCDsString@@P6AHPBV2@1@Z@Z",
           "size": "27",
           "fuzzy_match_percent": 100.0,
           "metadata": {
@@ -36490,7 +36861,7 @@
           "address": "8778"
         },
         {
-          "name": "__ehhandler$?InsertAt@CLevelNameList@@QAEHVCDsString@@H@Z",
+          "name": "__ehhandler$?InsertAt@CLevelGuidList@@QAEHVCDsString@@H@Z",
           "size": "27",
           "fuzzy_match_percent": 100.0,
           "metadata": {
@@ -36499,7 +36870,7 @@
           "address": "8816"
         },
         {
-          "name": "__ehhandler$?Add@CLevelNameList@@QAEHVCDsString@@P6AHPBV2@1@Z_N@Z",
+          "name": "__ehhandler$?Add@CLevelGuidList@@QAEHVCDsString@@P6AHPBV2@1@Z_N@Z",
           "size": "27",
           "fuzzy_match_percent": 100.0,
           "metadata": {
@@ -37012,7 +37383,7 @@
           "address": "12118"
         },
         {
-          "name": "__ehhandler$?OpCreateBitmap@CLevelScript@@SAHPAVCDSScript@@@Z",
+          "name": "__ehhandler$?OpCreateImage@CLevelScript@@SAHPAVCDSScript@@@Z",
           "size": "27",
           "fuzzy_match_percent": 100.0,
           "metadata": {
@@ -37030,7 +37401,7 @@
           "address": "12199"
         },
         {
-          "name": "__ehhandler$?OpSetViewImage@CLevelScript@@SAHPAVCDSScript@@@Z",
+          "name": "__ehhandler$?OpSetImageMask@CLevelScript@@SAHPAVCDSScript@@@Z",
           "size": "27",
           "fuzzy_match_percent": 100.0,
           "metadata": {
@@ -48294,8 +48665,8 @@
         "complete_code_percent": 100.0,
         "complete_data": "29528",
         "complete_data_percent": 100.0,
-        "total_units": 151,
-        "complete_units": 151
+        "total_units": 161,
+        "complete_units": 161
       }
     },
     {
