@@ -64,10 +64,10 @@ extern CDSClassRegistry updatedInterface;
 extern CDSClassRegistry videoSourceInterface;
 
 extern const char* bonusKeySequences[3];
-extern const int machineGunMuzzleOffsets[4][2];
-extern const int pistolMuzzleOffsets[4][2];
-extern const int rocketMuzzleOffsets[4][2];
-extern const int shotgunMuzzleOffsets[4][2];
+extern const POINT machineGunMuzzleOffsets[4];
+extern const POINT pistolMuzzleOffsets[4];
+extern const POINT rocketMuzzleOffsets[4];
+extern const POINT shotgunMuzzleOffsets[4];
 extern const struct _GUID bulanciApplicationGuid;
 extern const wchar_t* appLineBreak;
 extern const wchar_t* emptyAppText;

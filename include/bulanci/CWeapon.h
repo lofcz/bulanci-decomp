@@ -17,9 +17,9 @@ class CWeapon : public CDSObject, public ODSImage {
     CDSImage::RasterRef ammoIcon;
 
     static void SetMuzzlePosition(CGaming::ShotOrigin& muzzle, const CDSView* shooter,
-                                  const int (&offsets)[GameDirection::Count][2], uchar direction) {
-        const int offsetY = offsets[direction][1];
-        const int x = shooter->GetBounds().left + offsets[direction][0];
+                                  const POINT (&offsets)[GameDirection::Count], uchar direction) {
+        const int offsetY = offsets[direction].y;
+        const int x = shooter->GetBounds().left + offsets[direction].x;
         const CDSRect& area = shooter->GetBounds();
         muzzle.x = x;
         muzzle.y = area.top + offsetY;

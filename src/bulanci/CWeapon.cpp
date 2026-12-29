@@ -32,10 +32,10 @@ namespace {
     };
 }
 
-const int pistolMuzzleOffsets[GameDirection::Count][2] = { {-19, 46}, {77, 25}, {17, -11}, {32, 84} };
-const int shotgunMuzzleOffsets[GameDirection::Count][2] = { {-19, 47}, {77, 33}, {18, -11}, {29, 84} };
-const int rocketMuzzleOffsets[GameDirection::Count][2] = { {-25, 40}, {77, 27}, {16, -17}, {26, 84} };
-const int machineGunMuzzleOffsets[GameDirection::Count][2] = { {-19, 44}, {77, 33}, {19, -13}, {28, 88} };
+const POINT pistolMuzzleOffsets[GameDirection::Count] = { {-19, 46}, {77, 25}, {17, -11}, {32, 84} };
+const POINT shotgunMuzzleOffsets[GameDirection::Count] = { {-19, 47}, {77, 33}, {18, -11}, {29, 84} };
+const POINT rocketMuzzleOffsets[GameDirection::Count] = { {-25, 40}, {77, 27}, {16, -17}, {26, 84} };
+const POINT machineGunMuzzleOffsets[GameDirection::Count] = { {-19, 44}, {77, 33}, {19, -13}, {28, 88} };
 
 ClassRegEntry weaponClass(CWeapon::ClassId, &objectClass, CWeapon::CreateObject);
 
