@@ -52,14 +52,21 @@ public:
 		/* 436060 */ void CDSBmpImage_FillBitmapInfoHeader(BITMAPINFOHEADER* out);
 		// !DECL 0x00436060 END
 		// !DECL 0x004360d0 BEGIN
-		/* 4360D0 */ void* GetPaletteBuffer();
+		// 0x436110 obtains the palette base through a direct call.
+		/* 4360D0 */ __declspec(noinline) void* GetPaletteBuffer();
 		// !DECL 0x004360d0 END
 		// !DECL 0x004360f0 BEGIN
 		/* 4360F0 */ void* GetColorPlane();
 		// !DECL 0x004360f0 END
+		// !DECL 0x00436110 BEGIN
+		/* 436110 */ uint* GetPaletteEntry(uint* out, int index);
+		// !DECL 0x00436110 END
 		// !DECL 0x004362f0 BEGIN
 		/* 4362F0 */ uint ComputeAllocationSize();
 		// !DECL 0x004362f0 END
+		// !DECL 0x00436750 BEGIN
+		/* 436750 */ void ClearBufferPointers();
+		// !DECL 0x00436750 END
 		// !DECL 0x00436d50 BEGIN
 		/* 436D50 */ void FreeBuffers();
 		// !DECL 0x00436d50 END

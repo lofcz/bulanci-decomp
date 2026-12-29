@@ -212,12 +212,28 @@ void* CDSImage::Raster::GetColorPlane() {
 }
 // !FUNC 0x004360f0 END
 
+// !FUNC 0x00436110 BEGIN
+/* 436110-436125 00015 */
+uint* CDSImage::Raster::GetPaletteEntry(uint* out, int index) {
+    *out = static_cast<uint*>(GetPaletteBuffer())[index];
+    return out;
+}
+// !FUNC 0x00436110 END
+
 // !FUNC 0x004362f0 BEGIN
 /* 4362F0-43630E 0001E */
 uint CDSImage::Raster::ComputeAllocationSize() {
     return (ComputeBufferSize(0) + 11u) / 12 * 12;
 }
 // !FUNC 0x004362f0 END
+
+// !FUNC 0x00436750 BEGIN
+/* 436750-436759 00009 */
+void CDSImage::Raster::ClearBufferPointers() {
+    pixels = 0;
+    mask = 0;
+}
+// !FUNC 0x00436750 END
 
 // !FUNC 0x00436d50 BEGIN
 /* 436D50-436D87 00037 */
