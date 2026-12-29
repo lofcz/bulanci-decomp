@@ -6,6 +6,7 @@
 #include "CPoem.h"
 #include "ViewRect.h"
 #include "CDSRasterBlit.h"
+#include "GameResource.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -129,7 +130,7 @@ CPoemScroller::CPoemScroller() {
     bounds.SetOrigin(IDSImage::Point(10, 384));
     bounds.SetCorner(215, 550);
     IDSStorage* resources = dsApp->resources;
-    CDSFont* face = resources->GetResourceAs<CDSFont>(CStaticText::DefaultFont);
+    CDSFont* face = resources->GetResourceAs<CDSFont>(GameResource::DefaultFont);
     font.Reset(face);
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Fit;

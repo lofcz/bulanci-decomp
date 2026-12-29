@@ -6,6 +6,7 @@
 #include "CDSStaticTexts.h"
 #include "CSessionItem.h"
 #include "CStaticText.h"
+#include "GameResource.h"
 
 void CSessionList::ClearSessions() {
     listBox->ClearContent();
@@ -25,7 +26,7 @@ void CSessionList::OnBroadcast(ushort event, uint sender, uint data) {
 
 CSessionList::CSessionList() : CWindow(ViewRect(0, 0, 335, 244), true) {
     statusText = new CStaticText(CDSImage::Point(20, 20), gameTexts[GameText::StartingSearch],
-                                 2, CStaticText::ButtonFont);
+                                 2, GameResource::ButtonFont);
     AddChild(statusText, 0);
     listBox = new CListBox(ViewRect(20, 50, 315, 180), 280, CListViewer::ByRow);
     AddChild(listBox, 0);

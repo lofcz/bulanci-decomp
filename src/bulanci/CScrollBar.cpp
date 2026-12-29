@@ -3,27 +3,17 @@
 #include "CDSApp.h"
 #include "_Globals.h"
 #include "CControls.h"
-
-namespace {
-    enum ScrollImage {
-        HorizontalThumbHover = 0x10081, VerticalThumbHover,
-        HorizontalThumb, VerticalThumb,
-        HorizontalThumbPressed, VerticalThumbPressed,
-        DownHover, LeftHover, RightHover, UpHover,
-        DownArrow, LeftArrow, RightArrow, UpArrow,
-        DownPressed, LeftPressed, RightPressed, UpPressed
-    };
-}
+#include "GameResource.h"
 
 uint verticalScrollImages[9] = {
-    UpArrow, UpHover, UpPressed,
-    VerticalThumb, VerticalThumbHover, VerticalThumbPressed,
-    DownArrow, DownHover, DownPressed
+    GameResource::UpArrow, GameResource::UpHover, GameResource::UpPressed,
+    GameResource::VerticalThumb, GameResource::VerticalThumbHover, GameResource::VerticalThumbPressed,
+    GameResource::DownArrow, GameResource::DownHover, GameResource::DownPressed
 };
 uint horizontalScrollImages[9] = {
-    LeftArrow, LeftHover, LeftPressed,
-    HorizontalThumb, HorizontalThumbHover, HorizontalThumbPressed,
-    RightArrow, RightHover, RightPressed
+    GameResource::LeftArrow, GameResource::LeftHover, GameResource::LeftPressed,
+    GameResource::HorizontalThumb, GameResource::HorizontalThumbHover, GameResource::HorizontalThumbPressed,
+    GameResource::RightArrow, GameResource::RightHover, GameResource::RightPressed
 };
 
 CDSObject* CScrollBar::GetOwner() {

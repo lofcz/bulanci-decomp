@@ -6,21 +6,22 @@
 #include "CDSApp.h"
 #include "CDSAudioBank.h"
 #include "CDSAudioPlayer.h"
+#include "GameResource.h"
 #include <string.h>
 
 namespace {
-    enum ControlImage {
-        ButtonHover = 0x1001e, ButtonNormal, ButtonPressed,
-        RadioUncheckedHover = 0x10077, RadioCheckedHover, RadioUnchecked, RadioChecked, RadioPressed
-    };
     const uint NoFill = ~0u;
 }
 
 static uint radioImageKeys[5] = {
-    RadioUnchecked, RadioUncheckedHover, RadioChecked, RadioCheckedHover, RadioPressed
+    GameResource::RadioUnchecked, GameResource::RadioUncheckedHover,
+    GameResource::RadioChecked, GameResource::RadioCheckedHover,
+    GameResource::RadioPressed
 };
-uint defaultFontId = CStaticText::DefaultFont;
-static uint buttonImageKeys[3] = { ButtonNormal, ButtonHover, ButtonPressed };
+uint defaultFontId = GameResource::DefaultFont;
+static uint buttonImageKeys[3] = {
+    GameResource::ButtonNormal, GameResource::ButtonHover, GameResource::ButtonPressed
+};
 const wchar_t* emptyControlText = L"";
 uint defaultTextColors[CStaticText::StyleColorCount] = { 0, ControlColor::Text, 0xadadad, 0x949494 };
 
@@ -503,7 +504,7 @@ CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId,
         ids = buttonImageKeys;
     for (int i = 0; i < ImageCount; ++i)
         images[i].AssignResource(catalog->GetResource(ids[i], 0));
-    font.Reset(catalog->GetResourceAs<CDSFont>(CStaticText::ButtonFont));
+    font.Reset(catalog->GetResourceAs<CDSFont>(GameResource::ButtonFont));
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle;
     style.SetSpacing(1, 0);
@@ -1036,7 +1037,7 @@ void* __cdecl CListBox::Create() {
 
 CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     : CListViewer(bounds, CDSImage::Point(itemWidth, RowHeight), layoutFlags) {
-    font.Reset(dsApp->resources->GetResourceAs<CDSFont>(CStaticText::DefaultFont));
+    font.Reset(dsApp->resources->GetResourceAs<CDSFont>(GameResource::DefaultFont));
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Middle;
     style.SetSpacing(1, 0);
@@ -1318,7 +1319,7 @@ void* __cdecl CNumEdit::CreateObject() {
 }
 
 CNumEdit::CNumEdit(ViewRect rect, int lengthLimit, int lower, int upper, uint charSpacing)
-    : CEdit(rect, lengthLimit, charSpacing, CDSFont::TextStyle::Left, CStaticText::DefaultFont) {
+    : CEdit(rect, lengthLimit, charSpacing, CDSFont::TextStyle::Left, GameResource::DefaultFont) {
     EnableOptions(ValidateOnExit);
     value = minimum = lower;
     maximum = upper;

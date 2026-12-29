@@ -3,6 +3,7 @@
 #include "CGame.h"
 #include "CChatList.h"
 #include "CDSClassRegistry.h"
+#include "GameResource.h"
 
 ClassRegEntry chatEditClass(CChatEdit::ClassId, &editClass, CChatEdit::Allocate);
 
@@ -11,7 +12,7 @@ ClassRegEntry* CChatEdit::GetObjectClassTable() {
 }
 
 CChatEdit::CChatEdit(const RECT& rect, CColorSwitch* selector, CChatList* list, CGame* session)
-    : CEdit(rect, MaxMessageLength, 1, CDSFont::TextStyle::Left, CStaticText::DefaultFont),
+    : CEdit(rect, MaxMessageLength, 1, CDSFont::TextStyle::Left, GameResource::DefaultFont),
       colorSwitch(selector), transcript(list), game(session) {}
 
 bool CChatEdit::OnKeyDown(uchar key, bool systemKey) {
