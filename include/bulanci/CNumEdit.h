@@ -32,7 +32,7 @@ public:
 	/* 4073E0 */ static void* __cdecl CreateObject();
 	// !DECL 0x004073e0 END
 	// !DECL 0x00407de0 BEGIN
-	/* 407DE0 */ virtual bool CDSView_OnChar(ushort character);
+	/* 407DE0 */ virtual bool CDSView_OnChar(uchar character);
 	// !DECL 0x00407de0 END
 	// !DECL 0x00407e00 BEGIN
 	/* 407E00 */ virtual void LoadViewData(const void* data);

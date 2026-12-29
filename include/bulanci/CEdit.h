@@ -81,7 +81,7 @@ public:
 	/* 4078F0 */ virtual bool CDSView_OnKeyDown(uchar key, bool repeat);
 	// !DECL 0x004078f0 END
 	// !DECL 0x00407b40 BEGIN
-	/* 407B40 */ virtual bool CDSView_OnChar(ushort character);
+	/* 407B40 */ virtual bool CDSView_OnChar(uchar character);
 	// !DECL 0x00407b40 END
 	// !DECL 0x00407d20 BEGIN
 	/* 407D20 */ virtual void LoadViewData(const void* data);

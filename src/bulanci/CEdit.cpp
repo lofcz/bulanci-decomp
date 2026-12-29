@@ -262,11 +262,10 @@ bool CEdit::CDSView_OnKeyDown(uchar key, bool repeat) {
 
 // !FUNC 0x00407b40 BEGIN
 /* 407B40-407D1A 001DA */
-bool CEdit::CDSView_OnChar(ushort character) {
-    uchar ch = static_cast<uchar>(character);
-    if (ch < ' ')
+bool CEdit::CDSView_OnChar(uchar character) {
+    if (character < ' ')
         return false;
-    CDsString input = CharacterText(ch);
+    CDsString input = CharacterText(character);
     if (!input.Length())
         return false;
 
