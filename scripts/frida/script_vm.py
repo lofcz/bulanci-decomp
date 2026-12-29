@@ -188,7 +188,7 @@ def stream_cases():
 
 
 def storage_case():
-    """Two signatures with the same key straddle the flags format change."""
+    """Two records with the same key straddle the date for reading the edition code."""
     def text(value):
         data = value.encode("utf-16le")
         return word(len(data) // 2) + data

@@ -180,7 +180,7 @@ void CBulanciConfigStore::ClearLevels() {
 int __cdecl CBulanciConfigStore::CompareLevels(const void* first, const void* second) {
     const Level* left = *static_cast<Level* const*>(first);
     const Level* right = *static_cast<Level* const*>(second);
-    return left->sortOrder - right->sortOrder;
+    return left->version - right->version;
 }
 
 void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
@@ -194,7 +194,7 @@ void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
             Level* level = new Level;
             level->key = info->GetResourceId();
             level->title.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(LevelTitle)));
-            level->sortOrder = script->GetGlobalVar(LevelSortOrder);
+            level->version = script->GetGlobalVar(LevelVersion);
             level->guid.Assign(reinterpret_cast<const wchar_t*>(script->GetGlobalVar(LevelGuid)));
             level->storage.Reset(storage);
             storage->AddRef();

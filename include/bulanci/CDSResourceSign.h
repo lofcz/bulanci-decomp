@@ -14,7 +14,7 @@ class CDSResourceSign : public CDSObject, public IDSStreamable, public IDSResour
     } date;
     CDsString content;
     CDsString copyright;
-    uchar signatureFlags;
+    uchar editionCode;
 
 public:
     DS_DECLARE_CLASS(CDSResourceSign);

@@ -203,15 +203,15 @@ void CDSResourceSign::Serialize(IDSStream* stream) {
     date.Write(stream);
     content.Write(stream);
     copyright.Write(stream);
-    stream->WriteValue(signatureFlags);
+    stream->WriteValue(editionCode);
 }
 
 void CDSResourceSign::Deserialize(IDSStream* stream) {
     date.Read(stream);
     content.Read(stream);
     copyright.Read(stream);
-    CDate flagsIntroduced;
-    flagsIntroduced.SetDate(2002, 3, 13);
-    if (date.Packed() >= flagsIntroduced.Packed())
-        stream->ReadValue(signatureFlags);
+    CDate editionCutoff;
+    editionCutoff.SetDate(2002, 3, 13);
+    if (date.Packed() >= editionCutoff.Packed())
+        stream->ReadValue(editionCode);
 }

@@ -43,7 +43,7 @@ struct CBulanciConfigStore : GamePeer {
 
     struct Level {
         uint key;
-        int sortOrder;
+        int version;
         CDsString title;
         CDSReference<IDSStorage> storage;
         CDsString guid;
@@ -83,7 +83,7 @@ private:
     enum { CurrentVersion = 180 };
     enum DefaultProfile { ArrowKeys, ESDFKeys, IJKLKeys, NumpadKeys, DefaultProfileCount };
     enum { ConfigBufferSize = 4096, ConfigBufferGrowth = 2048 };
-    enum LevelGlobal { LevelTitle, LevelSortOrder, LevelGuid };
+    enum LevelGlobal { LevelTitle, LevelVersion, LevelGuid };
     enum { CzechLanguage = 1 };
 
     static const wchar_t* configValueName;
