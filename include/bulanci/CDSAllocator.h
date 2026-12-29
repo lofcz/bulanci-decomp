@@ -5,6 +5,8 @@
 
 class CDSAllocator {
 public:
+    ~CDSAllocator() {}
+
     // !DECL 0x0042f6f0 BEGIN
     /* 42F6F0 */ void* Allocate(size_t size);
     // !DECL 0x0042f6f0 END
