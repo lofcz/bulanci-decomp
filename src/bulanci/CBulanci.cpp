@@ -78,6 +78,21 @@ void CBulanci::SetCommandLine(const wchar_t*) {
 }
 // !FUNC 0x00401970 END
 
+// !FUNC 0x00401af0 BEGIN
+/* 401AF0-401BD3 000E3 */
+void CBulanci::OpenNetworkSession() {
+    try {
+        menu->CMenu_SetButtonsBright(false);
+        game.OpenNetworkSession();
+        _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(menu), 0x100, 0x80ce, 0, 0);
+    } catch (CDSException* error) {
+        if (HandleException(error) != 20)
+            _Globals::CDSView_PostMessage_NullSafe(static_cast<IDSEventHandler*>(menu), 0x100, 0xc9, 0, 0);
+    }
+    menu->CMenu_SetButtonsBright(true);
+}
+// !FUNC 0x00401af0 END
+
 // !FUNC 0x00401be0 BEGIN
 /* 401BE0-401CF4 00114 */
 bool CBulanci::StartGameAndShowPostMatchScore() {
@@ -168,9 +183,7 @@ void CBulanci::CDSApp_PreCreateHook() {
     if (!GetModuleFileNameW(0, path, 4096))
         CDSApiException::CDSApiException_ThrowFromGetLastError();
     IDSStorage* pack = OpenPackStream(path, true, true);
-    if (resources)
-        resources->Release();
-    resources = pack;
+    resources.Reset(pack);
     AssignResourceIndexSlot(1, reinterpret_cast<CDSObject*>(new CGunMouse));
     settings.BuildLevelResourceTable();
 }
