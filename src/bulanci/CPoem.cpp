@@ -45,6 +45,10 @@ void CPoem::ReleaseObject() {
     ReleaseRef();
 }
 
+// !FUNC 0x00409020 BEGIN
+// VC8 emits the inline IDSResource destructor for base-class unwinding.
+// !FUNC 0x00409020 END
+
 // !FUNC 0x00409100 BEGIN
 void CPoem::Deserialize(IDSStream* stream) {
     text.Read(stream);
