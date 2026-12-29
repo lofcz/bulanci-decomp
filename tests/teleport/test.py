@@ -56,13 +56,18 @@ def capture():
         finished = set()
         events = []
         while True:
-            msg, data = messages.get(timeout=60)
+            try:
+                msg, data = messages.get(timeout=60)
+            except queue.Empty:
+                raise RuntimeError(f'Training stopped before landing. Events: {events}') from None
             if msg['type'] != 'send':
                 raise RuntimeError(msg)
             event = msg['payload']
-            if 'menu' in event:
-                Path('menu.ready').touch()
+            if 'menu' in event or 'arena' in event:
+                Path('menu.ready' if 'menu' in event else 'arena.ready').touch()
                 continue
+            if 'start' in event:
+                Path('started').touch()
             events.append(event)
             if event.get('time') == 65535:
                 finished.add(event['source'])
@@ -111,9 +116,10 @@ def main():
     for image in (leaf.reference_image(), candidate(leaf)):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
+            print('Starting', 'replacement' if runs else 'reference', flush=True)
             (work / 'bulanci.exe').write_bytes(image)
             subprocess.run(['flock', '-o', runtime / 'trace.lock', 'xvfb-run', '-a', '-s',
-                            '-screen 0 1280x1024x16', 'bash', HERE.parent / 'raster/training.sh',
+                            '-screen 0 1280x1024x16', 'bash', HERE / 'training.sh',
                             runtime / 'python.exe', leaf.winpath(Path(__file__))],
                            cwd=work, env=env, check=True)
             runs.append(read_run(work))
@@ -124,9 +130,9 @@ def main():
     # states across animation phases instead of matching wall-clock times.
     for source, label in ((True, 'departure'), (False, 'arrival')):
         matched = set(original[source]).intersection(rebuilt[source])
+        print(label, len(matched), 'identical states')
         if len(matched) < 3 or original[source][-1] != rebuilt[source][-1]:
             raise ValueError(f'Insufficient matching {label} frames or different final image')
-        print(label, len(matched), 'identical states')
     print('Landed at', actual[2][False, 0])
 
 

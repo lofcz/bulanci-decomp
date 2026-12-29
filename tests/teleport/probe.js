@@ -10,6 +10,14 @@ const travel = new NativeFunction(at(0x41db00), 'uint8',
 let ready = false, actor = null, pending = false, capture = null;
 const endpoints = {};
 
+// Give the two training games the same random starting positions. Restrict
+// the seed to the one srand call in CGaming's constructor.
+Interceptor.attach(at(0x4477df), {
+    onEnter(args) {
+        if (this.returnAddress.equals(at(0x420114))) args[0] = ptr(1);
+    }
+});
+
 Interceptor.attach(at(0x424610), {
     onEnter() {
         if (!ready) send({menu: true});
@@ -21,6 +29,15 @@ Interceptor.attach(at(0x424610), {
 Interceptor.attach(at(0x4280f0), {onEnter: install});
 
 function install() {
+    // Loading times vary under Wine. Wait until the local actor is visible.
+    const render = Interceptor.attach(at(0x417640), {
+        onEnter() {
+            if (this.context.ecx.add(0x70).readU8() === 0) {
+                render.detach();
+                send({arena: true});
+            }
+        }
+    });
     Interceptor.attach(at(0x4208c0), {
         onEnter() {
             const p = this.context.ecx;
