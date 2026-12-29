@@ -12,9 +12,7 @@ public:
     enum { ClassId = 6 };
 
     enum Message {
-        BadFileFormat = GameText::InvalidFileFormat,
         CannotGrow = GameText::CannotAddItem,
-        DamagedJpeg = GameText::InvalidJpeg,
         CannotRegister = GameText::RegistrationFailed
     };
 

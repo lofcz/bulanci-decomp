@@ -74,14 +74,14 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
     stream->ReadBytes(&file, sizeof(file));
     if (file.bfType != BitmapSignature)
         CDSSimpleException::CDSSimpleException_Throw(
-            CDSSimpleException::InvalidFormat, CDSSimpleException::BadFileFormat);
+            CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
 
     BITMAPINFO bitmap;
     BITMAPINFOHEADER& info = bitmap.bmiHeader;
     stream->ReadBytes(&info, sizeof(info));
     if (info.biCompression != BI_RGB)
         CDSSimpleException::CDSSimpleException_Throw(
-            CDSSimpleException::InvalidFormat, CDSSimpleException::BadFileFormat);
+            CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
 
     const int type = MapBitCountToFormat(info.biBitCount);
     int colors = info.biClrUsed;
