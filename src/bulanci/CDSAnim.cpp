@@ -118,6 +118,10 @@ void* CDSAnim::CreateObject() {
 }
 // !FUNC 0x00439680 END
 
+// !FUNC 0x0040ad10 BEGIN
+// The implicit IDSAnim destructor destroys its video player.
+// !FUNC 0x0040ad10 END
+
 // !FUNC 0x0040ad20 BEGIN
 // !FUNC 0x0040ad20 END
 
