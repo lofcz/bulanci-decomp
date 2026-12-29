@@ -1,3 +1,4 @@
+#include "CDSAnim.h"
 #include "CDSClassRegistry.h"
 
-CDSClassRegistry animInterfaceType(0x13);
+CDSClassRegistry animInterfaceType(IDSAnim::InterfaceId);
