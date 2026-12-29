@@ -1,20 +1,11 @@
 #include "CLevelScript.h"
 
 // !PROLOGUE BEGIN
-namespace {
-// 0x416a70 binds the game to the level script. Dispatch passes the script
-// itself, the same base that ReadSubExpr uses for the opcode table.
-struct LevelGame {
-    uchar reserved[0x36];
-    uchar isClient;
-    uchar reserved37[0x1dc - 0x37];
-    CDSDirectPlay* session;
-};
+#include "CGame.h"
+#include "CGaming.h"
+#include "CAnim.h"
+#include "CDSRect.h"
 
-const LevelGame* levelGame(CDSScript* script) {
-    return *reinterpret_cast<LevelGame**>(reinterpret_cast<uchar*>(script) + 0x45c);
-}
-}
 extern "C" int (__cdecl *levelOpcodes[58])(CDSScript*);
 // !PROLOGUE END
 
@@ -115,17 +106,30 @@ uchar CLevelScript::CLevelScriptOpExt_SetInsertMode(CDSScript* param_1) { STUB_B
 
 // !FUNC 0x00416b10 BEGIN
 /* 416B10-416B2B 0001B */
-int* CLevelScript::CLevelScriptOpExt_HideView(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpShowView(CDSScript* script) {
+    CDSView* view = reinterpret_cast<CDSView*>(script->ReadSubExpr());
+    if (view)
+        view->Show();
+    return reinterpret_cast<int>(view);
+}
 // !FUNC 0x00416b10 END
 
 // !FUNC 0x00416b30 BEGIN
 /* 416B30-416B4B 0001B */
-int* CLevelScript::CLevelScriptOpExt_ShowView(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpHideView(CDSScript* script) {
+    CDSView* view = reinterpret_cast<CDSView*>(script->ReadSubExpr());
+    if (view)
+        view->Hide();
+    return reinterpret_cast<int>(view);
+}
 // !FUNC 0x00416b30 END
 
 // !FUNC 0x00416b50 BEGIN
 /* 416B50-416B6A 0001A */
-uchar CLevelScript::CLevelScriptOpExt_GetSlot(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpGetSlot(CDSScript* script) {
+    int slot = script->ReadSubExpr();
+    return reinterpret_cast<int>(static_cast<CLevelScript*>(script)->gaming->CGaming_GetObjectAtSlotSafe(static_cast<uchar>(slot)));
+}
 // !FUNC 0x00416b50 END
 
 // !FUNC 0x00416b70 BEGIN
@@ -135,43 +139,73 @@ int CLevelScript::CLevelScriptOpExt_SetAnim(CDSScript* param_1) { STUB_BODY(); r
 
 // !FUNC 0x00416bb0 BEGIN
 /* 416BB0-416BCB 0001B */
-int CLevelScript::CLevelScriptOpExt_AnimResume(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpPauseAnim(CDSScript* script) {
+    CAnim* animation = reinterpret_cast<CAnim*>(script->ReadSubExpr());
+    animation->PauseIfPlaying();
+    return reinterpret_cast<int>(animation);
+}
 // !FUNC 0x00416bb0 END
 
 // !FUNC 0x00416bd0 BEGIN
 /* 416BD0-416BF7 00027 */
-int CLevelScript::CLevelScriptOpExt_SetAnimFrame(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSetAnimStopFrame(CDSScript* script) {
+    CAnim* animation = reinterpret_cast<CAnim*>(script->ReadSubExpr());
+    animation->SetStopFrame(script->ReadSubExpr());
+    return reinterpret_cast<int>(animation);
+}
 // !FUNC 0x00416bd0 END
 
 // !FUNC 0x00416c00 BEGIN
 /* 416C00-416C35 00035 */
-uint CLevelScript::CLevelScriptOpExt_RegisterTimer(CLevelScriptCtx* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpRegisterTimer(CDSScript* script) {
+    uint index = script->ReadSubExpr();
+    uint delayMs = script->ReadSubExpr();
+    uint flags = script->ReadSubExpr();
+    return static_cast<CLevelScript*>(script)->Scheduler_RegisterEventSlot(index, delayMs, flags)->index;
+}
 // !FUNC 0x00416c00 END
 
 // !FUNC 0x00416c40 BEGIN
 /* 416C40-416C62 00022 */
-uint CLevelScript::CLevelScriptOpExt_TimerStop(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpResumeTimer(CDSScript* script) {
+    int index = script->ReadSubExpr();
+    static_cast<CLevelScript*>(script)->Scheduler_ResumeSlot(index, -1);
+    return index;
+}
 // !FUNC 0x00416c40 END
 
 // !FUNC 0x00416c70 BEGIN
 /* 416C70-416C90 00020 */
-uint CLevelScript::CLevelScriptOpExt_TimerStart(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSuspendTimer(CDSScript* script) {
+    int index = script->ReadSubExpr();
+    static_cast<CLevelScript*>(script)->Scheduler_SuspendSlot(index);
+    return index;
+}
 // !FUNC 0x00416c70 END
 
 // !FUNC 0x00416c90 BEGIN
 /* 416C90-416CAC 0001C */
-uint CLevelScript::CLevelScriptOpExt_TimerRelease(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpReleaseTimer(CDSScript* script) {
+    int index = script->ReadSubExpr();
+    static_cast<CLevelScript*>(script)->Scheduler_FreeSlotIfLive(index);
+    return 0;
+}
 // !FUNC 0x00416c90 END
 
 // !FUNC 0x00416cb0 BEGIN
 /* 416CB0-416CD8 00028 */
-uint CLevelScript::CLevelScriptOpExt_TimerSetData(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSetTimerDelay(CDSScript* script) {
+    int index = script->ReadSubExpr();
+    uint delayMs = script->ReadSubExpr();
+    static_cast<CLevelScript*>(script)->Scheduler_SetEventDelayMs(index, delayMs);
+    return index;
+}
 // !FUNC 0x00416cb0 END
 
 // !FUNC 0x00416d30 BEGIN
 /* 416D30-416D43 00013 */
 int CLevelScript::CLevelScriptOpExt_IsServer(CDSScript* script) {
-    return !levelGame(script)->isClient;
+    return !static_cast<CLevelScript*>(script)->game->ChatColor();
 }
 // !FUNC 0x00416d30 END
 
@@ -188,16 +222,22 @@ int* CLevelScript::CLevelScriptOpExt_SetCommStrm(CDSScript* param_1) { STUB_BODY
 // !FUNC 0x00416d90 BEGIN
 /* 416D90-416DB4 00024 */
 int CLevelScript::CLevelScriptOpExt_IsNet(CDSScript* script) {
-    const LevelGame* game = levelGame(script);
-    if (game->session)
-        return game->isClient ? 2 : 1;
+    const CGame* game = static_cast<CLevelScript*>(script)->game;
+    if (game->HasNetwork())
+        return game->ChatColor() ? 2 : 1;
     return 0;
 }
 // !FUNC 0x00416d90 END
 
 // !FUNC 0x00416dc0 BEGIN
 /* 416DC0-416DF0 00030 */
-int CLevelScript::CLevelScriptOpExt_PlayAnim(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpPlayAnim(CDSScript* script) {
+    CAnim* animation = reinterpret_cast<CAnim*>(script->ReadSubExpr());
+    int repeat = script->ReadSubExpr();
+    if (animation)
+        animation->SetTimelineActive(repeat != 0);
+    return reinterpret_cast<int>(animation);
+}
 // !FUNC 0x00416dc0 END
 
 // !FUNC 0x00416df0 BEGIN
@@ -217,7 +257,12 @@ void* CLevelScript::CLevelScriptOpExt_CollRemove(CDSScript* param_1) { STUB_BODY
 
 // !FUNC 0x00416ee0 BEGIN
 /* 416EE0-416EF9 00019 */
-uint CLevelScript::CLevelScriptOpExt_FreeObject(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpFreeObject(CDSScript* script) {
+    CDSObject::VirtualBase* object = reinterpret_cast<CDSObject::VirtualBase*>(script->ReadSubExpr());
+    if (object)
+        object->ReleaseObject();
+    return 0;
+}
 // !FUNC 0x00416ee0 END
 
 // !FUNC 0x00416f00 BEGIN
@@ -252,7 +297,12 @@ CBulanek* CLevelScript::CLevelScriptOpExt_TranslateTo(CDSScript* param_1) { STUB
 
 // !FUNC 0x00418920 BEGIN
 /* 418920-418942 00022 */
-uint CLevelScript::CLevelScriptOpExt_EvalSeq3(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpEvalSeq3(CDSScript* script) {
+    int first = script->ReadSubExpr();
+    script->ReadSubExpr();
+    script->ReadSubExpr();
+    return first;
+}
 // !FUNC 0x00418920 END
 
 // !FUNC 0x00418950 BEGIN
@@ -262,17 +312,31 @@ uint CLevelScript::CLevelScriptOpExt_SpawnAtView(void* param_1) { STUB_BODY(); r
 
 // !FUNC 0x00418980 BEGIN
 /* 418980-4189A8 00028 */
-int CLevelScript::CLevelScriptOpExt_SetAnimDirection(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSetOpacity(CDSScript* script) {
+    CBitmap* bitmap = reinterpret_cast<CBitmap*>(script->ReadSubExpr());
+    int opacity = script->ReadSubExpr();
+    if (bitmap)
+        bitmap->image->opacity = static_cast<uchar>(opacity);
+    return reinterpret_cast<int>(bitmap);
+}
 // !FUNC 0x00418980 END
 
 // !FUNC 0x004189b0 BEGIN
 /* 4189B0-4189DE 0002E */
-uint CLevelScript::CLevelScriptOpExt_MapSet(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSetTimerData(CDSScript* script) {
+    int index = script->ReadSubExpr();
+    int data = script->ReadSubExpr();
+    static_cast<CLevelScript*>(script)->Scheduler_GetEventSlot(index)->userData = data;
+    return index;
+}
 // !FUNC 0x004189b0 END
 
 // !FUNC 0x004189e0 BEGIN
 /* 4189E0-4189FD 0001D */
-uint CLevelScript::CLevelScriptOpExt_MapGet(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpGetTimerData(CDSScript* script) {
+    uint index = script->ReadSubExpr();
+    return static_cast<CLevelScript*>(script)->Scheduler_GetEventSlot(index)->userData;
+}
 // !FUNC 0x004189e0 END
 
 // !FUNC 0x00418a00 BEGIN
@@ -282,27 +346,58 @@ bool CLevelScript::CLevelScriptOpExt_IsViewKind(CDSScript* param_1) { STUB_BODY(
 
 // !FUNC 0x00418a50 BEGIN
 /* 418A50-418A81 00031 */
-uint* CLevelScript::CLevelScriptOpExt_NewCollection() { STUB_BODY(); return 0; }
+int CLevelScript::OpNewCollection(CDSScript*) {
+    return reinterpret_cast<int>(new CDSCollection);
+}
 // !FUNC 0x00418a50 END
 
 // !FUNC 0x00418a90 BEGIN
 /* 418A90-418AA2 00012 */
-uint CLevelScript::CLevelScriptOpExt_GetField0C(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpCollectionCount(CDSScript* script) {
+    CDSCollection* collection = reinterpret_cast<CDSCollection*>(script->ReadSubExpr());
+    if (!collection)
+        return 0;
+    return collection->count;
+}
 // !FUNC 0x00418a90 END
 
 // !FUNC 0x00418ab0 BEGIN
 /* 418AB0-418AD8 00028 */
-uint CLevelScript::CLevelScriptOpExt_ArrayGet(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpCollectionGet(CDSScript* script) {
+    CDSCollection* collection = reinterpret_cast<CDSCollection*>(script->ReadSubExpr());
+    int index = script->ReadSubExpr();
+    if (!collection)
+        return 0;
+    return reinterpret_cast<int>(collection->items[index]);
+}
 // !FUNC 0x00418ab0 END
 
 // !FUNC 0x00418ae0 BEGIN
 /* 418AE0-418B16 00036 */
-int CLevelScript::CLevelScriptOpExt_ArraySet(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpArraySet(CDSScript* script) {
+    CDSCollection* collection = reinterpret_cast<CDSCollection*>(script->ReadSubExpr());
+    int index = script->ReadSubExpr();
+    void* item = reinterpret_cast<void*>(script->ReadSubExpr());
+    if (!collection)
+        return 0;
+    collection->items[index] = item;
+    return reinterpret_cast<int>(collection);
+}
 // !FUNC 0x00418ae0 END
 
 // !FUNC 0x00418b20 BEGIN
 /* 418B20-418B60 00040 */
-void* CLevelScript::CLevelScriptOpExt_CollInsert(uchar param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpCollectionInsert(CDSScript* script) {
+    CDSCollection* collection = reinterpret_cast<CDSCollection*>(script->ReadSubExpr());
+    int index = script->ReadSubExpr();
+    void* item = reinterpret_cast<void*>(script->ReadSubExpr());
+    if (!collection)
+        return 0;
+    if (index < 0)
+        index = collection->count;
+    collection->Insert(item, index);
+    return reinterpret_cast<int>(collection);
+}
 // !FUNC 0x00418b20 END
 
 // !FUNC 0x00418b60 BEGIN
@@ -312,7 +407,11 @@ uchar CLevelScript::CLevelScriptOpExt_GetImage(int param_1) { STUB_BODY(); retur
 
 // !FUNC 0x0041a470 BEGIN
 /* 41A470-41A493 00023 */
-void* CLevelScript::CLevelScriptOpExt_SetOrderAxis(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSetDepthOffset(CDSScript* script) {
+    CGameView* view = reinterpret_cast<CGameView*>(script->ReadSubExpr());
+    view->SetDepthOffset(script->ReadSubExpr());
+    return reinterpret_cast<int>(view);
+}
 // !FUNC 0x0041a470 END
 
 // !FUNC 0x0041a4a0 BEGIN
@@ -403,3 +502,23 @@ void* __cdecl CLevelScript::CreateObject() {
     return new CLevelScript;
 }
 // !FUNC 0x00408ea0 END
+
+// !FUNC 0x00416a70 BEGIN
+/* 416A70-416A87 00017 */
+void CLevelScript::Bind(CGaming* gaming, CGame* game) {
+    this->gaming = gaming;
+    this->game = game;
+}
+// !FUNC 0x00416a70 END
+
+// !FUNC 0x00416ce0 BEGIN
+/* 416CE0-416D21 00041 */
+uint CLevelScript::ReadZone(CDSRect* area, CDSScript* script) {
+    uint id = script->ReadSubExpr();
+    area->left = script->ReadSubExpr();
+    area->top = script->ReadSubExpr();
+    area->right = script->ReadSubExpr();
+    area->bottom = script->ReadSubExpr();
+    return id;
+}
+// !FUNC 0x00416ce0 END

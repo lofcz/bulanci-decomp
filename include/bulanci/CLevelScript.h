@@ -5,6 +5,8 @@
 #include "CDSResInfo.h"
 #include "CDSUpdatedItem.h"
 
+class CDSRect;
+
 class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource, public IDSUpdated {
     CGaming* gaming;
     CGame* game;
@@ -71,37 +73,37 @@ public:
 	/* 416AE0 */ static uchar CLevelScriptOpExt_SetInsertMode(CDSScript* param_1);
 	// !DECL 0x00416ae0 END
 	// !DECL 0x00416b10 BEGIN
-	/* 416B10 */ static int* CLevelScriptOpExt_HideView(CDSScript* param_1);
+	/* 416B10 */ static int OpShowView(CDSScript* script);
 	// !DECL 0x00416b10 END
 	// !DECL 0x00416b30 BEGIN
-	/* 416B30 */ static int* CLevelScriptOpExt_ShowView(CDSScript* param_1);
+	/* 416B30 */ static int OpHideView(CDSScript* script);
 	// !DECL 0x00416b30 END
 	// !DECL 0x00416b50 BEGIN
-	/* 416B50 */ static uchar CLevelScriptOpExt_GetSlot(CDSScript* param_1);
+	/* 416B50 */ static int OpGetSlot(CDSScript* script);
 	// !DECL 0x00416b50 END
 	// !DECL 0x00416b70 BEGIN
 	/* 416B70 */ static int CLevelScriptOpExt_SetAnim(CDSScript* param_1);
 	// !DECL 0x00416b70 END
 	// !DECL 0x00416bb0 BEGIN
-	/* 416BB0 */ static int CLevelScriptOpExt_AnimResume(CDSScript* param_1);
+	/* 416BB0 */ static int OpPauseAnim(CDSScript* script);
 	// !DECL 0x00416bb0 END
 	// !DECL 0x00416bd0 BEGIN
-	/* 416BD0 */ static int CLevelScriptOpExt_SetAnimFrame(CDSScript* param_1);
+	/* 416BD0 */ static int OpSetAnimStopFrame(CDSScript* script);
 	// !DECL 0x00416bd0 END
 	// !DECL 0x00416c00 BEGIN
-	/* 416C00 */ static uint CLevelScriptOpExt_RegisterTimer(CLevelScriptCtx* param_1);
+	/* 416C00 */ static int OpRegisterTimer(CDSScript* script);
 	// !DECL 0x00416c00 END
 	// !DECL 0x00416c40 BEGIN
-	/* 416C40 */ static uint CLevelScriptOpExt_TimerStop(CDSScript* param_1);
+	/* 416C40 */ static int OpResumeTimer(CDSScript* script);
 	// !DECL 0x00416c40 END
 	// !DECL 0x00416c70 BEGIN
-	/* 416C70 */ static uint CLevelScriptOpExt_TimerStart(CDSScript* param_1);
+	/* 416C70 */ static int OpSuspendTimer(CDSScript* script);
 	// !DECL 0x00416c70 END
 	// !DECL 0x00416c90 BEGIN
-	/* 416C90 */ static uint CLevelScriptOpExt_TimerRelease(CDSScript* param_1);
+	/* 416C90 */ static int OpReleaseTimer(CDSScript* script);
 	// !DECL 0x00416c90 END
 	// !DECL 0x00416cb0 BEGIN
-	/* 416CB0 */ static uint CLevelScriptOpExt_TimerSetData(CDSScript* param_1);
+	/* 416CB0 */ static int OpSetTimerDelay(CDSScript* script);
 	// !DECL 0x00416cb0 END
 	// !DECL 0x00416d30 BEGIN
 	/* 416D30 */ static int CLevelScriptOpExt_IsServer(CDSScript* script);
@@ -116,7 +118,7 @@ public:
 	/* 416D90 */ static int CLevelScriptOpExt_IsNet(CDSScript* script);
 	// !DECL 0x00416d90 END
 	// !DECL 0x00416dc0 BEGIN
-	/* 416DC0 */ static int CLevelScriptOpExt_PlayAnim(CDSScript* param_1);
+	/* 416DC0 */ static int OpPlayAnim(CDSScript* script);
 	// !DECL 0x00416dc0 END
 	// !DECL 0x00416df0 BEGIN
 	/* 416DF0 */ static uint* CLevelScriptOpExt_SeekAnim(CDSScript* param_1);
@@ -128,7 +130,7 @@ public:
 	/* 416E80 */ static void* CLevelScriptOpExt_CollRemove(CDSScript* param_1);
 	// !DECL 0x00416e80 END
 	// !DECL 0x00416ee0 BEGIN
-	/* 416EE0 */ static uint CLevelScriptOpExt_FreeObject(CDSScript* param_1);
+	/* 416EE0 */ static int OpFreeObject(CDSScript* script);
 	// !DECL 0x00416ee0 END
 	// !DECL 0x00416f00 BEGIN
 	/* 416F00 */ static int CLevelScriptOpExt_EnableFireThrough(CDSScript* param_1);
@@ -149,43 +151,43 @@ public:
 	/* 4188E0 */ static CBulanek* CLevelScriptOpExt_TranslateTo(CDSScript* param_1);
 	// !DECL 0x004188e0 END
 	// !DECL 0x00418920 BEGIN
-	/* 418920 */ static uint CLevelScriptOpExt_EvalSeq3(CDSScript* param_1);
+	/* 418920 */ static int OpEvalSeq3(CDSScript* script);
 	// !DECL 0x00418920 END
 	// !DECL 0x00418950 BEGIN
 	/* 418950 */ static uint CLevelScriptOpExt_SpawnAtView(void* param_1);
 	// !DECL 0x00418950 END
 	// !DECL 0x00418980 BEGIN
-	/* 418980 */ static int CLevelScriptOpExt_SetAnimDirection(CDSScript* param_1);
+	/* 418980 */ static int OpSetOpacity(CDSScript* script);
 	// !DECL 0x00418980 END
 	// !DECL 0x004189b0 BEGIN
-	/* 4189B0 */ static uint CLevelScriptOpExt_MapSet(CDSScript* param_1);
+	/* 4189B0 */ static int OpSetTimerData(CDSScript* script);
 	// !DECL 0x004189b0 END
 	// !DECL 0x004189e0 BEGIN
-	/* 4189E0 */ static uint CLevelScriptOpExt_MapGet(CDSScript* param_1);
+	/* 4189E0 */ static int OpGetTimerData(CDSScript* script);
 	// !DECL 0x004189e0 END
 	// !DECL 0x00418a00 BEGIN
 	/* 418A00 */ static bool CLevelScriptOpExt_IsViewKind(CDSScript* param_1);
 	// !DECL 0x00418a00 END
 	// !DECL 0x00418a50 BEGIN
-	/* 418A50 */ uint* CLevelScriptOpExt_NewCollection();
+	/* 418A50 */ static int OpNewCollection(CDSScript* script);
 	// !DECL 0x00418a50 END
 	// !DECL 0x00418a90 BEGIN
-	/* 418A90 */ static uint CLevelScriptOpExt_GetField0C(CDSScript* param_1);
+	/* 418A90 */ static int OpCollectionCount(CDSScript* script);
 	// !DECL 0x00418a90 END
 	// !DECL 0x00418ab0 BEGIN
-	/* 418AB0 */ static uint CLevelScriptOpExt_ArrayGet(CDSScript* param_1);
+	/* 418AB0 */ static int OpCollectionGet(CDSScript* script);
 	// !DECL 0x00418ab0 END
 	// !DECL 0x00418ae0 BEGIN
-	/* 418AE0 */ static int CLevelScriptOpExt_ArraySet(CDSScript* param_1);
+	/* 418AE0 */ static int OpArraySet(CDSScript* script);
 	// !DECL 0x00418ae0 END
 	// !DECL 0x00418b20 BEGIN
-	/* 418B20 */ static void* CLevelScriptOpExt_CollInsert(uchar param_1);
+	/* 418B20 */ static int OpCollectionInsert(CDSScript* script);
 	// !DECL 0x00418b20 END
 	// !DECL 0x00418b60 BEGIN
 	/* 418B60 */ static uchar CLevelScriptOpExt_GetImage(int param_1);
 	// !DECL 0x00418b60 END
 	// !DECL 0x0041a470 BEGIN
-	/* 41A470 */ static void* CLevelScriptOpExt_SetOrderAxis(CDSScript* param_1);
+	/* 41A470 */ static int OpSetDepthOffset(CDSScript* script);
 	// !DECL 0x0041a470 END
 	// !DECL 0x0041a4a0 BEGIN
 	/* 41A4A0 */ static void* CLevelScriptOpExt_InsertView(CDSScript* param_1);
@@ -238,6 +240,12 @@ public:
 	// !DECL 0x00408ea0 BEGIN
 	/* 408EA0 */ static void* __cdecl CreateObject();
 	// !DECL 0x00408ea0 END
+	// !DECL 0x00416a70 BEGIN
+	/* 416A70 */ void Bind(CGaming* gaming, CGame* game);
+	// !DECL 0x00416a70 END
+	// !DECL 0x00416ce0 BEGIN
+	/* 416CE0 */ static uint ReadZone(CDSRect* area, CDSScript* script);
+	// !DECL 0x00416ce0 END
 };
 STATIC_ASSERT(sizeof(CLevelScript) == 0x460);
 
