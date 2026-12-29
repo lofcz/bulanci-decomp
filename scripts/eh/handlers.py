@@ -115,12 +115,6 @@ def _archive(reader, records, reserved, listed):
     _need(wanted <= {r["symbol"] for r in selected}, "missing SafeSEH archive evidence")
     report = verify_crt.verify_all(records=selected, reserved=reserved)
     _need(not report["summary"]["excluded"], "overlapping SafeSEH archive evidence")
-    raw = verify_crt.LIBRARY.read_bytes()
-    _need(hashlib.sha256(raw).hexdigest() == verify_crt.LIBRARY_SHA256, "unexpected libcmt.lib")
-    archive = verify_crt.archive_members(raw)
-    objects = {m: parse(archive[m]) for m in members}
-    bases = {(r["member"], r["section"]): verify_crt.address(r["va"]) for r in selected}
-
     config, = [r for r in selected if r["symbol"] == "__load_config_used"]
     _, va, table, count = _load_config(reader)
     _need(
@@ -129,6 +123,22 @@ def _archive(reader, records, reserved, listed):
         and count == verify_crt.address(config["bindings"]["___safe_se_handler_count"]),
         "wrong SafeSEH load configuration",
     )
+    expected = archive_registrations(selected)
+    actual = {
+        addr for addr in listed for s in report["sections"]
+        if s["kind"] == "code" and s["va"] <= addr < s["va"] + s["size"]
+    }
+    _need(actual == expected, "inconsistent CRT SafeSEH registration")
+    return expected
+
+
+def archive_registrations(records):
+    """Resolve the selected members' .sxdata symbols using only the link layout."""
+    raw = verify_crt.LIBRARY.read_bytes()
+    _need(hashlib.sha256(raw).hexdigest() == verify_crt.LIBRARY_SHA256, "unexpected libcmt.lib")
+    archive = verify_crt.archive_members(raw)
+    objects = {m: parse(archive[m]) for m in {r["member"] for r in records}}
+    bases = {(r["member"], r["section"]): verify_crt.address(r["va"]) for r in records}
 
     # __except_handler4 is registered by a consumer and defined in another
     # member. The assembly prologue's DIR32 uses an untyped external.
@@ -164,11 +174,6 @@ def _archive(reader, records, reserved, listed):
             addr = bases[owner, definition.section] + definition.value
             identity = owner, definition.index
             _need(expected.setdefault(addr, identity) == identity, "ambiguous CRT handler")
-    actual = {
-        addr for addr in listed for s in report["sections"]
-        if s["kind"] == "code" and s["va"] <= addr < s["va"] + s["size"]
-    }
-    _need(actual == expected.keys(), "inconsistent CRT SafeSEH registration")
     return set(expected)
 
 

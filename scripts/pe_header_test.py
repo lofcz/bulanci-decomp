@@ -12,7 +12,7 @@ class PEHeaderTest(unittest.TestCase):
     def setUpClass(cls):
         # LINK itself has the stock VC8 stub and a different Rich inventory.
         # This also exercises generation before a local game build exists.
-        cls.linker = (leaf.MAIN_REPO_ROOT / "tools/msvc8/Bin/link.exe").read_bytes()
+        cls.linker = (leaf.TOOLS / "msvc8/Bin/link.exe").read_bytes()
         cls.original = leaf.reference_image()
 
     def test_complete_header_and_checksum_stage(self):

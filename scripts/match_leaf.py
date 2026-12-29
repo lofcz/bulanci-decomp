@@ -20,6 +20,11 @@ from _state_root import MAIN_REPO_ROOT
 import library_build
 
 ROOT = Path(__file__).resolve().parents[1]
+# A source archive can sit below an unrelated .git directory. Prefer the
+# local toolchain, falling back to the main checkout for linked worktrees.
+TOOLS = ROOT / "tools"
+if not (TOOLS / "msvc8/Bin/cl.exe").is_file():
+    TOOLS = MAIN_REPO_ROOT / "tools"
 IMAGE = ROOT / "orig/bulanci.exe"
 SHA1 = "cab343aabc006a7ac8aef60901becb8bfd70d875"
 
@@ -80,7 +85,7 @@ def compiler_flags(unit, inline_level=None):
 
 def compile_unit(source, *, log=None, inline_level=None, dependencies=False):
     # /Gy gives each function a section. /Z7 avoids shared PDB writes.
-    tools = MAIN_REPO_ROOT / "tools"
+    tools = TOOLS
     includes = [ROOT / "include", ROOT / "include/bulanci", tools / "msvc8/Include",
                 tools / "msvc8/PlatformSDK/Include", tools]
     env = os.environ.copy()

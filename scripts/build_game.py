@@ -1,12 +1,12 @@
 """Incremental VC8 build of the game using the supplied retail data.
 
-Run python scripts/build_game.py. The executable and linker map are written
-under build/native. VC8 links the rebuilt game and codecs against the
-bundled CRT and SDK libraries.
+Run python scripts/build_game.py --exact to reproduce the release image
+under build/exact. With no flags the native VC8 link goes to build/native.
 """
 
 import argparse
 import csv
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -22,11 +22,13 @@ import library_build
 import match_leaf as leaf
 
 ROOT = leaf.ROOT
-TOOLS = leaf.MAIN_REPO_ROOT / "tools"
+TOOLS = leaf.TOOLS
 VC = TOOLS / "msvc8"
 SDK = VC / "PlatformSDK/Lib"
 DX = TOOLS / "dxsdk_feb2007/Lib/x86"
 OUT = ROOT / "build/native"
+EXACT_OUT = ROOT / "build/exact"
+RELEASE_SHA256 = "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39"
 UNITS = ROOT / "config/bulanci/units_listing.csv"
 
 
@@ -95,11 +97,11 @@ def compile_object(source, target):
     target.write_bytes(data)
 
 
-def write_graph(units):
+def write_graph(units, out=OUT):
     from ninja_syntax import Writer
 
     script = Path(__file__).resolve()
-    with (OUT / "build.ninja").open("w") as stream:
+    with (out / "build.ninja").open("w") as stream:
         writer = Writer(stream)
         writer.variable("python", f'"{sys.executable}"')
         writer.variable("script", f'"{script}"')
@@ -180,10 +182,40 @@ def append_pack(image, reference):
     return packed
 
 
-def link(units, live):
-    reference = leaf.reference_image()
-    original_resources = resources(reference)
-    (OUT / "game.res").write_bytes(resource_file(original_resources))
+def assets(directory=None):
+    """Only resource payloads and the overlay cross the asset boundary."""
+    if directory is None:
+        reference = leaf.reference_image()
+        return resources(reference), reference[pack_offset(reference):]
+    items = {}
+    for path in sorted(directory.glob("*.bin")):
+        key = tuple(map(int, path.stem.split("-")))
+        if len(key) != 3 or key[0] not in (3, 14, 24) or key in items:
+            raise ValueError(f"unexpected resource filename {path.name}")
+        items[key] = path.read_bytes()
+    pack = (directory / "game.pack").read_bytes()
+    if not items or not pack.startswith(b"GZIP"):
+        raise ValueError(f"incomplete asset directory {directory}")
+    return items, pack
+
+
+def extract_assets(directory):
+    items, pack = assets()
+    files = {"-".join(map(str, key)) + ".bin": data for key, data in items.items()}
+    files["game.pack"] = pack
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, data in files.items():
+        path = directory / name
+        if path.exists():
+            if path.read_bytes() != data:
+                raise ValueError(f"refusing to overwrite different asset {path}")
+        else:
+            path.write_bytes(data)
+    print(f"Extracted {len(items)} resources and the {len(pack):,}-byte pack to {directory}")
+
+
+def vc8_link(units, out, items, map_name):
+    (out / "game.res").write_bytes(resource_file(items))
     libraries = [VC / "Lib/libcmt.lib", VC / "Lib/kernel32.lib",
                  *(SDK / (name + ".Lib") for name in
                    ("User32", "Gdi32", "AdvAPI32", "Ole32", "WinMM", "Uuid")),
@@ -192,26 +224,53 @@ def link(units, live):
     # method identities. Explicit /OPT:ICF also merges distinct EH handlers.
     args = ["/NOLOGO", "/MACHINE:X86", "/SUBSYSTEM:WINDOWS,4.0", "/INCREMENTAL:NO",
             "/OPT:REF", "/NODEFAULTLIB", "/MANIFEST:NO", "/BASE:0x400000",
-            "/FILEALIGN:4096", "/MAP:bulanci.map", "/OUT:engine.exe", *object_order(units),
+            "/FILEALIGN:4096", f"/MAP:{map_name}", "/OUT:engine.exe", *object_order(units),
             "game.res", *(f'"{leaf.winpath(path)}"' for path in libraries), *codec_archives(units)]
-    (OUT / "game.rsp").write_bytes(("\r\n".join(args) + "\r\n").encode("ascii"))
+    (out / "game.rsp").write_bytes(("\r\n".join(args) + "\r\n").encode("ascii"))
     command = [] if os.name == "nt" else ["wine"]
     command.extend([str(VC / "Bin/link.exe"), "@game.rsp"])
-    result = subprocess.run(command, cwd=OUT, env=build_environment(), stdout=subprocess.PIPE,
+    result = subprocess.run(command, cwd=out, env=build_environment(), stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT)
-    (OUT / "link.log").write_bytes(result.stdout)
+    (out / "link.log").write_bytes(result.stdout)
     if result.stdout:
         print(result.stdout.decode("latin1").rstrip())
     result.check_returncode()
-    image = (OUT / "engine.exe").read_bytes()
-    if resources(image) != original_resources:
+    image = (out / "engine.exe").read_bytes()
+    if resources(image) != items:
         raise ValueError("linked icons or manifest differ from the input")
-    check_startup.verify(image, OUT / "bulanci.map", live)
-    packed = append_pack(image, reference)
-    temporary = OUT / "bulanci.tmp"
+    return image
+
+
+def verify_release(packed):
+    digest = hashlib.sha256(packed).hexdigest()
+    if digest != RELEASE_SHA256:
+        raise ValueError(f"whole-file SHA-256 mismatch: {digest}, expected {RELEASE_SHA256}")
+    return digest
+
+
+def link(units, live, *, exact=False, directory=None, out=OUT):
+    items, pack = assets(directory)
+    engine = vc8_link(units, out, items, "engine.map" if exact else "bulanci.map")
+    if exact:
+        import pe_link
+        objects = {p.relative_to(ROOT).as_posix(): (out / (p.stem + ".obj")).read_bytes()
+                   for p in units}
+        image, spans = pe_link.link(objects, engine, items)
+        packed = append_pack(image, pack)
+        digest = verify_release(packed)
+        with (out / "bulanci.layout.tsv").open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
+            writer.writerow(("va", "size", "group", "symbol"))
+            for entry in spans:
+                writer.writerow((hex(entry.va), len(entry.data), entry.group, entry.name))
+        print(f"Release verified: {len(spans):,} contributions, {len(packed):,} bytes, SHA-256 {digest}")
+    else:
+        check_startup.verify(engine, out / "bulanci.map", live)
+        packed = append_pack(engine, pack)
+    temporary = out / "bulanci.tmp"
     temporary.write_bytes(packed)
-    temporary.replace(OUT / "bulanci.exe")
-    print(f"Built {OUT / 'bulanci.exe'} from {len(units)} objects, pack at {pack_offset(packed):#x}")
+    temporary.replace(out / "bulanci.exe")
+    print(f"Built {out / 'bulanci.exe'} from {len(units)} objects, pack at {pack_offset(packed):#x}")
 
 
 def main():
@@ -219,19 +278,34 @@ def main():
     parser.add_argument("-j", "--jobs", type=int, default=4)
     parser.add_argument("--live", action="store_true", help="use active ledgers for startup checks")
     parser.add_argument("--objects", action="store_true", help="compile only")
+    parser.add_argument("--exact", action="store_true",
+                        help="link the original PE layout and require the release SHA-256")
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--extract-assets", type=Path, metavar="DIR",
+                        help="export just the icons, manifest and data pack, then exit")
+    inputs.add_argument("--assets", type=Path, metavar="DIR",
+                        help="build with --exact using extracted assets without accessing orig/")
     parser.add_argument("--compile", nargs=2, type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.compile:
         compile_object(*args.compile)
         return
+    if args.extract_assets:
+        extract_assets(args.extract_assets)
+        return
+    if args.assets and not args.exact:
+        parser.error("--assets requires --exact")
+    if args.exact and args.live:
+        parser.error("--exact uses the committed layout, incompatible with --live")
     units = sources()
-    OUT.mkdir(exist_ok=True, parents=True)
-    write_graph(units)
-    build = subprocess.run(["ninja", "-j", str(args.jobs)], cwd=OUT, env=build_environment())
+    out = EXACT_OUT if args.exact else OUT
+    out.mkdir(exist_ok=True, parents=True)
+    write_graph(units, out)
+    build = subprocess.run(["ninja", "-j", str(args.jobs)], cwd=out, env=build_environment())
     if build.returncode:
         raise SystemExit(build.returncode)
     if not args.objects:
-        link(units, args.live)
+        link(units, args.live, exact=args.exact, directory=args.assets, out=out)
 
 
 if __name__ == "__main__":

@@ -8,9 +8,8 @@ import hashlib
 import json
 import struct
 
-from _state_root import MAIN_REPO_ROOT
 from eh.coff import parse
-from match_leaf import ROOT, relocate
+from match_leaf import ROOT, TOOLS, relocate
 from verify_crt import iter_members, require
 
 
@@ -18,8 +17,8 @@ IMAGE_BASE = 0x400000
 IAT_VA = 0x47f000
 DIRECTORY_VA = 0x4acb24
 NULL_GUID = 0x49efd8
-SDK = MAIN_REPO_ROOT / "tools/dxsdk_feb2007/Lib/x86"
-PLATFORM = MAIN_REPO_ROOT / "tools/msvc8/PlatformSDK/Lib"
+SDK = TOOLS / "dxsdk_feb2007/Lib/x86"
+PLATFORM = TOOLS / "msvc8/PlatformSDK/Lib"
 IMPORTS = ROOT / "config/bulanci/sdk_imports.jsonl"
 HASHES = {
     "Uuid.Lib": "0203c94d6b50b72bab276b367c33e7ff22956304e148c07a6e6e2570f2a6a615",

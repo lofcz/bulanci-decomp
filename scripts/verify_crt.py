@@ -15,7 +15,7 @@ from eh.funcinfo import PEReader
 
 
 MANIFEST = leaf.ROOT / "config/bulanci/crt.jsonl"
-LIBRARY = leaf.MAIN_REPO_ROOT / "tools/msvc8/Lib/libcmt.lib"
+LIBRARY = leaf.TOOLS / "msvc8/Lib/libcmt.lib"
 LIBRARY_SHA256 = "b20711704d94d164b53000be4be4819b42c6025609adc1429c6949d2fd62714a"
 RTC_BOUNDARIES = (".rtc$IAA", ".rtc$IZZ", ".rtc$TAA", ".rtc$TZZ")
 
