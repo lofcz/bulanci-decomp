@@ -21,7 +21,7 @@ void CHistoryDlg::LoadHistoryPage(int index) {
     if (index != -1) {
         pageIndex = index;
         IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
-        currentPage = reinterpret_cast<CHelpScript*>(resources->GetResource(reinterpret_cast<uint>(pages[index]), 0));
+        currentPage = static_cast<CHistoryScript*>(resources->GetResource(reinterpret_cast<uint>(pages[index]), 0));
         currentPage->Detach();
         pageView = new CHistoryView;
         currentPage->SetBoundParentView(pageView);

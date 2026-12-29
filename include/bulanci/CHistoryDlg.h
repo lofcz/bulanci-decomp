@@ -3,7 +3,7 @@
 
 #include "CWindow.h"
 #include "CDynPtrArray.h"
-#include "CHelpScript.h"
+#include "CHistoryScript.h"
 
 class CHistoryDlg : public CWindow {
     struct Pages : CDynPtrArray {
@@ -14,14 +14,14 @@ class CHistoryDlg : public CWindow {
         }
     };
     struct PageRef {
-        CHelpScript* page;
+        CHistoryScript* page;
         PageRef() : page(0) {}
         void Release() {
             if (page)
                 page->ReleaseObject();
         }
-        CHelpScript* operator->() const { return page; }
-        PageRef& operator=(CHelpScript* next) {
+        CHistoryScript* operator->() const { return page; }
+        PageRef& operator=(CHistoryScript* next) {
             Release();
             page = next;
             return *this;
