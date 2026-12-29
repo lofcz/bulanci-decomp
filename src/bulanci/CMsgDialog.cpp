@@ -1,4 +1,5 @@
 #include "CMsgDialog.h"
+#include "CDSStaticTexts.h"
 #include "CDSClassRegistry.h"
 #include "CButton.h"
 #include "CStaticText.h"
@@ -38,7 +39,7 @@ CMsgDialog::CMsgDialog(CDsString message, uint choice)
     static uint captionIds[] = {29, 30};
     static ushort commands[] = {0x8002, 0x8003};
     CButton* button = new CButton(CDSImage::Point(),
-                                  PTR_PTR_004afbbc[captionIds[choice]],
+                                  gameTexts[captionIds[choice]],
                                   commands[choice], true, 20, 0);
     const CDSRect& buttonBounds = button->GetBounds();
     int buttonWidth = buttonBounds.right - buttonBounds.left;
