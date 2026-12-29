@@ -653,8 +653,7 @@ void CGame::SetSelectedLevel(CDsString name, IDSEventHandler* except) {
 // !FUNC 0x00413560 BEGIN
 CBulanciConfigStore::Level* CGame::FindResourceByName(CDsString name) {
     for (int i = config.levels.size; i; ) {
-        CBulanciConfigStore::Level* entry =
-            config.LevelAt(--i);
+        CBulanciConfigStore::Level* entry = config.LevelAt(--i);
         if (!entry->name.Compare(name))
             return entry;
     }
@@ -681,17 +680,25 @@ CGame::ColorSeed CGame::CopyDefaultPaletteSeed(int team) {
 
 // !FUNC 0x00413220 BEGIN
 void CGame::BuildPaletteLut(uint* palette, ColorSeed tint) {
-    memcpy(palette, basePlayerPalette, 256 * sizeof(uint));
-    palette[127] = tint.value;
-    for (int i = 0; i < 15; ++i) {
-        reinterpret_cast<uchar*>(&palette[112 + i])[2] = static_cast<uchar>(tint.channels.red + (15 - i) * (255 - tint.channels.red) / 15);
-        reinterpret_cast<uchar*>(&palette[112 + i])[1] = static_cast<uchar>(tint.channels.green + (15 - i) * (255 - tint.channels.green) / 15);
-        reinterpret_cast<uchar*>(&palette[112 + i])[0] = static_cast<uchar>(tint.channels.blue + (15 - i) * (255 - tint.channels.blue) / 15);
+    enum { TintIndex = 127, Highlights = 15, Shadows = 24 };
+    memcpy(palette, basePlayerPalette, sizeof(basePlayerPalette));
+    CDSColor* colors = reinterpret_cast<CDSColor*>(palette);
+    colors[TintIndex].value = tint.value;
+    for (int i = 0; i < Highlights; ++i) {
+        colors[TintIndex - Highlights + i].red =
+            tint.channels.red + (Highlights - i) * (255 - tint.channels.red) / Highlights;
+        colors[TintIndex - Highlights + i].green =
+            tint.channels.green + (Highlights - i) * (255 - tint.channels.green) / Highlights;
+        colors[TintIndex - Highlights + i].blue =
+            tint.channels.blue + (Highlights - i) * (255 - tint.channels.blue) / Highlights;
     }
-    for (int i = 0; i < 24; ++i) {
-        reinterpret_cast<uchar*>(&palette[128 + i])[2] = static_cast<uchar>(tint.channels.red - (i + 1) * tint.channels.red / 24);
-        reinterpret_cast<uchar*>(&palette[128 + i])[1] = static_cast<uchar>(tint.channels.green - (i + 1) * tint.channels.green / 24);
-        reinterpret_cast<uchar*>(&palette[128 + i])[0] = static_cast<uchar>(tint.channels.blue - (i + 1) * tint.channels.blue / 24);
+    for (int i = 0; i < Shadows; ++i) {
+        colors[TintIndex + 1 + i].red =
+            tint.channels.red - (i + 1) * tint.channels.red / Shadows;
+        colors[TintIndex + 1 + i].green =
+            tint.channels.green - (i + 1) * tint.channels.green / Shadows;
+        colors[TintIndex + 1 + i].blue =
+            tint.channels.blue - (i + 1) * tint.channels.blue / Shadows;
     }
 }
 // !FUNC 0x00413220 END

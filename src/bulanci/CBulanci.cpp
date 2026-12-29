@@ -162,7 +162,7 @@ bool CBulanci::StartGameAndShowPostMatchScore() {
         const uchar* lobby = game.LobbySettings();
         if (!lobby[CBulanciConfigStore::JoinGame] &&
             lobby[CBulanciConfigStore::PlayerCountIndex] == lobby[CBulanciConfigStore::LocalCountIndex])
-            showScore = true;
+            reopenLocalSession = true;
     }
     return !quit;
 }
@@ -272,8 +272,8 @@ void CBulanci::ShowSetupDialog(CDSView* parent) {
 void CBulanci::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
     if (message == GameEvent::ShowMenu) {
         cursor = GunCursor;
-        menu = new CMenu(first, showScore, second != 0);
-        showScore = false;
+        menu = new CMenu(first, reopenLocalSession, second != 0);
+        reopenLocalSession = false;
         ushort result = menu->CDSView_DoModal(this);
         delete menu;
         menu = 0;
@@ -310,7 +310,7 @@ CBulanci::CBulanci()
     menu = 0;
     cursor = HiddenCursor;
     bounds = CDSRect(0, 0, ScreenWidth, ScreenHeight);
-    showScore = false;
+    reopenLocalSession = false;
     ClassRegEntry::InitializeClassIdLookup(&jpegImageClass);
     ClassRegEntry::InitializeClassIdLookup(&flxFileClass);
     ClassRegEntry::InitializeClassIdLookup(&bmpImageClass);

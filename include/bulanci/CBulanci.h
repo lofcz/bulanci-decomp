@@ -52,7 +52,7 @@ private:
         }
     } defaultSoundBank;
     CDsString commandLine;
-    bool showScore;
+    bool reopenLocalSession;
 public:
     enum { ClassId = 2000 };
     // !DECL 0x00401040 BEGIN
