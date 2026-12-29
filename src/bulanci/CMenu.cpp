@@ -210,7 +210,7 @@ void CMenu::LoadBackgroundResource(uint resource) {
     }
     background = new CDSBitmap(CBulanci::ScreenWidth - image->dimensions.x,
                                CBulanci::ScreenHeight - image->dimensions.y, image.image);
-    CDSView* anchor = static_cast<CDSView*>(foreground->next);
+    CDSView* anchor = static_cast<CDSView*>(foreground->NextLink());
     CDSView_AddChild(background, anchor);
 }
 // !FUNC 0x00425870 END
