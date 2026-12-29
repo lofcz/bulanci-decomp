@@ -65,9 +65,12 @@ def _slots(coff, table, anchor, trusted, fallbacks, folded):
         site = table.offset + slot.offset
         actual = word(original, site)
         target = slot.target
-        if not slot.fallback and target in folded:
-            target = folded[target]
-            folded_slots[slot.offset] = target
+        if target in folded:
+            peer = folded[target]
+            default = "??_G" + target[4:] if peer.startswith("??_G") else None
+            if slot.fallback == default:
+                target = peer
+                folded_slots[slot.offset] = peer
         if slot.fallback and fallbacks.get(target) == slot.fallback:
             target = slot.fallback
             weak_slots[slot.offset] = target

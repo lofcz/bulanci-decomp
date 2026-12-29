@@ -4,6 +4,7 @@ from collections import defaultdict
 from struct import unpack_from
 
 import match_leaf as leaf
+from eh.deleting import Deleting
 from verify_eh import need, number, owner_symbol, parsed, verified_parent
 
 
@@ -98,6 +99,7 @@ def verify_owners(rows, objects, approved=None):
     references = defaultdict(set)
     defaults = defaultdict(set)
     definitions = defaultdict(set)
+    deleting = Deleting()
     thunks = set()
     for source, group in units.items():
         try:
@@ -107,6 +109,7 @@ def verify_owners(rows, objects, approved=None):
         need(obj, f"empty unit {source}")
         coff = parsed(obj)
         _leaf_methods(coff, definitions)
+        deleting.collect(coff)
         for sym in coff.symbols.values():
             if sym.name.startswith("??_E"):
                 # Strong declarations and inconsistent weak records veto the fallback.
@@ -158,11 +161,19 @@ def verify_owners(rows, objects, approved=None):
         target = next(iter(choices))
         if target in checked and target in functions and not references[name] - {functions[target]}:
             fallbacks[name] = target
+    public = {k: v for k, v in functions.items() if k in checked}
     folded = _folded_methods(
-        {k: v for k, v in functions.items() if k in checked},
+        public,
         rows,
         definitions,
         thunks - owners.keys(),
         references,
     )
+    # A separately approved strong override also invalidates dependent adjustors.
+    for name in defaults.keys() & owners.keys():
+        defaults[name].add(None)
+    weak, adjusted = deleting.resolve(rows, public, references, defaults)
+    for name, target in (weak | adjusted).items():
+        if name not in owners and name not in fallbacks:
+            folded[name] = target
     return functions, metadata, fallbacks, folded
