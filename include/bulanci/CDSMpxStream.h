@@ -8,8 +8,12 @@ class CDSMpxStream : public CDSMpx, public IDSStreamable, public IDSResource {
 public:
     virtual void ReleaseObject() { ReleaseRef(); }
     virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
-    virtual void Deserialize(IDSStream* stream);
-    virtual void Serialize(IDSStream* stream);
+    // !DECL 0x00433180 BEGIN
+    /* 433180 */ virtual void Deserialize(IDSStream* stream);
+    // !DECL 0x00433180 END
+    // !DECL 0x00432eb0 BEGIN
+    /* 432EB0 */ virtual void Serialize(IDSStream* stream);
+    // !DECL 0x00432eb0 END
 	// !DECL 0x00432fe0 BEGIN
 	/* 432FE0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00432fe0 END

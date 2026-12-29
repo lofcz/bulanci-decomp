@@ -45,3 +45,24 @@ void* __cdecl CDSMpxStream::CreateObject() {
     return new CDSMpxStream;
 }
 // !FUNC 0x00433110 END
+
+// !FUNC 0x00432eb0 BEGIN
+/* 432EB0-432F05 00055 */
+void CDSMpxStream::Serialize(IDSStream* stream) {
+    stream->WriteBytes(&streamLength, sizeof(streamLength));
+    stream->WriteBytes(&format, sizeof(format));
+    backingStream->Seek(streamOffset, IDSStream::SeekFromStart);
+    stream->CopyBulk64(backingStream, streamLength);
+}
+// !FUNC 0x00432eb0 END
+
+// !FUNC 0x00433180 BEGIN
+/* 433180-4331D2 00052 */
+void CDSMpxStream::Deserialize(IDSStream* stream) {
+    stream->ReadBytes(&streamLength, sizeof(streamLength));
+    stream->ReadBytes(&format, sizeof(format));
+    streamOffset = stream->TellPosition();
+    stream->AddRef();
+    backingStream.Reset(stream);
+}
+// !FUNC 0x00433180 END
