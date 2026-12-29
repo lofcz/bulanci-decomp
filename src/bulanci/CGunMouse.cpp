@@ -11,15 +11,6 @@
 // Animation tracks in the order expected by the mouse player.
 uint DAT_004af900[3] = { 0x1010b, 0x1010a, 0x10109 };
 
-namespace {
-    struct TrackRef {
-        CDSFlxFile* file;
-        ~TrackRef() {
-            if (file)
-                file->ReleaseObject();
-        }
-    };
-}
 // !PROLOGUE END
 
 // !FUNC 0x004238e0 BEGIN
@@ -272,9 +263,10 @@ CGunMouse::CGunMouse() {
 
     IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
     for (int i = 0; i < 3; ++i) {
-        TrackRef track = { static_cast<CDSFlxFile*>(resources->GetResource(DAT_004af900[i], 0)) };
-        track.file->CloseStream();
-        player.AddTrackSource(static_cast<IDSVideoSource*>(track.file));
+        CDSStreamReference<CDSFlxFile> track(
+            static_cast<CDSFlxFile*>(resources->GetResource(DAT_004af900[i], 0)));
+        track->CloseStream();
+        player.AddTrackSource(track);
     }
 
     player.SetStopFrame(1);
