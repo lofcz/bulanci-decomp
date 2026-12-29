@@ -1,4 +1,5 @@
 #include "CDSMemoryException.h"
+#include "CDSClassRegistry.h"
 
 extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
 
@@ -10,6 +11,14 @@ CDSMemoryException CDSMemoryException::instance;
 // !FUNC 0x0047ea50 BEGIN
 // VC8 emits the atexit callback for instance.
 // !FUNC 0x0047ea50 END
+
+// !FUNC 0x0047d2d0 BEGIN
+ClassRegEntry memoryExceptionClass(0x5, &DAT_004b81c0, CDSMemoryException::CreateObject);
+// !FUNC 0x0047d2d0 END
+
+// !FUNC 0x0047ea70 BEGIN
+// VC8 generates the cleanup for memoryExceptionClass.
+// !FUNC 0x0047ea70 END
 
 // !FUNC 0x004349c0 BEGIN
 /* 4349C0-4349DC 0001C */
@@ -36,7 +45,7 @@ CDSMemoryException::CDSMemoryException() throw() : CDSException(1, 1, 0) {
 // !FUNC 0x00434a90 BEGIN
 /* 434A90-434A96 00006 */
 char** CDSMemoryException::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b81d4);
+    return reinterpret_cast<char**>(&memoryExceptionClass);
 }
 // !FUNC 0x00434a90 END
 

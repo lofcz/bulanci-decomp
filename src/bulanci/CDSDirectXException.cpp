@@ -1,10 +1,19 @@
 #include "CDSDirectXException.h"
+#include "CDSClassRegistry.h"
 
 struct DirectDrawError {
     int code;
     const wchar_t* name;
 };
 extern const DirectDrawError directDrawErrors[53];
+
+// !FUNC 0x0047d920 BEGIN
+ClassRegEntry directXExceptionClass(0x1b, &DAT_004b81c0, CDSDirectXException::CreateObject);
+// !FUNC 0x0047d920 END
+
+// !FUNC 0x0047ece0 BEGIN
+// VC8 generates the cleanup for directXExceptionClass.
+// !FUNC 0x0047ece0 END
 
 // !FUNC 0x0043b6f0 BEGIN
 const wchar_t* CDSDirectXException::LookupHresultName(int result) {
@@ -42,7 +51,7 @@ unknown:
 // !FUNC 0x0043b750 BEGIN
 /* 43B750-43B756 00006 */
 char** CDSDirectXException::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b83fc);
+    return reinterpret_cast<char**>(&directXExceptionClass);
 }
 // !FUNC 0x0043b750 END
 
