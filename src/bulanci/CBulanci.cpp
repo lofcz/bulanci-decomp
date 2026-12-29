@@ -507,10 +507,6 @@ uchar CBulanci::CBulanci_SetDateFromShortFields(ushort* param_1) { STUB_BODY(); 
 uchar CBulanci::BuildLocalDateTime(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x0042e8b0 END
 
-// !FUNC 0x0042ea20 BEGIN
-/* 42EA20-42EA36 00016 */
-uchar CBulanci::InitializeClassIdLookup(void* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042ea20 END
 
 
 // !FUNC 0x0042f4b0 BEGIN
