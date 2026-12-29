@@ -3,7 +3,13 @@
 
 #include <globals.h>
 
-struct KeyboardDevice;
+// IDirectInputDevice::GetDeviceState is the tenth COM method.
+struct KeyboardDevice {
+	struct Methods {
+		void* preceding[9];
+		HRESULT (__stdcall *GetDeviceState)(KeyboardDevice*, DWORD, void*);
+	} *methods;
+};
 
 class CDirectKeyb {
 	void* vtable;
@@ -22,10 +28,10 @@ public:
 	/* 412340 */ uchar* CDirectKeyb_GetClassTable();
 	// !DECL 0x00412340 END
 	// !DECL 0x00412350 BEGIN
-	/* 412350 */ uchar CDirectKeyb_dtor(uint* param_1);
+	/* 412350 */ uchar CDirectKeyb_dtor(uint*);
 	// !DECL 0x00412350 END
 	// !DECL 0x00412440 BEGIN
-	/* 412440 */ void* CDirectKeyb_ScalarDeletingDtor(uchar param_1);
+	/* 412440 */ void* CDirectKeyb_ScalarDeletingDtor(uchar flags);
 	// !DECL 0x00412440 END
 
 	// !DECL 0x00412160 BEGIN
