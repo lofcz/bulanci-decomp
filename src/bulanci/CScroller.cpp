@@ -64,11 +64,6 @@ uchar CScroller::CScroller_OnViewEvent(short param_1, int param_2) { STUB_BODY()
 uchar CScroller::CDSChain_AdjustThisOffset(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00404de0 END
 
-// !FUNC 0x00405110 BEGIN
-/* 405110-4051C8 000B8 */
-uint CScroller::CScroller_HandlePageKeys(char param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00405110 END
-
 // !FUNC 0x004057c0 BEGIN
 /* 4057C0-4058E3 00123 */
 uchar CScroller::CScroller_Render(CListViewer* param_1) { STUB_BODY(); return 0; }

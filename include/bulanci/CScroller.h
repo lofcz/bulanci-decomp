@@ -41,9 +41,6 @@ public:
 	// !DECL 0x00404de0 BEGIN
 	/* 404DE0 */ uchar CDSChain_AdjustThisOffset(int param_1);
 	// !DECL 0x00404de0 END
-	// !DECL 0x00405110 BEGIN
-	/* 405110 */ uint CScroller_HandlePageKeys(char param_1);
-	// !DECL 0x00405110 END
 	// !DECL 0x004057c0 BEGIN
 	/* 4057C0 */ uchar CScroller_Render(CListViewer* param_1);
 	// !DECL 0x004057c0 END
