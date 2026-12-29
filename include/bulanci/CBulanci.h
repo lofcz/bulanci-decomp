@@ -220,9 +220,6 @@ public:
 	// !DECL 0x00429bb0 BEGIN
 	/* 429BB0 */ uchar CDSApp_OnDestroy(uchar param_1);
 	// !DECL 0x00429bb0 END
-	// !DECL 0x00429d00 BEGIN
-	/* 429D00 */ void CDSApp_OnActivateApp(char param_1);
-	// !DECL 0x00429d00 END
 	// !DECL 0x00429d60 BEGIN
 	/* 429D60 */ ushort CDSApp_Run(void* param_1);
 	// !DECL 0x00429d60 END
@@ -250,12 +247,6 @@ public:
 	// !DECL 0x0042b3ae BEGIN
 	/* 42B3AE */ uchar CDSApp_ctor_UnwindEpilogue();
 	// !DECL 0x0042b3ae END
-	// !DECL 0x0042b8c0 BEGIN
-	/* 42B8C0 */ uchar CBulanci_BlitAnimFrameToView(int* param_1);
-	// !DECL 0x0042b8c0 END
-	// !DECL 0x0042bd70 BEGIN
-	/* 42BD70 */ uchar CDSView_Invalidate(int* param_1, char param_2);
-	// !DECL 0x0042bd70 END
 	// !DECL 0x0042be90 BEGIN
 	/* 42BE90 */ uchar CBulanci_PollEventsAndRunFrame(uchar param_1);
 	// !DECL 0x0042be90 END
@@ -314,9 +305,6 @@ public:
 	// !DECL 0x0042a210 BEGIN
 	/* 42A210 */ void CDSApp_OnCreate();
 	// !DECL 0x0042a210 END
-	// !DECL 0x0042a550 BEGIN
-	/* 42A550 */ uint CBulanci_HandleDirtyRectBitBltHresult(int param_1);
-	// !DECL 0x0042a550 END
 };
 
 STATIC_ASSERT(sizeof(CDSApp) == 0x280);

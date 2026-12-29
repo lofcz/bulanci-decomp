@@ -380,11 +380,6 @@ uchar CBulanci::CBulanci_ReleasePrimarySurface(int param_1) { STUB_BODY(); retur
 uchar CBulanci::CDSApp_OnDestroy(uchar param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00429bb0 END
 
-// !FUNC 0x00429d00 BEGIN
-/* 429D00-429D56 00056 */
-void CBulanci::CDSApp_OnActivateApp(char param_1) { STUB_BODY(); }
-// !FUNC 0x00429d00 END
-
 // !FUNC 0x00429d60 BEGIN
 /* 429D60-429D86 00026 */
 ushort CBulanci::CDSApp_Run(void* param_1) { STUB_BODY(); return 0; }
@@ -429,16 +424,6 @@ uchar* CBulanci::Catch_0042b39b() { STUB_BODY(); return 0; }
 /* 42B3AE-42B3C4 00016 */
 uchar CBulanci::CDSApp_ctor_UnwindEpilogue() { STUB_BODY(); return 0; }
 // !FUNC 0x0042b3ae END
-
-// !FUNC 0x0042b8c0 BEGIN
-/* 42B8C0-42B8D4 00014 */
-uchar CBulanci::CBulanci_BlitAnimFrameToView(int* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042b8c0 END
-
-// !FUNC 0x0042bd70 BEGIN
-/* 42BD70-42BD9A 0002A */
-uchar CBulanci::CDSView_Invalidate(int* param_1, char param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x0042bd70 END
 
 // !FUNC 0x0042be90 BEGIN
 /* 42BE90-42BEAB 0001B */
@@ -586,9 +571,4 @@ void CBulanci::CDSChain_LoadConfigFromRegistry() {
 /* 42A210-42A324 00114 */
 void CBulanci::CDSApp_OnCreate() { STUB_BODY(); }
 // !FUNC 0x0042a210 END
-
-// !FUNC 0x0042a550 BEGIN
-/* 42A550-42A58D 0003D */
-uint CBulanci::CBulanci_HandleDirtyRectBitBltHresult(int param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042a550 END
 
