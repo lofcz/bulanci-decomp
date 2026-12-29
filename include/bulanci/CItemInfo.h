@@ -11,8 +11,8 @@ class CItemInfo : public CDSObject::VirtualBase {
 public:
     virtual void ReleaseObject() { delete this; }
 
-    CItemInfo() {
-        field08 = 0;
+    CItemInfo(uint value = 0) {
+        field08 = value;
         field0c = 0;
     }
 
