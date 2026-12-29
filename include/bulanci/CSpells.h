@@ -16,7 +16,7 @@ public:
 	/* 4274B0 */ virtual char** GetObjectClassTable();
 	// !DECL 0x004274b0 END
 	// !DECL 0x004278c0 BEGIN
-	/* 4278C0 */ void Draw(void* param_1);
+	/* 4278C0 */ virtual void Render();
 	// !DECL 0x004278c0 END
 	// !DECL 0x00427b10 BEGIN
 	/* 427B10 */ static CSpells* Allocate();

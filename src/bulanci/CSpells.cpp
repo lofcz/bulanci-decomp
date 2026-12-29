@@ -1,5 +1,6 @@
 #include "CSpells.h"
 #include "CDSApp.h"
+#include "ViewRect.h"
 
 // !FUNC 0x00426da0 BEGIN
 /* 426DA0-426E0F 0006F */
@@ -32,7 +33,30 @@ char** CSpells::GetObjectClassTable() {
 
 // !FUNC 0x004278c0 BEGIN
 /* 4278C0-4279EC 0012C */
-void CSpells::Draw(void* param_1) { STUB_BODY(); }
+void CSpells::Render() {
+    if (!(spellMask & 7))
+        return;
+
+    IDSImage* target = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    IDSImage* source = image;
+    static ViewRect icons[] = {
+        ViewRect(25, 0, 36, 14),
+        ViewRect(0, 0, 11, 14),
+        ViewRect(13, 0, 23, 14)
+    };
+    for (int i = 0; i < 3; ++i) {
+        if (spellMask & (1u << i)) {
+            const ViewRect& icon = icons[i];
+            ViewRect destination = icon;
+            destination.topLeft.x += screenBounds.left;
+            destination.topLeft.y += screenBounds.top;
+            destination.bottomRight.x += screenBounds.left;
+            destination.bottomRight.y += screenBounds.top;
+            target->BlitDispatch(reinterpret_cast<const RECT*>(&destination), source,
+                                 reinterpret_cast<const RECT*>(&icon), 0);
+        }
+    }
+}
 // !FUNC 0x004278c0 END
 
 // !FUNC 0x00427b10 BEGIN
