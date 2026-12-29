@@ -953,7 +953,7 @@ void CListViewer::SetItemSelected(int index, uchar select) {
         selected.Remove(item, 0);
     }
     SendEventIfPresent(parent, CDSEventRecord::Broadcast, GameEvent::SelectionChanged,
-                       reinterpret_cast<uint>(this), 0);
+                       CDSEventRecord::SenderData(this), 0);
     if (!ScrollToItem(index))
         InvalidateItem(item);
 }
