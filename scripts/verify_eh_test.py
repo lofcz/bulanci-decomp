@@ -2,14 +2,28 @@
 
 import struct
 import unittest
+from unittest.mock import patch
 
 import check_matches
 import match_leaf as leaf
+import verify_crt
 from eh import coff, runtime
 from verify_eh import unique_sections, verify_all, verify_owner
 
 
 class CoverageTest(unittest.TestCase):
+    def test_archive_helpers_need_complete_unambiguous_members(self):
+        helpers = runtime.archive_helpers()
+        name = "__CxxThrowException@8"
+        with self.assertRaisesRegex(ValueError, "overlapping EH runtime"):
+            runtime.archive_helpers([{"va": helpers[name], "size": 1}])
+        rows = verify_crt.load_records()
+        helper = next(r for r in rows if r["symbol"] == name)
+        for invalid in (rows + [helper], [r for r in rows if r["member"] != helper["member"]],
+                        [r for r in rows if r["symbol"] in helpers]):
+            with patch.object(verify_crt, "load_records", return_value=invalid), self.assertRaises(ValueError):
+                runtime.archive_helpers()
+
     def test_vendor_objects_never_supply_engine_bindings(self):
         rows = {k: {"source": f"third_party/lib/{k}.c", "symbol": "helper"} for k in (1, 2)}
         result = verify_all(rows, lambda source: self.fail(source))
@@ -24,8 +38,9 @@ class CoverageTest(unittest.TestCase):
                 if r["source"] == source and root in r["bindings"]}
         self.assertGreaterEqual(len(rows), 2)
         obj = leaf.compile_unit(leaf.ROOT / source)
-        trusted = {helper: next(iter(rows.values()))["bindings"][helper]}
-        result = verify_all(rows, {source: obj}, trusted)
+        result = verify_all(rows, {source: obj})
+        with self.assertRaisesRegex(ValueError, "trusted conflict"):
+            verify_all(rows, {source: obj}, {helper: runtime.archive_helpers()[helper] + 1})
         graphs = [result["throws"][va][0] for va in rows]
         self.assertTrue(all(g["status"] == "exact" for g in graphs), graphs)
         nodes = graphs[0]["sections"]
@@ -37,7 +52,7 @@ class CoverageTest(unittest.TestCase):
         start, = struct.unpack_from("<I", obj, 20 + 40 * (leaf_node["section"] - 1) + 20)
         broken = bytearray(obj)
         broken[start + leaf_node["size"] - 1] ^= 1
-        result = verify_all(rows, {source: bytes(broken)}, trusted)
+        result = verify_all(rows, {source: bytes(broken)})
         for va in rows:
             self.assertEqual(result["throws"][va][0]["status"], "blocked")
         self.assertFalse(any(s["kind"] == "ThrowInfo" for s in result["sections"]))
@@ -124,15 +139,25 @@ class VerifyOwnerTest(unittest.TestCase):
             with self.subTest(conflict=name):
                 self.reject(self.obj, self.row, {**trusted, name: va + 1})
 
-    def test_batch_requires_approved_external_and_verified_object(self):
+    def test_batch_requires_verified_archive_and_object(self):
         rows = {int(r["va"], 0): r for r in (self.row, self.scalar)}
         objects = {self.row["source"]: self.obj}
-        self.assertEqual(verify_all(rows, objects)["sections"], [])
+        with patch("verify_eh.archive_helpers", return_value={}):
+            self.assertEqual(verify_all(rows, objects)["sections"], [])
         self.assertEqual(verify_all(rows, {}, self.trusted)["sections"], [])
-        result = verify_all(rows, objects, self.trusted)
+        result = verify_all(rows, objects)
         self.assertEqual(len(result["sections"]), 2)
         self.assertEqual(result["code_bytes"] + result["data_bytes"],
                          sum(s["size"] for s in result["sections"]))
+
+    def test_runtime_calls_require_external_functions(self):
+        table, = struct.unpack_from("<I", self.obj, 8)
+        for name in ("___CxxFrameHandler3", "@__security_check_cookie@4", "??3@YAXPAX@Z"):
+            record = table + 18 * self.coff.symbol(name).index
+            for offset, fmt, value in ((8, "I", 4), (12, "h", -1), (14, "H", 0), (16, "B", 3)):
+                raw = bytearray(self.obj)
+                struct.pack_into("<" + fmt, raw, record + offset, value)
+                self.reject(bytes(raw), self.row, self.trusted)
 
     def test_full_section_fidelity(self):
         for name in (self.row["symbol"], self.handler, self.info):

@@ -4,8 +4,32 @@ import hashlib
 from struct import unpack_from
 
 import match_leaf as leaf
+import verify_crt
 
 from .funcinfo import PEReader
+
+
+def archive_helpers(reserved=()):
+    """Verify whole archive members, including throw templates and SEH data."""
+    wanted = {"??3@YAXPAX@Z", "__CxxThrowException@8", "??_M@YGXPAXIHP6EX0@Z@Z"}
+    records = verify_crt.load_records()
+    members = {r["member"] for r in records if r["symbol"] in wanted}
+    report = verify_crt.verify_all(
+        reserved=reserved, records=[r for r in records if r["member"] in members]
+    )
+    if report["summary"]["excluded"]:
+        raise ValueError("overlapping EH runtime member")
+    verified = {}
+    for section in report["sections"]:
+        name = section["symbol"]
+        if name not in wanted:
+            continue
+        if name in verified or section["kind"] != "code" or section["symbol_offset"]:
+            raise ValueError("invalid CRT helper " + name)
+        verified[name] = section["va"]
+    if verified.keys() != wanted:
+        raise ValueError("missing CRT helper")
+    return verified
 
 _HANDLERS = {
     '___CxxFrameHandler3': '_Globals::FID_conflict:___CxxFrameHandler3',

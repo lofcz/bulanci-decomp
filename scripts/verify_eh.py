@@ -10,7 +10,7 @@ from functools import lru_cache
 import match_leaf as leaf
 from eh.coff import parse
 from eh.funcinfo import PEReader, iter_func_infos
-from eh.runtime import verified_bindings
+from eh.runtime import archive_helpers, verified_bindings
 from eh.throw_map import locate_throw
 
 
@@ -233,7 +233,13 @@ def _verify(obj, row, trusted, ans):
                 )
         for r in sites(s):
             if r.symbol.storage == 2:
-                need(c.symbol(r.symbol.name) == r.symbol, "ambiguous external")
+                sym = r.symbol
+                need(c.symbol(sym.name) == sym, "ambiguous external")
+                need(
+                    sym.section >= 0 and not sym.value and not sym.aux
+                    and sym.type == (32 if s is code else 0),
+                    "invalid external " + sym.name,
+                )
     start = h_va - h.value
     need(start + code.size <= va or va + primary.size <= start, "parent/child overlap")
     reader, infos = image()
@@ -274,6 +280,7 @@ def route_handler(code, h, x, va, reader, infos, trusted):
     )
     for r in refs:
         if r.symbol != x:
+            need(r.symbol.storage == 2 and r.symbol.section == 0, "invalid handler helper")
             need(r.symbol.name in trusted, "untrusted " + r.symbol.name)
             leaf.relocate(suffix, va, r.offset - h.value, r.type, number(trusted[r.symbol.name]))
     original = reader.read(va, len(suffix), True)
@@ -376,6 +383,7 @@ def verify_all(rows, objects, trusted=None):
     """
     rows = engine_rows(rows)
     trust = verified_bindings()
+    trust.update(archive_helpers(rows.values()))
     for k, v in (trusted or {}).items():
         need(trust.setdefault(k, number(v)) == number(v), "trusted conflict " + k)
     by_tu = defaultdict(list)
@@ -394,7 +402,10 @@ def verify_all(rows, objects, trusted=None):
             try:
                 need(obj, "missing compiled unit")
                 refs = verified_parent(obj, r)
-                need(trust.setdefault(r["symbol"], key) == key, "trusted owner conflict")
+                owner = owner_symbol(parsed(obj), r["symbol"])
+                need(owner.storage in (2, 3) and owner.type == 32, "invalid owner")
+                if owner.storage == 2:
+                    need(trust.setdefault(r["symbol"], key) == key, "trusted owner conflict")
                 valid[key] = (obj, r, refs)
             except (ValueError, KeyError, IndexError, struct.error) as e:
                 results[key] = {
