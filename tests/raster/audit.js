@@ -3,6 +3,8 @@
 const base = Process.mainModule.base;
 const grids = base.add(0xb08c8);
 const callbacks = new Map();
+const dll = Module.load(dllPath);
+const getTable = new NativeFunction(dll.getExportByName('GetTable'), 'pointer', ['uint'], 'mscdecl');
 const recordSize = 4352;
 const types = ['pointer', 'pointer', 'pointer', 'pointer', 'int', 'int', 'pointer'];
 const tails = [
@@ -17,9 +19,10 @@ function run(data) {
     if (lut.isNull() || lut.add(510 * 256 * 2 + 510).readS16() !== 255 ||
         lut.add(510).readS16() !== -255)
         throw Error('The game blend table is not initialized');
-    const buffer = Memory.alloc(data.byteLength);
+    const buffer = Memory.alloc(data.byteLength * 2);
     buffer.writeByteArray(data);
-    for (let offset = 0; offset < data.byteLength; offset += recordSize) {
+    buffer.add(data.byteLength).writeByteArray(data);
+    for (let offset = 0; offset < data.byteLength * 2; offset += recordSize) {
         const r = buffer.add(offset);
         const slot = r.add(32).readU32();
         const mode = Math.floor(slot / 64);
@@ -28,7 +31,10 @@ function run(data) {
             const rva = address.sub(base).toUInt32();
             if (rva < 0x3ce50 || rva >= 0x45740)
                 throw Error('Unexpected raster slot ' + slot);
-            callbacks.set(slot, new NativeFunction(address, 'void', types.concat(tails[mode]), 'mscdecl'));
+            const rebuilt = getTable(mode).add((slot % 64) * 4).readPointer();
+            const signature = types.concat(tails[mode]);
+            callbacks.set(slot, [address, rebuilt].map(fn =>
+                new NativeFunction(fn, 'void', signature, 'mscdecl')));
         }
         const args = [r, r.add(16), r.add(r.add(36).readU32()), r.add(r.add(40).readU32()),
             r.add(44).readS32(), r.add(48).readS32(), r.add(2112)];
@@ -44,7 +50,7 @@ function run(data) {
             if (mode === 2 || mode === 4)
                 args.push(opacity);
         }
-        callbacks.get(slot)(...args);
+        callbacks.get(slot)[offset < data.byteLength ? 0 : 1](...args);
     }
-    return buffer.readByteArray(data.byteLength);
+    return buffer.readByteArray(data.byteLength * 2);
 }

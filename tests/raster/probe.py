@@ -9,7 +9,7 @@ import sys
 import frida
 
 work = Path.cwd()
-game = work / "bulanci.exe"
+game = work / "game" / "bulanci.exe"
 if (
     hashlib.sha256(game.read_bytes()).hexdigest()
     != "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39"
@@ -44,6 +44,10 @@ def receive(kind):
         payload = event["payload"]
         if payload["type"] == "failure":
             raise RuntimeError(payload)
+        if payload["type"] == "progress":
+            print(payload["step"], flush=True)
+        if payload["type"] == "menu":
+            (work / "menu.ready").touch()
         if payload["type"] == kind:
             if "counts" in payload:
                 print(json.dumps(payload), flush=True)
@@ -52,25 +56,31 @@ def receive(kind):
 
 def run(mode):
     source = "audit.js" if mode == "audit" else "frame.js"
-    pid = frida.spawn([str(game)], cwd=str(work))
+    pid = frida.spawn([str(game)], cwd=str(game.parent))
     try:
         session = frida.attach(pid)
         session.on("detached", lambda reason, *_: events.put(({"type": reason}, None)))
+        settings = "const dllPath = " + json.dumps(str(work / "reference.dll")) + ";\n"
+        settings += "const scenario = " + json.dumps(mode) + ";\n"
         script = session.create_script(
-            Path(__file__).with_name(source).read_text() + "\n;" + bootstrap
+            settings + Path(__file__).with_name(source).read_text() + "\n;" + ("" if mode == "training" else bootstrap)
         )
         script.on("message", lambda event, data: events.put((event, data)))
         script.load()
         frida.resume(pid)
-        receive("ready")
+        if mode != "training":
+            receive("ready")
         if mode == "audit":
             with open("input.bin", "rb") as inputs, open("original.bin", "wb") as outputs:
                 while data := inputs.read(128 * 4352):
                     script.post({"type": "input"}, data)
-                    outputs.write(receive("result"))
+                    result = receive("result")
+                    if len(result) != 2 * len(data) or result[:len(data)] != result[len(data):]:
+                        raise ValueError(f"VC8 mismatch in batch at byte {outputs.tell()}")
+                    outputs.write(result[:len(data)])
         else:
-            dll = str(work / "reference.dll").encode("ascii") if mode == "replacement" else None
-            script.post({"type": "input"}, dll)
+            if mode != "training":
+                script.post({"type": "input"})
             frame = receive("result")
             if len(frame) != 960000:
                 raise ValueError("Incomplete RGB565 frame")

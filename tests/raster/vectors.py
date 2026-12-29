@@ -1,4 +1,4 @@
-"""Deterministic little-endian records for the standalone C++03 oracle and game probe."""
+"""Deterministic little-endian records for the engine blitters and original game probe."""
 
 import hashlib
 import random

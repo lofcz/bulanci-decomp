@@ -1,23 +1,21 @@
-#include "Raster.h"
+#include "CDSRasterBlit.h"
 
-// The private DLL exposes one normalized call for the Frida frame probe.
+using namespace CDSRasterBlit;
+
 #ifdef _WIN32
-extern "C" __declspec(dllexport) int __cdecl Apply(unsigned index, const Raster::Job* job) {
-    Raster::Kernel kernel = Raster::Lookup(index / 64, index % 64);
-    if (!kernel)
-        return 0;
-    kernel(*job);
-    return 1;
+// Expose the compiled callback tables to the Frida harness.
+extern "C" __declspec(dllexport) void* __cdecl GetTable(unsigned mode) {
+    void* tables[] = {opaque, keyed, opacity, mask, maskOpacity};
+    return mode < 5 ? tables[mode] : 0;
 }
 #else
 #include <stdio.h>
 #include <stdlib.h>
 
 namespace {
-using namespace Raster;
-
 uint word(const uchar* bytes, int i) {
-    return Pixel<BGRA32>::Read(bytes, i);
+    const uchar* p = bytes + i * 4;
+    return p[0] | uint(p[1]) << 8 | uint(p[2]) << 16 | uint(p[3]) << 24;
 }
 
 int signedWord(const uchar* bytes, int i) {
@@ -25,42 +23,49 @@ int signedWord(const uchar* bytes, int i) {
     return n <= 0x7fffffffu ? int(n) : -1 - int(~n);
 }
 
-Rect rect(const uchar* bytes) {
-    Rect area = {signedWord(bytes, 0), signedWord(bytes, 1),
+RECT rect(const uchar* bytes) {
+    RECT area = {signedWord(bytes, 0), signedWord(bytes, 1),
                  signedWord(bytes, 2), signedWord(bytes, 3)};
     return area;
 }
 
 // Consume only the trusted records produced by vectors.py.
 void run(uchar* record) {
-    uint src[256], dst[256];
+    uint palette[256], destinationPalette[256];
     for (int i = 0; i < 256; ++i) {
-        src[i] = word(record, 528 + i);
-        dst[i] = word(record, 784 + i);
+        palette[i] = word(record, 528 + i);
+        destinationPalette[i] = word(record, 784 + i);
     }
+    const RECT dst = rect(record), src = rect(record + 16);
+    uchar* out = record + word(record, 9);
+    const uchar* in = record + word(record, 10);
+    const int sp = signedWord(record, 11), dp = signedWord(record, 12);
+    const uint key = word(record, 13), alpha = word(record, 14);
     const int pitch = signedWord(record, 15);
-    const Job job = {
-        rect(record), rect(record + 16), record + word(record, 9), record + word(record, 10),
-        signedWord(record, 11), signedWord(record, 12), src, dst, word(record, 13),
-        record + 4160 + (pitch < 0 ? -5 * pitch : 0), pitch, word(record, 14)
-    };
-    const uint slot = word(record, 8);
-    Kernel kernel = Lookup(slot / 64, slot % 64);
-    if (!kernel)
-        abort();
-    kernel(job);
+    const uchar* plane = record + 4160 + (pitch < 0 ? -5 * pitch : 0);
+    const uint index = word(record, 8);
+    const uint i = index % TableSize;
+    switch (index / TableSize) {
+    case 0: opaque[i](&dst, &src, out, in, sp, dp, palette, destinationPalette); break;
+    case 1: keyed[i](&dst, &src, out, in, sp, dp, palette, key); break;
+    case 2: opacity[i](&dst, &src, out, in, sp, dp, palette, key, alpha); break;
+    case 3: mask[i](&dst, &src, out, in, sp, dp, palette, key, plane, pitch); break;
+    case 4: maskOpacity[i](&dst, &src, out, in, sp, dp, palette, key, plane, pitch, alpha); break;
+    default: abort();
+    }
 }
 }
 
 int main() {
-    for (unsigned mode = 0; mode < 5; ++mode) {
-        for (unsigned slot = 0; slot < 64; ++slot) {
-            const bool valid = slot / 8 < 7 && slot % 8 >= (mode ? 4u : 3u) && slot % 8 <= 6;
-            if (bool(Raster::Lookup(mode, slot)) != valid)
-                return 1;
-        }
+    for (unsigned i = 0; i < TableSize; ++i) {
+        const unsigned dst = i % FormatCount;
+        const bool direct = i / FormatCount < Unknown && dst >= RGB565 && dst < Unknown;
+        const bool indexed = i / FormatCount < Unknown && dst == Indexed8;
+        if (bool(opaque[i]) != (direct || indexed) || bool(keyed[i]) != direct ||
+            bool(opacity[i]) != direct || bool(mask[i]) != direct || bool(maskOpacity[i]) != direct)
+            return 1;
     }
-    Raster::uchar record[4352];
+    uchar record[4352];
     while (const size_t n = fread(record, 1, sizeof(record), stdin)) {
         if (n != sizeof(record))
             return 2;
