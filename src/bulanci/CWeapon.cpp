@@ -37,6 +37,16 @@ static inline void SetRaster(CDSImage::RasterRef& current, CDSImage::Raster* nex
     current = next;
 }
 
+// Q14: pistol and shotgun read the vertical offset before computing the muzzle's x coordinate.
+static inline void SetMuzzlePosition(CGaming::ShotOrigin& muzzle, const CBulanek* owner,
+                                     const int (&offsets)[4][2], uchar direction) {
+    const int offsetY = offsets[direction][1];
+    const int x = owner->GetBounds().left + offsets[direction][0];
+    const CDSRect& area = owner->GetBounds();
+    muzzle.x = x;
+    muzzle.y = area.top + offsetY;
+}
+
 // Projectile origin offsets for the remaining two ranged weapon kinds.
 const int DAT_004829b0[4][2] = { {-25, 40}, {77, 27}, {16, -17}, {26, 84} };
 const int DAT_004829d0[4][2] = { {-19, 44}, {77, 33}, {19, -13}, {28, 88} };
@@ -288,8 +298,8 @@ void CWeapon::FirePistol() {
         player.TM_Play(0);
         owner->DecrementWeaponAmmo();
         uchar direction = owner->player.CurrentTrack();
-        CGaming::ShotOrigin muzzle = {owner->bounds.left + DAT_00482928[direction][0],
-                                      owner->bounds.top + DAT_00482928[direction][1]};
+        CGaming::ShotOrigin muzzle;
+        SetMuzzlePosition(muzzle, owner, DAT_00482928, direction);
         gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), 0, NULL), 1);
     } else {
         PlaySound(0x13);
@@ -305,8 +315,8 @@ void CWeapon::FireShotgun() {
     player.TM_Play(0);
     owner->DecrementWeaponAmmo();
     uchar direction = owner->player.CurrentTrack();
-    CGaming::ShotOrigin muzzle = {owner->bounds.left + DAT_00482948[direction][0],
-                                  owner->bounds.top + DAT_00482948[direction][1]};
+    CGaming::ShotOrigin muzzle;
+    SetMuzzlePosition(muzzle, owner, DAT_00482948, direction);
     gaming->CGaming_AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), 1, NULL), 1);
 }
 // !FUNC 0x0041fdf0 END
