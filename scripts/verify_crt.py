@@ -241,6 +241,8 @@ def verify_all(reserved=(), *, records=None):
         relocations += len(sec.relocations)
         sections.append(dict(va=va, size=sec.size, symbol=row["symbol"], member=member,
                              symbol_offset=row.get("symbol_offset", 0), kind="code" if code else "data"))
+        if code:
+            sections[-1]["functions"] = sec.function_symbols()
     counts = {kind: [s["size"] for s in sections if s["kind"] == kind]
               for kind in ("code", "data")}
     return {

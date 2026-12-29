@@ -22,6 +22,7 @@ class ArchiveTest(unittest.TestCase):
             self.assertEqual(sum(s["size"] for s in group), self.report[kind + "_bytes"])
         by_va = {s["va"]: s for s in sections}
         self.assertEqual(by_va[0x4483b0]["symbol"], "_qsort")
+        self.assertIn((0, "_qsort"), by_va[0x4483b0]["functions"])
         self.assertEqual(by_va[0x448657]["size"], 101)
         self.assertNotIn(0x4486a4, by_va)
         self.assertEqual(by_va[0x4ac5f0]["kind"], "data")

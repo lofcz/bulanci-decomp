@@ -16,6 +16,7 @@ import time
 import traceback
 
 from check_matches import BUILD, MANIFEST, ROOT, UnitCache, atomic_write, ledgers, number, submissions, verify
+from eh.coff import parse
 import build_game
 import check_image_handlers
 import check_startup
@@ -138,6 +139,19 @@ def commits():
 
 
 def display_name(symbol):
+    if symbol.startswith("__unwindfunclet$"):
+        parent, _, index = symbol[len("__unwindfunclet$"):].rpartition("$")
+        return f"Unwind {display_name(parent)} [{index}]"
+    if symbol.startswith("__ehhandler$"):
+        return "Exception handler for " + display_name(symbol[len("__ehhandler$"):])
+    if symbol.startswith(("??2@", "??3@")):
+        return "operator new" if symbol[2] == "2" else "operator delete"
+    instance = re.match(r"\?\?([01])\?\$(\w+)@(?:[VU](\w+)@|\$0([A-P]+)@)", symbol)
+    if instance:
+        kind, cls, arg, number = instance.groups()
+        if number:
+            arg = int(number.translate(str.maketrans("ABCDEFGHIJKLMNOP", "0123456789ABCDEF")), 16)
+        return f"{cls}<{arg}>::{'~' if kind == '1' else ''}{cls}"
     if symbol.startswith(("??__E", "??__F")):
         action = "Initialize" if symbol[4] == "E" else "Destroy"
         name = symbol[5:]
@@ -145,6 +159,9 @@ def display_name(symbol):
             return action + " " + display_name(name)
         return action + " " + name.split("@", 1)[0]
     if symbol.startswith("??$"):
+        pixel = re.match(r"\?\?\$(\w+)@\$0(\d)@PixelOps@@", symbol)
+        if pixel:
+            return f"PixelOps::{pixel[1]}<{int(pixel[2]) + 1}>"
         cast = re.match(r"\?\?\$CastClassInterface@V(\w+)@@V(\w+)@@", symbol)
         if cast:
             return f"CastClassInterface<{cast[1]}, {cast[2]}>"
@@ -226,7 +243,7 @@ def executable_coverage(sections, intervals):
     return dict(verified=covered, total=total)
 
 
-def covered_ranges(rows, proofs):
+def covered_ranges(rows, proofs, labels=None):
     """Only retire a queue range if a separate proof covers every byte."""
     spans = sorted(proofs)
     starts = [s[0] for s in spans]
@@ -237,9 +254,31 @@ def covered_ranges(rows, proofs):
         i = bisect_right(starts, min(a for a, _ in ranges)) - 1
         if i < 0:
             continue
-        _, end, owner = spans[i]
+        start, end, owner = spans[i]
         if all(b <= end for _, b in ranges):
             row.update(status="covered", reason=owner)
+            if labels and start in labels:
+                unit, symbols = labels[start]
+                row["unit"] = unit
+                name = symbols.get(number(row["va"]) - start)
+                if name:
+                    row["name"] = display_name(name) if name.startswith(("?", "__unwind", "__ehhandler")) else name
+                elif row["name"].startswith("_Globals::"):
+                    row["name"] = row["name"].removeprefix("_Globals::")
+
+
+def handler_labels(engine, objects, results):
+    by_source = defaultdict(list)
+    for va, result in results.items():
+        if result["status"] == "exact":
+            by_source[engine[va]["source"]].extend(s for s in result["sections"] if s["kind"] == ".text$x")
+    labels = {}
+    for source, sections in by_source.items():
+        obj = parse(objects[source])
+        for section in sections:
+            code = obj.sections[section["section"]]
+            labels[section["va"]] = (Path(source).stem, dict(code.function_symbols()))
+    return labels
 
 
 def extra_checks(passed, objects):
@@ -250,6 +289,7 @@ def extra_checks(passed, objects):
     # previous successful graph when the current snapshot has conflicting types.
     tables = {}
     proofs = []
+    labels = {}
     kinds = {"eh": (".text$x", "VC8 exception handler"),
              "jpeg": (".text$x", "JPEG cleanup code only. Catch metadata is checked separately."),
              "crt": ("code", "VC8 runtime archive"), "sdk": ("thunk", "SDK import thunk")}
@@ -257,6 +297,7 @@ def extra_checks(passed, objects):
         try:
             if key == "eh":
                 report = verify_eh.verify_all(engine, objects, trusted=tables)
+                labels.update(handler_labels(engine, objects, report["rows"]))
                 summary = report["summary"]
                 extra[key] = dict(mapped=summary["structurally_mapped"],
                                   exact=summary["statuses"].get("exact", 0),
@@ -276,6 +317,10 @@ def extra_checks(passed, objects):
                                                         for s in sections))
             elif key == "crt":
                 report = verify_crt.verify_all(reserved)
+                for section in report["sections"]:
+                    if section["kind"] == "code":
+                        member = Path(section["member"].replace("\\", "/")).stem
+                        labels[section["va"]] = ("CRT/" + member, dict(section["functions"]))
                 extra[key] = dict(code_bytes=report["code_bytes"], data_bytes=report["data_bytes"],
                                   sections=report["summary"]["code_sections"])
             elif key == "sdk":
@@ -303,6 +348,7 @@ def extra_checks(passed, objects):
     extra["executable"] = executable_coverage(
         reader.sections, [(r["va"], r["va"] + r["size"]) for r in reserved])
     extra["proofs"] = proofs
+    extra["labels"] = labels
     return extra
 
 
@@ -331,7 +377,7 @@ def hourly_changes(history, now, hours=6):
 def snapshot(entries, errors, checked, history, extra=None):
     extra = dict(extra or {})
     rows = catalog()
-    covered_ranges(rows, extra.pop("proofs", ()))
+    covered_ranges(rows, extra.pop("proofs", ()), extra.pop("labels", None))
     proposals = {}
     verified = entries.keys() - errors.keys() if checked else set()
     sources = source_counts({va: entries[va] for va in verified})

@@ -56,12 +56,6 @@ class Span:
     entry: int
 
 
-def functions(section):
-    """Keep local function symbols. An inline catch stays with its parent."""
-    return sorted((s.value, s.name) for s in section.symbols
-                  if s.type == 0x20 and not s.name.startswith("__catch$"))
-
-
 def owners(objects, entries):
     """Look up input paths and the symbols inside multi-function sections."""
     paths = {va: row["source"] for va, row in entries.items()}
@@ -70,7 +64,7 @@ def owners(objects, entries):
     for va, _, _, src in pe_globals.definitions(objects):
         paths[va] = src
 
-    labels = {va: functions(section) for va, _, section, _ in verify_crt.linked_sections()
+    labels = {va: section.function_symbols() for va, _, section, _ in verify_crt.linked_sections()
               if section.flags & 0x20}
     parents = defaultdict(list)
     for record in map(json.loads, pe_eh.LAYOUT.read_text().splitlines()):
@@ -81,7 +75,7 @@ def owners(objects, entries):
         obj = parse(objects[path])
         for va, name in methods:
             handler = obj.symbol(pe_eh.HANDLER + name)
-            labels[va] = functions(obj.sections[handler.section])
+            labels[va] = obj.sections[handler.section].function_symbols()
     return paths, labels
 
 

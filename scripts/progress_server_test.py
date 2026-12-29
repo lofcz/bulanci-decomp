@@ -94,6 +94,22 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(byte_counts(rows.values()), dict(matched=1, covered=5, failed=2,
                                                          pending=1, open=9))
 
+    def test_only_covered_ranges_get_compiler_symbols(self):
+        rows = {va: dict(va=va, name="cleanup", size=size, status="open", unit="old")
+                for va, size in ((40, 8), (48, 12), (60, 10))}
+        labels = {40: ("CGame", {
+            0: "__unwindfunclet$?FindLevelByGuid@CGame@@QAE@XZ$1",
+            8: "__ehhandler$?FindLevelByGuid@CGame@@QAE@XZ",
+            20: "__ehhandler$?Other@CGame@@QAE@XZ",
+        })}
+        covered_ranges(rows, [(40, 64, "EH")], labels)
+        self.assertEqual(rows[40]["unit"], "CGame")
+        self.assertEqual(rows[40]["name"], "Unwind CGame::FindLevelByGuid [1]")
+        self.assertEqual(rows[48]["name"], "Exception handler for CGame::FindLevelByGuid")
+        self.assertEqual(rows[60]["unit"], "old")
+        self.assertEqual(rows[60]["name"], "cleanup")
+        self.assertEqual(rows[60]["status"], "open")
+
     def test_intersecting_functions(self):
         counts = byte_counts([
             dict(va="0x10", size=16, status="open"),
@@ -118,6 +134,12 @@ class CoverageTest(unittest.TestCase):
             "jpeg-6b": {"bytes": 18, "functions": 1}})
 
     def test_vc8_names(self):
+        self.assertEqual(display_name("??0?$CDsWideConverter@$0IA@@@QAE@PBD@Z"),
+                         "CDsWideConverter<128>::CDsWideConverter")
+        self.assertEqual(display_name("??1?$CDSReference@VIDSStream@@@@QAE@XZ"),
+                         "CDSReference<IDSStream>::~CDSReference")
+        self.assertEqual(display_name("??$ReadPacked@$03@PixelOps@@SAIHHHPBX@Z"),
+                         "PixelOps::ReadPacked<4>")
         self.assertEqual(display_name("??__EradioClass@@YAXXZ"), "Initialize radioClass")
         self.assertEqual(display_name("??__FradioClass@@YAXXZ"), "Destroy radioClass")
         self.assertEqual(display_name("??__E?classInfo@CRadio@@2UClassRegEntry@@A@@YAXXZ"),

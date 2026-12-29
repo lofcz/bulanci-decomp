@@ -40,6 +40,10 @@ class Section:
     def comdat(self):
         return bool(self.flags & 0x1000)
 
+    def function_symbols(self):
+        return sorted((s.value, s.name) for s in self.symbols
+                      if s.type == 0x20 and not s.name.startswith("__catch$"))
+
 
 @dataclass
 class Coff:
