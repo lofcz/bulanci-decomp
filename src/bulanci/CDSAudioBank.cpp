@@ -75,7 +75,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
             samples[i] = 0;
 
         SampleReader reader(source);
-        if (skipBytes && currentSound->HasAudioDevice()) {
+        if (skipBytes && directSound->HasAudioDevice()) {
             skipBytes = source->format.sampleRate * skipBytes / BankSampleRate;
             CDSHeapBuffer discard(skipBytes);
             source->Read(&reader.cursor, discard.get(), skipBytes);

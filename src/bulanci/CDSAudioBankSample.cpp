@@ -42,7 +42,7 @@ void* CDSAudioBankSample::CreateObject() {
 CDSAudioBankSample::CDSAudioBankSample(IDSAudioSource* source, void** cursor, uint bytes) {
     format = source->format;
     format.byteLength = bytes;
-    if (currentSound->HasAudioDevice())
+    if (directSound->HasAudioDevice())
         pcmData.allocate(bytes);
     source->Read(cursor, pcmData.get(), bytes);
 }

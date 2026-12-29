@@ -1,3 +1,8 @@
 #pragma once
 
-class CDSDSPtr {};
+class CDSDirectSound;
+
+class CDSDSPtr {
+protected:
+    static CDSDirectSound* directSound;
+};

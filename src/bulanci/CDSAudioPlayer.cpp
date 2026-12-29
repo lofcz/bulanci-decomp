@@ -173,7 +173,7 @@ bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() {
             DWORD status;
             if (FAILED(soundBuffer->GetStatus(&status))) {
                 active = false;
-                currentSound->PostEvent(CDSEventRecord::Notify, GameEvent::SoundEnded, reinterpret_cast<uint>(this), 0);
+                directSound->PostEvent(CDSEventRecord::Notify, GameEvent::SoundEnded, reinterpret_cast<uint>(this), 0);
                 return false;
             }
             if ((status & DSBSTATUS_BUFFERLOST) || !(status & DSBSTATUS_PLAYING)) {
@@ -192,7 +192,7 @@ bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() {
         }
         if (complete) {
             active = false;
-            currentSound->PostEvent(CDSEventRecord::Notify, GameEvent::SoundEnded, reinterpret_cast<uint>(this), 0);
+            directSound->PostEvent(CDSEventRecord::Notify, GameEvent::SoundEnded, reinterpret_cast<uint>(this), 0);
             return false;
         }
 
@@ -301,28 +301,28 @@ void CDSAudioPlayer::CDSAudioPlayer_Init(IDSAudioSource* source, uint options, I
         registeredForRefills = true;
     }
     if ((options & DSBCAPS_STATIC) && source->cachedBuffer) {
-        if (currentSound->HasAudioDevice())
-            soundBuffer = currentSound->DuplicateSoundBuffer(source->cachedBuffer);
+        if (directSound->HasAudioDevice())
+            soundBuffer = directSound->DuplicateSoundBuffer(source->cachedBuffer);
     } else {
         DWORD wrappedBytes = 0;
         void* data = 0;
         void* wrappedData = 0;
         DWORD lockedBytes = capacity;
-        if (currentSound->HasAudioDevice()) {
-            soundBuffer = currentSound->CreateSoundBuffer(source->format.channels, source->format.sampleRate,
+        if (directSound->HasAudioDevice()) {
+            soundBuffer = directSound->CreateSoundBuffer(source->format.channels, source->format.sampleRate,
                 source->format.bitsPerSample, options, capacity);
             CDSDirectSound::CheckResult(soundBuffer->Lock(0, capacity, &data, &lockedBytes,
                                                           &wrappedData, &wrappedBytes, 0));
         }
         source->Read(&sourceHandle, data, initialBytes);
         bytesRead += initialBytes;
-        if (currentSound->HasAudioDevice())
+        if (directSound->HasAudioDevice())
             CDSDirectSound::CheckResult(soundBuffer->Unlock(data, initialBytes, wrappedData, wrappedBytes));
     }
     writeCursor = 0;
     playCursor = 0;
     bufferStart = 0;
-    if ((options & DSBCAPS_STATIC) && !source->cachedBuffer && currentSound->HasAudioDevice()) {
+    if ((options & DSBCAPS_STATIC) && !source->cachedBuffer && directSound->HasAudioDevice()) {
         source->cachedBuffer = soundBuffer;
         soundBuffer->AddRef();
     }

@@ -7,7 +7,7 @@
 #include "CDSApp.h"
 #include "GameEvent.h"
 
-CDSDirectSound* currentSound;
+CDSDirectSound* CDSDSPtr::directSound;
 
 ClassRegEntry directSoundClass(CDSDirectSound::ClassId, &objectClass, CDSDirectSound::CreateObject);
 
@@ -131,7 +131,7 @@ CDSDirectSound::CDSDirectSound() {
     stopping = false;
     device = 0;
     primaryBuffer = 0;
-    currentSound = this;
+    directSound = this;
     EnableEvents(CDSEventRecord::Notify);
     Scheduler_RegisterEventSlot(PlaybackTimer, PlaybackPollIntervalMs, EventSlot::TrackTime | EventSlot::Repeat);
     wakeEvent = CreateEventW(0, FALSE, FALSE, 0);

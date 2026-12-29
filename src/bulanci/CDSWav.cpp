@@ -54,7 +54,7 @@ void CDSWav::GetSourceInfo() {
     if (source->GetOwner()->GetObjectClassTable()->id == CDSEasyMemStream::ClassId)
         return;
 
-    if (!currentSound->HasAudioDevice())
+    if (!directSound->HasAudioDevice())
         return;
 
     source.Reset(source->CreateFromSlice(dataOffset, format.byteLength));

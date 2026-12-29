@@ -12,8 +12,6 @@
 
 #undef PlaySound
 
-extern CDSDirectSound* currentSound;
-
 class CDSDirectSound : public CDSObject, public IDSUpdated,
                        public IDSEventHandler, public IDSRunnable, public CDSDSPtr {
     enum { PlaybackTimer = 0, PlaybackPollIntervalMs = 80 };
@@ -44,7 +42,7 @@ public:
     ~CDSDirectSound() {
         stopping = true;
         SetEvent(wakeEvent);
-        currentSound = 0;
+        directSound = 0;
         while (!HasExited()) {}
         CloseHandle(wakeEvent);
     }
