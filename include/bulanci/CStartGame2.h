@@ -19,9 +19,6 @@ public:
 	// !DECL 0x00405440 BEGIN
 	/* 405440 */ uchar CStaticText_SetLayoutAndInvalidate(uint param_1, uint param_2);
 	// !DECL 0x00405440 END
-	// !DECL 0x00407d50 BEGIN
-	/* 407D50 */ uchar CNumEdit_BuildAt(uint param_1, uint param_2, uint param_3, uint param_4, uint param_5, uint param_6, uint param_7, uint param_8);
-	// !DECL 0x00407d50 END
 	// !DECL 0x0040bb40 BEGIN
 	/* 40BB40 */ virtual char** GetObjectClassTable();
 	// !DECL 0x0040bb40 END

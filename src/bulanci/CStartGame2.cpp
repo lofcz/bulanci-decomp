@@ -10,11 +10,6 @@ CStartGame2::CStartGame2() {}
 uchar CStartGame2::CStaticText_SetLayoutAndInvalidate(uint param_1, uint param_2) { STUB_BODY(); return 0; }
 // !FUNC 0x00405440 END
 
-// !FUNC 0x00407d50 BEGIN
-/* 407D50-407DD7 00087 */
-uchar CStartGame2::CNumEdit_BuildAt(uint param_1, uint param_2, uint param_3, uint param_4, uint param_5, uint param_6, uint param_7, uint param_8) { STUB_BODY(); return 0; }
-// !FUNC 0x00407d50 END
-
 // !FUNC 0x0040bb40 BEGIN
 /* 40BB40-40BB46 00006 */
 char** CStartGame2::GetObjectClassTable() {

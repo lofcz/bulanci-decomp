@@ -1,4 +1,5 @@
 #include "CDSVideoPlayer.h"
+#include "CDSFlxFile.h"
 
 // The linker folded this getter with CDSStreamStorage_GetStreamCount at 4339C0.
 int CDSVideoPlayer::TrackCount() const {
@@ -103,17 +104,28 @@ void CDSVideoPlayer::AdvanceFrame() {
             Scheduler_SetEventDelayMs(0, frameDelayOverride);
         }
     }
-    entry->track->vtable->advance(entry->track, entry, frame);
+    entry->track->DecodeFrame(&entry->cursor, frame);
     if (++frameIndex == entry->track->frameCount)
         frameIndex = 0;
 }
 // !FUNC 0x004399b0 END
 
+// !FUNC 0x00439a30 BEGIN
+/* 439A30-439A62 00032 */
+void CDSVideoPlayer::SeekToFrame(int index) {
+    int next = index + 1;
+    if (next >= static_cast<int>(tracks[currentTrack].track->frameCount))
+        next = 0;
+    while (next != static_cast<int>(frameIndex))
+        AdvanceFrame();
+}
+// !FUNC 0x00439a30 END
+
 // !FUNC 0x00439b40 BEGIN
 /* 439B40-439B81 00041 */
 void CDSVideoPlayer::BeginCurrentTrackPlayback() {
     TrackEntry* entry = &tracks[currentTrack];
-    entry->track->vtable->begin(entry->track, entry, frame);
+    entry->track->ResetCursor(&entry->cursor, frame);
     frameIndex = 0;
     if (!paused) {
         Scheduler_SetEventLastFireMs(0, -1);
@@ -124,18 +136,18 @@ void CDSVideoPlayer::BeginCurrentTrackPlayback() {
 
 // !FUNC 0x00439e00 BEGIN
 /* 439E00-439E79 00079 */
-void CDSVideoPlayer::AddTrackSource(void*) { STUB_BODY(); }
+void CDSVideoPlayer::AddTrackSource(IDSVideoSource*) { STUB_BODY(); }
 // !FUNC 0x00439e00 END
 
 // !FUNC 0x00439eb0 BEGIN
 /* 439EB0-439F46 00096 */
 void CDSVideoPlayer::SetCurrentTrack(int track, char play) {
     TM_PauseAndStampClock();
-    Track* previous = currentTrack >= 0 ? tracks[currentTrack].track : 0;
-    Track* selected = tracks[track].track;
-    if (!previous || selected->width != previous->width || selected->height != previous->height ||
+    IDSVideoSource* previous = currentTrack >= 0 ? tracks[currentTrack].track : 0;
+    IDSVideoSource* selected = tracks[track].track;
+    if (!previous || selected->dimensions.x != previous->dimensions.x || selected->dimensions.y != previous->dimensions.y ||
         selected->format != previous->format) {
-        CDSImage::Raster* replacement = selected->vtable->createRaster(selected);
+        IDSImage* replacement = selected->CreateBoundClone();
         if (frame) {
             frame->NotifySubscribersOnTrackSwitch(replacement);
             frame = 0;

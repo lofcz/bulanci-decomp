@@ -6,27 +6,16 @@
 #include "CDSUpdatedItem.h"
 #include "CDSImage.h"
 
+class IDSVideoSource;
+
 class CDSVideoPlayer : public CDSObject::VirtualBase, public IDSUpdated {
     friend class CBulanek;
     friend class CDSAudioVideoPlayer;
     friend class IDSAnim;
-    struct TrackEntry;
-    struct Track {
-        struct Vtable {
-            const void* unknown00[6];
-            void (__thiscall *begin)(Track*, TrackEntry* entry, CDSImage::Raster* image);
-            void (__thiscall *advance)(Track*, TrackEntry* entry, CDSImage::Raster* image);
-            const void* unknown20;
-            CDSImage::Raster* (__thiscall *createRaster)(Track*);
-        };
-        const Vtable* vtable;
-        int width, height, format;
-        uint durationMs, frameCount;
-        uint FrameTime(uint index) const { return index * durationMs / frameCount; }
-    };
+    friend class CGunMouse;
     struct TrackEntry {
-        uint id;
-        Track* track;
+        uint cursor;
+        IDSVideoSource* track;
     };
     TrackEntry* tracks;
     int capacity;
@@ -45,10 +34,14 @@ public:
     virtual char** GetObjectClassTable();
     virtual void ReleaseObject();
 	// !DECL 0x00439e00 BEGIN
-	/* 439E00 */ void AddTrackSource(void* source);
+	/* 439E00 */ void AddTrackSource(IDSVideoSource* source);
 	// !DECL 0x00439e00 END
     int CurrentTrack() const { return currentTrack; }
     int CurrentFrame() const { return frameIndex; }
+    IDSImage* GetFrame() const { return frame; }
+	// !DECL 0x00439a30 BEGIN
+	/* 439A30 */ void SeekToFrame(int index);
+	// !DECL 0x00439a30 END
     int TrackCount() const;
     virtual uchar* GetInterfaceTypeInfo();
     virtual CDSObject* GetOwner();
