@@ -31,7 +31,7 @@ bool CChatEdit::CDSView_OnKeyDown(uchar key, bool repeat) {
                 uchar color = game->ChatColor();
                 if (colorSwitch)
                     color += colorSwitch->Selected();
-                game->SendChat(color, text, false);
+                game->SendChat(color, text, 0);
             }
             CDsString empty;
             SetText(empty, true);
