@@ -10,6 +10,16 @@
 #include "_Globals.h"
 #include <string.h>
 
+extern "C" {
+    extern const GUID GUID_NULL;
+    extern const GUID DPAID_INet;
+    extern const GUID DPAID_ServiceProvider;
+    extern const CLSID CLSID_DirectPlayLobby;
+    extern const IID IID_IDirectPlayLobby3A;
+    extern const CLSID CLSID_DirectPlay;
+    extern const IID IID_IDirectPlay4A;
+}
+
 extern "C" __declspec(dllimport) HRESULT __stdcall CoCreateInstance(
     const void* classId, void* outer, uint context, const void* interfaceId, void** result);
 
@@ -100,8 +110,8 @@ CDSDirectPlay::~CDSDirectPlay() {
 void CDSDirectPlay::ResetMembers() {
     lobby = 0;
     connection = 0;
-    applicationId = DAT_0049efd8;
-    providerId = DAT_0049efd8;
+    applicationId = GUID_NULL;
+    providerId = GUID_NULL;
     addressSize = 0;
     initialized = false;
     sessionOpen = false;
@@ -150,11 +160,11 @@ void CDSDirectPlay::SetGuids(const Guid& provider, const Guid& application) {
     Shutdown();
     providerId = provider;
     applicationId = application;
-    HRESULT result = CoCreateInstance(&DAT_00486d50, 0, 1, &DAT_00486d60,
+    HRESULT result = CoCreateInstance(&CLSID_DirectPlay, 0, 1, &IID_IDirectPlay4A,
                                       reinterpret_cast<void**>(&connection));
     if (result < 0)
         CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
-    result = CoCreateInstance(&DAT_00486d10, 0, 1, &DAT_00486d20,
+    result = CoCreateInstance(&CLSID_DirectPlayLobby, 0, 1, &IID_IDirectPlayLobby3A,
                               reinterpret_cast<void**>(&lobby));
     if (result < 0)
         CDSDirectXException::CDSDirectXException_ThrowFromHresult(2, result);
@@ -202,12 +212,12 @@ void CDSDirectPlay::JoinSession(const Guid& instance) {
 void CDSDirectPlay::ConnectTCP(const Guid& provider, const Guid& application, const char* host, ...) {
     SetGuids(provider, application);
     DirectPlayLobby::AddressPart parts[4];
-    parts[0].type = DAT_00486d00;
+    parts[0].type = DPAID_ServiceProvider;
     parts[0].size = sizeof(Guid);
     parts[0].data = &providerId;
     uint count = 1;
-    if (providerId == DAT_00486d30) {
-        parts[1].type = DAT_00486cf0;
+    if (providerId == DPSPGUID_TCPIP) {
+        parts[1].type = DPAID_INet;
         parts[1].size = strlen(host) + 1;
         parts[1].data = host;
         count = 2;

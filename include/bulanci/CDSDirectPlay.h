@@ -4,6 +4,11 @@
 #include "CDSDirectPlaySender.h"
 #include <Guiddef.h>
 
+extern "C" {
+    extern const GUID DPSPGUID_TCPIP;
+    extern const GUID DPSPGUID_IPX;
+}
+
 // The IIDs passed to CoCreateInstance at 0x43ae70 identify IDirectPlay4A
 // (0x486d60) and IDirectPlayLobby3A (0x486d20). Declare each interface
 // through the last method used by the game.

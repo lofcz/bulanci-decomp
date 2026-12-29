@@ -2,6 +2,7 @@
 
 // !PROLOGUE BEGIN
 #include "CDSClassRegistry.h"
+#include "CDSStaticTexts.h"
 #include "CDSBitmap.h"
 #include "CDSAudioPlayer.h"
 #include "CDSAudioBank.h"
@@ -15,6 +16,8 @@
 #include "CPoemScroller.h"
 #include <string.h>
 // !PROLOGUE END
+
+uint DAT_004af90c[6] = { 0x10093, 0x10094, 0x10043, 0x10044, 0x1004b, 0x1004c };
 
 // !FUNC 0x00423a00 BEGIN
 /* 423A00-423AB9 000B9 */
@@ -307,7 +310,7 @@ CMenu::CMenu(uint screen, bool score, bool) {
     CDSView_AddChild(nightOverlay = new CDSBitmap(610, 0,
         image.AssignResource(resources->GetResource(0x10139, 0))), 0);
     CDSView_AddChild(new CPoemScroller, 0);
-    CDSView_AddChild(new CStaticText(CDSImage::Point(230, 575), PTR_PTR_004afbbc[93], 1, 0x100b0), 0);
+    CDSView_AddChild(new CStaticText(CDSImage::Point(230, 575), gameTexts[93], 1, 0x100b0), 0);
     memset(animations, 0, sizeof(animations));
     for (int i = 0; i < 4; ++i)
         CDSView_AddChild(animations[i] = new CRuch, 0);
