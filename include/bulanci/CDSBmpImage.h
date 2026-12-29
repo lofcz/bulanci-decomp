@@ -20,7 +20,7 @@ public:
 
     CDSBmpImage();
     virtual ClassRegEntry* GetObjectClassTable();
-    CDSBmpImage(const IDSImage::Point& size, int type, char packed);
+    CDSBmpImage(const IDSImage::Point& size, CDSRasterBlit::Format type, bool packed);
     static void* __cdecl CreateObject();
 };
 

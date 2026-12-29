@@ -727,7 +727,7 @@ void CDSApp::OnCreate() {
     SetActive(true);
 }
 
-void CDSApp::ResizeClientAndDisplayMode(int width, int height, int format, bool allowFallback, bool) {
+void CDSApp::ResizeClientAndDisplayMode(int width, int height, CDSRasterBlit::Format format, bool allowFallback, bool) {
     ReleaseSurfaces();
     SetSize(width, height);
     UpdateDisplayBounds();
@@ -735,7 +735,7 @@ void CDSApp::ResizeClientAndDisplayMode(int width, int height, int format, bool 
     HRESULT result;
     if (!windowed) {
         if (allowFallback) {
-            const int formats[] = {CDSRasterBlit::BGRA32, CDSRasterBlit::BGR24, CDSRasterBlit::RGB565};
+            const CDSRasterBlit::Format formats[] = {CDSRasterBlit::BGRA32, CDSRasterBlit::BGR24, CDSRasterBlit::RGB565};
             const int formatCount = _countof(formats);
             int i = 0;
             while (formats[i] != format)
@@ -774,7 +774,7 @@ void CDSApp::ResizeClientAndDisplayMode(int width, int height, int format, bool 
 
 void CDSApp::SetWindowed(bool enabled) {
     if (windowed != enabled) {
-        int format = requestedFormat;
+        CDSRasterBlit::Format format = requestedFormat;
         ReleaseDirectDraw();
         windowed = enabled;
         InitDirectDraw();

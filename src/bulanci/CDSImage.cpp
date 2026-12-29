@@ -176,7 +176,7 @@ static inline CDSRect BlitBounds(const RECT* area, const IDSImage::Point& size) 
     return CDSRect(*area);
 }
 
-static inline uint PackedStride(int width, int format) {
+static inline uint PackedStride(int width, CDSRasterBlit::Format format) {
     return (CDSRasterBlit::bitsPerPixel[format] * width + 7) / 8;
 }
 
@@ -223,7 +223,7 @@ void CDSImage::RasterRef::Clear() {
     *this = NULL;
 }
 
-CDSImage::CDSImage(const Point& size, int type, char packed) : IDSImage(size, type, packed) {}
+CDSImage::CDSImage(const Point& size, CDSRasterBlit::Format type, bool packed) : IDSImage(size, type, packed) {}
 
 CDSObject* CDSImage::GetOwner() {
     return this;
@@ -245,7 +245,7 @@ int CDSColor::ColorDistanceL1(CDSColor color) const {
     return abs(color.red - red) + abs(color.green - green) + abs(color.blue - blue);
 }
 
-int IDSImage::MapBitCountToFormat(int bitCount) {
+CDSRasterBlit::Format IDSImage::MapBitCountToFormat(int bitCount) {
     switch (bitCount) {
     case 1:  return CDSRasterBlit::Indexed1;
     case 2:  return CDSRasterBlit::Indexed2;
@@ -258,13 +258,13 @@ int IDSImage::MapBitCountToFormat(int bitCount) {
     }
 }
 
-int IDSImage::ComputeBufferSize(char omitPalette) {
+int IDSImage::ComputeBufferSize(bool omitPalette) {
     if (colorCount && format <= CDSRasterBlit::Indexed8)
         return stride * dimensions.y + (omitPalette ? 0 : colorCount * sizeof(CDSColor));
     return stride * dimensions.y;
 }
 
-IDSImage::IDSImage(const Point& size, int type, char packed) {
+IDSImage::IDSImage(const Point& size, CDSRasterBlit::Format type, bool packed) {
     Allocate(size.x, size.y, type, packed, DefaultColorCount);
 }
 
@@ -272,7 +272,7 @@ IDSImage::~IDSImage() {
     FreeBuffers();
 }
 
-bool IDSImage::ValidateStride(char packed) {
+bool IDSImage::ValidateStride(bool packed) {
     if (packed)
         return PackedStride(dimensions.x, format) == stride;
     return (stride & (sizeof(DWORD) - 1)) == 0;
@@ -610,7 +610,7 @@ void IDSImage::BroadcastFrameMarker(ushort marker) {
         SubscriberAt(--i)->OnFrameMarker(this, marker);
 }
 
-void IDSImage::Allocate(int width, int height, int type, char packed, int colors) {
+void IDSImage::Allocate(int width, int height, CDSRasterBlit::Format type, bool packed, int colors) {
     FreeBuffers();
     colorCount = colors == DefaultColorCount ? CDSRasterBlit::colorCounts[type] : colors;
     dimensions.Set(width, height);

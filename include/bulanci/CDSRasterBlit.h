@@ -25,7 +25,7 @@ namespace CDSRasterBlit {
         RedShift565 = 8, GreenShift565 = 5, BlueShift565 = 3
     };
 
-    inline int TableIndex(int sourceFormat, int destinationFormat) {
+    inline int TableIndex(Format sourceFormat, Format destinationFormat) {
         return sourceFormat * FormatCount + destinationFormat;
     }
 

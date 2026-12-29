@@ -77,7 +77,7 @@ ClassRegEntry* CPoemScroller::GetObjectClassTable() {
     return &classInfo;
 }
 
-static inline int ScreenFormat() {
+static inline CDSRasterBlit::Format ScreenFormat() {
     return dsApp->GetBackBuffer()->format;
 }
 

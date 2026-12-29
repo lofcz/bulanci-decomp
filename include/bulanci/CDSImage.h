@@ -63,7 +63,8 @@ public:
     };
 
     Point dimensions;
-    int format, stride;
+    CDSRasterBlit::Format format;
+    int stride;
     int colorKey;
     uchar opacity;
     CDSHeapBuffer pixels, mask;
@@ -87,7 +88,7 @@ public:
         return colorCount > 0 && colorCount <= CDSRasterBlit::MaxPaletteEntries;
     }
     int GetMaskSize() const { return dimensions.y * dimensions.x; }
-    IDSImage(const Point& size, int type, char packed);
+    IDSImage(const Point& size, CDSRasterBlit::Format type, bool packed);
     virtual ~IDSImage();
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
 
@@ -104,9 +105,9 @@ public:
             observers.RemoveRange(index, 1);
     }
 
-    static int MapBitCountToFormat(int bitCount);
-    int ComputeBufferSize(char omitPalette);
-    bool ValidateStride(char packed);
+    static CDSRasterBlit::Format MapBitCountToFormat(int bitCount);
+    int ComputeBufferSize(bool omitPalette);
+    bool ValidateStride(bool packed);
     void FillBitmapInfoHeader(BITMAPINFOHEADER* out);
     uint* GetPaletteEntries();
     uchar* GetColorPlane();
@@ -132,7 +133,7 @@ public:
     void NotifyMove(const Point* delta);
     void NotifyRegionList(int count, const Region* regions);
     void BroadcastFrameMarker(ushort marker);
-    void Allocate(int width, int height, int type, char packed, int colors);
+    void Allocate(int width, int height, CDSRasterBlit::Format type, bool packed, int colors);
     void AllocMaskPlane();
     void CopyMaskPlane(uchar* source);
     void NotifyDirtyAll();
@@ -190,13 +191,14 @@ public:
     static void* CreateObject();
     virtual CDSObject* GetOwner();
     CDSImage() throw() {}
-    CDSImage(const Point& size, int type, char packed);
+    CDSImage(const Point& size, CDSRasterBlit::Format type, bool packed);
     virtual ClassRegEntry* GetObjectClassTable();
     virtual void ReleaseObject();
     virtual void Serialize(IDSStream* stream);
     virtual void Deserialize(IDSStream* stream);
 };
 
+STATIC_ASSERT(sizeof(CDSRasterBlit::Format) == 4);
 STATIC_ASSERT(sizeof(CDSImage::Raster) == 0x48);
 STATIC_ASSERT(sizeof(CDSImage::RasterRef) == 4);
 STATIC_ASSERT(sizeof(CDSImage::Region) == 12);

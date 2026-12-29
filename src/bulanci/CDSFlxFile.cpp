@@ -9,7 +9,7 @@ struct FlxHeader {
     uint totalSize, maxFrameSize, loopOffset;
     int colorKey;
     CDSImage::Point dimensions;
-    int format;
+    CDSRasterBlit::Format format;
     uint durationMs, frameCount;
 };
 STATIC_ASSERT(sizeof(FlxHeader) == 0x24);

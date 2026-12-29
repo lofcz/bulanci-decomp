@@ -454,7 +454,7 @@ bool CDSJpegImage::RequiresSeparateStream() {
 }
 
 void CDSJpegImage::CompressFromImage(IDSStream* stream, IDSImage* image, int quality) {
-    const int format = image->format;
+    const CDSRasterBlit::Format format = image->format;
     if (format == CDSRasterBlit::BGR24) {
         JpegScan scan;
         jpeg_compress_struct context;

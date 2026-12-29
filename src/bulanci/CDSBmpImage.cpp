@@ -52,7 +52,7 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
         CDSSimpleException::Throw(
             CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
 
-    const int type = MapBitCountToFormat(info.biBitCount);
+    const CDSRasterBlit::Format type = MapBitCountToFormat(info.biBitCount);
     int colors = info.biClrUsed;
     if (!colors)
         colors = CDSRasterBlit::colorCounts[type];
@@ -109,7 +109,7 @@ ClassRegEntry* CDSBmpImage::GetObjectClassTable() {
     return &classInfo;
 }
 
-CDSBmpImage::CDSBmpImage(const IDSImage::Point& size, int type, char packed)
+CDSBmpImage::CDSBmpImage(const IDSImage::Point& size, CDSRasterBlit::Format type, bool packed)
     : IDSImage(size, type, packed) {
 }
 

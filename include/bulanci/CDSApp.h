@@ -72,8 +72,8 @@ private:
     IDirectDrawSurface* primarySurface;
     CDSBackBuffer backBuffer;
     CDSRect displayBounds;
-    int displayFormat;
-    int requestedFormat;
+    CDSRasterBlit::Format displayFormat;
+    CDSRasterBlit::Format requestedFormat;
     bool windowed;
 
     CDSReference<CDSMouse> currentMouse;
@@ -96,7 +96,7 @@ public:
     static uint GetElapsedTime() { return elapsedMilliseconds; }
 
     IDSImage* GetBackBuffer() { return &backBuffer; }
-    int GetDisplayFormat() const { return displayFormat; }
+    CDSRasterBlit::Format GetDisplayFormat() const { return displayFormat; }
     const IDSImage::Point* GetMousePosition() const { return &mousePosition; }
     const uchar* GetKeyboardState() const { return keyState; }
     uchar GetKeyState(uchar key) const { return keyState[key]; }
@@ -119,7 +119,7 @@ public:
     void QueueKeyEvent(CDSEventRecord::Category category, uchar key, bool systemKey);
     void SetWindowed(bool enabled);
     void QueueMouseEvent(CDSEventRecord::Category category, ushort buttons, LPARAM coordinates);
-    void ResizeClientAndDisplayMode(int width, int height, int format, bool allowFallback, bool force);
+    void ResizeClientAndDisplayMode(int width, int height, CDSRasterBlit::Format format, bool allowFallback, bool force);
     static void InitAlphaBlendLut();
     virtual uint GetCursor(const IDSImage::Point* point);
     virtual void HandleEvent(CDSEventRecord* event);

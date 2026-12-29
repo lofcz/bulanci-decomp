@@ -22,7 +22,8 @@ namespace {
     struct Allocation {
         IDSImage* image;
         IDSImage::Point size;
-        int format, stride;
+        CDSRasterBlit::Format format;
+        int stride;
     };
     Allocation trialImages[4];
     uint trialCount;
@@ -46,8 +47,8 @@ void IDSImage::FreeBuffers() {
     Original<Method>(0x436d50)(this);
 }
 
-void IDSImage::Allocate(int width, int height, int type, char packed, int colors) {
-    typedef void (__thiscall *Method)(IDSImage*, int, int, int, char, int);
+void IDSImage::Allocate(int width, int height, CDSRasterBlit::Format type, bool packed, int colors) {
+    typedef void (__thiscall *Method)(IDSImage*, int, int, CDSRasterBlit::Format, bool, int);
     if (trial && trialCount < 4 && !pixels.get() && !mask.get())
         trialImages[trialCount++].image = this;
     Original<Method>(0x436f40)(this, width, height, type, packed, colors);

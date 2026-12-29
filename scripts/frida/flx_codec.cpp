@@ -64,8 +64,8 @@ namespace {
 
     void TrackSwitches(bool original, SwitchTrace& trace) {
         SwitchObserver listeners[18];
-        CDSImage from(IDSImage::Point(1, 1), CDSRasterBlit::RGB565, 0);
-        CDSImage to(IDSImage::Point(2, 1), CDSRasterBlit::RGB565, 0);
+        CDSImage from(IDSImage::Point(1, 1), CDSRasterBlit::RGB565, false);
+        CDSImage to(IDSImage::Point(2, 1), CDSRasterBlit::RGB565, false);
         trace.used = 0;
         Switch(original, &from, &to, trace);
         for (int i = 0; i < 18; ++i) {
@@ -159,7 +159,7 @@ namespace {
             resource->Deserialize(stream);
             image = source->CreateBoundClone();
             cursor = source->CreateCursor();
-            memset(image->pixels.get(), 0x31, image->ComputeBufferSize(0));
+            memset(image->pixels.get(), 0x31, image->ComputeBufferSize(false));
             if (original) {
                 typedef int (__thiscall *Insert)(CDynPtrArray*, void*, CDynPtrArray::Compare, bool);
                 Original<Insert>(0x407e20)(&image->subscribers, &observer, 0, true);
@@ -206,8 +206,8 @@ namespace {
             return -1;
         int width = a->dimensions.x, height = a->dimensions.y;
         IDSImage::Point dimensions(width + 4, height + 4);
-        CDSImage expected(dimensions, CDSRasterBlit::RGB565, 0);
-        CDSImage rebuilt(dimensions, CDSRasterBlit::RGB565, 0);
+        CDSImage expected(dimensions, CDSRasterBlit::RGB565, false);
+        CDSImage rebuilt(dimensions, CDSRasterBlit::RGB565, false);
         CDSRect bounds(2, 2, 2 + width, 2 + height);
         const int shape[] = {width, height, a->format, a->stride, a->colorCount, a->colorKey};
         trace.Write(shape, sizeof(shape));
@@ -227,12 +227,12 @@ namespace {
             if (game.cursor != test.cursor || position != test.stream->TellPosition())
                 return -2;
             if (!game.observer.Same(test.observer)) return -3;
-            if (a->opacity != b->opacity || memcmp(a->pixels.get(), b->pixels.get(), a->ComputeBufferSize(0)))
+            if (a->opacity != b->opacity || memcmp(a->pixels.get(), b->pixels.get(), a->ComputeBufferSize(false)))
                 return -4;
             if (!!a->mask.get() != !!b->mask.get() ||
                     (a->mask.get() && memcmp(a->mask.get(), b->mask.get(), a->GetMaskSize())))
                 return -5;
-            int length = expected.ComputeBufferSize(0);
+            int length = expected.ComputeBufferSize(false);
             memset(expected.pixels.get(), 0x39, length);
             memset(rebuilt.pixels.get(), 0x39, length);
             Original<Blit>(0x4368d0)(&expected, &bounds, a, 0, 0);
@@ -244,7 +244,7 @@ namespace {
             trace.Write(state, sizeof(state));
             trace.Write(&position, sizeof(position));
             trace.Write(game.observer.values, game.observer.used * sizeof(int));
-            trace.Write(a->pixels.get(), a->ComputeBufferSize(0));
+            trace.Write(a->pixels.get(), a->ComputeBufferSize(false));
             if (a->mask.get()) trace.Write(a->mask.get(), a->GetMaskSize());
             trace.Write(expected.pixels.get(), length);
             ++stats->decoded;

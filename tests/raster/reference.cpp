@@ -50,10 +50,11 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     const RECT dst = {2, 1, 29, 8}, src = {1, 2, 28, 9};
     int cases = 0;
     for (int s = Indexed1; s < InvalidFormat; ++s) {
-        CDSImage source(size, s, false);
+        CDSImage source(size, static_cast<Format>(s), false);
         seed(source);
         for (int d = Indexed1; d < InvalidFormat; ++d) {
-            CDSImage expected(size, d, false), actual(size, d, false);
+            const Format destinationFormat = static_cast<Format>(d);
+            CDSImage expected(size, destinationFormat, false), actual(size, destinationFormat, false);
             const uint bytes = expected.ComputeAllocationSize();
             for (int mode = 0; mode < 6; ++mode) {
                 if (d < RGB565 && mode != 0 && mode != 5)
@@ -178,7 +179,7 @@ extern "C" __declspec(dllexport) int __cdecl CompareImages(RetailBlit retail) {
     // to exercise the short tail after a dword copy on 8-, 16- and 24-bit rows.
     const RECT upper = {0, 0, 29, 8}, lower = {1, 1, 30, 9};
     for (int format = Indexed8; format <= BGRA32; ++format) {
-        CDSImage surface(size, format, false);
+        CDSImage surface(size, static_cast<Format>(format), false);
         seed(surface);
         if (!compareBlit(retail, surface, &lower, surface, &upper)) return -423 - 2 * format;
         seed(surface);

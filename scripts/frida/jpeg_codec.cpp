@@ -78,7 +78,7 @@ namespace {
             used += size;
         }
 
-        void add(const Stream& encoded, IDSImage& image, int format, int stride, int quality) {
+        void add(const Stream& encoded, IDSImage& image, CDSRasterBlit::Format format, int stride, int quality) {
             int width = image.dimensions.x, height = image.dimensions.y;
             if (image.format != CDSRasterBlit::BGR24 || !image.pixels.get() ||
                     width <= 0 || height <= 0 || width > 796 || height > 596 ||
@@ -172,9 +172,10 @@ extern "C" __declspec(dllexport) int __cdecl TestEncoders(uchar* base, uchar* by
         for (uint extent = 0; extent < sizeof(extents) / sizeof(extents[0]); ++extent) {
             IDSImage::Point dimensions(extents[extent][0], extents[extent][1]);
             for (int format = 0; format < CDSRasterBlit::InvalidFormat; ++format) {
-                for (char packed = 0; packed <= 1; ++packed) {
-                    CDSImage source(dimensions, format, packed);
-                    int n = source.ComputeBufferSize(0);
+                const CDSRasterBlit::Format type = static_cast<CDSRasterBlit::Format>(format);
+                for (int packed = 0; packed <= 1; ++packed) {
+                    CDSImage source(dimensions, type, packed != 0);
+                    int n = source.ComputeBufferSize(false);
                     for (int j = 0; j < n; ++j)
                         source.pixels.get()[j] = static_cast<uchar>(j * 179 + (j >> 2) * 55 + format * 13);
                     for (uint k = 0; k < sizeof(quality) / sizeof(quality[0]); ++k) {
@@ -265,7 +266,7 @@ extern "C" __declspec(dllexport) void* __cdecl DllDestroy() {
 }
 
 extern "C" __declspec(dllexport) int __cdecl TestFullStream(int dll, uchar* output, uint capacity) {
-    CDSImage image(IDSImage::Point(257, 193), CDSRasterBlit::BGR24, 0);
+    CDSImage image(IDSImage::Point(257, 193), CDSRasterBlit::BGR24, false);
     FullStream stream(output, image);
     const int size = image.stride * image.dimensions.y;
     if (stream.size + size > capacity) return -1;
@@ -336,7 +337,7 @@ extern "C" __declspec(dllexport) int __cdecl TestCallbacks(uchar* a, uint capaci
         } catch (CDSException* e) {
             if (!CodecError(e) || target.pixels.get()) return -8;
         }
-        CDSImage empty(IDSImage::Point(1, 1), CDSRasterBlit::BGR24, 0);
+        CDSImage empty(IDSImage::Point(1, 1), CDSRasterBlit::BGR24, false);
         empty.dimensions.x = 0;
         Stream output(a, capacity);
         try {

@@ -9,7 +9,7 @@ public:
     typedef UINT_PTR CursorHandle;
 
     IDSImage::Point dimensions;
-    int format;
+    CDSRasterBlit::Format format;
     uint durationMs, frameCount;
 
     void SetTiming(uint milliseconds, uint count) {
