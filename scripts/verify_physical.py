@@ -12,6 +12,7 @@ from pathlib import Path
 import sys
 
 import check_matches
+import image_ranges
 from progress_server import executable_coverage
 import verify_crt
 import verify_eh
@@ -93,6 +94,22 @@ def evidence(pe, infos, review):
     return hints
 
 
+def image_hints(gaps, hints, bodies):
+    """Label whole unverified bodies only. Never cover bytes or bridge a proof."""
+    starts = sorted(hints)
+    addresses = sorted(bodies)
+    for lo, hi in gaps:
+        for va in addresses[bisect_left(addresses, lo):bisect_left(addresses, hi)]:
+            end, unit, name = bodies[va]
+            if end > hi:
+                continue
+            for entry in starts[bisect_right(starts, va):bisect_left(starts, end)]:
+                del hints[entry]
+            hints[va] = f"open {unit}.cpp {name}"
+            if end < hi:
+                hints.setdefault(end, "")
+
+
 def spans(pe, gaps, hints):
     """Split gaps at evidence addresses without extending evidence into adjacent gaps."""
     points = sorted(hints)
@@ -120,13 +137,17 @@ def main():
     pe, infos = verify_eh.image()
     covered, gaps = partition(pe, groups)
     hints = evidence(pe, infos, args.review)
+    image_hints(gaps, hints, image_ranges.reviewed())
     writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
     writer.writerow(("start", "end", "bytes", "evidence_at_start"))
+    remaining = Counter()
     for start, stop, label in spans(pe, gaps, hints):
+        kind = "CC" if label == "CC bytes" else "image" if label.startswith("open ") else "other"
+        remaining[kind] += stop - start
         writer.writerow((hex(start), hex(stop), stop - start, label))
     print(f"{len(passed)}/{len(entries)} accepted, {statuses['exact']} exact EH pairs, "
           f"{sum(covered.values())} verified bytes {dict(covered)}, "
-          f"{sum(b - a for a, b in gaps)} open bytes", file=sys.stderr)
+          f"{sum(remaining.values())} open bytes {dict(remaining)}", file=sys.stderr)
     for va, error in sorted(errors.items()):
         print(f"{va:#x} {error}", file=sys.stderr)
     return int(bool(errors or statuses["parent_failed"]))

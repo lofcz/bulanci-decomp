@@ -1,6 +1,8 @@
 """Check progress accounting without starting the local HTTP server."""
 
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import progress_server
@@ -8,6 +10,24 @@ from progress_server import byte_counts, covered_ranges, display_name, executabl
 
 
 class CoverageTest(unittest.TestCase):
+    def test_image_catalog_includes_packed_writers_and_groups_local_handlers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            queue = Path(directory) / "functions.csv"
+            queue.write_text("entry,name_hint,size,status,source\n"
+                             "0x431ca9,catch,12,,unknown.cpp\n"
+                             "0x479bd8,cleanup,11,,unknown.cpp\n"
+                             "0x479c09,neighbor,1,,other.cpp\n")
+            with patch.object(progress_server, "QUEUE", queue):
+                rows = progress_server.catalog()
+        self.assertNotIn(0x431ca9, rows)
+        self.assertNotIn(0x479bd8, rows)
+        self.assertEqual(rows.pop(0x479c09)["name"], "neighbor")
+        self.assertEqual(rows[0x479bd0]["name"], "Unwind CDSBmpImage::Serialize")
+        self.assertEqual(rows[0x435e40]["name"], "PixelOps::WritePacked<1>")
+        self.assertEqual(rows[0x43ce50]["name"], "Blit<Indexed1, Indexed8>::Copy")
+        self.assertEqual(len(rows), 145)
+        self.assertEqual(byte_counts(rows.values())["open"], 40558)
+
     def test_split_body_can_start_before_entry_or_extend_past_summed_size(self):
         rows = {
             19: dict(va=19, size=6, status="open", ranges=[(15, 21)]),

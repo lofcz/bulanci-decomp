@@ -16,6 +16,7 @@ import traceback
 
 from check_matches import BUILD, MANIFEST, ROOT, UnitCache, atomic_write, ledgers, number, submissions, verify
 import check_startup
+import image_ranges
 import library_build
 import verify_codec_data
 import verify_crt
@@ -56,6 +57,18 @@ def catalog():
     # These two old entries were padding and a factory missing its first push.
     rows.pop(0x437558, None)
     rows.pop(0x437561, None)
+    # Include the packed writers missed by the export. An inline catch
+    # belongs to its parent, and cleanup labels belong to one EH section.
+    starts = sorted(rows)
+    for va, (end, unit, name) in image_ranges.reviewed().items():
+        for other in starts[bisect_right(starts, va):bisect_right(starts, end - 1)]:
+            if all(va <= a < b <= end for a, b in intervals(rows[other])):
+                del rows[other]
+        handler = name.startswith("Unwind ")
+        rows[va] = dict(va=f"0x{va:08x}", name=name, size=end - va, unit=unit,
+                        leaf=rows.get(va, {}).get("leaf", unit == "CDSImage"),
+                        status="open", reason="Associated exception code" if handler else
+                        "C++ implementation of a routine containing handwritten assembly")
     return rows
 
 

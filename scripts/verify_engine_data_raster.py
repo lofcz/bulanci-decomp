@@ -21,7 +21,7 @@ MODES = (
 )
 
 
-def kernels():
+def kernel_ranges():
     # The original emits each family in format order. Check that the independent
     # function ranges account for the entire region, including alignment bytes.
     cursor = 0x43CE50
@@ -36,9 +36,15 @@ def kernels():
             cursor = (end + 15) & ~15
             if cursor > end and leaf.original(end, cursor - end) != b"\xcc" * (cursor - end):
                 raise ValueError(f"Unexpected padding after {address:x}")
-            yield address
+            yield address, end
     if cursor != 0x445740:
         raise ValueError("Incomplete raster code ranges")
+
+
+def kernel_layout():
+    formats = ((method, src, dst) for _, method, _, first in MODES
+               for src in range(7) for dst in range(first, 7))
+    return zip(formats, kernel_ranges(), strict=True)
 
 
 def dispatcher_anchors(raw, row):
@@ -63,12 +69,10 @@ def verify_tables(obj, anchors=None):
             and len(section.relocations) == 112, "unexpected raster data section")
     if anchors is not None:
         require(len(anchors) == len(MODES), "missing raster dispatcher loads")
-    targets = {}
-    ranges = list(kernels())
-    require(len(ranges) == len(section.relocations), "incomplete raster kernel ranges")
-    addresses = iter(ranges)
+    targets = {key: start for key, (start, end) in kernel_layout()}
+    require(len(targets) == len(section.relocations), "incomplete raster kernel ranges")
     grids = []
-    for i, (name, method, site, first) in enumerate(MODES):
+    for i, (name, _, site, _) in enumerate(MODES):
         symbol, = (s for s in section.symbols if s.name.startswith(f"?{name}@CDSRasterBlit@@3"))
         base, = struct.unpack_from("<I", leaf.original(site, 7), 3)
         require(symbol.storage == 2 and symbol.value == 256 * i
@@ -76,9 +80,6 @@ def verify_tables(obj, anchors=None):
         if anchors is not None:
             require(anchors.get(site + 3) == (symbol.name, base), "wrong raster load " + name)
         grids.append((symbol, base))
-        for src in range(7):
-            for dst in range(first, 7):
-                targets[method, src, dst] = next(addresses)
 
     result = bytearray(section.data)
     rows = {}
