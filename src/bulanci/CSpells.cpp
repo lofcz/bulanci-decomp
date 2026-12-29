@@ -45,7 +45,7 @@ void CSpells::Render() {
         return;
 
     IDSImage* target = dsApp->GetBackBuffer();
-    IDSImage* source = image;
+    IDSImage* source = GetImage();
     static ViewRect icons[IconCount] = {
         ViewRect(25, 0, 36, 14),
         ViewRect(0, 0, 11, 14),

@@ -1,5 +1,5 @@
-#ifndef _C_SPELLS
-#define _C_SPELLS
+#ifndef BULANCI_CSPELLS_H
+#define BULANCI_CSPELLS_H
 
 #include "CControls.h"
 
@@ -28,5 +28,6 @@ public:
     CSpells(int x, int y, uchar playerIndex);
     // !DECL 0x00427d40 END
 };
+STATIC_ASSERT(sizeof(CSpells) == 0x80);
 
 #endif
