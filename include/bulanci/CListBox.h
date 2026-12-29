@@ -12,7 +12,7 @@ class CListBox : public CListViewer {
 protected:
     enum { RowHeight = 15, TextInset = 2 };
     CStaticText::FontReference font;
-    CDSFont* Font() const { return font.value; }
+    CDSFont* Font() const { return font; }
     CStaticText::TextStyle style;
     CListBox() {}
 

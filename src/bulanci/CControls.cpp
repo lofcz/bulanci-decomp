@@ -11,7 +11,7 @@
 // !PROLOGUE END
 
 static uint radioImageKeys[5] = { 0x10079, 0x10077, 0x1007a, 0x10078, 0x1007b };
-uint defaultFontId = 0x100af;
+uint defaultFontId = CStaticText::DefaultFont;
 static uint buttonImageKeys[3] = { 0x1001f, 0x1001e, 0x10020 };
 const wchar_t* emptyControlText = L"";
 uint defaultTextColors[4] = { 0, 0xcecece, 0xadadad, 0x949494 };
@@ -102,7 +102,7 @@ void CRadio::Render() {
         style.color = tint;
     }
     CDSApp* app = dsApp;
-    CDSImage::Raster* raster = app->GetBackBuffer();
+    IDSImage* raster = app->GetBackBuffer();
     uchar rows = static_cast<uchar>(options.size);
     for (uchar row = 0; row < rows; ++row) {
         Option* item = static_cast<Option*>(options.entries[row]);
@@ -119,8 +119,8 @@ void CRadio::Render() {
             style.color = 0x303030;
         }
         raster->BlitDispatch(&icon, images[state], 0, 0);
-        font.value->LayOutAndRender(
-            CStaticText::DisplayText(item->label), &label, raster, &style.flags);
+        font->LayOutAndRender(
+            CStaticText::DisplayText(item->label), &label, raster, style);
         if (item->flags & 1) {
             images[state]->opacity = static_cast<uchar>(tint);
             style.color = tint;
@@ -133,7 +133,7 @@ void CRadio::Render() {
     if (tint != 0x909090) {
         for (int i = 0; i < 5; ++i)
             images[i]->opacity = 255;
-        style.color = 0xffffffff;
+        style.color = CDSFont::TextStyle::UseGlyphColors;
     }
 }
 // !FUNC 0x00403ac0 END
@@ -204,14 +204,11 @@ CRadio::CRadio(CDSImage::Point location) {
     IDSStorage* catalog = dsApp->resources;
     ViewRect& rect = reinterpret_cast<ViewRect&>(bounds);
     rect.topLeft = rect.bottomRight = location;
-    style.color = ~0u;
+    style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = 4;
     style.charSpacing = 2;
     style.lineSpacing = 0;
-    CDSFont* loaded = static_cast<CDSFont*>(catalog->GetResource(defaultFontId, 0));
-    if (font.value)
-        font.value->ReleaseObject();
-    font.value = loaded;
+    font.Reset(static_cast<CDSFont*>(catalog->GetResource(defaultFontId, 0)));
     for (int i = 0; i < 5; ++i)
         images[i].AssignResource(catalog->GetResource(radioImageKeys[i], 0));
     hovered = pressed = selected = 0xff;
@@ -230,12 +227,12 @@ void CRadio::SaveViewData(void* data) {
 
 // !FUNC 0x004075f0 BEGIN
 void CRadio::AddOption(CDsString label, uint flags) {
-    style.flags |= 0x10;
+    style.flags |= CDSFont::TextStyle::Fit;
     CDSRect text(0, 0, 0, 0);
     const wchar_t* str = CStaticText::DisplayText(label);
-    CDSFont* face = font.value;
-    face->LayOutAndRender(str, &text, 0, &style.flags);
-    style.flags &= ~0x10;
+    CDSFont* face = font;
+    face->LayOutAndRender(str, &text, 0, style);
+    style.flags &= ~CDSFont::TextStyle::Fit;
     int height = bounds.bottom - bounds.top + images[0]->dimensions.y;
     if (options.size)
         height += 2;
@@ -283,7 +280,7 @@ void CRadio::OnMouseEnter(const int* point) {
 // !FUNC 0x00407700 END
 
 // !FUNC 0x0047b0b0 BEGIN
-ClassRegEntry staticTextClass(0x7d7, &viewClass, CStaticText::CreateObject);
+ClassRegEntry staticTextClass(CStaticText::ClassId, &viewClass, CStaticText::CreateObject);
 // !FUNC 0x0047b0b0 END
 
 // !FUNC 0x0047de80 BEGIN
@@ -297,8 +294,8 @@ void CStaticText::CStaticText_SetStyle(uint* colors, int count) {
 
 // !FUNC 0x00404910 BEGIN
 CStaticText::CStaticText() {
-    for (int i = 0; i < 4; ++i)
-        styleColors[i] = ~0u;
+    for (int i = 0; i < StyleColorCount; ++i)
+        styleColors[i] = TextStyle::UseGlyphColors;
 }
 // !FUNC 0x00404910 END
 
@@ -324,9 +321,9 @@ CStaticText::~CStaticText() {}
 // !FUNC 0x00405370 BEGIN
 void CStaticText::SetLabel(CDsString text) {
     label = text;
-    if (style.flags & 0x10) {
+    if (style.flags & TextStyle::Fit) {
         CDSRect area = bounds;
-        font.value->LayOutAndRender(DisplayText(label), &area, 0, &style.flags);
+        font->LayOutAndRender(DisplayText(label), &area, 0, style);
         AdaptDisplayRect(&area);
     }
     Invalidate(0, false);
@@ -337,10 +334,10 @@ void CStaticText::SetLabel(CDsString text) {
 void CStaticText::SetLayout(int charSpacing, int lineSpacing) {
     style.charSpacing = charSpacing;
     style.lineSpacing = lineSpacing;
-    uint* flags = &style.flags;
-    if (*flags & 0x10) {
+    TextStyle& layout = style;
+    if (layout.flags & TextStyle::Fit) {
         CDSRect area = bounds;
-        font.value->LayOutAndRender(DisplayText(label), &area, 0, flags);
+        font->LayOutAndRender(DisplayText(label), &area, 0, layout);
         AdaptDisplayRect(&area);
     } else {
         Invalidate(0, false);
@@ -356,10 +353,9 @@ void CStaticText::Render() {
             style.color = 0x303030;
     }
     RECT area = screenBounds;
-    CDSApp* app = dsApp;
-    CDSImage::Raster* surface = app->GetBackBuffer();
-    font.value->LayOutAndRender(DisplayText(label), &area, surface, &style.flags);
-    style.color = ~0u;
+    IDSImage* surface = dsApp->GetBackBuffer();
+    font->LayOutAndRender(DisplayText(label), &area, surface, style);
+    style.color = CDSFont::TextStyle::UseGlyphColors;
 }
 // !FUNC 0x004054d0 END
 
@@ -374,45 +370,37 @@ void* __cdecl CStaticText::CreateObject() {
 
 // !FUNC 0x00406a50 BEGIN
 CStaticText::CStaticText(CDSImage::Point origin, CDsString text, uint charSpacing, uint fontId) {
-    for (int i = 0; i < 4; ++i)
-        styleColors[i] = ~0u;
-    style.color = ~0u;
+    for (int i = 0; i < StyleColorCount; ++i)
+        styleColors[i] = TextStyle::UseGlyphColors;
+    style.color = CDSFont::TextStyle::UseGlyphColors;
     style.colors = styleColors;
-    uint* flags = &style.flags;
-    *flags = TextStyle::Fit;
+    TextStyle& layout = style;
+    layout.flags = TextStyle::Fit;
     style.charSpacing = charSpacing;
     style.lineSpacing = 0;
     label = text;
-    CDSApp* app = dsApp;
-    CDSFont* loaded = static_cast<CDSFont*>(app->resources->GetResource(fontId, 0));
-    if (font.value)
-        font.value->ReleaseObject();
-    font.value = loaded;
+    font.Reset(static_cast<CDSFont*>(dsApp->resources->GetResource(fontId, 0)));
     bounds.SetOrigin(origin);
-    font.value->LayOutAndRender(DisplayText(label), &bounds, 0, flags);
+    font->LayOutAndRender(DisplayText(label), &bounds, 0, layout);
     customColor = false;
-    CStaticText_SetStyle(defaultTextColors, 4);
+    CStaticText_SetStyle(defaultTextColors, StyleColorCount);
 }
 // !FUNC 0x00406a50 END
 
 // !FUNC 0x00406ba0 BEGIN
 CStaticText::CStaticText(ViewRect area, CDsString text, int charSpacing, int options, uint fontId) {
     uint* colors = styleColors;
-    for (int i = 0; i < 4; ++i)
-        colors[i] = ~0u;
-    style.color = ~0u;
+    for (int i = 0; i < StyleColorCount; ++i)
+        colors[i] = TextStyle::UseGlyphColors;
+    style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = options & ~TextStyle::Fit;
     style.colors = colors;
     style.SetSpacing(charSpacing, 0);
     label = text;
-    CDSApp* app = dsApp;
-    CDSFont* loaded = static_cast<CDSFont*>(app->resources->GetResource(fontId, 0));
-    if (font.value)
-        font.value->ReleaseObject();
-    font.value = loaded;
+    font.Reset(static_cast<CDSFont*>(dsApp->resources->GetResource(fontId, 0)));
     area.CopyTo(bounds);
     customColor = false;
-    CStaticText_SetStyle(defaultTextColors, 4);
+    CStaticText_SetStyle(defaultTextColors, StyleColorCount);
 }
 // !FUNC 0x00406ba0 END
 
@@ -651,21 +639,20 @@ void CButton::Render() {
     else if (viewFlags & MouseOver)
         state = 1;
 
-    CDSApp* app = dsApp;
-    CDSImage::Raster* surface = app->GetBackBuffer();
+    IDSImage* surface = dsApp->GetBackBuffer();
     surface->BlitDispatch(&screenBounds, images[state].image, 0, 0);
     RECT area = screenBounds;
     if (pressed) {
         ++area.top;
         ++area.bottom;
     }
-    font.value->LayOutAndRender(CStaticText::DisplayText(label), &area, surface, &style.flags);
+    font->LayOutAndRender(CStaticText::DisplayText(label), &area, surface, style);
 
     if (color != 0x909090) {
         images[0]->opacity = 255;
         images[1]->opacity = 255;
         images[2]->opacity = 255;
-        style.color = ~0u;
+        style.color = CDSFont::TextStyle::UseGlyphColors;
     }
 }
 // !FUNC 0x004056b0 END
@@ -688,11 +675,8 @@ CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId,
         ids = buttonImageKeys;
     for (int i = 0; i < 3; ++i)
         images[i].AssignResource(catalog->GetResource(ids[i], 0));
-    CDSFont* loaded = static_cast<CDSFont*>(catalog->GetResource(0x100ae, 0));
-    if (font.value)
-        font.value->ReleaseObject();
-    font.value = loaded;
-    style.color = ~0u;
+    font.Reset(static_cast<CDSFont*>(catalog->GetResource(CStaticText::ButtonFont, 0)));
+    style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = 5;
     style.SetSpacing(1, 0);
     style.colors = defaultTextColors;
@@ -1410,10 +1394,7 @@ void* __cdecl CListBox::Create() {
 // !FUNC 0x00408cc0 BEGIN
 CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     : CListViewer(bounds, CDSImage::Point(itemWidth, RowHeight), layoutFlags) {
-    CDSObject* resource = dsApp->resources->GetResource(CStaticText::DefaultFont, 0);
-    if (font.value)
-        font.value->ReleaseObject();
-    font.value = static_cast<CDSFont*>(resource);
+    font.Reset(static_cast<CDSFont*>(dsApp->resources->GetResource(CStaticText::DefaultFont, 0)));
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Middle;
     style.SetSpacing(1, 0);
@@ -1447,8 +1428,7 @@ uint CEdit::GetViewDataSize() { return sizeof(CDsString); }
 
 // !FUNC 0x00404530 BEGIN
 uint CEdit::MeasureCharWidth(uchar character) {
-    CDSFont* face = static_cast<CDSFont*>(font.value);
-    return face->GetCharWidth(character, reinterpret_cast<uchar*>(&style));
+    return font->GetCharWidth(character, style);
 }
 // !FUNC 0x00404530 END
 
@@ -1474,8 +1454,7 @@ CEdit::~CEdit() {}
 
 // !FUNC 0x00406100 BEGIN
 void CEdit::Render() {
-    CDSApp* app = dsApp;
-    IDSImage* surface = app->GetBackBuffer();
+    IDSImage* surface = dsApp->GetBackBuffer();
     int color = _Globals::WidgetStateFlags_ToTintColor(viewFlags & (Focused | Disabled));
     DrawFrame(surface, screenBounds, color, 0);
 
@@ -1484,8 +1463,8 @@ void CEdit::Render() {
     area.right -= 5;
     const wchar_t* line = text.Data();
     style.color = color;
-    font.value->LayOutAndRender(line ? line : emptyControlText, &area, surface, &style.flags);
-    style.color = ~0u;
+    font->LayOutAndRender(line ? line : emptyControlText, &area, surface, style);
+    style.color = CDSFont::TextStyle::UseGlyphColors;
     if (showCaret) {
         CDSRect cursor(0, 0, 0, 0);
         CDSRect::Size size = caretBounds.GetSize();
@@ -1562,8 +1541,8 @@ bool CEdit::SetText(CDsString value, bool refresh) {
     if (text.Compare(value)) {
         CDSRect extent(0, 0, 0, 0);
         const wchar_t* characters = CStaticText::DisplayText(value);
-        CDSFont* face = static_cast<CDSFont*>(font.value);
-        face->LayOutAndRender(characters, &extent, 0, &style.flags);
+        CDSFont* face = font;
+        face->LayOutAndRender(characters, &extent, 0, style);
         if (extent.right - extent.left + 15 > bounds.right - bounds.left)
             return false;
         if (!AcceptText(value))
@@ -1582,14 +1561,10 @@ bool CEdit::SetText(CDsString value, bool refresh) {
 CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint fontId)
     : caretBounds(0, 0, 0, 0) {
     flags &= 0x23;
-    CDSApp* app = dsApp;
-    CDSFont* resource = static_cast<CDSFont*>(app->resources->GetResource(fontId, 0));
-    if (font.value)
-        font.value->ReleaseObject();
-    font.value = resource;
+    font.Reset(static_cast<CDSFont*>(dsApp->resources->GetResource(fontId, 0)));
     style.SetSpacing(charSpacing, 0);
     style.flags = flags | 0x14;
-    style.color = ~0u;
+    style.color = CDSFont::TextStyle::UseGlyphColors;
     style.colors = defaultTextColors;
     bounds.SetOrigin(area.topLeft);
     bounds.SetCorner(area.bottomRight.x, area.bottomRight.y);
@@ -1597,7 +1572,7 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint 
     maxLength = lengthLimit;
     caretPosition = -1;
     showCaret = false;
-    int height = font.value->lineHeight + 2;
+    int height = font->lineHeight + 2;
     caretBounds.top = 0;
     caretBounds.bottom = height;
     MoveCaret(0);

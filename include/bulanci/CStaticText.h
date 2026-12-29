@@ -5,34 +5,28 @@
 #include "CDsString.h"
 #include "CDSFont.h"
 #include "ViewRect.h"
+#include "IDSStream.h"
 
 class CStaticText : public CDSView {
     friend class CPanel;
     friend class CScore;
     friend class CScoreItem;
 public:
+    enum { ClassId = 0x7d7, StyleColorCount = 4 };
     enum FontResource { ButtonFont = 0x100ae, DefaultFont = 0x100af, MenuFont = 0x100b0 };
 
     static const wchar_t* DisplayText(const CDsString& text) {
         return text.Data() ? text.Data() : emptyControlText;
     }
 
-    struct FontReference {
-        CDSFont* value;
-        FontReference() : value(0) {}
-        ~FontReference() {
-            if (value)
-                value->ReleaseObject();
-        }
-    };
-
+    typedef CDSStreamReference<CDSFont> FontReference;
     typedef CDSFont::TextStyle TextStyle;
 
 private:
     FontReference font;
     TextStyle style;
     CDsString label;
-    uint styleColors[4];
+    uint styleColors[StyleColorCount];
     bool customColor;
 
 public:

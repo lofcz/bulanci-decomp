@@ -38,12 +38,6 @@ void CPoemScroller::ReleaseObject() {
     delete this;
 }
 
-static inline void SetFont(CStaticText::FontReference& font, CDSFont* face) {
-    if (font.value)
-        font.value->ReleaseObject();
-    font.value = face;
-}
-
 // Q14: Group the two text layout settings as a single operation.
 static inline void SetPoemStyle(CStaticText::TextStyle& style, int charSpacing, int lineSpacing) {
     style.charSpacing = charSpacing;
@@ -110,7 +104,7 @@ void CPoemScroller::Render() {
 // !FUNC 0x00425060 BEGIN
 void CPoemScroller::Reset() {
     Scheduler_SuspendSlot(0);
-    SetFont(font, 0);
+    font.Clear();
     for (int i = poems.size; i--; )
         static_cast<CDSObject*>(poems.entries[i])->ReleaseObject();
     poems.Clear();
@@ -159,15 +153,15 @@ void CPoemScroller::PickNextPoem() {
     CDSRect area(0, 0, 0, 0);
 
     const wchar_t* text = poem->GetText();
-    CDSFont* face = font.value;
-    face->LayOutAndRender(text, &area, 0, &style.flags);
+    CDSFont* face = font;
+    face->LayOutAndRender(text, &area, 0, style);
     scrollEnd = -area.bottom;
     textImage = new CDSImage(reinterpret_cast<const IDSImage::Point&>(area.right),
                             ScreenFormat(), false);
     textImage->FillRect(0, 0, 0xffffff);
     textImage->transparent = 0;
-    font.value->LayOutAndRender(
-        poem->GetText(), &area, textImage, &style.flags);
+    font->LayOutAndRender(
+        poem->GetText(), &area, textImage, style);
 
     int width = textImage->dimensions.x;
     int size = width * fadeHeight;
@@ -206,8 +200,8 @@ CPoemScroller::CPoemScroller() {
     bounds.SetOrigin(IDSImage::Point(10, 384));
     bounds.SetCorner(215, 550);
     IDSStorage* resources = dsApp->resources;
-    CDSFont* face = static_cast<CDSFont*>(resources->GetResource(0x100af, 0));
-    SetFont(font, face);
+    CDSFont* face = static_cast<CDSFont*>(resources->GetResource(CStaticText::DefaultFont, 0));
+    font.Reset(face);
     style.color = ~0u;
     style.flags = 16;
     SetPoemStyle(style, 1, 1);
