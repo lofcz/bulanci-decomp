@@ -8,6 +8,7 @@ extern "C" __declspec(dllimport) long __stdcall RegSetValueExW(uint handle, cons
 extern "C" __declspec(dllimport) long __stdcall RegQueryValueExW(uint, const wchar_t*, DWORD*, DWORD*, BYTE*, DWORD*);
 extern "C" __declspec(dllimport) long __stdcall RegCreateKeyExW(uint, const wchar_t*, DWORD, wchar_t*, DWORD, uint, void*, uint*, DWORD*);
 extern "C" __declspec(dllimport) long __stdcall RegCloseKey(uint handle);
+const wchar_t* emptyRegistryText = L"";
 // !PROLOGUE END
 
 // !FUNC 0x00437b00 BEGIN
@@ -23,7 +24,7 @@ void BulanciRegistry::Key::Close() {
 void BulanciRegistry::Key::Create(uint root, CDsString subkey, uint access) {
     const wchar_t* name = subkey.Data();
     if (!name)
-        name = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004b00c8);
+        name = emptyRegistryText;
     DWORD disposition;
     long result = RegCreateKeyExW(root, name, 0, 0, 0, access, 0, &handle, &disposition);
     if (result) {
@@ -39,7 +40,7 @@ void BulanciRegistry::Key::Create(uint root, CDsString subkey, uint access) {
 void BulanciRegistry::Key::Open(uint root, CDsString subkey, uint access) {
     const wchar_t* name = subkey.Data();
     if (!name)
-        name = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004b00c8);
+        name = emptyRegistryText;
     long result = RegOpenKeyExW(root, name, 0, access, &handle);
     if (result) {
         handle = 0;

@@ -4,6 +4,7 @@
 extern "C" __declspec(dllimport) HANDLE __stdcall FindFirstFileW(const wchar_t*, WIN32_FIND_DATAW*);
 extern "C" __declspec(dllimport) BOOL __stdcall FindClose(HANDLE handle);
 const HANDLE INVALID_HANDLE_VALUE = reinterpret_cast<HANDLE>(-1);
+const wchar_t* emptyFindPattern = L"";
 // !PROLOGUE END
 
 // !FUNC 0x004331e0 BEGIN
@@ -20,7 +21,7 @@ void CDSFileFind::FindFirst(CDsString pattern) {
     Close();
     const wchar_t* name = pattern.Data();
     if (!name)
-        name = *reinterpret_cast<const wchar_t**>(&PTR_DAT_004afe4c);
+        name = emptyFindPattern;
     handle = FindFirstFileW(name, &data);
     found = handle != INVALID_HANDLE_VALUE;
     if (found)
