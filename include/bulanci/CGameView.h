@@ -3,6 +3,17 @@
 
 #include "CDSView.h"
 #include "ViewRect.h"
+#include "CDynPtrArray.h"
+
+struct PauseEntry {
+    enum Kind { Video, Timer, Audio };
+    Kind kind;
+    void* target;
+    // !DECL 0x0041ad80 BEGIN
+    /* 41AD80 */ static void Append(CDynPtrArray* entries, Kind kind, void* target);
+    // !DECL 0x0041ad80 END
+};
+STATIC_ASSERT(sizeof(PauseEntry) == 8);
 
 class CGameView : public CDSView {
     friend class CGaming;
@@ -22,6 +33,7 @@ public:
     CGameView() { CGameView_InitGamingFields(); }
     uchar GetSlot() const { return slot; }
     CGaming* GetGaming() const { return gaming; }
+    uchar GetPickupKind() const { return static_cast<uchar>(reinterpret_cast<uint>(userData)); }
 	// !DECL 0x00419530 BEGIN
 	/* 419530 */ bool OverlapsEntity(const CGameView* other) const;
 	// !DECL 0x00419530 END
@@ -32,7 +44,7 @@ public:
 	/* 418FE0 */ void SetDepthOffset(int offset);
 	// !DECL 0x00418fe0 END
 	// !DECL 0x00416f30 BEGIN
-	/* 416F30 */ uchar* CGameView_GetClassTable();
+	/* 416F30 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00416f30 END
 	// !DECL 0x00417210 BEGIN
 	/* 417210 */ virtual RECT* GetWorldCollisionRect(RECT* result) const;
@@ -45,10 +57,10 @@ public:
 	/* 418C60 */ void* CGameView_CreateObject();
 	// !DECL 0x00418c60 END
 	// !DECL 0x00419010 BEGIN
-	/* 419010 */ void CGameView_Update(int* param_1);
+	/* 419010 */ virtual void CDSView_SetRect(CDSRect* rect);
 	// !DECL 0x00419010 END
 	// !DECL 0x0041acf0 BEGIN
-	/* 41ACF0 */ void CGameView_OnEvent(short param_1, uint param_2, uint* param_3);
+	/* 41ACF0 */ virtual void OnEvent(ushort message, uint first, uint second);
 	// !DECL 0x0041acf0 END
 
 	// !DECL 0x00416590 BEGIN

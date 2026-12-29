@@ -1,5 +1,16 @@
 #include "CGameView.h"
 #include "CGaming.h"
+#include "CDSAllocator.h"
+
+// !FUNC 0x0041ad80 BEGIN
+/* 41AD80-41ADA8 00028 */
+void PauseEntry::Append(CDynPtrArray* entries, Kind kind, void* target) {
+    PauseEntry* entry = static_cast<PauseEntry*>(DAT_004b7c94.Allocate(sizeof(PauseEntry)));
+    entry->kind = kind;
+    entry->target = target;
+    entries->Insert(entry, 0, true);
+}
+// !FUNC 0x0041ad80 END
 
 // !FUNC 0x00419530 BEGIN
 /* 419530-419552 00022 */
@@ -29,8 +40,8 @@ void CGameView::SetDepthOffset(int offset) {
 
 // !FUNC 0x00416f30 BEGIN
 /* 416F30-416F36 00006 */
-uchar* CGameView::CGameView_GetClassTable() {
-    return reinterpret_cast<uchar*>(&DAT_004b3804);
+char** CGameView::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b3804);
 }
 // !FUNC 0x00416f30 END
 
@@ -66,10 +77,37 @@ void* CGameView::CGameView_CreateObject() { STUB_BODY(); return 0; }
 
 // !FUNC 0x00419010 BEGIN
 /* 419010-419066 00056 */
-void CGameView::CGameView_Update(int* param_1) { STUB_BODY(); }
+void CGameView::CDSView_SetRect(CDSRect* rect) {
+    if (state68 && gaming) {
+        int key = GetSpatialBucketKey();
+        CDSView::CDSView_SetRect(rect);
+        if (key != GetSpatialBucketKey())
+            gaming->InsertEntityByDepth(this);
+    } else {
+        CDSView::CDSView_SetRect(rect);
+    }
+}
 // !FUNC 0x00419010 END
 
 // !FUNC 0x0041acf0 BEGIN
 /* 41ACF0-41AD7D 0008D */
-void CGameView::CGameView_OnEvent(short param_1, uint param_2, uint* param_3) { STUB_BODY(); }
+void CGameView::OnEvent(ushort message, uint first, uint second) {
+    switch (message) {
+    case 0xd7: {
+        uchar index = slot;
+        *reinterpret_cast<int*>(second) = gaming->FireSlotPlacedEvent(index,
+            static_cast<uchar>(first >> 8), static_cast<uchar>(first));
+        break;
+    }
+    case 0xd8:
+        gaming->FireSlotDisplacedEvent(slot, static_cast<uchar>(first));
+        break;
+    case 0xf9:
+        gaming->UnregisterAndRemoveObject(this);
+        ReleaseObject();
+        break;
+    default:
+        CDSView::OnEvent(message, first, second);
+    }
+}
 // !FUNC 0x0041acf0 END
