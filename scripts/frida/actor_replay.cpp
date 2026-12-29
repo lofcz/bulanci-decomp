@@ -123,11 +123,11 @@ void CBulanek::DecrementWeaponAmmo() {
 // The real game constructs and draws the shot once, on its own turn.
 class RecordedShot {
 public:
-    RecordedShot(const CGaming::ShotOrigin& origin, CGaming* arena, uchar direction,
+    RecordedShot(const POINT& origin, CGaming* arena, uchar direction,
                  uchar owner, uchar kind, const CDSCollection* frames);
 };
 
-RecordedShot::RecordedShot(const CGaming::ShotOrigin& origin, CGaming* arena, uchar direction,
+RecordedShot::RecordedShot(const POINT& origin, CGaming* arena, uchar direction,
                            uchar owner, uchar kind, const CDSCollection* frames) {
     Emit(Shot);
     Emit(origin.x);

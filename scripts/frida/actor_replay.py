@@ -81,7 +81,7 @@ def build(work):
     vc = leaf.MAIN_REPO_ROOT / "tools/msvc8"
     # Redirect only the external constructor in this test DLL, keeping the
     # actual caller and argument passing intact. Never construct a second shot.
-    ctor = "??0CShot@@QAE@ABUShotOrigin@CGaming@@PAV2@EEEPBVCDSCollection@@@Z"
+    ctor = "??0CShot@@QAE@ABUtagPOINT@@PAVCGaming@@EEEPBVCDSCollection@@@Z"
     recorder = ctor.replace("CShot", "RecordedShot")
     subprocess.run(["wine", str(vc / "Bin/link.exe"), "/nologo", "/dll", "/opt:ref",
                     "/libpath:" + leaf.winpath(vc / "Lib"), "/out:actor.dll",

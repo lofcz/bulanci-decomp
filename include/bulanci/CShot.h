@@ -32,7 +32,7 @@ public:
     virtual void QueuePlayback(CDynPtrArray* entries);
     uchar TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot);
     virtual void SetBounds(CDSRect* destination);
-    CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction, uchar owner,
+    CShot(const POINT& origin, CGaming* world, uchar direction, uchar owner,
         uchar kind, const CDSCollection* frames);
 
     void ResolveHit(CGameView* target, CGaming* world);

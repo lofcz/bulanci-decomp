@@ -214,7 +214,7 @@ CObstacle::CObstacle(const RECT& rect) {
 
 CShot::CShot() {}
 
-CShot::CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction,
+CShot::CShot(const POINT& origin, CGaming* world, uchar direction,
              uchar owner, uchar kind, const CDSCollection* frames) {
     enum { FlightStepMs = 50, ShotDepth = 15, MaxSpread = 4 };
     spread = 0;
@@ -243,7 +243,7 @@ CShot::CShot(const CGaming::ShotOrigin& origin, CGaming* world, uchar direction,
 void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
     enum { BurstEndFrame = 3, TeleportChance = 40 };
     bool teleported = false;
-    CGaming::ShotOrigin muzzle;
+    POINT muzzle;
     if (kind == Mine && time == 0) {
         gaming->AddEntity(new CMina(owner), GameLayer::ByDepth);
         owner->DecrementWeaponAmmo();

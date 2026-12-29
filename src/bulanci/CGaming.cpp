@@ -61,7 +61,7 @@ void CGaming::TriggerLevelScriptSound(uchar slot, int sound) {
     }
 }
 
-void CGaming::SpawnBulletAndPlaySound(const ShotOrigin& origin, uchar direction, uchar slot, uchar flags,
+void CGaming::SpawnBulletAndPlaySound(const POINT& origin, uchar direction, uchar slot, uchar flags,
                                      const RECT* area, const CDSCollection* frames) {
     PostEvent(CDSEventRecord::Notify, GameEvent::RemoveExpiredShots, 0, 0);
     uchar kind = flags & ShotMask;

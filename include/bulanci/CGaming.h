@@ -117,10 +117,9 @@ public:
     void OnRemoteSpecialPickup(uchar slot);
     void OnRemoteRespawn(uchar slot, uchar direction, const int* position);
     void OnRemotePrimaryAction(uchar slot);
-    struct ShotOrigin { int x, y; };
     static int RandomRange(int lower, int upper);
     void TriggerLevelScriptSound(uchar slot, int sound);
-    void SpawnBulletAndPlaySound(const ShotOrigin& origin, uchar direction, uchar slot, uchar flags,
+    void SpawnBulletAndPlaySound(const POINT& origin, uchar direction, uchar slot, uchar flags,
                                             const RECT* area, const CDSCollection* frames);
     IDSImage* LookupBulletFrameStrip(uchar direction, const CDSCollection* frames, uchar kind);
     CGameView* SpatialQuery(const CDSRect& proposed, const CDSRect& previous, CDSRect* overlap,

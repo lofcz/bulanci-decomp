@@ -712,7 +712,7 @@ int CLevelScript::OpTeleportPlayerTo(CDSScript* script) {
 
 int CLevelScript::OpFireShot(CDSScript* script) {
     CLevelScript* level = AsLevel(script);
-    CGaming::ShotOrigin position;
+    POINT position;
     position.x = script->ReadSubExpr();
     position.y = script->ReadSubExpr();
     uchar direction = script->ReadByteExpr();
@@ -726,7 +726,7 @@ int CLevelScript::OpFireShot(CDSScript* script) {
 
 int CLevelScript::OpFireShotEx(CDSScript* script) {
     CLevelScript* level = AsLevel(script);
-    CGaming::ShotOrigin position;
+    POINT position;
     position.x = script->ReadSubExpr();
     position.y = script->ReadSubExpr();
     uchar direction = script->ReadByteExpr();

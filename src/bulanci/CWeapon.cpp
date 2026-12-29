@@ -153,7 +153,7 @@ void CWeapon::FirePistol() {
         player.Play(false);
         owner->DecrementWeaponAmmo();
         uchar direction = owner->GetFacing();
-        CGaming::ShotOrigin muzzle;
+        POINT muzzle;
         SetMuzzlePosition(muzzle, owner, pistolMuzzleOffsets, direction);
         gaming->AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Bullet, NULL), GameLayer::ByDepth);
     } else {
@@ -166,7 +166,7 @@ void CWeapon::FireShotgun() {
     player.Play(false);
     owner->DecrementWeaponAmmo();
     uchar direction = owner->GetFacing();
-    CGaming::ShotOrigin muzzle;
+    POINT muzzle;
     SetMuzzlePosition(muzzle, owner, shotgunMuzzleOffsets, direction);
     gaming->AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Buckshot, NULL), GameLayer::ByDepth);
 }
