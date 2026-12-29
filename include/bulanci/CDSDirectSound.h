@@ -1,10 +1,25 @@
-#ifndef _C_D_S_DIRECT_SOUND
-#define _C_D_S_DIRECT_SOUND
+#ifndef BULANCI_CDS_DIRECT_SOUND_H
+#define BULANCI_CDS_DIRECT_SOUND_H
 
 #include "CDSUpdatedItem.h"
 #include "CDSView.h"
 #include "CDSWorkingThread.h"
 #include "CDSDSPtr.h"
+#include "CDSDirectXException.h"
+#include <Guiddef.h>
+
+#define DSSCL_EXCLUSIVE 0x00000003
+#define DSBCAPS_PRIMARYBUFFER 0x00000001
+#define DSBCAPS_STATIC 0x00000002
+#define DSBCAPS_CTRLPAN 0x00000040
+#define DSBCAPS_CTRLVOLUME 0x00000080
+#define DSBCAPS_GETCURRENTPOSITION2 0x00010000
+#define DSBPLAY_LOOPING 0x00000001
+#define DSBSTATUS_PLAYING 0x00000001
+#define DSBSTATUS_BUFFERLOST 0x00000002
+#define DSBSTATUS_LOOPING 0x00000004
+#define DSBVOLUME_MIN (-10000)
+#define DSBVOLUME_MAX 0
 
 extern "C" {
     __declspec(dllimport) BOOL __stdcall SetEvent(HANDLE event);
@@ -13,43 +28,45 @@ extern "C" {
 
 extern CDSDirectSound* currentSound;
 
-struct IDirectSound;
 struct IDirectSoundBuffer;
-
 struct tWAVEFORMATEX;
+struct _DSCAPS;
+struct _DSBCAPS;
 
-// DirectSound COM slots follow the bundled DirectX SDK dsound.h.
-struct SoundComObject {
-    virtual HRESULT __stdcall QueryInterface(const void* type, void** object) = 0;
+struct IUnknown {
+    virtual HRESULT __stdcall QueryInterface(REFIID iid, void** object) = 0;
     virtual ulong __stdcall AddRef() = 0;
     virtual ulong __stdcall Release() = 0;
 };
-struct SoundBufferDesc {
-    DWORD size;
-    DWORD flags;
-    DWORD bytes;
-    DWORD reserved;
-    tWAVEFORMATEX* format;
+
+struct DSBUFFERDESC1 {
+    DWORD dwSize;
+    DWORD dwFlags;
+    DWORD dwBufferBytes;
+    DWORD dwReserved;
+    tWAVEFORMATEX* lpwfxFormat;
 };
-struct IDirectSound : SoundComObject {
-    virtual HRESULT __stdcall CreateSoundBuffer(const SoundBufferDesc*, IDirectSoundBuffer**, SoundComObject*) = 0;
-    virtual HRESULT __stdcall GetCaps(void*) = 0;
+
+struct IDirectSound : IUnknown {
+    virtual HRESULT __stdcall CreateSoundBuffer(const DSBUFFERDESC1*, IDirectSoundBuffer**, IUnknown*) = 0;
+    virtual HRESULT __stdcall GetCaps(_DSCAPS*) = 0;
     virtual HRESULT __stdcall DuplicateSoundBuffer(IDirectSoundBuffer*, IDirectSoundBuffer**) = 0;
     virtual HRESULT __stdcall SetCooperativeLevel(HWND, DWORD) = 0;
     virtual HRESULT __stdcall Compact() = 0;
     virtual HRESULT __stdcall GetSpeakerConfig(DWORD*) = 0;
     virtual HRESULT __stdcall SetSpeakerConfig(DWORD) = 0;
-    virtual HRESULT __stdcall Initialize(const void*) = 0;
+    virtual HRESULT __stdcall Initialize(const GUID*) = 0;
 };
-struct IDirectSoundBuffer : SoundComObject {
-    virtual HRESULT __stdcall GetCaps(void*) = 0;
+
+struct IDirectSoundBuffer : IUnknown {
+    virtual HRESULT __stdcall GetCaps(_DSBCAPS*) = 0;
     virtual HRESULT __stdcall GetCurrentPosition(DWORD*, DWORD*) = 0;
     virtual HRESULT __stdcall GetFormat(tWAVEFORMATEX*, DWORD, DWORD*) = 0;
     virtual HRESULT __stdcall GetVolume(long*) = 0;
     virtual HRESULT __stdcall GetPan(long*) = 0;
     virtual HRESULT __stdcall GetFrequency(DWORD*) = 0;
     virtual HRESULT __stdcall GetStatus(DWORD*) = 0;
-    virtual HRESULT __stdcall Initialize(IDirectSound*, const void*) = 0;
+    virtual HRESULT __stdcall Initialize(IDirectSound*, const DSBUFFERDESC1*) = 0;
     virtual HRESULT __stdcall Lock(DWORD, DWORD, void**, DWORD*, void**, DWORD*, DWORD) = 0;
     virtual HRESULT __stdcall Play(DWORD, DWORD, DWORD) = 0;
     virtual HRESULT __stdcall SetCurrentPosition(DWORD) = 0;
@@ -64,6 +81,8 @@ struct IDirectSoundBuffer : SoundComObject {
 
 class CDSDirectSound : public CDSObject, public IDSUpdated,
                        public IDSEventHandler, public IDSRunnable, public CDSDSPtr {
+    enum { PlaybackPollIntervalMs = 80 };
+
     IDirectSound* device;
     IDirectSoundBuffer* primaryBuffer;
     uint bufferSize;
@@ -84,15 +103,21 @@ public:
     IDirectSoundBuffer* DuplicateSoundBuffer(IDirectSoundBuffer* original);
     // !DECL 0x0043c980 END
     // !DECL 0x0043cb20 BEGIN
-    IDirectSoundBuffer* CreateSoundBuffer(ushort channels, uint rate, ushort bits, uint flags, uint bytes);
+    IDirectSoundBuffer* CreateSoundBuffer(ushort channelCount, uint rate, ushort bits, uint flags, uint bytes);
     // !DECL 0x0043cb20 END
     // !DECL 0x0043ca90 BEGIN
     static void* __cdecl CreateObject();
     // !DECL 0x0043ca90 END
     bool HasAudioDevice() const { return device != 0; }
-	// !DECL 0x0043c8a0 BEGIN
-	/* 43C8A0 */ virtual ClassRegEntry* GetObjectClassTable();
-	// !DECL 0x0043c8a0 END
+
+    static void CheckResult(HRESULT result) {
+        if (FAILED(result))
+            CDSDirectXException::CDSDirectXException_ThrowFromHresult(CDSDirectXException::DirectSound, result);
+    }
+
+    // !DECL 0x0043c8a0 BEGIN
+    virtual ClassRegEntry* GetObjectClassTable();
+    // !DECL 0x0043c8a0 END
     // !DECL 0x0043c8b0 BEGIN
     ~CDSDirectSound() {
         stopping = true;
@@ -102,39 +127,36 @@ public:
         CloseHandle(wakeEvent);
     }
     // !DECL 0x0043c8b0 END
-	// !DECL 0x0043ca50 BEGIN
-	// Generated by VC8 from the virtual destructor.
-	// !DECL 0x0043ca50 END
-	// !DECL 0x0043ca60 BEGIN
-	// Generated by VC8 from the virtual destructor.
-	// !DECL 0x0043ca60 END
-	// !DECL 0x0043ca70 BEGIN
-	// Generated by VC8 from ReleaseObject.
-	// !DECL 0x0043ca70 END
-	// !DECL 0x0043ca80 BEGIN
-	// Generated by VC8 from the virtual destructor.
-	// !DECL 0x0043ca80 END
-	// !DECL 0x0043cb00 BEGIN
-	// Generated by VC8 from the virtual destructor.
-	// !DECL 0x0043cb00 END
-	// !DECL 0x0043ccb0 BEGIN
-	/* 43CCB0 */ virtual void OnTimer(uint index);
-	// !DECL 0x0043ccb0 END
-	// !DECL 0x0043cd00 BEGIN
-	/* 43CD00 */ virtual void Run();
-	// !DECL 0x0043cd00 END
-	// !DECL 0x0043cdc0 BEGIN
-	/* 43CDC0 */ virtual void CDSView_DispatchEvent(CDSEventRecord* event);
-	// !DECL 0x0043cdc0 END
+    // !DECL 0x0043ca50 BEGIN
+    // !DECL 0x0043ca50 END
+    // !DECL 0x0043ca60 BEGIN
+    // !DECL 0x0043ca60 END
+    // !DECL 0x0043ca70 BEGIN
+    // !DECL 0x0043ca70 END
+    // !DECL 0x0043ca80 BEGIN
+    // !DECL 0x0043ca80 END
+    // !DECL 0x0043cb00 BEGIN
+    // !DECL 0x0043cb00 END
+    // !DECL 0x0043ccb0 BEGIN
+    virtual void OnTimer(uint index);
+    // !DECL 0x0043ccb0 END
+    // !DECL 0x0043cd00 BEGIN
+    virtual void Run();
+    // !DECL 0x0043cd00 END
+    // !DECL 0x0043cdc0 BEGIN
+    virtual void CDSView_DispatchEvent(CDSEventRecord* event);
+    // !DECL 0x0043cdc0 END
 
-	// !DECL 0x0043cbc0 BEGIN
-	/* 43CBC0 */ void InitPrimary(HWND window, ushort channelCount, uint rate, ushort bits);
-	// !DECL 0x0043cbc0 END
+    // !DECL 0x0043cbc0 BEGIN
+    void InitPrimary(HWND window, ushort channelCount, uint rate, ushort bits);
+    // !DECL 0x0043cbc0 END
 
-	// !DECL 0x0043c9b0 BEGIN
-	/* 43C9B0 */ void StopAllAndReleaseCom();
-	// !DECL 0x0043c9b0 END
+    // !DECL 0x0043c9b0 BEGIN
+    void StopAllAndReleaseCom();
+    // !DECL 0x0043c9b0 END
 };
+
+STATIC_ASSERT(sizeof(DSBUFFERDESC1) == 20);
 STATIC_ASSERT(sizeof(CDSDirectSound) == 0x54);
 
 #endif
