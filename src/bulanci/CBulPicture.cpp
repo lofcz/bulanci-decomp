@@ -1,6 +1,7 @@
 #include "CBulPicture.h"
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
+#include "CDSBlit.h"
 #include <limits.h>
 
 ClassRegEntry CBulPicture::classInfo(ClassId, &CDSView::classInfo, CreateObject);
@@ -24,7 +25,7 @@ void CBulPicture::Render() {
     options.palette = palette;
     options.flags = IDSImage::BlitOptions::OverridePalette;
     if (opacity != UCHAR_MAX) {
-        options.opacity = opacity + (opacity << 8) + (opacity << 16);
+        options.opacity = opacity + (opacity << BlitColor::GreenShift) + (opacity << BlitColor::RedShift);
         options.flags |= IDSImage::BlitOptions::OverrideOpacity;
     }
     dsApp->GetBackBuffer()->BlitDispatch(&screenBounds, surface, NULL, &options);

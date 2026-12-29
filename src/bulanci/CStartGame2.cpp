@@ -198,18 +198,19 @@ CStartGame2::CStartGame2(CGame* owner)
     CGame::ClearTeamPalette(palette);
 
     typedef CDSImage::Point Point;
+    enum { FirstAvatarX = 44, AvatarInset = 10, ControlOutset = 3, BackdropOpacity = 128 };
     for (uchar slot = 0; slot < count; ++slot) {
-        int avatarX = 44 + slot * PlayerSpacing;
-        int x = avatarX - 10;
-        bool local = slot >= firstLocal && slot < firstLocal + localCount;
-        colors[slot] = new CColorSet(x - 3, 10, slot);
+        const int avatarX = FirstAvatarX + slot * PlayerSpacing;
+        const int backdropX = avatarX - AvatarInset;
+        const bool local = slot >= firstLocal && slot < firstLocal + localCount;
+        colors[slot] = new CColorSet(backdropX - ControlOutset, 10, slot);
         if (!local)
             colors[slot]->Disable();
         AddChild(colors[slot]);
 
         CDSImage::RasterRef background(resources->GetResource(GameResource::PlayerBackdrop, NULL));
-        background->opacity = 128;
-        AddChild(new CBitmap(x, 53, background));
+        background->opacity = BackdropOpacity;
+        AddChild(new CBitmap(backdropX, 53, background));
         CBulAnim* anim = new CBulAnim(avatarX, 68, slot);
         AddChild(anim);
         for (int i = 0; i < GameResource::TracksPerPlace; ++i) {
@@ -220,13 +221,13 @@ CStartGame2::CStartGame2(CGame* owner)
         CGame::BuildPlayerPalette(palette, owner->GetPlayerColor(slot));
         anim->SetTrack(DSRandom::Below(GameResource::TracksPerPlace), IDSAnim::PlayOnShow, palette);
 
-        playerNames[slot] = new CEdit(ViewRect(x - 12, 138, x + 88, 150), MaxNameLength, 1,
+        playerNames[slot] = new CEdit(ViewRect(backdropX - 12, 138, backdropX + 88, 150), MaxNameLength, 1,
                                       CDSFont::TextStyle::Center, GameResource::DefaultFont);
         if (!local)
             playerNames[slot]->Disable();
         AddChild(playerNames[slot]);
         if (local)
-            AddChild(new CButton(Point(x - 3, 170), gameTexts[GameText::Controls],
+            AddChild(new CButton(Point(backdropX - ControlOutset, 170), gameTexts[GameText::Controls],
                                   localCommands[slot - firstLocal], false, CDSAudioBank::IconClickSample, NULL));
     }
     if (game->IsHost() && count > 1)
@@ -277,6 +278,7 @@ void CStartGame2::BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y
     if (!game->HasNetwork())
         return;
 
+    enum { ChatInset = 10, ChatItemWidth = 290, SelectorGap = 3 };
     int right = x + ChatWidth;
     CColorSwitch* selector = NULL;
     if (game->LocalPlayerCount() > 1) {
@@ -284,13 +286,13 @@ void CStartGame2::BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y
         parent->AddChild(selector);
         int width = selector->GetBounds().GetSize().width;
         selector->SetPosition(right - width, y + 178);
-        right -= width + 3;
+        right -= width + SelectorGap;
     }
     parent->AddChild(new CStaticText(CDSImage::Point(x, y), gameTexts[GameText::Chat],
                                      2, GameResource::ButtonFont));
     RECT area;
-    CChatList* list = new CChatList(CDSRect::Set(area, x + 10, y + 26, x + ChatWidth, y + 166), 290, game);
+    CChatList* list = new CChatList(CDSRect::Set(area, x + ChatInset, y + 26, x + ChatWidth, y + 166), ChatItemWidth, game);
     parent->AddChild(list);
-    parent->AddChild(new CChatEdit(CDSRect::Set(area, x + 10, y + 174, right, y + 206),
+    parent->AddChild(new CChatEdit(CDSRect::Set(area, x + ChatInset, y + 174, right, y + 206),
                                   selector, list, game));
 }
