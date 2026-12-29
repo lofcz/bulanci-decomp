@@ -62,19 +62,25 @@ def compile_unit(source, *, log=None, inline_level=None):
     with tempfile.TemporaryDirectory() as work:
         obj = Path(work) / "unit.obj"
         cmd = [] if os.name == "nt" else ["wine"]
+        engine = source.resolve().parent == ROOT / "src/bulanci"
+        # The file stream destructor preserves a string unwind state across
+        # a C call. /EHsc removes it, shortening the function by five bytes.
+        exceptions = "/EHs" if engine and source.stem == "CDSFileStream" else "/EHsc"
         cmd += [str(tools / "msvc8/Bin/cl.exe"), "/nologo", "/c", "/O2",
-                "/GR", "/EHsc", "/Gy", "/Z7", "/W3", "/Fo" + winpath(obj)]
-        if source.resolve().parent == ROOT / "src/bulanci":
+                "/GR", exceptions, "/Gy", "/Z7", "/W3", "/Fo" + winpath(obj)]
+        if engine:
             # /Ob1 retains direct calls in the scheduler, actor (0x419560),
             # scrollbar (0x403a80), view (0x42d040) and memory queue.
             if inline_level is None and source.stem in {
                 "CAdvertising", "CAnim", "CBulPicture", "CBulanek", "CColorSwitch",
                 "CDSBitmap", "CDSChain", "CDSDirectPlay", "CDSDirectPlaySender",
-                "CDSEasyMemStream", "CDSFileStream", "CDSFilterStream", "CDSImage",
-                "CDSMemQueue", "CDSQueue", "CDSRect", "CDSResInfo", "CDSSafeStream", "CDSScript",
+                "CDSEasyMemStream", "CDSFileStream", "CDSFilterStream", "CDSGZipStream", "CDSImage",
+                "CDSMemQueue", "CDSQueue", "CDSQueueStream", "CDSRect", "CDSResInfo", "CDSSafeStream", "CDSScript",
                 "CDSUpdatedItem", "CDSVideoPlayer", "CDSView", "CDSWorkingThread",
                 "CDynPtrArray", "CGame", "CGaming", "CGunMouse", "CListViewer",
-                "CRadio", "CScrollBar", "CStartGame1", "CSwitch", "IDSStream"
+                "CRadio", "CScrollBar", "CStartGame1", "CSwitch", "IDSStream",
+                "CSessionList", "CDSCollection", "CGameTypeDlg", "CVolume", "CScroller", "CDsString",
+                "CButton", "CDSAudioVideoPlayer"
             }:
                 inline_level = 1
             # CMOVE at 0x42f290 is one example. The memory queue instead
