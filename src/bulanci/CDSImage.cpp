@@ -173,11 +173,8 @@ PixelOps pixelFormatOps[CDSRasterBlit::FormatCount] = {
 static inline CDSRect BlitBounds(const RECT* area, const IDSImage::Point& size) {
     if (!area)
         return CDSRect(0, 0, size.x, size.y);
-    return CDSRect(area->left, area->top, area->right, area->bottom);
+    return CDSRect(*area);
 }
-
-static inline int RectWidth(const RECT& area) { return area.right - area.left; }
-static inline int RectHeight(const RECT& area) { return area.bottom - area.top; }
 
 static inline uint PackedStride(int width, int format) {
     return (imageBitsPerPixel[format] * width + 7) / 8;
@@ -201,34 +198,6 @@ namespace {
         return event;
     }
 }
-
-template uint PixelOps::ReadPacked<1>(int, int, int, const void*);
-
-template uint PixelOps::ReadPacked<2>(int, int, int, const void*);
-
-template uint PixelOps::ReadPacked<4>(int, int, int, const void*);
-
-template uint PixelOps::ReadBytes<1>(int, int, int, const void*);
-
-template uint PixelOps::ReadBytes<2>(int, int, int, const void*);
-
-template uint PixelOps::ReadBytes<3>(int, int, int, const void*);
-
-template uint PixelOps::ReadBytes<4>(int, int, int, const void*);
-
-template void PixelOps::WritePacked<1>(int, int, uint, int, void*);
-
-template void PixelOps::WritePacked<2>(int, int, uint, int, void*);
-
-template void PixelOps::WritePacked<4>(int, int, uint, int, void*);
-
-template void PixelOps::WriteBytes<1>(int, int, uint, int, void*);
-
-template void PixelOps::WriteBytes<2>(int, int, uint, int, void*);
-
-template void PixelOps::WriteBytes<3>(int, int, uint, int, void*);
-
-template void PixelOps::WriteBytes<4>(int, int, uint, int, void*);
 
 CDSClassRegistry imageInterfaceType(IDSImage::InterfaceId);
 
@@ -494,8 +463,8 @@ void IDSImage::ClearMaskPointer() {
 }
 
 void IDSImage::BlitOpaqueFallback(const RECT& dst, IDSImage* source, const RECT& src) {
-    const int height = RectHeight(src);
-    const int width = RectWidth(src);
+    const int height = src.bottom - src.top;
+    const int width = src.right - src.left;
     if (source->HasPalette() && HasPalette()) {
         uchar indices[CDSRasterBlit::MaxPaletteEntries];
         int count = source->paletteEntries;
@@ -516,7 +485,7 @@ void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT*
     CDSRect dst = BlitBounds(destination, dimensions);
     CDSRect src = BlitBounds(sourceBounds, source->dimensions);
     if (dst.IsEmpty() || src.IsEmpty() ||
-        RectWidth(src) != RectWidth(dst) || RectHeight(src) != RectHeight(dst))
+        src.Width() != dst.Width() || src.Height() != dst.Height())
         return;
 
     const int offsetX = dst.left - src.left;

@@ -94,7 +94,7 @@ public:
     virtual CDSClassRegistry* GetInterfaceTypeInfo();
 
     ODSImage* SubscriberAt(int index) const {
-        return static_cast<ODSImage*>(subscribers.entries[index]);
+        return subscribers.Get<ODSImage>(index);
     }
     void Subscribe(ODSImage* observer) {
         subscribers.Insert(observer, NULL, true);

@@ -126,7 +126,7 @@ void CDSDsmFile::ReleaseCursor(uint cursor) {
 
 CDSDsmFile::Cursor* CDSDsmFile::AcquireHandle(uchar user) {
     if (cursors.size > 0) {
-        Cursor* last = static_cast<Cursor*>(cursors.entries[cursors.size - 1]);
+        Cursor* last = cursors.Get<Cursor>(cursors.size - 1);
         if (!(last->users & user)) {
             last->users |= user;
             return last;
