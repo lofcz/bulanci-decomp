@@ -12,6 +12,15 @@
 #include "CDSRect.h"
 #include <math.h>
 
+// Color count and bits per pixel use the same format index as the raster
+// dispatch tables. The last slot is the unknown format.
+int DAT_004b0030[CDSRasterBlit::FormatCount] = {
+    2, 4, 16, 256, 65536, 16777216, 16777216, -1
+};
+uint DAT_004b0050[CDSRasterBlit::FormatCount] = {
+    1, 2, 4, 8, 16, 24, 32, 0
+};
+
 struct PixelOps {
     uint (__cdecl *read)(int x, int y, int stride, const void* plane);
     void (__cdecl *write)(int x, int y, uint color, int stride, void* plane);
