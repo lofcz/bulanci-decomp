@@ -2,21 +2,22 @@
 #define _C_GAME_COUNTER
 
 #include "CDSView.h"
+#include "CDSBitmap.h"
 
 class CGameCounter : public CDSView {
     struct ObjectRef {
-        CDSObject* object;
+        CDSImage::Raster* image;
         ObjectRef();
         ~ObjectRef();
     };
     ObjectRef counters[2];
-    CDSView* children[4];
+    CDSBitmap* children[4];
 public:
 	// !DECL 0x0040bce0 BEGIN
 	virtual ~CGameCounter();
 	// !DECL 0x0040bce0 END
 	// !DECL 0x0040b140 BEGIN
-	/* 40B140 */ void CGameCounter_OnEvent(short param_1, uint param_2);
+	/* 40B140 */ virtual void OnEvent(ushort message, uint index, uint data);
 	// !DECL 0x0040b140 END
 	// !DECL 0x0040bc20 BEGIN
 	/* 40BC20 */ CGameCounter();

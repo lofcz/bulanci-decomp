@@ -1,8 +1,26 @@
 #include "CGameCounter.h"
+#include "_Globals.h"
 
 // !FUNC 0x0040b140 BEGIN
 /* 40B140-40B1EF 000AF */
-void CGameCounter::CGameCounter_OnEvent(short param_1, uint param_2) { STUB_BODY(); }
+void CGameCounter::OnEvent(ushort message, uint index, uint data) {
+    if (message == 0xe2) {
+        if (index == 4) {
+            PostEvent(0x100, 0x8002, 0, 0);
+            return;
+        }
+        if (index < 3) {
+            children[index]->SetImage(counters[0].image);
+            _Globals::CDSAudioPlayer_PlayAndRelease(_Globals::TriggerBankSample(1, 0, 18, 0, 0, true), false);
+        } else {
+            children[3]->SetImage(counters[1].image);
+            _Globals::CDSAudioPlayer_PlayAndRelease(_Globals::TriggerBankSample(1, 0, 17, 0, 0, true), false);
+        }
+        children[index]->Invalidate(0, false);
+    } else {
+        CDSView::OnEvent(message, index, data);
+    }
+}
 // !FUNC 0x0040b140 END
 
 // !FUNC 0x0040bc20 BEGIN
