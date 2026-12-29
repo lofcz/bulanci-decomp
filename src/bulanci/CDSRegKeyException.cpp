@@ -7,6 +7,11 @@ uchar* CDSRegKeyException::CDSRegKeyException_GetClassTable() {
 }
 // !FUNC 0x00437b20 END
 
+// !FUNC 0x00437b30 BEGIN
+/* 437B30-437B9A 0006A */
+CDSRegKeyException::~CDSRegKeyException() {}
+// !FUNC 0x00437b30 END
+
 
 // !FUNC 0x00437ba0 BEGIN
 /* 437BA0-437C34 00094 */

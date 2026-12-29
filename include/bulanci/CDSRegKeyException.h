@@ -9,10 +9,12 @@ class CDSRegKeyException : public CDSException {
 	CDsString key;
 	CDsString formatted;
 public:
-	~CDSRegKeyException();
 	// !DECL 0x00437b20 BEGIN
 	/* 437B20 */ uchar* CDSRegKeyException_GetClassTable();
 	// !DECL 0x00437b20 END
+	// !DECL 0x00437b30 BEGIN
+	/* 437B30 */ ~CDSRegKeyException();
+	// !DECL 0x00437b30 END
 	// !DECL 0x00437ba0 BEGIN
 	/* 437BA0 */ void* CDSRegKeyException_Ctor(uint param_1, int param_2);
 	// !DECL 0x00437ba0 END
