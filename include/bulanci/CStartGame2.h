@@ -22,6 +22,9 @@ class CStartGame2 : public CWindow, public IDSUpdated {
     bool warningPending;
     bool fieldBD;
 public:
+    // !DECL 0x0040ed20 BEGIN
+    /* 40ED20 */ static void* CreateObject();
+    // !DECL 0x0040ed20 END
     static void BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y);
 	// !DECL 0x0040baa0 BEGIN
 	/* 40BAA0 */ CStartGame2();
