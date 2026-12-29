@@ -8,7 +8,7 @@
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
 
-static const uint volumeImages[] = {
+static uint volumeImages[] = {
     GameResource::VolumeLeft, GameResource::VolumeLeftHover, GameResource::VolumeLeftPressed,
     GameResource::HorizontalThumb, GameResource::HorizontalThumbHover, GameResource::HorizontalThumbPressed,
     GameResource::VolumeRight, GameResource::VolumeRightHover, GameResource::VolumeRightPressed

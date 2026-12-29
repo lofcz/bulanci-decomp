@@ -20,13 +20,13 @@
 #include "CBitmap.h"
 #include <stdlib.h>
 
-static const uint gameModeMessages[CBulanciConfigStore::GameTypeCount] = {
+static uint gameModeMessages[CBulanciConfigStore::GameTypeCount] = {
     GameText::HitLimitRule, GameText::TimeLimitRule, GameText::LifeLimitRule
 };
 static const uint playerSequences[GameDirection::Count] = {
     GameResource::FirstPlaceA, GameResource::FirstPlaceB, GameResource::FirstPlaceC, GameResource::FirstPlaceD
 };
-static const ushort localCommands[] = {
+static ushort localCommands[] = {
     GameEvent::FirstPlayerKeys, GameEvent::SecondPlayerKeys, GameEvent::ThirdPlayerKeys
 };
 
