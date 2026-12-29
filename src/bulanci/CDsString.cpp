@@ -529,3 +529,12 @@ CDsString& CDsString::Replace(int start, int removed, const wchar_t* text, int l
     return *this;
 }
 // !FUNC 0x0042d5a0 END
+
+// !FUNC 0x0042e4e0 BEGIN
+/* 42E4E0-42E62B 0014B */
+void CDsString::WriteLine(IDSStream* stream, const wchar_t* separator) const {
+    stream->WriteBytes(CDsNarrowConversion(c_str()).text, Length());
+    int length = static_cast<int>(wcslen(separator ? separator : cdsEmptyString));
+    stream->WriteBytes(CDsShortNarrowConversion(separator ? separator : cdsEmptyString).text, length);
+}
+// !FUNC 0x0042e4e0 END

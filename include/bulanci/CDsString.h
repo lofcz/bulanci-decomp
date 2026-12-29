@@ -90,6 +90,9 @@ public:
 // !DECL 0x0042d440 BEGIN
     void Write(IDSStream* stream) const;
 // !DECL 0x0042d440 END
+// !DECL 0x0042e4e0 BEGIN
+    void WriteLine(IDSStream* stream, const wchar_t* separator) const;
+// !DECL 0x0042e4e0 END
 // !DECL 0x0042d7a0 BEGIN
     int Compare(const CDsString& other) const;
 // !DECL 0x0042d7a0 END
