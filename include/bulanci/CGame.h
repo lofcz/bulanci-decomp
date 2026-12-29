@@ -193,6 +193,8 @@ public:
     uchar FirstLocalPlayer() const { return config.firstLocalPlayer; }
     uchar LocalPlayerCount() const { return config.localPlayerCount; }
     uchar PlayerCount() const { return playerCount; }
+    uchar SlotCount() const { return slotCount; }
+    uchar LocalSlot() const { return localSlot; }
     bool IsCommitted() const { return config.supportsWeaponMode; }
     CBulanciConfigStore& Settings() { return config; }
     CBulanciConfigStore::Level* GetLevel(int index) {
