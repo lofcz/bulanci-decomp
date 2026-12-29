@@ -40,16 +40,16 @@ public:
 	// !DECL 0x0043a650 END
 
 	// !DECL 0x0043a060 BEGIN
-	/* 43A060 */ void CDSAudioPlayer_ApplyEffectiveVolume(char param_1);
+	/* 43A060 */ void ApplyEffectiveVolume(bool force);
 	// !DECL 0x0043a060 END
 	// !DECL 0x0043a0f0 BEGIN
-	/* 43A0F0 */ bool CDSAudioPlayer_RefillDirectSoundBuffer();
+	/* 43A0F0 */ bool UpdatePlaybackPosition();
 	// !DECL 0x0043a0f0 END
 	// !DECL 0x0043a1f0 BEGIN
 	/* 43A1F0 */ bool CDSAudioPlayer_OnPlaybackTick();
 	// !DECL 0x0043a1f0 END
 	// !DECL 0x0043a350 BEGIN
-	/* 43A350 */ void CDSAudioPlayer_FillDirectSoundBuffer(void* param_1);
+	/* 43A350 */ void FillDirectSoundBuffer();
 	// !DECL 0x0043a350 END
 	// !DECL 0x0043a4a0 BEGIN
 	/* 43A4A0 */ uchar CDSAudioPlayer_Stop(uchar param_1);

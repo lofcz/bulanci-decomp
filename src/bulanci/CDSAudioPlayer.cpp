@@ -1,4 +1,6 @@
 #include "CDSAudioPlayer.h"
+#include "CDSDirectXException.h"
+#include <string.h>
 extern "C" {
     __declspec(dllimport) void __stdcall EnterCriticalSection(CRITICAL_SECTION* section);
     __declspec(dllimport) void __stdcall LeaveCriticalSection(CRITICAL_SECTION* section);
@@ -69,12 +71,58 @@ CDSAudioPlayer::~CDSAudioPlayer() {
 
 // !FUNC 0x0043a060 BEGIN
 /* 43A060-43A0C9 00069 */
-void CDSAudioPlayer::CDSAudioPlayer_ApplyEffectiveVolume(char param_1) { STUB_BODY(); }
+void CDSAudioPlayer::ApplyEffectiveVolume(bool force) {
+    extern uint audioPlayerSharedState[4];
+    int attenuation = channel ? static_cast<int>(audioPlayerSharedState[channel - 1]) : 0;
+    int effective = (attenuation + 10000) * volume / 100 - 10000;
+    if (effective != appliedVolume || force) {
+        if (soundBuffer) {
+            HRESULT result = soundBuffer->SetVolume(effective);
+            if (result < 0)
+                CDSDirectXException::CDSDirectXException_ThrowFromHresult(1, result);
+        }
+        appliedVolume = effective;
+    }
+}
 // !FUNC 0x0043a060 END
 
 // !FUNC 0x0043a0f0 BEGIN
 /* 43A0F0-43A1E7 000F7 */
-bool CDSAudioPlayer::CDSAudioPlayer_RefillDirectSoundBuffer() { STUB_BODY(); return 0; }
+bool CDSAudioPlayer::UpdatePlaybackPosition() {
+    bool ended = false;
+    if (soundBuffer) {
+        uint length = input.source->format.length;
+        DWORD play, write;
+        HRESULT result = soundBuffer->GetCurrentPosition(&play, &write);
+        if (result < 0)
+            CDSDirectXException::CDSDirectXException_ThrowFromHresult(1, result);
+        if (play < playCursor)
+            playBase += bufferBytes;
+        if (playBase + play >= length) {
+            if (!looping) {
+                soundBuffer->Stop();
+                playing = 0;
+                ended = true;
+            }
+            playBase -= length;
+        }
+        playCursor = play;
+    } else {
+        const IDSAudioSource::Format& format = input.source->format;
+        playBase = static_cast<uint>(static_cast<ulonglong>(DAT_004b3bd8 - startTime)
+            * (format.bitsPerSample / 8) * format.rate * format.channels / 1000);
+        if (playBase > format.length) {
+            if (!looping) {
+                playing = 0;
+                ended = true;
+            }
+            playBase -= format.length;
+        }
+        playCursor = playBase % bufferBytes;
+        playBase -= playCursor;
+    }
+    return ended;
+}
 // !FUNC 0x0043a0f0 END
 
 // !FUNC 0x0043a1f0 BEGIN
@@ -83,8 +131,43 @@ bool CDSAudioPlayer::CDSAudioPlayer_OnPlaybackTick() { STUB_BODY(); return 0; }
 // !FUNC 0x0043a1f0 END
 
 // !FUNC 0x0043a350 BEGIN
-/* 43A350-43A483 00133 */
-void CDSAudioPlayer::CDSAudioPlayer_FillDirectSoundBuffer(void* param_1) { STUB_BODY(); }
+/* 43A350-43A494 00144 */
+void CDSAudioPlayer::FillDirectSoundBuffer() {
+    filling = 1;
+    try {
+        uint length = input.source->format.length;
+        uint count = chunkBytes;
+        if (!looping && length - bytesRead < count)
+            count = length - bytesRead;
+        void* data = 0;
+        DWORD lockedBytes = chunkBytes;
+        if (soundBuffer) {
+            HRESULT result = soundBuffer->Lock(writeCursor, chunkBytes, &data, &lockedBytes, 0, 0, 0);
+            if (result < 0)
+                CDSDirectXException::CDSDirectXException_ThrowFromHresult(1, result);
+        }
+        if (count)
+            input.source->Read(&sourceHandle, data, count);
+        bytesRead += count;
+        if (bytesRead >= length && looping)
+            bytesRead -= length;
+        if (count < chunkBytes && soundBuffer)
+            memset(static_cast<uchar*>(data) + count, 0, chunkBytes - count);
+        if (soundBuffer) {
+            HRESULT result = soundBuffer->Unlock(data, lockedBytes, 0, 0);
+            if (result < 0)
+                CDSDirectXException::CDSDirectXException_ThrowFromHresult(1, result);
+        }
+        writeCursor += chunkBytes;
+        if (writeCursor == bufferBytes)
+            writeCursor = 0;
+        refillPending = 0;
+    } catch (CDSException*) {
+        filling = 0;
+        throw;
+    }
+    filling = 0;
+}
 // !FUNC 0x0043a350 END
 
 // !FUNC 0x0043a4a0 BEGIN
