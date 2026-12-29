@@ -1,4 +1,5 @@
 #include "CDSMpxDecoder.h"
+#include "CDSClassRegistry.h"
 #include "CDSMpx.h"
 #include "_Globals.h"
 #include <string.h>
@@ -20,6 +21,14 @@ static inline void AssignStream(CDSStreamRef& stream, IDSStream* source) {
     stream = source;
     stream->AddRef();
 }
+
+// !FUNC 0x0047dc20 BEGIN
+ClassRegEntry mpxDecoderClass(0x2c, &DAT_004b7bfc, 0);
+// !FUNC 0x0047dc20 END
+
+// !FUNC 0x0047ede0 BEGIN
+// VC8 generates the exit callback for mpxDecoderClass.
+// !FUNC 0x0047ede0 END
 
 // !FUNC 0x004465e0 BEGIN
 /* 4465E0-446617 00037 */
@@ -110,7 +119,7 @@ CDSMpxDecoder::~CDSMpxDecoder() {
 // !FUNC 0x00446930 BEGIN
 /* 446930-446936 00006 */
 char** CDSMpxDecoder::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b84fc);
+    return reinterpret_cast<char**>(&mpxDecoderClass);
 }
 // !FUNC 0x00446930 END
 

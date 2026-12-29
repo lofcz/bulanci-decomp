@@ -1,6 +1,15 @@
 #include "CScoreItem.h"
+#include "CDSClassRegistry.h"
 #include "IDSStream.h"
 #include "CStaticText.h"
+
+// !FUNC 0x0047b4d0 BEGIN
+ClassRegEntry scoreItemClass(0x812, &DAT_004b7cb8, CScoreItem::CreateObject);
+// !FUNC 0x0047b4d0 END
+
+// !FUNC 0x0047dfe0 BEGIN
+// VC8 generates the exit callback for scoreItemClass.
+// !FUNC 0x0047dfe0 END
 
 // !FUNC 0x00408f50 BEGIN
 /* 408F50-408F84 00034 */
@@ -23,7 +32,7 @@ void CScoreItem::Serialize(IDSStream* stream) {
 // !FUNC 0x004093a0 BEGIN
 /* 4093A0-4093A6 00006 */
 char** CScoreItem::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b34c0);
+    return reinterpret_cast<char**>(&scoreItemClass);
 }
 // !FUNC 0x004093a0 END
 
@@ -51,7 +60,7 @@ int CScoreItem::Matches(const CScoreItem& other) const {
 
 // !FUNC 0x00409a60 BEGIN
 /* 409A60-409A8A 0002A */
-CScoreItem* CScoreItem::CreateObject() {
+void* CScoreItem::CreateObject() {
     return new CScoreItem;
 }
 // !FUNC 0x00409a60 END

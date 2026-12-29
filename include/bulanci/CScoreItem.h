@@ -14,7 +14,7 @@ class CScoreItem : public CDSChained {
 
 public:
     // !DECL 0x00409a60 BEGIN
-    static CScoreItem* CreateObject();
+    static void* CreateObject();
     // !DECL 0x00409a60 END
 	// !DECL 0x00408f50 BEGIN
 	/* 408F50 */ virtual void Deserialize(IDSStream* stream);
