@@ -74,38 +74,3 @@ void CNumEdit::LoadViewData(const void* data) {
 }
 // !FUNC 0x00407e00 END
 
-// !FUNC 0x00448ed6 BEGIN
-/* 448ED6-448EE7 00011 */
-int CNumEdit::CNumEdit_ParseWideDigits(wchar_t* text) { STUB_BODY(); return 0; }
-// !FUNC 0x00448ed6 END
-
-// !FUNC 0x0044eb1e BEGIN
-/* 44EB1E-44ED15 001F7 */
-ulong CNumEdit::wcstoxl(localeinfo_struct* param_1, wchar_t* param_2, wchar_t** param_3, int param_4, int param_5) { STUB_BODY(); return 0; }
-// !FUNC 0x0044eb1e END
-
-// !FUNC 0x0044ed15 BEGIN
-/* 44ED15-44ED3E 00029 */
-long CNumEdit::_wcstol(wchar_t* text, wchar_t** end, int base) { STUB_BODY(); return 0; }
-// !FUNC 0x0044ed15 END
-
-// !FUNC 0x0044ed3e BEGIN
-/* 44ED3E-44EDC0 00082 */
-int CNumEdit::_iswctype_l(int param_1, int param_2, int param_3) { STUB_BODY(); return 0; }
-// !FUNC 0x0044ed3e END
-
-// !FUNC 0x00451606 BEGIN
-/* 451606-451788 00182 */
-int CNumEdit::_wchartodigit(ushort ch) { STUB_BODY(); return 0; }
-// !FUNC 0x00451606 END
-
-// !FUNC 0x004522a9 BEGIN
-/* 4522A9-4524CD 00224 */
-int CNumEdit::_crtGetStringTypeW_stat(localeinfo_struct* param_1, ulong param_2, wchar_t* param_3, int param_4, ushort* param_5, int param_6, int param_7) { STUB_BODY(); return 0; }
-// !FUNC 0x004522a9 END
-
-// !FUNC 0x004524cd BEGIN
-/* 4524CD-45250B 0003E */
-uchar CNumEdit::_crtGetStringTypeW(localeinfo_struct* param_1, ulong param_2, wchar_t* param_3, int param_4, ushort* param_5, int param_6, int param_7) { STUB_BODY(); return 0; }
-// !FUNC 0x004524cd END
-

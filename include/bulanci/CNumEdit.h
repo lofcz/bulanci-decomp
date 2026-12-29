@@ -37,27 +37,6 @@ public:
 	// !DECL 0x00407e00 BEGIN
 	/* 407E00 */ virtual void LoadViewData(const void* data);
 	// !DECL 0x00407e00 END
-	// !DECL 0x00448ed6 BEGIN
-	/* 448ED6 */ static int CNumEdit_ParseWideDigits(wchar_t* text);
-	// !DECL 0x00448ed6 END
-	// !DECL 0x0044eb1e BEGIN
-	/* 44EB1E */ static ulong wcstoxl(localeinfo_struct* param_1, wchar_t* param_2, wchar_t** param_3, int param_4, int param_5);
-	// !DECL 0x0044eb1e END
-	// !DECL 0x0044ed15 BEGIN
-	/* 44ED15 */ static long _wcstol(wchar_t* param_1, wchar_t** param_2, int param_3);
-	// !DECL 0x0044ed15 END
-	// !DECL 0x0044ed3e BEGIN
-	/* 44ED3E */ static int _iswctype_l(int param_1, int param_2, int param_3);
-	// !DECL 0x0044ed3e END
-	// !DECL 0x00451606 BEGIN
-	/* 451606 */ static int _wchartodigit(ushort param_1);
-	// !DECL 0x00451606 END
-	// !DECL 0x004522a9 BEGIN
-	/* 4522A9 */ static int _crtGetStringTypeW_stat(localeinfo_struct* param_1, ulong param_2, wchar_t* param_3, int param_4, ushort* param_5, int param_6, int param_7);
-	// !DECL 0x004522a9 END
-	// !DECL 0x004524cd BEGIN
-	/* 4524CD */ static uchar _crtGetStringTypeW(localeinfo_struct* param_1, ulong param_2, wchar_t* param_3, int param_4, ushort* param_5, int param_6, int param_7);
-	// !DECL 0x004524cd END
 };
 STATIC_ASSERT(sizeof(CNumEdit) == 0xc4);
 
