@@ -26,12 +26,13 @@ PIXEL_CALLBACKS = {
 
 def pixel_bindings(unit):
     """Corroborate every reviewed specialization without reading the data table."""
-    import check_matches
+    import source_index
     from eh.lines import _records, _source, _subsections
     from verify_crt import leaf, require
 
     path = leaf.ROOT / "src/bulanci/CDSImage.cpp"
-    markers = check_matches.source_bodies(path)
+    symbols = source_index.symbols(path)
+    source = source_index.mask(path.read_text())
     debug = [s for s in unit.sections.values() if s.name == ".debug$S"]
     module, = [s for s in debug if not s.comdat]
     bindings = {}
@@ -56,8 +57,8 @@ def pixel_bindings(unit):
                 "invalid pixel callback extent")
         files.add(file)
         display = record[39:-1].decode("ascii")
-        body, = markers.get(va, ())
-        require(display.startswith("PixelOps::") and display + "(" in body,
+        require(symbols.get(va) == sym.name and display == source_index.qualified_name(sym.name)
+                and display in source,
                 "wrong pixel specialization " + key)
         bindings[sym.name] = va
     require(len(bindings) == 14, "missing pixel callbacks")

@@ -1,8 +1,10 @@
 """Run with python scripts/verify_engine_data_test.py and VC8 installed."""
 import struct
 import unittest
+from unittest.mock import patch
 
 import check_matches
+import source_index
 import verify_engine_data_raster as raster
 from eh.coff import parse
 from verify_engine_data import load_records, sources, verify_all
@@ -180,6 +182,14 @@ class EngineDataTest(unittest.TestCase):
         self.assertNotEqual(original, changed)
         with self.assertRaisesRegex(ValueError, "wrong pixel specialization"):
             verify_all(self.entries, self.objects | {src: changed}, records=[row])
+
+    def test_pixel_callbacks_require_the_recorded_address(self):
+        row = next(r for r in self.rows if r.get("callbacks") == "PixelOps")
+        symbols = source_index.symbols(check_matches.ROOT / row["source"]).copy()
+        symbols[0x435d00], symbols[0x435d30] = symbols[0x435d30], symbols[0x435d00]
+        with patch.object(source_index, "symbols", return_value=symbols):
+            with self.assertRaisesRegex(ValueError, "wrong pixel specialization"):
+                verify_all(self.entries, self.objects, records=[row])
 
     def test_pointer_order_matters_even_if_all_strings_still_match(self):
         unit = parse(self.objects[self.texts])
