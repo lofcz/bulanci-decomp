@@ -746,6 +746,13 @@ void CBulanci::CDSView_DispatchEvent(CDSEventRecord* event) {
 }
 // !FUNC 0x00401040 END
 
+// !FUNC 0x004167d0 BEGIN
+/* 4167D0-4167D5 00005 */
+void CBulanci::Render() {
+    CDSApp::Render();
+}
+// !FUNC 0x004167d0 END
+
 // !FUNC 0x00401050 BEGIN
 /* 401050-401057 00007 */
 uchar* CBulanci::GetLobbySettings() {
