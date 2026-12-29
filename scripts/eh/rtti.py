@@ -3,8 +3,10 @@
 import itertools
 import struct
 from collections import Counter
+from functools import cache
 
 from eh.coff import Coff, parse
+from eh.pe_rtti import build_index
 from eh.throw_map import read, require, type_info_vtable, word
 
 TYPE_VF = "??_7type_info@@6B@"
@@ -25,6 +27,44 @@ def _encoded_number(value):
     if 1 <= value <= 10:
         return str(value - 1)
     return f"{value:x}".translate(_HEX_DIGITS) + "@"
+
+
+@cache
+def _vfptr_offsets():
+    # A non-polymorphic base also has a displacement. Only actual locators
+    # in the pinned PE identify the subobjects with a vfptr.
+    offsets = {}
+    for locator in build_index()["locators"].values():
+        offsets.setdefault(locator["hierarchy"], set()).add(locator["offset"])
+    return offsets
+
+
+def _locator_suffixes(bases, offsets):
+    """Propagate VC8 vfptr names up the verified nonvirtual base tree."""
+    if len(offsets) == 1:
+        return {next(iter(offsets)): "@"}
+    inherited = {}
+    i = 1
+    while i < len(bases):
+        fields, refs = bases[i]
+        end = i + 1 + word(fields, 4)
+        subtree = bases[i:end]
+        child_offsets = offsets.intersection(word(raw, 8) for raw, _ in subtree)
+        if child_offsets:
+            owner = refs[0][8:-2]
+            for offset, suffix in _locator_suffixes(subtree, child_offsets).items():
+                require(offset not in inherited, "ambiguous inherited vfptr")
+                inherited[offset] = owner, suffix
+        i = end
+    require(inherited.keys() == offsets, "missing inherited vfptr")
+    # Only colliding unnamed vfptrs need their direct base qualifier. For
+    # example, CMina inherits one each from CAnim and IDSUpdated.
+    counts = Counter(suffix for _, suffix in inherited.values())
+    require(all(s == "@" or n == 1 for s, n in counts.items()), "ambiguous locator suffix")
+    return {
+        offset: owner + suffix if counts[suffix] > 1 else suffix
+        for offset, (owner, suffix) in inherited.items()
+    }
 
 
 def verify_rtti(obj, symbol, va, bindings=None):
@@ -203,18 +243,8 @@ def _verify(root_kind, obj, symbol, va, bindings):
         hierarchy = links[16]
         suffix = symbol[len("??_R4" + hierarchy[5:-1] + "6B") :]
         _, bases = visited[visited[hierarchy][1][12]]
-        candidates = set()
-        # A secondary vfptr can be identified through its enclosing base.
-        # VC8 names CMina's IDSAnim table through CAnim, for example.
         ordered = [visited[bases[offset]] for offset in sorted(bases)]
-        for i, (fields, refs) in enumerate(ordered):
-            subtree = ordered[i : i + 1 + word(fields, 4)]
-            if (i or not word(locator, 4)) and any(
-                word(child, 8) == word(locator, 4) for child, _ in subtree
-            ):
-                candidates.add(refs[0][8:-2] + "@")
-        require(
-            candidates and (suffix == "@" or suffix in candidates),
-            "locator suffix does not describe a base at this offset",
-        )
+        offsets = _vfptr_offsets().get(resolved[hierarchy], set())
+        expected = _locator_suffixes(ordered, offsets)
+        require(expected.get(word(locator, 4)) == suffix, "locator suffix mismatch")
     return list(rows.values())

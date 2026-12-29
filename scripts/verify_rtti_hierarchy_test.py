@@ -7,17 +7,22 @@ from eh.pe_rtti import build_index
 from eh.rtti import verify_hierarchy, verify_rtti
 
 
-class BaseDescriptorTest(unittest.TestCase):
+class HierarchyTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sources = {f"src/bulanci/{name}.cpp" for name in ("CDSBitmap", "CAnim", "CMina")}
+        rows = {va: r for va, r in check_matches.submissions().items() if r["source"] in sources}
+        cls.objects = {}
+        errors = check_matches.verify(rows, objects=cls.objects)
+        if errors:
+            raise AssertionError(errors)
+        cls.tables = {
+            (t["name"], t["offset"]): t for t in build_index()["vtables"].values()
+        }
+
     def test_decorated_displacements_and_attributes(self):
-        source = "src/bulanci/CDSBitmap.cpp"
-        rows = {va: r for va, r in check_matches.submissions().items() if r["source"] == source}
-        objects = {}
-        self.assertEqual(check_matches.verify(rows, objects=objects), {})
-        raw = objects[source]
-        (anchor,) = [
-            t for t in build_index()["vtables"].values()
-            if t["name"] == ".?AVCDSBitmap@@" and t["offset"] == 104
-        ]
+        raw = self.objects["src/bulanci/CDSBitmap.cpp"]
+        anchor = self.tables[".?AVCDSBitmap@@", 104]
         root = "??_R3CDSBitmap@@8"
         locator = "??_R4CDSBitmap@@6BIDSInterface@@@"
         graph = verify_hierarchy(raw, root, anchor["hierarchy"])
@@ -40,6 +45,32 @@ class BaseDescriptorTest(unittest.TestCase):
                     verify_hierarchy(altered, root, anchor["hierarchy"])
                 with self.assertRaisesRegex(ValueError, "base descriptor"):
                     verify_rtti(altered, locator, anchor["locator"])
+
+    def test_inherited_locator_suffixes(self):
+        # CAnim has one unnamed vfptr. In CMina it collides with the unnamed
+        # vfptr of IDSUpdated, so VC8 qualifies both through their direct bases.
+        raw = self.objects["src/bulanci/CAnim.cpp"]
+        verify_rtti(raw, "??_R4CAnim@@6B@", self.tables[".?AVCAnim@@", 152]["locator"])
+        for owner, offset, good, wrong in (
+            ("CDSBitmap", 0, "CDSObject@@@", "CDSView@@@"),
+            ("CDSBitmap", 4, "IDSStreamable@@@", "CDSChained@@@"),
+            ("CDSBitmap", 104, "IDSInterface@@@", "IDSBitmap@@@"),
+            ("CMina", 152, "CAnim@@@", "@"),
+            ("CMina", 240, "IDSUpdated@@@", "@"),
+        ):
+            with self.subTest(owner=owner, offset=offset):
+                raw = self.objects[f"src/bulanci/{owner}.cpp"]
+                va = self.tables[f".?AV{owner}@@", offset]["locator"]
+                stem = f"{owner}@@6B"
+                verify_rtti(raw, "??_R4" + stem + good, va)
+                # The table and locator still refer to the same COFF identity.
+                for prefix in ("??_7", "??_R4"):
+                    old = (prefix + stem + good).encode()
+                    new = (prefix + stem + wrong).encode()
+                    self.assertIn(old, raw)
+                    raw = raw.replace(old, new.ljust(len(old), b"\0"))
+                with self.assertRaisesRegex(ValueError, "locator suffix"):
+                    verify_rtti(raw, "??_R4" + stem + wrong, va)
 
 
 if __name__ == "__main__":
