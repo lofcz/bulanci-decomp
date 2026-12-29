@@ -40,6 +40,9 @@ class CHelpDlg : public CWindow {
     } script;
     CDSView* navigation[4];
 public:
+    // !DECL 0x00422280 BEGIN
+    static CHelpDlg* CreateObject();
+    // !DECL 0x00422280 END
 	// !DECL 0x00421c10 BEGIN
 	/* 421C10 */ void LoadHelpPage(int requested);
 	// !DECL 0x00421c10 END
@@ -47,7 +50,7 @@ public:
 	/* 421DD0 */ virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
 	// !DECL 0x00421dd0 END
 	// !DECL 0x00421e40 BEGIN
-	/* 421E40 */ void* CHelpDlgCtor(void* param_1);
+	/* 421E40 */ CHelpDlg();
 	// !DECL 0x00421e40 END
 	// !DECL 0x004220a0 BEGIN
 	/* 4220A0 */ uchar* CHelpDlg_GetClassTable();
