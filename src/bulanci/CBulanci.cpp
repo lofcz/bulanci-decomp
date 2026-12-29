@@ -158,9 +158,9 @@ bool CBulanci::StartGameAndShowPostMatchScore() {
         CScore score(&game);
         if (score.DoModal(this) == CDSEventRecord::Quit)
             PostEventIfPresent(modalView, CDSEventRecord::Command, CDSEventRecord::Quit, 0, 0);
-        const uchar* lobby = game.LobbySettings();
-        if (!lobby[CBulanciConfigStore::JoinGame] &&
-            lobby[CBulanciConfigStore::PlayerCountIndex] == lobby[CBulanciConfigStore::LocalCountIndex])
+        const CBulanciConfigStore::LobbyOptions* lobby = game.LobbySettings();
+        if (lobby->sessionMode == CBulanciConfigStore::CreateGame &&
+            lobby->playerCountIndex == lobby->localCountIndex)
             reopenLocalSession = true;
     }
     return !quit;
@@ -392,7 +392,7 @@ void CBulanciConfigStore::SaveConfigToRegistry() {
             gzip.WriteBytes(&bindings[i].profile, sizeof(bindings[i].profile));
             CDsString(bindings[i].name).Write(&gzip);
         }
-        gzip.WriteBytes(lobby, sizeof(lobby));
+        gzip.WriteBytes(&lobby, sizeof(lobby));
         gzip.WriteBytes(&round, sizeof(round));
         gzip.WriteBytes(&audioBalance, sizeof(audioBalance));
         gzip.WriteBytes(&legacyAudioSetting, sizeof(legacyAudioSetting));
@@ -467,10 +467,10 @@ void CBulanciConfigStore::InstallFactoryDefaults() {
         bindings[i].profile = defaultProfileIndices[i];
         bindings[i].name.Assign(defaultPlayerNames[i]);
     }
-    lobby[PlayerCountIndex] = 2;
-    lobby[LocalCountIndex] = 2;
-    lobby[Provider] = TcpIp;
-    lobby[JoinGame] = 0;
+    lobby.playerCountIndex = MaxLocalPlayers - 1;
+    lobby.localCountIndex = MaxLocalPlayers - 1;
+    lobby.provider = TcpIp;
+    lobby.sessionMode = CreateGame;
     round.gameType = TimeLimit;
     round.weaponMode = AllWeapons;
     round.scoreLimits[ScoreLimit] = 30;
@@ -515,7 +515,7 @@ void CBulanciConfigStore::LoadConfigFromRegistry() {
             bindings[i].name.ReadNarrow(&gzip);
         }
 
-        gzip.ReadBytes(lobby, sizeof(lobby));
+        gzip.ReadBytes(&lobby, sizeof(lobby));
         gzip.ReadBytes(&round, sizeof(round));
         gzip.ReadBytes(&audioBalance, sizeof(audioBalance));
         gzip.ReadBytes(&legacyAudioSetting, sizeof(legacyAudioSetting));
@@ -599,6 +599,6 @@ void CBulanci::Render() {
     CDSApp::Render();
 }
 
-uchar* CBulanci::GetLobbySettings() {
+CBulanciConfigStore::LobbyOptions* CBulanci::GetLobbySettings() {
     return game.LobbySettings();
 }

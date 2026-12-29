@@ -32,7 +32,7 @@ namespace {
         LobbyPacketSize = 16384, PacketSize = 4096,
         TextCapacity = (PacketSize - 2) / sizeof(wchar_t)
     };
-    enum NetCommand {
+    enum NetCommand : uchar {
         NetJoin = 0,
         NetRoster = 1,
         NetRename = 2,
@@ -64,13 +64,14 @@ namespace {
 
 #pragma pack(push, 1)
     struct JoinMessage {
-        uchar type, version, playerCount;
+        NetCommand type;
+        uchar version, playerCount;
         int levelCount;
         char computerName[ComputerNameCapacity];
         char levelGuids[LobbyPacketSize - 3 - sizeof(int) - ComputerNameCapacity];
     };
     struct RosterHeader {
-        uchar type;
+        NetCommand type;
         DPID recipient;
         uchar limit, count;
         uchar versions[GameSlot::PlayerCount];
@@ -89,83 +90,120 @@ namespace {
         char levelGuids[LobbyPacketSize - sizeof(RosterHeader)];
     };
     struct PlayerMessage {
-        uchar type, slot;
+        NetCommand type;
+        uchar slot;
     };
     struct WeaponMessage {
-        uchar type, slot, kind;
+        NetCommand type;
+        uchar slot, kind;
     };
     struct PickupMessage {
-        uchar type, itemSlot, kind, slot;
+        NetCommand type;
+        uchar itemSlot, kind, slot;
     };
-    struct PeerStateMessage {
-        uchar type, slot, state;
+    struct ReadyMessage {
+        NetCommand type;
+        uchar peer;
+        GamePeer::State state;
+    };
+    struct PauseMessage {
+        NetCommand type;
+        uchar peer;
+        bool paused;
     };
     struct BonusMessage {
-        uchar type, kind, player;
+        NetCommand type;
+        uchar kind, player;
     };
     struct CountdownStepMessage {
-        uchar type, step;
+        NetCommand type;
+        uchar step;
     };
     struct EndRoundMessage {
-        uchar type, completed;
+        NetCommand type;
+        bool completed;
     };
     struct ColorMessage {
-        uchar type, player, color;
+        NetCommand type;
+        uchar player, color;
     };
     struct GameTypeMessage {
-        uchar type, gameType;
+        NetCommand type;
+        CBulanciConfigStore::GameType gameType;
         uint value;
     };
     struct RoundMessage {
-        uchar type, state;
+        NetCommand type;
+        GamePeer::State state;
         uint value;
     };
-    struct OptionMessage {
-        uchar type, weaponMode;
+    struct WeaponModeMessage {
+        NetCommand type;
+        CBulanciConfigStore::WeaponMode mode;
     };
     struct RenameMessage {
-        uchar type, player;
+        NetCommand type;
+        uchar player;
         wchar_t name[TextCapacity];
     };
     struct CountdownMessage {
-        uchar type;
+        NetCommand type;
         ushort seconds;
     };
     struct ChatMessage {
-        uchar type, player;
+        NetCommand type;
+        uchar player;
         wchar_t text[TextCapacity];
     };
     struct LevelMessage {
-        uchar type;
+        NetCommand type;
         char guid[LevelGuidLength + 1];
         void SetLevel(const char* source) {
             char* destination = guid;
             while ((*destination++ = *source++) != 0) {}
         }
     };
-    struct SpecialPickupSpawnMessage {
-        uchar type;
+    struct NetworkPosition {
         short x, y;
+
+        void Set(int left, int top) {
+            x = static_cast<short>(left);
+            y = static_cast<short>(top);
+        }
+
+        CDSImage::Point ToPoint() const { return CDSImage::Point(x, y); }
+    };
+    struct SpecialPickupSpawnMessage {
+        NetCommand type;
+        NetworkPosition position;
     };
     struct PickupSpawnMessage {
-        uchar type, kind, slot;
-        short x, y;
+        NetCommand type;
+        uchar kind, slot;
+        NetworkPosition position;
     };
     struct PlayerStateMessage {
-        uchar type, slot, state;
-        short x, y;
+        NetCommand type;
+        uchar slot, state;
+        NetworkPosition position;
+    };
+    struct RespawnMessage {
+        NetCommand type;
+        uchar slot, direction;
+        NetworkPosition position;
     };
     struct HitMessage {
-        uchar type, slot, owner, direction;
-        short x, y;
+        NetCommand type;
+        uchar slot, owner, direction;
+        NetworkPosition position;
     };
     struct ScriptMessage {
-        uchar type;
+        NetCommand type;
         ushort size;
-        uchar payload[PacketSize - sizeof(uchar) - sizeof(ushort)];
+        uchar payload[PacketSize - sizeof(NetCommand) - sizeof(ushort)];
     };
     union NetworkMessage {
-        uchar type;
+        NetCommand type;
         DPMSG_GENERIC system;
         DPMSG_DESTROYPLAYERORGROUP destroyed;
         JoinMessage join;
@@ -173,14 +211,16 @@ namespace {
         ColorMessage color;
         RenameMessage rename;
         GameTypeMessage gameType;
-        OptionMessage option;
+        WeaponModeMessage weaponMode;
         LevelMessage level;
         ChatMessage chat;
         CountdownStepMessage countdown;
-        PeerStateMessage peer;
+        ReadyMessage ready;
+        PauseMessage pause;
         RoundMessage progress;
         WeaponMessage weapon;
         PlayerStateMessage playerState;
+        RespawnMessage respawn;
         PlayerMessage player;
         HitMessage hit;
         EndRoundMessage endRound;
@@ -193,12 +233,22 @@ namespace {
     };
 #pragma pack(pop)
 
+    STATIC_ASSERT(sizeof(NetCommand) == 1);
+    STATIC_ASSERT(sizeof(NetworkMessage) == LobbyPacketSize);
+    STATIC_ASSERT(sizeof(ReadyMessage) == 3);
+    STATIC_ASSERT(sizeof(PauseMessage) == 3);
+    STATIC_ASSERT(sizeof(EndRoundMessage) == 2);
+    STATIC_ASSERT(sizeof(RoundMessage) == 6);
     STATIC_ASSERT(sizeof(GameTypeMessage) == 6);
     STATIC_ASSERT(sizeof(LevelMessage) == 38);
     STATIC_ASSERT(sizeof(RenameMessage) == 4096);
     STATIC_ASSERT(sizeof(JoinMessage) == 0x4000);
     STATIC_ASSERT(sizeof(RosterHeader) == 35);
     STATIC_ASSERT(sizeof(RosterMessage) == LobbyPacketSize);
+    STATIC_ASSERT(sizeof(NetworkPosition) == 4);
+    STATIC_ASSERT(sizeof(PickupSpawnMessage) == 7);
+    STATIC_ASSERT(sizeof(SpecialPickupSpawnMessage) == 5);
+    STATIC_ASSERT(sizeof(RespawnMessage) == 7);
     STATIC_ASSERT(sizeof(HitMessage) == 8);
     STATIC_ASSERT(sizeof(CountdownMessage) == 3);
     STATIC_ASSERT(sizeof(ChatMessage) == 4096);
@@ -262,7 +312,7 @@ uchar CGame::GetMaxAmmoForKind(uchar kind) const {
     return maxAmmoForKind[kind];
 }
 
-uchar CGame::GetModeAndScoreLimit(uint& limit) const {
+CBulanciConfigStore::GameType CGame::GetModeAndScoreLimit(uint& limit) const {
     limit = round.scoreLimits[round.gameType];
     return round.gameType;
 }
@@ -296,11 +346,11 @@ uchar CGame::FirstBindingIndex() const {
 
 void CGame::LoadLocalPlayerBindings() {
     int player = config.firstLocalPlayer;
-    localSlot = slotCount;
-    Slot* local = 0;
-    while (localSlot--) {
-        if (slots[localSlot].playerId == config.playerId) {
-            local = &slots[localSlot];
+    localPeer = peerCount;
+    GamePeer* local = 0;
+    while (localPeer--) {
+        if (peers[localPeer].playerId == config.playerId) {
+            local = &peers[localPeer];
             break;
         }
     }
@@ -308,7 +358,7 @@ void CGame::LoadLocalPlayerBindings() {
         players[i].color = 0;
     int binding = FirstBindingIndex();
     for (int i = 0; i < config.localPlayerCount; ++i) {
-        players[player].slot = local;
+        players[player].peer = local;
         players[player].name = config.bindings[binding].name;
         players[player].color = config.bindings[binding].color;
         players[player].profile = config.bindings[binding].profile;
@@ -325,8 +375,8 @@ void CGame::LoadLocalPlayerBindings() {
     selectedLevel = 0;
     if (!levelGuid.Length() && levelGuids.count > 0)
         levelGuid = levelGuids.entries[0];
-    for (int i = 0; i < slotCount; ++i)
-        slots[i].state = GamePeer::InLobby;
+    for (int i = 0; i < peerCount; ++i)
+        peers[i].state = GamePeer::InLobby;
 }
 
 bool CGame::AppendKeyToInputBuffer(uchar key, bool pressed) {
@@ -354,7 +404,7 @@ void CGame::SyncLobbySettings() {
     if (IsHost()) {
         NotifyGameType(0, true);
         NotifySelectedLevel(0, true);
-        NotifyGameOption(0, true);
+        NotifyWeaponMode(0, true);
     }
 }
 
@@ -366,21 +416,21 @@ void CGame::OpenNetworkSession() {
         if (!GetComputerNameW(computer, &length))
             CDSApiException::ThrowLastError();
         _wcslwr(computer);
-        config.localPlayerCount = config.lobby[CBulanciConfigStore::LocalCountIndex] + 1;
+        config.localPlayerCount = config.lobby.localCountIndex + 1;
         config.playerId = 0;
         bufferingMessages = false;
         playerCount = 0;
         joinedPlayers = 0;
-        slotCount = 0;
+        peerCount = 0;
         for (int i = 0; i < GameSlot::PlayerCount; ++i) {
-            slots[i].pauseState = false;
+            peers[i].paused = false;
             players[i].scoreBySlot[0] = 0;
             players[i].scoreBySlot[1] = 0;
             players[i].scoreBySlot[2] = 0;
             players[i].scoreBySlot[3] = 0;
         }
-        if (!config.lobby[CBulanciConfigStore::JoinGame]) {
-            playerCount = config.lobby[CBulanciConfigStore::PlayerCountIndex] + 1;
+        if (config.lobby.sessionMode == CBulanciConfigStore::CreateGame) {
+            playerCount = config.lobby.playerCountIndex + 1;
             config.firstLocalPlayer = 0;
             levelGuids.Clear();
             int count = config.levels.size;
@@ -389,27 +439,27 @@ void CGame::OpenNetworkSession() {
                 levelGuids.Add(entry->guid, 0, true);
             }
             InitPeerFromConfig(0);
-            ++slotCount;
+            ++peerCount;
             seed = CDSApp::GetElapsedTime();
             if (config.localPlayerCount < playerCount) {
                 network = new CDSDirectPlay;
-                switch (config.lobby[CBulanciConfigStore::Provider]) {
+                switch (config.lobby.provider) {
                 case CBulanciConfigStore::TcpIp: network->ConnectLobby(DPSPGUID_TCPIP, bulanciApplicationGuid); break;
                 case CBulanciConfigStore::Ipx: network->ConnectLobby(DPSPGUID_IPX, bulanciApplicationGuid); break;
                 default: CDSSimpleException::Throw(CDSException::Cancelled, GameText::OperationCancelled);
                 }
                 network->HostSession(reinterpret_cast<LPSTR>(computer));
                 sessionState = WaitingForPlayers;
-                config.playerId = slots[0].playerId = network->LocalPlayerId();
+                config.playerId = peers[0].playerId = network->LocalPlayerId();
                 for (uchar i = 0; i < config.localPlayerCount; ++i)
-                    players[i].slot = &slots[0];
+                    players[i].peer = &peers[0];
                 joinedPlayers = config.localPlayerCount;
                 ShowConnectingDialog();
             }
         } else {
             config.firstLocalPlayer = GameSlot::None;
             network = new CDSDirectPlay;
-            switch (config.lobby[CBulanciConfigStore::Provider]) {
+            switch (config.lobby.provider) {
             case CBulanciConfigStore::TcpIp: {
                 CDsString host;
                 CTcpIpConfig dialog;
@@ -438,7 +488,8 @@ void CGame::OpenNetworkSession() {
                 memcpy(destination, CDsShortNarrowConversion(entry->guid.c_str()).text, LevelGuidLength);
                 destination += LevelGuidLength;
             }
-            network->Send(DPID_ALLPLAYERS, &message, offsetof(JoinMessage, levelGuids) + message.levelCount * LevelGuidLength, DPSEND_GUARANTEED);
+            network->Send(DPID_ALLPLAYERS, &message, offsetof(JoinMessage, levelGuids) + message.levelCount * LevelGuidLength,
+                          DPSEND_GUARANTEED);
             ShowConnectingDialog();
         }
         if (network)
@@ -486,7 +537,7 @@ const CDsString& CGame::GetPlayerName(uchar slot) const {
 void CGame::SendPlayerFire(uchar slot) {
     if (network) {
         PlayerMessage message = {NetFire, slot};
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        network->Broadcast(message);
     }
 }
 
@@ -508,7 +559,7 @@ void CGame::NotifyPlayerColor(uchar player, IDSEventHandler* except, bool send) 
         message.type = NetColor;
         message.player = player;
         message.color = players[player].color;
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        network->Broadcast(message);
     }
 }
 
@@ -519,17 +570,17 @@ void CGame::NotifyGameType(IDSEventHandler* except, bool send) {
         message.type = NetGameType;
         message.value = round.scoreLimits[round.gameType];
         message.gameType = round.gameType;
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        network->Broadcast(message);
     }
 }
 
-void CGame::NotifyGameOption(IDSEventHandler* except, bool send) {
+void CGame::NotifyWeaponMode(IDSEventHandler* except, bool send) {
     BroadcastEvent(GameEvent::WeaponMode, 0, 0, except);
     if (network && send && config.supportsWeaponMode) {
-        OptionMessage message;
+        WeaponModeMessage message;
         message.type = NetWeaponMode;
-        message.weaponMode = round.weaponMode;
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        message.mode = round.weaponMode;
+        network->Broadcast(message);
     }
 }
 
@@ -540,7 +591,7 @@ void CGame::SetPlayerColor(uchar player, uchar color, IDSEventHandler* except) {
     }
 }
 
-void CGame::SetGameType(uchar gameType, uint value, IDSEventHandler* except) {
+void CGame::SetGameType(CBulanciConfigStore::GameType gameType, uint value, IDSEventHandler* except) {
     if (round.gameType != gameType || round.scoreLimits[gameType] != value) {
         round.gameType = gameType;
         round.scoreLimits[gameType] = value;
@@ -548,10 +599,10 @@ void CGame::SetGameType(uchar gameType, uint value, IDSEventHandler* except) {
     }
 }
 
-void CGame::SetGameOption(uchar option, IDSEventHandler* except) {
-    if (round.weaponMode != option) {
-        round.weaponMode = option;
-        NotifyGameOption(except, true);
+void CGame::SetWeaponMode(CBulanciConfigStore::WeaponMode mode, IDSEventHandler* except) {
+    if (round.weaponMode != mode) {
+        round.weaponMode = mode;
+        NotifyWeaponMode(except, true);
     }
 }
 
@@ -583,7 +634,7 @@ void CGame::NotifySelectedLevel(IDSEventHandler* except, bool send) {
         LevelMessage message;
         message.type = NetLevel;
         message.SetLevel(CDsShortNarrowConversion(levelGuid.c_str()).text);
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        network->Broadcast(message);
     }
 }
 
@@ -667,21 +718,21 @@ void* CGame::CreateObject() {
     return new CGame;
 }
 
-uchar CGame::GetPeerPauseState(uchar slot) const {
-    return slots[slot].pauseState;
+bool CGame::IsPeerPaused(uchar peer) const {
+    return peers[peer].paused;
 }
 
-void CGame::SendPickup(uchar slot, uchar kind) {
+void CGame::SendWeaponSelection(uchar slot, uchar kind) {
     if (network) {
         WeaponMessage message = {NetEquipWeapon, slot, kind};
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        network->Broadcast(message);
     }
 }
 
 void CGame::SendSpecialPickup(uchar slot) {
     if (network) {
         PlayerMessage message = {NetSpecialPickup, slot};
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        network->Broadcast(message);
     }
 }
 
@@ -692,40 +743,38 @@ void CGame::SendPickup(uchar slot, uchar kind, uchar itemSlot) {
         message.slot = slot;
         message.itemSlot = itemSlot;
         message.kind = kind;
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        network->Broadcast(message);
     }
 }
 
 void CGame::SendRespawn(uchar slot, uchar direction, const CDSImage::Point* position) {
     if (network) {
-        PlayerStateMessage message;
+        RespawnMessage message;
         message.type = NetRespawn;
-        message.state = direction;
+        message.direction = direction;
         message.slot = slot;
-        message.x = static_cast<short>(position->x);
-        message.y = static_cast<short>(position->y);
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        message.position.Set(position->x, position->y);
+        network->Broadcast(message);
     }
 }
 
-void CGame::SetLocalPauseState(uchar status) {
-    if (slots[localSlot].pauseState == status)
+void CGame::SetLocalPauseState(bool paused) {
+    if (peers[localPeer].paused == paused)
         return;
-    slots[localSlot].pauseState = status;
+    peers[localPeer].paused = paused;
     if (network) {
-        PeerStateMessage message = {NetPauseState, localSlot, status};
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        PauseMessage message = {NetPauseState, localPeer, paused};
+        network->Broadcast(message);
     }
-    BroadcastEvent(GameEvent::PauseState, localSlot, status, 0);
+    BroadcastEvent(GameEvent::PauseState, localPeer, paused, 0);
 }
 
 void CGame::SendSpecialPickupSpawn(const RECT* bounds) {
     if (network) {
         SpecialPickupSpawnMessage message;
         message.type = NetSpecialPickupSpawn;
-        message.x = static_cast<short>(bounds->left);
-        message.y = static_cast<short>(bounds->top);
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        message.position.Set(bounds->left, bounds->top);
+        network->Broadcast(message);
     }
 }
 
@@ -735,9 +784,8 @@ void CGame::SendPickupSpawn(uchar kind, uchar slot, const RECT* bounds) {
         message.type = NetPickupSpawn;
         message.kind = kind;
         message.slot = slot;
-        message.x = static_cast<short>(bounds->left);
-        message.y = static_cast<short>(bounds->top);
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        message.position.Set(bounds->left, bounds->top);
+        network->Broadcast(message);
     }
 }
 
@@ -747,16 +795,15 @@ void CGame::SendPlayerState(uchar slot, uchar state, const RECT* bounds) {
         message.type = NetInput;
         message.slot = slot;
         message.state = state;
-        message.x = static_cast<short>(bounds->left);
-        message.y = static_cast<short>(bounds->top);
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        message.position.Set(bounds->left, bounds->top);
+        network->Broadcast(message);
     }
 }
 
 void CGame::SendReload(uchar slot) {
     if (network) {
         PlayerMessage message = {NetReload, slot};
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        network->Broadcast(message);
     }
 }
 
@@ -767,9 +814,8 @@ void CGame::SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSIma
         message.owner = owner;
         message.direction = direction;
         message.slot = slot;
-        message.x = static_cast<short>(position->x);
-        message.y = static_cast<short>(position->y);
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        message.position.Set(position->x, position->y);
+        network->Broadcast(message);
     }
 }
 
@@ -780,24 +826,24 @@ bool CGame::HasReachedDeathLimit(uchar slot) const {
 }
 
 bool CGame::IsLocalPlayerSlot(uchar slot) const {
-    return players[slot].slot->playerId == config.playerId;
+    return players[slot].peer->playerId == config.playerId;
 }
 
 void CGame::InitPeerFromConfig(int index) {
-    slots[index].firstLocalPlayer = config.firstLocalPlayer;
-    slots[index].localPlayerCount = config.localPlayerCount;
-    slots[index].version = config.version;
-    slots[index].playerId = config.playerId;
+    peers[index].firstLocalPlayer = config.firstLocalPlayer;
+    peers[index].localPlayerCount = config.localPlayerCount;
+    peers[index].version = config.version;
+    peers[index].playerId = config.playerId;
 }
 
 uchar CGame::GetPeerVersion(uchar index) {
-    return slots[index].version;
+    return peers[index].version;
 }
 
 void CGame::PrepareLobbySlots() {
     if (playerCount == 1)
         round.weaponMode = CBulanciConfigStore::AllWeapons;
-    for (uchar i = slotCount; i != 0; ) {
+    for (uchar i = peerCount; i != 0; ) {
         if (GetPeerVersion(--i) < WeaponModeVersion) {
             config.supportsWeaponMode = false;
             return;
@@ -808,8 +854,8 @@ void CGame::PrepareLobbySlots() {
 void CGame::OnPlayerDestroyed(DPID playerId) {
     if (sessionState == Joining)
         return;
-    for (uchar slot = 0; slot < slotCount; ++slot) {
-        if (slots[slot].playerId == playerId)
+    for (uchar peer = 0; peer < peerCount; ++peer) {
+        if (peers[peer].playerId == playerId)
             CDSSimpleException::Throw(CDSException::PlayerLeft, GameText::PlayerLeft);
     }
 }
@@ -818,14 +864,14 @@ void CGame::NotifyCountdown(bool send) {
     BroadcastEvent(GameEvent::Countdown, countdownStep, 0, 0);
     if (network && send) {
         CountdownStepMessage message = {NetCountdown, countdownStep};
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        network->Broadcast(message);
     }
 }
 
 bool CGame::AllSlotsHaveState(uchar state) const {
     bool mismatch = false;
-    for (uchar slot = slotCount; slot--; ) {
-        if (slots[slot].state != state) {
+    for (uchar peer = peerCount; peer--; ) {
+        if (peers[peer].state != state) {
             mismatch = true;
             break;
         }
@@ -834,12 +880,12 @@ bool CGame::AllSlotsHaveState(uchar state) const {
 }
 
 uchar CGame::FindPeerForPlayer(uchar player) {
-    uchar slot = slotCount;
-    DPID playerId = players[player].slot->playerId;
-    while (slot != 0) {
-        --slot;
-        if (slots[slot].playerId == playerId)
-            return slot;
+    uchar peer = peerCount;
+    DPID playerId = players[player].peer->playerId;
+    while (peer != 0) {
+        --peer;
+        if (peers[peer].playerId == playerId)
+            return peer;
     }
     return 0;
 }
@@ -858,8 +904,8 @@ uchar* CGame::GetPlayerKeys(uchar player) {
     return config.ProfileAt(players[player].profile)->keys;
 }
 
-bool CGame::RemoveBonusTimer(uchar bonus, uchar player, uchar skipRemoval) {
-    if (!skipRemoval) {
+bool CGame::RemoveBonusTimer(uchar bonus, uchar player, bool remote) {
+    if (!remote) {
         int index = FindBonusTimerIndex(bonus, player);
         if (index >= 0)
             bonusTimers.RemoveRange(index, 1);
@@ -881,7 +927,7 @@ void CGame::EndBonus(uchar bonus, uchar player, bool remote) {
         return;
     if (!remote && network) {
         BonusMessage message = {NetEndBonus, bonus, player};
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        network->Broadcast(message);
     }
     CDSView* view = modalChild;
     if (view && view->GetObjectClassTable()->id == CGaming::ClassId)
@@ -933,7 +979,7 @@ void CGame::StartBonus(uchar bonus, uchar player, bool remote) {
     }
     if (!remote && network) {
         BonusMessage message = {NetStartBonus, bonus, player};
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        network->Broadcast(message);
     }
     if (modalChild && modalChild->GetObjectClassTable()->id == CGaming::ClassId)
         CurrentArena()->ShowBonus(bonus, player, remote);
@@ -1041,16 +1087,16 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
             }
             if (count) {
                 RebuildLevelList(sharedGuids, count);
-                Slot* slot = &slots[slotCount++];
-                slot->firstLocalPlayer = joinedPlayers;
-                slot->localPlayerCount = requested;
-                slot->version = request.version;
-                slot->playerId = sender;
+                GamePeer* peer = &peers[peerCount++];
+                peer->firstLocalPlayer = joinedPlayers;
+                peer->localPlayerCount = requested;
+                peer->version = request.version;
+                peer->playerId = sender;
                 for (uchar i = 0; i < requested; ++i)
-                    players[joinedPlayers++].slot = slot;
+                    players[joinedPlayers++].peer = peer;
                 for (uchar i = 0; i < joinedPlayers; ++i) {
-                    reply.versions[i] = players[i].slot->version;
-                    reply.playerIds[i] = players[i].slot->playerId;
+                    reply.versions[i] = players[i].peer->version;
+                    reply.playerIds[i] = players[i].peer->playerId;
                 }
                 char* destination = roster.levelGuids;
                 for (int i = count; i--; ) {
@@ -1097,21 +1143,21 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         seed = reply.seed;
         playerCount = reply.limit;
         joinedPlayers = reply.count;
-        slotCount = 0;
+        peerCount = 0;
         DPID lastPlayerId = 0;
-        Slot* slot;
+        GamePeer* peer;
         for (uchar i = 0; i < joinedPlayers; ++i) {
             if (lastPlayerId != reply.playerIds[i]) {
-                slot = &slots[slotCount++];
-                slot->firstLocalPlayer = i;
-                slot->localPlayerCount = 0;
-                lastPlayerId = slot->playerId = reply.playerIds[i];
-                slot->version = reply.versions[i];
+                peer = &peers[peerCount++];
+                peer->firstLocalPlayer = i;
+                peer->localPlayerCount = 0;
+                lastPlayerId = peer->playerId = reply.playerIds[i];
+                peer->version = reply.versions[i];
                 if (lastPlayerId == config.playerId)
                     config.firstLocalPlayer = i;
             }
-            players[i].slot = slot;
-            ++slot->localPlayerCount;
+            players[i].peer = peer;
+            ++peer->localPlayerCount;
         }
         CDsString sharedGuids[SharedLevelCapacity];
         const char* source = incoming.roster.levelGuids;
@@ -1150,8 +1196,8 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         break;
     }
     case NetWeaponMode:
-        round.weaponMode = incoming.option.weaponMode;
-        NotifyGameOption(0, false);
+        round.weaponMode = incoming.weaponMode.mode;
+        NotifyWeaponMode(0, false);
         break;
     case NetLevel: {
         const LevelMessage& selected = incoming.level;
@@ -1171,9 +1217,9 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         NotifyCountdown(false);
         break;
     case NetReady: {
-        slots[incoming.peer.slot].state = incoming.peer.state;
+        peers[incoming.ready.peer].state = incoming.ready.state;
         CDSView* child = modalChild;
-        if (child && AllSlotsHaveState(incoming.peer.state))
+        if (child && AllSlotsHaveState(incoming.ready.state))
             child->PostEvent(CDSEventRecord::Command, CDSEventRecord::Accept, 0, 0);
         break;
     }
@@ -1189,7 +1235,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
     case NetInput:
         if (sessionState == Playing) {
             const PlayerStateMessage& input = incoming.playerState;
-            CDSImage::Point position(input.x, input.y);
+            CDSImage::Point position = input.position.ToPoint();
             CurrentArena()->ReceivePlayerState(input.slot, input.state, position);
         }
         break;
@@ -1200,15 +1246,15 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
     case NetHit:
         if (sessionState == Playing) {
             const HitMessage& hit = incoming.hit;
-            CDSImage::Point position(hit.x, hit.y);
+            CDSImage::Point position = hit.position.ToPoint();
             CurrentArena()->ResolvePlayerHit(hit.slot, hit.owner, hit.direction, &position, false);
         }
         break;
     case NetRespawn:
         if (sessionState == Playing) {
-            const PlayerStateMessage& spawn = incoming.playerState;
-            CDSImage::Point position(spawn.x, spawn.y);
-            CurrentArena()->OnRemoteRespawn(spawn.slot, spawn.state, &position);
+            const RespawnMessage& spawn = incoming.respawn;
+            CDSImage::Point position = spawn.position.ToPoint();
+            CurrentArena()->OnRemoteRespawn(spawn.slot, spawn.direction, &position);
         }
         break;
     case NetReload:
@@ -1229,7 +1275,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
     case NetSpecialPickupSpawn:
         if (sessionState == Playing) {
             const SpecialPickupSpawnMessage& spawn = incoming.specialPickup;
-            CDSImage::Point position(spawn.x, spawn.y);
+            CDSImage::Point position = spawn.position.ToPoint();
             CurrentArena()->PlaceSpecialPickup(position);
         }
         break;
@@ -1240,7 +1286,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
     case NetPickupSpawn:
         if (sessionState == Playing) {
             const PickupSpawnMessage& spawn = incoming.spawn;
-            CDSImage::Point position(spawn.x, spawn.y);
+            CDSImage::Point position = spawn.position.ToPoint();
             CurrentArena()->PlaceWorldPickup(spawn.kind, spawn.slot, position);
         }
         break;
@@ -1260,8 +1306,8 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
         break;
     case NetPauseState:
         if (sessionState == Playing) {
-            slots[incoming.peer.slot].pauseState = incoming.peer.state;
-            BroadcastEvent(GameEvent::PauseState, incoming.peer.slot, incoming.peer.state, 0);
+            peers[incoming.pause.peer].paused = incoming.pause.paused;
+            BroadcastEvent(GameEvent::PauseState, incoming.pause.peer, incoming.pause.paused, 0);
         }
         break;
     case NetStartBonus:
@@ -1441,8 +1487,8 @@ void CGame::StartGame() {
         config.round.scoreLimits[round.gameType] = round.scoreLimits[round.gameType];
         config.round.gameType = round.gameType;
         config.levelGuid = levelGuid;
-        for (int i = slotCount; i--; )
-            slots[i].roundProgress = 0;
+        for (int i = peerCount; i--; )
+            peers[i].roundProgress = 0;
         for (int i = playerCount; i--; ) {
             players[i].score = 0;
             players[i].deathCount = 0;
@@ -1454,7 +1500,7 @@ void CGame::StartGame() {
             message.type = NetProgress;
             message.state = GamePeer::LoadingLevel;
             message.value = 0;
-            network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+            network->Broadcast(message);
         }
 
         CGaming arena(this);
@@ -1470,9 +1516,9 @@ void CGame::StartGame() {
             arena.LoadLevelMusic();
             sessionState = WaitingForLevel;
             if (network) {
-                slots[localSlot].state = GamePeer::LevelReady;
-                PeerStateMessage ready = {NetReady, localSlot, GamePeer::LevelReady};
-                network->Send(DPID_ALLPLAYERS, &ready, sizeof(ready), DPSEND_GUARANTEED);
+                peers[localPeer].state = GamePeer::LevelReady;
+                ReadyMessage ready = {NetReady, localPeer, GamePeer::LevelReady};
+                network->Broadcast(ready);
                 if (!AllSlotsHaveState(GamePeer::LevelReady))
                     ShowConnectingDialog();
             }
@@ -1637,8 +1683,8 @@ void CGame::EndRound(bool notify, ushort command) {
     roundActive = false;
     app->ClearKeyBlocks();
     if (network && notify) {
-        EndRoundMessage message = {NetEndRound, static_cast<uchar>(command == GameEvent::RoundComplete)};
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        EndRoundMessage message = {NetEndRound, command == GameEvent::RoundComplete};
+        network->Broadcast(message);
     }
 }
 
@@ -1648,6 +1694,6 @@ void CGame::SendCountdown(ushort seconds) {
         CountdownMessage message;
         message.type = NetTime;
         message.seconds = seconds;
-        network->Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+        network->Broadcast(message);
     }
 }

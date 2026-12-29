@@ -14,11 +14,11 @@ CDSInterfaceLink CStartGame1::updatedLink(&classInfo, &IDSUpdated::interfaceInfo
     CastClassInterface<CStartGame1, IDSUpdated>);
 
 void CStartGame1::UpdateConnectionVisibility() {
-    if (totalPlayers->GetSelected() == OnePlayer && sessionMode->GetSelected() == CreateGame) {
+    if (totalPlayers->GetSelected() == OnePlayer && sessionMode->GetSelected() == CBulanciConfigStore::CreateGame) {
         connectionType->Hide();
         connectionHeader->Hide();
     } else if (totalPlayers->GetSelected() > localPlayers->GetSelected() ||
-               sessionMode->GetSelected() == JoinGame) {
+               sessionMode->GetSelected() == CBulanciConfigStore::JoinGame) {
         connectionType->Show();
         connectionHeader->Show();
     } else {
@@ -28,7 +28,7 @@ void CStartGame1::UpdateConnectionVisibility() {
 }
 
 void CStartGame1::UpdateSessionMode(uchar mode) {
-    if (mode == CreateGame) {
+    if (mode == CBulanciConfigStore::CreateGame) {
         totalPlayers->Show();
         totalPlayersHeader->Show();
     } else {
@@ -116,7 +116,7 @@ ClassRegEntry* CStartGame1::GetObjectClassTable() {
 }
 
 void CStartGame1::ApplyLocalPlayersConstraints() {
-    if (totalPlayers->GetSelected() == OnePlayer && sessionMode->GetSelected() == CreateGame) {
+    if (totalPlayers->GetSelected() == OnePlayer && sessionMode->GetSelected() == CBulanciConfigStore::CreateGame) {
         localPlayers->SetSelected(OnePlayer);
         localPlayers->Hide();
         localPlayersHeader->Hide();
@@ -124,7 +124,7 @@ void CStartGame1::ApplyLocalPlayersConstraints() {
         localPlayers->Show();
         localPlayersHeader->Show();
         bool hostingPair = totalPlayers->GetSelected() == TwoPlayers &&
-                           sessionMode->GetSelected() == CreateGame;
+                           sessionMode->GetSelected() == CBulanciConfigStore::CreateGame;
         localPlayers->SetItemEnabled(ThreePlayers, !hostingPair);
         if (localPlayers->GetSelected() == ThreePlayers && hostingPair)
             localPlayers->SetSelected(TwoPlayers);

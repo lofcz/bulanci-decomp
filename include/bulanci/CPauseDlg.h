@@ -18,7 +18,7 @@ public:
     CPauseDlg() {}
 
     virtual bool OnKeyDown(uchar key, bool systemKey);
-    virtual void OnEvent(ushort message, uint slot, uint paused);
+    virtual void OnEvent(ushort message, uint peer, uint paused);
     virtual void OnCommand(ushort command, uint first, uint second);
     virtual ClassRegEntry* GetObjectClassTable();
     static void* CreateObject();

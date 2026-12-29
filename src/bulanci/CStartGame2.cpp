@@ -56,7 +56,7 @@ void CStartGame2::OnTimer(uint) {
 
 void CStartGame2::UpdateGamemodeCaption() {
     uint limit;
-    uchar mode = game->GetModeAndScoreLimit(limit);
+    CBulanciConfigStore::GameType mode = game->GetModeAndScoreLimit(limit);
     CDsString text;
     const wchar_t* format = gameTexts[gameModeMessages[mode]];
     text.Format(format, limit);
@@ -80,7 +80,7 @@ void CStartGame2::OnEvent(ushort message, uint first, uint second) {
         UpdateGamemodeCaption();
         return;
     case GameEvent::Level:
-        levels->SelectLevel(game->levelGuid);
+        levels->SelectLevel(game->LevelGuid());
         return;
     case GameEvent::Progress:
         if (first == GamePeer::LoadingLevel) {
@@ -156,7 +156,7 @@ void CStartGame2::OnCommand(ushort message, uint first, uint second) {
     case GameEvent::ThirdPlayerKeys: index = 2; break;
     case GameEvent::EditGameType: {
         CGameTypeDlg settings(game);
-        CGame::RoundSettings values = game->round;
+        CBulanciConfigStore::RoundSettings values = game->GetRoundSettings();
         settings.CDSView::LoadViewData(&values);
         switch (settings.DoModal(this)) {
         case CDSEventRecord::Quit:
@@ -166,7 +166,7 @@ void CStartGame2::OnCommand(ushort message, uint first, uint second) {
             settings.CDSView::SaveViewData(&values);
             game->SetGameType(values.gameType, values.scoreLimits[values.gameType], 0);
             if (game->SupportsWeaponMode())
-                game->SetGameOption(values.weaponMode, 0);
+                game->SetWeaponMode(values.weaponMode, 0);
             break;
         }
         return;
@@ -236,7 +236,7 @@ CStartGame2::CStartGame2(CGame* owner)
     AddChild(new CStaticText(Point(20, 244), gameTexts[GameText::Levels], 2, GameResource::ButtonFont));
 
     levels = new CLevelList;
-    int levelCount = game->levelGuids.count;
+    int levelCount = game->LevelCount();
     for (int i = 0; i < levelCount; ++i)
         levels->AddLevel(game->GetLevel(i));
     AddChild(levels);

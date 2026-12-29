@@ -124,7 +124,7 @@ void CGaming::UpdateRoundState(CBulanek* actor) {
     int playerDeaths = actor->deathCount;
     game->SetPlayerDeathCount(slot, playerDeaths);
     uint limit;
-    uchar mode = game->GetModeAndScoreLimit(limit);
+    CBulanciConfigStore::GameType mode = game->GetModeAndScoreLimit(limit);
     if (mode != CBulanciConfigStore::ScoreLimit && scorePanel)
         scorePanel->UpdatePlayerScore(slot, true);
     if (mode != CBulanciConfigStore::DeathLimit)
@@ -416,14 +416,14 @@ int CGaming::CountScriptOpponents() {
     return count;
 }
 
-void CGaming::ShowBonus(uchar bonus, uchar player, uchar remote) {
+void CGaming::ShowBonus(uchar bonus, uchar player, bool remote) {
     if (bonus < GameBonus::Time && scorePanel) {
         entityRoot->SendEvent(CDSEventRecord::Broadcast, GameEvent::StartBonus, GameEvent::BonusData(bonus, player), remote);
         scorePanel->SendEvent(CDSEventRecord::Broadcast, GameEvent::StartBonus, GameEvent::BonusData(bonus, player), remote);
     }
 }
 
-void CGaming::HideBonus(uchar bonus, uchar player, uchar remote) {
+void CGaming::HideBonus(uchar bonus, uchar player, bool remote) {
     if (scorePanel) {
         scorePanel->SendEvent(CDSEventRecord::Broadcast, GameEvent::EndBonus, GameEvent::BonusData(bonus, player), remote);
         entityRoot->SendEvent(CDSEventRecord::Broadcast, GameEvent::EndBonus, GameEvent::BonusData(bonus, player), remote);
@@ -624,7 +624,7 @@ void CGaming::OnShow(uchar shown) {
         script->CallExport(LevelEvent::Start, 0, 0);
         if (musicPlayer)
             musicPlayer->Play(true);
-        if (game->IsHost() && game->round.gameType == CBulanciConfigStore::TimeLimit)
+        if (game->IsHost() && game->GetRoundSettings().gameType == CBulanciConfigStore::TimeLimit)
             game->StartCountdown();
 
         uchar count = game->PlayerCount();
@@ -642,7 +642,7 @@ void CGaming::OnShow(uchar shown) {
             RegisterEventSlot(WeaponTimer, delay, EventSlot::TrackTime | EventSlot::Repeat);
         }
         CGame* current = game;
-        if (current->IsHost() && current->FindLevelByGuid(current->levelGuid)->key == GameResource::VampireLevel)
+        if (current->IsHost() && current->FindLevelByGuid(current->LevelGuid())->key == GameResource::VampireLevel)
             RegisterEventSlot(VampireTimer, VampireDelayMs, EventSlot::TrackTime | EventSlot::Repeat);
     } else if (musicPlayer) {
         musicPlayer->Stop(true);
@@ -818,7 +818,7 @@ void CGaming::UpdateScoreHud(CBulanek* actor) {
     int score = actor->score;
     game->CopyScoreBlockToSlot(slot, score, actor->scoreBySlot);
     uint limit;
-    uchar mode = game->GetModeAndScoreLimit(limit);
+    CBulanciConfigStore::GameType mode = game->GetModeAndScoreLimit(limit);
     if (mode != CBulanciConfigStore::DeathLimit && scorePanel)
         scorePanel->UpdatePlayerScore(slot, true);
     if (mode != CBulanciConfigStore::ScoreLimit)
@@ -1055,7 +1055,7 @@ void CGaming::LoadLevelMusic() {
         return;
 
     CDsString path;
-    path.Format(L"%s%s.tmp", CDsString::TempDirectory(), CBulanci::GetApp()->GetGame()->levelGuid);
+    path.Format(L"%s%s.tmp", CDsString::TempDirectory(), CBulanci::GetApp()->GetGame()->LevelGuid());
     if (CDsString::IsFile(path.c_str())) {
         try {
             LoadBackgroundMusic(path);
@@ -1130,7 +1130,7 @@ CGaming::CGaming(CGame* owner) {
     EnableOptions(Focusable);
     srand(game->RandomSeed());
     weaponCount = BasicWeaponCount;
-    if (owner->SupportsWeaponMode() && owner->round.weaponMode == CBulanciConfigStore::AllWeapons)
+    if (owner->SupportsWeaponMode() && owner->GetRoundSettings().weaponMode == CBulanciConfigStore::AllWeapons)
         weaponCount = CWeapon::KindCount;
     IDSStorage* resources = dsApp->resources;
     pendingEndSounds = 0;
@@ -1148,7 +1148,7 @@ CGaming::CGaming(CGame* owner) {
     entityRoot->EnableEvents(CDSEventRecord::Broadcast);
     scorePanel = 0;
     CGame* current = game;
-    uint levelKey = current->FindLevelByGuid(current->levelGuid)->key;
+    uint levelKey = current->FindLevelByGuid(current->LevelGuid())->key;
     script.Reset(static_cast<CLevelScript*>(CBulanci::GetApp()->GetGame()->GetResource(levelKey)));
     script->Detach();
     script->Bind(this, game);

@@ -598,7 +598,7 @@ void CBulanek::EquipWeapon(uchar kind) {
     weapon = new CWeapon(this, kind, static_cast<uchar>(GetFacing()));
     StepMovementAndCollision();
     if (IsLocalPlayer())
-        game->SendPickup(slot, kind);
+        game->SendWeaponSelection(slot, kind);
     if (slot > GameSlot::LastPlayer) {
         for (uchar i = 0; i < CWeapon::KindCount; ++i)
             ammo[i] = game->GetMaxAmmoForKind(i);

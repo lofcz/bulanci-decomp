@@ -10,14 +10,14 @@
 
 #pragma pack(push, 1)
 struct GamePeer {
-    enum State { InLobby, LoadingLevel, LevelReady };
+    enum State : uchar { InLobby, LoadingLevel, LevelReady };
     DPID playerId;
     uchar version;
     uchar firstLocalPlayer;
     uchar localPlayerCount;
-    uchar state;
+    State state;
     uint roundProgress;
-    uchar pauseState;
+    bool paused;
 };
 
 struct CBulanciConfigStore : GamePeer {
@@ -25,14 +25,21 @@ struct CBulanciConfigStore : GamePeer {
     enum { MaxLocalPlayers = 3 };
     enum BindingOffset { Solo = 0, Pair = Solo + 1, Trio = Pair + 2, BindingCount = Trio + MaxLocalPlayers };
     enum { ConfigBufferSize = 4096, ConfigBufferGrowth = 2048 };
-    enum LobbyOption { JoinGame, PlayerCountIndex, LocalCountIndex, Provider, LobbyOptionCount };
-    enum Protocol { TcpIp, Ipx };
-    enum GameType { ScoreLimit, TimeLimit, DeathLimit, GameTypeCount };
-    enum WeaponMode { BasicWeapons, AllWeapons };
+    enum SessionMode : uchar { CreateGame, JoinGame };
+    enum Protocol : uchar { TcpIp, Ipx };
+    enum GameType : uchar { ScoreLimit, TimeLimit, DeathLimit, GameTypeCount };
+    enum WeaponMode : uchar { BasicWeapons, AllWeapons };
+
+    struct LobbyOptions {
+        SessionMode sessionMode;
+        uchar playerCountIndex;
+        uchar localCountIndex;
+        Protocol provider;
+    };
 
     struct RoundSettings {
-        uchar gameType;
-        uchar weaponMode;
+        GameType gameType;
+        WeaponMode weaponMode;
         uint scoreLimits[GameTypeCount];
     };
 
@@ -57,7 +64,7 @@ struct CBulanciConfigStore : GamePeer {
     };
 
     Binding bindings[BindingCount];
-    uchar lobby[LobbyOptionCount];
+    LobbyOptions lobby;
     CDynPtrArray levels;
     CDsString levelGuid;
     int audioBalance;
@@ -86,6 +93,7 @@ struct CBulanciConfigStore : GamePeer {
 #pragma pack(pop)
 
 STATIC_ASSERT(sizeof(GamePeer) == 13);
+STATIC_ASSERT(sizeof(CBulanciConfigStore::LobbyOptions) == 4);
 STATIC_ASSERT(sizeof(CBulanciConfigStore::RoundSettings) == 14);
 STATIC_ASSERT(sizeof(CBulanciConfigStore::Binding) == 6);
 STATIC_ASSERT(sizeof(CBulanciConfigStore) == 0x89);

@@ -22,7 +22,7 @@ bool CPauseDlg::OnKeyDown(uchar key, bool systemKey) {
 }
 
 void CPauseDlg::ShowSetup() {
-    const uchar wasPaused = game->GetPeerPauseState(game->LocalSlot());
+    const bool wasPaused = game->IsPeerPaused(game->LocalPeer());
     if (!wasPaused)
         game->SetLocalPauseState(true);
     static_cast<CBulanci*>(dsApp)->ShowSetupDialog(this);
@@ -30,9 +30,9 @@ void CPauseDlg::ShowSetup() {
         game->SetLocalPauseState(false);
 }
 
-void CPauseDlg::OnEvent(ushort message, uint slot, uint paused) {
+void CPauseDlg::OnEvent(ushort message, uint peer, uint paused) {
     if (message == GameEvent::PauseState) {
-        if (static_cast<uchar>(slot) == game->LocalSlot()) {
+        if (static_cast<uchar>(peer) == game->LocalPeer()) {
             bool wasVisible = false;
             if (IsVisible())
                 wasVisible = true;
@@ -55,20 +55,20 @@ void CPauseDlg::OnEvent(ushort message, uint slot, uint paused) {
                 Hide();
         }
 
-        int pausedPlayers = 0;
-        uchar remaining = game->SlotCount();
+        int pausedPeers = 0;
+        uchar remaining = game->PeerCount();
         while (remaining) {
-            if (game->GetPeerPauseState(--remaining))
-                ++pausedPlayers;
+            if (game->IsPeerPaused(--remaining))
+                ++pausedPeers;
         }
         if (paused) {
-            if (pausedPlayers == 1)
+            if (pausedPeers == 1)
                 parent->PostEvent(CDSEventRecord::Command, GameEvent::ShowPauseDialog, 0, 0);
-        } else if (pausedPlayers == 0) {
+        } else if (pausedPeers == 0) {
             PostEvent(CDSEventRecord::Command, GameEvent::ResumeGame, 0, 0);
         }
     } else {
-        CDSView::OnEvent(message, slot, paused);
+        CDSView::OnEvent(message, peer, paused);
     }
 }
 

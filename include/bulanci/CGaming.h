@@ -129,8 +129,8 @@ public:
     IDSImage* LookupBulletFrameStrip(uchar direction, const CDSCollection* frames, uchar kind);
     CGameView* SpatialQuery(const CDSRect& proposed, const CDSRect& previous, CDSRect* overlap,
                                          bool includePrevious, bool excludeFlagged);
-    void ShowBonus(uchar bonus, uchar player, uchar remote);
-    void HideBonus(uchar bonus, uchar player, uchar remote);
+    void ShowBonus(uchar bonus, uchar player, bool remote);
+    void HideBonus(uchar bonus, uchar player, bool remote);
     CGameView* FindEntity(uchar slot);
     virtual bool OnKeyDown(uchar key, bool systemKey);
     virtual bool OnKeyUp(uchar key, bool systemKey);

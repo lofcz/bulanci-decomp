@@ -38,7 +38,7 @@ public:
     CGame* GetGame() { return &game; }
     void OpenNetworkSession();
     void ShowSetupDialog(CDSView* parent);
-    uchar* GetLobbySettings();
+    CBulanciConfigStore::LobbyOptions* GetLobbySettings();
     uint HandleException(CDSException* error);
 
     static void* __cdecl CreateObject();

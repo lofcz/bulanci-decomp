@@ -51,5 +51,10 @@ public:
     void Shutdown();
     void Send(DPID recipient, const void* data, DWORD length, DWORD flags);
     HRESULT Receive(DPID* from, void* data, DWORD* size);
+
+    template<class Message>
+    void Broadcast(const Message& message) {
+        Send(DPID_ALLPLAYERS, &message, sizeof(message), DPSEND_GUARANTEED);
+    }
 };
 STATIC_ASSERT(sizeof(CDSDirectPlay) == 0x8c);

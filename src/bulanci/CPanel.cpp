@@ -37,7 +37,7 @@ CPanel::CPanel(CGame* owner) {
     CDSImage::RasterRef frame(storage->GetResource(GameResource::PortraitFrame, NULL));
     static CDSColor statusColors[] = { 0, 0xeeeeee };
     uint limit;
-    uchar mode = game->GetModeAndScoreLimit(limit);
+    CBulanciConfigStore::GameType mode = game->GetModeAndScoreLimit(limit);
     CDSImage::RasterRef eliminated(storage->GetResource(GameResource::EliminatedImage, NULL));
     playerCount = game->PlayerCount();
     for (uchar i = 0; i < playerCount; ++i) {
@@ -110,7 +110,7 @@ void CPanel::UpdatePlayerAmmoStrip(CBulanek* actor) {
 void CPanel::OnEvent(ushort message, uint first, uint second) {
     if (message == GameEvent::PauseState) {
         for (uchar i = 0; i < playerCount; ++i) {
-            if (game->GetPeerPauseState(game->FindPeerForPlayer(i))) {
+            if (game->IsPeerPaused(game->FindPeerForPlayer(i))) {
                 pauseCovers[i]->Show();
                 pauseLabels[i]->Show();
             } else {

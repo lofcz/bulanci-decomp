@@ -21,11 +21,7 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     static CDSInterfaceLink updatedLink;
     static CDSInterfaceLink subjectLink;
 
-    friend class CBulanci;
-    friend class CStartGame2;
-    friend class CGaming;
-    friend class CChatEdit;
-    enum SessionState {
+    enum SessionState : uchar {
         Inactive, Joining, WaitingForPlayers, Configuring, WaitingForLevel, CountingDown, Playing
     };
     enum Timer {
@@ -35,13 +31,11 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     enum { FirstLevelResource = 100000, WeaponModeVersion = 11 };
 
 #pragma pack(push, 1)
-    typedef CBulanciConfigStore::RoundSettings RoundSettings;
-    typedef GamePeer Slot;
     struct Player {
         uchar color;
         uchar profile;
         CDsString name;
-        Slot* slot;
+        GamePeer* peer;
         uint score;
         uint scoreBySlot[GameSlot::PlayerCount];
         int deathCount;
@@ -50,9 +44,8 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
 #pragma pack(pop)
     typedef IDSUpdated::EventSlot ScheduledEvent;
     STATIC_ASSERT(sizeof(Player) == 0x23);
-    STATIC_ASSERT(sizeof(Slot) == 0x0d);
 
-    uchar sessionState;
+    SessionState sessionState;
     CBulanciConfigStore config;
     CLevelGuidList levelGuids;
     CDsString levelGuid;
@@ -60,11 +53,11 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     uint seed;
     uchar playerCount;
     uchar joinedPlayers;
-    uchar slotCount;
-    uchar localSlot;
+    uchar peerCount;
+    uchar localPeer;
     Player players[GameSlot::PlayerCount];
-    Slot slots[GameSlot::PlayerCount];
-    RoundSettings round;
+    GamePeer peers[GameSlot::PlayerCount];
+    CBulanciConfigStore::RoundSettings round;
     CDSStreamRef commStream;
     CDSEasyMemStream bufferedMessages;
     CDSDirectPlay* network;
@@ -104,10 +97,10 @@ public:
     void SendCustomScriptPayload(IDSStream* stream);
     void NotifyPlayerColor(uchar player, IDSEventHandler* except, bool send);
     void NotifyGameType(IDSEventHandler* except, bool send);
-    void NotifyGameOption(IDSEventHandler* except, bool send);
+    void NotifyWeaponMode(IDSEventHandler* except, bool send);
     void SetPlayerColor(uchar player, uchar color, IDSEventHandler* except);
-    void SetGameType(uchar gameType, uint value, IDSEventHandler* except);
-    void SetGameOption(uchar option, IDSEventHandler* except);
+    void SetGameType(CBulanciConfigStore::GameType gameType, uint value, IDSEventHandler* except);
+    void SetWeaponMode(CBulanciConfigStore::WeaponMode mode, IDSEventHandler* except);
     void NotifyPlayerName(uchar player, IDSEventHandler* except, bool send);
     void SetPlayerName(uchar player, CDsString name, IDSEventHandler* except);
     void NotifySelectedLevel(IDSEventHandler* except, bool send);
@@ -133,15 +126,18 @@ public:
     uchar FirstLocalPlayer() const { return config.firstLocalPlayer; }
     uchar LocalPlayerCount() const { return config.localPlayerCount; }
     uchar PlayerCount() const { return playerCount; }
-    uchar SlotCount() const { return slotCount; }
-    uchar LocalSlot() const { return localSlot; }
+    uchar PeerCount() const { return peerCount; }
+    uchar LocalPeer() const { return localPeer; }
     bool SupportsWeaponMode() const { return config.supportsWeaponMode; }
     CBulanciConfigStore& Settings() { return config; }
+    const CBulanciConfigStore::RoundSettings& GetRoundSettings() const { return round; }
+    const CDsString& LevelGuid() const { return levelGuid; }
+    int LevelCount() const { return levelGuids.count; }
     CBulanciConfigStore::Level* GetLevel(int index) {
         return FindLevelByGuid(levelGuids.entries[index]);
     }
-    uchar* LobbySettings() { return config.lobby; }
-    uchar GetModeAndScoreLimit(uint& limit) const;
+    CBulanciConfigStore::LobbyOptions* LobbySettings() { return &config.lobby; }
+    CBulanciConfigStore::GameType GetModeAndScoreLimit(uint& limit) const;
     void SetPlayerDeathCount(uchar slot, int deaths);
     int GetPlayerDeathCount(uchar slot) const { return players[slot].deathCount; }
     uint GetPlayerKills(uchar slot) const { return players[slot].score; }
@@ -154,14 +150,14 @@ public:
     int GetPlayerScoreForMode(uchar slot) const;
     int GetPlayerScoreForRanking(uchar slot) const;
     void SetCommStream(IDSStream* stream);
-    uchar GetPeerPauseState(uchar slot) const;
-    void SendPickup(uchar slot, uchar kind);
+    bool IsPeerPaused(uchar peer) const;
+    void SendWeaponSelection(uchar slot, uchar kind);
     void SendSpecialPickup(uchar slot);
     void SendPickup(uchar slot, uchar kind, uchar itemSlot);
     void SendRespawn(uchar slot, uchar direction, const CDSImage::Point* position);
     void SendSpecialPickupSpawn(const RECT* bounds);
     void SendPickupSpawn(uchar kind, uchar slot, const RECT* bounds);
-    void SetLocalPauseState(uchar status);
+    void SetLocalPauseState(bool paused);
     void SendPlayerState(uchar slot, uchar state, const RECT* bounds);
     void SendReload(uchar slot);
     void SendPlayerHit(uchar slot, uchar owner, uchar direction, const CDSImage::Point* position);
@@ -177,7 +173,7 @@ public:
     void NotifyCountdown(bool send);
     int FindBonusTimerIndex(uchar bonus, uchar player);
     uchar* GetPlayerKeys(uchar player);
-    bool RemoveBonusTimer(uchar bonus, uchar player, uchar skipRemoval);
+    bool RemoveBonusTimer(uchar bonus, uchar player, bool remote);
     ScheduledEvent* FindBonusTimer(uchar bonus, uchar player);
     void EndBonus(uchar bonus, uchar player, bool remote);
     void SendChat(uchar player, const CDsString& text, IDSEventHandler* exclude);
