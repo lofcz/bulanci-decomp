@@ -17,19 +17,6 @@ public:
 	/* 432440 */ virtual void Serialize(IDSStream* stream);
 	// !DECL 0x00432440 END
 
-	struct RowScratch {
-		uchar* data;
-		RowScratch() : data(0) {}
-		~RowScratch();
-	private:
-		RowScratch(const RowScratch&);
-		RowScratch& operator=(const RowScratch&);
-	public:
-		// !DECL 0x00425130 BEGIN
-		/* 425130 */ void Allocate(size_t size);
-		// !DECL 0x00425130 END
-	};
-
 	// !DECL 0x00432230 BEGIN
 	/* 432230 */ CDSBmpImage();
 	// !DECL 0x00432230 END

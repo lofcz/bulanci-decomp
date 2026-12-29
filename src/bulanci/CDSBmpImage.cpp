@@ -1,16 +1,11 @@
 #include "CDSBmpImage.h"
-#include "CDSAllocator.h"
+#include "CDSHeapBuffer.h"
 #include "_Globals.h"
 #include "CDSBitmapHeaders.h"
 #include "CDSRasterBlit.h"
 #include "CDSSimpleException.h"
 #include "IDSStream.h"
 #include <string.h>
-
-inline CDSBmpImage::RowScratch::~RowScratch() {
-    if (data)
-        DAT_004b7c94.Free(data);
-}
 
 // !FUNC 0x0047cce0 BEGIN
 /* 47CCE0-47CD02 00022 */
@@ -91,12 +86,8 @@ void CDSBmpImage::ReleaseObject() {
 
 // !FUNC 0x00425130 BEGIN
 /* 425130-42515F 0002F */
-void CDSBmpImage::RowScratch::Allocate(size_t size) {
-    if (data)
-        DAT_004b7c94.Free(data);
-    data = 0;
-    data = static_cast<uchar*>(DAT_004b7c94.Allocate(size));
-}
+// CDSHeapBuffer::allocate is defined inline in CDSHeapBuffer.h. Serialize
+// calls it at 0x43262f and unwinds the buffer through 0x401520 at 0x479be3.
 // !FUNC 0x00425130 END
 
 // !FUNC 0x004320c0 BEGIN
@@ -225,13 +216,13 @@ void CDSBmpImage::Serialize(IDSStream* stream) {
     int rows = dimensions.y;
     int pitch = stride;
     uchar* row = static_cast<uchar*>(GetColorPlane()) + pitch * rows;
-    RowScratch scratch;
+    CDSHeapBuffer scratch;
     if (format == CDSRasterBlit::RGB565) {
-        scratch.Allocate(pitch);
+        scratch.allocate(pitch);
         // An odd-width 16-bit scanline ends with two alignment bytes.
-        memset(scratch.data, 0, pitch);
+        memset(scratch.get(), 0, pitch);
     }
-    uchar* output = scratch.data;
+    uchar* output = scratch.get();
     while (rows--) {
         row -= stride;
         if (format == CDSRasterBlit::RGB565) {
