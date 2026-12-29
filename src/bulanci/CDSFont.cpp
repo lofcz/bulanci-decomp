@@ -2,8 +2,6 @@
 
 // !PROLOGUE BEGIN
 #include "IDSStream.h"
-
-CDSFont::CDSFont() : defaultWidth(0), lineHeight(0) {}
 // !PROLOGUE END
 
 // !FUNC 0x00437510 BEGIN

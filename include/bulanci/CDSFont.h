@@ -14,7 +14,7 @@ public:
 	Glyph glyphs[256];
 	int defaultWidth, lineHeight;
 
-	CDSFont();
+	CDSFont() : defaultWidth(0), lineHeight(0) {}
 
 	// !DECL 0x00437560 BEGIN
 	/* 437560 */ static CDSFont* CreateObject();
