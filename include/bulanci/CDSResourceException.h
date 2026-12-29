@@ -4,7 +4,8 @@
 #include "CDSException.h"
 #include "CDsString.h"
 
-class CDSResourceException : public CDSException {
+class CDSResourceException : public CDSTypedException {
+    static const Vtable classVtable;
     uint resourceId;
     CDsString message;
 
@@ -19,14 +20,14 @@ public:
 	/* 434440 */ ~CDSResourceException();
 	// !DECL 0x00434440 END
 	// !DECL 0x004344a0 BEGIN
-	/* 4344A0 */ void* CDSResourceException_ctor_default(void* param_1);
+	/* 4344A0 */ CDSResourceException();
 	// !DECL 0x004344a0 END
 	// !DECL 0x004348e0 BEGIN
 	/* 4348E0 */ void* CDSResourceException_DtorScalar(uint flags);
 	// !DECL 0x004348e0 END
 
 	// !DECL 0x00434400 BEGIN
-	/* 434400 */ void CDSResourceException_ctor(uint param_1);
+	/* 434400 */ explicit CDSResourceException(uint resource);
 	// !DECL 0x00434400 END
 };
 
