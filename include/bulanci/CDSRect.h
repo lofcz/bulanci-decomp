@@ -44,7 +44,9 @@ public:
 	/* 433280 */ CDSRect& Intersect(const RECT& other);
 	// !DECL 0x00433280 END
 
-	bool IsEmpty() const { return left >= right || top >= bottom; }
+	// !DECL 0x004032a0 BEGIN
+	/* 4032A0 */ bool IsEmpty() const { return left >= right || top >= bottom; }
+	// !DECL 0x004032a0 END
 };
 
 STATIC_ASSERT(sizeof(CDSRect) == sizeof(RECT));

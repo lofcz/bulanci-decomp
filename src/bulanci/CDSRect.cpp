@@ -10,6 +10,11 @@ static inline long UpperBound(long a, long b) {
 }
 // !PROLOGUE END
 
+// !FUNC 0x004032a0 BEGIN
+/* 4032A0-4032B8 00018 */
+// src: reasoned from 4368D0. The inline method is defined in CDSRect.h.
+// !FUNC 0x004032a0 END
+
 // !FUNC 0x00404700 BEGIN
 /* 404700-40472C 0002C */
 // src: reasoned from the rectangle initialization in 42B5A0.
