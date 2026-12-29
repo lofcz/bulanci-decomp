@@ -11,7 +11,7 @@ void DrawFrame(IDSImage* buffer, const RECT& bounds, int alpha, uint fill);
 class CWindow : public CDSView {
 protected:
 	bool fillBackground;
-	struct ResourceRef {
+    struct ResourceRef {
         CDSObject::VirtualBase* value;
         ResourceRef() : value(0) {}
         ~ResourceRef() { if (value) value->ReleaseObject(); }
@@ -20,17 +20,7 @@ protected:
 public:
 	CWindow() {}
 	// !DECL 0x00401910 BEGIN
-
 	// !DECL 0x00401910 END
-	CWindow(int left, int top, int right, int bottom, bool paintBackground) {
-        bounds.left = left;
-        bounds.top = top;
-        bounds.right = right;
-        bounds.bottom = bottom;
-        fillBackground = paintBackground;
-        EnableEvents(0x77f);
-        EnableOptions(1);
-    }
 
 	// !DECL 0x00403d60 BEGIN
 	/* 403D60 */ virtual bool CDSView_OnKeyDown(uchar key, bool repeat);

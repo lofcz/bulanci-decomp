@@ -11,7 +11,7 @@ namespace CListBox {
 class CListBox : public CListViewer {
 protected:
     CStaticText::FontReference font;
-    CDSFont* Font() const { return static_cast<CDSFont*>(font.value); }
+    CDSFont* Font() const { return font.value; }
     CStaticText::TextStyle style;
     CListBox() {}
 public:
