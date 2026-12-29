@@ -6,6 +6,7 @@ import struct
 from collections import Counter
 
 import verify_crt
+from eh import bmp
 from eh.coff import MetadataDefinitions, parse
 from eh.owners import verify_owners
 from eh.pe_rtti import build_index
@@ -165,6 +166,11 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
     bindings, constraints, fallbacks, folded = verify_owners(
         rows, objects, approved, table_address=table_address
     )
+    bmp_targets = {}
+    if bmp.SOURCE in objects:
+        bmp_targets = bmp.identify(parse(objects[bmp.SOURCE]), rows, bindings)
+        for method, address in bmp_targets.items():
+            need(bindings.get(method, address) == address, "conflicting BMP stream method")
 
     def check_graph(nodes):
         for node in nodes:
@@ -212,7 +218,12 @@ def verify_all(rows, objects, trusted=None, *, reserved=()):
                 proof["reason"] = "parent vftable binding disagrees with PE locator"
                 continue
             mapped.add(va)
-            detail = _slots(coff, table, anchor, bindings, fallbacks, folded)
+            targets = bindings
+            if name == bmp.TABLE and bmp_targets:
+                # Local to this comparison. The method bodies remain open.
+                proof["call_graph_targets"] = bmp_targets
+                targets = bindings | bmp_targets
+            detail = _slots(coff, table, anchor, targets, fallbacks, folded)
             need(proof.setdefault("slots", detail) == detail, "inconsistent slots " + name)
             proof["va"] = va
             try:
