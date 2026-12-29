@@ -2,12 +2,15 @@
 #define _C_SETUP_DLG
 
 #include "CWindow.h"
+#include "CScrollBar.h"
 
 class CSetupDlg : public CWindow {
     CScrollBar* volumeBar;
     CStaticText* volumeLabel;
 
 public:
+	int GetVolumeBinding() const { return volumeBar->Value(); }
+
 	// !DECL 0x0040e290 BEGIN
 	/* 40E290 */ CSetupDlg();
 	// !DECL 0x0040e290 END
