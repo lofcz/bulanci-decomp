@@ -1,4 +1,15 @@
 #include "CHelpView.h"
+#include "CDSClassRegistry.h"
+
+// !FUNC 0x0047bf60 BEGIN
+/* 47BF60-47BF85 00025 */
+ClassRegEntry helpViewClass(0x81d, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CHelpView::CreateObject);
+// !FUNC 0x0047bf60 END
+
+// !FUNC 0x0047e380 BEGIN
+/* 47E380-47E381 00001 */
+// Compiler-generated exit callback for helpViewClass.
+// !FUNC 0x0047e380 END
 
 // !FUNC 0x004215b0 BEGIN
 /* 4215B0-4215B5 00005 */
@@ -18,7 +29,7 @@ CHelpView::CHelpView() : CDSView(CDSRect(0, 0, 530, 490)) {
 // !FUNC 0x00421900 BEGIN
 /* 421900-421906 00006 */
 char** CHelpView::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b38c0);
+    return reinterpret_cast<char**>(&helpViewClass);
 }
 // !FUNC 0x00421900 END
 

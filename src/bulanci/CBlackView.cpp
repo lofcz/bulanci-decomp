@@ -1,4 +1,5 @@
 #include "CBlackView.h"
+#include "CDSClassRegistry.h"
 #include "CDSApp.h"
 
 inline CBlackView::CBlackView() {
@@ -6,10 +7,20 @@ inline CBlackView::CBlackView() {
 }
 STATIC_ASSERT(sizeof(CBlackView) == 0x6c);
 
+// !FUNC 0x0047b2f0 BEGIN
+/* 47B2F0-47B315 00025 */
+ClassRegEntry blackViewClass(0x7fa, reinterpret_cast<ClassRegEntry*>(&DAT_004b3bac), CBlackView::CreateObject);
+// !FUNC 0x0047b2f0 END
+
+// !FUNC 0x0047df40 BEGIN
+/* 47DF40-47DF41 00001 */
+// Compiler-generated exit callback for blackViewClass.
+// !FUNC 0x0047df40 END
+
 // !FUNC 0x00403520 BEGIN
 /* 403520-403526 00006 */
 char** CBlackView::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3428);
+    return reinterpret_cast<char**>(&blackViewClass);
 }
 // !FUNC 0x00403520 END
 

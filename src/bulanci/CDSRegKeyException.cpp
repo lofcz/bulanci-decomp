@@ -1,9 +1,22 @@
 #include "CDSRegKeyException.h"
+#include "CDSClassRegistry.h"
+
+extern const wchar_t* emptyRegistryText;
+
+// !FUNC 0x0047d5c0 BEGIN
+/* 47D5C0-47D5E2 00022 */
+ClassRegEntry regKeyExceptionClass(0xd, &DAT_004b81c0, CDSRegKeyException::CreateObject);
+// !FUNC 0x0047d5c0 END
+
+// !FUNC 0x0047eb70 BEGIN
+/* 47EB70-47EB71 00001 */
+// Compiler-generated exit callback for regKeyExceptionClass.
+// !FUNC 0x0047eb70 END
 
 // !FUNC 0x00437b20 BEGIN
 /* 437B20-437B26 00006 */
 char** CDSRegKeyException::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b82c8);
+    return reinterpret_cast<char**>(&regKeyExceptionClass);
 }
 // !FUNC 0x00437b20 END
 
@@ -25,7 +38,7 @@ CDSRegKeyException::CDSRegKeyException(uint error, CDsString path)
 /* 437C40-437CCA 0008A */
 const wchar_t* CDSRegKeyException::FormatMessage(const wchar_t* format) {
     formatted.Format(format, key, CDsString::FromWin32Error(status));
-    return formatted.Data() ? formatted.Data() : *reinterpret_cast<wchar_t**>(&PTR_DAT_004b00c8);
+    return formatted.Data() ? formatted.Data() : emptyRegistryText;
 }
 // !FUNC 0x00437c40 END
 

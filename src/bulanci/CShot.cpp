@@ -1,11 +1,22 @@
 #include "CShot.h"
+#include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "CExplosion.h"
+
+// !FUNC 0x0047bc90 BEGIN
+/* 47BC90-47BCB5 00025 */
+ClassRegEntry shotClass(0x7f2, &DAT_004b3804, CShot::CreateObject);
+// !FUNC 0x0047bc90 END
+
+// !FUNC 0x0047e270 BEGIN
+/* 47E270-47E271 00001 */
+// Compiler-generated exit callback for shotClass.
+// !FUNC 0x0047e270 END
 
 // !FUNC 0x004170e0 BEGIN
 /* 4170E0-4170E6 00006 */
 char** CShot::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b37bc);
+    return reinterpret_cast<char**>(&shotClass);
 }
 // !FUNC 0x004170e0 END
 
