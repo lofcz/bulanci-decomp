@@ -174,6 +174,15 @@ void CDSEasyMemStream::SetSize(longlong length) {
 }
 // !FUNC 0x004309f0 END
 
+// !FUNC 0x00430a70 BEGIN
+/* 430A70-430A84 00014 */
+uchar* CDSEasyMemStream::GetBuffer() {
+    if (!buffer.get())
+        _Globals::ThrowStreamErrorNoReturn(8, static_cast<IDSStream*>(this), 0);
+    return buffer.get();
+}
+// !FUNC 0x00430a70 END
+
 // !FUNC 0x00430c90 BEGIN
 /* 430C90-430C9E 0000E */
 void IDSStream::RaiseUnsupportedOperation(uint error) {
@@ -207,3 +216,17 @@ void CDSEasyMemStream::UnlockRegion(longlong offset, longlong length) {
     RaiseUnsupportedOperation(6);
 }
 // !FUNC 0x00430dc0 END
+
+// !FUNC 0x00430e70 BEGIN
+/* 430E70-430F3B 000CB */
+CDSEasyMemStream* IDSStream::CreateFromSlice(longlong offset, int length) {
+    Seek(offset, 0);
+    longlong available = GetSize() - offset;
+    if (length == -1 || length > available)
+        length = static_cast<int>(available);
+    CDSStreamReference<CDSEasyMemStream> copy(new CDSEasyMemStream(length, 0));
+    copy->SetSize(length);
+    ReadBytes(copy->GetBuffer(), length);
+    return copy.Detach();
+}
+// !FUNC 0x00430e70 END

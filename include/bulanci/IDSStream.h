@@ -4,6 +4,8 @@
 #include "IDSInterface.h"
 #include "CDsString.h"
 
+class CDSEasyMemStream;
+
 // The same stream slots are present on the memory, compression and filter
 // streams at 0x4803dc, 0x480594 and 0x4870fc respectively.
 // The type descriptor at 0x4ae29c belongs only to derived class hierarchies.
@@ -49,8 +51,38 @@ public:
     // !DECL 0x00430c90 BEGIN
     /* 430C90 */ void RaiseUnsupportedOperation(uint error);
     // !DECL 0x00430c90 END
+
+    // !DECL 0x00430e70 BEGIN
+    /* 430E70 */ CDSEasyMemStream* CreateFromSlice(longlong offset, int length);
+    // !DECL 0x00430e70 END
 };
 
 STATIC_ASSERT(sizeof(IDSStream) == 8);
+
+template<class T>
+class CDSStreamReference {
+    T* stream;
+    CDSStreamReference(const CDSStreamReference&);
+    CDSStreamReference& operator=(const CDSStreamReference&);
+
+public:
+    explicit CDSStreamReference(T* value = 0) : stream(value) {}
+    ~CDSStreamReference() {
+        if (stream)
+            stream->ReleaseObject();
+    }
+
+    T* operator->() const { return stream; }
+    operator T*() const { return stream; }
+    void operator=(T* value) { stream = value; }
+    T* Detach() {
+        T* value = stream;
+        stream = 0;
+        return value;
+    }
+};
+
+typedef CDSStreamReference<IDSStream> CDSStreamRef;
+STATIC_ASSERT(sizeof(CDSStreamRef) == 4);
 
 #endif

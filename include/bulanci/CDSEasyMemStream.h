@@ -57,6 +57,9 @@ public:
 	// !DECL 0x00430a40 BEGIN
 	/* 430A40 */ virtual CDsString GetStreamName();
 	// !DECL 0x00430a40 END
+	// !DECL 0x00430a70 BEGIN
+	/* 430A70 */ uchar* GetBuffer();
+	// !DECL 0x00430a70 END
 	// !DECL 0x00430d60 BEGIN
 	/* 430D60 */ void CDSEasyMemStream_InitBackingBuffer(int initialCapacity, int growthStep);
 	// !DECL 0x00430d60 END
