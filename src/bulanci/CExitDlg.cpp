@@ -16,9 +16,3 @@ char** CExitDlg::GetObjectClassTable() {
     return reinterpret_cast<char**>(&DAT_004b3654);
 }
 // !FUNC 0x00411de0 END
-
-// !FUNC 0x004390d0 BEGIN
-/* 4390D0-4390FE 0002E */
-uchar CExitDlg::CAnim_SetTimelineActive(uchar param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004390d0 END
-
