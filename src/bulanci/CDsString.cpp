@@ -117,7 +117,9 @@ CDsString CDsString::FromWin32Error(DWORD error) {
     const DWORD ignoreInserts = 0x200;
     const DWORD fromSystem = 0x1000;
     const DWORD defaultLanguage = 0x400;
-    wchar_t* message = 0;
+    // FORMAT_MESSAGE_ALLOCATE_BUFFER returns a LocalFree-owned pointer.
+    // VC8 clears this output slot once before the call, as at 0x434bec.
+    wchar_t* message;
     FormatMessageW(allocateBuffer | ignoreInserts | fromSystem, 0, error, defaultLanguage,
                    reinterpret_cast<wchar_t*>(&message), 0, 0);
     CDsString result(message);
