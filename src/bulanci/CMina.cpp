@@ -1,4 +1,6 @@
 #include "CMina.h"
+#include "CBulanek.h"
+#include "CExplosion.h"
 #include "CGaming.h"
 #include "_Globals.h"
 
@@ -103,6 +105,21 @@ CMina::CMina(CBulanek* owner) : source(owner) { STUB_BODY(); }
 /* 41CCE0-41CE2E 0014E */
 CMina::CMina(CGaming*, int, int) { STUB_BODY(); }
 // !FUNC 0x0041cce0 END
+
+// !FUNC 0x0041e070 BEGIN
+bool CMina::ExplodeMine() {
+    if (!armed)
+        return false;
+    armed = false;
+    Hide();
+    PostDetach();
+    uchar ownerSlot = 0xff;
+    if (source)
+        ownerSlot = source->GetSlot();
+    zoneManager->CGaming_AddEntity(new CExplosion(&bounds, ownerSlot), 1);
+    return true;
+}
+// !FUNC 0x0041e070 END
 
 // !FUNC 0x0041efb0 BEGIN
 /* 41EFB0-41EFD4 00024 */
