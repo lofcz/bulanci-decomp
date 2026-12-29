@@ -16,10 +16,7 @@ public:
 
     CDSRect() : RECT() {}
     CDSRect(long x1, long y1, long x2, long y2) {
-        left = x1;
-        top = y1;
-        right = x2;
-        bottom = y2;
+        Set(*this, x1, y1, x2, y2);
     }
     // !DECL 0x00404700 BEGIN
     CDSRect(const RECT& rect) {
@@ -78,12 +75,12 @@ public:
         BottomRight().Set(next.BottomRight());
         TopLeft().Set(next.TopLeft());
     }
-    CDSRect& Set(int x1, int y1, int x2, int y2) {
-        left = x1;
-        top = y1;
-        right = x2;
-        bottom = y2;
-        return *this;
+    static RECT& Set(RECT& area, int x1, int y1, int x2, int y2) {
+        area.left = x1;
+        area.top = y1;
+        area.right = x2;
+        area.bottom = y2;
+        return area;
     }
     void SetOrigin(int x, int y) {
         left = x;
