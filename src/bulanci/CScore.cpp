@@ -18,7 +18,8 @@ enum {
     CenterText = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle,
     NoRecordPlace = GameSlot::PlayerCount - 1, ScoreRowHeight = 26,
     StandTop = 229, ActorOffset = 33, NameOffset = 28, LabelHeight = 18,
-    VictimRowHeight = 14, MarkerOffset = -15, CountOffset = 5,
+    StatRowStep = 14, TotalLabelHeight = 15, KillsTop = 471, DeathsTop = KillsTop + StatRowStep,
+    MarkerOffset = -15, CountOffset = 5, VampireMarkerTint = 0x2f2f2f,
     BoardTop = 190, HeaderHeight = 23, BoardOpacity = 128
 };
 
@@ -126,14 +127,14 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
         const int deathCount = game->GetPlayerDeathCount(slot);
         const wchar_t* deathText = gameTexts[GameText::DeathsFormat];
         label.Format(deathText, deathCount);
-        CStaticText* deaths = new CStaticText(StandLabelBounds(i, standWidth, 485, 15),
+        CStaticText* deaths = new CStaticText(StandLabelBounds(i, standWidth, DeathsTop, TotalLabelHeight),
             label, 1, CenterText, GameResource::DefaultFont);
         deaths->UseGlyphColors();
         AddChild(deaths);
         const uint score = game->GetPlayerKills(slot);
         const wchar_t* scoreText = gameTexts[GameText::KillsFormat];
         label.Format(scoreText, score);
-        CStaticText* kills = new CStaticText(StandLabelBounds(i, standWidth, 471, 15),
+        CStaticText* kills = new CStaticText(StandLabelBounds(i, standWidth, KillsTop, TotalLabelHeight),
             label, 1, CenterText, GameResource::DefaultFont);
         kills->UseGlyphColors();
         AddChild(kills);
@@ -143,13 +144,13 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
             if (static_cast<int>(game->GetPlayerKills(slot, other)) > 0) {
                 colors[1] = CGame::GetPlayerTint(game->GetPlayerColor(other)).value;
                 if (colors[1] == CGame::VampireTint)
-                    colors[1] = 0x2f2f2f;
+                    colors[1] = VampireMarkerTint;
                 CDsString amount;
                 amount.Assign(static_cast<long>(game->GetPlayerKills(slot, other)));
                 CStaticText* marker = new CStaticText(ViewRect(scoreLeft[i] + MarkerOffset, y,
                     scoreLeft[i] + standWidth + MarkerOffset, y + LabelHeight),
                     L"\x1f", 1, CenterText, GameResource::DefaultFont);
-                marker->SetColors(colors, 2);
+                marker->SetColors(colors, _countof(colors));
                 marker->UseGlyphColors();
                 AddChild(marker);
                 CStaticText* number = new CStaticText(ViewRect(scoreLeft[i] + CountOffset, y,
@@ -157,7 +158,7 @@ CScore::CScore(CGame* game) : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBul
                     amount, 1, CenterText, GameResource::DefaultFont);
                 number->UseGlyphColors();
                 AddChild(number);
-                y -= VictimRowHeight;
+                y -= StatRowStep;
             }
         }
     }

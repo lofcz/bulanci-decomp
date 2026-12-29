@@ -32,7 +32,7 @@ void CColorSet::Render() {
         area.top = ((screenBounds.Height() - verticalPadding) / Rows + Spacing) *
                    (colorIndex / Columns) + screenBounds.top;
         area.SetCorner(area.left + CellWidth, area.top + CellHeight);
-        canvas->DrawRectOutline(&area, 0xeeeeee, tint);
+        canvas->DrawRectOutline(&area, ControlColor::Highlight, tint);
     }
 }
 

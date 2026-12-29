@@ -87,8 +87,9 @@ static inline void AppendBinding(CDsString& text, const wchar_t* separator) {
 }
 
 CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) {
+    const int charSpacing = 2;
     AddChild(new CStaticText(IDSImage::Point(20, 20), gameTexts[GameText::ControlLabels],
-                            2, GameResource::ButtonFont));
+                            charSpacing, GameResource::ButtonFont));
 
     CDsString text;
     for (int i = 0; i < GameAction::Count; ++i) {
@@ -97,8 +98,8 @@ CKeybShow::CKeybShow(uchar* bindings) : CWindow(ViewRect(0, 0, 280, 180), true) 
             AppendBinding(text, L"\n");
     }
 
-    CStaticText* keys = new CStaticText(IDSImage::Point(155, 21), text, 2, GameResource::DefaultFont);
-    keys->SetLayout(2, 3);
+    CStaticText* keys = new CStaticText(IDSImage::Point(155, 21), text, charSpacing, GameResource::DefaultFont);
+    keys->SetLayout(charSpacing, 3);
     AddChild(keys);
     AddChild(new CButton(IDSImage::Point(100, 140), gameTexts[GameText::Ok], CDSEventRecord::Accept,
                         true, CDSAudioBank::IconClickSample, NULL));

@@ -24,6 +24,7 @@ namespace ControlColor {
         NormalTint = 0x858585, FocusTint = 0x909090, DisabledTint = 0x303030,
         DisabledOpacity = DisabledTint & 0xff, Opaque = 255,
         FrameEdge = 0xb7b7b7, FrameGroove = 0x575757, WindowOpacity = 0xbfbfbf,
-        Text = 0xcecece, CaretOpacity = 0xa0a0a0, ListOpacity = 0xa0a0a0
+        Text = 0xcecece, Highlight = 0xeeeeee, White = 0xffffff,
+        CaretOpacity = 0xa0a0a0, ListOpacity = 0xa0a0a0
     };
 }

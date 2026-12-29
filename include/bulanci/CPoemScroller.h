@@ -2,13 +2,15 @@
 
 #include "CControls.h"
 #include "CDSHeapBuffer.h"
+#include "CDSRasterBlit.h"
 
 class CPoemScroller : public CDSView, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
 
     enum { ScrollTimer = 0, ScrollIntervalMs = 120, InitialDelayMs = 3000 };
     enum { TopFade, BottomFade, FadeCount };
-    enum { FadeHeight = 40, OpacityLevels = 256, OpacityStep = OpacityLevels / FadeHeight };
+    enum { FadeHeight = 40, OpacityStep = CDSRasterBlit::ChannelLevels / FadeHeight };
+    enum { TextColorKey = 0, TextColor = 0xb0b0b0 };
 
     CDynPtrArray poems;
     int poemIndex;

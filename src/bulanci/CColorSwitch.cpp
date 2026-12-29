@@ -59,7 +59,7 @@ void CColorSwitch::Render() {
     if (selected != NoSelection) {
         area.SetOrigin(screenBounds.left + selected * SwatchStep, screenBounds.top);
         area.SetCorner(area.left + SwatchWidth + 2 * Border, area.top + colorStrip->dimensions.y + 2 * Border);
-        canvas->DrawRectOutline(&area, 0xffffff, ControlColor::FocusTint);
+        canvas->DrawRectOutline(&area, ControlColor::White, ControlColor::FocusTint);
     }
 }
 

@@ -5,7 +5,6 @@
 #include "CDSStrmResInfo.h"
 #include "CPoem.h"
 #include "ViewRect.h"
-#include "CDSRasterBlit.h"
 #include "GameResource.h"
 #include <stdlib.h>
 #include <string.h>
@@ -34,7 +33,7 @@ void CPoemScroller::Render() {
 
     if (scrollY < FadeHeight) {
         ViewRect area(0, -scrollY, size.x, FadeHeight - scrollY);
-        fadeStrip.FillRect(0, 0, CDSRasterBlit::FullOpacity);
+        fadeStrip.FillRect(0, TextColorKey, CDSRasterBlit::FullOpacity);
         fadeStrip.BlitDispatch(0, textImage, area.AsRect(), 0);
         area.MoveTo(screenBounds.left + x, screenBounds.top);
         fadeStrip.SetBlitMask(masks[TopFade].get());
@@ -45,7 +44,7 @@ void CPoemScroller::Render() {
     if (LimitLower(scrollY, FadeHeight) < LimitUpper(size.y + scrollY, height - FadeHeight)) {
         ViewRect destination;
         destination.topLeft.Set(screenBounds.left + x, screenBounds.top + FadeHeight);
-        destination.SetSize(size.x, height - 2 * FadeHeight);
+        destination.SetSize(size.x, height - FadeCount * FadeHeight);
         ViewRect source(destination);
         source.MoveTo(0, FadeHeight - scrollY);
         screen->BlitDispatch(destination.AsRect(), textImage, source.AsRect(), 0);
@@ -53,7 +52,7 @@ void CPoemScroller::Render() {
 
     if (size.y + scrollY > height - FadeHeight) {
         ViewRect area(0, height - scrollY - FadeHeight, size.x, height - scrollY);
-        fadeStrip.FillRect(0, 0, CDSRasterBlit::FullOpacity);
+        fadeStrip.FillRect(0, TextColorKey, CDSRasterBlit::FullOpacity);
         fadeStrip.BlitDispatch(0, textImage, area.AsRect(), 0);
         area.MoveTo(screenBounds.left + x, screenBounds.bottom - FadeHeight);
         fadeStrip.SetBlitMask(masks[BottomFade].get());
@@ -92,8 +91,8 @@ void CPoemScroller::PickNextPoem() {
     font->LayOutAndRender(poem->GetText(), area.AsRect(), 0, style);
     scrollEnd = -area.bottomRight.y;
     textImage = new CDSImage(area.bottomRight, ScreenFormat(), false);
-    textImage->FillRect(0, 0, CDSRasterBlit::FullOpacity);
-    textImage->colorKey = 0;
+    textImage->FillRect(0, TextColorKey, CDSRasterBlit::FullOpacity);
+    textImage->colorKey = TextColorKey;
     font->LayOutAndRender(poem->GetText(), area.AsRect(), textImage, style);
 
     int width = textImage->dimensions.x;
@@ -101,14 +100,14 @@ void CPoemScroller::PickNextPoem() {
     masks[TopFade].allocate(maskSize);
     masks[BottomFade].allocate(maskSize);
     fadeStrip.Allocate(width, FadeHeight, textImage->format, false, IDSImage::DefaultColorCount);
-    fadeStrip.colorKey = 0;
+    fadeStrip.colorKey = TextColorKey;
     uchar opacity = OpacityStep;
     int rows = FadeHeight;
     uchar* fadeIn = masks[TopFade].get();
     uchar* fadeOut = masks[BottomFade].get();
     while (rows--) {
         memset(fadeIn, opacity, width);
-        memset(fadeOut, OpacityLevels - opacity, width);
+        memset(fadeOut, CDSRasterBlit::ChannelLevels - opacity, width);
 
         opacity += OpacityStep;
         fadeOut += width;
@@ -133,8 +132,8 @@ CPoemScroller::CPoemScroller() {
     style.color = CDSFont::TextStyle::UseGlyphColors;
     style.flags = CDSFont::TextStyle::Fit;
     style.SetSpacing(1, 1);
-    colors[0] = 0;
-    colors[1] = 0xb0b0b0;
+    colors[0] = TextColorKey;
+    colors[1] = TextColor;
     style.colors = colors;
     try {
         int index = resources->GetCount();

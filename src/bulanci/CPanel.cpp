@@ -10,13 +10,13 @@
 #include "CBulanci.h"
 #include "CGame.h"
 #include "CNumCounter.h"
-#include "CStaticText.h"
+#include "CControls.h"
 #include "CDSBitmap.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"
 
 enum {
-    PauseOpacity = 0x9f9f9f,
+    PauseOpacity = 0x9f9f9f, TimerShade = 0x606060, TimerHighlight = 0x909090,
     CenterText = CDSFont::TextStyle::Center | CDSFont::TextStyle::Middle,
     NameWidth = 88, FrameLeft = 5, FrameTop = 40, PortraitInset = 1, PanelGap = 3
 };
@@ -35,7 +35,7 @@ CPanel::CPanel(CGame* owner) {
     weaponIcons[CWeapon::Pistol].AssignResource(storage->GetResource(GameResource::PistolIcon, NULL));
     weaponIcons[CWeapon::Shotgun].AssignResource(storage->GetResource(GameResource::ShotgunIcon, NULL));
     CDSImage::RasterRef frame(storage->GetResource(GameResource::PortraitFrame, NULL));
-    static CDSColor statusColors[] = { 0, 0xeeeeee };
+    static CDSColor statusColors[] = { 0, ControlColor::Highlight };
     uint limit;
     CBulanciConfigStore::GameType mode = game->GetModeAndScoreLimit(limit);
     CDSImage::RasterRef eliminated(storage->GetResource(GameResource::EliminatedImage, NULL));
@@ -62,7 +62,7 @@ CPanel::CPanel(CGame* owner) {
         pauseCovers[i]->Hide();
         AddChild(pauseLabels[i] = new CStaticText(area, gameTexts[GameText::PauseLabel],
             1, CenterText, GameResource::DefaultFont));
-        pauseLabels[i]->SetColors(&statusColors[0].value, 2);
+        pauseLabels[i]->SetColors(&statusColors[0].value, _countof(statusColors));
         pauseLabels[i]->UseGlyphColors();
         pauseLabels[i]->Hide();
         AddChild(ammoCounters[i] = new CShotCounter(area.left, area.bottom + PanelGap));
@@ -71,7 +71,7 @@ CPanel::CPanel(CGame* owner) {
         AddChild(scores[i] = new CNumCounter(area.right + PanelGap, area.top,
             game->GetPlayerScoreForMode(i)));
     }
-    static CDSColor timerColors[CStaticText::StyleColorCount] = { 0, 0, 0x606060, 0x909090 };
+    static CDSColor timerColors[CStaticText::StyleColorCount] = { 0, 0, TimerShade, TimerHighlight };
     CDsString text;
     AddChild(timerLabel = new CStaticText(ViewRect(358, 45, 444, 95), text,
         1, CenterText, GameResource::ButtonFont));
