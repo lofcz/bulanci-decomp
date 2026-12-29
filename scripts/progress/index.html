@@ -237,7 +237,8 @@ function update(d){
     extra.push(['Engine data',fmt(d.engine.data_bytes)+' B'])
     if(d.engine.missing) extra.push(['Engine anchors pending',fmt(d.engine.missing)])
   }
-  for(const key of ['eh','rtti','crt','sdk','codec','engine']){
+  if(d.startup) extra.push([fmt(d.startup.initializers)+' initializer pointers',fmt(d.startup.data_bytes)+' B'])
+  for(const key of ['eh','rtti','crt','sdk','codec','engine','startup']){
     if(d[key+'_error']) extra.push([key.toUpperCase(), 'Check failed',d[key+'_error']])
   }
   $('extraBox').hidden=!extra.length

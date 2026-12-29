@@ -8,10 +8,59 @@ import struct
 
 import check_matches
 import match_leaf as leaf
+from eh.coff import parse
 from eh.funcinfo import PEReader
 
 
 ORDER = leaf.ROOT / "config/bulanci/startup.txt"
+
+
+def initializers(obj, symbols):
+    """Resolve one VC8 .CRT$XCU contribution against verified local functions."""
+    section, = [s for s in obj.sections.values() if s.name == ".CRT$XCU"]
+    if (section.flags != 0x40300040 or not section.size or
+            section.size != len(section.data) or section.size != 4 * len(section.relocations)):
+        raise ValueError("Invalid initializer section")
+    data = bytearray(section.data)
+    used = set()
+    for i, ref in enumerate(sorted(section.relocations, key=lambda r: r.offset)):
+        target = ref.symbol
+        code = obj.sections.get(target.section)
+        if (ref.type != 6 or ref.offset != i * 4 or ref.addend or
+                target.value or target.type != 32 or target.storage != 3 or target.aux or
+                not code or code.name != ".text$yc" or code.selection != 2 or
+                not target.name.startswith("??__E") or obj.symbol(target.name) != target or
+                target.name in used or target.name not in symbols):
+            raise ValueError(f"Invalid initializer relocation at slot {i}")
+        used.add(target.name)
+        leaf.relocate(data, 0, ref.offset, ref.type, symbols[target.name])
+    if used != symbols.keys():
+        raise ValueError("Missing initializer relocation")
+    return data
+
+
+def verify_contributions(passed, objects, reserved):
+    """Reconstruct the original array from object order and COFF relocations."""
+    sentinels = {s["symbol"]: s["va"] for s in reserved
+                 if s.get("kind") == "data" and s["size"] == 4 and
+                 s.get("symbol") in ("___xc_a", "___xc_z")}
+    start = sentinels["___xc_a"] + 4
+    end = sentinels["___xc_z"]
+    if start >= end or any(check_matches.number(s["va"]) < end and
+                            check_matches.number(s["va"]) + s["size"] > start for s in reserved):
+        raise ValueError("Invalid initializer bounds")
+    by_object = {}
+    for va, row in passed.items():
+        if row["symbol"].startswith("??__E"):
+            by_object.setdefault(row["source"], {})[row["symbol"]] = va
+    data = bytearray()
+    for unit in ORDER.read_text().splitlines():
+        src = (Path("src/bulanci") / Path(unit).with_suffix(".cpp")).as_posix()
+        data.extend(initializers(parse(objects[src]), by_object.pop(src)))
+    if by_object or len(data) != end - start or data != PEReader(leaf.reference_image())(start, len(data)):
+        raise ValueError("Initializer array differs from the original PE")
+    section = dict(va=start, size=len(data), kind=".CRT$XCU")
+    return dict(sections=[section], data_bytes=len(data), initializers=len(data) // 4)
 
 
 def expected_table(live):

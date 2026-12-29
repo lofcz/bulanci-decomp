@@ -15,6 +15,7 @@ import time
 import traceback
 
 from check_matches import BUILD, MANIFEST, ROOT, UnitCache, atomic_write, ledgers, number, submissions, verify
+import check_startup
 import library_build
 import verify_codec_data
 import verify_crt
@@ -216,7 +217,7 @@ def extra_checks(passed, objects):
     proofs = []
     kinds = {"eh": (".text$x", "VC8 exception handler"),
              "crt": ("code", "VC8 runtime archive"), "sdk": ("thunk", "SDK import thunk")}
-    for key in ("rtti", "eh", "crt", "sdk", "codec", "engine"):
+    for key in ("rtti", "eh", "crt", "sdk", "codec", "engine", "startup"):
         try:
             if key == "eh":
                 report = verify_eh.verify_all(engine, objects, trusted=tables)
@@ -241,6 +242,9 @@ def extra_checks(passed, objects):
             elif key == "codec":
                 report = verify_codec_data.verify_all(objects, reserved)
                 extra[key] = dict(data_bytes=report["data_bytes"], **report["summary"])
+            elif key == "startup":
+                report = check_startup.verify_contributions(engine, objects, reserved)
+                extra[key] = dict(data_bytes=report["data_bytes"], initializers=report["initializers"])
             else:
                 report = verify_engine_data.verify_all(engine, objects, reserved)
                 extra[key] = dict(data_bytes=report["data_bytes"], **report["summary"])
@@ -324,7 +328,7 @@ def revision(entries):
     paths.extend(ledgers())
     paths.extend((ROOT / "orig/bulanci.exe", verify_crt.MANIFEST, verify_crt.LIBRARY, QUEUE,
                   verify_codec_data.MANIFEST, verify_engine_data.MANIFEST, verify_sdk.IMPORTS,
-                  ROOT / "config/bulanci/ghidra_functions_dump.csv"))
+                  ROOT / "config/bulanci/ghidra_functions_dump.csv", check_startup.ORDER))
     paths.extend(directory / name for name in verify_sdk.HASHES
                  for directory in (verify_sdk.SDK, verify_sdk.PLATFORM))
     paths.extend(p for p in library_build.VENDOR.rglob("*") if p.is_file())
