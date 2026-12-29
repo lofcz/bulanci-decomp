@@ -2,6 +2,7 @@
 #define _C_D_S_SCRIPT
 
 #include "IDSStreamable.h"
+#include "CDSHeapBuffer.h"
 
 class CDSScript : public CDSObject::VirtualBase, public IDSStreamable {
 	struct Frame {
@@ -16,7 +17,7 @@ class CDSScript : public CDSObject::VirtualBase, public IDSStreamable {
 
 	uint pc;
 	uint bytecodeSize;
-	uchar* bytecode;
+	CDSHeapBuffer bytecode;
 	uint globalCount;
 	int* globals;
 	int exportCount;

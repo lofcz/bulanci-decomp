@@ -58,16 +58,12 @@ void CDSScript::Deserialize(IDSStream* stream) {
     stream->ReadBytes(&exportCount, sizeof(exportCount));
     stream->ReadBytes(&globalCount, sizeof(globalCount));
     _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
-    uint size = bytecodeSize;
-    if (bytecode)
-        allocator->Runtime_Free(bytecode);
-    bytecode = 0;
-    bytecode = static_cast<uchar*>(allocator->Runtime_MallocOrThrow(size));
+    bytecode.allocate(bytecodeSize);
     if (exportCount)
         exports = static_cast<uint*>(allocator->Runtime_MallocOrThrow(exportCount * sizeof(uint)));
     if (globalCount)
         globals = static_cast<int*>(allocator->Runtime_MallocOrThrow(globalCount * sizeof(int)));
-    stream->ReadBytes(bytecode, bytecodeSize);
+    stream->ReadBytes(bytecode.get(), bytecodeSize);
     if (exportCount)
         stream->ReadBytes(exports, exportCount * sizeof(uint));
 }
@@ -76,7 +72,7 @@ void CDSScript::Deserialize(IDSStream* stream) {
 // !FUNC 0x00438350 BEGIN
 /* 438350-438360 00010 */
 int CDSScript::ReadI32() {
-    int value = *reinterpret_cast<const int*>(bytecode + pc);
+    int value = *reinterpret_cast<const int*>(bytecode.get() + pc);
     pc += sizeof(int);
     return value;
 }
@@ -85,7 +81,7 @@ int CDSScript::ReadI32() {
 // !FUNC 0x00438360 BEGIN
 /* 438360-438371 00011 */
 ushort CDSScript::ReadU16() {
-    ushort value = *reinterpret_cast<const ushort*>(bytecode + pc);
+    ushort value = *reinterpret_cast<const ushort*>(bytecode.get() + pc);
     pc += sizeof(ushort);
     return value;
 }
@@ -95,13 +91,24 @@ ushort CDSScript::ReadU16() {
 /* 438380-438390 00010 */
 uchar CDSScript::ReadU8() {
     uint offset = pc++;
-    return bytecode[offset];
+    return bytecode.get()[offset];
 }
 // !FUNC 0x00438380 END
 
 // !FUNC 0x00438390 BEGIN
 /* 438390-4383D5 00045 */
-CDSScript::CDSScript() { STUB_BODY(); }
+CDSScript::CDSScript() {
+    globalCount = 0;
+    pc = 0;
+    bytecodeSize = 0;
+    returning = true;
+    opcodeCount = 0;
+    frame = 0;
+    exportCount = 0;
+    exports = 0;
+    globals = 0;
+    CDSScript_InstallOpcodeTable(0, reinterpret_cast<Opcode*>(&PTR_LAB_004b0118), 45);
+}
 // !FUNC 0x00438390 END
 
 // !FUNC 0x004383e0 BEGIN
@@ -184,7 +191,7 @@ int CDSScript::OpGetArg(CDSScript* script) {
 int CDSScript::OpStrConst(CDSScript* script) {
     uint start = script->pc;
     while (script->ReadU16()) {}
-    return reinterpret_cast<int>(script->bytecode + start);
+    return reinterpret_cast<int>(script->bytecode.get() + start);
 }
 // !FUNC 0x00438830 END
 
