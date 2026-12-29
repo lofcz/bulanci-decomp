@@ -630,16 +630,8 @@ void CBulanek::SyncWeaponFromSpawner() {
 }
 
 void CBulanek::Respawn(bool remote, uchar direction, const CDSImage::Point* position) {
-    if (death) {
-        gaming->UnregisterAndRemoveObject(death);
-        death->ReleaseObject();
-        death = NULL;
-    }
-    if (risingGhost) {
-        gaming->UnregisterAndRemoveObject(risingGhost);
-        risingGhost->ReleaseObject();
-        risingGhost = NULL;
-    }
+    gaming->ClearEntity(death);
+    gaming->ClearEntity(risingGhost);
     Show();
     active = true;
     if (remote) {

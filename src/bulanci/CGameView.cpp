@@ -75,8 +75,7 @@ void CGameView::OnEvent(ushort message, uint first, uint second) {
         gaming->FireSlotDisplacedEvent(slot, static_cast<uchar>(first));
         break;
     case GameEvent::Detach:
-        gaming->UnregisterAndRemoveObject(this);
-        ReleaseObject();
+        gaming->DestroyEntity(this);
         break;
     default:
         CDSView::OnEvent(message, first, second);

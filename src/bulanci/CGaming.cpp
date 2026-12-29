@@ -514,10 +514,8 @@ void CGaming::ReceivePlayerState(uchar slot, uchar action, const CDSImage::Point
 }
 
 void CGaming::ClearAllEntities() {
-    while (CGameView* entity = FirstEntity()) {
-        UnregisterAndRemoveObject(entity);
-        entity->ReleaseObject();
-    }
+    while (CGameView* entity = FirstEntity())
+        DestroyEntity(entity);
 }
 
 void CGaming::RemovePickups() {
@@ -529,11 +527,7 @@ void CGaming::RemovePickups() {
 }
 
 void CGaming::ReleasePickup(CAnim*& pickup) {
-    if (pickup) {
-        UnregisterAndRemoveObject(pickup);
-        pickup->ReleaseObject();
-        pickup = 0;
-    }
+    ClearEntity(pickup);
 }
 
 void CGaming::RemoveExpiredShots() {
@@ -541,8 +535,7 @@ void CGaming::RemoveExpiredShots() {
         CShot* shot = static_cast<CShot*>(shots[--count]);
         if (shot->IsExpired()) {
             shots.RemoveRange(count, 1);
-            UnregisterAndRemoveObject(shot);
-            shot->ReleaseObject();
+            DestroyEntity(shot);
         }
     }
 }
@@ -559,8 +552,7 @@ void CGaming::RemoveTeleportPoints(CBulanek* actor) {
         CTeleportPoint* point = static_cast<CTeleportPoint*>(teleportPoints[--i]);
         if (point->target == actor) {
             teleportPoints.RemoveRange(i, 1);
-            UnregisterAndRemoveObject(point);
-            point->ReleaseObject();
+            DestroyEntity(point);
             if (++removed == 2)
                 break;
         }

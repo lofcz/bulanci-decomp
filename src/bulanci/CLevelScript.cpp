@@ -85,8 +85,7 @@ void CBulanek::ApplyPickup(uchar kind, uchar itemSlot) {
         if (item) {
             if (kind == CWeapon::FromPickup)
                 kind = item->GetPickupKind();
-            gaming->UnregisterAndRemoveObject(item);
-            item->ReleaseObject();
+            gaming->DestroyEntity(item);
         }
     }
     if (IsLocalPlayer()) {
@@ -622,10 +621,8 @@ int CLevelScript::OpCreateAnim(CDSScript* script) {
 void CGaming::DestroyObjectAtSlot(uchar slot) {
     if (slot != GameSlot::None) {
         CGameView* entity = FindEntity(slot);
-        if (entity) {
-            UnregisterAndRemoveObject(entity);
-            entity->ReleaseObject();
-        }
+        if (entity)
+            DestroyEntity(entity);
     }
 }
 

@@ -138,6 +138,16 @@ public:
     int CountActiveEntities();
     int CountScriptOpponents();
     void UnregisterAndRemoveObject(CGameView* entity);
+    template<class T> void DestroyEntity(T* const& entity) {
+        UnregisterAndRemoveObject(entity);
+        entity->ReleaseObject();
+    }
+    template<class T> void ClearEntity(T*& entity) {
+        if (entity) {
+            DestroyEntity(entity);
+            entity = NULL;
+        }
+    }
     void ClearAllEntities();
     void RemovePickups();
     void ReleasePickup(CAnim*& pickup);
