@@ -38,6 +38,14 @@ IDSAudioSource::~IDSAudioSource() {
 }
 // !FUNC 0x00439fe0 END
 
+// !FUNC 0x0043a000 BEGIN
+/* 43A000-43A029 00029 */
+uint IDSAudioSource::DurationMs() const {
+    uint bytesPerSecond = (format.bitsPerSample >> 3) * format.channels * format.rate;
+    return static_cast<uint>(static_cast<ulonglong>(format.length) * 1000 / bytesPerSecond);
+}
+// !FUNC 0x0043a000 END
+
 // !FUNC 0x0043b950 BEGIN
 /* 43B950-43B953 00003 */
 void* CDSWav::Open() {

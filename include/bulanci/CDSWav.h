@@ -26,6 +26,9 @@ public:
 	// !DECL 0x00439fe0 BEGIN
 	virtual ~IDSAudioSource();
 	// !DECL 0x00439fe0 END
+	// !DECL 0x0043a000 BEGIN
+	/* 43A000 */ uint DurationMs() const;
+	// !DECL 0x0043a000 END
 	virtual void GetSourceInfo() = 0;
 	virtual void* Open() = 0;
 	virtual void Read(void** handle, void* buffer, uint size) = 0;
