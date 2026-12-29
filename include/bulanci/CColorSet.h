@@ -11,7 +11,7 @@ class CColorSet : public CDSView {
     CColorSet() {}
 public:
 	// !DECL 0x0040aed0 BEGIN
-	/* 40AED0 */ void CColorSet_Render(void* param_1);
+	/* 40AED0 */ virtual void Render();
 	// !DECL 0x0040aed0 END
 	// !DECL 0x0040b780 BEGIN
 	/* 40B780 */ virtual char** GetObjectClassTable();

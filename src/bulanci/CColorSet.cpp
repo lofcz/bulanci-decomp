@@ -1,4 +1,5 @@
 #include "CColorSet.h"
+#include "_Globals.h"
 #include "CDSApp.h"
 #include "CDSClassRegistry.h"
 
@@ -6,7 +7,26 @@ extern CDSClassRegistry imageInterface;
 
 // !FUNC 0x0040aed0 BEGIN
 /* 40AED0-40AFCB 000FB */
-void CColorSet::CColorSet_Render(void* param_1) { STUB_BODY(); }
+void CColorSet::Render() {
+    const RECT& rect = screenBounds;
+    ushort state = viewFlags & Focused;
+    int tint = _Globals::WidgetStateFlags_ToTintColor(state);
+    CDSImage::Raster* canvas = static_cast<CDSApp*>(DAT_004b3b88)->GetBackBuffer();
+    palette->opacity = static_cast<uchar>(tint);
+    CDSRect area(0, 0, 0, 0);
+    area.SetOrigin(screenBounds.left + 1, screenBounds.top + 1);
+    int right = area.left + palette->dimensions.x;
+    int bottom = area.top + palette->dimensions.y;
+    area.right = right;
+    area.bottom = bottom;
+    canvas->BlitDispatch(&area, palette, 0, 0);
+    if (colorIndex != 0xff) {
+        area.left = ((rect.right - rect.left - 11) / 4 + 3) * (colorIndex % 4) + screenBounds.left;
+        area.top = ((rect.bottom - rect.top - 5) / 2 + 3) * (colorIndex / 4) + screenBounds.top;
+        area.SetCorner(area.left + 20, area.top + 15);
+        canvas->DrawRectOutline(&area, 0xeeeeee, tint);
+    }
+}
 // !FUNC 0x0040aed0 END
 
 // !FUNC 0x0040b780 BEGIN
