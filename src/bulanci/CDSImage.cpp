@@ -88,6 +88,26 @@ static inline void TranslateRect(CDSRect& area, int x, int y) {
     area.right += x;
     area.bottom += y;
 }
+
+namespace {
+// The snapshot owns the slots. Each callback can change the live subscriber list.
+struct TrackSwitchNotification {
+    IDSImage* from;
+    IDSImage* to;
+    void* const* entries;
+    int remaining;
+
+    void NotifyNext() {
+        static_cast<ODSImage*>(entries[--remaining])->OnTrackSwitch(from, to);
+    }
+};
+
+static inline TrackSwitchNotification BeginTrackSwitch(
+        const CDynPtrArray& snapshot, IDSImage* from, IDSImage* to) {
+    TrackSwitchNotification event = {from, to, snapshot.entries, snapshot.size};
+    return event;
+}
+}
 // !PROLOGUE END
 
 // !FUNC 0x00435d00 BEGIN
@@ -865,12 +885,11 @@ void IDSImage::NotifySubscribersOnTrackSwitch(IDSImage* replacement) {
     // SetImage detaches the observer from this image during the callback.
     CDynPtrArray snapshot;
     snapshot.AssignFromDesc(subscribers);
-    int count = snapshot.size;
-    if (count) {
-        void* const* entries = snapshot.entries;
+    if (snapshot.size) {
+        TrackSwitchNotification event = BeginTrackSwitch(snapshot, this, replacement);
         do {
-            static_cast<ODSImage*>(entries[--count])->OnTrackSwitch(this, replacement);
-        } while (count);
+            event.NotifyNext();
+        } while (event.remaining);
     }
 }
 // !FUNC 0x004370b0 END
