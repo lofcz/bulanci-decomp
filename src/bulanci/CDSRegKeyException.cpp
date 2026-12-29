@@ -12,10 +12,13 @@ uchar* CDSRegKeyException::CDSRegKeyException_GetClassTable() {
 CDSRegKeyException::~CDSRegKeyException() {}
 // !FUNC 0x00437b30 END
 
-
 // !FUNC 0x00437ba0 BEGIN
 /* 437BA0-437C34 00094 */
-void* CDSRegKeyException::CDSRegKeyException_Ctor(uint param_1, int param_2) { STUB_BODY(); return 0; }
+CDSRegKeyException::CDSRegKeyException(uint error, CDsString path)
+    : CDSException(classVtable, 8, 10, 1) {
+    key = path;
+    status = error;
+}
 // !FUNC 0x00437ba0 END
 
 // !FUNC 0x00437c40 BEGIN
@@ -28,7 +31,9 @@ wchar_t* CDSRegKeyException::CDSRegKeyException_What(const wchar_t* format) {
 
 // !FUNC 0x004380c0 BEGIN
 /* 4380C0-43813B 0007B */
-uint* CDSRegKeyException::CDSRegKeyException_AllocDefault() { STUB_BODY(); return 0; }
+void* __cdecl CDSRegKeyException::CreateObject() {
+    return new CDSRegKeyException;
+}
 // !FUNC 0x004380c0 END
 
 // !FUNC 0x00438140 BEGIN
@@ -42,3 +47,9 @@ void* CDSRegKeyException::CDSRegKeyException_DtorScalar(uint flags) {
 }
 // !FUNC 0x00438140 END
 
+// !FUNC 0x00437cd0 BEGIN
+/* 437CD0-437D55 00085 */
+void __stdcall CDSRegKeyException::ThrowFromWin32(uint status, CDsString path) {
+    throw new CDSRegKeyException(status, path);
+}
+// !FUNC 0x00437cd0 END
