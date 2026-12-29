@@ -11,6 +11,8 @@
 #include "CHistoryDlg.h"
 #include "CExitDlg.h"
 #include "CStartGame1.h"
+#include "CPoemScroller.h"
+#include <string.h>
 // !PROLOGUE END
 
 // !FUNC 0x00423a00 BEGIN
@@ -62,8 +64,11 @@ void CMenu::CMenu_SetButtonsBright(bool bright) {
 void CMenu::EnableBackgroundState(bool enabled) {
     if (backgroundEnabled != enabled) {
         backgroundEnabled = enabled;
-        if (backgroundEnabled && !music->IsActive())
-            music->CDSAudioPlayer_Play(1);
+        if (enabled) {
+            bool playing = music->IsActive();
+            if (!playing)
+                music->CDSAudioPlayer_Play(1);
+        }
         if (Scheduler_GetEventSlot(0)->flags & EventSlot::Suspended)
             Scheduler_ResumeSlot(0, -1);
         if (!backgroundEnabled)
@@ -263,7 +268,55 @@ void CMenu::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint sec
 
 // !FUNC 0x004265e0 BEGIN
 /* 4265E0-426CD9 006F9 */
-CMenu::CMenu(uint, bool, bool) { STUB_BODY(); }
+CMenu::CMenu(uint screen, bool score, bool) {
+    activeTab = -1;
+    currentScreen = 0;
+    background = 0;
+    bounds.SetOrigin(0, 0);
+    bounds.SetCorner(800, 600);
+    EnableEvents(0x77f);
+    EnableOptions(Focusable | 0x20);
+    showScore = score;
+
+    IDSStorage* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+    CDSImage::RasterRef frame(resources->GetResource(0x1013b, 0));
+    CDSView_AddChild(foreground = new CDSBitmap(0, 0, frame), 0);
+    CDSView_AddChild(switches[0] = new CSwitch(35, 37, 1, 0xc9), 0);
+    CDSView_AddChild(switches[1] = new CSwitch(35, 121, 1, 0xca), 0);
+    CDSView_AddChild(switches[2] = new CSwitch(35, 205, 1, 0xcb), 0);
+
+    CDSImage::RasterRef image;
+    const uint* menuTabResources = DAT_004af90c;
+    CDSView_AddChild(tabs[0].normal = new CDSBitmap(100, 55,
+        image.AssignResource(resources->GetResource(menuTabResources[0], 0))), 0);
+    CDSView_AddChild(tabs[0].selected = new CDSBitmap(100, 55,
+        image.AssignResource(resources->GetResource(menuTabResources[1], 0))), 0);
+    CDSView_AddChild(tabs[1].normal = new CDSBitmap(100, 139,
+        image.AssignResource(resources->GetResource(menuTabResources[2], 0))), 0);
+    CDSView_AddChild(tabs[1].selected = new CDSBitmap(100, 139,
+        image.AssignResource(resources->GetResource(menuTabResources[3], 0))), 0);
+    CDSView_AddChild(tabs[2].normal = new CDSBitmap(100, 223,
+        image.AssignResource(resources->GetResource(menuTabResources[4], 0))), 0);
+    CDSView_AddChild(tabs[2].selected = new CDSBitmap(100, 223,
+        image.AssignResource(resources->GetResource(menuTabResources[5], 0))), 0);
+    tabs[0].selected->Hide();
+    tabs[1].selected->Hide();
+    tabs[2].selected->Hide();
+
+    CDSView_AddChild(nightOverlay = new CDSBitmap(610, 0,
+        image.AssignResource(resources->GetResource(0x10139, 0))), 0);
+    CDSView_AddChild(new CPoemScroller, 0);
+    CDSView_AddChild(new CStaticText(CDSImage::Point(230, 575), PTR_PTR_004afbbc[93], 1, 0x100b0), 0);
+    memset(animations, 0, sizeof(animations));
+    for (int i = 0; i < 4; ++i)
+        CDSView_AddChild(animations[i] = new CRuch, 0);
+    EnableAnimations(false);
+    backgroundEnabled = false;
+    Scheduler_RegisterEventSlot(0, 120, EventSlot::Suspended | EventSlot::TrackTime | EventSlot::Repeat);
+    UpdateDayNight(true);
+    if (screen <= 2)
+        switches[screen]->Click();
+}
 // !FUNC 0x004265e0 END
 
 // !FUNC 0x004252a0 BEGIN
