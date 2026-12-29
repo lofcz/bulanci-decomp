@@ -1,10 +1,13 @@
 """Check release reporting, including negative cases for the upload gate."""
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 import unittest
 
 from eh.coff import parse
 from eh.funcinfo import PEReader
 import match_leaf
+import oracle
 import pe_link
 import progress_report as progress
 
@@ -12,6 +15,16 @@ import progress_report as progress
 class ReportTest(unittest.TestCase):
     def setUp(self):
         self.report = json.loads(progress.OUTPUT.read_text(encoding="utf-8"))
+
+    def test_default_oracle_unit_is_in_the_release(self):
+        output = StringIO()
+        with redirect_stdout(output):
+            status = oracle.main(["--score"])
+        score = json.loads(output.getvalue())
+        self.assertEqual(status, 0, score)
+        self.assertTrue(score["matched"], score)
+        self.assertGreater(score["total_bytes"], 0)
+        self.assertEqual(score["exact_bytes"], score["total_bytes"])
 
     def test_release(self):
         progress.validate(self.report)

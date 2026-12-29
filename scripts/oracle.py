@@ -65,8 +65,7 @@ def _find_unit(report: dict, unit: str) -> dict | None:
         name = u.get("name", "")
         if name in candidates:
             return u
-        # also match suffixes so `--unit _Globals` works against `bulanci/_Globals`
-        if name.endswith("/" + unit) or name == unit:
+        if name.endswith("/" + unit):
             return u
     return None
 
@@ -162,7 +161,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--report", default=str(DEFAULT_REPORT))
-    parser.add_argument("--unit", default="_Globals")
+    parser.add_argument("--unit", default="CBulanci")
     parser.add_argument("--build", action="store_true")
     parser.add_argument("--score", action="store_true")
     parser.add_argument("--diff", action="store_true")
