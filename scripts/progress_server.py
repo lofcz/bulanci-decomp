@@ -14,6 +14,7 @@ import traceback
 
 from check_matches import BUILD, MANIFEST, ROOT, UnitCache, atomic_write, ledgers, number, submissions, verify
 import library_build
+import verify_codec_data
 import verify_crt
 import verify_eh
 import verify_rtti
@@ -168,10 +169,11 @@ def extra_checks(passed, objects):
     reserved = [{"va": va, "size": row["size"]} for va, row in passed.items()]
     # A shared header can change between builds of two units. Never retain a
     # previous successful graph when the current snapshot has conflicting types.
-    for key in ("eh", "rtti", "crt", "sdk"):
+    tables = {}
+    for key in ("rtti", "eh", "crt", "sdk", "codec"):
         try:
             if key == "eh":
-                report = verify_eh.verify_all(engine, objects)
+                report = verify_eh.verify_all(engine, objects, trusted=tables)
                 summary = report["summary"]
                 extra[key] = dict(mapped=summary["structurally_mapped"],
                                   exact=summary["statuses"].get("exact", 0),
@@ -179,15 +181,20 @@ def extra_checks(passed, objects):
             elif key == "rtti":
                 report = verify_rtti.verify_all(engine, objects, reserved=reserved)
                 summary = report["summary"]
+                tables = report["table_bindings"]
                 extra[key] = dict(mapped=summary["mapped"], exact=summary["statuses"].get("exact", 0),
                                   conflicts=summary["conflicts"], data_bytes=report["data_bytes"])
             elif key == "crt":
                 report = verify_crt.verify_all(reserved)
                 extra[key] = dict(code_bytes=report["code_bytes"], data_bytes=report["data_bytes"],
                                   sections=report["summary"]["code_sections"])
-            else:
+            elif key == "sdk":
                 report = verify_sdk.verify_all(reserved)
-                extra[key] = dict(data_bytes=report["data_bytes"], thunk_bytes=report["thunk_bytes"])
+                extra[key] = dict(data_bytes=report["data_bytes"], thunk_bytes=report["thunk_bytes"],
+                                  import_bytes=report["import_bytes"], imports=len(report["imports"]))
+            else:
+                report = verify_codec_data.verify_all(objects, reserved)
+                extra[key] = dict(data_bytes=report["data_bytes"], **report["summary"])
             reserved.extend(report["sections"])
         except (ValueError, KeyError, OSError) as exc:
             extra[key + "_error"] = str(exc)[:160]
@@ -252,7 +259,8 @@ def revision(entries):
     paths = [ROOT / row["source"] for row in entries.values()]
     paths.extend((ROOT / "include").rglob("*.h"))
     paths.extend(ledgers())
-    paths.extend((ROOT / "orig/bulanci.exe", verify_crt.MANIFEST, verify_crt.LIBRARY, QUEUE))
+    paths.extend((ROOT / "orig/bulanci.exe", verify_crt.MANIFEST, verify_crt.LIBRARY, QUEUE,
+                  verify_codec_data.MANIFEST, verify_sdk.IMPORTS))
     paths.extend(directory / name for name in verify_sdk.HASHES
                  for directory in (verify_sdk.SDK, verify_sdk.PLATFORM))
     paths.extend(p for p in library_build.VENDOR.rglob("*") if p.is_file())
@@ -274,6 +282,10 @@ def refresh(server):
                 server.busy = True
                 objects = {}
                 errors = verify(entries, jobs=3, cache=cache, objects=objects)
+                # Some codec units contribute tables but have no matched code.
+                # Compile them with the same cache and dependency checks.
+                for source in sorted(verify_codec_data.sources() - objects.keys()):
+                    cache.check((source, {}), objects)
                 passed = {va: row for va, row in entries.items() if va not in errors}
                 extra = extra_checks(passed, objects)
                 checked = int(time.time())

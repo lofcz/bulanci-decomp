@@ -225,8 +225,13 @@ function update(d){
   if(d.sdk){
     extra.push(['SDK data',fmt(d.sdk.data_bytes)+' B'])
     extra.push(['SDK import thunks',fmt(d.sdk.thunk_bytes)+' B'])
+    if(d.sdk.imports) extra.push([fmt(d.sdk.imports)+' imports',fmt(d.sdk.import_bytes)+' B'])
   }
-  for(const key of ['eh','rtti','crt','sdk']){
+  if(d.codec){
+    extra.push(['Codec tables',fmt(d.codec.data_bytes)+' B'])
+    if(d.codec.missing) extra.push(['Codec sections pending',fmt(d.codec.missing)])
+  }
+  for(const key of ['eh','rtti','crt','sdk','codec']){
     if(d[key+'_error']) extra.push([key.toUpperCase(), 'Check failed',d[key+'_error']])
   }
   $('extraBox').hidden=!extra.length
