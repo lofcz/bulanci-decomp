@@ -1,7 +1,18 @@
 """Static source review remains separate from the byte comparison."""
 import unittest
 
+import source_index
 from check_matches import review_body, review_source
+
+
+class SourceSubsetTest(unittest.TestCase):
+    def test_actor_subset_retains_header_owned_collision_helpers(self):
+        actor = source_index.ROOT / "src/bulanci/CBulanek.cpp"
+        selected = source_index.subset(actor, [0x404730, 0x418300])
+        self.assertIn('#include "CBulanek.h"', selected)
+        self.assertIn("CGaming::SpatialQuery(", selected)
+        self.assertIn("previous.Overlaps(", selected)
+        self.assertNotIn("CDSRect::Overlaps(", selected)
 
 
 class ReviewTest(unittest.TestCase):

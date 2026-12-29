@@ -51,18 +51,24 @@ def definitions(path):
 
 
 @lru_cache(maxsize=1)
-def _engine_symbols(stamp):
+def _engine_index(stamp):
     rows = defaultdict(dict)
+    headers = defaultdict(dict)
     for line in MANIFEST.read_text().splitlines():
         row = json.loads(line)
-        if row["source"].endswith(".cpp"):
-            rows[row["source"]][int(row["va"], 0)] = row["symbol"]
-    return dict(rows)
+        source = row["source"]
+        if source.endswith(".cpp"):
+            va = int(row["va"], 0)
+            rows[source][va] = row["symbol"]
+            if "definition" in row:
+                headers[source][va] = row["definition"]
+    return dict(rows), dict(headers)
 
 
 def symbols(path):
     key = path.relative_to(ROOT).as_posix()
-    return _engine_symbols(MANIFEST.stat().st_mtime_ns).get(key, {})
+    rows, _ = _engine_index(MANIFEST.stat().st_mtime_ns)
+    return rows.get(key, {})
 
 
 def qualified_name(symbol):
@@ -126,9 +132,16 @@ def prefix(path):
 def subset(path, addresses):
     text, names = definitions(path)
     entries = symbols(path)
+    _, headers = _engine_index(MANIFEST.stat().st_mtime_ns)
+    included = headers.get(path.relative_to(ROOT).as_posix(), {})
     parts = [prefix(path)]
     for address in addresses:
         va = int(address, 16) if isinstance(address, str) else address
+        if va in included:
+            header = included[va]
+            if not re.fullmatch(r"include/bulanci/\w+\.h", header) or not (ROOT / header).is_file():
+                raise ValueError(f"{path}: invalid header for {va:#x} ({header})")
+            continue
         name = qualified_name(entries[va])
         spans = candidates(text, names, entries[va])
         if len(spans) != 1:
