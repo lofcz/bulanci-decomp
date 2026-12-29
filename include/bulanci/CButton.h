@@ -17,6 +17,9 @@ class CButton : public CDSView {
     int clickSound;
 
 public:
+    virtual void OnMouseEnter(const int* point);
+    virtual void OnMouseLeave(const int* point);
+
 	// !DECL 0x004030b0 BEGIN
 	/* 4030B0 */ void PlayClickSound();
 	// !DECL 0x004030b0 END

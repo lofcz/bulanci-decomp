@@ -604,6 +604,14 @@ ClassRegEntry buttonClass(0x7da, &DAT_004b3bac, CButton::CreateObject);
 // VC8 generates the cleanup for buttonClass.
 // !FUNC 0x0047dea0 END
 
+void CButton::OnMouseEnter(const int*) {
+    Invalidate(0, false);
+}
+
+void CButton::OnMouseLeave(const int*) {
+    Invalidate(0, false);
+}
+
 // !FUNC 0x004030b0 BEGIN
 /* 4030B0-4030DA 0002A */
 void CButton::PlayClickSound() {
