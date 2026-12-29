@@ -70,7 +70,7 @@ void CDSDsmFile::DecodeFrame(uint* cursor, IDSImage* image) {
         int size;
         reader->queue.Read(&size, sizeof(size));
         CDSQueueStream frame(&reader->queue, size, 0);
-        CDSJpegImage::DecompressToImage(reinterpret_cast<int*>(static_cast<IDSStream*>(&frame)), size, image);
+        CDSJpegImage::DecompressToImage(&frame, size, image);
         frame.Close();
         reader->queue.Skip(size);
         reader->queue.Unlock();
@@ -118,6 +118,11 @@ char** CDSDsmFile::GetObjectClassTable() {
 /* 428E10-428E18 00008 */
 // Compiler-generated interface adjustment or deleting destructor.
 // !FUNC 0x00428e10 END
+
+// !FUNC 0x00428e20 BEGIN
+/* 428E20-428E28 00008 */
+// Generated GetOwner adjustment for the audio interface.
+// !FUNC 0x00428e20 END
 
 // !FUNC 0x00428e30 BEGIN
 /* 428E30-428E38 00008 */
