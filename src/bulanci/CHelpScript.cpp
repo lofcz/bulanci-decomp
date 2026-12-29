@@ -1,4 +1,6 @@
 #include "CHelpScript.h"
+#include "CStaticText.h"
+#include "CButton.h"
 #include "CDSView.h"
 
 extern "C" int (__cdecl *helpOpcodes[8])(CDSScript*);
@@ -39,17 +41,43 @@ char** CHelpScript::GetObjectClassTable() {
 
 // !FUNC 0x00421940 BEGIN
 /* 421940-4219FD 000BD */
-uchar CHelpScript::HelpBuildStaticTextAuto(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CHelpScript::HelpBuildStaticTextAuto(CDSScript* script) {
+    CDSScript& stream = *script;
+    int x = stream.ReadSubExpr();
+    int y = stream.ReadSubExpr();
+    const wchar_t* text = reinterpret_cast<const wchar_t*>(stream.ReadSubExpr());
+    uint alignment = stream.ReadSubExpr();
+    CStaticText* widget = new CStaticText(CDSImage::Point(x, y), text, alignment, stream.ReadI32());
+    return reinterpret_cast<int>(widget);
+}
 // !FUNC 0x00421940 END
 
 // !FUNC 0x00421a00 BEGIN
 /* 421A00-421AEF 000EF */
-uchar CHelpScript::HelpBuildStaticTextSized(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CHelpScript::HelpBuildStaticTextSized(CDSScript* script) {
+    CDSScript& stream = *script;
+    ViewRect area;
+    area.topLeft.x = stream.ReadSubExpr();
+    area.topLeft.y = stream.ReadSubExpr();
+    area.bottomRight.x = stream.ReadSubExpr();
+    area.bottomRight.y = stream.ReadSubExpr();
+    const wchar_t* text = reinterpret_cast<const wchar_t*>(stream.ReadSubExpr());
+    int alignment = stream.ReadSubExpr();
+    uint fontId = stream.ReadI32();
+    return reinterpret_cast<int>(new CStaticText(area, text, alignment, stream.ReadSubExpr(), fontId));
+}
 // !FUNC 0x00421a00 END
 
 // !FUNC 0x00421af0 BEGIN
 /* 421AF0-421BA0 000B0 */
-uchar CHelpScript::HelpBuildHelpButtonWidget(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CHelpScript::HelpBuildHelpButtonWidget(CDSScript* script) {
+    CDSScript& stream = *script;
+    int x = stream.ReadSubExpr();
+    int y = stream.ReadSubExpr();
+    const wchar_t* caption = reinterpret_cast<const wchar_t*>(stream.ReadSubExpr());
+    ushort command = static_cast<ushort>(stream.ReadSubExpr());
+    return reinterpret_cast<int>(new CButton(CDSImage::Point(x, y), caption, command, false, 20, 0));
+}
 // !FUNC 0x00421af0 END
 
 // !FUNC 0x004221a0 BEGIN

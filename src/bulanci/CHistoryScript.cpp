@@ -1,4 +1,6 @@
 #include "CHistoryScript.h"
+#include "CStaticText.h"
+#include "CMovieView.h"
 
 extern "C" int (__cdecl *historyOpcodes[8])(CDSScript*);
 
@@ -45,12 +47,31 @@ CHistoryScript* CHistoryScript::CreateObject() {
 
 // !FUNC 0x00422b00 BEGIN
 /* 422B00-422BBD 000BD */
-uchar CHistoryScript::HhBuildStaticTextAuto(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CHistoryScript::HhBuildStaticTextAuto(CDSScript* script) {
+    CDSScript& stream = *script;
+    int x = stream.ReadSubExpr();
+    int y = stream.ReadSubExpr();
+    const wchar_t* text = reinterpret_cast<const wchar_t*>(stream.ReadSubExpr());
+    uint alignment = stream.ReadSubExpr();
+    CStaticText* widget = new CStaticText(CDSImage::Point(x, y), text, alignment, stream.ReadI32());
+    return reinterpret_cast<int>(widget);
+}
 // !FUNC 0x00422b00 END
 
 // !FUNC 0x00422bc0 BEGIN
 /* 422BC0-422CAF 000EF */
-uchar CHistoryScript::HhBuildStaticTextSized(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CHistoryScript::HhBuildStaticTextSized(CDSScript* script) {
+    CDSScript& stream = *script;
+    ViewRect area;
+    area.topLeft.x = stream.ReadSubExpr();
+    area.topLeft.y = stream.ReadSubExpr();
+    area.bottomRight.x = stream.ReadSubExpr();
+    area.bottomRight.y = stream.ReadSubExpr();
+    const wchar_t* text = reinterpret_cast<const wchar_t*>(stream.ReadSubExpr());
+    int alignment = stream.ReadSubExpr();
+    uint fontId = stream.ReadI32();
+    return reinterpret_cast<int>(new CStaticText(area, text, alignment, stream.ReadSubExpr(), fontId));
+}
 // !FUNC 0x00422bc0 END
 
 // !FUNC 0x00423530 BEGIN
@@ -60,6 +81,14 @@ CDSBitmap* CHistoryScript::HhBuildHistoryBitmapWidget(CDSScript* param_1) { STUB
 
 // !FUNC 0x00423820 BEGIN
 /* 423820-4238CF 000AF */
-uint CHistoryScript::HBuildHistoryMovieWidget(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CHistoryScript::HBuildHistoryMovieWidget(CDSScript* script) {
+    CDSScript& stream = *script;
+    int x = stream.ReadSubExpr();
+    int y = stream.ReadSubExpr();
+    uint fallbackImageId = stream.ReadI32();
+    uint imageId = stream.ReadSubExpr();
+    uint movieId = stream.ReadSubExpr();
+    return reinterpret_cast<int>(new CMovieView(x, y, fallbackImageId, imageId, movieId));
+}
 // !FUNC 0x00423820 END
 
