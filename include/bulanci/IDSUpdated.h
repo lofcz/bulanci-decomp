@@ -35,7 +35,7 @@ public:
         uint index;
         uint userData;
 
-        bool IsSuspended() const { return (flags & Suspended) != 0; }
+        bool IsSuspended() const { return (flags & Suspended) == Suspended; }
 
         void Suspend() {
             flags |= Suspended;

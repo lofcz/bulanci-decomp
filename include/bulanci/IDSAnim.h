@@ -29,11 +29,7 @@ public:
     void PauseIfPlaying();
     void SetStopFrame(uint index);
     void SeekToFrame(int frame) { player.SeekToFrame(frame); }
-    bool IsPlaying() {
-        typedef IDSUpdated::EventSlot EventSlot;
-        EventSlot* slot = player.GetEventSlot(CDSVideoPlayer::FrameTimer);
-        return (slot->flags & EventSlot::Suspended) != EventSlot::Suspended;
-    }
+    bool IsPlaying() { return !player.GetEventSlot(CDSVideoPlayer::FrameTimer)->IsSuspended(); }
     void Play(bool repeat);
 };
 

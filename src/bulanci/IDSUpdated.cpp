@@ -14,7 +14,7 @@ CDSClassRegistry* IDSUpdated::GetInterfaceTypeInfo() {
 void IDSUpdated::BeforeTimerScan() {}
 
 bool IDSUpdated::IsSlotSuspended(uint index) {
-    return (GetEventSlot(index)->flags & EventSlot::Suspended) == EventSlot::Suspended;
+    return GetEventSlot(index)->IsSuspended();
 }
 
 IDSUpdated::IDSUpdated() {
