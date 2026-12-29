@@ -1,13 +1,21 @@
 #include "CDSFileStream.h"
 #include "CDSStreamException.h"
 #include "CDSClassRegistry.h"
+#include <limits.h>
+
+enum { DwordBits = sizeof(DWORD) * CHAR_BIT };
 
 static inline DWORD LowPart(LONGLONG value) {
     return static_cast<DWORD>(value);
 }
 
 static inline DWORD HighPart(LONGLONG value) {
-    return static_cast<DWORD>(value >> 32);
+    return static_cast<DWORD>(value >> DwordBits);
+}
+
+template<class High>
+static inline LONGLONG FileOffset(DWORD low, High high) {
+    return (static_cast<LONGLONG>(high) << DwordBits) + low;
 }
 
 CDSObject* CDSFileStream::GetOwner() {
@@ -92,7 +100,7 @@ void CDSFileStream::Seek(LONGLONG offset, int origin) {
     case SeekFromCurrent: method = FILE_CURRENT; break;
     case SeekFromEnd:     method = FILE_END;     break;
     }
-    long high = HighPart(offset);
+    LONG high = HighPart(offset);
     if (SetFilePointer(handle, LowPart(offset), &high, method) == INVALID_SET_FILE_POINTER) {
         DWORD error = GetLastError();
         if (error)
@@ -118,18 +126,18 @@ LONGLONG CDSFileStream::GetSize() {
         if (error)
             CDSStreamException::Throw(SizeError, this, error);
     }
-    return (static_cast<LONGLONG>(high) << 32) + low;
+    return FileOffset(low, high);
 }
 
 LONGLONG CDSFileStream::TellPosition() {
-    long high = 0;
+    LONG high = 0;
     DWORD low = SetFilePointer(handle, 0, &high, FILE_CURRENT);
     if (low == INVALID_SET_FILE_POINTER) {
         DWORD error = GetLastError();
         if (error)
             CDSStreamException::Throw(SeekError, this, error);
     }
-    return (static_cast<LONGLONG>(high) << 32) + low;
+    return FileOffset(low, high);
 }
 
 void CDSFileStream::Flush() {
