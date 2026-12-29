@@ -1,6 +1,6 @@
 // Only in the disposable training game. Drive the local actor through the
 // normal pair creation path. Observe both endpoints before the arena draws.
-const at = va => Process.mainModule.base.add(va - 0x400000);
+const at = va => Process.mainModule.base.add(hooks ? hooks[va] : va - 0x400000);
 const rect = p => [0, 4, 8, 12].map(i => p.add(i).readS32());
 const bounds = p => rect(p.add(0x20));
 const face = new NativeFunction(at(0x4197b0), 'uint8', ['pointer', 'int', 'uint8'], 'thiscall');

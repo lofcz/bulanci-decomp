@@ -1,13 +1,16 @@
 """Run python3 tests/teleport/test.py with the tests/raster Wine/Frida setup.
 
 Compare an offline retail training run with the full VC8 endpoint constructor
-in a second temporary copy. This exercises ordinary travel, not EH or the
-standalone link. A passing replay confers no byte credit.
+in a second temporary copy. Pass --native path/to/bulanci.exe to compare
+the standalone game using its sibling .map file. A passing replay confers
+no byte credit.
 """
+import argparse
 import json
 import os
 from pathlib import Path
 import queue
+import struct
 import subprocess
 import sys
 import tempfile
@@ -41,6 +44,39 @@ def candidate(leaf):
     return image.replace(original, code)
 
 
+def native_hooks(image, map_file):
+    from native_registration import symbols
+    from eh.funcinfo import PEReader
+
+    locations = symbols(image, map_file)
+    names = {
+        0x4197b0: '?SetFacingTrack@CBulanek@@', 0x42cc80: '?SetPosition@CDSView@@',
+        0x41db00: '?TeleportTo@CBulanek@@', 0x4477df: '_srand',
+        0x424610: '?Draw@CGunMouse@@', 0x4280f0: '??0CPanel@@QAE@PAVCGame@@@Z',
+        0x417640: '?Render@CBulanek@@', 0x4208c0: '?TriggerPrimaryActionAndBroadcast@CBulanek@@',
+        0x419130: '?Render@CBitmap@@', 0x48245c: '??_7CTeleportPoint@@6BCDSObject@@@',
+        0x41fed0: '?OnFrameTime@CTeleportPoint@@', 0x429930: '?UnlockSurface@CDSBackBuffer@@',
+        0x42a550: '?HandleBlitResult@CDSApp@@',
+    }
+    hooks = {}
+    for va, prefix in names.items():
+        hooks[va], = (rva for name, rva in locations.items() if name.startswith(prefix))
+    # Each return-address filter must still follow a call to the expected method.
+    reader = PEReader(image)
+    base = struct.unpack_from('<I', image, struct.unpack_from('<I', image, 60)[0] + 52)[0]
+    for va, caller, offset, callee in (
+        (0x420114, '??0CGaming@@QAE@PAVCGame@@@Z', 0x184, 0x4477df),
+        (0x42bd0a, '?RenderFrame@CDSApp@@QAEXXZ', 0x10a, 0x429930),
+        (0x42bb60, '?FlushDirtyRects@CDSApp@@QAEXXZ', 0x80, 0x42a550),
+    ):
+        end = locations[caller] + offset
+        call = reader.read(base + end - 5, 5, code=True)
+        if call != struct.pack('<Bi', 0xe8, hooks[callee] - end):
+            raise ValueError(f'Unexpected call site in {caller}')
+        hooks[va] = end
+    return hooks
+
+
 def capture():
     import frida
 
@@ -49,7 +85,8 @@ def capture():
     pid = frida.spawn([str(work / 'bulanci.exe')], cwd=str(work))
     try:
         session = frida.attach(pid)
-        script = session.create_script((HERE / 'probe.js').read_text())
+        config = 'const hooks = ' + (work / 'hooks.json').read_text() + ';\n'
+        script = session.create_script(config + (HERE / 'probe.js').read_text())
         script.on('message', lambda msg, data: messages.put((msg, data)))
         script.load()
         frida.resume(pid)
@@ -107,16 +144,27 @@ def read_run(work):
 
 def main():
     sys.path.insert(0, str(ROOT / 'scripts'))
+    sys.path.insert(0, str(ROOT / 'scripts/frida'))
     import match_leaf as leaf
 
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--native', type=Path)
+    args = parser.parse_args()
+    if args.native:
+        game = args.native.read_bytes()
+        hooks = native_hooks(game, args.native.with_suffix('.map'))
+    else:
+        game, hooks = candidate(leaf), None
     runtime = Path(os.environ.get('BULANCI_FRIDA_HOME', Path.home() / '.local/share/bulanci-frida'))
     env = dict(os.environ, WINEDEBUG='-all', WINEPREFIX=str(runtime / 'wine'),
                LIBGL_ALWAYS_SOFTWARE='1')
     runs = []
-    for image in (leaf.reference_image(), candidate(leaf)):
+    for label, image, mapping in (('reference', leaf.reference_image(), None),
+                                  ('native' if hooks else 'replacement', game, hooks)):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
-            print('Starting', 'replacement' if runs else 'reference', flush=True)
+            print('Starting', label, flush=True)
+            (work / 'hooks.json').write_text(json.dumps(mapping))
             (work / 'bulanci.exe').write_bytes(image)
             subprocess.run(['flock', '-o', runtime / 'trace.lock', 'xvfb-run', '-a', '-s',
                             '-screen 0 1280x1024x16', 'bash', HERE / 'training.sh',
