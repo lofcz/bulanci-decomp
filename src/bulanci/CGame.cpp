@@ -303,7 +303,7 @@ void CGame::OpenNetworkSession() {
         LoadLocalPlayerBindings();
         sessionState = Configuring;
         ShowLobby();
-    } catch (...) {
+    } catch (CDSException*) {
         ResetForLobby();
         throw;
     }
@@ -1554,7 +1554,7 @@ void CGame::CGame_StartGame() {
             RemoveObserver(&counter);
             attached = false;
             app->DetachChild(&counter);
-        } catch (...) {
+        } catch (CDSException*) {
             if (counting)
                 Scheduler_SuspendSlot(2);
             if (observing)
@@ -1582,7 +1582,7 @@ void CGame::CGame_StartGame() {
                 Scheduler_SuspendSlot(7);
             keyboard->ReleaseObject();
             keyboard = 0;
-        } catch (...) {
+        } catch (CDSException*) {
             if (!Scheduler_IsSlotSuspended(6))
                 Scheduler_SuspendSlot(6);
             if (watchingArena)
@@ -1596,7 +1596,7 @@ void CGame::CGame_StartGame() {
             throw;
         }
         ResetForLobby();
-    } catch (...) {
+    } catch (CDSException*) {
         ResetForLobby();
         throw;
     }
@@ -1611,7 +1611,7 @@ void CGame::PickSession(GUID& session) {
     try {
         DoModalChild(&dialog, false);
         Scheduler_SuspendSlot(1);
-    } catch (...) {
+    } catch (CDSException*) {
         Scheduler_SuspendSlot(1);
         throw;
     }
@@ -1660,7 +1660,7 @@ void CGame::ShowLobby() {
         DoModalChild(&lobby, true);
         observing = false;
         RemoveObserver(&lobby);
-    } catch (...) {
+    } catch (CDSException*) {
         if (observing)
             RemoveObserver(&lobby);
         throw;

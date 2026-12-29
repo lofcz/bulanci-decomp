@@ -1434,7 +1434,7 @@ CGaming::CGaming(CGame* owner) {
         CDSView_AddChild(scorePanel, 0);
         for (uchar slot = 0; slot < game->PlayerCount(); ++slot)
             scorePanel->UpdatePlayerAmmoStrip(static_cast<CBulanek*>(CGaming_GetObjectAtSlotUnchecked(slot)));
-    } catch (...) {
+    } catch (CDSException*) {
         entityRoot->ReleaseObject();
         FreeDangerZones();
         throw;
