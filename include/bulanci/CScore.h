@@ -6,7 +6,7 @@
 class CScore {
 public:
 	// !DECL 0x0040abe0 BEGIN
-	/* 40ABE0 */ uint OnKeyPress(char param_1, char param_2);
+	/* 40ABE0 */ uchar OnKeyPress(char key, char modifiers);
 	// !DECL 0x0040abe0 END
 	// !DECL 0x0040bdd0 BEGIN
 	/* 40BDD0 */ uchar* GetClassIdentifier();
