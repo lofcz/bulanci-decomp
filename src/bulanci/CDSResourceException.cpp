@@ -15,7 +15,7 @@ ClassRegEntry DAT_004b7f14(10, &DAT_004b81c0, CDSResourceException::CreateObject
 /* 434350-434375 00025 */
 const wchar_t* CDSResourceException::FormatMessage(const wchar_t* format) {
     message.Format(format, resourceId);
-    return message.Data() ? message.Data() : *reinterpret_cast<wchar_t**>(&PTR_DAT_004afed0);
+    return message.c_str();
 }
 // !FUNC 0x00434350 END
 
