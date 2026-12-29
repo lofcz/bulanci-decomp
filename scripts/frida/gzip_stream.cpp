@@ -14,6 +14,7 @@ static void checkArchive(int archiveOffset) {
     CDSFileStream file(L"bulanci.exe", 0x11);
     file.Seek(archiveOffset, 0);
     CDSHeapBuffer decoded;
+    CDSStreamReference<CDSGZipStream> survivor;
     int size;
     {
         CDSGZipStream gzip(&file, false);
@@ -39,6 +40,7 @@ static void checkArchive(int archiveOffset) {
         copy->Seek(sizeof(sample), IDSStream::SeekFromEnd);
         copy->ReadBytes(sample, sizeof(sample));
         printf(" %u %d", adler32(1, sample, sizeof(sample)), int(copy->TellPosition()));
+        survivor = static_cast<CDSGZipStream*>(copy->Clone());
         gzip.Seek(0, IDSStream::SeekFromStart);
         decoded.allocate(size);
         gzip.ReadBytes(decoded.get(), size);
@@ -46,9 +48,21 @@ static void checkArchive(int archiveOffset) {
                int(file.TellPosition()) - archiveOffset);
     }
     printf(" %d\n", file.refCount);
+    file.Close();
     for (int i = 0; i < size; i += 32768)
         printf("%u ", adler32(1, decoded.get() + i, size - i < 32768 ? size - i : 32768));
     printf("\n");
+
+    // Both parent streams and the original file have closed. The clone
+    // still owns its file handle and a reference to the shared block index.
+    uchar sample[64];
+    printf("%d %d %d", survivor->refCount, int(survivor->TellPosition()), int(survivor->GetSize()));
+    survivor->Seek(65536 - 32, IDSStream::SeekFromCurrent);
+    survivor->ReadBytes(sample, sizeof(sample));
+    printf(" %u %d", adler32(1, sample, sizeof(sample)), int(survivor->TellPosition()));
+    survivor->Seek(-128, IDSStream::SeekFromCurrent);
+    survivor->ReadBytes(sample, sizeof(sample));
+    printf(" %u %d\n", adler32(1, sample, sizeof(sample)), int(survivor->TellPosition()));
 }
 
 static void checkWrite(const uchar* data, uint length) {

@@ -74,8 +74,11 @@ def expected(exe):
     size = len(data)
     read = [2, size, 0, 2, count, position, keys[0], keys[-1], 1, zlib.adler32(data[32752:32816]),
             32816, position, zlib.adler32(data[-64:]), size, zlib.adler32(data), size, index, 1]
+    clone = [1, 0, size, zlib.adler32(data[65504:65568]), 65568,
+             zlib.adler32(data[65440:65504]), 65504]
     checks = [("embedded GZIP archive", None, read),
-              ("embedded GZIP blocks", None, list(map(zlib.adler32, blocks)))]
+              ("embedded GZIP blocks", None, list(map(zlib.adler32, blocks))),
+              ("GZIP clone after parent release", None, clone)]
     data = sample()
     for length in write_lengths():
         payload = data[:length]
@@ -143,6 +146,7 @@ function gzipChecks(archiveOffset, writeLengths) {
         seek(other, int64(64), 2);
         read(other, sample, 64);
         trace.push(adler(1, sample, 64), tell(other).toNumber());
+        const survivor = clone(copy.add(20));
         seek(reader, int64(0), 0);
         const decoded = Memory.alloc(length);
         read(reader, decoded, length);
@@ -155,7 +159,16 @@ function gzipChecks(archiveOffset, writeLengths) {
         dispose(gzip);
         trace.push(file.add(8).readS32());
         release(file);
-        return [trace, blocks];
+        const last = survivor.add(12);
+        const independent = [survivor.add(8).readS32(), tell(last).toNumber(), size(last).toNumber()];
+        seek(last, int64(65536 - 32), 1);
+        read(last, sample, 64);
+        independent.push(adler(1, sample, 64), tell(last).toNumber());
+        seek(last, int64(-128), 1);
+        read(last, sample, 64);
+        independent.push(adler(1, sample, 64), tell(last).toNumber());
+        release(survivor);
+        return [trace, blocks, independent];
     }
     function writeArchive(data, length) {
         const memory = Memory.alloc(0x2c);
