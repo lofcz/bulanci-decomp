@@ -24,3 +24,14 @@ symbol offsets and three frame dispatch pointers from decoder entry points.
 All 75,808 bytes are checked, including the relocated pointers. Inter-object
 alignment, unlinked stream strings and the Layer II switch in executable
 code are outside these sections.
+
+## Decode a generated bitstream
+
+Run `python -B tests/libmad/decode.py` to compile all eight portable VC8
+library sources and decode 160 generated stereo Layer II noise frames at
+44.1 kHz. The test converts the planar Q28 result to signed 16-bit stereo
+and checks its digest against the original MPX decoder's ReadPCM output
+for the same input with eight guard bytes. The reference read used 80
+requests of 9,216 bytes. Only temporary files hold the generated samples.
+This test covers the library through synthesis. It does not link the game
+or exercise the engine's stream and queue classes.
