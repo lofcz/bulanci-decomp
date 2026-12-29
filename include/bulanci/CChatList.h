@@ -3,7 +3,7 @@
 
 #include "CListBox.h"
 
-class CChatList : public CListBox::CListBox {
+class CChatList : public CListBox {
     CGame* game;
     CChatList() {}
 public:

@@ -35,7 +35,7 @@ void CSessionList::CDSApp_BroadcastSyntheticEventToChildren(ushort event, uint s
 CSessionList::CSessionList() : CWindow(ViewRect(0, 0, 335, 244), true) {
     statusText = new CStaticText(CDSImage::Point(20, 20), PTR_PTR_004afbbc[32], 2, 0x100ae);
     CDSView_AddChild(statusText, 0);
-    listBox = new CListBox::CListBox(ViewRect(20, 50, 315, 180), 280, 0);
+    listBox = new CListBox(ViewRect(20, 50, 315, 180), 280, 0);
     CDSView_AddChild(listBox, 0);
 
     defaultButton = new CButton(CDSImage::Point(83, 200), PTR_PTR_004afbbc[33], 0x8002, true, 20, 0);

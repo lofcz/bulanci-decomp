@@ -6,8 +6,6 @@
 #include "ViewRect.h"
 #include "CStaticText.h"
 
-namespace CListBox {
-
 class CListBox : public CListViewer {
 protected:
     CStaticText::FontReference font;
@@ -43,6 +41,5 @@ public:
 };
 
 STATIC_ASSERT(sizeof(CListBox) == 0xe4);
-} // namespace CListBox
 
 #endif

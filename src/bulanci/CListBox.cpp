@@ -4,7 +4,7 @@
 
 // !FUNC 0x00405fc0 BEGIN
 /* 405FC0-40604D 0008D */
-void CListBox::CListBox::RenderItem(const RECT& bounds, const CItemInfo* entry) {
+void CListBox::RenderItem(const RECT& bounds, const CItemInfo* entry) {
     const CListBoxItem* item = static_cast<const CListBoxItem*>(entry);
     if (!(item->Flags() & 1))
         style.color = 0x858585;
@@ -21,12 +21,12 @@ void CListBox::CListBox::RenderItem(const RECT& bounds, const CItemInfo* entry) 
 
 // !FUNC 0x00408200 BEGIN
 /* 408200-408283 00083 */
-CListBox::CListBox::~CListBox() {}
+CListBox::~CListBox() {}
 // !FUNC 0x00408200 END
 
 // !FUNC 0x00408290 BEGIN
 /* 408290-408296 00006 */
-char** CListBox::CListBox::GetObjectClassTable() {
+char** CListBox::GetObjectClassTable() {
     return reinterpret_cast<char**>(&DAT_004b33e0);
 }
 // !FUNC 0x00408290 END
@@ -53,7 +53,7 @@ char** CListBox::CListBox::GetObjectClassTable() {
 
 // !FUNC 0x00408df0 BEGIN
 /* 408DF0-408E93 000A3 */
-CListBox::CListBox* CListBox::CListBox::Create() {
+CListBox* CListBox::Create() {
     return new CListBox;
 }
 // !FUNC 0x00408df0 END
@@ -61,7 +61,7 @@ CListBox::CListBox* CListBox::CListBox::Create() {
 
 
 // !FUNC 0x00408cc0 BEGIN
-CListBox::CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
+CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
     : CListViewer(bounds, CDSImage::Point(itemWidth, 15), layoutFlags) {
     CDSRegisteredObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x100af, 0);
     if (font.value)

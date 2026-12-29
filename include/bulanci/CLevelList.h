@@ -4,7 +4,7 @@
 #include "CListBox.h"
 #include "CBulanci.h"
 
-class CLevelList : public CListBox::CListBox {
+class CLevelList : public CListBox {
 public:
     int SelectionCount() const { return selected.size; }
     CBulanciConfigStore::Level* SelectedLevel() const {
