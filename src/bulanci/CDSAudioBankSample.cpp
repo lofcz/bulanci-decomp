@@ -42,7 +42,7 @@ void CDSAudioBankSample::Read(void** handle, void* output, uint size) {
         if (chunk > size)
             chunk = size;
         if (chunk) {
-            memcpy(destination, buffer.samples + offset, chunk);
+            memcpy(destination, buffer.get() + offset, chunk);
             destination += chunk;
             offset += chunk;
             size -= chunk;
@@ -92,8 +92,8 @@ CDSAudioBankSample::CDSAudioBankSample(IDSAudioSource* source, void** cursor, ui
     format = source->format;
     format.length = bytes;
     if (currentSound->HasAudioDevice())
-        buffer.Allocate(bytes);
-    source->Read(cursor, buffer.samples, bytes);
+        buffer.allocate(bytes);
+    source->Read(cursor, buffer.get(), bytes);
 }
 // !FUNC 0x00429530 END
 

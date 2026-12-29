@@ -2,27 +2,12 @@
 #define _C_D_S_AUDIO_BANK_SAMPLE
 
 #include "CDSWav.h"
-#include "CDSAllocator.h"
+#include "CDSHeapBuffer.h"
 #include "_Globals.h"
 
 #include "CDSDSPtr.h"
-class SampleBuffer {
-public:
-    uchar* samples;
-    SampleBuffer() : samples(0) {}
-    void Reset() {
-        if (samples)
-            DAT_004b7c94.Free(samples);
-    }
-    ~SampleBuffer() { Reset(); }
-    void Allocate(uint bytes) {
-        Reset();
-        samples = 0;
-        samples = static_cast<uchar*>(DAT_004b7c94.Allocate(bytes));
-    }
-};
 class CDSAudioBankSample : public CDSObject, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
-    SampleBuffer buffer;
+    CDSHeapBuffer buffer;
     CDSAudioBankSample() {}
 public:
     void ReleaseObject() { ReleaseRef(); }
