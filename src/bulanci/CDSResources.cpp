@@ -125,7 +125,7 @@ CDSObject* CDSStreamStorage::LoadEntry(CDSStrmResInfo* info, IDSStorage* storage
         savedPosition = source->TellPosition();
     source->Seek(info->GetStreamOffset() + dataOffset, IDSStream::SeekFromStart);
     uint classId;
-    source->ReadBytes(&classId, sizeof(classId));
+    source->ReadValue(classId);
     if (classId != info->GetClassId())
         CDSSimpleException::Throw(CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
     CDSObject* resource = info->LoadResource(
@@ -161,14 +161,14 @@ void* CDSStrmResInfo::CreateObject() {
 
 void CDSStrmResInfo::Serialize(IDSStream* stream) {
     CDSResInfo::Serialize(stream);
-    stream->WriteBytes(&streamOffset, sizeof(streamOffset));
-    stream->WriteBytes(&payloadSize, sizeof(payloadSize));
+    stream->WriteValue(streamOffset);
+    stream->WriteValue(payloadSize);
 }
 
 void CDSStrmResInfo::Deserialize(IDSStream* stream) {
     CDSResInfo::Deserialize(stream);
-    stream->ReadBytes(&streamOffset, sizeof(streamOffset));
-    stream->ReadBytes(&payloadSize, sizeof(payloadSize));
+    stream->ReadValue(streamOffset);
+    stream->ReadValue(payloadSize);
 }
 
 CDSClassRegistry* IDSResource::GetInterfaceTypeInfo() {
@@ -205,13 +205,13 @@ void* CDSResInfo::CreateObject() {
 }
 
 void CDSResInfo::Serialize(IDSStream* stream) {
-    stream->WriteBytes(&resourceId, sizeof(resourceId));
-    stream->WriteBytes(&classId, sizeof(classId));
+    stream->WriteValue(resourceId);
+    stream->WriteValue(classId);
 }
 
 void CDSResInfo::Deserialize(IDSStream* stream) {
-    stream->ReadBytes(&resourceId, sizeof(resourceId));
-    stream->ReadBytes(&classId, sizeof(classId));
+    stream->ReadValue(resourceId);
+    stream->ReadValue(classId);
 }
 
 CDSObject* CDSResInfo::RetainResource() {
@@ -265,7 +265,7 @@ void CDSResourceSign::Serialize(IDSStream* stream) {
     date.Write(stream);
     content.Write(stream);
     copyright.Write(stream);
-    stream->WriteBytes(&signatureFlags, sizeof(signatureFlags));
+    stream->WriteValue(signatureFlags);
 }
 
 void CDSResourceSign::Deserialize(IDSStream* stream) {
@@ -275,5 +275,5 @@ void CDSResourceSign::Deserialize(IDSStream* stream) {
     CDate flagsIntroduced;
     flagsIntroduced.SetDate(2002, 3, 13);
     if (date.Packed() >= flagsIntroduced.Packed())
-        stream->ReadBytes(&signatureFlags, sizeof(signatureFlags));
+        stream->ReadValue(signatureFlags);
 }

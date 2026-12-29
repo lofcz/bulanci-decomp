@@ -43,7 +43,7 @@ void CDSDsmFile::Read(Handle& handle, void* buffer, uint size) {
                 source->Seek(streamStart + HeaderSize, IDSStream::SeekFromStart);
             }
             int frameSize;
-            source->ReadBytes(&frameSize, sizeof(frameSize));
+            source->ReadValue(frameSize);
             cursor->offset += sizeof(frameSize) + frameSize;
             cursor->videoFrames.Lock();
             try {
@@ -55,7 +55,7 @@ void CDSDsmFile::Read(Handle& handle, void* buffer, uint size) {
                 throw;
             }
             ++cursor->pendingFrames;
-            source->ReadBytes(&cursor->audioRemaining, sizeof(cursor->audioRemaining));
+            source->ReadValue(cursor->audioRemaining);
             cursor->offset += sizeof(cursor->audioRemaining);
         }
     }
@@ -97,9 +97,9 @@ void CDSDsmFile::Deserialize(IDSStream* stream) {
     stream->AddRef();
     source.Reset(stream);
     streamStart = source->TellPosition();
-    source->ReadBytes(&streamSize, sizeof(streamSize));
+    source->ReadValue(streamSize);
     source->ReadBytes(&dimensions, VideoHeaderSize);
-    source->ReadBytes(&this->IDSAudioSource::format, sizeof(IDSAudioSource::Format));
+    source->ReadValue(IDSAudioSource::format);
 }
 
 void CDSDsmFile::ReleaseHandle(Cursor* cursor, uchar user) {

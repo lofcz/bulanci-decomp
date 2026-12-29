@@ -300,7 +300,7 @@ void CDSFlxFile::Deserialize(IDSStream* source) {
     stream.Reset(source);
 
     FlxHeader header;
-    stream->ReadBytes(&header, sizeof(header));
+    stream->ReadValue(header);
     frameDataStart = stream->TellPosition();
     dimensions.x = header.dimensions.x;
     dimensions.y = header.dimensions.y;
@@ -332,7 +332,7 @@ void CDSFlxFile::DecodeFrame(CursorHandle& cursor, IDSImage* image) {
     if (stream) {
         stream->Seek(frameDataStart + cursor, IDSStream::SeekFromStart);
         uint size;
-        stream->ReadBytes(&size, sizeof(size));
+        stream->ReadValue(size);
         if (!frameData.get())
             frameData.allocate(maxFrameSize);
         frame = FlxFrame::At(frameData);

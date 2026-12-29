@@ -17,15 +17,15 @@ void* __cdecl CDSMpxStream::CreateObject() {
 }
 
 void CDSMpxStream::Serialize(IDSStream* stream) {
-    stream->WriteBytes(&encodedBytes, sizeof(encodedBytes));
-    stream->WriteBytes(&format, sizeof(format));
+    stream->WriteValue(encodedBytes);
+    stream->WriteValue(format);
     source->Seek(dataOffset, IDSStream::SeekFromStart);
     stream->CopyBulk64(source, encodedBytes);
 }
 
 void CDSMpxStream::Deserialize(IDSStream* stream) {
-    stream->ReadBytes(&encodedBytes, sizeof(encodedBytes));
-    stream->ReadBytes(&format, sizeof(format));
+    stream->ReadValue(encodedBytes);
+    stream->ReadValue(format);
     dataOffset = stream->TellPosition();
     stream->AddRef();
     source.Reset(stream);

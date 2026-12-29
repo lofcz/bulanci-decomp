@@ -51,8 +51,8 @@ int CDSCollection::Insert(void* item, int index) {
 }
 
 void CDSCollection::Serialize(IDSStream* stream) {
-    stream->WriteBytes(&count, sizeof(count));
-    stream->WriteBytes(&growth, sizeof(growth));
+    stream->WriteValue(count);
+    stream->WriteValue(growth);
     for (int i = 0; i < count; ++i)
         stream->WriteObject(static_cast<CDSObject*>(items[i]));
 }
@@ -64,8 +64,8 @@ CDSCollection::~CDSCollection() {
 void CDSCollection::Deserialize(IDSStream* stream) {
     Resize(0, true);
     int size;
-    stream->ReadBytes(&size, sizeof(size));
-    stream->ReadBytes(&growth, sizeof(growth));
+    stream->ReadValue(size);
+    stream->ReadValue(growth);
     try {
         Resize(size, true);
         int remaining = size;

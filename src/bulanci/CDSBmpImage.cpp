@@ -40,13 +40,13 @@ void CDSBmpImage::ReleaseObject() {
 void CDSBmpImage::Deserialize(IDSStream* stream) {
     const LONGLONG start = stream->TellPosition();
     BITMAPFILEHEADER file;
-    stream->ReadBytes(&file, sizeof(file));
+    stream->ReadValue(file);
     if (file.bfType != BitmapSignature)
         CDSSimpleException::Throw(CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
 
     BITMAPINFO bitmap;
     BITMAPINFOHEADER& info = bitmap.bmiHeader;
-    stream->ReadBytes(&info, sizeof(info));
+    stream->ReadValue(info);
     if (info.biCompression != BI_RGB)
         CDSSimpleException::Throw(CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
 
@@ -146,8 +146,8 @@ void CDSBmpImage::Serialize(IDSStream* stream) {
     file.bfSize = sizeof(file) + dibSize;
     file.bfReserved1 = file.bfReserved2 = 0;
     file.bfOffBits = sizeof(file) + info.biSize + colors * sizeof(RGBQUAD);
-    stream->WriteBytes(&file, sizeof(file));
-    stream->WriteBytes(&info, sizeof(info));
+    stream->WriteValue(file);
+    stream->WriteValue(info);
     if (HasPalette())
         stream->WriteBytes(GetPaletteEntries(), colors * sizeof(RGBQUAD));
 

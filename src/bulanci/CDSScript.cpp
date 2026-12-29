@@ -55,9 +55,9 @@ void CDSScript::InstallOpcodeTable(int first, Opcode* table, int count) {
 void CDSScript::Serialize(IDSStream*) {}
 
 void CDSScript::Deserialize(IDSStream* stream) {
-    stream->ReadBytes(&bytecodeSize, sizeof(bytecodeSize));
-    stream->ReadBytes(&exportCount, sizeof(exportCount));
-    stream->ReadBytes(&globalCount, sizeof(globalCount));
+    stream->ReadValue(bytecodeSize);
+    stream->ReadValue(exportCount);
+    stream->ReadValue(globalCount);
     bytecode.allocate(bytecodeSize);
     if (exportCount)
         exports = static_cast<uint*>(dsAllocator.Allocate(exportCount * sizeof(uint)));

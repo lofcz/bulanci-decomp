@@ -60,15 +60,15 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
     CDSReference<IDSAudioSource> source;
     try {
         uint sourceKey;
-        stream->ReadBytes(&sourceKey, sizeof(sourceKey));
+        stream->ReadValue(sourceKey);
         IDSStorage* storage = info ? info->owner : 0;
         CDSObject* resource = storage->GetResource(sourceKey, 0);
         source.Attach(resource, IDSAudioSource::interfaceInfo);
 
         uint skipBytes;
         int sampleCount;
-        stream->ReadBytes(&skipBytes, sizeof(skipBytes));
-        stream->ReadBytes(&sampleCount, sizeof(sampleCount));
+        stream->ReadValue(skipBytes);
+        stream->ReadValue(sampleCount);
         LONGLONG sampleTable = stream->TellPosition();
         samples.Resize(sampleCount);
         for (int i = 0; i < sampleCount; ++i)
@@ -83,7 +83,7 @@ void CDSAudioBank::Deserialize(IDSStream* stream) {
         stream->Seek(sampleTable, IDSStream::SeekFromStart);
         for (int i = 0; i < sampleCount; ++i) {
             uint sampleBytes;
-            stream->ReadBytes(&sampleBytes, sizeof(sampleBytes));
+            stream->ReadValue(sampleBytes);
             sampleBytes = source->format.sampleRate * sampleBytes / BankSampleRate;
             LONGLONG nextEntry = stream->TellPosition();
             IDSAudioSource* sample = new CDSAudioBankSample(source, reader.cursor, sampleBytes);

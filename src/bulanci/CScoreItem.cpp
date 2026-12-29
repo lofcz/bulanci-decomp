@@ -8,14 +8,14 @@ ClassRegEntry CScoreItem::classInfo(ClassId, &CDSChained::classInfo, CreateObjec
 
 void CScoreItem::Deserialize(IDSStream* stream) {
     name.Read(stream);
-    stream->ReadBytes(&kills, sizeof(kills));
-    stream->ReadBytes(&deaths, sizeof(deaths));
+    stream->ReadValue(kills);
+    stream->ReadValue(deaths);
 }
 
 void CScoreItem::Serialize(IDSStream* stream) {
     name.Write(stream);
-    stream->WriteBytes(&kills, sizeof(kills));
-    stream->WriteBytes(&deaths, sizeof(deaths));
+    stream->WriteValue(kills);
+    stream->WriteValue(deaths);
 }
 
 ClassRegEntry* CScoreItem::GetObjectClassTable() {

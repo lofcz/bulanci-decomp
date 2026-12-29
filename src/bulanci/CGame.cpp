@@ -1066,8 +1066,8 @@ void CGame::DrainRecordedNetMessages() {
         while (HasBufferedMessages()) {
             DPID sender;
             DWORD length;
-            bufferedMessages.ReadBytes(&sender, sizeof(sender));
-            bufferedMessages.ReadBytes(&length, sizeof(length));
+            bufferedMessages.ReadValue(sender);
+            bufferedMessages.ReadValue(length);
             bufferedMessages.ReadBytes(receiveBuffer.get(), length);
             ProcessNetworkMessage(sender, receiveBuffer.get(), length);
         }
@@ -1402,8 +1402,8 @@ void CGame::OnTimer(uint index) {
                     if (bufferingMessages && sender != DPID_SYSMSG) {
                         NetCommand command = static_cast<NetCommand>(receiveBuffer.front());
                         if (command >= NetEquipWeapon && command <= NetPickup) {
-                            bufferedMessages.WriteBytes(&sender, sizeof(sender));
-                            bufferedMessages.WriteBytes(&length, sizeof(length));
+                            bufferedMessages.WriteValue(sender);
+                            bufferedMessages.WriteValue(length);
                             bufferedMessages.WriteBytes(receiveBuffer.get(), length);
                             retry = false;
                             break;

@@ -86,11 +86,11 @@ CDSChain::~CDSChain() {
 void CDSChain::Deserialize(IDSStream* stream) {
     ClearChildren();
     int remaining;
-    stream->ReadBytes(&remaining, sizeof(remaining));
+    stream->ReadValue(remaining);
     try {
         while (remaining--) {
             uint classId;
-            stream->ReadBytes(&classId, sizeof(classId));
+            stream->ReadValue(classId);
             CDSChained* node = static_cast<CDSChained*>(ClassRegEntry::InitializeByClassId(classId));
             node->Deserialize(stream);
             Append(node);
@@ -102,10 +102,10 @@ void CDSChain::Deserialize(IDSStream* stream) {
 }
 
 void CDSChain::Serialize(IDSStream* stream) {
-    stream->WriteBytes(&count, sizeof(count));
+    stream->WriteValue(count);
     for (CDSChained* node = GetFirst(); node; node = GetNext(node)) {
         uint classId = node->GetObjectClassTable()->id;
-        stream->WriteBytes(&classId, sizeof(classId));
+        stream->WriteValue(classId);
         node->Serialize(stream);
     }
 }

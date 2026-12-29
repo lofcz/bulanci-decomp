@@ -9,11 +9,11 @@ bool CDate::IsLeapYear(int year) {
 }
 
 void CDate::Read(IDSStream* stream) {
-    stream->ReadBytes(&packedDate, sizeof(packedDate));
+    stream->ReadValue(packedDate);
 }
 
 void CDate::Write(IDSStream* stream) const {
-    stream->WriteBytes(&packedDate, sizeof(packedDate));
+    stream->WriteValue(packedDate);
 }
 
 void CDate::SetDate(int year, int month, int day) {

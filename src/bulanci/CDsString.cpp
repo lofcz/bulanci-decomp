@@ -90,14 +90,14 @@ int CDsString::Compare(const CDsString& other) const {
 
 void CDsString::Write(IDSStream* stream) const {
     int length = Length();
-    stream->WriteBytes(&length, sizeof(length));
+    stream->WriteValue(length);
     if (length)
         stream->WriteBytes(data, length * sizeof(wchar_t));
 }
 
 CDsString& CDsString::Read(IDSStream* stream) {
     int length;
-    stream->ReadBytes(&length, sizeof(length));
+    stream->ReadValue(length);
     if (!length)
         return Clear();
     if (CanReuse(length)) {
@@ -282,7 +282,7 @@ CDsString& CDsString::SetPath(const wchar_t* directory, const wchar_t* name) {
 
 CDsString& CDsString::ReadNarrow(IDSStream* stream) {
     uint length;
-    stream->ReadBytes(&length, sizeof(length));
+    stream->ReadValue(length);
     if (!length)
         return Clear();
 
@@ -295,7 +295,7 @@ CDsString& CDsString::ReadNarrow(IDSStream* stream) {
 
 void CDsString::WriteNarrow(IDSStream* stream) const {
     uint length = Length();
-    stream->WriteBytes(&length, sizeof(length));
+    stream->WriteValue(length);
     if (length)
         stream->WriteBytes(CDsNarrowConversion(c_str()).text, length);
 }

@@ -1096,7 +1096,7 @@ void CGaming::LoadLevelMusic() {
         IDSAudioSource::Handle handle;
         try {
             CDSStreamRef file(path.OpenFile(IDSStream::Write | IDSStream::Truncate));
-            file->WriteBytes(&source->format, sizeof(source->format));
+            file->WriteValue(source->format);
             uint remaining = source->format.byteLength;
             handle = source->Open();
             opened = true;

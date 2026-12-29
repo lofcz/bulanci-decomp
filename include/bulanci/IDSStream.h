@@ -44,6 +44,12 @@ public:
     virtual CDsString GetStreamName() = 0;
     virtual void Close() = 0;
 
+    template<class T>
+    void ReadValue(T& value) { ReadBytes(&value, sizeof(value)); }
+
+    template<class T>
+    void WriteValue(const T& value) { WriteBytes(&value, sizeof(value)); }
+
     void WriteString(CDsString text);
     void WriteLine(CDsString line, const wchar_t* separator);
     CDSObject* ReadObject();

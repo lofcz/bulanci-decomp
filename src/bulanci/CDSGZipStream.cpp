@@ -214,16 +214,16 @@ void CDSGZipStream::FinishStream() {
         WriteBuffer();
         LONGLONG indexOffset = blockTable->offsets[blockIndex];
         backingStream->Seek(baseOffset + sizeof(Signature), SeekFromStart);
-        backingStream->WriteBytes(&indexOffset, sizeof(indexOffset));
+        backingStream->WriteValue(indexOffset);
         backingStream->Seek(baseOffset + indexOffset, SeekFromStart);
 
-        backingStream->WriteBytes(&blockTable->uncompressedSize, sizeof(blockTable->uncompressedSize));
+        backingStream->WriteValue(blockTable->uncompressedSize);
         uint indexSize = (blockIndex + 1) * sizeof(LONGLONG);
         uint compressedSize = indexSize * 2 + CompressionOverhead;
         CDSHeapBuffer index(compressedSize);
         if (Compress(index.get(), blockTable->offsets, &compressedSize, indexSize) != Z_OK)
             CDSStreamException::Throw(WriteError, this);
-        backingStream->WriteBytes(&compressedSize, sizeof(compressedSize));
+        backingStream->WriteValue(compressedSize);
         backingStream->WriteBytes(index.get(), compressedSize);
     }
     blockTable.Clear();
@@ -255,25 +255,25 @@ void CDSGZipStream::Open(IDSStream* source, bool writing) {
     if (writing) {
         blockIndex = 0;
         uint magic = Signature;
-        source->WriteBytes(&magic, sizeof(magic));
+        source->WriteValue(magic);
         LONGLONG indexOffset = 0;
-        source->WriteBytes(&indexOffset, sizeof(indexOffset));
+        source->WriteValue(indexOffset);
         blockTable->offsets = static_cast<LONGLONG*>(dsAllocator.Allocate(OffsetCapacity * sizeof(LONGLONG)));
         blockTable->offsets[0] = sizeof(magic) + sizeof(indexOffset);
         blockTable->offsetCount = 1;
         blockTable->uncompressedSize = 0;
     } else {
         uint magic;
-        source->ReadBytes(&magic, sizeof(magic));
+        source->ReadValue(magic);
         if (magic != Signature)
             CDSStreamException::Throw(OpenError, this);
         LONGLONG indexOffset;
-        source->ReadBytes(&indexOffset, sizeof(indexOffset));
+        source->ReadValue(indexOffset);
         source->Seek(baseOffset + indexOffset, SeekFromStart);
-        source->ReadBytes(&blockTable->uncompressedSize, sizeof(blockTable->uncompressedSize));
+        source->ReadValue(blockTable->uncompressedSize);
         uint blocks = static_cast<uint>((blockTable->uncompressedSize + BlockSize - 1) / BlockSize);
         blockTable->offsetCount = blocks + 2;
-        backingStream->ReadBytes(&compressedSize, sizeof(compressedSize));
+        backingStream->ReadValue(compressedSize);
         CDSHeapBuffer index(compressedSize + BufferPadding);
         backingStream->ReadBytes(index.get(), compressedSize);
         indexSize = blockTable->offsetCount * sizeof(LONGLONG);

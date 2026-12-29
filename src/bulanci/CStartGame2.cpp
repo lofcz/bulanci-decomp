@@ -1,3 +1,4 @@
+#include "CGame.h"
 #include "CStartDialogs.h"
 #include "DialogLayout.h"
 #include "GameResource.h"
@@ -12,7 +13,6 @@
 #include "CButton.h"
 #include "CEdit.h"
 #include "CStaticText.h"
-#include "CGame.h"
 #include "CMsgDialog.h"
 #include "CDSClassRegistry.h"
 #include "CDSStaticTexts.h"

@@ -569,13 +569,13 @@ void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT*
 
 void CDSImage::Serialize(IDSStream* stream) {
     const bool hasMask = mask.get() != NULL;
-    stream->WriteBytes(&dimensions, sizeof(dimensions));
-    stream->WriteBytes(&format, sizeof(format));
-    stream->WriteBytes(&stride, sizeof(stride));
-    stream->WriteBytes(&colorKey, sizeof(colorKey));
-    stream->WriteBytes(&opacity, sizeof(opacity));
-    stream->WriteBytes(&colorCount, sizeof(colorCount));
-    stream->WriteBytes(&hasMask, sizeof(hasMask));
+    stream->WriteValue(dimensions);
+    stream->WriteValue(format);
+    stream->WriteValue(stride);
+    stream->WriteValue(colorKey);
+    stream->WriteValue(opacity);
+    stream->WriteValue(colorCount);
+    stream->WriteValue(hasMask);
     stream->WriteBytes(pixels.get(), ComputeBufferSize());
     if (hasMask)
         stream->WriteBytes(mask.get(), GetMaskSize());
@@ -668,13 +668,13 @@ void IDSImage::NotifySubscribersOnTrackSwitch(IDSImage* replacement) {
 void CDSImage::Deserialize(IDSStream* stream) {
     FreeBuffers();
     bool hasMask;
-    stream->ReadBytes(&dimensions, sizeof(dimensions));
-    stream->ReadBytes(&format, sizeof(format));
-    stream->ReadBytes(&stride, sizeof(stride));
-    stream->ReadBytes(&colorKey, sizeof(colorKey));
-    stream->ReadBytes(&opacity, sizeof(opacity));
-    stream->ReadBytes(&colorCount, sizeof(colorCount));
-    stream->ReadBytes(&hasMask, sizeof(hasMask));
+    stream->ReadValue(dimensions);
+    stream->ReadValue(format);
+    stream->ReadValue(stride);
+    stream->ReadValue(colorKey);
+    stream->ReadValue(opacity);
+    stream->ReadValue(colorCount);
+    stream->ReadValue(hasMask);
 
     ResetClip();
     pixels.allocate(ComputeAllocationSize());

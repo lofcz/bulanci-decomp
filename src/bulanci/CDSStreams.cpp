@@ -50,7 +50,7 @@ void IDSStream::WriteLine(CDsString line, const wchar_t* separator) {
 
 CDSObject* IDSStream::ReadObject() {
     uint classId;
-    ReadBytes(&classId, sizeof(classId));
+    ReadValue(classId);
     if (!classId)
         return 0;
     CDSObject* object = static_cast<CDSObject*>(ClassRegEntry::InitializeByClassId(classId));
@@ -67,12 +67,12 @@ CDSObject* IDSStream::ReadObject() {
 void IDSStream::WriteObject(CDSObject* object) {
     if (!object) {
         uint classId = 0;
-        WriteBytes(&classId, sizeof(classId));
+        WriteValue(classId);
         return;
     }
     IDSStreamable* streamable = object->CheckedCast<IDSStreamable>();
     uint classId = object->GetObjectClassTable()->id;
-    WriteBytes(&classId, sizeof(classId));
+    WriteValue(classId);
     streamable->Serialize(this);
 }
 
