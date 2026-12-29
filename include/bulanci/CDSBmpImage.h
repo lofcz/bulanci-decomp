@@ -5,9 +5,14 @@
 
 class CDSBmpImage {
 public:
-	// !DECL 0x00425130 BEGIN
-	/* 425130 */ uchar CDSBmpImage_AllocRowScratch(uchar* param_1);
-	// !DECL 0x00425130 END
+	struct RowScratch {
+		uchar* data;
+		// !DECL 0x00425130 BEGIN
+		/* 425130 */ void Allocate(size_t size);
+		// !DECL 0x00425130 END
+	};
+
+	~CDSBmpImage();
 	// !DECL 0x00432290 BEGIN
 	/* 432290 */ uchar* CDSBmpImage_GetClassData();
 	// !DECL 0x00432290 END
@@ -27,7 +32,7 @@ public:
 	/* 432330 */ void* CDSBmpImage_ctor(int* param_1, int param_2, char param_3);
 	// !DECL 0x00432330 END
 	// !DECL 0x00432700 BEGIN
-	/* 432700 */ void* CDSBmpImage_scalar_deleting_dtor(uchar param_1);
+	/* 432700 */ CDSBmpImage* Destroy(uint flags);
 	// !DECL 0x00432700 END
 };
 

@@ -25,6 +25,12 @@ uint* CDSRegKeyException::CDSRegKeyException_AllocDefault() { STUB_BODY(); retur
 
 // !FUNC 0x00438140 BEGIN
 /* 438140-43815E 0001E */
-void* CDSRegKeyException::CDSRegKeyException_DtorScalar(uchar param_1) { STUB_BODY(); return 0; }
+// Q14: Explicit scalar deleting destructor.
+void* CDSRegKeyException::CDSRegKeyException_DtorScalar(uint flags) {
+    this->~CDSRegKeyException();
+    if (flags & 1)
+        ::operator delete(this);
+    return this;
+}
 // !FUNC 0x00438140 END
 

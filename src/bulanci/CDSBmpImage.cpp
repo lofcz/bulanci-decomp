@@ -1,8 +1,15 @@
 #include "CDSBmpImage.h"
+#include "_Globals.h"
 
 // !FUNC 0x00425130 BEGIN
 /* 425130-42515F 0002F */
-uchar CDSBmpImage::CDSBmpImage_AllocRowScratch(uchar* param_1) { STUB_BODY(); return 0; }
+void CDSBmpImage::RowScratch::Allocate(size_t size) {
+    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
+    if (data)
+        allocator->Runtime_Free(data);
+    data = 0;
+    data = static_cast<uchar*>(allocator->Runtime_MallocOrThrow(size));
+}
 // !FUNC 0x00425130 END
 
 
@@ -41,7 +48,13 @@ void* CDSBmpImage::CDSBmpImage_ctor(int* param_1, int param_2, char param_3) { S
 
 // !FUNC 0x00432700 BEGIN
 /* 432700-43271E 0001E */
-void* CDSBmpImage::CDSBmpImage_scalar_deleting_dtor(uchar param_1) { STUB_BODY(); return 0; }
+// Q14: Explicit scalar deleting destructor.
+CDSBmpImage* CDSBmpImage::Destroy(uint flags) {
+    this->~CDSBmpImage();
+    if (flags & 1)
+        ::operator delete(this);
+    return this;
+}
 // !FUNC 0x00432700 END
 
 

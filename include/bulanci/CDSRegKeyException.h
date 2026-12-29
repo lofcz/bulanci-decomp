@@ -5,6 +5,7 @@
 
 class CDSRegKeyException {
 public:
+	~CDSRegKeyException();
 	// !DECL 0x00437b20 BEGIN
 	/* 437B20 */ uchar* CDSRegKeyException_GetClassTable();
 	// !DECL 0x00437b20 END
@@ -18,7 +19,7 @@ public:
 	/* 4380C0 */ uint* CDSRegKeyException_AllocDefault();
 	// !DECL 0x004380c0 END
 	// !DECL 0x00438140 BEGIN
-	/* 438140 */ void* CDSRegKeyException_DtorScalar(uchar param_1);
+	/* 438140 */ void* CDSRegKeyException_DtorScalar(uint flags);
 	// !DECL 0x00438140 END
 };
 
