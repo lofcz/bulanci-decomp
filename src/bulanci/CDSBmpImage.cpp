@@ -42,15 +42,13 @@ void CDSBmpImage::Deserialize(IDSStream* stream) {
     BITMAPFILEHEADER file;
     stream->ReadBytes(&file, sizeof(file));
     if (file.bfType != BitmapSignature)
-        CDSSimpleException::Throw(
-            CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
+        CDSSimpleException::Throw(CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
 
     BITMAPINFO bitmap;
     BITMAPINFOHEADER& info = bitmap.bmiHeader;
     stream->ReadBytes(&info, sizeof(info));
     if (info.biCompression != BI_RGB)
-        CDSSimpleException::Throw(
-            CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
+        CDSSimpleException::Throw(CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
 
     const CDSRasterBlit::Format type = MapBitCountToFormat(info.biBitCount);
     int colors = info.biClrUsed;
@@ -110,16 +108,14 @@ ClassRegEntry* CDSBmpImage::GetObjectClassTable() {
 }
 
 CDSBmpImage::CDSBmpImage(const IDSImage::Point& size, CDSRasterBlit::Format type, bool packed)
-    : IDSImage(size, type, packed) {
-}
+    : IDSImage(size, type, packed) {}
 
 void CDSBmpImage::Serialize(IDSStream* stream) {
     if (!ValidateStride(false)) {
         CDSBmpImage aligned(dimensions, format, false);
         if (HasPalette()) {
             const int count = colorCount;
-            memcpy(aligned.GetPaletteEntries(), GetPaletteEntries(),
-                   count * sizeof(RGBQUAD));
+            memcpy(aligned.GetPaletteEntries(), GetPaletteEntries(), count * sizeof(RGBQUAD));
         }
 #if !defined(_MSC_VER) || !defined(_M_IX86)
         memset(aligned.GetColorPlane(), 0, aligned.stride * dimensions.y);

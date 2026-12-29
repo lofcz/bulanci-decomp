@@ -125,8 +125,8 @@ bool CShot::TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot)
             return true;
         }
     }
-    if (destination->left < 0 || destination->top < 0 ||
-        destination->right > GameArea::Right || destination->bottom > GameArea::Bottom)
+    if (destination->left < 0 || destination->top < 0 || destination->right > GameArea::Right ||
+        destination->bottom > GameArea::Bottom)
         return true;
     return false;
 }

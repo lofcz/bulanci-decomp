@@ -6,12 +6,12 @@
 class CBlackView : public CDSView {
     uint opacity;
     CBlackView() : opacity(CDSRasterBlit::FullOpacity) {}
+
 public:
     enum { ClassId = 0x7fa };
     static ClassRegEntry classInfo;
 
-    explicit CBlackView(const RECT& rectangle)
-        : CDSView(rectangle), opacity(CDSRasterBlit::FullOpacity) {}
+    explicit CBlackView(const RECT& rectangle) : CDSView(rectangle), opacity(CDSRasterBlit::FullOpacity) {}
 
     void SetOpacity(uint value) {
         opacity = value;

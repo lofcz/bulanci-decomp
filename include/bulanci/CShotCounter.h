@@ -9,6 +9,7 @@ class CShotCounter : public CDSView {
     uchar amount;
     uchar limit;
     bool reloading;
+
 public:
     enum { ClassId = 0x7f4 };
     static ClassRegEntry classInfo;

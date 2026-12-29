@@ -15,6 +15,7 @@ class CDSFileFind {
     WIN32_FIND_DATAW data;
     HANDLE handle;
     bool found;
+
 public:
     bool Found() const { return found; }
     void Next() { found = FindNextFileW(handle, &data) != 0; }

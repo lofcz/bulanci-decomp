@@ -8,6 +8,7 @@ class CGaming;
 class CDeath2 : public CAnim {
     const CBulanek* actor;
     CDSImage::Point origin;
+
 public:
     enum { ClassId = 0x81e };
     static ClassRegEntry classInfo;

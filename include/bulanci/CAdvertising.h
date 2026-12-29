@@ -9,6 +9,7 @@ class CAdvertising : public CWindow, public IDSUpdated {
     enum { DismissTimer = 0 };
     uint reserved;
     bool dismissBlocked;
+
 public:
     enum { ClassId = 0x814 };
     static ClassRegEntry classInfo;

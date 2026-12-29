@@ -8,6 +8,7 @@ class CGameCounter : public CDSView {
     enum LightImage { Ready, Start, ImageCount };
     CDSImage::RasterRef lightImages[ImageCount];
     CDSBitmap* lights[LightCount];
+
 public:
     enum { ClassId = 0x7f9 };
     static ClassRegEntry classInfo;

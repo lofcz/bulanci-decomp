@@ -7,6 +7,7 @@ class CAnim;
 class CExitDlg : public CWindow {
     CAnim* animation;
     uint reserved[2];
+
 public:
     enum { ClassId = 0x806 };
     static ClassRegEntry classInfo;

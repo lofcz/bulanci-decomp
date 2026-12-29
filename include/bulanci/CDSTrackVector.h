@@ -12,6 +12,7 @@ struct TrackEntry {
 class CDSTrackVector : public CDSArray<TrackEntry> {
     CDSTrackVector(const CDSTrackVector&);
     CDSTrackVector& operator=(const CDSTrackVector&);
+
 public:
     enum { DefaultGrowth = 8, NotFound = -1, AllSlots = -1 };
     typedef int (__cdecl *Compare)(const TrackEntry*, const TrackEntry*);

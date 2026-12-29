@@ -96,9 +96,15 @@ void CDSFileStream::UnlockRegion(LONGLONG offset, LONGLONG size) {
 void CDSFileStream::Seek(LONGLONG offset, int origin) {
     DWORD method;
     switch (origin) {
-    case SeekFromStart:   method = FILE_BEGIN;   break;
-    case SeekFromCurrent: method = FILE_CURRENT; break;
-    case SeekFromEnd:     method = FILE_END;     break;
+    case SeekFromStart:
+        method = FILE_BEGIN;
+        break;
+    case SeekFromCurrent:
+        method = FILE_CURRENT;
+        break;
+    case SeekFromEnd:
+        method = FILE_END;
+        break;
     }
     LONG high = HighPart(offset);
     if (SetFilePointer(handle, LowPart(offset), &high, method) == INVALID_SET_FILE_POINTER) {

@@ -13,6 +13,7 @@ class CLevelScore : public CDSChained {
     CDSChain scores;
 
     static int CompareScores(const void* first, const void* second);
+
 public:
     enum { ClassId = 0x813, ScoreLimit = 6 };
     static ClassRegEntry classInfo;

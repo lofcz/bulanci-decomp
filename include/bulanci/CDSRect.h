@@ -11,14 +11,12 @@ public:
     int Width() const { return right - left; }
     int Height() const { return bottom - top; }
     Size GetSize() const {
-        Size size = {right - left, bottom - top};
+        Size size = { right - left, bottom - top };
         return size;
     }
 
     CDSRect() : RECT() {}
-    CDSRect(long x1, long y1, long x2, long y2) {
-        Set(*this, x1, y1, x2, y2);
-    }
+    CDSRect(long x1, long y1, long x2, long y2) { Set(*this, x1, y1, x2, y2); }
     CDSRect(const RECT& rect) {
         left = 0;
         top = 0;
@@ -29,9 +27,18 @@ public:
 
     struct Corner {
         long x, y;
-        void Set(long left, long top) { x = left; y = top; }
-        void Set(const Corner& point) { x = point.x; y = point.y; }
-        void Offset(int dx, int dy) { x += dx; y += dy; }
+        void Set(long left, long top) {
+            x = left;
+            y = top;
+        }
+        void Set(const Corner& point) {
+            x = point.x;
+            y = point.y;
+        }
+        void Offset(int dx, int dy) {
+            x += dx;
+            y += dy;
+        }
         bool operator==(const Corner& point) const { return x == point.x && y == point.y; }
     };
     Corner& TopLeft() { return *reinterpret_cast<Corner*>(&left); }
@@ -44,8 +51,7 @@ public:
         return *this;
     }
     bool Contains(const CDSRect& other) const {
-        return other.left >= left && other.top >= top &&
-               other.right <= right && other.bottom <= bottom;
+        return other.left >= left && other.top >= top && other.right <= right && other.bottom <= bottom;
     }
     bool operator==(const CDSRect& other) const {
         return TopLeft() == other.TopLeft() && BottomRight() == other.BottomRight();
@@ -118,9 +124,7 @@ public:
 
     void SetEmpty() { right = left; }
     bool IsEmpty() const { return left >= right || top >= bottom; }
-    uint Area() const {
-        return IsEmpty() ? 0 : (right - left) * (bottom - top);
-    }
+    uint Area() const { return IsEmpty() ? 0 : (right - left) * (bottom - top); }
 };
 
 C_ASSERT(sizeof(CDSRect::Corner) == 2 * sizeof(long));

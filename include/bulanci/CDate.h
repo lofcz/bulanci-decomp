@@ -14,6 +14,7 @@ class CDate {
             int year : 21;
         };
     };
+
 public:
     CDate() {}
     explicit CDate(const SYSTEMTIME& time);
@@ -31,6 +32,7 @@ class CTime {
     int second : 7;
     int minute : 7;
     int hour : 7;
+
 public:
     int Hour() const { return hour; }
     void SetTime(int hour, int minute, int second, int millisecond);

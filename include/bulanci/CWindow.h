@@ -8,6 +8,7 @@ class CWindow : public CDSView {
 protected:
     bool fillBackground;
     CDSReference<CDSObject> resource;
+
 public:
     enum { ClassId = 0x7d8 };
     static ClassRegEntry classInfo;

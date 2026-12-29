@@ -22,8 +22,7 @@ ClassRegEntry* CDSAnim::GetObjectClassTable() {
     return &classInfo;
 }
 
-CDSAnim::CDSAnim(int x, int y, IDSVideoSource* source, int flags)
-    : IDSAnim(source, flags) {
+CDSAnim::CDSAnim(int x, int y, IDSVideoSource* source, int flags) : IDSAnim(source, flags) {
     bounds.SetOrigin(x, y);
     BindOwner(this);
 }

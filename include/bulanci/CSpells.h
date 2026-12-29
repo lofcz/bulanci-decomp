@@ -6,6 +6,7 @@ class CSpells : public CDSBitmap {
     uint spellMask;
     uchar playerSlot;
     CSpells() {}
+
 public:
     enum { ClassId = 0x80d };
     static ClassRegEntry classInfo;

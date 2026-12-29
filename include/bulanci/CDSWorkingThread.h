@@ -9,6 +9,7 @@ class __declspec(novtable) IDSRunnable : public IDSInterface {
     uint threadId;
     CDSException* workerException;
     volatile bool finished;
+
 public:
     enum { InterfaceId = 12 };
     static CDSClassRegistry interfaceInfo;
@@ -31,6 +32,7 @@ class CDSWorkingThread : public CDSObject, public IDSRunnable {
 
     Callback callback;
     void* context;
+
 public:
     enum { ClassId = 0x12 };
     static ClassRegEntry classInfo;

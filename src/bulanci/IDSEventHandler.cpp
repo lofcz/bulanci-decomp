@@ -12,6 +12,7 @@ class CDSQueue {
     void ResizeStorage(int size);
     static void InitializeRecords(CDSEventRecord* records, uint count);
     void SetCapacity(int size);
+
 public:
     enum { DefaultCapacity = 256 };
     CDSQueue() : records(0), capacity(0), count(0), head(0) {}
@@ -147,13 +148,13 @@ bool IDSEventHandler::DispatchEvent(CDSEventRecord* event) {
     return true;
 }
 
-bool IDSEventHandler::SendEventIfPresent(IDSEventHandler* target, CDSEventRecord::Category category,
-                                          ushort message, uint first, uint second) {
+bool IDSEventHandler::SendEventIfPresent(
+    IDSEventHandler* target, CDSEventRecord::Category category, ushort message, uint first, uint second) {
     return target ? target->SendEvent(category, message, first, second) : false;
 }
 
-bool IDSEventHandler::PostEventIfPresent(IDSEventHandler* target, CDSEventRecord::Category category,
-                                          ushort message, uint first, uint second) {
+bool IDSEventHandler::PostEventIfPresent(
+    IDSEventHandler* target, CDSEventRecord::Category category, ushort message, uint first, uint second) {
     return target ? target->PostEvent(category, message, first, second) : false;
 }
 

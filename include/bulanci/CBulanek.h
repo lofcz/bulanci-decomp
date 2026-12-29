@@ -16,6 +16,7 @@ class CBulanek : public CGameView, public IDSUpdated, public ODSImage {
     static CDSInterfaceLink updatedLink;
 
     friend class CGaming;
+
 public:
     enum { ClassId = 0x7ec };
     static ClassRegEntry classInfo;
@@ -74,8 +75,8 @@ public:
     bool CheckSlotMaskCollisions(uint mask, int direction);
     virtual int GetDrawDepth() const;
     virtual RECT* GetWorldCollisionRect(RECT* rect) const;
-    void ClampMoveRectByCollision(const CDSRect& previous, CDSRect& proposed,
-        CDSRect& hitbox, const CDSRect& previousHitbox);
+    void ClampMoveRectByCollision(const CDSRect& previous, CDSRect& proposed, CDSRect& hitbox,
+                                  const CDSRect& previousHitbox);
     bool SetFacingTrack(int direction, bool play);
     virtual ~CBulanek();
     virtual void QueuePlayback(CDynPtrArray* entries);
@@ -99,8 +100,9 @@ public:
     virtual void OnEvent(ushort message, uint first, uint second);
     static void ReleaseAudioPlayerRef(CDSAudioPlayer*& sound);
 
-    CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int direction,
-        int teamColor, int hits, int speedPercent, int weaponKind);
+    CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int direction, int teamColor, int hits,
+             int speedPercent, int weaponKind);
+
 private:
     int facingAxis;
     CDSVideoPlayer player;

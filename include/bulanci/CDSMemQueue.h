@@ -18,6 +18,7 @@ class CDSMemQueue : public CDSObject {
     int growth;
     CDSCriticalSection* criticalSection;
     CDSHeapBuffer buffer;
+
 public:
     enum { ClassId = 0x46 };
     static ClassRegEntry classInfo;

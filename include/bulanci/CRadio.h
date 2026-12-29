@@ -28,9 +28,9 @@ class CRadio : public CDSView {
     Option* OptionAt(int index) const { return choices.Get<Option>(index); }
 
     static bool Contains(const RECT& bounds, int x, int y) {
-        return bounds.left <= x && bounds.top <= y &&
-               bounds.right > x && bounds.bottom > y;
+        return bounds.left <= x && bounds.top <= y && bounds.right > x && bounds.bottom > y;
     }
+
 public:
     enum { ClassId = 0x7d6, LabelGap = 11 };
     static ClassRegEntry classInfo;

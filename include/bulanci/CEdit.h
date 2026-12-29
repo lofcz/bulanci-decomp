@@ -12,11 +12,13 @@ class CEdit : public CDSView, public IDSUpdated {
     enum { TextInset = 5, TextMargin = 15, EditHeight = 23, CaretPadding = 1, UnderlineHeight = 2 };
 
     void ResetBlink();
+
 public:
     enum { ClassId = 0x7e1 };
     static ClassRegEntry classInfo;
     virtual CDSObject* GetOwner();
     virtual void ReleaseObject();
+
 protected:
     CStaticText::FontReference font;
     CStaticText::TextStyle style;
@@ -26,6 +28,7 @@ protected:
     bool insertMode;
     CDSRect caretBounds;
     int caretPosition;
+
 public:
     const CDsString& Text() const { return text; }
     virtual void OnTimer(uint index);

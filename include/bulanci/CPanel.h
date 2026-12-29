@@ -27,6 +27,7 @@ class CPanel : public CDSView {
     CStaticText* names[GameSlot::PlayerCount];
     CStaticText* pauseLabels[GameSlot::PlayerCount];
     CBlackView* pauseCovers[GameSlot::PlayerCount];
+
 public:
     enum { ClassId = 0x7ee };
     static ClassRegEntry classInfo;

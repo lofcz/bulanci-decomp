@@ -5,6 +5,7 @@
 class CDSCriticalSection : public CRITICAL_SECTION {
     CDSCriticalSection(const CDSCriticalSection&);
     CDSCriticalSection& operator=(const CDSCriticalSection&);
+
 public:
     CDSCriticalSection() { InitializeCriticalSection(this); }
     void Enter() { EnterCriticalSection(this); }
@@ -18,6 +19,7 @@ class CDSLockGuard {
 
     CDSLockGuard(const CDSLockGuard&);
     CDSLockGuard& operator=(const CDSLockGuard&);
+
 public:
     explicit CDSLockGuard(CDSCriticalSection* lock) : section(lock) { section->Enter(); }
 

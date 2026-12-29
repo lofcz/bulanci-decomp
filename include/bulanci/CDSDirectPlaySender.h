@@ -18,6 +18,7 @@ class CDSDirectPlaySender : public CDSObject, public IDSRunnable {
     DPID playerId;
 
     void EnsureScratchBuffer(uint length);
+
 public:
     enum { ClassId = 0x47 };
     static ClassRegEntry classInfo;

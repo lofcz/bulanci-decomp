@@ -11,6 +11,7 @@ class CListViewer : public CScroller {
     uint : 32;
     CDynPtrArray items;
     CDynPtrArray selected;
+
 public:
     enum { ClassId = 0x7dc };
     static ClassRegEntry classInfo;
@@ -22,14 +23,21 @@ public:
     int SelectedCount() const { return selected.size; }
 
     template<class T>
-    T* ItemAt(int index) const { return static_cast<T*>(ItemAt(index)); }
+    T* ItemAt(int index) const {
+        return static_cast<T*>(ItemAt(index));
+    }
     template<class T>
-    T* SelectedItemAt(int index) const { return static_cast<T*>(SelectedItemAt(index)); }
+    T* SelectedItemAt(int index) const {
+        return static_cast<T*>(SelectedItemAt(index));
+    }
 
     enum LayoutFlags { ByRow = 0, ByColumn = 1, MultipleSelection = 4, NoSelection = 8 };
     enum { Append = -1 };
     struct ContentSize : public CDSRect::Size {
-        ContentSize() { width = 0; height = 0; }
+        ContentSize() {
+            width = 0;
+            height = 0;
+        }
     };
 
     void GetContentAreaSize(ContentSize* size);

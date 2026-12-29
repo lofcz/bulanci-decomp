@@ -17,8 +17,8 @@ CDSInterfaceLink CDSAudioBank::resourceLink(&classInfo, &IDSResource::interfaceI
 CDSInterfaceLink CDSAudioBank::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSAudioBank, IDSStreamable>);
 
-CDSAudioPlayer* CDSAudioBank::TriggerBankSample(uint channel, CDSAudioBank* bank, int sampleIndex, int pan,
-                                                IDSEventHandler* receiver, bool preload) {
+CDSAudioPlayer* CDSAudioBank::TriggerBankSample(
+    uint channel, CDSAudioBank* bank, int sampleIndex, int pan, IDSEventHandler* receiver, bool preload) {
     if (!bank)
         bank = CBulanci::GetApp()->defaultSoundBank;
     return CDSAudioPlayer::Create(channel, bank->GetSample(sampleIndex), pan, receiver, preload);
@@ -101,8 +101,8 @@ void* __cdecl CDSAudioBank::CreateObject() {
     return new CDSAudioBank;
 }
 
-CDSAudioPlayer* CDSAudioPlayer::Create(uint channel, IDSAudioSource* source, int pan,
-                                       IDSEventHandler* receiver, bool preload) {
+CDSAudioPlayer* CDSAudioPlayer::Create(
+    uint channel, IDSAudioSource* source, int pan, IDSEventHandler* receiver, bool preload) {
     uint flags = 0;
     if (pan || channel == EffectsChannel)
         flags |= DSBCAPS_CTRLPAN;

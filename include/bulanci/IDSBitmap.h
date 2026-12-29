@@ -8,6 +8,7 @@ class CDSView;
 class __declspec(novtable) IDSBitmap : public IDSInterface, public ODSImage {
     CDSView* imageOwner;
     CDSImage::RasterRef image;
+
 public:
     enum { InterfaceId = 0x12 };
     static CDSClassRegistry interfaceInfo;

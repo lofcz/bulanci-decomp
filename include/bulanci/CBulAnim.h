@@ -4,6 +4,7 @@
 
 class CBulAnim : public CDSAnim {
     uchar playerSlot;
+
 public:
     enum { ClassId = 0x815 };
     static ClassRegEntry classInfo;

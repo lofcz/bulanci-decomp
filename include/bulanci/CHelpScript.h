@@ -10,6 +10,7 @@ class CHelpScript : public CDSScript, public IDSReferenced, public IDSResource {
     static CDSInterfaceLink resourceLink;
 
     CDSView* pageView;
+
 public:
     enum { ClassId = 0x81c };
     static ClassRegEntry classInfo;

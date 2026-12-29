@@ -13,6 +13,7 @@ class CDSEasyMemStream : public CDSObject, public IDSReferenced, public IDSStrea
     int growth;
     int bufferStart;
     CDSHeapBuffer buffer;
+
 public:
     enum { ClassId = 0x27, FixedCapacity = 0 };
     static ClassRegEntry classInfo;

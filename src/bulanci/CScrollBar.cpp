@@ -179,14 +179,12 @@ void CScrollBar::OnMouseMove(const IDSImage::Point* point) {
             const int arrow = parts[FirstArrowImage]->dimensions.x;
             const int thumb = parts[ThumbImage + Pressed]->dimensions.x;
             span = screenBounds.Width() - 2 * arrow - thumb;
-            position = point->x - screenBounds.left - arrow - thumb / 2 +
-                       span / Range() / 2 + 1;
+            position = point->x - screenBounds.left - arrow - thumb / 2 + span / Range() / 2 + 1;
         } else {
             const int arrow = parts[FirstArrowImage]->dimensions.y;
             const int thumb = parts[ThumbImage + Pressed]->dimensions.y;
             span = screenBounds.Height() - 2 * arrow - thumb;
-            position = point->y - screenBounds.top - arrow - thumb / 2 +
-                       span / Range() / 2 + 1;
+            position = point->y - screenBounds.top - arrow - thumb / 2 + span / Range() / 2 + 1;
         }
         const int offset = int(LONGLONG(Range()) * position / span);
         SetValue(minimum + ControlLayout::Clamp(offset, 0, Range()));

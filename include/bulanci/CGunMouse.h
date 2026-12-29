@@ -8,11 +8,13 @@ struct CDSPointArray {
 protected:
     CDSImage::Point* points;
     int capacity;
+
 public:
     CDSPointArray() : points(NULL), capacity(0) {}
     static void Construct(CDSImage::Point* first, int size);
     void Resize(int size);
     ~CDSPointArray() { Resize(0); }
+
 private:
     CDSPointArray(const CDSPointArray&);
     CDSPointArray& operator=(const CDSPointArray&);
@@ -22,6 +24,7 @@ struct CGunMouseCoordQueue : CDSPointArray {
 private:
     int count;
     int head;
+
 public:
     int GetCount() const { return count; }
 
@@ -61,6 +64,7 @@ class CGunMouse : public CDSMouse, public ODSImage {
         area.left = dotPosition.x - frame.x / 2 + dotOffset.x;
         area.top = dotPosition.y - frame.y / 2 + dotOffset.y;
     }
+
 public:
     enum { ClassId = 0x7d1 };
     static ClassRegEntry classInfo;

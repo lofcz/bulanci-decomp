@@ -8,6 +8,7 @@ class CItemInfo : public CDSObject {
     int index;
     CBulanciConfigStore::Level* level;
     uint flags;
+
 public:
     enum { ClassId = 0x7dd, Selected = 1 };
     static ClassRegEntry classInfo;

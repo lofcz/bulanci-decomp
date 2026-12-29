@@ -38,6 +38,7 @@ private:
         muzzle.x = x;
         muzzle.y = area.top + offsetY;
     }
+
 public:
     enum { ClassId = 0x7eb };
     static ClassRegEntry classInfo;

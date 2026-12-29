@@ -10,6 +10,7 @@ class CHistoryScript : public CDSScript, public IDSReferenced, public IDSResourc
     static CDSInterfaceLink resourceLink;
 
     CDSView* pageView;
+
 public:
     enum { ClassId = 0x802 };
     static ClassRegEntry classInfo;

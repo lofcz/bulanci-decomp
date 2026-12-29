@@ -42,6 +42,7 @@ public:
             ++suspendDepth;
         }
     };
+
 private:
     static CDSCollection* updatedItems;
     static uint updateClientCount;
@@ -50,10 +51,9 @@ private:
     CDSPtrSlotVec slots;
     bool dispatching;
 
-    EventSlot* SlotAt(uint index) const {
-        return slots.Get<EventSlot>(index);
-    }
+    EventSlot* SlotAt(uint index) const { return slots.Get<EventSlot>(index); }
     void FreeSlot(uint index);
+
 public:
     bool IsSlotSuspended(uint index);
 

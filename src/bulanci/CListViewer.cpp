@@ -271,8 +271,8 @@ void CListViewer::SetItemSelected(int index, uchar select) {
         item->flags &= ~Item::Selected;
         selected.Remove(item, 0);
     }
-    SendEventIfPresent(parent, CDSEventRecord::Broadcast, GameEvent::SelectionChanged,
-                       CDSEventRecord::SenderData(this), 0);
+    SendEventIfPresent(
+        parent, CDSEventRecord::Broadcast, GameEvent::SelectionChanged, CDSEventRecord::SenderData(this), 0);
     if (!ScrollToItem(index))
         InvalidateItem(item);
 }

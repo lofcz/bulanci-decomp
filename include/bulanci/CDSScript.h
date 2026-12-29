@@ -33,7 +33,8 @@ private:
     Opcode opcodes[MaxOpcodes];
     Frame* frame;
 
-    template<class T> T ReadImmediate();
+    template<class T>
+    T ReadImmediate();
     int JumpIf(bool condition);
 
 public:
@@ -64,9 +65,7 @@ public:
         return reinterpret_cast<T*>(ReadSubExpr());
     }
 
-    static int ScriptValue(const void* pointer) {
-        return reinterpret_cast<int>(pointer);
-    }
+    static int ScriptValue(const void* pointer) { return reinterpret_cast<int>(pointer); }
 
 private:
     static Opcode baseOpcodes[];

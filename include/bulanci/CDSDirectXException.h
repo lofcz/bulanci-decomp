@@ -8,6 +8,7 @@ public:
     enum { ClassId = 0x1b };
     static ClassRegEntry classInfo;
     enum Context { DirectDraw, DirectSound, DirectPlay };
+
 private:
     CDsString message;
     Context context;
@@ -15,16 +16,21 @@ private:
 
     static bool IsKnownContext(Context subsystem) {
         switch (subsystem) {
-        case DirectDraw: return true;
-        case DirectSound: return true;
-        case DirectPlay: return true;
-        default: return false;
+        case DirectDraw:
+            return true;
+        case DirectSound:
+            return true;
+        case DirectPlay:
+            return true;
+        default:
+            return false;
         }
     }
 
     CDSDirectXException() : CDSException() {}
     CDSDirectXException(Context subsystem, HRESULT hr)
         : CDSException(DirectXError, GameText::DirectXError, true), context(subsystem), result(hr) {}
+
 public:
     virtual CDSObject* GetOwner() { return this; }
     static const wchar_t* LookupHResultName(HRESULT result);

@@ -7,7 +7,9 @@
 #include "DSRandom.h"
 #include <new>
 
-static uint gunMouseTracks[] = { GameResource::CursorDotA, GameResource::CursorDotB, GameResource::CursorDotC };
+static uint gunMouseTracks[] = {
+    GameResource::CursorDotA, GameResource::CursorDotB, GameResource::CursorDotC
+};
 enum { DotTrackCount = _countof(gunMouseTracks) };
 
 void CGunMouse::Deactivate() {
@@ -164,13 +166,11 @@ void CGunMouse::Erase() {
 
 void CDSPointArray::Resize(int size) {
     if (size > capacity) {
-        points = static_cast<CDSImage::Point*>(
-            dsAllocator.Reallocate(points, size * sizeof(*points)));
+        points = static_cast<CDSImage::Point*>(dsAllocator.Reallocate(points, size * sizeof(*points)));
         Construct(points + capacity, size - capacity);
         capacity = size;
     } else if (size < capacity) {
-        points = static_cast<CDSImage::Point*>(
-            dsAllocator.Reallocate(points, size * sizeof(*points)));
+        points = static_cast<CDSImage::Point*>(dsAllocator.Reallocate(points, size * sizeof(*points)));
         capacity = size;
     }
 }
@@ -200,8 +200,7 @@ CGunMouse::CGunMouse() {
 
     IDSStorage* resources = dsApp->resources;
     for (int i = 0; i < DotTrackCount; ++i) {
-        CDSReference<CDSFlxFile> track(
-            resources->GetResourceAs<CDSFlxFile>(gunMouseTracks[i]));
+        CDSReference<CDSFlxFile> track(resources->GetResourceAs<CDSFlxFile>(gunMouseTracks[i]));
         track->CloseStream();
         player.AddTrackSource(track);
     }

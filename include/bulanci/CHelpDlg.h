@@ -12,6 +12,7 @@ class CHelpDlg : public CWindow {
     CHelpView* pageView;
     CDSReference<CHelpScript> script;
     PageNavigation::Buttons navigation;
+
 public:
     enum { ClassId = 0x818 };
     static ClassRegEntry classInfo;

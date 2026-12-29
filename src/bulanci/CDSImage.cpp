@@ -187,14 +187,12 @@ namespace {
         void* const* observers;
         int remaining;
 
-        void NotifyNext() {
-            static_cast<ODSImage*>(observers[--remaining])->OnTrackSwitch(from, to);
-        }
+        void NotifyNext() { static_cast<ODSImage*>(observers[--remaining])->OnTrackSwitch(from, to); }
     };
 
     inline TrackSwitchNotification BeginTrackSwitch(
-            const CDynPtrArray& snapshot, IDSImage* from, IDSImage* to) {
-        TrackSwitchNotification event = {from, to, snapshot.entries, snapshot.size};
+        const CDynPtrArray& snapshot, IDSImage* from, IDSImage* to) {
+        TrackSwitchNotification event = { from, to, snapshot.entries, snapshot.size };
         return event;
     }
 }
@@ -223,7 +221,8 @@ void CDSImage::RasterRef::Clear() {
     *this = NULL;
 }
 
-CDSImage::CDSImage(const Point& size, CDSRasterBlit::Format type, bool packed) : IDSImage(size, type, packed) {}
+CDSImage::CDSImage(const Point& size, CDSRasterBlit::Format type, bool packed)
+    : IDSImage(size, type, packed) {}
 
 CDSObject* CDSImage::GetOwner() {
     return this;
@@ -247,14 +246,22 @@ int CDSColor::ColorDistanceL1(CDSColor color) const {
 
 CDSRasterBlit::Format IDSImage::MapBitCountToFormat(int bitCount) {
     switch (bitCount) {
-    case 1:  return CDSRasterBlit::Indexed1;
-    case 2:  return CDSRasterBlit::Indexed2;
-    case 4:  return CDSRasterBlit::Indexed4;
-    case 8:  return CDSRasterBlit::Indexed8;
-    case 16: return CDSRasterBlit::RGB565;
-    case 24: return CDSRasterBlit::BGR24;
-    case 32: return CDSRasterBlit::BGRA32;
-    default: return CDSRasterBlit::InvalidFormat;
+    case 1:
+        return CDSRasterBlit::Indexed1;
+    case 2:
+        return CDSRasterBlit::Indexed2;
+    case 4:
+        return CDSRasterBlit::Indexed4;
+    case 8:
+        return CDSRasterBlit::Indexed8;
+    case 16:
+        return CDSRasterBlit::RGB565;
+    case 24:
+        return CDSRasterBlit::BGR24;
+    case 32:
+        return CDSRasterBlit::BGRA32;
+    default:
+        return CDSRasterBlit::InvalidFormat;
     }
 }
 
@@ -473,7 +480,8 @@ void IDSImage::BlitOpaqueFallback(const RECT& dst, IDSImage* source, const RECT&
             paletteMap[i] = static_cast<uchar>(FindNearestPaletteIndex(source->GetPaletteEntry(i)));
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < width; ++x)
-                WritePixel(dst.left + x, dst.top + y, paletteMap[source->ReadPixel(src.left + x, src.top + y)]);
+                WritePixel(
+                    dst.left + x, dst.top + y, paletteMap[source->ReadPixel(src.left + x, src.top + y)]);
     } else {
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < width; ++x)
@@ -481,12 +489,12 @@ void IDSImage::BlitOpaqueFallback(const RECT& dst, IDSImage* source, const RECT&
     }
 }
 
-void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds, const BlitOptions* options) {
+void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds,
+                            const BlitOptions* options) {
     const uchar* maskPlane = source->mask.get();
     CDSRect dst = BlitBounds(destination, dimensions);
     CDSRect src = BlitBounds(sourceBounds, source->dimensions);
-    if (dst.IsEmpty() || src.IsEmpty() ||
-        src.Width() != dst.Width() || src.Height() != dst.Height())
+    if (dst.IsEmpty() || src.IsEmpty() || src.Width() != dst.Width() || src.Height() != dst.Height())
         return;
 
     const int offsetX = dst.left - src.left;
@@ -523,32 +531,37 @@ void IDSImage::BlitDispatch(const RECT* destination, Raster* source, const RECT*
                 if (!alpha)
                     return;
                 if (maskPlane && CDSRasterBlit::maskOpacity[formatPair]) {
-                    CDSRasterBlit::maskOpacity[formatPair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
-                        source->stride, stride, palette, key, maskPlane, source->dimensions.x, alpha);
+                    CDSRasterBlit::maskOpacity[formatPair](
+                        &dst, &src, GetColorPlane(), source->GetColorPlane(), source->stride, stride, palette,
+                        key, maskPlane, source->dimensions.x, alpha);
                     return;
                 }
                 if (CDSRasterBlit::opacity[formatPair]) {
-                    CDSRasterBlit::opacity[formatPair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
-                        source->stride, stride, palette, key, alpha);
+                    CDSRasterBlit::opacity[formatPair](
+                        &dst, &src, GetColorPlane(), source->GetColorPlane(), source->stride, stride, palette,
+                        key, alpha);
                     return;
                 }
             }
             if (maskPlane && CDSRasterBlit::mask[formatPair]) {
-                CDSRasterBlit::mask[formatPair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
-                    source->stride, stride, palette, key, maskPlane, source->dimensions.x);
+                CDSRasterBlit::mask[formatPair](
+                    &dst, &src, GetColorPlane(), source->GetColorPlane(), source->stride, stride, palette,
+                    key, maskPlane, source->dimensions.x);
                 return;
             }
             if (key != NoColorKey && CDSRasterBlit::keyed[formatPair]) {
-                CDSRasterBlit::keyed[formatPair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
-                    source->stride, stride, palette, key);
+                CDSRasterBlit::keyed[formatPair](
+                    &dst, &src, GetColorPlane(), source->GetColorPlane(), source->stride, stride, palette,
+                    key);
                 return;
             }
         }
     }
 
     if (CDSRasterBlit::opaque[formatPair] && !forceFallback) {
-        CDSRasterBlit::opaque[formatPair](&dst, &src, GetColorPlane(), source->GetColorPlane(),
-            source->stride, stride, palette, GetPaletteEntries());
+        CDSRasterBlit::opaque[formatPair](
+            &dst, &src, GetColorPlane(), source->GetColorPlane(), source->stride, stride, palette,
+            GetPaletteEntries());
     } else {
         BlitOpaqueFallback(dst, source, src);
     }
@@ -592,22 +605,22 @@ void IDSImage::SetBlitMask(uchar* plane) {
 }
 
 void IDSImage::NotifyDirtyRect(const RECT* areas, uint count) {
-    for (int i = subscribers.size; i; )
+    for (int i = subscribers.size; i;)
         SubscriberAt(--i)->OnDirty(this, areas, count);
 }
 
 void IDSImage::NotifyMove(const Point* delta) {
-    for (int i = subscribers.size; i; )
+    for (int i = subscribers.size; i;)
         SubscriberAt(--i)->OnMove(this, delta);
 }
 
 void IDSImage::NotifyRegionList(int count, const Region* regions) {
-    for (int i = subscribers.size; i; )
+    for (int i = subscribers.size; i;)
         SubscriberAt(--i)->OnRegions(this, count, regions);
 }
 
 void IDSImage::BroadcastFrameMarker(ushort marker) {
-    for (int i = subscribers.size; i; )
+    for (int i = subscribers.size; i;)
         SubscriberAt(--i)->OnFrameMarker(this, marker);
 }
 

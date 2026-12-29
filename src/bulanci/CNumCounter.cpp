@@ -55,8 +55,7 @@ void CNumCounter::SetValue(int number, bool animate) {
         offsets[Hundreds] = targetOffsets[Hundreds];
         offsets[Tens] = targetOffsets[Tens];
         offsets[Ones] = targetOffsets[Ones];
-    } else if (targetOffsets[Hundreds] != offsets[Hundreds] ||
-               targetOffsets[Tens] != offsets[Tens] ||
+    } else if (targetOffsets[Hundreds] != offsets[Hundreds] || targetOffsets[Tens] != offsets[Tens] ||
                targetOffsets[Ones] != offsets[Ones]) {
         ResumeSlot(ScrollTimer, EventSlot::Now);
     }
@@ -98,7 +97,7 @@ void* CNumCounter::CreateObject() {
     return new CNumCounter;
 }
 
-static uint counterImages[] = {GameResource::DigitStrip, GameResource::DigitFrame};
+static uint counterImages[] = { GameResource::DigitStrip, GameResource::DigitFrame };
 
 CNumCounter::CNumCounter(int x, int y, int initialValue) {
     IDSStorage* resources = dsApp->resources;
@@ -110,8 +109,9 @@ CNumCounter::CNumCounter(int x, int y, int initialValue) {
     targetOffsets[Hundreds] = targetOffsets[Tens] = targetOffsets[Ones] = 0;
 
     bounds.SetOrigin(x, y);
-    bounds.SetCorner(bounds.left + images[DigitStrip]->dimensions.x * DigitCount + DigitGap * (DigitCount - 1),
-                     bounds.top + images[DigitFrame]->dimensions.y);
+    bounds.SetCorner(
+        bounds.left + images[DigitStrip]->dimensions.x * DigitCount + DigitGap * (DigitCount - 1),
+        bounds.top + images[DigitFrame]->dimensions.y);
     RegisterEventSlot(ScrollTimer, ScrollIntervalMs, EventSlot::PausedPeriodic);
     increasing = true;
     SetValue(initialValue, false);

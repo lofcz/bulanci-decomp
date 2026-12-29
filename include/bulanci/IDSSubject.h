@@ -5,6 +5,7 @@
 
 class __declspec(novtable) IDSSubject : public IDSInterface {
     CDynPtrArray observers;
+
 public:
     enum { InterfaceId = 3 };
     static CDSClassRegistry interfaceInfo;

@@ -10,6 +10,7 @@ class CDSGZipStreamData : public CDSObject, public IDSReferenced {
     LONGLONG uncompressedSize;
     uint offsetCount;
     LONGLONG* offsets;
+
 public:
     enum { ClassId = 0x24 };
     static ClassRegEntry classInfo;

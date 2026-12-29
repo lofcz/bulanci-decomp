@@ -25,8 +25,7 @@ IDSInterface* CDSObject::TryCast(uint interfaceId) {
 IDSInterface* CDSObject::CheckedCast(uint interfaceId) {
     IDSInterface* result = TryCast(interfaceId);
     if (!result)
-        CDSSimpleException::Throw(
-            CDSSimpleException::NoInterface, GameText::InterfaceNotFound);
+        CDSSimpleException::Throw(CDSSimpleException::NoInterface, GameText::InterfaceNotFound);
     return result;
 }
 

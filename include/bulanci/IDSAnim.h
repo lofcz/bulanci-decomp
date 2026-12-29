@@ -13,6 +13,7 @@ protected:
     CDSView* owner;
     uint playbackFlags;
     CDSVideoPlayer player;
+
 public:
     enum { InterfaceId = 0x13 };
     static CDSClassRegistry interfaceInfo;

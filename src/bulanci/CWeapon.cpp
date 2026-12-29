@@ -32,10 +32,22 @@ namespace {
     };
 }
 
-const POINT CWeapon::pistolMuzzleOffsets[GameDirection::Count] = { {-19, 46}, {77, 25}, {17, -11}, {32, 84} };
-const POINT CWeapon::shotgunMuzzleOffsets[GameDirection::Count] = { {-19, 47}, {77, 33}, {18, -11}, {29, 84} };
-const POINT CWeapon::rocketMuzzleOffsets[GameDirection::Count] = { {-25, 40}, {77, 27}, {16, -17}, {26, 84} };
-const POINT CWeapon::machineGunMuzzleOffsets[GameDirection::Count] = { {-19, 44}, {77, 33}, {19, -13}, {28, 88} };
+const POINT
+    CWeapon::pistolMuzzleOffsets[GameDirection::Count] = { { -19, 46 }, { 77, 25 }, { 17, -11 }, { 32, 84 } };
+const POINT CWeapon::shotgunMuzzleOffsets[GameDirection::Count] = {
+    { -19, 47 },
+    { 77, 33 },
+    { 18, -11 },
+    { 29, 84 }
+};
+const POINT
+    CWeapon::rocketMuzzleOffsets[GameDirection::Count] = { { -25, 40 }, { 77, 27 }, { 16, -17 }, { 26, 84 } };
+const POINT CWeapon::machineGunMuzzleOffsets[GameDirection::Count] = {
+    { -19, 44 },
+    { 77, 33 },
+    { 19, -13 },
+    { 28, 88 }
+};
 
 ClassRegEntry CWeapon::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
@@ -155,7 +167,8 @@ void CWeapon::FirePistol() {
         uchar direction = owner->GetFacing();
         POINT muzzle;
         SetMuzzlePosition(muzzle, owner, pistolMuzzleOffsets, direction);
-        gaming->AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Bullet, NULL), GameLayer::ByDepth);
+        gaming->AddEntity(
+            new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Bullet, NULL), GameLayer::ByDepth);
     } else {
         PlaySound(PistolEmpty);
     }
@@ -168,16 +181,29 @@ void CWeapon::FireShotgun() {
     uchar direction = owner->GetFacing();
     POINT muzzle;
     SetMuzzlePosition(muzzle, owner, shotgunMuzzleOffsets, direction);
-    gaming->AddEntity(new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Buckshot, NULL), GameLayer::ByDepth);
+    gaming->AddEntity(
+        new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Buckshot, NULL), GameLayer::ByDepth);
 }
 
 void CWeapon::DispatchAction() {
     switch (kind) {
-    case Pistol: FirePistol(); break;
-    case Shotgun: FireShotgun(); break;
-    case Mine: BeginMinePlacement(); break;
-    case Detonator: DetonatePlayerMines(); break;
-    case MachineGun: StartBurst(); break;
-    case RocketLauncher: BeginProjectileLaunch(); break;
+    case Pistol:
+        FirePistol();
+        break;
+    case Shotgun:
+        FireShotgun();
+        break;
+    case Mine:
+        BeginMinePlacement();
+        break;
+    case Detonator:
+        DetonatePlayerMines();
+        break;
+    case MachineGun:
+        StartBurst();
+        break;
+    case RocketLauncher:
+        BeginProjectileLaunch();
+        break;
     }
 }

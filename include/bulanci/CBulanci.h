@@ -18,6 +18,7 @@ extern "C" int __stdcall WinMain(HINSTANCE instance, HINSTANCE previous, char* c
 class CBulanci : public CDSApp {
 public:
     enum { ScreenWidth = 800, ScreenHeight = 600, ModulePathCapacity = 4096 };
+
 private:
     enum { HiddenCursor = NoCursor, GunCursor };
     enum { SplashDurationMs = 4000 };
@@ -32,6 +33,7 @@ private:
     CDSReference<CDSAudioBank> defaultSoundBank;
     CDsString commandLine;
     bool reopenLocalSession;
+
 public:
     enum { ClassId = 2000 };
     static ClassRegEntry classInfo;
@@ -63,8 +65,8 @@ public:
     virtual void OnCreate();
     void ReleaseResourceBank(CDSPtrSlotVec* bank);
     virtual void ReleaseObject();
-    static CDSAudioPlayer* CreateAudioPlayerFromResource(uint channel, uint key, uint pan,
-                                                         IDSEventHandler* receiver, bool preload);
+    static CDSAudioPlayer* CreateAudioPlayerFromResource(
+        uint channel, uint key, uint pan, IDSEventHandler* receiver, bool preload);
 };
 
 C_ASSERT(sizeof(CDSApp) == 0x280);

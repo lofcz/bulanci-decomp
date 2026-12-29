@@ -27,8 +27,8 @@ void CDSDirectPlaySender::Run() {
                 locked = false;
                 queue.Unlock();
                 if (connection) {
-                    HRESULT result = connection->Send(playerId, DPID_ALLPLAYERS, DPSEND_GUARANTEED,
-                                                      scratch.get(), length);
+                    HRESULT result =
+                        connection->Send(playerId, DPID_ALLPLAYERS, DPSEND_GUARANTEED, scratch.get(), length);
                     if (FAILED(result))
                         CDSDirectXException::ThrowFromHResult(CDSDirectXException::DirectPlay, result);
                 }

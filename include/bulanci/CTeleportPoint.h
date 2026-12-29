@@ -8,6 +8,7 @@ class CGaming;
 class CTeleportPoint : public CAnim {
     CBulanek* target;
     bool centerOnTarget;
+
 public:
     enum { ClassId = 0x811 };
     static ClassRegEntry classInfo;

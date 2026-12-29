@@ -43,7 +43,11 @@ class CGaming : public CDSView, public IDSUpdated {
     enum BonusSound {
         TimeSound = 31, InvisibilitySound, AmmoSound, OpponentBonusSound, ShieldSound
     };
-    enum { NoCloseCommand = 0xffff, BasicWeaponCount = 2, ShotFrameCount = (ShotMask + 1) * GameDirection::Count };
+    enum {
+        NoCloseCommand = 0xffff,
+        BasicWeaponCount = 2,
+        ShotFrameCount = (ShotMask + 1) * GameDirection::Count
+    };
     enum {
         BonusDelayMs = 25000, BonusLifetimeMs = 10000, WeaponDelayMs = 5000,
         TrainingWeaponDelayMs = 10000, VampireDelayMs = 7000
@@ -81,6 +85,7 @@ class CGaming : public CDSView, public IDSUpdated {
 
     CBulanek* PlayerAt(uchar slot);
     CGameView* FirstEntity() const;
+
 public:
     enum { ClassId = 0x7ed };
     static ClassRegEntry classInfo;
@@ -130,10 +135,10 @@ public:
     static int RandomRange(int lower, int upper);
     void TriggerLevelScriptSound(uchar slot, int sound);
     void SpawnBulletAndPlaySound(const POINT& origin, uchar direction, uchar slot, uchar flags,
-                                            const RECT* area, const CDSCollection* frames);
+                                 const RECT* area, const CDSCollection* frames);
     IDSImage* LookupBulletFrameStrip(uchar direction, const CDSCollection* frames, uchar kind);
     CGameView* SpatialQuery(const CDSRect& proposed, const CDSRect& previous, CDSRect* overlap,
-                                         bool includePrevious, bool excludeFireThrough);
+                            bool includePrevious, bool excludeFireThrough);
     void ShowBonus(GameBonus::Kind bonus, uchar player, bool remote);
     void HideBonus(GameBonus::Kind bonus, uchar player, bool remote);
     CGameView* FindEntity(uchar slot);
@@ -145,11 +150,13 @@ public:
     int CountActiveEntities();
     int CountScriptOpponents();
     void DetachEntity(CGameView* entity);
-    template<class T> void DestroyEntity(T* const& entity) {
+    template<class T>
+    void DestroyEntity(T* const& entity) {
         DetachEntity(entity);
         entity->ReleaseObject();
     }
-    template<class T> void ClearEntity(T*& entity) {
+    template<class T>
+    void ClearEntity(T*& entity) {
         if (entity) {
             DestroyEntity(entity);
             entity = NULL;

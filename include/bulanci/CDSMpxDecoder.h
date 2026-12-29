@@ -27,6 +27,7 @@ class CDSMpxDecoder : public CDSObject {
     void ReinitDecoder();
     bool RefillInputBuffer();
     bool DecodeFrame();
+
 public:
     enum { ClassId = 0x2c };
     static ClassRegEntry classInfo;

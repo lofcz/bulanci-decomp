@@ -5,6 +5,7 @@
 class CDSStrmResInfo : public CDSResInfo {
     LONGLONG streamOffset;
     uint payloadSize;
+
 public:
     enum { ClassId = 0x5a };
     static ClassRegEntry classInfo;

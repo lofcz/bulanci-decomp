@@ -21,17 +21,17 @@ CSetupDlg::CSetupDlg() : CWindow(ViewRect(0, 0, 290, 140), true) {
     using namespace DialogLayout;
     typedef CDSImage::Point Point;
     const int buttonLeft = 55;
-    balanceLabel = new CStaticText(Point(25, Margin), gameTexts[GameText::VolumeBalance],
-                                   1, GameResource::ButtonFont);
+    balanceLabel =
+        new CStaticText(Point(25, Margin), gameTexts[GameText::VolumeBalance], 1, GameResource::ButtonFont);
     AddChild(balanceLabel);
     balanceBar = new CVolume(ViewRect(25, 42, 270, 80), volumeImages);
     AddChild(balanceBar);
     balanceBar->SetRange(-Midpoint, Midpoint);
     AddChild(new CButton(Point(buttonLeft, bounds.bottom - ButtonRowHeight), gameTexts[GameText::Ok],
                          CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL));
-    AddChild(new CButton(Point(buttonLeft + ButtonSpacing, bounds.bottom - ButtonRowHeight),
-                         gameTexts[GameText::Cancel], CDSEventRecord::Cancel,
-                         false, CDSAudioBank::IconClickSample, NULL));
+    AddChild(new CButton(
+        Point(buttonLeft + ButtonSpacing, bounds.bottom - ButtonRowHeight), gameTexts[GameText::Cancel],
+        CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));
 }
 
 ClassRegEntry* CSetupDlg::GetObjectClassTable() {

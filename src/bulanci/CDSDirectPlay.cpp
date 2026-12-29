@@ -34,7 +34,7 @@ HRESULT CDSDirectPlay::EnumSessions(SessionVisitor visit, void* context) {
     filter.dwSize = sizeof(filter);
     filter.guidApplication = applicationId;
     DWORD flags = DPENUMSESSIONS_AVAILABLE | DPENUMSESSIONS_RETURNSTATUS |
-                 (visit ? DPENUMSESSIONS_ASYNC : DPENUMSESSIONS_STOPASYNC);
+                  (visit ? DPENUMSESSIONS_ASYNC : DPENUMSESSIONS_STOPASYNC);
     return connection->EnumSessions(&filter, 0, OnSession, &query, flags);
 }
 
@@ -96,8 +96,8 @@ void CDSDirectPlay::SetGuids(const GUID& provider, const GUID& application) {
     Shutdown();
     providerId = provider;
     applicationId = application;
-    HRESULT result = CoCreateInstance(CLSID_DirectPlay, 0, CLSCTX_INPROC_SERVER, IID_IDirectPlay4A,
-                                      reinterpret_cast<void**>(&connection));
+    HRESULT result = CoCreateInstance(
+        CLSID_DirectPlay, 0, CLSCTX_INPROC_SERVER, IID_IDirectPlay4A, reinterpret_cast<void**>(&connection));
     CheckDirectPlayResult(result);
     result = CoCreateInstance(CLSID_DirectPlayLobby, 0, CLSCTX_INPROC_SERVER, IID_IDirectPlayLobby3A,
                               reinterpret_cast<void**>(&lobby));
@@ -153,8 +153,8 @@ void CDSDirectPlay::ConnectTCP(const GUID& provider, const GUID& application, co
     InitializeConnection();
 }
 
-BOOL CALLBACK CDSDirectPlay::OnProvider(const GUID* provider, const void* data, DWORD length,
-                                        const DPNAME*, DWORD, void* context) {
+BOOL CALLBACK CDSDirectPlay::OnProvider(
+    const GUID* provider, const void* data, DWORD length, const DPNAME*, DWORD, void* context) {
     CDSDirectPlay* session = static_cast<CDSDirectPlay*>(context);
     if (*provider == session->providerId) {
         session->addressSize = length;

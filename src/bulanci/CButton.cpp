@@ -85,8 +85,8 @@ void* __cdecl CButton::CreateObject() {
     return new CButton;
 }
 
-CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId,
-                 bool isDefault, int sound, const uint* imageResources) {
+CButton::CButton(CDSImage::Point location, CDsString caption, ushort commandId, bool isDefault, int sound,
+                 const uint* imageResources) {
     IDSStorage* catalog = dsApp->resources;
     const uint* ids = imageResources;
     if (!ids)

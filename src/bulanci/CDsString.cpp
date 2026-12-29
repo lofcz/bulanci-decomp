@@ -11,8 +11,7 @@
 
 const wchar_t* CDsString::emptyText = L"";
 
-inline CDsString::CDsString(int capacity, int length)
-    : data(Allocate(capacity, length)) {}
+inline CDsString::CDsString(int capacity, int length) : data(Allocate(capacity, length)) {}
 
 inline CDsString::CDsString(const wchar_t* text, int capacity, int copyLength)
     : data(Copy(text, capacity, copyLength)) {}
@@ -30,8 +29,8 @@ void CDsString::Header::Release() {
 wchar_t* CDsString::Header::Allocate(int capacity, int length) {
     if (!capacity)
         return 0;
-    Header* block = static_cast<Header*>(dsAllocator.Allocate(
-        sizeof(Header) + (capacity + 1) * sizeof(wchar_t)));
+    Header* block =
+        static_cast<Header*>(dsAllocator.Allocate(sizeof(Header) + (capacity + 1) * sizeof(wchar_t)));
     block->capacity = capacity;
     block->references = 1;
     block->length = length;
@@ -77,9 +76,9 @@ CDsString& CDsString::Format(const wchar_t* format, ...) {
 
 CDsString CDsString::FromWin32Error(DWORD error) {
     wchar_t* message;
-    FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_IGNORE_INSERTS |
-                   FORMAT_MESSAGE_FROM_SYSTEM, NULL, error, LANG_USER_DEFAULT,
-                   reinterpret_cast<wchar_t*>(&message), 0, NULL);
+    FormatMessageW(
+        FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_FROM_SYSTEM, NULL,
+        error, LANG_USER_DEFAULT, reinterpret_cast<wchar_t*>(&message), 0, NULL);
     CDsString result(message);
     LocalFree(message);
     return result;

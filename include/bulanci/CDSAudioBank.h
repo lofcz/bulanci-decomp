@@ -8,8 +8,12 @@
 
 class CDSAudioPlayer;
 
-class CDSAudioBank : public CDSObject, public IDSReferenced, public IDSResource,
-                     public IDSStreamable, public CDSDSPtr {
+class CDSAudioBank
+    : public CDSObject,
+      public IDSReferenced,
+      public IDSResource,
+      public IDSStreamable,
+      public CDSDSPtr {
     static CDSInterfaceLink referencedLink;
     static CDSInterfaceLink resourceLink;
     static CDSInterfaceLink streamableLink;
@@ -18,9 +22,8 @@ class CDSAudioBank : public CDSObject, public IDSReferenced, public IDSResource,
     enum { BankSampleRate = 22050 };
     CDSPtrSlotVec samples;
 
-    IDSAudioSource* GetSample(uint index) const {
-        return samples.Get<IDSAudioSource>(index);
-    }
+    IDSAudioSource* GetSample(uint index) const { return samples.Get<IDSAudioSource>(index); }
+
 public:
     enum { ClassId = 0x43 };
     static ClassRegEntry classInfo;
@@ -46,9 +49,9 @@ public:
     virtual CDSObject* GetOwner() { return this; }
     virtual void Serialize(IDSStream*) {}
 
-    static CDSAudioPlayer* TriggerBankSample(uint channel, CDSAudioBank* bank, int sampleIndex,
-                                             int pan = DSBPAN_CENTER, IDSEventHandler* receiver = NULL,
-                                             bool preload = true);
+    static CDSAudioPlayer* TriggerBankSample(
+        uint channel, CDSAudioBank* bank, int sampleIndex, int pan = DSBPAN_CENTER,
+        IDSEventHandler* receiver = NULL, bool preload = true);
     void ReleaseSampleSlots();
     virtual ClassRegEntry* GetObjectClassTable();
     ~CDSAudioBank();

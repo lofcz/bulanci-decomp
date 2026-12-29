@@ -15,6 +15,7 @@ class CNumCounter : public CDSView, public IDSUpdated {
     int value;
     int offsets[DigitCount];
     int targetOffsets[DigitCount];
+
 public:
     enum { ClassId = 0x7f5 };
     static ClassRegEntry classInfo;

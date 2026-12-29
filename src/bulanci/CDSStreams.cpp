@@ -11,11 +11,9 @@ CDSClassRegistry IDSStreamable::interfaceInfo(InterfaceId);
 
 CDSClassRegistry IDSStream::interfaceInfo(InterfaceId);
 
-ClassRegEntry CDSStreamException::classInfo(ClassId, &CDSException::classInfo,
-    CreateObject);
+ClassRegEntry CDSStreamException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
 
-ClassRegEntry CDSFilterStream::classInfo(ClassId, &CDSObject::classInfo,
-    CreateObject);
+ClassRegEntry CDSFilterStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
 CDSInterfaceLink CDSFilterStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSFilterStream, IDSReferenced>);
@@ -26,8 +24,7 @@ CDSInterfaceLink CDSFilterStream::streamLink(&classInfo, &IDSStream::interfaceIn
 CDSInterfaceLink CDSFilterStream::clonableLink(&classInfo, &IDSClonable::interfaceInfo,
     CastClassInterface<CDSFilterStream, IDSClonable>);
 
-ClassRegEntry CDSEasyMemStream::classInfo(ClassId, &CDSObject::classInfo,
-    CreateObject);
+ClassRegEntry CDSEasyMemStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
 CDSInterfaceLink CDSEasyMemStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSEasyMemStream, IDSReferenced>);
@@ -79,8 +76,7 @@ void IDSStream::WriteObject(CDSObject* object) {
     streamable->Serialize(this);
 }
 
-void IDSStream::CopyBulk64(IDSStream* source, LONGLONG size, ProgressCallback progress,
-                           void* context) {
+void IDSStream::CopyBulk64(IDSStream* source, LONGLONG size, ProgressCallback progress, void* context) {
     uchar buffer[64 * 1024];
     CopyProgress state;
     if (progress) {
@@ -88,8 +84,7 @@ void IDSStream::CopyBulk64(IDSStream* source, LONGLONG size, ProgressCallback pr
         state.total = size;
         state.copied = 0;
         if (!progress(&state, context))
-            CDSSimpleException::Throw(
-                CDSSimpleException::Cancelled, GameText::OperationCancelled);
+            CDSSimpleException::Throw(CDSSimpleException::Cancelled, GameText::OperationCancelled);
     }
     while (size) {
         uint count = size > sizeof(buffer) ? sizeof(buffer) : static_cast<uint>(size);
@@ -99,8 +94,7 @@ void IDSStream::CopyBulk64(IDSStream* source, LONGLONG size, ProgressCallback pr
         if (progress) {
             state.copied += count;
             if (!progress(&state, context))
-                CDSSimpleException::Throw(
-                    CDSSimpleException::Cancelled, GameText::OperationCancelled);
+                CDSSimpleException::Throw(CDSSimpleException::Cancelled, GameText::OperationCancelled);
         }
     }
 }
@@ -110,8 +104,7 @@ CDSEasyMemStream* IDSStream::CreateFromSlice(LONGLONG offset, int length) {
     LONGLONG available = GetSize() - offset;
     if (length == ToEnd || length > available)
         length = static_cast<int>(available);
-    CDSReference<CDSEasyMemStream> copy(
-        new CDSEasyMemStream(length, CDSEasyMemStream::FixedCapacity));
+    CDSReference<CDSEasyMemStream> copy(new CDSEasyMemStream(length, CDSEasyMemStream::FixedCapacity));
     copy->SetSize(length);
     ReadBytes(copy->GetBuffer(), length);
     return copy.Detach();
@@ -314,8 +307,7 @@ void CDSEasyMemStream::EnsureCapacity(int required) {
     if (required <= capacity)
         return;
     if (growth == FixedCapacity)
-        CDSSimpleException::Throw(
-            CDSSimpleException::QueueOverflow, GameText::QueueOverflow);
+        CDSSimpleException::Throw(CDSSimpleException::QueueOverflow, GameText::QueueOverflow);
     int newCapacity = (required + growth - 1) / growth * growth;
     if (!bufferStart) {
         buffer.resize(newCapacity);

@@ -56,9 +56,7 @@ struct FlxChunk {
 
     uint DataSize() const { return size - sizeof(FlxChunk); }
     uchar* Data() { return reinterpret_cast<uchar*>(this + 1); }
-    FlxChunk* Next() {
-        return reinterpret_cast<FlxChunk*>(Data() + DataSize());
-    }
+    FlxChunk* Next() { return reinterpret_cast<FlxChunk*>(Data() + DataSize()); }
 };
 #pragma pack(pop)
 C_ASSERT(sizeof(FlxFrame) == 5);

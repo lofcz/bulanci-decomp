@@ -18,9 +18,7 @@ class CDsString {
         int capacity;
         int references;
 
-        static Header* FromData(wchar_t* text) {
-            return reinterpret_cast<Header*>(text) - 1;
-        }
+        static Header* FromData(wchar_t* text) { return reinterpret_cast<Header*>(text) - 1; }
         wchar_t* Characters() { return reinterpret_cast<wchar_t*>(this + 1); }
 
         static wchar_t* Allocate(int capacity, int length);
@@ -45,6 +43,7 @@ class CDsString {
         if (data)
             header()->Release();
     }
+
 public:
     enum { BufferLength = 16 * 1024 };
     static const wchar_t* emptyText;
@@ -115,6 +114,7 @@ public:
         if (text != buffer)
             free(text);
     }
+
 private:
     CDsWideConverter(const CDsWideConverter&);
     CDsWideConverter& operator=(const CDsWideConverter&);
@@ -138,6 +138,7 @@ public:
         if (text != buffer)
             free(text);
     }
+
 private:
     CDsNarrowConverter(const CDsNarrowConverter&);
     CDsNarrowConverter& operator=(const CDsNarrowConverter&);

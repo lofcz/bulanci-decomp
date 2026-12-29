@@ -7,10 +7,10 @@ class CDSHeapBuffer {
 
     CDSHeapBuffer(const CDSHeapBuffer&);
     CDSHeapBuffer& operator=(const CDSHeapBuffer&);
+
 public:
     CDSHeapBuffer() : data(0) {}
-    explicit CDSHeapBuffer(int bytes)
-        : data(static_cast<uchar*>(dsAllocator.Allocate(bytes))) {}
+    explicit CDSHeapBuffer(int bytes) : data(static_cast<uchar*>(dsAllocator.Allocate(bytes))) {}
 
     ~CDSHeapBuffer() {
         if (data)
@@ -28,9 +28,7 @@ public:
         data = static_cast<uchar*>(dsAllocator.Allocate(bytes));
     }
 
-    void resize(uint bytes) {
-        data = static_cast<uchar*>(dsAllocator.Reallocate(data, bytes));
-    }
+    void resize(uint bytes) { data = static_cast<uchar*>(dsAllocator.Reallocate(data, bytes)); }
 
     uchar* detach() {
         uchar* released = data;
@@ -44,9 +42,7 @@ public:
         data = replacement;
     }
 
-    void take(CDSHeapBuffer& other) {
-        reset(other.detach());
-    }
+    void take(CDSHeapBuffer& other) { reset(other.detach()); }
 };
 
 C_ASSERT(sizeof(CDSHeapBuffer) == 4);

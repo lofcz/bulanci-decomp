@@ -48,7 +48,7 @@ namespace PageNavigation {
         }
 
         void DisableAll() {
-            for (int i = ButtonCount; i; )
+            for (int i = ButtonCount; i;)
                 icons[--i]->Disable();
         }
 

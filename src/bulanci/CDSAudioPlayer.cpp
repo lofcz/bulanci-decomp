@@ -66,12 +66,12 @@ void CDSAudioPlayer::SetPan(long pan) {
 void CDSAudioPlayer::ApplyChannelVolumes(const int* levels, int count) {
     memcpy(channelAttenuation, levels, count * sizeof(*levels));
     channelAttenuationInitialized = true;
-    for (int i = activePlayers.size; i; )
+    for (int i = activePlayers.size; i;)
         ActivePlayer(--i)->ApplyEffectiveVolume(false);
 }
 
 void CDSAudioPlayer::StopAll() {
-    for (int i = activePlayers.size; i; )
+    for (int i = activePlayers.size; i;)
         ActivePlayer(--i)->Stop(true);
     while (activePlayers.size)
         dsApp->PumpTick();
@@ -149,8 +149,8 @@ bool CDSAudioPlayer::UpdatePlaybackPosition() {
     } else {
         const IDSAudioSource::Format& format = input->format;
         ULONGLONG elapsedMs = CDSApp::GetElapsedTime() - startTimeMs;
-        bufferStart = static_cast<uint>(elapsedMs * format.BytesPerSample()
-                                        * format.sampleRate * format.channels / 1000);
+        bufferStart = static_cast<uint>(
+            elapsedMs * format.BytesPerSample() * format.sampleRate * format.channels / 1000);
         if (bufferStart > format.byteLength) {
             if (!looping) {
                 playing = false;
@@ -165,7 +165,8 @@ bool CDSAudioPlayer::UpdatePlaybackPosition() {
 }
 
 inline void CDSAudioPlayer::PostCompletion() {
-    directSound->PostEvent(CDSEventRecord::Notify, GameEvent::SoundEnded, CDSEventRecord::SenderData(this), 0);
+    directSound->PostEvent(
+        CDSEventRecord::Notify, GameEvent::SoundEnded, CDSEventRecord::SenderData(this), 0);
 }
 
 bool CDSAudioPlayer::OnPlaybackTick() {
@@ -230,7 +231,8 @@ bool CDSAudioPlayer::OnPlaybackTick() {
                 uint position = bufferStart + playCursor;
                 if (position > format.byteLength)
                     position = format.byteLength;
-                video->SeekToFrame(static_cast<int>(static_cast<LONGLONG>(frames) * position / format.byteLength));
+                video->SeekToFrame(
+                    static_cast<int>(static_cast<LONGLONG>(frames) * position / format.byteLength));
             }
         }
     }
@@ -247,7 +249,8 @@ void CDSAudioPlayer::FillDirectSoundBuffer() {
         void* data = 0;
         DWORD lockedBytes = chunkBytes;
         if (soundBuffer)
-            CDSDirectSound::CheckResult(soundBuffer->Lock(writeCursor, chunkBytes, &data, &lockedBytes, 0, 0, 0));
+            CDSDirectSound::CheckResult(
+                soundBuffer->Lock(writeCursor, chunkBytes, &data, &lockedBytes, 0, 0, 0));
         if (audioBytes)
             input->Read(sourceHandle, data, audioBytes);
         bytesRead += audioBytes;
@@ -281,7 +284,8 @@ void CDSAudioPlayer::Stop(bool notify) {
     }
 }
 
-void CDSAudioPlayer::Init(IDSAudioSource* source, uint bufferCaps, IDSEventHandler* listener, uint channelId) {
+void CDSAudioPlayer::Init(IDSAudioSource* source, uint bufferCaps, IDSEventHandler* listener,
+                          uint channelId) {
     bufferCaps &= SupportedBufferCaps;
     if (channelId)
         bufferCaps |= DSBCAPS_CTRLVOLUME;
@@ -321,10 +325,11 @@ void CDSAudioPlayer::Init(IDSAudioSource* source, uint bufferCaps, IDSEventHandl
         void* wrappedData = 0;
         DWORD lockedBytes = capacity;
         if (directSound->HasAudioDevice()) {
-            soundBuffer = directSound->CreateSoundBuffer(source->format.channels, source->format.sampleRate,
-                source->format.bitsPerSample, bufferCaps, capacity);
-            CDSDirectSound::CheckResult(soundBuffer->Lock(0, capacity, &data, &lockedBytes,
-                                                          &wrappedData, &wrappedBytes, 0));
+            soundBuffer = directSound->CreateSoundBuffer(
+                source->format.channels, source->format.sampleRate, source->format.bitsPerSample, bufferCaps,
+                capacity);
+            CDSDirectSound::CheckResult(
+                soundBuffer->Lock(0, capacity, &data, &lockedBytes, &wrappedData, &wrappedBytes, 0));
         }
         source->Read(sourceHandle, data, initialBytes);
         bytesRead += initialBytes;

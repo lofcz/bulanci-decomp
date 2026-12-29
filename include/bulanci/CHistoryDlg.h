@@ -12,6 +12,7 @@ class CHistoryDlg : public CWindow {
     CHistoryView* pageView;
     CDSReference<CHistoryScript> script;
     PageNavigation::Buttons navigation;
+
 public:
     enum { ClassId = 0x803 };
     static ClassRegEntry classInfo;

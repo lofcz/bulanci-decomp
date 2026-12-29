@@ -68,8 +68,7 @@ void CRadio::Render() {
             style.color = ControlColor::DisabledTint;
         }
         raster->BlitDispatch(&icon, images[state], 0, 0);
-        font->LayOutAndRender(
-            CStaticText::DisplayText(item->label), &label, raster, style);
+        font->LayOutAndRender(CStaticText::DisplayText(item->label), &label, raster, style);
         if (item->flags & Option::Disabled) {
             images[state]->opacity = static_cast<uchar>(tint);
             style.color = tint;
@@ -210,8 +209,8 @@ void CEdit::Render() {
     if (showCaret) {
         CDSRect cursor(0, 0, 0, 0);
         CDSRect::Size size = caretBounds.GetSize();
-        cursor.SetOrigin(area.left + caretBounds.left - CaretPadding,
-                         area.top + caretBounds.top - CaretPadding);
+        cursor.SetOrigin(
+            area.left + caretBounds.left - CaretPadding, area.top + caretBounds.top - CaretPadding);
         cursor.BottomRight().Set(cursor.left + size.width, cursor.top + size.height);
         if (insertMode)
             cursor.top = cursor.bottom - UnderlineHeight;

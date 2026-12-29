@@ -17,8 +17,8 @@ void CDSRegKey::Close() {
 void CDSRegKey::Create(HKEY root, CDsString subkey, REGSAM access) {
     const wchar_t* name = TextOrEmpty(subkey);
     DWORD disposition;
-    LONG status = RegCreateKeyExW(root, name, 0, 0, REG_OPTION_NON_VOLATILE,
-                                     access, 0, &handle, &disposition);
+    LONG status =
+        RegCreateKeyExW(root, name, 0, 0, REG_OPTION_NON_VOLATILE, access, 0, &handle, &disposition);
     if (status != ERROR_SUCCESS) {
         handle = 0;
         CDSRegKeyException::ThrowFromWin32(status, subkey);
@@ -54,8 +54,8 @@ DWORD CDSRegKey::ReadDword(const wchar_t* name) {
 }
 
 void CDSRegKey::WriteDword(const wchar_t* name, DWORD value) {
-    LONG status = RegSetValueExW(handle, name, 0, REG_DWORD,
-                                    reinterpret_cast<const BYTE*>(&value), sizeof(value));
+    LONG status =
+        RegSetValueExW(handle, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value), sizeof(value));
     if (status != ERROR_SUCCESS)
         ThrowRegKeyException(status, name);
 }

@@ -12,6 +12,7 @@ protected:
     CDSStreamRef source;
     LONGLONG dataOffset;
     uint encodedBytes;
+
 public:
     enum { ClassId = 0x2e };
     static ClassRegEntry classInfo;

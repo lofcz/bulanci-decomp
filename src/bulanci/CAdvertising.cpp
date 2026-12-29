@@ -32,8 +32,7 @@ bool CAdvertising::OnKeyDown(uchar key, bool systemKey) {
     return Dismiss();
 }
 
-CAdvertising::CAdvertising()
-    : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBulanci::ScreenHeight), false) {
+CAdvertising::CAdvertising() : CWindow(ViewRect(0, 0, CBulanci::ScreenWidth, CBulanci::ScreenHeight), false) {
     AddChild(new CBlackView(CDSRect(0, 0, CBulanci::ScreenWidth, CBulanci::ScreenHeight)));
     EnableEvents(CDSEventRecord::KeyDown | CDSEventRecord::MouseDown | CDSEventRecord::Command);
     dismissBlocked = false;
@@ -46,8 +45,8 @@ ClassRegEntry* CAdvertising::GetObjectClassTable() {
 void CAdvertising::LoadSplashImage(uint imageId, uint delayMs) {
     CDSImage::RasterRef image(dsApp->resources->GetResource(imageId, NULL));
     const CDSImage::Point size = image->dimensions;
-    AddChild(new CDSBitmap((CBulanci::ScreenWidth - size.x) / 2,
-                           (CBulanci::ScreenHeight - size.y) / 2, image));
+    AddChild(
+        new CDSBitmap((CBulanci::ScreenWidth - size.x) / 2, (CBulanci::ScreenHeight - size.y) / 2, image));
     ArmDismissTimer(delayMs);
 }
 

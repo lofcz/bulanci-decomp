@@ -36,16 +36,28 @@ typedef DWORD DPID;
 
 struct DPNAME {
     DWORD dwSize, dwFlags;
-    union { LPWSTR lpszShortName; LPSTR lpszShortNameA; };
-    union { LPWSTR lpszLongName; LPSTR lpszLongNameA; };
+    union {
+        LPWSTR lpszShortName;
+        LPSTR lpszShortNameA;
+    };
+    union {
+        LPWSTR lpszLongName;
+        LPSTR lpszLongNameA;
+    };
 };
 
 struct DPSESSIONDESC2 {
     DWORD dwSize, dwFlags;
     GUID guidInstance, guidApplication;
     DWORD dwMaxPlayers, dwCurrentPlayers;
-    union { LPWSTR lpszSessionName; LPSTR lpszSessionNameA; };
-    union { LPWSTR lpszPassword; LPSTR lpszPasswordA; };
+    union {
+        LPWSTR lpszSessionName;
+        LPSTR lpszSessionNameA;
+    };
+    union {
+        LPWSTR lpszPassword;
+        LPSTR lpszPasswordA;
+    };
     DWORD dwReserved1, dwReserved2;
     DWORD dwUser1, dwUser2, dwUser3, dwUser4;
 };
@@ -90,16 +102,16 @@ struct IDirectPlay4A : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE AddPlayerToGroup(DPID, DPID) = 0;
     virtual HRESULT STDMETHODCALLTYPE Close() = 0;
     virtual HRESULT STDMETHODCALLTYPE CreateGroup(DPID*, DPNAME*, void*, DWORD, DWORD) = 0;
-    virtual HRESULT STDMETHODCALLTYPE CreatePlayer(DPID* player, DPNAME* name, HANDLE event,
-                                                   void* data, DWORD size, DWORD flags) = 0;
+    virtual HRESULT STDMETHODCALLTYPE
+        CreatePlayer(DPID* player, DPNAME* name, HANDLE event, void* data, DWORD size, DWORD flags) = 0;
     virtual HRESULT STDMETHODCALLTYPE DeletePlayerFromGroup(DPID, DPID) = 0;
     virtual HRESULT STDMETHODCALLTYPE DestroyGroup(DPID) = 0;
     virtual HRESULT STDMETHODCALLTYPE DestroyPlayer(DPID player) = 0;
     virtual HRESULT STDMETHODCALLTYPE EnumGroupPlayers(DPID, GUID*, PlayerCallback, void*, DWORD) = 0;
     virtual HRESULT STDMETHODCALLTYPE EnumGroups(GUID*, PlayerCallback, void*, DWORD) = 0;
     virtual HRESULT STDMETHODCALLTYPE EnumPlayers(GUID*, PlayerCallback, void*, DWORD) = 0;
-    virtual HRESULT STDMETHODCALLTYPE EnumSessions(DPSESSIONDESC2* filter, DWORD timeout,
-                                                   SessionCallback visit, void* context, DWORD flags) = 0;
+    virtual HRESULT STDMETHODCALLTYPE EnumSessions(
+        DPSESSIONDESC2* filter, DWORD timeout, SessionCallback visit, void* context, DWORD flags) = 0;
     virtual HRESULT STDMETHODCALLTYPE GetCaps(DPCAPS*, DWORD) = 0;
     virtual HRESULT STDMETHODCALLTYPE GetGroupData(DPID, void*, DWORD*, DWORD) = 0;
     virtual HRESULT STDMETHODCALLTYPE GetGroupName(DPID, void*, DWORD*) = 0;
@@ -121,8 +133,8 @@ struct IDirectPlay4A : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE AddGroupToGroup(DPID, DPID) = 0;
     virtual HRESULT STDMETHODCALLTYPE CreateGroupInGroup(DPID, DPID*, DPNAME*, void*, DWORD, DWORD) = 0;
     virtual HRESULT STDMETHODCALLTYPE DeleteGroupFromGroup(DPID, DPID) = 0;
-    virtual HRESULT STDMETHODCALLTYPE EnumConnections(const GUID* application, ProviderCallback visit,
-                                                      void* context, DWORD flags) = 0;
+    virtual HRESULT STDMETHODCALLTYPE
+        EnumConnections(const GUID* application, ProviderCallback visit, void* context, DWORD flags) = 0;
     virtual HRESULT STDMETHODCALLTYPE EnumGroupsInGroup(DPID, GUID*, PlayerCallback, void*, DWORD) = 0;
     virtual HRESULT STDMETHODCALLTYPE GetGroupConnectionSettings(DWORD, DPID, void*, DWORD*) = 0;
     virtual HRESULT STDMETHODCALLTYPE InitializeConnection(void* address, DWORD flags) = 0;
@@ -134,7 +146,8 @@ struct IDirectPlayLobby3A : IUnknown {
     typedef BOOL (CALLBACK *ApplicationCallback)(const DPLAPPINFO*, void*, DWORD);
 
     virtual HRESULT STDMETHODCALLTYPE Connect(DWORD, IDirectPlay2**, IUnknown*) = 0;
-    virtual HRESULT STDMETHODCALLTYPE CreateAddress(const GUID&, const GUID&, const void*, DWORD, void*, DWORD*) = 0;
+    virtual HRESULT STDMETHODCALLTYPE
+        CreateAddress(const GUID&, const GUID&, const void*, DWORD, void*, DWORD*) = 0;
     virtual HRESULT STDMETHODCALLTYPE EnumAddress(AddressCallback, const void*, DWORD, void*) = 0;
     virtual HRESULT STDMETHODCALLTYPE EnumAddressTypes(AddressTypeCallback, const GUID&, void*, DWORD) = 0;
     virtual HRESULT STDMETHODCALLTYPE EnumLocalApplications(ApplicationCallback, void*, DWORD) = 0;
@@ -144,6 +157,6 @@ struct IDirectPlayLobby3A : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE SendLobbyMessage(DWORD, DWORD, void*, DWORD) = 0;
     virtual HRESULT STDMETHODCALLTYPE SetConnectionSettings(DWORD, DWORD, DPLCONNECTION*) = 0;
     virtual HRESULT STDMETHODCALLTYPE SetLobbyMessageEvent(DWORD, DWORD, HANDLE) = 0;
-    virtual HRESULT STDMETHODCALLTYPE CreateCompoundAddress(const DPCOMPOUNDADDRESSELEMENT* parts,
-                                                            DWORD count, void* address, DWORD* size) = 0;
+    virtual HRESULT STDMETHODCALLTYPE CreateCompoundAddress(
+        const DPCOMPOUNDADDRESSELEMENT* parts, DWORD count, void* address, DWORD* size) = 0;
 };

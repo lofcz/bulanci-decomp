@@ -21,6 +21,7 @@ private:
     uchar activePellets;
     bool expired;
     int spread;
+
 public:
     enum { ClassId = 0x7f2 };
     static ClassRegEntry classInfo;
@@ -38,8 +39,8 @@ public:
     virtual void QueuePlayback(CDynPtrArray* entries);
     bool TraceCollision(RECT* destination, CDSRect* previous, uchar* hitSlot);
     virtual void SetBounds(CDSRect* destination);
-    CShot(const POINT& origin, CGaming* world, uchar direction, uchar owner,
-        Type kind, const CDSCollection* frames);
+    CShot(const POINT& origin, CGaming* world, uchar direction, uchar owner, Type kind,
+          const CDSCollection* frames);
 
     void ResolveHit(CGameView* target, CGaming* world);
 };

@@ -12,7 +12,9 @@ void CEdit::SaveViewData(void* data) {
     *static_cast<CDsString*>(data) = text;
 }
 
-uint CEdit::GetViewDataSize() { return sizeof(CDsString); }
+uint CEdit::GetViewDataSize() {
+    return sizeof(CDsString);
+}
 
 uint CEdit::MeasureCharWidth(uchar character) {
     return font->GetCharWidth(character, style);
@@ -27,11 +29,13 @@ ClassRegEntry* CEdit::GetObjectClassTable() {
 CEdit::~CEdit() {}
 
 CDsString CEdit::CharacterText(uchar character) {
-    wchar_t result[] = {character, 0};
+    wchar_t result[] = { character, 0 };
     return CDsString(result);
 }
 
-bool CEdit::AcceptText(CDsString) { return true; }
+bool CEdit::AcceptText(CDsString) {
+    return true;
+}
 
 bool CEdit::MoveCaret(int position) {
     position = ControlLayout::Clamp(position, 0, text.Length());
@@ -102,8 +106,8 @@ CEdit::CEdit(ViewRect area, int lengthLimit, uint charSpacing, uint flags, uint 
     caretBounds.top = 0;
     caretBounds.bottom = height;
     MoveCaret(0);
-    EnableEvents(CDSEventRecord::KeyDown | CDSEventRecord::Character |
-                 CDSEventRecord::MouseDown | CDSEventRecord::Notify);
+    EnableEvents(CDSEventRecord::KeyDown | CDSEventRecord::Character | CDSEventRecord::MouseDown |
+                 CDSEventRecord::Notify);
     EnableOptions(Focusable | ValidateOnExit);
     RegisterEventSlot(BlinkTimer, BlinkIntervalMs, EventSlot::PausedPeriodic);
 }

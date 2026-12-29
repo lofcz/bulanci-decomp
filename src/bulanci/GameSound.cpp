@@ -9,8 +9,8 @@ void GameSound::PlayWeaponSound(CWeapon::Sound sampleIndex, CWeapon::Kind weapon
     CDSAudioBank* bank = NULL;
     if (weaponKind > CWeapon::Shotgun)
         bank = effectsBank;
-    CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-        CDSAudioPlayer::EffectsChannel, bank, sampleIndex, GetPan(bounds)));
+    CDSAudioPlayer::PlayAndRelease(
+        CDSAudioBank::TriggerBankSample(CDSAudioPlayer::EffectsChannel, bank, sampleIndex, GetPan(bounds)));
 }
 
 int GameSound::GetPan(const RECT* bounds) {

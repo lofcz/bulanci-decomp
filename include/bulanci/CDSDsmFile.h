@@ -7,9 +7,13 @@
 #include "CDynPtrArray.h"
 #include "CDSClassRegistry.h"
 
-class CDSDsmFile : public CDSObject, public IDSVideoSource,
-                   public IDSAudioSource, public IDSReferenced,
-                   public IDSStreamable, public IDSResource {
+class CDSDsmFile
+    : public CDSObject,
+      public IDSVideoSource,
+      public IDSAudioSource,
+      public IDSReferenced,
+      public IDSStreamable,
+      public IDSResource {
     static CDSInterfaceLink videoSourceLink;
     static CDSInterfaceLink audioSourceLink;
     static CDSInterfaceLink referencedLink;
@@ -38,6 +42,7 @@ class CDSDsmFile : public CDSObject, public IDSVideoSource,
     LONGLONG streamStart;
     uint streamSize;
     CDynPtrArray cursors;
+
 public:
     enum { ClassId = 0x4c };
     static ClassRegEntry classInfo;

@@ -8,8 +8,7 @@
 #include "CDSSimpleException.h"
 #include "GameText.h"
 
-ClassRegEntry CDSStreamStorage::classInfo(ClassId, &CDSObject::classInfo,
-    CreateObject);
+ClassRegEntry CDSStreamStorage::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
 CDSInterfaceLink CDSStreamStorage::storageLink(&classInfo, &IDSStorage::interfaceInfo,
     CastClassInterface<CDSStreamStorage, IDSStorage>);
@@ -17,18 +16,15 @@ CDSInterfaceLink CDSStreamStorage::storageLink(&classInfo, &IDSStorage::interfac
 CDSInterfaceLink CDSStreamStorage::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSStreamStorage, IDSReferenced>);
 
-ClassRegEntry CDSStrmStgLoadingInfo::classInfo(ClassId, &CDSChained::classInfo,
-    CreateObject);
+ClassRegEntry CDSStrmStgLoadingInfo::classInfo(ClassId, &CDSChained::classInfo, CreateObject);
 
-ClassRegEntry CDSStrmResInfo::classInfo(ClassId, &CDSResInfo::classInfo,
-    CreateObject);
+ClassRegEntry CDSStrmResInfo::classInfo(ClassId, &CDSResInfo::classInfo, CreateObject);
 
 CDSClassRegistry IDSResource::interfaceInfo(InterfaceId);
 
 CDSClassRegistry IDSStorage::interfaceInfo(InterfaceId);
 
-ClassRegEntry CDSResourceException::classInfo(ClassId, &CDSException::classInfo,
-    CreateObject);
+ClassRegEntry CDSResourceException::classInfo(ClassId, &CDSException::classInfo, CreateObject);
 
 ClassRegEntry CDSResInfo::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
@@ -131,10 +127,9 @@ CDSObject* CDSStreamStorage::LoadEntry(CDSStrmResInfo* info, IDSStorage* storage
     uint classId;
     source->ReadBytes(&classId, sizeof(classId));
     if (classId != info->GetClassId())
-        CDSSimpleException::Throw(
-            CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
-    CDSObject* resource = info->LoadResource(source,
-        info->GetStreamOffset() + dataOffset + sizeof(classId), info->GetPayloadSize(), storage);
+        CDSSimpleException::Throw(CDSSimpleException::InvalidFormat, GameText::InvalidFileFormat);
+    CDSObject* resource = info->LoadResource(
+        source, info->GetStreamOffset() + dataOffset + sizeof(classId), info->GetPayloadSize(), storage);
     if (--loader->depth)
         source->Seek(savedPosition, IDSStream::SeekFromStart);
     return resource;
@@ -239,8 +234,7 @@ CDSObject* CDSResInfo::LoadResource(IDSStream* stream, LONGLONG offset, LONGLONG
         resource = object;
         linkedResource->info = this;
         if (linkedResource->RequiresSeparateStream()) {
-            CDSReference<CDSFilterStream> slice(
-                new CDSFilterStream(stream, offset, offset + length));
+            CDSReference<CDSFilterStream> slice(new CDSFilterStream(stream, offset, offset + length));
             CDSReference<CDSSafeStream> threadStream(new CDSSafeStream(slice));
             streamable->Deserialize(threadStream);
             return object;

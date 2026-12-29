@@ -8,8 +8,8 @@ ClassRegEntry* CSessionItem::GetObjectClassTable() {
 }
 
 CSessionItem::CSessionItem(const DPSESSIONDESC2* session)
-    : CListBoxItem(CDsShortWideConversion(session->lpszSessionNameA).text), sessionGuid(session->guidInstance) {
-}
+    : CListBoxItem(CDsShortWideConversion(session->lpszSessionNameA).text),
+      sessionGuid(session->guidInstance) {}
 
 void* CSessionItem::CreateObject() {
     return new CSessionItem;

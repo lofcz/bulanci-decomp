@@ -2,8 +2,7 @@
 #include "CDSAllocator.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry CDSGZipStreamData::classInfo(ClassId, &CDSObject::classInfo,
-    CreateObject);
+ClassRegEntry CDSGZipStreamData::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
 CDSInterfaceLink CDSGZipStreamData::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSGZipStreamData, IDSReferenced>);

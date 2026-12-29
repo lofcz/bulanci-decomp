@@ -11,8 +11,7 @@ void CScroller::OnTimer(uint) {
     SuspendSlot(ScrollTimer);
 }
 
-CScroller::CScroller()
-    : horizontal(0), vertical(0) {}
+CScroller::CScroller() : horizontal(0), vertical(0) {}
 
 ClassRegEntry* CScroller::GetObjectClassTable() {
     return &classInfo;
@@ -106,9 +105,11 @@ void CScroller::UpdateScrollbars(const RECT& area) {
         availableHeight = area.bottom - (needHorizontal ? thickness : 0) - area.top - FrameInset;
     }
     horizontal->SetRange(0, needHorizontal ? extent.x - availableWidth : 0);
-    horizontal->SetSize(needVertical ? viewWidth - thickness - FrameInset : viewWidth - FrameInset, thickness);
+    horizontal->SetSize(
+        needVertical ? viewWidth - thickness - FrameInset : viewWidth - FrameInset, thickness);
     vertical->SetRange(0, needVertical ? extent.y - availableHeight : 0);
-    vertical->SetSize(thickness, needHorizontal ? viewHeight - thickness - FrameInset : viewHeight - FrameInset);
+    vertical->SetSize(
+        thickness, needHorizontal ? viewHeight - thickness - FrameInset : viewHeight - FrameInset);
     scroll.Set(horizontal->Value(), vertical->Value());
 }
 

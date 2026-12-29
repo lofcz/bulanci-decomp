@@ -14,6 +14,7 @@ class CPauseDlg : public CWindow {
     CButton* resumeButton;
 
     void ShowSetup();
+
 public:
     enum { ClassId = 0x808 };
     static ClassRegEntry classInfo;

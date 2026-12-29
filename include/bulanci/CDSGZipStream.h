@@ -31,6 +31,7 @@ class CDSGZipStream : public CDSObject, public IDSReferenced, public IDSStream, 
 
     static int Decompress(void* output, const void* input, uint* outputSize, uint inputSize);
     static int Compress(void* output, const void* input, uint* outputSize, uint inputSize);
+
 public:
     enum { ClassId = 0x23, Signature = 0x50495a47 };
     static ClassRegEntry classInfo;

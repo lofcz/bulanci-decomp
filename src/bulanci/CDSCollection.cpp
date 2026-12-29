@@ -36,8 +36,7 @@ void CDSCollection::Resize(int size, bool release) {
 void CDSCollection::EnsureCapacity(int size) {
     if (size > capacity) {
         if (growth <= 0)
-            CDSSimpleException::Throw(
-                CDSSimpleException::CollectionError, GameText::CannotAddItem);
+            CDSSimpleException::Throw(CDSSimpleException::CollectionError, GameText::CannotAddItem);
         Resize((size / growth + 1) * growth, true);
     }
 }

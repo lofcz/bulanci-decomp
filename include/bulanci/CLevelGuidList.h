@@ -6,6 +6,7 @@
 class CLevelGuidList : public CDSArray<CDsString> {
     CLevelGuidList(const CLevelGuidList&);
     CLevelGuidList& operator=(const CLevelGuidList&);
+
 public:
     enum { DefaultGrowth = 8, NotFound = -1, AllSlots = -1 };
 
@@ -23,7 +24,10 @@ public:
     int IndexOf(CDsString key, Compare compare) const;
     void EnsureCapacity(int requested);
     int InsertAt(CDsString guid, int index);
-    ~CLevelGuidList() { Clear(); Resize(0); }
+    ~CLevelGuidList() {
+        Clear();
+        Resize(0);
+    }
     int Add(CDsString guid, Compare compare, bool allowDuplicates);
 };
 

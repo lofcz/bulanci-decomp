@@ -16,7 +16,8 @@ bool CWindow::OnKeyDown(uchar key, bool systemKey) {
         break;
     }
     bool handled = CDSView::OnKeyDown(key, systemKey);
-    if (!handled && key == VK_RETURN && !systemKey && !(dsApp->GetKeyState(VK_CONTROL) & CDSApp::AnyKeyDown)) {
+    if (!handled && key == VK_RETURN && !systemKey &&
+        !(dsApp->GetKeyState(VK_CONTROL) & CDSApp::AnyKeyDown)) {
         PostEventIfPresent(this, CDSEventRecord::Broadcast, CDSEventRecord::DefaultAction, 0, 0);
         return true;
     }

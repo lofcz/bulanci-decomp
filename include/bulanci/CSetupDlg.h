@@ -9,6 +9,7 @@ class CSetupDlg : public CWindow {
     enum { Midpoint = 50 };
     CVolume* balanceBar;
     CStaticText* balanceLabel;
+
 public:
     enum { ClassId = 0x80a };
     static ClassRegEntry classInfo;

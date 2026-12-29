@@ -10,6 +10,7 @@ class CDSChain : public CDSObject, public IDSStreamable {
     int count;
 
     void ReleaseIndex();
+
 public:
     enum { ClassId = 0x4f };
     static ClassRegEntry classInfo;

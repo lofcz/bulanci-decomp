@@ -20,11 +20,10 @@ class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource,
 
     CBulanek* FindPlayer(uchar slot);
     void ReadShot(POINT& position, uchar& direction, uchar& slot, uchar& flags);
-    void SpawnShot(const POINT& position, uchar direction, uchar slot, uchar flags, const CDSCollection* frames = NULL);
+    void SpawnShot(const POINT& position, uchar direction, uchar slot, uchar flags,
+                   const CDSCollection* frames = NULL);
 
-    static CLevelScript* AsLevel(CDSScript* script) {
-        return static_cast<CLevelScript*>(script);
-    }
+    static CLevelScript* AsLevel(CDSScript* script) { return static_cast<CLevelScript*>(script); }
 
 public:
     enum { ClassId = 0x7ea, LevelOpcodeCount = 58 };

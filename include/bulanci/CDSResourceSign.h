@@ -4,8 +4,7 @@
 #include "CDate.h"
 #include "CDsString.h"
 
-class CDSResourceSign : public CDSObject, public IDSStreamable,
-                        public IDSResource, public IDSReferenced {
+class CDSResourceSign : public CDSObject, public IDSStreamable, public IDSResource, public IDSReferenced {
     static CDSInterfaceLink streamableLink;
     static CDSInterfaceLink resourceLink;
     static CDSInterfaceLink referencedLink;
@@ -16,6 +15,7 @@ class CDSResourceSign : public CDSObject, public IDSStreamable,
     CDsString content;
     CDsString copyright;
     uchar signatureFlags;
+
 public:
     enum { ClassId = 0x5e };
     static ClassRegEntry classInfo;

@@ -10,6 +10,7 @@ class CIcon : public CDSView {
     CDSImage::RasterRef states[StateCount];
     bool pressed;
     ushort command;
+
 public:
     enum { ClassId = 0x809 };
     static ClassRegEntry classInfo;

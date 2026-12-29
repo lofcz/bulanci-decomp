@@ -3,8 +3,8 @@
 
 ClassRegEntry CDSAudioVideoPlayer::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-void CDSAudioVideoPlayer::SetupTrack(IDSAudioSource* source, IDSVideoSource* track,
-                                    IDSEventHandler* receiver, uint channel) {
+void CDSAudioVideoPlayer::SetupTrack(IDSAudioSource* source, IDSVideoSource* track, IDSEventHandler* receiver,
+                                     uint channel) {
     audio->Init(source, 0, receiver, channel);
     video.AddTrackSource(track);
     video.manualPlayback = true;

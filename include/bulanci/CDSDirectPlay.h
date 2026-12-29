@@ -27,8 +27,8 @@ private:
     CDSDirectPlaySender sender;
 
     static BOOL CALLBACK OnSession(const DPSESSIONDESC2* session, DWORD* timeout, DWORD flags, void* context);
-    static BOOL CALLBACK OnProvider(const GUID* provider, const void* data, DWORD length,
-                                    const DPNAME* name, DWORD flags, void* context);
+    static BOOL CALLBACK OnProvider(const GUID* provider, const void* data, DWORD length, const DPNAME* name,
+                                    DWORD flags, void* context);
     void ResetMembers();
     void SetGuids(const GUID& provider, const GUID& application);
     void InitializeConnection();

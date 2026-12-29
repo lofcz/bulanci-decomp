@@ -14,6 +14,7 @@ class CMina : public CAnim, public IDSUpdated {
     DangerZoneNode* zone;
     CGaming* zoneManager;
     bool armed;
+
 public:
     enum { ClassId = 0x816 };
     static ClassRegEntry classInfo;

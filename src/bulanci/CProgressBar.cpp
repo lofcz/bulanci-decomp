@@ -23,7 +23,7 @@ void CProgressBar::Render() {
         RECT filled;
         filled.left = screenBounds.left + BorderWidth;
         filled.right = screenBounds.left + BorderWidth +
-            int(LONGLONG(area.right - area.left - 2 * BorderWidth) * current / total);
+                       int(LONGLONG(area.right - area.left - 2 * BorderWidth) * current / total);
         filled.top = screenBounds.top + BorderWidth;
         filled.bottom = screenBounds.bottom - BorderWidth;
         target->FillRect(&filled, FillColor, CDSRasterBlit::FullOpacity);

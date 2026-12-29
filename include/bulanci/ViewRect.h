@@ -21,25 +21,17 @@ struct ViewRect {
         bottomRight = rect.bottomRight;
     }
 
-    ViewRect(int left, int top, int right, int bottom)
-        : topLeft(left, top), bottomRight(right, bottom) {}
+    ViewRect(int left, int top, int right, int bottom) : topLeft(left, top), bottomRight(right, bottom) {}
 
     void MoveTo(int x, int y) {
-        bottomRight.Set(bottomRight.x + (x - topLeft.x),
-                        bottomRight.y + (y - topLeft.y));
+        bottomRight.Set(bottomRight.x + (x - topLeft.x), bottomRight.y + (y - topLeft.y));
         topLeft.Set(x, y);
     }
 
-    void SetSize(int width, int height) {
-        bottomRight.Set(topLeft.x + width, topLeft.y + height);
-    }
+    void SetSize(int width, int height) { bottomRight.Set(topLeft.x + width, topLeft.y + height); }
 
-    RECT* AsRect() {
-        return reinterpret_cast<RECT*>(this);
-    }
-    const RECT* AsRect() const {
-        return reinterpret_cast<const RECT*>(this);
-    }
+    RECT* AsRect() { return reinterpret_cast<RECT*>(this); }
+    const RECT* AsRect() const { return reinterpret_cast<const RECT*>(this); }
 
     void CopyTo(RECT& value) const {
         value.left = topLeft.x;

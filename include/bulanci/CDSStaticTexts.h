@@ -8,6 +8,7 @@ protected:
     const wchar_t** texts;
     int count;
     IDSTexts(const wchar_t** table, int size) : texts(table), count(size) {}
+
 public:
     enum { InterfaceId = 8 };
     static CDSClassRegistry interfaceInfo;

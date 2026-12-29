@@ -23,6 +23,7 @@ class CDSVideoPlayer : public CDSObject, public IDSUpdated {
     uint stopFrame;
     int pauseTimeMs;
     int frameDelayOverrideMs;
+
 public:
     enum { ClassId = 0x31, FrameTimer = 0, UseTrackTiming = -1 };
     static ClassRegEntry classInfo;
@@ -33,9 +34,7 @@ public:
     int CurrentTrack() const { return currentTrack; }
     int CurrentFrame() const { return nextFrame; }
     IDSImage* GetFrame() const { return frame; }
-    bool IsSuspended() {
-        return (GetEventSlot(FrameTimer)->flags & EventSlot::Suspended) != 0;
-    }
+    bool IsSuspended() { return (GetEventSlot(FrameTimer)->flags & EventSlot::Suspended) != 0; }
     void SeekToFrame(int index);
     int TrackCount() const;
     int FrameCount() const;

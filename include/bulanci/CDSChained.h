@@ -10,6 +10,7 @@ class CDSChained : public CDSObject, public IDSStreamable {
 protected:
     CDSChained* previous;
     CDSChained* next;
+
 public:
     enum { ClassId = 0x50 };
     static ClassRegEntry classInfo;

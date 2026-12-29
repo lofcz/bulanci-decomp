@@ -42,8 +42,7 @@ CDsString CDSGZipStream::GetStreamName() {
     return backingStream->GetStreamName();
 }
 
-int CDSGZipStream::Decompress(void* output, const void* input,
-                              uint* outputSize, uint inputSize) {
+int CDSGZipStream::Decompress(void* output, const void* input, uint* outputSize, uint inputSize) {
     z_stream stream;
     stream.next_in = const_cast<Bytef*>(static_cast<const Bytef*>(input));
     stream.avail_in = inputSize;
@@ -67,8 +66,7 @@ int CDSGZipStream::Decompress(void* output, const void* input,
     return result;
 }
 
-int CDSGZipStream::Compress(void* output, const void* input,
-                            uint* outputSize, uint inputSize) {
+int CDSGZipStream::Compress(void* output, const void* input, uint* outputSize, uint inputSize) {
     z_stream stream;
     stream.next_in = const_cast<Bytef*>(static_cast<const Bytef*>(input));
     stream.avail_in = inputSize;
@@ -260,8 +258,7 @@ void CDSGZipStream::Open(IDSStream* source, bool writing) {
         source->WriteBytes(&magic, sizeof(magic));
         LONGLONG indexOffset = 0;
         source->WriteBytes(&indexOffset, sizeof(indexOffset));
-        blockTable->offsets = static_cast<LONGLONG*>(
-            dsAllocator.Allocate(OffsetCapacity * sizeof(LONGLONG)));
+        blockTable->offsets = static_cast<LONGLONG*>(dsAllocator.Allocate(OffsetCapacity * sizeof(LONGLONG)));
         blockTable->offsets[0] = sizeof(magic) + sizeof(indexOffset);
         blockTable->offsetCount = 1;
         blockTable->uncompressedSize = 0;

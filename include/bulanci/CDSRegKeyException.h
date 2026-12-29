@@ -9,6 +9,7 @@ class CDSRegKeyException : public CDSException {
     CDsString message;
 
     CDSRegKeyException() : CDSException(), status(ERROR_SUCCESS) {}
+
 public:
     enum { ClassId = 0xd };
     static ClassRegEntry classInfo;

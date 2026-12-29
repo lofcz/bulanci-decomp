@@ -26,7 +26,6 @@ CDSScript::Opcode CDSScript::baseOpcodes[] = {
     CDSScript::OpStrmGetSize
 };
 
-
 ClassRegEntry CDSScript::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
 CDSInterfaceLink CDSScript::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,

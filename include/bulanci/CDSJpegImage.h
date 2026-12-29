@@ -11,14 +11,19 @@ extern "C" {
 
 extern "C" void jinit_memory_mgr(j_common_ptr context);
 
-class CDSJpegImage : public CDSObject, public IDSImage, public IDSReferenced,
-                     public IDSStreamable, public IDSResource {
+class CDSJpegImage
+    : public CDSObject,
+      public IDSImage,
+      public IDSReferenced,
+      public IDSStreamable,
+      public IDSResource {
     static CDSInterfaceLink imageLink;
     static CDSInterfaceLink referencedLink;
     static CDSInterfaceLink streamableLink;
     static CDSInterfaceLink resourceLink;
 
     int quality;
+
 public:
     enum { ClassId = 0x15 };
     static ClassRegEntry classInfo;
@@ -41,8 +46,8 @@ public:
     static void ResetErrors(j_common_ptr context);
     static jpeg_error_mgr* InitErrors(jpeg_error_mgr* errors);
     template<class T, class Control>
-    static T** AccessArray(j_common_ptr context, Control* array,
-                           JDIMENSION startRow, JDIMENSION rowCount, boolean writable);
+    static T** AccessArray(j_common_ptr context, Control* array, JDIMENSION startRow, JDIMENSION rowCount,
+                           boolean writable);
     static void FreePool(j_common_ptr context, int pool);
     static void DestroyMemory(j_common_ptr context);
     static boolean FillSource(j_decompress_ptr context);
@@ -52,10 +57,10 @@ public:
     static void* AllocateBuffer(j_common_ptr context, int pool, size_t bytes);
     static JSAMPARRAY AllocateSamples(j_common_ptr context, int pool, JDIMENSION width, JDIMENSION height);
     static JBLOCKARRAY AllocateBlocks(j_common_ptr context, int pool, JDIMENSION width, JDIMENSION height);
-    static jvirt_sarray_ptr RequestSamples(j_common_ptr context, int pool, boolean clear,
-        JDIMENSION width, JDIMENSION height, JDIMENSION maxAccess);
-    static jvirt_barray_ptr RequestBlocks(j_common_ptr context, int pool, boolean clear,
-        JDIMENSION width, JDIMENSION height, JDIMENSION maxAccess);
+    static jvirt_sarray_ptr RequestSamples(j_common_ptr context, int pool, boolean clear, JDIMENSION width,
+                                           JDIMENSION height, JDIMENSION maxAccess);
+    static jvirt_barray_ptr RequestBlocks(j_common_ptr context, int pool, boolean clear, JDIMENSION width,
+                                          JDIMENSION height, JDIMENSION maxAccess);
     static void RealizeArrays(j_common_ptr context);
     virtual void Deserialize(IDSStream* stream);
     virtual ClassRegEntry* GetObjectClassTable();

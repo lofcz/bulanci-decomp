@@ -23,9 +23,11 @@ public:
     };
 
     Format format;
+
 private:
     friend class CDSAudioPlayer;
     IDirectSoundBuffer* cachedBuffer;
+
 public:
     IDSAudioSource() : cachedBuffer(0) {}
     virtual CDSClassRegistry* GetInterfaceTypeInfo();

@@ -3,8 +3,7 @@
 const wchar_t* emptyFilePath = L"";
 const wchar_t* emptyFindPattern = L"";
 
-CDSFileFind::CDSFileFind(CDsString pattern)
-    : handle(INVALID_HANDLE_VALUE) {
+CDSFileFind::CDSFileFind(CDsString pattern) : handle(INVALID_HANDLE_VALUE) {
     FindFirst(pattern);
 }
 

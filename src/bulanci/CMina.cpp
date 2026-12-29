@@ -55,8 +55,8 @@ void CMina::OnTimer(uint) {
     area.top -= TriggerMargin;
     area.right += TriggerMargin;
     area.bottom += TriggerMargin;
-    zone = zoneManager->AppendDangerZoneNode(0, &area,
-        DangerZoneNode::IncludeInvisible | DangerZoneNode::IncludeOpponents, this);
+    zone = zoneManager->AppendDangerZoneNode(
+        0, &area, DangerZoneNode::IncludeInvisible | DangerZoneNode::IncludeOpponents, this);
 }
 
 CMina::CMina(CBulanek* owner) {

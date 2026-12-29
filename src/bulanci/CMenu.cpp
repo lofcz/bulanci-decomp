@@ -161,8 +161,8 @@ void CMenu::LoadBackgroundResource(uint resource) {
         DetachChild(background);
         background->ReleaseObject();
     }
-    background = new CDSBitmap(CBulanci::ScreenWidth - image->dimensions.x,
-                               CBulanci::ScreenHeight - image->dimensions.y, image);
+    background = new CDSBitmap(
+        CBulanci::ScreenWidth - image->dimensions.x, CBulanci::ScreenHeight - image->dimensions.y, image);
     CDSView* anchor = static_cast<CDSView*>(foreground->NextLink());
     AddChild(background, anchor);
 }
@@ -231,31 +231,40 @@ CMenu::CMenu(uint initialTab, bool reopenSession, bool) {
     IDSStorage* resources = dsApp->resources;
     CDSImage::RasterRef frame(resources->GetResource(GameResource::MenuFrame, NULL));
     AddChild(foreground = new CDSBitmap(0, 0, frame));
-    AddChild(switches[StartTab] = new CSwitch(SwitchX, SwitchY(StartTab), SwitchGroup, GameEvent::ShowStartGame));
-    AddChild(switches[HistoryTab] = new CSwitch(SwitchX, SwitchY(HistoryTab), SwitchGroup, GameEvent::ShowHistory));
+    AddChild(
+        switches[StartTab] = new CSwitch(SwitchX, SwitchY(StartTab), SwitchGroup, GameEvent::ShowStartGame));
+    AddChild(switches[HistoryTab] =
+                 new CSwitch(SwitchX, SwitchY(HistoryTab), SwitchGroup, GameEvent::ShowHistory));
     AddChild(switches[ExitTab] = new CSwitch(SwitchX, SwitchY(ExitTab), SwitchGroup, GameEvent::ShowExit));
 
     CDSImage::RasterRef image;
-    AddChild(tabs[StartTab].normal = new CDSBitmap(CaptionX, CaptionY(StartTab),
-        image.AssignResource(resources->GetResource(tabImages[StartTab].normal, NULL))));
-    AddChild(tabs[StartTab].selected = new CDSBitmap(CaptionX, CaptionY(StartTab),
-        image.AssignResource(resources->GetResource(tabImages[StartTab].selected, NULL))));
-    AddChild(tabs[HistoryTab].normal = new CDSBitmap(CaptionX, CaptionY(HistoryTab),
-        image.AssignResource(resources->GetResource(tabImages[HistoryTab].normal, NULL))));
-    AddChild(tabs[HistoryTab].selected = new CDSBitmap(CaptionX, CaptionY(HistoryTab),
-        image.AssignResource(resources->GetResource(tabImages[HistoryTab].selected, NULL))));
-    AddChild(tabs[ExitTab].normal = new CDSBitmap(CaptionX, CaptionY(ExitTab),
-        image.AssignResource(resources->GetResource(tabImages[ExitTab].normal, NULL))));
-    AddChild(tabs[ExitTab].selected = new CDSBitmap(CaptionX, CaptionY(ExitTab),
-        image.AssignResource(resources->GetResource(tabImages[ExitTab].selected, NULL))));
+    AddChild(tabs[StartTab].normal = new CDSBitmap(
+                 CaptionX, CaptionY(StartTab),
+                 image.AssignResource(resources->GetResource(tabImages[StartTab].normal, NULL))));
+    AddChild(tabs[StartTab].selected = new CDSBitmap(
+                 CaptionX, CaptionY(StartTab),
+                 image.AssignResource(resources->GetResource(tabImages[StartTab].selected, NULL))));
+    AddChild(tabs[HistoryTab].normal = new CDSBitmap(
+                 CaptionX, CaptionY(HistoryTab),
+                 image.AssignResource(resources->GetResource(tabImages[HistoryTab].normal, NULL))));
+    AddChild(tabs[HistoryTab].selected = new CDSBitmap(
+                 CaptionX, CaptionY(HistoryTab),
+                 image.AssignResource(resources->GetResource(tabImages[HistoryTab].selected, NULL))));
+    AddChild(tabs[ExitTab].normal = new CDSBitmap(
+                 CaptionX, CaptionY(ExitTab),
+                 image.AssignResource(resources->GetResource(tabImages[ExitTab].normal, NULL))));
+    AddChild(tabs[ExitTab].selected = new CDSBitmap(
+                 CaptionX, CaptionY(ExitTab),
+                 image.AssignResource(resources->GetResource(tabImages[ExitTab].selected, NULL))));
     tabs[StartTab].selected->Hide();
     tabs[HistoryTab].selected->Hide();
     tabs[ExitTab].selected->Hide();
 
-    AddChild(nightOverlay = new CDSBitmap(610, 0,
-        image.AssignResource(resources->GetResource(GameResource::NightOverlay, NULL))));
+    AddChild(nightOverlay = new CDSBitmap(
+                 610, 0, image.AssignResource(resources->GetResource(GameResource::NightOverlay, NULL))));
     AddChild(new CPoemScroller);
-    AddChild(new CStaticText(CDSImage::Point(230, 575), gameTexts[GameText::Version], 1, GameResource::MenuFont));
+    AddChild(
+        new CStaticText(CDSImage::Point(230, 575), gameTexts[GameText::Version], 1, GameResource::MenuFont));
     memset(animations, 0, sizeof(animations));
     for (int i = 0; i < AnimationCount; ++i)
         AddChild(animations[i] = new CRuch);

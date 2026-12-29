@@ -9,13 +9,13 @@ class IDSVideoSource;
 class CDSAudioVideoPlayer : public CDSObject {
     CDSReference<CDSAudioPlayer> audio;
     CDSVideoPlayer video;
+
 public:
     enum { ClassId = 0x4a };
     static ClassRegEntry classInfo;
 
     virtual CDSObject* GetOwner() { return this; }
-    void SetupTrack(IDSAudioSource* source, IDSVideoSource* track,
-                    IDSEventHandler* receiver, uint channel);
+    void SetupTrack(IDSAudioSource* source, IDSVideoSource* track, IDSEventHandler* receiver, uint channel);
     void Play(bool loop);
     void Stop();
     virtual ~CDSAudioVideoPlayer();

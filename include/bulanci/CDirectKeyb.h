@@ -11,6 +11,7 @@ class CDirectKeyb : public CDSObject {
     uchar previous[ScanCodeCount];
     IDirectInputW* directInput;
     IDirectInputDeviceW* device;
+
 public:
     enum { ClassId = 0x810 };
     static ClassRegEntry classInfo;

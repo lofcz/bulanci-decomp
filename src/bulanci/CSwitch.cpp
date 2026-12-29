@@ -95,7 +95,7 @@ void CSwitch::OnMouseUp(const IDSImage::Point*, ushort buttons) {
 
 CSwitch::CSwitch(int x, int y, uchar groupId, ushort commandId) {
     bounds.SetOrigin(x, y);
-    const uint tracks[TrackCount] = {GameResource::SwitchHover, GameResource::SwitchIdle};
+    const uint tracks[TrackCount] = { GameResource::SwitchHover, GameResource::SwitchIdle };
     for (int i = 0; i < TrackCount; ++i) {
         IDSStorage* resources = dsApp->resources;
         CDSReference<CDSFlxFile> animation(resources->GetResourceAs<CDSFlxFile>(tracks[i]));
@@ -104,8 +104,8 @@ CSwitch::CSwitch(int x, int y, uchar groupId, ushort commandId) {
     }
     player.SetCurrentTrack(HoverTrack, true);
     SetImage(player.GetFrame());
-    EnableEvents(CDSEventRecord::MouseMove | CDSEventRecord::MouseDown |
-                 CDSEventRecord::MouseUp | CDSEventRecord::Notify);
+    EnableEvents(CDSEventRecord::MouseMove | CDSEventRecord::MouseDown | CDSEventRecord::MouseUp |
+                 CDSEventRecord::Notify);
     selected = false;
     command = commandId;
     group = groupId;

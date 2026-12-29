@@ -53,9 +53,7 @@ struct CDSJpegImage::JpegMemory : jpeg_memory_mgr {
     jvirt_barray_ptr blockArrays;
     size_t bytesUsed;
 
-    static JpegMemory* From(j_common_ptr context) {
-        return static_cast<JpegMemory*>(context->mem);
-    }
+    static JpegMemory* From(j_common_ptr context) { return static_cast<JpegMemory*>(context->mem); }
 };
 
 struct CDSJpegImage::JpegSource : jpeg_source_mgr {
@@ -65,9 +63,7 @@ struct CDSJpegImage::JpegSource : jpeg_source_mgr {
     int length;
     int bytesRead;
 
-    static JpegSource* From(j_decompress_ptr context) {
-        return static_cast<JpegSource*>(context->src);
-    }
+    static JpegSource* From(j_decompress_ptr context) { return static_cast<JpegSource*>(context->src); }
 };
 
 struct CDSJpegImage::JpegDestination : jpeg_destination_mgr {
@@ -95,8 +91,8 @@ C_ASSERT(sizeof(jpeg_decompress_struct) == 0x1b0);
 
 template<class T, class Codec>
 static inline T* AllocateSmall(Codec* context, int pool, size_t count = 1) {
-    return static_cast<T*>(context->mem->alloc_small(
-        reinterpret_cast<j_common_ptr>(context), pool, count * sizeof(T)));
+    return static_cast<T*>(
+        context->mem->alloc_small(reinterpret_cast<j_common_ptr>(context), pool, count * sizeof(T)));
 }
 
 template<class T>
@@ -114,8 +110,8 @@ static inline T** InitializeRows(T** rows, T* data, JDIMENSION width, JDIMENSION
 }
 
 template<class Control>
-static inline Control* RequestArray(j_common_ptr context, int pool, boolean clear,
-                                    JDIMENSION width, JDIMENSION height) {
+static inline Control* RequestArray(j_common_ptr context, int pool, boolean clear, JDIMENSION width,
+                                    JDIMENSION height) {
     Control* array = AllocateItems<Control>(context, pool, 1);
     array->rows = NULL;
     array->height = height;
@@ -221,8 +217,7 @@ void CDSJpegImage::BindDestination(j_compress_ptr context, IDSStream* stream) {
 
 void CDSJpegImage::ErrorExit(j_common_ptr context) {
     jpeg_destroy(context);
-    CDSSimpleException::Throw(
-        CDSSimpleException::CorruptJpeg, GameText::InvalidJpeg);
+    CDSSimpleException::Throw(CDSSimpleException::CorruptJpeg, GameText::InvalidJpeg);
 }
 
 void CDSJpegImage::ResetErrors(j_common_ptr context) {
@@ -385,7 +380,8 @@ extern "C" void jinit_memory_mgr(j_common_ptr context) {
     context->mem = NULL;
     CDSJpegImage::JpegMemory* memory;
     try {
-        memory = static_cast<CDSJpegImage::JpegMemory*>(dsAllocator.Allocate(sizeof(CDSJpegImage::JpegMemory)));
+        memory =
+            static_cast<CDSJpegImage::JpegMemory*>(dsAllocator.Allocate(sizeof(CDSJpegImage::JpegMemory)));
     } catch (CDSException* error) {
         error->ReleaseObject();
         ERREXIT1(context, JERR_OUT_OF_MEMORY, 0);
@@ -421,10 +417,9 @@ void CDSJpegImage::DecompressToImage(IDSStream* stream, int size, IDSImage* imag
         jpeg_read_header(&context, TRUE);
         jpeg_start_decompress(&context);
         if (context.output_components != RGB_PIXELSIZE)
-            CDSSimpleException::Throw(
-                CDSSimpleException::CorruptJpeg, GameText::InvalidJpeg);
-        image->Allocate(context.output_width, context.output_height,
-                        CDSRasterBlit::BGR24, false, DefaultColorCount);
+            CDSSimpleException::Throw(CDSSimpleException::CorruptJpeg, GameText::InvalidJpeg);
+        image->Allocate(
+            context.output_width, context.output_height, CDSRasterBlit::BGR24, false, DefaultColorCount);
         scan.row = image->GetColorPlane();
         while (context.output_scanline < context.output_height) {
             jpeg_read_scanlines(&context, &scan.row, 1);

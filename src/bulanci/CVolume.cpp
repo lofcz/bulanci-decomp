@@ -6,8 +6,7 @@ ClassRegEntry* CVolume::GetObjectClassTable() {
     return &classInfo;
 }
 
-CVolume::CVolume(const ViewRect& bounds, const uint* resources)
-    : CScrollBar(bounds, resources) {
+CVolume::CVolume(const ViewRect& bounds, const uint* resources) : CScrollBar(bounds, resources) {
     EnableOptions(Focusable);
 }
 

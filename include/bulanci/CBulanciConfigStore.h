@@ -51,7 +51,9 @@ struct CBulanciConfigStore : GamePeer {
         ~Level();
     };
 
-    struct ControlProfile { uchar keys[ActionCount]; };
+    struct ControlProfile {
+        uchar keys[ActionCount];
+    };
 
     struct Binding {
         uchar color;

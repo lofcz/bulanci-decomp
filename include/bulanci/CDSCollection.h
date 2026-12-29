@@ -20,7 +20,9 @@ public:
     void*& operator[](int index) { return items[index]; }
     void* const& operator[](int index) const { return items[index]; }
     template<class T>
-    T* Get(int index) const { return static_cast<T*>(items[index]); }
+    T* Get(int index) const {
+        return static_cast<T*>(items[index]);
+    }
 
     virtual void ReleaseObject() { delete this; }
     virtual CDSObject* GetOwner() { return this; }

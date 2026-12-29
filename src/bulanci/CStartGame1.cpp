@@ -14,7 +14,8 @@ CDSInterfaceLink CStartGame1::updatedLink(&classInfo, &IDSUpdated::interfaceInfo
     CastClassInterface<CStartGame1, IDSUpdated>);
 
 void CStartGame1::UpdateConnectionVisibility() {
-    if (totalPlayers->GetSelected() == OnePlayer && sessionMode->GetSelected() == CBulanciConfigStore::CreateGame) {
+    if (totalPlayers->GetSelected() == OnePlayer &&
+        sessionMode->GetSelected() == CBulanciConfigStore::CreateGame) {
         connectionType->Hide();
         connectionHeader->Hide();
     } else if (totalPlayers->GetSelected() > localPlayers->GetSelected() ||
@@ -75,14 +76,16 @@ void CStartGame1::CreateControls(bool redraw) {
     const int radioLeft = Margin + 10;
     int top = Margin;
     ClearAllChildren();
-    AddChild(new CStaticText(Point(Margin, top), gameTexts[GameText::GameLabel], 2, GameResource::ButtonFont));
+    AddChild(
+        new CStaticText(Point(Margin, top), gameTexts[GameText::GameLabel], 2, GameResource::ButtonFont));
     sessionMode = new CRadio(Point(radioLeft, top + OptionsOffset));
     sessionMode->AddOption(gameTexts[GameText::CreateGame], 0);
     sessionMode->AddOption(gameTexts[GameText::JoinGame], 0);
     AddChild(sessionMode);
 
     top = 105;
-    totalPlayersHeader = new CStaticText(Point(Margin, top), gameTexts[GameText::TotalPlayers], 2, GameResource::ButtonFont);
+    totalPlayersHeader =
+        new CStaticText(Point(Margin, top), gameTexts[GameText::TotalPlayers], 2, GameResource::ButtonFont);
     AddChild(totalPlayersHeader);
     totalPlayers = new CRadio(Point(radioLeft, top + OptionsOffset));
     totalPlayers->AddOption(gameTexts[GameText::Training], 0);
@@ -92,7 +95,8 @@ void CStartGame1::CreateControls(bool redraw) {
     AddChild(totalPlayers);
 
     top = 223;
-    localPlayersHeader = new CStaticText(Point(Margin, top), gameTexts[GameText::LocalPlayers], 2, GameResource::ButtonFont);
+    localPlayersHeader =
+        new CStaticText(Point(Margin, top), gameTexts[GameText::LocalPlayers], 2, GameResource::ButtonFont);
     AddChild(localPlayersHeader);
     localPlayers = new CRadio(Point(radioLeft, top + OptionsOffset));
     localPlayers->AddOption(gameTexts[GameText::OnePlayer], 0);
@@ -101,15 +105,15 @@ void CStartGame1::CreateControls(bool redraw) {
     AddChild(localPlayers);
 
     top = 325;
-    connectionHeader = new CStaticText(Point(Margin, top), gameTexts[GameText::ConnectionType], 2, GameResource::ButtonFont);
+    connectionHeader =
+        new CStaticText(Point(Margin, top), gameTexts[GameText::ConnectionType], 2, GameResource::ButtonFont);
     AddChild(connectionHeader);
     connectionType = new CRadio(Point(radioLeft, top + OptionsOffset));
     connectionType->AddOption(gameTexts[GameText::TcpIp], 0);
     connectionType->AddOption(gameTexts[GameText::Ipx], 0);
     AddChild(connectionType);
-    AddChild(new CButton(Point(LobbyButtonX - PanelLeft, LobbyButtonY - PanelTop),
-                         gameTexts[GameText::Next], GameEvent::OpenSession,
-                         true, CDSAudioBank::IconClickSample, NULL));
+    AddChild(new CButton(Point(LobbyButtonX - PanelLeft, LobbyButtonY - PanelTop), gameTexts[GameText::Next],
+                         GameEvent::OpenSession, true, CDSAudioBank::IconClickSample, NULL));
 
     startPrompt = NULL;
     CGame* game = CBulanci::GetCurrentGame();
@@ -123,7 +127,8 @@ ClassRegEntry* CStartGame1::GetObjectClassTable() {
 }
 
 void CStartGame1::ApplyLocalPlayersConstraints() {
-    if (totalPlayers->GetSelected() == OnePlayer && sessionMode->GetSelected() == CBulanciConfigStore::CreateGame) {
+    if (totalPlayers->GetSelected() == OnePlayer &&
+        sessionMode->GetSelected() == CBulanciConfigStore::CreateGame) {
         localPlayers->SetSelected(OnePlayer);
         localPlayers->Hide();
         localPlayersHeader->Hide();

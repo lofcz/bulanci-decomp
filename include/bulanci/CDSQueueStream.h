@@ -15,6 +15,7 @@ class CDSQueueStream : public CDSObject, public IDSStream, public IDSReferenced 
     int position;
 
     void DetachQueue();
+
 public:
     enum { ClassId = 0x4b };
     static ClassRegEntry classInfo;

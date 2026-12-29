@@ -10,7 +10,7 @@ void CChatList::RecalculateHorizontalExtent() {
     style.flags |= CDSFont::TextStyle::Fit;
     while (i) {
         --i;
-        RECT area = {0, 0, 0, 0};
+        RECT area = { 0, 0, 0, 0 };
         const CListBoxItem* item = ItemAt<CListBoxItem>(i);
         Font()->LayOutAndRender(CStaticText::DisplayText(item->GetItemText()), &area, 0, style);
         if (area.right - area.left > width)

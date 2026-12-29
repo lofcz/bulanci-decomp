@@ -12,6 +12,7 @@ class CChatEdit : public CEdit {
     CChatList* transcript;
     CGame* game;
     CChatEdit();
+
 public:
     enum { ClassId = 0x7f8 };
     static ClassRegEntry classInfo;

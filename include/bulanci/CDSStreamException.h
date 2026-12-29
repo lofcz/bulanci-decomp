@@ -9,12 +9,12 @@ class CDSStreamException : public CDSException {
     CDsString streamName;
     IDSStream::OperationError operation;
     DWORD lastError;
+
 public:
     enum { ClassId = 7 };
     static ClassRegEntry classInfo;
 
-    CDSStreamException()
-        : CDSException(), operation(IDSStream::OpenError), lastError(ERROR_SUCCESS) {}
+    CDSStreamException() : CDSException(), operation(IDSStream::OpenError), lastError(ERROR_SUCCESS) {}
     CDSStreamException(IDSStream::OperationError operation, IDSStream* stream);
     CDSStreamException(IDSStream::OperationError operation, IDSStream* stream, DWORD error);
 

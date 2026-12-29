@@ -80,22 +80,34 @@ namespace GameEvent {
         return PackBytes(player, color);
     }
 
-    inline uchar SelectedPlayer(uint data) { return LOBYTE(data); }
-    inline uchar SelectedColor(uint data) { return HIBYTE(data); }
+    inline uchar SelectedPlayer(uint data) {
+        return LOBYTE(data);
+    }
+    inline uchar SelectedColor(uint data) {
+        return HIBYTE(data);
+    }
 
     inline uint BonusData(GameBonus::Kind bonus, uchar player) {
         return PackBytes(player, bonus);
     }
 
-    inline uchar BonusPlayer(uint data) { return LOBYTE(data); }
-    inline GameBonus::Kind BonusKind(uint data) { return static_cast<GameBonus::Kind>(HIBYTE(data)); }
+    inline uchar BonusPlayer(uint data) {
+        return LOBYTE(data);
+    }
+    inline GameBonus::Kind BonusKind(uint data) {
+        return static_cast<GameBonus::Kind>(HIBYTE(data));
+    }
 
     inline uint HitData(uchar attacker, uchar flags) {
         return PackBytes(flags, attacker);
     }
 
-    inline uchar HitAttacker(uint data) { return HIBYTE(data); }
-    inline uchar HitFlags(uint data) { return LOBYTE(data); }
+    inline uchar HitAttacker(uint data) {
+        return HIBYTE(data);
+    }
+    inline uchar HitFlags(uint data) {
+        return LOBYTE(data);
+    }
 
     inline uint HitCreditData(int& credit) {
         return reinterpret_cast<uint>(&credit);

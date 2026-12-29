@@ -8,6 +8,7 @@ class CDSBitmap : public CDSView, public IDSBitmap {
 
 protected:
     CDSBitmap();
+
 public:
     enum { ClassId = 0x32 };
     static ClassRegEntry classInfo;

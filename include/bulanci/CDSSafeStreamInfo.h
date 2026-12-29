@@ -8,6 +8,7 @@ class CDSSafeStreamInfo : public CDSChained {
 
     DWORD threadId;
     CDSStreamRef source;
+
 public:
     enum { ClassId = 0x51 };
     static ClassRegEntry classInfo;

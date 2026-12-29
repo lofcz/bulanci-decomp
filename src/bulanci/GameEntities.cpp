@@ -110,8 +110,8 @@ void CGaming::SpawnRandomPickup() {
     if (game->IsHost()) {
         enum { PickupWeight = 25 };
         int count = weaponCount;
-        uchar kind = static_cast<uchar>(DSRandom::Below(count * PickupWeight - PickupWeight)
-            / PickupWeight + CWeapon::Shotgun);
+        uchar kind = static_cast<uchar>(
+            DSRandom::Below(count * PickupWeight - PickupWeight) / PickupWeight + CWeapon::Shotgun);
         if (kind >= CWeapon::Detonator)
             ++kind;
         if (kind == CWeapon::Shotgun && FindEntity(GameSlot::Pickup))
@@ -178,12 +178,12 @@ CBulanek::~CBulanek() {
     weapon->ReleaseObject();
 }
 
-CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int direction,
-                   int teamColor, int hits, int speedPercent, int weaponKind) {
+CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int direction, int teamColor, int hits,
+                   int speedPercent, int weaponKind) {
     speedPercent = ClampSpeed(speedPercent);
     const bool vampire = playerSlot >= GameSlot::Vampire && playerSlot < GameSlot::Opponent;
-    const bool opponent = playerSlot >= GameSlot::Opponent &&
-        playerSlot < GameSlot::Opponent + GameSlot::PlayerCount;
+    const bool opponent =
+        playerSlot >= GameSlot::Opponent && playerSlot < GameSlot::Opponent + GameSlot::PlayerCount;
     if (weaponKind < 0)
         weaponKind = startingWeapons[DSRandom::Below(StartingWeaponCount)];
     if (vampire) {
@@ -243,8 +243,8 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     score = 0;
     deathCount = 0;
     color = playerSlot > GameSlot::LastPlayer
-        ? static_cast<uchar>(DSRandom::Below(CGame::PlayerColorCount))
-        : game->GetPlayerColor(playerSlot);
+                ? static_cast<uchar>(DSRandom::Below(CGame::PlayerColorCount))
+                : game->GetPlayerColor(playerSlot);
     if (vampire)
         color = CGame::VampireColor;
     else if (opponent && teamColor >= 0 && teamColor < CGame::PlayerColorCount)
@@ -267,7 +267,8 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     if (speedPercent != NormalSpeedPercent)
         player.SetFrameDelayMs(static_cast<uint>(ScaledDelayMs(baseFrameDelayMs)));
     IDSImage* frame = player.GetFrame();
-    collision = ViewRect(CollisionInset, CollisionTop, frame->dimensions.x - CollisionInset, frame->dimensions.y);
+    collision =
+        ViewRect(CollisionInset, CollisionTop, frame->dimensions.x - CollisionInset, frame->dimensions.y);
     active = true;
     SetDepthOffset(0);
     frame->AddRef();
@@ -278,7 +279,8 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     EnableEvents(CDSEventRecord::Notify);
 
     const uint flags = EventSlot::PausedPeriodic;
-    RegisterEventSlot(ReloadTimer, game->PlayerCount() == 1 ? SoloReloadStepMs : MultiplayerReloadStepMs, flags);
+    RegisterEventSlot(
+        ReloadTimer, game->PlayerCount() == 1 ? SoloReloadStepMs : MultiplayerReloadStepMs, flags);
     if (vampire) {
         RegisterEventSlot(WanderTimer, 0, flags);
         RegisterEventSlot(AimTimer, 0, flags);
@@ -348,8 +350,7 @@ void CBitmap::Render() {
     DrawImage();
 }
 
-CBitmap::CBitmap(int x, int y, CDSImage::Raster* source)
-    : IDSBitmap(source) {
+CBitmap::CBitmap(int x, int y, CDSImage::Raster* source) : IDSBitmap(source) {
     bounds.SetOrigin(x, y);
     SetOwner(this);
 }
@@ -375,15 +376,15 @@ CObstacle::CObstacle(const RECT& rect) {
 
 CShot::CShot() {}
 
-CShot::CShot(const POINT& origin, CGaming* world, uchar direction,
-             uchar owner, Type kind, const CDSCollection* frames) {
+CShot::CShot(const POINT& origin, CGaming* world, uchar direction, uchar owner, Type kind,
+             const CDSCollection* frames) {
     enum { FlightStepMs = 50, ShotDepth = 15, MaxSpread = 4 };
     spread = 0;
     facing = direction;
     shotType = kind;
     shooter = owner;
-    sprite = world->LookupBulletFrameStrip(direction, frames,
-                                            kind > FirstBurstShot ? FirstBurstShot : static_cast<int>(kind));
+    sprite = world->LookupBulletFrameStrip(
+        direction, frames, kind > FirstBurstShot ? FirstBurstShot : static_cast<int>(kind));
     bounds.SetOrigin(origin);
     bounds.SetSize(sprite->dimensions);
     expired = false;
@@ -419,7 +420,8 @@ void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
         SetMuzzlePosition(muzzle, owner, machineGunMuzzleOffsets, direction);
         gaming->AddEntity(
             new CShot(muzzle, gaming, direction, owner->GetSlot(),
-                      static_cast<CShot::Type>(marker + CShot::FirstBurstShot), NULL), GameLayer::ByDepth);
+                      static_cast<CShot::Type>(marker + CShot::FirstBurstShot), NULL),
+            GameLayer::ByDepth);
         PlaySound(marker < LastBurstMarker ? MachineGunFire : MachineGunEnd);
     }
     if (kind == RocketLauncher && marker == FirstMarker) {
@@ -427,8 +429,7 @@ void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
         uchar direction = owner->GetFacing();
         SetMuzzlePosition(muzzle, owner, rocketMuzzleOffsets, direction);
         gaming->AddEntity(
-            new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Rocket, NULL),
-            GameLayer::ByDepth);
+            new CShot(muzzle, gaming, direction, owner->GetSlot(), CShot::Rocket, NULL), GameLayer::ByDepth);
         PlaySound(RocketFire);
     } else if (marker == EndOfTrack) {
         if (kind > Pistol && !owner->GetAmmoForKind(kind) && !gaming->MissingFlags(CDSView::Modal)) {

@@ -5,14 +5,13 @@
 class CDSPtrSlotVec {
     CDSPtrSlotVec(const CDSPtrSlotVec&);
     CDSPtrSlotVec& operator=(const CDSPtrSlotVec&);
+
 public:
     void** entries;
     uint count;
 
     CDSPtrSlotVec() : entries(0), count(0) {}
-    explicit CDSPtrSlotVec(int capacity) : entries(0), count(0) {
-        Resize(capacity);
-    }
+    explicit CDSPtrSlotVec(int capacity) : entries(0), count(0) { Resize(capacity); }
     ~CDSPtrSlotVec() { Resize(0); }
 
     int Capacity() const { return static_cast<int>(count); }
@@ -22,7 +21,9 @@ public:
     void* const& operator[](int index) const { return entries[index]; }
 
     template<class T>
-    T* Get(int index) const { return static_cast<T*>(entries[index]); }
+    T* Get(int index) const {
+        return static_cast<T*>(entries[index]);
+    }
 
     static void MoveSlots(void** destination, void* const* source, int length);
     void Resize(int newCount);

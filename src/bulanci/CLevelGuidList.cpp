@@ -52,8 +52,7 @@ int CLevelGuidList::IndexOf(CDsString key, Compare compare) const {
 void CLevelGuidList::EnsureCapacity(int requested) {
     if (capacity < requested) {
         if (!growth)
-            CDSSimpleException::Throw(CDSSimpleException::CollectionError,
-                                      GameText::CannotAddItem);
+            CDSSimpleException::Throw(CDSSimpleException::CollectionError, GameText::CannotAddItem);
         Resize((requested / growth + 1) * growth);
     }
 }

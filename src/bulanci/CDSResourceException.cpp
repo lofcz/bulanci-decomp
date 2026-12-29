@@ -11,8 +11,7 @@ ClassRegEntry* CDSResourceException::GetObjectClassTable() {
 }
 
 CDSResourceException::CDSResourceException()
-    : CDSException(ResourceNotFound, GameText::ResourceNotFound, true) {
-}
+    : CDSException(ResourceNotFound, GameText::ResourceNotFound, true) {}
 
 void* CDSResourceException::CreateObject() {
     return new CDSResourceException;

@@ -30,8 +30,8 @@ void CDate::SetDate(int year, int month, int day) {
 }
 
 void CTime::SetTime(int hour, int minute, int second, int millisecond) {
-    if (hour < 0 || hour > HoursPerDay - 1 || minute < 0 || minute > MinutesPerHour - 1 ||
-        second < 0 || second > SecondsPerMinute - 1 || millisecond < 0 || millisecond > MillisecondsPerSecond - 1)
+    if (hour < 0 || hour > HoursPerDay - 1 || minute < 0 || minute > MinutesPerHour - 1 || second < 0 ||
+        second > SecondsPerMinute - 1 || millisecond < 0 || millisecond > MillisecondsPerSecond - 1)
         CDSSimpleException::Throw(CDSSimpleException::InvalidTime, GameText::InvalidTime);
     this->hour = hour;
     this->minute = minute;

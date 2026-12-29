@@ -28,6 +28,7 @@ C_ASSERT(sizeof(PauseEntry) == 8);
 
 class CGameView : public CDSView {
     friend class CGaming;
+
 protected:
     bool depthSorted;
     bool active;

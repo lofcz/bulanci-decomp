@@ -48,6 +48,7 @@ class CMenu : public CDSView, public IDSUpdated {
     bool reopenLocalSession;
     bool night;
     bool backgroundEnabled;
+
 public:
     enum { ClassId = 0x7d4 };
     static ClassRegEntry classInfo;

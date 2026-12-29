@@ -132,8 +132,7 @@ CDSChained* CDSChain::GetNext(CDSChained* current) {
 
 CDSChained* CDSChain::GetChild(int position) {
     if (position < 0 || position > count)
-        CDSSimpleException::Throw(
-            CDSSimpleException::InvalidIndex, GameText::InvalidIndex);
+        CDSSimpleException::Throw(CDSSimpleException::InvalidIndex, GameText::InvalidIndex);
     if (childIndex)
         return childIndex[position];
     CDSChained* child;

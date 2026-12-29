@@ -5,8 +5,7 @@
 #include "CDSStreamException.h"
 #include <string.h>
 
-ClassRegEntry CDSQueueStream::classInfo(ClassId, &CDSObject::classInfo,
-    CreateObject);
+ClassRegEntry CDSQueueStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
 CDSInterfaceLink CDSQueueStream::streamLink(&classInfo, &IDSStream::interfaceInfo,
     CastClassInterface<CDSQueueStream, IDSStream>);

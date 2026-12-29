@@ -43,7 +43,8 @@ void CScoreItem::AddScoreLabel(CDSView* parent, const ColumnBounds& column, View
     parent->AddChild(label);
 }
 
-void CScoreItem::RenderHighScoreRow(CDSView* parent, const ColumnBounds* columns, ViewRect& rect, int rank, bool highlighted) {
+void CScoreItem::RenderHighScoreRow(CDSView* parent, const ColumnBounds* columns, ViewRect& rect, int rank,
+                                    bool highlighted) {
     CDsString text;
     AddScoreLabel(parent, columns[Rank], rect, text.Assign(rank), highlighted, true);
     AddScoreLabel(parent, columns[Name], rect, name, highlighted, false);

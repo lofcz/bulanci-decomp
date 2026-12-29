@@ -12,8 +12,12 @@
 
 #undef PlaySound
 
-class CDSDirectSound : public CDSObject, public IDSUpdated,
-                       public IDSEventHandler, public IDSRunnable, public CDSDSPtr {
+class CDSDirectSound
+    : public CDSObject,
+      public IDSUpdated,
+      public IDSEventHandler,
+      public IDSRunnable,
+      public CDSDSPtr {
     static CDSInterfaceLink updatedLink;
     static CDSInterfaceLink eventHandlerLink;
     static CDSInterfaceLink runnableLink;
@@ -27,6 +31,7 @@ class CDSDirectSound : public CDSObject, public IDSUpdated,
     IDSAudioSource::Format primaryFormat;
     bool stopping;
     HANDLE wakeEvent;
+
 public:
     enum { ClassId = 0x49 };
     static ClassRegEntry classInfo;
@@ -36,8 +41,8 @@ public:
 
     CDSDirectSound();
     IDirectSoundBuffer* DuplicateSoundBuffer(IDirectSoundBuffer* original);
-    IDirectSoundBuffer* CreateSoundBuffer(ushort channels, uint sampleRate, ushort bitsPerSample,
-                                          uint bufferCaps, uint bufferBytes);
+    IDirectSoundBuffer* CreateSoundBuffer(
+        ushort channels, uint sampleRate, ushort bitsPerSample, uint bufferCaps, uint bufferBytes);
     static void* __cdecl CreateObject();
     bool HasAudioDevice() const { return device != 0; }
 

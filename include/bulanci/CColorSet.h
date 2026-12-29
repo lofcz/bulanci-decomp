@@ -13,6 +13,7 @@ class CColorSet : public CDSView {
     uchar player;
     CDSImage::RasterRef palette;
     CColorSet() {}
+
 public:
     enum { ClassId = 0x7e6 };
     static ClassRegEntry classInfo;

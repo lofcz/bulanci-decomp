@@ -31,7 +31,7 @@ ClassRegEntry* CDSDirectSound::GetObjectClassTable() {
 
 void CDSDirectSound::OnTimer(uint) {
     int refillRequests = 0;
-    for (int i = CDSAudioPlayer::ActiveCount(); i; ) {
+    for (int i = CDSAudioPlayer::ActiveCount(); i;) {
         CDSAudioPlayer* player = CDSAudioPlayer::ActivePlayer(--i);
         if (player->OnPlaybackTick())
             ++refillRequests;
@@ -48,7 +48,7 @@ void CDSDirectSound::Run() {
             return;
 
         CDSLockGuard guard(&CDSAudioPlayer::refillLock);
-        for (int i = CDSAudioPlayer::streamingPlayers.size; i; ) {
+        for (int i = CDSAudioPlayer::streamingPlayers.size; i;) {
             CDSAudioPlayer* player = CDSAudioPlayer::streamingPlayers.Get<CDSAudioPlayer>(--i);
             if (player->refillPending)
                 player->FillDirectSoundBuffer();
@@ -70,7 +70,8 @@ void CDSDirectSound::HandleEvent(CDSEventRecord* event) {
     ConsumeEvent(event);
 }
 
-void CDSDirectSound::InitWaveFormat(WAVEFORMATEX& format, ushort channels, uint sampleRate, ushort bitsPerSample) {
+void CDSDirectSound::InitWaveFormat(WAVEFORMATEX& format, ushort channels, uint sampleRate,
+                                    ushort bitsPerSample) {
     format.wFormatTag = WAVE_FORMAT_PCM;
     format.nChannels = channels;
     format.nSamplesPerSec = sampleRate;
@@ -85,8 +86,8 @@ void CDSDirectSound::InitPrimary(HWND window, ushort channels, uint sampleRate, 
     primaryFormat.bitsPerSample = bitsPerSample;
     primaryFormat.channels = channels;
     primaryFormat.byteLength = 0;
-    if (FAILED(CoCreateInstance(CLSID_DirectSound, NULL, CLSCTX_ALL, IID_IDirectSound,
-                                reinterpret_cast<void**>(&device))) ||
+    if (FAILED(CoCreateInstance(
+            CLSID_DirectSound, NULL, CLSCTX_ALL, IID_IDirectSound, reinterpret_cast<void**>(&device))) ||
         FAILED(device->Initialize(NULL))) {
         if (device)
             device->Release();
@@ -119,8 +120,8 @@ void CDSDirectSound::StopAllAndReleaseCom() {
     }
 }
 
-IDirectSoundBuffer* CDSDirectSound::CreateSoundBuffer(ushort channels, uint sampleRate, ushort bitsPerSample,
-                                                       uint bufferCaps, uint bufferBytes) {
+IDirectSoundBuffer* CDSDirectSound::CreateSoundBuffer(
+    ushort channels, uint sampleRate, ushort bitsPerSample, uint bufferCaps, uint bufferBytes) {
     WAVEFORMATEX format;
     WAVEFORMATEX* pcm = NULL;
     if (!(bufferCaps & DSBCAPS_PRIMARYBUFFER)) {

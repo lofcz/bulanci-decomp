@@ -62,19 +62,20 @@ CHistoryDlg::CHistoryDlg() : CWindow(ViewRect(231, 36, 762, 569), false) {
 
     IDSStorage* resources = dsApp->resources;
     int count = resources->GetCount();
-    for (int i = 0; i < count; ) {
+    for (int i = 0; i < count;) {
         const CDSResInfo* info = resources->GetEntry(i++);
         pages.AddIfPage(info);
     }
 
-    navigation.Add(this, First, new CIcon(
-        CDSImage::Point(FirstX, ButtonY), GameEvent::FirstPage, firstPageImages));
-    navigation.Add(this, Previous, new CIcon(
-        CDSImage::Point(PreviousX, ButtonY), GameEvent::PreviousPage, previousPageImages));
-    navigation.Add(this, Next, new CIcon(
-        CDSImage::Point(NextX, ButtonY), GameEvent::NextPage, nextPageImages));
-    navigation.Add(this, Last, new CIcon(
-        CDSImage::Point(LastX, ButtonY), GameEvent::LastPage, lastPageImages));
+    navigation.Add(
+        this, First, new CIcon(CDSImage::Point(FirstX, ButtonY), GameEvent::FirstPage, firstPageImages));
+    navigation.Add(
+        this, Previous,
+        new CIcon(CDSImage::Point(PreviousX, ButtonY), GameEvent::PreviousPage, previousPageImages));
+    navigation.Add(
+        this, Next, new CIcon(CDSImage::Point(NextX, ButtonY), GameEvent::NextPage, nextPageImages));
+    navigation.Add(
+        this, Last, new CIcon(CDSImage::Point(LastX, ButtonY), GameEvent::LastPage, lastPageImages));
 }
 
 ClassRegEntry* CHistoryDlg::GetObjectClassTable() {

@@ -30,36 +30,35 @@ namespace CDSRasterBlit {
     }
 
     inline uint UnpackRGB565(uint pixel) {
-        return ((pixel & RedMask565) << RedShift565) |
-               ((pixel & GreenMask565) << GreenShift565) |
+        return ((pixel & RedMask565) << RedShift565) | ((pixel & GreenMask565) << GreenShift565) |
                ((pixel & BlueMask565) << BlueShift565);
     }
 
     inline uint PackRGB565(uint color) {
-        return ((color >> RedShift565) & RedMask565) |
-               ((color >> GreenShift565) & GreenMask565) |
+        return ((color >> RedShift565) & RedMask565) | ((color >> GreenShift565) & GreenMask565) |
                ((color >> BlueShift565) & BlueMask565);
     }
 
-    typedef void __cdecl Opaque(const RECT* destination, const RECT* source,
-        void* destinationPlane, const void* sourcePlane, int sourceStride, int destinationStride,
-        const void* sourcePalette, const void* destinationPalette);
+    typedef void __cdecl Opaque(
+        const RECT* destination, const RECT* source, void* destinationPlane, const void* sourcePlane,
+        int sourceStride, int destinationStride, const void* sourcePalette, const void* destinationPalette);
 
-    typedef void __cdecl Keyed(const RECT* destination, const RECT* source,
-        void* destinationPlane, const void* sourcePlane, int sourceStride, int destinationStride,
-        const void* sourcePalette, uint key);
+    typedef void __cdecl Keyed(
+        const RECT* destination, const RECT* source, void* destinationPlane, const void* sourcePlane,
+        int sourceStride, int destinationStride, const void* sourcePalette, uint key);
 
-    typedef void __cdecl Opacity(const RECT* destination, const RECT* source,
-        void* destinationPlane, const void* sourcePlane, int sourceStride, int destinationStride,
-        const void* sourcePalette, uint key, uint opacity);
+    typedef void __cdecl Opacity(
+        const RECT* destination, const RECT* source, void* destinationPlane, const void* sourcePlane,
+        int sourceStride, int destinationStride, const void* sourcePalette, uint key, uint opacity);
 
-    typedef void __cdecl Mask(const RECT* destination, const RECT* source,
-        void* destinationPlane, const void* sourcePlane, int sourceStride, int destinationStride,
-        const void* sourcePalette, uint key, const uchar* mask, int maskStride);
+    typedef void __cdecl Mask(const RECT* destination, const RECT* source, void* destinationPlane,
+                              const void* sourcePlane, int sourceStride, int destinationStride,
+                              const void* sourcePalette, uint key, const uchar* mask, int maskStride);
 
-    typedef void __cdecl MaskOpacity(const RECT* destination, const RECT* source,
-        void* destinationPlane, const void* sourcePlane, int sourceStride, int destinationStride,
-        const void* sourcePalette, uint key, const uchar* mask, int maskStride, uint opacity);
+    typedef void __cdecl MaskOpacity(
+        const RECT* destination, const RECT* source, void* destinationPlane, const void* sourcePlane,
+        int sourceStride, int destinationStride, const void* sourcePalette, uint key, const uchar* mask,
+        int maskStride, uint opacity);
 
     extern int colorCounts[FormatCount];
     extern uint bitsPerPixel[FormatCount];

@@ -14,6 +14,7 @@ class CScore : public CWindow {
     };
 
     CScore() {}
+
 public:
     enum { ClassId = 0x7ff };
     static ClassRegEntry classInfo;

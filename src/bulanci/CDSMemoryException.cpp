@@ -15,8 +15,7 @@ void CDSMemoryException::ThrowBadAlloc(uint bytes) {
 }
 
 CDSMemoryException::CDSMemoryException() throw()
-    : CDSException(OutOfMemory, GameText::OutOfMemory, false), requestedBytes(0) {
-}
+    : CDSException(OutOfMemory, GameText::OutOfMemory, false), requestedBytes(0) {}
 
 ClassRegEntry* CDSMemoryException::GetObjectClassTable() {
     return &classInfo;

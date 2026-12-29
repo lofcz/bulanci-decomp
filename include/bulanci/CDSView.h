@@ -13,6 +13,7 @@ class CDSView : public CDSChained, public IDSEventHandler, public IDSUserData {
 
     friend class CGaming;
     friend class IDSBitmap;
+
 public:
     enum { ClassId = 0x17 };
     static ClassRegEntry classInfo;
@@ -80,6 +81,7 @@ public:
         }
         return NULL;
     }
+
 protected:
     static CDSView* modalView;
     static CDSView* mouseOverView;
@@ -96,6 +98,7 @@ protected:
     CDSView* parent;
     CDSView* focusedChild;
     CDSChain children;
+
 private:
     struct SizeLimits {
         CDSRect::Size minimum, maximum;
@@ -113,6 +116,7 @@ private:
     }
 
     void AdjustAnchoredEdge(long& edge, int extent, int delta);
+
 public:
     bool IsVisible() const { return (viewFlags & Visible) != 0; }
     const CDSRect& GetBounds() const { return bounds; }
@@ -123,12 +127,8 @@ public:
     void EnableOptions(ushort mask) { options |= mask; }
     void SetAnchors(ushort flags) { anchors = flags; }
     CDSView* GetParent() const { return parent; }
-    CDSView() : bounds(0, 0, 0, 0), screenBounds(0, 0, 0, 0) {
-        ResetViewState();
-    }
-    explicit CDSView(const RECT& area) : bounds(area), screenBounds(0, 0, 0, 0) {
-        ResetViewState();
-    }
+    CDSView() : bounds(0, 0, 0, 0), screenBounds(0, 0, 0, 0) { ResetViewState(); }
+    explicit CDSView(const RECT& area) : bounds(area), screenBounds(0, 0, 0, 0) { ResetViewState(); }
     bool ReleaseKeyboardFocus();
     void CaptureMouse();
     bool AcquireKeyboardFocus();
@@ -152,9 +152,7 @@ public:
     bool SendControlEvent(CDSEventRecord::Category category, ushort message) {
         return SendEventIfPresent(parent, category, message, CDSEventRecord::SenderData(this), 0);
     }
-    static CDSView* EventSender(uint address) {
-        return CDSEventRecord::Sender<CDSView>(address);
-    }
+    static CDSView* EventSender(uint address) { return CDSEventRecord::Sender<CDSView>(address); }
 
     void AddChildInternal(CDSView* child, CDSView* anchor);
     void DetachChildInternal(CDSView* child);

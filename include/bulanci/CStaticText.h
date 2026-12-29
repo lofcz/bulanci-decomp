@@ -19,12 +19,14 @@ public:
 
     typedef CDSReference<CDSFont> FontReference;
     typedef CDSFont::TextStyle TextStyle;
+
 private:
     FontReference font;
     TextStyle style;
     CDsString label;
     uint styleColors[StyleColorCount];
     bool useGlyphColors;
+
 public:
     void UseGlyphColors() { useGlyphColors = true; }
     void SetLabel(CDsString text);

@@ -46,9 +46,7 @@ public:
     uint GetCharWidth(uchar ch, const TextStyle* style);
     void DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* style, const BlitOptions* options);
     void LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surface, TextStyle& style);
-    uint GetCharWidth(uchar ch, const TextStyle& style) {
-        return GetCharWidth(ch, &style);
-    }
+    uint GetCharWidth(uchar ch, const TextStyle& style) { return GetCharWidth(ch, &style); }
 };
 
 C_ASSERT(sizeof(CDSFont::Glyph) == 5);

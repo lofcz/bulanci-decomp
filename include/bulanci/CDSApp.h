@@ -33,7 +33,10 @@ private:
         int growth;
 
         DirtyRectList() : entries(NULL), capacity(0), count(0), growth(GrowthStep) {}
-        ~DirtyRectList() { Clear(); Resize(0); }
+        ~DirtyRectList() {
+            Clear();
+            Resize(0);
+        }
         void Clear() { count = 0; }
         CDSRect& operator[](int index) { return entries[index]; }
         static void Construct(CDSRect* first, int length);
@@ -119,7 +122,8 @@ public:
     void QueueKeyEvent(CDSEventRecord::Category category, uchar key, bool systemKey);
     void SetWindowed(bool enabled);
     void QueueMouseEvent(CDSEventRecord::Category category, ushort buttons, LPARAM coordinates);
-    void ResizeClientAndDisplayMode(int width, int height, CDSRasterBlit::Format format, bool allowFallback, bool force);
+    void ResizeClientAndDisplayMode(int width, int height, CDSRasterBlit::Format format, bool allowFallback,
+                                    bool force);
     static void InitAlphaBlendLut();
     virtual uint GetCursor(const IDSImage::Point* point);
     virtual void HandleEvent(CDSEventRecord* event);

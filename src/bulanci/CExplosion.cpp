@@ -18,8 +18,8 @@ ClassRegEntry* CExplosion::GetObjectClassTable() {
     return &classInfo;
 }
 
-bool CExplosion::DamageAtPoint(const CDSRect& area, CGameView* entities[], int count,
-                               bool closeRange, int direction) {
+bool CExplosion::DamageAtPoint(const CDSRect& area, CGameView* entities[], int count, bool closeRange,
+                               int direction) {
     enum { MaxHits = 4 };
     CDSRect hitbox(0, 0, 0, 0);
     while (count--) {
@@ -67,13 +67,16 @@ CExplosion::CExplosion(const RECT* source, uchar owner) {
                   (source->bottom - source->top - bounds.bottom) / 2);
     bounds.OffsetByOrigin(*source);
     CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
-        CDSAudioPlayer::EffectsChannel, GameSound::effectsBank, CWeapon::Explosion, GameSound::GetPan(&bounds)));
+        CDSAudioPlayer::EffectsChannel, GameSound::effectsBank, CWeapon::Explosion,
+        GameSound::GetPan(&bounds)));
     SetDepthOffset(0);
 }
 
 void CExplosion::ApplyAreaDamage() {
     enum { BlastMargin = 60, ProbeSize = 4, Steps = 15, LastOuterStep = 3 };
-    struct Step { int x, y; };
+    struct Step {
+        int x, y;
+    };
     static const Step directions[] = {
         { -6, 0 }, { 6, 0 }, { 0, -6 }, { 0, 6 },
         { -4, -4 }, { 4, 4 }, { 4, -4 }, { -4, 4 }
@@ -106,7 +109,8 @@ void CExplosion::ApplyAreaDamage() {
         int remaining = Steps;
         while (remaining--) {
             point.Offset(dx, dy);
-            if (DamageAtPoint(point, entities, count, remaining > LastOuterStep, direction & GameDirection::Mask))
+            if (DamageAtPoint(
+                    point, entities, count, remaining > LastOuterStep, direction & GameDirection::Mask))
                 break;
         }
     }

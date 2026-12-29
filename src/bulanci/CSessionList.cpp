@@ -29,18 +29,19 @@ CSessionList::CSessionList() : CWindow(ViewRect(0, 0, DialogWidth, 244), true) {
     using namespace DialogLayout;
     typedef CDSImage::Point Point;
     const Point acceptPosition(83, 200);
-    statusText = new CStaticText(Point(Margin, Margin), gameTexts[GameText::StartingSearch],
-                                 2, GameResource::ButtonFont);
+    statusText = new CStaticText(
+        Point(Margin, Margin), gameTexts[GameText::StartingSearch], 2, GameResource::ButtonFont);
     AddChild(statusText);
     listBox = new CListBox(ViewRect(Margin, 50, DialogWidth - Margin, 180), 280, CListViewer::ByRow);
     AddChild(listBox);
 
-    connectButton = new CButton(acceptPosition, gameTexts[GameText::Connect],
-                                CDSEventRecord::Accept, true, CDSAudioBank::IconClickSample, NULL);
+    connectButton = new CButton(
+        acceptPosition, gameTexts[GameText::Connect], CDSEventRecord::Accept, true,
+        CDSAudioBank::IconClickSample, NULL);
     AddChild(connectButton);
-    AddChild(new CButton(Point(acceptPosition.x + NetworkButtonSpacing, acceptPosition.y),
-                         gameTexts[GameText::Cancel], CDSEventRecord::Cancel,
-                         false, CDSAudioBank::IconClickSample, NULL));
+    AddChild(new CButton(
+        Point(acceptPosition.x + NetworkButtonSpacing, acceptPosition.y), gameTexts[GameText::Cancel],
+        CDSEventRecord::Cancel, false, CDSAudioBank::IconClickSample, NULL));
     connectButton->Disable();
 
     bounds.MoveTo(NetworkDialogX, 0);
@@ -56,7 +57,7 @@ CSessionItem* CSessionList::SelectedSession() {
 }
 
 void CSessionList::SelectSession(const GUID& guid) {
-    for (int index = listBox->Count(); index--; ) {
+    for (int index = listBox->Count(); index--;) {
         CSessionItem* item = listBox->ItemAt<CSessionItem>(index);
         if (item->sessionGuid == guid) {
             listBox->SetItemSelected(index, true);

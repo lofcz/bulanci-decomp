@@ -61,13 +61,13 @@ void IDSUpdated::FreeSlotIfLive(uint index) {
 }
 
 void IDSUpdated::ClearSlots() {
-    for (uint index = slots.count; index; )
+    for (uint index = slots.count; index;)
         FreeSlotIfLive(--index);
     slots.Resize(0);
 }
 
 void IDSUpdated::DispatchDueEvents() {
-    for (uint index = slots.count; index; ) {
+    for (uint index = slots.count; index;) {
         EventSlot* slot = SlotAt(--index);
         if (!slot)
             continue;
@@ -94,7 +94,7 @@ void IDSUpdated::EnsureSlotCapacity(uint count) {
 void IDSUpdated::UpdateTimers() {
     if (!updatedItems)
         return;
-    for (uint i = updatedItems->count; i != 0; ) {
+    for (uint i = updatedItems->count; i != 0;) {
         --i;
         if (!updatedItems)
             break;

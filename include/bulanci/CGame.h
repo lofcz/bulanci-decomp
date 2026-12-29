@@ -91,6 +91,7 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     }
     bool HasBufferedMessages() { return bufferedMessages.TellPosition() != bufferedMessages.GetSize(); }
     ScheduledEvent* BonusTimerAt(int index) const { return bonusTimers.Get<ScheduledEvent>(index); }
+
 public:
     enum { ClassId = 0x7e0 };
     static ClassRegEntry classInfo;
@@ -145,9 +146,7 @@ public:
     const CBulanciConfigStore::RoundSettings& GetRoundSettings() const { return round; }
     const CDsString& LevelGuid() const { return levelGuid; }
     int LevelCount() const { return levelGuids.count; }
-    CBulanciConfigStore::Level* GetLevel(int index) {
-        return FindLevelByGuid(levelGuids.entries[index]);
-    }
+    CBulanciConfigStore::Level* GetLevel(int index) { return FindLevelByGuid(levelGuids.entries[index]); }
     CBulanciConfigStore::LobbyOptions* LobbySettings() { return &config.lobby; }
     CBulanciConfigStore::GameType GetModeAndScoreLimit(uint& limit) const;
     void SetPlayerDeathCount(uchar slot, int deaths);

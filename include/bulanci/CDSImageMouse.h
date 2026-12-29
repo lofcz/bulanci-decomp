@@ -8,6 +8,7 @@ class CDSImageMouse : public CDSMouse {
     IDSImage::Point hotspot;
     CDSImage savedBackground;
     CDSRect cursorBounds;
+
 public:
     enum { ClassId = 0x35 };
     static ClassRegEntry classInfo;

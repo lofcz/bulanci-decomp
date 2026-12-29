@@ -4,8 +4,12 @@
 #include "CDSHeapBuffer.h"
 #include "IDSStream.h"
 
-class CDSFlxFile : public CDSObject, public IDSVideoSource, public IDSReferenced,
-                   public IDSStreamable, public IDSResource {
+class CDSFlxFile
+    : public CDSObject,
+      public IDSVideoSource,
+      public IDSReferenced,
+      public IDSStreamable,
+      public IDSResource {
     static CDSInterfaceLink videoSourceLink;
     static CDSInterfaceLink referencedLink;
     static CDSInterfaceLink streamableLink;
@@ -16,6 +20,7 @@ class CDSFlxFile : public CDSObject, public IDSVideoSource, public IDSReferenced
     CDSHeapBuffer frameData;
     uint loopOffset, frameDataSize, maxFrameSize;
     int colorKey;
+
 public:
     enum { ClassId = 0x34 };
     static ClassRegEntry classInfo;

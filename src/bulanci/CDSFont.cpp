@@ -41,7 +41,8 @@ uint CDSFont::GetCharWidth(uchar ch, const TextStyle* style) {
     return defaultWidth / 4;
 }
 
-void CDSFont::DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* style, const BlitOptions* options) {
+void CDSFont::DrawChar(uchar ch, IDSImage* target, int* x, int y, TextStyle* style,
+                       const BlitOptions* options) {
     const Glyph& glyph = glyphs[ch];
     if (glyph.width) {
         ViewRect source;
@@ -141,14 +142,26 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
         if (surface) {
             int y, startX;
             switch (style.flags & TextStyle::Vertical) {
-            case TextStyle::Top: y = bounds->top; break;
-            case TextStyle::Middle: y = bounds->top + (bounds->bottom - bounds->top - height) / 2; break;
-            case TextStyle::Bottom: y = bounds->bottom - height; break;
+            case TextStyle::Top:
+                y = bounds->top;
+                break;
+            case TextStyle::Middle:
+                y = bounds->top + (bounds->bottom - bounds->top - height) / 2;
+                break;
+            case TextStyle::Bottom:
+                y = bounds->bottom - height;
+                break;
             }
             switch (style.flags & TextStyle::Horizontal) {
-            case TextStyle::Left: startX = bounds->left; break;
-            case TextStyle::Center: startX = bounds->left + (bounds->right - bounds->left - maxWidth) / 2; break;
-            case TextStyle::Right: startX = bounds->right - maxWidth; break;
+            case TextStyle::Left:
+                startX = bounds->left;
+                break;
+            case TextStyle::Center:
+                startX = bounds->left + (bounds->right - bounds->left - maxWidth) / 2;
+                break;
+            case TextStyle::Right:
+                startX = bounds->right - maxWidth;
+                break;
             }
 
             CDSRect saved = surface->clip;
@@ -169,9 +182,15 @@ void CDSFont::LayOutAndRender(const wchar_t* text, RECT* bounds, IDSImage* surfa
                 TextLine& current = lines[line];
                 int x;
                 switch (current.alignment) {
-                case TextStyle::Left: x = startX; break;
-                case TextStyle::Center: x = startX + (maxWidth - current.width) / 2; break;
-                case TextStyle::Right: x = startX - current.width + maxWidth; break;
+                case TextStyle::Left:
+                    x = startX;
+                    break;
+                case TextStyle::Center:
+                    x = startX + (maxWidth - current.width) / 2;
+                    break;
+                case TextStyle::Right:
+                    x = startX - current.width + maxWidth;
+                    break;
                 }
                 int end = current.end;
                 for (int i = current.start; i < end; ++i) {

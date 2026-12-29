@@ -14,6 +14,7 @@ protected:
     CScrollBar* horizontal;
     CScrollBar* vertical;
     int pendingScrolls;
+
 public:
     enum { ClassId = 0x7db };
     static ClassRegEntry classInfo;
@@ -34,6 +35,7 @@ public:
     virtual void SetBounds(CDSRect* rect);
     virtual bool OnKeyUp(uchar key, bool systemKey);
     explicit CScroller(ViewRect bounds);
+
 protected:
     void UpdateScrollbars(const RECT& area);
 };

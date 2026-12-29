@@ -10,6 +10,7 @@ class CDSAudioBankSample : public CDSObject, public IDSAudioSource, public IDSRe
 
     CDSHeapBuffer pcmData;
     CDSAudioBankSample() {}
+
 public:
     enum { ClassId = 0x44 };
     static ClassRegEntry classInfo;

@@ -2,8 +2,12 @@
 
 #include "CDSImage.h"
 
-class CDSBmpImage : public CDSObject, public IDSImage, public IDSReferenced,
-                    public IDSStreamable, public IDSResource {
+class CDSBmpImage
+    : public CDSObject,
+      public IDSImage,
+      public IDSReferenced,
+      public IDSStreamable,
+      public IDSResource {
     static CDSInterfaceLink imageLink;
     static CDSInterfaceLink referencedLink;
     static CDSInterfaceLink streamableLink;

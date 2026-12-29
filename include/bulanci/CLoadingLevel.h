@@ -6,6 +6,7 @@ class CProgressBar;
 
 class CLoadingLevel : public CWindow {
     CProgressBar* progress;
+
 public:
     enum { ClassId = 0x7fe };
     static ClassRegEntry classInfo;

@@ -19,9 +19,8 @@ class CDSStreamStorage : public CDSObject, public IDSStorage, public IDSReferenc
     CDSChain loaders;
     CDSCriticalSection lock;
 
-    CDSStrmResInfo* EntryAt(int index) const {
-        return entries.Get<CDSStrmResInfo>(index);
-    }
+    CDSStrmResInfo* EntryAt(int index) const { return entries.Get<CDSStrmResInfo>(index); }
+
 public:
     enum { ClassId = 0xb };
     static ClassRegEntry classInfo;

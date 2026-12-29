@@ -22,8 +22,12 @@ void CPoemScroller::ReleaseObject() {
     delete this;
 }
 
-static inline int LimitLower(int value, int low) { return value > low ? value : low; }
-static inline int LimitUpper(int value, int high) { return value <= high ? value : high; }
+static inline int LimitLower(int value, int low) {
+    return value > low ? value : low;
+}
+static inline int LimitUpper(int value, int high) {
+    return value <= high ? value : high;
+}
 
 void CPoemScroller::Render() {
     IDSImage* screen = dsApp->GetBackBuffer();
@@ -64,7 +68,7 @@ void CPoemScroller::Render() {
 void CPoemScroller::Reset() {
     SuspendSlot(ScrollTimer);
     font.Clear();
-    for (int i = poems.size; i--; )
+    for (int i = poems.size; i--;)
         PoemAt(i)->ReleaseObject();
     poems.Clear();
 }

@@ -21,8 +21,8 @@ CBulanciConfigStore::ControlProfile CBulanciConfigStore::defaultProfiles[] = {
     {{ DIK_J, DIK_L, DIK_I, DIK_K, DIK_M, DIK_N }},
     {{ DIK_NUMPAD4, DIK_NUMPAD6, DIK_NUMPAD8, DIK_NUMPAD5, DIK_NUMPAD0, DIK_NUMPAD1 }}
 };
-uchar CBulanciConfigStore::defaultPlayerColors[BindingCount] = {0, 0, 2, 0, 2, 4};
-uchar CBulanciConfigStore::defaultProfileIndices[BindingCount] = {0, 1, 3, 1, 2, 3};
+uchar CBulanciConfigStore::defaultPlayerColors[BindingCount] = { 0, 0, 2, 0, 2, 4 };
+uchar CBulanciConfigStore::defaultProfileIndices[BindingCount] = { 0, 1, 3, 1, 2, 3 };
 const wchar_t* CBulanciConfigStore::defaultPlayerNames[BindingCount] = {
     L"Bulík", L"Bulík", L"Uzlík", L"Bulík", L"Uzlík", L"Mazlík"
 };
@@ -151,8 +151,7 @@ void CBulanciConfigStore::ClearProfiles() {
     profiles.Clear();
 }
 
-CBulanciConfigStore::Level::~Level() {
-}
+CBulanciConfigStore::Level::~Level() {}
 
 void CBulanciConfigStore::ClearLevels() {
     int count = levels.size;
@@ -168,7 +167,7 @@ int __cdecl CBulanciConfigStore::CompareLevels(const void* first, const void* se
 }
 
 void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
-    for (int count = storage->GetCount(); count; ) {
+    for (int count = storage->GetCount(); count;) {
         CDSStrmResInfo* info = storage->GetEntry(--count);
         if (info->GetClassId() == CLevelScript::ClassId) {
             uint key = info->GetResourceId();

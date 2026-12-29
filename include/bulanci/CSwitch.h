@@ -10,6 +10,7 @@ class CSwitch : public CDSBitmap {
     CDSVideoPlayer player;
     bool selected;
     ushort command;
+
 public:
     enum { ClassId = 0x7d3 };
     static ClassRegEntry classInfo;

@@ -14,6 +14,7 @@ class CColorSwitch : public CDSView {
     uchar selected;
     CGame* game;
     CDSImage::RasterRef colorStrip;
+
 public:
     enum { ClassId = 0x805 };
     static ClassRegEntry classInfo;

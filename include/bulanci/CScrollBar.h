@@ -13,6 +13,7 @@ public:
     static ClassRegEntry classInfo;
 
     enum Part { NoPart, FirstArrow, PageBack, Thumb, PageForward, LastArrow };
+
 private:
     enum PartState : uchar { Normal, Hover, Pressed, StateCount };
     enum PartImage {
@@ -46,6 +47,7 @@ private:
     bool HasHover() const {
         return firstArrowState == Hover || thumbState == Hover || lastArrowState == Hover;
     }
+
 public:
     int Value() const { return value; }
     virtual CDSObject* GetOwner();

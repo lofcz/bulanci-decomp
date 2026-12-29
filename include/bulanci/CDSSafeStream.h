@@ -5,8 +5,7 @@
 #include "CDSChain.h"
 #include "CDSCriticalSection.h"
 
-class CDSSafeStream : public CDSObject, public IDSStream,
-                      public IDSReferenced, public IDSClonable {
+class CDSSafeStream : public CDSObject, public IDSStream, public IDSReferenced, public IDSClonable {
     static CDSInterfaceLink streamLink;
     static CDSInterfaceLink referencedLink;
     static CDSInterfaceLink clonableLink;
@@ -14,6 +13,7 @@ class CDSSafeStream : public CDSObject, public IDSStream,
     CDSChain threadSlices;
     CDSCriticalSection criticalSection;
     CDsString name;
+
 public:
     enum { ClassId = 0x48 };
     static ClassRegEntry classInfo;

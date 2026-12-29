@@ -14,6 +14,7 @@ class CSessionList : public CWindow {
     CListBox* listBox;
     CStaticText* statusText;
     CButton* connectButton;
+
 public:
     enum { ClassId = 0x7e3 };
     static ClassRegEntry classInfo;

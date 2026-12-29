@@ -58,7 +58,6 @@ void* ClassRegEntry::InitializeByClassId(uint classId) {
     CDsString missingClass;
     missingClass.Assign(static_cast<long>(classId));
     MessageBoxW(NULL, missingClass.c_str(), L"Text", MB_OK);
-    CDSSimpleException::Throw(
-        CDSSimpleException::NoFactory, GameText::ClassNotFound);
+    CDSSimpleException::Throw(CDSSimpleException::NoFactory, GameText::ClassNotFound);
     return 0;
 }

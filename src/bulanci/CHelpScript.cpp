@@ -64,8 +64,8 @@ int CHelpScript::CreateButton(CDSScript* script) {
     int y = stream.ReadSubExpr();
     const wchar_t* caption = stream.ReadPointer<const wchar_t>();
     ushort command = static_cast<ushort>(stream.ReadSubExpr());
-    CButton* button = new CButton(CDSImage::Point(x, y), caption, command, false,
-                                  CDSAudioBank::IconClickSample, 0);
+    CButton* button =
+        new CButton(CDSImage::Point(x, y), caption, command, false, CDSAudioBank::IconClickSample, 0);
     return ScriptValue(button);
 }
 

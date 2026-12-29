@@ -8,11 +8,10 @@ class CDSReference {
 
     CDSReference(const CDSReference&);
     CDSReference& operator=(const CDSReference&);
+
 public:
     explicit CDSReference(T* value = 0) : object(value) {}
-    CDSReference(CDSObject* owner, const CDSClassRegistry& type) : object(0) {
-        Attach(owner, type);
-    }
+    CDSReference(CDSObject* owner, const CDSClassRegistry& type) : object(0) { Attach(owner, type); }
     ~CDSReference() {
         if (object)
             object->ReleaseObject();

@@ -8,8 +8,7 @@
 
 CDSClassRegistry IDSRunnable::interfaceInfo(InterfaceId);
 
-ClassRegEntry CDSWorkingThread::classInfo(ClassId, &CDSObject::classInfo,
-    CreateObject);
+ClassRegEntry CDSWorkingThread::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
 CDSInterfaceLink CDSWorkingThread::runnableLink(&classInfo, &IDSRunnable::interfaceInfo,
     CastClassInterface<CDSWorkingThread, IDSRunnable>);
@@ -40,8 +39,7 @@ uint __stdcall IDSRunnable::ThreadProc(void* context) {
     return 0;
 }
 
-IDSRunnable::IDSRunnable()
-    : handle(NULL), threadId(0), workerException(0), finished(false) {}
+IDSRunnable::IDSRunnable() : handle(NULL), threadId(0), workerException(0), finished(false) {}
 
 IDSRunnable::~IDSRunnable() {
     if (handle) {

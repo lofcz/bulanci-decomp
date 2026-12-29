@@ -13,8 +13,7 @@ ClassRegEntry* CMsgDialog::GetObjectClassTable() {
     return &classInfo;
 }
 
-CMsgDialog::CMsgDialog(CDsString message, uint choice)
-    : CWindow(ViewRect(0, 0, 0, 0), true) {
+CMsgDialog::CMsgDialog(CDsString message, uint choice) : CWindow(ViewRect(0, 0, 0, 0), true) {
     const int horizontalMargin = 30;
     const int verticalMargin = 10;
     const int buttonRowHeight = 40;
@@ -29,10 +28,11 @@ CMsgDialog::CMsgDialog(CDsString message, uint choice)
     label->OffsetRectAndAdapt(horizontalMargin, verticalMargin);
     AddChild(label);
 
-    static uint captionIds[ButtonCount] = {GameText::Ok, GameText::Cancel};
-    static ushort commands[ButtonCount] = {CDSEventRecord::Accept, CDSEventRecord::Cancel};
-    CButton* button = new CButton(IDSImage::Point(), gameTexts[captionIds[choice]], commands[choice],
-                                  true, CDSAudioBank::IconClickSample, NULL);
+    static uint captionIds[ButtonCount] = { GameText::Ok, GameText::Cancel };
+    static ushort commands[ButtonCount] = { CDSEventRecord::Accept, CDSEventRecord::Cancel };
+    CButton* button = new CButton(
+        IDSImage::Point(), gameTexts[captionIds[choice]], commands[choice], true,
+        CDSAudioBank::IconClickSample, NULL);
     int buttonWidth = button->Width();
     button->SetPosition((width - buttonWidth + 2 * horizontalMargin) / 2, height + 2 * verticalMargin);
     AddChild(button);

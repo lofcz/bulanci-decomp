@@ -27,10 +27,11 @@ void CColorSet::Render() {
     if (colorIndex != NoColor) {
         const int horizontalPadding = 2 * Border + (Columns - 1) * Spacing;
         const int verticalPadding = 2 * Border + (Rows - 1) * Spacing;
-        area.left = ((screenBounds.Width() - horizontalPadding) / Columns + Spacing) *
-                    (colorIndex % Columns) + screenBounds.left;
-        area.top = ((screenBounds.Height() - verticalPadding) / Rows + Spacing) *
-                   (colorIndex / Columns) + screenBounds.top;
+        area.left =
+            ((screenBounds.Width() - horizontalPadding) / Columns + Spacing) * (colorIndex % Columns) +
+            screenBounds.left;
+        area.top = ((screenBounds.Height() - verticalPadding) / Rows + Spacing) * (colorIndex / Columns) +
+                   screenBounds.top;
         area.SetCorner(area.left + CellWidth, area.top + CellHeight);
         canvas->DrawRectOutline(&area, ControlColor::Highlight, tint);
     }
@@ -62,7 +63,7 @@ void* __cdecl CColorSet::CreateObject() {
 void CColorSet::OnMouseDown(const IDSImage::Point* point, ushort) {
     if (!AcquireKeyboardFocus())
         return;
-    CDSRect::Corner local = {point->x, point->y};
+    CDSRect::Corner local = { point->x, point->y };
     local.Offset(-screenBounds.left, -screenBounds.top);
     CDSRect::Size size = bounds.GetSize();
     local.x = ControlLayout::Clamp(local.x, 0, size.width - 2 * Border) / CellWidth;

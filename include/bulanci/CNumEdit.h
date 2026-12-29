@@ -6,6 +6,7 @@ class CNumEdit : public CEdit {
     int minimum;
     int maximum;
     int value;
+
 public:
     enum { ClassId = 0x7f6 };
     static ClassRegEntry classInfo;

@@ -30,16 +30,22 @@ CExitDlg::CExitDlg() : CWindow(ViewRect(221, 24, 762, 569), false) {
 
     const int flags = IDSAnim::PlayOnShow | IDSAnim::Repeat;
     CDSReference<IDSVideoSource> sequence;
-    AddChild(new CAnim(194, 22,
-        sequence.Attach(resources->GetResource(GameResource::ExitUpperAnimation, NULL), IDSVideoSource::interfaceInfo), flags));
+    AddChild(new CAnim(
+        194, 22,
+        sequence.Attach(
+            resources->GetResource(GameResource::ExitUpperAnimation, NULL), IDSVideoSource::interfaceInfo),
+        flags));
     sequence.Clear();
-    AddChild(new CAnim(313, 282,
-        sequence.Attach(resources->GetResource(GameResource::ExitLowerAnimation, NULL), IDSVideoSource::interfaceInfo), flags));
+    AddChild(new CAnim(
+        313, 282,
+        sequence.Attach(
+            resources->GetResource(GameResource::ExitLowerAnimation, NULL), IDSVideoSource::interfaceInfo),
+        flags));
 
-    AddChild(new CStaticText(IDSImage::Point(40, 72), gameTexts[GameText::AboutGame],
-                            2, GameResource::DefaultFont));
-    AddChild(new CButton(IDSImage::Point(49, 492), gameTexts[GameText::EndGame],
-                        CDSEventRecord::Quit, true, CButton::Silent, NULL));
+    AddChild(new CStaticText(
+        IDSImage::Point(40, 72), gameTexts[GameText::AboutGame], 2, GameResource::DefaultFont));
+    AddChild(new CButton(IDSImage::Point(49, 492), gameTexts[GameText::EndGame], CDSEventRecord::Quit, true,
+                         CButton::Silent, NULL));
 }
 
 ClassRegEntry* CExitDlg::GetObjectClassTable() {

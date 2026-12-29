@@ -104,9 +104,9 @@ void* CPauseDlg::CreateObject() {
 
 CPauseDlg::CPauseDlg(CGame* currentGame)
     : CWindow(ViewRect(0, 0, DialogWidth, DialogHeight), true), game(currentGame) {
-    AddChild(new CStaticText(ViewRect(0, 12, DialogWidth, 35), gameTexts[GameText::GamePaused], 2,
-                            CStaticText::TextStyle::Center | CStaticText::TextStyle::Middle,
-                            GameResource::ButtonFont));
+    AddChild(new CStaticText(
+        ViewRect(0, 12, DialogWidth, 35), gameTexts[GameText::GamePaused], 2,
+        CStaticText::TextStyle::Center | CStaticText::TextStyle::Middle, GameResource::ButtonFont));
     if (game->HasNetwork()) {
         bounds.bottom += ChatHeight;
         CStartGame2::BuildLobbyChatPanel(this, game, 15, 40);
@@ -114,17 +114,17 @@ CPauseDlg::CPauseDlg(CGame* currentGame)
 
     const int top = bounds.bottom - 40;
     const int sound = CDSAudioBank::IconClickSample;
-    pauseButton = new CButton(IDSImage::Point(15, top), gameTexts[GameText::Pause],
-                              GameEvent::Pause, true, sound, NULL);
+    pauseButton = new CButton(
+        IDSImage::Point(15, top), gameTexts[GameText::Pause], GameEvent::Pause, true, sound, NULL);
     AddChild(pauseButton);
-    resumeButton = new CButton(IDSImage::Point(15, top), gameTexts[GameText::Resume],
-                               GameEvent::Resume, true, sound, NULL);
+    resumeButton = new CButton(
+        IDSImage::Point(15, top), gameTexts[GameText::Resume], GameEvent::Resume, true, sound, NULL);
     AddChild(resumeButton);
     resumeButton->Hide();
-    AddChild(new CButton(IDSImage::Point(112, top), gameTexts[GameText::Settings],
-                        GameEvent::Setup, false, sound, NULL));
-    AddChild(new CButton(IDSImage::Point(209, top), gameTexts[GameText::EndGame],
-                        CDSEventRecord::Cancel, false, sound, NULL));
+    AddChild(new CButton(
+        IDSImage::Point(112, top), gameTexts[GameText::Settings], GameEvent::Setup, false, sound, NULL));
+    AddChild(new CButton(
+        IDSImage::Point(209, top), gameTexts[GameText::EndGame], CDSEventRecord::Cancel, false, sound, NULL));
     pauseButton->AcquireKeyboardFocus();
     EnableOptions(PauseOptions);
     Hide();

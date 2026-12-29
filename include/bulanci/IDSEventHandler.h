@@ -43,13 +43,16 @@ struct CDSEventRecord {
     static uint SenderData(const void* sender) { return reinterpret_cast<uint>(sender); }
 
     template<class T>
-    static T* Sender(uint data) { return reinterpret_cast<T*>(data); }
+    static T* Sender(uint data) {
+        return reinterpret_cast<T*>(data);
+    }
 };
 C_ASSERT(sizeof(CDSEventRecord) == 0x14);
 
 class __declspec(novtable) IDSEventHandler : public IDSInterface {
     static CDSQueue* eventQueue;
     static int handlerCount;
+
 public:
     enum { InterfaceId = 4 };
     static CDSClassRegistry interfaceInfo;
@@ -59,8 +62,10 @@ public:
     virtual ~IDSEventHandler();
     static bool HasPendingEvent();
     static void DispatchOneEvent();
+
 protected:
     ushort eventMask;
+
 public:
     int AcceptsEvent(CDSEventRecord::Category category) const { return eventMask & category; }
     void EnableEvents(ushort mask) { eventMask |= mask; }
@@ -71,8 +76,10 @@ public:
     virtual void HandleEvent(CDSEventRecord* event) = 0;
     bool SendEvent(CDSEventRecord::Category category, ushort message, uint first, uint second);
     bool DispatchEvent(CDSEventRecord* event);
-    static bool SendEventIfPresent(IDSEventHandler* target, CDSEventRecord::Category category, ushort message, uint first, uint second);
-    static bool PostEventIfPresent(IDSEventHandler* target, CDSEventRecord::Category category, ushort message, uint first, uint second);
+    static bool SendEventIfPresent(IDSEventHandler* target, CDSEventRecord::Category category, ushort message,
+                                   uint first, uint second);
+    static bool PostEventIfPresent(IDSEventHandler* target, CDSEventRecord::Category category, ushort message,
+                                   uint first, uint second);
     bool PostEvent(CDSEventRecord::Category category, ushort message, uint first, uint second);
     bool PostEvent(CDSEventRecord* event);
 };

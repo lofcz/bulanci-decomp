@@ -21,8 +21,7 @@ void CDSImageMouse::Draw() {
     if (!savedBackground.GetColorPlane() || savedBackground.dimensions != cursorImage->dimensions) {
         savedBackground.FreeBuffers();
         const IDSImage::Point& size = cursorImage->dimensions;
-        savedBackground.Allocate(size.x, size.y, app->GetDisplayFormat(), false,
-                                          IDSImage::DefaultColorCount);
+        savedBackground.Allocate(size.x, size.y, app->GetDisplayFormat(), false, IDSImage::DefaultColorCount);
     }
     savedBackground.BlitDispatch(0, app->GetBackBuffer(), &cursorBounds, 0);
     app->GetBackBuffer()->BlitDispatch(&cursorBounds, cursorImage, 0, 0);

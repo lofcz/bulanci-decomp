@@ -7,6 +7,7 @@ class CGame;
 class CChatList : public CListBox {
     CGame* game;
     CChatList() {}
+
 public:
     enum { ClassId = 0x807 };
     static ClassRegEntry classInfo;

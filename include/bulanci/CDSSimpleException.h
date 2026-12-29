@@ -4,8 +4,8 @@
 
 class CDSSimpleException : public CDSException {
     CDSSimpleException() throw() : CDSException() {}
-    CDSSimpleException(Error code, GameText::Id textId) throw()
-        : CDSException(code, textId, true) {}
+    CDSSimpleException(Error code, GameText::Id textId) throw() : CDSException(code, textId, true) {}
+
 public:
     enum { ClassId = 6 };
     static ClassRegEntry classInfo;

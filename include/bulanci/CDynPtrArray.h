@@ -17,9 +17,7 @@ public:
     void Clear() { size = 0; }
 
     int Find(void* const* key, Compare compare, int length) const;
-    int IndexOf(void* entry, Compare compare = NULL) const {
-        return Find(&entry, compare, size);
-    }
+    int IndexOf(void* entry, Compare compare = NULL) const { return Find(&entry, compare, size); }
     void EnsureCapacity(int requested);
     void RemoveRange(int index, int length);
     void Remove(void* entry, Compare compare);

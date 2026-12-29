@@ -37,10 +37,11 @@ public:
         Point() : x(0), y(0) {}
         Point(const Point& point) : x(point.x), y(point.y) {}
         Point(int left, int top) : x(left), y(top) {}
-        void Set(int left, int top) { x = left; y = top; }
-        bool operator!=(const Point& point) const {
-            return x != point.x || y != point.y;
+        void Set(int left, int top) {
+            x = left;
+            y = top;
         }
+        bool operator!=(const Point& point) const { return x != point.x || y != point.y; }
         Point& operator=(const Point& point) {
             x = point.x;
             y = point.y;
@@ -87,20 +88,12 @@ public:
         ResetClip();
         clip.Intersect(limit);
     }
-    void ResetClip() {
-        SetClip(dimensions.x, dimensions.y);
-    }
-    bool HasPalette() const {
-        return colorCount > 0 && colorCount <= CDSRasterBlit::MaxPaletteEntries;
-    }
+    void ResetClip() { SetClip(dimensions.x, dimensions.y); }
+    bool HasPalette() const { return colorCount > 0 && colorCount <= CDSRasterBlit::MaxPaletteEntries; }
     int GetMaskSize() const { return dimensions.x * dimensions.y; }
 
-    ODSImage* SubscriberAt(int index) const {
-        return subscribers.Get<ODSImage>(index);
-    }
-    void Subscribe(ODSImage* observer) {
-        subscribers.Insert(observer, NULL, true);
-    }
+    ODSImage* SubscriberAt(int index) const { return subscribers.Get<ODSImage>(index); }
+    void Subscribe(ODSImage* observer) { subscribers.Insert(observer, NULL, true); }
     void Unsubscribe(ODSImage* observer) {
         CDynPtrArray& observers = subscribers;
         const int index = observers.IndexOf(observer);
@@ -128,7 +121,8 @@ public:
     void ClearBufferPointers();
     void ClearMaskPointer();
     void BlitOpaqueFallback(const RECT& dst, IDSImage* source, const RECT& src);
-    void BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds, const BlitOptions* options);
+    void BlitDispatch(const RECT* destination, Raster* source, const RECT* sourceBounds,
+                      const BlitOptions* options);
     void FreeBuffers();
     void BindFromSurfaceDesc(const DDSURFACEDESC& desc);
     void SetBlitMask(uchar* plane);
@@ -143,8 +137,12 @@ public:
     void NotifySubscribersOnTrackSwitch(IDSImage* replacement);
 };
 
-class CDSImage : public CDSObject, public IDSImage, public IDSReferenced,
-                 public IDSStreamable, public IDSResource {
+class CDSImage
+    : public CDSObject,
+      public IDSImage,
+      public IDSReferenced,
+      public IDSStreamable,
+      public IDSResource {
     static CDSInterfaceLink imageLink;
     static CDSInterfaceLink referencedLink;
     static CDSInterfaceLink streamableLink;
@@ -156,9 +154,7 @@ public:
 
     struct RasterRef {
         RasterRef() : image(NULL) {}
-        explicit RasterRef(CDSObject* resource) : image(NULL) {
-            AssignResource(resource);
-        }
+        explicit RasterRef(CDSObject* resource) : image(NULL) { AssignResource(resource); }
         Raster* AssignResource(CDSObject* next) {
             if (image)
                 image->Release();
@@ -183,6 +179,7 @@ public:
             image = next;
             return *this;
         }
+
     private:
         Raster* image;
 

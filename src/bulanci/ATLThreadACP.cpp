@@ -26,7 +26,6 @@ uint __stdcall ATL::_AtlGetThreadACPThunk() {
     uint (__stdcall *getCodePage)() =
         version.dwPlatformId == VER_PLATFORM_WIN32_NT && version.dwMajorVersion >= 5
         ? _AtlGetThreadACP : _AtlGetThreadACPFake;
-    InterlockedExchange(reinterpret_cast<long*>(&getThreadCodePage),
-                        reinterpret_cast<long>(getCodePage));
+    InterlockedExchange(reinterpret_cast<long*>(&getThreadCodePage), reinterpret_cast<long>(getCodePage));
     return getThreadCodePage();
 }

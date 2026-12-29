@@ -39,6 +39,7 @@ private:
     Error errorCode;
     GameText::Id messageIndex;
     wchar_t fallbackMessage[20];
+
 public:
     virtual const wchar_t* FormatMessage(const wchar_t* format) = 0;
     CDSException();

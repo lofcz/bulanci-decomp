@@ -2,8 +2,7 @@
 
 #include "IDSStream.h"
 
-class CDSFilterStream : public CDSObject, public IDSReferenced,
-                        public IDSStream, public IDSClonable {
+class CDSFilterStream : public CDSObject, public IDSReferenced, public IDSStream, public IDSClonable {
     static CDSInterfaceLink referencedLink;
     static CDSInterfaceLink streamLink;
     static CDSInterfaceLink clonableLink;
@@ -12,6 +11,7 @@ class CDSFilterStream : public CDSObject, public IDSReferenced,
     LONGLONG startOffset;
     LONGLONG endOffset;
     CDSStreamRef source;
+
 public:
     enum { ClassId = 9 };
     static ClassRegEntry classInfo;

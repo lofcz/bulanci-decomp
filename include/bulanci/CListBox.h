@@ -12,6 +12,7 @@ protected:
     CDSFont* Font() const { return font; }
     CStaticText::TextStyle style;
     CListBox() {}
+
 public:
     enum { ClassId = 0x7df };
     static ClassRegEntry classInfo;

@@ -77,8 +77,7 @@ uint CBulanci::startupResources[] = {
 
 static inline void CenterWindow(CDSView& dialog, CDSView* parent) {
     const CDSRect& area = parent->GetBounds();
-    dialog.SetPosition((parent->Width() - dialog.Width()) / 2,
-                       (parent->Height() - dialog.Height()) / 2);
+    dialog.SetPosition((parent->Width() - dialog.Width()) / 2, (parent->Height() - dialog.Height()) / 2);
     const int top = area.top;
     dialog.OffsetRectAndAdapt(area.left, top);
 }
@@ -251,8 +250,7 @@ void CBulanci::OnCommand(ushort message, uint first, uint second) {
     }
 }
 
-CBulanci::CBulanci()
-    : CDSApp(L"Bulanci", registryKey) {
+CBulanci::CBulanci() : CDSApp(L"Bulanci", registryKey) {
     EnableOptions(CustomCursor);
     menu = NULL;
     cursor = HiddenCursor;
@@ -278,8 +276,7 @@ uint CBulanci::GetCursor(const IDSImage::Point*) {
     return cursor;
 }
 
-CBulanci::~CBulanci() {
-}
+CBulanci::~CBulanci() {}
 
 CDSPtrSlotVec* CBulanci::BuildResourceBank(const uint* keys, int count, IDSStorage* storage) {
     if (!storage)
@@ -314,7 +311,7 @@ void CBulanci::OnCreate() {
 }
 
 void CBulanci::ReleaseResourceBank(CDSPtrSlotVec* bank) {
-    for (uint remaining = bank->count; remaining; ) {
+    for (uint remaining = bank->count; remaining;) {
         CDSObject* resource = bank->Get<CDSObject>(--remaining);
         if (resource)
             resource->ReleaseObject();
@@ -334,13 +331,13 @@ void CBulanci::ReleaseObject() {
         DeleteFileW(FilePathOrEmpty(files.GetPath()));
         files.Next();
     }
-    for (int count = resourceBanks.size; count; )
+    for (int count = resourceBanks.size; count;)
         ReleaseResourceBank(static_cast<CDSPtrSlotVec*>(resourceBanks[--count]));
     CDSApp::ReleaseObject();
 }
 
-CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(uint channel, uint key, uint pan,
-                                                       IDSEventHandler* receiver, bool preload) {
+CDSAudioPlayer* CBulanci::CreateAudioPlayerFromResource(
+    uint channel, uint key, uint pan, IDSEventHandler* receiver, bool preload) {
     CDSObject* resource = CBulanci::GetApp()->game.GetResource(key);
     CDSReference<IDSAudioSource> audio(resource, IDSAudioSource::interfaceInfo);
     audio->Preload();

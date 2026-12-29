@@ -6,6 +6,7 @@
 class CDSResourceException : public CDSException {
     uint resourceId;
     CDsString message;
+
 public:
     enum { ClassId = 0xa };
     static ClassRegEntry classInfo;

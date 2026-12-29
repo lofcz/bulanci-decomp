@@ -31,7 +31,7 @@ void CLevelList::AddLevel(Level* level) {
 }
 
 void CLevelList::SelectLevel(CDsString guid) {
-    for (int i = Count(); i; ) {
+    for (int i = Count(); i;) {
         Level* level = ItemAt(--i)->GetLevel();
         if (level->guid.Compare(guid) == 0) {
             SetItemSelected(i, true);

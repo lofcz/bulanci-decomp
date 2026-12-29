@@ -50,7 +50,7 @@ void CBulanek::SyncWeaponFrame() {
     if (!weapon)
         return;
     if (previousWeaponOrigin.x == weapon->origin.x && previousWeaponOrigin.y == weapon->origin.y &&
-            previousWeaponImage == weapon->currentImage) {
+        previousWeaponImage == weapon->currentImage) {
         Invalidate(NULL, false);
         return;
     }
@@ -63,7 +63,8 @@ void CBulanek::SyncWeaponFrame() {
 void CBulanek::FinishTeleport() {
     if (teleporting) {
         if (gaming)
-            gaming->PostEvent(CDSEventRecord::Notify, GameEvent::RemoveTeleportPoints, CDSEventRecord::SenderData(this), 0);
+            gaming->PostEvent(
+                CDSEventRecord::Notify, GameEvent::RemoveTeleportPoints, CDSEventRecord::SenderData(this), 0);
         teleporting = false;
     }
 }
@@ -217,8 +218,8 @@ void CBulanek::Render() {
         options.flags |= IDSImage::BlitOptions::OverrideOpacity;
     }
     if (!invisible && opacity != FullOpacityPercent) {
-        options.opacity = (opacity * UCHAR_MAX / FullOpacityPercent)
-            * (CDSRasterBlit::FullOpacity / UCHAR_MAX);
+        options.opacity =
+            (opacity * UCHAR_MAX / FullOpacityPercent) * (CDSRasterBlit::FullOpacity / UCHAR_MAX);
         options.flags |= IDSImage::BlitOptions::OverrideOpacity;
     }
 
@@ -386,8 +387,7 @@ CGameView* CGaming::SpatialQuery(const CDSRect& proposed, const CDSRect& previou
         if (view->active) {
             view->GetWorldCollisionRect(overlap);
             CDSRect clipped = proposed;
-            if (!clipped.Intersect(*overlap).IsEmpty() &&
-                (includePrevious || !previous.Overlaps(*overlap)) &&
+            if (!clipped.Intersect(*overlap).IsEmpty() && (includePrevious || !previous.Overlaps(*overlap)) &&
                 (!ignoreFireThrough || !view->fireThrough))
                 return view;
         }
@@ -396,8 +396,8 @@ CGameView* CGaming::SpatialQuery(const CDSRect& proposed, const CDSRect& previou
     return NULL;
 }
 
-void CBulanek::ClampMoveRectByCollision(const CDSRect&, CDSRect& proposed,
-        CDSRect& hitbox, const CDSRect& previousHitbox) {
+void CBulanek::ClampMoveRectByCollision(
+    const CDSRect&, CDSRect& proposed, CDSRect& hitbox, const CDSRect& previousHitbox) {
     if (!gaming || hitbox == previousHitbox)
         return;
     CDSRect overlap(0, 0, 0, 0);
@@ -650,8 +650,7 @@ void CBulanek::OnDeath(uchar attacker, uchar flags) {
     if (IsVampireSlot())
         flags |= CDeath::Blast;
     opacity = FullOpacityPercent;
-    if (IsVampireSlot() && GetEventSlot(FadeTimer) &&
-            !GetEventSlot(FadeTimer)->IsSuspended())
+    if (IsVampireSlot() && GetEventSlot(FadeTimer) && !GetEventSlot(FadeTimer)->IsSuspended())
         SuspendSlot(FadeTimer);
     Hide();
     CGaming* arena = gaming;
@@ -699,9 +698,11 @@ void CBulanek::SetBounds(CDSRect* rect) {
         CDSRect area(0, 0, 0, 0);
         GetWorldCollisionRect(&area);
         zones[GameDirection::Up]->bounds = MakeZoneBounds(area.left, 0, area.right, area.top);
-        zones[GameDirection::Down]->bounds = MakeZoneBounds(area.left, area.bottom, area.right, GameArea::Bottom);
+        zones[GameDirection::Down]->bounds =
+            MakeZoneBounds(area.left, area.bottom, area.right, GameArea::Bottom);
         zones[GameDirection::Left]->bounds = MakeZoneBounds(0, area.top, area.left, area.bottom);
-        zones[GameDirection::Right]->bounds = MakeZoneBounds(area.right, area.top, GameArea::Right, area.bottom);
+        zones[GameDirection::Right]->bounds =
+            MakeZoneBounds(area.right, area.top, GameArea::Right, area.bottom);
         if (gaming) {
             for (int i = 0; i < GameDirection::Count; ++i)
                 gaming->UpdateTraceAreas(zones[i]);
@@ -801,9 +802,10 @@ void CBulanek::OnTimer(uint index) {
         if (HasAimZones()) {
             for (int i = 0; i < GameDirection::Count; ++i) {
                 if ((zones[i]->state & PlayerMask) &&
-                        CheckSlotMaskCollisions(zones[i]->state & PlayerMask, zones[i]->id)) {
+                    CheckSlotMaskCollisions(zones[i]->state & PlayerMask, zones[i]->id)) {
                     if (SetFacingTrack(zones[i]->id, false))
-                        RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(ReactionDelayMs)), EventSlot::TrackTime);
+                        RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(ReactionDelayMs)),
+                                          EventSlot::TrackTime);
                     break;
                 }
             }
@@ -919,9 +921,10 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         if ((flags & Visible) && !trackedZone && (flags & Attached)) {
             trackedZone = GameEvent::Zone(first);
             if (CheckSlotMaskCollisions(trackedZone->state & PlayerMask, trackedZone->id) &&
-                    SetFacingTrack(trackedZone->id, false)) {
+                SetFacingTrack(trackedZone->id, false)) {
                 if (IsSpecialSlot())
-                    RegisterEventSlot(FireTimer, static_cast<uint>(ScaledDelayMs(ReactionDelayMs)), EventSlot::TrackTime);
+                    RegisterEventSlot(
+                        FireTimer, static_cast<uint>(ScaledDelayMs(ReactionDelayMs)), EventSlot::TrackTime);
                 else
                     RegisterEventSlot(FireTimer, CGaming::RandomRange(0, MaxReactionSteps) * ReactionStepMs,
                                       EventSlot::TrackTime);

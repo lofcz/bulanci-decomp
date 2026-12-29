@@ -173,7 +173,7 @@ void CDSApp::UpdateClock() {
 
 void CDSApp::ReleaseResourceIndexSlots() {
     if (registeredResourceCount) {
-        for (uint i = registeredResources.count; i != 0; ) {
+        for (uint i = registeredResources.count; i != 0;) {
             --i;
             if (registeredResources[i]) {
                 CDSObject* resource = registeredResources.Get<CDSObject>(i);
@@ -241,7 +241,7 @@ void CDSApp::MergeDirtyRect(DirtyRectList* list, const RECT* area) {
     int freeSlot = -1;
     uint leastExtraArea = UINT_MAX;
     const uint clippedArea = clipped.Area();
-    for (int i = list->count; i; ) {
+    for (int i = list->count; i;) {
         CDSRect& rect = (*list)[--i];
         if (!rect.IsEmpty()) {
             if (rect == clipped || rect.Contains(clipped))
@@ -324,7 +324,7 @@ ushort CDSApp::Run() {
 }
 
 void CDSApp::SyncKeyLatchAfterModal(const uchar* saved) {
-    for (int i = KeyCount; i; ) {
+    for (int i = KeyCount; i;) {
         --i;
         if ((saved[i] & KeyDown) != (keyState[i] & KeyDown))
             QueueKeyEvent(saved[i] & KeyDown ? CDSEventRecord::KeyUp : CDSEventRecord::KeyDown,
@@ -337,7 +337,7 @@ void CDSApp::SyncKeyLatchAfterModal(const uchar* saved) {
 }
 
 void CDSApp::ClearKeyBlocks() {
-    for (int i = KeyCount; i; )
+    for (int i = KeyCount; i;)
         keyState[--i] &= ~SuppressKeyDown;
 }
 
@@ -388,12 +388,12 @@ void CDSApp::QueueDirtyRect(const RECT* area) {
 
 void CDSApp::FlushDirtyRects() {
     if (pendingRedraws.count || surfaceChanges.count) {
-        for (int i = surfaceChanges.count; i; )
+        for (int i = surfaceChanges.count; i;)
             QueueDirtyRect(&surfaceChanges[--i]);
         surfaceChanges.Clear();
         if (windowed) {
-            HRESULT result = primarySurface->Blt(
-                &displayBounds, backBuffer.GetSurface(), NULL, DDBLT_WAIT, NULL);
+            HRESULT result =
+                primarySurface->Blt(&displayBounds, backBuffer.GetSurface(), NULL, DDBLT_WAIT, NULL);
             if (HandleBlitResult(result))
                 return;
             pendingRedraws.Clear();
@@ -404,8 +404,8 @@ void CDSApp::FlushDirtyRects() {
             do {
                 CDSRect& area = pendingRedraws[--i];
                 if (!area.IsEmpty()) {
-                    HRESULT result = primarySurface->Blt(
-                        &area, backBuffer.GetSurface(), &area, DDBLT_WAIT, NULL);
+                    HRESULT result =
+                        primarySurface->Blt(&area, backBuffer.GetSurface(), &area, DDBLT_WAIT, NULL);
                     if (HandleBlitResult(result))
                         return;
                     area.SetEmpty();
@@ -611,10 +611,9 @@ void CDSApp::InitDirectDraw() {
         uint width = Width();
         uint height = Height();
         if (desktopWidth < width || desktopHeight < height)
-            CDSDirectXException::ThrowFromHResult(
-                CDSDirectXException::DirectDraw, DDERR_INVALIDMODE);
-        SetWindowPos(mainWindow, HWND_NOTOPMOST,
-            (desktopWidth - width) / 2, (desktopHeight - height) / 2, width, height, SWP_SHOWWINDOW);
+            CDSDirectXException::ThrowFromHResult(CDSDirectXException::DirectDraw, DDERR_INVALIDMODE);
+        SetWindowPos(mainWindow, HWND_NOTOPMOST, (desktopWidth - width) / 2, (desktopHeight - height) / 2,
+                     width, height, SWP_SHOWWINDOW);
     }
     HRESULT result = DirectDrawCreate(NULL, &directDraw, NULL);
     if (SUCCEEDED(result)) {
@@ -719,8 +718,9 @@ void CDSApp::OnCreate() {
 
     int height = Height();
     int width = Width();
-    mainWindow = CreateWindowExW(0, WindowClassName(), WindowClassName(), WS_POPUP,
-                                 0, 0, width, height, NULL, NULL, appInstance, NULL);
+    mainWindow = CreateWindowExW(
+        0, WindowClassName(), WindowClassName(), WS_POPUP, 0, 0, width, height, NULL, NULL, appInstance,
+        NULL);
     if (!mainWindow)
         CDSApiException::ThrowLastError();
     SetFocus(mainWindow);
@@ -731,7 +731,8 @@ void CDSApp::OnCreate() {
     SetActive(true);
 }
 
-void CDSApp::ResizeClientAndDisplayMode(int width, int height, CDSRasterBlit::Format format, bool allowFallback, bool) {
+void CDSApp::ResizeClientAndDisplayMode(
+    int width, int height, CDSRasterBlit::Format format, bool allowFallback, bool) {
     ReleaseSurfaces();
     SetSize(width, height);
     UpdateDisplayBounds();
@@ -739,7 +740,9 @@ void CDSApp::ResizeClientAndDisplayMode(int width, int height, CDSRasterBlit::Fo
     HRESULT result;
     if (!windowed) {
         if (allowFallback) {
-            const CDSRasterBlit::Format formats[] = {CDSRasterBlit::BGRA32, CDSRasterBlit::BGR24, CDSRasterBlit::RGB565};
+            const CDSRasterBlit::Format formats[] = {
+                CDSRasterBlit::BGRA32, CDSRasterBlit::BGR24, CDSRasterBlit::RGB565
+            };
             const int formatCount = _countof(formats);
             int i = 0;
             while (formats[i] != format)

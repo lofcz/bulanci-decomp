@@ -47,8 +47,7 @@ int CDSTrackVector::Find(const TrackEntry* key, Compare compare, int length) con
 void CDSTrackVector::EnsureCapacity(int requested) {
     if (capacity < requested) {
         if (!growth)
-            CDSSimpleException::Throw(CDSSimpleException::CollectionError,
-                                                        GameText::CannotAddItem);
+            CDSSimpleException::Throw(CDSSimpleException::CollectionError, GameText::CannotAddItem);
         Resize((requested / growth + 1) * growth);
     }
 }

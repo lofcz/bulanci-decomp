@@ -17,6 +17,7 @@ class CButton : public CDSView {
     bool pressed;
     CDsString label;
     int clickSound;
+
 public:
     enum { ClassId = 0x7da, Silent = -1 };
     static ClassRegEntry classInfo;
@@ -34,8 +35,8 @@ public:
     virtual ~CButton();
     virtual void Render();
     static void* __cdecl CreateObject();
-    CButton(CDSImage::Point location, CDsString caption, ushort command, bool isDefault,
-            int clickSound, const uint* imageResources);
+    CButton(CDSImage::Point location, CDsString caption, ushort command, bool isDefault, int clickSound,
+            const uint* imageResources);
 };
 
 C_ASSERT(sizeof(CButton) == 0x98);
