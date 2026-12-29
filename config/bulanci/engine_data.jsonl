@@ -26,6 +26,7 @@
 {"source":"src/bulanci/CLevelScript.cpp","symbol":"_pickupAnimationIds","size":24}
 {"source":"src/bulanci/CGaming.cpp","symbol":"??_C@_1BC@GLDOLLCO@?$AA?$CF?$AAs?$AA?$CF?$AAs?$AA?4?$AAt?$AAm?$AAp?$AA?$AA@","size":18}
 {"source":"src/bulanci/CWeapon.cpp","symbol":"_weaponResources","size":168}
+{"source":"src/bulanci/CExplosion.cpp","symbol":"?directions@?2??ApplyAreaDamage@CExplosion@@QAEXXZ@4QBUStep@?1??12@QAEXXZ@B","size":64}
 {"source":"src/bulanci/CBitmap.cpp","symbol":"__real@4047a00000000000","size":8}
 {"source":"src/bulanci/CBitmap.cpp","symbol":"__real@4059000000000000","size":8}
 {"source":"src/bulanci/CBitmap.cpp","symbol":"_startingWeapons","size":16}
