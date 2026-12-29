@@ -70,7 +70,7 @@ public:
 	/* 416AB0 */ static int OpSetActive(CDSScript* script);
 	// !DECL 0x00416ab0 END
 	// !DECL 0x00416ae0 BEGIN
-	/* 416AE0 */ static uchar CLevelScriptOpExt_SetInsertMode(CDSScript* param_1);
+	/* 416AE0 */ static int OpSetInsertMode(CDSScript* script);
 	// !DECL 0x00416ae0 END
 	// !DECL 0x00416b10 BEGIN
 	/* 416B10 */ static int OpShowView(CDSScript* script);

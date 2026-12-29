@@ -27,6 +27,31 @@ namespace {
 extern "C" int (__cdecl *levelOpcodes[58])(CDSScript*);
 // !PROLOGUE END
 
+// !FUNC 0x0041f5d0 BEGIN
+/* 41F5D0-41F60B 0003B */
+void CGaming::InsertOpponent(int color, int hits, int speed, int weapon) {
+    int count = CountScriptOpponents();
+    if (count < PlayerCount) {
+        CGaming_SetEntityRegisterMode(1);
+        SpawnPlayer(static_cast<uchar>(OpponentSlot + count), color, hits, speed, weapon);
+    }
+}
+// !FUNC 0x0041f5d0 END
+
+// !FUNC 0x00416810 BEGIN
+/* 416810-41682A 0001A */
+CGameView* CGaming::CGaming_GetObjectAtSlotSafe(uchar slot) {
+    return slot < SlotCount ? objects[slot] : 0;
+}
+// !FUNC 0x00416810 END
+
+// !FUNC 0x004168c0 BEGIN
+/* 4168C0-4168CD 0000D */
+void CGaming::CGaming_SetEntityRegisterMode(uchar mode) {
+    registerMode = mode;
+}
+// !FUNC 0x004168c0 END
+
 CDSObject* CLevelScript::GetOwner() {
     return reinterpret_cast<CDSObject*>(this);
 }
@@ -123,7 +148,11 @@ int CLevelScript::OpSetActive(CDSScript* script) {
 
 // !FUNC 0x00416ae0 BEGIN
 /* 416AE0-416B07 00027 */
-uchar CLevelScript::CLevelScriptOpExt_SetInsertMode(CDSScript* param_1) { STUB_BODY(); return 0; }
+int CLevelScript::OpSetInsertMode(CDSScript* script) {
+    uchar mode = static_cast<uchar>(script->ReadSubExpr());
+    static_cast<CLevelScript*>(script)->gaming->CGaming_SetEntityRegisterMode(mode);
+    return mode;
+}
 // !FUNC 0x00416ae0 END
 
 // !FUNC 0x00416b10 BEGIN
