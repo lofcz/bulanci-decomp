@@ -14,7 +14,6 @@ class CDirectKeyb : public CDSObject {
 
 public:
 	enum KeyEdge { Unchanged, Pressed, Released };
-	virtual void ReleaseObject();
 
 	// !DECL 0x004121d0 BEGIN
 	/* 4121D0 */ CDirectKeyb();

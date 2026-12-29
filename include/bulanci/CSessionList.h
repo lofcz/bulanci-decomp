@@ -12,6 +12,7 @@ class CSessionList : public CWindow {
 	CDSView* defaultButton;
 
 public:
+	CListViewer* GetListBox() const { return listBox; }
 	// !DECL 0x0040a840 BEGIN
 	/* 40A840 */ void ClearSessions();
 	// !DECL 0x0040a840 END

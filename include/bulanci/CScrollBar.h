@@ -45,7 +45,6 @@ private:
 
 public:
 	int Value() const { return value; }
-	virtual CDSClassRegistry* GetInterfaceTypeInfo();
 	virtual CDSObject* GetOwner();
 	virtual void ReleaseObject();
 

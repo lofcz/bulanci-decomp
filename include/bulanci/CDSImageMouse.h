@@ -12,8 +12,6 @@ class CDSImageMouse : public CDSMouse {
 
 public:
     CDSImageMouse() : area(0, 0, 0, 0) {}
-    virtual void ReleaseObject();
-    virtual CDSObject* GetOwner();
 	// !DECL 0x0042ac80 BEGIN
 	/* 42AC80 */ virtual ClassRegEntry* GetObjectClassTable();
 	// !DECL 0x0042ac80 END

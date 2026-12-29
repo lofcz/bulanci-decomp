@@ -75,8 +75,8 @@ extern "C" __declspec(dllexport) uint __cdecl RenderCursor(
 }
 
 extern "C" __declspec(dllexport) CDSImageMouse* __cdecl OpenImageCursor() {
-    typedef CDSImageMouse* (__cdecl *Factory)();
-    return Original<Factory>(0x42af00)();
+    typedef void* (__cdecl *Factory)();
+    return static_cast<CDSImageMouse*>(Original<Factory>(0x42af00)());
 }
 
 extern "C" __declspec(dllexport) void __cdecl CloseImageCursor(CDSImageMouse* mouse) {

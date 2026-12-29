@@ -5,8 +5,11 @@
 #include "CDSAllocator.h"
 #include "CDSApp.h"
 #include "CDSFlxFile.h"
-#include "Runtime.h"
+#include <stdlib.h>
 #include <new>
+
+// Animation tracks in the order expected by the mouse player.
+uint DAT_004af900[3] = { 0x1010b, 0x1010a, 0x10109 };
 
 namespace {
     struct TrackRef {
@@ -66,7 +69,7 @@ void CGunMouse::Activate() {
 void CGunMouse::OnFrameTime(CDSImage::Raster*, uint time) {
     if (ushort(time) == 0xffff) {
         // The original random-range helper uses four fractional bits.
-        player.SetCurrentTrack(((Runtime::MSVCRT::_rand() * 3 * 16) / 32768) >> 4, 1);
+        player.SetCurrentTrack(((rand() * 3 * 16) / 32768) >> 4, 1);
         if (active)
             player.TM_Play(0);
     }
@@ -117,8 +120,7 @@ void CDSPointArray::Construct(CDSImage::Point* first, int size) {
 /* 424610-4249A7 00397 */
 void CGunMouse::Draw() {
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
-    cursor.x = app->mousePosition[0];
-    cursor.y = app->mousePosition[1];
+    cursor.Set(app->mousePosition);
     const IDSImage::Point screen(app->GetBounds().right, app->GetBounds().bottom);
     const IDSImage::Point& size = crosshair->dimensions;
     IDSImage* surface = app->GetBackBuffer();
@@ -282,7 +284,7 @@ CGunMouse::CGunMouse() {
     if (crosshair.image)
         crosshair->Release();
     if (crosshairResource)
-        crosshair.image = static_cast<IDSImage*>(crosshairResource->CheckedCast(DAT_004b826c));
+        crosshair.image = static_cast<IDSImage*>(crosshairResource->CheckedCast(DAT_004b8268.id));
 }
 // !FUNC 0x00426060 END
 

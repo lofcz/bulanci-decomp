@@ -4,6 +4,22 @@
 #include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "_Globals.h"
+
+// Each orientation has normal, hover and pressed images for both arrows and the thumb.
+uint DAT_004ae5a0[9] = {
+    0x1008e, 0x1008a, 0x10092, 0x10084, 0x10082, 0x10086, 0x1008b, 0x10087, 0x1008f
+};
+uint DAT_004ae5c4[9] = {
+    0x1008c, 0x10088, 0x10090, 0x10083, 0x10081, 0x10085, 0x1008d, 0x10089, 0x10091
+};
+
+CDSObject* CScrollBar::GetOwner() {
+    return this;
+}
+
+void CScrollBar::ReleaseObject() {
+    delete this;
+}
 // !PROLOGUE END
 
 // !FUNC 0x00402e80 BEGIN
@@ -336,8 +352,7 @@ void CScrollBar::SetDragMode(Part part, const int* point) {
     case Thumb:
         partStates = (partStates & ~0x0c) | 0x08;
         pressed = Thumb;
-        dragOrigin.x = point[0];
-        dragOrigin.y = point[1];
+        dragOrigin.Set(point);
         break;
     case PageForward:
         pressed = PageForward;
@@ -415,7 +430,7 @@ CScrollBar::CScrollBar(ViewRect area, const uint* resources) {
         if (parts[i].image)
             parts[i]->Release();
         if (object)
-            parts[i].image = static_cast<IDSImage*>(object->CheckedCast(DAT_004b826c));
+            parts[i].image = static_cast<IDSImage*>(object->CheckedCast(DAT_004b8268.id));
     }
 
     if (horizontal)

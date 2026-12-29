@@ -40,6 +40,8 @@ struct IDirectInputW : IUnknown {
 };
 
 extern "C" HRESULT __stdcall DirectInputCreateW(HINSTANCE, DWORD, IDirectInputW**, IUnknown*);
+extern "C" const GUID GUID_SysKeyboard;
+extern "C" const _DIDATAFORMAT c_dfDIKeyboard;
 // !PROLOGUE END
 
 // !FUNC 0x004121d0 BEGIN
@@ -52,12 +54,12 @@ CDirectKeyb::CDirectKeyb() {
         if (DirectInputCreateW(DAT_004b3b18, 0x300, &directInput, 0) < 0)
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
         created |= InputCreated;
-        if (directInput->CreateDevice(DAT_00486d70, &device, 0) < 0)
+        if (directInput->CreateDevice(GUID_SysKeyboard, &device, 0) < 0)
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
         created |= DeviceCreated;
         if (device->SetCooperativeLevel(DAT_004b3b1c, NonExclusive | Background) < 0)
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
-        if (device->SetDataFormat(&DAT_0048af54) < 0)
+        if (device->SetDataFormat(&c_dfDIKeyboard) < 0)
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);
         if (device->Acquire() < 0)
             CDSSimpleException::CDSSimpleException_Throw(2003, 99);

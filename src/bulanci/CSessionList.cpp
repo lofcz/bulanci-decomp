@@ -5,6 +5,7 @@
 #include "CButton.h"
 #include "CListBox.h"
 #include "CListViewer.h"
+#include "CDSStaticTexts.h"
 #include "CSessionItem.h"
 #include "CStaticText.h"
 // !PROLOGUE END
@@ -34,14 +35,14 @@ void CSessionList::CDSApp_BroadcastSyntheticEventToChildren(ushort event, uint s
 // !FUNC 0x0040c2d0 BEGIN
 /* 40C2D0-40C52E 0025E */
 CSessionList::CSessionList() : CWindow(ViewRect(0, 0, 335, 244), true) {
-    statusText = new CStaticText(CDSImage::Point(20, 20), PTR_PTR_004afbbc[32], 2, 0x100ae);
+    statusText = new CStaticText(CDSImage::Point(20, 20), gameTexts[32], 2, 0x100ae);
     CDSView_AddChild(statusText, 0);
     listBox = new CListBox(ViewRect(20, 50, 315, 180), 280, 0);
     CDSView_AddChild(listBox, 0);
 
-    defaultButton = new CButton(CDSImage::Point(83, 200), PTR_PTR_004afbbc[33], 0x8002, true, 20, 0);
+    defaultButton = new CButton(CDSImage::Point(83, 200), gameTexts[33], 0x8002, true, 20, 0);
     CDSView_AddChild(defaultButton, 0);
-    CDSView_AddChild(new CButton(CDSImage::Point(173, 200), PTR_PTR_004afbbc[30], 0x8003, false, 20, 0), 0);
+    CDSView_AddChild(new CButton(CDSImage::Point(173, 200), gameTexts[30], 0x8003, false, 20, 0), 0);
     defaultButton->CDSView_DisableWidget();
 
     const int width = bounds.right - bounds.left;
