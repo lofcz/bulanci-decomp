@@ -31,7 +31,11 @@ uchar* CNumEdit::CNumEdit_GetTypeDescriptor() {
 
 // !FUNC 0x00407220 BEGIN
 /* 407220-4072AD 0008D */
-void CNumEdit::CNumEdit_SetValue(int number) { STUB_BODY(); }
+void CNumEdit::CNumEdit_SetValue(int number) {
+    CDsString formatted;
+    formatted.Assign(static_cast<long>(number));
+    SetText(formatted, true);
+}
 // !FUNC 0x00407220 END
 
 // !FUNC 0x004073e0 BEGIN
@@ -50,7 +54,9 @@ uchar CNumEdit::CNumEdit_OnChar(uchar ch) {
 
 // !FUNC 0x00407e00 BEGIN
 /* 407E00-407E0F 0000F */
-void CNumEdit::CNumEdit_LoadValue(const int* source) { STUB_BODY(); }
+void CNumEdit::CNumEdit_LoadValue(const int* source) {
+    CNumEdit_SetValue(*source);
+}
 // !FUNC 0x00407e00 END
 
 // !FUNC 0x0042d2f0 BEGIN
