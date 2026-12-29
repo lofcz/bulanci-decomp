@@ -81,7 +81,8 @@ DECLARATIONS = {
     # View focus state in 42C960, 42C990 and 42CFF0.
     "DAT_004b3b88": "CDSView* DAT_004b3b88",
     "DAT_004b3b8c": "CDSView* DAT_004b3b8c",
-    "DAT_004b3b94": "unsigned int DAT_004b3b94",
+    "DAT_004b3b90": "CDSView* DAT_004b3b90",
+    "DAT_004b3b94": "CDSView* DAT_004b3b94",
     # Elapsed and starting ticks initialized in CDSApp at 42E770.
     "DAT_004b3bd8": "unsigned int DAT_004b3bd8",
     "DAT_004b3bdc": "unsigned int DAT_004b3bdc",
