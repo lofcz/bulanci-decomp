@@ -26,7 +26,7 @@ void CLevelList::RenderItem(const RECT& bounds, const CListBoxItem* item) {
     const wchar_t* text = item->Text() ? item->Text() : *reinterpret_cast<const wchar_t* const*>(&PTR_DAT_004ae7a8);
     CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
     CDSImage::Raster* raster = app->GetBackBuffer();
-    reinterpret_cast<_Globals*>(font)->TextShaper_LayOutAndRender(
+    reinterpret_cast<_Globals*>(font.value)->TextShaper_LayOutAndRender(
         text, &area, raster, &style.flags);
     style.color = 0xffffffff;
 }
