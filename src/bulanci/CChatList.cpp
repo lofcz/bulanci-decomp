@@ -1,9 +1,28 @@
 #include "CChatList.h"
+#include "CListBoxItem.h"
 
 
 // !FUNC 0x00405ea0 BEGIN
 /* 405EA0-405FB2 00112 */
-uchar CChatList::RecalculateHorizontalExtent(CScroller* param_1) { STUB_BODY(); return 0; }
+void CChatList::RecalculateHorizontalExtent() {
+    int width = (bounds.right - bounds.left) * 3 / 4;
+    int remaining = Count();
+    style.flags |= 0x10;
+    while (remaining) {
+        --remaining;
+        RECT area = {0, 0, 0, 0};
+        CListBoxItem* item = static_cast<CListBoxItem*>(items.entries[remaining]);
+        Font()->LayOutAndRender(CStaticText::DisplayText(item->GetItemText()), &area, 0, &style.flags);
+        if (area.right - area.left > width)
+            width = area.right - area.left;
+    }
+    style.flags &= ~0x10;
+    width += 4;
+    if (width != GetItemWidth()) {
+        SetItemSize(width, 15);
+        UpdateScrollbars(bounds);
+    }
+}
 // !FUNC 0x00405ea0 END
 
 // !FUNC 0x0040d010 BEGIN

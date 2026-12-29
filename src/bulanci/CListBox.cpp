@@ -1,8 +1,21 @@
 #include "CListBox.h"
+#include "CListBoxItem.h"
+#include "CDSApp.h"
 
 // !FUNC 0x00405fc0 BEGIN
 /* 405FC0-40604D 0008D */
-uchar CListBox::CListBox::CListBox_RenderItem(int* param_1, int param_2) { STUB_BODY(); return 0; }
+void CListBox::CListBox::RenderItem(const RECT& bounds, const CListBoxItem* item) {
+    if (!(item->Flags() & 1))
+        style.color = 0x858585;
+    RECT area = bounds;
+    area.left += 2;
+    area.right -= 2;
+    CDSApp* app = static_cast<CDSApp*>(DAT_004b3b88);
+    CDSImage::Raster* raster = app->GetBackBuffer();
+    const wchar_t* text = item->Text() ? item->Text() : *reinterpret_cast<const wchar_t* const*>(&PTR_DAT_004ae414);
+    Font()->LayOutAndRender(text, &area, raster, &style.flags);
+    style.color = 0xffffffff;
+}
 // !FUNC 0x00405fc0 END
 
 // !FUNC 0x00408200 BEGIN

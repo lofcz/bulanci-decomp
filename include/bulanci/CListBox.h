@@ -2,6 +2,7 @@
 #define _C_LIST_BOX
 
 #include "CListViewer.h"
+#include "CDSFont.h"
 #include "ViewRect.h"
 #include "CStaticText.h"
 
@@ -10,12 +11,13 @@ namespace CListBox {
 class CListBox : public CListViewer {
 protected:
     CStaticText::FontReference font;
+    CDSFont* Font() const { return static_cast<CDSFont*>(font.value); }
     CStaticText::TextStyle style;
     CListBox() {}
 public:
     /* 408CC0 */ CListBox(ViewRect bounds, int itemWidth, uint layoutFlags);
 	// !DECL 0x00405fc0 BEGIN
-	/* 405FC0 */ uchar CListBox_RenderItem(int* param_1, int param_2);
+	/* 405FC0 */ void RenderItem(const RECT& bounds, const CListBoxItem* item);
 	// !DECL 0x00405fc0 END
 	// !DECL 0x00408200 BEGIN
 	/* 408200 */ virtual ~CListBox();
