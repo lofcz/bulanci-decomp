@@ -8,7 +8,7 @@
 
 // !FUNC 0x004238e0 BEGIN
 /* 4238E0-4238F2 00012 */
-void CGunMouse::CGunMouse_Deactivate() {
+void CGunMouse::Deactivate() {
     active = false;
     player.TM_PauseAndStampClock();
 }
@@ -38,7 +38,7 @@ void CGunMouseCoordQueue::Clear() {
 
 // !FUNC 0x00423b50 BEGIN
 /* 423B50-423BC1 00071 */
-void CGunMouse::CGunMouse_Activate() {
+void CGunMouse::Activate() {
     offset.x = 2;
     offset.y = 3;
     pendingOffset = offset;
@@ -105,12 +105,12 @@ void CDSPointArray::Construct(CDSImage::Point* first, int size) {
 
 // !FUNC 0x00424610 BEGIN
 /* 424610-4249A7 00397 */
-void CGunMouse::CGunMouse_Draw(void*) { STUB_BODY(); }
+void CGunMouse::Draw() { STUB_BODY(); }
 // !FUNC 0x00424610 END
 
 // !FUNC 0x004249b0 BEGIN
 /* 4249B0-424BC0 00210 */
-void CGunMouse::CGunMouse_Erase(uchar) { STUB_BODY(); }
+void CGunMouse::Erase() { STUB_BODY(); }
 // !FUNC 0x004249b0 END
 
 // !FUNC 0x004250c0 BEGIN
@@ -147,7 +147,9 @@ bool CGunMouseCoordQueue::Reserve(int size) {
 
 // !FUNC 0x00425730 BEGIN
 /* 425730-425846 00116 */
-void CGunMouse::CGunMouse_dtor(uchar) { STUB_BODY(); }
+CGunMouse::~CGunMouse() {
+    animation->Unsubscribe(this);
+}
 // !FUNC 0x00425730 END
 
 // !FUNC 0x00425850 BEGIN
@@ -159,12 +161,17 @@ char** CGunMouse::GetObjectClassTable() {
 
 // !FUNC 0x00425860 BEGIN
 /* 425860-425868 00008 */
-uchar CGunMouse::CGunMouse_ScalarDeletingDtor_thunk(uchar) { STUB_BODY(); return 0; }
+// Compiler-generated deleting destructor for IDSReferenced.
 // !FUNC 0x00425860 END
+
+// !FUNC 0x00426060 BEGIN
+/* 426060-426297 00237 */
+CGunMouse::CGunMouse() { STUB_BODY(); }
+// !FUNC 0x00426060 END
 
 // !FUNC 0x004262a0 BEGIN
 /* 4262A0-4262BE 0001E */
-void* CGunMouse::CGunMouse_ScalarDeletingDtor(uchar) { STUB_BODY(); return 0; }
+// Compiler-generated scalar deleting destructor.
 // !FUNC 0x004262a0 END
 
 

@@ -46,21 +46,26 @@ struct CGunMouseCoordQueue : CDSPointArray {
 
 // src: RTTI The image observer at 0x483794 is the second base of CGunMouse.
 class CGunMouse : public CDSMouse, public ODSImage {
-	CDSImage images[4];
+	CDSImage savedRow;
+	CDSImage savedColumn;
+	CDSImage savedAnimation;
+	CDSImage savedDot;
 	CDSImage::Point cursor;
 	CDSImage::Point delayed;
 	CDSImage::Point offset;
 	CDSImage::Point pendingOffset;
 	CDSVideoPlayer player;
 	uint lastTick;
-	CDSImage::Raster* animation;
-	CDSImage::Raster* dotImage;
+	CDSImage::RasterRef animation;
+	CDSImage::RasterRef dotImage;
 	bool hasPendingMove;
 	bool active;
 	bool dotReady;
 	CGunMouseCoordQueue queue;
 
 public:
+	virtual void OnDirty(IDSImage*, const RECT*, uint) {}
+	virtual void OnTrackSwitch(IDSImage*, void*) {}
 	// !DECL 0x00423900 BEGIN
 	/* 423900 */ virtual void OnMove(CDSImage::Raster* image, const CDSImage::Point* delta);
 	// !DECL 0x00423900 END
@@ -68,28 +73,31 @@ public:
 	/* 423BD0 */ virtual void OnFrameTime(CDSImage::Raster* image, uint time);
 	// !DECL 0x00423bd0 END
 	// !DECL 0x004238e0 BEGIN
-	/* 4238E0 */ void CGunMouse_Deactivate();
+	/* 4238E0 */ virtual void Deactivate();
 	// !DECL 0x004238e0 END
 	// !DECL 0x00423b50 BEGIN
-	/* 423B50 */ void CGunMouse_Activate();
+	/* 423B50 */ virtual void Activate();
 	// !DECL 0x00423b50 END
 	// !DECL 0x00424610 BEGIN
-	/* 424610 */ void CGunMouse_Draw(void* target);
+	/* 424610 */ virtual void Draw();
 	// !DECL 0x00424610 END
 	// !DECL 0x004249b0 BEGIN
-	/* 4249B0 */ void CGunMouse_Erase(uchar);
+	/* 4249B0 */ virtual void Erase();
 	// !DECL 0x004249b0 END
 	// !DECL 0x00425730 BEGIN
-	/* 425730 */ void CGunMouse_dtor(uchar);
+	/* 425730 */ virtual ~CGunMouse();
 	// !DECL 0x00425730 END
 	// !DECL 0x00425850 BEGIN
 	/* 425850 */ virtual char** GetObjectClassTable();
 	// !DECL 0x00425850 END
 	// !DECL 0x00425860 BEGIN
-	/* 425860 */ uchar CGunMouse_ScalarDeletingDtor_thunk(uchar flags);
+	// Compiler-generated deleting destructor for IDSReferenced.
 	// !DECL 0x00425860 END
+	// !DECL 0x00426060 BEGIN
+	/* 426060 */ CGunMouse();
+	// !DECL 0x00426060 END
 	// !DECL 0x004262a0 BEGIN
-	/* 4262A0 */ void* CGunMouse_ScalarDeletingDtor(uchar flags);
+	// Compiler-generated scalar deleting destructor.
 	// !DECL 0x004262a0 END
 
 };
