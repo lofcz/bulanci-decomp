@@ -18,6 +18,7 @@ SDK = leaf.MAIN_REPO_ROOT / "tools/dxsdk_feb2007/Lib/x86"
 PLATFORM = leaf.MAIN_REPO_ROOT / "tools/msvc8/PlatformSDK/Lib"
 IMPORTS = leaf.ROOT / "config/bulanci/sdk_imports.jsonl"
 HASHES = {
+    "Uuid.Lib": "0203c94d6b50b72bab276b367c33e7ff22956304e148c07a6e6e2570f2a6a615",
     "Kernel32.Lib": "42a96eb7aac53303254d4a5e061e94429d436dab353ff37774314c31dee4e6f2",
     "AdvAPI32.Lib": "6c48cbfa0d4c01a86790b869f008c8af08cba4fc6b6d4ec617463e4be14b7acd",
     "User32.Lib": "ad95124a0182d955a0065f5817ee92746f602d0535a1c359a2789c422b830c2a",
@@ -30,6 +31,7 @@ HASHES = {
 }
 KEYBOARD = r"obj\i386\dilib2.obj"
 GUIDS = r"obj\i386\dxguid.obj"
+COM_GUIDS = r"obj\i386\cguid_i.obj"
 CREATE = "_DirectInputCreateW@16"
 TIMER = "_timeGetTime@0"
 DIRECTPLAY = (
@@ -173,7 +175,17 @@ def verify_all(reserved=()):
     pe = PEReader(leaf.reference_image())
     inputs = library("dinput.lib")
     guids = object_member(library("dxguid.lib"), GUIDS)
+    com = object_member(library("Uuid.Lib"), COM_GUIDS)
     keyboard = object_member(inputs, KEYBOARD)
+    origins = {id(guids): ("dxguid.lib", GUIDS), id(keyboard): ("dinput.lib", KEYBOARD),
+               id(com): ("Uuid.Lib", COM_GUIDS)}
+    # ResetMembers copies GUID_NULL into both the application and provider IDs.
+    # All eight loads must identify the same object, even in a run of zeros.
+    null_guid = 0x49efd8
+    for base in (0x43aae8, 0x43ab0c):
+        for i in range(4):
+            op, addr = struct.unpack("<HI", pe.read(base + 9 * i, 6, True))
+            require(op == 0x158b and addr == null_guid + 4 * i, "wrong GUID_NULL reference")
     symbols = {}
     verified = []
     for obj, name, va in (
@@ -184,6 +196,7 @@ def verify_all(reserved=()):
         (guids, "_GUID_Key", 0x486d80),
         (keyboard, "_c_rgodfDIKeyboard", 0x4557a0),
         (keyboard, "_c_dfDIKeyboard", 0x48af54),
+        (com, "_GUID_NULL", null_guid),
     ):
         sym = obj.symbol(name)
         sec = obj.sections[sym.section]
@@ -195,9 +208,9 @@ def verify_all(reserved=()):
             leaf.relocate(data, va, rel.offset, rel.type, symbols[target])
         require(pe.read(va, len(data), bool(sec.flags & 0x20)) == data, "SDK mismatch " + name)
         symbols[name] = va
+        lib, member = origins[id(obj)]
         verified.append(dict(va=va, size=len(data), kind="data", symbol=name,
-                             library="dxguid.lib" if obj is guids else "dinput.lib",
-                             member=GUIDS if obj is guids else KEYBOARD, section=sec.index,
+                             library=lib, member=member, section=sec.index,
                              relocations=len(sec.relocations)))
     layout = [json.loads(line) for line in IMPORTS.read_text().splitlines() if line.strip()]
     imports, metadata = verify_imports(pe, layout)

@@ -9,10 +9,12 @@ import verify_sdk as sdk
 class SDKTest(unittest.TestCase):
     def test_complete_replay(self):
         report = sdk.verify_all()
-        self.assertEqual(report["data_bytes"], 4312)
+        self.assertEqual(report["data_bytes"], 4328)
         self.assertEqual(report["thunk_bytes"], 18)
         self.assertEqual(report["summary"], {"relocations": 257, "excluded": 0})
         by_name = {s["symbol"]: s for s in report["sections"]}
+        self.assertEqual(by_name["_GUID_NULL"]["library"], "Uuid.Lib")
+        self.assertEqual(by_name["_GUID_NULL"]["size"], 16)
         self.assertEqual(by_name["_c_rgodfDIKeyboard"]["kind"], "data")
         self.assertEqual(by_name["_c_rgodfDIKeyboard"]["relocations"], 256)
         self.assertEqual(by_name[sdk.CREATE]["slot"], 0x47f020)
@@ -26,7 +28,7 @@ class SDKTest(unittest.TestCase):
     def test_overlapping_credit(self):
         result = sdk.verify_all([{"va": "0x0045679f", "size": 2}])
         self.assertEqual(result["summary"]["excluded"], 2)
-        self.assertEqual(result["data_bytes"], 216)
+        self.assertEqual(result["data_bytes"], 232)
         self.assertEqual(result["thunk_bytes"], 12)
 
     def test_import_metadata_is_counted_once(self):
@@ -40,7 +42,9 @@ class SDKTest(unittest.TestCase):
 
     def test_independent_pe_mutations(self):
         pe = sdk.PEReader(sdk.leaf.reference_image())
-        for va, error in ((0x486cf0, "_DPAID_INet"), (0x486d60, "_IID_IDirectPlay4A"),
+        for va, error in ((0x49efd8, "_GUID_NULL"), (0x43aaea, "GUID_NULL reference"),
+                          (0x43ab29, "GUID_NULL reference"),
+                          (0x486cf0, "_DPAID_INet"), (0x486d60, "_IID_IDirectPlay4A"),
                           (0x42e772, "wrong WinMM call"), (0x42e790, "wrong WinMM call"),
                           (0x486d70, "_GUID_SysKeyboard"), (0x486d80, "_GUID_Key"),
                           (0x456790, "_c_rgodfDIKeyboard"), (0x48af68, "_c_dfDIKeyboard"),
