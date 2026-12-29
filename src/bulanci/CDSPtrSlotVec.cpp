@@ -11,6 +11,19 @@ static inline void ResizeStorage(CDSPtrSlotVec* slots, int count) {
 }
 // !PROLOGUE END
 
+// !FUNC 0x00403240 BEGIN
+/* 403240-403292 00052 */
+void CDSPtrSlotVec::MemMoveDword(void** destination, void* const* source, int length) {
+    if (destination < source) {
+        for (int i = 0; i < length; ++i)
+            destination[i] = source[i];
+    } else {
+        for (int i = length - 1; i >= 0; --i)
+            destination[i] = source[i];
+    }
+}
+// !FUNC 0x00403240 END
+
 // !FUNC 0x00406340 BEGIN
 /* 406340-40638F 0004F */
 void CDSPtrSlotVec::CDSPtrSlotVec_Resize(int newCount) {
@@ -22,3 +35,12 @@ void CDSPtrSlotVec::CDSPtrSlotVec_Resize(int newCount) {
         ResizeStorage(this, newCount);
 }
 // !FUNC 0x00406340 END
+
+// !FUNC 0x00436d20 BEGIN
+/* 436D20-436D4C 0002C */
+void CDSPtrSlotVec::AssignFromDesc(const CDSPtrSlotVec& source) {
+    CDSPtrSlotVec_Resize(source.count);
+    if (count)
+        MemMoveDword(entries, source.entries, count);
+}
+// !FUNC 0x00436d20 END
