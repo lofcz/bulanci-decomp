@@ -190,19 +190,20 @@ void CMenu::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint sec
             reopenLocalSession = false;
         }
         break;
-    case GameEvent::ShowHistory:
+    case GameEvent::ShowHistory: {
         CloseCurrentSubScreen(true);
         tabs[HistoryTab].normal->Hide();
         tabs[HistoryTab].selected->Show();
         LoadBackgroundResource(HistoryBackground);
-        currentScreen = new CHistoryDlg;
-        static_cast<CHistoryDlg*>(currentScreen)->LoadHistoryPage(
-            CBulanci::GetApp()->GetGame()->Settings().historyPage);
+        CHistoryDlg* history = new CHistoryDlg;
+        currentScreen = history;
+        history->LoadHistoryPage(CBulanci::GetApp()->GetGame()->Settings().historyPage);
         CDSView_AddChild(currentScreen, animations[0]);
         CDSAudioPlayer::PlayAndRelease(CDSAudioBank::TriggerBankSample(
             CDSAudioPlayer::EffectsChannel, 0, CDSAudioBank::HistorySample, 0, 0, true), false);
         activeTab = HistoryTab;
         break;
+    }
     case GameEvent::ShowExit:
         CloseCurrentSubScreen(true);
         tabs[ExitTab].normal->Hide();

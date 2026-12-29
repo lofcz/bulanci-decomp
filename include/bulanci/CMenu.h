@@ -28,7 +28,7 @@ class CMenu : public CDSView, public IDSUpdated {
     }
 
     TabIndex activeTab;
-    CDSView* currentScreen;
+    CWindow* currentScreen;
     CDSBitmap* background;
     CDSBitmap* foreground;
     Tab tabs[TabCapacity];
