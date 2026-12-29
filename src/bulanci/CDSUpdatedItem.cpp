@@ -1,5 +1,24 @@
 #include "CDSUpdatedItem.h"
 
+// !PROLOGUE BEGIN
+#include "_Globals.h"
+STATIC_ASSERT(sizeof(IDSUpdated::EventSlot) == 0x1c);
+STATIC_ASSERT(sizeof(CDSUpdatedItem) == 8);
+STATIC_ASSERT(sizeof(CDSUpdatedItemRegistry) == 0x18);
+STATIC_ASSERT(sizeof(IDSUpdated) == 0x18);
+
+static inline uint SchedulerTimeMs() {
+    return DAT_004b3bd8;
+}
+// !PROLOGUE END
+
+// !FUNC 0x004033b0 BEGIN
+/* 4033B0-4033CB 0001B */
+bool IDSUpdated::Scheduler_IsSlotSuspended(uint index) {
+    return (Scheduler_GetEventSlot(index)->flags & EventSlot::Suspended) == EventSlot::Suspended;
+}
+// !FUNC 0x004033b0 END
+
 // !FUNC 0x0042ea70 BEGIN
 /* 42EA70-42EA76 00006 */
 uchar* CDSUpdatedItem::CDSUpdatedItem_GetTypeInfo() {
@@ -9,56 +28,171 @@ uchar* CDSUpdatedItem::CDSUpdatedItem_GetTypeInfo() {
 
 // !FUNC 0x0042f060 BEGIN
 /* 42F060-42F13C 000DC */
-void CDSUpdatedItem::CDSUpdatedItem_ctor(void* param_1) { STUB_BODY(); }
+void IDSUpdated::IDSUpdated_ctor() { STUB_BODY(); }
 // !FUNC 0x0042f060 END
 
+// !FUNC 0x0042f140 BEGIN
+/* 42F140-42F1DE 0009E */
+void IDSUpdated::IDSUpdated_dtor() { STUB_BODY(); }
+// !FUNC 0x0042f140 END
 
 // !FUNC 0x0042eaa0 BEGIN
 /* 42EAA0-42EABE 0001E */
-bool CDSUpdatedItem::Scheduler_IsSlotLive(uint index) {
-    if (index >= slotCount)
+bool IDSUpdated::Scheduler_IsSlotLive(uint index) {
+    if (index >= slots.count)
         return false;
-    return slots[index] != 0;
+    return slots.entries[index] != 0;
 }
 // !FUNC 0x0042eaa0 END
 
 // !FUNC 0x0042eac0 BEGIN
 /* 42EAC0-42EAF2 00032 */
-void CDSUpdatedItem::Scheduler_FreeSlotIfLive(uint param_1) { STUB_BODY(); }
+void IDSUpdated::Scheduler_FreeSlotIfLive(uint index) {
+    if (Scheduler_IsSlotLive(index)) {
+        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(slots.entries[index]);
+        slots.entries[index] = 0;
+    }
+}
 // !FUNC 0x0042eac0 END
+
+// !FUNC 0x0042eb00 BEGIN
+/* 42EB00-42EB2C 0002C */
+void IDSUpdated::Scheduler_ClearSlots() {
+    for (uint i = slots.count; i != 0; )
+        Scheduler_FreeSlotIfLive(--i);
+    slots.CDSPtrSlotVec_Resize(0);
+}
+// !FUNC 0x0042eb00 END
+
+// !FUNC 0x0042eb30 BEGIN
+/* 42EB30-42EBA1 00071 */
+void IDSUpdated::Scheduler_DispatchDueEvents() {
+    for (uint i = slots.count; i != 0; ) {
+        EventSlot* slot = static_cast<EventSlot*>(slots.entries[--i]);
+        if (!slot)
+            continue;
+        while (!(slot->flags & EventSlot::Suspended) &&
+               slot->lastFireMs + slot->delayMs <= SchedulerTimeMs()) {
+            slot->lastFireMs += slot->delayMs;
+            OnTimer(i);
+            if (!(slot->flags & EventSlot::Repeat)) {
+                reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(slots.entries[i]);
+                slots.entries[i] = 0;
+                break;
+            }
+        }
+    }
+}
+// !FUNC 0x0042eb30 END
 
 // !FUNC 0x0042ebb0 BEGIN
 /* 42EBB0-42EBE6 00036 */
-void CDSUpdatedItem::Scheduler_EnsureCapacity(uint param_1) { STUB_BODY(); }
+void IDSUpdated::Scheduler_EnsureCapacity(uint count) {
+    int i = slots.count;
+    if (count > static_cast<uint>(i)) {
+        slots.CDSPtrSlotVec_Resize(count);
+        for (; i < static_cast<int>(count); ++i)
+            slots.entries[i] = 0;
+    }
+}
 // !FUNC 0x0042ebb0 END
+
+// !FUNC 0x0042ebf0 BEGIN
+/* 42EBF0-42EC35 00045 */
+void IDSUpdated::Scheduler_PulseTasks() {
+    if (!DAT_004b7be8)
+        return;
+    for (uint i = DAT_004b7be8->count; i != 0; ) {
+        --i;
+        if (!DAT_004b7be8)
+            break;
+        CDSUpdatedItem* item = DAT_004b7be8->items[i];
+        if (item) {
+            item->owner->dispatching = true;
+            item->owner->Scheduler_DispatchDueEvents();
+            item->owner->dispatching = false;
+        }
+    }
+}
+// !FUNC 0x0042ebf0 END
 
 // !FUNC 0x0042f1e0 BEGIN
 /* 42F1E0-42F204 00024 */
-void* CDSUpdatedItem::Scheduler_GetEventSlot(uint param_1) { STUB_BODY(); return 0; }
+IDSUpdated::EventSlot* IDSUpdated::Scheduler_GetEventSlot(uint index) {
+    if (Scheduler_IsSlotLive(index))
+        return static_cast<EventSlot*>(slots.entries[index]);
+    return 0;
+}
 // !FUNC 0x0042f1e0 END
 
 // !FUNC 0x0042f210 BEGIN
 /* 42F210-42F285 00075 */
-void CDSUpdatedItem::Scheduler_RegisterEventSlot(uint param_1, uint param_2, uint param_3) { STUB_BODY(); }
+void IDSUpdated::Scheduler_RegisterEventSlot(uint index, uint delayMs, uint flags) {
+    if (index == ~0u)
+        index = slots.count;
+    Scheduler_EnsureCapacity(index + 1);
+    Scheduler_FreeSlotIfLive(index);
+    void*& entry = slots.entries[index];
+    EventSlot* slot = static_cast<EventSlot*>(
+        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_MallocOrThrow(sizeof(EventSlot)));
+    entry = slot;
+    slot->lastFireMs = (flags & EventSlot::TrackTime) ? SchedulerTimeMs() : 0;
+    slot->delayMs = delayMs;
+    slot->flags = flags;
+    slot->suspendDepth = 0;
+    if (flags & EventSlot::Suspended)
+        slot->suspendDepth = 1;
+    slot->owner = this;
+    slot->index = index;
+    slot->field18 = 0;
+}
 // !FUNC 0x0042f210 END
 
 // !FUNC 0x0042f290 BEGIN
 /* 42F290-42F2C1 00031 */
-void CDSUpdatedItem::Scheduler_SetEventLastFireMs(uint param_1, int param_2) { STUB_BODY(); }
+void IDSUpdated::Scheduler_SetEventLastFireMs(uint index, int timeMs) {
+    if (Scheduler_IsSlotLive(index)) {
+        if (timeMs == -1)
+            timeMs = SchedulerTimeMs();
+        Scheduler_GetEventSlot(index)->lastFireMs = timeMs;
+    }
+}
 // !FUNC 0x0042f290 END
 
 // !FUNC 0x0042f2d0 BEGIN
 /* 42F2D0-42F2F6 00026 */
-void CDSUpdatedItem::Scheduler_SetEventDelayMs(uint param_1, uint param_2) { STUB_BODY(); }
+void IDSUpdated::Scheduler_SetEventDelayMs(uint index, uint delayMs) {
+    if (Scheduler_IsSlotLive(index))
+        Scheduler_GetEventSlot(index)->delayMs = delayMs;
+}
 // !FUNC 0x0042f2d0 END
 
 // !FUNC 0x0042f300 BEGIN
 /* 42F300-42F32A 0002A */
-uchar CDSUpdatedItem::Scheduler_ArmSlot(uint param_1) { STUB_BODY(); return 0; }
+void IDSUpdated::Scheduler_SuspendSlot(uint index) {
+    if (Scheduler_IsSlotLive(index)) {
+        EventSlot* slot = Scheduler_GetEventSlot(index);
+        slot->flags |= EventSlot::Suspended;
+        ++slot->suspendDepth;
+    }
+}
 // !FUNC 0x0042f300 END
 
 // !FUNC 0x0042f330 BEGIN
 /* 42F330-42F388 00058 */
-uchar CDSUpdatedItem::Scheduler_AckSlot(uint param_1, int param_2) { STUB_BODY(); return 0; }
+void IDSUpdated::Scheduler_ResumeSlot(uint index, int startMs) {
+    if (!Scheduler_IsSlotLive(index))
+        return;
+    EventSlot* slot = Scheduler_GetEventSlot(index);
+    if ((slot->flags & EventSlot::Suspended) && --slot->suspendDepth == 0) {
+        slot->flags &= ~EventSlot::Suspended;
+        if (slot->flags & EventSlot::TrackTime) {
+            if (startMs == -1)
+                slot->lastFireMs = SchedulerTimeMs();
+            else
+                slot->lastFireMs += SchedulerTimeMs() - startMs;
+        }
+    }
+}
 // !FUNC 0x0042f330 END
 

@@ -9,8 +9,8 @@ char** CDSObject::CDSObject_GetClassTable() {
 
 // !FUNC 0x00403510 BEGIN
 /* 403510-403517 00007 */
-void CDSObject::CDSObject_AssignIDSReferencedVftable() {
-    *reinterpret_cast<const void* const**>(this) = CDSObject_vftable;
+void CDSObject::ResetObjectVtable() {
+    objectVtable = &CDSObject_vftable;
 }
 // !FUNC 0x00403510 END
 
@@ -22,7 +22,10 @@ CGame* CDSObject::CGame_ctor(CGame* param_1) { STUB_BODY(); return 0; }
 
 // !FUNC 0x004245c0 BEGIN
 /* 4245C0-4245CE 0000E */
-uchar CDSObject::CDSObject_ReleaseViaVtable(int* param_1) { STUB_BODY(); return 0; }
+void CDSObject::CDSObject_ReleaseViaVtable() {
+    if (this)
+        objectVtable->destroy(this, 1);
+}
 // !FUNC 0x004245c0 END
 
 // !FUNC 0x00425620 BEGIN
@@ -34,18 +37,6 @@ void* CDSObject::CDSObject_CtorWithImage(int* param_1, int param_2, char param_3
 /* 4256C0-42572E 0006E */
 void CDSObject::CDSObject_dtor(uchar param_1) { STUB_BODY(); }
 // !FUNC 0x004256c0 END
-
-// !FUNC 0x0042eb00 BEGIN
-/* 42EB00-42EB2C 0002C */
-uchar CDSObject::CDSUpdatedItem_ReleaseSchedulerAndAudioBank(CBulanek* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x0042eb00 END
-
-// !FUNC 0x0042f140 BEGIN
-/* 42F140-42F1DE 0009E */
-void CDSObject::CDSUpdatedItem_dtor(uchar param_1) { STUB_BODY(); }
-// !FUNC 0x0042f140 END
-
-
 
 // !FUNC 0x0043b060 BEGIN
 /* 43B060-43B117 000B7 */
