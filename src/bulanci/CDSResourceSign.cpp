@@ -1,54 +1,24 @@
 #include "CDSResourceSign.h"
-
-// !PROLOGUE BEGIN
-#include "CDate.h"
-#include "_Globals.h"
-#include <string.h>
-// !PROLOGUE END
-
-// !FUNC 0x0042e680 BEGIN
-/* 42E680-42E693 00013 */
-__declspec(noinline) uchar CDSResourceSign::CDSResourceSign_ReadDateField(int* param_1) {
-    typedef uchar(__thiscall* PFN)(void*, void*, int);
-    return reinterpret_cast<PFN*>(*param_1)[4](param_1, this, 4);
-}
-// !FUNC 0x0042e680 END
-
-// !FUNC 0x0042e6a0 BEGIN
-/* 42E6A0-42E6B3 00013 */
-__declspec(noinline) uchar CDSResourceSign::CDSResourceSign_WriteDateField(int* param_1) {
-    typedef uchar(__thiscall* PFN)(void*, void*, int);
-    return reinterpret_cast<PFN*>(*param_1)[5](param_1, this, 4);
-}
-// !FUNC 0x0042e6a0 END
+#include "IDSStream.h"
 
 // !FUNC 0x00434310 BEGIN
-/* 434310-434347 00037 */
-uchar CDSResourceSign::CDSResourceSign_WriteToStream(int* param_1) {
-    char* base = reinterpret_cast<char*>(this);
-    reinterpret_cast<CDSResourceSign*>(base + 0x14)->CDSResourceSign_WriteDateField(param_1);
-    reinterpret_cast<_Globals*>(base + 0x18)->CDsString_WriteWStringToStream(param_1);
-    reinterpret_cast<_Globals*>(base + 0x1c)->CDsString_WriteWStringToStream(param_1);
-    typedef uchar(__thiscall* PFN)(void*, void*, int);
-    return reinterpret_cast<PFN*>(*param_1)[5](param_1, base + 0x20, 1);
+void CDSResourceSign::Serialize(IDSStream* stream) {
+    date.Write(stream);
+    author.Write(stream);
+    description.Write(stream);
+    stream->WriteBytes(&flags, sizeof(flags));
 }
 // !FUNC 0x00434310 END
 
 // !FUNC 0x004343a0 BEGIN
-/* 4343A0-4343F5 00055 */
-void CDSResourceSign::CDSResourceSign_ReadFromStream(int* stream) {
-    char* base = reinterpret_cast<char*>(this);
-    reinterpret_cast<CDSResourceSign*>(base + 0x14)->CDSResourceSign_ReadDateField(stream);
-    reinterpret_cast<_Globals*>(base + 0x18)->CDsString_ReadWStringFromStream(stream);
-    reinterpret_cast<_Globals*>(base + 0x1c)->CDsString_ReadWStringFromStream(stream);
+void CDSResourceSign::Deserialize(IDSStream* stream) {
+    date.Read(stream);
+    author.Read(stream);
+    description.Read(stream);
     CDate flagsIntroduced;
     flagsIntroduced.SetDate(2002, 3, 13);
-    int threshold;
-    memcpy(&threshold, &flagsIntroduced, sizeof(threshold));
-    if (*reinterpret_cast<int*>(base + 0x14) >= threshold) {
-        typedef uchar(__thiscall* PFN)(void*, void*, int);
-        reinterpret_cast<PFN*>(*stream)[4](stream, base + 0x20, 1);
-    }
+    if (date.Packed() >= flagsIntroduced.Packed())
+        stream->ReadBytes(&flags, sizeof(flags));
 }
 // !FUNC 0x004343a0 END
 
@@ -59,8 +29,8 @@ CDSResourceSign::CDSResourceSign() {}
 
 // !FUNC 0x004345c0 BEGIN
 /* 4345C0-4345C6 00006 */
-uchar* CDSResourceSign::CDSResourceSign_GetClassData() {
-    return reinterpret_cast<uchar*>(&DAT_004b7f48);
+char** CDSResourceSign::GetObjectClassTable() {
+    return reinterpret_cast<char**>(&DAT_004b7f48);
 }
 // !FUNC 0x004345c0 END
 
@@ -81,18 +51,12 @@ void CDSResourceSign::ReleaseObject() {
 // !FUNC 0x00434610 END
 
 // !FUNC 0x00434640 BEGIN
-/* 434640-434648 00008 */
-uchar CDSResourceSign::CDSResourceSign_Release_thunk_n0x4(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00434640 END
 
 // !FUNC 0x00434650 BEGIN
-/* 434650-434658 00008 */
-uchar CDSResourceSign::CDSResourceSign_Release_thunk_n0x8(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00434650 END
 
 // !FUNC 0x00434660 BEGIN
-/* 434660-434668 00008 */
-uchar CDSResourceSign::CDSResourceSign_Release_thunk_n0x10(int param_1) { STUB_BODY(); return 0; }
 // !FUNC 0x00434660 END
 
 // !FUNC 0x00434670 BEGIN

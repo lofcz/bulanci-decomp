@@ -1,4 +1,5 @@
 #include "CDate.h"
+#include "IDSStream.h"
 #include "CDSSimpleException.h"
 
 static int daysBeforeMonth[] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365 };
@@ -9,6 +10,18 @@ bool CDate::IsLeapYear(int year) {
     return (year & 3) == 0 && (year % 100 != 0 || year % 400 == 0);
 }
 // !FUNC 0x0042e630 END
+
+// !FUNC 0x0042e680 BEGIN
+void CDate::Read(IDSStream* stream) {
+    stream->ReadBytes(&packedDate, sizeof(packedDate));
+}
+// !FUNC 0x0042e680 END
+
+// !FUNC 0x0042e6a0 BEGIN
+void CDate::Write(IDSStream* stream) const {
+    stream->WriteBytes(&packedDate, sizeof(packedDate));
+}
+// !FUNC 0x0042e6a0 END
 
 // !FUNC 0x0042e7b0 BEGIN
 /* 42E7B0-42E841 00091 */
