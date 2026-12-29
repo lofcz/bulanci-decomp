@@ -2,7 +2,7 @@
 #define _C_STATIC_TEXT
 
 #include "CDSView.h"
-#include "CBulanci.h"
+#include "CDsString.h"
 #include "CDSImage.h"
 #include "ViewRect.h"
 
@@ -38,7 +38,6 @@ private:
     bool customColor;
 
 public:
-    CStaticText(ViewRect area, CDsString text, int alignment, int options, uint fontId);
     // !DECL 0x00405370 BEGIN
     void SetLabel(CDsString text);
     // !DECL 0x00405370 END
@@ -72,12 +71,8 @@ public:
 	/* 406A50 */ CStaticText(CDSImage::Point origin, CDsString text, uint alignment, uint fontId);
 	// !DECL 0x00406a50 END
 	// !DECL 0x00406ba0 BEGIN
-	/* 406BA0 */ void* CStaticText_BuildAt(uint param_1, uint param_2, int param_3, uint param_4, CBulanci param_5, uint param_6, uint param_7, uint param_8);
+    CStaticText(ViewRect area, CDsString text, int alignment, int options, uint fontId);
 	// !DECL 0x00406ba0 END
-
-	CStaticText(RECT rect, CBulanci text, uint param_6, uint param_7, uint param_8, uint param_9) {
-		CStaticText_BuildAt(rect.left, rect.top, rect.right, rect.bottom, text, param_6, param_7, param_8);
-	}
 };
 STATIC_ASSERT(sizeof(CStaticText) == 0x98);
 

@@ -4,7 +4,7 @@
 #include "CDSView.h"
 #include "CDSImage.h"
 #include "CStaticText.h"
-#include "CBulanci.h"
+#include "CDsString.h"
 
 class CButton : public CDSView {
     CDSImage::RasterRef images[3];
@@ -55,15 +55,10 @@ public:
     // !DECL 0x00406600 END
 	// !DECL 0x00406670 BEGIN
 	// !DECL 0x00406670 END
+	// !DECL 0x004087f0 BEGIN
     CButton(CDSImage::Point location, CDsString caption, ushort command, bool focus,
             int clickSound, void* context);
-	// !DECL 0x004087f0 BEGIN
-	/* 4087F0 */ uint* CButton_BuildAt(int param_1, ushort param_2, CBulanci param_3, uint param_4, uint param_5, uint param_6, uint* param_7);
 	// !DECL 0x004087f0 END
-
-	CButton(int param_1, ushort param_2, CBulanci param_3, uint param_4, uint param_5, uint param_6, uint* param_7) {
-		CButton_BuildAt(param_1, param_2, param_3, param_4, param_5, param_6, param_7);
-	}
 };
 
 STATIC_ASSERT(sizeof(CButton) == 0x98);
