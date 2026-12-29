@@ -1,6 +1,14 @@
 #include "CPoem.h"
 #include "IDSStream.h"
 
+CDSObject* CPoem::GetOwner() {
+    return reinterpret_cast<CDSObject*>(this);
+}
+
+void CPoem::ReleaseObject() {
+    ReleaseRef();
+}
+
 // !FUNC 0x00409100 BEGIN
 void CPoem::Deserialize(IDSStream* stream) {
     text.Read(stream);

@@ -6,6 +6,14 @@
 #include "Runtime.h"
 #include <string.h>
 
+CDSObject* CPoemScroller::GetOwner() {
+    return reinterpret_cast<CDSObject*>(this);
+}
+
+void CPoemScroller::ReleaseObject() {
+    delete this;
+}
+
 static inline void SetFont(CStaticText::FontReference& font, CDSFont* face) {
     if (font.value)
         font.value->ReleaseObject();
