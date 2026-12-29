@@ -1,7 +1,3 @@
-// The original VC8 string code uses the legacy _wcslwr and wcsncpy entry points.
-#ifndef _CRT_SECURE_NO_DEPRECATE
-#define _CRT_SECURE_NO_DEPRECATE
-#endif
 #include "CDsString.h"
 #include "CDSAllocator.h"
 
@@ -12,7 +8,7 @@
 #include "CDSFileStream.h"
 #include "CDSApiException.h"
 #include <string.h>
-extern "C" long __cdecl _wtol(const wchar_t* text);
+#include <stdlib.h>
 extern "C" int __cdecl _vswprintf(wchar_t* buffer, const wchar_t* format, va_list args);
 
 extern "C" {
