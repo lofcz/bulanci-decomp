@@ -1,7 +1,5 @@
 #include "CDSClassRegistry.h"
 
-static CDSClassRegistry rootInterface(0);
-
+static CDSClassRegistry rootInterface(IDSInterface::InterfaceId);
 CDSClassRegistry referencedInterface(IDSReferenced::InterfaceId);
-
-CDSClassRegistry clonableInterface(2);
+CDSClassRegistry clonableInterface(IDSClonable::InterfaceId);

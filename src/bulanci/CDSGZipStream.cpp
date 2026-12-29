@@ -307,8 +307,7 @@ void CDSGZipStream::InitClone(CDSGZipStream* other) {
         _Globals::ThrowStreamErrorNoReturn(ClosedError, other, 0);
     blockTable = static_cast<CDSGZipStreamData*>(other->blockTable);
     blockTable->AddRef();
-    CDSObject* copy = static_cast<IDSClonable*>(
-        other->backingStream->GetOwner()->CheckedCast(IDSClonable::InterfaceId))->Clone();
+    CDSObject* copy = other->backingStream->GetOwnerAs<IDSClonable>()->Clone();
     if (backingStream)
         backingStream->Release();
     backingStream.Attach(copy, streamInterface);

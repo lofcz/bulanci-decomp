@@ -4,13 +4,19 @@
 
 class __declspec(novtable) IDSInterface {
 public:
+    enum { InterfaceId = 0 };
+
     virtual CDSClassRegistry* GetInterfaceTypeInfo() = 0;
     virtual CDSObject* GetOwner() = 0;
     virtual void ReleaseObject() = 0;
     virtual ~IDSInterface() {}
 
-    void AddRef();
+    template<class T>
+    T* GetOwnerAs() {
+        return static_cast<T*>(GetOwner()->CheckedCast(T::InterfaceId));
+    }
 
+    void AddRef();
     void Release() { ReleaseObject(); }
 };
 
@@ -26,13 +32,26 @@ public:
 
     void ReleaseRef() {
         if (refCount == 1) {
-            CDSObject* owner = GetOwner();
-            delete owner;
+            delete GetOwner();
         } else {
             --refCount;
         }
     }
 };
 
+class __declspec(novtable) IDSClonable : public IDSInterface {
+public:
+    enum { InterfaceId = 2 };
+
+    virtual CDSClassRegistry* GetInterfaceTypeInfo();
+    virtual CDSObject* Clone() = 0;
+
+    template<class T>
+    T* CloneAs() {
+        return static_cast<T*>(Clone()->CheckedCast(T::InterfaceId));
+    }
+};
+
 STATIC_ASSERT(sizeof(IDSInterface) == 4);
 STATIC_ASSERT(sizeof(IDSReferenced) == 8);
+STATIC_ASSERT(sizeof(IDSClonable) == 4);

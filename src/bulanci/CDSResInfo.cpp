@@ -24,7 +24,7 @@ CDSResInfo::~CDSResInfo() {
 
 void CDSResInfo::ReleaseEmbeddedResource() {
     if (resource)
-        static_cast<IDSResource*>(resource->CheckedCast(IDSResource::InterfaceId))->Detach();
+        resource->CheckedCast<IDSResource>()->Detach();
 }
 
 void CDSResInfo::Deserialize(IDSStream* stream) {

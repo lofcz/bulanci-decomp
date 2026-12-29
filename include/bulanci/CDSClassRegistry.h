@@ -7,15 +7,17 @@ struct CDSClassRegistry {
     CDSClassRegistry* next;
     uint id;
 
-    CDSClassRegistry(uint interfaceId);
+    explicit CDSClassRegistry(uint interfaceId);
     ~CDSClassRegistry() {}
 };
 
 struct CDSInterfaceLink;
+
 struct ClassRegEntry {
-    typedef void* (*Factory)();
-    static ClassRegEntry* head;
+    typedef void* (__cdecl *Factory)();
     enum { LookupSize = 4096 };
+
+    static ClassRegEntry* head;
     static ClassRegEntry* byId[LookupSize];
 
     ClassRegEntry* next;
@@ -37,7 +39,8 @@ IDSInterface* CastClassInterface(CDSObject* object) {
 }
 
 struct CDSInterfaceLink {
-    typedef IDSInterface* (*Cast)(CDSObject*);
+    typedef IDSInterface* (__cdecl *Cast)(CDSObject*);
+
     CDSClassRegistry* type;
     Cast cast;
     CDSInterfaceLink* next;

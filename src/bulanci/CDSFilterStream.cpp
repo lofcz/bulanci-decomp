@@ -68,8 +68,7 @@ CDSFilterStream::CDSFilterStream(IDSStream* stream, longlong start, longlong end
 }
 
 CDSObject* CDSFilterStream::Clone() {
-    IDSClonable* clonable = static_cast<IDSClonable*>(
-        source->GetOwner()->CheckedCast(IDSClonable::InterfaceId));
+    IDSClonable* clonable = source->GetOwnerAs<IDSClonable>();
     CDSObject* clone = clonable->Clone();
     CDSStreamRef copy(clone, streamInterface);
     CDSFilterStream* filter = new CDSFilterStream(copy, startOffset, endOffset);

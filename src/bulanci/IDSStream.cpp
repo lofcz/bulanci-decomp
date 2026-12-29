@@ -27,8 +27,7 @@ CDSObject* IDSStream::ReadObject() {
         return 0;
     CDSObject* object = static_cast<CDSObject*>(ClassRegEntry::InitializeByClassId(classId));
     try {
-        IDSStreamable* streamable = static_cast<IDSStreamable*>(
-            object->CheckedCast(IDSStreamable::InterfaceId));
+        IDSStreamable* streamable = object->CheckedCast<IDSStreamable>();
         streamable->Deserialize(this);
     } catch (CDSException*) {
         object->ReleaseObject();
@@ -69,8 +68,7 @@ void IDSStream::WriteObject(CDSObject* object) {
         WriteBytes(&classId, sizeof(classId));
         return;
     }
-    IDSStreamable* streamable = static_cast<IDSStreamable*>(
-        object->CheckedCast(IDSStreamable::InterfaceId));
+    IDSStreamable* streamable = object->CheckedCast<IDSStreamable>();
     int classId = object->GetObjectClassTable()->id;
     WriteBytes(&classId, sizeof(classId));
     streamable->Serialize(this);

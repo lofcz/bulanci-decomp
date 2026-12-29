@@ -76,9 +76,8 @@ IDSStream* CDSSafeStream::GetThreadSlice() {
     }
 
     slice = static_cast<CDSSafeStreamInfo*>(threadSlices.GetFirst());
-    IDSClonable* clonable = static_cast<IDSClonable*>(
-        slice->source->GetOwner()->CheckedCast(IDSClonable::InterfaceId));
-    IDSStream* stream = static_cast<IDSStream*>(clonable->Clone()->CheckedCast(IDSStream::InterfaceId));
+    IDSClonable* clonable = slice->source->GetOwnerAs<IDSClonable>();
+    IDSStream* stream = clonable->CloneAs<IDSStream>();
     threadSlices.Append(new CDSSafeStreamInfo(threadId, stream));
     return stream;
 }

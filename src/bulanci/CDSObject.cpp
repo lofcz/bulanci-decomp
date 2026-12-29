@@ -1,7 +1,7 @@
 #include "CDSObject.h"
 #include "CDSClassRegistry.h"
 
-ClassRegEntry objectClass(0x1, 0, 0);
+ClassRegEntry objectClass(CDSObject::ClassId, 0, 0);
 
 ClassRegEntry* CDSObject::GetObjectClassTable() {
     return &objectClass;
@@ -12,5 +12,5 @@ void CDSObject::ReleaseObject() {
 }
 
 void IDSInterface::AddRef() {
-    static_cast<IDSReferenced*>(GetOwner()->CheckedCast(1))->AddRef();
+    GetOwnerAs<IDSReferenced>()->AddRef();
 }

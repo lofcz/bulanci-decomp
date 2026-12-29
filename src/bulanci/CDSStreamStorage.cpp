@@ -128,7 +128,7 @@ void CDSResourceSign::Serialize(IDSStream* stream) {
 }
 
 CDSObject* CDSResInfo::RetainResource() {
-    static_cast<IDSReferenced*>(resource->CheckedCast(IDSReferenced::InterfaceId))->AddRef();
+    resource->CheckedCast<IDSReferenced>()->AddRef();
     return resource;
 }
 
@@ -156,10 +156,8 @@ CDSObject* CDSResInfo::LoadResource(IDSStream* stream, longlong offset, longlong
                                     IDSStorage* storage) {
     CDSObject* object = static_cast<CDSObject*>(ClassRegEntry::InitializeByClassId(classId));
     try {
-        IDSResource* linkedResource = static_cast<IDSResource*>(
-            object->CheckedCast(IDSResource::InterfaceId));
-        IDSStreamable* streamable = static_cast<IDSStreamable*>(
-            object->CheckedCast(IDSStreamable::InterfaceId));
+        IDSResource* linkedResource = object->CheckedCast<IDSResource>();
+        IDSStreamable* streamable = object->CheckedCast<IDSStreamable>();
         owner = storage;
         resource = object;
         linkedResource->info = this;

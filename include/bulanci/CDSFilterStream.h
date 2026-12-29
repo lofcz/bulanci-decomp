@@ -2,14 +2,6 @@
 
 #include "IDSStream.h"
 
-class __declspec(novtable) IDSClonable : public IDSInterface {
-public:
-    enum { InterfaceId = 2 };
-
-    virtual CDSClassRegistry* GetInterfaceTypeInfo();
-    virtual CDSObject* Clone() = 0;
-};
-
 class CDSFilterStream : public CDSObject, public IDSReferenced,
                         public IDSStream, public IDSClonable {
     longlong sourcePosition;

@@ -3,7 +3,8 @@
 #include "CDsString.h"
 #include <string.h>
 
-extern "C" __declspec(dllimport) int __stdcall MessageBoxW(HWND owner, const wchar_t* text, const wchar_t* caption, uint flags);
+extern "C" __declspec(dllimport) int __stdcall MessageBoxW(
+    HWND owner, const wchar_t* text, const wchar_t* caption, UINT flags);
 
 CDSClassRegistry* CDSClassRegistry::head;
 ClassRegEntry* ClassRegEntry::head;
@@ -18,10 +19,9 @@ CDSClassRegistry::CDSClassRegistry(uint interfaceId) {
 }
 
 ClassRegEntry::ClassRegEntry(int classId, ClassRegEntry* baseClass, Factory create) {
-    ClassRegEntry* previous = head;
-    if (!previous)
+    if (!head)
         memset(byId, 0, sizeof(byId));
-    next = previous;
+    next = head;
     head = this;
     base = baseClass;
     id = classId;
@@ -45,8 +45,7 @@ CDSInterfaceLink::CDSInterfaceLink(ClassRegEntry* owner, CDSClassRegistry* inter
 }
 
 IDSInterface* CDSObject::TryCast(uint interfaceId) {
-    ClassRegEntry* entry = GetObjectClassTable();
-    for (; entry; entry = entry->base) {
+    for (ClassRegEntry* entry = GetObjectClassTable(); entry; entry = entry->base) {
         for (CDSInterfaceLink* link = entry->interfaces; link; link = link->next) {
             if (link->type->id == interfaceId)
                 return link->cast(this);
@@ -58,7 +57,8 @@ IDSInterface* CDSObject::TryCast(uint interfaceId) {
 IDSInterface* CDSObject::CheckedCast(uint interfaceId) {
     IDSInterface* result = TryCast(interfaceId);
     if (!result)
-        CDSSimpleException::CDSSimpleException_Throw(3, 5);
+        CDSSimpleException::CDSSimpleException_Throw(
+            CDSSimpleException::NoInterface, GameText::InterfaceNotFound);
     return result;
 }
 
@@ -77,9 +77,10 @@ void* ClassRegEntry::InitializeByClassId(uint classId) {
             return entry->factory();
     }
 
-    CDsString text;
-    text.Assign(static_cast<long>(classId));
-    MessageBoxW(0, text.c_str(), L"Text", 0);
-    CDSSimpleException::CDSSimpleException_Throw(2, 4);
+    CDsString missingClass;
+    missingClass.Assign(static_cast<long>(classId));
+    MessageBoxW(NULL, missingClass.c_str(), L"Text", MB_OK);
+    CDSSimpleException::CDSSimpleException_Throw(
+        CDSSimpleException::NoFactory, GameText::ClassNotFound);
     return 0;
 }
