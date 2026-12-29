@@ -1,5 +1,9 @@
 #include "CDSFlxFile.h"
 
+// !PROLOGUE BEGIN
+#include "Runtime.h"
+// !PROLOGUE END
+
 // !FUNC 0x00432740 BEGIN
 /* 432740-432778 00038 */
 uchar CDSFlxFile::DecodeRleColor(int param_1, ushort* param_2, uchar* param_3) { STUB_BODY(); return 0; }
@@ -12,7 +16,9 @@ uchar CDSFlxFile::DecodeDeltaColor(int param_1, ushort* param_2, uchar* param_3)
 
 // !FUNC 0x004327e0 BEGIN
 /* 4327E0-4327F8 00018 */
-uchar CDSFlxFile::DecodeCopyColor(size_t param_1, void* param_2, void* param_3) { STUB_BODY(); return 0; }
+void CDSFlxFile::DecodeCopyColor(size_t bytes, void* source, void* destination) {
+    Runtime::MSVCRT::_memcpy(destination, source, bytes);
+}
 // !FUNC 0x004327e0 END
 
 // !FUNC 0x00432800 BEGIN
@@ -29,7 +35,20 @@ void CDSFlxFile::ResetCursor(uint* cursor, uint) {
 
 // !FUNC 0x00432850 BEGIN
 /* 432850-4328D3 00083 */
-uchar CDSFlxFile::DecodeRegionList(int param_1, uchar* param_2, void* param_3) { STUB_BODY(); return 0; }
+void CDSFlxFile::DecodeRegionList(size_t bytes, const uchar* source, CDSImage::Raster* image) {
+    const uchar* end = source + bytes;
+    CDSImage::Region regions[32];
+    int count = 0;
+    while (source < end && count < 32) {
+        regions[count].id = source[0];
+        regions[count].position.x = *reinterpret_cast<const short*>(source + 1);
+        regions[count].position.y = *reinterpret_cast<const short*>(source + 3);
+        source += 5;
+        ++count;
+    }
+    if (count)
+        image->NotifyRegionList(count, regions);
+}
 // !FUNC 0x00432850 END
 
 // !FUNC 0x004328e0 BEGIN
@@ -123,19 +142,4 @@ uchar CDSFlxFile::CreateBoundClone(void* param_1) { STUB_BODY(); return 0; }
 /* 432C60-432E51 001F1 */
 void CDSFlxFile::DecodeFrame(uint* param_1, uchar param_2) { STUB_BODY(); }
 // !FUNC 0x00432c60 END
-
-// !FUNC 0x00436e80 BEGIN
-/* 436E80-436EAD 0002D */
-uchar CDSFlxFile::NotifyMove(uint param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x00436e80 END
-
-// !FUNC 0x00436eb0 BEGIN
-/* 436EB0-436EE4 00034 */
-uchar CDSFlxFile::NotifyRegionList(uint param_1, uint param_2) { STUB_BODY(); return 0; }
-// !FUNC 0x00436eb0 END
-
-// !FUNC 0x00436ff0 BEGIN
-/* 436FF0-437025 00035 */
-void CDSFlxFile::AllocMaskPlane(CDSFlxDecodeConsumer_t* param_1) { STUB_BODY(); }
-// !FUNC 0x00436ff0 END
 

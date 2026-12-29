@@ -1,6 +1,8 @@
 #include "CDSImage.h"
 
 // !PROLOGUE BEGIN
+#include "_Globals.h"
+
 extern const void* const imageVtable_00483784[];
 extern const void* const rasterVtable_00483770[];
 extern const void* const referencedVtable_0048375c[];
@@ -17,6 +19,19 @@ struct tagBITMAPINFOHEADER {
     DWORD biClrUsed, biClrImportant;
 };
 STATIC_ASSERT(sizeof(BITMAPINFOHEADER) == 40);
+
+static void FreePlane(uchar*& plane) {
+    if (plane)
+        reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(plane);
+    plane = 0;
+}
+
+static void AllocatePlane(uchar*& plane, size_t size) {
+    FreePlane(plane);
+    _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
+    plane = static_cast<uchar*>(allocator->Runtime_MallocOrThrow(size));
+}
+
 // !PROLOGUE END
 
 // !FUNC 0x00425580 BEGIN
@@ -25,11 +40,11 @@ CDSImage* CDSImage::CDSImage_InitDefaults() {
     raster.width = 0;
     raster.height = 0;
     raster.pixels = 0;
+    raster.mask = 0;
     raster.bounds[0] = 0;
     raster.bounds[1] = 0;
     raster.bounds[2] = 0;
     raster.bounds[3] = 0;
-    raster.reserved = 0;
     raster.subscribers = 0;
     raster.capacity = 0;
     raster.count = 0;
@@ -137,16 +152,6 @@ int CDSImage::Raster::ComputeBufferSize(char omitPalette) {
 }
 // !FUNC 0x00435fe0 END
 
-// !FUNC 0x004362f0 BEGIN
-/* 4362F0-43630E 0001E */
-int CDSImage::ComputeAllocationSize(void* param_1) { STUB_BODY(); return 0; }
-// !FUNC 0x004362f0 END
-
-
-// !FUNC 0x00436f40 BEGIN
-/* 436F40-436FEE 000AE */
-void CDSImage::CDSImage_Allocate(int param_1, int param_2, int param_3, char param_4, int param_5) { STUB_BODY(); }
-// !FUNC 0x00436f40 END
 
 // !FUNC 0x00425460 BEGIN
 /* 425460-4254EE 0008E */
@@ -207,15 +212,64 @@ void* CDSImage::Raster::GetColorPlane() {
 }
 // !FUNC 0x004360f0 END
 
+// !FUNC 0x004362f0 BEGIN
+/* 4362F0-43630E 0001E */
+uint CDSImage::Raster::ComputeAllocationSize() {
+    return (ComputeBufferSize(0) + 11u) / 12 * 12;
+}
+// !FUNC 0x004362f0 END
+
+// !FUNC 0x00436d50 BEGIN
+/* 436D50-436D87 00037 */
+void CDSImage::Raster::FreeBuffers() {
+    FreePlane(pixels);
+    FreePlane(mask);
+}
+// !FUNC 0x00436d50 END
+
 // !FUNC 0x00436e40 BEGIN
 /* 436E40-436E73 00033 */
-uchar CDSImage::NotifyDirtyRect(uint param_1, uint param_2) { STUB_BODY(); return 0; }
+void CDSImage::Raster::NotifyDirtyRect(const RECT* area, uint flags) {
+    for (int i = count; i; )
+        subscribers[--i]->OnDirty(this, area, flags);
+}
 // !FUNC 0x00436e40 END
+
+// !FUNC 0x00436e80 BEGIN
+/* 436E80-436EAD 0002D */
+void CDSImage::Raster::NotifyMove(const Point* delta) {
+    for (int i = count; i; )
+        subscribers[--i]->OnMove(this, delta);
+}
+// !FUNC 0x00436e80 END
+
+// !FUNC 0x00436eb0 BEGIN
+/* 436EB0-436EE4 00034 */
+void CDSImage::Raster::NotifyRegionList(int length, const Region* regions) {
+    for (int i = count; i; )
+        subscribers[--i]->OnRegions(this, length, regions);
+}
+// !FUNC 0x00436eb0 END
 
 // !FUNC 0x00436ef0 BEGIN
 /* 436EF0-436F1D 0002D */
-void CDSImage::BroadcastFrameTimeHint(uint param_1) { STUB_BODY(); }
+void CDSImage::Raster::BroadcastFrameTimeHint(uint time) {
+    for (int i = count; i; )
+        subscribers[--i]->OnFrameTime(this, time);
+}
 // !FUNC 0x00436ef0 END
+
+// !FUNC 0x00436f40 BEGIN
+/* 436F40-436FEE 000AE */
+void CDSImage::Raster::CDSImage_Allocate(int w, int h, int type, char packed, int colors) { STUB_BODY(); }
+// !FUNC 0x00436f40 END
+
+// !FUNC 0x00436ff0 BEGIN
+/* 436FF0-437025 00035 */
+void CDSImage::Raster::AllocMaskPlane() {
+    AllocatePlane(mask, height * width);
+}
+// !FUNC 0x00436ff0 END
 
 // !FUNC 0x004370b0 BEGIN
 /* 4370B0-437152 000A2 */

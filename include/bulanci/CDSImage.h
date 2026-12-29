@@ -5,22 +5,45 @@
 
 class CDSImage {
 public:
+	struct Raster;
+	struct Point {
+		int x, y;
+		Point() : x(0), y(0) {}
+		Point& operator=(const Point& point) {
+			x = point.x;
+			y = point.y;
+			return *this;
+		}
+	};
+	struct Region {
+		uchar id;
+		Point position;
+	};
+	struct Subscriber {
+		virtual void OnDirty(Raster* image, const RECT* area, uint flags) = 0;
+		virtual void OnMove(Raster* image, const Point* delta) = 0;
+		virtual void OnTrackSwitch(Raster* image, void* track) = 0;
+		virtual void OnRegions(Raster* image, int count, const Region* regions) = 0;
+		virtual void OnFrameTime(Raster* image, uint time) = 0;
+	};
+
 	// RTTI identifies IDSImage at +4. The stream host at +0x54 also
 	// subtracts 0x50 before passing this subobject to the raster methods.
 	struct Raster {
 		const void* vtable;
 		int width, height, format, stride;
 		int transparent;
-		uint fill;
+		uchar fill;
 		uchar* pixels;
+		uchar* mask;
 		int bounds[4];
-		int reserved;
 		int paletteEntries;
-		void** subscribers;
+		Subscriber** subscribers;
 		int capacity, count, growth;
 
 		// !DECL 0x00435fe0 BEGIN
-		/* 435FE0 */ int ComputeBufferSize(char omitPalette);
+		// 0x4362f2 calls this function directly from ComputeAllocationSize.
+		/* 435FE0 */ __declspec(noinline) int ComputeBufferSize(char omitPalette);
 		// !DECL 0x00435fe0 END
 		// !DECL 0x00436020 BEGIN
 		/* 436020 */ bool CDSBmpImage_ValidateStride(char packed);
@@ -34,6 +57,30 @@ public:
 		// !DECL 0x004360f0 BEGIN
 		/* 4360F0 */ void* GetColorPlane();
 		// !DECL 0x004360f0 END
+		// !DECL 0x004362f0 BEGIN
+		/* 4362F0 */ uint ComputeAllocationSize();
+		// !DECL 0x004362f0 END
+		// !DECL 0x00436d50 BEGIN
+		/* 436D50 */ void FreeBuffers();
+		// !DECL 0x00436d50 END
+		// !DECL 0x00436e40 BEGIN
+		/* 436E40 */ void NotifyDirtyRect(const RECT* area, uint flags);
+		// !DECL 0x00436e40 END
+		// !DECL 0x00436e80 BEGIN
+		/* 436E80 */ void NotifyMove(const Point* delta);
+		// !DECL 0x00436e80 END
+		// !DECL 0x00436eb0 BEGIN
+		/* 436EB0 */ void NotifyRegionList(int length, const Region* regions);
+		// !DECL 0x00436eb0 END
+		// !DECL 0x00436ef0 BEGIN
+		/* 436EF0 */ void BroadcastFrameTimeHint(uint time);
+		// !DECL 0x00436ef0 END
+		// !DECL 0x00436f40 BEGIN
+		/* 436F40 */ void CDSImage_Allocate(int w, int h, int type, char packed, int colors);
+		// !DECL 0x00436f40 END
+		// !DECL 0x00436ff0 BEGIN
+		/* 436FF0 */ void AllocMaskPlane();
+		// !DECL 0x00436ff0 END
 	};
 
 	const void* vtable;
@@ -93,32 +140,19 @@ public:
 	/* 4375C0 */ void* CDSImage_ScalarDeletingDtor(uchar param_1);
 	// !DECL 0x004375c0 END
 
-	// !DECL 0x004362f0 BEGIN
-	/* 4362F0 */ int ComputeAllocationSize(void* param_1);
-	// !DECL 0x004362f0 END
-
-	// !DECL 0x00436f40 BEGIN
-	/* 436F40 */ void CDSImage_Allocate(int param_1, int param_2, int param_3, char param_4, int param_5);
-	// !DECL 0x00436f40 END
-
 	// !DECL 0x00425460 BEGIN
 	/* 425460 */ void* CDSImage_ctor(int* param_1, int param_2, char param_3);
 	// !DECL 0x00425460 END
 	// !DECL 0x004254f0 BEGIN
 	/* 4254F0 */ void CDSImage_dtor(void* param_1);
 	// !DECL 0x004254f0 END
-	// !DECL 0x00436e40 BEGIN
-	/* 436E40 */ uchar NotifyDirtyRect(uint param_1, uint param_2);
-	// !DECL 0x00436e40 END
-	// !DECL 0x00436ef0 BEGIN
-	/* 436EF0 */ void BroadcastFrameTimeHint(uint param_1);
-	// !DECL 0x00436ef0 END
 	// !DECL 0x004370b0 BEGIN
 	/* 4370B0 */ void CDSImage_NotifySubscribersOnTrackSwitch(void* param_1);
 	// !DECL 0x004370b0 END
 };
 
 STATIC_ASSERT(sizeof(CDSImage::Raster) == 0x48);
+STATIC_ASSERT(sizeof(CDSImage::Region) == 12);
 STATIC_ASSERT(sizeof(CDSImage) == 0x60);
 
 #endif

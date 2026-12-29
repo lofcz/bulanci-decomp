@@ -1,7 +1,7 @@
 #ifndef _C_D_S_FLX_FILE
 #define _C_D_S_FLX_FILE
 
-#include <globals.h>
+#include "CDSImage.h"
 
 class CDSFlxFile {
 public:
@@ -12,7 +12,7 @@ public:
 	/* 432780 */ static uchar DecodeDeltaColor(int param_1, ushort* param_2, uchar* param_3);
 	// !DECL 0x00432780 END
 	// !DECL 0x004327e0 BEGIN
-	/* 4327E0 */ static uchar DecodeCopyColor(size_t param_1, void* param_2, void* param_3);
+	/* 4327E0 */ static void DecodeCopyColor(size_t bytes, void* source, void* destination);
 	// !DECL 0x004327e0 END
 	// !DECL 0x00432800 BEGIN
 	/* 432800 */ static uchar DecodePaletteRgb(int param_1, uchar* param_2, ushort* param_3);
@@ -21,7 +21,7 @@ public:
 	/* 432840 */ void ResetCursor(uint* cursor, uint trackTime);
 	// !DECL 0x00432840 END
 	// !DECL 0x00432850 BEGIN
-	/* 432850 */ static uchar DecodeRegionList(int param_1, uchar* param_2, void* param_3);
+	/* 432850 */ static void DecodeRegionList(size_t bytes, const uchar* source, CDSImage::Raster* image);
 	// !DECL 0x00432850 END
 	// !DECL 0x004328e0 BEGIN
 	/* 4328E0 */ uchar* GetClassRegistry();
@@ -77,15 +77,6 @@ public:
 	// !DECL 0x00432c60 BEGIN
 	/* 432C60 */ void DecodeFrame(uint* param_1, uchar param_2);
 	// !DECL 0x00432c60 END
-	// !DECL 0x00436e80 BEGIN
-	/* 436E80 */ uchar NotifyMove(uint param_1);
-	// !DECL 0x00436e80 END
-	// !DECL 0x00436eb0 BEGIN
-	/* 436EB0 */ uchar NotifyRegionList(uint param_1, uint param_2);
-	// !DECL 0x00436eb0 END
-	// !DECL 0x00436ff0 BEGIN
-	/* 436FF0 */ void AllocMaskPlane(CDSFlxDecodeConsumer_t* param_1);
-	// !DECL 0x00436ff0 END
 };
 
 #endif
