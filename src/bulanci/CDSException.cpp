@@ -15,12 +15,13 @@ void CDSException::CDSException_ReleaseViaFlag() {
 
 // !FUNC 0x00434a10 BEGIN
 /* 434A10-434A28 00018 */
-CDSException::CDSException() {
+CDSException* CDSException::Initialize() {
     objectVtable = &CDSException_vftable;
     errorCode = 0;
     autoDelete = 1;
     cachedMessage = 0;
     messageIndex = 0;
+    return this;
 }
 // !FUNC 0x00434a10 END
 
@@ -33,12 +34,13 @@ uchar* CDSException::CDSException_GetTypeInfo() {
 
 // !FUNC 0x00434a40 BEGIN
 /* 434A40-434A67 00027 */
-CDSException::CDSException(uint code, uint index, uchar release) {
+CDSException* CDSException::Initialize(uint code, uint index, uchar release) {
     objectVtable = &CDSException_vftable;
     errorCode = code;
     autoDelete = release;
     cachedMessage = 0;
     messageIndex = index;
+    return this;
 }
 // !FUNC 0x00434a40 END
 
