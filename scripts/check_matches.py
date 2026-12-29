@@ -99,16 +99,18 @@ class UnitCache:
     def __init__(self):
         self.results = {}
 
-    def check(self, item):
+    def check(self, item, objects=None):
         source, rows = item
         if source in self.results:
-            saved_rows, inputs, errors = self.results[source]
+            saved_rows, inputs, errors, obj = self.results[source]
             if saved_rows == rows and stamp(inputs) == inputs:
+                if objects is not None:
+                    objects[source] = obj
                 return errors
-        return check_unit(item, self.results)
+        return check_unit(item, self.results, objects)
 
 
-def check_unit(item, cache=None):
+def check_unit(item, cache=None, objects=None):
     source, rows = item
     src = ROOT / source
     log = BUILD / "verify" / (src.stem + ".log")
@@ -116,7 +118,7 @@ def check_unit(item, cache=None):
         started = time.time_ns()
         with tempfile.TemporaryFile() as stream:
             try:
-                obj = leaf.compile_unit(src, log=stream, dependencies=cache is not None)
+                obj = leaf.compile_unit(src, log=stream, dependencies=True)
             finally:
                 stream.seek(0)
                 messages = stream.read().decode("latin1").splitlines()
@@ -130,6 +132,8 @@ def check_unit(item, cache=None):
                     else:
                         diagnostics.append(message)
                 atomic_write(log, "\n".join(diagnostics) + "\n")
+        if any(re.search(r"\bwarning [CD]\d{4}:", line) for line in diagnostics):
+            return dict.fromkeys(rows, f"compiler warning, see {log.name}")
         bodies = markers(src)
         header = ROOT / "include/bulanci" / (src.stem + ".h")
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
@@ -161,11 +165,13 @@ def check_unit(item, cache=None):
     if any(t is not None and t > started for t in inputs.values()):
         return dict.fromkeys(rows, "source changed during build")
     if cache is not None and len(paths) > 1 and all(inputs.values()):
-        cache[source] = rows, inputs, errors
+        cache[source] = rows, inputs, errors, obj
+    if objects is not None:
+        objects[source] = obj
     return errors
 
 
-def verify(entries, jobs=4, cache=None):
+def verify(entries, jobs=4, cache=None, objects=None):
     (BUILD / "verify").mkdir(parents=True, exist_ok=True)
     units = defaultdict(dict)
     symbols = defaultdict(list)
@@ -182,8 +188,13 @@ def verify(entries, jobs=4, cache=None):
             errors.update(dict.fromkeys(aliases, "duplicate symbol"))
     leaf.reference_image.cache_clear()
     leaf.reference_image()
+    def check(item):
+        if cache is not None:
+            return cache.check(item, objects)
+        return check_unit(item, objects=objects)
+
     with ThreadPoolExecutor(jobs) as pool:
-        for failures in pool.map(cache.check if cache else check_unit, units.items()):
+        for failures in pool.map(check, units.items()):
             errors.update(failures)
     return errors
 

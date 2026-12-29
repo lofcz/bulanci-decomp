@@ -39,6 +39,10 @@ catch handlers. The matcher resolves local labels from COFF itself.
 ```sh
 # Rebuild and compare all submitted functions in the tracked manifest
 python scripts/check_matches.py
+# Compare the whole unit under explicit and automatic inlining
+python scripts/inline_audit.py --live CDSApp
+# Check unwind and throw metadata independently
+python scripts/verify_eh.py --live
 # Runtime example on the prepared Linux host
 sh scripts/frida/trace_leaf.sh 0x4010f0 --stack 3 --hits 2
 ```
