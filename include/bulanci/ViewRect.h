@@ -32,6 +32,9 @@ struct ViewRect {
         bottomRight.Set(topLeft.x + width, topLeft.y + height);
     }
 
+    RECT* AsRect() {
+        return reinterpret_cast<RECT*>(this);
+    }
     const RECT* AsRect() const {
         return reinterpret_cast<const RECT*>(this);
     }
