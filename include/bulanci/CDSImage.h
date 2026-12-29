@@ -2,6 +2,7 @@
 #define _C_D_S_IMAGE
 
 #include "IDSInterface.h"
+#include "CDynPtrArray.h"
 
 class IDSStream;
 
@@ -40,14 +41,15 @@ public:
 		uchar* mask;
 		int bounds[4];
 		int paletteEntries;
-		Subscriber** subscribers;
-		int capacity, count, growth;
+		CDynPtrArray subscribers;
 
 		void Release() { reinterpret_cast<IDSInterface*>(this)->Release(); }
+		Subscriber* SubscriberAt(int index) const {
+			return static_cast<Subscriber*>(subscribers.entries[index]);
+		}
 
 		// !DECL 0x00435fe0 BEGIN
-		// 0x4362f2 calls this function directly from ComputeAllocationSize.
-		/* 435FE0 */ __declspec(noinline) int ComputeBufferSize(char omitPalette);
+		/* 435FE0 */ int ComputeBufferSize(char omitPalette);
 		// !DECL 0x00435fe0 END
 		// !DECL 0x00436020 BEGIN
 		/* 436020 */ bool CDSBmpImage_ValidateStride(char packed);
@@ -56,8 +58,7 @@ public:
 		/* 436060 */ void CDSBmpImage_FillBitmapInfoHeader(BITMAPINFOHEADER* out);
 		// !DECL 0x00436060 END
 		// !DECL 0x004360d0 BEGIN
-		// 0x436110 obtains the palette base through a direct call.
-		/* 4360D0 */ __declspec(noinline) void* GetPaletteBuffer();
+		/* 4360D0 */ void* GetPaletteBuffer();
 		// !DECL 0x004360d0 END
 		// !DECL 0x004360f0 BEGIN
 		/* 4360F0 */ void* GetColorPlane();
@@ -71,6 +72,9 @@ public:
 		// !DECL 0x00436750 BEGIN
 		/* 436750 */ void ClearBufferPointers();
 		// !DECL 0x00436750 END
+		// !DECL 0x00436760 BEGIN
+		/* 436760 */ void ClearMaskPointer();
+		// !DECL 0x00436760 END
 		// !DECL 0x00436d50 BEGIN
 		/* 436D50 */ void FreeBuffers();
 		// !DECL 0x00436d50 END
@@ -92,16 +96,30 @@ public:
 		// !DECL 0x00436ff0 BEGIN
 		/* 436FF0 */ void AllocMaskPlane();
 		// !DECL 0x00436ff0 END
+		// !DECL 0x00437080 BEGIN
+		/* 437080 */ void NotifyDirtyAll();
+		// !DECL 0x00437080 END
 		// !DECL 0x004370b0 BEGIN
 		/* 4370B0 */ void NotifySubscribersOnTrackSwitch(void* track);
 		// !DECL 0x004370b0 END
+	};
+
+	struct StreamHost {
+		const void* vtable;
+
+		// !DECL 0x00436c60 BEGIN
+		/* 436C60 */ void CDSImage_Save(IDSStream* stream);
+		// !DECL 0x00436c60 END
+		// !DECL 0x00437160 BEGIN
+		/* 437160 */ void CDSImage_Load(IDSStream* stream);
+		// !DECL 0x00437160 END
 	};
 
 	const void* vtable;
 	Raster raster;
 	const void* referencedVtable;
 	int refs;
-	const void* streamVtable;
+	StreamHost streamHost;
 	const void* resourceVtable;
 	void* chain;
 

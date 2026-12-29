@@ -18,12 +18,14 @@ public:
 	/* 437510 */ uchar* CDSFont_GetTypeInfo();
 	// !DECL 0x00437510 END
 
-	// !DECL 0x004372b0 BEGIN
-	/* 4372B0 */ uchar Read(int* param_1);
-	// !DECL 0x004372b0 END
-	// !DECL 0x004372f0 BEGIN
-	/* 4372F0 */ uchar ReadNoAlloc(int* param_1);
-	// !DECL 0x004372f0 END
+	struct StreamHost : public CDSImage::StreamHost {
+		// !DECL 0x004372b0 BEGIN
+		/* 4372B0 */ void Read(IDSStream* stream);
+		// !DECL 0x004372b0 END
+		// !DECL 0x004372f0 BEGIN
+		/* 4372F0 */ void Write(IDSStream* stream);
+		// !DECL 0x004372f0 END
+	};
 	// !DECL 0x00437330 BEGIN
 	/* 437330 */ uint GetCharWidth(uchar ch, uchar* style);
 	// !DECL 0x00437330 END

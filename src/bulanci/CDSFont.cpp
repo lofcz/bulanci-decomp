@@ -1,8 +1,9 @@
 #include "CDSFont.h"
 
-
-
-
+// !PROLOGUE BEGIN
+#include "IDSStream.h"
+#include <stddef.h>
+// !PROLOGUE END
 
 // !FUNC 0x00437510 BEGIN
 /* 437510-437516 00006 */
@@ -13,12 +14,22 @@ uchar* CDSFont::CDSFont_GetTypeInfo() {
 
 // !FUNC 0x004372b0 BEGIN
 /* 4372B0-4372E7 00037 */
-uchar CDSFont::Read(int* param_1) { STUB_BODY(); return 0; }
+void CDSFont::StreamHost::Read(IDSStream* stream) {
+    CDSFont* font = reinterpret_cast<CDSFont*>(reinterpret_cast<uchar*>(this) - offsetof(CDSFont, streamHost));
+    CDSImage_Load(stream);
+    stream->ReadBytes(&font->defaultWidth, sizeof(font->defaultWidth) + sizeof(font->lineHeight));
+    stream->ReadBytes(font->glyphs, sizeof(font->glyphs));
+}
 // !FUNC 0x004372b0 END
 
 // !FUNC 0x004372f0 BEGIN
 /* 4372F0-437327 00037 */
-uchar CDSFont::ReadNoAlloc(int* param_1) { STUB_BODY(); return 0; }
+void CDSFont::StreamHost::Write(IDSStream* stream) {
+    CDSFont* font = reinterpret_cast<CDSFont*>(reinterpret_cast<uchar*>(this) - offsetof(CDSFont, streamHost));
+    CDSImage_Save(stream);
+    stream->WriteBytes(&font->defaultWidth, sizeof(font->defaultWidth) + sizeof(font->lineHeight));
+    stream->WriteBytes(font->glyphs, sizeof(font->glyphs));
+}
 // !FUNC 0x004372f0 END
 
 // !FUNC 0x00437330 BEGIN

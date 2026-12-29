@@ -2,6 +2,8 @@
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
+#include "IDSStream.h"
+#include <stddef.h>
 
 extern const void* const imageVtable_00483784[];
 extern const void* const rasterVtable_00483770[];
@@ -20,13 +22,13 @@ struct tagBITMAPINFOHEADER {
 };
 STATIC_ASSERT(sizeof(BITMAPINFOHEADER) == 40);
 
-static void FreePlane(uchar*& plane) {
+static inline void FreePlane(uchar*& plane) {
     if (plane)
         reinterpret_cast<_Globals*>(&DAT_004b7c94)->Runtime_Free(plane);
     plane = 0;
 }
 
-static void AllocatePlane(uchar*& plane, size_t size) {
+static inline void AllocatePlane(uchar*& plane, size_t size) {
     FreePlane(plane);
     _Globals* allocator = reinterpret_cast<_Globals*>(&DAT_004b7c94);
     plane = static_cast<uchar*>(allocator->Runtime_MallocOrThrow(size));
@@ -45,16 +47,16 @@ CDSImage* CDSImage::CDSImage_InitDefaults() {
     raster.bounds[1] = 0;
     raster.bounds[2] = 0;
     raster.bounds[3] = 0;
-    raster.subscribers = 0;
-    raster.capacity = 0;
-    raster.count = 0;
-    raster.growth = 8;
+    raster.subscribers.entries = 0;
+    raster.subscribers.count = 0;
+    raster.subscribers.size = 0;
+    raster.subscribers.growth = 8;
     refs = 1;
     chain = 0;
     vtable = imageVtable_00483784;
     raster.vtable = rasterVtable_00483770;
     referencedVtable = referencedVtable_0048375c;
-    streamVtable = streamVtable_00483740;
+    streamHost.vtable = streamVtable_00483740;
     resourceVtable = resourceVtable_00483728;
     return this;
 }
@@ -237,6 +239,32 @@ void CDSImage::Raster::ClearBufferPointers() {
 }
 // !FUNC 0x00436750 END
 
+// !FUNC 0x00436760 BEGIN
+/* 436760-436768 00008 */
+void CDSImage::Raster::ClearMaskPointer() {
+    mask = 0;
+}
+// !FUNC 0x00436760 END
+
+// !FUNC 0x00436c60 BEGIN
+/* 436C60-436D1E 000BE */
+void CDSImage::StreamHost::CDSImage_Save(IDSStream* stream) {
+    CDSImage* image = reinterpret_cast<CDSImage*>(reinterpret_cast<uchar*>(this) - offsetof(CDSImage, streamHost));
+    bool hasMask = image->raster.mask != 0;
+    stream->WriteBytes(&image->raster.width, sizeof(image->raster.width) + sizeof(image->raster.height));
+    stream->WriteBytes(&image->raster.format, sizeof(image->raster.format));
+    stream->WriteBytes(&image->raster.stride, sizeof(image->raster.stride));
+    stream->WriteBytes(&image->raster.transparent, sizeof(image->raster.transparent));
+    stream->WriteBytes(&image->raster.opacity, sizeof(image->raster.opacity));
+    stream->WriteBytes(&image->raster.paletteEntries, sizeof(image->raster.paletteEntries));
+    stream->WriteBytes(&hasMask, sizeof(hasMask));
+    Raster& raster = image->raster;
+    stream->WriteBytes(image->raster.pixels, raster.ComputeBufferSize(0));
+    if (hasMask)
+        stream->WriteBytes(image->raster.mask, raster.height * raster.width);
+}
+// !FUNC 0x00436c60 END
+
 // !FUNC 0x00436d50 BEGIN
 /* 436D50-436D87 00037 */
 void CDSImage::Raster::FreeBuffers() {
@@ -248,32 +276,32 @@ void CDSImage::Raster::FreeBuffers() {
 // !FUNC 0x00436e40 BEGIN
 /* 436E40-436E73 00033 */
 void CDSImage::Raster::NotifyDirtyRect(const RECT* area, uint flags) {
-    for (int i = count; i; )
-        subscribers[--i]->OnDirty(this, area, flags);
+    for (int i = subscribers.size; i; )
+        SubscriberAt(--i)->OnDirty(this, area, flags);
 }
 // !FUNC 0x00436e40 END
 
 // !FUNC 0x00436e80 BEGIN
 /* 436E80-436EAD 0002D */
 void CDSImage::Raster::NotifyMove(const Point* delta) {
-    for (int i = count; i; )
-        subscribers[--i]->OnMove(this, delta);
+    for (int i = subscribers.size; i; )
+        SubscriberAt(--i)->OnMove(this, delta);
 }
 // !FUNC 0x00436e80 END
 
 // !FUNC 0x00436eb0 BEGIN
 /* 436EB0-436EE4 00034 */
 void CDSImage::Raster::NotifyRegionList(int length, const Region* regions) {
-    for (int i = count; i; )
-        subscribers[--i]->OnRegions(this, length, regions);
+    for (int i = subscribers.size; i; )
+        SubscriberAt(--i)->OnRegions(this, length, regions);
 }
 // !FUNC 0x00436eb0 END
 
 // !FUNC 0x00436ef0 BEGIN
 /* 436EF0-436F1D 0002D */
 void CDSImage::Raster::BroadcastFrameTimeHint(uint time) {
-    for (int i = count; i; )
-        subscribers[--i]->OnFrameTime(this, time);
+    for (int i = subscribers.size; i; )
+        SubscriberAt(--i)->OnFrameTime(this, time);
 }
 // !FUNC 0x00436ef0 END
 
@@ -289,8 +317,25 @@ void CDSImage::Raster::AllocMaskPlane() {
 }
 // !FUNC 0x00436ff0 END
 
+// !FUNC 0x00437080 BEGIN
+/* 437080-4370AA 0002A */
+void CDSImage::Raster::NotifyDirtyAll() {
+    RECT rect;
+    rect.left = 0;
+    rect.top = 0;
+    rect.right = width;
+    rect.bottom = height;
+    NotifyDirtyRect(&rect, 1);
+}
+// !FUNC 0x00437080 END
+
 // !FUNC 0x004370b0 BEGIN
 /* 4370B0-437152 000A2 */
 void CDSImage::Raster::NotifySubscribersOnTrackSwitch(void* track) { STUB_BODY(); }
 // !FUNC 0x004370b0 END
+
+// !FUNC 0x00437160 BEGIN
+/* 437160-437285 00125 */
+void CDSImage::StreamHost::CDSImage_Load(IDSStream* stream) { STUB_BODY(); }
+// !FUNC 0x00437160 END
 
