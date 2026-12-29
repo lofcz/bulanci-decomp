@@ -1,6 +1,7 @@
 #include "CDSImage.h"
 #include "ODSImage.h"
 #include "CDSAllocator.h"
+#include "CDSBitmapHeaders.h"
 
 // !PROLOGUE BEGIN
 #include "_Globals.h"
@@ -72,16 +73,6 @@ extern const PixelOps pixelOps_004b0070[] = {
     {PixelOps::ReadBytes<4>, PixelOps::WriteBytes<4>},
     {0, 0}
 };
-
-struct tagBITMAPINFOHEADER {
-    DWORD biSize;
-    long biWidth, biHeight;
-    WORD biPlanes, biBitCount;
-    DWORD biCompression, biSizeImage;
-    long biXPelsPerMeter, biYPelsPerMeter;
-    DWORD biClrUsed, biClrImportant;
-};
-STATIC_ASSERT(sizeof(BITMAPINFOHEADER) == 40);
 
 static inline void FreePlane(uchar*& plane) {
     if (plane)
