@@ -15,7 +15,9 @@ protected:
     CStaticText::TextStyle style;
     CListBox() {}
 public:
+    // !DECL 0x00408cc0 BEGIN
     /* 408CC0 */ CListBox(ViewRect bounds, int itemWidth, uint layoutFlags);
+    // !DECL 0x00408cc0 END
 	// !DECL 0x00405fc0 BEGIN
 	/* 405FC0 */ void RenderItem(const RECT& bounds, const CListBoxItem* item);
 	// !DECL 0x00405fc0 END

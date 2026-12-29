@@ -59,3 +59,17 @@ CListBox::CListBox* CListBox::CListBox::Create() {
 
 
 
+// !FUNC 0x00408cc0 BEGIN
+CListBox::CListBox::CListBox(ViewRect bounds, int itemWidth, uint layoutFlags)
+    : CListViewer(bounds, CDSImage::Point(itemWidth, 15), layoutFlags) {
+    CDSRegisteredObject* resource = static_cast<CDSApp*>(DAT_004b3b88)->resources->GetResource(0x100af, 0);
+    if (font.value)
+        font.value->ReleaseObject();
+    font.value = reinterpret_cast<CDSFont*>(resource);
+    style.color = 0xffffffff;
+    style.flags = 4;
+    style.alignment = 1;
+    style.spacing = 0;
+    style.colors = reinterpret_cast<uint*>(&DAT_004ae418);
+}
+// !FUNC 0x00408cc0 END
