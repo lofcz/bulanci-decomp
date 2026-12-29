@@ -92,6 +92,9 @@ protected:
 };
 
 class CDSView : public CDSChained, public IDSEventHandler, public IDSUserData {
+    static CDSInterfaceLink eventHandlerLink;
+    static CDSInterfaceLink userDataLink;
+
     friend class CGaming;
     friend class IDSBitmap;
 public:

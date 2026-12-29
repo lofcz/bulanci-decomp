@@ -10,7 +10,7 @@
 
 ClassRegEntry CStartGame1::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
-CDSInterfaceLink startGame1Updated(&CStartGame1::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CStartGame1::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CStartGame1, IDSUpdated>);
 
 void CStartGame1::UpdateConnectionVisibility() {

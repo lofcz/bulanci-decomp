@@ -10,6 +10,8 @@
 class IDSEventHandler;
 
 class CDSAudioPlayer : public CDSObject, public IDSReferenced, public CDSDSPtr {
+    static CDSInterfaceLink referencedLink;
+
     friend class CDSDirectSound;
     friend class CDSAudioVideoPlayer;
 public:

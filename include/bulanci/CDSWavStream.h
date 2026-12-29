@@ -4,6 +4,9 @@
 #include "CDSResInfo.h"
 
 class CDSWavStream : public CDSWav, public IDSStreamable, public IDSResource {
+    static CDSInterfaceLink streamableLink;
+    static CDSInterfaceLink resourceLink;
+
 public:
     enum { ClassId = 0x2b };
     static ClassRegEntry classInfo;

@@ -650,7 +650,7 @@ void CScroller::UpdateScrollbars(const RECT& area) {
 
 ClassRegEntry CScroller::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink scrollerUpdatedLink(&CScroller::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CScroller::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CScroller, IDSUpdated>);
 
 CDSObject* CScroller::GetOwner() {
@@ -1275,7 +1275,7 @@ void* __cdecl CEdit::CreateObject() {
 
 ClassRegEntry CEdit::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink editUpdatedLink(&CEdit::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CEdit::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CEdit, IDSUpdated>);
 
 CDSObject* CEdit::GetOwner() {

@@ -5,7 +5,7 @@ CDSClassRegistry IDSTexts::interfaceInfo(InterfaceId);
 
 ClassRegEntry CDSStaticTexts::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink staticTextsLink(&CDSStaticTexts::classInfo, &IDSTexts::interfaceInfo,
+CDSInterfaceLink CDSStaticTexts::textsLink(&classInfo, &IDSTexts::interfaceInfo,
     CastClassInterface<CDSStaticTexts, IDSTexts>);
 
 CDSClassRegistry* IDSTexts::GetInterfaceTypeInfo() {

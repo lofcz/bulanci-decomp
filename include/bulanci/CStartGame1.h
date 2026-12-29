@@ -5,6 +5,8 @@
 #include "CRadio.h"
 
 class CStartGame1 : public CWindow, public IDSUpdated {
+    static CDSInterfaceLink updatedLink;
+
     enum SessionMode { CreateGame, JoinGame };
     enum PlayerSelection { OnePlayer, TwoPlayers, ThreePlayers, FourPlayers };
 

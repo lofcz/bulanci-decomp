@@ -3,6 +3,8 @@
 #include "IDSStreamable.h"
 
 class CDSChained : public CDSObject, public IDSStreamable {
+    static CDSInterfaceLink streamableLink;
+
 protected:
     CDSChained* previous;
     CDSChained* next;

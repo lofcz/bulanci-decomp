@@ -6,6 +6,8 @@
 #include "ViewRect.h"
 
 class CScrollBar : public CDSView, public IDSUpdated {
+    static CDSInterfaceLink updatedLink;
+
 public:
     enum { ClassId = 0x7d5 };
     static ClassRegEntry classInfo;

@@ -16,6 +16,8 @@ public:
 };
 
 class CDSStaticTexts : public CDSObject, public IDSTexts {
+    static CDSInterfaceLink textsLink;
+
 public:
     enum { ClassId = 8 };
     static ClassRegEntry classInfo;

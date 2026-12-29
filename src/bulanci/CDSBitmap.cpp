@@ -98,7 +98,7 @@ void* __cdecl CDSBitmap::CreateObject() {
 
 ClassRegEntry CDSBitmap::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink dsBitmapInterfaceLink(&CDSBitmap::classInfo, &IDSBitmap::interfaceInfo,
+CDSInterfaceLink CDSBitmap::bitmapLink(&classInfo, &IDSBitmap::interfaceInfo,
     CastClassInterface<CDSBitmap, IDSBitmap>);
 
 CDSObject* CDSBitmap::GetOwner() {

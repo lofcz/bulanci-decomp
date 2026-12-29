@@ -5,7 +5,7 @@
 ClassRegEntry CDSGZipStreamData::classInfo(ClassId, &CDSObject::classInfo,
     CreateObject);
 
-CDSInterfaceLink gzipDataReferenced(&CDSGZipStreamData::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSGZipStreamData::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSGZipStreamData, IDSReferenced>);
 
 CDSObject* CDSGZipStreamData::GetOwner() {

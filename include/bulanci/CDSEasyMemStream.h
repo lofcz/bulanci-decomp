@@ -4,6 +4,9 @@
 #include "CDSHeapBuffer.h"
 
 class CDSEasyMemStream : public CDSObject, public IDSReferenced, public IDSStream {
+    static CDSInterfaceLink referencedLink;
+    static CDSInterfaceLink streamLink;
+
     int position;
     int size;
     int capacity;

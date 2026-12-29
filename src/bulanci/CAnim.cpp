@@ -4,7 +4,7 @@
 
 ClassRegEntry CAnim::classInfo(ClassId, &CBitmap::classInfo, CreateObject);
 
-CDSInterfaceLink animInterface(&CAnim::classInfo, &IDSAnim::interfaceInfo,
+CDSInterfaceLink CAnim::animLink(&classInfo, &IDSAnim::interfaceInfo,
     CastClassInterface<CAnim, IDSAnim>);
 
 void CAnim::OnShow(uchar shown) {

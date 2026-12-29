@@ -2,10 +2,10 @@
 
 ClassRegEntry CDSMpxStream::classInfo(ClassId, &CDSMpx::classInfo, CreateObject);
 
-CDSInterfaceLink mpxStreamStreamable(&CDSMpxStream::classInfo, &IDSStreamable::interfaceInfo,
+CDSInterfaceLink CDSMpxStream::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSMpxStream, IDSStreamable>);
 
-CDSInterfaceLink mpxStreamResource(&CDSMpxStream::classInfo, &IDSResource::interfaceInfo,
+CDSInterfaceLink CDSMpxStream::resourceLink(&classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSMpxStream, IDSResource>);
 
 ClassRegEntry* CDSMpxStream::GetObjectClassTable() {

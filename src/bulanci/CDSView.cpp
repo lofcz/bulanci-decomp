@@ -10,10 +10,10 @@ CDSRect CDSView::renderClip;
 
 ClassRegEntry CDSView::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink viewEventHandler(&CDSView::classInfo, &IDSEventHandler::interfaceInfo,
+CDSInterfaceLink CDSView::eventHandlerLink(&classInfo, &IDSEventHandler::interfaceInfo,
     CastClassInterface<CDSView, IDSEventHandler>);
 
-CDSInterfaceLink viewUserData(&CDSView::classInfo, &IDSUserData::interfaceInfo,
+CDSInterfaceLink CDSView::userDataLink(&classInfo, &IDSUserData::interfaceInfo,
     CastClassInterface<CDSView, IDSUserData>);
 
 CDSObject* CDSView::GetOwner() { return this; }

@@ -5,13 +5,13 @@
 
 ClassRegEntry CDSSafeStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink safeStreamInterface(&CDSSafeStream::classInfo, &IDSStream::interfaceInfo,
+CDSInterfaceLink CDSSafeStream::streamLink(&classInfo, &IDSStream::interfaceInfo,
     CastClassInterface<CDSSafeStream, IDSStream>);
 
-CDSInterfaceLink safeStreamReferenced(&CDSSafeStream::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSSafeStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSSafeStream, IDSReferenced>);
 
-CDSInterfaceLink safeStreamClonable(&CDSSafeStream::classInfo, &IDSClonable::interfaceInfo,
+CDSInterfaceLink CDSSafeStream::clonableLink(&classInfo, &IDSClonable::interfaceInfo,
     CastClassInterface<CDSSafeStream, IDSClonable>);
 
 void* CDSSafeStream::CreateObject() {

@@ -16,7 +16,7 @@ static const CDSRect::Corner mineOffsets[GameDirection::Count] = {
 
 ClassRegEntry CMina::classInfo(ClassId, &CAnim::classInfo, CreateObject);
 
-CDSInterfaceLink mineUpdated(&CMina::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CMina::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CMina, IDSUpdated>);
 
 void CMina::OnShow(uchar shown) {

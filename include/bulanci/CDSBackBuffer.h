@@ -7,6 +7,8 @@
 STATIC_ASSERT(sizeof(DDSURFACEDESC) == 0x6c);
 
 class CDSBackBuffer : public CDSObject, public IDSImage {
+    static CDSInterfaceLink imageLink;
+
     IDirectDrawSurface* surface;
 public:
     enum { ClassId = 0x19 };

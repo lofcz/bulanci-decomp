@@ -22,6 +22,8 @@ STATIC_ASSERT(sizeof(IDSResource) == 8);
 class IDSStorage;
 
 class CDSResInfo : public CDSObject, public IDSStreamable {
+    static CDSInterfaceLink streamableLink;
+
     uint resourceKey;
     uint classId;
 

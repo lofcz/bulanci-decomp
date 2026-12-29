@@ -3,6 +3,8 @@
 #include "CControls.h"
 
 class CRuch : public CDSView, public IDSUpdated {
+    static CDSInterfaceLink updatedLink;
+
 public:
     enum { ClassId = 0x7d2 };
     static ClassRegEntry classInfo;

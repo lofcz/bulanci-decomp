@@ -4,6 +4,9 @@
 #include "CDSResInfo.h"
 
 class CHelpScript : public CDSScript, public IDSReferenced, public IDSResource {
+    static CDSInterfaceLink referencedLink;
+    static CDSInterfaceLink resourceLink;
+
     CDSView* pageView;
 public:
     enum { ClassId = 0x81c };

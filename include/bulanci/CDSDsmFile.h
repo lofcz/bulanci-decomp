@@ -10,6 +10,12 @@
 class CDSDsmFile : public CDSObject, public IDSVideoSource,
                    public IDSAudioSource, public IDSReferenced,
                    public IDSStreamable, public IDSResource {
+    static CDSInterfaceLink videoSourceLink;
+    static CDSInterfaceLink audioSourceLink;
+    static CDSInterfaceLink referencedLink;
+    static CDSInterfaceLink streamableLink;
+    static CDSInterfaceLink resourceLink;
+
     enum { Audio = 1, Video = 2 };
     enum {
         VideoHeaderSize = sizeof(IDSImage::Point) + sizeof(int) + 2 * sizeof(uint),

@@ -11,7 +11,7 @@ CDSClassRegistry IDSRunnable::interfaceInfo(InterfaceId);
 ClassRegEntry CDSWorkingThread::classInfo(ClassId, &CDSObject::classInfo,
     CreateObject);
 
-CDSInterfaceLink workingThreadRunnable(&CDSWorkingThread::classInfo, &IDSRunnable::interfaceInfo,
+CDSInterfaceLink CDSWorkingThread::runnableLink(&classInfo, &IDSRunnable::interfaceInfo,
     CastClassInterface<CDSWorkingThread, IDSRunnable>);
 
 CDSClassRegistry* IDSRunnable::GetInterfaceTypeInfo() {

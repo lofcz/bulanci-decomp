@@ -6,7 +6,7 @@
 
 ClassRegEntry CDSBackBuffer::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink backBufferImage(&CDSBackBuffer::classInfo, &IDSImage::interfaceInfo,
+CDSInterfaceLink CDSBackBuffer::imageLink(&classInfo, &IDSImage::interfaceInfo,
     CastClassInterface<CDSBackBuffer, IDSImage>);
 
 void* CDSBackBuffer::CreateObject() {

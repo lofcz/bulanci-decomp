@@ -7,10 +7,10 @@
 ClassRegEntry CDSEasyMemStream::classInfo(ClassId, &CDSObject::classInfo,
     CreateObject);
 
-CDSInterfaceLink memoryStreamReferenced(&CDSEasyMemStream::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSEasyMemStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSEasyMemStream, IDSReferenced>);
 
-CDSInterfaceLink memoryStreamInterface(&CDSEasyMemStream::classInfo, &IDSStream::interfaceInfo,
+CDSInterfaceLink CDSEasyMemStream::streamLink(&classInfo, &IDSStream::interfaceInfo,
     CastClassInterface<CDSEasyMemStream, IDSStream>);
 
 CDSEasyMemStream::CDSEasyMemStream(int initialCapacity, int growthStep) {

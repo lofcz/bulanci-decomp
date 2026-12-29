@@ -16,8 +16,6 @@ inline T* CDSObject::CheckedCast(const CDSClassRegistry& type) {
     return static_cast<T*>(CheckedCast(type.id));
 }
 
-struct CDSInterfaceLink;
-
 struct ClassRegEntry {
     typedef void* (__cdecl *Factory)();
     enum { LookupSize = 4096 };

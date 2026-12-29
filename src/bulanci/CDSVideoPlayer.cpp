@@ -7,7 +7,7 @@
 
 ClassRegEntry CDSVideoPlayer::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink videoPlayerUpdated(&CDSVideoPlayer::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CDSVideoPlayer::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CDSVideoPlayer, IDSUpdated>);
 
 CDSClassRegistry IDSVideoSource::interfaceInfo(InterfaceId);

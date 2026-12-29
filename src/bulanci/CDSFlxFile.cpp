@@ -88,16 +88,16 @@ static inline void DecodeRun(int length, const uchar*& source, uchar*& dest) {
 
 ClassRegEntry CDSFlxFile::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink flxFileVideoSource(&CDSFlxFile::classInfo, &IDSVideoSource::interfaceInfo,
+CDSInterfaceLink CDSFlxFile::videoSourceLink(&classInfo, &IDSVideoSource::interfaceInfo,
     CastClassInterface<CDSFlxFile, IDSVideoSource>);
 
-CDSInterfaceLink flxFileReferenced(&CDSFlxFile::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSFlxFile::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSFlxFile, IDSReferenced>);
 
-CDSInterfaceLink flxFileStreamable(&CDSFlxFile::classInfo, &IDSStreamable::interfaceInfo,
+CDSInterfaceLink CDSFlxFile::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSFlxFile, IDSStreamable>);
 
-CDSInterfaceLink flxFileResource(&CDSFlxFile::classInfo, &IDSResource::interfaceInfo,
+CDSInterfaceLink CDSFlxFile::resourceLink(&classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSFlxFile, IDSResource>);
 
 CDSClassRegistry* IDSVideoSource::GetInterfaceTypeInfo() {

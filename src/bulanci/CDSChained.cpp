@@ -3,7 +3,7 @@
 
 ClassRegEntry CDSChained::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink chainedStreamable(&CDSChained::classInfo, &IDSStreamable::interfaceInfo,
+CDSInterfaceLink CDSChained::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSChained, IDSStreamable>);
 
 void* CDSChained::CreateObject() {

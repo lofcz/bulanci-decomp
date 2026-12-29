@@ -5,10 +5,10 @@
 
 ClassRegEntry CDSAudioBankSample::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink audioBankSampleSource(&CDSAudioBankSample::classInfo, &IDSAudioSource::interfaceInfo,
+CDSInterfaceLink CDSAudioBankSample::audioSourceLink(&classInfo, &IDSAudioSource::interfaceInfo,
     CastClassInterface<CDSAudioBankSample, IDSAudioSource>);
 
-CDSInterfaceLink audioBankSampleReferenced(&CDSAudioBankSample::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSAudioBankSample::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSAudioBankSample, IDSReferenced>);
 
 void CDSAudioBankSample::Read(Handle& offset, void* output, uint size) {

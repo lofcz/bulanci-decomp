@@ -5,7 +5,7 @@
 
 ClassRegEntry CShot::classInfo(ClassId, &CGameView::classInfo, CreateObject);
 
-CDSInterfaceLink shotUpdated(&CShot::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CShot::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CShot, IDSUpdated>);
 
 ClassRegEntry* CShot::GetObjectClassTable() {

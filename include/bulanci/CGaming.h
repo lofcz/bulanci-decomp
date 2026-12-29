@@ -24,6 +24,8 @@ struct DangerZoneNode {
 STATIC_ASSERT(sizeof(DangerZoneNode) == 0x20);
 
 class CGaming : public CDSView, public IDSUpdated {
+    static CDSInterfaceLink updatedLink;
+
     friend class CBulanek;
     friend class CLevelScript;
     enum Timer { BonusTimer, WeaponTimer, VampireTimer };

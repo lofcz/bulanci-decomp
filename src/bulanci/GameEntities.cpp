@@ -470,5 +470,5 @@ void CWeapon::OnFrameTime(CDSImage::Raster*, ushort time) {
 
 ClassRegEntry CBitmap::classInfo(ClassId, &CGameView::classInfo, CreateObject);
 
-CDSInterfaceLink bitmapInterfaceLink(&CBitmap::classInfo, &IDSBitmap::interfaceInfo,
+CDSInterfaceLink CBitmap::bitmapLink(&classInfo, &IDSBitmap::interfaceInfo,
     CastClassInterface<CBitmap, IDSBitmap>);

@@ -252,10 +252,10 @@ const char* bonusKeySequences[GameBonus::Time] = { "442", "232", "324" };
 
 ClassRegEntry CGame::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink gameUpdated(&CGame::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CGame::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CGame, IDSUpdated>);
 
-CDSInterfaceLink gameSubject(&CGame::classInfo, &IDSSubject::interfaceInfo,
+CDSInterfaceLink CGame::subjectLink(&classInfo, &IDSSubject::interfaceInfo,
     CastClassInterface<CGame, IDSSubject>);
 
 uchar CGame::GetMaxAmmoForKind(uchar kind) const {

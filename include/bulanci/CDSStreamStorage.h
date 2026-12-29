@@ -7,6 +7,9 @@
 #include "IDSStorage.h"
 
 class CDSStreamStorage : public CDSObject, public IDSStorage, public IDSReferenced {
+    static CDSInterfaceLink storageLink;
+    static CDSInterfaceLink referencedLink;
+
     longlong dataOffset;
     CDSStreamRef source;
     CDSCollection entries;

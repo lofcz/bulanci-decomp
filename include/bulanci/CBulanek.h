@@ -8,6 +8,8 @@
 struct DangerZoneNode;
 
 class CBulanek : public CGameView, public IDSUpdated, public ODSImage {
+    static CDSInterfaceLink updatedLink;
+
     friend class CWeapon;
     friend class CGaming;
 public:

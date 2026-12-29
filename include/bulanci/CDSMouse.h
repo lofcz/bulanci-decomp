@@ -3,6 +3,8 @@
 #include "IDSInterface.h"
 
 class CDSMouse : public CDSObject, public IDSReferenced {
+    static CDSInterfaceLink referencedLink;
+
 public:
     enum { ClassId = 0x1d };
     static ClassRegEntry classInfo;

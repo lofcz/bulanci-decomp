@@ -203,16 +203,16 @@ CDSClassRegistry IDSImage::interfaceInfo(InterfaceId);
 
 ClassRegEntry CDSImage::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink imageInterface(&CDSImage::classInfo, &IDSImage::interfaceInfo,
+CDSInterfaceLink CDSImage::imageLink(&classInfo, &IDSImage::interfaceInfo,
     CastClassInterface<CDSImage, IDSImage>);
 
-CDSInterfaceLink imageReferenced(&CDSImage::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSImage::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSImage, IDSReferenced>);
 
-CDSInterfaceLink imageStreamable(&CDSImage::classInfo, &IDSStreamable::interfaceInfo,
+CDSInterfaceLink CDSImage::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSImage, IDSStreamable>);
 
-CDSInterfaceLink imageResource(&CDSImage::classInfo, &IDSResource::interfaceInfo,
+CDSInterfaceLink CDSImage::resourceLink(&classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSImage, IDSResource>);
 
 void* CDSImage::CreateObject() {

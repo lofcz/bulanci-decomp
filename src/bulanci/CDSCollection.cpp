@@ -8,7 +8,7 @@
 
 ClassRegEntry CDSCollection::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink collectionStreamable(&CDSCollection::classInfo, &IDSStreamable::interfaceInfo,
+CDSInterfaceLink CDSCollection::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSCollection, IDSStreamable>);
 
 void* CDSCollection::CreateObject() {

@@ -11,7 +11,7 @@ static inline int RandomBelow(int limit) {
 
 ClassRegEntry CRuch::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink ruchUpdated(&CRuch::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CRuch::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CRuch, IDSUpdated>);
 
 CRuch::CRuch() {

@@ -7,10 +7,10 @@
 
 ClassRegEntry CDSMpx::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink mpxAudioSource(&CDSMpx::classInfo, &IDSAudioSource::interfaceInfo,
+CDSInterfaceLink CDSMpx::audioSourceLink(&classInfo, &IDSAudioSource::interfaceInfo,
     CastClassInterface<CDSMpx, IDSAudioSource>);
 
-CDSInterfaceLink mpxReferenced(&CDSMpx::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSMpx::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSMpx, IDSReferenced>);
 
 ClassRegEntry* CDSMpx::GetObjectClassTable() {

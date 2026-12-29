@@ -3,6 +3,8 @@
 #include "CScrollBar.h"
 
 class CScroller : public CDSView, public IDSUpdated {
+    static CDSInterfaceLink updatedLink;
+
 protected:
     enum { FrameWidth = 3, FrameInset = 2 * FrameWidth, InitialBarSize = 10 };
     enum { ScrollTimer = 0, ScrollDelayMs = 200 };

@@ -5,6 +5,9 @@
 #include "CDSDSPtr.h"
 
 class CDSAudioBankSample : public CDSObject, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
+    static CDSInterfaceLink audioSourceLink;
+    static CDSInterfaceLink referencedLink;
+
     CDSHeapBuffer pcmData;
     CDSAudioBankSample() {}
 public:

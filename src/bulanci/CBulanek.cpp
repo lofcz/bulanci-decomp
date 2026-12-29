@@ -45,7 +45,7 @@ static inline CDSRect MakeZoneBounds(int left, int top, int right, int bottom) {
 
 ClassRegEntry CBulanek::classInfo(ClassId, &CGameView::classInfo, CreateObject);
 
-CDSInterfaceLink bulanekUpdated(&CBulanek::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CBulanek::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CBulanek, IDSUpdated>);
 
 void CBulanek::SyncWeaponFrame() {

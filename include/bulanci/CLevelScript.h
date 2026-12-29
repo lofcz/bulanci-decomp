@@ -8,6 +8,10 @@ class CDSRect;
 class CDynPtrArray;
 
 class CLevelScript : public CDSScript, public IDSReferenced, public IDSResource, public IDSUpdated {
+    static CDSInterfaceLink referencedLink;
+    static CDSInterfaceLink resourceLink;
+    static CDSInterfaceLink updatedLink;
+
     CGaming* gaming;
     CGame* game;
 

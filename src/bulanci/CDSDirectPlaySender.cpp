@@ -90,7 +90,7 @@ void* __cdecl CDSDirectPlaySender::CreateObject() {
 
 ClassRegEntry CDSDirectPlaySender::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink directPlaySenderRunnableLink(&CDSDirectPlaySender::classInfo, &IDSRunnable::interfaceInfo,
+CDSInterfaceLink CDSDirectPlaySender::runnableLink(&classInfo, &IDSRunnable::interfaceInfo,
     CastClassInterface<CDSDirectPlaySender, IDSRunnable>);
 
 CDSObject* CDSDirectPlaySender::GetOwner() {

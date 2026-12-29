@@ -9,10 +9,10 @@
 
 ClassRegEntry CHelpScript::classInfo(ClassId, &CDSScript::classInfo, CreateObject);
 
-CDSInterfaceLink helpScriptReferenced(&CHelpScript::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CHelpScript::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CHelpScript, IDSReferenced>);
 
-CDSInterfaceLink helpScriptResource(&CHelpScript::classInfo, &IDSResource::interfaceInfo,
+CDSInterfaceLink CHelpScript::resourceLink(&classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CHelpScript, IDSResource>);
 
 extern "C" {

@@ -4,6 +4,8 @@
 #include "CDSBitmap.h"
 
 class CBitmap : public CGameView, public IDSBitmap {
+    static CDSInterfaceLink bitmapLink;
+
 protected:
     CBitmap();
 public:

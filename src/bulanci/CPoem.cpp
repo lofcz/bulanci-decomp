@@ -4,13 +4,13 @@
 
 ClassRegEntry CPoem::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink poemReferenced(&CPoem::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CPoem::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CPoem, IDSReferenced>);
 
-CDSInterfaceLink poemResource(&CPoem::classInfo, &IDSResource::interfaceInfo,
+CDSInterfaceLink CPoem::resourceLink(&classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CPoem, IDSResource>);
 
-CDSInterfaceLink poemStreamable(&CPoem::classInfo, &IDSStreamable::interfaceInfo,
+CDSInterfaceLink CPoem::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CPoem, IDSStreamable>);
 
 CDSObject* CPoem::GetOwner() {

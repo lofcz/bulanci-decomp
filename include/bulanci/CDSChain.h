@@ -3,6 +3,8 @@
 #include "CDSChained.h"
 
 class CDSChain : public CDSObject, public IDSStreamable {
+    static CDSInterfaceLink streamableLink;
+
     CDSChained* tail;
     CDSChained** childIndex;
     int count;

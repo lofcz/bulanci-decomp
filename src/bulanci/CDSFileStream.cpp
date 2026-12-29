@@ -16,13 +16,13 @@ CDSObject* CDSFileStream::GetOwner() {
 
 ClassRegEntry CDSFileStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink fileStreamReferenced(&CDSFileStream::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSFileStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSFileStream, IDSReferenced>);
 
-CDSInterfaceLink fileStreamStream(&CDSFileStream::classInfo, &IDSStream::interfaceInfo,
+CDSInterfaceLink CDSFileStream::streamLink(&classInfo, &IDSStream::interfaceInfo,
     CastClassInterface<CDSFileStream, IDSStream>);
 
-CDSInterfaceLink fileStreamClonable(&CDSFileStream::classInfo, &IDSClonable::interfaceInfo,
+CDSInterfaceLink CDSFileStream::clonableLink(&classInfo, &IDSClonable::interfaceInfo,
     CastClassInterface<CDSFileStream, IDSClonable>);
 
 CDSFileStream::CDSFileStream(CDsString path, uint mode) : handle(INVALID_HANDLE_VALUE) {

@@ -7,6 +7,10 @@
 
 class CDSSafeStream : public CDSObject, public IDSStream,
                       public IDSReferenced, public IDSClonable {
+    static CDSInterfaceLink streamLink;
+    static CDSInterfaceLink referencedLink;
+    static CDSInterfaceLink clonableLink;
+
     CDSChain threadSlices;
     CDSCriticalSection criticalSection;
     CDsString name;

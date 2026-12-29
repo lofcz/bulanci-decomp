@@ -5,6 +5,9 @@
 class CDSMemQueue;
 
 class CDSQueueStream : public CDSObject, public IDSStream, public IDSReferenced {
+    static CDSInterfaceLink streamLink;
+    static CDSInterfaceLink referencedLink;
+
     CDSQueueStream() : queue(0) {}
     CDSMemQueue* queue;
     int origin;

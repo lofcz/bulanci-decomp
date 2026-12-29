@@ -3,6 +3,8 @@
 #include "IDSStreamable.h"
 
 class CDSCollection : public CDSObject, public IDSStreamable {
+    static CDSInterfaceLink streamableLink;
+
 public:
     enum { ClassId = 0x57, DefaultGrowth = 32, NotFound = -1 };
     static ClassRegEntry classInfo;

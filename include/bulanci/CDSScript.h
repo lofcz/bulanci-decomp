@@ -4,6 +4,8 @@
 #include "CDSHeapBuffer.h"
 
 class CDSScript : public CDSObject, public IDSStreamable {
+    static CDSInterfaceLink streamableLink;
+
 public:
     typedef int (__cdecl *Opcode)(CDSScript*);
     enum { ClassId = 0x3b, FirstCustomOpcode = 45, MaxOpcodes = 256, MaxArguments = 256 };

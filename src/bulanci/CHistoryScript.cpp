@@ -7,10 +7,10 @@
 
 ClassRegEntry CHistoryScript::classInfo(ClassId, &CDSScript::classInfo, CreateObject);
 
-CDSInterfaceLink historyScriptReferenced(&CHistoryScript::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CHistoryScript::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CHistoryScript, IDSReferenced>);
 
-CDSInterfaceLink historyScriptResource(&CHistoryScript::classInfo, &IDSResource::interfaceInfo,
+CDSInterfaceLink CHistoryScript::resourceLink(&classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CHistoryScript, IDSResource>);
 
 extern "C" {

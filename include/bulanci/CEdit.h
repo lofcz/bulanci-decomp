@@ -6,6 +6,8 @@
 #include "ViewRect.h"
 
 class CEdit : public CDSView, public IDSUpdated {
+    static CDSInterfaceLink updatedLink;
+
     enum { BlinkTimer = 0, BlinkIntervalMs = 1000, NoCaret = -1 };
     enum { TextInset = 5, TextMargin = 15, EditHeight = 23, CaretPadding = 1, UnderlineHeight = 2 };
 

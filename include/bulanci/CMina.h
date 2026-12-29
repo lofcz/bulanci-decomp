@@ -6,6 +6,8 @@
 struct DangerZoneNode;
 
 class CMina : public CAnim, public IDSUpdated {
+    static CDSInterfaceLink updatedLink;
+
     CBulanek* source;
     DangerZoneNode* zone;
     CGaming* zoneManager;

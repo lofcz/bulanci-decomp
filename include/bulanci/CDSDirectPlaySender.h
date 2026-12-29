@@ -6,6 +6,8 @@
 #include "DirectPlay.h"
 
 class CDSDirectPlaySender : public CDSObject, public IDSRunnable {
+    static CDSInterfaceLink runnableLink;
+
     enum { InitialQueueSize = 8192, QueueGrowth = 2048 };
     CDSMemQueue queue;
     CDSHeapBuffer scratch;

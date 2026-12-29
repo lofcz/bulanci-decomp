@@ -141,6 +141,11 @@ public:
 
 class CDSImage : public CDSObject, public IDSImage, public IDSReferenced,
                  public IDSStreamable, public IDSResource {
+    static CDSInterfaceLink imageLink;
+    static CDSInterfaceLink referencedLink;
+    static CDSInterfaceLink streamableLink;
+    static CDSInterfaceLink resourceLink;
+
 public:
     enum { ClassId = 0x1c };
     static ClassRegEntry classInfo;

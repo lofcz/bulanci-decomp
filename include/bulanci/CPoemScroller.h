@@ -4,6 +4,8 @@
 #include "CDSHeapBuffer.h"
 
 class CPoemScroller : public CDSView, public IDSUpdated {
+    static CDSInterfaceLink updatedLink;
+
     enum { ScrollTimer = 0, ScrollIntervalMs = 120, InitialDelayMs = 3000 };
     enum { TopFade, BottomFade, FadeCount };
     enum { FadeHeight = 40, OpacityLevels = 256, OpacityStep = OpacityLevels / FadeHeight };

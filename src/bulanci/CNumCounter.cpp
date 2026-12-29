@@ -6,7 +6,7 @@
 
 ClassRegEntry CNumCounter::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink numCounterUpdated(&CNumCounter::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CNumCounter::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CNumCounter, IDSUpdated>);
 
 void CNumCounter::UpdateDigit(int digit, bool* changed) {

@@ -32,7 +32,7 @@ static ushort localCommands[CBulanciConfigStore::MaxLocalPlayers] = {
 
 ClassRegEntry CStartGame2::classInfo(ClassId, &CWindow::classInfo, CreateObject);
 
-CDSInterfaceLink startGame2Updated(&CStartGame2::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CStartGame2::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CStartGame2, IDSUpdated>);
 
 CStartGame2::CStartGame2() {}

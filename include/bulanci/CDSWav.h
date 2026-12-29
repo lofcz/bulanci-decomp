@@ -5,6 +5,9 @@
 #include "CDSDSPtr.h"
 
 class CDSWav : public CDSObject, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
+    static CDSInterfaceLink audioSourceLink;
+    static CDSInterfaceLink referencedLink;
+
 protected:
     CDSStreamRef source;
     longlong dataOffset;

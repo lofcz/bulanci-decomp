@@ -3,6 +3,7 @@
 #include <globals.h>
 
 class IDSInterface;
+struct CDSInterfaceLink;
 
 class CDSObject {
 public:

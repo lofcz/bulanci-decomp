@@ -4,6 +4,10 @@
 
 class CDSFilterStream : public CDSObject, public IDSReferenced,
                         public IDSStream, public IDSClonable {
+    static CDSInterfaceLink referencedLink;
+    static CDSInterfaceLink streamLink;
+    static CDSInterfaceLink clonableLink;
+
     longlong sourcePosition;
     longlong startOffset;
     longlong endOffset;

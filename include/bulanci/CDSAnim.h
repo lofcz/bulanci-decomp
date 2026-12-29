@@ -32,6 +32,8 @@ public:
 STATIC_ASSERT(sizeof(IDSAnim) == 0x58);
 
 class CDSAnim : public CDSBitmap, public IDSAnim {
+    static CDSInterfaceLink animLink;
+
 public:
     enum { ClassId = 0x33 };
     static ClassRegEntry classInfo;

@@ -4,6 +4,10 @@
 
 class CDSFileStream : public CDSObject, public IDSReferenced,
                       public IDSStream, public IDSClonable {
+    static CDSInterfaceLink referencedLink;
+    static CDSInterfaceLink streamLink;
+    static CDSInterfaceLink clonableLink;
+
     CDsString name;
     HANDLE handle;
 public:

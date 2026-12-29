@@ -5,19 +5,19 @@
 
 ClassRegEntry CDSDsmFile::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink dsmVideoSource(&CDSDsmFile::classInfo, &IDSVideoSource::interfaceInfo,
+CDSInterfaceLink CDSDsmFile::videoSourceLink(&classInfo, &IDSVideoSource::interfaceInfo,
     CastClassInterface<CDSDsmFile, IDSVideoSource>);
 
-CDSInterfaceLink dsmAudioSource(&CDSDsmFile::classInfo, &IDSAudioSource::interfaceInfo,
+CDSInterfaceLink CDSDsmFile::audioSourceLink(&classInfo, &IDSAudioSource::interfaceInfo,
     CastClassInterface<CDSDsmFile, IDSAudioSource>);
 
-CDSInterfaceLink dsmReferenced(&CDSDsmFile::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSDsmFile::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSDsmFile, IDSReferenced>);
 
-CDSInterfaceLink dsmStreamable(&CDSDsmFile::classInfo, &IDSStreamable::interfaceInfo,
+CDSInterfaceLink CDSDsmFile::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSDsmFile, IDSStreamable>);
 
-CDSInterfaceLink dsmResource(&CDSDsmFile::classInfo, &IDSResource::interfaceInfo,
+CDSInterfaceLink CDSDsmFile::resourceLink(&classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSDsmFile, IDSResource>);
 
 void CDSDsmFile::Read(Handle& handle, void* buffer, uint size) {

@@ -9,6 +9,8 @@
 class IDSVideoSource;
 
 class CDSVideoPlayer : public CDSObject, public IDSUpdated {
+    static CDSInterfaceLink updatedLink;
+
     friend class CBulanek;
     friend class CDSAudioVideoPlayer;
 

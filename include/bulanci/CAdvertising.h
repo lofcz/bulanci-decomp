@@ -3,8 +3,6 @@
 #include "CWindow.h"
 #include "CDSUpdatedItem.h"
 
-struct CDSInterfaceLink;
-
 class CAdvertising : public CWindow, public IDSUpdated {
     static CDSInterfaceLink updatedLink;
 

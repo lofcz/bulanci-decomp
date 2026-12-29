@@ -1193,7 +1193,7 @@ void CGaming::SpawnSpecialPickupIfAllowed(bool force) {
 
 ClassRegEntry CGaming::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink gamingUpdatedLink(&CGaming::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CGaming::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CGaming, IDSUpdated>);
 
 int CGaming::RandomRange(int lower, int upper) {

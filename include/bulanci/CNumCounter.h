@@ -3,6 +3,8 @@
 #include "CControls.h"
 
 class CNumCounter : public CDSView, public IDSUpdated {
+    static CDSInterfaceLink updatedLink;
+
     enum Image { DigitStrip, DigitFrame, ImageCount };
     enum Digit { Hundreds, Tens, Ones, DigitCount };
     enum { DigitGap = 2, Modulus = 1000, Maximum = Modulus - 1, ScrollTimer = 0, ScrollIntervalMs = 100 };

@@ -8,13 +8,13 @@
 
 ClassRegEntry CDSAudioBank::classInfo(ClassId, &CDSObject::classInfo, Create);
 
-CDSInterfaceLink audioBankReferenced(&CDSAudioBank::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSAudioBank::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSAudioBank, IDSReferenced>);
 
-CDSInterfaceLink audioBankResource(&CDSAudioBank::classInfo, &IDSResource::interfaceInfo,
+CDSInterfaceLink CDSAudioBank::resourceLink(&classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSAudioBank, IDSResource>);
 
-CDSInterfaceLink audioBankStreamable(&CDSAudioBank::classInfo, &IDSStreamable::interfaceInfo,
+CDSInterfaceLink CDSAudioBank::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSAudioBank, IDSStreamable>);
 
 CDSAudioPlayer* CDSAudioBank::TriggerBankSample(uint channel, CDSAudioBank* bank, int index, int pan,

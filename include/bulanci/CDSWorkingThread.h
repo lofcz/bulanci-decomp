@@ -23,6 +23,8 @@ public:
 STATIC_ASSERT(sizeof(IDSRunnable) == 0x14);
 
 class CDSWorkingThread : public CDSObject, public IDSRunnable {
+    static CDSInterfaceLink runnableLink;
+
     typedef void (__cdecl *Callback)(void*);
 
     Callback callback;

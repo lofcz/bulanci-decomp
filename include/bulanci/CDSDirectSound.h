@@ -14,6 +14,10 @@
 
 class CDSDirectSound : public CDSObject, public IDSUpdated,
                        public IDSEventHandler, public IDSRunnable, public CDSDSPtr {
+    static CDSInterfaceLink updatedLink;
+    static CDSInterfaceLink eventHandlerLink;
+    static CDSInterfaceLink runnableLink;
+
     enum { PlaybackTimer = 0, PlaybackPollIntervalMs = 80 };
 
     IDirectSound* device;

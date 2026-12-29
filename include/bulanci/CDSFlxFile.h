@@ -6,6 +6,11 @@
 
 class CDSFlxFile : public CDSObject, public IDSVideoSource, public IDSReferenced,
                    public IDSStreamable, public IDSResource {
+    static CDSInterfaceLink videoSourceLink;
+    static CDSInterfaceLink referencedLink;
+    static CDSInterfaceLink streamableLink;
+    static CDSInterfaceLink resourceLink;
+
     longlong frameDataStart;
     CDSStreamRef stream;
     CDSHeapBuffer frameData;

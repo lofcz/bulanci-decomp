@@ -6,6 +6,10 @@
 
 class CDSResourceSign : public CDSObject, public IDSStreamable,
                         public IDSResource, public IDSReferenced {
+    static CDSInterfaceLink streamableLink;
+    static CDSInterfaceLink resourceLink;
+    static CDSInterfaceLink referencedLink;
+
     struct SignatureDate : public CDate {
         SignatureDate() { SetDate(0, 1, 1); }
     } date;

@@ -4,6 +4,9 @@
 #include "CDSResInfo.h"
 
 class CDSMpxStream : public CDSMpx, public IDSStreamable, public IDSResource {
+    static CDSInterfaceLink streamableLink;
+    static CDSInterfaceLink resourceLink;
+
 public:
     enum { ClassId = 0x30 };
     static ClassRegEntry classInfo;

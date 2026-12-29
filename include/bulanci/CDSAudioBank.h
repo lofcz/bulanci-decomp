@@ -8,6 +8,10 @@
 
 class CDSAudioBank : public CDSObject, public IDSReferenced, public IDSResource,
                      public IDSStreamable, public CDSDSPtr {
+    static CDSInterfaceLink referencedLink;
+    static CDSInterfaceLink resourceLink;
+    static CDSInterfaceLink streamableLink;
+
     struct SampleReader;
     enum { BankSampleRate = 22050 };
     CDSPtrSlotVec samples;

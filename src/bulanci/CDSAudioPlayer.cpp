@@ -12,7 +12,7 @@ CDynPtrArray CDSAudioPlayer::streamingPlayers;
 
 ClassRegEntry CDSAudioPlayer::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink audioPlayerReferenced(&CDSAudioPlayer::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSAudioPlayer::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSAudioPlayer, IDSReferenced>);
 
 void* __cdecl CDSAudioPlayer::CreateObject() {

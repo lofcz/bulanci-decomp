@@ -58,13 +58,13 @@ STATIC_ASSERT(sizeof(levelOpcodes) / sizeof(*levelOpcodes) == CLevelScript::Leve
 
 ClassRegEntry CLevelScript::classInfo(ClassId, &CDSScript::classInfo, CreateObject);
 
-CDSInterfaceLink levelScriptReferenced(&CLevelScript::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CLevelScript::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CLevelScript, IDSReferenced>);
 
-CDSInterfaceLink levelScriptResource(&CLevelScript::classInfo, &IDSResource::interfaceInfo,
+CDSInterfaceLink CLevelScript::resourceLink(&classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CLevelScript, IDSResource>);
 
-CDSInterfaceLink levelScriptUpdated(&CLevelScript::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CLevelScript::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CLevelScript, IDSUpdated>);
 
 void CGaming::InsertOpponent(int color, int hits, int speed, int weapon) {

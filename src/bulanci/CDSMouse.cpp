@@ -19,5 +19,5 @@ void* __cdecl CDSMouse::CreateObject() {
 
 ClassRegEntry CDSMouse::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink mouseReferencedLink(&CDSMouse::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSMouse::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSMouse, IDSReferenced>);

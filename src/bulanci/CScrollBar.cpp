@@ -378,5 +378,5 @@ void CScrollBar::SetRange(int low, int high) {
 
 ClassRegEntry CScrollBar::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink scrollBarUpdatedLink(&CScrollBar::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CScrollBar::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CScrollBar, IDSUpdated>);

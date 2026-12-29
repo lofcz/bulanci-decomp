@@ -4,13 +4,13 @@
 ClassRegEntry CDSFilterStream::classInfo(ClassId, &CDSObject::classInfo,
     CreateObject);
 
-CDSInterfaceLink filterStreamReferenced(&CDSFilterStream::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSFilterStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSFilterStream, IDSReferenced>);
 
-CDSInterfaceLink filterStreamInterface(&CDSFilterStream::classInfo, &IDSStream::interfaceInfo,
+CDSInterfaceLink CDSFilterStream::streamLink(&classInfo, &IDSStream::interfaceInfo,
     CastClassInterface<CDSFilterStream, IDSStream>);
 
-CDSInterfaceLink filterStreamClonable(&CDSFilterStream::classInfo, &IDSClonable::interfaceInfo,
+CDSInterfaceLink CDSFilterStream::clonableLink(&classInfo, &IDSClonable::interfaceInfo,
     CastClassInterface<CDSFilterStream, IDSClonable>);
 
 void CDSFilterStream::Flush() {

@@ -5,7 +5,7 @@
 
 ClassRegEntry CDSAnim::classInfo(ClassId, &CDSBitmap::classInfo, CreateObject);
 
-CDSInterfaceLink dsAnimInterface(&CDSAnim::classInfo, &IDSAnim::interfaceInfo,
+CDSInterfaceLink CDSAnim::animLink(&classInfo, &IDSAnim::interfaceInfo,
     CastClassInterface<CDSAnim, IDSAnim>);
 
 CDSClassRegistry* IDSAnim::GetInterfaceTypeInfo() {

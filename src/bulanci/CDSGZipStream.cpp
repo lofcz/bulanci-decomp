@@ -16,13 +16,13 @@ void CDSGZipStream::ReleaseObject() {
 
 ClassRegEntry CDSGZipStream::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink gzipStreamReferenced(&CDSGZipStream::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSGZipStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSGZipStream, IDSReferenced>);
 
-CDSInterfaceLink gzipStreamStream(&CDSGZipStream::classInfo, &IDSStream::interfaceInfo,
+CDSInterfaceLink CDSGZipStream::streamLink(&classInfo, &IDSStream::interfaceInfo,
     CastClassInterface<CDSGZipStream, IDSStream>);
 
-CDSInterfaceLink gzipStreamClonable(&CDSGZipStream::classInfo, &IDSClonable::interfaceInfo,
+CDSInterfaceLink CDSGZipStream::clonableLink(&classInfo, &IDSClonable::interfaceInfo,
     CastClassInterface<CDSGZipStream, IDSClonable>);
 
 void CDSGZipStream::Close() {

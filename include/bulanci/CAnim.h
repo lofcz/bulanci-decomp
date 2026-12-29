@@ -4,6 +4,8 @@
 #include "CDSAnim.h"
 
 class CAnim : public CBitmap, public IDSAnim {
+    static CDSInterfaceLink animLink;
+
 public:
     enum { ClassId = 0x7ef };
     static ClassRegEntry classInfo;

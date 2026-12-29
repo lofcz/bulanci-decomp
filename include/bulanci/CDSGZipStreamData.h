@@ -3,6 +3,8 @@
 #include "IDSInterface.h"
 
 class CDSGZipStreamData : public CDSObject, public IDSReferenced {
+    static CDSInterfaceLink referencedLink;
+
     friend class CDSGZipStream;
 
     longlong uncompressedSize;

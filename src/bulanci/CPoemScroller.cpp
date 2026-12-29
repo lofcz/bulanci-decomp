@@ -12,7 +12,7 @@
 
 ClassRegEntry CPoemScroller::classInfo(ClassId, &CDSView::classInfo, CreateObject);
 
-CDSInterfaceLink poemScrollerUpdated(&CPoemScroller::classInfo, &IDSUpdated::interfaceInfo,
+CDSInterfaceLink CPoemScroller::updatedLink(&classInfo, &IDSUpdated::interfaceInfo,
     CastClassInterface<CPoemScroller, IDSUpdated>);
 
 CDSObject* CPoemScroller::GetOwner() {

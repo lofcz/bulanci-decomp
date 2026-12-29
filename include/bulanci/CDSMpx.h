@@ -5,6 +5,9 @@
 #include "IDSStream.h"
 
 class CDSMpx : public CDSObject, public IDSAudioSource, public IDSReferenced, public CDSDSPtr {
+    static CDSInterfaceLink audioSourceLink;
+    static CDSInterfaceLink referencedLink;
+
 protected:
     CDSStreamRef source;
     longlong dataOffset;

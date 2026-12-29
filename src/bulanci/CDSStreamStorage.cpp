@@ -11,10 +11,10 @@
 ClassRegEntry CDSStreamStorage::classInfo(ClassId, &CDSObject::classInfo,
     CreateObject);
 
-CDSInterfaceLink streamStorageInterface(&CDSStreamStorage::classInfo, &IDSStorage::interfaceInfo,
+CDSInterfaceLink CDSStreamStorage::storageLink(&classInfo, &IDSStorage::interfaceInfo,
     CastClassInterface<CDSStreamStorage, IDSStorage>);
 
-CDSInterfaceLink streamStorageReferenced(&CDSStreamStorage::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSStreamStorage::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSStreamStorage, IDSReferenced>);
 
 ClassRegEntry* CDSStreamStorage::GetObjectClassTable() {

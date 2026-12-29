@@ -8,10 +8,10 @@
 ClassRegEntry CDSQueueStream::classInfo(ClassId, &CDSObject::classInfo,
     CreateObject);
 
-CDSInterfaceLink queueStreamLink(&CDSQueueStream::classInfo, &IDSStream::interfaceInfo,
+CDSInterfaceLink CDSQueueStream::streamLink(&classInfo, &IDSStream::interfaceInfo,
     CastClassInterface<CDSQueueStream, IDSStream>);
 
-CDSInterfaceLink queueReferencedLink(&CDSQueueStream::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSQueueStream::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSQueueStream, IDSReferenced>);
 
 void* CDSQueueStream::CreateObject() {

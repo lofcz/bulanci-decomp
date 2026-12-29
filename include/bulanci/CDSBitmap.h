@@ -26,6 +26,8 @@ public:
 STATIC_ASSERT(sizeof(IDSBitmap) == 0x10);
 
 class CDSBitmap : public CDSView, public IDSBitmap {
+    static CDSInterfaceLink bitmapLink;
+
 protected:
     CDSBitmap();
 public:

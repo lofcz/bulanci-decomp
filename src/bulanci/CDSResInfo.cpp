@@ -3,7 +3,7 @@
 
 ClassRegEntry CDSResInfo::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink resourceInfoStreamable(&CDSResInfo::classInfo, &IDSStreamable::interfaceInfo,
+CDSInterfaceLink CDSResInfo::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSResInfo, IDSStreamable>);
 
 CDSClassRegistry* IDSResource::GetInterfaceTypeInfo() {

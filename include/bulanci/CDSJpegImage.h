@@ -13,6 +13,11 @@ extern "C" void jinit_memory_mgr(j_common_ptr context);
 
 class CDSJpegImage : public CDSObject, public IDSImage, public IDSReferenced,
                      public IDSStreamable, public IDSResource {
+    static CDSInterfaceLink imageLink;
+    static CDSInterfaceLink referencedLink;
+    static CDSInterfaceLink streamableLink;
+    static CDSInterfaceLink resourceLink;
+
     int quality;
 public:
     enum { ClassId = 0x15 };

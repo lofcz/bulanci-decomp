@@ -30,7 +30,7 @@ STATIC_ASSERT(sizeof(baseOpcodes) / sizeof(*baseOpcodes) == CDSScript::FirstCust
 
 ClassRegEntry CDSScript::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink scriptStreamable(&CDSScript::classInfo, &IDSStreamable::interfaceInfo,
+CDSInterfaceLink CDSScript::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSScript, IDSStreamable>);
 
 int CDSScript::OpArgCount(CDSScript* script) {

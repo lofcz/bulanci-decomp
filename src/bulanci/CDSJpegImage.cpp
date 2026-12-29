@@ -159,16 +159,16 @@ struct JpegScan {
 
 ClassRegEntry CDSJpegImage::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink jpegImageInterface(&CDSJpegImage::classInfo, &IDSImage::interfaceInfo,
+CDSInterfaceLink CDSJpegImage::imageLink(&classInfo, &IDSImage::interfaceInfo,
     CastClassInterface<CDSJpegImage, IDSImage>);
 
-CDSInterfaceLink jpegImageReferenced(&CDSJpegImage::classInfo, &IDSReferenced::interfaceInfo,
+CDSInterfaceLink CDSJpegImage::referencedLink(&classInfo, &IDSReferenced::interfaceInfo,
     CastClassInterface<CDSJpegImage, IDSReferenced>);
 
-CDSInterfaceLink jpegImageStreamable(&CDSJpegImage::classInfo, &IDSStreamable::interfaceInfo,
+CDSInterfaceLink CDSJpegImage::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSJpegImage, IDSStreamable>);
 
-CDSInterfaceLink jpegImageResource(&CDSJpegImage::classInfo, &IDSResource::interfaceInfo,
+CDSInterfaceLink CDSJpegImage::resourceLink(&classInfo, &IDSResource::interfaceInfo,
     CastClassInterface<CDSJpegImage, IDSResource>);
 
 CDSObject* CDSJpegImage::GetOwner() {

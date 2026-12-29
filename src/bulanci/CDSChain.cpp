@@ -9,7 +9,7 @@
 
 ClassRegEntry CDSChain::classInfo(ClassId, &CDSObject::classInfo, CreateObject);
 
-CDSInterfaceLink chainStreamable(&CDSChain::classInfo, &IDSStreamable::interfaceInfo,
+CDSInterfaceLink CDSChain::streamableLink(&classInfo, &IDSStreamable::interfaceInfo,
     CastClassInterface<CDSChain, IDSStreamable>);
 
 void* CDSChain::CreateObject() {

@@ -5,6 +5,10 @@
 #include "CDSHeapBuffer.h"
 
 class CDSGZipStream : public CDSObject, public IDSReferenced, public IDSStream, public IDSClonable {
+    static CDSInterfaceLink referencedLink;
+    static CDSInterfaceLink streamLink;
+    static CDSInterfaceLink clonableLink;
+
     enum {
         BlockSize = 32 * 1024,
         BufferPadding = 64,
