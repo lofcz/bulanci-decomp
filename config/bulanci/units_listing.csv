@@ -48,6 +48,7 @@ CDSMpx,CDSMpx
 CDSMpxDecoder,CDSMpxDecoder
 CDSMpxStream,CDSMpxStream
 CDSObject,CDSObject
+CDSPtrSlotVec,CDSPtrSlotVec
 CDSQueueStream,CDSQueueStream
 CDSRegKeyException,CDSRegKeyException
 CDSResInfo,CDSResInfo
