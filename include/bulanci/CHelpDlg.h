@@ -7,6 +7,11 @@
 
 class CHelpDlg : public CWindow {
     struct Pages : CDynPtrArray {
+        Pages() {
+            size = 0;
+            growth = 8;
+        }
+        void*& operator[](int index) { return entries[index]; }
         ~Pages() {
             size = 0;
         }
@@ -15,6 +20,14 @@ class CHelpDlg : public CWindow {
     CDSView* pageView;
     struct ScriptRef {
         CHelpScript* value;
+        ScriptRef() : value(0) {}
+        ScriptRef& operator=(CHelpScript* loaded) {
+            if (value)
+                value->ReleaseObject();
+            value = loaded;
+            return *this;
+        }
+        CHelpScript* operator->() const { return value; }
         void Clear() {
             if (value)
                 value->ReleaseObject();
@@ -28,10 +41,10 @@ class CHelpDlg : public CWindow {
     CDSView* navigation[4];
 public:
 	// !DECL 0x00421c10 BEGIN
-	/* 421C10 */ void CHelpDlg_LoadHelpPage(int param_1);
+	/* 421C10 */ void LoadHelpPage(int requested);
 	// !DECL 0x00421c10 END
 	// !DECL 0x00421dd0 BEGIN
-	/* 421DD0 */ uchar CHelpDlg_OnSyntheticPageNav(ushort param_1);
+	/* 421DD0 */ virtual void CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second);
 	// !DECL 0x00421dd0 END
 	// !DECL 0x00421e40 BEGIN
 	/* 421E40 */ void* CHelpDlgCtor(void* param_1);

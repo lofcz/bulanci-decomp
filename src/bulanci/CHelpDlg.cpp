@@ -1,13 +1,68 @@
 #include "CHelpDlg.h"
+#include "CHelpView.h"
+#include "CDSApp.h"
 
 // !FUNC 0x00421c10 BEGIN
 /* 421C10-421DC5 001B5 */
-void CHelpDlg::CHelpDlg_LoadHelpPage(int param_1) { STUB_BODY(); }
+void CHelpDlg::LoadHelpPage(int requested) {
+    if (requested < 0)
+        requested = 0;
+    if (requested >= pages.size)
+        requested = pages.size - 1;
+    if (requested == page)
+        return;
+
+    if (pageView) {
+        DetachChild(pageView);
+        pageView->ReleaseObject();
+        script.Clear();
+    }
+    if (requested != -1) {
+        page = requested;
+        CDSApp::ResourceProvider* resources = static_cast<CDSApp*>(DAT_004b3b88)->resources;
+        script = static_cast<CHelpScript*>(resources->Load(pages[page], 0));
+        script->Detach();
+
+        pageView = new CHelpView;
+        script->SetBoundParentView(pageView);
+        int argument = 1;
+        script->CallExport(0, 1, &argument);
+        CDSView_AddChild(pageView, navigation[0]);
+    }
+
+    for (int i = 4; i; )
+        navigation[--i]->CDSView_DisableWidget();
+    if (page > 0) {
+        navigation[0]->CDSView_EnableWidget();
+        navigation[1]->CDSView_EnableWidget();
+    }
+    if (page >= 0 && page + 1 < pages.size) {
+        navigation[2]->CDSView_EnableWidget();
+        navigation[3]->CDSView_EnableWidget();
+    }
+}
 // !FUNC 0x00421c10 END
 
 // !FUNC 0x00421dd0 BEGIN
-/* 421DD0-421E2E 0005E */
-uchar CHelpDlg::CHelpDlg_OnSyntheticPageNav(ushort param_1) { STUB_BODY(); return 0; }
+/* 421DD0-421E40 00070 */
+void CHelpDlg::CDSApp_RouteSyntheticCloseEvent(ushort message, uint first, uint second) {
+    switch (message) {
+    case 0xe5:
+        LoadHelpPage(0);
+        break;
+    case 0xe6:
+        LoadHelpPage(page - 1);
+        break;
+    case 0xe7:
+        LoadHelpPage(page + 1);
+        break;
+    case 0xe8:
+        LoadHelpPage(pages.size - 1);
+        break;
+    default:
+        CDSView::CDSApp_RouteSyntheticCloseEvent(message, first, second);
+    }
+}
 // !FUNC 0x00421dd0 END
 
 // !FUNC 0x00421e40 BEGIN
