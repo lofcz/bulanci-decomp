@@ -24,7 +24,9 @@ void CWindow::CWindow_Render(uchar param_1) { STUB_BODY(); }
 
 // !FUNC 0x004064e0 BEGIN
 /* 4064E0-40656D 0008D */
-uint* CWindow::CWindow_dtor() { STUB_BODY(); return 0; }
+CWindow* CWindow::Create() {
+    return new CWindow;
+}
 // !FUNC 0x004064e0 END
 
 // !FUNC 0x0040baa0 BEGIN
