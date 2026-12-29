@@ -9,12 +9,15 @@ uchar* CDSApiException::CDSApiException_GetClassTable() {
 
 // !FUNC 0x00434b20 BEGIN
 /* 434B20-434B76 00056 */
-uchar CDSApiException::CDSApiException_dtor(uint* param_1) { STUB_BODY(); return 0; }
+CDSApiException::~CDSApiException() {}
 // !FUNC 0x00434b20 END
 
 // !FUNC 0x00434c70 BEGIN
 /* 434C70-434CF4 00084 */
-wchar_t* CDSApiException::CDSApiException_What(wchar_t* param_1) { STUB_BODY(); return 0; }
+wchar_t* CDSApiException::CDSApiException_What(const wchar_t* format) {
+    message.Format(format, CDsString::FromWin32Error(error));
+    return message.Data() ? message.Data() : *reinterpret_cast<wchar_t**>(&PTR_DAT_004aff3c);
+}
 // !FUNC 0x00434c70 END
 
 // !FUNC 0x00434d00 BEGIN

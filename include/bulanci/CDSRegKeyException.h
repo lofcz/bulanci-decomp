@@ -1,9 +1,13 @@
 #ifndef _C_D_S_REG_KEY_EXCEPTION
 #define _C_D_S_REG_KEY_EXCEPTION
 
-#include <globals.h>
+#include "CDSException.h"
+#include "CDsString.h"
 
-class CDSRegKeyException {
+class CDSRegKeyException : public CDSException {
+	uint status;
+	CDsString key;
+	CDsString formatted;
 public:
 	~CDSRegKeyException();
 	// !DECL 0x00437b20 BEGIN
@@ -13,7 +17,7 @@ public:
 	/* 437BA0 */ void* CDSRegKeyException_Ctor(uint param_1, int param_2);
 	// !DECL 0x00437ba0 END
 	// !DECL 0x00437c40 BEGIN
-	/* 437C40 */ wchar_t* CDSRegKeyException_What(wchar_t* param_1);
+	/* 437C40 */ wchar_t* CDSRegKeyException_What(const wchar_t* format);
 	// !DECL 0x00437c40 END
 	// !DECL 0x004380c0 BEGIN
 	/* 4380C0 */ uint* CDSRegKeyException_AllocDefault();
@@ -22,5 +26,7 @@ public:
 	/* 438140 */ void* CDSRegKeyException_DtorScalar(uint flags);
 	// !DECL 0x00438140 END
 };
+
+STATIC_ASSERT(sizeof(CDSRegKeyException) == 0x48);
 
 #endif
