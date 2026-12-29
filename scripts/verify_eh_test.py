@@ -66,10 +66,10 @@ class CoverageTest(unittest.TestCase):
 class VerifyOwnerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = "src/bulanci/CWindow.cpp"
+        source = "src/bulanci/CControls.cpp"
         rows = {r["symbol"]: r for r in check_matches.submissions().values()
                 if r["source"] == source}
-        cls.row = rows["?Create@CWindow@@SAPAV1@XZ"]
+        cls.row = rows["?Create@CWindow@@SAPAXXZ"]
         cls.handler = "__ehhandler$" + cls.row["symbol"]
         cls.info = "__ehfuncinfo$" + cls.row["symbol"]
         cls.other = "__ehhandler$??1CWindow@@UAE@XZ"
