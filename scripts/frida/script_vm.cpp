@@ -2,9 +2,15 @@
 #include "CDSScript.h"
 #include "CDSEasyMemStream.h"
 #include "CDSFilterStream.h"
+#include "CDSStreamStorage.h"
+#include "CDSStrmResInfo.h"
+#include "CDSResourceSign.h"
+#include "CDSResourceException.h"
+#include "CDSApiException.h"
 #include "CDSSimpleException.h"
 #include "CDSStreamException.h"
 #include "Runtime.h"
+#include "_Globals.h"
 #include <malloc.h>
 #include <string.h>
 
@@ -15,6 +21,9 @@ extern "C" __declspec(noreturn) void __cdecl abort();
 // Supply the allocator and data symbols normally provided by the game.
 extern "C" {
     CDSAllocator DAT_004b7c94;
+    uint (__stdcall *PTR_AtlGetThreadACPThunk_004afbfc)();
+    uchar PTR_DAT_004ae414;
+    uchar PTR_DAT_004afce0;
     uchar PTR_DAT_004afd18;
 }
 
@@ -50,16 +59,15 @@ int Runtime::MSVCRT::_rand() { return rand(); }
 
 // Reaching an unrelated subsystem or throwing a stream error is a test
 // failure. These definitions let the linker resolve the complete units.
-CDSClassRegistry* IDSStreamable::GetInterfaceTypeInfo() { abort(); }
-CDSClassRegistry* IDSReferenced::GetInterfaceTypeInfo() { abort(); }
-CDSClassRegistry* IDSStream::GetInterfaceTypeInfo() { abort(); }
-CDSClassRegistry* IDSClonable::GetInterfaceTypeInfo() { abort(); }
-void CDsString::Header::Release() { abort(); }
-void CDsString::Write(IDSStream*) const { abort(); }
-CDsString& CDsString::Read(IDSStream*) { abort(); }
-void CDsString::WriteLine(IDSStream*, const wchar_t*) const { abort(); }
-CDsString& CDsString::Assign(const wchar_t*) { abort(); }
-CDsString& CDsString::Assign(long) { abort(); }
+int Runtime::MSVCRT::_vswprintf(wchar_t*, wchar_t*, int) { abort(); }
+wchar_t* Runtime::MSVCRT::_wcslwr(wchar_t*) { abort(); }
+wchar_t* Runtime::MSVCRT::_wcsncpy(wchar_t*, wchar_t*, size_t) { abort(); }
+void* Runtime::MSVCRT::_calloc(size_t, size_t) { abort(); }
+void* Runtime::MSVCRT::_recalloc(void*, size_t, size_t) { abort(); }
+void CDSApiException::CDSApiException_ThrowFromGetLastError() { abort(); }
+void CDSApiException::CDSApiException_ThrowFromWin32(uint) { abort(); }
+void _Globals::RaiseStreamException(uint, IDSStream*) { abort(); }
+void CDSResourceException::ThrowMissingResource(uint) { abort(); }
 void CDSSimpleException::CDSSimpleException_Throw(uint, uint) { abort(); }
 CDSException::CDSException() { abort(); }
 ClassRegEntry* CDSException::GetObjectClassTable() { abort(); }
@@ -130,6 +138,43 @@ static void checkObjects() {
     printf("\n");
 }
 
+static void checkStorage() {
+    CDSEasyMemStream input(sizeof(storageBytes), 0);
+    memcpy(input.GetBuffer(), storageBytes, sizeof(storageBytes));
+    input.SetSize(sizeof(storageBytes));
+    CDSStreamStorage alternate;
+    CDSResourceSign* retained;
+    {
+        CDSStreamStorage storage(&input);
+        CDSStrmResInfo* first = storage.GetInfo(42);
+        printf("%d %d %d %d %d", storage.GetCount(), input.refCount, int(input.TellPosition()),
+               first == storage.GetEntry(0), storage.GetInfo(99) == storage.GetEntry(2));
+        CDSResourceSign* sign = static_cast<CDSResourceSign*>(storage.GetResource(42, 0));
+        printf(" %d %d %d %d %d %d", sign->GetDate().Packed(), int(input.TellPosition()),
+               sign->refCount, sign->info == first, first->resource == sign, first->owner == &storage);
+        CDSObject* again = storage.GetResourceByIndex(0, &alternate);
+        printf(" %d %d %d %d", again == sign, sign->refCount, first->owner == &storage,
+               int(input.TellPosition()));
+        again->ReleaseObject();
+        printf(" %d", sign->refCount);
+        sign->ReleaseObject();
+        printf(" %d %d", first->resource == 0, first->owner == 0);
+
+        retained = static_cast<CDSResourceSign*>(storage.GetResourceByIndex(1, &alternate));
+        CDSStrmResInfo* second = storage.GetEntry(1);
+        printf(" %d %d %d %d", retained->GetDate().Packed(), int(input.TellPosition()),
+               retained->info == second, second->owner == &alternate);
+    }
+    // The collection detaches live objects when its metadata is destroyed.
+    printf(" %d %d %d", input.refCount, retained->info == 0, retained->refCount);
+    CDSEasyMemStream output(sizeof(storageBytes), 0);
+    output.WriteObject(retained);
+    retained->ReleaseObject();
+    for (int i = 0; i < output.GetSize(); ++i)
+        printf(" %d", output.GetBuffer()[i]);
+    printf("\n");
+}
+
 int main() {
     for (uint i = 0; i < sizeof(cases) / sizeof(*cases); ++i) {
         CDSEasyMemStream input(cases[i].size, 0);
@@ -149,5 +194,6 @@ int main() {
     for (uint i = 0; i < sizeof(streamCases) / sizeof(*streamCases); ++i)
         checkStream(streamCases[i]);
     checkObjects();
+    checkStorage();
     return allocations ? 2 : 0;
 }

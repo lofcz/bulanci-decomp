@@ -165,6 +165,31 @@ def stream_cases():
         yield f"filter {origin} {limit} slice {offset} {length}", None, trace
 
 
+def storage_case():
+    """Two signatures with the same key straddle the flags format change."""
+    def text(value):
+        data = value.encode("utf-16le")
+        return word(len(data) // 2) + data
+
+    def entry(key, offset, data):
+        return struct.pack("<IIIQI", 0x5a, key, 0x5e, offset, len(data) - 4)
+
+    legacy = (2002 << 11) | (3 << 6) | 12
+    current = legacy + 1
+    first = word(0x5e) + word(legacy) + text("") + text("legacy")
+    second = word(0x5e) + word(current) + text("Příliš") + text("🙂") + bytes([0xa5])
+    # Store payloads in a different order than the directory to exercise
+    # both forward and backward seeks relative to the end of the directory.
+    directory = (word(3) + word(8) + entry(42, len(second), first)
+                 + entry(42, 0, second) + entry(99, len(second) + len(first), first))
+    data = directory + second + first + first
+    after_first = len(directory) + len(second) + len(first)
+    trace = [3, 2, len(directory), 1, 1, legacy, after_first, 1, 1, 1, 1,
+             1, 2, 1, after_first, 1, 1, 1, current, len(directory) + len(second),
+             1, 1, 1, 1, 1, *second]
+    return "resource storage and retention", list(data), trace
+
+
 def native(work, cases):
     import match_leaf as leaf
     lines = ["int arguments[] = {" + ",".join(map(str, ARGS)) + "};", "const TestCase cases[] = {"]
@@ -174,7 +199,8 @@ def native(work, cases):
                   "const StreamCase streamCases[] = {"])
     for test in STREAM_CASES:
         lines.append("{" + ",".join(map(str, test)) + "},")
-    lines.extend(["};", "const uchar objectBytes[] = {" + ",".join(map(str, OBJECT_BYTES)) + "};"])
+    lines.extend(["};", "const uchar objectBytes[] = {" + ",".join(map(str, OBJECT_BYTES)) + "};",
+                  "const uchar storageBytes[] = {" + ",".join(map(str, storage_case()[1])) + "};"])
     (work / "vm_cases.h").write_text("\n".join(lines))
     source = work / "script_vm.cpp"
     shutil.copyfile(Path(__file__).with_suffix(".cpp"), source)
@@ -184,7 +210,11 @@ def native(work, cases):
                  engine / "IDSStream.cpp", engine / "CDSClassRegistry.cpp",
                  engine / "CDSObject.cpp", engine / "CDSFilterStream.cpp",
                  engine / "CDSResInfo.cpp", engine / "CDSStrmResInfo.cpp",
-                 engine / "CDSResourceSign.cpp", engine / "CDate.cpp"):
+                 engine / "CDSResourceSign.cpp", engine / "CDate.cpp", engine / "CDSStreamStorage.cpp",
+                 engine / "CDsString.cpp", engine / "CDSCollection.cpp", engine / "CDSChain.cpp",
+                 engine / "CDSChained.cpp", engine / "CDSSafeStream.cpp",
+                 engine / "CDSSafeStreamInfo.cpp", engine / "CDSStrmStgLoadingInfo.cpp",
+                 engine / "CDSFileStream.cpp", engine / "ATL.cpp"):
         output = work / (unit.stem + ".obj")
         output.write_bytes(leaf.compile_unit(unit))
         objects.append(leaf.winpath(output))
@@ -199,7 +229,7 @@ def native(work, cases):
 
 
 AGENT = """
-const {inputs, args, streamBytes, streamCases, objectBytes} = OPTIONS;
+const {inputs, args, streamBytes, streamCases, objectBytes, storageBytes} = OPTIONS;
 if (Process.arch !== 'ia32') throw Error('expected x86');
 const at = va => Process.mainModule.base.add(va - 0x400000);
 function method(va, ret, ...parameters) {
@@ -315,12 +345,74 @@ function checkObjects() {
         close(input);
     }
 }
+const initStorage = method(0x433df0, 'void');
+const openStorage = method(0x401790, 'void', 'pointer');
+const closeStorage = method(0x433e60, 'void');
+const getInfo = method(0x401860, 'pointer', 'uint');
+const getCount = method(0x4339c0, 'int');
+const getEntry = method(0x4339d0, 'pointer', 'int');
+const getResource = method(0x434110, 'pointer', 'uint', 'pointer');
+const getResourceByIndex = method(0x434140, 'pointer', 'int', 'pointer');
+const releaseSign = method(0x434610, 'void');
+function checkStorage() {
+    const input = Memory.alloc(0x2c);
+    const output = Memory.alloc(0x2c);
+    const reader = input.add(12);
+    const writer = output.add(12);
+    const alternate = Memory.alloc(0x60);
+    const storage = Memory.alloc(0x60);
+    const provider = storage.add(4);
+    const other = alternate.add(4);
+    const refs = input.add(8);
+    const position = () => tell(reader).toNumber();
+    open(input, storageBytes.length, 0);
+    open(output, storageBytes.length, 0);
+    initStorage(alternate);
+    try {
+        buffer(input).writeByteArray(storageBytes);
+        resize(reader, int64(storageBytes.length));
+        openStorage(storage, reader);
+        const first = getInfo(provider, 42);
+        const trace = [getCount(provider), refs.readS32(), position(),
+                       +first.equals(getEntry(provider, 0)),
+                       +getInfo(provider, 99).equals(getEntry(provider, 2))];
+        const sign = getResource(provider, 42, NULL);
+        const owner = first.add(16);
+        const resource = first.add(20);
+        const count = sign.add(20);
+        trace.push(sign.add(24).readS32(), position(), count.readS32(),
+                   +sign.add(12).readPointer().equals(first), +resource.readPointer().equals(sign),
+                   +owner.readPointer().equals(provider));
+        const again = getResourceByIndex(provider, 0, other);
+        trace.push(+again.equals(sign), count.readS32(), +owner.readPointer().equals(provider), position());
+        releaseSign(again);
+        trace.push(count.readS32());
+        releaseSign(sign);
+        trace.push(+resource.readPointer().isNull(), +owner.readPointer().isNull());
+        const retained = getResourceByIndex(provider, 1, other);
+        const second = getEntry(provider, 1);
+        trace.push(retained.add(24).readS32(), position(),
+                   +retained.add(12).readPointer().equals(second), +second.add(16).readPointer().equals(other));
+        closeStorage(storage);
+        trace.push(refs.readS32(), +retained.add(12).readPointer().isNull(), retained.add(20).readS32());
+        writeObject(writer, retained);
+        releaseSign(retained);
+        const bytes = buffer(output);
+        const written = size(writer).toNumber();
+        for (let i = 0; i < written; ++i) trace.push(bytes.add(i).readU8());
+        return trace;
+    } finally {
+        closeStorage(alternate);
+        close(output);
+        close(input);
+    }
+}
 // Wait for normal game startup to initialize its heap and type registry.
 let started = false;
 Interceptor.attach(at(0x438b30), {onEnter() {
     if (started) return;
     started = true;
-    send(inputs.map(run).concat(streamCases.map(checkStream), [checkObjects()]));
+    send(inputs.map(run).concat(streamCases.map(checkStream), [checkObjects(), checkStorage()]));
 }});
 Interceptor.flush();
 """
@@ -332,7 +424,8 @@ def original(exe):
     if hashlib.sha256(exe.read_bytes()).hexdigest() != "2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39":
         raise ValueError("unexpected executable")
     options = dict(inputs=[list(data) for _, data, _ in packets()], args=ARGS,
-                   streamBytes=STREAM_BYTES, streamCases=STREAM_CASES, objectBytes=OBJECT_BYTES)
+                   streamBytes=STREAM_BYTES, streamCases=STREAM_CASES, objectBytes=OBJECT_BYTES,
+                   storageBytes=storage_case()[1])
     done = threading.Event()
     events = []
 
@@ -384,6 +477,7 @@ def main():
         observed = reference(Path(tmp))
     checks = cases + list(stream_cases())
     checks.append(("object round trip", None, [len(OBJECT_BYTES), *OBJECT_BYTES]))
+    checks.append(storage_case())
     for (name, _, expected), actual, retail in zip(checks, rebuilt, observed, strict=True):
         if actual != retail or retail != expected:
             raise RuntimeError(f"{name} expected {expected}, retail {retail}, rebuilt {actual}")
