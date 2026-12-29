@@ -1,7 +1,32 @@
 #include "CDSBackBuffer.h"
+#include "CDSClassRegistry.h"
 #include "CDSApp.h"
 #include "CDSDirectXException.h"
 #include <string.h>
+
+// !FUNC 0x0047c5a0 BEGIN
+ClassRegEntry backBufferClass(0x19, &DAT_004b7bfc, CDSBackBuffer::CreateObject);
+// !FUNC 0x0047c5a0 END
+
+// !FUNC 0x0047e5a0 BEGIN
+// VC8 generates the exit callback for backBufferClass.
+// !FUNC 0x0047e5a0 END
+
+// !FUNC 0x0047c5d0 BEGIN
+CDSInterfaceLink backBufferImage(&backBufferClass, &DAT_004b8268,
+    CastClassInterface<CDSBackBuffer, IDSImage>);
+// !FUNC 0x0047c5d0 END
+
+// !FUNC 0x0047e5b0 BEGIN
+// VC8 generates the exit callback for backBufferImage.
+// !FUNC 0x0047e5b0 END
+
+// !FUNC 0x0042af80 BEGIN
+/* 42AF80-42AFCC 0004C */
+void* CDSBackBuffer::CreateObject() {
+    return new CDSBackBuffer;
+}
+// !FUNC 0x0042af80 END
 
 // !FUNC 0x004298b0 BEGIN
 /* 4298B0-4298C1 00011 */
@@ -62,7 +87,7 @@ void CDSBackBuffer::RebuildSurface() {
 // !FUNC 0x0042ad20 BEGIN
 /* 42AD20-42AD26 00006 */
 char** CDSBackBuffer::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b3b34);
+    return reinterpret_cast<char**>(&backBufferClass);
 }
 // !FUNC 0x0042ad20 END
 

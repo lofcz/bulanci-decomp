@@ -12,7 +12,10 @@ class CDSSafeStream : public CDSObject, public IDSStream,
 	CDSCriticalSection criticalSection;
 	CDsString name;
 public:
-	virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
+	// !DECL 0x004470a0 BEGIN
+	/* 4470A0 */ static void* CreateObject();
+	// !DECL 0x004470a0 END
+	virtual CDSObject* GetOwner() { return this; }
 	virtual void ReleaseObject() { ReleaseRef(); }
 	virtual void LockRegion(longlong, longlong) { RaiseUnsupportedOperation(5); }
 	virtual void UnlockRegion(longlong, longlong) { RaiseUnsupportedOperation(6); }

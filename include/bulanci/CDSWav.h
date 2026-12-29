@@ -40,7 +40,10 @@ protected:
 	CDSStreamRef source;
 	longlong sourceOffset;
 public:
-	virtual CDSObject* GetOwner() { return reinterpret_cast<CDSObject*>(this); }
+	// !DECL 0x0043b9f0 BEGIN
+	/* 43B9F0 */ static void* CreateObject();
+	// !DECL 0x0043b9f0 END
+	virtual CDSObject* GetOwner() { return this; }
 	// !DECL 0x0043ba30 BEGIN
 	/* 43BA30 */ virtual void GetSourceInfo();
 	// !DECL 0x0043ba30 END

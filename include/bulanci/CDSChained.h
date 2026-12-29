@@ -16,6 +16,9 @@ protected:
 	}
 
 public:
+	// !DECL 0x0042fca0 BEGIN
+	/* 42FCA0 */ static void* CreateObject();
+	// !DECL 0x0042fca0 END
 	CDSChained() : previous(0), next(0) {}
 	virtual void ReleaseObject();
 	virtual CDSObject* GetOwner();

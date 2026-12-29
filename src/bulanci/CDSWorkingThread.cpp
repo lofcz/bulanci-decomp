@@ -1,4 +1,5 @@
 #include "CDSWorkingThread.h"
+#include "CDSClassRegistry.h"
 
 // !PROLOGUE BEGIN
 #include "CDSApiException.h"
@@ -10,6 +11,31 @@ extern "C" __declspec(dllimport) BOOL __stdcall CloseHandle(HANDLE handle);
 STATIC_ASSERT(sizeof(IDSRunnable) == 0x14);
 STATIC_ASSERT(sizeof(CDSWorkingThread) == 0x20);
 // !PROLOGUE END
+
+// !FUNC 0x0047ddc0 BEGIN
+CDSClassRegistry DAT_004b8588(12); // IDSRunnable
+// !FUNC 0x0047ddc0 END
+
+// !FUNC 0x0047ee70 BEGIN
+// VC8 generates the exit callback for DAT_004b8588.
+// !FUNC 0x0047ee70 END
+
+// !FUNC 0x0047dde0 BEGIN
+ClassRegEntry workingThreadClass(0x12, &DAT_004b7bfc, CDSWorkingThread::CreateObject);
+// !FUNC 0x0047dde0 END
+
+// !FUNC 0x0047ee80 BEGIN
+// VC8 generates the exit callback for workingThreadClass.
+// !FUNC 0x0047ee80 END
+
+// !FUNC 0x0047de10 BEGIN
+CDSInterfaceLink workingThreadRunnable(&workingThreadClass, &DAT_004b8588,
+    CastClassInterface<CDSWorkingThread, IDSRunnable>);
+// !FUNC 0x0047de10 END
+
+// !FUNC 0x0047ee90 BEGIN
+// VC8 generates the exit callback for workingThreadRunnable.
+// !FUNC 0x0047ee90 END
 
 // !FUNC 0x0043b120 BEGIN
 /* 43B120-43B126 00006 */
@@ -77,7 +103,7 @@ void IDSRunnable::Start(bool suspended) {
 // !FUNC 0x00447210 BEGIN
 /* 447210-447216 00006 */
 char** CDSWorkingThread::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b8590);
+    return reinterpret_cast<char**>(&workingThreadClass);
 }
 // !FUNC 0x00447210 END
 
@@ -101,7 +127,7 @@ void CDSWorkingThread::Run() {
 
 // !FUNC 0x004472a0 BEGIN
 /* 4472A0-4472D4 00034 */
-CDSWorkingThread* CDSWorkingThread::Create() {
+void* CDSWorkingThread::CreateObject() {
     return new CDSWorkingThread;
 }
 // !FUNC 0x004472a0 END

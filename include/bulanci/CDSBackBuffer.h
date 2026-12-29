@@ -49,6 +49,9 @@ class CDSBackBuffer : public CDSObject, public CDSImage::Raster {
 private:
 	DrawSurface* surface;
 public:
+	// !DECL 0x0042af80 BEGIN
+	/* 42AF80 */ static void* CreateObject();
+	// !DECL 0x0042af80 END
 	CDSBackBuffer() : surface(0) {}
 	DrawSurface* GetSurface() const { return surface; }
 	virtual CDSObject* GetOwner();

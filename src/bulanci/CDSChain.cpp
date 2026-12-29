@@ -13,6 +13,30 @@ extern "C" void __cdecl qsort(void* data, size_t count, size_t size,
 STATIC_ASSERT(sizeof(CDSChain) == 0x14);
 // !PROLOGUE END
 
+// !FUNC 0x0047c910 BEGIN
+ClassRegEntry chainClass(0x4f, &DAT_004b7bfc, CDSChain::CreateObject);
+// !FUNC 0x0047c910 END
+
+// !FUNC 0x0047e710 BEGIN
+// VC8 generates the exit callback for chainClass.
+// !FUNC 0x0047e710 END
+
+// !FUNC 0x0047c940 BEGIN
+CDSInterfaceLink chainStreamable(&chainClass, &DAT_004b7cd8,
+    CastClassInterface<CDSChain, IDSStreamable>);
+// !FUNC 0x0047c940 END
+
+// !FUNC 0x0047e720 BEGIN
+// VC8 generates the exit callback for chainStreamable.
+// !FUNC 0x0047e720 END
+
+// !FUNC 0x0042fa80 BEGIN
+/* 42FA80-42FAAA 0002A */
+void* CDSChain::CreateObject() {
+    return new CDSChain;
+}
+// !FUNC 0x0042fa80 END
+
 // !FUNC 0x004011f0 BEGIN
 /* 4011F0-4011F6 00006 */
 uchar* IDSStreamable::GetInterfaceTypeInfo() {
@@ -23,7 +47,7 @@ uchar* IDSStreamable::GetInterfaceTypeInfo() {
 // !FUNC 0x00401200 BEGIN
 /* 401200-401206 00006 */
 char** CDSChain::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7c98);
+    return reinterpret_cast<char**>(&chainClass);
 }
 // !FUNC 0x00401200 END
 
@@ -42,7 +66,7 @@ char** CDSChain::GetObjectClassTable() {
 // !FUNC 0x0042ac90 BEGIN
 /* 42AC90-42AC94 00004 */
 CDSObject* CDSChain::GetOwner() {
-    return reinterpret_cast<CDSObject*>(this);
+    return this;
 }
 // !FUNC 0x0042ac90 END
 

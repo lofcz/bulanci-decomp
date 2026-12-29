@@ -1,6 +1,14 @@
 #include "CDSObject.h"
 #include "CDSClassRegistry.h"
 
+// !FUNC 0x0047c720 BEGIN
+ClassRegEntry DAT_004b7bfc(0x1, 0, 0);
+// !FUNC 0x0047c720 END
+
+// !FUNC 0x0047e620 BEGIN
+// VC8 generates the exit callback for DAT_004b7bfc.
+// !FUNC 0x0047e620 END
+
 // !FUNC 0x004011e0 BEGIN
 /* 4011E0-4011E6 00006 */
 char** CDSObject::GetObjectClassTable() {

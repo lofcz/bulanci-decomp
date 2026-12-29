@@ -9,6 +9,48 @@ STATIC_ASSERT(sizeof(CDSSafeStream) == 0x48);
 extern "C" __declspec(dllimport) DWORD __stdcall GetCurrentThreadId();
 // !PROLOGUE END
 
+// !FUNC 0x0047dcd0 BEGIN
+ClassRegEntry safeStreamClass(0x48, &DAT_004b7bfc, CDSSafeStream::CreateObject);
+// !FUNC 0x0047dcd0 END
+
+// !FUNC 0x0047ee20 BEGIN
+// VC8 generates the exit callback for safeStreamClass.
+// !FUNC 0x0047ee20 END
+
+// !FUNC 0x0047dd00 BEGIN
+CDSInterfaceLink safeStreamInterface(&safeStreamClass, &DAT_004b7ce0,
+    CastClassInterface<CDSSafeStream, IDSStream>);
+// !FUNC 0x0047dd00 END
+
+// !FUNC 0x0047ee30 BEGIN
+// VC8 generates the exit callback for safeStreamInterface.
+// !FUNC 0x0047ee30 END
+
+// !FUNC 0x0047dd30 BEGIN
+CDSInterfaceLink safeStreamReferenced(&safeStreamClass, &DAT_004b7c20,
+    CastClassInterface<CDSSafeStream, IDSReferenced>);
+// !FUNC 0x0047dd30 END
+
+// !FUNC 0x0047ee40 BEGIN
+// VC8 generates the exit callback for safeStreamReferenced.
+// !FUNC 0x0047ee40 END
+
+// !FUNC 0x0047dd60 BEGIN
+CDSInterfaceLink safeStreamClonable(&safeStreamClass, &DAT_004b7c28,
+    CastClassInterface<CDSSafeStream, IDSClonable>);
+// !FUNC 0x0047dd60 END
+
+// !FUNC 0x0047ee50 BEGIN
+// VC8 generates the exit callback for safeStreamClonable.
+// !FUNC 0x0047ee50 END
+
+// !FUNC 0x004470a0 BEGIN
+/* 4470A0-4470B8 00018 */
+void* CDSSafeStream::CreateObject() {
+    return new CDSSafeStream;
+}
+// !FUNC 0x004470a0 END
+
 // !FUNC 0x00433ab0 BEGIN
 /* 433AB0-433B53 000A3 */
 CDSSafeStream::CDSSafeStream(IDSStream* stream) {
@@ -19,7 +61,7 @@ CDSSafeStream::CDSSafeStream(IDSStream* stream) {
 // !FUNC 0x00433b60 BEGIN
 /* 433B60-433B66 00006 */
 char** CDSSafeStream::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b853c);
+    return reinterpret_cast<char**>(&safeStreamClass);
 }
 // !FUNC 0x00433b60 END
 
@@ -97,7 +139,7 @@ void CDSSafeStream::ClearThreadSlices() {
 /* 446CA0-446CA8 00008 */
 CDSObject* CDSSafeStream::Clone() {
     ++refCount;
-    return reinterpret_cast<CDSObject*>(this);
+    return this;
 }
 // !FUNC 0x00446ca0 END
 

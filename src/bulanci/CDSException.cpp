@@ -1,9 +1,18 @@
 #include "CDSException.h"
+#include "CDSClassRegistry.h"
 #include "CDSApiException.h"
 #include "CDSSimpleException.h"
 
 extern "C" int __cdecl _swprintf(wchar_t*, const wchar_t*, ...);
 extern "C" const wchar_t* const* exceptionMessages;
+
+// !FUNC 0x0047d2b0 BEGIN
+ClassRegEntry DAT_004b81c0(0x4, &DAT_004b7bfc, 0);
+// !FUNC 0x0047d2b0 END
+
+// !FUNC 0x0047ea60 BEGIN
+// VC8 generates the exit callback for DAT_004b81c0.
+// !FUNC 0x0047ea60 END
 
 // !FUNC 0x0042fff0 BEGIN
 /* 42FFF0-430000 00010 */

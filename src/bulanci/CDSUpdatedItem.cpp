@@ -1,4 +1,5 @@
 #include "CDSUpdatedItem.h"
+#include "CDSClassRegistry.h"
 #include "CDSAllocator.h"
 
 // !PROLOGUE BEGIN
@@ -12,6 +13,29 @@ static inline uint SchedulerTimeMs() {
     return DAT_004b3bd8;
 }
 // !PROLOGUE END
+
+// !FUNC 0x0047c7f0 BEGIN
+CDSClassRegistry DAT_004b7c40(5); // IDSUpdated
+// !FUNC 0x0047c7f0 END
+
+// !FUNC 0x0047e680 BEGIN
+// VC8 generates the exit callback for DAT_004b7c40.
+// !FUNC 0x0047e680 END
+
+// !FUNC 0x0047c8d0 BEGIN
+ClassRegEntry updatedItemClass(0x53, &DAT_004b7bfc, CDSUpdatedItem::CreateObject);
+// !FUNC 0x0047c8d0 END
+
+// !FUNC 0x0047e6e0 BEGIN
+// VC8 generates the exit callback for updatedItemClass.
+// !FUNC 0x0047e6e0 END
+
+// !FUNC 0x0042eee0 BEGIN
+/* 42EEE0-42EEF8 00018 */
+void* CDSUpdatedItem::CreateObject() {
+    return new CDSUpdatedItem;
+}
+// !FUNC 0x0042eee0 END
 
 // !FUNC 0x004034d0 BEGIN
 /* 4034D0-4034D6 00006 */
@@ -34,7 +58,7 @@ bool IDSUpdated::Scheduler_IsSlotSuspended(uint index) {
 // !FUNC 0x0042ea70 BEGIN
 /* 42EA70-42EA76 00006 */
 char** CDSUpdatedItem::GetObjectClassTable() {
-    return reinterpret_cast<char**>(&DAT_004b7c80);
+    return reinterpret_cast<char**>(&updatedItemClass);
 }
 // !FUNC 0x0042ea70 END
 

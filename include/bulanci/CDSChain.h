@@ -9,6 +9,9 @@ class CDSChain : public CDSObject, public IDSStreamable {
 	CDSChained** index;
 	int count;
 public:
+	// !DECL 0x0042fa80 BEGIN
+	/* 42FA80 */ static void* CreateObject();
+	// !DECL 0x0042fa80 END
 	CDSChain() : last(0), index(0), count(0) {}
 	int Count() const { return count; }
 	virtual void ReleaseObject();

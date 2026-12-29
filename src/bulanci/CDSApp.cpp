@@ -91,6 +91,14 @@ STATIC_ASSERT(sizeof(CDSApp) == 0x280);
 STATIC_ASSERT(sizeof(tWAVEFORMATEX) == 18);
 // !PROLOGUE END
 
+// !FUNC 0x0047c570 BEGIN
+ClassRegEntry DAT_004b3b20(0x18, &DAT_004b3bac, CDSApp::CreateObject);
+// !FUNC 0x0047c570 END
+
+// !FUNC 0x0047e590 BEGIN
+// VC8 generates the exit callback for DAT_004b3b20.
+// !FUNC 0x0047e590 END
+
 // !FUNC 0x0042aa60 BEGIN
 /* 42AA60-42AC14 001B4 */
 int CDSApp::AppMain(HINSTANCE instance, const wchar_t* commandLine, ClassRegEntry* appClass) {
