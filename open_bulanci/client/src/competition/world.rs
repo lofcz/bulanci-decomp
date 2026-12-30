@@ -10,6 +10,7 @@ use bulanci_core::arena::{
 use std::sync::Arc;
 
 mod geometry;
+mod landmarks;
 mod lighting;
 mod marks;
 mod renderer;
@@ -195,7 +196,13 @@ impl Scene {
         scene.zone = royale.then_some((zone, frame.tick));
         scene.broken_lights = frame.broken_lights;
         scene.tick = frame.tick;
-        if !frame.map().cutouts.is_empty() {
+        scene.landmarks(&frame.interactions);
+        if frame
+            .map()
+            .cutouts
+            .iter()
+            .any(|c| c.canopy || c.fx == bulanci_core::arena::scenery::CutoutFx::Wind)
+        {
             scene.clearings.extend(
                 frame
                     .players
@@ -215,7 +222,9 @@ impl Scene {
             revision,
             ..Scenery::default()
         };
-        Self::empty(camera, scenery)
+        let mut scene = Self::empty(camera, scenery);
+        scene.landmarks(&Default::default());
+        scene
     }
 
     fn empty(camera: Camera, scenery: Scenery) -> Self {
