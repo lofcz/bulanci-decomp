@@ -85,6 +85,23 @@ pub(crate) enum LevelEvent {
     Impact(GameEvent),
 }
 
+impl GameEvent {
+    pub(crate) fn zone_actor(self) -> Option<u8> {
+        match self {
+            Self::Respawn { player }
+            | Self::Bonus {
+                player,
+                kind: crate::BonusKind::Invisibility,
+            }
+            | Self::BonusEnded {
+                player,
+                kind: crate::BonusKind::Invisibility,
+            } => Some(player),
+            _ => None,
+        }
+    }
+}
+
 struct HitDispatch<'a, E> {
     next_event: usize,
     callback: &'a mut dyn FnMut(&mut EngineSimulation, LevelEvent) -> Result<bool, E>,
@@ -114,18 +131,11 @@ impl<E> HitDispatch<'_, E> {
                 GameEvent::Death { .. } => {
                     (self.callback)(sim, LevelEvent::Impact(event))?;
                 }
-                GameEvent::Respawn { player }
-                | GameEvent::Bonus {
-                    player,
-                    kind: crate::BonusKind::Invisibility,
+                _ => {
+                    if let Some(slot) = event.zone_actor() {
+                        self.trace_actor(sim, slot)?;
+                    }
                 }
-                | GameEvent::BonusEnded {
-                    player,
-                    kind: crate::BonusKind::Invisibility,
-                } => {
-                    self.trace_actor(sim, player)?;
-                }
-                _ => {}
             }
         }
         Ok(target_present)

@@ -650,8 +650,25 @@ fn teleport_landing_retests_zones_while_the_pair_is_still_active() -> Result<()>
 
 #[test]
 fn respawn_and_invisibility_expiry_retest_zones_before_due_timers() -> Result<()> {
+    fn advance(
+        runtime: &mut LevelRuntime,
+        state: &mut LevelState,
+        sim: &mut EngineSimulation,
+        delay: u32,
+    ) -> Result<()> {
+        let mut split_state = state.clone();
+        let mut split_sim = sim.clone();
+        runtime.step(state, sim, &[], delay)?;
+        let expired = split_sim.tick_with_elapsed(&[], delay);
+        runtime.tick(&mut split_state, &mut split_sim, &expired)?;
+        assert_eq!(split_state, *state);
+        assert_eq!(split_sim, *sim);
+        Ok(())
+    }
+
     let script = r#"
         function Watch()
+            engine.bind_to_slot(engine.insert_view(engine.create_image(0, 0, 0x10013)), 10)
             engine.define_simple_trace_area(8, 0, 0, 800, 515)
         end
         function Arm(delay)
@@ -662,6 +679,9 @@ fn respawn_and_invisibility_expiry_retest_zones_before_due_timers() -> Result<()
         end
         function LeaveZone(id, slot)
             engine.play_slot_sound(-id, slot)
+        end
+        function HitSuccess(attacker, victim)
+            engine.play_slot_sound(attacker, victim)
         end
         function Timer(index)
             engine.play_slot_sound(index, 0)
@@ -675,13 +695,16 @@ fn respawn_and_invisibility_expiry_retest_zones_before_due_timers() -> Result<()
     let leave = LevelEffect::Sound { index: -8, slot: 0 };
     let timer = LevelEffect::Sound { index: 1, slot: 0 };
     assert_eq!(state.effects, [enter.clone()]);
-    assert!(sim.hit(0, crate::NO_OWNER, crate::RIGHT));
+    assert!(sim.hit(0, 10, crate::RIGHT));
     runtime.tick(&mut state, &mut sim, &[])?;
-    assert_eq!(state.effects, [leave.clone()]);
+    assert_eq!(
+        state.effects,
+        [leave.clone(), LevelEffect::Sound { index: 10, slot: 0 }]
+    );
     let death_ms = sim.state.deaths[0].duration_ms as u32;
-    runtime.step(&mut state, &mut sim, &[], death_ms)?;
+    advance(&mut runtime, &mut state, &mut sim, death_ms)?;
     runtime.call(&mut state, &mut sim, "Arm", &[1])?;
-    runtime.step(&mut state, &mut sim, &[], 1)?;
+    advance(&mut runtime, &mut state, &mut sim, 1)?;
     assert_eq!(state.effects, [enter.clone(), timer.clone()]);
     sim.give_bonus(0, crate::BonusKind::Invisibility);
     runtime.tick(&mut state, &mut sim, &[])?;
@@ -689,7 +712,7 @@ fn respawn_and_invisibility_expiry_retest_zones_before_due_timers() -> Result<()
     let expires = sim.player(0).unwrap().bonus_until_ms[crate::BonusKind::Invisibility as usize];
     let delay = (expires - sim.elapsed_ms()) as u32;
     runtime.call(&mut state, &mut sim, "Arm", &[delay as i32])?;
-    runtime.step(&mut state, &mut sim, &[], delay)?;
+    advance(&mut runtime, &mut state, &mut sim, delay)?;
     assert_eq!(state.effects, [enter, timer]);
     state.validate()
 }

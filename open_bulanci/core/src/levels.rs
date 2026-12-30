@@ -624,6 +624,11 @@ impl LevelRuntime {
             return Ok(());
         }
         state.now_ms = simulation.elapsed_ms();
+        for index in 0..simulation.state.events.len() {
+            if let Some(slot) = simulation.state.events[index].zone_actor() {
+                self.retest_actor(state, simulation, slot)?;
+            }
+        }
         self.advance_scene_timers(state, simulation)?;
         for index in 0..simulation.state.events.len() {
             self.dispatch_hit(state, simulation, simulation.state.events[index])?;
