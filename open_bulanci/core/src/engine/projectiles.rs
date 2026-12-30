@@ -47,8 +47,17 @@ impl Bullet {
 }
 
 impl Mine {
+    pub const TRACK: u32 = 0x100b1;
+    pub const DEPTH_OFFSET: i32 = -14;
+    pub(crate) const WIDTH: i32 = 31;
+    pub(crate) const HEIGHT: i32 = 18;
+
+    pub(crate) fn origin(x: i32, y: i32) -> Position {
+        Position::new(x, y).offset(-Self::WIDTH / 2, -Self::HEIGHT - 2)
+    }
+
     pub fn bounds(self) -> MapObstacle {
-        self.pos.rect(31, 18)
+        self.pos.rect(Self::WIDTH, Self::HEIGHT)
     }
 }
 
@@ -225,10 +234,10 @@ impl EngineSimulation {
     }
 
     pub fn place_mine(&mut self, x: i32, y: i32) {
-        self.plant_mine(Position::new(x, y).offset(-15, -20), NO_OWNER);
+        self.plant_mine(Mine::origin(x, y), NO_OWNER);
     }
 
-    pub(super) fn plant_mine(&mut self, pos: Position, owner_id: u8) {
+    pub(crate) fn plant_mine(&mut self, pos: Position, owner_id: u8) -> i64 {
         let depth_order = self.next_depth_order();
         self.state.mines.push(Mine {
             pos,
@@ -238,6 +247,7 @@ impl EngineSimulation {
             armed: false,
             frame: 0,
         });
+        depth_order
     }
 
     pub fn explode(&mut self, source: MapObstacle, owner_id: u8) {
@@ -258,21 +268,39 @@ impl EngineSimulation {
     }
 
     fn trigger_mine(&mut self, i: usize) {
-        let mine = self.state.mines.remove(i);
+        let mut mine = self.state.mines.remove(i);
+        if let Some((pos, _)) = self.mine_views.remove(&mine.depth_order) {
+            mine.pos = pos;
+        }
         self.explode(mine.bounds(), mine.owner_id);
     }
 
     fn take_mines_by_depth(&mut self, mut selected: impl FnMut(&Mine) -> bool) -> Vec<Mine> {
         let mut mines = Vec::new();
-        self.state.mines.retain(|mine| {
-            if selected(mine) {
-                mines.push(*mine);
+        self.state.mines.retain(|&mine| {
+            let mut view = mine;
+            if let Some((pos, _)) = self.mine_views.get(&mine.depth_order) {
+                view.pos = *pos;
+            }
+            if selected(&view) {
+                mines.push(view);
                 false
             } else {
                 true
             }
         });
-        mines.sort_unstable_by_key(|mine| (mine.bounds().y2, mine.depth_order));
+        mines.sort_unstable_by_key(|mine| {
+            self.mine_views.get(&mine.depth_order).map_or_else(
+                || {
+                    (
+                        crate::layer::BY_DEPTH,
+                        mine.bounds().y2.saturating_add(Mine::DEPTH_OFFSET),
+                        mine.depth_order,
+                    )
+                },
+                |&(_, order)| order,
+            )
+        });
         mines
     }
 

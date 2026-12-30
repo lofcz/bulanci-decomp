@@ -72,6 +72,8 @@ pub struct EngineSimulation {
     preparing_level: bool,
     #[serde(skip)]
     animating_round_end: bool,
+    #[serde(skip)]
+    pub(crate) mine_views: std::collections::BTreeMap<i64, (Position, crate::SceneOrder)>,
     clock_ms: u64,
     depth_sequence: i64,
     timers: timers::TimerOrder,

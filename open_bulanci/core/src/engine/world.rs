@@ -596,14 +596,16 @@ impl EngineSimulation {
                 || b.step > 65536
                 || b.velocity_x.unsigned_abs() > 1024
                 || b.velocity_y.unsigned_abs() > 1024
+        }) || world.mines.iter().any(|m| {
+            if m.owner_id == crate::NO_OWNER {
+                !valid_moving(m.pos, m.depth_order)
+            } else {
+                !valid_object(m.pos, m.depth_order)
+            }
         }) || world
-            .mines
+            .pickups
             .iter()
-            .any(|m| !valid_object(m.pos, m.depth_order))
-            || world
-                .pickups
-                .iter()
-                .any(|p| !valid_moving(p.pos, p.depth_order))
+            .any(|p| !valid_moving(p.pos, p.depth_order))
             || world
                 .bonuses
                 .iter()

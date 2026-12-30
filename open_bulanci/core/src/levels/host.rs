@@ -1,5 +1,5 @@
 use super::*;
-use crate::MapObstacle;
+use crate::{MapObstacle, Mine, Position, NO_OWNER};
 use mlua::{Error, FromLua, Lua, MultiValue, Result, Value};
 
 pub(crate) enum HostNotification {
@@ -49,8 +49,30 @@ pub(super) fn view_asset(source: &LevelSource, id: u32, kind: ViewKind) -> Resul
 }
 
 fn update_depth_order(sim: &mut EngineSimulation, view: &mut LevelView, previous: i32) {
-    if view.inserted && view.layer == layer::BY_DEPTH && view.kind != ViewKind::Mine {
-        view.depth_order = sim.moved_depth_order(view.depth_order, previous, view.depth());
+    if !view.inserted {
+        return;
+    }
+    let order = view.depth_order;
+    if view.layer == layer::BY_DEPTH {
+        view.depth_order = sim.moved_depth_order(order, previous, view.depth());
+    }
+    if view.kind == ViewKind::Mine {
+        if let Some(mine) = sim
+            .state
+            .mines
+            .iter_mut()
+            .find(|mine| mine.owner_id == NO_OWNER && mine.depth_order == order)
+        {
+            let pos = Position::new(view.x, view.y);
+            if !mine.armed {
+                mine.pos = pos;
+            }
+            if sim.mine_views.remove(&order).is_some() {
+                sim.mine_views
+                    .insert(view.depth_order, (pos, view.scene_order()));
+            }
+            mine.depth_order = view.depth_order;
+        }
     }
 }
 
@@ -294,6 +316,7 @@ impl<'a> Host<'a> {
             view.slot = u8::MAX;
         }
         if view.inserted && view.kind == ViewKind::Mine {
+            self.sim.mine_views.remove(&view.depth_order);
             self.sim.state.mines.retain(|mine| {
                 mine.owner_id != crate::NO_OWNER || mine.depth_order != view.depth_order
             });
@@ -435,6 +458,13 @@ impl<'a> Host<'a> {
                     let mut view = LevelView::new(0, kind, 0, 0);
                     view.collision = Some(rect(0)?);
                     view
+                } else if kind == ViewKind::Mine {
+                    let origin = Mine::origin(int(0)?, int(1)?);
+                    let mut view = LevelView::new(0, kind, origin.x, origin.y);
+                    view.width = Mine::WIDTH;
+                    view.height = Mine::HEIGHT;
+                    view.depth_offset = Mine::DEPTH_OFFSET;
+                    view
                 } else {
                     LevelView::new(0, kind, int(0)?, int(1)?)
                 };
@@ -513,8 +543,8 @@ impl<'a> Host<'a> {
                         if view.kind != ViewKind::Mine {
                             view.depth_order = self.sim.next_depth_order();
                         } else if view.depth_order == 0 {
-                            self.sim.place_mine(view.x, view.y);
-                            view.depth_order = self.sim.state.mines.last().unwrap().depth_order;
+                            view.depth_order =
+                                self.sim.plant_mine(Position::new(view.x, view.y), NO_OWNER);
                         }
                         if attach {
                             self.attach_animation(index);
@@ -560,7 +590,12 @@ impl<'a> Host<'a> {
                         view.depth_offset = int(1)?;
                         update_depth_order(self.sim, view, previous);
                     }
-                    "resort_depth" => view.layer = layer::BY_DEPTH,
+                    "resort_depth" => {
+                        view.layer = layer::BY_DEPTH;
+                        if let Some((_, order)) = self.sim.mine_views.get_mut(&view.depth_order) {
+                            *order = view.scene_order();
+                        }
+                    }
                     "enable_fire_through" => view.fire_through = int(1)? != 0,
                     "set_opacity" => view.opacity = Some(int(1)? as u8),
                     "set_image_mask" => {

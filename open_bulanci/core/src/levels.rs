@@ -620,7 +620,24 @@ impl LevelRuntime {
         }
         let mut inline_events = Vec::new();
         let mut depth = simulation.depth_sequence();
-        simulation.tick_with_level(inputs, delta_ms, |sim, event| {
+        if simulation
+            .state
+            .mines
+            .iter()
+            .any(|mine| mine.armed && mine.owner_id == crate::NO_OWNER)
+        {
+            for view in state
+                .views
+                .iter()
+                .filter(|view| view.inserted && view.kind == ViewKind::Mine && view.width > 0)
+            {
+                let pos = crate::Position::new(view.x, view.y);
+                simulation
+                    .mine_views
+                    .insert(view.depth_order, (pos, view.scene_order()));
+            }
+        }
+        let tick = simulation.tick_with_level(inputs, delta_ms, |sim, event| {
             state.sync_item_layer(sim, &mut depth);
             state.now_ms = sim.elapsed_ms();
             let first = sim.state.events.len();
@@ -646,7 +663,9 @@ impl LevelRuntime {
             };
             inline_events.extend(first..sim.state.events.len());
             result
-        })?;
+        });
+        simulation.mine_views.clear();
+        tick?;
         state.sync_item_layer(simulation, &mut depth);
         state.now_ms = simulation.elapsed_ms();
         self.finish_tick(state, simulation)

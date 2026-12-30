@@ -161,6 +161,149 @@ fn retained_views_can_be_reinserted_but_released_views_never_accumulate() -> Res
 }
 
 #[test]
+fn moving_a_script_mine_preserves_its_timer_and_script_link() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            engine.set_insert_mode(1)
+            engine.bind_to_slot(engine.insert_view(engine.create_mine(100, 125)), 10)
+        end
+        function Move()
+            local mine = engine.get_slot(10)
+            engine.set_position(mine, 400, 300)
+            engine.set_order_axis(mine, -4)
+            engine.set_opacity(mine, 112)
+            engine.hide_view(mine)
+        end
+        function Reveal()
+            engine.show_view(engine.get_slot(10))
+        end
+    "#;
+    let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 415, 290);
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    let view = state.view_at_slot(10).unwrap();
+    assert_eq!(
+        (view.x, view.y, view.width, view.height, view.depth()),
+        (85, 105, 31, 18, 109)
+    );
+    assert_eq!(sim.state.mines[0].pos, crate::Position::new(85, 105));
+    runtime.step(&mut state, &mut sim, &[], 1000)?;
+    runtime.call(&mut state, &mut sim, "Move", &[])?;
+    let view = state.view_at_slot(10).unwrap();
+    let mine = sim.state.mines[0];
+    assert!(!view.is_visible());
+    assert_eq!(view.opacity, Some(112));
+    assert_eq!(view.depth(), 314);
+    assert!(view.depth_order < 0);
+    assert_eq!(mine.depth_order, view.depth_order);
+    assert_eq!(mine.pos, crate::Position::new(400, 300));
+    assert_eq!((mine.placed_ms, mine.frame), (0, 14));
+    sim.validate().unwrap();
+    runtime.call(&mut state, &mut sim, "Reveal", &[])?;
+    runtime.step(&mut state, &mut sim, &[], 999)?;
+    assert!(state.view_at_slot(10).unwrap().is_visible());
+    assert!(!sim.state.mines[0].armed);
+    runtime.step(&mut state, &mut sim, &[], 1)?;
+    assert!(sim.state.mines.is_empty());
+    assert!(state.view_at_slot(10).is_none());
+    assert_eq!(sim.state.explosions[0].pos, crate::Position::new(365, 267));
+    state.validate()
+}
+
+#[test]
+fn armed_mines_keep_their_trigger_but_explode_at_the_moved_view_after_restore() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            engine.set_insert_mode(1)
+            for slot = 10, 11 do
+                engine.bind_to_slot(engine.insert_view(engine.create_mine(100, 125)), slot)
+            end
+            engine.register_timer(0, 2010, 0)
+        end
+        function Timer()
+            local mine = engine.get_slot(10)
+            engine.set_position(mine, 400, 300)
+            engine.set_active(mine, 0)
+            local other = engine.get_slot(11)
+            engine.set_position(other, 600, 400)
+            engine.remove_view(other, 1)
+        end
+    "#;
+    let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 415, 290);
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    runtime.step(&mut state, &mut sim, &[], 2000)?;
+    assert!(sim.state.mines.iter().all(|mine| mine.armed));
+    let mut same_tick = sim.clone();
+    let mut moving = state.clone();
+    same_tick.player_mut(0).unwrap().pos = crate::Position::new(100, 100);
+    runtime.step(&mut moving, &mut same_tick, &[], 10)?;
+    runtime.step(&mut state, &mut sim, &[], 10)?;
+    assert!(sim.mine_views.is_empty());
+    assert_eq!(sim.state.mines.len(), 1);
+    assert_eq!(sim.state.mines[0].pos, crate::Position::new(85, 105));
+    assert_eq!(state.view_at_slot(10).unwrap().x, 400);
+    assert!(state.view_at_slot(11).is_none());
+    let mut resumed: EngineSimulation = postcard::from_bytes(&postcard::to_allocvec(&sim)?)?;
+    let mut restored: LevelState = postcard::from_bytes(&postcard::to_allocvec(&state)?)?;
+    let mut restored_runtime = LevelRuntime::restore(&restored)?;
+    assert_eq!(sim, resumed);
+    resumed.player_mut(0).unwrap().pos = crate::Position::new(100, 100);
+    restored_runtime.step(&mut restored, &mut resumed, &[], 1)?;
+    for (state, sim) in [(restored, resumed), (moving, same_tick)] {
+        assert!(sim.mine_views.is_empty());
+        assert!(sim.state.mines.is_empty());
+        assert!(state.views.is_empty());
+        assert_eq!(sim.state.explosions.len(), 1);
+        assert_eq!(sim.state.explosions[0].pos, crate::Position::new(365, 267));
+        state.validate()?;
+    }
+    Ok(())
+}
+
+#[test]
+fn blast_chains_follow_live_mine_bounds_in_reverse_paint_order() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            for layer = 0, 2 do
+                engine.set_insert_mode(layer)
+                local mine = engine.create_mine(700, 400)
+                engine.set_position(mine, 85, 310 - layer * 30)
+                engine.bind_to_slot(engine.insert_view(mine), 10 + layer)
+            end
+        end
+        function Move()
+            engine.set_position(engine.get_slot(10), 450, 310)
+            engine.set_position(engine.get_slot(11), 425, 280)
+            engine.set_position(engine.get_slot(12), 400, 250)
+            engine.hide_view(engine.get_slot(12))
+        end
+    "#;
+    let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    runtime.step(&mut state, &mut sim, &[], 2000)?;
+    assert!(sim.state.mines.iter().all(|mine| mine.pos.x == 85));
+    runtime.call(&mut state, &mut sim, "Move", &[])?;
+    let source = crate::Position::new(390, 250);
+    sim.state.obstacles.push(source.rect(2, 2));
+    sim.explode(source.rect(101, 84), crate::NO_OWNER);
+    runtime.step(&mut state, &mut sim, &[], 142)?;
+    let blasts: Vec<_> = sim
+        .state
+        .explosions
+        .iter()
+        .map(|e| (e.pos.x, e.pos.y))
+        .collect();
+    assert_eq!(blasts, [(390, 250), (365, 217), (390, 247), (415, 277)]);
+    assert!(sim.state.mines.is_empty());
+    assert!(state.views.is_empty());
+    state.validate()
+}
+
+#[test]
 fn detonated_script_mines_are_unbound_after_a_restored_tick() -> Result<()> {
     let script = r#"
         function Initialize()

@@ -2,14 +2,16 @@ use super::{hud, RetailAssets, SpriteOptions};
 use crate::font::BitmapFontProvider;
 use crate::gfx::{Canvas, Color, Rect, Texture};
 use bulanci_core::engine::{ARENA_HEIGHT, ARENA_WIDTH, PLAYER_HEIGHT, PLAYER_WIDTH};
-use bulanci_core::levels::{LevelState, LevelView};
-use bulanci_core::{layer, Player, Position, SceneOrder, WorldState, LEFT, RIGHT, UP};
+use bulanci_core::levels::{LevelState, LevelView, ViewKind};
+use bulanci_core::{
+    layer, Mine, Player, Position, SceneOrder, WorldState, LEFT, NO_OWNER, RIGHT, UP,
+};
+use std::collections::BTreeMap;
 
 const PREFACE_OFF: u32 = 0x10022;
 const PREFACE_READY: u32 = 0x10023;
 const PREFACE_START: u32 = 0x10024;
 const PORTAL: u32 = 0x10130;
-const MINE: u32 = 0x100b1;
 
 pub fn draw_loading(
     canvas: &mut Canvas,
@@ -93,6 +95,16 @@ impl Playfield<'_> {
 
     fn level_view(&mut self, level: Option<&RetailAssets>, view: &LevelView) {
         let Some(id) = view.resource() else { return };
+        self.view_frame(level, view, id, view.frame);
+    }
+
+    fn view_frame(
+        &mut self,
+        level: Option<&RetailAssets>,
+        view: &LevelView,
+        id: u32,
+        frame: usize,
+    ) {
         if view.opacity == Some(0)
             || view.x >= ARENA_WIDTH
             || view.y >= ARENA_HEIGHT
@@ -106,7 +118,7 @@ impl Playfield<'_> {
             opacity: view.opacity.into(),
             ..Default::default()
         };
-        if let Some(texture) = self.assets.variant(level, id, view.frame, options) {
+        if let Some(texture) = self.assets.variant(level, id, frame, options) {
             self.strip(
                 &texture,
                 Position::new(view.x, view.y),
@@ -125,9 +137,6 @@ impl Playfield<'_> {
         };
         for player in &world.players {
             self.player(player, visible_slots);
-        }
-        for mine in &world.mines {
-            self.object(MINE, mine.frame as usize, mine.pos, -14, mine.depth_order);
         }
     }
 
@@ -237,8 +246,13 @@ fn playfield<'a>(
         assets,
         pieces: Vec::with_capacity(level.views.len() + 32),
     };
-    for view in level.views.iter().filter(|v| v.is_visible()) {
-        scene.level_view(level_pack, view);
+    let mut mine_views = BTreeMap::new();
+    for view in level.views.iter().filter(|view| view.inserted) {
+        if view.kind == ViewKind::Mine && view.width > 0 {
+            mine_views.insert(view.depth_order, view);
+        } else if view.visible {
+            scene.level_view(level_pack, view);
+        }
     }
     let now = u64::from(elapsed_ms);
     for pickup in &world.pickups {
@@ -261,6 +275,25 @@ fn playfield<'a>(
         );
     }
     scene.actors(world, locals);
+    for mine in &world.mines {
+        let frame = usize::from(mine.frame);
+        if let Some(view) = mine_views
+            .get(&mine.depth_order)
+            .filter(|_| mine.owner_id == NO_OWNER)
+        {
+            if view.visible {
+                scene.view_frame(level_pack, view, Mine::TRACK, frame);
+            }
+        } else {
+            scene.object(
+                Mine::TRACK,
+                frame,
+                mine.pos,
+                Mine::DEPTH_OFFSET,
+                mine.depth_order,
+            );
+        }
+    }
     for death in &world.deaths {
         if let Some(texture) = assets.tinted(death.track, death.frame as usize, death.color) {
             let depth = world
@@ -968,8 +1001,103 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
+    fn script_mines_follow_their_view_while_using_the_live_animation_frame() -> anyhow::Result<()> {
+        use crate::gpu::{ColorDepth, Renderer};
+        const MASK: u32 = 0x1001d;
+        let assets = super::super::tests::supplied_game()?;
+        let (_, mut level) = LevelRuntime::load(STOCK_LEVELS[0], 17, &mut EngineSimulation::new())?;
+        let mut view = level.views[0].clone();
+        level.views.clear();
+        view.kind = ViewKind::Mine;
+        view.inserted = true;
+        view.resources.clear();
+        view.width = 31;
+        view.height = 18;
+        let mut sim = EngineSimulation::new();
+        let cover = Texture::from_rgba(31, 18, [0, 0, 255, 255].repeat(31 * 18))?;
+        let rows = [(90, 0), (180, 15)];
+        for (y, frame) in rows {
+            for case in 0..7 {
+                let x = 50 + 100 * case;
+                sim.place_mine(x + 15, y + 20);
+                let mine = sim.state.mines.last_mut().unwrap();
+                mine.frame = frame;
+                if case == 6 {
+                    continue;
+                }
+                if frame == 15 {
+                    mine.armed = true;
+                    mine.pos.x -= 40;
+                }
+                view.x = x;
+                view.y = y;
+                view.depth_order = mine.depth_order;
+                view.depth_offset = if case == 4 { 6 } else { Mine::DEPTH_OFFSET };
+                view.layer = match case {
+                    2 => layer::FOREGROUND,
+                    3 => layer::BACKGROUND,
+                    _ => layer::BY_DEPTH,
+                };
+                view.visible = case != 0;
+                view.opacity = (case == 1).then_some(128);
+                view.mask = (case == 5).then_some(MASK);
+                level.views.push(view.clone());
+            }
+        }
+        let mut scene = playfield(&assets, None, &sim.state, &level, 0, &[]);
+        for (y, _) in rows {
+            for x in [250, 350, 450] {
+                scene.image(&cover, Position::new(x, y), y + 10, 0);
+            }
+        }
+        let mut canvas = Canvas::new();
+        canvas.draw_rectangle(0, 0, 800, 515, Color::BLACK);
+        scene.paint(&mut canvas);
+        let mask = &assets.sprite(MASK).unwrap().frames[0].pixels;
+        for (depth, channels) in [
+            (ColorDepth::TrueColor, [255; 3]),
+            (ColorDepth::Rgb565, [248, 252, 248]),
+        ] {
+            let mut renderer =
+                futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?;
+            renderer.draw(&canvas)?;
+            let output = renderer.capture()?;
+            for (y, frame) in rows {
+                let mine = assets.texture(Mine::TRACK, usize::from(frame)).unwrap();
+                for (i, pixel) in mine.0.rgba.chunks_exact(4).enumerate() {
+                    for case in 0..7 {
+                        let alpha = match case {
+                            0 | 3 => 0,
+                            1 => pixel[3].saturating_sub(127),
+                            5 if pixel[3] != 0 => mask[i],
+                            _ => pixel[3],
+                        };
+                        let mut rgb = [0; 3];
+                        if (2..=4).contains(&case) {
+                            rgb[2] = channels[2];
+                        }
+                        for k in 0..3 {
+                            let dst = i32::from(rgb[k]);
+                            let delta = (i32::from(pixel[k]) - dst) * i32::from(alpha) / 255;
+                            rgb[k] = (dst + delta) as u8 & channels[k];
+                        }
+                        let x = 50 + 100 * case + i as u32 % 31;
+                        let y = y as u32 + i as u32 / 31;
+                        assert_eq!(output[(x, y)].0[..3], rgb, "{depth:?} at {x},{y}");
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn mine_and_weapon_keep_their_relative_order_at_equal_depth() -> anyhow::Result<()> {
         let assets = super::super::tests::supplied_game()?;
+        let (_, mut level) = LevelRuntime::load(STOCK_LEVELS[0], 17, &mut EngineSimulation::new())?;
+        level.views.clear();
         let mut simulation = EngineSimulation::new();
         simulation.add_player(0, 0, 100, 100);
         let actor = simulation.player_mut(0).unwrap();
@@ -977,7 +1105,7 @@ mod tests {
         let weapon = assets
             .texture(actor.weapon.track(actor.facing_dir), 0)
             .unwrap();
-        let mine = assets.texture(MINE, 0).unwrap();
+        let mine = assets.texture(Mine::TRACK, 0).unwrap();
         let depth = actor.hitbox().y2;
         simulation.place_mine(103, depth + 16);
         let mine_order = simulation.state.mines[0].depth_order;
@@ -991,13 +1119,8 @@ mod tests {
         ] {
             simulation.state.players[0].depth_order = order;
             simulation.state.mines[0].pos.y = depth + 14 - mine.height() as i32 + dy;
-            let mut field = Playfield {
-                assets: &assets,
-                pieces: Vec::new(),
-            };
-            field.actors(&simulation.state, &[0]);
             let mut canvas = Canvas::new();
-            field.paint(&mut canvas);
+            playfield(&assets, None, &simulation.state, &level, 0, &[0]).paint(&mut canvas);
             let order = |texture: &Texture| {
                 canvas
                     .batches
