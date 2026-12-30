@@ -383,6 +383,7 @@ const lantern = 24u;
 const spark = 88u;
 const painted_ground = 128u;
 const foreground_flag = 256u;
+const roof_flag = 512u;
 const cutout = 129u;
 const wind_cutout = 130u;
 const heat_cutout = 131u;
@@ -590,7 +591,7 @@ fn opacity(v:Surface)->f32 {
     let rim=smoothstep(0.42,1.22,d);
     let low=smoothstep(38.,126.,v.pos.z);
     let tint=0.075+0.74*rim*rim;
-    var alpha=mix(0.68,tint,low);
+    var alpha=select(mix(0.68,tint,low),1.,(v.kind & roof_flag)!=0u);
     for (var j=0u;j<8u;j++) {
         let handle=scene.coverage[tile+j/4u][j%4u];
         if handle==0u {

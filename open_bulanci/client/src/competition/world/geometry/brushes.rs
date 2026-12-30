@@ -4,6 +4,7 @@ use bulanci_core::arena::scenery::{Brush, Cutout, CutoutFx, Shape};
 const GROUND_TEXTURE: u32 = 128;
 const SPRITE_ATLAS: u32 = 129;
 const CANOPY: u32 = 1 << 8;
+const ROOF: u32 = 1 << 9;
 
 impl From<&Brush> for Paint {
     fn from(brush: &Brush) -> Self {
@@ -93,8 +94,14 @@ impl Builder {
 
     pub(super) fn cutout(&mut self, image: &Cutout) {
         let [r, g, b] = image.tint;
-        let canopy = image.canopy || image.fx == CutoutFx::Wind;
-        let surface = SPRITE_ATLAS + image.fx as u32 + u32::from(canopy) * CANOPY;
+        let cover = if image.roof {
+            ROOF
+        } else if image.canopy || image.fx == CutoutFx::Wind {
+            CANOPY
+        } else {
+            0
+        };
+        let surface = SPRITE_ATLAS + image.fx as u32 + cover;
         let tint = |height: f32| {
             [
                 r,

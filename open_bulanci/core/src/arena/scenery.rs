@@ -116,6 +116,7 @@ pub enum CutoutFx {
 #[serde(default)]
 pub struct Cutout {
     pub canopy: bool,
+    pub roof: bool,
     pub fx: CutoutFx,
     pub cast_shadow: bool,
     pub origin: [f32; 3],
@@ -135,6 +136,7 @@ impl Default for Cutout {
     fn default() -> Self {
         Self {
             canopy: false,
+            roof: false,
             fx: CutoutFx::None,
             cast_shadow: true,
             origin: [0.; 3],
