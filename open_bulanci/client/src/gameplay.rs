@@ -275,10 +275,9 @@ impl ClientApp {
     }
 
     fn start_game(&mut self, setup: MatchSetup, join: bool) -> Result<()> {
-        self.game
-            .retail
-            .as_ref()
-            .context("Chybí bulanci.exe. Zkopírujte ho vedle hry nebo použijte --data.")?;
+        self.game.retail.as_ref().context(
+            "Chybí bulanci.dat nebo bulanci.exe. Zkopírujte soubor vedle hry nebo použijte --data.",
+        )?;
         self.finish_recording()?;
         self.game.disconnect();
         self.menus.set_network_chat(None);
@@ -405,7 +404,7 @@ impl ClientApp {
         self.game
             .retail
             .as_ref()
-            .context("Missing bulanci.exe, use --data")?;
+            .context("Missing bulanci.dat or bulanci.exe, use --data")?;
         self.finish_recording()?;
         let replay = if let Some(path) = &self.game.replay_path {
             Replay::load(path)?

@@ -21,34 +21,22 @@ pub struct MapLibrary {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn game_file(data: &Path) -> PathBuf {
-    if !data.is_dir() {
-        return data.to_owned();
-    }
-    let file = data.join("bulanci.exe");
-    if file.exists() {
-        file
-    } else {
-        data.join("orig/bulanci.exe")
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 pub fn find_game(options: &Options) -> Option<PathBuf> {
     if let Some(data) = &options.data {
-        return Some(game_file(data));
+        return Some(RetailAssets::game_file(data));
     }
-    let mut files = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        files.push(exe.with_file_name("bulanci.exe"));
-        files.push(exe.with_file_name("data").join("bulanci.exe"));
+    let exe = std::env::current_exe().ok();
+    let roots = [exe.as_deref().and_then(Path::parent), Some(Path::new("."))];
+    let local = roots
+        .into_iter()
+        .flatten()
+        .map(RetailAssets::game_file)
+        .find(|path| path.is_file());
+    if local.is_some() {
+        return local;
     }
-    files.extend([
-        PathBuf::from("bulanci.exe"),
-        PathBuf::from("orig/bulanci.exe"),
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe"),
-    ]);
-    files.into_iter().find(|f| f.is_file())
+    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
+    (cfg!(debug_assertions) && checkout.is_file()).then_some(checkout)
 }
 
 impl MapLibrary {

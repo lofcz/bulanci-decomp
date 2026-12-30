@@ -100,24 +100,32 @@ pub struct RetailAssets {
 }
 
 impl RetailAssets {
+    pub(crate) fn game_file(path: &Path) -> std::path::PathBuf {
+        if !path.is_dir() {
+            return path.to_owned();
+        }
+        [
+            "bulanci.dat",
+            "bulanci.exe",
+            "data/bulanci.dat",
+            "data/bulanci.exe",
+            "orig/bulanci.exe",
+        ]
+        .into_iter()
+        .map(|name| path.join(name))
+        .find(|candidate| candidate.is_file())
+        .unwrap_or_else(|| path.join("bulanci.dat"))
+    }
+
     pub fn load(path: &Path) -> Result<Self> {
-        let path = if path.is_dir() {
-            let direct = path.join("bulanci.exe");
-            if direct.is_file() {
-                direct
-            } else {
-                path.join("orig/bulanci.exe")
-            }
-        } else {
-            path.to_owned()
-        };
+        let path = Self::game_file(path);
         let image = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
         Self::from_bytes(&image).with_context(|| format!("loading {}", path.display()))
     }
 
     pub fn from_bytes(image: &[u8]) -> Result<Self> {
         let (archive, executable) = Archive::parse(image)?;
-        let palette = sprite::player_palette(executable)?;
+        let palette = sprite::player_palette(&archive, executable)?;
         let sprites = archive.ids().map(|id| (id, OnceCell::new())).collect();
         Ok(Self {
             archive,

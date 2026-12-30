@@ -1,7 +1,7 @@
 use anyhow::{bail, ensure, Context, Result};
 use bulanci_core::eap::{
     image::{dimensions, point, Flx, BITMAP, BMP, FLX, FONT, JPEG},
-    Reader,
+    Archive, Reader,
 };
 
 pub(super) type Palette = [[u8; 3]; 256];
@@ -22,20 +22,52 @@ pub fn player_color(id: u8) -> [u8; 3] {
     [r, g, b]
 }
 
-pub(super) fn player_palette(executable: &[u8]) -> Result<Palette> {
+const PLAYER_FILE: u32 = 65554;
+const EMBEDDED_FILE: u32 = 58;
+const PALETTE_BYTES: usize = 256 * 4;
+
+fn embedded_palette(data: &[u8]) -> Result<Option<&[u8]>> {
+    let mut reader = Reader(data);
+    let name_size = reader.dword()? as usize;
+    let name = reader.take(name_size)?;
+    reader.take(std::mem::size_of::<u64>())?;
+    let size = reader.dword()? as usize;
+    let payload = reader.take(size)?;
+    match name {
+        b"PLAYER.PAL" => {
+            ensure!(
+                payload.len() == PALETTE_BYTES,
+                "invalid player palette size"
+            );
+            Ok(Some(payload))
+        }
+        b"BULANCI.TMP" => palette_in_executable(payload).map(Some),
+        _ => Ok(None),
+    }
+}
+
+fn palette_in_executable(executable: &[u8]) -> Result<&[u8]> {
+    let ega = [
+        0x00, 0x00, 0x00, 0, 0xab, 0, 0, 0, 0, 0xab, 0, 0, 0xab, 0xab, 0, 0,
+    ];
+    let first = executable
+        .windows(ega.len())
+        .position(|w| w == ega)
+        .context("missing player palette")?;
+    executable
+        .get(first..first + PALETTE_BYTES)
+        .context("incomplete player palette")
+}
+
+pub(super) fn player_palette(archive: &Archive, executable: &[u8]) -> Result<Palette> {
     let mut palette = [[0; 3]; 256];
     if !executable.is_empty() {
-        let ega = [
-            0x00, 0x00, 0x00, 0, 0xab, 0, 0, 0, 0, 0xab, 0, 0, 0xab, 0xab, 0, 0,
-        ];
-        let first = executable
-            .windows(ega.len())
-            .position(|w| w == ega)
-            .context("missing player palette")?;
-        let entries = executable
-            .get(first..first + 256 * 4)
-            .context("incomplete player palette")?;
-        read_palette(entries, &mut palette);
+        read_palette(palette_in_executable(executable)?, &mut palette);
+    } else if archive.class(PLAYER_FILE) == Some(EMBEDDED_FILE) {
+        let (_, data) = archive.get(PLAYER_FILE).context("missing embedded file")?;
+        if let Some(entries) = embedded_palette(data)? {
+            read_palette(entries, &mut palette);
+        }
     }
     Ok(palette)
 }
@@ -44,6 +76,29 @@ fn read_palette(entries: &[u8], palette: &mut Palette) {
     for (out, pixel) in palette.iter_mut().zip(entries.chunks_exact(4)) {
         *out = [pixel[2], pixel[1], pixel[0]];
     }
+}
+
+#[test]
+fn standalone_and_embedded_game_data_share_the_retail_palette() -> Result<()> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
+    let image = std::fs::read(path)?;
+    let (archive, executable) = Archive::parse(&image)?;
+    let full = player_palette(&archive, executable)?;
+    assert_eq!(player_palette(&archive, &[])?, full);
+
+    let entries = palette_in_executable(executable)?;
+    let name = b"PLAYER.PAL";
+    let mut file = (name.len() as u32).to_le_bytes().to_vec();
+    file.extend_from_slice(name);
+    file.extend_from_slice(&0u64.to_le_bytes());
+    file.extend_from_slice(&(entries.len() as u32).to_le_bytes());
+    file.extend_from_slice(entries);
+    let mut packed = [[0; 3]; 256];
+    read_palette(embedded_palette(&file)?.unwrap(), &mut packed);
+    assert_eq!(packed, full);
+    file.pop();
+    assert!(embedded_palette(&file).is_err());
+    Ok(())
 }
 
 fn tinted(base: &Palette, tint: u8) -> Palette {

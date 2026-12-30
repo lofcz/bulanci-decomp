@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 pub const HELP: &str = "Open Bulánci
 
-  --data FILE|DIR             original bulanci.exe or its directory
+  --data FILE|DIR             bulanci.dat, original bulanci.exe or their directory
   --maps DIR                  include community EAPs in level selection
   --level 1..6|ID|TITLE|EAP   start a match on this level
   --players 1..3              local players, one for training

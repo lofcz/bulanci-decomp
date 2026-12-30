@@ -47,14 +47,14 @@ footer button:hover { background:#ffdf8a; }
 </style>
 </head>
 <body>
-<form id="loader" class="panel">
+<form id="loader" class="panel" data-bundled="false">
   <header>
     <h1>Open Bulánci</h1>
     <p>Play on one keyboard, over LAN or in an online room.</p>
   </header>
   <div class="content">
-    <p>Select the original <strong>bulanci.exe</strong> to load the artwork and sound. The executable stays on this device.</p>
-    <div class="field"><label class="file"><input id="exe" type="file" accept=".exe">Choose game</label><span id="exe-name">bulanci.exe</span></div>
+    <p id="data-help">Choose <strong>bulanci.dat</strong> or the original <strong>bulanci.exe</strong> for artwork and sound. Your file stays on this device.</p>
+    <div class="field"><label class="file"><input id="exe" type="file" accept=".dat,.exe">Choose game</label><span id="exe-name">bulanci.dat or bulanci.exe</span></div>
     <details id="extras">
       <summary>Community maps and replays</summary>
       <div class="field"><label class="file"><input id="maps" type="file" accept=".eap" multiple>Choose maps</label><span id="maps-name">Optional .eap files</span></div>
@@ -87,6 +87,11 @@ footer button:hover { background:#ffdf8a; }
 const el = id => document.getElementById(id)
 const parameters = new URLSearchParams(location.search)
 const preview = parameters.get('scene')
+const bundled = el('loader').dataset.bundled === 'true'
+if (bundled) {
+    el('data-help').textContent = 'Game data is included. You can also choose your own copy.'
+    el('exe-name').textContent = 'Included bulanci.dat'
+}
 let runtime
 const runtimeReady = import('./bulanci_client.js').then(async module => {
     await module.default()
@@ -104,6 +109,13 @@ for (const name of ['exe', 'maps', 'replay']) {
     })
 }
 const read = async file => new Uint8Array(file ? await file.arrayBuffer() : 0)
+async function gameData() {
+    const file = el('exe').files[0]
+    if (file || preview || !bundled) return read(file)
+    const response = await fetch('./bulanci.dat')
+    if (!response.ok) throw new Error('Could not load bulanci.dat. Choose a local copy to play.')
+    return new Uint8Array(await response.arrayBuffer())
+}
 function report(error) {
     const message = error?.message || String(error)
     if (el('game').hidden) {
@@ -136,8 +148,8 @@ function argumentsForGame() {
 }
 async function play(event) {
     event?.preventDefault()
-    if (!el('exe').files.length && !preview) {
-        report('Choose bulanci.exe to start the game.')
+    if (!el('exe').files.length && !preview && !bundled) {
+        report('Choose bulanci.dat or bulanci.exe to start the game.')
         el('exe').focus()
         return
     }
@@ -148,7 +160,7 @@ async function play(event) {
     el('launch').disabled = true
     el('status').textContent = 'Loading game…'
     try {
-        const [game, maps, replay] = await Promise.all([read(el('exe').files[0]),
+        const [game, maps, replay] = await Promise.all([gameData(),
             Promise.all(Array.from(el('maps').files, async file => [file.name, await read(file)])),
             read(el('replay').files[0]), runtimeReady])
         if (!runtime) return
