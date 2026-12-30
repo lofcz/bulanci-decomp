@@ -142,3 +142,97 @@ fn predicted_shot_and_rollback_match_both_authoritative_images() -> Result<()> {
         .any(|(x, y, p)| y < height && p != corrected.get_pixel(x, y)));
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
+fn steel_drum_dodge_restores_the_projectile_and_target_on_screen_and_in_replay() -> Result<()> {
+    use bulanci_core::{replay::Replay, Position, RIGHT};
+
+    const DODGE: u64 = 20;
+    const IMPACT: u64 = 27;
+    let mut start = started(MatchConfig {
+        capacity: 3,
+        networked: true,
+        ..MatchConfig::for_map(65857)?
+    })?
+    .snapshot();
+    for (id, x, y) in [(0, 80, 149), (1, 80, 194), (2, 480, 140)] {
+        let player = start.simulation.player_mut(id).unwrap();
+        player.pos = Position::new(x, y);
+        player.facing_dir = RIGHT;
+    }
+    start.hash = start.state_hash()?;
+    let mut host = Authority::from_snapshot(start.clone())?;
+    let mut peer = Predictor::new(start.clone())?;
+    let mut recording = Replay::new(start);
+    for tick in 3..=4 {
+        for player in [0, 1] {
+            let fire = InputFrame {
+                tick,
+                player,
+                inputs: FrameInputs {
+                    shoot: tick == 3,
+                    ..Default::default()
+                },
+            };
+            host.submit(fire.clone())?;
+            peer.predict(fire)?;
+        }
+    }
+    for tick in DODGE..=IMPACT {
+        host.submit(InputFrame {
+            tick,
+            player: 2,
+            inputs: FrameInputs {
+                down: true,
+                ..Default::default()
+            },
+        })?;
+    }
+    peer.advance_to(IMPACT)?;
+    assert_eq!(peer.world().deaths[0].player_id, 2);
+    let predicted = peer.snapshot();
+    while host.tick() < IMPACT {
+        let frame = host.advance()?;
+        if frame.tick < DODGE {
+            peer.receive(frame.clone())?;
+        }
+        recording.record(frame)?;
+    }
+    assert_eq!(peer.hash(), predicted.hash);
+    peer.receive(host.frame(DODGE).unwrap().clone())?;
+    assert_eq!(peer.confirmed_tick(), DODGE);
+    assert_eq!(peer.hash(), host.hash());
+    assert!(peer.world().deaths.is_empty());
+    assert_eq!(peer.world().bullets[0].pos, Position::new(450, 143));
+    let mut replay = Replay::decode(&recording.encode()?)?.into_player()?;
+    let mut scene = Scene::new()?;
+    for depth in [ColorDepth::TrueColor, ColorDepth::Rgb565] {
+        if depth == ColorDepth::Rgb565 {
+            scene.renderer =
+                futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?;
+        }
+        let casualty = scene.capture(&predicted)?;
+        let corrected = scene.capture(&peer.snapshot())?;
+        assert!(corrected == scene.capture(&host.snapshot())?);
+        assert!(
+            (450..520)
+                .any(|x| (100..210)
+                    .any(|y| { casualty.get_pixel(x, y) != corrected.get_pixel(x, y) }))
+        );
+        replay.seek(24)?;
+        let mut corner = replay.snapshot().clone();
+        let bullets = &corner.simulation.state.bullets;
+        assert_eq!(bullets.len(), 1);
+        assert_eq!(bullets[0].owner_id, 0);
+        assert_eq!(bullets[0].pos, Position::new(410, 143));
+        let visible = scene.capture(&corner)?;
+        corner.simulation.state.bullets.clear();
+        let floor = scene.capture(&corner)?;
+        assert!((410..419)
+            .any(|x| (143..148).any(|y| { visible.get_pixel(x, y) != floor.get_pixel(x, y) })));
+        replay.seek(IMPACT)?;
+        assert!(corrected == scene.capture(replay.snapshot())?);
+    }
+    Ok(())
+}
