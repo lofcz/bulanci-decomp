@@ -3727,11 +3727,11 @@
           "address": "1596"
         },
         {
-          "name": "?Construct@DirtyRectList@CDSApp@@SAXPAVCDSRect@@H@Z",
+          "name": "?ConstructElements@?$CDSArray@VCDSRect@@@@SAXPAVCDSRect@@H@Z",
           "size": "42",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: static void __cdecl CDSApp::DirtyRectList::Construct(class CDSRect *, int)",
+            "demangled_name": "public: static void __cdecl CDSArray<class CDSRect>::ConstructElements(class CDSRect *, int)",
             "virtual_address": "4366400"
           },
           "address": "1656"
@@ -3827,11 +3827,11 @@
           "address": "3090"
         },
         {
-          "name": "?Resize@DirtyRectList@CDSApp@@QAEXH@Z",
+          "name": "?Resize@?$CDSArray@VCDSRect@@@@QAEXH@Z",
           "size": "97",
           "fuzzy_match_percent": 100.0,
           "metadata": {
-            "demangled_name": "public: void __thiscall CDSApp::DirtyRectList::Resize(int)",
+            "demangled_name": "public: void __thiscall CDSArray<class CDSRect>::Resize(int)",
             "virtual_address": "4368656"
           },
           "address": "3766"

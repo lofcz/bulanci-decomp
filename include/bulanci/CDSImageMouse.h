@@ -12,8 +12,6 @@ class CDSImageMouse : public CDSMouse {
 public:
     DS_DECLARE_CLASS(CDSImageMouse);
 
-    CDSImageMouse() : cursorBounds(0, 0, 0, 0) {}
-
     virtual void Draw();
     virtual void Erase();
 };

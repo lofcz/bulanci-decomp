@@ -3,6 +3,7 @@
 #include <globals.h>
 #include "CDSView.h"
 #include "CDSBackBuffer.h"
+#include "CDSArray.h"
 #include "CDSClassRegistry.h"
 #include "IDSStorage.h"
 #include "CDSDirectSound.h"
@@ -23,26 +24,23 @@ private:
     enum { Stereo = 2, SampleRate = 22050, BitsPerSample = 16 };
     enum { SurfaceDefault = -1 };
 
-    struct DirtyRectList {
-        enum { GrowthStep = 8, MaxExtraPixels = 5000, MaxExtraPercent = 40 };
+    struct DirtyRectList : CDSArray<CDSRect> {
+        enum { DefaultGrowth = 8, NotFound = -1, AllSlots = -1 };
+        enum { MaxExtraPixels = 5000, MaxExtraPercent = 40 };
         typedef int (__cdecl *Compare)(const CDSRect*, const CDSRect*);
 
-        CDSRect* entries;
-        int capacity;
         int count;
-        int growth;
+        uint growth;
 
-        DirtyRectList() : entries(NULL), capacity(0), count(0), growth(GrowthStep) {}
+        DirtyRectList() : count(0), growth(DefaultGrowth) {}
         ~DirtyRectList() {
             Clear();
             Resize(0);
         }
         void Clear() { count = 0; }
         CDSRect& operator[](int index) { return entries[index]; }
-        static void Construct(CDSRect* first, int length);
         int Find(const CDSRect& area, Compare compare, int length) const;
         static void Move(CDSRect* destination, const CDSRect* source, int length);
-        void Resize(int length);
         void EnsureCapacity(int length);
         int InsertAt(const CDSRect& area, int index);
         int Insert(const CDSRect& area, Compare compare, bool allowDuplicates);

@@ -22,10 +22,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FRAME_COUNT = 24
 APP_METHODS = {
-    "42a040": "?Construct@DirtyRectList@CDSApp@@",
+    "42a040": "?ConstructElements@?$CDSArray@VCDSRect@@@@",
     "42a070": "?Find@DirtyRectList@CDSApp@@",
     "42a130": "?Move@DirtyRectList@CDSApp@@",
-    "42a910": "?Resize@DirtyRectList@CDSApp@@",
+    "42a910": "?Resize@?$CDSArray@VCDSRect@@@@",
     "42a980": "?EnsureCapacity@DirtyRectList@CDSApp@@",
     "42ac20": "?InsertAt@DirtyRectList@CDSApp@@",
     "42ae50": "?Insert@DirtyRectList@CDSApp@@",
@@ -41,14 +41,8 @@ def build(leaf, work):
     # DLL. Check all nine COMDATs and their relocations against the full TU.
     path = ROOT / "src/bulanci/CDSApp.cpp"
     import source_index
-    parts = [path.read_text().split("const wchar_t* CDSApp::windowedValueName")[0]]
-    bodies = source_index.bodies(path)
-    for va in APP_METHODS:
-        if va != "429880":
-            body, = bodies[int(va, 16)]
-            parts.append(body)
     test = work / path.name
-    test.write_text("\n".join(parts))
+    test.write_text(source_index.subset(path, APP_METHODS))
     obj = leaf.compile_unit(test, inline_level=1)
     complete = dict(methods(leaf.compile_unit(path), APP_METHODS))
     if dict(methods(obj, APP_METHODS)) != complete:

@@ -307,7 +307,7 @@ void CDSView::SetBounds(CDSRect* rect) {
         UpdateScreenCoordinates(!(delta.width | delta.height));
     CDSView* child = GetFirstChild();
     if (child && (delta.width | delta.height)) {
-        CDSRect area(0, 0, 0, 0);
+        CDSRect area;
         do {
             child->ComputeAnchoredRect(&area, delta);
             child->AdaptDisplayRect(&area);
@@ -373,25 +373,26 @@ bool CDSView::AdaptDisplayRect(CDSRect* rect) {
 
 void CDSView::Render() {
     CDSView* child = GetFirstChild();
-    if (child) {
-        IDSImage* image = dsApp->GetBackBuffer();
-        CDSRect& clip = image->clip;
-        CDSRect savedClip(0, 0, 0, 0);
-        savedClip = clip;
-        CDSRect savedArea = renderClip;
-        do {
-            if (child->viewFlags & Active) {
-                renderClip.Intersect(child->screenBounds);
-                if (!renderClip.IsEmpty()) {
-                    image->SetClip(renderClip);
-                    child->Render();
-                }
-                renderClip = savedArea;
+    if (!child)
+        return;
+
+    IDSImage* image = dsApp->GetBackBuffer();
+    CDSRect& clip = image->clip;
+    CDSRect savedClip;
+    savedClip = clip;
+    CDSRect savedArea = renderClip;
+    do {
+        if (child->viewFlags & Active) {
+            renderClip.Intersect(child->screenBounds);
+            if (!renderClip.IsEmpty()) {
+                image->SetClip(renderClip);
+                child->Render();
             }
-            child = child->GetNextSibling();
-        } while (child);
-        image->SetClip(savedClip);
-    }
+            renderClip = savedArea;
+        }
+        child = child->GetNextSibling();
+    } while (child);
+    image->SetClip(savedClip);
 }
 
 void CDSView::ReleaseMouseCapture() {
