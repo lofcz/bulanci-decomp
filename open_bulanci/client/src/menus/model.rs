@@ -114,6 +114,7 @@ impl Settings {
                     kills,
                     deaths: 10,
                     score: kills - 10,
+                    tallies: Vec::new(),
                 })
                 .collect()
         });
@@ -162,9 +163,39 @@ pub struct ScoreRow {
     pub kills: i32,
     pub deaths: i32,
     pub score: i32,
+    #[serde(skip)]
+    pub(super) tallies: Vec<(u8, u32)>,
 }
 
 impl ScoreRow {
+    pub fn from_world(world: &bulanci_core::WorldState) -> Vec<Self> {
+        world
+            .players
+            .iter()
+            .filter(|player| !player.is_bot())
+            .map(|player| {
+                let tallies = player
+                    .kills_by_victim
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, count)| **count != 0)
+                    .filter_map(|(id, count)| {
+                        let victim = world.players.iter().find(|other| other.id as usize == id)?;
+                        Some((victim.color, *count))
+                    })
+                    .collect();
+                Self {
+                    name: player.name.clone(),
+                    color: player.color,
+                    kills: player.kills,
+                    deaths: player.deaths,
+                    score: world.round.ranking_score(player),
+                    tallies,
+                }
+            })
+            .collect()
+    }
+
     pub(super) fn difference(&self) -> i32 {
         self.kills.saturating_sub(self.deaths)
     }

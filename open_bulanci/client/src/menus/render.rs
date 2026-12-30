@@ -558,6 +558,16 @@ impl Menus {
             };
             p.actor(x + 33, y, animation, i, row.color);
             p.center(x + 59, y - 28, p.fit(&row.name, 14, 118, false), 14, LIGHT);
+            for (j, &(victim, count)) in row.tallies.iter().enumerate() {
+                let marker = if victim == 7 {
+                    Color::new(47, 47, 47, 255)
+                } else {
+                    tint(victim)
+                };
+                let top = 452 - j as i32 * 14;
+                p.center(x + 44, top, "\u{1f}", 14, marker);
+                p.center(x + 64, top, &count.to_string(), 14, LIGHT);
+            }
             p.center(x + 59, 471, &format!("Zabil: {}x", row.kills), 14, LIGHT);
             p.center(x + 59, 485, &format!("Mrtev: {}x", row.deaths), 14, TEXT);
         }
@@ -597,14 +607,14 @@ impl Menus {
                     row.deaths.to_string(),
                     diff.to_string(),
                 ];
-                for (x, text) in positions.into_iter().zip(values) {
-                    p.center(
-                        x,
-                        221 + i as i32 * 26,
-                        p.fit(&text, 14, 88, false),
-                        14,
-                        if selected { WARNING } else { TEXT },
-                    );
+                let color = if selected { LIGHT } else { DIM };
+                let y = 221 + i as i32 * 26;
+                for (column, (x, text)) in positions.into_iter().zip(values).enumerate() {
+                    if column == 1 {
+                        p.label(387, y, p.fit(&text, 14, 93, false), 14, color);
+                    } else {
+                        p.center(x, y, p.fit(&text, 14, 56, false), 14, color);
+                    }
                 }
             }
         }

@@ -324,18 +324,64 @@ fn history_settings_and_pause_restore_the_parent_screen() {
 }
 
 fn scores(count: usize) -> Vec<ScoreRow> {
-    ["Bulík", "Uzlík", "Mazlík", "Kapslík"]
+    let players = ["Bulík", "Uzlík", "Mazlík", "Kapslík"]
         .into_iter()
         .take(count)
         .enumerate()
-        .map(|(i, name)| ScoreRow {
+        .map(|(i, name)| bulanci_core::Player {
+            id: i as u8,
             name: name.into(),
-            color: (2 * i) as u8,
+            color: [0, 7, 4, 6][i],
             kills: 18 + i as i32,
             deaths: 4,
             score: 14 + i as i32,
+            kills_by_victim: std::array::from_fn(|j| {
+                if j < count && i != j {
+                    1 + j as u32
+                } else {
+                    0
+                }
+            }),
+            ..Default::default()
         })
-        .collect()
+        .collect();
+    ScoreRow::from_world(&bulanci_core::WorldState {
+        players,
+        ..Default::default()
+    })
+}
+
+#[test]
+fn podium_tallies_follow_victim_ids_while_places_follow_elimination_order() {
+    use bulanci_core::{Player, RoundMode, WorldState};
+    let mut world = WorldState::default();
+    world.round.rules.mode = RoundMode::DeathLimit;
+    world.round.elimination_order = vec![2, 0];
+    world.players = vec![
+        Player {
+            id: 2,
+            color: 7,
+            kills_by_victim: [4, 0, 0, 0],
+            ..Default::default()
+        },
+        Player {
+            id: 32,
+            color: 4,
+            ..Default::default()
+        },
+        Player {
+            id: 0,
+            color: 1,
+            kills_by_victim: [0, 0, 5, 0],
+            ..Default::default()
+        },
+    ];
+    let mut menu = menus();
+    menu.score(ScoreRow::from_world(&world));
+    assert_eq!(menu.scores.len(), 2);
+    assert_eq!(menu.scores[0].color, 1);
+    assert_eq!(menu.scores[0].tallies, [(7, 5)]);
+    assert_eq!(menu.scores[1].tallies, [(1, 4)]);
 }
 
 #[test]
@@ -463,6 +509,12 @@ fn render_menu_pages() -> anyhow::Result<()> {
         let first = capture(&menu, &format!("title-{count}"))?;
         clock.set(clock.get() + 60_000);
         let podium = capture(&menu, &format!("scores-{count}"))?;
+        if count == 4 {
+            let marker = |y| podium[(180, y)].0;
+            assert_eq!(marker(459), [8, 141, 0, 255]);
+            assert_eq!(marker(445), [47, 47, 47, 255]);
+            assert_eq!(marker(431), [179, 169, 0, 255]);
+        }
         assert!(
             first.view(120, 50, 450, 130).to_image() != podium.view(120, 50, 450, 130).to_image()
         );
