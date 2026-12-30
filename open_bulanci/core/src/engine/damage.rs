@@ -188,9 +188,9 @@ impl EngineSimulation {
         } else {
             Weapon::Pistol
         };
-        if !self.relocate_player(id) {
+        let Some(pos) = self.spawn_position(index) else {
             return false;
-        }
+        };
         let now = self.elapsed_ms();
         let p = &mut self.state.players[index];
         p.respawn_ms = None;
@@ -200,13 +200,10 @@ impl EngineSimulation {
             p.fade_started_ms = Some(now);
         }
         self.state.deaths.retain(|d| d.player_id != id);
-        if id >= 125 {
-            self.timers.replace_weapon(id);
-            p.weapon = weapon;
-            p.ammo = Weapon::MAX_AMMO;
-            p.firing_since_ms = None;
-            p.weapon_frame = 0;
+        if id >= 125 && self.replace_weapon(index, weapon) {
+            self.collect_items(index);
         }
+        self.move_player_to(index, pos);
         self.collect_items(index);
         if self.state.players[index].is_bot() {
             self.refresh_aim_zones(index, [LEFT, RIGHT, UP, DOWN]);
@@ -292,5 +289,84 @@ impl EngineSimulation {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Position;
+
+    #[test]
+    fn respawn_checks_the_source_only_when_equipping_changes_the_actor_bounds() {
+        for (actor, seed, collected) in [
+            (125, 7240, true),
+            (125, 1, false),
+            (36, 7240, false),
+            (0, 7240, false),
+        ] {
+            let mut sim = EngineSimulation::new();
+            sim.add_player(actor, 0, 200, 100);
+            assert!(sim.hit(actor, NO_OWNER, RIGHT));
+            assert!(sim.place_pickup(Weapon::MachineGun, Position::new(200, 100)));
+            let destination = Position::new(540, 300);
+            sim.pending_spawn_points.push(destination);
+            sim.set_seed(seed);
+            assert!(sim.respawn(actor));
+            let player = sim.player(actor).unwrap();
+            assert_eq!(player.pos, destination);
+            assert_eq!(sim.state.pickups.is_empty(), collected);
+            assert_eq!(
+                player.weapon,
+                if collected {
+                    Weapon::MachineGun
+                } else {
+                    Weapon::Pistol
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn respawning_bot_collects_with_its_new_weapon_before_collecting_at_the_destination() {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(125, 0, 200, 100);
+        assert!(sim.hit(125, NO_OWNER, RIGHT));
+        let tip = sim.player(125).unwrap().bounds().x2;
+        assert!(sim.place_pickup(Weapon::MachineGun, Position::new(tip, 100)));
+        let destination = Position::new(540, 300);
+        assert!(sim.place_pickup(Weapon::RocketLauncher, destination));
+        sim.pending_spawn_points.push(destination);
+        sim.set_seed(7240);
+        assert!(sim.respawn(125));
+        let collected: Vec<_> = sim
+            .state
+            .events
+            .iter()
+            .filter_map(|event| match event {
+                GameEvent::Pickup { weapon, .. } => Some(*weapon),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(collected, [Weapon::MachineGun, Weapon::RocketLauncher]);
+        assert!(sim.state.pickups.is_empty());
+        let player = sim.player(125).unwrap();
+        assert_eq!(player.pos, destination);
+        assert_eq!(player.weapon, Weapon::RocketLauncher);
+        assert_eq!(player.ammo, Weapon::MAX_AMMO);
+    }
+
+    #[test]
+    fn a_failed_respawn_cannot_take_a_pickup_or_change_the_dead_actors_weapon() {
+        let mut sim = EngineSimulation::new();
+        sim.add_player(125, 0, 200, 100);
+        assert!(sim.hit(125, NO_OWNER, RIGHT));
+        assert!(sim.place_pickup(Weapon::MachineGun, Position::new(200, 100)));
+        sim.add_obstacle(0, 0, 800, 515);
+        sim.set_seed(7240);
+        let actor = sim.player(125).unwrap().clone();
+        assert!(!sim.respawn(125));
+        assert_eq!(sim.player(125), Some(&actor));
+        assert_eq!(sim.state.pickups.len(), 1);
     }
 }

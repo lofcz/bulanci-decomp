@@ -15,11 +15,8 @@ impl EngineSimulation {
         }
     }
 
-    pub(super) fn equip(&mut self, i: usize, weapon: Weapon) -> bool {
+    pub(super) fn replace_weapon(&mut self, i: usize, weapon: Weapon) -> bool {
         let p = &mut self.state.players[i];
-        if p.is_roaming() {
-            return false;
-        }
         let before = p.bounds();
         self.timers.replace_weapon(p.id);
         p.weapon = weapon;
@@ -28,11 +25,19 @@ impl EngineSimulation {
         if p.is_bot() {
             p.ammo = Weapon::MAX_AMMO;
         }
+        p.bounds() != before
+    }
+
+    pub(super) fn equip(&mut self, i: usize, weapon: Weapon) -> bool {
+        if self.state.players[i].is_roaming() {
+            return false;
+        }
+        let changed = self.replace_weapon(i, weapon);
         self.state.events.push(GameEvent::WeaponChanged {
-            player: p.id,
+            player: self.state.players[i].id,
             weapon,
         });
-        p.bounds() != before
+        changed
     }
 
     fn select_weapon(&mut self, i: usize, weapon: Weapon) {

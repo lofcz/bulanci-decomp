@@ -893,6 +893,54 @@ fn death_inserts_its_animation_before_the_victim_leaves_a_scripted_zone() -> Res
 }
 
 #[test]
+fn world_item_insertions_change_the_layer_before_same_poll_script_timers() -> Result<()> {
+    let script = r#"
+        function Setup()
+            engine.set_insert_mode(2)
+            engine.register_timer(1, 16, 6)
+        end
+        function Timer()
+            engine.insert_view(engine.create_image(0, 0, 0x10013))
+            engine.set_insert_mode(0)
+        end
+    "#;
+    for (bonus, seed, placed) in [(true, 6592, true), (false, 6592, true), (false, 2, false)] {
+        let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 100, 100);
+        sim.start_round(crate::RoundRules::default(), seed);
+        if bonus {
+            sim.state.round.rules.training = true;
+            sim.state.round.next_bonus_ms = 16;
+        } else {
+            sim.state.round.next_pickup_ms = 16;
+        }
+        runtime.call(&mut state, &mut sim, "Setup", &[])?;
+        let mut split = (state.clone(), sim.clone());
+        for _ in 0..2 {
+            runtime.step(&mut state, &mut sim, &[], 16)?;
+            let expired = split.1.tick_with_elapsed(&[], 16);
+            runtime.tick(&mut split.0, &mut split.1, &expired)?;
+            assert_eq!(split.0, state);
+            assert_eq!(split.1, sim);
+        }
+        assert_eq!(sim.state.bonuses.len(), usize::from(bonus));
+        assert_eq!(sim.state.pickups.len(), usize::from(placed && !bonus));
+        assert_eq!(
+            state.views[0].layer,
+            if placed {
+                layer::BY_DEPTH
+            } else {
+                layer::FOREGROUND
+            }
+        );
+        assert_eq!(state.views[1].layer, layer::BACKGROUND);
+        state.validate()?;
+    }
+    Ok(())
+}
+
+#[test]
 fn nested_muzzle_hits_finish_before_the_next_script_instruction() -> Result<()> {
     let script = r#"
         function Setup()

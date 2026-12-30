@@ -163,6 +163,19 @@ impl LevelState {
         self.views.get(self.view_index(*id)?)
     }
 
+    fn sync_item_layer(&mut self, sim: &EngineSimulation, previous: &mut i64) {
+        let current = sim.depth_sequence();
+        if self.layer != layer::BY_DEPTH
+            && current != *previous
+            && sim
+                .item_placements()
+                .any(|(order, _)| order.unsigned_abs() > *previous as u64)
+        {
+            self.layer = layer::BY_DEPTH;
+        }
+        *previous = current;
+    }
+
     fn update_zone_actor(&mut self, slot: u8, actor: Option<ZoneActor>) -> bool {
         let previous = match actor {
             Some(active) => self.zone_actors.insert(slot, active),
@@ -412,7 +425,9 @@ impl LevelRuntime {
         simulation.begin_level_setup(state.map_key(), seed);
         state.now_ms = simulation.elapsed_ms();
         runtime.call(&mut state, simulation, "Initialize", &[])?;
+        let mut depth = simulation.depth_sequence();
         simulation.prepare_level_start(intro.cursor_track_ended);
+        state.sync_item_layer(simulation, &mut depth);
         runtime.advance_intro(&mut state, simulation, intro)?;
         runtime.call(&mut state, simulation, "Start", &[])?;
         runtime.update_zones(&mut state, simulation)?;
@@ -604,7 +619,9 @@ impl LevelRuntime {
             return Ok(());
         }
         let mut inline_events = Vec::new();
+        let mut depth = simulation.depth_sequence();
         simulation.tick_with_level(inputs, delta_ms, |sim, event| {
+            state.sync_item_layer(sim, &mut depth);
             state.now_ms = sim.elapsed_ms();
             let first = sim.state.events.len();
             let result = match event {
@@ -630,6 +647,7 @@ impl LevelRuntime {
             inline_events.extend(first..sim.state.events.len());
             result
         })?;
+        state.sync_item_layer(simulation, &mut depth);
         state.now_ms = simulation.elapsed_ms();
         self.finish_tick(state, simulation)
     }
@@ -642,6 +660,13 @@ impl LevelRuntime {
     ) -> Result<()> {
         if !self.begin_tick(state, simulation)? {
             return Ok(());
+        }
+        if state.layer != layer::BY_DEPTH
+            && simulation
+                .item_placements()
+                .any(|(_, time)| time > state.now_ms)
+        {
+            state.layer = layer::BY_DEPTH;
         }
         state.now_ms = simulation.elapsed_ms();
         let simulated = simulation.state.events.len();

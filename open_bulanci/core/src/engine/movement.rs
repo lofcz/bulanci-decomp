@@ -200,7 +200,7 @@ impl EngineSimulation {
         corner.offset(self.tunables.player_w / 2, self.tunables.player_h - 31)
     }
 
-    fn move_player_to(&mut self, index: usize, pos: Position) {
+    pub(super) fn move_player_to(&mut self, index: usize, pos: Position) {
         let player = &self.state.players[index];
         let order = self.moved_depth_order(player.depth_order, player.pos.y, pos.y);
         self.state.players[index].depth_order = order;
@@ -221,10 +221,11 @@ impl EngineSimulation {
         };
         let previous = self.state.players[index].pos;
         self.state.players[index].pos = Position::new(27, 31);
-        if !self.relocate_player(id) {
+        let Some(pos) = self.spawn_position(index) else {
             self.state.players[index].pos = previous;
             return false;
-        }
+        };
+        self.move_player_to(index, pos);
         let linked_opponent = !self.preparing_level && self.state.players[index].is_roaming();
         if linked_opponent {
             self.collect_items(index);
@@ -239,10 +240,7 @@ impl EngineSimulation {
         true
     }
 
-    pub(super) fn relocate_player(&mut self, id: u8) -> bool {
-        let Some(index) = self.player_index(id) else {
-            return false;
-        };
+    pub(super) fn spawn_position(&mut self, index: usize) -> Option<Position> {
         let prev = self.state.players[index].is_alive;
         self.state.players[index].is_alive = true;
         let t = self.tunables;
@@ -265,11 +263,7 @@ impl EngineSimulation {
                 .map(|p| self.center_for_hitbox(p))
         });
         self.state.players[index].is_alive = prev;
-        if let Some(pos) = pos {
-            self.move_player_to(index, pos);
-            return true;
-        }
-        false
+        pos
     }
 
     pub fn teleport(&mut self, id: u8, x: i32, y: i32, allow_occupied: bool) -> bool {

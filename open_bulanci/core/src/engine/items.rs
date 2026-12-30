@@ -108,6 +108,19 @@ impl Pickup {
 impl EngineSimulation {
     pub const BONUS_KEY_CAPACITY: usize = BonusKeys::CAPACITY;
 
+    pub(crate) fn item_placements(&self) -> impl Iterator<Item = (i64, u64)> + '_ {
+        self.state
+            .pickups
+            .iter()
+            .map(|p| (p.depth_order, p.spawned_ms))
+            .chain(
+                self.state
+                    .bonuses
+                    .iter()
+                    .map(|b| (b.depth_order, b.spawned_ms)),
+            )
+    }
+
     pub fn pause_timers_pending(&self) -> bool {
         self.bonus_keys.iter().any(|keys| !keys.digits.is_empty())
             || self

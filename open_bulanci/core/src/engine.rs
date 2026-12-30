@@ -170,6 +170,10 @@ impl<E> HitDispatch<'_, E> {
 }
 
 impl EngineSimulation {
+    pub(crate) fn depth_sequence(&self) -> i64 {
+        self.depth_sequence
+    }
+
     pub fn closing_animation(&self) -> Self {
         Self {
             animating_round_end: true,
