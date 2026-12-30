@@ -136,14 +136,18 @@ impl Link {
         if let Some(cookie) = self.cookie {
             Packet::Enter { nonce, cookie }.encode()
         } else {
-            Packet::Hello {
-                nonce,
-                build: SIMULATION_ID,
-                name: &self.name,
-                watch: self.watch,
-            }
-            .encode()
+            self.hello()
         }
+    }
+
+    pub fn hello(&self) -> Result<Vec<u8>> {
+        Packet::Hello {
+            nonce: self.nonce,
+            build: SIMULATION_ID,
+            name: &self.name,
+            watch: self.watch,
+        }
+        .encode()
     }
 
     pub fn command(&mut self, tick: u32, input: Command) -> Result<Vec<u8>> {

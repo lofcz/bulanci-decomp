@@ -5,7 +5,7 @@ use super::{Command, Frame, Match, Phase, Pilot, Settings, MAX_PLAYERS, SIMULATI
 use crate::transport::{random_token, receive, Token, DATAGRAM_LIMIT, SESSION_TIMEOUT};
 use anyhow::{ensure, Result};
 use registration::{Incoming, Registration};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{hash_map::Entry, BTreeMap, HashMap};
 use std::io;
 use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant};
@@ -266,16 +266,18 @@ impl Host {
                 {
                     return self.reject(addr, nonce, Refusal::Kicked);
                 }
-                if self.pending.len() >= MAX_PENDING {
-                    return Ok(());
-                }
-                let request = self.pending.entry(addr).or_insert(Request {
-                    nonce,
-                    cookie: random_token()?,
-                    name: Pilot::human(0, name).name,
-                    watch,
-                    started: now,
-                });
+                let full = self.pending.len() >= MAX_PENDING;
+                let request = match self.pending.entry(addr) {
+                    Entry::Occupied(entry) => entry.into_mut(),
+                    Entry::Vacant(_) if full => return Ok(()),
+                    Entry::Vacant(entry) => entry.insert(Request {
+                        nonce,
+                        cookie: random_token()?,
+                        name: Pilot::human(0, name).name,
+                        watch,
+                        started: now,
+                    }),
+                };
                 if request.nonce == nonce {
                     transmit(
                         &self.socket,
