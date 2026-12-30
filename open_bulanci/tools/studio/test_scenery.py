@@ -60,12 +60,17 @@ class Scenery(unittest.TestCase):
         np.testing.assert_array_equal(np.ptp(crate["pos"], axis=0), [1, 1, 1])
 
     def test_cloth_tint_mask(self):
-        for name in ("spool", "pillow", "banner", "stall"):
+        for name in ("spool", "pillow", "banner", "stall", "pine", "berries"):
             with self.subTest(name=name):
                 vertices, triangles = unpack(name)
                 flags = vertices["color"][:, 3]
                 np.testing.assert_array_equal(np.unique(flags), [0, 255])
                 self.assertFalse(np.ptp(flags[triangles], axis=1).any())
+
+    def test_pine_needle_uvs_use_short_spans_across_the_seam(self):
+        vertices, triangles = unpack("pine")
+        self.assertLess(len(triangles), 800)
+        self.assertLess(np.ptp(vertices["uv"][triangles], axis=1).max(), 0.3)
 
     def test_wall_trim_is_modular(self):
         for name in ("brick", "stone", "timber"):

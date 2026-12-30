@@ -41,11 +41,15 @@ impl Bank {
 pub(super) struct Variation(pub(super) u32);
 
 impl Variation {
-    pub(super) fn range(&mut self, min: f32, max: f32) -> f32 {
+    fn next(&mut self) -> u32 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 17;
         self.0 ^= self.0 << 5;
-        min + (max - min) * ((self.0 >> 8) as f32 / 16_777_216.)
+        self.0
+    }
+
+    pub(super) fn range(&mut self, min: f32, max: f32) -> f32 {
+        min + (max - min) * ((self.next() >> 8) as f32 / 16_777_216.)
     }
 }
 
@@ -148,13 +152,14 @@ impl Builder {
             let distance = rng.range(84., 417.);
             let size = rng.range(0.65, 1.08) * (distance * 0.49 + 26.);
             let position = edge.at(u, distance, -16.);
-            let tree = if rng.range(0., 1.) > 0.86 {
-                &models::MUSHROOM
-            } else {
-                &models::PINE
-            };
+            let mushroom = rng.range(0., 1.) > 0.86;
+            let seed = Variation(rng.next());
             self.add(edge.sector(u, distance), |m| {
-                tree.place(m, position, [size; 3], rng.range(0., TAU), [255; 3]);
+                if mushroom {
+                    m.mushroom(position, size * 0.78, size, seed);
+                } else {
+                    m.pine(position, size, size, seed);
+                }
             });
             u += rng.range(56., 122.);
         }

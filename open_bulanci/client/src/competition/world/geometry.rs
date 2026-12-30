@@ -114,7 +114,7 @@ impl Geometry {
                     (solid.min.y + solid.max.y) / 2 / CELL,
                 ),
                 |m| {
-                    if !m.footing(map, solid) && !m.crate_stack(solid) {
+                    if !Builder::tree_footing(map, solid) && !m.crate_stack(solid) {
                         m.solid(solid, map.ground);
                     }
                     m.fittings(map, solid);
@@ -286,18 +286,13 @@ impl Builder {
         };
         let down = cross(normal, tangent);
         let [r, g, b] = paint.color;
-        let uv = if paint.surface == PAVING {
-            [pos[0] / paint.period, pos[1] / paint.period]
-        } else {
-            [
-                dot(pos, tangent) / paint.period,
-                dot(pos, down) / paint.period,
-            ]
-        };
         self.vertices.push(Vertex {
             pos,
             normal,
-            uv,
+            uv: [
+                dot(pos, tangent) / paint.period,
+                dot(pos, down) / paint.period,
+            ],
             tint: [r, g, b, 255],
             surface: paint.surface,
         });
@@ -378,7 +373,7 @@ impl Builder {
         let hash = (solid.min.x * 17 + solid.min.y * 43 + solid.max.z * 3).unsigned_abs();
         let paint = Paint::tile(solid.material).shade(1. - (hash % 11) as f32 * 0.01);
         let bridge = ground == Material::Grass
-            && solid.material == Material::Stone
+            && matches!(solid.material, Material::Stone | Material::Timber)
             && (solid.min.z > 0 || solid.ramp != Ramp::Flat);
         if solid.ramp == Ramp::Flat && !bridge {
             self.block(lo, hi, paint, 2.5);
@@ -391,16 +386,19 @@ impl Builder {
             [lo[0], hi[1], lo[2]],
         ];
         let top = bottom.map(|[x, y, _]| [x, y, solid.top(x as i32, y as i32) as f32]);
-        let deck = if bridge {
-            Paint {
-                surface: PAVING,
-                color: [255; 3],
-                period: 160.,
+        if bridge {
+            let mut deck = Paint::tile(solid.material);
+            if solid.material == Material::Stone {
+                deck.surface = PAVING;
+            }
+            let start = self.vertices.len();
+            self.face(top, deck, 1.);
+            for v in &mut self.vertices[start..] {
+                v.uv = [v.pos[0] / deck.period, v.pos[1] / deck.period];
             }
         } else {
-            paint
-        };
-        self.face(top, deck, 1.);
+            self.face(top, paint, 1.);
+        }
         for i in 0..4 {
             let j = (i + 1) % 4;
             self.face([bottom[i], bottom[j], top[j], top[i]], paint, 0.52);

@@ -41,6 +41,27 @@ def lathe(points, sides=12):
     return f"revolve({points},segs={sides})"
 
 
+def fibers(xyz, normals, uv, part):
+    x, y, z = xyz.T
+    along = (z - z.min()) / np.ptp(z)
+    if part == "needles":
+        x = x - along * 0.021
+        y = y - along * 0.01
+    angle = np.arctan2(y, x)
+    uv[:, 0] = angle / tau + 0.5
+    uv[:, 1] = 1 - z
+    if part == "needles":
+        width = np.hypot(x, y)
+        exposure = np.clip(width / width.max(), 0, 1)
+        light = 0.69 + 0.39 * exposure + 0.35 * along ** 2 + 0.09 * np.sin(angle * 11)
+        uv[:, 1] = 0.5 - along * 0.5
+        return light * np.clip(1.05 + normals[:, 2] * 0.45, 0.37, 1.)
+    if part == "bark":
+        light = np.interp(z, [0, 0.11, 0.22, 0.33, 1], [0.56, 1, 0.89, 0.57, 0.29])
+        return light * (0.9 + 0.12 * np.cos(angle * 9))
+    return np.interp(z, [0, 0.06, 0.22, 0.57, 0.85, 1], [0.52, 0.8, 1, 0.96, 0.72, 0.34])
+
+
 class Prop:
     def __init__(self):
         self.parts = []
@@ -82,8 +103,10 @@ class Prop:
                 visible &= abs(cross[:, 2]) < area * 0.5
             elif keep == "dome":
                 visible &= xyz[faces, 2].max(axis=1) > xyz[:, 2].min()
-            elif keep == "tube":
+            elif keep in ("tube", "bark"):
                 visible &= np.ptp(xyz[faces, 2], axis=1) > 1e-6
+            elif keep == "needles":
+                visible &= xyz[faces, 2].min(axis=1) < xyz[:, 2].max()
             faces = faces[visible]
             invert = np.sum(cross[visible] * normal[faces].mean(axis=1), axis=1) < 0
             faces[invert] = faces[invert, ::-1]
@@ -98,18 +121,19 @@ class Prop:
                 data["uv"] = 0.5 + xy * (np.minimum(angle * 0.279, 0.487) / np.maximum(radius, 1e-6))[:, None]
                 shade = 0.94 + np.clip(normal[:, 2], 0, 1) * 0.06
             elif surface == STEM:
-                data["uv"][:, 0] = np.arctan2(xyz[:, 1], xyz[:, 0]) / tau + 0.5
-                data["uv"][:, 1] = 1 - xyz[:, 2]
-                shade = np.interp(xyz[:, 2], [0, 0.06, 0.22, 0.57, 0.85, 1], [0.52, 0.8, 1, 0.96, 0.72, 0.34])
+                shade = fibers(xyz, normal, data["uv"], keep)
             elif surface != PAINT:
                 data["uv"] = uv
-            data["color"][:, :3] = np.round(shade[:, None] * rgb)
+            data["color"][:, :3] = np.clip(np.round(shade[:, None] * rgb), 0, 255)
             data["color"][:, 3] = 0 if tint else 255
             data["surface"] = surface
             corners = data[faces]
             if surface == STEM:
                 u = corners["uv"][:, :, 0]
                 u[(np.ptp(u, axis=1) > 0.5)[:, None] & (u < 0.5)] += 1
+                if keep == "needles":
+                    underside = np.ptp(xyz[faces, 2], axis=1) < 1e-6
+                    corners["uv"][underside] = 0.5 + xyz[faces[underside], :2] * 0.37
             compact, remap = np.unique(corners.ravel(), return_inverse=True)
             indices.append(count + remap.reshape(-1, 3))
             vertices.append(compact)
@@ -122,24 +146,62 @@ class Prop:
 
 def pine():
     tree = Prop()
-    tree.add(lathe([(0.084, 0), (0.097, 0.03), (0.068, 0.12), (0.062, 0.38)], 9), OAK, TIMBER)
-    tiers = [
-        (0.172, 0.34, 0.66, (66, 144, 59)),
-        (0.384, 0.28, 0.844, (81, 163, 62)),
-        (0.579, 0.20, 1, (110, 183, 62)),
-    ]
-    for index, (base, radius, tip, green) in enumerate(tiers):
-        sections = []
-        for f, r, pinch in [(0, 0.81, 0.24), (0.065, 1, 0.285), (0.31, 0.72, 0.12),
-                            (0.67, 0.28, 0.085), (1, 0.022, 0)]:
-            def needle(a, i):
-                angle = a + index * 0.35 + f * 0.13
-                width = radius * r * (1 - pinch * (i % 2) + 0.06 * cos(3 * a + index))
-                return cos(angle) * width + f * 0.034, sin(angle) * width - 0.019 * f
+    roots = []
+    for z, radius, depth in [(0, 0.181, 0.33), (0.078, 0.147, 0.16), (0.224, 0.106, 0.06),
+                             (0.389, 0.094, 0.05), (0.577, 0.071, 0.07)]:
+        def bark(a, i):
+            r = radius * (1 - depth * (i % 2) + 0.09 * cos(4 * a))
+            return cos(a + z * 0.42) * r, sin(a + z * 0.42) * r
 
-            sections.append((round(base + (tip - base) * f, 5), ring(16, needle)))
-        tree.add(f"loft({sections},segs=16)", green, bone=f"Root/Crown{index}", smooth=68)
+        roots.append((z, ring(18, bark)))
+    tree.add(f"loft({roots},segs=18)", (178, 126, 87), STEM, smooth=47, keep="bark")
+    tiers = [
+        (0.313, 0.342, 0.615, 20, (59, 152, 72)),
+        (0.417, 0.315, 0.714, 18, (75, 171, 75)),
+        (0.531, 0.258, 0.824, 16, (85, 182, 87)),
+        (0.661, 0.212, 0.896, 14, (96, 202, 71)),
+        (0.774, 0.143, 1, 12, (134, 216, 79)),
+    ]
+    for index, (base, radius, tip, count, green) in enumerate(tiers):
+        sections = []
+        for f, r, pinch in [(0, 1, 0.54), (0.127, 0.927, 0.45), (0.45, 0.594, 0.15), (1, 0.02, 0)]:
+            def needle(a, i):
+                angle = a + index * 0.946 + f * 0.29
+                width = radius * r * (1 - pinch * (i % 2) + 0.14 * cos(3 * a + index))
+                return cos(angle) * width + f * 0.021, sin(angle) * width + 0.01 * f
+
+            sections.append((round(base + (tip - base) * f, 5), ring(count, needle)))
+        tree.add(f"loft({sections},segs={count})", green, STEM, bone=f"Root/Crown{index}",
+                 smooth=58, keep="needles", tint=True)
     return tree
+
+
+def berry_bush():
+    bush = Prop()
+    layers = []
+    for z, radius in [(0, 0.286), (0.117, 0.477), (0.262, 0.388), (0.39, 0.186)]:
+        def branch(a, i):
+            r = radius * (1 + 0.14 * sin(7 * a + z * 2.2) - 0.14 * (i % 2))
+            return r * cos(a + z), r * sin(a + z)
+
+        layers.append((z, ring(16, branch)))
+    bush.add(f"loft({layers},segs=16)", (28, 102, 27), smooth=48)
+    greens = ((59, 164, 40), (103, 189, 43), (46, 151, 59), (141, 181, 53), (41, 126, 28))
+    for i in range(46):
+        a = i * 2.4
+        z = 0.088 + 0.348 * i / 46
+        r = 0.39 * max(0, 1 - (z / 0.46) ** 2) ** 0.5
+        leaf = [(-0.109, 0), (0.031, -0.084), (0.195, 0.013), (0.053, 0.082)]
+        bush.add(f"extrude2d({leaf},0,0.008)", greens[i % len(greens)],
+                 at=(r * cos(a), r * sin(a), z), spin=(16 * sin(a), -15 + 14 * cos(a), 137.5 * i + 34),
+                 bone="Root/Sprays", keep="top")
+    for i in range(7):
+        a = i * tau / 7
+        r = 0.272 + 0.138 * cos(4 * a)
+        z = 0.435 - 1.05 * r * r
+        bush.add("sphere(0.052,segs=6,rings=3)", WHITE, tint=True, smooth=80,
+                 at=(r * cos(a), r * sin(a), z), bone="Root/Berries")
+    return bush
 
 
 def mushroom(skin=SCARLET):
@@ -390,7 +452,7 @@ def timber():
 
 PROPS = {"pine": pine, "mushroom": mushroom, "pillow": pillow, "spool": spool, "banner": banner,
          "mushroom_bell": lambda: mushroom(CRIMSON), "mushroom_button": lambda: mushroom(VERMILION),
-         "mushroom_stem": mushroom_stem,
+         "mushroom_stem": mushroom_stem, "berries": berry_bush,
          "crate": crate, "mill": mill, "stall": stall, "flowers": flowers,
          "stone": stone, "brick": brick, "timber": timber}
 

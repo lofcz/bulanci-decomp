@@ -82,6 +82,7 @@ models!(
     BELL_CAP => "mushroom_bell",
     BUTTON_CAP => "mushroom_button",
     STEM => "mushroom_stem",
+    BERRIES => "berries",
     PILLOW => "pillow",
     SPOOL => "spool",
     BANNER => "banner",
@@ -193,32 +194,66 @@ const THREAD: [[u8; 3]; 5] = [
 ];
 
 impl Builder {
-    fn mushroom(&mut self, prop: &Prop, mut variation: Variation) {
-        let [x, y, z] = vector(prop.pos);
-        let size = prop.size as f32;
+    pub(super) fn berry_bush(&mut self, pos: Vec3, state: &mut Variation) {
+        let berries = [[250, 22, 16], [219, 21, 33], [246, 78, 20], [121, 105, 243]];
+        let tone = berries[state.range(0., berries.len() as f32) as usize];
+        let span = state.range(27., 39.);
+        let yaw = state.range(0., std::f32::consts::TAU);
+        BERRIES.place(self, pos, [span, span, span], yaw, tone);
+    }
+
+    pub(super) fn mushroom(
+        &mut self,
+        root: Vec3,
+        size: f32,
+        height: f32,
+        mut variation: Variation,
+    ) {
         let yaw = variation.range(0., std::f32::consts::TAU);
         let caps = [&MUSHROOM, &BELL_CAP, &BUTTON_CAP];
         let cap = caps[variation.range(0., caps.len() as f32) as usize];
         let width = size * variation.range(0.86, 1.03);
         let depth = width * variation.range(0.94, 1.05);
-        let height = size * variation.range(0.51, 0.68);
-        let rim = z + size - height;
-        let diameter = variation.range(34., 39.);
+        let dome = size * variation.range(0.51, 0.68);
+        let rim = height - dome;
+        let diameter = variation.range(34., 39.).min(size * 0.5);
         STEM.place(
             self,
-            [x, y, 0.],
-            [diameter, diameter, rim + height * 0.17],
+            root,
+            [diameter, diameter, rim + dome * 0.17],
             yaw,
             [255; 3],
         );
-        cap.place(self, [x, y, rim], [width, depth, height], yaw, [255; 3]);
+        cap.place(
+            self,
+            offset(root, [0., 0., rim]),
+            [width, depth, dome],
+            yaw,
+            [255; 3],
+        );
+    }
+
+    pub(super) fn pine(&mut self, root: Vec3, size: f32, height: f32, mut variation: Variation) {
+        let tones = [[217, 252, 241], [255, 246, 147], [173, 223, 255], [255; 3]];
+        let tone = tones[variation.range(0., tones.len() as f32) as usize];
+        let width = size * variation.range(0.94, 1.05);
+        let depth = size * variation.range(0.91, 1.05);
+        let angle = variation.range(0., std::f32::consts::TAU);
+        PINE.place(self, root, [width, depth, height], angle, tone);
+        if variation.range(0., 1.) < 0.6 {
+            let (s, c) = angle.sin_cos();
+            self.berry_bush(offset(root, [c * 19., s * 19., 0.]), &mut variation);
+        }
     }
 
     pub(super) fn prop(&mut self, prop: &Prop) {
         let seed = (prop.pos.x * 47 + prop.pos.y * 59 + prop.size * 3).unsigned_abs() as usize;
+        let root = [prop.pos.x as f32, prop.pos.y as f32, 0.];
+        let size = prop.size as f32;
+        let height = size + prop.pos.z as f32;
         let model = match prop.kind {
-            PropKind::Mushroom => return self.mushroom(prop, Variation(seed as u32)),
-            PropKind::Pine => &PINE,
+            PropKind::Mushroom => return self.mushroom(root, size, height, Variation(seed as u32)),
+            PropKind::Pine => return self.pine(root, size, height, Variation(seed as u32)),
             PropKind::Pillow => &PILLOW,
             PropKind::Spool => &SPOOL,
             PropKind::Banner => &BANNER,
@@ -267,31 +302,51 @@ mod tests {
     }
 
     #[test]
+    fn distant_mushrooms_include_grounded_stems() {
+        let mut mesh = Builder::default();
+        mesh.outskirts(Map::get(1));
+        let stems = &mesh.groups[STEM.name].placements;
+        let caps: Vec<_> = [&MUSHROOM, &BELL_CAP, &BUTTON_CAP]
+            .into_iter()
+            .flat_map(|cap| &mesh.groups[cap.name].placements)
+            .collect();
+        assert_eq!(stems.len(), caps.len());
+        for cap in caps {
+            assert!(stems.iter().any(|stem| {
+                stem.origin[..2] == cap.origin[..2]
+                    && stem.origin[2] < cap.origin[2]
+                    && stem.origin[2] + stem.size[2] > cap.origin[2]
+            }));
+        }
+    }
+
+    #[test]
     fn bridge_paving_aligns_with_the_world_grid_on_ramps_and_decks() {
-        use super::super::{Material, Ramp};
-        let mut covered = [false; 2];
+        use super::super::{Material, Paint, Ramp};
+        let mut covered = [[false; 2]; 2];
         for s in &Map::get(1).solids {
-            if s.material != Material::Stone || (s.min.z == 0 && s.ramp == Ramp::Flat) {
+            if !matches!(s.material, Material::Stone | Material::Timber)
+                || (s.min.z == 0 && s.ramp == Ramp::Flat)
+            {
                 continue;
             }
             let mut mesh = Builder::default();
             mesh.solid(s, Material::Grass);
-            let surface: Vec<_> = mesh
-                .vertices
-                .iter()
-                .filter(|v| v.surface == PAVING)
-                .collect();
+            let tile = Paint::tile(s.material);
+            let stone = s.material == Material::Stone;
+            let surface: Vec<_> = mesh.vertices.iter().filter(|v| v.normal[2] > 0.9).collect();
             assert_eq!(surface.len(), 4);
             for v in surface {
-                assert_eq!(v.uv, [v.pos[0] / 160., v.pos[1] / 160.]);
+                assert_eq!(v.surface, if stone { PAVING } else { tile.surface });
+                assert_eq!(v.uv, [v.pos[0] / tile.period, v.pos[1] / tile.period]);
                 assert_eq!(v.pos[2], s.top(v.pos[0] as i32, v.pos[1] as i32) as f32);
             }
-            covered[usize::from(s.ramp == Ramp::Flat)] = true;
+            covered[usize::from(stone)][usize::from(s.ramp == Ramp::Flat)] = true;
             let mut market = Builder::default();
             market.solid(s, Material::Sand);
             assert!(market.vertices.iter().all(|v| v.surface != PAVING));
         }
-        assert_eq!(covered, [true; 2]);
+        assert_eq!(covered, [[true; 2]; 2]);
     }
 
     #[test]
@@ -302,6 +357,7 @@ mod tests {
             &BELL_CAP,
             &BUTTON_CAP,
             &STEM,
+            &BERRIES,
             &PILLOW,
             &SPOOL,
             &BANNER,

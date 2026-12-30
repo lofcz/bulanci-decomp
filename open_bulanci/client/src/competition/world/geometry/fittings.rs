@@ -1,4 +1,4 @@
-use super::{models, vector, Builder, Paint, Vec3};
+use super::{models, outskirts::Variation, vector, Builder, Paint, Vec3};
 use bulanci_core::arena::map::{Map, Material, PropKind, Ramp, Solid, Theme};
 use bulanci_core::arena::Point;
 use std::f32::consts::PI;
@@ -27,7 +27,7 @@ impl Builder {
         true
     }
 
-    pub(super) fn footing(&mut self, map: &Map, solid: &Solid) -> bool {
+    pub(super) fn tree_footing(map: &Map, solid: &Solid) -> bool {
         if map.theme != Theme::Grove
             || solid.min.z > 0
             || !matches!(solid.material, Material::Timber | Material::Sand)
@@ -37,38 +37,15 @@ impl Builder {
         let x = (solid.min.x + solid.max.x) / 2;
         let y = (solid.min.y + solid.max.y) / 2;
         let p = Point::new(x, y, solid.max.z);
-        let Some(prop) = map
-            .props
+        map.props
             .iter()
-            .find(|tree| tree.pos == p && matches!(tree.kind, PropKind::Mushroom | PropKind::Pine))
-        else {
-            return false;
-        };
-        if prop.kind == PropKind::Mushroom {
-            return true;
-        }
-        let width = (solid.max.x - solid.min.x) as f32 * 0.52;
-        let cap = prop.size as f32 * 0.084;
-        let h = prop.pos.z as f32;
-        self.turn(
-            [x as f32, y as f32, 0.],
-            1.,
-            12,
-            &[
-                [0., width * 1.41, 0.52],
-                [h * 0.18, width, 0.74],
-                [h * 0.53, width * 0.87, 0.82],
-                [h * 0.82, (cap + width) * 0.46, 0.67],
-                [h, cap, 0.47],
-            ],
-            Paint::tile(Material::Timber),
-        );
-        true
+            .any(|tree| tree.pos == p && matches!(tree.kind, PropKind::Mushroom | PropKind::Pine))
     }
 
     pub(super) fn fittings(&mut self, map: &Map, s: &Solid) {
         self.trim(s);
         match (s.material, map.theme) {
+            (_, Theme::Grove) if s.ramp != Ramp::Flat => self.ramp_berries(s),
             (Material::Brick, Theme::Mill) if s.max.x - s.min.x >= 160 && s.max.z >= 84 => {
                 let x = (s.min.x + s.max.x) as f32 * 0.5;
                 let size = 0.76 * s.max.z as f32;
@@ -80,6 +57,25 @@ impl Builder {
                 self.walkway(s)
             }
             _ => {}
+        }
+    }
+
+    fn ramp_berries(&mut self, s: &Solid) {
+        let [x, y, _] = vector(s.min);
+        let [end_x, end_y, _] = vector(s.max);
+        let mut variation = Variation((s.min.x * 47 + s.min.y * 59).unsigned_abs());
+        for side in [-1., 1.] {
+            let step = variation.range(3., 37.);
+            let margin = variation.range(9., 16.);
+            let across = |a: f32, b: f32| if side < 0. { a - margin } else { b + margin };
+            let p = match s.ramp {
+                Ramp::East => [x + step, across(y, end_y), 0.],
+                Ramp::West => [end_x - step, across(y, end_y), 0.],
+                Ramp::South => [across(x, end_x), y + step, 0.],
+                Ramp::North => [across(x, end_x), end_y - step, 0.],
+                Ramp::Flat => return,
+            };
+            self.berry_bush(p, &mut variation);
         }
     }
 
