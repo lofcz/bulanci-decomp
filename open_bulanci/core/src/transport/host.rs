@@ -27,8 +27,7 @@ struct Transfer {
     next: usize,
     in_flight: VecDeque<(usize, Instant)>,
     progress: Instant,
-    relay: bool,
-    switch_after: Instant,
+    path: TransferRoute,
 }
 
 impl Transfer {
@@ -50,8 +49,7 @@ impl Transfer {
             next: 0,
             in_flight: VecDeque::with_capacity(chunks.min(TRANSFER_WINDOW)),
             progress: now,
-            relay: false,
-            switch_after: now + DIRECT_TIMEOUT,
+            path: TransferRoute::default(),
         })
     }
 
@@ -59,7 +57,7 @@ impl Transfer {
         if let Some(position) = self.in_flight.iter().position(|&(id, _)| id == index) {
             self.in_flight.remove(position);
             self.progress = now;
-            self.switch_after = now + DIRECT_TIMEOUT;
+            self.path.progress(now);
         }
         self.next == self.count && self.in_flight.is_empty()
     }
@@ -82,26 +80,6 @@ impl Transfer {
         Some(index)
     }
 
-    fn route(&mut self, link: &Link, now: Instant) -> Route {
-        let route = link.route(now);
-        if route != Route::Direct || link.broker.is_none() {
-            self.relay = false;
-            self.switch_after = now + DIRECT_TIMEOUT;
-            return route;
-        }
-        if self.in_flight.is_empty() {
-            self.switch_after = now + DIRECT_TIMEOUT;
-        } else if now >= self.switch_after {
-            self.relay = !self.relay;
-            self.switch_after = now + DIRECT_TIMEOUT;
-        }
-        if self.relay {
-            Route::Relay
-        } else {
-            Route::Direct
-        }
-    }
-
     fn send_pending(
         &mut self,
         socket: &UdpSocket,
@@ -109,7 +87,6 @@ impl Transfer {
         slot: u8,
         now: Instant,
     ) -> io::Result<()> {
-        let route = self.route(link, now);
         while let Some(index) = self.next_chunk(now) {
             let begin = index * CHUNK_BYTES;
             let data = self.bytes[begin..(begin + CHUNK_BYTES).min(self.bytes.len())].to_vec();
@@ -133,7 +110,7 @@ impl Transfer {
                     data,
                 }
             };
-            let (to, packet) = link.packet_on(route, message);
+            let (to, packet) = self.path.packet(link, now, message);
             send(socket, to, &packet)?;
         }
         Ok(())
@@ -757,9 +734,6 @@ impl GameHost {
 
     fn client_message(&mut self, index: usize, message: Message, now: Instant) -> io::Result<()> {
         match message {
-            Message::Room(cmd) if self.lobby.is_some() && self.authority.is_none() => {
-                return self.room_command(index, cmd, now)
-            }
             Message::Leave => return self.drop_client(index, now),
             Message::Rematch => return self.ready(index, now),
             Message::EndRound if self.next_tick.is_some() => {
@@ -965,7 +939,12 @@ impl GameHost {
                     },
                 );
             }
-            return self.client_message(index, message, now);
+            return match message {
+                Message::Room(cmd) if self.lobby.is_some() && self.authority.is_none() => {
+                    self.room_command(index, cmd, now, relay)
+                }
+                _ => self.client_message(index, message, now),
+            };
         }
         if round != 0 && !matches!(message, Message::Join) {
             return Ok(());
@@ -1665,7 +1644,7 @@ mod tests {
             };
             link.observe(now, &Message::ProbeAck(id), false);
             assert_eq!(link.route(now), Route::Direct);
-            assert_eq!(transfer.route(&link, now), expected);
+            assert_eq!(transfer.path.route(&link, now), expected);
             assert_eq!(pending(&mut transfer, now), [0]);
             assert_eq!(transfer.progress, start);
         }

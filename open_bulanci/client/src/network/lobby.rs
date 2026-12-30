@@ -1,7 +1,7 @@
 use super::*;
 use bulanci_core::levels::STOCK_LEVELS;
 use bulanci_core::transport::lobby::{GameChoice, MapPage, RoomCommand, RoomStatus, MAX_LEVELS};
-use bulanci_core::transport::MAX_ROOM_CHUNKS;
+use bulanci_core::transport::{TransferRoute, MAX_ROOM_CHUNKS};
 
 struct Launch {
     revision: u32,
@@ -19,6 +19,7 @@ pub(super) struct Lobby {
     shared: Vec<u32>,
     status: Option<RoomStatus>,
     next_catalog: Option<Instant>,
+    catalog_path: TransferRoute,
     edit: Option<(u32, RoomCommand, Instant)>,
     launch: Option<Launch>,
 }
@@ -36,6 +37,7 @@ impl Lobby {
         if self.status.is_none_or(|old| old.catalog != status.catalog) {
             self.shared.clear();
             self.next_catalog = None;
+            self.catalog_path = TransferRoute::default();
         }
         if self.status.is_none_or(|old| old.request != status.request) {
             self.next_catalog = None;
@@ -347,7 +349,24 @@ impl NetworkClient {
             && self.initial.is_none()
             && self.lobby.status.is_some()
         {
+            let advanced = self.lobby.next_catalog.is_none();
             for message in self.lobby.messages(now) {
+                if matches!(
+                    message,
+                    RoomCommand::Maps(_) | RoomCommand::RequestMaps { .. }
+                ) {
+                    if let Some(link) = self.link.as_ref().filter(|_| !self.closed) {
+                        if advanced {
+                            self.lobby.catalog_path.progress(now);
+                        }
+                        let (to, packet) =
+                            self.lobby
+                                .catalog_path
+                                .packet(link, now, Message::Room(message));
+                        send(&self.socket, to, &packet)?;
+                        continue;
+                    }
+                }
                 self.send(Message::Room(message))?;
             }
         }

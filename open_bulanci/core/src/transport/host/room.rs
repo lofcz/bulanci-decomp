@@ -22,6 +22,7 @@ pub(super) struct Lobby {
 struct Upload {
     count: u32,
     next: u32,
+    pending: HashMap<u32, Vec<u8>>,
     bytes: Vec<u8>,
 }
 
@@ -187,14 +188,18 @@ impl GameHost {
         let upload = room.upload.get_or_insert_with(|| Upload {
             count,
             next: 0,
+            pending: HashMap::new(),
             bytes: Vec::new(),
         });
         if count != upload.count {
             return Ok(());
         }
-        if index == upload.next {
-            upload.bytes.extend_from_slice(&data);
-            upload.next += 1;
+        if index >= upload.next && index - upload.next < TRANSFER_WINDOW as u32 {
+            upload.pending.entry(index).or_insert(data);
+            while let Some(chunk) = upload.pending.remove(&upload.next) {
+                upload.bytes.extend(chunk);
+                upload.next += 1;
+            }
         }
         if upload.next < count {
             return self.clients[0].send(
@@ -226,6 +231,7 @@ impl GameHost {
         index: usize,
         cmd: RoomCommand,
         now: Instant,
+        relayed: bool,
     ) -> io::Result<()> {
         let member = &self.clients[index];
         let room = self.lobby.as_ref().unwrap();
@@ -245,7 +251,15 @@ impl GameHost {
                     .filter(|_| room.catalog == catalog)
                     .and_then(|keys| MapPage::from_keys(keys, offset))
                 {
-                    return member.send(&self.socket, now, Message::SharedMaps { catalog, page });
+                    let route = if relayed {
+                        Route::Relay
+                    } else {
+                        member.link.route(now)
+                    };
+                    let (to, packet) = member
+                        .link
+                        .packet_on(route, Message::SharedMaps { catalog, page });
+                    return send(&self.socket, to, &packet);
                 }
             }
             RoomCommand::Edit {

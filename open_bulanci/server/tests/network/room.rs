@@ -484,21 +484,147 @@ fn interactive_lan_keeps_the_host_in_control_across_catalog_and_edit_loss() {
 }
 
 #[test]
+fn large_map_lists_fall_back_in_both_directions_before_direct_play() {
+    use bulanci_core::transport::CHUNK_BYTES;
+
+    let mut broker = Broker::bind(local()).unwrap();
+    let addr = broker.local_addr().unwrap();
+    let mut owner_path = PacketProxy::new(addr);
+    let mut guest_path = PacketProxy::new(addr);
+    let path = UdpSocket::bind(local()).unwrap();
+    path.set_nonblocking(true).unwrap();
+    let direct = path.local_addr().unwrap();
+    let level = community_level("Courtyard");
+    let mut config = MatchConfig::for_source(&level).unwrap();
+    config.countdown = false;
+    config.rules.mode = RoundMode::TimeLimit;
+    config.rules.limit = 1;
+    let mut host = Player::new(
+        NetworkClient::broker_host_source(
+            owner_path.addr(),
+            "maps",
+            &[LocalPlayer::new("Owner")],
+            config,
+            level.clone(),
+        )
+        .unwrap(),
+    );
+    host.client.open_lobby().unwrap();
+    let mut guest =
+        Player::new(NetworkClient::broker_join(guest_path.addr(), "maps", "Guest").unwrap());
+    let first = 0x80000000;
+    let common = std::iter::once(level.map_key())
+        .chain(first..first + 759)
+        .collect::<Vec<_>>();
+    host.client.set_installed_maps(common.clone()).unwrap();
+    guest
+        .client
+        .set_installed_maps(common.iter().copied().chain([first + 759]))
+        .unwrap();
+    let mut blocked = [false; 2];
+    let mut relayed = [false; 2];
+    let mut pump = |host: &mut Player, guest: &mut Player| {
+        for gateway in [&mut owner_path, &mut guest_path] {
+            gateway.forward(|packet| {
+                match packet {
+                    Packet::Offer { peer, .. } => *peer = Some(direct),
+                    Packet::Relay {
+                        message: Message::Room(RoomCommand::Maps(_)),
+                        ..
+                    } => relayed[0] = true,
+                    Packet::Relay {
+                        message: Message::SharedMaps { .. },
+                        ..
+                    } => relayed[1] = true,
+                    _ => {}
+                }
+                true
+            });
+        }
+        broker.poll().unwrap();
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        while let Some((n, from)) = receive(&path, &mut bytes).unwrap() {
+            let Packet::Direct { message, .. } = Packet::decode(&bytes[..n]).unwrap() else {
+                panic!("expected direct packet");
+            };
+            match message {
+                Message::Room(RoomCommand::Maps(_)) if n > CHUNK_BYTES => {
+                    blocked[0] = true;
+                    continue;
+                }
+                Message::SharedMaps { .. } if n > CHUNK_BYTES => {
+                    blocked[1] = true;
+                    continue;
+                }
+                _ => {}
+            }
+            let to = if Some(from) == owner_path.other {
+                guest_path.other.unwrap()
+            } else {
+                assert_eq!(Some(from), guest_path.other);
+                owner_path.other.unwrap()
+            };
+            path.send_to(&bytes[..n], to).unwrap();
+        }
+        host.poll();
+        guest.poll();
+        assert!(host.closed.is_none() && guest.closed.is_none());
+    };
+    wait(|| {
+        pump(&mut host, &mut guest);
+        host.client.shared_maps() == Some(common.as_slice())
+            && guest.client.shared_maps() == Some(common.as_slice())
+            && host.client.room_status().unwrap().can_start
+    });
+    assert_eq!(guest.client.route(), Some(Route::Direct));
+    host.client.start_room(level.clone()).unwrap();
+    wait(|| {
+        pump(&mut host, &mut guest);
+        host.phase() == Phase::Ended && guest.phase() == Phase::Ended
+    });
+    assert_eq!(blocked, [true; 2]);
+    assert_eq!(relayed, [true; 2]);
+    assert_eq!(guest.client.route(), Some(Route::Direct));
+    assert_eq!(
+        guest.initial.as_ref().unwrap().config.map_key,
+        level.map_key()
+    );
+    assert_eq!(host.finish_round(), guest.finish_round());
+}
+
+#[test]
 fn broker_lobby_can_change_to_a_shared_community_map_before_launch() {
+    change_broker_map(false);
+}
+
+#[test]
+fn broker_lobby_preserves_reordered_map_chunks_when_changing_the_selected_map() {
+    change_broker_map(true);
+}
+
+fn change_broker_map(reorder: bool) {
     let mut broker = Broker::bind(local()).unwrap();
     broker.set_hosted_limit(1).unwrap();
     let addr = broker.local_addr().unwrap();
+    let mut path = PacketProxy::new(addr);
     let source = community_level("Shared");
     let stock = LevelSource::stock(STOCK_LEVELS[1]).unwrap();
     let mut config = MatchConfig::for_source(&stock).unwrap();
     config.rules.limit = 1;
     config.countdown = false;
     let mut host = Player::new(
-        NetworkClient::hosted_lobby(addr, "game", &[LocalPlayer::new("Ada")], config, stock)
-            .unwrap(),
+        NetworkClient::hosted_lobby(
+            path.addr(),
+            "game",
+            &[LocalPlayer::new("Ada")],
+            config,
+            stock,
+        )
+        .unwrap(),
     );
     host.client.set_installed_maps([source.map_key()]).unwrap();
     wait(|| {
+        path.forward(|_| true);
         broker.poll().unwrap();
         host.poll();
         host.client.room_status().is_some()
@@ -506,7 +632,34 @@ fn broker_lobby_can_change_to_a_shared_community_map_before_launch() {
     let mut guest = Player::new(NetworkClient::broker_join(addr, "game", "Ben").unwrap());
     guest.client.set_installed_maps([source.map_key()]).unwrap();
     guest.client.wait_for_start_button();
+    let mut first_chunk = None;
+    let mut sent_second = false;
+    let mut reversed = false;
     let mut pump = |a: &mut Player, b: &mut Player| {
+        path.forward(|packet| {
+            if reorder {
+                if let Packet::Relay {
+                    message: Message::Room(RoomCommand::Source { index, .. }),
+                    ..
+                } = packet
+                {
+                    if *index == 0 && !sent_second {
+                        first_chunk = Some(packet.clone());
+                        return false;
+                    }
+                    if *index == 1 {
+                        return !std::mem::replace(&mut sent_second, true);
+                    }
+                }
+            }
+            true
+        });
+        if sent_second {
+            if let Some(packet) = first_chunk.take() {
+                send(&path.socket, addr, &packet).unwrap();
+                reversed = true;
+            }
+        }
         broker.poll().unwrap();
         a.poll();
         b.poll();
@@ -550,6 +703,7 @@ fn broker_lobby_can_change_to_a_shared_community_map_before_launch() {
         pump(&mut host, &mut guest);
         host.phase() == Phase::Ended && guest.phase() == Phase::Ended
     });
+    assert_eq!(reversed, reorder);
     assert_eq!(
         guest
             .predictor

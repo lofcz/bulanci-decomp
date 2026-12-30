@@ -450,6 +450,39 @@ pub enum Route {
     Relay,
 }
 
+#[derive(Default)]
+pub struct TransferRoute {
+    relay: bool,
+    switch_after: Option<Instant>,
+}
+
+impl TransferRoute {
+    pub fn progress(&mut self, now: Instant) {
+        self.switch_after = Some(now + DIRECT_TIMEOUT);
+    }
+
+    fn route(&mut self, link: &Link, now: Instant) -> Route {
+        let route = link.route(now);
+        if route != Route::Direct || link.broker.is_none() {
+            *self = Self::default();
+            return route;
+        }
+        if now >= *self.switch_after.get_or_insert(now + DIRECT_TIMEOUT) {
+            self.relay = !self.relay;
+            self.progress(now);
+        }
+        if self.relay {
+            Route::Relay
+        } else {
+            Route::Direct
+        }
+    }
+
+    pub fn packet(&mut self, link: &Link, now: Instant, message: Message) -> (SocketAddr, Packet) {
+        link.packet_on(self.route(link, now), message)
+    }
+}
+
 pub struct Link {
     pub ticket: Token,
     pub round: u32,
