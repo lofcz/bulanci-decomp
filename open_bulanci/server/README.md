@@ -1,0 +1,84 @@
+# Open Bulánci multiplayer
+
+Build the server from the `open_bulanci` workspace with a matching client checkout. The server runs the simulation without a renderer or audio device. Players still need their own game data. For a community match every player needs the same `.eap` file for its graphics and sounds.
+
+```sh
+cargo build --locked --release -p bulanci_server
+cargo test --locked -p bulanci_server
+```
+
+The executable is `target/release/bulanci_server` or `bulanci_server.exe` on Windows. If you set `CARGO_TARGET_DIR`, look in its `release` directory. The examples assume the server and client binaries are on your path.
+
+| Service | Native UDP | Browser TCP | Who runs the match |
+| --- | ---: | ---: | --- |
+| Dedicated server | 34568 | 34569 | Server process |
+| Broker with a native host | 34569 | 34570 | Hosting player |
+| Broker with a browser host | 34569 | 34570 | Broker process |
+| Native LAN host | 34568 | — | Hosting player |
+
+## Dedicated match
+
+```sh
+bulanci_server --bind 0.0.0.0:34568 --name Arena --players 4 --map 65855 --mode score --limit 10
+```
+
+Join from two machines with two local players each, replacing `192.168.1.20` with the server address.
+
+```sh
+bulanci_client --join 192.168.1.20:34568 --players 2 --name Alice
+bulanci_client --join 192.168.1.20:34568 --players 2 --name Bob
+```
+
+A room starts once all seats are filled and all participants have acknowledged the initial state. Each connection owns one to three seats. The server allows two to four players in total. Leaving before the start frees the seats. An active match rejects new players. After everyone leaves, the dedicated server opens a fresh lobby.
+
+| Option | Meaning |
+| --- | --- |
+| `--players 2` | Total seats, including everyone sharing a keyboard |
+| `--map 65855` | Stock level key, 65855 through 65860 |
+| `--level Maps/Arena.eap` | Community level file in place of `--map` |
+| `--mode time --limit 180` | Seconds for `time`, kills for `score`, lives for `deaths`. The limit ranges from 1 to 9999 |
+| `--weapons all` | Use `basic` for the limited weapon set |
+| `--seed 1` | Deterministic match seed |
+| `--no-countdown` | Begin play immediately |
+| `--input-delay 3` | Input lead in 60 Hz ticks. Accepts 0 through 23, with at least one tick in practice. Clients add lead for measured round-trip time and jitter |
+
+## LAN play
+
+A native player can host without a separate server.
+
+```sh
+bulanci_client --host --players 1 --total 3 --level 1 --name Alice
+bulanci_client --join 192.168.1.20:34568 --players 2 --name Bob
+```
+
+The LAN browser sends IPv4 broadcasts on the default game port and lists open lobbies with player counts and map details. Use direct IP entry across subnets, with a custom port or when broadcasts are blocked. For local-only testing bind the server to `127.0.0.1:34568`. IPv6 addresses with ports use brackets, for example `[::1]:34568`.
+
+## Internet rooms
+
+Run a broker on a machine the players can reach. Forward UDP 34569 to it if it sits behind a router. Replace `203.0.113.10` in the examples with the public broker address.
+
+```sh
+bulanci_server --broker --bind 0.0.0.0:34569
+bulanci_client --host --broker 203.0.113.10:34569 --room blue --players 1 --total 2
+bulanci_client --join --broker 203.0.113.10:34569 --room blue --players 1
+```
+
+Room codes are case-sensitive and use 1 to 32 ASCII letters, digits, hyphens or underscores. To advertise a dedicated server under a code, add `--rendezvous 203.0.113.10:34569 --room blue` to its command. Leave the dedicated server's own UDP port reachable for direct joins.
+
+The broker exchanges observed UDP endpoints. Native peers probe each other from the same sockets used for registration. They try a direct path for 500 ms and switch to relay if it fails. Probes continue during relay. A direct path with no probe acknowledgement for 1.5 seconds falls back to relay. Use `--relay-only` on the broker to force this route for all peer rooms. Native players still need UDP connectivity to the broker. The broker speaks the game's own protocol and provides no ICE, STUN or TURN service.
+
+## Browser connections
+
+Each service opens a WebSocket gateway on TCP one port above its UDP port. Browser players can enter the dedicated address `ws://192.168.1.20:34569` to join a match, or use the Internet option with `ws://192.168.1.20:34570` and the broker room code. For a bare server address, enter the UDP port and the web client adds one. A complete WebSocket URL uses the stated TCP port.
+
+For an HTTPS site, put the gateway behind a TLS endpoint that forwards WebSocket upgrades and binary messages. For example, run the broker with `--ws 127.0.0.1:34570` and proxy `wss://games.example.org/play` to its local TCP port. Expose the UDP port separately for native players. Use `--no-ws` when all clients are native. The built-in gateway serves plain WebSocket connections only.
+
+Creating a browser room uses a broker gateway. The broker runs its authority in process, accepts the level script and simulation metadata, and releases the room when its creator leaves. Native clients can join the same code over UDP. The default `--hosted-rooms 4` counts both active hosted rooms and pending uploads. Set it to 0 to disable managed hosting or choose a limit up to 16. A room description is limited to 2 MiB before compression.
+
+## Connection checks
+
+- A simulation or protocol mismatch requires matching server, broker and client builds. A map mismatch requires the same edition of the community file. Native clients can select its directory with `--maps DIR`.
+- A room that cannot be found may have closed, be using another broker, or still be uploading its setup. Check the code and endpoint. A full or started room cannot accept extra seats.
+- A browser that can reach the game page still needs a working WebSocket route. Check the gateway's printed TCP address, the URL scheme and the upgrade path.
+- Network traffic uses short-lived room and session tokens. The game has no account authentication, and native UDP traffic is unencrypted. Run in an environment appropriate for the intended players.
+- Run `cargo test --locked -p bulanci_server --test network` to exercise local sockets, relay fallback, dropped packets, variable latency, mixed seats and recorded results. These tests run entirely on one machine.
