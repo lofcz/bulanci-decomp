@@ -108,8 +108,8 @@ fn input(player: u8, tick: u64) -> InputFrame {
         player,
         tick,
         inputs: FrameInputs {
-            right: player % 2 == 0,
-            left: player % 2 != 0,
+            right: player.is_multiple_of(2),
+            left: !player.is_multiple_of(2),
             shoot: true,
             ..Default::default()
         },
@@ -227,6 +227,88 @@ fn lan_discovery_split_controls_chat_and_pause() {
     assert!(end.contains(&Command::Leave(2)));
     assert!(end.contains(&Command::Leave(3)));
     assert!(end.contains(&Command::End));
+}
+
+#[test]
+fn a_paused_split_pair_leaving_preserves_the_other_peers_slots_and_history() {
+    let config = MatchConfig {
+        capacity: 4,
+        ..Default::default()
+    };
+    let mut host = Player::new(NetworkClient::host(local(), "Host", config).unwrap());
+    let addr = host.client.local_addr().unwrap();
+    let mut pair = Player::new(
+        NetworkClient::join_local(addr, &[LocalPlayer::new("One"), LocalPlayer::new("Two")])
+            .unwrap(),
+    );
+    wait(|| {
+        host.poll();
+        pair.poll();
+        pair.client.local_slots() == [1, 2]
+    });
+    let mut last = Player::new(NetworkClient::join(addr, "Last").unwrap());
+    wait(|| {
+        host.poll();
+        pair.poll();
+        last.poll();
+        last.tick().min(pair.tick()).min(host.tick()) >= 2
+    });
+    pair.client.set_paused(true).unwrap();
+    wait(|| {
+        host.poll();
+        pair.poll();
+        last.poll();
+        host.phase() == Phase::Paused && last.phase() == Phase::Paused
+    });
+    assert_eq!(last.predictor.as_ref().unwrap().pause_mask(), 0b0110);
+    pair.client.disconnect();
+    wait(|| {
+        host.poll();
+        last.poll();
+        host.phase() == Phase::Playing && last.phase() == Phase::Playing
+    });
+    last.client.request_snapshot().unwrap();
+    wait(|| {
+        host.poll();
+        last.poll();
+        last.syncs == 1
+    });
+    assert_eq!(last.client.local_slots(), [3]);
+    assert_eq!(last.predictor.as_ref().unwrap().pause_mask(), 0);
+    assert_eq!(
+        last.predictor
+            .as_ref()
+            .unwrap()
+            .confirmed_snapshot()
+            .roster
+            .iter()
+            .map(|p| p.id)
+            .collect::<Vec<_>>(),
+        [0, 3]
+    );
+    let tick = host.tick() + 8;
+    last.client.submit(input(3, tick)).unwrap();
+    last.client.send_chat("Still here").unwrap();
+    wait(|| {
+        host.poll();
+        last.poll();
+        host.tick().min(last.tick()) >= tick && !host.chats.is_empty()
+    });
+    assert_eq!(host.chats, [(3, "Still here".to_owned())]);
+    let frame = &host.frames[tick as usize - 1];
+    assert_eq!(
+        frame.inputs.iter().find(|f| f.player == 3),
+        Some(&input(3, tick))
+    );
+    assert_eq!(frame, last.frames.iter().find(|f| f.tick == tick).unwrap());
+    last.client.request_replay().unwrap();
+    wait(|| {
+        host.poll();
+        last.poll();
+        !last.history.is_empty()
+    });
+    let replay = &last.history[0];
+    assert_eq!(replay.frames, host.frames[..replay.frames.len()]);
 }
 
 #[test]

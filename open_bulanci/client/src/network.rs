@@ -179,10 +179,7 @@ impl LanBrowser {
                 match send(&self.socket, addr, &query) {
                     Err(e)
                         if e.kind() == io::ErrorKind::PermissionDenied
-                            && addr.ip() == Ipv4Addr::BROADCAST =>
-                    {
-                        ()
-                    }
+                            && addr.ip() == Ipv4Addr::BROADCAST => {}
                     result => result?,
                 }
             }

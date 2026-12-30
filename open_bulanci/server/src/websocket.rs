@@ -78,7 +78,7 @@ impl Drop for WebSocketGateway {
 struct Peer {
     socket: UdpSocket,
     target: SocketAddr,
-    leave: Option<Packet>,
+    detach: Option<Packet>,
     lease: Option<Token>,
 }
 
@@ -90,7 +90,7 @@ impl Peer {
         Ok(Self {
             socket,
             target,
-            leave: None,
+            detach: None,
             lease: None,
         })
     }
@@ -111,7 +111,7 @@ impl Peer {
                 ticket,
                 message: GameMessage::Accept { .. } | GameMessage::Join | GameMessage::Resume { .. },
             } => {
-                self.leave = Some(Packet::Direct {
+                self.detach = Some(Packet::Direct {
                     ticket: *ticket,
                     message: GameMessage::Detached,
                 });
@@ -120,7 +120,7 @@ impl Peer {
                 ticket,
                 message: GameMessage::Accept { .. } | GameMessage::Join,
             } => {
-                self.leave = Some(Packet::Relay {
+                self.detach = Some(Packet::Relay {
                     ticket: *ticket,
                     message: GameMessage::Detached,
                 });
@@ -132,7 +132,7 @@ impl Peer {
             | Packet::Relay {
                 message: GameMessage::Leave,
                 ..
-            } => self.leave = None,
+            } => self.detach = None,
             Packet::Unregister { key } if self.lease == Some(*key) => self.lease = None,
             _ => {}
         }
@@ -142,7 +142,7 @@ impl Peer {
 
 impl Drop for Peer {
     fn drop(&mut self) {
-        if let Some(packet) = &self.leave {
+        if let Some(packet) = &self.detach {
             let _ = send(&self.socket, self.target, packet);
         } else if let Some(key) = self.lease {
             let _ = send(&self.socket, self.target, &Packet::Unregister { key });

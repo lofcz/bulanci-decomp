@@ -164,7 +164,7 @@ impl Broker {
         upload.next += 1;
         upload.owner.last_seen = now;
         if upload.next < upload.chunks {
-            if upload.next as usize % TRANSFER_WINDOW == 0 {
+            if (upload.next as usize).is_multiple_of(TRANSFER_WINDOW) {
                 send(&self.socket, from, &upload.request(transfer))?;
             }
             return Ok(());
