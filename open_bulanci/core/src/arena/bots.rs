@@ -363,6 +363,9 @@ impl Mind {
                 cmd.aim = t.pos + EYES;
             }
         }
+        if frame.mode == Mode::Competitive && target.is_none() {
+            self.guard_charge(frame, actor, style, &mut cmd);
+        }
         if frame.mode.team_play() {
             utility::avoid(frame, actor, style, &mut cmd);
         }

@@ -544,3 +544,54 @@ fn the_last_two_players_search_common_ground_on_a_large_map() {
     };
     assert!(spread(duel) < spread(frame));
 }
+
+#[test]
+fn smoke_coverage_draws_fire_at_the_charge_without_tracking_the_defuser() {
+    use super::super::rules::BOMB_TIMER;
+    let mut frame = encounter();
+    frame.mode = Mode::Competitive;
+    let pos = frame.players[1].pos;
+    let bomb = &mut frame.objectives.bomb;
+    bomb.attackers = 0;
+    bomb.site = Some(0);
+    bomb.explodes_at = BOMB_TIMER;
+    bomb.pos = pos;
+    bomb.user = Some(1);
+    frame.smokes.push(Smoke {
+        pos,
+        expires: SMOKE_TICKS,
+    });
+    let mut hidden = frame.clone();
+    hidden.players[1].pos.x += 32;
+    hidden.players[1].visible = false;
+    hidden.objectives.bomb.user = None;
+    let mut guard = Mind::default();
+    let mut redacted = Mind::default();
+    let mut shots = Vec::new();
+    for tick in 1..SMOKE_TICKS {
+        frame.tick = tick;
+        hidden.tick = tick;
+        let actor = &frame.players[0];
+        let command = guard.decide(&frame, actor);
+        assert_eq!(command, redacted.decide(&hidden, &hidden.players[0]));
+        if command.fire {
+            assert!(tick >= HZ);
+            assert!(within(command.aim, pos, SITE_RADIUS / 2));
+            shots.push(command.aim);
+        }
+    }
+    assert!(shots.windows(2).any(|s| s[0] != s[1]));
+
+    let mut ally = frame.players[0].clone();
+    ally.id = 2;
+    ally.pos.x += 40;
+    frame.players.push(ally);
+    let mut guard = Mind::default();
+    for tick in 1..SMOKE_TICKS {
+        frame.tick = tick;
+        let actor = &frame.players[0];
+        let mut command = Command::default();
+        guard.guard_charge(&frame, actor, Style::at(&frame, actor), &mut command);
+        assert!(!command.fire);
+    }
+}

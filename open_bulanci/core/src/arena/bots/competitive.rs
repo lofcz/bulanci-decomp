@@ -1,3 +1,5 @@
+use super::super::combat::{fire_interval, smoke_radius, SMOKE_RADIUS, SMOKE_TICKS};
+use super::super::rules::BOMB_TIMER;
 use super::*;
 
 const ENTRY: usize = 2;
@@ -99,6 +101,68 @@ impl Sweep {
 }
 
 impl Mind {
+    pub(super) fn guard_charge(
+        &mut self,
+        frame: &Frame,
+        actor: &Actor,
+        style: Style,
+        cmd: &mut Command,
+    ) {
+        let bomb = frame.objectives.bomb;
+        if !bomb.planted()
+            || bomb.attackers != actor.team
+            || self.target.is_some()
+            || actor.flash_until > frame.tick
+            || !within(actor.pos, bomb.pos, 3 * CLOSE_QUARTERS)
+        {
+            return;
+        }
+        let eye = aim_at(actor);
+        let center = bomb.pos + EYES;
+        let map = frame.map();
+        if !map.clear(eye, center) {
+            return;
+        }
+        cmd.aim = center;
+        cmd.dash = false;
+        let planted = bomb.explodes_at.saturating_sub(BOMB_TIMER);
+        if frame.tick < planted + HZ + style.roll(bomb.explodes_at, HZ)
+            || style.roll(frame.tick / HZ, 100) >= 15 + style.aggression / 3
+        {
+            return;
+        }
+        let covered = frame.smokes.iter().any(|cloud| {
+            let radius = smoke_radius(cloud, frame.tick);
+            frame.tick >= cloud.expires.saturating_sub(SMOKE_TICKS) + HZ / 2
+                && cloud.pos.distance_squared(bomb.pos) < i64::from(radius).pow(2)
+                && map.clear(cloud.pos, center)
+                && (map.clear(eye, cloud.pos + EYES)
+                    || eye.distance_squared(cloud.pos) < i64::from(SMOKE_RADIUS).pow(2))
+        });
+        if !covered {
+            return;
+        }
+        let phase = frame.tick / (HZ / 4);
+        let (x, y) = tactics::DIRECTIONS[style.roll(phase, 8) as usize];
+        let r = style.roll(phase + 1, 5) as i32;
+        cmd.aim = center + Point::new(x * r, y * r, 0);
+        let weapon = if actor.ammo[Weapon::MachineGun as usize] > 0 {
+            Weapon::MachineGun
+        } else {
+            Weapon::Pistol
+        };
+        if frame.tick >= self.trigger_at
+            && frame.tick + 1 >= actor.fire_ready
+            && actor.ammo[weapon as usize] > 0
+            && map.clear(eye, cmd.aim)
+            && !shooting::ally_at_risk(frame, actor, cmd.aim, weapon)
+        {
+            cmd.weapon = Some(weapon);
+            cmd.fire = true;
+            self.trigger_at = frame.tick + fire_interval(weapon) + HZ / 10;
+        }
+    }
+
     pub(super) fn competitive_goal(&mut self, frame: &Frame, actor: &Actor, style: Style) -> Point {
         let bomb = frame.objectives.bomb;
         let attacking = actor.team == bomb.attackers;
