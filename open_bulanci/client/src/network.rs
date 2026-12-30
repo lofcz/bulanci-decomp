@@ -1,8 +1,8 @@
 use bulanci_core::engine::TICK_RATE;
 use bulanci_core::levels::LevelSource;
 use bulanci_core::lockstep::{
-    AuthoritativeFrame, InputFrame, MatchConfig, Snapshot, HISTORY_TICKS, MAX_INPUT_LEAD,
-    MAX_PREDICTION,
+    AuthoritativeFrame, InputFrame, MatchConfig, Predictor, Snapshot, HISTORY_TICKS,
+    MAX_INPUT_LEAD, MAX_PLAYERS, MAX_PREDICTION,
 };
 use bulanci_core::transport::{
     invalid, valid_room, valid_text, validate_players, HostedGame, Link, Message, Packet, Token,
@@ -12,6 +12,7 @@ use bulanci_core::transport::{
 #[cfg(not(target_arch = "wasm32"))]
 use bulanci_core::transport::{random_token, receive, send, GameHost};
 pub use bulanci_core::transport::{LocalPlayer, Route, AUTO_COLOR, BROKER_PORT, DEFAULT_PORT};
+use bulanci_core::FrameInputs;
 use std::collections::{BTreeMap, VecDeque};
 use std::io;
 #[cfg(not(target_arch = "wasm32"))]
@@ -304,6 +305,7 @@ pub struct NetworkClient {
     inputs: VecDeque<InputFrame>,
     retry_inputs: Instant,
     last_input_tick: u64,
+    last_controls: [Option<InputFrame>; MAX_PLAYERS as usize],
     latency: Latency,
     chat_sequence: u32,
     pending_chat: VecDeque<(u32, String)>,
@@ -344,6 +346,7 @@ impl NetworkClient {
             inputs: VecDeque::new(),
             retry_inputs: now,
             last_input_tick: 0,
+            last_controls: std::array::from_fn(|_| None),
             latency: Latency::default(),
             chat_sequence: 0,
             pending_chat: VecDeque::new(),
@@ -648,6 +651,46 @@ impl NetworkClient {
         send(&self.socket, addr, &packet)
     }
 
+    pub fn submit_predicted(&mut self, peer: &mut Predictor, frame: InputFrame) -> io::Result<()> {
+        let player = frame.player;
+        if !self.playing
+            || !self.slots.contains(&player)
+            || frame.tick <= self.through
+            || frame.tick - self.through > MAX_INPUT_LEAD
+        {
+            return Err(invalid("invalid local input slot or scheduling deadline"));
+        }
+        let slot = player as usize;
+        if let Some(previous) = &self.last_controls[slot] {
+            let first = previous.tick.max(self.through) + 1;
+            let old = previous.inputs;
+            let new = frame.inputs;
+            let held = FrameInputs {
+                up: old.up && new.up,
+                down: old.down && new.down,
+                left: old.left && new.left,
+                right: old.right && new.right,
+                shoot: old.shoot && new.shoot,
+                next_weapon: old.next_weapon && new.next_weapon,
+            };
+            if held != FrameInputs::default() {
+                for tick in first..frame.tick {
+                    let bridge = InputFrame {
+                        tick,
+                        player,
+                        inputs: held,
+                    };
+                    self.submit(bridge.clone())?;
+                    peer.predict(bridge).map_err(invalid)?;
+                }
+            }
+        }
+        self.submit(frame.clone())?;
+        peer.predict(frame.clone()).map_err(invalid)?;
+        self.last_controls[slot] = Some(frame);
+        Ok(())
+    }
+
     pub fn submit(&mut self, input: InputFrame) -> io::Result<()> {
         if !self.playing || !self.slots.contains(&input.player) {
             return Err(invalid("input slot is not owned by this connection"));
@@ -850,6 +893,12 @@ impl NetworkClient {
             || data.len() > CHUNK_BYTES
         {
             return Ok(());
+        }
+        if tick < self.through {
+            self.completed = self.completed.max(id);
+            if self.incoming.as_ref().is_some_and(|s| s.id <= id) {
+                self.incoming = None;
+            }
         }
         if id <= self.completed {
             return self.send(Message::ChunkAck { id, index });

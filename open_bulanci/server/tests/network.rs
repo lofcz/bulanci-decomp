@@ -1027,6 +1027,94 @@ fn incompatible_builds_get_a_version_error_before_the_payload_is_decoded() {
     assert!(game.roster().is_empty());
 }
 
+#[test]
+fn held_controls_cover_input_lead_increases_and_stale_checkpoints_are_ignored() {
+    let mut owner =
+        Player::new(NetworkClient::host(local(), "Host", MatchConfig::default()).unwrap());
+    let mut proxy = PacketProxy::new(owner.client.local_addr().unwrap());
+    let mut guest = Player::new(NetworkClient::join(proxy.addr(), "Guest").unwrap());
+    let mut delayed = Vec::new();
+    wait(|| {
+        owner.poll();
+        proxy.forward(|packet| {
+            if matches!(
+                packet,
+                Packet::Direct {
+                    message: Message::SnapshotChunk { .. },
+                    ..
+                }
+            ) {
+                delayed.push(packet.clone());
+            }
+            true
+        });
+        guest.poll();
+        owner.tick().min(guest.tick()) > 1
+    });
+    let started = guest.tick();
+    assert!(!delayed.is_empty());
+    for mut packet in delayed {
+        if let Packet::Direct {
+            message: Message::SnapshotChunk { id, .. },
+            ..
+        } = &mut packet
+        {
+            *id += 1;
+        }
+        send(&proxy.socket, proxy.other.unwrap(), &packet).unwrap();
+    }
+    guest.poll();
+    assert!(guest.tick() >= started);
+    assert_eq!(guest.syncs, 0);
+    let first = guest.tick() + 8;
+    let last = first + 18;
+    let controls = |tick, shoot, next_weapon| InputFrame {
+        player: 1,
+        tick,
+        inputs: FrameInputs {
+            left: true,
+            shoot,
+            next_weapon,
+            ..Default::default()
+        },
+    };
+    for frame in [
+        controls(first, true, false),
+        controls(last, true, false),
+        controls(last + 1, false, true),
+    ] {
+        guest
+            .client
+            .submit_predicted(guest.predictor.as_mut().unwrap(), frame)
+            .unwrap();
+        proxy.forward(|_| true);
+        owner.poll();
+    }
+    assert_eq!(guest.client.next_input_tick(first, 1), last + 2);
+    wait(|| {
+        owner.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        guest.tick().min(owner.tick()) >= last + 2
+    });
+    let frames = &owner.frames[(first - 1) as usize..(last + 2) as usize];
+    assert!(frames[..19]
+        .iter()
+        .all(|frame| frame.inputs[1].inputs.shoot && frame.inputs[1].inputs.left));
+    assert_eq!(
+        frames
+            .iter()
+            .filter(|frame| frame.inputs[1].inputs.next_weapon)
+            .count(),
+        1
+    );
+    assert!(!frames[19].inputs[1].inputs.shoot);
+    assert_eq!(
+        &guest.frames[(first - 1) as usize..(last + 2) as usize],
+        frames
+    );
+}
+
 struct BrowserTunnel {
     local: UdpSocket,
     client: Option<SocketAddr>,
