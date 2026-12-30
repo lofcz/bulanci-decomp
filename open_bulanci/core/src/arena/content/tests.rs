@@ -81,3 +81,67 @@ fn custom_packs_validate_new_meshes_routes_and_network_identity() -> Result<()> 
     assert!(Library::open(bytes.into(), true).is_err());
     Ok(())
 }
+
+#[test]
+fn rotations_follow_replaced_slots_and_reject_bad_defaults() -> Result<()> {
+    let mut assets = active().assets.clone();
+    let mut source = copy();
+    let slot = Mode::Ctf.default_map();
+    source["id"] = json!(slot);
+    compiler::replace(&mut assets, &source)?;
+    let maps = catalog::catalog(&assets)?;
+    let picks = rotation(&assets, &maps)?;
+    assert_eq!(maps[picks[Mode::Ctf as usize] as usize].slug, "workshop");
+    assert_eq!(
+        picks[Mode::BattleRoyale as usize],
+        Mode::BattleRoyale.default_map()
+    );
+    assets.insert(
+        "rotation.json".into(),
+        Bytes::from_static(br#"{"tdm":"workshop"}"#),
+    );
+    assert_eq!(rotation(&assets, &maps)?[Mode::Tdm as usize], slot);
+    for invalid in [
+        r#"{"tdm":"missing"}"#,
+        r#"{"ctf":"workshop","cft":"workshop"}"#,
+        r#"{"other":"workshop"}"#,
+    ] {
+        assets.insert("rotation.json".into(), Bytes::from(invalid));
+        assert!(rotation(&assets, &maps).is_err());
+    }
+    Ok(())
+}
+
+#[test]
+fn standalone_sources_round_trip_without_stock_maps_or_navigation_sidecars() -> Result<()> {
+    use std::fs;
+    let root = std::env::temp_dir().join(format!(
+        "arena-export-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos()
+    ));
+    fs::create_dir(&root)?;
+    let source = root.join("workshop.json");
+    let first = root.join("first.pack");
+    let unpacked = root.join("export");
+    let second = root.join("second.pack");
+    let mut value = copy();
+    value["id"] = json!(0);
+    fs::write(&source, serde_json::to_vec_pretty(&value)?)?;
+    standalone(&source, &first)?;
+    assert_eq!(
+        inspect(&first)?,
+        vec![(0, "workshop".into(), "Paper Harbor".into())]
+    );
+    export(Some(&first), &unpacked)?;
+    assert!(export(Some(&first), &unpacked).is_err());
+    assert!(!unpacked.join("navigation").exists());
+    assert!(!unpacked.join("maps/mill.json").exists());
+    assert!(unpacked.join("maps/workshop.json").is_file());
+    standalone(&unpacked, &second)?;
+    assert!(fs::read(&first)? == fs::read(&second)?);
+    fs::remove_dir_all(root)?;
+    Ok(())
+}

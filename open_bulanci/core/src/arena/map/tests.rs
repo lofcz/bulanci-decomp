@@ -268,12 +268,9 @@ fn rays_stay_in_the_world_and_can_leave_a_surface() {
 }
 
 #[test]
-fn lights_and_decorations_are_exposed_to_the_room() {
+fn lights_are_exposed_to_the_room() {
     for id in 0..MAP_COUNT {
         let map = Map::get(id);
-        for prop in &map.props {
-            assert!(map.clear(prop.pos, prop.pos), "{} {prop:?}", map.name);
-        }
         for light in &map.lights {
             let mut bottom = light.pos;
             bottom.z -= super::super::combat::LIGHT_RADIUS;

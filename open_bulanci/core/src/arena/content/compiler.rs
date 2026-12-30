@@ -60,6 +60,7 @@ pub fn inspect(path: &Path) -> Result<Vec<(u8, String, String)>> {
 
 fn write(path: &Path, entries: Entries) -> Result<()> {
     let maps = catalog::catalog(&entries)?;
+    super::rotation(&entries, &maps)?;
     catalog::validate_assets(&entries, &maps)?;
     ensure!(
         path.extension().is_some_and(|ext| ext == "pack"),
@@ -82,33 +83,87 @@ fn write(path: &Path, entries: Entries) -> Result<()> {
     result
 }
 
-pub(super) fn replace(assets: &mut Entries, source: &Value) -> Result<()> {
-    let slug = source["slug"].as_str().context("missing map slug")?;
-    let path = format!("maps/{slug}.json");
-    let bytes = serde_json::to_vec(source)?;
-    let entry = catalog::Entry::from_source(&path, &bytes)?;
-    let old = active().maps.get(entry.id as usize);
-    if let Some(old) = old {
-        if old.slug != slug {
-            assets.remove(&old.source());
-            assets.remove(&old.routes());
-        }
-    }
+fn install(assets: &mut Entries, entry: &catalog::Entry, source: bytes::Bytes) -> Result<()> {
+    let path = entry.source();
     if let Some(previous) = assets.get(&path) {
         let map = catalog::Entry::from_source(&path, previous)?;
         ensure!(
             map.id == entry.id,
-            "slug {slug} is in use by map {}",
+            "slug {} is in use by map {}",
+            entry.slug,
             map.id
         );
+    }
+    let table = if active().assets.get(&path) == Some(&source) {
+        active().assets[&entry.routes()].clone()
+    } else {
+        bake::compile(&serde_json::from_slice(&source)?)
+            .with_context(|| format!("compile {}", entry.slug))?
+            .into()
+    };
+    assets.insert(path, source);
+    assets.insert(entry.routes(), table);
+    Ok(())
+}
+
+fn add_maps(assets: &mut Entries, files: Entries, standalone: bool) -> Result<()> {
+    let mut ids = std::collections::BTreeSet::new();
+    let mut renamed = std::collections::BTreeMap::new();
+    let mut maps = Vec::new();
+    let inherit = !standalone && !files.contains_key("rotation.json");
+    for (name, data) in files {
+        if catalog::is_map(&name) {
+            let entry = catalog::Entry::from_source(&name, &data)?;
+            ensure!(ids.insert(entry.id), "duplicate map id {}", entry.id);
+            if let Some(old) = active()
+                .maps
+                .get(entry.id as usize)
+                .filter(|m| !standalone && m.slug != entry.slug)
+            {
+                assets.remove(&old.source());
+                assets.remove(&old.routes());
+                renamed.insert(&old.slug, entry.slug.clone());
+            }
+            maps.push((entry, data));
+        } else {
+            ensure!(
+                !name.starts_with("navigation/"),
+                "navigation is generated during packing"
+            );
+            assets.insert(name, data);
+        }
+    }
+    if inherit && !renamed.is_empty() {
+        if let Some(data) = assets.get_mut("rotation.json") {
+            let mut defaults: std::collections::BTreeMap<String, String> =
+                serde_json::from_slice(data)?;
+            for name in defaults.values_mut() {
+                if let Some(slug) = renamed.get(name) {
+                    name.clone_from(slug);
+                }
+            }
+            *data = serde_json::to_vec(&defaults)?.into();
+        }
+    }
+    for (entry, data) in maps {
+        install(assets, &entry, data)?;
+    }
+    Ok(())
+}
+
+pub(super) fn replace(assets: &mut Entries, source: &Value) -> Result<()> {
+    let slug = source["slug"].as_str().context("missing map slug")?;
+    let path = format!("maps/{slug}.json");
+    if let Some(previous) = assets.get(&path) {
         if &serde_json::from_slice::<Value>(previous)? == source {
             return Ok(());
         }
     }
-    let table = bake::compile(source).with_context(|| format!("compile {slug}"))?;
-    assets.insert(entry.source(), bytes.into());
-    assets.insert(entry.routes(), table.into());
-    Ok(())
+    add_maps(
+        assets,
+        Entries::from([(path, serde_json::to_vec(source)?.into())]),
+        false,
+    )
 }
 
 pub fn compile(path: &Path, source: &Value) -> Result<()> {
@@ -117,27 +172,50 @@ pub fn compile(path: &Path, source: &Value) -> Result<()> {
     write(path, entries)
 }
 
-pub fn build(input: &Path, output: &Path) -> Result<()> {
-    if input.is_file() {
-        let source: Value = serde_json::from_slice(&fs::read(input)?)?;
-        return compile(output, &source);
-    }
+fn assemble(input: &Path, standalone: bool) -> Result<Entries> {
     let mut entries = active().assets.clone();
-    let mut files = Entries::new();
-    format::collect(input, "", &mut files)?;
-    let mut ids = std::collections::BTreeSet::new();
-    for (name, data) in files {
-        if catalog::is_map(&name) {
-            let entry = catalog::Entry::from_source(&name, &data)?;
-            ensure!(ids.insert(entry.id), "duplicate map id {}", entry.id);
-            replace(&mut entries, &serde_json::from_slice(&data)?)?;
-        } else {
-            ensure!(
-                !name.starts_with("navigation/"),
-                "navigation is generated during packing"
-            );
-            entries.insert(name, data);
-        }
+    if standalone {
+        entries.retain(|name, _| {
+            !matches!(
+                name.split('/').next(),
+                Some("navigation" | "maps" | "scene" | "rotation.json")
+            )
+        });
     }
-    write(output, entries)
+    let mut files = Entries::new();
+    if input.is_file() {
+        let data = fs::read(input)?;
+        let source: Value = serde_json::from_slice(&data)?;
+        let slug = source["slug"].as_str().context("missing map slug")?;
+        files.insert(format!("maps/{slug}.json"), data.into());
+    } else {
+        format::collect(input, "", &mut files)?;
+    }
+    add_maps(&mut entries, files, standalone)?;
+    Ok(entries)
+}
+
+pub fn build(input: &Path, output: &Path) -> Result<()> {
+    write(output, assemble(input, false)?)
+}
+
+pub fn standalone(input: &Path, output: &Path) -> Result<()> {
+    write(output, assemble(input, true)?)
+}
+
+pub fn export(input: Option<&Path>, output: &Path) -> Result<()> {
+    let source = input.map(open).transpose()?;
+    let entries = &source.as_ref().unwrap_or_else(|| active()).assets;
+    fs::create_dir(output)
+        .with_context(|| format!("create a new folder at {}", output.display()))?;
+    for (name, data) in entries {
+        if name.starts_with("navigation/") {
+            continue;
+        }
+        let path = output.join(name);
+        fs::create_dir_all(path.parent().context("missing output folder")?)?;
+        let mut file = fs::File::create_new(&path).with_context(|| format!("export {name}"))?;
+        file.write_all(data)?;
+    }
+    Ok(())
 }

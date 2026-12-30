@@ -345,12 +345,8 @@ impl Mode {
         }
     }
 
-    pub const fn default_map(self) -> u8 {
-        match self {
-            Self::BattleRoyale => 1,
-            Self::Tdm | Self::Lives => 2,
-            Self::Ctf | Self::Competitive => 0,
-        }
+    pub fn default_map(self) -> u8 {
+        content::default_map(self)
     }
 }
 

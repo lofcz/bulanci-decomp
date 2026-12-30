@@ -52,24 +52,6 @@ pub enum Ramp {
     North,
 }
 
-#[derive(Debug, Copy, Clone, Deserialize, Eq, PartialEq, Hash)]
-pub enum PropKind {
-    Pine,
-    Mushroom,
-    Spool,
-    Pillow,
-    Banner,
-    Crown,
-    Tower,
-}
-
-#[derive(Debug, Copy, Clone, Deserialize, Eq, PartialEq)]
-pub struct Prop {
-    pub pos: Point,
-    pub kind: PropKind,
-    pub size: i32,
-}
-
 #[derive(Debug, Copy, Clone, Deserialize, Eq, PartialEq)]
 pub struct Light {
     pub pos: Point,
@@ -159,7 +141,6 @@ pub struct Map {
     pub width: i32,
     pub height: i32,
     pub solids: Vec<Solid>,
-    pub props: Vec<Prop>,
     pub lights: Vec<Light>,
     pub spawns: [Vec<Point>; 2],
     pub flags: [Point; 2],

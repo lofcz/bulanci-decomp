@@ -1,3 +1,4 @@
+use super::Mode;
 use anyhow::{ensure, Context, Result};
 use bytes::Bytes;
 use format::{Entries, HEADER, MAGIC, MAX_BYTES, MAX_FILES};
@@ -8,7 +9,7 @@ mod catalog;
 mod compiler;
 #[cfg(test)]
 mod tests;
-pub use compiler::{build, compile, inspect, mount, playtest, Playtest};
+pub use compiler::{build, compile, export, inspect, mount, playtest, standalone, Playtest};
 mod format;
 
 static BUILTIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/arenas.pack"));
@@ -35,6 +36,7 @@ fn active() -> &'static Library {
 
 struct Library {
     maps: Vec<catalog::Entry>,
+    rotation: [u8; Mode::ALL.len()],
     assets: Entries,
     id: [u8; 32],
     simulation: [u8; 32],
@@ -100,6 +102,7 @@ impl Library {
             "arena pack checksum mismatch"
         );
         let maps = catalog::catalog(&assets)?;
+        let rotation = rotation(&assets, &maps)?;
         if verify {
             catalog::validate_assets(&assets, &maps)?;
         }
@@ -116,8 +119,33 @@ impl Library {
             assets,
             id,
             maps,
+            rotation,
         })
     }
+}
+
+fn rotation(assets: &Entries, maps: &[catalog::Entry]) -> Result<[u8; Mode::ALL.len()]> {
+    let mut defaults = [None; Mode::ALL.len()];
+    if let Some(data) = assets.get("rotation.json") {
+        let names: std::collections::BTreeMap<String, String> =
+            serde_json::from_slice(data).context("invalid rotation.json")?;
+        for (key, slug) in names {
+            let mode = key.parse::<Mode>()?;
+            let map = maps
+                .iter()
+                .find(|m| m.slug == slug)
+                .with_context(|| format!("rotation for {key} needs map {slug}"))?;
+            ensure!(
+                defaults[mode as usize].replace(map.id).is_none(),
+                "multiple defaults for {key}"
+            );
+        }
+    }
+    Ok(defaults.map(|slot| slot.unwrap_or_default()))
+}
+
+pub(super) fn default_map(mode: Mode) -> u8 {
+    active().rotation[mode as usize]
 }
 
 pub(super) fn map_count() -> u8 {
