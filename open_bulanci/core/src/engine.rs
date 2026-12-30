@@ -81,6 +81,7 @@ pub struct EngineSimulation {
 
 pub(crate) enum LevelEvent {
     Animate,
+    TraceActor(u8),
     Impact(GameEvent),
 }
 
@@ -90,6 +91,11 @@ struct HitDispatch<'a, E> {
 }
 
 impl<E> HitDispatch<'_, E> {
+    fn trace_actor(&mut self, sim: &mut EngineSimulation, slot: u8) -> Result<(), E> {
+        (self.callback)(sim, LevelEvent::TraceActor(slot))?;
+        Ok(())
+    }
+
     fn dispatch(&mut self, sim: &mut EngineSimulation) -> Result<bool, E> {
         let mut target_present = true;
         let first = self.next_event;
@@ -107,6 +113,17 @@ impl<E> HitDispatch<'_, E> {
                 }
                 GameEvent::Death { .. } => {
                     (self.callback)(sim, LevelEvent::Impact(event))?;
+                }
+                GameEvent::Respawn { player }
+                | GameEvent::Bonus {
+                    player,
+                    kind: crate::BonusKind::Invisibility,
+                }
+                | GameEvent::BonusEnded {
+                    player,
+                    kind: crate::BonusKind::Invisibility,
+                } => {
+                    self.trace_actor(sim, player)?;
                 }
                 _ => {}
             }
@@ -148,7 +165,9 @@ impl EngineSimulation {
         mut callback: impl FnMut(&mut Self, GameEvent) -> Result<bool, E>,
     ) -> Result<Vec<i32>, E> {
         self.tick_with_level(inputs, delta_ms, |sim, event| match event {
-            LevelEvent::Animate | LevelEvent::Impact(GameEvent::Death { .. }) => Ok(true),
+            LevelEvent::Animate
+            | LevelEvent::TraceActor(_)
+            | LevelEvent::Impact(GameEvent::Death { .. }) => Ok(true),
             LevelEvent::Impact(event) => callback(sim, event),
         })
     }
@@ -201,6 +220,10 @@ impl EngineSimulation {
         if self.state.round.paused || (self.state.round.finished && !self.animating_round_end) {
             return Ok(Vec::new());
         }
+        let mut hits = HitDispatch {
+            next_event: 0,
+            callback: &mut callback,
+        };
         let mut next = 0;
         while let Some(&(id, message)) = self.posted.get(next) {
             next += 1;
@@ -213,16 +236,13 @@ impl EngineSimulation {
                     }
                 }
             }
+            hits.dispatch(self)?;
         }
         self.posted.clear();
         let before = self.clock_ms;
         self.clock_ms = self.clock_ms.saturating_add(u64::from(delta_ms));
         self.state.tick += 1;
         self.advance_deaths();
-        let mut hits = HitDispatch {
-            next_event: 0,
-            callback: &mut callback,
-        };
         self.advance_explosions(&mut hits)?;
         for slot in (0..self.timers.before_level.len()).rev() {
             let Some(&timer) = self.timers.before_level.get(slot) else {
@@ -239,9 +259,10 @@ impl EngineSimulation {
             hits.dispatch(self)?;
         }
         self.update_items();
+        hits.dispatch(self)?;
         (hits.callback)(self, LevelEvent::Animate)?;
         hits.dispatch(self)?;
-        self.advance_teleports();
+        self.advance_teleports(&mut hits)?;
         self.advance_bullets(&mut hits)?;
         let mut pending_controls = Some(inputs);
         for id in self.timers.actor_ids(&self.state.players) {
@@ -299,6 +320,7 @@ mod tests {
                     assert_eq!(sim.elapsed_ms(), 20);
                     sim.spawn_shot(150, 94, RIGHT, 8, 1);
                 }
+                LevelEvent::TraceActor(_) => {}
                 LevelEvent::Impact(event) => {
                     impacts.push(event);
                     sim.set_script_obstacle(1, 20, None, false);

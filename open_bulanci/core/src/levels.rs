@@ -603,6 +603,10 @@ impl LevelRuntime {
                     self.advance_scene_timers(state, sim)?;
                     Ok(true)
                 }
+                LevelEvent::TraceActor(slot) => {
+                    self.retest_actor(state, sim, slot)?;
+                    Ok(true)
+                }
                 LevelEvent::Impact(hit) => self.dispatch_hit(state, sim, hit),
             }
         })?;
@@ -690,6 +694,9 @@ impl LevelRuntime {
         simulation: &mut EngineSimulation,
         slot: u8,
     ) -> Result<()> {
+        if state.zones.is_empty() {
+            return Ok(());
+        }
         let actor = ZoneActor::at_slot(simulation, slot);
         let previous = match actor {
             Some(active) => state.zone_actors.insert(slot, active),

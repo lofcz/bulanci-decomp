@@ -234,7 +234,10 @@ impl EngineSimulation {
         true
     }
 
-    pub(super) fn advance_teleports(&mut self) {
+    pub(super) fn advance_teleports<E>(
+        &mut self,
+        hits: &mut super::HitDispatch<'_, E>,
+    ) -> Result<(), E> {
         let now = self.elapsed_ms();
         for i in 0..self.state.teleports.len() {
             let point = self.state.teleports[i];
@@ -252,11 +255,13 @@ impl EngineSimulation {
                     self.move_player_to(index, pos);
                     self.collect_items(index);
                     self.refresh_movement_zones(index);
+                    hits.trace_actor(self, point.player_id)?;
                 }
             }
             self.state.teleports[i].frame = frame;
         }
         self.state.teleports.retain(|t| t.frame < 6);
+        Ok(())
     }
 
     fn stop_walk(&mut self, index: usize) {

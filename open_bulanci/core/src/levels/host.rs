@@ -522,8 +522,20 @@ impl<'a> Host<'a> {
                 0
             }
             "insert_opponent" => {
-                self.state.layer = 1;
-                self.sim.add_opponent(int(0)?, int(1)?, int(2)?, int(3)?);
+                if let Some(slot) = self.sim.add_opponent(int(0)?, int(1)?, int(2)?, int(3)?) {
+                    self.state.layer = 1;
+                    if self.linked && !self.state.zones.is_empty() {
+                        if let Some(actor) = ZoneActor::at_slot(self.sim, slot) {
+                            self.state.zone_actors.insert(slot, actor);
+                            for zone in self.state.zones.iter_mut().rev() {
+                                if zone.update_actor(slot, Some(actor)) == Some(true) {
+                                    self.notifications
+                                        .push(HostNotification::EnterZone(zone.id, slot));
+                                }
+                            }
+                        }
+                    }
+                }
                 0
             }
             "teleport_player" | "teleport_player_to" => {
@@ -535,6 +547,7 @@ impl<'a> Host<'a> {
                 };
                 let ok = !self.state.stopped && self.sim.teleport(slot, x, y, force);
                 if ok {
+                    self.state.layer = 1;
                     self.state
                         .effects
                         .push(LevelEffect::Teleport { slot, x, y, force });

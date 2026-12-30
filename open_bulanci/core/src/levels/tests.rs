@@ -528,6 +528,126 @@ fn animated_view_reaches_an_equal_depth_from_above() -> Result<()> {
 }
 
 #[test]
+fn linked_opponents_enter_zones_before_insert_returns_and_a_full_roster_keeps_the_layer(
+) -> Result<()> {
+    let script = r#"
+        function EnterZone(id, slot)
+            engine.set_global(1, engine.get_global(1) + 1)
+            engine.play_slot_sound(id, slot)
+        end
+        function Spawn()
+            engine.define_trace_area(41, 0, 0, 800, 515, 8)
+            engine.define_simple_trace_area(42, 0, 0, 800, 515)
+            engine.define_trace_area(43, 0, 0, 800, 515, 12)
+            for i = 1, 5 do
+                engine.set_insert_mode(2)
+                engine.insert_opponent(2, 1, 100, 0)
+                assert(engine.get_global(1) == 2 * math.min(i, 4))
+                engine.insert_view(engine.create_image(0, 0, 0x10013))
+            end
+        end
+    "#;
+    let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    runtime.call(&mut state, &mut sim, "Spawn", &[])?;
+    runtime.update_zones(&mut state, &mut sim)?;
+    assert_eq!(sim.state.players.len(), 4);
+    assert_eq!(
+        state
+            .views
+            .iter()
+            .map(|view| view.layer)
+            .collect::<Vec<_>>(),
+        [1, 1, 1, 1, 2]
+    );
+    assert_eq!(
+        state.effects,
+        (36..40)
+            .flat_map(|slot| [43, 41].map(|index| LevelEffect::Sound { index, slot }))
+            .collect::<Vec<_>>()
+    );
+    state.validate()
+}
+
+#[test]
+fn teleport_landing_retests_zones_while_the_pair_is_still_active() -> Result<()> {
+    let script = r#"
+        function Launch()
+            engine.define_simple_trace_area(4, 300, 100, 365, 150)
+            engine.set_insert_mode(2)
+            assert(engine.teleport_player_to(0, 300, 100, 1) == 1)
+            engine.insert_view(engine.create_image(0, 0, 0x10013))
+        end
+        function EnterZone(id, slot)
+            engine.set_insert_mode(2)
+            assert(engine.teleport_player_to(slot, 500, 200, 1) == 0)
+            engine.insert_view(engine.create_image(0, 0, 0x10013))
+            engine.play_slot_sound(id, slot)
+        end
+    "#;
+    let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Host)?;
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    runtime.call(&mut state, &mut sim, "Launch", &[])?;
+    runtime.step(&mut state, &mut sim, &[], 426)?;
+    assert!(sim.state.teleports.is_empty());
+    assert_eq!(state.views[0].layer, 1);
+    assert_eq!(state.views[1].layer, 2);
+    assert_eq!(state.effects, [LevelEffect::Sound { index: 4, slot: 0 }]);
+    assert_eq!(
+        sim.player(0).unwrap().hitbox().origin(),
+        crate::Position::new(300, 100)
+    );
+    state.validate()
+}
+
+#[test]
+fn respawn_and_invisibility_expiry_retest_zones_before_due_timers() -> Result<()> {
+    let script = r#"
+        function Watch()
+            engine.define_simple_trace_area(8, 0, 0, 800, 515)
+        end
+        function Arm(delay)
+            engine.register_timer(1, delay, 2)
+        end
+        function EnterZone(id, slot)
+            engine.play_slot_sound(id, slot)
+        end
+        function LeaveZone(id, slot)
+            engine.play_slot_sound(-id, slot)
+        end
+        function Timer(index)
+            engine.play_slot_sound(index, 0)
+        end
+    "#;
+    let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Client)?;
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    runtime.call(&mut state, &mut sim, "Watch", &[])?;
+    let enter = LevelEffect::Sound { index: 8, slot: 0 };
+    let leave = LevelEffect::Sound { index: -8, slot: 0 };
+    let timer = LevelEffect::Sound { index: 1, slot: 0 };
+    assert_eq!(state.effects, [enter.clone()]);
+    assert!(sim.hit(0, crate::NO_OWNER, crate::RIGHT));
+    runtime.tick(&mut state, &mut sim, &[])?;
+    assert_eq!(state.effects, [leave.clone()]);
+    let death_ms = sim.state.deaths[0].duration_ms as u32;
+    runtime.step(&mut state, &mut sim, &[], death_ms)?;
+    runtime.call(&mut state, &mut sim, "Arm", &[1])?;
+    runtime.step(&mut state, &mut sim, &[], 1)?;
+    assert_eq!(state.effects, [enter.clone(), timer.clone()]);
+    sim.give_bonus(0, crate::BonusKind::Invisibility);
+    runtime.tick(&mut state, &mut sim, &[])?;
+    assert_eq!(state.effects, [leave]);
+    let expires = sim.player(0).unwrap().bonus_until_ms[crate::BonusKind::Invisibility as usize];
+    let delay = (expires - sim.elapsed_ms()) as u32;
+    runtime.call(&mut state, &mut sim, "Arm", &[delay as i32])?;
+    runtime.step(&mut state, &mut sim, &[], delay)?;
+    assert_eq!(state.effects, [enter, timer]);
+    state.validate()
+}
+
+#[test]
 fn newly_linked_zones_notify_stationary_actors_before_returning() -> Result<()> {
     let script = r#"
         function EnterZone(id, slot)
