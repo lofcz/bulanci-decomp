@@ -237,6 +237,22 @@ impl Input {
         self.touch.held[index]
     }
 
+    #[cfg(any(test, target_os = "android"))]
+    pub(super) fn touch_pointer(
+        &mut self,
+        id: u64,
+        phase: TouchPhase,
+        changed: bool,
+        location: (f32, f32),
+        viewport: Rect,
+    ) {
+        if changed || matches!(phase, TouchPhase::Moved | TouchPhase::Cancelled) {
+            self.touch(id, phase, location, viewport);
+        } else if matches!(self.touch.contacts.get(&id), Some(Contact::Move(_))) {
+            self.touch(id, TouchPhase::Moved, location, viewport);
+        }
+    }
+
     pub(crate) fn touch(
         &mut self,
         id: u64,
@@ -303,12 +319,17 @@ impl Input {
                     self.touch.shortcuts.push((Some(id), key));
                 }
             }
-            Moved => {
+            Moved | Ended => {
                 if let Some(Contact::Move(pos)) = self.touch.contacts.get_mut(&id) {
                     *pos = point;
+                    self.refresh_touch(false);
                 }
+                if phase == Moved {
+                    return;
+                }
+                self.touch.finish(id, true);
             }
-            Ended | Cancelled => self.touch.finish(id, phase == Ended),
+            Cancelled => self.touch.finish(id, false),
         }
         self.refresh_touch(phase == Cancelled);
     }
@@ -449,6 +470,58 @@ mod tests {
         assert!(input.touch_button(1));
         input.touch(5, Cancelled, (300., 710.), viewport);
         assert!(!input.touch_button(1));
+    }
+
+    #[test]
+    fn quick_flick_aims_a_simultaneous_shot_even_without_a_move_event() {
+        let viewport = Rect::viewport(1600, 1200);
+        let right = (310., 784.);
+        let fire = (1406., 786.);
+        for start in [(210., 784.), (210., 680.)] {
+            for moved in [false, true] {
+                let mut input = Input::default();
+                input.set_touch_mode(TouchMode::Play { shared: true });
+                input.touch(1, Started, start, viewport);
+                input.touch(2, Started, fire, viewport);
+                if moved {
+                    input.touch(1, Moved, right, viewport);
+                }
+                input.touch(1, Ended, right, viewport);
+                input.touch(2, Ended, fire, viewport);
+                let mut buttons = CommandButtons::default();
+                collect(&input, &mut buttons);
+                assert_eq!(buttons.sample(), [false, true, false, false, true, false]);
+                assert_eq!(buttons.sample(), [false; 6]);
+            }
+        }
+        let mut input = Input::default();
+        input.set_touch_mode(TouchMode::Play { shared: false });
+        input.touch(1, Started, (210., 784.), viewport);
+        input.touch(1, Cancelled, right, viewport);
+        assert_eq!(sample(&input), [false; 6]);
+    }
+
+    #[test]
+    fn android_fire_pointer_samples_the_stick_without_lifting_it() {
+        let viewport = Rect::viewport(800, 600);
+        let mut input = Input::default();
+        input.set_touch_mode(TouchMode::Play { shared: false });
+        input.touch_pointer(1, Started, true, (105., 392.), viewport);
+        input.touch_pointer(1, Started, false, (55., 392.), viewport);
+        input.touch_pointer(2, Started, true, (703., 393.), viewport);
+        let mut buttons = CommandButtons::default();
+        collect(&input, &mut buttons);
+        assert_eq!(buttons.sample(), [true, false, false, false, true, false]);
+        input.reset();
+        input.touch_pointer(2, Ended, true, (703., 393.), viewport);
+        input.touch_pointer(1, Ended, false, (105., 440.), viewport);
+        collect(&input, &mut buttons);
+        assert_eq!(buttons.sample(), [false, false, false, true, false, false]);
+        assert!(input.touch_button(3));
+        input.reset();
+        input.touch_pointer(1, Cancelled, false, (55., 392.), viewport);
+        collect(&input, &mut buttons);
+        assert_eq!(buttons.sample(), [false; 6]);
     }
 
     #[test]

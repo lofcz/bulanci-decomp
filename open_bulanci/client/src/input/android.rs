@@ -38,16 +38,13 @@ impl Controls {
                     _ => return InputStatus::Unhandled,
                 };
                 for pointer in motion.pointers() {
-                    if matches!(phase, TouchPhase::Moved | TouchPhase::Cancelled)
-                        || pointer.pointer_index() == motion.pointer_index()
-                    {
-                        input.touch(
-                            pointer.pointer_id() as u64,
-                            phase,
-                            (pointer.x(), pointer.y()),
-                            viewport,
-                        );
-                    }
+                    input.touch_pointer(
+                        pointer.pointer_id() as u64,
+                        phase,
+                        pointer.pointer_index() == motion.pointer_index(),
+                        (pointer.x(), pointer.y()),
+                        viewport,
+                    );
                 }
             }
             InputEvent::KeyEvent(key) => {
