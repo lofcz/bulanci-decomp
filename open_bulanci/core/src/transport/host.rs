@@ -1,6 +1,6 @@
 use super::*;
 mod room;
-use crate::engine::EngineSimulation;
+use crate::engine::{EngineSimulation, TICK_RATE};
 use crate::levels::LevelSource;
 use crate::lockstep::{Authority, Command, MatchConfig, Phase, RosterEntry, HISTORY_TICKS};
 use crate::replay::{Replay, REPLAY_MAGIC};
@@ -125,6 +125,7 @@ struct Participant {
     last_snapshot: Option<Instant>,
     through: u64,
     catching_up: bool,
+    recovery_window: Option<(u64, Instant)>,
     history: Option<Transfer>,
     last_history: Option<Instant>,
     chat_sequence: u32,
@@ -404,6 +405,7 @@ impl GameHost {
             last_snapshot: None,
             through: 0,
             catching_up: false,
+            recovery_window: None,
             history: None,
             last_history: None,
             chat_sequence: 0,
@@ -462,6 +464,7 @@ impl GameHost {
                 client.last_snapshot = Some(now);
                 client.through = 0;
                 client.catching_up = false;
+                client.recovery_window = None;
             }
             self.replay_round = self.clients[0].link.round;
             self.next_tick = None;
@@ -561,6 +564,7 @@ impl GameHost {
                 participant.last_snapshot = None;
                 participant.through = 0;
                 participant.catching_up = false;
+                participant.recovery_window = None;
                 participant.slot = slot;
                 slot += participant.players.len() as u8;
             }
@@ -603,6 +607,7 @@ impl GameHost {
             client.last_snapshot = Some(now);
             client.through = authority.tick();
             client.catching_up = true;
+            client.recovery_window = None;
         }
         Ok(())
     }
@@ -679,14 +684,29 @@ impl GameHost {
         }
         client.through = through;
         let lag = authority.tick() - through;
-        client.catching_up &= lag > FRAME_WINDOW;
         if lag == 0 {
+            client.catching_up = false;
+            client.recovery_window = None;
             return Ok(());
         }
         if !client.catching_up && lag > HISTORY_TICKS as u64 {
             return self.sync(index, through, now);
         }
-        let count = lag.min(FRAME_WINDOW) as usize;
+        if client
+            .recovery_window
+            .is_some_and(|(end, retry)| through < end && now < retry)
+        {
+            return Ok(());
+        }
+        let count = if client.catching_up || lag >= TICK_RATE {
+            let count = lag.min(TICK_RATE);
+            client.recovery_window = Some((through + count, now + RETRY));
+            client.catching_up &= lag > count;
+            count
+        } else {
+            client.recovery_window = None;
+            lag.min(FRAME_WINDOW)
+        } as usize;
         let round = client.link.round;
         if authority
             .frames_since(through)
@@ -1318,49 +1338,55 @@ mod tests {
         }
     }
 
+    fn late_snapshot(delay: usize) -> (GameHost, [UdpSocket; 2], Predictor) {
+        let start = Instant::now();
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let mut host = GameHost::bind(local, "Recovery", MatchConfig::default()).unwrap();
+        let sockets = ["Slow", "Live"].map(|name| {
+            let socket = UdpSocket::bind(local).unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let link = Link::new(
+                random_token().unwrap(),
+                Some(socket.local_addr().unwrap()),
+                None,
+                start,
+            );
+            host.admit(link, vec![LocalPlayer::new(name)], None, start)
+                .unwrap();
+            socket
+        });
+        for i in 0..2 {
+            finish_snapshot(&mut host, i, start);
+        }
+        host.advance(start).unwrap();
+        host.advance(host.next_tick.unwrap()).unwrap();
+        let round = host.clients[0].link.round;
+        for socket in &sockets {
+            assert_eq!(read_frame(socket, round).tick, 1);
+        }
+        let requested = start + KEEPALIVE;
+        host.sync(0, 0, requested).unwrap();
+        let transfer = host.clients[0].transfer.as_ref().unwrap();
+        let snapshot = Snapshot::decode(&transfer.bytes).unwrap();
+        let predictor = Predictor::new(snapshot).unwrap();
+        for _ in 0..delay {
+            let frame = host.authority.as_mut().unwrap().advance().unwrap();
+            host.replay.as_mut().unwrap().record(frame).unwrap();
+        }
+        let completed = requested + Duration::from_secs(delay as u64 / TICK_RATE);
+        finish_snapshot(&mut host, 0, completed);
+        host.next_tick = Some(completed);
+        (host, sockets, predictor)
+    }
+
     #[test]
     fn late_snapshots_catch_up_from_the_same_round_after_both_history_windows() {
         for delay in [HISTORY_TICKS, RECOVERY_TICKS + 48] {
-            let start = Instant::now();
-            let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
-            let mut host = GameHost::bind(local, "Recovery", MatchConfig::default()).unwrap();
-            let sockets = ["Slow", "Live"].map(|name| {
-                let socket = UdpSocket::bind(local).unwrap();
-                socket
-                    .set_read_timeout(Some(Duration::from_secs(2)))
-                    .unwrap();
-                let link = Link::new(
-                    random_token().unwrap(),
-                    Some(socket.local_addr().unwrap()),
-                    None,
-                    start,
-                );
-                host.admit(link, vec![LocalPlayer::new(name)], None, start)
-                    .unwrap();
-                socket
-            });
-            for i in 0..2 {
-                finish_snapshot(&mut host, i, start);
-            }
-            host.advance(start).unwrap();
-            host.advance(host.next_tick.unwrap()).unwrap();
+            let (mut host, sockets, mut predictor) = late_snapshot(delay);
             let round = host.clients[0].link.round;
-            for socket in &sockets {
-                assert_eq!(read_frame(socket, round).tick, 1);
-            }
-            let requested = start + KEEPALIVE;
-            host.sync(0, 0, requested).unwrap();
-            let transfer = host.clients[0].transfer.as_ref().unwrap();
-            let snapshot = Snapshot::decode(&transfer.bytes).unwrap();
-            let mut predictor = Predictor::new(snapshot).unwrap();
-            for _ in 0..delay {
-                let frame = host.authority.as_mut().unwrap().advance().unwrap();
-                host.replay.as_mut().unwrap().record(frame).unwrap();
-            }
-            let completed =
-                requested + Duration::from_secs(delay as u64 / crate::engine::TICK_RATE);
-            finish_snapshot(&mut host, 0, completed);
-            host.next_tick = Some(completed);
+            let completed = host.next_tick.unwrap();
             host.advance(completed).unwrap();
             let current = host.authority().unwrap().tick();
             assert_eq!(read_frame(&sockets[1], round).tick, current);
@@ -1387,7 +1413,7 @@ mod tests {
                 host.client_message(0, Message::Progress { through }, completed)
                     .unwrap();
                 assert!(host.clients[0].transfer.is_none());
-                for tick in through + 1..=current.min(through + FRAME_WINDOW) {
+                for tick in through + 1..=current.min(through + TICK_RATE) {
                     let frame = read_frame(&sockets[0], round);
                     assert_eq!(frame.tick, tick);
                     predictor.receive(frame).unwrap();
@@ -1403,6 +1429,75 @@ mod tests {
             host.advance(host.next_tick.unwrap()).unwrap();
             assert_eq!(read_frame(&sockets[0], round).tick, current + 1);
         }
+    }
+
+    #[test]
+    fn late_snapshot_catches_a_moving_host_at_600ms_rtt_after_a_lost_burst() {
+        let (mut host, [slow, live], mut predictor) =
+            late_snapshot(HISTORY_TICKS + TICK_RATE as usize);
+        slow.set_nonblocking(true).unwrap();
+        let round = host.clients[0].link.round;
+        let one_way = TICK_RATE * 300 / 1000;
+        let retry_ticks = (RETRY.as_millis() as u64 * TICK_RATE).div_ceil(1000);
+        let mut requests = VecDeque::new();
+        let mut replies = VecDeque::new();
+        let mut next_retry = 0;
+        let mut next_progress = 0;
+        let mut lost = 0;
+        for step in 0..TICK_RATE * 20 {
+            let now = host.next_tick.unwrap();
+            host.advance(now).unwrap();
+            let tick = host.authority().unwrap().tick();
+            assert_eq!(read_frame(&live, round).tick, tick);
+            if let Some(&(due, through)) = requests.front() {
+                if step == due {
+                    requests.pop_front();
+                    host.client_message(0, Message::Progress { through }, now)
+                        .unwrap();
+                    if step == one_way {
+                        host.client_message(0, Message::Progress { through }, now)
+                            .unwrap();
+                    }
+                    assert!(host.clients[0].transfer.is_none());
+                }
+            }
+            let mut sent = 0;
+            let mut bytes = [0; DATAGRAM_LIMIT + 1];
+            while let Some((n, _)) = receive(&slow, &mut bytes).unwrap() {
+                let Some(Packet::Direct {
+                    message: Message::Frame(frame),
+                    ..
+                }) = Packet::decode(&bytes[..n])
+                else {
+                    panic!("unexpected recovery packet");
+                };
+                sent += 1;
+                if lost < 3 && frame.tick > FRAME_WINDOW {
+                    lost += 1;
+                } else {
+                    replies.push_back((step + one_way, frame));
+                }
+            }
+            assert!(sent <= TICK_RATE + 1);
+            while replies.front().is_some_and(|(due, _)| step == *due) {
+                let (_, frame) = replies.pop_front().unwrap();
+                predictor.receive(frame).unwrap();
+            }
+            let through = predictor.confirmed_tick();
+            if through + one_way == tick && !host.clients[0].catching_up {
+                assert_eq!(lost, 3);
+                assert!(tick - through < crate::lockstep::MAX_PREDICTION);
+                let frame = host.authority().unwrap().frame(through).unwrap();
+                assert_eq!(predictor.confirmed_hash(), frame.hash);
+                return;
+            }
+            if through >= next_progress || step >= next_retry {
+                requests.push_back((step + one_way, through));
+                next_progress = through + FRAME_WINDOW;
+                next_retry = step + retry_ticks;
+            }
+        }
+        panic!("client did not catch up to the moving host");
     }
 
     #[test]
