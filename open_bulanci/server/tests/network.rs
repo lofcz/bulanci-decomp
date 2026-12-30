@@ -1,0 +1,798 @@
+#[path = "../../client/src/network.rs"]
+pub mod network;
+
+use bulanci_core::levels::{LevelAsset, LevelSource};
+use bulanci_core::lockstep::{
+    AuthoritativeFrame, Command, InputFrame, MatchConfig, Phase, Predictor, Snapshot,
+};
+use bulanci_core::replay::Replay;
+use bulanci_core::transport::{
+    random_token, receive, send, Message, Packet, Route, DATAGRAM_LIMIT,
+};
+use bulanci_core::FrameInputs;
+use bulanci_server::{Broker, GameHost, WebSocketGateway};
+use network::{LanBrowser, LocalPlayer, NetworkClient, NetworkEvent};
+use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
+use std::thread;
+use std::time::{Duration, Instant};
+
+fn local() -> SocketAddr {
+    (Ipv4Addr::LOCALHOST, 0).into()
+}
+
+fn wait(mut condition: impl FnMut() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(8);
+    while !condition() {
+        assert!(Instant::now() < deadline, "network condition timed out");
+        thread::sleep(Duration::from_millis(1));
+    }
+}
+
+struct Player {
+    client: NetworkClient,
+    initial: Option<Snapshot>,
+    frames: Vec<AuthoritativeFrame>,
+    predictor: Option<Predictor>,
+    chats: Vec<(u8, String)>,
+    syncs: usize,
+    closed: Option<String>,
+}
+
+impl Player {
+    fn new(client: NetworkClient) -> Self {
+        Self {
+            client,
+            initial: None,
+            frames: Vec::new(),
+            predictor: None,
+            chats: Vec::new(),
+            syncs: 0,
+            closed: None,
+        }
+    }
+
+    fn poll(&mut self) {
+        for event in self.client.poll().unwrap() {
+            match event {
+                NetworkEvent::Started {
+                    slot,
+                    config,
+                    players,
+                    snapshot,
+                } => {
+                    assert!(self.initial.is_none());
+                    assert_eq!(snapshot.config, config);
+                    assert_eq!(players.len(), config.capacity as usize);
+                    assert_eq!(self.client.local_slots()[0], slot);
+                    let mut predictor = Predictor::new(snapshot.clone()).unwrap();
+                    predictor.set_local_player(slot).unwrap();
+                    self.predictor = Some(predictor);
+                    self.initial = Some(snapshot);
+                }
+                NetworkEvent::Frame(frame) => {
+                    let predictor = self.predictor.as_mut().unwrap();
+                    assert_eq!(predictor.confirmed_tick() + 1, frame.tick);
+                    predictor.receive(frame.clone()).unwrap();
+                    assert_eq!(predictor.confirmed_hash(), frame.hash);
+                    self.frames.push(frame);
+                }
+                NetworkEvent::Snapshot(snapshot) => {
+                    self.predictor.as_mut().unwrap().sync(snapshot).unwrap();
+                    self.syncs += 1;
+                }
+                NetworkEvent::Lobby { players, capacity } => {
+                    assert!(players.len() <= capacity as usize);
+                }
+                NetworkEvent::Chat { slot, text } => self.chats.push((slot, text)),
+                NetworkEvent::Disconnected(reason) => self.closed = Some(reason),
+            }
+        }
+    }
+
+    fn tick(&self) -> u64 {
+        self.predictor.as_ref().map_or(0, Predictor::confirmed_tick)
+    }
+
+    fn phase(&self) -> Phase {
+        self.predictor
+            .as_ref()
+            .map_or(Phase::Lobby, |p| p.confirmed_snapshot().phase)
+    }
+}
+
+fn input(player: u8, tick: u64) -> InputFrame {
+    InputFrame {
+        player,
+        tick,
+        inputs: FrameInputs {
+            right: player % 2 == 0,
+            left: player % 2 != 0,
+            shoot: true,
+            ..Default::default()
+        },
+    }
+}
+
+#[test]
+fn lan_discovery_split_controls_chat_and_pause() {
+    let mut config = MatchConfig::for_map(65855).unwrap();
+    config.networked = true;
+    config.capacity = 4;
+    config.seed = 420;
+    config.rules.limit = 9;
+    let locals = [
+        LocalPlayer {
+            name: "Kája".into(),
+            color: 7,
+        },
+        LocalPlayer {
+            name: "Co-op".into(),
+            color: 3,
+        },
+    ];
+    let mut owner =
+        Player::new(NetworkClient::host_local(local(), &locals, config.clone()).unwrap());
+    let addr = owner.client.local_addr().unwrap();
+    let mut browser = LanBrowser::new(addr.port()).unwrap();
+    wait(|| {
+        owner.poll();
+        browser.poll().unwrap().iter().any(|game| {
+            assert_eq!(game.name, "Kája");
+            assert_eq!(game.players, 2);
+            assert_eq!(game.capacity, 4);
+            assert_eq!(game.roster, locals);
+            assert_eq!(game.config, config);
+            game.addr == addr
+        })
+    });
+    let guests = [
+        LocalPlayer {
+            name: "Trojka".into(),
+            color: 3,
+        },
+        LocalPlayer::new("Four"),
+    ];
+    let mut guest = Player::new(NetworkClient::join_local(addr, &guests).unwrap());
+    wait(|| {
+        owner.poll();
+        guest.poll();
+        owner.tick().min(guest.tick()) >= 1
+    });
+    assert_eq!(owner.client.local_slots(), &[0, 1]);
+    assert_eq!(guest.client.local_slots(), &[2, 3]);
+    assert_eq!(guest.client.config(), Some(&config));
+    assert_eq!(guest.initial, owner.initial);
+    assert_eq!(
+        owner
+            .client
+            .roster()
+            .iter()
+            .map(|p| p.color)
+            .collect::<Vec<_>>(),
+        [7, 3, 0, 1]
+    );
+    let tick = guest.tick() + 5;
+    assert!(guest.client.submit(input(0, tick)).is_err());
+    guest.client.submit(input(2, tick)).unwrap();
+    guest.client.submit(input(3, tick)).unwrap();
+    owner.client.send_chat("Ahoj!").unwrap();
+    wait(|| {
+        owner.poll();
+        guest.poll();
+        owner.tick().min(guest.tick()) >= tick && !guest.chats.is_empty()
+    });
+    let frame = owner.frames.iter().find(|f| f.tick == tick).unwrap();
+    assert_eq!(frame.inputs[0].inputs, FrameInputs::default());
+    assert_eq!(frame.inputs[2], input(2, tick));
+    assert_eq!(frame.inputs[3], input(3, tick));
+    assert_eq!(guest.chats, [(0, "Ahoj!".to_owned())]);
+    guest.client.set_paused(true).unwrap();
+    wait(|| {
+        owner.poll();
+        guest.poll();
+        owner.phase() == Phase::Paused && guest.phase() == Phase::Paused
+    });
+    owner.client.set_paused(true).unwrap();
+    guest.client.set_paused(false).unwrap();
+    let after = owner.tick() + 3;
+    wait(|| {
+        owner.poll();
+        guest.poll();
+        owner.tick() >= after
+    });
+    assert_eq!(owner.phase(), Phase::Paused);
+    owner.client.set_paused(false).unwrap();
+    wait(|| {
+        owner.poll();
+        guest.poll();
+        owner.phase() == Phase::Playing && guest.phase() == Phase::Playing
+    });
+    guest.client.disconnect();
+    wait(|| {
+        owner.poll();
+        owner.phase() == Phase::Ended
+    });
+    let end = &owner.frames.last().unwrap().commands;
+    assert!(end.contains(&Command::Leave(2)));
+    assert!(end.contains(&Command::Leave(3)));
+    assert!(end.contains(&Command::End));
+}
+
+#[test]
+fn dedicated_prediction_recovery_and_replay() {
+    let mut server = GameHost::bind(local(), "Arena", MatchConfig::default()).unwrap();
+    let address = server.local_addr().unwrap();
+    let mut a = Player::new(NetworkClient::join(address, "Alice").unwrap());
+    let mut b = Player::new(NetworkClient::join(address, "Bob").unwrap());
+    wait(|| {
+        server.poll().unwrap();
+        a.poll();
+        b.poll();
+        a.tick().min(b.tick()) > 0
+    });
+    let start = a.tick().max(b.tick()) + 6;
+    for tick in start..start + 18 {
+        for player in [&mut a, &mut b] {
+            let frame = input(player.client.local_slots()[0], tick);
+            player.client.submit(frame.clone()).unwrap();
+            let predictor = player.predictor.as_mut().unwrap();
+            predictor.predict(frame).unwrap();
+            predictor.advance().unwrap();
+        }
+        server.poll().unwrap();
+    }
+    wait(|| {
+        server.poll().unwrap();
+        a.poll();
+        b.poll();
+        a.tick().min(b.tick()) >= start + 18
+    });
+    let count = a.frames.len().min(b.frames.len());
+    assert_eq!(a.frames[..count], b.frames[..count]);
+    let tick = a.frames.iter().find(|f| f.tick == start).unwrap();
+    assert!(tick.inputs.iter().all(|i| i.inputs.shoot));
+    let mut tape = Replay::new(a.initial.clone().unwrap());
+    for frame in &a.frames[..count] {
+        tape.record(frame.clone()).unwrap();
+    }
+    let final_state = Replay::decode(&tape.encode().unwrap())
+        .unwrap()
+        .verify()
+        .unwrap();
+    assert_eq!(final_state.hash, a.frames[count - 1].hash);
+    assert!(a.predictor.as_ref().unwrap().rollbacks() > 0);
+    b.client.request_snapshot().unwrap();
+    wait(|| {
+        server.poll().unwrap();
+        a.poll();
+        b.poll();
+        b.syncs > 0 && b.tick() == server.authority().unwrap().tick()
+    });
+    assert_eq!(
+        b.predictor.unwrap().confirmed_hash(),
+        server.authority().unwrap().hash()
+    );
+}
+
+struct PacketProxy {
+    socket: UdpSocket,
+    service: SocketAddr,
+    other: Option<SocketAddr>,
+    blocked: UdpSocket,
+}
+
+impl PacketProxy {
+    fn new(service: SocketAddr) -> Self {
+        let socket = UdpSocket::bind(local()).unwrap();
+        socket.set_nonblocking(true).unwrap();
+        Self {
+            socket,
+            service,
+            other: None,
+            blocked: UdpSocket::bind(local()).unwrap(),
+        }
+    }
+
+    fn addr(&self) -> SocketAddr {
+        self.socket.local_addr().unwrap()
+    }
+
+    fn poll(&mut self) {
+        let unreachable = self.blocked.local_addr().unwrap();
+        self.forward(|packet| {
+            if let Packet::Offer { peer, .. } = packet {
+                *peer = Some(unreachable);
+            }
+            true
+        });
+    }
+
+    fn forward(&mut self, mut deliver: impl FnMut(&mut Packet) -> bool) {
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        while let Some((n, from)) = receive(&self.socket, &mut bytes).unwrap() {
+            let mut packet = Packet::decode(&bytes[..n]).unwrap();
+            let to = if from == self.service {
+                self.other.unwrap()
+            } else {
+                self.other = Some(from);
+                self.service
+            };
+            if deliver(&mut packet) {
+                send(&self.socket, to, &packet).unwrap();
+            }
+        }
+    }
+}
+
+fn brokered(blocked: bool, relay_only: bool) {
+    let mut broker = Broker::bind(local()).unwrap();
+    broker.set_relay_only(relay_only);
+    let addr = broker.local_addr().unwrap();
+    let mut upstream = PacketProxy::new(addr);
+    let mut downstream = PacketProxy::new(addr);
+    let mut host = Player::new(
+        NetworkClient::broker_host(
+            if blocked { upstream.addr() } else { addr },
+            "yellow",
+            "Host",
+            MatchConfig::default(),
+        )
+        .unwrap(),
+    );
+    wait(|| {
+        upstream.poll();
+        broker.poll().unwrap();
+        host.poll();
+        broker.room_count() == 1
+    });
+    let mut guest = Player::new(
+        NetworkClient::broker_join(
+            if blocked { downstream.addr() } else { addr },
+            "yellow",
+            "Guest",
+        )
+        .unwrap(),
+    );
+    let mut seen = false;
+    wait(|| {
+        upstream.poll();
+        downstream.poll();
+        broker.poll().unwrap();
+        host.poll();
+        guest.poll();
+        if !seen && guest.tick() > 0 {
+            guest.client.send_chat("peer").unwrap();
+            guest.client.submit(input(1, guest.tick() + 6)).unwrap();
+            seen = true;
+        }
+        !host.chats.is_empty() && guest.tick().min(host.tick()) >= 12
+    });
+    assert!(host.frames.iter().any(|frame| frame.inputs[1].inputs.shoot));
+    assert_eq!(host.frames[..12], guest.frames[..12]);
+    assert_eq!(host.chats, [(1, "peer".to_owned())]);
+    if blocked || relay_only {
+        assert_eq!(guest.client.route(), Some(Route::Relay));
+        assert!(broker.relayed_packets() > 10);
+    } else {
+        assert_eq!(guest.client.route(), Some(Route::Direct));
+        assert_eq!(broker.relayed_packets(), 0);
+    }
+    host.client.disconnect();
+    wait(|| {
+        upstream.poll();
+        downstream.poll();
+        broker.poll().unwrap();
+        guest.poll();
+        guest.closed.is_some() && broker.room_count() == 0
+    });
+}
+
+#[test]
+fn broker_introduces_direct_peer_without_relaying_game_packets() {
+    brokered(false, false);
+}
+
+#[test]
+fn broker_falls_back_when_both_direct_endpoints_are_unreachable() {
+    brokered(true, false);
+}
+
+#[test]
+fn broker_relays_when_direct_transport_is_unavailable() {
+    brokered(false, true);
+}
+
+#[test]
+fn lobby_releases_seats_and_rejects_overbooking() {
+    let mut host = Player::new(
+        NetworkClient::host(
+            local(),
+            "Host",
+            MatchConfig {
+                capacity: 3,
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+    );
+    let addr = host.client.local_addr().unwrap();
+    let mut first = Player::new(NetworkClient::join(addr, "First").unwrap());
+    wait(|| {
+        host.poll();
+        first.poll();
+        first.client.local_slots() == [1]
+    });
+    let mut extra = Player::new(
+        NetworkClient::join_local(addr, &[LocalPlayer::new("One"), LocalPlayer::new("Two")])
+            .unwrap(),
+    );
+    wait(|| {
+        host.poll();
+        extra.poll();
+        extra.closed.is_some()
+    });
+    first.client.disconnect();
+    wait(|| {
+        host.poll();
+        host.client.roster().len() == 1
+    });
+    let mut replacement = Player::new(
+        NetworkClient::join_local(addr, &[LocalPlayer::new("One"), LocalPlayer::new("Two")])
+            .unwrap(),
+    );
+    wait(|| {
+        host.poll();
+        replacement.poll();
+        replacement.tick() > 0
+    });
+    assert_eq!(replacement.client.local_slots(), [1, 2]);
+}
+
+#[test]
+fn websocket_and_native_udp_share_authority_without_cross_slot_inputs() {
+    use tungstenite::{client, Message as WsMessage};
+    let mut server = GameHost::bind(local(), "Crossplay", MatchConfig::default()).unwrap();
+    let udp = server.local_addr().unwrap();
+    let mut gateway = WebSocketGateway::bind(local(), udp).unwrap();
+    let addr = gateway.local_addr().unwrap();
+    let mut native = Player::new(NetworkClient::join(udp, "Native").unwrap());
+    wait(|| {
+        server.poll().unwrap();
+        native.poll();
+        native.client.local_slots() == [0]
+    });
+    let worker = thread::spawn(move || {
+        let tcp = std::net::TcpStream::connect(addr).unwrap();
+        tcp.set_nodelay(true).unwrap();
+        tcp.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let (mut socket, _) = client(format!("ws://{addr}"), tcp).unwrap();
+        let ticket = random_token().unwrap();
+        let packet =
+            |message| WsMessage::Binary(Packet::Direct { ticket, message }.encode().unwrap());
+        socket.send(packet(Message::Join)).unwrap();
+        let mut sent = false;
+        loop {
+            let WsMessage::Binary(bytes) = socket.read().unwrap() else {
+                continue;
+            };
+            let Some(Packet::Direct {
+                ticket: received,
+                message,
+            }) = Packet::decode(&bytes)
+            else {
+                continue;
+            };
+            assert_eq!(ticket, received);
+            match message {
+                Message::Challenge(challenge) => socket
+                    .send(packet(Message::Accept {
+                        challenge,
+                        players: vec![LocalPlayer::new("Browser")],
+                        expected: None,
+                    }))
+                    .unwrap(),
+                Message::SnapshotChunk {
+                    id, slot, index, ..
+                } => {
+                    assert_eq!(slot, 1);
+                    socket
+                        .send(packet(Message::ChunkAck { id, index }))
+                        .unwrap();
+                }
+                Message::Live { tick } if !sent => {
+                    sent = true;
+                    socket
+                        .send(packet(Message::Inputs(vec![input(0, tick + 10)])))
+                        .unwrap();
+                    socket
+                        .send(packet(Message::Inputs(vec![input(1, tick + 10)])))
+                        .unwrap();
+                }
+                Message::Frame(frame) if frame.tick == 10 => return frame,
+                _ => {}
+            }
+        }
+    });
+    wait(|| {
+        gateway.poll().unwrap();
+        server.poll().unwrap();
+        native.poll();
+        worker.is_finished() && native.tick() >= 10
+    });
+    let frame = worker.join().unwrap();
+    assert_eq!(frame, native.frames[9]);
+    assert_eq!(frame.inputs[0].inputs, FrameInputs::default());
+    assert_eq!(frame.inputs[1], input(1, 10));
+}
+
+#[test]
+fn bad_packets_and_bad_names_never_reserve_a_slot() {
+    let mut game = GameHost::bind(local(), "Room", MatchConfig::default()).unwrap();
+    let addr = game.local_addr().unwrap();
+    assert!(NetworkClient::join(addr, "  ").is_err());
+    assert!(NetworkClient::join(addr, "a\0b").is_err());
+    assert!(NetworkClient::broker_join(addr, "bad room!", "Peer").is_err());
+    let socket = UdpSocket::bind(local()).unwrap();
+    let packet = Packet::Direct {
+        ticket: random_token().unwrap(),
+        message: Message::Join,
+    };
+    let mut trailing = packet.encode().unwrap();
+    trailing.push(0);
+    assert!(Packet::decode(&trailing).is_none());
+    for bytes in [
+        vec![0; DATAGRAM_LIMIT * 2],
+        vec![7, 42],
+        trailing,
+        packet.encode().unwrap(),
+    ] {
+        socket.send_to(&bytes, addr).unwrap();
+    }
+    game.poll().unwrap();
+    assert!(game.roster().is_empty());
+    let mut valid = Player::new(NetworkClient::join(addr, "Valid").unwrap());
+    wait(|| {
+        game.poll().unwrap();
+        valid.poll();
+        valid.client.local_slots() == [0]
+    });
+}
+
+fn community_level(title: &str) -> LevelSource {
+    let mut program = vec![0];
+    for (slot, text) in [(0, title), (2, "f9be9619-421d-40bc-b362-23dda18569cb")] {
+        program.extend([11, slot, 27]);
+        for unit in text.encode_utf16().chain([0]) {
+            program.extend(unit.to_le_bytes());
+        }
+    }
+    program.extend([11, 1, 0, 1, 0, 0, 0, 17, 0, 0, 0, 0, 0]);
+    let noop = program.len() as u32;
+    program.extend([0, 17, 0, 0, 0, 0, 0]);
+    let mut bytecode = Vec::new();
+    for field in [program.len() as u32, 11, 3] {
+        bytecode.extend(field.to_le_bytes());
+    }
+    bytecode.extend(program);
+    bytecode.extend(0u32.to_le_bytes());
+    for _ in 1..11 {
+        bytecode.extend(noop.to_le_bytes());
+    }
+    let assets = (1..=512)
+        .map(|id| {
+            (
+                id,
+                LevelAsset {
+                    width: (id * 73 % 227 + 1) as i32,
+                    height: (id * 97 % 233 + 1) as i32,
+                    frames: Vec::new(),
+                },
+            )
+        })
+        .collect();
+    LevelSource::community(70123, &bytecode, assets).unwrap()
+}
+
+#[test]
+fn community_game_rejects_mismatches_and_recovers_lost_chunks_frames_and_chat() {
+    let level = community_level("Courtyard");
+    let config = MatchConfig::for_source(&level).unwrap();
+    let mut owner = Player::new(
+        NetworkClient::host_source(local(), &[LocalPlayer::new("Owner")], config, level.clone())
+            .unwrap(),
+    );
+    let addr = owner.client.local_addr().unwrap();
+    let mut incompatible = Player::new(NetworkClient::join(addr, "Other").unwrap());
+    incompatible
+        .client
+        .require_source(&community_level("Different"))
+        .unwrap();
+    wait(|| {
+        owner.poll();
+        incompatible.poll();
+        incompatible.closed.is_some()
+    });
+    assert!(incompatible.closed.unwrap().contains("map differs"));
+    assert_eq!(owner.client.roster().len(), 1);
+    let mut proxy = PacketProxy::new(addr);
+    let mut guest = Player::new(NetworkClient::join(proxy.addr(), "Guest").unwrap());
+    guest.client.require_source(&level).unwrap();
+    let mut dropped = [false; 7];
+    let mut sent = false;
+    wait(|| {
+        owner.poll();
+        proxy.forward(|packet| {
+            let Packet::Direct { message, .. } = packet else {
+                unreachable!()
+            };
+            let index = match message {
+                Message::SnapshotChunk {
+                    index: 0, count, ..
+                } if *count > 1 => 0,
+                Message::Frame(frame) if frame.tick == 2 => 1,
+                Message::Chat { .. } => 2,
+                Message::ChatLine { .. } => 3,
+                Message::ChatAck { .. } => 4,
+                Message::ChunkAck { index: 0, .. } => 5,
+                Message::Inputs(_) => 6,
+                _ => return true,
+            };
+            std::mem::replace(&mut dropped[index], true)
+        });
+        guest.poll();
+        if !sent && guest.tick() > 0 {
+            guest.client.send_chat("first").unwrap();
+            guest.client.send_chat("second").unwrap();
+            guest.client.submit(input(1, guest.tick() + 10)).unwrap();
+            sent = true;
+        }
+        owner.chats.len() >= 2 && guest.chats.len() >= 2 && owner.tick().min(guest.tick()) >= 16
+    });
+    assert_eq!(dropped, [true; 7]);
+    assert_eq!(guest.initial, owner.initial);
+    assert!(owner
+        .frames
+        .iter()
+        .any(|frame| frame.inputs[1].inputs.shoot));
+    assert_eq!(owner.frames[..12], guest.frames[..12]);
+    assert_eq!(
+        guest.chats,
+        [(1, "first".to_string()), (1, "second".to_string())]
+    );
+    assert_eq!(owner.chats, guest.chats);
+    let active = guest.predictor.as_ref().unwrap().confirmed_snapshot();
+    assert_eq!(active.level.as_ref().unwrap().source, level);
+    let mut late = Player::new(NetworkClient::join(addr, "Too late").unwrap());
+    wait(|| {
+        owner.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        late.poll();
+        late.closed.is_some()
+    });
+    assert!(late.closed.unwrap().contains("already started"));
+    assert_eq!(owner.client.roster().len(), 2);
+}
+
+struct ServerProcess {
+    child: std::process::Child,
+    addr: SocketAddr,
+}
+
+impl ServerProcess {
+    fn start(args: &[&str]) -> Self {
+        use std::io::{BufRead, BufReader};
+        use std::process::{Command, Stdio};
+        let child = Command::new(env!("CARGO_BIN_EXE_bulanci_server"))
+            .args(["--bind", "127.0.0.1:0", "--no-ws"])
+            .args(args)
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut service = Self {
+            child,
+            addr: local(),
+        };
+        let mut reader = BufReader::new(service.child.stdout.take().unwrap());
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        service.addr = line
+            .trim()
+            .split_once(" listening on UDP ")
+            .unwrap()
+            .1
+            .parse()
+            .unwrap();
+        assert!(service.addr.ip().is_loopback());
+        service
+    }
+}
+
+impl Drop for ServerProcess {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[test]
+fn dedicated_and_broker_binaries_share_scores_hits_round_end_and_replay() {
+    let broker = ServerProcess::start(&["--broker", "--relay-only"]);
+    let server = ServerProcess::start(&[
+        "--players",
+        "2",
+        "--map",
+        "0",
+        "--mode",
+        "score",
+        "--weapons",
+        "basic",
+        "--limit",
+        "1",
+        "--seed",
+        "101",
+        "--no-countdown",
+        "--room",
+        "duel",
+        "--rendezvous",
+        &broker.addr.to_string(),
+    ]);
+    let mut shooter = Player::new(NetworkClient::join(server.addr, "Shooter").unwrap());
+    wait(|| {
+        shooter.poll();
+        shooter.client.local_slots() == [0]
+    });
+    let mut target =
+        Player::new(NetworkClient::broker_join(broker.addr, "duel", "Target").unwrap());
+    wait(|| {
+        shooter.poll();
+        target.poll();
+        shooter.tick().min(target.tick()) > 0
+    });
+    assert_eq!(target.client.route(), Some(Route::Relay));
+    assert_eq!(target.initial, shooter.initial);
+    let initial = shooter.initial.as_ref().unwrap();
+    assert_eq!(initial.config.seed, 101);
+    assert_eq!(
+        initial.config.rules.mode,
+        bulanci_core::RoundMode::ScoreLimit
+    );
+    assert_eq!(initial.config.rules.limit, 1);
+    assert_eq!(
+        initial.config.rules.weapon_mode,
+        bulanci_core::WeaponMode::BasicWeapons
+    );
+    assert!(!initial.config.countdown);
+    let shot = InputFrame {
+        tick: shooter.tick() + 6,
+        player: 0,
+        inputs: FrameInputs {
+            shoot: true,
+            ..Default::default()
+        },
+    };
+    shooter.client.submit(shot).unwrap();
+    wait(|| {
+        shooter.poll();
+        target.poll();
+        shooter.phase() == Phase::Ended && target.phase() == Phase::Ended
+    });
+    assert_eq!(target.frames, shooter.frames);
+    let mut tape = Replay::new(target.initial.unwrap());
+    tape.record_confirmed(target.predictor.as_ref().unwrap())
+        .unwrap();
+    let result = Replay::decode(&tape.encode().unwrap())
+        .unwrap()
+        .verify()
+        .unwrap();
+    assert_eq!(
+        &result,
+        shooter.predictor.as_ref().unwrap().confirmed_snapshot()
+    );
+    let state = result.simulation.state;
+    assert!(state.round.finished);
+    assert_eq!(state.round.winner, Some(0));
+    assert_eq!(state.players[0].score, 1);
+    assert_eq!(state.players[0].kills, 1);
+    assert_eq!(state.players[1].deaths, 1);
+}

@@ -1,0 +1,786 @@
+use super::*;
+use crate::levels::LevelSource;
+use crate::lockstep::{Authority, Command, MatchConfig, Phase, RosterEntry, HISTORY_TICKS};
+use std::collections::{HashMap, VecDeque};
+use std::net::UdpSocket;
+use std::sync::Arc;
+
+const ADMISSION_LIMIT: usize = 32;
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
+const CHUNK_WINDOW: usize = 24;
+const MAX_TICKS_PER_POLL: usize = 8;
+
+struct Admission {
+    link: Link,
+    challenge: Token,
+    opened: Instant,
+}
+
+struct Transfer {
+    id: u32,
+    tick: u64,
+    bytes: Arc<[u8]>,
+    pending: Vec<bool>,
+    first: usize,
+    sent: usize,
+    progress: Instant,
+    retry: Instant,
+}
+
+impl Transfer {
+    fn new(id: u32, tick: u64, bytes: Arc<[u8]>, now: Instant) -> io::Result<Self> {
+        let chunks = bytes.len().div_ceil(CHUNK_BYTES);
+        if !(1..=MAX_CHUNKS).contains(&chunks) {
+            return Err(invalid("snapshot size outside protocol limits"));
+        }
+        Ok(Self {
+            id,
+            tick,
+            bytes,
+            pending: vec![true; chunks],
+            first: 0,
+            sent: 0,
+            progress: now,
+            retry: now,
+        })
+    }
+
+    fn acknowledge(&mut self, index: usize, now: Instant) -> bool {
+        if index < self.sent && self.pending[index] {
+            self.pending[index] = false;
+            self.progress = now;
+            while self.first < self.sent && !self.pending[self.first] {
+                self.first += 1;
+            }
+        }
+        self.first == self.pending.len()
+    }
+
+    fn send_pending(
+        &mut self,
+        socket: &UdpSocket,
+        link: &Link,
+        slot: u8,
+        now: Instant,
+    ) -> io::Result<()> {
+        let start = if now >= self.retry {
+            self.retry = now + RETRY;
+            self.first
+        } else {
+            self.sent
+        };
+        let end = (self.first + CHUNK_WINDOW).min(self.pending.len());
+        for index in start..end {
+            if !self.pending[index] {
+                continue;
+            }
+            let begin = index * CHUNK_BYTES;
+            let data = self.bytes[begin..(begin + CHUNK_BYTES).min(self.bytes.len())].to_vec();
+            let (to, packet) = link.packet(
+                now,
+                Message::SnapshotChunk {
+                    id: self.id,
+                    slot,
+                    tick: self.tick,
+                    index: index as u16,
+                    count: self.pending.len() as u16,
+                    data,
+                },
+            );
+            send(socket, to, &packet)?;
+        }
+        self.sent = end;
+        Ok(())
+    }
+}
+
+struct Participant {
+    link: Link,
+    slot: u8,
+    players: Vec<LocalPlayer>,
+    transfer: Option<Transfer>,
+    last_snapshot: Option<Instant>,
+    chat_sequence: u32,
+    pending_chat: VecDeque<(u32, u8, String)>,
+    retry_chat: Instant,
+    pause_sequence: u32,
+    paused: bool,
+}
+
+impl Participant {
+    fn owns(&self, id: u8) -> bool {
+        (self.slot..self.slot + self.players.len() as u8).contains(&id)
+    }
+
+    fn send(&self, socket: &UdpSocket, now: Instant, message: Message) -> io::Result<()> {
+        let (to, packet) = self.link.packet(now, message);
+        send(socket, to, &packet)
+    }
+}
+
+struct Registration {
+    addr: SocketAddr,
+    room: String,
+    key: Token,
+    refresh: Instant,
+    last_seen: Instant,
+}
+
+pub struct GameHost {
+    socket: UdpSocket,
+    instance: Token,
+    name: String,
+    config: MatchConfig,
+    source: Option<LevelSource>,
+    registration: Option<Registration>,
+    local_host: bool,
+    pending: HashMap<Token, Admission>,
+    clients: Vec<Participant>,
+    authority: Option<Authority>,
+    next_tick: Option<Instant>,
+    next_heartbeat: Instant,
+    next_snapshot: u32,
+    next_chat: u32,
+}
+
+impl GameHost {
+    pub fn bind(addr: SocketAddr, name: &str, config: MatchConfig) -> io::Result<Self> {
+        Self::with_source(addr, name, config, None)
+    }
+
+    pub fn with_source(
+        addr: SocketAddr,
+        name: &str,
+        mut config: MatchConfig,
+        source: Option<LevelSource>,
+    ) -> io::Result<Self> {
+        config.networked = true;
+        config.validate().map_err(invalid)?;
+        if let Some(level) = &source {
+            level.validate().map_err(invalid)?;
+            if level.is_stock() == config.community
+                || level.map_key() != config.map_key
+                || level.content_hash().map_err(invalid)? != config.content_hash
+            {
+                return Err(invalid("host level does not match the advertised map"));
+            }
+        } else if config.community {
+            return Err(invalid("community games require a level source"));
+        }
+        if !(2..=4).contains(&config.capacity) || !valid_text(name, MAX_NAME) {
+            return Err(invalid("invalid server name or player capacity"));
+        }
+        let socket = UdpSocket::bind(addr)?;
+        socket.set_nonblocking(true)?;
+        Ok(Self {
+            socket,
+            instance: random_token()?,
+            name: name.into(),
+            config,
+            source: source.filter(|level| !level.is_stock()),
+            registration: None,
+            local_host: false,
+            pending: HashMap::new(),
+            clients: Vec::new(),
+            authority: None,
+            next_tick: None,
+            next_heartbeat: Instant::now(),
+            next_snapshot: 0,
+            next_chat: 0,
+        })
+    }
+
+    pub fn local_addr(&self) -> io::Result<SocketAddr> {
+        self.socket.local_addr()
+    }
+
+    pub fn authority(&self) -> Option<&Authority> {
+        self.authority.as_ref()
+    }
+
+    pub fn roster(&self) -> Vec<LocalPlayer> {
+        self.clients
+            .iter()
+            .flat_map(|c| c.players.iter().cloned())
+            .collect()
+    }
+
+    pub fn register(&mut self, broker: SocketAddr, room: &str) -> io::Result<()> {
+        if !valid_room(room) || broker.is_ipv4() != self.local_addr()?.is_ipv4() {
+            return Err(invalid("invalid broker room or address family"));
+        }
+        self.registration = Some(Registration {
+            addr: broker,
+            room: room.to_owned(),
+            key: random_token()?,
+            refresh: Instant::now(),
+            last_seen: Instant::now(),
+        });
+        self.refresh_registration(Instant::now())
+    }
+
+    fn refresh_registration(&mut self, now: Instant) -> io::Result<()> {
+        if let Some(registration) = &mut self.registration {
+            if now >= registration.refresh {
+                registration.refresh = now + LEASE_REFRESH;
+                send(
+                    &self.socket,
+                    registration.addr,
+                    &Packet::Register {
+                        room: registration.room.clone(),
+                        key: registration.key,
+                    },
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn seat_host(
+        &mut self,
+        socket: SocketAddr,
+        ticket: Token,
+        players: &[LocalPlayer],
+    ) -> io::Result<()> {
+        validate_players(players)?;
+        if !self.clients.is_empty() || players.len() >= self.config.capacity as usize {
+            return Err(invalid(
+                "reserve at least one remote player for a network match",
+            ));
+        }
+        let now = Instant::now();
+        self.admit(
+            Link::new(ticket, Some(socket), None, now),
+            players.to_vec(),
+            now,
+        )?;
+        self.local_host = true;
+        Ok(())
+    }
+
+    fn public_lobby(&self) -> bool {
+        !self.local_host || self.registration.is_none()
+    }
+
+    fn next_id(&mut self) -> u32 {
+        self.next_snapshot = self.next_snapshot.wrapping_add(1).max(1);
+        self.next_snapshot
+    }
+
+    fn send_lobby(&self, now: Instant) -> io::Result<()> {
+        let roster = self.roster();
+        for client in &self.clients {
+            client.send(
+                &self.socket,
+                now,
+                Message::Lobby {
+                    slot: client.slot,
+                    roster: roster.clone(),
+                    config: self.config.clone(),
+                },
+            )?;
+        }
+        Ok(())
+    }
+
+    fn broadcast(&self, now: Instant, message: Message) -> io::Result<()> {
+        for client in &self.clients {
+            client.send(&self.socket, now, message.clone())?;
+        }
+        Ok(())
+    }
+
+    fn admit(&mut self, link: Link, mut players: Vec<LocalPlayer>, now: Instant) -> io::Result<()> {
+        let roster = self.roster();
+        let slot = roster.len();
+        let full = self.authority.is_some() || slot + players.len() > self.config.capacity as usize;
+        if full || validate_players(&players).is_err() {
+            let reason = if full {
+                "Room full or already started"
+            } else {
+                "Invalid player profile"
+            };
+            let (to, packet) = link.packet(now, Message::Closed(reason.into()));
+            return send(&self.socket, to, &packet);
+        }
+        let mut used = [false; 8];
+        for player in roster {
+            used[player.color as usize] = true;
+        }
+        for player in &mut players {
+            if player.color != AUTO_COLOR {
+                if used[player.color as usize] {
+                    player.color = AUTO_COLOR;
+                } else {
+                    used[player.color as usize] = true;
+                }
+            }
+        }
+        for player in players.iter_mut().filter(|p| p.color == AUTO_COLOR) {
+            player.color = used.iter().position(|v| !*v).unwrap() as u8;
+            used[player.color as usize] = true;
+        }
+        self.clients.push(Participant {
+            link,
+            slot: slot as u8,
+            players,
+            transfer: None,
+            last_snapshot: None,
+            chat_sequence: 0,
+            pending_chat: VecDeque::new(),
+            retry_chat: now,
+            pause_sequence: 0,
+            paused: false,
+        });
+        self.send_lobby(now)?;
+        let roster = self.roster();
+        if roster.len() == self.config.capacity as usize {
+            let players = roster
+                .into_iter()
+                .enumerate()
+                .map(|(id, p)| RosterEntry {
+                    id: id as u8,
+                    name: p.name,
+                    team: p.color,
+                })
+                .collect();
+            let simulation = self.config.simulation().map_err(invalid)?;
+            let mut authority = match &self.source {
+                Some(level) => {
+                    Authority::with_source(self.config.clone(), simulation, players, level.clone())
+                }
+                None => Authority::new(self.config.clone(), simulation, players),
+            }
+            .map_err(invalid)?;
+            authority.schedule(1, Command::Start).map_err(invalid)?;
+            let bytes: Arc<[u8]> = authority.snapshot().encode().map_err(invalid)?.into();
+            let id = self.next_id();
+            for client in &mut self.clients {
+                client.transfer = Some(Transfer::new(id, 0, bytes.clone(), now)?);
+                client.last_snapshot = Some(now);
+            }
+            self.authority = Some(authority);
+        }
+        Ok(())
+    }
+
+    fn drop_client(&mut self, index: usize, now: Instant) -> io::Result<()> {
+        let leaver = self.clients.remove(index);
+        if self.clients.is_empty() {
+            self.authority = None;
+            self.next_tick = None;
+            return Ok(());
+        }
+        if self.next_tick.is_none() {
+            self.authority = None;
+            let mut slot = 0;
+            for participant in &mut self.clients {
+                participant.transfer = None;
+                participant.slot = slot;
+                slot += participant.players.len() as u8;
+            }
+            return self.send_lobby(now);
+        }
+        if let Some(authority) = &mut self.authority {
+            if authority.phase() != Phase::Ended {
+                let tick = authority.tick() + 1;
+                for i in 0..leaver.players.len() {
+                    authority
+                        .schedule(tick, Command::Leave(leaver.slot + i as u8))
+                        .map_err(invalid)?;
+                }
+                if self.clients.len() == 1 {
+                    authority.schedule(tick, Command::End).map_err(invalid)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn sync(&mut self, index: usize, through: u64, now: Instant) -> io::Result<()> {
+        if self.clients[index].transfer.is_some()
+            || self.clients[index]
+                .last_snapshot
+                .is_some_and(|t| now.duration_since(t) < KEEPALIVE)
+        {
+            return Ok(());
+        }
+        let id = self.next_id();
+        if let Some(authority) = &self.authority {
+            let bytes = authority
+                .sync_snapshot_since(through)
+                .encode()
+                .map_err(invalid)?
+                .into();
+            let client = &mut self.clients[index];
+            client.transfer = Some(Transfer::new(id, authority.tick(), bytes, now)?);
+            client.last_snapshot = Some(now);
+        }
+        Ok(())
+    }
+
+    fn catch_up(&mut self, index: usize, through: u64, now: Instant) -> io::Result<()> {
+        if self.clients[index].transfer.is_some() || self.next_tick.is_none() {
+            return Ok(());
+        }
+        if let Some(authority) = &self.authority {
+            if through >= authority.tick() {
+                return Ok(());
+            }
+            for tick in through + 1..=authority.tick().min(through + 16) {
+                let Some(frame) = authority.frame(tick) else {
+                    return self.sync(index, through, now);
+                };
+                self.clients[index].send(&self.socket, now, Message::Frame(frame.clone()))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn client_message(&mut self, index: usize, message: Message, now: Instant) -> io::Result<()> {
+        match message {
+            Message::Leave => return self.drop_client(index, now),
+            Message::ChunkAck { id, index: chunk } => {
+                let transfer = &mut self.clients[index].transfer;
+                if let Some(state) = transfer.as_mut().filter(|s| s.id == id) {
+                    if state.acknowledge(chunk as usize, now) {
+                        *transfer = None;
+                    }
+                }
+            }
+            Message::Inputs(inputs) if inputs.len() <= MAX_INPUTS => {
+                if inputs
+                    .iter()
+                    .all(|input| self.clients[index].owns(input.player))
+                {
+                    if let Some(authority) = &mut self.authority {
+                        for input in inputs {
+                            let _ = authority.submit(input);
+                        }
+                    }
+                }
+            }
+            Message::Progress { through } => self.catch_up(index, through, now)?,
+            Message::RequestSnapshot { through } => {
+                self.sync(index, through.saturating_sub(HISTORY_TICKS as u64), now)?
+            }
+            Message::Chat { sequence, text } if valid_text(&text, MAX_CHAT) => {
+                if sequence > self.clients[index].chat_sequence {
+                    if self
+                        .clients
+                        .iter()
+                        .any(|c| c.pending_chat.len() >= CHAT_QUEUE)
+                    {
+                        return Ok(());
+                    }
+                    self.clients[index].chat_sequence = sequence;
+                    let slot = self.clients[index].slot;
+                    self.next_chat = self.next_chat.wrapping_add(1);
+                    for peer in &mut self.clients {
+                        peer.pending_chat
+                            .push_back((self.next_chat, slot, text.clone()));
+                    }
+                }
+                self.clients[index].send(&self.socket, now, Message::ChatAck { sequence })?;
+            }
+            Message::ChatAck { sequence } => {
+                let client = &mut self.clients[index];
+                if client
+                    .pending_chat
+                    .front()
+                    .is_some_and(|(id, ..)| *id == sequence)
+                {
+                    client.pending_chat.pop_front();
+                    client.retry_chat = now;
+                }
+            }
+            Message::Pause { sequence, paused } if self.next_tick.is_some() => {
+                if sequence > self.clients[index].pause_sequence {
+                    self.clients[index].pause_sequence = sequence;
+                    self.clients[index].paused = paused;
+                }
+                self.clients[index].send(&self.socket, now, Message::PauseAck { sequence })?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn route(
+        &mut self,
+        from: SocketAddr,
+        ticket: Token,
+        message: Message,
+        relay: bool,
+        now: Instant,
+    ) -> io::Result<()> {
+        if let Some(index) = self.clients.iter().position(|c| c.link.ticket == ticket) {
+            let client = &mut self.clients[index];
+            if !client.link.accepts(from, relay) {
+                return Ok(());
+            }
+            client.link.observe(now, &message, relay);
+            if matches!(message, Message::Probe) && !relay {
+                return send(
+                    &self.socket,
+                    from,
+                    &Packet::Direct {
+                        ticket,
+                        message: Message::ProbeAck,
+                    },
+                );
+            }
+            return self.client_message(index, message, now);
+        }
+        if !self.pending.contains_key(&ticket)
+            && self.public_lobby()
+            && !relay
+            && matches!(message, Message::Join)
+            && self.pending.len() < ADMISSION_LIMIT
+        {
+            self.pending.insert(
+                ticket,
+                Admission {
+                    link: Link::new(ticket, Some(from), None, now),
+                    challenge: random_token()?,
+                    opened: now,
+                },
+            );
+        }
+        let Some(pending) = self.pending.get_mut(&ticket) else {
+            return Ok(());
+        };
+        if !pending.link.accepts(from, relay) {
+            return Ok(());
+        }
+        pending.link.observe(now, &message, relay);
+        match message {
+            Message::Probe if !relay => send(
+                &self.socket,
+                from,
+                &Packet::Direct {
+                    ticket,
+                    message: Message::ProbeAck,
+                },
+            )?,
+            Message::Join => {
+                let (to, packet) = pending
+                    .link
+                    .packet(now, Message::Challenge(pending.challenge));
+                send(&self.socket, to, &packet)?;
+            }
+            Message::Accept {
+                challenge,
+                players,
+                expected,
+            } if challenge == pending.challenge => {
+                let admission = self.pending.remove(&ticket).unwrap();
+                if expected.is_some_and(|config| !self.config.compatible(&config)) {
+                    let (to, packet) = admission.link.packet(
+                        now,
+                        Message::Closed("Selected map differs from the host".into()),
+                    );
+                    return send(&self.socket, to, &packet);
+                }
+                self.admit(admission.link, players, now)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn receive_packet(&mut self, packet: Packet, from: SocketAddr, now: Instant) -> io::Result<()> {
+        match packet {
+            Packet::Discover { query } if self.authority.is_none() && self.public_lobby() => {
+                send(
+                    &self.socket,
+                    from,
+                    &Packet::Advertise {
+                        query,
+                        instance: self.instance,
+                        name: self.name.clone(),
+                        roster: self.roster(),
+                        config: self.config.clone(),
+                    },
+                )?;
+            }
+            Packet::Direct { ticket, message } => self.route(from, ticket, message, false, now)?,
+            Packet::Relay { ticket, message } => self.route(from, ticket, message, true, now)?,
+            Packet::Registered { key } => {
+                if let Some(registration) = self
+                    .registration
+                    .as_mut()
+                    .filter(|r| r.addr == from && r.key == key)
+                {
+                    registration.last_seen = now;
+                }
+            }
+            Packet::Offer { key, ticket, peer } => {
+                if self
+                    .registration
+                    .as_ref()
+                    .is_some_and(|r| r.addr == from && r.key == key)
+                    && self.pending.len() < ADMISSION_LIMIT
+                    && !self.clients.iter().any(|c| c.link.ticket == ticket)
+                    && !self.pending.contains_key(&ticket)
+                {
+                    self.pending.insert(
+                        ticket,
+                        Admission {
+                            link: Link::new(ticket, peer, Some(from), now),
+                            challenge: random_token()?,
+                            opened: now,
+                        },
+                    );
+                }
+            }
+            Packet::Denied { key, reason }
+                if self
+                    .registration
+                    .as_ref()
+                    .is_some_and(|r| r.addr == from && r.key == key) =>
+            {
+                return Err(io::Error::new(io::ErrorKind::AddrInUse, reason));
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn advance(&mut self, now: Instant) -> io::Result<()> {
+        if self.authority.is_none() {
+            return Ok(());
+        }
+        if self.next_tick.is_none() {
+            if self.clients.iter().any(|c| c.transfer.is_some()) {
+                return Ok(());
+            }
+            self.next_tick = Some(now + self.config.tick_duration());
+            self.broadcast(now, Message::Live { tick: 0 })?;
+        }
+        for _ in 0..MAX_TICKS_PER_POLL {
+            let next = self.next_tick.unwrap();
+            if now < next {
+                break;
+            }
+            let authority = self.authority.as_mut().unwrap();
+            if authority.phase() == Phase::Ended {
+                break;
+            }
+            let paused = self.clients.iter().any(|c| c.paused);
+            if self.clients.len() > 1 && paused != (authority.phase() == Phase::Paused) {
+                authority
+                    .schedule(authority.tick() + 1, Command::Pause(paused))
+                    .map_err(invalid)?;
+            }
+            let frame = authority.advance().map_err(invalid)?;
+            self.next_tick = Some(next + self.config.tick_duration_after(authority.tick()));
+            self.broadcast(now, Message::Frame(frame))?;
+        }
+        Ok(())
+    }
+
+    pub fn poll(&mut self) -> io::Result<()> {
+        let now = Instant::now();
+        self.refresh_registration(now)?;
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        for _ in 0..256 {
+            let Some((n, from)) = receive(&self.socket, &mut bytes)? else {
+                break;
+            };
+            if let Some(packet) = Packet::decode(&bytes[..n]) {
+                self.receive_packet(packet, from, now)?;
+            }
+        }
+        if self.local_host
+            && self.authority.is_none()
+            && self
+                .registration
+                .as_ref()
+                .is_some_and(|r| now.duration_since(r.last_seen) >= SESSION_TIMEOUT)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "Broker did not acknowledge room registration",
+            ));
+        }
+        self.pending
+            .retain(|_, admission| now.duration_since(admission.opened) < HANDSHAKE_TIMEOUT);
+        for admission in self.pending.values_mut() {
+            if let Some((to, packet)) = admission.link.probe(now) {
+                send(&self.socket, to, &packet)?;
+            }
+        }
+        for index in (0..self.clients.len()).rev() {
+            let client = &mut self.clients[index];
+            if now.duration_since(client.link.last_seen) >= SESSION_TIMEOUT
+                || client
+                    .transfer
+                    .as_ref()
+                    .is_some_and(|s| now.duration_since(s.progress) >= SESSION_TIMEOUT)
+            {
+                self.drop_client(index, now)?;
+                continue;
+            }
+            if let Some((to, packet)) = client.link.probe(now) {
+                send(&self.socket, to, &packet)?;
+            }
+            if let Some(transfer) = &mut client.transfer {
+                transfer.send_pending(&self.socket, &client.link, client.slot, now)?;
+            }
+            if now >= client.retry_chat {
+                if let Some(&(sequence, slot, ref text)) = client.pending_chat.front() {
+                    client.send(
+                        &self.socket,
+                        now,
+                        Message::ChatLine {
+                            sequence,
+                            slot,
+                            text: text.clone(),
+                        },
+                    )?;
+                    client.retry_chat = now + RETRY;
+                }
+            }
+        }
+        self.advance(now)?;
+        if now >= self.next_heartbeat {
+            self.next_heartbeat = now + KEEPALIVE;
+            if let Some(authority) = &self.authority {
+                if self.next_tick.is_some() {
+                    self.broadcast(
+                        now,
+                        Message::Live {
+                            tick: authority.tick(),
+                        },
+                    )?;
+                }
+            } else {
+                self.send_lobby(now)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn shutdown(&mut self) {
+        for _ in 0..3 {
+            let _ = self.broadcast(Instant::now(), Message::Closed("Host left the room".into()));
+        }
+        self.clients.clear();
+        if let Some(registration) = self.registration.take() {
+            let _ = send(
+                &self.socket,
+                registration.addr,
+                &Packet::Unregister {
+                    key: registration.key,
+                },
+            );
+        }
+    }
+}
+
+impl Drop for GameHost {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}

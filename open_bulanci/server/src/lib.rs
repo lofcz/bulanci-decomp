@@ -1,0 +1,236 @@
+use bulanci_core::transport::{
+    random_token, receive, send, valid_room, Packet, Token, DATAGRAM_LIMIT, SESSION_TIMEOUT,
+};
+use std::collections::HashMap;
+use std::io;
+use std::net::{SocketAddr, UdpSocket};
+use std::time::Instant;
+
+mod websocket;
+
+pub use bulanci_core::transport::GameHost;
+pub use websocket::WebSocketGateway;
+
+const MAX_ROOMS: usize = 256;
+const MAX_CONNECTIONS_PER_ROOM: usize = 16;
+
+struct Member {
+    addr: SocketAddr,
+    key: Token,
+    last_seen: Instant,
+}
+
+struct Room {
+    host: Member,
+    guests: HashMap<Token, Member>,
+}
+
+pub struct Broker {
+    socket: UdpSocket,
+    rooms: HashMap<String, Room>,
+    routes: HashMap<Token, String>,
+    relay_only: bool,
+    relayed: u64,
+}
+
+impl Broker {
+    pub fn bind(addr: SocketAddr) -> io::Result<Self> {
+        let socket = UdpSocket::bind(addr)?;
+        socket.set_nonblocking(true)?;
+        Ok(Self {
+            socket,
+            rooms: HashMap::new(),
+            routes: HashMap::new(),
+            relay_only: false,
+            relayed: 0,
+        })
+    }
+
+    pub fn set_relay_only(&mut self, enabled: bool) {
+        self.relay_only = enabled;
+    }
+
+    pub fn local_addr(&self) -> io::Result<SocketAddr> {
+        self.socket.local_addr()
+    }
+
+    pub fn relayed_packets(&self) -> u64 {
+        self.relayed
+    }
+
+    pub fn room_count(&self) -> usize {
+        self.rooms.len()
+    }
+
+    fn deny(&self, to: SocketAddr, key: Token, reason: &str) -> io::Result<()> {
+        send(
+            &self.socket,
+            to,
+            &Packet::Denied {
+                key,
+                reason: reason.into(),
+            },
+        )
+    }
+
+    fn expire(&mut self, now: Instant) {
+        self.rooms.retain(|_, room| {
+            let alive = now.duration_since(room.host.last_seen) < SESSION_TIMEOUT;
+            room.guests.retain(|ticket, guest| {
+                let keep = alive && now.duration_since(guest.last_seen) < SESSION_TIMEOUT;
+                if !keep {
+                    self.routes.remove(ticket);
+                }
+                keep
+            });
+            alive
+        });
+    }
+
+    fn handle(&mut self, packet: Packet, from: SocketAddr, now: Instant) -> io::Result<()> {
+        match packet {
+            Packet::Register { room, key } if valid_room(&room) => {
+                if let Some(current) = self.rooms.get_mut(&room) {
+                    if current.host.addr != from || current.host.key != key {
+                        return self.deny(from, key, "Room name already in use");
+                    }
+                    current.host.last_seen = now;
+                } else {
+                    if self.rooms.len() >= MAX_ROOMS {
+                        return self.deny(from, key, "Broker full");
+                    }
+                    self.rooms.insert(
+                        room,
+                        Room {
+                            host: Member {
+                                addr: from,
+                                key,
+                                last_seen: now,
+                            },
+                            guests: HashMap::new(),
+                        },
+                    );
+                }
+                send(&self.socket, from, &Packet::Registered { key })?;
+            }
+            Packet::Unregister { key } => {
+                if let Some(ticket) = self.routes.iter().find_map(|(ticket, name)| {
+                    self.rooms
+                        .get(name)?
+                        .guests
+                        .get(ticket)
+                        .filter(|guest| guest.addr == from && guest.key == key)
+                        .map(|_| *ticket)
+                }) {
+                    if let Some(name) = self.routes.remove(&ticket) {
+                        if let Some(room) = self.rooms.get_mut(&name) {
+                            room.guests.remove(&ticket);
+                        }
+                    }
+                }
+                self.rooms.retain(|_, room| {
+                    let keep = room.host.addr != from || room.host.key != key;
+                    if !keep {
+                        for ticket in room.guests.keys() {
+                            self.routes.remove(ticket);
+                        }
+                    }
+                    keep
+                });
+            }
+            Packet::Find {
+                room,
+                key,
+                relay_only,
+            } if valid_room(&room) => {
+                let Some(session) = self.rooms.get_mut(&room) else {
+                    return self.deny(from, key, "Room not found");
+                };
+                if session.host.addr == from {
+                    return self.deny(from, key, "Host cannot join itself");
+                }
+                let ticket = if let Some((ticket, guest)) = session
+                    .guests
+                    .iter_mut()
+                    .find(|(_, guest)| guest.addr == from && guest.key == key)
+                {
+                    guest.last_seen = now;
+                    *ticket
+                } else {
+                    if session.guests.len() >= MAX_CONNECTIONS_PER_ROOM {
+                        return self.deny(from, key, "Room connections full");
+                    }
+                    let ticket = random_token()?;
+                    session.guests.insert(
+                        ticket,
+                        Member {
+                            addr: from,
+                            key,
+                            last_seen: now,
+                        },
+                    );
+                    self.routes.insert(ticket, room);
+                    ticket
+                };
+                let direct = !self.relay_only && !relay_only;
+                send(
+                    &self.socket,
+                    session.host.addr,
+                    &Packet::Offer {
+                        key: session.host.key,
+                        ticket,
+                        peer: direct.then_some(from),
+                    },
+                )?;
+                send(
+                    &self.socket,
+                    from,
+                    &Packet::Offer {
+                        key,
+                        ticket,
+                        peer: direct.then_some(session.host.addr),
+                    },
+                )?;
+            }
+            Packet::Relay { ticket, .. } => {
+                let Some(name) = self.routes.get(&ticket) else {
+                    return Ok(());
+                };
+                let Some(room) = self.rooms.get_mut(name) else {
+                    return Ok(());
+                };
+                let Some(guest) = room.guests.get_mut(&ticket) else {
+                    return Ok(());
+                };
+                let to = if from == guest.addr {
+                    guest.last_seen = now;
+                    room.host.addr
+                } else if from == room.host.addr {
+                    room.host.last_seen = now;
+                    guest.addr
+                } else {
+                    return Ok(());
+                };
+                send(&self.socket, to, &packet)?;
+                self.relayed += 1;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    pub fn poll(&mut self) -> io::Result<()> {
+        let now = Instant::now();
+        self.expire(now);
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        for _ in 0..256 {
+            let Some((n, from)) = receive(&self.socket, &mut bytes)? else {
+                break;
+            };
+            if let Some(packet) = Packet::decode(&bytes[..n]) {
+                self.handle(packet, from, now)?;
+            }
+        }
+        Ok(())
+    }
+}

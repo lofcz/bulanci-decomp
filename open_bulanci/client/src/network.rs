@@ -1,87 +1,984 @@
-//! Networking — UDP gateway connect, packet drain, and server-state
-//! reconciliation.
-//!
-//! The reconciliation step replays our locally-recorded inputs from
-//! `last_server_tick+1..=client_tick` against the authoritative server
-//! state so the predicted simulation only diverges by inputs the server
-//! hasn't yet seen.
+use bulanci_core::levels::LevelSource;
+use bulanci_core::lockstep::{
+    AuthoritativeFrame, InputFrame, MatchConfig, Snapshot, HISTORY_TICKS,
+};
+use bulanci_core::transport::{
+    invalid, valid_room, valid_text, validate_players, Link, Message, Packet, Token, CHAT_QUEUE,
+    CHUNK_BYTES, DATAGRAM_LIMIT, KEEPALIVE, LEASE_REFRESH, MAX_CHAT, MAX_CHUNKS, MAX_INPUTS,
+    MAX_NAME, RETRY, SESSION_TIMEOUT,
+};
+#[cfg(not(target_arch = "wasm32"))]
+use bulanci_core::transport::{random_token, receive, send, GameHost};
+pub use bulanci_core::transport::{LocalPlayer, Route, AUTO_COLOR, BROKER_PORT, DEFAULT_PORT};
+use std::collections::{BTreeMap, VecDeque};
+use std::io;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
+use std::time::Duration;
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+use web_time::Instant;
 
-use std::net::UdpSocket;
-use anyhow::Result;
+#[cfg(target_arch = "wasm32")]
+use browser::{random_token, receive, BrowserSocket as Socket};
+#[cfg(target_arch = "wasm32")]
+fn send(socket: &Socket, _: SocketAddr, packet: &Packet) -> io::Result<()> {
+    browser::send(socket, &packet.encode()?)
+}
+#[cfg(not(target_arch = "wasm32"))]
+type Socket = UdpSocket;
 
-use bulanci_core::{ClientMessage, ServerMessage};
+#[derive(Debug)]
+pub enum NetworkEvent {
+    Lobby {
+        players: Vec<String>,
+        capacity: u8,
+    },
+    Started {
+        slot: u8,
+        config: MatchConfig,
+        players: Vec<String>,
+        snapshot: Snapshot,
+    },
+    Frame(AuthoritativeFrame),
+    Snapshot(Snapshot),
+    Chat {
+        slot: u8,
+        text: String,
+    },
+    Disconnected(String),
+}
 
-use crate::app::ClientApp;
-use crate::state::AppPhase;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LanGame {
+    pub addr: SocketAddr,
+    pub name: String,
+    pub players: u8,
+    pub capacity: u8,
+    pub map_key: u32,
+    pub config: MatchConfig,
+    pub roster: Vec<LocalPlayer>,
+}
 
-impl ClientApp {
-    pub fn try_connect(&mut self) -> Result<()> {
-        let socket = UdpSocket::bind("0.0.0.0:0")?;
+pub struct LanBrowser {
+    socket: UdpSocket,
+    destinations: Vec<SocketAddr>,
+    query: Token,
+    next_query: Instant,
+    games: BTreeMap<Token, (Instant, LanGame)>,
+}
+
+impl LanBrowser {
+    pub fn new(port: u16) -> io::Result<Self> {
+        Self::with_destinations(vec![
+            (Ipv4Addr::LOCALHOST, port).into(),
+            (Ipv4Addr::BROADCAST, port).into(),
+        ])
+    }
+
+    pub fn with_destinations(destinations: Vec<SocketAddr>) -> io::Result<Self> {
+        let first = *destinations
+            .first()
+            .ok_or_else(|| invalid("no discovery destinations"))?;
+        let socket = UdpSocket::bind(wildcard(first))?;
         socket.set_nonblocking(true)?;
-        let msg = ClientMessage::Connect { name: self.player_name.clone() };
-        let bytes = postcard::to_allocvec(&msg)?;
-        socket.send_to(&bytes, self.server_addr)?;
-        self.socket = Some(socket);
-        self.phase = AppPhase::Connecting;
+        if first.is_ipv4() {
+            socket.set_broadcast(true)?;
+        }
+        Ok(Self {
+            socket,
+            destinations,
+            query: random_token()?,
+            next_query: Instant::now(),
+            games: BTreeMap::new(),
+        })
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn poll(&mut self) -> io::Result<Vec<LanGame>> {
+        let now = Instant::now();
+        if now >= self.next_query {
+            self.next_query = now + Duration::from_secs(1);
+            let query = Packet::Discover { query: self.query };
+            for &addr in &self.destinations {
+                match send(&self.socket, addr, &query) {
+                    Err(e)
+                        if e.kind() == io::ErrorKind::PermissionDenied
+                            && addr.ip() == Ipv4Addr::BROADCAST =>
+                    {
+                        ()
+                    }
+                    result => result?,
+                }
+            }
+        }
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        for _ in 0..64 {
+            let Some((n, addr)) = receive(&self.socket, &mut bytes)? else {
+                break;
+            };
+            if let Some(Packet::Advertise {
+                query,
+                instance,
+                name,
+                roster,
+                config,
+            }) = Packet::decode(&bytes[..n])
+            {
+                if query == self.query
+                    && valid_text(&name, MAX_NAME)
+                    && roster.len() < config.capacity as usize
+                    && roster
+                        .iter()
+                        .all(|p| valid_text(&p.name, MAX_NAME) && p.color < 8)
+                    && (2..=4).contains(&config.capacity)
+                    && config.networked
+                    && config.validate().is_ok()
+                {
+                    let game = LanGame {
+                        addr,
+                        name,
+                        players: roster.len() as u8,
+                        capacity: config.capacity,
+                        map_key: config.map_key,
+                        config,
+                        roster,
+                    };
+                    self.games.insert(instance, (now, game));
+                }
+            }
+        }
+        self.games
+            .retain(|_, (seen, _)| now.duration_since(*seen) < Duration::from_secs(3));
+        Ok(self.games.values().map(|(_, game)| game.clone()).collect())
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn poll(&mut self) -> io::Result<Vec<LanGame>> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Use a WebSocket server address in the browser",
+        ))
+    }
+}
+
+fn wildcard(address: SocketAddr) -> SocketAddr {
+    if address.is_ipv4() {
+        (Ipv4Addr::UNSPECIFIED, 0).into()
+    } else {
+        (Ipv6Addr::UNSPECIFIED, 0).into()
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn bind_local(ip: IpAddr) -> io::Result<UdpSocket> {
+    let socket = UdpSocket::bind((ip, 0))?;
+    socket.set_nonblocking(true)?;
+    Ok(socket)
+}
+
+fn connect_socket(server: SocketAddr) -> io::Result<Socket> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        bind_local(wildcard(server).ip())
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        Socket::new(server, None, DATAGRAM_LIMIT)
+    }
+}
+
+struct Rendezvous {
+    addr: SocketAddr,
+    room: String,
+    key: Token,
+    refresh: Instant,
+    relay_only: bool,
+}
+
+struct Incoming {
+    id: u32,
+    tick: u64,
+    slot: u8,
+    parts: Vec<Option<Vec<u8>>>,
+    missing: usize,
+}
+
+pub struct NetworkClient {
+    socket: Socket,
+    #[cfg(not(target_arch = "wasm32"))]
+    host: Option<GameHost>,
+    link: Option<Link>,
+    rendezvous: Option<Rendezvous>,
+    profiles: Vec<LocalPlayer>,
+    slots: Vec<u8>,
+    roster: Vec<LocalPlayer>,
+    config: Option<MatchConfig>,
+    expected: Option<MatchConfig>,
+    opened: Instant,
+    next_send: Instant,
+    next_gap: Instant,
+    next_sync: Option<Instant>,
+    closed: bool,
+    playing: bool,
+    live: bool,
+    initial: Option<Snapshot>,
+    incoming: Option<Incoming>,
+    completed: u32,
+    through: u64,
+    high_water: u64,
+    frames: BTreeMap<u64, AuthoritativeFrame>,
+    inputs: VecDeque<InputFrame>,
+    retry_inputs: Instant,
+    chat_sequence: u32,
+    pending_chat: VecDeque<(u32, String)>,
+    retry_chat: Instant,
+    last_chat: u32,
+    pause_sequence: u32,
+    pending_pause: Option<(bool, Instant)>,
+}
+
+impl NetworkClient {
+    fn new(socket: Socket, profiles: &[LocalPlayer]) -> io::Result<Self> {
+        validate_players(profiles)?;
+        let now = Instant::now();
+        Ok(Self {
+            socket,
+            #[cfg(not(target_arch = "wasm32"))]
+            host: None,
+            link: None,
+            rendezvous: None,
+            profiles: profiles.into(),
+            slots: Vec::new(),
+            roster: Vec::new(),
+            config: None,
+            expected: None,
+            opened: now,
+            next_send: now,
+            next_gap: now,
+            next_sync: None,
+            closed: false,
+            playing: false,
+            live: false,
+            initial: None,
+            incoming: None,
+            completed: 0,
+            through: 0,
+            high_water: 0,
+            frames: BTreeMap::new(),
+            inputs: VecDeque::new(),
+            retry_inputs: now,
+            chat_sequence: 0,
+            pending_chat: VecDeque::new(),
+            retry_chat: now,
+            last_chat: 0,
+            pause_sequence: 0,
+            pending_pause: None,
+        })
+    }
+
+    pub fn join(server: SocketAddr, name: &str) -> io::Result<Self> {
+        Self::join_local(server, &[LocalPlayer::new(name)])
+    }
+
+    pub fn join_local(server: SocketAddr, locals: &[LocalPlayer]) -> io::Result<Self> {
+        let mut client = Self::new(connect_socket(server)?, locals)?;
+        client.link = Some(Link::new(
+            random_token()?,
+            Some(server),
+            None,
+            Instant::now(),
+        ));
+        client.drive(Instant::now())?;
+        Ok(client)
+    }
+
+    pub fn host(bind: SocketAddr, name: &str, config: MatchConfig) -> io::Result<Self> {
+        Self::host_local(bind, &[LocalPlayer::new(name)], config)
+    }
+
+    pub fn host_local(
+        bind: SocketAddr,
+        locals: &[LocalPlayer],
+        config: MatchConfig,
+    ) -> io::Result<Self> {
+        Self::open_host(bind, locals, config, None, None)
+    }
+
+    pub fn host_source(
+        bind: SocketAddr,
+        locals: &[LocalPlayer],
+        config: MatchConfig,
+        source: LevelSource,
+    ) -> io::Result<Self> {
+        Self::open_host(bind, locals, config, Some(source), None)
+    }
+
+    pub fn broker_host(
+        broker: SocketAddr,
+        room: &str,
+        name: &str,
+        config: MatchConfig,
+    ) -> io::Result<Self> {
+        Self::broker_host_local(broker, room, &[LocalPlayer::new(name)], config)
+    }
+
+    pub fn broker_host_local(
+        broker: SocketAddr,
+        room: &str,
+        locals: &[LocalPlayer],
+        config: MatchConfig,
+    ) -> io::Result<Self> {
+        Self::open_host(wildcard(broker), locals, config, None, Some((broker, room)))
+    }
+
+    pub fn broker_host_source(
+        broker: SocketAddr,
+        room: &str,
+        locals: &[LocalPlayer],
+        config: MatchConfig,
+        source: LevelSource,
+    ) -> io::Result<Self> {
+        Self::open_host(
+            wildcard(broker),
+            locals,
+            config,
+            Some(source),
+            Some((broker, room)),
+        )
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn open_host(
+        bind: SocketAddr,
+        locals: &[LocalPlayer],
+        config: MatchConfig,
+        source: Option<LevelSource>,
+        broker: Option<(SocketAddr, &str)>,
+    ) -> io::Result<Self> {
+        validate_players(locals)?;
+        let mut host = GameHost::with_source(bind, &locals[0].name, config, source)?;
+        let mut server = host.local_addr()?;
+        if server.ip().is_unspecified() {
+            server.set_ip(if server.is_ipv4() {
+                Ipv4Addr::LOCALHOST.into()
+            } else {
+                Ipv6Addr::LOCALHOST.into()
+            });
+        }
+        let mut client = Self::new(bind_local(server.ip())?, locals)?;
+        let ticket = random_token()?;
+        host.seat_host(client.socket.local_addr()?, ticket, locals)?;
+        if let Some((addr, room)) = broker {
+            host.register(addr, room)?;
+        }
+        client.link = Some(Link::new(ticket, Some(server), None, Instant::now()));
+        client.host = Some(host);
+        Ok(client)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn open_host(
+        _: SocketAddr,
+        _: &[LocalPlayer],
+        _: MatchConfig,
+        _: Option<LevelSource>,
+        _: Option<(SocketAddr, &str)>,
+    ) -> io::Result<Self> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Use a dedicated host for a browser game",
+        ))
+    }
+
+    pub fn broker_join(broker: SocketAddr, room: &str, name: &str) -> io::Result<Self> {
+        Self::broker_join_local(broker, room, &[LocalPlayer::new(name)])
+    }
+
+    pub fn broker_join_local(
+        broker: SocketAddr,
+        room: &str,
+        locals: &[LocalPlayer],
+    ) -> io::Result<Self> {
+        Self::rendezvous(broker, room, locals, cfg!(target_arch = "wasm32"))
+    }
+
+    pub fn rendezvous(
+        broker: SocketAddr,
+        room: &str,
+        locals: &[LocalPlayer],
+        relay_only: bool,
+    ) -> io::Result<Self> {
+        if !valid_room(room) {
+            return Err(invalid("room codes use 1–32 letters, digits, - or _"));
+        }
+        let mut client = Self::new(connect_socket(broker)?, locals)?;
+        client.rendezvous = Some(Rendezvous {
+            addr: broker,
+            room: room.into(),
+            key: random_token()?,
+            refresh: Instant::now(),
+            relay_only,
+        });
+        client.drive(Instant::now())?;
+        Ok(client)
+    }
+
+    pub fn local_addr(&self) -> io::Result<SocketAddr> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(host) = &self.host {
+            return host.local_addr();
+        }
+        self.socket.local_addr()
+    }
+
+    pub fn local_slots(&self) -> &[u8] {
+        &self.slots
+    }
+
+    pub fn roster(&self) -> &[LocalPlayer] {
+        &self.roster
+    }
+
+    pub fn config(&self) -> Option<&MatchConfig> {
+        self.config.as_ref()
+    }
+
+    pub fn require_source(&mut self, source: &LevelSource) -> io::Result<()> {
+        let config = if source.is_stock() {
+            MatchConfig::for_map(source.map_key())
+        } else {
+            MatchConfig::for_source(source)
+        }
+        .map_err(invalid)?;
+        if self
+            .config
+            .as_ref()
+            .is_some_and(|advertised| !advertised.compatible(&config))
+        {
+            return Err(invalid("selected map does not match the host"));
+        }
+        self.expected = Some(config);
         Ok(())
     }
 
-    pub fn poll_network(&mut self) {
-        let socket = match &self.socket {
-            Some(s) => match s.try_clone() {
-                Ok(c) => c,
-                Err(_) => return,
-            },
-            None => return,
-        };
+    fn validate_config(&self, config: &MatchConfig) -> io::Result<()> {
+        config.validate().map_err(invalid)?;
+        if !config.networked
+            || self
+                .expected
+                .as_ref()
+                .is_some_and(|expected| !expected.compatible(config))
+        {
+            return Err(invalid(
+                "host map or protocol differs from the selected game",
+            ));
+        }
+        Ok(())
+    }
 
-        let mut buf = [0u8; 4096];
-        while let Ok((size, _)) = socket.recv_from(&mut buf) {
-            let pkt = &buf[..size];
-            let Ok(server_msg) = postcard::from_bytes::<ServerMessage>(pkt) else { continue };
-            match server_msg {
-                ServerMessage::Welcome { assigned_id, initial_state } => {
-                    self.assigned_id = Some(assigned_id);
-                    self.authoritative_state = initial_state.clone();
-                    self.predicted_sim.state = initial_state;
-                    self.client_tick = self.authoritative_state.tick;
-                    self.last_server_tick = self.authoritative_state.tick;
-                    self.phase = AppPhase::Playing;
-                    // The match is live — retract the connecting overlay.
-                    self.surfaces.pop_overlay_named("connecting");
-                }
-                ServerMessage::StateUpdate { state } => {
-                    if self.phase == AppPhase::Playing && state.tick > self.last_server_tick {
-                        self.last_server_tick = state.tick;
-                        self.authoritative_state = state;
-                        self.reconcile_state();
-                    }
-                }
-                ServerMessage::PlayerJoined { .. } => {}
-                ServerMessage::PlayerLeft { id } => {
-                    self.players_cache.remove(&id);
-                }
+    pub fn route(&self) -> Option<Route> {
+        self.link.as_ref().map(|link| link.route(Instant::now()))
+    }
+
+    fn send(&self, message: Message) -> io::Result<()> {
+        let link = self
+            .link
+            .as_ref()
+            .filter(|_| !self.closed)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotConnected, "Not connected"))?;
+        let (addr, packet) = link.packet(Instant::now(), message);
+        send(&self.socket, addr, &packet)
+    }
+
+    pub fn submit(&mut self, input: InputFrame) -> io::Result<()> {
+        if !self.playing || !self.slots.contains(&input.player) {
+            return Err(invalid("input slot is not owned by this connection"));
+        }
+        if input.tick <= self.through {
+            return Ok(());
+        }
+        self.inputs
+            .retain(|old| old.tick != input.tick || old.player != input.player);
+        self.inputs.push_back(input);
+        while self.inputs.len() > MAX_INPUTS {
+            self.inputs.pop_front();
+        }
+        self.send_inputs(Instant::now())
+    }
+
+    fn send_inputs(&mut self, now: Instant) -> io::Result<()> {
+        self.retry_inputs = now + self.config.as_ref().unwrap().tick_duration();
+        self.send(Message::Inputs(self.inputs.iter().cloned().collect()))
+    }
+
+    pub fn send_chat(&mut self, text: &str) -> io::Result<()> {
+        if !valid_text(text, MAX_CHAT) {
+            return Err(invalid("empty or oversized chat message"));
+        }
+        if self.pending_chat.len() >= CHAT_QUEUE {
+            return Err(io::Error::new(io::ErrorKind::WouldBlock, "chat queue full"));
+        }
+        if self.slots.is_empty() || self.closed {
+            return Err(io::Error::new(io::ErrorKind::NotConnected, "Not in a room"));
+        }
+        self.chat_sequence = self.chat_sequence.wrapping_add(1);
+        self.pending_chat
+            .push_back((self.chat_sequence, text.into()));
+        self.flush_chat(Instant::now())
+    }
+
+    fn flush_chat(&mut self, now: Instant) -> io::Result<()> {
+        if now >= self.retry_chat {
+            if let Some((sequence, text)) = self.pending_chat.front() {
+                self.send(Message::Chat {
+                    sequence: *sequence,
+                    text: text.clone(),
+                })?;
+                self.retry_chat = now + RETRY;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn set_paused(&mut self, paused: bool) -> io::Result<()> {
+        if !self.playing {
+            return Err(invalid("match has not started"));
+        }
+        self.pause_sequence = self.pause_sequence.wrapping_add(1);
+        self.pending_pause = Some((paused, Instant::now() + RETRY));
+        self.send(Message::Pause {
+            sequence: self.pause_sequence,
+            paused,
+        })
+    }
+
+    pub fn request_snapshot(&mut self) -> io::Result<()> {
+        self.next_sync = Some(Instant::now() + KEEPALIVE);
+        self.send(Message::RequestSnapshot {
+            through: self.through,
+        })
+    }
+
+    pub fn disconnect(&mut self) {
+        if self.closed {
+            return;
+        }
+        for _ in 0..3 {
+            let _ = self.send(Message::Leave);
+        }
+        if let Some(registration) = &self.rendezvous {
+            let _ = send(
+                &self.socket,
+                registration.addr,
+                &Packet::Unregister {
+                    key: registration.key,
+                },
+            );
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(mut host) = self.host.take() {
+            host.shutdown();
+        }
+        self.closed = true;
+    }
+
+    fn drive(&mut self, now: Instant) -> io::Result<()> {
+        if let Some(broker) = &mut self.rendezvous {
+            if now >= broker.refresh {
+                broker.refresh = now
+                    + if self.link.is_some() {
+                        LEASE_REFRESH
+                    } else {
+                        RETRY
+                    };
+                send(
+                    &self.socket,
+                    broker.addr,
+                    &Packet::Find {
+                        room: broker.room.clone(),
+                        key: broker.key,
+                        relay_only: broker.relay_only,
+                    },
+                )?;
+            }
+        }
+        let Some(link) = &mut self.link else {
+            return Ok(());
+        };
+        if let Some((addr, packet)) = link.probe(now) {
+            send(&self.socket, addr, &packet)?;
+        }
+        if now >= self.next_send {
+            if self.slots.is_empty() {
+                self.next_send = now + RETRY;
+                self.send(Message::Join)?;
+            } else {
+                self.next_send = now + KEEPALIVE;
+                self.send(Message::Progress {
+                    through: self.through,
+                })?;
+            }
+        }
+        self.flush_chat(now)?;
+        if !self.inputs.is_empty() && now >= self.retry_inputs {
+            self.send_inputs(now)?;
+        }
+        if let Some((paused, retry)) = self.pending_pause {
+            if now >= retry {
+                self.pending_pause = Some((paused, now + RETRY));
+                self.send(Message::Pause {
+                    sequence: self.pause_sequence,
+                    paused,
+                })?;
+            }
+        }
+        if self.next_sync.is_some_and(|retry| now >= retry) {
+            self.request_snapshot()?;
+        }
+        if self.playing && self.through < self.high_water && now >= self.next_gap {
+            self.next_gap = now + RETRY;
+            self.send(Message::Progress {
+                through: self.through,
+            })?;
+        }
+        Ok(())
+    }
+
+    fn set_slots(&mut self, first: u8, capacity: u8) -> io::Result<()> {
+        let end = first
+            .checked_add(self.profiles.len() as u8)
+            .ok_or_else(|| invalid("invalid slot"))?;
+        if end > capacity || !(2..=4).contains(&capacity) {
+            return Err(invalid("invalid slot assignment"));
+        }
+        self.slots = (first..end).collect();
+        Ok(())
+    }
+
+    fn accept_chunk(&mut self, message: Message, events: &mut Vec<NetworkEvent>) -> io::Result<()> {
+        let Message::SnapshotChunk {
+            id,
+            slot,
+            tick,
+            index,
+            count,
+            data,
+        } = message
+        else {
+            return Ok(());
+        };
+        if id == 0
+            || count == 0
+            || count as usize > MAX_CHUNKS
+            || index >= count
+            || data.is_empty()
+            || data.len() > CHUNK_BYTES
+        {
+            return Ok(());
+        }
+        if id <= self.completed {
+            return self.send(Message::ChunkAck { id, index });
+        }
+        if self.incoming.as_ref().is_none_or(|current| current.id < id) {
+            self.incoming = Some(Incoming {
+                id,
+                tick,
+                slot,
+                parts: vec![None; count as usize],
+                missing: count as usize,
+            });
+        }
+        let transfer = self.incoming.as_mut().unwrap();
+        if transfer.id != id
+            || transfer.tick != tick
+            || transfer.slot != slot
+            || transfer.parts.len() != count as usize
+        {
+            return Ok(());
+        }
+        if transfer.parts[index as usize].is_none() {
+            transfer.parts[index as usize] = Some(data);
+            transfer.missing -= 1;
+        }
+        if transfer.missing == 0 {
+            let bytes: Vec<_> = self
+                .incoming
+                .take()
+                .unwrap()
+                .parts
+                .into_iter()
+                .flatten()
+                .flatten()
+                .collect();
+            let snapshot = Snapshot::decode(&bytes).map_err(invalid)?;
+            self.validate_config(&snapshot.config)?;
+            if snapshot.tick != tick
+                || self
+                    .config
+                    .as_ref()
+                    .is_some_and(|cfg| *cfg != snapshot.config)
+            {
+                return Err(invalid("inconsistent game snapshot"));
+            }
+            self.set_slots(slot, snapshot.config.capacity)?;
+            self.completed = id;
+            self.config = Some(snapshot.config.clone());
+            self.roster = snapshot
+                .roster
+                .iter()
+                .map(|p| LocalPlayer {
+                    name: p.name.clone(),
+                    color: p.team,
+                })
+                .collect();
+            self.next_sync = None;
+            self.through = tick;
+            self.inputs.retain(|input| input.tick > tick);
+            self.frames.retain(|&t, _| t > tick);
+            if self.playing {
+                events.push(NetworkEvent::Snapshot(snapshot));
+            } else {
+                self.initial = Some(snapshot);
+            }
+        }
+        self.send(Message::ChunkAck { id, index })
+    }
+
+    fn deliver(&mut self, events: &mut Vec<NetworkEvent>) {
+        if !self.playing && self.live {
+            if let Some(snapshot) = self.initial.take() {
+                self.playing = true;
+                events.push(NetworkEvent::Started {
+                    slot: self.slots[0],
+                    config: snapshot.config.clone(),
+                    players: self.roster.iter().map(|p| p.name.clone()).collect(),
+                    snapshot,
+                });
+            }
+        }
+        if self.playing && self.next_sync.is_none() && self.incoming.is_none() {
+            while let Some(frame) = self.frames.remove(&(self.through + 1)) {
+                self.through = frame.tick;
+                self.inputs.retain(|input| input.tick > self.through);
+                events.push(NetworkEvent::Frame(frame));
             }
         }
     }
 
-    /// Roll our predicted simulation back to the authoritative server state,
-    /// then replay the local input history forward to `client_tick`. This
-    /// is the standard client-side prediction + server-reconciliation step.
-    fn reconcile_state(&mut self) {
-        let Some(assigned_id) = self.assigned_id else { return };
-        self.predicted_sim.state = self.authoritative_state.clone();
-        let start_tick = self.last_server_tick + 1;
-        for tick in start_tick..=self.client_tick {
-            let local_input = self.input_history.get(&tick).cloned().unwrap_or_default();
-            let mut inputs = vec![None; 32];
-            inputs[assigned_id as usize] = Some(local_input);
-            self.predicted_sim.tick(&inputs);
+    fn handle(
+        &mut self,
+        message: Message,
+        now: Instant,
+        events: &mut Vec<NetworkEvent>,
+    ) -> io::Result<()> {
+        match message {
+            Message::Challenge(challenge) if self.slots.is_empty() => {
+                self.send(Message::Accept {
+                    challenge,
+                    players: self.profiles.clone(),
+                    expected: self.expected.clone(),
+                })?;
+            }
+            Message::Lobby {
+                slot,
+                roster,
+                config,
+            } if !self.playing => {
+                if self.config.is_none()
+                    || self.roster != roster
+                    || self.slots.first() != Some(&slot)
+                {
+                    self.validate_config(&config)?;
+                    if roster.len() > config.capacity as usize
+                        || roster
+                            .iter()
+                            .any(|entry| entry.color >= 8 || !valid_text(&entry.name, MAX_NAME))
+                    {
+                        return Err(invalid("invalid lobby roster"));
+                    }
+                    self.set_slots(slot, config.capacity)?;
+                    self.config = Some(config.clone());
+                    self.roster = roster;
+                    events.push(NetworkEvent::Lobby {
+                        players: self
+                            .roster
+                            .iter()
+                            .map(|player| player.name.clone())
+                            .collect(),
+                        capacity: config.capacity,
+                    });
+                }
+            }
+            part @ Message::SnapshotChunk { .. } => self.accept_chunk(part, events)?,
+            Message::Live { tick } => {
+                self.live = true;
+                self.high_water = self.high_water.max(tick);
+            }
+            Message::Frame(frame) if frame.tick > self.through => {
+                self.live = true;
+                self.high_water = self.high_water.max(frame.tick);
+                if frame.tick - self.through <= HISTORY_TICKS as u64 {
+                    self.frames.entry(frame.tick).or_insert(frame);
+                } else if self.next_sync.is_none() {
+                    self.request_snapshot()?;
+                }
+            }
+            Message::ChatLine {
+                slot,
+                sequence,
+                text,
+            } if valid_text(&text, MAX_CHAT) => {
+                if sequence > self.last_chat {
+                    self.last_chat = sequence;
+                    events.push(NetworkEvent::Chat { slot, text });
+                }
+                self.send(Message::ChatAck { sequence })?;
+            }
+            Message::ChatAck { sequence } => {
+                if self
+                    .pending_chat
+                    .front()
+                    .is_some_and(|(id, _)| *id == sequence)
+                {
+                    self.pending_chat.pop_front();
+                    self.retry_chat = now;
+                }
+            }
+            Message::PauseAck { sequence } if self.pause_sequence == sequence => {
+                self.pending_pause = None
+            }
+            Message::Closed(reason) => {
+                events.push(NetworkEvent::Disconnected(reason));
+                self.closed = true;
+                return Ok(());
+            }
+            _ => {}
         }
-        for p in &self.authoritative_state.players {
-            if p.id != assigned_id {
-                self.players_cache.insert(p.id, p.clone());
+        self.deliver(events);
+        if self.high_water > self.through && now >= self.next_gap {
+            self.next_gap = now + RETRY;
+            self.send(Message::Progress {
+                through: self.through,
+            })?;
+        }
+        Ok(())
+    }
+
+    fn receive_packet(
+        &mut self,
+        packet: Packet,
+        from: SocketAddr,
+        now: Instant,
+        events: &mut Vec<NetworkEvent>,
+    ) -> io::Result<()> {
+        if let Some(broker) = &mut self.rendezvous {
+            if from == broker.addr {
+                match packet {
+                    Packet::Offer { key, ticket, peer } if key == broker.key => {
+                        if self.link.is_none() {
+                            self.link = Some(Link::new(ticket, peer, Some(from), now));
+                            self.next_send = now;
+                        }
+                        return Ok(());
+                    }
+                    Packet::Denied { key, reason } if key == broker.key && self.link.is_none() => {
+                        if reason != "Room not found"
+                            || now.duration_since(self.opened) >= Duration::from_secs(2)
+                        {
+                            self.closed = true;
+                            events.push(NetworkEvent::Disconnected(reason));
+                        }
+                        return Ok(());
+                    }
+                    _ => {}
+                }
             }
         }
+        let (ticket, message, relay) = match packet {
+            Packet::Direct { ticket, message } => (ticket, message, false),
+            Packet::Relay { ticket, message } => (ticket, message, true),
+            _ => return Ok(()),
+        };
+        let Some(link) = self.link.as_mut() else {
+            return Ok(());
+        };
+        if ticket != link.ticket || !link.accepts(from, relay) {
+            return Ok(());
+        }
+        link.observe(now, &message, relay);
+        if matches!(message, Message::Probe) && !relay {
+            return send(
+                &self.socket,
+                from,
+                &Packet::Direct {
+                    ticket,
+                    message: Message::ProbeAck,
+                },
+            );
+        }
+        self.handle(message, now, events)
+    }
+
+    pub fn poll(&mut self) -> io::Result<Vec<NetworkEvent>> {
+        let mut events = Vec::new();
+        if self.closed {
+            return Ok(events);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(host) = &mut self.host {
+            host.poll()?;
+        }
+        let now = Instant::now();
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        for _ in 0..256 {
+            let Some((n, from)) = receive(&self.socket, &mut bytes)? else {
+                break;
+            };
+            if let Some(packet) = Packet::decode(&bytes[..n]) {
+                self.receive_packet(packet, from, now, &mut events)?;
+                if self.closed {
+                    return Ok(events);
+                }
+            }
+        }
+        let last = self
+            .link
+            .as_ref()
+            .map_or(self.opened, |link| link.last_seen);
+        if now.duration_since(last) >= SESSION_TIMEOUT {
+            self.disconnect();
+            events.push(NetworkEvent::Disconnected("Connection timed out".into()));
+        } else {
+            self.drive(now)?;
+        }
+        Ok(events)
+    }
+}
+
+impl Drop for NetworkClient {
+    fn drop(&mut self) {
+        self.disconnect();
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+mod browser;
+
+#[cfg(target_arch = "wasm32")]
+impl NetworkClient {
+    pub fn join_websocket(url: &str, name: &str) -> io::Result<Self> {
+        let server = SocketAddr::from((Ipv4Addr::LOCALHOST, DEFAULT_PORT));
+        let mut client = Self::new(
+            Socket::new(server, Some(url), DATAGRAM_LIMIT)?,
+            &[LocalPlayer::new(name)],
+        )?;
+        client.link = Some(Link::new(
+            random_token()?,
+            Some(server),
+            None,
+            Instant::now(),
+        ));
+        Ok(client)
     }
 }

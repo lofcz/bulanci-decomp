@@ -1,0 +1,355 @@
+use crate::lockstep::{AuthoritativeFrame, InputFrame, MatchConfig};
+use serde::{Deserialize, Serialize};
+use std::io;
+use std::net::SocketAddr;
+use std::time::Duration;
+use web_time::Instant;
+
+#[cfg(not(target_arch = "wasm32"))]
+mod host;
+#[cfg(not(target_arch = "wasm32"))]
+pub use host::GameHost;
+
+pub const DEFAULT_PORT: u16 = 34568;
+pub const BROKER_PORT: u16 = 34569;
+pub const DATAGRAM_LIMIT: usize = 1200;
+pub const CHUNK_BYTES: usize = 1024;
+pub const MAX_CHUNKS: usize =
+    (crate::lockstep::MAX_SNAPSHOT_BYTES + crate::lockstep::MAX_SNAPSHOT_BYTES / 128 + 1024)
+        .div_ceil(CHUNK_BYTES);
+pub const SESSION_TIMEOUT: Duration = Duration::from_secs(12);
+pub const KEEPALIVE: Duration = Duration::from_millis(500);
+pub const RETRY: Duration = Duration::from_millis(120);
+pub const LEASE_REFRESH: Duration = Duration::from_secs(2);
+pub const MAX_INPUTS: usize = 12;
+pub const AUTO_COLOR: u8 = u8::MAX;
+pub const MAX_CHAT: usize = 240;
+pub const CHAT_QUEUE: usize = 32;
+pub const MAX_NAME: usize = 48;
+const HEADER: &[u8] = b"OBIP\x01";
+const DIRECT_TRIAL: Duration = Duration::from_millis(500);
+const DIRECT_TIMEOUT: Duration = Duration::from_millis(1500);
+
+pub type Token = [u8; 16];
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LocalPlayer {
+    pub name: String,
+    pub color: u8,
+}
+
+impl LocalPlayer {
+    pub fn new(name: &str) -> Self {
+        Self {
+            name: name.to_owned(),
+            color: AUTO_COLOR,
+        }
+    }
+}
+
+pub fn validate_players(players: &[LocalPlayer]) -> io::Result<()> {
+    if !(1..=3).contains(&players.len())
+        || players.iter().any(|player| {
+            !valid_text(&player.name, MAX_NAME) || (player.color != AUTO_COLOR && player.color > 7)
+        })
+    {
+        return Err(invalid(
+            "expected one to three player names and colors 0 through 7",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn random_token() -> io::Result<Token> {
+    let mut token = [0; 16];
+    getrandom::fill(&mut token).map_err(|e| io::Error::other(e.to_string()))?;
+    Ok(token)
+}
+
+pub fn invalid(message: impl ToString) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, message.to_string())
+}
+
+pub fn valid_text(text: &str, max_bytes: usize) -> bool {
+    !text.trim().is_empty() && text.len() <= max_bytes && !text.chars().any(char::is_control)
+}
+
+pub fn valid_room(room: &str) -> bool {
+    (1..=32).contains(&room.len())
+        && room
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Packet {
+    Discover {
+        query: Token,
+    },
+    Advertise {
+        query: Token,
+        instance: Token,
+        name: String,
+        roster: Vec<LocalPlayer>,
+        config: MatchConfig,
+    },
+    Register {
+        room: String,
+        key: Token,
+    },
+    Registered {
+        key: Token,
+    },
+    Find {
+        room: String,
+        key: Token,
+        relay_only: bool,
+    },
+    Offer {
+        key: Token,
+        ticket: Token,
+        peer: Option<SocketAddr>,
+    },
+    Denied {
+        key: Token,
+        reason: String,
+    },
+    Unregister {
+        key: Token,
+    },
+    Direct {
+        ticket: Token,
+        message: Message,
+    },
+    Relay {
+        ticket: Token,
+        message: Message,
+    },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Message {
+    Probe,
+    ProbeAck,
+    Join,
+    Challenge(Token),
+    Accept {
+        challenge: Token,
+        players: Vec<LocalPlayer>,
+        expected: Option<MatchConfig>,
+    },
+    Lobby {
+        slot: u8,
+        roster: Vec<LocalPlayer>,
+        config: MatchConfig,
+    },
+    SnapshotChunk {
+        id: u32,
+        slot: u8,
+        tick: u64,
+        index: u16,
+        count: u16,
+        data: Vec<u8>,
+    },
+    ChunkAck {
+        id: u32,
+        index: u16,
+    },
+    RequestSnapshot {
+        through: u64,
+    },
+    Progress {
+        through: u64,
+    },
+    Live {
+        tick: u64,
+    },
+    Inputs(Vec<InputFrame>),
+    Frame(AuthoritativeFrame),
+    Chat {
+        sequence: u32,
+        text: String,
+    },
+    ChatLine {
+        slot: u8,
+        sequence: u32,
+        text: String,
+    },
+    ChatAck {
+        sequence: u32,
+    },
+    Pause {
+        sequence: u32,
+        paused: bool,
+    },
+    PauseAck {
+        sequence: u32,
+    },
+    Leave,
+    Closed(String),
+}
+
+impl Packet {
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut bytes = HEADER.to_vec();
+        bytes.extend(postcard::to_allocvec(self).map_err(invalid)?);
+        if bytes.len() > DATAGRAM_LIMIT {
+            return Err(invalid("packet exceeds datagram limit"));
+        }
+        Ok(bytes)
+    }
+
+    pub fn decode(bytes: &[u8]) -> Option<Self> {
+        if bytes.len() > DATAGRAM_LIMIT {
+            return None;
+        }
+        let (packet, rest) = postcard::take_from_bytes(bytes.strip_prefix(HEADER)?).ok()?;
+        rest.is_empty().then_some(packet)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Route {
+    Direct,
+    Probing,
+    Relay,
+}
+
+pub struct Link {
+    pub ticket: Token,
+    pub peer: Option<SocketAddr>,
+    pub broker: Option<SocketAddr>,
+    pub last_seen: Instant,
+    opened: Instant,
+    direct_ack: Option<Instant>,
+    last_probe: Option<Instant>,
+}
+
+impl Link {
+    pub fn new(
+        ticket: Token,
+        peer: Option<SocketAddr>,
+        broker: Option<SocketAddr>,
+        now: Instant,
+    ) -> Self {
+        Self {
+            ticket,
+            peer,
+            broker,
+            last_seen: now,
+            opened: now,
+            direct_ack: None,
+            last_probe: None,
+        }
+    }
+
+    pub fn route(&self, now: Instant) -> Route {
+        if self.broker.is_none()
+            || self
+                .direct_ack
+                .is_some_and(|at| now.saturating_duration_since(at) < DIRECT_TIMEOUT)
+        {
+            Route::Direct
+        } else if self.peer.is_some() && now.saturating_duration_since(self.opened) < DIRECT_TRIAL {
+            Route::Probing
+        } else {
+            Route::Relay
+        }
+    }
+
+    pub fn accepts(&self, from: SocketAddr, relay: bool) -> bool {
+        if relay {
+            self.broker == Some(from)
+        } else {
+            self.peer == Some(from)
+        }
+    }
+
+    pub fn observe(&mut self, now: Instant, message: &Message, relay: bool) {
+        self.last_seen = now;
+        if !relay && matches!(message, Message::ProbeAck) {
+            self.direct_ack = Some(now);
+        }
+    }
+
+    pub fn probe(&mut self, now: Instant) -> Option<(SocketAddr, Packet)> {
+        let peer = self.peer?;
+        self.broker?;
+        let delay = if self.route(now) == Route::Probing {
+            RETRY
+        } else {
+            KEEPALIVE
+        };
+        if self
+            .last_probe
+            .is_some_and(|at| now.saturating_duration_since(at) < delay)
+        {
+            return None;
+        }
+        self.last_probe = Some(now);
+        Some((
+            peer,
+            Packet::Direct {
+                ticket: self.ticket,
+                message: Message::Probe,
+            },
+        ))
+    }
+
+    pub fn packet(&self, now: Instant, message: Message) -> (SocketAddr, Packet) {
+        let ticket = self.ticket;
+        if let Some(broker) = self.broker.filter(|_| self.route(now) == Route::Relay) {
+            (broker, Packet::Relay { ticket, message })
+        } else {
+            (
+                self.peer.expect("direct endpoint"),
+                Packet::Direct { ticket, message },
+            )
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn send(socket: &std::net::UdpSocket, addr: SocketAddr, packet: &Packet) -> io::Result<()> {
+    let bytes = packet.encode()?;
+    match socket.send_to(&bytes, addr) {
+        Ok(_) => Ok(()),
+        Err(e)
+            if matches!(
+                e.kind(),
+                io::ErrorKind::WouldBlock
+                    | io::ErrorKind::ConnectionRefused
+                    | io::ErrorKind::ConnectionReset
+                    | io::ErrorKind::NetworkUnreachable
+                    | io::ErrorKind::HostUnreachable
+            ) =>
+        {
+            Ok(())
+        }
+        Err(e) => Err(e),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn receive(
+    socket: &std::net::UdpSocket,
+    bytes: &mut [u8; DATAGRAM_LIMIT + 1],
+) -> io::Result<Option<(usize, SocketAddr)>> {
+    match socket.recv_from(bytes) {
+        Ok(packet) => Ok(Some(packet)),
+        Err(e)
+            if matches!(
+                e.kind(),
+                io::ErrorKind::WouldBlock
+                    | io::ErrorKind::Interrupted
+                    | io::ErrorKind::ConnectionReset
+                    | io::ErrorKind::ConnectionRefused
+            ) =>
+        {
+            Ok(None)
+        }
+        Err(e) if e.raw_os_error() == Some(10040) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
