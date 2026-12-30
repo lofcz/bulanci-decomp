@@ -1,29 +1,18 @@
-//! Unit tests for the bitmap font module.
-//!
-//! These exercise the pure-Rust parts only — JSON parsing, CP-1250
-//! mapping, glyph-advance measurement, atlas size dispatch. Anything
-//! that needs a live macroquad GPU context (texture upload, draw calls)
-//! lives in the integration tier and is skipped here.
-
 use super::*;
 
-const MEDIUM_JSON: &str =
-    include_str!("../../assets/fonts/bitmap/font_medium.json");
-const SMALL_JSON: &str =
-    include_str!("../../assets/fonts/bitmap/font_small.json");
-const LARGE_JSON: &str =
-    include_str!("../../assets/fonts/bitmap/font_large.json");
+const SMALL_JSON: &str = include_str!("../../assets/fonts/bitmap/font_small.json");
+const MEDIUM_JSON: &str = include_str!("../../assets/fonts/bitmap/font_medium.json");
+const LARGE_JSON: &str = include_str!("../../assets/fonts/bitmap/font_large.json");
+const SMALL_PNG: &[u8] = include_bytes!("../../assets/fonts/bitmap/font_small.png");
+const MEDIUM_PNG: &[u8] = include_bytes!("../../assets/fonts/bitmap/font_medium.png");
+const LARGE_PNG: &[u8] = include_bytes!("../../assets/fonts/bitmap/font_large.png");
 
 #[test]
 fn parses_medium_font_metrics_matches_unpacker_output() {
     let (default_w, line_h, glyphs) = parse_metrics(MEDIUM_JSON).unwrap();
-    // From `_save_font`'s parse of resource 0x100af:
-    //   defaultWidth = 15, lineHeight = 13.
     assert_eq!(default_w, 15);
     assert_eq!(line_h, 13);
 
-    // ASCII 'A' must be present and consistent with the
-    // hand-inspected JSON values.
     let a = &glyphs[b'A' as usize];
     assert_eq!(a.offset_x, 153);
     assert_eq!(a.width, 6);
@@ -41,8 +30,6 @@ fn parses_small_and_large_font_dimensions() {
 
 #[test]
 fn estimated_baseline_matches_cap_height_band() {
-    // For the medium atlas, capital A has offset_y = 3 and height = 11,
-    // so the baseline lands at row 11 from the cell top.
     let (_, _, glyphs) = parse_metrics(MEDIUM_JSON).unwrap();
     assert_eq!(estimate_baseline(&glyphs), 11.0);
 }
@@ -56,13 +43,26 @@ fn cp1250_ascii_is_identity() {
 
 #[test]
 fn cp1250_czech_diacritics_round_trip() {
-    // Hand-picked subset of common Czech letters used in the poems.
     let cases = [
-        ('á', 0xE1u8), ('č', 0xE8), ('ď', 0xEF), ('é', 0xE9),
-        ('ě', 0xEC), ('í', 0xED), ('ň', 0xF2), ('ó', 0xF3),
-        ('ř', 0xF8), ('š', 0x9A), ('ť', 0x9D), ('ú', 0xFA),
-        ('ů', 0xF9), ('ý', 0xFD), ('ž', 0x9E),
-        ('Á', 0xC1), ('Č', 0xC8), ('Ě', 0xCC), ('Š', 0x8A),
+        ('á', 0xE1u8),
+        ('č', 0xE8),
+        ('ď', 0xEF),
+        ('é', 0xE9),
+        ('ě', 0xEC),
+        ('í', 0xED),
+        ('ň', 0xF2),
+        ('ó', 0xF3),
+        ('ř', 0xF8),
+        ('š', 0x9A),
+        ('ť', 0x9D),
+        ('ú', 0xFA),
+        ('ů', 0xF9),
+        ('ý', 0xFD),
+        ('ž', 0x9E),
+        ('Á', 0xC1),
+        ('Č', 0xC8),
+        ('Ě', 0xCC),
+        ('Š', 0x8A),
         ('Ž', 0x8E),
     ];
     for (ch, expected) in cases {
@@ -76,71 +76,69 @@ fn cp1250_czech_diacritics_round_trip() {
 
 #[test]
 fn cp1250_unmappable_falls_back_to_question_mark() {
-    // Japanese hiragana — definitely not in CP-1250.
     assert_eq!(utf32_to_cp1250('あ' as u32), b'?');
-    // Astral plane emoji
     assert_eq!(utf32_to_cp1250(0x1F600), b'?');
 }
 
-/// `char_advance` must match `CDSFont::GetCharWidth @ 0x00437330`:
-/// glyphs with a non-zero `width` advance by that width; glyphs with
-/// `width == 0` advance by `defaultWidth >> 2`. This is the original
-/// engine's trick for sizing the literal space character (whose
-/// `width` is 0 in every atlas).
 #[test]
-fn measure_uses_default_width_div4_for_missing_glyphs() {
-    // Build a synthetic font shape that calls into `char_advance`
-    // through the same measure() path the renderer uses.
-    fn synth(default_w: u32, set_widths: &[(u8, u8)]) -> ([GlyphMetric; 256], u32) {
-        let mut glyphs = [GlyphMetric::default(); 256];
-        for &(b, w) in set_widths {
-            glyphs[b as usize] = GlyphMetric {
-                offset_x: 0,
-                width: w,
-                offset_y: 0,
-                height: 13,
-            };
-        }
-        (glyphs, default_w)
+fn pen_advances_match_glyphs_spaces_and_character_gaps() {
+    for (png, metrics, space) in [
+        (SMALL_PNG, SMALL_JSON, 2),
+        (MEDIUM_PNG, MEDIUM_JSON, 3),
+        (LARGE_PNG, LARGE_JSON, 4),
+    ] {
+        let font = load_bitmap_font_from_bytes(png, metrics.as_bytes()).unwrap();
+        assert_eq!(font.measure("", 1), 0.);
+        assert_eq!(font.measure(" ", 0), space as f32);
+        assert_eq!(font.advances()[b' ' as usize], space);
     }
+    let font = load_bitmap_font_from_bytes(MEDIUM_PNG, MEDIUM_JSON.as_bytes()).unwrap();
+    assert_eq!(font.measure("AB", 0), 11.);
+    assert_eq!(font.measure("A B", 1), 17.);
+    assert_eq!(font.measure("řč", 2), 13.);
+}
 
-    let (glyphs, default_w) = synth(15, &[(b'A', 6), (b'B', 8)]);
-
-    fn measure_with(
-        text: &str,
-        char_spacing: i32,
-        glyphs: &[GlyphMetric; 256],
-        default_width: u32,
-    ) -> f32 {
-        let mut x: i32 = 0;
-        for ch in text.chars() {
-            let b = utf32_to_cp1250(ch as u32);
-            let w = glyphs[b as usize].width;
-            let advance = if w != 0 {
-                w as i32
-            } else {
-                (default_width as i32) >> 2
-            };
-            x += advance + char_spacing;
-        }
-        x.max(0) as f32
+#[test]
+fn button_font_preserves_separate_ink_shades_and_color_key() {
+    let font = load_bitmap_font_from_bytes(LARGE_PNG, LARGE_JSON.as_bytes()).unwrap();
+    let mut shades = std::collections::BTreeSet::new();
+    for pixel in font.atlas.0.rgba.chunks_exact(4) {
+        assert_eq!(pixel[0], pixel[1]);
+        assert_eq!(pixel[1], pixel[2]);
+        assert_eq!(pixel[3], if pixel[0] == 0 { 0 } else { 255 });
+        shades.insert(pixel[0] as u16 * 206 / 255);
     }
+    assert_eq!(shades, [0, 148, 173, 206].into());
+}
 
-    // Two known-width glyphs: 6 + 8 = 14 px, no spacing.
-    assert_eq!(measure_with("AB", 0, &glyphs, default_w), 14.0);
-    // 'C' is unmapped (width 0) so it advances `default_width / 4 = 15 / 4 = 3` px.
-    assert_eq!(measure_with("ABC", 0, &glyphs, default_w), 14.0 + 3.0);
-    // The literal space (' ', 0x20) also goes through the width-0
-    // path, so "A B" is 6 + 3 + 6 = 15 px.
-    let (g, _) = synth(15, &[(b'A', 6)]);
-    assert_eq!(measure_with("A A", 0, &g, default_w), 6.0 + 3.0 + 6.0);
-    // char_spacing adds one per glyph.
-    assert_eq!(measure_with("AB", 1, &glyphs, default_w), 16.0);
-    assert_eq!(measure_with("", 1, &glyphs, default_w), 0.0);
-
-    // Small / medium / large defaults map to 2 / 3 / 4 px advance
-    // for missing glyphs respectively.
-    assert_eq!(9 >> 2, 2);
-    assert_eq!(15 >> 2, 3);
-    assert_eq!(19 >> 2, 4);
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn button_font_shades_match_menu_controls_at_each_opacity() -> anyhow::Result<()> {
+    let mut renderer = futures_lite::future::block_on(crate::gpu::Renderer::new(None))?;
+    let font = load_bitmap_font_from_bytes(LARGE_PNG, LARGE_JSON.as_bytes())?;
+    let mut canvas = Canvas::new();
+    canvas.draw_rectangle(0, 0, 32, 64, Color::new(24, 24, 24, 255));
+    let styles = [
+        (48, [58, 52, 47]),
+        (133, [118, 101, 88]),
+        (144, [126, 108, 94]),
+        (255, [206, 173, 148]),
+    ];
+    for (line, (alpha, _)) in styles.iter().enumerate() {
+        let tint = Color::new(206, 206, 206, *alpha);
+        font.draw_cell_top(&mut canvas, "Hru", 0., (line * 16) as f32, tint, 2);
+    }
+    renderer.draw(&canvas)?;
+    let pixels = renderer.capture()?;
+    let rgb565 = |v: u8| [v & 248, v & 252, v & 248];
+    for (line, (_, levels)) in styles.iter().enumerate() {
+        let top = line as u32 * 16;
+        for ((x, y), level) in [(0, 4), (7, 5), (11, 6)].into_iter().zip(levels) {
+            let [r, g, b, _] = pixels[(x, top + y)].0;
+            assert_eq!([r & 248, g & 252, b & 248], rgb565(*level));
+        }
+        assert_eq!(pixels[(0, top)].0, [24, 24, 24, 255]);
+    }
+    Ok(())
 }

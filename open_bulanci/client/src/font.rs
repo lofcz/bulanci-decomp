@@ -118,18 +118,18 @@ fn estimate_baseline(glyphs: &[GlyphMetric; 256]) -> f32 {
 }
 
 fn atlas_png_to_texture(bytes: &[u8]) -> anyhow::Result<Texture> {
+    const TEXT: u16 = 206;
+    const MIDTONE: u16 = 173;
+    const SHADE: u16 = 148;
     let decoded = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)?.to_rgba8();
     let (w, h) = decoded.dimensions();
     let mut rgba = decoded.into_raw();
     for px in rgba.chunks_exact_mut(4) {
-        let luma = px[0].max(px[1]).max(px[2]);
-        if luma == 0 {
-            px[3] = 0;
-        } else {
-            px[0] = 255;
-            px[1] = 255;
-            px[2] = 255;
-            px[3] = luma;
+        match px[..3] {
+            [0, 0, 0] => px[3] = 0,
+            [204, 204, 204] => px[..3].fill((MIDTONE * 255).div_ceil(TEXT) as u8),
+            [173, 173, 173] => px[..3].fill((SHADE * 255).div_ceil(TEXT) as u8),
+            _ => {}
         }
     }
     Texture::from_rgba(w, h, rgba)
@@ -152,7 +152,7 @@ pub fn load_bitmap_font_from_bytes(
     })
 }
 
-#[allow(dead_code)] // `line_height` / `ascent` are part of the public
+#[allow(dead_code)]
 pub trait FontProvider {
     fn measure(&self, text: &str, size_px: u16, char_spacing: i32) -> f32;
     fn line_height(&self, size_px: u16) -> f32;
