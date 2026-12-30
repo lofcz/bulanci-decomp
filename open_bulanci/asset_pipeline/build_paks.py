@@ -227,6 +227,8 @@ def compile_pak(pak_dir: Path, pak_id: str, kind: str, order: int, luau: _LuauCo
             continue
         if fp.suffix.lower() in _LUAU_EXTS:
             data = luau.compile(fp)
+        elif fp.suffix.lower() == ".json":
+            data = fp.read_bytes().replace(b"\r\n", b"\n")
         else:
             data = fp.read_bytes()
         h = _resolve_hash(rel, file_map)
