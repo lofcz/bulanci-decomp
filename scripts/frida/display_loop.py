@@ -1,6 +1,7 @@
 """Compare the retail and standalone VC8 frame loops on a private Xvfb desktop.
 
-Run python scripts/frida/display_loop.py after python scripts/build_game.py.
+Run python scripts/frida/display_loop.py after building 1.80, or set
+BULANCI_RELEASE=1.82 to compare the 1.82 link and reference.
 The default test follows the menu and cursor. Add --training to start a local
 training round and play through movement and shooting with DirectInput.
 Both programs run with a common clock, input sequence and desktop. Captures
@@ -45,9 +46,23 @@ TRAINING_SITES = {
 }
 
 
+def parse_build_args(parser, scene=None):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import release
+
+    parser.add_argument("--native", type=Path, default=ROOT / ("build/native" + release.SUFFIX) / "bulanci.exe")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    if args.output is None:
+        name = scene or ("training" if args.training else "display")
+        args.output = ROOT / "build/verify" / (name + release.SUFFIX)
+    return args
+
+
 def addresses(native, linker_map, training=False, extra_sites=None, named_sites=None):
     from eh.funcinfo import PEReader
     import match_leaf as leaf
+    import release
 
     manifest = ROOT / "config/bulanci/matches.jsonl"
     rows = {int(row["va"], 16): row for row in map(json.loads, manifest.read_text().splitlines())}
@@ -66,6 +81,7 @@ def addresses(native, linker_map, training=False, extra_sites=None, named_sites=
             raise ValueError(f"duplicate probe site {key}")
         reference[key] = va
         symbols[key] = symbol
+    reference = {key: release.address(va) for key, va in reference.items()}
     table = linker_map.read_text(encoding="latin1")
     pe_header, = struct.unpack_from("<I", native, 60)
     timestamp, = struct.unpack_from("<I", native, pe_header + 8)
@@ -178,6 +194,8 @@ def timeline(work):
     clock = None
     rows = json.loads((work / "trace.json").read_text())
     for row in rows:
+        if "sha256" in row and not ((row["pending"] or row["dirty"]) and row["presented"]):
+            raise ValueError(f"frame {row['frame']} has no corresponding redraw")
         if row.get("event") == "world":
             clock = {key: row[key] for key in ("tick", "body", "renders", "locks")}
         if clock:
@@ -251,22 +269,18 @@ def main():
         run_process(Path.cwd())
         return
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--native", type=Path, default=ROOT / "build/native/bulanci.exe")
-    parser.add_argument("--output", type=Path)
     parser.add_argument("--training", action="store_true", help="play an offline training round")
-    args = parser.parse_args()
-    sys.path.insert(0, str(ROOT / "scripts"))
+    args = parse_build_args(parser)
     native = args.native.read_bytes()
     sites = addresses(native, args.native.with_suffix(".map"), args.training)
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))
-    output = args.output or ROOT / "build/verify" / ("training" if args.training else "display")
     options = {"training": args.training, "interval": 16}
     if args.training:
         options["frames"] = 144
     else:
         positions = [[step * 25, step * 13] for step in range(1, 24)]
         options.update(frames=len(positions) + 1, positions=positions)
-    run_pair(native, sites, runtime, output, options)
+    run_pair(native, sites, runtime, args.output, options)
 
 
 def run_pair(native, sites, runtime, output, options, probe=None, *, packs=()):

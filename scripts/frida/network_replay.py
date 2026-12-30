@@ -7,7 +7,6 @@ The host runs locally. No socket, DirectPlay session or external peer is needed.
 import argparse
 import os
 from pathlib import Path
-import sys
 
 import display_loop as display
 
@@ -75,10 +74,7 @@ def verify_packets(rows, directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--native", type=Path, default=display.ROOT / "build/native/bulanci.exe")
-    parser.add_argument("--output", type=Path, default=display.ROOT / "build/verify/network")
-    args = parser.parse_args()
-    sys.path.insert(0, str(display.ROOT / "scripts"))
+    args = display.parse_build_args(parser, "network")
     native = args.native.read_bytes()
     sites = display.addresses(native, args.native.with_suffix(".map"), True, SITES)
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))

@@ -223,6 +223,7 @@ def linked_game(path, output, runtime):
     import display_loop
     import match_leaf as leaf
     import native_registration
+    import release
     from eh.funcinfo import PEReader
 
     image = path.read_bytes()
@@ -234,7 +235,7 @@ def linked_game(path, output, runtime):
     obj = leaf.compile_unit(ROOT / "src/bulanci/CBulanek.cpp")
     # Relocate the same freshly compiled methods to both executable layouts.
     for marker in METHODS["CBulanek"]:
-        va = int(marker, 16)
+        va = release.address(int(marker, 16))
         row = rows[va]
         name = row["symbol"]
         _, reference = leaf.function(obj, va, name, row["bindings"])
@@ -267,7 +268,8 @@ def main():
 
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))
     if args.native:
-        linked_game(args.native, args.frames or ROOT / "build/verify/movement", runtime)
+        import release
+        linked_game(args.native, args.frames or ROOT / ("build/verify/movement" + release.SUFFIX), runtime)
         return
     if args.display:
         drive(args.display, runtime, args.frames)

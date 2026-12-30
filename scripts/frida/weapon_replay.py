@@ -10,7 +10,6 @@ import argparse
 import os
 from pathlib import Path
 import struct
-import sys
 
 import display_loop as display
 
@@ -208,11 +207,8 @@ def verify_overlap(remote, contact):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--native", type=Path, default=display.ROOT / "build/native/bulanci.exe")
     parser.add_argument("--blast", action="store_true", help="compare contact and remote mine blasts")
-    parser.add_argument("--output", type=Path, default=display.ROOT / "build/verify/weapons")
-    args = parser.parse_args()
-    sys.path.insert(0, str(display.ROOT / "scripts"))
+    args = display.parse_build_args(parser, "weapons")
     native = args.native.read_bytes()
     sites = display.addresses(native, args.native.with_suffix(".map"), True,
                               SITES | BLAST_SITES if args.blast else SITES)

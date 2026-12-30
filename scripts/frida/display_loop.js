@@ -142,6 +142,8 @@ Interceptor.attach(at("unlock"), {
         if (!buffer || !buffer.equals(this.context.ecx)) throw Error("unlock of a different backbuffer");
         if (!this.returnAddress.equals(at("render").add(0x10a)) || frames >= config.frames) return;
         const app = buffer.sub(0x7c);
+        const pending = rects(app.add(0x254)), dirty = rects(app.add(0x264));
+        if (!pending.length && !dirty.length) return;
         if (training) {
             if (!training.ready()) return;
         } else {
@@ -156,7 +158,7 @@ Interceptor.attach(at("unlock"), {
             pixels: buffer.add(32).readPointer().readByteArray(960000),
             state: {frame: frames + 1, tick, body, renders, locks, x: app.add(0xcc).readS32(),
                     y: app.add(0xd0).readS32(), cursor: [app.add(0xf0).readS32(), app.add(0xf4).readS32()],
-                    pending: rects(app.add(0x254)), dirty: rects(app.add(0x264))}
+                    pending, dirty}
         };
     },
     onLeave(result) {
@@ -171,6 +173,7 @@ Interceptor.attach(at("unlock"), {
 Interceptor.attach(at("blitResult"), {
     onEnter(args) {
         if (!capture || !this.returnAddress.equals(at("flush").add(0x80))) return;
+        if (capture.state.renders !== renders) throw Error("capture outlived its render");
         if (args[0].toInt32() < 0 || buffer) throw Error("windowed Blt failed");
         frames++;
         capture.state.presented = rects(this.context.ecx.add(0x254));

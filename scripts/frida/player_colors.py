@@ -4,7 +4,6 @@ import argparse
 import os
 from pathlib import Path
 import struct
-import sys
 
 import display_loop
 
@@ -78,10 +77,7 @@ def verify(work, base, tints):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--native", type=Path, default=ROOT / "build/native/bulanci.exe")
-    parser.add_argument("--output", type=Path, default=ROOT / "build/verify/player-colors")
-    args = parser.parse_args()
-    sys.path.insert(0, str(ROOT / "scripts"))
+    args = display_loop.parse_build_args(parser, "player-colors")
     import match_leaf as leaf
     from eh.funcinfo import PEReader
     original = PEReader(leaf.reference_image())

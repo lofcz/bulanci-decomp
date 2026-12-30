@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import sys
 
 import display_loop
 import map_catalog
@@ -60,14 +59,11 @@ def verify_previews(rows, levels):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--native", type=Path, default=ROOT / "build/native/bulanci.exe")
-    parser.add_argument("--output", type=Path, default=ROOT / "build/verify/map-previews")
     parser.add_argument("--batch-size", type=int, default=128)
-    args = parser.parse_args()
+    args = display_loop.parse_build_args(parser, "map-previews")
     files = map_catalog.map_files(args.directory)
     if not files:
         parser.error("no EAP files found")
-    sys.path.insert(0, str(ROOT / "scripts"))
     native = args.native.read_bytes()
     sites = display_loop.addresses(native, args.native.with_suffix(".map"), True, SITES)
     runtime = Path(os.environ.get("BULANCI_FRIDA_HOME", Path.home() / ".local/share/bulanci-frida"))
