@@ -367,6 +367,27 @@ fn export#0 @ 0x0:
         self.assertIn("locals[255] = readArgument(args, 0)", output)
         self.assertIn("return locals[255]", output)
 
+    def test_short_calls_check_argument_slots_at_the_point_of_use(self):
+        body = bytes([
+            0, 18, 3, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0,
+            17, 14, 29, 0, 0, 0, 0,
+            17, 14, 29, 0, 0, 0, 1, 3, 1,
+            1, 12, 1, 0, 42, 0, 0, 0, 17, 3, 1,
+        ])
+        for exports in [(0,), (0, 29), (*([0] * 11), 29)]:
+            with self.subTest(exports=exports):
+                output = compiler.transpile_resource(resource(body, *exports))
+                self.assertIn("writeArgument(args, 0, 42)", output)
+                self.assertIn("return readArgument(args, 0)", output)
+        output = compiler.transpile_asm("""
+fn export#0 @ 0x0:
+    @0x1 Return(Call(fn@0x10, GetLocalVar(0)))
+fn @ 0x10:
+    @0x11 Return(PlaySlotSound(GetLocalVar(0), IntConst(1)))
+""")
+        self.assertIn("local function playSound(sound)", output)
+        self.assertNotIn("readArgument", output)
+
     def test_signed_arithmetic_and_negative_literals(self):
         output = compiler.transpile_asm("""
 fn export#0 @ 0x0:

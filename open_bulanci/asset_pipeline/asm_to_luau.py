@@ -1881,14 +1881,23 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
 # Whole-module emission
 # --------------------------------------------------------------------------
 def _collect_call_arities(funcs):
-    arity = {}
+    exports = {fn.export_index: fn.start for fn in funcs if fn.is_export}
+    arities = {}
     for fn in funcs:
         for ins in fn.instrs:
             for node in expressions(ins.node):
-                if isinstance(node, Op) and node.name == "Call" and node.args and isinstance(node.args[0], FnRef):
-                    target = node.args[0].addr
-                    arity[target] = max(arity.get(target, 0), len(node.args) - 1)
-    return arity
+                if not isinstance(node, Op) or node.name != "Call" or not node.args:
+                    continue
+                target = node.args[0]
+                if isinstance(target, FnRef):
+                    address = target.addr
+                elif isinstance(target, Op) and target.name == "Export":
+                    address = exports.get(target.args[0].value)
+                else:
+                    continue
+                if address is not None:
+                    arities.setdefault(address, set()).add(len(node.args) - 1)
+    return arities
 
 
 def _max_local_index(func: Function) -> int:
@@ -1940,17 +1949,17 @@ def transpile_asm(text: str, kind=None) -> str:
         if fn.name in ignored:
             continue
         last_slot = _max_local_index(fn)
-        nparams = max(
-            last_slot - fn.var_count + 1,
-            arities.get(fn.start, 0),
-            len(fn.params),
-        )
+        referenced = last_slot - fn.var_count + 1
+        call_sizes = arities.get(fn.start, ())
+        nparams = max(referenced, max(call_sizes, default=0), len(fn.params))
         pnames = [fn.slot_names.get(fn.var_count + i, f"arg{i}") for i in range(nparams)]
         operations = {
             node.name for ins in fn.instrs for node in expressions(ins.node) if isinstance(node, Op)
         }
-        varargs = bool(operations & {"ArgCount", "GetArg"}) or (
-            nparams > 0 and fn.var_count + nparams >= LUAU_LOCAL_LIMIT
+        varargs = (
+            bool(operations & {"ArgCount", "GetArg"})
+            or any(size < referenced for size in call_sizes)
+            or (nparams > 0 and fn.var_count + nparams >= LUAU_LOCAL_LIMIT)
         )
         params = "..." if varargs else ", ".join(pnames)
         decls = []
