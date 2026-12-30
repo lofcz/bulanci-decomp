@@ -621,3 +621,39 @@ fn free_camera_before_the_first_feed_begins_at_the_arena_center() {
         assert!((390.0..410.).contains(&x) && (220.0..380.).contains(&y));
     }
 }
+
+#[test]
+fn decisive_objectives_interrupt_a_distant_kill_shot_but_leave_manual_cameras_alone() {
+    for event in [
+        ObjectiveEvent::Captured { player: 2 },
+        ObjectiveEvent::Planted { player: 2, site: 1 },
+        ObjectiveEvent::Defused { player: 2 },
+    ] {
+        let mut o = Observer::default();
+        let mut f = match_frame(4);
+        f.mode = if matches!(event, ObjectiveEvent::Captured { .. }) {
+            Mode::Ctf
+        } else {
+            Mode::Competitive
+        };
+        f.players[2].pos = Point::new(675, 450, 0);
+        f.players[1].hp = 0;
+        f.tick = HZ;
+        f.events.push(elimination(0, 1));
+        o.push(&f);
+        o.update(Duration::ZERO);
+        assert_eq!(subject(&o), Some(0));
+        f.tick += HZ / 2;
+        f.events = vec![Event::Objective(event), elimination(0, 3)];
+        o.push(&f);
+        o.update(Duration::from_millis(8));
+        assert_eq!(subject(&o), Some(2));
+        let [x, y] = o.camera().project(f.players[2].pos);
+        assert!((120.0..680.).contains(&x) && (100.0..460.).contains(&y));
+        o.director.focus(0);
+        f.tick += 1;
+        o.push(&f);
+        o.update(Duration::from_millis(8));
+        assert_eq!(subject(&o), Some(0));
+    }
+}

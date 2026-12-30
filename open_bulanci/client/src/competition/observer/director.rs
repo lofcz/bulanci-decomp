@@ -1,5 +1,7 @@
 use super::{Camera, Cue, Timeline};
-use bulanci_core::arena::{Actor, Frame, Mode, Point, Projectile, Weapon, HZ};
+use bulanci_core::arena::{
+    rules::ObjectiveEvent, Actor, Event, Frame, Mode, Point, Projectile, Weapon, HZ,
+};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::time::Duration;
 use winit::keyboard::KeyCode;
@@ -380,6 +382,28 @@ impl Director {
             }
         }
         let now = u64::from(frame.tick);
+        let decisive = timeline
+            .cues()
+            .iter()
+            .rev()
+            .take_while(|cue| cue.tick + u64::from(HZ) >= now)
+            .find(|cue| {
+                cue.tick <= now
+                    && (jump || cue.tick > u64::from(shot.start))
+                    && matches!(
+                        cue.event,
+                        Event::Objective(
+                            ObjectiveEvent::Captured { .. }
+                                | ObjectiveEvent::Planted { .. }
+                                | ObjectiveEvent::Defused { .. }
+                        )
+                    )
+                    && visible(frame, cue.subject).is_some_and(watchable)
+            });
+        if let Some(&cue) = decisive {
+            self.rig.shot = Shot::event(cue, frame.tick);
+            return;
+        }
         if !jump && actor.is_some() && age < MIN_SHOT {
             let recent_hit = || {
                 timeline
@@ -428,7 +452,15 @@ impl Director {
             let scale = 520. * seconds / dx.hypot(dy).max(1.);
             self.shift(dx * scale, dy * scale);
         }
+        let prior = self.rig.shot;
         self.cut(frame, timeline, jump);
+        let shot = self.rig.shot;
+        let cut = self.rig.view == View::Auto
+            && (shot.subject != prior.subject || shot.other != prior.other)
+            && shot.actor(frame).is_some_and(|actor| {
+                let [x, y] = self.rig.camera.project(actor.pos + EYE);
+                !(100.0..700.).contains(&x) || !(90.0..460.).contains(&y)
+            });
         let mut target = self.rig.target(frame);
         let projectile = self.acquire(frame);
         if let Some(projectile) = projectile {
@@ -440,7 +472,12 @@ impl Director {
         let map = frame.map();
         target.center[0] = target.center[0].clamp(0., map.width as f32);
         target.center[1] = target.center[1].clamp(0., map.height as f32);
-        transition(&mut self.rig.camera, target, jump, seconds);
+        transition(
+            &mut self.rig.camera,
+            target,
+            jump || (cut && projectile.is_none()),
+            seconds,
+        );
         if let Some(p) = projectile {
             keep_in_view(&mut self.rig.camera, frame, p.pos, None);
         } else if matches!(self.rig.view, View::Auto | View::Follow | View::Macro) {
