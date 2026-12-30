@@ -1,0 +1,26 @@
+body = load("cushion.glb") | decimate(faces=8900) | smooth(75) | unwrap(angle=28, margin=0.005)
+group("Root/Waist", ["body"], pivot=(0,0.04,0.23))
+
+buttonL = cyl(0.043,0.019,segs=24) | bevel(all,0.003,segs=1) | unwrap() | rot(43,0,0) | move(0.205,-0.034,0.925) | mat("Ivory", color=(0.96,0.92,0.82))
+holeL = cyl(0.008,0.003,segs=8,at=[(-0.013,0,0.011),(0.013,0,0.011)]) | unwrap() | rot(43,0,0) | move(0.205,-0.034,0.925) | mat("Thread", color=(0.25,0.21,0.15))
+
+soleL = sphere(1,segs=16,rings=8) | scale(0.116,0.115,0.039) | rot(0,8,0) | move(0.321,0.009,0.057) | smooth(80) | unwrap() | mat("Cloth", color=(0.8,0.78,0.74))
+group("Root/Waist/LeftFoot", ["soleL"], pivot=(0.286,0.03,0.118))
+
+palmL = sphere(0.104,segs=20,rings=10) | scale(0.9,0.82,1) | rot(16,14,-8) | move(0.278,-0.182,0.218) | smooth(80) | unwrap() | mat("Glove",color=(0.97,0.965,0.98))
+thumbL = sphere(0.045,segs=12,rings=8) | scale(0.95,1.25,1.17) | rot(0,-18,0) | move(0.219,-0.222,0.239) | smooth(80) | unwrap() | mat("Glove",color=(0.97,0.965,0.98))
+cuffL = cyl(0.091,0.079,axis=y,segs=16) | bevel(all,0.007,segs=1) | smooth(35) | unwrap() | rot(-25,0,8) | move(0.298,-0.13,0.266) | mat("Cuff",color=(0.68,0.65,0.7))
+group("Root/Waist/LeftHand", ["palmL","thumbL","cuffL"], pivot=(0.278,-0.15,0.24))
+
+buttonR = cyl(0.043,0.019,segs=24) | bevel(all,0.003,segs=1) | unwrap() | rot(43,0,0) | move(-0.205,-0.034,0.925) | mat("Ivory", color=(0.96,0.92,0.82))
+holeR = cyl(0.008,0.003,segs=8,at=[(-0.013,0,0.011),(0.013,0,0.011)]) | unwrap() | rot(43,0,0) | move(-0.205,-0.034,0.925) | mat("Thread", color=(0.25,0.21,0.15))
+
+soleR = sphere(1,segs=16,rings=8) | scale(0.116,0.115,0.039) | rot(0,-8,0) | move(-0.321,0.009,0.057) | smooth(80) | unwrap() | mat("Cloth", color=(0.8,0.78,0.74))
+group("Root/Waist/RightFoot", ["soleR"], pivot=(-0.286,0.03,0.118))
+
+palmR = sphere(0.104,segs=20,rings=10) | scale(0.9,0.82,1) | rot(16,-14,8) | move(-0.278,-0.182,0.218) | smooth(80) | unwrap() | mat("Glove",color=(0.97,0.965,0.98))
+thumbR = sphere(0.045,segs=12,rings=8) | scale(0.95,1.25,1.17) | rot(0,18,0) | move(-0.219,-0.222,0.239) | smooth(80) | unwrap() | mat("Glove",color=(0.97,0.965,0.98))
+cuffR = cyl(0.091,0.079,axis=y,segs=16) | bevel(all,0.007,segs=1) | smooth(35) | unwrap() | rot(-25,0,-8) | move(-0.298,-0.13,0.266) | mat("Cuff",color=(0.68,0.65,0.7))
+group("Root/Waist/RightHand", ["palmR","thumbR","cuffR"], pivot=(-0.278,-0.15,0.24))
+
+group("Root/Waist/Brow", ["buttonL","buttonR","holeL","holeR"], pivot=(0,0.03,0.52))

@@ -1,0 +1,79 @@
+import json
+from pathlib import Path
+import unittest
+
+import numpy as np
+from PIL import Image
+
+from bake import ART, SOCKET
+from geometry import read
+from raster import render
+from rig import world
+from sprites import CELL, PASSES, actor_frame, bake, camera, load, project
+
+
+class Studio(unittest.TestCase):
+    def test_skin_hierarchy_and_uvs(self):
+        for path in (ART / "models").glob("*.glb"):
+            with self.subTest(path=path):
+                glb = load(path)
+                self.assertTrue(glb.animations)
+                skin = glb.skins[0]
+                frames, _ = world(glb)
+                inverse = read(glb, skin.inverseBindMatrices).reshape(-1, 4, 4).transpose(0, 2, 1)
+                for matrix in frames[skin.joints] @ inverse:
+                    np.testing.assert_allclose(matrix, np.eye(4), atol=1e-6)
+                for part in glb.meshes[0].primitives:
+                    attr = part.attributes
+                    position = read(glb, attr.POSITION)
+                    uv = read(glb, attr.TEXCOORD_0)
+                    weight = read(glb, attr.WEIGHTS_0)
+                    ids = read(glb, attr.JOINTS_0)
+                    self.assertLess(read(glb, part.indices).max(), len(position))
+                    self.assertEqual(len(position), len(uv))
+                    self.assertTrue(np.all((uv >= 0) & (uv <= 1)))
+                    self.assertTrue(np.all(ids < len(skin.joints)))
+                    self.assertTrue(np.all(weight >= 0))
+                    self.assertTrue(np.all(ids[weight == 0] == 0))
+                    np.testing.assert_allclose(weight.sum(axis=1), 1.0, atol=1e-6)
+
+    def test_all_angles_are_in_bounds(self):
+        layout = json.loads((ART / "atlas.json").read_text())
+        for name in ("actors", "gear", "weapons", "payload"):
+            layers = [np.asarray(Image.open(ART / f"{name}{suffix}.png")) for suffix in PASSES]
+            height = CELL * len(layout[name])
+            width = CELL * len(layout["views"])
+            for layer in layers:
+                self.assertEqual(layer.shape, (height, width, 4))
+                np.testing.assert_array_equal(layer[:, :, 3], layers[0][:, :, 3])
+            cells = layers[0][:, :, 3].reshape(-1, CELL, 8, CELL)
+            self.assertTrue(cells.max(axis=(1, 3)).all())
+            self.assertFalse(cells[:, [0, -1]].any())
+            self.assertFalse(cells[:, :, :, [0, -1]].any())
+            active = layers[0][:, :, 3] > 0
+            normals = layers[1][active, :3] / 127.5 - 1
+            np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1, atol=0.007)
+            np.testing.assert_array_equal(layers[2][:, :, 1:3], layers[3][:, :, :2])
+
+    def test_walk_socket_and_render_match(self):
+        layout = json.loads((ART / "atlas.json").read_text())
+        model = load(ART / "models/pillow.glb")
+        pose = actor_frame(model, "Walk", 1)
+        for heading, expected in enumerate(layout["right_hand"][1]):
+            actual = project(pose.anchors["RightHand"] + SOCKET, camera(heading))
+            np.testing.assert_array_equal(actual[:2].round().astype(int), expected)
+        for suffix, actual in zip(PASSES, bake(pose, 2)):
+            saved = np.asarray(Image.open(ART / f"actors{suffix}.png"))
+            np.testing.assert_allclose(saved[CELL:2*CELL, 2*CELL:3*CELL], actual, atol=1)
+
+    def test_raster_clips_fields_and_keeps_nearest(self):
+        points = np.array([[-1, -1, 0], [10, 0, 0], [0, 10, 0]])
+        points = np.concatenate((points, points + [0, 0, 1]))
+        triangles = np.array([[3, 4, 5], [0, 1, 2]])
+        depth, output = render((4, 4), points, triangles, points[:, 2:])
+        np.testing.assert_array_equal(depth, 1)
+        np.testing.assert_array_equal(output, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
