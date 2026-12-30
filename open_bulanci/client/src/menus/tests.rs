@@ -313,12 +313,11 @@ fn rules_keep_each_input_until_accepting_only_the_selected_mode() {
     replace_text(&mut menu, "1246");
     assert_eq!(menu.settings.mode, Mode::Time);
     assert_eq!(menu.settings.limits, initial);
-    assert!(matches!(
-        press(&mut menu, Enter),
-        Some(MenuAction::ApplySettings)
-    ));
-    assert_eq!(menu.settings.mode, Mode::Kills);
-    assert_eq!(menu.settings.limits, [124, initial[1], initial[2]]);
+    assert!(press(&mut menu, Enter).is_none());
+    assert_eq!(menu.selected_round().mode, Mode::Kills);
+    assert_eq!(menu.selected_round().limits, [124, initial[1], initial[2]]);
+    assert_eq!(menu.settings.mode, Mode::Time);
+    assert_eq!(menu.settings.limits, initial);
     assert_eq!(menu.focus, Some(Target::Rules));
     press(&mut menu, Enter);
     assert_eq!(menu.page(), Some(Page::Rules));
@@ -327,6 +326,80 @@ fn rules_keep_each_input_until_accepting_only_the_selected_mode() {
         click(&mut menu, 310, 523),
         Some(MenuAction::StartLocal(_))
     ));
+    assert_eq!(menu.settings.mode, Mode::Kills);
+    assert_eq!(menu.settings.limits, [124, initial[1], initial[2]]);
+}
+
+#[test]
+fn local_level_and_rule_changes_wait_for_start_even_when_other_options_are_saved() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("setup/create/2/2/lan");
+    let initial = menu.settings.clone();
+    press(&mut menu, End);
+    let chosen = menu.selected_round().level;
+    assert_ne!(chosen, initial.level);
+    click(&mut menu, 288, 270);
+    click(&mut menu, 383, 248);
+    click(&mut menu, 584, 322);
+    replace_text(&mut menu, "17");
+    click(&mut menu, 426, 376);
+    click(&mut menu, 645, 272);
+    press(&mut menu, Equal);
+    assert!(matches!(
+        press(&mut menu, Enter),
+        Some(MenuAction::ApplySettings)
+    ));
+    assert_eq!(menu.selected_round().level, chosen);
+    assert_eq!(menu.selected_round().limit(), 17);
+    assert_eq!(menu.settings.level, initial.level);
+    assert_eq!(menu.settings.mode, initial.mode);
+    assert_eq!(menu.settings.limits, initial.limits);
+    press(&mut menu, Escape);
+    menu.open("setup/create/2/2/lan");
+    assert_eq!(menu.selected_round().level, initial.level);
+    assert_eq!(menu.selected_round().mode, initial.mode);
+    assert_eq!(menu.selected_round().limits, initial.limits);
+    assert_eq!(menu.settings.effects, initial.effects + 1);
+}
+
+#[test]
+fn training_commits_its_time_and_selected_level_without_changing_shared_weapons() {
+    use bulanci_core::{RoundRules, WeaponMode};
+    let mut menu = menus();
+    menu.settings.mode = Mode::Kills;
+    menu.settings.weapon_mode = WeaponMode::BasicWeapons;
+    let initial = menu.settings.clone();
+    menu.open("setup/create/1/1/lan");
+    let training = RoundRules::training();
+    let round = menu.selected_round();
+    assert_eq!((round.mode, round.limit()), (Mode::Time, training.limit));
+    assert_eq!(round.weapon_mode, training.weapon_mode);
+    press(&mut menu, KeyCode::Escape);
+    assert_eq!(menu.settings.mode, initial.mode);
+    assert_eq!(menu.settings.limits, initial.limits);
+    menu.open("setup/create/1/1/lan");
+    click(&mut menu, 300, 360);
+    let selected = menu.levels[menu.visible_levels[2]].clone();
+    assert_eq!(menu.selected_round().level, selected.key);
+    let Some(MenuAction::StartLocal(setup)) = press(&mut menu, KeyCode::Enter) else {
+        panic!()
+    };
+    assert_eq!(setup.level, selected.key);
+    assert_eq!(setup.weapon_mode, training.weapon_mode);
+    assert_eq!((setup.mode, setup.limit), (Mode::Time, training.limit));
+    let mut expected = initial.limits;
+    expected[Mode::Time as usize] = training.limit;
+    assert_eq!(menu.settings.limits, expected);
+    assert_eq!(menu.settings.mode, Mode::Time);
+    assert_eq!(menu.settings.weapon_mode, initial.weapon_mode);
+    menu.score(scores(1));
+    assert_eq!(menu.score_level, selected.guid);
+    assert!(menu.settings.records.contains_key(&selected.guid));
+    menu.open("setup/create/2/2/lan");
+    assert_eq!(menu.selected_round().level, selected.key);
+    assert_eq!(menu.selected_round().limit(), training.limit);
+    assert_eq!(menu.selected_round().weapon_mode, initial.weapon_mode);
 }
 
 #[test]
@@ -716,7 +789,7 @@ fn volume_balance_follows_the_drag_outside_the_window_and_saves() {
 fn scrolling_the_catalog_keeps_the_selection_until_a_visible_row_is_pressed() {
     let mut menu = Menus::new(Settings::default(), community_catalog(760));
     menu.open("setup/create/1/1/lan");
-    assert_eq!(menu.settings.level, 1);
+    assert_eq!(menu.selected_round().level, 1);
     let mut input = Input::default();
     input.mouse = (450., 338.);
     input.button(true);
@@ -727,20 +800,21 @@ fn scrolling_the_catalog_keeps_the_selection_until_a_visible_row_is_pressed() {
     input.button(false);
     menu.update_at(&input, 140);
     assert_eq!(menu.level_top, menu.level_list().bottom());
-    assert_eq!(menu.settings.level, 1);
+    assert_eq!(menu.selected_round().level, 1);
     click(&mut menu, 350, 467);
-    assert_eq!(menu.settings.level, 760);
+    assert_eq!(menu.selected_round().level, 760);
     click(&mut menu, 437, 479);
     assert_eq!(menu.level_left, 1);
     click(&mut menu, 450, 327);
     assert_eq!(menu.level_top, menu.level_list().bottom() - 1);
-    assert_eq!(menu.settings.level, 760);
+    assert_eq!(menu.selected_round().level, 760);
     input = Input::default();
     input.key(KeyCode::ControlLeft, true);
     input.key(KeyCode::ArrowUp, true);
     menu.update(&input);
     assert_eq!(menu.level_top, menu.level_list().bottom() - 21);
     press(&mut menu, KeyCode::Home);
+    assert_eq!(menu.selected_round().level, 1);
     assert_eq!(menu.settings.level, 1);
     assert_eq!(menu.level_top, 0);
 }
@@ -1295,10 +1369,39 @@ fn tied_scores_follow_the_podium_and_record_table_order() {
     last[0].kills = 9;
     last[0].deaths = 9;
     menu.score(last);
-    assert!(menu.new_record);
+    assert!(menu.record_index.is_some());
     assert!(menu.settings.records[&menu.score_level]
         .iter()
         .any(|row| row.name == "Kulička"));
+}
+
+#[test]
+fn identical_training_scores_retain_the_new_runs_position() {
+    let mut menu = menus();
+    repeated_training_score(&mut menu);
+    let board = &menu.settings.records[&menu.score_level];
+    assert_eq!(
+        (board[2].name.as_str(), board[3].name.as_str()),
+        ("Karel", "Karel")
+    );
+    assert_eq!(menu.record_index, Some(3));
+}
+
+pub(super) fn repeated_training_score(menu: &mut Menus) {
+    let level = menu.settings.installed_level(&menu.levels).unwrap();
+    let previous = [
+        ("A", 50),
+        ("B", 40),
+        ("C", 30),
+        ("Karel", 30),
+        ("D", 20),
+        ("E", 20),
+    ]
+    .into_iter()
+    .map(|(name, kills)| ScoreRow::record(name.into(), kills, 0))
+    .collect();
+    menu.settings.records.insert(level.guid.clone(), previous);
+    menu.score(vec![ScoreRow::record("Karel".into(), 30, 0)]);
 }
 
 #[test]
@@ -1374,11 +1477,11 @@ fn solo_records_are_ranked_per_level_and_survive_settings_reload() {
     let board = &settings.records[&descriptor.guid];
     assert_eq!(board.len(), 6);
     assert_eq!(board[2].name, "Bulík");
-    assert!(menu.new_record);
+    assert_eq!(menu.record_index, Some(2));
     let mut last = scores(1);
     last[0].deaths = 99;
     menu.score(last);
-    assert!(!menu.new_record);
+    assert!(menu.record_index.is_none());
     assert_eq!(menu.settings.records[&menu.score_level][2].deaths, 4);
     menu.set_replay_available(true);
     menu.score(scores(3));

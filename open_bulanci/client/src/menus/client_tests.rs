@@ -485,7 +485,7 @@ fn numeric_limit_renders_insertion_and_overwrite_carets() -> Result<()> {
     assert!(ok(&invalid) != ok(&valid));
     assert!(ok(&valid) == ok(&insert));
     client.key(Enter)?;
-    assert_eq!(client.app.menus.settings.limit(), 42);
+    assert_eq!(client.app.menus.selected_round().limit(), 42);
     assert_ne!(client.app.menus.page(), Some(Page::Rules));
     Ok(())
 }
@@ -593,14 +593,20 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     client.input.text = "0".into();
     client.frame(20)?;
     client.key(Enter)?;
-    assert_eq!(client.app.menus.settings.mode, Mode::Time);
-    assert_eq!(client.app.menus.settings.limit(), 10);
+    assert_eq!(client.app.menus.selected_round().mode, Mode::Time);
+    assert_eq!(client.app.menus.selected_round().limit(), 10);
+    assert_eq!(
+        client.app.menus.settings.limit(),
+        bulanci_core::RoundRules::training().limit
+    );
     client.capture("local")?;
     client.key(Enter)?;
     assert_eq!(client.app.menus.page(), Some(Page::Rules));
     client.key(Escape)?;
     client.click(300, 526)?;
     assert_eq!(client.app.phase, AppPhase::Playing);
+    assert_eq!(client.app.menus.settings.mode, Mode::Time);
+    assert_eq!(client.app.menus.settings.limit(), 10);
     client.advance_until(|app| app.game.session.as_ref().unwrap().countdown().is_none())?;
     let shoot = client.app.menus.settings.players(2)[0].keys[4];
     client.key(shoot)?;

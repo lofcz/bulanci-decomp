@@ -85,12 +85,12 @@ pub struct Menus {
     paused_for_settings: bool,
     chat: chat::Chat,
     saved: Option<SavedDialog>,
-    network_round: Option<RoundSelection>,
+    lobby_round: RoundSelection,
     history: Vec<Vec<history::Item>>,
     movie: Option<movie::Playback>,
     scores: Vec<ScoreRow>,
     score_level: String,
-    new_record: bool,
+    record_index: Option<usize>,
     rematch: Option<Rematch>,
     portraits: portraits::Portraits,
     animation_start: std::cell::Cell<Option<u64>>,
@@ -138,8 +138,9 @@ impl Menus {
         if let Some(level) = settings.installed_level(&levels) {
             settings.select_level(level);
         }
+        let lobby_round = RoundSelection::from(&settings);
         Self {
-            rules: RuleEditor::new((&settings).into()),
+            rules: RuleEditor::new(lobby_round),
             settings,
             visible_levels: (0..levels.len()).collect(),
             search: String::new(),
@@ -158,12 +159,12 @@ impl Menus {
             paused_for_settings: false,
             chat: chat::Chat::default(),
             saved: None,
-            network_round: None,
+            lobby_round,
             history: Vec::new(),
             movie: None,
             scores: Vec::new(),
             score_level: String::new(),
-            new_record: false,
+            record_index: None,
             rematch: None,
             portraits: portraits::Portraits::default(),
             animation_start: std::cell::Cell::new(None),
@@ -293,7 +294,6 @@ impl Menus {
         }
         self.portraits.clear();
         self.cancel_dialog();
-        self.network_round = None;
         if self.room.take().is_some() {
             self.search.clear();
             self.filter_levels();
@@ -356,7 +356,7 @@ impl Menus {
         self.close();
         ScoreRow::rank(&mut rows, |row| row.score);
         rows.truncate(4);
-        self.new_record = match &rows[..] {
+        self.record_index = match &rows[..] {
             [player] => {
                 self.score_level = self
                     .levels
@@ -367,7 +367,7 @@ impl Menus {
                     .unwrap_or_else(|| self.settings.level.to_string());
                 self.settings.record(&self.score_level, player)
             }
-            _ => false,
+            _ => None,
         };
         self.scores = rows;
         self.push(Page::Scores);
@@ -512,8 +512,12 @@ impl Menus {
         if self.pages.is_empty() {
             match page {
                 Page::Lobby(lobby) => {
-                    if lobby.network != Network::Local {
-                        self.network_round = Some((&self.settings).into());
+                    self.lobby_round = (&self.settings).into();
+                    if lobby.total == 1 {
+                        let training = bulanci_core::RoundRules::training();
+                        self.lobby_round
+                            .set_rules(training.mode.into(), training.limit);
+                        self.lobby_round.weapon_mode = training.weapon_mode;
                     }
                     self.portraits.lobby(if self.room.is_some() {
                         lobby.total as usize
@@ -527,7 +531,9 @@ impl Menus {
                         .map(PlayerEntry::from)
                         .collect();
                 }
-                Page::Scores => self.portraits.scores(&self.scores, self.new_record),
+                Page::Scores => self
+                    .portraits
+                    .scores(&self.scores, self.record_index.is_some()),
                 _ => self.portraits.clear(),
             }
             self.animation_start.set(None);
@@ -606,7 +612,6 @@ impl Menus {
         }
         if self.pages.is_empty() {
             self.portraits.clear();
-            self.network_round = None;
         }
         self.reset_focus();
         self.focus = self.parent_focus.pop().flatten();
@@ -641,8 +646,11 @@ impl Menus {
     }
 
     fn selected_round(&self) -> RoundSelection {
-        self.network_round
-            .unwrap_or_else(|| (&self.settings).into())
+        if self.lobby().is_some() {
+            self.lobby_round
+        } else {
+            (&self.settings).into()
+        }
     }
 
     pub(crate) fn remember_level(&mut self, key: u32) {
@@ -654,12 +662,12 @@ impl Menus {
         }
     }
 
-    fn set_level(&mut self, index: usize) {
-        let level = &self.levels[index];
-        if let Some(round) = &mut self.network_round {
-            round.level = level.key;
-        } else {
-            self.settings.select_level(level);
+    fn remember_round(&mut self, setup: &MatchSetup) {
+        self.remember_level(setup.level);
+        self.settings.mode = setup.mode;
+        self.settings.limits[setup.mode as usize] = setup.limit;
+        if setup.total > 1 {
+            self.settings.weapon_mode = setup.weapon_mode;
         }
     }
 
@@ -682,7 +690,7 @@ impl Menus {
                     && (query.is_empty() || self.search_titles[i].contains(&query))
             }));
         if let Some(&index) = self.visible_levels.get(self.level_index()) {
-            self.set_level(index);
+            self.lobby_round.level = self.levels[index].key;
         }
         self.level_left = 0;
         self.reveal_level();
@@ -694,7 +702,7 @@ impl Menus {
             return;
         }
         if let Some(&index) = self.visible_levels.get(row) {
-            self.set_level(index);
+            self.lobby_round.level = self.levels[index].key;
             self.reveal_level();
             self.focus = Some(Target::Levels);
         }
@@ -858,6 +866,7 @@ impl Menus {
         };
         self.message.clear();
         Some(if setup.network == Network::Local {
+            self.remember_round(&setup);
             self.settings
                 .players_mut(lobby.local)
                 .clone_from_slice(&setup.players);
@@ -925,16 +934,10 @@ impl Menus {
             }
             Target::Save => {
                 if self.page() == Some(Page::Rules) {
-                    let mode = self.rules.mode;
-                    let limit = self.rules.limit()?;
-                    if let Some(round) = &mut self.network_round {
-                        round.limits[mode as usize] = limit;
-                        round.mode = mode;
-                        self.pop();
-                        return None;
-                    }
-                    self.settings.limits[mode as usize] = limit;
-                    self.settings.mode = mode;
+                    self.lobby_round
+                        .set_rules(self.rules.mode, self.rules.limit()?);
+                    self.pop();
+                    return None;
                 }
                 self.saved = None;
                 self.pop();

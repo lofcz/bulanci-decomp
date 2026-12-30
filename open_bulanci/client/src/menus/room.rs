@@ -111,10 +111,9 @@ impl Menus {
         let starting = status.started && !room.status.started;
         let choice_changed = shifted || (room.choice != status.choice && !net.room_pending());
         if choice_changed {
-            let round = self.network_round.as_mut().unwrap();
-            round.mode = status.choice.rules.mode.into();
+            let round = &mut self.lobby_round;
+            round.set_rules(status.choice.rules.mode.into(), status.choice.rules.limit);
             round.weapon_mode = status.choice.rules.weapon_mode;
-            round.limits[round.mode as usize] = status.choice.rules.limit;
             round.level = status.choice.map_key;
             room.choice = status.choice;
         }
@@ -151,7 +150,7 @@ impl Menus {
         let mut choice = room.choice;
         let owner = room.seats.start == 0;
         if owner {
-            let round = self.network_round.unwrap();
+            let round = self.lobby_round;
             if room.available(round.level) {
                 choice.map_key = round.level;
             }
@@ -199,14 +198,12 @@ impl Menus {
             profile.color = player.color;
         }
         setup.players.clone_from_slice(profiles);
-        self.remember_level(config.map_key);
-        self.settings.mode = config.rules.mode.into();
-        self.settings.weapon_mode = config.rules.weapon_mode;
-        self.settings.limits[self.settings.mode as usize] = config.rules.limit;
-        setup.level = self.settings.level;
-        setup.mode = self.settings.mode;
-        setup.weapon_mode = self.settings.weapon_mode;
-        setup.limit = self.settings.limit();
+        setup.level = config.map_key;
+        setup.total = config.capacity;
+        setup.mode = config.rules.mode.into();
+        setup.weapon_mode = config.rules.weapon_mode;
+        setup.limit = config.rules.limit;
+        self.remember_round(setup);
     }
 
     pub(super) fn room_notice(&self, now: u64) -> String {

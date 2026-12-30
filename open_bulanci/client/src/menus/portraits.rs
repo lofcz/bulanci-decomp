@@ -173,21 +173,21 @@ mod tests {
         assert!(menu.open("setup/create/2/2/lan"));
         menu.entries[0].color = 4;
         let focus = menu.focus;
-        let level = menu.settings.level;
+        let level = menu.selected_round().level;
         for key in [ArrowRight, ArrowLeft, Space, ArrowDown, ArrowUp] {
             let mut input = Input::default();
             input.key(key, true);
             assert!(menu.update(&input).is_none());
             assert_eq!(menu.entries[0].color, 4);
             assert_eq!(menu.focus, focus);
-            assert_eq!(menu.settings.level, level);
+            assert_eq!(menu.selected_round().level, level);
         }
         let mut input = Input::default();
         input.mouse = (271., 68.);
         input.wheel = 1.;
         assert!(menu.update(&input).is_none());
         assert_eq!(menu.focus, focus);
-        assert_eq!(menu.settings.level, level);
+        assert_eq!(menu.selected_round().level, level);
     }
 
     #[test]

@@ -127,7 +127,7 @@ fn replay_training(expected: TrainingResult) -> Result<()> {
         .score(ScoreRow::from_world(&ending.simulation.state));
     client.frame(0)?;
     client.capture(&format!("score-{map}-start"))?;
-    assert_eq!(client.app.menus.new_record, expected.new_record);
+    assert_eq!(client.app.menus.record_index.is_some(), expected.new_record);
     let board = &client.app.menus.settings.records[&client.app.menus.score_level];
     assert_eq!(board.len(), 6);
     assert_eq!(
@@ -207,6 +207,23 @@ fn training_score_enters_the_record_table() -> Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn training_highlights_only_the_new_entry_among_identical_results() -> Result<()> {
+    let mut client = Client::new(true)?;
+    client.frame(0)?;
+    crate::menus::tests::repeated_training_score(&mut client.app.menus);
+    client.frame(20)?;
+    let highlighted = client.capture("training-repeat")?;
+    assert_eq!(client.app.menus.record_index.take(), Some(3));
+    let plain = client.capture("training-repeat-unhighlighted")?;
+    for row in 0..6 {
+        let name = |frame: &RgbaImage| frame.view(387, 217 + row * 26, 94, 23).to_image();
+        assert_eq!(name(&highlighted) != name(&plain), row == 3);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn training_saves_the_result_and_returns_to_the_same_lobby() -> Result<()> {
     let mut client = Client::new(true)?;
     client.app.menus.settings.records.clear();
@@ -215,7 +232,7 @@ fn training_saves_the_result_and_returns_to_the_same_lobby() -> Result<()> {
     client.frame(20)?;
     client.key(KeyCode::Home)?;
     let lobby = client.capture("training-start")?;
-    let level = client.app.menus.settings.level;
+    let level = client.app.menus.selected_round().level;
     client.key(KeyCode::Enter)?;
     assert_eq!(client.app.phase, AppPhase::Playing);
     for _ in 0..700 {
@@ -234,6 +251,20 @@ fn training_saves_the_result_and_returns_to_the_same_lobby() -> Result<()> {
     let board = &client.app.menus.settings.records[key];
     let saved =
         crate::settings::load_with_levels(&*client.app.preferences, &client.app.menus.levels);
+    assert_eq!(saved.level, level);
+    assert_eq!(saved.mode, super::Mode::Time);
+    assert_eq!(saved.limit(), world.round.rules.limit);
+    assert_eq!(
+        key,
+        &client
+            .app
+            .menus
+            .levels
+            .iter()
+            .find(|map| map.key == level)
+            .unwrap()
+            .guid
+    );
     assert_eq!(
         serde_json::to_value(board)?,
         serde_json::to_value(&saved.records[key])?

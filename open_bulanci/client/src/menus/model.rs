@@ -91,6 +91,11 @@ impl From<&Settings> for RoundSelection {
 }
 
 impl RoundSelection {
+    pub fn set_rules(&mut self, mode: Mode, limit: u32) {
+        self.mode = mode;
+        self.limits[mode as usize] = limit;
+    }
+
     pub fn limit(self) -> u32 {
         self.limits[self.mode as usize]
     }
@@ -325,11 +330,12 @@ impl Settings {
         &mut self.profiles[start..start + count]
     }
 
+    #[cfg(test)]
     pub(crate) fn limit(&self) -> u32 {
         self.limits[self.mode as usize]
     }
 
-    pub(super) fn record(&mut self, level_guid: &str, player: &ScoreRow) -> bool {
+    pub(super) fn record(&mut self, level_guid: &str, player: &ScoreRow) -> Option<usize> {
         let board = self
             .records
             .entry(level_guid.to_owned())
@@ -340,14 +346,17 @@ impl Settings {
                     .map(|(name, kills)| ScoreRow::record(name.into(), kills, 10))
                     .collect()
             });
-        let retained = board.len() < 6
-            || board
-                .iter()
-                .any(|existing| existing.difference() <= player.difference());
+        let mut position = board.len();
         board.push(player.clone());
-        ScoreRow::rank(board, ScoreRow::difference);
+        ScoreRow::rank_with_swaps(board, ScoreRow::difference, |left, right| {
+            if position == left {
+                position = right;
+            } else if position == right {
+                position = left;
+            }
+        });
         board.truncate(6);
-        retained
+        (position < board.len()).then_some(position)
     }
 }
 
@@ -403,9 +412,18 @@ impl ScoreRow {
     }
 
     pub(crate) fn rank(rows: &mut [Self], score: fn(&Self) -> i32) {
+        Self::rank_with_swaps(rows, score, |_, _| {});
+    }
+
+    fn rank_with_swaps(
+        rows: &mut [Self],
+        score: fn(&Self) -> i32,
+        mut swapped: impl FnMut(usize, usize),
+    ) {
         for last in (1..rows.len()).rev() {
             let lowest = (0..=last).min_by_key(|&i| score(&rows[i])).unwrap();
             rows.swap(lowest, last);
+            swapped(lowest, last);
         }
     }
 

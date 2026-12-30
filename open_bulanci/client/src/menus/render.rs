@@ -109,13 +109,23 @@ fn key_label(code: KeyCode) -> String {
         ShiftRight => "Right Shift".into(),
         SuperLeft => "Left Win".into(),
         SuperRight => "Right Win".into(),
+        Escape => "Esc".into(),
+        Backquote => "`".into(),
+        Backslash => "BackSlash".into(),
+        CapsLock => "Capital".into(),
+        ScrollLock => "Scroll".into(),
+        PrintScreen => "SysRq".into(),
+        ContextMenu => "Apps".into(),
+        KanaMode => "Kana".into(),
+        NonConvert => "NoConvert".into(),
+        IntlYen => "Yen".into(),
         Equal => "=".into(),
         Minus => "-".into(),
         Semicolon => ";".into(),
         BracketLeft => "[".into(),
         BracketRight => "]".into(),
         Quote => "'".into(),
-        Comma => ",".into(),
+        Comma => "),".into(),
         Period => ".".into(),
         Slash => "/".into(),
         Numpad1 => "Num 1".into(),
@@ -125,6 +135,8 @@ fn key_label(code: KeyCode) -> String {
         NumpadDivide => "Num /".into(),
         NumpadDecimal => "Num .".into(),
         NumpadEnter => "Num Enter".into(),
+        NumpadEqual => "Num =".into(),
+        NumpadComma => "Num ,".into(),
         PageUp => "PgUp".into(),
         PageDown => "PgDn".into(),
         Backspace => "Back".into(),
@@ -138,6 +150,22 @@ fn key_label(code: KeyCode) -> String {
                 .unwrap_or(&name)
                 .to_owned()
         }
+    }
+}
+
+#[test]
+fn controls_use_original_scan_code_labels_for_special_keys() {
+    use KeyCode::*;
+    for (key, name) in [
+        (Backslash, "BackSlash"),
+        (CapsLock, "Capital"),
+        (PrintScreen, "SysRq"),
+        (NumpadComma, "Num ,"),
+        (Numpad1, "Num 1"),
+        (Numpad0, "Num0"),
+        (Space, "mezerník"),
+    ] {
+        assert_eq!(key_label(key), name);
     }
 }
 
@@ -647,18 +675,12 @@ impl Menus {
             p.label(260, 265, "Level a pravidla vybírá hostitel.", 14, TEXT);
         } else {
             let round = self.selected_round();
-            let caption = if lobby.total == 1 || lobby.join {
+            if lobby.total == 1 || lobby.join {
                 p.fonts
                     .pick(16)
                     .draw_cell_top(p.canvas, "Typ hry:", 250., 260., STATIC_TEXT, 2);
-                if lobby.join {
-                    round.mode.caption(round.limit())
-                } else {
-                    Mode::Time.caption(bulanci_core::RoundRules::training().limit)
-                }
-            } else {
-                round.mode.caption(round.limit())
-            };
+            }
+            let caption = round.mode.caption(round.limit());
             p.fonts
                 .pick(14)
                 .draw_cell_top(p.canvas, &caption, 351., 262., STATIC_TEXT, 2);
@@ -845,7 +867,7 @@ impl Menus {
             let count = format!("Připraveno k odvetě: {} / {}", vote.ready, vote.total);
             p.center(400, 514, &count, 14, LIGHT);
         }
-        if let [player] = &self.scores[..] {
+        if self.scores.len() == 1 {
             let Some(board) = self.settings.records.get(&self.score_level) else {
                 return;
             };
@@ -872,19 +894,13 @@ impl Menus {
             }
             let mut rank = 0;
             let mut previous = None;
-            let mut highlighted = false;
             for (i, row) in board.iter().take(6).enumerate() {
                 let diff = row.difference();
                 if previous != Some(diff) {
                     rank += 1;
                 }
                 previous = Some(diff);
-                let selected = self.new_record
-                    && !highlighted
-                    && row.name == player.name
-                    && row.kills == player.kills
-                    && row.deaths == player.deaths;
-                highlighted |= selected;
+                let selected = self.record_index == Some(i);
                 let values = [
                     rank.to_string(),
                     row.name.clone(),
