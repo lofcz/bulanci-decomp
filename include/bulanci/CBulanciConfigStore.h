@@ -40,6 +40,16 @@ struct CBulanciConfigStore : GamePeer {
         GameType gameType;
         WeaponMode weaponMode;
         uint scoreLimits[GameTypeCount];
+
+        GameType GetGameType(uint& limit) const {
+            limit = scoreLimits[gameType];
+            return gameType;
+        }
+
+        void SetGameType(GameType type, const uint& limit) {
+            gameType = type;
+            scoreLimits[gameType] = limit;
+        }
     };
 
     struct Level {

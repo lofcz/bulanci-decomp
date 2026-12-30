@@ -156,7 +156,7 @@ namespace {
     struct GameTypeMessage {
         NetCommand type;
         CBulanciConfigStore::GameType gameType;
-        uint value;
+        uint limit;
     };
     struct ProgressMessage {
         NetCommand type;
@@ -339,8 +339,7 @@ uchar CGame::GetMaxAmmoForKind(uchar kind) const {
 }
 
 CBulanciConfigStore::GameType CGame::GetModeAndScoreLimit(uint& limit) const {
-    limit = round.scoreLimits[round.gameType];
-    return round.gameType;
+    return round.GetGameType(limit);
 }
 
 void CGame::SetPlayerDeathCount(uchar slot, int deaths) {
@@ -377,6 +376,15 @@ uchar CGame::FirstBindingIndex() const {
     }
 }
 
+inline void CGame::LoadRoundSettings() {
+    if (playerCount == 1) {
+        round.SetGameType(CBulanciConfigStore::TimeLimit, TrainingSeconds);
+        round.weaponMode = CBulanciConfigStore::AllWeapons;
+    } else {
+        round = config.round;
+    }
+}
+
 void CGame::LoadLocalPlayerBindings() {
     int player = config.firstLocalPlayer;
     localPeer = peerCount;
@@ -398,13 +406,7 @@ void CGame::LoadLocalPlayerBindings() {
         ++binding;
         ++player;
     }
-    if (playerCount == 1) {
-        round.gameType = CBulanciConfigStore::TimeLimit;
-        round.scoreLimits[CBulanciConfigStore::TimeLimit] = TrainingSeconds;
-        round.weaponMode = CBulanciConfigStore::AllWeapons;
-    } else {
-        round = config.round;
-    }
+    LoadRoundSettings();
     cachedLevel = 0;
 #if BULANCI_RELEASE >= 182
     levelGuid = config.lastLevelGuid;
@@ -617,8 +619,7 @@ void CGame::NotifyGameType(IDSEventHandler* except, bool send) {
     if (network && send) {
         GameTypeMessage message;
         message.type = NetGameType;
-        message.value = round.scoreLimits[round.gameType];
-        message.gameType = round.gameType;
+        message.gameType = round.GetGameType(message.limit);
         network->Broadcast(message);
     }
 }
@@ -640,10 +641,9 @@ void CGame::SetPlayerColor(uchar player, uchar color, IDSEventHandler* except) {
     }
 }
 
-void CGame::SetGameType(CBulanciConfigStore::GameType gameType, uint value, IDSEventHandler* except) {
-    if (round.gameType != gameType || round.scoreLimits[gameType] != value) {
-        round.gameType = gameType;
-        round.scoreLimits[gameType] = value;
+void CGame::SetGameType(CBulanciConfigStore::GameType gameType, uint limit, IDSEventHandler* except) {
+    if (round.gameType != gameType || round.scoreLimits[gameType] != limit) {
+        round.SetGameType(gameType, limit);
         NotifyGameType(except, true);
     }
 }
@@ -1222,8 +1222,7 @@ void CGame::ProcessNetworkMessage(DPID sender, const void* message, DWORD) {
     }
     case NetGameType: {
         const GameTypeMessage& settings = incoming.gameType;
-        round.gameType = settings.gameType;
-        round.scoreLimits[round.gameType] = settings.value;
+        round.SetGameType(settings.gameType, settings.limit);
         NotifyGameType(0, false);
         break;
     }
@@ -1505,6 +1504,13 @@ ushort CGame::DoModalChild(CDSView* child, bool processNetwork) {
     return result;
 }
 
+inline void CGame::SaveRoundSettings() {
+    if (playerCount != 1)
+        config.round.weaponMode = round.weaponMode;
+    config.round.scoreLimits[round.gameType] = round.scoreLimits[round.gameType];
+    config.round.gameType = round.gameType;
+}
+
 void CGame::StartGame() {
     try {
         cachedLevel = 0;
@@ -1516,10 +1522,7 @@ void CGame::StartGame() {
             config.bindings[binding].color = players[first + i].color;
             ++binding;
         }
-        if (playerCount != 1)
-            config.round.weaponMode = round.weaponMode;
-        config.round.scoreLimits[round.gameType] = round.scoreLimits[round.gameType];
-        config.round.gameType = round.gameType;
+        SaveRoundSettings();
         config.lastLevelGuid = levelGuid;
         for (int i = peerCount; i--;)
             peers[i].roundProgress = 0;

@@ -89,6 +89,8 @@ class CGame : public CDSObject, public IDSUpdated, public IDSSubject {
     }
     template<class Message>
     void BroadcastPacket(const Message& packet);
+    void LoadRoundSettings();
+    void SaveRoundSettings();
     void SuspendActiveTimer(uint index) {
         if (!GetEventSlot(index)->IsSuspended())
             SuspendSlot(index);
@@ -114,7 +116,7 @@ public:
     void NotifyGameType(IDSEventHandler* except, bool send);
     void NotifyWeaponMode(IDSEventHandler* except, bool send);
     void SetPlayerColor(uchar player, uchar color, IDSEventHandler* except);
-    void SetGameType(CBulanciConfigStore::GameType gameType, uint value, IDSEventHandler* except);
+    void SetGameType(CBulanciConfigStore::GameType gameType, uint limit, IDSEventHandler* except);
     void SetWeaponMode(CBulanciConfigStore::WeaponMode mode, IDSEventHandler* except);
     void NotifyPlayerName(uchar player, IDSEventHandler* except, bool send);
     void SetPlayerName(uchar player, CDsString name, IDSEventHandler* except);
