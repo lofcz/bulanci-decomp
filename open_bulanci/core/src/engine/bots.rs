@@ -84,7 +84,7 @@ impl EngineSimulation {
             return;
         }
         if self.rand_range(0, 12) == 0 && self.state.players[i].walking {
-            self.state.players[i].stop_walking();
+            self.face(i, self.state.players[i].facing_dir, false);
             return;
         }
         let dir = self.rand_range(0, 3) as u8;
@@ -119,21 +119,21 @@ impl EngineSimulation {
                 x2: actor.x2.min(victim.x2),
             }
         };
-        let aligned = if dir < UP {
-            gap.y1 < gap.y2 && gap.x1 <= gap.x2
-        } else {
-            gap.x1 < gap.x2 && gap.y1 <= gap.y2
-        };
-        if !aligned {
-            return false;
+        if gap.x1 >= gap.x2 || gap.y1 >= gap.y2 {
+            return true;
         }
-        let cover = self
-            .colliders(true)
-            .filter_map(|(_, r)| gap.overlaps(r).then_some(r))
-            .fold(gap, MapObstacle::union);
-        let blocked_x = cover.x1 != gap.x1 && cover.x2 != gap.x2;
-        let blocked_y = cover.y1 != gap.y1 && cover.y2 != gap.y2;
-        !blocked_y && (dir < UP || !blocked_x)
+        let mut cover = gap;
+        for (_, obstacle) in self.colliders(true) {
+            if gap.overlaps(obstacle) {
+                cover = cover.union(obstacle);
+                let blocked_x = cover.x1 != gap.x1 && cover.x2 != gap.x2;
+                let blocked_y = cover.y1 != gap.y1 && cover.y2 != gap.y2;
+                if blocked_y || (dir >= UP && blocked_x) {
+                    return false;
+                }
+            }
+        }
+        true
     }
 
     fn aim_zones(&self, i: usize) -> [u8; 4] {
@@ -253,16 +253,11 @@ impl EngineSimulation {
         let roaming = p.is_roaming();
         let visible = p.is_alive;
         self.refresh_aim_zones(i, [DOWN, UP, RIGHT, LEFT]);
-        if !visible && !roaming {
-            return;
-        }
         if roaming && now >= self.state.players[i].bot.aim_ms {
             self.state.players[i].bot.aim_ms += 2000;
-            if visible {
-                for dir in [LEFT, RIGHT, UP, DOWN] {
-                    if self.aim_at_zone(i, dir) {
-                        break;
-                    }
+            for dir in [LEFT, RIGHT, UP, DOWN] {
+                if self.aim_at_zone(i, dir) {
+                    break;
                 }
             }
         }
@@ -274,7 +269,7 @@ impl EngineSimulation {
                 self.wander(i);
                 self.arm_bot_timers(id);
             }
-        } else if !roaming && now >= p.bot.teleport_ms {
+        } else if !roaming && visible && now >= p.bot.teleport_ms {
             p.bot.teleport_ms = p.bot.teleport_ms.saturating_add(p.bot.movement_interval_ms);
             if idle {
                 self.teleport(id, -1, -1, false);
