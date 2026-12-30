@@ -352,11 +352,16 @@ fn render_menu_pages() -> anyhow::Result<()> {
     for count in 1..=4 {
         menu.score(scores(count));
         let first = capture(&menu, &format!("title-{count}"))?;
-        clock.set(clock.get() + 3000);
+        clock.set(clock.get() + 60_000);
         let podium = capture(&menu, &format!("scores-{count}"))?;
-        assert_ne!(
-            first.view(120, 50, 450, 130).to_image(),
-            podium.view(120, 50, 450, 130).to_image()
+        assert!(
+            first.view(120, 50, 450, 130).to_image() != podium.view(120, 50, 450, 130).to_image()
+        );
+        clock.set(clock.get() + 537);
+        let held = capture(&menu, &format!("held-{count}"))?;
+        assert!(
+            held == podium,
+            "score animations must hold their last frame"
         );
     }
     Ok(())

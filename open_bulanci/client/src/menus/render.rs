@@ -102,10 +102,9 @@ impl Painter<'_> {
 
     fn actor(&mut self, x: i32, y: i32, place: usize, slot: usize, color: u8) {
         let sequence = 0x100b4 + 4 * place as u32 + self.actor_tracks[slot] as u32;
-        if let Some(texture) = self
-            .retail
-            .and_then(|assets| assets.tinted(sequence, assets.frame_at(sequence, self.now), color))
-        {
+        if let Some(texture) = self.retail.and_then(|assets| {
+            assets.tinted(sequence, assets.frame_once(sequence, self.now), color)
+        }) {
             self.image(&texture, x, y, 255);
         } else {
             self.canvas.draw_circle(x + 27, y + 22, 21., tint(color));
@@ -515,7 +514,7 @@ impl Menus {
         }
         if let Some(image) = p
             .retail
-            .and_then(|assets| assets.texture(0x1012f, assets.frame_at(0x1012f, p.now)))
+            .and_then(|assets| assets.texture(0x1012f, assets.frame_once(0x1012f, p.now)))
         {
             p.image(&image, 120, 50, 255);
         } else {
