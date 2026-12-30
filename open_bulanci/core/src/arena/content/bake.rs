@@ -1,4 +1,4 @@
-use anyhow::{ensure, Context, Result};
+use anyhow::{ensure, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::cmp::Reverse;
@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BinaryHeap, HashSet};
 pub mod visibility;
 
 pub const HEADER: &[u8] = b"OBAR\x02\0";
-const CELL: i32 = 32;
+pub const CELL: i32 = 32;
 const REGION: i32 = 8;
 const HALF: i32 = CELL / 2;
 const MAX_REGIONS: usize = 8192;
@@ -37,7 +37,7 @@ impl Solid {
 }
 
 #[derive(Deserialize)]
-struct Layout {
+pub(super) struct Layout {
     width: i32,
     height: i32,
     solids: Vec<Solid>,
@@ -49,7 +49,7 @@ struct Layout {
     loot: Vec<Pos>,
 }
 
-struct Floor {
+pub(super) struct Floor {
     x: i32,
     y: i32,
     z: i32,
@@ -62,8 +62,36 @@ fn center(n: i32) -> i32 {
     n * CELL + HALF
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LayoutIssue {
+    OffGrid(usize),
+    Overlap(usize, usize),
+    UnreachablePlatform(usize),
+    MissingFloor(Pos),
+    UnreachableMarker(Pos),
+}
+
+impl std::fmt::Display for LayoutIssue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::OffGrid(id) => write!(f, "platform {id} is off the {CELL} pixel grid"),
+            Self::Overlap(id, other) => write!(f, "overlapping solids {id} and {other}"),
+            Self::UnreachablePlatform(id) => write!(f, "unreachable walkable platform {id}"),
+            Self::MissingFloor(p) => write!(f, "no floor for marker at {p:?}"),
+            Self::UnreachableMarker(p) => write!(f, "unreachable marker at {p:?}"),
+        }
+    }
+}
+
 impl Layout {
     fn floors(&self) -> Result<Vec<Floor>> {
+        self.inspect(|issue| anyhow::bail!("{issue}"))
+    }
+
+    pub(super) fn inspect(
+        &self,
+        mut report: impl FnMut(LayoutIssue) -> Result<()>,
+    ) -> Result<Vec<Floor>> {
         ensure!(
             [self.width, self.height]
                 .iter()
@@ -82,7 +110,8 @@ impl Layout {
                     .all(|&id| usize::from(id) < self.solids.len()),
             "invalid walkable index"
         );
-        for (i, s) in self.solids.iter().enumerate() {
+        let mut valid = true;
+        'blocks: for (i, s) in self.solids.iter().enumerate() {
             let [x, y, z] = s.0;
             let [u, v, w] = s.1;
             ensure!(
@@ -97,11 +126,11 @@ impl Layout {
                     && w <= 4096,
                 "solid {i} outside map bounds"
             );
-            if walkable.contains(&(i as u16)) || s.2 != "Flat" {
-                ensure!(
-                    [x, y, u, v].iter().all(|n| n % CELL == 0),
-                    "platform {i} is off the {CELL} pixel grid"
-                );
+            if (walkable.contains(&(i as u16)) || s.2 != "Flat")
+                && [x, y, u, v].iter().any(|n| n % CELL != 0)
+            {
+                report(LayoutIssue::OffGrid(i))?;
+                valid = false;
             }
             ensure!(
                 matches!(s.2.as_str(), "Flat" | "North" | "East" | "South" | "West")
@@ -113,16 +142,19 @@ impl Layout {
                     let ids = &mut columns[index(col, row)];
                     for &other in ids.iter() {
                         let block = &self.solids[other as usize];
-                        ensure!(
-                            (0..3).any(|axis| {
-                                s.0[axis] >= block.1[axis] || s.1[axis] <= block.0[axis]
-                            }),
-                            "overlapping solids {i} and {other} at {col}, {row}"
-                        );
+                        if (0..3).all(|axis| s.0[axis] < block.1[axis] && s.1[axis] > block.0[axis])
+                        {
+                            report(LayoutIssue::Overlap(i, usize::from(other)))?;
+                            valid = false;
+                            continue 'blocks;
+                        }
                     }
                     ids.push(i as u16);
                 }
             }
+        }
+        if !valid {
+            return Ok(Vec::new());
         }
         let plane = |layer: Layer, x: i32, y: i32| {
             layer.map_or(0, |i| self.solids[i as usize].height(x, y))
@@ -173,17 +205,18 @@ impl Layout {
                 }
             }
         }
-        let find = |[x, y, z]: Pos| -> Result<usize> {
-            ensure!(
-                (0..self.width).contains(&x) && (0..self.height).contains(&y),
-                "marker outside map at {x}, {y}, {z}"
-            );
+        let find = |[x, y, z]: Pos| -> Option<usize> {
+            if !(0..self.width).contains(&x) || !(0..self.height).contains(&y) {
+                return None;
+            }
             cells[index(x / CELL, y / CELL)]
                 .clone()
                 .find(|&i| nodes[i].z == z)
-                .with_context(|| format!("no floor for marker at {x}, {y}, {z}"))
         };
-        let start = find(self.flags[0])?;
+        let Some(start) = find(self.flags[0]) else {
+            report(LayoutIssue::MissingFloor(self.flags[0]))?;
+            return Ok(Vec::new());
+        };
         let mut stack = vec![start];
         let mut connected = vec![false; nodes.len()];
         connected[start] = true;
@@ -199,7 +232,11 @@ impl Layout {
                 }
             }
         }
-        ensure!(walkable == reached, "unreachable walkable platform");
+        for &deck in &self.walkable {
+            if !reached.contains(&deck) {
+                report(LayoutIssue::UnreachablePlatform(usize::from(deck)))?;
+            }
+        }
         for &p in self
             .flags
             .iter()
@@ -208,7 +245,11 @@ impl Layout {
             .chain(&self.drops)
             .chain(&self.loot)
         {
-            ensure!(connected[find(p)?], "unreachable marker at {p:?}");
+            match find(p) {
+                None => report(LayoutIssue::MissingFloor(p))?,
+                Some(i) if !connected[i] => report(LayoutIssue::UnreachableMarker(p))?,
+                _ => {}
+            }
         }
         for (i, node) in nodes.iter_mut().enumerate() {
             if !connected[i] {
@@ -376,7 +417,7 @@ fn routes(areas: &mut [Area], portals: &[Portal]) -> Result<Vec<u8>> {
 }
 
 pub fn compile(source: &Value) -> Result<Vec<u8>> {
-    let layout: Layout = serde_json::from_value(source.clone())?;
+    let layout = Layout::deserialize(source)?;
     let (mut areas, portals) = regions(&mut layout.floors()?)?;
     let steps = routes(&mut areas, &portals)?;
     let table = json!({"areas":areas,"portals":portals});
@@ -393,6 +434,35 @@ pub fn compile(source: &Value) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn editor_diagnostics_include_each_disconnected_platform_and_marker() -> Result<()> {
+        let mut source = json!({
+            "width":256,"height":128,
+            "solids":[
+                [[96,0,0],[128,128,64],"Flat","Brick"],
+                [[160,32,96],[224,96,112],"Flat","Timber"]
+            ],
+            "walkable":[1],"spawns":[[[16,16,0]],[[176,16,0]]],
+            "sites":[[16,16,0],[112,16,0]], "flags":[[16,16,0],[240,112,0]],
+            "drops":[],"loot":[]
+        });
+        assert_eq!(
+            super::super::validate_layout(&source)?,
+            vec![
+                LayoutIssue::UnreachablePlatform(1),
+                LayoutIssue::UnreachableMarker([240, 112, 0]),
+                LayoutIssue::MissingFloor([112, 16, 0]),
+                LayoutIssue::UnreachableMarker([176, 16, 0])
+            ]
+        );
+        assert!(compile(&source).is_err());
+        source["solids"] = json!([[[85, 33, 0], [108, 64, 32], "Flat", "Brick"]]);
+        source["walkable"] = json!([]);
+        assert!(super::super::validate_layout(&source)?.is_empty());
+        assert!(compile(&source).is_ok());
+        Ok(())
+    }
 
     #[test]
     fn exact_collision_footprints_exclude_every_touched_navigation_cell() {

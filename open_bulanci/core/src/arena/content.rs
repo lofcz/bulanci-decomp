@@ -5,6 +5,7 @@ use format::{Entries, HEADER, MAGIC, MAX_BYTES, MAX_FILES};
 use std::sync::OnceLock;
 
 pub(super) mod bake;
+pub use bake::{LayoutIssue, CELL as NAVIGATION_CELL};
 mod catalog;
 pub use catalog::{Badge, Entry as MapInfo};
 mod compiler;
@@ -21,6 +22,16 @@ static ACTIVE: OnceLock<Library> = OnceLock::new();
 
 pub fn read(path: &str) -> Option<&'static [u8]> {
     active().assets.get(path).map(AsRef::as_ref)
+}
+
+pub fn validate_layout(source: &serde_json::Value) -> Result<Vec<LayoutIssue>> {
+    let layout: bake::Layout = serde::Deserialize::deserialize(source)?;
+    let mut issues = Vec::new();
+    layout.inspect(|issue| {
+        issues.push(issue);
+        Ok(())
+    })?;
+    Ok(issues)
 }
 
 pub fn files(prefix: &str) -> Vec<&'static str> {
