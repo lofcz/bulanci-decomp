@@ -110,6 +110,13 @@ impl Texture {
                 return Ok(texture);
             }
         }
+        let (width, height) = image::io::Reader::new(std::io::Cursor::new(bytes))
+            .with_guessed_format()?
+            .into_dimensions()?;
+        ensure!(
+            width > 0 && height > 0 && u64::from(width) * u64::from(height) <= 16_777_216,
+            "invalid image dimensions"
+        );
         let image = image::load_from_memory(bytes)?.into_rgba8();
         Self::from_rgba(image.width(), image.height(), image.into_raw())
     }
@@ -318,8 +325,7 @@ impl Canvas {
 mod tests {
     use super::*;
 
-    #[test]
-    fn grayscale_jpegs_still_decode_as_opaque_textures() -> Result<()> {
+    fn grayscale_jpeg() -> Result<Vec<u8>> {
         let mut bytes = Vec::new();
         image::codecs::jpeg::JpegEncoder::new(&mut bytes).encode(
             &[85; 64],
@@ -327,7 +333,25 @@ mod tests {
             8,
             image::ColorType::L8,
         )?;
-        let texture = Texture::decode(&bytes)?;
+        Ok(bytes)
+    }
+
+    #[test]
+    fn fallback_decoder_checks_the_pixel_limit_before_reading_the_image() -> Result<()> {
+        let mut bytes = grayscale_jpeg()?;
+        let frame = bytes.windows(2).position(|w| w == [0xff, 0xc0]).unwrap();
+        bytes[frame + 5..frame + 7].copy_from_slice(&4096u16.to_be_bytes());
+        bytes[frame + 7..frame + 9].copy_from_slice(&4097u16.to_be_bytes());
+        assert_eq!(
+            Texture::decode(&bytes).unwrap_err().to_string(),
+            "invalid image dimensions"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn grayscale_jpegs_still_decode_as_opaque_textures() -> Result<()> {
+        let texture = Texture::decode(&grayscale_jpeg()?)?;
         assert_eq!((texture.width(), texture.height()), (8, 8));
         assert!(texture
             .0
