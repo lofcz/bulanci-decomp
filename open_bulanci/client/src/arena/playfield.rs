@@ -51,6 +51,7 @@ pub fn draw_loading(
 struct Piece {
     layer: u8,
     depth: i32,
+    depth_order: i64,
     texture: Texture,
     source: Rect,
     destination: Rect,
@@ -86,6 +87,7 @@ impl Playfield<'_> {
         self.pieces.push(Piece {
             layer,
             depth,
+            depth_order: 0,
             texture: texture.clone(),
             opacity,
             source: Rect::new((left - x) as f32, (top - y) as f32, width, height),
@@ -99,10 +101,18 @@ impl Playfield<'_> {
 
     fn actors(&mut self, world: &WorldState, locals: &[u8]) {
         for player in &world.players {
+            let first = self.pieces.len();
             self.player(player, locals);
+            for part in &mut self.pieces[first..] {
+                part.depth_order = player.depth_order;
+            }
         }
         for mine in &world.mines {
+            let first = self.pieces.len();
             self.object(MINE, mine.frame as usize, mine.pos, -14);
+            if let Some(part) = self.pieces.get_mut(first) {
+                part.depth_order = mine.depth_order;
+            }
         }
     }
 
@@ -159,7 +169,8 @@ impl Playfield<'_> {
     }
 
     fn paint(mut self, canvas: &mut Canvas) {
-        self.pieces.sort_by_key(|part| (part.layer, part.depth));
+        self.pieces
+            .sort_by_key(|part| (part.layer, part.depth, part.depth_order));
         for part in self.pieces {
             canvas.sprite(
                 &part.texture,
@@ -255,7 +266,7 @@ mod tests {
     use bulanci_core::engine::EngineSimulation;
 
     #[test]
-    fn mine_overlaps_the_players_weapon_at_equal_depth() -> anyhow::Result<()> {
+    fn mine_and_weapon_keep_their_relative_order_at_equal_depth() -> anyhow::Result<()> {
         let assets = super::super::tests::supplied_game()?;
         let mut simulation = EngineSimulation::new();
         simulation.add_player(0, 0, 100, 100);
@@ -267,7 +278,16 @@ mod tests {
         let mine = assets.texture(MINE, 0).unwrap();
         let depth = actor.hitbox().y2;
         simulation.place_mine(103, depth + 16);
-        for dy in [-1, 0, 1] {
+        let mine_order = simulation.state.mines[0].depth_order;
+        let player_order = simulation.state.players[0].depth_order;
+        for (dy, order, mine_on_top) in [
+            (-1, player_order, false),
+            (0, player_order, true),
+            (1, player_order, true),
+            (0, mine_order + 1, false),
+            (0, -mine_order - 1, true),
+        ] {
+            simulation.state.players[0].depth_order = order;
             simulation.state.mines[0].pos.y = depth + 14 - mine.height() as i32 + dy;
             let mut field = Playfield {
                 assets: &assets,
@@ -283,7 +303,7 @@ mod tests {
                     .position(|batch| batch.texture.key() == texture.key())
                     .unwrap()
             };
-            assert_eq!(order(&mine) > order(&weapon), dy >= 0);
+            assert_eq!(order(&mine) > order(&weapon), mine_on_top);
         }
         Ok(())
     }
