@@ -2533,6 +2533,72 @@ fn split_guest(locals: u8) -> (bulanci_core::lockstep::Authority, NetworkClient,
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[test]
+fn a_missing_split_input_before_respawn_does_not_turn_a_hold_into_a_shot() {
+    use bulanci_core::GameEvent;
+
+    let (mut host, mut guest, socket) = split_guest(2);
+    let shoot = |player, tick| InputFrame {
+        tick,
+        player,
+        inputs: FrameInputs {
+            shoot: true,
+            ..Default::default()
+        },
+    };
+    host.schedule(1, Command::Start).unwrap();
+    host.submit(shoot(0, 2)).unwrap();
+    while host.tick() < TICK_RATE && host.simulation().player(1).unwrap().is_alive {
+        host.advance().unwrap();
+    }
+    let respawn = host.simulation().player(1).unwrap().respawn_ms.unwrap();
+    while host.simulation().elapsed_ms() + u64::from(host.simulation().next_tick_ms()) < respawn {
+        host.submit(shoot(1, host.tick() + 1)).unwrap();
+        host.advance().unwrap();
+    }
+    guest.through = host.tick();
+    let mut peer = Predictor::new(host.snapshot()).unwrap();
+    let tick = host.tick() + 2;
+    guest
+        .submit_controls(&mut peer, [shoot(1, tick), shoot(2, tick)], false)
+        .unwrap();
+    let mut bytes = [0; DATAGRAM_LIMIT + 1];
+    while let Some((n, _)) = receive(&socket, &mut bytes).unwrap() {
+        if let Some(Packet::Direct {
+            message: Message::Inputs(inputs),
+            ..
+        }) = Packet::decode(&bytes[..n])
+        {
+            for input in inputs {
+                host.submit(input).unwrap();
+            }
+        }
+    }
+    peer.advance_to(tick).unwrap();
+    let gap = host.advance().unwrap();
+    let resumed = host.advance().unwrap();
+    assert!(host
+        .world()
+        .events
+        .contains(&GameEvent::Respawn { player: 1 }));
+    let fired: Vec<_> = host
+        .world()
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            GameEvent::Fired { player, .. } => Some(*player),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(fired, [2]);
+    assert_eq!(gap.inputs[1], shoot(1, tick - 1));
+    assert_eq!(gap.inputs[2].inputs, FrameInputs::default());
+    peer.receive_batch_with([gap, resumed], |_, _| {}).unwrap();
+    assert_eq!(peer.rollbacks(), 0);
+    assert_eq!(peer.snapshot(), host.snapshot());
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
 fn sudden_delay_growth_batches_split_controls_and_recovers_lost_packets() {
     let (mut host, mut guest, socket) = split_guest(3);
     host.schedule(1, Command::Start).unwrap();

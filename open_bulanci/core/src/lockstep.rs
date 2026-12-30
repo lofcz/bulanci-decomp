@@ -1228,7 +1228,9 @@ impl Authority {
             let Some(actor) = self.simulation().player(last.player) else {
                 continue;
             };
-            if !actor.is_alive || actor.previous_input != last.inputs {
+            if (!actor.is_alive && actor.respawn_ms.is_none())
+                || actor.previous_input != last.inputs
+            {
                 continue;
             }
             let Some((resume, next)) = self
