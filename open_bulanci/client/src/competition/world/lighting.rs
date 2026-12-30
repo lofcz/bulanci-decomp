@@ -258,6 +258,7 @@ impl Uniforms {
                 tiles.assign(&mut self.tiles, cam, light, i);
             }
         }
+        let mut bursts = [Light::zeroed(); FLASHES];
         let mut visible = 0;
         for flash in scene.flashes.iter().rev() {
             let light = Light {
@@ -265,14 +266,52 @@ impl Uniforms {
                 color: rgb(flash.color, flash.intensity),
             };
             if tiles.assign(&mut self.tiles, cam, light, LAMPS + visible) {
-                self.lights[LAMPS + visible] = light;
+                bursts[visible] = light;
                 visible += 1;
                 if visible == FLASHES {
                     break;
                 }
             }
         }
+        self.keep_shadow_slots(&bursts[..visible]);
         visible
+    }
+
+    fn keep_shadow_slots(&mut self, bursts: &[Light]) {
+        let slots = &mut self.lights[LAMPS..LAMPS + bursts.len()];
+        if bursts.len() < 2 {
+            slots.copy_from_slice(bursts);
+            return;
+        }
+        let mut remap = [usize::MAX; FLASHES];
+        let mut reserved = [false; FLASHES];
+        for (i, light) in bursts.iter().enumerate() {
+            if let Some((j, _)) = slots
+                .iter()
+                .enumerate()
+                .find(|&(j, previous)| !reserved[j] && previous.origin == light.origin)
+            {
+                remap[i] = j;
+                reserved[j] = true;
+            }
+        }
+        let mut free = 0;
+        for (light, destination) in bursts.iter().zip(&mut remap) {
+            if *destination == usize::MAX {
+                while reserved[free] {
+                    free += 1;
+                }
+                *destination = free;
+                free += 1;
+            }
+            slots[*destination] = *light;
+        }
+        for handle in self.tiles.iter_mut().flatten() {
+            if *handle > LAMPS as u32 {
+                let i = *handle as usize - LAMPS - 1;
+                *handle = (LAMPS + 1 + remap[i]) as u32;
+            }
+        }
     }
 }
 
@@ -447,6 +486,30 @@ impl Scene {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overlapping_bursts_keep_shadow_maps_while_light_priority_changes() {
+        let mut frame = Uniforms::zeroed();
+        let flash = |i: usize, level: f32| Light {
+            origin: [i as f32, 16., 42., 84.],
+            color: [1., 0.6, 0.2, level],
+        };
+        let first: [Light; FLASHES] = std::array::from_fn(|i| flash(i, 1.));
+        frame.keep_shadow_slots(&first);
+        let second: [Light; FLASHES] = std::array::from_fn(|i| flash((i + 7) % FLASHES + 1, 0.72));
+        for (i, tile) in frame.tiles.iter_mut().take(FLASHES).enumerate() {
+            tile[0] = 1;
+            tile[1] = (LAMPS + i + 1) as u32;
+        }
+        frame.keep_shadow_slots(&second);
+        for i in 1..FLASHES {
+            assert!(frame.lights[LAMPS + i] == flash(i, 0.72));
+        }
+        for (tile, light) in frame.tiles.iter().zip(second) {
+            assert_eq!(tile[0], 1);
+            assert!(frame.lights[tile[1] as usize - 1] == light);
+        }
+    }
 
     #[test]
     fn only_the_strongest_lights_reach_the_tile_and_none_spill_into_others() {

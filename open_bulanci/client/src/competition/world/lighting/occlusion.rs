@@ -1,6 +1,7 @@
 use super::super::{textures, Scenery, VOLUMES, VOLUME_RANGE};
 use super::{delta, dot, unit, vector, Point, Uniforms, Vec3, Vector, FLASHES, LAMPS};
 use bulanci_core::arena::destruction::Terrain;
+use std::collections::VecDeque;
 use wgpu as gpu;
 
 const LAMP: usize = 48;
@@ -9,6 +10,7 @@ const WIDTH: usize = 8 * LAMP;
 const COLUMNS: usize = WIDTH / BURST;
 const SOURCES: usize = FLASHES + VOLUMES;
 const HEIGHT: usize = WIDTH + SOURCES.div_ceil(COLUMNS) * BURST;
+const HISTORY: usize = 4 * FLASHES;
 
 fn rays(side: usize) -> Vec<Vec3> {
     let coordinate = |n: usize| (2. * n as f32 + 1.) / side as f32 - 1.;
@@ -47,6 +49,7 @@ pub(in super::super) struct Occlusion {
     pub view: gpu::TextureView,
     directions: Vec<Vec3>,
     origins: [Vector; SOURCES],
+    recent: VecDeque<(Vector, [u8; BURST * BURST])>,
 }
 
 impl Occlusion {
@@ -73,6 +76,7 @@ impl Occlusion {
             view: textures::image(device, queue, &desc, &atlas),
             directions: rays(BURST),
             origins: [[0.; 4]; SOURCES],
+            recent: VecDeque::new(),
         }
     }
 
@@ -100,14 +104,16 @@ impl Occlusion {
             blockers(map, light.pos, light.radius as f32, rays, &mut tile);
             self.write(queue, i, 0, LAMP, &tile);
         }
-        for origin in &mut self.origins {
-            let [x, y, z, reach] = *origin;
-            if reach > 0.
+        let dirty = |[x, y, z, reach]: Vector| {
+            reach > 0.
                 && changed(
                     Point::new(x as i32, y as i32, z as i32),
                     reach.ceil() as i32,
                 )
-            {
+        };
+        self.recent.retain(|(origin, _)| !dirty(*origin));
+        for origin in &mut self.origins {
+            if dirty(*origin) {
                 *origin = [0.; 4];
             }
         }
@@ -157,11 +163,22 @@ impl Occlusion {
             if self.origins[i] == origin {
                 continue;
             }
-            let [x, y, z, radius] = origin;
-            let source = Point::new(x as i32, y as i32, z as i32);
-            let mut tile = [255; BURST * BURST];
-            blockers(map, source, radius, &self.directions, &mut tile);
-            self.write(queue, i, WIDTH, BURST, &tile);
+            let tile = if let Some((_, tile)) =
+                self.recent.iter().find(|(position, _)| *position == origin)
+            {
+                tile
+            } else {
+                let [x, y, z, radius] = origin;
+                let source = Point::new(x as i32, y as i32, z as i32);
+                let mut tile = [255; BURST * BURST];
+                blockers(map, source, radius, &self.directions, &mut tile);
+                if self.recent.len() == HISTORY {
+                    self.recent.pop_back();
+                }
+                self.recent.push_front((origin, tile));
+                &self.recent[0].1
+            };
+            self.write(queue, i, WIDTH, BURST, tile);
             self.origins[i] = origin;
         }
     }
