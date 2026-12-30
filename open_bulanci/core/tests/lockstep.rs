@@ -6,7 +6,7 @@ use bulanci_core::lockstep::{
     HISTORY_TICKS, MAX_INPUT_LEAD, MAX_PREDICTION, RECOVERY_TICKS,
 };
 use bulanci_core::replay::Replay;
-use bulanci_core::{FrameInputs, GameEvent, RoundRules};
+use bulanci_core::{FrameInputs, GameEvent, RoundMode, RoundRules};
 
 fn roster() -> Vec<RosterEntry> {
     vec![
@@ -42,6 +42,45 @@ fn controls(tick: u64, player: u8) -> InputFrame {
             next_weapon: tick % 37 == 0,
         },
     }
+}
+
+#[test]
+fn confirmed_hits_end_score_and_death_limited_rounds_on_the_same_tick_as_replay() -> Result<()> {
+    for mode in [RoundMode::ScoreLimit, RoundMode::DeathLimit] {
+        let mut host = room(MatchConfig {
+            rules: RoundRules {
+                mode,
+                limit: 1,
+                ..RoundRules::default()
+            },
+            ..MatchConfig::default()
+        })?;
+        let mut peer = Predictor::new(host.snapshot())?;
+        let mut replay = Replay::new(host.snapshot());
+        host.schedule(1, Command::Start)?;
+        host.submit(InputFrame {
+            tick: 2,
+            player: 0,
+            inputs: FrameInputs {
+                shoot: true,
+                ..FrameInputs::default()
+            },
+        })?;
+        while host.phase() != Phase::Ended && host.tick() < TICK_RATE {
+            peer.advance()?;
+            peer.receive(host.advance()?)?;
+            replay.record_confirmed(&peer)?;
+        }
+        assert_eq!(host.phase(), Phase::Ended);
+        assert_eq!(host.world().round.winner, Some(0));
+        assert_eq!(host.simulation().player(0).unwrap().kills, 1);
+        assert_eq!(host.simulation().player(1).unwrap().deaths, 1);
+        assert_eq!(host.snapshot(), peer.snapshot());
+        assert_eq!(host.snapshot(), replay.verify()?);
+        let encoded = host.snapshot().encode()?;
+        assert_eq!(host.snapshot(), Snapshot::decode(&encoded)?);
+    }
+    Ok(())
 }
 
 #[test]
