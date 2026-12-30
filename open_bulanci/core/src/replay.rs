@@ -1,6 +1,7 @@
 use crate::engine::TICK_RATE;
 use crate::lockstep::{
-    self, AuthoritativeFrame, Authority, Predictor, Snapshot, StateHash, Timeline,
+    self, AuthoritativeFrame, Authority, Command, InputFrame, Predictor, Snapshot, StateHash,
+    Timeline, MAX_PLAYERS,
 };
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -16,6 +17,11 @@ pub const MAX_REPLAY_BYTES: usize = 64 * 1024 * 1024;
 const MAX_FRAMES: usize = TICK_RATE as usize * 60 * 60 * 4;
 const CHECKPOINT_INTERVAL: usize = 5 * TICK_RATE as usize;
 const CHECKPOINT_BUDGET: usize = 8 * 1024 * 1024;
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct RecordedButtons(#[serde(with = "lockstep::buttons")] crate::FrameInputs);
+
+type RecordedInputs = [Option<RecordedButtons>; MAX_PLAYERS as usize];
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Replay {
@@ -210,12 +216,63 @@ impl Replay {
 
     pub fn encode(&self) -> Result<Vec<u8>> {
         self.validate()?;
-        lockstep::encode(REPLAY_MAGIC, self, MAX_REPLAY_BYTES)
+        let mut raw = postcard::to_allocvec(&(&self.initial, self.len()))?;
+        for frame in &self.frames {
+            let mut keys: RecordedInputs = [None; MAX_PLAYERS as usize];
+            for input in &frame.inputs {
+                keys[input.player as usize] = Some(RecordedButtons(input.inputs));
+            }
+            raw = postcard::to_extend(&(keys, &frame.commands), raw)?;
+        }
+        raw.reserve_exact(self.len() * size_of::<StateHash>());
+        for frame in &self.frames {
+            raw.extend_from_slice(&frame.hash);
+        }
+        lockstep::encode_payload(REPLAY_MAGIC, &raw, MAX_REPLAY_BYTES)
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self> {
-        let replay: Self = lockstep::decode(REPLAY_MAGIC, bytes, MAX_REPLAY_BYTES)?;
-        replay.validate()?;
+        let raw = lockstep::decode_payload(REPLAY_MAGIC, bytes, MAX_REPLAY_BYTES)?;
+        let ((initial, len), body) = postcard::take_from_bytes::<(Snapshot, usize)>(&raw)?;
+        const HASH_BYTES: usize = size_of::<StateHash>();
+        const MIN_FRAME_BYTES: usize = MAX_PLAYERS as usize + 1 + HASH_BYTES;
+        ensure!(
+            len <= MAX_FRAMES && len <= body.len() / MIN_FRAME_BYTES,
+            "invalid replay frame count"
+        );
+        initial.validate()?;
+        let (mut actions, hashes) = body.split_at(body.len() - len * HASH_BYTES);
+        let mut replay = Self {
+            initial,
+            frames: Vec::with_capacity(len),
+        };
+        for digest in hashes.chunks_exact(HASH_BYTES) {
+            let ((keys, commands), rest) =
+                postcard::take_from_bytes::<(RecordedInputs, Vec<Command>)>(actions)?;
+            actions = rest;
+            let tick = replay
+                .last_tick()
+                .checked_add(1)
+                .context("invalid replay tick")?;
+            let inputs = keys
+                .into_iter()
+                .enumerate()
+                .filter_map(|(slot, entry)| {
+                    entry.map(|buttons| InputFrame {
+                        tick,
+                        player: slot as u8,
+                        inputs: buttons.0,
+                    })
+                })
+                .collect();
+            replay.record(AuthoritativeFrame {
+                tick,
+                inputs,
+                commands,
+                hash: digest.try_into().unwrap(),
+            })?;
+        }
+        ensure!(actions.is_empty(), "trailing replay actions");
         Ok(replay)
     }
 
@@ -380,6 +437,63 @@ impl ReplayPlayer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn replay_columns_preserve_neutral_input_empty_seats_and_consecutive_hashes() -> Result<()> {
+        use crate::lockstep::{MatchConfig, RosterEntry};
+        let config = MatchConfig {
+            capacity: MAX_PLAYERS,
+            ..Default::default()
+        };
+        let roster = (0..MAX_PLAYERS)
+            .map(|id| RosterEntry {
+                id,
+                name: format!("Player {id}"),
+                team: id,
+            })
+            .collect();
+        let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+        host.schedule(1, Command::Start)?;
+        host.advance()?;
+        let mut replay = Replay::new(host.snapshot());
+        host.schedule(2, Command::Leave(1))?;
+        host.schedule(3, Command::PauseSlots(1 << 3))?;
+        host.schedule(4, Command::Pause(false))?;
+        host.schedule(5, Command::End)?;
+        host.submit(InputFrame {
+            tick: 2,
+            player: 3,
+            inputs: crate::FrameInputs {
+                left: true,
+                shoot: true,
+                next_weapon: true,
+                ..Default::default()
+            },
+        })?;
+        while host.tick() < 5 {
+            replay.record(host.advance()?)?;
+        }
+        let bytes = replay.encode()?;
+        let restored = Replay::decode(&bytes)?;
+        assert_eq!(restored, replay);
+        assert_eq!(restored.verify()?, host.snapshot());
+        let keys = &restored.frames[0].inputs;
+        assert_eq!(
+            keys.iter().map(|key| key.player).collect::<Vec<_>>(),
+            [0, 2, 3]
+        );
+        assert_eq!(keys[0].inputs, crate::FrameInputs::default());
+        assert!(keys[2].inputs.next_weapon);
+
+        let pack = |raw: &[u8]| lockstep::encode_payload(REPLAY_MAGIC, raw, MAX_REPLAY_BYTES);
+        let mut raw = lockstep::decode_payload(REPLAY_MAGIC, &bytes, MAX_REPLAY_BYTES)?;
+        let hashes_start = raw.len() - replay.len() * size_of::<StateHash>();
+        raw.insert(hashes_start, 0);
+        assert!(Replay::decode(&pack(&raw)?).is_err());
+        let short = postcard::to_allocvec(&(&replay.initial, MAX_FRAMES))?;
+        assert!(Replay::decode(&pack(&short)?).is_err());
+        Ok(())
+    }
 
     #[test]
     fn long_replays_retain_checkpoints_throughout_the_match_within_the_byte_budget() {

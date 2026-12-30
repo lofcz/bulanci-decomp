@@ -219,7 +219,7 @@ pub struct InputFrame {
     pub inputs: FrameInputs,
 }
 
-mod buttons {
+pub(crate) mod buttons {
     use crate::FrameInputs;
     use serde::{de::Error, Deserialize, Deserializer, Serialize, Serializer};
 
@@ -521,15 +521,18 @@ impl Snapshot {
 }
 
 pub(crate) fn encode<T: Serialize>(magic: &[u8; 4], item: &T, limit: usize) -> Result<Vec<u8>> {
-    let raw = postcard::to_allocvec(item)?;
+    encode_payload(magic, &postcard::to_allocvec(item)?, limit)
+}
+
+pub(crate) fn encode_payload(magic: &[u8; 4], raw: &[u8], limit: usize) -> Result<Vec<u8>> {
     ensure!(raw.len() <= limit, "serialized data exceeds size limit");
     let mut bytes = Vec::new();
     bytes.extend_from_slice(magic);
     bytes.extend_from_slice(&PROTOCOL_VERSION.to_le_bytes());
     bytes.extend_from_slice(&SIMULATION_ID);
     bytes.extend_from_slice(&(raw.len() as u32).to_le_bytes());
-    bytes.extend_from_slice(&Blake2s256::digest(&raw));
-    bytes.extend_from_slice(&zstd::bulk::compress(&raw, 1)?);
+    bytes.extend_from_slice(&Blake2s256::digest(raw));
+    bytes.extend_from_slice(&zstd::bulk::compress(raw, 1)?);
     Ok(bytes)
 }
 
@@ -538,6 +541,13 @@ pub(crate) fn decode<T: DeserializeOwned>(
     bytes: &[u8],
     limit: usize,
 ) -> Result<T> {
+    let raw = decode_payload(magic, bytes, limit)?;
+    let (value, tail) = postcard::take_from_bytes(&raw)?;
+    ensure!(tail.is_empty(), "trailing bytes in payload");
+    Ok(value)
+}
+
+pub(crate) fn decode_payload(magic: &[u8; 4], bytes: &[u8], limit: usize) -> Result<Vec<u8>> {
     const SIZE: usize = 6 + SIMULATION_ID.len();
     const CHECKSUM: usize = SIZE + size_of::<u32>();
     const HEADER: usize = CHECKSUM + size_of::<StateHash>();
@@ -558,9 +568,7 @@ pub(crate) fn decode<T: DeserializeOwned>(
         raw.len() == size && Blake2s256::digest(&raw)[..] == bytes[CHECKSUM..HEADER],
         "corrupt payload"
     );
-    let (value, tail) = postcard::take_from_bytes(&raw)?;
-    ensure!(tail.is_empty(), "trailing bytes in payload");
-    Ok(value)
+    Ok(raw)
 }
 
 type InputSlots = [Option<FrameInputs>; MAX_PLAYERS as usize];
