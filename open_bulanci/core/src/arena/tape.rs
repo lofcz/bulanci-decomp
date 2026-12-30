@@ -165,6 +165,7 @@ struct Checkpoint {
 pub struct IndexedPlayback {
     tape: Tape,
     player: Playback,
+    scanner: Option<Box<Playback>>,
     stride: u32,
     checkpoints: Vec<Checkpoint>,
 }
@@ -176,6 +177,7 @@ impl IndexedPlayback {
         Ok(Self {
             tape,
             player,
+            scanner: None,
             stride: stride.max(CHECKPOINT_INTERVAL),
             checkpoints: Vec::new(),
         })
@@ -191,16 +193,41 @@ impl IndexedPlayback {
 
     pub fn advance(&mut self) -> Result<&Frame> {
         if self.player.advance(&self.tape)? {
-            let tick = self.frame().tick;
-            let next = (self.checkpoints.len() as u32 + 1) * self.stride;
-            if tick == next && tick < self.duration() {
-                self.checkpoints.push(Checkpoint {
-                    arena: self.player.arena.clone(),
-                    commands: self.player.commands.clone(),
-                });
-            }
+            Self::checkpoint(
+                &mut self.checkpoints,
+                &self.player,
+                self.stride,
+                self.tape.ticks,
+            );
         }
         Ok(self.frame())
+    }
+
+    pub fn indexed_tick(&self) -> u32 {
+        self.scanner.as_ref().map_or(0, |p| p.arena.frame.tick)
+    }
+
+    pub fn index_next(&mut self) -> Result<Option<&Frame>> {
+        if self.indexed_tick() >= self.duration() {
+            return Ok(None);
+        }
+        if self.scanner.is_none() {
+            self.scanner = Some(Box::new(Playback::new(self.tape.settings)?));
+        }
+        let player = self.scanner.as_mut().unwrap();
+        player.advance(&self.tape)?;
+        Self::checkpoint(&mut self.checkpoints, player, self.stride, self.tape.ticks);
+        Ok(Some(&player.arena.frame))
+    }
+
+    fn checkpoint(points: &mut Vec<Checkpoint>, player: &Playback, stride: u32, total: u32) {
+        let tick = player.arena.frame.tick;
+        if tick == (points.len() as u32 + 1) * stride && tick < total {
+            points.push(Checkpoint {
+                arena: player.arena.clone(),
+                commands: player.commands.clone(),
+            });
+        }
     }
 
     pub fn restore(&mut self, through: u32) -> Result<&Frame> {
@@ -292,6 +319,36 @@ impl Playback {
 mod tests {
     use super::*;
     use crate::arena::{Mode, Point, Weapon};
+
+    #[test]
+    fn event_scan_shares_verified_checkpoints_without_advancing_the_viewer() -> Result<()> {
+        let settings = Settings {
+            seats: 2,
+            ..Settings::new(Mode::Tdm)
+        };
+        let mut game = crate::arena::Match::new(settings, true)?;
+        let end = CHECKPOINT_INTERVAL * 2 + 5;
+        let mut expected = vec![digest(game.frame())];
+        for _ in 0..end {
+            expected.push(digest(game.step()?));
+        }
+        let mut archive = IndexedPlayback::new(game.finish()?.unwrap())?;
+        archive.advance()?;
+        while let Some(frame) = archive.index_next()? {
+            assert_eq!(digest(frame), expected[frame.tick as usize]);
+            assert_eq!(archive.frame().tick, 1);
+        }
+        assert_eq!(archive.indexed_tick(), end);
+        assert_eq!(archive.restore(end)?.tick, 2 * CHECKPOINT_INTERVAL);
+        while archive.frame().tick < end {
+            archive.advance()?;
+        }
+        assert_eq!(digest(archive.frame()), expected[end as usize]);
+        assert_eq!(archive.restore(0)?.tick, 0);
+        assert!(archive.index_next()?.is_none());
+        assert_eq!(archive.checkpoints.len(), 2);
+        Ok(())
+    }
 
     #[test]
     fn seeking_restores_input_combat_and_handoffs_at_block_boundaries() -> Result<()> {
