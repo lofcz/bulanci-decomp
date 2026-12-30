@@ -1,0 +1,626 @@
+use super::*;
+use crate::MapObstacle;
+use mlua::{Error, FromLua, Lua, MultiValue, Result, Value};
+
+pub(crate) struct Host<'a> {
+    state: &'a mut LevelState,
+    sim: &'a mut EngineSimulation,
+    pub notifications: VecDeque<(u8, u16)>,
+}
+
+fn invalid(message: &str) -> Error {
+    Error::runtime(message)
+}
+
+impl<'a> Host<'a> {
+    pub fn new(state: &'a mut LevelState, sim: &'a mut EngineSimulation) -> Self {
+        Self {
+            state,
+            sim,
+            notifications: VecDeque::new(),
+        }
+    }
+
+    fn view_index(&self, handle: i32) -> Result<usize> {
+        if handle > 0 && handle as usize <= self.state.views.len() {
+            Ok(handle as usize - 1)
+        } else {
+            Err(invalid("invalid level view handle"))
+        }
+    }
+
+    fn sync_obstacle(&mut self, index: usize) {
+        let view = &self.state.views[index];
+        if view.collision.is_some() {
+            self.sim.set_script_obstacle(
+                view.id,
+                view.slot,
+                view.world_collision(),
+                view.fire_through,
+            );
+        }
+    }
+
+    fn pause(&mut self, index: usize) {
+        let view = &mut self.state.views[index];
+        if view.playing {
+            view.playing = false;
+            if view.slot != u8::MAX {
+                self.notifications.push_back((view.slot, u16::MAX));
+            }
+        }
+    }
+
+    fn play(&mut self, index: usize, repeat: bool) {
+        let now = self.state.now_ms;
+        let view = &mut self.state.views[index];
+        view.playing = true;
+        view.repeat = repeat;
+        view.last_frame_ms = now;
+    }
+
+    fn track(&mut self, index: usize, track: usize, flags: i32) -> Result<()> {
+        self.pause(index);
+        let view = &mut self.state.data.views[index];
+        let key = view
+            .resources
+            .get(track)
+            .ok_or_else(|| invalid("invalid animation track"))?;
+        let asset = self
+            .state
+            .source
+            .assets()
+            .get(key)
+            .ok_or_else(|| invalid("missing level image"))?;
+        if view.kind == ViewKind::Animation && asset.frames.is_empty() {
+            return Err(invalid("animation has no frames"));
+        }
+        view.width = asset.width;
+        view.height = asset.height;
+        view.track = track;
+        view.frame = 0;
+        view.next_frame = usize::from(asset.frames.len() > 1);
+        if flags >= 0 {
+            view.playback_flags = flags as u8;
+        }
+        if view.is_visible() && view.playback_flags & 1 != 0 {
+            let repeat = view.playback_flags & 2 != 0;
+            self.play(index, repeat);
+        }
+        Ok(())
+    }
+
+    pub fn advance_frame(&mut self, index: usize, now: u64) -> Result<(u8, Vec<u16>, bool)> {
+        let view = &mut self.state.data.views[index];
+        let key = view
+            .resource()
+            .ok_or_else(|| invalid("missing animation"))?;
+        let frames = &self.state.source.assets()[&key].frames;
+        let frame = &frames[view.next_frame];
+        view.frame = view.next_frame;
+        view.next_frame = (view.frame + 1) % frames.len();
+        view.last_frame_ms = now;
+        view.x = view.x.saturating_add(frame.offset.0);
+        view.y = view.y.saturating_add(frame.offset.1);
+        let result = (
+            view.slot,
+            frame.markers.clone(),
+            !view.repeat && view.stop_frame == view.next_frame,
+        );
+        self.sync_obstacle(index);
+        Ok(result)
+    }
+
+    fn handle(&mut self) -> Result<i32> {
+        self.state.next_object = self
+            .state
+            .next_object
+            .checked_sub(1)
+            .ok_or_else(|| invalid("level handle overflow"))?;
+        Ok(self.state.next_object)
+    }
+
+    pub fn dispatch(&mut self, lua: &Lua, op: &str, args: MultiValue) -> Result<Value> {
+        let arg = |i: usize| {
+            args.get(i)
+                .cloned()
+                .ok_or_else(|| Error::runtime(format!("missing argument {i} to {op}")))
+        };
+        let int = |i| i32::from_lua(arg(i)?, lua);
+        let rect = |i: usize| -> Result<_> {
+            Ok(MapObstacle {
+                x1: int(i)?,
+                y1: int(i + 1)?,
+                x2: int(i + 2)?,
+                y2: int(i + 3)?,
+            })
+        };
+        let result = match op {
+            "get_global" => {
+                return match self.state.globals.get(&(int(0)? as u8)) {
+                    Some(GlobalVarValue::String(text)) => {
+                        Ok(Value::String(lua.create_string(text)?))
+                    }
+                    Some(GlobalVarValue::Integer(value)) => Ok(Value::Integer((*value).into())),
+                    None => Ok(Value::Integer(0)),
+                }
+            }
+            "set_global" => {
+                let value = match arg(1)? {
+                    Value::String(value) => GlobalVarValue::String(value.to_str()?.to_owned()),
+                    _ => GlobalVarValue::Integer(int(1)?),
+                };
+                self.state.globals.insert(int(0)? as u8, value);
+                return arg(1);
+            }
+            "rand" => self.sim.rand_range(int(0)?, int(1)?),
+            "get_tunable" | "set_tunable" => {
+                let name = String::from_lua(arg(0)?, lua)?;
+                let tunables = &mut self.sim.tunables;
+                if op == "set_tunable" {
+                    return Ok(Value::Boolean(crate::gameplay::set_tunable_field(
+                        tunables,
+                        &name,
+                        int(1)?,
+                    )));
+                }
+                match name.as_str() {
+                    "player_speed" => tunables.player_speed,
+                    "player_w" => tunables.player_w,
+                    "player_h" => tunables.player_h,
+                    "arena_w" => tunables.arena_w,
+                    "arena_h" => tunables.arena_h,
+                    "bullet_speed" => tunables.bullet_speed,
+                    _ => return Ok(Value::Nil),
+                }
+            }
+            "is_server" => i32::from(self.state.role != LevelRole::Client),
+            "is_net" => self.state.role as i32,
+            "load_preface" => {
+                self.state.preface = int(0)? as u32;
+                0
+            }
+            "set_music" => {
+                self.state.music = int(0)? as u32;
+                self.state.sound_bank = int(1)? as u32;
+                0
+            }
+            "play_slot_sound" => {
+                self.state.effects.push(LevelEffect::Sound {
+                    index: int(0)?,
+                    slot: int(1)? as u8,
+                });
+                0
+            }
+            "set_insert_mode" => {
+                let layer = int(0)?;
+                if !(0..=2).contains(&layer) {
+                    return Err(invalid("invalid layer"));
+                }
+                self.state.layer = layer as u8;
+                layer
+            }
+            "create_image" | "create_anim" | "create_mine" | "create_obstacle" => {
+                let index = self.state.views.len();
+                if index >= 65536 {
+                    return Err(invalid("too many level entities"));
+                }
+                let id = (index + 1) as u32;
+                let kind = match op {
+                    "create_image" => ViewKind::Image,
+                    "create_anim" => ViewKind::Animation,
+                    "create_mine" => ViewKind::Mine,
+                    _ => ViewKind::Obstacle,
+                };
+                let mut view = if kind == ViewKind::Obstacle {
+                    let mut view = LevelView::new(id, kind, 0, 0);
+                    view.collision = Some(rect(0)?);
+                    view
+                } else {
+                    LevelView::new(id, kind, int(0)?, int(1)?)
+                };
+                if kind == ViewKind::Image {
+                    view.resources.push(int(2)? as u32);
+                }
+                if kind == ViewKind::Animation {
+                    view.resources = Vec::<u32>::from_lua(arg(3)?, lua)?;
+                }
+                self.state.views.push(view);
+                if kind == ViewKind::Animation {
+                    self.track(index, 0, int(2)?)?;
+                }
+                if kind == ViewKind::Image {
+                    self.track(index, 0, 0)?;
+                }
+                id as i32
+            }
+            "get_slot" => self.state.slots.get(&(int(0)? as u8)).copied().unwrap_or(0) as i32,
+            "insert_view"
+            | "remove_view"
+            | "bind_to_slot"
+            | "set_obstacle_bounds"
+            | "set_position"
+            | "set_order_axis"
+            | "enable_fire_through"
+            | "set_opacity"
+            | "set_image_mask"
+            | "set_active"
+            | "show_view"
+            | "hide_view"
+            | "resort_depth"
+            | "set_anim"
+            | "play_anim"
+            | "pause_anim"
+            | "set_anim_stop_frame"
+            | "seek_anim"
+            | "is_animation_playing" => {
+                let id = int(0)?;
+                if id == 0 {
+                    return Ok(Value::Integer(0));
+                }
+                let index = self.view_index(id)?;
+                let data = &mut self.state.data;
+                let view = &mut data.views[index];
+                match op {
+                    "insert_view" => {
+                        view.layer = data.layer;
+                        view.inserted = true;
+                        if view.kind == ViewKind::Mine {
+                            self.sim.place_mine(view.x, view.y);
+                        }
+                        if view.visible && view.playback_flags & 1 != 0 {
+                            let repeat = view.playback_flags & 2 != 0;
+                            self.play(index, repeat);
+                        }
+                    }
+                    "remove_view" => {
+                        view.inserted = false;
+                        if view.slot != u8::MAX {
+                            data.slots.remove(&view.slot);
+                        }
+                        view.slot = u8::MAX;
+                        self.pause(index);
+                        self.sync_obstacle(index);
+                        if int(1)? != 0 {
+                            return Ok(Value::Integer(0));
+                        }
+                    }
+                    "bind_to_slot" => {
+                        let slot = int(1)? as u8;
+                        data.slots.remove(&view.slot);
+                        view.slot = if slot < 128 { slot } else { u8::MAX };
+                        if slot < 128 {
+                            if let Some(old) = data.slots.insert(slot, view.id) {
+                                data.views[old as usize - 1].slot = u8::MAX;
+                                self.sync_obstacle(old as usize - 1);
+                            }
+                        }
+                    }
+                    "set_obstacle_bounds" => view.collision = Some(rect(1)?),
+                    "set_position" => {
+                        view.x = int(1)?;
+                        view.y = int(2)?;
+                    }
+                    "set_order_axis" => view.depth_offset = int(1)?,
+                    "resort_depth" => view.layer = 1,
+                    "enable_fire_through" => view.fire_through = int(1)? != 0,
+                    "set_opacity" => view.opacity = int(1)? as u8,
+                    "set_image_mask" => view.mask = Some(int(1)? as u32),
+                    "set_active" => view.active = int(1)? > 0,
+                    "show_view" => {
+                        let hidden = !view.visible;
+                        view.visible = true;
+                        if hidden && view.inserted && view.playback_flags & 1 != 0 {
+                            let repeat = view.playback_flags & 2 != 0;
+                            self.play(index, repeat);
+                        }
+                    }
+                    "hide_view" => {
+                        view.visible = false;
+                        self.pause(index);
+                    }
+                    "set_anim" => self.track(index, int(1)? as usize, int(2)?)?,
+                    "is_animation_playing" => return Ok(Value::Integer(view.playing.into())),
+                    "pause_anim" => self.pause(index),
+                    "play_anim" => {
+                        let repeat = int(1)? != 0;
+                        view.playback_flags =
+                            (view.playback_flags & 2) | 1 | (u8::from(repeat) << 1);
+                        self.pause(index);
+                        self.play(index, repeat);
+                    }
+                    "set_anim_stop_frame" => view.stop_frame = int(1)? as usize,
+                    "seek_anim" => {
+                        let key = view.resource().ok_or_else(|| invalid("no track to seek"))?;
+                        let count = self.state.source.assets()[&key].frames.len();
+                        let target = int(1)? as usize;
+                        if target >= count {
+                            return Err(invalid("frame outside animation"));
+                        }
+                        while self.state.views[index].frame != target {
+                            let (slot, markers, _) =
+                                self.advance_frame(index, self.state.now_ms)?;
+                            if slot != u8::MAX {
+                                self.notifications
+                                    .extend(markers.into_iter().map(|m| (slot, m)));
+                            }
+                        }
+                    }
+                    _ => unreachable!(),
+                }
+                self.sync_obstacle(index);
+                id
+            }
+            "define_trace_area" | "define_simple_trace_area" => {
+                let flags = if op == "define_trace_area" {
+                    int(5)? as u32
+                } else {
+                    0
+                };
+                self.state.zones.push(LevelZone {
+                    id: int(0)?,
+                    bounds: rect(1)?,
+                    flags: flags | LevelZone::SCRIPT,
+                    occupants: 0,
+                });
+                0
+            }
+            "insert_bulanci" => {
+                self.state.layer = 1;
+                let ids: Vec<_> = self
+                    .sim
+                    .state
+                    .players
+                    .iter()
+                    .filter(|p| p.id < 4 || p.id >= 125)
+                    .map(|p| p.id)
+                    .collect();
+                for id in ids {
+                    self.sim.place_player(id);
+                }
+                if self.sim.state.round.rules.training {
+                    self.sim.add_training_bots();
+                }
+                0
+            }
+            "insert_vampires" => {
+                self.sim.add_vampires();
+                0
+            }
+            "insert_opponent" => {
+                self.state.layer = 1;
+                self.sim.add_opponent(int(0)?, int(1)?, int(2)?, int(3)?);
+                0
+            }
+            "teleport_player" | "teleport_player_to" => {
+                let slot = int(0)? as u8;
+                let (x, y, force) = if op == "teleport_player" {
+                    (-1, -1, false)
+                } else {
+                    (int(1)?, int(2)?, int(3)? != 0)
+                };
+                let ok = self.sim.teleport(slot, x, y, force);
+                if ok {
+                    self.state
+                        .effects
+                        .push(LevelEffect::Teleport { slot, x, y, force });
+                }
+                ok.into()
+            }
+            "fire_shot" | "fire_shot_ex" => {
+                let (x, y, direction, slot, flags) = (
+                    int(0)?,
+                    int(1)?,
+                    int(2)? as u8,
+                    int(3)? as u8,
+                    int(4)? as u8,
+                );
+                let frames = if op == "fire_shot_ex" {
+                    self.state
+                        .collections
+                        .get(&int(5)?)
+                        .cloned()
+                        .ok_or_else(|| invalid("unknown shot collection"))?
+                } else {
+                    Vec::new()
+                };
+                self.sim.spawn_shot(x, y, direction, slot, flags);
+                self.state.effects.push(LevelEffect::Shot {
+                    x,
+                    y,
+                    direction,
+                    slot,
+                    flags,
+                    frames,
+                });
+                0
+            }
+            "register_timer" => {
+                let id = int(0)?;
+                let index = if id == -1 {
+                    self.state.timers.len()
+                } else {
+                    id as usize
+                };
+                if index >= 65536 {
+                    return Err(invalid("timer slot out of range"));
+                }
+                if index >= self.state.timers.len() {
+                    self.state.timers.resize(index + 1, None);
+                }
+                self.state.timers[index] = Some(LevelTimer::new(
+                    self.state.now_ms,
+                    int(1)? as u32,
+                    int(2)? as u32,
+                ));
+                index as i32
+            }
+            "release_timer" | "set_timer_delay" | "resume_timer" | "suspend_timer"
+            | "get_timer_data" | "set_timer_data" => {
+                let id = int(0)?;
+                let now = self.state.now_ms;
+                if let Some(entry) = self.state.timers.get_mut(id as usize) {
+                    if op == "release_timer" {
+                        *entry = None;
+                        return Ok(Value::Integer(0));
+                    }
+                    if let Some(timer) = entry {
+                        match op {
+                            "set_timer_delay" => timer.delay_ms = int(1)? as u32,
+                            "resume_timer" => timer.resume(now),
+                            "suspend_timer" => timer.suspend(),
+                            "set_timer_data" => timer.data = int(1)?,
+                            "get_timer_data" => return Ok(Value::Integer(timer.data.into())),
+                            _ => unreachable!(),
+                        }
+                    }
+                }
+                id
+            }
+            "new_collection" => {
+                let handle = self.handle()?;
+                self.state.collections.insert(handle, Vec::new());
+                handle
+            }
+            "get_resource" => int(0)?,
+            "free_object" => {
+                self.state.collections.remove(&int(0)?);
+                0
+            }
+            "collection_insert" | "collection_remove" | "collection_get" | "collection_set"
+            | "collection_count" | "collection_resize" => {
+                let id = int(0)?;
+                let list = self
+                    .state
+                    .collections
+                    .get_mut(&id)
+                    .ok_or_else(|| invalid("unknown script collection"))?;
+                if op == "collection_count" {
+                    return Ok(Value::Integer(list.len() as _));
+                }
+                let index = int(1)?;
+                let at = if index < 0 {
+                    list.len()
+                } else {
+                    index as usize
+                };
+                if at > 65536 || (op != "collection_resize" && at > list.len()) {
+                    return Err(invalid("invalid collection index"));
+                }
+                match op {
+                    "collection_insert" => list.insert(at, int(2)? as u32),
+                    "collection_remove" => {
+                        let end = at.saturating_add(int(2)? as usize);
+                        if end > list.len() {
+                            return Err(invalid("invalid collection range"));
+                        }
+                        list.drain(at..end);
+                    }
+                    "collection_resize" => list.truncate(at),
+                    "collection_get" => {
+                        return Ok(Value::Integer(
+                            *list.get(at).ok_or_else(|| invalid("invalid item"))? as _,
+                        ))
+                    }
+                    "collection_set" => {
+                        *list.get_mut(at).ok_or_else(|| invalid("invalid item"))? = int(2)? as u32
+                    }
+                    _ => unreachable!(),
+                }
+                id
+            }
+            "strm_create_mem" => {
+                let id = self.handle()?;
+                self.state.streams.insert(
+                    id,
+                    Stream {
+                        capacity: int(0)? as u32,
+                        growth: int(1)? as u32,
+                        ..Stream::default()
+                    },
+                );
+                id
+            }
+            "set_comm_strm" => {
+                self.state.comm_stream = int(0)?;
+                self.state.comm_stream
+            }
+            "strm_destroy" => {
+                let id = int(0)?;
+                if self.state.comm_stream != id {
+                    self.state.streams.remove(&id);
+                }
+                0
+            }
+            "strm_send" | "strm_read" | "strm_write" | "strm_set_size" | "strm_get_size"
+            | "strm_seek" | "strm_get_pos" => {
+                let id = int(0)?;
+                let stream = self
+                    .state
+                    .data
+                    .streams
+                    .get_mut(&id)
+                    .ok_or_else(|| invalid("unknown level stream"))?;
+                match op {
+                    "strm_send" => {
+                        stream.cursor = stream.bytes.len();
+                        if self.state.data.role != LevelRole::Offline {
+                            self.state
+                                .data
+                                .effects
+                                .push(LevelEffect::Packet(stream.bytes.clone()));
+                        }
+                    }
+                    "strm_read" => {
+                        let bytes = int(1)? as usize;
+                        if bytes > 4 || stream.cursor + bytes > stream.bytes.len() {
+                            return Err(invalid("short level message"));
+                        }
+                        let mut raw = [0; 4];
+                        raw[..bytes]
+                            .copy_from_slice(&stream.bytes[stream.cursor..stream.cursor + bytes]);
+                        stream.cursor += bytes;
+                        return Ok(Value::Integer(i32::from_le_bytes(raw).into()));
+                    }
+                    "strm_write" => {
+                        let bytes = int(2)? as usize;
+                        if bytes > 4 {
+                            return Err(invalid("invalid level integer width"));
+                        }
+                        let end = stream.cursor + bytes;
+                        stream.resize(end.max(stream.bytes.len()))?;
+                        stream.bytes[stream.cursor..end]
+                            .copy_from_slice(&int(1)?.to_le_bytes()[..bytes]);
+                        stream.cursor = end;
+                    }
+                    "strm_set_size" => stream.resize(int(1)? as usize)?,
+                    "strm_get_size" => return Ok(Value::Integer(stream.bytes.len() as _)),
+                    "strm_get_pos" => return Ok(Value::Integer(stream.cursor as _)),
+                    "strm_seek" => {
+                        let offset = int(1)? as usize;
+                        if offset > stream.bytes.len() {
+                            return Err(invalid("seek outside level message"));
+                        }
+                        stream.cursor = offset;
+                    }
+                    _ => unreachable!(),
+                }
+                id
+            }
+            "evaluate_and_return_first" => int(0)?,
+            _ => return Err(Error::runtime(format!("unknown level operation {op}"))),
+        };
+        Ok(Value::Integer(result.into()))
+    }
+}
+
+impl Stream {
+    fn resize(&mut self, size: usize) -> Result<()> {
+        if size > 4096 || (size > self.capacity as usize && self.growth == 0) {
+            return Err(invalid("level stream exceeds capacity"));
+        }
+        self.bytes.resize(size, 0);
+        self.cursor = self.cursor.min(size);
+        Ok(())
+    }
+}

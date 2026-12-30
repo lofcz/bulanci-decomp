@@ -1,0 +1,212 @@
+use anyhow::Result;
+use bulanci_core::engine::EngineSimulation;
+use bulanci_core::levels::{
+    LevelAsset, LevelAssets, LevelEffect, LevelRole, LevelRuntime, LevelSource, LevelState,
+    STOCK_LEVELS,
+};
+use bulanci_core::Position;
+
+fn start(key: u32, role: LevelRole) -> Result<(LevelRuntime, LevelState, EngineSimulation)> {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    sim.add_player(1, 1, 530, 380);
+    let (runtime, state) =
+        LevelRuntime::load_with_role(LevelSource::stock(key)?, 17, &mut sim, role)?;
+    Ok((runtime, state, sim))
+}
+
+fn advance(
+    runtime: &mut LevelRuntime,
+    state: &mut LevelState,
+    sim: &mut EngineSimulation,
+    ticks: usize,
+) -> Result<()> {
+    for _ in 0..ticks {
+        let expired = sim.tick(&[]);
+        runtime.tick(state, sim, &expired)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn authored_scenes_initialize_and_replay_from_mid_animation() -> Result<()> {
+    let en = LevelRuntime::catalog(0)?;
+    let cs = LevelRuntime::catalog(1)?;
+    assert_eq!(en.len(), 6);
+    assert_eq!(cs[2].title, "Noční směna");
+    assert_eq!(en[2].title, "Steel works");
+    for (i, key) in STOCK_LEVELS.into_iter().enumerate() {
+        assert_eq!(en[i].guid, cs[i].guid);
+        assert_eq!(en[i].key, key);
+        let (mut runtime, mut state, mut sim) = start(key, LevelRole::Offline)?;
+        assert_eq!(state.descriptor, en[i]);
+        assert!(state.preface != 0 && !sim.state.script_obstacles.is_empty());
+        assert!(state
+            .views
+            .iter()
+            .any(|v| v.is_visible() && v.width == 800 && v.height == 515));
+        if key == 65855 {
+            assert_eq!(sim.state.script_obstacles.len(), 6);
+            assert_eq!(state.preface, 65847);
+        }
+        advance(&mut runtime, &mut state, &mut sim, 137)?;
+        let bytes = postcard::to_allocvec(&state)?;
+        let mut rewind: LevelState = postcard::from_bytes(&bytes)?;
+        let mut restored = LevelRuntime::restore(&rewind)?;
+        let mut other = sim.clone();
+        advance(&mut runtime, &mut state, &mut sim, 540)?;
+        advance(&mut restored, &mut rewind, &mut other, 540)?;
+        assert_eq!(state, rewind, "script diverged for {key}");
+        assert_eq!(sim, other, "simulation diverged for {key}");
+        runtime.shutdown(&mut state, &mut sim)?;
+        assert!(state.stopped && state.views.is_empty() && sim.state.script_obstacles.is_empty());
+    }
+    Ok(())
+}
+
+#[test]
+fn a_pipe_hit_schedules_the_exit_shot_and_the_client_reproduces_it() -> Result<()> {
+    let (mut runtime, mut state, mut sim) = start(65857, LevelRole::Host)?;
+    runtime.hit(&mut state, &mut sim, 10, 1, 3)?;
+    assert_eq!(state.timers.len(), 1);
+    runtime.hit(&mut state, &mut sim, 10, 1, 2)?;
+    assert_eq!(state.timers[1].as_ref().unwrap().data, 0x0103);
+    advance(&mut runtime, &mut state, &mut sim, 119)?;
+    assert!(!state
+        .effects
+        .iter()
+        .any(|e| matches!(e, LevelEffect::Shot { .. })));
+    advance(&mut runtime, &mut state, &mut sim, 1)?;
+    assert!(state.timers[1].is_none());
+    let shot = LevelEffect::Shot {
+        x: 500,
+        y: 440,
+        direction: 2,
+        slot: 1,
+        flags: 1,
+        frames: vec![],
+    };
+    assert!(state.effects.contains(&shot));
+    let bytes = state
+        .effects
+        .iter()
+        .find_map(|effect| match effect {
+            LevelEffect::Packet(bytes) => Some(bytes),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(bytes, &[1, 3, 1]);
+    let (client, mut remote, mut other) = start(65857, LevelRole::Client)?;
+    client.receive(&mut remote, &mut other, bytes)?;
+    assert!(remote.effects.contains(&shot));
+    assert!(!remote
+        .effects
+        .iter()
+        .any(|e| matches!(e, LevelEffect::Packet(_))));
+    assert_eq!(sim.state.bullets.len(), other.state.bullets.len());
+    assert!(!other.state.bullets.is_empty());
+    Ok(())
+}
+
+#[test]
+fn cover_markers_remove_the_collision_shape_and_portals_move_the_actor() -> Result<()> {
+    let (mut runtime, mut state, mut sim) = start(65859, LevelRole::Host)?;
+    assert_eq!(state.zones.len(), 7);
+    for expected in [true, false] {
+        runtime.hit(&mut state, &mut sim, 17, 0, 1)?;
+        assert!(state.effects.contains(&LevelEffect::Packet(vec![2, 17])));
+        advance(&mut runtime, &mut state, &mut sim, 21)?;
+        assert_eq!(state.view_at_slot(17).is_some(), expected);
+        assert_eq!(
+            sim.state.script_obstacles.iter().any(|o| o.slot == 17),
+            expected
+        );
+    }
+    let actor = sim.player_mut(0).unwrap();
+    let bounds = actor.hitbox();
+    actor.pos.x += 40 - bounds.x1;
+    actor.pos.y += 195 - bounds.y1;
+    advance(&mut runtime, &mut state, &mut sim, 1)?;
+    let destination = sim
+        .state
+        .teleports
+        .iter()
+        .find(|t| t.player_id == 0)
+        .unwrap()
+        .destination;
+    assert!(destination == Position::new(452, 77) || destination == Position::new(704, 387));
+    advance(&mut runtime, &mut state, &mut sim, 32)?;
+    let bounds = sim.player(0).unwrap().hitbox();
+    assert_eq!((bounds.x1, bounds.y1), (destination.x, destination.y));
+    Ok(())
+}
+
+fn editor_script() -> Vec<u8> {
+    let mut code = vec![0, 11, 1, 0];
+    code.extend_from_slice(&1000i32.to_le_bytes());
+    for (slot, text) in [
+        (0, "Příliš žluťoučký"),
+        (2, "0106164F-4EAA-4B6E-B9E3-07C9211D4A21"),
+    ] {
+        code.extend([11, slot, 27]);
+        for unit in text.encode_utf16().chain([0]) {
+            code.extend(unit.to_le_bytes());
+        }
+    }
+    let ret = [17, 0, 0, 0, 0, 0];
+    code.extend(ret);
+    let init = code.len() as u32;
+    code.extend([0, 53]);
+    code.extend(100001u32.to_le_bytes());
+    code.extend([52, 0, 0, 0, 0, 0, 51, 46, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    code.extend(100002u32.to_le_bytes());
+    code.extend([51, 47]);
+    for value in [13i32, 24, 121, 99] {
+        code.push(0);
+        code.extend(value.to_le_bytes());
+    }
+    code.push(50);
+    code.extend(ret);
+    let empty = code.len() as u32;
+    code.push(0);
+    code.extend(ret);
+    let mut bytes = Vec::new();
+    for field in [code.len() as u32, 11, 3] {
+        bytes.extend(field.to_le_bytes());
+    }
+    bytes.extend(code);
+    for addr in [0, init].into_iter().chain([empty; 9]) {
+        bytes.extend(addr.to_le_bytes());
+    }
+    bytes
+}
+
+#[test]
+fn editor_bytecode_supplies_metadata_assets_and_collision_shapes() -> Result<()> {
+    let mut assets = LevelAssets::new();
+    assets.insert(
+        100002,
+        LevelAsset {
+            width: 800,
+            height: 515,
+            frames: Vec::new(),
+        },
+    );
+    let bytes = editor_script();
+    let level = LevelSource::community(100006, &bytes, assets.clone())?;
+    let mut sim = EngineSimulation::new();
+    let (_, state) = LevelRuntime::load_source(level, 4, &mut sim)?;
+    assert_eq!(state.descriptor.title, "Příliš žluťoučký");
+    assert_eq!(state.preface, 100001);
+    assert_eq!(state.views[0].resource(), Some(100002));
+    assert_eq!(sim.state.script_obstacles[0].bounds.x2, 121);
+    let saved = postcard::to_allocvec(&state)?;
+    let restored: LevelState = postcard::from_bytes(&saved)?;
+    assert_eq!(state.content_hash()?, restored.content_hash()?);
+    LevelRuntime::restore(&restored)?;
+    let mut bad = bytes.clone();
+    bad[13] = 255;
+    assert!(LevelSource::community(100006, &bad, assets.clone()).is_err());
+    assert!(LevelSource::community(100006, &bytes[..bytes.len() - 1], assets).is_err());
+    Ok(())
+}
