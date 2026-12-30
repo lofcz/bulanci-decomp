@@ -17,12 +17,13 @@ class CStartGame2 : public CWindow, public IDSUpdated {
     enum { PanelLeft = 230, PanelTop = 50 };
     enum { PromptTimer = 0, PromptBlinkMs = 500 };
     enum { MaxNameLength = 40, PlayerSpacing = 130, ChatWidth = 270 };
+    enum { ListIndent = 10, ListHeadingHeight = 26 };
     CEdit* playerNames[GameSlot::PlayerCount];
     CColorSet* colors[GameSlot::PlayerCount];
     CGame* game;
     CStaticText* gameTypeCaption;
     CStaticText* startPrompt;
-    CLevelList* levels;
+    CLevelList* levelList;
     CButton* startButton;
     bool duplicateSerialWarningPending;
     bool duplicateSerialBroadcastPending;

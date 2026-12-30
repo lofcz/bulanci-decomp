@@ -111,7 +111,7 @@ case "actor":
     break;
 case "arena":
     lifetime("CStartGame2", 0x4104f0, 0x40bb90, [
-        view, ["levels", 0xb4], ["duplicateSerialWarningPending", 0xbc, 1],
+        view, ["levelList", 0xb4], ["duplicateSerialWarningPending", 0xbc, 1],
         ["duplicateSerialBroadcastPending", 0xbd, 1]
     ]);
     lifetime("CGaming", 0x41ff90, 0x41b850, [

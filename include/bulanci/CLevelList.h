@@ -10,7 +10,8 @@ class CLevelList : public CListBox {
 public:
     DS_DECLARE_CLASS(CLevelList);
 
-    int SelectionCount() const { return SelectedCount(); }
+    enum { Left = 30, Top = 270, Right = 230, Bottom = 440 };
+
     Level* SelectedLevel() const { return SelectedItemAt(0)->GetLevel(); }
 
     CLevelList();

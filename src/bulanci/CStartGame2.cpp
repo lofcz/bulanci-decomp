@@ -74,7 +74,7 @@ void CStartGame2::OnEvent(ushort message, uint first, uint second) {
         UpdateGamemodeCaption();
         return;
     case GameEvent::Level:
-        levels->SelectLevel(game->LevelGuid());
+        levelList->SelectLevel(game->LevelGuid());
         return;
     case GameEvent::Progress:
         if (first == GamePeer::LoadingLevel) {
@@ -92,8 +92,8 @@ void CStartGame2::OnEvent(ushort message, uint first, uint second) {
 void CStartGame2::OnBroadcast(ushort message, uint first, uint second) {
     switch (message) {
     case GameEvent::SelectionChanged:
-        if (EventSender(first) == levels && levels->SelectionCount() == 1) {
-            CBulanciConfigStore::Level* level = levels->SelectedLevel();
+        if (EventSender(first) == levelList && levelList->SelectedCount() == 1) {
+            CBulanciConfigStore::Level* level = levelList->SelectedLevel();
             game->SetSelectedLevel(level->guid, this);
         }
         break;
@@ -241,21 +241,21 @@ CStartGame2::CStartGame2(CGame* owner)
     AddChild(new CButton(Point(400, 210), gameTexts[GameText::Settings], GameEvent::Setup, false,
                          GameSample::IconClick, NULL));
 
-    const int levelTop = 244;
+    const int headingTop = CLevelList::Top - ListHeadingHeight;
     AddChild(
-        new CStaticText(Point(Margin, levelTop), gameTexts[GameText::Levels], 2, GameResource::ButtonFont));
+        new CStaticText(Point(Margin, headingTop), gameTexts[GameText::Levels], 2, GameResource::ButtonFont));
 
-    levels = new CLevelList;
+    levelList = new CLevelList;
     int levelCount = game->LevelCount();
     for (int i = 0; i < levelCount; ++i)
-        levels->AddLevel(game->GetLevel(i));
+        levelList->AddLevel(game->GetLevel(i));
 #if BULANCI_RELEASE >= 182
-    levels->SelectLevel(game->LevelGuid());
+    levelList->SelectLevel(game->LevelGuid());
 #endif
-    AddChild(levels);
+    AddChild(levelList);
     if (!game->IsHost())
-        levels->Disable();
-    BuildLobbyChatPanel(this, game, 240, levelTop);
+        levelList->Disable();
+    BuildLobbyChatPanel(this, game, CLevelList::Right + ListIndent, headingTop);
 
     const Point startPosition(MenuButtonX - PanelLeft, MenuButtonY - PanelTop);
     startButton = new CButton(
@@ -280,7 +280,7 @@ void CStartGame2::BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y
     if (!game->HasNetwork())
         return;
 
-    enum { ChatInset = 10, ChatItemWidth = 290, SelectorGap = 3, EditorTop = 174, SelectorInset = 4 };
+    enum { InitialChatItemWidth = 290, SelectorGap = 3, EditorTop = 174, SelectorInset = 4 };
     int editorRight = x + ChatWidth;
     CColorSwitch* selector = NULL;
     if (game->LocalPlayerCount() > 1) {
@@ -293,10 +293,11 @@ void CStartGame2::BuildLobbyChatPanel(CDSView* parent, CGame* game, int x, int y
     parent->AddChild(
         new CStaticText(CDSImage::Point(x, y), gameTexts[GameText::Chat], 2, GameResource::ButtonFont));
     RECT area;
-    CChatList* list =
-        new CChatList(CDSRect::Set(area, x + ChatInset, y + 26, x + ChatWidth, y + 166), ChatItemWidth, game);
+    CChatList* list = new CChatList(
+        CDSRect::Set(area, x + ListIndent, y + ListHeadingHeight, x + ChatWidth, y + 166),
+        InitialChatItemWidth, game);
     parent->AddChild(list);
     parent->AddChild(
-        new CChatEdit(CDSRect::Set(area, x + ChatInset, y + EditorTop, editorRight, y + 206),
+        new CChatEdit(CDSRect::Set(area, x + ListIndent, y + EditorTop, editorRight, y + 206),
                       selector, list, game));
 }

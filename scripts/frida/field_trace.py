@@ -28,7 +28,7 @@ CASES = {
     "app": {"CDSApp": ("mouseIndex",)},
     "menu": {"CAdvertising": ("dismissBlocked",), "CExitDlg": ("centrumLogo",)},
     "actor": {"CListViewer": ("items.size",), "CBulanek": ("previousWeaponAnchor.x",)},
-    "arena": {"CStartGame2": ("levels",), "CGaming": ("insertLayer",)},
+    "arena": {"CStartGame2": ("levelList",), "CGaming": ("insertLayer",)},
     "array": {"CGaming.reservedItems": ("capacity", "size")},
     "layout": {"CGaming": ("insertLayer",)},
     "settings": {"CBulanciConfigStore": ("historyPage.low",)},
