@@ -5,11 +5,11 @@ Decodes the custom "GZIP" container used by `bulanci.exe`'s PE overlay,
 `.eap` (compiled level bundle), and `.eapres` (editor level XML).
 
 Container format and resource layout were recovered from the decompiled
-`Editor.exe` (see `editor_il_spy/Editor/GZipStream.cs`,
-`editor_il_spy/Editor/Level.cs`, `editor_il_spy/Editor/ResourceItem.cs`,
-`editor_il_spy/Editor.ResourceItems/*.cs`,
-`editor_il_spy/Editor.Scripts/Script.cs`,
-`editor_il_spy/Editor.Scripts/Opcode.cs`).
+`Editor.exe` (see `Editor/GZipStream.cs`,
+`Editor/Level.cs`, `Editor/ResourceItem.cs`,
+`Editor.ResourceItems/*.cs`,
+`Editor.Scripts/Script.cs`,
+`Editor.Scripts/Opcode.cs`).
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ CLASS_HELP_SCRIPT = 2076         # CHelpScript: CDSScript subclass for the help 
 # Note: the engine-side per-language string pool (`CDSStaticTexts`) does NOT
 # live in any overlay/.eap resource -- it's baked into `bulanci.exe`'s .data
 # section as a single static singleton. See
-# `../../ghidra_analysis/static_texts.md` and `../../ghidra_analysis/static_texts.py`
+# `../../docs/formats/static_texts.md` and `static_texts.py`
 # for the layout and extractor.
 
 CLASS_NAMES = {
@@ -768,7 +768,7 @@ def _save_help_script(raw: bytes, base: Path) -> dict:
 #   "_strconst"    -> StrConst: UTF-16LE codepoints until a NUL terminator
 #   "_create_anim" -> CreateAnim (opcode 45): 2 sub + u8 + u8 frameCount + frameCount * i32
 #
-# Editor-emitted opcodes are named per `editor_il_spy/Editor.Scripts/Opcode.cs`.
+# Editor-emitted opcodes are named per `Editor.Scripts/Opcode.cs`.
 # Game-only opcodes (those that appear in the master pack's bytecode but never
 # in editor-produced scripts) were recovered by disassembling each handler in
 # `bulanci.exe` and counting calls to the well-known argument readers:
@@ -778,7 +778,7 @@ def _save_help_script(raw: bytes, base: Path) -> dict:
 #   * `FUN_00438360` -> reads a `u16`
 #   * `FUN_00438380` -> reads a `u8`
 #
-# See `../../ghidra_analysis/script_dispatch_table.md` for the per-opcode handler
+# See `../../docs/engine/script_dispatch_table.md` for the per-opcode handler
 # addresses and the base-vs-extension table layout that the native runtime
 # constructs at `this+0x2c` (45 base entries at 0x004b0118 + 58 CLevelScript
 # extension entries at 0x004af018 = opcodes 0..102 inclusive).
@@ -850,7 +850,7 @@ _LEVELSCRIPT_EXT_OPCODES: dict = {
     #   3. A best-effort name extracted from the handler's observable
     #      effect on the engine state (object slot table, animation
     #      component, collection methods, etc.).
-    # See `../../ghidra_analysis/script_dispatch_table.md` for per-handler
+    # See `../../docs/engine/script_dispatch_table.md` for per-handler
     # addresses and the underlying engine call.
     45:  ("CreateAnim",       "_create_anim"),  # 2 sub + u8 + u8 count + count*i32
     46:  ("CreateImage",      ["sub", "sub", "i32"]),  # x, y, imageID
@@ -1335,7 +1335,7 @@ def _save_poem(raw: bytes, base: Path) -> dict:
     self-contained Czech poem (or chapter title) -- not a "static text
     table". The engine-side localised string pool is a separate
     singleton inside `bulanci.exe`; see
-    `../../ghidra_analysis/static_texts.md`.
+    `../../docs/formats/static_texts.md`.
 
     Wire format::
 
@@ -1343,7 +1343,7 @@ def _save_poem(raw: bytes, base: Path) -> dict:
 
     Inline markup language (per-line, parsed by
     `TextShaper_LayOutAndRender @ 0x004375e0`; full description in
-    `../../ghidra_analysis/main_menu.md` §9.3):
+    `../../docs/gameplay/main_menu.md` §9.3):
 
     - `\\x0a` (`\\n`): line break. There is no auto-wrap -- every visual
       line is delimited by an explicit `\\n`.
@@ -2105,14 +2105,14 @@ def _save_bitmap_sprite(
       previous frame" hints); frames with ``numInner >= 1`` carry that
       many ``(u32 chunkSize, u8 opcode, byte[chunkSize-5] body)`` inner
       chunks whose opcodes are dispatched per
-      ``../../ghidra_analysis/flx_file_format.md``.
+      ``../../docs/formats/flx_file_format.md``.
 
     The 80-byte ClassID 52 handle returned by the factory doesn't itself
     hold pixel data — it's a stream descriptor. The actual pixels live in
     a separately-allocated ``CBulPicture`` (1136 bytes, sibling factory at
     ``0x0040eb30``) that is bound to the handle the first time the sprite
     is drawn. The CBulPicture layout (see
-    `../../ghidra_analysis/sprite_container.md`) confirms
+    `../../docs/formats/sprite_container.md`) confirms
     the runtime ends up with:
         +0x68            uchar* pixel data
         +0x6c..+0x46b    256-entry RGBA palette (1024 bytes)
@@ -3558,7 +3558,7 @@ def _save_bitmap_jpeg_anim(raw: bytes, base: Path) -> dict:
     ``2 * dwFrameCount`` interleaved ``{u32 len, byte[len] body}`` chunks:
     chunk ``2k`` is a complete JPEG frame, chunk ``2k+1`` is the matching
     frame's raw little-endian PCM audio. See
-    ``../../ghidra_analysis/dsm_file_format.md`` for the
+    ``../../docs/formats/dsm_file_format.md`` for the
     full reverse-engineering writeup of the format and the ``CDSDsmFile``
     class that consumes it.
 

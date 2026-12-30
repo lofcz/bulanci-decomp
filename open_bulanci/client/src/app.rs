@@ -6,7 +6,7 @@
 //! methods off this type.
 //!
 //! The `update()` body is the OpenBulanci equivalent of `CDSApp_FrameBody`
-//! (`@ 0x0042bda0`). See `ghidra_analysis/engine/tick_system.md`.
+//! (`@ 0x0042bda0`). See `docs/engine/tick_system.md`.
 
 use std::collections::HashMap;
 use std::net::{SocketAddr, UdpSocket};
@@ -47,7 +47,7 @@ pub struct ClientApp {
     // once per frame at the top of CDSApp_FrameBody). All periodic
     // activity in the menu and gameplay flows through `scheduler` so it
     // catches up drift-free during frame stalls. See
-    // ghidra_analysis/engine/tick_system.md.
+    // docs/engine/tick_system.md.
     pub clock: EngineClock,
     pub last_frame_ms: u64,
     pub scheduler: Scheduler,

@@ -147,7 +147,7 @@ def _load_json(p: Path) -> dict:
 
 
 def _dump_control_registry() -> None:
-    """Refresh `ghidra_analysis/asset_catalog/control-registry.json` from the
+    """Refresh `open_bulanci/asset_catalog/control-registry.json` from the
     engine's reflected control model so the scene editor's toolbox/property
     grid never drifts. Best-effort: a missing cargo toolchain is a warning,
     not a build failure (the JSON is committed and only changes when the

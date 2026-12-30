@@ -92,7 +92,7 @@ The first four bytes in `orig/tutorial.eap` after the Sign marker are
 | day    | `[5:0]`       | `0x17`  = 23 |
 
 The editor counts UTF-16 code units in both strings and writes a zero
-edition code (`editor_il_spy/Editor.ResourceItems/ResourceSign.cs`,
+edition code (`Editor.ResourceItems/ResourceSign.cs`,
 `Write` and `WriteString`). The eight Sign records in the 1.00 and
 Combat Pillows 1.4 archives store one byte per character.
 

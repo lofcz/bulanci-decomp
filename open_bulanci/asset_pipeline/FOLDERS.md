@@ -5,7 +5,7 @@ it lands as strongly-typed Rust code at compile time.
 
 ## Project layout (mutable, human-friendly)
 
-In `ghidra_analysis/asset_catalog/registry.json` each named asset
+In `open_bulanci/asset_catalog/registry.json` each named asset
 carries a `folder` path plus a `slug`:
 
 ```json
@@ -42,7 +42,7 @@ Folder notes show up in the gallery's detail panel; they're not
 embedded in the shipped binary.
 
 The full schema is in
-`ghidra_analysis/asset_catalog/registry.schema.json` — VS Code picks
+`open_bulanci/asset_catalog/registry.schema.json` — VS Code picks
 it up via the `$schema` pointer for autocomplete and validation.
 
 ## Compile-time codegen

@@ -7,8 +7,8 @@ Inputs (all already on disk):
   produced by ``tools/bulanci_unpack``.
 * ``bulanci.ghidra.exe.c`` — Ghidra decompilation of the whole exe.
 * ``bulanci.ida.exe.c``    — IDA decompilation of the same exe.
-* ``ghidra_analysis/**/*.md`` — existing reverse-engineering notes.
-* ``ghidra_analysis/asset_catalog/_cache/ghidra_xrefs.jsonl`` — authoritative
+* ``docs/**/*.md`` — existing reverse-engineering notes.
+* ``open_bulanci/asset_catalog/_cache/ghidra_xrefs.jsonl`` — authoritative
   xref dump produced by an inline Ghidra script (see
   ``scripts/ghidra/DumpResourceIdXrefs.inline.txt`` for the script
   body).  Each line is one of::
@@ -19,7 +19,7 @@ Inputs (all already on disk):
       {"kind":"data","addr":"004ae008","block":".rdata","id":65540,"idHex":"0x10004",
        "readers":[{"from":"00402995","func":"CBulanci_OnCreate","funcAddr":"00402b20","type":"DATA"}, ...]}
 
-Output (written to ``ghidra_analysis/asset_catalog/``):
+Output (written to ``open_bulanci/asset_catalog/``):
 
 * ``catalog.json`` — machine-readable, one object per resource ID.
 * ``catalog.md``   — human-readable index by class with anchor links.
@@ -53,7 +53,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = REPO_ROOT / "unpacked" / "overlay" / "_manifest.json"
 GHIDRA_DECOMP = REPO_ROOT / "bulanci.ghidra.exe.c"
 IDA_DECOMP = REPO_ROOT / "bulanci.ida.exe.c"
-ANALYSIS_ROOT = REPO_ROOT / "ghidra_analysis"
+ANALYSIS_ROOT = REPO_ROOT / "docs"
 GHIDRA_XREFS = ANALYSIS_ROOT / "asset_catalog" / "_cache" / "ghidra_xrefs.jsonl"
 OUT_DIR = ANALYSIS_ROOT / "asset_catalog"
 
@@ -157,7 +157,7 @@ class TextHit:
 
 @dataclass
 class MdHit:
-    file: str          # "ghidra_analysis/gameplay/main_menu.md"
+    file: str          # "docs/gameplay/main_menu.md"
     line: int
     snippet: str
     section: Optional[str] = None  # "## 2. CMenu — the main menu screen"
@@ -353,7 +353,7 @@ def attribute_data_pointers(
 #
 # Known tables surfaced this way:
 #  * 0x004ae008 — 110-entry BitmapSpecial cache built by
-#    ``CBulanci::FUN_00402990`` (see ``ghidra_analysis/gameplay/main_menu.md`` §1c).
+#    ``CBulanci::FUN_00402990`` (see ``docs/gameplay/main_menu.md`` §1c).
 #  * 0x004af90c..0x004af920 — 6-entry main-menu icon ID table
 #    (Start/History/Quit normal+highlight).
 #  * Several lobby/start-game widget ID tables in CStartGame2_ctor.
@@ -1120,7 +1120,7 @@ def synthesize_movie_poster_pairs(
                     f"LOAD 0x{rid:x}  ; cutscene poster paired with the "
                     f"adjacent BitmapJpegAnim 0x{movie.id:x}; engine "
                     f"computes posterID = movieID - 1 (see "
-                    f"ghidra_analysis/formats/dsm_file_format.md)."
+                    f"docs/formats/dsm_file_format.md)."
                 ),
                 synthetic="movie-poster-pair",
             ))
@@ -1347,7 +1347,7 @@ MD_HEADING_RE = re.compile(r"^(#+)\s+(.*)$")
 def scan_markdown_for_ids(
     resources: dict[int, Resource],
 ) -> dict[int, list[MdHit]]:
-    """Walk every `.md` under `ghidra_analysis/` and record per-resource hits."""
+    """Walk every `.md` under `docs/` and record per-resource hits."""
     by_id: dict[int, list[MdHit]] = defaultdict(list)
 
     # Needles: hex IDs + unpacked filenames (without dir).
@@ -1625,12 +1625,12 @@ def render_markdown(catalog: dict) -> str:
     out.append("\n## Sources\n")
     out.append(
         "* `unpacked/overlay/_manifest.json` — 347 master-pack resources (the universe).\n"
-        "* `ghidra_analysis/asset_catalog/_cache/ghidra_xrefs.jsonl` — every instruction\n"
+        "* `open_bulanci/asset_catalog/_cache/ghidra_xrefs.jsonl` — every instruction\n"
         "  immediate **and** every `.data`/`.rdata` u32 that holds a resource ID,\n"
         "  dumped from the live Ghidra DB.\n"
         "* `bulanci.ghidra.exe.c` / `bulanci.ida.exe.c` — text decompilations, used to\n"
         "  pin a literal to a specific source line for browsing.\n"
-        "* `ghidra_analysis/**/*.md` — every existing analysis note that mentions a\n"
+        "* `docs/**/*.md` — every existing analysis note that mentions a\n"
         "  resource by hex ID or by unpacked filename.\n"
         "* `unpacked/<pack>/*.script.asm` — every script disassembly (master-pack\n"
         "  scripts under `overlay/`, plus 15 per-level scripts under `<level>_eap/`),\n"
@@ -1840,7 +1840,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--out-dir", type=Path, default=OUT_DIR,
-        help="Output directory (default: ghidra_analysis/asset_catalog/).",
+        help="Output directory (default: open_bulanci/asset_catalog/).",
     )
     args = parser.parse_args()
 
@@ -1887,7 +1887,7 @@ def main() -> int:
     print(f"[catalog]   {sum(len(v) for v in ida_text.values())} hits "
           f"covering {len(ida_text)} IDs")
 
-    print("[catalog] scanning ghidra_analysis/**/*.md…")
+    print("[catalog] scanning docs/**/*.md…")
     md_hits = scan_markdown_for_ids(resources)
     print(f"[catalog]   {sum(len(v) for v in md_hits.values())} hits "
           f"covering {len(md_hits)} IDs")

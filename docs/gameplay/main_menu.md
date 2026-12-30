@@ -1484,8 +1484,8 @@ Both resources are already pulled out by the unpacker
 
 | Role | Resource ID | Unpacked file |
 |------|-------------|---------------|
-| `CDSAudioBank` (slot table) | `0x10004` = `65540` | [`unpacked/res_0000065540_67_AudioBankIndex.bank.json`](../../unpacked/res_0000065540_67_AudioBankIndex.bank.json) |
-| `CDSWavStream` (PCM blob, 22050 Hz mono 16-bit) | `0x10152` = `65874` | [`unpacked/res_0000065874_43_AudioBank.wav`](../../unpacked/res_0000065874_43_AudioBank.wav) |
+| `CDSAudioBank` (slot table) | `0x10004` = `65540` | `unpacked/res_0000065540_67_AudioBankIndex.bank.json` |
+| `CDSWavStream` (PCM blob, 22050 Hz mono 16-bit) | `0x10152` = `65874` | `unpacked/res_0000065874_43_AudioBank.wav` |
 
 `bulanci_unpack.py` wraps the bank's raw PCM in a RIFF/WAVE
 container (44-byte header), so the PCM range for slot `N` inside

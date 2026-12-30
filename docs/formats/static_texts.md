@@ -138,8 +138,8 @@ slot in the singleton that the rest of the engine ever reads.
 * a pointer to a NUL-terminated UTF-16LE C string sitting in `.rdata`.
 
 Dumped contents:
-[`static_texts.json`](static_texts.json) (regenerate with
-[`static_texts.py`](static_texts.py)).
+[`static_texts.json`](../../tools/bulanci_unpack/static_texts.json) (regenerate with
+[`static_texts.py`](../../tools/bulanci_unpack/static_texts.py)).
 
 Highlights:
 
@@ -202,7 +202,7 @@ and is registered for atexit via `FUN_00447e72` from `0x0047c2f0`.
 
 The single existing language selector in `bulanci.exe` (the immediate
 `1` pushed before every `CDSScript::CallExport(slot=0, ...)` — see
-[`script_lifecycle.md`](../engine/script_lifecycle.md)) is **orthogonal** to
+`script_lifecycle.md`) is **orthogonal** to
 the static-text pool. It only affects per-script bytecode constants
 that the script writes back to `globals[0..2]` for the level/help/history
 enumerator. The static-text pool is set at link time and never
@@ -226,14 +226,14 @@ classes behind those IDs (recovered via factory→RTTI walks) are:
 | 2076   | `0x00421830` | `CHelpScript`      |  -                          |
 
 The classID→factory→RTTI walk is straightforward — start from
-[`class_registry.py`](class_registry.py) for the (classId, factory,
+`class_registry.py` for the (classId, factory,
 meta) table, follow the factory's first `MOV [EAX], imm32` to the
 primary vftable, then back the COL out of the vftable's `-4` slot.
 
 ## Repro / regenerate
 
 ```text
-python tools/bulanci_unpack/ghidra_analysis/static_texts.py
+python tools/bulanci_unpack/static_texts.py
 # -> writes static_texts.json next to this file
 ```
 

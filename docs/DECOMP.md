@@ -12,7 +12,6 @@ and reports need independent verification against the PE.
 | DirectX | DX SDK Feb 2007 — `tools/dxsdk_feb2007/` |
 | Decompiler | Ghidra 12.2 with Ghidra MCP 7.3.0 on loopback port 8098 |
 | Diff | `tools/objdiff-cli.exe` driven by `tools/ninja/ninja.exe` |
-| Harness | `decomp-goal-harness` via `uv` |
 
 Compiler ID re-check: `python scripts\internal\dump_rich_header.py orig\bulanci.exe`.
 
@@ -30,7 +29,7 @@ report.json                               objdiff measures; CI uploads
 scripts/                                  build orchestration (Python)
 scripts/ghidra/                           Ghidra headless Java
 tools/bulanci_unpack/                     asset unpacker
-tools/bulanci_unpack/ghidra_analysis/     logic-track workspace (STATUS.md)
+docs/{formats,gameplay,engine,netcode}/     reverse-engineering notes
 ```
 
 ## Source contract (splat-style)
@@ -81,7 +80,7 @@ silent corruption if a param type also shifted).
 5. **Replace the `STUB_BODY()` body** in `src/bulanci/<unit>.cpp`.
    Starting point: Ghidra's `bulanci.exe.c` (File → Export Program →
    C/C++).
-6. `tools\ninja\ninja.exe && progress_update.bat`.
+6. `tools\ninja\ninja.exe && python scripts\progress_report.py`.
 
 Anything outside `// !FUNC` / `// !DECL` markers is yours to edit
 freely -- `sync_units` rewrites *only* marker-block contents and
@@ -99,7 +98,7 @@ After renaming/promoting/annotating in the GUI:
 2. `python scripts/configure.py` runs the whole chain: ExportDelinker
    → `build/orig/*.obj`, scaffold new units, sync, regen `build.ninja`
    and `objdiff.json`.
-3. `tools\ninja\ninja.exe && progress_update.bat`.
+3. `tools\ninja\ninja.exe && python scripts\progress_report.py`.
 
 `configure.py --ghidra-mode tempdir` imports into a throwaway project
 (works with the GUI open; ~1.5 min). `--skip-ghidra` skips the COFF
@@ -112,13 +111,11 @@ Use private scratch files for experiments and one source owner for each
 translation unit. Coordinate mapping and database changes centrally.
 Keep generated files out of the index and commit only named paths.
 
-## Logic workspace
+## Reverse-engineering notes
 
-Pre-match reverse-engineering of subsystems
-(`tools/bulanci_unpack/ghidra_analysis/`). Update `STATUS.md` there
-whenever you produce new findings. Subsystems at **Verified**
-confidence are the highest-leverage match candidates because their
-struct layouts, dispatch tables and callsites are mapped.
+Findings about file formats, gameplay, engine and networking are in
+[formats](formats/), [gameplay](gameplay/), [engine](engine/) and
+[netcode](netcode/).
 
 ## Helpers
 
@@ -136,23 +133,18 @@ struct layouts, dispatch tables and callsites are mapped.
 | `scripts/_file_lock.py` | O_EXCL + TTL + heartbeat file-lock primitive shared by `agent_coord` and `mapping.lock` |
 | `scripts/_claim_guard.py` | `resolve_agent` / `guard_units` helpers; the policy layer wired into the write scripts |
 | `scripts/promote_namespaces.py` | 10-pass headless namespace promotion; `--help` for tuning |
-| `scripts/pick_unit.py` | Highest-leverage unit from `report.json` |
 | `scripts/internal/near_miss.py` | Bucket paired symbols by byte distance |
 | `scripts/internal/match_global_returns.py` | Auto-match `return &DAT_xxxxxxxx;` getters via MCP |
 | `scripts/internal/extract_externs.py` | Regenerate `include/bulanci/_externs.h` |
 
-`progress_update.bat` runs `objdiff-cli report generate` and writes
+`python scripts/progress_report.py` runs `objdiff-cli report generate` and writes
 `report.json` (and `changes.json` if `baseline.json` exists).
 
-## decomp-goal-harness
+## Scoring one unit
 
 ```bash
-uv run decomp-goal run --repo "%CD%" --unit <unit>
+python scripts/oracle.py --score --unit <unit>
 ```
-
-Reads `decomp-goal.toml` → `scripts/oracle.py` (`--build`, `--score
---unit U`, `--diff --unit U`). Class-level locks via
-`scripts/agent_coord.py`; scaling plan in `docs/ROADMAP.md`.
 
 ## One-time setup
 

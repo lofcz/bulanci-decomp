@@ -1,7 +1,7 @@
 """Static-only host for the asset catalog gallery.
 
 Usage:
-    python ghidra_analysis/asset_catalog/serve.py [--port 8765]
+    python open_bulanci/asset_catalog/serve.py [--port 8765]
 
 Browse to http://127.0.0.1:8765/ in your browser.
 
@@ -11,7 +11,7 @@ frame enumeration happens in the browser; this server only exposes
 three flat URL prefixes:
 
     /                        -> gallery/dist/ (the built single-page app)
-    /data/catalog/<file>     -> ghidra_analysis/asset_catalog/<file>
+    /data/catalog/<file>     -> open_bulanci/asset_catalog/<file>
                                 (catalog.json, registry.json, coverage.json,
                                  overlay-index.json — generated on demand)
     /data/overlay/<file>     -> unpacked/overlay/<file>

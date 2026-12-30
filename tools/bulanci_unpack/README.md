@@ -6,10 +6,10 @@ Phase 1 of the assets-first remaster: decodes the custom container used by
 
 The format was reverse-engineered from the decompiled `Editor.exe`:
 
-- Container: [`editor_il_spy/Editor/GZipStream.cs`](../../editor_il_spy/Editor/GZipStream.cs)
-- `.eap` resource layout: [`editor_il_spy/Editor/Level.cs`](../../editor_il_spy/Editor/Level.cs) (`Compile()`) and [`editor_il_spy/Editor/ResourceItem.cs`](../../editor_il_spy/Editor/ResourceItem.cs) (`WriteHeader()`)
-- Resource-specific encoders: files under [`editor_il_spy/Editor.ResourceItems/`](../../editor_il_spy/Editor.ResourceItems)
-- Script bytecode header: [`editor_il_spy/Editor.Scripts/Script.cs`](../../editor_il_spy/Editor.Scripts/Script.cs), opcodes in [`editor_il_spy/Editor.Scripts/Opcode.cs`](../../editor_il_spy/Editor.Scripts/Opcode.cs)
+- Container: `Editor/GZipStream.cs`
+- `.eap` resource layout: `Editor/Level.cs` (`Compile()`) and `Editor/ResourceItem.cs` (`WriteHeader()`)
+- Resource-specific encoders: files under `Editor.ResourceItems`
+- Script bytecode header: `Editor.Scripts/Script.cs`, opcodes in `Editor.Scripts/Opcode.cs`
 
 ## Requirements
 
@@ -134,7 +134,7 @@ data section:                              // back-to-back resource entries
 ## Known `ClassID`s
 
 The first half of the table is the editor-visible class set (defined in
-[`editor_il_spy/Editor.ResourceItems/`](../../editor_il_spy/Editor.ResourceItems));
+`Editor.ResourceItems`);
 the second half is recovered from `bulanci.exe`'s master pack (format tag 32)
 and was reverse-engineered from the binary plus its decompiled CDS\* classes.
 
@@ -145,22 +145,22 @@ and was reverse-engineered from the binary plus its decompiled CDS\* classes.
 | 28      | `BitmapSpecial`   | u32 w, u32 h, u32 marker, u32 stride, u32 field4, byte padA=0xFF, u32 paletteCount, byte hasUnpacked; then `paletteCount*4` palette entries (BGR + reserved) and `stride*height` packed pixels. When `hasUnpacked==1` an additional `width*height` "unpacked" buffer follows (the runtime cache; we ignore it). `marker` is a bpp tier (0=1bpp, 1=2bpp, 2=4bpp, 3=8bpp, 4=16bpp, 5=24bpp BGR, 6=32bpp); all of 0..5 decode to PNG today. `field4` is a transparent palette index for indexed variants or a transparent RGB sentinel for marker 5. |
 | 43      | `AudioBank`       | `CDSWavStream` stores u32 dataLen, u16 channels, u16 bits, u32 freq, then `dataLen` bytes of little-endian PCM. The unpacker writes a companion `.wav`. |
 | 48      | `Mp3`             | int32 dataLen, uint32 size, u16 channels, u16 bits, u32 freq, MP3 stream                                   |
-| 52      | `BitmapSprite`    | Fixed 0x2c-byte header (11×u32: totalSize, encodedSize, encodedSize2, width, height, frameCount, channels=3, inMemSize, `flags` = frameCount-1, encodedSize3 = frame-0 size, packed `numInner`) followed by a back-to-back **animation-frame stream** (each frame: `u32 frameSize, u8 numInner`, then `numInner` inner chunks each prefixed by `u32 chunkSize, u8 opcode`). The first frame's 5-byte header overlaps file offsets 0x24..0x28. Header, frame stream **and** the per-opcode pixel decoders (RLE 0x00/0x0e, delta 0x04/0x0f, palette 0x09 = FLI/FLC `COLOR_256` with a cursor-based relative-skip, region 0x0a/0x0b/0x0c, transparent-index 0x0d, mask plane 0x0e/0x0f) are fully recovered on 130/130 master-pack samples; the unpacker emits a horizontal atlas sprite-sheet (RGBA PNG, one stripe per frame), an `*.atlas.json` sidecar describing frame size, frame count, ring-frame index, a top-level `timing` block (raw u16 ticks from opcode 0x0C with carry-forward semantics matching the runtime's `frameDelayOverrideMs`, see [`../../ghidra_analysis/anim_runtime.md`](../../ghidra_analysis/anim_runtime.md)), and per-frame metadata (engine opcodes applied, NotifyMove origin, `durationTicks` + `effectiveDurationTicks`, parsed `events: [{kind, x, y}]` records from opcode 0x0B = per-frame anchor/attachment points, transparent-index hits), and an `*.atlas.gif` animated preview (per-frame local color tables for palette-cycle sprites, transparent slot marked via GCE, infinite loop via Netscape extension). Sprites with no inline palette (~41 recolour variants) get a grayscale fallback palette. **Transparency follows the engine's actual three-tier model** (see `CDSFlxFile::DecodeFrame @ 0x00432c60`): (1) per-pixel mask plane at `consumer+0x20` populated by opcodes 0x0e/0x0f — used by 39/130 sprites and gated by the masked-blit dispatch table at `DAT_004b0bc8`; (2) explicit color-key index from opcode 0x0d → `CBulPicture+0x46d` for 3/130 sprites; (3) implicit opaque for the remaining ~88 sprites whose engine-level BG is masked by a higher-layer compositor — for those the unpacker tallies the RGB at every bitmap-perimeter pixel across every frame and treats the dominant RGB (when it covers >50% of perimeter pixels) as a synthetic chroma key, exactly matching the engine's chroma-key blit kernels at `DAT_004b0ac8`. See [`../../ghidra_analysis/sprite_container.md`](../../ghidra_analysis/sprite_container.md) and [`../../ghidra_analysis/flx_file_format.md`](../../ghidra_analysis/flx_file_format.md). |
+| 52      | `BitmapSprite`    | Fixed 0x2c-byte header (11×u32: totalSize, encodedSize, encodedSize2, width, height, frameCount, channels=3, inMemSize, `flags` = frameCount-1, encodedSize3 = frame-0 size, packed `numInner`) followed by a back-to-back **animation-frame stream** (each frame: `u32 frameSize, u8 numInner`, then `numInner` inner chunks each prefixed by `u32 chunkSize, u8 opcode`). The first frame's 5-byte header overlaps file offsets 0x24..0x28. Header, frame stream **and** the per-opcode pixel decoders (RLE 0x00/0x0e, delta 0x04/0x0f, palette 0x09 = FLI/FLC `COLOR_256` with a cursor-based relative-skip, region 0x0a/0x0b/0x0c, transparent-index 0x0d, mask plane 0x0e/0x0f) are fully recovered on 130/130 master-pack samples; the unpacker emits a horizontal atlas sprite-sheet (RGBA PNG, one stripe per frame), an `*.atlas.json` sidecar describing frame size, frame count, ring-frame index, a top-level `timing` block (raw u16 ticks from opcode 0x0C with carry-forward semantics matching the runtime's `frameDelayOverrideMs`, see [`../../docs/engine/anim_runtime.md`](../../docs/engine/anim_runtime.md)), and per-frame metadata (engine opcodes applied, NotifyMove origin, `durationTicks` + `effectiveDurationTicks`, parsed `events: [{kind, x, y}]` records from opcode 0x0B = per-frame anchor/attachment points, transparent-index hits), and an `*.atlas.gif` animated preview (per-frame local color tables for palette-cycle sprites, transparent slot marked via GCE, infinite loop via Netscape extension). Sprites with no inline palette (~41 recolour variants) get a grayscale fallback palette. **Transparency follows the engine's actual three-tier model** (see `CDSFlxFile::DecodeFrame @ 0x00432c60`): (1) per-pixel mask plane at `consumer+0x20` populated by opcodes 0x0e/0x0f — used by 39/130 sprites and gated by the masked-blit dispatch table at `DAT_004b0bc8`; (2) explicit color-key index from opcode 0x0d → `CBulPicture+0x46d` for 3/130 sprites; (3) implicit opaque for the remaining ~88 sprites whose engine-level BG is masked by a higher-layer compositor — for those the unpacker tallies the RGB at every bitmap-perimeter pixel across every frame and treats the dominant RGB (when it covers >50% of perimeter pixels) as a synthetic chroma key, exactly matching the engine's chroma-key blit kernels at `DAT_004b0ac8`. See [`../../docs/formats/sprite_container.md`](../../docs/formats/sprite_container.md) and [`../../docs/formats/flx_file_format.md`](../../docs/formats/flx_file_format.md). |
 | 54      | `MouseCursor`     | u32 totalSize, u32 frameCount, u32 …; small (8 KB) cursor frames + 24bpp BGR palette                       |
-| 58      | `DsmInner`        | u32 nameLen, char[nameLen] filename, u64 FILETIME, u32 fileLen, byte[fileLen] payload. The master pack carries one `BULANCI.TMP` entry — an MZ-prefixed PE blob unrelated to `CDSDsmFile` (see `../../ghidra_analysis/dsm_file_format.md`). |
+| 58      | `DsmInner`        | u32 nameLen, char[nameLen] filename, u64 FILETIME, u32 fileLen, byte[fileLen] payload. The master pack carries one `BULANCI.TMP` entry — an MZ-prefixed PE blob unrelated to `CDSDsmFile` (see `../../docs/formats/dsm_file_format.md`). |
 | 67      | `AudioBankIndex`  | `CDSAudioBank` stores u32 bankResourceID, u32 skipBytes, u32 sampleCount and u32[sampleCount] byte lengths. The first sample starts at `skipBytes`. Offsets and lengths use the index's 22,050 Hz units. In all five shipped banks the PCM source runs at 22,050 Hz, `skipBytes` is zero and `totalBankBytes` equals the source's `dataLen`. |
-| 76      | `BitmapJpegAnim`  | `CDSDsmFile` synchronized MJPEG + 16-bit PCM movie: 36-byte `CDsmHeader` (`dwPayloadEndOffset`, `dwCanvasWidth/Height/PixelFormat`, `dwDurationMs`, `dwFrameCount`, `dwAudioByteCount`, `dwAudioFormatPacked`, `dwAudioSampleRate`) followed by `2 * dwFrameCount` interleaved `{u32 len, byte[len]}` chunks — one full JPEG (`FF D8 FF DB ...`) then one PCM-audio block per frame. We auto-extract every JPEG to `*.frameNNN.jpg` and concatenate every audio chunk into a single playable `*.audio.wav`. Full RE in `../../ghidra_analysis/dsm_file_format.md`. |
+| 76      | `BitmapJpegAnim`  | `CDSDsmFile` synchronized MJPEG + 16-bit PCM movie: 36-byte `CDsmHeader` (`dwPayloadEndOffset`, `dwCanvasWidth/Height/PixelFormat`, `dwDurationMs`, `dwFrameCount`, `dwAudioByteCount`, `dwAudioFormatPacked`, `dwAudioSampleRate`) followed by `2 * dwFrameCount` interleaved `{u32 len, byte[len]}` chunks — one full JPEG (`FF D8 FF DB ...`) then one PCM-audio block per frame. We auto-extract every JPEG to `*.frameNNN.jpg` and concatenate every audio chunk into a single playable `*.audio.wav`. Full RE in `../../docs/formats/dsm_file_format.md`. |
 | 94      | `Sign`            | A packed date, two counted strings (content and copyright) and an edition byte. The editor uses UTF-16LE. The older Bulánci 1.00 and Combat Pillows packs use single-byte strings. The edition byte is optional before 2002-03-13. |
 | 2026    | `Script`          | `CLevelScript`. int32 codeLen, int32 nExports, int32 nVars, byte[codeLen] bytecode, int32[nExports] entries — see disassembler below. |
-| 2043    | `Poem`            | `CPoem`. u32 charCount, char[charCount] UTF-16LE consumed by the main-menu `CPoemScroller`. Inline markup is per-line (parsed by `TextShaper_LayOutAndRender @ 0x004375e0`, see [`../../ghidra_analysis/main_menu.md`](../../ghidra_analysis/main_menu.md) §9.3): `\n` = line break (no auto-wrap), `\1<text>\n` = CENTER, `\2<text>\n` = RIGHT, `\t` = 4-space tab, no prefix = LEFT. Typical layout is `\1Title\n` + verses + `\2by Author\n`. The unpacker writes the byte-faithful source to `*.bin` and a readable rendering to `*.txt` (each line prefixed with `[CENTER]` / `[RIGHT]` when the source carries the marker; tabs expanded; trailing `\0` stripped). |
+| 2043    | `Poem`            | `CPoem`. u32 charCount, char[charCount] UTF-16LE consumed by the main-menu `CPoemScroller`. Inline markup is per-line (parsed by `TextShaper_LayOutAndRender @ 0x004375e0`, see [`../../docs/gameplay/main_menu.md`](../../docs/gameplay/main_menu.md) §9.3): `\n` = line break (no auto-wrap), `\1<text>\n` = CENTER, `\2<text>\n` = RIGHT, `\t` = 4-space tab, no prefix = LEFT. Typical layout is `\1Title\n` + verses + `\2by Author\n`. The unpacker writes the byte-faithful source to `*.bin` and a readable rendering to `*.txt` (each line prefixed with `[CENTER]` / `[RIGHT]` when the source carries the marker; tabs expanded; trailing `\0` stripped). |
 | 2050    | `HistoryScript`   | [`CHistoryScript`](../../src/bulanci/CHistoryScript.cpp) uses the same header as class 2026. Its eight page opcodes include `CreateMovieView` at 52. |
 | 2076    | `HelpScript`      | [`CHelpScript`](../../src/bulanci/CHelpScript.cpp) uses the same page operations through opcode 51. Opcode 52 creates a button. |
 
 The per-language UI string pool used by every dialog in `bulanci.exe`
 (`CDSStaticTexts`, 127 UTF-16LE entries) is **not** a `.eap` resource —
 it's baked into the executable's `.data` section. Dump it with
-[`../../ghidra_analysis/static_texts.py`](../../ghidra_analysis/static_texts.py); see
-[`../../ghidra_analysis/static_texts.md`](../../ghidra_analysis/static_texts.md) for
+[`static_texts.py`](static_texts.py); see
+[`../../docs/formats/static_texts.md`](../../docs/formats/static_texts.md) for
 the layout.
 
 ## Script bytecode disassembler
@@ -182,7 +182,7 @@ fn export#1 @ 0x0093  ; Initialize()  -- sets up the level after CGaming binds t
 
 All three script classes use [`CDSScript`](../../src/bulanci/CDSScript.cpp)
 opcodes 0–44. [`CLevelScript`](../../src/bulanci/CLevelScript.cpp) adds
-45–102. The [editor opcode list](../../editor_il_spy/Editor.Scripts/Opcode.cs)
+45–102. The editor opcode list (`Editor.Scripts/Opcode.cs`)
 covers a subset of these instructions. Help and history scripts use
 their own opcodes 45–52.
 
@@ -213,7 +213,7 @@ level metadata. [`CGaming`](../../src/bulanci/CGaming.cpp) dispatches the
 arena events and [`CLevelScript::OnTimer`](../../src/bulanci/CLevelScript.cpp)
 dispatches timer events. The disassembler also follows `Call` targets
 outside the export table, including the editor's
-[`MakeTeleport`](../../editor_il_spy/Editor.Scripts/MakeTeleport.cs) helper.
+`MakeTeleport` helper.
 
 ### Page exports
 
@@ -246,8 +246,8 @@ sidecar records the provenance under `paletteSource: "inherited"` and
 `inheritedFrom: <sibling ID>`. The grayscale-ramp fallback is now
 reserved for the (currently empty) corner case where a sprite has
 neither an inline palette nor any sibling to inherit from. See
-[`../../ghidra_analysis/sprite_container.md`](../../ghidra_analysis/sprite_container.md)
-and [`../../ghidra_analysis/flx_file_format.md`](../../ghidra_analysis/flx_file_format.md)
+[`../../docs/formats/sprite_container.md`](../../docs/formats/sprite_container.md)
+and [`../../docs/formats/flx_file_format.md`](../../docs/formats/flx_file_format.md)
 for the engine-side reference.
 
 ## What is still out of scope

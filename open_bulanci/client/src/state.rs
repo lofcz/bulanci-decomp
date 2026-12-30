@@ -2,7 +2,7 @@
 //!
 //! The slot IDs are the canonical name-spacing for every periodic activity
 //! in the menu and gameplay loops. See `bulanci_core::scheduler` and
-//! `ghidra_analysis/engine/tick_system.md` for the catch-up semantics.
+//! `docs/engine/tick_system.md` for the catch-up semantics.
 //!
 //! The menu's former per-effect slots (cursor ring, idle-twitch frame,
 //! ruch scanlines, poem scroll) are gone — those effects now live in the

@@ -16,7 +16,7 @@ use bulanci_core::{EngineClock, Scheduler};
 // ============================================================================
 // Scheduler slots — server uses the same Accumulative Fixed-Timestep
 // Catch-up architecture as the client (and the original engine — see
-// ghidra_analysis/engine/tick_system.md). The 17ms cadence matches the
+// docs/engine/tick_system.md). The 17ms cadence matches the
 // client's SLOT_GAME_TICK so prediction & authority stay in lock-step.
 // ============================================================================
 const SLOT_GAME_TICK: u32 = 0x40;

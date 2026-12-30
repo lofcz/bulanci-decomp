@@ -35,14 +35,14 @@ place and reproducible from a clean checkout:
   COFFs (`build/orig/bulanci/<unit>.obj`) - 136 files, one per
   Ghidra-discovered class.
 - `tools/ninja/ninja.exe` + `tools/objdiff-cli.exe` drive the
-  recompile / compare loop; `progress_update.bat` refreshes
+  recompile / compare loop; `python scripts/progress_report.py` refreshes
   `report.json`; `.github/workflows/progress.yml` uploads it.
 - Stub generator (`scripts/generate_sources.py`) emits a compiling
   `.cpp`/`.h` pair per unit. The whole project links and produces
   `build/Src/bulanci/<unit>.obj` for objdiff to consume.
 
 **Exit criterion (met):** `python scripts/configure.py && ninja &&
-progress_update.bat` produces a 136-unit report.
+python scripts/progress_report.py` produces a 136-unit report.
 
 ---
 

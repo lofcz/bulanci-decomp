@@ -7,7 +7,7 @@
 //! g_dwElapsedMs = timeGetTime() - g_dwStartMs
 //! ```
 //!
-//! See `ghidra_analysis/engine/tick_system.md` for the full architecture.
+//! See `docs/engine/tick_system.md` for the full architecture.
 //! The clock is *refreshed exactly once per frame* at the top of the
 //! frame body (`CDSApp_FrameBody @ 0x0042bda0`), so every scheduled
 //! event slot resolves against the same wall-clock value within a frame.

@@ -1,4 +1,4 @@
-// In-browser port of `ghidra_analysis/asset_catalog/serve.py::_build_payload`.
+// In-browser port of `open_bulanci/asset_catalog/serve.py::_build_payload`.
 //
 // Take the on-disk catalog + registry + coverage + overlay listing,
 // produce the merged `CatalogPayload` the UI consumes.  Pure function

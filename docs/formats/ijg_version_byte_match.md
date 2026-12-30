@@ -4,11 +4,11 @@
 **PE:** `orig/bulanci.exe`  
 **Toolchain:** `tools/msvc8/Bin/cl.exe` 14.00.50727.42 (SleepTeam-era VC8 RTM)  
 **Sources:** `C:\Users\mstagl-dev\Documents\GitHub\libjpeg` (kornelski/libjpeg), commits `0baf670` / `16c9714` / `41f55c0`  
-**Script:** `ghidra_analysis/scripts/verify_ijg_byte_match.py`
+**Script:** `scripts/internal/verify_ijg_byte_match.py`
 
 ## Method
 
-1. `git archive` each IJG commit into `ghidra_analysis/build/ijg_verify/{v6,v6a,v6b}/`.
+1. `git archive` each IJG commit into `build/ijg_verify/{v6,v6a,v6b}/`.
 2. Use **same** `jconfig.vc` → `jconfig.h` (6b Win32 config) for all three so diffs are **source-only**.
 3. Compile probe `.c` files with `cl /nologo /c /O2 /I.` (matches decomp stub flags in `generate_ninja.py`).
 4. Extract PE `.text` at known VAs; compare to COFF `.text` symbols via `scripts/internal/near_miss.py`.
@@ -68,7 +68,7 @@ So **per-function byte match against single-file `/O2` objects cannot work** for
 ## Re-run
 
 ```powershell
-C:\Python314\python.exe ghidra_analysis\scripts\verify_ijg_byte_match.py
+C:\Python314\python.exe scripts/internal/verify_ijg_byte_match.py
 ```
 
 Requires `orig\bulanci.exe`, `tools\msvc8\Bin\cl.exe`, and libjpeg git repo.

@@ -1,6 +1,6 @@
 // Raw on-disk shapes — kept separate from the runtime `CatalogPayload`
 // in `src/types.ts` so the merge logic can be unit-tested without the
-// rendering stack.  Mirrors what `ghidra_analysis/asset_catalog/serve.py`
+// rendering stack.  Mirrors what `open_bulanci/asset_catalog/serve.py`
 // reads from disk before `_build_payload` munges everything into the
 // single blob the UI consumes.
 

@@ -12,7 +12,7 @@ The outer 4-byte file magic happens to be the ASCII string `"GZIP"`
 name.
 
 Reverse-engineered live in `bulanci.exe` against the editor C# mirror
-(`editor_il_spy/Editor/GZipStream.cs`). All references below are stable
+(`Editor/GZipStream.cs`). All references below are stable
 RVAs into the committed `orig/bulanci.exe`.
 
 The companion C# class is `Editor.GZipStream` (Stream subclass) with the
@@ -154,7 +154,7 @@ return ret;
 ```
 
 These two functions are byte-for-byte equivalent to `Compress` and
-`Decompress` in `editor_il_spy/Editor/GZipStream.cs` (after lowering
+`Decompress` in `Editor/GZipStream.cs` (after lowering
 the C# `ZStream` wrapper to its zlib equivalents).
 
 ### zlib wrapper, not raw deflate, not gzip

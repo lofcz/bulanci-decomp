@@ -89,4 +89,4 @@ Prior draft used wrong field names for:
 | `6ba1c833` | Moderation UX; rename checklist |
 | `36f15d08` | Authority matrix → NET_DISPATCH plate |
 | `33badbe5` | Prior MCP changelog |
-| [`mcp_apply_log.md`](mcp_apply_log.md) | Tool apply history |
+| `mcp_apply_log.md` | Tool apply history |

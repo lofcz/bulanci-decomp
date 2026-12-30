@@ -4,7 +4,7 @@ This script is the single entry point that turns *named* master-pack
 resources into runtime artefacts under `open_bulanci/assets/`.  It
 replaces the older per-feature scripts (`build_menu_assets.py`,
 `build_cursor_atlas.py`); both their hand-maintained Python dicts have
-been folded into `ghidra_analysis/asset_catalog/registry.json`.
+been folded into `open_bulanci/asset_catalog/registry.json`.
 
 How it works
 ------------

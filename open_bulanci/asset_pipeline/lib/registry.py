@@ -1,6 +1,6 @@
 """Read the hand-curated asset registry.
 
-The registry (`ghidra_analysis/asset_catalog/registry.json`) is the
+The registry (`open_bulanci/asset_catalog/registry.json`) is the
 single source of truth for *named* master-pack assets.  Both the
 gallery UI (via `serve.py`) and the runtime asset pipeline (via
 `build_assets.py`) consume it.
@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-REGISTRY_PATH = _REPO_ROOT / "ghidra_analysis" / "asset_catalog" / "registry.json"
+REGISTRY_PATH = _REPO_ROOT / "open_bulanci" / "asset_catalog" / "registry.json"
 
 
 @dataclass(frozen=True)

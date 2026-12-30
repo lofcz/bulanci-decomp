@@ -1,8 +1,8 @@
 // File System Access API backend.  The user picks the *repository root*
-// (the folder that contains both `ghidra_analysis/` and `unpacked/`);
+// (the folder that contains both `open_bulanci/` and `unpacked/`);
 // we then walk to:
 //
-//   <root>/ghidra_analysis/asset_catalog/{catalog.json, registry.json, coverage.json}
+//   <root>/open_bulanci/asset_catalog/{catalog.json, registry.json, coverage.json}
 //   <root>/unpacked/overlay/<filename>
 //
 // We aggressively cache resolved directory handles + decoded file
@@ -38,7 +38,7 @@ export class FsAccessDataSource implements DataSource {
   private async catalogDir(): Promise<FileSystemDirectoryHandle> {
     if (!this.catalogDirP) {
       this.catalogDirP = (async () => {
-        const ghidra  = await this.root.getDirectoryHandle("ghidra_analysis");
+        const ghidra  = await this.root.getDirectoryHandle("open_bulanci");
         return ghidra.getDirectoryHandle("asset_catalog");
       })();
     }

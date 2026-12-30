@@ -509,7 +509,7 @@ function renderNotesSection(e) {
       <h3>Notes</h3>
       <div class="notes-block empty">No notes yet.</div>
       <div class="notes-hint">
-        Add to <code>ghidra_analysis/asset_catalog/registry.toml</code>:<br>
+        Add to <code>open_bulanci/asset_catalog/registry.toml</code>:<br>
         <code>[asset."${e.key}"]</code><br>
         <code>slug = "your_slug"</code><br>
         <code>notes = "what / where / why"</code><br>

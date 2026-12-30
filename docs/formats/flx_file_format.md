@@ -165,7 +165,7 @@ while src < src + n:
 Stock FLI BRUN has no long-run escape; Bulanci added the `N==0` form
 for runs longer than 128. This was already cross-verified against the
 130-sample master pack via the regression script
-`tools/bulanci_unpack/ghidra_analysis/proto_decoder.py`, which re-runs
+`tools/bulanci_unpack/proto_decoder.py`, which re-runs
 the production `_flxrle_decode` / `_flxdelta_apply` / `_flxpalette_apply`
 implementations from `bulanci_unpack.py` and confirms every keyframe
 chunk decompresses to exactly `bitmapWidth * bitmapHeight` bytes

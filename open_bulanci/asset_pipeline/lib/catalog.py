@@ -1,6 +1,6 @@
 """Load the auto-generated asset catalog.
 
-The catalog (`ghidra_analysis/asset_catalog/catalog.json`) lists every
+The catalog (`open_bulanci/asset_catalog/catalog.json`) lists every
 master-pack resource with its className, file list, xrefs etc.  The
 pipeline only needs className + files; both are derived directly.
 """
@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-CATALOG_PATH = _REPO_ROOT / "ghidra_analysis" / "asset_catalog" / "catalog.json"
+CATALOG_PATH = _REPO_ROOT / "open_bulanci" / "asset_catalog" / "catalog.json"
 
 
 def load_catalog(path: Path | None = None) -> dict:

@@ -17,7 +17,7 @@ BULANCI = Path(__file__).resolve().parents[2]
 MSVC = BULANCI / "tools" / "msvc8"
 LIBJPEG = Path(r"C:\Users\mstagl-dev\Documents\GitHub\libjpeg")
 PE_PATH = BULANCI / "orig" / "bulanci.exe"
-WORK = BULANCI / "ghidra_analysis" / "build" / "ijg_verify"
+WORK = BULANCI / "build" / "ijg_verify"
 
 COMMITS = {
     "v6": "0baf670330cc17ab3d59bd5a4d3ae675d1c05026",

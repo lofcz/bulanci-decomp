@@ -111,7 +111,7 @@ reads off the bytecode stream before producing a result; "notes" hints
 at the runtime behaviour we recovered.
 
 Names without a footnote come from
-`editor_il_spy/Editor.Scripts/Opcode.cs` (the editor only emits these
+`Editor.Scripts/Opcode.cs` (the editor only emits these
 opcodes from its UI). Names tagged **e** are reverse-engineered: they
 describe the engine call the handler forwards to. They are best-effort
 labels rather than authoritative names from the original source — the

@@ -18,7 +18,7 @@ Order of operations
 `build_assets.py` is registry-driven and replaces the older per-feature
 scripts (`build_menu_assets.py`, `build_cursor_atlas.py`); their
 hand-maintained ID dicts were folded into
-`ghidra_analysis/asset_catalog/registry.json`.
+`open_bulanci/asset_catalog/registry.json`.
 """
 from __future__ import annotations
 

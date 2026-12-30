@@ -19,7 +19,7 @@ export function NotesSection({ entry }: Props) {
       <details className="mt-2 text-[10px] text-muted-foreground">
         <summary className="cursor-pointer hover:text-foreground">how to add a note</summary>
         <div className="mt-1 leading-relaxed">
-          Add to <code className="rounded bg-card px-1 text-primary">ghidra_analysis/asset_catalog/registry.json</code>:
+          Add to <code className="rounded bg-card px-1 text-primary">open_bulanci/asset_catalog/registry.json</code>:
           <pre className="mt-1 whitespace-pre overflow-x-auto rounded bg-black/30 p-2 text-primary">
 {`"assets": {
   "${entry.key}": {

@@ -28,6 +28,6 @@ across the repo (and in CI) is stable.
 ## Why vendored
 
 `ninja.exe` is a few hundred KB, statically linked, and the project's
-build flow assumes a known path so `progress_update.bat` and the
+build flow assumes a known path so `python scripts/progress_report.py` and the
 CI workflow do not have to probe `PATH`. The binary itself is
 gitignored (see `.gitignore`) - only this README is checked in.

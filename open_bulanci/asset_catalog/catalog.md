@@ -4,12 +4,12 @@ extend the generator (or the inputs it reads) instead.
 
 ## Sources
 * `unpacked/overlay/_manifest.json` — 347 master-pack resources (the universe).
-* `ghidra_analysis/asset_catalog/_cache/ghidra_xrefs.jsonl` — every instruction
+* `open_bulanci/asset_catalog/_cache/ghidra_xrefs.jsonl` — every instruction
   immediate **and** every `.data`/`.rdata` u32 that holds a resource ID,
   dumped from the live Ghidra DB.
 * `bulanci.ghidra.exe.c` / `bulanci.ida.exe.c` — text decompilations, used to
   pin a literal to a specific source line for browsing.
-* `ghidra_analysis/**/*.md` — every existing analysis note that mentions a
+* `open_bulanci/**/*.md` — every existing analysis note that mentions a
   resource by hex ID or by unpacked filename.
 * `unpacked/<pack>/*.script.asm` — every script disassembly (master-pack
   scripts under `overlay/`, plus 15 per-level scripts under `<level>_eap/`),
@@ -475,12 +475,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (8)**
 
-* `ghidra_analysis/formats/dsm_file_format.md:201` §Multi-stream layout (the part the name actually means) — ``CDSMpx::Configure(..., capacity=0x100000 /* 1 MiB */, step=0x80000`
-* `ghidra_analysis/formats/mpx_audio_format.md:202` §3.5 Subband synthesis (`FUN_00456910`) and per-frame loop (`FUN_00457aa0` / `FUN_00458450`) — `if (v < -0x10000000) v =   -0x10000000;`
-* `ghidra_analysis/formats/mpx_audio_format.md:202` §3.5 Subband synthesis (`FUN_00456910`) and per-frame loop (`FUN_00457aa0` / `FUN_00458450`) — `if (v < -0x10000000) v =   -0x10000000;`
-* `ghidra_analysis/formats/mpx_audio_format.md:635` §9.2 libmad 0.15.1b (Underbit, Jan 2004, `ref/libmad-0.15.1b/`) -- **CONFIRMED** — `| 1 | Fixed-point format                | `MAD_F_FRACBITS == 28`, `MAD_F_ONE == 0x10000000` (`fixed.h:72-93`)          |`
-* `ghidra_analysis/formats/mpx_audio_format.md:635` §9.2 libmad 0.15.1b (Underbit, Jan 2004, `ref/libmad-0.15.1b/`) -- **CONFIRMED** — `| 1 | Fixed-point format                | `MAD_F_FRACBITS == 28`, `MAD_F_ONE == 0x10000000` (`fixed.h:72-93`)          |`
-* `ghidra_analysis/formats/mpx_audio_format.md:638` §9.2 libmad 0.15.1b (Underbit, Jan 2004, `ref/libmad-0.15.1b/`) -- **CONFIRMED** — `| 4 | Layer I/II scalefactor table      | `sf_table[64]` from `sf_table.dat` -- `{0x20000000, 0x1965fea5, 0x1428a2fa, 0x`
+* `docs/formats/dsm_file_format.md:201` §Multi-stream layout (the part the name actually means) — ``CDSMpx::Configure(..., capacity=0x100000 /* 1 MiB */, step=0x80000`
+* `docs/formats/mpx_audio_format.md:202` §3.5 Subband synthesis (`FUN_00456910`) and per-frame loop (`FUN_00457aa0` / `FUN_00458450`) — `if (v < -0x10000000) v =   -0x10000000;`
+* `docs/formats/mpx_audio_format.md:202` §3.5 Subband synthesis (`FUN_00456910`) and per-frame loop (`FUN_00457aa0` / `FUN_00458450`) — `if (v < -0x10000000) v =   -0x10000000;`
+* `docs/formats/mpx_audio_format.md:635` §9.2 libmad 0.15.1b (Underbit, Jan 2004, `ref/libmad-0.15.1b/`) -- **CONFIRMED** — `| 1 | Fixed-point format                | `MAD_F_FRACBITS == 28`, `MAD_F_ONE == 0x10000000` (`fixed.h:72-93`)          |`
+* `docs/formats/mpx_audio_format.md:635` §9.2 libmad 0.15.1b (Underbit, Jan 2004, `ref/libmad-0.15.1b/`) -- **CONFIRMED** — `| 1 | Fixed-point format                | `MAD_F_FRACBITS == 28`, `MAD_F_ONE == 0x10000000` (`fixed.h:72-93`)          |`
+* `docs/formats/mpx_audio_format.md:638` §9.2 libmad 0.15.1b (Underbit, Jan 2004, `ref/libmad-0.15.1b/`) -- **CONFIRMED** — `| 4 | Layer I/II scalefactor table      | `sf_table[64]` from `sf_table.dat` -- `{0x20000000, 0x1965fea5, 0x1428a2fa, 0x`
 * …(2 more)
 
 **Script-bytecode references (1)**
@@ -509,7 +509,7 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (1)**
 
-* `ghidra_analysis/formats/status.md:56` §MPx audio stream (not video — see write-up) — `5. **Layer I linear table bit-identical** to libmad `layer12.c::linear_table[14]` at `g_anMadLinearTable` (`0x0049c310`)`
+* `open_bulanci/formats/status.md:56` §MPx audio stream (not video — see write-up) — `5. **Layer I linear table bit-identical** to libmad `layer12.c::linear_table[14]` at `g_anMadLinearTable` (`0x0049c310`)`
 
 **Script-bytecode references (1)**
 
@@ -530,8 +530,8 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (2)**
 
-* `ghidra_analysis/formats/audio_banks.md:141` §5.1 Architecture & Lifecycle of Level Soundbanks — `In `CBulanci::CGaming_ctor` (at `0x00420180`), the engine explicitly pre-loads **Resource `0x10003`** (which corresponds`
-* `ghidra_analysis/formats/audio_banks.md:143` §5.1 Architecture & Lifecycle of Level Soundbanks — `00420180  PUSH  0x10003  ; Load the default gameplay soundbank`
+* `docs/formats/audio_banks.md:141` §5.1 Architecture & Lifecycle of Level Soundbanks — `In `CBulanci::CGaming_ctor` (at `0x00420180`), the engine explicitly pre-loads **Resource `0x10003`** (which corresponds`
+* `docs/formats/audio_banks.md:143` §5.1 Architecture & Lifecycle of Level Soundbanks — `00420180  PUSH  0x10003  ; Load the default gameplay soundbank`
 
 ### <a id="res-0x10004"></a>`0x10004` — AudioBankIndex (id=65540)
 * **Files:** `res_0000065540_67_AudioBankIndex.bin`, `res_0000065540_67_AudioBankIndex.bank.json`
@@ -551,12 +551,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (18)**
 
-* `ghidra_analysis/main_menu.md:56` §1. Boot to menu — state machine — `resource `0x10004` (`CDSAudioBankIndex`, class 67) and`
-* `ghidra_analysis/main_menu.md:65` §1. Boot to menu — state machine — `previous "Loads resource 0x10004 (icon? cursor?)" note`
-* `ghidra_analysis/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
-* `ghidra_analysis/main_menu.md:1423` §10. Menu audio cues (resolved) — ``CDSAudioBankIndex` at `g_pApp+0x4c0` (resource `0x10004` →`
-* `ghidra_analysis/main_menu.md:1432` §10. Menu audio cues (resolved) — `| `CDSAudioBankIndex` (slot table) | `0x10004` = `65540` | [`unpacked/res_0000065540_67_AudioBankIndex.bank.json`](../un`
-* `ghidra_analysis/main_menu.md:1432` §10. Menu audio cues (resolved) *(by filename)* — `| `CDSAudioBankIndex` (slot table) | `0x10004` = `65540` | [`unpacked/res_0000065540_67_AudioBankIndex.bank.json`](../un`
+* `docs/gameplay/main_menu.md:56` §1. Boot to menu — state machine — `resource `0x10004` (`CDSAudioBankIndex`, class 67) and`
+* `docs/gameplay/main_menu.md:65` §1. Boot to menu — state machine — `previous "Loads resource 0x10004 (icon? cursor?)" note`
+* `docs/gameplay/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
+* `docs/gameplay/main_menu.md:1423` §10. Menu audio cues (resolved) — ``CDSAudioBankIndex` at `g_pApp+0x4c0` (resource `0x10004` →`
+* `docs/gameplay/main_menu.md:1432` §10. Menu audio cues (resolved) — `| `CDSAudioBankIndex` (slot table) | `0x10004` = `65540` | [`unpacked/res_0000065540_67_AudioBankIndex.bank.json`](../un`
+* `docs/gameplay/main_menu.md:1432` §10. Menu audio cues (resolved) *(by filename)* — `| `CDSAudioBankIndex` (slot table) | `0x10004` = `65540` | [`unpacked/res_0000065540_67_AudioBankIndex.bank.json`](../un`
 * …(12 more)
 
 ### <a id="res-0x10005"></a>`0x10005` — Poem (id=65541)
@@ -669,7 +669,7 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (1)**
 
-* `ghidra_analysis/formats/dsm_file_format.md:274` §Why `BULANCI.TMP` is **not** a DSM file *(by filename)* — ``unpacked/overlay/res_0000065554_58_DsmInner.bin`). Parsing the first 36`
+* `docs/formats/dsm_file_format.md:274` §Why `BULANCI.TMP` is **not** a DSM file *(by filename)* — ``unpacked/overlay/res_0000065554_58_DsmInner.bin`). Parsing the first 36`
 
 ### <a id="res-0x10013"></a>`0x10013` — BitmapSpecial (id=65555)
 * **Files:** `res_0000065555_28_BitmapSpecial.bin`, `res_0000065555_28_BitmapSpecial.png`
@@ -705,7 +705,7 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (1)**
 
-* `ghidra_analysis/widgets.md:466` §Layout (size ~0x74) — `| `+0x70` | `CDSImage*` | swatch atlas (resource `0x10014`) |`
+* `docs/engine/widgets.md:466` §Layout (size ~0x74) — `| `+0x70` | `CDSImage*` | swatch atlas (resource `0x10014`) |`
 
 ### <a id="res-0x10015"></a>`0x10015` — BitmapSpecial (id=65557)
 * **Files:** `res_0000065557_28_BitmapSpecial.bin`, `res_0000065557_28_BitmapSpecial.png`
@@ -1156,9 +1156,9 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (3)**
 
-* `ghidra_analysis/gameplay/main_menu.md:148` §2.1 Object layout (`sizeof = 0xe4`) *(by filename)* — `| `+0x98` | `CDSBitmap*` — History icon "normal", at `(100, 139)`, resource `[0x004af914] = 0x00010043`, unpacked: `res_`
-* `ghidra_analysis/gameplay/main_menu.md:188` §2.2 Resource map *(by filename)* — `| `DAT_004af914` | `0x00010043` | History icon normal | `res_0000065603_28_BitmapSpecial.png` |`
-* `ghidra_analysis/gameplay/status.md:58` §Menu / start state machine — `* 6 paired button icons (Start / History / Quit × normal / highlight) at x=100, y={55, 139, 223}, IDs from `g_kMenuIconR`
+* `docs/gameplay/main_menu.md:148` §2.1 Object layout (`sizeof = 0xe4`) *(by filename)* — `| `+0x98` | `CDSBitmap*` — History icon "normal", at `(100, 139)`, resource `[0x004af914] = 0x00010043`, unpacked: `res_`
+* `docs/gameplay/main_menu.md:188` §2.2 Resource map *(by filename)* — `| `DAT_004af914` | `0x00010043` | History icon normal | `res_0000065603_28_BitmapSpecial.png` |`
+* `open_bulanci/gameplay/status.md:58` §Menu / start state machine — `* 6 paired button icons (Start / History / Quit × normal / highlight) at x=100, y={55, 139, 223}, IDs from `g_kMenuIconR`
 
 ### <a id="res-0x10044"></a>`0x10044` — BitmapSpecial (id=65604)
 * **Files:** `res_0000065604_28_BitmapSpecial.bin`, `res_0000065604_28_BitmapSpecial.png`
@@ -1175,9 +1175,9 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (3)**
 
-* `ghidra_analysis/gameplay/main_menu.md:149` §2.1 Object layout (`sizeof = 0xe4`) *(by filename)* — `| `+0x9c` | `CDSBitmap*` — History icon "highlight", at `(100, 139)`, resource `[0x004af918] = 0x00010044`, hidden by de`
-* `ghidra_analysis/gameplay/main_menu.md:189` §2.2 Resource map *(by filename)* — `| `DAT_004af918` | `0x00010044` | History icon highlight | `res_0000065604_28_BitmapSpecial.png` |`
-* `ghidra_analysis/gameplay/status.md:58` §Menu / start state machine — `* 6 paired button icons (Start / History / Quit × normal / highlight) at x=100, y={55, 139, 223}, IDs from `g_kMenuIconR`
+* `docs/gameplay/main_menu.md:149` §2.1 Object layout (`sizeof = 0xe4`) *(by filename)* — `| `+0x9c` | `CDSBitmap*` — History icon "highlight", at `(100, 139)`, resource `[0x004af918] = 0x00010044`, hidden by de`
+* `docs/gameplay/main_menu.md:189` §2.2 Resource map *(by filename)* — `| `DAT_004af918` | `0x00010044` | History icon highlight | `res_0000065604_28_BitmapSpecial.png` |`
+* `open_bulanci/gameplay/status.md:58` §Menu / start state machine — `* 6 paired button icons (Start / History / Quit × normal / highlight) at x=100, y={55, 139, 223}, IDs from `g_kMenuIconR`
 
 ### <a id="res-0x10045"></a>`0x10045` — BitmapSpecial (id=65605)
 * **Files:** `res_0000065605_28_BitmapSpecial.bin`, `res_0000065605_28_BitmapSpecial.png`
@@ -1255,9 +1255,9 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (3)**
 
-* `ghidra_analysis/gameplay/main_menu.md:150` §2.1 Object layout (`sizeof = 0xe4`) *(by filename)* — `| `+0xa0` | `CDSBitmap*` — Quit icon "normal", at `(100, 223)`, resource `[0x004af91c] = 0x0001004b`, unpacked: `res_000`
-* `ghidra_analysis/gameplay/main_menu.md:190` §2.2 Resource map *(by filename)* — `| `DAT_004af91c` | `0x0001004b` | Quit icon normal | `res_0000065611_28_BitmapSpecial.png` |`
-* `ghidra_analysis/gameplay/status.md:58` §Menu / start state machine — `* 6 paired button icons (Start / History / Quit × normal / highlight) at x=100, y={55, 139, 223}, IDs from `g_kMenuIconR`
+* `docs/gameplay/main_menu.md:150` §2.1 Object layout (`sizeof = 0xe4`) *(by filename)* — `| `+0xa0` | `CDSBitmap*` — Quit icon "normal", at `(100, 223)`, resource `[0x004af91c] = 0x0001004b`, unpacked: `res_000`
+* `docs/gameplay/main_menu.md:190` §2.2 Resource map *(by filename)* — `| `DAT_004af91c` | `0x0001004b` | Quit icon normal | `res_0000065611_28_BitmapSpecial.png` |`
+* `open_bulanci/gameplay/status.md:58` §Menu / start state machine — `* 6 paired button icons (Start / History / Quit × normal / highlight) at x=100, y={55, 139, 223}, IDs from `g_kMenuIconR`
 
 ### <a id="res-0x1004c"></a>`0x1004c` — BitmapSpecial (id=65612)
 * **Files:** `res_0000065612_28_BitmapSpecial.bin`, `res_0000065612_28_BitmapSpecial.png`
@@ -1274,9 +1274,9 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (3)**
 
-* `ghidra_analysis/gameplay/main_menu.md:151` §2.1 Object layout (`sizeof = 0xe4`) *(by filename)* — `| `+0xa4` | `CDSBitmap*` — Quit icon "highlight", at `(100, 223)`, resource `[0x004af920] = 0x0001004c`, hidden by defau`
-* `ghidra_analysis/gameplay/main_menu.md:191` §2.2 Resource map *(by filename)* — `| `DAT_004af920` | `0x0001004c` | Quit icon highlight | `res_0000065612_28_BitmapSpecial.png` |`
-* `ghidra_analysis/gameplay/status.md:58` §Menu / start state machine — `* 6 paired button icons (Start / History / Quit × normal / highlight) at x=100, y={55, 139, 223}, IDs from `g_kMenuIconR`
+* `docs/gameplay/main_menu.md:151` §2.1 Object layout (`sizeof = 0xe4`) *(by filename)* — `| `+0xa4` | `CDSBitmap*` — Quit icon "highlight", at `(100, 223)`, resource `[0x004af920] = 0x0001004c`, hidden by defau`
+* `docs/gameplay/main_menu.md:191` §2.2 Resource map *(by filename)* — `| `DAT_004af920` | `0x0001004c` | Quit icon highlight | `res_0000065612_28_BitmapSpecial.png` |`
+* `open_bulanci/gameplay/status.md:58` §Menu / start state machine — `* 6 paired button icons (Start / History / Quit × normal / highlight) at x=100, y={55, 139, 223}, IDs from `g_kMenuIconR`
 
 ### <a id="res-0x1004d"></a>`0x1004d` — BitmapSpecial (id=65613)
 * **Files:** `res_0000065613_28_BitmapSpecial.bin`, `res_0000065613_28_BitmapSpecial.png`
@@ -1929,9 +1929,9 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (3)**
 
-* `ghidra_analysis/gameplay/main_menu.md:146` §2.1 Object layout (`sizeof = 0xe4`) *(by filename)* — `| `+0x90` | `CDSBitmap*` — Start icon "normal", at `(100, 55)`, resource `[0x004af90c] = 0x00010093`, unpacked: `res_000`
-* `ghidra_analysis/gameplay/main_menu.md:186` §2.2 Resource map *(by filename)* — `| `DAT_004af90c` | `0x00010093` | Start icon normal | `res_0000065683_28_BitmapSpecial.png` |`
-* `ghidra_analysis/gameplay/status.md:58` §Menu / start state machine — `* 6 paired button icons (Start / History / Quit × normal / highlight) at x=100, y={55, 139, 223}, IDs from `g_kMenuIconR`
+* `docs/gameplay/main_menu.md:146` §2.1 Object layout (`sizeof = 0xe4`) *(by filename)* — `| `+0x90` | `CDSBitmap*` — Start icon "normal", at `(100, 55)`, resource `[0x004af90c] = 0x00010093`, unpacked: `res_000`
+* `docs/gameplay/main_menu.md:186` §2.2 Resource map *(by filename)* — `| `DAT_004af90c` | `0x00010093` | Start icon normal | `res_0000065683_28_BitmapSpecial.png` |`
+* `open_bulanci/gameplay/status.md:58` §Menu / start state machine — `* 6 paired button icons (Start / History / Quit × normal / highlight) at x=100, y={55, 139, 223}, IDs from `g_kMenuIconR`
 
 ### <a id="res-0x10094"></a>`0x10094` — BitmapSpecial (id=65684)
 * **Files:** `res_0000065684_28_BitmapSpecial.bin`, `res_0000065684_28_BitmapSpecial.png`
@@ -1948,9 +1948,9 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (3)**
 
-* `ghidra_analysis/gameplay/main_menu.md:147` §2.1 Object layout (`sizeof = 0xe4`) *(by filename)* — `| `+0x94` | `CDSBitmap*` — Start icon "highlight", same position, resource `[0x004af910] = 0x00010094`, hidden by defaul`
-* `ghidra_analysis/gameplay/main_menu.md:187` §2.2 Resource map *(by filename)* — `| `DAT_004af910` | `0x00010094` | Start icon highlight | `res_0000065684_28_BitmapSpecial.png` |`
-* `ghidra_analysis/gameplay/status.md:58` §Menu / start state machine — `* 6 paired button icons (Start / History / Quit × normal / highlight) at x=100, y={55, 139, 223}, IDs from `g_kMenuIconR`
+* `docs/gameplay/main_menu.md:147` §2.1 Object layout (`sizeof = 0xe4`) *(by filename)* — `| `+0x94` | `CDSBitmap*` — Start icon "highlight", same position, resource `[0x004af910] = 0x00010094`, hidden by defaul`
+* `docs/gameplay/main_menu.md:187` §2.2 Resource map *(by filename)* — `| `DAT_004af910` | `0x00010094` | Start icon highlight | `res_0000065684_28_BitmapSpecial.png` |`
+* `open_bulanci/gameplay/status.md:58` §Menu / start state machine — `* 6 paired button icons (Start / History / Quit × normal / highlight) at x=100, y={55, 139, 223}, IDs from `g_kMenuIconR`
 
 ### <a id="res-0x10095"></a>`0x10095` — BitmapSpecial (id=65685)
 * **Files:** `res_0000065685_28_BitmapSpecial.bin`, `res_0000065685_28_BitmapSpecial.png`
@@ -2249,7 +2249,7 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (1)**
 
-* `ghidra_analysis/gameplay/red_menu_cursor.md:66` §Memory Layout Table (`CGunMouse`, size `0x218` bytes) — `| `+0x200` | `m_pReticleSprite` | `void*` | Pointer to the reticle sprite resource (`0x100ad`). |`
+* `docs/gameplay/red_menu_cursor.md:66` §Memory Layout Table (`CGunMouse`, size `0x218` bytes) — `| `+0x200` | `m_pReticleSprite` | `void*` | Pointer to the reticle sprite resource (`0x100ad`). |`
 
 ### <a id="res-0x100ae"></a>`0x100ae` — Font (id=65710)
 * **Files:** `res_0000065710_54_Font.bin`, `res_0000065710_54_Font.png`
@@ -2297,12 +2297,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (12)**
 
-* `ghidra_analysis/main_menu.md:546` §3.1 Layout — `| 20 | `CStaticText` | (20, 20), color `0x100ae`, align 2 | 34 (`+0x88`) | "Typ hry:" header |`
-* `ghidra_analysis/main_menu.md:702` §4.1 Layout (CWindow 760x560 at (230, 50)) — `* Else a static `"# slots"` label at `(20, 210)` color `0x100ae` align`
-* `ghidra_analysis/main_menu.md:706` §4.1 Layout (CWindow 760x560 at (230, 50)) — `* A static "Connecting…" label at `(20, 244)` color `0x100ae`, label`
-* `ghidra_analysis/main_menu.md:851` §5.4 `CTcpIpConfig` — TCP/IP server selection (join mode only) — `- Static text at `(20, 20)` w=292, h=60, font `0x100ae`, align 1,`
-* `ghidra_analysis/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
-* `ghidra_analysis/widgets.md:57` §Layout (size ~0x98) — `| `+0x74` | `CDSFont*` | font (loaded from resource ID `0x100ae`) |`
+* `docs/gameplay/main_menu.md:546` §3.1 Layout — `| 20 | `CStaticText` | (20, 20), color `0x100ae`, align 2 | 34 (`+0x88`) | "Typ hry:" header |`
+* `docs/gameplay/main_menu.md:702` §4.1 Layout (CWindow 760x560 at (230, 50)) — `* Else a static `"# slots"` label at `(20, 210)` color `0x100ae` align`
+* `docs/gameplay/main_menu.md:706` §4.1 Layout (CWindow 760x560 at (230, 50)) — `* A static "Connecting…" label at `(20, 244)` color `0x100ae`, label`
+* `docs/gameplay/main_menu.md:851` §5.4 `CTcpIpConfig` — TCP/IP server selection (join mode only) — `- Static text at `(20, 20)` w=292, h=60, font `0x100ae`, align 1,`
+* `docs/gameplay/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
+* `docs/engine/widgets.md:57` §Layout (size ~0x98) — `| `+0x74` | `CDSFont*` | font (loaded from resource ID `0x100ae`) |`
 * …(6 more)
 
 **Script-bytecode references (1)**
@@ -2354,12 +2354,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (9)**
 
-* `ghidra_analysis/main_menu.md:723` §4.1 Layout (CWindow 760x560 at (230, 50)) — `* Adds a "Press Start" hint static at `(40, 495)`, color `0x100af``
-* `ghidra_analysis/main_menu.md:833` §5.3 `CExitDlg` — quit confirmation — `* Static text at `(0x28=40, 0x48=72)`, font `0x100af`, align 2, text`
-* `ghidra_analysis/main_menu.md:854` §5.4 `CTcpIpConfig` — TCP/IP server selection (join mode only) — ``0x100af` — the IP/hostname field.`
-* `ghidra_analysis/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
-* `ghidra_analysis/widgets.md:908` §15. `CChatEdit` — single-line chat composer — `chars, flag=1, _, font=0x100af)`.`
-* `ghidra_analysis/gameplay/main_menu.md:752` §4.1 Layout (CWindow 760x560 at (230, 50)) — `* Adds a "Press Start" hint static at `(40, 495)`, color `0x100af``
+* `docs/gameplay/main_menu.md:723` §4.1 Layout (CWindow 760x560 at (230, 50)) — `* Adds a "Press Start" hint static at `(40, 495)`, color `0x100af``
+* `docs/gameplay/main_menu.md:833` §5.3 `CExitDlg` — quit confirmation — `* Static text at `(0x28=40, 0x48=72)`, font `0x100af`, align 2, text`
+* `docs/gameplay/main_menu.md:854` §5.4 `CTcpIpConfig` — TCP/IP server selection (join mode only) — ``0x100af` — the IP/hostname field.`
+* `docs/gameplay/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
+* `docs/engine/widgets.md:908` §15. `CChatEdit` — single-line chat composer — `chars, flag=1, _, font=0x100af)`.`
+* `docs/gameplay/main_menu.md:752` §4.1 Layout (CWindow 760x560 at (230, 50)) — `* Adds a "Press Start" hint static at `(40, 495)`, color `0x100af``
 * …(3 more)
 
 **Script-bytecode references (38)**
@@ -2389,12 +2389,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (6)**
 
-* `ghidra_analysis/main_menu.md:181` §2.2 Resource map — `| literal `0x100b0` | font for bottom version line | wrapper sets fg via static-text alignment |`
-* `ghidra_analysis/main_menu.md:265` §2.3 Construction algorithm — `/*font*/0x100b0,`
-* `ghidra_analysis/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
-* `ghidra_analysis/gameplay/main_menu.md:185` §2.2 Resource map — `| literal `0x100b0` | font for bottom version line | wrapper sets fg via static-text alignment | *(engine-static font ID`
-* `ghidra_analysis/gameplay/main_menu.md:269` §2.3 Construction algorithm — `/*font*/0x100b0,`
-* `ghidra_analysis/gameplay/main_menu.md:931` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
+* `docs/gameplay/main_menu.md:181` §2.2 Resource map — `| literal `0x100b0` | font for bottom version line | wrapper sets fg via static-text alignment |`
+* `docs/gameplay/main_menu.md:265` §2.3 Construction algorithm — `/*font*/0x100b0,`
+* `docs/gameplay/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
+* `docs/gameplay/main_menu.md:185` §2.2 Resource map — `| literal `0x100b0` | font for bottom version line | wrapper sets fg via static-text alignment | *(engine-static font ID`
+* `docs/gameplay/main_menu.md:269` §2.3 Construction algorithm — `/*font*/0x100b0,`
+* `docs/gameplay/main_menu.md:931` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
 
 ### <a id="res-0x100b1"></a>`0x100b1` — BitmapSprite (id=65713)
 * **Files:** `res_0000065713_52_BitmapSprite.bin`
@@ -2747,12 +2747,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (17)**
 
-* `ghidra_analysis/main_menu.md:179` §2.2 Resource map — `| literal `0x100d4` | menu-button frame animation "off" | passed to `CSwitch_ctor` (`FUN_00424bc0`) as track 0 |`
-* `ghidra_analysis/main_menu.md:302` §2.4 The three menu buttons (`CSwitch` widget) — `// Two sprite tracks: 0x100d4 (off) and 0x100d5 (on).`
-* `ghidra_analysis/main_menu.md:304` §2.4 The three menu buttons (`CSwitch` widget) — `auto* img = g_pApp->res_pool->Lookup({0x100d4, 0x100d5}[i], 0);`
-* `ghidra_analysis/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
-* `ghidra_analysis/main_menu.md:934` §7. Implementation cheat-sheet — `0xcb}, animation set {0x100d4 → 0x100d5}, paired icons at x=100`
-* `ghidra_analysis/main_menu.md:1138` §Track semantics — `track 0 ←  resource 0x100d4   — idle / button-not-pressed visual`
+* `docs/gameplay/main_menu.md:179` §2.2 Resource map — `| literal `0x100d4` | menu-button frame animation "off" | passed to `CSwitch_ctor` (`FUN_00424bc0`) as track 0 |`
+* `docs/gameplay/main_menu.md:302` §2.4 The three menu buttons (`CSwitch` widget) — `// Two sprite tracks: 0x100d4 (off) and 0x100d5 (on).`
+* `docs/gameplay/main_menu.md:304` §2.4 The three menu buttons (`CSwitch` widget) — `auto* img = g_pApp->res_pool->Lookup({0x100d4, 0x100d5}[i], 0);`
+* `docs/gameplay/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
+* `docs/gameplay/main_menu.md:934` §7. Implementation cheat-sheet — `0xcb}, animation set {0x100d4 → 0x100d5}, paired icons at x=100`
+* `docs/gameplay/main_menu.md:1138` §Track semantics — `track 0 ←  resource 0x100d4   — idle / button-not-pressed visual`
 * …(11 more)
 
 ### <a id="res-0x100d5"></a>`0x100d5` — BitmapSprite (id=65749)
@@ -2777,12 +2777,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (15)**
 
-* `ghidra_analysis/main_menu.md:180` §2.2 Resource map — `| literal `0x100d5` | menu-button frame animation "on" | passed to `CSwitch_ctor` as track 1 |`
-* `ghidra_analysis/main_menu.md:302` §2.4 The three menu buttons (`CSwitch` widget) — `// Two sprite tracks: 0x100d4 (off) and 0x100d5 (on).`
-* `ghidra_analysis/main_menu.md:304` §2.4 The three menu buttons (`CSwitch` widget) — `auto* img = g_pApp->res_pool->Lookup({0x100d4, 0x100d5}[i], 0);`
-* `ghidra_analysis/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
-* `ghidra_analysis/main_menu.md:934` §7. Implementation cheat-sheet — `0xcb}, animation set {0x100d4 → 0x100d5}, paired icons at x=100`
-* `ghidra_analysis/main_menu.md:1139` §Track semantics — `track 1 ←  resource 0x100d5   — pressed / hover visual`
+* `docs/gameplay/main_menu.md:180` §2.2 Resource map — `| literal `0x100d5` | menu-button frame animation "on" | passed to `CSwitch_ctor` as track 1 |`
+* `docs/gameplay/main_menu.md:302` §2.4 The three menu buttons (`CSwitch` widget) — `// Two sprite tracks: 0x100d4 (off) and 0x100d5 (on).`
+* `docs/gameplay/main_menu.md:304` §2.4 The three menu buttons (`CSwitch` widget) — `auto* img = g_pApp->res_pool->Lookup({0x100d4, 0x100d5}[i], 0);`
+* `docs/gameplay/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
+* `docs/gameplay/main_menu.md:934` §7. Implementation cheat-sheet — `0xcb}, animation set {0x100d4 → 0x100d5}, paired icons at x=100`
+* `docs/gameplay/main_menu.md:1139` §Track semantics — `track 1 ←  resource 0x100d5   — pressed / hover visual`
 * …(9 more)
 
 ### <a id="res-0x100d6"></a>`0x100d6` — BitmapSprite (id=65750)
@@ -3237,8 +3237,8 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (2)**
 
-* `ghidra_analysis/gameplay/red_menu_cursor.md:406` §B. The three pre-registered tracks — `| 2 | `0x10109` | 65801 | `res_0000065801_52_BitmapSprite.atlas.png` | **24** | 14×13 |`
-* `ghidra_analysis/gameplay/red_menu_cursor.md:406` §B. The three pre-registered tracks *(by filename)* — `| 2 | `0x10109` | 65801 | `res_0000065801_52_BitmapSprite.atlas.png` | **24** | 14×13 |`
+* `docs/gameplay/red_menu_cursor.md:406` §B. The three pre-registered tracks — `| 2 | `0x10109` | 65801 | `res_0000065801_52_BitmapSprite.atlas.png` | **24** | 14×13 |`
+* `docs/gameplay/red_menu_cursor.md:406` §B. The three pre-registered tracks *(by filename)* — `| 2 | `0x10109` | 65801 | `res_0000065801_52_BitmapSprite.atlas.png` | **24** | 14×13 |`
 
 ### <a id="res-0x1010a"></a>`0x1010a` — BitmapSprite (id=65802)
 * **Files:** `res_0000065802_52_BitmapSprite.bin`
@@ -3251,8 +3251,8 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (2)**
 
-* `ghidra_analysis/gameplay/red_menu_cursor.md:405` §B. The three pre-registered tracks — `| 1 | `0x1010a` | 65802 | `res_0000065802_52_BitmapSprite.atlas.png` | **22** | 14×13 |`
-* `ghidra_analysis/gameplay/red_menu_cursor.md:405` §B. The three pre-registered tracks *(by filename)* — `| 1 | `0x1010a` | 65802 | `res_0000065802_52_BitmapSprite.atlas.png` | **22** | 14×13 |`
+* `docs/gameplay/red_menu_cursor.md:405` §B. The three pre-registered tracks — `| 1 | `0x1010a` | 65802 | `res_0000065802_52_BitmapSprite.atlas.png` | **22** | 14×13 |`
+* `docs/gameplay/red_menu_cursor.md:405` §B. The three pre-registered tracks *(by filename)* — `| 1 | `0x1010a` | 65802 | `res_0000065802_52_BitmapSprite.atlas.png` | **22** | 14×13 |`
 
 ### <a id="res-0x1010b"></a>`0x1010b` — BitmapSprite (id=65803)
 * **Files:** `res_0000065803_52_BitmapSprite.bin`
@@ -3265,8 +3265,8 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (2)**
 
-* `ghidra_analysis/gameplay/red_menu_cursor.md:404` §B. The three pre-registered tracks — `| 0 | `0x1010b` | 65803 | `res_0000065803_52_BitmapSprite.atlas.png` |  **9** | 14×13 |`
-* `ghidra_analysis/gameplay/red_menu_cursor.md:404` §B. The three pre-registered tracks *(by filename)* — `| 0 | `0x1010b` | 65803 | `res_0000065803_52_BitmapSprite.atlas.png` |  **9** | 14×13 |`
+* `docs/gameplay/red_menu_cursor.md:404` §B. The three pre-registered tracks — `| 0 | `0x1010b` | 65803 | `res_0000065803_52_BitmapSprite.atlas.png` |  **9** | 14×13 |`
+* `docs/gameplay/red_menu_cursor.md:404` §B. The three pre-registered tracks *(by filename)* — `| 0 | `0x1010b` | 65803 | `res_0000065803_52_BitmapSprite.atlas.png` |  **9** | 14×13 |`
 
 ### <a id="res-0x1010c"></a>`0x1010c` — BitmapSprite (id=65804)
 * **Files:** `res_0000065804_52_BitmapSprite.bin`
@@ -3691,7 +3691,7 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (1)**
 
-* `ghidra_analysis/gameplay/history_screen.md:47` §1.3 `CHistoryScript` — Page Script Executor *(by filename)* — `* **Purpose:** An extension of the standard `CDSScript` virtual machine. It loads level-style scripts (`res_0000065843_2`
+* `docs/gameplay/history_screen.md:47` §1.3 `CHistoryScript` — Page Script Executor *(by filename)* — `* **Purpose:** An extension of the standard `CDSScript` virtual machine. It loads level-style scripts (`res_0000065843_2`
 
 ### <a id="res-0x10134"></a>`0x10134` — HistoryScript (id=65844)
 * **Files:** `res_0000065844_2050_HistoryScript.bin`, `res_0000065844_2050_HistoryScript.script.asm`
@@ -3711,7 +3711,7 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (1)**
 
-* `ghidra_analysis/gameplay/history_screen.md:47` §1.3 `CHistoryScript` — Page Script Executor *(by filename)* — `* **Purpose:** An extension of the standard `CDSScript` virtual machine. It loads level-style scripts (`res_0000065843_2`
+* `docs/gameplay/history_screen.md:47` §1.3 `CHistoryScript` — Page Script Executor *(by filename)* — `* **Purpose:** An extension of the standard `CDSScript` virtual machine. It loads level-style scripts (`res_0000065843_2`
 
 ### <a id="res-0x10136"></a>`0x10136` — BitmapJPEG (id=65846)
 * **Files:** `res_0000065846_21_BitmapJPEG.bin`, `res_0000065846_21_BitmapJPEG.jpg`
@@ -3756,12 +3756,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (17)**
 
-* `ghidra_analysis/main_menu.md:158` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0xc8` | `CDSBitmap*` — decorative bitmap at `(610, 0)`, resource `0x10139` (right-side hero art) |`
-* `ghidra_analysis/main_menu.md:176` §2.2 Resource map — `| literal `0x10139` | right-side hero / "Bulanci" wordmark | composited at `(610,0)` |`
-* `ghidra_analysis/main_menu.md:250` §2.3 Construction algorithm — `// 11. Right-side hero art (resource 0x10139) at (610, 0).`
-* `ghidra_analysis/main_menu.md:251` §2.3 Construction algorithm — `auto* hero_img = pool->Lookup(0x10139, 0);`
-* `ghidra_analysis/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
-* `ghidra_analysis/main_menu.md:931` §7. Implementation cheat-sheet — `* Background bitmap `0x1013b` at (0, 0); right-side hero `0x10139``
+* `docs/gameplay/main_menu.md:158` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0xc8` | `CDSBitmap*` — decorative bitmap at `(610, 0)`, resource `0x10139` (right-side hero art) |`
+* `docs/gameplay/main_menu.md:176` §2.2 Resource map — `| literal `0x10139` | right-side hero / "Bulanci" wordmark | composited at `(610,0)` |`
+* `docs/gameplay/main_menu.md:250` §2.3 Construction algorithm — `// 11. Right-side hero art (resource 0x10139) at (610, 0).`
+* `docs/gameplay/main_menu.md:251` §2.3 Construction algorithm — `auto* hero_img = pool->Lookup(0x10139, 0);`
+* `docs/gameplay/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
+* `docs/gameplay/main_menu.md:931` §7. Implementation cheat-sheet — `* Background bitmap `0x1013b` at (0, 0); right-side hero `0x10139``
 * …(11 more)
 
 ### <a id="res-0x1013a"></a>`0x1013a` — BitmapJPEG (id=65850)
@@ -3780,12 +3780,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (13)**
 
-* `ghidra_analysis/main_menu.md:88` §1. Boot to menu — state machine — `| `0xf7` | **Show splash.** Builds a `CAdvertising` (`FUN_0040e5f0`) on the stack, calls `FUN_0040fe30(splash, 0x1013a)``
-* `ghidra_analysis/main_menu.md:801` §5.1 `CAdvertising` — startup splash — `* The real payload is loaded by `FUN_0040fe30(splash, 0x1013a)`:`
-* `ghidra_analysis/main_menu.md:802` §5.1 `CAdvertising` — startup splash — `pulls resource `0x1013a` (the IWANNAPLAY.COM logo image), creates a`
-* `ghidra_analysis/gameplay/advertising.md:18` §1. Overview and Lifecycle — `-> CAdvertising::LoadSplashImage (0x0040fe30, ID=0x1013a, delay=4000)`
-* `ghidra_analysis/gameplay/advertising.md:86` §3.2 `CAdvertising::LoadSplashImage` (`0x0040fe30`) — ``resource = g_pApp->m_pResourcePool->Lookup(resourceId)` (defaults to `0x1013a` — the `iwannaplay_com.bmp` logo).`
-* `ghidra_analysis/gameplay/main_menu.md:88` §1. Boot to menu — state machine — `| `0xf7` | **Show splash.** Builds a `CAdvertising` (`FUN_0040e5f0`) on the stack, calls `FUN_0040fe30(splash, 0x1013a)``
+* `docs/gameplay/main_menu.md:88` §1. Boot to menu — state machine — `| `0xf7` | **Show splash.** Builds a `CAdvertising` (`FUN_0040e5f0`) on the stack, calls `FUN_0040fe30(splash, 0x1013a)``
+* `docs/gameplay/main_menu.md:801` §5.1 `CAdvertising` — startup splash — `* The real payload is loaded by `FUN_0040fe30(splash, 0x1013a)`:`
+* `docs/gameplay/main_menu.md:802` §5.1 `CAdvertising` — startup splash — `pulls resource `0x1013a` (the IWANNAPLAY.COM logo image), creates a`
+* `docs/gameplay/advertising.md:18` §1. Overview and Lifecycle — `-> CAdvertising::LoadSplashImage (0x0040fe30, ID=0x1013a, delay=4000)`
+* `docs/gameplay/advertising.md:86` §3.2 `CAdvertising::LoadSplashImage` (`0x0040fe30`) — ``resource = g_pApp->m_pResourcePool->Lookup(resourceId)` (defaults to `0x1013a` — the `iwannaplay_com.bmp` logo).`
+* `docs/gameplay/main_menu.md:88` §1. Boot to menu — state machine — `| `0xf7` | **Show splash.** Builds a `CAdvertising` (`FUN_0040e5f0`) on the stack, calls `FUN_0040fe30(splash, 0x1013a)``
 * …(7 more)
 
 ### <a id="res-0x1013b"></a>`0x1013b` — BitmapJPEG (id=65851)
@@ -3803,12 +3803,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (15)**
 
-* `ghidra_analysis/main_menu.md:145` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0x8c` | `void*` — title/logo bitmap (resource `0x1013b`, placed at `(0,0)`) |`
-* `ghidra_analysis/main_menu.md:175` §2.2 Resource map — `| literal `0x1013b` | menu title/background bitmap | composited at `(0,0)` |`
-* `ghidra_analysis/main_menu.md:214` §2.3 Construction algorithm — `// 1. Title bitmap (resource 0x1013b) at (0,0).`
-* `ghidra_analysis/main_menu.md:215` §2.3 Construction algorithm — `auto* title_img = pool->Lookup(0x1013b, 0);`
-* `ghidra_analysis/main_menu.md:931` §7. Implementation cheat-sheet — `* Background bitmap `0x1013b` at (0, 0); right-side hero `0x10139``
-* `ghidra_analysis/gameplay/main_menu.md:145` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0x8c` | `void*` — title/logo bitmap (resource `0x1013b`, placed at `(0,0)`, unpacked: `res_0000065851_21_BitmapJPEG.`
+* `docs/gameplay/main_menu.md:145` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0x8c` | `void*` — title/logo bitmap (resource `0x1013b`, placed at `(0,0)`) |`
+* `docs/gameplay/main_menu.md:175` §2.2 Resource map — `| literal `0x1013b` | menu title/background bitmap | composited at `(0,0)` |`
+* `docs/gameplay/main_menu.md:214` §2.3 Construction algorithm — `// 1. Title bitmap (resource 0x1013b) at (0,0).`
+* `docs/gameplay/main_menu.md:215` §2.3 Construction algorithm — `auto* title_img = pool->Lookup(0x1013b, 0);`
+* `docs/gameplay/main_menu.md:931` §7. Implementation cheat-sheet — `* Background bitmap `0x1013b` at (0, 0); right-side hero `0x10139``
+* `docs/gameplay/main_menu.md:145` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0x8c` | `void*` — title/logo bitmap (resource `0x1013b`, placed at `(0,0)`, unpacked: `res_0000065851_21_BitmapJPEG.`
 * …(9 more)
 
 ### <a id="res-0x1013c"></a>`0x1013c` — BitmapJPEG (id=65852)
@@ -3831,11 +3831,11 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (5)**
 
-* `ghidra_analysis/main_menu.md:358` §2.5 Command dispatcher (`CMenu::FUN_00425970`) — `| `0xc9` | **Start Game** → close prev sub-screen → load bg `0x1013c` → alloc `CStartGame1 (0xa8)` via `CStartGame1::cto`
-* `ghidra_analysis/gameplay/main_menu.md:178` §2.2 Resource map — `| literal `0x1013c` | "Start Game" background | displayed when playing start menu | `res_0000065852_21_BitmapJPEG.jpg` |`
-* `ghidra_analysis/gameplay/main_menu.md:178` §2.2 Resource map *(by filename)* — `| literal `0x1013c` | "Start Game" background | displayed when playing start menu | `res_0000065852_21_BitmapJPEG.jpg` |`
-* `ghidra_analysis/gameplay/main_menu.md:362` §2.5 Command dispatcher (`CMenu::FUN_00425970`) — `| `0xc9` | **Start Game** → close prev sub-screen → load bg `0x1013c` → alloc `CStartGame1 (0xa8)` via `CStartGame1::cto`
-* `ghidra_analysis/gameplay/main_menu.md:1578` §10.1 First-boot "auto-click" mechanism (the startup bark) — `- It loads the background bitmap resource `0x1013c` (the red Start Game background).`
+* `docs/gameplay/main_menu.md:358` §2.5 Command dispatcher (`CMenu::FUN_00425970`) — `| `0xc9` | **Start Game** → close prev sub-screen → load bg `0x1013c` → alloc `CStartGame1 (0xa8)` via `CStartGame1::cto`
+* `docs/gameplay/main_menu.md:178` §2.2 Resource map — `| literal `0x1013c` | "Start Game" background | displayed when playing start menu | `res_0000065852_21_BitmapJPEG.jpg` |`
+* `docs/gameplay/main_menu.md:178` §2.2 Resource map *(by filename)* — `| literal `0x1013c` | "Start Game" background | displayed when playing start menu | `res_0000065852_21_BitmapJPEG.jpg` |`
+* `docs/gameplay/main_menu.md:362` §2.5 Command dispatcher (`CMenu::FUN_00425970`) — `| `0xc9` | **Start Game** → close prev sub-screen → load bg `0x1013c` → alloc `CStartGame1 (0xa8)` via `CStartGame1::cto`
+* `docs/gameplay/main_menu.md:1578` §10.1 First-boot "auto-click" mechanism (the startup bark) — `- It loads the background bitmap resource `0x1013c` (the red Start Game background).`
 
 ### <a id="res-0x1013d"></a>`0x1013d` — BitmapJPEG (id=65853)
 * **Files:** `res_0000065853_21_BitmapJPEG.bin`, `res_0000065853_21_BitmapJPEG.jpg`
@@ -3857,10 +3857,10 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (4)**
 
-* `ghidra_analysis/main_menu.md:360` §2.5 Command dispatcher (`CMenu::FUN_00425970`) — `| `0xcb` | **Quit confirm** → load bg `0x1013d` → alloc `CExitDlg (0x7c)` via `CExitDlg::ctor @ 0x00411b50` → attach → i`
-* `ghidra_analysis/gameplay/main_menu.md:179` §2.2 Resource map — `| literal `0x1013d` | "Quit confirmation" background | displayed on exit dialog | `res_0000065853_21_BitmapJPEG.jpg` |`
-* `ghidra_analysis/gameplay/main_menu.md:179` §2.2 Resource map *(by filename)* — `| literal `0x1013d` | "Quit confirmation" background | displayed on exit dialog | `res_0000065853_21_BitmapJPEG.jpg` |`
-* `ghidra_analysis/gameplay/main_menu.md:364` §2.5 Command dispatcher (`CMenu::FUN_00425970`) — `| `0xcb` | **Quit confirm** → load bg `0x1013d` → alloc `CExitDlg (0x7c)` via `CExitDlg::ctor @ 0x00411b50` → attach → i`
+* `docs/gameplay/main_menu.md:360` §2.5 Command dispatcher (`CMenu::FUN_00425970`) — `| `0xcb` | **Quit confirm** → load bg `0x1013d` → alloc `CExitDlg (0x7c)` via `CExitDlg::ctor @ 0x00411b50` → attach → i`
+* `docs/gameplay/main_menu.md:179` §2.2 Resource map — `| literal `0x1013d` | "Quit confirmation" background | displayed on exit dialog | `res_0000065853_21_BitmapJPEG.jpg` |`
+* `docs/gameplay/main_menu.md:179` §2.2 Resource map *(by filename)* — `| literal `0x1013d` | "Quit confirmation" background | displayed on exit dialog | `res_0000065853_21_BitmapJPEG.jpg` |`
+* `docs/gameplay/main_menu.md:364` §2.5 Command dispatcher (`CMenu::FUN_00425970`) — `| `0xcb` | **Quit confirm** → load bg `0x1013d` → alloc `CExitDlg (0x7c)` via `CExitDlg::ctor @ 0x00411b50` → attach → i`
 
 ### <a id="res-0x1013e"></a>`0x1013e` — BitmapJPEG (id=65854)
 * **Files:** `res_0000065854_21_BitmapJPEG.bin`, `res_0000065854_21_BitmapJPEG.jpg`
@@ -3882,11 +3882,11 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (5)**
 
-* `ghidra_analysis/main_menu.md:359` §2.5 Command dispatcher (`CMenu::FUN_00425970`) — `| `0xca` | **History** → load bg `0x1013e` → alloc `CHistoryDlg (0x9c)` via `CHistoryDlg::ctor @ 0x004231d0` → `FUN_0042`
-* `ghidra_analysis/gameplay/main_menu.md:180` §2.2 Resource map — `| literal `0x1013e` | "History" background | displayed in history dialog | `res_0000065854_21_BitmapJPEG.jpg` |`
-* `ghidra_analysis/gameplay/main_menu.md:180` §2.2 Resource map *(by filename)* — `| literal `0x1013e` | "History" background | displayed in history dialog | `res_0000065854_21_BitmapJPEG.jpg` |`
-* `ghidra_analysis/gameplay/main_menu.md:363` §2.5 Command dispatcher (`CMenu::FUN_00425970`) — `| `0xca` | **History** → load bg `0x1013e` → alloc `CHistoryDlg (0x9c)` via `CHistoryDlg::ctor @ 0x004231d0` → `FUN_0042`
-* `ghidra_analysis/gameplay/main_menu.md:931` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
+* `docs/gameplay/main_menu.md:359` §2.5 Command dispatcher (`CMenu::FUN_00425970`) — `| `0xca` | **History** → load bg `0x1013e` → alloc `CHistoryDlg (0x9c)` via `CHistoryDlg::ctor @ 0x004231d0` → `FUN_0042`
+* `docs/gameplay/main_menu.md:180` §2.2 Resource map — `| literal `0x1013e` | "History" background | displayed in history dialog | `res_0000065854_21_BitmapJPEG.jpg` |`
+* `docs/gameplay/main_menu.md:180` §2.2 Resource map *(by filename)* — `| literal `0x1013e` | "History" background | displayed in history dialog | `res_0000065854_21_BitmapJPEG.jpg` |`
+* `docs/gameplay/main_menu.md:363` §2.5 Command dispatcher (`CMenu::FUN_00425970`) — `| `0xca` | **History** → load bg `0x1013e` → alloc `CHistoryDlg (0x9c)` via `CHistoryDlg::ctor @ 0x004231d0` → `FUN_0042`
+* `docs/gameplay/main_menu.md:931` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
 
 ### <a id="res-0x1013f"></a>`0x1013f` — Script (id=65855)
 * **Files:** `res_0000065855_2026_Script.bin`, `res_0000065855_2026_Script.script.asm`
@@ -3906,7 +3906,7 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (1)**
 
-* `ghidra_analysis/formats/audio_banks.md:161` §5.1 Architecture & Lifecycle of Level Soundbanks *(by filename)* — `| **`65537`** | `65871` | Na dobrou noc | Bedtime story | `65868` | `res_0000065856_2026_Script.lua` |`
+* `docs/formats/audio_banks.md:161` §5.1 Architecture & Lifecycle of Level Soundbanks *(by filename)* — `| **`65537`** | `65871` | Na dobrou noc | Bedtime story | `65868` | `res_0000065856_2026_Script.lua` |`
 
 ### <a id="res-0x10141"></a>`0x10141` — Script (id=65857)
 * **Files:** `res_0000065857_2026_Script.bin`, `res_0000065857_2026_Script.script.asm`
@@ -3918,7 +3918,7 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (1)**
 
-* `ghidra_analysis/formats/audio_banks.md:162` §5.1 Architecture & Lifecycle of Level Soundbanks *(by filename)* — `| **`65538`** | `65872` | Noční směna | Steel works | `65863` | `res_0000065857_2026_Script.lua` |`
+* `docs/formats/audio_banks.md:162` §5.1 Architecture & Lifecycle of Level Soundbanks *(by filename)* — `| **`65538`** | `65872` | Noční směna | Steel works | `65863` | `res_0000065857_2026_Script.lua` |`
 
 ### <a id="res-0x10142"></a>`0x10142` — Script (id=65858)
 * **Files:** `res_0000065858_2026_Script.bin`, `res_0000065858_2026_Script.script.asm`
@@ -3938,9 +3938,9 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (3)**
 
-* `ghidra_analysis/engine/script_lifecycle.md:17` §`CLevelScript` lifecycle — every export and exactly when it fires *(by filename)* — ``res_0000065859_2026_Script` (`V zajetí 8-bitu`) has its`
-* `ghidra_analysis/engine/script_lifecycle.md:121` §Worked example — `res_0000065859_2026_Script.script.asm` ("V zajetí 8-bitu") *(by filename)* — `## Worked example — `res_0000065859_2026_Script.script.asm` ("V zajetí 8-bitu")`
-* `ghidra_analysis/formats/audio_banks.md:160` §5.1 Architecture & Lifecycle of Level Soundbanks *(by filename)* — `| **`65536`** | `65870` | V zajetí 8-bitu | 8-bit | `65864` | `res_0000065859_2026_Script.lua` |`
+* `open_bulanci/engine/script_lifecycle.md:17` §`CLevelScript` lifecycle — every export and exactly when it fires *(by filename)* — ``res_0000065859_2026_Script` (`V zajetí 8-bitu`) has its`
+* `open_bulanci/engine/script_lifecycle.md:121` §Worked example — `res_0000065859_2026_Script.script.asm` ("V zajetí 8-bitu") *(by filename)* — `## Worked example — `res_0000065859_2026_Script.script.asm` ("V zajetí 8-bitu")`
+* `docs/formats/audio_banks.md:160` §5.1 Architecture & Lifecycle of Level Soundbanks *(by filename)* — `| **`65536`** | `65870` | V zajetí 8-bitu | 8-bit | `65864` | `res_0000065859_2026_Script.lua` |`
 
 ### <a id="res-0x10144"></a>`0x10144` — Script (id=65860)
 * **Files:** `res_0000065860_2026_Script.bin`, `res_0000065860_2026_Script.script.asm`
@@ -3957,8 +3957,8 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (2)**
 
-* `ghidra_analysis/engine/script_lifecycle.md:97` §Engine call-site map — verified xref-by-xref — `| 10  |   0  | `CGaming::FUN_0041c140` @ `0x0041c163` (running-state transition, `param_1 != 0`) | The level transitions`
-* `ghidra_analysis/engine/script_lifecycle.md:148` §Things that are NOT script lifecycle slots (commonly mistaken) — `(5/10/7000 ms) and 2 (7000 ms for level `0x10144`) inside its own`
+* `open_bulanci/engine/script_lifecycle.md:97` §Engine call-site map — verified xref-by-xref — `| 10  |   0  | `CGaming::FUN_0041c140` @ `0x0041c163` (running-state transition, `param_1 != 0`) | The level transitions`
+* `open_bulanci/engine/script_lifecycle.md:148` §Things that are NOT script lifecycle slots (commonly mistaken) — `(5/10/7000 ms) and 2 (7000 ms for level `0x10144`) inside its own`
 
 ### <a id="res-0x10145"></a>`0x10145` — Mp3 (id=65861)
 * **Files:** `res_0000065861_48_Mp3.bin`, `res_0000065861_48_Mp3.mp3`
@@ -4010,12 +4010,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (11)**
 
-* `ghidra_analysis/main_menu.md:155` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0xc0` | `CDSAudioPlayer*` — active looping menu background music player, loaded from ambient resources `0x10149` / ``
-* `ghidra_analysis/main_menu.md:177` §2.2 Resource map — `| literal `0x10149` | day-time main-menu background | bound by `CMenu::SetDayNightBg(0x004252f0)` when bit-25 of `FUN_00`
-* `ghidra_analysis/main_menu.md:482` §2.7 Background day/night switch — `FUN_004252a0(this, 0x10149);   // day bg`
-* `ghidra_analysis/main_menu.md:1365` §9.4 The "is daytime" predicate — ``0x10149` (day) / `0x1014a` (night), swapped by`
-* `ghidra_analysis/gameplay/main_menu.md:155` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0xc0` | `CDSAudioPlayer*` — active looping menu background music player, loaded from ambient resources `0x10149` / ``
-* `ghidra_analysis/gameplay/main_menu.md:181` §2.2 Resource map — `| literal `0x10149` | day-time background ambient audio (`Mp3`) | loaded and started by `CMenu_LoadBackgroundMusic` in ``
+* `docs/gameplay/main_menu.md:155` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0xc0` | `CDSAudioPlayer*` — active looping menu background music player, loaded from ambient resources `0x10149` / ``
+* `docs/gameplay/main_menu.md:177` §2.2 Resource map — `| literal `0x10149` | day-time main-menu background | bound by `CMenu::SetDayNightBg(0x004252f0)` when bit-25 of `FUN_00`
+* `docs/gameplay/main_menu.md:482` §2.7 Background day/night switch — `FUN_004252a0(this, 0x10149);   // day bg`
+* `docs/gameplay/main_menu.md:1365` §9.4 The "is daytime" predicate — ``0x10149` (day) / `0x1014a` (night), swapped by`
+* `docs/gameplay/main_menu.md:155` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0xc0` | `CDSAudioPlayer*` — active looping menu background music player, loaded from ambient resources `0x10149` / ``
+* `docs/gameplay/main_menu.md:181` §2.2 Resource map — `| literal `0x10149` | day-time background ambient audio (`Mp3`) | loaded and started by `CMenu_LoadBackgroundMusic` in ``
 * …(5 more)
 
 ### <a id="res-0x1014a"></a>`0x1014a` — Mp3 (id=65866)
@@ -4036,12 +4036,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (12)**
 
-* `ghidra_analysis/main_menu.md:155` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0xc0` | `CDSAudioPlayer*` — active looping menu background music player, loaded from ambient resources `0x10149` / ``
-* `ghidra_analysis/main_menu.md:178` §2.2 Resource map — `| literal `0x1014a` | night-time main-menu background | bound when "night" |`
-* `ghidra_analysis/main_menu.md:479` §2.7 Background day/night switch — `FUN_004252a0(this, 0x1014a);   // load and bind night bg`
-* `ghidra_analysis/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
-* `ghidra_analysis/main_menu.md:1365` §9.4 The "is daytime" predicate — ``0x10149` (day) / `0x1014a` (night), swapped by`
-* `ghidra_analysis/gameplay/main_menu.md:155` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0xc0` | `CDSAudioPlayer*` — active looping menu background music player, loaded from ambient resources `0x10149` / ``
+* `docs/gameplay/main_menu.md:155` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0xc0` | `CDSAudioPlayer*` — active looping menu background music player, loaded from ambient resources `0x10149` / ``
+* `docs/gameplay/main_menu.md:178` §2.2 Resource map — `| literal `0x1014a` | night-time main-menu background | bound when "night" |`
+* `docs/gameplay/main_menu.md:479` §2.7 Background day/night switch — `FUN_004252a0(this, 0x1014a);   // load and bind night bg`
+* `docs/gameplay/main_menu.md:902` §6. Resource pool plumbing — `| `0x0010xxxx` | engine-static IDs | UI fonts, alignment hints, dropped through the pool's `Lookup` to return a wrapped `
+* `docs/gameplay/main_menu.md:1365` §9.4 The "is daytime" predicate — ``0x10149` (day) / `0x1014a` (night), swapped by`
+* `docs/gameplay/main_menu.md:155` §2.1 Object layout (`sizeof = 0xe4`) — `| `+0xc0` | `CDSAudioPlayer*` — active looping menu background music player, loaded from ambient resources `0x10149` / ``
 * …(6 more)
 
 ### <a id="res-0x1014b"></a>`0x1014b` — Mp3 (id=65867)
@@ -4079,12 +4079,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (8)**
 
-* `ghidra_analysis/formats/dsm_file_format.md:201` §Multi-stream layout (the part the name actually means) [inheritedFromBankIndex=0x10000] — ``CDSMpx::Configure(..., capacity=0x100000 /* 1 MiB */, step=0x80000`
-* `ghidra_analysis/formats/mpx_audio_format.md:202` §3.5 Subband synthesis (`FUN_00456910`) and per-frame loop (`FUN_00457aa0` / `FUN_00458450`) [inheritedFromBankIndex=0x10000] — `if (v < -0x10000000) v =   -0x10000000;`
-* `ghidra_analysis/formats/mpx_audio_format.md:202` §3.5 Subband synthesis (`FUN_00456910`) and per-frame loop (`FUN_00457aa0` / `FUN_00458450`) [inheritedFromBankIndex=0x10000] — `if (v < -0x10000000) v =   -0x10000000;`
-* `ghidra_analysis/formats/mpx_audio_format.md:635` §9.2 libmad 0.15.1b (Underbit, Jan 2004, `ref/libmad-0.15.1b/`) -- **CONFIRMED** [inheritedFromBankIndex=0x10000] — `| 1 | Fixed-point format                | `MAD_F_FRACBITS == 28`, `MAD_F_ONE == 0x10000000` (`fixed.h:72-93`)          |`
-* `ghidra_analysis/formats/mpx_audio_format.md:635` §9.2 libmad 0.15.1b (Underbit, Jan 2004, `ref/libmad-0.15.1b/`) -- **CONFIRMED** [inheritedFromBankIndex=0x10000] — `| 1 | Fixed-point format                | `MAD_F_FRACBITS == 28`, `MAD_F_ONE == 0x10000000` (`fixed.h:72-93`)          |`
-* `ghidra_analysis/formats/mpx_audio_format.md:638` §9.2 libmad 0.15.1b (Underbit, Jan 2004, `ref/libmad-0.15.1b/`) -- **CONFIRMED** [inheritedFromBankIndex=0x10000] — `| 4 | Layer I/II scalefactor table      | `sf_table[64]` from `sf_table.dat` -- `{0x20000000, 0x1965fea5, 0x1428a2fa, 0x`
+* `docs/formats/dsm_file_format.md:201` §Multi-stream layout (the part the name actually means) [inheritedFromBankIndex=0x10000] — ``CDSMpx::Configure(..., capacity=0x100000 /* 1 MiB */, step=0x80000`
+* `docs/formats/mpx_audio_format.md:202` §3.5 Subband synthesis (`FUN_00456910`) and per-frame loop (`FUN_00457aa0` / `FUN_00458450`) [inheritedFromBankIndex=0x10000] — `if (v < -0x10000000) v =   -0x10000000;`
+* `docs/formats/mpx_audio_format.md:202` §3.5 Subband synthesis (`FUN_00456910`) and per-frame loop (`FUN_00457aa0` / `FUN_00458450`) [inheritedFromBankIndex=0x10000] — `if (v < -0x10000000) v =   -0x10000000;`
+* `docs/formats/mpx_audio_format.md:635` §9.2 libmad 0.15.1b (Underbit, Jan 2004, `ref/libmad-0.15.1b/`) -- **CONFIRMED** [inheritedFromBankIndex=0x10000] — `| 1 | Fixed-point format                | `MAD_F_FRACBITS == 28`, `MAD_F_ONE == 0x10000000` (`fixed.h:72-93`)          |`
+* `docs/formats/mpx_audio_format.md:635` §9.2 libmad 0.15.1b (Underbit, Jan 2004, `ref/libmad-0.15.1b/`) -- **CONFIRMED** [inheritedFromBankIndex=0x10000] — `| 1 | Fixed-point format                | `MAD_F_FRACBITS == 28`, `MAD_F_ONE == 0x10000000` (`fixed.h:72-93`)          |`
+* `docs/formats/mpx_audio_format.md:638` §9.2 libmad 0.15.1b (Underbit, Jan 2004, `ref/libmad-0.15.1b/`) -- **CONFIRMED** [inheritedFromBankIndex=0x10000] — `| 4 | Layer I/II scalefactor table      | `sf_table[64]` from `sf_table.dat` -- `{0x20000000, 0x1965fea5, 0x1428a2fa, 0x`
 * …(2 more)
 
 ### <a id="res-0x1014f"></a>`0x1014f` — AudioBank (id=65871)
@@ -4103,7 +4103,7 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (1)**
 
-* `ghidra_analysis/formats/status.md:56` §MPx audio stream (not video — see write-up) [inheritedFromBankIndex=0x10002] — `5. **Layer I linear table bit-identical** to libmad `layer12.c::linear_table[14]` at `g_anMadLinearTable` (`0x0049c310`)`
+* `open_bulanci/formats/status.md:56` §MPx audio stream (not video — see write-up) [inheritedFromBankIndex=0x10002] — `5. **Layer I linear table bit-identical** to libmad `layer12.c::linear_table[14]` at `g_anMadLinearTable` (`0x0049c310`)`
 
 ### <a id="res-0x10151"></a>`0x10151` — AudioBank (id=65873)
 * **Files:** `res_0000065873_43_AudioBank.bin`, `res_0000065873_43_AudioBank.wav`
@@ -4119,8 +4119,8 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (2)**
 
-* `ghidra_analysis/formats/audio_banks.md:141` §5.1 Architecture & Lifecycle of Level Soundbanks [inheritedFromBankIndex=0x10003] — `In `CBulanci::CGaming_ctor` (at `0x00420180`), the engine explicitly pre-loads **Resource `0x10003`** (which corresponds`
-* `ghidra_analysis/formats/audio_banks.md:143` §5.1 Architecture & Lifecycle of Level Soundbanks [inheritedFromBankIndex=0x10003] — `00420180  PUSH  0x10003  ; Load the default gameplay soundbank`
+* `docs/formats/audio_banks.md:141` §5.1 Architecture & Lifecycle of Level Soundbanks [inheritedFromBankIndex=0x10003] — `In `CBulanci::CGaming_ctor` (at `0x00420180`), the engine explicitly pre-loads **Resource `0x10003`** (which corresponds`
+* `docs/formats/audio_banks.md:143` §5.1 Architecture & Lifecycle of Level Soundbanks [inheritedFromBankIndex=0x10003] — `00420180  PUSH  0x10003  ; Load the default gameplay soundbank`
 
 ### <a id="res-0x10152"></a>`0x10152` — AudioBank (id=65874)
 * **Files:** `res_0000065874_43_AudioBank.bin`, `res_0000065874_43_AudioBank.wav`
@@ -4141,12 +4141,12 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (39)**
 
-* `ghidra_analysis/main_menu.md:59` §1. Boot to menu — state machine — `u32[] byteLengths`; resolved here, that's bank `0x10152``
-* `ghidra_analysis/main_menu.md:1424` §10. Menu audio cues (resolved) — `partner bank `0x10152`, 41 samples, mono 16-bit PCM @ 22050 Hz).`
-* `ghidra_analysis/main_menu.md:1433` §10. Menu audio cues (resolved) — `| `CDSAudioBank` (PCM blob, 22050 Hz mono 16-bit) | `0x10152` = `65874` | [`unpacked/res_0000065874_43_AudioBank.wav`](.`
-* `ghidra_analysis/main_menu.md:1433` §10. Menu audio cues (resolved) *(by filename)* — `| `CDSAudioBank` (PCM blob, 22050 Hz mono 16-bit) | `0x10152` = `65874` | [`unpacked/res_0000065874_43_AudioBank.wav`](.`
-* `ghidra_analysis/main_menu.md:1433` §10. Menu audio cues (resolved) *(by filename)* — `| `CDSAudioBank` (PCM blob, 22050 Hz mono 16-bit) | `0x10152` = `65874` | [`unpacked/res_0000065874_43_AudioBank.wav`](.`
-* `ghidra_analysis/main_menu.md:1471` §10. Menu audio cues (resolved) *(by filename)* — ``unpacked/res_0000065874_43_AudioBank.wav`; wire them 1:1 to the`
+* `docs/gameplay/main_menu.md:59` §1. Boot to menu — state machine — `u32[] byteLengths`; resolved here, that's bank `0x10152``
+* `docs/gameplay/main_menu.md:1424` §10. Menu audio cues (resolved) — `partner bank `0x10152`, 41 samples, mono 16-bit PCM @ 22050 Hz).`
+* `docs/gameplay/main_menu.md:1433` §10. Menu audio cues (resolved) — `| `CDSAudioBank` (PCM blob, 22050 Hz mono 16-bit) | `0x10152` = `65874` | [`unpacked/res_0000065874_43_AudioBank.wav`](.`
+* `docs/gameplay/main_menu.md:1433` §10. Menu audio cues (resolved) *(by filename)* — `| `CDSAudioBank` (PCM blob, 22050 Hz mono 16-bit) | `0x10152` = `65874` | [`unpacked/res_0000065874_43_AudioBank.wav`](.`
+* `docs/gameplay/main_menu.md:1433` §10. Menu audio cues (resolved) *(by filename)* — `| `CDSAudioBank` (PCM blob, 22050 Hz mono 16-bit) | `0x10152` = `65874` | [`unpacked/res_0000065874_43_AudioBank.wav`](.`
+* `docs/gameplay/main_menu.md:1471` §10. Menu audio cues (resolved) *(by filename)* — ``unpacked/res_0000065874_43_AudioBank.wav`; wire them 1:1 to the`
 * …(33 more)
 
 ### <a id="res-0x13000"></a>`0x13000` — BitmapSpecial (id=77824)
@@ -4167,7 +4167,7 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (1)**
 
-* `ghidra_analysis/formats/dsm_file_format.md:56` §Empirical verification *(by filename)* — `| `res_0000077825_76_BitmapJpegAnim.bin` | 1 777 053 | 166 × 154 | 5 (24bpp) | 12 012 | 180 | 14.99 | 529 730 (529 729) `
+* `docs/formats/dsm_file_format.md:56` §Empirical verification *(by filename)* — `| `res_0000077825_76_BitmapJpegAnim.bin` | 1 777 053 | 166 × 154 | 5 (24bpp) | 12 012 | 180 | 14.99 | 529 730 (529 729) `
 
 **Script-bytecode references (1)**
 
@@ -4187,7 +4187,7 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (1)**
 
-* `ghidra_analysis/formats/dsm_file_format.md:57` §Empirical verification *(by filename)* — `| `res_0000077827_76_BitmapJpegAnim.bin` | 2 961 334 | 166 × 153 | 5 (24bpp) | 12 416 | 149 | 12.00 | 2 190 184 (2 190 1`
+* `docs/formats/dsm_file_format.md:57` §Empirical verification *(by filename)* — `| `res_0000077827_76_BitmapJpegAnim.bin` | 2 961 334 | 166 × 153 | 5 (24bpp) | 12 416 | 149 | 12.00 | 2 190 184 (2 190 1`
 
 **Script-bytecode references (1)**
 
@@ -4207,7 +4207,7 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (1)**
 
-* `ghidra_analysis/formats/dsm_file_format.md:58` §Empirical verification *(by filename)* — `| `res_0000077829_76_BitmapJpegAnim.bin` | 2 372 182 | 166 × 154 | 5 (24bpp) | 19 152 | 287 | 14.99 | 844 604 (844 603) `
+* `docs/formats/dsm_file_format.md:58` §Empirical verification *(by filename)* — `| `res_0000077829_76_BitmapJpegAnim.bin` | 2 372 182 | 166 × 154 | 5 (24bpp) | 19 152 | 287 | 14.99 | 844 604 (844 603) `
 
 **Script-bytecode references (1)**
 
@@ -4227,7 +4227,7 @@ extend the generator (or the inputs it reads) instead.
 
 **Analysis-markdown mentions (1)**
 
-* `ghidra_analysis/formats/dsm_file_format.md:59` §Empirical verification *(by filename)* — `| `res_0000077831_76_BitmapJpegAnim.bin` | 2 105 512 | 166 × 153 | 6 (32bpp) | 13 200 | 396 | 30.00 | 582 120 (582 120) `
+* `docs/formats/dsm_file_format.md:59` §Empirical verification *(by filename)* — `| `res_0000077831_76_BitmapJpegAnim.bin` | 2 105 512 | 166 × 153 | 6 (32bpp) | 13 200 | 396 | 30.00 | 582 120 (582 120) `
 
 **Script-bytecode references (1)**
 

@@ -54,7 +54,7 @@ been extracted.
 
 The attacker table at `0x004aef88` contains four entries, 2, 5, 8 and
 11. Actor slots `0x20`–`0x23` select sample 39 directly. The adjacent
-tables hold spawn and victim samples. See the [complete bank map](../../ghidra_analysis/formats/audio_banks.md)
+tables hold spawn and victim samples. See the [complete bank map](../../docs/formats/audio_banks.md)
 for the death and response sequence.
 
 To inspect an existing log, filter the JSON lines before using `jq`.

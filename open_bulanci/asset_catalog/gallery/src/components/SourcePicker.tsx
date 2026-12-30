@@ -35,7 +35,7 @@ export function SourcePicker({ reason, onSourceReady }: Props) {
       // Sanity check: does it look like the repo root?
       const looksLikeRoot = await probeRepoRoot(handle);
       if (!looksLikeRoot) {
-        setError("Pick the bulanci repository root (the folder that contains `ghidra_analysis/` and `unpacked/`).");
+        setError("Pick the bulanci repository root (the folder that contains `open_bulanci/` and `unpacked/`).");
         return;
       }
 
@@ -91,7 +91,7 @@ export function SourcePicker({ reason, onSourceReady }: Props) {
           </h2>
           <p className="text-xs text-muted-foreground">
             Pick the <span className="font-mono">bulanci</span> folder (the one with
-            <span className="font-mono"> ghidra_analysis/</span> and
+            <span className="font-mono"> open_bulanci/</span> and
             <span className="font-mono"> unpacked/</span>).
             Your browser will remember the choice; permission has to be re-granted
             after each restart for security.
@@ -135,10 +135,10 @@ export function SourcePicker({ reason, onSourceReady }: Props) {
 }
 
 /** Cheap sanity check — confirm we got the right folder by trying to
- *  reach `ghidra_analysis/asset_catalog/catalog.json`. */
+ *  reach `open_bulanci/asset_catalog/catalog.json`. */
 async function probeRepoRoot(root: FileSystemDirectoryHandle): Promise<boolean> {
   try {
-    const a = await root.getDirectoryHandle("ghidra_analysis");
+    const a = await root.getDirectoryHandle("open_bulanci");
     const b = await a.getDirectoryHandle("asset_catalog");
     await b.getFileHandle("catalog.json");
     return true;

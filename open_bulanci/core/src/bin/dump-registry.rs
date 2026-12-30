@@ -7,7 +7,7 @@
 //!   cargo run -p bulanci_core --bin dump-registry [OUTPUT]
 //!
 //! With no argument it writes to the asset-studio catalog dir
-//! (`ghidra_analysis/asset_catalog/control-registry.json`, served by the
+//! (`open_bulanci/asset_catalog/control-registry.json`, served by the
 //! gallery at `/data/catalog/control-registry.json`). Pass a path to write
 //! elsewhere, or `-` to print to stdout.
 
@@ -15,12 +15,12 @@ use std::path::PathBuf;
 
 fn default_out() -> PathBuf {
     // core lives at <repo>/open_bulanci/core; the editor catalog is at
-    // <repo>/ghidra_analysis/asset_catalog. Resolve relative to the crate so
+    // <repo>/open_bulanci/asset_catalog. Resolve relative to the crate so
     // the command works from any cwd.
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
-        .join("ghidra_analysis")
+        .join("open_bulanci")
         .join("asset_catalog")
         .join("control-registry.json")
 }

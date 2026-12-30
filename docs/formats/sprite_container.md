@@ -488,22 +488,22 @@ GIF GCE transparent index).
 
 ## 10. Reproducing the empirical survey
 
-Helper scripts under `tools/bulanci_unpack/ghidra_analysis/`:
+Helper scripts under `tools/bulanci_unpack/`:
 
 ```bash
 # Dump the first 11 u32s of every BitmapSprite + per-field histograms.
-python ghidra_analysis/inspect_sprite_headers.py unpacked/overlay
+python tools/bulanci_unpack/inspect_sprite_headers.py unpacked/overlay
 
 # Print one specific sprite's 44-byte header + per-frame inventory.
-python ghidra_analysis/dump_chunk_bodies.py 65716
+python tools/bulanci_unpack/dump_chunk_bodies.py 65716
 
 # Verify structural sanity (channels==3, totalSize==size, etc.) and
 # show frame/opcode histograms across the whole pack.
-python ghidra_analysis/check_sprite_manifest.py unpacked/overlay
+python tools/bulanci_unpack/check_sprite_manifest.py unpacked/overlay
 
 # End-to-end regression of the production pixel decoders against all
 # 130 master-pack BitmapSprites.
-python ghidra_analysis/proto_decoder.py
+python tools/bulanci_unpack/proto_decoder.py
 ```
 
 Empirical totals (master pack):

@@ -114,7 +114,7 @@ for %u in (ATL _LocaleUpdate exception std type_info _Globals) do ^
   tools\msvc8\Bin\cl.exe /nologo /Zi /O2 /GR /EHsc ^
     /I include\ /I include\bulanci\ /I tools\msvc8\Include /I tools\ ^
     /c src\bulanci\%u.cpp /Fobuild\Src\bulanci\%u.obj
-progress_update.bat
+python scripts/progress_report.py
 ```
 
 After the first run you should see every entry in `objdiff.json` carry a

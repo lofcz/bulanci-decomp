@@ -28,7 +28,7 @@ is sourced from the decompiled functions listed below (Ghidra MCP).
 > the "transient" regime on era-typical hardware (~200 fps), pushing
 > at the render cadence rather than at the gate's 100 Hz cap. The
 > rationale is captured separately in
-> [`engine/effective_speed.md`](../engine/effective_speed.md) because
+> `engine/effective_speed.md` because
 > the same pattern affects every gated subsystem in the engine.
 
 ---
@@ -81,7 +81,7 @@ The nested ring buffer at `CGunMouse + 0x208` is a fixed-capacity FIFO:
 The 10 ms enqueue gate in `CGunMouse::Draw` (§4.A) is a **minimum** delay
 between pushes, not a fixed cadence: on era hardware (~200 fps) the gate
 fires every render frame and the ring spans 30 × frame_interval ≈ 150 ms.
-See [`engine/effective_speed.md`](../engine/effective_speed.md) for the
+See `engine/effective_speed.md` for the
 full regime analysis. Once the buffer saturates, every subsequent push
 pops the oldest element into `(m_targetX, m_targetY)`.
 
@@ -226,7 +226,7 @@ Three things are critical here:
 > 60 fps it would be ~500 ms — which is why our port drives the queue
 > from a fixed 5 ms scheduler beat instead (`SLOT_CURSOR_TICK` in
 > `state.rs`) to keep the perceptual lag fps-independent. See
-> [`engine/effective_speed.md`](../engine/effective_speed.md) for the
+> `engine/effective_speed.md` for the
 > full regime analysis and the same-shaped fix template for any other
 > gated subsystem we need to port.
 

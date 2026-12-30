@@ -1,7 +1,7 @@
 //! Cross-platform settings persistence with priority-based routing.
 //!
 //! The trait surface is a 1:1 mirror of the two registry value types the
-//! original game uses (see `ghidra_analysis/engine/registry.md`):
+//! original game uses (see `docs/engine/registry.md`):
 //!
 //! | Original (Windows-only)               | OpenBulanci abstraction |
 //! | ------------------------------------- | ----------------------- |

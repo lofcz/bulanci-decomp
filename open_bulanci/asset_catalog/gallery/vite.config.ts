@@ -11,10 +11,10 @@ import { toSocket } from "vscode-ws-jsonrpc";
 import { createWebSocketConnection, createServerProcess, forward } from "vscode-ws-jsonrpc/server";
 
 // Repo layout (the gallery sits four levels deep):
-//   <repo>/ghidra_analysis/asset_catalog/gallery/vite.config.ts
+//   <repo>/open_bulanci/asset_catalog/gallery/vite.config.ts
 //                                       ^- __dirname
 const repoRoot       = path.resolve(__dirname, "../../..");
-const catalogDir     = path.resolve(repoRoot, "ghidra_analysis/asset_catalog");
+const catalogDir     = path.resolve(repoRoot, "open_bulanci/asset_catalog");
 const overlayDir     = path.resolve(repoRoot, "unpacked/overlay");
 const indexCachePath = path.resolve(catalogDir, ".overlay-index.cache.json");
 // Layered pak root (master + mod paks + load-order profile). The broker

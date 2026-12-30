@@ -9,7 +9,7 @@ re-reads its `res_*_52_BitmapSprite.bin` payload, and prints:
 
 Useful for staring at tag-1/tag-2/tag-3 bodies side-by-side. Run e.g.
 
-    python tools/bulanci_unpack/ghidra_analysis/dump_chunk_bodies.py 65716
+    python tools/bulanci_unpack/dump_chunk_bodies.py 65716
 """
 from __future__ import annotations
 

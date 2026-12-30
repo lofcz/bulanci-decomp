@@ -11,7 +11,7 @@
 //
 // The two existing serving paths both satisfy this layout:
 //   * `serve.py` (in static-shim mode — see the slim rewrite) maps
-//     `/data/catalog/*` to `ghidra_analysis/asset_catalog/*` and
+//     `/data/catalog/*` to `open_bulanci/asset_catalog/*` and
 //     `/data/overlay/*` to `unpacked/overlay/*`.
 //   * `bun run dev` (Vite) proxies the same prefixes (see `vite.config.ts`).
 //   * For an actual static deploy, drop those folders into `dist/data/`.

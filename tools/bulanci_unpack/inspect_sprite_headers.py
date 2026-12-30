@@ -5,7 +5,7 @@ Dumps the first 44 bytes of every res_*_52_BitmapSprite.bin file as 11
 little-endian u32s so we can look for patterns across resources.
 
 Usage:
-    python tools/bulanci_unpack/ghidra_analysis/inspect_sprite_headers.py \
+    python tools/bulanci_unpack/inspect_sprite_headers.py \
         unpacked/overlay
 """
 from __future__ import annotations

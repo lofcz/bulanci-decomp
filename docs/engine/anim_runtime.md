@@ -417,7 +417,7 @@ most-derived `CBulAnim::FUN_004396f0`).
   seq types:** ClassID **76** `CDSDsmFile::HandleOpenStream` fills
   `dwDurationMs` / `dwFrameCount` at the same meta offsets (full frame
   count at `seq[0x14]`); `CDSAudioVideoPlayer_SetupTrack` also calls
-  `TM_AdvanceFrame`. See [round4_task_32_report.md](struct_recovery/round4_task_32_report.md).
+  `TM_AdvanceFrame`. See round4_task_32_report.md.
 * True semantic of FLX opcode 0x0C. The fan-out target (each
   consumer's subscriber list, slot 4) is mechanically obvious but no
   concrete subscriber for a CBulPicture has been mapped yet.

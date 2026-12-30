@@ -29,7 +29,7 @@ command event category. There is no additional 256 ms delay.
 | `+0x18` | `IDSUserData` | `0x004817d0` | User data |
 | `+0x70` | `IDSUpdated` | `0x004817b8` | Timer registration and callback |
 
-The [layout evidence](../engine/struct_recovery/CAdvertising.md) relates
+The layout evidence relates
 the unused pointer at `+0x88` to the animated Centrum.cz splash in v1.00.
 The v1.80 constructor clears `dismissBlocked` at `+0x8C`.
 

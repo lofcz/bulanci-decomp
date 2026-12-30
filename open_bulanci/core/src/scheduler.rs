@@ -1,7 +1,7 @@
 //! Accumulative Fixed-Timestep Catch-up Scheduler.
 //!
 //! Direct port of the original engine's `CDSObject` timer machinery
-//! documented in `ghidra_analysis/engine/tick_system.md`:
+//! documented in `docs/engine/tick_system.md`:
 //!
 //!   * `Scheduler_RegisterEventSlot @ 0x0042f210`
 //!   * `Scheduler_SetEventDelayMs   @ 0x0042f2d0`

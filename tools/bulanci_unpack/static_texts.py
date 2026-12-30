@@ -21,7 +21,7 @@ to be addressable, not to be all filled.
 
 Run::
 
-    python tools/bulanci_unpack/ghidra_analysis/static_texts.py
+    python tools/bulanci_unpack/static_texts.py
 
 It writes `static_texts.json` next to this script with::
 
@@ -41,7 +41,7 @@ from pathlib import Path
 
 import pefile
 
-EXE = Path(__file__).resolve().parents[3] / "orig" / "bulanci.exe"
+EXE = Path(__file__).resolve().parents[2] / "orig" / "bulanci.exe"
 OUT = Path(__file__).resolve().parent / "static_texts.json"
 
 SINGLETON_VA = 0x004AFBB4

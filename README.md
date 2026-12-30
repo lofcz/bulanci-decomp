@@ -115,5 +115,6 @@ uploading `report.json` as `bulanci_report` for [decomp.dev](https://decomp.dev/
 ## Project files
 
 - [Matching guide](docs/LEAVES.md) covers individual functions and verification.
+- [Format](docs/formats/), [gameplay](docs/gameplay/), [engine](docs/engine/) and [network](docs/netcode/) notes describe the original game.
 - [Asset unpacker](tools/bulanci_unpack/README.md) reads the embedded game pack and level archives.
 - [MIT license](LICENSE) covers the project's own code. [Third-party sources](third_party/README.md) retain their respective notices.

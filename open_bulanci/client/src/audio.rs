@@ -31,7 +31,7 @@ const MAX_VOLUME_PERCENT: i32 = 100;
 // `open_bulanci/asset_pipeline/build_assets.py`, which makes rodio's `from == to`
 // short-circuit kick in (see `rodio/src/conversions/sample_rate.rs:70-72`
 // and `:129-132`) and pass the samples through unmodified to cpal/WASAPI.
-// See `ghidra_analysis/gameplay/main_menu_hover_audio.md` §8 for the
+// See `docs/gameplay/main_menu_hover_audio.md` §8 for the
 // full investigation, FFT comparisons and offline pipeline tests.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -217,7 +217,7 @@ impl AudioManager {
         // raw PCM is passed straight to WASAPI. Otherwise rodio interpolates
         // linearly, which adds audible aliasing for percussive sources like
         // `sfx_hover.wav` (22050 Hz → 48000 Hz creates ~5 kHz noise during
-        // the first 100 ms; see ghidra_analysis/gameplay/main_menu_hover_audio.md
+        // the first 100 ms; see docs/gameplay/main_menu_hover_audio.md
         // §8 / "high-pitched intro" investigation).
         if let Some(dev) = rodio::cpal::default_host().default_output_device() {
             let name = dev.name().unwrap_or_else(|_| "<unnamed>".into());

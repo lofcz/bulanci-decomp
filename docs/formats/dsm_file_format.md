@@ -144,7 +144,7 @@ these as runtime type tags for `CheckedVirtualBaseCast` (`0x0042e9f0`).
 object does **not** host a class-43 `OperatorNew(0x40)` `CDSWavStream`.
 `CDSDsmFile::HandleResourceRead@0x00428ad0` receives **`this = obj+0x1c`**
 and reads `src` / `dwPayloadEndOffset` / per-handle queue state — see
-[CDSWav.md](../engine/struct_recovery/CDSWav.md). Standalone PCM uses
+CDSWav.md. Standalone PCM uses
 `CDSWav_HandleResourceRead@0x0043b960` with **`this = primary+4`**
 (face_8slots) on the shared 60-byte wav/bank layout.
 

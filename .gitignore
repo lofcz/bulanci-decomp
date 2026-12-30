@@ -77,11 +77,6 @@ tools/ninja/*
 # diffs land here while exploring; never meant to be committed).
 /_diff*.json
 
-# Scratchpad notebooks under tools/bulanci_unpack/ghidra_analysis/.
-# Convention: `_scratch_*` is short-lived; promote to a real
-# `<component>.{py,md}` once the script is repeatable.  See
-# tools/bulanci_unpack/ghidra_analysis/README.md.
-tools/bulanci_unpack/ghidra_analysis/_scratch_*
 /ref
 /target/debug
 target/CACHEDIR.TAG
@@ -91,9 +86,29 @@ target/.rustc_info.json
 # Frida trace captures (large per-run JSONL dumps).
 /trace.jsonl
 /trace*.jsonl
-/ghidra_analysis/asset_catalog/gallery/node_modules
+/open_bulanci/asset_catalog/gallery/node_modules
 open_bulanci/web/bulanci_client.js
 open_bulanci/web/bulanci_client.wasm
-/ghidra_analysis/asset_catalog/gallery/dist
-/ghidra_analysis/build
+open_bulanci/asset_catalog/_cache/
+open_bulanci/asset_catalog/.overlay-index.cache.json
+/open_bulanci/asset_catalog/gallery/dist
 vc80.pdb
+
+# Editor and agent settings
+.vscode/
+.cursor/
+*.code-workspace
+
+# Decompiler exports and extracted game assets (tools/bulanci_unpack)
+/ghidra_analysis/
+/editor_il_spy/
+/bulanci*.exe.c
+/unpacked/
+
+# Local executables, installers and captures. The two reference builds stay tracked.
+/*.exe
+/*.jsonl
+/orig/*.zip
+/orig/bulanci_insturmented.exe
+/orig/versions/*
+!/orig/versions/bulanci_v1.82.exe

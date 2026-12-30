@@ -272,7 +272,7 @@ def main() -> int:
         "# splits _Globals along the new namespaces\n"
         "  python scripts/configure.py --ghidra-mode existing  "
         "# regenerates stubs, COFFs, objdiff.json, build.ninja\n"
-        "  (then recompile and run progress_update.bat for a fresh report)"
+        "  (then recompile and run python scripts/progress_report.py for a fresh report)"
     )
     return 0
 

@@ -18,7 +18,7 @@ includes the sprite id, frame index, and per-opcode error.
 
 Run from the repo root after running ``bulanci_unpack.py``:
 
-    python tools/bulanci_unpack/ghidra_analysis/proto_decoder.py
+    python tools/bulanci_unpack/proto_decoder.py
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from pathlib import Path
 
 # Re-use the production decoders so this file can't drift from the
 # real unpacker.
-sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent))
 from bulanci_unpack import (  # noqa: E402
     _flxrle_decode,
     _flxdelta_apply,
