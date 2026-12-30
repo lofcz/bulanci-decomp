@@ -12,6 +12,7 @@ mod perception;
 mod radio;
 mod shooting;
 mod tactics;
+mod travel;
 mod utility;
 use perception::Contact;
 #[cfg(test)]
@@ -82,6 +83,7 @@ struct Mind {
     stuck: u8,
     let_pass: Option<(Point, Point, u32)>,
     sweep: competitive::Sweep,
+    travel: travel::Travel,
     lining_up: Option<utility::Throw>,
     next_throw: u32,
 }
@@ -359,6 +361,9 @@ impl Mind {
             .is_some_and(|&p| at(actor.pos, p, WAYPOINT))
         {
             self.path.pop_front();
+        }
+        if self.travel(frame, actor, goal, cmd) {
+            return;
         }
         let waypoint = self.path.front().copied().unwrap_or(goal);
         let mut v = waypoint - actor.pos;
