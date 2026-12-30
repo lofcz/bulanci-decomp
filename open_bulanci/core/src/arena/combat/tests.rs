@@ -455,6 +455,22 @@ fn smoke_intersects_a_view_in_three_dimensions_but_rounds_still_travel() {
 }
 
 #[test]
+fn smoke_below_a_bridge_cannot_hide_people_running_across_the_deck() {
+    let mut frame = scene(&[Point::new(917, 768, 96), Point::new(1131, 768, 96)]);
+    let left = aim_at(&frame.players[0]);
+    let right = aim_at(&frame.players[1]);
+    let eye = Point::new(0, 0, 96);
+    detonate(&mut frame, Weapon::Smoke, Point::new(1024, 768, 1));
+    assert!(visible(&frame, left, right));
+    assert!(visible(&frame, right, left));
+    assert!(obscured(&frame, left - eye, right - eye));
+    let mut predicted = Positions::default();
+    predicted.record(&frame, None);
+    predicted.record_view(&frame);
+    assert!(predicted.saw(frame.map(), 0, frame.players[1].pos));
+}
+
+#[test]
 fn grenades_bounce_back_from_a_wall_and_cannot_pass_through_a_floor() {
     let mut frame = scene(&[ground(140, 268)]);
     let mut combat = Combat::default();

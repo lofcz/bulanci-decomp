@@ -66,10 +66,10 @@ fn integrate(velocity: Point, remainder: &mut Point) -> Point {
 }
 
 pub fn obscured(frame: &Frame, from: Point, to: Point) -> bool {
-    through_smoke(&frame.smokes, frame.tick, from, to)
+    through_smoke(frame.map(), &frame.smokes, frame.tick, from, to)
 }
 
-fn through_smoke(clouds: &[Smoke], tick: u32, from: Point, to: Point) -> bool {
+fn through_smoke(map: &Map, clouds: &[Smoke], tick: u32, from: Point, to: Point) -> bool {
     let direction = to - from;
     let length2 = dot(direction, direction);
     let radius2 = i64::from(SMOKE_RADIUS).pow(2);
@@ -80,13 +80,25 @@ fn through_smoke(clouds: &[Smoke], tick: u32, from: Point, to: Point) -> bool {
         let offset = cloud.pos - from;
         let along = dot(offset, direction);
         if along <= 0 {
-            return dot(offset, offset) < radius2;
+            return dot(offset, offset) < radius2 && map.clear(cloud.pos, from);
         }
         if along >= length2 {
-            return to.distance_squared(cloud.pos) < radius2;
+            return to.distance_squared(cloud.pos) < radius2 && map.clear(cloud.pos, to);
         }
         let clearance = dot(offset, offset) - radius2;
-        i128::from(clearance) * i128::from(length2) < i128::from(along).pow(2)
+        if i128::from(clearance) * i128::from(length2) >= i128::from(along).pow(2) {
+            return false;
+        }
+        let closest = |a: i32, b: i32| {
+            let weighted = i64::from(a) * (length2 - along) + i64::from(b) * along;
+            ((weighted + length2 / 2).div_euclid(length2)) as i32
+        };
+        let point = Point::new(
+            closest(from.x, to.x),
+            closest(from.y, to.y),
+            closest(from.z, to.z),
+        );
+        map.clear(cloud.pos, point)
     })
 }
 

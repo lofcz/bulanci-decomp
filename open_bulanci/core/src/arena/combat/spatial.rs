@@ -168,7 +168,7 @@ impl Positions {
         let height = Point::new(0, 0, HEIGHT / 2);
         let eye = viewer.feet + height;
         let center = target + height;
-        !through_smoke(&self.smokes, self.tick, eye, center) && map.clear(eye, center)
+        !through_smoke(map, &self.smokes, self.tick, eye, center) && map.clear(eye, center)
     }
 }
 
