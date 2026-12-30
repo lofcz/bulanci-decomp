@@ -281,8 +281,22 @@ impl Broker {
                 let ticket = if let Some((ticket, guest)) = session
                     .guests
                     .iter_mut()
-                    .find(|(_, guest)| guest.addr == from && guest.key == key)
+                    .find(|(_, guest)| guest.key == key)
                 {
+                    if guest.addr != from {
+                        if guest.sequence == 0 {
+                            send(
+                                &self.socket,
+                                from,
+                                &Packet::Offer {
+                                    key,
+                                    ticket: *ticket,
+                                    peer: None,
+                                },
+                            )?;
+                        }
+                        return Ok(());
+                    }
                     guest.last_seen = now;
                     *ticket
                 } else {
@@ -520,6 +534,85 @@ mod tests {
     }
 
     #[test]
+    fn a_lost_offer_can_be_recovered_from_a_new_port_without_another_reservation() {
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let host = UdpSocket::bind(local).unwrap();
+        let first = UdpSocket::bind(local).unwrap();
+        let second = UdpSocket::bind(local).unwrap();
+        second.set_read_timeout(Some(RECONNECT_GRACE)).unwrap();
+        let mut broker = Broker::bind(local).unwrap();
+        let now = Instant::now();
+        let room = "lost-offer".to_string();
+        let host_addr = host.local_addr().unwrap();
+        broker
+            .handle(
+                Packet::Register {
+                    room: room.clone(),
+                    key: random_token().unwrap(),
+                    sequence: 1,
+                },
+                host_addr,
+                now,
+            )
+            .unwrap();
+        let key = random_token().unwrap();
+        let find = Packet::Find {
+            room: room.clone(),
+            key,
+            relay_only: false,
+        };
+        let first_addr = first.local_addr().unwrap();
+        let second_addr = second.local_addr().unwrap();
+        broker.handle(find.clone(), first_addr, now).unwrap();
+        let ticket = *broker.routes.keys().next().unwrap();
+        let rebound = now + RECONNECT_GRACE;
+        broker.handle(find, second_addr, rebound).unwrap();
+        assert_eq!(broker.routes.len(), 1);
+        assert_eq!(broker.rooms[&room].guests.len(), 1);
+        let guest = &broker.rooms[&room].guests[&ticket];
+        assert_eq!(guest.addr, first_addr);
+        assert_eq!(guest.last_seen, now);
+        let offer = || {
+            let mut bytes = [0; DATAGRAM_LIMIT];
+            let (n, _) = second.recv_from(&mut bytes).unwrap();
+            let Some(Packet::Offer {
+                key: offered_key,
+                ticket: offered_ticket,
+                peer,
+            }) = Packet::decode(&bytes[..n])
+            else {
+                panic!("expected broker offer");
+            };
+            assert_eq!(offered_key, key);
+            assert_eq!(offered_ticket, ticket);
+            peer
+        };
+        assert_eq!(offer(), None);
+        broker
+            .handle(
+                Packet::Refresh {
+                    room: room.clone(),
+                    key,
+                    ticket,
+                    relay_only: false,
+                    sequence: 1,
+                },
+                second_addr,
+                rebound,
+            )
+            .unwrap();
+        assert_eq!(offer(), Some(host_addr));
+        let guest = &broker.rooms[&room].guests[&ticket];
+        assert_eq!(guest.addr, second_addr);
+        assert_eq!(guest.last_seen, rebound);
+        broker
+            .handle(Packet::Unregister { key }, second_addr, rebound)
+            .unwrap();
+        assert!(broker.rooms[&room].guests.is_empty());
+        assert!(broker.routes.is_empty());
+    }
+
+    #[test]
     fn canceled_finds_do_not_rebook_a_guest_and_a_valid_ticket_can_return_to_a_previous_endpoint() {
         let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
         let host = UdpSocket::bind(local).unwrap();
@@ -556,6 +649,9 @@ mod tests {
             sequence,
         };
         broker.handle(refresh(1), second, now).unwrap();
+        broker.handle(find.clone(), first, now).unwrap();
+        assert_eq!(broker.routes.len(), 1);
+        assert_eq!(broker.rooms["room"].guests[&ticket].addr, second);
         broker
             .handle(Packet::Unregister { key }, first, now)
             .unwrap();
