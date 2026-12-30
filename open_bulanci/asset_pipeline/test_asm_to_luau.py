@@ -357,6 +357,45 @@ fn export#8 @ 0x0080:
         self.assertIn("Timer = ignore", result)
         self.assertIn("LeaveZone = ignore", result)
 
+    def test_damage_steps_identify_the_frames_on_each_side_of_a_hit(self):
+        source = """
+fn export#4 @ 0x0000:
+    ; varCount=2
+    @0x0001 SetLocalVar(0, Div(GetGlobalVar(4), IntConst(2)))
+    @0x0002 SetGlobalVar(4, Add(GetGlobalVar(4), IntConst(1)))
+    @0x0003 SetLocalVar(1, Div(GetGlobalVar(4), IntConst(2)))
+    @0x0004 IfEqual(GetLocalVar(0), GetLocalVar(1), 0x07)
+    @0x0005 SeekAnim(GetSlot(IntConst(12)), GetLocalVar(0))
+    @0x0006 PlayAnim(GetSlot(IntConst(12)), IntConst(0))
+    @0x0007 Return(IntConst(0))
+"""
+        output = compiler.transpile_asm(source)
+        self.assertIn("previousFrame = divide(engine.get_global(4), 2)", output)
+        self.assertIn("currentFrame = divide(engine.get_global(4), 2)", output)
+        self.assertIn("engine.seek_anim(engine.get_slot(12), previousFrame)", output)
+        unrelated = source.replace("SetGlobalVar(4,", "SetGlobalVar(5,")
+        self.assertNotIn("previousFrame", compiler.transpile_asm(unrelated))
+
+    def test_timer_stream_and_mine_helpers_keep_their_own_roles(self):
+        result = compiler.transpile_asm("""
+fn @ 0x0010:
+    ; varCount=1
+    @0x0011 SetLocalVar(0, RegisterTimer(IntConst(-1), GetLocalVar(1), IntConst(2)))
+    @0x0012 Return(SetTimerData(GetLocalVar(0), GetLocalVar(2)))
+fn @ 0x0020:
+    ; varCount=1
+    @0x0021 SetLocalVar(0, StrmCreateMem(GetLocalVar(1), GetLocalVar(2)))
+    @0x0022 Return(SetCommStrm(GetLocalVar(0)))
+fn @ 0x0030:
+    @0x0031 InsertView(CreateMine(GetLocalVar(0), GetLocalVar(1)))
+    @0x0032 Return(IntConst(0))
+""")
+        self.assertIn("local function scheduleEvent(delayMs, timerData)", result)
+        self.assertIn("local timer = engine.register_timer(-1, delayMs, 2)", result)
+        self.assertIn("local function registerStream(capacity, growth)", result)
+        self.assertIn("local stream = engine.strm_create_mem(capacity, growth)", result)
+        self.assertIn("local function placeMines(x, y)", result)
+
     def test_local_initialization_does_not_cross_branches_or_ordered_effects(self):
         result = compiler.transpile_asm("""
 fn export#6 @ 0x0000:

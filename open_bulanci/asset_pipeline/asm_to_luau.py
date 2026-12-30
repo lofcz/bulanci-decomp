@@ -816,15 +816,40 @@ def recover_portals(graphs):
 
 ARGUMENT_ROLES = {
     "CreateImage": ("x", "y"),
+    "CreateMine": ("x", "y"),
+    "CreateObstacle": ("left", "top", "right", "bottom"),
+    "SetObstacleBounds": ("view", "left", "top", "right", "bottom"),
     "SetPosition": ("view", "x", "y"),
+    "SetOrderAxis": ("view", "depthOffset"),
+    "SetOpacity": ("view", "opacity"),
+    "SetActive": ("view", "active"),
+    "BindToSlot": ("view", "slot"),
+    "RemoveView": ("view", "release"),
     "DefineSimpleTraceArea": ("zoneId", "left", "top", "right", "bottom"),
     "DefineTraceArea": ("zoneId", "left", "top", "right", "bottom", "flags"),
+    "TeleportPlayer": ("actorSlot",),
     "TeleportPlayerTo": ("actorSlot", "x", "y", "allowOccupied"),
     "GetSlot": ("slot",),
     "PlaySlotSound": ("sound", "slot"),
     "SetAnim": ("animation", "track", "flags"),
     "SeekAnim": ("animation", "frame"),
+    "PlayAnim": ("animation", "looping"),
+    "PauseAnim": ("animation",),
+    "SetAnimStopFrame": ("animation", "stopFrame"),
+    "RegisterTimer": ("timer", "delayMs", "flags"),
+    "GetTimerData": ("timer",),
     "SetTimerData": ("timer", "timerData"),
+    "SetTimerDelay": ("timer", "delayMs"),
+    "ResumeTimer": ("timer",),
+    "SuspendTimer": ("timer",),
+    "ReleaseTimer": ("timer",),
+    "StrmCreateMem": ("capacity", "growth"),
+    "StrmRead": ("stream", "byteCount"),
+    "StrmWrite": ("stream",),
+    "StrmSeek": ("stream", "offset"),
+    "StrmSetSize": ("stream", "size"),
+    "StrmSend": ("stream",),
+    "SetCommStrm": ("stream",),
     "FireShot": ("x", "y", "direction", "shooterSlot", "flags"),
     "FireShotEx": ("x", "y", "direction", "shooterSlot", "flags", "frames"),
 }
@@ -858,14 +883,19 @@ def _helper_role(ops):
                     ):
                         return f"placeSceneryAtSlot{index}"
             return "placeAnimatedScenery"
-        return "placeScenery" if "CreateImage" in names else "placeObstacles"
+        if "CreateImage" in names:
+            return "placeScenery"
+        if "CreateMine" in names:
+            return "placeMines"
+        return "placeObstacles" if "CreateObstacle" in names else "insertView"
     for action, role in (
         ("TeleportPlayerTo", "teleportActor"), ("FireShot", "fireShot"),
         ("FireShotEx", "fireShot"), ("SetTimerData", "scheduleEvent"),
         ("SeekAnim", "advanceAnimation"), ("SetAnim", "changeTrack"),
         ("PlayAnim", "playAnimation"), ("SetPosition", "positionView"),
         ("ResumeTimer", "restartTimer"), ("PlaySlotSound", "playSound"),
-        ("StrmSend", "sendMessage"),
+        ("StrmSend", "sendMessage"), ("RegisterTimer", "scheduleTimer"),
+        ("StrmRead", "readMessage"), ("SetCommStrm", "registerStream"),
     ):
         if action in names:
             return role
@@ -888,6 +918,28 @@ def _propagate_roles(links):
                 changed = True
 
 
+def _name_frame_changes(fn, nodes):
+    frames = {_slot(node.args[1]) for node in nodes if isinstance(node, Op) and node.name == "SeekAnim"}
+    if not frames:
+        return
+    for first, change, second in zip(fn.instrs, fn.instrs[1:], fn.instrs[2:]):
+        before, step, after = first.node, change.node, second.node
+        if not all(isinstance(node, Op) and node.name == "SetLocalVar" for node in (before, after)):
+            continue
+        previous, current = before.args[0].value, after.args[0].value
+        if previous == current or frames.isdisjoint((previous, current)):
+            continue
+        frame = before.args[1]
+        if frame != after.args[1] or not isinstance(frame, Op) or frame.name != "Div":
+            continue
+        counter, interval = frame.args
+        if not isinstance(counter, Op) or counter.name != "GetGlobalVar" or not _literal(interval):
+            continue
+        if step == Op("SetGlobalVar", [counter.args[0], Op("Add", [counter, _integer(1)])]):
+            fn.slot_names.setdefault(previous, "previousFrame")
+            fn.slot_names.setdefault(current, "currentFrame")
+
+
 def recover_names(graphs):
     funcs = [cfg.func for cfg in graphs]
     helpers = {fn.start: fn for fn in funcs if not fn.is_export}
@@ -901,6 +953,7 @@ def recover_names(graphs):
         roles = fn.slot_names
         roles.update(enumerate(fn.params, fn.var_count))
         nodes = [node for ins in fn.instrs for node in expressions(ins.node)]
+        _name_frame_changes(fn, nodes)
         if fn.name == f"fn_0x{fn.start:04x}":
             stems[fn.start] = _helper_role(nodes)
         for node in nodes:
@@ -940,6 +993,14 @@ def recover_names(graphs):
                         roles.setdefault(index.value, "view")
                     elif isinstance(value, Op) and value.name == "StrmRead" and fn.name == "Receive":
                         reads.add(index.value)
+                    elif isinstance(value, Op):
+                        role = {
+                            "RegisterTimer": "timer", "StrmCreateMem": "stream",
+                            "GetTimerData": "timerData", "NewCollection": "collection",
+                            "GetSlot": "view", "CreateObstacle": "obstacle", "CreateMine": "mine",
+                        }.get(value.name)
+                        if role:
+                            fallbacks.append((fn, index.value, role))
             else:
                 continue
             for arg, label in zip(args, labels):
