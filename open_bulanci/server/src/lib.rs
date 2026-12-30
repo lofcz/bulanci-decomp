@@ -159,14 +159,32 @@ impl Broker {
                     if let Some(name) = self.routes.remove(&ticket) {
                         if let Some(room) = self.rooms.get_mut(&name) {
                             room.guests.remove(&ticket);
+                            let _ = send(
+                                &self.socket,
+                                room.host.addr,
+                                &Packet::Relay {
+                                    ticket,
+                                    round: 0,
+                                    message: Message::Leave,
+                                },
+                            );
                         }
                     }
                 }
                 self.rooms.retain(|_, room| {
                     let keep = room.host.addr != from || room.host.key != key;
                     if !keep {
-                        for ticket in room.guests.keys() {
-                            self.routes.remove(ticket);
+                        for (&ticket, guest) in &room.guests {
+                            let _ = send(
+                                &self.socket,
+                                guest.addr,
+                                &Packet::Relay {
+                                    ticket,
+                                    round: 0,
+                                    message: Message::Closed("Host left the room".into()),
+                                },
+                            );
+                            self.routes.remove(&ticket);
                         }
                     }
                     keep

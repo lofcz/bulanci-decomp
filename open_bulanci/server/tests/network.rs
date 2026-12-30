@@ -1334,7 +1334,7 @@ fn losing_the_lan_rematch_cancel_does_not_reopen_an_expired_seat() {
 
 #[test]
 fn brokered_podium_departures_reach_the_other_voter_when_the_direct_path_breaks() {
-    for host_leaves in [false, true] {
+    for (host_leaves, reorder) in [(false, false), (true, false), (false, true), (true, true)] {
         let mut broker = Broker::bind(local()).unwrap();
         let mut upstream = PacketProxy::new(broker.local_addr().unwrap());
         let mut downstream = PacketProxy::new(broker.local_addr().unwrap());
@@ -1357,13 +1357,28 @@ fn brokered_podium_departures_reach_the_other_voter_when_the_direct_path_breaks(
             )
             .unwrap(),
         );
+        let mut delayed = 0;
         let mut pump = |host: &mut Player, guest: &mut Player, online: bool| {
             for gateway in [&mut upstream, &mut downstream] {
-                gateway.forward(|packet| {
+                gateway.schedule(|packet| {
                     if let Packet::Offer { peer, .. } = packet {
                         *peer = Some(direct);
                     }
-                    true
+                    if reorder
+                        && !online
+                        && matches!(
+                            packet,
+                            Packet::Relay {
+                                message: Message::Leave | Message::Closed(_),
+                                ..
+                            }
+                        )
+                    {
+                        delayed += 1;
+                        Some(Duration::from_millis(80))
+                    } else {
+                        Some(Duration::ZERO)
+                    }
                 });
             }
             broker.poll().unwrap();
@@ -1410,6 +1425,7 @@ fn brokered_podium_departures_reach_the_other_voter_when_the_direct_path_breaks(
             pump(&mut host, &mut guest, false) == 0
                 && (guest.closed.is_some() || host.closed.is_some())
         });
+        assert_eq!(delayed > 0, reorder);
         if host_leaves {
             assert!(guest.closed.unwrap().contains("Host left"));
         } else {
