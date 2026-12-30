@@ -1256,3 +1256,64 @@ fn a_lost_vote_survives_a_camera_switch_without_repeating_the_shot() -> Result<(
     assert_eq!(peer.command(target + 1), Command::default());
     Ok(())
 }
+
+#[test]
+fn a_flash_removes_exact_contacts_for_the_player_and_any_followers_until_expiry() -> Result<()> {
+    for seat in [0, 2] {
+        let mut scene = mill();
+        scene.players.truncate(3);
+        scene.players[0].hp = 0;
+        let mut host = Replicator::default();
+        let mut peer = Peer::new(Some(seat));
+        let mut guest = Client::new(Some(seat));
+        let mut local = LocalView::default();
+        let started = scene.tick;
+        for elapsed in [0u32, 3, 6, 9] {
+            scene.tick = started + elapsed;
+            scene.events.clear();
+            scene.smokes.clear();
+            scene.ordnance.clear();
+            scene.players[1].pos.x = 1024 + elapsed as i32;
+            let blinded = (3..9).contains(&elapsed);
+            if elapsed == 3 {
+                scene.players[2].flash_until = started + 9;
+            }
+            if blinded {
+                let from = combat::aim_at(&scene.players[1]);
+                scene.smokes.push(Smoke {
+                    pos: from,
+                    expires: started + 9,
+                });
+                scene.ordnance.push(Projectile {
+                    owner: 2,
+                    pos: from,
+                    ..Default::default()
+                });
+                scene.events.push(Event::Shot {
+                    player: 1,
+                    weapon: Weapon::Pistol,
+                    from,
+                    to: combat::aim_at(&scene.players[2]),
+                });
+            }
+            let (feed, state, cues) = local.sample(&scene, seat, None);
+            host.begin_tick(&scene);
+            exchange(&host, &mut peer, &mut guest)?;
+            assert_eq!(guest.feed(), feed);
+            assert_eq!(guest.latest(), Some(&state));
+            assert_eq!(guest.sounds(), cues);
+            assert_eq!(feed.target(), Some(2));
+            let displayed = guest.view(f64::from(scene.tick)).unwrap();
+            assert_eq!(displayed.players[1].visible, !blinded);
+            if blinded {
+                assert!(displayed.events.is_empty());
+                assert!(displayed.ordnance.is_empty());
+                assert!(displayed.smokes.is_empty());
+                assert_eq!(displayed.players[1].pos, Point::default());
+            } else {
+                assert_eq!(displayed.players[1].pos, scene.players[1].pos);
+            }
+        }
+    }
+    Ok(())
+}
