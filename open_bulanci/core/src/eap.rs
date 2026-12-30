@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 
 pub mod image;
 
-const CHUNK_SIZE: usize = 32768;
+pub const CHUNK_SIZE: usize = 32768;
 const MAX_ARCHIVE: usize = 256 * 1024 * 1024;
 
 #[derive(Clone, Copy)]
@@ -97,8 +97,8 @@ impl Blocks {
         let directory = header.offset()?;
         let mut index = Reader(bytes.get(directory..).context("invalid block directory")?);
         let total = index.offset()?;
-        ensure!((8..=MAX_ARCHIVE).contains(&total), "invalid EAP size");
-        let chunks = total.div_ceil(CHUNK_SIZE);
+        ensure!(total <= MAX_ARCHIVE, "invalid stream size");
+        let chunks = total.div_ceil(CHUNK_SIZE).max(1);
         let index_size = index.dword()? as usize;
         let mut table = Vec::new();
         inflate(index.take(index_size)?, (chunks + 1) * 8, &mut table)?;
@@ -110,8 +110,12 @@ impl Blocks {
         ensure!(
             positions[0] == 12
                 && positions[chunks] == directory
-                && positions.windows(2).all(|p| p[0] < p[1]),
-            "invalid EAP block directory"
+                && if total == 0 {
+                    directory == 12
+                } else {
+                    positions.windows(2).all(|p| p[0] < p[1])
+                },
+            "invalid stream block directory"
         );
         Ok(Self {
             bytes: bytes.to_vec(),
@@ -145,6 +149,12 @@ impl Blocks {
         }
         Ok(output)
     }
+}
+
+pub fn decode_stream(bytes: &[u8], max_size: usize) -> Result<Vec<u8>> {
+    let stream = Blocks::open(bytes)?;
+    ensure!(stream.size <= max_size, "stream too large");
+    stream.read(0..stream.size)
 }
 
 struct Entry {
