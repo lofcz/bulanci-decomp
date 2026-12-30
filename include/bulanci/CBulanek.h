@@ -30,11 +30,13 @@ public:
     bool HoldsShotgunPickup() const { return holdsShotgunPickup; }
     void DropShotgunPickup() { holdsShotgunPickup = false; }
     bool IsScriptOpponentSlot() const {
-        return slot >= GameSlot::Opponent && slot < GameSlot::Opponent + GameSlot::PlayerCount;
+        return slot >= GameSlot::Opponent && slot < GameSlot::OpponentEnd;
     }
     bool IsVampireSlot() const {
-        return slot >= GameSlot::Vampire && slot < GameSlot::Vampire + GameSlot::PlayerCount;
+        return slot >= GameSlot::Vampire && slot < GameSlot::Opponent;
     }
+    bool IsRoamingSlot() const { return IsVampireSlot() || IsScriptOpponentSlot(); }
+    bool IsBot() const { return IsBotSlot(slot); }
 
     virtual CDSObject* GetOwner() { return this; }
     virtual void ReleaseObject() { delete this; }
@@ -146,9 +148,9 @@ private:
     }
 
     bool HasAimZones() const { return aimZones[GameDirection::Left] != NULL; }
+    void RegisterRoamingTimers();
 
-    bool IsTrainingBot() const {
-        return slot > GameSlot::LastPlayer && !IsVampireSlot() && !IsScriptOpponentSlot();
-    }
+    static bool IsBotSlot(uchar playerSlot) { return playerSlot > GameSlot::LastPlayer; }
+    bool IsTrainingBot() const { return IsBot() && !IsRoamingSlot(); }
 };
 C_ASSERT(sizeof(CBulanek) == 0x19c);

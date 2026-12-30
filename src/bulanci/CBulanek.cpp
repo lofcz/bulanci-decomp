@@ -109,7 +109,7 @@ void CBulanek::RefreshHudWeaponStrip() {
 }
 
 bool CBulanek::IsLocalPlayer() const {
-    if (slot < GameSlot::PlayerCount)
+    if (GameSlot::IsPlayer(slot))
         return game->IsLocalPlayerSlot(GetSlot());
     return game->IsHost();
 }
@@ -131,7 +131,7 @@ void CBulanek::ArmTeleportTimer() {
 }
 
 void CBulanek::ArmRoamingTimers() {
-    if (IsVampireSlot() || IsScriptOpponentSlot()) {
+    if (IsRoamingSlot()) {
         RestartTimer(this, WanderTimer, RandomDelayMs(1, 10));
         RestartTimer(this, AimTimer, AimIntervalMs);
     }
@@ -140,7 +140,7 @@ void CBulanek::ArmRoamingTimers() {
 void CBulanek::OnShow(bool shown) {
     CDSView::OnShow(shown);
     if (shown) {
-        if (slot < GameSlot::PlayerCount)
+        if (GameSlot::IsPlayer(slot))
             color = game->GetPlayerColor(GetSlot());
         CGame::BuildPlayerPalette(image->GetPaletteEntries(), color);
         ArmTeleportTimer();
@@ -174,7 +174,7 @@ bool CBulanek::CanDispatchPlayerAction(int action, bool pressed) const {
 }
 
 void CBulanek::DecrementWeaponAmmo() {
-    if (unlimitedAmmo || slot >= GameSlot::PlayerCount)
+    if (unlimitedAmmo || !GameSlot::IsPlayer(slot))
         return;
     CWeapon::Kind kind = weapon->GetKind();
     if (kind != CWeapon::Pistol || GetCurrentWeaponAmmo()) {
@@ -468,7 +468,7 @@ void CBulanek::ClampMoveRectByCollision(
     }
     }
     proposed.Offset(hitbox.left - before.x, hitbox.top - before.y);
-    if ((IsVampireSlot() || IsScriptOpponentSlot()) && blocked)
+    if (IsRoamingSlot() && blocked)
         PostEvent(CDSEventRecord::Notify, GameEvent::BotBlocked, 0, 0);
 }
 
@@ -567,7 +567,7 @@ bool CBulanek::TeleportTo(int x, int y, bool force) {
 }
 
 void CBulanek::EquipWeapon(CWeapon::Kind kind) {
-    if (IsVampireSlot() || IsScriptOpponentSlot())
+    if (IsRoamingSlot())
         return;
     if (weapon) {
         weapon->ReleaseObject();
@@ -577,7 +577,7 @@ void CBulanek::EquipWeapon(CWeapon::Kind kind) {
     StepMovementAndCollision();
     if (IsLocalPlayer())
         game->SendWeaponSelection(slot, kind);
-    if (slot > GameSlot::LastPlayer) {
+    if (IsBot()) {
         for (uchar i = 0; i < CWeapon::KindCount; ++i)
             ammo[i] = game->GetMaxAmmoForKind(i);
     }
@@ -618,7 +618,7 @@ void CBulanek::Respawn(bool remote, uchar direction, const CDSImage::Point* posi
         SetFacingTrack(direction, false);
     } else {
         enum { ShotgunThreshold = 10 };
-        if (slot > GameSlot::LastPlayer)
+        if (IsBot())
             EquipWeapon(DSRandom::Between(0, 100) < ShotgunThreshold ? CWeapon::Shotgun : CWeapon::Pistol);
         gaming->PlaceAtSafeLocation(this);
         CDSImage::Point spawn(bounds.left, bounds.top);
@@ -833,7 +833,7 @@ void CBulanek::OnEvent(ushort message, uint first, uint second) {
         uchar victim = static_cast<uchar>(first);
         if (gaming->IsPlayerSlotOccupied(victim)) {
             ++score;
-            if (victim < GameSlot::PlayerCount)
+            if (GameSlot::IsPlayer(victim))
                 ++scoreBySlot[victim];
             gaming->UpdateScoreHud(this);
         }

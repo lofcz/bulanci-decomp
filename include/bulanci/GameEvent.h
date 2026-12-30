@@ -153,7 +153,8 @@ namespace GameSlot {
         PlayerCount = 4,
         LastPlayer = PlayerCount - 1,
         Vampire = 32,
-        Opponent = 36,
+        Opponent = Vampire + PlayerCount,
+        OpponentEnd = Opponent + PlayerCount,
         ShotgunPickup = 100,
         PickupCount = 8,
         PickupEnd = ShotgunPickup + PickupCount,
@@ -162,6 +163,10 @@ namespace GameSlot {
         BotCount = Count - Bot,
         None = 0xff
     };
+
+    inline bool IsPlayer(uchar slot) {
+        return slot < PlayerCount;
+    }
 }
 
 namespace GameDirection {

@@ -162,7 +162,7 @@ uchar CBulanek::GetAmmoForKind(uchar kind) const {
 }
 
 bool CBulanek::IsRoamingOpponent() const {
-    return IsVampireSlot() || IsScriptOpponentSlot();
+    return IsRoamingSlot();
 }
 
 CBulanek::CBulanek() {}
@@ -175,12 +175,16 @@ CBulanek::~CBulanek() {
     weapon->ReleaseObject();
 }
 
+inline void CBulanek::RegisterRoamingTimers() {
+    RegisterEventSlot(WanderTimer, 0, EventSlot::PausedPeriodic);
+    RegisterEventSlot(AimTimer, 0, EventSlot::PausedPeriodic);
+}
+
 CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int direction, int teamColor, int hits,
                    int speedPercent, int weaponKind) {
     speedPercent = ClampSpeed(speedPercent);
     const bool vampire = playerSlot >= GameSlot::Vampire && playerSlot < GameSlot::Opponent;
-    const bool opponent =
-        playerSlot >= GameSlot::Opponent && playerSlot < GameSlot::Opponent + GameSlot::PlayerCount;
+    const bool opponent = playerSlot >= GameSlot::Opponent && playerSlot < GameSlot::OpponentEnd;
     if (weaponKind < 0)
         weaponKind = startingWeapons[DSRandom::Below(StartingWeaponCount)];
     if (vampire) {
@@ -190,11 +194,11 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     }
 
     this->speedPercent = speedPercent;
-    unlimitedAmmo = playerSlot > GameSlot::LastPlayer;
+    unlimitedAmmo = IsBotSlot(playerSlot);
     invisible = false;
     invulnerable = false;
     memset(aimZones, 0, sizeof(aimZones));
-    if (playerSlot > GameSlot::LastPlayer) {
+    if (IsBotSlot(playerSlot)) {
         CDSRect area(0, 0, 0, 0);
         for (int i = 0; i < GameDirection::Count; ++i)
             aimZones[i] = arena->AddTraceArea(i, &area, 0, this);
@@ -228,7 +232,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     quipIndex = playerSlot;
     hitsRemaining = hits;
     maxHits = hits;
-    if (playerSlot > GameSlot::LastPlayer) {
+    if (IsBotSlot(playerSlot)) {
         quipIndex &= GameSlot::LastPlayer;
         if (!quipIndex)
             quipIndex = GameSlot::LastPlayer;
@@ -239,7 +243,7 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
         ammo[CWeapon::Shotgun] = game->GetMaxAmmoForKind(CWeapon::Shotgun);
     score = 0;
     deathCount = 0;
-    color = playerSlot > GameSlot::LastPlayer
+    color = IsBotSlot(playerSlot)
                 ? static_cast<uchar>(DSRandom::Below(CGame::PlayerColorCount))
                 : game->GetPlayerColor(playerSlot);
     if (vampire)
@@ -280,13 +284,11 @@ CBulanek::CBulanek(CGame* session, uchar playerSlot, CGaming* arena, int directi
     RegisterEventSlot(
         ReloadTimer, game->PlayerCount() == 1 ? SoloReloadStepMs : MultiplayerReloadStepMs, flags);
     if (vampire) {
-        RegisterEventSlot(WanderTimer, 0, flags);
-        RegisterEventSlot(AimTimer, 0, flags);
+        RegisterRoamingTimers();
         RegisterEventSlot(FadeTimer, FadeStepMs, flags);
     } else if (opponent) {
-        RegisterEventSlot(WanderTimer, 0, flags);
-        RegisterEventSlot(AimTimer, 0, flags);
-    } else if (playerSlot > GameSlot::LastPlayer) {
+        RegisterRoamingTimers();
+    } else if (IsBotSlot(playerSlot)) {
         RegisterEventSlot(TeleportTimer, 0, flags);
     }
 }
@@ -400,7 +402,7 @@ void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
     if (kind == Mine && marker == FirstMarker) {
         gaming->AddEntity(new CMina(owner), GameLayer::ByDepth);
         owner->DecrementWeaponAmmo();
-        if (owner->GetSlot() > GameSlot::LastPlayer) {
+        if (owner->IsBot()) {
             owner->Teleport();
             teleported = true;
         }
@@ -430,11 +432,9 @@ void CWeapon::OnFrameMarker(CDSImage::Raster*, ushort marker) {
                 owner->DropShotgunPickup();
             }
         }
-        if (owner->GetSlot() > GameSlot::LastPlayer && !teleported) {
-            CBulanek* bot = owner;
-            const bool roaming = bot->IsVampireSlot() || bot->IsScriptOpponentSlot();
-            if (roaming)
-                bot->Wander();
+        if (owner->IsBot() && !teleported) {
+            if (owner->IsRoamingSlot())
+                owner->Wander();
             else if (CGaming::RandomRange(0, 99) < TeleportChance)
                 owner->Teleport();
         }
