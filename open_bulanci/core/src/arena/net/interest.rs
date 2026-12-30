@@ -276,6 +276,12 @@ impl Scope<'_> {
             ..Frame::default()
         };
         state.objectives.bomb = self.bomb(frame.objectives.bomb);
+        if self.mask != u128::MAX {
+            state.objectives.radio.retain(|call| {
+                self.viewer
+                    .is_some_and(|viewer| viewer.connected && viewer.team == call.team)
+            });
+        }
         state
             .objectives
             .supplies
@@ -547,5 +553,96 @@ mod tests {
         sample.scope(None, None).events(&mut events, &mut cues);
         assert!(cues.is_empty());
         assert_eq!(events.len(), MAX_PLAYERS);
+    }
+
+    #[test]
+    fn radio_is_identical_to_silence_on_the_opposing_wire_and_delayed_for_casters(
+    ) -> anyhow::Result<()> {
+        use crate::arena::{
+            net::{Client, SPECTATOR_DELAY},
+            Command, Radio,
+        };
+        let mut game = Arena::new(Settings::new(Mode::Competitive))?;
+        let mut commands = vec![Command::default(); game.frame.players.len()];
+        let mut host = Replicator::default();
+        host.begin_tick(&game.frame);
+        let mut peer = Peer::new(Some(2));
+        let mut client = Client::new(Some(2));
+        let update =
+            |host: &Replicator, peer: &mut Peer, client: &mut Client| -> anyhow::Result<()> {
+                let packets = host.try_packets(peer)?;
+                for bytes in packets {
+                    client.receive(&bytes)?;
+                }
+                let at = client.server_tick();
+                peer.accept(&client.command(at + 1, Command::default()), at)?;
+                Ok(())
+            };
+        game.step(&commands);
+        host.begin_tick(&game.frame);
+        update(&host, &mut peer, &mut client)?;
+        commands[0] = Command {
+            radio: Some(Radio::Mark),
+            aim: Point::new(200, 400, 16),
+            ..Command::default()
+        };
+        commands[1] = Command {
+            radio: Some(Radio::Danger),
+            aim: Point::new(1000, 400, 16),
+            ..Command::default()
+        };
+        game.step(&commands);
+        let sent = game.frame.tick;
+        host.begin_tick(&game.frame);
+        assert_eq!(game.frame.objectives.radio.len(), 2);
+        let published = game.frame.objectives.radio.clone();
+        let mut silent = game.frame.clone();
+        silent.objectives.radio.retain(|call| call.team == 0);
+        let mut alternate = Replicator::default();
+        alternate.begin_tick(&silent);
+
+        assert_eq!(
+            host.try_packets(&mut Peer::new(Some(2)))?,
+            alternate.try_packets(&mut Peer::new(Some(2)))?
+        );
+        for id in 0..4 {
+            let (screen, cues) = perspective(&game.frame, id);
+            assert!(cues.is_empty());
+            assert_eq!(screen.objectives.radio, [published[id as usize % 2]]);
+        }
+        let watch = |host: &Replicator| -> anyhow::Result<Frame> {
+            let mut observer = Client::new(None);
+            for packet in host.try_packets(&mut Peer::new(None))? {
+                observer.receive(&packet)?;
+            }
+            Ok(observer.latest().unwrap().clone())
+        };
+        assert!(watch(&host)?.objectives.radio.is_empty());
+        commands.fill(Command::default());
+        for _ in 0..4 {
+            game.step(&commands);
+            host.begin_tick(&game.frame);
+        }
+        update(&host, &mut peer, &mut client)?;
+        assert_eq!(
+            client.latest().unwrap().objectives.radio,
+            silent.objectives.radio
+        );
+        while game.frame.tick < published[0].expires {
+            game.step(&commands);
+            host.begin_tick(&game.frame);
+            if game.frame.tick == sent + SPECTATOR_DELAY - 1 {
+                assert!(watch(&host)?.objectives.radio.is_empty());
+            }
+            if game.frame.tick == sent + SPECTATOR_DELAY {
+                assert_eq!(watch(&host)?.objectives.radio, published);
+            }
+            if game.frame.tick.is_multiple_of(3) {
+                update(&host, &mut peer, &mut client)?;
+            }
+        }
+        update(&host, &mut peer, &mut client)?;
+        assert!(client.latest().unwrap().objectives.radio.is_empty());
+        Ok(())
     }
 }

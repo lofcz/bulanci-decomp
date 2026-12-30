@@ -25,8 +25,9 @@ const ORDNANCE: u8 = 4;
 const SMOKE: u8 = 8;
 const ZONE: u8 = 16;
 const RESTOCKS: u8 = 32;
+const RADIO: u8 = 64;
 const ENTIRE_SCENE: u8 = ROUND | OBJECTIVES | ORDNANCE | SMOKE;
-const KNOWN_FIELDS: u8 = ENTIRE_SCENE | ZONE | RESTOCKS;
+const KNOWN_FIELDS: u8 = ENTIRE_SCENE | ZONE | RESTOCKS | RADIO;
 
 fn objective_delta(prev: &Objectives, next: &Objectives) -> u8 {
     let Objectives {
@@ -39,6 +40,7 @@ fn objective_delta(prev: &Objectives, next: &Objectives) -> u8 {
         winner,
         reason,
         vote_locks,
+        radio,
     } = prev;
     if next.flags != *flags
         || next.bomb != *bomb
@@ -52,6 +54,9 @@ fn objective_delta(prev: &Objectives, next: &Objectives) -> u8 {
         return OBJECTIVES;
     }
     let mut mask = if next.zone != *zone { ZONE } else { 0 };
+    if next.radio != *radio {
+        mask |= RADIO;
+    }
     for (a, b) in supplies.iter().zip(&next.supplies) {
         if a.pos != b.pos || a.weapon != b.weapon {
             return OBJECTIVES;
@@ -344,6 +349,9 @@ impl Snapshot {
         if fields & ZONE != 0 {
             writer.push(&frame.objectives.zone)?;
         }
+        if fields & RADIO != 0 {
+            writer.push(&frame.objectives.radio)?;
+        }
         if fields & RESTOCKS != 0 {
             let prior = &base
                 .context("missing supply baseline")?
@@ -380,7 +388,7 @@ impl Snapshot {
         let (tick, fields, feed, events, sounds) = reader.take::<(u32, u8, Feed, _, _)>()?;
         ensure!(
             fields & !KNOWN_FIELDS == 0
-                && (fields & OBJECTIVES == 0 || fields & (RESTOCKS | ZONE) == 0)
+                && (fields & OBJECTIVES == 0 || fields & (RESTOCKS | ZONE | RADIO) == 0)
                 && (old.is_some() || fields == ENTIRE_SCENE),
             "missing scene baseline"
         );
@@ -405,6 +413,9 @@ impl Snapshot {
         }
         if fields & ZONE != 0 {
             state.objectives.zone = reader.take()?;
+        }
+        if fields & RADIO != 0 {
+            state.objectives.radio = reader.take()?;
         }
         if fields & RESTOCKS != 0 {
             let count = reader.take::<usize>()?;
@@ -462,6 +473,10 @@ impl Snapshot {
             next = i + 1;
         }
         ensure!(players.len() == n, "truncated roster");
+        ensure!(
+            super::super::rules::valid_radio(&snap.state, feed.target()),
+            "invalid team callout"
+        );
         Ok(snap)
     }
 }

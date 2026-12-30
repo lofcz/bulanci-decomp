@@ -273,6 +273,39 @@ fn charge_pulses_accelerate_and_leave_room_for_plant_and_blast_sounds() {
 }
 
 #[test]
+fn jumping_interrupts_both_planting_and_defusing() {
+    for defusing in [false, true] {
+        let mut arena = game(Mode::Competitive, 2);
+        next_phase(&mut arena);
+        let pos = arena.frame.map().sites[0];
+        let carrier = arena.frame.objectives.bomb.carrier.unwrap();
+        arena.frame.players[carrier as usize].spawn(pos, arena.frame.tick);
+        let id = if defusing {
+            hold(&mut arena, carrier, PLANT_TICKS);
+            arena.frame.players[carrier as usize].pos = arena.frame.map().spawns[0][0];
+            let defender = arena.frame.objectives.bomb.kit.unwrap();
+            arena.frame.players[defender as usize].spawn(pos, arena.frame.tick);
+            defender
+        } else {
+            carrier
+        };
+        hold(&mut arena, id, 3);
+        assert_eq!(arena.frame.objectives.bomb.progress, 3);
+        let jump = Command {
+            jump: true,
+            interact: true,
+            ..Command::default()
+        };
+        play(&mut arena, &[(id, jump)], 1);
+        assert_eq!(arena.frame.objectives.bomb.progress, 0);
+        assert!(arena.frame.objectives.bomb.user.is_none());
+        assert!(arena.frame.players[id as usize].pos.z > pos.z);
+        hold(&mut arena, id, 1);
+        assert!(arena.frame.objectives.bomb.user.is_none());
+    }
+}
+
+#[test]
 fn planting_and_defusing_require_continuous_use_at_the_correct_elevation() {
     for site in 0..2 {
         let mut arena = game(Mode::Competitive, 2);

@@ -18,7 +18,7 @@ pub mod wire;
 pub use game::{
     map_id, Arena, Pilot, Settings, COMPETITIVE_SEATS, DEFAULT_PORT, MAX_LIMIT, SIMULATION_ID,
 };
-pub use rules::VoteCommand;
+pub use rules::{Radio, VoteCommand};
 
 pub const WIRE_ID: [u8; 32] = *include_bytes!(concat!(env!("OUT_DIR"), "/wire.id"));
 pub const HZ: u32 = 60;
@@ -76,11 +76,13 @@ pub struct Command {
     pub aim: Point,
     pub fire: bool,
     pub dash: bool,
+    pub jump: bool,
     pub walk: bool,
     pub interact: bool,
     pub drop_bomb: bool,
     pub weapon: Option<Weapon>,
     pub vote: VoteCommand,
+    pub radio: Option<Radio>,
     pub rewind: u8,
 }
 

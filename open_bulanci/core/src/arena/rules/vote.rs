@@ -156,6 +156,7 @@ impl Vote {
 
 impl Objectives {
     pub(crate) fn handoff(&mut self, slot: u8) {
+        self.radio.retain(|call| call.player != slot);
         self.vote_locks.retain(|lock| match *lock {
             Cooldown::Player { id, .. } => id != slot,
             Cooldown::Issue { issue, .. } => issue != VoteCommand::Kick(slot),

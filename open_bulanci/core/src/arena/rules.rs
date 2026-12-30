@@ -4,12 +4,15 @@ use serde::{Deserialize, Serialize};
 
 mod bomb;
 mod flags;
+mod radio;
 mod royale;
 mod spawn;
 mod vote;
 
 pub use bomb::{Bomb, BOMB_TIMER, DEFUSE_TICKS, KIT_TICKS, PLANT_TICKS, SITE_RADIUS};
 pub use flags::Flag;
+pub(crate) use radio::valid_radio;
+pub use radio::{Callout, Radio, RADIO_LIFETIME};
 pub use royale::{Supply, Zone};
 pub use vote::{Cooldown, Vote, VoteCommand};
 
@@ -33,6 +36,7 @@ pub struct Objectives {
     pub winner: Option<u8>,
     pub reason: Option<EndReason>,
     pub vote_locks: Vec<Cooldown>,
+    pub radio: Vec<Callout>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -100,7 +104,9 @@ pub enum ObjectiveEvent {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Rules {}
+pub struct Rules {
+    radio_held: u128,
+}
 
 pub const fn default_limit(mode: Mode) -> u16 {
     match mode {
@@ -185,6 +191,7 @@ impl Rules {
             _ => {}
         }
         vote::tick(frame, commands);
+        radio::tick(frame, commands, &mut self.radio_held);
         if frame.phase == Phase::Live {
             match frame.mode {
                 Mode::Competitive => bomb::use_action(frame, commands),
@@ -214,6 +221,7 @@ impl Rules {
 }
 
 fn begin_round(frame: &mut Frame) {
+    frame.objectives.radio.clear();
     frame.ordnance.clear();
     frame.smokes.clear();
     frame.broken_lights = 0;
@@ -318,6 +326,7 @@ fn score_limit(frame: &mut Frame) {
 }
 
 fn finish(frame: &mut Frame, winner: Option<u8>, reason: EndReason, more_rounds: bool) {
+    frame.objectives.radio.clear();
     let reason = if winner.is_none() {
         EndReason::Draw
     } else {

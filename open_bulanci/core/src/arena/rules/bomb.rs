@@ -136,6 +136,7 @@ pub(super) fn use_action(frame: &mut Frame, commands: &[Command]) {
                 && cmd.mx == 0
                 && cmd.my == 0
                 && !cmd.dash
+                && !cmd.jump
                 && map.floor(p.pos) == p.pos.z
                 && if bomb.planted() {
                     p.team != bomb.attackers && near(map, p.pos, bomb.pos, DEFUSE_REACH)
