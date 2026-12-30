@@ -87,7 +87,6 @@ private:
 
     enum DefaultProfile { ArrowKeys, ESDFKeys, IJKLKeys, NumpadKeys, DefaultProfileCount };
     enum { ConfigBufferSize = 4096, ConfigBufferGrowth = 2048 };
-    enum { CzechLanguage = 1 };
 
     static const wchar_t* configValueName;
     static ControlProfile defaultProfiles[DefaultProfileCount];

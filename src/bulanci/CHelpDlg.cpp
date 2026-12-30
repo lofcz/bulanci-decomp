@@ -27,8 +27,8 @@ void CHelpDlg::LoadHelpPage(int index) {
 
         pageView = new CHelpView;
         script->SetPageView(pageView);
-        int argument = 1;
-        script->CallExport(BuildPage, 1, &argument);
+        int language = ScriptLanguage::Czech;
+        script->CallExport(BuildPage, 1, &language);
         AddChild(pageView, navigation[First]);
     }
 

@@ -49,8 +49,8 @@ class ScriptTest(unittest.TestCase):
 
     def test_first_export_uses_the_script_class(self):
         for kind, signature in (("level_script", "Describe(language)"),
-                                ("help_script", "BuildPage(argument)"),
-                                ("history_script", "BuildPage(argument)")):
+                                ("help_script", "BuildPage(language)"),
+                                ("history_script", "BuildPage(language)")):
             with self.subTest(kind=kind):
                 output = unpack._disassemble_script(function(3), [0], kind)
                 self.assertIn(f"export#0 @ 0x0000  ; {signature}", output)

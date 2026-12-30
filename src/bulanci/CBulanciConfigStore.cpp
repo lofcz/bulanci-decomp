@@ -192,7 +192,7 @@ void CBulanciConfigStore::EnumerateLevelScripts(IDSStorage* storage) {
         if (info->GetClassId() == CLevelScript::ClassId) {
             uint key = info->GetResourceId();
             CDSReference<CLevelScript> script(storage->GetResourceAs<CLevelScript>(key));
-            script->Describe(CzechLanguage);
+            script->Describe(ScriptLanguage::Czech);
             Level* level = new Level;
             level->key = info->GetResourceId();
             level->title.Assign(script->GetLevelName());

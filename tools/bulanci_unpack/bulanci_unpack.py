@@ -910,7 +910,7 @@ _LEVEL_SCRIPT_EXPORTS = {
 }
 
 _PAGE_SCRIPT_EXPORTS = {
-    0: ("BuildPage(argument)", "the dialog passes 1 to populate its page view"),
+    0: ("BuildPage(language)", "populates the page in the requested language"),
 }
 
 

@@ -225,7 +225,9 @@ outside the export table, including the editor's
 Help and history use [`PageNavigation::BuildPage`](../../include/bulanci/PageNavigation.h)
 at index 0. [`CHelpDlg`](../../src/bulanci/CHelpDlg.cpp) and
 [`CHistoryDlg`](../../src/bulanci/CHistoryDlg.cpp) set the page view, then
-call `BuildPage(argument)` with the integer 1 to populate it.
+call `BuildPage(language)` to populate it. The page builders and the level
+descriptor receive the same language code. Bulánci 1.20, 1.80 and 1.82
+pass 1 for Czech. Combat Pillows 1.4 passes 2 for English.
 
 ## Name resolution from `.eapres`
 

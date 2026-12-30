@@ -141,6 +141,10 @@ namespace GameEvent {
     }
 }
 
+namespace ScriptLanguage {
+    enum { Czech = 1 };
+}
+
 namespace LevelEvent {
     enum {
         Describe, Initialize, Shutdown, ImageNotify, Hit, HitSuccess,

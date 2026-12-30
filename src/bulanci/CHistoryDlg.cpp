@@ -25,8 +25,8 @@ void CHistoryDlg::LoadHistoryPage(int index) {
 
         pageView = new CHistoryView;
         script->SetPageView(pageView);
-        int argument = 1;
-        script->CallExport(BuildPage, 1, &argument);
+        int language = ScriptLanguage::Czech;
+        script->CallExport(BuildPage, 1, &language);
         AddChild(pageView, navigation[First]);
     }
 
