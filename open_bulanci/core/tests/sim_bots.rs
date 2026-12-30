@@ -167,12 +167,13 @@ fn a_wandering_bot_collects_a_bonus_when_stopping_restores_its_bounds() {
     let bonus = Position::new(581, 229);
     sim.place_bonus(BonusKind::Invulnerability, bonus);
     let bot = sim.player(36).unwrap();
+    let before_stop = bot.pos;
     assert_eq!(bot.bounds().y2, bonus.y);
     assert!(bot.hitbox().x2 < bonus.x);
     sim.set_seed(1);
     sim.tick_with_elapsed(&[], 20);
     let bot = sim.player(36).unwrap();
-    assert_eq!(bot.pos, Position::new(554, 200));
+    assert_eq!(bot.pos, before_stop);
     assert!(!bot.walking);
     assert_eq!(bot.bounds().y2, 231);
     assert!(sim.state.bonuses.is_empty());

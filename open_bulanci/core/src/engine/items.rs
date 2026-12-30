@@ -311,7 +311,7 @@ impl EngineSimulation {
         }
     }
 
-    fn expire_bonuses(&mut self, paused_ms: u64) {
+    pub(super) fn expire_bonuses(&mut self, paused_ms: u64) {
         let now = self.elapsed_ms();
         for i in 0..self.state.players.len() {
             for kind in BonusKind::TIMED {
@@ -344,9 +344,8 @@ impl EngineSimulation {
         }
     }
 
-    pub(super) fn update_items(&mut self) {
+    pub(super) fn update_items(&mut self, before_ms: u64) {
         let now = self.elapsed_ms();
-        self.expire_bonuses(0);
         let round = &mut self.state.round;
         self.state.bonuses.retain(|bonus| {
             if now.saturating_sub(bonus.spawned_ms) < Bonus::LIFETIME_MS {
@@ -359,9 +358,13 @@ impl EngineSimulation {
             return;
         }
         let rules = self.state.round.rules;
-        if rules.weapon_mode == WeaponMode::AllWeapons && now >= self.state.round.next_pickup_ms {
-            self.state.round.next_pickup_ms += rules.weapon_interval_ms();
-            self.spawn_random_weapon();
+        if rules.weapon_mode == WeaponMode::AllWeapons {
+            let mut deadline = self.state.round.next_pickup_ms.max(before_ms);
+            while deadline <= now {
+                deadline += rules.weapon_interval_ms();
+                self.spawn_random_weapon();
+            }
+            self.state.round.next_pickup_ms = deadline;
         }
         if rules.training && now >= self.state.round.next_bonus_ms && self.state.bonuses.is_empty()
         {

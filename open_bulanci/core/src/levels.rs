@@ -689,8 +689,13 @@ impl LevelRuntime {
         }
         state.now_ms = simulation.elapsed_ms();
         let simulated = simulation.state.events.len();
+        let mut timers_pending = true;
         for index in 0..simulated {
             let event = simulation.state.events[index];
+            if timers_pending && matches!(event, GameEvent::BonusEnded { .. }) {
+                self.advance_scene_timers(state, simulation)?;
+                timers_pending = false;
+            }
             if let Some(slot) = event.zone_actor() {
                 let mut actor = ZoneActor::at_slot(simulation, slot);
                 if let Some(actor) = &mut actor {
@@ -703,7 +708,9 @@ impl LevelRuntime {
                 self.trace_actor(state, simulation, slot, actor)?;
             }
         }
-        self.advance_scene_timers(state, simulation)?;
+        if timers_pending {
+            self.advance_scene_timers(state, simulation)?;
+        }
         let mut muzzle_shot = false;
         for index in 0..simulated {
             let event = simulation.state.events[index];

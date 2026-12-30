@@ -75,6 +75,48 @@ fn pause_resolves_pending_key_windows_without_aging_existing_effects() {
 }
 
 #[test]
+fn a_due_shot_precedes_invulnerability_expiry_and_the_round_countdown() {
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 150, 100);
+    sim.add_player(1, 1, 650, 400);
+    sim.start_round(
+        RoundRules {
+            limit: 25,
+            ..Default::default()
+        },
+        7240,
+    );
+    let kind = BonusKind::Invulnerability;
+    sim.give_bonus(0, kind);
+    sim.tick_with_elapsed(&[], 19_950);
+    sim.spawn_shot(100, 100, RIGHT, 1, 1);
+    sim.tick_with_elapsed(&[], 49);
+    assert_eq!(sim.state.bullets.len(), 1);
+    sim.set_paused(true);
+    sim.tick_with_elapsed(&[], 5_000);
+    assert_eq!(sim.elapsed_ms(), 19_999);
+    assert!(sim.player(0).unwrap().invulnerable);
+    sim.set_paused(false);
+    sim.tick_with_elapsed(&[], 1);
+    assert_eq!(
+        sim.state.events,
+        [
+            GameEvent::Hit {
+                victim: 0,
+                attacker: 1,
+                flags: RIGHT,
+            },
+            GameEvent::BonusEnded { player: 0, kind },
+            GameEvent::Countdown { seconds: 5 },
+        ]
+    );
+    assert!(sim.player(0).unwrap().is_alive);
+    sim.spawn_shot(150, 100, RIGHT, 1, 1);
+    assert!(!sim.player(0).unwrap().is_alive);
+    assert_eq!(sim.player(1).unwrap().kills, 1);
+}
+
+#[test]
 fn reentering_a_code_refreshes_the_bonus_without_announcing_it_twice() {
     let mut sim = two_players();
     for first in [true, false] {
@@ -299,6 +341,36 @@ fn training_intro_counts_toward_the_first_bonus_only() {
     let before = multiplayer.clone();
     multiplayer.advance_level_intro(5000);
     assert_eq!(multiplayer, before);
+}
+
+#[test]
+fn delayed_training_poll_drains_weapon_rolls_before_starting_the_bonus_lifetime() {
+    let mut delayed = EngineSimulation::new();
+    delayed.add_player(0, 0, 100, 400);
+    delayed.start_round(RoundRules::training(), 7240);
+    for bot in 125..=127 {
+        delayed.remove_player(bot);
+    }
+    delayed.set_seed(6592);
+    let mut regular = delayed.clone();
+    for delta in [10_000, 10_000, 10_005] {
+        regular.tick_with_elapsed(&[], delta);
+    }
+    delayed.tick_with_elapsed(&[], 30_005);
+    assert_eq!(delayed.state.round.next_pickup_ms, 40_000);
+    assert_eq!(delayed.state.rng_state, regular.state.rng_state);
+    assert_eq!(delayed.state.bonuses, regular.state.bonuses);
+    assert_eq!(delayed.state.bonuses.len(), 1);
+    assert!(!delayed.state.pickups.is_empty());
+    for item in &mut regular.state.pickups {
+        item.spawned_ms = delayed.elapsed_ms();
+    }
+    assert_eq!(delayed.state.pickups, regular.state.pickups);
+    delayed.tick_with_elapsed(&[], 9_999);
+    assert_eq!(delayed.state.bonuses.len(), 1);
+    delayed.tick_with_elapsed(&[], 1);
+    assert!(delayed.state.bonuses.is_empty());
+    assert_eq!(delayed.state.round.next_bonus_ms, 65_005);
 }
 
 #[test]

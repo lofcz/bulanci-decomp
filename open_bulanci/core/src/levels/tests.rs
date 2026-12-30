@@ -1875,7 +1875,7 @@ fn invisibility_expiring_during_a_new_code_retests_the_zone_twice() -> Result<()
 }
 
 #[test]
-fn respawn_and_invisibility_expiry_retest_zones_before_due_timers() -> Result<()> {
+fn posted_respawns_precede_level_timers_and_invisibility_expires_after_them() -> Result<()> {
     fn advance(
         runtime: &mut LevelRuntime,
         state: &mut LevelState,
@@ -1939,7 +1939,7 @@ fn respawn_and_invisibility_expiry_retest_zones_before_due_timers() -> Result<()
     let delay = (expires - sim.elapsed_ms()) as u32;
     runtime.call(&mut state, &mut sim, "Arm", &[delay as i32])?;
     advance(&mut runtime, &mut state, &mut sim, delay)?;
-    assert_eq!(state.effects, [enter, timer]);
+    assert_eq!(state.effects, [timer, enter]);
     state.validate()
 }
 

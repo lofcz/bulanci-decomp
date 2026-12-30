@@ -13,6 +13,10 @@ pub(super) enum ActorTimer {
 }
 
 impl ActorTimer {
+    pub fn for_player(id: u8) -> [Self; 3] {
+        [Self::Actions(id), Self::Movement(id), Self::Weapon(id)]
+    }
+
     pub fn player_id(self) -> u8 {
         match self {
             Self::Actions(id) | Self::Movement(id) | Self::Weapon(id) => id,
@@ -64,11 +68,7 @@ impl TimerOrder {
     pub fn register_player(&mut self, id: u8) {
         self.remove_player(id);
         self.player_order.push(id);
-        for timer in [
-            ActorTimer::Actions(id),
-            ActorTimer::Movement(id),
-            ActorTimer::Weapon(id),
-        ] {
+        for timer in ActorTimer::for_player(id) {
             if self.registrations >= MENU_TIMER_CLIENTS - ARENA_TIMER_CLIENTS {
                 self.before_level.push(timer);
             }

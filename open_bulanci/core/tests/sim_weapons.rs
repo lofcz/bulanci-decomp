@@ -113,7 +113,27 @@ fn held_fire_and_cycle_are_edges_and_cannot_interrupt_a_shot() {
 }
 
 #[test]
-fn cycling_weapons_cannot_move_the_reload_deadline_ahead_of_keyboard_input() {
+fn keyboard_can_fire_on_the_exact_frame_the_pistol_becomes_idle() {
+    let mut sim = arena();
+    sim.fire_bullet(0);
+    let pistol = Weapon::Pistol;
+    let deadline = pistol.frame_ms() * u64::from(pistol.last_frame());
+    sim.tick_with_elapsed(&[], deadline as u32 - 2);
+    let input = [Some(FrameInputs {
+        shoot: true,
+        ..Default::default()
+    })];
+    let mut early = sim.clone();
+    early.tick_with_elapsed(&input, 1);
+    assert_eq!(early.player(0).unwrap().ammo[0], 4);
+    assert_eq!(early.state.next_bullet_id, 1);
+    sim.tick_with_elapsed(&input, 2);
+    assert_eq!(sim.player(0).unwrap().ammo[0], 3);
+    assert_eq!(sim.state.next_bullet_id, 2);
+}
+
+#[test]
+fn reload_finishes_before_keyboard_input_even_after_cycling_weapons() {
     let mut original = arena();
     original.add_player(1, 1, 500, 300);
     for shot in 0..5 {
@@ -141,12 +161,15 @@ fn cycling_weapons_cannot_move_the_reload_deadline_ahead_of_keyboard_input() {
         assert_eq!(
             sim.state.events,
             [
-                GameEvent::Empty { player: 0 },
-                GameEvent::Reloaded { player: 0 }
+                GameEvent::Reloaded { player: 0 },
+                GameEvent::Fired {
+                    player: 0,
+                    weapon: Weapon::Pistol,
+                },
             ]
         );
-        assert_eq!(sim.player(0).unwrap().ammo[0], 5);
-        assert!(sim.state.bullets.is_empty());
+        assert_eq!(sim.player(0).unwrap().ammo[0], 4);
+        assert_eq!(sim.state.bullets.len(), 1);
     }
 }
 
@@ -527,6 +550,34 @@ fn delayed_mine_arms_and_triggers_on_hidden_targets() {
     assert!(s.state.mines.is_empty());
     steps(&mut s, 9);
     assert!(!s.player(0).unwrap().is_alive);
+}
+
+#[test]
+fn detonator_reads_the_mine_arm_timer_before_the_keyboard_edge() {
+    let mut sim = arena();
+    sim.give_weapon(0, Weapon::Mine);
+    sim.fire_bullet(0);
+    steps(&mut sim, 9);
+    let armed_at = sim.state.mines[0].placed_ms + 2_000;
+    sim.player_mut(0).unwrap().pos = Position::new(360, 285);
+    steps(&mut sim, 119);
+    sim.give_weapon(0, Weapon::Detonator);
+    let input = [Some(FrameInputs {
+        shoot: true,
+        ..Default::default()
+    })];
+    let remaining = (armed_at - sim.elapsed_ms()) as u32;
+    let mut early = sim.clone();
+    early.tick_with_elapsed(&input, remaining - 1);
+    assert!(!early.state.mines[0].armed);
+    assert!(early.state.explosions.is_empty());
+    assert_eq!(early.player(0).unwrap().ammo[Weapon::Detonator as usize], 1);
+    sim.tick_with_elapsed(&input, remaining);
+    assert!(sim.state.mines.is_empty());
+    assert_eq!(sim.state.explosions.len(), 1);
+    assert_eq!(sim.state.explosions[0].owner_id, 0);
+    assert_eq!(sim.state.explosions[0].started_ms, armed_at);
+    assert_eq!(sim.player(0).unwrap().ammo[Weapon::Detonator as usize], 0);
 }
 
 #[test]

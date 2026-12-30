@@ -220,20 +220,25 @@ impl EngineSimulation {
         })
     }
 
-    fn advance_actions(&mut self, index: usize) {
-        if self.state.players[index].is_bot() {
-            self.advance_bot(index);
-        } else {
-            self.advance_reload(index);
+    fn advance_actor_timer<E>(
+        &mut self,
+        timer: ActorTimer,
+        hits: &mut HitDispatch<'_, E>,
+    ) -> Result<(), E> {
+        let Some(index) = self.player_index(timer.player_id()) else {
+            return Ok(());
+        };
+        match timer {
+            ActorTimer::Actions(_) if self.state.players[index].is_bot() => self.advance_bot(index),
+            ActorTimer::Actions(_) => self.advance_reload(index),
+            ActorTimer::Movement(slot) => {
+                if self.advance_walk(index) {
+                    hits.trace_actor(self, slot)?;
+                }
+            }
+            ActorTimer::Weapon(_) => self.advance_weapon(index, hits)?,
         }
-    }
-
-    fn walk_and_trace<E>(&mut self, index: usize, hits: &mut HitDispatch<'_, E>) -> Result<(), E> {
-        if self.advance_walk(index) {
-            let slot = self.state.players[index].id;
-            hits.trace_actor(self, slot)?;
-        }
-        Ok(())
+        hits.dispatch(self).map(drop)
     }
 
     fn poll_player_controls<E>(
@@ -241,14 +246,6 @@ impl EngineSimulation {
         inputs: &[Option<FrameInputs>],
         hits: &mut HitDispatch<'_, E>,
     ) -> Result<(), E> {
-        for id in 0..PLAYER_SLOTS as u8 {
-            if self.timers.before_level.contains(&ActorTimer::Movement(id)) {
-                continue;
-            }
-            if let Some(index) = self.player_index(id) {
-                self.walk_and_trace(index, hits)?;
-            }
-        }
         if self.animating_round_end {
             return Ok(());
         }
@@ -306,52 +303,27 @@ impl EngineSimulation {
         self.advance_deaths();
         self.advance_explosions(&mut hits)?;
         for slot in (0..self.timers.before_level.len()).rev() {
-            let Some(&timer) = self.timers.before_level.get(slot) else {
-                continue;
-            };
-            let Some(index) = self.player_index(timer.player_id()) else {
-                continue;
-            };
-            match timer {
-                ActorTimer::Actions(_) => self.advance_actions(index),
-                ActorTimer::Movement(_) => self.walk_and_trace(index, &mut hits)?,
-                ActorTimer::Weapon(_) => self.advance_weapon(index, &mut hits)?,
+            if let Some(&timer) = self.timers.before_level.get(slot) {
+                self.advance_actor_timer(timer, &mut hits)?;
             }
-            hits.dispatch(self)?;
         }
-        self.update_items();
+        self.update_items(before);
         hits.dispatch(self)?;
         (hits.callback)(self, LevelEvent::Animate)?;
         hits.dispatch(self)?;
         self.advance_teleports(&mut hits)?;
         self.advance_bullets(&mut hits)?;
-        let mut pending_controls = Some(inputs);
         for id in self.timers.actor_ids(&self.state.players) {
-            if id < PLAYER_SLOTS as u8 {
-                if let Some(inputs) = pending_controls.take() {
-                    self.poll_player_controls(inputs, &mut hits)?;
+            for timer in ActorTimer::for_player(id) {
+                if !self.timers.before_level.contains(&timer) {
+                    self.advance_actor_timer(timer, &mut hits)?;
                 }
             }
-            if id >= PLAYER_SLOTS as u8
-                && !self.timers.before_level.contains(&ActorTimer::Movement(id))
-            {
-                if let Some(index) = self.player_index(id) {
-                    self.walk_and_trace(index, &mut hits)?;
-                }
-            }
-            let Some(index) = self.player_index(id) else {
-                continue;
-            };
-            if !self.timers.before_level.contains(&ActorTimer::Actions(id)) {
-                self.advance_actions(index);
-            }
-            if !self.timers.before_level.contains(&ActorTimer::Weapon(id)) {
-                self.advance_weapon(index, &mut hits)?;
-            }
-            hits.dispatch(self)?;
         }
         self.advance_mines();
+        self.expire_bonuses(0);
         hits.dispatch(self)?;
+        self.poll_player_controls(inputs, &mut hits)?;
         self.check_round(before);
         let mut expired = Vec::new();
         for timer in &mut self.state.timers {

@@ -404,7 +404,7 @@ mod tests {
     }
 
     #[test]
-    fn invisibility_expiry_rolls_reactions_in_reverse_zone_order_before_bot_actions() {
+    fn invisibility_expiry_arms_reactions_in_reverse_zone_order_for_the_next_poll() {
         let mut sim = EngineSimulation::new();
         sim.add_player(0, 0, 400, 200);
         sim.give_bonus(0, BonusKind::Invisibility);
@@ -414,6 +414,9 @@ mod tests {
         sim.set_seed(13);
         sim.tick_with_elapsed(&[], 1);
         assert!(!sim.player(0).unwrap().invisible);
+        assert!(sim.state.bullets.is_empty());
+        assert_eq!(sim.player(126).unwrap().bot.fire_ms, Some(20_000));
+        sim.tick_with_elapsed(&[], 1);
         assert_eq!(sim.state.bullets.len(), 1);
         assert_eq!(sim.state.bullets[0].owner_id, 126);
         assert_eq!(sim.player(125).unwrap().bot.fire_ms, Some(20_500));
