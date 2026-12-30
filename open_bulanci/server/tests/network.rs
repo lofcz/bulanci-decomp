@@ -2050,6 +2050,58 @@ fn reconnecting_a_split_client_rebinds_its_seats_without_admitting_late_joiners(
 }
 
 #[test]
+fn a_tap_survives_a_lost_datagram_and_a_sender_stall_past_its_deadline() {
+    let mut host =
+        Player::new(NetworkClient::host(local(), "Host", MatchConfig::default()).unwrap());
+    let mut proxy = PacketProxy::new(host.client.local_addr().unwrap());
+    let mut guest = Player::new(NetworkClient::join(proxy.addr(), "Guest").unwrap());
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        guest.tick() >= 3
+    });
+    for next_weapon in [false, true] {
+        let tick = guest.tick() + 3;
+        let tap = InputFrame {
+            tick,
+            player: 1,
+            inputs: FrameInputs {
+                shoot: !next_weapon,
+                next_weapon,
+                ..Default::default()
+            },
+        };
+        guest
+            .client
+            .submit_predicted(guest.predictor.as_mut().unwrap(), tap.clone())
+            .unwrap();
+        let mut dropped = false;
+        wait(|| {
+            proxy.forward(|packet| {
+                !matches!(
+                    packet,
+                    Packet::Direct {
+                        message: Message::Inputs(_),
+                        ..
+                    }
+                ) || std::mem::replace(&mut dropped, true)
+            });
+            host.poll();
+            host.tick() > tick
+        });
+        assert!(dropped);
+        assert_eq!(host.frames[tick as usize - 1].inputs[1], tap);
+        wait(|| {
+            proxy.forward(|_| true);
+            guest.poll();
+            guest.tick() == host.tick()
+        });
+        assert_eq!(guest.frames, host.frames);
+    }
+}
+
+#[test]
 fn the_first_tap_after_lan_rebinding_survives_a_gap_in_the_frames() {
     let mut config = MatchConfig::default();
     config.rules.limit = 4;

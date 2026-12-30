@@ -839,6 +839,15 @@ impl NetworkClient {
                 Err(invalid("input already submitted for this tick"))
             };
         }
+        let previous = self.last_controls[input.player as usize]
+            .as_ref()
+            .map(|frame| frame.inputs)
+            .unwrap_or_default();
+        if (input.inputs.shoot && !previous.shoot)
+            || (input.inputs.next_weapon && !previous.next_weapon)
+        {
+            self.send(Message::Inputs(vec![input.clone()]))?;
+        }
         self.last_input_tick = self.last_input_tick.max(input.tick);
         self.inputs.push(input);
         self.send_inputs(Instant::now())
@@ -1499,10 +1508,15 @@ impl NetworkClient {
                         }
                         return Ok(());
                     }
-                    Packet::Denied { key, reason } if key == broker.key && self.link.is_none() => {
-                        if reason != "Room not found"
-                            || now.duration_since(self.opened) >= Duration::from_secs(2)
-                        {
+                    Packet::Denied { key, reason } if key == broker.key => {
+                        let terminal = match &self.link {
+                            Some(link) => self.recovering && link.peer.is_none(),
+                            None => {
+                                reason != "Room not found"
+                                    || now.duration_since(self.opened) >= Duration::from_secs(2)
+                            }
+                        };
+                        if terminal {
                             self.closed = true;
                             events.push(NetworkEvent::Disconnected(reason));
                         }
@@ -1670,6 +1684,42 @@ fn latency_distinguishes_stalled_polling_from_a_slow_connection() {
     }
     latency.pong(slow, after_stall + Duration::from_millis(720));
     assert_eq!(latency.samples, [32, 720]);
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn expired_reservations_end_relay_recovery_without_dropping_direct_peers() {
+    let broker = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let addr = broker.local_addr().unwrap();
+    let mut guest = NetworkClient::broker_join(addr, "room", "Guest").unwrap();
+    let now = Instant::now();
+    let mut events = Vec::new();
+    let key = guest.rendezvous.as_ref().unwrap().key;
+    let denied = Packet::Denied {
+        key,
+        reason: "Your reservation expired".into(),
+    };
+    guest.playing = true;
+    guest.link = Some(Link::new(random_token().unwrap(), None, Some(addr), now));
+    guest
+        .receive_packet(denied.clone(), addr, now, &mut events)
+        .unwrap();
+    assert!(!guest.closed);
+    guest.begin_recovery(now);
+    let direct = guest.local_addr().unwrap();
+    guest.link.as_mut().unwrap().update_peer(Some(direct));
+    guest
+        .receive_packet(denied.clone(), addr, now, &mut events)
+        .unwrap();
+    assert!(!guest.closed);
+    guest.link.as_mut().unwrap().update_peer(None);
+    guest
+        .receive_packet(denied, addr, now, &mut events)
+        .unwrap();
+    assert!(guest.closed);
+    assert!(
+        matches!(events.as_slice(), [NetworkEvent::Disconnected(reason)] if reason == "Your reservation expired")
+    );
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
