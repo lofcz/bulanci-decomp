@@ -1,5 +1,7 @@
 #[cfg(target_os = "android")]
 pub(crate) mod android;
+mod commands;
+pub(crate) use commands::{ButtonChange, CommandButtons};
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) mod keyboard;
 mod touch;
@@ -7,6 +9,7 @@ pub(crate) use touch::TouchMode;
 
 use crate::gfx::Rect;
 use std::collections::BTreeSet;
+use std::time::Duration;
 use winit::event::{ElementState, Ime, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::keyboard::{Key, KeyCode, NamedKey, PhysicalKey};
 
@@ -37,6 +40,8 @@ pub struct Input {
     pub(crate) pointer_moved: bool,
     pub(crate) pointer_cancelled: bool,
     pub(crate) focus_lost: bool,
+    pub(crate) command_time: Duration,
+    pub(crate) changes: Vec<ButtonChange>,
     pub left_down: bool,
     pub left_pressed: bool,
     pub left_released: bool,
@@ -248,12 +253,14 @@ impl Input {
     pub fn key(&mut self, key: KeyCode, down: bool) {
         if down {
             self.touch.physical_input();
-            if self.held.insert(key) {
-                self.press_key(key);
+            if !self.held.insert(key) {
+                return;
             }
-        } else {
-            self.held.remove(&key);
+            self.press_key(key);
+        } else if !self.held.remove(&key) {
+            return;
         }
+        self.record_button(commands::Source::Key(key), down, false);
     }
 
     pub fn reset(&mut self) {
@@ -261,6 +268,7 @@ impl Input {
         self.pointer_moved = false;
         self.pointer_cancelled = false;
         self.focus_lost = false;
+        self.changes.clear();
         self.pressed_at = None;
         self.right_pressed_at = None;
         self.left_pressed = false;
@@ -354,7 +362,8 @@ mod tests {
         input.touch(2, Ended, (703., 393.), viewport);
         assert!(input.focus_lost);
         assert!(!input.down(KeyCode::Numpad0) && !input.just_pressed(KeyCode::Escape));
-        assert!(!(0..6).any(|i| input.touch_button(i) || input.touch_pressed(i)));
+        assert!(!(0..6).any(|i| input.touch_button(i)));
+        assert!(input.changes.is_empty());
         input.reset();
         input.touch(1, Started, (155., 392.), viewport);
         assert!(!input.focus_lost && input.touch_button(1));

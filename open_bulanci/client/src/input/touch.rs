@@ -1,4 +1,4 @@
-use super::Input;
+use super::{commands::Source, Input};
 use crate::gfx::{Canvas, Color, Rect};
 use std::collections::BTreeMap;
 use winit::event::TouchPhase;
@@ -75,9 +75,7 @@ pub(super) struct TouchPad {
     primary: Option<u64>,
     contacts: BTreeMap<u64, Contact>,
     held: [bool; 6],
-    pressed_by: [Option<u64>; 6],
     completed: [bool; 6],
-    cancelled: [bool; 6],
     shortcuts: Vec<(Option<u64>, KeyCode)>,
 }
 
@@ -90,7 +88,7 @@ impl TouchPad {
         self.shortcuts.iter().any(|&(_, pressed)| pressed == key)
     }
 
-    fn refresh(&mut self, id: u64, cancelled: bool) {
+    fn buttons(&self) -> [bool; 6] {
         let mut held = [false; 6];
         for contact in self.contacts.values() {
             match *contact {
@@ -108,22 +106,15 @@ impl TouchPad {
                 Contact::Cycle => held[5] = true,
             }
         }
-        if held[..4] != self.held[..4] && held[..4].contains(&true) {
-            self.pressed_by[..4].fill(None);
-            self.completed[..4].fill(false);
-        }
-        for (i, &down) in held.iter().enumerate() {
-            if down && !self.held[i] {
-                self.pressed_by[i] = Some(id);
-            } else if cancelled && !down && self.held[i] {
-                self.cancelled[i] = true;
-            }
-        }
-        self.held = held;
+        held
     }
 
     fn finish(&mut self, id: u64, completed: bool) {
-        self.contacts.remove(&id);
+        match self.contacts.remove(&id) {
+            Some(Contact::Fire) if completed => self.completed[4] = true,
+            Some(Contact::Cycle) if completed => self.completed[5] = true,
+            _ => {}
+        }
         self.shortcuts.retain_mut(|(owner, _)| {
             if *owner != Some(id) {
                 return true;
@@ -131,26 +122,18 @@ impl TouchPad {
             *owner = None;
             completed
         });
-        for (i, owner) in self.pressed_by.iter_mut().enumerate() {
-            if *owner == Some(id) {
-                self.completed[i] |= completed;
-                *owner = None;
-            }
-        }
     }
 
     pub(super) fn cancel(&mut self) {
         self.primary = None;
         self.contacts.clear();
         self.held.fill(false);
+        self.completed.fill(false);
         self.reset();
     }
 
     pub(super) fn reset(&mut self) {
         self.shortcuts.clear();
-        self.pressed_by.fill(None);
-        self.completed.fill(false);
-        self.cancelled.fill(false);
     }
 
     pub(super) fn physical_input(&mut self) {
@@ -207,6 +190,17 @@ impl TouchPad {
 }
 
 impl Input {
+    fn refresh_touch(&mut self, cancelled: bool) {
+        let held = self.touch.buttons();
+        for (i, &down) in held.iter().enumerate() {
+            if self.touch.held[i] != down {
+                let completed = std::mem::take(&mut self.touch.completed[i]);
+                self.record_button(Source::Touch(i), down, cancelled && !completed);
+            }
+        }
+        self.touch.held = held;
+    }
+
     pub(super) fn remap_touch(&mut self, viewport: Rect) {
         if self.touch.viewport == viewport {
             return;
@@ -217,10 +211,7 @@ impl Input {
         }
         self.touch.contacts.clear();
         self.touch.shortcuts.retain(|(owner, _)| owner.is_none());
-        self.touch.pressed_by.fill(None);
-        for (cancelled, held) in self.touch.cancelled.iter_mut().zip(&mut self.touch.held) {
-            *cancelled |= std::mem::take(held);
-        }
+        self.refresh_touch(true);
     }
 
     pub(crate) fn set_touch_mode(&mut self, mode: TouchMode) {
@@ -238,24 +229,12 @@ impl Input {
             self.cancel_pointer();
         }
         self.touch.cancel();
+        self.changes.clear();
         self.touch.mode = mode;
     }
 
     pub(crate) fn touch_button(&self, index: usize) -> bool {
         self.touch.held[index]
-    }
-
-    pub(crate) fn touch_pressed(&self, index: usize) -> bool {
-        self.touch.completed[index] || self.touch.pressed_by[index].is_some()
-    }
-
-    pub(crate) fn latch_touch(&self, index: usize, pending: &mut bool) -> bool {
-        if self.touch.cancelled[index] {
-            *pending = false;
-        }
-        *pending |= self.touch.pressed_by[index].is_some();
-        let released = !self.touch_button(index) && std::mem::take(pending);
-        self.touch.completed[index] || released
     }
 
     pub(crate) fn touch(
@@ -280,7 +259,7 @@ impl Input {
                     .any(|&(owner, _)| owner == Some(id))
             {
                 self.touch.finish(id, false);
-                self.touch.refresh(id, true);
+                self.refresh_touch(true);
             }
             self.touch.visible = true;
         }
@@ -331,7 +310,7 @@ impl Input {
             }
             Ended | Cancelled => self.touch.finish(id, phase == Ended),
         }
-        self.touch.refresh(id, phase == Cancelled);
+        self.refresh_touch(phase == Cancelled);
     }
 
     pub(crate) fn touch_active(&self) -> bool {
@@ -436,7 +415,22 @@ impl Input {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::input::CommandButtons;
     use TouchPhase::*;
+
+    fn collect(input: &Input, buttons: &mut CommandButtons) {
+        let keys = crate::menus::Settings::default().profiles[0].keys;
+        buttons.begin(input, &keys, true, false);
+        for &change in &input.changes {
+            buttons.apply(change, &keys, true);
+        }
+    }
+
+    fn sample(input: &Input) -> [bool; 6] {
+        let mut buttons = CommandButtons::default();
+        collect(input, &mut buttons);
+        buttons.sample()
+    }
 
     #[test]
     fn drag_and_quick_shot_use_independent_fingers() {
@@ -448,10 +442,10 @@ mod tests {
         input.touch(8, Started, (1406., 786.), viewport);
         input.touch(8, Ended, (1406., 786.), viewport);
         assert!(input.touch_button(1) && !input.touch_button(2));
-        assert!(input.touch_pressed(4));
+        assert!(sample(&input)[4]);
         assert!(!input.touch_button(4));
         input.reset();
-        assert!(!input.touch_pressed(4));
+        assert!(!sample(&input)[4]);
         assert!(input.touch_button(1));
         input.touch(5, Cancelled, (300., 710.), viewport);
         assert!(!input.touch_button(1));
@@ -468,12 +462,12 @@ mod tests {
         input.touch(1, Moved, (140., 350.), viewport);
         input.touch(1, Moved, (148., 358.), viewport);
         assert_eq!(input.touch.held[..4], [false, true, false, false]);
-        assert!(input.touch_pressed(1) && !input.touch_pressed(2));
+        assert_eq!(sample(&input)[..4], [false, true, false, false]);
         input.touch(1, Ended, (148., 358.), viewport);
         input.touch(2, Moved, (105., 445.), viewport);
         assert!(!input.touch.held[..4].contains(&true));
         input.touch(3, Started, (104., 448.), viewport);
-        assert!(input.touch_pressed(3) && !input.touch_pressed(1));
+        assert_eq!(sample(&input)[..4], [false, false, false, true]);
     }
 
     #[test]
@@ -501,13 +495,34 @@ mod tests {
         input.touch(2, Started, (703., 393.), viewport);
         input.touch(2, Ended, (703., 393.), viewport);
         input.touch(1, Cancelled, (155., 392.), viewport);
-        assert!(!input.touch_pressed(1) && !input.touch_button(1));
-        assert!(input.touch_pressed(4) && !input.touch_button(4));
+        assert_eq!(sample(&input), [false, false, false, false, true, false]);
+        assert!(!input.touch_button(1) && !input.touch_button(4));
         input.reset();
-        assert!(!input.touch_pressed(4));
+        assert!(!sample(&input)[4]);
         input.touch(2, Started, (703., 393.), viewport);
         input.touch(2, Cancelled, (703., 393.), viewport);
-        assert!(!input.touch_pressed(4) && !input.touch_button(4));
+        assert!(!sample(&input)[4] && !input.touch_button(4));
+    }
+
+    #[test]
+    fn overlapping_fingers_keep_one_completed_trigger_even_if_the_last_contact_cancels() {
+        let viewport = Rect::viewport(800, 600);
+        for (index, point) in [(4, (703., 393.)), (5, (592., 436.))] {
+            for first in [Ended, Cancelled] {
+                let mut input = Input::default();
+                let mut buttons = CommandButtons::default();
+                input.set_touch_mode(TouchMode::Play { shared: false });
+                input.touch(1, Started, point, viewport);
+                input.touch(2, Started, point, viewport);
+                input.touch(1, first, point, viewport);
+                collect(&input, &mut buttons);
+                input.reset();
+                input.touch(2, Cancelled, point, viewport);
+                collect(&input, &mut buttons);
+                assert_eq!(buttons.sample()[index], first == Ended);
+                assert!(!buttons.sample()[index]);
+            }
+        }
     }
 
     #[test]
@@ -517,14 +532,14 @@ mod tests {
         input.set_touch_mode(TouchMode::Play { shared: false });
         input.touch(1, Started, (105., 340.), viewport);
         input.touch(2, Started, (703., 393.), viewport);
-        let mut pending = false;
-        input.latch_touch(4, &mut pending);
-        assert!(pending);
+        let mut buttons = CommandButtons::default();
+        collect(&input, &mut buttons);
+        assert!(input.touch_button(4));
         input.reset();
         input.touch(2, Started, (400., 320.), viewport);
         assert!(!input.touch_button(4));
-        assert!(!input.latch_touch(4, &mut pending));
-        assert!(!pending && input.touch_button(2));
+        collect(&input, &mut buttons);
+        assert_eq!(buttons.sample(), [false, false, true, false, false, false]);
         input.touch(3, Started, (748., 48.), viewport);
         input.touch(3, Started, (592., 436.), viewport);
         assert!(input.touch_button(5) && !input.just_pressed(KeyCode::Escape));
@@ -544,9 +559,9 @@ mod tests {
         input.key(KeyCode::Numpad0, true);
         input.touch(1, Started, (105., 340.), viewport);
         input.touch(2, Started, (703., 393.), viewport);
-        let mut pending = false;
-        assert!(!input.latch_touch(4, &mut pending));
-        assert!(pending);
+        let mut buttons = CommandButtons::default();
+        collect(&input, &mut buttons);
+        assert!(input.touch_button(4));
         input.reset();
         input.touch(3, Started, (592., 436.), viewport);
         input.touch(3, Ended, (592., 436.), viewport);
@@ -557,9 +572,10 @@ mod tests {
         input.remap(rotated);
         input.touch(1, Moved, (130., 449.), rotated);
         input.touch(2, Ended, (528., 470.), rotated);
-        assert!(!input.latch_touch(4, &mut pending));
-        assert!(!pending && !input.touch.held.contains(&true));
-        assert!(input.touch_pressed(5) && input.down(KeyCode::Numpad0));
+        collect(&input, &mut buttons);
+        assert_eq!(buttons.sample(), [false, false, false, false, false, true]);
+        assert!(!input.touch.held.contains(&true));
+        assert!(input.down(KeyCode::Numpad0));
         assert!(!input.just_pressed(KeyCode::Escape));
     }
 

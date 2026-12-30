@@ -198,6 +198,7 @@ impl Player {
 
     fn frame(&mut self, renderer: Option<&mut Renderer>) -> Result<bool> {
         let now = self.elapsed();
+        self.input.command_time = now;
         self.app.update(&self.input, now)?;
         self.input.reset();
         self.input.set_touch_mode(touch_mode(&self.app));
@@ -443,6 +444,7 @@ impl Desktop {
         }
         let size = window.inner_size();
         let viewport = Rect::viewport(size.width, size.height);
+        self.player.input.command_time = self.player.elapsed();
         self.player.input.handle(&event, viewport);
         match event {
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {

@@ -79,6 +79,7 @@ impl Game {
             }
             MainEvent::WindowResized { .. } | MainEvent::ConfigChanged { .. } => {
                 if let Some(viewport) = self.viewport() {
+                    self.player.input.command_time = self.player.elapsed();
                     self.player.input.remap(viewport);
                 }
             }
@@ -91,6 +92,7 @@ impl Game {
                     let Some(viewport) = viewport else {
                         return InputStatus::Unhandled;
                     };
+                    self.player.input.command_time = self.player.elapsed();
                     self.controls
                         .handle(app, &mut self.player.input, viewport, event)
                 }) {}

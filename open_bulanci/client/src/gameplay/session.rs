@@ -1,5 +1,5 @@
 use crate::arena::Hud;
-use crate::input::Input;
+use crate::input::{ButtonChange, CommandButtons, Input};
 use crate::menus::{LocalPlayer, MatchSetup, Mode};
 use crate::network::NetworkClient;
 use anyhow::{ensure, Context, Result};
@@ -36,8 +36,7 @@ impl Ticker {
 struct Controls {
     slots: Vec<u8>,
     keys: Vec<[KeyCode; 6]>,
-    taps: Vec<[bool; 6]>,
-    pending_touch: [bool; 6],
+    buttons: Vec<CommandButtons>,
 }
 
 impl Controls {
@@ -50,53 +49,53 @@ impl Controls {
         Ok(Self {
             slots,
             keys,
-            taps: vec![[false; 6]; players.len()],
-            pending_touch: [false; 6],
+            buttons: vec![CommandButtons::default(); players.len()],
         })
     }
-    fn latch(&mut self, input: Option<&Input>) {
-        if input.is_none_or(|input| input.focus_lost) {
-            self.taps.fill([false; 6]);
-            self.pending_touch.fill(false);
-        }
+
+    fn clear(&mut self) {
+        self.buttons.fill(CommandButtons::default());
+    }
+
+    fn begin<'a>(&mut self, input: Option<&'a Input>, blocked: bool) -> &'a [ButtonChange] {
         let Some(input) = input else {
-            return;
+            self.clear();
+            return &[];
         };
-        for (seat, (keys, taps)) in self.keys.iter().zip(&mut self.taps).enumerate() {
-            let pressed = keys.map(|key| input.just_pressed(key));
-            if pressed[..4].contains(&true) || (seat == 0 && (0..4).any(|i| input.touch_pressed(i)))
-            {
-                taps[..4].fill(false);
-                if seat == 0 {
-                    self.pending_touch[..4].fill(false);
-                }
-            }
-            for (i, (tap, edge)) in taps.iter_mut().zip(pressed).enumerate() {
-                *tap |= edge;
-                if seat == 0 {
-                    *tap |= input.latch_touch(i, &mut self.pending_touch[i]);
-                }
-            }
+        for (seat, (keys, buttons)) in self.keys.iter().zip(&mut self.buttons).enumerate() {
+            buttons.begin(input, keys, seat == 0, blocked);
+        }
+        if blocked {
+            &[]
+        } else {
+            &input.changes
         }
     }
-    fn frames<'a>(
-        &'a mut self,
-        tick: u64,
-        input: Option<&'a Input>,
-    ) -> impl Iterator<Item = InputFrame> + 'a {
-        self.pending_touch.fill(false);
+
+    fn advance(&mut self, changes: &mut &[ButtonChange], until: Duration) {
+        while let Some((&change, rest)) = changes.split_first() {
+            if change.at > until {
+                break;
+            }
+            for (seat, (keys, buttons)) in self.keys.iter().zip(&mut self.buttons).enumerate() {
+                buttons.apply(change, keys, seat == 0);
+            }
+            *changes = rest;
+        }
+    }
+
+    #[cfg(test)]
+    fn latch(&mut self, input: Option<&Input>) {
+        let mut events = self.begin(input, false);
+        self.advance(&mut events, Duration::MAX);
+    }
+
+    fn frames(&mut self, tick: u64) -> impl Iterator<Item = InputFrame> + '_ {
         self.slots
             .iter()
-            .zip(&self.keys)
-            .zip(&mut self.taps)
-            .enumerate()
-            .map(move |(seat, ((&player, keys), taps))| {
-                let mut buttons = keys.map(|key| input.is_some_and(|input| input.down(key)));
-                for (i, (button, tap)) in buttons.iter_mut().zip(taps).enumerate() {
-                    *button |= seat == 0 && input.is_some_and(|input| input.touch_button(i));
-                    *button |= std::mem::take(tap);
-                }
-                let [left, right, up, down, shoot, next_weapon] = buttons;
+            .zip(&mut self.buttons)
+            .map(move |(&player, buttons)| {
+                let [left, right, up, down, shoot, next_weapon] = buttons.sample();
                 InputFrame {
                     tick,
                     player,
@@ -566,7 +565,7 @@ impl Session {
         if self.round_over() {
             return Ok(());
         }
-        self.controls.latch(None);
+        self.controls.clear();
         self.prepare_recording()?;
         match &mut self.timeline {
             Timeline::Local(h) => {
@@ -713,7 +712,6 @@ impl Session {
         if let Some(input) = controls {
             self.bonus_keys(input, network.as_deref_mut())?;
         }
-        self.controls.latch(controls);
         let paused_local = menu_open && network.is_none();
         if (paused_local
             && !(matches!(&self.timeline, Timeline::Local(host) if host.phase() == Phase::Paused)
@@ -722,17 +720,25 @@ impl Session {
             || self.scrubber.active()
             || self.awaiting_snapshot
         {
+            self.controls.clear();
             return Ok(());
         }
+        let mut changes = self.controls.begin(input, blocked);
+        let now = input.map_or(Duration::ZERO, |input| input.command_time);
         let steps = self.ticker.accumulate(delta, self.replay_speed);
-        for _ in 0..steps {
+        for remaining in (0..steps).rev() {
+            if !changes.is_empty() {
+                let age = (remaining as u64 * SECOND + self.ticker.credit) / TICK_RATE;
+                let deadline = now.saturating_sub(Duration::from_nanos(age));
+                self.controls.advance(&mut changes, deadline);
+            }
             if matches!(self.timeline, Timeline::Local(_)) {
                 self.prepare_recording()?;
             }
             match &mut self.timeline {
                 Timeline::Local(h) => {
                     if !paused_local {
-                        for frame in self.controls.frames(h.tick() + 1, controls) {
+                        for frame in self.controls.frames(h.tick() + 1) {
                             h.submit(frame)?;
                         }
                     }
@@ -754,7 +760,7 @@ impl Session {
                     else {
                         continue;
                     };
-                    for frame in self.controls.frames(tick, input) {
+                    for frame in self.controls.frames(tick) {
                         if blocked {
                             endpoint.submit_held(peer, frame)?;
                         } else {
@@ -774,6 +780,7 @@ impl Session {
                 break;
             }
         }
+        self.controls.advance(&mut changes, Duration::MAX);
         Ok(())
     }
 }
@@ -1734,6 +1741,162 @@ mod tests {
     }
 
     #[test]
+    fn command_ticks_follow_dispatch_times_across_refresh_rates_and_hitches() -> Result<()> {
+        use crate::gfx::Rect;
+        use crate::input::TouchMode;
+        use winit::event::TouchPhase::*;
+
+        let run = |frames: Vec<u64>| -> Result<Vec<bulanci_core::replay::RecordedFrame>> {
+            let setup = two_players();
+            let source = LevelSource::stock(setup.level)?;
+            let mut session = Session::local(&setup, config(&setup, &source, 57, false)?, source)?;
+            let mut input = Input::default();
+            let viewport = Rect::viewport(800, 600);
+            input.set_touch_mode(TouchMode::Play { shared: true });
+            let mut events = [6, 12, 24, 27, 30, 43, 45, 54, 60, 74, 83, 91]
+                .into_iter()
+                .peekable();
+            let mut previous = Duration::ZERO;
+            for millis in frames {
+                while let Some(time) = events.next_if(|&time| time <= millis) {
+                    input.command_time = Duration::from_millis(time);
+                    match time {
+                        6 => input.touch(1, Started, (105., 340.), viewport),
+                        12 => input.key(KeyCode::Numpad4, true),
+                        24 => input.touch(1, Moved, (155., 392.), viewport),
+                        27 => input.key(KeyCode::Numpad0, true),
+                        30 => input.touch(2, Started, (703., 393.), viewport),
+                        43 => input.key(KeyCode::Numpad0, false),
+                        45 => input.touch(2, Ended, (703., 393.), viewport),
+                        54 => input.touch(3, Started, (592., 436.), viewport),
+                        60 => input.touch(3, Ended, (592., 436.), viewport),
+                        74 => input.key(KeyCode::Numpad1, true),
+                        83 => input.key(KeyCode::Numpad1, false),
+                        91 => input.touch(1, Ended, (155., 392.), viewport),
+                        _ => unreachable!(),
+                    }
+                }
+                let now = Duration::from_millis(millis);
+                input.command_time = now;
+                session.update(now - previous, Some(&input), None, false, |_| {})?;
+                previous = now;
+                input.reset();
+            }
+            let replay = session.take_recording().unwrap();
+            assert_eq!(replay.verify()?.hash, session.confirmed().1);
+            Ok(replay.frames)
+        };
+        let expected = run((1u64..=12).map(|i| (i * 1000).div_ceil(60)).collect())?;
+        assert_eq!(expected.len(), 13);
+        assert!(expected[1].controls(0).unwrap().up);
+        assert!(!expected[1].controls(1).unwrap().shoot);
+        assert!(expected[2].controls(0).unwrap().right);
+        assert!(expected[2].controls(0).unwrap().shoot);
+        assert!(expected[2].controls(1).unwrap().shoot);
+        assert!(!expected[3].controls(0).unwrap().shoot);
+        assert!(expected[4].controls(0).unwrap().next_weapon);
+        assert!(expected[5].controls(1).unwrap().next_weapon);
+        assert!(!expected[6].controls(0).unwrap().right);
+        for hz in [30u64, 75, 120, 144, 240] {
+            let mut frames = (1..=hz / 5).map(|i| i * 1000 / hz).collect::<Vec<_>>();
+            if frames.last() != Some(&200) {
+                frames.push(200);
+            }
+            assert_eq!(run(frames)?, expected, "{hz} Hz");
+        }
+        assert_eq!(run(vec![9, 139, 152, 167, 200])?, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn release_then_press_between_ticks_rearms_shoot_and_cycle_once() -> Result<()> {
+        use crate::gfx::Rect;
+        use crate::input::TouchMode;
+        use winit::event::TouchPhase::*;
+
+        let setup = two_players();
+        let source = LevelSource::stock(setup.level)?;
+        let mut game = Session::local(&setup, config(&setup, &source, 57, false)?, source)?;
+        let mut input = Input::default();
+        input.set_touch_mode(TouchMode::Play { shared: true });
+        let viewport = Rect::viewport(800, 600);
+        let fire = (703., 393.);
+        input.touch(1, Started, fire, viewport);
+        input.key(KeyCode::Numpad1, true);
+        game.update(Duration::from_millis(17), Some(&input), None, false, |_| {})?;
+        input.reset();
+        input.key(KeyCode::KeyA, true);
+        input.touch(1, Ended, fire, viewport);
+        input.key(KeyCode::Numpad1, true);
+        game.update(Duration::from_millis(17), Some(&input), None, false, |_| {})?;
+        input.reset();
+        input.key(KeyCode::KeyA, false);
+        input.key(KeyCode::Numpad1, false);
+        game.update(Duration::from_millis(4), Some(&input), None, false, |_| {})?;
+        input.reset();
+        input.touch(2, Started, fire, viewport);
+        input.key(KeyCode::Numpad1, true);
+        game.update(Duration::from_millis(13), Some(&input), None, false, |_| {})?;
+        input.reset();
+        input.touch(2, Ended, fire, viewport);
+        input.key(KeyCode::Numpad1, false);
+        game.update(Duration::from_millis(34), Some(&input), None, false, |_| {})?;
+        let replay = game.take_recording().unwrap();
+        assert_eq!(replay.frames.len(), 6);
+        for (frame, held) in replay.frames[1..]
+            .iter()
+            .zip([true, true, false, true, false])
+        {
+            assert_eq!(frame.controls(0).unwrap().shoot, held);
+            assert_eq!(frame.controls(1).unwrap().next_weapon, held);
+        }
+        assert_eq!(replay.verify()?.hash, game.confirmed().1);
+        Ok(())
+    }
+
+    #[test]
+    fn deferred_presses_are_bounded_and_do_not_cross_input_ownership() -> Result<()> {
+        use crate::gfx::Rect;
+        use winit::event::WindowEvent;
+
+        let setup = two_players();
+        for boundary in ["active", "blur", "pause", "new_seats"] {
+            let mut controls = Controls::new(vec![2, 3], &setup.players)?;
+            let mut input = Input::default();
+            for _ in 0..10 {
+                for key in [KeyCode::KeyA, KeyCode::Numpad1] {
+                    input.key(key, true);
+                    input.key(key, false);
+                }
+            }
+            controls.latch(Some(&input));
+            input.reset();
+            let first = controls.frames(1).collect::<Vec<_>>();
+            assert!(first[0].inputs.shoot && first[1].inputs.next_weapon);
+            match boundary {
+                "blur" => {
+                    input.handle(&WindowEvent::Focused(false), Rect::default());
+                    input.handle(&WindowEvent::Focused(true), Rect::default());
+                }
+                "pause" => {
+                    controls.begin(Some(&input), true);
+                }
+                "new_seats" => controls = Controls::new(vec![3, 2], &setup.players)?,
+                _ => {}
+            }
+            controls.latch(Some(&input));
+            for tick in 2..=8 {
+                let sent = controls.frames(tick).collect::<Vec<_>>();
+                let pressed = boundary == "active" && tick == 3;
+                assert_eq!(sent[0].inputs.shoot, pressed, "{boundary}, {tick}");
+                assert_eq!(sent[1].inputs.next_weapon, pressed, "{boundary}, {tick}");
+                assert!(!sent[0].inputs.next_weapon && !sent[1].inputs.shoot);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn shared_touch_turn_and_weapon_actions_survive_a_split_frame() -> Result<()> {
         use crate::gfx::Rect;
         use crate::input::TouchMode;
@@ -1802,7 +1965,7 @@ mod tests {
             input.key(KeyCode::ArrowRight, true);
             input.key(key, true);
             peer.controls.latch(Some(&input));
-            for frame in peer.controls.frames(initial.tick + 1, Some(&input)) {
+            for frame in peer.controls.frames(initial.tick + 1) {
                 authority.submit(frame)?;
             }
         }
@@ -1842,13 +2005,13 @@ mod tests {
             input.touch(1, Cancelled, (703., 393.), viewport);
             input.touch(2, Ended, (592., 436.), viewport);
             controls.latch(Some(&input));
-            let frames: Vec<_> = controls.frames(1, Some(&input)).collect();
+            let frames: Vec<_> = controls.frames(1).collect();
             assert_eq!(frames[0].inputs.shoot, keyboard_shot);
             assert!(frames[0].inputs.next_weapon);
             assert!(frames[1].inputs.shoot && !frames[1].inputs.next_weapon);
             input.reset();
             controls.latch(Some(&input));
-            let next = controls.frames(2, Some(&input)).next().unwrap();
+            let next = controls.frames(2).next().unwrap();
             assert_eq!(next.inputs, FrameInputs::default());
         }
         Ok(())
@@ -1870,7 +2033,7 @@ mod tests {
         input.handle(&WindowEvent::Focused(true), Rect::default());
         input.key(KeyCode::Numpad0, true);
         controls.latch(Some(&input));
-        let frames: Vec<_> = controls.frames(1, Some(&input)).collect();
+        let frames: Vec<_> = controls.frames(1).collect();
         assert_eq!(frames[0].player, 1);
         assert_eq!(frames[0].inputs, FrameInputs::default());
         assert_eq!(frames[1].player, 3);
@@ -1889,7 +2052,7 @@ mod tests {
         input.reset();
         c.latch(Some(&input));
         for n in 1..=3 {
-            let frame = c.frames(n, Some(&input)).next().unwrap();
+            let frame = c.frames(n).next().unwrap();
             assert_eq!(frame.player, 1);
             assert_eq!(frame.inputs.shoot, n == 1);
         }
