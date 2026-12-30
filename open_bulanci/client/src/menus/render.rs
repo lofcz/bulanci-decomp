@@ -493,21 +493,23 @@ impl Menus {
                         Color::new(r, g, b, 255)
                     });
                     for (line, text) in text.lines().enumerate() {
-                        let baseline =
-                            (36 + y + line as i32 * face.line_height as i32) as f32 + face.baseline;
-                        p.fonts.draw_text(
+                        face.draw_cell_top(
                             p.canvas,
                             text,
-                            (231 + x) as f32,
-                            baseline,
-                            size,
+                            *x as f32,
+                            (y + line as i32 * face.line_height as i32) as f32,
                             color,
                             *spacing,
                         );
                     }
                 }
-                Item::Picture { x, y, id } => {
-                    p.resource(*id, 231 + x, 36 + y, 255);
+                Item::Movie(view) => {
+                    if let Some(texture) = p
+                        .retail
+                        .and_then(|assets| view.image(assets, self.movie.as_ref()))
+                    {
+                        p.image(&texture, view.x, view.y, 255);
+                    }
                 }
             }
         }

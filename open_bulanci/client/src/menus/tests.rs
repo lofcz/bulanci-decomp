@@ -322,7 +322,7 @@ fn history_settings_and_pause_restore_the_parent_screen() {
     assert_eq!(
         menu.history[1]
             .iter()
-            .filter(|item| matches!(item, history::Item::Picture { .. }))
+            .filter(|item| matches!(item, history::Item::Movie(_)))
             .count(),
         2
     );
@@ -513,8 +513,40 @@ fn render_menu_pages() -> anyhow::Result<()> {
     );
     menu.open("history");
     for i in 0..menu.history.len() {
-        menu.settings.history_page = i;
-        capture(&menu, &format!("history-{i}"))?;
+        if i > 0 {
+            press(&mut menu, KeyCode::ArrowRight);
+        }
+        let page = capture(&menu, &format!("history-{i}"))?;
+        if i == 0 {
+            continue;
+        }
+        let mut input = Input::default();
+        input.mouse = (320., 380.);
+        input.button(true);
+        menu.update(&input);
+        let Some(MovieEvent::Play(track)) = menu.update_movie(&input, Some(&retail), clock.get())
+        else {
+            panic!("History movie did not start");
+        };
+        assert!(track.samples.len() > track.channels as usize * track.rate as usize * 2);
+        input.reset();
+        input.button(false);
+        menu.update(&input);
+        assert!(menu
+            .update_movie(&input, Some(&retail), clock.get() + 2000)
+            .is_none());
+        let movie = capture(&menu, &format!("history-playing-{i}"))?;
+        assert!(
+            page.view(261, 302, 166, 153).to_image() != movie.view(261, 302, 166, 153).to_image()
+        );
+        input.reset();
+        input.button(true);
+        menu.update(&input);
+        assert!(matches!(
+            menu.update_movie(&input, Some(&retail), clock.get() + 2100),
+            Some(MovieEvent::Stop)
+        ));
+        assert!(capture(&menu, &format!("history-stopped-{i}"))? == page);
     }
     menu.open("help");
     capture(&menu, "help")?;

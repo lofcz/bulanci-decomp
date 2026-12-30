@@ -3,6 +3,7 @@ mod client_tests;
 mod history;
 mod layout;
 mod model;
+mod movie;
 mod render;
 #[cfg(test)]
 mod tests;
@@ -16,6 +17,7 @@ use crate::input::Input;
 use layout::{Control, Field, Target};
 use model::Lobby;
 pub use model::{LanGame, LocalPlayer, MatchSetup, MenuAction, Mode, Network, ScoreRow, Settings};
+pub use movie::{MovieAudio, MovieEvent};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
@@ -43,6 +45,7 @@ pub struct Menus {
     pages: Vec<Page>,
     saved: Option<Settings>,
     history: Vec<Vec<history::Item>>,
+    movie: Option<movie::Playback>,
     scores: Vec<ScoreRow>,
     new_record: bool,
     actor_tracks: [usize; 4],
@@ -92,6 +95,7 @@ impl Menus {
             pages: Vec::new(),
             saved: None,
             history: Vec::new(),
+            movie: None,
             scores: Vec::new(),
             new_record: false,
             actor_tracks: [0; 4],

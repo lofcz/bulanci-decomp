@@ -7,7 +7,7 @@ use crate::options::Options;
 use crate::settings::SettingsStore;
 use crate::state::AppPhase;
 use anyhow::Result;
-use image::RgbaImage;
+use image::{GenericImageView, RgbaImage};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Mutex;
@@ -106,6 +106,38 @@ impl Client {
         assert!(self.app.game.session.is_none());
         Ok(())
     }
+
+    fn watch_history_page(&mut self, page: usize) -> Result<()> {
+        self.key(KeyCode::ArrowRight)?;
+        assert_eq!(self.app.menus.settings.history_page, page);
+        assert!(self.app.menus.movie.is_none());
+        let capture = |client: &mut Client, name: &str| -> Result<_> {
+            client.input.mouse = (195., 510.);
+            client.frame(2000)?;
+            let frame = client.capture(&format!("history-{page}-{name}"))?;
+            Ok((
+                frame.view(581, 126, 166, 153).to_image(),
+                frame.view(261, 302, 166, 153).to_image(),
+            ))
+        };
+        let posters = capture(self, "posters")?;
+        self.click(635, 165)?;
+        let right = capture(self, "right")?;
+        assert!(right.0 != posters.0 && right.1 == posters.1);
+        self.click(320, 379)?;
+        let left = capture(self, "left")?;
+        assert!(left.0 == posters.0 && left.1 != posters.1);
+        self.click(320, 379)?;
+        assert!(self.app.menus.movie.is_none());
+        assert!(capture(self, "stopped")? == posters);
+        self.click(320, 379)?;
+        self.frame(20000)?;
+        assert!(self.app.menus.movie.is_none());
+        assert!(capture(self, "finished")? == posters);
+        self.click(635, 165)?;
+        assert!(self.app.menus.movie.is_some());
+        Ok(())
+    }
 }
 
 #[test]
@@ -160,9 +192,10 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     client.app.night = Some(false);
     let daylight = client.capture("history-day")?;
     assert_eq!(daylight[(690, 50)], main[(690, 50)]);
-    client.key(End)?;
-    assert!(history != client.capture("history-end")?);
+    client.watch_history_page(1)?;
+    client.watch_history_page(2)?;
     client.key(Escape)?;
+    assert!(client.app.menus.movie.is_none());
     client.click(402, 528)?;
     assert_eq!(client.app.menus.page(), Some(Page::Settings));
     client.capture("settings")?;
