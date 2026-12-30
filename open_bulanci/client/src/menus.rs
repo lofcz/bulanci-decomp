@@ -299,6 +299,8 @@ impl Menus {
             self.filter_levels();
         }
         self.pages.clear();
+        self.games.clear();
+        self.lan_selected = None;
         self.hovered = None;
         self.last_tick = None;
         self.parent_focus.clear();
@@ -526,14 +528,14 @@ impl Menus {
         if self.games == games {
             return;
         }
-        let previous = self.lan_selected;
+        let previous = self.selected_server().map(|row| self.games[row].instance);
         self.games = games;
         self.lan_selected = match previous {
-            Some(address) => self.games.iter().find(|game| game.address == address),
+            Some(instance) => self.games.iter().find(|game| game.instance == instance),
             None => self.games.first(),
         }
         .map(|game| game.address);
-        if self.lan_selected != previous && self.press == Some(Target::Start) {
+        if self.lan_selected.is_none() && self.press == Some(Target::Start) {
             self.press = None;
         }
         self.game_top = self.game_top.min(self.server_list().bottom());
@@ -545,6 +547,15 @@ impl Menus {
     fn selected_server(&self) -> Option<usize> {
         let address = self.lan_selected?;
         self.games.iter().position(|game| game.address == address)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn lan_session(
+        &self,
+        address: std::net::SocketAddr,
+    ) -> Option<bulanci_core::transport::Token> {
+        let game = &self.games[self.selected_server()?];
+        (game.address == address).then_some(game.instance)
     }
 
     fn accept_lan(&mut self) {

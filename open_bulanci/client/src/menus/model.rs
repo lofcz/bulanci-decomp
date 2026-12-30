@@ -384,6 +384,7 @@ pub struct MatchSetup {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LanGame {
+    pub instance: bulanci_core::transport::Token,
     pub address: SocketAddr,
     pub name: String,
     pub players: u8,

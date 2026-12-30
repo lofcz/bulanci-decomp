@@ -156,6 +156,7 @@ struct Registration {
 pub struct GameHost {
     socket: UdpSocket,
     instance: Token,
+    advertisement: u64,
     name: String,
     config: MatchConfig,
     source: Option<LevelSource>,
@@ -218,6 +219,7 @@ impl GameHost {
         Ok(Self {
             socket,
             instance: random_token()?,
+            advertisement: 0,
             name: name.into(),
             config,
             source: source.filter(|level| !level.is_stock()),
@@ -908,15 +910,20 @@ impl GameHost {
             }
             Message::Accept {
                 challenge,
+                instance,
                 players,
                 expected,
             } if challenge == pending.challenge => {
                 let admission = self.pending.remove(&ticket).unwrap();
-                if expected.is_some_and(|config| !self.config.compatible(&config)) {
-                    let (to, packet) = admission.link.packet(
-                        now,
-                        Message::Closed("Selected map differs from the host".into()),
-                    );
+                let rejection = if instance.is_some_and(|id| id != self.instance) {
+                    Some("Selected LAN game is no longer available")
+                } else if expected.is_some_and(|config| !self.config.compatible(&config)) {
+                    Some("Selected map differs from the host")
+                } else {
+                    None
+                };
+                if let Some(reason) = rejection {
+                    let (to, packet) = admission.link.packet(now, Message::Closed(reason.into()));
                     return send(&self.socket, to, &packet);
                 }
                 self.admit(admission.link, players, Some(challenge), now)?;
@@ -938,7 +945,8 @@ impl GameHost {
                     },
                 )?;
             }
-            Packet::Discover { query } if self.authority.is_none() && self.public_lobby() => {
+            Packet::Discover { query } if self.public_lobby() => {
+                self.advertisement += 1;
                 let roster = self.roster();
                 let name = roster
                     .first()
@@ -950,6 +958,8 @@ impl GameHost {
                     &Packet::Advertise {
                         query,
                         instance: self.instance,
+                        sequence: self.advertisement,
+                        accepting: self.authority.is_none(),
                         name: name.clone(),
                         roster,
                         config: self.config.clone(),

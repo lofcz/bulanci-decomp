@@ -404,6 +404,8 @@ impl ClientApp {
                 #[cfg(not(target_arch = "wasm32"))]
                 let mut client = if brokered {
                     NetworkClient::broker_join_local(addr, &setup.room, &names)?
+                } else if let Some(instance) = self.menus.lan_session(addr) {
+                    NetworkClient::join_lan_session(addr, instance, &names)?
                 } else {
                     NetworkClient::join_local(addr, &names)?
                 };
@@ -618,6 +620,7 @@ impl ClientApp {
                     .poll()?
                     .into_iter()
                     .map(|g| menus::LanGame {
+                        instance: g.instance,
                         address: g.addr,
                         name: g.name,
                         players: g.players,

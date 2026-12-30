@@ -810,6 +810,7 @@ fn crossplay(relayed: bool) {
                 Message::Challenge(challenge) => socket
                     .send(packet(Message::Accept {
                         challenge,
+                        instance: None,
                         players: vec![LocalPlayer::new("Browser")],
                         expected: None,
                     }))

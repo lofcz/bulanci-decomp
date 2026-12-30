@@ -59,6 +59,7 @@ pub enum NetworkEvent {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LanGame {
+    pub instance: Token,
     pub addr: SocketAddr,
     pub name: String,
     pub players: u8,
@@ -138,12 +139,20 @@ impl Latency {
 pub struct LanBrowser;
 
 #[cfg(not(target_arch = "wasm32"))]
+struct LanListing {
+    queried: Instant,
+    sequence: u64,
+    accepting: bool,
+    game: LanGame,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub struct LanBrowser {
     socket: UdpSocket,
     destinations: Vec<SocketAddr>,
-    query: Option<Token>,
+    queries: VecDeque<(Token, Instant)>,
     next_query: Instant,
-    games: BTreeMap<Token, (Instant, LanGame)>,
+    games: BTreeMap<Token, LanListing>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -233,7 +242,7 @@ impl LanBrowser {
         Ok(Self {
             socket,
             destinations,
-            query: None,
+            queries: VecDeque::new(),
             next_query: Instant::now(),
             games: BTreeMap::new(),
         })
@@ -241,7 +250,13 @@ impl LanBrowser {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn poll(&mut self) -> io::Result<Vec<LanGame>> {
+        const REFRESH: Duration = Duration::from_secs(1);
+        const EXPIRY: Duration = Duration::from_secs(3);
         let now = Instant::now();
+        self.queries
+            .retain(|(_, sent)| now.duration_since(*sent) < EXPIRY);
+        self.games
+            .retain(|_, entry| now.duration_since(entry.queried) < EXPIRY);
         let mut bytes = [0; DATAGRAM_LIMIT + 1];
         for _ in 0..64 {
             let Some((n, addr)) = receive(&self.socket, &mut bytes)? else {
@@ -250,13 +265,29 @@ impl LanBrowser {
             if let Some(Packet::Advertise {
                 query,
                 instance,
+                sequence,
+                accepting,
                 name,
                 roster,
                 config,
             }) = Packet::decode(&bytes[..n])
             {
-                if Some(query) == self.query
-                    && valid_text(&name, MAX_NAME)
+                let Some(&(_, queried)) = self.queries.iter().find(|(id, _)| *id == query) else {
+                    continue;
+                };
+                if self
+                    .games
+                    .get(&instance)
+                    .is_some_and(|entry| entry.queried > queried || entry.sequence >= sequence)
+                    || self.games.values().any(|entry| {
+                        entry.game.addr == addr
+                            && entry.game.instance != instance
+                            && entry.queried >= queried
+                    })
+                {
+                    continue;
+                }
+                if valid_text(&name, MAX_NAME)
                     && roster.len() <= config.capacity as usize
                     && roster
                         .iter()
@@ -265,11 +296,8 @@ impl LanBrowser {
                     && config.networked
                     && config.validate().is_ok()
                 {
-                    if roster.len() == config.capacity as usize {
-                        self.games.remove(&instance);
-                        continue;
-                    }
                     let game = LanGame {
+                        instance,
                         addr,
                         name,
                         players: roster.len() as u8,
@@ -278,14 +306,23 @@ impl LanBrowser {
                         config,
                         roster,
                     };
-                    self.games.insert(instance, (now, game));
+                    self.games.retain(|_, entry| entry.game.addr != addr);
+                    self.games.insert(
+                        instance,
+                        LanListing {
+                            queried,
+                            sequence,
+                            accepting: accepting && game.players < game.capacity,
+                            game,
+                        },
+                    );
                 }
             }
         }
         if now >= self.next_query {
             let query = random_token()?;
-            self.query = Some(query);
-            self.next_query = now + Duration::from_secs(1);
+            self.queries.push_back((query, now));
+            self.next_query = now + REFRESH;
             for &addr in &self.destinations {
                 match send(&self.socket, addr, &Packet::Discover { query }) {
                     Err(e)
@@ -297,9 +334,12 @@ impl LanBrowser {
                 }
             }
         }
-        self.games
-            .retain(|_, (seen, _)| now.duration_since(*seen) < Duration::from_secs(3));
-        Ok(self.games.values().map(|(_, game)| game.clone()).collect())
+        Ok(self
+            .games
+            .values()
+            .filter(|entry| entry.accepting)
+            .map(|entry| entry.game.clone())
+            .collect())
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -377,6 +417,7 @@ pub struct NetworkClient {
     roster: Vec<LocalPlayer>,
     config: Option<MatchConfig>,
     expected: Option<MatchConfig>,
+    expected_session: Option<Token>,
     admission: Option<Token>,
     recovering: bool,
     #[cfg(target_arch = "wasm32")]
@@ -433,6 +474,7 @@ impl NetworkClient {
             roster: Vec::new(),
             config: None,
             expected: None,
+            expected_session: None,
             admission: None,
             recovering: false,
             #[cfg(target_arch = "wasm32")]
@@ -480,6 +522,17 @@ impl NetworkClient {
 
     pub fn join_local(server: SocketAddr, locals: &[LocalPlayer]) -> io::Result<Self> {
         Self::connect(connect_socket(server)?, server, locals, None, false)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn join_lan_session(
+        server: SocketAddr,
+        instance: Token,
+        locals: &[LocalPlayer],
+    ) -> io::Result<Self> {
+        let mut client = Self::join_local(server, locals)?;
+        client.expected_session = Some(instance);
+        Ok(client)
     }
 
     pub fn host(bind: SocketAddr, name: &str, config: MatchConfig) -> io::Result<Self> {
@@ -1434,6 +1487,7 @@ impl NetworkClient {
                 self.admission = Some(challenge);
                 self.send(Message::Accept {
                     challenge,
+                    instance: self.expected_session,
                     players: self.profiles.clone(),
                     expected: self.expected.clone(),
                 })?;

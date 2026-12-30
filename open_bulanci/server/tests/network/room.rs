@@ -11,6 +11,136 @@ fn renamed(name: &str, color: u8) -> LocalPlayer {
 }
 
 #[test]
+fn lan_discovery_accepts_a_late_second_host_but_rejects_a_reused_session_address() {
+    let mut slow =
+        Player::new(NetworkClient::host(local(), "Twin", MatchConfig::default()).unwrap());
+    let mut fast =
+        Player::new(NetworkClient::host(local(), "Twin", MatchConfig::default()).unwrap());
+    let fast_addr = fast.client.local_addr().unwrap();
+    let mut proxy = PacketProxy::new(slow.client.local_addr().unwrap());
+    let mut browser = LanBrowser::with_destinations(vec![proxy.addr(), fast_addr]).unwrap();
+    let mut delayed = None;
+    let mut probes = 0;
+    let mut selected = None;
+    wait(|| {
+        slow.poll();
+        fast.poll();
+        proxy.forward(|packet| match packet {
+            Packet::Discover { .. } => {
+                probes += 1;
+                probes == 1
+            }
+            Packet::Advertise { .. } => {
+                delayed = Some(packet.clone());
+                false
+            }
+            _ => true,
+        });
+        let games = browser.poll().unwrap();
+        selected = games.iter().find(|game| game.addr == fast_addr).cloned();
+        probes >= 2 && delayed.is_some() && selected.is_some()
+    });
+    send(&proxy.socket, proxy.other.unwrap(), &delayed.unwrap()).unwrap();
+    let games = browser.poll().unwrap();
+    assert_eq!(games.len(), 2);
+    assert_ne!(games[0].instance, games[1].instance);
+    let selected = selected.unwrap();
+    fast.client.disconnect();
+    let mut replacement =
+        Player::new(NetworkClient::host(fast_addr, "Twin", MatchConfig::default()).unwrap());
+    let join = |instance| {
+        Player::new(
+            NetworkClient::join_lan_session(fast_addr, instance, &[LocalPlayer::new("Guest")])
+                .unwrap(),
+        )
+    };
+    let mut stale = join(selected.instance);
+    wait(|| {
+        replacement.poll();
+        stale.poll();
+        stale.closed.is_some()
+    });
+    assert!(stale.closed.unwrap().contains("no longer available"));
+    assert_eq!(replacement.client.roster().len(), 1);
+    let mut current = None;
+    wait(|| {
+        replacement.poll();
+        slow.poll();
+        proxy.forward(|_| true);
+        let games = browser.poll().unwrap();
+        let mut at_addr = games.iter().filter(|game| game.addr == fast_addr);
+        current = at_addr.next().map(|game| game.instance);
+        assert!(at_addr.next().is_none());
+        current.is_some_and(|id| id != selected.instance)
+    });
+    let mut guest = join(current.unwrap());
+    wait(|| {
+        replacement.poll();
+        guest.poll();
+        replacement.tick().min(guest.tick()) > 0
+    });
+    assert_eq!(guest.client.local_slots(), [1]);
+    assert_eq!(guest.initial, replacement.initial);
+}
+
+#[test]
+fn lan_discovery_rejects_reordered_replies_during_play_and_after_a_seat_leaves() {
+    let mut host =
+        Player::new(NetworkClient::host(local(), "Host", MatchConfig::default()).unwrap());
+    let addr = host.client.local_addr().unwrap();
+    let mut proxy = PacketProxy::new(addr);
+    let mut browser = LanBrowser::with_destinations(vec![proxy.addr()]).unwrap();
+    let mut query = None;
+    let mut open = None;
+    wait(|| {
+        host.poll();
+        proxy.forward(|packet| {
+            match packet {
+                Packet::Discover { .. } => query = Some(packet.clone()),
+                Packet::Advertise { .. } => open = Some(packet.clone()),
+                _ => {}
+            }
+            true
+        });
+        browser.poll().unwrap().len() == 1
+    });
+    let query = query.unwrap();
+    let open = open.unwrap();
+    let mut guest = Player::new(NetworkClient::join(addr, "Guest").unwrap());
+    wait(|| {
+        host.poll();
+        guest.poll();
+        host.tick().min(guest.tick()) > 0
+    });
+    for leave in [false, true] {
+        if leave {
+            guest.client.disconnect();
+            wait(|| {
+                host.poll();
+                host.phase() == Phase::Ended
+            });
+        }
+        send(&proxy.socket, addr, &query).unwrap();
+        host.poll();
+        let mut seen = false;
+        proxy.forward(|packet| {
+            if let Packet::Advertise {
+                accepting, roster, ..
+            } = packet
+            {
+                assert!(!*accepting);
+                assert_eq!(roster.len(), if leave { 1 } else { 2 });
+                seen = true;
+            }
+            true
+        });
+        assert!(seen);
+        send(&proxy.socket, proxy.other.unwrap(), &open).unwrap();
+        assert!(browser.poll().unwrap().is_empty());
+    }
+}
+
+#[test]
 fn lan_discovery_tracks_host_renames_full_rooms_and_reopened_seats() {
     let mut host =
         Player::new(NetworkClient::host(local(), "Ada", MatchConfig::default()).unwrap());

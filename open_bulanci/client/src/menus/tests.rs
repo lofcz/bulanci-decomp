@@ -825,6 +825,7 @@ fn disappearing_lan_scrollbar_releases_capture_without_joining() {
     menu.open("setup/join/4/1/lan");
     press(&mut menu, KeyCode::Enter);
     let game = |port| LanGame {
+        instance: (port as u128).to_be_bytes(),
         address: ([192, 168, 0, 9], port).into(),
         name: "Aréna".into(),
         players: 2,
@@ -1108,11 +1109,50 @@ fn lan_addresses_validate_before_setup_and_dismiss_without_saving() {
 }
 
 #[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn lan_selection_follows_the_session_and_cancels_connect_when_its_address_is_reused() {
+    let mut menu = menus();
+    menu.open("setup/join/4/1/lan");
+    press(&mut menu, KeyCode::Enter);
+    let game = |id, port| LanGame {
+        instance: [id; 16],
+        address: ([192, 168, 0, 9], port).into(),
+        name: "Aréna".into(),
+        players: 2,
+        capacity: 4,
+    };
+    menu.set_lan_games(vec![game(1, 3400), game(2, 4500)]);
+    press(&mut menu, KeyCode::ArrowDown);
+    menu.set_lan_games(vec![game(3, 4500), game(2, 3500), game(1, 3400)]);
+    assert_eq!(menu.lan_selected, Some(game(2, 3500).address));
+    let mut input = Input::default();
+    input.mouse = (416., 390.);
+    input.button(true);
+    menu.update(&input);
+    let replacement = game(4, 3500);
+    menu.set_lan_games(vec![game(1, 3400), replacement.clone(), game(3, 4500)]);
+    input.reset();
+    input.button(false);
+    assert!(menu.update(&input).is_none());
+    assert!(menu.browsing_lan());
+    assert!(!menu.enabled(Target::Start));
+    click(&mut menu, 335, 252);
+    press(&mut menu, KeyCode::Enter);
+    assert_eq!(
+        menu.lan_session(replacement.address),
+        Some(replacement.instance)
+    );
+    menu.connect(replacement.address.to_string());
+    assert_eq!(menu.lan_session(replacement.address), None);
+}
+
+#[test]
 fn a_departed_server_cannot_be_joined_by_releasing_the_connect_button() {
     let mut menu = menus();
     menu.open("setup/join/4/1/lan");
     press(&mut menu, KeyCode::Enter);
     let game = |port| LanGame {
+        instance: (port as u128).to_be_bytes(),
         address: ([192, 168, 0, 9], port).into(),
         name: "Aréna".into(),
         players: 2,
@@ -1149,6 +1189,7 @@ fn discovery_selection_is_stable_and_internet_requires_a_room() {
     assert!(menu.browsing_lan());
     assert!(!menu.enabled(Target::Start));
     let game = |port| LanGame {
+        instance: (port as u128).to_be_bytes(),
         address: ([192, 168, 0, 9], port).into(),
         name: "Aréna".into(),
         players: 2,

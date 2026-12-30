@@ -139,6 +139,8 @@ pub enum Packet {
     Advertise {
         query: Token,
         instance: Token,
+        sequence: u64,
+        accepting: bool,
         name: String,
         roster: Vec<LocalPlayer>,
         config: MatchConfig,
@@ -218,6 +220,7 @@ pub enum Message {
     Challenge(Token),
     Accept {
         challenge: Token,
+        instance: Option<Token>,
         players: Vec<LocalPlayer>,
         expected: Option<MatchConfig>,
     },

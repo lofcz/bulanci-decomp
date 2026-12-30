@@ -457,6 +457,7 @@ fn native_lan_prompt_accepts_typing_and_opens_discovery_while_empty() -> Result<
     assert!(client.app.menus.browsing_lan());
     let empty = client.capture("lan-discovery")?;
     client.app.menus.set_lan_games(vec![super::LanGame {
+        instance: [1; 16],
         address: ([127, 0, 0, 1], 4000).into(),
         name: "Aréna".into(),
         players: 2,
