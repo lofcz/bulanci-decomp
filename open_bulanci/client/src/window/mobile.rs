@@ -1,0 +1,149 @@
+use super::{Player, Renderer};
+use crate::android::{Keyboard, Window};
+use crate::gfx::Rect;
+use crate::input::android::Controls;
+use crate::options::Options;
+use anyhow::{Context, Result};
+use std::sync::Arc;
+use std::time::Duration;
+use web_time::Instant;
+use winit::event::WindowEvent;
+use winit::platform::android::activity::{AndroidApp, InputStatus, MainEvent, PollEvent};
+
+struct Game {
+    player: Player,
+    screen: Option<(Arc<Window>, Renderer)>,
+    resumed: bool,
+    controls: Controls,
+    keyboard: Keyboard,
+    editing: bool,
+}
+
+impl Game {
+    fn viewport(&self) -> Option<Rect> {
+        let size = self.screen.as_ref()?.0.inner_size();
+        (size.width > 0 && size.height > 0).then(|| Rect::viewport(size.width, size.height))
+    }
+
+    fn set_focus(&mut self, focused: bool) -> Result<()> {
+        self.player.input.handle(
+            &WindowEvent::Focused(focused),
+            self.viewport().unwrap_or_default(),
+        );
+        self.player.app.focused = focused;
+        if let Some(audio) = &self.player.app.audio {
+            audio.set_focused(focused);
+        }
+        if !focused {
+            self.controls = Controls::default();
+            self.player.input.cancel_all();
+            if !self.player.app.direct {
+                self.player.app.open_pause()?;
+            }
+        }
+        Ok(())
+    }
+
+    fn event(&mut self, app: &AndroidApp, event: MainEvent<'_>) -> Result<bool> {
+        match event {
+            MainEvent::InitWindow { .. } => {
+                let window = Arc::new(Window(app.native_window().context("missing game window")?));
+                let depth = self.player.options.color_depth;
+                let renderer = futures_lite::future::block_on(Renderer::with_color_depth(
+                    Some(window.clone()),
+                    depth,
+                ))?;
+                self.screen = Some((window, renderer));
+                if self.player.frames == 0 {
+                    self.player.start = Instant::now();
+                }
+            }
+            MainEvent::TerminateWindow { .. } => {
+                self.screen = None;
+                self.player.input.cancel_all();
+                self.controls = Controls::default();
+            }
+            MainEvent::GainedFocus => self.set_focus(true)?,
+            MainEvent::LostFocus => self.set_focus(false)?,
+            MainEvent::Resume { .. } => self.resumed = true,
+            MainEvent::Pause => {
+                self.resumed = false;
+                self.set_focus(false)?;
+            }
+            MainEvent::WindowResized { .. } | MainEvent::ConfigChanged { .. } => {
+                if let Some(viewport) = self.viewport() {
+                    self.player.input.remap(viewport);
+                }
+            }
+            MainEvent::InputAvailable => {
+                let viewport = self
+                    .viewport()
+                    .filter(|_| self.resumed && self.player.input.focused());
+                let mut inputs = app.input_events_iter()?;
+                while inputs.next(|event| {
+                    let Some(viewport) = viewport else {
+                        return InputStatus::Unhandled;
+                    };
+                    self.controls
+                        .handle(app, &mut self.player.input, viewport, event)
+                }) {}
+            }
+            MainEvent::Destroy => return Ok(true),
+            _ => {}
+        }
+        Ok(false)
+    }
+
+    fn draw(&mut self, app: &AndroidApp) -> Result<bool> {
+        let Some((_, renderer)) = &mut self.screen else {
+            return Ok(false);
+        };
+        let tapped = self.player.input.tapped_field();
+        if self.player.frame(Some(renderer))? {
+            return Ok(true);
+        }
+        let editing = self.player.app.menus.text_input_mode().is_some();
+        if self.editing && !editing && !self.player.app.menus.active() {
+            self.player.input.release_keys();
+        }
+        self.editing = editing;
+        self.keyboard.update(
+            app,
+            &mut self.player.app.menus,
+            tapped,
+            &mut self.player.input,
+        )?;
+        Ok(false)
+    }
+
+    fn play(&mut self, app: &AndroidApp) -> Result<()> {
+        loop {
+            let redraw = self.resumed && self.viewport().is_some();
+            let mut exiting = Ok(false);
+            app.poll_events(redraw.then_some(Duration::ZERO), |event| {
+                if let PollEvent::Main(event) = event {
+                    exiting = self.event(app, event);
+                }
+            });
+            if exiting? || (self.resumed && self.viewport().is_some() && self.draw(app)?) {
+                return Ok(());
+            }
+        }
+    }
+}
+
+pub(crate) fn run(app: AndroidApp, options: Options) -> Result<()> {
+    let mut game = Game {
+        player: Player::new(options)?,
+        screen: None,
+        resumed: false,
+        controls: Controls::default(),
+        keyboard: Keyboard::default(),
+        editing: false,
+    };
+    let result = game.play(&app);
+    let stopped = game
+        .player
+        .stop(game.screen.as_ref().map(|(_, renderer)| renderer));
+    result.and(stopped)
+}

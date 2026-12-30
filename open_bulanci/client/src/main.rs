@@ -1,12 +1,13 @@
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 use anyhow::Result;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 use bulanci_client::options;
+#[cfg(not(target_os = "android"))]
 use bulanci_client::{options::Options, window};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 use bulanci_core::replay::Replay;
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 fn main() -> Result<()> {
     let options = Options::parse(std::env::args().skip(1))?;
     if options.help {
@@ -35,7 +36,7 @@ fn main() -> Result<()> {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", target_os = "android"))]
 fn main() {}
 
 #[cfg(target_arch = "wasm32")]

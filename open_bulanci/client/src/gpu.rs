@@ -1,8 +1,11 @@
+#[cfg(target_os = "android")]
+use crate::android::Window;
 use crate::gfx::{Canvas, Coverage, Image, Quad, Rect, Texture, HEIGHT, WIDTH};
 use anyhow::{bail, Context, Result};
 use std::collections::{hash_map::Entry, HashMap};
 use std::sync::{Arc, Weak};
 use wgpu::{self as gpu, util::DeviceExt};
+#[cfg(not(target_os = "android"))]
 use winit::window::Window;
 
 const FORMAT: gpu::TextureFormat = gpu::TextureFormat::Rgba8Unorm;

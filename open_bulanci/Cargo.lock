@@ -374,6 +374,7 @@ dependencies = [
  "jni 0.21.1",
  "js-sys",
  "mlua",
+ "ndk 0.9.0",
  "notify",
  "postcard",
  "rmp-serde",

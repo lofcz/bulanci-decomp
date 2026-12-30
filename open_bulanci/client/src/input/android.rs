@@ -1,0 +1,247 @@
+use super::Input;
+use crate::gfx::Rect;
+use winit::event::TouchPhase;
+use winit::keyboard::KeyCode;
+use winit::platform::android::activity::{
+    input::{
+        Axis, InputEvent, KeyAction, KeyEvent, KeyMapChar, Keycode, MotionAction, MotionEvent,
+        Source,
+    },
+    AndroidApp, InputStatus,
+};
+
+#[derive(Default)]
+pub(crate) struct Controls {
+    accent: Option<char>,
+    left: bool,
+    right: bool,
+}
+
+impl Controls {
+    pub fn handle(
+        &mut self,
+        app: &AndroidApp,
+        input: &mut Input,
+        viewport: Rect,
+        event: &InputEvent<'_>,
+    ) -> InputStatus {
+        match event {
+            InputEvent::MotionEvent(motion) if motion.source() == Source::Mouse => {
+                self.mouse(input, viewport, motion)
+            }
+            InputEvent::MotionEvent(motion) => {
+                let phase = match motion.action() {
+                    MotionAction::Down | MotionAction::PointerDown => TouchPhase::Started,
+                    MotionAction::Up | MotionAction::PointerUp => TouchPhase::Ended,
+                    MotionAction::Move => TouchPhase::Moved,
+                    MotionAction::Cancel => TouchPhase::Cancelled,
+                    _ => return InputStatus::Unhandled,
+                };
+                for pointer in motion.pointers() {
+                    if matches!(phase, TouchPhase::Moved | TouchPhase::Cancelled)
+                        || pointer.pointer_index() == motion.pointer_index()
+                    {
+                        input.touch(
+                            pointer.pointer_id() as u64,
+                            phase,
+                            (pointer.x(), pointer.y()),
+                            viewport,
+                        );
+                    }
+                }
+            }
+            InputEvent::KeyEvent(key) => {
+                let pressed = match key.action() {
+                    KeyAction::Down => true,
+                    KeyAction::Up => false,
+                    _ => return InputStatus::Unhandled,
+                };
+                let code = physical_key(key.key_code());
+                let text = if pressed {
+                    self.character(app, key)
+                } else {
+                    None
+                };
+                if code.is_none() && text.is_none() {
+                    return InputStatus::Unhandled;
+                }
+                let mut utf8 = [0; 4];
+                input.keyboard_event(
+                    code,
+                    pressed,
+                    false,
+                    key.repeat_count() > 0,
+                    text.map(|c| &*c.encode_utf8(&mut utf8)),
+                );
+            }
+            _ => return InputStatus::Unhandled,
+        }
+        InputStatus::Handled
+    }
+
+    fn character(&mut self, app: &AndroidApp, key: &KeyEvent<'_>) -> Option<char> {
+        if key.device_id() == 0 {
+            return None;
+        }
+        let map = app.device_key_character_map(key.device_id()).ok()?;
+        match map.get(key.key_code(), key.meta_state()).ok()? {
+            KeyMapChar::Unicode(ch) => Some(
+                self.accent
+                    .take()
+                    .and_then(|accent| map.get_dead_char(accent, ch).ok().flatten())
+                    .unwrap_or(ch),
+            ),
+            KeyMapChar::CombiningAccent(accent) => {
+                self.accent = Some(accent);
+                None
+            }
+            _ => None,
+        }
+    }
+
+    fn mouse(&mut self, input: &mut Input, viewport: Rect, event: &MotionEvent<'_>) {
+        if input.touch.owns_pointer() {
+            return;
+        }
+        if event.action() == MotionAction::Cancel {
+            input.cancel_pointer();
+            self.left = false;
+            self.right = false;
+            return;
+        }
+        if event.action() == MotionAction::HoverExit {
+            input.inside = false;
+            return;
+        }
+        if let Some(pointer) = event.pointers().next() {
+            input.pointer = Some((pointer.x(), pointer.y()));
+            input.inside = true;
+            input.pointer_moved = true;
+            input.remap(viewport);
+            if event.action() == MotionAction::Scroll {
+                input.wheel += pointer.axis_value(Axis::Vscroll);
+            }
+        }
+        let buttons = event.button_state();
+        let left = buttons.primary();
+        let right = buttons.secondary();
+        if self.left != left {
+            input.touch.physical_input();
+            input.button(left);
+            self.left = left;
+        }
+        if right && !self.right {
+            input.touch.physical_input();
+            input.right_pressed_at = Some(input.mouse);
+        }
+        self.right = right;
+    }
+}
+
+fn physical_key(key: Keycode) -> Option<KeyCode> {
+    Some(match key {
+        Keycode::Back | Keycode::Escape => KeyCode::Escape,
+        Keycode::DpadUp => KeyCode::ArrowUp,
+        Keycode::DpadDown => KeyCode::ArrowDown,
+        Keycode::DpadLeft => KeyCode::ArrowLeft,
+        Keycode::DpadRight => KeyCode::ArrowRight,
+        Keycode::DpadCenter | Keycode::Enter => KeyCode::Enter,
+        Keycode::Del => KeyCode::Backspace,
+        Keycode::ForwardDel => KeyCode::Delete,
+        Keycode::Equals => KeyCode::Equal,
+        Keycode::Grave => KeyCode::Backquote,
+        Keycode::Apostrophe => KeyCode::Quote,
+        Keycode::LeftBracket => KeyCode::BracketLeft,
+        Keycode::RightBracket => KeyCode::BracketRight,
+        Keycode::CtrlLeft => KeyCode::ControlLeft,
+        Keycode::CtrlRight => KeyCode::ControlRight,
+        Keycode::MoveHome => KeyCode::Home,
+        Keycode::MoveEnd => KeyCode::End,
+        Keycode::Break => KeyCode::Pause,
+        Keycode::NumpadDot => KeyCode::NumpadDecimal,
+        Keycode::NumpadEquals => KeyCode::NumpadEqual,
+        Keycode::AltLeft => KeyCode::AltLeft,
+        Keycode::AltRight => KeyCode::AltRight,
+        Keycode::CapsLock => KeyCode::CapsLock,
+        Keycode::ShiftLeft => KeyCode::ShiftLeft,
+        Keycode::ShiftRight => KeyCode::ShiftRight,
+        Keycode::NumLock => KeyCode::NumLock,
+        Keycode::ScrollLock => KeyCode::ScrollLock,
+        Keycode::Tab => KeyCode::Tab,
+        Keycode::Space => KeyCode::Space,
+        Keycode::PageUp => KeyCode::PageUp,
+        Keycode::PageDown => KeyCode::PageDown,
+        Keycode::Insert => KeyCode::Insert,
+        Keycode::Minus => KeyCode::Minus,
+        Keycode::Slash => KeyCode::Slash,
+        Keycode::Semicolon => KeyCode::Semicolon,
+        Keycode::Backslash => KeyCode::Backslash,
+        Keycode::Comma => KeyCode::Comma,
+        Keycode::Period => KeyCode::Period,
+        Keycode::NumpadDivide => KeyCode::NumpadDivide,
+        Keycode::NumpadMultiply => KeyCode::NumpadMultiply,
+        Keycode::NumpadSubtract => KeyCode::NumpadSubtract,
+        Keycode::NumpadAdd => KeyCode::NumpadAdd,
+        Keycode::NumpadComma => KeyCode::NumpadComma,
+        Keycode::NumpadEnter => KeyCode::NumpadEnter,
+        Keycode::F1 => KeyCode::F1,
+        Keycode::F2 => KeyCode::F2,
+        Keycode::F3 => KeyCode::F3,
+        Keycode::F4 => KeyCode::F4,
+        Keycode::F5 => KeyCode::F5,
+        Keycode::F6 => KeyCode::F6,
+        Keycode::F7 => KeyCode::F7,
+        Keycode::F8 => KeyCode::F8,
+        Keycode::F9 => KeyCode::F9,
+        Keycode::F10 => KeyCode::F10,
+        Keycode::F11 => KeyCode::F11,
+        Keycode::F12 => KeyCode::F12,
+        Keycode::Keycode0 => KeyCode::Digit0,
+        Keycode::Numpad0 => KeyCode::Numpad0,
+        Keycode::Keycode1 => KeyCode::Digit1,
+        Keycode::Numpad1 => KeyCode::Numpad1,
+        Keycode::Keycode2 => KeyCode::Digit2,
+        Keycode::Numpad2 => KeyCode::Numpad2,
+        Keycode::Keycode3 => KeyCode::Digit3,
+        Keycode::Numpad3 => KeyCode::Numpad3,
+        Keycode::Keycode4 => KeyCode::Digit4,
+        Keycode::Numpad4 => KeyCode::Numpad4,
+        Keycode::Keycode5 => KeyCode::Digit5,
+        Keycode::Numpad5 => KeyCode::Numpad5,
+        Keycode::Keycode6 => KeyCode::Digit6,
+        Keycode::Numpad6 => KeyCode::Numpad6,
+        Keycode::Keycode7 => KeyCode::Digit7,
+        Keycode::Numpad7 => KeyCode::Numpad7,
+        Keycode::Keycode8 => KeyCode::Digit8,
+        Keycode::Numpad8 => KeyCode::Numpad8,
+        Keycode::Keycode9 => KeyCode::Digit9,
+        Keycode::Numpad9 => KeyCode::Numpad9,
+        Keycode::A => KeyCode::KeyA,
+        Keycode::B => KeyCode::KeyB,
+        Keycode::C => KeyCode::KeyC,
+        Keycode::D => KeyCode::KeyD,
+        Keycode::E => KeyCode::KeyE,
+        Keycode::F => KeyCode::KeyF,
+        Keycode::G => KeyCode::KeyG,
+        Keycode::H => KeyCode::KeyH,
+        Keycode::I => KeyCode::KeyI,
+        Keycode::J => KeyCode::KeyJ,
+        Keycode::K => KeyCode::KeyK,
+        Keycode::L => KeyCode::KeyL,
+        Keycode::M => KeyCode::KeyM,
+        Keycode::N => KeyCode::KeyN,
+        Keycode::O => KeyCode::KeyO,
+        Keycode::P => KeyCode::KeyP,
+        Keycode::Q => KeyCode::KeyQ,
+        Keycode::R => KeyCode::KeyR,
+        Keycode::S => KeyCode::KeyS,
+        Keycode::T => KeyCode::KeyT,
+        Keycode::U => KeyCode::KeyU,
+        Keycode::V => KeyCode::KeyV,
+        Keycode::W => KeyCode::KeyW,
+        Keycode::X => KeyCode::KeyX,
+        Keycode::Y => KeyCode::KeyY,
+        Keycode::Z => KeyCode::KeyZ,
+        _ => return None,
+    })
+}

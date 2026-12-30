@@ -12,6 +12,7 @@
             android:name=".BulanciActivity"
             android:configChanges="orientation|screenSize|screenLayout|density|keyboardHidden|keyboard|navigation"
             android:exported="true"
+            android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="adjustResize">
             <meta-data android:name="android.app.lib_name" android:value="bulanci_client" />

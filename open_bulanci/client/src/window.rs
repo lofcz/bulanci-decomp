@@ -1,21 +1,29 @@
 use crate::app::ClientApp;
-use crate::gfx::{Canvas, Rect, HEIGHT, WIDTH};
+use crate::gfx::Canvas;
 use crate::gpu::Renderer;
 use crate::input::{Input, TouchMode};
 use crate::options::Options;
 #[cfg(not(target_arch = "wasm32"))]
 use anyhow::Context;
 use anyhow::Result;
-use std::sync::Arc;
 use std::time::Duration;
 use web_time::Instant;
-use winit::application::ApplicationHandler;
-use winit::dpi::PhysicalSize;
-use winit::event::WindowEvent;
-use winit::event_loop::{ActiveEventLoop, EventLoop};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(target_os = "android")]
+pub(crate) mod mobile;
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 use winit::window::Fullscreen;
-use winit::window::{Window, WindowId};
+#[cfg(not(target_os = "android"))]
+use {
+    crate::gfx::{Rect, HEIGHT, WIDTH},
+    std::sync::Arc,
+    winit::{
+        application::ApplicationHandler,
+        dpi::PhysicalSize,
+        event::WindowEvent,
+        event_loop::{ActiveEventLoop, EventLoop},
+        window::{Window, WindowId},
+    },
+};
 
 #[cfg(target_arch = "wasm32")]
 thread_local! {
@@ -65,6 +73,7 @@ impl Player {
         })
     }
 
+    #[cfg(not(target_os = "android"))]
     fn system_cursor(&self) -> bool {
         self.app.menus.showing_scores()
             || (!self.app.menus.active()
@@ -176,6 +185,7 @@ pub fn headless(options: Options) -> Result<()> {
     result
 }
 
+#[cfg(not(target_os = "android"))]
 struct Desktop {
     player: Player,
     window: Option<Arc<Window>>,
@@ -183,13 +193,12 @@ struct Desktop {
     error: Option<anyhow::Error>,
     #[cfg(not(target_arch = "wasm32"))]
     fullscreen: bool,
-    #[cfg(target_os = "android")]
-    keyboard: crate::android::Keyboard,
     text_mode: Option<&'static str>,
     #[cfg(target_arch = "wasm32")]
     pending: std::rc::Rc<std::cell::RefCell<Option<Result<Renderer>>>>,
 }
 
+#[cfg(not(target_os = "android"))]
 impl Desktop {
     fn start(&mut self, event_loop: &ActiveEventLoop) -> Result<()> {
         let window = if let Some(window) = &self.window {
@@ -305,7 +314,7 @@ impl Desktop {
                     }
                 }
                 let input = &mut self.player.input;
-                #[cfg(any(target_arch = "wasm32", target_os = "android"))]
+                #[cfg(target_arch = "wasm32")]
                 let tapped = input.tapped_field();
                 if self.player.app.menus.handle_display_shortcut(input) {
                     #[cfg(not(target_arch = "wasm32"))]
@@ -324,14 +333,7 @@ impl Desktop {
                 if self.text_mode.is_some() && mode.is_none() && !self.player.app.menus.active() {
                     self.player.input.release_keys();
                 }
-                #[cfg(target_os = "android")]
-                self.keyboard.update(
-                    _event_loop,
-                    &mut self.player.app.menus,
-                    tapped,
-                    &mut self.player.input,
-                )?;
-                #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+                #[cfg(not(target_arch = "wasm32"))]
                 if mode != self.text_mode {
                     window.set_ime_allowed(mode.is_some());
                 }
@@ -369,6 +371,7 @@ impl Desktop {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 impl ApplicationHandler for Desktop {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         self.player.app.focused = self.player.input.focused();
@@ -402,11 +405,9 @@ impl ApplicationHandler for Desktop {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 pub fn run(options: Options) -> Result<()> {
-    run_with_loop(options, EventLoop::new()?)
-}
-
-pub(crate) fn run_with_loop(options: Options, event_loop: EventLoop<()>) -> Result<()> {
+    let event_loop = EventLoop::new()?;
     let app = Desktop {
         player: Player::new(options)?,
         window: None,
@@ -414,8 +415,6 @@ pub(crate) fn run_with_loop(options: Options, event_loop: EventLoop<()>) -> Resu
         error: None,
         #[cfg(not(target_arch = "wasm32"))]
         fullscreen: false,
-        #[cfg(target_os = "android")]
-        keyboard: Default::default(),
         text_mode: None,
         #[cfg(target_arch = "wasm32")]
         pending: Default::default(),

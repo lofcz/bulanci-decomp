@@ -4,14 +4,34 @@ use crate::options::Options;
 use anyhow::{Context, Result};
 use jni::objects::{GlobalRef, JObject, JString, JValue};
 use jni::{JNIEnv, JavaVM};
+use ndk::native_window::NativeWindow;
 use std::io::Read;
 use std::path::PathBuf;
 use std::sync::OnceLock;
-use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::platform::android::{
-    activity::{AndroidApp, WindowManagerFlags},
-    ActiveEventLoopExtAndroid, EventLoopBuilderExtAndroid,
-};
+use wgpu::rwh::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle};
+use winit::dpi::PhysicalSize;
+use winit::platform::android::activity::{AndroidApp, WindowManagerFlags};
+
+#[derive(Debug)]
+pub struct Window(pub(crate) NativeWindow);
+
+impl Window {
+    pub fn inner_size(&self) -> PhysicalSize<u32> {
+        PhysicalSize::new(self.0.width().max(0) as u32, self.0.height().max(0) as u32)
+    }
+}
+
+impl HasWindowHandle for Window {
+    fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+        self.0.window_handle()
+    }
+}
+
+impl HasDisplayHandle for Window {
+    fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
+        Ok(DisplayHandle::android())
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct Keyboard {
@@ -21,7 +41,7 @@ pub(crate) struct Keyboard {
 impl Keyboard {
     pub fn update(
         &mut self,
-        event_loop: &ActiveEventLoop,
+        app: &AndroidApp,
         menus: &mut Menus,
         tapped: bool,
         input: &mut Input,
@@ -29,7 +49,6 @@ impl Keyboard {
         if !tapped && self.active.is_none() {
             return Ok(());
         }
-        let app = event_loop.android_app();
         let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast())? };
         let mut env = vm.get_env()?;
         env.with_local_frame(8, |env| {
@@ -118,8 +137,7 @@ fn run(app: AndroidApp) -> Result<()> {
         WindowManagerFlags::KEEP_SCREEN_ON,
         WindowManagerFlags::empty(),
     );
-    let event_loop = EventLoop::builder().with_android_app(app).build()?;
-    crate::window::run_with_loop(options, event_loop)
+    crate::window::mobile::run(app, options)
 }
 
 #[unsafe(no_mangle)]
