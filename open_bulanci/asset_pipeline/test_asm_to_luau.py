@@ -157,6 +157,16 @@ fn export#6 @ 0x0000:
         self.assertIn("multiply(engine.rand(3, 4000000), 1000)", output)
         self.assertIn("return signed(bit32.rshift(index, 0))", output)
 
+    def test_random_bounds_only_simplify_when_the_sample_product_fits(self):
+        source = """
+fn export#6 @ 0x0000:
+    @0x0001 Return(Mul(Rand(IntConst(0), IntConst(65537)), IntConst(5)))
+"""
+        output = compiler.transpile_asm(source)
+        self.assertIn("return engine.rand(0, 65537) * 5", output)
+        overflow = compiler.transpile_asm(source.replace("65537", "65538"))
+        self.assertIn("return multiply(engine.rand(0, 65538), 5)", overflow)
+
     def test_opcode_tables_match_cpp_dispatch_order(self):
         for owner, table in (
             ("CDSScript", unpack._BASE_OPCODES),
@@ -515,6 +525,61 @@ fn export#8 @ 0x0080:
         self.assertIn("engine.teleport_player_to(actorSlot, x, y, 1)", result)
         self.assertIn("Timer = ignore", result)
         self.assertIn("LeaveZone = ignore", result)
+
+    def test_scenery_helpers_keep_binding_depth_and_constructor_order(self):
+        source = """
+fn export#1 @ 0x0000:
+    @0x01 InsertView(SetOrderAxis(BindToSlot(CreateAnim(3, 5, flags=1, tracks=[-1, 21]), 6), -10))
+    @0x02 InsertView(SetOrderAxis(BindToSlot(CreateAnim(8, 5, flags=3, tracks=[22]), 7), -25))
+    @0x03 InsertView(SetOrderAxis(BindToSlot(CreateAnim(9, 7, flags=0, tracks=[23]), 8), 0))
+    @0x04 InsertView(SetOrderAxis(BindToSlot(CreateAnim(6, 8, flags=0, tracks=[24]), 9), Rand(0, 9)))
+    @0x05 InsertView(BindToSlot(SetOrderAxis(CreateAnim(1, 2, flags=1, tracks=[25]), 3), 10))
+    @0x06 Return(IntConst(0))
+"""
+        output = compiler.transpile_asm(source)
+        self.assertIn("""local function placeDepthAnimation(x, y, flags, tracks, slot, depthOffset)
+    local view = engine.create_anim(x, y, flags, tracks)
+    engine.bind_to_slot(view, slot)
+    engine.set_order_axis(view, depthOffset)
+    engine.insert_view(view)
+end""", output)
+        self.assertIn("placeDepthAnimation(3, 5, 1, {4294967295, 21}, 6, -10)", output)
+        self.assertIn("placeDepthAnimation(9, 7, 0, {23}, 8, 0)", output)
+        self.assertIn("engine.bind_to_slot(engine.create_anim(6, 8, 0, {24}), 9), engine.rand(0, 9)", output)
+        self.assertIn("engine.bind_to_slot(engine.set_order_axis(engine.create_anim(1, 2, 1, {25}), 3), 10)", output)
+
+    def test_offset_obstacles_use_local_origins_without_hoisting_stream_reads(self):
+        output = compiler.transpile_asm("""
+fn @ 0x0000  ; place(x, y, stream)
+    @0x01 InsertView(SetPosition(CreateObstacle(0, 0, 20, 10), GetLocalVar(0), GetLocalVar(1)))
+    @0x02 InsertView(SetPosition(CreateObstacle(2, 0, 22, 10), GetLocalVar(0), GetLocalVar(1)))
+    @0x03 InsertView(SetPosition(CreateObstacle(4, 0, 24, 10), GetLocalVar(0), GetLocalVar(1)))
+    @0x04 InsertView(SetPosition(CreateObstacle(6, 0, 26, 10), StrmRead(GetLocalVar(2), 1), GetLocalVar(1)))
+    @0x05 Return(IntConst(0))
+""")
+        self.assertIn("placeOffsetObstacle(0, 0, 20, 10, x, y)", output)
+        self.assertIn("engine.set_position(engine.create_obstacle(6, 0, 26, 10), engine.strm_read(stream, 1), y)", output)
+        self.assertEqual(output.count("engine.strm_read"), 1)
+
+    def test_playback_runs_stop_at_branch_targets_and_different_repeat_modes(self):
+        source = """
+fn export#6 @ 0x0000:
+    @0x01 IfNotEqual(IsServer(), 1, 0x04)
+    @0x02 PlayAnim(GetSlot(6), 0)
+    @0x03 PlayAnim(GetSlot(7), 0)
+    @0x04 PlayAnim(GetSlot(8), 0)
+    @0x05 PlayAnim(GetSlot(9), 0)
+    @0x06 PlayAnim(GetSlot(10), 0)
+    @0x07 PlayAnim(GetSlot(11), 1)
+    @0x08 PlayAnim(GetSlot(12), Rand(0, 1))
+    @0x09 Return(IntConst(0))
+"""
+        output = compiler.transpile_asm(source)
+        self.assertIn("engine.play_anim(engine.get_slot(7), 0)\n    end", output)
+        self.assertIn("for slot = 8, 10 do\n        engine.play_anim(engine.get_slot(slot), 0)", output)
+        self.assertIn("engine.play_anim(engine.get_slot(11), 1)", output)
+        self.assertIn("engine.play_anim(engine.get_slot(12), engine.rand(0, 1))", output)
+        self.assertNotIn("for slot", compiler.transpile_asm(source.replace("GetSlot(9)", "GetSlot(8)")))
 
     def test_damage_steps_identify_the_frames_on_each_side_of_a_hit(self):
         source = """

@@ -838,7 +838,8 @@ def recover_portals(graphs):
 
 
 ARGUMENT_ROLES = {
-    "CreateImage": ("x", "y"),
+    "CreateImage": ("x", "y", "resource"),
+    "CreateAnim": ("x", "y", "flags", "tracks"),
     "CreateMine": ("x", "y"),
     "CreateObstacle": ("left", "top", "right", "bottom"),
     "SetObstacleBounds": ("view", "left", "top", "right", "bottom"),
@@ -1090,19 +1091,70 @@ def order_helpers(graphs):
 
 
 PLACEMENTS = {
-    "CreateObstacle": ("block", ["left", "top", "right", "bottom"]),
-    "CreateMine": ("placeMine", ["x", "y"]),
-    "CreateImage": ("placeImage", ["x", "y", "resource"]),
+    ("CreateObstacle",): "block",
+    ("CreateMine",): "placeMine",
+    ("CreateImage",): "placeImage",
+    ("CreateObstacle", "BindToSlot"): "placeBoundObstacle",
+    ("CreateObstacle", "SetPosition"): "placeOffsetObstacle",
+    ("CreateImage", "SetOrderAxis"): "placeDepthImage",
+    ("CreateAnim", "BindToSlot"): "placeBoundAnimation",
+    ("CreateAnim", "BindToSlot", "SetOrderAxis"): "placeDepthAnimation",
 }
 
 
 def _placement(node):
-    if isinstance(node, Op) and node.name == "InsertView" and len(node.args) == 1:
-        view = node.args[0]
-        if isinstance(view, Op) and view.name in PLACEMENTS:
-            _, params = PLACEMENTS[view.name]
-            if len(view.args) == len(params) and all(_literal(arg) is not None for arg in view.args):
-                return view
+    if not isinstance(node, Op) or node.name != "InsertView" or len(node.args) != 1:
+        return None
+    view = node.args[0]
+    modifiers = []
+    while isinstance(view, Op) and view.name in ("BindToSlot", "SetPosition", "SetOrderAxis"):
+        if len(view.args) != len(ARGUMENT_ROLES[view.name]):
+            return None
+        if any(_literal(arg) is None and _slot(arg) is None for arg in view.args[1:]):
+            return None
+        modifiers.append(view)
+        view = view.args[0]
+    if isinstance(view, Anim):
+        if _literal(view.x) is None or _literal(view.y) is None:
+            return None
+        tracks = Op("__list__", [Num(track & 0xffffffff) for track in view.tracks])
+        view = Op("CreateAnim", [view.x, view.y, Num(view.flags), tracks])
+    elif (not isinstance(view, Op) or view.name not in ("CreateImage", "CreateObstacle", "CreateMine")
+          or len(view.args) != len(ARGUMENT_ROLES[view.name])
+          or any(_literal(arg) is None for arg in view.args)):
+        return None
+    modifiers.reverse()
+    steps = (view.name, *(step.name for step in modifiers))
+    if steps in PLACEMENTS:
+        args = view.args + [arg for step in modifiers for arg in step.args[1:]]
+        return Op(PLACEMENTS[steps], args)
+
+
+def _placement_helper(steps, name):
+    create, *modifiers = steps
+    params = list(ARGUMENT_ROLES[create])
+    constructor = f"engine.{_snake(create)}({', '.join(params)})"
+    if not modifiers:
+        body = [f"engine.insert_view({constructor})"]
+    else:
+        body = [f"local view = {constructor}"]
+        for operation in modifiers:
+            args = ARGUMENT_ROLES[operation]
+            params.extend(args[1:])
+            body.append(f"engine.{_snake(operation)}({', '.join(args)})")
+        body.append("engine.insert_view(view)")
+    return [f"local function {name}({', '.join(params)})", *_indent(body), "end", ""]
+
+
+def _slot_playback(node):
+    if not isinstance(node, Op) or node.name != "PlayAnim" or len(node.args) != 2:
+        return None
+    view, repeat = node.args
+    if not isinstance(view, Op) or view.name != "GetSlot" or len(view.args) != 1:
+        return None
+    slot, looping = _literal(view.args[0]), _literal(repeat)
+    if slot is not None and 0 <= slot < 128 and looping is not None:
+        return slot, looping
 
 
 def _packet_fields(stmts, slot):
@@ -1133,7 +1185,8 @@ def _nonnegative_bound(node):
         return None
     if node.name == "Rand":
         low, high = map(_literal, node.args)
-        if low is not None and high is not None and 0 <= low <= high < 2147483647:
+        if (low is not None and high is not None and 0 <= low <= high <= 2147483647
+                and (high - low + 1) * 32767 <= 2147483647):
             return high
     if node.name in ("Mul", "Add"):
         left, right = map(_nonnegative_bound, node.args)
@@ -1322,10 +1375,9 @@ class Emitter:
     def expr_stmt(self, node, fn):
         view = _placement(node)
         if view and self.placements.get(view.name, 0) >= 3:
-            name, _ = PLACEMENTS[view.name]
-            if name not in self.reserved:
+            if view.name not in self.reserved:
                 self.helpers.add(view.name)
-                return name + "(" + ", ".join(self.expr(arg, fn) for arg in view.args) + ")"
+                return view.name + "(" + ", ".join(self.expr(arg, fn) for arg in view.args) + ")"
         if isinstance(node, Op) and node.name == "SetLocalVar":
             index = node.args[0].value
             if fn.dynamic_argument(index):
@@ -1491,17 +1543,35 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
 
     def stmts(blk):
         out = []
-        remaining = iter(blk.stmts)
-        for s in remaining:
+        index = 0
+        while index < len(blk.stmts):
+            s = blk.stmts[index]
             fields = em.packets.get(id(s))
             if fields:
                 out.append("sendByteMessage(" + ", ".join(em.expr(field, fnem) for field in fields) + ")")
-                for _ in range(3):
-                    next(remaining)
+                index += 4
                 continue
+            playback = _slot_playback(s)
+            if playback:
+                first, looping = playback
+                count = 1
+                while index + count < len(blk.stmts):
+                    if _slot_playback(blk.stmts[index + count]) != (first + count, looping):
+                        break
+                    count += 1
+                if count >= 3:
+                    slot = _available_name("slot", set(fnem.names.values()) | set(fnem.param_names))
+                    out += [
+                        f"for {slot} = {first}, {first + count - 1} do",
+                        f"    engine.play_anim(engine.get_slot({slot}), {looping})",
+                        "end",
+                    ]
+                    index += count
+                    continue
             if isinstance(s, Op) and s.name == "SetInsertMode" and out and not out[-1].startswith("engine.set_insert_mode("):
                 out.append("")
             out.append(em.expr_stmt(s, fnem))
+            index += 1
         return out
 
     if _needs_dispatch(blocks, succ, dom, loops):
@@ -1801,14 +1871,9 @@ def transpile_asm(text: str, kind=None) -> str:
             "    engine.strm_send(engine.get_global(NETWORK_STREAM))",
             "end", "",
         ]
-    for operation, (helper, params) in PLACEMENTS.items():
-        if operation in em.helpers:
-            args = ", ".join(params)
-            header += [
-                f"local function {helper}({args})",
-                f"    engine.insert_view(engine.{_snake(operation)}({args}))",
-                "end", "",
-            ]
+    for steps, helper in PLACEMENTS.items():
+        if helper in em.helpers:
+            header += _placement_helper(steps, helper)
     if "beforeUpdate" in em.helpers:
         header += [
             f"local function {em.before_update}(value)",

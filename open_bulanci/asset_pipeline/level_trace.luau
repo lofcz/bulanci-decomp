@@ -31,9 +31,14 @@ function engine.evaluate_and_return_first(value)
     return value
 end
 
+local function signed(value)
+    return (value + 2147483648) % 4294967296 - 2147483648
+end
+
 function engine.rand(low, high)
     seed = (seed * 214013 + 2531011) % 4294967296
-    local value = low + math.floor(bit32.extract(seed, 16, 15) * (high - low + 1) / 32768)
+    local product = signed(bit32.extract(seed, 16, 15) * (high - low + 1))
+    local value = signed(low + math.modf(product / 32768))
     record("rand", low, high, value)
     return value
 end

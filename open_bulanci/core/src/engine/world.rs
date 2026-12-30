@@ -75,16 +75,14 @@ impl EngineSimulation {
     }
 
     pub fn rand_range(&mut self, low: i32, high: i32) -> i32 {
-        if high < low {
-            return low;
-        }
         self.state.rng_state = self
             .state
             .rng_state
             .wrapping_mul(214013)
             .wrapping_add(2531011);
-        let sample = ((self.state.rng_state >> 16) & 32767) as i64;
-        (low as i64 + sample * (high as i64 - low as i64 + 1) / 32768) as i32
+        let sample = ((self.state.rng_state >> 16) & 32767) as i32;
+        let count = high.wrapping_sub(low).wrapping_add(1);
+        low.wrapping_add(sample.wrapping_mul(count) / 32768)
     }
 
     pub fn player(&self, id: u8) -> Option<&Player> {

@@ -96,6 +96,45 @@ fn script_arithmetic_uses_signed_words_and_ordered_arguments() {
 }
 
 #[test]
+fn editor_random_ranges_match_the_signed_sample_and_following_draws() {
+    let mut body = vec![0, 17, 0, 0, 0, 0, 0];
+    let draw = body.len() as u32;
+    body.extend([0, 17, 1, 3, 0, 3, 1]);
+    let mut resource = script_resource(&body);
+    let exports = &mut resource[12 + body.len()..];
+    exports[..4].copy_from_slice(&draw.to_le_bytes());
+    let code = translate_level_script(&resource).unwrap();
+    let script = format!(
+        r#"
+        {code}
+        local draw = Describe
+        function Describe()
+            engine.set_global(0, "Bounds")
+            engine.set_global(1, 1)
+            engine.set_global(2, "random-test")
+            return 0
+        end
+        function Initialize()
+            assert(draw(100, 0) == 45)
+            assert(draw(31, 31) == 31)
+            assert(draw(0, 199999) == -16740)
+            assert(draw(-2147483648, 2147483647) == -2147483648)
+            assert(draw(2147483647, -2147483641) == -2147483645)
+            assert(draw(0, 32767) == 20831)
+            return 0
+        end
+        "#
+    );
+    let seed = 0xdead_beef;
+    let mut sim = EngineSimulation::new();
+    sim.set_seed(seed);
+    let vm = LuauScriptEngine::new(std::cell::RefCell::new(sim).into()).unwrap();
+    vm.load_level_script(&script).unwrap();
+    vm.call_on_init().unwrap();
+    trace("editor random ranges", &script, seed, 0, false).unwrap();
+}
+
+#[test]
 fn evaluate_and_return_first_preserves_wide_values_and_operand_order() {
     let vm = LuauScriptEngine::new(Default::default()).unwrap();
     let body = [0, 17, 61, 3, 0, 11, 1, 3, 0, 11, 2, 2, 1];
