@@ -14,6 +14,7 @@ const PAUSE: Button = Button::new(748, 48, 28);
 const SWITCH: Button = Button::new(588, 330, 26);
 const USE: Button = Button::new(588, 396, 26);
 const DASH: Button = Button::new(588, 462, 26);
+const JUMP: Button = Button::new(676, 278, 26);
 const ZOOM_IN: Button = Button::new(209, 338, 25);
 const SCOPE: Button = Button::new(209, 401, 25);
 const ZOOM_OUT: Button = Button::new(209, 464, 25);
@@ -43,6 +44,7 @@ enum Control {
     Switch,
     Use,
     Dash,
+    Jump,
     ZoomIn,
     Scope,
     ZoomOut,
@@ -58,6 +60,7 @@ impl Control {
             Switch => SWITCH,
             Use => USE,
             Dash => DASH,
+            Jump => JUMP,
             ZoomIn => ZOOM_IN,
             Scope => SCOPE,
             ZoomOut => ZOOM_OUT,
@@ -102,6 +105,7 @@ impl Control {
             Switch => touch.cycle = true,
             Use => touch.interact = true,
             Dash => touch.dash = true,
+            Jump => touch.jump = true,
             Scope => touch.scope = true,
             ZoomIn | ZoomOut => {}
         }
@@ -191,7 +195,7 @@ impl TouchPad {
             self.shortcuts.push((Some(id), KeyCode::Escape));
             return true;
         }
-        for control in [Move, Aim, Switch, Use, Dash, ZoomIn, Scope, ZoomOut] {
+        for control in [Move, Aim, Switch, Use, Dash, Jump, ZoomIn, Scope, ZoomOut] {
             if control.contains(point) {
                 if self.finger(control).is_none() {
                     self.contacts
@@ -210,7 +214,7 @@ impl TouchPad {
         }
         self.draw_stick(canvas, Move);
         self.draw_stick(canvas, Aim);
-        for control in [Switch, Use, Dash, ZoomIn, Scope, ZoomOut] {
+        for control in [Switch, Use, Dash, Jump, ZoomIn, Scope, ZoomOut] {
             let button = control.button();
             let down = self.finger(control).is_some();
             button.draw(canvas, down);
@@ -238,6 +242,11 @@ impl TouchPad {
                         canvas.draw_rectangle(x - 11, row - 1, 22, 3, color);
                         arrow(canvas, x + sign * 11, row, sign * 5, 0, color);
                     }
+                }
+                Jump => {
+                    arrow(canvas, x, y - 14, 0, -10, color);
+                    canvas.draw_rectangle(x - 2, y - 10, 4, 17, color);
+                    canvas.draw_rectangle(x - 10, y + 11, 20, 3, color);
                 }
                 Dash => {
                     for offset in [2, 12] {

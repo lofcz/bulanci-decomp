@@ -84,3 +84,32 @@ fn the_sniper_holds_aim_through_zoom_and_can_reach_the_full_shot_distance() -> a
     }
     Ok(())
 }
+
+#[test]
+fn directional_fire_follows_the_visible_height_without_steering_sideways() -> anyhow::Result<()> {
+    let mut frame = Arena::new(Settings::new(Mode::Tdm))?.frame;
+    frame.map = 0;
+    frame.players.truncate(2);
+    frame.broken_lights = u64::MAX;
+    let start = Point::new(80, 260, 0);
+    frame.players[0].spawn(start, 0);
+    let eye = aim_at(&frame.players[0]);
+    let line = Point::new(260, 0, 0);
+    let aim = |f: &Frame| elevation::along(f, &f.players[0], line, Weapon::Pistol);
+    frame.players[1].spawn(start + Point::new(72, 9, 22), 0);
+    assert_eq!(aim(&frame), eye + Point::new(72, 0, 22));
+    frame.players[0].flash_until = frame.tick + 1;
+    assert_eq!(aim(&frame), eye + line);
+    frame.players[0].flash_until = frame.tick;
+    frame.players[1].visible = false;
+    assert_eq!(aim(&frame), eye + line);
+    frame.players[1].visible = true;
+    frame.players[1].pos.y = start.y + RADIUS + 1;
+    assert_eq!(aim(&frame), eye + line);
+    frame.players[1].pos = start + Point::new(220, 0, 22);
+    assert_eq!(aim(&frame), eye + line);
+    frame.players[1].pos = start + Point::new(65, 0, 0);
+    frame.players[0].pos.z = 20;
+    assert_eq!(aim(&frame), eye + Point::new(65, 0, 0));
+    Ok(())
+}

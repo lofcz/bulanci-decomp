@@ -68,6 +68,7 @@ pub(crate) struct ArenaTouch {
     pub fire: bool,
     pub cycle: bool,
     pub dash: bool,
+    pub jump: bool,
     pub interact: bool,
     pub scope: bool,
 }

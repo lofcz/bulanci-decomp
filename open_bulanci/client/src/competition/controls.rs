@@ -1,3 +1,4 @@
+mod elevation;
 mod scope;
 #[cfg(test)]
 mod tests;
@@ -7,7 +8,7 @@ use crate::gfx::{HEIGHT as SCREEN_HEIGHT, WIDTH};
 use crate::input::Input;
 use bulanci_core::arena::{
     combat::{aim_at, HEIGHT, RADIUS, SNIPER_RANGE},
-    Actor, Command, Frame, Point, VoteCommand, Weapon,
+    Actor, Command, Frame, Phase, Point, Radio, VoteCommand, Weapon,
 };
 use std::time::Duration;
 use winit::keyboard::KeyCode::{self, *};
@@ -201,10 +202,18 @@ impl Controls {
             cmd.my = my;
         }
         cmd.dash |= pressed(Space) || touch.dash;
+        cmd.jump |= pressed(KeyV) || touch.jump;
         cmd.walk |= held(ShiftLeft) || held(ShiftRight) || touch.walk;
         cmd.fire |= input.left_down || input.left_pressed || held(ControlLeft) || touch.fire;
         cmd.interact |= held(KeyE) || touch.interact;
         cmd.drop_bomb |= pressed(KeyG) && frame.objectives.bomb.carrier == Some(actor.id);
+        if frame.mode.team_play() && matches!(frame.phase, Phase::Live | Phase::Warmup) {
+            if pressed(KeyX) {
+                cmd.radio = Some(Radio::Danger);
+            } else if pressed(KeyF) {
+                cmd.radio = Some(Radio::Mark);
+            }
+        }
         if input.right_pressed_at.is_some() || touch.scope {
             self.scoped = !self.scoped;
         }
@@ -223,6 +232,7 @@ impl Controls {
         self.pointing = input.inside
             && (self.pointing
                 || input.pointer_moved
+                || cmd.radio.is_some()
                 || input.left_pressed
                 || input.right_pressed_at.is_some());
         let eye = aim_at(actor);
@@ -234,17 +244,22 @@ impl Controls {
             } else {
                 260.
             };
-            cmd.aim = eye + Point::new((x * range) as i32, (y * range) as i32, 0);
+            let dir = Point::new((x * range) as i32, (y * range) as i32, 0);
+            cmd.aim = elevation::along(frame, actor, dir, weapon);
+            let to = cmd.aim - eye;
+            let reach = (to.x as f32).hypot(to.y as f32).max(1.);
+            let along = |axis: i32| (104. * axis as f32 / reach) as i32;
             self.reticle = self
                 .camera
-                .project(eye + Point::new((x * 104.) as i32, (y * 104.) as i32, 0));
+                .project(eye + Point::new(along(to.x), along(to.y), along(to.z)));
         } else if self.pointing && input.inside {
             let at = input.pressed_at.unwrap_or(input.mouse);
             self.reticle = [at.0, at.1];
             cmd.aim = aim(frame, actor, self.camera, self.reticle, weapon);
         } else {
             cmd.aim = if mx != 0 || my != 0 {
-                eye + Point::new(i32::from(mx) * 180, i32::from(my) * 180, 0)
+                let dir = Point::new(i32::from(mx) * 180, i32::from(my) * 180, 0);
+                elevation::along(frame, actor, dir, weapon)
             } else {
                 actor.aim
             };

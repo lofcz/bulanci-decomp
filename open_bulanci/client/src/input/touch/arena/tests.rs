@@ -94,11 +94,11 @@ fn a_short_press_survives_to_the_next_sample_and_hold_actions_remain_down() {
     let mut input = arena();
     input.touch(5, Started, center(AIM), viewport);
     input.touch(5, Ended, (771., 398.), viewport);
-    for (i, button) in [DASH, SWITCH, USE].into_iter().enumerate() {
+    for (i, button) in [DASH, SWITCH, USE, JUMP].into_iter().enumerate() {
         input.touch(i as u64, Started, center(button), viewport);
     }
     let before = input.arena_touch().unwrap();
-    assert!(before.interact && before.fire && before.cycle && before.dash);
+    assert!(before.interact && before.fire && before.cycle && before.dash && before.jump);
     assert_eq!(before.aim, Some((1., 0.)));
     input.reset();
     assert_eq!(
@@ -108,7 +108,7 @@ fn a_short_press_survives_to_the_next_sample_and_hold_actions_remain_down() {
             ..ArenaTouch::default()
         })
     );
-    for (i, button) in [DASH, SWITCH, USE].into_iter().enumerate() {
+    for (i, button) in [DASH, SWITCH, USE, JUMP].into_iter().enumerate() {
         input.touch(i as u64, Ended, center(button), viewport);
     }
     assert_eq!(input.arena_touch(), Some(ArenaTouch::default()));
@@ -232,9 +232,9 @@ fn twin_sticks_and_actions_render_over_the_world_and_leave_the_hud_clear() -> an
         renderer.draw(&canvas)?;
         let shown = renderer.capture()?;
         let controls = [
-            PAUSE, MOVE, AIM, SWITCH, USE, DASH, ZOOM_IN, SCOPE, ZOOM_OUT,
+            PAUSE, MOVE, AIM, SWITCH, USE, DASH, JUMP, ZOOM_IN, SCOPE, ZOOM_OUT,
         ];
-        let mut changed = [0; 9];
+        let mut changed = vec![0; controls.len()];
         for (x, y, pixel) in shown.enumerate_pixels() {
             if *pixel == base[(x, y)] {
                 continue;
