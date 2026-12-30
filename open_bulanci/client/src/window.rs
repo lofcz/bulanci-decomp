@@ -231,6 +231,10 @@ impl Desktop {
         if matches!(event, WindowEvent::CloseRequested | WindowEvent::Destroyed) {
             return Ok(true);
         }
+        #[cfg(target_arch = "wasm32")]
+        if self.player.input.take_browser_blur() && !self.player.app.direct {
+            self.player.app.open_pause()?;
+        }
         let size = window.inner_size();
         let viewport = Rect::viewport(size.width, size.height);
         self.player.input.handle(&event, viewport);
@@ -239,7 +243,8 @@ impl Desktop {
                 self.player.input.remap(viewport);
                 window.request_redraw();
             }
-            WindowEvent::Focused(focused) => {
+            WindowEvent::Focused(_) | WindowEvent::Occluded(_) => {
+                let focused = self.player.input.focused();
                 self.player.app.focused = focused;
                 if !focused && !self.player.app.direct {
                     self.player.app.open_pause()?;
@@ -249,7 +254,9 @@ impl Desktop {
                 #[cfg(target_arch = "wasm32")]
                 if let Some(ready) = self.pending.take() {
                     self.renderer = Some(ready?);
-                    self.player.start = Instant::now();
+                    if self.player.frames == 0 {
+                        self.player.start = Instant::now();
+                    }
                 }
                 let Some(renderer) = self.renderer.as_mut() else {
                     return Ok(false);
@@ -275,6 +282,9 @@ impl Desktop {
                     window.set_cursor_visible(!cursor_visible);
                 }
                 let mode = self.player.app.menus.text_input_mode();
+                if self.text_mode.is_some() && mode.is_none() && !self.player.app.menus.active() {
+                    self.player.input.release_keys();
+                }
                 #[cfg(not(target_arch = "wasm32"))]
                 if mode != self.text_mode {
                     window.set_ime_allowed(mode.is_some());
@@ -315,12 +325,19 @@ impl Desktop {
 
 impl ApplicationHandler for Desktop {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        self.player.app.focused = self.player.input.focused();
         if let Err(e) = self.start(event_loop) {
             self.exit(event_loop, Some(e));
         }
     }
-    fn suspended(&mut self, _: &ActiveEventLoop) {
+    fn suspended(&mut self, event_loop: &ActiveEventLoop) {
         self.player.input.cancel_all();
+        self.player.app.focused = false;
+        if !self.player.app.direct {
+            if let Err(e) = self.player.app.open_pause() {
+                self.exit(event_loop, Some(e));
+            }
+        }
         self.renderer = None;
     }
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {

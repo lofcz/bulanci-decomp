@@ -42,6 +42,8 @@ pub struct Input {
     pub pressed: Vec<KeyCode>,
     pub inside: bool,
     held: BTreeSet<KeyCode>,
+    unfocused: bool,
+    occluded: bool,
     pointer: Option<(f32, f32)>,
     touch: touch::TouchPad,
 }
@@ -54,26 +56,65 @@ impl Input {
         self.pressed.contains(&key) || self.touch.shortcut(key)
     }
 
+    pub(crate) fn focused(&self) -> bool {
+        !self.unfocused && !self.occluded
+    }
+
+    fn keyboard_event(
+        &mut self,
+        key: Option<KeyCode>,
+        pressed: bool,
+        synthetic: bool,
+        repeat: bool,
+        text: Option<&str>,
+    ) {
+        if !pressed {
+            if let Some(key) = key {
+                self.key(key, false);
+            }
+            return;
+        }
+        if synthetic || !self.focused() || (repeat && key.is_some_and(|key| !self.down(key))) {
+            return;
+        }
+        if let Some(key) = key {
+            self.key(key, true);
+        }
+        if let Some(text) = text {
+            self.text.extend(text.chars().filter(|c| !c.is_control()));
+        }
+    }
+
     pub fn handle(&mut self, event: &WindowEvent, viewport: Rect) {
         match event {
+            WindowEvent::Focused(focused) => {
+                self.unfocused = !focused;
+                if !focused {
+                    self.cancel_controls();
+                }
+            }
+            WindowEvent::Occluded(hidden) => {
+                self.occluded = *hidden;
+                if *hidden {
+                    self.cancel_all();
+                }
+            }
+            _ if self.occluded => {}
             WindowEvent::KeyboardInput {
                 event,
-                is_synthetic: false,
+                is_synthetic,
                 ..
-            } => {
-                if let Some(key) = keyboard_code(event.physical_key, &event.logical_key) {
-                    self.key(key, event.state.is_pressed());
-                }
-                if event.state.is_pressed() {
-                    if let Some(text) = &event.text {
-                        self.text.extend(text.chars().filter(|c| !c.is_control()));
-                    }
-                }
-            }
-            WindowEvent::Ime(Ime::Commit(text)) => {
+            } => self.keyboard_event(
+                keyboard_code(event.physical_key, &event.logical_key),
+                event.state.is_pressed(),
+                *is_synthetic,
+                event.repeat,
+                event.text.as_deref(),
+            ),
+            WindowEvent::Ime(Ime::Commit(text)) if self.focused() => {
                 self.text.extend(text.chars().filter(|c| !c.is_control()));
             }
-            WindowEvent::CursorMoved { position, .. } => {
+            WindowEvent::CursorMoved { position, .. } if !self.touch.owns_pointer() => {
                 self.pointer_moved = true;
                 self.pointer = Some((position.x as f32, position.y as f32));
                 self.inside = true;
@@ -86,12 +127,12 @@ impl Input {
                 viewport,
             ),
             WindowEvent::Resized(_) => self.remap(viewport),
-            WindowEvent::CursorLeft { .. } => self.inside = false,
+            WindowEvent::CursorLeft { .. } if !self.touch.owns_pointer() => self.inside = false,
             WindowEvent::MouseInput {
                 button: MouseButton::Left,
                 state,
                 ..
-            } => {
+            } if !self.touch.owns_pointer() => {
                 self.touch.physical_input();
                 self.button(*state == ElementState::Pressed);
             }
@@ -101,17 +142,35 @@ impl Input {
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.,
                 };
             }
-            WindowEvent::Focused(false) => self.cancel_all(),
             _ => {}
         }
     }
 
     pub(crate) fn cancel_all(&mut self) {
+        #[cfg(any(test, target_arch = "wasm32"))]
+        keyboard::clear();
+        self.cancel_controls();
+    }
+
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn take_browser_blur(&mut self) -> bool {
+        let blurred = keyboard::take_blur();
+        if blurred {
+            self.cancel_controls();
+        }
+        blurred
+    }
+
+    fn cancel_controls(&mut self) {
         self.reset();
         self.focus_lost = true;
         self.touch.cancel();
-        self.held.clear();
+        self.release_keys();
         self.cancel_pointer();
+    }
+
+    pub(crate) fn release_keys(&mut self) {
+        self.held.clear();
     }
 
     pub fn remap(&mut self, viewport: Rect) {
@@ -123,9 +182,13 @@ impl Input {
 
     fn cancel_pointer(&mut self) {
         self.pointer = None;
-        self.pressed_at = None;
         self.mouse = (-1., -1.);
         self.inside = false;
+        self.cancel_button();
+    }
+
+    fn cancel_button(&mut self) {
+        self.pressed_at = None;
         self.pointer_cancelled = true;
         self.left_down = false;
         self.left_pressed = false;
@@ -133,7 +196,10 @@ impl Input {
     }
 
     pub fn button(&mut self, down: bool) {
-        if down && !self.left_down {
+        if down && (self.left_down || self.left_released) {
+            self.cancel_button();
+        }
+        if down {
             self.pressed_at = Some(self.mouse);
             self.left_pressed = true;
         }
@@ -252,6 +318,77 @@ mod tests {
         input.reset();
         input.touch(1, Started, (155., 392.), viewport);
         assert!(!input.focus_lost && input.touch_button(1));
+    }
+
+    #[test]
+    fn visibility_and_focus_must_both_return_before_accepting_keys() {
+        let viewport = Rect::viewport(800, 600);
+        for hide_first in [false, true] {
+            let mut input = Input::default();
+            input.key(KeyCode::Space, true);
+            input.button(true);
+            keyboard::ob_text_edit("Enter", "");
+            input.handle(&WindowEvent::Occluded(true), viewport);
+            assert!(!input.focused() && input.focus_lost);
+            assert!(!input.down(KeyCode::Space) && !input.left_down && !input.left_released);
+            assert!(keyboard::next_edit().is_none());
+            input.handle(&WindowEvent::Focused(false), viewport);
+            let shown = WindowEvent::Occluded(false);
+            let focused = WindowEvent::Focused(true);
+            let (first, last) = if hide_first {
+                (shown, focused)
+            } else {
+                (focused, shown)
+            };
+            input.handle(&first, viewport);
+            assert!(!input.focused());
+            input.keyboard_event(Some(KeyCode::KeyX), true, false, false, Some("x"));
+            input.handle(&WindowEvent::Ime(Ime::Commit("x".into())), viewport);
+            assert!(!input.down(KeyCode::KeyX) && input.text.is_empty());
+            input.handle(&last, viewport);
+            assert!(input.focused());
+            input.keyboard_event(Some(KeyCode::KeyX), true, false, false, Some("x"));
+            assert!(input.down(KeyCode::KeyX));
+            assert_eq!(input.text, "x");
+        }
+    }
+
+    #[test]
+    fn repeats_cannot_restart_a_released_or_suspended_control() {
+        let mut input = Input::default();
+        let key = Some(KeyCode::KeyC);
+        input.keyboard_event(key, true, false, false, Some("c"));
+        input.keyboard_event(key, true, false, true, Some("c"));
+        assert_eq!(input.pressed, [KeyCode::KeyC]);
+        assert_eq!(input.text, "cc");
+        input.reset();
+        input.keyboard_event(key, false, true, false, None);
+        assert!(!input.down(KeyCode::KeyC));
+        input.keyboard_event(key, true, true, false, Some("c"));
+        input.keyboard_event(key, true, false, true, Some("c"));
+        assert!(input.text.is_empty() && input.pressed.is_empty());
+        input.keyboard_event(key, true, false, false, Some("c"));
+        assert!(input.just_pressed(KeyCode::KeyC));
+        input.cancel_all();
+        input.keyboard_event(key, true, false, true, Some("c"));
+        assert!(!input.down(KeyCode::KeyC) && input.text.is_empty());
+    }
+
+    #[test]
+    fn a_new_mouse_press_does_not_inherit_a_lost_release() {
+        let mut input = Input::default();
+        input.mouse = (290., 317.);
+        input.button(true);
+        input.reset();
+        input.mouse = (490., 317.);
+        input.button(true);
+        assert!(input.left_pressed && input.left_down && input.pointer_cancelled);
+        assert_eq!(input.pressed_at, Some((490., 317.)));
+        input.button(false);
+        input.mouse = (115., 85.);
+        input.button(true);
+        assert!(!input.left_released && input.left_down);
+        assert_eq!(input.pressed_at, Some((115., 85.)));
     }
 
     #[test]

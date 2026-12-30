@@ -80,6 +80,10 @@ pub(super) struct TouchPad {
 }
 
 impl TouchPad {
+    pub(super) fn owns_pointer(&self) -> bool {
+        self.primary.is_some()
+    }
+
     pub(super) fn shortcut(&self, key: KeyCode) -> bool {
         self.shortcuts.iter().any(|&(_, pressed)| pressed == key)
     }
@@ -248,6 +252,20 @@ impl Input {
         use TouchPhase::*;
         self.remap_touch(viewport);
         if phase == Started {
+            if self.touch.primary == Some(id) {
+                self.touch.primary = None;
+                self.cancel_pointer();
+            }
+            if self.touch.contacts.contains_key(&id)
+                || self
+                    .touch
+                    .shortcuts
+                    .iter()
+                    .any(|&(owner, _)| owner == Some(id))
+            {
+                self.touch.finish(id, false);
+                self.touch.refresh(id, true);
+            }
             self.touch.visible = true;
         }
         let point = viewport.logical(location.0, location.1);
@@ -458,6 +476,32 @@ mod tests {
         input.touch(2, Started, (703., 393.), viewport);
         input.touch(2, Cancelled, (703., 393.), viewport);
         assert!(!input.touch_pressed(4) && !input.touch_button(4));
+    }
+
+    #[test]
+    fn reused_finger_ids_do_not_inherit_a_lost_release() {
+        let viewport = Rect::viewport(800, 600);
+        let mut input = Input::default();
+        input.set_touch_mode(TouchMode::Play { shared: false });
+        input.touch(1, Started, (105., 340.), viewport);
+        input.touch(2, Started, (703., 393.), viewport);
+        let mut pending = false;
+        input.latch_touch(4, &mut pending);
+        assert!(pending);
+        input.reset();
+        input.touch(2, Started, (400., 320.), viewport);
+        assert!(!input.touch_button(4));
+        assert!(!input.latch_touch(4, &mut pending));
+        assert!(!pending && input.touch_button(2));
+        input.touch(3, Started, (748., 48.), viewport);
+        input.touch(3, Started, (592., 436.), viewport);
+        assert!(input.touch_button(5) && !input.just_pressed(KeyCode::Escape));
+        input.set_touch_mode(TouchMode::Pointer);
+        input.touch(1, Started, (290., 317.), viewport);
+        input.reset();
+        input.touch(1, Started, (490., 317.), viewport);
+        assert!(input.pointer_cancelled && input.left_down && input.left_pressed);
+        assert_eq!(input.pressed_at, Some((490., 317.)));
     }
 
     #[test]

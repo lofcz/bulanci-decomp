@@ -252,51 +252,80 @@ new ResizeObserver(() => {
     })
 }).observe(controls)
 const typing = el('typing')
-el('canvas').addEventListener('pointerdown', event => {
+const canvas = el('canvas')
+canvas.addEventListener('pointerdown', event => {
+    if (event.isTrusted && event.button === 0 && event.pointerType === 'mouse' && canvas.setPointerCapture) {
+        canvas.setPointerCapture(event.pointerId)
+    }
     if (document.activeElement !== typing || !event.isPrimary) return
     editPointer = event.pointerId
     stage.classList.add('edit-gesture')
 }, true)
 function endEditGesture(event) {
-    if (editPointer === null || (event.type !== 'blur' && event.pointerId !== editPointer)) return
+    if (editPointer === null || (event && event.pointerId !== editPointer)) return
     editPointer = null
     stage.classList.remove('edit-gesture')
     fitViewport()
 }
 window.addEventListener('pointerup', endEditGesture)
 window.addEventListener('pointercancel', endEditGesture)
-window.addEventListener('blur', endEditGesture)
+canvas.addEventListener('lostpointercapture', endEditGesture)
 const marker = '\u200b'
+let editSession = 0
+const editing = () => document.activeElement === typing && typing.hasAttribute('inputmode') && document.hasFocus() && !document.hidden
+function interruptEditing() {
+    endEditGesture()
+    editSession++
+    typing.value = marker
+    if (!game.hidden) runtime?.ob_window_blur()
+}
+window.addEventListener('blur', interruptEditing)
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) interruptEditing()
+})
 el('keyboard').onclick = () => typing.focus({preventScroll:true})
 typing.onfocus = () => {
+    editSession++
     typing.value = marker
     typing.setSelectionRange(1,1)
 }
-const editKeys = new Set(['Backspace','Delete','ArrowLeft','ArrowRight','Home','End','Insert','Tab','Enter','Escape'])
+typing.onblur = () => { editSession++ }
+const editKeys = new Set(['Backspace','Delete','ArrowLeft','ArrowRight','Home','End','Insert','Tab','Enter','Escape','F1'])
 typing.onkeydown = event => {
-    if (event.isComposing) return
+    if (!editing() || event.isComposing || event.altKey) return
     let key = event.key
-    if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === 'a') key = 'SelectAll'
+    const control = event.ctrlKey || event.metaKey
+    if (control && key.toLowerCase() === 'a') key = 'SelectAll'
+    else if (control && key === 'Enter') key = 'ControlEnter'
     else if (!editKeys.has(key)) return
     else if (key === 'Tab' && event.shiftKey) key = 'ShiftTab'
     event.preventDefault()
-    runtime.ob_text_edit(key, '')
+    if (!event.repeat || !['Tab','ShiftTab','Enter','ControlEnter','Escape','F1'].includes(key)) {
+        runtime.ob_text_edit(key, '')
+    }
 }
 typing.onbeforeinput = event => {
-    if (event.isComposing || !event.cancelable) return
-    if (event.inputType === 'deleteContentBackward' || event.inputType === 'insertLineBreak') {
+    if (!editing() || event.isComposing || !event.cancelable) return
+    const command = {
+        deleteContentBackward: 'Backspace', deleteContentForward: 'Delete',
+        insertLineBreak: 'Enter', insertParagraph: 'Enter'
+    }[event.inputType]
+    if (command) {
         event.preventDefault()
-        runtime.ob_text_edit(event.inputType === 'deleteContentBackward' ? 'Backspace' : 'Enter', '')
+        runtime.ob_text_edit(command, '')
     }
 }
 function commitText() {
-    if (typing.value === marker) return
+    if (!editing() || typing.value === marker) return
     if (typing.value) runtime.ob_text_edit('insert', typing.value.replace(marker, ''))
     else runtime.ob_text_edit('Backspace', '')
     typing.value = marker
 }
 typing.oninput = event => { if (!event.isComposing) commitText() }
-typing.oncompositionend = () => queueMicrotask(commitText)
+typing.oncompositionend = () => {
+    const session = editSession
+    queueMicrotask(() => { if (editSession === session) commitText() })
+}
 el('again').onclick = el('reload').onclick = () => location.reload()
 function scale(percent) {
     stage.classList.remove('fit')

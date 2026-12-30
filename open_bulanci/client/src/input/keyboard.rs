@@ -1,5 +1,5 @@
 use super::Input;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::{prelude::wasm_bindgen, JsCast};
@@ -9,11 +9,23 @@ enum Edit {
     Insert(String),
     Press(KeyCode),
     SelectAll,
+    ControlEnter,
     Previous,
 }
 
 thread_local! {
     static EDITS: RefCell<VecDeque<Edit>> = const { RefCell::new(VecDeque::new()) };
+    static BLURRED: Cell<bool> = const { Cell::new(false) };
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
+pub fn ob_window_blur() {
+    clear();
+    BLURRED.set(true);
+}
+
+pub(super) fn take_blur() -> bool {
+    BLURRED.replace(false)
 }
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
@@ -31,6 +43,8 @@ pub fn ob_text_edit(action: &str, text: &str) {
         "ShiftTab" => Edit::Previous,
         "SelectAll" => Edit::SelectAll,
         "Enter" => Edit::Press(KeyCode::Enter),
+        "ControlEnter" => Edit::ControlEnter,
+        "F1" => Edit::Press(KeyCode::F1),
         "Escape" => Edit::Press(KeyCode::Escape),
         _ => return,
     };
@@ -50,6 +64,10 @@ pub(crate) fn next_edit() -> Option<Input> {
             input.key(KeyCode::ControlLeft, true);
             input.key(KeyCode::KeyA, true);
         }
+        Edit::ControlEnter => {
+            input.key(KeyCode::ControlLeft, true);
+            input.key(KeyCode::Enter, true);
+        }
         Edit::Previous => {
             input.key(KeyCode::ShiftLeft, true);
             input.key(KeyCode::Tab, true);
@@ -60,6 +78,25 @@ pub(crate) fn next_edit() -> Option<Input> {
 
 pub(crate) fn clear() {
     EDITS.with_borrow_mut(VecDeque::clear);
+}
+
+#[test]
+fn browser_blur_discards_old_edits_and_preserves_new_shortcuts() {
+    let mut input = Input::default();
+    input.key(KeyCode::Space, true);
+    ob_text_edit("insert", "old");
+    ob_text_edit("Enter", "");
+    ob_window_blur();
+    ob_text_edit("ControlEnter", "");
+    ob_text_edit("F1", "");
+    assert!(input.take_browser_blur());
+    assert!(!input.down(KeyCode::Space) && input.focus_lost);
+    input.key(KeyCode::KeyX, true);
+    assert!(!input.take_browser_blur() && input.down(KeyCode::KeyX));
+    let command = next_edit().unwrap();
+    assert!(command.down(KeyCode::ControlLeft) && command.just_pressed(KeyCode::Enter));
+    assert!(next_edit().unwrap().just_pressed(KeyCode::F1));
+    assert!(next_edit().is_none());
 }
 
 #[cfg(target_arch = "wasm32")]
