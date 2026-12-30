@@ -203,7 +203,8 @@ fn read_bindings(
     levels: &[LevelDescriptor],
 ) -> Result<Settings> {
     let mut settings = Settings::default();
-    for player in &mut settings.profiles {
+    let mut controls = [[None; 6]; 6];
+    for (player, bindings) in settings.profiles.iter_mut().zip(&mut controls) {
         let color = reader.byte()?;
         ensure!(color < 8, "invalid color");
         player.color = color;
@@ -212,16 +213,13 @@ fn read_bindings(
             .chunks_exact(6)
             .nth(index)
             .context("missing control profile")?;
-        for (binding, code) in player.keys.iter_mut().zip(keys) {
-            if let Some(key) = key(*code) {
-                *binding = key;
-            }
-        }
+        *bindings = std::array::from_fn(|action| key(keys[action]));
         let name = text(&mut reader, wide)?;
         if !name.is_empty() {
             player.name = name;
         }
     }
+    settings.restore_controls(controls);
     settings.lobby.join = reader.byte()? == 1;
     settings.lobby.total = reader.byte()?.saturating_add(1);
     settings.lobby.local = usize::from(reader.byte()?) + 1;

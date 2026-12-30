@@ -74,6 +74,18 @@ impl Client {
         })
     }
 
+    fn reload_menu(&mut self) -> Result<()> {
+        use crate::surface::{Surface, SurfaceLayer};
+        self.app.menus.close();
+        self.app.menus.settings = crate::settings::load(&*self.app.preferences);
+        let scene = crate::scene_runtime::load_menu(&self.app).unwrap();
+        self.app
+            .surfaces
+            .set_base(Surface::scene(scene, SurfaceLayer::Base));
+        self.input.mouse = (170., 555.);
+        self.frame(16)
+    }
+
     fn frame(&mut self, ms: u64) -> Result<()> {
         let now = Duration::from_millis(self.app.clock.elapsed_ms + ms);
         self.app.update(&self.input, now)?;
@@ -271,21 +283,59 @@ fn fullscreen_saves_skip_unconfirmed_balance_and_key_changes() {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
-fn saved_training_setup_reopens_in_the_mounted_menu() -> Result<()> {
-    use crate::surface::{Surface, SurfaceLayer};
-    let mut client = Client::new(true)?;
-    let reopen = |client: &mut Client| -> Result<()> {
-        client.app.menus.close();
-        client.app.menus.settings = crate::settings::load(&*client.app.preferences);
-        let scene = crate::scene_runtime::load_menu(&client.app).unwrap();
-        client
-            .app
-            .surfaces
-            .set_base(Surface::scene(scene, SurfaceLayer::Base));
+fn recovered_controls_show_cancelled_and_saved_bindings_after_restart() -> Result<()> {
+    use KeyCode::*;
+    let mut client = Client::rgb565(true, Client::REFERENCE_NOON_MS)?;
+    let mut saved = serde_json::to_value(super::Settings::default())?;
+    saved["profiles"][1]["name"] = "Žofie".into();
+    saved["profiles"][1]["keys"][4] = "UnknownFireKey".into();
+    saved["profiles"][2]["keys"][4] = "KeyA".into();
+    client
+        .app
+        .preferences
+        .set_bytes("GameSettings", &serde_json::to_vec(&saved)?);
+    let reopen = |client: &mut Client, name: &str| -> Result<_> {
+        client.reload_menu()?;
+        client.click(288, 214)?;
+        client.click(288, 332)?;
+        client.click(294, 530)?;
+        assert_eq!(client.app.menus.lobby().unwrap().local, 2);
+        assert_eq!(client.app.menus.entries[0].name, "Žofie");
+        assert_eq!(client.app.menus.settings.players(2)[1].keys[4], KeyA);
+        client.click(290, 230)?;
         client.input.mouse = (170., 555.);
-        client.frame(16)
+        client.frame(20)?;
+        assert_eq!(client.app.menus.page(), Some(Page::Keys(0)));
+        let frame = client.capture(name)?;
+        let width = frame
+            .view(510, 300, 104, 14)
+            .pixels()
+            .filter(|(_, _, p)| p[1] > 80)
+            .map(|(x, _, _)| x + 1)
+            .max()
+            .unwrap_or_default();
+        Ok(width)
     };
-    reopen(&mut client)?;
+    let recovered = reopen(&mut client, "controls-recovered")?;
+    assert_eq!(client.app.menus.settings.players(2)[0].keys[4], Numpad0);
+    client.click(420, 310)?;
+    client.key(KeyZ)?;
+    client.key(Escape)?;
+    assert_eq!(reopen(&mut client, "controls-cancelled")?, recovered);
+    client.click(420, 310)?;
+    client.key(KeyZ)?;
+    client.click(490, 366)?;
+    let rebound = reopen(&mut client, "controls-rebound")?;
+    assert_eq!(client.app.menus.settings.players(2)[0].keys[4], KeyZ);
+    assert!(rebound > 0 && rebound < recovered);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn saved_training_setup_reopens_in_the_mounted_menu() -> Result<()> {
+    let mut client = Client::new(true)?;
+    client.reload_menu()?;
     let initial = client.capture("setup-default")?;
     client.click(288, 198)?;
     client.input.mouse = (170., 555.);
@@ -293,7 +343,7 @@ fn saved_training_setup_reopens_in_the_mounted_menu() -> Result<()> {
     let training = client.capture("setup-chosen")?;
     client.click(294, 530)?;
     assert_eq!(client.app.menus.lobby().unwrap().local, 1);
-    reopen(&mut client)?;
+    client.reload_menu()?;
     let restored = client.capture("setup-restored")?;
     let options = |image: &RgbaImage| image.view(250, 278, 172, 87).to_image();
     assert!(options(&initial) != options(&training));
@@ -301,18 +351,18 @@ fn saved_training_setup_reopens_in_the_mounted_menu() -> Result<()> {
     client.key(KeyCode::Enter)?;
     let lobby = client.app.menus.lobby().unwrap();
     assert_eq!((lobby.total, lobby.local), (1, 1));
-    reopen(&mut client)?;
+    client.reload_menu()?;
     client.click(288, 214)?;
     client.click(288, 332)?;
     client.key(KeyCode::KeyK)?;
-    reopen(&mut client)?;
+    client.reload_menu()?;
     let pair = client.capture("setup-reopened-after-exit-tab")?;
     assert!(options(&pair) != options(&training));
     assert_eq!(client.app.menus.settings.lobby.local, 2);
     client.click(288, 198)?;
     client.click(68, 151)?;
     assert!(client.app.menus.showing_history());
-    reopen(&mut client)?;
+    client.reload_menu()?;
     let after_history = client.capture("setup-reopened-after-history")?;
     assert!(options(&after_history) == options(&training));
     client.key(KeyCode::Enter)?;

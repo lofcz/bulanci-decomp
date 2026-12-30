@@ -66,6 +66,91 @@ fn retail_first_run_config_restores_the_original_names_and_keys() -> Result<()> 
 }
 
 #[test]
+fn unsupported_binding_keeps_other_players_and_settings_across_restarts() -> Result<()> {
+    use crate::menus::MenuAction;
+    use crate::options::Options;
+
+    let dir = Sandbox::open();
+    let store = dir.session();
+    let mut saved = Settings::default();
+    saved.music = 37;
+    saved.effects = 63;
+    saved.history_page = 2;
+    saved.profiles[0].keys[4] = KeyCode::KeyX;
+    saved.profiles[1].name = "Čáp 🦜".into();
+    saved.profiles[2].keys[4] = KeyCode::KeyA;
+    saved.profiles[2].color = 7;
+    saved.profiles[5].name = "Strašák".into();
+    saved.records.insert(
+        "arena".into(),
+        vec![ScoreRow::record("Čáp 🦜".into(), 17, 8)],
+    );
+    let mut document = serde_json::to_value(&saved)?;
+    document["profiles"][1]["keys"][4] = "UnknownFireKey".into();
+    store.set_bytes(PLAYER_SETTINGS, &serde_json::to_vec(&document)?);
+
+    let mut loaded = load(&store);
+    assert_eq!(
+        (loaded.music, loaded.effects, loaded.history_page),
+        (37, 63, 2)
+    );
+    assert_eq!(loaded.records["arena"][0].name, "Čáp 🦜");
+    assert_eq!(loaded.players(1)[0].keys[4], KeyCode::KeyX);
+    assert_eq!(loaded.players(3)[2].name, "Strašák");
+    let options = Options::parse(["--players".into(), "2".into()])?;
+    let levels = LevelRuntime::catalog(0)?;
+    let Some(MenuAction::StartLocal(setup)) = options.launch(&loaded, &levels, None)? else {
+        panic!()
+    };
+    assert_eq!(setup.players[0].name, "Čáp 🦜");
+    assert_eq!(setup.players[0].keys[4], KeyCode::Numpad0);
+    assert_eq!(setup.players[1].keys[4], KeyCode::KeyA);
+    assert_eq!(setup.players[1].color, 7);
+    loaded.fullscreen = !loaded.fullscreen;
+    save(&store, &loaded);
+    let stored: Value = serde_json::from_slice(&store.get_bytes(PLAYER_SETTINGS).unwrap())?;
+    assert_eq!(stored["profiles"][1]["keys"][4], "UnknownFireKey");
+    loaded.profiles[1].keys[4] = KeyCode::KeyZ;
+    save(&store, &loaded);
+    let reopened = load(&dir.session());
+    assert_eq!(reopened.players(2)[0].keys[4], KeyCode::KeyZ);
+    assert_eq!(reopened.players(2)[1].keys[4], KeyCode::KeyA);
+    assert_eq!(reopened.records["arena"][0].kills, 17);
+    Ok(())
+}
+
+#[test]
+fn partial_profiles_keep_valid_values_and_restore_only_missing_fields() -> Result<()> {
+    let dir = Sandbox::open();
+    let store = dir.session();
+    let document = serde_json::json!({
+        "profiles": [
+            {"name": "Žížala", "color": 6, "keys": ["KeyX"]},
+            {"name": "  ", "color": 99, "keys": []},
+            {"name": "A\nB", "color": 5}
+        ],
+        "music": 24
+    });
+    store.set_bytes(PLAYER_SETTINGS, &serde_json::to_vec(&document)?);
+    let settings = load(&store);
+    let defaults = Settings::default();
+    assert_eq!((settings.music, settings.effects), (24, 76));
+    assert_eq!(settings.profiles[0].name, "Žížala");
+    assert_eq!(settings.profiles[0].color, 6);
+    assert_eq!(settings.profiles[0].keys[0], KeyCode::KeyX);
+    assert_eq!(
+        settings.profiles[0].keys[1..],
+        defaults.profiles[0].keys[1..]
+    );
+    assert_eq!(settings.profiles[1].name, "Bulík");
+    assert_eq!(settings.profiles[1].color, defaults.profiles[1].color);
+    assert_eq!(settings.profiles[2].name, "Uzlík");
+    assert_eq!(settings.profiles[2].color, 5);
+    assert_eq!(settings.profiles[5].keys, defaults.profiles[5].keys);
+    Ok(())
+}
+
+#[test]
 fn replacing_an_eap_preserves_its_selection_and_records_by_guid() -> Result<()> {
     use crate::menus::{MenuAction, Menus};
     use crate::options::Options;
@@ -188,6 +273,11 @@ fn narrow_legacy_bindings_and_wide_score_names_use_their_own_encoding() -> Resul
     assert_eq!(settings.profiles[5].color, 5);
     assert_eq!(settings.profiles[5].keys[4], KeyCode::ControlRight);
     assert_eq!(settings.profiles[5].keys[5], KeyCode::NumpadEnter);
+    let mut remapped = data.clone();
+    remapped[2..8].copy_from_slice(&[0x39, 0xcd, 0xc8, 0xd0, 0x94, 0x2e]);
+    let imported = legacy::read(&remapped, &[])?;
+    assert_eq!(imported.players(1)[0].keys[0], KeyCode::Space);
+    assert_eq!(imported.players(1)[0].keys[4], KeyCode::ArrowLeft);
     let best = &settings.records[guid][0];
     assert_eq!(
         (best.name.as_str(), best.kills, best.deaths, best.score),

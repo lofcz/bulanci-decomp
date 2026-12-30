@@ -240,6 +240,7 @@ pub struct Settings {
     pub effects: u8,
     pub fullscreen: bool,
     pub lobby: LobbyOptions,
+    #[serde(deserialize_with = "Settings::read_profiles")]
     pub profiles: [LocalPlayer; 6],
     pub level: u32,
     pub level_guid: String,
@@ -293,6 +294,56 @@ impl Default for Settings {
 }
 
 impl Settings {
+    fn read_profiles<'de, D: serde::Deserializer<'de>>(
+        source: D,
+    ) -> Result<[LocalPlayer; 6], D::Error> {
+        let rows = serde_json::Value::deserialize(source)?;
+        let mut settings = Self::default();
+        let mut controls = [[None; 6]; 6];
+        for (index, player) in settings.profiles.iter_mut().enumerate() {
+            let row = &rows[index];
+            if let Some(name) = row["name"].as_str().filter(|s| valid_text(s, MAX_NAME)) {
+                player.name = name.to_owned();
+            }
+            if let Some(color) = row["color"]
+                .as_u64()
+                .filter(|&c| c < u64::from(super::ColorSet::COUNT))
+            {
+                player.color = color as u8;
+            }
+            controls[index] =
+                std::array::from_fn(|action| KeyCode::deserialize(&row["keys"][action]).ok());
+        }
+        settings.restore_controls(controls);
+        Ok(settings.profiles)
+    }
+
+    pub(crate) fn restore_controls(&mut self, saved: [[Option<KeyCode>; 6]; 6]) {
+        let mut saved = saved.into_iter();
+        for count in 1..=MAX_LOCAL_PLAYERS {
+            let mut available = self
+                .players(count)
+                .iter()
+                .flat_map(|player| player.keys)
+                .collect::<std::collections::BTreeSet<_>>();
+            let mut missing = Vec::new();
+            for (player, keys) in self.players_mut(count).iter_mut().zip(&mut saved) {
+                for (binding, key) in player.keys.iter_mut().zip(keys) {
+                    if let Some(key) = key {
+                        *binding = key;
+                        available.remove(&key);
+                    } else {
+                        missing.push(binding);
+                    }
+                }
+            }
+            missing.retain(|binding| !available.remove(&**binding));
+            for (binding, key) in missing.into_iter().zip(available) {
+                *binding = key;
+            }
+        }
+    }
+
     pub(crate) fn remember_lobby(&mut self, route: &str) -> bool {
         let Some(options) = Lobby::options(route) else {
             return false;
