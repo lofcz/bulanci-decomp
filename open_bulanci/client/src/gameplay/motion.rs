@@ -239,9 +239,10 @@ impl Motion {
         let time = self.render_tick?;
         let first = self.samples.front()?.tick;
         let index = (time.floor() as u64).saturating_sub(first) as usize;
-        let sample = self.samples.get(index)?;
+        let mut history = self.samples.iter().skip(index);
+        let sample = history.find(|sample| sample.poses[slot].is_some())?;
         let from = sample.poses[slot]?;
-        let to = self.samples.get(index + 1).unwrap_or(sample).poses[slot]?;
+        let to = history.next().unwrap_or(sample).poses[slot]?;
         if current.deaths != to.deaths || current.color != to.color {
             return None;
         }
@@ -260,12 +261,15 @@ impl Motion {
             return Default::default();
         }
         let live = positions(peer.world());
+        let teleports = peer.predicted_teleport_mask();
         std::array::from_fn(|slot| {
             let Some(actor) = live[slot] else {
                 return Position::default();
             };
             if locals.contains(&(slot as u8)) {
                 self.corrections[slot].offset()
+            } else if teleports & (1 << slot) != 0 {
+                Position::default()
             } else {
                 self.interpolate(slot, actor).unwrap_or_default()
             }

@@ -1286,6 +1286,7 @@ pub struct PredictedScores {
 struct PredictedTick {
     hash: StateHash,
     inputs: InputSlots,
+    teleport_mask: u8,
 }
 
 pub struct Predictor {
@@ -1368,6 +1369,11 @@ impl Predictor {
     pub fn predicted_scores(&self) -> impl Iterator<Item = &PredictedScores> {
         self.predicted_scores.iter()
     }
+    pub fn predicted_teleport_mask(&self) -> u8 {
+        self.checkpoints
+            .values()
+            .fold(0, |mask, tick| mask | tick.teleport_mask)
+    }
     pub fn rollbacks(&self) -> u64 {
         self.rollbacks
     }
@@ -1442,14 +1448,21 @@ impl Predictor {
         let prediction = self.prediction.as_mut().context("missing prediction")?;
         match prediction.step(&[], &inputs) {
             Ok(()) => {
+                let sim = &prediction.snapshot.simulation;
+                let teleport_mask = sim
+                    .state
+                    .teleports
+                    .iter()
+                    .filter(|portal| portal.player_id < MAX_PLAYERS)
+                    .fold(0, |mask, portal| mask | (1 << portal.player_id));
                 self.checkpoints.insert(
                     tick,
                     PredictedTick {
                         hash: prediction.snapshot.hash,
                         inputs,
+                        teleport_mask,
                     },
                 );
-                let sim = &prediction.snapshot.simulation;
                 if sim
                     .state
                     .events

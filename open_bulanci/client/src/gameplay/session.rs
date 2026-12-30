@@ -604,6 +604,7 @@ impl Session {
         if let Timeline::Connected(peer) = &mut self.timeline {
             let before = peer.confirmed_snapshot();
             let through = before.tick;
+            let replaced = before.hash != snapshot.hash;
             let crossing = (snapshot.tick > boundary
                 || boundary.saturating_sub(through) < HISTORY_TICKS as u64)
                 .then(|| before.clone());
@@ -617,7 +618,7 @@ impl Session {
                 }))
             .then(|| before.clone());
             peer.sync(snapshot)?;
-            if self.awaiting_snapshot || through != peer.confirmed_tick() {
+            if self.awaiting_snapshot || replaced || through != peer.confirmed_tick() {
                 self.motion.reset(peer.confirmed_snapshot());
             }
             Self::remember_seats(
@@ -938,6 +939,8 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(not(target_arch = "wasm32"))]
+    use crate::app::ClientApp;
     #[test]
     fn exact_fixed_rate_at_low_and_high_refresh() {
         for hz in [30u64, 60, 75, 120, 144, 240] {
@@ -1110,6 +1113,251 @@ mod tests {
             assert_eq!(game.world(), &expected.simulation.state);
             assert_eq!(game.take_recording().unwrap().verify()?, expected);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn same_tick_resync_discards_motion_only_when_the_checkpoint_changed() -> Result<()> {
+        use bulanci_core::Position;
+        use std::net::{Ipv4Addr, UdpSocket};
+
+        let mut branch = split_lobby(false)?;
+        let mut host = split_lobby(false)?;
+        let mut game = Session::online(branch.snapshot(), &[1, 2], &two_players().players)?;
+        let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?;
+        let mut client = NetworkClient::join(socket.local_addr()?, "P1")?;
+        for tick in 1..=12 {
+            if tick > 1 {
+                branch.submit(InputFrame {
+                    tick,
+                    player: 0,
+                    inputs: FrameInputs {
+                        right: true,
+                        ..Default::default()
+                    },
+                })?;
+            }
+            game.receive(branch.advance()?, &mut client)?;
+            host.advance()?;
+        }
+        game.motion.advance(Duration::ZERO, 3);
+        let moving = game.player_offsets();
+        assert!(moving[0].x < 0);
+        game.sync(branch.sync_snapshot())?;
+        assert_eq!(game.player_offsets(), moving);
+        assert_ne!(host.hash(), branch.hash());
+        game.sync(host.sync_snapshot())?;
+        game.motion.advance(Duration::ZERO, 3);
+        assert_eq!(game.player_offsets(), [Position::default(); 4]);
+        assert_eq!(game.world(), host.world());
+        assert_eq!(game.take_recording().unwrap().verify()?, host.snapshot());
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn gameplay_capture() -> Result<impl FnMut(&mut ClientApp) -> Result<image::RgbaImage>> {
+        use crate::gfx::Canvas;
+        use crate::gpu::{ColorDepth, Renderer};
+
+        let mut renderer =
+            futures_lite::future::block_on(Renderer::with_color_depth(None, ColorDepth::Rgb565))?;
+        let mut canvas = Canvas::new();
+        Ok(move |app: &mut ClientApp| {
+            let game = app.game.session.as_mut().unwrap();
+            game.motion.advance(Duration::ZERO, 3);
+            app.draw(&mut canvas);
+            renderer.draw(&canvas)?;
+            renderer.capture()
+        })
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    #[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
+    fn same_tick_resync_renders_the_corrected_player_on_the_next_frame() -> Result<()> {
+        use crate::options::Options;
+
+        let setup = two_players();
+        let source = LevelSource::stock(setup.level)?;
+        let mut settings = config(&setup, &source, 7240, false)?;
+        settings.networked = true;
+        let Timeline::Local(host) = Session::local(&setup, settings, source)?.timeline else {
+            unreachable!()
+        };
+        let current = host.snapshot();
+        let mut stale = current.clone();
+        let actor = stale.simulation.player_mut(0).unwrap();
+        actor.pos.x += if actor.pos.x < 400 { 32 } else { -32 };
+        stale.hash = stale.state_hash()?;
+        let mut app = ClientApp::isolated(&Options::reference([])?)?;
+        let connect = |snapshot| Session::online(snapshot, &[1], &setup.players[1..]);
+        let mut capture = gameplay_capture()?;
+        app.enter_play(connect(stale)?, None);
+        let before = capture(&mut app)?;
+        app.game.session.as_mut().unwrap().sync(current.clone())?;
+        let corrected = capture(&mut app)?;
+        app.enter_play(connect(current)?, None);
+        let expected = capture(&mut app)?;
+        assert!(before != expected);
+        assert!(corrected == expected);
+        Ok(())
+    }
+
+    fn eight_bit_portal() -> Result<Session> {
+        let setup = two_players();
+        let source = LevelSource::stock(65859)?;
+        let mut settings = config(&setup, &source, 17, false)?;
+        settings.networked = true;
+        let Timeline::Local(host) = Session::local(&setup, settings, source)?.timeline else {
+            unreachable!()
+        };
+        let mut start = host.snapshot();
+        let actor = start.simulation.player_mut(0).unwrap();
+        let bounds = actor.hitbox();
+        actor.pos = actor.pos.offset(40 - bounds.x1, 195 - bounds.y1);
+        start.hash = start.state_hash()?;
+        Session::online(start, &[1], &setup.players[1..])
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
+    fn predicted_eight_bit_exit_renders_like_the_authoritative_match() -> Result<()> {
+        let mut app = ClientApp::isolated(&crate::options::Options::reference([])?)?;
+        let mut capture = gameplay_capture()?;
+        let mut game = eight_bit_portal()?;
+        let initial = game.network_peer().unwrap().confirmed_snapshot().clone();
+        let mut host = Authority::from_snapshot(initial)?;
+        for tick in [20, 36] {
+            game.predict_to(tick, |_| {})?;
+            app.enter_play(game, None);
+            let predicted = capture(&mut app)?;
+            game = app.game.session.take().unwrap();
+            while host.tick() < tick {
+                host.advance()?;
+            }
+            let expected = Session::online(host.snapshot(), &[1], &two_players().players[1..])?;
+            app.enter_play(expected, None);
+            assert!(predicted == capture(&mut app)?, "tick {tick}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn predicted_eight_bit_exit_does_not_jump_back_to_the_unconfirmed_portal() -> Result<()> {
+        let mut game = eight_bit_portal()?;
+        let initial = game.network_peer().unwrap().confirmed_snapshot().clone();
+        game.motion.advance(Duration::ZERO, 3);
+        game.predict_to(20, |_| {})?;
+        assert!(game.world().teleports.iter().any(|t| t.player_id == 0));
+        let exit = game.simulation().player(0).unwrap().pos;
+        assert!(exit.x > 400);
+        assert_eq!(game.player_offsets()[0], bulanci_core::Position::default());
+        game.predict_to(36, |_| {})?;
+        assert!(game.world().teleports.iter().all(|t| t.player_id != 0));
+        assert_eq!(game.simulation().player(0).unwrap().pos, exit);
+        assert_eq!(game.player_offsets()[0], bulanci_core::Position::default());
+        let Timeline::Connected(peer) = &mut game.timeline else {
+            unreachable!()
+        };
+        let before = Prediction::capture(peer);
+        peer.predict(InputFrame {
+            player: 1,
+            tick: 35,
+            inputs: FrameInputs {
+                right: true,
+                ..Default::default()
+            },
+        })?;
+        assert!(peer.rollbacks() > 0);
+        assert_eq!(peer.predicted_teleport_mask(), 1);
+        game.motion.reconcile(before, peer, &game.controls.slots);
+        assert_eq!(game.simulation().player(0).unwrap().pos, exit);
+        assert_eq!(game.player_offsets()[0], bulanci_core::Position::default());
+        let mut host = Authority::from_snapshot(initial)?;
+        while host.tick() < 36 {
+            host.advance()?;
+        }
+        game.sync(host.sync_snapshot())?;
+        assert_eq!(game.network_peer().unwrap().predicted_teleport_mask(), 0);
+        assert_eq!(game.world(), host.world());
+        Ok(())
+    }
+
+    #[test]
+    fn corrected_portal_entry_removes_its_prediction_on_rewind() -> Result<()> {
+        let mut game = eight_bit_portal()?;
+        let mut outside = game.network_peer().unwrap().confirmed_snapshot().clone();
+        outside.simulation.player_mut(0).unwrap().pos.x += 100;
+        outside.hash = outside.state_hash()?;
+        game.predict_to(36, |_| {})?;
+        assert_eq!(game.network_peer().unwrap().predicted_teleport_mask(), 1);
+        game.sync(outside)?;
+        let peer = game.network_peer().unwrap();
+        assert_eq!(peer.tick(), 36);
+        assert_eq!(peer.predicted_teleport_mask(), 0);
+        assert_eq!(
+            peer.world().players[0].pos,
+            peer.confirmed_snapshot().simulation.state.players[0].pos
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn walking_out_of_a_portal_never_rewinds_the_arrival_or_stops_another_seat() -> Result<()> {
+        use crate::network::clock::MAX_INTERPOLATION;
+        use bulanci_core::Position;
+        use std::net::{Ipv4Addr, UdpSocket};
+
+        let mut start = split_match(false)?.snapshot();
+        assert!(start.simulation.teleport(0, 320, 250, true));
+        start.hash = start.state_hash()?;
+        let mut host = Authority::from_snapshot(start.clone())?;
+        let mut game = Session::online(start, &[2], &two_players().players[..1])?;
+        let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?;
+        let mut client = NetworkClient::join(socket.local_addr()?, "P2")?;
+        let mut history = Vec::new();
+        let mut arrived = None;
+        let delay = MAX_INTERPOLATION as usize;
+        for tick in 2..=48 {
+            let walking = host.world().teleports.is_empty();
+            for player in [0, 1] {
+                host.submit(InputFrame {
+                    tick,
+                    player,
+                    inputs: FrameInputs {
+                        right: player == 0 && walking,
+                        down: player == 1,
+                        ..Default::default()
+                    },
+                })?;
+            }
+            game.receive(host.advance()?, &mut client)?;
+            let poses = [0, 1].map(|id| host.simulation().player(id).unwrap().pos);
+            let index = history.len();
+            history.push(poses);
+            if index < delay {
+                continue;
+            }
+            game.motion
+                .advance(host.config().tick_duration(), MAX_INTERPOLATION);
+            let [first, second, ..] = game.player_offsets();
+            assert_eq!(
+                poses[1].offset(second.x, second.y),
+                history[index - delay][1]
+            );
+            if host.world().teleports.is_empty() {
+                let entry = *arrived.get_or_insert(index);
+                assert_eq!(
+                    poses[0].offset(first.x, first.y),
+                    history[entry.max(index - delay)][0],
+                    "tick {tick}"
+                );
+            } else {
+                assert_eq!(first, Position::default());
+            }
+        }
+        assert!(history.last().unwrap()[0].x > history[arrived.unwrap()][0].x);
         Ok(())
     }
 
