@@ -514,3 +514,70 @@ fn scars_follow_terrain_depth_and_rotating_debris_leaves_no_retained_pixels() ->
     assert_eq!(pixels(&deck, &under), 0);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn packed_backdrops_and_cutouts_survive_a_round_trip_through_the_editor() -> anyhow::Result<()> {
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let mut tested = 0;
+    for id in 0..Map::count() {
+        let map = Map::get(id);
+        if map.ground_texture.is_empty() {
+            continue;
+        }
+        let camera = Camera {
+            center: [map.width as f32 * 0.5, map.height as f32 * 0.5, 0.],
+            zoom: (WIDTH as f32 / map.width as f32)
+                .min(HEIGHT as f32 / (map.height as f32 * Camera::default().pitch.sin())),
+            ..Default::default()
+        };
+        let frame = Frame {
+            map: id,
+            mode: Mode::Tdm,
+            ..Default::default()
+        };
+        let play = draw(Scene::new(camera, &frame), &mut canvas, &mut renderer)?;
+        if let Some(dir) = std::env::var_os("BULANCI_EFFECTS_CAPTURE_DIR") {
+            play.save(std::path::PathBuf::from(dir).join(format!("{}.png", map.slug)))?;
+        }
+        let source = Map::source(id);
+        let mut edited = Map::preview(&source)?;
+        let changes = |img: &image::RgbaImage| {
+            img.pixels()
+                .zip(play.pixels())
+                .filter(|(p, q)| p != q)
+                .count()
+        };
+        let same = draw(
+            Scene::preview(camera, Arc::new(Map::preview(&source)?), 1),
+            &mut canvas,
+            &mut renderer,
+        )?;
+        assert_eq!(changes(&same), 0, "{} changed in the editor", map.slug);
+        if !edited.cutouts.is_empty() {
+            edited.cutouts.clear();
+            let plain = draw(
+                Scene::preview(camera, Arc::new(edited), 2),
+                &mut canvas,
+                &mut renderer,
+            )?;
+            assert!(changes(&plain) > 64, "{} was missing its sprites", map.slug);
+        }
+        let mut bare = Map::preview(&source)?;
+        bare.ground_texture.clear();
+        let fallback = draw(
+            Scene::preview(camera, Arc::new(bare), 3),
+            &mut canvas,
+            &mut renderer,
+        )?;
+        assert!(
+            changes(&fallback) > 50000,
+            "{} had no painted floor",
+            map.slug
+        );
+        tested += 1;
+    }
+    assert!(tested > 0);
+    Ok(())
+}
