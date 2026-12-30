@@ -1,8 +1,6 @@
-use super::{
-    atlas, bearing, offset, scaled, tint, unit, Brush, Cue, Mark, View, ACTOR_SIDE, FEET, PIVOT,
-};
+use super::{atlas, bearing, offset, tint, unit, Brush, Cue, Mark, View, ACTOR_SIDE, FEET, PIVOT};
 use crate::gfx::Color;
-use bulanci_core::arena::{combat, Frame, Point, Weapon, HZ};
+use bulanci_core::arena::{Frame, Point, Weapon, HZ};
 
 const AMBER: [u8; 3] = [255, 160, 50];
 const WHITE_HOT: [u8; 3] = [255, 250, 195];
@@ -16,7 +14,7 @@ impl View<'_> {
             return;
         }
         match mark.cue {
-            Cue::Fired(weapon, to) => self.fired(pos, to, weapon, age, seed),
+            Cue::Fired(weapon, to) => self.fired(pos, to, weapon, age),
             Cue::Dash(direction) if (1..=12).contains(&age) => {
                 let strength = 1. - unit(age, 13);
                 let heading = bearing(self.camera, direction);
@@ -45,7 +43,8 @@ impl View<'_> {
                 self.shards(pos, seed, age, color);
             }
             Cue::Blast(weapon, charge) => self.blast(frame, pos, weapon, charge, age, seed),
-            Cue::Impact => self.sparks(pos, seed, age, 5, AMBER),
+            Cue::Impact(Weapon::Sniper) => self.sparks(pos, seed, age, 8, WHITE_HOT),
+            Cue::Impact(_) => self.sparks(pos, seed, age, 5, AMBER),
             Cue::Hurt(victim, damage) => {
                 let count = 2 + usize::from(damage) / 26;
                 self.feathers(pos, seed + f32::from(victim), age, count, false);
@@ -87,16 +86,7 @@ impl View<'_> {
         }
     }
 
-    fn fired(&mut self, from: Point, to: Point, weapon: Weapon, age: u32, seed: f32) {
-        if from == to {
-            return;
-        }
-        let length = from.distance_squared(to).isqrt() as f32;
-        let muzzle = from
-            + scaled(
-                to - from,
-                length.min(if weapon == Weapon::Sniper { 37. } else { 22. }),
-            );
+    fn fired(&mut self, muzzle: Point, to: Point, weapon: Weapon, age: u32) {
         if weapon == Weapon::Sniper && age < HZ / 4 {
             let fade = 1. - unit(age, HZ / 4);
             self.scene.streak(
@@ -107,9 +97,6 @@ impl View<'_> {
             );
             self.scene
                 .streak(muzzle, to, 1.7, tint([255, 252, 238], fade));
-            if length < (combat::SNIPER_RANGE - 2) as f32 {
-                self.sparks(to, seed, age, 8, WHITE_HOT);
-            }
         }
         if age >= 5 {
             return;

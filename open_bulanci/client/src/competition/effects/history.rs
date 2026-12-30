@@ -14,7 +14,7 @@ pub(super) enum Cue {
     Dash(Point),
     Shatter([u8; 3]),
     Blast(Weapon, bool),
-    Impact,
+    Impact(Weapon),
     Hurt(u8, u8),
     Death(u8),
 }
@@ -29,7 +29,7 @@ impl Cue {
             Self::Blast(Weapon::Flash, _) => 16,
             Self::Blast(Weapon::Smoke, _) => 0,
             Self::Blast(..) => LONGEST,
-            Self::Impact => 18,
+            Self::Impact(_) => 18,
             Self::Hurt(..) => 36,
             Self::Death(_) => 78,
         }
@@ -88,18 +88,39 @@ impl History {
         for &event in &frame.events {
             match event {
                 Event::Shot {
-                    weapon, from, to, ..
-                } => {
-                    if matches!(
-                        weapon,
-                        Weapon::Pistol
-                            | Weapon::MachineGun
-                            | Weapon::Shotgun
-                            | Weapon::Sniper
-                            | Weapon::Rocket
-                    ) {
-                        add(from, Cue::Fired(weapon, to));
+                    player,
+                    weapon,
+                    from,
+                    to,
+                } if from != to => {
+                    let reach: f32 = match weapon {
+                        Weapon::Pistol | Weapon::MachineGun | Weapon::Shotgun | Weapon::Rocket => {
+                            22.
+                        }
+                        Weapon::Sniper => 37.,
+                        _ => continue,
+                    };
+                    let length = from.distance_squared(to).isqrt();
+                    let tip = from + super::scaled(to - from, reach.min(length as f32));
+                    let muzzle = if let Some(hit) = frame.map().trace(from, tip) {
+                        let offset = hit.pos + hit.normal;
+                        if !matches!(weapon, Weapon::Sniper | Weapon::Rocket)
+                            && !frame.ordnance.iter().any(|p| {
+                                p.owner == player
+                                    && p.weapon == weapon
+                                    && p.pos.distance_squared(from) <= tip.distance_squared(from)
+                            })
+                        {
+                            add(offset, Cue::Impact(weapon));
+                        }
+                        offset
+                    } else {
+                        tip
+                    };
+                    if weapon == Weapon::Sniper && length < i64::from(combat::SNIPER_RANGE - 2) {
+                        add(to, Cue::Impact(weapon));
                     }
+                    add(muzzle, Cue::Fired(weapon, to));
                 }
                 Event::Light { index } => {
                     if let Some(lamp) = frame.map().lights.get(usize::from(index)) {
@@ -149,7 +170,7 @@ impl History {
                         advance(p.velocity.z, p.remainder.z),
                     );
                     if let Some(hit) = frame.map().trace(p.pos, p.pos + delta) {
-                        add(hit.pos + hit.normal, Cue::Impact);
+                        add(hit.pos + hit.normal, Cue::Impact(p.weapon));
                     }
                 }
             }

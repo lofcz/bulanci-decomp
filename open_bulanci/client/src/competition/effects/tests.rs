@@ -340,3 +340,26 @@ fn planted_alarm_flashes_red_in_sync_with_the_fuse() -> Result<()> {
     assert!(!charge_lit(&frame));
     Ok(())
 }
+
+#[test]
+fn point_blank_shots_leave_sparks_on_the_shooters_side_of_cover() {
+    let mut frame = match_at(&[Point::new(179, 260, 0)]);
+    let aim = Point::new(354, 260, 16);
+    let mut combat = combat::Combat::default();
+    let command = Command {
+        aim,
+        fire: true,
+        ..Command::default()
+    };
+    frame.tick += 1;
+    combat.step(&mut frame, &[command]);
+    assert!(frame.ordnance.is_empty());
+    let mut effects = History::default();
+    effects.observe(&frame);
+    let marks = effects.active(&frame).map(|(m, _)| m).collect::<Vec<_>>();
+    assert!(marks
+        .iter()
+        .any(|m| matches!(m.cue, Cue::Impact(Weapon::Pistol))));
+    assert!(marks.iter().any(|m| matches!(m.cue, Cue::Fired(..))));
+    assert!(marks.iter().all(|m| m.pos.x < 192));
+}
