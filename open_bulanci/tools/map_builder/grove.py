@@ -1,4 +1,65 @@
-from builder import Arena, center
+from builder import Arena, DROP_COUNT, HALF, UNIT, center
+
+
+MIN_SPACING = 14
+MAX_COVER_DISTANCE = 6
+MAX_SUPPLY_DISTANCE = 12
+EDGE_INSET = 3
+SIGHT_RANGE = 1024 // UNIT
+
+
+def around(tiles, radius):
+    span = range(-radius, radius + 1)
+    offsets = [(x, y) for x in span for y in span if x*x + y*y <= radius**2]
+    return {(x + dx, y + dy) for x, y in tiles for dx, dy in offsets}
+
+
+def shielded(cover, x, y, u, v):
+    dx, dy = u - x, v - y
+    steps = max(abs(dx), abs(dy))
+    for i in range(1, steps):
+        tx, fx = divmod(dx * i + steps // 2, steps)
+        ty, fy = divmod(dy * i + steps // 2, steps)
+        if (x + tx, y + ty) in cover:
+            offset = max(abs(fx - steps // 2), abs(fy - steps // 2))
+            if offset * 3 <= steps:
+                return True
+    return False
+
+
+class Grove(Arena):
+    def landings(self, floors, occupied):
+        cover = set()
+        clear = {
+            (x, y) for x, y, z in floors if z == 0
+            and EDGE_INSET <= x < self.width - EDGE_INSET
+            and EDGE_INSET <= y < self.height - EDGE_INSET
+        }
+        for (a, b, base), (c, d, top), ramp, _ in self.solids:
+            tiles = {(x, y) for x in range(a // UNIT, c // UNIT) for y in range(b // UNIT, d // UNIT)}
+            clear -= tiles
+            if ramp == "Flat" and base == 0 and top > HALF:
+                cover.update(tiles)
+        supplies = {(x // UNIT, y // UNIT) for x, y, z in self.loot if z == 0}
+        reserved = {(x // UNIT, y // UNIT) for x, y, _ in occupied}
+        candidates = clear & around(cover, MAX_COVER_DISTANCE) & around(supplies, MAX_SUPPLY_DISTANCE)
+        candidates -= around(supplies | reserved, 2)
+        spacing = {cell: self.width**2 + self.height**2 for cell in sorted(candidates)}
+        start = min(spacing, key=lambda p: (p[0] - self.width // 2)**2 + (p[1] - self.height // 2)**2)
+        drops = []
+        for _ in range(DROP_COUNT):
+            assert spacing, "Not enough sheltered landings"
+            x, y = max(spacing, key=spacing.get) if drops else start
+            drops.append(center(x, y))
+            for u, v in list(spacing):
+                distance = (x - u)**2 + (y - v)**2
+                if distance < MIN_SPACING**2 or (
+                    distance <= SIGHT_RANGE**2 and not shielded(cover, x, y, u, v)
+                ):
+                    del spacing[u, v]
+                else:
+                    spacing[u, v] = min(spacing[u, v], distance)
+        return drops
 
 
 def tree(woods, x, y, height, mushroom=False):
@@ -85,7 +146,7 @@ def district(woods, x, y, layout, ring, vertical=False):
 
 
 def grove():
-    woods = Arena(1, "Polštářový háj", "Grove", "Grass", 256, 256)
+    woods = Grove(1, "Polštářový háj", "Grove", "Grass", 256, 256)
     woods.bases(128, 4)
     woods.sites = [center(115, 123), center(137, 130)]
     north = [(-23, -8), (-25, 2), (-14, -5), (-4, -11), (-6, -21), (3, -23),

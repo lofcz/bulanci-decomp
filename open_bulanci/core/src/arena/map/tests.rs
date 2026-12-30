@@ -48,6 +48,30 @@ fn all_starts_and_goals_are_on_the_connected_walkable_mesh() {
 }
 
 #[test]
+fn royale_landings_have_supplies_but_no_opening_pistol_shots() {
+    use super::super::{combat::view_range, Mode, Weapon};
+    let map = Map::get(Mode::BattleRoyale.default_map());
+    let range = i64::from(view_range(Weapon::Pistol));
+    let eye = |p: Point| Point::new(p.x, p.y, p.z + HEIGHT / 2);
+    for (i, &landing) in map.drops.iter().enumerate() {
+        for &other in &map.drops[..i] {
+            if landing.distance_squared(other) <= range * range {
+                assert!(
+                    !map.clear(eye(landing), eye(other)),
+                    "open sightline between drops {landing:?} and {other:?}"
+                );
+            }
+        }
+        assert!(
+            map.loot
+                .iter()
+                .any(|&item| landing.distance_squared(item) <= i64::from(SECTOR * 3).pow(2)),
+            "no nearby supplies for {landing:?}"
+        );
+    }
+}
+
+#[test]
 fn actors_can_cross_every_baked_portal_in_both_directions() {
     for id in 0..MAP_COUNT {
         let map = Map::get(id);

@@ -212,6 +212,9 @@ class Arena:
                     separation[i] = distance
         return result
 
+    def landings(self, floors, occupied):
+        return self.positions(floors, DROP_COUNT, occupied + self.loot, 719)
+
     def bake(self):
         floors, adjacent = self.reachable()
         zones, portals = navigation(floors, adjacent)
@@ -219,7 +222,7 @@ class Arena:
         occupied = self.sites + self.flags + self.spawns[0] + self.spawns[1]
         count = 128 if self.theme == "Grove" else 24
         self.loot += self.positions(floors, count - len(self.loot), occupied + self.loot, 111)
-        drops = self.positions(floors, DROP_COUNT, occupied + self.loot, 719)
+        drops = self.landings(floors, occupied)
         data = dict(
             id=self.number, name=self.name, theme=self.theme, ground=self.ground,
             width=self.width * UNIT, height=self.height * UNIT, solids=self.solids,
