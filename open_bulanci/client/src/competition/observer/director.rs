@@ -255,6 +255,16 @@ impl Director {
         self.rig.zoom = (self.rig.zoom * 1.2_f32.powf(lines)).clamp(MIN_ZOOM, MAX_ZOOM);
     }
 
+    pub fn relocate(&mut self, point: Point) {
+        self.select(View::Free);
+        self.rig.camera.center = coords(point + EYE);
+        self.rig.camera.pitch = Camera::default().pitch;
+        self.rig.zoom = self.rig.zoom.max(1.);
+        self.rig.camera.zoom = self.rig.zoom;
+        self.initialized = true;
+        self.last = None;
+    }
+
     pub fn pan(&mut self, dx: i32, dy: i32) {
         if dx == 0 && dy == 0 {
             return;

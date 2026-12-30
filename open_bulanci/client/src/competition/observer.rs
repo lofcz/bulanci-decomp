@@ -1,6 +1,7 @@
 mod dashboard;
 mod director;
 mod recording;
+mod tactics;
 #[cfg(test)]
 mod tests;
 mod timeline;
@@ -28,6 +29,7 @@ enum Panel {
     #[default]
     None,
     Scores,
+    Tactics,
     Help,
 }
 
@@ -36,6 +38,7 @@ pub(super) struct Observer {
     timeline: Timeline,
     director: Director,
     panel: Panel,
+    tactics: tactics::Tactics,
     page: usize,
     drag: Option<Drag>,
     hidden: bool,
@@ -208,6 +211,10 @@ impl Observer {
             BracketLeft | BracketRight => {
                 self.timeline.speed(if key == BracketLeft { -1 } else { 1 })
             }
+            KeyM => self.toggle_map(),
+            ArrowUp | ArrowDown if self.panel == Panel::Tactics => {
+                self.change_level(key == ArrowUp)
+            }
             Tab => self.show(Panel::Scores),
             KeyH | F1 => self.show(Panel::Help),
             KeyV => {
@@ -248,6 +255,8 @@ impl Observer {
         }
         if self.panel == Panel::Scores {
             self.turn_page(lines > 0.);
+        } else if self.panel == Panel::Tactics {
+            self.change_level(lines > 0.);
         } else {
             self.director.zoom(lines);
         }

@@ -77,6 +77,9 @@ impl Observer {
             }
             return true;
         }
+        if self.panel == Panel::Tactics {
+            return self.tap_map(x, y);
+        }
         if self.panel == Panel::Scores {
             if let Some(frame) = self.frame() {
                 if (148..652).contains(&x)
@@ -103,6 +106,14 @@ impl Observer {
             self.panel = Panel::None;
             return true;
         }
+        if (52..90).contains(&y) {
+            match x {
+                12..=134 => return self.key(KeyM, true),
+                135..=180 => return self.key(Minus, true),
+                181..=223 => return self.key(Equal, true),
+                _ => (),
+            }
+        }
         if (482..536).contains(&y) && (12..368).contains(&x) {
             return self.key(if x < 190 { KeyQ } else { KeyE }, true);
         }
@@ -124,11 +135,20 @@ impl Observer {
                 "Click a live player to follow",
             ),
             Panel::Help => d.help(self.recording.is_some()),
+            Panel::Tactics => self.draw_map(&mut d, frame),
             Panel::None => {
                 if self.director.view() == View::Overview {
                     d.markers(self, frame);
                 }
+                super::super::hud::callouts(&mut d, frame, self.camera(), None);
                 d.lower_third(self, frame);
+                d.panel(12, 52, 120, 38, GLASS);
+                d.center(72, 71, "M   Map", AQUA);
+                for left in [138, 184] {
+                    d.panel(left, 52, 40, 38, GLASS);
+                    d.fill(left + 13, 70, 14, 2, WHITE);
+                }
+                d.fill(203, 64, 2, 14, WHITE);
             }
         }
     }
@@ -373,6 +393,7 @@ impl Deck<'_> {
             ("4   5", "Free camera, macro shot"),
             ("Q / E   or click", "Previous or next player"),
             ("G", "Track grenade or return"),
+            ("M   or tap Map", "Tactical map, wheel for floors"),
             ("W A S D   or drag", "Pan the camera"),
             ("Z / X", "Rotate"),
             ("Wheel   or   - / +", "Zoom"),
@@ -391,7 +412,7 @@ impl Deck<'_> {
         .into_iter()
         .enumerate()
         {
-            let y = 146 + i as i32 * 26;
+            let y = 148 + i as i32 * 24;
             self.text(182, y, keys, AQUA);
             self.text(353, y, action, WHITE);
         }

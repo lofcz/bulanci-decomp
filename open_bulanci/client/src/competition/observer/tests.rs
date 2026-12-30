@@ -730,3 +730,67 @@ fn saved_highlights_survive_rewinds_and_clicks_rebuild_their_preroll() {
     assert_eq!(o.take_seek(), Some(0));
     assert_eq!(o.highlights.bar.len(), 2);
 }
+
+#[test]
+fn tactical_map_focus_selects_the_tapped_floor_of_stacked_players() {
+    let mut f = match_frame(3);
+    f.map = bulanci_core::arena::map_id("castle").unwrap();
+    for (i, p) in f.players.iter_mut().enumerate() {
+        p.spawn(Point::new(1456, 1200, 64 * i as i32), 0);
+    }
+    let mut o = Observer::default();
+    o.push(&f);
+    o.update(Duration::ZERO);
+    let at = (282, 293);
+    for (y, id) in [(183, 0), (227, 1), (270, 2)] {
+        assert!(o.click(75, 72));
+        assert!(o.panel == Panel::Tactics);
+        o.click(661, y);
+        o.click(at.0, at.1);
+        assert!(o.panel == Panel::None);
+        assert_eq!(o.director.view(), View::Follow);
+        assert_eq!(subject(&o), Some(id));
+    }
+    f.tick += 1;
+    f.players[2].visible = false;
+    o.push(&f);
+    o.update(Duration::ZERO);
+    o.key(KeyM, true);
+    o.click(661, 270);
+    o.click(at.0, at.1);
+    assert_eq!(o.director.view(), View::Free);
+    assert_eq!(o.camera().center[2], 144.);
+    assert_ne!(subject(&o), Some(2));
+}
+
+#[test]
+fn tactical_controls_change_floor_jump_to_objectives_and_do_not_seek() {
+    let mut f = match_frame(4);
+    f.mode = Mode::Competitive;
+    f.map = bulanci_core::arena::map_id("castle").unwrap();
+    let mut o = Observer::default();
+    o.push(&f);
+    o.update(Duration::ZERO);
+    assert!(o.key(Digit3, true));
+    assert!(o.key(KeyM, true));
+    o.wheel(-1.);
+    o.key(ArrowDown, true);
+    o.click(282, 293);
+    assert_eq!(o.director.view(), View::Free);
+    assert_eq!(o.camera().center[2], 80.);
+    assert!(o.key(KeyM, true));
+    o.click(608, 382);
+    let target = f.map().sites[0];
+    assert_eq!(
+        o.camera().center,
+        [target.x as f32, target.y as f32, target.z as f32 + 16.]
+    );
+    let zoom = o.camera().zoom;
+    o.click(210, 69);
+    o.update(Duration::from_secs(1));
+    assert!(o.camera().zoom > zoom);
+    o.key(KeyM, true);
+    assert!(o.dismiss());
+    assert!(o.panel == Panel::None);
+    assert!(!o.reviewing());
+}
