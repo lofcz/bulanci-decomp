@@ -1,6 +1,6 @@
 use super::super::textures::{descriptor, image};
 use super::super::Scenery;
-use bulanci_core::arena::map::{Map, PropKind};
+use bulanci_core::arena::map::PropKind;
 use bulanci_core::arena::Point;
 
 struct Contacts {
@@ -10,8 +10,8 @@ struct Contacts {
 }
 
 impl Contacts {
-    fn new(scenery: Scenery) -> Self {
-        let map = Map::get(scenery.map);
+    fn new(scenery: &Scenery) -> Self {
+        let map = scenery.level();
         let scale = ((map.width.max(map.height) + 2047) / 2048).max(2);
         let width = (map.width / scale) as usize;
         let height = (map.height / scale) as usize;
@@ -80,7 +80,7 @@ impl Contacts {
 pub(in super::super) fn bake(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-    scenery: Scenery,
+    scenery: &Scenery,
 ) -> wgpu::TextureView {
     let contacts = Contacts::new(scenery);
     let [width, height] = contacts.size;
@@ -103,8 +103,9 @@ mod tests {
         let scene = Scenery {
             map: 1,
             banners: true,
+            ..Scenery::default()
         };
-        let contacts = Contacts::new(scene);
+        let contacts = Contacts::new(&scene);
         for tree in scene
             .props()
             .filter(|p| matches!(p.kind, PropKind::Pine | PropKind::Mushroom))

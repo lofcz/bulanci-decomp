@@ -5,6 +5,8 @@ use bulanci_core::arena::{
     Frame, Mode, Point,
 };
 
+use std::sync::Arc;
+
 mod geometry;
 mod lighting;
 mod renderer;
@@ -18,15 +20,36 @@ type Vec3 = [f32; 3];
 const VOLUMES: usize = 3 * bulanci_core::arena::MAX_PLAYERS;
 const VOLUME_RANGE: f32 = 255.;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Default)]
 struct Scenery {
     map: u8,
     banners: bool,
+    preview: Option<Arc<Map>>,
+    revision: u64,
+}
+
+impl PartialEq for Scenery {
+    fn eq(&self, rhs: &Self) -> bool {
+        self.map == rhs.map
+            && self.banners == rhs.banners
+            && self.revision == rhs.revision
+            && match (&self.preview, &rhs.preview) {
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                (None, None) => true,
+                _ => false,
+            }
+    }
 }
 
 impl Scenery {
-    fn props(self) -> impl Iterator<Item = &'static Prop> {
-        Map::get(self.map)
+    fn level(&self) -> &Map {
+        self.preview
+            .as_deref()
+            .unwrap_or_else(|| Map::get(self.map))
+    }
+
+    fn props(&self) -> impl Iterator<Item = &Prop> {
+        self.level()
             .props
             .iter()
             .filter(move |p| self.banners || p.kind != PropKind::Banner)
@@ -141,15 +164,34 @@ impl Scene {
     pub fn new(camera: Camera, frame: &Frame) -> Self {
         let zone = frame.objectives.zone;
         let royale = frame.mode == Mode::BattleRoyale && (zone.radius > 0 || zone.deadline != 0);
+        let scenery = Scenery {
+            map: frame.map,
+            banners: frame.mode != Mode::Ctf,
+            ..Scenery::default()
+        };
+        let mut scene = Self::empty(camera, scenery);
+        scene.zone = royale.then_some((zone, frame.tick));
+        scene.broken_lights = frame.broken_lights;
+        scene
+    }
+
+    pub fn preview(camera: Camera, map: Arc<Map>, revision: u64) -> Self {
+        let scenery = Scenery {
+            map: map.id,
+            banners: true,
+            preview: Some(map),
+            revision,
+        };
+        Self::empty(camera, scenery)
+    }
+
+    fn empty(camera: Camera, scenery: Scenery) -> Self {
         Self {
             camera,
             focus: None,
-            scenery: Scenery {
-                map: frame.map,
-                banners: frame.mode != Mode::Ctf,
-            },
-            broken_lights: frame.broken_lights,
-            zone: royale.then_some((zone, frame.tick)),
+            scenery,
+            broken_lights: 0,
+            zone: None,
             sprites: Vec::new(),
             shadows: Vec::new(),
             streaks: Vec::new(),

@@ -214,12 +214,12 @@ impl Level {
         device: &gpu::Device,
         queue: &gpu::Queue,
         commands: &mut gpu::CommandEncoder,
-        scenery: super::Scenery,
+        scenery: &super::Scenery,
         pipelines: &Pipelines,
         uniforms: &gpu::Buffer,
     ) -> Self {
-        let map = Map::get(scenery.map);
-        let geometry = Geometry::new(scenery);
+        let map = scenery.level();
+        let geometry = Geometry::new(scenery.clone());
         let vertex = device.create_buffer_init(&gpu::util::BufferInitDescriptor {
             label: Some("Arena geometry"),
             contents: bytemuck::cast_slice(&geometry.vertices),
@@ -270,7 +270,7 @@ impl Level {
         let contacts = lighting::contact::bake(device, queue, scenery);
         let masks = [&shadow, &lamps.view, &contacts];
         Self {
-            scenery,
+            scenery: scenery.clone(),
             retained: false,
             uniforms: Uniforms::new(map),
             vertex,
@@ -619,7 +619,7 @@ impl Renderer {
         target: &gpu::TextureView,
         scene: &Scene,
     ) {
-        let map = Map::get(scene.scenery.map);
+        let map = scene.scenery.level();
         let count = self.prepare(device, queue, scene, map);
         if self
             .level
@@ -630,7 +630,7 @@ impl Renderer {
                 device,
                 queue,
                 commands,
-                scene.scenery,
+                &scene.scenery,
                 &self.pipelines,
                 &self.uniforms,
             ));
