@@ -187,8 +187,10 @@ fn skill_profiles_change_results_across_both_spawn_sides() {
                 let frame = game.step().unwrap();
                 for event in &frame.events {
                     if let crate::arena::Event::Shot { player, .. } = *event {
-                        let group = usize::from(frame.player(player).unwrap().team == side);
-                        shots[group] += 1;
+                        if let Some(shooter) = frame.player(player) {
+                            let group = usize::from(shooter.team == side);
+                            shots[group] += 1;
+                        }
                     }
                 }
             }

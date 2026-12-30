@@ -40,7 +40,7 @@ impl Contact {
     }
 }
 
-fn in_cone(view: Point, delta: Point) -> bool {
+pub(super) fn in_cone(view: Point, delta: Point) -> bool {
     let alignment = i64::from(view.x) * i64::from(delta.x) + i64::from(view.y) * i64::from(delta.y);
     let len2 = |p: Point| i64::from(p.x).pow(2) + i64::from(p.y).pow(2);
     alignment > 0 && 5 * alignment * alignment >= len2(view) * len2(delta)
@@ -75,7 +75,7 @@ fn cue(frame: &Frame, actor: &Actor, event: Event) -> Option<Sound> {
             ..
         } => {
             let kind = SoundKind::Shot(weapon);
-            (Some(player), kind, from, kind.range())
+            (frame.player(player).map(|p| p.id), kind, from, kind.range())
         }
         Event::Impact(hit) if hit.broken => {
             let kind = SoundKind::Break(hit.material);

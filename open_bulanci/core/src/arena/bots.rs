@@ -9,6 +9,7 @@ use program::{Agent, Character};
 mod competitive;
 mod economy;
 mod goals;
+mod hazards;
 mod perception;
 mod radio;
 mod shooting;

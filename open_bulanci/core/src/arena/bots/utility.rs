@@ -211,6 +211,7 @@ pub(super) fn avoid(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Comman
     if style.skill < 50 || actor.flash_until > frame.tick {
         return;
     }
+    hazards::sentries(frame, actor, style, cmd);
     let eye = aim_at(actor);
     for p in &frame.ordnance {
         if p.weapon == Weapon::Mine
