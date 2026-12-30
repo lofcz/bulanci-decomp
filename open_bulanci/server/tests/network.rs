@@ -2729,6 +2729,124 @@ fn late_lease_packets_cannot_redirect_a_reconnected_relay_match() {
 }
 
 #[test]
+fn a_roaming_host_keeps_the_first_split_taps_through_relay_and_recovers_direct_play() {
+    let mut broker = Broker::bind(local()).unwrap();
+    let addr = broker.local_addr().unwrap();
+    let mut hosting = PacketProxy::new(addr);
+    let mut moved = PacketProxy::new(addr);
+    let mut joining = PacketProxy::new(addr);
+    let first = UdpSocket::bind(local()).unwrap();
+    let second = UdpSocket::bind(local()).unwrap();
+    for path in [&first, &second] {
+        path.set_nonblocking(true).unwrap();
+    }
+    let initial = first.local_addr().unwrap();
+    let rebound = second.local_addr().unwrap();
+    let mut host = Player::new(
+        NetworkClient::broker_host(
+            hosting.addr(),
+            "roam",
+            "Host",
+            MatchConfig {
+                capacity: 3,
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+    );
+    let mut guest = Player::new(
+        NetworkClient::broker_join_local(
+            joining.addr(),
+            "roam",
+            &[LocalPlayer::new("One"), LocalPlayer::new("Two")],
+        )
+        .unwrap(),
+    );
+    let mut registration = None;
+    let mut shot = None;
+    let mut relayed = [false; 2];
+    wait(|| {
+        hosting.forward(|packet| {
+            match packet {
+                Packet::Register { .. } => registration = Some(packet.clone()),
+                Packet::Offer { peer, .. } => *peer = Some(initial),
+                _ => {}
+            }
+            true
+        });
+        moved.forward(|_| true);
+        broker.poll().unwrap();
+        joining.forward(|packet| {
+            match packet {
+                Packet::Offer { peer, .. } => {
+                    *peer = Some(if *peer == Some(moved.addr()) {
+                        rebound
+                    } else {
+                        initial
+                    });
+                }
+                Packet::Relay {
+                    message: Message::Inputs(inputs),
+                    ..
+                } => {
+                    for frame in inputs {
+                        if Some(frame.tick) == shot && frame.inputs.shoot {
+                            relayed[frame.player as usize - 1] = true;
+                        }
+                    }
+                }
+                _ => {}
+            }
+            true
+        });
+        let current = if shot.is_some() { &second } else { &first };
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        for path in [&first, &second] {
+            while let Some((n, source)) = receive(path, &mut bytes).unwrap() {
+                if Some(source) == hosting.other {
+                    current
+                        .send_to(&bytes[..n], joining.other.unwrap())
+                        .unwrap();
+                } else if path.local_addr().unwrap() == current.local_addr().unwrap() {
+                    assert_eq!(Some(source), joining.other);
+                    first.send_to(&bytes[..n], hosting.other.unwrap()).unwrap();
+                }
+            }
+        }
+        host.poll();
+        guest.poll();
+        assert!(host.closed.is_none() && guest.closed.is_none());
+        if shot.is_none() && guest.tick() >= 5 && guest.client.route() == Some(Route::Direct) {
+            let mut register = registration.take().unwrap();
+            let Packet::Register { sequence, .. } = &mut register else {
+                unreachable!()
+            };
+            *sequence += 1;
+            moved.other = Some(hosting.addr());
+            hosting.service = moved.addr();
+            send(&moved.socket, addr, &register).unwrap();
+            let tick = host.tick().max(guest.tick()) + 12;
+            shot = Some(tick);
+            for seat in [1, 2] {
+                guest.client.submit(input(seat, tick)).unwrap();
+            }
+        }
+        shot.is_some_and(|tick| host.tick().min(guest.tick()) >= tick)
+            && guest.client.route() == Some(Route::Direct)
+    });
+    let tick = shot.unwrap();
+    assert_eq!(relayed, [true; 2]);
+    assert_eq!(guest.client.local_slots(), [1, 2]);
+    for seat in [1, 2] {
+        assert_eq!(
+            host.frames[tick as usize - 1].inputs[seat as usize],
+            input(seat, tick)
+        );
+    }
+    assert_eq!(guest.frames[..tick as usize], host.frames[..tick as usize]);
+}
+
+#[test]
 fn a_rebound_guest_relays_until_the_new_direct_path_is_confirmed() {
     let mut broker = Broker::bind(local()).unwrap();
     let addr = broker.local_addr().unwrap();

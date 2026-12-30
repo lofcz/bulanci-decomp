@@ -30,6 +30,7 @@ struct Member {
     sequence: u64,
     last_seen: Instant,
     detached: bool,
+    relay_only: bool,
 }
 
 struct Room {
@@ -172,9 +173,25 @@ impl Broker {
                     if sequence <= current.host.sequence {
                         return Ok(());
                     }
+                    let moved = current.host.addr != from;
                     current.host.sequence = sequence;
                     current.host.addr = from;
                     current.host.last_seen = now;
+                    if moved && !current.host.relay_only && !self.relay_only {
+                        for (&ticket, guest) in &current.guests {
+                            if !guest.relay_only && !guest.detached {
+                                send(
+                                    &self.socket,
+                                    guest.addr,
+                                    &Packet::Offer {
+                                        key: guest.key,
+                                        ticket,
+                                        peer: Some(from),
+                                    },
+                                )?;
+                            }
+                        }
+                    }
                 } else {
                     if self.uploads.values().any(|upload| upload.reserves(&room)) {
                         return self.deny(from, key, "Room name already in use");
@@ -191,6 +208,7 @@ impl Broker {
                                 sequence,
                                 last_seen: now,
                                 detached: false,
+                                relay_only: false,
                             },
                             guests: HashMap::new(),
                             hosted: None,
@@ -279,6 +297,7 @@ impl Broker {
                 }
                 guest.addr = from;
                 guest.detached = false;
+                guest.relay_only = relay_only;
                 self.cancellations
                     .remove(&Cancellation::Endpoint(from, key));
                 self.handle(
@@ -309,7 +328,7 @@ impl Broker {
                 {
                     return self.deny(from, key, "Room not found");
                 }
-                let ticket = if let Some((ticket, guest)) = session
+                let (ticket, relay_only) = if let Some((ticket, guest)) = session
                     .guests
                     .iter_mut()
                     .find(|(_, guest)| guest.key == key)
@@ -329,7 +348,7 @@ impl Broker {
                         return Ok(());
                     }
                     guest.last_seen = now;
-                    *ticket
+                    (*ticket, guest.relay_only)
                 } else {
                     if session.guests.len() >= MAX_CONNECTIONS_PER_ROOM {
                         return self.deny(from, key, "Room connections full");
@@ -343,12 +362,13 @@ impl Broker {
                             sequence: 0,
                             last_seen: now,
                             detached: false,
+                            relay_only,
                         },
                     );
                     self.routes.insert(ticket, room);
-                    ticket
+                    (ticket, relay_only)
                 };
-                let direct = session.hosted.is_none() && !self.relay_only && !relay_only;
+                let direct = !session.host.relay_only && !self.relay_only && !relay_only;
                 send(
                     &self.socket,
                     session.host.addr,
@@ -618,6 +638,71 @@ mod tests {
                 assert_eq!(broker.rooms["rebind"].host.key, replacement);
             }
         }
+    }
+
+    #[test]
+    fn host_moves_honor_the_latest_relay_policy_even_after_a_late_find() {
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let first = UdpSocket::bind(local).unwrap();
+        let second = UdpSocket::bind(local).unwrap();
+        let guest = UdpSocket::bind(local).unwrap();
+        guest.set_nonblocking(true).unwrap();
+        let mut broker = Broker::bind(local).unwrap();
+        let now = Instant::now();
+        let host_key = random_token().unwrap();
+        let key = random_token().unwrap();
+        let register = |sequence| Packet::Register {
+            room: "roam".into(),
+            key: host_key,
+            sequence,
+        };
+        let first = first.local_addr().unwrap();
+        let second = second.local_addr().unwrap();
+        let addr = guest.local_addr().unwrap();
+        broker.handle(register(1), first, now).unwrap();
+        let find = Packet::Find {
+            room: "roam".into(),
+            key,
+            relay_only: false,
+        };
+        broker.handle(find.clone(), addr, now).unwrap();
+        let ticket = *broker.routes.keys().next().unwrap();
+        let refresh = |sequence, relay_only| Packet::Refresh {
+            room: "roam".into(),
+            key,
+            ticket,
+            sequence,
+            relay_only,
+        };
+        let offers = || {
+            let mut peers = Vec::new();
+            let mut bytes = [0; DATAGRAM_LIMIT + 1];
+            while let Some((n, _)) = receive(&guest, &mut bytes).unwrap() {
+                let Some(Packet::Offer {
+                    key: recipient,
+                    ticket: reservation,
+                    peer,
+                }) = Packet::decode(&bytes[..n])
+                else {
+                    panic!("expected broker offer")
+                };
+                assert_eq!((recipient, reservation), (key, ticket));
+                peers.push(peer);
+            }
+            peers
+        };
+        broker.handle(refresh(1, true), addr, now).unwrap();
+        broker.handle(find, addr, now).unwrap();
+        broker.handle(register(2), second, now).unwrap();
+        assert_eq!(offers(), [Some(first), None, None]);
+        broker.handle(refresh(2, false), addr, now).unwrap();
+        broker.handle(register(1), first, now).unwrap();
+        broker.handle(register(3), first, now).unwrap();
+        broker.handle(register(4), first, now).unwrap();
+        assert_eq!(offers(), [Some(second), Some(first)]);
+        broker.set_relay_only(true);
+        broker.handle(register(5), second, now).unwrap();
+        assert!(offers().is_empty());
     }
 
     #[test]

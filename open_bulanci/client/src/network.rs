@@ -1512,6 +1512,11 @@ impl NetworkClient {
     }
 
     fn begin_recovery(&mut self, now: Instant) {
+        if let Some(link) = &mut self.link {
+            if now.duration_since(link.last_seen) >= KEEPALIVE * 2 {
+                link.reset_direct_path();
+            }
+        }
         self.recovering = true;
         self.next_send = now;
         self.latency.pending.clear();
@@ -2079,8 +2084,11 @@ impl NetworkClient {
                     }
                     Packet::Offer { key, ticket, peer } if key == broker.key => {
                         if let Some(link) = &mut self.link {
-                            if link.ticket == ticket {
+                            if link.ticket == ticket && link.peer != peer {
                                 link.update_peer(peer);
+                                broker.refresh = now;
+                                self.next_send = now;
+                                self.retry_inputs = now;
                             }
                         } else {
                             if broker.upload.take().is_some() {
@@ -2702,6 +2710,53 @@ fn expired_reservations_end_relay_recovery_without_dropping_direct_peers() {
     assert!(
         matches!(events.as_slice(), [NetworkEvent::Disconnected(reason)] if reason == "Your reservation expired")
     );
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn silent_direct_play_retries_the_first_recovery_request_over_the_broker() {
+    let broker = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    broker.set_nonblocking(true).unwrap();
+    let addr = broker.local_addr().unwrap();
+    let direct = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let peer = direct.local_addr().unwrap();
+    let mut guest = NetworkClient::broker_join(addr, "room", "Guest").unwrap();
+    let ticket = random_token().unwrap();
+    let now = Instant::now();
+    let mut link = Link::new(ticket, Some(peer), Some(addr), now);
+    let (
+        _,
+        Packet::Direct {
+            message: Message::Probe(id),
+            ..
+        },
+    ) = link.probe(now).unwrap()
+    else {
+        unreachable!()
+    };
+    link.observe(now, &Message::ProbeAck(id), false);
+    guest.playing = true;
+    guest.slots.push(1);
+    guest.link = Some(link);
+    guest.drive(now + KEEPALIVE).unwrap();
+    assert_eq!(guest.route(), Some(Route::Direct));
+    guest.drive(now + KEEPALIVE * 2).unwrap();
+    assert!(guest.recovering);
+    assert_eq!(guest.route(), Some(Route::Relay));
+    let mut bytes = [0; DATAGRAM_LIMIT + 1];
+    let mut resumed = false;
+    while let Some((n, _)) = receive(&broker, &mut bytes).unwrap() {
+        if let Some(Packet::Relay {
+            ticket: sent,
+            message: Message::Join,
+            ..
+        }) = Packet::decode(&bytes[..n])
+        {
+            assert_eq!(sent, ticket);
+            resumed = true;
+        }
+    }
+    assert!(resumed);
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

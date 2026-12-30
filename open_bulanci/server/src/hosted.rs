@@ -153,6 +153,7 @@ impl Broker {
                 sequence: 0,
                 last_seen: now,
                 detached: false,
+                relay_only: true,
             },
             pending_addr: None,
             room,
@@ -229,6 +230,7 @@ impl Broker {
             sequence: 0,
             last_seen: now,
             detached: false,
+            relay_only: true,
         };
         self.rooms.insert(
             room.clone(),
