@@ -88,7 +88,7 @@ impl State {
             })
     }
 
-    fn harm(&mut self, map: &Map, index: u16, energy: u16) -> bool {
+    pub(super) fn harm(&mut self, map: &Map, index: u16, energy: u16) -> bool {
         if energy == 0 {
             return false;
         }

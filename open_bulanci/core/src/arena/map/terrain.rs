@@ -34,6 +34,10 @@ impl<'a> Terrain<'a> {
         Self { map, state: None }
     }
 
+    pub(in crate::arena) fn damage_state(&self) -> Option<&'a State> {
+        self.state
+    }
+
     pub(super) fn intact(&self, id: u16) -> bool {
         self.state.is_some_and(|s| !s.broken(usize::from(id)))
     }

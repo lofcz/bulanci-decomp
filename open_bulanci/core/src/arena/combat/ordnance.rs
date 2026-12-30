@@ -17,6 +17,7 @@ const MINE_PROXIMITY: i32 = 30;
 const GRENADE_FUSE: u32 = HZ * 3 / 2;
 const SMOKE_FUSE: u32 = HZ * 3;
 pub(super) const GRENADE_RADIUS: i32 = 2;
+const GRENADE_IMPACT: i64 = 32;
 const GRENADE_GRAVITY: i32 = SUBPIXEL / 4;
 const THROW_SPEED: i32 = 10;
 const MAX_FLIGHT: i32 = 52;
@@ -238,7 +239,12 @@ struct Response {
     slide: i64,
 }
 
-fn surface_hit(terrain: Terrain<'_>, from: Point, to: Point) -> Option<(Hit, Response)> {
+fn surface_hit(
+    terrain: Terrain<'_>,
+    from: Point,
+    to: Point,
+    velocity: Point,
+) -> Option<(Hit, Point, Option<destruction::Impact>)> {
     let collision = terrain.contact_box::<GRENADE_RADIUS>(from, to)?;
     let surface = terrain.surface(collision.solid.map_or(terrain.ground, |s| s.material));
     let hit = Hit {
@@ -246,13 +252,37 @@ fn surface_hit(terrain: Terrain<'_>, from: Point, to: Point) -> Option<(Hit, Res
         normal: collision.hit.normal,
         target: Target::Wall,
     };
-    Some((
-        hit,
-        Response {
-            bounce: 90 + i64::from(surface.restitution),
-            slide: 125 - i64::from(surface.friction) / 2,
-        },
-    ))
+    let response = Response {
+        bounce: 90 + i64::from(surface.restitution),
+        slide: 125 - i64::from(surface.friction) / 2,
+    };
+    let bounce = rebound(velocity, hit, response);
+    let Some(id) = collision.part else {
+        return Some((hit, bounce, None));
+    };
+    let incoming = -dot(velocity, hit.normal).min(0);
+    let scale2 = i64::from(THROW_SPEED * SUBPIXEL).pow(2);
+    let energy = GRENADE_IMPACT * incoming.pow(2) / (dot(hit.normal, hit.normal) * scale2);
+    if energy == 0 {
+        return Some((hit, bounce, None));
+    }
+    let index = usize::from(id);
+    let needed = i64::from(terrain.damage_state()?.remaining(&terrain, index));
+    let impact = destruction::Impact {
+        pos: terrain.parts[index].closest(hit.pos),
+        normal: hit.normal,
+        energy: energy as u16,
+        material: surface.material,
+        part: Some(id),
+        broken: energy >= needed,
+    };
+    let after = if impact.broken {
+        let residual = (energy - needed) * i64::from(SUBPIXEL).pow(2) / energy;
+        scale(velocity, residual.isqrt(), SUBPIXEL.into())
+    } else {
+        bounce
+    };
+    Some((hit, after, Some(impact)))
 }
 
 fn rebound(velocity: Point, hit: Hit, surface: Response) -> Point {
@@ -278,7 +308,10 @@ fn resting(map: Terrain<'_>, p: &Projectile) -> bool {
             .is_some_and(|hit| hit.normal.z > 0)
 }
 
-fn toss_step(p: &mut Projectile, mut trace: impl FnMut(Point, Point) -> Option<(Hit, Response)>) {
+fn toss_step(
+    p: &mut Projectile,
+    mut trace: impl FnMut(Point, Point, Point) -> Option<(Hit, Point)>,
+) {
     p.velocity.z -= GRENADE_GRAVITY / 2;
     let mut delta = integrate(p.velocity, &mut p.remainder);
     p.velocity.z -= GRENADE_GRAVITY / 2;
@@ -288,7 +321,7 @@ fn toss_step(p: &mut Projectile, mut trace: impl FnMut(Point, Point) -> Option<(
             break;
         }
         let to = p.pos + delta;
-        let Some((hit, surface)) = trace(p.pos, to) else {
+        let Some((hit, after)) = trace(p.pos, to, p.velocity) else {
             p.pos = to;
             break;
         };
@@ -296,7 +329,7 @@ fn toss_step(p: &mut Projectile, mut trace: impl FnMut(Point, Point) -> Option<(
         if hit.normal.z > 1 {
             p.pos.z += 1;
         }
-        p.velocity = rebound(p.velocity, hit, surface);
+        p.velocity = after;
         p.remainder = Point::default();
         let approach = -dot(delta, hit.normal);
         if approach <= 0 {
@@ -326,11 +359,28 @@ pub(crate) fn predict_throw<'a>(
         velocity: throw_velocity(aim - from, Point::default()),
         ..Projectile::default()
     };
+    let mut forecast = None;
     for _ in 0..ticks {
-        if resting(map, &p) {
+        let current = forecast
+            .as_ref()
+            .map_or(map, |state| Terrain::new(&map, state));
+        if resting(current, &p) {
             break;
         }
-        toss_step(&mut p, |a, b| surface_hit(map, a, b));
+        toss_step(&mut p, |a, b, velocity| {
+            let current = forecast
+                .as_ref()
+                .map_or(map, |state| Terrain::new(&map, state));
+            let (hit, after, impact) = surface_hit(current, a, b, velocity)?;
+            if let Some(impact) = impact {
+                if let Some(id) = impact.part {
+                    let state = forecast
+                        .get_or_insert_with(|| map.damage_state().cloned().unwrap_or_default());
+                    state.harm(&map, id, impact.energy);
+                }
+            }
+            Some((hit, after))
+        });
     }
     p.pos
 }
@@ -351,23 +401,27 @@ impl Combat {
         }
 
         let owner = p.owner;
-        toss_step(p, |from, to| {
+        toss_step(p, |from, to, velocity| {
             let hit = self.trace::<GRENADE_RADIUS>(frame, owner, from, to, 0)?;
             let response = match hit.target {
-                Target::Wall => return surface_hit(frame.terrain(), from, to),
+                Target::Wall => {
+                    let (hit, after, impact) = surface_hit(frame.terrain(), from, to, velocity)?;
+                    if let Some(impact) = impact {
+                        destruction::record_impact(frame, impact);
+                    }
+                    return Some((hit, after));
+                }
                 Target::Light(i) => {
                     break_light(frame, i);
                     100
                 }
                 Target::Player(_) => BODY_ELASTICITY,
             };
-            Some((
-                hit,
-                Response {
-                    bounce: response,
-                    slide: response,
-                },
-            ))
+            let surface = Response {
+                bounce: response,
+                slide: response,
+            };
+            Some((hit, rebound(velocity, hit, surface)))
         });
         true
     }

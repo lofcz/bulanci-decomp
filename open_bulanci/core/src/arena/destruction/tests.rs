@@ -429,3 +429,37 @@ fn arbitrary_editor_slopes_share_walking_and_raycast_planes() {
         }
     }
 }
+
+#[test]
+fn throw_forecast_breaks_weak_cover_without_mutating_the_live_map() {
+    for (material, shatters) in [("Glass", true), ("Steel", false)] {
+        let mut frame = panel_range(serde_json::json!([
+            {"min":[64,124,0],"max":[192,132,64],"material":material,"tag":"screen"}
+        ]));
+        frame.players.truncate(1);
+        let from = aim_at(&frame.players[0]);
+        let aim = Point::new(132, 15, from.z);
+        let expected =
+            crate::arena::combat::predict_throw(frame.terrain(), Weapon::Smoke, from, aim);
+        assert_eq!(frame.destruction, State::default());
+        let mut combat = Combat::default();
+        let launch = Command {
+            aim,
+            fire: true,
+            weapon: Some(Weapon::Smoke),
+            ..Default::default()
+        };
+        tick(&mut combat, &mut frame, &[launch]);
+        for _ in 0..3 * HZ {
+            tick(&mut combat, &mut frame, &[]);
+            if !frame.smokes.is_empty() {
+                break;
+            }
+        }
+        assert_eq!(frame.destruction.broken(0), shatters);
+        assert!(frame.destruction.damage(0) > 0);
+        assert_eq!(frame.smokes.len(), 1);
+        assert_eq!(frame.smokes[0].pos, expected);
+        assert_eq!(expected.y < 124, shatters);
+    }
+}
