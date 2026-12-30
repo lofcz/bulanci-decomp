@@ -199,6 +199,18 @@ fn lan_discovery_split_controls_chat_and_pause() {
     assert_eq!(frame.inputs[2], input(2, tick));
     assert_eq!(frame.inputs[3], input(3, tick));
     assert_eq!(guest.chats, [(0, "Ahoj!".to_owned())]);
+    assert!(guest.client.send_chat_as(1, "wrong local player").is_err());
+    assert!(guest.client.send_chat_as(2, &"1".repeat(121)).is_err());
+    guest.client.send_chat_as(3, "  čtyři  ").unwrap();
+    guest.client.send_chat_as(2, &"ř".repeat(120)).unwrap();
+    wait(|| {
+        owner.poll();
+        guest.poll();
+        owner.chats.len() == 3 && guest.chats.len() == 3
+    });
+    assert_eq!(owner.chats, guest.chats);
+    assert_eq!(guest.chats[1], (3, "  čtyři  ".to_owned()));
+    assert_eq!(guest.chats[2], (2, "ř".repeat(120)));
     guest.client.set_paused(true).unwrap();
     wait(|| {
         owner.poll();

@@ -34,7 +34,7 @@ pub const RETRY: Duration = Duration::from_millis(120);
 pub const LEASE_REFRESH: Duration = Duration::from_secs(2);
 pub const MAX_INPUTS: usize = 12;
 pub const AUTO_COLOR: u8 = u8::MAX;
-pub const MAX_CHAT: usize = 240;
+pub const MAX_CHAT: usize = 120;
 pub const CHAT_QUEUE: usize = 32;
 pub const MAX_NAME: usize = 48;
 const HEADER: &[u8] = b"OBIP";
@@ -111,6 +111,12 @@ pub fn invalid(message: impl ToString) -> io::Error {
 
 pub fn valid_text(text: &str, max_bytes: usize) -> bool {
     !text.trim().is_empty() && text.len() <= max_bytes && !text.chars().any(char::is_control)
+}
+
+pub fn valid_chat(text: &str) -> bool {
+    !text.is_empty()
+        && text.encode_utf16().count() <= MAX_CHAT
+        && !text.chars().any(char::is_control)
 }
 
 pub fn valid_room(room: &str) -> bool {
@@ -230,6 +236,7 @@ pub enum Message {
     Frame(AuthoritativeFrame),
     Chat {
         sequence: u32,
+        local_player: u8,
         text: String,
     },
     ChatLine {

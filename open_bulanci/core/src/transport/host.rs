@@ -643,7 +643,13 @@ impl GameHost {
             Message::RequestSnapshot { through } => {
                 self.sync(index, through.saturating_sub(HISTORY_TICKS as u64), now)?
             }
-            Message::Chat { sequence, text } if valid_text(&text, MAX_CHAT) => {
+            Message::Chat {
+                sequence,
+                local_player,
+                text,
+            } if valid_chat(&text)
+                && (local_player as usize) < self.clients[index].players.len() =>
+            {
                 if sequence > self.clients[index].chat_sequence {
                     if self
                         .clients
@@ -653,7 +659,7 @@ impl GameHost {
                         return Ok(());
                     }
                     self.clients[index].chat_sequence = sequence;
-                    let slot = self.clients[index].slot;
+                    let slot = self.clients[index].slot + local_player;
                     self.next_chat = self.next_chat.wrapping_add(1);
                     for peer in &mut self.clients {
                         peer.pending_chat

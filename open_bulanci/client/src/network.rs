@@ -6,8 +6,8 @@ use bulanci_core::lockstep::{
 };
 use bulanci_core::replay::Replay;
 use bulanci_core::transport::{
-    invalid, valid_room, valid_text, validate_players, HostedGame, Link, Message, Packet, Token,
-    CHAT_QUEUE, CHUNK_BYTES, DATAGRAM_LIMIT, KEEPALIVE, LEASE_REFRESH, MAX_CHAT, MAX_CHUNKS,
+    invalid, valid_chat, valid_room, valid_text, validate_players, HostedGame, Link, Message,
+    Packet, Token, CHAT_QUEUE, CHUNK_BYTES, DATAGRAM_LIMIT, KEEPALIVE, LEASE_REFRESH, MAX_CHUNKS,
     MAX_INPUTS, MAX_NAME, MAX_REPLAY_CHUNKS, RETRY, SESSION_TIMEOUT, TRANSFER_WINDOW,
 };
 #[cfg(not(target_arch = "wasm32"))]
@@ -314,7 +314,7 @@ pub struct NetworkClient {
     last_controls: [Option<InputFrame>; MAX_PLAYERS as usize],
     latency: Latency,
     chat_sequence: u32,
-    pending_chat: VecDeque<(u32, String)>,
+    pending_chat: VecDeque<(u32, u8, String)>,
     retry_chat: Instant,
     last_chat: u32,
     pause_sequence: u32,
@@ -597,6 +597,13 @@ impl NetworkClient {
         &self.roster
     }
 
+    pub fn chat_round(&self) -> Option<u32> {
+        self.link
+            .as_ref()
+            .filter(|_| self.playing)
+            .map(|link| link.round)
+    }
+
     pub fn config(&self) -> Option<&MatchConfig> {
         self.config.as_ref()
     }
@@ -740,7 +747,16 @@ impl NetworkClient {
     }
 
     pub fn send_chat(&mut self, text: &str) -> io::Result<()> {
-        if !valid_text(text, MAX_CHAT) {
+        let slot = self
+            .slots
+            .first()
+            .copied()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotConnected, "Not in a room"))?;
+        self.send_chat_as(slot, text)
+    }
+
+    pub fn send_chat_as(&mut self, slot: u8, text: &str) -> io::Result<()> {
+        if !valid_chat(text) {
             return Err(invalid("empty or oversized chat message"));
         }
         if self.pending_chat.len() >= CHAT_QUEUE {
@@ -749,17 +765,23 @@ impl NetworkClient {
         if self.slots.is_empty() || self.closed {
             return Err(io::Error::new(io::ErrorKind::NotConnected, "Not in a room"));
         }
+        let local_player = self
+            .slots
+            .iter()
+            .position(|&id| id == slot)
+            .ok_or_else(|| invalid("chat slot is not owned by this connection"))?;
         self.chat_sequence = self.chat_sequence.wrapping_add(1);
         self.pending_chat
-            .push_back((self.chat_sequence, text.into()));
+            .push_back((self.chat_sequence, local_player as u8, text.into()));
         self.flush_chat(Instant::now())
     }
 
     fn flush_chat(&mut self, now: Instant) -> io::Result<()> {
         if now >= self.retry_chat {
-            if let Some((sequence, text)) = self.pending_chat.front() {
+            if let Some((sequence, local_player, text)) = self.pending_chat.front() {
                 self.send(Message::Chat {
                     sequence: *sequence,
+                    local_player: *local_player,
                     text: text.clone(),
                 })?;
                 self.retry_chat = now + RETRY;
@@ -1210,7 +1232,7 @@ impl NetworkClient {
                 slot,
                 sequence,
                 text,
-            } if valid_text(&text, MAX_CHAT) => {
+            } if valid_chat(&text) => {
                 if sequence > self.last_chat {
                     self.last_chat = sequence;
                     events.push(NetworkEvent::Chat { slot, text });
@@ -1221,7 +1243,7 @@ impl NetworkClient {
                 if self
                     .pending_chat
                     .front()
-                    .is_some_and(|(id, _)| *id == sequence)
+                    .is_some_and(|(id, ..)| *id == sequence)
                 {
                     self.pending_chat.pop_front();
                     self.retry_chat = now;
