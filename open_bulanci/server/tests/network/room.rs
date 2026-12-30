@@ -417,3 +417,142 @@ fn a_new_roster_can_launch_after_canceling_a_partial_initial_snapshot() {
 fn a_new_roster_can_launch_after_canceling_an_acknowledged_initial_snapshot() {
     restart_after_guest_leaves_mid_transfer(false)
 }
+
+#[test]
+fn a_guest_confirms_the_roster_they_saw_even_if_the_cancellation_was_lost() {
+    let config = MatchConfig {
+        capacity: 3,
+        countdown: false,
+        ..Default::default()
+    };
+    let source = LevelSource::stock(STOCK_LEVELS[0]).unwrap();
+    let mut owner = Player::new(NetworkClient::host(local(), "Alice", config).unwrap());
+    owner.client.open_lobby().unwrap();
+    let address = owner.client.local_addr().unwrap();
+    let mut path = PacketProxy::new(address);
+    let mut guest = Player::new(NetworkClient::join(path.addr(), "Ben").unwrap());
+    guest.client.wait_for_start_button();
+    let mut leaving = Player::new(NetworkClient::join(address, "Cara").unwrap());
+    wait(|| {
+        owner.poll();
+        path.poll();
+        guest.poll();
+        leaving.poll();
+        owner.client.room_status().is_some_and(|s| s.can_start)
+    });
+    owner.client.start_room(source.clone()).unwrap();
+    wait(|| {
+        owner.poll();
+        path.poll();
+        guest.poll();
+        leaving.poll();
+        guest.client.room_status().is_some_and(|s| s.can_start)
+            && guest.client.shared_maps().is_some()
+    });
+    let chosen = guest.client.room_status().unwrap().revision;
+    guest.client.start_room(source.clone()).unwrap();
+    let mut delayed = None;
+    path.forward(|p| {
+        if matches!(p, Packet::Direct { message: Message::Room(RoomCommand::Confirm { revision }), .. } if *revision == chosen) {
+            delayed = Some(p.clone());
+            return false;
+        }
+        true
+    });
+    let delayed = delayed.unwrap();
+    leaving.client.disconnect();
+    wait(|| {
+        owner.poll();
+        owner.client.roster().len() == 2 && !owner.client.room_status().unwrap().started
+    });
+    let mut replacement = Player::new(NetworkClient::join(address, "Dora").unwrap());
+    wait(|| {
+        owner.poll();
+        replacement.poll();
+        owner.client.room_status().unwrap().can_start
+    });
+    owner.client.start_room(source.clone()).unwrap();
+    wait(|| {
+        owner.poll();
+        replacement.poll();
+        path.forward(|p| {
+            !matches!(p, Packet::Direct {message: Message::Lobby {room: Some(s),..}, ..} if !s.started || s.revision == chosen)
+        });
+        guest.poll();
+        guest
+            .client
+            .room_status()
+            .is_some_and(|s| s.started && s.revision > chosen)
+    });
+    assert!(!guest.client.room_pending());
+    send(&path.socket, address, &delayed).unwrap();
+    wait(|| {
+        owner.poll();
+        path.poll();
+        guest.poll();
+        replacement.poll();
+        guest.client.shared_maps().is_some()
+            && replacement
+                .client
+                .room_status()
+                .is_some_and(|s| s.confirmed)
+    });
+    assert!(guest.client.room_status().unwrap().can_start);
+    assert!(owner.initial.is_none() && guest.initial.is_none());
+    guest.client.start_room(source).unwrap();
+    wait(|| {
+        owner.poll();
+        path.poll();
+        guest.poll();
+        replacement.poll();
+        [&owner, &guest, &replacement]
+            .iter()
+            .all(|p| p.initial.is_some())
+    });
+}
+
+#[test]
+fn selecting_a_revised_map_with_the_same_key_uploads_the_new_contents() {
+    let old = community_level("Bridge");
+    let revised = community_level("Courtyard");
+    let key = old.map_key();
+    let config = MatchConfig::for_source(&old).unwrap();
+    let selected = MatchConfig::for_source(&revised).unwrap();
+    assert_eq!(key, revised.map_key());
+    assert!(!selected.compatible(&config));
+    let mut owner = Player::new(
+        NetworkClient::host_source(local(), &[renamed("Alice", 0)], config, old).unwrap(),
+    );
+    owner.client.open_lobby().unwrap();
+    let mut guest =
+        Player::new(NetworkClient::join(owner.client.local_addr().unwrap(), "Ben").unwrap());
+    guest.client.wait_for_start_button();
+    for player in [&mut owner, &mut guest] {
+        player.client.set_installed_maps([key]).unwrap();
+    }
+    wait(|| {
+        owner.poll();
+        guest.poll();
+        owner.client.room_status().is_some_and(|s| s.can_start)
+            && [&owner, &guest]
+                .iter()
+                .all(|p| p.client.shared_maps() == Some(&[key][..]))
+    });
+    owner.client.start_room(revised.clone()).unwrap();
+    wait(|| {
+        owner.poll();
+        guest.poll();
+        guest.client.room_status().unwrap().can_start
+    });
+    guest.client.start_room(revised.clone()).unwrap();
+    wait(|| {
+        owner.poll();
+        guest.poll();
+        !owner.frames.is_empty() && !guest.frames.is_empty()
+    });
+    for player in [owner, guest] {
+        let active = player.predictor.as_ref().unwrap().confirmed_snapshot();
+        assert_eq!(active.config.content_hash, selected.content_hash);
+        assert_eq!(active.level.as_ref().unwrap().source, revised);
+    }
+}

@@ -226,7 +226,7 @@ impl ClientApp {
             let key = match &action {
                 MenuAction::StartLocal(setup) | MenuAction::Host(setup) => Some(setup.level),
                 MenuAction::Join(_) => self.game.maps.custom,
-                MenuAction::StartRoom(key) => Some(*key),
+                MenuAction::StartRoom { map_key, .. } => Some(*map_key),
                 MenuAction::Replay => self
                     .game
                     .last_replay
@@ -246,15 +246,19 @@ impl ClientApp {
                 self.start_game(setup, false)?
             }
             MenuAction::Join(setup) => self.start_game(setup, true)?,
-            MenuAction::StartRoom(key) => {
-                let (source, _) = self.game.maps.open(key)?;
-                let client = self.game.client.as_mut().context("missing network room")?;
+            MenuAction::StartRoom { map_key, revision } => {
+                let Some(client) = self.game.client.as_mut() else {
+                    return Ok(());
+                };
                 self.menus.send_room_edits(client)?;
                 if !client.room_pending()
-                    && client
-                        .room_status()
-                        .is_some_and(|room| room.can_start && room.choice.map_key == key)
+                    && client.room_status().is_some_and(|room| {
+                        room.can_start
+                            && room.choice.map_key == map_key
+                            && room.revision == revision
+                    })
                 {
+                    let (source, _) = self.game.maps.open(map_key)?;
                     client.start_room(source)?;
                 }
             }
@@ -603,10 +607,15 @@ impl ClientApp {
     }
 
     pub fn poll_network(&mut self) -> Result<()> {
+        self.poll_room()?;
         #[cfg(target_arch = "wasm32")]
         if let Some(action) = self.game.pending_action.take() {
             return self.perform(action);
         }
+        Ok(())
+    }
+
+    fn poll_room(&mut self) -> Result<()> {
         let Some(net) = &mut self.game.client else {
             return Ok(());
         };

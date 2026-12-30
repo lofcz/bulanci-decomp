@@ -15,7 +15,7 @@ struct Launch {
 pub(super) struct Lobby {
     installed: Vec<u32>,
     manual_confirmation: bool,
-    confirming: Option<Instant>,
+    confirming: Option<(u32, Instant)>,
     shared: Vec<u32>,
     status: Option<RoomStatus>,
     next_catalog: Option<Instant>,
@@ -54,10 +54,20 @@ impl Lobby {
         {
             self.launch = None;
         }
-        if !status.started || status.confirmed {
+        if !status.started
+            || status.confirmed
+            || self
+                .confirming
+                .is_some_and(|(revision, _)| revision != status.revision)
+        {
             self.confirming = None;
-        } else if !self.manual_confirmation && self.confirming.is_none() {
-            self.confirming = Some(Instant::now());
+        }
+        if status.started
+            && !status.confirmed
+            && !self.manual_confirmation
+            && self.confirming.is_none()
+        {
+            self.confirming = Some((status.revision, Instant::now()));
         }
         if status.started {
             self.edit = None;
@@ -116,10 +126,10 @@ impl Lobby {
                 *retry = now + RETRY;
             }
         }
-        if let Some(when) = &mut self.confirming {
+        if let Some((revision, when)) = &mut self.confirming {
             if now >= *when {
                 messages.push(RoomCommand::Confirm {
-                    revision: status.revision,
+                    revision: *revision,
                 });
                 *when = now + RETRY;
             }
@@ -298,7 +308,7 @@ impl NetworkClient {
                 return Err(invalid("selected map does not match the host"));
             }
             let now = Instant::now();
-            self.lobby.confirming = Some(now);
+            self.lobby.confirming = Some((room.revision, now));
             return self.drive_room(now);
         }
         let bytes = if source.is_stock()

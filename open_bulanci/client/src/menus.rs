@@ -763,9 +763,10 @@ impl Menus {
             return None;
         }
         if let Some(room) = &self.room {
-            return room
-                .ready()
-                .then_some(MenuAction::StartRoom(self.settings.level));
+            return room.ready().then_some(MenuAction::StartRoom {
+                map_key: room.status.choice.map_key,
+                revision: room.status.revision,
+            });
         }
         let setup = match lobby.setup(&self.settings, &self.entries) {
             Ok(setup) => setup,

@@ -270,14 +270,14 @@ impl GameHost {
                 if STOCK_LEVELS.contains(&key) {
                     return self.launch(LevelSource::stock(key).map_err(invalid)?, now);
                 }
-                if let Some(level) = self.source.as_ref().filter(|level| level.map_key() == key) {
-                    return self.launch(level.clone(), now);
-                }
                 if let RoomCommand::Source {
                     index, count, data, ..
                 } = cmd
                 {
                     return self.upload_source(revision, index, count, data, now);
+                }
+                if let Some(level) = self.source.as_ref().filter(|level| level.map_key() == key) {
+                    return self.launch(level.clone(), now);
                 }
             }
             _ => {}
