@@ -21,6 +21,7 @@ fn main() -> io::Result<()> {
     }
     let mut broker = false;
     let mut relay_only = false;
+    let mut arena_pack = None;
     let mut hosted_rooms = None;
     let mut bind: Option<SocketAddr> = None;
     let mut ws: Option<SocketAddr> = None;
@@ -50,6 +51,11 @@ fn main() -> io::Result<()> {
                 hosted_rooms = Some(value()?.parse().map_err(invalid)?)
             }
             "--bind" => bind = Some(value()?.parse().map_err(invalid)?),
+            "--pack" => {
+                if arena_pack.replace(value()?).is_some() {
+                    return Err(invalid("choose one pack"));
+                }
+            }
             "--ws" => ws = Some(value()?.parse().map_err(invalid)?),
             "--no-ws" => enable_ws = false,
             "--name" => name = value()?,
@@ -84,7 +90,7 @@ fn main() -> io::Result<()> {
                    [--seed N] [--mode score|time|deaths] [--limit N]
                    [--weapons basic|all] [--no-countdown] [--input-delay TICKS]
                    [--rendezvous IP:PORT --room CODE]
-  Rendezvous       --broker [--relay-only] [--hosted-rooms 0..16]
+  Rendezvous       --broker [--relay-only] [--hosted-rooms 0..16] [--pack FILE.pack]
                    --hosted-limit is an alias for --hosted-rooms
                    Up to {DEFAULT_HOSTED_ROOMS} managed matches across classic and arena rooms by default
   Defaults         UDP {DEFAULT_PORT} for matches, UDP {BROKER_PORT} for rendezvous, TCP on UDP port + 1 for WebSockets");
@@ -104,6 +110,12 @@ fn main() -> io::Result<()> {
     }
     if (relay_only || hosted_rooms.is_some()) && !broker {
         return Err(invalid("--relay-only and --hosted-rooms require --broker"));
+    }
+    if let Some(path) = arena_pack {
+        if !broker {
+            return Err(invalid("--pack requires --arena or --broker"));
+        }
+        bulanci_core::arena::content::mount(std::path::Path::new(&path)).map_err(invalid)?;
     }
     let (listen, mut poll): (SocketAddr, Box<dyn FnMut() -> io::Result<()>>) = if broker {
         let mut service = Broker::bind(addr)?;

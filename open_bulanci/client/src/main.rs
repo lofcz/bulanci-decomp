@@ -27,6 +27,18 @@ pub fn compiled_module() -> wasm_bindgen::JsValue {
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]
+pub fn max_pack_size() -> usize {
+    bulanci_core::arena::content::MAX_PACK_BYTES
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn mount_arena_pack(bytes: Vec<u8>) -> Result<(), wasm_bindgen::JsValue> {
+    bulanci_core::arena::content::mount_bytes(bytes).map_err(|e| format!("{e:#}").into())
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
 pub fn simulation_id() -> Vec<u8> {
     bulanci_core::lockstep::SIMULATION_ID.to_vec()
 }

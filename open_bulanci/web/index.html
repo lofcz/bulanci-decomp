@@ -95,9 +95,11 @@ footer button:hover { background:#ffdf8a; }
       <output role="status"></output>
     </div>
     <details id="extras">
-      <summary>Community maps and replays</summary>
+      <summary>Community maps, arena packs and replays</summary>
       <div class="field"><label class="file"><input id="maps" type="file" accept=".eap" multiple>Choose maps</label><span id="maps-name">Optional .eap files</span></div>
       <p>To play a community map online, everyone needs the same file. Hosting a room shares the level data with the server.</p>
+      <div class="field"><label class="file"><input id="pack" type="file" accept=".pack">Arena pack</label><span id="pack-name">Optional .pack file</span></div>
+      <p>For custom arenas, choose the same pack used by the host or replay.</p>
       <div class="field"><label class="file"><input id="replay" type="file" accept=".obr,.obra">Watch replay</label><span id="replay-name">Optional .obr file</span></div>
     </details>
     <footer>
@@ -148,7 +150,7 @@ if (bundled) {
     el('data-help').textContent = 'The original game data is included.'
     el('exe-name').textContent = 'Included bulanci.dat'
     const options = el('extras')
-    options.querySelector('summary').textContent = 'Maps, replays and game data'
+    options.querySelector('summary').textContent = 'Maps, arena packs, replays and game data'
     options.append(el('exe').closest('.field'))
     offerOfflineCopy(el('offline')).catch(() => {})
 }
@@ -160,7 +162,7 @@ const runtimeReady = import('./bulanci_client.js').then(async module => {
     el('status').textContent = String(error)
     el('arenas').disabled = el('launch').disabled = true
 })
-for (const name of ['exe', 'maps', 'replay']) {
+for (const name of ['exe', 'maps', 'pack', 'replay']) {
     const field = el(name)
     const display = el(name + '-name')
     const empty = display.textContent
@@ -231,7 +233,7 @@ function argumentsForGame() {
     if (parameters.has('arenas')) result.push('--arenas')
     if (parameters.has('observer')) result.push('--observer')
     if (parameters.has('economy')) result.push('--economy')
-    for (const name of ['level', 'players', 'total', 'name', 'seed', 'mode', 'limit', 'weapons', 'arena', 'map', 'camera', 'zoom']) {
+    for (const name of ['level', 'players', 'total', 'name', 'seed', 'mode', 'limit', 'weapons', 'arena', 'map', 'camera', 'zoom', 'bot-skill']) {
         const value = parameters.get(name)
         if (value) result.push('--' + name, value)
     }
@@ -255,6 +257,12 @@ async function play(event) {
             file || preview ? undefined : readLastMatch(true), runtimeReady
         ])
         if (!runtime) return
+        const pack = el('pack').files[0]
+        if (pack) {
+            if (pack.size > runtime.max_pack_size()) throw new Error('The selected arena pack is too large.')
+            el('status').textContent = 'Opening ' + pack.name + '…'
+            runtime.mount_arena_pack(await read(pack))
+        }
         const maps = await mapCatalog()
         if (arenaReplay) runtime.restore_arena(arenaReplay)
         el('game').hidden = false
