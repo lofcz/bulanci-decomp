@@ -1,5 +1,5 @@
 use super::{Player, Renderer};
-use crate::android::{Keyboard, Window};
+use crate::android::{Documents, Keyboard, Window};
 use crate::gfx::Rect;
 use crate::input::android::Controls;
 use crate::options::Options;
@@ -16,6 +16,7 @@ struct Game {
     resumed: bool,
     controls: Controls,
     keyboard: Keyboard,
+    documents: Documents,
     editing: bool,
 }
 
@@ -101,6 +102,9 @@ impl Game {
         let Some((_, renderer)) = &mut self.screen else {
             return Ok(false);
         };
+        if self.documents.busy() {
+            self.player.input.cancel_all();
+        }
         let tapped = self.player.input.tapped_field();
         if self
             .player
@@ -119,6 +123,7 @@ impl Game {
             self.player.input.release_keys();
         }
         self.editing = editing;
+        self.documents.update(app, &mut self.player.app);
         self.keyboard.update(
             app,
             &mut self.player.app.menus,
@@ -151,6 +156,7 @@ pub(crate) fn run(app: AndroidApp, options: Options) -> Result<()> {
         resumed: false,
         controls: Controls::default(),
         keyboard: Keyboard::default(),
+        documents: Documents::default(),
         editing: false,
     };
     let result = game.play(&app);

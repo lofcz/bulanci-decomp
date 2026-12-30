@@ -2,7 +2,10 @@ package org.openbulanci.game;
 
 import android.app.AlertDialog;
 import android.app.NativeActivity;
+import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
+import android.content.Intent;
+import android.os.ParcelFileDescriptor;
 import android.os.Build;
 import android.text.InputType;
 import android.view.View;
@@ -12,9 +15,75 @@ import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
+import android.widget.Toast;
+import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 
 public final class BulanciActivity extends NativeActivity {
+    private static final int OPEN_DOCUMENT = 1;
+    private static final int SAVE_DOCUMENT = 2;
+    private CompletableFuture<ParcelFileDescriptor> pendingFile;
+
+    public CompletableFuture<ParcelFileDescriptor> chooseDocument(String suggestedName) {
+        CompletableFuture<ParcelFileDescriptor> result = new CompletableFuture<>();
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || pendingFile != null) {
+                result.complete(null);
+                return;
+            }
+            boolean save = !suggestedName.isEmpty();
+            Intent intent = new Intent(save ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(save ? "application/octet-stream" : "*/*");
+            if (save) intent.putExtra(Intent.EXTRA_TITLE, suggestedName);
+            pendingFile = result;
+            try {
+                startActivityForResult(intent, save ? SAVE_DOCUMENT : OPEN_DOCUMENT);
+            } catch (ActivityNotFoundException | SecurityException error) {
+                pendingFile = null;
+                fileError(result);
+            }
+        });
+        return result;
+    }
+
+    private void fileError(CompletableFuture<ParcelFileDescriptor> result) {
+        result.complete(null);
+        runOnUiThread(() -> Toast.makeText(this, "Soubor se nepodařilo otevřít.", Toast.LENGTH_LONG).show());
+    }
+
+    @Override
+    protected void onActivityResult(int request, int status, Intent data) {
+        super.onActivityResult(request, status, data);
+        if (request != OPEN_DOCUMENT && request != SAVE_DOCUMENT) return;
+        CompletableFuture<ParcelFileDescriptor> result = pendingFile;
+        pendingFile = null;
+        if (result == null) return;
+        if (status != RESULT_OK || data == null || data.getData() == null) {
+            result.complete(null);
+            return;
+        }
+        CompletableFuture.runAsync(() -> {
+            try {
+                ParcelFileDescriptor file = getContentResolver().openFileDescriptor(
+                        data.getData(), request == SAVE_DOCUMENT ? "wt" : "r");
+                if (file == null) {
+                    fileError(result);
+                } else if (!result.complete(file)) {
+                    file.close();
+                }
+            } catch (IOException | SecurityException | IllegalArgumentException error) {
+                fileError(result);
+            }
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (pendingFile != null) pendingFile.cancel(false);
+        super.onDestroy();
+    }
+
     public void fullscreen(boolean enabled) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;

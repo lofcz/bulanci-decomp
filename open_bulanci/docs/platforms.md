@@ -41,7 +41,7 @@ The packager applies an ad hoc signature on macOS and puts the server beside `Op
 
 ## Android
 
-The APK contains the game archive, a native wgpu client and a small Android activity for the on-screen keyboard. It runs on 64-bit ARM and x86 devices from Android 8 (API 26). Install a JDK, Python 3.11 or newer, and the Android SDK command-line tools. Set `ANDROID_HOME` to the SDK directory.
+The APK contains the game archive, a native wgpu client and a small Android activity for the keyboard and file picker. It runs on 64-bit ARM and x86 devices from Android 8 (API 26). Install a JDK, Python 3.11 or newer, and the Android SDK command-line tools. Set `ANDROID_HOME` to the SDK directory.
 
 ```sh
 rustup target add aarch64-linux-android x86_64-linux-android
@@ -52,7 +52,13 @@ adb install -r ../build/rust/dist/bulanci.apk
 
 The packager uses the Android debug key for local installation. Use `--unsigned` to sign separately or `--abi arm64-v8a` to build for ARM alone. For silent testing append `--launch --mute` to the packaging command. Arguments following `--launch` are stored in that APK.
 
-Tap a text field to edit it with the Android keyboard. Use the left stick to move, the crosshair to shoot and the arrows to switch weapons. Android Back opens pause during play. The game scans its own `Maps` directory at startup and saves the most recent menu match as `last-match.obr`. After the first launch, you can copy files using ADB.
+Tap a text field to edit it with the Android keyboard. Use the left stick to move, the crosshair to shoot and the arrows to switch weapons. Android Back opens pause during play.
+
+Choose **Mapa...** in the local setup screen to import a community `.eap` map. The game checks the file and selects the imported map. To play online, import the same map on each device before joining.
+
+Choose **Uložit** on the score screen to save a copy of the recording. **Záznam** in setup lets you play or save the most recent match, or open another `.obr` file with **Otevřít**. Drag the playback bar to seek, tap the center button to pause, or use the arrows to skip five seconds.
+
+The game also scans its own `Maps` directory at startup and saves the most recent menu match as `last-match.obr`. After the first launch, you can transfer files with ADB.
 
 ```sh
 adb push my-level.eap /sdcard/Android/data/org.openbulanci.game/files/Maps/

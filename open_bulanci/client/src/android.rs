@@ -1,7 +1,9 @@
+mod documents;
 use crate::input::Input;
 use crate::menus::{Menus, TextEdit};
 use crate::options::Options;
 use anyhow::{Context, Result};
+pub(crate) use documents::{Document, Documents};
 use jni::objects::{GlobalRef, JObject, JString, JValue};
 use jni::{JNIEnv, JavaVM};
 use ndk::native_window::NativeWindow;
@@ -33,10 +35,10 @@ impl HasDisplayHandle for Window {
     }
 }
 
-fn with_activity(
+fn with_activity<T>(
     app: &AndroidApp,
-    f: impl FnOnce(&mut JNIEnv, JObject) -> Result<()>,
-) -> Result<()> {
+    f: impl FnOnce(&mut JNIEnv, JObject) -> Result<T>,
+) -> Result<T> {
     let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr().cast())? };
     let mut env = vm.get_env()?;
     env.with_local_frame(8, |env| {

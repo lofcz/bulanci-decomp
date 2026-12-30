@@ -92,6 +92,8 @@ impl SavedDialog {
 pub struct Menus {
     pub settings: Settings,
     pub(crate) cue: Option<MenuCue>,
+    #[cfg(target_os = "android")]
+    pub(crate) document: Option<crate::android::Document>,
     levels: Vec<LevelDescriptor>,
     search_titles: Vec<String>,
     visible_levels: Vec<usize>,
@@ -164,6 +166,8 @@ impl Menus {
             rules: RuleEditor::new(lobby_round),
             settings,
             cue: None,
+            #[cfg(target_os = "android")]
+            document: None,
             visible_levels: (0..levels.len()).collect(),
             search: String::new(),
             previews: vec![std::cell::OnceCell::new(); levels.len()],
@@ -258,7 +262,7 @@ impl Menus {
                     match history::load() {
                         Ok(pages) => self.history = pages,
                         Err(error) => {
-                            self.error(format!("Historii nelze načíst. {error}"));
+                            self.show_message(format!("Historii nelze načíst. {error}"));
                             return true;
                         }
                     }
@@ -411,7 +415,7 @@ impl Menus {
         self.push(Page::Scores);
     }
 
-    pub fn error(&mut self, message: impl Into<String>) {
+    pub fn show_message(&mut self, message: impl Into<String>) {
         if self.page() != Some(Page::Message) {
             self.push(Page::Message);
         }
@@ -489,14 +493,7 @@ impl Menus {
             if self.lobby_round.level == old && self.room.is_none() && (!retained || update) {
                 self.lobby_round.level = level.key;
             }
-            if !self.levels.iter().any(|entry| entry.key == level.key) {
-                let index = self
-                    .levels
-                    .partition_point(|entry| entry.version <= level.version);
-                self.search_titles.insert(index, level.title.to_lowercase());
-                self.previews.insert(index, Default::default());
-                self.levels.insert(index, level);
-            }
+            self.insert_level(level);
         }
         if self.settings.level == old {
             self.settings.level_guid = previous.guid;
@@ -804,6 +801,28 @@ impl Menus {
         }
     }
 
+    #[cfg(any(test, target_arch = "wasm32", target_os = "android"))]
+    fn insert_level(&mut self, level: LevelDescriptor) {
+        if self.levels.iter().any(|entry| entry.key == level.key) {
+            return;
+        }
+        let index = self
+            .levels
+            .partition_point(|entry| entry.version <= level.version);
+        self.search_titles.insert(index, level.title.to_lowercase());
+        self.previews.insert(index, Default::default());
+        self.levels.insert(index, level);
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn select_imported_map(&mut self, level: LevelDescriptor) {
+        self.lobby_round.level = level.key;
+        self.insert_level(level);
+        self.search.clear();
+        self.filter_levels();
+        self.focus = Some(Target::Levels);
+    }
+
     fn remember_round(&mut self, setup: &MatchSetup) {
         self.remember_level(setup.level);
         self.settings.mode = setup.mode;
@@ -1104,6 +1123,12 @@ impl Menus {
                 return Some(MenuAction::Resume);
             }
             Target::Restart => return Some(MenuAction::Restart),
+            #[cfg(target_os = "android")]
+            Target::Replay if matches!(self.page(), Some(Page::Lobby(_))) => {
+                self.push(Page::Replay)
+            }
+            #[cfg(target_os = "android")]
+            Target::Document(action) => self.document = Some(action),
             Target::Replay => return Some(MenuAction::Replay),
             Target::Leave => {
                 let action = if self.page() == Some(Page::Pause) {

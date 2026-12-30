@@ -112,6 +112,16 @@ impl Game {
         };
         Ok((game, descriptors))
     }
+
+    pub(crate) fn saved_replay(&self) -> Result<Arc<Replay>> {
+        if let Some(path) = &self.replay_path {
+            return Ok(Arc::new(Replay::load(path)?));
+        }
+        self.last_replay
+            .clone()
+            .context("Žádný záznam není k dispozici.")
+    }
+
     pub fn replay_available(&self) -> bool {
         self.last_replay.is_some() || self.replay_path.as_ref().is_some_and(|p| p.is_file())
     }
@@ -547,14 +557,11 @@ impl ClientApp {
             .as_ref()
             .context("Missing bulanci.dat or bulanci.exe, use --data")?;
         self.finish_recording()?;
-        let replay = if let Some(path) = &self.game.replay_path {
-            Arc::new(Replay::load(path)?)
-        } else {
-            self.game
-                .last_replay
-                .clone()
-                .context("Žádný záznam není k dispozici.")?
-        };
+        let replay = self.game.saved_replay()?;
+        self.play_replay(replay)
+    }
+
+    pub(crate) fn play_replay(&mut self, replay: Arc<Replay>) -> Result<()> {
         let pack = self.game.maps.for_match(&replay.initial.config)?;
         let session = Session::playback(replay)?;
         self.game.disconnect();
@@ -847,7 +854,7 @@ impl ClientApp {
                     if self.game.session.as_ref().is_some_and(Session::complete) {
                         self.menus.set_rematch_status(0, 0, false);
                         if net.rematch_requested() {
-                            self.menus.error(reason);
+                            self.menus.show_message(reason);
                         }
                         self.game.disconnect();
                         self.menus.set_network_chat(None);

@@ -1058,7 +1058,11 @@ impl Menus {
             }
             Page::Replay => {
                 p.dialog(390, 166, "Záznam hry");
-                let info = if self.replay {
+                let info = if cfg!(target_os = "android") && self.replay {
+                    "Poslední zápas nebo záznam ze souboru"
+                } else if cfg!(target_os = "android") {
+                    "Otevřít záznam ze souboru?"
+                } else if self.replay {
                     "Přehrát poslední zápas?"
                 } else {
                     "Zatím není k dispozici žádný záznam."

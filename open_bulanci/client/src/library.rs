@@ -2,6 +2,8 @@
 mod browser;
 #[cfg(not(target_arch = "wasm32"))]
 mod catalog;
+#[cfg(all(not(target_arch = "wasm32"), any(test, target_os = "android")))]
+mod import;
 
 use crate::arena::RetailAssets;
 use crate::options::Options;
@@ -43,6 +45,7 @@ pub(crate) fn current_revision<'a>(
 }
 
 #[derive(Default)]
+#[cfg_attr(target_os = "android", derive(Clone))]
 pub struct MapLibrary {
     #[cfg(not(target_arch = "wasm32"))]
     paths: BTreeMap<u32, PathBuf>,

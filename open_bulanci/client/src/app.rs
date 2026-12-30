@@ -430,7 +430,7 @@ impl ClientApp {
             if self.phase != AppPhase::Menu {
                 self.leave_match()?;
             }
-            self.menus.error(format!("{e:#}"));
+            self.menus.show_message(format!("{e:#}"));
         }
         if let Some(audio) = &self.audio {
             audio.set_volume_preview(self.game.retail.as_ref(), self.menus.volume_preview());

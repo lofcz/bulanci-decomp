@@ -67,6 +67,8 @@ pub(super) enum Target {
     Resume,
     Restart,
     Replay,
+    #[cfg(target_os = "android")]
+    Document(crate::android::Document),
     Leave,
 }
 
@@ -366,14 +368,36 @@ impl Menus {
                 controls.push(C::button(Leave, x + 100, 540, "Menu"));
                 if self.replay {
                     controls.push(C::button(Replay, x + 200, 540, "Záznam"));
+                    #[cfg(target_os = "android")]
+                    controls.push(C::button(
+                        Document(crate::android::Document::SaveReplay),
+                        x + 300,
+                        540,
+                        "Uložit",
+                    ));
                 }
             }
             Page::Waiting if chat.is_some() => controls.push(C::button(Leave, 219, 368, "Zrušit")),
             Page::Waiting => controls.push(C::button(Leave, 359, 368, "Zrušit")),
+            #[cfg(target_os = "android")]
+            Page::Replay => {
+                use crate::android::Document::{OpenReplay, SaveReplay};
+                if self.replay {
+                    controls.push(C::button(Replay, 221, 339, "Přehrát"));
+                    controls.push(C::button(Document(OpenReplay), 313, 339, "Otevřít"));
+                    controls.push(C::button(Document(SaveReplay), 405, 339, "Uložit"));
+                    controls.push(C::button(Back, 497, 339, "Zpět"));
+                } else {
+                    controls.push(C::button(Document(OpenReplay), 309, 339, "Otevřít"));
+                    controls.push(C::button(Back, 409, 339, "Zpět"));
+                }
+            }
+            #[cfg(not(target_os = "android"))]
             Page::Replay if self.replay => {
                 controls.push(C::button(Replay, 309, 339, "Přehrát"));
                 controls.push(C::button(Back, 409, 339, "Zpět"));
             }
+            #[cfg(not(target_os = "android"))]
             Page::Replay => controls.push(C::button(Back, 359, 339, "Zpět")),
             Page::History => {
                 controls.push(C::new(History(PageButton::First), 270, 516, 16, 23));
@@ -434,8 +458,17 @@ impl Menus {
         controls.push(C::button(Target::Start, 270, 516, start));
         controls.push(C::button(Target::Back, 370, 516, "Zrušit"));
         controls.push(C::button(Target::Help, 470, 516, "Nápověda"));
-        if self.replay {
+        if self.replay || cfg!(target_os = "android") {
             controls.push(C::button(Target::Replay, 570, 516, "Záznam"));
+        }
+        #[cfg(target_os = "android")]
+        if !lobby.join {
+            controls.push(C::button(
+                Target::Document(crate::android::Document::OpenMap),
+                670,
+                516,
+                "Mapa...",
+            ));
         }
     }
 }
