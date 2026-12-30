@@ -1694,6 +1694,10 @@ impl Predictor {
     }
 
     pub fn sync(&mut self, snapshot: Snapshot) -> Result<()> {
+        self.replace_snapshot(snapshot).map(drop)
+    }
+
+    pub fn replace_snapshot(&mut self, snapshot: Snapshot) -> Result<Snapshot> {
         check_protocol(snapshot.config.protocol)?;
         check_simulation_id(&snapshot.config.simulation_id)?;
         ensure!(
@@ -1744,6 +1748,7 @@ impl Predictor {
                 diverged |= tick < target;
             }
         }
-        self.confirm_frames(target, diverged, &mut std::iter::empty(), &mut |_, _| {})
+        self.confirm_frames(target, diverged, &mut std::iter::empty(), &mut |_, _| {})?;
+        Ok(previous.snapshot)
     }
 }

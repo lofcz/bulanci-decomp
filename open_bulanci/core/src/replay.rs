@@ -143,6 +143,7 @@ impl Replay {
         &mut self,
         through: u64,
         hash: StateHash,
+        checkpoint: Option<&Snapshot>,
         since: impl Fn(u64) -> I,
     ) -> Result<usize> {
         let (cursor, previous) = self.cursor();
@@ -166,8 +167,17 @@ impl Replay {
                 "missing replay history through tick {through}"
             );
             let keep = (first - 1 - self.initial.tick) as usize;
-            let mut game = Timeline::new(self.initial.clone())?;
-            for frame in &self.frames[..keep] {
+            let anchor = checkpoint
+                .filter(|state| {
+                    state.tick == first - 1
+                        && state.tick == cursor
+                        && state.hash == previous
+                        && state.config == self.initial.config
+                })
+                .unwrap_or(&self.initial);
+            let start = (anchor.tick - self.initial.tick) as usize;
+            let mut game = Timeline::new(anchor.clone())?;
+            for frame in &self.frames[start..keep] {
                 frame.play(&mut game)?;
             }
             for frame in recent {
@@ -203,13 +213,24 @@ impl Replay {
     }
 
     pub fn record_confirmed(&mut self, peer: &Predictor) -> Result<usize> {
+        self.record_confirmed_from(peer, None)
+    }
+
+    pub fn record_confirmed_from(
+        &mut self,
+        peer: &Predictor,
+        checkpoint: Option<&Snapshot>,
+    ) -> Result<usize> {
         ensure!(
             *peer.config() == self.initial.config,
             "different replay configuration"
         );
-        self.append(peer.confirmed_tick(), peer.confirmed_hash(), |tick| {
-            peer.confirmed_frames_since(tick)
-        })
+        self.append(
+            peer.confirmed_tick(),
+            peer.confirmed_hash(),
+            checkpoint,
+            |tick| peer.confirmed_frames_since(tick),
+        )
     }
 
     pub fn record_authoritative(&mut self, host: &Authority) -> Result<usize> {
@@ -217,7 +238,9 @@ impl Replay {
             *host.config() == self.initial.config,
             "different replay configuration"
         );
-        self.append(host.tick(), host.hash(), |tick| host.frames_since(tick))
+        self.append(host.tick(), host.hash(), None, |tick| {
+            host.frames_since(tick)
+        })
     }
 
     pub fn merge_history(&mut self, mut earlier: Replay) -> Result<()> {

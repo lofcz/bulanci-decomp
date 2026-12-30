@@ -9,7 +9,7 @@ use bulanci_core::engine::TICK_RATE;
 use bulanci_core::levels::{LevelSource, LevelState};
 use bulanci_core::lockstep::{
     AuthoritativeFrame, Authority, Command, InputFrame, MatchConfig, Phase, Predictor, RosterEntry,
-    Snapshot, StateHash, HISTORY_TICKS, MAX_PLAYERS,
+    Snapshot, StateHash, MAX_PLAYERS,
 };
 use bulanci_core::replay::{Replay, ReplayPlayer, REPLAY_PART_TICKS};
 use bulanci_core::{FrameInputs, RoundMode, RoundRules, WorldState};
@@ -680,45 +680,43 @@ impl Session {
 
     fn sync_through(&mut self, snapshot: Snapshot, boundary: u64) -> Result<()> {
         if let Timeline::Connected(peer) = &mut self.timeline {
-            let before = peer.confirmed_snapshot();
+            let before = peer.replace_snapshot(snapshot)?;
             let through = before.tick;
-            let replaced = before.hash != snapshot.hash;
-            let crossing = (snapshot.tick > boundary
-                || boundary.saturating_sub(through) < HISTORY_TICKS as u64)
-                .then(|| before.clone());
-            let catch_up = (snapshot.tick > before.tick.saturating_add(1)
-                && snapshot.simulation.state.players.iter().any(|player| {
+            let confirmed = peer.confirmed_snapshot();
+            let replaced = before.hash != confirmed.hash;
+            let catch_up = confirmed.tick > through.saturating_add(1)
+                && confirmed.simulation.state.players.iter().any(|player| {
                     !player.is_bot()
                         && before
                             .simulation
                             .player(player.id)
                             .is_some_and(|p| p.deaths != player.deaths || p.kills != player.kills)
-                }))
-            .then(|| before.clone());
-            peer.sync(snapshot)?;
-            if self.awaiting_snapshot || replaced || through != peer.confirmed_tick() {
-                self.motion.reset(peer.confirmed_snapshot());
+                });
+            if self.awaiting_snapshot || replaced || through != confirmed.tick {
+                self.motion.reset(confirmed);
             }
             Self::remember_seats(
                 &mut self.seat_colors,
-                &peer.confirmed_snapshot().roster,
+                &confirmed.roster,
                 peer.confirmed_frames_since(through)
                     .flat_map(|f| &f.commands),
             );
-            if let Some(initial) = catch_up {
-                self.hud.recover_scores(initial, peer);
+            if catch_up {
+                self.hud.recover_scores(before.clone(), peer);
             }
             self.hud.record_network_scores(peer);
             self.awaiting_snapshot = false;
-            self.record_received(crossing, boundary)?;
+            self.record_received(Some(before), boundary)?;
         }
         Ok(())
     }
 
-    fn record_received(&mut self, checkpoint: Option<Snapshot>, boundary: u64) -> Result<()> {
+    fn record_received(&mut self, mut checkpoint: Option<Snapshot>, boundary: u64) -> Result<()> {
         if let Timeline::Connected(peer) = &self.timeline {
             if peer.confirmed_tick() > boundary {
-                let previous = checkpoint.context("missing replay boundary checkpoint")?;
+                let previous = checkpoint
+                    .take()
+                    .context("missing replay boundary checkpoint")?;
                 let checkpoint = if previous.tick == boundary {
                     previous
                 } else {
@@ -747,7 +745,7 @@ impl Session {
         }
         if let Timeline::Connected(peer) = &self.timeline {
             if let Some(replay) = &mut self.recording {
-                if let Err(reason) = replay.record_confirmed(peer) {
+                if let Err(reason) = replay.record_confirmed_from(peer, checkpoint.as_ref()) {
                     eprintln!("Restoring match history after {reason:#}");
                     let first = self.first_tick
                         + Self::replay_part_start(peer.confirmed_tick() - self.first_tick);

@@ -1492,6 +1492,57 @@ fn stalled_peer_has_bounded_history_and_recovers_from_a_checkpoint() -> Result<(
 }
 
 #[test]
+fn the_last_confirmed_checkpoint_joins_a_full_recovery_window() -> Result<()> {
+    let mut host = room(MatchConfig::for_map(65857)?)?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut recording = Replay::new(host.snapshot());
+    host.schedule(1, Command::Start)?;
+    for tick in 1..TICK_RATE {
+        host.submit(controls(tick, 0))?;
+        let frame = host.advance()?;
+        recording.record(frame.clone())?;
+        peer.receive(frame)?;
+    }
+    let mut wrong = Authority::from_snapshot(host.snapshot())?;
+    wrong.schedule(TICK_RATE, Command::Pause(true))?;
+    wrong.advance()?;
+    let different = wrong.snapshot();
+    let frame = host.advance()?;
+    recording.record(frame.clone())?;
+    peer.receive(frame)?;
+    let before = host.snapshot();
+    assert_eq!(before.tick, different.tick);
+    assert_ne!(before.hash, different.hash);
+    let mut expected = recording.clone();
+    for _ in 0..RECOVERY_TICKS {
+        for player in 0..2 {
+            host.submit(controls(host.tick() + 1, player))?;
+        }
+        expected.record(host.advance()?)?;
+        wrong.advance()?;
+    }
+    let checkpoint = peer.replace_snapshot(host.sync_snapshot_since(before.tick))?;
+    assert_eq!(checkpoint, before);
+    assert_eq!(
+        peer.confirmed_frames_since(0).next().unwrap().tick,
+        before.tick + 1
+    );
+    let other = Predictor::new(wrong.sync_snapshot())?;
+    let original = recording.clone();
+    assert!(recording
+        .record_confirmed_from(&other, Some(&different))
+        .is_err());
+    assert_eq!(recording, original);
+    assert_eq!(
+        recording.record_confirmed_from(&peer, Some(&checkpoint))?,
+        RECOVERY_TICKS
+    );
+    assert_eq!(recording, expected);
+    assert_eq!(recording.verify()?, host.snapshot());
+    Ok(())
+}
+
+#[test]
 fn resync_beyond_retransmit_window_restores_all_missed_replay_frames() -> Result<()> {
     let mut host = room(MatchConfig::for_map(65857)?)?;
     let mut peer = Predictor::new(host.snapshot())?;
