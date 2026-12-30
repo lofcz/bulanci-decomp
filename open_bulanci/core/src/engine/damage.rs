@@ -187,6 +187,7 @@ impl EngineSimulation {
         self.state.deaths.retain(|d| d.player_id != id);
         p.bot = Default::default();
         self.arm_bot_timers(id);
+        self.collect_items(index);
         self.state.events.push(GameEvent::Respawn { player: id });
         true
     }

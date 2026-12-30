@@ -98,7 +98,6 @@ impl EngineSimulation {
                     .unwrap_or_default();
                 self.controls(index, input);
             }
-            self.collect_items(index);
         }
         self.advance_mines();
         self.advance_explosions();

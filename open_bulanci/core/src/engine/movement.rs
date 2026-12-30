@@ -203,8 +203,9 @@ impl EngineSimulation {
             let frame = (now.saturating_sub(point.started_ms) / 71).min(7) as u8;
             if point.frame < 3 && frame >= 3 {
                 let pos = self.center_for_hitbox(point.destination);
-                if let Some(p) = self.player_mut(point.player_id) {
-                    p.pos = pos;
+                if let Some(index) = self.player_index(point.player_id) {
+                    self.state.players[index].pos = pos;
+                    self.collect_items(index);
                 }
             }
             self.state.teleports[i].frame = frame;
@@ -218,6 +219,7 @@ impl EngineSimulation {
         if self.state.teleports.iter().any(|t| t.player_id == p.id) {
             return false;
         }
+        let before = p.bounds();
         if p.walking {
             p.stop_walking();
         }
@@ -234,6 +236,9 @@ impl EngineSimulation {
         if walk {
             p.walking = true;
             p.walk_started_ms = now;
+        }
+        if p.bounds() != before {
+            self.collect_items(index);
         }
         true
     }
@@ -255,7 +260,12 @@ impl EngineSimulation {
             if down {
                 self.face(index, dir, true);
             } else if self.state.players[index].facing_dir == dir {
-                self.state.players[index].stop_walking();
+                let p = &mut self.state.players[index];
+                let before = p.bounds();
+                p.stop_walking();
+                if p.bounds() != before {
+                    self.collect_items(index);
+                }
             }
         }
         let id = self.state.players[index].id;
@@ -292,6 +302,7 @@ impl EngineSimulation {
         } else {
             (0, dy * t.player_speed / PLAYER_SPEED, dx)
         };
+        let before = p.bounds();
         let prev = p.hitbox_with(t);
         let proposed = prev.origin().offset(dx, dy).rect(t.player_w, t.player_h);
         let wall = self
@@ -313,7 +324,11 @@ impl EngineSimulation {
         p.steps = step;
         p.walk_frame = (step % 8) as u8;
         p.sway += sway;
-        if p.is_roaming() && (dx, dy) != unclamped {
+        let blocked = p.is_roaming() && (dx, dy) != unclamped;
+        if p.bounds() != before {
+            self.collect_items(index);
+        }
+        if blocked {
             self.wander(index);
         }
     }

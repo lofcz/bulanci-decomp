@@ -266,7 +266,10 @@ fn basic_mode_has_one_shared_shotgun_returned_on_death() {
     assert_eq!(s.state.pickups[0].slot, 100);
     let pos = s.state.pickups[0].pos;
     s.player_mut(0).unwrap().pos = pos;
-    s.tick(&[]);
+    s.tick(&[Some(FrameInputs {
+        left: true,
+        ..Default::default()
+    })]);
     assert!(s.state.pickups.is_empty());
     assert_eq!(s.player(0).unwrap().weapon, Weapon::Shotgun);
     s.hit(0, 1, RIGHT);

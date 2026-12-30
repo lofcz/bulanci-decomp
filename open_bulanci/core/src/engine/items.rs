@@ -58,21 +58,19 @@ impl EngineSimulation {
             .push(GameEvent::Pickup { player: id, weapon });
     }
 
-    pub fn place_pickup(&mut self, weapon: Weapon, pos: Position) -> bool {
+    fn pickup_slot(&self, weapon: Weapon) -> Option<u8> {
         if weapon.pickup_track() == 0 {
-            return false;
+            return None;
         }
-        let slots = if weapon == Weapon::Shotgun {
+        let mut slots = if weapon == Weapon::Shotgun {
             100..101
         } else {
             101..108
         };
-        let Some(slot) = slots
-            .into_iter()
-            .find(|&slot| !self.state.pickups.iter().any(|p| p.slot == slot))
-        else {
-            return false;
-        };
+        slots.find(|&slot| !self.state.pickups.iter().any(|p| p.slot == slot))
+    }
+
+    fn insert_pickup(&mut self, slot: u8, weapon: Weapon, pos: Position) {
         self.state.pickups.push(Pickup {
             weapon,
             slot,
@@ -80,18 +78,26 @@ impl EngineSimulation {
             spawned_ms: self.elapsed_ms(),
         });
         self.state.pickups.sort_by_key(|p| p.slot);
+    }
+
+    pub fn place_pickup(&mut self, weapon: Weapon, pos: Position) -> bool {
+        let Some(slot) = self.pickup_slot(weapon) else {
+            return false;
+        };
+        self.insert_pickup(slot, weapon, pos);
         true
     }
 
     pub fn spawn_pickup(&mut self, weapon: Weapon) -> bool {
-        if weapon.pickup_track() == 0 {
+        let Some(slot) = self.pickup_slot(weapon) else {
             return false;
-        }
+        };
         let (w, h) = weapon.pickup_size();
         let Some(pos) = self.safe_position(w, h) else {
             return false;
         };
-        self.place_pickup(weapon, pos)
+        self.insert_pickup(slot, weapon, pos);
+        true
     }
 
     pub fn place_bonus(&mut self, kind: BonusKind, pos: Position) {
@@ -175,7 +181,7 @@ impl EngineSimulation {
             self.state.round.next_bonus_ms = now + 25000;
         }
         if rules.weapon_mode == WeaponMode::AllWeapons && now >= self.state.round.next_pickup_ms {
-            self.state.round.next_pickup_ms = now + if rules.training { 10000 } else { 5000 };
+            self.state.round.next_pickup_ms += if rules.training { 10000 } else { 5000 };
             if self.rand_range(0, 100) < 80 {
                 let mut weapon = match self.rand_range(0, 124) / 25 {
                     0 => Weapon::Shotgun,
