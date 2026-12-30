@@ -1,0 +1,693 @@
+use super::connection::Connection;
+use super::controls::Controls;
+use super::effects::Effects;
+use super::hud::{widgets::*, Hud};
+use super::observer::Observer;
+use super::studio::Cast;
+use super::world::{Camera, Scene};
+use super::Font;
+use crate::arena::RetailAssets;
+use crate::audio::AudioManager;
+use crate::gfx::{Canvas, Color};
+use crate::input::{Input, TouchMode};
+use anyhow::Result;
+#[cfg(not(target_arch = "wasm32"))]
+use bulanci_core::arena::host::Host;
+use bulanci_core::arena::{
+    combat::aim_at,
+    net::{self, Sound},
+    tape::{self, Playback, Tape},
+    Command, Frame, Match, Phase, Pilot, Point, Settings, HZ,
+};
+use std::time::Duration;
+use winit::keyboard::KeyCode::*;
+
+const TICK_UNITS: u128 = Duration::from_secs(1).as_nanos();
+const MAX_ADVANCE: Duration = Duration::from_millis(250);
+const VIEW_KEYS: [winit::keyboard::KeyCode; 5] = [Digit1, Digit2, Digit3, Digit4, Digit5];
+
+pub(super) enum Source {
+    Local(Match),
+    #[cfg(not(target_arch = "wasm32"))]
+    Host(Box<Host>),
+    Remote(Box<Connection>),
+    Replay {
+        player: Playback,
+        tape: Tape,
+    },
+}
+
+impl Source {
+    pub fn play(
+        settings: Settings,
+        name: &str,
+        watch: bool,
+        host: Option<&str>,
+        join: Option<&str>,
+        broker: Option<(&str, &str)>,
+    ) -> Result<Self> {
+        if let Some(address) = join {
+            let (address, room) =
+                broker.map_or((address, None), |(server, room)| (server, Some(room)));
+            return Ok(Self::Remote(Box::new(Connection::new(
+                address, name, watch, room,
+            )?)));
+        }
+        let seat = (!watch).then_some(name);
+        if let Some(_address) = host {
+            #[cfg(target_arch = "wasm32")]
+            anyhow::bail!("Use a native app to host an arena");
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                let mut host = Host::bind(_address.parse()?, settings, seat, true)?;
+                if let Some((server, room)) = broker {
+                    let broker =
+                        crate::gameplay::resolve(server, bulanci_core::transport::BROKER_PORT)?;
+                    host.register(broker, room)?;
+                }
+                eprintln!("Arena host listening on {}", host.local_addr()?);
+                return Ok(Self::Host(Box::new(host)));
+            }
+        }
+        let mut game = Match::new(settings, true)?;
+        if let Some(name) = seat {
+            game.assign(Pilot::human(0, name))?;
+        }
+        Ok(Self::Local(game))
+    }
+
+    pub fn replay(tape: Tape) -> Result<Self> {
+        Ok(Self::Replay {
+            player: Playback::new(tape.settings)?,
+            tape,
+        })
+    }
+
+    fn frame(&self) -> Option<&Frame> {
+        Some(match self {
+            Self::Local(game) => game.frame(),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Host(host) => host.frame(),
+            Self::Remote(link) => return link.link.client.latest(),
+            Self::Replay { player, .. } => &player.arena.frame,
+        })
+    }
+
+    fn seat(&self) -> Option<u8> {
+        match self {
+            Self::Remote(link) => link.link.seat,
+            Self::Replay { .. } => None,
+            _ => self.frame()?.player(0).filter(|p| !p.bot).map(|p| p.id),
+        }
+    }
+
+    fn step(&mut self, local: Option<u8>, command: Command) -> Result<&Frame> {
+        Ok(match self {
+            Self::Local(game) => {
+                if let Some(id) = local {
+                    game.set(id, command)?;
+                }
+                game.step()?
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Host(host) => host.step(command)?,
+            Self::Replay { player, tape } => {
+                player.advance(tape)?;
+                &player.arena.frame
+            }
+            Self::Remote(_) => unreachable!(),
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Media<'a> {
+    pub assets: Option<&'a RetailAssets>,
+    pub audio: Option<&'a AudioManager>,
+}
+
+struct Feed {
+    director: Observer,
+    effects: Effects,
+    hud: Hud,
+    controls: Controls,
+    local: Option<u8>,
+    alive: bool,
+    death_cam: bool,
+    review_tick: Option<u32>,
+    camera: Option<u8>,
+    screen: Option<Frame>,
+}
+
+impl Feed {
+    fn new(media: Media<'_>, zoom: Option<f32>, camera: Option<u8>) -> Result<Self> {
+        let mut effects = Effects::new()?;
+        if let Some(assets) = media.assets {
+            effects.attach(assets);
+        }
+        Ok(Self {
+            director: Observer::default(),
+            effects,
+            hud: Hud::default(),
+            controls: Controls::new(zoom),
+            local: None,
+            alive: false,
+            death_cam: false,
+            review_tick: None,
+            camera,
+            screen: None,
+        })
+    }
+
+    fn listen(&mut self, media: Media<'_>, frame: &Frame, extra: &[Sound]) {
+        let (Some(audio), Some(assets)) = (media.audio, media.assets) else {
+            return;
+        };
+        if self.director.reviewing() && self.observing() {
+            return;
+        }
+        if self.review_tick.take().is_some() {
+            audio.stop_arena();
+        }
+        let (ear, yaw) = if let Some(actor) = self.local.and_then(|id| frame.player(id)) {
+            (aim_at(actor), self.controls.camera.yaw)
+        } else {
+            let camera = self.director.camera();
+            let [x, y, z] = camera.center.map(|v| v.round() as i32);
+            (Point::new(x, y, z), camera.yaw)
+        };
+        audio.arena_frame(assets, frame, extra, ear, yaw);
+    }
+
+    fn observe(&mut self, media: Media<'_>, frame: &Frame, extra: &[Sound], seat: Option<u8>) {
+        if self.local != seat {
+            self.director = Observer::default();
+            self.alive = false;
+            self.death_cam = false;
+            self.hud = Hud::default();
+            self.controls.clear();
+            self.local = seat;
+        }
+        self.director.push_with_sound(frame, extra);
+        self.effects.observe(frame);
+        if let Some(actor) = seat.and_then(|id| frame.player(id)) {
+            self.hud.observe(frame, actor.id);
+            if actor.alive() && self.death_cam {
+                self.director.key(KeyL, true);
+                self.death_cam = false;
+            }
+            if self.alive && !actor.alive() && frame.phase != Phase::Finished {
+                self.death_cam = self.director.death_cam(actor.id);
+            }
+            self.alive = actor.alive();
+        } else if self.camera.is_some() && frame.players.iter().any(|actor| actor.visible) {
+            if let Some(view) = self.camera.take() {
+                self.director.key(VIEW_KEYS[usize::from(view - 1)], true);
+            }
+        }
+        self.listen(media, frame, extra);
+    }
+
+    fn from_game(&mut self, media: Media<'_>, frame: &Frame, seat: Option<u8>) {
+        if let Some(id) = seat {
+            let (personal, sounds) = net::perspective(frame, id);
+            self.observe(media, &personal, &sounds, seat);
+            self.screen = Some(personal);
+        } else {
+            self.observe(media, frame, &[], None);
+            self.screen = None;
+        }
+    }
+
+    fn observing(&self) -> bool {
+        self.local.is_none() || self.death_cam
+    }
+
+    fn focus(&mut self, media: Media<'_>, dt: Duration) {
+        if self.observing() {
+            let before = self.director.frame().map(|frame| frame.tick);
+            self.director.update(dt);
+            self.listen_review(media, before);
+        } else if let Some(frame) = &self.screen {
+            if let Some(player) = self.local.and_then(|id| frame.player(id)) {
+                self.controls.focus(frame, player, dt);
+            }
+        }
+    }
+
+    fn listen_review(&mut self, media: Media<'_>, before: Option<u32>) {
+        let (Some(audio), Some(assets)) = (media.audio, media.assets) else {
+            return;
+        };
+        if !self.director.reviewing() {
+            if self.review_tick.take().is_some() {
+                audio.stop_arena();
+            }
+            return;
+        }
+        let (Some(from), Some(frame)) = (before, self.director.frame()) else {
+            return;
+        };
+        let through = frame.tick;
+        let jumped = self.review_tick.replace(through) != Some(from);
+        let paused = self.director.review_paused();
+        if jumped || paused {
+            audio.stop_arena();
+        }
+        if paused {
+            return;
+        }
+        let after = if jumped { from.saturating_sub(1) } else { from };
+        let camera = self.director.camera();
+        let [x, y, z] = camera.center.map(|v| v.round() as i32);
+        let ear = Point::new(x, y, z);
+        for (frame, sounds) in self.director.review_frames(after, through) {
+            audio.arena_frame(assets, frame, sounds, ear, camera.yaw);
+        }
+    }
+
+    fn sample(&mut self, input: &Input) -> bool {
+        let back = input.just_pressed(Escape);
+        if self.observing() {
+            self.controls.clear();
+            let director = &mut self.director;
+            if back && director.dismiss() {
+                return false;
+            }
+            let (x, y) = input.pressed_at.unwrap_or(input.mouse);
+            let click = input.left_pressed && !input.pointer_cancelled;
+            if back || click && director.exit_hit(x as i32, y as i32) {
+                if self.death_cam {
+                    self.death_cam = false;
+                    director.key(KeyL, true);
+                    return false;
+                }
+                return true;
+            }
+            if input.focused() {
+                for &key in &input.pressed {
+                    director.key(key, true);
+                }
+                if input.wheel != 0. {
+                    director.wheel(input.wheel);
+                }
+                if click {
+                    director.click(x as i32, y as i32);
+                }
+                if input.pointer_moved && input.left_down {
+                    director.drag(input.mouse.0 as i32, input.mouse.1 as i32);
+                }
+            }
+            if input.left_released
+                || input.focus_lost
+                || !input.left_down
+                || input.pointer_cancelled
+            {
+                director.release();
+            }
+            for key in [KeyW, KeyA, KeyS, KeyD, KeyZ, KeyX] {
+                if !input.down(key) || !input.focused() {
+                    director.key(key, false);
+                }
+            }
+        } else if let (Some(frame), Some(id)) = (&self.screen, self.local) {
+            if back {
+                self.controls.clear();
+                return !self.hud.dismiss();
+            }
+            if let Some(player) = frame.player(id) {
+                let vote = self.hud.update(frame, id, input);
+                self.controls
+                    .sample(frame, player, input, self.hud.modal(), vote);
+            }
+        } else {
+            return back;
+        }
+        false
+    }
+
+    fn view(&self) -> Option<(&Frame, Camera, Option<u8>)> {
+        if self.observing() {
+            Some((self.director.frame()?, self.director.camera(), None))
+        } else {
+            Some((self.screen.as_ref()?, self.controls.camera, self.local))
+        }
+    }
+
+    fn draw(&self, canvas: &mut Canvas, font: &Font, cast: &Cast) {
+        let Some((frame, camera, seat)) = self.view() else {
+            canvas.draw_rectangle(0, 0, 800, 600, INK);
+            font.center(canvas, 400, 270, "Connecting to arena", WHITE);
+            font.center(canvas, 400, 305, "Esc   Cancel", GOLD);
+            return;
+        };
+        let mut scene = Scene::new(camera, frame);
+        cast.scene(&mut scene, camera, frame, seat);
+        self.effects.scene(&mut scene, frame, camera);
+        canvas.world = Some(scene);
+        self.effects.overlay(canvas, frame, camera, seat);
+        if let Some(id) = seat {
+            if self.alive && !self.hud.modal() {
+                crosshair(canvas, &self.controls);
+            }
+            self.hud.draw(canvas, font, frame, id, camera);
+        } else {
+            self.director.draw(canvas, font);
+        }
+    }
+}
+
+fn crosshair(canvas: &mut Canvas, controls: &Controls) {
+    let [x, y] = controls.reticle.map(|v| v.round() as i32);
+    let dark = Color::new(8, 19, 23, 200);
+    let length = if controls.scoped { 17 } else { 8 };
+    for d in [1, -1] {
+        let start = if d > 0 { 4 } else { -3 - length };
+        canvas.draw_rectangle(x + start - 1, y - 1, length + 2, 3, dark);
+        canvas.draw_rectangle(x - 1, y + start - 1, 3, length + 2, dark);
+        canvas.draw_rectangle(x + start, y, length, 1, WHITE);
+        canvas.draw_rectangle(x, y + start, 1, length, WHITE);
+    }
+    canvas.draw_circle(x, y, 1.8, dark);
+    canvas.draw_circle(x, y, 1.2, GOLD);
+}
+
+pub(super) struct Play {
+    source: Source,
+    feed: Feed,
+    elapsed: Duration,
+    budget: u128,
+    finished: Option<u32>,
+    name: String,
+    stats: bool,
+    frame_time: f32,
+}
+
+impl Play {
+    pub fn new(
+        source: Source,
+        name: String,
+        media: Media<'_>,
+        zoom: Option<f32>,
+        camera: Option<u8>,
+    ) -> Result<Self> {
+        let mut feed = Feed::new(media, zoom, camera)?;
+        if let Some(frame) = source.frame() {
+            feed.from_game(media, frame, source.seat());
+            feed.focus(media, Duration::ZERO);
+        }
+        Ok(Self {
+            source,
+            feed,
+            elapsed: Duration::ZERO,
+            budget: 0,
+            finished: None,
+            name,
+            stats: false,
+            frame_time: 0.,
+        })
+    }
+
+    pub fn touch_mode(&self) -> TouchMode {
+        if self.feed.observing() || self.feed.hud.modal() || !self.feed.alive {
+            TouchMode::Pointer
+        } else {
+            TouchMode::Arena
+        }
+    }
+
+    pub fn online(&self) -> bool {
+        match self.source {
+            Source::Remote(_) => true,
+            #[cfg(not(target_arch = "wasm32"))]
+            Source::Host(_) => true,
+            _ => false,
+        }
+    }
+
+    fn set_role(&mut self, media: Media<'_>) -> Result<()> {
+        if let Source::Local(game) = &mut self.source {
+            let seat = self.feed.local.is_none().then_some(0);
+            let pilot = if seat.is_some() {
+                Pilot::human(0, &self.name)
+            } else {
+                Pilot::bot(0)
+            };
+            game.assign(pilot)?;
+            self.feed.from_game(media, game.frame(), seat);
+            self.feed.focus(media, Duration::ZERO);
+        }
+        Ok(())
+    }
+
+    fn ended(&self) -> bool {
+        match &self.source {
+            Source::Replay { player, tape } => player.arena.frame.tick == tape.ticks,
+            #[cfg(not(target_arch = "wasm32"))]
+            Source::Host(host) => self.finished.is_some_and(|end| {
+                host.frame().tick >= end + net::SPECTATOR_DELAY + net::SNAPSHOT_INTERVAL
+            }),
+            _ => self
+                .source
+                .frame()
+                .is_some_and(|f| f.phase == Phase::Finished),
+        }
+    }
+
+    pub fn at_limit(&self, limit: Option<u64>) -> bool {
+        self.ended()
+            || self
+                .source
+                .frame()
+                .is_some_and(|f| limit.is_some_and(|n| u64::from(f.tick) >= n))
+    }
+
+    pub fn update(
+        &mut self,
+        media: Media<'_>,
+        input: &Input,
+        dt: Duration,
+        limit: Option<u64>,
+    ) -> Result<bool> {
+        self.elapsed += dt;
+        if dt != Duration::ZERO {
+            let time = dt.as_secs_f32();
+            self.frame_time = if self.frame_time == 0. {
+                time
+            } else {
+                self.frame_time + (time - self.frame_time) * 0.1
+            };
+        }
+        if input.just_pressed(F3) {
+            self.stats = !self.stats;
+        }
+        if input.just_pressed(F9) {
+            self.set_role(media)?;
+        }
+        if !self.ended() {
+            match &mut self.source {
+                Source::Remote(link) => {
+                    link.poll(self.elapsed, |frame, sounds, id| {
+                        self.feed.observe(media, frame, sounds, id)
+                    })?;
+                    self.feed.screen = link.view(self.elapsed);
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                Source::Host(host) => host.poll()?,
+                _ => {}
+            }
+        }
+        if self.feed.sample(input) {
+            if let Some(audio) = media.audio {
+                audio.stop_arena();
+            }
+            return Ok(true);
+        }
+        let mut command = self.feed.controls.pending();
+        if let Source::Remote(link) = &mut self.source {
+            if link.send(self.elapsed, command)? {
+                self.feed.controls.consume();
+                self.feed.screen = link.view(self.elapsed);
+            }
+        } else {
+            self.budget += dt.min(MAX_ADVANCE).as_nanos() * u128::from(HZ);
+            while self.budget >= TICK_UNITS && !self.at_limit(limit) {
+                let seat = self.feed.local;
+                let frame = self.source.step(seat, command)?;
+                if frame.phase == Phase::Finished && self.finished.is_none() {
+                    self.finished = Some(frame.tick);
+                }
+                self.feed.from_game(media, frame, seat);
+                self.feed.controls.consume();
+                command = Command {
+                    mx: command.mx,
+                    my: command.my,
+                    aim: command.aim,
+                    fire: command.fire,
+                    interact: command.interact,
+                    ..Command::default()
+                };
+                self.budget -= TICK_UNITS;
+            }
+        }
+        self.feed.focus(media, dt.min(MAX_ADVANCE));
+        Ok(false)
+    }
+
+    pub fn finish(&mut self) -> Result<Option<Tape>> {
+        if let Some(frame) = self.source.frame() {
+            let hash = tape::digest(frame)
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>();
+            let kind = if matches!(self.source, Source::Remote(_)) {
+                "Received"
+            } else {
+                "Confirmed"
+            };
+            eprintln!("{kind} arena tick {}   {hash}", frame.tick);
+        }
+        match &mut self.source {
+            Source::Local(game) => game.finish(),
+            #[cfg(not(target_arch = "wasm32"))]
+            Source::Host(host) => host.finish(),
+            _ => Ok(None),
+        }
+    }
+
+    pub fn draw(&self, canvas: &mut Canvas, font: &Font, cast: &Cast) {
+        self.feed.draw(canvas, font, cast);
+        if !self.stats {
+            return;
+        }
+        let Some(frame) = self.source.frame() else {
+            return;
+        };
+        let rate = if self.frame_time > 0. {
+            self.frame_time.recip().round() as u32
+        } else {
+            0
+        };
+        let mut lines = vec![
+            format!("{rate} fps    {HZ} Hz"),
+            format!("Tick  {}", frame.tick),
+        ];
+        match &self.source {
+            Source::Local(_) => lines.push("Local".into()),
+            Source::Replay { tape, .. } => lines.push(format!("Tape   {} s", tape.ticks / HZ)),
+            #[cfg(not(target_arch = "wasm32"))]
+            Source::Host(host) => {
+                lines.push(format!("Host    {} online", host.active()));
+                lines.push(format!("{} watching", host.observers()));
+            }
+
+            Source::Remote(link) => {
+                let client = &link.link.client;
+                lines.push(format!("{:?}", link.route()));
+                let ms = |ticks| ticks * 1000u32 / HZ;
+                lines.push(format!("Delay   {} ms", ms(client.latency_ticks())));
+                lines.push(format!("Jitter   {} ms", ms(client.jitter_ticks())));
+                lines.push(format!("Lead   {} ticks", client.input_lead()));
+                lines.push(format!(
+                    "Gaps   {:.1}%",
+                    link.gaps as f32 * 100. / link.steps.max(1) as f32
+                ));
+            }
+        }
+        let line_height = font.height() + 2;
+        let width = lines.iter().map(|s| font.width(s)).max().unwrap_or(0) + 18;
+        canvas.draw_rectangle(12, 168, width, line_height * lines.len() as i32 + 12, GLASS);
+        for (i, s) in lines.iter().enumerate() {
+            font.text(
+                canvas,
+                21,
+                174 + line_height * i as i32,
+                s,
+                if i == 0 { AQUA } else { WHITE },
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn selected_camera_waits_until_the_spectator_delay_reveals_players() -> Result<()> {
+    use bulanci_core::arena::{Arena, Mode};
+    let media = Media {
+        assets: None,
+        audio: None,
+    };
+    let mut feed = Feed::new(media, None, Some(2))?;
+    let mut live = Arena::new(Settings::new(Mode::Tdm))?.frame;
+    let mut standby = live.clone();
+    for player in &mut standby.players {
+        player.visible = false;
+    }
+    feed.observe(media, &standby, &[], None);
+    assert_eq!(feed.camera, Some(2));
+    live.tick += net::SPECTATOR_DELAY;
+    feed.observe(media, &live, &[], None);
+    assert_eq!(feed.camera, None);
+    Ok(())
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+#[ignore = "requires the supplied executable in orig"]
+fn observer_audio_replays_only_recorded_cues_and_discards_seeked_frames() -> Result<()> {
+    use bulanci_core::arena::{net::SoundKind, Arena, Mode, Weapon};
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../orig/bulanci.exe");
+    let assets = RetailAssets::load(&path)?;
+    let audio = AudioManager::idle_arena();
+    let media = Media {
+        assets: Some(&assets),
+        audio: Some(&audio),
+    };
+    let mut feed = Feed::new(media, None, None)?;
+    let mut frame = Arena::new(Settings::new(Mode::Tdm))?.frame;
+    frame.phase = Phase::Live;
+    let present = |feed: &mut Feed, frame: &mut Frame, tick, kind: Option<SoundKind>| {
+        frame.tick = tick;
+        let sound = kind.map(|kind| Sound {
+            tick,
+            kind,
+            bearing: 0,
+            strength: 255,
+        });
+        feed.observe(media, frame, sound.as_slice(), None);
+    };
+    let mut original = Vec::new();
+    for tick in 1..=4 * HZ {
+        let kind = match tick {
+            2 => Some(SoundKind::Dash),
+            5 => Some(SoundKind::Shot(Weapon::Sniper)),
+            HZ => Some(SoundKind::Blast(Weapon::Rocket)),
+            _ => None,
+        };
+        present(&mut feed, &mut frame, tick, kind);
+        if tick == 5 {
+            original = audio.arena_mix().1;
+            assert!(original.iter().any(|&v| v != 0));
+        }
+    }
+    feed.director.key(Home, true);
+    feed.focus(media, Duration::ZERO);
+    assert_eq!(audio.arena_mix(), (0, vec![]));
+    present(&mut feed, &mut frame, 4 * HZ + 1, Some(SoundKind::Light));
+    assert_eq!(audio.arena_mix(), (0, vec![]));
+    feed.director.key(Space, true);
+    feed.focus(media, Duration::from_millis(100));
+    let (active, replayed) = audio.arena_mix();
+    assert_eq!(active, 2);
+    assert!(replayed == original);
+    feed.focus(media, Duration::ZERO);
+    assert_eq!(audio.arena_mix().0, 2);
+    feed.director.key(ArrowRight, true);
+    feed.focus(media, Duration::ZERO);
+    assert_eq!(audio.arena_mix(), (0, vec![]));
+    feed.director.key(KeyL, true);
+    feed.focus(media, Duration::ZERO);
+    present(&mut feed, &mut frame, 4 * HZ + 2, Some(SoundKind::Dash));
+    assert_eq!(audio.arena_mix().0, 1);
+    Ok(())
+}
