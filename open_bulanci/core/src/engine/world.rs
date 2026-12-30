@@ -129,6 +129,7 @@ impl EngineSimulation {
     }
 
     pub fn remove_player(&mut self, id: u8) {
+        let release_shotgun = self.player(id).is_some_and(|p| p.holds_shotgun);
         self.timers.remove_player(id);
         if let Some(keys) = self.bonus_keys.get_mut(id as usize) {
             *keys = Default::default();
@@ -143,6 +144,9 @@ impl EngineSimulation {
             .retain(|&slot| slot != id);
         self.state.mines.retain(|m| m.owner_id != id);
         self.state.bullets.retain(|b| b.owner_id != id);
+        if release_shotgun {
+            self.spawn_pickup(Weapon::Shotgun);
+        }
     }
 
     pub fn add_obstacle(&mut self, x1: i32, y1: i32, x2: i32, y2: i32) {
@@ -372,10 +376,15 @@ impl EngineSimulation {
         if self.state.round.finished {
             return;
         }
-        self.update_scores();
         self.state.round.finished = true;
         self.state.game_started = false;
-        let winner = match self.standings().as_slice() {
+        self.update_scores();
+        let winner = self.state.round.winner;
+        self.state.events.push(GameEvent::RoundComplete { winner });
+    }
+
+    fn round_winner(&self) -> Option<u8> {
+        match self.standings().as_slice() {
             [first, second, ..]
                 if self.state.round.ranking_score(first)
                     == self.state.round.ranking_score(second) =>
@@ -384,9 +393,7 @@ impl EngineSimulation {
             }
             [first, ..] => Some(first.id),
             _ => None,
-        };
-        self.state.round.winner = winner;
-        self.state.events.push(GameEvent::RoundComplete { winner });
+        }
     }
 
     pub(super) fn update_scores(&mut self) {
@@ -398,6 +405,9 @@ impl EngineSimulation {
                 RoundMode::TimeLimit => player.kills - player.deaths,
                 RoundMode::DeathLimit => (limit - player.deaths).max(0),
             };
+        }
+        if self.state.round.finished {
+            self.state.round.winner = self.round_winner();
         }
     }
 

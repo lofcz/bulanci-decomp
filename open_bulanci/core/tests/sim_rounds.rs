@@ -68,6 +68,58 @@ fn clock_supports_recorded_frame_intervals_without_losing_fixed_tick_precision()
 }
 
 #[test]
+fn a_shot_in_flight_at_timeout_breaks_the_tie_in_the_closing_arena() {
+    let mut sim = game(RoundMode::TimeLimit, 1);
+    sim.tick_with_elapsed(&[], 983);
+    sim.spawn_shot(600, 400, RIGHT, 0, 1);
+    sim.tick_with_elapsed(&[], 17);
+    assert!(sim.state.round.finished);
+    assert_eq!(sim.state.round.winner, None);
+    let mut closing = sim.closing_animation();
+    steps(&mut closing, 10);
+    assert_eq!(closing.state.round.winner, Some(0));
+    assert_eq!(closing.player(0).unwrap().kills_by_victim, [0, 1, 0, 0]);
+    assert_eq!(closing.player(0).unwrap().score, 1);
+    assert_eq!(closing.player(1).unwrap().score, -1);
+    assert_eq!(sim.player(0).unwrap().kills, 0);
+    assert!(sim.player(1).unwrap().is_alive);
+}
+
+#[test]
+fn closing_disarms_the_bonus_keyboard_but_keeps_timed_effects_running() {
+    let mut sim = game(RoundMode::TimeLimit, 20);
+    sim.give_bonus(0, BonusKind::Invulnerability);
+    sim.tick_with_elapsed(&[], 19800);
+    for key in [0, 3, 3, 1] {
+        assert!(sim.press_bonus_key(0, key));
+    }
+    sim.end_round();
+    let mut closing = sim.closing_animation();
+    steps(&mut closing, 30);
+    let player = closing.player(0).unwrap();
+    assert!(!player.invisible);
+    assert!(!player.invulnerable);
+    assert!(sim.player(0).unwrap().invulnerable);
+    closing.validate().unwrap();
+}
+
+#[test]
+fn exitus_keeps_the_arena_respawn_timer_during_closing() {
+    let mut sim = game(RoundMode::TimeLimit, 90);
+    sim.state.level_id = 0x10144;
+    sim.tick_with_elapsed(&[], 6800);
+    sim.add_vampires();
+    assert!(sim.hit(32, 0, RIGHT));
+    sim.end_round();
+    let mut closing = sim.closing_animation();
+    closing.tick_with_elapsed(&[], 200);
+    assert!(!closing.player(32).unwrap().is_alive);
+    closing.tick(&[]);
+    assert!(closing.player(32).unwrap().is_alive);
+    assert!(!sim.player(32).unwrap().is_alive);
+}
+
+#[test]
 fn raw_kills_and_ranking_follow_the_round_mode() {
     for mode in [
         RoundMode::ScoreLimit,

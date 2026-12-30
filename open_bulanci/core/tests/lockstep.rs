@@ -6,7 +6,7 @@ use bulanci_core::lockstep::{
     HISTORY_TICKS, MAX_INPUT_LEAD, MAX_PREDICTION, PROTOCOL_VERSION, RECOVERY_TICKS, SIMULATION_ID,
 };
 use bulanci_core::replay::Replay;
-use bulanci_core::{FrameInputs, GameEvent, RoundMode, RoundRules};
+use bulanci_core::{FrameInputs, GameEvent, RoundMode, RoundRules, Weapon, WeaponMode};
 
 fn roster() -> Vec<RosterEntry> {
     vec![
@@ -80,6 +80,58 @@ fn confirmed_hits_end_score_and_death_limited_rounds_on_the_same_tick_as_replay(
         let encoded = host.snapshot().encode()?;
         assert_eq!(host.snapshot(), Snapshot::decode(&encoded)?);
     }
+    Ok(())
+}
+
+#[test]
+fn departing_holder_returns_the_shared_shotgun_on_peers_and_in_replays() -> Result<()> {
+    let mut host = room(MatchConfig {
+        capacity: 3,
+        seed: 2689,
+        rules: RoundRules {
+            weapon_mode: WeaponMode::BasicWeapons,
+            ..RoundRules::default()
+        },
+        ..MatchConfig::default()
+    })?;
+    let mut peer = Predictor::new(host.snapshot())?;
+    let mut replay = Replay::new(host.snapshot());
+    host.schedule(
+        1,
+        Command::Join(RosterEntry {
+            id: 2,
+            name: "Třetí".into(),
+            team: 3,
+        }),
+    )?;
+    host.schedule(1, Command::Start)?;
+    for tick in 1..=4 {
+        if tick == 4 {
+            let holder = host.simulation().player(0).unwrap();
+            assert!(holder.holds_shotgun);
+            assert_eq!(holder.weapon, Weapon::Pistol);
+            assert!(host.world().pickups.is_empty());
+            host.schedule(tick, Command::Leave(0))?;
+        } else {
+            host.submit(InputFrame {
+                tick,
+                player: 0,
+                inputs: FrameInputs {
+                    left: tick == 2,
+                    next_weapon: tick == 3,
+                    ..FrameInputs::default()
+                },
+            })?;
+        }
+        peer.receive(host.advance()?)?;
+        replay.record_confirmed(&peer)?;
+    }
+    assert_eq!(host.phase(), Phase::Playing);
+    assert_eq!(host.world().pickups.len(), 1);
+    assert_eq!(host.world().pickups[0].weapon, Weapon::Shotgun);
+    assert_eq!(host.world().pickups[0].slot, 100);
+    assert_eq!(host.snapshot(), peer.snapshot());
+    assert_eq!(host.snapshot(), replay.verify()?);
     Ok(())
 }
 

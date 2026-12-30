@@ -254,7 +254,7 @@ impl EngineSimulation {
             }
             true
         });
-        if self.state.game_started
+        if (self.state.game_started || self.animating_round_end)
             && self.state.level_id == 0x10144
             && now >= self.state.round.next_vampire_ms
         {

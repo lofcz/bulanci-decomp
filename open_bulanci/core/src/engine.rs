@@ -16,6 +16,7 @@ mod world;
 const MAX_ACTORS: usize = 15;
 
 pub const TICK_RATE: u64 = 60;
+pub const ROUND_END_SOUND_MS: u64 = 721;
 pub const PLAYER_WIDTH: i32 = 51;
 pub const PLAYER_HEIGHT: i32 = 37;
 pub const BULLET_SPEED: i32 = 40;
@@ -116,6 +117,7 @@ impl EngineSimulation {
     pub fn closing_animation(&self) -> Self {
         Self {
             animating_round_end: true,
+            bonus_keys: Default::default(),
             ..self.clone()
         }
     }
