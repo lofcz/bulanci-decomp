@@ -203,6 +203,7 @@ impl EngineSimulation {
             self.retest_bot_targets();
         }
         self.state.events.push(GameEvent::Respawn { player: id });
+        self.trigger_contact_mines();
         true
     }
 

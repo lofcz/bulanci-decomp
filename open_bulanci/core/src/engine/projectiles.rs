@@ -221,11 +221,17 @@ impl EngineSimulation {
 
     pub(super) fn advance_mines(&mut self) {
         let now = self.elapsed_ms();
-        for i in (0..self.state.mines.len()).rev() {
-            let m = &mut self.state.mines[i];
+        for m in &mut self.state.mines {
             let elapsed = now.saturating_sub(m.placed_ms);
             m.frame = (elapsed / 71).min(15) as u8;
             m.armed = elapsed >= 2000;
+        }
+        self.trigger_contact_mines();
+    }
+
+    pub(super) fn trigger_contact_mines(&mut self) {
+        for i in (0..self.state.mines.len()).rev() {
+            let m = &self.state.mines[i];
             if m.armed {
                 let zone = m.bounds().expand(10);
                 if self

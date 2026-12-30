@@ -41,19 +41,29 @@ fn controls(poll: u32) -> FrameInputs {
 }
 
 fn compare_training(map: u32, intro_ms: u32, frames: &[(u32, u32)]) -> Result<()> {
+    compare_recording(map, SEED, POLL_MS, intro_ms, frames)
+}
+
+fn compare_recording(
+    map: u32,
+    seed: u32,
+    interval_ms: u32,
+    intro_ms: u32,
+    frames: &[(u32, u32)],
+) -> Result<()> {
     let mut capture = Reference::new()?;
     let mut sim = EngineSimulation::new();
     sim.add_player(0, 0, 124, 235);
     sim.player_mut(0).unwrap().name = "Bulík".to_owned();
-    sim.start_round(RoundRules::training(), SEED);
+    sim.start_round(RoundRules::training(), seed);
     let (mut runtime, mut level) = LevelRuntime::load_with_intro(
         LevelSource::stock(map)?,
-        SEED,
+        seed,
         &mut sim,
         LevelRole::Offline,
         LevelIntro {
             elapsed_ms: intro_ms,
-            frame_interval_ms: Some(POLL_MS),
+            frame_interval_ms: Some(interval_ms),
             ..LevelIntro::default()
         },
     )?;
@@ -63,7 +73,7 @@ fn compare_training(map: u32, intro_ms: u32, frames: &[(u32, u32)]) -> Result<()
     let mut polls = 0;
     for &(target, expected) in frames {
         while polls < target {
-            runtime.step(&mut level, &mut sim, &[Some(controls(polls))], POLL_MS)?;
+            runtime.step(&mut level, &mut sim, &[Some(controls(polls))], interval_ms)?;
             polls += 1;
             capture.canvas.clear();
             arena::draw(
@@ -260,6 +270,35 @@ fn eight_bit_training_matches_retail_180() -> Result<()> {
             (631, 0x5c24e60c),
             (678, 0x97753e44),
             (721, 0x91a90ce8),
+        ],
+    )
+}
+
+#[test]
+#[ignore = "requires original game assets and an offscreen GPU"]
+fn exitus_mine_under_respawn_matches_retail_180() -> Result<()> {
+    compare_recording(
+        65860,
+        6766,
+        17,
+        5032,
+        &[
+            (2256, 0x413577cd),
+            (2257, 0x279c6dae),
+            (2261, 0x57746c48),
+            (2264, 0x77b51cb9),
+            (2267, 0xd9f5a47e),
+            (2270, 0x6c07e427),
+            (2278, 0x27acef88),
+            (2286, 0xc3ac3929),
+            (2298, 0xaebe698e),
+            (2303, 0x75077ec2),
+            (2341, 0x076f9031),
+            (2387, 0xdbf683cf),
+            (2391, 0xb94ab744),
+            (2392, 0xd0cb7175),
+            (2396, 0x49720b2f),
+            (2415, 0x15c809ac),
         ],
     )
 }

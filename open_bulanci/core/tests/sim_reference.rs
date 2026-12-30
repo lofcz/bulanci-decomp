@@ -87,6 +87,35 @@ fn exitus_teleports_the_training_bot_before_the_vampire_picks_a_direction() -> R
 }
 
 #[test]
+fn exitus_respawn_on_an_armed_mine_starts_the_blast_before_the_next_poll() -> Result<()> {
+    let mut game = Training::recording(65860, 6766, 5032, 17)?;
+    for poll in 0..2257 {
+        game.poll(poll, TRAINING_INPUT)?;
+    }
+    let blast = &game.sim.state.explosions[0];
+    assert_eq!(blast.pos, Position::new(166, 51));
+    assert_eq!(blast.started_ms, 2256 * 17);
+    for poll in 2257..2265 {
+        game.poll(poll, TRAINING_INPUT)?;
+    }
+    assert!(!game.sim.player(0).unwrap().is_alive);
+    assert_eq!(game.sim.state.deaths[0].started_ms, 2265 * 17);
+    for poll in 2265..2392 {
+        game.poll(poll, TRAINING_INPUT)?;
+    }
+    assert!(game
+        .sim
+        .state
+        .events
+        .contains(&GameEvent::Respawn { player: 0 }));
+    assert_eq!(
+        game.sim.player(0).unwrap().bounds().origin(),
+        Position::new(299, 128)
+    );
+    Ok(())
+}
+
+#[test]
 fn bedtime_story_orders_impacts_respawns_and_simultaneous_animation_markers() -> Result<()> {
     let mut game = Training::new()?;
     for tick in 1..=7451 {
