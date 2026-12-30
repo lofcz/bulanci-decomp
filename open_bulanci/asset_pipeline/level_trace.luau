@@ -27,6 +27,10 @@ function engine.get_global(index)
     return globals[index] or 0
 end
 
+function engine.evaluate_and_return_first(value)
+    return value
+end
+
 function engine.rand(low, high)
     seed = (seed * 214013 + 2531011) % 4294967296
     local value = low + math.floor(bit32.extract(seed, 16, 15) * (high - low + 1) / 32768)
@@ -143,7 +147,7 @@ end
 function engine.teleport_player_to(actor, x, y, allowOccupied)
     record("teleport_player_to", actor, x, y, allowOccupied)
     attempts = attempts + 1
-    return (allowOccupied == 1 or (not blocked and attempts % 3 == 0)) and 1 or 0
+    return (allowOccupied ~= 0 or (not blocked and attempts % 3 == 0)) and 1 or 0
 end
 
 local function bind(names, result)

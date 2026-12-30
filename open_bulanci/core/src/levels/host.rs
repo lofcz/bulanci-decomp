@@ -747,7 +747,7 @@ impl<'a> Host<'a> {
                 }
                 id
             }
-            "evaluate_and_return_first" => int(0)?,
+            "evaluate_and_return_first" => return arg(0),
             _ => return Err(Error::runtime(format!("unknown level operation {op}"))),
         };
         Ok(Value::Integer(result.into()))

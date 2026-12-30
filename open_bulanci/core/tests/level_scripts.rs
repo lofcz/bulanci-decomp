@@ -96,6 +96,40 @@ fn script_arithmetic_uses_signed_words_and_ordered_arguments() {
 }
 
 #[test]
+fn evaluate_and_return_first_preserves_wide_values_and_operand_order() {
+    let vm = LuauScriptEngine::new(Default::default()).unwrap();
+    let body = [0, 17, 61, 3, 0, 11, 1, 3, 0, 11, 2, 2, 1];
+    let code = translate_level_script(&script_resource(&body)).unwrap();
+    vm.load_level_script(&format!(
+        r#"
+        {code}
+        for _, value in ipairs({{"Žluťoučký", "007", -1, 0}}) do
+            assert(Describe(value) == value)
+            assert(engine.get_global(1) == value)
+            assert(engine.get_global(2) == value)
+        end
+        "#
+    ))
+    .unwrap();
+}
+
+#[test]
+fn nonterminating_callbacks_are_bounded_and_do_not_poison_later_calls() {
+    let vm = LuauScriptEngine::new(Default::default()).unwrap();
+    let body = [0, 13, 1, 0, 0, 0, 0, 17, 11, 1, 0, 42, 0, 0, 0];
+    let mut resource = script_resource(&body);
+    let start = 12 + body.len() + 10 * 4;
+    resource[start..start + 4].copy_from_slice(&6u32.to_le_bytes());
+    vm.load_level_script(&translate_level_script(&resource).unwrap())
+        .unwrap();
+    let error = vm.call_on_init().unwrap_err().to_string();
+    assert!(error.contains("instruction limit"), "{error}");
+    vm.call_on_game_start().unwrap();
+    vm.load_level_script("assert(engine.get_global(1) == 42)")
+        .unwrap();
+}
+
+#[test]
 fn script_collection_operations_accept_null_objects() {
     let vm = LuauScriptEngine::new(Default::default()).unwrap();
     for (opcode, arguments) in [(90, 1), (91, 3), (92, 2), (93, 3), (94, 4), (95, 3)] {
@@ -567,6 +601,37 @@ fn generated_functions_match_bytecode_frames_arithmetic_and_utf16() {
     }
     let cases = [
         (wide, vec![(0, 0, Some(510))]),
+        (
+            vec![
+                1, 18, 3, 1, 0, 0, 0, 0, 0, 23, 0, 0, 0, 12, 0, 4, 3, 0, 0, 1, 0, 0, 0, 19, 3, 0,
+                3, 2, 13, 0, 0, 0, 17, 3, 0,
+            ],
+            vec![(0, 0, Some(0)), (1, 0, Some(1)), (0, 5, Some(5))],
+        ),
+        (
+            vec![0, 17, 5, 3, 0, 12, 0, 3, 1],
+            vec![(8, 3, Some(5)), (2, 12, Some(-10))],
+        ),
+        (
+            vec![1, 12, 0, 3, 1, 17, 5, 3, 0, 12, 0, 3, 2],
+            vec![(8, 3, Some(5)), (2, 12, Some(-10))],
+        ),
+        (
+            vec![
+                0, 17, 5, 3, 0, 4, 12, 0, 3, 1, 5, 3, 0, 12, 0, 0, 1, 0, 0, 0,
+            ],
+            vec![(8, 3, Some(3)), (2, 12, Some(-21))],
+        ),
+        (
+            vec![
+                0, 20, 3, 0, 12, 0, 3, 1, 18, 0, 0, 0, 17, 0, 0, 0, 0, 0, 17, 0, 1, 0, 0, 0,
+            ],
+            vec![(8, 3, Some(1)), (2, 12, Some(0))],
+        ),
+        (
+            vec![0, 17, 29, 61, 27, 65, 0, 66, 0, 0, 0, 3, 0, 3, 1],
+            vec![(0, 1, Some(2))],
+        ),
         (
             text,
             vec![(0, 0, Some(title.encode_utf16().count() as i32))],

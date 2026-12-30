@@ -593,6 +593,14 @@ def _post_idoms(succ):
     for n, ss in succ.items():
         for s in ss or [EXIT]:
             rev[s].append(n)
+    reaches_exit = set()
+    pending = [EXIT]
+    while pending:
+        node = pending.pop()
+        if node not in reaches_exit:
+            reaches_exit.add(node)
+            pending.extend(rev[node])
+    rev[EXIT].extend(node for node in succ if node not in reaches_exit)
     pidom, _ = _idoms(EXIT, rev)
     return pidom
 
@@ -1141,6 +1149,7 @@ class Emitter:
                         streams.add(_literal(stream.args[0]))
         self.reserved = set(self.fn_names.values()) | {p for fn in funcs for p in fn.params}
         self.release_detached = _available_name("releaseDetached", self.reserved)
+        self.before_update = _available_name("beforeUpdate", self.reserved)
         self.stream = streams.pop() if len(streams) == 1 and "NETWORK_STREAM" not in self.reserved else None
         self.packets = {}
 
@@ -1261,7 +1270,11 @@ class Emitter:
             if fn.dynamic_argument(args[0].value):
                 self.helpers.add("readArgument")
                 return f"readArgument(args, {args[0].value - fn.var_count})"
-            return fn.local_ref(args[0].value)
+            local = fn.local_ref(args[0].value)
+            if id(node) in fn.captured_reads:
+                self.helpers.add("beforeUpdate")
+                return f"{self.before_update}({local})"
+            return local
         if name == "SetLocalVar":
             if fn.dynamic_argument(args[0].value):
                 self.helpers.add("writeArgument")
@@ -1338,6 +1351,14 @@ class FnEmit:
         self.frame_size = (1 if self.indexed_locals else self.var_count) + arguments
         self.names = dict(cfg.func.slot_names)
         self.inline = {}
+        self.captured_reads = set()
+        for ins in cfg.func.instrs:
+            reads = {}
+            for node in expressions(ins.node):
+                if isinstance(node, Op) and node.name == "GetLocalVar":
+                    reads.setdefault(node.args[0].value, []).append(id(node))
+                elif isinstance(node, Op) and node.name == "SetLocalVar":
+                    self.captured_reads.update(reads.pop(node.args[0].value, ()))
         if not self.var_count or self.indexed_locals:
             return
 
@@ -1380,24 +1401,58 @@ def _common_return(bodies):
     return result if all(body and body[-1] == result for body in bodies) else None
 
 
+def _needs_dispatch(blocks, succ, dom, loops):
+    for loop in loops.values():
+        exits = {s for n in loop for s in succ[n] if s not in loop and not _is_return_block(blocks[s])}
+        if len(exits) > 1:
+            return True
+    forward = {n: [s for s in targets if s not in dom[n]] for n, targets in succ.items()}
+    try:
+        TopologicalSorter(forward).prepare()
+    except CycleError:
+        return True
+    return False
+
+
+def _dispatch_loop(cfg, em, fnem, statements):
+    used = em.reserved | set(fnem.names.values()) | set(fnem.param_names)
+    step = _available_name("step", used)
+    choice = _available_name("choice", used)
+    numbers = {off: index for index, off in enumerate(cfg.order, 1)}
+    out = [f"local {step} = {numbers[cfg.entry]}", "while true do"]
+    for off, number in numbers.items():
+        block = cfg.blocks[off]
+        body = statements(block)
+        kind, *args = block.term
+        if kind == "return":
+            body.append("return " + em.expr(args[0], fnem))
+        elif kind == "if":
+            op, lhs, rhs, hit, miss = args
+            test = em.cond(op, lhs, rhs, fnem)
+            body.append(f"{step} = if {test} then {numbers[hit]} else {numbers[miss]}")
+        elif kind == "switch":
+            selector, cases, default = args
+            body.append(f"local {choice} = {em.expr(selector, fnem)}")
+            targets = {}
+            for value, target in cases:
+                targets.setdefault(value, numbers[target])
+            for i, (value, target) in enumerate(targets.items()):
+                body.append(f"{'elseif' if i else 'if'} {choice} == {value} then")
+                body.append(f"    {step} = {target}")
+            body.extend(["else", f"    {step} = {numbers[default]}", "end"])
+        else:
+            body.append(f"{step} = {numbers[args[0]]}")
+        out.append(f"    {'if' if number == 1 else 'elseif'} {step} == {number} then")
+        out += _indent(body, 2)
+    return out + ["    end", "end"]
+
+
 def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
     """Return the Luau body lines (un-indented) for one function."""
     blocks = cfg.blocks
     succ = _build_succ(cfg)
     idom, dom = _idoms(cfg.entry, succ)
-    pidom = _post_idoms(succ)
     loops = _natural_loops(cfg, succ, idom, dom)
-    loop_headers = set(loops)
-    loop_joins = {}
-    for header, body in loops.items():
-        iteration = {n: [s for s in succ[n] if s in body and s != header] for n in body}
-        loop_joins[header] = _post_idoms(iteration)
-
-    def continuation(off, loopctx):
-        join = pidom.get(off, EXIT)
-        if loopctx is not None and join == EXIT:
-            join = loop_joins[loopctx[0]].get(off, EXIT)
-        return None if join == EXIT else join
 
     def stmts(blk):
         out = []
@@ -1413,6 +1468,22 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
                 out.append("")
             out.append(em.expr_stmt(s, fnem))
         return out
+
+    if _needs_dispatch(blocks, succ, dom, loops):
+        return _dispatch_loop(cfg, em, fnem, stmts)
+
+    pidom = _post_idoms(succ)
+    loop_headers = set(loops)
+    loop_joins = {}
+    for header, body in loops.items():
+        iteration = {n: [s for s in succ[n] if s in body and s != header] for n in body}
+        loop_joins[header] = _post_idoms(iteration)
+
+    def continuation(off, loopctx):
+        join = pidom.get(off, EXIT)
+        if loopctx is not None and join == EXIT:
+            join = loop_joins[loopctx[0]].get(off, EXIT)
+        return None if join == EXIT else join
 
     def emit_region(off, stop, loopctx, is_body_root=False):
         lines = []
@@ -1546,8 +1617,6 @@ def structure_function(cfg: CFG, em: Emitter, fnem: FnEmit) -> list:
                     exits.add(s)
         real_exits = [e for e in exits if not _is_return_block(blocks[e])]
         loop_exit = real_exits[0] if real_exits else None
-        if len(real_exits) > 1:
-            raise ValueError(f"loop at {h:#x} has {len(real_exits)} distinct exits")
         ctx = (h, loop_exit)
         body, _ = emit_region(h, None, ctx, is_body_root=True)
         out = ["while true do"]
@@ -1687,6 +1756,12 @@ def transpile_asm(text: str, kind=None) -> str:
                 f"    engine.insert_view(engine.{_snake(operation)}({args}))",
                 "end", "",
             ]
+    if "beforeUpdate" in em.helpers:
+        header += [
+            f"local function {em.before_update}(value)",
+            "    return value",
+            "end", "",
+        ]
     if "releaseDetached" in em.helpers:
         header += [
             f"local function {em.release_detached}(view, release)",

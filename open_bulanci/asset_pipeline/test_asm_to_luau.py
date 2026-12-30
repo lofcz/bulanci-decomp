@@ -244,6 +244,58 @@ fn export#0 @ 0x0:
             with self.subTest(command=command), self.assertRaises(ValueError):
                 compiler.transpile_asm(f"fn export#0 @ 0x0:\n    @0x1 {command}\n    @0x2 Return(1)")
 
+    def test_mutating_an_operand_preserves_reads_of_the_same_local(self):
+        body = bytes([0, 17, 5, 3, 0, 4, 12, 0, 3, 1, 5, 3, 0, 12, 0, 0, 1, 0, 0, 0])
+        output = compiler.transpile_resource(resource(body, 0))
+        self.assertEqual(output.count("beforeUpdate(language)"), 2)
+        independent = bytes([0, 17, 5, 3, 0, 12, 1, 3, 0])
+        ordinary = bytes([0, 12, 0, 4, 3, 0, 3, 1, 17, 3, 0])
+        for body in [independent, ordinary]:
+            self.assertNotIn("beforeUpdate", compiler.transpile_resource(resource(body, 0)))
+
+    def test_loops_with_multiple_entries_or_distinct_exits_keep_branch_order(self):
+        body = bytes([
+            1, 18, 3, 1, 0, 0, 0, 0, 0, 23, 0, 0, 0,
+            12, 0, 4, 3, 0, 0, 1, 0, 0, 0,
+            19, 3, 0, 3, 2, 13, 0, 0, 0, 17, 3, 0,
+        ])
+        output = compiler.transpile_resource(resource(body, 0))
+        self.assertIn("step = if language == 0 then 3 else 2", output)
+        self.assertIn("step = if local0 < arg1 then 2 else 4", output)
+        output = compiler.transpile_asm("""
+fn export#0 @ 0x0:
+    @0x1 Switch(Rand(IntConst(0), IntConst(2)); 0=>0x3, 0=>0x5, 1=>0x5)
+    @0x2 Goto(1)
+    @0x3 SetGlobalVar(1, IntConst(1))
+    @0x4 Goto(7)
+    @0x5 SetGlobalVar(1, IntConst(2))
+    @0x6 Goto(7)
+    @0x7 Return(GetGlobalVar(1))
+""")
+        self.assertEqual(output.count("engine.rand("), 1)
+        self.assertEqual(output.count("choice == 0"), 1)
+        self.assertIn("if choice == 0 then\n                step = 3", output)
+        self.assertIn("elseif choice == 1 then\n                step = 4", output)
+        ordinary = compiler.transpile_asm("""
+fn export#0 @ 0x0:
+    @0x1 SetGlobalVar(0, Add(GetGlobalVar(0), IntConst(1)))
+    @0x2 IfLess(GetGlobalVar(0), IntConst(3), 1)
+    @0x3 Return(GetGlobalVar(0))
+""")
+        self.assertIn("while true do", ordinary)
+        self.assertNotIn("local step", ordinary)
+
+    def test_nested_closed_loops_finish_export_without_inventing_a_return(self):
+        body = bytes([
+            0, 18, 3, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+            18, 3, 0, 0, 0, 0, 0, 0, 13, 0, 0, 0,
+            13, 1, 0, 0, 0,
+        ])
+        output = compiler.transpile_resource(resource(body, 0))
+        callback = output.split("function Describe", 1)[1].split("local function ignore", 1)[0]
+        self.assertEqual(callback.count("while true do"), 2)
+        self.assertNotIn("return", callback)
+
     def test_stale_disassemblies_and_overlapping_map_keys(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
