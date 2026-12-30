@@ -1,3 +1,5 @@
+use super::browser_flow;
+use bulanci_core::transport::Packet;
 use std::{
     cell::RefCell,
     collections::VecDeque,
@@ -62,9 +64,8 @@ impl BrowserSocket {
                 return;
             };
             let bytes = js_sys::Uint8Array::new(&buffer);
-            let mut queue = incoming.borrow_mut();
-            if bytes.length() as usize <= max_packet && queue.len() < 512 {
-                queue.push_back(bytes.to_vec());
+            if bytes.length() as usize <= max_packet {
+                browser_flow::enqueue(&mut incoming.borrow_mut(), bytes.to_vec());
             }
         }) as Box<dyn FnMut(MessageEvent)>);
         socket.set_onmessage(Some(handler.as_ref().unchecked_ref()));
@@ -84,19 +85,22 @@ impl BrowserSocket {
         self.socket.ready_state() == WebSocket::CLOSED && self.queue.borrow().is_empty()
     }
 
+    pub fn writable(&self) -> bool {
+        self.socket.ready_state() == WebSocket::OPEN
+            && browser_flow::writable(self.socket.buffered_amount())
+    }
+
     pub fn reopen(&self, max_packet: usize) -> io::Result<Self> {
         Self::new(self.remote, Some(&self.socket.url()), max_packet)
     }
 }
 
-pub fn send(socket: &BrowserSocket, bytes: &[u8]) -> io::Result<()> {
+pub fn send(socket: &BrowserSocket, packet: &Packet) -> io::Result<()> {
     let ws = &socket.socket;
-    match ws.ready_state() {
-        WebSocket::OPEN if ws.buffered_amount() < 262144 => {
-            ws.send_with_u8_array(bytes).map_err(js_error)
-        }
-        _ => Ok(()),
+    if ws.ready_state() == WebSocket::OPEN && browser_flow::can_send(ws.buffered_amount(), packet) {
+        ws.send_with_u8_array(&packet.encode()?).map_err(js_error)?;
     }
+    Ok(())
 }
 
 pub fn receive(

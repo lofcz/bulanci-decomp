@@ -29,7 +29,7 @@ use web_time::Instant;
 use browser::{random_token, receive, BrowserSocket as Socket};
 #[cfg(target_arch = "wasm32")]
 fn send(socket: &Socket, _: SocketAddr, packet: &Packet) -> io::Result<()> {
-    browser::send(socket, &packet.encode()?)
+    browser::send(socket, packet)
 }
 #[cfg(not(target_arch = "wasm32"))]
 type Socket = UdpSocket;
@@ -775,6 +775,10 @@ impl NetworkClient {
     }
 
     pub fn next_input_tick(&mut self, predicted_tick: u64, configured_delay: u8) -> Option<u64> {
+        #[cfg(target_arch = "wasm32")]
+        if !self.socket.writable() {
+            return None;
+        }
         if self.recovering
             || self.next_sync.is_some()
             || self.incoming.is_some()
@@ -1090,6 +1094,10 @@ impl NetworkClient {
     }
 
     fn drive(&mut self, now: Instant) -> io::Result<()> {
+        #[cfg(target_arch = "wasm32")]
+        if !self.socket.writable() {
+            return Ok(());
+        }
         if !self.recovering
             && self
                 .link
@@ -1899,6 +1907,10 @@ fn recovery_advances_on_full_frame_windows_and_retries_only_stalled_gaps() {
 
 #[cfg(target_arch = "wasm32")]
 mod browser;
+
+#[cfg(any(test, target_arch = "wasm32"))]
+#[path = "network/browser_flow.rs"]
+mod browser_flow;
 
 #[cfg(target_arch = "wasm32")]
 impl NetworkClient {
