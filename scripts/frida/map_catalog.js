@@ -1,6 +1,7 @@
 {
 const providers = new Map(), indices = new Map(), painted = new Map();
 const opened = [], added = [], levels = [];
+let list, viewport;
 const text = p => p.isNull() ? "" : p.readUtf16String();
 
 Interceptor.attach(at("openPack"), {
@@ -27,7 +28,16 @@ Interceptor.attach(at("levelTable"), {
     }
 });
 Interceptor.attach(at("addLevel"), {
-    onEnter(args) { added.push(indices.get(args[0].toString())); }
+    onEnter(args) {
+        list = this.context.ecx;
+        added.push(indices.get(args[0].toString()));
+    }
+});
+Interceptor.attach(at("renderList"), {
+    onEnter(args) {
+        if (list && list.equals(this.context.ecx))
+            viewport = [0, 4, 8, 12].map(offset => args[0].add(offset).readS32());
+    }
 });
 Interceptor.attach(at("renderLevel"), {
     onEnter(args) {
@@ -37,12 +47,13 @@ Interceptor.attach(at("renderLevel"), {
         if (source !== added[index] || title !== levels[source].title)
             throw Error("wrong level at lobby row " + index);
         const top = args[0].add(4).readS32(), bottom = args[0].add(12).readS32();
-        if (!painted.has(index) && top >= 323 && bottom <= 475)
+        if (!list.equals(this.context.ecx) || !viewport) throw Error("missing level list viewport");
+        if (!painted.has(index) && top >= viewport[1] && bottom <= viewport[3])
             painted.set(index, {frame: frames + 1, top, bottom});
     }
 });
 Interceptor.attach(at("menuDtor"), {
-    onEnter() { send({event: "lobby", added, painted: Array.from(painted)}); }
+    onEnter() { send({event: "lobby", added, viewport, painted: Array.from(painted)}); }
 });
 Interceptor.flush();
 }

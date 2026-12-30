@@ -58,6 +58,11 @@ python scripts/frida/map_catalog.py path/to/maps --static
 python scripts/frida/map_catalog.py path/to/maps
 ```
 
+The probes use the 1.80 ledger and `build/native/bulanci.exe` by default.
+For 1.82, build with `python scripts/build_game.py --release 1.82` and set
+`BULANCI_RELEASE=1.82` before running the probes. They will use
+`build/native-1.82/bulanci.exe` and add `-1.82` to each output directory.
+
 The verifier writes `packs.json` and `verification.json` under
 `build/verify/map-catalog` by default. A damaged block produces a nonzero exit
 status even when the game can read the level description. The report lists

@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "tools/bulanci_unpack"))
 import bulanci_unpack as pack
 
 SITES = {"openPack": 0x401D80, "levelTable": 0x40A0B0, "addLevel": 0x40D360,
-         "renderLevel": 0x40D490, "connect": display_loop.TRAINING_SITES["connect"]}
+         "renderList": 0x406D00, "renderLevel": 0x40D490, "connect": display_loop.TRAINING_SITES["connect"]}
 
 
 def scroll_levels():
@@ -28,12 +28,14 @@ def scroll_levels():
     options.update(interval=80, presentInterval=16)
     settle_frames = scroll_delay_ms // options["interval"] + 3
     positions = options["positions"]
-    positions.extend([[450, 337]] * 4)
+    panel_top, list_top, list_bottom = 50, 270, 440
+    track_x = 450
+    positions.extend([[track_x, panel_top + list_top + 17]] * 4)
     options["clicks"].append([len(positions), 0x201])
-    for y in range(335, 466):
-        positions.extend([[450, y]] * settle_frames)
+    for y in range(panel_top + list_top + 15, panel_top + list_bottom + 1):
+        positions.extend([[track_x, y]] * settle_frames)
     options["clicks"].append([len(positions), 0x202])
-    positions.extend([[460, 466]] * 5)
+    positions.extend([[track_x + 10, panel_top + list_bottom]] * settle_frames)
     options["frames"] = len(positions) + 1
     return options
 
@@ -148,21 +150,25 @@ def verify_lobby(work, packs):
     lobby, = (r for r in rows if r.get("event") == "lobby")
     aliases = verify_table(packs, table, lobby["added"])
     painted = dict(lobby["painted"])
-    if set(painted) != set(range(len(table["levels"]))):
-        raise ValueError("scrolling missed at least one lobby row")
+    expected = set(range(len(table["levels"])))
+    if set(painted) != expected:
+        raise ValueError(f"scroll coverage differs at rows {sorted(expected ^ painted.keys())}")
+    viewport = lobby.get("viewport")
+    left, right = (viewport[0], viewport[2]) if viewport else (263, 444)
     frame = None
     for i, bounds in sorted(painted.items(), key=lambda item: item[1]["frame"]):
+        if viewport and not viewport[1] <= bounds["top"] < bounds["bottom"] <= viewport[3]:
+            raise ValueError(f"row {i} is clipped by the lobby viewport")
         if bounds["frame"] != frame:
             frame = bounds["frame"]
             pixels = memoryview((work / f"menu-{frame:02}.raw").read_bytes()).cast("H")
-        if not any((pixels[y * 800 + x] & 31) > (pixels[y * 800 + 263] & 31)
-                   for y in range(bounds["top"], bounds["bottom"]) for x in range(268, 443)):
+        if not any((pixels[y * 800 + x] & 31) > (pixels[y * 800 + left] & 31)
+                   for y in range(bounds["top"], bounds["bottom"]) for x in range(left + 5, right - 1)):
             raise ValueError(f"blank level title in row {i} on frame {frame}")
     return dict(rows=len(painted), uniqueLevels=len(set(lobby["added"])), aliases=aliases)
 
 
 def replay(args, files, packs):
-    sys.path.insert(0, str(ROOT / "scripts"))
     import match_leaf as leaf
     image = leaf.reference_image()
     packs = {**packs, "bulanci.exe": inspect(image, pack.find_pe_overlay_start(image))}
@@ -180,10 +186,8 @@ def replay(args, files, packs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--native", type=Path, default=ROOT / "build/native/bulanci.exe")
-    parser.add_argument("--output", type=Path, default=ROOT / "build/verify/map-catalog")
     parser.add_argument("--static", action="store_true", help="check the packs without running the game")
-    args = parser.parse_args()
+    args = display_loop.parse_build_args(parser, "map-catalog")
     files = map_files(args.directory)
     if not files:
         parser.error("no EAP files found")

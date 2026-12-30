@@ -1,4 +1,7 @@
+import json
+from pathlib import Path
 import struct
+import tempfile
 import unittest
 
 import gzip_stream
@@ -29,6 +32,36 @@ def bundle(*resources):
 
 
 class MapCatalogTest(unittest.TestCase):
+    def test_drag_reaches_bottom_with_or_without_a_horizontal_bar(self):
+        replay = catalog.scroll_levels()
+        press, release = replay["clicks"][-2:]
+        self.assertEqual((press[1], release[1]), (0x201, 0x202))
+        drag = [point[1] for point in replay["positions"][press[0] - 1:release[0]]]
+        for bottom in (474, 487):
+            with self.subTest(bottom=bottom):
+                self.assertGreaterEqual(drag[-1], bottom)
+                self.assertTrue(set(range(337, bottom + 1)).issubset(drag))
+
+    def test_row_visibility_uses_the_rendered_viewport(self):
+        level = dict(key=3, title="Last", version=1, guid="test")
+        packs = {"map.eap": dict(eligible=True, levels=[level])}
+        table = dict(event="catalog", opened=[dict(file="map.eap", accepted=True)],
+                     levels=[dict(level, file="map.eap")])
+        bounds = dict(frame=1, top=472, bottom=487)
+        lobby = dict(event="lobby", added=[0], viewport=[263, 323, 444, 487], painted=[[0, bounds]])
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            trace = work / "trace.json"
+            frame = bytearray(800 * 600 * 2)
+            frame[2 * (480 * 800 + 270)] = 31
+            (work / "menu-01.raw").write_bytes(frame)
+            trace.write_text(json.dumps([table, lobby]))
+            self.assertEqual(catalog.verify_lobby(work, packs)["rows"], 1)
+            lobby["viewport"][3] = 474
+            trace.write_text(json.dumps([table, lobby]))
+            with self.assertRaisesRegex(ValueError, "clipped"):
+                catalog.verify_lobby(work, packs)
+
     def test_only_the_last_sign_controls_admission(self):
         for day, eligible in ((15, False), (16, True)):
             raw = bundle((1, pack.CLASS_SIGN, sign(17)), (2, pack.CLASS_SIGN, sign(day)))
