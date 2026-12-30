@@ -2,7 +2,7 @@ use super::super::{map::MAP_COUNT, Actor, Event, Frame, Point, MAX_PLAYERS, NAME
 use super::{
     interest::{bit, facing, remote_actor},
     peer::Baseline,
-    Sound,
+    Feed, Sound,
 };
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -24,6 +24,7 @@ const SMOKE: u8 = 8;
 const ENTIRE_SCENE: u8 = ROUND | OBJECTIVES | ORDNANCE | SMOKE;
 
 pub(super) struct Snapshot {
+    pub feed: Feed,
     pub state: Frame,
     pub events: Vec<(u32, Event)>,
     pub sounds: Vec<Sound>,
@@ -295,7 +296,7 @@ impl Snapshot {
         } else {
             (&[][..], 0, ENTIRE_SCENE)
         };
-        writer.push(&(frame.tick, fields, &self.events, &self.sounds))?;
+        writer.push(&(frame.tick, fields, self.feed, &self.events, &self.sounds))?;
         if fields & ROUND != 0 {
             writer.push(&round(frame))?;
         }
@@ -319,7 +320,7 @@ impl Snapshot {
 
     pub fn decode(data: &[u8], old: Option<&Frame>) -> Result<Self> {
         let mut reader = Reader(data);
-        let (tick, fields, events, sounds) = reader.take::<(u32, u8, _, _)>()?;
+        let (tick, fields, feed, events, sounds) = reader.take::<(u32, u8, Feed, _, _)>()?;
         ensure!(
             fields & !ENTIRE_SCENE == 0 && (old.is_some() || fields == ENTIRE_SCENE),
             "missing scene baseline"
@@ -350,6 +351,7 @@ impl Snapshot {
             state.smokes = reader.take()?;
         }
         let mut snap = Self {
+            feed,
             state,
             events,
             sounds,

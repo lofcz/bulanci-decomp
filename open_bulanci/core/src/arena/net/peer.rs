@@ -1,5 +1,5 @@
 use super::super::{combat::MAX_REWIND, Command, Frame, VoteCommand};
-use super::{Stamp, HISTORY, INTERPOLATION, MAX_LEAD};
+use super::{Feed, Stamp, HISTORY, INTERPOLATION, MAX_LEAD};
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
@@ -27,12 +27,14 @@ pub(super) enum Ack {
 struct Move {
     kind: u8,
     ack: Ack,
+    follow: Option<u8>,
     head: Input,
     backup: [Option<Input>; BACKUPS],
 }
 
 pub(super) fn transmit(
     ack: Ack,
+    follow: Option<u8>,
     tick: u32,
     cmd: Command,
     pending: &VecDeque<(u32, Command)>,
@@ -42,6 +44,7 @@ pub(super) fn transmit(
     let packet = Move {
         kind: COMMAND,
         ack,
+        follow,
         head: Input { tick, cmd },
         backup,
     };
@@ -103,6 +106,8 @@ pub(super) struct Baseline {
 
 pub struct Peer {
     pub(super) seat: Option<u8>,
+    feed: Feed,
+    follow: (u32, Option<u8>),
     sent: VecDeque<Baseline>,
     ack: Option<u32>,
     timing: Timing,
@@ -114,6 +119,8 @@ impl Peer {
     pub fn new(seat: Option<u8>) -> Self {
         Self {
             seat,
+            feed: seat.map_or(Feed::Delayed, Feed::Playing),
+            follow: (0, None),
             sent: VecDeque::new(),
             ack: None,
             timing: Timing::default(),
@@ -122,14 +129,31 @@ impl Peer {
         }
     }
 
-    pub(super) fn begin(&mut self, tick: u32, state: &Frame) {
+    pub(super) fn preferred(&self) -> Option<u8> {
+        self.follow.1
+    }
+
+    pub(super) fn begin(&mut self, tick: u32, state: &Frame, feed: Feed) {
         if self.sent.back().is_some_and(|last| {
             tick < last.stamp.tick || state.seed != last.state.seed || state.mode != last.state.mode
         }) {
             self.ack = None;
             self.sent.clear();
             self.queued.clear();
+            self.follow = (0, None);
             self.last = None;
+        }
+        if self.feed != feed {
+            self.feed = feed;
+            self.ack = None;
+            self.sent.clear();
+            self.last = None;
+            for cmd in self.queued.values_mut() {
+                *cmd = Command {
+                    vote: cmd.vote,
+                    ..Command::default()
+                };
+            }
         }
     }
 
@@ -180,6 +204,7 @@ impl Peer {
             trailer.is_empty() && packet.kind == COMMAND,
             "invalid move packet"
         );
+        ensure!(packet.follow.is_none_or(|id| self.seat.is_some() && usize::from(id) < super::super::MAX_PLAYERS), "invalid follow target");
         let newest = packet.head.tick;
         let boot = !matches!(packet.ack, Ack::Received(_))
             && newest == 1
@@ -233,9 +258,19 @@ impl Peer {
             Ack::Waiting => None,
         };
         if self.seat.is_some() {
+            if newest > self.follow.0 {
+                self.follow = (newest, packet.follow);
+            }
             for input in moves {
                 if input.tick > now_tick {
-                    let mut cmd = input.cmd;
+                    let mut cmd = if matches!(self.feed, Feed::Playing(_)) {
+                        input.cmd
+                    } else {
+                        Command {
+                            vote: input.cmd.vote,
+                            ..Command::default()
+                        }
+                    };
                     cmd.rewind = if cmd.fire {
                         anchor.map_or_else(
                             || self.timing.rewind(),

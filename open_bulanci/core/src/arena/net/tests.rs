@@ -266,7 +266,7 @@ fn backups_recover_a_single_press_and_server_overrides_rewind() -> Result<()> {
 fn malformed_commands_do_not_get_acknowledged_or_queued() {
     let mut player = Peer::new(Some(2));
     let mut observer = Peer::new(None);
-    let packet = |tick, cmd| peer::transmit(peer::Ack::Waiting, tick, cmd, &VecDeque::new());
+    let packet = |tick, cmd| peer::transmit(peer::Ack::Waiting, None, tick, cmd, &VecDeque::new());
     let fire = Command {
         fire: true,
         ..Command::default()
@@ -504,6 +504,14 @@ fn run_royale(ticks: u32) -> Result<()> {
     assert!(drops > 0 && inputs > 0);
     for (id, (_, client)) in seats.into_iter().enumerate() {
         let seen = client.latest().unwrap();
+        if client.feed() == Feed::Delayed {
+            assert_eq!(seen.tick + SPECTATOR_DELAY, ticks);
+            let original = &host.at(seen.tick).unwrap().frame;
+            assert!(feed::out(&game.frame, id as u8));
+            assert!(feed::out(original, id as u8));
+            assert_eq!(seen.players, original.players);
+            continue;
+        }
         assert_eq!(seen.tick, ticks);
         assert_eq!(seen.players[id], game.frame.players[id]);
         assert_eq!(seen.scores, game.frame.scores);
@@ -844,5 +852,208 @@ fn remote_facing_does_not_disclose_a_target_range_even_on_delta_or_new_contact()
         second.players[2].aim,
         combat::aim_at(&far.players[2]) + Point::new(-128, 0, 0)
     );
+    Ok(())
+}
+
+#[test]
+fn eliminated_players_receive_only_delayed_action_but_keep_their_live_vote() -> Result<()> {
+    use super::super::rules::Vote;
+    for mode in [Mode::Lives, Mode::BattleRoyale] {
+        let mut scene = match_frame(mode);
+        scene.phase = Phase::Live;
+        scene.players.truncate(4);
+        for actor in &mut scene.players {
+            actor.bot = false;
+        }
+        let mut publisher = Replicator::default();
+        let mut peer = Peer::new(Some(0));
+        let mut client = Client::new(Some(0));
+        let mut local = LocalView::default();
+        let start = 100;
+        let mut late = Vec::new();
+        let mut seen = Vec::new();
+        for elapsed in 0..=SPECTATOR_DELAY + 2 {
+            scene.tick = start + elapsed;
+            scene.events.clear();
+            scene.players[0].hp = 0;
+            scene.players[0].lives = 0;
+            scene.players[0].respawn_at = 0;
+            scene.players[0].deaths = 1;
+            scene.players[1].pos.x = 1200 + elapsed as i32;
+            if elapsed == 1 {
+                scene.events.push(Event::Dash { player: 1 });
+            }
+            if elapsed == SPECTATOR_DELAY {
+                scene.objectives.vote =
+                    Vote::proposal(&scene, 2, VoteCommand::Map((scene.map + 1) % 3));
+                assert!(scene.objectives.vote.is_some());
+                scene
+                    .events
+                    .push(Event::Objective(ObjectiveEvent::VoteStarted {
+                        caller: 2,
+                        issue: scene.objectives.vote.unwrap().issue,
+                    }));
+            }
+            publisher.begin_tick(&scene);
+            let (feed, expected, _) = local.sample(&scene, 0, Some(1));
+            if elapsed + 1 == SPECTATOR_DELAY {
+                late = publisher.try_packets(&mut peer)?;
+                continue;
+            }
+            client.follow(Some(1));
+            exchange(&publisher, &mut peer, &mut client)?;
+            let view = client.latest().unwrap();
+            assert_eq!(feed, client.feed());
+            assert_eq!(client.server_tick(), scene.tick);
+            if elapsed < SPECTATOR_DELAY {
+                assert_eq!(feed, Feed::Playing(0));
+                assert_eq!(view.tick, scene.tick);
+                assert!(!view.players[1].visible);
+                assert!(view.events.is_empty());
+            } else {
+                assert_eq!(feed, Feed::Delayed);
+                assert_eq!(view.tick + SPECTATOR_DELAY, scene.tick);
+                assert_eq!(
+                    view.players[1].pos.x,
+                    1200 + (elapsed - SPECTATOR_DELAY) as i32
+                );
+                assert_eq!(
+                    view.objectives.vote.unwrap().expires_at + SPECTATOR_DELAY,
+                    scene.objectives.vote.unwrap().expires_at
+                );
+                assert_eq!(view, &expected);
+                assert_eq!(client.view(f64::from(scene.tick)).unwrap().tick, view.tick);
+                seen.extend_from_slice(&view.events);
+                for fragment in late.drain(..) {
+                    assert!(!client.receive(&fragment)?);
+                }
+            }
+        }
+        assert!(matches!(
+            seen.as_slice(),
+            [
+                Event::Objective(ObjectiveEvent::VoteStarted { caller: 2, .. }),
+                Event::Dash { player: 1 }
+            ]
+        ));
+        let target = scene.tick + 3;
+        let attempt = Command {
+            mx: 1,
+            fire: true,
+            vote: VoteCommand::Yes,
+            ..Command::default()
+        };
+        peer.accept(&client.command(target, attempt), scene.tick)?;
+        assert_eq!(
+            peer.command(target),
+            Command {
+                vote: VoteCommand::Yes,
+                ..Command::default()
+            }
+        );
+        scene.tick += 4;
+        scene.players[0].lives = 1;
+        scene.players[0].spawn(Point::new(1024, 768, 0), scene.tick);
+        scene.events.clear();
+        publisher.begin_tick(&scene);
+        exchange(&publisher, &mut peer, &mut client)?;
+        assert_eq!(client.feed(), Feed::Playing(0));
+        assert_eq!(client.latest().unwrap().tick, scene.tick);
+        assert_eq!(local.sample(&scene, 0, None).0, Feed::Playing(0));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_pending_respawn_or_a_different_round_never_unlocks_the_broadcast() {
+    let mut scene = match_frame(Mode::Lives);
+    scene.tick = 300;
+    scene.players[0].hp = 0;
+    scene.players[0].lives = 0;
+    scene.players[0].respawn_at = 0;
+    let mut old = scene.clone();
+    old.tick -= SPECTATOR_DELAY;
+    assert_eq!(feed(&scene, Some(0), None, Some(&old)), Feed::Delayed);
+    scene.players[0].respawn_at = 301;
+    assert_eq!(feed(&scene, Some(0), None, Some(&old)), Feed::Playing(0));
+    scene.players[0].respawn_at = 0;
+    scene.players[0].lives = 1;
+    assert_eq!(feed(&scene, Some(0), None, Some(&old)), Feed::Playing(0));
+    scene.players[0].lives = 0;
+    scene.players[0].spawned += 1;
+    assert_eq!(feed(&scene, Some(0), None, Some(&old)), Feed::Playing(0));
+    scene.players[0].spawned = old.players[0].spawned;
+    scene.round += 1;
+    assert_eq!(feed(&scene, Some(0), None, Some(&old)), Feed::Playing(0));
+}
+
+#[test]
+fn dead_competitors_can_only_select_a_living_ally() -> Result<()> {
+    let mut scene = mill();
+    scene.players.truncate(5);
+    scene.players[4].spawn(Point::new(1024, 716, 0), 0);
+    scene.players[0].hp = 0;
+    let mut publisher = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    let mut local = LocalView::default();
+    for (index, (request, allowed, seen)) in [
+        (None, Feed::Following(2), true),
+        (Some(4), Feed::Following(4), false),
+        (Some(1), Feed::Following(2), true),
+        (Some(4), Feed::Following(2), true),
+        (Some(4), Feed::Playing(0), false),
+        (Some(2), Feed::Playing(0), false),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if index == 3 {
+            scene.players[4].hp = 0;
+        }
+        if index == 4 {
+            scene.players[2].hp = 0;
+        }
+        if index == 5 {
+            scene.players[0].spawn(Point::new(1024, 768, 0), scene.tick);
+        }
+        client.follow(request);
+        let cmd = client.command(scene.tick + 2, Command::default());
+        peer.accept(&cmd, scene.tick)?;
+        if index == 1 {
+            let stale = peer::transmit(
+                peer::Ack::Waiting,
+                Some(2),
+                scene.tick,
+                Command::default(),
+                &Default::default(),
+            );
+            peer.accept(&stale, scene.tick)?;
+        }
+        scene.tick += 3;
+        let (feed, expected, _) = local.sample(&scene, 0, request);
+        publisher.begin_tick(&scene);
+        exchange(&publisher, &mut peer, &mut client)?;
+        assert_eq!(feed, allowed);
+        assert_eq!(client.feed(), allowed);
+        let sample = client.latest().unwrap();
+        assert_eq!(sample.players[1].visible, seen);
+        assert_eq!(sample, &expected);
+        if !seen {
+            assert_eq!(sample.players[1].pos, Point::default());
+        }
+        assert_eq!(
+            client.view(f64::from(scene.tick)).unwrap().players[1].visible,
+            seen
+        );
+    }
+    let invalid = peer::transmit(
+        peer::Ack::Waiting,
+        Some(250),
+        scene.tick + 1,
+        Command::default(),
+        &Default::default(),
+    );
+    assert!(peer.accept(&invalid, scene.tick).is_err());
     Ok(())
 }

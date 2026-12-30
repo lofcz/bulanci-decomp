@@ -1,7 +1,7 @@
 use super::rendezvous::{random_token, Socket};
 use anyhow::{ensure, Result};
 use bulanci_core::arena::{
-    net::Sound,
+    net::{Feed, Sound},
     wire::{Link, Update},
     Command, Frame, HZ,
 };
@@ -44,7 +44,7 @@ impl Connection {
     pub fn poll(
         &mut self,
         now: Duration,
-        mut observe: impl FnMut(&Frame, &[Sound], Option<u8>),
+        mut observe: impl FnMut(&Frame, &[Sound], Option<u8>, Feed),
     ) -> Result<()> {
         self.socket.poll()?;
         let mut buf = [0; DATAGRAM_LIMIT + 1];
@@ -75,7 +75,7 @@ impl Connection {
                         self.gaps += count.saturating_sub(1);
                     }
                     if let Some(frame) = client.latest() {
-                        observe(frame, client.sounds(), self.link.seat);
+                        observe(frame, client.sounds(), self.link.seat, client.feed());
                     }
                 }
             }
@@ -258,7 +258,8 @@ fn registered_listen_host_and_guest_finish_the_handshake_with_the_relay_silent()
     for tick in 1..=HZ {
         let now = Duration::from_secs_f64(tick as f64 / HZ as f64);
         host.poll()?;
-        guest.poll(now, |frame, _, id| {
+        guest.poll(now, |frame, _, id, feed| {
+            assert_eq!(feed, Feed::Playing(1));
             assert_eq!(id, Some(1));
             assert_eq!(frame.players[1].name, "Bravo");
             updates += 1;

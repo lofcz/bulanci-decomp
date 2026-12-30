@@ -7,11 +7,13 @@ use std::collections::VecDeque;
 
 mod client;
 mod delta;
+mod feed;
 mod interest;
 mod packet;
 mod peer;
 
 pub use client::{interpolate, Client};
+pub use feed::{feed, Feed, LocalView};
 pub use interest::{Sound, SoundKind};
 pub use packet::DATAGRAM_LIMIT;
 pub use peer::Peer;
@@ -25,8 +27,12 @@ const MAX_LEAD: u8 = HZ as u8;
 const _: () = assert!(HISTORY <= u8::MAX as u32);
 
 pub fn perspective(frame: &Frame, seat: u8) -> (Frame, Vec<Sound>) {
+    present(frame, Feed::Playing(seat), seat)
+}
+
+fn present(frame: &Frame, view: Feed, seat: u8) -> (Frame, Vec<Sound>) {
     let sample = Sample::new(frame.clone());
-    let scope = sample.scope(Some(seat));
+    let scope = sample.scope(view.target(), Some(seat));
     let mut state = scope.state();
     state.players = frame
         .players
@@ -127,19 +133,17 @@ impl Replicator {
     }
 
     pub fn try_packets(&self, peer: &mut Peer) -> Result<Vec<Vec<u8>>> {
-        let tick = self
-            .frames
-            .back()
-            .context("missing server tick")?
-            .frame
-            .tick;
-        let observer = peer.seat.is_none();
-        let current = self.source(tick, observer).context("missing arena frame")?;
+        let live = &self.frames.back().context("missing server tick")?.frame;
+        let tick = live.tick;
         ensure!(
-            observer || peer.seat.and_then(|id| current.frame.player(id)).is_some(),
+            peer.seat.is_none_or(|id| live.player(id).is_some()),
             "unassigned seat"
         );
-        peer.begin(tick, &current.frame);
+        let past = tick.checked_sub(SPECTATOR_DELAY).and_then(|at| self.at(at));
+        let feed = feed(live, peer.seat, peer.preferred(), past.map(|s| &s.frame));
+        let observer = feed == Feed::Delayed;
+        let current = self.source(tick, observer).context("missing arena frame")?;
+        peer.begin(tick, &current.frame, feed);
         let (mut stamp, sent) = peer.stamp(tick);
         let baseline = sent
             .and_then(|base| self.source(base.stamp.tick, observer))
@@ -147,8 +151,9 @@ impl Replicator {
         if baseline.is_none() {
             stamp.baseline_age = 0;
         }
-        let view = current.scope(peer.seat);
+        let view = current.scope(feed.target(), peer.seat);
         let mut snapshot = Snapshot {
+            feed,
             state: view.state(),
             events: Vec::new(),
             sounds: Vec::new(),
@@ -165,16 +170,53 @@ impl Replicator {
                 .max(at.saturating_sub(EVENT_HISTORY - 1));
             for tick in from..=at {
                 if let Some(frame) = self.at(tick).filter(|s| !s.frame.events.is_empty()) {
+                    let event_view = match (feed, peer.seat) {
+                        (Feed::Following(target), Some(owner)) => {
+                            if feed::feed(&frame.frame, Some(owner), Some(target), None) == feed {
+                                feed
+                            } else {
+                                Feed::Playing(owner)
+                            }
+                        }
+                        (Feed::Delayed, Some(owner)) => {
+                            if !feed::out(&frame.frame, owner) {
+                                continue;
+                            }
+                            feed
+                        }
+                        _ => feed,
+                    };
                     frame
-                        .scope(peer.seat)
+                        .scope(event_view.target(), peer.seat)
                         .events(&mut snapshot.events, &mut snapshot.sounds);
+                }
+            }
+        }
+        if observer && peer.seat.is_some() {
+            feed::ballot(&mut snapshot.state, live);
+            snapshot.events.retain(|(_, e)| !feed::live_ballot(e));
+            let start = sent.map_or_else(
+                || tick.saturating_sub(SNAPSHOT_INTERVAL - 1),
+                |s| s.stamp.tick.saturating_add(1),
+            );
+            for at in start.max(tick.saturating_sub(EVENT_HISTORY - 1))..=tick {
+                if let Some(frame) = self.at(at) {
+                    snapshot.events.extend(
+                        frame
+                            .frame
+                            .events
+                            .iter()
+                            .filter(|e| feed::live_ballot(e))
+                            .map(|&e| (at.saturating_sub(SPECTATOR_DELAY), e)),
+                    );
                 }
             }
         }
         let old = baseline
             .zip(sent)
             .map(|(s, base)| (s.frame.players.as_slice(), base));
-        let data = snapshot.encode(&current.frame.players, peer.seat, view.mask, old)?;
+        let recipient = if observer { None } else { peer.seat };
+        let data = snapshot.encode(&current.frame.players, recipient, view.mask, old)?;
         let packets = packet::split(stamp, &data)?;
         peer.remember(stamp, view.mask, snapshot.state);
         Ok(packets)

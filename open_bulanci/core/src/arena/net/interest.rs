@@ -130,12 +130,13 @@ impl Sample {
         mask
     }
 
-    pub fn scope(&self, seat: Option<u8>) -> Scope<'_> {
+    pub fn scope(&self, seat: Option<u8>, recipient: Option<u8>) -> Scope<'_> {
         let viewer = seat.and_then(|id| self.frame.player(id));
         let can_see = viewer.is_some_and(|p| p.alive() && p.flash_until <= self.frame.tick);
         let mut scope = Scope {
             frame: &self.frame,
             viewer,
+            recipient,
             mask: if seat.is_none() { u128::MAX } else { 0 },
             can_see,
         };
@@ -169,6 +170,7 @@ impl Sample {
 pub(super) struct Scope<'a> {
     frame: &'a Frame,
     viewer: Option<&'a Actor>,
+    recipient: Option<u8>,
     pub mask: u128,
     can_see: bool,
 }
@@ -239,9 +241,12 @@ impl Scope<'_> {
             .objectives
             .supplies
             .retain(|supply| self.sees(supply.pos + EAR));
-        state.ordnance.extend(frame.ordnance.iter().filter(|shot| {
-            self.viewer.is_some_and(|player| player.id == shot.owner) || self.sees(shot.pos)
-        }));
+        state.ordnance.extend(
+            frame
+                .ordnance
+                .iter()
+                .filter(|shot| self.recipient == Some(shot.owner) || self.sees(shot.pos)),
+        );
         state.smokes.extend(frame.smokes.iter().filter(|cloud| {
             self.mask == u128::MAX
                 || self.viewer.is_some_and(|viewer| {
@@ -295,10 +300,11 @@ impl Scope<'_> {
                     from,
                     to,
                 } if self.has(player) => {
-                    let end = if (viewer.id == player && weapon != Weapon::Sniper) || self.sees(to)
+                    let end = if (self.recipient == Some(player) && weapon != Weapon::Sniper)
+                        || self.sees(to)
                     {
                         to
-                    } else if viewer.id == player && weapon == Weapon::Sniper {
+                    } else if self.recipient == Some(player) && weapon == Weapon::Sniper {
                         self.visible_ray(player, from)
                     } else {
                         from

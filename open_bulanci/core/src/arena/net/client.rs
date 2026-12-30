@@ -1,6 +1,6 @@
 use super::super::{combat::Combat, Actor, Command, Frame, Phase, Point, HZ};
 use super::{
-    interest::bit, packet::Receiver, peer, Snapshot, Sound, Stamp, HISTORY, INTERPOLATION,
+    interest::bit, packet::Receiver, peer, Feed, Snapshot, Sound, Stamp, HISTORY, INTERPOLATION,
     MAX_LEAD, SNAPSHOT_INTERVAL, SPECTATOR_DELAY,
 };
 use anyhow::{ensure, Result};
@@ -18,6 +18,8 @@ struct Received {
 
 pub struct Client {
     seat: Option<u8>,
+    feed: Feed,
+    follow: Option<u8>,
     receiver: Receiver,
     frames: VecDeque<Received>,
     pending: VecDeque<(u32, Command)>,
@@ -30,6 +32,8 @@ impl Client {
     pub fn new(seat: Option<u8>) -> Self {
         Self {
             seat,
+            feed: seat.map_or(Feed::Delayed, Feed::Playing),
+            follow: None,
             receiver: Receiver::default(),
             frames: VecDeque::new(),
             pending: VecDeque::new(),
@@ -37,6 +41,15 @@ impl Client {
             missing: None,
             correction: Point::default(),
         }
+    }
+
+    pub fn feed(&self) -> Feed {
+        self.feed
+    }
+
+    pub fn follow(&mut self, preferred: Option<u8>) {
+        self.follow = preferred
+            .filter(|id| self.seat.is_some() && usize::from(*id) < super::super::MAX_PLAYERS);
     }
 
     pub fn latest(&self) -> Option<&Frame> {
@@ -76,6 +89,12 @@ impl Client {
         if self.seat.is_none() {
             input = Command::default();
         } else {
+            if !matches!(self.feed, Feed::Playing(_)) {
+                input = Command {
+                    vote: input.vote,
+                    ..Command::default()
+                };
+            }
             input.rewind = 0;
             if self.pending.back().is_none_or(|(t, _)| tick > *t) {
                 self.pending.push_back((tick, input));
@@ -86,7 +105,7 @@ impl Client {
                 input = *cmd;
             }
         }
-        peer::transmit(ack, tick, input, &self.pending)
+        peer::transmit(ack, self.follow, tick, input, &self.pending)
     }
 
     pub fn receive(&mut self, bytes: &[u8]) -> Result<bool> {
@@ -115,32 +134,35 @@ impl Client {
             None
         };
         let Snapshot {
+            feed,
             mut state,
             events,
             mut sounds,
         } = Snapshot::decode(&data, prior)?;
-        ensure!(state.tick <= stamp.tick, "future frame");
+        ensure!(
+            feed.valid(self.seat, &state, stamp.tick),
+            "invalid arena feed"
+        );
         let changed = self
             .latest()
             .is_some_and(|prev| prev.seed != state.seed || prev.mode != state.mode);
-        ensure!(!changed || age == 0, "delta belongs to another match");
-        if let Some(id) = self.seat {
-            ensure!(
-                state.tick == stamp.tick && state.player(id).is_some(),
-                "unassigned player"
-            );
-        }
-        if changed {
+        let switched = feed != self.feed;
+        ensure!(!(changed || switched) || age == 0, "missing feed baseline");
+        let prior_tick = self.latest().map(|f| f.tick);
+        if changed || switched {
             self.pending.clear();
             self.frames.clear();
+            self.correction = Point::default();
         }
+        self.feed = feed;
         let last = self
             .frames
             .back()
             .filter(|f| {
                 self.seat.is_some() || f.stamp.tick >= f.frame.tick.saturating_add(SPECTATOR_DELAY)
             })
-            .map(|f| f.frame.tick);
+            .map(|f| f.frame.tick)
+            .or_else(|| prior_tick.filter(|t| switched && !changed && *t <= state.tick));
         let fresh = |tick| last.is_none_or(|t| t < tick) && tick <= state.tick;
         state.events.extend(
             events

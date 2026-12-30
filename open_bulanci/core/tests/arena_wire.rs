@@ -4,7 +4,7 @@ use anyhow::{bail, ensure, Context, Result};
 use bulanci_core::{
     arena::{
         host::Host,
-        net::{SNAPSHOT_INTERVAL, SPECTATOR_DELAY},
+        net::{Feed, SNAPSHOT_INTERVAL, SPECTATOR_DELAY},
         rules::ObjectiveEvent,
         tape::Tape,
         wire::{Link, Packet, Refusal, Update},
@@ -204,6 +204,14 @@ impl Traffic {
         assert_eq!(link.client.server_tick(), now.tick);
         if let Some(id) = link.seat {
             self.frames += 1;
+            if link.client.feed() == Feed::Delayed {
+                let source = &history[history.len() - SPECTATOR_DELAY as usize - 1];
+                assert_eq!(sample.tick + SPECTATOR_DELAY, now.tick);
+                assert!(!now.player(id).unwrap().alive());
+                assert_eq!(sample.players, source.players);
+                assert_eq!(sample.scores, source.scores);
+                return Ok(());
+            }
             assert_eq!(sample.tick, now.tick);
             assert_eq!(
                 sample.players[usize::from(id)],
