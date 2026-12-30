@@ -42,6 +42,7 @@ def readable(data):
 
 def author_maps(selected):
     masses = json.loads((CONTENT / "materials" / "object_mass_grams.json").read_text())
+    maps = {}
     for author in (mill, grove, fair, castle, dj_slaughter, bedtime_story, steel_works, malaria, eight_bit, exitus):
         arena = author()
         if selected and arena.slug not in selected:
@@ -51,7 +52,8 @@ def author_maps(selected):
         for part in data["parts"]:
             part["mass_grams"] = masses[part["tag"]]
         preview(data)
-        (MAPS / f"{arena.slug}.json").write_text(readable(data), encoding="utf-8")
+        maps[MAPS / f"{arena.slug}.json"] = readable(data)
+    return maps
 
 
 def build():
@@ -64,20 +66,22 @@ def build():
     options = parser.parse_args()
     if options.reference:
         options.reference.mkdir(exist_ok=True, parents=True)
-    if options.author:
-        author_maps(options.maps)
-    paths = sorted(MAPS.glob("*.json"))
+    pending = author_maps(options.maps) if options.author else {}
+    paths = sorted(set(MAPS.glob("*.json")).union(pending))
     missing = set(options.maps) - {path.stem for path in paths}
     if missing:
         parser.error(f"unknown map(s): {', '.join(sorted(missing))}")
     for source in paths:
         if options.maps and source.stem not in options.maps:
             continue
-        data = json.loads(source.read_text(encoding="utf-8"))
+        data = json.loads(pending[source] if source in pending else source.read_text(encoding="utf-8"))
         assert data["slug"] == source.stem
         baked = Arena.bake(data)
         if options.reference:
             (options.reference / f"{source.stem}.arena").write_bytes(baked)
+    for path, text in pending.items():
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            path.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":
