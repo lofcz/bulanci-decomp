@@ -1,5 +1,7 @@
 use super::{ActorMessage, EngineSimulation, SimTunables};
-use crate::{Death, GameEvent, Player, RoundMode, Weapon, DOWN, LEFT, NO_OWNER, RIGHT, UP};
+use crate::{
+    Death, GameEvent, Player, RoundMode, RoundState, Weapon, DOWN, LEFT, NO_OWNER, RIGHT, UP,
+};
 
 const BLAST: u8 = 0x80;
 
@@ -268,7 +270,7 @@ impl EngineSimulation {
             && self.state.level_id == 0x10144
             && now >= self.state.round.next_vampire_ms
         {
-            self.state.round.next_vampire_ms += 7000;
+            self.state.round.next_vampire_ms += RoundState::VAMPIRE_INTERVAL_MS;
             if let Some(player) = self
                 .state
                 .players

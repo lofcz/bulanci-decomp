@@ -1,6 +1,7 @@
-use super::{BonusKeys, EngineSimulation};
+use super::{BonusKeys, EngineSimulation, MAX_LOCAL_PLAYERS};
 use crate::{
-    Bonus, BonusKind, GameEvent, MapObstacle, Pickup, Position, RoundState, Weapon, WeaponMode,
+    Bonus, BonusKind, GameEvent, MapObstacle, Pickup, Position, RoundRules, RoundState, Weapon,
+    WeaponMode,
 };
 
 impl Weapon {
@@ -13,7 +14,24 @@ impl Weapon {
     }
 }
 
+impl RoundRules {
+    pub(super) fn weapon_interval_ms(self) -> u64 {
+        if self.training {
+            10_000
+        } else {
+            5_000
+        }
+    }
+}
+
 impl BonusKind {
+    const ALL: [Self; 4] = [
+        Self::Invisibility,
+        Self::Invulnerability,
+        Self::UnlimitedAmmo,
+        Self::Time,
+    ];
+
     pub fn track(self) -> u32 {
         [0x10125, 0x10126, 0x100dd, 0x100dc][self as usize]
     }
@@ -24,6 +42,10 @@ impl BonusKind {
 }
 
 impl Bonus {
+    pub(super) const DELAY_MS: u64 = 25_000;
+    pub(super) const FRAME_COUNTS: [u8; BonusKind::ALL.len()] = [20, 23, 20, 10];
+    const EFFECT_MS: u64 = 20_000;
+    const TIME_SECONDS: u32 = 15;
     const LIFETIME_MS: u64 = 10_000;
     const FRAME_MS: u64 = 71;
 
@@ -34,7 +56,7 @@ impl Bonus {
 
     pub fn frame(self, round: &RoundState, now_ms: u64) -> u8 {
         let index = self.kind as usize;
-        let frames = [20, 23, 20, 10][index];
+        let frames = u64::from(Self::FRAME_COUNTS[index]);
         let elapsed = now_ms
             .saturating_sub(self.spawned_ms)
             .min(Self::LIFETIME_MS);
@@ -43,7 +65,7 @@ impl Bonus {
 
     fn detach(self, round: &mut RoundState, now_ms: u64) {
         round.bonus_frames[self.kind as usize] = self.frame(round, now_ms);
-        round.next_bonus_ms = now_ms + 25_000;
+        round.next_bonus_ms = now_ms + Self::DELAY_MS;
     }
 }
 
@@ -204,7 +226,7 @@ impl EngineSimulation {
         if kind != BonusKind::Time {
             let until = &mut p.bonus_until_ms[kind as usize];
             let active = *until != 0;
-            *until = now + 20000;
+            *until = now + Bonus::EFFECT_MS;
             if active {
                 return;
             }
@@ -215,10 +237,10 @@ impl EngineSimulation {
             BonusKind::UnlimitedAmmo => p.unlimited_ammo = true,
             BonusKind::Time => {
                 let remaining = &mut self.state.round.remaining_seconds;
-                *remaining = if id < 3 {
-                    remaining.saturating_add(15)
+                *remaining = if usize::from(id) < MAX_LOCAL_PLAYERS {
+                    remaining.saturating_add(Bonus::TIME_SECONDS)
                 } else {
-                    remaining.saturating_sub(15).max(1)
+                    remaining.saturating_sub(Bonus::TIME_SECONDS).max(1)
                 };
             }
         }
@@ -228,17 +250,25 @@ impl EngineSimulation {
     }
 
     fn spawn_random_weapon(&mut self) {
-        if self.rand_range(0, 100) >= 80 {
+        const SPAWN_THRESHOLD: i32 = 80;
+        const PICKUP_WEIGHT: i32 = 25;
+        const ROLLS: i32 = PICKUP_WEIGHT * (Weapon::ALL.len() as i32 - 1);
+        if self.rand_range(0, 100) >= SPAWN_THRESHOLD {
             return;
         }
-        let weapon = match self.rand_range(0, 124) / 25 {
-            0 if self.pickup_slot(Weapon::Shotgun).is_some() => Weapon::Shotgun,
-            1 => Weapon::Mine,
-            0 | 2 => Weapon::MachineGun,
-            3 => Weapon::RocketLauncher,
-            _ => return,
-        };
-        self.spawn_pickup(weapon);
+        let roll = self.rand_range(0, ROLLS - 1) / PICKUP_WEIGHT;
+        let mut kind = Weapon::Shotgun as usize + roll as usize;
+        if kind >= Weapon::Detonator as usize {
+            kind += 1;
+        }
+        if let Some(&weapon) = Weapon::ALL.get(kind) {
+            let duplicate_shotgun = weapon == Weapon::Shotgun && self.pickup_slot(weapon).is_none();
+            self.spawn_pickup(if duplicate_shotgun {
+                Weapon::MachineGun
+            } else {
+                weapon
+            });
+        }
     }
 
     pub(super) fn update_items(&mut self) {
@@ -278,22 +308,20 @@ impl EngineSimulation {
         }
         let rules = self.state.round.rules;
         if rules.weapon_mode == WeaponMode::AllWeapons && now >= self.state.round.next_pickup_ms {
-            self.state.round.next_pickup_ms += if rules.training { 10000 } else { 5000 };
+            self.state.round.next_pickup_ms += rules.weapon_interval_ms();
             self.spawn_random_weapon();
         }
         if rules.training && now >= self.state.round.next_bonus_ms && self.state.bonuses.is_empty()
         {
-            let kind = [
-                BonusKind::Invisibility,
-                BonusKind::Invulnerability,
-                BonusKind::UnlimitedAmmo,
-                BonusKind::Time,
-            ][(self.rand_range(0, 255) / 64) as usize];
+            const ROLLS: usize = u8::MAX as usize + 1;
+            const WEIGHT: usize = ROLLS / BonusKind::ALL.len();
+            let roll = self.rand_range(0, u8::MAX.into()) as usize;
+            let kind = BonusKind::ALL[roll / WEIGHT];
             let (w, h) = kind.dimensions();
             if let Some(pos) = self.safe_position(w, h) {
                 self.place_bonus(kind, pos);
             }
-            self.state.round.next_bonus_ms = now + 25000;
+            self.state.round.next_bonus_ms = now + Bonus::DELAY_MS;
         }
     }
 
@@ -329,6 +357,18 @@ impl EngineSimulation {
                 });
             }
         }
+    }
+}
+
+#[test]
+fn restored_bonus_frames_stay_within_their_animation() {
+    let mut sim = EngineSimulation::new();
+    for (index, count) in Bonus::FRAME_COUNTS.into_iter().enumerate() {
+        sim.state.round.bonus_frames[index] = count - 1;
+        assert!(sim.validate().is_ok());
+        sim.state.round.bonus_frames[index] = count;
+        assert!(sim.validate().is_err());
+        sim.state.round.bonus_frames[index] = 0;
     }
 }
 

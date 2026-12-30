@@ -1,3 +1,4 @@
+use crate::engine::MAX_LOCAL_PLAYERS;
 use crate::levels::LevelSource;
 use crate::lockstep::{
     check_simulation_id, AuthoritativeFrame, InputFrame, MatchConfig, PROTOCOL_VERSION,
@@ -90,7 +91,7 @@ impl LocalPlayer {
 }
 
 pub fn validate_players(players: &[LocalPlayer]) -> io::Result<()> {
-    if !(1..=3).contains(&players.len())
+    if !(1..=MAX_LOCAL_PLAYERS).contains(&players.len())
         || players.iter().any(|player| {
             !valid_text(&player.name, MAX_NAME) || (player.color != AUTO_COLOR && player.color > 7)
         })

@@ -12,7 +12,7 @@ use std::time::Duration;
 pub const PROTOCOL_VERSION: u16 = 4;
 pub const SIMULATION_ID: [u8; 32] = *include_bytes!(concat!(env!("OUT_DIR"), "/simulation.id"));
 pub const TICK_MS: u64 = (1000 + TICK_RATE / 2) / TICK_RATE;
-pub const MAX_PLAYERS: u8 = 4;
+pub const MAX_PLAYERS: u8 = crate::engine::PLAYER_SLOTS as u8;
 pub const HISTORY_TICKS: usize = 4 * TICK_RATE as usize;
 pub const RECOVERY_TICKS: usize = 16 * TICK_RATE as usize;
 pub const MAX_PREDICTION: u64 = 24;

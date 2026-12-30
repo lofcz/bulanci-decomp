@@ -1,6 +1,7 @@
 use crate::menus::{MatchSetup, MenuAction, Mode, Network, Settings};
 use crate::network::{BROKER_PORT, DEFAULT_PORT};
 use anyhow::{bail, ensure, Context, Result};
+use bulanci_core::engine::MAX_LOCAL_PLAYERS;
 use bulanci_core::levels::{LevelDescriptor, STOCK_LEVELS};
 use bulanci_core::lockstep::MAX_PLAYERS;
 use bulanci_core::WeaponMode;
@@ -147,7 +148,8 @@ impl Options {
             "choose host or join"
         );
         ensure!(
-            opts.players.is_none_or(|n| (1..=3).contains(&n)),
+            opts.players
+                .is_none_or(|n| (1..=MAX_LOCAL_PLAYERS).contains(&n)),
             "one to three players can share a keyboard"
         );
         ensure!(

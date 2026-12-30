@@ -14,7 +14,8 @@ mod weapons;
 mod world;
 
 const MAX_ACTORS: usize = 15;
-const PLAYER_SLOTS: usize = 4;
+pub(crate) const PLAYER_SLOTS: usize = 4;
+pub const MAX_LOCAL_PLAYERS: usize = 3;
 
 pub const TICK_RATE: u64 = 60;
 pub const ROUND_END_SOUND_MS: u64 = 721;

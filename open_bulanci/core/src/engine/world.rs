@@ -1,10 +1,12 @@
 use super::{EngineSimulation, SimTunables, MAX_ACTORS};
 use crate::{
-    GameEvent, MapObstacle, Player, Position, RoundMode, RoundRules, RoundState, ScriptObstacle,
-    Timer, Weapon, WeaponMode, WorldState, RIGHT,
+    Bonus, GameEvent, MapObstacle, Player, Position, RoundMode, RoundRules, RoundState,
+    ScriptObstacle, Timer, Weapon, WeaponMode, WorldState, RIGHT,
 };
 
 impl RoundState {
+    pub(super) const VAMPIRE_INTERVAL_MS: u64 = 7_000;
+
     pub fn ranking_score(&self, player: &Player) -> i32 {
         if self.rules.mode == RoundMode::DeathLimit && player.score == 0 {
             if let Some(order) = self
@@ -324,9 +326,9 @@ impl EngineSimulation {
             round: RoundState {
                 rules,
                 remaining_seconds: rules.limit,
-                next_pickup_ms: if rules.training { 10000 } else { 5000 },
-                next_bonus_ms: 25000,
-                next_vampire_ms: 7000,
+                next_pickup_ms: rules.weapon_interval_ms(),
+                next_bonus_ms: Bonus::DELAY_MS,
+                next_vampire_ms: RoundState::VAMPIRE_INTERVAL_MS,
                 ..RoundState::default()
             },
             ..WorldState::default()
@@ -485,6 +487,12 @@ impl EngineSimulation {
                 .iter()
                 .any(|y| y.unsigned_abs() > 65536)
             || !(1..=i32::MAX as u32).contains(&world.round.rules.limit)
+            || world
+                .round
+                .bonus_frames
+                .iter()
+                .zip(Bonus::FRAME_COUNTS)
+                .any(|(&frame, count)| frame >= count)
             || world.round.cursor_track >= 3
             || world.round.paused_slots > 0x0f
             || (world.round.paused_slots != 0 && !world.round.paused)

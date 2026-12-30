@@ -1,7 +1,9 @@
 use crate::input::Input;
 use std::net::SocketAddr;
 
+use bulanci_core::engine::MAX_LOCAL_PLAYERS;
 use bulanci_core::levels::{LevelDescriptor, STOCK_LEVELS};
+use bulanci_core::lockstep::MAX_PLAYERS;
 use bulanci_core::transport::{valid_room, valid_text, BROKER_PORT, DEFAULT_PORT, MAX_NAME};
 use bulanci_core::WeaponMode;
 use serde::{Deserialize, Serialize};
@@ -512,7 +514,10 @@ impl Lobby {
             "internet" => Network::Internet,
             _ => return None,
         };
-        if parts.next().is_some() || !(1..=4).contains(&total) || !(1..=3).contains(&local) {
+        if parts.next().is_some()
+            || !(1..=MAX_PLAYERS).contains(&total)
+            || !(1..=MAX_LOCAL_PLAYERS).contains(&local)
+        {
             return None;
         }
         if !join {
