@@ -33,6 +33,14 @@ fn blend(v: Vertex) -> vec4f {
     if dot(v.disc, v.disc) > 1.0 {
         discard;
     }
+    if (v.shape & 0x01000000u) != 0u {
+        let opacity = vec3i((vec3u(v.shape) >> vec3u(16, 8, 0)) & vec3u(255));
+        let previous = textureLoad(background, vec2i(v.position.xy), 0);
+        let dst = vec3i(round(previous.rgb * 255.0));
+        let src = vec3i(round(v.tint.rgb * 255.0));
+        let color = src + (dst - src) * (vec3i(255) - opacity) / vec3i(255);
+        return vec4f(vec3f(color) / 255.0, 1.0);
+    }
     let texel = textureLoad(atlas, vec2i(floor(v.uv)), 0);
     if texel.a == 0.0 {
         discard;

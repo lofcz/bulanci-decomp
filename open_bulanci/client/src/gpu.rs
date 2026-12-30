@@ -246,7 +246,7 @@ impl DrawPlan {
                     self.compacted.push(*quad);
                 }
                 instances += 1;
-                let blend = masked || quad.tint.a < 255;
+                let blend = masked || quad.blends();
                 let depth = self.writes.place(area, blend);
                 if self.layers.len() <= depth {
                     self.layers.push(Layer::default());

@@ -158,6 +158,14 @@ pub(crate) struct Quad {
     shape: u32,
 }
 
+impl Quad {
+    const CHANNEL_FILL: u32 = 1 << 24;
+
+    pub(crate) fn blends(&self) -> bool {
+        self.tint.a < 255 || self.shape & Self::CHANNEL_FILL != 0
+    }
+}
+
 pub(crate) struct Batch {
     pub texture: Texture,
     pub range: Range<u32>,
@@ -276,6 +284,24 @@ impl Canvas {
                 false,
             );
         }
+    }
+
+    pub(crate) fn fill_channels(&mut self, area: Rect, rgb: [u8; 3], opacity: [u8; 3]) {
+        if area.width <= 0. || area.height <= 0. || opacity == [0; 3] {
+            return;
+        }
+        let [red, green, blue] = opacity;
+        self.emit(
+            None,
+            Quad {
+                origin: [area.x, area.y],
+                across: [area.width, 0.],
+                down: [0., area.height],
+                region: [0., 0., 1., 1.],
+                tint: Color::new(rgb[0], rgb[1], rgb[2], 255),
+                shape: Quad::CHANNEL_FILL | u32::from_be_bytes([0, red, green, blue]),
+            },
+        );
     }
 
     pub fn draw_rectangle_lines(&mut self, x: i32, y: i32, w: i32, h: i32, color: Color) {

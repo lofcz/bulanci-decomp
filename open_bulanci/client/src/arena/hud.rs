@@ -4,7 +4,7 @@ use crate::gfx::{Canvas, Color, Rect, Texture, HEIGHT};
 use bulanci_core::lockstep::{Phase, Predictor, Snapshot};
 use bulanci_core::replay::Replay;
 use bulanci_core::{Player, RoundMode, Weapon, WorldState};
-use std::cell::{Cell, OnceCell};
+use std::cell::Cell;
 
 const PANEL: u32 = 0x10075;
 const PORTRAIT_FRAME: u32 = 0x10080;
@@ -23,7 +23,6 @@ const PANEL_LEFT: [i32; 4] = [12, 149, 556, 693];
 #[derive(Default)]
 pub struct Hud {
     scores: [ScoreTrack; PANEL_LEFT.len()],
-    negative_digits: OnceCell<Texture>,
 }
 
 #[derive(Default)]
@@ -282,28 +281,23 @@ fn score(
     }
     let counter =
         hud.scores[player.id as usize].sample(player.score, now, frame.height(), strip.height());
-    let strip = if counter.negative {
-        hud.negative_digits.get_or_init(|| {
-            let mut pixels = strip.0.rgba.clone();
-            for rgba in pixels.chunks_exact_mut(4) {
-                let red = i32::from(rgba[0] & 248);
-                rgba[0] = (255 + (red - 255) * (255 - 175) / 255) as u8;
-            }
-            Texture::from_rgba(strip.width(), strip.height(), pixels).unwrap()
-        })
-    } else {
-        &strip
-    };
     let w = frame.width() as i32;
     let h = frame.height();
     let mut left = x;
     for offset in counter.offsets {
         let rows = h.min(strip.height() - offset);
         let src = Rect::new(0., offset as f32, w as f32, rows as f32);
-        section(canvas, strip, src, left, y);
+        section(canvas, &strip, src, left, y);
         if rows < h {
             let src = Rect::new(0., 0., w as f32, (h - rows) as f32);
-            section(canvas, strip, src, left, y + rows as i32);
+            section(canvas, &strip, src, left, y + rows as i32);
+        }
+        if counter.negative {
+            canvas.fill_channels(
+                Rect::new(left as f32, y as f32, w as f32, h as f32),
+                [255, 0, 0],
+                [175, 0, 0],
+            );
         }
         blit(canvas, &frame, left, y);
         left += w + 2;
@@ -757,6 +751,55 @@ mod tests {
         assert!(counter.negative);
         assert!(!counter.scrolling);
         assert_eq!(counter.offsets, [0, 0, 13]);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "requires a wgpu adapter and the supplied game resources"]
+    fn negative_digits_tint_the_displayed_strip_before_the_glass_frame() -> anyhow::Result<()> {
+        use crate::gpu::{ColorDepth, Renderer};
+
+        let assets = super::super::tests::supplied_game()?;
+        let digits = assets.texture(DIGITS, 0).unwrap();
+        let glass = assets.texture(DIGIT_FRAME, 0).unwrap();
+        let mut canvas = Canvas::new();
+        for i in 0..10 {
+            let player = Player {
+                score: -10 - i,
+                ..Default::default()
+            };
+            score(&mut canvas, &assets, &Hud::default(), &player, 0, i * 31, 0);
+        }
+        for (depth, channels) in [
+            (ColorDepth::TrueColor, [255; 3]),
+            (ColorDepth::Rgb565, [248, 252, 248]),
+        ] {
+            let mut renderer =
+                futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?;
+            renderer.draw(&canvas)?;
+            let output = renderer.capture()?;
+            for (index, glyph) in digits.0.rgba.chunks_exact(4).enumerate() {
+                let digit = index / (9 * 13);
+                let x = index % 9;
+                let y = index / 9 % 13;
+                let frame = &glass.0.rgba[(y * 9 + x) * 4..];
+                let expected: [u8; 3] = std::array::from_fn(|i| {
+                    let mut value = i32::from(glyph[i]) & channels[i];
+                    if i == 0 {
+                        value = (255 - (255 - value) * 80 / 255) & channels[i];
+                    }
+                    let delta = (i32::from(frame[i]) - value) * i32::from(frame[3]) / 255;
+                    ((value + delta) & channels[i]) as u8
+                });
+                let pixel = output[((digit * 31 + 22 + x) as u32, y as u32)];
+                assert_eq!(
+                    pixel.0[..3],
+                    expected,
+                    "{depth:?}, digit {digit}, ({x}, {y})"
+                );
+            }
+        }
+        Ok(())
     }
 
     #[cfg(not(target_arch = "wasm32"))]
