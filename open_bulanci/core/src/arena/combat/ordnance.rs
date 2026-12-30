@@ -1,9 +1,9 @@
 use super::motion::{knockback, limit_speed, RUN_SPEED};
 use super::trace::{Hit, Target};
 use super::{
-    aim_at, break_light, damage, dot, indices, integrate, normalized, scale, Actor, Combat, Event,
-    Frame, Point, Projectile, Smoke, Weapon, FLASH_RADIUS, FLASH_TICKS, HZ, MINE_ARM_TICKS,
-    SMOKE_TICKS, SNIPER_RANGE, SUBPIXEL,
+    aim_at, break_light, damage, dot, indices, integrate, normalized, scale, Combat, Event, Frame,
+    Point, Projectile, Smoke, Weapon, FLASH_RADIUS, FLASH_TICKS, HZ, MINE_ARM_TICKS, SMOKE_TICKS,
+    SNIPER_RANGE, SUBPIXEL,
 };
 use crate::arena::destruction::{self, Terrain};
 
@@ -56,9 +56,7 @@ pub(in crate::arena) fn launch_velocity(
     let spread = match weapon {
         Weapon::Mine => return Point::default(),
         Weapon::Rocket => return normalized(aim, ROCKET_SPEED),
-        Weapon::Flash | Weapon::Smoke | Weapon::Explosive => {
-            return throw_velocity(aim, momentum)
-        }
+        Weapon::Flash | Weapon::Smoke | Weapon::Explosive => return throw_velocity(aim, momentum),
         Weapon::Shotgun => {
             let outer = i32::from(PELLETS) - 1;
             (i32::from(pellet) * 2 - outer) * BUCKSHOT_SPREAD / outer
@@ -352,6 +350,16 @@ pub(crate) fn predict_throw<'a>(
     from: Point,
     aim: Point,
 ) -> Point {
+    predict_throw_moving(map, weapon, from, aim, Point::default())
+}
+
+pub(crate) fn predict_throw_moving<'a>(
+    map: impl Into<Terrain<'a>>,
+    weapon: Weapon,
+    from: Point,
+    aim: Point,
+    momentum: Point,
+) -> Point {
     let map = map.into();
     let ticks = if weapon == Weapon::Smoke {
         SMOKE_FUSE
@@ -361,7 +369,7 @@ pub(crate) fn predict_throw<'a>(
     let mut p = Projectile {
         pos: from,
         weapon,
-        velocity: throw_velocity(aim - from, Point::default()),
+        velocity: throw_velocity(aim - from, momentum),
         ..Projectile::default()
     };
     let mut forecast = None;

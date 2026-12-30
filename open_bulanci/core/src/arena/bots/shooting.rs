@@ -174,7 +174,14 @@ impl Mind {
         {
             return;
         }
-        if matches!(weapon, Weapon::Rocket | Weapon::Explosive) {
+        if matches!(weapon, Weapon::Explosive | Weapon::Smoke | Weapon::Flash) {
+            let Some(aim) = utility::throwing_solution(frame, actor, cmd, weapon) else {
+                self.trigger_at = frame.tick + LOOK_INTERVAL;
+                return;
+            };
+            cmd.aim = aim;
+        }
+        if weapon == Weapon::Rocket {
             let from = aim_at(actor);
             if frame.terrain().trace(from, cmd.aim).is_some_and(|hit| {
                 from.distance_squared(hit.pos) < i64::from(blast_radius(weapon)).pow(2)

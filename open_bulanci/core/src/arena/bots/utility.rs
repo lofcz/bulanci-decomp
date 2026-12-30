@@ -1,4 +1,6 @@
-use super::super::combat::{blast_radius, predict_throw, FLASH_RADIUS, SMOKE_RADIUS};
+use super::super::combat::{
+    blast_radius, predict_throw, predict_throw_moving, FLASH_RADIUS, SMOKE_RADIUS,
+};
 use super::*;
 
 const LINE_UP: u32 = HZ / 6;
@@ -80,20 +82,30 @@ impl Throw {
     fn solution(self, frame: &Frame, actor: &Actor) -> Option<Point> {
         let from = aim_at(actor);
         let target = self.mark - from;
-        for (reach, lift) in [(8, 0), (6, 0), (10, 0), (8, 40)] {
+        let mut correction = Point::default();
+        for (reach, lift) in [(8, 0), (8, 0), (6, 0), (10, 0), (8, 40)] {
             let aim = from
+                + correction
                 + Point::new(
                     target.x * reach / 10,
                     target.y * reach / 10,
                     target.z + lift,
                 );
-            let lands = predict_throw(frame.terrain(), self.weapon, from, aim);
+            let lands = if actor.velocity == Point::default() {
+                predict_throw(frame.terrain(), self.weapon, from, aim)
+            } else {
+                predict_throw_moving(frame.terrain(), self.weapon, from, aim, actor.velocity)
+            };
+            let error = self.mark - lands;
+            correction = correction + Point::new(error.x / 2, error.y / 2, 0);
             if !within(lands, self.mark, SMOKE_RADIUS * 2 / 3)
                 || !frame.terrain().clear(lands, self.mark + EYES)
             {
                 continue;
             }
             if self.weapon == Weapon::Flash && within(lands, from, FLASH_RADIUS / 3)
+                || self.weapon == Weapon::Explosive
+                    && within(lands, from, blast_radius(Weapon::Explosive))
                 || shooting::ally_at_risk(frame, actor, lands + EYES, self.weapon)
             {
                 continue;
@@ -102,6 +114,49 @@ impl Throw {
         }
         None
     }
+}
+
+pub(super) fn throwing_solution(
+    frame: &Frame,
+    actor: &Actor,
+    cmd: &Command,
+    weapon: Weapon,
+) -> Option<Point> {
+    use crate::arena::combat::Combat;
+    if actor.motion.airborne() || cmd.jump || cmd.dash || actor.dash_until > frame.tick {
+        return None;
+    }
+    let world = Frame {
+        seed: frame.seed,
+        tick: frame.tick + 1,
+        map: frame.map,
+        playtest: frame.playtest.clone(),
+        destruction: frame.destruction.clone(),
+        ..Frame::default()
+    };
+    let mut launch = actor.clone();
+    Combat::predict(
+        &world,
+        &mut launch,
+        Command {
+            fire: false,
+            ..*cmd
+        },
+    );
+    if !within(launch.pos, actor.pos, 2 * RADIUS) || launch.motion.airborne() {
+        return None;
+    }
+    let mark = if weapon == Weapon::Smoke {
+        cmd.aim
+    } else {
+        cmd.aim - EYES
+    };
+    Throw {
+        weapon,
+        mark,
+        release: world.tick,
+    }
+    .solution(frame, &launch)
 }
 
 impl Mind {
@@ -194,6 +249,12 @@ pub(super) fn avoid(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Comman
                 cmd.mx = away.x.signum() as i8;
                 cmd.my = away.y.signum() as i8;
                 cmd.dash = frame.tick >= actor.dash_ready;
+                if matches!(
+                    cmd.weapon.unwrap_or(actor.weapon),
+                    Weapon::Flash | Weapon::Explosive | Weapon::Smoke
+                ) {
+                    cmd.fire = false;
+                }
             }
             _ => {}
         }
@@ -276,6 +337,57 @@ mod tests {
         combat::{Combat, MINE_ARM_TICKS},
         Projectile,
     };
+
+    #[test]
+    fn running_throws_compensate_for_the_players_momentum_and_reach_the_mark() {
+        for weapon in [Weapon::Flash, Weapon::Smoke, Weapon::Explosive] {
+            let mut frame = encounter();
+            let mark = frame.players.pop().unwrap().pos;
+            let player = &mut frame.players[0];
+            player.velocity = Point::new(4 * SUBPIXEL, 0, 0);
+            let mut cmd = Command {
+                aim: if weapon == Weapon::Smoke {
+                    mark
+                } else {
+                    mark + EYES
+                },
+                mx: 1,
+                weapon: Some(weapon),
+                fire: true,
+                ..Command::default()
+            };
+            let target = throwing_solution(&frame, &frame.players[0], &cmd, weapon).unwrap();
+            let mut combat = Combat::default();
+            let mut runner = frame.players[0].clone();
+            cmd.aim = target;
+            frame.tick += 1;
+            Combat::predict(&frame, &mut runner, cmd);
+            let from = aim_at(&runner);
+            let forecast =
+                predict_throw_moving(frame.terrain(), weapon, from, target, runner.velocity);
+            let still = predict_throw(frame.terrain(), weapon, from, target);
+            assert!(!within(forecast, still, RADIUS));
+            combat.step(&mut frame, &[cmd]);
+            assert_eq!(frame.players[0].velocity, runner.velocity);
+            assert!(!frame.ordnance.is_empty());
+            while !frame.ordnance.is_empty() && frame.tick <= HZ * 4 {
+                frame.events.clear();
+                frame.tick += 1;
+                combat.step(&mut frame, &[]);
+            }
+            let blast = frame
+                .events
+                .iter()
+                .find_map(|e| match *e {
+                    crate::arena::Event::Blast { weapon: gun, pos } if gun == weapon => Some(pos),
+                    _ => None,
+                })
+                .unwrap();
+            assert_eq!(forecast, blast);
+            assert!(within(blast, mark, SMOKE_RADIUS * 2 / 3));
+            assert!(frame.players[0].alive());
+        }
+    }
 
     #[test]
     fn detonates_only_armed_mines_with_a_clear_blast_on_a_known_target() {
