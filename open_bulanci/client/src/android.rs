@@ -1,6 +1,7 @@
 mod documents;
+use crate::app::ClientApp;
 use crate::input::Input;
-use crate::menus::{Menus, TextEdit};
+use crate::menus::TextEdit;
 use crate::options::Options;
 use anyhow::{Context, Result};
 pub(crate) use documents::{Document, Documents};
@@ -12,6 +13,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 use wgpu::rwh::{DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle};
 use winit::dpi::PhysicalSize;
+use winit::keyboard::KeyCode;
 use winit::platform::android::activity::{AndroidApp, WindowManagerFlags};
 
 #[derive(Debug)]
@@ -61,14 +63,49 @@ pub(crate) fn fullscreen(app: &AndroidApp, enabled: bool) -> Result<()> {
 
 #[derive(Default)]
 pub(crate) struct Keyboard {
-    active: Option<(TextEdit, GlobalRef)>,
+    active: Option<(Edit, GlobalRef)>,
+}
+
+#[derive(PartialEq, Eq)]
+enum Edit {
+    Menu(TextEdit),
+    Lobby(&'static str, String),
+}
+
+impl Edit {
+    fn focused(client: &ClientApp) -> Option<Self> {
+        match &client.competition {
+            Some(arena) => {
+                let (mode, draft) = arena.text_edit()?;
+                Some(Self::Lobby(mode, draft))
+            }
+            None => client.menus.text_edit().map(Self::Menu),
+        }
+    }
+
+    fn finish(&self, value: Option<String>, client: &mut ClientApp, input: &mut Input) {
+        match (self, value) {
+            (Self::Menu(field), Some(text)) => client.menus.commit_text(field, text, input),
+            (Self::Menu(_), None) => {}
+            (Self::Lobby(..), Some(text)) => {
+                input.press_key(KeyCode::Delete);
+                input.text = text;
+                input.press_key(KeyCode::Enter);
+            }
+            (Self::Lobby(..), None) => input.press_key(KeyCode::Escape),
+        }
+    }
 }
 
 impl Keyboard {
+    pub fn active(&self) -> bool {
+        self.active.is_some()
+    }
+
     pub fn update(
         &mut self,
         app: &AndroidApp,
-        menus: &mut Menus,
+        client: &mut ClientApp,
         tapped: bool,
         input: &mut Input,
     ) -> Result<()> {
@@ -77,23 +114,25 @@ impl Keyboard {
         }
         with_activity(app, |env, activity| {
             if let Some((field, future)) = &self.active {
-                if menus.text_edit().as_ref() != Some(field) {
+                if Edit::focused(client).as_ref() != Some(field) {
                     env.call_method(future, "cancel", "(Z)Z", &[JValue::Bool(0)])?;
                 } else if input.focused() && env.call_method(future, "isDone", "()Z", &[])?.z()? {
                     let result = env
                         .call_method(future, "get", "()Ljava/lang/Object;", &[])?
                         .l()?;
-                    if !result.is_null() {
-                        let value: String = env.get_string(&JString::from(result))?.into();
-                        menus.commit_text(field, value, input);
-                    }
+                    let value = if result.is_null() {
+                        None
+                    } else {
+                        Some(env.get_string(&JString::from(result))?.into())
+                    };
+                    field.finish(value, client, input);
                 } else {
                     return Ok(());
                 }
                 self.active = None;
             }
             if tapped {
-                if let Some(field) = menus.text_edit() {
+                if let Some(field) = Edit::focused(client) {
                     self.active = Some(Self::open(env, activity, field)?);
                 }
             }
@@ -101,9 +140,13 @@ impl Keyboard {
         })
     }
 
-    fn open(env: &mut JNIEnv, activity: JObject, field: TextEdit) -> Result<(TextEdit, GlobalRef)> {
-        let mode = env.new_string(field.mode)?;
-        let value = env.new_string(&field.text)?;
+    fn open(env: &mut JNIEnv, activity: JObject, field: Edit) -> Result<(Edit, GlobalRef)> {
+        let (mode, text) = match &field {
+            Edit::Menu(menu) => (menu.mode, &menu.text),
+            Edit::Lobby(mode, text) => (*mode, text),
+        };
+        let mode = env.new_string(mode)?;
+        let value = env.new_string(text)?;
         let future = env
             .call_method(
                 activity,

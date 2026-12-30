@@ -69,7 +69,9 @@ impl Game {
             }
             MainEvent::GainedFocus => {
                 self.set_focus(true)?;
-                crate::android::fullscreen(app, self.player.app.menus.settings.fullscreen)?;
+                if !self.keyboard.active() {
+                    crate::android::fullscreen(app, self.player.app.menus.settings.fullscreen)?;
+                }
             }
             MainEvent::LostFocus => self.set_focus(false)?,
             MainEvent::Resume { .. } => self.resumed = true,
@@ -130,18 +132,22 @@ impl Game {
         if self.player.frame(Some(renderer))? {
             return Ok(true);
         }
-        let editing = self.player.app.menus.text_input_mode().is_some();
+        let editing = match &self.player.app.competition {
+            Some(arena) => arena.text_input_mode(),
+            None => self.player.app.menus.text_input_mode(),
+        }
+        .is_some();
         if self.editing && !editing && !self.player.app.menus.active() {
             self.player.input.release_keys();
         }
         self.editing = editing;
         self.documents.update(app, &mut self.player.app);
-        self.keyboard.update(
-            app,
-            &mut self.player.app.menus,
-            tapped,
-            &mut self.player.input,
-        )?;
+        let dialog = self.keyboard.active();
+        self.keyboard
+            .update(app, &mut self.player.app, tapped, &mut self.player.input)?;
+        if dialog != self.keyboard.active() && self.player.app.menus.settings.fullscreen {
+            crate::android::fullscreen(app, !self.keyboard.active())?;
+        }
         Ok(false)
     }
 
