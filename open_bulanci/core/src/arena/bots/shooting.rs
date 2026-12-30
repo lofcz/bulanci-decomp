@@ -1,4 +1,4 @@
-use super::super::combat::{blast_radius, fire_interval};
+use super::super::combat::{blast_radius, fire_interval, BULLET_LIFETIME, BULLET_SPEED, GRAVITY};
 use super::*;
 
 fn have(actor: &Actor, weapon: Weapon) -> bool {
@@ -9,23 +9,72 @@ fn moving(velocity: Point) -> bool {
     velocity.x != 0 || velocity.y != 0 || velocity.z != 0
 }
 
-fn estimate(frame: &Frame, actor: &Actor, target: Contact, weapon: Weapon, style: Style) -> Point {
-    let distance = target.gap(actor).max(1);
+fn intercept(frame: &Frame, actor: &Actor, target: Contact, weapon: Weapon, style: Style) -> Point {
     let speed = match weapon {
         Weapon::Sniper => 0,
-        Weapon::Rocket => 10,
-        Weapon::Smoke | Weapon::Explosive | Weapon::Flash => 9,
-        _ => crate::engine::BULLET_SPEED / 3,
+        Weapon::Rocket => 10 * SUBPIXEL,
+        Weapon::Smoke | Weapon::Explosive | Weapon::Flash => 9 * SUBPIXEL,
+        _ => BULLET_SPEED,
     };
-    let flight = distance.checked_div(speed).unwrap_or_default();
-    let age = (frame.tick - target.refreshed) as i32;
-    let skill = style.skill as i32;
-    let accuracy = style.lead as i32;
+    let flight = (target.gap(actor) * SUBPIXEL)
+        .checked_div(speed)
+        .unwrap_or_default()
+        .min(BULLET_LIFETIME as i32);
+    let elapsed = (frame.tick - target.refreshed) as i32 + flight;
     let lead = |v: i32| {
-        v.clamp(-4 * SUBPIXEL, 4 * SUBPIXEL) * (age + flight) * accuracy / (100 * SUBPIXEL)
+        v.clamp(-4 * SUBPIXEL, 4 * SUBPIXEL) * elapsed * style.lead as i32 / (100 * SUBPIXEL)
     };
     let velocity = target.velocity;
-    let ideal = target.pos + Point::new(lead(velocity.x), lead(velocity.y), HEIGHT / 2);
+    let mut point = target.pos + Point::new(lead(velocity.x), lead(velocity.y), 0);
+    if target.airborne {
+        let terrain = frame.terrain();
+        let displacement = velocity.z * elapsed - GRAVITY * elapsed * elapsed / 2;
+        let floor = terrain.support(point);
+        let ceiling = terrain.ceiling(point) - HEIGHT;
+        let predicted = (point.z + displacement / SUBPIXEL).max(floor).min(ceiling);
+        point.z += (predicted - point.z) * style.lead as i32 / 100;
+    }
+    point + EYES
+}
+
+fn steady(
+    frame: &Frame,
+    actor: &Actor,
+    target: Contact,
+    weapon: Weapon,
+    style: Style,
+    cmd: &mut Command,
+) -> bool {
+    if tactics::urgent(frame, actor)
+        || actor.dash_until > frame.tick
+        || cmd.jump
+        || !matches!(weapon, Weapon::MachineGun | Weapon::Pistol | Weapon::Sniper)
+        || weapon != Weapon::Sniper && (style.skill < 55 || target.gap(actor) < CLOSE_QUARTERS)
+    {
+        return true;
+    }
+    if actor.motion.airborne() {
+        return actor.velocity.z.abs() <= SUBPIXEL;
+    }
+    cmd.dash = false;
+    cmd.walk = false;
+    let speed = actor.velocity.x.abs().max(actor.velocity.y.abs());
+    let brake = |v: i32| {
+        if speed >= SUBPIXEL && v.abs() * 2 >= speed {
+            -v.signum() as i8
+        } else {
+            0
+        }
+    };
+    cmd.mx = brake(actor.velocity.x);
+    cmd.my = brake(actor.velocity.y);
+    speed < SUBPIXEL
+}
+
+fn estimate(frame: &Frame, actor: &Actor, target: Contact, weapon: Weapon, style: Style) -> Point {
+    let distance = target.gap(actor).max(1);
+    let skill = style.skill as i32;
+    let ideal = intercept(frame, actor, target, weapon, style);
     let focus = (frame.tick - target.acquired).min(HZ);
     let restless = if moving(actor.velocity) { 14 } else { 0 };
     let sway = (HZ - focus) as i32 / 4;
@@ -98,8 +147,14 @@ impl Mind {
         if actor.weapon != weapon {
             cmd.weapon = Some(weapon);
         }
+        cmd.scoped = weapon == Weapon::Sniper;
+        if (cmd.scoped || frame.tick + 3 >= actor.fire_ready.max(self.trigger_at))
+            && !steady(frame, actor, target, weapon, style, cmd)
+        {
+            self.steady_since = None;
+            return;
+        }
         if weapon == Weapon::Sniper {
-            cmd.scoped = true;
             if moving(actor.velocity) || actor.dash_until > frame.tick {
                 self.steady_since = None;
                 return;

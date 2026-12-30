@@ -24,6 +24,7 @@ pub struct Program {
     budget: Rc<Cell<u32>>,
     character: Function,
     purchase: Function,
+    goals: Function,
     decide: Function,
     prices: Table,
 }
@@ -119,12 +120,16 @@ impl Program {
         }
         let guns = lua.create_table()?;
         let prices = lua.create_table()?;
+        let magazine = lua.create_table()?;
         for gun in Weapon::ALL {
             guns.raw_set(format!("{gun:?}"), gun as u8)?;
             prices.raw_set(gun as u8, price(gun))?;
+            magazine.raw_set(gun as u8, crate::arena::combat::SPAWN_AMMO[gun as usize])?;
         }
         guns.set_readonly(true);
         prices.set_readonly(true);
+        magazine.set_readonly(true);
+        env.raw_set("magazine", magazine)?;
         env.raw_set("weapon", guns)?;
         env.raw_set("hz", HZ)?;
         env.raw_set("sniperRange", crate::arena::combat::SNIPER_RANGE)?;
@@ -158,6 +163,7 @@ impl Program {
             budget,
             character: ai.raw_get("character")?,
             purchase: ai.raw_get("purchase")?,
+            goals: ai.raw_get("goals")?,
             decide: ai.raw_get("decide")?,
             prices,
         })
@@ -301,6 +307,26 @@ impl Agent {
             self.ammo.raw_set(gun as u8, actor.ammo[gun as usize])?;
         }
         Ok(&self.ammo)
+    }
+
+    pub(super) fn item_weights(&self, actor: &Actor, stage: u8) -> Result<goals::Weights> {
+        self.policy.budget.set(4_000);
+        let (values, range, unseen): (Table, u16, u16) = self.policy.goals.call((
+            &self.profile,
+            self.inventory(actor)?,
+            actor.hp,
+            tactics::gun(actor),
+            stage,
+        ))?;
+        let mut item = [0; Weapon::ALL.len()];
+        for gun in Weapon::ALL {
+            item[gun as usize] = values.raw_get::<Option<u16>>(gun as u8)?.unwrap_or(0);
+        }
+        Ok(goals::Weights {
+            item,
+            range: i32::from(range),
+            unseen,
+        })
     }
 
     pub(super) fn plan(

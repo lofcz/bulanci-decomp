@@ -22,6 +22,7 @@ fn definition(decide: &str) -> String {
         r#"return {{
         character = require("characters"),
         purchase = require("economy"),
+        goals = require("goals"),
         decide = function(bot, world, memory)
             {decide}
         end,

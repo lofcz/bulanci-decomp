@@ -12,6 +12,7 @@ pub(super) struct Contact {
     life: u32,
     pub pos: Point,
     pub velocity: Point,
+    pub airborne: bool,
     pub acquired: u32,
     pub ready: u32,
     pub refreshed: u32,
@@ -27,6 +28,7 @@ impl Contact {
             life: enemy.spawned,
             pos: enemy.pos,
             velocity: enemy.velocity,
+            airborne: enemy.motion.airborne(),
             acquired: frame.tick,
             ready: frame.tick + delay,
             refreshed: frame.tick,
@@ -190,6 +192,7 @@ impl Mind {
                 if frame.tick >= track.refreshed + interval {
                     track.pos = enemy.pos;
                     track.velocity = enemy.velocity;
+                    track.airborne = enemy.motion.airborne();
                     track.refreshed = frame.tick;
                 }
             } else {

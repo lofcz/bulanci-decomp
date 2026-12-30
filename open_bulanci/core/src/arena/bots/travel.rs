@@ -57,6 +57,7 @@ impl Jump {
         let (mx, my) = approach(actor, goal);
         let mut world = Frame {
             map: frame.map,
+            playtest: frame.playtest.clone(),
             tick: frame.tick,
             destruction: frame.destruction.clone(),
             ..Frame::default()
@@ -75,8 +76,7 @@ impl Jump {
             jump.apply(tick, &mut input);
             world.tick += 1;
             Combat::predict(&world, &mut traveler, input);
-            let in_air =
-                traveler.velocity.z != 0 || traveler.pos.z > world.terrain().support(traveler.pos);
+            let in_air = traveler.motion.airborne();
             if tick < launch {
                 if in_air {
                     return None;
@@ -99,7 +99,7 @@ impl Jump {
     }
 }
 
-fn route_length(from: Point, route: impl IntoIterator<Item = Point>) -> i64 {
+pub(super) fn route_length(from: Point, route: impl IntoIterator<Item = Point>) -> i64 {
     let mut previous = from;
     let mut cost = 0;
     for point in route {
@@ -389,5 +389,38 @@ mod tests {
         friend.id = 1;
         frame.players.push(friend);
         assert!(travel.find_jump(&frame, &runner, goal, style).is_none());
+    }
+
+    #[test]
+    fn navigation_leaves_dynamic_cover_without_seeking_the_floor_inside_it() {
+        let mut frame = encounter();
+        frame.players.truncate(1);
+        frame.map = crate::arena::map_id("retail_exitus").unwrap();
+        frame.tick = HZ;
+        let mut actor = frame.players[0].clone();
+        let cover = frame
+            .map()
+            .parts
+            .iter()
+            .find(|part| part.tag == "urn" && part.min.x == 1472 && part.min.y == 800)
+            .unwrap();
+        actor.pos = cover.center();
+        actor.pos.z = cover.max.z;
+        actor.dash_ready = frame.tick + HZ;
+        let floor = Point::new(actor.pos.x, actor.pos.y, 0);
+        let goal = floor + Point::new(0, 128, 0);
+        assert!(frame.terrain().fits(actor.pos));
+        assert!(frame.map().fits(floor) && !frame.terrain().fits(floor));
+        let mut mind = Mind::default();
+        for _ in 0..HZ {
+            let mut cmd = Command::default();
+            mind.navigate(&frame, &actor, goal, &mut cmd);
+            frame.tick += 1;
+            Combat::predict(&frame, &mut actor, cmd);
+            if at(actor.pos, goal, WAYPOINT) {
+                return;
+            }
+        }
+        panic!("failed to dismount at {:?}", actor.pos);
     }
 }

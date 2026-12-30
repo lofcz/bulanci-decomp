@@ -553,7 +553,7 @@ fn the_last_two_players_search_common_ground_on_a_large_map() {
         player.hp = 0;
     }
     let spread = |mut world: Frame| {
-        let map = world.map();
+        let map = &*world.level();
         let center = Point::new(map.width / 2, map.height / 2, 0);
         let mut mind = Mind::default();
         let mut sum = 0;

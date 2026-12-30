@@ -8,6 +8,7 @@ pub use program::Program;
 use program::{Agent, Character};
 mod competitive;
 mod economy;
+mod goals;
 mod perception;
 mod radio;
 mod shooting;
@@ -84,6 +85,7 @@ struct Mind {
     let_pass: Option<(Point, Point, u32)>,
     sweep: competitive::Sweep,
     travel: travel::Travel,
+    forage: goals::Forage,
     lining_up: Option<utility::Throw>,
     next_throw: u32,
 }
@@ -355,11 +357,10 @@ impl Mind {
             self.next_route = frame.tick + ROUTE_INTERVAL;
         }
 
-        while self
-            .path
-            .front()
-            .is_some_and(|&p| at(actor.pos, p, WAYPOINT))
-        {
+        while self.path.front().is_some_and(|&p| {
+            at(actor.pos, p, WAYPOINT)
+                || p.z < actor.pos.z && within(actor.pos, p, WAYPOINT) && !map.fits(p)
+        }) {
             self.path.pop_front();
         }
         if self.travel(frame, actor, goal, cmd) {
@@ -427,7 +428,7 @@ impl Mind {
         let goal = match frame.mode {
             Mode::Competitive => self.competitive_goal(frame, actor, style),
             Mode::Ctf => flag_goal(frame, actor),
-            Mode::BattleRoyale => self.royale_goal(frame, actor, style),
+            Mode::BattleRoyale => self.royale_goal(frame, actor, style)?,
             Mode::Tdm | Mode::Lives => {
                 pursue.map_or_else(|| self.roam(frame, actor, style), |pair| pair.0)
             }
