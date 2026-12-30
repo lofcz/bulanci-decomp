@@ -6,3 +6,6 @@ edition = "2021"
 [dependencies]
 bulanci_core = { path = "../core" }
 tungstenite = { version = "0.21", default-features = false, features = ["handshake"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+if-addrs = { version = "0.16", features = ["link-local"] }

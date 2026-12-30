@@ -369,6 +369,7 @@ dependencies = [
  "fastrand",
  "flate2",
  "futures-lite",
+ "if-addrs",
  "image",
  "js-sys",
  "mlua",
@@ -411,6 +412,7 @@ name = "bulanci_server"
 version = "0.1.0"
 dependencies = [
  "bulanci_core",
+ "if-addrs",
  "tungstenite",
 ]
 
@@ -1415,6 +1417,16 @@ checksum = "cb68373c0d6620ef8105e855e7745e18b0d00d3bdb07fb532e434244cdb9a714"
 dependencies = [
  "icu_normalizer",
  "icu_properties",
+]
+
+[[package]]
+name = "if-addrs"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "66e27d2dfde140aa27f47efd755d684f7149e8144084b1ccca0c09870b1fca05"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

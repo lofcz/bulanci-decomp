@@ -135,12 +135,70 @@ pub struct LanBrowser {
     games: BTreeMap<Token, (Instant, LanGame)>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn lan_destinations(
+    port: u16,
+    subnets: impl IntoIterator<Item = (Ipv4Addr, u8)>,
+) -> Vec<SocketAddr> {
+    let mut destinations = vec![
+        (Ipv4Addr::LOCALHOST, port).into(),
+        (Ipv4Addr::BROADCAST, port).into(),
+    ];
+    for (ip, prefix) in subnets {
+        if ip.is_loopback() || ip.is_unspecified() || !(1..=30).contains(&prefix) {
+            continue;
+        }
+        let broadcast = Ipv4Addr::from(u32::from(ip) | (u32::MAX >> prefix));
+        let addr = (broadcast, port).into();
+        if !destinations.contains(&addr) {
+            destinations.push(addr);
+        }
+    }
+    destinations
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn discovery_probes_each_connected_subnet_without_relying_on_a_default_gateway() {
+    let subnets = [
+        (Ipv4Addr::LOCALHOST, 8),
+        (Ipv4Addr::new(192, 0, 2, 1), 24),
+        (Ipv4Addr::new(192, 0, 2, 2), 24),
+        (Ipv4Addr::new(10, 123, 34, 5), 20),
+        (Ipv4Addr::new(169, 254, 2, 3), 16),
+        (Ipv4Addr::new(198, 51, 100, 8), 31),
+        (Ipv4Addr::new(198, 51, 100, 10), 32),
+    ];
+    let expected = [
+        Ipv4Addr::LOCALHOST,
+        Ipv4Addr::BROADCAST,
+        Ipv4Addr::new(192, 0, 2, 255),
+        Ipv4Addr::new(10, 123, 47, 255),
+        Ipv4Addr::new(169, 254, 255, 255),
+    ];
+    assert_eq!(
+        lan_destinations(DEFAULT_PORT, subnets),
+        expected.map(|ip| SocketAddr::from((ip, DEFAULT_PORT)))
+    );
+}
+
 impl LanBrowser {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new(port: u16) -> io::Result<Self> {
-        Self::with_destinations(vec![
-            (Ipv4Addr::LOCALHOST, port).into(),
-            (Ipv4Addr::BROADCAST, port).into(),
-        ])
+        let subnets = if_addrs::get_if_addrs()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|interface| interface.is_oper_up() && !interface.is_p2p())
+            .filter_map(|interface| match interface.addr {
+                if_addrs::IfAddr::V4(addr) => Some((addr.ip, addr.prefixlen)),
+                if_addrs::IfAddr::V6(_) => None,
+            });
+        Self::with_destinations(lan_destinations(port, subnets))
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn new(_: u16) -> io::Result<Self> {
+        Self::with_destinations(Vec::new())
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -179,8 +237,10 @@ impl LanBrowser {
             for &addr in &self.destinations {
                 match send(&self.socket, addr, &query) {
                     Err(e)
-                        if e.kind() == io::ErrorKind::PermissionDenied
-                            && addr.ip() == Ipv4Addr::BROADCAST => {}
+                        if matches!(
+                            e.kind(),
+                            io::ErrorKind::PermissionDenied | io::ErrorKind::AddrNotAvailable
+                        ) && !addr.ip().is_loopback() => {}
                     result => result?,
                 }
             }

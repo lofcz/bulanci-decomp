@@ -23,6 +23,7 @@ base64 = "0.22"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 futures-lite = "2"
+if-addrs = { version = "0.16", features = ["link-local"] }
 rodio = "0.17"
 notify = "6.1"
 tungstenite = { version = "0.21", default-features = false, features = ["handshake"] }
