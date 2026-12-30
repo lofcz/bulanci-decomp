@@ -1915,16 +1915,14 @@ fn training_records_survive_a_map_update_but_do_not_follow_its_title() {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-#[test]
-#[ignore = "requires a wgpu adapter and the supplied game resources"]
-fn render_menu_pages() -> anyhow::Result<()> {
-    use crate::arena::RetailAssets;
+fn menu_renderer<'a>(
+    retail: &'a crate::arena::RetailAssets,
+    clock: &'a std::cell::Cell<u64>,
+) -> anyhow::Result<impl FnMut(&Menus, &str) -> anyhow::Result<image::RgbaImage> + 'a> {
     use crate::font::{load_bitmap_font_from_bytes, BitmapFontProvider};
     use crate::gfx::{Canvas, Color, Rect};
     use crate::gpu::Renderer;
-    use image::GenericImageView;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let retail = RetailAssets::load(&root.join("../orig"))?;
     let load = |name| {
         let path = root.join(format!("assets/fonts/bitmap/font_{name}"));
         load_bitmap_font_from_bytes(
@@ -1938,26 +1936,70 @@ fn render_menu_pages() -> anyhow::Result<()> {
         large: load("large")?,
     };
     let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
-    let mut menu = menus();
+    Ok(
+        move |menu: &Menus, name: &str| -> anyhow::Result<image::RgbaImage> {
+            let mut canvas = Canvas::new();
+            let background = retail.texture(0x1013b, 0).unwrap();
+            canvas.sprite(
+                &background,
+                None,
+                Rect::new(0., 0., 800., 600.),
+                Color::WHITE,
+            );
+            menu.draw(&mut canvas, &fonts, Some(retail), clock.get());
+            renderer.draw(&canvas)?;
+            let frame = renderer.capture()?;
+            if let Some(dir) = std::env::var_os("BULANCI_MENU_CAPTURE_DIR") {
+                std::fs::create_dir_all(&dir)?;
+                frame.save(Path::new(&dir).join(format!("{name}.png")))?;
+            }
+            Ok(frame)
+        },
+    )
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter, the supplied game and Bludiste.eap"]
+fn render_community_preview() -> anyhow::Result<()> {
+    use crate::arena::RetailAssets;
+    use image::GenericImageView;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let retail = RetailAssets::load(&root.join("../orig"))?;
     let clock = std::cell::Cell::new(214);
-    let mut capture = |menu: &Menus, name: &str| -> anyhow::Result<image::RgbaImage> {
-        let mut canvas = Canvas::new();
-        let background = retail.texture(0x1013b, 0).unwrap();
-        canvas.sprite(
-            &background,
-            None,
-            Rect::new(0., 0., 800., 600.),
-            Color::WHITE,
-        );
-        menu.draw(&mut canvas, &fonts, Some(&retail), clock.get());
-        renderer.draw(&canvas)?;
-        let frame = renderer.capture()?;
-        if let Some(dir) = std::env::var_os("BULANCI_MENU_CAPTURE_DIR") {
-            std::fs::create_dir_all(&dir)?;
-            frame.save(Path::new(&dir).join(format!("{name}.png")))?;
-        }
-        Ok(frame)
-    };
+    let mut capture = menu_renderer(&retail, &clock)?;
+    let pack = RetailAssets::load(&root.join("../orig/Bludiste.eap"))?;
+    let source = pack.level_source()?;
+    let mut catalog = community_catalog(760);
+    catalog.push(LevelRuntime::describe(&source, 1)?);
+    let (_, state) = LevelRuntime::load_source(
+        source,
+        0,
+        &mut bulanci_core::engine::EngineSimulation::new(),
+    )?;
+    let mut browsing = Menus::new(Settings::default(), catalog);
+    browsing.open("setup/create/1/1/lan");
+    press(&mut browsing, KeyCode::End);
+    let key = browsing.requested_preview().unwrap();
+    let empty = capture(&browsing, "community-pending")?;
+    browsing.set_level_preview(key, pack.texture(state.preface, 0));
+    assert!(browsing.requested_preview().is_none());
+    let loaded = capture(&browsing, "community")?;
+    assert!(
+        loaded.view(485, 321, 218, 160).to_image() != empty.view(485, 321, 218, 160).to_image()
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn render_menu_pages() -> anyhow::Result<()> {
+    use crate::arena::RetailAssets;
+    use image::GenericImageView;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let retail = RetailAssets::load(&root.join("../orig"))?;
+    let clock = std::cell::Cell::new(214);
+    let mut capture = menu_renderer(&retail, &clock)?;
+    let mut menu = menus();
     menu.open("setup/create/1/1/lan");
     let training = capture(&menu, "training-setup")?;
     click(&mut menu, 666, 271);
@@ -2023,26 +2065,6 @@ fn render_menu_pages() -> anyhow::Result<()> {
     capture(&menu, "rules")?;
     menu.open("setup/join/3/1/lan");
     capture(&menu, "lan")?;
-    let pack = RetailAssets::load(&root.join("../orig/Bludiste.eap"))?;
-    let source = pack.level_source()?;
-    let mut catalog = community_catalog(760);
-    catalog.push(LevelRuntime::describe(&source, 1)?);
-    let (_, state) = LevelRuntime::load_source(
-        source,
-        0,
-        &mut bulanci_core::engine::EngineSimulation::new(),
-    )?;
-    let mut browsing = Menus::new(Settings::default(), catalog);
-    browsing.open("setup/create/1/1/lan");
-    press(&mut browsing, KeyCode::End);
-    let key = browsing.requested_preview().unwrap();
-    let empty = capture(&browsing, "community-pending")?;
-    browsing.set_level_preview(key, pack.texture(state.preface, 0));
-    assert!(browsing.requested_preview().is_none());
-    let loaded = capture(&browsing, "community")?;
-    assert!(
-        loaded.view(485, 321, 218, 160).to_image() != empty.view(485, 321, 218, 160).to_image()
-    );
     menu.open("history");
     for i in 0..menu.history.len() {
         if i > 0 {
