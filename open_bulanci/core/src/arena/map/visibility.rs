@@ -101,6 +101,8 @@ mod tests {
     use crate::arena::{
         combat::{HEIGHT, SNIPER_RANGE},
         map::MAP_COUNT,
+        net::SoundKind,
+        Weapon,
     };
     fn sample(r: &Region, n: u64) -> Point {
         let between = |a: i32, b: i32, shift: usize| match (n >> shift) & 3 {
@@ -117,6 +119,8 @@ mod tests {
     #[test]
     fn visibility_culling_never_loses_a_clear_ray_on_either_layer() {
         assert!(MAX_SPAN >= SNIPER_RANGE);
+        let blast = SoundKind::Blast(Weapon::Explosive).range();
+        let mut denied = 0;
         for id in 0..MAP_COUNT {
             let map = Map::get(id);
             let mut rng = 7u64;
@@ -127,6 +131,7 @@ mod tests {
             let mut count = 0;
             let mut blocked = 0;
             let mut audible = 0;
+            let mut denied_close = 0;
             let regions = &map.visibility.regions;
             for _ in 0..75000 {
                 let mut point =
@@ -143,6 +148,10 @@ mod tests {
                     assert!(!map.clear(b, a), "{id} {b:?} -> {a:?}");
                     if map.potentially_audible(a, b) {
                         audible += 1;
+                    } else if a.distance_squared(b) < i64::from(blast / 2).pow(2) {
+                        assert!(map.acoustics(a, b, blast).is_none());
+                        assert!(map.acoustics(b, a, blast).is_none());
+                        denied_close += 1;
                     }
                 } else {
                     assert!(map.potentially_audible(a, b));
@@ -150,12 +159,14 @@ mod tests {
             }
 
             eprintln!(
-                "{}   {} in range   {} occluded   {} with a sound path",
+                "{}   {} in range   {} occluded   {} with a sound path   {denied_close} filtered nearby",
                 map.name, count, blocked, audible
             );
             assert!(blocked > 0 && audible > 0);
+            denied += denied_close;
             let above = Point::new(map.width / 2, map.height / 2, 512);
             assert!(map.potentially_visible(above, above + Point::new(0, 0, HEIGHT)));
         }
+        assert!(denied > 0);
     }
 }

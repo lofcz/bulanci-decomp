@@ -113,7 +113,7 @@ fn arena_id() -> [u8; 32] {
         }
     }
 
-    let mut files = Vec::new();
+    let mut files = vec![PathBuf::from("../tools/map_builder/visibility.rs")];
     for dir in ["src/arena", "../assets/arenas"] {
         println!("cargo:rerun-if-changed={dir}");
         gather(Path::new(dir), &mut files);

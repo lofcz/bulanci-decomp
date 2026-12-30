@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 const INSET: i32 = 16;
 const HEADROOM: i32 = 32;
 const MAX_SPAN: i32 = 2048;
+const MAX_SOUND_LEG: i32 = MAX_SPAN / 2;
 const BUCKET: i32 = 256;
 
 #[derive(Clone, Copy, Debug)]
@@ -47,6 +48,18 @@ fn region(map: &Value, area: &Value) -> Bounds {
 impl Bounds {
     fn center(self, axis: usize) -> i32 {
         (self.lo[axis] + self.hi[axis]) / 2
+    }
+
+    fn ear(self) -> Self {
+        let p = std::array::from_fn(|i| self.center(i));
+        Self { lo: p, hi: p }
+    }
+
+    fn connects(self, b: Self) -> bool {
+        (0..3)
+            .map(|i| (self.center(i) - b.center(i)).pow(2))
+            .sum::<i32>()
+            <= MAX_SOUND_LEG.pow(2)
     }
 
     fn near(self, b: Self) -> bool {
@@ -148,23 +161,28 @@ fn sets(map: &Value) -> Vec<u8> {
     let n = regions.len();
     let words = n.div_ceil(64);
     let mut visible = vec![0u64; n * words];
+    let mut openings = vec![0u64; n * words];
     for (i, &a) in regions.iter().enumerate() {
         for (j, &b) in regions.iter().take(i + 1).enumerate() {
             if a.near(b) && !grid.blocked(a, b) {
                 visible[i * words + j / 64] |= 1 << (j % 64);
                 visible[j * words + i / 64] |= 1 << (i % 64);
+                if a.connects(b) && !grid.blocked(a.ear(), b.ear()) {
+                    openings[i * words + j / 64] |= 1 << (j % 64);
+                    openings[j * words + i / 64] |= 1 << (i % 64);
+                }
             }
         }
     }
-    let mut audible = vec![0u64; n * words];
-    for (i, row) in visible.chunks_exact(words).enumerate() {
+    let mut audible = visible.clone();
+    for (i, row) in openings.chunks_exact(words).enumerate() {
         let out = &mut audible[i * words..(i + 1) * words];
         for (word, &mask) in row.iter().enumerate() {
             let mut selected = mask;
             while selected != 0 {
                 let j = word * 64 + selected.trailing_zeros() as usize;
                 selected &= selected - 1;
-                let other = &visible[j * words..(j + 1) * words];
+                let other = &openings[j * words..(j + 1) * words];
                 for (result, &bits) in out.iter_mut().zip(other) {
                     *result |= bits;
                 }
