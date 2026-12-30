@@ -492,6 +492,8 @@ impl ClientApp {
                 #[cfg(not(target_arch = "wasm32"))]
                 if brokered {
                     NetworkClient::broker_host_source(addr, &setup.room, &names, config, source)?
+                } else if !self.direct {
+                    NetworkClient::host_lan_source(addr, &names, config, source)?
                 } else {
                     NetworkClient::host_source(addr, &names, config, source)?
                 }

@@ -897,6 +897,18 @@ impl NetworkClient {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
+    pub fn host_lan_source(
+        bind: SocketAddr,
+        locals: &[LocalPlayer],
+        config: MatchConfig,
+        source: LevelSource,
+    ) -> io::Result<Self> {
+        validate_players(locals)?;
+        let host = GameHost::lan(bind, &locals[0].name, config, source)?;
+        Self::attach_host(host, bind, locals, None)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     fn open_host(
         bind: SocketAddr,
         locals: &[LocalPlayer],
@@ -905,10 +917,20 @@ impl NetworkClient {
         broker: Option<(SocketAddr, &str)>,
     ) -> io::Result<Self> {
         validate_players(locals)?;
-        let mut host = GameHost::with_source(bind, &locals[0].name, config, source)?;
+        let host = GameHost::with_source(bind, &locals[0].name, config, source)?;
+        Self::attach_host(host, bind, locals, broker)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn attach_host(
+        mut host: GameHost,
+        bind: SocketAddr,
+        locals: &[LocalPlayer],
+        broker: Option<(SocketAddr, &str)>,
+    ) -> io::Result<Self> {
         let mut server = host.local_addr()?;
         if server.ip().is_unspecified() {
-            server.set_ip(if server.is_ipv4() {
+            server.set_ip(if bind.is_ipv4() {
                 Ipv4Addr::LOCALHOST.into()
             } else {
                 Ipv6Addr::LOCALHOST.into()

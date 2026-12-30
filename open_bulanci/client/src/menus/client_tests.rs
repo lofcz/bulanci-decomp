@@ -1484,6 +1484,92 @@ fn training_preserves_the_shared_shotgun_setting_for_local_matches_and_rematches
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn typed_ipv6_joins_the_menu_lan_host_with_both_split_teams() -> Result<()> {
+    use super::{MenuAction, Target};
+    use std::time::Instant;
+
+    let Ok(probe) = std::net::UdpSocket::bind("[::1]:0") else {
+        return Ok(());
+    };
+    let port = probe.local_addr()?.port();
+    drop(probe);
+    let mut host = Client::new(true)?;
+    let mut guest = Client::new(true)?;
+    for (client, names, first) in [
+        (&mut host, ["Ada", "Karel"], 0),
+        (&mut guest, ["Eva", "Jan"], 2),
+    ] {
+        client.frame(0)?;
+        for (i, player) in client
+            .app
+            .menus
+            .settings
+            .players_mut(2)
+            .iter_mut()
+            .enumerate()
+        {
+            player.name = names[i].into();
+            player.color = first + i as u8;
+        }
+    }
+    assert!(host.app.menus.open("setup/create/4/2/lan"));
+    let Some(MenuAction::Host(mut setup)) = host.app.menus.start() else {
+        panic!("expected a LAN host")
+    };
+    assert_eq!(setup.network, Network::Lan);
+    setup.address = format!("0.0.0.0:{port}");
+    host.app.perform(MenuAction::Host(setup))?;
+    host.advance_until(|app| app.menus.room.is_some())?;
+    assert!(!host.app.menus.enabled(Target::Start));
+    let waiting = host.capture("lan-v6-host-waiting")?;
+
+    assert!(guest.app.menus.open("setup/join/4/2/lan"));
+    let address = format!("[::1]:{port}");
+    guest.input.text = address.clone();
+    guest.frame(16)?;
+    guest.key(KeyCode::Enter)?;
+    assert_eq!(guest.app.menus.settings.lan_address, address);
+    let setup = guest.capture("lan-v6-guest-setup")?;
+    guest.key(KeyCode::Enter)?;
+    let until = Instant::now() + Duration::from_secs(8);
+    while !host.app.menus.enabled(Target::Start)
+        || !guest
+            .app
+            .menus
+            .room
+            .as_ref()
+            .is_some_and(|room| room.seats == (2..4))
+    {
+        anyhow::ensure!(Instant::now() < until, "IPv6 lobby did not fill");
+        host.frame(16)?;
+        guest.frame(16)?;
+        std::thread::sleep(Duration::from_millis(4));
+    }
+    assert!(!guest.app.menus.enabled(Target::Start));
+    for client in [&host, &guest] {
+        let names = client
+            .app
+            .menus
+            .entries
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(names, ["Ada", "Karel", "Eva", "Jan"]);
+    }
+    let ready = host.capture("lan-v6-host-ready")?;
+    let joined = guest.capture("lan-v6-guest-joined")?;
+    let start = |frame: &RgbaImage| frame.view(270, 516, 82, 25).to_image();
+    assert!(start(&waiting) != start(&ready));
+    for x in [512, 642] {
+        let name = |frame: &RgbaImage| frame.view(x, 188, 100, 23).to_image();
+        assert!(name(&waiting) != name(&ready));
+        assert!(name(&setup) != name(&joined));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> Result<()> {
     use crate::menus::{Field, MatchSetup, MenuAction, Target};
     use bulanci_core::levels::STOCK_LEVELS;

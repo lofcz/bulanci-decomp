@@ -11,6 +11,92 @@ fn renamed(name: &str, color: u8) -> LocalPlayer {
 }
 
 #[test]
+fn a_split_lan_host_advertises_and_plays_one_room_over_ipv4_and_ipv6() {
+    use std::net::Ipv6Addr;
+
+    if UdpSocket::bind((Ipv6Addr::LOCALHOST, 0)).is_err() {
+        return;
+    }
+    let bind = SocketAddr::from((Ipv4Addr::UNSPECIFIED, 0));
+    let source = LevelSource::stock(STOCK_LEVELS[0]).unwrap();
+    let mut config = MatchConfig::for_source(&source).unwrap();
+    config.capacity = 4;
+    config.countdown = false;
+    let locals = [renamed("Ada", 0), renamed("Karel", 1)];
+    let explicit =
+        NetworkClient::host_source(bind, &locals, config.clone(), source.clone()).unwrap();
+    assert!(explicit.local_addr().unwrap().is_ipv4());
+    drop(explicit);
+    let mut owner =
+        Player::new(NetworkClient::host_lan_source(bind, &locals, config, source.clone()).unwrap());
+    owner.client.open_lobby().unwrap();
+    let port = owner.client.local_addr().unwrap().port();
+    let v4 = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let v6 = SocketAddr::from((Ipv6Addr::LOCALHOST, port));
+    let mut discover = |addresses| {
+        let mut browser = LanBrowser::with_destinations(addresses).unwrap();
+        let mut listing = None;
+        wait(|| {
+            owner.poll();
+            listing = browser.poll().unwrap().pop();
+            listing.is_some()
+        });
+        listing.unwrap()
+    };
+    let first = discover(vec![v4]);
+    let second = discover(vec![v6]);
+    assert_eq!((first.addr, second.addr), (v4, v6));
+    assert_eq!(first.instance, second.instance);
+    assert_eq!(first.roster, locals);
+    assert_eq!(second.roster, locals);
+    let mut ipv4 = Player::new(
+        NetworkClient::join_lan_session(first.addr, first.instance, &[renamed("Eva", 2)]).unwrap(),
+    );
+    wait(|| {
+        owner.poll();
+        ipv4.poll();
+        ipv4.client.local_slots() == [2]
+    });
+    let typed = network::socket_literal(&format!("[::1]:{port}"), 0).unwrap();
+    let mut ipv6 = Player::new(NetworkClient::join(typed, "Jan").unwrap());
+    wait(|| {
+        owner.poll();
+        ipv4.poll();
+        ipv6.poll();
+        owner
+            .client
+            .room_status()
+            .is_some_and(|room| room.can_start)
+            && ipv6.client.local_slots() == [3]
+    });
+    assert_eq!(owner.client.local_slots(), [0, 1]);
+    assert_eq!(ipv6.client.local_slots(), [3]);
+    owner.client.start_room(source).unwrap();
+    let mut shot = None;
+    wait(|| {
+        owner.poll();
+        ipv4.poll();
+        ipv6.poll();
+        let through = owner.tick().min(ipv4.tick()).min(ipv6.tick());
+        if shot.is_none() && through > 0 {
+            let tick = owner.tick().max(ipv4.tick()).max(ipv6.tick()) + 8;
+            owner.client.submit(input(1, tick)).unwrap();
+            ipv4.client.submit(input(2, tick)).unwrap();
+            ipv6.client.submit(input(3, tick)).unwrap();
+            shot = Some(tick);
+        }
+        shot.is_some_and(|tick| through >= tick)
+    });
+    let tick = shot.unwrap();
+    let end = tick as usize;
+    assert_eq!(owner.frames[..end], ipv4.frames[..end]);
+    assert_eq!(owner.frames[..end], ipv6.frames[..end]);
+    for seat in 1..4 {
+        assert_eq!(owner.frames[end - 1].inputs[seat], input(seat as u8, tick));
+    }
+}
+
+#[test]
 fn lan_discovery_accepts_a_late_second_host_but_rejects_a_reused_session_address() {
     let mut slow =
         Player::new(NetworkClient::host(local(), "Twin", MatchConfig::default()).unwrap());

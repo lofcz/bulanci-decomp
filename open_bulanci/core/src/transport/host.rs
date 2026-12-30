@@ -214,8 +214,40 @@ impl GameHost {
     pub fn with_source(
         addr: SocketAddr,
         name: &str,
+        config: MatchConfig,
+        source: Option<LevelSource>,
+    ) -> io::Result<Self> {
+        Self::open(name, config, source, || UdpSocket::bind(addr))
+    }
+
+    pub fn lan(
+        fallback: SocketAddr,
+        name: &str,
+        config: MatchConfig,
+        source: LevelSource,
+    ) -> io::Result<Self> {
+        use socket2::{Domain, Protocol, Socket, Type};
+        let dual_stack = || -> io::Result<UdpSocket> {
+            let socket = Socket::new(Domain::IPV6, Type::DGRAM, Some(Protocol::UDP))?;
+            socket.set_only_v6(false)?;
+            let addr = SocketAddr::from((std::net::Ipv6Addr::UNSPECIFIED, fallback.port()));
+            socket.bind(&addr.into())?;
+            Ok(socket.into())
+        };
+        Self::open(name, config, Some(source), || {
+            if fallback.ip().is_unspecified() {
+                dual_stack().or_else(|_| UdpSocket::bind(fallback))
+            } else {
+                UdpSocket::bind(fallback)
+            }
+        })
+    }
+
+    fn open(
+        name: &str,
         mut config: MatchConfig,
         source: Option<LevelSource>,
+        bind: impl FnOnce() -> io::Result<UdpSocket>,
     ) -> io::Result<Self> {
         config.networked = true;
         config.validate().map_err(invalid)?;
@@ -233,7 +265,7 @@ impl GameHost {
         if !(2..=4).contains(&config.capacity) || !valid_text(name, MAX_NAME) {
             return Err(invalid("invalid server name or player capacity"));
         }
-        let socket = UdpSocket::bind(addr)?;
+        let socket = bind()?;
         socket.set_nonblocking(true)?;
         Ok(Self {
             socket,
@@ -329,6 +361,12 @@ impl GameHost {
                 "reserve at least one remote player for a network match",
             ));
         }
+        let socket = match socket {
+            SocketAddr::V4(addr) if self.socket.local_addr()?.is_ipv6() => {
+                SocketAddr::new(addr.ip().to_ipv6_mapped().into(), addr.port())
+            }
+            _ => socket,
+        };
         let now = Instant::now();
         self.admit(
             Link::new(ticket, Some(socket), None, now),
