@@ -16,6 +16,10 @@
 | 1.82 (default) | `orig/versions/bulanci_v1.82.exe` | `8397b9c7ab9b8b71b8c94664c42b3f6f8e76b7284457f53ded9ab409b1cc5bc4` |
 | 1.80 | `orig/bulanci.exe` | `2992cca12ec9ff452894045729ebf776a335e1dfcd9281260be6d8d9f6648e39` |
 
+## Play the Rust port
+
+[Open Bulánci](open_bulanci/README.md) runs the game on desktop and in the browser. Its wgpu client supports shared keyboards, LAN play, online rooms and match replays. The port uses the original game data and includes [editable Luau scripts for all six built-in levels](open_bulanci/paks/base_levels/levels).
+
 ## Rebuild the game
 
 Install Python 3.10 or later, Git and Ninja. Set up the

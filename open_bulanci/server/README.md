@@ -29,7 +29,7 @@ bulanci_client --join 192.168.1.20:34568 --players 2 --name Alice
 bulanci_client --join 192.168.1.20:34568 --players 2 --name Bob
 ```
 
-A room starts once all seats are filled and all participants have acknowledged the initial state. Each connection owns one to three seats. The server allows two to four players in total. Leaving before the start frees the seats. An active match rejects new players. After everyone leaves, the dedicated server opens a fresh lobby.
+A dedicated match starts once all seats are filled and all participants have acknowledged the initial state. Each connection owns one to three seats. The server allows two to four players in total. Leaving before the start frees the seats. An active match rejects new players. After everyone leaves, the dedicated server opens a fresh lobby.
 
 On the score screen, choose a rematch to ready all players sharing your connection. The next round starts in the same room once everyone is ready. It keeps the seats, colors, level and rules and starts a fresh recording. Leaving while others wait cancels the rematch and releases their seats.
 
@@ -46,7 +46,11 @@ On the score screen, choose a rematch to ready all players sharing your connecti
 
 ## LAN play
 
-A native player can host without a separate server.
+A native player can host without a separate server. In the menu, choose **Vytvořit**, select more total players than local players and choose **Místní síť (LAN)**. Guests can use **Připojit se** and leave the address blank to find the host.
+
+Menu hosts can change the map and rules while the room fills. Each connection owns its players' names, colors and controls. Use distinct names. The room lists the six built-in levels and the community maps installed by everyone. The host presses **Start** when all seats are occupied. Guests then press **Start** to confirm. These controls also work in online rooms.
+
+The following commands skip the menus and start the match automatically when all seats are filled. A command-line guest joining a room created in the menu confirms automatically when the host presses **Start**.
 
 ```sh
 bulanci_client --host --players 1 --total 3 --level 1 --name Alice

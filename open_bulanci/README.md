@@ -1,0 +1,81 @@
+# Open Bulánci
+
+Play Bulánci on a shared keyboard, over a LAN or in an online room. The Rust client renders the original 800 × 600 game with wgpu. The client, dedicated server and replay verifier all run the same 60 Hz simulation. The [six built-in levels](paks/base_levels/levels) are editable Luau scripts.
+
+## Play a local match
+
+For a packaged build, keep `bulanci.dat` beside `bulanci_client` and launch the client. Copy any extra `.eap` maps into a `Maps` directory beside the data file. For a source build, run these commands from `open_bulanci` with Rust and the [platform prerequisites](docs/platforms.md) installed.
+
+```sh
+cargo build --locked --release -p bulanci_client -p bulanci_server
+./target/release/bulanci_client --data ../orig/bulanci.exe
+```
+
+On Windows, run `target\release\bulanci_client.exe`. If you set `CARGO_TARGET_DIR`, use its `release` directory instead. The examples below assume the programs are on your path and the game data is beside the client.
+
+```sh
+bulanci_client --level 2 --players 1
+bulanci_client --level 3 --players 2 --mode kills --limit 10 --record steel.obr
+bulanci_client --level ../orig/autobusy.eap --players 3 --mode time --limit 120
+```
+
+One local player starts training. For a match, choose kills, time in seconds or remaining lives. Level numbers 1 through 6 select Vybíjená, Na dobrou noc, Noční směna, Malárie, V zajetí 8-bitu and Exitus. Use `--maps DIR` to include a community map folder. Use `--mute` for silent play or `--help` for all options.
+
+| Keyboard layout | Move | Fire | Change weapon |
+| --- | --- | --- | --- |
+| One player | Arrows | Space | C |
+| First of two or three | E S D F | A | Q |
+| Middle of three | I J K L | M | N |
+| Last of two or three | Numpad 8 4 5 6 | Numpad 0 | Numpad 1 |
+
+Press F1 for help and F2 for settings in the menu. Escape or Pause opens the pause dialog in a match. F3 toggles network statistics. F11 or Alt+Enter toggles fullscreen.
+
+## Play together
+
+Match the client and server builds and install the same community map on each device. The native LAN browser discovers UDP hosts on the local network. You can also join a host directly by address. This protocol connects Rust clients. Legacy DirectPlay and IPX clients cannot join.
+
+Use **Vytvořit** to host from the menu. Choose the total number of players, how many share this keyboard, and **Místní síť (LAN)** or **Internet**. For an Internet room, enter the broker address and a room code. Guests choose **Připojit se**. On a LAN, leave the address blank to find hosts or type the host's address.
+
+Once connected, each player can edit their own name, color and controls. The host can change the rules and choose from the maps everyone has installed. Use distinct player names. When all seats are filled, the host presses **Start**, then each guest confirms with **Start**. Command-line hosts and dedicated servers start automatically when the room fills.
+
+```sh
+bulanci_client --host --players 1 --total 3 --level 1
+bulanci_client --join 192.168.1.20 --players 2
+```
+
+For an online room, start a broker and give the other players its address and your room code. Run each client on a separate machine. Replace the example address with the broker's address.
+
+```sh
+bulanci_server --broker
+bulanci_client --host --broker 192.168.1.20 --room blue --players 1 --total 2
+bulanci_client --join --broker 192.168.1.20 --room blue --players 1
+```
+
+Native peers try direct UDP and can switch to a relay while playing. Browser clients use WebSockets. The broker runs the simulation for a browser-hosted room. The [multiplayer guide](server/README.md) covers dedicated servers, ports, room codes, connection recovery and hosting over HTTPS.
+
+## Watch and verify a match
+
+The client predicts local input and corrects its simulation when the host confirms each tick. A replay stores the starting state, confirmed input and commands, and a state hash for every tick. Use `--record FILE` to keep a recording. Rematches receive separate filenames. You can play a recording on another platform with a compatible build and the same game data.
+
+```sh
+bulanci_client --replay steel.obr
+bulanci_client --verify-replay steel.obr
+```
+
+Space pauses, resumes or restarts a finished replay. The left and right arrows seek five seconds, Home returns to the start, and the up and down arrows change speed from 1× to 8×. Press the period key to step one tick while paused. Verification runs without opening a window or an audio device.
+
+## Package the game
+
+The packaging script extracts the game resources and player palette from the supplied Windows executable. The resulting `bulanci.dat` works with both native and browser builds.
+
+```sh
+python3 scripts/package.py --data ../orig/bulanci.exe --bin-dir target/release --out-dir ../build/rust/dist/desktop
+rustup target add wasm32-unknown-unknown
+python3 web/build_wasm.py
+python3 scripts/package.py --data ../orig/bulanci.exe --web-dir ../build/rust/wasm/site --out-dir ../build/rust/dist/web
+python3 -m http.server 8080 --bind 127.0.0.1 --directory ../build/rust/dist/web
+```
+
+Open [the local game](http://127.0.0.1:8080/). Select any extra maps and press **Play**. On a touchscreen use the stick and fire controls during play. To join the example broker room, append `?server=ws://192.168.1.20:34570&room=blue` to the page URL. Choose **Save replay** after a match. On the launch page, use **Watch replay** to load an `.obr` file.
+
+See [platform checks](docs/platforms.md) for the workspace tests, replay comparisons and level script verification.
