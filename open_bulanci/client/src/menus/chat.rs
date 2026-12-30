@@ -147,12 +147,9 @@ impl Menus {
                 ..Chat::default()
             };
         }
-        let players = client.local_slots().iter().filter_map(|&slot| {
-            client
-                .roster()
-                .get(usize::from(slot))
-                .map(|player| (slot, player.color))
-        });
+        let players = client
+            .local_players()
+            .map(|(slot, player)| (slot, player.color));
         if !self.chat.players.iter().copied().eq(players.clone()) {
             self.chat.set_players(players.collect());
         }

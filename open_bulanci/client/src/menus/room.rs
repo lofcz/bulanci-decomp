@@ -273,8 +273,7 @@ impl Menus {
         };
         self.cancel_dialog();
         let profiles = self.settings.players_mut(setup.players.len());
-        for (profile, &slot) in profiles.iter_mut().zip(net.local_slots()) {
-            let player = &net.roster()[slot as usize];
+        for (profile, (_, player)) in profiles.iter_mut().zip(net.local_players()) {
             profile.name.clone_from(&player.name);
             profile.color = player.color;
         }
@@ -322,6 +321,44 @@ mod tests {
     use crate::menus::tests::{click, menus, press, replace_text, type_text};
     use crate::menus::MenuAction;
     use winit::keyboard::KeyCode::*;
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn sparse_match_snapshots_keep_both_local_profiles_and_chat_owners(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let (guest, server, host) = crate::network::sparse_guest()?;
+        let config = host.snapshot().config;
+        let mut menus = menus();
+        let mut setup = MatchSetup {
+            players: menus.settings.players(2).to_owned(),
+            level: config.map_key,
+            total: config.capacity,
+            mode: Mode::Time,
+            limit: config.rules.limit,
+            weapon_mode: config.rules.weapon_mode,
+            network: Network::Lan,
+            address: server.local_addr()?.to_string(),
+            room: String::new(),
+        };
+        menus.accept_room(&guest, &mut setup);
+        for (profile, (name, color)) in setup.players.iter().zip([("P2", 4), ("P3", 5)]) {
+            assert_eq!((profile.name.as_str(), profile.color), (name, color));
+        }
+        menus.set_network_chat(Some(&guest));
+        menus.sync_network_pause(1 << 2, guest.local_slots());
+        for (x, expected) in [(520., 2), (529., 3)] {
+            let mut input = Input::default();
+            input.mouse = (x, 380.);
+            input.button(true);
+            input.text = "Ahoj".into();
+            input.key(Enter, true);
+            assert!(
+                matches!(menus.update(&input), Some(MenuAction::SendChat { slot, .. }) if slot == expected)
+            );
+        }
+
+        Ok(())
+    }
 
     const FULL: &[&str] = &["Ada", "Boris", "Cyril", "Dana"];
     const SHORT: &[&str] = &["Ada", "Cyril", "Dana"];

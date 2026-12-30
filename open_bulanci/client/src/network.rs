@@ -225,6 +225,7 @@ pub(crate) fn lan_host_ip() -> IpAddr {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[test]
 fn a_lan_host_uses_ipv6_when_ipv4_only_has_loopback() {
+    assert!(lan_host_ip().is_unspecified());
     let local = IpAddr::V4(Ipv4Addr::LOCALHOST);
     let v4 = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1));
     let v6 = IpAddr::V6("fe80::a".parse().unwrap());
@@ -717,6 +718,7 @@ pub struct NetworkClient {
     profiles: Vec<LocalPlayer>,
     slots: Vec<u8>,
     roster: Vec<LocalPlayer>,
+    first_local: usize,
     config: Option<MatchConfig>,
     expected: Option<MatchConfig>,
     expected_session: Option<Token>,
@@ -775,6 +777,7 @@ impl NetworkClient {
             profiles: profiles.into(),
             slots: Vec::new(),
             roster: Vec::new(),
+            first_local: 0,
             config: None,
             expected: None,
             expected_session: None,
@@ -1078,6 +1081,13 @@ impl NetworkClient {
 
     pub fn roster(&self) -> &[LocalPlayer] {
         &self.roster
+    }
+
+    pub(crate) fn local_players(&self) -> impl Iterator<Item = (u8, &LocalPlayer)> + Clone {
+        self.slots
+            .iter()
+            .copied()
+            .zip(self.roster.iter().skip(self.first_local))
     }
 
     pub fn chat_round(&self) -> Option<u32> {
@@ -1789,19 +1799,31 @@ impl NetworkClient {
             if snapshot.tick != tick || !self.accepts_snapshot_config(&snapshot.config) {
                 return Err(invalid("inconsistent game snapshot"));
             }
+            let first_local = snapshot.roster.partition_point(|entry| entry.id < slot);
+            let first = usize::from(slot);
+            if (self.playing && self.slots.first() != Some(&slot))
+                || snapshot.roster[first_local..]
+                    .iter()
+                    .take(self.profiles.len())
+                    .map(|entry| usize::from(entry.id))
+                    .ne(first..first + self.profiles.len())
+            {
+                return Err(invalid(
+                    "snapshot does not contain the assigned local players",
+                ));
+            }
             self.set_slots(slot, snapshot.config.capacity)?;
             self.completed = id;
             self.config = Some(snapshot.config.clone());
-            if !self.playing {
-                self.roster = snapshot
-                    .roster
-                    .iter()
-                    .map(|p| LocalPlayer {
-                        name: p.name.clone(),
-                        color: p.team,
-                    })
-                    .collect();
-            }
+            self.first_local = first_local;
+            self.roster = snapshot
+                .roster
+                .iter()
+                .map(|p| LocalPlayer {
+                    name: p.name.clone(),
+                    color: p.team,
+                })
+                .collect();
             self.next_sync = None;
             self.observe_tick(tick, None);
             self.through = tick;
@@ -1931,6 +1953,7 @@ impl NetworkClient {
                         return Err(invalid("invalid lobby roster"));
                     }
                     self.set_slots(slot, config.capacity)?;
+                    self.first_local = usize::from(slot);
                     self.config = Some(config.clone());
                     self.roster = roster;
                     if let Some(status) = room {
@@ -2647,6 +2670,95 @@ fn a_full_prediction_queue_waits_for_a_confirmed_tick_before_accepting_a_tap() {
         guest.next_input_tick(1, config.input_delay),
         Some(MAX_INPUT_LEAD + 1)
     );
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub(crate) fn sparse_guest(
+) -> Result<(NetworkClient, UdpSocket, bulanci_core::lockstep::Authority), Box<dyn std::error::Error>>
+{
+    use bulanci_core::lockstep::{Authority, RosterEntry};
+    let config = MatchConfig {
+        capacity: 4,
+        networked: true,
+        ..Default::default()
+    };
+    let roster = (0..4)
+        .map(|id| RosterEntry {
+            id,
+            team: id + 2,
+            name: format!("P{id}"),
+        })
+        .collect();
+    let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+    host.schedule(1, Command::Start)?;
+    host.advance()?;
+    host.schedule(2, Command::Leave(1))?;
+    host.advance()?;
+    let server = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?;
+    let players = ["Anna", "Petr"].map(LocalPlayer::new);
+    let mut guest = NetworkClient::join_local(server.local_addr()?, &players)?;
+    guest.handle(
+        Message::Live { tick: host.tick() },
+        Instant::now(),
+        &mut Vec::new(),
+    )?;
+    let events = accept_snapshot(&mut guest, host.snapshot())?;
+    assert!(matches!(
+        events.as_slice(),
+        [NetworkEvent::Started { slot: 2, .. }]
+    ));
+    Ok((guest, server, host))
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+fn accept_snapshot(
+    guest: &mut NetworkClient,
+    snapshot: Snapshot,
+) -> Result<Vec<NetworkEvent>, Box<dyn std::error::Error>> {
+    let bytes = snapshot.encode()?;
+    let mut events = Vec::new();
+    for (index, chunk) in bytes.chunks(CHUNK_BYTES).enumerate() {
+        guest.handle(
+            Message::SnapshotChunk {
+                id: snapshot.tick as u32,
+                slot: 2,
+                tick: snapshot.tick,
+                index: index as u32,
+                count: bytes.len().div_ceil(CHUNK_BYTES) as u32,
+                data: chunk.to_vec(),
+            },
+            Instant::now(),
+            &mut events,
+        )?;
+    }
+    Ok(events)
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn sparse_match_snapshots_validate_both_local_seats() -> Result<(), Box<dyn std::error::Error>> {
+    use bulanci_core::lockstep::Authority;
+    let (mut guest, _server, mut host) = sparse_guest()?;
+    assert!(guest
+        .local_players()
+        .map(|(slot, player)| (slot, player.name.as_str(), player.color))
+        .eq([(2, "P2", 4), (3, "P3", 5)]));
+    let mut remaining = Authority::from_snapshot(host.snapshot())?;
+    host.schedule(3, Command::Leave(3))?;
+    host.advance()?;
+    assert!(accept_snapshot(&mut guest, host.snapshot()).is_err());
+    assert_eq!(guest.through, 2);
+    remaining.schedule(3, Command::Leave(0))?;
+    remaining.schedule(3, Command::End)?;
+    remaining.advance()?;
+    let events = accept_snapshot(&mut guest, remaining.snapshot())?;
+    assert!(matches!(events.as_slice(), [NetworkEvent::Snapshot(_)]));
+    assert_eq!(guest.roster().len(), 2);
+    assert!(guest
+        .local_players()
+        .map(|(slot, player)| (slot, player.color))
+        .eq([(2, 4), (3, 5)]));
+    Ok(())
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

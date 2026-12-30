@@ -173,14 +173,20 @@ pub struct Session {
 }
 
 impl Session {
-    fn roster_colors(roster: &[RosterEntry]) -> [Option<u8>; MAX_PLAYERS as usize] {
-        let mut colors = [None; MAX_PLAYERS as usize];
-        for seat in roster {
+    fn remember_seats<'a>(
+        colors: &mut [Option<u8>; MAX_PLAYERS as usize],
+        roster: &'a [RosterEntry],
+        commands: impl Iterator<Item = &'a Command>,
+    ) {
+        let joined = commands.filter_map(|command| match command {
+            Command::Join(seat) => Some(seat),
+            _ => None,
+        });
+        for seat in roster.iter().chain(joined) {
             if let Some(color) = colors.get_mut(seat.id as usize) {
                 *color = Some(seat.team);
             }
         }
-        colors
     }
 
     pub fn local(settings: &MatchSetup, config: MatchConfig, source: LevelSource) -> Result<Self> {
@@ -256,11 +262,13 @@ impl Session {
             Timeline::Playback(player) => record_replay_scores(player.snapshot(), &mut hud),
             Timeline::Connected(peer) => hud.record_network_scores(peer),
         }
+        let mut seat_colors = Default::default();
+        if let Some(replay) = &recording {
+            Self::remember_seats(&mut seat_colors, &replay.initial.roster, std::iter::empty());
+        }
         Self {
             hud,
-            seat_colors: recording.as_ref().map_or_else(Default::default, |replay| {
-                Self::roster_colors(&replay.initial.roster)
-            }),
+            seat_colors,
             timeline,
             recording,
             finished_part: None,
@@ -388,6 +396,7 @@ impl Session {
         }
         self.prepare_recording()?;
         if let Timeline::Connected(peer) = &mut self.timeline {
+            let before = peer.confirmed_tick();
             if let Err(e) = peer.receive(frame) {
                 eprintln!("Requesting synchronized state after {e:#}");
                 network.request_snapshot()?;
@@ -396,6 +405,12 @@ impl Session {
                 if peer.confirmed_snapshot().phase == Phase::Ended {
                     network.confirm_round_end();
                 }
+                Self::remember_seats(
+                    &mut self.seat_colors,
+                    &[],
+                    peer.confirmed_frames_since(before)
+                        .flat_map(|f| &f.commands),
+                );
                 self.hud.record_network_scores(peer);
                 if let Some(replay) = &mut self.recording {
                     replay.record_confirmed(peer)?;
@@ -431,7 +446,9 @@ impl Session {
             return Ok(());
         }
         if let Some(replay) = &mut self.recording {
-            if history.last_tick() < replay.initial.tick {
+            if history.last_tick() < replay.initial.tick
+                || history.initial.tick >= replay.initial.tick
+            {
                 return Ok(());
             }
             anyhow::ensure!(
@@ -439,7 +456,11 @@ impl Session {
                 "missing start of match"
             );
             replay.merge_history(history)?;
-            self.seat_colors = Self::roster_colors(&replay.initial.roster);
+            Self::remember_seats(
+                &mut self.seat_colors,
+                &replay.initial.roster,
+                replay.frames.iter().flat_map(|f| f.commands.iter()),
+            );
         }
         Ok(())
     }
@@ -450,6 +471,7 @@ impl Session {
     fn sync_through(&mut self, snapshot: Snapshot, boundary: u64) -> Result<()> {
         if let Timeline::Connected(peer) = &mut self.timeline {
             let before = peer.confirmed_snapshot();
+            let through = before.tick;
             let crossing =
                 (snapshot.tick > boundary && self.recording.is_some()).then(|| before.clone());
             let catch_up = (snapshot.tick > before.tick.saturating_add(1)
@@ -462,6 +484,12 @@ impl Session {
                 }))
             .then(|| before.clone());
             peer.sync(snapshot)?;
+            Self::remember_seats(
+                &mut self.seat_colors,
+                &peer.confirmed_snapshot().roster,
+                peer.confirmed_frames_since(through)
+                    .flat_map(|f| &f.commands),
+            );
             if let Some(initial) = catch_up {
                 self.hud.recover_scores(initial, peer);
             }
@@ -1058,7 +1086,17 @@ mod tests {
         let mut history = Replay::new(host.snapshot());
         host.schedule(1, Command::Start)?;
         history.record(host.advance()?)?;
-        host.schedule(2, Command::Leave(3))?;
+        host.schedule(
+            2,
+            Command::Join(RosterEntry {
+                id: 1,
+                team: 6,
+                name: "Player 1".into(),
+            }),
+        )?;
+        history.record(host.advance()?)?;
+        host.schedule(3, Command::Leave(1))?;
+        host.schedule(3, Command::Leave(3))?;
         history.record(host.advance()?)?;
         live.sync(host.sync_snapshot())?;
         let mut late = Session::online(host.snapshot(), &[0], &players[..1])?;
@@ -1066,8 +1104,70 @@ mod tests {
         late.receive_history(history)?;
         for session in [&mut live, &mut late] {
             assert!(session.take_recording().is_some());
-            assert_eq!(session.seat_colors, [Some(5), None, None, Some(7)]);
+            assert_eq!(session.seat_colors, [Some(5), Some(6), None, Some(7)]);
         }
+        Ok(())
+    }
+
+    #[test]
+    fn replay_rotation_preserves_the_departed_victim_for_both_local_players() -> Result<()> {
+        let config = MatchConfig {
+            capacity: 4,
+            networked: true,
+            rules: RoundRules {
+                limit: 2,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let roster = (0..4)
+            .map(|id| RosterEntry {
+                id,
+                team: 2 * id + 1,
+                name: format!("P{id}"),
+            })
+            .collect();
+        let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+        let players = two_players().players;
+        let mut live = Session::online(host.snapshot(), &[0, 1], &players)?;
+        host.schedule(1, Command::Start)?;
+        host.submit(InputFrame {
+            tick: 2,
+            player: 2,
+            inputs: FrameInputs {
+                shoot: true,
+                ..Default::default()
+            },
+        })?;
+        for _ in 0..TICK_RATE {
+            host.advance()?;
+        }
+        assert_eq!(host.simulation().player(2).unwrap().kills_by_victim[3], 1);
+        let mut late = Session::online(host.snapshot(), &[0, 1], &players)?;
+        host.schedule(host.tick() + 1, Command::Leave(3))?;
+        host.advance()?;
+        for session in [&mut live, &mut late] {
+            session.sync(host.sync_snapshot())?;
+        }
+        let cut = host.tick();
+        let mut tail = Replay::new(host.snapshot());
+        while host.tick() < 2 * TICK_RATE {
+            tail.record(host.advance()?)?;
+        }
+        late.receive_history(tail.clone())?;
+        assert!(late.needs_history());
+        for session in [&mut live, &mut late] {
+            session.sync_through(host.snapshot(), cut)?;
+            assert!(session.needs_history());
+            session.receive_history(tail.clone())?;
+            assert!(session.complete());
+            assert_eq!(session.world().round.winner, Some(2));
+            assert_eq!(session.take_recording().as_ref(), Some(&tail));
+            assert_eq!(session.seat_colors[3], Some(7));
+        }
+        assert_eq!(live.take_finished_part().unwrap().verify()?, tail.initial);
+        assert!(late.take_finished_part().is_none());
+        assert_eq!(Replay::decode(&tail.encode()?)?.verify()?, host.snapshot());
         Ok(())
     }
 
