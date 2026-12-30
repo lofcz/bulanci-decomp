@@ -35,6 +35,7 @@ end
 b.subscribe("update", function()
   local dt = b.dt()
   local history = M.overlay == "history"
+  local setup = M.overlay and string.sub(M.overlay, 1, 6) == "setup/"
   local selected = history and "history" or M.current_sub
   for idx = 0, 2 do
     local is_active = selected == M.SUB[idx]
@@ -67,8 +68,10 @@ b.subscribe("update", function()
 
     local path = (d_track[idx] == 0) and MENU_BTN_OFF or MENU_BTN_ON
     b.set_sprite(dial_node[idx], path, math.floor(d_frame[idx] + 0.5))
-    local highlight = is_active or hovered
-    b.set_sprite(label_node[idx], ICON[idx][highlight and 2 or 1])
+    b.set_sprite(label_node[idx], ICON[idx][is_active and 2 or 1])
+    local tint = setup and idx ~= 0 and 0xffffff50 or 0xffffffff
+    b.set_tint(dial_node[idx], tint)
+    b.set_tint(label_node[idx], tint)
   end
 end)
 

@@ -42,6 +42,21 @@ struct Client {
 }
 
 impl Client {
+    fn new(skip_intro: bool) -> Result<Self> {
+        let mut args = vec!["--mute".into()];
+        if skip_intro {
+            args.push("--skip-intro".into());
+        }
+        let mut app = ClientApp::new(&Options::parse(args)?)?;
+        app.preferences = Box::<Preferences>::default();
+        assert!(app.audio.is_none());
+        Ok(Self {
+            app,
+            renderer: futures_lite::future::block_on(Renderer::new(None))?,
+            input: Input::default(),
+        })
+    }
+
     fn frame(&mut self, ms: u64) -> Result<()> {
         let now = Duration::from_millis(self.app.clock.elapsed_ms + ms);
         self.app.update(&self.input, now)?;
@@ -142,18 +157,78 @@ impl Client {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn splash_and_main_menu_controls() -> Result<()> {
+    use crate::generated::assets::menu::intro::INTRO_SPLASH;
+    let mut client = Client::new(false)?;
+    client.app.night = Some(false);
+    client.frame(3999)?;
+    assert_eq!(client.app.phase, AppPhase::Intro);
+    let splash = client.capture("intro")?;
+    assert!(splash.as_raw() == &client.app.texture(INTRO_SPLASH).0.rgba);
+    client.frame(1)?;
+    assert_eq!(client.app.phase, AppPhase::Menu);
+    let initial = client.capture("first-menu")?;
+    for frame in 0..12 {
+        client.input.mouse = ((25 * frame) as f32, (13 * frame) as f32);
+        client.frame(16)?;
+    }
+    let menu = client.capture("menu-12")?;
+    client.input.mouse = (358., 205.);
+    client.frame(16)?;
+    let hover = client.capture("radio-hover")?;
+    client.input.button(true);
+    client.frame(16)?;
+    let pressed = client.capture("radio-pressed")?;
+    client.input.mouse = (719., 330.);
+    client.frame(16)?;
+    let drag = client.capture("radio-drag")?;
+    client.input.button(false);
+    client.frame(16)?;
+    let released = client.capture("radio-released")?;
+    client.input.mouse = (332., 523.);
+    client.frame(16)?;
+    let button = client.capture("button-hover")?;
+    client.input.button(true);
+    client.frame(16)?;
+    let down = client.capture("button-pressed")?;
+    client.input.mouse = (723., 336.);
+    client.input.button(false);
+    client.frame(16)?;
+    assert!(!client.app.menus.active());
+    client.click(348, 129)?;
+    let join = client.capture("choose-connection")?;
+    let checkbox = |frame: &RgbaImage| frame.view(280, 190, 15, 15).to_image();
+    assert!(checkbox(&hover) != checkbox(&pressed));
+    assert!(checkbox(&pressed) == checkbox(&drag));
+    assert!(checkbox(&drag) != checkbox(&released));
+    assert!(button.view(270, 516, 82, 25).to_image() != down.view(270, 516, 82, 25).to_image());
+    assert!(initial.view(378, 520, 66, 15).to_image() == menu.view(378, 520, 66, 15).to_image());
+    assert!(join.view(280, 308, 15, 15).to_image() == menu.view(280, 308, 15, 15).to_image());
+    client.app = ClientApp::new(&Options::parse(["--mute".into()])?)?;
+    client.app.preferences = Box::<Preferences>::default();
+    client.input.mouse = (290., 529.);
+    client.input.button(true);
+    client.frame(20)?;
+    client.frame(20)?;
+    client.input.button(false);
+    client.frame(20)?;
+    assert_eq!(client.app.phase, AppPhase::Menu);
+    assert!(!client.app.menus.active());
+    client.input.button(true);
+    client.input.button(false);
+    client.frame(20)?;
+    client.frame(20)?;
+    assert_eq!(client.app.menus.lobby().unwrap().network, Network::Local);
+    client.capture("quick-click")?;
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     use KeyCode::*;
-    let options = Options::parse(["--mute".into(), "--skip-intro".into()])?;
-    let mut app = ClientApp::new(&options)?;
-    app.preferences = Box::<Preferences>::default();
-    assert!(app.audio.is_none());
-    assert_eq!(app.phase, AppPhase::Menu);
-    let mut client = Client {
-        app,
-        renderer: futures_lite::future::block_on(Renderer::new(None))?,
-        input: Input::default(),
-    };
+    let mut client = Client::new(true)?;
+    assert_eq!(client.app.phase, AppPhase::Menu);
     client.input.mouse = (150., 300.);
     client.frame(0)?;
     for _ in 0..58 {
@@ -314,7 +389,7 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     client.capture("host")?;
     client.key(Escape)?;
     client.click(291, 127)?;
-    client.click(291, 313)?;
+    client.click(291, 432)?;
     client.click(300, 526)?;
     let join = client.app.menus.lobby().unwrap();
     assert_eq!(join.network, Network::Internet);
