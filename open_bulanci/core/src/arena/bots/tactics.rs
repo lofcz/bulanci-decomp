@@ -77,6 +77,29 @@ fn shelter(frame: &Frame, actor: &Actor, enemy: Contact, style: Style) -> Option
     best
 }
 
+fn peek(frame: &Frame, actor: &Actor, point: Point, left: bool) -> Point {
+    let terrain = frame.terrain();
+    let v = point - actor.pos;
+    let turn = if left { -1 } else { 1 };
+    let mut fallback = actor.pos;
+    for sign in [turn, -turn] {
+        let step = sign * 2 * RADIUS;
+        let edge = terrain.walk(actor.pos, -v.y.signum() * step, v.x.signum() * step);
+        if at(edge, actor.pos, WAYPOINT)
+            || (frame.mode == Mode::BattleRoyale && !frame.objectives.zone.contains(edge))
+        {
+            continue;
+        }
+        if visible(frame, edge + EYES, point + EYES) {
+            return edge;
+        }
+        if fallback == actor.pos {
+            fallback = edge;
+        }
+    }
+    fallback
+}
+
 impl Mind {
     pub(super) fn watch(&self, frame: &Frame, actor: &Actor, style: Style) -> Point {
         if let Some((pos, _)) = self
@@ -109,6 +132,14 @@ impl Mind {
         }
         self.retreat = None;
         let Some(target) = target else {
+            if order.action == Action::Watch {
+                return actor.pos;
+            }
+            if order.action == Action::Peek {
+                if let Some((point, _)) = self.last_known {
+                    return peek(frame, actor, point, order.left);
+                }
+            }
             return goal;
         };
         if frame.tick >= self.cover_at && order.action == Action::Cover {

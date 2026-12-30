@@ -42,6 +42,9 @@ pub(super) enum Action {
     Cover,
     Hold,
     Flank,
+    Assist,
+    Watch,
+    Peek,
     Strafe,
 }
 
@@ -63,6 +66,7 @@ pub(super) struct Agent {
     seen: Option<u8>,
     health: i16,
     urgent: bool,
+    request: bool,
 }
 
 pub(super) fn explain(error: Error) -> anyhow::Error {
@@ -233,6 +237,7 @@ impl Program {
             seen: None,
             health: 0,
             urgent: false,
+            request: false,
         })
     }
 }
@@ -335,6 +340,8 @@ impl Agent {
         actor: &Actor,
         target: Option<Contact>,
         alert: bool,
+        request: bool,
+        last_seen: Option<u32>,
     ) -> Result<Order> {
         let enemy = target.map(|t| t.id);
         let urgent = tactics::urgent(frame, actor);
@@ -346,6 +353,7 @@ impl Agent {
             && loaded
             && self.health == actor.hp
             && self.urgent == urgent
+            && self.request == request
             && !staggered(frame, actor, LOOK_INTERVAL)
         {
             return Ok(self.order);
@@ -369,6 +377,8 @@ impl Agent {
         world.raw_set("squad", company)?;
         world.raw_set("stage", frame.objectives.zone.stage)?;
         world.raw_set("urgent", urgent)?;
+        world.raw_set("report", request)?;
+        world.raw_set("lastSeen", last_seen)?;
         world.raw_set("alert", alert)?;
         world.raw_set("airborne", actor.velocity.z != 0)?;
         world.raw_set("roll", self.style.roll(frame.tick / (HZ * 2), 100))?;
@@ -383,6 +393,9 @@ impl Agent {
             "cover" => Action::Cover,
             "strafe" => Action::Strafe,
             "flank" => Action::Flank,
+            "assist" => Action::Assist,
+            "watch" => Action::Watch,
+            "peek" => Action::Peek,
             _ => return Err(Error::runtime("invalid bot maneuver")),
         };
         let weapon = weapon(gun)?;
@@ -392,6 +405,7 @@ impl Agent {
         self.seen = enemy;
         self.health = actor.hp;
         self.urgent = urgent;
+        self.request = request;
         self.order = Order {
             weapon,
             action,

@@ -70,6 +70,7 @@ struct Mind {
     destination: Option<Point>,
     target: Option<Contact>,
     noise: Option<super::net::Sound>,
+    report: Option<radio::Report>,
     last_known: Option<(Point, u32)>,
     trigger_at: u32,
     burst: u8,
@@ -125,7 +126,11 @@ impl Squad {
         self.characters
             .resize_with(frame.players.len(), || Character {
                 name: String::new(),
-                skill: self.skill,
+                skill: if self.skill == 0 {
+                    frame.bot_skill
+                } else {
+                    self.skill
+                },
             });
     }
 
@@ -174,6 +179,7 @@ impl Squad {
         commands: &mut [Command],
     ) -> mlua::Result<()> {
         self.prepare(frame);
+        radio::share(frame, &mut self.minds);
         for ((actor, cmd), mind) in frame.players.iter().zip(commands).zip(&mut self.minds) {
             if !actor.bot || !actor.alive() || !matches!(frame.phase, Phase::Live | Phase::Warmup) {
                 if actor.bot {
@@ -433,20 +439,31 @@ impl Mind {
                 pursue.map_or_else(|| self.roam(frame, actor, style), |pair| pair.0)
             }
         };
+        let report = self.call(frame, actor);
         let order = self.agent.as_mut().unwrap().plan(
             frame,
             actor,
             target,
             self.alert_until > frame.tick,
+            report.is_some(),
+            self.last_known
+                .map(|(_, seen)| frame.tick.saturating_sub(seen)),
         )?;
         let weapon = order.weapon;
-        let response = self.respond(frame, actor, style);
+        let response = self
+            .respond(frame, actor, style)
+            .or_else(|| report.and_then(|call| self.support(frame, actor, call, order)));
         let destination = if let Some(radio::Response::Rally(point)) = response {
             point
         } else {
             self.tactical_goal(frame, actor, style, target, order, goal)
         };
-        if !at(actor.pos, destination, WAYPOINT) {
+        if order.action == program::Action::Peek && response.is_none() {
+            let v = destination - actor.pos;
+            cmd.mx = v.x.signum() as i8;
+            cmd.my = v.y.signum() as i8;
+            cmd.walk = true;
+        } else if !at(actor.pos, destination, WAYPOINT) {
             self.navigate(frame, actor, destination, &mut cmd);
         } else {
             cmd.aim = self
@@ -477,6 +494,13 @@ impl Mind {
         }
         if target.is_none() {
             self.listen(frame, actor, style, &mut cmd);
+            if matches!(order.action, program::Action::Peek | program::Action::Watch) {
+                if let Some((point, _)) = self.last_known {
+                    cmd.walk = true;
+                    cmd.dash = false;
+                    cmd.aim = point + EYES;
+                }
+            }
             if let Some(radio::Response::Watch(point)) = response {
                 cmd.aim = point;
                 cmd.dash = false;

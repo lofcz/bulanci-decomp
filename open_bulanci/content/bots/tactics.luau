@@ -28,10 +28,34 @@ local function maneuver(bot, world, gun)
     return "advance"
 end
 
+local function reset(bot, world, memory)
+    memory.enemy = nil
+    if world.urgent then
+        return nil, "advance"
+    end
+    if world.lastSeen and world.lastSeen < hz and bot.patience >= 40 then
+        local pause = math.floor(bot.patience * hz / 200)
+        if world.lastSeen < pause then
+            return nil, "watch"
+        end
+        return nil, "peek", memory.left
+    end
+    if world.report then
+        local covering = bot.patience >= 80 and world.holding == weapon.Sniper
+        if covering or world.health < 40 then
+            return nil, "watch"
+        end
+        if world.roll < bot.teamwork then
+            return nil, "assist", world.id % 2 == 0
+        end
+        return nil, "watch"
+    end
+    return nil, "advance"
+end
+
 return function(bot, world, memory, chooseWeapon)
     if world.distance < 0 then
-        memory.enemy = nil
-        return nil, "advance"
+        return reset(bot, world, memory)
     end
     local gun = commit(bot, world) and chooseWeapon(bot, world) or nil
     local action = maneuver(bot, world, gun)
