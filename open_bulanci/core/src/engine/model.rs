@@ -239,12 +239,15 @@ pub struct Death {
     pub collision_end_frame: u8,
 }
 
+pub type SceneOrder = (u8, i32, i64);
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ScriptObstacle {
     pub id: u32,
     pub slot: u8,
     pub bounds: MapObstacle,
     pub fire_through: bool,
+    pub order: SceneOrder,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]

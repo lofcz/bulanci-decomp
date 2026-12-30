@@ -138,11 +138,7 @@ impl EngineSimulation {
     }
 
     fn impact(&mut self, shot: Bullet, sweep: MapObstacle) -> bool {
-        let hit = self
-            .colliders(true)
-            .find(|(_, r)| r.overlaps(sweep))
-            .map(|(slot, _)| slot);
-        let Some(victim) = hit else {
+        let Some((victim, _)) = self.first_collision(sweep, None, true) else {
             return false;
         };
         if shot.kind == ShotKind::Rocket {
@@ -311,17 +307,18 @@ impl EngineSimulation {
     fn apply_blast<E>(&mut self, e: Explosion, hits: &mut HitDispatch<'_, E>) -> Result<(), E> {
         let area = e.bounds().expand(60);
         let mut candidates = self
-            .colliders(true)
-            .filter(|(_, r)| area.overlaps(*r))
-            .map(|(slot, _)| slot)
+            .scene_colliders(true)
+            .filter(|(_, r, _)| area.overlaps(*r))
+            .map(|(slot, _, order)| (slot, order))
             .collect::<Vec<_>>();
         if candidates.is_empty() {
             return Ok(());
         }
+        candidates.sort_by_key(|&(_, order)| order);
         let center = Position::new((area.x1 + area.x2 - 4) / 2, (area.y1 + area.y2 - 4) / 2);
         let mut probe = |pos: Position, flags: u8| -> Result<bool, E> {
             let rect = pos.rect(4, 4);
-            let Some(index) = candidates.iter().rposition(|&slot| {
+            let Some(index) = candidates.iter().rposition(|&(slot, _)| {
                 if slot == NO_OWNER {
                     return false;
                 }
@@ -335,7 +332,7 @@ impl EngineSimulation {
             }) else {
                 return Ok(false);
             };
-            let slot = candidates[index];
+            let (slot, _) = candidates[index];
             for attempt in 1..=4 {
                 self.hit(slot, e.owner_id, flags);
                 if !hits.dispatch(self)? {

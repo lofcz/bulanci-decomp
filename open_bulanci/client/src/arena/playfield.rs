@@ -3,7 +3,7 @@ use crate::font::BitmapFontProvider;
 use crate::gfx::{Canvas, Color, Rect, Texture};
 use bulanci_core::engine::{ARENA_HEIGHT, ARENA_WIDTH, PLAYER_HEIGHT, PLAYER_WIDTH};
 use bulanci_core::levels::{LevelState, LevelView};
-use bulanci_core::{Player, Position, WorldState, LEFT, RIGHT, UP};
+use bulanci_core::{Player, Position, SceneOrder, WorldState, LEFT, RIGHT, UP};
 
 const PREFACE_OFF: u32 = 0x10022;
 const PREFACE_READY: u32 = 0x10023;
@@ -56,7 +56,7 @@ impl Playfield<'_> {
         texture: &Texture,
         pos: Position,
         rows: std::ops::Range<i32>,
-        (layer, depth, depth_order): (u8, i32, i64),
+        (layer, depth, depth_order): SceneOrder,
         opacity: u8,
     ) {
         let x = pos.x;
@@ -107,12 +107,11 @@ impl Playfield<'_> {
             ..Default::default()
         };
         if let Some(texture) = self.assets.variant(level, id, view.frame, options) {
-            let depth = if view.layer == 1 { view.depth() } else { 0 };
             self.strip(
                 &texture,
                 Position::new(view.x, view.y),
                 0..texture.height() as i32,
-                (view.layer, depth, view.depth_order),
+                view.scene_order(),
                 view.opacity.unwrap_or(u8::MAX),
             );
         }
@@ -309,15 +308,10 @@ fn playfield<'a>(
             let dy = (texture.height() as i32 - PLAYER_HEIGHT) / 2;
             let source = teleport.source.offset(-dx, -dy);
             let destination = teleport.destination.offset(-dx, -dy);
-            let order = teleport.depth_order;
-            let moved_order = if destination.y > 0 { -order } else { order };
-            for (origin, depth_order) in [(source, order), (destination, moved_order)] {
-                scene.image(
-                    &texture,
-                    origin,
-                    origin.y + texture.height() as i32 - 11,
-                    depth_order,
-                );
+            for (origin, is_destination) in [(source, false), (destination, true)] {
+                let (depth, order) =
+                    teleport.draw_order(origin.y, texture.height() as i32, is_destination);
+                scene.image(&texture, origin, depth, order);
             }
         }
     }

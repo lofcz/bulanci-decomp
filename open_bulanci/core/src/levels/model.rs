@@ -121,6 +121,11 @@ impl LevelView {
             .saturating_add(self.depth_offset)
     }
 
+    pub fn scene_order(&self) -> crate::SceneOrder {
+        let depth = if self.layer == 1 { self.depth() } else { 0 };
+        (self.layer, depth, self.depth_order)
+    }
+
     pub fn world_collision(&self) -> Option<MapObstacle> {
         let local = self.collision.as_ref()?;
         (self.is_visible() && self.active).then(|| MapObstacle {

@@ -284,6 +284,27 @@ fn a_shot_straddling_two_players_hits_the_first_at_draw_depth() {
 }
 
 #[test]
+fn death_and_destination_colliders_can_intercept_a_shot_before_a_live_player() {
+    for (y, shielded) in [(190, true), (200, false), (210, false)] {
+        let mut sim = arena();
+        sim.add_player(1, 1, 300, 200);
+        sim.add_player(2, 2, 351, y);
+        assert!(sim.hit(2, 0, RIGHT));
+        sim.spawn_shot(325, 210, RIGHT, 0, 1);
+        assert!(sim.state.bullets.is_empty());
+        assert_eq!(sim.player(1).unwrap().is_alive, shielded, "death at {y}");
+    }
+    for (y, shielded) in [(192, true), (193, true), (194, false)] {
+        let mut sim = arena();
+        sim.add_player(1, 1, 300, 200);
+        assert!(sim.teleport(0, 326, y, false));
+        sim.spawn_shot(325, 210, RIGHT, 0, 1);
+        assert!(sim.state.bullets.is_empty());
+        assert_eq!(sim.player(1).unwrap().is_alive, shielded, "portal at {y}");
+    }
+}
+
+#[test]
 fn a_thin_script_wall_stops_a_swept_shot_unless_marked_fire_through() {
     for fire_through in [false, true] {
         let mut s = arena();

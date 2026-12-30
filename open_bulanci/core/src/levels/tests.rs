@@ -367,6 +367,165 @@ fn snapshots_distinguish_source_opacity_from_a_script_override() -> Result<()> {
 }
 
 #[test]
+fn shared_shot_and_blast_targets_use_opposite_ends_of_the_scene_order() -> Result<()> {
+    let script = r#"
+        function Cover(layer, depth, transparent)
+            engine.set_insert_mode(layer)
+            local cover = engine.create_obstacle(175, 94, 226, 131)
+            engine.set_order_axis(cover, depth)
+            engine.enable_fire_through(cover, transparent)
+            engine.bind_to_slot(engine.insert_view(cover), 20)
+        end
+    "#;
+    for (layer, depth, transparent, first, last) in [
+        (0, 200, 0, 20, 1),
+        (1, 130, 0, 20, 1),
+        (1, 131, 0, 1, 20),
+        (1, 132, 0, 1, 20),
+        (2, 0, 0, 1, 20),
+        (0, 0, 1, 1, 1),
+        (2, 0, 1, 1, 1),
+    ] {
+        let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+        let mut sim = EngineSimulation::new();
+        sim.add_player(0, 0, 50, 100);
+        sim.add_player(1, 1, 200, 100);
+        runtime.call(&mut state, &mut sim, "Cover", &[layer, depth, transparent])?;
+        let mut blast: EngineSimulation = postcard::from_bytes(&postcard::to_allocvec(&sim)?)?;
+        let victim = |sim: &EngineSimulation| {
+            sim.state.events.iter().find_map(|event| match event {
+                GameEvent::Hit { victim, .. } => Some(*victim),
+                _ => None,
+            })
+        };
+        for x in [150, 180] {
+            let mut shot = sim.clone();
+            shot.spawn_shot(x, 94, crate::RIGHT, 0, 1);
+            if x == 150 {
+                shot.tick_with_elapsed(&[], 50);
+            }
+            assert!(shot.state.bullets.is_empty());
+            assert_eq!(
+                victim(&shot),
+                Some(first),
+                "shot at {x}, layer {layer}, depth {depth}"
+            );
+            assert_eq!(shot.player(1).unwrap().is_alive, first == 20);
+        }
+        blast.explode(blast.player(1).unwrap().hitbox(), 0);
+        blast.tick_with_elapsed(&[], 142);
+        assert_eq!(
+            victim(&blast),
+            Some(last),
+            "blast on layer {layer}, depth {depth}"
+        );
+        assert_eq!(blast.player(1).unwrap().is_alive, last == 20);
+    }
+    Ok(())
+}
+
+#[test]
+fn moving_cover_joins_equal_depth_on_the_side_it_approached_from() -> Result<()> {
+    let script = r#"
+        function Cover()
+            engine.set_insert_mode(1)
+            local wall = engine.create_obstacle(175, 94, 226, 131)
+            engine.set_order_axis(wall, 131)
+            engine.bind_to_slot(engine.insert_view(wall), 20)
+        end
+        function Move(y)
+            local wall = engine.get_slot(20)
+            engine.set_position(wall, 0, y)
+            engine.set_position(wall, 0, 0)
+            engine.hide_view(wall)
+            engine.show_view(wall)
+        end
+    "#;
+    let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    runtime.call(&mut state, &mut sim, "Cover", &[])?;
+    sim.add_player(1, 1, 200, 100);
+    for y in [0, 1, -1] {
+        runtime.call(&mut state, &mut sim, "Move", &[y])?;
+        let mut shot = sim.clone();
+        shot.spawn_shot(180, 95, crate::RIGHT, 0, 1);
+        assert_eq!(shot.player(1).unwrap().is_alive, y <= 0);
+    }
+    Ok(())
+}
+
+#[test]
+fn player_insertion_after_cover_preserves_equal_depth_across_rounds() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            engine.set_insert_mode(1)
+            local cover = engine.create_obstacle(175, 25, 226, 62)
+            engine.set_order_axis(cover, 62)
+            engine.bind_to_slot(engine.insert_view(cover), 20)
+            engine.set_active(cover, 0)
+            engine.insert_bulanci()
+            engine.set_active(cover, 1)
+            local second = engine.create_obstacle(175, 25, 226, 62)
+            engine.set_order_axis(second, 62)
+            engine.bind_to_slot(engine.insert_view(second), 21)
+        end
+        function Uncover()
+            engine.hide_view(engine.get_slot(20))
+        end
+    "#;
+    let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 0, 0);
+    sim.pending_spawn_points.push(crate::Position::new(200, 31));
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    let player = sim.player(0).unwrap();
+    assert_eq!(player.hitbox().y2, state.views[0].depth());
+    assert!(player.depth_order > state.views[0].depth_order);
+    let covered = |mut sim: EngineSimulation| {
+        sim.spawn_shot(180, 30, crate::RIGHT, 1, 1);
+        assert!(sim.state.bullets.is_empty());
+        sim.player(0).unwrap().is_alive
+    };
+    assert!(covered(sim.clone()));
+    runtime.call(&mut state, &mut sim, "Uncover", &[])?;
+    assert!(!covered(sim.clone()));
+    sim.start_round(crate::RoundRules::default(), 0);
+    sim.validate().unwrap();
+    assert!(covered(sim));
+    Ok(())
+}
+
+#[test]
+fn foreground_cover_and_an_actor_at_a_corner_clip_movement_in_scene_order() -> Result<()> {
+    let script = r#"
+        function Cover(layer)
+            engine.set_insert_mode(layer)
+            local wall = engine.create_obstacle(130, 224, 181, 261)
+            engine.enable_fire_through(wall, 1)
+            engine.insert_view(wall)
+        end
+    "#;
+    for (layer, x) in [(0, 104), (2, 106)] {
+        let (runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+        let mut sim = EngineSimulation::new();
+        runtime.call(&mut state, &mut sim, "Cover", &[layer])?;
+        sim.add_player(0, 0, 157, 170);
+        sim.add_player(1, 1, 100, 200);
+        let inputs = [
+            None,
+            Some(FrameInputs {
+                right: true,
+                ..Default::default()
+            }),
+        ];
+        sim.tick(&inputs);
+        sim.tick_with_elapsed(&inputs, 48);
+        assert_eq!(sim.player(1).unwrap().pos.x, x);
+    }
+    Ok(())
+}
+
+#[test]
 fn view_order_tracks_insertion_reinsertion_and_movement_through_equal_depth() -> Result<()> {
     let script = r#"
         function Initialize(layer)

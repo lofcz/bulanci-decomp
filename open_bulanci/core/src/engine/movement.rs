@@ -1,57 +1,89 @@
-use super::{ActorMessage, EngineSimulation, MAX_ACTORS, PLAYER_SPEED};
+use super::{ActorMessage, EngineSimulation, PLAYER_SPEED};
 use crate::{
-    FrameInputs, GameEvent, MapObstacle, Player, Position, Teleport, DOWN, LEFT, NO_OWNER, RIGHT,
-    UP,
+    FrameInputs, GameEvent, MapObstacle, Player, Position, SceneOrder, Teleport, DOWN, LEFT,
+    NO_OWNER, RIGHT, UP,
 };
 
 const PORTAL_WIDTH: i32 = 78;
 const PORTAL_HEIGHT: i32 = 61;
 
+impl Teleport {
+    pub fn draw_order(&self, top: i32, height: i32, destination: bool) -> (i32, i64) {
+        const DEPTH_OFFSET: i32 = -11;
+        let order = if destination && top > 0 {
+            -self.depth_order
+        } else {
+            self.depth_order
+        };
+        (top + height + DEPTH_OFFSET, order)
+    }
+}
+
 impl EngineSimulation {
-    fn players_by_depth(&self) -> impl Iterator<Item = &Player> {
-        let players = &self.state.players;
-        let mut order: [usize; MAX_ACTORS] = std::array::from_fn(|i| i);
-        order[..players.len()].sort_unstable_by_key(|&i| {
-            let p = &players[i];
-            (p.hitbox_with(self.tunables).y2, p.depth_order, p.id)
+    pub(super) fn scene_colliders(
+        &self,
+        shots: bool,
+    ) -> impl Iterator<Item = (u8, MapObstacle, SceneOrder)> + '_ {
+        let t = self.tunables;
+        let walls = self
+            .state
+            .obstacles
+            .iter()
+            .map(|&r| (NO_OWNER, r, (0, 0, 0)));
+        let views = self
+            .state
+            .script_obstacles
+            .iter()
+            .filter(move |o| !shots || !o.fire_through)
+            .map(|o| (o.slot, o.bounds, o.order));
+        let players = self
+            .state
+            .players
+            .iter()
+            .filter(|p| p.is_alive)
+            .map(move |p| {
+                let bounds = p.hitbox_with(t);
+                (p.id, bounds, (1, bounds.y2, p.depth_order))
+            });
+        let deaths = self.state.deaths.iter().filter_map(|d| {
+            let bounds = d.collision?;
+            Some((NO_OWNER, bounds, (1, bounds.y2, d.depth_order)))
         });
-        order
-            .into_iter()
-            .take(players.len())
-            .map(move |i| &players[i])
+        let portals = self
+            .state
+            .teleports
+            .iter()
+            .filter(|p| p.frame < 3)
+            .map(move |p| {
+                let bounds = p.destination.rect(t.player_w, t.player_h);
+                let top = bounds.y1 - (PORTAL_HEIGHT - t.player_h) / 2;
+                let (depth, order) = p.draw_order(top, PORTAL_HEIGHT, true);
+                (NO_OWNER, bounds, (1, depth, order))
+            });
+        walls
+            .chain(views)
+            .chain(players)
+            .chain(deaths)
+            .chain(portals)
     }
 
     pub(super) fn colliders(&self, shots: bool) -> impl Iterator<Item = (u8, MapObstacle)> + '_ {
-        let t = self.tunables;
-        self.state
-            .obstacles
-            .iter()
-            .map(|&r| (NO_OWNER, r))
-            .chain(
-                self.state
-                    .script_obstacles
-                    .iter()
-                    .filter(move |o| !shots || !o.fire_through)
-                    .map(|o| (o.slot, o.bounds)),
-            )
-            .chain(
-                self.players_by_depth()
-                    .filter(|p| p.is_alive)
-                    .map(move |p| (p.id, p.hitbox_with(t))),
-            )
-            .chain(
-                self.state
-                    .deaths
-                    .iter()
-                    .filter_map(|d| d.collision.map(|r| (NO_OWNER, r))),
-            )
-            .chain(
-                self.state
-                    .teleports
-                    .iter()
-                    .filter(|p| p.frame < 3)
-                    .map(move |p| (NO_OWNER, p.destination.rect(t.player_w, t.player_h))),
-            )
+        self.scene_colliders(shots)
+            .map(|(slot, bounds, _)| (slot, bounds))
+    }
+
+    pub(super) fn first_collision(
+        &self,
+        proposed: MapObstacle,
+        previous: Option<MapObstacle>,
+        shots: bool,
+    ) -> Option<(u8, MapObstacle)> {
+        self.scene_colliders(shots)
+            .filter(|(_, bounds, _)| {
+                proposed.overlaps(*bounds) && previous.is_none_or(|old| !old.overlaps(*bounds))
+            })
+            .min_by_key(|&(_, _, order)| order)
+            .map(|(slot, bounds, _)| (slot, bounds))
     }
 
     pub(super) fn safe_position(&mut self, w: i32, h: i32) -> Option<Position> {
@@ -368,8 +400,7 @@ impl EngineSimulation {
         let prev = p.hitbox_with(t);
         let proposed = prev.origin().offset(dx, dy).rect(t.player_w, t.player_h);
         let wall = self
-            .colliders(false)
-            .find(|(_, r)| proposed.overlaps(*r) && !prev.overlaps(*r))
+            .first_collision(proposed, Some(prev), false)
             .map(|(_, r)| r);
         let unclamped = (dx, dy);
         match dir {

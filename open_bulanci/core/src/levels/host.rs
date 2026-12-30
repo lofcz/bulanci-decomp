@@ -29,7 +29,7 @@ pub(super) fn view_asset(source: &LevelSource, id: u32, kind: ViewKind) -> Resul
 }
 
 fn update_depth_order(sim: &mut EngineSimulation, view: &mut LevelView, previous: i32) {
-    if view.inserted && view.layer == 1 && view.resource().is_some() {
+    if view.inserted && view.layer == 1 && view.kind != ViewKind::Mine {
         view.depth_order = sim.moved_depth_order(view.depth_order, previous, view.depth());
     }
 }
@@ -56,11 +56,12 @@ impl<'a> Host<'a> {
     fn sync_obstacle(&mut self, index: usize) {
         let view = &self.state.views[index];
         if view.collision.is_some() {
-            self.sim.set_script_obstacle(
+            self.sim.set_ordered_obstacle(
                 view.id,
                 view.slot,
                 view.world_collision(),
                 view.fire_through,
+                view.scene_order(),
             );
         }
     }
@@ -376,9 +377,9 @@ impl<'a> Host<'a> {
                     "insert_view" => {
                         view.layer = data.layer;
                         view.inserted = true;
-                        if view.resource().is_some() {
+                        if view.kind != ViewKind::Mine {
                             view.depth_order = self.sim.next_depth_order();
-                        } else if view.kind == ViewKind::Mine && view.depth_order == 0 {
+                        } else if view.depth_order == 0 {
                             self.sim.place_mine(view.x, view.y);
                             view.depth_order = self.sim.state.mines.last().unwrap().depth_order;
                         }

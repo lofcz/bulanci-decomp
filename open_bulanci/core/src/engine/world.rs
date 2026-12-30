@@ -1,6 +1,6 @@
 use super::{EngineSimulation, SimTunables, MAX_ACTORS};
 use crate::{
-    Bonus, GameEvent, MapObstacle, Player, Position, RoundMode, RoundRules, RoundState,
+    Bonus, GameEvent, MapObstacle, Player, Position, RoundMode, RoundRules, RoundState, SceneOrder,
     ScriptObstacle, Timer, Weapon, WeaponMode, WorldState, RIGHT,
 };
 
@@ -182,6 +182,17 @@ impl EngineSimulation {
         bounds: Option<MapObstacle>,
         fire_through: bool,
     ) {
+        self.set_ordered_obstacle(id, slot, bounds, fire_through, (0, 0, 0));
+    }
+
+    pub(crate) fn set_ordered_obstacle(
+        &mut self,
+        id: u32,
+        slot: u8,
+        bounds: Option<MapObstacle>,
+        fire_through: bool,
+        order: SceneOrder,
+    ) {
         let objects = &mut self.state.script_obstacles;
         if let Some(bounds) = bounds {
             let item = ScriptObstacle {
@@ -189,6 +200,7 @@ impl EngineSimulation {
                 slot,
                 bounds,
                 fire_through,
+                order,
             };
             if let Some(prev) = objects.iter_mut().find(|o| o.id == id) {
                 *prev = item;
@@ -250,6 +262,8 @@ impl EngineSimulation {
             .collect::<Vec<_>>();
         for id in participants {
             self.timers.register_player(id);
+            let order = self.next_depth_order();
+            self.player_mut(id).unwrap().depth_order = order;
             if id >= 125 {
                 let color = self.rand_range(0, 7) as u8;
                 if let Some(p) = self.player_mut(id) {
@@ -312,6 +326,12 @@ impl EngineSimulation {
     pub fn start_round(&mut self, rules: RoundRules, seed: u32) {
         self.clear_round_runtime();
         let old = std::mem::take(&mut self.state);
+        self.depth_sequence = old
+            .script_obstacles
+            .iter()
+            .map(|o| o.order.2.saturating_abs())
+            .max()
+            .unwrap_or_default();
         let rules = RoundRules {
             limit: rules.limit.max(1),
             ..rules
@@ -506,10 +526,13 @@ impl EngineSimulation {
             || world.bullets.len() > 8192
             || world.mines.len() > 8192
             || world.obstacles.iter().any(|r| !valid_rect(r))
-            || world
-                .script_obstacles
-                .iter()
-                .any(|o| !valid_rect(&o.bounds))
+            || world.script_obstacles.iter().any(|o| {
+                let (layer, depth, order) = o.order;
+                !valid_rect(&o.bounds)
+                    || layer > 2
+                    || (layer != 1 && depth != 0)
+                    || order.unsigned_abs() > self.depth_sequence as u64
+            })
         {
             return Err("invalid world limits".into());
         }
