@@ -185,6 +185,7 @@ impl EngineSimulation {
         }
         self.state.deaths.retain(|d| d.player_id != id);
         if id >= 125 {
+            self.timers.replace_weapon(id);
             p.weapon = weapon;
             p.ammo = Weapon::MAX_AMMO;
             p.firing_since_ms = None;

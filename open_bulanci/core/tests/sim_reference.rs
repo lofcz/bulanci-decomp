@@ -12,6 +12,7 @@ struct Training {
     sim: EngineSimulation,
     runtime: LevelRuntime,
     level: LevelState,
+    interval_ms: u32,
 }
 
 impl Training {
@@ -20,15 +21,20 @@ impl Training {
     }
 
     fn load(map: u32, intro_ms: u32) -> Result<Self> {
+        Self::recording(map, 7240, intro_ms, 20)
+    }
+
+    fn recording(map: u32, seed: u32, intro_ms: u32, interval_ms: u32) -> Result<Self> {
         let mut sim = EngineSimulation::new();
         sim.add_player(0, 0, 124, 235);
-        sim.start_round(RoundRules::training(), 7240);
-        let (runtime, level) = LevelRuntime::load(map, 7240, &mut sim)?;
+        sim.start_round(RoundRules::training(), seed);
+        let (runtime, level) = LevelRuntime::load(map, seed, &mut sim)?;
         sim.advance_level_intro(intro_ms);
         Ok(Self {
             sim,
             runtime,
             level,
+            interval_ms,
         })
     }
 
@@ -43,8 +49,12 @@ impl Training {
             shoot: held && action == FIRE,
             ..Default::default()
         };
-        self.runtime
-            .step(&mut self.level, &mut self.sim, &[Some(input)], 20)?;
+        self.runtime.step(
+            &mut self.level,
+            &mut self.sim,
+            &[Some(input)],
+            self.interval_ms,
+        )?;
         Ok(())
     }
 }
@@ -96,6 +106,41 @@ fn bedtime_story_orders_impacts_respawns_and_simultaneous_animation_markers() ->
     }
     assert_eq!(game.sim.state.rng_state, 0x44c45453);
     assert_eq!(game.sim.player(0).unwrap().pos, Position::new(51, 287));
+    for poll in 7451..7500 {
+        game.poll(poll, TRAINING_INPUT)?;
+    }
+    let player = game.sim.player(0).unwrap();
+    assert!(game.sim.state.round.finished);
+    assert_eq!((player.kills, player.deaths, player.score), (3, 10, -7));
+    Ok(())
+}
+
+#[test]
+fn with_the_rabbit_present_the_last_bot_timer_precedes_the_bird_marker() -> Result<()> {
+    let mut game = Training::recording(65856, 6766, 7038, 17)?;
+    for tick in 1..=7606 {
+        game.poll(tick - 1, TRAINING_INPUT)?;
+        let bot = game.sim.player(127).unwrap();
+        match tick {
+            75 => {
+                assert_eq!(bot.facing_dir, UP);
+                assert_eq!(bot.bot.fire_ms, Some(1775));
+            }
+            7416 => {
+                assert!(game
+                    .sim
+                    .state
+                    .events
+                    .contains(&GameEvent::Teleport { player: 127 }));
+                assert_eq!(bot.bot.teleport_ms, 139072);
+                let bird = game.level.view_at_slot(4).unwrap();
+                assert_eq!((bird.track, bird.frame), (2, 0));
+            }
+            7429 => assert_eq!(bot.pos, Position::new(545, 106)),
+            _ => {}
+        }
+    }
+    assert_eq!(game.sim.state.rng_state, 0xad5eb673);
     Ok(())
 }
 
@@ -121,6 +166,12 @@ fn steel_works_retains_the_teleport_pose_when_a_blast_hits() -> Result<()> {
     }
     assert_eq!(game.sim.state.rng_state, 0x4612ef88);
     assert_eq!(game.sim.player(0).unwrap().pos, Position::new(553, 6));
+    for poll in 7451..7500 {
+        game.poll(poll, &actions)?;
+    }
+    let player = game.sim.player(0).unwrap();
+    assert!(game.sim.state.round.finished);
+    assert_eq!((player.kills, player.deaths, player.score), (1, 4, -3));
     Ok(())
 }
 

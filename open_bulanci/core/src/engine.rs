@@ -1,5 +1,6 @@
 use crate::{FrameInputs, GameEvent, Position, WorldState};
 use serde::{Deserialize, Serialize};
+use timers::ActorTimer;
 
 mod bots;
 mod damage;
@@ -8,6 +9,7 @@ mod items;
 pub mod model;
 mod movement;
 mod projectiles;
+mod timers;
 mod weapons;
 mod world;
 
@@ -65,6 +67,7 @@ pub struct EngineSimulation {
     preparing_level: bool,
     clock_ms: u64,
     depth_sequence: i64,
+    timers: timers::TimerOrder,
     posted: Vec<(u8, ActorMessage)>,
     bonus_keys: [BonusKeys; 4],
 }
@@ -161,8 +164,18 @@ impl EngineSimulation {
             next_event: 0,
             callback: &mut callback,
         };
-        for index in 0..self.state.players.len() {
-            self.advance_weapon(index);
+        for slot in (0..self.timers.before_level.len()).rev() {
+            let Some(&timer) = self.timers.before_level.get(slot) else {
+                continue;
+            };
+            let Some(index) = self.player_index(timer.player_id()) else {
+                continue;
+            };
+            match timer {
+                ActorTimer::Actions(_) => self.advance_bot(index),
+                ActorTimer::Movement(_) => self.advance_walk(index),
+                ActorTimer::Weapon(_) => self.advance_weapon(index),
+            }
             hits.dispatch(self)?;
         }
         (hits.callback)(self, LevelEvent::Animate)?;
@@ -171,17 +184,24 @@ impl EngineSimulation {
         self.update_items();
         self.advance_bullets(&mut hits)?;
         for index in 0..self.state.players.len() {
-            self.advance_walk(index);
-            let player = &self.state.players[index];
-            if player.is_bot() {
-                self.advance_bot(index);
+            let id = self.state.players[index].id;
+            if !self.timers.before_level.contains(&ActorTimer::Movement(id)) {
+                self.advance_walk(index);
+            }
+            if self.state.players[index].is_bot() {
+                if !self.timers.before_level.contains(&ActorTimer::Actions(id)) {
+                    self.advance_bot(index);
+                }
             } else {
                 let input = inputs
-                    .get(player.id as usize)
+                    .get(id as usize)
                     .copied()
                     .flatten()
                     .unwrap_or_default();
                 self.controls(index, input);
+            }
+            if !self.timers.before_level.contains(&ActorTimer::Weapon(id)) {
+                self.advance_weapon(index);
             }
             hits.dispatch(self)?;
         }

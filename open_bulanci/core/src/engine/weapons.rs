@@ -20,6 +20,7 @@ impl EngineSimulation {
         if p.is_roaming() {
             return;
         }
+        self.timers.replace_weapon(p.id);
         p.weapon = weapon;
         p.weapon_frame = 0;
         p.firing_since_ms = None;

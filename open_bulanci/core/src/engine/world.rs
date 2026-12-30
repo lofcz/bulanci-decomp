@@ -36,6 +36,7 @@ impl EngineSimulation {
     }
 
     pub fn reset(&mut self) {
+        self.timers = Default::default();
         self.bonus_keys = Default::default();
         self.depth_sequence = 0;
         self.posted.clear();
@@ -113,6 +114,9 @@ impl EngineSimulation {
         }
         self.state.players.push(p);
         self.state.players.sort_by_key(|p| p.id);
+        if self.preparing_level && (32..40).contains(&id) {
+            self.timers.register_player(id);
+        }
         if !self.preparing_level {
             self.arm_bot_timers(id);
         }
@@ -120,6 +124,7 @@ impl EngineSimulation {
     }
 
     pub fn remove_player(&mut self, id: u8) {
+        self.timers.remove_player(id);
         if let Some(keys) = self.bonus_keys.get_mut(id as usize) {
             *keys = Default::default();
         }
@@ -200,6 +205,7 @@ impl EngineSimulation {
 
     pub fn begin_level_setup(&mut self, level_id: u32, seed: u32) {
         self.set_seed(seed);
+        self.timers = Default::default();
         self.preparing_level = true;
         self.state.level_id = level_id;
         self.state.script_obstacles.clear();
@@ -218,6 +224,7 @@ impl EngineSimulation {
             })
             .collect::<Vec<_>>();
         for id in participants {
+            self.timers.register_player(id);
             if id >= 125 {
                 let color = self.rand_range(0, 7) as u8;
                 if let Some(p) = self.player_mut(id) {
@@ -278,6 +285,7 @@ impl EngineSimulation {
     }
 
     pub fn start_round(&mut self, rules: RoundRules, seed: u32) {
+        self.timers = Default::default();
         self.bonus_keys = Default::default();
         self.depth_sequence = 0;
         self.posted.clear();

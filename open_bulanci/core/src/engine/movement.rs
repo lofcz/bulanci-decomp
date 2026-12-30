@@ -117,6 +117,14 @@ impl EngineSimulation {
         self.state.players[index].pos = pos;
     }
 
+    fn refresh_movement_zones(&mut self, index: usize) {
+        if self.state.players[index].is_bot() {
+            self.refresh_aim_zones(index, [LEFT, RIGHT, UP, DOWN]);
+        } else {
+            self.retest_bot_targets();
+        }
+    }
+
     pub fn place_player(&mut self, id: u8) -> bool {
         let Some(index) = self.player_index(id) else {
             return false;
@@ -225,6 +233,7 @@ impl EngineSimulation {
                 if let Some(index) = self.player_index(point.player_id) {
                     self.move_player_to(index, pos);
                     self.collect_items(index);
+                    self.refresh_movement_zones(index);
                 }
             }
             self.state.teleports[i].frame = frame;
@@ -347,6 +356,7 @@ impl EngineSimulation {
         let blocked = p.is_roaming() && (dx, dy) != unclamped;
         if p.bounds() != before {
             self.collect_items(index);
+            self.refresh_movement_zones(index);
         }
         if blocked {
             self.posted
