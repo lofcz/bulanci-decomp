@@ -1,4 +1,7 @@
 use super::movie::MovieView;
+use super::render::{Painter, STATIC_TEXT};
+use super::Menus;
+use crate::gfx::Color;
 use mlua::{AnyUserData, Function, Lua, Result, UserData};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -84,4 +87,47 @@ pub(super) fn load() -> Result<Vec<Vec<Item>>> {
         pages.push(children.take());
     }
     Ok(pages)
+}
+
+impl Menus {
+    pub(super) fn paint_history(&self, p: &mut Painter) {
+        let index = self.settings.history_page;
+        for item in &self.history[index] {
+            match item {
+                Item::Text {
+                    x,
+                    y,
+                    text,
+                    spacing,
+                    font,
+                    color,
+                } => {
+                    let size = if *font == 0x100ae { 16 } else { 14 };
+                    let face = p.fonts.pick(size);
+                    let color = color.map_or(STATIC_TEXT, |value| {
+                        let [_, r, g, b] = value.to_be_bytes();
+                        Color::new(r, g, b, STATIC_TEXT.a)
+                    });
+                    for (line, text) in text.lines().enumerate() {
+                        face.draw_cell_top(
+                            p.canvas,
+                            text,
+                            *x as f32,
+                            (y + line as i32 * face.line_height as i32) as f32,
+                            color,
+                            *spacing,
+                        );
+                    }
+                }
+                Item::Movie(view) => {
+                    if let Some(texture) = p
+                        .retail
+                        .and_then(|assets| view.image(assets, self.movie.as_ref()))
+                    {
+                        p.image(&texture, view.x, view.y, 255);
+                    }
+                }
+            }
+        }
+    }
 }

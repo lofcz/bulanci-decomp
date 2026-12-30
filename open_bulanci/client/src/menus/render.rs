@@ -1,4 +1,3 @@
-use super::history::Item;
 use super::layout::{Control, Field, PageButton, Target, ACTIONS};
 use super::{Lobby, Menus, Mode, Network, Page};
 use crate::arena::{player_color, RetailAssets};
@@ -16,7 +15,7 @@ const HOVER: Color = Color::new(90, 90, 90, 155);
 const SELECTED: Color = Color::new(100, 100, 100, 218);
 const WARNING: Color = Color::new(255, 202, 143, 255);
 const GLYPH: Color = Color::new(206, 206, 206, 255);
-const STATIC_TEXT: Color = Color::new(206, 206, 206, 144);
+pub(super) const STATIC_TEXT: Color = Color::new(206, 206, 206, 144);
 
 pub(crate) fn draw_poem_line(
     canvas: &mut Canvas,
@@ -126,7 +125,7 @@ pub(super) struct Painter<'a> {
 }
 
 impl Painter<'_> {
-    fn image(&mut self, texture: &Texture, x: i32, y: i32, opacity: u8) {
+    pub(super) fn image(&mut self, texture: &Texture, x: i32, y: i32, opacity: u8) {
         let dest = Rect::new(
             x as f32,
             y as f32,
@@ -593,54 +592,6 @@ impl Menus {
         if self.page() == Some(Page::Lobby(lobby)) {
             p.label(270, 495, p.fit(&self.message, 14, 460, false), 14, WARNING);
         }
-    }
-
-    fn paint_history(&self, p: &mut Painter) {
-        let index = self.settings.history_page;
-        for item in &self.history[index] {
-            match item {
-                Item::Text {
-                    x,
-                    y,
-                    text,
-                    spacing,
-                    font,
-                    color,
-                } => {
-                    let size = if *font == 0x100ae { 16 } else { 14 };
-                    let face = p.fonts.pick(size);
-                    let color = color.map_or(TEXT, |value| {
-                        let [_, r, g, b] = value.to_be_bytes();
-                        Color::new(r, g, b, 255)
-                    });
-                    for (line, text) in text.lines().enumerate() {
-                        face.draw_cell_top(
-                            p.canvas,
-                            text,
-                            *x as f32,
-                            (y + line as i32 * face.line_height as i32) as f32,
-                            color,
-                            *spacing,
-                        );
-                    }
-                }
-                Item::Movie(view) => {
-                    if let Some(texture) = p
-                        .retail
-                        .and_then(|assets| view.image(assets, self.movie.as_ref()))
-                    {
-                        p.image(&texture, view.x, view.y, 255);
-                    }
-                }
-            }
-        }
-        p.label(
-            360,
-            520,
-            &format!("Strana {} / {}", index + 1, self.history.len()),
-            14,
-            TEXT,
-        );
     }
 
     fn paint_scores(&self, p: &mut Painter) {
