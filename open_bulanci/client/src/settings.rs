@@ -1,117 +1,45 @@
-//! Cross-platform settings persistence with priority-based routing.
-//!
-//! The trait surface is a 1:1 mirror of the two registry value types the
-//! original game uses (see `docs/engine/registry.md`):
-//!
-//! | Original (Windows-only)               | OpenBulanci abstraction |
-//! | ------------------------------------- | ----------------------- |
-//! | `REG_DWORD` (`RegQueryDword`)         | [`SettingsStore::get_u32`] / [`SettingsStore::set_u32`] |
-//! | `REG_BINARY` (`RegQueryBinaryStream`) | [`SettingsStore::get_bytes`] / [`SettingsStore::set_bytes`] |
-//!
-//! ## Backend selection priority (native targets — Win / Linux / macOS)
-//!
-//! 1. **Portable mode** — if `config.json` exists *next to the
-//!    executable* and is valid JSON (or is empty), it is used
-//!    exclusively for both reads and writes. The Windows registry is
-//!    not touched at all. This is the same "drop an empty config
-//!    file to opt in" pattern used by Notepad++, OBS, mpv, etc.
-//! 2. **Windows registry** — read order is `HKCU\Software\OpenBulanci`
-//!    (where we ourselves write) then `HKLM\Software\SleepTeam\Bulanci`
-//!    (the original game's install location, **read-only** — we never
-//!    write there). Writes go exclusively to `HKCU\Software\OpenBulanci`
-//!    because modern Windows denies `HKLM` writes to non-elevated
-//!    processes and reserved hives (IIS app pool, restricted service
-//!    accounts, etc.) may deny HKCU as well.
-//! 3. **File fallback** — if any registry operation cannot open the
-//!    hive at all (e.g. an IIS identity process with no user profile
-//!    loaded), the store transparently switches to a fresh
-//!    `config.json` next to the executable. On Linux/macOS this is
-//!    *also* the default backend because those platforms have no
-//!    registry of their own.
-//!
-//! ## WebAssembly
-//!
-//! Under `target_arch = "wasm32"`, the only persistent store available
-//! inside the browser sandbox is `localStorage`, which is what we use.
-//! There is no on-disk file and no registry equivalent.
-//!
-//! ## "Same keys" guarantee
-//!
-//! The value names (`Windowed`, `Config`) are reused verbatim across
-//! every backend, and on Windows the legacy `HKLM\Software\SleepTeam\Bulanci`
-//! subkey is read transparently so a player who once ran the original
-//! Bulanci installer keeps their preserved settings.
-//!
-//! ## Error handling philosophy
-//!
-//! Persistence is best-effort: a missing file, a denied registry
-//! handle, a quota-exceeded `localStorage` — none of these should
-//! crash the game. Reads return `Option<T>` (`None` == "value not
-//! present"). Writes return `()` and log warnings via `eprintln!` on
-//! failure. This matches the original engine's posture (the game
-//! catches `CDSRegKeyException` and silently continues with in-memory
-//! defaults — see `ThrowRegKeyException` at `0x00437ed0`).
-//!
-//! ## "Dead code" lint
-//!
-//! `KEY_CONFIG` and the `get_bytes` / `set_bytes` half of the trait are
-//! intentionally part of the public surface even though the current
-//! client does not yet round-trip the `Config` blob — they constitute
-//! the migration target for the next layer of work (the original
-//! game's gzipped `CBulanci::SaveConfig` payload). The
-//! `#![allow(dead_code)]` below silences the binary-crate dead-public-
-//! item lint without weakening any real visibility.
-
 #![allow(dead_code)]
 
-/// Legacy subkey written by the original game's installer; on Windows
-/// we read this for backwards-compat (see
-/// `g_wszRegSubKeySleepTeamBulanci @ 0x0047f66c`) but **never write to
-/// it** — the original install path is treated as immutable historical
-/// data.
 pub const LEGACY_HKLM_SUBKEY: &str = r"Software\SleepTeam\Bulanci";
 
-/// Subkey we write to on Windows under `HKEY_CURRENT_USER`. Chosen to
-/// be product-namespaced (no `SleepTeam` sub-grouping, since
-/// OpenBulanci is a separate codebase) and not require admin.
 pub const OPEN_HKCU_SUBKEY: &str = r"Software\OpenBulanci";
 
-/// Filename used for portable mode and as the registry fallback target.
-/// Drop this file next to the binary to opt into portable mode (empty
-/// file is fine — it acts as a marker).
 pub const PORTABLE_FILENAME: &str = "config.json";
 
-/// Original `Windowed` value name (`REG_DWORD`). 0 = fullscreen on the
-/// original, non-zero = windowed.
 pub const KEY_WINDOWED: &str = "Windowed";
 
-/// Original `Config` value name (`REG_BINARY`). Holds a gzip-compressed
-/// blob with player profiles, key bindings, and audio volumes — see
-/// `CBulanci::SaveConfig @ 0x00409cd0`.
 pub const KEY_CONFIG: &str = "Config";
 
-/// Cross-platform key/value store. Implementations are required to be
-/// `Send + Sync` because the client may share a single boxed store
-/// across the async macroquad main loop and any future worker threads.
 pub trait SettingsStore: Send + Sync {
-    /// Returns the `u32` stored under `key`, or `None` if the key is
-    /// absent. Mirrors `RegQueryValueExW` with `REG_DWORD`.
     fn get_u32(&self, key: &str) -> Option<u32>;
 
-    /// Persists `value` as a `u32` under `key`. Failures are logged to
-    /// stderr but never propagated.
     fn set_u32(&self, key: &str, value: u32);
 
-    /// Returns the byte blob stored under `key`, or `None` if absent.
-    /// Mirrors `RegQueryValueExW` with `REG_BINARY`.
     fn get_bytes(&self, key: &str) -> Option<Vec<u8>>;
 
-    /// Persists `value` as an opaque byte blob under `key`.
     fn set_bytes(&self, key: &str, value: &[u8]);
 }
 
-/// Returns the default store for the current target, following the
-/// priority routing documented at the module level.
+const PLAYER_SETTINGS: &str = "GameSettings";
+
+pub fn load(store: &dyn SettingsStore) -> crate::menus::Settings {
+    let mut settings: crate::menus::Settings = store
+        .get_bytes(PLAYER_SETTINGS)
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default();
+    if let Some(v) = store.get_u32(KEY_WINDOWED) {
+        settings.fullscreen = v == 0;
+    }
+    settings
+}
+
+pub fn save(store: &dyn SettingsStore, settings: &crate::menus::Settings) {
+    if let Ok(bytes) = serde_json::to_vec(settings) {
+        store.set_bytes(PLAYER_SETTINGS, &bytes);
+        store.set_u32(KEY_WINDOWED, u32::from(!settings.fullscreen));
+    }
+}
+
 pub fn default_store() -> Box<dyn SettingsStore> {
     #[cfg(target_arch = "wasm32")]
     {
@@ -127,12 +55,6 @@ pub fn default_store() -> Box<dyn SettingsStore> {
 fn select_native_store() -> Box<dyn SettingsStore> {
     use std::path::PathBuf;
 
-    // ---- Priority 1: portable mode --------------------------------
-    //
-    // Presence of a `config.json` next to the exe is the explicit
-    // opt-in. We REFUSE portable mode if the file exists but is
-    // unparseable — clobbering a corrupt user config would silently
-    // discard whatever the user was trying to recover.
     let portable_path: Option<PathBuf> = exe_relative_path(PORTABLE_FILENAME);
     if let Some(p) = &portable_path {
         if p.is_file() {
@@ -152,22 +74,17 @@ fn select_native_store() -> Box<dyn SettingsStore> {
         }
     }
 
-    // ---- Priority 2 (Windows): registry, with file fallback -------
     #[cfg(target_os = "windows")]
     {
         return Box::new(windows_backend::WindowsStore::new(portable_path));
     }
 
-    // ---- Priority 3 (Linux / macOS / BSD): file is the only backend
-    //      we have — created on first write next to the exe. --------
     #[cfg(not(target_os = "windows"))]
     {
         match portable_path {
             Some(p) => Box::new(file_backend::FileStore::new_at(p)),
             None => {
-                eprintln!(
-                    "[settings] cannot resolve executable path; settings will not persist"
-                );
+                eprintln!("[settings] cannot resolve executable path; settings will not persist");
                 Box::new(NullStore)
             }
         }
@@ -180,11 +97,6 @@ fn exe_relative_path(filename: &str) -> Option<std::path::PathBuf> {
     Some(exe.parent()?.join(filename))
 }
 
-/// Strict validation used by portable-mode opt-in: returns `Ok(())` if
-/// the file is empty/whitespace-only (a marker file) or parses as a
-/// valid `Document`. Anything else (binary garbage, syntactically
-/// broken JSON, wrong shape) is rejected and the caller falls through
-/// to the next priority — never overwrites the user's file.
 #[cfg(not(target_arch = "wasm32"))]
 fn check_portable_validity(path: &std::path::Path) -> Result<(), String> {
     let bytes = std::fs::read(path).map_err(|e| format!("read failed: {e}"))?;
@@ -196,9 +108,6 @@ fn check_portable_validity(path: &std::path::Path) -> Result<(), String> {
         .map_err(|e| format!("invalid JSON: {e}"))
 }
 
-// ============================================================================
-// NullStore — used as a last-resort sink when no backend can be set up.
-// ============================================================================
 #[cfg(not(target_arch = "wasm32"))]
 struct NullStore;
 
@@ -214,10 +123,6 @@ impl SettingsStore for NullStore {
     fn set_bytes(&self, _key: &str, _value: &[u8]) {}
 }
 
-// ============================================================================
-// File backend — used on all native targets (portable mode AND Windows
-// fallback AND Linux/macOS default).
-// ============================================================================
 #[cfg(not(target_arch = "wasm32"))]
 mod file_backend {
     use super::SettingsStore;
@@ -226,9 +131,6 @@ mod file_backend {
     use std::path::PathBuf;
     use std::sync::Mutex;
 
-    /// JSON shape on disk. `u32` values stay numeric; byte blobs are
-    /// base64-encoded under a separate map so a hand-edit / `cat`
-    /// round-trip never accidentally interprets a blob as a number.
     #[derive(Default, serde::Serialize, serde::Deserialize)]
     pub(super) struct Document {
         #[serde(default)]
@@ -243,12 +145,6 @@ mod file_backend {
     }
 
     impl FileStore {
-        /// Tolerant constructor: if the file is missing OR exists but
-        /// is unparseable, starts with an empty document (subsequent
-        /// writes will overwrite). Use this when the caller has
-        /// already accepted that they own this path — e.g. portable
-        /// mode after `check_portable_validity` succeeded, or as the
-        /// Linux/macOS default backend, or as the Windows fallback.
         pub fn new_at(path: PathBuf) -> Self {
             let doc = load_or_default(&path);
             FileStore {
@@ -259,22 +155,13 @@ mod file_backend {
 
         fn write_back(&self, doc: &Document) {
             if let Some(parent) = self.path.parent() {
-                // `create_dir_all` is a no-op when the dir exists;
-                // it's safe to call every write.
                 if !parent.as_os_str().is_empty() {
                     if let Err(e) = std::fs::create_dir_all(parent) {
-                        eprintln!(
-                            "[settings] cannot create dir {}: {e}",
-                            parent.display()
-                        );
+                        eprintln!("[settings] cannot create dir {}: {e}", parent.display());
                         return;
                     }
                 }
             }
-            // Atomic write: serialize to a sibling `.tmp` and rename.
-            // On every supported OS the rename is atomic on the same
-            // filesystem, so a crashed game cannot leave a torn
-            // config.json behind.
             let tmp = self.path.with_extension("json.tmp");
             let bytes = match serde_json::to_vec_pretty(doc) {
                 Ok(b) => b,
@@ -284,10 +171,7 @@ mod file_backend {
                 }
             };
             if let Err(e) = std::fs::write(&tmp, &bytes) {
-                eprintln!(
-                    "[settings] cannot write {}: {e}",
-                    tmp.display()
-                );
+                eprintln!("[settings] cannot write {}: {e}", tmp.display());
                 return;
             }
             if let Err(e) = std::fs::rename(&tmp, &self.path) {
@@ -356,31 +240,17 @@ mod file_backend {
     }
 }
 
-// ============================================================================
-// Windows backend — HKCU\Software\OpenBulanci read/write,
-// HKLM\Software\SleepTeam\Bulanci read-only legacy fallback,
-// file fallback for genuine hive failures.
-// ============================================================================
 #[cfg(all(not(target_arch = "wasm32"), target_os = "windows"))]
 mod windows_backend {
-    use super::{
-        file_backend::FileStore, SettingsStore, LEGACY_HKLM_SUBKEY, OPEN_HKCU_SUBKEY,
-    };
+    use super::{file_backend::FileStore, SettingsStore, LEGACY_HKLM_SUBKEY, OPEN_HKCU_SUBKEY};
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
     use winreg::enums::*;
     use winreg::RegKey;
 
     pub struct WindowsStore {
-        /// Pre-constructed file fallback. `FileStore::new_at` does not
-        /// touch the disk on construction (only `set_*` writes), so
-        /// eager init is free.
         fallback: Option<FileStore>,
-        /// Used purely for the "fallback activated" log message — the
-        /// FileStore owns its own copy internally.
         fallback_path: Option<PathBuf>,
-        /// Latches the first time we route a write to the file
-        /// fallback so we log the event exactly once per session.
         fallback_logged: AtomicBool,
     }
 
@@ -398,19 +268,14 @@ mod windows_backend {
             let fs = self.fallback.as_ref()?;
             if !self.fallback_logged.swap(true, Ordering::Relaxed) {
                 if let Some(p) = &self.fallback_path {
-                    eprintln!(
-                        "[settings] registry unavailable; using {}",
-                        p.display()
-                    );
+                    eprintln!("[settings] registry unavailable; using {}", p.display());
                 }
             }
             Some(fs)
         }
 
         fn fallback_file_exists(&self) -> bool {
-            self.fallback_path
-                .as_ref()
-                .map_or(false, |p| p.is_file())
+            self.fallback_path.as_ref().map_or(false, |p| p.is_file())
         }
 
         fn open_ours_for_read() -> Option<RegKey> {
@@ -420,7 +285,6 @@ mod windows_backend {
         }
 
         fn open_legacy_for_read() -> Option<RegKey> {
-            // KEY_READ is sufficient — we never write under HKLM.
             RegKey::predef(HKEY_LOCAL_MACHINE)
                 .open_subkey_with_flags(LEGACY_HKLM_SUBKEY, KEY_READ)
                 .ok()
@@ -436,21 +300,16 @@ mod windows_backend {
 
     impl SettingsStore for WindowsStore {
         fn get_u32(&self, key: &str) -> Option<u32> {
-            // 1. HKCU\OpenBulanci — preferred (our own writes).
             if let Some(k) = Self::open_ours_for_read() {
                 if let Ok(v) = k.get_value::<u32, _>(key) {
                     return Some(v);
                 }
             }
-            // 2. HKLM\SleepTeam\Bulanci — legacy install (READ-ONLY,
-            //    we never touch its values).
             if let Some(k) = Self::open_legacy_for_read() {
                 if let Ok(v) = k.get_value::<u32, _>(key) {
                     return Some(v);
                 }
             }
-            // 3. File fallback — only if it pre-exists, so we don't
-            //    spuriously create a file just to read a missing key.
             if self.fallback_file_exists() {
                 if let Some(fs) = self.fallback.as_ref() {
                     return fs.get_u32(key);
@@ -460,19 +319,15 @@ mod windows_backend {
         }
 
         fn set_u32(&self, key: &str, value: u32) {
-            // 1. HKCU\OpenBulanci.
             if let Some(k) = Self::open_ours_for_write() {
                 if k.set_value(key, &value).is_ok() {
                     return;
                 }
             }
-            // 2. File fallback (logs once on first activation).
             if let Some(fs) = self.use_fallback() {
                 fs.set_u32(key, value);
             } else {
-                eprintln!(
-                    "[settings] no writable backend for u32 key '{key}'"
-                );
+                eprintln!("[settings] no writable backend for u32 key '{key}'");
             }
         }
 
@@ -512,31 +367,17 @@ mod windows_backend {
             if let Some(fs) = self.use_fallback() {
                 fs.set_bytes(key, value);
             } else {
-                eprintln!(
-                    "[settings] no writable backend for bytes key '{key}'"
-                );
+                eprintln!("[settings] no writable backend for bytes key '{key}'");
             }
         }
     }
 }
 
-// ============================================================================
-// WASM backend — `window.localStorage`.
-// ============================================================================
 #[cfg(target_arch = "wasm32")]
 mod wasm_backend {
     use super::{SettingsStore, OPEN_HKCU_SUBKEY};
     use base64::Engine;
-    use std::ffi::{CStr, CString};
-    use std::os::raw::c_char;
 
-    extern "C" {
-        fn emscripten_run_script(script: *const c_char);
-        fn emscripten_run_script_string(script: *const c_char) -> *mut c_char;
-        fn free(ptr: *mut c_char);
-    }
-
-    /// Browser `localStorage`-backed store via emscripten's JS bridge.
     pub struct LocalStorageStore;
 
     impl LocalStorageStore {
@@ -548,40 +389,16 @@ mod wasm_backend {
             format!("bulanci/{}/{}", OPEN_HKCU_SUBKEY.replace('\\', "/"), name)
         }
 
-        fn js_literal(s: &str) -> String {
-            serde_json::to_string(s).unwrap_or_else(|_| "\"\"".to_string())
+        fn storage() -> Option<web_sys::Storage> {
+            web_sys::window()?.local_storage().ok()?
         }
-
-        fn run_script_string(script: &str) -> Option<String> {
-            let cscript = CString::new(script).ok()?;
-            let ptr = unsafe { emscripten_run_script_string(cscript.as_ptr()) };
-            if ptr.is_null() {
-                return None;
-            }
-            let out = unsafe { CStr::from_ptr(ptr).to_string_lossy().into_owned() };
-            unsafe { free(ptr) };
-            if out.is_empty() { None } else { Some(out) }
-        }
-
-        fn run_script_void(script: &str) {
-            if let Ok(cscript) = CString::new(script) {
-                unsafe { emscripten_run_script(cscript.as_ptr()) };
-            }
-        }
-
         fn get_item(key: &str) -> Option<String> {
-            let k = Self::js_literal(&Self::make_key(key));
-            let script = format!(
-                "(function(){{try{{var v=localStorage.getItem({k});return v===null?'':v;}}catch(e){{return '';}}}})()"
-            );
-            Self::run_script_string(&script)
+            Self::storage()?.get_item(&Self::make_key(key)).ok()?
         }
-
         fn set_item(key: &str, value: &str) {
-            let k = Self::js_literal(&Self::make_key(key));
-            let v = Self::js_literal(value);
-            let script = format!("try{{localStorage.setItem({k},{v});}}catch(e){{}}");
-            Self::run_script_void(&script);
+            if let Some(store) = Self::storage() {
+                let _ = store.set_item(&Self::make_key(key), value);
+            }
         }
     }
 
