@@ -376,6 +376,49 @@ fn history_settings_and_pause_restore_the_parent_screen() {
 }
 
 #[test]
+fn chat_keeps_the_selected_network_player_and_does_not_activate_a_dialog_button() {
+    let mut menu = menus();
+    menu.chat.set_players(vec![(1, 0), (3, 2)]);
+    menu.waiting(vec!["Bulík".into(), "Uzlík".into()], 4);
+    press(&mut menu, KeyCode::Tab);
+    assert_eq!(menu.focus, Some(Target::Chat));
+    type_text(&mut menu, "Připraven");
+    assert!(matches!(press(&mut menu, KeyCode::Enter),
+        Some(MenuAction::SendChat { slot: 1, text }) if text == "Připraven"));
+    assert_eq!(menu.focus, Some(Target::Chat));
+    assert!(press(&mut menu, KeyCode::Enter).is_none());
+    press(&mut menu, KeyCode::Tab);
+    assert_eq!(menu.focus, Some(Target::Leave));
+    click(&mut menu, 665, 377);
+    type_text(&mut menu, "Ahoj");
+    assert!(matches!(press(&mut menu, KeyCode::NumpadEnter),
+        Some(MenuAction::SendChat { slot: 3, text }) if text == "Ahoj"));
+    assert!(matches!(
+        press(&mut menu, KeyCode::Escape),
+        Some(MenuAction::LeaveMatch)
+    ));
+    menu.sync_network_pause(1 << 1, &[1, 3]);
+    click(&mut menu, 366, 382);
+    type_text(&mut menu, "Pokračujeme?");
+    assert!(matches!(press(&mut menu, KeyCode::Enter),
+        Some(MenuAction::SendChat { slot: 3, text }) if text == "Pokračujeme?"));
+    assert!(matches!(
+        press(&mut menu, KeyCode::Escape),
+        Some(MenuAction::NetworkPause(false))
+    ));
+    menu.sync_network_pause(1 << 2, &[1, 3]);
+    assert!(matches!(
+        click(&mut menu, 282, 414),
+        Some(MenuAction::NetworkPause(true))
+    ));
+    assert_eq!(menu.page(), Some(Page::Pause));
+    menu.sync_network_pause(0, &[1, 3]);
+    menu.set_network_chat(None);
+    assert!(!menu.active());
+    assert!(!menu.chat.enabled());
+}
+
+#[test]
 fn remote_pause_survives_local_resume_and_temporarily_holds_settings() {
     let mut menu = menus();
     menu.sync_network_pause(1, &[1, 2]);
@@ -725,6 +768,29 @@ fn render_menu_pages() -> anyhow::Result<()> {
     capture(&menu, "settings")?;
     menu.waiting(vec!["Bulík".into(), "Uzlík".into()], 4);
     capture(&menu, "waiting")?;
+    menu.chat.set_players(vec![(0, 0), (1, 2)]);
+    menu.push_chat("Bulík", "Připraveni na další kolo?".into());
+    menu.push_chat("Uzlík", "Ano, můžeme hrát.".into());
+    click(&mut menu, 665, 377);
+    type_text(&mut menu, "Ještě chvíli");
+    let waiting = capture(&menu, "waiting-chat")?;
+    assert!(matches!(
+        press(&mut menu, KeyCode::Enter),
+        Some(MenuAction::SendChat { slot: 1, .. })
+    ));
+    menu.pause();
+    menu.sync_network_pause(4, &[0, 1]);
+    let paused = capture(&menu, "paused-chat")?;
+    assert!(
+        waiting.view(410, 221, 260, 145).to_image() != paused.view(410, 221, 260, 145).to_image()
+    );
+    click(&mut menu, 345, 382);
+    type_text(&mut menu, "Odveta?");
+    let editing = capture(&menu, "paused-chat-edit")?;
+    assert!(
+        paused.view(272, 369, 260, 23).to_image() != editing.view(272, 369, 260, 23).to_image()
+    );
+    menu.set_network_chat(None);
     menu.pause();
     let local_pause = capture(&menu, "pause")?;
     menu.sync_network_pause(1, &[1]);

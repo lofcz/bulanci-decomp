@@ -1,3 +1,4 @@
+mod chat;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod client_tests;
 mod history;
@@ -59,6 +60,7 @@ pub struct Menus {
     pages: Vec<Page>,
     pause_owner: PauseOwner,
     paused_for_settings: bool,
+    chat: chat::Chat,
     saved: Option<Settings>,
     history: Vec<Vec<history::Item>>,
     movie: Option<movie::Playback>,
@@ -114,6 +116,7 @@ impl Menus {
             pages: Vec::new(),
             pause_owner: PauseOwner::Offline,
             paused_for_settings: false,
+            chat: chat::Chat::default(),
             saved: None,
             history: Vec::new(),
             movie: None,
@@ -342,6 +345,9 @@ impl Menus {
     }
 
     fn reset_focus(&mut self) {
+        if self.focus == Some(Target::Chat) {
+            self.chat.blur();
+        }
         self.focus = None;
         self.editing = None;
         self.press = None;
@@ -589,7 +595,7 @@ impl Menus {
             Target::Server(address) => self.settings.lan_address = address.to_string(),
             Target::Step(dir) => self.step_list(dir),
             Target::Fullscreen => self.settings.fullscreen = !self.settings.fullscreen,
-            Target::Music | Target::Effects => {}
+            Target::Music | Target::Effects | Target::Chat => {}
             Target::History(button) => {
                 self.settings.history_page = self.destination(button);
                 if !self.enabled(target) {
@@ -662,6 +668,9 @@ impl Menus {
             None => 0,
         };
         let target = controls[next].target;
+        if self.focus == Some(Target::Chat) && target != Target::Chat {
+            self.chat.blur();
+        }
         self.focus = Some(target);
         self.editing = match target {
             Target::Field(field) => Some(field),
@@ -724,6 +733,25 @@ impl Menus {
         let mut controls = self.controls(page);
         controls.retain(|c| self.enabled(c.target));
         let hit = controls.iter().find(|c| c.contains(self.cursor));
+        if let Some(origin) = self.chat_origin(page) {
+            let over_chat = self.chat.hit(input, origin);
+            if input.left_pressed && over_chat {
+                self.focus = Some(Target::Chat);
+                self.press = Some(Target::Chat);
+            } else if input.left_pressed && self.focus == Some(Target::Chat) {
+                self.chat.blur();
+                self.focus = None;
+            }
+            if self.press == Some(Target::Chat)
+                || (input.wheel != 0. && over_chat)
+                || (self.focus == Some(Target::Chat) && !key(Tab))
+            {
+                if input.left_released {
+                    self.press = None;
+                }
+                return self.chat.input(input, origin);
+            }
+        }
         if input.left_pressed || input.left_released || self.press.is_some() {
             return self.pointer(input, hit);
         }

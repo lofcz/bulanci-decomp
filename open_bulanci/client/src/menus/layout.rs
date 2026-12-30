@@ -69,6 +69,7 @@ pub(super) enum Target {
     Level(u32),
     Step(isize),
     Server(SocketAddr),
+    Chat,
     Music,
     Effects,
     Fullscreen,
@@ -115,6 +116,17 @@ impl Control {
 }
 
 impl Menus {
+    pub(super) fn chat_origin(&self, page: Page) -> Option<(i32, i32)> {
+        if !self.chat.enabled() {
+            return None;
+        }
+        match page {
+            Page::Pause => Some((262, 195)),
+            Page::Waiting => Some((400, 195)),
+            _ => None,
+        }
+    }
+
     pub(super) fn destination(&self, button: PageButton) -> usize {
         let current = self.settings.history_page;
         let last = self.history.len() - 1;
@@ -138,6 +150,10 @@ impl Menus {
         use Control as C;
         use Target::*;
         let mut controls = Vec::new();
+        let chat = self.chat_origin(page);
+        if let Some((x, y)) = chat {
+            controls.push(C::new(Chat, x, y, 270, 206));
+        }
         match page {
             Page::Lobby(lobby) => self.lobby_controls(lobby, &mut controls),
             Page::Keys(_) => {
@@ -178,9 +194,10 @@ impl Menus {
                 } else {
                     "Pokračuj"
                 };
-                controls.push(C::button(Resume, 262, 305, caption));
-                controls.push(C::button(Options, 359, 305, "Nastavení"));
-                controls.push(C::button(Leave, 456, 305, "Konec hry"));
+                let top = if chat.is_some() { 405 } else { 305 };
+                controls.push(C::button(Resume, 262, top, caption));
+                controls.push(C::button(Options, 359, top, "Nastavení"));
+                controls.push(C::button(Leave, 456, top, "Konec hry"));
             }
             Page::Scores => {
                 let x = if self.replay { 259 } else { 309 };
@@ -190,6 +207,7 @@ impl Menus {
                     controls.push(C::button(Replay, x + 200, 540, "Záznam"));
                 }
             }
+            Page::Waiting if chat.is_some() => controls.push(C::button(Leave, 219, 368, "Zrušit")),
             Page::Waiting => controls.push(C::button(Leave, 359, 368, "Zrušit")),
             Page::Replay if self.replay => {
                 controls.push(C::button(Replay, 309, 339, "Přehrát"));

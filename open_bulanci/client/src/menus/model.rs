@@ -225,6 +225,7 @@ pub enum MenuAction {
     Host(MatchSetup),
     Join(MatchSetup),
     NetworkPause(bool),
+    SendChat { slot: u8, text: String },
     Resume,
     Restart,
     Replay,

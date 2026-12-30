@@ -204,19 +204,24 @@ impl Painter<'_> {
         self.center(400, y + 19, title, 16, LIGHT);
     }
 
-    fn pause_dialog(&mut self) {
+    fn pause_dialog(&mut self, chat: bool) {
         let edge = Color::new(183, 183, 183, 191);
         let groove = Color::new(87, 87, 87, 191);
-        self.canvas.draw_rectangle_lines(247, 255, 306, 90, edge);
-        self.canvas.draw_rectangle_lines(248, 256, 304, 88, groove);
-        self.canvas.draw_rectangle_lines(249, 257, 302, 86, edge);
+        let height = if chat { 290 } else { 90 };
+        let top = (600 - height) / 2;
         self.canvas
-            .draw_rectangle(250, 258, 300, 84, Color::new(0, 0, 0, 191));
+            .draw_rectangle_lines(247, top, 306, height, edge);
+        self.canvas
+            .draw_rectangle_lines(248, top + 1, 304, height - 2, groove);
+        self.canvas
+            .draw_rectangle_lines(249, top + 2, 302, height - 4, edge);
+        self.canvas
+            .draw_rectangle(250, top + 3, 300, height - 6, Color::new(0, 0, 0, 191));
         let title = "Hra je pozastavena";
         let font = self.fonts.pick(16);
         let width = font.measure(title, 2) as i32 - 2;
         let x = (800 - width) / 2;
-        let y = 267 + (23 - font.line_height as i32) / 2;
+        let y = top + 12 + (23 - font.line_height as i32) / 2;
         font.draw_cell_top(self.canvas, title, x as f32, y as f32, STATIC_TEXT, 2);
     }
 }
@@ -255,6 +260,9 @@ impl Menus {
         let outline = if hot { LIGHT } else { LINE };
         let ink = if hot { LIGHT } else { TEXT };
         match target {
+            Target::Chat => self
+                .chat
+                .draw(p, (x, y), active && self.focus == Some(target)),
             Target::Field(field) => {
                 let edit = active && self.editing == Some(field);
                 let value = match field {
@@ -802,9 +810,15 @@ impl Menus {
             Page::History => self.paint_history(p),
             Page::Scores => self.paint_scores(p),
             Page::Waiting => {
-                p.dialog(366, 228, "Čekám na zbytek hráčů...");
+                let (center, width) = if self.chat.enabled() {
+                    p.dialog(570, 290, "Čekám na zbytek hráčů...");
+                    (260, 210)
+                } else {
+                    p.dialog(366, 228, "Čekám na zbytek hráčů...");
+                    (400, 244)
+                };
                 p.center(
-                    400,
+                    center,
                     233,
                     &format!("Připojeno {} / {}", self.roster.len(), self.capacity),
                     14,
@@ -813,11 +827,11 @@ impl Menus {
                 for i in 0..self.capacity as usize {
                     let name = self.roster.get(i).map_or("Volné místo", String::as_str);
                     let y = 257 + i as i32 * 25;
-                    p.label(254, y, &format!("{}.", i + 1), 14, DIM);
+                    p.label(center - width / 2 - 24, y, &format!("{}.", i + 1), 14, DIM);
                     p.label(
-                        287,
+                        center - width / 2 + 9,
                         y,
-                        p.fit(name, 14, 244, false),
+                        p.fit(name, 14, width, false),
                         14,
                         if i < self.roster.len() { LIGHT } else { DIM },
                     );
@@ -832,7 +846,7 @@ impl Menus {
                 };
                 p.center(400, 282, info, 14, TEXT);
             }
-            Page::Pause => p.pause_dialog(),
+            Page::Pause => p.pause_dialog(self.chat.enabled()),
             Page::Settings => {
                 p.dialog(324, 246, "Nastavení");
                 p.label(274, 209, "Hudba", 14, TEXT);
