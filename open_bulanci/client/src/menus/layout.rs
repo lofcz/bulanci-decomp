@@ -83,7 +83,7 @@ pub(super) struct Control {
 }
 
 impl Control {
-    fn new(target: Target, x: i32, y: i32, w: i32, h: i32) -> Self {
+    pub(super) fn new(target: Target, x: i32, y: i32, w: i32, h: i32) -> Self {
         Self {
             target,
             x,

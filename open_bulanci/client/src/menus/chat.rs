@@ -1,4 +1,4 @@
-use super::{render::Painter, MenuAction, Menus};
+use super::{render::Painter, scroll::Bar, Control, MenuAction, Menus, Target};
 use crate::arena::player_color;
 use crate::font::{utf32_to_cp1250, BitmapFont};
 use crate::gfx::{Canvas, Color, Rect};
@@ -13,8 +13,6 @@ const LIST_WIDTH: i32 = 260;
 const LIST_HEIGHT: i32 = 140;
 const ROW: i32 = 15;
 const SCROLLBAR: i32 = 13;
-const ARROW: i32 = 12;
-const THUMB: i32 = 6;
 const NORMAL: u8 = 133;
 const FOCUS: u8 = 144;
 const COLOR_STRIP: u32 = 0x10014;
@@ -58,7 +56,6 @@ pub(super) struct Chat {
     line_width: Cell<Option<i32>>,
     scroll: Cell<Scroll>,
     list_focus: bool,
-    drag: Option<bool>,
     draft: String,
     caret: usize,
     overwrite: bool,
@@ -92,6 +89,61 @@ impl Menus {
 
     pub fn push_chat(&mut self, sender: &str, text: String) {
         self.chat.push(sender, &text);
+    }
+
+    pub(super) fn draw_chat(&self, p: &mut Painter<'_>, origin: (i32, i32), active: bool) {
+        self.chat
+            .draw(p, origin, active && self.focus == Some(Target::Chat));
+        for control in self.chat.scrollbars(origin) {
+            self.draw_scroll(p, control, active);
+        }
+    }
+
+    pub(super) fn chat_input(
+        &mut self,
+        input: &Input,
+        origin: (i32, i32),
+        now: u64,
+    ) -> Option<MenuAction> {
+        let bars = self.chat.scrollbars(origin);
+        if input.left_pressed {
+            if let Some(control) = bars.iter().find(|c| c.contains(self.cursor)) {
+                self.chat.focus_list();
+                self.press = Some(control.target);
+            }
+        }
+        if matches!(self.press, Some(Target::Scroll(Bar::ChatX | Bar::ChatY))) {
+            self.scroll_pointer(input, now, &bars);
+            return None;
+        }
+        if input.left_released {
+            self.press = None;
+        }
+        if input.wheel != 0. {
+            self.scroll_key(
+                &bars,
+                Bar::ChatY,
+                (-input.wheel * ROW as f32).round() as i32,
+            );
+        }
+        if self.chat.list_focus {
+            let step = if input.down(KeyCode::ControlLeft) || input.down(KeyCode::ControlRight) {
+                super::scroll::PAGE_STEP
+            } else {
+                1
+            };
+            for (bar, back, forward) in [
+                (Bar::ChatX, KeyCode::ArrowLeft, KeyCode::ArrowRight),
+                (Bar::ChatY, KeyCode::ArrowUp, KeyCode::ArrowDown),
+            ] {
+                let direction =
+                    i32::from(input.just_pressed(forward)) - i32::from(input.just_pressed(back));
+                if direction != 0 {
+                    self.scroll_key(&bars, bar, direction * step);
+                }
+            }
+        }
+        self.chat.input(input, origin)
     }
 }
 
@@ -137,7 +189,6 @@ impl Chat {
 
     pub(super) fn blur(&mut self) {
         self.list_focus = false;
-        self.drag = None;
         self.caret = self.draft.len();
         self.overwrite = false;
         self.blink.set(None);
@@ -221,67 +272,51 @@ impl Chat {
         self.blink.set(None);
     }
 
-    fn scroll_input(&mut self, input: &Input, x: i32, y: i32) {
-        let s = self.scroll.get_mut();
-        if input.left_released || !input.left_down {
-            self.drag = None;
-        }
-        if input.wheel != 0. {
-            s.y =
-                (s.y.saturating_sub((input.wheel * ROW as f32).round() as i32)).clamp(0, s.bottom);
-        }
-        for vertical in [true, false] {
-            let (at, cross, length, side, offset, maximum) = if vertical {
-                (y, x, s.height, s.width, &mut s.y, s.bottom)
-            } else {
-                (x, y, s.width, s.height, &mut s.x, s.right)
-            };
-            if maximum == 0 {
-                continue;
-            }
-            let travel = length - ARROW * 2 - THUMB;
-            let thumb = ARROW + travel * *offset / maximum;
-            if input.left_pressed
-                && (side..side + SCROLLBAR).contains(&cross)
-                && (0..length).contains(&at)
-            {
-                let step = if at < ARROW {
-                    -1
-                } else if at >= length - ARROW {
-                    1
-                } else if at < thumb {
-                    -20
-                } else if at >= thumb + THUMB {
-                    20
-                } else {
-                    self.drag = Some(vertical);
-                    0
-                };
-                *offset = (*offset + step).clamp(0, maximum);
-            } else if self.drag == Some(vertical) {
-                let position = at - ARROW - THUMB / 2 + travel / maximum / 2 + 1;
-                *offset = position.clamp(0, travel) * maximum / travel;
-            }
-            if self.list_focus {
-                let (back, forward) = if vertical {
-                    (KeyCode::ArrowUp, KeyCode::ArrowDown)
-                } else {
-                    (KeyCode::ArrowLeft, KeyCode::ArrowRight)
-                };
-                let step = if input.down(KeyCode::ControlLeft) || input.down(KeyCode::ControlRight)
-                {
-                    20
-                } else {
-                    1
-                };
-                let direction =
-                    i32::from(input.just_pressed(forward)) - i32::from(input.just_pressed(back));
-                *offset = (*offset + direction * step).clamp(0, maximum);
-            }
+    fn focus_list(&mut self) {
+        self.blur();
+        self.list_focus = true;
+    }
+
+    fn scrollbars(&self, (x, y): (i32, i32)) -> [Control; 2] {
+        let s = self.scroll.get();
+        let (x, y) = (x + 13, y + 29);
+        [
+            Control::new(
+                Target::Scroll(Bar::ChatX),
+                x,
+                y + s.height,
+                s.width,
+                if s.right > 0 { SCROLLBAR } else { 0 },
+            ),
+            Control::new(
+                Target::Scroll(Bar::ChatY),
+                x + s.width,
+                y,
+                if s.bottom > 0 { SCROLLBAR } else { 0 },
+                s.height,
+            ),
+        ]
+    }
+
+    pub(super) fn scroll_position(&self, horizontal: bool) -> (i32, i32) {
+        let s = self.scroll.get();
+        if horizontal {
+            (s.x, s.right)
+        } else {
+            (s.y.min(s.bottom), s.bottom)
         }
     }
 
-    pub(super) fn input(&mut self, input: &Input, (x, y): (i32, i32)) -> Option<MenuAction> {
+    pub(super) fn set_scroll(&mut self, horizontal: bool, value: i32) {
+        let s = self.scroll.get_mut();
+        if horizontal {
+            s.x = value;
+        } else {
+            s.y = value;
+        }
+    }
+
+    fn input(&mut self, input: &Input, (x, y): (i32, i32)) -> Option<MenuAction> {
         let mx = input.mouse.0.floor() as i32 - x;
         let my = input.mouse.1.floor() as i32 - y;
         if input.left_pressed {
@@ -289,13 +324,11 @@ impl Chat {
             if strip.contains(&mx) && (178..193).contains(&my) {
                 self.selected = (((mx - strip.start) / 7) as usize).min(self.players.len() - 1);
             } else if (10..270).contains(&mx) && (26..166).contains(&my) {
-                self.blur();
-                self.list_focus = true;
+                self.focus_list();
             } else if (174..197).contains(&my) && self.list_focus {
                 self.blur();
             }
         }
-        self.scroll_input(input, mx - 13, my - 29);
         if self.list_focus || input.down(KeyCode::AltLeft) || input.down(KeyCode::AltRight) {
             return None;
         }
@@ -323,7 +356,7 @@ impl Chat {
         None
     }
 
-    pub(super) fn draw(&self, p: &mut Painter<'_>, (x, y): (i32, i32), focused: bool) {
+    fn draw(&self, p: &mut Painter<'_>, (x, y): (i32, i32), focused: bool) {
         let title = p.fonts.pick(16);
         title.draw_cell_top(p.canvas, "Chat:", x as f32, y as f32, text_tint(FOCUS), 2);
         let font = p.fonts.pick(14);
@@ -417,26 +450,6 @@ impl Chat {
             draw_row(p.canvas, font, text, (left, top), visible, row_y);
             row_y += ROW;
         }
-        if visible.right > 0 {
-            scrollbar(
-                p,
-                (left, top + visible.height),
-                visible.width,
-                visible.x,
-                visible.right,
-                false,
-            );
-        }
-        if visible.bottom > 0 {
-            scrollbar(
-                p,
-                (left + visible.width, top),
-                visible.height,
-                visible.y,
-                visible.bottom,
-                true,
-            );
-        }
     }
 }
 
@@ -506,52 +519,33 @@ fn draw_row(
     }
 }
 
-fn scrollbar(
-    p: &mut Painter<'_>,
-    (x, y): (i32, i32),
-    length: i32,
-    offset: i32,
-    maximum: i32,
-    vertical: bool,
-) {
-    let thumb = ARROW + offset * (length - 2 * ARROW - THUMB) / maximum;
-    let assets = if vertical {
-        [0x1008e, 0x10084, 0x1008b]
-    } else {
-        [0x1008c, 0x10083, 0x1008d]
-    };
-    for margin in [2, if vertical { 11 } else { 8 }] {
-        for (inset, shade) in [183, 87, 183].into_iter().enumerate() {
-            let margin = margin + inset as i32;
-            let tint = Color::new(shade, shade, shade, NORMAL);
-            if vertical {
-                p.canvas
-                    .draw_rectangle(x + margin, y + ARROW, 1, length - 2 * ARROW, tint);
-            } else {
-                p.canvas
-                    .draw_rectangle(x + ARROW, y + margin, length - 2 * ARROW, 1, tint);
-            }
+#[test]
+fn chat_arrows_repeat_while_held_and_release_outside_the_list() {
+    let mut menu = Menus::new(Default::default(), Vec::new());
+    menu.chat.set_players(vec![(0, 0)]);
+    menu.waiting(vec!["Bulík".to_owned()], 4);
+    let origin = menu.chat_origin(super::Page::Waiting).unwrap();
+    menu.chat.scroll.get_mut().layout(420, ROW * 18);
+    for control in menu.chat.scrollbars(origin) {
+        let horizontal = control.target == Target::Scroll(Bar::ChatX);
+        let mut input = Input::default();
+        input.mouse = (
+            (control.x + control.w - 6) as f32,
+            (control.y + control.h - 6) as f32,
+        );
+        input.button(true);
+        for (now, value) in [(0, 1), (299, 1), (300, 2), (570, 3)] {
+            assert!(menu.update_at(&input, now).is_none());
+            assert_eq!(menu.chat.scroll_position(horizontal).0, value);
+            assert_eq!(menu.volume_preview(), None);
+            input.reset();
         }
-    }
-    for (id, position) in assets.into_iter().zip([0, thumb, length - ARROW]) {
-        let cross = i32::from(position == thumb);
-        let (left, top) = if vertical {
-            (x + cross, y + position)
-        } else {
-            (x + position, y + cross)
-        };
-        if let Some(image) = p.retail.and_then(|assets| assets.texture(id, 0)) {
-            p.canvas.sprite(
-                &image,
-                None,
-                Rect::new(
-                    left as f32,
-                    top as f32,
-                    image.width() as f32,
-                    image.height() as f32,
-                ),
-                Color::new(255, 255, 255, NORMAL),
-            );
-        }
+        input.button(false);
+        input.mouse = (0., 0.);
+        assert!(menu.update_at(&input, 650).is_none());
+        assert_eq!(menu.press, None);
+        input.reset();
+        menu.update_at(&input, 1200);
+        assert_eq!(menu.chat.scroll_position(horizontal).0, 3);
     }
 }

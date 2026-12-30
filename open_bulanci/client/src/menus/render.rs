@@ -259,9 +259,7 @@ impl Menus {
         let outline = if hot { LIGHT } else { LINE };
         let ink = if hot { LIGHT } else { TEXT };
         match target {
-            Target::Chat => self
-                .chat
-                .draw(p, (x, y), active && self.focus == Some(target)),
+            Target::Chat => self.draw_chat(p, (x, y), active),
             Target::Field(field) => {
                 let edit = active && self.editing == Some(field);
                 let value = match field {

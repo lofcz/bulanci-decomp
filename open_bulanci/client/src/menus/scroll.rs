@@ -16,6 +16,8 @@ pub(super) enum Bar {
     LevelsX,
     LevelsY,
     Servers,
+    ChatX,
+    ChatY,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -43,7 +45,7 @@ struct Scrollbar {
 
 impl Scrollbar {
     fn horizontal(self) -> bool {
-        matches!(self.bar, Bar::Balance | Bar::LevelsX)
+        matches!(self.bar, Bar::Balance | Bar::LevelsX | Bar::ChatX)
     }
 
     fn arrow(self) -> i32 {
@@ -109,6 +111,7 @@ impl Scrollbar {
             Bar::LevelsX => menu.level_left = value,
             Bar::LevelsY => menu.level_top = value,
             Bar::Servers => menu.game_top = value,
+            Bar::ChatX | Bar::ChatY => menu.chat.set_scroll(self.horizontal(), value),
         }
     }
 
@@ -174,7 +177,7 @@ impl Scrollbar {
                 [0x10083, 0x10081, 0x10085],
                 [0x1007e, 0x1007d, 0x1007f],
             ],
-            Bar::LevelsX => [
+            Bar::LevelsX | Bar::ChatX => [
                 [0x1008c, 0x10088, 0x10090],
                 [0x10083, 0x10081, 0x10085],
                 [0x1008d, 0x10089, 0x10091],
@@ -247,6 +250,7 @@ impl Menus {
             Bar::LevelsX => (self.level_left, self.level_list().right()),
             Bar::LevelsY => (self.level_top, self.level_list().bottom()),
             Bar::Servers => (self.game_top, self.server_list().bottom()),
+            Bar::ChatX | Bar::ChatY => self.chat.scroll_position(bar == Bar::ChatX),
         };
         (maximum > 0).then_some(Scrollbar {
             bar,
@@ -275,7 +279,7 @@ impl Menus {
             .find(|c| c.target == Target::Scroll(bar))
             .and_then(|c| self.scrollbar(*c))
         {
-            scroll.set(self, scroll.value + amount);
+            scroll.set(self, scroll.value.saturating_add(amount));
             return true;
         }
         false

@@ -753,10 +753,7 @@ impl Menus {
                 || (input.wheel != 0. && over_chat)
                 || (self.focus == Some(Target::Chat) && !key(Tab))
             {
-                if input.left_released {
-                    self.press = None;
-                }
-                return self.chat.input(input, origin);
+                return self.chat_input(input, origin, now_ms);
             }
         }
         if input.left_pressed || input.left_released || self.press.is_some() {
