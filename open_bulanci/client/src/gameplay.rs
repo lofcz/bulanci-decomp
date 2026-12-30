@@ -1127,14 +1127,14 @@ impl ClientApp {
         if let (Some(audio), Some(assets), Some(session)) =
             (&self.audio, &self.game.retail, &self.game.session)
         {
-            let (world, level) = session.audio_source();
+            let (world, level, countdown) = session.audio_source();
             self.game.audio_state.update(
                 audio,
                 assets,
                 self.game.pack.as_ref(),
                 world,
                 level,
-                session.countdown(),
+                countdown,
             );
         }
     }

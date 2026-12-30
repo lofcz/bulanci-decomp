@@ -916,6 +916,77 @@ fn forward_resync_keeps_both_local_shots_playing_without_echoing_on_confirmation
 
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
+fn forward_snapshots_let_confirmed_split_bursts_finish_without_an_echo() {
+    let mut scene = MatchAudio::default();
+    let mut sim = EngineSimulation::new();
+    for player in 0..3 {
+        sim.add_player(player, player, 100 + i32::from(player) * 240, 100);
+    }
+    let world = &mut sim.state;
+    world.tick = 20;
+    scene.synchronize(world);
+    let mut voices = Vec::new();
+    let mut play = |cue| {
+        let (voice, queue) = silent_voice();
+        voices.push((cue, voice.0.clone(), queue));
+        Some(voice)
+    };
+    let mut confirmations = Vec::new();
+    let mut expected = Vec::new();
+    let mut remote = Vec::new();
+    for marker in 0..4 {
+        world.tick += 1;
+        world.events.clear();
+        let sound = if marker < 3 {
+            Effect::MachineGunFire
+        } else {
+            Effect::MachineGunEnd
+        };
+        for player in 0..2 {
+            world.events.push(GameEvent::WeaponMarker {
+                player,
+                weapon: Weapon::MachineGun,
+                marker,
+            });
+        }
+        remote.push(effect(sound, actor_pan(world, 0)));
+        expected.push(effect(sound, actor_pan(world, 1)));
+        if marker == 1 {
+            world.events.push(GameEvent::WeaponMarker {
+                player: 2,
+                weapon: Weapon::RocketLauncher,
+                marker: 0,
+            });
+            expected.push(effect(Effect::RocketFire, actor_pan(world, 2)));
+        }
+        scene.preview_fire(world, &[1, 2], &mut play);
+        confirmations.push(world.clone());
+    }
+    for frame in &confirmations {
+        scene.preview_fire(frame, &[1, 2], |_| panic!("duplicate prediction"));
+        scene.dispatch(frame, None, None, &mut play);
+        scene.dispatch(frame, None, None, |_| panic!("duplicate confirmation"));
+    }
+    assert!(scene.previewed.is_empty());
+    expected.extend(remote);
+    assert!(voices.iter().map(|(cue, _, _)| *cue).eq(expected));
+    world.events.clear();
+    world.tick += 1;
+    scene.synchronize(world);
+    for (_, sink, queue) in &mut voices {
+        queue.by_ref().take(1000).for_each(drop);
+        assert!(!sink.empty());
+    }
+    world.tick = 0;
+    scene.synchronize(world);
+    for (_, sink, queue) in voices {
+        queue.take(1000).for_each(drop);
+        assert!(sink.empty());
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
 fn snapshot_at_the_shot_tick_finishes_only_the_confirmed_voice() {
     let mut scene = MatchAudio::default();
     let mut sim = EngineSimulation::new();

@@ -1390,12 +1390,17 @@ impl Predictor {
         }
     }
 
-    pub fn advance_to(&mut self, input_tick: u64) -> Result<()> {
+    pub fn advance_target(&self, input_tick: u64) -> u64 {
         let lead = self
             .confirmed_tick()
             .saturating_add(MAX_PREDICTION - PREDICTION_HEADROOM);
-        let target = input_tick.min(lead.max(self.tick().saturating_add(1)));
-        self.advance_until(target)
+        input_tick
+            .min(lead.max(self.tick().saturating_add(1)))
+            .min(self.confirmed_tick().saturating_add(MAX_PREDICTION))
+    }
+
+    pub fn advance_to(&mut self, input_tick: u64) -> Result<()> {
+        self.advance_until(self.advance_target(input_tick))
     }
 
     fn advance_until(&mut self, target: u64) -> Result<()> {

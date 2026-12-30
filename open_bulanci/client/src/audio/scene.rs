@@ -207,15 +207,16 @@ pub struct MatchAudio {
 
 impl MatchAudio {
     pub(crate) fn synchronize(&mut self, world: &WorldState) {
-        self.effects.clear();
         if self.level != world.level_id
             || self.phase != ArenaPhase::Playing
             || world.round.paused
             || world.round.finished
             || self.tick.is_some_and(|last| last > world.tick)
         {
+            self.effects.clear();
             self.previewed.clear();
         } else if world.tick > 1 {
+            self.effects.retain(|voice| !voice.finished());
             self.confirm_previews(world);
         }
         self.speech.clear();

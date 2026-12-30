@@ -285,12 +285,16 @@ impl Session {
         matches!(self.timeline, Timeline::Connected(_))
     }
 
-    pub(super) fn audio_source(&self) -> (&WorldState, Option<&LevelState>) {
+    pub(super) fn audio_source(&self) -> (&WorldState, Option<&LevelState>, Option<u8>) {
         if let Timeline::Connected(peer) = &self.timeline {
             let frame = peer.confirmed_snapshot();
-            (&frame.simulation.state, frame.level.as_ref())
+            (
+                &frame.simulation.state,
+                frame.level.as_ref(),
+                frame.countdown(),
+            )
         } else {
-            (self.world(), self.level())
+            (self.world(), self.level(), self.countdown())
         }
     }
 
@@ -675,6 +679,24 @@ impl Session {
         self.simulation().pause_timers_pending() || self.hud.score_timer_pending(self.simulation())
     }
 
+    fn predict_to(&mut self, input_tick: u64, mut after_tick: impl FnMut(&Self)) -> Result<()> {
+        let Timeline::Connected(peer) = &self.timeline else {
+            return Ok(());
+        };
+        let target = peer.advance_target(input_tick);
+        while let Timeline::Connected(peer) = &mut self.timeline {
+            if peer.tick() >= target || peer.phase() == Phase::Ended {
+                break;
+            }
+            peer.advance()?;
+            if peer.tick() == target || peer.phase() == Phase::Ended {
+                self.hud.record_network_scores(peer);
+            }
+            after_tick(self);
+        }
+        Ok(())
+    }
+
     pub fn update(
         &mut self,
         delta: Duration,
@@ -739,12 +761,8 @@ impl Session {
                             endpoint.submit_predicted(peer, frame)?;
                         }
                     }
-                    let before = peer.tick();
-                    peer.advance_to(tick)?;
-                    if peer.tick() == before {
-                        continue;
-                    }
-                    self.hud.record_network_scores(peer);
+                    self.predict_to(tick, &mut after_tick)?;
+                    continue;
                 }
                 Timeline::Playback(player) => {
                     player.advance()?;
@@ -791,6 +809,109 @@ mod tests {
             room: String::new(),
             level: settings.level,
         }
+    }
+
+    fn split_match(countdown: bool) -> Result<Authority> {
+        let config = MatchConfig {
+            capacity: 3,
+            networked: true,
+            countdown,
+            ..Default::default()
+        };
+        let roster = (0..config.capacity)
+            .map(|id| RosterEntry {
+                id,
+                team: id,
+                name: format!("P{id}"),
+            })
+            .collect();
+        let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
+        host.schedule(1, Command::Start)?;
+        host.advance()?;
+        Ok(host)
+    }
+
+    #[test]
+    fn expanding_the_prediction_lead_reports_each_split_weapon_marker_once() -> Result<()> {
+        use bulanci_core::{GameEvent, Weapon};
+
+        let mut start = split_match(false)?.snapshot();
+        start.simulation.give_weapon(1, Weapon::MachineGun);
+        start.simulation.give_weapon(2, Weapon::RocketLauncher);
+        start.hash = start.state_hash()?;
+        let mut host = Authority::from_snapshot(start.clone())?;
+        let mut game = Session::online(start, &[1, 2], &two_players().players)?;
+        let Timeline::Connected(peer) = &mut game.timeline else {
+            unreachable!()
+        };
+        for player in [1, 2] {
+            let shot = InputFrame {
+                player,
+                tick: 2,
+                inputs: FrameInputs {
+                    shoot: true,
+                    ..Default::default()
+                },
+            };
+            host.submit(shot.clone())?;
+            peer.predict(shot)?;
+        }
+        let mut markers = Vec::new();
+        let until = host.tick() + TICK_RATE;
+        game.predict_to(until, |frame| {
+            for &event in &frame.world().events {
+                if let GameEvent::WeaponMarker {
+                    player,
+                    weapon,
+                    marker,
+                } = event
+                {
+                    assert!(frame.locals().contains(&player));
+                    markers.push((player, weapon, marker));
+                }
+            }
+        })?;
+        assert_eq!(
+            markers,
+            [
+                (1, Weapon::MachineGun, 0),
+                (2, Weapon::RocketLauncher, 0),
+                (1, Weapon::MachineGun, 1),
+                (1, Weapon::MachineGun, 2),
+                (1, Weapon::MachineGun, 3),
+            ]
+        );
+        host.submit(InputFrame {
+            player: 0,
+            tick: 2,
+            inputs: FrameInputs {
+                left: true,
+                ..Default::default()
+            },
+        })?;
+        let Timeline::Connected(peer) = &mut game.timeline else {
+            unreachable!()
+        };
+        peer.receive(host.advance()?)?;
+        assert!(peer.rollbacks() > 0);
+        assert_eq!(peer.tick(), until);
+        game.predict_to(until, |_| panic!("repeated predicted event"))?;
+        Ok(())
+    }
+
+    #[test]
+    fn network_audio_uses_the_confirmed_countdown_even_after_predicted_start() -> Result<()> {
+        let mut host = split_match(true)?;
+        while host.countdown() != Some(4) {
+            host.advance()?;
+        }
+        let mut game = Session::online(host.snapshot(), &[1, 2], &two_players().players)?;
+        game.predict_to(host.tick() + TICK_RATE, |_| {})?;
+        assert_eq!(game.countdown(), None);
+        assert_eq!(game.world().tick, 1);
+        let (world, _, countdown) = game.audio_source();
+        assert_eq!((world.tick, countdown), (0, Some(4)));
+        Ok(())
     }
 
     #[cfg(not(target_arch = "wasm32"))]
