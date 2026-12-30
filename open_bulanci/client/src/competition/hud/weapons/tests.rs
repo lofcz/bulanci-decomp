@@ -46,6 +46,7 @@ fn ready() -> Frame {
 fn click(x: f32, y: f32) -> Input {
     let mut input = Input::default();
     input.mouse = (x, y);
+    input.inside = true;
     input.button(true);
     input.button(false);
     input
@@ -175,5 +176,44 @@ fn weapon_sprite_crops_stay_on_their_own_rows_with_visible_pixels() -> anyhow::R
         assert!(rect.y >= 0. && rect.y + rect.height <= sheet.height() as f32);
         assert!(rect.width > 1. && rect.height > 1.);
     }
+    Ok(())
+}
+
+#[test]
+fn release_outside_the_window_cannot_equip_the_previous_hover_target() {
+    let frame = ready();
+    let mut hud = Hud::default();
+    hud.update(&frame, 0, &click(397., 566.));
+    let mut input = Input::default();
+    input.mouse = (256., 423.);
+    input.inside = true;
+    input.button(true);
+    hud.update(&frame, 0, &input);
+    input.reset();
+    input.inside = false;
+    input.button(false);
+    hud.update(&frame, 0, &input);
+    assert!(hud.panel == Panel::Weapons && hud.chosen_weapon().is_none());
+}
+
+#[test]
+fn selecting_by_keyboard_while_dragging_survives_until_the_command_tick() -> anyhow::Result<()> {
+    let mut play = practice()?;
+    let mut input = Input::default();
+    input.press_key(KeyI);
+    advance(&mut play, &mut input, 1)?;
+    input.mouse = (400., 291.);
+    input.inside = true;
+    input.button(true);
+    advance(&mut play, &mut input, 1)?;
+    input.press_key(Digit7);
+    advance(&mut play, &mut input, 1)?;
+    input.mouse = (510., 152.);
+    advance(&mut play, &mut input, 17)?;
+    input.button(false);
+    advance(&mut play, &mut input, 20)?;
+    let frame = play.finish()?.unwrap().verify()?;
+    assert_eq!(frame.players[0].weapon, Weapon::Sniper);
+    assert_eq!(frame.players[0].ammo, SPAWN_AMMO);
     Ok(())
 }

@@ -61,9 +61,9 @@ impl Hud {
             self.picker = Picker::default();
             return;
         }
-        let over = target((input.mouse.0.floor() as i32, input.mouse.1.floor() as i32));
-        self.picker.over =
-            over.filter(|_| input.inside && (!input.touch_active() || input.left_down));
+        let over = target((input.mouse.0.floor() as i32, input.mouse.1.floor() as i32))
+            .filter(|_| input.inside);
+        self.picker.over = over.filter(|_| !input.touch_active() || input.left_down);
         if let Some(pos) = click {
             self.picker.pressed = target(pos);
         }
@@ -95,7 +95,7 @@ impl Picker {
         let hint = if touch {
             "Tap a weapon to equip it"
         } else {
-            "Click a weapon or press 1 through 0"
+            "Click a weapon or press its number key"
         };
         d.center(400, 205, hint, PALE);
         d.panel(

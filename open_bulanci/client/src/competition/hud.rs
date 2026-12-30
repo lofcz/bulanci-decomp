@@ -342,7 +342,7 @@ impl Hud {
         }
         match self.panel {
             Panel::Scores => d.scores(frame, self.page, Some(local), "Tab or tap to close"),
-            Panel::Help => d.player_help(self.touch, frame.mode.team_play()),
+            Panel::Help => d.player_help(self.touch, frame.mode),
             Panel::Weapons => {
                 self.picker
                     .draw(&mut d, cast, player, frame.tick, self.touch);

@@ -336,9 +336,9 @@ impl Deck<'_> {
         }
     }
 
-    pub(super) fn player_help(&mut self, touch: bool, team_play: bool) {
+    pub(super) fn player_help(&mut self, touch: bool, mode: Mode) {
         if touch {
-            self.touch_help(team_play);
+            self.touch_help(mode);
             return;
         }
         self.panel(158, 82, 484, 432, INK);
@@ -374,18 +374,23 @@ impl Deck<'_> {
             self.text(353, y, action, WHITE);
         }
     }
-}
 
-impl Deck<'_> {
-    fn touch_help(&mut self, team_play: bool) {
-        self.panel(136, 82, 528, 432, INK);
-        self.text(160, 108, "Touch controls", GOLD);
-        self.fill(160, 126, 480, 1, LINE);
-        let mut y = 148;
+    fn touch_help(&mut self, mode: Mode) {
+        let inset = if mode == Mode::Competitive {
+            0
+        } else if mode.team_play() {
+            24
+        } else {
+            60
+        };
+        self.panel(136, 82 + inset, 528, 432 - inset * 2, INK);
+        self.text(160, 108 + inset, "Touch controls", GOLD);
+        self.fill(160, 126 + inset, 480, 1, LINE);
+        let mut y = 148 + inset;
         let mut row = |key: &str, action: &str| {
             self.text(160, y, key, AQUA);
             self.text(345, y, action, WHITE);
-            y += 24;
+            y += 23;
         };
         row("Left stick", "Move in any direction");
         row("Inner left stick", "Walk quietly");
@@ -395,10 +400,13 @@ impl Deck<'_> {
         row("Crosshair   /   + and -", "Toggle scope or zoom");
         row("Opposing arrows", "Cycle weapons");
         row("Weapon numbers", "Tap to open the weapon panel");
-        if team_play {
+        if mode.team_play() {
             row("Pin above left stick", "Tap to mark your position");
-            row("Drag the pin", "Mark a location or warn of an enemy");
-            row("Hand", "Hold still to plant or defuse");
+            row("Drag the pin", "Release to mark a spot");
+            row("Drag onto an enemy", "Warn your team of danger");
+        }
+        if mode == Mode::Competitive {
+            row("Hand", "Hold while still to plant or defuse");
             row("Drop bomb", "Pass the bomb to a teammate");
         }
         row("Vote", "Choose a map or kick a player");
