@@ -6,6 +6,7 @@ const deliver = new NativeFunction(Process.getModuleByName("user32.dll").getExpo
     "int", ["pointer", "uint", "uint", "uint"], "stdcall");
 let tick = 0, frames = 0, body = 0, renders = 0, locks = 0, unlocks = 0;
 let buffer = null, capture = null;
+let finishMenu = window => deliver(window, 0x10, 0, 0);
 
 // Control only the external clock observations made by the two engine clock
 // readers and the local-time call used for the initial random seed.
@@ -186,7 +187,7 @@ Interceptor.attach(at("blitResult"), {
         // Send from the window thread while both engines are at the same
         // frame boundary. Posting mouse moves lets Windows coalesce them.
         if (frames === config.frames) {
-            deliver(window, 0x10, 0, 0);
+            finishMenu(window);
         } else {
             const [x, y] = config.positions[frames - 1];
             deliver(window, 0x200, 0, (y << 16) | x);

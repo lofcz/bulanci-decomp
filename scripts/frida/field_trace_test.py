@@ -42,6 +42,25 @@ class Samples(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "independent accesses"):
                 trace.validate("app", [record], [], 2, True)
 
+    def test_exit_sound_can_only_start_after_the_final_menu_frame(self):
+        watches = [dict(name=name, begin=0, end=3, fields={
+            field: dict(nextPC={"init": 1, "command": 1}) for field in fields
+        }) for name, fields in trace.CASES["menu"].items()]
+
+        def replay(exits):
+            events = []
+            for frame, digest in enumerate(("first", "last"), 1):
+                events.append(dict(frame=frame, sha256=digest))
+                events.extend(dict(event="menuExit", frame=f) for f in exits if f == frame)
+            events.append(dict(event="finished", result=0, released=True))
+            events.append(dict(event="fields", descriptors=[11], casts={"13": 1}))
+            return trace.validate("menu", watches, events, 2, False)
+
+        for exits in ([], [1], [1, 2], [2, 2]):
+            with self.subTest(exits=exits), self.assertRaisesRegex(ValueError, "close the menu"):
+                replay(exits)
+        self.assertEqual(replay([2])["exitFrame"], 2)
+
 
 class Config(unittest.TestCase):
     def test_wide_names_are_counted_in_code_units(self):
@@ -57,6 +76,11 @@ class Config(unittest.TestCase):
             saved, offset = trace.profile(blob)
             self.assertEqual(saved, raw)
             self.assertEqual(offset, len(header) + len(bindings) + 22)
+            wide, wide_offset = trace.profile(blob, trace.MARKER, clear_names=False)
+            self.assertEqual(wide_offset, offset)
+            self.assertEqual(wide[:offset], raw[:offset])
+            self.assertEqual(wide[offset:offset + 4], struct.pack("<i", trace.MARKER))
+            self.assertEqual(wide[offset + 4:], raw[offset + 4:])
             control, pos = trace.profile(blob, 0)
             variant, other = trace.profile(blob, trace.MARKER)
             self.assertEqual(pos, len(header) + 6 * 6 + 22)

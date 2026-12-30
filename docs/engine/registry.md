@@ -93,6 +93,20 @@ format version 180 and the narrow GUID. It also copies the saved GUID
 into `CGame::levelGuid` at `0x0041372a` and selects that level in the
 populated lobby list at `0x00410bd0`. Version 1.80 omits both steps.
 
+The `settings` case in [field_trace.py](../../scripts/frida/field_trace.py)
+replays a factory save and a restart in a private Wine prefix. At offset
+43 in the factory save, 1.80 requests 27,392 bytes with only 155 left
+and restores the defaults. Version 1.82 reloads all six bindings without
+calling the defaults routine.
+
+The same probe changes only the integer between audio balance and the
+history page. It uses empty names in both 1.80 profiles to get past the
+narrow reader and keeps the original names in 1.82. Both releases preserve
+the integer across a save and restart. The other decoded fields and all
+144 displayed training frames match the control on each run. These
+observations establish persistence. The purpose of the setting is still
+unclear.
+
 ---
 
 ## 5. Reverse Engineering Notes

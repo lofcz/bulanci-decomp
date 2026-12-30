@@ -1,9 +1,10 @@
 """Trace selected fields in a local training game under Wine and Xvfb.
 
-Run python scripts/frida/field_trace.py after the exact build. Requires the
-display_loop Frida runtime and hardware breakpoints for owned tasks on x86-64
-Linux. Each nextPC is the instruction pointer after a sampled access on the
-game's main thread. A count of zero applies only to the recorded lifetime.
+Run python scripts/frida/field_trace.py after the exact build. Set
+BULANCI_RELEASE=1.82 to trace that build instead of 1.80. Requires the
+display_loop Frida runtime and hardware breakpoints for owned tasks on
+x86-64 Linux. Each nextPC is the instruction pointer after a sampled access
+on the game's main thread. A zero count applies only to the recorded lifetime.
 """
 
 import argparse
@@ -34,6 +35,15 @@ CASES = {
     "settings": {"CBulanciConfigStore": ("historyPage.low",)},
 }
 MARKER = 0x13579BDF
+SITES = {
+    "classRegistry": 0x42E8F0, "tryCast": 0x42E9A0, "palette": 0x413C50,
+    "winMain": 0x402680, "gameCtor": 0x4026F0, "advertising": 0x40E5F0,
+    "advertisingDtor": 0x401A10, "exitDialog": 0x411B50, "windowDtor": 0x401910,
+    "listViewer": 0x408C00, "listViewerDtor": 0x408020, "actorCtor": 0x41E4B0,
+    "actorDtor": 0x41ADB0, "lobby": 0x4104F0, "lobbyDtor": 0x40BB90,
+    "arenaDtor": 0x41B850, "defaults": 0x40A290, "readPastEnd": 0x435265,
+    "narrowReturn": 0x42E37B, "saveSetting": 0x409E14, "writeResult": 0x438086,
+}
 
 
 def probe():
@@ -62,7 +72,7 @@ def probe():
         (work / "saved").write_bytes(data)
 
 
-def profile(blob, marker=None):
+def profile(blob, marker=None, *, clear_names=True):
     raw = b"".join(gzip_stream.decode(blob)[0])
     if len(raw) < 2 or raw[0] != 180:
         raise ValueError("expected config version 180")
@@ -75,7 +85,10 @@ def profile(blob, marker=None):
         end = pos + 6 + 2 * length
         if end > len(raw):
             raise ValueError("truncated player name")
-        result.extend(raw[pos:pos + 2] + bytes(4) if marker is not None else raw[pos:end])
+        if marker is not None and clear_names:
+            result.extend(raw[pos:pos + 2] + bytes(4))
+        else:
+            result.extend(raw[pos:end])
         pos = end
     rest = raw[pos:]
     skip = struct.calcsize("<4B2B3Ii")
@@ -111,7 +124,12 @@ def validate(case, watches, trace, expected_frames, training):
     if len(frames) < 2 or len({r["sha256"] for r in frames}) < 2:
         raise ValueError("missing or static displayed frames")
     if len(frames) != expected_frames:
-        raise ValueError("incomplete frame replay")
+        raise ValueError(f"{case}: captured {len(frames)} of {expected_frames} frames")
+    if case == "menu":
+        exits = [r["frame"] for r in trace if r.get("event") == "menuExit"]
+        if exits != [expected_frames]:
+            raise ValueError(f"expected to close the menu after frame {expected_frames}, got {exits}")
+        state = dict(state, exitFrame=exits[0])
     if training:
         if not all("gameplay" in frame for frame in frames):
             raise ValueError("missing gameplay frames")
@@ -124,10 +142,13 @@ def validate(case, watches, trace, expected_frames, training):
 
 
 def sites():
+    import release
+
     rows = (ROOT / "config/bulanci/matches.jsonl").read_text().splitlines()
     addresses = {k: v for row in map(json.loads, rows) for k, v in row["bindings"].items()}
     data = {k: addresses[v] for k, v in display_loop.DATA.items()}
-    return dict(display_loop.SITES, **data, **display_loop.TRAINING_SITES, lobby=0x4104f0)
+    locations = display_loop.SITES | data | display_loop.TRAINING_SITES | SITES
+    return {name: release.address(va) for name, va in locations.items()}
 
 
 def run(work, output, case, label, image, training, seed=None):
@@ -181,6 +202,8 @@ def run(work, output, case, label, image, training, seed=None):
 
 
 def settings(work, output, reference, exact):
+    import release
+
     results = {}
 
     def replay(name, image, training=False, seed=None):
@@ -196,16 +219,20 @@ def settings(work, output, reference, exact):
 
     defaults = replay("factory", reference)
     reloaded = replay("reload", exact)
-    if defaults != reloaded or not all(results[key]["defaults"] == 1 for key in ("factory", "reload")):
-        raise ValueError("expected the original factory settings on both launches")
+    narrow_names = release.NAME == "1.80"
+    if defaults != reloaded or results["factory"]["defaults"] != 1:
+        raise ValueError("factory settings changed on reload")
     failure = results["reload"].get("failedName")
-    if not failure or failure["requested"] <= failure["available"]:
-        raise ValueError("missing the narrow name read failure on reload")
-    print(f"  Name read failed at {failure['offset']} with {failure['requested']} bytes "
-          f"requested and {failure['available']} remaining")
+    if narrow_names:
+        if results["reload"]["defaults"] != 1 or not failure or failure["requested"] <= failure["available"]:
+            raise ValueError("missing the narrow name read failure on reload")
+        print(f"  Name read failed at {failure['offset']} with {failure['requested']} bytes "
+              f"requested and {failure['available']} remaining")
+    elif results["reload"]["defaults"] or failure:
+        raise ValueError("wide player names failed to reload")
     saved = []
     for name, image, value in (("control", reference, 0), ("marker", exact, MARKER)):
-        raw, _ = profile(defaults, value)
+        raw, _ = profile(defaults, value, clear_names=narrow_names)
         first = replay(name, image, True, gzip_stream.encode(raw))
         after = replay(name + "-restart", image, True)
         for key in (name, name + "-restart"):
@@ -229,14 +256,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", dest="cases", action="append", choices=CASES,
                         help="repeat to select cases, defaults to all")
-    parser.add_argument("--output", type=Path, default=ROOT / "build/verify/fields")
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     sys.path.insert(0, str(ROOT / "scripts"))
     import match_leaf as leaf
+    import release
+    if args.output is None:
+        args.output = ROOT / "build/verify" / ("fields" + release.SUFFIX)
     reference = leaf.reference_image()
-    exact = (ROOT / "build/exact/bulanci.exe").read_bytes()
+    exact = (ROOT / ("build/exact" + release.SUFFIX) / "bulanci.exe").read_bytes()
     if reference != exact:
-        raise ValueError("rebuild with scripts/build_game.py --exact before tracing")
+        raise ValueError(f"rebuild with scripts/build_game.py --exact --release {release.NAME} before tracing")
     args.output.mkdir(parents=True, exist_ok=True)
     for case in dict.fromkeys(args.cases or CASES):
         with tempfile.TemporaryDirectory(prefix="bulanci-fields-") as directory:
