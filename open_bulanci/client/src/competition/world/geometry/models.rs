@@ -7,6 +7,8 @@ use std::mem::size_of;
 use std::ops::Range;
 use std::sync::LazyLock;
 
+mod lod;
+
 pub(super) struct Model {
     name: &'static str,
     bounds: Bounds,
@@ -64,6 +66,7 @@ pub(super) struct Group {
 
 pub(in super::super) struct Batch {
     pub indices: Range<u32>,
+    distant: Option<lod::Distant>,
     pub instances: Range<u32>,
     pub chunks: Vec<Chunk>,
 }
@@ -182,8 +185,11 @@ impl Group {
             mesh.instances.extend_from_slice(cell);
             chunks.push(bounds.chunk(at..mesh.instances.len() as u32));
         }
+        let indices = index..mesh.indices.len() as u32;
+        let distant = self.distant(mesh);
         mesh.models.push(Batch {
-            indices: index..mesh.indices.len() as u32,
+            indices,
+            distant,
             instances: first..mesh.instances.len() as u32,
             chunks,
         });

@@ -257,7 +257,12 @@ impl Level {
             pass.set_vertex_buffer(1, instances.slice(..));
             pass.draw_indexed(geometry.terrain.clone(), 0, 0..1);
             for model in &geometry.models {
-                draw_model(&mut pass, &instances, model, model.instances.clone());
+                draw_model(
+                    &mut pass,
+                    &instances,
+                    model.indices.clone(),
+                    model.instances.clone(),
+                );
             }
         }
         let side = lighting::ATLAS_SIDE as u32;
@@ -295,12 +300,12 @@ impl Level {
 fn draw_model(
     pass: &mut gpu::RenderPass<'_>,
     buffer: &gpu::Buffer,
-    model: &Batch,
+    indices: Range<u32>,
     range: Range<u32>,
 ) {
     let offset = range.start as u64 * std::mem::size_of::<Instance>() as u64;
     pass.set_vertex_buffer(1, buffer.slice(offset..));
-    pass.draw_indexed(model.indices.clone(), 0, 0..range.end - range.start);
+    pass.draw_indexed(indices, 0, 0..range.end - range.start);
 }
 
 fn attachment(view: &gpu::TextureView) -> gpu::RenderPassColorAttachment<'_> {
@@ -580,7 +585,12 @@ impl Renderer {
         pass.set_index_buffer(level.index.slice(..), gpu::IndexFormat::Uint32);
         for model in &level.models {
             Chunk::visible(&model.chunks, camera, |range| {
-                draw_model(pass, &level.instances, model, range)
+                draw_model(
+                    pass,
+                    &level.instances,
+                    model.indices_at(level.uniforms.zoom()),
+                    range,
+                )
             });
         }
         pass.set_vertex_buffer(1, level.instances.slice(..));

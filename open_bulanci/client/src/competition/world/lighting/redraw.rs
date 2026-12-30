@@ -26,6 +26,10 @@ impl Region {
 }
 
 impl Uniforms {
+    pub(in super::super) fn zoom(&self) -> f32 {
+        self.center[3]
+    }
+
     pub(in super::super) fn changed_lights(&self, previous: &Self) -> Option<Region> {
         if self.center != previous.center
             || self.right != previous.right
