@@ -37,6 +37,82 @@ fn exchange(host: &Replicator, peer: &mut Peer, client: &mut Client) -> Result<u
 }
 
 #[test]
+fn teammates_keep_inventory_while_an_opponent_only_sees_the_held_weapon() -> Result<()> {
+    let mut scene = mill();
+    scene.economy = true;
+    scene.players[1].spawn(Point::new(1024, 600, 0), 0);
+    for p in &mut scene.players {
+        p.cash = 2_500;
+        p.fire_ready = 26;
+        p.dash_ready = 33;
+    }
+    let mut host = Replicator::default();
+    let mut peer = Peer::new(Some(0));
+    let mut client = Client::new(Some(0));
+    for _ in 0..2 {
+        host.begin_tick(&scene);
+        exchange(&host, &mut peer, &mut client)?;
+        let seen = client.latest().unwrap();
+        assert_eq!(&perspective(&scene, 0).0, seen);
+        assert!(seen.economy);
+        let enemy = &seen.players[1];
+        assert!(enemy.visible);
+        assert_eq!(enemy.weapon, scene.players[1].weapon);
+        assert_eq!(enemy.ammo, [0; 10]);
+        assert_eq!((enemy.cash, enemy.fire_ready, enemy.dash_ready), (0, 0, 0));
+        for id in [0, 2] {
+            assert_eq!(seen.players[id].cash, scene.players[id].cash);
+            assert_eq!(seen.players[id].ammo, scene.players[id].ammo);
+            assert_eq!(seen.players[id].dash_ready, scene.players[id].dash_ready);
+        }
+        let mut baseline = Replicator::default();
+        baseline.begin_tick(&scene);
+        let packet = baseline.try_packets(&mut Peer::new(Some(0)))?;
+        scene.players[1].cash += 1000;
+        scene.players[1].ammo[0] -= 1;
+        scene.players[1].fire_ready += 15;
+        scene.players[1].dash_ready += 60;
+        let mut hidden = Replicator::default();
+        hidden.begin_tick(&scene);
+        assert_eq!(packet, hidden.try_packets(&mut Peer::new(Some(0)))?);
+        scene.tick += 1;
+        scene.players[1].weapon = Weapon::Sniper;
+        for id in [0, 2] {
+            scene.players[id].cash += 100;
+            scene.players[id].ammo[0] -= 1;
+            scene.players[id].dash_ready += 1;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn distant_breakages_never_announce_a_fight_on_the_other_side_of_the_map() -> Result<()> {
+    let mut scene = match_frame(Mode::BattleRoyale);
+    let lamp = scene.map().lights[0].pos;
+    let far = *scene
+        .map()
+        .drops
+        .iter()
+        .max_by_key(|p| p.distance_squared(lamp))
+        .unwrap();
+    scene.players[0].spawn(far, 0);
+    let packets = |f: &Frame| {
+        let mut host = Replicator::default();
+        host.begin_tick(f);
+        host.try_packets(&mut Peer::new(Some(0)))
+    };
+    let before = packets(&scene)?;
+    scene.broken_lights |= 1;
+    scene.events.push(Event::Light { index: 0 });
+    assert_eq!(perspective(&scene, 0).0.broken_lights & 1, 0);
+    assert_eq!(before, packets(&scene)?);
+    scene.players[0].spawn(lamp, 1);
+    assert_eq!(perspective(&scene, 0).0.broken_lights & 1, 1);
+    Ok(())
+}
+
+#[test]
 fn overhead_fire_is_a_sound_only_and_hidden_motion_does_not_change_the_packet() -> Result<()> {
     let mut frame = mill();
     let shooter = frame.players[1].clone();
@@ -114,7 +190,7 @@ fn visibility_deltas_remove_prior_contacts_through_smoke_then_rebuild_every_fiel
     let full_size = exchange(&host, &mut peer, &mut client)?;
     assert_eq!(
         client.latest().unwrap().players[1],
-        interest::remote_actor(&frame.players[1])
+        interest::Access::Opponent.project(&frame.players[1])
     );
     frame.tick += 1;
     frame.players[1].pos.y += 6;
@@ -131,7 +207,7 @@ fn visibility_deltas_remove_prior_contacts_through_smoke_then_rebuild_every_fiel
     let delta_size = exchange(&host, &mut peer, &mut client)?;
     assert_eq!(
         client.latest().unwrap().players[1],
-        interest::remote_actor(&frame.players[1])
+        interest::Access::Opponent.project(&frame.players[1])
     );
     assert!(full_size > delta_size);
     frame.tick += 1;
@@ -150,7 +226,7 @@ fn visibility_deltas_remove_prior_contacts_through_smoke_then_rebuild_every_fiel
     exchange(&host, &mut peer, &mut client)?;
     assert_eq!(
         client.latest().unwrap().players[1],
-        interest::remote_actor(&frame.players[1])
+        interest::Access::Opponent.project(&frame.players[1])
     );
     Ok(())
 }
@@ -528,7 +604,7 @@ fn run_royale(ticks: u32) -> Result<()> {
             if actor.visible {
                 if usize::from(actor.id) != id {
                     let actual = &game.frame.players[usize::from(actor.id)];
-                    assert_eq!(actor, &interest::remote_actor(actual));
+                    assert_eq!(actor, &interest::Access::Opponent.project(actual));
                 }
             } else {
                 assert_eq!(actor.pos, Point::default());

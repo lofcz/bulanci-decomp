@@ -2,7 +2,7 @@ use super::super::{
     map::MAP_COUNT, rules::Objectives, Actor, Event, Frame, Point, MAX_PLAYERS, NAME_LIMIT,
 };
 use super::{
-    interest::{bit, facing, remote_actor},
+    interest::{bit, Access},
     peer::Baseline,
     Feed, Sound,
 };
@@ -141,7 +141,7 @@ impl Writer {
         baseline: Option<&Actor>,
         mask: u128,
         prev: u128,
-        remote: bool,
+        access: Access,
     ) -> Result<()> {
         let id = player.id;
         let known = bit(id) & prev != 0;
@@ -153,8 +153,8 @@ impl Writer {
             return Ok(());
         }
         let replace = |writer: &mut Self| {
-            if remote {
-                writer.push(&(id, REPLACE, remote_actor(player)))
+            if access != Access::Full {
+                writer.push(&(id, REPLACE, access.project(player)))
             } else {
                 writer.push(&(id, REPLACE, player))
             }
@@ -169,16 +169,8 @@ impl Writer {
         if player.name != old.name || identity(player) != identity(old) {
             return replace(self);
         }
-        let weapon = |p: &Actor| (p.weapon, p.ammo, p.cash);
-        let timers = |p: &Actor| {
-            (
-                p.dash_until,
-                p.dash_ready,
-                p.fire_ready,
-                p.reload_ready,
-                p.flash_until,
-            )
-        };
+        let weapon = |p: &Actor| access.loadout(p);
+        let timers = |p: &Actor| access.timers(p);
         let stats = |p: &Actor| {
             (
                 p.hp,
@@ -191,7 +183,7 @@ impl Writer {
             )
         };
         let changed = |flag, differs| if differs { flag } else { 0 };
-        let aim = |p: &Actor| if remote { facing(p) } else { p.aim };
+        let aim = |p: &Actor| access.aim(p);
         let displacement = aim(player) - aim(old);
         let flags = changed(POS, player.pos != old.pos)
             | changed(AIM, displacement != Point::default())
@@ -376,10 +368,11 @@ impl Snapshot {
             writer.push(&frame.smokes)?;
         }
         writer.0.push(players.len() as u8);
+        let viewer = seat.and_then(|id| players.get(usize::from(id)));
         for (index, player) in players.iter().enumerate() {
             ensure!(usize::from(player.id) == index, "non-contiguous slot");
-            let remote = seat.is_some_and(|viewer| viewer != player.id);
-            writer.change(player, old.get(index), mask, old_mask, remote)?;
+            let access = Access::to(viewer, player);
+            writer.change(player, old.get(index), mask, old_mask, access)?;
         }
         Ok(writer.0)
     }

@@ -41,10 +41,8 @@ fn present(frame: &Frame, view: Feed, seat: u8) -> (Frame, Vec<Sound>) {
         .map(|p| {
             if scope.mask & interest::bit(p.id) == 0 {
                 delta::redact(p)
-            } else if p.id == seat {
-                p.clone()
             } else {
-                interest::remote_actor(p)
+                interest::Access::to(frame.player(seat), p).project(p)
             }
         })
         .collect();

@@ -99,10 +99,64 @@ pub(super) fn facing(actor: &Actor) -> Point {
     eye + Point::new(project(x), project(y), 0)
 }
 
-pub(super) fn remote_actor(actor: &Actor) -> Actor {
-    Actor {
-        aim: facing(actor),
-        ..actor.clone()
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub(super) enum Access {
+    Full,
+    Teammate,
+    Opponent,
+}
+
+impl Access {
+    pub fn to(viewer: Option<&Actor>, subject: &Actor) -> Self {
+        match viewer {
+            Some(p) if !p.allied(subject) => Self::Opponent,
+            Some(p) if p.id != subject.id => Self::Teammate,
+            _ => Self::Full,
+        }
+    }
+
+    pub fn aim(self, player: &Actor) -> Point {
+        if self == Self::Full {
+            player.aim
+        } else {
+            facing(player)
+        }
+    }
+
+    pub fn loadout(self, player: &Actor) -> (Weapon, [u8; 10], u16) {
+        if self == Self::Opponent {
+            (player.weapon, [0; 10], 0)
+        } else {
+            (player.weapon, player.ammo, player.cash)
+        }
+    }
+
+    pub fn timers(self, p: &Actor) -> (u32, u32, u32, u32, u32) {
+        if self == Self::Opponent {
+            (p.dash_until, 0, 0, 0, p.flash_until)
+        } else {
+            (
+                p.dash_until,
+                p.dash_ready,
+                p.fire_ready,
+                p.reload_ready,
+                p.flash_until,
+            )
+        }
+    }
+
+    pub fn project(self, p: &Actor) -> Actor {
+        let mut state = p.clone();
+        state.aim = self.aim(p);
+        (state.weapon, state.ammo, state.cash) = self.loadout(p);
+        (
+            state.dash_until,
+            state.dash_ready,
+            state.fire_ready,
+            state.reload_ready,
+            state.flash_until,
+        ) = self.timers(p);
+        state
     }
 }
 
@@ -259,6 +313,33 @@ impl Scope<'_> {
         bomb
     }
 
+    fn broken_lights(&self) -> u64 {
+        let mut remaining = self.frame.broken_lights;
+        let Some(viewer) = self.viewer else {
+            return remaining;
+        };
+        if !self.can_see || remaining == 0 {
+            return 0;
+        }
+        let eye = combat::aim_at(viewer);
+        let range = combat::view_range(viewer.weapon);
+        let map = self.frame.map();
+        let mut visible = 0;
+        while remaining != 0 {
+            let index = remaining.trailing_zeros();
+            if let Some(light) = map.lights.get(index as usize) {
+                if within(eye, light.pos, range + light.radius)
+                    && (within(eye, light.pos, light.radius)
+                        || map.potentially_visible(eye, light.pos))
+                {
+                    visible |= 1 << index;
+                }
+            }
+            remaining &= remaining - 1;
+        }
+        visible
+    }
+
     pub fn state(&self) -> Frame {
         let frame = self.frame;
         let mut state = Frame {
@@ -272,7 +353,7 @@ impl Scope<'_> {
             round: frame.round,
             scores: frame.scores,
             limit: frame.limit,
-            broken_lights: frame.broken_lights,
+            broken_lights: self.broken_lights(),
             objectives: frame.objectives.clone(),
             ..Frame::default()
         };
