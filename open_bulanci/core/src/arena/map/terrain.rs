@@ -1,11 +1,12 @@
 use super::{Map, Material, Point, Solid, HEIGHT, RADIUS, STEP};
-use crate::arena::destruction::State;
+use crate::arena::{destruction::State, interactions};
 use std::ops::Deref;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Terrain<'a> {
     pub(super) map: &'a Map,
     pub(super) state: Option<&'a State>,
+    clock: Option<(&'a interactions::State, u32)>,
 }
 
 impl<'a> From<&'a Map> for Terrain<'a> {
@@ -27,11 +28,40 @@ impl<'a> Terrain<'a> {
         Self {
             map,
             state: Some(state),
+            clock: None,
         }
     }
 
     pub(super) fn base(map: &'a Map) -> Self {
-        Self { map, state: None }
+        Self {
+            map,
+            state: None,
+            clock: None,
+        }
+    }
+
+    pub(in crate::arena) fn timed(mut self, state: &'a interactions::State, tick: u32) -> Self {
+        self.clock = Some((state, tick));
+        self
+    }
+
+    pub(in crate::arena) fn projected<'b>(
+        &'b self,
+        state: Option<&'b State>,
+        ahead: u32,
+    ) -> Terrain<'b> {
+        Terrain {
+            map: self.map,
+            state: state.or(self.state),
+            clock: self
+                .clock
+                .map(|(watch, tick)| (watch, tick.saturating_add(ahead))),
+        }
+    }
+
+    pub(in crate::arena) fn damageable(&self, id: u16) -> bool {
+        self.clock
+            .is_none_or(|(watch, tick)| interactions::can_damage_at(self.map, watch, id, tick))
     }
 
     pub(in crate::arena) fn damage_state(&self) -> Option<&'a State> {

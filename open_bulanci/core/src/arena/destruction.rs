@@ -117,15 +117,15 @@ impl State {
 
 impl Frame {
     pub fn terrain(&self) -> Terrain<'_> {
-        Terrain::new(self.map(), &self.destruction)
+        Terrain::new(self.map(), &self.destruction).timed(&self.interactions, self.tick)
     }
 }
 
 pub(super) fn record_impact(frame: &mut Frame, mut hit: Impact) {
     let map = &*frame.level();
-    hit.broken = hit
-        .part
-        .is_some_and(|id| frame.destruction.harm(map, id, hit.energy));
+    hit.broken = hit.part.is_some_and(|id| {
+        super::interactions::can_damage(frame, id) && frame.destruction.harm(map, id, hit.energy)
+    });
     frame.events.push(super::Event::Impact(hit));
 }
 
@@ -147,6 +147,7 @@ pub(super) fn dash(
     for id in map.parts_near(eye) {
         let part = &map.parts[usize::from(id)];
         if frame.destruction.broken(id.into())
+            || !super::interactions::can_damage(frame, id)
             || part.max.z <= actor.pos.z
             || part.min.z >= actor.pos.z + super::combat::HEIGHT
         {

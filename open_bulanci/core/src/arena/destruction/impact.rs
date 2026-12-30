@@ -49,7 +49,9 @@ pub(in crate::arena) fn strike(
     let map = &*frame.level();
     let material = contact.solid.map_or(map.ground, |wall| wall.material);
     let pos = contact.hit.pos;
+    let shielded = contact.part.is_some_and(|id| !terrain.damageable(id));
     if continuing
+        && !shielded
         && contact.solid.is_some_and(|s| {
             from.x > s.min.x
                 && from.x < s.max.x
@@ -72,6 +74,9 @@ pub(in crate::arena) fn strike(
             broken: false,
         },
     );
+    if shielded {
+        return None;
+    }
     let exit = contact.exit(from, probe(from, to))?;
     if exit == from {
         return None;
@@ -95,6 +100,9 @@ impl Terrain<'_> {
             let Some(contact) = self.contact(from, to) else {
                 return energy;
             };
+            if contact.part.is_some_and(|id| !self.damageable(id)) {
+                return 0;
+            }
             if receiving.is_some() && contact.part == receiving {
                 return energy;
             }

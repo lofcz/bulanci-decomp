@@ -137,6 +137,25 @@ fn players_can_land_and_recover_after_every_authored_support_breaks() {
             tick(&mut combat, &mut frame, &[]);
             assert_eq!(frame.players[0].pos, top);
             assert_eq!(frame.players[1].pos, above);
+            if let Some((id, sentry)) = level
+                .interactions
+                .sentries
+                .iter()
+                .enumerate()
+                .find(|(_, sentry)| usize::from(sentry.body) == index)
+            {
+                if let Some([start, _]) = sentry.exposure {
+                    frame
+                        .interactions
+                        .watches
+                        .push(crate::arena::interactions::Watch {
+                            index: id as u16,
+                            lane: 0,
+                            start: frame.tick,
+                        });
+                    frame.tick += start;
+                }
+            }
             record_impact(
                 &mut frame,
                 Impact {

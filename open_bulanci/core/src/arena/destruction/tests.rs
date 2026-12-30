@@ -497,3 +497,82 @@ fn throw_forecast_breaks_weak_cover_without_mutating_the_live_map() {
         assert_eq!(expected.y < 124, shatters);
     }
 }
+
+fn sentry_range() -> Frame {
+    use crate::arena::interactions::{Lane, Sentry, Watch};
+    let mut frame = panel_range(serde_json::json!([
+        {"min":[64,124,0],"max":[192,132,64],"material":"Glass","tag":"retractable panel"}
+    ]));
+    let map = std::sync::Arc::get_mut(&mut frame.playtest.as_mut().unwrap().0).unwrap();
+    map.interactions.sentries.push(Sentry {
+        body: 0,
+        shield: None,
+        weapon: Weapon::Pistol,
+        interval: 120,
+        windup: 32,
+        duration: 64,
+        exposure: Some([24, 45]),
+        lanes: vec![Lane {
+            min: Point::default(),
+            max: Point::new(32, 32, 32),
+            muzzle: Point::new(64, 124, 16),
+            facing: Point::new(-1, 0, 0),
+        }],
+    });
+    frame.interactions.watches.push(Watch {
+        index: 0,
+        lane: 0,
+        start: 0,
+    });
+    frame
+}
+
+#[test]
+fn retracted_sentries_stop_sniper_rounds_and_block_blast_pressure() {
+    for tick in [23, 24, 44, 45] {
+        let mut frame = sentry_range();
+        let exposed = (24..45).contains(&tick);
+        let from = aim_at(&frame.players[0]);
+        let to = aim_at(&frame.players[1]);
+        frame.tick = tick;
+        assert_eq!(frame.terrain().transmission(from, to, None) > 0, exposed);
+        frame.tick -= 1;
+        fire(&mut Combat::default(), &mut frame, Weapon::Sniper);
+        assert_eq!(frame.players[1].hp < MAX_HEALTH, exposed);
+        assert_eq!(frame.destruction.damage(0) > 0, exposed);
+        assert_eq!(frame.destruction.broken(0), exposed);
+    }
+}
+
+#[test]
+fn throw_forecast_uses_sentry_exposure_on_impact() {
+    for (launch, exposed) in [(22, true), (43, false)] {
+        let mut frame = sentry_range();
+        frame.players.truncate(1);
+        frame.tick = launch;
+        let from = aim_at(&frame.players[0]);
+        let aim = Point::new(132, 15, from.z);
+        let forecast =
+            crate::arena::combat::predict_throw(frame.terrain(), Weapon::Smoke, from, aim);
+        assert_eq!(frame.destruction, State::default());
+        let mut combat = Combat::default();
+        combat.step(
+            &mut frame,
+            &[Command {
+                aim,
+                fire: true,
+                weapon: Some(Weapon::Smoke),
+                ..Default::default()
+            }],
+        );
+        for _ in 0..3 * HZ {
+            tick(&mut combat, &mut frame, &[]);
+            if !frame.smokes.is_empty() {
+                break;
+            }
+        }
+        assert_eq!(frame.destruction.broken(0), exposed);
+        assert_eq!(frame.smokes[0].pos, forecast);
+        assert_eq!(forecast.y < 124, exposed);
+    }
+}

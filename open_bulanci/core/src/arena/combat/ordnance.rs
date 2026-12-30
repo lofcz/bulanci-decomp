@@ -260,7 +260,7 @@ fn surface_hit(
         slide: 125 - i64::from(surface.friction) / 2,
     };
     let bounce = rebound(velocity, hit, response);
-    let Some(id) = collision.part else {
+    let Some(id) = collision.part.filter(|id| terrain.damageable(*id)) else {
         return Some((hit, bounce, None));
     };
     let incoming = -dot(velocity, hit.normal).min(0);
@@ -373,17 +373,13 @@ pub(crate) fn predict_throw_moving<'a>(
         ..Projectile::default()
     };
     let mut forecast = None;
-    for _ in 0..ticks {
-        let current = forecast
-            .as_ref()
-            .map_or(map, |state| Terrain::new(&map, state));
+    for ahead in 0..ticks {
+        let current = map.projected(forecast.as_ref(), ahead);
         if resting(current, &p) {
             break;
         }
         toss_step(&mut p, |a, b, velocity| {
-            let current = forecast
-                .as_ref()
-                .map_or(map, |state| Terrain::new(&map, state));
+            let current = map.projected(forecast.as_ref(), ahead);
             let (hit, after, impact) = surface_hit(current, a, b, velocity)?;
             if let Some(impact) = impact {
                 if let Some(id) = impact.part {
