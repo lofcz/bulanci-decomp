@@ -1,10 +1,4 @@
 use super::{Lobby, Menus, Mode, Network, Page};
-use std::net::SocketAddr;
-
-pub(super) const LEVEL_ROWS: usize = 9;
-pub(super) const LAN_ROWS: usize = 5;
-pub(super) const VOLUME_X: i32 = 300;
-pub(super) const VOLUME_WIDTH: i32 = 200;
 pub(super) const ACTIONS: [&str; 6] = [
     "Vlevo",
     "Vpravo",
@@ -66,13 +60,10 @@ pub(super) enum Target {
     Color(usize),
     Rules,
     Rule(Mode),
-    Level(u32),
-    Step(isize),
-    Server(SocketAddr),
+    Levels,
+    Servers,
+    Scroll(super::scroll::Bar),
     Chat,
-    Music,
-    Effects,
-    Fullscreen,
     History(PageButton),
     Save,
     Resume,
@@ -115,7 +106,112 @@ impl Control {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct ListView {
+    pub area: Control,
+    pub left: i32,
+    pub top: i32,
+    pub pitch: i32,
+    width: i32,
+    count: usize,
+}
+
+impl ListView {
+    pub fn right(self) -> i32 {
+        (self.width - self.area.w).max(0)
+    }
+
+    pub fn bottom(self) -> i32 {
+        (self.count as i32 * self.pitch - self.area.h).max(0)
+    }
+
+    pub fn reveal(self, index: usize) -> i32 {
+        let start = index as i32 * self.pitch;
+        self.top
+            .min(start)
+            .max(start + self.pitch - self.area.h)
+            .clamp(0, self.bottom())
+    }
+
+    pub fn row_at(self, y: i32) -> usize {
+        ((self.top + y - self.area.y) / self.pitch) as usize
+    }
+
+    pub fn visible(self) -> std::ops::Range<usize> {
+        self.row_at(self.area.y)..(self.row_at(self.area.y + self.area.h - 1) + 1).min(self.count)
+    }
+
+    fn controls(self, controls: &mut Vec<Control>) {
+        use super::scroll::Bar;
+        let Control {
+            target, x, y, w, h, ..
+        } = self.area;
+        controls.push(self.area);
+        if self.right() > 0 {
+            controls.push(Control::new(
+                Target::Scroll(Bar::LevelsX),
+                x,
+                y + h,
+                w,
+                SCROLL_WIDTH,
+            ));
+        }
+        if self.bottom() > 0 {
+            let bar = if target == Target::Levels {
+                Bar::LevelsY
+            } else {
+                Bar::Servers
+            };
+            controls.push(Control::new(Target::Scroll(bar), x + w, y, SCROLL_WIDTH, h));
+        }
+    }
+}
+
+const SCROLL_WIDTH: i32 = 13;
+const LEVEL_PITCH: i32 = 15;
+const LEVEL_HEIGHT: i32 = 164;
+pub(super) const LEVEL_ROWS: usize = (LEVEL_HEIGHT / LEVEL_PITCH) as usize;
+
 impl Menus {
+    pub(super) fn level_list(&self) -> ListView {
+        let count = self.visible_levels.len();
+        let scroll = if count > LEVEL_ROWS { SCROLL_WIDTH } else { 0 };
+        ListView {
+            area: Control::new(
+                Target::Levels,
+                263,
+                323,
+                194 - scroll,
+                LEVEL_HEIGHT - scroll,
+            ),
+            left: self.level_left,
+            top: self.level_top,
+            pitch: LEVEL_PITCH,
+            width: 190,
+            count,
+        }
+    }
+
+    pub(super) fn server_list(&self) -> ListView {
+        let count = self.games.len();
+        let scroll = if count > 5 { SCROLL_WIDTH } else { 0 };
+        ListView {
+            area: Control::new(Target::Servers, 263, 324, 381 - scroll, 100),
+            left: 0,
+            top: self.game_top,
+            pitch: 20,
+            width: 368,
+            count,
+        }
+    }
+
+    pub(super) fn settings_origin(&self) -> (i32, i32) {
+        if self.lobby().is_some() {
+            (350, 235)
+        } else {
+            (255, 230)
+        }
+    }
     pub(super) fn chat_origin(&self, page: Page) -> Option<(i32, i32)> {
         if !self.chat.enabled() {
             return None;
@@ -176,11 +272,16 @@ impl Menus {
                 controls.push(C::button(Back, 409, 370, "Zrušit"));
             }
             Page::Settings => {
-                controls.push(C::new(Music, VOLUME_X, 228, VOLUME_WIDTH, 22));
-                controls.push(C::new(Effects, VOLUME_X, 282, VOLUME_WIDTH, 22));
-                controls.push(C::new(Fullscreen, 277, 323, 255, 24));
-                controls.push(C::button(Save, 309, 372, "OK"));
-                controls.push(C::button(Back, 409, 372, "Zrušit"));
+                let (x, y) = self.settings_origin();
+                controls.push(C::new(
+                    Scroll(super::scroll::Bar::Balance),
+                    x + 25,
+                    y + 42,
+                    245,
+                    15,
+                ));
+                controls.push(C::button(Save, x + 55, y + 90, "Ok"));
+                controls.push(C::button(Back, x + 155, y + 90, "Zrušit"));
             }
             Page::Message | Page::Help => controls.push(C::button(
                 Back,
@@ -241,49 +342,15 @@ impl Menus {
             if self.levels.len() > LEVEL_ROWS {
                 controls.push(C::new(Target::Field(Field::Search), 304, 292, 100, 22));
             }
-            for (i, &index) in self
-                .visible_levels
-                .iter()
-                .skip(self.level_top)
-                .take(LEVEL_ROWS)
-                .enumerate()
-            {
-                controls.push(C::new(
-                    Target::Level(self.levels[index].key),
-                    261,
-                    322 + i as i32 * 18,
-                    180,
-                    18,
-                ));
-            }
-            if self.visible_levels.len() > LEVEL_ROWS {
-                controls.push(C::new(Target::Step(-1), 442, 321, 17, 18));
-                controls.push(C::new(Target::Step(1), 442, 469, 17, 18));
-            }
+            self.level_list().controls(controls);
         }
         if lobby.network == Network::Internet {
             let x = if lobby.join { 260 } else { 480 };
             controls.push(C::new(Target::Field(Field::Broker), x, 322, 240, 24));
             controls.push(C::new(Target::Field(Field::Room), x, 384, 240, 24));
         } else if lobby.join {
-            for (i, game) in self
-                .games
-                .iter()
-                .skip(self.game_top)
-                .take(LAN_ROWS)
-                .enumerate()
-            {
-                controls.push(C::new(
-                    Target::Server(game.address),
-                    261,
-                    322 + i as i32 * 20,
-                    365,
-                    20,
-                ));
-            }
-            if self.games.len() > LAN_ROWS {
-                controls.push(C::new(Target::Step(-1), 628, 322, 17, 18));
-                controls.push(C::new(Target::Step(1), 628, 404, 17, 18));
+            if !lobby.browser {
+                self.server_list().controls(controls);
             }
             controls.push(C::new(Target::Field(Field::Address), 260, 451, 387, 24));
         }

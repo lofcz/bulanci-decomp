@@ -6,6 +6,7 @@ mod layout;
 mod model;
 mod movie;
 mod render;
+mod scroll;
 #[cfg(test)]
 mod tests;
 
@@ -20,6 +21,7 @@ use model::Lobby;
 pub use model::{LanGame, LocalPlayer, MatchSetup, MenuAction, Mode, Network, ScoreRow, Settings};
 pub use movie::{MovieAudio, MovieEvent};
 pub(crate) use render::draw_poem_line;
+use scroll::Bar;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
@@ -74,8 +76,10 @@ pub struct Menus {
     games: Vec<LanGame>,
     roster: Vec<String>,
     capacity: u8,
-    level_top: usize,
-    game_top: usize,
+    level_left: i32,
+    level_top: i32,
+    game_top: i32,
+    scroll_hold: Option<scroll::Hold>,
     replay: bool,
     focus: Option<Target>,
     press: Option<Target>,
@@ -130,7 +134,9 @@ impl Menus {
             games: Vec::new(),
             roster: Vec::new(),
             capacity: 0,
+            level_left: 0,
             level_top: 0,
+            scroll_hold: None,
             game_top: 0,
             replay: false,
             focus: None,
@@ -315,10 +321,8 @@ impl Menus {
     pub fn set_lan_games(&mut self, mut games: Vec<LanGame>) {
         games.sort_by_key(|game| game.address);
         games.dedup_by_key(|game| game.address);
-        self.game_top = self
-            .game_top
-            .min(games.len().saturating_sub(layout::LAN_ROWS));
         self.games = games;
+        self.game_top = self.game_top.min(self.server_list().bottom());
     }
 
     fn page(&self) -> Option<Page> {
@@ -342,6 +346,9 @@ impl Menus {
         }
         self.pages.push(page);
         self.reset_focus();
+        if page == Page::Settings {
+            self.focus = Some(Target::Save);
+        }
     }
 
     fn reset_focus(&mut self) {
@@ -351,6 +358,7 @@ impl Menus {
         self.focus = None;
         self.editing = None;
         self.press = None;
+        self.scroll_hold = None;
         self.capture = None;
         self.message.clear();
     }
@@ -405,9 +413,7 @@ impl Menus {
         if let Some(&index) = self.visible_levels.get(self.level_index()) {
             self.settings.level = self.levels[index].key;
         }
-        self.level_top = self
-            .level_top
-            .min(self.visible_levels.len().saturating_sub(layout::LEVEL_ROWS));
+        self.level_left = 0;
         self.reveal_level();
         self.message.clear();
     }
@@ -416,16 +422,20 @@ impl Menus {
         if let Some(&index) = self.visible_levels.get(row) {
             self.settings.level = self.levels[index].key;
             self.reveal_level();
-            self.focus = Some(Target::Level(self.settings.level));
+            self.focus = Some(Target::Levels);
         }
     }
 
     fn reveal_level(&mut self) {
-        let selected = self.level_index();
-        self.level_top = self
-            .level_top
-            .min(selected)
-            .max((selected + 1).saturating_sub(layout::LEVEL_ROWS));
+        self.level_top = self.level_list().reveal(self.level_index());
+    }
+
+    fn select_server(&mut self, index: usize) {
+        if let Some(game) = self.games.get(index) {
+            self.game_top = self.server_list().reveal(index);
+            self.settings.lan_address = game.address.to_string();
+            self.focus = Some(Target::Servers);
+        }
     }
 
     fn step_list(&mut self, direction: isize) {
@@ -440,12 +450,7 @@ impl Menus {
             let index = selected.map_or(0, |i| {
                 (i as isize + direction).rem_euclid(self.games.len() as isize) as usize
             });
-            self.game_top = self
-                .game_top
-                .min(index)
-                .max((index + 1).saturating_sub(layout::LAN_ROWS));
-            self.settings.lan_address = self.games[index].address.to_string();
-            self.focus = Some(Target::Server(self.games[index].address));
+            self.select_server(index);
         } else if self.lobby().is_some_and(|lobby| !lobby.join) && !self.visible_levels.is_empty() {
             let index = (self.level_index() as isize + direction)
                 .rem_euclid(self.visible_levels.len() as isize) as usize;
@@ -453,16 +458,11 @@ impl Menus {
         }
     }
 
-    fn slider(&mut self, target: Target, x: i32) {
-        let value = ((x - layout::VOLUME_X) * 100 / layout::VOLUME_WIDTH).clamp(0, 100) as u8;
-        match target {
-            Target::Music => self.settings.music = value,
-            Target::Effects => self.settings.effects = value,
-            _ => {}
-        }
-    }
-
     fn change_key(&mut self, player: usize, action: usize, key: KeyCode) {
+        if matches!(key, KeyCode::Pause | KeyCode::F3) {
+            self.message = "Klávesy Pause a F3 jsou vyhrazené pro hru.".into();
+            return;
+        }
         let count = self.lobby().unwrap().local;
         let players = self.settings.players_mut(count);
         for (slot, profile) in players.iter().enumerate() {
@@ -591,11 +591,7 @@ impl Menus {
                 self.settings.mode = mode;
                 self.limit = self.settings.limit().to_string();
             }
-            Target::Level(key) => self.settings.level = key,
-            Target::Server(address) => self.settings.lan_address = address.to_string(),
-            Target::Step(dir) => self.step_list(dir),
-            Target::Fullscreen => self.settings.fullscreen = !self.settings.fullscreen,
-            Target::Music | Target::Effects | Target::Chat => {}
+            Target::Levels | Target::Servers | Target::Scroll(_) | Target::Chat => {}
             Target::History(button) => {
                 self.settings.history_page = self.destination(button);
                 if !self.enabled(target) {
@@ -679,16 +675,24 @@ impl Menus {
         self.select_all = true;
     }
 
-    fn pointer(&mut self, input: &Input, hit: Option<&Control>) -> Option<MenuAction> {
+    fn pointer(&mut self, input: &Input, controls: &[Control], now_ms: u64) -> Option<MenuAction> {
+        let hit = controls.iter().find(|c| c.contains(self.cursor));
         if input.left_pressed {
             self.press = hit.map(|c| c.target);
             self.focus = self.press;
             self.editing = None;
-        }
-        if let Some(target @ (Target::Music | Target::Effects)) = self.press {
-            if input.left_down || input.left_pressed || input.left_released {
-                self.slider(target, self.cursor.0);
+            self.scroll_hold = None;
+            match self.press {
+                Some(Target::Levels) => self.select_level(self.level_list().row_at(self.cursor.1)),
+                Some(Target::Servers) => {
+                    self.select_server(self.server_list().row_at(self.cursor.1))
+                }
+                _ => {}
             }
+        }
+        if matches!(self.press, Some(Target::Scroll(_))) {
+            self.scroll_pointer(input, now_ms, controls);
+            return None;
         }
         if input.left_released {
             let pressed = self.press.take()?;
@@ -706,6 +710,10 @@ impl Menus {
     }
 
     pub fn update(&mut self, input: &Input) -> Option<MenuAction> {
+        self.update_at(input, 0)
+    }
+
+    pub fn update_at(&mut self, input: &Input, now_ms: u64) -> Option<MenuAction> {
         use KeyCode::*;
         let page = self.page()?;
         self.cursor = (input.mouse.0.floor() as i32, input.mouse.1.floor() as i32);
@@ -719,7 +727,7 @@ impl Menus {
             }
             return None;
         }
-        if key(Escape) {
+        if key(Escape) || (page == Page::Pause && key(Pause)) {
             if let Some(field) = self.editing.take() {
                 if field == Field::Search {
                     self.search.clear();
@@ -732,7 +740,6 @@ impl Menus {
         }
         let mut controls = self.controls(page);
         controls.retain(|c| self.enabled(c.target));
-        let hit = controls.iter().find(|c| c.contains(self.cursor));
         if let Some(origin) = self.chat_origin(page) {
             let over_chat = self.chat.hit(input, origin);
             if input.left_pressed && over_chat {
@@ -753,7 +760,7 @@ impl Menus {
             }
         }
         if input.left_pressed || input.left_released || self.press.is_some() {
-            return self.pointer(input, hit);
+            return self.pointer(input, &controls, now_ms);
         }
         if key(KeyF)
             && (input.down(ControlLeft) || input.down(ControlRight))
@@ -769,6 +776,7 @@ impl Menus {
             return None;
         }
         let enter = key(Enter) || key(NumpadEnter);
+        let ctrl = input.down(ControlLeft) || input.down(ControlRight);
         if let Some(field) = self.editing {
             self.edit(field, input);
             if enter {
@@ -786,14 +794,15 @@ impl Menus {
         }
         if matches!(page, Page::Lobby(lobby) if !lobby.join) {
             let last = self.visible_levels.len().saturating_sub(1);
+            let page_size = layout::LEVEL_ROWS - 1;
             let next = if key(Home) {
                 Some(0)
             } else if key(End) {
                 Some(last)
             } else if key(PageUp) {
-                Some(self.level_index().saturating_sub(layout::LEVEL_ROWS))
+                Some(self.level_index().saturating_sub(page_size))
             } else if key(PageDown) {
-                Some((self.level_index() + layout::LEVEL_ROWS).min(last))
+                Some((self.level_index() + page_size).min(last))
             } else {
                 None
             };
@@ -824,15 +833,22 @@ impl Menus {
             }
         } else if direction != 0 {
             match (page, self.focus) {
-                (Page::Settings, Some(target @ (Target::Music | Target::Effects)))
-                    if key(ArrowLeft) || key(ArrowRight) =>
+                (Page::Settings, _) if key(ArrowLeft) || key(ArrowRight) => {
+                    let step = if ctrl { scroll::PAGE_STEP } else { 1 };
+                    self.scroll_key(&controls, Bar::Balance, direction as i32 * step);
+                    self.focus = Some(Target::Scroll(Bar::Balance));
+                }
+                (Page::Lobby(_), Some(Target::Levels | Target::Servers | Target::Scroll(_)))
+                    if ctrl =>
                 {
-                    let value = if target == Target::Music {
-                        &mut self.settings.music
+                    let bar = if key(ArrowLeft) || key(ArrowRight) {
+                        Bar::LevelsX
+                    } else if self.browsing_lan() {
+                        Bar::Servers
                     } else {
-                        &mut self.settings.effects
+                        Bar::LevelsY
                     };
-                    *value = (*value as isize + direction * 5).clamp(0, 100) as u8;
+                    self.scroll_key(&controls, bar, direction as i32 * scroll::PAGE_STEP);
                 }
                 (Page::Lobby(lobby), Some(Target::Color(slot)))
                     if key(ArrowLeft) || key(ArrowRight) =>
@@ -849,7 +865,8 @@ impl Menus {
         }
         if enter || key(Space) {
             let target = match self.focus {
-                Some(Target::Level(_) | Target::Server(_) | Target::Step(_)) if enter => {
+                Some(Target::Scroll(Bar::Balance)) if enter => Target::Save,
+                Some(Target::Levels | Target::Servers | Target::Scroll(_)) if enter => {
                     Target::Start
                 }
                 Some(target) => target,

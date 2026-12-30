@@ -268,6 +268,65 @@ fn community_catalog(size: u32) -> Vec<LevelDescriptor> {
 }
 
 #[test]
+fn volume_balance_previews_arrows_repeats_and_reverts_on_cancel() {
+    let mut menu = menus();
+    menu.open("settings");
+    let mut input = Input::default();
+    input.mouse = (516., 278.);
+    input.button(true);
+    for (time, effects) in [
+        (0, 51),
+        (299, 51),
+        (300, 52),
+        (569, 52),
+        (570, 53),
+        (810, 54),
+    ] {
+        menu.update_at(&input, time);
+        assert_eq!(menu.volume_preview(), Some(true));
+        assert_eq!(
+            (menu.settings.music, menu.settings.effects),
+            (100 - effects, effects)
+        );
+        input.reset();
+    }
+    input.button(false);
+    menu.update_at(&input, 1000);
+    assert_eq!(menu.volume_preview(), None);
+    assert_eq!(menu.settings.effects, 54);
+    click(&mut menu, 349, 277);
+    assert_eq!((menu.settings.music, menu.settings.effects), (66, 34));
+    press(&mut menu, KeyCode::Escape);
+    assert_eq!((menu.settings.music, menu.settings.effects), (50, 50));
+}
+
+#[test]
+fn volume_balance_follows_the_drag_outside_the_window_and_saves() {
+    let mut menu = menus();
+    menu.open("setup/create/1/1/lan");
+    click(&mut menu, 666, 271);
+    let mut input = Input::default();
+    input.mouse = (495., 283.);
+    input.button(true);
+    menu.update(&input);
+    assert_eq!(menu.settings.effects, 50);
+    input.reset();
+    input.mouse = (569., 283.);
+    menu.update(&input);
+    assert_eq!((menu.settings.music, menu.settings.effects), (15, 85));
+    input.mouse = (800., 100.);
+    input.button(false);
+    menu.update(&input);
+    assert_eq!(menu.volume_preview(), None);
+    assert_eq!((menu.settings.music, menu.settings.effects), (0, 100));
+    assert!(matches!(
+        press(&mut menu, KeyCode::Enter),
+        Some(MenuAction::ApplySettings)
+    ));
+    assert_eq!(menu.settings.effects, 100);
+}
+
+#[test]
 fn large_catalog_search_and_paging_launch_the_visible_map() {
     let mut menu = Menus::new(Settings::default(), community_catalog(760));
     menu.open("setup/create/1/1/lan");
@@ -409,8 +468,8 @@ fn history_settings_and_pause_restore_the_parent_screen() {
     press(&mut menu, KeyCode::Escape);
     menu.pause();
     click(&mut menu, 405, 319);
-    click(&mut menu, 490, 233);
-    assert_eq!(menu.settings.music, 95);
+    click(&mut menu, 516, 278);
+    assert_eq!((menu.settings.music, menu.settings.effects), (49, 51));
     press(&mut menu, KeyCode::Escape);
     assert_eq!(menu.settings.music, 50);
     assert_eq!(menu.page(), Some(Page::Pause));
@@ -488,8 +547,8 @@ fn remote_pause_survives_local_resume_and_temporarily_holds_settings() {
     ));
     menu.sync_network_pause(0b011, &[1, 2]);
     assert_eq!(menu.page(), Some(Page::Settings));
-    click(&mut menu, 490, 233);
-    assert_eq!(menu.settings.music, 95);
+    click(&mut menu, 516, 278);
+    assert_eq!((menu.settings.music, menu.settings.effects), (49, 51));
     assert!(matches!(
         press(&mut menu, KeyCode::Escape),
         Some(MenuAction::NetworkPause(false))

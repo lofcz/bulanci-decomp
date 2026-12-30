@@ -136,7 +136,7 @@ impl Painter<'_> {
             .sprite(texture, None, dest, Color::new(255, 255, 255, opacity));
     }
 
-    fn resource(&mut self, id: u32, x: i32, y: i32, opacity: u8) -> bool {
+    pub(super) fn resource(&mut self, id: u32, x: i32, y: i32, opacity: u8) -> bool {
         let Some(texture) = self.retail.and_then(|assets| assets.texture(id, 0)) else {
             return false;
         };
@@ -340,39 +340,13 @@ impl Menus {
                 p.canvas
                     .draw_rectangle_lines(x + id % 4 * 21, y + id / 4 * 16, 20, 15, ink);
             }
-            Target::Music | Target::Effects => {
-                let value = if target == Target::Music {
-                    self.settings.music
-                } else {
-                    self.settings.effects
-                };
-                p.label(487, y - 19, &format!("{value} %"), 14, TEXT);
-                p.frame(x, y + 8, w, 6, FIELD, LINE);
-                let width = w * value as i32 / 100;
-                p.canvas
-                    .draw_rectangle(x + 1, y + 9, width.saturating_sub(1), 4, TEXT);
-                if !p.resource(
-                    if hot { 0x10081 } else { 0x10083 },
-                    x + width - 7,
-                    y + 2,
-                    255,
-                ) {
-                    p.frame(x + width - 4, y + 2, 8, 18, ink, outline);
-                }
-                p.label(x - 15, y + 4, "-", 14, DIM);
-                p.label(x + w + 9, y + 4, "+", 14, DIM);
-            }
-            Target::Rule(_) | Target::Fullscreen => {
-                let (checked, text) = match target {
-                    Target::Rule(mode) => (
-                        self.settings.mode == mode,
-                        match mode {
-                            Mode::Kills => "Na zásahy",
-                            Mode::Time => "Na čas",
-                            Mode::Lives => "Na životy",
-                        },
-                    ),
-                    _ => (self.settings.fullscreen, "Celá obrazovka"),
+            Target::Scroll(_) => self.draw_scroll(p, control, active),
+            Target::Rule(mode) => {
+                let checked = self.settings.mode == mode;
+                let text = match mode {
+                    Mode::Kills => "Na zásahy",
+                    Mode::Time => "Na čas",
+                    Mode::Lives => "Na životy",
                 };
                 p.image(
                     &self.art.radio[checked as usize],
@@ -382,52 +356,39 @@ impl Menus {
                 );
                 p.label(x + 23, y + 4, text, 14, ink);
             }
-            Target::Level(_) | Target::Server(_) => {
-                let (selected, text) = match target {
-                    Target::Level(id) => {
-                        let Some(map) = self.levels.iter().find(|level| level.key == id) else {
-                            return;
-                        };
-                        (self.settings.level == id, map.title.clone())
-                    }
-                    Target::Server(address) => {
-                        let Some(game) = self.games.iter().find(|game| game.address == address)
-                        else {
-                            return;
-                        };
+            Target::Levels | Target::Servers => {
+                let list = if target == Target::Levels {
+                    self.level_list()
+                } else {
+                    self.server_list()
+                };
+                for row in list.visible() {
+                    let top = y + row as i32 * list.pitch - list.top;
+                    let (selected, text) = if target == Target::Levels {
+                        let map = &self.levels[self.visible_levels[row]];
+                        (self.settings.level == map.key, map.title.clone())
+                    } else {
+                        let game = &self.games[row];
                         let name = p.fit(&game.name, 14, 169, false);
                         (
-                            self.settings.lan_address == address.to_string(),
+                            self.settings.lan_address == game.address.to_string(),
                             format!(
-                                "{name}    {} / {}    {address}",
-                                game.players, game.capacity
+                                "{name}    {} / {}    {}",
+                                game.players, game.capacity, game.address
                             ),
                         )
-                    }
-                    _ => unreachable!(),
-                };
-                if selected || hot {
-                    p.canvas
-                        .draw_rectangle(x, y, w, h, if selected { SELECTED } else { HOVER });
-                }
-                p.label(
-                    x + 5,
-                    y + 3,
-                    p.fit(&text, 14, w - 9, false),
-                    14,
-                    if selected { LIGHT } else { ink },
-                );
-            }
-            Target::Step(dir) => {
-                let up = dir < 0;
-                if !p.resource(
-                    if up { 0x1008e } else { 0x1008b },
-                    x,
-                    y,
-                    if hot { 255 } else { 180 },
-                ) {
-                    p.frame(x, y, w, h, PANEL, outline);
-                    p.center(x + w / 2, y + 2, if up { "^" } else { "v" }, 14, ink);
+                    };
+                    p.label(
+                        x + 5 - list.left,
+                        top + 1,
+                        p.fit(&text, 14, w - 9, false),
+                        14,
+                        if selected {
+                            GLYPH
+                        } else {
+                            Color::new(206, 206, 206, 133)
+                        },
+                    );
                 }
             }
             Target::History(button) => {
@@ -799,9 +760,18 @@ impl Menus {
             }
             Page::Pause => p.pause_dialog(self.chat.enabled()),
             Page::Settings => {
-                p.dialog(324, 246, "Nastavení");
-                p.label(274, 209, "Hudba", 14, TEXT);
-                p.label(274, 263, "Zvukové efekty", 14, TEXT);
+                let (x, y) = self.settings_origin();
+                p.frame(x, y, 290, 140, PANEL, LINE);
+                p.label(
+                    x + 25,
+                    y + 20,
+                    &format!(
+                        "Vyvážení: {}% hudby a {}% efektů",
+                        self.settings.music, self.settings.effects
+                    ),
+                    16,
+                    STATIC_TEXT,
+                );
             }
             Page::Keys(slot) => {
                 let lobby = self.lobby().unwrap();
