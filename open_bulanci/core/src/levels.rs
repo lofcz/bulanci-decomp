@@ -15,7 +15,7 @@ pub(crate) use host::{Host, HostNotification};
 pub use model::*;
 use serde::{Deserialize, Serialize};
 pub use source::{content_hash, LevelSource, FIRST_LEVEL_RESOURCE, STOCK_LEVELS};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Deref, DerefMut};
 
 const MAX_DISPATCHES: u32 = 65_536;
@@ -185,6 +185,9 @@ impl LevelState {
             "invalid trace area actor"
         );
         ensure!(self.next_object <= 0, "invalid script handle counter");
+        if self.preface != 0 {
+            host::view_asset(&self.source, self.preface, ViewKind::Image).map_err(script_error)?;
+        }
         let mut previous_id = 0;
         for view in &self.views {
             ensure!(
@@ -204,16 +207,12 @@ impl LevelState {
             }
             let animated = view.kind == ViewKind::Animation;
             ensure!(!view.playing || animated, "animation on a static view");
+            if let Some(mask) = view.mask {
+                host::view_asset(&self.source, mask, ViewKind::Image).map_err(script_error)?;
+            }
             if matches!(view.kind, ViewKind::Image | ViewKind::Animation) {
                 for resource in &view.resources {
-                    let asset = self
-                        .source
-                        .asset(*resource)
-                        .context("invalid view resource")?;
-                    ensure!(
-                        animated != asset.frames.is_empty(),
-                        "wrong view resource type"
-                    );
+                    host::view_asset(&self.source, *resource, view.kind).map_err(script_error)?;
                 }
                 let key = view.resource().context("invalid view track")?;
                 let asset = self.source.asset(key).context("missing view asset")?;
@@ -475,10 +474,15 @@ impl LevelRuntime {
             state.timers.clear();
             state.zones.clear();
             state.zone_actors.clear();
-            simulation
-                .state
-                .mines
-                .retain(|mine| mine.owner_id != crate::NO_OWNER);
+            let mines: BTreeSet<_> = state
+                .views
+                .iter()
+                .filter(|view| view.inserted && view.kind == ViewKind::Mine)
+                .map(|view| view.depth_order)
+                .collect();
+            simulation.state.mines.retain(|mine| {
+                mine.owner_id != crate::NO_OWNER || !mines.contains(&mine.depth_order)
+            });
             state.views.clear();
             state.slots.clear();
             state.streams.clear();
@@ -603,7 +607,7 @@ impl LevelRuntime {
             }
         })?;
         state.now_ms = simulation.elapsed_ms();
-        self.update_zones(state, simulation)
+        self.finish_tick(state, simulation)
     }
 
     pub fn tick(
@@ -620,7 +624,38 @@ impl LevelRuntime {
         for index in 0..simulation.state.events.len() {
             self.dispatch_hit(state, simulation, simulation.state.events[index])?;
         }
-        self.update_zones(state, simulation)
+        self.finish_tick(state, simulation)
+    }
+
+    fn finish_tick(&self, state: &mut LevelState, simulation: &mut EngineSimulation) -> Result<()> {
+        self.update_zones(state, simulation)?;
+        if simulation
+            .state
+            .events
+            .iter()
+            .any(|event| matches!(event, GameEvent::Explosion { .. }))
+        {
+            let live: BTreeSet<_> = simulation
+                .state
+                .mines
+                .iter()
+                .filter(|mine| mine.owner_id == crate::NO_OWNER)
+                .map(|mine| mine.depth_order)
+                .collect();
+            let data = &mut state.data;
+            data.views.retain(|view| {
+                if view.kind != ViewKind::Mine || !view.inserted || live.contains(&view.depth_order)
+                {
+                    return true;
+                }
+                data.slots.remove(&view.slot);
+                if view.collision.is_some() {
+                    simulation.set_script_obstacle(view.id, view.slot, None, false);
+                }
+                false
+            });
+        }
+        Ok(())
     }
 
     fn advance_scene_timers(

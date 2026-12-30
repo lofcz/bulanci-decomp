@@ -18,7 +18,7 @@ fn invalid(message: &str) -> Error {
     Error::runtime(message)
 }
 
-fn view_asset(source: &LevelSource, id: u32, kind: ViewKind) -> Result<&LevelAsset> {
+pub(super) fn view_asset(source: &LevelSource, id: u32, kind: ViewKind) -> Result<&LevelAsset> {
     let asset = source
         .asset(id)
         .ok_or_else(|| invalid("missing level image"))?;

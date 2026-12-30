@@ -161,6 +161,47 @@ fn retained_views_can_be_reinserted_but_released_views_never_accumulate() -> Res
 }
 
 #[test]
+fn detonated_script_mines_are_unbound_after_a_restored_tick() -> Result<()> {
+    let script = r#"
+        function Initialize()
+            local mine = engine.insert_view(engine.create_mine(100, 125))
+            engine.bind_to_slot(mine, 10)
+            engine.bind_to_slot(engine.insert_view(engine.create_mine(540, 300)), 11)
+            engine.bind_to_slot(engine.create_mine(100, 125), 12)
+        end
+        function Shutdown()
+            assert(engine.get_slot(10) == 0)
+            assert(engine.get_slot(11) ~= 0)
+            assert(engine.get_slot(12) ~= 0)
+        end
+    "#;
+    let (mut runtime, mut state) = scripted_runtime(script, LevelRole::Offline)?;
+    let mut sim = EngineSimulation::new();
+    sim.add_player(0, 0, 100, 100);
+    runtime.call(&mut state, &mut sim, "Initialize", &[])?;
+    sim.place_mine(710, 450);
+    let independent = sim.state.mines[2];
+    let mut resumed = sim.clone();
+    let mut restored: LevelState = postcard::from_bytes(&postcard::to_allocvec(&state)?)?;
+    let mut restored_runtime = LevelRuntime::restore(&restored)?;
+    runtime.step(&mut state, &mut sim, &[], 2000)?;
+    let expired = resumed.tick_with_elapsed(&[], 2000);
+    restored_runtime.tick(&mut restored, &mut resumed, &expired)?;
+    assert_eq!(state, restored);
+    assert_eq!(sim, resumed);
+    assert_eq!(sim.state.explosions.len(), 1);
+    assert_eq!(state.views.len(), 2);
+    assert!(state.view_at_slot(10).is_none());
+    assert!(state.view_at_slot(11).unwrap().inserted);
+    assert!(!state.view_at_slot(12).unwrap().inserted);
+    state.validate()?;
+    runtime.shutdown(&mut state, &mut sim)?;
+    assert_eq!(sim.state.mines.len(), 1);
+    assert_eq!(sim.state.mines[0].depth_order, independent.depth_order);
+    Ok(())
+}
+
+#[test]
 fn animation_markers_follow_rebinding_and_stop_after_the_emitter_is_released() -> Result<()> {
     let animation = LevelAsset {
         width: 10,
@@ -286,7 +327,16 @@ fn raster_operands_resolve_before_replacing_the_view_or_loading_image() -> Resul
     assert_eq!(state.views[0].mask, Some(0x10013));
     assert!(state.effects.is_empty());
     assert!(sim.state.bullets.is_empty());
-    state.validate()
+    LevelRuntime::restore(&state)?;
+    for bad_image in [0x100c4, 100010] {
+        let mut checkpoint = state.clone();
+        checkpoint.preface = bad_image;
+        assert!(LevelRuntime::restore(&checkpoint).is_err());
+        checkpoint.preface = state.preface;
+        checkpoint.views[0].mask = Some(bad_image);
+        assert!(LevelRuntime::restore(&checkpoint).is_err());
+    }
+    Ok(())
 }
 
 #[test]
