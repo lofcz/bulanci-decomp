@@ -91,7 +91,7 @@ fn joining_a_running_level_skips_both_actor_and_script_events_in_the_snapshot() 
             Cue::Sample {
                 bank: level.sound_bank,
                 index: 1,
-                pan: slot_pan(world, &level, 10),
+                pan: slot_pan(world, &level, 10, SlotSound::Effect),
             },
         ]
     );
@@ -305,6 +305,53 @@ fn pausing_a_replay_does_not_consume_a_completed_death_callback() {
         Some(voice)
     });
     assert_eq!(lines[1].0, quip_base(sim.player(0).unwrap()) + 2);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn replay_steps_cannot_redirect_a_paused_victim_reply_to_a_later_attacker() {
+    let audio = AudioManager::with_output(crate::audio::output::Output::idle());
+    for flags in [0, BLAST] {
+        let mut scene = MatchAudio::default();
+        let mut sim = EngineSimulation::new();
+        for id in 0..3 {
+            sim.add_player(id, id, 100 + 240 * i32::from(id), 100);
+        }
+        let lines = std::cell::RefCell::new(Vec::new());
+        let play = |index, pan| {
+            if !audio.effects_active() {
+                return None;
+            }
+            let (voice, queue) = silent_voice();
+            lines.borrow_mut().push((index, pan, queue));
+            Some(voice)
+        };
+        assert!(sim.hit(0, 1, 0));
+        scene.schedule(&sim.state, None, None, play);
+        lines.borrow_mut()[0].2.by_ref().take(8100).for_each(drop);
+        scene.schedule(&sim.state, None, None, play);
+        assert_eq!(lines.borrow()[1].0, quip_base(sim.player(0).unwrap()) + 2);
+
+        scene.set_replay_transport(&audio, true, false);
+        sim.state.events.clear();
+        sim.state.tick += 1;
+        assert!(sim.respawn(0));
+        scene.schedule(&sim.state, None, None, play);
+        sim.state.events.clear();
+        sim.state.tick += 1;
+        assert!(sim.hit(0, 2, flags));
+        scene.schedule(&sim.state, None, None, play);
+        assert_eq!(lines.borrow().len(), 2);
+
+        scene.set_replay_transport(&audio, false, false);
+        lines.borrow_mut()[1].2.by_ref().take(8100).for_each(drop);
+        scene.schedule(&sim.state, None, None, play);
+        scene.schedule(&sim.state, None, None, play);
+        let lines = lines.borrow();
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[2].0, quip_base(sim.player(1).unwrap()) + 1);
+        assert_eq!(lines[2].1, actor_pan(&sim.state, 1));
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -605,7 +652,55 @@ fn steel_works_pipe_uses_the_collision_rectangle_and_level_bank() {
     let emitter = &mut stage.views[pipe as usize - 1];
     emitter.active = false;
     emitter.x += 50;
-    assert_eq!(slot_pan(&sim.state, &stage, 10), pan(202));
+    assert_eq!(
+        slot_pan(&sim.state, &stage, 10, SlotSound::Effect),
+        pan(202)
+    );
+}
+
+#[test]
+fn obstacle_shots_use_view_bounds_even_when_the_collision_area_is_hidden() {
+    let mut scene = MatchAudio::default();
+    let mut sim = EngineSimulation::new();
+    let (_, mut stage) = LevelRuntime::load(65857, 17, &mut sim).unwrap();
+    let pipe = stage.view_at_slot(10).unwrap().id;
+    stage.views[pipe as usize - 1].x = 50;
+    stage.effects = vec![
+        LevelEffect::Sound { index: 1, slot: 10 },
+        LevelEffect::Shot {
+            x: 700,
+            y: 120,
+            direction: 1,
+            slot: 10,
+            flags: 0x10,
+            frames: Vec::new(),
+        },
+        LevelEffect::Sound {
+            index: 2,
+            slot: u8::MAX,
+        },
+    ];
+    stage.music = 0;
+    for (visible, center) in [(true, 202), (false, 0)] {
+        stage.views[pipe as usize - 1].visible = visible;
+        sim.state.tick += 1;
+        assert_eq!(
+            scene.schedule(&sim.state, Some(&stage), None, |_, _| None),
+            [
+                Cue::Sample {
+                    bank: stage.sound_bank,
+                    index: 1,
+                    pan: pan(center)
+                },
+                sample(Sample::PistolFire, pan(50)),
+                Cue::Sample {
+                    bank: stage.sound_bank,
+                    index: 2,
+                    pan: 0
+                },
+            ]
+        );
+    }
 }
 
 #[test]
@@ -666,6 +761,42 @@ fn confirmation_plays_a_remote_shot_hidden_by_the_prediction_lead_only_once() ->
     assert!(audio.schedule(latest, None, None, |_, _| None).is_empty());
     assert!(audio.previewed.is_empty());
     Ok(())
+}
+
+#[test]
+fn empty_pistols_click_on_local_prediction_and_remote_confirmation_once() {
+    let mut scene = MatchAudio::default();
+    let mut sim = EngineSimulation::new();
+    sim.state.tick = 100;
+    for player in 0..2 {
+        sim.add_player(player, player, 110 + 500 * i32::from(player), 110);
+        sim.player_mut(player).unwrap().ammo[Weapon::Pistol as usize] = 0;
+    }
+    scene.synchronize(&sim.state);
+    sim.state.tick += 1;
+    sim.fire_bullet(0);
+    sim.fire_bullet(1);
+    let mut heard = Vec::new();
+    for _ in 0..2 {
+        scene.preview_fire(&sim.state, &[0], |cue| {
+            heard.push(cue);
+            None
+        });
+    }
+    let click = |player| sample(Sample::PistolEmpty, actor_pan(&sim.state, player));
+    assert_eq!(heard, [click(0)]);
+    assert_eq!(
+        scene.schedule(&sim.state, None, None, |_, _| None),
+        [click(1)]
+    );
+    assert!(scene
+        .schedule(&sim.state, None, None, |_, _| None)
+        .is_empty());
+    let mut replay = MatchAudio::default();
+    assert_eq!(
+        replay.schedule(&sim.state, None, None, |_, _| None),
+        [click(0), click(1)]
+    );
 }
 
 #[test]

@@ -82,6 +82,10 @@ fn effect(index: Effect, pan: i32) -> Cue {
 
 fn firing_cue(world: &WorldState, event: GameEvent) -> Option<(u8, Cue)> {
     match event {
+        GameEvent::Empty { player } => Some((
+            player,
+            sample(Sample::PistolEmpty, actor_pan(world, player)),
+        )),
         GameEvent::Fired { player, weapon } => {
             let sound = match weapon {
                 Weapon::Pistol => Sample::PistolFire,
@@ -143,17 +147,23 @@ fn actor_pan(world: &WorldState, id: u8) -> i32 {
     actor(world, id).map_or(0, |p| pan(p.bounds().center().x))
 }
 
-fn slot_pan(world: &WorldState, level: &LevelState, slot: u8) -> i32 {
+enum SlotSound {
+    Effect,
+    Shot,
+}
+
+fn slot_pan(world: &WorldState, level: &LevelState, slot: u8, sound: SlotSound) -> i32 {
     let Some(view) = level.view_at_slot(slot) else {
         return actor_pan(world, slot);
     };
-    if view.kind == ViewKind::Obstacle {
+    let center = if matches!(sound, SlotSound::Effect) && view.kind == ViewKind::Obstacle {
         view.collision
             .filter(|_| view.is_visible())
-            .map_or(0, |bounds| pan(view.x.saturating_add(bounds.center().x)))
+            .map_or(0, |bounds| view.x.saturating_add(bounds.center().x))
     } else {
-        pan(view.x.saturating_add(view.width / 2))
-    }
+        view.x.saturating_add(view.width / 2)
+    };
+    pan(center)
 }
 
 fn quip_base(player: &Player) -> usize {
@@ -380,14 +390,16 @@ impl MatchAudio {
         if !self.replay_paused {
             self.advance_voices(world, &mut play_voice);
         }
-        if self.tick == Some(world.tick) {
+        let repeated = self.tick.replace(world.tick) == Some(world.tick);
+        if repeated || self.replay_paused {
             return cues;
         }
-        self.tick = Some(world.tick);
         let at = |id| actor_pan(world, id);
         for &event in &world.events {
             match event {
-                GameEvent::Fired { .. } | GameEvent::WeaponMarker { .. } => {
+                GameEvent::Fired { .. }
+                | GameEvent::Empty { .. }
+                | GameEvent::WeaponMarker { .. } => {
                     if !self.previewed.contains(&(world.tick, event)) {
                         if let Some((_, cue)) = firing_cue(world, event) {
                             cues.push(cue);
@@ -411,7 +423,6 @@ impl MatchAudio {
                     };
                     cues.push(sample(index, at(player)));
                 }
-                GameEvent::Empty { player } => cues.push(sample(Sample::PistolEmpty, at(player))),
                 GameEvent::Reloaded { player } => cues.push(sample(Sample::Reload, at(player))),
                 GameEvent::Teleport { player } => cues.push(sample(Sample::Teleport, at(player))),
                 GameEvent::Death {
@@ -465,7 +476,7 @@ impl MatchAudio {
                         cues.push(Cue::Sample {
                             bank,
                             index: index as usize,
-                            pan: slot_pan(world, level, slot),
+                            pan: slot_pan(world, level, slot, SlotSound::Effect),
                         });
                     }
                     LevelEffect::Shot { flags, slot, .. } => {
@@ -475,7 +486,7 @@ impl MatchAudio {
                             0x40 => Sample::PistolEmpty,
                             _ => continue,
                         };
-                        cues.push(sample(sound, slot_pan(world, level, slot)));
+                        cues.push(sample(sound, slot_pan(world, level, slot, SlotSound::Shot)));
                     }
                     _ => {}
                 }
