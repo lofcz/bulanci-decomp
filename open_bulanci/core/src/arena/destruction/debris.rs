@@ -4,7 +4,7 @@ use crate::arena::{
     Event, Frame, HZ,
 };
 use rapier3d::prelude::*;
-use std::collections::VecDeque;
+use std::{collections::VecDeque, sync::Arc};
 
 const UNITS_PER_METER: f32 = 32.;
 const MAX_SHARDS: usize = 96;
@@ -29,7 +29,9 @@ struct Shard {
 }
 
 struct World {
+    level: Arc<Map>,
     physics: PhysicsWorld,
+    split: Vec<bool>,
     shards: VecDeque<Shard>,
     fixtures: Vec<Option<ColliderHandle>>,
 }
@@ -77,7 +79,8 @@ fn surface(map: &Map, material: Material, collider: ColliderBuilder) -> Collider
 
 impl World {
     fn new(frame: &Frame) -> Self {
-        let map = frame.map();
+        let level = frame.level();
+        let map = &*level;
         let mut physics = PhysicsWorld::default();
         physics.gravity = Vector::new(0., 0., -18.);
         physics.integration_parameters.dt = 1. / HZ as f32;
@@ -102,6 +105,8 @@ impl World {
             })
             .collect();
         Self {
+            split: vec![false; map.parts.len()],
+            level,
             physics,
             fixtures,
             shards: VecDeque::with_capacity(MAX_SHARDS),
@@ -116,8 +121,19 @@ impl World {
 
     fn sync(&mut self, frame: &Frame) {
         for (index, slot) in self.fixtures.iter_mut().enumerate() {
-            if slot.is_some() && frame.destruction.broken(index) {
-                self.physics.remove_collider(slot.take().unwrap());
+            match (*slot, frame.destruction.broken(index)) {
+                (Some(handle), true) => {
+                    self.physics.remove_collider(handle);
+                    *slot = None;
+                }
+                (None, false) => {
+                    let part = &self.level.parts[index];
+                    let shape = block(meters(part.min), meters(part.max));
+                    let collider = surface(&self.level, part.material, shape);
+                    *slot = Some(self.physics.insert_collider(collider, None));
+                    self.split[index] = false;
+                }
+                _ => {}
             }
         }
         while self
@@ -134,6 +150,12 @@ impl World {
         let Some(part) = map.parts.get(id) else {
             return;
         };
+        if std::mem::replace(&mut self.split[id], true) {
+            return;
+        }
+        if let Some(handle) = self.fixtures[id].take() {
+            self.physics.remove_collider(handle);
+        }
         let lo = meters(part.min);
         let hi = meters(part.max);
         let mut cuts = [1usize; 3];
@@ -198,6 +220,14 @@ impl World {
 
 impl Debris {
     pub fn observe(&mut self, frame: &Frame) {
+        if self
+            .world
+            .as_ref()
+            .is_some_and(|world| !std::ptr::eq(&*world.level, frame.map()))
+        {
+            self.world = None;
+            self.sample = None;
+        }
         let now = (frame.map, frame.round, frame.tick);
         if self.sample == Some(now) {
             return;

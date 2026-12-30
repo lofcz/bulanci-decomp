@@ -70,14 +70,19 @@ impl Clip {
 impl Solid {
     fn top_plane(&self) -> (Point, Point) {
         let rise = self.max.z - self.min.z;
-        let run_x = || (self.max.x - self.min.x) / rise;
-        let run_y = || (self.max.y - self.min.y) / rise;
+        let slope = |run: i32, x, y| {
+            let (mut a, mut b) = (run, rise);
+            while b != 0 {
+                (a, b) = (b, a % b);
+            }
+            Point::new(x * (rise / a), y * (rise / a), run / a)
+        };
         let normal = match self.ramp {
             Ramp::Flat => Point::new(0, 0, 1),
-            Ramp::East => Point::new(-1, 0, run_x()),
-            Ramp::West => Point::new(1, 0, run_x()),
-            Ramp::South => Point::new(0, -1, run_y()),
-            Ramp::North => Point::new(0, 1, run_y()),
+            Ramp::East => slope(self.max.x - self.min.x, -1, 0),
+            Ramp::West => slope(self.max.x - self.min.x, 1, 0),
+            Ramp::South => slope(self.max.y - self.min.y, 0, -1),
+            Ramp::North => slope(self.max.y - self.min.y, 0, 1),
         };
         let origin = match self.ramp {
             Ramp::East | Ramp::South => self.min,

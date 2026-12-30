@@ -231,10 +231,14 @@ fn impact_fractures_have_mass_contacts_and_reproducible_angular_motion() {
     assert!(at_impact.len() >= 2 && at_impact.len() <= 16);
     live.observe(&frame);
     assert_eq!(live.fragments().count(), at_impact.len());
-    for _ in 0..HZ {
+    let break_events = frame.events.clone();
+    for step in 0..HZ {
         tick(&mut combat, &mut frame, &[]);
-        live.observe(&frame);
         replay.observe(&frame);
+        if step == 0 {
+            frame.events.clone_from(&break_events);
+        }
+        live.observe(&frame);
         assert!(live.fragments().eq(replay.fragments()));
         assert!(live.fragments().all(|f| f.pos[2] > -1.0));
     }
@@ -311,4 +315,117 @@ fn mines_fall_when_their_support_is_shattered() {
     }
     assert_eq!(frame.ordnance[0].pos.z, 1);
     assert_eq!(frame.ordnance[0].velocity, Point::default());
+}
+
+fn panel_range(parts: serde_json::Value) -> Frame {
+    let mut source = Map::source(0);
+    source["parts"] = parts;
+    source["solids"] = serde_json::json!([]);
+    source["lights"] = serde_json::json!([]);
+    let map = Map::preview(&source).unwrap();
+    Frame {
+        playtest: Some(crate::arena::content::Playtest(std::sync::Arc::new(map))),
+        mode: Mode::Lives,
+        phase: Phase::Live,
+        players: vec![
+            participant(0, Point::new(132, 175, 0)),
+            participant(1, Point::new(132, 80, 0)),
+        ],
+        ..Default::default()
+    }
+}
+
+fn pistol_contacts(frame: &mut Frame) -> Vec<Impact> {
+    let mut combat = Combat::default();
+    let mut hits = Vec::new();
+    fire(&mut combat, frame, Weapon::Pistol);
+    for _ in 0..HZ {
+        hits.extend(frame.events.iter().filter_map(|event| match event {
+            Event::Impact(hit) => Some(*hit),
+            _ => None,
+        }));
+        if frame.ordnance.is_empty() {
+            return hits;
+        }
+        tick(&mut combat, frame, &[]);
+    }
+    panic!("projectile failed to finish a close shot");
+}
+
+#[test]
+fn adjacent_panes_on_a_sector_boundary_hit_in_order() {
+    let mut frame = panel_range(serde_json::json!([
+        {"min":[80,124,0],"max":[184,128,64],"material":"Glass","tag":"inner"},
+        {"min":[80,128,0],"max":[184,132,64],"material":"Glass","tag":"outer"}
+    ]));
+    let mut one_layer = frame.clone();
+    let map = one_layer.level();
+    one_layer.destruction.harm(&map, 0, u16::MAX);
+    let from = aim_at(&frame.players[0]);
+    let to = aim_at(&frame.players[1]);
+    let pressure = frame.terrain().transmission(from, to, None);
+    assert!((1..one_layer.terrain().transmission(from, to, None)).contains(&pressure));
+    let hits = pistol_contacts(&mut frame);
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0].part, Some(1));
+    assert_eq!(hits[1].part, Some(0));
+    assert!(hits[1].energy < hits[0].energy);
+    assert_eq!(pistol_contacts(&mut one_layer).len(), 1);
+    assert!(frame.players[1].hp > one_layer.players[1].hp);
+    assert!(frame.players[1].hp < MAX_HEALTH);
+    assert!(frame.terrain().clear(from, to));
+    assert_eq!(frame.terrain().transmission(from, to, None), 100);
+    assert!(frame.destruction.valid(frame.map()));
+}
+
+#[test]
+fn lingering_in_a_soft_panel_does_not_charge_the_same_collision_twice() {
+    let mut frame = panel_range(serde_json::json!([
+        {"min":[64,112,0],"max":[192,132,64],"material":"Canvas","tag":"bale","health":200}
+    ]));
+    let mut diagonal = frame.clone();
+    diagonal.players[0].pos.x -= 36;
+    diagonal.players[1].pos.x += 36;
+    let hits = pistol_contacts(&mut frame);
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].energy, frame.destruction.damage(0));
+    assert!(!hits[0].broken);
+    assert!(frame.players[1].hp < MAX_HEALTH);
+    assert_eq!(pistol_contacts(&mut diagonal).len(), 1);
+    assert_eq!(diagonal.players[1].hp, MAX_HEALTH);
+}
+
+#[test]
+fn a_reinforced_panel_stops_the_beam_and_shields_its_far_side() {
+    let mut frame = panel_range(serde_json::json!([
+        {"min":[64,112,0],"max":[192,132,64],"material":"Steel","tag":"shield"}
+    ]));
+    let from = aim_at(&frame.players[0]);
+    let to = aim_at(&frame.players[1]);
+    assert_eq!(frame.terrain().transmission(from, to, None), 0);
+    fire(&mut Combat::default(), &mut frame, Weapon::Sniper);
+    assert_eq!(frame.players[1].hp, MAX_HEALTH);
+    assert!(matches!(frame.events.first(), Some(Event::Shot { to, .. }) if to.y == 132));
+    assert_ne!(frame.destruction.damage(0), 0);
+    assert!(!frame.destruction.broken(0));
+    assert!(!frame.terrain().clear(from, to));
+}
+
+#[test]
+fn arbitrary_editor_slopes_share_walking_and_raycast_planes() {
+    let mut source = Map::source(0);
+    source["parts"] = serde_json::json!([]);
+    for direction in ["North", "South", "East", "West"] {
+        for (span, height) in [(96, 42), (64, 128)] {
+            source["solids"] =
+                serde_json::json!([[[0, 0, 0], [span, span, height], direction, "Timber"]]);
+            let map = Map::preview(&source).unwrap();
+            let from = Point::new(span / 2, span / 2, height + 32);
+            let to = Point::new(span / 2, span / 2, 0);
+            let hit = map.trace(from, to).unwrap();
+            assert_eq!(hit.pos.z, height / 2);
+            assert!(hit.normal.z > 0);
+            assert_eq!(map.floor(hit.pos), hit.pos.z);
+        }
+    }
 }
