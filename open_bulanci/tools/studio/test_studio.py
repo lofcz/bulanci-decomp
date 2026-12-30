@@ -100,6 +100,17 @@ class Studio(unittest.TestCase):
             saved = np.asarray(Image.open(ART / f"actors{suffix}.png"))
             np.testing.assert_allclose(saved[CELL:2*CELL, 2*CELL:3*CELL], actual, atol=1)
 
+    def test_profile_eye_is_visible_through_team_tint(self):
+        body = np.asarray(Image.open(ART / "actors.png"))
+        dye = np.asarray(Image.open(ART / "actors_depth.png"))[:, :, 1]
+        for heading, cheek in ((0, -0.31), (4, 0.31)):
+            eye = np.array([cheek, 0.51, 0.10])
+            x, y = project(eye, camera(heading))[:2].round().astype(int)
+            x += CELL * heading
+            lid = np.s_[y - 3:y + 4, x - 4:x + 5]
+            white = body[lid][..., :3].min(axis=2) > 130
+            self.assertGreater((white & (dye[lid] < 92)).mean(), 0.1)
+
     def test_raster_clips_fields_and_keeps_nearest(self):
         points = np.array([[-1, -1, 0], [10, 0, 0], [0, 10, 0]])
         points = np.concatenate((points, points + [0, 0, 1]))

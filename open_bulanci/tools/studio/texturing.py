@@ -26,6 +26,17 @@ def sample(data, xy):
     ], axis=1)
 
 
+def wrap_eyes(x, y, z):
+    side = np.abs(x)
+    brow = fade(y, 0.37, 0.47) * (1 - fade(y, 0.616, 0.749))
+    temple = np.maximum(0, side - 0.055)
+    recession = np.maximum(0, 0.156 - z)
+    arc = (0.32 * recession - 0.48 * temple) * brow * fade(side, 0.05, 0.23)
+    lid = fade(side, 0.032, 0.089) * fade(y, 0.333, 0.448) * (1 - fade(y, 0.61, 0.67))
+    lift = np.clip(0.566 - y, -0.028, 0.12) * 0.43 * lid
+    return x + np.sign(x) * arc, y + lift, brow * fade(z, -0.063, -0.016)
+
+
 class Turnaround:
     def __init__(self, path):
         self.views = []
@@ -59,20 +70,23 @@ class Turnaround:
         x, y, z = positions.T
         front = z > -0.07
         left = x > 0
+        face_u, face_v, brow = wrap_eyes(x, y, z)
         atlas = np.zeros((len(positions), self.views[0].shape[-1]))
         profile = np.zeros_like(atlas)
         for index, mask in enumerate((front, left, ~front, ~left)):
-            u = (x, -z, -x, z)[index][mask]
+            u = (face_u, -z, -x, z)[index][mask]
             if index % 2:
                 target = profile
                 h = 228 if index == 1 else 284
                 screen = np.column_stack((u * 420 + h, 470 - 420 * y[mask]))
             else:
                 target = atlas
-                screen = np.column_stack((u * 408 + 256, 463 - 405 * y[mask]))
+                v = face_v if index == 0 else y
+                screen = np.column_stack((u * 408 + 256, 463 - 405 * v[mask]))
             target[mask] = sample(self.views[index], screen)
         face_weight = fade(np.abs(z + 0.072), 0.035, 0.16)
         face_weight = np.maximum(face_weight, 1 - fade(np.abs(x), 0.16, 0.35))
+        face_weight = np.maximum(face_weight, brow)
         data = profile + (atlas - profile) * face_weight[:, None]
         albedo = data[:, :3].copy()
         mask = data[:, 3:4]
