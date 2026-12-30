@@ -1,7 +1,8 @@
 use super::world::{Camera, Scene};
 use crate::gfx::{Color, Rect, Texture};
-use anyhow::{ensure, Result};
+use anyhow::{ensure, Context, Result};
 use bulanci_core::arena::combat::{HEIGHT, RADIUS, SUBPIXEL};
+use bulanci_core::arena::content;
 use bulanci_core::arena::{Actor, Frame, Mode, Point, Weapon, HZ};
 
 const CELL: f32 = 128.;
@@ -68,9 +69,8 @@ struct Sockets {
 
 impl Sockets {
     fn load() -> Result<Self> {
-        Ok(serde_json::from_slice(include_bytes!(
-            "../../../assets/studio/atlas.json"
-        ))?)
+        let sockets = content::read("studio/atlas.json").context("missing studio/atlas.json")?;
+        serde_json::from_slice(sockets).context("invalid studio/atlas.json")
     }
 
     fn grip(&self, pose: Pose, motion: usize) -> Pose {
@@ -110,34 +110,24 @@ struct Sheet {
     depth: Texture,
 }
 
-macro_rules! sheet {
-    ($name:literal,$rows:expr) => {{
-        Sheet::load(
-            [
-                include_bytes!(concat!("../../../assets/studio/", $name, ".png")),
-                include_bytes!(concat!("../../../assets/studio/", $name, "_normals.png")),
-                include_bytes!(concat!("../../../assets/studio/", $name, "_depth.png")),
-            ],
-            $rows,
-        )?
-    }};
+pub(super) fn sheet_texture(path: &str, rows: u32) -> Result<Texture> {
+    let bytes = content::read(path).with_context(|| format!("missing {path}"))?;
+    let texture = Texture::decode(bytes).with_context(|| format!("decode {path}"))?;
+    ensure!(
+        texture.width() == VIEWS as u32 * CELL as u32 && texture.height() == rows * CELL as u32,
+        "bad studio sheet dimensions in {path}"
+    );
+    Ok(texture)
 }
 
 impl Sheet {
-    fn load(files: [&[u8]; 3], rows: u32) -> Result<Self> {
-        let [color, normals, depth] = files.map(Texture::decode);
-        let sheet = Self {
-            color: color?,
-            normals: normals?,
-            depth: depth?,
-        };
-        for tex in [&sheet.color, &sheet.normals, &sheet.depth] {
-            ensure!(
-                tex.width() == VIEWS as u32 * CELL as u32 && tex.height() == rows * CELL as u32,
-                "bad studio sheet dimensions"
-            );
-        }
-        Ok(sheet)
+    fn load(name: &str, rows: u32) -> Result<Self> {
+        let load = |suffix: &str| sheet_texture(&format!("studio/{name}{suffix}.png"), rows);
+        Ok(Self {
+            color: load("")?,
+            normals: load("_normals")?,
+            depth: load("_depth")?,
+        })
     }
 
     fn silhouette(&self, row: usize, column: usize) -> Rect {
@@ -283,8 +273,8 @@ impl Cast {
     }
 
     pub fn load() -> Result<Self> {
-        let weapons = sheet!("weapons", 6);
-        let gear = sheet!("gear", 4);
+        let weapons = Sheet::load("weapons", 6)?;
+        let gear = Sheet::load("gear", 4)?;
         let icons = Weapon::ALL.map(|weapon| {
             let (sheet, row) =
                 gear_row(weapon).map_or((&weapons, weapon as usize), |row| (&gear, row));
@@ -300,12 +290,12 @@ impl Cast {
         );
         Ok(Self {
             sockets: Sockets::load()?,
-            body: sheet!("actors", 8),
-            jump: sheet!("jump", 3),
+            body: Sheet::load("actors", 8)?,
+            jump: Sheet::load("jump", 3)?,
             weapons,
             gear,
             icons,
-            objectives: sheet!("objectives", 9),
+            objectives: Sheet::load("objectives", 9)?,
         })
     }
 
