@@ -1,6 +1,6 @@
 use super::super::hud::widgets::*;
-use super::{Canvas, Drag, Event, Font, Frame, KeyCode, Observer, Panel, View};
-use bulanci_core::arena::{Point, HZ, MAX_HEALTH};
+use super::{Canvas, Drag, Font, Frame, KeyCode, Observer, Panel, View};
+use bulanci_core::arena::{Event, Point, HZ, MAX_HEALTH};
 
 const BAR: i32 = 566;
 const LEFT: i32 = 184;
