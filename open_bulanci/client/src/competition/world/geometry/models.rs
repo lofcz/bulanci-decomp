@@ -128,7 +128,7 @@ impl Model {
 
     pub(super) fn instance(&'static self, mesh: &mut Builder, item: &MeshInstance) {
         let [r, g, b] = item.tint;
-        let slot = item.light.filter(|_| item.replace).unwrap_or(u8::MAX);
+        let slot = item.light.unwrap_or(u8::MAX);
         self.place(
             mesh,
             item.origin,
@@ -275,14 +275,11 @@ mod tests {
         for name in scenery::meshes() {
             let model = model(name).unwrap();
             let mut mesh = Builder::default();
-            model.place(
-                &mut mesh,
-                [10., 90., 22.],
-                [192., 64., 96.],
-                0.7,
-                [215, 52, 84, 255],
-                None,
-            );
+            let mut item = MeshInstance::new(name, [10., 90., 22.], [192., 64., 96.]);
+            item.yaw = 0.7;
+            item.tint = [215, 52, 84];
+            item.light = Some(42);
+            model.instance(&mut mesh, &item);
             assert!(!model.indices.is_empty());
             assert!(model
                 .indices
@@ -292,6 +289,8 @@ mod tests {
             let geometry = mesh.finish();
             assert_eq!(geometry.models.len(), 1);
             assert_eq!(geometry.instances.len(), 3);
+            assert_eq!(geometry.instances[1].tint, [215, 52, 84, 42]);
+            assert_eq!(geometry.instances[2].tint, [255; 4]);
             assert_eq!(geometry.vertices.len(), model.vertices.len());
             assert_eq!(geometry.indices.len(), model.indices.len());
             for v in &geometry.vertices {

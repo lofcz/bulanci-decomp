@@ -5,23 +5,29 @@ use bulanci_core::arena::{Frame, Phase};
 use serde_json::json;
 use std::sync::Arc;
 
-#[test]
-#[ignore = "requires a wgpu adapter"]
-fn breaking_cover_and_revising_editor_instances_refresh_the_final_frame() -> anyhow::Result<()> {
+fn capture() -> anyhow::Result<impl FnMut(Scene, &str) -> anyhow::Result<image::RgbaImage>> {
     let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
     let mut canvas = Canvas::new();
-    let mut draw = |scene: Scene, name: &str| -> anyhow::Result<image::RgbaImage> {
+    let dir = std::env::var_os("BULANCI_CAPTURE_SCENERY").map(std::path::PathBuf::from);
+    if let Some(path) = &dir {
+        std::fs::create_dir_all(path)?;
+    }
+    Ok(move |scene: Scene, name: &str| {
         canvas.clear();
         canvas.world = Some(scene);
         renderer.draw(&canvas)?;
         let frame = renderer.capture()?;
-        if let Some(dir) = std::env::var_os("BULANCI_CAPTURE_SCENERY") {
-            let path = std::path::Path::new(&dir);
-            std::fs::create_dir_all(path)?;
+        if let Some(path) = &dir {
             frame.save(path.join(format!("{name}.png")))?;
         }
         Ok(frame)
-    };
+    })
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn breaking_cover_and_revising_editor_instances_refresh_the_final_frame() -> anyhow::Result<()> {
+    let mut draw = capture()?;
     let changed = |a: &image::RgbaImage, b: &image::RgbaImage| {
         (228..372)
             .flat_map(|y| (304..496).map(move |x| (x, y)))
@@ -93,35 +99,24 @@ fn breaking_cover_and_revising_editor_instances_refresh_the_final_frame() -> any
 #[test]
 #[ignore = "requires a wgpu adapter"]
 fn packed_arena_gallery() -> anyhow::Result<()> {
-    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
-    let mut canvas = Canvas::new();
-    let capture = std::env::var_os("BULANCI_CAPTURE_SCENERY").map(std::path::PathBuf::from);
-    if let Some(dir) = &capture {
-        std::fs::create_dir_all(dir)?;
-    }
+    let mut draw = capture()?;
     for id in 0..Map::count() {
         let map = Map::get(id);
         let mut camera = Camera::default();
         camera.center = [map.width as f32 * 0.5, map.height as f32 * 0.5, 0.];
         camera.zoom = (WIDTH as f32 / map.width as f32)
             .min(HEIGHT as f32 / (map.height as f32 * camera.pitch.sin()));
-        let mut draw = |scene: Scene| -> anyhow::Result<image::RgbaImage> {
-            canvas.clear();
-            canvas.world = Some(scene);
-            renderer.draw(&canvas)?;
-            renderer.capture()
-        };
         let frame = Frame {
             map: id,
             phase: Phase::Live,
             ..Frame::default()
         };
-        let live = draw(Scene::new(camera, &frame))?;
+        let live = draw(Scene::new(camera, &frame), &map.slug)?;
         let source = Map::source(id);
-        let preview = draw(Scene::preview(camera, Arc::new(Map::preview(&source)?), 1))?;
-        if let Some(dir) = &capture {
-            live.save(dir.join(format!("{}.png", map.slug)))?;
-        }
+        let preview = draw(
+            Scene::preview(camera, Arc::new(Map::preview(&source)?), 1),
+            &format!("{}-editor", map.slug),
+        )?;
         let count = live
             .pixels()
             .zip(preview.pixels())
@@ -135,8 +130,7 @@ fn packed_arena_gallery() -> anyhow::Result<()> {
 #[test]
 #[ignore = "requires a wgpu adapter"]
 fn custom_light_windows_go_dark_on_the_assigned_break_bit() -> anyhow::Result<()> {
-    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
-    let mut canvas = Canvas::new();
+    let mut draw = capture()?;
     let mut count = 0;
     for id in 0..Map::count() {
         let map = Map::get(id);
@@ -162,16 +156,7 @@ fn custom_light_windows_go_dark_on_the_assigned_break_bit() -> anyhow::Result<()
                 broken_lights: mask,
                 ..Frame::default()
             };
-            canvas.clear();
-            canvas.world = Some(Scene::new(camera, &frame));
-            renderer.draw(&canvas)?;
-            let frame = renderer.capture()?;
-            if let Some(dir) = std::env::var_os("BULANCI_CAPTURE_SCENERY") {
-                let path = std::path::Path::new(&dir);
-                std::fs::create_dir_all(path)?;
-                frame.save(path.join(format!("{}-{label}.png", map.slug)))?;
-            }
-            Ok(frame)
+            draw(Scene::new(camera, &frame), &format!("{}-{label}", map.slug))
         };
         let lit = shoot(0, "on")?;
         let dark = shoot(1u64 << index, "off")?;
@@ -188,6 +173,22 @@ fn custom_light_windows_go_dark_on_the_assigned_break_bit() -> anyhow::Result<()
             })
             .count();
         assert!(changed > 15, "{} {} did not go dark", map.slug, link.mesh);
+        if bulanci_core::arena::scenery::mesh(&link.mesh)
+            .unwrap()
+            .animated
+        {
+            let mut background = Map::preview(&Map::source(id))?;
+            let emitter = background.scenery.iter_mut().find(|m| *m == link).unwrap();
+            emitter.origin[0] += 512.;
+            let mut empty = Scene::preview(camera, Arc::new(background), 3);
+            empty.broken_lights = 1u64 << index;
+            let clear = draw(empty, &format!("{}-clear", map.slug))?;
+            let residue = (186..355)
+                .flat_map(|y| (286..514).map(move |x| (x, y)))
+                .filter(|&(x, y)| clear.get_pixel(x, y) != dark.get_pixel(x, y))
+                .count();
+            assert_eq!(residue, 0, "{} leaves ash visible when off", link.mesh);
+        }
         count += 1;
     }
     assert!(count > 0);
