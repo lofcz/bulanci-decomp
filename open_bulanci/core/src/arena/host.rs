@@ -73,6 +73,7 @@ pub struct Host {
     game: Match,
     publisher: Replicator,
     local: Option<u8>,
+    owner: Option<(Token, bool)>,
     clients: BTreeMap<Endpoint, Participant>,
     pending: HashMap<Endpoint, Request>,
     kicked: HashMap<Endpoint, Kicked>,
@@ -136,6 +137,7 @@ impl Host {
             game,
             publisher: Replicator::default(),
             local: local.map(|_| 0),
+            owner: None,
             clients: BTreeMap::new(),
             pending: HashMap::new(),
             kicked: HashMap::new(),
@@ -161,6 +163,33 @@ impl Host {
         self.lan = None;
         self.pending.clear();
         Ok(())
+    }
+
+    pub fn managed(
+        broker: SocketAddr,
+        room: &str,
+        settings: Settings,
+        ticket: Token,
+        watch: bool,
+    ) -> Result<(Self, Token)> {
+        let mut host = Self::bind(SocketAddr::new(broker.ip(), 0), settings, None, false)?;
+        host.register(broker, room)?;
+        host.owner = Some((ticket, watch));
+        let key = host.registration.as_ref().unwrap().key;
+        Ok((host, key))
+    }
+
+    fn managed_owner(&self) -> Option<&Participant> {
+        self.owner
+            .and_then(|(ticket, _)| self.clients.get(&Endpoint::Guest(ticket)))
+    }
+
+    pub fn owner_joined(&self) -> bool {
+        self.managed_owner().is_some_and(|client| client.ready)
+    }
+
+    pub fn owner_present(&self) -> bool {
+        self.managed_owner().is_some()
     }
 
     pub fn local_addr(&self) -> io::Result<SocketAddr> {
@@ -410,6 +439,11 @@ impl Host {
                 {
                     return self.reject(addr, nonce, Refusal::Kicked);
                 }
+                if let Some((ticket, viewer)) = self.owner {
+                    if addr == Endpoint::Guest(ticket) && watch != viewer {
+                        return self.reject(addr, nonce, Refusal::Expired);
+                    }
+                }
                 if self.clients.values().any(|c| c.session.id == nonce) {
                     return Ok(());
                 }
@@ -508,10 +542,13 @@ impl Host {
                 self.game.set(seat, local_input)?;
             }
         }
+        let protected = self
+            .local
+            .or_else(|| self.managed_owner().and_then(|owner| owner.seat));
         for c in self.clients.values_mut() {
             if let Some(seat) = c.seat {
                 let mut command = c.peer.command(tick);
-                if matches!(command.vote, super::VoteCommand::Kick(target) if Some(target) == self.local)
+                if matches!(command.vote, super::VoteCommand::Kick(target) if Some(target) == protected)
                 {
                     command.vote = Default::default();
                 }

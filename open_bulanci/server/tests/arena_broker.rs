@@ -610,3 +610,146 @@ fn reconnect_across_new_room_tickets_preserves_player_and_delayed_observer() -> 
     }
     Ok(())
 }
+
+fn managed_owner(broker: &Broker, watch: bool) -> Result<Guest> {
+    let now = Instant::now();
+    let mut settings = Settings::new(Mode::Tdm);
+    settings.seats = 4;
+    let path = Rendezvous::hosted(broker.local_addr()?, ROOM, [221; 16], settings, watch, now)?;
+    let link = Link::new([222; 16], "Web host", watch);
+    let mut owner = Guest {
+        path,
+        link,
+        socket: socket()?,
+        frames: 0,
+    };
+    owner.poll(now)?;
+    Ok(owner)
+}
+
+fn advance_managed(broker: &mut Broker, clients: &mut [&mut Guest], target: u32) -> Result {
+    let start = Instant::now();
+    while clients.iter().any(|g| g.link.client.server_tick() < target) {
+        broker.poll()?;
+        for guest in clients.iter_mut() {
+            let previous = guest.link.client.server_tick();
+            let now = Instant::now();
+            guest.poll(now)?;
+            let tick = guest.link.client.server_tick();
+            if tick > previous {
+                guest.command(tick + guest.link.client.input_lead(), now)?;
+            }
+        }
+        assert!(
+            start.elapsed() < WAIT * 2,
+            "managed room did not reach tick {target}"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    Ok(())
+}
+
+#[test]
+fn managed_browser_owner_and_native_guests_rebind_and_release_their_private_room() -> Result {
+    use bulanci_core::arena::wire::broker::Hosting;
+    let mut broker = Broker::bind(LOCAL)?;
+    broker.set_hosted_limit(1)?;
+    let mut owner = managed_owner(&broker, false)?;
+    advance_managed(&mut broker, &mut [&mut owner], SNAPSHOT_INTERVAL)?;
+    assert_eq!(owner.link.seat, Some(0));
+    assert_eq!(owner.path.route(Instant::now()), Some(Route::Relay));
+    let mut guest = Guest::open(&broker, 2, false, false, Instant::now())?;
+    let mut viewer = Guest::open(&broker, 3, true, true, Instant::now())?;
+    advance_managed(
+        &mut broker,
+        &mut [&mut owner, &mut guest, &mut viewer],
+        3 * SNAPSHOT_INTERVAL,
+    )?;
+    assert_eq!(broker.hosted_count(), 1);
+    assert_eq!(guest.link.seat, Some(1));
+    assert_eq!(guest.path.route(Instant::now()), Some(Route::Relay));
+    assert_eq!(viewer.link.seat, None);
+    assert!(viewer
+        .link
+        .client
+        .latest()
+        .unwrap()
+        .players
+        .iter()
+        .all(|actor| !actor.visible));
+    let now = Instant::now();
+    let detach = Hosting::Detached { key: [221; 16] }.encode()?;
+    send(&owner.socket, broker.local_addr()?, &detach)?;
+    broker.poll()?;
+    let interrupted = owner.link.client.server_tick();
+    advance_managed(
+        &mut broker,
+        &mut [&mut guest],
+        interrupted + 2 * SNAPSHOT_INTERVAL,
+    )?;
+    assert_eq!(broker.hosted_count(), 1);
+    let old = std::mem::replace(&mut owner.socket, socket()?);
+    owner.path.rebind(now);
+    owner.poll(Instant::now())?;
+    broker.poll()?;
+    let resume = owner.link.reconnect([223; 16])?;
+    owner.send(&resume, Instant::now())?;
+    send(&old, broker.local_addr()?, &detach)?;
+    let (to, stale) = owner.path.unregister()?;
+    send(&old, to, &stale)?;
+    advance_managed(
+        &mut broker,
+        &mut [&mut owner, &mut guest],
+        interrupted + 6 * SNAPSHOT_INTERVAL,
+    )?;
+    assert_eq!(owner.link.seat, Some(0));
+    assert_eq!(
+        owner.link.client.latest().unwrap().players[0].name,
+        "Web host"
+    );
+    assert_eq!(broker.room_count(), 1);
+    owner.leave()?;
+    broker.poll()?;
+    assert_eq!(broker.room_count(), 0);
+    assert_eq!(broker.hosted_count(), 0);
+    let close = guest.poll(Instant::now()).unwrap_err();
+    assert_eq!(close.to_string(), "Host left the room");
+    Ok(())
+}
+
+#[test]
+fn managed_browser_observer_starts_without_a_player_and_stays_on_the_delayed_feed() -> Result {
+    let mut broker = Broker::bind(LOCAL)?;
+    let mut owner = managed_owner(&broker, true)?;
+    advance_managed(&mut broker, &mut [&mut owner], SNAPSHOT_INTERVAL)?;
+    assert_eq!(owner.link.seat, None);
+    assert!(owner
+        .link
+        .client
+        .latest()
+        .unwrap()
+        .players
+        .iter()
+        .all(|actor| !actor.visible));
+    let mut player = Guest::open(&broker, 6, false, false, Instant::now())?;
+    advance_managed(
+        &mut broker,
+        &mut [&mut owner, &mut player],
+        SPECTATOR_DELAY + 6 * SNAPSHOT_INTERVAL,
+    )?;
+    let frame = owner.link.client.latest().unwrap();
+    assert_eq!(
+        frame.tick + SPECTATOR_DELAY,
+        owner.link.client.server_tick()
+    );
+    assert!(frame.players.iter().all(|actor| actor.visible));
+    assert_eq!(player.link.seat, Some(0));
+    assert_eq!(frame.players[0].name, "guest-6");
+    player.leave()?;
+    broker.poll()?;
+    assert_eq!(broker.hosted_count(), 1);
+    owner.send(&owner.link.leave()?.unwrap(), Instant::now())?;
+    broker.poll()?;
+    assert_eq!(broker.hosted_count(), 0);
+    Ok(())
+}

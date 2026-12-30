@@ -46,7 +46,9 @@ fn main() -> io::Result<()> {
         match arg.as_str() {
             "--broker" => broker = true,
             "--relay-only" => relay_only = true,
-            "--hosted-rooms" => hosted_rooms = Some(value()?.parse().map_err(invalid)?),
+            "--hosted-rooms" | "--hosted-limit" => {
+                hosted_rooms = Some(value()?.parse().map_err(invalid)?)
+            }
             "--bind" => bind = Some(value()?.parse().map_err(invalid)?),
             "--ws" => ws = Some(value()?.parse().map_err(invalid)?),
             "--no-ws" => enable_ws = false,
@@ -83,7 +85,8 @@ fn main() -> io::Result<()> {
                    [--weapons basic|all] [--no-countdown] [--input-delay TICKS]
                    [--rendezvous IP:PORT --room CODE]
   Rendezvous       --broker [--relay-only] [--hosted-rooms 0..16]
-                   Up to {DEFAULT_HOSTED_ROOMS} managed matches by default
+                   --hosted-limit is an alias for --hosted-rooms
+                   Up to {DEFAULT_HOSTED_ROOMS} managed matches across classic and arena rooms by default
   Defaults         UDP {DEFAULT_PORT} for matches, UDP {BROKER_PORT} for rendezvous, TCP on UDP port + 1 for WebSockets");
                 println!("{}", arena::HELP);
                 return Ok(());

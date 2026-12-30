@@ -12,7 +12,7 @@ use std::time::Instant;
 pub(super) struct Registration {
     broker: SocketAddr,
     room: String,
-    key: Token,
+    pub(super) key: Token,
     refresh: Instant,
     sequence: u64,
     registered: bool,

@@ -11,10 +11,17 @@ use std::time::Instant;
 pub const DEFAULT_HOSTED_ROOMS: usize = 4;
 pub(super) const MAX_HOSTED_ROOMS: usize = 16;
 
+mod arena;
+pub(super) use arena::Challenge;
+
 pub(super) struct Hosted {
     owner: Member,
-    chunks: u16,
-    game: GameHost,
+    game: Engine,
+}
+
+enum Engine {
+    Classic { chunks: u16, game: Box<GameHost> },
+    Arena(Box<arena::Managed>),
 }
 
 impl Hosted {
@@ -29,7 +36,24 @@ impl Hosted {
     }
 
     pub(super) fn accepts(&self, from: SocketAddr, key: Token) -> bool {
-        self.owned_by(from, key) || self.game.has_players()
+        self.owned_by(from, key) || self.started()
+    }
+
+    fn started(&self) -> bool {
+        match &self.game {
+            Engine::Classic { game, .. } => game.has_players(),
+            Engine::Arena(game) => game.started(),
+        }
+    }
+
+    fn poll(&mut self, now: Instant) -> io::Result<Option<&'static str>> {
+        match &mut self.game {
+            Engine::Classic { game, .. } => {
+                game.poll()?;
+                Ok(game.close_reason())
+            }
+            Engine::Arena(game) => game.poll(now),
+        }
     }
 }
 
@@ -103,11 +127,10 @@ impl Broker {
             return self.deny(from, key, "Invalid hosted room or level size");
         }
         if let Some(current) = self.rooms.get(&room) {
-            if let Some(host) = current
-                .hosted
-                .as_ref()
-                .filter(|host| host.owner.key == key && host.chunks == chunks)
-            {
+            if let Some(host) = current.hosted.as_ref().filter(|host| {
+                host.owner.key == key
+                    && matches!(host.game, Engine::Classic{chunks:n,..} if n == chunks)
+            }) {
                 if let Some((&ticket, _)) = current
                     .guests
                     .iter()
@@ -243,8 +266,10 @@ impl Broker {
                 guests: HashMap::new(),
                 hosted: Some(Box::new(Hosted {
                     owner,
-                    chunks,
-                    game,
+                    game: Engine::Classic {
+                        chunks,
+                        game: Box::new(game),
+                    },
                 })),
             },
         );
@@ -273,16 +298,18 @@ impl Broker {
                 .any(|member| member.key == host.owner.key && member.addr == host.owner.addr);
             let reason = if !connected {
                 "Host left the room"
-            } else if host.game.poll().is_err() {
-                "The broker could not run this match"
-            } else if let Some(reason) = host.game.close_reason() {
-                reason
-            } else if now.duration_since(host.owner.last_seen) >= SESSION_TIMEOUT
-                && !host.game.has_players()
-            {
-                "Host did not join the room"
             } else {
-                continue;
+                match host.poll(now) {
+                    Err(_) => "The broker could not run this match",
+                    Ok(Some(reason)) => reason,
+                    Ok(None)
+                        if now.duration_since(host.owner.last_seen) >= SESSION_TIMEOUT
+                            && !host.started() =>
+                    {
+                        "Host did not join the room"
+                    }
+                    Ok(None) => continue,
+                }
             };
             closed.push((name.clone(), reason));
         }

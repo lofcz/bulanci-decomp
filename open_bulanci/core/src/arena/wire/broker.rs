@@ -1,5 +1,5 @@
 use super::Packet as ArenaPacket;
-use crate::arena::MAX_PLAYERS;
+use crate::arena::{Settings, MAX_PLAYERS};
 use crate::transport::{
     valid_room, Link, Message, Packet, Route, Token, DATAGRAM_LIMIT, KEEPALIVE, LEASE_REFRESH,
     RETRY,
@@ -9,6 +9,10 @@ use std::io;
 use std::net::SocketAddr;
 use web_time::Instant;
 
+mod hosting;
+use hosting::Creation;
+pub use hosting::{Hosting, RoomClosed};
+
 pub const MAX_SPECTATORS: usize = 32;
 pub const MAX_ROUTES: usize = MAX_PLAYERS + MAX_SPECTATORS;
 pub const PROTOCOL: &[u8; 4] = b"OBAR";
@@ -17,6 +21,7 @@ const _: () = assert!(super::super::net::DATAGRAM_LIMIT + 23 + HEADER_SIZE <= DA
 
 pub enum Envelope<'a> {
     Control(&'a [u8]),
+    Hosting(Hosting<'a>),
     Data {
         ticket: Token,
         relay: bool,
@@ -32,6 +37,7 @@ impl<'a> Envelope<'a> {
         let (&kind, bytes) = data.strip_prefix(PROTOCOL)?.split_first()?;
         match kind {
             b'C' => Some(Self::Control(bytes)),
+            b'H' => Hosting::decode(bytes).map(Self::Hosting),
             b'R' | b'D' => {
                 let (ticket, bytes) = bytes.split_first_chunk()?;
                 bytes.starts_with(super::PROTOCOL).then_some(Self::Data {
@@ -123,6 +129,7 @@ pub struct Rendezvous {
     room: String,
     key: Token,
     relay_only: bool,
+    creation: Option<Creation>,
     opened: Instant,
     refresh: Instant,
     sequence: u64,
@@ -145,6 +152,7 @@ impl Rendezvous {
             room: room.to_owned(),
             key,
             relay_only,
+            creation: None,
             opened: now,
             refresh: now,
             sequence: 0,
@@ -152,6 +160,36 @@ impl Rendezvous {
             last_data: None,
             relay_until: None,
         })
+    }
+
+    pub fn hosted(
+        broker: SocketAddr,
+        room: &str,
+        key: Token,
+        settings: Settings,
+        watch: bool,
+        now: Instant,
+    ) -> Result<Self> {
+        settings.validate()?;
+        let mut path = Self::new(broker, room, key, true, now)?;
+        path.creation = Some(Creation {
+            settings,
+            watch,
+            cookie: None,
+        });
+        Ok(path)
+    }
+
+    pub fn managed_owner(&self) -> bool {
+        self.creation.is_some()
+    }
+
+    pub fn rebind(&mut self, now: Instant) {
+        self.refresh = now;
+        self.relay_until = Some(now + 4 * LEASE_REFRESH);
+        if let Some(link) = &mut self.link {
+            link.update_peer(None);
+        }
     }
 
     pub fn route(&self, now: Instant) -> Option<Route> {
@@ -178,6 +216,11 @@ impl Rendezvous {
             }
         }
         if now >= self.refresh {
+            if let Some(create) = self.creation.as_ref().filter(|_| self.link.is_none()) {
+                self.refresh = now + RETRY;
+                send(self.broker, &create.request(&self.room, self.key)?)?;
+                return Ok(());
+            }
             let room = self.room.clone();
             let key = self.key;
             let relay_only = self.relay_only || self.relay_until.is_some_and(|until| now < until);
@@ -244,6 +287,18 @@ impl Rendezvous {
             }
             return Ok(None);
         }
+        if from == self.broker && self.link.is_none() {
+            if let Some(Envelope::Hosting(Hosting::Challenge { key, cookie })) =
+                Envelope::decode(data)
+            {
+                if let Some(create) = self.creation.as_mut().filter(|_| key == self.key) {
+                    create.cookie = Some(cookie);
+                    self.refresh = now + RETRY;
+                    send(self.broker, &create.request(&self.room, key)?)?;
+                }
+                return Ok(None);
+            }
+        }
         let Some(packet) = Packet::decode(data) else {
             return Ok(None);
         };
@@ -302,7 +357,7 @@ impl Rendezvous {
                 round: 0,
                 message: Message::Closed(reason),
             } if from == self.broker && self.link.as_ref().is_some_and(|l| l.ticket == ticket) => {
-                bail!("{reason}");
+                bail!(RoomClosed(reason));
             }
             _ => {}
         }

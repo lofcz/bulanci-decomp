@@ -56,6 +56,7 @@ pub struct Broker {
     hosted_limit: usize,
     recordings: Option<Recordings>,
     uploads: HashMap<Token, hosted::Upload>,
+    arena_challenges: HashMap<SocketAddr, hosted::Challenge>,
     cancellations: HashMap<Cancellation, Instant>,
 }
 
@@ -72,6 +73,7 @@ impl Broker {
             hosted_limit: DEFAULT_HOSTED_ROOMS,
             recordings: None,
             uploads: HashMap::new(),
+            arena_challenges: HashMap::new(),
             cancellations: HashMap::new(),
         })
     }
@@ -140,10 +142,20 @@ impl Broker {
     fn expire(&mut self, now: Instant) {
         self.cancellations
             .retain(|_, canceled| now.duration_since(*canceled) < SESSION_TIMEOUT);
+        self.arena_challenges
+            .retain(|_, challenge| challenge.valid(now));
         self.rooms.retain(|_, room| {
-            let alive = now.duration_since(room.host.last_seen) < SESSION_TIMEOUT;
+            let managed = room.arena && room.hosted.is_some();
+            let alive = managed || now.duration_since(room.host.last_seen) < SESSION_TIMEOUT;
             room.guests.retain(|ticket, guest| {
-                let timeout = if guest.detached {
+                let timeout = if managed
+                    && room
+                        .hosted
+                        .as_ref()
+                        .is_some_and(|h| h.owned_by(guest.addr, guest.key))
+                {
+                    bulanci_core::arena::wire::RECONNECT_TIMEOUT
+                } else if guest.detached {
                     RECONNECT_GRACE
                 } else {
                     SESSION_TIMEOUT
@@ -258,6 +270,14 @@ impl Broker {
             Packet::Unregister { key } => {
                 let mut host = (from, key);
                 let mut canceled = Cancellation::Endpoint(from, key);
+                if arena
+                    && self
+                        .arena_challenges
+                        .get(&from)
+                        .is_some_and(|c| c.matches(key))
+                {
+                    self.arena_challenges.remove(&from);
+                }
                 self.uploads.retain(|_, upload| {
                     if !arena && upload.owned_by(from, key) {
                         canceled = Cancellation::Lease(key);
@@ -512,7 +532,7 @@ impl Broker {
             return Ok(());
         };
         let guest_sent = from == guest.addr;
-        if !guest_sent && from != room.host.addr {
+        if guest.detached || (!guest_sent && from != room.host.addr) {
             return Ok(());
         }
         let Some(packet) = ArenaPacket::decode(payload).filter(|p| p.from_guest() == guest_sent)
@@ -567,6 +587,7 @@ impl Broker {
                 }) => {
                     self.relay_arena(ticket, from, data, bytes, now)?;
                 }
+                Some(Envelope::Hosting(offer)) => self.hosting(from, offer, now)?,
                 Some(Envelope::Data { .. }) => {}
                 None => {
                     if let Some(packet) = decode_request(&self.socket, from, data)? {

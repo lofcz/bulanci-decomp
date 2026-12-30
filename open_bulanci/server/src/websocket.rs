@@ -1,6 +1,6 @@
 use bulanci_core::arena::wire::{
     self,
-    broker::{self, Envelope},
+    broker::{self, Envelope, Hosting},
 };
 use bulanci_core::transport::{
     receive, send, Message as GameMessage, Packet, Token, DATAGRAM_LIMIT, SESSION_TIMEOUT,
@@ -217,7 +217,7 @@ impl Peer {
 impl Drop for Peer {
     fn drop(&mut self) {
         if let Some(key) = self.arena_lease {
-            if let Ok(data) = broker::control(&Packet::Unregister { key }) {
+            if let Ok(data) = (Hosting::Detached { key }).encode() {
                 let _ = self.socket.send(&data);
             }
         }
@@ -270,6 +270,14 @@ fn bridge(stream: TcpStream, target: SocketAddr, running: Arc<AtomicBool>) -> io
                 Ok(Message::Binary(data)) => {
                     let control = match Envelope::decode(&data) {
                         Some(Envelope::Control(bytes)) => Some(bytes),
+                        Some(Envelope::Hosting(Hosting::Create { key, .. }))
+                            if peer.arena_lease.is_none_or(|lease| lease == key) =>
+                        {
+                            peer.arena_lease = Some(key);
+                            peer.socket.send(&data)?;
+                            last_input = Instant::now();
+                            continue;
+                        }
                         envelope => {
                             let payload = match envelope {
                                 Some(Envelope::Data {
