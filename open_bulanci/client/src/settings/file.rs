@@ -139,6 +139,13 @@ fn check_match_size(size: usize) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn save_replay_part(dir: &Path, part: u64, bytes: &[u8]) -> Result<()> {
+    check_match_size(bytes.len())?;
+    let _lock = lock(&dir.join(PORTABLE_FILENAME).with_extension("json.lock"))?;
+    let path = dir.join(format!("last-match-part-{part}.obr"));
+    replace(&path, bytes).with_context(|| path.display().to_string())
+}
+
 impl FileStore {
     fn last_match(&self) -> Result<Option<Vec<u8>>> {
         let path = self.0.with_file_name(MATCH_FILENAME);

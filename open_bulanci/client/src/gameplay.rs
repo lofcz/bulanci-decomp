@@ -509,7 +509,20 @@ impl ClientApp {
         Ok(())
     }
 
+    fn save_finished_part(&mut self) -> Result<()> {
+        if let Some(part) = self
+            .game
+            .session
+            .as_mut()
+            .and_then(Session::take_finished_part)
+        {
+            self.write_recording(&part, true)?;
+        }
+        Ok(())
+    }
+
     fn finish_recording(&mut self) -> Result<()> {
+        self.save_finished_part()?;
         let Some(session) = self.game.session.as_mut() else {
             return Ok(());
         };
@@ -519,12 +532,16 @@ impl ClientApp {
             }
             return Ok(());
         };
-        self.game.last_replay = Some(Arc::new(recording));
+        let recording = Arc::new(recording);
+        self.game.last_replay = Some(recording.clone());
         self.menus.set_replay_available(true);
+        self.write_recording(&recording, false)
+    }
+
+    fn write_recording(&mut self, replay: &Replay, continues: bool) -> Result<()> {
         if !cfg!(target_arch = "wasm32") && self.direct && self.game.output.is_none() {
             return Ok(());
         }
-        let replay = self.game.last_replay.as_ref().unwrap();
         let bytes = replay.encode()?;
         if let Some(base) = &self.game.output {
             let path = save_round(&bytes, base, &mut self.game.saved_rounds)?;
@@ -532,10 +549,15 @@ impl ClientApp {
         }
         #[cfg(not(target_arch = "wasm32"))]
         if !self.direct {
-            self.preferences.set_bytes(LAST_REPLAY, &bytes);
+            if continues && self.game.output.is_none() {
+                let part = replay.last_tick() / bulanci_core::replay::REPLAY_PART_TICKS;
+                crate::settings::save_replay_part(part, &bytes)?;
+            } else if !continues {
+                self.preferences.set_bytes(LAST_REPLAY, &bytes);
+            }
         }
         #[cfg(target_arch = "wasm32")]
-        crate::asset::web_bridge::publish_replay(bytes);
+        crate::asset::web_bridge::publish_replay(bytes, continues);
         Ok(())
     }
     pub fn finish(&mut self) -> Result<()> {
@@ -901,6 +923,9 @@ impl ClientApp {
             },
         )?;
         self.update_game_audio();
+        if let Err(error) = self.save_finished_part() {
+            eprintln!("Could not save this replay part: {error:#}");
+        }
         let session = self.game.session.as_ref().unwrap();
         if self.game.client.is_some() && !session.complete() {
             self.menus

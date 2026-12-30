@@ -54,10 +54,15 @@ thread_local! {
     static REPLAY:RefCell<Vec<u8>>=const{RefCell::new(Vec::new())};
 }
 
-pub fn publish_replay(bytes: Vec<u8>) {
+pub fn publish_replay(bytes: Vec<u8>, continues: bool) {
     REPLAY.with(|replay| replay.replace(bytes));
     if let Some(w) = web_sys::window() {
-        if let Ok(event) = web_sys::Event::new("ob-replay") {
+        let name = if continues {
+            "ob-replay-part"
+        } else {
+            "ob-replay"
+        };
+        if let Ok(event) = web_sys::Event::new(name) {
             let _ = w.dispatch_event(&event);
         }
     }

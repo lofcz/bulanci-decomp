@@ -27,6 +27,19 @@ impl Drop for Sandbox {
 }
 
 #[test]
+fn keeping_the_last_match_does_not_replace_earlier_replay_parts() -> Result<()> {
+    let dir = Sandbox::open();
+    let store = dir.session();
+    file::save_replay_part(&dir.0, 1, b"opening")?;
+    file::save_replay_part(&dir.0, 2, b"middle")?;
+    store.set_bytes(LAST_REPLAY, b"end");
+    assert_eq!(fs::read(dir.0.join("last-match-part-1.obr"))?, b"opening");
+    assert_eq!(fs::read(dir.0.join("last-match-part-2.obr"))?, b"middle");
+    assert_eq!(store.get_bytes(LAST_REPLAY).unwrap(), b"end");
+    Ok(())
+}
+
+#[test]
 fn retail_first_run_config_restores_the_original_names_and_keys() -> Result<()> {
     let dir = Sandbox::open();
     let store = dir.session();

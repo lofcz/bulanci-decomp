@@ -3,7 +3,7 @@ mod room;
 use crate::engine::{EngineSimulation, TICK_RATE};
 use crate::levels::LevelSource;
 use crate::lockstep::{Authority, Command, MatchConfig, Phase, RosterEntry, HISTORY_TICKS};
-use crate::replay::{Replay, REPLAY_MAGIC};
+use crate::replay::{Replay, REPLAY_MAGIC, REPLAY_PART_TICKS};
 use room::{Lobby, Member};
 use std::collections::{HashMap, VecDeque};
 use std::net::UdpSocket;
@@ -1160,6 +1160,9 @@ impl GameHost {
                         }
                     }
                 }
+            }
+            if authority.tick() != 0 && authority.tick().is_multiple_of(REPLAY_PART_TICKS) {
+                self.replay = Some(Replay::new(authority.snapshot()));
             }
             let frame = authority.advance().map_err(invalid)?;
             if self

@@ -200,6 +200,12 @@ pub fn data_dir() -> Option<PathBuf> {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn save_replay_part(part: u64, bytes: &[u8]) -> Result<()> {
+    let dir = data_dir().ok_or_else(|| anyhow::anyhow!("no replay directory"))?;
+    file::save_replay_part(&dir, part, bytes)
+}
+
 pub fn default_store() -> Box<dyn SettingsStore> {
     #[cfg(target_arch = "wasm32")]
     {

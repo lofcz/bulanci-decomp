@@ -14,7 +14,8 @@ use std::sync::Arc;
 
 pub const REPLAY_MAGIC: &[u8; 4] = b"OBRP";
 pub const MAX_REPLAY_BYTES: usize = 64 * 1024 * 1024;
-const MAX_FRAMES: usize = TICK_RATE as usize * 60 * 60 * 4;
+pub const REPLAY_PART_TICKS: u64 = TICK_RATE * 60 * 60 * 4;
+const MAX_FRAMES: usize = REPLAY_PART_TICKS as usize;
 const CHECKPOINT_INTERVAL: usize = 5 * TICK_RATE as usize;
 const CHECKPOINT_BUDGET: usize = 8 * 1024 * 1024;
 
@@ -113,6 +114,20 @@ impl Replay {
         self.frames
             .last()
             .map_or(self.initial.tick, |frame| frame.tick)
+    }
+
+    pub fn continue_from(&mut self, checkpoint: Snapshot) -> Result<Self> {
+        ensure!(
+            checkpoint.config == self.initial.config
+                && checkpoint.tick == self.last_tick()
+                && checkpoint.hash
+                    == self
+                        .frames
+                        .last()
+                        .map_or(self.initial.hash, |frame| frame.hash),
+            "replay checkpoint does not match the final frame"
+        );
+        Ok(std::mem::replace(self, Self::new(checkpoint)))
     }
 
     pub fn record(&mut self, frame: AuthoritativeFrame) -> Result<()> {

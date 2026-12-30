@@ -372,8 +372,41 @@ function sound(amount) {
 el('volume').oninput = event => sound(Number(event.target.value))
 el('sound').onclick = () => sound(Number(el('volume').value) ? 0 : volume)
 controls.addEventListener('click', () => el('canvas').focus({preventScroll:true}))
-window.addEventListener('ob-replay', async () => {
+const partButtons = []
+let recordingParts = false
+function clearParts() {
+    for (const button of partButtons) button.remove()
+    partButtons.length = 0
+}
+function downloadReplay(blob, filename) {
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = filename
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+}
+function replayBlob() {
+    return new Blob([runtime.last_replay()], {type:'application/octet-stream'})
+}
+window.addEventListener('ob-replay-part', () => {
+    if (!recordingParts) clearParts()
+    recordingParts = true
     const save = el('save')
+    save.hidden = true
+    const number = partButtons.length + 1
+    const part = replayBlob()
+    const button = document.createElement('button')
+    button.textContent = 'Save part ' + number
+    button.title = 'Download this part before starting another match or leaving the page'
+    button.onclick = () => downloadReplay(part, 'bulanci-' + number + '.obr')
+    partButtons.push(button)
+    save.before(button)
+})
+window.addEventListener('ob-replay', async () => {
+    if (!recordingParts) clearParts()
+    recordingParts = false
+    const save = el('save')
+    save.textContent = partButtons.length ? 'Save part ' + (partButtons.length + 1) : 'Save replay'
     save.hidden = false
     try {
         await saveLastMatch(runtime.last_replay())
@@ -383,11 +416,8 @@ window.addEventListener('ob-replay', async () => {
     }
 })
 el('save').onclick = () => {
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([runtime.last_replay()], {type:'application/octet-stream'}))
-    link.download = 'bulanci.obr'
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+    const suffix = partButtons.length ? '-' + (partButtons.length + 1) : ''
+    downloadReplay(replayBlob(), 'bulanci' + suffix + '.obr')
 }
 function livePreview() {
     let configured = parameters.get('broker')
