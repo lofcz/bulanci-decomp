@@ -358,11 +358,16 @@ impl Input {
         pause(canvas, MENU);
         let arrow = |d: &mut Canvas, x: i32, y: i32, dx: i32, dy: i32, color| {
             for sign in [-1, 1] {
+                let vx = (-dx + dy * sign) as f32;
+                let vy = (-dy - dx * sign) as f32;
+                let half_pixel = 0.5 * std::f32::consts::FRAC_1_SQRT_2;
+                let cap_x = half_pixel.copysign(vx);
+                let cap_y = half_pixel.copysign(vy);
                 d.line(
-                    x as f32,
-                    y as f32,
-                    (-dx + dy * sign) as f32,
-                    (-dy - dx * sign) as f32,
+                    x as f32 - cap_x,
+                    y as f32 - cap_y,
+                    vx + 2. * cap_x,
+                    vy + 2. * cap_y,
                     4.,
                     color,
                 );
@@ -451,6 +456,65 @@ mod tests {
         let mut buttons = CommandButtons::default();
         collect(input, &mut buttons);
         buttons.sample()
+    }
+
+    #[test]
+    #[ignore = "requires an offscreen GPU"]
+    fn touch_arrows_cover_the_same_pixels_in_both_directions() -> anyhow::Result<()> {
+        use crate::gpu::{ColorDepth, Renderer};
+        let mut renderer = futures_lite::future::block_on(Renderer::with_color_depth(
+            None,
+            ColorDepth::TrueColor,
+        ))?;
+        let mut input = Input::default();
+        for mode in [
+            TouchMode::Play { shared: false },
+            TouchMode::Replay {
+                paused: true,
+                finished: false,
+            },
+        ] {
+            input.set_touch_mode(mode);
+            input.touch.visible = true;
+            let mut canvas = Canvas::new();
+            input.draw_touch(&mut canvas);
+            renderer.draw(&canvas)?;
+            let frame = renderer.capture()?;
+            let buttons: &[Button] = if matches!(mode, TouchMode::Play { .. }) {
+                &[STICK]
+            } else {
+                &[SLOWER, BACK, PLAY, FORWARD, FASTER]
+            };
+            for (&button, &opposite) in buttons.iter().zip(buttons.iter().rev()) {
+                let pixel =
+                    |x: i32, y: i32| frame.get_pixel((button.x + x) as u32, (button.y + y) as u32);
+                let mut ink = false;
+                for y in 0..button.radius {
+                    for x in -button.radius..button.radius {
+                        assert_eq!(
+                            pixel(x, y),
+                            pixel(x, -y - 1),
+                            "button at {} offset {x}, {y}",
+                            button.x
+                        );
+                        if button.x != PLAY.x {
+                            assert_eq!(
+                                pixel(x, y),
+                                frame.get_pixel(
+                                    (opposite.x - x - 1) as u32,
+                                    (opposite.y + y) as u32
+                                ),
+                                "mirrored button at {} offset {x}, {y}",
+                                button.x
+                            );
+                        }
+                        ink |= pixel(x, y)[0] > BORDER.a;
+                    }
+                }
+                assert!(ink);
+            }
+        }
+        Ok(())
     }
 
     #[test]
