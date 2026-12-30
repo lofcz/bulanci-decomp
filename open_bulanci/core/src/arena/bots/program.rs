@@ -45,6 +45,7 @@ pub(super) enum Action {
     Assist,
     Watch,
     Peek,
+    Trap,
     Strafe,
 }
 
@@ -378,6 +379,10 @@ impl Agent {
         world.raw_set("stage", frame.objectives.zone.stage)?;
         world.raw_set("urgent", urgent)?;
         world.raw_set("report", request)?;
+        world.raw_set(
+            "mineTarget",
+            target.is_some_and(|t| utility::mine_target(frame, actor, t)),
+        )?;
         world.raw_set("lastSeen", last_seen)?;
         world.raw_set("alert", alert)?;
         world.raw_set("airborne", actor.velocity.z != 0)?;
@@ -396,6 +401,7 @@ impl Agent {
             "assist" => Action::Assist,
             "watch" => Action::Watch,
             "peek" => Action::Peek,
+            "trap" => Action::Trap,
             _ => return Err(Error::runtime("invalid bot maneuver")),
         };
         let weapon = weapon(gun)?;

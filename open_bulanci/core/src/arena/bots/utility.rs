@@ -158,6 +158,24 @@ pub(super) fn avoid(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Comman
     }
     let eye = aim_at(actor);
     for p in &frame.ordnance {
+        if p.weapon == Weapon::Mine
+            && (cmd.mx != 0 || cmd.my != 0)
+            && crate::arena::combat::armed(p, frame.tick + HZ / 3)
+            && within(actor.pos, p.pos, blast_radius(Weapon::Mine))
+        {
+            let from = actor.pos - p.pos;
+            let approach = from.x * i32::from(cmd.mx) + from.y * i32::from(cmd.my);
+            if approach < 0 && visible(frame, eye, p.pos) {
+                let turn = if from.y * i32::from(cmd.mx) < from.x * i32::from(cmd.my) {
+                    1
+                } else {
+                    -1
+                };
+                cmd.mx = (-turn * from.y.signum()) as i8;
+                cmd.my = (turn * from.x.signum()) as i8;
+                cmd.dash = false;
+            }
+        }
         if !matches!(p.weapon, Weapon::Flash | Weapon::Explosive)
             || p.expires > frame.tick + HZ / 4
             || !within(p.pos, actor.pos, blast_radius(p.weapon))
@@ -179,5 +197,119 @@ pub(super) fn avoid(frame: &Frame, actor: &Actor, style: Style, cmd: &mut Comman
             }
             _ => {}
         }
+    }
+}
+
+pub(super) fn mine_target(frame: &Frame, actor: &Actor, target: Contact) -> bool {
+    if actor.ammo[Weapon::Detonator as usize] == 0 || actor.flash_until > frame.tick {
+        return false;
+    }
+    let radius = blast_radius(Weapon::Mine);
+    let mut in_range = false;
+    for mine in frame.ordnance.iter().filter(|mine| {
+        mine.owner == actor.id
+            && mine.weapon == Weapon::Mine
+            && crate::arena::combat::armed(mine, frame.tick)
+    }) {
+        if frame.players.iter().any(|other| {
+            other.alive() && actor.allied(other) && within(other.pos, mine.pos, radius + RADIUS)
+        }) {
+            return false;
+        }
+        in_range |= within(mine.pos, target.pos, radius - RADIUS * 2)
+            && frame.terrain().clear(mine.pos, target.pos + EYES);
+    }
+    in_range
+}
+
+impl Mind {
+    pub(super) fn trap(&mut self, frame: &Frame, actor: &Actor, cmd: &mut Command) {
+        if cmd.fire
+            || cmd.jump
+            || cmd.walk
+            || actor.motion.airborne()
+            || actor.ammo[Weapon::Mine as usize] == 0
+            || actor.flash_until > frame.tick
+            || frame.tick < self.next_trap.max(actor.fire_ready)
+            || frame.tick < actor.dash_until
+        {
+            return;
+        }
+        let radius = blast_radius(Weapon::Mine);
+        let danger = radius + RADIUS * 2;
+        if frame.players.iter().any(|ally| {
+            ally.id != actor.id
+                && actor.allied(ally)
+                && ally.alive()
+                && within(ally.pos, actor.pos, danger)
+        }) || frame.ordnance.iter().any(|p| {
+            p.weapon == Weapon::Mine && p.owner == actor.id && within(p.pos, actor.pos, danger)
+        }) {
+            return;
+        }
+        let Some((source, _)) = self.last_known else {
+            return;
+        };
+        let stride = danger + RADIUS;
+        let escape = actor.pos - source;
+        let (mx, my) = (escape.x.signum(), escape.y.signum());
+        let exit = frame.terrain().walk(actor.pos, mx * stride, my * stride);
+        if within(exit, actor.pos, danger)
+            || frame.mode == Mode::BattleRoyale && !frame.objectives.zone.contains(exit)
+        {
+            return;
+        }
+        self.retreat = Some((exit, frame.tick + crate::arena::combat::MINE_ARM_TICKS));
+        cmd.mx = mx as i8;
+        cmd.my = my as i8;
+        cmd.weapon = Some(Weapon::Mine);
+        cmd.fire = true;
+        self.next_trap = frame.tick + HZ * 8;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::arena::bots::tests::encounter;
+    use crate::arena::{
+        combat::{Combat, MINE_ARM_TICKS},
+        Projectile,
+    };
+
+    #[test]
+    fn detonates_only_armed_mines_with_a_clear_blast_on_a_known_target() {
+        let mut frame = encounter();
+        frame.tick = MINE_ARM_TICKS;
+        frame.ordnance.push(Projectile {
+            owner: 0,
+            weapon: Weapon::Mine,
+            pos: frame.players[1].pos + Point::new(-48, 0, 1),
+            expires: frame.tick + HZ * 30,
+            ..Projectile::default()
+        });
+        let mut squad = Squad::default();
+        let mut commands = [Command::default(); 2];
+        for _ in 0..4 * HZ {
+            squad.command(&frame, &mut commands);
+            if commands[0].fire {
+                break;
+            }
+            frame.tick += 1;
+        }
+        let target = squad.minds[0].target.unwrap();
+        assert_eq!(commands[0].weapon, Some(Weapon::Detonator));
+        assert!(commands[0].fire);
+        let mut risk = frame.clone();
+        let mut teammate = risk.players[0].clone();
+        teammate.id = 2;
+        teammate.pos = frame.ordnance[0].pos + Point::new(0, 40, 0);
+        risk.players.push(teammate);
+        assert!(!mine_target(&risk, &risk.players[0], target));
+        frame.tick += 1;
+        Combat::default().step(&mut frame, &commands);
+        assert!(frame.players[1].hp < crate::arena::MAX_HEALTH);
+        assert_eq!(frame.players[0].hp, crate::arena::MAX_HEALTH);
+        assert!(!frame.ordnance.iter().any(|p| p.weapon == Weapon::Mine));
     }
 }

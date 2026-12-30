@@ -57,13 +57,13 @@ fn perceivable(frame: &Frame, actor: &Actor, opponent: &Actor) -> bool {
 fn cue(frame: &Frame, actor: &Actor, event: Event) -> Option<Sound> {
     let (id, kind, source, range) = match event {
         Event::Step { player, step } => (
-            player,
+            Some(player),
             SoundKind::Step,
             Step::origin(frame.player(player)?),
             step.range(),
         ),
         Event::Dash { player } => (
-            player,
+            Some(player),
             SoundKind::Dash,
             aim_at(frame.player(player)?),
             SoundKind::Dash.range(),
@@ -75,15 +75,27 @@ fn cue(frame: &Frame, actor: &Actor, event: Event) -> Option<Sound> {
             ..
         } => {
             let kind = SoundKind::Shot(weapon);
-            (player, kind, from, kind.range())
+            (Some(player), kind, from, kind.range())
+        }
+        Event::Impact(hit) if hit.broken => {
+            let kind = SoundKind::Break(hit.material);
+            (None, kind, hit.pos, kind.range())
+        }
+        Event::Blast { pos, weapon } => {
+            let kind = SoundKind::Blast(weapon);
+            (None, kind, pos, kind.range())
+        }
+        Event::Light { index } => {
+            let pos = frame.map().lights.get(usize::from(index))?.pos;
+            (None, SoundKind::Light, pos, SoundKind::Light.range())
         }
         _ => return None,
     };
-    if actor.allied(frame.player(id)?) {
+    if id.is_some_and(|id| frame.player(id).is_none_or(|source| actor.allied(source))) {
         return None;
     }
     let eye = aim_at(actor);
-    let path = frame.map().acoustics(eye, source, range)?;
+    let path = frame.terrain().acoustics(eye, source, range)?;
     let cue = Sound::from_path(frame.tick, kind, source - eye, path);
     (cue.bearing != Sound::CENTER).then_some(cue)
 }

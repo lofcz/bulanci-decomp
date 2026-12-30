@@ -89,6 +89,7 @@ struct Mind {
     forage: goals::Forage,
     lining_up: Option<utility::Throw>,
     next_throw: u32,
+    next_trap: u32,
 }
 
 pub struct Squad {
@@ -487,7 +488,15 @@ impl Mind {
                     cmd.my = 0;
                     cmd.dash = false;
                 }
-                self.shoot(frame, actor, t, weapon, style, &mut cmd);
+                if weapon == Weapon::Detonator {
+                    if utility::mine_target(frame, actor, t) {
+                        cmd.weapon = Some(Weapon::Detonator);
+                        cmd.aim = t.pos + EYES;
+                        cmd.fire = frame.tick + 1 >= actor.fire_ready;
+                    }
+                } else {
+                    self.shoot(frame, actor, t, weapon, style, &mut cmd);
+                }
             } else if self.retreat.is_none() {
                 cmd.aim = t.pos + EYES;
             }
@@ -510,9 +519,10 @@ impl Mind {
                 self.guard_charge(frame, actor, style, &mut cmd);
             }
         }
-        if frame.mode.team_play() {
-            utility::avoid(frame, actor, style, &mut cmd);
+        if order.action == program::Action::Trap {
+            self.trap(frame, actor, &mut cmd);
         }
+        utility::avoid(frame, actor, style, &mut cmd);
         Ok(cmd)
     }
 }
