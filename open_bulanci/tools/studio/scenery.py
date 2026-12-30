@@ -360,7 +360,7 @@ def mill():
     return wheel
 
 
-def stall():
+def stall(linen=True):
     shop = Prop()
     shop.add("box(0.81,0.168,0.052)", OAK, TIMBER, at=(0, 0.079, 0.431))
     shop.add("box(0.82,0.031,0.041)", GOLD, at=(0, 0.149, 0.444))
@@ -374,6 +374,8 @@ def stall():
         post = lathe([(0.027, 0), (0.027, 0.119), (0.02, 0.182), (0.022, 0.807),
                       (0.03, 0.871), (0.04, 0.931), (0.04, 0.986)], 8)
         shop.add(post, OAK, TIMBER, at=(x, 0.462, 0))
+        if not linen:
+            continue
         for i in range(3):
             center = side * (0.177 + i * 0.063)
             cloth = [WHITE, CREAM, (242, 120, 71)][i]
@@ -382,6 +384,10 @@ def stall():
         for i in range(3):
             shop.add("box(0.143,0.156,0.075) | bevel(all,0.016,segs=1)",
                      WHITE if i != 1 else CREAM, CANVAS, at=(side * 0.073, 0.071, 0.49 + 0.074 * i), tint=i != 1)
+    if not linen:
+        shop.add("box(0.422,0.154,0.071) | bevel(all,0.02,segs=1)", WALNUT, TIMBER, at=(0, -0.293, 1.216))
+        shop.add("box(0.438,0.163,0.018)", GOLD, at=(0, -0.293, 1.244))
+        return shop
     panel = [(-0.198, 0), (-0.162, 0.16), (-0.063, 0.21), (0, 0.27),
              (0.063, 0.21), (0.162, 0.16), (0.198, 0)]
     shop.add(f"extrude2d({panel},0,0.049)", WALNUT, TIMBER, at=(0, -0.39, 1.164), spin=(90, 0, 0))
@@ -468,7 +474,8 @@ PROPS = {"pine": pine, "mushroom": mushroom, "pillow": pillow, "spool": spool, "
 def catalog():
     from castle import FORT
     from factory import FACTORY
-    return PROPS | FORT | FACTORY
+    from market import MARKET
+    return PROPS | FORT | FACTORY | MARKET
 
 
 def compile_props(tool, destination, work):

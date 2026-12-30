@@ -51,7 +51,8 @@ impl Builder {
             {
                 self.machinery(map, s);
             }
-            (Material::Canvas, Theme::Fair) if s.min.z > 0 => self.awning(map, s),
+            (Material::Canvas, Theme::Fair) if s.min.z > 0 => self.awning(s),
+            (Material::Stone, Theme::Fair) => self.arcade(map, s),
             (Material::Steel, Theme::Mill) if s.ramp != Ramp::Flat || s.min.z > 0 => {
                 self.walkway(s);
                 self.transfer_plate(map, s);
@@ -108,23 +109,12 @@ impl Builder {
         }
     }
 
-    fn awning(&mut self, map: &Map, s: &Solid) {
+    fn awning(&mut self, s: &Solid) {
         let [left, back, _] = vector(s.min);
         let [right, front, z] = vector(s.max);
-        let lamp = map.lights.iter().min_by_key(|l| {
-            let x = (s.min.x + s.max.x) / 2;
-            l.pos.distance_squared(Point::new(x, s.max.y, s.min.z))
-        });
         let mut stripe = Paint::tile(Material::Canvas);
-        stripe.color = if lamp.is_some_and(|l| l.color[2] > l.color[0]) {
-            [54, 203, 220]
-        } else {
-            [242, 65, 57]
-        };
-        let origin = [(left + right) * 0.5, (back + front) * 0.5, 0.];
-        let size = [right - left, front - back, s.min.z as f32];
-        models::STALL.place(self, origin, size, 0., stripe.color);
-        let panels = ((right - left) / 16.).round() as usize;
+        let (color, panels) = self.merchant(s);
+        stripe.color = color;
         let width = (right - left) / panels as f32;
         for i in 0..panels {
             let paint = if i % 2 == 0 {

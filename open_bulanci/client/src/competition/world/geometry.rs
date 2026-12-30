@@ -8,6 +8,7 @@ mod castle;
 mod fittings;
 mod landmarks;
 mod lantern;
+mod market;
 mod models;
 mod outskirts;
 pub(super) use models::{Batch, Instance};

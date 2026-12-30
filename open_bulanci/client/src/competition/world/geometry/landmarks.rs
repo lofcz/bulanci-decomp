@@ -1,16 +1,16 @@
 use super::{delta, models, vector, Builder, Map, Material, Paint, Ramp, Solid, Theme, Vec3};
 use std::f32::consts::{FRAC_PI_2, PI};
 
-struct Wall {
-    center: [f32; 2],
-    length: f32,
-    depth: f32,
-    top: f32,
-    vertical: bool,
+pub(super) struct Wall {
+    pub(super) center: [f32; 2],
+    pub(super) length: f32,
+    pub(super) depth: f32,
+    pub(super) top: f32,
+    pub(super) vertical: bool,
 }
 
 impl Wall {
-    fn new(s: &Solid) -> Self {
+    pub(super) fn new(s: &Solid) -> Self {
         let [x, y, _] = vector(s.min);
         let [w, d, _] = delta(vector(s.max), vector(s.min));
         Self {
@@ -22,7 +22,7 @@ impl Wall {
         }
     }
 
-    fn at(&self, u: f32, v: f32, z: f32) -> Vec3 {
+    pub(super) fn at(&self, u: f32, v: f32, z: f32) -> Vec3 {
         let [x, y] = self.center;
         if self.vertical {
             [x - v, y + u, z]
@@ -31,7 +31,7 @@ impl Wall {
         }
     }
 
-    fn yaw(&self) -> f32 {
+    pub(super) fn yaw(&self) -> f32 {
         if self.vertical {
             FRAC_PI_2
         } else {
@@ -39,7 +39,7 @@ impl Wall {
         }
     }
 
-    fn front(&self, side: f32) -> f32 {
+    pub(super) fn front(&self, side: f32) -> f32 {
         if side > 0. {
             self.yaw()
         } else {
@@ -176,7 +176,7 @@ impl Builder {
         let paint = Paint::solid([246, 185, 69]);
         let rim = Paint::solid([63, 68, 85]);
         let plate = Paint::solid([113, 129, 159]);
-        for (r, offset, tint) in [(47., 0.35, rim), (43., 0.55, paint), (39., 0.75, plate)] {
+        for (r, offset, tint) in [(47., 0.125, rim), (43., 0.25, paint), (39., 0.375, plate)] {
             let corners = std::array::from_fn::<_, 12, _>(|i| {
                 let a = PI * i as f32 / 6.;
                 [cx + r * a.cos(), cy + r * a.sin(), wall.top + offset]
@@ -186,7 +186,7 @@ impl Builder {
         for i in 0..8 {
             let a = PI * i as f32 / 4.;
             let bolt =
-                |r: f32, w: f32| stamp(r * a.cos() - w * a.sin(), r * a.sin() + w * a.cos(), 1.);
+                |r: f32, w: f32| stamp(r * a.cos() - w * a.sin(), r * a.sin() + w * a.cos(), 0.5);
             self.face(
                 [bolt(22., -5.), bolt(30., -5.), bolt(30., 5.), bolt(22., 5.)],
                 rim,
@@ -195,12 +195,12 @@ impl Builder {
         }
         let ring = std::array::from_fn::<_, 16, _>(|i| {
             let a = PI * i as f32 / 8.;
-            [cx + 24. * a.cos(), cy + 24. * a.sin(), wall.top + 1.2]
+            [cx + 24. * a.cos(), cy + 24. * a.sin(), wall.top + 0.625]
         });
         self.cap(&ring, [0., 0., 1.], rim);
         let hole = std::array::from_fn::<_, 8, _>(|i| {
             let a = PI * i as f32 / 4.;
-            [cx + 11. * a.cos(), cy + 11. * a.sin(), wall.top + 1.4]
+            [cx + 11. * a.cos(), cy + 11. * a.sin(), wall.top + 0.75]
         });
         self.cap(&hole, [0., 0., 1.], paint);
     }
@@ -268,5 +268,32 @@ impl Builder {
         for v in [-16., 16.] {
             stroke(arrow(2., v), arrow(18., 0.));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn warehouse_markings_stay_below_feet_and_contact_shadows() {
+        let map = Map::get(0);
+        let mut center = false;
+        for deck in map
+            .solids
+            .iter()
+            .filter(|s| s.material == Material::Steel && s.ramp == Ramp::Flat && s.min.z > 0)
+        {
+            let mut mesh = Builder::default();
+            mesh.transfer_plate(map, deck);
+            for vertex in mesh.vertices {
+                let offset = vertex.pos[2] - deck.max.z as f32;
+                assert!(
+                    offset > 0. && offset < 1.,
+                    "paint at {offset} above the deck"
+                );
+                center = true;
+            }
+        }
+        assert!(center);
     }
 }
