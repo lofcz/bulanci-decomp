@@ -455,3 +455,41 @@ fn reconnecting_clients_restore_their_own_views_after_a_port_change_and_a_blacko
     assert_eq!(host.connections(), 0);
     Ok(())
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn reconnecting_a_waiting_player_keeps_their_seat_before_any_snapshots() -> Result<()> {
+    use bulanci_core::arena::{host::Host, Mode, Settings};
+
+    let mut host = Host::bind(
+        "127.0.0.1:0".parse()?,
+        Settings::new(Mode::Tdm),
+        None,
+        false,
+    )?;
+    let address = host.local_addr()?.to_string();
+    let mut player = Connection::new(&address, "Alpha", false, None)?;
+    let mut interrupted = false;
+    for tick in 0..4 * HZ {
+        let now = Duration::from_secs_f64(f64::from(tick) / f64::from(HZ));
+        if tick == HZ {
+            assert_eq!(player.waiting, Some((1, 2)));
+            player.socket = Socket::new(&address, None)?;
+        }
+        host.poll()?;
+        host.notify_waiting(2)?;
+        player.poll(now, |_, _, _, _| panic!("the lobby must not advance"))?;
+        interrupted |= player.reconnecting();
+    }
+    assert!(interrupted && !player.reconnecting());
+    assert_eq!(host.connections(), 1);
+    assert_eq!(host.active(), 1);
+    assert_eq!(host.frame().tick, 0);
+    assert_eq!(host.frame().players[0].name, "Alpha");
+    assert_eq!(player.link.seat, Some(0));
+    assert_eq!(player.waiting, Some((1, 2)));
+    drop(host);
+    let expired = player.last_frame + RECONNECT_TIMEOUT;
+    assert!(player.poll(expired, |_, _, _, _| {}).is_err());
+    Ok(())
+}
