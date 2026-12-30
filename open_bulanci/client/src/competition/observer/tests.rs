@@ -578,3 +578,46 @@ fn replay_freezes_the_underlying_tape_and_absolute_seek_restores_the_original_ca
     assert_eq!(o.playback_speed(), 8);
     assert!(!o.review_paused());
 }
+
+#[test]
+fn director_cuts_away_from_an_empty_shot_after_the_elimination() {
+    let mut o = Observer::default();
+    let mut f = match_frame(2);
+    f.players[1].spawn(Point::new(1620, 1040, 0), 0);
+    o.push(&f);
+    o.update(Duration::ZERO);
+    let victim = subject(&o).unwrap();
+    let winner = 1 - victim;
+    f.players[victim as usize].hp = 0;
+    for tick in 1..HZ {
+        f.tick = tick;
+        f.events.clear();
+        if tick == 1 {
+            f.events.push(elimination(winner, victim));
+        }
+        o.push(&f);
+        o.update(Duration::from_secs_f64(1. / HZ as f64));
+    }
+    assert_eq!(subject(&o), Some(winner));
+    let [x, y] = o.camera().project(f.players[winner as usize].pos);
+    assert!((90.0..710.).contains(&x) && (110.0..480.).contains(&y));
+}
+
+#[test]
+fn free_camera_before_the_first_feed_begins_at_the_arena_center() {
+    for map in 0..bulanci_core::arena::map::MAP_COUNT {
+        let mut o = Observer::default();
+        o.key(Digit4, true);
+        o.update(Duration::from_millis(100));
+        let f = Frame {
+            map,
+            ..match_frame(4)
+        };
+        o.push(&f);
+        o.update(Duration::ZERO);
+        let [x, y] = o
+            .camera()
+            .project(Point::new(f.map().width / 2, f.map().height / 2, 0));
+        assert!((390.0..410.).contains(&x) && (220.0..380.).contains(&y));
+    }
+}

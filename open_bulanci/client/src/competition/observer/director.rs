@@ -167,6 +167,7 @@ pub(super) struct Director {
     movement: [bool; 6],
     last: Option<u32>,
     locked: bool,
+    initialized: bool,
 }
 
 impl Director {
@@ -378,14 +379,24 @@ impl Director {
                 return;
             }
         }
-        if !jump && actor.is_some() && age < MIN_SHOT {
-            return;
-        }
         let now = u64::from(frame.tick);
+        if !jump && actor.is_some() && age < MIN_SHOT {
+            let recent_hit = || {
+                timeline
+                    .cues()
+                    .iter()
+                    .rev()
+                    .take_while(|cue| cue.tick + u64::from(HZ / 3) >= now)
+                    .any(|cue| cue.tick <= now && cue.other == shot.subject)
+            };
+            if alive || recent_hit() {
+                return;
+            }
+        }
         let event = timeline.cues().iter().rev().find(|cue| {
             cue.tick <= now + u64::from(MIN_SHOT)
                 && cue.tick + u64::from(HZ) >= now
-                && visible(frame, cue.subject).is_some()
+                && visible(frame, cue.subject).is_some_and(watchable)
         });
         if let Some(&cue) = event {
             self.rig.shot = Shot::event(cue, frame.tick);
@@ -398,6 +409,13 @@ impl Director {
         let Some(frame) = timeline.frame() else {
             return;
         };
+        if !self.initialized {
+            self.initialized = true;
+            if self.rig.view == View::Free {
+                let map = frame.map();
+                self.rig.camera.center = [map.width as f32 * 0.5, map.height as f32 * 0.5, 0.];
+            }
+        }
         let jump = self
             .last
             .is_none_or(|last| last > frame.tick || frame.tick - last > HZ);
