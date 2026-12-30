@@ -168,11 +168,32 @@ fn bullets_cannot_hit_a_withdrawn_sentry_or_pass_a_closed_guard_shield() {
         let mut frame = start.clone();
         add_player(&mut frame, from);
         if let Some(shield) = sentry.shield {
+            let screen = map
+                .interactions
+                .animations
+                .iter()
+                .find(|a| a.part == Some(shield))
+                .unwrap();
+            let image =
+                |frame: &Frame| screen.sample(frame.tick, &frame.interactions, &frame.destruction);
+            assert_eq!(image(&frame), screen.frames.first());
             shoot(&mut frame);
             assert!(frame.destruction.damage(shield.into()) > 0);
             assert!(!frame.destruction.broken(shield.into()));
+            assert_eq!(image(&frame), screen.frames.get(1));
             shoot(&mut frame);
             assert!(frame.destruction.broken(shield.into()));
+            let reaction = &frame.interactions.reactions[0];
+            assert_eq!(reaction.part, shield);
+            assert_eq!(
+                screen.sample(reaction.start, &frame.interactions, &frame.destruction),
+                screen.frames.get(2)
+            );
+            assert_eq!(image(&frame), screen.frames.last());
+            let bytes = postcard::to_allocvec(&frame).unwrap();
+            let replay = postcard::from_bytes(&bytes).unwrap();
+            assert_eq!(image(&replay), image(&frame));
+            assert!(replay.interactions.valid(&map, 1, frame.tick));
         }
         shoot(&mut frame);
         assert!(frame
@@ -187,6 +208,15 @@ fn bullets_cannot_hit_a_withdrawn_sentry_or_pass_a_closed_guard_shield() {
         assert!(can_damage(&frame, sentry.body));
         shoot(&mut frame);
         assert_eq!(frame.destruction.damage(sentry.body.into()), 34);
+        if frame.destruction.broken(sentry.body.into()) {
+            let fall = frame
+                .interactions
+                .reactions
+                .iter()
+                .find(|r| r.part == sentry.body)
+                .unwrap();
+            assert_eq!(fall.trigger, Some([0, 0]));
+        }
     }
 }
 

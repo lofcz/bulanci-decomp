@@ -408,6 +408,22 @@ impl Scope<'_> {
         };
         state.objectives.bomb = self.bomb(frame.objectives.bomb);
         if self.mask != u128::MAX {
+            state
+                .interactions
+                .shots
+                .retain(|shot| self.owns(shot.owner));
+            state.interactions.watches.retain(|watch| {
+                frame
+                    .map()
+                    .interactions
+                    .sentries
+                    .get(usize::from(watch.index))
+                    .is_some_and(|s| self.part_known(usize::from(s.body)))
+            });
+            state
+                .interactions
+                .reactions
+                .retain(|r| state.destruction.broken(usize::from(r.part)));
             state.objectives.radio.retain(|call| {
                 self.viewer
                     .is_some_and(|viewer| viewer.connected && viewer.team == call.team)
@@ -509,7 +525,9 @@ impl Scope<'_> {
                     weapon,
                     from,
                     to,
-                } if self.has(player) => {
+                } if self.has(player)
+                    || (usize::from(player) == MAX_PLAYERS && self.sees(from)) =>
+                {
                     let end = if (self.owns(player) && weapon != Weapon::Sniper) || self.sees(to) {
                         to
                     } else if self.owns(player) && weapon == Weapon::Sniper {
@@ -624,6 +642,85 @@ mod tests {
             actor.spawn(Point::new(80, 260 + 2 * i32::from(actor.id), 0), 0);
         }
         frame
+    }
+
+    #[test]
+    fn sentry_watches_and_pipe_timers_only_reach_their_observers() {
+        use crate::arena::{
+            interactions::{on_break, Delivery, Watch},
+            map_id,
+        };
+
+        let mut frame = crowd();
+        frame.players.truncate(2);
+        frame.map = map_id("retail_bedtime_story").unwrap();
+        let map = frame.level();
+        let sentry = &map.interactions.sentries[0];
+        let lane = &sentry.lanes[0];
+        frame.players[0].pos = Point::new(lane.muzzle.x + 32, lane.muzzle.y, 0);
+        frame.players[1].pos = Point::new(map.width - 80, map.height - 80, 0);
+        frame.interactions.watches.push(Watch {
+            index: 0,
+            lane: 0,
+            start: frame.tick,
+        });
+        frame.events.push(Event::Shot {
+            player: MAX_PLAYERS as u8,
+            weapon: sentry.weapon,
+            from: lane.muzzle,
+            to: lane.muzzle + Point::new(280, 0, 0),
+        });
+        let sample = Sample::new(frame.clone());
+        let near = sample.scope(Some(0), Some(0));
+        let far = sample.scope(Some(1), Some(1));
+        assert_eq!(near.state().interactions.watches.len(), 1);
+        assert!(far.state().interactions.watches.is_empty());
+        let mut events = Vec::new();
+        near.events(&mut events, &mut Vec::new());
+        assert_eq!(events.len(), 1);
+        events.clear();
+        far.events(&mut events, &mut Vec::new());
+        assert!(events.is_empty());
+        frame.destruction.harm(&map, sentry.body, u16::MAX);
+        on_break(&mut frame, sentry.body);
+        frame.interactions.watches.clear();
+        let sample = Sample::new(frame.clone());
+        assert_eq!(
+            sample
+                .scope(Some(0), Some(0))
+                .state()
+                .interactions
+                .reactions
+                .len(),
+            1
+        );
+        assert!(sample
+            .scope(Some(1), Some(1))
+            .state()
+            .interactions
+            .reactions
+            .is_empty());
+
+        frame.map = map_id("retail_steel_works").unwrap();
+        frame.destruction = Default::default();
+        frame.interactions = Default::default();
+        frame.events.clear();
+        frame.interactions.shots.push(Delivery {
+            owner: 0,
+            outlet: 1,
+            due: frame.tick + 120,
+        });
+        let sample = Sample::new(frame);
+        assert!(sample
+            .scope(Some(1), Some(1))
+            .state()
+            .interactions
+            .shots
+            .is_empty());
+        for seat in [None, Some(0)] {
+            let mine = sample.scope(seat, seat).state();
+            assert_eq!(mine.interactions.shots.len(), 1);
+        }
     }
 
     fn contact(player: u8, surface: Surface) -> Event {
