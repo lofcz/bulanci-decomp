@@ -329,7 +329,9 @@ fn mesh(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) uv:vec2f,
     let pos=transform(p,item);
     let normal=normalize(rotate(n/item.size,item.angle));
     let paint=select(color.rgb*item.tint.rgb,color.rgb,color.a>0.);
-    return Surface(clip(pos),pos,normal,uv,vec4f(paint,1.),kind);
+    let slot=u32(round(item.tint.a*255.));
+    let surface_kind=select(kind,lantern+slot,kind==window && slot<64u);
+    return Surface(clip(pos),pos,normal,uv,vec4f(paint,1.),surface_kind);
 }
 
 const mushroom_cap = 11u;
