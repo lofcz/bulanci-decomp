@@ -15,6 +15,7 @@ struct Scene {
     sky: vec4f,
     haze: vec4f,
     shadow_uv: vec4f,
+    bounds: vec4f,
     lights: array<Light, 96>,
     tiles: array<vec4u, 160>,
 }
@@ -22,6 +23,7 @@ struct Scene {
 @group(0) @binding(0) var<uniform> scene: Scene;
 @group(0) @binding(1) var sunlight: texture_2d<f32>;
 @group(0) @binding(2) var lamplight: texture_2d<f32>;
+@group(0) @binding(3) var contacts: texture_2d<f32>;
 @group(1) @binding(0) var materials: texture_2d_array<f32>;
 @group(1) @binding(1) var relief: texture_2d_array<f32>;
 @group(1) @binding(2) var fabric: sampler;
@@ -74,6 +76,14 @@ fn grain(p:vec2f) -> f32 {
     return fract(52.982 * fract(dot(p,vec2f(0.06711056,0.00583715))));
 }
 
+fn noise(p:vec2f) -> f32 {
+    let c = floor(p);
+    let f = smoothstep(vec2f(0.),vec2f(1.),fract(p));
+    let first = mix(grain(c),grain(c+vec2f(1.,0.)),f.x);
+    let second = mix(grain(c+vec2f(0.,1.)),grain(c+vec2f(1.,1.)),f.x);
+    return mix(first,second,f.y);
+}
+
 @fragment
 fn sky(@builtin(position) pixel:vec4f) -> @location(0) vec4f {
     let uv = pixel.xy/midpoint - 1.;
@@ -114,13 +124,26 @@ fn billboard(@builtin(vertex_index) n:u32, @location(0) area:vec4f,
     let c = vec2f(f32(n&1u),f32(n>>1u));
     let disc = c*2.-1.;
     var p = feet;
-    if kind==2u {
+    if kind==2u || kind==5u {
         let reach = disc*area.xy;
         let right = scene.right.xy;
-        p = feet + vec3f(right*reach.x+vec2f(-right.y,right.x)*reach.y, 0.65);
+        var plane = right*reach.x+vec2f(-right.y,right.x)*reach.y;
+        if kind==5u {
+            let cast_axis = -scene.sun.xy/scene.sun.z;
+            let axis = normalize(cast_axis);
+            plane = cast_axis * (18.+disc.x*16.) +
+                (axis*disc.x+vec2f(-axis.y,axis.x)*disc.y)*area.y*0.87;
+        }
+        p = feet + vec3f(plane, 1.15+dot(plane,area.zw));
     } else if kind==3u {
         let reach = disc*area.xy;
         p = feet + scene.right.xyz*reach.x + scene.down.xyz*reach.y + scene.eye.xyz*12.;
+    } else if kind==4u {
+        let line = project(area.xyz)-project(feet);
+        let left = vec2f(-line.y,line.x)/max(0.001,length(line));
+        let width = max(area.w,1./scene.center.w);
+        let side = (scene.right.xyz*left.x+scene.down.xyz*left.y)*(disc.y*width*0.5);
+        p = mix(feet,area.xyz,c.x) + side;
     } else {
         let screen = area.xy + area.zw*c;
         let shift = (screen-project(feet))/scene.center.w;
@@ -142,9 +165,17 @@ fn figure(v:Sprite) -> Figure {
         let a = saturate(falloff);
         return Figure(vec4f(v.tint.rgb,v.tint.a*a*a),v.pixel.z);
     }
+    if v.kind==5u {
+        let shade=sunshine(v.pos)*smoothstep(0.,0.59,falloff);
+        return Figure(vec4f(v.tint.rgb,v.tint.a*shade),v.pixel.z);
+    }
     if v.kind==3u {
         let a = max(0.,1.-length(v.disc));
         return Figure(vec4f(v.tint.rgb,v.tint.a*a*a*a),v.pixel.z);
+    }
+    if v.kind==4u {
+        let edge=1.-smoothstep(0.32,1.,abs(v.disc.y));
+        return Figure(vec4f(v.tint.rgb,v.tint.a*edge),v.pixel.z);
     }
     let texel = vec2i(floor(v.uv));
     let dye = textureLoad(base_sheet,texel,0);
@@ -246,7 +277,7 @@ fn surface(v:Surface) -> @location(0) vec4f {
     if sight.z>8. && dot(sight,scene.eye.xyz)>14. &&
        dot(focus,focus)<scene.focus.w*scene.focus.w {
         let border = dot(focus,focus)/(scene.focus.w*scene.focus.w);
-        if smoothstep(0.43,1.,border)<grain(v.pixel.xy) {
+        if smoothstep(0.7,1.,border)<grain(v.pixel.xy) {
             discard;
         }
     }
@@ -255,8 +286,34 @@ fn surface(v:Surface) -> @location(0) vec4f {
     var gloss = 0.065;
     if v.kind<10u {
         let tile = i32(v.kind);
-        base *= textureSampleGrad(materials,fabric,v.uv,tile,dx,dy).rgb;
-        let detail = textureSampleGrad(relief,fabric,v.uv,tile,dx,dy).rgb*2.-1.;
+        let soil = v.kind==5u || v.kind==8u;
+        var uv = v.uv;
+        let patchwork = noise(v.pos.xy/287.);
+        if soil {
+            let sway=vec2f(noise(v.pos.xy/138.),noise(v.pos.yx/151.+14.));
+            uv += sway*0.22;
+        }
+        base *= textureSampleGrad(materials,fabric,uv,tile,dx,dy).rgb;
+        let detail = textureSampleGrad(relief,fabric,uv,tile,dx,dy).rgb*2.-1.;
+        if soil {
+            let twist = mat2x2f(vec2f(0.41,0.73),vec2f(-0.73,0.41));
+            let other = textureSampleGrad(materials,fabric,twist*v.uv,tile,twist*dx,twist*dy);
+            base = mix(base,other.rgb,0.11+0.63*patchwork);
+            if v.kind==5u {
+                let clearing = smoothstep(0.08,0.58,noise(v.pos.xy/382.+17.));
+                base *= mix(vec3f(0.95,0.76,1.15),vec3f(0.77,0.88,0.81),clearing);
+                base += vec3f(0.076,0.024,0.008)*(1.-clearing);
+            } else {
+                base *= mix(vec3f(0.78,0.63,0.65),vec3f(1.02,1.02,1.),patchwork);
+            }
+        } else {
+            let wear=grain(floor(v.uv*4.));
+            base *= (0.85+patchwork*0.15);
+            if v.kind==2u {
+                let stain = smoothstep(0.45,0.8,noise(v.pos.xy/83.));
+                base *= mix(vec3f(1.,1.,1.),vec3f(0.79,0.73,0.66),stain)*(0.91+0.12*wear);
+            }
+        }
         let axis = select(up,vec3f(0.,-sign(n.z),0.),abs(n.z)>0.75);
         let tangent = normalize(cross(n,axis));
         let bitangent = cross(tangent,n);
@@ -265,7 +322,7 @@ fn surface(v:Surface) -> @location(0) vec4f {
             gloss=0.32;
         }
     } else if v.kind==11u {
-        base = mix(base,vec3f(1.,0.965,0.89),speckles(v.uv));
+        base = mix(base,vec3f(1.,0.965,0.89),speckles(v.uv)*smoothstep(0.12,0.56,n.z));
         gloss=0.78;
     } else if v.kind>=16u {
         let light = scene.lights[v.kind-16u];
@@ -276,7 +333,12 @@ fn surface(v:Surface) -> @location(0) vec4f {
         gloss=0.05;
     }
     let rgb = illuminate(v.pos,n,v.pixel.xy,base,gloss);
-    return vec4f(rgb,1.);
+    let uv=clamp(v.pos.xy*scene.bounds.xy,vec2f(0.001),vec2f(0.999));
+    let occlusion=textureSampleLevel(contacts,fabric,uv,0.).rgb;
+    let ground=occlusion.r*(1.-smoothstep(0.,18.,v.pos.z));
+    let deck=occlusion.g*(1.-smoothstep(0.,6.,abs(occlusion.b*255.-v.pos.z)));
+    let contact=max(ground,deck);
+    return vec4f(rgb*(1.-contact*0.49),1.);
 }
 
 fn visible(index:u32, ray:vec3f, distance:f32, radius:f32) -> f32 {

@@ -5,6 +5,8 @@ use bulanci_core::arena::{
 };
 use bytemuck::{Pod, Zeroable};
 
+pub(super) mod contact;
+
 const LAMPS: usize = 64;
 const FLASHES: usize = 32;
 const COLUMNS: usize = 10;
@@ -38,6 +40,7 @@ pub(super) struct Uniforms {
     sky: Vector,
     haze: Vector,
     shadow_uv: Vector,
+    bounds: Vector,
     lights: [Light; LAMPS + FLASHES],
     tiles: [[u32; LIGHTS_PER_TILE]; TILE_COUNT],
 }
@@ -53,6 +56,7 @@ fn rgb(color: [u8; 3], intensity: f32) -> Vector {
 impl Uniforms {
     pub fn new(map: &Map) -> Self {
         let mut frame = Self::zeroed();
+        frame.bounds = [1. / map.width as f32, 1. / map.height as f32, 0., 0.];
         let direction = match map.theme {
             Theme::Mill => {
                 frame.ambient = [0.37, 0.40, 0.53, 1.];
@@ -102,7 +106,7 @@ impl Uniforms {
             let enabled = scene.broken_lights & (1u64 << i) == 0;
             let intensity = if enabled {
                 match map.theme {
-                    Theme::Mill => 1.30,
+                    Theme::Mill => 1.04,
                     Theme::Grove => 0.60,
                     Theme::Fair => 0.92,
                 }
@@ -207,6 +211,7 @@ impl Scene {
             if separation >= nearest {
                 continue;
             }
+            nearest = separation;
             let [x, y, z] = eye.map(|c| (c * 768.) as i32);
             let blocked = [4, 18, 29].into_iter().any(|h| {
                 let p = foot + Point::new(0, 0, h);
@@ -217,10 +222,21 @@ impl Scene {
                         && hit.pos.y < map.height
                 })
             });
-            if blocked {
-                nearest = separation;
-                focus = extend(vector(foot), (camera.zoom * 66.).min(178.));
-            }
+            let overhang = map.props.iter().any(|prop| {
+                let center = prop.pos + Point::new(0, 0, prop.size * 2 / 3);
+                let path = delta(vector(center), vector(foot));
+                let along = dot(path, eye);
+                let reach = prop.size as f32 * 0.52 + 18.;
+                along > 15. && dot(path, path) - along * along < reach * reach
+            });
+            let radius = if blocked {
+                70.
+            } else if overhang {
+                43.
+            } else {
+                23.
+            };
+            focus = extend(vector(foot), camera.zoom * radius);
         }
         focus
     }
@@ -247,6 +263,9 @@ pub(super) fn visibility(map: &Map) -> Vec<u8> {
             let [x, y, z] = dir.map(|n| (n * radius).round() as i32);
             let end = light.pos + Point::new(x, y, z);
             if let Some(hit) = map.trace(light.pos, end) {
+                if hit.pos.z == 0 {
+                    continue;
+                }
                 let p = delta(vector(hit.pos), vector(light.pos));
                 let dist = dot(p, p).sqrt();
                 atlas[start + (j / OCTANT) * ATLAS_SIDE + j % OCTANT] =

@@ -4,6 +4,7 @@ use bytemuck::{Pod, Zeroable};
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+mod fittings;
 mod props;
 
 const CELL: i32 = 768;
@@ -73,7 +74,12 @@ impl Geometry {
                     (solid.min.x + solid.max.x) / 2 / CELL,
                     (solid.min.y + solid.max.y) / 2 / CELL,
                 ),
-                |m| m.solid(solid),
+                |m| {
+                    if !m.footing(map, solid) {
+                        m.solid(solid);
+                    }
+                    m.fittings(map, solid);
+                },
             );
         }
         for prop in &map.props {

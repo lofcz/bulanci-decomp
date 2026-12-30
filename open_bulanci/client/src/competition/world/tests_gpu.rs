@@ -58,6 +58,17 @@ fn terrain_depth_cutaway_lamps_and_classic_hud_share_the_final_target() -> anyho
     behind.billboard(&tag, None, area, Color::WHITE, foot);
     let covered = draw(behind, &mut canvas, &mut renderer)?;
     assert_eq!(baseline.get_pixel(400, 288), covered.get_pixel(400, 288));
+    for (z, expected) in [(12, false), (deck.max.z + 12, true)] {
+        let mut scene = Scene::new(camera, &frame);
+        scene.streak(
+            foot + Point::new(-65, 8, z),
+            foot + Point::new(65, 8, z),
+            4.,
+            Color::WHITE,
+        );
+        let tracer = draw(scene, &mut canvas, &mut renderer)?;
+        assert_eq!(tracer.get_pixel(400, 308).0 == [255; 4], expected);
+    }
     for z in [0, deck.max.z] {
         let actor = Point { z, ..foot };
         let mut scene = Scene::new(
@@ -80,5 +91,45 @@ fn terrain_depth_cutaway_lamps_and_classic_hud_share_the_final_target() -> anyho
     renderer.draw(&canvas)?;
     let cleared = renderer.capture()?;
     assert!(cleared.pixels().all(|p| p.0 == [0, 0, 0, 255]));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
+fn relief_tints_only_cloth_and_follows_depth_and_colored_flash() -> anyhow::Result<()> {
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let frame = Frame::default();
+    let foot = frame.map().spawns[0][0];
+    let camera = Camera {
+        center: vector(foot),
+        ..Camera::default()
+    };
+    let dye = Texture::from_rgba(2, 1, vec![215; 8])?;
+    let normals = Texture::from_rgba(2, 1, [128, 128, 255, 255].repeat(2))?;
+    let depth = Texture::from_rgba(2, 1, vec![128, 255, 0, 255, 128, 0, 0, 255])?;
+    let mut scene = Scene::new(camera, &frame);
+    scene.relief(
+        &dye,
+        &normals,
+        &depth,
+        None,
+        Rect::new(380., 270., 40., 30.),
+        Color::new(255, 24, 24, 255),
+        foot,
+    );
+    let image = draw(scene, &mut canvas, &mut renderer)?;
+    let cloth = image.get_pixel(389, 280).0;
+    let metal = image.get_pixel(410, 280).0;
+    assert!(
+        cloth[0] > cloth[1] + 50 && metal[1] > cloth[1] + 40,
+        "{cloth:?} {metal:?}"
+    );
+    let mut burst = Scene::new(camera, &frame);
+    burst.light(foot + Point::new(0, 0, 32), [40, 195, 255], 120., 2.);
+    let light = draw(burst, &mut canvas, &mut renderer)?;
+    let floor = image.get_pixel(400, 304).0;
+    let lit = light.get_pixel(400, 304).0;
+    assert!(lit[2] > floor[2].saturating_add(12), "{floor:?} {lit:?}");
     Ok(())
 }

@@ -108,6 +108,7 @@ pub struct Scene {
     broken_lights: u64,
     sprites: Vec<Sprite>,
     shadows: Vec<(Point, f32)>,
+    streaks: Vec<(Point, Point, f32, Color)>,
     flashes: Vec<Flash>,
 }
 
@@ -123,6 +124,7 @@ impl Scene {
             broken_lights,
             sprites: Vec::new(),
             shadows: Vec::new(),
+            streaks: Vec::new(),
             flashes: Vec::new(),
         }
     }
@@ -188,6 +190,12 @@ impl Scene {
             tint,
             feet,
         });
+    }
+
+    pub fn streak(&mut self, from: Point, to: Point, width: f32, tint: Color) {
+        if width > 0. && tint.a > 0 && from != to {
+            self.streaks.push((from, to, width, tint));
+        }
     }
 
     pub fn shadow(&mut self, feet: Point, radius: f32) {

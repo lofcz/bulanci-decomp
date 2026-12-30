@@ -1,4 +1,4 @@
-use super::{offset, unit, vector, Builder, Paint, Vec3, ENAMEL, LANTERN};
+use super::{cross, delta, offset, unit, vector, Builder, Paint, Vec3, ENAMEL, LANTERN, UP};
 use bulanci_core::arena::map::{Material, Prop, PropKind};
 use std::f32::consts::TAU;
 
@@ -13,7 +13,14 @@ const THREAD: [[u8; 3]; 5] = [
 ];
 
 impl Builder {
-    fn turn(&mut self, origin: Vec3, size: f32, sides: usize, profile: &[[f32; 3]], paint: Paint) {
+    pub(super) fn turn(
+        &mut self,
+        origin: Vec3,
+        size: f32,
+        sides: usize,
+        profile: &[[f32; 3]],
+        paint: Paint,
+    ) {
         let start = self.vertices.len() as u32;
         for (row, &[z, r, shade]) in profile.iter().enumerate() {
             let [pz, pr, _] = profile[row.saturating_sub(1)];
@@ -232,11 +239,20 @@ impl Builder {
     }
 
     fn pillow(&mut self, p: Vec3, h: f32, cloth: Paint) {
+        const STEPS: usize = 24;
         let ring = |i: usize, r: f32, z: f32| {
-            let (s, c) = (TAU * i as f32 / 20.).sin_cos();
+            let (s, c) = (TAU * i as f32 / STEPS as f32).sin_cos();
             let squash = (c.powi(4) + s.powi(4)).sqrt().sqrt().recip();
-            let radius = r * h * squash;
-            offset(p, [c * radius * 0.54, s * radius * 0.46, h * z])
+            let corner = (2. * s * c).powi(10) * r.powi(5);
+            let radius = r * h * squash * (1. + corner * 0.24);
+            offset(
+                p,
+                [
+                    c * radius * 0.56,
+                    s * radius * 0.46,
+                    h * (z + 0.07 * corner),
+                ],
+            )
         };
         let profile = [
             (0., 0.),
@@ -246,29 +262,45 @@ impl Builder {
             (1., 0.49),
             (1., 0.52),
             (0.86, 0.54),
-            (0.84, 0.75),
-            (0.64, 0.94),
-            (0.29, 1.),
+            (0.84, 0.71),
+            (0.64, 0.9),
+            (0.29, 0.96),
             (0., 0.88),
         ];
-        for (row, pair) in profile.windows(2).enumerate() {
-            let [(r, z), (s, t)] = [pair[0], pair[1]];
+        let at = |i, j: usize| {
+            let (r, z) = profile[j];
+            ring(i, r, z)
+        };
+        let start = self.vertices.len();
+        for row in 0..profile.len() {
             let paint = match row {
-                4 => Paint::solid([252, 238, 211]),
-                3 | 5 => cloth.shade(0.65),
+                4 | 5 => Paint::solid([252, 238, 211]),
+                3 | 6 => cloth.shade(0.75),
                 _ => cloth,
             };
-            for i in 0..20 {
-                self.face(
-                    [
-                        ring(i, r, z),
-                        ring(i + 1, r, z),
-                        ring(i + 1, s, t),
-                        ring(i, s, t),
-                    ],
-                    paint,
-                    0.94,
-                );
+            for i in 0..STEPS {
+                let n = if row == 0 {
+                    [0., 0., -1.]
+                } else if row == profile.len() - 1 {
+                    UP
+                } else {
+                    let around = delta(at(i + 1, row), at(i + STEPS - 1, row));
+                    let along = delta(at(i, row + 1), at(i, row - 1));
+                    unit(cross(around, along))
+                };
+                self.vertex(at(i, row), n, paint);
+                if row > 0 {
+                    let a = (start + (row - 1) * STEPS + i) as u32;
+                    let b = (start + (row - 1) * STEPS + (i + 1) % STEPS) as u32;
+                    self.indices.extend([
+                        a,
+                        b,
+                        b + STEPS as u32,
+                        a,
+                        b + STEPS as u32,
+                        a + STEPS as u32,
+                    ]);
+                }
             }
         }
         self.turn(

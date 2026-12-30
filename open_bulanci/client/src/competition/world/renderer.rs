@@ -5,6 +5,7 @@ use super::{dot, vector, Scene, Vec3, HEIGHT, WIDTH};
 use crate::gfx::{Color, Rect};
 use anyhow::Result;
 use bulanci_core::arena::map::Map;
+use bulanci_core::arena::Point;
 use bytemuck::{Pod, Zeroable};
 use std::ops::Range;
 use wgpu::{self as gpu, util::DeviceExt};
@@ -15,6 +16,8 @@ const COLOR: gpu::TextureFormat = gpu::TextureFormat::Rgba8Unorm;
 const SHADOW_SIDE: u32 = 2048;
 const CONTACT: u32 = 2;
 const GLOW: u32 = 3;
+const STREAK: u32 = 4;
+const CAST_SHADOW: u32 = 5;
 
 #[derive(Clone, Copy, Pod, Zeroable)]
 #[repr(C)]
@@ -232,7 +235,8 @@ impl Level {
             ),
             &lighting::visibility(map),
         );
-        let masks = [&shadow, &lamps];
+        let contacts = lighting::contact::bake(device, queue, map);
+        let masks = [&shadow, &lamps, &contacts];
         Self {
             id: map.id,
             uniforms: Uniforms::new(map),
@@ -240,7 +244,7 @@ impl Level {
             index,
             chunks: geometry.chunks,
             surface: bind(device, &pipelines.terrain, uniforms, &masks),
-            actors: bind(device, &pipelines.sprites, uniforms, &masks),
+            actors: bind(device, &pipelines.sprites, uniforms, &masks[..2]),
         }
     }
 }
@@ -328,12 +332,29 @@ impl Renderer {
         self.order.clear();
         self.sheets.prune();
         for &(foot, radius) in &scene.shadows {
-            self.sprites.push(Billboard {
-                area: [radius, radius * 0.78, 0., 0.],
+            let gradient = |offset: Point| {
+                let top = foot + Point::new(0, 0, 5);
+                let rise = map.floor(top + offset) - map.floor(top - offset);
+                if rise.abs() <= 8 {
+                    rise as f32 / 12.
+                } else {
+                    0.
+                }
+            };
+            let dx = gradient(Point::new(6, 0, 0));
+            let dy = gradient(Point::new(0, 6, 0));
+            let shadow = Billboard {
+                area: [radius * 1.35, radius, dx, dy],
                 source: [0.; 4],
                 feet: vector(foot),
-                tint: Color::new(21, 13, 22, 141),
+                tint: Color::new(21, 13, 22, 187),
                 kind: CONTACT,
+            };
+            self.sprites.push(shadow);
+            self.sprites.push(Billboard {
+                kind: CAST_SHADOW,
+                tint: Color::new(23, 13, 31, 104),
+                ..shadow
             });
         }
         for (index, lamp) in map.lights.iter().enumerate() {
@@ -348,6 +369,16 @@ impl Renderer {
                 feet: vector(lamp.pos),
                 tint: Color::new(r, g, b, 180),
                 kind: GLOW,
+            });
+        }
+        for &(from, to, width, tint) in &scene.streaks {
+            let [x, y, z] = vector(to);
+            self.sprites.push(Billboard {
+                area: [x, y, z, width],
+                source: [0.; 4],
+                feet: vector(from),
+                tint,
+                kind: STREAK,
             });
         }
         let count = self.sprites.len() as u32;
