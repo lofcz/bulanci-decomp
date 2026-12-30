@@ -234,6 +234,13 @@ pub enum Message {
     },
     Inputs(Vec<InputFrame>),
     Frame(AuthoritativeFrame),
+    BonusKeys {
+        first: u32,
+        keys: Vec<u8>,
+    },
+    BonusAck {
+        through: u32,
+    },
     Chat {
         sequence: u32,
         local_player: u8,

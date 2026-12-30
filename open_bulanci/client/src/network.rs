@@ -1,4 +1,4 @@
-use bulanci_core::engine::TICK_RATE;
+use bulanci_core::engine::{EngineSimulation, TICK_RATE};
 use bulanci_core::levels::LevelSource;
 use bulanci_core::lockstep::{
     AuthoritativeFrame, InputFrame, MatchConfig, Predictor, Snapshot, HISTORY_TICKS,
@@ -319,6 +319,9 @@ pub struct NetworkClient {
     last_chat: u32,
     pause_sequence: u32,
     pending_pause: Option<(bool, Instant)>,
+    bonus_sequence: u32,
+    pending_keys: Vec<u8>,
+    retry_keys: Instant,
     next_ready: Option<Instant>,
     rematch_status: Option<(u8, u8)>,
 }
@@ -369,6 +372,9 @@ impl NetworkClient {
             last_chat: 0,
             pause_sequence: 0,
             pending_pause: None,
+            bonus_sequence: 0,
+            pending_keys: Vec::new(),
+            retry_keys: now,
             next_ready: None,
             rematch_status: None,
         })
@@ -802,6 +808,25 @@ impl NetworkClient {
         })
     }
 
+    pub fn send_bonus_key(&mut self, key: u8) -> io::Result<()> {
+        if !self.playing || key >= 4 {
+            return Err(invalid("invalid bonus key or no active match"));
+        }
+        if self.pending_keys.len() == EngineSimulation::BONUS_KEY_CAPACITY {
+            return Ok(());
+        }
+        self.pending_keys.push(key);
+        self.flush_bonus_keys(Instant::now())
+    }
+
+    fn flush_bonus_keys(&mut self, now: Instant) -> io::Result<()> {
+        self.retry_keys = now + RETRY;
+        self.send(Message::BonusKeys {
+            first: self.bonus_sequence.wrapping_add(1),
+            keys: self.pending_keys.clone(),
+        })
+    }
+
     pub fn request_snapshot(&mut self) -> io::Result<()> {
         self.next_sync = Some(Instant::now() + KEEPALIVE);
         self.send(Message::RequestSnapshot {
@@ -960,6 +985,9 @@ impl NetworkClient {
             self.send(ping)?;
         }
         self.flush_chat(now)?;
+        if !self.pending_keys.is_empty() && now >= self.retry_keys {
+            self.flush_bonus_keys(now)?;
+        }
         if !self.inputs.is_empty() && now >= self.retry_inputs {
             self.send_inputs(now)?;
         }
@@ -1252,6 +1280,13 @@ impl NetworkClient {
             Message::PauseAck { sequence } if self.pause_sequence == sequence => {
                 self.pending_pause = None
             }
+            Message::BonusAck { through } => {
+                let count = through.wrapping_sub(self.bonus_sequence) as usize;
+                if count <= self.pending_keys.len() {
+                    self.pending_keys.drain(..count);
+                    self.bonus_sequence = through;
+                }
+            }
             Message::RematchStatus { ready, total }
                 if self.playing
                     && ready <= total
@@ -1397,6 +1432,8 @@ impl NetworkClient {
             self.last_input_tick = 0;
             self.last_controls.fill(None);
             self.pending_pause = None;
+            self.bonus_sequence = 0;
+            self.pending_keys.clear();
             self.pending_chat.clear();
             self.next_ready = None;
             self.rematch_status = self

@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::EngineSimulation;
 use crate::levels::LevelSource;
 use crate::lockstep::{Authority, Command, MatchConfig, Phase, RosterEntry, HISTORY_TICKS};
 use crate::replay::{Replay, REPLAY_MAGIC};
@@ -123,6 +124,7 @@ struct Participant {
     chat_sequence: u32,
     pending_chat: VecDeque<(u32, u8, String)>,
     retry_chat: Instant,
+    bonus_sequence: u32,
     pause_sequence: u32,
     paused: bool,
     ready: bool,
@@ -377,6 +379,7 @@ impl GameHost {
             chat_sequence: 0,
             pending_chat: VecDeque::new(),
             retry_chat: now,
+            bonus_sequence: 0,
             pause_sequence: 0,
             paused: false,
             ready: false,
@@ -418,6 +421,7 @@ impl GameHost {
                     client.history = None;
                     client.last_history = None;
                     client.pending_chat.clear();
+                    client.bonus_sequence = 0;
                 }
                 client.transfer = Some(Transfer::new(id, 0, bytes.clone(), now)?);
                 client.last_snapshot = Some(now);
@@ -640,6 +644,37 @@ impl GameHost {
                 }
             }
             Message::Progress { through } => self.catch_up(index, through, now)?,
+            Message::BonusKeys { first, keys }
+                if keys.len() <= EngineSimulation::BONUS_KEY_CAPACITY
+                    && keys.iter().all(|&key| key < 4)
+                    && self.next_tick.is_some() =>
+            {
+                let client = &mut self.clients[index];
+                for (offset, key) in keys.into_iter().enumerate() {
+                    if first.wrapping_add(offset as u32) != client.bonus_sequence.wrapping_add(1) {
+                        continue;
+                    }
+                    if let Some(game) = self.authority.as_mut() {
+                        if game.phase() == Phase::Playing && game.countdown().is_none() {
+                            let command = Command::BonusKey {
+                                source: client.slot,
+                                key,
+                            };
+                            if game.schedule(game.tick() + 1, command).is_err() {
+                                break;
+                            }
+                        }
+                    }
+                    client.bonus_sequence = client.bonus_sequence.wrapping_add(1);
+                }
+                client.send(
+                    &self.socket,
+                    now,
+                    Message::BonusAck {
+                        through: client.bonus_sequence,
+                    },
+                )?;
+            }
             Message::RequestSnapshot { through } => {
                 self.sync(index, through.saturating_sub(HISTORY_TICKS as u64), now)?
             }

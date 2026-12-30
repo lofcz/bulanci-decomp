@@ -695,6 +695,20 @@ fn crossplay(relayed: bool) {
                 Message::Live { tick } if !sent => {
                     sent = true;
                     socket
+                        .send(packet(Message::Chat {
+                            sequence: 1,
+                            local_player: 1,
+                            text: "Foreign seat".to_owned(),
+                        }))
+                        .unwrap();
+                    socket
+                        .send(packet(Message::Chat {
+                            sequence: 2,
+                            local_player: 0,
+                            text: "Browser".to_owned(),
+                        }))
+                        .unwrap();
+                    socket
                         .send(packet(Message::Inputs(vec![input(0, tick + 10)])))
                         .unwrap();
                     socket
@@ -715,6 +729,7 @@ fn crossplay(relayed: bool) {
     });
     let frame = worker.join().unwrap();
     assert_eq!(frame, native.frames[9]);
+    assert_eq!(native.chats, [(1, "Browser".to_owned())]);
     assert_eq!(frame.inputs[0].inputs, FrameInputs::default());
     assert_eq!(frame.inputs[1], input(1, 10));
     wait(|| {
@@ -1033,6 +1048,72 @@ fn dedicated_and_broker_binaries_share_scores_hits_round_end_and_replay() {
     assert_eq!(state.players[0].score, 1);
     assert_eq!(state.players[0].kills, 1);
     assert_eq!(state.players[1].deaths, 1);
+}
+
+#[test]
+fn bonus_key_sequences_survive_reordering_and_belong_to_their_peer() {
+    let mut host =
+        Player::new(NetworkClient::host(local(), "Host", MatchConfig::default()).unwrap());
+    let mut proxy = PacketProxy::new(host.client.local_addr().unwrap());
+    let mut guest = Player::new(NetworkClient::join(proxy.addr(), "Guest").unwrap());
+    wait(|| {
+        host.poll();
+        proxy.forward(|_| true);
+        guest.poll();
+        host.tick().min(guest.tick()) > 0
+    });
+    assert!(guest.client.send_bonus_key(4).is_err());
+    for key in [0, 3, 3, 1] {
+        host.client.send_bonus_key(key).unwrap();
+    }
+    for key in [1, 1, 2, 1] {
+        guest.client.send_bonus_key(key).unwrap();
+    }
+    let mut lost_ack = false;
+    let mut retried = false;
+    wait(|| {
+        host.poll();
+        proxy.schedule(|packet| {
+            if let Packet::Direct { message, .. } = packet {
+                match message {
+                    Message::BonusKeys { keys, .. } if keys.len() == 1 => return None,
+                    Message::BonusKeys { keys, .. } if keys.len() < 4 => {
+                        return Some(Duration::from_millis(220))
+                    }
+                    Message::BonusKeys { .. } if lost_ack => retried = true,
+                    Message::BonusAck { .. } if !lost_ack => {
+                        lost_ack = true;
+                        return None;
+                    }
+                    _ => {}
+                }
+            }
+            Some(Duration::ZERO)
+        });
+        guest.poll();
+        host.tick().min(guest.tick()) > 36
+    });
+    assert!(lost_ack && retried);
+    let commands = |slot| {
+        host.frames
+            .iter()
+            .flat_map(|frame| &frame.commands)
+            .filter_map(|command| match command {
+                Command::BonusKey { source, key } if *source == slot => Some(*key),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(commands(0), [0, 3, 3, 1]);
+    assert_eq!(commands(1), [1, 1, 2, 1]);
+    assert_eq!(host.frames[..36], guest.frames[..36]);
+    for peer in [&host, &guest] {
+        let mut tape = Replay::new(peer.initial.clone().unwrap());
+        tape.record_confirmed(peer.predictor.as_ref().unwrap())
+            .unwrap();
+        let state = tape.verify().unwrap().simulation.state;
+        assert!(state.players[0].invisible && state.players[1].invulnerable);
+    }
 }
 
 #[test]
