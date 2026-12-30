@@ -89,7 +89,7 @@ pub struct Menus {
     history: Vec<Vec<history::Item>>,
     movie: Option<movie::Playback>,
     scores: Vec<ScoreRow>,
-    score_level: String,
+    score_level: Option<String>,
     record_index: Option<usize>,
     rematch: Option<Rematch>,
     portraits: portraits::Portraits,
@@ -163,7 +163,7 @@ impl Menus {
             history: Vec::new(),
             movie: None,
             scores: Vec::new(),
-            score_level: String::new(),
+            score_level: None,
             record_index: None,
             rematch: None,
             portraits: portraits::Portraits::default(),
@@ -354,23 +354,31 @@ impl Menus {
         };
     }
 
-    pub fn score(&mut self, mut rows: Vec<ScoreRow>) {
+    pub fn score(&mut self, rows: Vec<ScoreRow>) {
+        self.show_scores(rows, Some(self.settings.level));
+    }
+
+    pub(crate) fn score_match(&mut self, world: &bulanci_core::WorldState) {
+        let training_level = world.round.rules.training.then_some(world.level_id);
+        self.show_scores(ScoreRow::from_world(world), training_level);
+    }
+
+    fn show_scores(&mut self, mut rows: Vec<ScoreRow>, training_level: Option<u32>) {
         self.close();
         ScoreRow::rank(&mut rows, |row| row.score);
         rows.truncate(4);
-        self.record_index = match &rows[..] {
-            [player] => {
-                self.score_level = self
-                    .levels
-                    .iter()
-                    .find(|level| level.key == self.settings.level)
-                    .filter(|level| !level.guid.is_empty())
-                    .map(|level| level.guid.clone())
-                    .unwrap_or_else(|| self.settings.level.to_string());
-                self.settings.record(&self.score_level, player)
-            }
-            _ => None,
-        };
+        self.score_level = training_level.filter(|_| rows.len() == 1).map(|key| {
+            self.levels
+                .iter()
+                .find(|level| level.key == key)
+                .filter(|level| !level.guid.is_empty())
+                .map(|level| level.guid.clone())
+                .unwrap_or_else(|| key.to_string())
+        });
+        self.record_index = self
+            .score_level
+            .as_ref()
+            .and_then(|key| self.settings.record(key, &rows[0]));
         self.scores = rows;
         self.push(Page::Scores);
     }
@@ -620,9 +628,10 @@ impl Menus {
                         .map(PlayerEntry::from)
                         .collect();
                 }
-                Page::Scores => self
-                    .portraits
-                    .scores(&self.scores, self.record_index.is_some()),
+                Page::Scores => {
+                    let missed_record = self.score_level.is_some() && self.record_index.is_none();
+                    self.portraits.scores(&self.scores, missed_record);
+                }
                 _ => self.portraits.clear(),
             }
             self.animation_start.set(None);

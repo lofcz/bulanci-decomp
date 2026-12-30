@@ -350,7 +350,7 @@ impl Settings {
         }
         let mut position = board.len();
         board.push(player.clone());
-        ScoreRow::rank_with_swaps(board, ScoreRow::difference, |left, right| {
+        bulanci_core::rank_scores(board, ScoreRow::difference, |left, right| {
             if position == left {
                 position = right;
             } else if position == right {
@@ -415,19 +415,7 @@ impl ScoreRow {
     }
 
     pub(crate) fn rank(rows: &mut [Self], score: fn(&Self) -> i32) {
-        Self::rank_with_swaps(rows, score, |_, _| {});
-    }
-
-    fn rank_with_swaps(
-        rows: &mut [Self],
-        score: fn(&Self) -> i32,
-        mut swapped: impl FnMut(usize, usize),
-    ) {
-        for last in (1..rows.len()).rev() {
-            let lowest = (0..=last).min_by_key(|&i| score(&rows[i])).unwrap();
-            rows.swap(lowest, last);
-            swapped(lowest, last);
-        }
+        bulanci_core::rank_scores(rows, score, |_, _| {});
     }
 
     pub fn from_world(world: &bulanci_core::WorldState) -> Vec<Self> {

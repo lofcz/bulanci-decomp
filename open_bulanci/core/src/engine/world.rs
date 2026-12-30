@@ -379,7 +379,12 @@ impl EngineSimulation {
             .iter()
             .filter(|p| !p.is_bot())
             .collect::<Vec<_>>();
-        players.sort_by_key(|p| std::cmp::Reverse(self.state.round.ranking_score(p)));
+        players.sort_unstable_by_key(|p| p.id);
+        crate::rank_scores(
+            &mut players,
+            |p| self.state.round.ranking_score(p),
+            |_, _| {},
+        );
         players
     }
 

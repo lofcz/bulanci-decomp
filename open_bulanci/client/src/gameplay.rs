@@ -8,7 +8,7 @@ use crate::input::Input;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::library::find_game;
 use crate::library::MapLibrary;
-use crate::menus::{self, MatchSetup, MenuAction, Network, ScoreRow};
+use crate::menus::{self, MatchSetup, MenuAction, Network};
 use crate::network::{self, LanBrowser, NetworkClient, NetworkEvent, BROKER_PORT, DEFAULT_PORT};
 use crate::options::Options;
 use crate::state::{AppPhase, SLOT_AUDIO_FADE};
@@ -930,7 +930,7 @@ impl ClientApp {
             .as_ref()
             .map_or_else(|| session.world(), |ending| &ending.simulation.state);
         self.menus.set_random_source_state(world.rng_state);
-        self.menus.score(ScoreRow::from_world(world));
+        self.menus.score_match(world);
         if !self.direct {
             self.save_preferences();
         }

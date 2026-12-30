@@ -867,10 +867,11 @@ impl Menus {
             let count = format!("Připraveno k odvetě: {} / {}", vote.ready, vote.total);
             p.center(400, 514, &count, 14, LIGHT);
         }
-        if self.scores.len() == 1 {
-            let Some(board) = self.settings.records.get(&self.score_level) else {
-                return;
-            };
+        if let Some(board) = self
+            .score_level
+            .as_ref()
+            .and_then(|key| self.settings.records.get(key))
+        {
             if !p.resource(0x10095, 330, 190, 128) {
                 p.frame(330, 190, 350, 184, PANEL, LINE);
             }

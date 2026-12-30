@@ -224,6 +224,10 @@ impl EngineSimulation {
     }
 
     pub(super) fn respawn_actor(&mut self, id: u8) {
+        self.respawn_player(id, false);
+    }
+
+    fn respawn_player(&mut self, id: u8, extra_vampire: bool) {
         let Some(p) = self.player(id) else {
             return;
         };
@@ -235,7 +239,7 @@ impl EngineSimulation {
         if interrupted_death {
             self.posted.push((id, ActorMessage::Respawn));
         }
-        if vampire && self.rand_range(0, 2) == 0 {
+        if !extra_vampire && vampire && self.rand_range(0, 2) == 0 {
             let count = self
                 .state
                 .players
@@ -243,7 +247,7 @@ impl EngineSimulation {
                 .filter(|p| p.is_vampire() && p.is_alive)
                 .count();
             if count < 4 {
-                self.respawn(32 + count as u8);
+                self.respawn_player(32 + count as u8, true);
             }
         }
     }

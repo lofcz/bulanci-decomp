@@ -106,10 +106,10 @@ impl Portraits {
             .resize_with(count, || Portrait::new(0, &self.random));
     }
 
-    pub(super) fn scores(&mut self, rows: &[ScoreRow], new_record: bool) {
+    pub(super) fn scores(&mut self, rows: &[ScoreRow], missed_record: bool) {
         self.players.clear();
         for (place, _) in standings(rows) {
-            let pose = if rows.len() == 1 && !new_record {
+            let pose = if missed_record {
                 NO_RECORD_PLACE
             } else {
                 place as u32
@@ -265,12 +265,12 @@ mod tests {
         for (portrait, place) in portraits.players.iter().zip([0, 0, 1, 2]) {
             assert_eq!(portrait.first, FIRST_PLACE + place * TRACKS_PER_PLACE);
         }
-        portraits.scores(&rows[..1], false);
+        portraits.scores(&rows[..1], true);
         assert_eq!(
             portraits.players[0].first,
             FIRST_PLACE + NO_RECORD_PLACE * TRACKS_PER_PLACE
         );
-        portraits.scores(&rows[..1], true);
+        portraits.scores(&rows[..1], false);
         assert_eq!(portraits.players[0].first, FIRST_PLACE);
     }
 

@@ -166,6 +166,18 @@ pub struct RoundState {
     pub next_vampire_ms: u64,
 }
 
+pub fn rank_scores<T>(
+    rows: &mut [T],
+    score: impl Fn(&T) -> i32,
+    mut swapped: impl FnMut(usize, usize),
+) {
+    for last in (1..rows.len()).rev() {
+        let lowest = (0..=last).min_by_key(|&i| score(&rows[i])).unwrap();
+        rows.swap(lowest, last);
+        swapped(lowest, last);
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Pickup {
     pub slot: u8,

@@ -1,6 +1,7 @@
 use super::*;
 use bulanci_core::levels::LevelRuntime;
 use bulanci_core::scene::{FrameInput, HostCommand, HostServices, SceneManager};
+use bulanci_core::WorldState;
 use std::path::Path;
 
 fn menus() -> Menus {
@@ -394,7 +395,7 @@ fn training_commits_its_time_and_selected_level_without_changing_shared_weapons(
     assert_eq!(menu.settings.mode, Mode::Time);
     assert_eq!(menu.settings.weapon_mode, initial.weapon_mode);
     menu.score(scores(1));
-    assert_eq!(menu.score_level, selected.guid);
+    assert_eq!(menu.score_level.as_ref(), Some(&selected.guid));
     assert!(menu.settings.records.contains_key(&selected.guid));
     menu.open("setup/create/2/2/lan");
     assert_eq!(menu.selected_round().level, selected.key);
@@ -1557,6 +1558,74 @@ fn scores(count: usize) -> Vec<ScoreRow> {
 }
 
 #[test]
+fn training_records_follow_the_played_map_even_if_the_selection_changes() {
+    let mut menu = menus();
+    let played = menu
+        .levels
+        .iter()
+        .find(|map| map.key != menu.settings.level)
+        .unwrap()
+        .clone();
+    let mut world = WorldState {
+        level_id: played.key,
+        players: vec![bulanci_core::Player {
+            name: "Kulička".into(),
+            kills: 16,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    world.round.rules = bulanci_core::RoundRules::training();
+    menu.score_match(&world);
+    assert_eq!(menu.score_level.as_ref(), Some(&played.guid));
+    let board = &menu.settings.records[&played.guid];
+    assert_eq!(board[menu.record_index.unwrap()].name, "Kulička");
+}
+
+pub(super) fn network_departure() -> anyhow::Result<(WorldState, WorldState)> {
+    use bulanci_core::lockstep::{Authority, Command, MatchConfig, RosterEntry};
+
+    let config = MatchConfig {
+        networked: true,
+        ..Default::default()
+    };
+    let roster = ["Bulík", "Uzlík"]
+        .into_iter()
+        .enumerate()
+        .map(|(id, name)| RosterEntry {
+            id: id as u8,
+            name: name.into(),
+            team: id as u8,
+        })
+        .collect();
+    let simulation = config.simulation()?;
+    let mut host = Authority::new(config, simulation, roster)?;
+    host.schedule(1, Command::Start)?;
+    host.advance()?;
+    let initial = host.world().clone();
+    host.schedule(2, Command::Leave(0))?;
+    host.schedule(2, Command::End)?;
+    host.advance()?;
+    Ok((initial, host.world().clone()))
+}
+
+#[test]
+fn a_network_survivor_never_replaces_a_training_record() -> anyhow::Result<()> {
+    let mut menu = menus();
+    menu.score(scores(1));
+    let records = serde_json::to_value(&menu.settings.records)?;
+    let (_, survivor) = network_departure()?;
+    assert_eq!(survivor.round.winner, Some(1));
+    menu.score_match(&survivor);
+    assert_eq!(menu.scores.len(), 1);
+    assert_eq!(menu.scores[0].name, "Uzlík");
+    assert!(menu.score_level.is_none());
+    assert!(menu.record_index.is_none());
+    assert_eq!(serde_json::to_value(&menu.settings.records)?, records);
+    Ok(())
+}
+
+#[test]
 fn tied_scores_follow_the_podium_and_record_table_order() {
     let mut menu = menus();
     let mut tied = scores(2);
@@ -1570,7 +1639,7 @@ fn tied_scores_follow_the_podium_and_record_table_order() {
     assert_eq!(menu.scores[0].name, "Uzlík");
     tied.pop();
     menu.score(tied);
-    let board = &menu.settings.records[&menu.score_level];
+    let board = &menu.settings.records[menu.score_level.as_ref().unwrap()];
     assert_eq!(board[4].name, "Bulík");
     assert_eq!(board[5].name, "Terčík");
     let mut last = scores(1);
@@ -1579,7 +1648,7 @@ fn tied_scores_follow_the_podium_and_record_table_order() {
     last[0].deaths = 9;
     menu.score(last);
     assert!(menu.record_index.is_some());
-    assert!(menu.settings.records[&menu.score_level]
+    assert!(menu.settings.records[menu.score_level.as_ref().unwrap()]
         .iter()
         .any(|row| row.name == "Kulička"));
 }
@@ -1600,7 +1669,7 @@ fn empty_saved_board_still_starts_with_default_training_scores() {
 fn identical_training_scores_retain_the_new_runs_position() {
     let mut menu = menus();
     repeated_training_score(&mut menu);
-    let board = &menu.settings.records[&menu.score_level];
+    let board = &menu.settings.records[menu.score_level.as_ref().unwrap()];
     assert_eq!(
         (board[2].name.as_str(), board[3].name.as_str()),
         ("Karel", "Karel")
@@ -1704,7 +1773,10 @@ fn solo_records_are_ranked_per_level_and_survive_settings_reload() {
     last[0].deaths = 99;
     menu.score(last);
     assert!(menu.record_index.is_none());
-    assert_eq!(menu.settings.records[&menu.score_level][2].deaths, 4);
+    assert_eq!(
+        menu.settings.records[menu.score_level.as_ref().unwrap()][2].deaths,
+        4
+    );
     menu.set_replay_available(true);
     menu.score(scores(3));
     assert_eq!(menu.scores[0].name, "Mazlík");

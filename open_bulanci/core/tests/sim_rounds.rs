@@ -174,6 +174,48 @@ fn exitus_keeps_the_arena_respawn_timer_during_closing() {
 }
 
 #[test]
+fn exitus_extra_vampire_finishes_its_own_interrupted_death() {
+    for interrupted in [false, true] {
+        let mut sim = game(RoundMode::TimeLimit, 90);
+        sim.state.level_id = 0x10144;
+        sim.tick_with_elapsed(&[], 6800);
+        sim.add_player(32, 7, 200, 150);
+        sim.add_player(33, 7, 560, 150);
+        assert!(sim.hit(32, 0, RIGHT));
+        if interrupted {
+            assert!(sim.hit(33, 1, LEFT));
+        } else {
+            sim.player_mut(33).unwrap().is_alive = false;
+        }
+        sim.tick_with_elapsed(&[], 200);
+        sim.pending_spawn_points = [600, 500, 400, 300].map(|x| Position::new(x, 250)).to_vec();
+        sim.set_seed(45);
+        sim.tick(&[]);
+        let spawns: Vec<_> = sim
+            .state
+            .events
+            .iter()
+            .filter_map(|event| match event {
+                GameEvent::Respawn { player } => Some(*player),
+                _ => None,
+            })
+            .collect();
+        let expected = [32, 33, 32, 33];
+        assert_eq!(spawns.as_slice(), &expected[..3 + usize::from(interrupted)]);
+        assert!(sim.state.deaths.is_empty());
+        assert_eq!(sim.player(32).unwrap().pos, Position::new(500, 250));
+        let extra = sim.player(33).unwrap();
+        assert!(extra.is_alive);
+        let extra_x = if interrupted { 600 } else { 400 };
+        assert_eq!(extra.pos, Position::new(extra_x, 250));
+        assert_eq!(extra.deaths, i32::from(interrupted));
+        assert_eq!(sim.player(1).unwrap().kills, extra.deaths);
+        steps(&mut sim, 6);
+        assert_eq!(sim.player(33).unwrap().opacity, 10);
+    }
+}
+
+#[test]
 fn raw_kills_and_ranking_follow_the_round_mode() {
     for mode in [
         RoundMode::ScoreLimit,
@@ -202,6 +244,44 @@ fn raw_kills_and_ranking_follow_the_round_mode() {
             assert!(!sim.respawn(1));
         }
     }
+}
+
+#[test]
+fn reciprocal_kills_share_first_place_in_podium_order() {
+    for mode in [RoundMode::ScoreLimit, RoundMode::TimeLimit] {
+        let mut sim = game(mode, 1);
+        assert!(sim.hit(0, 1, LEFT));
+        assert!(sim.hit(1, 0, RIGHT));
+        assert!(!sim.hit(0, 1, LEFT));
+        sim.tick_with_elapsed(&[], 1000);
+        assert!(sim.state.round.finished);
+        assert_eq!(sim.state.round.winner, None);
+        assert_eq!(sim.player(0).unwrap().kills_by_victim, [0, 1, 0, 0]);
+        assert_eq!(sim.player(1).unwrap().kills_by_victim, [1, 0, 0, 0]);
+        let score = i32::from(mode == RoundMode::ScoreLimit);
+        let rows: Vec<_> = sim.standings().iter().map(|p| (p.id, p.score)).collect();
+        assert_eq!(rows, [(1, score), (0, score)]);
+    }
+}
+
+#[test]
+fn self_kills_and_vampire_kills_use_distinct_tallies() {
+    let mut sim = game(RoundMode::TimeLimit, 1);
+    sim.add_vampires();
+    assert!(sim.hit(0, 0, UP));
+    assert!(sim.hit(32, 1, LEFT));
+    assert!(sim.hit(1, 32, RIGHT));
+    sim.tick_with_elapsed(&[], 1000);
+    assert_eq!(sim.player(0).unwrap().kills_by_victim, [1, 0, 0, 0]);
+    assert_eq!(sim.player(1).unwrap().kills_by_victim, [0; 4]);
+    assert_eq!(sim.player(32).unwrap().kills_by_victim, [0, 1, 0, 0]);
+    let rows: Vec<_> = sim
+        .standings()
+        .iter()
+        .map(|p| (p.id, p.kills, p.deaths, p.score))
+        .collect();
+    assert_eq!(rows, [(1, 1, 1, 0), (0, 1, 1, 0)]);
+    assert_eq!(sim.state.round.winner, None);
 }
 
 #[test]

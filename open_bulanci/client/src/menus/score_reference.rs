@@ -1,7 +1,6 @@
 use super::{AppPhase, Canvas, Client, KeyCode, Page, Result, RgbaImage};
 use crate::arena::{self, Hud};
 use crate::gameplay::ending::Ending;
-use crate::menus::ScoreRow;
 use bulanci_core::engine::EngineSimulation;
 use bulanci_core::levels::{LevelIntro, LevelRole, LevelRuntime, LevelSource};
 use bulanci_core::{FrameInputs, RoundRules, DOWN, LEFT, RIGHT, UP};
@@ -121,14 +120,12 @@ fn replay_training(expected: TrainingResult) -> Result<()> {
     client.input.mouse = (304.0, 529.0);
     client.frame(0)?;
     client.app.menus.set_random_source_state(random_state);
-    client
-        .app
-        .menus
-        .score(ScoreRow::from_world(&ending.simulation.state));
+    client.app.menus.score_match(&ending.simulation.state);
     client.frame(0)?;
     client.capture(&format!("score-{map}-start"))?;
     assert_eq!(client.app.menus.record_index.is_some(), expected.new_record);
-    let board = &client.app.menus.settings.records[&client.app.menus.score_level];
+    let key = client.app.menus.score_level.as_ref().unwrap();
+    let board = &client.app.menus.settings.records[key];
     assert_eq!(board.len(), 6);
     assert_eq!(
         board.iter().any(|row| row.name == player.name),
@@ -207,6 +204,40 @@ fn training_score_enters_the_record_table() -> Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn network_survivor_keeps_first_place_without_a_training_board() -> Result<()> {
+    let mut client = Client::new(true)?;
+    client.frame(0)?;
+    client.app.menus.settings.records.clear();
+    let (tied, survivor) = crate::menus::tests::network_departure()?;
+    let mut training = survivor.clone();
+    training.round.rules = RoundRules::training();
+    training.level_id = client.app.menus.settings.level;
+    training.players[0].id = 0;
+    training.players[0].deaths = 99;
+    training.players[0].score = -99;
+    let mut result = |world: &bulanci_core::WorldState, name: &str| -> Result<_> {
+        client.app.menus.close();
+        client.app.menus.set_random_source_state(SEED);
+        client.app.menus.score_match(world);
+        for _ in 0..4 {
+            client.frame(250)?;
+        }
+        client.capture(name)
+    };
+    let pair = result(&tied, "network-pair")?;
+    let missed = result(&training, "training-no-record")?;
+    let winner = result(&survivor, "network-survivor")?;
+    let board = |frame: &RgbaImage| frame.view(440, 210, 230, 160).to_image();
+    let actor = |frame: &RgbaImage| frame.view(145, 240, 100, 92).to_image();
+    assert!(board(&pair) != board(&missed));
+    assert!(board(&pair) == board(&winner));
+    assert!(actor(&pair) != actor(&missed));
+    assert!(actor(&pair) == actor(&winner));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn training_highlights_the_first_matching_entry_when_identical_scores_survive() -> Result<()> {
     let mut client = Client::new(true)?;
     client.frame(0)?;
@@ -247,7 +278,7 @@ fn training_saves_the_result_and_returns_to_the_same_lobby() -> Result<()> {
     let world = game.world();
     assert!(world.round.rules.training);
     assert_eq!(world.round.remaining_seconds, 0);
-    let key = &client.app.menus.score_level;
+    let key = client.app.menus.score_level.as_ref().unwrap();
     let board = &client.app.menus.settings.records[key];
     let saved =
         crate::settings::load_with_levels(&*client.app.preferences, &client.app.menus.levels);
