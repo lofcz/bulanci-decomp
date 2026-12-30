@@ -35,9 +35,9 @@ impl Bomb {
 
 pub(super) fn assign(frame: &mut Frame) {
     let pick = |team| {
-        let eligible = frame.players.iter().filter(|p| p.team == team && p.alive());
+        let mut eligible = frame.players.iter().filter(|p| p.team == team && p.alive());
         let index = (usize::from(frame.round) - 1) % eligible.clone().count().max(1);
-        eligible.skip(index).next()
+        eligible.nth(index)
     };
     let bomb = &mut frame.objectives.bomb;
     if let Some(carrier) = pick(bomb.attackers) {
@@ -162,10 +162,7 @@ pub(super) fn resolve(frame: &mut Frame) {
     if let Some(site) = bomb.site {
         if frame.tick >= bomb.explodes_at {
             frame.objectives.bomb.cancel();
-            frame.events.push(Event::Blast {
-                pos: bomb.pos,
-                weapon: Weapon::Explosive,
-            });
+            super::super::combat::detonate_charge(frame, bomb.pos);
             emit(frame, ObjectiveEvent::Detonated { site });
             win(frame, attackers, EndReason::Detonated);
             return;

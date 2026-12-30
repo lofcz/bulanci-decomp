@@ -45,6 +45,7 @@ pub struct Vote {
     pub caller: u8,
     pub expires_at: u32,
     pub required: u8,
+    count: u8,
     electorate: u128,
     approvals: u128,
     rejections: u128,
@@ -72,11 +73,16 @@ impl Vote {
     }
 
     pub fn voted(&self, id: u8) -> bool {
-        (self.approvals | self.rejections) & bit(id) != 0
+        self.eligible(id) && (self.approvals | self.rejections) & bit(id) != 0
     }
 
     pub fn count(&self) -> u8 {
-        self.electorate.count_ones() as u8
+        self.count
+    }
+
+    fn reachable(&self) -> bool {
+        let available = self.approvals | (self.electorate & !self.rejections);
+        available.count_ones() >= u32::from(self.required)
     }
 
     pub fn proposal(frame: &Frame, caller: u8, issue: VoteCommand) -> Option<Self> {
@@ -130,6 +136,7 @@ impl Vote {
             caller,
             expires_at: frame.tick + DURATION,
             required,
+            count,
             electorate,
             approvals: bit(caller),
             rejections: target.map_or(0, bit),
@@ -147,12 +154,28 @@ impl Vote {
     }
 }
 
+impl Objectives {
+    pub(crate) fn handoff(&mut self, slot: u8) {
+        self.vote_locks.retain(|lock| match *lock {
+            Cooldown::Player { id, .. } => id != slot,
+            Cooldown::Issue { issue, .. } => issue != VoteCommand::Kick(slot),
+        });
+        if let Some(vote) = &mut self.vote {
+            vote.electorate &= !bit(slot);
+        }
+    }
+}
+
 pub(super) fn tick(frame: &mut Frame, commands: &[Command]) {
     frame
         .objectives
         .vote_locks
         .retain(|lock| lock.expires_at() > frame.tick);
     let vote = if let Some(mut vote) = frame.objectives.vote.take() {
+        if matches!(vote.issue, VoteCommand::Kick(id) if !vote.eligible(id)) {
+            emit(frame, ObjectiveEvent::VoteFailed(vote.issue));
+            return;
+        }
         if frame.tick < vote.expires_at {
             for (p, cmd) in frame.players.iter().zip(commands) {
                 if eligible(p) {
@@ -185,7 +208,7 @@ pub(super) fn tick(frame: &mut Frame, commands: &[Command]) {
         vote
     };
     let passed = vote.yes() >= vote.required;
-    if !passed && frame.tick < vote.expires_at && vote.count() - vote.no() >= vote.required {
+    if !passed && frame.tick < vote.expires_at && vote.reachable() {
         frame.objectives.vote = Some(vote);
     } else if passed {
         emit(frame, ObjectiveEvent::VotePassed(vote.issue));

@@ -320,10 +320,11 @@ fn a_planted_bomb_survives_attacker_elimination_and_detonates_on_a_defuse_tie() 
     assert_eq!(arena.frame.objectives.reason, Some(EndReason::Detonated));
     assert_eq!(arena.frame.objectives.winner, Some(bomb.attackers));
     assert_eq!(arena.frame.scores, [1, 0]);
-    assert!(arena.frame.events.contains(&Event::Blast {
-        pos,
-        weapon: Weapon::Explosive
-    }));
+    assert_eq!(arena.frame.players[kit as usize].hp, 0);
+    assert_eq!(arena.frame.players[kit as usize].deaths, 1);
+    assert!(arena.frame.events.iter().any(|e| matches!(e, Event::Blast {
+        pos: center, weapon: Weapon::Explosive
+    } if center.x == pos.x && center.y == pos.y)));
 }
 
 #[test]
@@ -599,4 +600,42 @@ fn a_bot_can_reach_and_bring_back_a_flag_on_every_baked_map() {
         );
         assert_eq!(arena.frame.scores, [1, 0]);
     }
+}
+
+#[test]
+fn replacing_a_kick_target_never_kicks_the_new_occupant() {
+    use crate::arena::Pilot;
+    let mut arena = game(Mode::Tdm, 0);
+    vote(&mut arena, &[(0, VoteCommand::Kick(2))]);
+    assert!(arena.frame.objectives.vote.is_some());
+    arena.assign(&Pilot::bot(2)).unwrap();
+    arena.assign(&Pilot::human(2, "Next player")).unwrap();
+    vote(
+        &mut arena,
+        &[
+            (4, VoteCommand::Yes),
+            (6, VoteCommand::Yes),
+            (8, VoteCommand::Yes),
+        ],
+    );
+    let player = &arena.frame.players[2];
+    assert!(player.connected && !player.kicked);
+    assert!(arena.frame.objectives.vote.is_none());
+}
+
+#[test]
+fn a_new_occupant_cannot_inherit_a_ballot_or_a_voting_cooldown() {
+    use crate::arena::Pilot;
+    let mut arena = game(Mode::Tdm, 0);
+    vote(&mut arena, &[(0, VoteCommand::Map(1))]);
+    arena.assign(&Pilot::human(2, "Reserve")).unwrap();
+    vote(&mut arena, &[(2, VoteCommand::Yes)]);
+    let poll = arena.frame.objectives.vote.unwrap();
+    assert_eq!(poll.count(), arena.frame.players.len() as u8);
+    assert!(!poll.eligible(2));
+    assert_eq!(poll.yes(), 1);
+    arena.assign(&Pilot::human(0, "New captain")).unwrap();
+    arena.frame.tick = poll.expires_at;
+    play(&mut arena, &[], 1);
+    assert!(Vote::proposal(&arena.frame, 0, VoteCommand::Map(0)).is_some());
 }

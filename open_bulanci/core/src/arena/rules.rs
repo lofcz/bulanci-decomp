@@ -198,18 +198,16 @@ impl Rules {
         if frame.phase != Phase::Live {
             return;
         }
-        if frame.mode == Mode::BattleRoyale {
-            royale::tick(frame);
+        match frame.mode {
+            Mode::BattleRoyale => royale::tick(frame),
+            Mode::Competitive => bomb::resolve(frame),
+            Mode::Ctf => flags::tick(frame),
+            Mode::Tdm | Mode::Lives => {}
         }
         score_kills(frame);
         match frame.mode {
-            Mode::Competitive => bomb::resolve(frame),
-            Mode::Ctf | Mode::Tdm => {
-                if frame.mode == Mode::Ctf {
-                    flags::tick(frame);
-                }
-                score_limit(frame);
-            }
+            Mode::Competitive => {}
+            Mode::Ctf | Mode::Tdm => score_limit(frame),
             Mode::Lives | Mode::BattleRoyale => last_survivor(frame),
         }
     }

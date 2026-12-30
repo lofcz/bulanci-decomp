@@ -29,6 +29,9 @@ pub(super) fn start(frame: &mut Frame) {
                 .unwrap_or(map.drops[slot])
         };
         p.spawn(pos, frame.tick);
+        if frame.mode == Mode::Competitive {
+            p.lives = 1;
+        }
         if side == 1 && p.team != SOLO {
             p.aim.x = p.pos.x - (p.aim.x - p.pos.x).abs();
         } else if p.team != SOLO {
