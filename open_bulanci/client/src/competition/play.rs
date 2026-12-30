@@ -489,7 +489,13 @@ impl Play {
         {
             TouchMode::Pointer
         } else {
-            TouchMode::Arena
+            TouchMode::Arena {
+                team: self
+                    .feed
+                    .screen
+                    .as_ref()
+                    .is_some_and(|f| f.mode.team_play()),
+            }
         }
     }
 

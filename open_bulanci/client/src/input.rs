@@ -59,6 +59,12 @@ pub struct Input {
     touch: touch::TouchPad,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum TouchMark {
+    Here,
+    Location(f32, f32),
+}
+
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub(crate) struct ArenaTouch {
     pub mx: i8,
@@ -71,6 +77,7 @@ pub(crate) struct ArenaTouch {
     pub jump: bool,
     pub interact: bool,
     pub scope: bool,
+    pub mark: Option<TouchMark>,
 }
 
 impl Input {

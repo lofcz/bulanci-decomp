@@ -131,7 +131,7 @@ fn touch_voting_records_the_initial_press_and_honors_cancelled_contacts() {
     let f = match_frame(4);
     let mut input = Input::default();
     let view = Rect::viewport(1600, 1200);
-    input.set_touch_mode(TouchMode::Arena);
+    input.set_touch_mode(TouchMode::Arena { team: true });
     input.touch(1, Started, (1200., 52.), view);
     input.touch(1, Cancelled, (1200., 52.), view);
     assert_eq!(h.update(&f, 0, &input), VoteCommand::None);
@@ -352,7 +352,7 @@ fn touch_drop_accepts_a_stationary_tap_and_ignores_cancelled_or_covered_buttons(
     f.objectives.bomb.carrier = Some(0);
     let viewport = Rect::viewport(1600, 1200);
     let mut input = Input::default();
-    input.set_touch_mode(TouchMode::Arena);
+    input.set_touch_mode(TouchMode::Arena { team: true });
     let tap = (1280., 130.);
     input.touch(1, Started, tap, viewport);
     input.touch(1, Cancelled, tap, viewport);

@@ -10,7 +10,9 @@ mod arena;
 pub(crate) enum TouchMode {
     #[default]
     Pointer,
-    Arena,
+    Arena {
+        team: bool,
+    },
     Play {
         shared: bool,
     },
@@ -18,6 +20,12 @@ pub(crate) enum TouchMode {
         paused: bool,
         finished: bool,
     },
+}
+
+impl TouchMode {
+    fn is_arena(self) -> bool {
+        matches!(self, Self::Arena { .. })
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -159,7 +167,7 @@ impl TouchPad {
 
     pub(super) fn reset(&mut self) {
         self.taps = ArenaTouch::default();
-        if self.mode == TouchMode::Arena {
+        if self.mode.is_arena() {
             for contact in self.contacts.values_mut() {
                 if let Contact::Arena(finger) = contact {
                     finger.sampled();
@@ -264,7 +272,7 @@ impl Input {
         self.touch.cancel();
         self.changes.clear();
         self.touch.mode = mode;
-        if mode == TouchMode::Arena && cfg!(target_os = "android") {
+        if mode.is_arena() && cfg!(target_os = "android") {
             self.touch.visible = true;
         }
     }
@@ -320,7 +328,7 @@ impl Input {
         }
         let point = viewport.logical(location.0, location.1);
         let replay = matches!(self.touch.mode, TouchMode::Replay { .. });
-        let arena = self.touch.mode == TouchMode::Arena;
+        let arena = self.touch.mode.is_arena();
         if arena && phase == Started && self.touch.start_arena(id, point) {
             return;
         }
@@ -399,7 +407,7 @@ impl Input {
         if !self.touch.visible || self.touch.mode == TouchMode::Pointer {
             return;
         }
-        if self.touch.mode == TouchMode::Arena {
+        if self.touch.mode.is_arena() {
             self.touch.draw_arena(canvas);
             return;
         }

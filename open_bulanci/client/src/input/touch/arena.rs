@@ -1,6 +1,7 @@
 use super::{arrow, ArenaTouch, Button, Canvas, Contact, Input, KeyCode, TouchMode, TouchPad};
 use super::{BORDER, DEAD_ZONE, FILL, INK, PRESSED};
 use crate::gfx::{Color, Rect, Texture};
+use crate::input::TouchMark;
 use std::sync::OnceLock;
 
 #[cfg(test)]
@@ -15,6 +16,7 @@ const SWITCH: Button = Button::new(588, 330, 26);
 const USE: Button = Button::new(588, 396, 26);
 const DASH: Button = Button::new(588, 462, 26);
 const JUMP: Button = Button::new(676, 278, 26);
+const MARK: Button = Button::new(124, 278, 26);
 const ZOOM_IN: Button = Button::new(209, 338, 25);
 const SCOPE: Button = Button::new(209, 401, 25);
 const ZOOM_OUT: Button = Button::new(209, 464, 25);
@@ -45,6 +47,7 @@ enum Control {
     Use,
     Dash,
     Jump,
+    Mark,
     ZoomIn,
     Scope,
     ZoomOut,
@@ -61,6 +64,7 @@ impl Control {
             Use => USE,
             Dash => DASH,
             Jump => JUMP,
+            Mark => MARK,
             ZoomIn => ZOOM_IN,
             Scope => SCOPE,
             ZoomOut => ZOOM_OUT,
@@ -106,6 +110,13 @@ impl Control {
             Use => touch.interact = true,
             Dash => touch.dash = true,
             Jump => touch.jump = true,
+            Mark => {
+                touch.mark = Some(if Mark.contains(point) {
+                    TouchMark::Here
+                } else {
+                    TouchMark::Location(point.0, point.1)
+                })
+            }
             Scope => touch.scope = true,
             ZoomIn | ZoomOut => {}
         }
@@ -154,12 +165,21 @@ impl Finger {
     }
 
     pub(super) fn complete(&self, touch: &mut ArenaTouch) {
+        if self.control == Mark {
+            if (0.0..800.).contains(&self.point.0) && (0.0..600.).contains(&self.point.1) {
+                self.control.apply(touch, self.point);
+            }
+            return;
+        }
         if let Some(point) = self.pending {
             self.control.apply(touch, point);
         }
     }
 
     fn read(&self, touch: &mut ArenaTouch) {
+        if self.control == Mark {
+            return;
+        }
         self.complete(touch);
         if matches!(self.control, Move | Aim | Use) {
             self.control.apply(touch, self.point);
@@ -169,7 +189,7 @@ impl Finger {
 
 impl Input {
     pub(crate) fn arena_touch(&self) -> Option<ArenaTouch> {
-        if self.touch.mode != TouchMode::Arena || !self.touch.visible {
+        if !self.touch.mode.is_arena() || !self.touch.visible {
             return None;
         }
         let mut sample = self.touch.taps;
@@ -183,6 +203,13 @@ impl Input {
 }
 
 impl TouchPad {
+    fn actions(&self) -> impl Iterator<Item = Control> {
+        let radio = matches!(self.mode, TouchMode::Arena { team: true });
+        [Switch, Use, Dash, Jump, ZoomIn, Scope, ZoomOut]
+            .into_iter()
+            .chain(radio.then_some(Mark))
+    }
+
     fn finger(&self, control: Control) -> Option<&Finger> {
         self.contacts.values().find_map(|contact| match contact {
             Contact::Arena(finger) if finger.control == control => Some(finger),
@@ -195,7 +222,7 @@ impl TouchPad {
             self.shortcuts.push((Some(id), KeyCode::Escape));
             return true;
         }
-        for control in [Move, Aim, Switch, Use, Dash, Jump, ZoomIn, Scope, ZoomOut] {
+        for control in [Move, Aim].into_iter().chain(self.actions()) {
             if control.contains(point) {
                 if self.finger(control).is_none() {
                     self.contacts
@@ -214,7 +241,7 @@ impl TouchPad {
         }
         self.draw_stick(canvas, Move);
         self.draw_stick(canvas, Aim);
-        for control in [Switch, Use, Dash, Jump, ZoomIn, Scope, ZoomOut] {
+        for control in self.actions() {
             let button = control.button();
             let down = self.finger(control).is_some();
             button.draw(canvas, down);
@@ -241,6 +268,25 @@ impl TouchPad {
                         let row = y - sign * 6;
                         canvas.draw_rectangle(x - 11, row - 1, 22, 3, color);
                         arrow(canvas, x + sign * 11, row, sign * 5, 0, color);
+                    }
+                }
+                Mark => {
+                    canvas.draw_circle(x, y - 4, 10., color);
+                    canvas.draw_circle(x, y - 4, 6., FILL);
+                    arrow(canvas, x, y + 13, 0, 9, color);
+                    if let Some(finger) = self
+                        .finger(Mark)
+                        .filter(|finger| !Mark.contains(finger.point))
+                    {
+                        let (u, v) = finger.point;
+                        if (0.0..800.).contains(&u) && (0.0..600.).contains(&v) {
+                            let (tx, ty) = (u as i32, v as i32);
+                            canvas.draw_circle(tx, ty, 5., PRESSED);
+                            for sign in [-1, 1] {
+                                canvas.draw_rectangle(tx + sign * 11 - 1, ty - 5, 2, 10, PRESSED);
+                                canvas.draw_rectangle(tx - 5, ty + sign * 11 - 1, 10, 2, PRESSED);
+                            }
+                        }
                     }
                 }
                 Jump => {

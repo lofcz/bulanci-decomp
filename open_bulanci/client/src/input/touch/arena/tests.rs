@@ -5,7 +5,7 @@ use winit::event::{DeviceId, Touch, TouchPhase::*, WindowEvent};
 
 fn arena() -> Input {
     let mut input = Input::default();
-    input.set_touch_mode(TouchMode::Arena);
+    input.set_touch_mode(TouchMode::Arena { team: true });
     input
 }
 
@@ -232,7 +232,7 @@ fn twin_sticks_and_actions_render_over_the_world_and_leave_the_hud_clear() -> an
         renderer.draw(&canvas)?;
         let shown = renderer.capture()?;
         let controls = [
-            PAUSE, MOVE, AIM, SWITCH, USE, DASH, JUMP, ZOOM_IN, SCOPE, ZOOM_OUT,
+            PAUSE, MOVE, AIM, SWITCH, USE, DASH, JUMP, MARK, ZOOM_IN, SCOPE, ZOOM_OUT,
         ];
         let mut changed = vec![0; controls.len()];
         for (x, y, pixel) in shown.enumerate_pixels() {
@@ -305,4 +305,31 @@ fn the_inside_of_the_stick_walks_quietly_before_the_outer_ring_runs() {
     let run = pad.arena_touch().unwrap();
     assert!(!run.walk && !run.dash);
     assert_eq!((run.mx, run.my), (1, 0));
+}
+
+#[test]
+fn team_marks_use_the_release_point_and_leave_the_other_stick_active() {
+    let v = Rect::viewport(800, 600);
+    let mut input = arena();
+    let dest = (422., 219.);
+    input.touch(1, Started, (135., 401.), v);
+    input.touch(2, Started, center(MARK), v);
+    input.touch(2, Moved, dest, v);
+    assert_eq!(input.arena_touch().unwrap().mark, None);
+    input.reset();
+    input.touch(2, Ended, dest, v);
+    let touch = input.arena_touch().unwrap();
+    assert_eq!(touch.mark, Some(TouchMark::Location(dest.0, dest.1)));
+    assert_eq!(touch.mx, 1);
+    assert!(!input.left_pressed && !touch.fire);
+    input.reset();
+    assert_eq!(input.arena_touch().unwrap().mark, None);
+    input.touch(2, Started, center(MARK), v);
+    input.touch(2, Cancelled, dest, v);
+    assert_eq!(input.arena_touch().unwrap().mark, None);
+    input.touch(2, Started, center(MARK), v);
+    input.touch(2, Ended, center(MARK), v);
+    assert_eq!(input.arena_touch().unwrap().mark, Some(TouchMark::Here));
+    input.set_touch_mode(TouchMode::Arena { team: false });
+    assert!(!input.touch.actions().any(|a| a == Mark));
 }

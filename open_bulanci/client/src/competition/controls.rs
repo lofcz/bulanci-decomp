@@ -5,7 +5,7 @@ mod tests;
 
 use super::world::Camera;
 use crate::gfx::{HEIGHT as SCREEN_HEIGHT, WIDTH};
-use crate::input::Input;
+use crate::input::{Input, TouchMark};
 use bulanci_core::arena::{
     combat::{aim_at, HEIGHT, RADIUS, SNIPER_RANGE},
     Actor, Command, Frame, Phase, Point, Radio, VoteCommand, Weapon,
@@ -193,6 +193,7 @@ impl Controls {
         let vertical = walk(KeyS, ArrowDown) - walk(KeyW, ArrowUp);
         let axis = |key: i8, stick: i8| if stick == 0 { key } else { stick };
         let cmd = &mut self.command;
+        let pending_mark = cmd.radio.is_some();
         let mx = axis(horizontal, touch.mx);
         let my = axis(vertical, touch.my);
         if mx != 0 {
@@ -228,6 +229,33 @@ impl Controls {
             if pressed(key) && (weapon == Weapon::Pistol || actor.ammo[weapon as usize] > 0) {
                 cmd.weapon = Some(weapon);
             }
+        }
+        if pending_mark {
+            return;
+        }
+        if let Some(mark) = touch.mark.filter(|_| {
+            frame.mode.team_play() && matches!(frame.phase, Phase::Warmup | Phase::Live)
+        }) {
+            let eye = aim_at(actor);
+            let (at, danger) = match mark {
+                TouchMark::Here => (eye, false),
+                TouchMark::Location(x, y) => {
+                    let at = aim(frame, actor, self.camera, [x, y], Weapon::Pistol);
+                    let near = i64::from(HEIGHT / 2 + RADIUS / 3).pow(2);
+                    let danger = frame.players.iter().any(|other| {
+                        other.alive()
+                            && other.visible
+                            && !actor.allied(other)
+                            && aim_at(other).distance_squared(at) <= near
+                            && bulanci_core::arena::combat::visible(frame, eye, aim_at(other))
+                    });
+                    (at, danger)
+                }
+            };
+            cmd.aim = at;
+            cmd.radio = Some(if danger { Radio::Danger } else { Radio::Mark });
+            cmd.fire = false;
+            return;
         }
         self.pointing = input.inside
             && (self.pointing
