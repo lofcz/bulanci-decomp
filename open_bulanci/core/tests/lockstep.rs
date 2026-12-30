@@ -1043,8 +1043,7 @@ fn scripted_arenas_restore_dynamic_state_during_rollback_and_replay() -> Result<
     Ok(())
 }
 
-#[test]
-fn community_bytecode_identity_is_part_of_session_compatibility() -> Result<()> {
+fn community_arena_script() -> Vec<u8> {
     let mut program = vec![0];
     for (slot, text) in [(0, "Arena"), (2, "c95f6e96-2739-485b-9825-b61cb9d23ca0")] {
         program.extend([11, slot, 27]);
@@ -1065,6 +1064,12 @@ fn community_bytecode_identity_is_part_of_session_compatibility() -> Result<()> 
     for _ in 1..11 {
         bytecode.extend(noop.to_le_bytes());
     }
+    bytecode
+}
+
+#[test]
+fn community_bytecode_identity_is_part_of_session_compatibility() -> Result<()> {
+    let mut bytecode = community_arena_script();
     let source = LevelSource::community(70123, &bytecode, Default::default())?;
     let config = MatchConfig::for_source(&source)?;
     bytecode[16] = b'B';
@@ -1080,5 +1085,52 @@ fn community_bytecode_identity_is_part_of_session_compatibility() -> Result<()> 
     let resumed = Snapshot::decode(&host.snapshot().encode()?)?;
     assert_eq!(resumed.level.as_ref().unwrap().descriptor.title, "Arena");
     assert_eq!(Replay::decode(&replay.encode()?)?.verify()?, resumed);
+    Ok(())
+}
+
+#[test]
+fn replay_seeks_across_community_map_start_and_recovers_the_last_verified_tick() -> Result<()> {
+    let source = LevelSource::community(70123, &community_arena_script(), Default::default())?;
+    let config = MatchConfig::for_source(&source)?;
+    let mut host = Authority::with_source(config.clone(), config.simulation()?, roster(), source)?;
+    let mut replay = Replay::new(host.snapshot());
+    let interval = 5 * TICK_RATE;
+    for _ in 0..interval {
+        replay.record(host.advance()?)?;
+    }
+    let lobby = host.snapshot();
+    host.schedule(host.tick() + 1, Command::Start)?;
+    for _ in 0..interval {
+        replay.record(host.advance()?)?;
+    }
+    let arena = host.snapshot();
+    let mut late = Replay::new(arena.clone());
+    for _ in 0..interval + 29 {
+        let frame = host.advance()?;
+        late.record(frame.clone())?;
+        replay.record(frame)?;
+    }
+    let valid = host.snapshot();
+    let mut invalid = host.advance()?;
+    invalid.hash[0] ^= 1;
+    for mut recording in [replay, late] {
+        let starts_in_lobby = recording.initial.phase == Phase::Lobby;
+        recording.record(invalid.clone())?;
+        let mut player = recording.into_player()?;
+        for _ in 0..2 {
+            assert!(player.seek(invalid.tick).is_err());
+            assert_eq!(player.snapshot(), &valid);
+            assert!(player.advance().is_err());
+            assert_eq!(player.snapshot(), &valid);
+            if starts_in_lobby {
+                player.seek(lobby.tick)?;
+                assert_eq!(player.snapshot(), &lobby);
+            }
+            player.seek(arena.tick)?;
+            assert_eq!(player.snapshot(), &arena);
+            player.seek(arena.tick + interval)?;
+            assert_eq!(player.snapshot().state_hash()?, player.snapshot().hash);
+        }
+    }
     Ok(())
 }

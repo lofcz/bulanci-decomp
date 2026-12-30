@@ -90,10 +90,10 @@ impl Replay {
             let keep = (first - 1 - self.initial.tick) as usize;
             let mut game = Timeline::new(self.initial.clone())?;
             for frame in &self.frames[..keep] {
-                game.apply(frame)?;
+                game.play_recorded(frame)?;
             }
             for frame in recent {
-                game.apply(frame)?;
+                game.play_recorded(frame)?;
             }
             ensure!(
                 game.snapshot.tick == through && game.snapshot.hash == hash,
@@ -183,7 +183,7 @@ impl Replay {
         );
         let mut game = Timeline::new(self.initial.clone())?;
         for frame in &self.frames {
-            game.apply(frame)
+            game.play_recorded(frame)
                 .with_context(|| format!("replay failed at tick {}", frame.tick))?;
         }
         Ok(game.snapshot)
@@ -276,12 +276,21 @@ impl ReplayPlayer {
         let Some(frame) = self.replay.frames.get(self.position) else {
             return Ok(false);
         };
-        self.game.apply(frame)?;
+        if let Err(error) = self.game.play_recorded(frame) {
+            let verified = self.position;
+            self.restore_before(verified)?;
+            while self.position < verified {
+                self.game
+                    .play_recorded(&self.replay.frames[self.position])?;
+                self.position += 1;
+            }
+            return Err(error);
+        }
         self.position += 1;
         if self.position % CHECKPOINT_INTERVAL == 0
             && !self.checkpoints.contains_key(&self.position)
         {
-            let bytes = postcard::to_allocvec(self.snapshot())?.into_boxed_slice();
+            let bytes = self.snapshot().checkpoint()?;
             if bytes.len() <= CHECKPOINT_BUDGET {
                 self.checkpoint_bytes += bytes.len();
                 self.checkpoints.insert(self.position, bytes);
@@ -296,21 +305,36 @@ impl ReplayPlayer {
         Ok(true)
     }
 
+    fn restore_before(&mut self, target: usize) -> Result<()> {
+        let checkpoint = self.checkpoints.range(..=target).next_back();
+        let (position, state) = if let Some((&position, bytes)) = checkpoint {
+            let hash = self.replay.frames[position - 1].hash;
+            (position, Some((bytes.as_ref(), hash)))
+        } else {
+            (0, None)
+        };
+        self.game.replay_from(&self.replay.initial, state)?;
+        self.position = position;
+        Ok(())
+    }
+
     pub fn seek(&mut self, tick: u64) -> Result<()> {
         ensure!(
             (self.replay.initial.tick..=self.last_tick()).contains(&tick),
             "tick outside replay"
         );
         let target = (tick - self.replay.initial.tick) as usize;
-        let cached = self.checkpoints.range(..=target).next_back();
-        if let Some((&position, bytes)) =
-            cached.filter(|&(&position, _)| target < self.position || position > self.position)
+        if target == self.position {
+            return Ok(());
+        }
+        if target < self.position
+            || self
+                .checkpoints
+                .range(self.position + 1..=target)
+                .next()
+                .is_some()
         {
-            self.game = Timeline::new(postcard::from_bytes(bytes)?)?;
-            self.position = position;
-        } else if target < self.position {
-            self.game = Timeline::new(self.replay.initial.clone())?;
-            self.position = 0;
+            self.restore_before(target)?;
         }
         while self.snapshot().tick < tick {
             ensure!(self.advance()?, "replay ended before tick {tick}");

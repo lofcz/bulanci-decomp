@@ -106,6 +106,18 @@ impl DerefMut for LevelState {
 }
 
 impl LevelState {
+    pub(crate) fn from_checkpoint(
+        source: LevelSource,
+        descriptor: LevelDescriptor,
+        data: LevelData,
+    ) -> Self {
+        Self {
+            source,
+            descriptor,
+            data,
+        }
+    }
+
     fn new(source: LevelSource, role: LevelRole) -> Self {
         Self {
             descriptor: LevelDescriptor {

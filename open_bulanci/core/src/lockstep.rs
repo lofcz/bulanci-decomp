@@ -1,5 +1,7 @@
 use crate::engine::{EngineSimulation, TICK_RATE};
-use crate::levels::{self, LevelIntro, LevelRole, LevelRuntime, LevelSource, LevelState};
+use crate::levels::{
+    self, LevelData, LevelDescriptor, LevelIntro, LevelRole, LevelRuntime, LevelSource, LevelState,
+};
 use crate::{FrameInputs, RoundRules, WorldState};
 use anyhow::{ensure, Context, Result};
 use blake2::{Blake2s256, Digest};
@@ -261,6 +263,20 @@ pub struct Snapshot {
     countdown_ticks: u16,
 }
 
+#[derive(Serialize, Deserialize)]
+struct TickState<Roster, Simulation, Level> {
+    tick: u64,
+    roster: Roster,
+    phase: Phase,
+    countdown_ticks: u16,
+    simulation: Simulation,
+    level: Option<Level>,
+}
+
+type RecordedTick = TickState<Vec<RosterEntry>, EngineSimulation, (LevelDescriptor, LevelData)>;
+type CurrentTick<'a> =
+    TickState<&'a [RosterEntry], &'a EngineSimulation, (&'a LevelDescriptor, &'a LevelData)>;
+
 impl Snapshot {
     pub fn pause_mask(&self) -> u8 {
         self.simulation.state.round.paused_slots
@@ -271,17 +287,62 @@ impl Snapshot {
             .then(|| ((COUNTDOWN_TICKS - self.countdown_ticks) as u64 / TICK_RATE) as u8)
     }
 
+    fn current_tick(&self) -> CurrentTick<'_> {
+        TickState {
+            tick: self.tick,
+            roster: &self.roster,
+            phase: self.phase,
+            countdown_ticks: self.countdown_ticks,
+            simulation: &self.simulation,
+            level: self.level.as_ref().map(LevelState::hash_fields),
+        }
+    }
+
+    pub(crate) fn checkpoint(&self) -> Result<Box<[u8]>> {
+        Ok(postcard::to_allocvec(&self.current_tick())?.into_boxed_slice())
+    }
+
+    fn resume(&self, bytes: &[u8], hash: StateHash) -> Result<Self> {
+        let tick: RecordedTick = postcard::from_bytes(bytes)?;
+        let level = match tick.level {
+            Some((descriptor, data)) => {
+                let source = if let Some(level) = &self.level {
+                    level.source.clone()
+                } else if let Some(source) = &self.source {
+                    source.clone()
+                } else {
+                    LevelSource::stock(self.config.map_key)?
+                };
+                Some(LevelState::from_checkpoint(source, descriptor, data))
+            }
+            None => None,
+        };
+        let restored = Self {
+            config: self.config.clone(),
+            tick: tick.tick,
+            roster: tick.roster,
+            phase: tick.phase,
+            simulation: tick.simulation,
+            level,
+            hash,
+            source: if tick.phase == Phase::Lobby {
+                self.source.clone()
+            } else {
+                None
+            },
+            recent: VecDeque::new(),
+            countdown_ticks: tick.countdown_ticks,
+        };
+        ensure!(
+            restored.state_hash()? == hash,
+            "replay checkpoint hash mismatch"
+        );
+        Ok(restored)
+    }
+
     pub fn state_hash(&self) -> Result<StateHash> {
         const INLINE_STATE_BYTES: usize = 4096;
-        let state = (
-            &self.config,
-            self.tick,
-            &self.roster,
-            self.phase,
-            self.countdown_ticks,
-            &self.simulation,
-            self.level.as_ref().map(LevelState::hash_fields),
-        );
+        let state = (&self.config, self.current_tick());
         let mut buffer = [0; INLINE_STATE_BYTES];
         let hash = match postcard::to_slice(&state, &mut buffer) {
             Ok(bytes) => Blake2s256::digest(bytes),
@@ -596,6 +657,26 @@ impl Timeline {
         Ok(Self { snapshot, runtime })
     }
 
+    pub(crate) fn replay_from(
+        &mut self,
+        initial: &Snapshot,
+        checkpoint: Option<(&[u8], StateHash)>,
+    ) -> Result<()> {
+        let state = match checkpoint {
+            Some((bytes, hash)) => initial.resume(bytes, hash)?,
+            None => {
+                let mut initial = initial.clone();
+                initial.recent.clear();
+                initial
+            }
+        };
+        match (&self.snapshot.level, &state.level) {
+            (Some(current), Some(saved)) if current.source == saved.source => self.snapshot = state,
+            _ => *self = Self::restore(state)?,
+        }
+        Ok(())
+    }
+
     fn command(&mut self, command: &Command) -> Result<()> {
         let state = &mut self.snapshot;
         command.apply(&mut state.phase, &mut state.roster)?;
@@ -722,7 +803,16 @@ impl Timeline {
         })
     }
 
-    pub(crate) fn apply(&mut self, frame: &AuthoritativeFrame) -> Result<()> {
+    fn apply(&mut self, frame: &AuthoritativeFrame) -> Result<()> {
+        let before = self.snapshot.clone();
+        let result = self.play_recorded(frame);
+        if result.is_err() {
+            *self = Self::restore(before)?;
+        }
+        result
+    }
+
+    pub(crate) fn play_recorded(&mut self, frame: &AuthoritativeFrame) -> Result<()> {
         frame.validate(self.snapshot.config.capacity)?;
         ensure!(
             self.snapshot.tick.checked_add(1) == Some(frame.tick),
@@ -732,28 +822,22 @@ impl Timeline {
         for input in &frame.inputs {
             inputs[input.player as usize] = Some(input.inputs);
         }
-        let before = self.snapshot.clone();
-        let result = self.step(&frame.commands, &inputs).and_then(|_| {
-            ensure!(
-                self.snapshot
-                    .roster
-                    .iter()
-                    .map(|p| p.id)
-                    .eq(frame.inputs.iter().map(|i| i.player)),
-                "frame input roster mismatch at tick {}",
-                frame.tick
-            );
-            ensure!(
-                self.snapshot.hash == frame.hash,
-                "state hash mismatch at tick {}",
-                frame.tick
-            );
-            Ok(())
-        });
-        if result.is_err() {
-            *self = Self::restore(before)?;
-        }
-        result
+        self.step(&frame.commands, &inputs)?;
+        ensure!(
+            self.snapshot
+                .roster
+                .iter()
+                .map(|p| p.id)
+                .eq(frame.inputs.iter().map(|i| i.player)),
+            "frame input roster mismatch at tick {}",
+            frame.tick
+        );
+        ensure!(
+            self.snapshot.hash == frame.hash,
+            "state hash mismatch at tick {}",
+            frame.tick
+        );
+        Ok(())
     }
 }
 
