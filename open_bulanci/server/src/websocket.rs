@@ -84,6 +84,7 @@ struct Peer {
     target: SocketAddr,
     detach: Option<Packet>,
     lease: Option<Token>,
+    pending_host: Option<Token>,
 }
 
 impl Peer {
@@ -96,11 +97,13 @@ impl Peer {
             target,
             detach: None,
             lease: None,
+            pending_host: None,
         })
     }
 
     fn forward(&mut self, mut packet: Packet) -> io::Result<()> {
         match &mut packet {
+            Packet::Create { key, .. } => self.pending_host = Some(*key),
             Packet::Find {
                 key, relay_only, ..
             } => {
@@ -141,8 +144,11 @@ impl Peer {
                 message: GameMessage::Leave,
                 ..
             } => self.detach = None,
-            Packet::Unregister { key } if self.lease == Some(*key) => {
+            Packet::Unregister { key }
+                if self.lease == Some(*key) || self.pending_host == Some(*key) =>
+            {
                 self.lease = None;
+                self.pending_host = None;
                 self.detach = None;
             }
             _ => {}
@@ -167,9 +173,11 @@ impl Peer {
             let Some((n, _)) = receive(&self.socket, &mut bytes)? else {
                 break;
             };
-            if self.detach.is_none() && self.lease.is_some() {
+            if self.detach.is_none() && (self.lease.is_some() || self.pending_host.is_some()) {
                 if let Some(Packet::Offer { key, ticket, .. }) = Packet::decode(&bytes[..n]) {
-                    if self.lease == Some(key) {
+                    if self.lease == Some(key) || self.pending_host == Some(key) {
+                        self.lease = Some(key);
+                        self.pending_host = None;
                         self.track_relay(ticket, 0);
                     }
                 }
@@ -289,6 +297,75 @@ mod tests {
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
+    }
+
+    #[test]
+    fn interrupted_host_upload_resumes_but_a_partial_room_offer_uses_reconnect_grace() {
+        use crate::Broker;
+        use bulanci_core::levels::{LevelSource, STOCK_LEVELS};
+        use bulanci_core::lockstep::MatchConfig;
+        use bulanci_core::transport::{HostedGame, RECONNECT_GRACE};
+
+        let mut broker = Broker::bind((Ipv4Addr::LOCALHOST, 0).into()).unwrap();
+        let addr = broker.local_addr().unwrap();
+        let source = LevelSource::stock(STOCK_LEVELS[0]).unwrap();
+        let game = HostedGame {
+            config: MatchConfig::for_source(&source).unwrap(),
+            source,
+            interactive: true,
+        };
+        let data = game.encode().unwrap();
+        let create = Packet::Create {
+            room: "browser".into(),
+            key: random_token().unwrap(),
+            chunks: data.len().div_ceil(CHUNK_BYTES) as u16,
+        };
+        let mut first = Peer::connect(addr).unwrap();
+        first.forward(create.clone()).unwrap();
+        broker.poll().unwrap();
+        let transfer = *broker.uploads.keys().next().unwrap();
+        drop(first);
+        broker.poll().unwrap();
+        assert!(broker.uploads.contains_key(&transfer));
+
+        let mut peer = Peer::connect(addr).unwrap();
+        peer.forward(create).unwrap();
+        broker.poll().unwrap();
+        let mut bytes = [0; DATAGRAM_LIMIT + 1];
+        let (n, _) = receive(&peer.socket, &mut bytes).unwrap().unwrap();
+        assert!(matches!(
+            Packet::decode(&bytes[..n]),
+            Some(Packet::UploadRequest { transfer: resumed, first: 0, .. }) if resumed == transfer
+        ));
+        for (index, chunk) in data.chunks(CHUNK_BYTES).enumerate() {
+            peer.forward(Packet::Upload {
+                transfer,
+                index: index as u16,
+                data: chunk.to_vec(),
+            })
+            .unwrap();
+        }
+        broker.poll().unwrap();
+        assert_eq!(broker.hosted_count(), 1);
+        let mut ws = WebSocket::from_raw_socket(
+            SlowReader {
+                capacity: 8,
+                bytes: Vec::new(),
+            },
+            Role::Server,
+            None,
+        );
+        peer.deliver(&mut ws).unwrap();
+        assert_eq!(ws.get_ref().bytes.len(), 8);
+        drop(peer);
+        broker.poll().unwrap();
+        let guest = broker.rooms["browser"].guests.values().next().unwrap();
+        assert!(guest.detached);
+        let deadline = guest.last_seen + RECONNECT_GRACE;
+        broker.expire(deadline);
+        broker.poll_hosted(deadline);
+        assert_eq!(broker.hosted_count(), 0);
+        assert!(broker.routes.is_empty());
     }
 
     #[test]
