@@ -54,7 +54,9 @@ impl Controls {
     }
 
     fn clear(&mut self) {
-        self.buttons.fill(CommandButtons::default());
+        for buttons in &mut self.buttons {
+            buttons.cancel();
+        }
     }
 
     fn begin<'a>(&mut self, input: Option<&'a Input>, blocked: bool) -> &'a [ButtonChange] {
@@ -1805,6 +1807,45 @@ mod tests {
             assert_eq!(run(frames)?, expected, "{hz} Hz");
         }
         assert_eq!(run(vec![9, 139, 152, 167, 200])?, expected);
+        assert_eq!(
+            run(vec![
+                9, 17, 50, 54, 60, 67, 100, 107, 114, 150, 157, 166, 200
+            ])?,
+            expected
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn capped_catch_up_keeps_the_fractional_input_deadline() -> Result<()> {
+        let setup = two_players();
+        let source = LevelSource::stock(setup.level)?;
+        let mut game = Session::local(&setup, config(&setup, &source, 57, false)?, source)?;
+        let mut input = Input::default();
+        input.command_time = Duration::from_millis(1);
+        game.update(input.command_time, Some(&input), None, false, |_| {})?;
+        input.command_time = Duration::from_secs(1);
+        input.key(KeyCode::KeyA, true);
+        input.key(KeyCode::KeyA, false);
+        input.command_time += Duration::from_nanos(1);
+        input.key(KeyCode::Numpad1, true);
+        input.key(KeyCode::Numpad1, false);
+        input.command_time = Duration::from_millis(1001);
+        game.update(Duration::from_secs(1), Some(&input), None, false, |_| {})?;
+        input.reset();
+        input.command_time = Duration::from_millis(1017);
+        game.update(Duration::from_millis(16), Some(&input), None, false, |_| {})?;
+        let replay = game.take_recording().unwrap();
+        let caught_up = (LONG_FRAME.as_nanos() * TICK_RATE as u128 / SECOND as u128) as usize;
+        assert_eq!(replay.frames.len(), caught_up + 2);
+        for (tick, frame) in replay.frames.iter().enumerate().skip(1) {
+            assert_eq!(frame.controls(0).unwrap().shoot, tick == caught_up);
+            assert_eq!(
+                frame.controls(1).unwrap().next_weapon,
+                tick == caught_up + 1
+            );
+        }
+        assert_eq!(replay.verify()?.hash, game.confirmed().1);
         Ok(())
     }
 
@@ -1851,6 +1892,48 @@ mod tests {
             assert_eq!(frame.controls(1).unwrap().next_weapon, held);
         }
         assert_eq!(replay.verify()?.hash, game.confirmed().1);
+        Ok(())
+    }
+
+    #[test]
+    fn fresh_press_on_resume_rearms_the_last_playing_command() -> Result<()> {
+        use crate::gfx::Rect;
+        use winit::event::WindowEvent;
+
+        for pause in [false, true] {
+            let setup = two_players();
+            let source = LevelSource::stock(setup.level)?;
+            let mut game = Session::local(&setup, config(&setup, &source, 57, false)?, source)?;
+            let mut input = Input::default();
+            let tick = Duration::from_millis(17);
+            input.key(KeyCode::KeyA, true);
+            input.key(KeyCode::Numpad1, true);
+            game.update(tick, Some(&input), None, false, |_| {})?;
+            input.reset();
+            if pause {
+                game.pause(None, true)?;
+                input.key(KeyCode::KeyA, false);
+                input.key(KeyCode::Numpad1, false);
+                game.update(tick, Some(&input), None, true, |_| {})?;
+                input.reset();
+                game.pause(None, false)?;
+            } else {
+                input.handle(&WindowEvent::Focused(false), Rect::default());
+                input.handle(&WindowEvent::Focused(true), Rect::default());
+            }
+            for key in [KeyCode::KeyA, KeyCode::Numpad1] {
+                input.key(key, true);
+                input.key(key, false);
+            }
+            game.update(tick * 3, Some(&input), None, false, |_| {})?;
+            let replay = game.take_recording().unwrap();
+            let resumed = &replay.frames[replay.frames.len() - 3..];
+            for (frame, held) in resumed.iter().zip([false, true, false]) {
+                assert_eq!(frame.controls(0).unwrap().shoot, held);
+                assert_eq!(frame.controls(1).unwrap().next_weapon, held);
+            }
+            assert_eq!(replay.verify()?.hash, game.confirmed().1);
+        }
         Ok(())
     }
 

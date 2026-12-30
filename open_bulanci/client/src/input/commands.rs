@@ -85,9 +85,18 @@ pub(crate) struct CommandButtons([Button; 6]);
 impl CommandButtons {
     const DIRECTIONS: usize = 4;
 
+    pub fn cancel(&mut self) {
+        for button in &mut self.0 {
+            *button = Button {
+                submitted: button.submitted,
+                ..Button::default()
+            };
+        }
+    }
+
     pub fn begin(&mut self, input: &Input, keys: &[KeyCode; 6], touch: bool, blocked: bool) {
         if blocked || input.focus_lost {
-            *self = Self::default();
+            self.cancel();
         }
         let initial = |source, current| {
             if blocked {
