@@ -165,6 +165,7 @@ impl ListView {
     }
 }
 
+pub(super) const NAME_WIDTH: i32 = 100;
 pub(super) const SCROLL_WIDTH: i32 = 13;
 const LEVEL_PITCH: i32 = 15;
 const LEVEL_HEIGHT: i32 = 164;
@@ -297,6 +298,7 @@ impl Menus {
                 controls.push(C::button(Save, x + 55, y + 90, "Ok"));
                 controls.push(C::button(Back, x + 155, y + 90, "Zrušit"));
             }
+            Page::InvalidName(_) => controls.push(C::button(Back, 359, 298, "Ok")),
             Page::Message | Page::Help => controls.push(C::button(
                 Back,
                 359,
@@ -345,7 +347,13 @@ impl Menus {
         for i in 0..lobby.local {
             let x = 261 + 130 * i as i32;
             controls.push(C::new(Target::Color(i), x, 60, 83, 31));
-            controls.push(C::new(Target::Field(Field::Name(i)), x - 9, 188, 100, 23));
+            controls.push(C::new(
+                Target::Field(Field::Name(i)),
+                x - 9,
+                188,
+                NAME_WIDTH,
+                23,
+            ));
             controls.push(C::button(Target::Controls(i), x, 220, "Ovládání"));
         }
         if !lobby.join && lobby.total > 1 {

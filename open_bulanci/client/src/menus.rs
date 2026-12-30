@@ -19,7 +19,7 @@ use crate::gfx::Texture;
 use crate::input::Input;
 use layout::{Control, Field, Target};
 pub use model::{LanGame, LocalPlayer, MatchSetup, MenuAction, Mode, Network, ScoreRow, Settings};
-use model::{Lobby, RuleEditor};
+use model::{LineEdit, Lobby, PlayerEntry, RuleEditor};
 pub use movie::{MovieAudio, MovieEvent};
 use portraits::ColorSet;
 pub(crate) use render::draw_poem_line;
@@ -28,6 +28,7 @@ use scroll::Bar;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
     Lobby(Lobby),
+    InvalidName(usize),
     Keys(usize),
     Rules,
     Settings,
@@ -91,7 +92,9 @@ pub struct Menus {
     last_tick: Option<u64>,
     capture: Option<usize>,
     editing: Option<Field>,
-    select_all: bool,
+    entry: LineEdit,
+    entries: Vec<PlayerEntry>,
+    advances: std::cell::OnceCell<[i32; 256]>,
     rules: RuleEditor,
     message: String,
     art: render::Art,
@@ -154,7 +157,9 @@ impl Menus {
             last_tick: None,
             capture: None,
             editing: None,
-            select_all: false,
+            entry: LineEdit::default(),
+            entries: Vec::new(),
+            advances: std::cell::OnceCell::new(),
             message: String::new(),
             art: render::Art::new(),
         }
@@ -199,6 +204,21 @@ impl Menus {
         self.push(page);
         self.search.clear();
         self.filter_levels();
+        true
+    }
+
+    pub(crate) fn open_at(&mut self, route: &str, mouse: (f32, f32)) -> bool {
+        if !self.open(route) {
+            return false;
+        }
+        if let Some(page) = self.page() {
+            self.cursor = (mouse.0.floor() as i32, mouse.1.floor() as i32);
+            self.hovered = self
+                .controls(page)
+                .into_iter()
+                .find(|c| self.enabled(c.target) && c.contains(self.cursor))
+                .map(|c| (page, c.target));
+        }
         true
     }
 
@@ -360,7 +380,15 @@ impl Menus {
     fn push(&mut self, page: Page) {
         if self.pages.is_empty() {
             match page {
-                Page::Lobby(lobby) => self.portraits.lobby(lobby.local),
+                Page::Lobby(lobby) => {
+                    self.portraits.lobby(lobby.local);
+                    self.entries = self
+                        .settings
+                        .players(lobby.local)
+                        .iter()
+                        .map(PlayerEntry::from)
+                        .collect();
+                }
                 Page::Scores => self.portraits.scores(&self.scores, self.new_record),
                 _ => self.portraits.clear(),
             }
@@ -377,6 +405,7 @@ impl Menus {
         self.focus = match page {
             Page::Settings | Page::Keys(_) => Some(Target::Save),
             Page::Rules => Some(Target::Rule(self.rules.mode)),
+            Page::InvalidName(_) => Some(Target::Back),
             Page::Lobby(_) => Some(Target::Color(0)),
             _ => None,
         };
@@ -420,6 +449,9 @@ impl Menus {
             }
         }
         self.pop();
+        if let Page::InvalidName(slot) = page {
+            self.focus_field(Field::Name(slot), self.last_tick.unwrap_or(0));
+        }
         if page == Page::Settings && std::mem::take(&mut self.paused_for_settings) {
             return Some(MenuAction::NetworkPause(false));
         }
@@ -513,50 +545,63 @@ impl Menus {
         self.message.clear();
     }
 
-    fn field_mut(&mut self, field: Field) -> &mut String {
+    fn field(&self, field: Field) -> &str {
         match field {
-            Field::Name(slot) => {
-                let count = self.lobby().unwrap().local;
-                &mut self.settings.players_mut(count)[slot].name
-            }
+            Field::Name(slot) => &self.entries[slot].name,
+            Field::Address => &self.settings.lan_address,
+            Field::Broker => &self.settings.broker,
+            Field::Room => &self.settings.room,
+            Field::Search => &self.search,
+        }
+    }
+
+    fn focus_field(&mut self, field: Field, now_ms: u64) {
+        self.focus = Some(Target::Field(field));
+        self.editing = Some(field);
+        self.entry.focus(
+            self.field(field).len(),
+            now_ms,
+            !matches!(field, Field::Name(_)),
+        );
+    }
+
+    fn edit(&mut self, field: Field, input: &Input, now_ms: u64) {
+        use KeyCode::*;
+        let browser = self.lobby().is_some_and(|lobby| lobby.browser);
+        let text = match field {
+            Field::Name(slot) => &mut self.entries[slot].name,
             Field::Address => &mut self.settings.lan_address,
             Field::Broker => &mut self.settings.broker,
             Field::Room => &mut self.settings.room,
             Field::Search => &mut self.search,
-        }
-    }
-
-    fn edit(&mut self, field: Field, input: &Input) {
-        use KeyCode::*;
-        if input.just_pressed(KeyA) && (input.down(ControlLeft) || input.down(ControlRight)) {
-            self.select_all = true;
-            return;
-        }
-        let browser = self.lobby().is_some_and(|lobby| lobby.browser);
-        let max_len = field.max_len();
-        let mut selected = self.select_all;
-        let text = self.field_mut(field);
-        if input.just_pressed(Backspace) || input.just_pressed(Delete) {
-            if selected || input.just_pressed(Delete) {
-                text.clear();
-            } else {
-                text.pop();
-            }
-            selected = false;
-        }
-        for ch in input.text.chars().filter(|ch| field.accepts(*ch, browser)) {
-            if selected {
-                text.clear();
-                selected = false;
-            }
-            if text.chars().count() < max_len
-                && (!matches!(field, Field::Name(_))
-                    || text.len() + ch.len_utf8() <= bulanci_core::transport::MAX_NAME)
-            {
-                text.push(ch);
-            }
-        }
-        self.select_all = selected;
+        };
+        self.entry.edit(
+            text,
+            input,
+            now_ms,
+            |ch| field.accepts(ch, browser),
+            |proposed| {
+                if proposed.chars().count() > field.max_len() {
+                    return false;
+                }
+                if matches!(field, Field::Name(_)) {
+                    if proposed.len() > bulanci_core::transport::MAX_NAME {
+                        return false;
+                    }
+                    if let Some(advances) = self.advances.get() {
+                        let width: i32 = proposed
+                            .chars()
+                            .map(|ch| {
+                                advances[crate::font::utf32_to_cp1250(ch as u32) as usize] + 1
+                            })
+                            .sum::<i32>()
+                            - 1;
+                        return width + 15 <= layout::NAME_WIDTH;
+                    }
+                }
+                true
+            },
+        );
         if field == Field::Search
             && (!input.text.is_empty()
                 || input.just_pressed(Backspace)
@@ -572,13 +617,21 @@ impl Menus {
             self.message = "Není dostupný žádný level.".into();
             return None;
         }
-        let setup = match lobby.setup(&self.settings) {
+        if let Some((slot, message)) = PlayerEntry::invalid(&self.entries) {
+            self.push(Page::InvalidName(slot));
+            self.message = message;
+            return None;
+        }
+        let setup = match lobby.setup(&self.settings, &self.entries) {
             Ok(setup) => setup,
             Err(error) => {
                 self.message = error;
                 return None;
             }
         };
+        self.settings
+            .players_mut(lobby.local)
+            .clone_from_slice(&setup.players);
         self.message.clear();
         Some(if setup.network == Network::Local {
             MenuAction::StartLocal(setup)
@@ -608,10 +661,7 @@ impl Menus {
             }
             Target::Controls(slot) => self.push(Page::Keys(slot)),
             Target::Key(action) => self.capture = Some(action),
-            Target::Field(field) => {
-                self.editing = Some(field);
-                self.select_all = true;
-            }
+            Target::Field(field) => self.focus_field(field, self.last_tick.unwrap_or(0)),
             Target::Rules => self.push(Page::Rules),
             Target::Rule(mode) => self.rules.mode = mode,
             Target::Limit
@@ -686,17 +736,23 @@ impl Menus {
             self.rules.focus(now_ms);
         }
         self.focus = Some(target);
-        self.editing = match target {
-            Target::Field(field) => Some(field),
-            _ => None,
-        };
-        self.select_all = true;
+        self.editing = None;
+        if let Target::Field(field) = target {
+            self.focus_field(field, now_ms);
+        }
     }
 
     fn pointer(&mut self, input: &Input, controls: &[Control], now_ms: u64) -> Option<MenuAction> {
         let hit = controls.iter().find(|c| c.contains(self.cursor));
         if input.left_pressed {
             self.press = hit.map(|c| c.target);
+            if let Some(Target::Field(field)) = self.press {
+                if self.editing != Some(field) {
+                    self.focus_field(field, now_ms);
+                }
+                self.press = None;
+                return None;
+            }
             if self.page() == Some(Page::Rules) {
                 if self.press.is_none() {
                     return None;
@@ -711,8 +767,7 @@ impl Menus {
             match self.press {
                 Some(Target::Color(slot)) => {
                     let color = ColorSet::select(hit?, self.cursor);
-                    let count = self.lobby()?.local;
-                    self.settings.players_mut(count)[slot].color = color;
+                    self.entries[slot].color = color;
                     self.press = None;
                 }
                 Some(Target::Limit) => self.press = None,
@@ -764,6 +819,9 @@ impl Menus {
         }
         if key(Escape) || (page == Page::Pause && key(Pause)) {
             if let Some(field) = self.editing.take() {
+                if matches!(field, Field::Name(_)) {
+                    return self.back();
+                }
                 if field == Field::Search {
                     self.search.clear();
                     self.filter_levels();
@@ -809,6 +867,9 @@ impl Menus {
             return self.activate(Target::Field(Field::Search));
         }
         if key(Tab) {
+            if matches!(page, Page::Lobby(_)) {
+                controls.retain(|c| !matches!(c.target, Target::Help | Target::Replay));
+            }
             controls.retain(|c| !matches!(c.target, Target::Rule(mode) if mode != self.rules.mode));
             let reverse = input.down(ShiftLeft) || input.down(ShiftRight);
             self.cycle_focus(&controls, if reverse { -1 } else { 1 }, event_ms);
@@ -825,12 +886,18 @@ impl Menus {
             };
         }
         if let Some(field) = self.editing {
-            self.edit(field, input);
+            self.edit(field, input, event_ms);
+            if enter && matches!(field, Field::Name(_)) {
+                return self.start();
+            }
             if enter {
                 self.editing = None;
                 self.focus = None;
             }
             return None;
+        }
+        if key(KeyR) && self.replay && matches!(page, Page::Lobby(_)) {
+            return self.activate(Target::Replay);
         }
         if key(F1) && matches!(page, Page::Lobby(_) | Page::Pause) {
             self.push(Page::Help);

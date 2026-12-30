@@ -337,6 +337,50 @@ fn splash_and_main_menu_controls() -> Result<()> {
 
 #[test]
 #[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn player_names_use_their_own_centered_caret_and_bitmap_width() -> Result<()> {
+    use KeyCode::*;
+    let mut client = Client::new(true)?;
+    client.frame(0)?;
+    client.click(304, 529)?;
+    client.click(297, 201)?;
+    client.input.mouse = (226., 118.);
+    client.frame(600)?;
+    let insert = client.capture("name-insert")?;
+    client.frame(420)?;
+    let hidden = client.capture("name-blink")?;
+    client.key(ArrowLeft)?;
+    client.key(Insert)?;
+    let overwrite = client.capture("name-overwrite")?;
+    for y in 188..211 {
+        for x in 252..352 {
+            assert_eq!(
+                insert[(x, y)] != hidden[(x, y)],
+                (313..318).contains(&x) && (205..207).contains(&y),
+                "name insertion caret at ({x}, {y})"
+            );
+            assert_eq!(
+                overwrite[(x, y)] != hidden[(x, y)],
+                (307..314).contains(&x) && (192..207).contains(&y),
+                "name overwrite caret at ({x}, {y})"
+            );
+        }
+    }
+    client.click(419, 199)?;
+    client.input.text = "ABCDEFGHIJ".into();
+    client.input.mouse = (226., 118.);
+    client.frame(32)?;
+    let full = client.capture("name-full")?;
+    client.input.text = "KLMN".into();
+    client.frame(16)?;
+    let overflow = client.capture("name-overflow")?;
+    assert_eq!(client.app.menus.entries[1].name, "UzlíkABCDEFGHIJ");
+    let field = |frame: &RgbaImage| frame.view(382, 188, 100, 23).to_image();
+    assert!(field(&full) == field(&overflow));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
 fn numeric_limit_renders_insertion_and_overwrite_carets() -> Result<()> {
     use KeyCode::*;
     let mut client = Client::new(true)?;

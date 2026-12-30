@@ -378,89 +378,65 @@ impl Menus {
         match target {
             Target::Back if self.showing_history() => {}
             Target::Chat => self.draw_chat(p, (x, y), active),
-            Target::Limit => {
-                let opacity = if focused { 144 } else { 133 };
+            Target::Limit | Target::Field(_) => {
+                let (value, editor, edit, center) = match target {
+                    Target::Field(field) => (
+                        self.field(field),
+                        &self.entry,
+                        active && self.editing == Some(field),
+                        matches!(field, Field::Name(_)),
+                    ),
+                    _ => (self.rules.text(), &self.rules.entry, focused, false),
+                };
+                let opacity = if edit { 144 } else { 133 };
                 p.bezel(x, y, w, h, opacity, true);
-                if focused && self.rules.selected {
+                if edit && editor.selected {
                     p.canvas
                         .draw_rectangle(x + 3, y + 3, w - 6, h - 6, SELECTED);
                 }
                 let face = p.fonts.pick(14);
                 let top = y + (h - face.line_height as i32) / 2;
-                let text = self.rules.text();
-                let left = x + 5;
-                face.draw_cell_top(
-                    p.canvas,
-                    text,
-                    left as f32,
-                    top as f32,
-                    Color {
-                        a: opacity,
-                        ..GLYPH
-                    },
-                    1,
-                );
-                if focused {
-                    if let Some((cursor, overwrite)) = self.rules.caret(now_ms) {
-                        let position = left + face.measure(&text[..cursor], 1) as i32;
-                        let next = text.get(cursor..cursor + 1).unwrap_or(" ");
-                        let width = face.measure(next, 0) as i32 + 2;
-                        let bottom = top + face.line_height as i32 + 1;
-                        let start = if overwrite { top - 1 } else { bottom - 2 };
-                        p.canvas.draw_rectangle(
-                            position - 1,
-                            start,
-                            width,
-                            bottom - start,
-                            Color { a: 160, ..GLYPH },
-                        );
-                    }
-                }
-            }
-            Target::Field(field) => {
-                let edit = active && self.editing == Some(field);
-                let value = match field {
-                    Field::Address => &self.settings.lan_address,
-                    Field::Broker => &self.settings.broker,
-                    Field::Room => &self.settings.room,
-                    Field::Search => &self.search,
-                    Field::Name(slot) => {
-                        &self.settings.players(self.lobby().unwrap().local)[slot].name
-                    }
-                };
-                let opacity = if edit { 144 } else { 133 };
-                p.bezel(x, y, w, h, opacity, true);
-                if edit && self.select_all {
-                    p.canvas
-                        .draw_rectangle(x + 3, y + 3, w - 6, h - 6, SELECTED);
-                }
-                let text = p.fit(value, 14, w - 12, edit);
-                let width = (p.fonts.pick(14).measure(text, 1) as i32 - 1).max(0);
-                let tx = if matches!(field, Field::Name(_)) {
-                    x + (w - width) / 2
+                let spacing = 1;
+                let available = w - 12;
+                let offset = if edit && !editor.selected {
+                    let before = &value[..editor.cursor];
+                    before.len() - p.fit(before, 14, available, true).len()
                 } else {
-                    x + 5
+                    0
                 };
-                if field == Field::Search && value.is_empty() && !edit {
-                    p.label(tx, y + (h - 13) / 2, "Hledat...", 14, DIM);
+                let text = p.fit(&value[offset..], 14, available, false);
+                let width = (face.measure(text, spacing) as i32 - spacing).max(0);
+                let left = if center { x + (w - width) / 2 } else { x + 5 };
+                if target == Target::Field(Field::Search) && value.is_empty() && !edit {
+                    p.label(left, top, "Hledat...", 14, DIM);
                 } else {
-                    let face = p.fonts.pick(14);
-                    let top = y + (h - face.line_height as i32) / 2;
                     face.draw_cell_top(
                         p.canvas,
                         text,
-                        tx as f32,
+                        left as f32,
                         top as f32,
                         Color {
                             a: opacity,
                             ..GLYPH
                         },
-                        1,
+                        spacing,
                     );
                 }
-                if edit && p.now % 1000 < 520 {
-                    p.canvas
-                        .draw_rectangle(tx + width + 1, y + 4, 1, h - 8, LIGHT);
+                if edit {
+                    if let Some((cursor, overwrite)) = editor.caret(now_ms) {
+                        let position = left + face.measure(&value[offset..cursor], spacing) as i32;
+                        let next = value[cursor..].chars().next().unwrap_or(' ');
+                        let width = face.measure(next.encode_utf8(&mut [0; 4]), 0) as i32 + 2;
+                        let bottom = top + face.line_height as i32 + 1;
+                        let start = if overwrite { top - 1 } else { bottom - 2 };
+                        p.canvas.draw_rectangle(
+                            position - 1,
+                            start,
+                            width.min(x + w - position - 2),
+                            bottom - start,
+                            Color { a: 160, ..GLYPH },
+                        );
+                    }
                 }
             }
             Target::Key(action) => {
@@ -502,7 +478,7 @@ impl Menus {
                 );
             }
             Target::Color(slot) => {
-                let player = &self.settings.players(self.lobby().unwrap().local)[slot];
+                let player = &self.entries[slot];
                 let opacity = if focused { 144 } else { 133 };
                 if !p.resource(0x10013, x + 1, y + 1, opacity) {
                     for i in 0..ColorSet::COUNT {
@@ -641,7 +617,7 @@ impl Menus {
     }
 
     fn paint_lobby(&self, p: &mut Painter, lobby: Lobby) {
-        for (i, player) in self.settings.players(lobby.local).iter().enumerate() {
+        for (i, player) in self.entries.iter().enumerate() {
             let x = 264 + i as i32 * 130;
             p.resource(0x1001b, x, 103, 128);
             p.actor(x + 10, 118, i, player.color);
@@ -699,9 +675,7 @@ impl Menus {
                     );
                 }
                 let stock = bulanci_core::levels::STOCK_LEVELS.contains(&level.key);
-                if lobby.network != Network::Internet
-                    && (large_catalog || !stock || self.focus == Some(Target::Levels))
-                {
+                if lobby.network != Network::Internet && (large_catalog || !stock) {
                     let preview = if stock {
                         let id = self.previews[index]
                             .get_or_init(|| bulanci_core::levels::preface(level.key).ok());
@@ -910,6 +884,7 @@ impl Menus {
         retail: Option<&RetailAssets>,
         now_ms: u64,
     ) {
+        self.advances.get_or_init(|| fonts.pick(14).advances());
         let start = self.animation_start.get().unwrap_or(now_ms);
         self.animation_start.set(Some(start));
         let mut p = Painter {
@@ -1034,6 +1009,20 @@ impl Menus {
                 let font = p.fonts.pick(16);
                 font.draw_cell_top(p.canvas, "Typ hry:", 355., 216., STATIC_TEXT, 2);
                 font.draw_cell_top(p.canvas, label, 355., 314., STATIC_TEXT, 1);
+            }
+            Page::InvalidName(_) => {
+                let font = p.fonts.pick(16);
+                let width = font.measure(&self.message, 2) as i32 - 2 + 60;
+                let x = (800 - width) / 2;
+                p.bezel(x, 262, width, 76, 191, true);
+                font.draw_cell_top(
+                    p.canvas,
+                    &self.message,
+                    (x + 30) as f32,
+                    272.,
+                    STATIC_TEXT,
+                    2,
+                );
             }
             Page::Message => {
                 p.dialog(408, 164, "Zpráva");

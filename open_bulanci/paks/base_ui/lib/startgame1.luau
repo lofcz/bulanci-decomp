@@ -28,7 +28,6 @@ local DLG_NORMAL = "menu/widgets/dialog_button/btn_dialog_normal"
 local DLG_HOVER = "menu/widgets/dialog_button/btn_dialog_hover"
 local DLG_PRESSED = "menu/widgets/dialog_button/btn_dialog_pressed"
 
--- Canonical items in fixed order; `g` = group (0..3), `v` = value index.
 local ITEMS = {
   { g = 0, v = 0, label = "Vytvořit" },
   { g = 0, v = 1, label = "Připojit se" },
@@ -46,17 +45,15 @@ local ITEMS = {
 function M.attach(opts)
   opts = opts or {}
 
-  -- ---- form state (defaults match ClientApp::new). ----
-  local sm = 0           -- server mode: 0 host, 1 join
-  local tp = 3           -- total players
-  local lp = 3           -- local players
+  local sm = 0
+  local tp = 3
+  local lp = 3
   local ct = 0
-  local active = 1       -- canonical item index of the focused row
+  local active = 1
   local focused_group = 0
   local focused_button
   local keyboard = false
 
-  -- ---- bottom-right background art (anchored to the window corner). ----
   local bg = b.node("sg1_bg")
   local bw, bh = b.image_size("menu/backgrounds/bg_start")
   b.set_pos(bg, 800 - (bw or 0), 600 - (bh or 0))
@@ -76,7 +73,6 @@ function M.attach(opts)
     return rows, visible
   end
 
-  -- ---- persistent nodes (declared in the scene doc, toggled per frame). ----
   local header_nodes = {}
   for g = 0, 3 do
     header_nodes[g] = b.node("sg1_h" .. g)
@@ -108,7 +104,6 @@ function M.attach(opts)
     b.set_scale(row.reg, widths[item.g] / 185, (RADIO_SIZE + gap) / 17)
   end
 
-  -- continue button.
   local cont_sprite = b.node("sg1_cont")
   local cont_lbl = b.node("sg1_cont_lbl")
   local cont_reg = b.node("sg1_cont_rg")
@@ -150,7 +145,6 @@ function M.attach(opts)
     end
   end
 
-  -- ---- activation (port of activate_sg1_item_kind). ----
   local function activate(item)
     local g, v = item.g, item.v
     if g == 0 then
@@ -182,14 +176,21 @@ function M.attach(opts)
     b.set_tint(label, focus and C_PRIMARY or C_UNFOCUSED)
   end
 
+  local function reset()
+    active = sm + 1
+    focused_group = 0
+    focused_button = nil
+    keyboard = false
+  end
+
   local function kick_off()
     local role = sm == 0 and "create" or "join"
     local network = ct == 0 and "lan" or "internet"
     b.audio.play("menu/sfx/sfx_radio_click")
+    reset()
     opts.open("setup/" .. role .. "/" .. tp .. "/" .. lp .. "/" .. network)
   end
 
-  -- ---- mouse handlers (engine edge events). ----
   for i, item in ipairs(ITEMS) do
     local rec = row_nodes[i]
     b.on_input(rec.reg, "press", function()
@@ -221,7 +222,6 @@ function M.attach(opts)
     kick_off()
   end)
 
-  -- ---- per-frame: keyboard, then visual refresh. ----
   b.subscribe("update", function()
     if not b.state.active(opts.state) or b.state.active("reading_history") then return end
     local rows = layout()
@@ -237,7 +237,6 @@ function M.attach(opts)
     end
     ensure(rows)
 
-    -- recompute after any state change, then lay out the fixed nodes.
     local headers
     rows, headers = layout()
     for g = 0, 3 do
@@ -268,21 +267,13 @@ function M.attach(opts)
       end
     end
 
-    -- continue button.
     local cy = WINDOW_Y + CONT_Y
     b.set_pos(cont_sprite, WINDOW_X + 20, cy)
     b.set_pos(cont_reg, WINDOW_X + 20, cy)
     refresh_button(cont_sprite, cont_lbl, cont_reg, WINDOW_X + 20, cy, "Dále")
   end)
 
-  return {
-    reset = function()
-      active = 1
-      focused_group = 0
-      focused_button = nil
-      keyboard = false
-    end,
-  }
+  return { reset = reset }
 end
 
 return M

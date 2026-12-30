@@ -619,7 +619,7 @@ impl ClientApp {
             }
             HostCommand::Exit => self.begin_retail_exit(),
             HostCommand::PushScene(name) => {
-                if !self.menus.open(&name) {
+                if !self.menus.open_at(&name, self.mouse_logical) {
                     self.push_overlay(&name);
                 }
             }

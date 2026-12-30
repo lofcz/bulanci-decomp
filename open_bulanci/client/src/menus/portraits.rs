@@ -154,14 +154,14 @@ mod tests {
 
         let mut menu = setup();
         assert!(menu.open("setup/create/2/2/lan"));
-        menu.settings.players_mut(2)[0].color = 4;
+        menu.entries[0].color = 4;
         let focus = menu.focus;
         let level = menu.settings.level;
         for key in [ArrowRight, ArrowLeft, Space, ArrowDown, ArrowUp] {
             let mut input = Input::default();
             input.key(key, true);
             assert!(menu.update(&input).is_none());
-            assert_eq!(menu.settings.players(2)[0].color, 4);
+            assert_eq!(menu.entries[0].color, 4);
             assert_eq!(menu.focus, focus);
             assert_eq!(menu.settings.level, level);
         }
@@ -205,18 +205,18 @@ mod tests {
     fn a_color_changes_on_press_and_stays_selected_when_dragging_away() {
         let mut menu = setup();
         assert!(menu.open("setup/create/2/2/lan"));
-        let second = menu.settings.players(2)[1].color;
+        let second = menu.entries[1].color;
         let mut input = Input::default();
         input.mouse = (331., 82.);
         input.button(true);
         menu.update(&input);
-        assert_eq!(menu.settings.players(2)[0].color, 7);
+        assert_eq!(menu.entries[0].color, 7);
         input.reset();
         input.mouse = (406., 68.);
         input.button(false);
         menu.update(&input);
-        assert_eq!(menu.settings.players(2)[0].color, 7);
-        assert_eq!(menu.settings.players(2)[1].color, second);
+        assert_eq!(menu.entries[0].color, 7);
+        assert_eq!(menu.entries[1].color, second);
     }
 
     #[test]

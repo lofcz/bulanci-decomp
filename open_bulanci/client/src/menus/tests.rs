@@ -231,7 +231,7 @@ fn default_keys_apply_to_only_the_selected_player() {
     assert_eq!(menu.settings.players(2)[1].keys[4], KeyCode::KeyZ);
 }
 
-fn set_limit(menu: &mut Menus, value: &str) {
+fn replace_text(menu: &mut Menus, value: &str) {
     let mut input = Input::default();
     input.key(KeyCode::ControlLeft, true);
     input.key(KeyCode::KeyA, true);
@@ -250,7 +250,7 @@ fn limit_input_accepts_digits_at_the_caret_and_keeps_focus_when_disabled() {
     input.button(true);
     menu.update_at(&input, 100);
     assert_eq!(menu.text_input_mode(), Some("numeric"));
-    assert_eq!(menu.rules.caret(100), Some((3, false)));
+    assert_eq!(menu.rules.entry.caret(100), Some((3, false)));
     input.reset();
     input.mouse = (225., 120.);
     input.button(false);
@@ -293,11 +293,11 @@ fn rules_keep_each_input_until_accepting_only_the_selected_mode() {
     click(&mut menu, 288, 270);
     let initial = menu.settings.limits;
     press(&mut menu, Tab);
-    set_limit(&mut menu, "22571");
+    replace_text(&mut menu, "22571");
     assert_eq!(menu.rules.text(), "2257");
     click(&mut menu, 383, 248);
     click(&mut menu, 584, 322);
-    set_limit(&mut menu, "4");
+    replace_text(&mut menu, "4");
     assert!(press(&mut menu, Enter).is_none());
     assert_eq!(menu.focus, Some(Target::Limit));
     click(&mut menu, 383, 265);
@@ -309,7 +309,7 @@ fn rules_keep_each_input_until_accepting_only_the_selected_mode() {
     assert_eq!(menu.rules.text(), "4");
     assert!(!menu.enabled(Target::Save));
     press(&mut menu, Tab);
-    set_limit(&mut menu, "1246");
+    replace_text(&mut menu, "1246");
     assert_eq!(menu.settings.mode, Mode::Time);
     assert_eq!(menu.settings.limits, initial);
     assert!(matches!(
@@ -329,11 +329,77 @@ fn rules_keep_each_input_until_accepting_only_the_selected_mode() {
 }
 
 #[test]
+fn player_edits_follow_the_caret_and_only_commit_when_the_lobby_starts() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("setup/create/2/2/lan");
+    let mut down = Input::default();
+    down.mouse = (297., 201.);
+    down.button(true);
+    menu.update_at(&down, 40);
+    assert_eq!(menu.text_input_mode(), Some("text"));
+    assert_eq!(menu.entry.caret(40), Some(("Bulík".len(), false)));
+    down.reset();
+    down.mouse = (226., 118.);
+    down.button(false);
+    menu.update_at(&down, 56);
+    press(&mut menu, ArrowLeft);
+    type_text(&mut menu, "á");
+    assert_eq!(menu.entries[0].name, "Bulíák");
+    press(&mut menu, Home);
+    press(&mut menu, Delete);
+    press(&mut menu, Insert);
+    type_text(&mut menu, "Ž");
+    assert_eq!(menu.entries[0].name, "Žlíák");
+    press(&mut menu, End);
+    press(&mut menu, Backspace);
+    press(&mut menu, ArrowLeft);
+    click(&mut menu, 300, 198);
+    type_text(&mut menu, "ø");
+    assert_eq!(menu.entries[0].name, "Žlíø");
+    click(&mut menu, 328, 82);
+    assert_eq!(menu.entries[0].color, 7);
+    click(&mut menu, 297, 201);
+    press(&mut menu, Escape);
+    assert!(!menu.active());
+    menu.open("setup/create/2/2/lan");
+    assert_eq!(menu.entries[0].name, "Bulík");
+    assert_eq!(menu.entries[0].color, 0);
+    press(&mut menu, Tab);
+    type_text(&mut menu, "!");
+    let Some(MenuAction::StartLocal(setup)) = press(&mut menu, Enter) else {
+        panic!()
+    };
+    assert_eq!(setup.players[0].name, "Bulík!");
+    assert_eq!(menu.settings.players(2)[0].name, "Bulík!");
+}
+
+#[test]
+fn duplicate_names_return_focus_to_the_first_matching_player() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("setup/create/3/3/lan");
+    click(&mut menu, 297, 198);
+    replace_text(&mut menu, "Uzlík");
+    assert!(click(&mut menu, 297, 528).is_none());
+    assert_eq!(menu.page(), Some(Page::InvalidName(0)));
+    assert_eq!(menu.text_input_mode(), None);
+    press(&mut menu, Enter);
+    assert_eq!(menu.focus, Some(Target::Field(Field::Name(0))));
+    type_text(&mut menu, " 2");
+    let Some(MenuAction::StartLocal(setup)) = press(&mut menu, Enter) else {
+        panic!()
+    };
+    assert_eq!(setup.players[0].name, "Uzlík 2");
+    assert_eq!(setup.players[1].name, "Uzlík");
+}
+
+#[test]
 fn shared_keyboard_setup_and_rule_changes_reach_start() {
     let mut menu = menus();
     assert!(menu.open("setup/create/2/2/lan"));
     click(&mut menu, 270, 191);
-    type_text(&mut menu, "Žezlík");
+    replace_text(&mut menu, "Žezlík");
     click(&mut menu, 328, 82);
     click(&mut menu, 290, 230);
     click(&mut menu, 420, 310);
@@ -350,12 +416,12 @@ fn shared_keyboard_setup_and_rule_changes_reach_start() {
     click(&mut menu, 288, 270);
     click(&mut menu, 383, 248);
     click(&mut menu, 584, 322);
-    set_limit(&mut menu, "4");
+    replace_text(&mut menu, "4");
     assert!(!menu.enabled(Target::Save));
     assert!(click(&mut menu, 426, 376).is_none());
     assert_eq!(menu.page(), Some(Page::Rules));
     click(&mut menu, 584, 322);
-    set_limit(&mut menu, "12");
+    replace_text(&mut menu, "12");
     click(&mut menu, 426, 376);
     click(&mut menu, 310, 329);
     let Some(MenuAction::StartLocal(setup)) = click(&mut menu, 310, 523) else {

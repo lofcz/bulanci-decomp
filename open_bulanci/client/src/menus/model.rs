@@ -12,6 +12,38 @@ pub struct LocalPlayer {
     pub keys: [KeyCode; 6],
 }
 
+pub(super) struct PlayerEntry {
+    pub name: String,
+    pub color: u8,
+}
+
+impl From<&LocalPlayer> for PlayerEntry {
+    fn from(player: &LocalPlayer) -> Self {
+        Self {
+            name: player.name.clone(),
+            color: player.color,
+        }
+    }
+}
+
+impl PlayerEntry {
+    pub fn invalid(players: &[Self]) -> Option<(usize, String)> {
+        for (i, player) in players.iter().enumerate() {
+            let name = player.name.trim();
+            if !valid_text(name, MAX_NAME) {
+                return Some((i, format!("Zadejte jméno hráče číslo {}.", i + 1)));
+            }
+            if players[i + 1..]
+                .iter()
+                .any(|other| other.name.trim() == name)
+            {
+                return Some((i, format!("Jméno \"{name}\" je již použito.")));
+            }
+        }
+        None
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mode {
     Kills,
@@ -39,10 +71,7 @@ impl Mode {
 pub(super) struct RuleEditor {
     pub mode: Mode,
     limits: [String; 3],
-    cursor: usize,
-    overwrite: bool,
-    pub selected: bool,
-    blink_start: u64,
+    pub entry: LineEdit,
 }
 
 impl RuleEditor {
@@ -50,10 +79,7 @@ impl RuleEditor {
         Self {
             mode: settings.mode,
             limits: settings.limits.map(|value| value.to_string()),
-            cursor: 0,
-            overwrite: false,
-            selected: false,
-            blink_start: 0,
+            entry: LineEdit::default(),
         }
     }
 
@@ -69,9 +95,34 @@ impl RuleEditor {
     }
 
     pub fn focus(&mut self, now_ms: u64) {
-        self.cursor = self.text().len();
+        self.entry.focus(self.text().len(), now_ms, false);
+    }
+
+    pub fn edit(&mut self, input: &Input, now_ms: u64) {
+        let digits = self.mode.range().end().ilog10() as usize + 1;
+        self.entry.edit(
+            &mut self.limits[self.mode as usize],
+            input,
+            now_ms,
+            |ch| ch.is_ascii_digit(),
+            |text| text.len() <= digits,
+        );
+    }
+}
+
+#[derive(Default)]
+pub(super) struct LineEdit {
+    pub cursor: usize,
+    overwrite: bool,
+    pub selected: bool,
+    blink_start: u64,
+}
+
+impl LineEdit {
+    pub fn focus(&mut self, end: usize, now_ms: u64, selected: bool) {
+        self.cursor = end;
         self.overwrite = false;
-        self.selected = false;
+        self.selected = selected;
         self.blink_start = now_ms;
     }
 
@@ -81,9 +132,15 @@ impl RuleEditor {
         (!self.selected && phase % 2 == 0).then_some((self.cursor, self.overwrite))
     }
 
-    pub fn edit(&mut self, input: &Input, now_ms: u64) {
+    pub fn edit(
+        &mut self,
+        text: &mut String,
+        input: &Input,
+        now_ms: u64,
+        accepts: impl Fn(char) -> bool,
+        fits: impl Fn(&str) -> bool,
+    ) {
         use KeyCode::*;
-        let text = &mut self.limits[self.mode as usize];
         if input.down(ControlLeft) || input.down(ControlRight) {
             if input.just_pressed(KeyA) {
                 self.selected = true;
@@ -97,16 +154,19 @@ impl RuleEditor {
                     text.clear();
                     self.cursor = 0;
                 }
-                Backspace if self.cursor > 0 => {
-                    self.cursor -= 1;
-                    text.remove(self.cursor);
+                ArrowLeft if self.selected => self.cursor = 0,
+                Backspace | ArrowLeft if self.cursor > 0 => {
+                    self.cursor = text[..self.cursor].char_indices().next_back().unwrap().0;
+                    if *key == Backspace {
+                        text.remove(self.cursor);
+                    }
                 }
                 Delete if self.cursor < text.len() => {
                     text.remove(self.cursor);
                 }
-                ArrowLeft if self.selected => self.cursor = 0,
-                ArrowLeft if self.cursor > 0 => self.cursor -= 1,
-                ArrowRight if self.cursor < text.len() => self.cursor += 1,
+                ArrowRight if self.cursor < text.len() => {
+                    self.cursor += text[self.cursor..].chars().next().unwrap().len_utf8();
+                }
                 ArrowRight | End if self.selected => self.cursor = text.len(),
                 Home if self.cursor > 0 => self.cursor = 0,
                 End if self.cursor < text.len() => self.cursor = text.len(),
@@ -116,21 +176,23 @@ impl RuleEditor {
             self.selected = false;
             self.blink_start = now_ms;
         }
-        let digits = self.mode.range().end().ilog10() as usize + 1;
-        for ch in input.text.chars().filter(char::is_ascii_digit) {
-            if self.selected {
+        for ch in input.text.chars().filter(|ch| accepts(*ch)) {
+            let at = if self.selected { 0 } else { self.cursor };
+            let mut proposed = if self.selected {
+                String::new()
+            } else {
+                text.clone()
+            };
+            if self.overwrite && at < proposed.len() {
+                proposed.remove(at);
+            }
+            proposed.insert(at, ch);
+            if fits(&proposed) {
+                *text = proposed;
                 self.selected = false;
-                text.clear();
-                self.cursor = 0;
+                self.cursor = at + ch.len_utf8();
+                self.blink_start = now_ms;
             }
-            if self.overwrite && self.cursor < text.len() {
-                text.remove(self.cursor);
-            } else if text.len() >= digits {
-                continue;
-            }
-            text.insert(self.cursor, ch);
-            self.cursor += 1;
-            self.blink_start = now_ms;
         }
     }
 }
@@ -383,18 +445,11 @@ impl Lobby {
         })
     }
 
-    pub fn setup(self, settings: &Settings) -> Result<MatchSetup, String> {
+    pub fn setup(self, settings: &Settings, entries: &[PlayerEntry]) -> Result<MatchSetup, String> {
         let mut players = settings.players(self.local).to_vec();
-        for player in &mut players {
-            player.name = player.name.trim().to_owned();
-        }
-        for (i, player) in players.iter().enumerate() {
-            if !valid_text(&player.name, MAX_NAME) {
-                return Err(format!("Zadejte jméno hráče číslo {}.", i + 1));
-            }
-            if players[..i].iter().any(|other| other.name == player.name) {
-                return Err(format!("Jméno „{}“ je již použito.", player.name));
-            }
+        for (player, entry) in players.iter_mut().zip(entries) {
+            player.name = entry.name.trim().to_owned();
+            player.color = entry.color;
         }
         let (address, room) = match self.network {
             Network::Local => (String::new(), String::new()),
