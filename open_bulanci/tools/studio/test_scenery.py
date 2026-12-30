@@ -57,11 +57,13 @@ class Scenery(unittest.TestCase):
                 z = v["pos"][:, 2]
                 self.assertAlmostEqual(z.min(), 0)
                 self.assertAlmostEqual(z.max(), 1)
-        crate, _ = unpack("crate")
-        np.testing.assert_array_equal(np.ptp(crate["pos"], axis=0), [1, 1, 1])
+        for name in ("crate", "mattress", "dais"):
+            vertices, _ = unpack(name)
+            np.testing.assert_array_equal(np.ptp(vertices["pos"], axis=0), [1, 1, 1])
+            self.assertEqual(vertices["pos"][:, 2].min(), 0)
 
     def test_cloth_tint_mask(self):
-        for name in ("spool", "pillow", "banner", "stall", "pine", "berries", "tower", "crown"):
+        for name in ("spool", "pillow", "banner", "stall", "pine", "berries", "tower", "crown", "pennant"):
             with self.subTest(name=name):
                 vertices, triangles = unpack(name)
                 flags = vertices["color"][:, 3]

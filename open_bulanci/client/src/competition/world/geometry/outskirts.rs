@@ -1,4 +1,4 @@
-use super::{models, Builder, Paint, Vec3, CELL};
+use super::{castle::ASHLAR, models, Builder, Paint, Vec3, CELL};
 use bulanci_core::arena::{
     map::{Map, Material, Theme},
     Point,
@@ -118,6 +118,8 @@ impl Builder {
             self.border(&edge, map.theme);
             if map.theme == Theme::Grove {
                 self.forest(&edge, &mut rng);
+            } else if map.theme == Theme::Castle {
+                self.moat(&edge, &mut rng);
             } else {
                 self.district(&edge, map.theme, &mut rng);
             }
@@ -148,6 +150,79 @@ impl Builder {
                     Paint::tile(body),
                 );
                 edge.block(m, [at - 9., 0., 18.], [at + 9., 18., 22.], Paint::tile(cap));
+            });
+        }
+    }
+
+    fn moat(&mut self, edge: &Bank, rng: &mut Variation) {
+        let count = (edge.length / 441.).round() as i32;
+        let span = edge.length / count as f32;
+        let yaw = edge.axis[1].atan2(edge.axis[0]);
+        for i in 0..count {
+            let u = (i as f32 + 0.5) * span;
+            let height = rng.range(28., 71.);
+            let spire = rng.range(111., 176.);
+            let crown = rng.range(88., 131.);
+            let width = rng.range(96., 132.);
+            self.add(edge.sector(u, 330.), |m| {
+                edge.block(
+                    m,
+                    [u - span * 0.5, 310., -20.],
+                    [u + span * 0.5, 355., height],
+                    ASHLAR,
+                );
+                edge.block(m, [u - 61., 270., -20.], [u + 61., 389., crown], ASHLAR);
+                models::TOWER.place(
+                    m,
+                    edge.at(u, 330., crown),
+                    [width, width, spire],
+                    yaw,
+                    [214, 175, 254],
+                );
+                for du in [-32., 0., 32.] {
+                    models::WINDOW.place(
+                        m,
+                        edge.at(u + du, 270., crown - 47.),
+                        [20., 23., 32.],
+                        yaw + TAU * 0.5,
+                        [255; 3],
+                    );
+                }
+                for k in 0..10 {
+                    let delta = span * ((k as f32 + 0.5) * 0.1 - 0.5);
+                    if delta.abs() > 61. {
+                        models::PARAPET.place(
+                            m,
+                            edge.at(u + delta, 332.5, height - 3.),
+                            [span * 0.1, 45., 21.],
+                            yaw,
+                            [255; 3],
+                        );
+                    }
+                }
+            });
+        }
+        for j in 0..10 {
+            let u = 44. + 48. * j as f32;
+            let v = rng.range(76., 157.);
+            let width = rng.range(24., 48.);
+            let height = rng.range(-8., 20.);
+            self.add(edge.sector(u, v), |m| {
+                edge.block(
+                    m,
+                    [u - width * 0.5, v, -20.],
+                    [u + width * 0.5, v + 36., height],
+                    ASHLAR,
+                );
+                if j % 3 == 0 {
+                    models::PARAPET.place(
+                        m,
+                        edge.at(u, v + 18., height - 3.),
+                        [width, 36., 21.],
+                        yaw,
+                        [255; 3],
+                    );
+                }
             });
         }
     }

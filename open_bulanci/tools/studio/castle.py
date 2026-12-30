@@ -1,7 +1,7 @@
 from math import cos, sin, tau
 
 from objectives import crescent, star
-from scenery import CANVAS, PAINT, GOLD, SHINGLES, WHITE, WINDOW, Prop, lathe, vec
+from scenery import CANVAS, PAINT, GOLD, SHINGLES, TIMBER, WHITE, WINDOW, Prop, lathe, ring, vec
 
 
 TWILIGHT = (53, 47, 88)
@@ -21,7 +21,7 @@ def crest():
         award.add(f"extrude2d({outline},{-depth},{depth})", WHITE if dye else GOLD,
                   at=(0, 0, 0.477), spin=(90, 0, 0), tint=dye, bone="Root/Shield")
     for outline, x, z in [(crescent(0.191), -0.021, 0.433), (star(0.084), 0.081, 0.441)]:
-        award.add(f"extrude2d({outline},-0.093,0.093)", VANILLA, at=(x, 0, z),
+        award.add(f"extrude2d({outline},-0.093,0.093)", VANILLA, WINDOW, at=(x, 0, z),
                   spin=(90, 0, 0), bone="Root/Shield")
     crown = [(-0.233, 0), (0.233, 0), (0.312, 0.226), (0.125, 0.113),
              (0, 0.279), (-0.125, 0.113), (-0.312, 0.226)]
@@ -108,4 +108,76 @@ def parapet():
     return wall
 
 
-FORT = {"tower": tower, "crown": crest, "portal": gate, "window": window, "parapet": parapet}
+def mattress():
+    bed = Prop()
+
+    def frame(radius):
+        def corner(a, _):
+            x, y = cos(a), sin(a)
+            stretch = radius / (x ** 8 + y ** 8) ** 0.125
+            return x * stretch, y * stretch
+        return ring(24, corner)
+
+    def seam(z, color):
+        sides = [(z + h, frame(r)) for h, r in [(-0.032, 0.473), (-0.016, 0.5), (0.016, 0.5), (0.032, 0.473)]]
+        bed.add(f"loft({sides},segs=24)", color, smooth=65, keep="tube")
+
+    profile = [(0, 0.392), (0.04, 0.441), (0.109, 0.481), (0.231, 0.485), (0.47, 0.497),
+               (0.768, 0.485), (0.888, 0.478), (0.979, 0.451), (1, 0.401)]
+    shell = [(z, frame(r)) for z, r in profile]
+    bed.add(f"loft({shell},segs=24)", WHITE, CANVAS, smooth=75, tint=True)
+    seam(0.165, (178, 146, 162))
+    seam(0.804, (250, 208, 151))
+    for x in (-0.221, 0, 0.221):
+        bed.add("cyl(0.035,0.986,axis=y,segs=8) | scale(0.513,1,1.22)", BRASS, at=(x, 0, 0.476))
+    return bed
+
+
+def pennant():
+    drape = Prop()
+    drape.add("cyl(0.027,0.82,axis=x,segs=10)", BRASS, at=(0, 0.083, 0.929))
+    for x in (-0.42, 0.42):
+        drape.add("sphere(0.044,segs=8,rings=4)", VANILLA, at=(x, 0.083, 0.929))
+    for x in (-0.246, 0, 0.246):
+        drape.add("cyl(0.043,0.125,axis=x,segs=8)", GOLD, at=(x, 0.083, 0.929))
+        drape.add("box(0.118,0.038,0.106)", BRASS, at=(x, 0.076, 0.873))
+    for width, h, depth, textile, tone, tint in [
+        (0.353, 0, 0.079, PAINT, GOLD, False), (0.326, 0.054, 0.096, CANVAS, WHITE, True)
+    ]:
+        corners = [(0, h), (width, h + 0.246), (width, 0.86), (-width, 0.86), (-width, h + 0.246)]
+        drape.add(f"extrude2d({corners},{-depth},0.009)", tone, textile, spin=(90, 0, 0),
+                  bone="Root/Swag", tint=tint)
+    drape.add("box(0.725,0.053,0.035)", BRASS, at=(0, 0.092, 0.848), bone="Root/Swag")
+    drape.add("box(0.668,0.041,0.017)", VANILLA, at=(0, 0.091, 0.788), bone="Root/Swag")
+    for shape, x, z in [(crescent(0.205), -0.035, 0.482), (star(0.102), 0.077, 0.488)]:
+        drape.add(f"extrude2d({shape},-0.127,-0.096)", VANILLA, at=(x, 0, z),
+                  spin=(90, 0, 0), bone="Root/Swag")
+    return drape
+
+
+def dais():
+    seat = Prop()
+    wine = (178, 39, 88)
+    seat.add("box(0.913,0.858,0.803) | bevel(all,0.03,segs=1)", (185, 143, 125), TIMBER, at=(0, 0, 0.464))
+    for z, tone, h in [(0.063, TWILIGHT, 0.126), (0.144, GOLD, 0.036), (0.736, BRASS, 0.045)]:
+        seat.add(f"box(0.978,0.981,{h}) | bevel(all,0.014,segs=1)", tone, at=(0, 0, z))
+    seat.add("box(0.96,1,0.261) | bevel(all,0.088,segs=3)", wine, CANVAS, at=(0, 0, 0.8695))
+    seat.add("box(0.971,1,0.039) | bevel(all,0.016,segs=1)", GOLD, at=(0, 0, 0.817))
+    for x in (-0.445, 0.445):
+        post = lathe([(0.053, 0.118), (0.055, 0.194), (0.034, 0.249), (0.035, 0.591),
+                      (0.055, 0.639), (0.049, 0.762)], 10)
+        for y in (-0.423, 0.423):
+            seat.add(post, BRASS, at=(x, y, 0))
+    for width, h, depth, tone in [(0.262, 0.126, 0.449, GOLD), (0.242, 0.178, 0.462, wine)]:
+        corners = [(0, h), (width, h + 0.164), (width, 0.818), (-width, 0.818), (-width, h + 0.164)]
+        seat.add(f"extrude2d({corners},{-depth},{depth})", tone, spin=(90, 0, 0), bone="Root/Velvet")
+    for x in (-0.132, 0.132):
+        seat.add(f"extrude2d({star(0.086)},-0.474,0.474) | scale(0.465,1,1)", VANILLA,
+                 at=(x, 0, 0.565), spin=(90, 0, 0), bone="Root/Velvet")
+    seat.add(f"extrude2d({crescent(0.213)},-0.474,0.474) | scale(0.455,1,1)", GOLD,
+             at=(0, 0, 0.492), spin=(90, 0, 0), bone="Root/Velvet")
+    return seat
+
+
+FORT = {"tower": tower, "crown": crest, "portal": gate, "window": window, "parapet": parapet,
+        "mattress": mattress, "dais": dais, "pennant": pennant}

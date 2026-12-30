@@ -81,6 +81,9 @@ macro_rules! models {
 
 models!(
     TOWER => "tower",
+    DAIS => "dais",
+    MATTRESS => "mattress",
+    PENNANT => "pennant",
     CROWN => "crown",
     PORTAL => "portal",
     PARAPET => "parapet",
@@ -393,6 +396,9 @@ mod tests {
             &FLOWERS,
             &CROWN,
             &TOWER,
+            &MATTRESS,
+            &PENNANT,
+            &DAIS,
             &PORTAL,
             &PARAPET,
             &WINDOW,

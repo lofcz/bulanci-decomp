@@ -16,6 +16,78 @@ fn draw(
 
 #[test]
 #[ignore = "requires a wgpu adapter"]
+fn castle_crossing_keeps_the_actor_visible_and_each_level_distinct() -> anyhow::Result<()> {
+    use crate::competition::studio::Cast;
+    use bulanci_core::arena::{Actor, Phase, HZ};
+
+    let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
+    let mut canvas = Canvas::new();
+    let cast = Cast::load()?;
+    let mut frame = Frame {
+        map: 3,
+        mode: Mode::Tdm,
+        phase: Phase::Live,
+        tick: HZ,
+        ..Default::default()
+    };
+    let mut floors = Vec::new();
+    for z in [0, 64, 128] {
+        let feet = Point::new(1456, 1200, z);
+        assert_eq!(frame.map().support(feet), z);
+        let camera = Camera {
+            center: vector(feet),
+            zoom: 1.28,
+            yaw: -0.31,
+            ..Default::default()
+        };
+        let mut scene = Scene::new(camera, &frame);
+        scene.focus(feet);
+        let background = draw(scene, &mut canvas, &mut renderer)?;
+        let cloth = image::imageops::crop_imm(&background, 374, 274, 52, 52).to_image();
+        let color = std::array::from_fn::<_, 3, _>(|i| {
+            cloth.pixels().map(|p| u32::from(p[i])).sum::<u32>() / (52 * 52)
+        });
+        for earlier in &floors {
+            let distance: u32 = color
+                .into_iter()
+                .zip(*earlier)
+                .map(|(a, b)| a.abs_diff(b))
+                .sum();
+            assert!(
+                distance > 30,
+                "crossing at {z} blends into another level: {color:?} vs {earlier:?}"
+            );
+        }
+        floors.push(color);
+        let mut actor = Actor {
+            connected: true,
+            ..Default::default()
+        };
+        actor.spawn(feet, frame.tick);
+        actor.aim = feet + Point::new(117, 50, 15);
+        frame.players.push(actor);
+        let mut scene = Scene::new(camera, &frame);
+        scene.focus(feet);
+        cast.scene(&mut scene, camera, &frame, None);
+        let foreground = draw(scene, &mut canvas, &mut renderer)?;
+        let mut body = 0;
+        for x in 380..420 {
+            for y in 248..292 {
+                let before = background.get_pixel(x, y);
+                let after = foreground.get_pixel(x, y);
+                if (0..3).any(|c| before[c].abs_diff(after[c]) > 18) {
+                    body += 1;
+                }
+            }
+        }
+        assert!(body > 400, "actor has only {body} visible pixels at z={z}");
+        frame.players.clear();
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a wgpu adapter"]
 fn stationary_view_reuses_only_terrain_and_invalidates_changed_lighting() -> anyhow::Result<()> {
     let mut renderer = futures_lite::future::block_on(Renderer::new(None))?;
     let mut canvas = Canvas::new();
