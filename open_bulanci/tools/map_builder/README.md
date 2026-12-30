@@ -8,6 +8,8 @@ cargo run --locked -p bulanci_core --bin arena_pack -- --inspect ../build/arenas
 cargo run --locked -p bulanci_client --bin bulanci_client -- --data ../orig/bulanci.exe --pack ../build/arenas.pack --map retail_steel_works --arena tdm --mute
 ```
 
+See [Import community levels](community.md) to turn one or more EAP archives into editable maps and an independent arena pack.
+
 ## Restore the supplied artwork and layouts
 
 The checked-in JSON files can be edited directly. The commands below regenerate art from a local game file and replace the selected map JSON from the Python layouts. Save hand edits before running them. `--check` verifies existing sources without writing them.

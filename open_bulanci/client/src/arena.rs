@@ -260,6 +260,19 @@ impl RetailAssets {
         self.variant(None, id, frame, SpriteOptions::default())
     }
 
+    pub fn view_texture(
+        &self,
+        level: Option<&Self>,
+        view: &bulanci_core::levels::LevelView,
+    ) -> Option<Texture> {
+        self.variant(
+            level,
+            view.resource()?,
+            view.frame,
+            playfield::view_options(view),
+        )
+    }
+
     pub fn tinted(&self, id: u32, frame: usize, color: u8) -> Option<Texture> {
         self.variant(
             None,

@@ -152,7 +152,7 @@ fn in_playfield(view: &LevelView) -> bool {
         && view.y.saturating_add(view.height) > 0
 }
 
-fn view_options(view: &LevelView) -> SpriteOptions {
+pub(super) fn view_options(view: &LevelView) -> SpriteOptions {
     SpriteOptions {
         mask: view.mask,
         opacity: view.opacity.into(),
