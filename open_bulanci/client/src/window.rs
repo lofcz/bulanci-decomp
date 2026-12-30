@@ -100,12 +100,9 @@ impl Player {
         let now = self.elapsed();
         self.app.update(&self.input, now)?;
         self.input.reset();
-        let session = self
-            .app
-            .game
-            .session
-            .as_ref()
-            .filter(|_| !self.app.menus.active());
+        let session = self.app.game.session.as_ref().filter(|_| {
+            self.app.phase == crate::state::AppPhase::Playing && !self.app.menus.active()
+        });
         let touch = match session {
             Some(game) if game.playback_active() => {
                 let (tick, end, paused, _) = game.replay_status().unwrap();

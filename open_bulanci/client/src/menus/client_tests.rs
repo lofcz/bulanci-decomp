@@ -857,11 +857,39 @@ fn training_countdown_matches_each_signal_in_retail_180() -> Result<()> {
     client.frame(20)?;
     client.key(KeyCode::Home)?;
     client.key(KeyCode::Enter)?;
+    let AppPhase::Starting { play_at } = client.app.phase else {
+        anyhow::bail!("missing transition from lobby to training");
+    };
+    let duration = crate::audio::MenuCue::Play
+        .duration_ms(client.app.game.retail.as_ref().unwrap())
+        .unwrap();
+    assert_eq!(
+        Duration::from_millis(duration),
+        bulanci_core::transport::MATCH_START_CUE
+    );
+    let initial = client.app.game.session.as_ref().unwrap().confirmed();
+    client.key(KeyCode::F1)?;
+    client.key(KeyCode::Escape)?;
+    assert!(!client.app.menus.active());
+    client.frame(play_at - 1 - client.app.clock.elapsed_ms)?;
+    assert_eq!(
+        client.app.game.session.as_ref().unwrap().confirmed(),
+        initial
+    );
+    assert_eq!(client.app.phase, AppPhase::Starting { play_at });
+    let background = client.capture("training-transition")?;
+    client.frame(1)?;
+    assert_eq!(client.app.phase, AppPhase::Playing);
+    assert_eq!(
+        client.app.game.session.as_ref().unwrap().confirmed(),
+        initial
+    );
     let signals = [0x7961bed5, 0xb51279e2, 0x49509d12, 0x5b73c0b1, 0x259f2e58];
     for (lights, expected) in signals.into_iter().enumerate() {
         let shown = client.app.game.session.as_ref().unwrap().countdown();
         assert_eq!(shown, Some(lights as u8));
         let image = client.capture(&format!("training-signal-{lights}"))?;
+        assert_ne!(background.get_pixel(5, 540), image.get_pixel(5, 540));
         let mut crc = flate2::Crc::new();
         crc.update(image.as_raw());
         assert_eq!(crc.sum(), expected);
@@ -951,6 +979,7 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     client.key(Home)?;
     client.capture("training")?;
     client.key(Enter)?;
+    client.advance_until(|app| app.phase == AppPhase::Playing)?;
     assert_eq!(client.app.phase, AppPhase::Playing);
     assert!(
         client
@@ -994,6 +1023,7 @@ fn play_pause_score_and_watch_the_recorded_match() -> Result<()> {
     assert_eq!(client.app.menus.page(), Some(Page::Rules));
     client.key(Escape)?;
     client.click(300, 526)?;
+    client.advance_until(|app| app.phase == AppPhase::Playing)?;
     assert_eq!(client.app.phase, AppPhase::Playing);
     assert_eq!(client.app.menus.settings.mode, Mode::Time);
     assert_eq!(client.app.menus.settings.limit(), 10);

@@ -17,6 +17,7 @@ mod host;
 pub use host::GameHost;
 pub mod lobby;
 
+pub const MATCH_START_CUE: Duration = Duration::from_millis(1_660);
 pub const DEFAULT_PORT: u16 = 34568;
 pub const BROKER_PORT: u16 = 34569;
 pub const DATAGRAM_LIMIT: usize = 1200;

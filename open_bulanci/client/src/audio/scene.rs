@@ -69,6 +69,10 @@ pub(crate) enum MenuCue {
 }
 
 impl MenuCue {
+    pub(crate) fn duration_ms(self, assets: &RetailAssets) -> Option<u64> {
+        self.clip(assets).map(Pcm::duration_ms)
+    }
+
     pub(super) fn clip(self, assets: &RetailAssets) -> Option<Pcm<'_>> {
         Pcm::bank(assets, DEFAULT_BANK, self as usize)
     }

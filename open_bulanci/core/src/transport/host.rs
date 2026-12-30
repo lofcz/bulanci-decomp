@@ -1131,7 +1131,12 @@ impl GameHost {
             if self.clients.iter().any(|c| c.transfer.is_some()) {
                 return Ok(());
             }
-            self.next_tick = Some(now + self.config.tick_duration());
+            let opening = if self.config.countdown && self.replay_round == 0 {
+                MATCH_START_CUE
+            } else {
+                Duration::ZERO
+            };
+            self.next_tick = Some(now + opening + self.config.tick_duration());
             self.broadcast(now, Message::Live { tick: 0 })?;
         }
         for step in 1..=MAX_TICKS_PER_POLL {
@@ -1377,6 +1382,52 @@ mod tests {
                 assert_eq!(round, expected_round);
                 return frame;
             }
+        }
+    }
+
+    #[test]
+    fn first_match_waits_for_the_start_cue_after_the_last_participant_is_ready() {
+        let local = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+        let mut host = GameHost::bind(
+            local,
+            "Start cue",
+            MatchConfig {
+                countdown: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let now = Instant::now();
+        let sockets = ["First", "Second"].map(|name| {
+            let socket = UdpSocket::bind(local).unwrap();
+            let link = Link::new(
+                random_token().unwrap(),
+                Some(socket.local_addr().unwrap()),
+                None,
+                now,
+            );
+            host.admit(link, vec![LocalPlayer::new(name)], None, now)
+                .unwrap();
+            socket
+        });
+        finish_snapshot(&mut host, 0, now);
+        host.advance(now).unwrap();
+        assert!(host.next_tick.is_none());
+        let ready = now + KEEPALIVE;
+        finish_snapshot(&mut host, 1, ready);
+        host.advance(ready).unwrap();
+        let cue_end = ready + MATCH_START_CUE;
+        host.advance(cue_end).unwrap();
+        assert_eq!(host.authority.as_ref().unwrap().tick(), 0);
+        assert!(host.replay.as_ref().unwrap().is_empty());
+        host.advance(cue_end + host.config.tick_duration()).unwrap();
+        assert_eq!(host.authority.as_ref().unwrap().countdown(), Some(0));
+        assert_eq!(host.replay.as_ref().unwrap().len(), 1);
+        for socket in sockets {
+            socket
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            assert_eq!(read_frame(&socket, 0).tick, 1);
         }
     }
 

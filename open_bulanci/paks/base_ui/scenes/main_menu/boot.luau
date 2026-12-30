@@ -89,8 +89,9 @@ b.subscribe("draw", function()
   local history = b.state.active("reading_history") or M.overlay == "history"
   local panel = history or M.showing_lobby()
   b.set_visible(start_backdrop, not history)
-  b.set_visible(setup, not panel)
-  b.set_visible(exit, not panel)
+  local controls = not panel and not b.state.active("starting")
+  b.set_visible(setup, controls)
+  b.set_visible(exit, controls)
   b.set_visible(cursor_layer, not panel and M.overlay == nil)
   M.overlay = nil
 end)

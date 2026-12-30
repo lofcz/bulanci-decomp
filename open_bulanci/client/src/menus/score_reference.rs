@@ -394,6 +394,7 @@ fn training_saves_the_result_and_returns_to_the_same_lobby() -> Result<()> {
     let lobby = client.capture("training-start")?;
     let level = client.app.menus.selected_round().level;
     client.key(KeyCode::Enter)?;
+    client.advance_until(|app| app.phase == AppPhase::Playing)?;
     assert_eq!(client.app.phase, AppPhase::Playing);
     for _ in 0..700 {
         if client.app.menus.page() == Some(Page::Scores) {
@@ -482,6 +483,7 @@ fn tied_round(players: usize) -> Result<Client> {
         .open(&format!("setup/create/{players}/{players}/lan"));
     client.frame(20)?;
     client.key(KeyCode::Enter)?;
+    client.advance_until(|app| app.phase == AppPhase::Playing)?;
     assert_eq!(client.app.phase, AppPhase::Playing);
     for _ in 0..1200 {
         if client.app.menus.showing_scores() {
@@ -513,6 +515,7 @@ fn timed_round_with_shot(limit: u32) -> Result<(Client, u8)> {
         address: String::new(),
         room: String::new(),
     }))?;
+    client.advance_until(|app| app.phase == AppPhase::Playing)?;
     for ms in [250, 250, 250, 216] {
         client.frame(ms)?;
     }
@@ -730,6 +733,7 @@ fn tied_round_returns_to_the_lobby_and_the_next_round_replays_as_a_spectator() -
     client.frame(20)?;
     client.input.key(KeyCode::Enter, false);
     assert_eq!(client.app.game.session.as_ref().unwrap().locals(), [0, 1]);
+    client.advance_until(|app| app.phase == AppPhase::Playing)?;
     let live = sample_round(&mut client, "rematch")?;
     client.advance_until(|app| app.menus.showing_scores())?;
     client.click(489, 554)?;

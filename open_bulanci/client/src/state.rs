@@ -7,5 +7,6 @@ pub enum AppPhase {
     Intro,
     Menu,
     Connecting,
+    Starting { play_at: u64 },
     Playing,
 }

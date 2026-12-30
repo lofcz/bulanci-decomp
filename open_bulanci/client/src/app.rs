@@ -534,6 +534,7 @@ impl ClientApp {
                 self.wait_for_release = std::mem::take(&mut self.mouse_left_down);
                 self.update_surfaces(&Input::default(), now_ms);
             }
+            AppPhase::Starting { .. } => self.update_match_start(now_ms),
             AppPhase::Playing => self.update_game(input, delta, blocked)?,
             _ => {}
         }
@@ -609,7 +610,10 @@ impl ClientApp {
                     .set_state("in_lobby", self.menus.showing_lobby());
                 menu.host()
                     .set_state("reading_history", self.menus.showing_history());
-                menu.host().set_state("closing", self.exit_at_ms.is_some());
+                let starting = matches!(self.phase, AppPhase::Starting { .. });
+                menu.host().set_state("starting", starting);
+                menu.host()
+                    .set_state("closing", starting || self.exit_at_ms.is_some());
                 menu.host()
                     .set_state("history_playing", self.menus.movie_playing());
             }
@@ -757,6 +761,10 @@ impl ClientApp {
             .play_sfx_with_duration_h(crate::generated::assets::menu::sfx::SFX_FORCE_EXIT)
             .unwrap_or(RETAIL_EXIT_FALLBACK_DELAY_MS);
         self.exit_at_ms = Some(self.clock.elapsed_ms.saturating_add(delay_ms));
+        self.fade_menu();
+    }
+
+    pub(crate) fn fade_menu(&mut self) {
         if let Some(audio) = &self.audio {
             audio.start_bg_fade(AudioFade::linear_percent(70, 1));
             self.scheduler

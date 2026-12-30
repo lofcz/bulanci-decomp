@@ -480,17 +480,60 @@ impl ClientApp {
         self.game.score_shown = false;
         self.game.audio_state = Default::default();
         self.game.audio_state.synchronize(session.audio_source().0);
-        if matches!(self.phase, AppPhase::Menu | AppPhase::Connecting)
+        let opening = matches!(self.phase, AppPhase::Menu | AppPhase::Connecting)
             && !self.direct
             && !session.playback_active()
-            && session.confirmed().0 <= 1
-        {
-            self.play_menu_cue(crate::audio::MenuCue::Play);
-        }
+            && match &self.game.client {
+                Some(client) => {
+                    session.confirmed().0 == 0
+                        && client.config().is_some_and(|config| config.countdown)
+                }
+                None => session.countdown().is_some(),
+            };
         self.menus.set_replay_available(session.playback_active());
         self.game.session = Some(session);
-        self.phase = AppPhase::Playing;
         self.menus.begin_round();
+        if opening {
+            let cue = crate::audio::MenuCue::Play;
+            let duration = self
+                .game
+                .retail
+                .as_ref()
+                .and_then(|assets| cue.duration_ms(assets))
+                .unwrap_or(bulanci_core::transport::MATCH_START_CUE.as_millis() as u64);
+            self.play_menu_cue(cue);
+            self.fade_menu();
+            self.phase = AppPhase::Starting {
+                play_at: self.clock.elapsed_ms.saturating_add(duration),
+            };
+            self.update_match_start(self.clock.elapsed_ms);
+        } else {
+            self.begin_countdown();
+        }
+    }
+
+    pub(crate) fn update_match_start(&mut self, now_ms: u64) {
+        let AppPhase::Starting { play_at } = self.phase else {
+            return;
+        };
+        let ready = if self.game.client.is_some() {
+            self.game
+                .session
+                .as_ref()
+                .is_some_and(|session| session.confirmed().0 > 0)
+        } else {
+            now_ms >= play_at
+        };
+        if ready {
+            self.begin_countdown();
+        } else {
+            self.mouse_left_down = false;
+            self.update_surfaces(&Input::default(), now_ms);
+        }
+    }
+
+    fn begin_countdown(&mut self) {
+        self.phase = AppPhase::Playing;
         self.scheduler.pause(SLOT_AUDIO_FADE);
         if let Some(audio) = self.audio.as_ref() {
             audio.stop_music();
@@ -764,7 +807,7 @@ impl ClientApp {
                     if let Some(s) = self.game.session.as_mut() {
                         let before = s.confirmed().0;
                         s.receive(frame, net)?;
-                        if s.confirmed().0 != before {
+                        if s.confirmed().0 != before && self.phase == AppPhase::Playing {
                             self.update_game_audio();
                         }
                     }
