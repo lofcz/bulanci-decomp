@@ -152,5 +152,25 @@ pub(super) fn map(d: &mut Canvas, x: i32, y: i32, theme: Theme, color: Color) {
                 stroke(d, x, y, &[(3 * dir, -9), (4 * dir, -1)], color);
             }
         }
+        Theme::Castle => {
+            stroke(d, x, y, &[(-10, -5), (10, -5)], color);
+            for dir in [-1, 1] {
+                stroke(
+                    d,
+                    x,
+                    y,
+                    &[
+                        (10 * dir, -10),
+                        (10 * dir, 9),
+                        (3 * dir, 9),
+                        (3 * dir, 4),
+                        (0, 1),
+                    ],
+                    color,
+                );
+                d.draw_rectangle(x + 5 * dir - 1, y - 10, 2, 5, color);
+            }
+            d.draw_rectangle(x - 1, y - 10, 2, 5, color);
+        }
     }
 }

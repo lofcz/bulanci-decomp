@@ -124,6 +124,36 @@ fn selecting_modes_restores_their_rules_and_pins_competitive_seats() {
 }
 
 #[test]
+fn castle_has_a_distinct_lobby_target_and_keeps_the_selected_rules() {
+    use bulanci_core::arena::{
+        map::{Map, Theme},
+        map_id,
+    };
+    let mut lobby = Lobby::default();
+    let id = map_id("castle").unwrap();
+    assert_eq!(Map::get(id).theme, Theme::Castle);
+    for map in 0..MAP_COUNT {
+        let target = Target::Map(map);
+        assert_eq!(lobby.hit(point(target)), Some(target));
+    }
+    click(&mut lobby, Target::Mode(Mode::Competitive));
+    click(&mut lobby, Target::Map(id));
+    let Some(Action::Start {
+        settings,
+        watch: true,
+        ..
+    }) = click(&mut lobby, Target::Broadcast)
+    else {
+        panic!()
+    };
+    assert_eq!(settings.map, id);
+    assert_eq!(settings.mode, Mode::Competitive);
+    settings.validate().unwrap();
+    key(&mut lobby, KeyM);
+    assert_eq!(lobby.settings().map, (id + 1) % MAP_COUNT);
+}
+
+#[test]
 fn valid_edits_survive_blur_and_uncommitted_text_can_be_discarded() {
     let mut l = Lobby::default();
     type_in(&mut l, Field::Players, "999");

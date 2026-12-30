@@ -73,6 +73,7 @@ fn map_style(theme: Theme) -> (Color, &'static str) {
         Theme::Mill => (BLUE, "Warehouse"),
         Theme::Grove => (AQUA, "Grove"),
         Theme::Fair => (GOLD, "Market"),
+        Theme::Castle => (Color::new(200, 176, 255, 255), "Castle"),
     }
 }
 
@@ -80,18 +81,15 @@ impl Lobby {
     fn preview(&self) -> Scene {
         let map = Map::get(self.settings().map);
         let t = self.clock.as_secs_f32();
-        let (zoom, angle) = match map.theme {
-            Theme::Mill => (0.81, 0.52),
-            Theme::Grove => (0.79, -0.41),
-            Theme::Fair => (0.81, -0.65),
+        let center = [map.width as f32 * 0.5, map.height as f32 * 0.5, 42.];
+        let (zoom, angle, [x, y, z]) = match map.theme {
+            Theme::Mill => (0.81, 0.52, center),
+            Theme::Grove => (0.79, -0.41, center),
+            Theme::Fair => (0.81, -0.65, center),
+            Theme::Castle => (0.85, -0.41, [1072., 862., 81.]),
         };
-        let z = 42.;
         let mut camera = Camera {
-            center: [
-                map.width as f32 * 0.5 + (t * 0.11).sin() * 82.,
-                map.height as f32 * 0.5 + (t * 0.14).cos() * 64.,
-                z,
-            ],
+            center: [x + (t * 0.11).sin() * 82., y + (t * 0.14).cos() * 64., z],
             pitch: (43. + 4. * (t * 0.11).cos()).to_radians(),
             yaw: angle + t * 0.045,
             zoom: zoom + (t * 0.12).sin() * 0.06,
