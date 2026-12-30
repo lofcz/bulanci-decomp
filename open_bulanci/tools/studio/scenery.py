@@ -475,8 +475,9 @@ def catalog():
     from castle import FORT
     from factory import FACTORY
     from market import MARKET
+    from fixtures import FIXTURES
     from woodland import WOODLAND
-    return PROPS | FORT | FACTORY | MARKET | WOODLAND
+    return PROPS | FORT | FACTORY | MARKET | WOODLAND | FIXTURES
 
 
 def compile_props(tool, destination, work):
