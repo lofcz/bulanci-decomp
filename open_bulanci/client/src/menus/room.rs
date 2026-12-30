@@ -1,0 +1,210 @@
+use super::{
+    Field, Lobby, MatchSetup, Menus, Mode, Network, Page, PlayerEntry, Target, STOCK_LEVELS,
+};
+use crate::network::{LocalPlayer, NetworkClient};
+use bulanci_core::transport::lobby::{GameChoice, RoomStatus};
+use bulanci_core::transport::{valid_text, MAX_NAME};
+use bulanci_core::RoundMode;
+use std::io;
+use std::ops::Range;
+
+pub(super) struct Room {
+    pub seats: Range<usize>,
+    pub status: RoomStatus,
+    shared: Option<Vec<u32>>,
+    sent: Vec<LocalPlayer>,
+    choice: GameChoice,
+    pending: bool,
+}
+
+impl Room {
+    pub fn available(&self, key: u32) -> bool {
+        STOCK_LEVELS.contains(&key)
+            || self
+                .shared
+                .as_ref()
+                .map_or(key == self.status.choice.map_key, |shared| {
+                    shared.binary_search(&key).is_ok()
+                })
+    }
+
+    pub fn ready(&self) -> bool {
+        self.status.can_start && self.shared.is_some() && !self.pending
+    }
+}
+
+impl Menus {
+    pub(crate) fn installed_maps(&self) -> impl Iterator<Item = u32> + '_ {
+        self.levels.iter().map(|map| map.key)
+    }
+
+    pub(crate) fn sync_room(&mut self, net: &NetworkClient, network: Network) {
+        let Some(status) = net.room_status() else {
+            return;
+        };
+        let Some(&first) = net.local_slots().first() else {
+            return;
+        };
+        let local = net.local_slots().len();
+        let seats = first as usize..first as usize + local;
+        let roster = net.roster();
+        if seats.end > roster.len() {
+            return;
+        }
+        let total = net.config().unwrap().capacity;
+        let shifted = self.room.as_ref().is_none_or(|room| room.seats != seats);
+        if shifted {
+            self.close();
+            self.room = Some(Room {
+                seats: seats.clone(),
+                status,
+                shared: None,
+                sent: roster[seats.clone()].to_owned(),
+                choice: status.choice,
+                pending: net.room_pending(),
+            });
+            self.push(Page::Lobby(Lobby {
+                join: first != 0,
+                total,
+                local,
+                network,
+                browser: cfg!(target_arch = "wasm32"),
+            }));
+            self.focus = Some(Target::Color(seats.start));
+        }
+        let room = self.room.as_mut().unwrap();
+        let catalog_changed = shifted
+            || room.status.catalog != status.catalog
+            || (room.shared.is_none() && net.shared_maps().is_some());
+        if catalog_changed {
+            room.shared = net.shared_maps().map(<[u32]>::to_vec);
+        }
+        if shifted || room.status.revision != status.revision {
+            self.entries.truncate(roster.len());
+            for (slot, player) in roster.iter().enumerate() {
+                if !shifted && seats.contains(&slot) && !status.started {
+                    continue;
+                }
+                let entry = PlayerEntry {
+                    name: player.name.clone(),
+                    color: player.color,
+                };
+                if slot < self.entries.len() {
+                    self.entries[slot] = entry;
+                } else {
+                    self.entries.push(entry);
+                }
+            }
+        }
+        let starting = status.started && !room.status.started;
+        let choice_changed = shifted || (room.choice != status.choice && !net.room_pending());
+        if choice_changed {
+            let mode = match status.choice.rules.mode {
+                RoundMode::ScoreLimit => Mode::Kills,
+                RoundMode::DeathLimit => Mode::Lives,
+                RoundMode::TimeLimit => Mode::Time,
+            };
+            self.settings.mode = mode;
+            self.settings.limits[mode as usize] = status.choice.rules.limit;
+            self.settings.level = status.choice.map_key;
+            room.choice = status.choice;
+        }
+        room.pending = net.room_pending();
+        room.status = status;
+        if starting {
+            self.editing = None;
+            self.press = None;
+            if self.page().is_some_and(|p| matches!(p, Page::Lobby(_))) {
+                self.focus = Some(Target::Start);
+            }
+        }
+        if choice_changed || catalog_changed {
+            if choice_changed {
+                self.search.clear();
+                if self.editing == Some(Field::Search) {
+                    self.editing = None;
+                }
+            }
+            self.filter_levels();
+        }
+    }
+
+    pub(crate) fn send_room_edits(&mut self, net: &mut NetworkClient) -> io::Result<()> {
+        let Some(room) = &mut self.room else {
+            return Ok(());
+        };
+        if room.pending || room.status.started {
+            return Ok(());
+        }
+        let players: Vec<_> = self.entries[room.seats.clone()]
+            .iter()
+            .map(|p| LocalPlayer {
+                name: p.name.trim().to_owned(),
+                color: p.color,
+            })
+            .collect();
+        if players.iter().any(|p| !valid_text(&p.name, MAX_NAME)) {
+            return Ok(());
+        }
+        let mut choice = room.choice;
+        let owner = room.seats.start == 0;
+        if owner {
+            if room.available(self.settings.level) {
+                choice.map_key = self.settings.level;
+            }
+            choice.rules.limit = self.settings.limit();
+            choice.rules.mode = match self.settings.mode {
+                Mode::Kills => RoundMode::ScoreLimit,
+                Mode::Lives => RoundMode::DeathLimit,
+                Mode::Time => RoundMode::TimeLimit,
+            };
+        }
+        if players != room.sent || choice != room.choice {
+            net.edit_room(players.clone(), owner.then_some(choice))?;
+            room.sent = players;
+            room.choice = choice;
+            room.pending = true;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn accept_room(&mut self, net: &NetworkClient, setup: &mut MatchSetup) {
+        let Some(room) = &self.room else {
+            return;
+        };
+        let slots = room.seats.clone();
+        let profiles = self.settings.players_mut(slots.len());
+        for (profile, player) in profiles.iter_mut().zip(&net.roster()[slots]) {
+            profile.name.clone_from(&player.name);
+            profile.color = player.color;
+        }
+        setup.players.clone_from_slice(profiles);
+        setup.mode = self.settings.mode;
+        setup.limit = self.settings.limit();
+    }
+
+    pub(super) fn room_notice(&self, now: u32) -> String {
+        let room = self.room.as_ref().unwrap();
+        let seats = self.lobby().unwrap().total as usize;
+        if self.entries.len() < seats {
+            return format!("Připojeno {} / {seats}", self.entries.len());
+        }
+        if let Some((_, message)) = PlayerEntry::invalid(&self.entries) {
+            return message;
+        }
+        if room.shared.is_none() {
+            return "Porovnávám levely...".into();
+        }
+        const PROMPT_BLINK_MS: u32 = 500;
+        if room.status.confirmed {
+            return "Čekám na ostatní hráče...".into();
+        }
+        if room.status.started && (now / PROMPT_BLINK_MS).is_multiple_of(2) {
+            return "Hra je vytvořena, stiskněte Start...".into();
+        }
+        if !room.status.started && room.seats.start != 0 {
+            return "Čekám na hostitele...".into();
+        }
+        String::new()
+    }
+}

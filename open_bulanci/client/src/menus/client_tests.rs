@@ -793,3 +793,152 @@ fn history_scratches_resume_over_the_page_when_the_music_recovers() -> Result<()
     assert_eq!(sample(&client.capture("history-after-scratch")?), before);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a wgpu adapter and the supplied game resources"]
+fn lan_players_edit_their_own_seats_and_enter_the_selected_arena_together() -> Result<()> {
+    use crate::menus::{MatchSetup, MenuAction, Target};
+    use bulanci_core::levels::STOCK_LEVELS;
+    use std::time::Instant;
+
+    let mut host = Client::new(true)?;
+    let mut guest = Client::new(true)?;
+    let address = std::net::UdpSocket::bind("127.0.0.1:0")?
+        .local_addr()?
+        .to_string();
+    for (client, names, owner) in [
+        (&mut host, &["Ada"][..], true),
+        (&mut guest, &["Karel", "Klára"][..], false),
+    ] {
+        client.frame(0)?;
+        client.click(304, 529)?;
+        assert!(client.app.menus.showing_lobby());
+        let mut players = client.app.menus.settings.players(names.len()).to_owned();
+        for (i, (player, name)) in players.iter_mut().zip(names).enumerate() {
+            player.name = name.to_string();
+            player.color = i as u8 + u8::from(!owner);
+        }
+        let setup = MatchSetup {
+            level: STOCK_LEVELS[0],
+            players,
+            total: 3,
+            mode: Mode::Time,
+            limit: 10,
+            network: Network::Lan,
+            address: address.clone(),
+            room: String::new(),
+        };
+        client.app.perform(if owner {
+            MenuAction::Host(setup)
+        } else {
+            MenuAction::Join(setup)
+        })?;
+    }
+    let pump =
+        |host: &mut Client, guest: &mut Client, done: fn(&Client, &Client) -> bool| -> Result<()> {
+            let until = Instant::now() + Duration::from_secs(12);
+            while !done(host, guest) {
+                anyhow::ensure!(
+                    Instant::now() < until,
+                    "LAN readiness timed out {:#?}",
+                    [&*host, &*guest].map(|client| {
+                        let menus = &client.app.menus;
+                        (
+                            client.app.phase,
+                            menus.page(),
+                            menus.room.as_ref().map(|room| room.status),
+                            menus.settings.level,
+                            menus
+                                .entries
+                                .iter()
+                                .map(|entry| (&entry.name, entry.color))
+                                .collect::<Vec<_>>(),
+                        )
+                    })
+                );
+                host.frame(16)?;
+                guest.frame(16)?;
+                std::thread::sleep(Duration::from_millis(4));
+            }
+            Ok(())
+        };
+    pump(&mut host, &mut guest, |a, b| {
+        a.app.menus.room.as_ref().is_some_and(|r| r.ready())
+            && b.app
+                .menus
+                .room
+                .as_ref()
+                .is_some_and(|r| r.seats.start == 1)
+    })?;
+    assert!(!guest.app.menus.enabled(Target::Start));
+    let before = guest.capture("room-before")?;
+    guest.click(307, 85)?;
+    assert_eq!(guest.app.menus.entries[0].color, 0);
+    guest.click(561, 85)?;
+    guest.click(428, 200)?;
+    guest.key(KeyCode::End)?;
+    for _ in "Karel".chars() {
+        guest.key(KeyCode::Backspace)?;
+    }
+    guest.input.text = "Žofka".to_owned();
+    guest.frame(20)?;
+    guest.key(KeyCode::Enter)?;
+    guest.click(222, 120)?;
+    host.click(336, 329)?;
+    host.input.mouse = (222., 120.);
+    guest.input.mouse = (222., 120.);
+    pump(&mut host, &mut guest, |a, b| {
+        let view = &a.app.menus;
+        view.entries[1].name == "Žofka"
+            && view.entries[2].color != 2
+            && view.enabled(Target::Start)
+            && b.app.menus.settings.level == STOCK_LEVELS[1]
+    })?;
+    let after = guest.capture("room-edited")?;
+    let a = host.capture("room-host")?;
+    for (x, y, w, h) in [(388, 188, 82, 23), (524, 103, 78, 73), (263, 323, 193, 35)] {
+        assert!(before.view(x, y, w, h).to_image() != after.view(x, y, w, h).to_image());
+    }
+    assert!(a.view(390, 190, 80, 18).to_image() == after.view(390, 190, 80, 18).to_image());
+    host.click(307, 528)?;
+    pump(&mut host, &mut guest, |a, b| {
+        !a.app.menus.enabled(Target::Start) && b.app.menus.enabled(Target::Start)
+    })?;
+    assert!(host.app.game.session.is_none());
+    assert!(guest.app.game.session.is_none());
+    host.key(KeyCode::End)?;
+    assert_eq!(host.app.menus.settings.level, STOCK_LEVELS[1]);
+    let ready = guest.capture("room-ready")?;
+    assert!(ready.view(270, 516, 82, 25).to_image() != after.view(270, 516, 82, 25).to_image());
+    guest.click(307, 528)?;
+    pump(&mut host, &mut guest, |a, b| {
+        [a, b].iter().all(|client| {
+            client
+                .app
+                .game
+                .session
+                .as_ref()
+                .is_some_and(|s| s.world().game_started)
+        })
+    })?;
+    let countdown = host.capture("room-countdown")?;
+    pump(&mut host, &mut guest, |a, b| {
+        [a, b].iter().all(|client| {
+            client.app.game.session.as_ref().is_some_and(|s| {
+                s.countdown().is_none()
+                    && s.world().tick >= 60
+                    && s.world().players.iter().all(|p| p.is_alive)
+            })
+        })
+    })?;
+    for (client, label) in [(&mut host, "host"), (&mut guest, "guest")] {
+        let session = client.app.game.session.as_ref().unwrap();
+        assert_eq!(session.world().level_id, STOCK_LEVELS[1]);
+        assert_eq!(session.world().players[1].name, "Žofka");
+        assert_eq!(session.world().players[2].color, 6);
+        assert!(!client.app.menus.active());
+        let arena = client.capture(&format!("room-{label}-arena"))?;
+        assert!(arena.view(0, 0, 800, 515).to_image() != countdown.view(0, 0, 800, 515).to_image());
+    }
+    Ok(())
+}

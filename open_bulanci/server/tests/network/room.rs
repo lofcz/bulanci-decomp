@@ -34,7 +34,7 @@ fn interactive_lan_keeps_the_host_in_control_across_catalog_and_edit_loss() {
         .client
         .set_installed_maps(first + 1..first + 800)
         .unwrap();
-    let mut loss = [false; 4];
+    let mut loss = [false; 5];
     let mut pump = |owner: &mut Player, guest: &mut Player| {
         owner.poll();
         proxy.forward(|packet| {
@@ -46,6 +46,7 @@ fn interactive_lan_keeps_the_host_in_control_across_catalog_and_edit_loss() {
                 Message::SharedMaps { page, .. } if page.offset > 0 => 1,
                 Message::Room(RoomCommand::Edit { .. }) => 2,
                 Message::Room(RoomCommand::RequestMaps { .. }) => 3,
+                Message::Room(RoomCommand::Confirm { .. }) => 4,
                 _ => return true,
             };
             std::mem::replace(&mut loss[i], true)
@@ -101,7 +102,7 @@ fn interactive_lan_keeps_the_host_in_control_across_catalog_and_edit_loss() {
         pump(&mut host, &mut guest);
         host.phase() == Phase::Ended && guest.phase() == Phase::Ended
     });
-    assert_eq!(loss, [true; 4]);
+    assert_eq!(loss, [true; 5]);
     assert_eq!(host.initial, guest.initial);
     assert_eq!(
         host.initial.as_ref().unwrap().config.map_key,
@@ -136,6 +137,7 @@ fn broker_lobby_can_change_to_a_shared_community_map_before_launch() {
     });
     let mut guest = Player::new(NetworkClient::broker_join(addr, "game", "Ben").unwrap());
     guest.client.set_installed_maps([source.map_key()]).unwrap();
+    guest.client.wait_for_start_button();
     let mut pump = |a: &mut Player, b: &mut Player| {
         broker.poll().unwrap();
         a.poll();
@@ -156,7 +158,26 @@ fn broker_lobby_can_change_to_a_shared_community_map_before_launch() {
         pump(&mut host, &mut guest);
         guest.client.room_status().unwrap().choice == selection && !host.client.room_pending()
     });
+    assert!(guest.client.start_room(source.clone()).is_err());
     host.client.start_room(source.clone()).unwrap();
+    wait(|| {
+        pump(&mut host, &mut guest);
+        guest.client.room_status().unwrap().can_start
+            && host.client.room_status().unwrap().confirmed
+    });
+    let ready = guest.client.room_status().unwrap();
+    assert!(ready.started && !ready.confirmed);
+    assert!(!host.client.room_status().unwrap().can_start);
+    assert!(guest
+        .client
+        .start_room(LevelSource::stock(STOCK_LEVELS[0]).unwrap())
+        .is_err());
+    assert!(guest
+        .client
+        .edit_room(vec![renamed("Ben", 4)], None)
+        .is_err());
+    assert!(host.initial.is_none() && guest.initial.is_none());
+    guest.client.start_room(source.clone()).unwrap();
     wait(|| {
         pump(&mut host, &mut guest);
         host.phase() == Phase::Ended && guest.phase() == Phase::Ended

@@ -453,14 +453,18 @@ impl ClientApp {
             {
                 movie = self.menus.stop_history_movie().or(movie);
             }
-            if self.phase == AppPhase::Menu && self.menus.active() && !history {
+            if matches!(self.phase, AppPhase::Menu | AppPhase::Connecting)
+                && self.menus.active()
+                && !history
+            {
                 if let Some(menu) = self
                     .surfaces
                     .iter()
                     .find(|surface| surface.name() == crate::scene_runtime::MENU_SCENE_NAME)
                     .and_then(Surface::as_scene)
                 {
-                    menu.host().set_state("in_lobby", self.menus.showing_lobby());
+                    menu.host()
+                        .set_state("in_lobby", self.menus.showing_lobby());
                     menu.host().tick_background(now_ms).map_err(|error| {
                         anyhow::anyhow!("updating the menu behind a dialog: {error}")
                     })?;
@@ -561,7 +565,8 @@ impl ClientApp {
                 .as_scene()
                 .filter(|_| s.name() == crate::scene_runtime::MENU_SCENE_NAME);
             if let Some(menu) = menu {
-                menu.host().set_state("in_lobby", self.menus.showing_lobby());
+                menu.host()
+                    .set_state("in_lobby", self.menus.showing_lobby());
                 menu.host()
                     .set_state("reading_history", self.menus.showing_history());
                 menu.host().set_state("closing", self.exit_at_ms.is_some());
@@ -628,7 +633,10 @@ impl ClientApp {
             }
             HostCommand::Exit => self.begin_retail_exit(),
             HostCommand::PushScene(name) => {
-                if !self.menus.open_at(&name, self.mouse_logical, self.last_frame_ms) {
+                if !self
+                    .menus
+                    .open_at(&name, self.mouse_logical, self.last_frame_ms)
+                {
                     self.push_overlay(&name);
                 }
             }

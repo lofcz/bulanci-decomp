@@ -14,6 +14,8 @@ struct Launch {
 #[derive(Default)]
 pub(super) struct Lobby {
     installed: Vec<u32>,
+    manual_confirmation: bool,
+    confirming: Option<Instant>,
     shared: Vec<u32>,
     status: Option<RoomStatus>,
     next_catalog: Option<Instant>,
@@ -47,6 +49,14 @@ impl Lobby {
             .is_some_and(|upload| upload.revision != status.revision)
         {
             self.launch = None;
+        }
+        if !status.started || status.confirmed {
+            self.confirming = None;
+        } else if !self.manual_confirmation && self.confirming.is_none() {
+            self.confirming = Some(Instant::now());
+        }
+        if status.started {
+            self.edit = None;
         }
         self.status = Some(status);
     }
@@ -100,6 +110,14 @@ impl Lobby {
             if now >= *retry {
                 messages.push(edit.clone());
                 *retry = now + RETRY;
+            }
+        }
+        if let Some(when) = &mut self.confirming {
+            if now >= *when {
+                messages.push(RoomCommand::Confirm {
+                    revision: status.revision,
+                });
+                *when = now + RETRY;
             }
         }
         if let Some(upload) = &mut self.launch {
@@ -185,6 +203,9 @@ impl NetworkClient {
         selected == *received
     }
 
+    pub fn wait_for_start_button(&mut self) {
+        self.lobby.manual_confirmation = true;
+    }
     pub fn room_status(&self) -> Option<RoomStatus> {
         self.lobby.status
     }
@@ -198,7 +219,7 @@ impl NetworkClient {
     }
 
     pub fn room_pending(&self) -> bool {
-        self.lobby.edit.is_some() || self.lobby.launch.is_some()
+        self.lobby.edit.is_some() || self.lobby.launch.is_some() || self.lobby.confirming.is_some()
     }
 
     pub fn edit_room(
@@ -211,7 +232,8 @@ impl NetworkClient {
             .status
             .ok_or_else(|| invalid("not in a setup room"))?;
         validate_players(&players)?;
-        if players.len() != self.slots.len()
+        if room.started
+            || players.len() != self.slots.len()
             || players.iter().any(|p| p.color == AUTO_COLOR)
             || self.lobby.launch.is_some()
             || (choice.is_some() && self.slots.first() != Some(&0))
@@ -250,8 +272,7 @@ impl NetworkClient {
             .lobby
             .status
             .ok_or_else(|| invalid("not in a setup room"))?;
-        if self.slots.first() != Some(&0)
-            || !room.can_start
+        if !room.can_start
             || self.shared_maps().is_none()
             || self.room_pending()
             || source.map_key() != room.choice.map_key
@@ -259,6 +280,19 @@ impl NetworkClient {
             return Err(invalid("the lobby is not ready to start"));
         }
         let selected = MatchConfig::for_source(&source).map_err(invalid)?;
+        if self.slots.first() != Some(&0) {
+            if !room.started
+                || !self
+                    .config
+                    .as_ref()
+                    .is_some_and(|cfg| cfg.compatible(&selected))
+            {
+                return Err(invalid("selected map does not match the host"));
+            }
+            let now = Instant::now();
+            self.lobby.confirming = Some(now);
+            return self.drive_room(now);
+        }
         let bytes = if source.is_stock()
             || self
                 .config

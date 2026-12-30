@@ -7,6 +7,7 @@ mod model;
 mod movie;
 mod portraits;
 mod render;
+mod room;
 mod scroll;
 #[cfg(test)]
 mod tests;
@@ -84,6 +85,7 @@ pub struct Menus {
     lan_query: String,
     lan_selected: Option<std::net::SocketAddr>,
     lan_started: u64,
+    room: Option<room::Room>,
     roster: Vec<String>,
     capacity: u8,
     level_left: i32,
@@ -153,6 +155,7 @@ impl Menus {
             lan_query: String::new(),
             lan_selected: None,
             lan_started: 0,
+            room: None,
             roster: Vec::new(),
             capacity: 0,
             level_left: 0,
@@ -188,7 +191,8 @@ impl Menus {
     }
 
     pub(crate) fn showing_lobby(&self) -> bool {
-        self.lobby().is_some() || matches!(self.page(), Some(Page::LanAddress(_) | Page::LanGames(_)))
+        self.lobby().is_some()
+            || matches!(self.page(), Some(Page::LanAddress(_) | Page::LanGames(_)))
     }
 
     pub(crate) fn handle_display_shortcut(&mut self, input: &mut Input) -> bool {
@@ -273,6 +277,10 @@ impl Menus {
         self.portraits.clear();
         if let Some(saved) = self.saved.take() {
             self.settings = saved;
+        }
+        if self.room.take().is_some() {
+            self.search.clear();
+            self.filter_levels();
         }
         self.pages.clear();
         self.hovered = None;
@@ -375,7 +383,8 @@ impl Menus {
             return None;
         };
         let key = self.settings.level;
-        if lobby.join
+        if self.room.is_some()
+            || lobby.join
             || lobby.network == Network::Internet
             || STOCK_LEVELS.contains(&key)
             || self.visible_levels.is_empty()
@@ -487,7 +496,11 @@ impl Menus {
         if self.pages.is_empty() {
             match page {
                 Page::Lobby(lobby) => {
-                    self.portraits.lobby(lobby.local);
+                    self.portraits.lobby(if self.room.is_some() {
+                        lobby.total as usize
+                    } else {
+                        lobby.local
+                    });
                     self.entries = self
                         .settings
                         .players(lobby.local)
@@ -577,6 +590,7 @@ impl Menus {
         }
         match page {
             Page::Pause => Some(MenuAction::Resume),
+            Page::Lobby(_) if self.room.is_some() => Some(MenuAction::LeaveMatch),
             Page::Scores | Page::Waiting => Some(MenuAction::LeaveMatch),
             _ => None,
         }
@@ -592,11 +606,13 @@ impl Menus {
     fn filter_levels(&mut self) {
         let query = self.search.trim().to_lowercase();
         self.visible_levels.clear();
-        self.visible_levels.extend(
-            (0..self.levels.len()).filter(|&i| {
-                query.is_empty() || self.levels[i].title.to_lowercase().contains(&query)
-            }),
-        );
+        self.visible_levels
+            .extend((0..self.levels.len()).filter(|&i| {
+                self.room
+                    .as_ref()
+                    .is_none_or(|room| room.available(self.levels[i].key))
+                    && (query.is_empty() || self.levels[i].title.to_lowercase().contains(&query))
+            }));
         if let Some(&index) = self.visible_levels.get(self.level_index()) {
             self.settings.level = self.levels[index].key;
         }
@@ -606,6 +622,9 @@ impl Menus {
     }
 
     fn select_level(&mut self, row: usize) {
+        if !self.enabled(Target::Levels) {
+            return;
+        }
         if let Some(&index) = self.visible_levels.get(row) {
             self.settings.level = self.levels[index].key;
             self.reveal_level();
@@ -742,6 +761,11 @@ impl Menus {
             self.push(Page::InvalidName(slot));
             self.message = message;
             return None;
+        }
+        if let Some(room) = &self.room {
+            return room
+                .ready()
+                .then_some(MenuAction::StartRoom(self.settings.level));
         }
         let setup = match lobby.setup(&self.settings, &self.entries) {
             Ok(setup) => setup,
@@ -1031,7 +1055,7 @@ impl Menus {
             }
             return None;
         }
-        if key(KeyR) && self.replay && matches!(page, Page::Lobby(_)) {
+        if key(KeyR) && self.room.is_none() && self.replay && matches!(page, Page::Lobby(_)) {
             return self.activate(Target::Replay);
         }
         if key(F1) && matches!(page, Page::Lobby(_) | Page::Pause) {

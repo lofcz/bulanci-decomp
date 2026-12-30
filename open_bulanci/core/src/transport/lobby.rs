@@ -62,6 +62,8 @@ pub struct RoomStatus {
     pub catalog: u32,
     pub shared_count: Option<u16>,
     pub can_start: bool,
+    pub started: bool,
+    pub confirmed: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -77,6 +79,9 @@ pub enum RoomCommand {
         choice: Option<GameChoice>,
     },
     Start {
+        revision: u32,
+    },
+    Confirm {
         revision: u32,
     },
     Source {

@@ -1,4 +1,4 @@
-use super::{Lobby, Menus, Mode, Network, Page};
+use super::{Lobby, Menus, Mode, Network, Page, PlayerEntry};
 pub(super) const ACTIONS: [&str; 6] = [
     "Vlevo:",
     "Vpravo:",
@@ -222,6 +222,7 @@ impl Menus {
         match page {
             Page::Pause => Some((262, 195)),
             Page::Waiting => Some((400, 195)),
+            Page::Lobby(_) if self.room.is_some() => Some((470, 294)),
             _ => None,
         }
     }
@@ -238,6 +239,26 @@ impl Menus {
     }
 
     pub(super) fn enabled(&self, target: Target) -> bool {
+        if let Some(room) = &self.room {
+            let owner = room.seats.start == 0;
+            match target {
+                Target::Color(slot) | Target::Field(Field::Name(slot)) => {
+                    return !room.status.started && room.seats.contains(&slot)
+                }
+                Target::Start => {
+                    return room.ready()
+                        && PlayerEntry::invalid(&self.entries).is_none()
+                        && !self.visible_levels.is_empty()
+                }
+                Target::Rules
+                | Target::Levels
+                | Target::Field(Field::Search)
+                | Target::Scroll(super::scroll::Bar::LevelsX | super::scroll::Bar::LevelsY) => {
+                    return owner && !room.status.started
+                }
+                _ => {}
+            }
+        }
         match target {
             Target::History(button) => self.destination(button) != self.settings.history_page,
             Target::Start if self.browsing_lan() => self.lan_selected.is_some(),
@@ -365,7 +386,8 @@ impl Menus {
 
     fn lobby_controls(&self, lobby: Lobby, controls: &mut Vec<Control>) {
         use Control as C;
-        for i in 0..lobby.local {
+        let first = self.room.as_ref().map_or(0, |room| room.seats.start);
+        for i in 0..self.entries.len() {
             let x = 261 + 130 * i as i32;
             controls.push(C::new(Target::Color(i), x, 60, 83, 31));
             controls.push(C::new(
@@ -375,17 +397,24 @@ impl Menus {
                 NAME_WIDTH,
                 23,
             ));
-            controls.push(C::button(Target::Controls(i), x, 220, "Ovládání"));
+            if (first..first + lobby.local).contains(&i) {
+                controls.push(C::button(Target::Controls(i - first), x, 220, "Ovládání"));
+            }
         }
         if !lobby.join && lobby.total > 1 {
             controls.push(C::button(Target::Rules, 261, 258, "Typ hry"));
         }
         controls.push(C::button(Target::Options, 630, 260, "Nastavení"));
-        if !lobby.join {
-            if self.levels.len() > LEVEL_ROWS {
+        if !lobby.join || self.room.is_some() {
+            if !lobby.join && self.levels.len() > LEVEL_ROWS {
                 controls.push(C::new(Target::Field(Field::Search), 318, 292, 100, 22));
             }
             self.level_list().controls(controls);
+        }
+        if self.room.is_some() {
+            controls.push(C::button(Target::Start, 270, 516, "Start"));
+            controls.push(C::button(Target::Back, 370, 516, "Zrušit"));
+            return;
         }
         if lobby.network == Network::Internet {
             let x = if lobby.join { 260 } else { 480 };

@@ -630,22 +630,26 @@ impl Menus {
             p.resource(0x1001b, x, 103, 128);
             p.actor(x + 10, 118, i, player.color);
         }
-        if !lobby.join {
-            for slot in lobby.local..lobby.total as usize {
+        if !lobby.join || self.room.is_some() {
+            for slot in self.entries.len()..lobby.total as usize {
                 let x = 264 + slot as i32 * 130;
                 p.resource(0x1001b, x, 103, 90);
                 p.center(x + 38, 133, "?", 16, DIM);
                 p.center(x + 38, 191, "Volné místo", 14, DIM);
             }
         }
-        if lobby.join {
+        if lobby.join && self.room.is_none() {
             p.label(260, 265, "Level a pravidla vybírá hostitel.", 14, TEXT);
         } else {
-            let caption = if lobby.total == 1 {
+            let caption = if lobby.total == 1 || lobby.join {
                 p.fonts
                     .pick(16)
                     .draw_cell_top(p.canvas, "Typ hry:", 250., 260., STATIC_TEXT, 2);
-                Mode::Time.caption(bulanci_core::RoundRules::training().limit)
+                if lobby.join {
+                    self.settings.mode.caption(self.settings.limit())
+                } else {
+                    Mode::Time.caption(bulanci_core::RoundRules::training().limit)
+                }
             } else {
                 self.settings.mode.caption(self.settings.limit())
             };
@@ -653,7 +657,7 @@ impl Menus {
                 .pick(14)
                 .draw_cell_top(p.canvas, &caption, 351., 262., STATIC_TEXT, 2);
         }
-        if !lobby.join {
+        if !lobby.join || self.room.is_some() {
             p.fonts
                 .pick(16)
                 .draw_cell_top(p.canvas, "Levely:", 250., 294., STATIC_TEXT, 2);
@@ -683,7 +687,10 @@ impl Menus {
                     );
                 }
                 let stock = bulanci_core::levels::STOCK_LEVELS.contains(&level.key);
-                if lobby.network != Network::Internet && (large_catalog || !stock) {
+                if self.room.is_none()
+                    && lobby.network != Network::Internet
+                    && (large_catalog || !stock)
+                {
                     let preview = if stock {
                         let id = self.previews[index]
                             .get_or_init(|| bulanci_core::levels::preface(level.key).ok());
@@ -710,6 +717,17 @@ impl Menus {
             } else {
                 p.center(360, 396, "Žádné levely", 14, DIM);
             }
+        }
+        if self.room.is_some() {
+            if self.page() == Some(Page::Lobby(lobby)) {
+                let notice = if self.message.is_empty() {
+                    self.room_notice(p.now)
+                } else {
+                    self.message.clone()
+                };
+                p.label(270, 495, p.fit(&notice, 14, 460, false), 14, STATIC_TEXT);
+            }
+            return;
         }
         if lobby.network == Network::Internet {
             let x = if lobby.join { 260 } else { 480 };

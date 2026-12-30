@@ -226,6 +226,7 @@ impl ClientApp {
             let key = match &action {
                 MenuAction::StartLocal(setup) | MenuAction::Host(setup) => Some(setup.level),
                 MenuAction::Join(_) => self.game.maps.custom,
+                MenuAction::StartRoom(key) => Some(*key),
                 MenuAction::Replay => self
                     .game
                     .last_replay
@@ -245,6 +246,17 @@ impl ClientApp {
                 self.start_game(setup, false)?
             }
             MenuAction::Join(setup) => self.start_game(setup, true)?,
+            MenuAction::StartRoom(key) => {
+                let (source, _) = self.game.maps.open(key)?;
+                let client = self.game.client.as_mut().context("missing network room")?;
+                if !client.room_pending()
+                    && client
+                        .room_status()
+                        .is_some_and(|room| room.can_start && room.choice.map_key == key)
+                {
+                    client.start_room(source)?;
+                }
+            }
             MenuAction::LeaveMatch => {
                 let local_players = self
                     .game
@@ -363,7 +375,7 @@ impl ClientApp {
         };
         if let Some(addr) = endpoint {
             let brokered = setup.network == Network::Internet;
-            let client = if join {
+            let mut client = if join {
                 #[cfg(target_arch = "wasm32")]
                 let mut client = NetworkClient::join_websocket_local(
                     &addr,
@@ -396,7 +408,7 @@ impl ClientApp {
                         &names,
                         config,
                         source,
-                        false,
+                        !self.direct,
                     )?
                 }
                 #[cfg(not(target_arch = "wasm32"))]
@@ -406,6 +418,14 @@ impl ClientApp {
                     NetworkClient::host_source(addr, &names, config, source)?
                 }
             };
+            client.set_installed_maps(self.menus.installed_maps())?;
+            if !self.direct {
+                client.wait_for_start_button();
+                #[cfg(not(target_arch = "wasm32"))]
+                if !join {
+                    client.open_lobby()?;
+                }
+            }
             eprintln!("Connecting to {addr} from {}", client.local_addr()?);
             self.game.client = Some(client);
             self.phase = AppPhase::Connecting;
@@ -586,6 +606,9 @@ impl ClientApp {
         let Some(net) = &mut self.game.client else {
             return Ok(());
         };
+        if self.phase == AppPhase::Connecting {
+            self.menus.send_room_edits(net)?;
+        }
         #[cfg(not(target_arch = "wasm32"))]
         let events = net.poll()?;
         #[cfg(target_arch = "wasm32")]
@@ -609,7 +632,7 @@ impl ClientApp {
             };
             match event {
                 NetworkEvent::Lobby { players, capacity } => {
-                    if self.phase == AppPhase::Connecting {
+                    if self.phase == AppPhase::Connecting && net.room_status().is_none() {
                         self.menus.waiting(players, capacity);
                     }
                 }
@@ -621,6 +644,7 @@ impl ClientApp {
                 } => {
                     let pack = self.game.maps.for_match(&config)?;
                     let setup = self.game.setup.as_mut().context("missing network setup")?;
+                    self.menus.accept_room(net, setup);
                     setup.level = config.map_key;
                     setup.total = config.capacity;
                     let session = Session::online(snapshot, net.local_slots(), &setup.players)?;
@@ -674,6 +698,11 @@ impl ClientApp {
             }
         }
         if let Some(client) = &self.game.client {
+            if self.phase == AppPhase::Connecting && !self.direct {
+                if let Some(setup) = self.game.setup.as_ref() {
+                    self.menus.sync_room(client, setup.network);
+                }
+            }
             if let Some((ready, total)) = client.rematch_status() {
                 self.menus
                     .set_rematch_status(ready, total, client.rematch_requested());

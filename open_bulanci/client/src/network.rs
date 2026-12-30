@@ -1376,7 +1376,8 @@ impl NetworkClient {
                     if room.is_none_or(|new| {
                         new.revision < old.revision
                             || (new.revision == old.revision
-                                && (new.acknowledged < old.acknowledged
+                                && ((old.confirmed && !new.confirmed)
+                                    || new.acknowledged < old.acknowledged
                                     || new.request < old.request))
                     }) {
                         return Ok(());
@@ -1389,6 +1390,7 @@ impl NetworkClient {
                 {
                     self.validate_config(&config)?;
                     if roster.len() > config.capacity as usize
+                        || roster.len() < slot as usize + self.profiles.len()
                         || roster
                             .iter()
                             .any(|entry| entry.color >= 8 || !valid_text(&entry.name, MAX_NAME))

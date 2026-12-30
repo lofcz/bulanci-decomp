@@ -7,10 +7,12 @@ pub(super) struct Member {
     keys: Vec<u32>,
     complete: bool,
     acknowledged: u32,
+    confirmed: bool,
 }
 
 pub(super) struct Lobby {
     choice: GameChoice,
+    started: bool,
     revision: u32,
     catalog: u32,
     shared: Option<Vec<u32>>,
@@ -48,6 +50,7 @@ impl GameHost {
                 map_key: self.config.map_key,
                 rules: self.config.rules,
             },
+            started: false,
             revision: 1,
             catalog: 1,
             shared: None,
@@ -59,6 +62,10 @@ impl GameHost {
     pub(super) fn refresh_catalog(&mut self) {
         let Some(room) = &mut self.lobby else { return };
         room.changed();
+        room.started = false;
+        for player in &mut self.clients {
+            player.member.confirmed = false;
+        }
         room.catalog = room.catalog.wrapping_add(1).max(1);
         room.shared = None;
         let Some((owner, guests)) = self.clients.split_first() else {
@@ -87,7 +94,11 @@ impl GameHost {
             request: (!client.member.complete).then_some(client.member.keys.len() as u16),
             catalog: room.catalog,
             shared_count: room.shared.as_ref().map(|maps| maps.len() as u16),
-            can_start: room.shared.is_some()
+            started: room.started,
+            confirmed: client.member.confirmed,
+            can_start: !client.member.confirmed
+                && (client.slot == 0 || room.started)
+                && room.shared.is_some()
                 && roster.len() == self.config.capacity as usize
                 && !roster
                     .iter()
@@ -113,6 +124,9 @@ impl GameHost {
         }
         client.member.acknowledged = sequence;
         let room = self.lobby.as_mut().unwrap();
+        if room.started {
+            return;
+        }
         let mut changed = client.players != players;
         client.players = players;
         if let Some(game) = choice.filter(|g| {
@@ -145,7 +159,11 @@ impl GameHost {
             ..self.config.clone()
         };
         self.source = (!source.is_stock()).then_some(source);
-        self.start_if_full(now)
+        let room = self.lobby.as_mut().unwrap();
+        room.changed();
+        room.started = true;
+        self.clients[0].member.confirmed = true;
+        self.send_lobby(now)
     }
 
     fn upload_source(
@@ -235,6 +253,14 @@ impl GameHost {
                 players,
                 choice,
             } => self.edit_room(index, sequence, players, choice),
+            RoomCommand::Confirm { revision }
+                if index > 0 && room.started && revision == room.revision =>
+            {
+                self.clients[index].member.confirmed = true;
+                if self.clients.iter().all(|c| c.member.confirmed) {
+                    return self.start_if_full(now);
+                }
+            }
             RoomCommand::Start { revision } | RoomCommand::Source { revision, .. }
                 if index == 0
                     && revision == room.revision

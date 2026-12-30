@@ -386,6 +386,7 @@ pub enum MenuAction {
     StartLocal(MatchSetup),
     Host(MatchSetup),
     Join(MatchSetup),
+    StartRoom(u32),
     NetworkPause(bool),
     SendChat { slot: u8, text: String },
     Resume,
