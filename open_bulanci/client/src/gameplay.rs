@@ -29,6 +29,10 @@ use winit::keyboard::KeyCode;
 
 pub const LAST_REPLAY: &str = "LastMatch";
 
+fn limit_confirmations(events: &mut Vec<NetworkEvent>, through: u64) {
+    events.retain(|event| !matches!(event, NetworkEvent::Frame(frame) if frame.tick > through));
+}
+
 pub struct Game {
     pub retail: Option<RetailAssets>,
     pub maps: MapLibrary,
@@ -43,6 +47,7 @@ pub struct Game {
     setup: Option<MatchSetup>,
     host: bool,
     seed: Option<u32>,
+    tick_limit: Option<u64>,
     client: Option<NetworkClient>,
     discovery: Option<LanBrowser>,
     last_replay: Option<Arc<Replay>>,
@@ -118,6 +123,7 @@ impl Game {
             setup: None,
             host: false,
             seed: options.seed,
+            tick_limit: options.ticks,
             client: None,
             discovery: None,
             last_replay: last_replay.map(Arc::new),
@@ -532,6 +538,7 @@ impl ClientApp {
     }
 
     fn enter_play(&mut self, mut session: Session, pack: Option<RetailAssets>) {
+        session.tick_limit = self.game.tick_limit;
         if let Some(graph) = &mut self.game.net_graph {
             *graph = netgraph::NetGraph::default();
         }
@@ -620,6 +627,13 @@ impl ClientApp {
     pub(crate) fn play_replay(&mut self, replay: Arc<Replay>) -> Result<()> {
         let pack = self.game.maps.for_match(&replay.initial.config)?;
         let session = Session::playback(replay)?;
+        if self
+            .game
+            .tick_limit
+            .is_some_and(|tick| tick < session.first_tick)
+        {
+            bail!("Replay starts at tick {}", session.first_tick);
+        }
         self.game.disconnect();
         self.menus.set_network_chat(None);
         self.enter_play(session, pack);
@@ -830,6 +844,10 @@ impl ClientApp {
             }
             std::mem::take(&mut self.game.pending_events)
         };
+        let mut events = events;
+        if let Some(limit) = self.game.tick_limit {
+            limit_confirmations(&mut events, limit);
+        }
         self.menus.set_network_chat(Some(net));
         for event in events {
             let Some(net) = &mut self.game.client else {
@@ -918,7 +936,12 @@ impl ClientApp {
                     if let Some(session) = self.game.session.as_mut() {
                         session.history_unavailable();
                     }
-                    if self.game.session.as_ref().is_some_and(Session::complete) {
+                    if self
+                        .game
+                        .session
+                        .as_ref()
+                        .is_some_and(|s| s.complete() || s.at_tick_limit())
+                    {
                         self.menus.set_rematch_status(0, 0, false);
                         if net.rematch_requested() {
                             self.menus.show_message(reason);
@@ -930,6 +953,9 @@ impl ClientApp {
                     bail!("Disconnected: {reason}");
                 }
             }
+        }
+        if let Some(session) = self.game.session.as_mut() {
+            session.limit_checkpoint()?;
         }
         if let Some(client) = &self.game.client {
             if self.phase == AppPhase::Connecting && !self.direct {
@@ -971,6 +997,14 @@ impl ClientApp {
         Ok(())
     }
     pub fn update_game(&mut self, input: &Input, delta: Duration, blocked: bool) -> Result<()> {
+        if self
+            .game
+            .session
+            .as_ref()
+            .is_some_and(Session::at_tick_limit)
+        {
+            return Ok(());
+        }
         let controls = (!blocked && self.focused).then_some(input);
         let playback = self
             .game

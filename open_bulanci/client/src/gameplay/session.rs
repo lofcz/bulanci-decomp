@@ -173,6 +173,7 @@ pub struct Session {
     replay_paused: bool,
     replay_speed: u64,
     pub(super) first_tick: u64,
+    pub(super) tick_limit: Option<u64>,
     awaiting_snapshot: bool,
 }
 
@@ -291,6 +292,7 @@ impl Session {
             replay_paused: false,
             replay_speed: 1,
             first_tick,
+            tick_limit: None,
             awaiting_snapshot: false,
         }
     }
@@ -304,9 +306,71 @@ impl Session {
         }
     }
 
+    pub(super) fn at_tick_limit(&self) -> bool {
+        self.tick_limit
+            .is_some_and(|tick| self.confirmed().0 >= tick)
+    }
+
+    pub(super) fn limit_checkpoint(&mut self) -> Result<()> {
+        self.limit_checkpoint_from(None)
+    }
+
+    fn limit_checkpoint_from(&mut self, previous: Option<Snapshot>) -> Result<()> {
+        let Some(limit) = self.tick_limit else {
+            return Ok(());
+        };
+        if self.confirmed().0 <= limit || self.needs_history() {
+            return Ok(());
+        }
+        let Timeline::Connected(peer) = &mut self.timeline else {
+            return Ok(());
+        };
+        if self
+            .finished_part
+            .as_ref()
+            .is_some_and(|part| (part.initial.tick..=part.last_tick()).contains(&limit))
+        {
+            self.recording = self.finished_part.take();
+        }
+        let replay = self
+            .recording
+            .as_mut()
+            .filter(|r| (r.initial.tick..=r.last_tick()).contains(&limit))
+            .with_context(|| format!("No match history for requested tick {limit}"))?;
+        let end = (limit - replay.initial.tick) as usize;
+        let start = previous.filter(|snapshot| {
+            replay.frames[..end]
+                .binary_search_by_key(&snapshot.tick, |frame| frame.tick)
+                .is_ok_and(|index| replay.frames[index].hash == snapshot.hash)
+        });
+        let initial = if let Some(snapshot) = start {
+            self.hud.rewind_scores();
+            snapshot
+        } else {
+            self.hud = Hud::default();
+            replay.initial.clone()
+        };
+        let begin = (initial.tick - replay.initial.tick) as usize;
+        let mut restored = Predictor::new(initial)?;
+        record_replay_scores(restored.confirmed_snapshot(), &mut self.hud);
+        for frame in &replay.frames[begin..end] {
+            restored.receive(frame.to_frame())?;
+            record_replay_scores(restored.confirmed_snapshot(), &mut self.hud);
+        }
+        if let Some(&slot) = self.controls.slots.first() {
+            restored.set_local_player(slot)?;
+        }
+        **peer = restored;
+        replay.frames.truncate(end);
+        self.first_tick = replay.initial.tick;
+        self.motion.reset(peer.confirmed_snapshot());
+        self.hud.record_network_scores(peer);
+        Ok(())
+    }
+
     pub(super) fn player_offsets(&self) -> [bulanci_core::Position; MAX_PLAYERS as usize] {
         match &self.timeline {
-            Timeline::Connected(peer) if !self.awaiting_snapshot => {
+            Timeline::Connected(peer) if !self.awaiting_snapshot && !self.at_tick_limit() => {
                 self.motion.offsets(peer, self.locals())
             }
             _ => Default::default(),
@@ -466,6 +530,7 @@ impl Session {
         }
         Ok(())
     }
+
     pub fn needs_history(&self) -> bool {
         matches!(&self.timeline, Timeline::Connected(_))
             && self
@@ -512,7 +577,19 @@ impl Session {
         Ok(())
     }
     pub fn sync(&mut self, snapshot: Snapshot) -> Result<()> {
-        self.sync_through(snapshot, self.part_end())
+        if self.at_tick_limit() {
+            return Ok(());
+        }
+        let previous = self
+            .tick_limit
+            .filter(|&limit| snapshot.tick > limit)
+            .and_then(|_| self.network_peer())
+            .map(|peer| peer.confirmed_snapshot().clone());
+        self.sync_through(snapshot, self.part_end())?;
+        if previous.is_some() {
+            self.limit_checkpoint_from(previous)?;
+        }
+        Ok(())
     }
 
     fn sync_through(&mut self, snapshot: Snapshot, boundary: u64) -> Result<()> {
@@ -593,6 +670,7 @@ impl Session {
         }
         Ok(())
     }
+
     fn local_command(
         host: &mut Authority,
         recording: &mut Option<Replay>,
@@ -656,6 +734,7 @@ impl Session {
                 player.last_tick(),
                 &mut self.replay_paused,
             ) {
+                let target = target.min(self.tick_limit.unwrap_or(u64::MAX));
                 if target < now {
                     self.hud.rewind_scores();
                 }
@@ -740,7 +819,9 @@ impl Session {
         let Timeline::Connected(peer) = &self.timeline else {
             return Ok(());
         };
-        let target = peer.advance_target(input_tick);
+        let target = peer
+            .advance_target(input_tick)
+            .min(self.tick_limit.unwrap_or(u64::MAX));
         while let Timeline::Connected(peer) = &mut self.timeline {
             if peer.tick() >= target || peer.phase() == Phase::Ended {
                 break;
@@ -762,7 +843,7 @@ impl Session {
         menu_open: bool,
         mut after_tick: impl FnMut(&Self),
     ) -> Result<()> {
-        if self.round_over() {
+        if self.round_over() || self.at_tick_limit() {
             return Ok(());
         }
         if let Some(client) = network.as_deref() {
@@ -834,7 +915,10 @@ impl Session {
                 }
             }
             after_tick(self);
-            if self.round_over() || (paused_local && !self.pause_timers_pending()) {
+            if self.round_over()
+                || self.at_tick_limit()
+                || (paused_local && !self.pause_timers_pending())
+            {
                 break;
             }
         }
@@ -876,7 +960,7 @@ mod tests {
         }
     }
 
-    fn split_match(countdown: bool) -> Result<Authority> {
+    fn split_lobby(countdown: bool) -> Result<Authority> {
         let config = MatchConfig {
             capacity: 3,
             networked: true,
@@ -892,6 +976,11 @@ mod tests {
             .collect();
         let mut host = Authority::new(config.clone(), config.simulation()?, roster)?;
         host.schedule(1, Command::Start)?;
+        Ok(host)
+    }
+
+    fn split_match(countdown: bool) -> Result<Authority> {
+        let mut host = split_lobby(countdown)?;
         host.advance()?;
         Ok(host)
     }
@@ -905,6 +994,114 @@ mod tests {
         }
         let game = Session::online(start, &[2, 0], &profiles)?;
         assert_eq!(game.locals(), [2, 0]);
+        Ok(())
+    }
+
+    #[test]
+    fn tick_limit_stops_local_catchup_and_accelerated_playback_on_the_same_frame() -> Result<()> {
+        let setup = two_players();
+        let source = LevelSource::stock(setup.level)?;
+        let config = config(&setup, &source, 57, false)?;
+        let mut local = Session::local(&setup, config.clone(), source.clone())?;
+        let mut full = Session::local(&setup, config, source)?;
+        for game in [&mut local, &mut full] {
+            game.update(Duration::from_millis(17), None, None, false, |_| {})?;
+            game.pause(None, true)?;
+            game.pause(None, false)?;
+        }
+        full.update(LONG_FRAME, None, None, false, |_| {})?;
+        let mut replay = Session::playback(full.take_recording().unwrap())?;
+        replay.replay_speed = 8;
+        for game in [&mut local, &mut replay] {
+            game.tick_limit = Some(8);
+            let mut last = 0;
+            game.update(LONG_FRAME, None, None, false, |s| last = s.confirmed().0)?;
+            assert_eq!(last, 8);
+            assert!(!game.complete());
+            game.update(LONG_FRAME, None, None, false, |_| panic!("past limit"))?;
+        }
+        assert_eq!(local.confirmed(), replay.confirmed());
+        assert_eq!(local.world(), replay.world());
+        let saved = local.take_recording().unwrap();
+        assert_eq!(saved.last_tick(), 8);
+        assert_eq!(saved.verify()?.hash, replay.confirmed().1);
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn tick_limit_matches_the_host_after_batch_prediction_or_snapshot_recovery() -> Result<()> {
+        use crate::network::NetworkEvent;
+        use bulanci_core::Position;
+        use std::net::{Ipv4Addr, UdpSocket};
+
+        let mut host = split_lobby(false)?;
+        let start = host.snapshot();
+        let setup = two_players();
+        let session = |snapshot| {
+            let mut game = Session::online(snapshot, &[1, 2], &setup.players)?;
+            game.tick_limit = Some(8);
+            Ok::<_, anyhow::Error>(game)
+        };
+        let mut live = session(start.clone())?;
+        let mut sync = session(start.clone())?;
+        let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?;
+        let mut client = NetworkClient::join(socket.local_addr()?, "P1")?;
+        live.receive(host.advance()?, &mut client)?;
+        live.predict_to(20, |_| {})?;
+        assert_eq!(live.network_peer().unwrap().tick(), 8);
+        let mut events = Vec::new();
+        let mut expected = None;
+        for tick in 2..=12 {
+            host.submit(InputFrame {
+                tick,
+                player: 0,
+                inputs: FrameInputs {
+                    down: true,
+                    ..Default::default()
+                },
+            })?;
+            events.push(NetworkEvent::Frame(host.advance()?));
+            if tick == 6 {
+                sync.sync(host.sync_snapshot())?;
+            }
+            if tick == 8 {
+                expected = Some(host.snapshot());
+            }
+        }
+        let expected = expected.unwrap();
+        events.push(NetworkEvent::ReplayUnavailable);
+        super::super::limit_confirmations(&mut events, 8);
+        assert!(matches!(
+            events.pop(),
+            Some(NetworkEvent::ReplayUnavailable)
+        ));
+        for event in events.into_iter().rev() {
+            let NetworkEvent::Frame(frame) = event else {
+                unreachable!()
+            };
+            live.receive(frame, &mut client)?;
+        }
+        sync.sync(host.sync_snapshot())?;
+        assert_eq!(sync.confirmed(), (expected.tick, expected.hash));
+        let mut split = session(start.clone())?;
+        split.sync_through(host.sync_snapshot(), 10)?;
+        assert!(split.finished_part.is_some());
+        let mut late = session(host.snapshot())?;
+        late.limit_checkpoint()?;
+        assert!(late.needs_history());
+        let mut history = Replay::new(start);
+        history.record_authoritative(&host)?;
+        late.receive_history(history)?;
+        for mut game in [live, sync, split, late] {
+            game.limit_checkpoint()?;
+            game.motion.advance(Duration::ZERO, 3);
+            assert!(game.take_finished_part().is_none());
+            assert_eq!(game.player_offsets(), [Position::default(); 4]);
+            assert_eq!(game.confirmed(), (expected.tick, expected.hash));
+            assert_eq!(game.world(), &expected.simulation.state);
+            assert_eq!(game.take_recording().unwrap().verify()?, expected);
+        }
         Ok(())
     }
 

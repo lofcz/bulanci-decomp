@@ -180,6 +180,67 @@ struct Player {
     stopped: bool,
 }
 
+fn render_this_frame(options: &Options, frame: u64, done: bool) -> bool {
+    !options.headless || options.frames.is_some() || done || frame == 1
+}
+
+#[test]
+fn headless_frame_limit_renders_every_requested_frame_even_with_a_tick_limit() -> Result<()> {
+    let options = |args: &str| Options::parse(args.split_whitespace().map(str::to_owned));
+    let frames = options("--headless --frames 3 --ticks 5")?;
+    assert!((1..=3).all(|n| render_this_frame(&frames, n, n == 3)));
+    let capture = options("--headless --ticks 5 --capture sample.png")?;
+    assert!(render_this_frame(&capture, 1, false));
+    assert!(!render_this_frame(&capture, 2, false));
+    assert!(render_this_frame(&capture, 5, true));
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "requires a wgpu adapter and orig/bulanci.exe"]
+fn headless_and_slow_display_capture_the_same_tick_limit() -> Result<()> {
+    let depth = crate::gpu::ColorDepth::Rgb565;
+    let mut renderer = futures_lite::future::block_on(Renderer::with_color_depth(None, depth))?;
+    let mut capture = |headless| -> Result<_> {
+        let args = "--level 1 --players 2 --seed 7240 --rgb565 --ticks 11";
+        let mut options = Options::reference(args.split_whitespace().map(str::to_owned))?;
+        options.headless = headless;
+        let app = ClientApp::isolated(&options)?;
+        let mut input = Input::default();
+        input.key(app.menus.settings.players(2)[0].keys[1], true);
+        let mut player = Player {
+            options,
+            app,
+            input,
+            canvas: Canvas::new(),
+            network_wake: NetworkWake::default(),
+            frames: 0,
+            start: Instant::now() - Duration::from_secs(1),
+            stopped: false,
+        };
+        let mut first = None;
+        while !player.frame(Some(&mut renderer))? {
+            assert!(headless && player.frames < 11);
+            if player.frames == 1 {
+                first = Some(renderer.capture()?);
+            }
+        }
+        let session = player.app.game.session.as_mut().unwrap();
+        let (tick, hash) = session.confirmed();
+        assert_eq!(tick, 11);
+        assert_eq!(session.take_recording().unwrap().verify()?.hash, hash);
+        let image = renderer.capture()?;
+        assert!(first.is_none_or(|frame| frame != image));
+        Ok((hash, image))
+    };
+    let (hash, image) = capture(true)?;
+    let (display_hash, display) = capture(false)?;
+    assert_eq!(hash, display_hash);
+    assert!(image == display);
+    Ok(())
+}
+
 impl Player {
     fn new(options: Options) -> Result<Self> {
         let app = ClientApp::new(&options)?;
@@ -242,7 +303,9 @@ impl Player {
         self.app.update(&self.input, now)?;
         self.input.reset();
         self.input.set_touch_mode(touch_mode(&self.app));
-        self.frames += 1;
+        if renderer.is_some() || self.options.frames.is_none() {
+            self.frames += 1;
+        }
         let done = self.options.frames.is_some_and(|n| self.frames >= n)
             || self
                 .app
@@ -253,8 +316,7 @@ impl Player {
                     !session.needs_history() && (session.confirmed().0 >= n || session.complete())
                 }) || (self.options.headless && self.options.network() && session.complete())
             });
-        let draw =
-            !self.options.headless || self.options.ticks.is_none() || done || self.frames == 1;
+        let draw = render_this_frame(&self.options, self.frames, done);
         if let Some(renderer) = renderer.filter(|_| draw) {
             self.app.draw(&mut self.canvas);
             self.input.draw_touch(&mut self.canvas);
