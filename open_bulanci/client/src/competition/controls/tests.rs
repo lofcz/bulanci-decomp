@@ -2,6 +2,68 @@ use super::*;
 use bulanci_core::arena::{Arena, Mode, Settings};
 
 #[test]
+fn pointer_elevation_respects_occlusion_smoke_and_allies() -> anyhow::Result<()> {
+    use bulanci_core::arena::{combat::SMOKE_TICKS, Smoke};
+    let mut frame = Arena::new(Settings::new(Mode::Tdm))?.frame;
+    frame.map = 0;
+    frame.players.truncate(2);
+    frame.broken_lights = u64::MAX;
+    let base = Point::new(80, 260, 0);
+    frame.players[0].spawn(base, 0);
+    frame.players[1].spawn(base + Point::new(72, 0, 22), 0);
+    frame.players[0].team = 0;
+    frame.players[1].team = 1;
+    let mut view = Controls::new(None);
+    view.focus(&frame, &frame.players[0], Duration::ZERO);
+    let at = |f: &Frame| {
+        let target = aim_at(&f.players[1]);
+        let cursor = view.camera.project(target + Point::new(3, 0, 0));
+        aim(f, &f.players[0], view.camera, cursor, Weapon::Pistol)
+    };
+    let floor = aim_at(&frame.players[0]).z;
+    assert_eq!(at(&frame), aim_at(&frame.players[1]) + Point::new(3, 0, 0));
+    frame.players[1].team = 0;
+    assert_eq!(at(&frame).z, floor);
+    frame.players[1].team = 1;
+    frame.players[0].flash_until = frame.tick + 1;
+    assert_eq!(at(&frame).z, floor);
+    frame.players[0].flash_until = 0;
+    frame.smokes.push(Smoke {
+        pos: base,
+        expires: frame.tick + SMOKE_TICKS,
+    });
+    assert_eq!(at(&frame).z, floor);
+    frame.smokes.clear();
+    frame.players[1].pos = base + Point::new(220, 0, 22);
+    assert_eq!(at(&frame).z, floor);
+    Ok(())
+}
+
+#[test]
+fn scope_survives_sampling_and_is_cleared_on_weapon_switch_or_input_loss() -> anyhow::Result<()> {
+    let mut frame = Arena::new(Settings::new(Mode::Tdm))?.frame;
+    frame.players[0].spawn(Point::new(80, 48, 0), 0);
+    let player = &frame.players[0];
+    let mut controls = Controls::new(None);
+    controls.focus(&frame, player, Duration::ZERO);
+    let mut input = Input::default();
+    input.key(Digit7, true);
+    input.right_pressed_at = Some((474., 330.));
+    controls.sample(&frame, player, &input, false, VoteCommand::None);
+    assert_eq!(controls.pending().weapon, Some(Weapon::Sniper));
+    assert!(controls.pending().scoped);
+    controls.consume();
+    assert!(controls.pending().scoped);
+    input.reset();
+    input.key(Digit1, true);
+    controls.sample(&frame, player, &input, false, VoteCommand::None);
+    assert!(!controls.pending().scoped);
+    controls.sample(&frame, player, &input, true, VoteCommand::None);
+    assert!(!controls.scoped && !controls.pending().scoped);
+    Ok(())
+}
+
+#[test]
 fn scoped_callouts_never_pull_the_reticle_or_redirect_a_shot() -> anyhow::Result<()> {
     use crate::{gfx::Rect, input::TouchMode};
     use winit::event::TouchPhase::*;

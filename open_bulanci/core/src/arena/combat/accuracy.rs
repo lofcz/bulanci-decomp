@@ -29,13 +29,21 @@ fn burst(tick: u32, actor: &Actor) -> u8 {
 }
 
 pub(super) fn fired(tick: u32, actor: &mut Actor) {
-    match actor.weapon {
-        Weapon::MachineGun | Weapon::Pistol => {
-            actor.motion.recoil = burst(tick, actor).saturating_add(1);
-            actor.motion.last_weapon = actor.weapon;
-            actor.motion.fired = tick;
-        }
-        _ => actor.motion.recoil = 0,
+    actor.motion.recoil = match actor.weapon {
+        Weapon::MachineGun | Weapon::Pistol => burst(tick, actor).saturating_add(1),
+        _ => 0,
+    };
+    actor.motion.last_weapon = actor.weapon;
+    actor.motion.fired = tick;
+}
+
+impl super::Motion {
+    pub fn airborne(self) -> bool {
+        self.airborne
+    }
+
+    pub fn last_shot(self, weapon: Weapon) -> Option<u32> {
+        (self.fired > 0 && self.last_weapon == weapon).then_some(self.fired)
     }
 }
 
@@ -45,7 +53,6 @@ pub fn accuracy(frame: &Frame, actor: &Actor) -> Accuracy {
         Weapon::Pistol => (PISTOL, 0, 47, 110),
         Weapon::MachineGun => (MACHINE_GUN, 0, 62, 130),
         Weapon::Shotgun => (&[][..], 0, 32, 90),
-
         Weapon::Sniper if actor.motion.scoped => (&[][..], 0, 68, 160),
         Weapon::Sniper => (&[][..], 8, 84, 180),
         _ => return Accuracy::default(),
@@ -63,7 +70,7 @@ pub fn accuracy(frame: &Frame, actor: &Actor) -> Accuracy {
     if actor.motion.airborne {
         let vertical = v.z.unsigned_abs().min(5 * SUBPIXEL as u32);
         let rise = (vertical * 10000 / (5 * SUBPIXEL as u32)).isqrt() as i32;
-        spread += air * (25 + (rise - 25).max(0)) / 100;
+        spread += air * rise.max(25) / 100;
     } else {
         let landing = actor.motion.landing.saturating_sub(frame.tick);
         spread += landing.min(HZ / 4) as i32 * 5;
@@ -88,6 +95,12 @@ fn offset(actor: &Actor, target: Point, lateral: i32, vertical: i32) -> Point {
 
 pub fn compensate(frame: &Frame, actor: &Actor, target: Point) -> Point {
     offset(actor, target, -accuracy(frame, actor).recoil, 0)
+}
+
+impl Accuracy {
+    pub fn center(self, actor: &Actor, target: Point) -> Point {
+        offset(actor, target, self.recoil, 0)
+    }
 }
 
 fn sample(frame: &Frame, actor: &Actor, spread: i32) -> (i32, i32) {

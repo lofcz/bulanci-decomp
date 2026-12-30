@@ -417,8 +417,8 @@ impl Feed {
             if self.alive && !self.hud.modal() {
                 if let Some(actor) = frame.player(id) {
                     optics::sight(canvas, font, &self.controls, frame, actor);
+                    self.controls.crosshair(canvas, frame, actor);
                 }
-                crosshair(canvas, &self.controls);
             }
             self.hud.draw(canvas, font, frame, id, camera, cast);
             if let Perspective::Following(target) = self.route {
@@ -433,21 +433,6 @@ impl Feed {
             }
         }
     }
-}
-
-fn crosshair(canvas: &mut Canvas, controls: &Controls) {
-    let [x, y] = controls.reticle.map(|v| v.round() as i32);
-    let dark = Color::new(8, 19, 23, 200);
-    let length = if controls.scoped { 17 } else { 8 };
-    for d in [1, -1] {
-        let start = if d > 0 { 4 } else { -3 - length };
-        canvas.draw_rectangle(x + start - 1, y - 1, length + 2, 3, dark);
-        canvas.draw_rectangle(x - 1, y + start - 1, 3, length + 2, dark);
-        canvas.draw_rectangle(x + start, y, length, 1, WHITE);
-        canvas.draw_rectangle(x, y + start, 1, length, WHITE);
-    }
-    canvas.draw_circle(x, y, 1.8, dark);
-    canvas.draw_circle(x, y, 1.2, GOLD);
 }
 
 pub(super) struct Play {
@@ -744,6 +729,7 @@ impl Play {
                     mx: command.mx,
                     my: command.my,
                     walk: command.walk,
+                    scoped: command.scoped,
                     aim: command.aim,
                     fire: command.fire,
                     interact: command.interact,

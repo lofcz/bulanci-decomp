@@ -1,4 +1,5 @@
 mod elevation;
+mod recoil;
 mod scope;
 #[cfg(test)]
 mod tests;
@@ -24,6 +25,7 @@ pub(super) struct Controls {
     pub reticle: [f32; 2],
     pub scoped: bool,
     sight: scope::Scope,
+    steady: Option<[f32; 3]>,
     zoom: f32,
     life: Option<(u8, u8, u32)>,
     command: Command,
@@ -63,18 +65,23 @@ fn plane(camera: Camera, mouse: [f32; 2], z: i32) -> Point {
 }
 
 fn aim(frame: &Frame, actor: &Actor, camera: Camera, cursor: [f32; 2], weapon: Weapon) -> Point {
-    let mut height = aim_at(actor).z;
+    let eye = aim_at(actor);
+    let mut height = eye.z;
     let mut best = f32::MAX;
     let mut sample = |p: Point, r: f32| {
         let [x, y] = camera.project(p);
         let d = (cursor[0] - x).powi(2) + (cursor[1] - y).powi(2);
-        if d <= (camera.zoom * r).powi(2) && d < best {
+        if d <= (camera.zoom * r).powi(2)
+            && d < best
+            && actor.flash_until <= frame.tick
+            && bulanci_core::arena::combat::visible(frame, eye, p)
+        {
             best = d;
             height = p.z;
         }
     };
     for other in &frame.players {
-        if actor.id != other.id && other.visible && other.alive() {
+        if !actor.allied(other) && other.visible && other.alive() {
             sample(aim_at(other), (HEIGHT / 2 + RADIUS / 3) as f32);
         }
     }
@@ -87,7 +94,7 @@ fn aim(frame: &Frame, actor: &Actor, camera: Camera, cursor: [f32; 2], weapon: W
     if best == f32::MAX && matches!(weapon, Weapon::Explosive | Weapon::Flash | Weapon::Smoke) {
         let start = plane(camera, cursor, actor.pos.z + 192);
         let end = plane(camera, cursor, 0);
-        return frame.map().trace(start, end).map_or(end, |hit| hit.pos);
+        return frame.terrain().trace(start, end).map_or(end, |hit| hit.pos);
     }
     plane(camera, cursor, height)
 }
@@ -103,6 +110,7 @@ impl Controls {
             reticle: [400., 300.],
             scoped: false,
             sight: scope::Scope::default(),
+            steady: None,
             zoom,
             life: None,
             command: Command::default(),
@@ -112,6 +120,14 @@ impl Controls {
     }
 
     pub fn focus(&mut self, frame: &Frame, actor: &Actor, dt: Duration) {
+        if let Some(center) = self.steady.take() {
+            self.camera.center = center;
+        }
+        self.track(frame, actor, dt);
+        self.kick(frame, actor);
+    }
+
+    fn track(&mut self, frame: &Frame, actor: &Actor, dt: Duration) {
         let life = Some((frame.map, actor.id, actor.spawned));
         let changed = life != self.life;
         self.life = life;
@@ -272,6 +288,7 @@ impl Controls {
                 || input.right_pressed_at.is_some());
         let eye = aim_at(actor);
         let weapon = select(actor, cmd);
+        cmd.scoped = self.scoped && weapon == Weapon::Sniper;
         if let Some((x, y)) = touch.aim {
             self.pointing = false;
             let range = if weapon == Weapon::Sniper {
@@ -347,6 +364,7 @@ impl Controls {
     pub fn consume(&mut self) {
         self.command = Command {
             aim: self.command.aim,
+            scoped: self.command.scoped,
             ..Command::default()
         };
     }
