@@ -11,6 +11,7 @@ from shape import sculta
 
 TIMBER = 1
 CANVAS = 4
+STONE = 6
 PAINT = 10
 ENAMEL = 11
 OAK = (255, 242, 211)
@@ -42,9 +43,9 @@ class Prop:
         self.paint = []
 
     def add(self, shape, rgb, surface=PAINT, at=(0, 0, 0), spin=(0, 0, 0), tint=False,
-            bone="Root", smooth=45):
+            bone="Root", smooth=45, keep="solid"):
         name = f"paint{len(self.parts)}"
-        self.paint.append((rgb, surface, tint))
+        self.paint.append((rgb, surface, tint, keep))
         color = vec(*(v / 255 for v in rgb))
         self.parts.append(
             f"part{len(self.parts)} = {shape} | rot{vec(*spin)} | move{vec(*at)} | smooth({smooth}) | unwrap()"
@@ -61,7 +62,7 @@ class Prop:
         count = 0
         for primitive in glb.meshes[0].primitives:
             material = glb.materials[primitive.material].name
-            rgb, surface, tint = self.paint[int(material.removeprefix("paint"))]
+            rgb, surface, tint, keep = self.paint[int(material.removeprefix("paint"))]
             attr = primitive.attributes
             xyz = read(glb, attr.POSITION)[:, [0, 2, 1]] * [1, -1, 1]
             normal = read(glb, attr.NORMAL)[:, [0, 2, 1]] * [1, -1, 1]
@@ -69,7 +70,12 @@ class Prop:
             faces = read(glb, primitive.indices).reshape(-1, 3).astype(np.int32)
             a, b, c = xyz[faces].transpose(1, 0, 2)
             cross = np.cross(b - a, c - a)
-            visible = np.linalg.norm(cross, axis=1) > 1e-10
+            area = np.linalg.norm(cross, axis=1)
+            visible = area > 1e-10
+            if keep == "top":
+                visible &= cross[:, 2] > area * 0.8
+            elif keep == "stalk":
+                visible &= abs(cross[:, 2]) < area * 0.5
             faces = faces[visible]
             invert = np.sum(cross[visible] * normal[faces].mean(axis=1), axis=1) < 0
             faces[invert] = faces[invert, ::-1]
@@ -84,8 +90,8 @@ class Prop:
             data["color"][:, :3] = np.round(shade[:, None] * rgb)
             data["color"][:, 3] = 0 if tint else 255
             data["surface"] = surface
-            compact, remap = np.unique(data, return_inverse=True)
-            indices.append(count + remap[faces])
+            compact, remap = np.unique(data[faces.ravel()], return_inverse=True)
+            indices.append(count + remap.reshape(-1, 3))
             vertices.append(compact)
             count += len(compact)
         packed = np.concatenate(vertices)
@@ -268,8 +274,75 @@ def stall():
     return shop
 
 
+def flowers():
+    bunch = Prop()
+    leaf = [(0, 0), (0.157, -0.077), (0.391, 0.033), (0.134, 0.073)]
+    seeds = ring(5, lambda a, _: (cos(a) * 0.052, sin(a) * 0.052))
+    bloom = ring(10, lambda a, i: ((0.15 if i % 2 else 0.233) * cos(a), (0.15 if i % 2 else 0.233) * sin(a)))
+    for i, (x, y, h, petals) in enumerate((
+        (-0.309, -0.102, 0.592, WHITE),
+        (0.127, -0.265, 0.899, (255, 66, 27)),
+        (0.314, 0.137, 0.482, GOLD),
+        (-0.074, 0.276, 0.668, (255, 118, 45)),
+    )):
+        tilt = (9, -9, i * 75)
+        bone = "Root" if not i else f"Root/Stem{i}"
+        bunch.add(f"cyl(0.023,{h},segs=3)", (81, 146, 45), at=(x, y, h / 2), bone=bone, keep="stalk")
+        bunch.add(f"extrude2d({leaf},0,0.008)", (124, 191, 55), at=(x, y, h * 0.32),
+                  spin=(7, -28, 180 + i * 90), bone=bone, keep="top")
+        bunch.add(f"extrude2d({bloom},-0.007,0.005)", petals, at=(x, y, h),
+                  spin=tilt, bone=bone, keep="top")
+        bunch.add(f"extrude2d({seeds},0.008,0.019)", (255, 231, 74) if i != 2 else BLACK,
+                  at=(x, y, h), spin=tilt, bone=bone, keep="top")
+    return bunch
+
+
+def band(profile):
+    outline = [(-r, z) for r, z in profile] + [(r, z) for r, z in reversed(profile)]
+    return f"extrude2d({outline},-0.498,0.498) | rot(90,0,90)"
+
+
+def stone():
+    trim = Prop()
+    trim.add(band([(0.594, 0), (0.594, 0.078), (0.522, 0.132), (0.522, 0.159)]),
+             (213, 208, 192), STONE)
+    trim.add(band([(0.511, 0.848), (0.547, 0.893), (0.586, 0.899), (0.586, 0.967),
+                   (0.537, 1.014)]), WHITE, STONE)
+    trim.add("box(0.995,1.121,0.026)", (105, 88, 83), at=(0, 0, 0.882))
+    for x in (-0.410, 0.410):
+        trim.add("box(0.097,1.084,0.749)", CREAM, STONE, at=(x, 0, 0.498))
+        trim.add("box(0.153,1.156,0.061)", WHITE, STONE, at=(x, 0, 0.834))
+    return trim
+
+
+def brick():
+    trim = Prop()
+    trim.add(band([(0.558, 0), (0.558, 0.07), (0.509, 0.105)]), (208, 189, 169), STONE)
+    trim.add("box(0.999,1.062,0.137)", (102, 54, 41), at=(0, 0, 0.904))
+    for i in range(5):
+        trim.add("box(0.189,1.103,0.082)", (199 - (i * 17) % 38, 84, 55), at=(0.2 * (i - 2), 0, 0.887))
+    trim.add(band([(0.613, 0.931), (0.613, 0.985), (0.545, 1.014)]), (228, 223, 212), STONE)
+    return trim
+
+
+def timber():
+    trim = Prop()
+    trim.add("box(0.997,1.103,0.104)", OAK, TIMBER, at=(0, 0, 0.053))
+    trim.add(band([(0.563, 0.91), (0.563, 1.014)]), OAK, TIMBER)
+    for x in (-0.426, 0.426):
+        trim.add("box(0.113,1.098,0.813)", OAK, TIMBER, at=(x, 0, 0.505))
+        for z in (0.14, 0.875):
+            trim.add("box(0.132,1.139,0.063)", (72, 63, 54), at=(x, 0, z))
+    for x in (-1, 1):
+        trim.add(f"box(0.779,{1.049 + 0.006 * x},0.072)", OAK, TIMBER, at=(x * 0.182, 0, 0.51),
+                 spin=(0, 62 * x, 0))
+    trim.add("box(0.12,1.114,0.08)", (87, 67, 55), at=(0, 0, 0.841))
+    return trim
+
+
 PROPS = {"pine": pine, "mushroom": mushroom, "pillow": pillow, "spool": spool, "banner": banner,
-         "crate": crate, "mill": mill, "stall": stall}
+         "crate": crate, "mill": mill, "stall": stall, "flowers": flowers,
+         "stone": stone, "brick": brick, "timber": timber}
 
 
 def compile_props(tool, destination, work):

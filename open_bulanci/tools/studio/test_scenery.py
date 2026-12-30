@@ -56,3 +56,15 @@ class Scenery(unittest.TestCase):
                 flags = vertices["color"][:, 3]
                 np.testing.assert_array_equal(np.unique(flags), [0, 255])
                 self.assertFalse(np.ptp(flags[triangles], axis=1).any())
+
+    def test_wall_trim_is_modular(self):
+        for name in ("brick", "stone", "timber"):
+            vertices, _ = unpack(name)
+            p = vertices["pos"]
+            self.assertLessEqual(np.abs(p[:, 0]).max(), 0.5)
+            self.assertGreater(np.abs(p[:, 1]).max(), 0.5)
+            self.assertGreater(p[:, 2].max(), 1)
+
+    def test_flower_budget(self):
+        _, triangles = unpack("flowers")
+        self.assertLess(len(triangles), 80)
