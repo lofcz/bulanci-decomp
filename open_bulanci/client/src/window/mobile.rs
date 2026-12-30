@@ -146,8 +146,17 @@ impl Game {
     fn play(&mut self, app: &AndroidApp) -> Result<()> {
         loop {
             let redraw = self.resumed && self.viewport().is_some();
+            let (done, next) = self.player.background(!redraw)?;
+            if done {
+                return Ok(());
+            }
+            let wait = if redraw {
+                Some(Duration::ZERO)
+            } else {
+                next.map(|deadline| deadline.saturating_duration_since(Instant::now()))
+            };
             let mut exiting = Ok(false);
-            app.poll_events(redraw.then_some(Duration::ZERO), |event| {
+            app.poll_events(wait, |event| {
                 if let PollEvent::Main(event) = event {
                     exiting = self.event(app, event);
                 }

@@ -124,6 +124,15 @@ impl Game {
             .context("Žádný záznam není k dispozici.")
     }
 
+    pub(crate) fn network_interval(&self) -> Option<Duration> {
+        self.client.as_ref()?;
+        Some(if self.host && self.session.is_some() {
+            Duration::from_secs(1) / bulanci_core::engine::TICK_RATE as u32
+        } else {
+            bulanci_core::transport::RETRY / 2
+        })
+    }
+
     pub fn replay_available(&self) -> bool {
         self.last_replay.is_some() || self.replay_path.as_ref().is_some_and(|p| p.is_file())
     }

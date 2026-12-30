@@ -50,7 +50,66 @@ fn display_event(name: &str) {
     }
 }
 
+#[derive(Default)]
+struct NetworkWake {
+    started: Option<Instant>,
+    next: Option<Instant>,
+}
+
+impl NetworkWake {
+    const MOBILE_LIMIT: Duration = bulanci_core::transport::SESSION_TIMEOUT;
+
+    fn schedule(
+        &mut self,
+        now: Instant,
+        interval: Option<Duration>,
+        mobile: bool,
+    ) -> (bool, Option<Instant>) {
+        let Some(interval) = interval else {
+            *self = Self::default();
+            return (false, None);
+        };
+        let start = *self.started.get_or_insert(now);
+        if mobile && now.duration_since(start) >= Self::MOBILE_LIMIT {
+            return (false, None);
+        }
+        let due = self.next.is_none_or(|next| now >= next);
+        if due {
+            self.next = Some(now + interval);
+        }
+        (due, self.next)
+    }
+}
+
+#[test]
+fn background_network_wakes_ignore_extra_events_and_do_not_replay_missed_polls() {
+    let mut wake = NetworkWake::default();
+    let now = Instant::now();
+    let interval = Duration::from_millis(50);
+    let next = now + interval;
+    assert_eq!(wake.schedule(now, None, true), (false, None));
+    assert_eq!(wake.schedule(now, Some(interval), true), (true, Some(next)));
+    assert_eq!(
+        wake.schedule(now + interval / 2, Some(interval), true),
+        (false, Some(next))
+    );
+    let late = now + interval * 20;
+    assert_eq!(
+        wake.schedule(late, Some(interval), true),
+        (true, Some(late + interval))
+    );
+    let stopped = now + NetworkWake::MOBILE_LIMIT;
+    assert_eq!(wake.schedule(stopped, Some(interval), true), (false, None));
+    assert_eq!(wake.schedule(stopped, None, true), (false, None));
+    assert!(wake.schedule(stopped, Some(interval), true).0);
+    assert!(
+        wake.schedule(stopped + NetworkWake::MOBILE_LIMIT, Some(interval), false)
+            .0
+    );
+}
+
 struct Player {
+    network_wake: NetworkWake,
     options: Options,
     app: ClientApp,
     input: Input,
@@ -70,6 +129,7 @@ impl Player {
             options
         };
         Ok(Self {
+            network_wake: NetworkWake::default(),
             options,
             app,
             input: Input::default(),
@@ -90,6 +150,18 @@ impl Player {
                     .session
                     .as_ref()
                     .is_some_and(|session| session.playback_active()))
+    }
+
+    fn background(&mut self, hidden: bool) -> Result<(bool, Option<Instant>)> {
+        let interval = if hidden {
+            self.app.game.network_interval()
+        } else {
+            None
+        };
+        let (due, next) =
+            self.network_wake
+                .schedule(Instant::now(), interval, cfg!(target_os = "android"));
+        Ok((due && self.frame(None)?, next))
     }
 
     fn elapsed(&self) -> Duration {
@@ -373,12 +445,16 @@ impl Desktop {
                 window.request_redraw();
             }
             WindowEvent::Focused(_) | WindowEvent::Occluded(_) => {
+                if matches!(event, WindowEvent::Occluded(false)) {
+                    window.request_redraw();
+                }
                 let focused = self.player.input.focused();
                 self.player.app.focused = focused;
                 if !focused && !self.player.app.direct {
                     self.player.app.open_pause()?;
                 }
             }
+            WindowEvent::RedrawRequested if self.player.input.occluded => {}
             WindowEvent::RedrawRequested => {
                 #[cfg(target_arch = "wasm32")]
                 if let Some(restored) = WEBGL_CONTEXT.get() {
@@ -500,6 +576,17 @@ impl ApplicationHandler for Desktop {
                 Ok(true) => self.exit(event_loop, None),
                 Err(e) => self.exit(event_loop, Some(e)),
             }
+        }
+    }
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        use winit::event_loop::ControlFlow;
+        let hidden = self.suspended || self.player.input.occluded;
+        match self.player.background(hidden) {
+            Ok((true, _)) => self.exit(event_loop, None),
+            Ok((false, next)) => {
+                event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil))
+            }
+            Err(error) => self.exit(event_loop, Some(error)),
         }
     }
     fn exiting(&mut self, _: &ActiveEventLoop) {

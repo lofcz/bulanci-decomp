@@ -85,6 +85,8 @@ Creating a browser room uses a broker gateway. The broker runs its authority in 
 
 Leave the client open during a brief outage. A silent connection times out after 12 seconds. When the gateway detects an unexpected WebSocket close, it holds the seats for three seconds so the same browser page can reconnect. The original seats, colors and pause ownership stay together. Leaving explicitly releases them immediately. Reloading the page or restarting a client loses its in-memory reservation.
 
+Switching apps or tabs during a menu-started match opens the pause dialog. The client can service the room without drawing the game. Android stops these background updates after 12 seconds to conserve battery. An operating system or browser can suspend the app or block network traffic sooner, so return promptly and resume the match.
+
 The host resends missing frames and transfers a fresh checkpoint for a longer gap. If the checkpoint no longer covers the local recording, the client can download the earlier replay while play continues. For a saved match use `bulanci_client --join 192.168.1.20:34568 --record match.obr`, then `bulanci_client --verify-replay match.obr`.
 
 ## Connection checks

@@ -47,7 +47,7 @@ pub struct Input {
     pub inside: bool,
     held: BTreeSet<KeyCode>,
     unfocused: bool,
-    occluded: bool,
+    pub(crate) occluded: bool,
     pointer: Option<(f32, f32)>,
     touch: touch::TouchPad,
 }

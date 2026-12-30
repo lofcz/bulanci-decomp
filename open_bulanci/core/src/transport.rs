@@ -683,6 +683,8 @@ pub fn decode_request(
 fn send_bytes(socket: &std::net::UdpSocket, addr: SocketAddr, bytes: &[u8]) -> io::Result<()> {
     match socket.send_to(bytes, addr) {
         Ok(_) => Ok(()),
+        #[cfg(target_os = "android")]
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => Ok(()),
         Err(e)
             if matches!(
                 e.kind(),
@@ -706,6 +708,8 @@ pub fn receive(
 ) -> io::Result<Option<(usize, SocketAddr)>> {
     match socket.recv_from(bytes) {
         Ok(packet) => Ok(Some(packet)),
+        #[cfg(target_os = "android")]
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => Ok(None),
         Err(e)
             if matches!(
                 e.kind(),
