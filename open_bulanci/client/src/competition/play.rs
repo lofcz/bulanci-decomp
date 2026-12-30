@@ -775,6 +775,12 @@ impl Play {
             menu.draw(canvas, font, self);
             return;
         }
+        if matches!(&self.source, Source::Remote(link) if link.reconnecting()) {
+            let mut d = Deck { canvas, font };
+            d.panel(262, 118, 276, 42, INK);
+            d.fill(262, 118, 3, 42, GOLD);
+            d.center(400, 139, "Reconnecting to arena", GOLD);
+        }
         if let Some(target) = self.seek {
             canvas.draw_rectangle(264, 258, 272, 74, INK);
             font.center(canvas, 400, 274, "Finding replay frame", WHITE);

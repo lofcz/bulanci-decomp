@@ -25,7 +25,9 @@ pub(super) fn draw(canvas: &mut Canvas, font: &Font, link: &Connection, elapsed:
     d.panel(202, 189, 396, 201, INK);
     d.fill(222, 189, 356, 3, GOLD);
     d.center(400, 220, &title, WHITE);
-    let status = if let Some((players, required)) = link.waiting {
+    let status = if link.reconnecting() {
+        "Reconnecting to arena".to_owned()
+    } else if let Some((players, required)) = link.waiting {
         format!("Waiting for players     {players} / {required}")
     } else if settings.is_some() {
         "Waiting for the first frame".to_owned()
