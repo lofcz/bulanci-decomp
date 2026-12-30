@@ -124,6 +124,7 @@ pub mod scheduler;
 pub mod engine;
 pub mod luau_vm;
 pub mod levels;
+pub mod eap;
 pub mod assets;
 pub mod scene;
 pub mod level;

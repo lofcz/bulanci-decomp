@@ -7,6 +7,8 @@ pub mod generated;
 pub mod gfx;
 pub mod gpu;
 pub mod input;
+pub mod library;
 pub mod menus;
 pub mod network;
+pub mod options;
 pub mod settings;

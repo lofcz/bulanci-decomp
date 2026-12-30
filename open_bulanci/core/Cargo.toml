@@ -10,6 +10,7 @@ serde_json = "1.0"
 postcard = { version = "1.0", features = ["alloc"] }
 zstd = "0.13"
 web-time = "1"
+flate2 = { version = "1.0", default-features = false, features = ["rust_backend"] }
 anyhow = "1.0"
 blake2 = { version = "0.10", default-features = false }
 # Reflective control model: derive(Reflect) on the scene control structs so

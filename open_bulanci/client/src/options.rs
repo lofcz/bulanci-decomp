@@ -1,0 +1,273 @@
+use crate::menus::{MatchSetup, MenuAction, Mode, Network, Settings};
+use crate::network::{BROKER_PORT, DEFAULT_PORT};
+use anyhow::{bail, ensure, Context, Result};
+use bulanci_core::levels::{LevelDescriptor, STOCK_LEVELS};
+use bulanci_core::lockstep::MAX_PLAYERS;
+use std::path::PathBuf;
+
+pub const HELP: &str = "Open Bulánci
+
+  --data FILE|DIR             original bulanci.exe or its directory
+  --maps DIR                  include community EAPs in level selection
+  --level 1..6|ID|TITLE|EAP   start a match on this level
+  --players 1..3              local players, one for training
+  --mode kills|time|lives     victory condition
+  --limit N                   points, seconds, or lives
+  --seed N                    choose the deterministic match seed
+  --host [ADDRESS:PORT]       host a UDP game on all interfaces by default
+  --join ADDRESS[:PORT]       join by address or connect to a broker
+  --broker ADDRESS[:PORT]     use a rendezvous server with --host or --join
+  --room CODE                 peer-to-peer room on the broker
+  --total 2..4                network game capacity including local players
+  --name NAME                 first local player
+  --record FILE               save confirmed play to this replay
+  --replay FILE               play back a match
+  --verify-replay FILE        verify every recorded tick and quit
+  --skip-intro                open the menu directly
+  --mute                      never open an audio device
+  --no-main-menu-bg           disable menu music
+  --windowed | --fullscreen   override the saved display mode
+  --capture FILE.png          save the last rendered frame
+  --frames N                  quit after N rendered frames
+  --ticks N                   quit at a confirmed match tick
+  --headless                  render offscreen with sound disabled";
+
+#[derive(Default, Debug)]
+pub struct Options {
+    pub data: Option<PathBuf>,
+    pub maps: Option<PathBuf>,
+    pub level: Option<String>,
+    players: Option<usize>,
+    mode: Option<Mode>,
+    limit: Option<u32>,
+    total: Option<u8>,
+    pub seed: Option<u32>,
+    pub host: Option<String>,
+    pub join: Option<String>,
+    broker: Option<String>,
+    room: Option<String>,
+    name: Option<String>,
+    pub record: Option<PathBuf>,
+    pub replay: Option<PathBuf>,
+    pub verify: Option<PathBuf>,
+    pub skip_intro: bool,
+    pub muted: bool,
+    pub no_music: bool,
+    pub fullscreen: Option<bool>,
+    pub capture: Option<PathBuf>,
+    pub frames: Option<u64>,
+    pub ticks: Option<u64>,
+    pub headless: bool,
+    pub help: bool,
+}
+
+impl Options {
+    pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Self> {
+        let mut opts = Self::default();
+        let mut args = args.into_iter().peekable();
+        while let Some(flag) = args.next() {
+            let mut value = || {
+                args.next_if(|v| !v.starts_with("--"))
+                    .with_context(|| format!("{flag} needs a value"))
+            };
+            match flag.as_str() {
+                "-h" | "--help" => opts.help = true,
+                "--data" => opts.data = Some(value()?.into()),
+                "--maps" => opts.maps = Some(value()?.into()),
+                "--level" | "--map" => opts.level = Some(value()?),
+                "--players" => opts.players = Some(value()?.parse()?),
+                "--total" => opts.total = Some(value()?.parse()?),
+                "--name" => opts.name = Some(value()?),
+                "--limit" => opts.limit = Some(value()?.parse()?),
+                "--mode" => {
+                    opts.mode = Some(match value()?.as_str() {
+                        "kills" => Mode::Kills,
+                        "time" => Mode::Time,
+                        "lives" => Mode::Lives,
+                        _ => bail!("choose kills, time or lives"),
+                    })
+                }
+                "--seed" => opts.seed = Some(value()?.parse()?),
+                "--host" => {
+                    opts.host = Some(value().unwrap_or_else(|_| format!("0.0.0.0:{DEFAULT_PORT}")))
+                }
+                "--join" => opts.join = Some(value().unwrap_or_default()),
+                "--broker" => opts.broker = Some(value()?),
+                "--room" => opts.room = Some(value()?),
+                "--replay" => opts.replay = Some(value()?.into()),
+                "--record" => opts.record = Some(value()?.into()),
+                "--verify-replay" => opts.verify = Some(value()?.into()),
+                "--skip-intro" => opts.skip_intro = true,
+                "--no-main-menu-bg" => opts.no_music = true,
+                "--mute" => opts.muted = true,
+                "--fullscreen" => opts.fullscreen = Some(true),
+                "--windowed" => opts.fullscreen = Some(false),
+                "--headless" => opts.headless = true,
+                "--capture" => opts.capture = Some(value()?.into()),
+                "--frames" => opts.frames = Some(value()?.parse()?),
+                "--ticks" => opts.ticks = Some(value()?.parse()?),
+                other => bail!("unknown option {other}, run with --help for usage"),
+            }
+        }
+        ensure!(
+            opts.host.is_none() || opts.join.is_none(),
+            "choose host or join"
+        );
+        ensure!(
+            opts.players.is_none_or(|n| (1..=3).contains(&n)),
+            "one to three players can share a keyboard"
+        );
+        ensure!(
+            opts.total.is_none_or(|n| (2..=MAX_PLAYERS).contains(&n)),
+            "room size must be 2..4"
+        );
+        ensure!(
+            opts.limit.is_none_or(|n| (1..=9999).contains(&n)),
+            "round limit must be 1..9999"
+        );
+        ensure!(
+            opts.join.as_deref() != Some("") || opts.broker.is_some(),
+            "--join needs an address"
+        );
+        ensure!(
+            opts.broker.is_none()
+                || (opts.network() && opts.room.as_ref().is_some_and(|s| !s.trim().is_empty())),
+            "--broker requires --host or --join and --room"
+        );
+        ensure!(
+            opts.room.is_none() || opts.broker.is_some(),
+            "--room requires --broker"
+        );
+        ensure!(
+            opts.replay.is_none() || (!opts.network() && opts.record.is_none()),
+            "replay playback cannot join or record a game"
+        );
+        ensure!(
+            opts.frames != Some(0) && opts.ticks != Some(0),
+            "frame and tick limits must be positive"
+        );
+        if opts.headless && opts.ticks.is_none() && opts.frames.is_none() && !opts.network() {
+            opts.frames = Some(1);
+        }
+        opts.muted |= opts.headless || std::env::var("BULANCI_MUTE").is_ok_and(|v| v == "1");
+        Ok(opts)
+    }
+    pub fn network(&self) -> bool {
+        self.host.is_some() || self.join.is_some()
+    }
+
+    pub fn map_path(&self) -> Option<PathBuf> {
+        let path = PathBuf::from(self.level.as_ref()?);
+        path.extension()?
+            .eq_ignore_ascii_case("eap")
+            .then_some(path)
+    }
+
+    pub fn launch(
+        &self,
+        settings: &Settings,
+        levels: &[LevelDescriptor],
+        custom: Option<u32>,
+    ) -> Result<Option<MenuAction>> {
+        if self.replay.is_some() {
+            return Ok(Some(MenuAction::Replay));
+        }
+        if self.level.is_none() && self.players.is_none() && !self.network() && self.ticks.is_none()
+        {
+            return Ok(None);
+        }
+        let level = match (custom, self.level.as_deref()) {
+            (Some(key), _) => key,
+            (_, None) => settings.level,
+            (_, Some(name)) => {
+                let id = name.parse::<u32>().ok();
+                if let Some(number @ 1..=6) = id {
+                    STOCK_LEVELS[number as usize - 1]
+                } else {
+                    levels
+                        .iter()
+                        .find(|l| {
+                            Some(l.key) == id || l.title.to_lowercase() == name.to_lowercase()
+                        })
+                        .with_context(|| format!("level {name} isn't installed"))?
+                        .key
+                }
+            }
+        };
+        let local = self.players.unwrap_or(1);
+        let mut players = settings.players(local).to_vec();
+        if let Some(name) = &self.name {
+            players[0].name.clone_from(name);
+        }
+        let total = if self.network() {
+            self.total.unwrap_or(local as u8 + 1)
+        } else {
+            local as u8
+        };
+        ensure!(
+            self.host.is_none() || total > local as u8,
+            "the host must leave a slot for a peer"
+        );
+        let (network, address) = if let Some(broker) = &self.broker {
+            (
+                Network::Internet,
+                if broker.contains(':') {
+                    broker.clone()
+                } else {
+                    format!("{broker}:{BROKER_PORT}")
+                },
+            )
+        } else if let Some(addr) = self.join.as_ref().or(self.host.as_ref()) {
+            (Network::Lan, addr.clone())
+        } else {
+            (Network::Local, String::new())
+        };
+        let mode = self.mode.unwrap_or(settings.mode);
+        let setup = MatchSetup {
+            level,
+            players,
+            total,
+            mode,
+            limit: self.limit.unwrap_or(settings.limits[mode as usize]),
+            network,
+            address,
+            room: self.room.clone().unwrap_or_default(),
+        };
+        Ok(Some(if self.host.is_some() {
+            MenuAction::Host(setup)
+        } else if self.join.is_some() {
+            MenuAction::Join(setup)
+        } else {
+            MenuAction::StartLocal(setup)
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn parse(cmd: &str) -> Result<Options> {
+        Options::parse(cmd.split_ascii_whitespace().map(str::to_owned))
+    }
+    #[test]
+    fn room_roles_and_invalid_options() {
+        let host =
+            parse("--host --players 2 --total 4 --room pool --broker localhost --level 3").unwrap();
+        let Some(MenuAction::Host(s)) = host.launch(&Settings::default(), &[], None).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!((s.level, s.players.len(), s.total), (65857, 2, 4));
+        for cmd in [
+            "--players 0",
+            "--players 4",
+            "--join",
+            "--host --join x",
+            "--host --broker x",
+            "--limit 0",
+            "--record",
+        ] {
+            assert!(parse(cmd).is_err(), "{cmd}");
+        }
+    }
+}
