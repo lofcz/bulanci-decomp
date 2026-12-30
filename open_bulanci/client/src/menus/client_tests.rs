@@ -192,7 +192,11 @@ impl Client {
             ))
         };
         let posters = capture(self, "posters")?;
-        self.click(635, 165)?;
+        self.input.mouse = (635., 165.);
+        self.input.button(true);
+        self.input.mouse = (320., 379.);
+        self.input.button(false);
+        self.frame(20)?;
         let right = capture(self, "right")?;
         assert!(right.0 != posters.0 && right.1 == posters.1);
         self.click(320, 379)?;

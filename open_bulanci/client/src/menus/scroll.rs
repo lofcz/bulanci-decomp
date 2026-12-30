@@ -118,7 +118,8 @@ impl Scrollbar {
     fn pointer(self, menu: &mut Menus, input: &Input, now: u64) {
         let position = self.axis(menu.cursor);
         if input.left_pressed {
-            let part = self.hit(position);
+            let start = self.axis(super::press_point(input));
+            let part = self.hit(start);
             menu.scroll_hold = Some(Hold {
                 part,
                 last_position: position,
@@ -128,6 +129,7 @@ impl Scrollbar {
             match part {
                 Part::Arrow(direction) => self.set(menu, self.value + direction),
                 Part::Page(direction) => self.set(menu, self.value + direction * PAGE_STEP),
+                Part::Thumb if position != start => self.set(menu, self.dragged_value(position)),
                 Part::Thumb => {}
             }
         } else if let Some(hold) = &mut menu.scroll_hold {

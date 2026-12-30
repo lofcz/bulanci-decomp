@@ -198,7 +198,7 @@ impl Menus {
             return self.movie.take().map(|_| MovieEvent::Stop);
         };
         if input.left_pressed {
-            let cursor = (input.mouse.0.floor() as i32, input.mouse.1.floor() as i32);
+            let cursor = super::press_point(input);
             for item in items {
                 let Item::Movie(view) = item else { continue };
                 if !view.hit(assets, self.movie.as_ref(), cursor) {

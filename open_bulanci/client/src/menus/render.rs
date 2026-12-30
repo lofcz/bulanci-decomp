@@ -1123,6 +1123,11 @@ impl Menus {
             }
             Page::Help => {
                 p.dialog(454, 390, "Nápověda");
+                let [left, right, up, down, shoot, switch] =
+                    self.settings.players(1)[0].keys.map(key_label);
+                let horizontal = format!("Vlevo: {left}     Vpravo: {right}");
+                let vertical = format!("Nahoru: {up}     Dolů: {down}");
+                let weapons = format!("Střelba: {shoot}     Změna zbraně: {switch}");
                 for (i, (heading, lines)) in [
                     (
                         "Trénink a hra u jednoho počítače",
@@ -1133,12 +1138,8 @@ impl Menus {
                         ],
                     ),
                     (
-                        "Ovládání",
-                        [
-                            "Tlačítko Ovládání pod hráčem otevře jeho klávesy.",
-                            "V tréninku se pohybujete šipkami, mezerníkem střílíte",
-                            "a klávesou C měníte zbraň. Esc otevře nabídku hry.",
-                        ],
+                        "Ovládání v tréninku",
+                        [horizontal.as_str(), vertical.as_str(), weapons.as_str()],
                     ),
                     (
                         "Hra po síti",
@@ -1158,6 +1159,13 @@ impl Menus {
                         p.label(199, top + 23 + line as i32 * 16, text, 14, TEXT);
                     }
                 }
+                p.label(
+                    199,
+                    324,
+                    "Esc otevře nabídku hry. Klávesy změníte v Ovládání pod hráčem.",
+                    14,
+                    TEXT,
+                );
                 p.center(
                     400,
                     425,

@@ -26,6 +26,11 @@ use portraits::ColorSet;
 pub(crate) use render::draw_poem_line;
 use scroll::Bar;
 
+fn press_point(input: &Input) -> (i32, i32) {
+    let (x, y) = input.pressed_at.unwrap_or(input.mouse);
+    (x.floor() as i32, y.floor() as i32)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
     Lobby(Lobby),
@@ -729,6 +734,15 @@ impl Menus {
             self.cancel_dialog();
         }
         self.pop();
+        if page == Page::Help {
+            if let Some(target @ Target::Field(field)) = self.focus {
+                if self.enabled(target) && self.field(field).is_char_boundary(self.entry.cursor) {
+                    self.editing = Some(field);
+                } else {
+                    self.focus = None;
+                }
+            }
+        }
         if let Page::InvalidName(slot) = page {
             self.focus_field(Field::Name(slot), self.last_tick.unwrap_or(0));
         }
@@ -835,6 +849,11 @@ impl Menus {
         }
     }
 
+    fn binding_owner(&self, slot: usize) -> &str {
+        let first = self.room.as_ref().map_or(0, |room| room.seats.start);
+        &self.entries[first + slot].name
+    }
+
     fn change_key(&mut self, player: usize, action: usize, key: KeyCode) {
         if matches!(key, KeyCode::Pause | KeyCode::F3 | KeyCode::F11)
             || crate::input::bonus_key(key).is_some()
@@ -843,16 +862,15 @@ impl Menus {
             return;
         }
         let count = self.lobby().unwrap().local;
-        let players = self.settings.players_mut(count);
-        for (slot, profile) in players.iter().enumerate() {
+        for (slot, profile) in self.settings.players(count).iter().enumerate() {
             if let Some(other) = profile.keys.iter().position(|&k| k == key) {
                 if slot != player || other != action {
-                    self.message = format!("Tuto klávesu používá {}.", profile.name);
+                    self.message = format!("Tuto klávesu používá {}.", self.binding_owner(slot));
                     return;
                 }
             }
         }
-        players[player].keys[action] = key;
+        self.settings.players_mut(count)[player].keys[action] = key;
         self.capture = None;
         self.message.clear();
     }
@@ -1021,14 +1039,14 @@ impl Menus {
                     return None;
                 };
                 let keys = Settings::default().players(count)[slot].keys;
-                let players = self.settings.players_mut(count);
-                for (i, player) in players.iter().enumerate() {
+                for (i, player) in self.settings.players(count).iter().enumerate() {
                     if i != slot && player.keys.iter().any(|key| keys.contains(key)) {
-                        self.message = format!("Některou z kláves již používá {}.", player.name);
+                        self.message =
+                            format!("Některou z kláves již používá {}.", self.binding_owner(i));
                         return None;
                     }
                 }
-                players[slot].keys = keys;
+                self.settings.players_mut(count)[slot].keys = keys;
             }
             Target::Save => {
                 if self.page() == Some(Page::Rules) {
@@ -1090,8 +1108,7 @@ impl Menus {
 
     fn pointer(&mut self, input: &Input, controls: &[Control], now_ms: u64) -> Option<MenuAction> {
         if input.left_pressed {
-            let (x, y) = input.pressed_at.unwrap_or(input.mouse);
-            let point = (x.floor() as i32, y.floor() as i32);
+            let point = press_point(input);
             let hit = controls.iter().find(|c| c.contains(point));
             self.press = hit.map(|c| c.target);
             if let Some(Target::Field(field)) = self.press {
@@ -1191,6 +1208,17 @@ impl Menus {
                 return None;
             }
         }
+        let enter = key(Enter) || key(NumpadEnter);
+        let ctrl = input.down(ControlLeft) || input.down(ControlRight);
+        if matches!(
+            page,
+            Page::Settings | Page::Keys(_) | Page::Rules | Page::Help
+        ) && ((ctrl && enter)
+            || ((input.down(AltLeft) || input.down(AltRight))
+                && (enter || key(Escape) || key(Tab))))
+        {
+            return None;
+        }
         if matches!(page, Page::Keys(_)) && key(F5) {
             return self.activate(Target::DefaultKeys);
         }
@@ -1253,9 +1281,11 @@ impl Menus {
             self.cycle_focus(&controls, if reverse { -1 } else { 1 }, event_ms);
             return None;
         }
-        let enter = key(Enter) || key(NumpadEnter);
-        let ctrl = input.down(ControlLeft) || input.down(ControlRight);
         if page == Page::Pause && (ctrl || key(Space)) {
+            return None;
+        }
+        if key(F1) && matches!(page, Page::Lobby(_) | Page::Pause) {
+            self.push(Page::Help);
             return None;
         }
         if self.focus == Some(Target::Limit) {
@@ -1282,10 +1312,6 @@ impl Menus {
         }
         if key(KeyR) && self.room.is_none() && self.replay && matches!(page, Page::Lobby(_)) {
             return self.activate(Target::Replay);
-        }
-        if key(F1) && matches!(page, Page::Lobby(_) | Page::Pause) {
-            self.push(Page::Help);
-            return None;
         }
         if matches!(page, Page::Lobby(lobby) if !lobby.join) || self.browsing_lan() {
             let (last, selected, page_size) = if self.browsing_lan() {

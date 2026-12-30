@@ -614,6 +614,51 @@ fn duplicate_names_return_focus_to_the_first_matching_player() {
 }
 
 #[test]
+fn closing_help_resumes_the_player_name_at_its_caret() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("setup/create/1/1/lan");
+    click(&mut menu, 270, 191);
+    press(&mut menu, ArrowLeft);
+    press(&mut menu, F1);
+    assert_eq!(menu.page(), Some(Page::Help));
+    assert_eq!(menu.text_input_mode(), None);
+    press(&mut menu, Escape);
+    assert_eq!(menu.editing, Some(Field::Name(0)));
+    type_text(&mut menu, "če");
+    assert_eq!(menu.entries[0].name, "Bulíček");
+    press(&mut menu, F1);
+    click(&mut menu, 400, 460);
+    press(&mut menu, Backspace);
+    assert_eq!(menu.entries[0].name, "Bulíčk");
+}
+
+#[test]
+fn binding_conflicts_use_the_current_lobby_names_before_start() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("setup/create/2/2/lan");
+    click(&mut menu, 270, 191);
+    replace_text(&mut menu, "Žezlík");
+    click(&mut menu, 420, 230);
+    click(&mut menu, 420, 310);
+    press(&mut menu, KeyA);
+    assert_eq!(menu.capture, Some(4));
+    assert_eq!(menu.message, "Tuto klávesu používá Žezlík.");
+    press(&mut menu, KeyX);
+    click(&mut menu, 490, 366);
+    click(&mut menu, 290, 230);
+    click(&mut menu, 420, 310);
+    press(&mut menu, Numpad0);
+    click(&mut menu, 490, 366);
+    click(&mut menu, 420, 230);
+    press(&mut menu, F5);
+    assert_eq!(menu.message, "Některou z kláves již používá Žezlík.");
+    assert_eq!(menu.settings.players(2)[0].name, "Bulík");
+    assert_eq!(menu.settings.players(2)[1].keys[4], KeyX);
+}
+
+#[test]
 fn shared_keyboard_setup_and_rule_changes_reach_start() {
     let mut menu = menus();
     assert!(menu.open("setup/create/2/2/lan"));
@@ -758,6 +803,59 @@ fn motion_at_the_same_pixel_is_distinct_from_holding_the_thumb_still() {
     input.handle(&motion, viewport);
     menu.update_at(&input, 48);
     assert_eq!(menu.settings.effects, 49);
+}
+
+#[test]
+fn configuration_dialogs_ignore_modified_window_commands() {
+    use KeyCode::*;
+    let mut menu = menus();
+    menu.open("setup/create/2/2/lan");
+    for (x, y) in [(666, 271), (290, 230), (288, 270)] {
+        click(&mut menu, x, y);
+        if menu.page() == Some(Page::Settings) {
+            press(&mut menu, Minus);
+            assert_eq!(menu.settings.music, 51);
+        }
+        let page = menu.page();
+        let focus = menu.focus;
+        assert!(matches!(
+            page,
+            Some(Page::Settings | Page::Keys(0) | Page::Rules)
+        ));
+        for (modifier, key) in [
+            (ControlLeft, Enter),
+            (ControlRight, NumpadEnter),
+            (AltLeft, Tab),
+            (AltRight, Escape),
+        ] {
+            let mut input = Input::default();
+            input.key(modifier, true);
+            input.key(key, true);
+            assert!(menu.update(&input).is_none());
+            assert_eq!(menu.page(), page);
+            assert_eq!(menu.focus, focus);
+        }
+        press(&mut menu, Escape);
+        assert!(matches!(menu.page(), Some(Page::Lobby(_))));
+        assert_eq!(menu.settings.music, 50);
+    }
+}
+
+#[test]
+fn fast_volume_drags_start_on_the_pressed_part_even_between_frames() {
+    let mut menu = menus();
+    menu.open("setup/create/1/1/lan");
+    click(&mut menu, 666, 271);
+    for (from, to, effects) in [(495., 569., 85), (382., 615., 84), (615., 382., 85)] {
+        let mut input = Input::default();
+        input.mouse = (from, 283.);
+        input.button(true);
+        input.mouse = (to, 283.);
+        input.button(false);
+        menu.update(&input);
+        assert_eq!(menu.settings.effects, effects);
+        assert_eq!(menu.volume_preview(), None);
+    }
 }
 
 #[test]
@@ -1984,7 +2082,19 @@ fn render_menu_pages() -> anyhow::Result<()> {
         assert!(capture(&menu, &format!("history-stopped-{i}"))? == page);
     }
     menu.open("help");
-    capture(&menu, "help")?;
+    let help = capture(&menu, "help")?;
+    menu.open("setup/create/1/1/lan");
+    click(&mut menu, 290, 230);
+    click(&mut menu, 420, 310);
+    press(&mut menu, KeyCode::KeyX);
+    assert!(matches!(
+        click(&mut menu, 490, 366),
+        Some(MenuAction::ApplySettings)
+    ));
+    menu.open("help");
+    let rebound = capture(&menu, "help-rebound")?;
+    assert!(help.view(199, 276, 402, 32).to_image() == rebound.view(199, 276, 402, 32).to_image());
+    assert!(help.view(199, 308, 402, 16).to_image() != rebound.view(199, 308, 402, 16).to_image());
     menu.open("settings");
     capture(&menu, "settings")?;
     menu.waiting(vec!["Bulík".into(), "Uzlík".into()], 4);
