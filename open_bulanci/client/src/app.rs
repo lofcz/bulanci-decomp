@@ -61,6 +61,7 @@ pub struct ClientApp {
     pub menu_btn_off: crate::atlas::Atlas,
     pub menu_btn_on: crate::atlas::Atlas,
     pub cursor_atlas: CursorAtlasSet,
+    pub(crate) cursor: crate::arena::Cursor,
 }
 
 impl ClientApp {
@@ -113,25 +114,7 @@ impl ClientApp {
             .context("bitmap font metrics JSON failed to parse")?;
 
         use crate::generated::assets::menu as menu_h;
-        let cursor_atlas = CursorAtlasSet::load(
-            &assets,
-            menu_h::cursor::CURSOR_COMPOSITION,
-            &[
-                (
-                    menu_h::cursor::CURSOR_IDLE_A,
-                    menu_h::cursor::CURSOR_IDLE_A_PNG,
-                ),
-                (
-                    menu_h::cursor::CURSOR_IDLE_B,
-                    menu_h::cursor::CURSOR_IDLE_B_PNG,
-                ),
-                (
-                    menu_h::cursor::CURSOR_IDLE_C,
-                    menu_h::cursor::CURSOR_IDLE_C_PNG,
-                ),
-            ],
-        )
-        .context("CursorAtlasSet load failed — re-run the asset pipeline")?;
+        let cursor_atlas = crate::arena::Cursor::load_tracks(&assets)?;
         let menu_btn_off = crate::atlas::Atlas::load(
             &assets,
             menu_h::widgets::menu_button::MENU_BUTTON_OFF,
@@ -175,6 +158,7 @@ impl ClientApp {
             menu_btn_off,
             menu_btn_on,
             cursor_atlas,
+            cursor: Default::default(),
             assets,
         };
 

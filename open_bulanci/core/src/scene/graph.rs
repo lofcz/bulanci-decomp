@@ -62,6 +62,7 @@ impl Transform {
 pub enum TextAnchor {
     Baseline,
     Top,
+    Poem,
 }
 
 impl TextAnchor {
@@ -69,6 +70,7 @@ impl TextAnchor {
         match s {
             "baseline" => Some(TextAnchor::Baseline),
             "top" => Some(TextAnchor::Top),
+            "poem" => Some(TextAnchor::Poem),
             _ => None,
         }
     }

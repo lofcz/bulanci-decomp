@@ -230,6 +230,15 @@ pub fn draw_items(app: &ClientApp, items: &[DrawItem], d: &mut Canvas) {
                         .fonts
                         .pick(fs)
                         .draw_cell_top(d, text, w.x, w.y, tint, *spacing),
+                    TextAnchor::Poem => crate::menus::draw_poem_line(
+                        d,
+                        app.fonts.pick(fs),
+                        text,
+                        w.x,
+                        w.y,
+                        tint,
+                        *spacing,
+                    ),
                 }
             }
             NodeKind::Sprite { handle, frame } => {

@@ -48,6 +48,13 @@ impl ClientApp {
 
     pub fn draw(&self, canvas: &mut Canvas) {
         canvas.clear();
+        self.cursor.update(
+            self.menus.active() || self.phase == AppPhase::Menu,
+            self.clock.elapsed_ms,
+            self.mouse_logical,
+            &self.cursor_atlas,
+        );
+        let mut showing_credits = false;
         match self.phase {
             AppPhase::Playing => self.draw_gameplay(canvas),
             _ if self.surfaces.is_empty() => {
@@ -61,9 +68,30 @@ impl ClientApp {
             }
             _ => {
                 for surface in self.surfaces.iter() {
-                    crate::scene_runtime::draw_items(self, &surface.draw_list(), canvas);
+                    use bulanci_core::scene::NodeKind;
+                    let items = surface.draw_list();
+                    let background = items.iter().position(|item| matches!(
+                        item.kind,
+                        NodeKind::Sprite { handle, .. } if handle == menu::backgrounds::BG_QUIT.raw()
+                    ));
+                    if let Some(position) = background {
+                        let (base, controls) = items.split_at(position + 1);
+                        crate::scene_runtime::draw_items(self, base, canvas);
+                        self.menus.draw_exit(
+                            canvas,
+                            self.game.retail.as_ref(),
+                            self.clock.elapsed_ms,
+                        );
+                        crate::scene_runtime::draw_items(self, controls, canvas);
+                        showing_credits = true;
+                    } else {
+                        crate::scene_runtime::draw_items(self, &items, canvas);
+                    }
                 }
             }
+        }
+        if !showing_credits {
+            self.menus.draw_exit(canvas, None, self.clock.elapsed_ms);
         }
         if self.menus.active() {
             self.menus.draw(
@@ -72,23 +100,10 @@ impl ClientApp {
                 self.game.retail.as_ref(),
                 self.clock.elapsed_ms,
             );
-            let cursor = self.texture(menu::cursor::CURSOR_RETICLE);
-            let (x, y) = self.mouse_logical;
-            let (w, h) = (cursor.width() as i32, cursor.height() as i32);
-            let (mx, my) = (x.round() as i32, y.round() as i32);
-            let (left, top) = (mx - w / 2, my - h / 2);
-            let (right, bottom) = (left + w, top + h);
-            const HALF: u8 = 128;
-            let red = Color::new(255, 0, 0, HALF);
-            canvas.draw_rectangle(0, my, left, 1, red);
-            canvas.draw_rectangle(right, my, WIDTH as i32 - right, 1, red);
-            canvas.draw_rectangle(mx, 0, 1, top, red);
-            canvas.draw_rectangle(mx, bottom, 1, HEIGHT as i32 - bottom, red);
-            canvas.sprite(
-                cursor,
-                None,
-                Rect::new(left as f32, top as f32, w as f32, h as f32),
-                Color::new(255, 255, 255, HALF),
+            self.cursor.draw(
+                canvas,
+                &self.cursor_atlas,
+                self.texture(menu::cursor::CURSOR_RETICLE),
             );
         }
     }
