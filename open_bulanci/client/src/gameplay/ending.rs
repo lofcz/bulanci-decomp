@@ -1,14 +1,13 @@
 use anyhow::Result;
 use bulanci_core::engine::{EngineSimulation, ROUND_END_SOUND_MS};
 use bulanci_core::levels::{LevelRuntime, LevelState};
-use bulanci_core::{FrameInputs, WorldState};
+use bulanci_core::WorldState;
 use std::time::Duration;
 
 pub(crate) struct Ending {
     pub simulation: EngineSimulation,
     pub level: LevelState,
     runtime: LevelRuntime,
-    held: [Option<FrameInputs>; 4],
     remaining: Duration,
     pending: Duration,
 }
@@ -23,12 +22,10 @@ impl Ending {
         level: &LevelState,
         delay_ms: u64,
     ) -> Result<Self> {
-        let held = std::array::from_fn(|i| simulation.player(i as u8).map(|p| p.previous_input));
         Ok(Self {
             simulation: simulation.closing_animation(),
             level: level.clone(),
             runtime: LevelRuntime::restore(level)?,
-            held,
             remaining: Duration::from_millis(delay_ms),
             pending: Duration::ZERO,
         })
@@ -57,7 +54,7 @@ impl Ending {
             }
             self.pending -= step;
             self.runtime
-                .step(&mut self.level, &mut self.simulation, &self.held, frame)?;
+                .step(&mut self.level, &mut self.simulation, &[], frame)?;
             on_tick(&self.simulation.state, &self.level);
         }
         Ok(self.remaining.is_zero())

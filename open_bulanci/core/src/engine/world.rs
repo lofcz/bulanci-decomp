@@ -36,14 +36,19 @@ impl EngineSimulation {
     }
 
     pub fn reset(&mut self) {
+        self.clear_round_runtime();
+        self.state = WorldState::default();
+        self.pending_spawn_points.clear();
+    }
+
+    fn clear_round_runtime(&mut self) {
         self.timers = Default::default();
         self.bonus_keys = Default::default();
         self.depth_sequence = 0;
         self.posted.clear();
         self.clock_ms = 0;
         self.preparing_level = false;
-        self.state = WorldState::default();
-        self.pending_spawn_points.clear();
+        self.animating_round_end = false;
     }
 
     pub fn elapsed_ms(&self) -> u64 {
@@ -303,12 +308,7 @@ impl EngineSimulation {
     }
 
     pub fn start_round(&mut self, rules: RoundRules, seed: u32) {
-        self.timers = Default::default();
-        self.bonus_keys = Default::default();
-        self.depth_sequence = 0;
-        self.posted.clear();
-        self.clock_ms = 0;
-        self.preparing_level = false;
+        self.clear_round_runtime();
         let old = std::mem::take(&mut self.state);
         let rules = RoundRules {
             limit: rules.limit.max(1),

@@ -173,6 +173,9 @@ impl EngineSimulation {
                 self.advance_walk(index);
             }
         }
+        if self.animating_round_end {
+            return Ok(());
+        }
         for id in 0..PLAYER_SLOTS as u8 {
             if let Some(index) = self.player_index(id) {
                 let input = inputs

@@ -86,6 +86,60 @@ fn a_shot_in_flight_at_timeout_breaks_the_tie_in_the_closing_arena() {
 }
 
 #[test]
+fn closing_ignores_press_and_release_edges_but_keeps_walk_timers_running() {
+    let mut sim = game(RoundMode::TimeLimit, 90);
+    let right = [Some(FrameInputs {
+        right: true,
+        ..Default::default()
+    })];
+    sim.tick(&right);
+    sim.end_round();
+    let mut released = sim.closing_animation();
+    let mut pressed = released.clone();
+    let mut held = released.clone();
+    let left_and_fire = [Some(FrameInputs {
+        left: true,
+        shoot: true,
+        ..Default::default()
+    })];
+    for _ in 0..10 {
+        released.tick(&[]);
+        pressed.tick(&left_and_fire);
+        held.tick(&right);
+    }
+    assert_eq!(released, held);
+    assert_eq!(pressed, held);
+    assert!(held.player(0).unwrap().pos.x > 100);
+    assert_eq!(held.state.next_bullet_id, 0);
+}
+
+#[test]
+fn a_new_round_restores_keyboard_polling_and_stops_at_timeout() {
+    let mut previous = game(RoundMode::TimeLimit, 1);
+    previous.end_round();
+    for reset in [false, true] {
+        let mut sim = previous.closing_animation();
+        if reset {
+            sim.reset();
+            assert_eq!(sim, EngineSimulation::new());
+            sim.add_player(0, 0, 100, 100);
+            sim.add_player(1, 1, 700, 400);
+        }
+        sim.start_round(previous.state.round.rules, 45);
+        assert_eq!(sim, game(RoundMode::TimeLimit, 1));
+        sim.tick(&[Some(FrameInputs {
+            shoot: true,
+            ..Default::default()
+        })]);
+        assert_eq!(sim.state.next_bullet_id, 1);
+        steps(&mut sim, TICK_RATE - 1);
+        assert!(sim.state.round.finished);
+        sim.tick(&[]);
+        assert_eq!(sim.elapsed_ms(), 1000);
+    }
+}
+
+#[test]
 fn closing_disarms_the_bonus_keyboard_but_keeps_timed_effects_running() {
     let mut sim = game(RoundMode::TimeLimit, 20);
     sim.give_bonus(0, BonusKind::Invulnerability);
